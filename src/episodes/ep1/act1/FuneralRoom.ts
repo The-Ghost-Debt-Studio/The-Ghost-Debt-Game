@@ -392,7 +392,7 @@ const AXIS = new Vector3();
 const GUST = new Quaternion();
 
 /** A soft, ragged wisp: smoke, not a ball. */
-function wisp(scene: Scene): DynamicTexture {
+export function wisp(scene: Scene): DynamicTexture {
   const size = 128;
   const texture = new DynamicTexture(
     "T_hall_incense_wisp",

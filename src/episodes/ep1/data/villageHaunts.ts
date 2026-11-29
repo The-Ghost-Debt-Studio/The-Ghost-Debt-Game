@@ -1,72 +1,360 @@
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+
 /**
- * Pure pacing, cooldown, and staging definitions for Episode 1 Village's Asian
- * psychological horror director (Preay, Headless Ghost, Shrouded Corpse, shadow-only cues).
- * Every beat relies on anticipation, sound vacuum, living motion, cover retreats,
- * blackout light-cuts, and directional HRTF sound storytelling.
+ * Episode 1's village haunting, rebuilt as one long night that slowly goes wrong (the user,
+ * Nov 29, 2026: the old ten rush-and-blackout scares felt "like a cartoon" and never
+ * surprised; they chose "Build all six"). Everything here is pure: where each beat happens,
+ * when it is due, and how long it takes. The rules, as in the studio:
+ * - the ordinary first, then what is wrong; one ghost, the Preay, seen rarely, far, and
+ *   doing what a woman of the house would do; never spawned at Sora, never rushing her;
+ * - nothing resets: a shop that closed stays closed, a sound that stopped stays stopped;
+ * - long quiet between events, and at most one true jump scare in the episode (Act III).
+ *
+ * Babylon space, metres (x = -Blender x, y = Blender z, z = -Blender y).
  */
 
 export type VillageHauntId =
-  | "roadsidePeeker"
-  | "shopDoorCrossing"
-  | "roadsideHeadless"
-  | "extraFootstep"
-  | "corpseVanish"
-  | "wellHeadless"
-  | "strobeCloser"
-  | "weepingBackTurned"
-  | "shadowBanner"
-  | "provokedPreay";
+  | "road"
+  | "field"
+  | "well"
+  | "hut"
+  | "walkway"
+  | "thread"
+  | "monks"
+  | "cloth"
+  | "speakers"
+  | "lateCall"
+  | "jar";
 
-/** Minimum quiet breathing room (seconds) between unprovoked ambient horror beats. */
-export const HAUNT_COOLDOWN_SEC = 24;
-
-/** Where the shrouded corpse (`shrouded_corpse.glb`) rests beneath the north-west forest canopy before vanishing. */
-export const CORPSE_SPOT = { x: 35.4, z: -47.6, yaw: 0.95 } as const;
-
-/** Preay roadside corner-peeker spot leaning out beside the west roadside shop shoulder. */
-export const ROADSIDE_PEEK_SPOT = { x: -9.4, z: 49.4 } as const;
-
-/** Dark alley cover behind the west roadside shop where Preay physically retreats when spotted. */
-export const ROADSIDE_PEEK_RETREAT = { x: -14.9, z: 49.8 } as const;
-
-/** Walkable Moto Shop interior crossing path (doorway silhouette passing left -> right behind wall). */
-export const SHOP_CROSSING_PATH = {
-  from: { x: 11.1, y: 0.47, z: 60.35 },
-  to: { x: 14.8, y: 0.47, z: 60.55 },
-} as const;
-
-/** Preay back-turned weeping spot in the dark lane beside the servants' hut / yard edge. */
-export const WEEPING_SPOT = { x: 24.5, z: -26.2 } as const;
+/** Saved with the other flags: a beat that has happened stays had. */
+export const hauntFlag = (id: VillageHauntId): string => `ep1.haunt.${id}`;
 
 /**
- * Pure pacing gate for autonomous village scares: enforces cooldown, one-shot memory,
- * and priority so provoked puzzle scares always land cleanly without stacking.
+ * Pacing (seconds). A sighting (the Preay seen) waits `sighting` after the last one; the
+ * small wrong things (a thread, a cup, the speakers) `detail` after anything.
  */
-export class VillageHauntPacer {
-  private readonly done = new Set<VillageHauntId>();
-  private cooldown = 10;
-  /** Increases when the player breaks wards or triggers wrong folklore choices. */
-  aggravation = 0;
+export const PACE = { opening: 35, sighting: 150, detail: 45 } as const;
 
-  tick(dt: number, busy: boolean): void {
-    if (!busy && this.cooldown > 0) this.cooldown = Math.max(0, this.cooldown - dt);
-  }
+/** The house's floor; the funeral's ground under its front block. */
+export const HOUSE_FLOOR = 2.5;
 
-  hasDone(id: VillageHauntId): boolean {
-    return this.done.has(id);
-  }
-
-  canTriggerAutonomous(id: VillageHauntId, busy: boolean): boolean {
-    return !busy && this.cooldown <= 0 && !this.done.has(id);
-  }
-
-  markTriggered(id: VillageHauntId, repeatable = false): void {
-    if (!repeatable) this.done.add(id);
-    // Higher aggravation slightly shortens breathing room, never dropping below 12s
-    this.cooldown = Math.max(12, HAUNT_COOLDOWN_SEC - this.aggravation * 3.5);
-  }
-
-  aggravate(amount = 1): void {
-    this.aggravation = Math.min(4, this.aggravation + amount);
-  }
+interface Flat {
+  x: number;
+  z: number;
 }
+
+/** How squarely `forward` points from `from` to `to`, on the ground (-1..1). */
+export function facing(forward: Flat, from: Flat, to: Flat): number {
+  const dx = to.x - from.x,
+    dz = to.z - from.z;
+  const d = Math.hypot(dx, dz),
+    f = Math.hypot(forward.x, forward.z);
+  if (d < 1e-4 || f < 1e-4) return 1;
+  return (dx * forward.x + dz * forward.z) / (d * f);
+}
+
+export const flatDistance = (a: Flat, b: Flat): number => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** Sora is on the ground (not the house's floor or a ladder). */
+export const onGround = (feet: { y: number }): boolean => feet.y < 1.3;
+
+// ------------------------------------------------------------------ 1. the road
+/**
+ * The roadside shops (tools/areas/village_road.py; openShopInteriors.ts): every shop open
+ * and lit, nobody in any of them. As Sora walks the road their keepers close up ahead of
+ * her, never seen: the light inside goes off and a folding iron gate is dragged across the
+ * doorway from inside. The shops holding the gate's clues (0, 2, 5)
+ * stay open. The porch lamps stay on all night.
+ */
+export interface ShopClosing {
+  shop: number;
+  /** Its doorway: between the front wall's two pieces (col_vroad_shop_N_front_a/_b). */
+  gate: boolean;
+  /** The doorway's middle, on the deck (for distance and view). */
+  door: Vector3;
+}
+
+export const SHOP_CLOSINGS: readonly ShopClosing[] = [
+  { shop: 6, gate: true, door: new Vector3(-11.46, 0.48, 46.3) },
+  { shop: 7, gate: false, door: new Vector3(24.95, 0.51, 47.2) },
+  { shop: 3, gate: true, door: new Vector3(-25.15, 0.49, 56.68) },
+];
+
+/** On the road between the two rows of shops (not in a shop, not through the gate). */
+export function onRoad(feet: { x: number; y: number; z: number }): boolean {
+  return feet.z > 47.4 && feet.z < 56.2 && feet.x > -34 && feet.x < 34 && onGround(feet);
+}
+
+/**
+ * A shop closes when Sora, out on the road, is 7-26 m from it and has it in front of her
+ * (within 55 degrees), `ROAD_GAP` after the last one closed; never in the first moments.
+ */
+export const ROAD_GAP = 20;
+
+export function shopCloseDue(
+  feet: { x: number; y: number; z: number },
+  forward: Flat,
+  door: Flat,
+  sinceStart: number,
+  sinceLast: number,
+): boolean {
+  if (!onRoad(feet) || sinceStart < PACE.opening || sinceLast < ROAD_GAP) return false;
+  const d = flatDistance(feet, door);
+  return d > 7 && d < 26 && facing(forward, feet, door) > 0.57;
+}
+
+/** The closing, after it starts (s): the light inside goes, the gate is hauled, it is done. */
+export const CLOSING = { lightIn: 0, gateFrom: 0.9, gateTakes: 4.6, done: 6.4 } as const;
+
+/**
+ * The gate's travel at time `t` after it starts hauling (0 open .. 1 across): hauled in
+ * three pulls, each easing in and out, a catch between them, as a man drags a sticky
+ * scissor gate from inside.
+ */
+export function gateTravel(t: number): number {
+  const pulls = [
+    { at: 0, takes: 1.25, to: 0.42 },
+    { at: 1.6, takes: 1.1, to: 0.8 },
+    { at: 3.05, takes: 1.2, to: 1 },
+  ];
+  let travel = 0;
+  for (const p of pulls) {
+    if (t <= p.at) break;
+    const k = Math.min(1, (t - p.at) / p.takes);
+    const eased = k * k * (3 - 2 * k);
+    const from = travel;
+    travel = from + (p.to - from) * eased;
+    if (k < 1) break;
+  }
+  return Math.max(0, Math.min(1, travel));
+}
+
+/** The noodle stall left mid-meal: the pot on its stove, the table by the lamp. */
+export const NOODLE = {
+  pot: new Vector3(-1.57, 1.2, 58.08),
+  ashtray: new Vector3(-1.38, 1.465, 57.62),
+} as const;
+/** The moto shop's bench: an engine on it, just run and stopped, ticking as it cools. */
+export const MOTO_ENGINE = new Vector3(12.6, 1.0, 61.0);
+/** The funeral's loudspeakers, four horns up their pole in the yard (funeral_under.SPEAKER_POLE). */
+export const SPEAKERS = new Vector3(-4.24, 8.3, -3.62);
+
+// ------------------------------------------------------------------ 2. out in the paddies
+/**
+ * A woman in white standing at the edge of the paddies beside the track, turned towards
+ * it, her head bowed: a mourner who would not come in. The track winds between banana
+ * groves; these are the open places along its outer bends where she can be seen from it
+ * (checked in the game, Nov 29, 2026), 2-4 m off the ruts.
+ */
+export const FIELD_SPOTS: readonly Flat[] = [
+  { x: 5.2, z: 15.5 },
+  { x: -6.2, z: 29.5 },
+  { x: 6.0, z: 8.8 },
+];
+
+/** Sora walking the track between the gate and the yard. */
+export function onTrack(feet: { x: number; y: number; z: number }): boolean {
+  return Math.abs(feet.x) < 5 && feet.z > 6 && feet.z < 38 && onGround(feet);
+}
+
+/**
+ * The places she could be, best first: 8-28 m off, 12-62 degrees from where Sora is
+ * looking (caught at the edge of seeing, not dead ahead). `nearer` brings them closer.
+ */
+export function fieldSpots(feet: Flat, forward: Flat, nearer = 0): Flat[] {
+  const found: { spot: Flat; score: number }[] = [];
+  for (const spot of FIELD_SPOTS) {
+    const s = nearer > 0 ? pullTowards(spot, feet, nearer) : spot;
+    const d = flatDistance(feet, s);
+    const c = facing(forward, feet, s);
+    if (d < 8 - Math.min(nearer, 3) || d > 28 || c < 0.47 || c > 0.98) continue;
+    found.push({ spot: s, score: -Math.abs(c - 0.8) - Math.abs(d - 14) * 0.01 });
+  }
+  return found.sort((a, b) => b.score - a.score).map((f) => f.spot);
+}
+
+/** The best place, or null. */
+export function fieldSpot(feet: Flat, forward: Flat, nearer = 0): Flat | null {
+  return fieldSpots(feet, forward, nearer)[0] ?? null;
+}
+
+const pullTowards = (spot: Flat, to: Flat, metres: number): Flat => {
+  const d = flatDistance(spot, to);
+  if (d < 1e-3) return spot;
+  const k = Math.max(0, Math.min(metres, d - 5)) / d;
+  return { x: spot.x + (to.x - spot.x) * k, z: spot.z + (to.z - spot.z) * k };
+};
+
+/** She is there for one flash and a little after; the next flash shows an empty field. */
+export const FIELD = { waitFlash: 14, after: 3.2, emptyFlash: 5.5 } as const;
+
+// ------------------------------------------------------------------ 4. her chores
+/** The brick well inside the south gate (village_well.py), its stool and bowl. */
+export const WELL = new Vector3(-9.5, 0, 33.0);
+export const WELL_STOOL = new Vector3(-8.6, 0.3, 33.9);
+/** Where the bath water runs off: on the apron, by the stool, downhill of the curb. */
+export const WELL_WET = new Vector3(-8.55, 0, 34.25);
+
+/** Heard first: Sora within 11-26 m of the well, the farmstead's gate behind her or open. */
+export function wellHeardDue(feet: { x: number; y: number; z: number }): boolean {
+  const d = flatDistance(feet, WELL);
+  return onGround(feet) && d > 11 && d < 26;
+}
+
+/** The pours: scoop after scoop, with the pause of a woman lifting the next. */
+export const POURS = [0, 3.4, 7.6, 11.2, 15.9] as const;
+
+/** Her lamp reaching the well: nobody, the bowl still rocking, the cloth wet. */
+export const WELL_FOUND = 6.5;
+
+/** The servants' hut's ladder (farmstead.servants_hut): she stands at its foot, facing it. */
+export const HUT_SPOT = new Vector3(39.55, 0, -34.45);
+/** Facing the ladder (north, -z). */
+export const HUT_YAW = Math.PI;
+
+/** Coming up the path to the hut, 7-18 m off, the hut ahead of her. */
+export function hutDue(feet: { x: number; y: number; z: number }, forward: Flat): boolean {
+  if (!onGround(feet) || feet.x < 28 || feet.z > -18 || feet.z < -34) return false;
+  const d = flatDistance(feet, HUT_SPOT);
+  return d > 7 && d < 18 && facing(forward, feet, HUT_SPOT) > 0.72;
+}
+
+/**
+ * The combing stops when her lamp reaches the woman (within `stopAt` m, and looking at
+ * her), or Sora comes nearer than `near`. A flash `flashAfter` later, and she is gone.
+ */
+export const HUT = { stopAt: 6.2, near: 3.4, flashAfter: 2.6, giveUp: 40 } as const;
+
+/** The covered walkway from the kitchen house to the house's west gallery (farmstead.WALKWAY). */
+export const WALKWAY = {
+  from: new Vector3(19.4, HOUSE_FLOOR, -19.15),
+  to: new Vector3(8.4, HOUSE_FLOOR, -19.15),
+  /** In at the gallery and through the house's west door, out of sight. */
+  inside: new Vector3(5.2, HOUSE_FLOOR, -19.15),
+} as const;
+
+/** Sora on the ground west of the house, the walkway 6-22 m off and in front of her. */
+export function walkwayDue(feet: { x: number; y: number; z: number }, forward: Flat): boolean {
+  if (!onGround(feet) || feet.x < 8 || feet.x > 32 || feet.z < -34 || feet.z > -4) return false;
+  const mid = { x: 13.9, z: -19.15 };
+  const d = flatDistance(feet, mid);
+  return d > 6 && d < 22 && facing(forward, feet, mid) > 0.6;
+}
+
+// ------------------------------------------------------------------ 3. the vigil
+/** The funeral's ground (data/funeral.ts HALL), and the coffin on its stand. */
+export const COFFIN = new Vector3(-1.5, 0, -17.7);
+/**
+ * The protective thread round the coffin: its side nearest the wreath (south), the one
+ * Sora can see (the coffin hides the far side). It is drawn in towards the coffin, away
+ * from her, as by a hand on the other side of it.
+ */
+export const THREAD_NEAR_Z = -16.8;
+
+/** Sora at the funeral, on the wreath's side of the coffin, looking at the thread. */
+export function threadDue(feet: { x: number; y: number; z: number }, forward: Flat): boolean {
+  return (
+    onGround(feet) &&
+    feet.x > -5.4 &&
+    feet.x < 3.4 &&
+    feet.z > -16.3 &&
+    feet.z < -12.2 &&
+    facing(forward, feet, { x: COFFIN.x, z: THREAD_NEAR_Z }) > 0.85
+  );
+}
+
+/** How the thread is pulled (0..1) `t` s after it starts: leaned on, held, let go. */
+export function threadPull(t: number): number {
+  if (t < 0) return 0;
+  if (t < 0.6) return (t / 0.6) ** 2;
+  if (t < 2.2) return 1;
+  if (t < 3.0) return 1 - ((t - 2.2) / 0.8) ** 0.5;
+  return 0;
+}
+
+/** The monks' table (funeral_under.MONKS), the cup left on it, a cushion at its end. */
+export const MONKS = {
+  cup: new Vector3(1.8, 0.62, -15.72),
+  cushion: new Vector3(2.25, 0.02, -15.02),
+} as const;
+
+/** Sora within 4.5 m of the monks' place, looking at it. */
+export function monksDue(feet: { x: number; y: number; z: number }, forward: Flat): boolean {
+  const d = flatDistance(feet, MONKS.cushion);
+  return onGround(feet) && d < 4.5 && d > 1.2 && facing(forward, feet, MONKS.cushion) > 0.8;
+}
+
+/** The cushion's dent rising out (0 sat in .. 1 full), `t` s after she first sees it. */
+export const cushionRise = (t: number): number =>
+  t <= 0 ? 0 : Math.min(1, 1 - Math.exp(-t / 3.2));
+
+/**
+ * The white cloth hung between the funeral's west stilts (x 6, z -14.15..-16.3), a hurricane
+ * lamp left burning on a pole in the yard beyond it: anyone between the lamp and the cloth
+ * throws their shadow on it, seen from the funeral.
+ */
+export const CLOTH = {
+  x: 5.92,
+  z0: -14.18,
+  z1: -16.28,
+  top: 2.3,
+  bottom: 0.06,
+  lamp: new Vector3(7.45, 1.62, -15.15),
+  /** Where she stands: between the lamp and the cloth, her face 0.12 m from it. */
+  stand: new Vector3(6.22, 0, -15.32),
+} as const;
+
+/** Sora at the funeral, 2.2-8 m from the cloth, facing it. */
+export function clothDue(feet: { x: number; y: number; z: number }, forward: Flat): boolean {
+  const mid = { x: CLOTH.x, z: (CLOTH.z0 + CLOTH.z1) / 2 };
+  const d = flatDistance(feet, mid);
+  return (
+    onGround(feet) &&
+    feet.x < CLOTH.x - 0.3 &&
+    feet.z > -21 &&
+    feet.z < -12 &&
+    d > 2.2 &&
+    d < 8 &&
+    facing(forward, feet, mid) > 0.86
+  );
+}
+
+/** Her shadow on the cloth: comes in, stands, leans close, breathes; goes. */
+export const SHADOW = { comeIn: 1.6, lean: 3.4, stay: 9, goOut: 1.8, withdraw: 1.9 } as const;
+
+/**
+ * The loudspeakers lose their power with the bulbs under the house (an old line from the
+ * road, a generator worn out by three nights): the chant stops mid-phrase, the horns hiss
+ * and go quiet, and the bulb stays weak for the rest of the night. Due once the vigil has
+ * gone on `after` s.
+ */
+export const POWER = { after: 420, sag: 1.4, hum: 7, level: 0.42 } as const;
+
+/** The bulb under the house through the sag (0..1 of its power) `t` s after it starts. */
+export function bulbSag(t: number): number {
+  if (t <= 0) return 1;
+  const settle = POWER.level;
+  if (t < POWER.sag) {
+    const k = t / POWER.sag;
+    // A falling sag with the flutter of a failing supply.
+    const flutter = 0.12 * Math.sin(t * 37) * (1 - k);
+    return Math.max(0.05, 1 - (1 - settle) * k * k + flutter - 0.25 * Math.sin(k * Math.PI));
+  }
+  return settle;
+}
+
+// ------------------------------------------------------------------ Act III
+/** The jar under the back block holding the first key piece (data/hunt.ts): her face's. */
+export const SCARE_JAR = "J2";
+/** The black water's height in the jar above its foot, and its radius there. */
+export const JAR_WATER = { height: 0.7, radius: 0.255 } as const;
+/** The face: under, rising, held, sinking, the water clearing (s). */
+export const JAR = { lift: 0.55, rise: 0.32, stay: 1.15, sink: 0.7, clear: 0.9 } as const;
+
+// ------------------------------------------------------------------ mistakes
+/**
+ * A wrong choice at a ward, the snapped red cord, or the clock set to a cursed hour no
+ * longer sets her on Sora: the night gets worse and stays worse. Each mistake brings her
+ * next sighting `nearer` metres closer (up to `most`).
+ */
+export const MISTAKE = { nearer: 4, most: 8 } as const;

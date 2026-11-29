@@ -13,6 +13,7 @@ import { studioBookTextures } from "./books.mjs";
 import { crackTextures } from "./cracks.mjs";
 import { journalTextures } from "./journal.mjs";
 import { shopGoodsTextures } from "./shopGoods.mjs";
+import { studioHauntTextures } from "./studioHaunt.mjs";
 
 /** Every Khmer string on the studio's paper, with its meaning. Review: pending. */
 export const KHMER = {
@@ -2779,4 +2780,5 @@ export const drawings = [
   ...villageTextures,
   ...funeralTributeTextures(KHMER),
   ...shopGoodsTextures(KHMER),
+  ...studioHauntTextures,
 ];

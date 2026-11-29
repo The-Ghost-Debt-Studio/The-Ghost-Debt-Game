@@ -176,6 +176,11 @@ export class MocapFigure {
     }
   }
 
+  /** The right hand's bone (for what the figure carries). */
+  get rightHand(): TransformNode | null {
+    return this.wristR;
+  }
+
   /** Head bone transform node (for attaching faint eye glints or sound anchors). */
   get headNode(): TransformNode | null {
     return this.head;
