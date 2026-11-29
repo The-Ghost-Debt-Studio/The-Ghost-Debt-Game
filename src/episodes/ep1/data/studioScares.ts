@@ -1,45 +1,49 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 
 /**
- * The studio's three scares (Episode 1 prologue; the user's picks on November 24, 2026,
- * in place of the dancer ghost, which was too much for the first scene of the first
- * episode). Each fires once per playthrough (StudioScares.ts):
+ * The haunting of Sora's studio (Episode 1 prologue), rebuilt on November 28, 2026 after
+ * the user found the earlier twenty scares cartoonish: too many, every one behind
+ * Sora's back, each with a sting, a gasp and a jolt. Now one night in five beats, real
+ * sounds only, and things that are wrong more often than things that happen:
  *
- * - picture: in the front room, while Sora has her back to it, the framed picture by the
- *   balcony doors comes off its nail and smashes face down on the floor.
- * - shadow: walking up to the partition (on her way to the back room), a flash of
- *   lightning throws a woman's shadow on the wall beside her, as if someone stood just
- *   behind her; she turns and there is no one. The figure is the Preay, the episode's
- *   ghost, there for the light only.
- * - altar: once Sora has lifted her satchel off the bed and turned away, the family altar
- *   behind her tears out of the wall: the vase smashes, the brass clatters, the bowl
- *   spins, the oil lamp falls and goes out, every light in the house dies and comes back
- *   stuttering. Then the storm breaks and the telephone rings (Prologue.ts).
+ * 1. Ordinary life. Rain, frogs in the flooded street, a tokay gecko on the wall, dogs,
+ *    the evening chanting from a wat. Nothing happens; the house is only a house.
+ * 2. Wrongness. The street goes quiet, one sound at a time: the frogs stop together, the
+ *    chanting thins out, the gecko breaks off in the middle of its call, a dog whines and
+ *    is quiet. The picture by the balcony hangs crooked; later, from the back room, it
+ *    is heard to fall. In the pencilled half of the drawing on the table a woman stands
+ *    among the trees, a little nearer each time Sora looks.
+ * 3. The bathroom. The tap is running. Behind the frosted glass of the closed door a
+ *    woman stands quite still, lit by the bathroom's own bulb; under the door the strip
+ *    of light is broken by her feet. She is gone when Sora comes near. Inside: the
+ *    cistern's water still moving, long black hair on the dipper, and, behind Sora, wet
+ *    bare footprints from the bathroom door to the bed.
+ * 4. The bed and the altar. Something breathes under the bed and stops, as if it heard
+ *    her, when she comes close. Once she has the satchel the altar's three candles bend
+ *    and die one after another, as if someone walked past them; the incense burns down
+ *    to its stubs; the Buddha print slips crooked on its nail. Then the electric light
+ *    sags orange and dies all through the house, the oil flames burning on, and in the
+ *    dark the telephone rings (Prologue.ts).
+ * 5. After the call: once, in a flash of lightning through the airwell, a woman standing
+ *    in the back room's doorway; in the next flash, no one. Then someone on the boards
+ *    of the empty floor above walks when Sora walks and stops when she stops, as far as
+ *    the stairs.
  *
  * Positions are Blender's (tools/areas/ep1_area_studio.py: x east, y north, z up);
  * `runtime` turns them into the game's (x = -x, y = z, z = -y).
  */
 export type StudioScareId =
+  | "silence"
+  | "pictureTilt"
   | "picture"
-  | "shadow"
-  | "altar"
-  | "fan"
-  | "book"
   | "bathFaucet"
   | "bathFrosted"
-  | "bathMirror"
   | "bathTank"
-  | "bathDoor"
-  | "doorWatcher"
-  | "stairSteps"
-  | "balconyKnock"
-  | "phantomRing"
-  | "partitionDoor"
+  | "footprints"
   | "bedBreath"
-  | "chairTurn"
-  | "dropBook"
-  | "balconySlam"
-  | "hallFlash";
+  | "altar"
+  | "sighting"
+  | "upstairs";
 
 export type StudioDoorId =
   "haunt_partition_door" | "haunt_bedroom_door" | "haunt_bath_door" | "haunt_balcony_door";
@@ -55,7 +59,7 @@ export const STUDIO_DOORS: Record<StudioDoorId, StudioDoorConfig> = {
   haunt_partition_door: { openDeg: 88, closedDeg: 0, ajarDeg: 16, initialDeg: 88 },
   // Bedroom starts closed & solid so Sora must press E to open it before entering the back room.
   haunt_bedroom_door: { openDeg: 88, closedDeg: 0, ajarDeg: 14, initialDeg: 0 },
-  // Bathroom starts closed & solid: running water & the frosted-glass shadow pull Sora to open it.
+  // Bathroom starts closed: the running tap and the figure behind its glass draw Sora to it.
   haunt_bath_door: { openDeg: 132, closedDeg: 0, ajarDeg: 18, initialDeg: 0 },
   // West balcony French casement swings inward (+42° around east stile hinge = -42° in Blender Z)
   haunt_balcony_door: { openDeg: -42, closedDeg: 0, ajarDeg: -16, initialDeg: 0 },
@@ -69,9 +73,10 @@ export function isDoorWalkablyOpen(angleRad: number, openRad: number, closedRad:
 }
 
 export type StudioSpaceName = "studio" | "studioBack" | "bathroom";
-export type StudioHauntPhase = 1 | 2 | 3 | 4;
 
 export const studioScareFlag = (id: StudioScareId): string => `ep1.scare.studio.${id}`;
+/** How far the woman in the drawing has come (0–3, StudioSketchFigure.ts). */
+export const SKETCH_FLAG = "ep1.studio.sketch";
 
 /** Where what fell came to rest (node name to position and rotation), for checkpoints. */
 export const FALLEN_FLAG = "ep1.studio.fallen";
@@ -81,10 +86,10 @@ export const runtime = (x: number, y: number, z: number): Vector3 => new Vector3
 /** Blender (x, y) of a runtime point. */
 const plan = (p: Vector3): [number, number] => [-p.x, -p.z];
 
+/** The ceiling of every room on Sora's floor (Blender z; the boards of the floor above). */
+export const CEILING = 3.4;
 /** The front studio, between the facade (y 0) and the partition (y 6). */
 export const FRONT = { y0: 0, y1: 6.0 };
-/** The partition's face on the studio side, its doorway and the plain wall beside it. */
-export const PARTITION = { y: 6.0, door: [0.15, 1.15], wall: [1.3, 4.3] } as const;
 /** The back room begins past the airwell's back wall. */
 export const BACK_ROOM_Y = 9.27;
 /** The rear bathroom annex behind the back bedroom (doorway at y 14.0..14.15). */
@@ -97,64 +102,6 @@ export const BATHROOM = {
   doorAjarDeg: 40,
 } as const;
 
-export const PICTURE = {
-  /** Not before Sora has been in the room this long (s). */
-  after: 20,
-  /** How far she must be from it (m, along the floor). */
-  near: 1.6,
-  far: 5.5,
-  /** At least this far round from where she is looking (degrees): behind her. */
-  behind: 110,
-  /** How long the fall runs before what fell is laid still (s). */
-  settle: 3,
-};
-
-export const SHADOW = {
-  /** Not before Sora has been in the room this long (s). */
-  after: 15,
-  /** How far from the partition she must be (m): close, so the figure is behind her. */
-  near: 0.5,
-  far: 1.35,
-  /** How squarely she must face it (her view's share pointing north). */
-  facing: 0.6,
-  /** Where the shadow's head falls: this far beside where she looks (m). */
-  aside: 0.35,
-  /** The flash comes in at a balcony door: its light starts just inside the glass (y),
-   * this high (m), low enough that her shadow is thrown up the wall, not onto the floor.
-   * From outside, 9 m off, it reached the partition's dark boards too weak to show her. */
-  lightAt: 0.3,
-  lightHeight: 1.8,
-  /** The middles of the two balcony doors (x). */
-  doors: [1.2, 3.4],
-  /** The figure stands this much nearer the doors than Sora: just behind her (m). */
-  behindSora: 0.6,
-  /** The flash: pulses (s after the first), how fast each dies (s), how much brighter
-   * than the storm's usual flashes (the strike is over the house, and the partition's
-   * boards are dark). */
-  pulses: [0, 0.13, 0.36],
-  decay: 0.075,
-  gain: 6,
-  /** The reach clip's moment for her pose (s of 2): arms half up, towards Sora. */
-  reach: 1.1,
-};
-
-export const ALTAR = {
-  /** At least this long after the satchel is taken (s). */
-  settle: 0.7,
-  /** The altar this far round from where Sora is looking (degrees)... */
-  behind: 75,
-  /** ...or she has been in the back room with the satchel this long (s). */
-  patience: 6,
-  /** Out of the back room with the satchel this long, it falls anyway, heard from there (s). */
-  offstage: 12,
-  /** The shelf swings down on its east bracket to this (degrees). */
-  tilt: 38,
-  /** How long the fall runs before what fell is laid still (s). */
-  rest: 5,
-  /** After the tear: the lights die (s), and the scare is over once they are back. */
-  powerCut: 1.35,
-};
-
 /** Degrees between where Sora looks (along the floor) and the direction to `target`. */
 export function angleTo(eye: Vector3, forward: Vector3, target: Vector3): number {
   const look = new Vector3(forward.x, 0, forward.z);
@@ -164,13 +111,18 @@ export function angleTo(eye: Vector3, forward: Vector3, target: Vector3): number
   return (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI;
 }
 
+/** Metres between two points along the floor. */
+export function along(a: Vector3, b: Vector3): number {
+  return Math.hypot(a.x - b.x, a.z - b.z);
+}
+
 /** Is Sora in the front studio? */
 export function inFrontStudio(eye: Vector3): boolean {
   const [, y] = plan(eye);
   return y > FRONT.y0 && y < FRONT.y1;
 }
 
-/** Is Sora in the back room? */
+/** Is Sora in the back room (or the bathroom behind it)? */
 export function inBackRoom(eye: Vector3): boolean {
   return plan(eye)[1] > BACK_ROOM_Y;
 }
@@ -188,258 +140,323 @@ export function studioSpaceAt(eye: Vector3): StudioSpaceName {
   return "studio";
 }
 
-/** Current psychological horror escalation phase across the studio floor. */
-export function studioHauntPhase(state: {
-  kitCount: number;
-  visitedBackOrBath: boolean;
-  altarDone: boolean;
-  phoneAnswered: boolean;
-}): StudioHauntPhase {
-  if (state.phoneAnswered) return 4;
-  if (state.altarDone) return 3;
-  if (state.visitedBackOrBath || state.kitCount >= 2) return 2;
-  return 1;
+// ------------------------------------------------------------------ beat 1–2: the street
+
+/**
+ * The street outside and the house around Sora. Seconds are of free time (StudioScares
+ * counts only what Sora can move in). `calm` is the least time nothing happens at all;
+ * then the street goes quiet once she has packed something or seen the back room, and
+ * by `latest` whatever she has done. After that: the frogs stop together at once, the
+ * chanting thins away over `chantFade`, the gecko breaks off mid-call at `gecko`, and a
+ * dog whines and is quiet at `dogs`.
+ */
+export const STREET = {
+  calm: 45,
+  latest: 100,
+  chantFade: 9,
+  gecko: 7,
+  dogs: 13,
+  /** The tokay's third call is cut here (s into sfx_ep2_gecko_2): after "tok", before "kay". */
+  geckoCut: 5.22,
+};
+
+/** Should the street go quiet now? */
+export function silenceDue(time: number, packed: number, sawBackRoom: boolean): boolean {
+  if (time < STREET.calm) return false;
+  return time >= STREET.latest || packed > 0 || sawBackRoom;
 }
 
-/** Phase 1: ceiling fan creeps silently off-camera in the front studio. */
-export function fanDriftDue(time: number, eye: Vector3, forward: Vector3, fan: Vector3): boolean {
-  if (time < 10 || !inFrontStudio(eye)) return false;
-  return angleTo(eye, forward, fan) >= 65;
-}
+// ------------------------------------------------------------------ beat 2: the picture
 
-/** Phase 1: featured shelf book slides out of the bookcase while Sora looks away. */
-export function bookSlideDue(time: number, eye: Vector3, forward: Vector3, book: Vector3): boolean {
-  if (time < 16 || !inFrontStudio(eye)) return false;
-  const d = Math.hypot(book.x - eye.x, book.z - eye.z);
-  if (d < 1.1 || d > 4.6) return false;
-  return angleTo(eye, forward, book) >= 95;
-}
+/**
+ * The picture by the balcony doors. `after` s into the silence, while Sora is not
+ * looking at it, it is found hanging crooked (`tilt`, degrees, about its nail). `fall` s
+ * later, if she is far off in the back of the house (at least `heardFrom` m), it comes
+ * off the nail: she hears it, and finds it on the floor.
+ */
+export const PICTURE = { after: 6, tilt: 7.5, fall: 30, heardFrom: 7 };
 
-/** Phase 2: Sora is in the back bedroom facing the closed frosted-glass bathroom door. */
-export function bathFrostedDue(
-  eye: Vector3,
-  forward: Vector3,
-  bathDoor: Vector3,
-  doorClosed: boolean,
-): boolean {
-  if (!doorClosed || !inBackRoom(eye) || inBathroom(eye)) return false;
-  const d = Math.hypot(bathDoor.x - eye.x, bathDoor.z - eye.z);
-  if (d < 0.9 || d > 4.2) return false;
-  return angleTo(eye, forward, bathDoor) <= 42;
-}
-
-/** Phase 2: Sora steps into the bathroom and faces the antique foxed mirror. */
-export function bathMirrorDue(eye: Vector3, forward: Vector3, mirror: Vector3): boolean {
-  if (!inBathroom(eye)) return false;
-  const d = Math.hypot(mirror.x - eye.x, mirror.z - eye.z);
-  if (d > 2.15) return false;
-  return angleTo(eye, forward, mirror) <= 34;
-}
-
-/** Phase 2: looking toward the dark tiled Khmer water cistern triggers ripples and dipper shift. */
-export function bathTankDue(eye: Vector3, forward: Vector3, tank: Vector3): boolean {
-  if (!inBathroom(eye)) return false;
-  const d = Math.hypot(tank.x - eye.x, tank.z - eye.z);
-  if (d > 2.35) return false;
-  return angleTo(eye, forward, tank) <= 45;
-}
-
-/** Phase 2: after the mirror scare, the louvred door creaks partway shut behind her. */
-export function bathDoorDue(
-  eye: Vector3,
-  forward: Vector3,
-  door: Vector3,
-  mirrorDone: boolean,
-): boolean {
-  if (!mirrorDone || !inBathroom(eye)) return false;
-  const d = Math.hypot(door.x - eye.x, door.z - eye.z);
-  if (d > 2.7) return false;
-  return angleTo(eye, forward, door) >= 75;
-}
-
-/** Phase 4: glancing north down the corridor reveals a figure peeking around the back doorway. */
-export function doorWatcherDue(
-  eye: Vector3,
-  forward: Vector3,
-  watcher: Vector3,
-  phoneAnswered: boolean,
-): boolean {
-  if (!phoneAnswered || inBackRoom(eye)) return false;
-  const [, y] = plan(eye);
-  if (y < 2.2 || y > 8.6) return false;
-  return angleTo(eye, forward, watcher) <= 32;
-}
-
-/** Phase 4: reaching the stair gate with the full kit triggers hurried footsteps behind Sora. */
-export function stairStepsDue(
-  eye: Vector3,
-  stairDoor: Vector3,
-  phoneAnswered: boolean,
-  kitComplete: boolean,
-): boolean {
-  if (!phoneAnswered || !kitComplete) return false;
-  return Math.hypot(stairDoor.x - eye.x, stairDoor.z - eye.z) <= 2.2;
-}
-
-/** Phase 1/2: three urgent knocks tap directly on the wet balcony glass behind Sora. */
-export function balconyKnockDue(
-  time: number,
-  eye: Vector3,
-  forward: Vector3,
-  balcony: Vector3,
-): boolean {
-  if (time < 26 || !inFrontStudio(eye)) return false;
-  const d = Math.hypot(balcony.x - eye.x, balcony.z - eye.z);
-  if (d < 1.2 || d > 5.4) return false;
-  return angleTo(eye, forward, balcony) >= 85;
-}
-
-/** Phase 2: solitary impossible half-ring from the unpowered hallway phone before the altar falls. */
-export function phantomRingDue(
-  time: number,
-  eye: Vector3,
-  visitedBackOrBath: boolean,
-  altarDone: boolean,
-): boolean {
-  if (altarDone || !visitedBackOrBath || time < 32) return false;
-  return inBackRoom(eye) || inFrontStudio(eye);
-}
-
-/** Phase 2: close-mic low breathing rises from under the bed as Sora nears the satchel. */
-export function bedBreathDue(eye: Vector3, bedAt: Vector3, altarDone: boolean): boolean {
-  if (altarDone || !inBackRoom(eye) || inBathroom(eye)) return false;
-  return Math.hypot(bedAt.x - eye.x, bedAt.z - eye.z) <= 2.1;
-}
-
-/** Phase 2/3: wooden stool silently rotates toward the doorway while Sora looks away. */
-export function chairTurnDue(
-  time: number,
-  eye: Vector3,
-  forward: Vector3,
-  stoolAt: Vector3,
-  visitedBackOrBath: boolean,
-): boolean {
-  if (!visitedBackOrBath || time < 22 || !inFrontStudio(eye)) return false;
-  const d = Math.hypot(stoolAt.x - eye.x, stoolAt.z - eye.z);
-  if (d < 0.8 || d > 4.8) return false;
-  return angleTo(eye, forward, stoolAt) >= 80;
-}
-
-/** Phase 2/3: upper bookcase volume drops heavily onto the cement floor behind Sora. */
-export function dropBookDue(
-  time: number,
-  eye: Vector3,
-  forward: Vector3,
-  bookAt: Vector3,
-  visitedBackOrBath: boolean,
-): boolean {
-  if (!visitedBackOrBath || time < 28 || !inFrontStudio(eye)) return false;
-  const d = Math.hypot(bookAt.x - eye.x, bookAt.z - eye.z);
-  if (d < 1.2 || d > 4.6) return false;
-  return angleTo(eye, forward, bookAt) >= 85;
-}
-
-/** Phase 4: glancing north through the flickering airwell flashes a motionless figure in the hall. */
-export function hallFlashDue(
-  eye: Vector3,
-  forward: Vector3,
-  backDoorAt: Vector3,
-  phoneAnswered: boolean,
-): boolean {
-  if (!phoneAnswered || inBackRoom(eye)) return false;
-  const [, y] = plan(eye);
-  if (y < 5.6 || y > 8.6) return false;
-  return angleTo(eye, forward, backDoorAt) <= 38;
-}
-
-/** Should the picture fall now? */
-export function pictureDue(
-  time: number,
+export function pictureTiltDue(
+  sinceSilence: number,
   eye: Vector3,
   forward: Vector3,
   picture: Vector3,
 ): boolean {
-  if (time < PICTURE.after || !inFrontStudio(eye)) return false;
-  const d = Math.hypot(picture.x - eye.x, picture.z - eye.z);
-  if (d < PICTURE.near || d > PICTURE.far) return false;
-  return angleTo(eye, forward, picture) >= PICTURE.behind;
+  if (sinceSilence < PICTURE.after) return false;
+  return !inFrontStudio(eye) || angleTo(eye, forward, picture) >= 100;
 }
 
-/** The shadow scare's set-up, in runtime coordinates. */
-export interface ShadowShot {
-  /** Where the flash comes from, and the point on the wall it is aimed at (the head's shadow). */
-  light: Vector3;
-  wall: Vector3;
-  /** Where the figure stands, and which way she faces (yaw, 0 = +Z). */
-  feet: Vector3;
-  yaw: number;
+export function pictureFallDue(sinceTilt: number, eye: Vector3, picture: Vector3): boolean {
+  return sinceTilt >= PICTURE.fall && along(eye, picture) >= PICTURE.heardFrom;
 }
+
+// ------------------------------------------------------------------ beat 2: the drawing
 
 /**
- * Where to put the light and the figure so her head's shadow falls on the partition just
- * beside where Sora is looking, the figure standing behind her; null if Sora is not
- * walking up to the partition. `headHeight`: the figure's head above her feet (m).
+ * How far the woman in the drawing may have come: 1 once the street is quiet, 2 once
+ * the bathroom has shown her, 3 after the telephone call. She moves only while the
+ * drawing is out of Sora's sight (`sketchUnseen`).
  */
-export function shadowShot(
-  time: number,
+export function sketchStage(silence: boolean, bathroom: boolean, called: boolean): number {
+  if (called) return 3;
+  if (bathroom) return 2;
+  return silence ? 1 : 0;
+}
+
+export function sketchUnseen(eye: Vector3, forward: Vector3, sheet: Vector3): boolean {
+  return along(eye, sheet) > 2.6 || angleTo(eye, forward, sheet) > 80;
+}
+
+// ------------------------------------------------------------------ beat 3: the bathroom
+
+/**
+ * The woman behind the frosted glass of the closed bathroom door. She is put there,
+ * `after` s into the silence, while Sora is in the back room with her back to the door
+ * (`away` degrees or more), so that she is simply there when Sora turns; she has been
+ * seen once Sora faces the door (within `facing` degrees) from `near`–`far` m. Seen, she
+ * goes (the bulb dips, and when it comes back she is gone, and the tap with her) once
+ * Sora is within `leave` m, opens the door, looks away for `unwatched` s, or has
+ * watched her for `stay` s. Unseen, she is taken away when Sora leaves the room.
+ */
+export const SILHOUETTE = {
+  after: 12,
+  away: 70,
+  near: 1.6,
+  far: 4.8,
+  facing: 30,
+  leave: 1.35,
+  unwatched: 0.6,
+  stay: 9,
+};
+
+export function silhouettePlaceDue(
+  sinceSilence: number,
   eye: Vector3,
   forward: Vector3,
-  headHeight = 1.55,
-): ShadowShot | null {
-  if (time < SHADOW.after || !inFrontStudio(eye)) return null;
-  const [x, y] = plan(eye);
-  const fromWall = PARTITION.y - y;
-  if (fromWall < SHADOW.near || fromWall > SHADOW.far) return null;
-  // Her view along the floor, in Blender's axes; north is +y.
-  const flat = Math.hypot(forward.x, forward.z);
-  if (flat < 1e-6) return null;
-  const fx = -forward.x / flat,
-    fy = -forward.z / flat;
-  if (fy < SHADOW.facing) return null;
-  // Where her eyes meet the wall, then a step aside onto plain wall (never the doorway).
-  const look = x + (fx * fromWall) / fy;
-  const [w0, w1] = PARTITION.wall;
-  const clamp = (t: number) => Math.max(w0, Math.min(w1, t));
-  const east = clamp(look + SHADOW.aside),
-    west = clamp(look - SHADOW.aside);
-  // Beside her gaze, not on it; where the wall runs out on one side, the other.
-  const tx = Math.abs(east - look) >= 0.2 ? east : Math.abs(west - look) >= 0.2 ? west : east;
-  const wallY = PARTITION.y - 0.01;
-  // The figure stands just behind Sora, on the line from that point on the wall back
-  // through the middle of the nearer balcony door.
-  const door = SHADOW.doors.reduce((a, b) => (Math.abs(b - tx) < Math.abs(a - tx) ? b : a));
-  const head = { y: y - SHADOW.behindSora, x: 0 };
-  head.x = tx + ((door - tx) * (wallY - head.y)) / wallY;
-  // The light on the same line, just inside the door; her head's shadow lands where that
-  // line, tipped down through her head, meets the wall (a little under her own height).
-  const ly = SHADOW.lightAt;
-  const light = {
-    x: tx + ((head.x - tx) * (wallY - ly)) / (wallY - head.y),
-    y: ly,
-    z: SHADOW.lightHeight,
-  };
-  const reach = (wallY - ly) / (head.y - ly);
-  const wall = { x: tx, y: wallY, z: light.z + (headHeight - light.z) * reach };
-  if (wall.z < 0.8) return null;
-  const feet = runtime(head.x, head.y, 0);
-  return {
-    light: runtime(light.x, light.y, light.z),
-    wall: runtime(wall.x, wall.y, wall.z),
-    feet,
-    yaw: Math.atan2(eye.x - feet.x, eye.z - feet.z),
-  };
+  door: Vector3,
+  doorClosed: boolean,
+): boolean {
+  if (sinceSilence < SILHOUETTE.after || !doorClosed) return false;
+  if (!inBackRoom(eye) || inBathroom(eye)) return false;
+  if (along(eye, door) < SILHOUETTE.near) return false;
+  return angleTo(eye, forward, door) >= SILHOUETTE.away;
+}
+
+export function silhouetteSeen(eye: Vector3, forward: Vector3, door: Vector3): boolean {
+  if (!inBackRoom(eye) || inBathroom(eye)) return false;
+  const d = along(eye, door);
+  if (d < SILHOUETTE.near * 0.6 || d > SILHOUETTE.far) return false;
+  return angleTo(eye, forward, door) <= SILHOUETTE.facing;
+}
+
+/** Looking at the cistern from close by in the bathroom: its water is still moving. */
+export function bathTankDue(eye: Vector3, forward: Vector3, tank: Vector3): boolean {
+  if (!inBathroom(eye)) return false;
+  if (along(eye, tank) > 2.35) return false;
+  return angleTo(eye, forward, tank) <= 45;
 }
 
 /**
- * Should the altar fall now? Sora has had the satchel `holding` seconds, has been in the
- * back room with it `waited` seconds (and out of it `outside` seconds), and the altar is
- * `away` degrees round from her view. Out of the room it still falls in the end: the
- * telephone rings only after it, and she must not be left waiting for it.
+ * Wet bare footprints from the bathroom door to the west side of the bed, where they
+ * stop: [Blender x, y, which foot (-1 left, 1 right)]. Each points to the next; the last
+ * two are a pair side by side, turned to face the bed (east).
  */
-export function altarDue(holding: number, waited: number, away: number, outside = 0): boolean {
-  if (holding < ALTAR.settle) return false;
-  return away >= ALTAR.behind || waited >= ALTAR.patience || outside >= ALTAR.offstage;
+export const FOOTPRINTS: readonly (readonly [number, number, -1 | 1])[] = [
+  [2.36, 13.9, -1],
+  [2.6, 13.64, 1],
+  [2.72, 13.36, -1],
+  [2.96, 13.12, 1],
+  [3.06, 12.86, -1],
+  [3.27, 12.72, 1],
+  [3.27, 12.9, -1],
+];
+
+/** Heading of footprint `i` (Blender, radians from +x): towards the next, the pair east. */
+export function footprintHeading(i: number): number {
+  const n = FOOTPRINTS.length;
+  if (i >= n - 2) return 0;
+  const [x0, y0] = FOOTPRINTS[i];
+  const [x1, y1] = FOOTPRINTS[i + 1];
+  return Math.atan2(y1 - y0, x1 - x0);
 }
+
+/** Where the footprints lead (the bed's west side), in runtime coordinates. */
+export const footprintsEnd = (): Vector3 => runtime(3.2, 12.76, 0);
+
+/**
+ * The footprints are there when Sora, inside the bathroom after the silence, has her
+ * back to its doorway: they are laid behind her, and she finds them when she turns.
+ */
+export function footprintsDue(eye: Vector3, forward: Vector3, doorway: Vector3): boolean {
+  return inBathroom(eye) && angleTo(eye, forward, doorway) >= 110;
+}
+
+/** Seconds after they are laid that the footprints start to dry, and how long it takes. */
+export const DRYING = { after: 120, takes: 90 };
+
+/** How wet each footprint still is (0–1), `seconds` after they were laid; older first. */
+export function footprintWetness(seconds: number, index: number, count: number): number {
+  const start = DRYING.after + (index / Math.max(1, count - 1)) * DRYING.takes * 0.4;
+  const t = (seconds - start) / (DRYING.takes * 0.6);
+  return Math.max(0, Math.min(1, 1 - t));
+}
+
+// ------------------------------------------------------------------ beat 4: the bed and altar
+
+/** Under the bed, at the head end (the mattress is y 12.02..13.88, x 3.42..4.28). */
+export const UNDER_BED = { x: 3.85, y: 12.9, z: 0.18 };
+
+/**
+ * Breathing under the bed: it starts when Sora comes within `hear` m of it, after the
+ * silence (`after` s in) or once the footprints are down, and stops dead, mid-breath,
+ * when she comes within `noticed` m, or takes the satchel.
+ */
+export const BED = { hear: 2.4, noticed: 1.15, after: 25 };
+
+export function bedBreathDue(
+  eye: Vector3,
+  sinceSilence: number,
+  footprints: boolean,
+  omen: boolean,
+): boolean {
+  if (omen || !inBackRoom(eye) || inBathroom(eye)) return false;
+  if (sinceSilence < BED.after && !footprints) return false;
+  const d = along(eye, runtime(UNDER_BED.x, UNDER_BED.y, 0));
+  return d <= BED.hear && d > BED.noticed;
+}
+
+/**
+ * The altar's omen and the brownout. Once Sora has held the satchel `settle` s: in the
+ * back room, as soon as the altar is in her view (within `inView` degrees), or after
+ * `patience` s; out of it, after `offstage` s, unseen, so the telephone always rings.
+ */
+export const ALTAR = { settle: 1.2, inView: 55, patience: 9, offstage: 25 };
+
+export function altarDue(holding: number, inside: boolean, away: number): boolean {
+  if (holding < ALTAR.settle) return false;
+  if (!inside) return holding >= ALTAR.offstage;
+  return away <= ALTAR.inView || holding >= ALTAR.patience;
+}
+
+/**
+ * The omen, in seconds from its start: a draught runs along the altar shelf from west
+ * to east (as if someone walked past it), each candle bending and dying in turn; the
+ * incense burns down to stubs over `incense`; the print slips crooked (`printTilt`,
+ * degrees); then the brownout (`BROWNOUT`) starts, and once it is over the telephone
+ * may ring (`done`).
+ */
+export const OMEN = {
+  candles: [0.55, 1.35, 2.05],
+  incense: [0.3, 4.0] as const,
+  print: 2.7,
+  printTilt: 4,
+  brownout: 4.3,
+  done: 4.3 + 5.2,
+};
+
+/**
+ * The house's electric light during the brownout, `t` s in (1 full, 0 out): the bulbs
+ * sag and redden, catch, sag again and die, flickering as a failing supply does. The oil
+ * lamps and candles are not on the mains and burn on.
+ */
+export const BROWNOUT = {
+  /** [s, level] corners; a flutter rides on the slopes between them. */
+  curve: [
+    [0, 1],
+    [1.1, 0.62],
+    [1.3, 0.36],
+    [1.45, 0.56],
+    [2.9, 0.3],
+    [3.15, 0.46],
+    [4.2, 0.08],
+    [4.35, 0.22],
+    [4.5, 0.03],
+    [4.62, 0.12],
+    [4.75, 0],
+  ] as const satisfies readonly (readonly [number, number])[],
+  /** Seconds until it is over. */
+  length: 4.75,
+};
+
+export function brownoutAt(t: number): number {
+  const curve = BROWNOUT.curve;
+  if (t <= 0) return 1;
+  if (t >= BROWNOUT.length) return 0;
+  for (let i = 1; i < curve.length; i++) {
+    const [t1, v1] = curve[i];
+    if (t > t1) continue;
+    const [t0, v0] = curve[i - 1];
+    const k = (t - t0) / (t1 - t0);
+    const base = v0 + (v1 - v0) * k;
+    // A failing supply flutters, more as it falls.
+    const flutter = 0.06 * (1 - base) * Math.sin(t * 47) * Math.sin(t * 13 + 1.1);
+    return Math.max(0, Math.min(1, base + flutter));
+  }
+  return 0;
+}
+
+/**
+ * After the call the supply comes back weak: ramping up over `rise` s with two catches,
+ * to `level`, from then on wavering and now and then dipping.
+ */
+export const MAINS_RETURN = { rise: 1.6, level: 0.52 };
+
+export function mainsReturnAt(t: number): number {
+  if (t <= 0) return 0;
+  if (t < 0.35) return 0.3 * (t / 0.35);
+  if (t < 0.48) return 0.04;
+  if (t < 0.9) return 0.2 + 0.25 * ((t - 0.48) / 0.42);
+  if (t < 1.02) return 0.1;
+  if (t < MAINS_RETURN.rise) return 0.3 + (MAINS_RETURN.level - 0.3) * ((t - 1.02) / 0.58);
+  return MAINS_RETURN.level;
+}
+
+/** How red a tungsten bulb burns at `level` of its voltage: its colour [r, g, b]. */
+export function tungstenAt(level: number): [number, number, number] {
+  const l = Math.max(0, Math.min(1, level));
+  return [1, 0.5 + 0.5 * Math.sqrt(l), 0.22 + 0.78 * l];
+}
+
+// ------------------------------------------------------------------ beat 5: after the call
+
+/** The back room's doorway from the airwell walkway, where she is seen. */
+export const DOORWAY = { x: 0.6, y: 9.5 };
+
+/**
+ * The sighting: `after` s after the call, Sora out in the walkway or the front studio
+ * (Blender y `from`..`to`), at least `distance` m off, looking down the walkway to the
+ * back room's doorway (within `facing` degrees).
+ */
+export const SIGHTING = { after: 5, from: 2.0, to: 8.4, distance: 2.6, facing: 24 };
+
+export function sightingDue(sinceCall: number, eye: Vector3, forward: Vector3): boolean {
+  if (sinceCall < SIGHTING.after || inBackRoom(eye)) return false;
+  const [, y] = plan(eye);
+  if (y < SIGHTING.from || y > SIGHTING.to) return false;
+  const door = runtime(DOORWAY.x, DOORWAY.y, 0);
+  if (along(eye, door) < SIGHTING.distance) return false;
+  return angleTo(eye, forward, door) <= SIGHTING.facing;
+}
+
+/**
+ * Someone on the floor above, keeping pace with Sora from just behind her: each of her
+ * steps answered `delay` s later, `behind` m back; when she stops, one more step, then
+ * nothing; standing still `stillCreak` s, a board creaks right over her. From the
+ * sighting (or `fallback` s after the call), until she is within `gate` m of the stairs.
+ */
+export const UPSTAIRS = { delay: 0.32, behind: 1.3, stillCreak: 4, fallback: 25, gate: 2.3 };
+
+/** Where the step above lands: over the floor `behind` m back along her heading. */
+export function stepAbove(feet: Vector3, forward: Vector3): Vector3 {
+  const flat = Math.hypot(forward.x, forward.z) || 1;
+  return new Vector3(
+    feet.x - (forward.x / flat) * UPSTAIRS.behind,
+    CEILING + 0.12,
+    feet.z - (forward.z / flat) * UPSTAIRS.behind,
+  );
+}
+
+// ------------------------------------------------------------------ saves
 
 /** Poses of what fell, as stored in FALLEN_FLAG (millimetres and four decimals). */
 export function encodePoses(poses: Record<string, readonly number[]>): string {

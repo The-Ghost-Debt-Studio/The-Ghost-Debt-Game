@@ -310,7 +310,7 @@ export class ActOne {
     await this.vigil.load();
 
     this.night = new NightLife(game, this.area, () =>
-      Math.max(this.saveShrine?.silence ?? 0, this.villageAudio?.silence ?? 0),
+      Math.max(this.saveShrine?.silence ?? 0, this.villageAudio?.silence ?? 0, this.krasueHush()),
     );
     this.soundscape = new Soundscape(game, () =>
       Math.max(this.night.threatSilence, this.villageAudio?.silence ?? 0),
@@ -336,10 +336,15 @@ export class ActOne {
     );
     game.scene.onDisposeObservable.addOnce(() => this.clock.dispose());
 
-    this.horror = new VillageHorrorDirector(game, this.lights, this.villageAudio, preay, (x, z) =>
-      this.border.groundAt(x, z),
+    this.horror = new VillageHorrorDirector(
+      game,
+      this.lights,
+      this.villageAudio,
+      preay,
+      (x, z) => this.border.groundAt(x, z),
+      this.night,
+      this.vigil,
     );
-    this.horror.onClockGlitch = (sec) => this.clock.glitch(sec);
     await this.horror.load();
 
     this.betel = new BetelOffering(game, this.area, offeringModels);
@@ -363,14 +368,10 @@ export class ActOne {
       (x, z) => this.border.groundAt(x, z),
       () => this.beats.saveProgress(),
       {
-        onBarberRadioSilenced: () => this.horror.triggerBarberHeadless(),
-        onFenceWardSnapped: (at) => this.horror.triggerProvokedPreay(at),
-        onWellTugFailed: (wellPos) => this.horror.triggerWellHeadless(wellPos),
-        onWardMistake: (stPos) => this.horror.triggerProvokedPreay(stPos),
-        onClockCursed: (clockPos) => {
-          this.clock.glitch(12);
-          this.horror.triggerProvokedPreay(clockPos);
-        },
+        // A mistake no longer sets her on Sora: the night gets worse, and stays worse.
+        onFenceWardSnapped: () => this.horror.mistake("cord"),
+        onWardMistake: () => this.horror.mistake("ward"),
+        onClockCursed: () => this.horror.mistake("clock"),
         onMilestoneClock: (time, label) => this.clock.announce(time, label, true),
       },
     );
@@ -400,6 +401,7 @@ export class ActOne {
     );
     this.ritual = new FinalRitual(game, this.area, this.lights, () => this.beats.saveProgress());
     this.krasue = new KrasueEncounter(game, this.vigil, this.villageAudio);
+    this.hunt.onJarOpened = (jar) => this.horror.jarOpened(jar.id, jar.root, jar.contents);
 
     this.saveShrine = new PhraPhum(game, SAVE_SHRINE_POSITION);
     new SavePoint(
@@ -436,6 +438,14 @@ export class ActOne {
     console.info(
       `[ActOne] ${roadDressed} village road materials dressed, ${roadLimited} road meshes drawn only near`,
     );
+  }
+
+  /** The frogs and insects fall quiet under the Krasue as it passes over the fields. */
+  private krasueHush(): number {
+    const brain = this.krasue?.brain;
+    if (!brain || brain.hidden) return 0;
+    const d = Vector3.Distance(this.game.player.feet, brain.position);
+    return Math.max(0, Math.min(1, (34 - d) / 18));
   }
 
   private candlelitSight(dt: number): void {
@@ -651,11 +661,10 @@ export class ActOne {
       huntChill * 0.9,
     );
     this.score.pressure(pressure);
-    // Drive Sora's physical fear vignette, subtle handheld tremor, and chest heartbeat directly from horror pressure
-    const fearTarget = Math.min(1, Math.max(this.horror.dread * 0.9, pressure * 0.85));
-    game.atmosphere.mood.fear += (fearTarget - game.atmosphere.mood.fear) * Math.min(1, dt * 3.0);
-    game.player.dreadTremor = Math.max(0, (fearTarget - 0.28) / 0.72);
-    this.villageAudio.setHeartbeat(Math.max(0, (fearTarget - 0.3) / 0.7));
+    // Sora's fear narrows her sight a little; no heartbeat, no shaking picture.
+    const fearTarget = Math.min(1, pressure * 0.6);
+    game.atmosphere.mood.fear += (fearTarget - game.atmosphere.mood.fear) * Math.min(1, dt * 1.5);
+    game.player.dreadTremor = 0;
     game.wind.calm = Math.max(
       this.night.threatSilence,
       this.villageAudio.silence,
@@ -724,6 +733,7 @@ export class ActOne {
     this.night.stopForDawn();
     this.soundscape.stop();
     this.krasue.stop();
+    this.horror.stop();
     this.lowMist?.stop();
     this.sky.dome.setEnabled(false);
     this.lights.dawn();
@@ -786,7 +796,6 @@ export class ActOne {
     this.score.onSting = (kind, volume) =>
       stingGust(this.game.wind, kind, volume, this.score.lead(kind));
     await this.score.load(ep1AudioUrls("amb_ep1_village_dread"));
-    this.horror.score = this.score;
     this.saveShrine.score = this.score;
 
     await this.villageAudio.load();

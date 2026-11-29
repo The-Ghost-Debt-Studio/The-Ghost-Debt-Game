@@ -6,6 +6,7 @@ import {
   WALKER_CATCH_DISTANCE,
   WALKER_ROUTE,
   WALKER_SPEED,
+  type WalkerAct,
 } from "../data/walker";
 
 export type WalkerState = "idle" | "walking" | "investigating" | "caught" | "complete";
@@ -27,6 +28,18 @@ export class WalkerBrain {
   }
   get waiting(): boolean {
     return this.pause > 0;
+  }
+
+  /** What she is doing where she has stopped on her round (null walking, or listening). */
+  get act(): WalkerAct | null {
+    if (this.pause <= 0 || this.state !== "walking") return null;
+    return WALKER_ROUTE[this.routeIndex - 1]?.act ?? null;
+  }
+
+  /** Seconds she has been stopped there. */
+  get paused(): number {
+    const total = WALKER_ROUTE[this.routeIndex - 1]?.pause ?? 0;
+    return Math.max(0, total - this.pause);
   }
 
   start(): void {

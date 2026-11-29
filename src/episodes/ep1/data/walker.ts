@@ -18,8 +18,16 @@ export const WARDROBES = [
 ] as const;
 
 const F = HOUSE_FLOOR;
+
+/**
+ * What she does where she stops (the user, Nov 29, 2026: her round as a woman who lived
+ * here keeps it): in Kanha's room she stands at the foot of the bed, head bowed, and lets
+ * out a long breath; in the washing room, where Sok was washed, she pours water.
+ */
+export type WalkerAct = "kanha" | "washing";
+
 /** The house's real stairs and doorways (tools/areas/stilt_house.py). */
-export const WALKER_ROUTE = [
+export const WALKER_ROUTE: readonly { at: Vector3; pause?: number; act?: WalkerAct }[] = [
   // Out of the dark under the back block, east of the house, to the rear stairs' foot.
   { at: new Vector3(-9.4, 0, -28.2) },
   { at: new Vector3(-2.75, 0, -29.6) },
@@ -29,10 +37,16 @@ export const WALKER_ROUTE = [
   { at: new Vector3(0, F, -32.25) },
   // Down the long corridor; it stands at Sok's study door.
   { at: new Vector3(0, F, -25.05), pause: 4 },
+  // Across into Kanha's room, kept as it was in 1920, to the foot of her bed; and back.
+  { at: new Vector3(-1.45, F, -25.05) },
+  { at: new Vector3(-5.3, F, -25.15), pause: 6.5, act: "kanha" },
+  { at: new Vector3(-1.45, F, -25.05) },
+  { at: new Vector3(0, F, -25.05) },
   { at: new Vector3(0, F, -22.7) },
-  // Through the washing room behind the altar and its east door into the hall.
+  // Through the washing room behind the altar and its east door into the hall; she
+  // stops where the body was washed and pours water.
   { at: new Vector3(-0.85, F, -22.6) },
-  { at: new Vector3(-0.85, F, -20.6) },
+  { at: new Vector3(-0.85, F, -20.6), pause: 5.5, act: "washing" },
   { at: new Vector3(-2.45, F, -18.4) },
   { at: new Vector3(-2.45, F, -16.6) },
   { at: new Vector3(0, F, -12.4) },

@@ -9,17 +9,16 @@ const HEAD = 1.62;
 
 /**
  * Preay's intimate, spatialized vocal & movement presence (Acts II–III & village stalks):
- * backed by real mastered CC0 wet throat-rattle, close-mic breath, neck-crack, and wet drag
- * recordings (replacing the old metallic synth buzz), with procedural fallback offline.
+ * backed by real recordings: her close breath, a breath drawn in as she stops to listen,
+ * and her bare feet dragging in the mud (no throat rattle; Nov 29, 2026), with procedural
+ * fallback offline.
  */
 export class StalkerVoice {
   private readonly drags: StaticSound[] = [];
   private breath: StaticSound | null = null;
-  private rattle: StaticSound | null = null;
   private sniffSound: StaticSound | null = null;
   private breathing = false;
   private next = 0;
-  private rattleCooldown = 0;
 
   constructor(private readonly volume = 0.62) {}
 
@@ -28,10 +27,10 @@ export class StalkerVoice {
     const rate = audio.context.sampleRate;
     const at = Vector3.Zero();
 
-    const [recBreath, recRattle, recWhisper, recSplash] = await Promise.all([
+    // Her breath, a breath drawn in as she stops to listen, her bare feet in the mud.
+    const [recBreath, recSniff, recSplash] = await Promise.all([
       audio.load(ep1AudioUrls("sfx_ep1_preay_breath_1")),
-      audio.load(ep1AudioUrls("sfx_ep1_preay_rattle")),
-      audio.load(ep1AudioUrls("sfx_ep1_preay_whisper_1")),
+      audio.load(ep1AudioUrls("sfx_ep1_preay_breath_2")),
       audio.load(ep1AudioUrls("sfx_ep1_taxi_mud_splash_1")),
     ]);
 
@@ -55,18 +54,9 @@ export class StalkerVoice {
       { panning: "HRTF", loop: true, minDistance: 1.4, maxDistance: 22, volume: 0 },
     );
 
-    if (recRattle) {
-      this.rattle = await audio.spatialSound(`${name}_rattle`, recRattle, "threat", at, {
-        panning: "HRTF",
-        minDistance: 1.5,
-        maxDistance: 24,
-        volume: this.volume * 0.9,
-      });
-    }
-
     this.sniffSound = await audio.spatialSound(
       `${name}_sniff`,
-      recWhisper ?? audio.buffer(sniff(rate, seededRandom(seed + 12)), rate),
+      recSniff ?? audio.buffer(sniff(rate, seededRandom(seed + 12)), rate),
       "threat",
       at,
       { panning: "HRTF", minDistance: 1.6, maxDistance: 22, volume: this.volume * 0.85 },
@@ -94,21 +84,11 @@ export class StalkerVoice {
     breath.playbackRate = 0.92 + 0.36 * urgency;
     if (!this.breathing) breath.play();
     this.breathing = true;
-    this.rattleCooldown -= 0.016;
-    if (this.rattle && urgency > 0.35 && this.rattleCooldown <= 0) {
-      this.rattleCooldown = 4.2 + Math.random() * 3.5;
-      this.rattle.spatial.position = headPos.clone();
-      this.rattle.volume = this.volume * (0.7 + 0.3 * urgency) * presence;
-      this.rattle.play();
-    }
+    // Only her breath: no throat rattle, however hard she hurries (Nov 29, 2026).
   }
 
   sniffAt(feet: Vector3): void {
     const pos = feet.add(new Vector3(0, HEAD - 0.1, 0));
-    if (this.rattle) {
-      this.rattle.spatial.position = pos.clone();
-      this.rattle.play();
-    }
     if (this.sniffSound) {
       this.sniffSound.spatial.position = pos;
       this.sniffSound.play();
@@ -118,7 +98,6 @@ export class StalkerVoice {
   stop(): void {
     this.breathe(null);
     for (const drag of this.drags) drag.stop();
-    this.rattle?.stop();
     this.sniffSound?.stop();
   }
 }

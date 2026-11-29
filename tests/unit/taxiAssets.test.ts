@@ -518,7 +518,7 @@ describe("authored taxi assets", () => {
         .listAnimations()
         .map((a) => a.getName())
         .sort(),
-    ).toEqual(["hurry", "reach", "stand", "walk"]);
+    ).toEqual(["carry", "comb", "grieve", "hurry", "reach", "stand", "walk"]);
     const joints = root
       .listSkins()[0]
       .listJoints()
