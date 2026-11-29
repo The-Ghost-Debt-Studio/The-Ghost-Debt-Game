@@ -55,7 +55,9 @@ The game picks a starting preset from the graphics adapter and lowers the render
 
 ## 🚀 Getting Started
 
-Requires [Node.js](https://nodejs.org) 20+ and a WebGPU browser. Before adding art or audio files, install [Git LFS](https://git-lfs.com) (`git lfs install`).
+Requires [Node.js](https://nodejs.org) 20+ and a WebGPU browser. Before adding game assets under `public/assets/`, install [Git LFS](https://git-lfs.com) (`git lfs install`).
+
+**Source art.** The editable art under `art-source/` (Blender scenes, scans, textures, source audio, motion capture) is not in Git: it lives on the working machine and is backed up separately; only its notes, JSON and scripts are versioned. The game builds from `public/assets/` alone. Versions committed before November 29, 2026 remain in the history.
 
 ```bash
 npm install
@@ -101,7 +103,7 @@ npm run dev
 ├── public/              Static files served as-is
 │   ├── assets/          Optimised game assets (shared/, ep1/, ep2/, ep3/) — Git LFS
 │   └── fonts/           Ubuntu and Preah Vihear, with licences
-├── art-source/          Editable art: blender/, textures/, audio/ — Git LFS
+├── art-source/          Editable art: blender/, textures/, audio/ — kept out of Git (see Source art)
 ├── art-export/          Unoptimised Blender exports (not committed)
 ├── tools/               export-blends.mjs, build-assets.mjs, vendor-decoders.mjs, build-docs.sh
 ├── .github/workflows/   CI: type-check, lint, test, build on every push
