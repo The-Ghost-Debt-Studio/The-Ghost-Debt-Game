@@ -1,5 +1,5 @@
 """Points images whose files have moved back at this checkout. Patch scripts run
-from git worktrees (../The-Unbroken-Debt-ep1, .claude/worktrees/...) saved
+from other git worktrees (such as ../The-Unbroken-Debt-ep1) saved
 relative paths into those worktrees; once a worktree is removed the export
 silently drops the texture. Any missing file whose path contains
 `art-source/` is looked up under this checkout's art-source/ instead.

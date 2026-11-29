@@ -86,7 +86,7 @@ export class PauseMenu {
     const eyebrow = document.createElement("p");
     eyebrow.className = "pause-eyebrow";
     eyebrow.lang = "km";
-    eyebrow.textContent = "បុណ្យសព";
+    eyebrow.textContent = "បំណុលខ្មោច";
     const title = document.createElement("h1");
     title.id = "pause-title";
     title.className = "pause-title";

@@ -3,8 +3,8 @@
 No font: each letter is a hand-placed stroke skeleton dragged with a simulated
 bristle brush that runs dry. Uses Blender's Python for numpy and image output:
   blender -b -P tools/ui/paint-title.py -- <out.png> [seed] [listen|icon]
-The shipped title uses seed 31. `listen` paints the entry screen's "LISTEN CLOSELY."
-in ash-white paint instead (shipped with seed 7). `icon` paints a single heavy "U" in
+The shipped title uses seed 5. `listen` paints the entry screen's "LISTEN CLOSELY."
+in ash-white paint instead (shipped with seed 7). `icon` paints a single heavy "G" in
 the title's red for the favicon (shipped with seed 17).
 """
 import math
@@ -47,6 +47,9 @@ LETTERS = {
     "I": (0.1, [[(0.03, -0.01), (0.0, 1.01)]]),
     "S": (0.66, [[(0.64, 0.12), (0.46, 0.0), (0.16, 0.02), (0.03, 0.2), (0.14, 0.42), (0.5, 0.54), (0.67, 0.74), (0.56, 0.95), (0.26, 1.0), (0.0, 0.86)]]),
     "C": (0.74, [ellipse(0.42, 0.5, 0.42, 0.51, -math.pi * 0.27, -math.pi * 1.73, 22)]),
+    # A C whose lower end turns up into a short spur, then the bar dragged in to meet it.
+    "G": (0.8, [ellipse(0.42, 0.5, 0.42, 0.51, -math.pi * 0.27, -math.pi * 1.9, 22) + [(0.8, 0.56)],
+                [(0.44, 0.55), (0.64, 0.54), (0.84, 0.56)]]),
     "Y": (0.76, [[(0.0, -0.02), (0.38, 0.5)], [(0.78, -0.02), (0.38, 0.5), (0.37, 1.02)]]),
     ".": (0.1, [[(0.03, 0.9), (0.06, 0.98)]]),
     " ": (0.34, []),
@@ -138,6 +141,11 @@ def paint_stroke(path, width, load_bias=1.0):
             drip_seeds.append((px[k], py[k] + width * 0.3, width))
 
 
+# "DEBT" hangs right of "GHOST", as the second line of a hurried hand.
+DEBT_X = 1000
+DEBT_W = (0.76 + 0.62 + 0.7 + 0.78 + 3 * 0.12) * 610
+
+
 def write(text, x0, y0, h, track=0.13, slant_deg=0.0, weight=0.17):
     x = x0
     for ch in text:
@@ -166,11 +174,11 @@ def write(text, x0, y0, h, track=0.13, slant_deg=0.0, weight=0.17):
 if LISTEN:
     write("LISTEN CLOSELY.", 140, 700, 360, track=0.14, slant_deg=3, weight=0.15)
 elif ICON:
-    write("U", 1700, 300, 1300, slant_deg=3, weight=0.27)
+    write("G", 1700, 300, 1300, slant_deg=3, weight=0.27)
 else:
     write("THE", 560, 120, 300, track=0.16, slant_deg=4, weight=0.2)
-    write("UNBROKEN", 300, 520, 610, track=0.1, slant_deg=3)
-    write("DEBT", 1700, 1270, 610, track=0.12, slant_deg=3)
+    write("GHOST", 300, 520, 610, track=0.1, slant_deg=3)
+    write("DEBT", DEBT_X, 1270, 610, track=0.12, slant_deg=3)
 
 # Dilate each bristle class into round bristle tips.
 cover = np.zeros((H, W), np.float32)
@@ -212,7 +220,7 @@ for sx, sy, w in drip_seeds:
     L = rng.uniform(0.15, 1.0) ** 2 * (260 if LISTEN else 520) + (30 if LISTEN else 40)
     if ICON:
         L = rng.uniform(0.4, 1.0) * 380 + 120
-    elif not LISTEN and sy < 1270 and 1640 < sx < 3750:
+    elif not LISTEN and sy < 1270 and DEBT_X - 60 < sx < DEBT_X + DEBT_W + 100:
         L = min(L, 1250 - sy)
     w0 = rng.uniform(0.09, 0.16) * w
     ys = np.arange(int(sy - w0), int(min(H - 40, sy + L)))

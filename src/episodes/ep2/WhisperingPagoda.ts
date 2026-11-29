@@ -896,7 +896,7 @@ export class WhisperingPagoda {
       );
       while (true) {
         const action = await this.view.show(
-          "The Unbroken Debt",
+          "The Ghost Debt",
           [
             "Episode 2 · The Whispering Pagoda",
             "Second seal broken · Night 4 of 7",
@@ -920,7 +920,7 @@ export class WhisperingPagoda {
         const url = URL.createObjectURL(new Blob([code], { type: "text/plain" }));
         const a = document.createElement("a");
         a.href = url;
-        a.download = "boon-sop-episode-2.save.txt";
+        a.download = "the-ghost-debt-episode-2.save.txt";
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }

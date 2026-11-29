@@ -185,7 +185,7 @@ export class DawnResolution {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "boon-sop-episode-1.save.txt";
+        a.download = "the-ghost-debt-episode-1.save.txt";
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
