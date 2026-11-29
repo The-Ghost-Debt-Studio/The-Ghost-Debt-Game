@@ -23,13 +23,25 @@ describe("hallway walker", () => {
     expect(walker.position.equalsWithEpsilon(WALKER_ROUTE[5].at, 0.02)).toBe(true);
     walker.update(1, distant, false);
     expect(walker.position.x).toBeGreaterThan(-2.49);
-    walker.update(30, distant, false);
+    walker.update(60, distant, false);
+    expect(walker.state).toBe("complete");
+  });
+  it("stands at the foot of Kanha's bed, then pours water in the washing room", () => {
+    const walker = new WalkerBrain();
+    walker.start();
+    const seen = new Set<string>();
+    for (let t = 0; t < 120 && walker.state !== "complete"; t += 0.1) {
+      walker.update(0.1, distant, false);
+      if (walker.act) seen.add(walker.act);
+      if (walker.act === "kanha") expect(walker.position.x).toBeLessThan(-5);
+    }
+    expect([...seen]).toEqual(["kanha", "washing"]);
     expect(walker.state).toBe("complete");
   });
   it("ignores a quiet player beyond reach, regardless of where they look", () => {
     const walker = new WalkerBrain();
     walker.start();
-    walker.update(60, distant, false);
+    walker.update(100, distant, false);
     expect(walker.state).toBe("complete");
   });
   it("catches an exposed Sora and resets to a fresh approach", () => {

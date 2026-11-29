@@ -107,8 +107,8 @@ async function review(): Promise<void> {
     show("paddy");
     act.krasue.summon(0);
   });
-  button("Trigger Preay ambush", () => {
-    act.horror.triggerProvokedPreay(game.player.feet.add(new Vector3(0, 0, -5)));
+  button("Her shadow on the funeral cloth", () => {
+    act.horror.stage("cloth");
   });
   button("Glance Watch (T)", () => {
     act.clock.glanceWatch();

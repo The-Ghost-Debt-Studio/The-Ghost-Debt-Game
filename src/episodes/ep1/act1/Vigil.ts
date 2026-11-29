@@ -13,7 +13,7 @@ import type { Area } from "@/core/areaLoader";
 import type { LevelMarker } from "@/core/levelBuilder";
 import { seededRandom } from "@/audio/synth";
 import { drawerOpen, pickUp } from "../audio/prologueSounds";
-import { lampWick, matchStrike, pourOil, whispers } from "../audio/vigilSounds";
+import { lampWick, matchStrike, pourOil } from "../audio/vigilSounds";
 import { Lamp } from "@/systems/lamp/Lamp";
 import { Upkeep } from "@/systems/upkeep/Upkeep";
 import { BottomScaler, HeldLamp } from "@/player/HeldLamp";
@@ -65,7 +65,10 @@ export class Vigil {
   private readonly burners: Burner[] = [];
   private readonly ash: PBRMaterial;
   private readonly sfx = new Map<string, StaticSound>();
-  private whisper: StaticSound | null = null;
+  /** The corner furthest from the bulb: its stick burns down twice as fast (the haunting). */
+  private fastCorner = -1;
+  /** Corners whose sticks went out by themselves (a mistake), until the incense is renewed. */
+  private readonly snuffed = new Set<number>();
   private raising = false;
   private striking = false;
   private lightingLamp = false;
@@ -157,25 +160,28 @@ export class Vigil {
     if (this.lamp.burning && this.lamp.oil < 0.5) game.hints.show("hint.raise", 6);
     if (this.lamp.oil < 0.3 && game.inventory.has("oil")) game.hints.show("hint.refill", 6);
 
-    // The incense: sticks shorten, smoke thins, the tent dims, whispers rise.
+    // The incense: sticks shorten, smoke thins, the tent dims. The darkest corner's stick
+    // burns down twice as fast as the others; a corner can go out by itself.
     const left = this.incense.alive ? this.incense.fraction : 0;
-    for (const b of this.burners) {
-      const scripted = game.flags.get("ep1.incense.scripted", false);
-      const k = !this.incense.alive && scripted ? 0.9 : 0.15 + 0.85 * left;
+    if (this.fastCorner < 0) this.fastCorner = this.darkestCorner(new Set());
+    const scripted = game.flags.get("ep1.incense.scripted", false);
+    for (const [corner, b] of this.burners.entries()) {
+      const fast = corner === this.fastCorner ? Math.max(0, 2 * left - 1) : left;
+      const k = !this.incense.alive && scripted ? 0.9 : 0.15 + 0.85 * fast;
+      const lit = this.incense.alive && fast > 0 && !this.snuffed.has(corner);
       b.sticks.forEach((stick, i) => {
         stick.isVisible = true;
-        stick.material = this.incense.alive ? b.materials[i] : this.ash;
+        stick.material = this.incense.alive && (fast > 0 || scripted) ? b.materials[i] : this.ash;
         b.heights[i].set(k);
       });
       for (const e of b.embers) {
-        e.mesh.isVisible = left > 0;
+        e.mesh.isVisible = lit;
         e.mesh.position.y = e.y - e.drop * (1 - k);
       }
-      b.smoke.emitRate = this.incense.alive ? 4 + 6 * left : 0;
+      b.smoke.emitRate = lit ? 4 + 6 * fast : 0;
     }
     const warning = this.incense.alive ? this.incense.warning : 3;
     this.lights.tentLevel = [1, 0.9, 0.75, 0.55][warning];
-    if (this.whisper) this.whisper.volume = [0, 0.2, 0.45, 0.8][warning];
     if (
       !this.incense.alive &&
       !game.flags.get("ep1.ritual.tokenPlaced", false) &&
@@ -184,6 +190,32 @@ export class Vigil {
       !game.flags.get("ep1.incense.neglected", false)
     )
       game.flags.set("ep1.incense.neglected", true);
+  }
+
+  /**
+   * A corner's stick goes out by itself, the next darkest still burning (a mistake at a
+   * ward, the snapped cord, a cursed hour): out until the incense is renewed.
+   */
+  snuffCorner(): void {
+    const taken = new Set([...this.snuffed, this.fastCorner]);
+    const corner = this.darkestCorner(taken);
+    if (corner >= 0) this.snuffed.add(corner);
+  }
+
+  /** The burner furthest from the funeral's bulb, leaving out `skip`. */
+  private darkestCorner(skip: Set<number>): number {
+    const bulb = this.lights.flames.find((l) => l.name === "fu_bulb")?.position;
+    let best = -1;
+    let far = -1;
+    for (const [corner, b] of this.burners.entries()) {
+      if (skip.has(corner)) continue;
+      const d = bulb ? Vector3.Distance(b.marker.position, bulb) : corner;
+      if (d > far) {
+        far = d;
+        best = corner;
+      }
+    }
+    return best;
   }
 
   /** Sora is holding the lamp up (right mouse). */
@@ -337,6 +369,7 @@ export class Vigil {
     if (!(await this.strikeMatch())) return;
     game.inventory.remove("incense");
     this.incense.renew();
+    this.snuffed.clear();
     game.flags.set("ep1.incense.scripted", false);
     game.hints.performed("hint.incense");
   }
@@ -416,23 +449,6 @@ export class Vigil {
     await make("pour", pourOil(rate, seededRandom(23)));
     await make("pickup", pickUp(rate, seededRandom(24)));
     await make("drawer", drawerOpen(rate, seededRandom(25)));
-    const tent = this.burners.length
-      ? this.burners
-          .reduce((sum, b) => sum.addInPlace(b.marker.position), Vector3.Zero())
-          .scaleInPlace(1 / this.burners.length)
-      : eye.clone();
-    this.whisper = await audio.spatialSound(
-      "incense_whispers",
-      audio.buffer(whispers(rate, seededRandom(26)), rate),
-      "threat",
-      tent,
-      {
-        loop: true,
-        minDistance: 3,
-        volume: 0,
-      },
-    );
-    this.whisper.play();
   }
 
   /** Sora's own sounds come from where she stands. */

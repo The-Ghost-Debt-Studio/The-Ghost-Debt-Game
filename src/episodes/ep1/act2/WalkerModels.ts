@@ -83,6 +83,12 @@ export class WalkerModels {
     }
   }
 
+  /** Holds a clip where she has stopped (her head bowed at Kanha's bed), or lets it go. */
+  act(clip: string | null, seconds: number): void {
+    if (clip) this.form.perform(clip, seconds, true);
+    else this.form.release();
+  }
+
   /** Where the brain has her, at its clock: she walks there at her own pace, turning as a person turns. */
   pose(at: Vector3, direction: Vector3, time: number): void {
     const dt = Math.max(0, Math.min(0.1, time - this.lastTime));

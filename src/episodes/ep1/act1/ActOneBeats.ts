@@ -34,6 +34,13 @@ export class ActOneBeats {
   readonly arrival: ArrivalProgress;
   private readonly note = new DocumentReader(ARRIVAL_NOTE, "Mak Yey’s instructions");
   private bell = new PhoneBell(null);
+  /**
+   * After the footsteps cross the floor above the funeral (A2-01), the telephone up in the
+   * hall rings, right where they went: Mak Yey calling from the relatives' house as her
+   * note said she would. Four rings, nobody answers, it stops.
+   */
+  private lateCall = new PhoneBell(null);
+  private lateCallIn = -1;
   private line: StaticSound | null = null;
   private readonly sok: VillageDoor;
   private readonly shed: VillageDoor;
@@ -95,15 +102,15 @@ export class ActOneBeats {
       audio.load(ep1AudioUrls("sfx_ep1_preay_step_1")),
       audio.load(ep1AudioUrls("sfx_ep1_preay_step_2")),
     ]);
-    this.bell = new PhoneBell(
-      await audio.spatialSound(
-        "arrival_phone_ring",
-        recRing ?? audio.buffer(phoneRing(rate, seededRandom(96)), rate),
-        "sfx",
-        this.arrivalModels.phone.position,
-        { distanceModel: "linear", minDistance: 4, maxDistance: 28, volume: 0.62, loop: true },
-      ),
+    const ring = await audio.spatialSound(
+      "arrival_phone_ring",
+      recRing ?? audio.buffer(phoneRing(rate, seededRandom(96)), rate),
+      "sfx",
+      this.arrivalModels.phone.position,
+      { distanceModel: "linear", minDistance: 4, maxDistance: 28, volume: 0.62, loop: true },
     );
+    this.bell = new PhoneBell(ring);
+    this.lateCall = new PhoneBell(ring, 4, Number.POSITIVE_INFINITY);
     this.line = await audio.spatialSound(
       "arrival_phone_line",
       audio.buffer(lineStatic(rate, seededRandom(97)), rate),
@@ -155,6 +162,15 @@ export class ActOneBeats {
     this.shed.update(dt);
     this.progress.update(dt);
     this.bell.update(dt);
+    this.lateCall.update(dt);
+    if (this.lateCallIn > 0) {
+      this.lateCallIn -= dt;
+      if (this.lateCallIn <= 0) {
+        this.game.flags.set("ep1.haunt.lateCall", true);
+        this.lateCall.start();
+      }
+    }
+    if (this.lateCall.active && this.lateCall.done) this.lateCall.stop();
     const game = this.game;
     const feet = game.player.feet;
     this.arrivalModels.updateTelephoneCord(game.hands.phoneCordPoint);
@@ -372,6 +388,7 @@ export class ActOneBeats {
     this.game.cutscene = false;
     this.game.bus.emit("sequence:end", { id: "A2-01" });
     void this.game.subtitles.say("Sora", "Footsteps? But they’ve both gone…", 2.5);
+    if (!this.game.flags.get("ep1.haunt.lateCall", false)) this.lateCallIn = 4.5;
     this.entries.push("SB-A2-01");
     this.game.hints.show("note.upstairs", 6);
     void this.saveProgress();
