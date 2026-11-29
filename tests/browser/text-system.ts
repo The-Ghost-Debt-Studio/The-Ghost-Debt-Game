@@ -55,7 +55,7 @@ async function preview(): Promise<void> {
       const fade = new ScreenFade();
       await fade.show({
         title: "The House of Mourning",
-        khmer: "បុណ្យសព៖ បំណុលមិនដាច់",
+        khmer: "បំណុលខ្មោច",
         body: "Episode I",
         button: "Continue",
       });

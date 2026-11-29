@@ -1,4 +1,4 @@
-# 🕯️ Boon Sop: The Unbroken Debt (បុណ្យសព៖ បំណុលមិនដាច់)
+# 🕯️ The Ghost Debt (បំណុលខ្មោច)
 
 > **A 3D First-Person Atmospheric Survival Horror Game for the Web**  
 > _Set in 1932 French-Colonial Cambodia_
@@ -17,12 +17,12 @@
 ## Product preview
 
 <p align="center">
-  <img src="docs/product-images/hero.png" alt="Boon Sop: The Unbroken Debt — A first-person survival horror game set in rural Cambodia, 1932." width="100%">
+  <img src="docs/product-images/hero.png" alt="The Ghost Debt — A first-person survival horror game set in rural Cambodia, 1932." width="100%">
 </p>
 
 <table>
 <tr>
-  <td width="33%"><img src="docs/product-images/feature-01.png" alt="Step into the unknown. — Boon Sop brings an atmospheric 3D world to a WebGPU browser." width="100%"></td>
+  <td width="33%"><img src="docs/product-images/feature-01.png" alt="Step into the unknown. — The Ghost Debt brings an atmospheric 3D world to a WebGPU browser." width="100%"></td>
   <td width="33%"><img src="docs/product-images/feature-02.png" alt="Your inventory lives in the world. — Maps, notes, and supplies belong in Sora’s satchel and sketchbook." width="100%"></td>
   <td width="33%"><img src="docs/product-images/feature-03.png" alt="Make every resource count. — Stealth and limited supplies shape how you move through the dark." width="100%"></td>
 </tr>
@@ -32,7 +32,7 @@
 
 ## 📌 About The Project
 
-**Boon Sop: The Unbroken Debt** is an episodic 3D first-person survival horror game running directly in modern web browsers without installation. Step into the shoes of **Sora**, a 24-year-old illustrator from Phnom Penh, as she returns to rural Cambodia to break an ancient ancestral debt tied to a land guardian spirit (_Neak Ta_).
+**The Ghost Debt** is an episodic 3D first-person survival horror game running directly in modern web browsers without installation. Step into the shoes of **Sora**, a 24-year-old illustrator from Phnom Penh, as she returns to rural Cambodia to break an ancient ancestral debt tied to a land guardian spirit (_Neak Ta_).
 
 ### 🎮 Core Features
 
@@ -93,7 +93,7 @@ npm run dev
 │   ├── render/          Engine, device check, quality presets, post-processing, weather/
 │   ├── shared/          Gameplay pieces several episodes use (relics, shadow figure, cinematics)
 │   ├── ui/              Diegetic sketchbook, HTML menus and notebook
-│   ├── episodes/ep1/    The Unbroken Debt: prologue, taxi, acts 1–3, dawn
+│   ├── episodes/ep1/    The Ghost Debt: prologue, taxi, acts 1–3, dawn
 │   ├── episodes/ep2/    The Whispering Pagoda
 │   ├── episodes/ep3/    The Drowned Village
 │   ├── data/            Shared definitions and strings (en, km)

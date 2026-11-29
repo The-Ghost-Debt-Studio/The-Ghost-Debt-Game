@@ -1,8 +1,8 @@
 {
   "requirements.title": "This game needs a browser with WebGPU",
-  "requirements.body.no-webgpu": "Boon Sop: The Unbroken Debt runs in browsers with WebGPU. Please update your browser, or try one listed below.",
+  "requirements.body.no-webgpu": "The Ghost Debt runs in browsers with WebGPU. Please update your browser, or try one listed below.",
   "requirements.body.software-renderer": "Your browser is drawing without the graphics card (software rendering). Turn on hardware acceleration in the browser settings, update your graphics driver, then reload.",
-  "requirements.body.mobile": "On phones and tablets, Boon Sop: The Unbroken Debt runs in browsers with WebGPU: Safari on iOS or iPadOS 26 or later, or current Chrome on Android. Please update your browser, or try one listed below.",
+  "requirements.body.mobile": "On phones and tablets, The Ghost Debt runs in browsers with WebGPU: Safari on iOS or iPadOS 26 or later, or current Chrome on Android. Please update your browser, or try one listed below.",
   "requirements.minimum": "Minimum",
   "requirements.minimum.value": "Laptop or desktop with integrated graphics (Intel Iris Xe, AMD Radeon 680M, Apple M1, Snapdragon X) · 8 GB RAM · Low quality. Phones and tablets from 2022 on (iPhone 14, iPad with M1, Snapdragon 8 Gen 2) with touch controls",
   "requirements.recommended": "Recommended",

@@ -263,7 +263,7 @@ export class ScreenFade {
     const label = document.createElement("p");
     label.className = "entry-eyebrow";
     label.lang = "km";
-    label.textContent = "បុណ្យសព";
+    label.textContent = "បំណុលខ្មោច";
     const title = document.createElement("h1");
     title.id = "entry-title";
     const lettering = document.createElement("img");

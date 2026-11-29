@@ -118,7 +118,7 @@ export async function showWelcomeScreen(
   void detecting?.then((profile) => (device = profile)).catch(() => undefined);
   root.hidden = false;
   root.innerHTML = `
-    <main class="welcome" aria-label="The Unbroken Debt main menu">
+    <main class="welcome" aria-label="The Ghost Debt main menu">
       <div class="welcome-stage" aria-hidden="true" data-presence="far">
         <div class="welcome-shake"><div class="welcome-frame">
           <div class="welcome-plate"></div>
@@ -133,8 +133,8 @@ export async function showWelcomeScreen(
       </div>
       <section class="welcome-content">
         <header class="welcome-brand">
-          <p class="welcome-khmer" lang="km">បុណ្យសព</p>
-          <h1><img class="welcome-logo" src="${import.meta.env.BASE_URL}assets/ui/welcome-title.webp" alt="The Unbroken Debt" width="1600" height="855"></h1>
+          <p class="welcome-khmer" lang="km">បំណុលខ្មោច</p>
+          <h1><img class="welcome-logo" src="${import.meta.env.BASE_URL}assets/ui/welcome-title.webp" alt="The Ghost Debt" width="1439" height="1134"></h1>
           <p class="welcome-chapter">Episode I <span aria-hidden="true">·</span> The House of Mourning</p>
         </header>
         <nav class="welcome-menu" aria-label="Main menu">
@@ -147,7 +147,7 @@ export async function showWelcomeScreen(
         <p id="welcome-status" class="welcome-status" role="status">Checking for a saved game…</p>
       </section>
       <footer class="welcome-footer">
-        <p class="welcome-listening">Boon Sop <span aria-hidden="true">·</span> Headphones recommended</p>
+        <p class="welcome-listening">The Ghost Debt <span aria-hidden="true">·</span> Headphones recommended</p>
         <div class="welcome-footer-actions">
           <button type="button" data-action="ambience" aria-pressed="false">Enable sound</button>
           <button type="button" data-action="fullscreen">Fullscreen</button>
@@ -315,8 +315,8 @@ export async function showWelcomeScreen(
             break;
           case "credits":
             open(
-              "Boon Sop",
-              `<p>The Unbroken Debt</p><p>A game by Rithy Bondeth.</p><p class="welcome-note">Built with Babylon.js and Havok. Ubuntu font by Canonical; Preah Vihear by Danh Hong. Patrick Hand and Freehand are used in Sora’s sketchbook.</p><p class="welcome-note">Library assets from Poly Haven, character bases from the MakeHuman Community and sounds from Kenney (all CC0). Archive photographs by Léon Busy, 1921, Albert Kahn Museum (CC0).</p>${MODEL_CREDITS}<p class="welcome-note">Title scene rendered from the game’s own house in Blender Cycles; title lettering painted procedurally for this game. Original title music synthesized for this game.</p>`,
+              "Credits",
+              `<p>The Ghost Debt</p><p>A game by Rithy Bondeth.</p><p class="welcome-note">Built with Babylon.js and Havok. Ubuntu font by Canonical; Preah Vihear by Danh Hong. Patrick Hand and Freehand are used in Sora’s sketchbook.</p><p class="welcome-note">Library assets from Poly Haven, character bases from the MakeHuman Community and sounds from Kenney (all CC0). Archive photographs by Léon Busy, 1921, Albert Kahn Museum (CC0).</p>${MODEL_CREDITS}<p class="welcome-note">Title scene rendered from the game’s own house in Blender Cycles; title lettering painted procedurally for this game. Original title music synthesized for this game.</p>`,
             );
             break;
           case "fullscreen":

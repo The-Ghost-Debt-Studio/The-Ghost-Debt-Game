@@ -29,7 +29,7 @@ prepare(
     look=dict(saturation=.55, value=.55, bare=((.2, .175, .14), (.33, .3, .25)), rise=(.05, .98, .25, .8)),
     extras={
         "title": "Beckoning lady on a lotus pedestal (the Preah Phum's figure)",
-        "author": "The Unbroken Debt (made by the studio with Tripo AI, paid plan)",
+        "author": "The Ghost Debt (made by the studio with Tripo AI, paid plan)",
         "source": "user-supplied khmer-phraphum-status.glb",
         "license": "Studio-owned (Tripo paid plan: commercial use, no attribution required)",
         "adapted": ("decimated to {tris} triangles on new UVs; colour (aged: faded, rubbed, soot, dust) and normals "
