@@ -1,4 +1,4 @@
-# Documentation — Boon Sop: The Unbroken Debt
+# Documentation — The Ghost Debt
 
 All design documents for the game. **Read the PDFs** in [`pdf/`](pdf/). Edit the HTML sources in [`src/`](src/) and rebuild.
 

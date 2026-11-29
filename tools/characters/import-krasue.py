@@ -86,7 +86,7 @@ bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_yup=True, ex
                           export_image_format="AUTO", export_image_quality=92)
 _credit(SRC, OUT, {
     "title": "Krasue (a woman's head trailing her heart, lungs and gut)",
-    "author": "The Unbroken Debt (made by the studio with Tripo AI, paid plan)",
+    "author": "The Ghost Debt (made by the studio with Tripo AI, paid plan)",
     "source": "user-supplied krasue.glb",
     "license": "Studio-owned (Tripo paid plan: commercial use, no attribution required)",
     "adapted": f"seams welded, decimated to {len(body.data.polygons)} triangles, textures {TEXTURE} px",

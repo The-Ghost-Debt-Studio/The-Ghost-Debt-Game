@@ -1,4 +1,4 @@
-# The Unbroken Debt — screen text
+# The Ghost Debt — screen text
 
 The screen interface extends the approved “Listen closely” entry screen. Its job is to stay quiet during play and remain readable over rain, darkness and lamplight. The title artwork and 1932 Cambodian setting remain the visual authority.
 

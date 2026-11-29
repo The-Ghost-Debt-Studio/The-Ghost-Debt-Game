@@ -1,6 +1,6 @@
 # Content licence
 
-**Boon Sop: The Unbroken Debt** — Copyright © 2026 Rithy Bondeth. All rights reserved.
+**The Ghost Debt** — Copyright © 2026 Rithy Bondeth. All rights reserved.
 
 The source code is released under the MIT License (see [LICENSE](LICENSE)). Everything else in this repository is **not** open source, including:
 

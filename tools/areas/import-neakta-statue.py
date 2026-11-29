@@ -48,7 +48,7 @@ prepare(
     blotch=(Vector((.104, .07, .60)), Vector((.08, .08, .085)), ((.2, .215, .23), (.29, .305, .315))),
     extras={
         "title": "Neak Ta guardian (three-faced seated figure with a mace)",
-        "author": "The Unbroken Debt (made by the studio with Tripo AI, paid plan)",
+        "author": "The Ghost Debt (made by the studio with Tripo AI, paid plan)",
         "source": "user-supplied neak-ta-shrine-status.glb",
         "license": "Studio-owned (Tripo paid plan: commercial use, no attribution required)",
         "adapted": ("offerings, slab, box and rock cut away; decimated to {tris} triangles on new UVs; "

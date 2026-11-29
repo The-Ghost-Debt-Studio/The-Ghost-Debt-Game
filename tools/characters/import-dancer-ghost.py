@@ -53,7 +53,7 @@ prepare(
     look=dict(roughness=.45),
     extras={
         "title": "Red dancer ghost (the studio's ghost)",
-        "author": "The Unbroken Debt (made by the studio with Tripo AI, paid plan)",
+        "author": "The Ghost Debt (made by the studio with Tripo AI, paid plan)",
         "source": "user-supplied red-khmer-dancer-ghost.glb",
         "license": "Studio-owned (Tripo paid plan: commercial use, no attribution required)",
         "adapted": "decimated to {tris} triangles on new UVs; colour and normals baked from the original at {px} px; scaled to {height} m",
