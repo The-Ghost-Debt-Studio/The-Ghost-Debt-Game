@@ -21,6 +21,13 @@ import type { Area } from "@/core/areaLoader";
 import { Lightning } from "@/render/weather/Lightning";
 import { useSoftFalloff } from "@/render/softLampFalloff";
 import { powerAt } from "../data/powerCut";
+import {
+  BROWNOUT,
+  MAINS_RETURN,
+  brownoutAt,
+  mainsReturnAt,
+  tungstenAt,
+} from "../data/studioScares";
 
 /**
  * The lightmap stores light x this, RGBD-encoded (LIGHTMAP_GAIN in
@@ -117,6 +124,24 @@ export class StudioLights {
   private cutAt: number | null = null;
   /** How much of the house's light is on (0–1): the power cut's level now. */
   power = 1;
+  /**
+   * The electric supply (0–1): the brownout of beat 4 and its weak return after the
+   * call. Only the bulbs are on it; the oil lamps and candles burn on without it.
+   */
+  mains = 1;
+  private mainsRun: {
+    t: number;
+    curve: (t: number) => number;
+    length: number;
+    end: number;
+  } | null = null;
+  private mainsSteady = 1;
+  private mainsWaver = false;
+  private mainsDipLeft = 0;
+  /** Each bulb's light and its colour at full voltage (it reddens as the supply sags). */
+  private readonly bulbColours: [Light, Color3][] = [];
+  /** What glows by electricity (bulbs, lit shades): [material, colour at full]. */
+  private readonly electricGlows: [PBRMaterial, Color3][] = [];
   private readonly lightmap: Texture | null;
   private readonly lightmapLevel: number = 0;
   /** The electric lamps' runtime parts at full power: [light, intensity]. */
@@ -414,6 +439,14 @@ export class StudioLights {
     for (const mesh of scene.meshes) if (receivesShadow(mesh)) mesh.receiveShadows = true;
     for (const light of [this.deskLamp, highlight, this.writingLight, this.airwellBulb])
       this.lamps.push([light, light.intensity]);
+    for (const light of [
+      this.deskLamp,
+      highlight,
+      this.writingLight,
+      this.airwellBulb,
+      this.bathBulb,
+    ])
+      this.bulbColours.push([light, light.diffuse.clone()]);
     // What glows inside (not the neighbours' windows or the lightning on the glass).
     for (const material of scene.materials) {
       if (
@@ -423,8 +456,10 @@ export class StudioLights {
       ) {
         if (/bath_bulb/i.test(material.name)) {
           this.bathBulbMat = { material, full: material.emissiveColor.clone() };
-        } else {
+        } else if (/flame|ember|candle|wick|incense|oil|paraffin/i.test(material.name)) {
           this.glows.push([material, material.emissiveColor.clone()]);
+        } else {
+          this.electricGlows.push([material, material.emissiveColor.clone()]);
         }
       }
     }
@@ -577,6 +612,35 @@ export class StudioLights {
     this.cutAt = 0;
   }
 
+  /** Beat 4: the bulbs sag, redden and die all through the house (BROWNOUT). */
+  brownout(): void {
+    this.mainsRun = { t: 0, curve: brownoutAt, length: BROWNOUT.length, end: 0 };
+    this.mainsWaver = false;
+  }
+
+  /** After the call: the supply comes back, weak and never quite steady. */
+  mainsBack(): void {
+    this.mainsRun = {
+      t: 0,
+      curve: mainsReturnAt,
+      length: MAINS_RETURN.rise,
+      end: MAINS_RETURN.level,
+    };
+    this.mainsWaver = true;
+  }
+
+  /** The weak supply all but fails for `seconds`, every bulb with it. */
+  mainsDip(seconds: number): void {
+    this.mainsDipLeft = Math.max(this.mainsDipLeft, seconds);
+  }
+
+  /** For a checkpoint: the supply already gone (0), or already back (wavering). */
+  setMains(level: number, waver: boolean): void {
+    this.mainsRun = null;
+    this.mains = this.mainsSteady = level;
+    this.mainsWaver = waver;
+  }
+
   /** P05: the shelf candle goes out. */
   snuffCandle(): void {
     this.candleLit = false;
@@ -631,11 +695,41 @@ export class StudioLights {
     } else if (bathGain > 0) {
       bathGain *= 0.96 + 0.03 * Math.sin(t * 11.3) + 0.015 * Math.sin(t * 27.1);
     }
-    this.bathBulb.intensity = BATH_BULB.intensity * bathGain * this.power;
+    // The electric supply (beat 4's brownout and its weak return).
+    if (this.mainsRun) {
+      const run = this.mainsRun;
+      run.t += dt;
+      this.mains = run.curve(run.t);
+      if (run.t >= run.length) {
+        this.mains = this.mainsSteady = run.end;
+        this.mainsRun = null;
+      }
+    } else {
+      let level = this.mainsSteady;
+      if (this.mainsWaver && level > 0) {
+        level *= 0.93 + 0.05 * Math.sin(t * 1.7) + 0.02 * Math.sin(t * 7.3 + 0.4);
+        if (this.mainsDipLeft <= 0 && Math.random() < dt * 0.03)
+          this.mainsDipLeft = 0.1 + Math.random() * 0.22;
+      }
+      if (this.mainsDipLeft > 0) {
+        this.mainsDipLeft = Math.max(0, this.mainsDipLeft - dt);
+        level *= 0.05 + 0.04 * Math.abs(Math.sin(t * 41));
+      }
+      this.mains = level;
+    }
+    const mains = this.mains;
+    const [tr, tg, tb] = tungstenAt(mains);
+    for (const [light, full] of this.bulbColours)
+      light.diffuse.set(full.r * tr, full.g * tg, full.b * tb);
+    this.bathBulb.intensity = BATH_BULB.intensity * bathGain * this.power * mains;
     if (this.bathBulbMat) {
-      this.bathBulbMat.material.emissiveColor
-        .copyFrom(this.bathBulbMat.full)
-        .scaleInPlace(bathGain * this.power);
+      const full = this.bathBulbMat.full;
+      const k = bathGain * this.power * mains;
+      this.bathBulbMat.material.emissiveColor.set(
+        full.r * k * tr,
+        full.g * k * tg,
+        full.b * k * tb,
+      );
     }
     // Hall / airwell bulb nervous flicker during Phase 4 retreat.
     let hallGain = this.hallLevel;
@@ -648,15 +742,24 @@ export class StudioLights {
       this.cutAt += dt;
       this.power = powerAt(this.cutAt);
       if (this.power === 1 && this.cutAt > 2) this.cutAt = null;
-      for (const [light, full] of this.lamps) light.intensity = full * this.power;
       for (const { light } of this.flames) light.intensity *= this.power;
       if (this.altarLit) this.altarLamp.intensity *= this.power;
       if (this.candleLit) this.candle.intensity *= this.power;
-      if (this.lightmap) this.lightmap.level = this.lightmapLevel * this.power;
       for (const [material, full] of this.glows)
         material.emissiveColor.copyFrom(full).scaleInPlace(this.power);
     }
-    this.airwellBulb.intensity = 3 * hallGain * this.power;
+    // The bulbs, on the supply; the lightmap keeps the oil lamps' share of the baked light.
+    const electric = this.power * mains;
+    for (const [light, full] of this.lamps) light.intensity = full * electric;
+    if (this.lightmap)
+      this.lightmap.level = this.lightmapLevel * this.power * (0.16 + 0.84 * mains);
+    for (const [material, full] of this.electricGlows)
+      material.emissiveColor.set(
+        full.r * electric * tr,
+        full.g * electric * tg,
+        full.b * electric * tb,
+      );
+    this.airwellBulb.intensity = 3 * hallGain * electric;
     const level = this.storm.update(dt);
     this.lightning.intensity = level * 60 * this.flashGain;
     this.bathFlash.intensity = this.specialIndoor ? 0 : level * 7.5;

@@ -238,14 +238,13 @@ export class VillageLights {
 
   /** The air Sora stirs (data/draught.ts): a candle she sweeps past gutters and dims. */
   draught: Draught | null = null;
-  /** 0–1 cold proximity aura from Preay/Headless Ghost: chills & sputters Sora's kerosene lamp. */
+  /** 0–1: how near the Preay is; Sora's flame gutters a little (never changes colour). */
   coldAura = 0;
   private blackoutRemaining = 0;
   private blackoutDuration = 0.45;
   private flickerBurstRemaining = 0;
   private readonly gusts: number[] = [];
   private readonly warmLamp = Color3.FromHexString("#FFD4A0");
-  private readonly chillLamp = Color3.FromHexString("#A8C4D8");
 
   /**
    * Brief pitch-black lamp & nearby-bulb blackout cut for Asian horror vanishes/lunges:
@@ -314,15 +313,14 @@ export class VillageLights {
     });
     this.chooseFogLights();
     // Strong enough for a warm pool round Sora that the dark eats a few metres out.
-    // When Preay/Headless Ghost's cold aura closes in, the lamp chills, shrinks, and sputters irregularly.
+    // With her near, the flame gutters a little in the still air, as in a draught; its
+    // colour stays a kerosene flame's.
     const shade = Math.max(SHADE_FLOOR, Math.min(1, (this.lookingAt / SHADE_FROM) ** 2));
     this.shade += (shade - this.shade) * Math.min(1, dt * 5);
     const chill = Math.max(0, Math.min(1, this.coldAura));
-    Color3.LerpToRef(this.warmLamp, this.chillLamp, chill * 0.78, this.lamp.diffuse);
+    this.lamp.diffuse.copyFrom(this.warmLamp);
     let sputter =
-      chill > 0.05
-        ? 1 - chill * (0.42 + 0.42 * Math.abs(Math.sin(t * 27.3) * Math.cos(t * 41.7)))
-        : 1;
+      chill > 0.05 ? 1 - chill * (0.1 + 0.14 * Math.abs(Math.sin(t * 9.3) * Math.cos(t * 4.7))) : 1;
     if (inBlackout) {
       sputter = 0.02;
     } else if (burst) {

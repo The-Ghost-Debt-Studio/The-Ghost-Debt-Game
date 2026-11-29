@@ -1,20 +1,11 @@
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AudioSystem, BusName, SpatialOptions } from "@/audio/AudioSystem";
-import { seededRandom } from "@/audio/synth";
-import { heartbeat } from "./houseSounds";
 
 export type VillageSfxKind =
   | "thunder"
-  | "preaySob"
-  | "preayRattle"
-  | "preayNeckCrack"
   | "preayBreath"
-  | "preayWhisper"
-  | "preayClaw"
   | "preayStep"
-  | "shockHit"
-  | "stingerLow"
   | "krasueAlert"
   | "lockClick"
   | "lockOpen"
@@ -27,12 +18,8 @@ export type VillageSfxKind =
   | "clockChimeLow"
   | "shrinePlace"
   | "knock"
-  | "doorSlam"
-  | "doorCreak"
-  | "bulbFlicker"
   | "woodCreak"
-  | "waterStir"
-  | "soraGasp";
+  | "waterStir";
 
 interface SoundPool {
   voices: StaticSound[];
@@ -69,42 +56,6 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 1,
     options: { minDistance: 36, maxDistance: 140, rolloffFactor: 0.7, volume: 0.92 },
   },
-  preaySob: {
-    clips: ["sfx_ep1_preay_sob_1", "sfx_ep1_preay_sob_2"],
-    bus: "threat",
-    copies: 1,
-    options: {
-      panning: "HRTF",
-      minDistance: 4.5,
-      maxDistance: 36,
-      rolloffFactor: 0.9,
-      volume: 0.92,
-    },
-  },
-  preayRattle: {
-    clips: ["sfx_ep1_preay_rattle"],
-    bus: "threat",
-    copies: 2,
-    options: {
-      panning: "HRTF",
-      minDistance: 4.0,
-      maxDistance: 32,
-      rolloffFactor: 0.85,
-      volume: 0.98,
-    },
-  },
-  preayNeckCrack: {
-    clips: ["sfx_ep1_preay_neck_1", "sfx_ep1_preay_neck_2"],
-    bus: "threat",
-    copies: 2,
-    options: {
-      panning: "HRTF",
-      minDistance: 4.2,
-      maxDistance: 30,
-      rolloffFactor: 0.85,
-      volume: 1.0,
-    },
-  },
   preayBreath: {
     clips: ["sfx_ep1_preay_breath_1", "sfx_ep1_preay_breath_2", "sfx_ep1_taxi_neck_breath"],
     bus: "threat",
@@ -115,35 +66,6 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       maxDistance: 22,
       rolloffFactor: 0.95,
       volume: 0.98,
-    },
-  },
-  preayWhisper: {
-    clips: [
-      "sfx_ep1_preay_whisper_1",
-      "sfx_ep1_preay_whisper_2",
-      "sfx_ep1_taxi_whisper_1",
-      "sfx_ep1_taxi_whisper_2",
-    ],
-    bus: "threat",
-    copies: 2,
-    options: {
-      panning: "HRTF",
-      minDistance: 2.8,
-      maxDistance: 26,
-      rolloffFactor: 0.9,
-      volume: 0.96,
-    },
-  },
-  preayClaw: {
-    clips: ["sfx_ep1_preay_claw_1", "sfx_ep1_preay_claw_2"],
-    bus: "threat",
-    copies: 1,
-    options: {
-      panning: "HRTF",
-      minDistance: 3.0,
-      maxDistance: 26,
-      rolloffFactor: 0.95,
-      volume: 0.92,
     },
   },
   preayStep: {
@@ -162,18 +84,6 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       rolloffFactor: 0.95,
       volume: 0.96,
     },
-  },
-  shockHit: {
-    clips: ["sfx_ep1_village_shock"],
-    bus: "threat",
-    copies: 2,
-    options: { minDistance: 32, maxDistance: 120, rolloffFactor: 0.5, volume: 1.0 },
-  },
-  stingerLow: {
-    clips: ["sfx_ep1_village_stinger_low"],
-    bus: "threat",
-    copies: 1,
-    options: { minDistance: 28, maxDistance: 100, rolloffFactor: 0.5, volume: 0.84 },
   },
   krasueAlert: {
     clips: ["sfx_ep1_krasue_alert"],
@@ -259,30 +169,6 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       volume: 0.96,
     },
   },
-  doorSlam: {
-    clips: ["sfx_ep1_studio_door_slam"],
-    bus: "threat",
-    copies: 2,
-    options: {
-      panning: "HRTF",
-      minDistance: 4.0,
-      maxDistance: 34,
-      rolloffFactor: 0.85,
-      volume: 0.98,
-    },
-  },
-  doorCreak: {
-    clips: ["sfx_ep1_studio_door_creak_1", "sfx_ep1_studio_door_creak_2"],
-    bus: "sfx",
-    copies: 1,
-    options: { minDistance: 2.5, maxDistance: 22, volume: 0.84 },
-  },
-  bulbFlicker: {
-    clips: ["sfx_ep1_studio_bulb_flicker", "sfx_ep1_taxi_elec_flicker"],
-    bus: "sfx",
-    copies: 2,
-    options: { minDistance: 3.0, maxDistance: 22, volume: 0.84 },
-  },
   woodCreak: {
     clips: ["sfx_ep1_studio_creak_1", "sfx_ep1_studio_creak_2", "sfx_ep1_studio_creak_3"],
     bus: "sfx",
@@ -295,30 +181,17 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 1,
     options: { minDistance: 2.4, maxDistance: 20, volume: 0.88 },
   },
-  soraGasp: {
-    clips: ["sfx_ep1_taxi_sora_gasp_1", "sfx_ep1_taxi_sora_gasp_2"],
-    bus: "voice",
-    copies: 1,
-    options: { minDistance: 2.5, maxDistance: 10, volume: 0.86 },
-  },
 };
 
 /**
- * Cinema-grade Episode 1 Village horror sound bank:
- * - Immediate PannerNode position sync before playback (zero (0,0,0) frame lag)
- * - Calibrated HRTF minDistance & rolloff so distant whispers, sobs, and cracks cut cleanly
- * - Dedicated continuous spatial weeping loop + physiological dread heartbeat
- * - Listener-relative close-ear HRTF helper (`playNearEar`) for intimate behind-the-ear scares
+ * Episode 1 village's recorded one-shots (doors, the well, the clock, thunder, her bare
+ * steps), each placed where it happens with its panner set before it plays. The stingers,
+ * shock hits, neck cracks, weeping, whispers and Sora's scripted gasps went with the old
+ * scares (Nov 29, 2026).
  */
 export class VillageAudio {
   private readonly pools = new Map<VillageSfxKind, SoundPool>();
   private readonly loops = new Map<string, StaticSound>();
-  private weepingLoop: StaticSound | null = null;
-  private weepingActive = false;
-  private heartSound: StaticSound | null = null;
-  private heartPlaying = false;
-  private heartLevel = 0;
-  private heartTarget = 0;
   private vacuumTimer = 0;
   private vacuumActive = false;
 
@@ -327,8 +200,8 @@ export class VillageAudio {
   async load(): Promise<void> {
     const audio = this.audio;
     if (!audio) return;
-    await Promise.all([
-      ...(Object.entries(POOLS) as [VillageSfxKind, PoolSpec][]).map(async ([kind, spec]) => {
+    await Promise.all(
+      (Object.entries(POOLS) as [VillageSfxKind, PoolSpec][]).map(async ([kind, spec]) => {
         const buffers = (await Promise.all(spec.clips.map((c) => audio.load(ep1Urls(c))))).filter(
           (b): b is AudioBuffer => b !== null,
         );
@@ -353,34 +226,7 @@ export class VillageAudio {
           lastIndex: -1,
         });
       }),
-      (async () => {
-        const weepBuf = await audio.load(ep1Urls("amb_ep1_preay_weeping"));
-        if (weepBuf) {
-          this.weepingLoop = await audio.spatialSound(
-            "village_preay_weeping_loop",
-            weepBuf,
-            "threat",
-            Vector3.Zero(),
-            {
-              panning: "HRTF",
-              loop: true,
-              minDistance: 4.5,
-              maxDistance: 36,
-              rolloffFactor: 0.9,
-              volume: 0.92,
-            },
-          );
-        }
-        const rate = audio.context.sampleRate;
-        this.heartSound = await audio.sound(
-          "village_sora_heartbeat",
-          audio.buffer(heartbeat(rate, seededRandom(7731)), rate),
-          "threat",
-          0,
-        );
-        this.heartSound.loop = true;
-      })(),
-    ]);
+    );
   }
 
   /** Creates and registers a spatialized looping sound from a mastered ep1 clip. */
@@ -455,36 +301,6 @@ export class VillageAudio {
     return this.play(kind, pos, volumeScale, rateScale);
   }
 
-  /** Starts the continuous spatial weeping loop at `position` (cuts dead via `stopWeeping()`). */
-  startWeeping(position: Vector3, volume = 0.92): void {
-    const w = this.weepingLoop;
-    if (!w) {
-      this.play("preaySob", position, volume);
-      return;
-    }
-    w.spatial.position = position.clone();
-    w.spatial.update();
-    w.volume = volume;
-    if (!this.weepingActive) {
-      w.play();
-      this.weepingActive = true;
-    }
-  }
-
-  /** Cuts Preay's weeping STONE DEAD mid-breath for maximum Asian-horror silence shock. */
-  stopWeeping(): void {
-    if (this.weepingLoop && this.weepingActive) {
-      this.weepingLoop.stop();
-      this.weepingActive = false;
-    }
-    this.stopKind("preaySob");
-  }
-
-  /** Sets Sora's physiological dread heartbeat pressure (0 calm -> 1 pounding panic). */
-  setHeartbeat(intensity: number): void {
-    this.heartTarget = Math.max(0, Math.min(1, intensity));
-  }
-
   /** Stops all active voices of a given pool. */
   stopKind(kind: VillageSfxKind): void {
     const pool = this.pools.get(kind);
@@ -513,23 +329,6 @@ export class VillageAudio {
         this.audio?.duckAmbience(1, 0.95);
       }
     }
-
-    // Smooth physiological heartbeat intensity & BPM ramp with dread
-    if (this.heartSound) {
-      const rate = this.heartTarget > this.heartLevel ? 3.2 : 1.1;
-      this.heartLevel += (this.heartTarget - this.heartLevel) * Math.min(1, dt * rate);
-      if (this.heartLevel > 0.04) {
-        if (!this.heartPlaying) {
-          this.heartSound.play();
-          this.heartPlaying = true;
-        }
-        this.heartSound.volume = this.heartLevel * 0.42;
-        this.heartSound.playbackRate = 0.88 + this.heartLevel * 0.56;
-      } else if (this.heartPlaying) {
-        this.heartSound.stop();
-        this.heartPlaying = false;
-      }
-    }
   }
 
   /** Current 0–1 silence factor for ambient wildlife & wind listeners. */
@@ -540,13 +339,6 @@ export class VillageAudio {
   stopAll(): void {
     this.vacuumActive = false;
     this.vacuumTimer = 0;
-    this.heartTarget = 0;
-    this.heartLevel = 0;
-    if (this.heartPlaying) {
-      this.heartSound?.stop();
-      this.heartPlaying = false;
-    }
-    this.stopWeeping();
     this.audio?.duckAmbience(1, 0.3);
     for (const pool of this.pools.values()) for (const v of pool.voices) v.stop();
     for (const loop of this.loops.values()) loop.stop();

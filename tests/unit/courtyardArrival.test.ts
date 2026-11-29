@@ -34,6 +34,8 @@ function courtyard() {
     sok: { update: vi.fn() },
     shed: { update: vi.fn() },
     bell: { update: vi.fn() },
+    lateCall: { update: vi.fn(), active: false, done: false, stop: vi.fn() },
+    lateCallIn: -1,
     progress: { update: vi.fn(), ready: () => false },
     arrivalModels: { updateTelephoneCord: vi.fn() },
   }) as ActOneBeats;
