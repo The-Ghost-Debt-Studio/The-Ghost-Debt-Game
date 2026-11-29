@@ -1,0 +1,42 @@
+{
+  "about": "Episode 1 village haunting (Nov 29, 2026) recorded sound sources: Freesound HQ Ogg previews of CC0 1.0 recordings (licence checked on each sound's page, 2026-11-29). Cut and encoded to Ogg Opus + AAC by tools/audio/make-ep1-village-haunt-audio.sh.",
+  "folder": "art-source/audio/library/freesound-ep1",
+  "licence": "CC0 1.0",
+  "sources": [
+    {
+      "id": 455272,
+      "user": "BigHoly",
+      "file": "455272_bigholy_combing_wet_hair.ogg",
+      "title": "Combing wet hair, hair brush",
+      "used": "sfx_ep1_village_comb_loop"
+    },
+    {
+      "id": 335364,
+      "user": "nicola_ariutti",
+      "file": "335364_nicola_ariutti_roller_shutter.ogg",
+      "title": "roller shutter",
+      "used": "sfx_ep1_village_shutter"
+    },
+    {
+      "id": 508178,
+      "user": "Breviceps",
+      "file": "508178_breviceps_water_pouring_bucket.ogg",
+      "title": "Water Pouring Out of Bucket",
+      "used": "sfx_ep1_village_pour_1, _2, _3"
+    },
+    {
+      "id": 539514,
+      "user": "CmdRobot",
+      "file": "539514_cmdrobot_engine_cooldown_clicks.ogg",
+      "title": "Clicking Engine Cooldown",
+      "used": "sfx_ep1_village_engine_tick"
+    },
+    {
+      "id": 570599,
+      "user": "Nox_Sound",
+      "file": "570599_nox_sound_wood_bed_creaks.ogg",
+      "title": "Foley_Natural_Wood_Bed_Creaks_Mono.wav",
+      "used": "sfx_ep1_village_bed_creak"
+    }
+  ]
+}

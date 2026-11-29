@@ -2,40 +2,43 @@ import { describe, expect, it } from "vitest";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import {
   ALTAR,
-  PARTITION,
+  BED,
+  BROWNOUT,
+  DRYING,
+  FOOTPRINTS,
+  MAINS_RETURN,
   PICTURE,
-  SHADOW,
+  SILHOUETTE,
+  STREET,
   STUDIO_DOORS,
+  UNDER_BED,
+  UPSTAIRS,
   altarDue,
   angleTo,
-  balconyKnockDue,
-  bathDoorDue,
-  bathFrostedDue,
-  bathMirrorDue,
-  bathTankDue,
   bedBreathDue,
-  bookSlideDue,
-  chairTurnDue,
+  brownoutAt,
   decodePoses,
-  doorWatcherDue,
-  dropBookDue,
   encodePoses,
-  fanDriftDue,
-  hallFlashDue,
-  inBackRoom,
+  footprintHeading,
+  footprintWetness,
+  footprintsDue,
   inBathroom,
   isDoorWalkablyOpen,
-  phantomRingDue,
-  pictureDue,
+  mainsReturnAt,
+  pictureFallDue,
+  pictureTiltDue,
   runtime,
-  shadowShot,
-  stairStepsDue,
-  studioHauntPhase,
+  sightingDue,
+  silenceDue,
+  silhouettePlaceDue,
+  silhouetteSeen,
+  sketchStage,
+  sketchUnseen,
+  stepAbove,
   studioScareFlag,
   studioSpaceAt,
+  tungstenAt,
 } from "@/episodes/ep1/data/studioScares";
-import * as studioSounds from "@/episodes/ep1/audio/studioSounds";
-import { seededRandom } from "@/audio/synth";
 import { Lightning } from "@/render/weather/Lightning";
 
 /** Sora's eye at Blender (x, y), looking along Blender (dx, dy). */
@@ -43,83 +46,164 @@ const eyeAt = (x: number, y: number) => runtime(x, y, 1.58);
 const looking = (dx: number, dy: number) => new Vector3(-dx, 0, -dy).normalize();
 const NORTH = looking(0, 1);
 const SOUTH = looking(0, -1);
+const EAST = looking(1, 0);
+const WEST = looking(-1, 0);
 /** The picture by the balcony doors on the east wall (Blender (4.58, 1.15, 1.75)). */
 const PICTURE_AT = runtime(4.58, 1.15, 1.75);
+/** The bathroom door, closed, from the back room. */
+const BATH_DOOR = runtime(2.42, 14.05, 1.1);
 
-describe("the picture", () => {
-  it("falls behind Sora, not before she has been in the room a while", () => {
-    // At the writing desk on the west wall, facing it: the picture is behind her.
+describe("beat 1–2: the street, and its silence", () => {
+  it("leaves the house ordinary for a while, then quiets it once Sora has started", () => {
+    expect(silenceDue(STREET.calm - 1, 3, true)).toBe(false);
+    expect(silenceDue(STREET.calm + 1, 0, false)).toBe(false);
+    expect(silenceDue(STREET.calm + 1, 1, false)).toBe(true);
+    expect(silenceDue(STREET.calm + 1, 0, true)).toBe(true);
+    expect(silenceDue(STREET.latest, 0, false)).toBe(true);
+  });
+
+  it("cuts the gecko off after the third 'tok', before its 'kay'", () => {
+    // sfx_ep2_gecko_2: calls at 0.3/0.75, 2.7/3.15, 5.1/5.55 s.
+    expect(STREET.geckoCut).toBeGreaterThan(5.1);
+    expect(STREET.geckoCut).toBeLessThan(5.5);
+    expect(STREET.gecko).toBeLessThan(STREET.dogs);
+  });
+});
+
+describe("beat 2: the picture and the drawing", () => {
+  it("hangs the picture crooked only while Sora is not looking at it", () => {
     const eye = eyeAt(0.9, 2.5);
-    const west = looking(-1, 0);
-    expect(pictureDue(PICTURE.after - 1, eye, west, PICTURE_AT)).toBe(false);
-    expect(pictureDue(PICTURE.after + 1, eye, west, PICTURE_AT)).toBe(true);
+    expect(pictureTiltDue(PICTURE.after - 1, eye, WEST, PICTURE_AT)).toBe(false);
+    expect(pictureTiltDue(PICTURE.after + 1, eye, WEST, PICTURE_AT)).toBe(true);
+    expect(pictureTiltDue(PICTURE.after + 1, eye, EAST, PICTURE_AT)).toBe(false);
+    // From the back room it can be crooked whichever way she looks.
+    expect(pictureTiltDue(PICTURE.after + 1, eyeAt(2, 11), SOUTH, PICTURE_AT)).toBe(true);
   });
 
-  it("does not fall while she looks at it, stands under it or is out of the room", () => {
-    expect(pictureDue(60, eyeAt(0.9, 2.5), looking(1, 0), PICTURE_AT)).toBe(false);
-    expect(pictureDue(60, eyeAt(4.0, 1.3), looking(-1, 0), PICTURE_AT)).toBe(false);
-    expect(pictureDue(60, eyeAt(2.0, 7.5), NORTH, PICTURE_AT)).toBe(false);
-  });
-});
-
-describe("the shadow", () => {
-  it("throws the figure's head beside Sora's view onto plain wall, the figure behind her", () => {
-    // Walking up to the doorway (x 0.15-1.15), a metre from the partition.
-    const eye = eyeAt(0.65, 5.0);
-    const shot = shadowShot(30, eye, NORTH, 1.5);
-    expect(shot).not.toBeNull();
-    if (!shot) return;
-    const wallX = -shot.wall.x;
-    expect(wallX).toBeGreaterThanOrEqual(PARTITION.wall[0]);
-    expect(wallX).toBeLessThanOrEqual(PARTITION.wall[1]);
-    // Her head's shadow lands at about her own height, not down on the floor.
-    expect(shot.wall.y).toBeGreaterThan(1.2);
-    expect(shot.wall.y).toBeLessThan(1.6);
-    // The figure stands just behind Sora, nearer the balcony doors.
-    expect(-shot.feet.z).toBeCloseTo(5.0 - SHADOW.behindSora);
-    expect(shot.feet.y).toBe(0);
-    // The flash comes in at a balcony door: its light just inside the glass, in front of one.
-    const light = shot.light;
-    expect(-light.z).toBeGreaterThan(0);
-    expect(-light.z).toBeLessThan(0.6);
-    const atDoor = [
-      [0.75, 1.65],
-      [2.95, 3.85],
-    ].some(([a, b]) => -light.x > a - 0.15 && -light.x < b + 0.15);
-    expect(atDoor).toBe(true);
-    // Her head is on the line from the light to that point on the wall.
-    const head = shot.feet.add(new Vector3(0, 1.5, 0));
-    const toWall = shot.wall.subtract(light).normalize();
-    const toHead = head.subtract(light).normalize();
-    expect(Vector3.Dot(toWall, toHead)).toBeCloseTo(1, 4);
+  it("lets the picture fall only once she is far off, to be heard and found", () => {
+    expect(pictureFallDue(PICTURE.fall + 1, eyeAt(3.5, 2), PICTURE_AT)).toBe(false);
+    expect(pictureFallDue(PICTURE.fall - 1, eyeAt(2, 11), PICTURE_AT)).toBe(false);
+    expect(pictureFallDue(PICTURE.fall + 1, eyeAt(2, 11), PICTURE_AT)).toBe(true);
   });
 
-  it("works for any figure height and wherever Sora stands along the partition", () => {
-    for (const head of [1.35, 1.5, 1.7])
-      for (const x of [0.4, 1.0, 2.0, 3.0, 4.0])
-        for (const y of [4.7, 5.0, 5.45])
-          expect(shadowShot(30, eyeAt(x, y), NORTH, head)).not.toBeNull();
-  });
-
-  it("waits until Sora walks up to the partition facing it", () => {
-    expect(shadowShot(30, eyeAt(0.65, 5.0), SOUTH)).toBeNull();
-    expect(shadowShot(30, eyeAt(0.65, 2.5), NORTH)).toBeNull();
-    expect(shadowShot(SHADOW.after - 1, eyeAt(0.65, 5.0), NORTH)).toBeNull();
-    expect(shadowShot(30, eyeAt(0.65, 7.5), NORTH)).toBeNull();
+  it("brings the woman in the drawing nearer by the story, only while it is unseen", () => {
+    expect(sketchStage(false, false, false)).toBe(0);
+    expect(sketchStage(true, false, false)).toBe(1);
+    expect(sketchStage(true, true, false)).toBe(2);
+    expect(sketchStage(true, true, true)).toBe(3);
+    const sheet = runtime(2.3, 0.7, 0.92);
+    expect(sketchUnseen(eyeAt(2.3, 1.6), SOUTH, sheet)).toBe(false);
+    expect(sketchUnseen(eyeAt(2.3, 1.6), NORTH, sheet)).toBe(true);
+    expect(sketchUnseen(eyeAt(2.3, 5.5), SOUTH, sheet)).toBe(true);
   });
 });
 
-describe("the altar", () => {
-  it("falls once Sora has had the satchel a moment and turned away, or waited", () => {
-    expect(altarDue(ALTAR.settle - 0.1, 1, 180)).toBe(false);
-    expect(altarDue(ALTAR.settle + 0.1, 1, 20)).toBe(false);
-    expect(altarDue(ALTAR.settle + 0.1, 1, ALTAR.behind + 1)).toBe(true);
-    expect(altarDue(ALTAR.settle + 0.1, ALTAR.patience, 0)).toBe(true);
-    // Gone straight out of the room with the satchel: it falls anyway, in the end.
-    expect(altarDue(ALTAR.settle + 0.1, 0, 0, ALTAR.offstage - 1)).toBe(false);
-    expect(altarDue(ALTAR.settle + 0.1, 0, 0, ALTAR.offstage)).toBe(true);
-    expect(inBackRoom(eyeAt(3.6, 12.0))).toBe(true);
-    expect(inBackRoom(eyeAt(1.0, 8.0))).toBe(false);
+describe("beat 3: the bathroom", () => {
+  it("puts the woman behind the glass while Sora's back is turned, to be found", () => {
+    const eye = eyeAt(2.4, 11.6);
+    expect(silhouettePlaceDue(SILHOUETTE.after - 1, eye, SOUTH, BATH_DOOR, true)).toBe(false);
+    expect(silhouettePlaceDue(SILHOUETTE.after + 1, eye, SOUTH, BATH_DOOR, true)).toBe(true);
+    // Never in sight, never with the door open, never from the front of the house.
+    expect(silhouettePlaceDue(SILHOUETTE.after + 1, eye, NORTH, BATH_DOOR, true)).toBe(false);
+    expect(silhouettePlaceDue(SILHOUETTE.after + 1, eye, SOUTH, BATH_DOOR, false)).toBe(false);
+    expect(silhouettePlaceDue(SILHOUETTE.after + 1, eyeAt(2.4, 4), SOUTH, BATH_DOOR, true)).toBe(
+      false,
+    );
+    expect(silhouetteSeen(eye, NORTH, BATH_DOOR)).toBe(true);
+    expect(silhouetteSeen(eye, EAST, BATH_DOOR)).toBe(false);
+  });
+
+  it("lays the footprints behind her, from the bathroom door to the bed, and dries them", () => {
+    expect(footprintsDue(eyeAt(1.7, 15.4), NORTH, BATH_DOOR)).toBe(true);
+    expect(footprintsDue(eyeAt(1.7, 15.4), SOUTH, BATH_DOOR)).toBe(false);
+    expect(footprintsDue(eyeAt(2.4, 12), NORTH, BATH_DOOR)).toBe(false);
+    // They start at the door and end by the bed (west of the mattress, x 3.42..4.28).
+    const [x0, y0] = FOOTPRINTS[0];
+    const [xn, yn] = FOOTPRINTS[FOOTPRINTS.length - 1];
+    expect(y0).toBeGreaterThan(13.8);
+    expect(xn).toBeLessThan(3.42);
+    expect(yn).toBeGreaterThan(12.02);
+    expect(x0).toBeLessThan(xn);
+    // Feet alternate; the last pair stands side by side facing the bed (east).
+    for (let i = 1; i < FOOTPRINTS.length; i++)
+      expect(FOOTPRINTS[i][2]).not.toBe(FOOTPRINTS[i - 1][2]);
+    expect(footprintHeading(FOOTPRINTS.length - 1)).toBe(0);
+    expect(Math.sin(footprintHeading(0))).toBeLessThan(0);
+    // Wet for a while; the first dries first; all gone in the end.
+    expect(footprintWetness(DRYING.after - 1, 0, 7)).toBe(1);
+    const mid = DRYING.after + DRYING.takes * 0.5;
+    expect(footprintWetness(mid, 0, 7)).toBeLessThan(footprintWetness(mid, 6, 7));
+    expect(footprintWetness(DRYING.after + DRYING.takes * 1.2, 6, 7)).toBe(0);
+  });
+});
+
+describe("beat 4: the bed, the altar and the brownout", () => {
+  const under = runtime(UNDER_BED.x, UNDER_BED.y, 0);
+  it("breathes under the bed only while Sora is near, not yet close", () => {
+    const near = eyeAt(UNDER_BED.x - 2, UNDER_BED.y - 0.3);
+    expect(Vector3.Distance(near, under)).toBeGreaterThan(BED.noticed);
+    expect(bedBreathDue(near, BED.after + 1, false, false)).toBe(true);
+    expect(bedBreathDue(near, BED.after - 1, false, false)).toBe(false);
+    expect(bedBreathDue(near, 1, true, false)).toBe(true);
+    expect(bedBreathDue(near, BED.after + 1, false, true)).toBe(false);
+    expect(bedBreathDue(eyeAt(UNDER_BED.x - 0.5, UNDER_BED.y - 0.4), 99, true, false)).toBe(false);
+    expect(bedBreathDue(eyeAt(1, 10), 99, true, false)).toBe(false);
+  });
+
+  it("starts the omen with the satchel held, the altar in view, or in the end unseen", () => {
+    expect(altarDue(ALTAR.settle - 0.1, true, 0)).toBe(false);
+    expect(altarDue(ALTAR.settle + 0.1, true, 20)).toBe(true);
+    expect(altarDue(ALTAR.settle + 0.1, true, 120)).toBe(false);
+    expect(altarDue(ALTAR.patience, true, 120)).toBe(true);
+    expect(altarDue(ALTAR.offstage - 1, false, 0)).toBe(false);
+    expect(altarDue(ALTAR.offstage, false, 0)).toBe(true);
+  });
+
+  it("sags, flickers, reddens and dies, and comes back weak after the call", () => {
+    expect(brownoutAt(0)).toBe(1);
+    expect(brownoutAt(BROWNOUT.length)).toBe(0);
+    expect(brownoutAt(2)).toBeLessThan(0.6);
+    expect(brownoutAt(2)).toBeGreaterThan(0.2);
+    for (let t = 0; t < BROWNOUT.length; t += 0.01) {
+      expect(brownoutAt(t)).toBeGreaterThanOrEqual(0);
+      expect(brownoutAt(t)).toBeLessThanOrEqual(1);
+    }
+    expect(mainsReturnAt(0)).toBe(0);
+    expect(mainsReturnAt(0.4)).toBeLessThan(0.1);
+    expect(mainsReturnAt(MAINS_RETURN.rise + 1)).toBe(MAINS_RETURN.level);
+    // A bulb at full voltage is its own colour; starved, it burns red-orange.
+    expect(tungstenAt(1)).toEqual([1, 1, 1]);
+    const [r, g, b] = tungstenAt(0.2);
+    expect(r).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(b);
+  });
+});
+
+describe("beat 5: after the call", () => {
+  it("shows the woman in the doorway only to Sora looking down the walkway at it", () => {
+    expect(sightingDue(1, eyeAt(0.6, 4), NORTH)).toBe(false);
+    expect(sightingDue(9, eyeAt(0.6, 4), NORTH)).toBe(true);
+    expect(sightingDue(9, eyeAt(0.6, 4), SOUTH)).toBe(false);
+    expect(sightingDue(9, eyeAt(0.6, 8.5), NORTH)).toBe(false);
+    expect(sightingDue(9, eyeAt(1.5, 11), SOUTH)).toBe(false);
+  });
+
+  it("puts each step above just behind Sora, on the boards of the floor above", () => {
+    const feet = runtime(2, 4, 0);
+    const above = stepAbove(feet, NORTH);
+    expect(above.y).toBeGreaterThan(3.4);
+    expect(Math.hypot(above.x - feet.x, above.z - feet.z)).toBeCloseTo(UPSTAIRS.behind);
+    // Behind her: south of her when she faces north.
+    expect(-above.z).toBeLessThan(-feet.z);
+  });
+});
+
+describe("the studio's doors, rooms and saves", () => {
+  it("maps Sora's floor position to studio, back bedroom, and tiled bathroom acoustics", () => {
+    expect(studioSpaceAt(eyeAt(2.3, 2.5))).toBe("studio");
+    expect(studioSpaceAt(eyeAt(1.8, 11.5))).toBe("studioBack");
+    expect(studioSpaceAt(eyeAt(1.7, 15.2))).toBe("bathroom");
+    expect(inBathroom(eyeAt(1.7, 15.2))).toBe(true);
   });
 
   it("measures how far round from her view something is, along the floor", () => {
@@ -127,146 +211,6 @@ describe("the altar", () => {
     expect(angleTo(eye, NORTH, eyeAt(2, 5))).toBeCloseTo(0);
     expect(angleTo(eye, NORTH, eyeAt(2, 0))).toBeCloseTo(180);
     expect(angleTo(eye, NORTH, eyeAt(4, 2))).toBeCloseTo(90);
-  });
-});
-
-it("keeps where things fell as compact JSON and ignores anything broken", () => {
-  const text = encodePoses({ picture: [1.23456, 0.01, -2, 0, 0.70710678, 0, 0.70710678] });
-  expect(decodePoses(text)).toEqual({ picture: [1.235, 0.01, -2, 0, 0.7071, 0, 0.7071] });
-  expect(decodePoses("")).toEqual({});
-  expect(decodePoses("{not json")).toEqual({});
-  expect(decodePoses(JSON.stringify({ a: [1, 2] }))).toEqual({});
-  expect(studioScareFlag("altar")).toBe("ep1.scare.studio.altar");
-});
-
-it("lets a scare shape the next lightning flash", () => {
-  const storm = new Lightning(() => 0.5);
-  storm.update(0.016);
-  storm.strike({ pulses: [0, 0.2], decay: 0.1 });
-  const levels: number[] = [];
-  for (let t = 0; t < 1.5; t += 0.01) levels.push(storm.update(0.01));
-  // Lit at once, dimmer, lit again 0.2 s on, then dark and over.
-  expect(levels[0]).toBeCloseTo(1, 1);
-  expect(levels[15]).toBeLessThan(0.3);
-  expect(levels[20]).toBeGreaterThan(0.8);
-  expect(storm.flashing).toBe(false);
-});
-
-describe("4-phase studio haunt director and bathroom acoustics", () => {
-  it("maps Sora's floor position to studio, back bedroom, and tiled bathroom acoustics", () => {
-    expect(studioSpaceAt(eyeAt(2.3, 2.5))).toBe("studio");
-    expect(studioSpaceAt(eyeAt(1.8, 11.5))).toBe("studioBack");
-    expect(studioSpaceAt(eyeAt(1.7, 15.2))).toBe("bathroom");
-    expect(inBathroom(eyeAt(1.7, 15.2))).toBe(true);
-    expect(inBathroom(eyeAt(2.4, 13.5))).toBe(false);
-  });
-
-  it("escalates cleanly through phases 1 -> 2 -> 3 -> 4", () => {
-    expect(
-      studioHauntPhase({
-        kitCount: 0,
-        visitedBackOrBath: false,
-        altarDone: false,
-        phoneAnswered: false,
-      }),
-    ).toBe(1);
-    expect(
-      studioHauntPhase({
-        kitCount: 1,
-        visitedBackOrBath: true,
-        altarDone: false,
-        phoneAnswered: false,
-      }),
-    ).toBe(2);
-    expect(
-      studioHauntPhase({
-        kitCount: 2,
-        visitedBackOrBath: false,
-        altarDone: false,
-        phoneAnswered: false,
-      }),
-    ).toBe(2);
-    expect(
-      studioHauntPhase({
-        kitCount: 2,
-        visitedBackOrBath: true,
-        altarDone: true,
-        phoneAnswered: false,
-      }),
-    ).toBe(3);
-    expect(
-      studioHauntPhase({
-        kitCount: 4,
-        visitedBackOrBath: true,
-        altarDone: true,
-        phoneAnswered: true,
-      }),
-    ).toBe(4);
-  });
-
-  it("triggers Phase 1 ceiling fan drift and shelf book slide only off-camera in front studio", () => {
-    const fan = runtime(2.3, 3.0, 2.75);
-    const book = runtime(0.28, 4.4, 1.35);
-    expect(fanDriftDue(8, eyeAt(1.0, 2.0), SOUTH, fan)).toBe(false);
-    expect(fanDriftDue(12, eyeAt(1.0, 2.0), SOUTH, fan)).toBe(true);
-    expect(fanDriftDue(12, eyeAt(1.0, 2.0), looking(1, 1), fan)).toBe(false);
-    expect(bookSlideDue(18, eyeAt(2.5, 4.2), looking(1, 0), book)).toBe(true);
-    expect(bookSlideDue(18, eyeAt(2.5, 4.2), looking(-1, 0), book)).toBe(false);
-  });
-
-  it("gates Phase 2 bathroom mirror, cistern ripple, and door creak haunts by gaze and room", () => {
-    const mirror = runtime(1.72, 16.712, 1.57);
-    const tank = runtime(0.5, 16.24, 0.72);
-    const door = runtime(2.4, 14.15, 1.1);
-    expect(bathMirrorDue(eyeAt(1.72, 15.2), NORTH, mirror)).toBe(true);
-    expect(bathMirrorDue(eyeAt(1.72, 15.2), SOUTH, mirror)).toBe(false);
-    expect(bathMirrorDue(eyeAt(1.72, 13.5), NORTH, mirror)).toBe(false);
-    expect(bathTankDue(eyeAt(1.4, 15.3), looking(-1, 1), tank)).toBe(true);
-    expect(bathTankDue(eyeAt(1.4, 15.3), looking(1, -1), tank)).toBe(false);
-    expect(bathDoorDue(eyeAt(1.7, 15.6), NORTH, door, false)).toBe(false);
-    expect(bathDoorDue(eyeAt(1.7, 15.6), NORTH, door, true)).toBe(true);
-    expect(bathDoorDue(eyeAt(1.7, 15.6), SOUTH, door, true)).toBe(false);
-  });
-
-  it("gates Phase 4 doorframe watcher and stair-gate steps after Yay Mey's phone call", () => {
-    const watcher = runtime(1.06, 9.42, 1.45);
-    const stair = runtime(3.6, 6.2, 1.0);
-    expect(doorWatcherDue(eyeAt(1.1, 6.5), NORTH, watcher, false)).toBe(false);
-    expect(doorWatcherDue(eyeAt(1.1, 6.5), NORTH, watcher, true)).toBe(true);
-    expect(doorWatcherDue(eyeAt(1.1, 6.5), SOUTH, watcher, true)).toBe(false);
-    expect(stairStepsDue(eyeAt(3.1, 6.6), stair, true, false)).toBe(false);
-    expect(stairStepsDue(eyeAt(3.1, 6.6), stair, true, true)).toBe(true);
-  });
-
-  it("gates the expanded surprise haunts (balcony knock, phantom ring, bed breath, stool turn, book drop, hall flash)", () => {
-    const balcony = runtime(1.3, 0.0, 1.5);
-    expect(balconyKnockDue(20, eyeAt(2.2, 3.0), NORTH, balcony)).toBe(false);
-    expect(balconyKnockDue(30, eyeAt(2.2, 3.0), NORTH, balcony)).toBe(true);
-    expect(balconyKnockDue(30, eyeAt(2.2, 3.0), SOUTH, balcony)).toBe(false);
-
-    expect(phantomRingDue(25, eyeAt(2.2, 11.0), true, false)).toBe(false);
-    expect(phantomRingDue(35, eyeAt(2.2, 11.0), false, false)).toBe(false);
-    expect(phantomRingDue(35, eyeAt(2.2, 11.0), true, true)).toBe(false);
-    expect(phantomRingDue(35, eyeAt(2.2, 11.0), true, false)).toBe(true);
-
-    const bed = runtime(3.8, 12.6, 0.35);
-    expect(bedBreathDue(eyeAt(2.6, 12.2), bed, false)).toBe(true);
-    expect(bedBreathDue(eyeAt(2.6, 12.2), bed, true)).toBe(false);
-    expect(bedBreathDue(eyeAt(1.7, 15.2), bed, false)).toBe(false);
-
-    const stool = runtime(3.05, 2.55, 0.3);
-    expect(chairTurnDue(25, eyeAt(1.5, 2.5), looking(-1, 0), stool, false)).toBe(false);
-    expect(chairTurnDue(25, eyeAt(1.5, 2.5), looking(-1, 0), stool, true)).toBe(true);
-    expect(chairTurnDue(25, eyeAt(1.5, 2.5), looking(1, 0), stool, true)).toBe(false);
-
-    const dropBook = runtime(0.3, 5.1, 1.65);
-    expect(dropBookDue(32, eyeAt(2.6, 4.5), looking(1, 0), dropBook, true)).toBe(true);
-    expect(dropBookDue(32, eyeAt(2.6, 4.5), looking(-1, 0), dropBook, true)).toBe(false);
-
-    const backDoor = runtime(0.65, 9.18, 1.45);
-    expect(hallFlashDue(eyeAt(1.0, 6.8), NORTH, backDoor, false)).toBe(false);
-    expect(hallFlashDue(eyeAt(1.0, 6.8), NORTH, backDoor, true)).toBe(true);
-    expect(hallFlashDue(eyeAt(1.0, 6.8), SOUTH, backDoor, true)).toBe(false);
   });
 
   it("configures all four interactive studio doors with valid open, closed, and ajar poses", () => {
@@ -276,46 +220,33 @@ describe("4-phase studio haunt director and bathroom acoustics", () => {
       "haunt_bedroom_door",
       "haunt_partition_door",
     ]);
-    expect(STUDIO_DOORS.haunt_partition_door.openDeg).toBe(88);
-    expect(STUDIO_DOORS.haunt_bedroom_door.openDeg).toBe(88);
-    expect(STUDIO_DOORS.haunt_bath_door.openDeg).toBe(132);
-    expect(STUDIO_DOORS.haunt_balcony_door.initialDeg).toBe(0);
-    expect(STUDIO_DOORS.haunt_balcony_door.openDeg).toBeLessThan(0);
-    // Bedroom and bathroom doors start closed & solid so Sora must press E to open them.
     expect(STUDIO_DOORS.haunt_bedroom_door.initialDeg).toBe(0);
     expect(STUDIO_DOORS.haunt_bath_door.initialDeg).toBe(0);
-    // Closed and ajar doors count as not walkably open so E always opens them wide first.
     const deg = Math.PI / 180;
     expect(isDoorWalkablyOpen(0, 88 * deg, 0)).toBe(false);
     expect(isDoorWalkablyOpen(26 * deg, 88 * deg, 0)).toBe(false);
     expect(isDoorWalkablyOpen(88 * deg, 88 * deg, 0)).toBe(true);
-    expect(isDoorWalkablyOpen(-16 * deg, -42 * deg, 0)).toBe(false);
     expect(isDoorWalkablyOpen(-42 * deg, -42 * deg, 0)).toBe(true);
   });
 
-  it("gates the frosted-glass bathroom silhouette and synthesizes Asian horror studio SFX cleanly", () => {
-    const bathDoor = runtime(2.42, 14.15, 1.1);
-    expect(bathFrostedDue(eyeAt(2.4, 12.2), NORTH, bathDoor, true)).toBe(true);
-    expect(bathFrostedDue(eyeAt(2.4, 12.2), NORTH, bathDoor, false)).toBe(false);
-    expect(bathFrostedDue(eyeAt(2.4, 12.2), SOUTH, bathDoor, true)).toBe(false);
-    expect(bathFrostedDue(eyeAt(2.4, 15.0), NORTH, bathDoor, true)).toBe(false);
+  it("keeps where things fell as compact JSON and ignores anything broken", () => {
+    const text = encodePoses({ picture: [1.23456, 0.01, -2, 0, 0.70710678, 0, 0.70710678] });
+    expect(decodePoses(text)).toEqual({ picture: [1.235, 0.01, -2, 0, 0.7071, 0, 0.7071] });
+    expect(decodePoses("")).toEqual({});
+    expect(decodePoses("{not json")).toEqual({});
+    expect(decodePoses(JSON.stringify({ a: [1, 2] }))).toEqual({});
+    expect(studioScareFlag("altar")).toBe("ep1.scare.studio.altar");
+  });
 
-    for (const make of [
-      studioSounds.erhuDread,
-      studioSounds.throatRattle,
-      studioSounds.wetStepsClose,
-      studioSounds.lockedRattle,
-      studioSounds.deadAirDrop,
-    ]) {
-      const buf = make(22050, seededRandom(1932));
-      expect(buf.length).toBeGreaterThan(8000);
-      let peak = 0;
-      for (let i = 0; i < buf.length; i++) {
-        expect(Number.isFinite(buf[i])).toBe(true);
-        peak = Math.max(peak, Math.abs(buf[i]));
-      }
-      expect(peak).toBeGreaterThan(0.5);
-      expect(peak).toBeLessThanOrEqual(1);
-    }
+  it("lets a scare shape the next lightning flash", () => {
+    const storm = new Lightning(() => 0.5);
+    storm.update(0.016);
+    storm.strike({ pulses: [0, 0.2], decay: 0.1 });
+    const levels: number[] = [];
+    for (let t = 0; t < 1.5; t += 0.01) levels.push(storm.update(0.01));
+    expect(levels[0]).toBeCloseTo(1, 1);
+    expect(levels[15]).toBeLessThan(0.3);
+    expect(levels[20]).toBeGreaterThan(0.8);
+    expect(storm.flashing).toBe(false);
   });
 });
