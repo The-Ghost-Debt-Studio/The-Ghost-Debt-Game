@@ -90,6 +90,8 @@ export class StudioFlamesAndSmoke {
   private omenSmoke = 0;
   private omenDirX = 0.7;
   private omenDirZ = 0.7;
+  /** The altar incense burning fast (beat 4): embers bright, smoke thick (0–1). */
+  private flare = 0;
   private time = 0;
 
   constructor(private readonly scene: Scene) {
@@ -337,6 +339,35 @@ export class StudioFlamesAndSmoke {
     this.omenDirZ = dirZ / len;
   }
 
+  /** Beat 4: the altar's incense glows up and burns fast, smoking thickly (0 to stop). */
+  flareAltarIncense(strength: number): void {
+    this.flare = Math.max(0, Math.min(1, strength));
+  }
+
+  /** The altar's incense has burnt down to its splints: embers out, the last smoke rising. */
+  incenseBurntOut(): void {
+    this.flare = 0;
+    for (const inc of this.incenses) {
+      if (inc.group !== "altar" || !inc.lit) continue;
+      inc.lit = false;
+      inc.emberHalo.isVisible = false;
+      for (let k = 0; k < 3; k++)
+        this.spawnWisp(
+          inc.anchor,
+          {
+            life: 3.2,
+            rise: 0.13,
+            baseSize: 0.016,
+            endSize: 0.12,
+            alpha: 0.2 - k * 0.05,
+            curlAmp: 0.03,
+          },
+          k * 0.4,
+        );
+    }
+    if (this.altarIncenseLight) this.altarIncenseLight.intensity = 0;
+  }
+
   /** Snuffs out a single altar candle by index (0, 1, or 2) with curling grey wick smoke. */
   extinguishAltarCandle(index: number, emitSnuffSmoke = true): void {
     const altarCandles = this.candles.filter((c) => c.group === "altar");
@@ -428,16 +459,17 @@ export class StudioFlamesAndSmoke {
       } else if (c.snuffSmokeLeft > 0) {
         c.snuffSmokeLeft = Math.max(0, c.snuffSmokeLeft - dt);
         c.smokeAcc += dt;
-        const interval = 0.095 + (1 - c.snuffSmokeLeft / 4.8) * 0.14;
+        // A snuffed wick gives a thin ribbon of smoke, close puffs, faint and thinning.
+        const interval = 0.045 + (1 - c.snuffSmokeLeft / 4.8) * 0.06;
         if (c.smokeAcc >= interval) {
           c.smokeAcc = 0;
           this.spawnWisp(c.anchor, {
-            life: 2.8,
-            rise: 0.17,
-            baseSize: 0.016,
-            endSize: 0.135,
-            alpha: 0.26 * Math.min(1, c.snuffSmokeLeft / 1.4),
-            curlAmp: 0.036,
+            life: 2.6,
+            rise: 0.16,
+            baseSize: 0.008,
+            endSize: 0.06,
+            alpha: 0.13 * Math.min(1, c.snuffSmokeLeft / 1.4),
+            curlAmp: 0.024,
           });
         }
       }
@@ -451,7 +483,10 @@ export class StudioFlamesAndSmoke {
       }
       if (this.altarIncenseLight) {
         this.altarIncenseLight.intensity =
-          this.altarIncenseBase * (0.85 + 0.15 * Math.sin(t * 3.1)) * this.power;
+          this.altarIncenseBase *
+          (0.85 + 0.15 * Math.sin(t * 3.1)) *
+          this.power *
+          (1 + this.flare * 2.2);
       }
     }
     if (this.shelfLit && this.studioIncenseLight) {
@@ -469,12 +504,16 @@ export class StudioFlamesAndSmoke {
         inc.anchor.copyFrom(inc.node.getAbsolutePosition());
         inc.emberHalo.position.copyFrom(inc.anchor);
       }
+      const flare = inc.group === "altar" ? this.flare : 0;
       const breath =
-        0.78 + 0.28 * Math.sin(t * 2.8 + inc.phase) + 0.1 * Math.sin(t * 7.1 + inc.phase);
+        (0.78 + 0.28 * Math.sin(t * 2.8 + inc.phase) + 0.1 * Math.sin(t * 7.1 + inc.phase)) *
+        (1 + flare * (0.7 + 0.25 * Math.sin(t * 13 + inc.phase)));
       inc.emberHalo.scaling.set(breath, breath, 1);
 
       inc.smokeAcc += dt;
-      if (inc.smokeAcc >= (inc.group === "altar" && this.omenSmoke > 0.2 ? 0.13 : 0.18)) {
+      const every =
+        flare > 0.2 ? 0.07 : inc.group === "altar" && this.omenSmoke > 0.2 ? 0.13 : 0.18;
+      if (inc.smokeAcc >= every) {
         inc.smokeAcc = 0;
         const omen = inc.group === "altar" ? this.omenSmoke : 0;
         this.spawnWisp(inc.anchor.add(new Vector3(0, 0.004, 0)), {

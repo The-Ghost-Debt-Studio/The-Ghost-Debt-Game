@@ -91,22 +91,25 @@ describe("Rice-Field KrasueEncounter integration", () => {
     r.tick(0.2);
     expect(r.humSound.play).toHaveBeenCalled();
 
-    // Keep open lamp shining toward Krasue until blood-red alert
+    // Keep the lamp open towards it: it turns to the lamp. Its light never changes
+    // colour and no sting plays; only its hum nears.
     r.tick(2.4);
     expect(r.encounter.brain.state).toBe("alert");
-    expect(r.encounter.model.redness).toBeGreaterThan(0.5);
+    expect(r.encounter.model.redness).toBe(0);
+    expect(r.villageAudio.play).not.toHaveBeenCalled();
+
+    // Left open -> it comes close past her with its cry and blows the lamp out; nothing
+    // jolts the picture.
+    r.tick(6.5);
+    expect(r.encounter.brain.passes).toBe(1);
+    expect(r.lamp.putOut).toHaveBeenCalled();
     expect(r.villageAudio.play).toHaveBeenCalledWith(
       "krasueAlert",
       expect.any(Vector3),
       expect.any(Number),
       expect.any(Number),
     );
-
-    // Ignore warning -> approaching -> close fly-by pass blows out Sora's lamp
-    r.tick(6.5);
-    expect(r.encounter.brain.passes).toBe(1);
-    expect(r.lamp.putOut).toHaveBeenCalled();
-    expect(r.game.atmosphere.scare).toHaveBeenCalled();
+    expect(r.game.atmosphere.scare).not.toHaveBeenCalled();
     r.encounter.stop();
   });
 

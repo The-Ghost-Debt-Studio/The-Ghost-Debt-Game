@@ -342,30 +342,27 @@ export class KrasueFlyer {
     this.simulate(dt, time, fresh);
     this.breathe(time, attack);
 
-    // Heartbeat-pulsed emerald-green -> blood-red organ bioluminescence visible across the paddies
+    // Its light, as villagers tell it: a dim, sickly glow low over the fields, wavering
+    // like a weak flame, never pulsing like a beacon, never changing colour.
     this.visible = Math.min(1, this.visible + dt * 1.4);
-    const beatRate = 1.15 + 0.95 * this.redness + (attack ? 0.5 : 0);
-    const beatPhase = (time * beatRate) % 1;
-    const pulse =
-      0.72 +
-      0.42 * Math.exp(-(((beatPhase - 0.1) / 0.065) ** 2)) +
-      0.24 * Math.exp(-(((beatPhase - 0.3) / 0.08) ** 2)) +
-      0.06 * Math.sin(time * 5.3);
-    const r = Math.max(0, Math.min(1, this.redness));
-    // Emerald-green (0.20, 0.96, 0.44) -> Blood-red (1.0, 0.12, 0.08)
-    const cr = 0.2 + 0.8 * r;
-    const cg = 0.96 - 0.84 * r;
-    const cb = 0.44 - 0.36 * r;
+    const waver =
+      0.86 +
+      0.08 * Math.sin(time * 2.3) +
+      0.04 * Math.sin(time * 5.9 + 1.3) +
+      0.02 * Math.sin(time * 13.1);
+    const pulse = waver;
+    const cr = 0.62,
+      cg = 0.72,
+      cb = 0.42;
     this.glow.diffuse.set(cr, cg, cb);
-    this.glow.specular.set(cr * 0.7, cg * 0.7, cb * 0.7);
-    this.glow.intensity = this.visible * (1.8 + 1.4 * r + 0.6 * this.watch) * pulse;
-    this.glowCoreMat.emissiveColor.set(cr * 1.35 * pulse, cg * 1.35 * pulse, cb * 1.35 * pulse);
-    this.glowCoreMat.alpha = this.visible * 0.9;
-    this.glowHaloMat.emissiveColor.set(cr * pulse, cg * pulse, cb * pulse);
-    this.glowHaloMat.alpha = this.visible * (0.48 + 0.26 * r) * pulse;
-    const haloScale = 0.92 + 0.35 * pulse + 0.28 * r;
-    this.glowHalo.scaling.setAll(haloScale);
-    this.glowCore.scaling.setAll(0.88 + 0.24 * pulse);
+    this.glow.specular.set(cr * 0.5, cg * 0.5, cb * 0.5);
+    this.glow.intensity = this.visible * (0.9 + 0.25 * this.watch) * pulse;
+    this.glowCoreMat.emissiveColor.set(cr * 0.9 * pulse, cg * 0.9 * pulse, cb * 0.9 * pulse);
+    this.glowCoreMat.alpha = this.visible * 0.55;
+    this.glowHaloMat.emissiveColor.set(cr * 0.5 * pulse, cg * 0.5 * pulse, cb * 0.5 * pulse);
+    this.glowHaloMat.alpha = this.visible * 0.22 * pulse;
+    this.glowHalo.scaling.setAll(0.8 + 0.08 * pulse);
+    this.glowCore.scaling.setAll(0.8 + 0.06 * pulse);
     Vector3.TransformCoordinatesFromFloatsToRef(
       0,
       -0.62,
@@ -373,8 +370,8 @@ export class KrasueFlyer {
       this.root.getWorldMatrix(),
       this.glow.position,
     );
-    const eyes = 0.3 + 0.65 * this.watch + 0.9 * this.mouthOpen;
-    for (const material of this.materials) material.emissiveIntensity = eyes;
+    // Its eyes catch the light; they do not shine.
+    for (const material of this.materials) material.emissiveIntensity = 0.08;
   }
 
   /** Where it is and how it holds itself in the air. */

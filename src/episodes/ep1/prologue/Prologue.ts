@@ -412,9 +412,9 @@ export class Prologue {
 
     // P03–P04: the drawer, the letters and the kit, in any order (see onUse). The
     // satchel is on the bed in the back room, under the family altar: once Sora has it
-    // and turns away, the altar tears out of the wall behind her (StudioScares), and when
-    // the lights come back the storm breaks and the telephone rings, packed or not;
-    // whatever is still unpacked is packed after the call.
+    // the altar's candles die one by one and the light fails all through the house
+    // (StudioScares), and in the dark the telephone rings, packed or not; whatever is
+    // still unpacked is packed after the call.
     this.showObjectives();
     if (!game.flags.get("ep1.phone.answered", false)) {
       await this.scares.altarFallen();
@@ -439,7 +439,7 @@ export class Prologue {
       game.sketchbook?.close();
       this.ringing = true;
       this.room?.play();
-      this.score.pressure(0.6);
+      this.score.pressure(0.3);
       this.bell.start();
       this.showObjectives();
       game.hints.show("hint.phone", 12);
@@ -463,7 +463,6 @@ export class Prologue {
   private async phoneCall(): Promise<void> {
     const game = this.game;
     this.ringing = false;
-    this.scares.heartbeat(false);
     game.hints.performed("hint.phone");
     this.bell.stop();
     game.cutscene = true;
@@ -478,21 +477,16 @@ export class Prologue {
     const cutOff = this.say(LINES.call3);
     await this.wait(LINES.call3.seconds - 0.35);
     game.audio?.duckAmbience(0.24, 0.3);
+    // The scream is in the earpiece, nowhere else: no sting, no flash to go with it.
     this.play("scream");
-    this.score.sting("shock", 0.72);
-    this.lights.strike();
-    this.scares?.onPhoneCallClimax?.();
     await cutOff;
     await this.wait(1.6);
-    // The line dies: a blow of pressure, then stunned hush as the rain returns.
+    // The line dies; the rain comes back into the silence.
     this.sfx.get("static")?.stop();
-    this.score.sting("drop");
-    this.score.ring();
     this.score.pressure(0);
     game.audio?.duckAmbience(1, 2.2);
     await this.wait(0.9);
     await this.say(LINES.call4);
-    this.score.pressure(0.38);
     this.node("telephone_earpiece")?.setEnabled(true);
     game.hands.holdPhone(false);
     game.gated.holdStill = false;
@@ -695,7 +689,7 @@ export class Prologue {
     if (!game.flags.get("ep1.kit.collected", false)) this.showObjectives();
     // The dread rises with each thing packed, before anything has happened.
     if (!this.ringing && !game.flags.get("ep1.phone.answered", false))
-      this.score.pressure(0.12 + 0.07 * KIT.filter((k) => game.inventory.has(k)).length);
+      this.score.pressure(0.04 + 0.03 * KIT.filter((k) => game.inventory.has(k)).length);
     await this.saveProgress();
   }
 

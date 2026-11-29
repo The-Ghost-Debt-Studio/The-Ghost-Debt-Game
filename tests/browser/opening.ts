@@ -226,8 +226,8 @@ async function boot() {
       game.player.teleport(new Vector3(0, 0, 17), Math.PI);
       game.player.pitch = 0.02;
     });
-    button("Trigger Preay ambush", () => {
-      act.horror.triggerProvokedPreay(game.player.feet.add(new Vector3(0, 0, -4)));
+    button("Her shadow on the funeral cloth", () => {
+      act.horror.stage("cloth");
     });
     button("Summon Rice-Field Krasue", () => {
       act.krasue.summon(0);

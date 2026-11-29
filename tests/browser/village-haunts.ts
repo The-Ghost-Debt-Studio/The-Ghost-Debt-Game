@@ -26,131 +26,102 @@ interface ShotSpec {
 
 const SHOTS: readonly ShotSpec[] = [
   {
-    id: "haunt-01-roadside-peeker",
-    label: "1. Roadside Preay Corner-Peeker",
-    feet: [-6.8, 0.1, 52.2],
-    lookAt: [-9.4, 1.32, 49.4],
+    id: "haunt-01-road-gate",
+    label: "1. Road: the dentist's gate hauled shut",
+    feet: [-11.5, 0.1, 52.5],
+    lookAt: [-11.46, 1.2, 46.3],
     lamp: true,
-    flash: true,
-    setup: (act, eye) => {
+    setup: (act) => {
       act.krasue.model.root.setEnabled(false);
-      act.horror.stagePreview("roadsidePeeker", eye);
+      act.horror.road.closeNow(6);
     },
   },
   {
-    id: "haunt-02-barber-headless",
-    label: "2. Barber Shop Headless Ghost (Full Body)",
-    feet: [11.9, 0.1, 49.4],
-    lookAt: [11.7, 1.24, 44.1],
-    lamp: true,
+    id: "haunt-02-field",
+    label: "2. Paddies: a woman standing in the rice",
+    feet: [1.5, 0.0, 25.0],
+    lookAt: [-21.5, 1.2, 21.0],
+    lamp: false,
     flash: true,
-    setup: (act, eye) => {
+    setup: (act) => {
       act.krasue.model.root.setEnabled(false);
-      act.horror.stagePreview("barberHeadless", eye);
+      act.horror.stage("field");
     },
   },
   {
-    id: "haunt-03-krasue-paddies-green",
-    label: "3. Rice-Field Krasue (Emerald-Green)",
+    id: "haunt-03-krasue",
+    label: "3. Krasue: a dim light over the fields",
     feet: [8.8, 0.05, 30.2],
     lookAt: [17.2, 2.2, 27.6],
     lamp: false,
-    setup: (act, eye) => {
-      act.horror.stagePreview("clear", eye);
+    setup: (act) => {
+      act.horror.sightings.cancel();
       const pos = new Vector3(17.2, 2.5, 27.6);
       act.krasue.model.root.setEnabled(true);
-      act.krasue.model.redness = 0.0;
-      act.krasue.model.pose(pos, eye, 1.2, false, new Vector3(-0.7, 0, -0.7), false, -1);
+      act.krasue.model.pose(
+        pos,
+        pos.add(new Vector3(-6, 0, -6)),
+        1.2,
+        false,
+        new Vector3(-0.7, 0, -0.7),
+        false,
+        -1,
+      );
     },
   },
   {
-    id: "haunt-04-krasue-paddies-red",
-    label: "4. Rice-Field Krasue (Blood-Red Hunting)",
-    feet: [8.8, 0.05, 30.2],
-    lookAt: [14.5, 2.25, 28.4],
+    id: "haunt-04-well",
+    label: "4. Well: nobody, the bowl rocking, the bricks wet",
+    feet: [-7.4, 0.0, 36.6],
+    lookAt: [-8.8, 0.4, 33.4],
     lamp: true,
-    setup: (act, eye) => {
-      act.horror.stagePreview("clear", eye);
-      const pos = new Vector3(14.5, 2.45, 28.4);
-      act.krasue.model.root.setEnabled(true);
-      act.krasue.model.redness = 1.0;
-      act.krasue.model.pose(pos, eye, 2.4, true, eye.subtract(pos).normalize(), true, 0.48);
-    },
-  },
-  {
-    id: "haunt-05-shrouded-corpse",
-    label: "5. Shrouded Corpse Inside the Forest",
-    feet: [34.2, 0.0, -44.6],
-    lookAt: [35.4, 0.35, -47.6],
-    lamp: true,
-    setup: (act, eye) => {
+    setup: (act) => {
       act.krasue.model.root.setEnabled(false);
-      act.horror.stagePreview("corpse", eye);
+      act.horror.stage("well");
     },
   },
   {
-    id: "haunt-06-well-headless",
-    label: "6. Brick Village Well Headless Ghost (Full Body)",
-    feet: [-7.9, 0.0, 33.9],
-    lookAt: [-9.95, 1.08, 32.0],
+    id: "haunt-05-hut",
+    label: "5. Servants' hut: combing her hair at the ladder",
+    feet: [38.0, 0.0, -27.5],
+    lookAt: [39.55, 1.3, -34.45],
     lamp: true,
-    flash: true,
-    setup: (act, eye) => {
+    setup: (act) => {
       act.krasue.model.root.setEnabled(false);
-      act.horror.stagePreview("wellHeadless", eye);
+      act.horror.stage("hut");
     },
   },
   {
-    id: "haunt-07-preay-weeping-twist",
-    label: "7. Weeping Preay · 110° Neck Twist",
-    feet: [22.2, 0.0, -23.5],
-    lookAt: [24.5, 1.38, -26.2],
+    id: "haunt-06-walkway",
+    label: "6. Walkway: carrying an unlit lamp",
+    feet: [14.5, 0.0, -11.0],
+    lookAt: [16.5, 3.4, -19.15],
     lamp: true,
-    flash: true,
-    coldAura: 0.65,
-    setup: (act, eye) => {
+    setup: (act) => {
       act.krasue.model.root.setEnabled(false);
-      act.horror.stagePreview("weepingTwist", eye);
+      act.horror.stage("walkway");
     },
   },
   {
-    id: "haunt-08-preay-strobe-closer",
-    label: "8. Preay Lightning Strobe-Closer",
-    feet: [0.0, 0.0, 22.8],
-    lookAt: [0.35, 1.32, 18.2],
+    id: "haunt-07-cloth",
+    label: "7. Funeral: her shadow on the cloth",
+    feet: [1.2, 0.0, -15.0],
+    lookAt: [5.92, 1.3, -15.2],
     lamp: true,
-    flash: true,
-    coldAura: 0.8,
-    setup: (act, eye) => {
+    setup: (act) => {
       act.krasue.model.root.setEnabled(false);
-      act.horror.stagePreview("strobeCloser", eye);
+      act.horror.stage("cloth");
     },
   },
   {
-    id: "haunt-09-shadow-banner",
-    label: "9. Funeral-Banner Shadow Silhouette",
-    feet: [0.6, 0.0, -14.2],
-    lookAt: [-2.8, 1.32, -20.4],
+    id: "haunt-08-monks",
+    label: "8. Funeral: the monks' cup still steaming",
+    feet: [0.2, 0.0, -14.2],
+    lookAt: [2.0, 0.4, -15.9],
     lamp: true,
-    flash: true,
-    setup: (act, eye) => {
+    setup: (act) => {
       act.krasue.model.root.setEnabled(false);
-      act.horror.stagePreview("shadowBanner", eye);
-    },
-  },
-  {
-    id: "haunt-10-preay-provoked-ambush",
-    label: "10. Provoked Preay & 20:12 Watch Glitch",
-    feet: [-0.8, 2.5, -13.0],
-    lookAt: [-1.8, 3.85, -15.6],
-    lamp: true,
-    flash: true,
-    coldAura: 1.0,
-    setup: (act, eye) => {
-      act.krasue.model.root.setEnabled(false);
-      act.horror.stagePreview("provokedAmbush", eye);
-      act.clock.glitch(12);
-      act.clock.glanceWatch();
+      act.horror.stage("monks");
     },
   },
 ];
@@ -196,22 +167,6 @@ async function run(): Promise<void> {
   game.scene.onBeforeRenderObservable.add(() => {
     if (!activeShot) return;
     if (activeShot.coldAura !== undefined) act.lights.coldAura = activeShot.coldAura;
-    if (activeShot.id.startsWith("haunt-03") || activeShot.id.startsWith("haunt-04")) {
-      const isRed = activeShot.id.startsWith("haunt-04");
-      const pos = isRed ? new Vector3(14.5, 2.45, 28.4) : new Vector3(17.2, 2.5, 27.6);
-      const eye = game.camera.globalPosition;
-      act.krasue.model.root.setEnabled(true);
-      act.krasue.model.redness = isRed ? 1.0 : 0.0;
-      act.krasue.model.pose(
-        pos,
-        eye,
-        isRed ? 2.4 : 1.2,
-        isRed,
-        isRed ? eye.subtract(pos).normalize() : new Vector3(-0.7, 0, -0.7),
-        isRed,
-        isRed ? 0.48 : -1,
-      );
-    }
   });
 
   const PUZZLE_SHOTS: readonly ShotSpec[] = [
@@ -222,9 +177,9 @@ async function run(): Promise<void> {
       lookAt: [-1.92, 1.62, 57.56],
       exactY: true,
       lamp: true,
-      setup: (act, eye) => {
+      setup: (act) => {
         act.krasue.model.root.setEnabled(false);
-        act.horror.stagePreview("clear", eye);
+        act.horror.sightings.cancel();
       },
     },
     {
@@ -234,9 +189,9 @@ async function run(): Promise<void> {
       lookAt: [12.55, 1.05, 60.85],
       exactY: true,
       lamp: true,
-      setup: (act, eye) => {
+      setup: (act) => {
         act.krasue.model.root.setEnabled(false);
-        act.horror.stagePreview("clear", eye);
+        act.horror.sightings.cancel();
       },
     },
     {
@@ -245,9 +200,9 @@ async function run(): Promise<void> {
       feet: [0.15, 0.02, 41.65],
       lookAt: [0.22, 1.38, 40.0],
       lamp: true,
-      setup: (act, eye) => {
+      setup: (act) => {
         act.krasue.model.root.setEnabled(false);
-        act.horror.stagePreview("clear", eye);
+        act.horror.sightings.cancel();
         game.scene.getTransformNodeByName("interact_village_gate_lock")?.setEnabled(true);
       },
     },
@@ -258,9 +213,9 @@ async function run(): Promise<void> {
       lookAt: [-3.09, 4.12, -13.5],
       exactY: true,
       lamp: true,
-      setup: (act, eye) => {
+      setup: (act) => {
         act.krasue.model.root.setEnabled(false);
-        act.horror.stagePreview("clear", eye);
+        act.horror.sightings.cancel();
         game.flags.set("ep1.puzzle.clock.pendulumFitted", true);
       },
     },
@@ -287,6 +242,8 @@ async function run(): Promise<void> {
     else if (act.vigil.lamp.burning) act.vigil.lamp.putOut();
 
     await frames(3);
+    // The haunts play out on their own clock; the puzzle shots hold still.
+    game.cutscene = !spec.id.startsWith("haunt");
     spec.setup(act, game.camera.globalPosition);
     if (spec.flash) act.lights.storm.strike();
     await frames(5);
@@ -322,7 +279,7 @@ async function run(): Promise<void> {
   };
 
   const capBtn = document.createElement("button");
-  capBtn.textContent = "Capture All 10";
+  capBtn.textContent = "Capture All";
   capBtn.onclick = () => void captureList(SHOTS, "haunt");
   nav.append(capBtn);
 

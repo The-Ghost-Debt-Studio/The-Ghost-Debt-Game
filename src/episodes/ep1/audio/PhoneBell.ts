@@ -18,6 +18,7 @@ interface Bell {
 export class PhoneBell {
   private on = false;
   private ringing = false;
+  private rang = false;
   private time = 0;
 
   constructor(
@@ -28,6 +29,11 @@ export class PhoneBell {
 
   get active(): boolean {
     return this.on;
+  }
+
+  /** One burst has rung out and the quiet after it has begun. */
+  get done(): boolean {
+    return this.on && !this.ringing && this.rang;
   }
 
   /** Seconds a burst lasts: every ring, stopped once the last has faded. */
@@ -53,6 +59,7 @@ export class PhoneBell {
     if (this.ringing && this.time >= this.burst) {
       this.sound?.stop();
       this.ringing = false;
+      this.rang = true;
       this.time = 0;
     } else if (!this.ringing && this.time >= this.quiet) this.ring();
   }
