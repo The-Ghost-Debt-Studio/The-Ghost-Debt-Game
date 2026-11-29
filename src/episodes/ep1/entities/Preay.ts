@@ -60,6 +60,8 @@ export class Preay {
   onStep: ((at: Vector3) => void) | null = null;
   /** The ground she walks on, where the scene knows it. */
   ground: ((x: number, z: number) => number) | null = null;
+  /** Her walk: her own, or carrying a lamp in her right hand (the same steps). */
+  gaitClip: "walk" | "carry" = "walk";
 
   private yaw = 0;
   private wantYaw = 0;
@@ -113,8 +115,10 @@ export class Preay {
       mat.enableSpecularAntiAliasing = true;
       mat.maxSimultaneousLights = 8;
       if (mat.name.includes("hair_cards")) {
-        mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
-        mat.alphaCutOff = 0.34;
+        // Tested for depth, blended at the strands' soft edges: wet hair, not a cut-out.
+        mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATESTANDBLEND;
+        mat.alphaCutOff = 0.5;
+        mat.needDepthPrePass = true;
         mat.backFaceCulling = false;
       }
       mesh.material = mat;
@@ -238,12 +242,8 @@ export class Preay {
       this.wantYaw = Math.atan2(direction.x, direction.z);
     else if (moved > 1e-4) this.wantYaw = Math.atan2(dx, dz);
 
-    // Predatory broken-neck & hunch automatically intensify during active chases
-    if (this.speed > PREAY_WALK_SPEED * 1.15) {
-      this.hunchTarget = Math.max(this.hunchTarget, 0.65);
-      if (Math.abs(this.neckTiltTarget) < 0.1) this.neckTiltTarget = 0.42;
-      if (this.twitchTimer <= 0 && Math.random() < dt * 0.45) this.triggerTwitch(0.75, 0.28);
-    }
+    // Hurrying, a woman leans into it a little; nothing breaks or twitches.
+    if (this.speed > PREAY_WALK_SPEED * 1.15) this.hunchTarget = Math.max(this.hunchTarget, 0.22);
     this.step(dt);
   }
 
@@ -343,15 +343,15 @@ export class Preay {
     if (this.override) this.figure.pose(this.override.clip, this.override.time, this.override.loop);
     else if (smoothHurry > 0.002 && smoothGait > 0.998)
       this.figure.blend("walk", this.walkTime, "hurry", this.hurryTime, smoothHurry);
-    else this.figure.blend("stand", this.standTime, "walk", this.walkTime, smoothGait);
+    else this.figure.blend("stand", this.standTime, this.gaitClip, this.walkTime, smoothGait);
     root.computeWorldMatrix(true);
 
     const target = this.lookAt;
     this.look += ((target ? 1 : 0) - this.look) * (dt > 0 ? 1 - Math.exp(-dt * 2.8) : 1);
-    // Allow eerie 115° supernatural head twist when watching Sora
-    if (target && this.look > 0.01) this.figure.lookAt(target, this.look * 0.95, 1.95);
+    // Her head turns as far as a woman's does, no further.
+    if (target && this.look > 0.01) this.figure.lookAt(target, this.look * 0.95, 1.25);
     else if (!target && this.look > 0.01 && this.lastLook)
-      this.figure.lookAt(this.lastLook, this.look * 0.95, 1.95);
+      this.figure.lookAt(this.lastLook, this.look * 0.95, 1.25);
     if (target) (this.lastLook ??= new Vector3()).copyFrom(target);
 
     this.figure.distortHorror({

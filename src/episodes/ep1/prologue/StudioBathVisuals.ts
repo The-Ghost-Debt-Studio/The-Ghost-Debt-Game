@@ -12,7 +12,9 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { seededRandom } from "@/audio/synth";
-import { runtime } from "../data/studioScares";
+import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
+import { Mesh as MeshClass } from "@babylonjs/core/Meshes/mesh";
+import { FOOTPRINTS, footprintHeading, footprintWetness, runtime } from "../data/studioScares";
 
 interface RippleRing {
   mesh: Mesh;
@@ -25,8 +27,9 @@ interface RippleRing {
  * Photorealistic runtime visual effects for the 1932 Phnom Penh bathroom:
  * - Clean, tarnished live 3D `RenderTargetTexture` reflection in the antique mirror
  *   synced to the flickering Edison pendant bulb (zero 2D cartoon cracks or painted arms).
- * - Running cold tap water, expanding dark cistern ripples, and progressive wet bare
- *   footprints trailing out of the bathroom into the bedroom and hallway.
+ * - Running cold tap water, expanding dark cistern ripples, wet bare footprints from
+ *   the bathroom door to the bed (beat 3) that dry slowly in the humid night, and long
+ *   black hair, wet, hanging from the dipper over the cistern's edge.
  */
 export class StudioBathVisuals {
   readonly mirrorSteam: Mesh;
@@ -45,6 +48,9 @@ export class StudioBathVisuals {
   private mirrorFastRefresh = false;
   private faucetRunning = false;
   private footprintRevealT = -1;
+  /** Seconds since the footprints were laid (they dry: footprintWetness), or -1. */
+  private footprintAge = -1;
+  private hair: MeshClass | null = null;
   private clock = 0;
 
   constructor(
@@ -248,29 +254,24 @@ export class StudioBathVisuals {
     }
   }
 
-  /** Shows all wet footprints immediately (checkpoint restore) or steps them in gradually. */
-  showWetFootprints(visible: boolean, gradual = false): void {
-    if (!visible) {
-      this.footprintRevealT = -1;
-      for (const fp of this.footprints) {
-        fp.isVisible = false;
-        fp.visibility = 0;
-      }
-      return;
+  /**
+   * Lays the wet footprints: at once (they are found already there), or stepping in
+   * one after another (`gradual`). `age`: seconds since they were made (a checkpoint
+   * restored later finds them drier, or gone).
+   */
+  showWetFootprints(visible: boolean, gradual = false, age = 0): void {
+    this.footprintRevealT = visible && gradual ? 0 : -1;
+    this.footprintAge = visible ? age : -1;
+    for (const fp of this.footprints) {
+      fp.isVisible = visible && !gradual;
+      fp.visibility = visible && !gradual ? 1 : 0;
     }
-    if (gradual) {
-      this.footprintRevealT = 0;
-      for (const fp of this.footprints) {
-        fp.isVisible = false;
-        fp.visibility = 0;
-      }
-    } else {
-      this.footprintRevealT = -1;
-      for (const fp of this.footprints) {
-        fp.isVisible = true;
-        fp.visibility = 1;
-      }
-    }
+  }
+
+  /** Long black hair, wet, hanging from the dipper over the edge of the cistern. */
+  showHair(visible: boolean): void {
+    if (visible && !this.hair) this.hair = this.buildHair();
+    this.hair?.setEnabled(visible);
   }
 
   update(dt: number): void {
@@ -284,17 +285,20 @@ export class StudioBathVisuals {
       this.faucetSplash.rotation.y = this.clock * 2.4;
     }
 
-    if (this.footprintRevealT >= 0) {
-      this.footprintRevealT += dt;
-      let allDone = true;
+    if (this.footprintAge >= 0) {
+      this.footprintAge += dt;
+      if (this.footprintRevealT >= 0) this.footprintRevealT += dt;
+      const n = this.footprints.length;
       this.footprints.forEach((fp, i) => {
-        const start = i * 0.42;
-        const p = Math.max(0, Math.min(1, (this.footprintRevealT - start) / 0.35));
-        fp.isVisible = p > 0.01;
-        fp.visibility = p;
-        if (p < 1) allDone = false;
+        // Stepping in, one after another, at a slow walk; then drying, the oldest first.
+        const stepped =
+          this.footprintRevealT < 0
+            ? 1
+            : Math.max(0, Math.min(1, (this.footprintRevealT - i * 0.55) / 0.2));
+        const wet = footprintWetness(this.footprintAge, i, n) * stepped;
+        fp.isVisible = wet > 0.01;
+        fp.visibility = wet;
       });
-      if (allDone) this.footprintRevealT = -1;
     }
 
     for (const r of this.ripples) {
@@ -312,7 +316,8 @@ export class StudioBathVisuals {
       r.mesh.isVisible = true;
       const scale = 0.12 + 0.92 * Math.pow(p, 0.72);
       r.mesh.scaling.set(scale, scale, 1);
-      r.mesh.visibility = Math.sin(p * Math.PI) * (1 - p) * 0.42;
+      // Faint: rings on dark water show only where they catch the bulb.
+      r.mesh.visibility = Math.sin(p * Math.PI) * (1 - p) * 0.13;
     }
 
     if (this.mirrorTex && !this.mirrorActive) {
@@ -425,74 +430,165 @@ export class StudioBathVisuals {
     return mat;
   }
 
+  /**
+   * A wet bare footprint as it lies on old boards: the heel, the outer edge of the sole
+   * (the arch leaves nothing), the ball, and five toes apart from it, the big one
+   * largest; water gathered darker round the rims, and drips fallen beside it. A left
+   * foot, toes up the texture; the right is the same mirrored.
+   */
   private buildFootprints(): void {
+    const W = 160;
+    const H = 360;
     const tex = new DynamicTexture(
       "T_bath_wet_footprint",
-      { width: 128, height: 256 },
+      { width: W, height: H },
       this.scene,
       true,
     );
     const c = tex.getContext() as unknown as CanvasRenderingContext2D;
-    c.clearRect(0, 0, 128, 256);
-    const wet = (x: number, y: number, rx: number, ry: number, rot = 0, a = 0.72) => {
+    const rand = seededRandom(1405);
+    c.clearRect(0, 0, W, H);
+    const pad = (x: number, y: number, rx: number, ry: number, rot: number, a: number) => {
       c.save();
       c.translate(x, y);
       c.rotate(rot);
-      const g = c.createRadialGradient(0, 0, 2, 0, 0, Math.max(rx, ry));
-      g.addColorStop(0, `rgba(14, 15, 16, ${a})`);
-      g.addColorStop(0.7, `rgba(18, 20, 21, ${a * 0.65})`);
-      g.addColorStop(1, "rgba(18, 20, 21, 0)");
+      // Damp all through, wetter at the rim where the water gathers.
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, Math.max(rx, ry));
+      g.addColorStop(0, `rgba(0,0,0,${a * 0.86})`);
+      g.addColorStop(0.72, `rgba(0,0,0,${a * 0.92})`);
+      g.addColorStop(0.9, `rgba(0,0,0,${a})`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
       c.fillStyle = g;
       c.beginPath();
       c.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
       c.fill();
       c.restore();
     };
-    wet(64, 198, 23, 32, 0, 0.74);
-    wet(76, 152, 13, 30, -0.1, 0.56);
-    wet(62, 102, 28, 30, 0.08, 0.78);
-    wet(39, 54, 10, 14, -0.08, 0.72);
-    wet(56, 48, 7.5, 12, 0, 0.68);
-    wet(70, 52, 7, 11, 0.06, 0.64);
-    wet(82, 60, 6.5, 10, 0.12, 0.58);
-    wet(92, 72, 5.5, 8.5, 0.18, 0.5);
+    c.filter = "blur(1.4px)";
+    // Heel.
+    pad(78, 302, 27, 36, 0.04, 0.85);
+    // The outer edge of the sole, heel to ball (the left foot's outside is on the left).
+    for (let k = 0; k <= 10; k++) {
+      const t = k / 10;
+      pad(
+        56 + 4 * Math.sin(t * Math.PI),
+        268 - t * 120,
+        14 - 3 * Math.sin(t * Math.PI),
+        16,
+        0.1,
+        0.72,
+      );
+    }
+    // Ball of the foot, wide, slanting down to the little toe's side.
+    pad(80, 132, 40, 27, -0.14, 0.88);
+    // Toes, big toe on the inside (right), apart from the ball by a dry gap.
+    const toes: [number, number, number, number, number][] = [
+      [112, 70, 14, 18, 0.88],
+      [86, 62, 9, 11.5, 0.8],
+      [68, 68, 8, 10.5, 0.78],
+      [52, 80, 7.5, 9.5, 0.75],
+      [38, 96, 6.5, 8, 0.7],
+    ];
+    for (const [x, y, rx, ry, a] of toes) pad(x, y, rx, ry, -0.1, a);
+    // Drips that fell beside it as she walked.
+    for (let k = 0; k < 7; k++) {
+      const r = 1.5 + rand() * 3;
+      pad(20 + rand() * 120, 30 + rand() * 300, r, r * (0.9 + rand() * 0.3), 0, 0.5 + rand() * 0.4);
+    }
+    c.filter = "none";
     tex.hasAlpha = true;
     tex.update();
 
     const mat = new PBRMaterial("M_bath_wet_footprint", this.scene);
-    mat.albedoColor = new Color3(0.04, 0.045, 0.05);
+    // Water darkens wood and lies on it glossy.
+    mat.albedoColor = new Color3(0.012, 0.011, 0.01);
     mat.opacityTexture = tex;
     mat.metallic = 0;
-    mat.roughness = 0.07;
-    mat.alpha = 0.68;
+    mat.roughness = 0.05;
+    // Standing water mirrors what light there is: the prints show by their sheen.
+    mat.environmentIntensity = 1.8;
+    mat.alpha = 0.9;
     mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
     mat.disableDepthWrite = true;
+    mat.backFaceCulling = false;
     mat.zOffset = -2;
 
-    // Wet bare footprints stepping out of the bathroom across the back bedroom toward the doorway & phone
-    const steps: [x: number, y: number, yaw: number, mirrorX: number][] = [
-      [2.44, 13.78, 0.36, 1],
-      [2.18, 13.24, 0.42, -1],
-      [1.96, 12.66, 0.34, 1],
-      [1.68, 12.06, 0.38, -1],
-      [1.46, 11.42, 0.32, 1],
-      [1.18, 10.72, 0.35, -1],
-      [0.98, 10.05, 0.25, 1],
-      [0.72, 9.48, 0.12, -1],
-      [0.64, 8.85, -0.18, 1],
-      [0.86, 8.22, -0.45, -1],
-    ];
-    steps.forEach(([bx, by, yaw, flip], i) => {
-      const fp = CreatePlane(`bath_wet_footprint_${i}`, { width: 0.12, height: 0.25 }, this.scene);
+    // From the bathroom door to the bed's west side (FOOTPRINTS), each pointing on.
+    FOOTPRINTS.forEach(([bx, by, foot], i) => {
+      const fp = CreatePlane(`bath_wet_footprint_${i}`, { width: 0.105, height: 0.25 }, this.scene);
+      const heading = footprintHeading(i);
+      // Toes towards the heading (Blender), in the game's axes.
+      const toX = -Math.cos(heading);
+      const toZ = -Math.sin(heading);
+      // Each foot a little to its own side of the line walked ((-toZ, toX) is her left).
+      const side = -foot * 0.045;
       const pos = runtime(bx, by, 0.004);
+      pos.x += -toZ * side;
+      pos.z += toX * side;
       fp.position.copyFrom(pos);
-      fp.rotation.set(Math.PI / 2, yaw, 0);
-      fp.scaling.x = flip;
+      fp.rotation.set(Math.PI / 2, Math.atan2(toX, toZ), 0);
+      fp.scaling.x = foot === -1 ? 1 : -1;
       fp.material = mat;
       fp.isPickable = false;
       fp.isVisible = false;
       fp.visibility = 0;
       this.footprints.push(fp);
     });
+  }
+
+  /**
+   * Wet hair: a clump lying in the dipper's bowl, over its rim, and down the front of
+   * the cistern, clinging to the tiles as wet hair clings, strands parting as they fall.
+   */
+  private buildHair(): MeshClass {
+    const rand = seededRandom(1932_14);
+    const strands: MeshClass[] = [];
+    // The dipper on the cistern's front rim (tools/areas/studio_bathroom.py: bowl centre
+    // (0.58, 15.77), rim 0.978 m up, radius 9.6 cm; the cistern's face at y 15.712).
+    const bowl = { x: 0.58, y: 15.77, z: 0.88 };
+    // Wet hair clumps into locks: each strand follows its lock, a little apart from it.
+    const locks = Array.from({ length: 9 }, (_, k) => ({
+      spread: (k / 8 - 0.5) * 2 + (rand() - 0.5) * 0.3,
+      fall: 0.14 + rand() * 0.3,
+      wander: (rand() - 0.5) * 0.05,
+    }));
+    for (let k = 0; k < 90; k++) {
+      const lock = locks[k % locks.length];
+      const spread = lock.spread + (rand() - 0.5) * 0.12;
+      const x0 = bowl.x + spread * 0.035 + (rand() - 0.5) * 0.004;
+      const fall = lock.fall * (0.8 + rand() * 0.3);
+      const wander = lock.wander + (rand() - 0.5) * 0.008;
+      const pts = [
+        // In the bowl, lying in the water left in it.
+        runtime(x0 + (rand() - 0.5) * 0.03, bowl.y + (rand() - 0.3) * 0.04, bowl.z + 0.004),
+        runtime(x0, bowl.y - 0.05, bowl.z + 0.05),
+        // Over the bowl's south rim.
+        runtime(x0 + spread * 0.008, 15.672, 0.982),
+        runtime(x0 + spread * 0.014, 15.668, 0.95),
+        // Down the cistern's face, clinging, gathering into locks as it falls.
+        runtime(x0 + spread * 0.02 + wander * 0.3, 15.705, 0.9),
+        runtime(x0 + spread * 0.016 + wander * 0.6, 15.706, 0.86 - fall * 0.3),
+        runtime(x0 + spread * 0.01 + wander, 15.706, 0.86 - fall * 0.7),
+        runtime(x0 + spread * 0.006 + wander * 1.2, 15.705, 0.86 - fall),
+      ];
+      const tube = CreateTube(
+        `bath_hair_${k}`,
+        { path: pts, radius: 0.00038 + rand() * 0.00022, tessellation: 3, cap: 0 },
+        this.scene,
+      );
+      strands.push(tube);
+    }
+    const hair = MeshClass.MergeMeshes(strands, true, true) ?? strands[0];
+    hair.name = "bath_wet_hair";
+    const mat = new PBRMaterial("M_bath_wet_hair", this.scene);
+    mat.albedoColor = new Color3(0.012, 0.01, 0.009);
+    mat.metallic = 0;
+    // Wet: a tight, bright sheen along each strand.
+    mat.roughness = 0.28;
+    mat.backFaceCulling = false;
+    hair.material = mat;
+    hair.isPickable = false;
+    hair.receiveShadows = true;
+    return hair;
   }
 }
