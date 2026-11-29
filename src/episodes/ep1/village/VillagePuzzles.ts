@@ -582,7 +582,6 @@ export class VillagePuzzles {
         g.player.feet.y + 1,
         PUZZLE_SPOTS.sideFence[1],
       );
-      this.villageAudio?.play("preayNeckCrack", at, 1.0, 0.88);
       this.villageAudio?.play("gateOpen", at, 0.9);
       const insideZ = PUZZLE_SPOTS.sideFence[1] - 1.5;
       g.player.teleport(
@@ -751,9 +750,6 @@ export class VillagePuzzles {
       } else if (pullRes === "yanked_back") {
         this.wellTugInitial = Math.max(3.2, this.well.tugRemaining);
         this.villageAudio?.play("wellTug", this.wellPos, 1.1, 0.86);
-        this.villageAudio?.play("shockHit", this.wellPos, 0.9);
-        this.villageAudio?.play("soraGasp", g.camera.globalPosition, 0.9);
-        this.game.atmosphere.scare();
         this.callbacks.onWellTugFailed?.(this.wellPos);
         void g.subtitles.say(
           "Sora",
@@ -839,12 +835,10 @@ export class VillagePuzzles {
           onCommit: (offering, incense) => {
             const verdict = checkWardStation(stationId, offering, incense);
             if (verdict !== "correct") {
-              this.villageAudio?.play("preayRattle", stPos, 0.95);
-              this.villageAudio?.play("shockHit", stPos, 0.85);
               this.callbacks.onWardMistake?.(stPos, stationId);
               const msg =
                 verdict === "wrong_incense"
-                  ? "The sticks snap black—wrong number of incense! Something answered from the trees!"
+                  ? "The sticks snap and go out. Out past the trees, the dogs have stopped."
                   : "The offering turns sour at once. That did not belong here.";
               void g.subtitles.say("Sora", msg, 5);
               return { ok: false, closeAfter: true, message: msg };
@@ -930,13 +924,8 @@ export class VillagePuzzles {
             const verdict = checkClockDial(hour, minute);
             if (verdict === "cursed") {
               this.villageAudio?.play("clockChimeLow", this.clockPos, 1.0);
-              this.villageAudio?.play("shockHit", this.clockPos, 0.95);
               this.callbacks.onClockCursed?.(this.clockPos);
-              void g.subtitles.say(
-                "Sora",
-                "It struck thirteen times—something is in the hall!",
-                4.5,
-              );
+              void g.subtitles.say("Sora", "It struck thirteen times…", 4.5);
               return {
                 ok: false,
                 closeAfter: true,

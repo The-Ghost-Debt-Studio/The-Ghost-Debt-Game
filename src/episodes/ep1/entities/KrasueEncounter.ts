@@ -3,7 +3,6 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Axis } from "@babylonjs/core/Maths/math.axis";
 import type { Game } from "@/core/Game";
 import type { Vigil } from "../act1/Vigil";
-import { setControlText } from "@/ui/html/controlText";
 import { exposedToPaddies } from "../data/krasue";
 import type { VillageAudio } from "../audio/VillageAudio";
 import { KrasueBrain } from "./KrasueBrain";
@@ -11,12 +10,12 @@ import { KrasueFlyer } from "./KrasueFlyer";
 import "@/ui/html/krasue.css";
 
 /**
- * Redesigned Rice-Field Krasue (អាប) encounter:
- * Floats over the flooded rice paddies with a heartbeat-pulsed green/red organ light.
- * Calm emerald-green while feeding over the fields; shifts blood-red and banks closer
- * if Sora keeps her kerosene lamp open while exposed. Dousing the lamp (`F`) or taking
- * shelter lets it drift back into the palms; ignoring the red warning causes a close
- * pass that snuffs Sora's lamp with an ear-ringing shriek.
+ * The Krasue (អាប) over the rice: mostly far off, a dim light drifting low over the
+ * paddies too slowly, the frogs and insects falling quiet under it (NightLife). If Sora
+ * keeps her lamp open out in the open it turns towards the lamp, its hum nearing; dousing
+ * the lamp (`F`) or taking shelter lets it drift back to the palms; otherwise it comes
+ * close past her with its cry and puts the lamp out. Its light never changes colour and
+ * nothing on screen warns her (the user, Nov 29, 2026: no traffic-light glow).
  */
 export class KrasueEncounter {
   readonly brain = new KrasueBrain();
@@ -30,7 +29,8 @@ export class KrasueEncounter {
   private lastPass = 0;
   private screamAt = -Infinity;
   private stopped = false;
-  private message = "";
+  /** Sora has said it is coming for her lamp. */
+  private warned = false;
   private readonly abort = new AbortController();
 
   constructor(
@@ -109,28 +109,27 @@ export class KrasueEncounter {
 
     this.brain.update(dt, eye, looking, lampOpen, exposed);
 
-    // Alert audio sting when glow turns blood-red
+    // It has seen the lamp and turned towards it: no sting, no colour change; its hum
+    // comes nearer, and Sora says what she sees, once.
     if (this.brain.alerts !== this.lastAlert) {
       this.lastAlert = this.brain.alerts;
-      this.screamAt = this.brain.elapsed;
-      this.villageAudio?.play("krasueAlert", this.brain.position, 0.85, 0.94);
+      if (!this.warned && lampOpen) {
+        this.warned = true;
+        void g.subtitles.say("Sora", "That light over the fields… it's turned towards my lamp.", 4);
+      }
     }
 
-    // Close-range fly-by pass: blows out Sora's lamp + physical camera flinch + visceral audio hit
+    // Close past her: its cry, the lamp blown out. Nothing jolts the picture.
     if (this.brain.passes !== this.lastPass) {
       this.lastPass = this.brain.passes;
       this.screamAt = this.brain.elapsed;
-      this.villageAudio?.play("krasueAlert", this.brain.position, 1.15, 1.1);
-      this.villageAudio?.play("shockHit", eye, 1.0);
-      this.villageAudio?.play("soraGasp", eye, 0.95);
-      this.game.player.jolt?.(1.05, 1);
-      this.game.atmosphere.scare();
+      this.villageAudio?.play("krasueAlert", this.brain.position, 1.0, 1.0);
       if (this.vigil.lamp.burning) this.vigil.lamp.putOut();
       void g.subtitles.say("Sora", "The light—it came straight for the lamp…", 3.5);
     }
 
     this.model.root.setEnabled(!this.brain.hidden);
-    this.model.redness = this.brain.redness;
+    this.model.redness = 0;
     const attacking = this.brain.state === "approaching" || this.brain.state === "pass";
     this.model.pose(
       this.brain.position,
@@ -158,18 +157,8 @@ export class KrasueEncounter {
       }
     }
 
-    // Minimal diegetic warning only while Krasue has shifted blood-red and is actively hunting
-    const showWarn = this.brain.state === "alert" || this.brain.state === "approaching";
-    this.warning.hidden = !showWarn;
-    if (showWarn) {
-      const next = lampOpen
-        ? "Blood-red glow over the paddies — F douses the lamp."
-        : "Keep dark and look away until it drifts past.";
-      if (next !== this.message) {
-        this.message = next;
-        setControlText(this.warning, next);
-      }
-    }
+    // No on-screen warning: the hum and Sora's own words are the warning.
+    this.warning.hidden = true;
   }
 
   stop(): void {

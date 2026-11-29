@@ -41,7 +41,9 @@ export class NightLife {
   /** Ambient wildlife drops silent before major scares and Act II handover. */
   threatSilence = 0;
   private readonly loops: WildlifeLoop[] = [];
-  private readonly calls: { sounds: StaticSound[]; near: Vector3[] }[] = [];
+  private readonly calls: { sounds: StaticSound[]; near: Vector3[]; name: string }[] = [];
+  /** The dogs have stopped for the night (the field sighting, a mistake at a ward). */
+  private dogsHushed = false;
   private readonly bats: Bat[] = [];
   private time = 0;
   private nextCall = 7;
@@ -60,6 +62,11 @@ export class NightLife {
       if (id.startsWith("flies")) this.flies(scene, marker.position);
     for (const [id, flame] of area.level.flames)
       if (id.startsWith("tent_") || id === "fu_bulb") this.moths(scene, flame.position);
+  }
+
+  /** The village's dogs fall silent, and stay silent until dawn. */
+  hushDogs(): void {
+    this.dogsHushed = true;
   }
 
   stopForDawn(): void {
@@ -120,7 +127,7 @@ export class NightLife {
           }),
         );
       }
-      if (sounds.length) this.calls.push({ sounds, near });
+      if (sounds.length) this.calls.push({ sounds, near, name: groupName });
     };
 
     const farDogs = [pos(-36, -42, 1), pos(34, -36, 1), pos(-30, 32, 1), pos(32, 14, 1)];
@@ -178,7 +185,10 @@ export class NightLife {
       t >= this.nextCall &&
       this.calls.length
     ) {
-      const group = this.calls[Math.floor(this.rand() * this.calls.length)];
+      const calls = this.dogsHushed
+        ? this.calls.filter((c) => c.name !== "cambodian_dogs")
+        : this.calls;
+      const group = calls[Math.floor(this.rand() * calls.length)];
       const sound = group.sounds[Math.floor(this.rand() * group.sounds.length)];
       sound.spatial.position = group.near[Math.floor(this.rand() * group.near.length)].clone();
       sound.playbackRate = 0.94 + this.rand() * 0.12;
