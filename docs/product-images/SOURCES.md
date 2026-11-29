@@ -5,6 +5,6 @@ Open the HTML files in `source/` to edit the artwork. Ubuntu is used for English
 
 The artwork uses original project logos and interface captures. Workflow graphics illustrate the product's documented capabilities.
 
-Repository: https://github.com/The-Ghost-Debt/The-Ghost-Debt
+Repository: https://github.com/The-Ghost-Debt-Studio/The-Ghost-Debt-Game
 
 Original portfolio capture. Feature diagrams are editorial summaries of the public README.
