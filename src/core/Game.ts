@@ -16,6 +16,13 @@ import { EventBus } from "./EventBus";
 import { Flags } from "./Flags";
 import type { GameEvents } from "./events";
 import { enablePhysics } from "./physics";
+import { setAreaLoadProgressListener } from "./areaLoader";
+import {
+  cancelBackgroundPrefetch,
+  formatMegabytes,
+  nextPrefetchGroups,
+  startBackgroundPrefetch,
+} from "./assetCache";
 import type { DeviceProfile } from "@/render/DeviceProfile";
 import type { QualityPreset } from "@/render/qualityPresets";
 import {
@@ -276,7 +283,7 @@ export class Game {
 
   /** Visual review fixtures can omit audio initialization; normal play enables it. */
   async start({ audio = true }: { audio?: boolean } = {}): Promise<void> {
-    this.fade.setLoading("Loading…");
+    this.fade.setLoading("Preparing engine…", { ratio: null });
     await Promise.all([enablePhysics(this.scene), loadSketchbookFonts(), this.hands.load()]);
     this.audio = audio
       ? await AudioSystem.create(undefined, { hideUnmuteButton: true }).catch((error: unknown) => {
@@ -293,14 +300,52 @@ export class Game {
       maxScale: this.graphics.renderScale,
     });
     const section = await this.chooseSection();
-    await section.load();
-    this.pipeline = createPostPipeline(this.scene, this.camera, this.preset);
-    this.atmosphere = new Atmosphere(this.scene, this.pipeline.main, NIGHT_GRADE, this.camera);
-    await loadNotebookPortraits();
-    this.createSketchbook();
-    if (section.warmup) {
-      await this.fade.to(1, 0);
-      await section.warmup();
+    // Cancel unrelated passive prefetches so the active area gets full bandwidth;
+    // in-flight fetches for the active area are promoted to foreground automatically.
+    cancelBackgroundPrefetch();
+    setAreaLoadProgressListener((p) => {
+      if (p.stage === "downloading") {
+        if (p.cached) {
+          this.fade.setLoading("Opening cached area…", {
+            ratio: 0.78,
+            detail: `${formatMegabytes(p.loaded)} from browser cache`,
+          });
+        } else if (p.total) {
+          const ratio = Math.min(0.78, (p.loaded / p.total) * 0.78);
+          const pct = Math.round((p.loaded / p.total) * 100);
+          this.fade.setLoading("Downloading area…", {
+            ratio,
+            detail: `${formatMegabytes(p.loaded)} / ${formatMegabytes(p.total)} · ${pct}%`,
+          });
+        } else {
+          this.fade.setLoading("Downloading area…", {
+            ratio: null,
+            detail: `${formatMegabytes(p.loaded)} downloaded`,
+          });
+        }
+      } else {
+        this.fade.setLoading("Preparing scene…", {
+          ratio: 0.85,
+          detail: "Building meshes & colliders",
+        });
+      }
+    });
+    try {
+      await section.load();
+      this.pipeline = createPostPipeline(this.scene, this.camera, this.preset);
+      this.atmosphere = new Atmosphere(this.scene, this.pipeline.main, NIGHT_GRADE, this.camera);
+      await loadNotebookPortraits();
+      this.createSketchbook();
+      if (section.warmup) {
+        this.fade.setLoading("Warming shaders…", {
+          ratio: 0.94,
+          detail: "Preventing mid-scene stutters",
+        });
+        await this.fade.to(1, 0);
+        await section.warmup();
+      }
+    } finally {
+      setAreaLoadProgressListener(null);
     }
     // Shader compiles during loading and warm-up are not the scene's real cost.
     this.resolution.restart();
@@ -321,6 +366,7 @@ export class Game {
     this.applyGraphics(this.graphics, false);
     void section.begin();
     this.started = true;
+    this.scheduleNextChapterPrefetch(section);
     // An even frame rate on 120 Hz displays and the frame-rate cap (see FramePacer).
     this.pacer = new FramePacer(this.targetFps);
     this.engine.customAnimationFrameRequester = this.pacer;
@@ -332,6 +378,24 @@ export class Game {
       },
       renderStallNotice,
     );
+  }
+
+  /** Prefetches the next chapter's packs silently after gameplay settles. */
+  private scheduleNextChapterPrefetch(section: Section): void {
+    const stage =
+      section instanceof Prologue
+        ? "ep1-studio"
+        : section instanceof TaxiRide
+          ? "ep1-taxi"
+          : section instanceof ActOne
+            ? "ep1-village"
+            : section instanceof WhisperingPagoda
+              ? "ep2"
+              : null;
+    if (!stage) return;
+    window.setTimeout(() => {
+      if (!this.scene.isDisposed) startBackgroundPrefetch(nextPrefetchGroups(stage));
+    }, 4000);
   }
 
   /**
