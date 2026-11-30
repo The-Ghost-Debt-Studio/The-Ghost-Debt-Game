@@ -1,3 +1,4 @@
+import { t } from "@/data/strings";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Game } from "@/core/Game";
@@ -64,7 +65,7 @@ export class HallwayWalker {
     this.caught.className = "walker-caught";
     this.caught.hidden = true;
     const page = document.createElement("p");
-    page.textContent = "The page tears.\nThe footsteps begin again.";
+    page.textContent = t("caught.page.walker");
     this.caught.append(page);
     document.body.append(this.caught);
   }

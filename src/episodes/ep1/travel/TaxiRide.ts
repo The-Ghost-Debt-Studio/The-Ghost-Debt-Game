@@ -1,3 +1,4 @@
+import { t } from "@/data/strings";
 import { setControlText } from "@/ui/html/controlText";
 import type { Game } from "@/core/Game";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
@@ -85,7 +86,7 @@ export class TaxiRide {
     try {
       if (localStorage.getItem("boon-sop.taxi.seen") === "1") {
         this.skip = document.createElement("button");
-        setControlText(this.skip, "Skip journey · Enter");
+        setControlText(this.skip, t("taxi.skip"));
         this.skip.className = "taxi-skip";
         this.skip.onclick = () => void this.finish();
         document.body.append(this.skip);
@@ -244,9 +245,9 @@ export class TaxiRide {
         break;
       } catch {
         await g.fade.show({
-          title: "The journey is ready",
-          body: "Could not save the arrival checkpoint. Free browser storage and retry.",
-          button: "Retry save",
+          title: t("save.arrivalFailed"),
+          body: t("save.arrivalFailed.body"),
+          button: t("ui.retrySave"),
         });
       }
     }

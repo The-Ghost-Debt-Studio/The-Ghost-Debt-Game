@@ -1,3 +1,4 @@
+import { t } from "@/data/strings";
 import { saveWithRetry } from "@/systems/saves/saveWithRetry";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -73,7 +74,7 @@ export class WhisperingPagoda {
   equipment!: LanternEquipment;
   private gate!: PagodaGate;
   readonly progress: PagodaProgress;
-  readonly view = new ResolutionView("Episode 2 · The Whispering Pagoda");
+  readonly view = new ResolutionView(t("resolution.ep2"));
   /** The garden's dead (PATROLS), then one in each zone of the lost garden (ZONE_PATROLS). */
   readonly ghosts = [
     ...PATROLS.map((p, i) => new PretBrain(p, i)),
@@ -339,9 +340,9 @@ export class WhisperingPagoda {
       g.flags.set("ep2.started", true);
       document.exitPointerLock();
       await g.fade.show({
-        title: "The Whispering Pagoda",
-        body: "Episode II · The last night of Pchum Ben · 11:45 PM",
-        button: "Follow Sok’s map",
+        title: t("ep2.card.title"),
+        body: t("ep2.card.body"),
+        button: t("ep2.card.button"),
       });
       g.fade.hideCard();
       await this.persist("Pagoda · Naga gate");

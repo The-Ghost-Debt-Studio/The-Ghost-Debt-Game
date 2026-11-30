@@ -542,9 +542,9 @@ export class Prologue {
         break;
       } catch {
         await game.fade.show({
-          title: "The journey could not be saved",
-          body: "Your progress is still here. Free some browser storage, then retry.",
-          button: "Retry save",
+          title: t("save.journeyFailed"),
+          body: t("ui.storageFull"),
+          button: t("ui.retrySave"),
         });
       }
     }

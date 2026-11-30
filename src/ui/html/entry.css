@@ -87,6 +87,10 @@
     -2.5px 0 rgb(0 210 255 / 0.4),
     0 2px 18px rgb(0 0 0 / 0.8);
 }
+/* Khmer vowels and subscripts need the room that tight capitals do not. */
+.story-entry h1:lang(km) {
+  line-height: 1.4;
+}
 
 .story-entry h1::after {
   display: none;
