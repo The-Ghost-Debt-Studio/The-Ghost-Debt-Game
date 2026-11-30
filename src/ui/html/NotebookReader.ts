@@ -1,9 +1,13 @@
+import { t } from "@/data/strings";
 import { PORTRAIT_ATLAS, PORTRAIT_CELLS } from "../notebook/notebookPortraits";
 import type { Game } from "@/core/Game";
 import { SECTIONS, type SectionId } from "../diegetic/sketchbookContent";
 import { mapSvg } from "../notebook/NotebookMap";
 import "./notebook.css";
 import { setControlText } from "./controlText";
+
+/** A section's name on the reader's buttons (the drawn sketchbook keeps its handwritten tabs). */
+const sectionName = (id: SectionId) => t(`notebook.section.${id}`);
 
 /** Optional readable presentation of the physical sketchbook, using identical content. */
 export class NotebookReader {
@@ -21,22 +25,21 @@ export class NotebookReader {
     this.panel.hidden = true;
     this.panel.setAttribute("role", "dialog");
     this.panel.setAttribute("aria-modal", "true");
-    this.panel.setAttribute("aria-label", "Sora’s notebook · Read clearly");
+    this.panel.setAttribute("aria-label", t("notebook.label"));
     const book = document.createElement("article"),
       header = document.createElement("header"),
       nav = document.createElement("nav");
-    header.innerHTML =
-      "<div><small>SORA’S NOTEBOOK · READ CLEARLY</small><h1>A record of this night</h1></div>";
+    header.innerHTML = `<div><small>${t("notebook.eyebrow")}</small><h1>${t("notebook.heading")}</h1></div>`;
     const actions = document.createElement("div");
     actions.className = "notebook-reader-actions";
     actions.append(
-      this.button("Back to sketchbook · R", () => this.back(true)),
-      this.button("Close · Q / Esc", () => game.closeSketchbook(true)),
+      this.button(t("notebook.back"), () => this.back(true)),
+      this.button(t("notebook.close"), () => game.closeSketchbook(true)),
     );
     actions.firstElementChild!.classList.add("ui-button-primary");
-    nav.setAttribute("aria-label", "Notebook sections");
-    SECTIONS.forEach(({ id, label }) => {
-      const b = this.button(label, () => this.select(id));
+    nav.setAttribute("aria-label", t("notebook.sections"));
+    SECTIONS.forEach(({ id }) => {
+      const b = this.button(sectionName(id), () => this.select(id));
       b.dataset.tab = id;
       nav.append(b);
     });
@@ -48,23 +51,23 @@ export class NotebookReader {
     this.panel.append(book);
     document.body.append(this.panel);
     this.controls.className = "notebook-controls";
-    this.controls.setAttribute("aria-label", "Sketchbook controls");
+    this.controls.setAttribute("aria-label", t("notebook.controls"));
     this.controls.hidden = true;
     const sections = document.createElement("div");
     sections.className = "notebook-section-controls";
-    SECTIONS.forEach(({ id, label }, index) => {
-      const b = this.button(`${index + 1} · ${label}`, () => this.select(id));
+    SECTIONS.forEach(({ id }, index) => {
+      const b = this.button(`${index + 1} · ${sectionName(id)}`, () => this.select(id));
       b.dataset.section = id;
       sections.append(b);
     });
     const tools = document.createElement("div");
     tools.className = "notebook-page-controls";
     tools.append(
-      this.button("← Previous · A", () => game.sketchbook?.turn(-1)),
+      this.button(t("notebook.previous"), () => game.sketchbook?.turn(-1)),
       this.status,
-      this.button("Next · D →", () => game.sketchbook?.turn(1)),
-      this.button("Read clearly · R", () => this.show()),
-      this.button("Close · Q / Esc", () => game.closeSketchbook(true)),
+      this.button(t("notebook.next"), () => game.sketchbook?.turn(1)),
+      this.button(t("notebook.readClearly"), () => this.show()),
+      this.button(t("notebook.close"), () => game.closeSketchbook(true)),
     );
     this.status.setAttribute("aria-live", "polite");
     this.status.className = "notebook-page-status";
@@ -192,7 +195,7 @@ export class NotebookReader {
     if (!book || !raised) return;
     for (const b of this.controls.querySelectorAll<HTMLButtonElement>("[data-section]"))
       b.setAttribute("aria-pressed", String(b.dataset.section === book.section));
-    const label = SECTIONS.find((s) => s.id === book.section)?.label ?? "Notebook";
+    const label = sectionName(book.section);
     const next = `${label} · ${book.spread + 1} / ${book.painter.spreadCount}`;
     if (next !== this.status.textContent) this.status.textContent = next;
   }
@@ -215,7 +218,9 @@ export class NotebookReader {
       holder.innerHTML = mapSvg(model.map);
       this.content.append(holder);
       const nights = document.createElement("p");
-      nights.textContent = `Night circles: ${model.nights.map((mark, i) => `${i + 1} ${mark === "empty" ? "unmarked" : mark === "pencil" ? "pencilled" : "inked"}`).join("; ")}.`;
+      nights.textContent = t("notebook.nights", {
+        list: model.nights.map((mark, i) => t(`notebook.night.${mark}`, { n: i + 1 })).join("; "),
+      });
       this.content.append(nights);
     }
     for (const entry of model.entries.filter((e) => e.section === this.tab)) {
@@ -230,7 +235,7 @@ export class NotebookReader {
         const portrait = document.createElement("div");
         portrait.className = "notebook-portrait";
         portrait.setAttribute("role", "img");
-        portrait.setAttribute("aria-label", `Graphite portrait of ${entry.heading}`);
+        portrait.setAttribute("aria-label", t("notebook.portrait", { name: entry.heading ?? "" }));
         portrait.style.backgroundImage = `url("${PORTRAIT_ATLAS}")`;
         portrait.style.backgroundPosition = `${column * 100}% ${row * 100}%`;
         article.append(portrait);

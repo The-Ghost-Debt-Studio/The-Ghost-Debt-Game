@@ -1,5 +1,14 @@
 import "./pause.css";
-import { t } from "@/data/strings";
+import {
+  KHMER_AVAILABLE,
+  LANGUAGE_NAMES,
+  LOGO,
+  language,
+  switchLanguage,
+  t,
+  type Language,
+  type StringKey,
+} from "@/data/strings";
 import { EntryAmbience } from "@/audio/EntryAmbience";
 import { readWelcomeSettings } from "./welcomeScreen";
 import { mountGraphicsMenu } from "./graphicsMenu";
@@ -30,18 +39,36 @@ export interface PauseActions {
   settings?: PauseSettings;
 }
 
-const TOUCH_CONTROLS: [string, string][] = [
-  ["Left thumb", "Drag to walk; push to the rim to hurry"],
-  ["Right thumb", "Drag to look"],
-  ["Use · E", "Use, take, open; hold where the game says hold"],
-  ["Lamp · F", "Light or put out the lamp"],
-  ["Crouch · C", "Crouch or stand (a toggle)"],
-  ["Raise", "Raise the lamp (right mouse on a computer)"],
-  ["Notebook · Q", "Objective, map, clues and people"],
-  ["Satchel · Tab", "What Sora carries"],
-  ["Keys", "Every other key, top left"],
-  ["Pause", "Pause, settings and checkpoints"],
+/** The keyboard and mouse, as the Controls panel lists them: keys stay as printed on them. */
+const CONTROLS: [string, StringKey][] = [
+  ["W A S D", "control.move"],
+  ["Mouse", "control.look"],
+  ["E", "control.useTake"],
+  ["Shift", "control.hurry"],
+  ["C / Ctrl", "control.crouch"],
+  ["F", "control.lamp"],
+  ["T", "control.watch"],
+  ["Q", "control.notebook"],
+  ["Tab", "control.satchel"],
+  ["Esc", "control.pause"],
 ];
+const KEY_NAMES: Record<string, StringKey> = { Mouse: "key.mouse" };
+
+const TOUCH_CONTROLS: [StringKey, StringKey][] = [
+  ["touch.control.leftThumb", "touch.control.leftThumb.do"],
+  ["touch.control.rightThumb", "touch.control.rightThumb.do"],
+  ["touch.control.use", "touch.control.use.do"],
+  ["touch.control.lamp", "control.lamp"],
+  ["touch.control.crouch", "touch.control.crouch.do"],
+  ["touch.control.raise", "touch.control.raise.do"],
+  ["touch.control.notebook", "touch.control.notebook.do"],
+  ["touch.control.satchel", "touch.control.satchel.do"],
+  ["touch.control.keys", "touch.control.keys.do"],
+  ["control.pause", "touch.control.pause.do"],
+];
+
+const rows = (list: [string, string][]) =>
+  list.map(([key, what]) => `<dt>${key}</dt><dd>${what}</dd>`).join("");
 
 /** Lines the dark says while the game waits. */
 const WHISPERS = ["pause.whisper1", "pause.whisper2", "pause.whisper3", "pause.whisper4"] as const;
@@ -77,7 +104,7 @@ export class PauseMenu {
     veil.className = "pause-veil";
     veil.setAttribute("aria-hidden", "true");
     // The frozen frame as a paused tape: scan lines, snow and the camcorder's PAUSE.
-    veil.innerHTML = '<div class="ui-tape"></div><p class="ui-osd"><span>❚❚</span> PAUSE</p>';
+    veil.innerHTML = `<div class="ui-tape"></div><p class="ui-osd"><span>❚❚</span> ${t("osd.pause")}</p>`;
     this.eyes.className = "pause-eyes";
     this.eyes.setAttribute("aria-hidden", "true");
     this.eyes.innerHTML = "<i></i><i></i>";
@@ -86,10 +113,10 @@ export class PauseMenu {
     panel.className = "pause-panel";
     const logo = document.createElement("img");
     logo.className = "pause-logo";
-    logo.src = `${import.meta.env.BASE_URL}assets/ui/welcome-title.webp`;
-    logo.alt = "The Ghost Debt";
-    logo.width = 1100;
-    logo.height = 1039;
+    logo.src = LOGO.src;
+    logo.alt = LOGO.alt;
+    logo.width = LOGO.width;
+    logo.height = LOGO.height;
     const title = document.createElement("h1");
     title.id = "pause-title";
     title.className = "pause-title";
@@ -104,20 +131,9 @@ export class PauseMenu {
     this.menu.setAttribute("aria-label", t("pause.title"));
     this.controls.className = "pause-controls";
     this.controls.hidden = true;
-    this.controls.innerHTML = [
-      ["W A S D", "Move"],
-      ["Mouse", "Look"],
-      ["E", "Use, take, open; save at a spirit house or writing desk"],
-      ["Shift", "Hurry"],
-      ["C / Ctrl", "Crouch"],
-      ["F", "Light or put out the lamp"],
-      ["T", "Glance at watch (night clock)"],
-      ["Q", "Notebook: objective, map, clues and people"],
-      ["Tab", "Satchel"],
-      ["Esc", "Pause"],
-    ]
-      .map(([key, what]) => `<dt>${key}</dt><dd>${what}</dd>`)
-      .join("");
+    this.controls.innerHTML = rows(
+      CONTROLS.map(([key, what]) => [KEY_NAMES[key] ? t(KEY_NAMES[key]) : key, t(what)]),
+    );
     this.settingsPanel.className = "pause-settings";
     this.settingsPanel.hidden = true;
     this.confirm.className = "pause-confirm";
@@ -247,9 +263,7 @@ export class PauseMenu {
 
   private showControls(touch: boolean): void {
     if (!touch) return;
-    this.controls.innerHTML = TOUCH_CONTROLS.map(
-      ([key, what]) => `<dt>${key}</dt><dd>${what}</dd>`,
-    ).join("");
+    this.controls.innerHTML = rows(TOUCH_CONTROLS.map(([key, what]) => [t(key), t(what)]));
   }
 
   /** Look and graphics settings; most apply at once, quality and effects on the next load. */
@@ -274,6 +288,7 @@ export class PauseMenu {
       settings.onLook(sensitivity, invertY);
     });
     panel.append(look);
+    if (KHMER_AVAILABLE) panel.append(this.languageSection());
     mountGraphicsMenu(panel, {
       settings: settings.graphics,
       device: settings.device,
@@ -285,6 +300,38 @@ export class PauseMenu {
     });
     this.backButton(panel);
     panel.querySelector<HTMLElement>("input, select")?.focus({ preventScroll: true });
+  }
+
+  /** English or ខ្មែរ: switching reloads the game from the last save, so it asks first. */
+  private languageSection(): HTMLElement {
+    const section = document.createElement("section");
+    section.className = "settings-language";
+    section.innerHTML = `
+      <h3 class="settings-heading">${t("settings.language")}</h3>
+      <div class="settings-row"><label for="pause-language">${t("settings.language")}</label>
+        <select id="pause-language" name="language">${(Object.keys(LANGUAGE_NAMES) as Language[])
+          .map(
+            (code) =>
+              `<option value="${code}" lang="${code}"${code === language ? " selected" : ""}>${LANGUAGE_NAMES[code]}</option>`,
+          )
+          .join("")}</select></div>
+      <p class="settings-note">${t("settings.language.pauseNote")}</p>`;
+    const select = section.querySelector("select")!;
+    select.addEventListener("change", (event) => {
+      event.stopPropagation();
+      const next = select.value as Language;
+      if (next === language) return;
+      select.value = language;
+      this.settingsPanel.hidden = true;
+      this.node.classList.remove("pause-in-settings");
+      this.ask(t("settings.language.confirm", { language: LANGUAGE_NAMES[next] }), () => {
+        // Back into the game at the last save, in the new language.
+        const url = new URL(location.href);
+        url.search = "?continue";
+        switchLanguage(next, url);
+      });
+    });
+    return section;
   }
 
   private backButton(panel: HTMLElement): void {

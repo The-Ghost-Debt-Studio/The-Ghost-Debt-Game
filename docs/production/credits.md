@@ -123,7 +123,7 @@ Only assets in use (status other than Not started or Retired) by someone other t
 | tec_studio | CC0 1.0 | [Middle bronze bell (1532 temple bell, raised a fifth)](https://freesound.org/people/tec_studio/sounds/668647/) (S2-013) |
 | TechArtBGN | CC BY 4.0 | [Tree GN (the village's broadleaf giants and the forest past the walls; adapted: materials rebuilt with alpha clip, bark greyed, leaves toned to the jungle palette, trunk foot at the origin, LOD1 at a third of the triangles)](https://sketchfab.com/3d-models/tree-gn-40da979cb23f492583ec89c4196cff4e) (V1-224) |
 | teilorandersen | CC BY 4.0 | [Burlap rice sack (Old burlap bag photo scan) (adapted: scaled, reduced)](https://sketchfab.com/3d-models/d52b9c947f994d528e872f71a1cabba1) (V1-183) |
-| The Big Shoulders Project Authors; The Koulen Project Authors (Danh Hong) | SIL OFL 1.1 | [Logo and title menu fonts](https://github.com/xotypeco/big_shoulders; https://github.com/danhhong/Koulen) (V1-244) |
+| The Big Shoulders Project Authors; The Koulen Project Authors (Danh Hong) | SIL OFL 1.1 | [Logo and title menu fonts, and the Khmer interface headings](https://github.com/xotypeco/big_shoulders; https://github.com/danhhong/Koulen) (V1-244) |
 | The Preahvihear Project Authors (Danh Hong) | SIL OFL 1.1 | [Khmer interface font](https://github.com/danhhong/Preahvihear) (V1-153) |
 | Tina | CC0 1.0 | [Brass Candleholders](https://polyhaven.com/a/brass_candleholders) (V1-070) |
 | Ulan Cabanilla | CC0 1.0 | [Machete](https://polyhaven.com/a/machete) (V1-122) |
