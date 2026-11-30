@@ -216,7 +216,7 @@ export async function showWelcomeScreen(
       <footer class="welcome-footer">
         <p class="welcome-listening">${t("brand.name")} <span aria-hidden="true">·</span> ${t("start.note")}</p>
         <div class="welcome-footer-actions">
-          <button type="button" data-action="ambience" aria-pressed="false">${t("welcome.sound.enable")}</button>
+          <button type="button" data-action="ambience" aria-pressed="false">${t(settings.sound ? "welcome.sound.waiting" : "welcome.sound.enable")}</button>
           <button type="button" data-action="fullscreen">${t("welcome.fullscreen")}</button>
         </div>
       </footer>
@@ -230,12 +230,58 @@ export async function showWelcomeScreen(
   const soundButton = root.querySelector<HTMLButtonElement>('[data-action="ambience"]')!;
   const updateSoundButton = () => {
     const active = settings.sound && ambience.started;
-    soundButton.textContent = t(active ? "welcome.sound.on" : "welcome.sound.enable");
+    soundButton.textContent = t(
+      active
+        ? "welcome.sound.on"
+        : settings.sound
+          ? "welcome.sound.waiting"
+          : "welcome.sound.enable",
+    );
     soundButton.setAttribute("aria-pressed", String(active));
   };
   const unlockAmbience = () => {
     void ambience.unlock().then(updateSoundButton);
   };
+  const abort = new AbortController();
+  const listen = { signal: abort.signal };
+  soundButton.addEventListener(
+    "click",
+    () => {
+      settings.sound = !(settings.sound && ambience.started);
+      ambience.setEnabled(settings.sound);
+      if (settings.sound) unlockAmbience();
+      updateSoundButton();
+      writeWelcomeSettings(settings);
+    },
+    listen,
+  );
+  const visibility = () => {
+    const visible = !document.hidden;
+    ambience.setVisible(visible);
+    root.querySelector(".welcome")?.classList.toggle("welcome-paused", !visible);
+    if (visible) unlockAmbience();
+    else updateSoundButton();
+  };
+  document.addEventListener("visibilitychange", visibility, listen);
+  window.addEventListener(
+    "pagehide",
+    (event) => {
+      if (event.persisted) ambience.setVisible(false);
+      else ambience.dispose();
+    },
+    listen,
+  );
+  window.addEventListener("pageshow", visibility, listen);
+  const gesture = (event: Event) => {
+    const target = event.target as HTMLElement;
+    if (target.closest('[data-action="ambience"], input[name="sound"]')) return;
+    unlockAmbience();
+  };
+  // Start with the title itself, before save storage can delay playback or miss a gesture.
+  // Browsers that block autoplay start at the first click, tap or key press instead.
+  for (const type of ["pointerdown", "pointerup", "click", "keydown"])
+    root.addEventListener(type, gesture, listen);
+  visibility();
   let hasSave = false;
   try {
     const result = await saves.load("autosave");
@@ -281,13 +327,6 @@ export async function showWelcomeScreen(
   first?.focus({ preventScroll: true });
 
   return new Promise((resolve) => {
-    const abort = new AbortController();
-    const listen = { signal: abort.signal };
-    const visibility = () => {
-      const visible = !document.hidden;
-      ambience.setVisible(visible);
-      root.querySelector(".welcome")?.classList.toggle("welcome-paused", !visible);
-    };
     playTape(
       root.querySelector<HTMLElement>(".welcome-stage")!,
       root.querySelector<HTMLElement>(".welcome-counter")!,
@@ -309,28 +348,6 @@ export async function showWelcomeScreen(
       },
       listen,
     );
-    document.addEventListener("visibilitychange", visibility, listen);
-    visibility();
-    window.addEventListener(
-      "pagehide",
-      (event) => {
-        if (event.persisted) ambience.setVisible(false);
-        else ambience.dispose();
-      },
-      listen,
-    );
-    window.addEventListener("pageshow", visibility, listen);
-    // The music plays from the start where the browser allows it; where it waits for the
-    // player, the first click, tap or key press starts it.
-    unlockAmbience();
-    const gesture = (event: Event) => {
-      const target = event.target as HTMLElement;
-      if (target.closest('[data-action="ambience"], input[name="sound"]')) return;
-      unlockAmbience();
-    };
-    // A tap only counts as permission once the finger lifts, hence pointerup as well.
-    for (const type of ["pointerdown", "pointerup", "keydown"])
-      root.addEventListener(type, gesture, listen);
     const start = (continuing: boolean) => {
       if (!continuing && hasSave) cancelBackgroundPrefetch();
       // Phones and tablets play best full screen and sideways; the press is the gesture that allows it.
@@ -424,13 +441,6 @@ export async function showWelcomeScreen(
             ).catch(() => {
               status.textContent = t("welcome.status.noFullscreen");
             });
-            break;
-          case "ambience":
-            settings.sound = !(settings.sound && ambience.started);
-            ambience.setEnabled(settings.sound);
-            if (settings.sound) unlockAmbience();
-            updateSoundButton();
-            writeWelcomeSettings(settings);
             break;
         }
       },
