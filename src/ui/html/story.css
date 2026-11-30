@@ -403,6 +403,12 @@
     padding: var(--ui-space-2) var(--ui-space-4);
   }
 }
+@media (max-height: 540px) and (orientation: landscape) {
+  .story-hint,
+  .story-subtitles {
+    max-width: min(34rem, calc(100vw - 14rem));
+  }
+}
 
 /* "Show frame rate" (FpsCounter.ts). */
 .fps-counter {
