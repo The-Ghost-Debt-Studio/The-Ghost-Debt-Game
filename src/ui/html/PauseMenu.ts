@@ -76,17 +76,20 @@ export class PauseMenu {
     const veil = document.createElement("div");
     veil.className = "pause-veil";
     veil.setAttribute("aria-hidden", "true");
-    veil.innerHTML = '<div class="pause-grain"></div><div class="pause-drip"></div>';
+    // The frozen frame as a paused tape: scan lines, snow and the camcorder's PAUSE.
+    veil.innerHTML = '<div class="ui-tape"></div><p class="ui-osd"><span>❚❚</span> PAUSE</p>';
     this.eyes.className = "pause-eyes";
     this.eyes.setAttribute("aria-hidden", "true");
     this.eyes.innerHTML = "<i></i><i></i>";
 
     const panel = document.createElement("div");
     panel.className = "pause-panel";
-    const eyebrow = document.createElement("p");
-    eyebrow.className = "pause-eyebrow";
-    eyebrow.lang = "km";
-    eyebrow.textContent = "បំណុលខ្មោច";
+    const logo = document.createElement("img");
+    logo.className = "pause-logo";
+    logo.src = `${import.meta.env.BASE_URL}assets/ui/welcome-title.webp`;
+    logo.alt = "The Ghost Debt";
+    logo.width = 1100;
+    logo.height = 1039;
     const title = document.createElement("h1");
     title.id = "pause-title";
     title.className = "pause-title";
@@ -121,7 +124,7 @@ export class PauseMenu {
     this.confirm.hidden = true;
 
     panel.append(
-      eyebrow,
+      logo,
       this.clockLine,
       title,
       this.whisper,
@@ -136,6 +139,20 @@ export class PauseMenu {
     node.append(veil, this.eyes, panel, hint);
     document.body.append(node);
 
+    // As on the title menu, the pointer moves the red bar: it focuses what it is over.
+    node.addEventListener("pointerover", (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button:enabled");
+      if (button && button !== document.activeElement) button.focus({ preventScroll: true });
+    });
+    // Up and down walk the choices, as on the title menu.
+    this.menu.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      event.preventDefault();
+      const buttons = [...this.menu.querySelectorAll<HTMLButtonElement>("button")];
+      const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      buttons[(at + step + buttons.length) % buttons.length]?.focus({ preventScroll: true });
+    });
     node.addEventListener("keydown", (event) => {
       if (event.code !== "Tab") return;
       // Keep keyboard focus inside the menu while it is open.

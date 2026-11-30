@@ -23,9 +23,12 @@
   width: min(36rem, calc(100vw - 2 * var(--ui-safe-x)));
   margin: 0;
   padding: var(--ui-space-8);
-  font: 500 var(--ui-title) / 1.6 var(--ui-font-body);
-  letter-spacing: var(--ui-title-tracking);
+  font: 800 clamp(1.75rem, 1.2rem + 2vw, 2.75rem) / 1.15 var(--ui-font-tape);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
+  text-shadow:
+    2.5px 0 rgb(255 30 50 / 0.5),
+    -2.5px 0 rgb(0 210 255 / 0.4);
   text-align: center;
   white-space: pre-line;
   text-wrap: balance;

@@ -113,22 +113,20 @@ export class ResolutionView {
     this.content.append(map);
     await action;
   }
-  /** The end credits under the game's logo: the painted title from the welcome screen. */
+  /** The end credits as the title screen: the logo (its badge carries the Khmer title) on tape. */
   credits(paragraphs: string[], buttons: string[]): Promise<number> {
     const title = "The Ghost Debt";
     const action = this.show(title, paragraphs, buttons);
+    this.panel.querySelector(".resolution-paper")!.classList.add("resolution-tape");
     const heading = this.content.querySelector("h1")!;
     heading.className = "resolution-logo";
     heading.setAttribute("aria-label", title);
-    const mark = document.createElement("span");
-    mark.lang = "km";
-    mark.textContent = "បំណុលខ្មោច";
     const logo = document.createElement("img");
     logo.src = `${import.meta.env.BASE_URL}assets/ui/welcome-title.webp`;
     logo.alt = "";
-    logo.width = 1600;
-    logo.height = 855;
-    heading.replaceChildren(mark, logo);
+    logo.width = 1100;
+    logo.height = 1039;
+    heading.replaceChildren(logo);
     return action;
   }
   summary(progress: ResolutionProgress): Promise<number> {

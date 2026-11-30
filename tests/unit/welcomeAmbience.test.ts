@@ -1,10 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { WelcomeAmbience } from "@/audio/WelcomeAmbience";
-import { STINGER_HIT, funeralChant, stinger, whisperBed } from "@/audio/welcomeDread";
+import { WelcomeAmbience, welcomeMusicUrl } from "@/audio/WelcomeAmbience";
 
-type FakeNode = ReturnType<typeof audioFixture>["nodes"][number];
-
-function audioFixture() {
+function audioFixture({ opus = true, denyPlay = false } = {}) {
   const param = () => ({
     value: 0,
     cancelScheduledValues: vi.fn(),
@@ -12,32 +9,14 @@ function audioFixture() {
     setTargetAtTime: vi.fn(),
     linearRampToValueAtTime: vi.fn(),
   });
-  const makeNode = () => ({
-    gain: param(),
-    frequency: param(),
-    Q: param(),
-    connect: vi.fn((target: unknown) => target),
-    start: vi.fn(),
-    stop: vi.fn(),
-  });
-  const nodes: ReturnType<typeof makeNode>[] = [];
-  function node() {
-    const result = makeNode();
-    nodes.push(result);
-    return result;
-  }
+  const master = { gain: param(), connect: vi.fn((target: unknown) => target) };
+  const source = { connect: vi.fn((target: unknown) => target) };
   const context = {
     state: "suspended",
     currentTime: 10,
-    sampleRate: 8000,
     destination: {},
-    createGain: vi.fn(node),
-    createBiquadFilter: vi.fn(node),
-    createBufferSource: vi.fn(node),
-    createOscillator: vi.fn(node),
-    createBuffer: vi.fn((_channels: number, length: number) => ({
-      getChannelData: () => new Float32Array(length),
-    })),
+    createGain: vi.fn(() => master),
+    createMediaElementSource: vi.fn(() => source),
     resume: vi.fn((): Promise<void> => {
       context.state = "running";
       return Promise.resolve();
@@ -47,80 +26,98 @@ function audioFixture() {
       return Promise.resolve();
     }),
   };
-  const factory = vi.fn(() => context as unknown as AudioContext);
-  return { context, factory, nodes };
+  const music = {
+    src: "",
+    loop: false,
+    preload: "",
+    paused: true,
+    canPlayType: vi.fn((type: string) => (opus && type.includes("opus") ? "probably" : "")),
+    play: vi.fn((): Promise<void> => {
+      if (denyPlay) return Promise.reject(new DOMException("Not allowed", "NotAllowedError"));
+      music.paused = false;
+      return Promise.resolve();
+    }),
+    pause: vi.fn(() => {
+      music.paused = true;
+    }),
+    removeAttribute: vi.fn(),
+    load: vi.fn(),
+  };
+  const createContext = vi.fn(() => context as unknown as AudioContext);
+  const createAudio = vi.fn(() => music as unknown as HTMLAudioElement);
+  return { context, master, music, createContext, createAudio };
 }
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("welcome ambience lifecycle", () => {
+describe("welcome music", () => {
+  it("streams Opus where the browser plays it, and AAC elsewhere", () => {
+    expect(welcomeMusicUrl({ canPlayType: () => "probably" })).toMatch(
+      /assets\/ui\/mus_welcome_music_box\.ogg$/,
+    );
+    expect(welcomeMusicUrl({ canPlayType: () => "" })).toMatch(
+      /assets\/ui\/mus_welcome_music_box\.m4a$/,
+    );
+  });
+
   it("creates no audio before a gesture, or while sound is disabled", async () => {
-    const { factory } = audioFixture();
-    const sound = new WelcomeAmbience(false, factory);
-    expect(factory).not.toHaveBeenCalled();
+    const { createContext, createAudio, music } = audioFixture();
+    const sound = new WelcomeAmbience(false, createContext, createAudio);
+    expect(createContext).not.toHaveBeenCalled();
     expect(await sound.unlock()).toBe(false);
     sound.setEnabled(true);
     expect(await sound.unlock()).toBe(true);
     await sound.unlock();
-    expect(factory).toHaveBeenCalledTimes(1);
+    expect(createContext).toHaveBeenCalledTimes(1);
+    expect(createAudio).toHaveBeenCalledTimes(1);
+    expect(music.loop).toBe(true);
+    expect(music.src).toMatch(/\.ogg$/);
+    expect(sound.started).toBe(true);
     sound.dispose();
   });
 
-  it("mutes on hiding and on the sound toggle, and fades back in", async () => {
-    const { context, factory } = audioFixture();
-    const sound = new WelcomeAmbience(true, factory);
+  it("mutes and holds the music on hiding and on the sound toggle, and fades back in", async () => {
+    const { master, music, createContext, createAudio } = audioFixture();
+    const sound = new WelcomeAmbience(true, createContext, createAudio);
     await sound.unlock();
-    const master = (context.createGain.mock.results[0].value as FakeNode).gain;
+    expect(master.gain.setTargetAtTime).toHaveBeenLastCalledWith(0.75, 10, 1.2);
     sound.setVisible(false);
-    expect(master.setValueAtTime).toHaveBeenLastCalledWith(0, 10);
+    expect(master.gain.setValueAtTime).toHaveBeenLastCalledWith(0, 10);
+    expect(music.paused).toBe(true);
+    expect(sound.started).toBe(false);
     sound.setVisible(true);
-    expect(master.setTargetAtTime).toHaveBeenLastCalledWith(0.32, 10, 0.8);
+    expect(music.paused).toBe(false);
+    expect(master.gain.setTargetAtTime).toHaveBeenLastCalledWith(0.75, 10, 1.2);
     sound.setEnabled(false);
-    expect(master.setValueAtTime).toHaveBeenLastCalledWith(0, 10);
+    expect(master.gain.setValueAtTime).toHaveBeenLastCalledWith(0, 10);
+    expect(music.paused).toBe(true);
     sound.dispose();
   });
 
-  it("fades, stops every source and closes its context exactly once", async () => {
+  it("fades away, then releases the track and closes its context exactly once", async () => {
     vi.useFakeTimers();
-    const { context, factory, nodes } = audioFixture();
-    const sound = new WelcomeAmbience(true, factory);
+    const { context, master, music, createContext, createAudio } = audioFixture();
+    const sound = new WelcomeAmbience(true, createContext, createAudio);
     await sound.unlock();
     sound.dispose();
     sound.dispose();
     expect(sound.started).toBe(false);
     expect(await sound.unlock()).toBe(false);
-    const sources = nodes.filter((node) => node.start.mock.calls.length);
-    expect(sources).toHaveLength(7);
-    for (const source of sources) expect(source.stop).toHaveBeenCalledExactlyOnceWith(10.24);
+    expect(master.gain.linearRampToValueAtTime).toHaveBeenCalledExactlyOnceWith(0, 11.2);
+    expect(music.pause).not.toHaveBeenCalled();
     expect(context.close).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(300);
+    await vi.advanceTimersByTimeAsync(1300);
+    expect(music.pause).toHaveBeenCalledTimes(1);
+    expect(music.removeAttribute).toHaveBeenCalledWith("src");
     expect(context.close).toHaveBeenCalledTimes(1);
-    expect(factory).toHaveBeenCalledTimes(1);
-  });
-
-  it("plays stingers only once unlocked and stops them on disposal", async () => {
-    const { factory, nodes } = audioFixture();
-    const sound = new WelcomeAmbience(true, factory);
-    sound.cue("near");
-    expect(factory).not.toHaveBeenCalled();
-    await sound.unlock();
-    const before = nodes.length;
-    sound.cue("near");
-    sound.cue("appear");
-    const cues = nodes.slice(before).filter((node) => node.start.mock.calls.length);
-    expect(cues).toHaveLength(2);
-    sound.setEnabled(false);
-    sound.cue("vanish");
-    expect(nodes.slice(before).filter((node) => node.start.mock.calls.length)).toHaveLength(2);
-    sound.dispose();
-    for (const cue of cues) expect(cue.stop).toHaveBeenCalledExactlyOnceWith(10.24);
+    expect(createContext).toHaveBeenCalledTimes(1);
   });
 
   it("cannot restart after disposal while the browser is resuming audio", async () => {
     vi.useFakeTimers();
-    const { context, factory } = audioFixture();
+    const { context, createContext, createAudio } = audioFixture();
     let finish!: () => void;
     context.resume.mockImplementation(
       () =>
@@ -128,65 +125,42 @@ describe("welcome ambience lifecycle", () => {
           finish = resolve;
         }),
     );
-    const sound = new WelcomeAmbience(true, factory);
+    const sound = new WelcomeAmbience(true, createContext, createAudio);
     const pending = sound.unlock();
     sound.dispose();
     finish();
     expect(await pending).toBe(false);
-    await vi.advanceTimersByTimeAsync(300);
+    await vi.advanceTimersByTimeAsync(1300);
     expect(context.close).toHaveBeenCalledTimes(1);
   });
 
-  it("tolerates browsers denying audio", async () => {
-    const sound = new WelcomeAmbience(true, () => {
-      throw new Error("Audio unavailable");
-    });
+  it("starts at the player's first gesture when the browser refuses it at load", async () => {
+    const { context, music, createContext, createAudio } = audioFixture();
+    music.play.mockImplementationOnce(() =>
+      Promise.reject(new DOMException("Not allowed", "NotAllowedError")),
+    );
+    context.resume.mockImplementationOnce(() => Promise.resolve());
+    const sound = new WelcomeAmbience(true, createContext, createAudio);
     expect(await sound.unlock()).toBe(false);
     expect(sound.started).toBe(false);
+    expect(await sound.unlock()).toBe(true);
+    expect(createContext).toHaveBeenCalledTimes(1);
+    expect(sound.started).toBe(true);
     sound.dispose();
   });
-});
 
-function stats(data: Float32Array) {
-  let peak = 0,
-    finite = true;
-  for (const value of data) {
-    finite &&= Number.isFinite(value);
-    peak = Math.max(peak, Math.abs(value));
-  }
-  return { peak, finite };
-}
+  it("tolerates browsers denying audio", async () => {
+    const denied = new WelcomeAmbience(true, () => {
+      throw new Error("Audio unavailable");
+    });
+    expect(await denied.unlock()).toBe(false);
+    expect(denied.started).toBe(false);
+    denied.dispose();
 
-it("keeps the chant and whisper beds quiet, finite and click-free at the loop", () => {
-  for (const [left, right] of [funeralChant(8000), whisperBed(8000)]) {
-    expect(left.length).toBe(right.length);
-    for (const side of [left, right]) {
-      const { peak, finite } = stats(side);
-      expect(finite).toBe(true);
-      expect(peak).toBeLessThanOrEqual(0.3001);
-      expect(peak).toBeGreaterThan(0.05);
-      // The loop seam is no bigger a step than the bed's own movement.
-      expect(Math.abs(side[side.length - 1] - side[0])).toBeLessThan(0.08);
-    }
-  }
-});
-
-it("lands every stinger on its hit and fades it out", () => {
-  const rate = 8000;
-  for (const kind of ["appear", "near", "vanish"] as const) {
-    const [left, right] = stinger(rate, kind);
-    const { peak, finite } = stats(left);
-    expect(finite).toBe(true);
-    expect(Math.max(peak, stats(right).peak)).toBeLessThanOrEqual(0.951);
-    const hit = Math.round(STINGER_HIT * rate);
-    const energy = (from: number, to: number) => {
-      let sum = 0;
-      for (let i = from; i < to; i++) sum += left[i] * left[i];
-      return sum / (to - from);
-    };
-    // The 100 ms after the hit are much louder than the start of the swell.
-    expect(energy(hit, hit + 800)).toBeGreaterThan(energy(hit - 5600, hit - 4800) * 4);
-    expect(Math.abs(left[left.length - 1])).toBe(0);
-    expect(Math.abs(right[right.length - 1])).toBe(0);
-  }
+    const { createContext, createAudio } = audioFixture({ denyPlay: true, opus: false });
+    const blocked = new WelcomeAmbience(true, createContext, createAudio);
+    expect(await blocked.unlock()).toBe(false);
+    expect(blocked.started).toBe(false);
+    blocked.dispose();
+  });
 });

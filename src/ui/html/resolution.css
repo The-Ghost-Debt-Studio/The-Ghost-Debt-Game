@@ -42,36 +42,52 @@
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
-/* The painted title, as on the welcome screen, with its Khmer mark between brush rules. */
-.resolution-paper .resolution-logo {
+/* The end credits leave the paper for the title screen's tape: the logo, bone on near black. */
+.resolution-paper.resolution-tape {
+  --ui-focus: var(--ui-text);
+  --ui-border: #3b3835;
+  --ui-text: #e6dfcf;
+  --ui-muted: #b0aa9c;
+  --ui-control-bg: transparent;
+  --ui-primary-bg: var(--ui-accent);
+  --ui-primary-border: var(--ui-accent);
+  --ui-primary-text: #f6efe2;
+  --ui-primary-hover: var(--ui-accent-hot);
+  --ui-primary-hover-text: #f6efe2;
+  --ui-select-bg: var(--ui-accent);
+  --ui-select-text: #f6efe2;
+  --ui-tape-fringe: 1.5px 0 rgb(255 30 50 / 0.4), -1.5px 0 rgb(0 210 255 / 0.3);
+  border: 0;
+  border-top: 4px solid var(--ui-accent);
+  background: var(--ui-tape-panel);
+  color: var(--ui-text);
+  text-align: center;
+  scrollbar-color: var(--ui-border) transparent;
+}
+.resolution-tape .resolution-content {
+  scrollbar-color: var(--ui-border) transparent;
+}
+.resolution-paper.resolution-tape p {
+  margin-inline: auto;
+  font: 600 1.25rem / 1.5 var(--ui-font-tape);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: var(--ui-tape-fringe);
+}
+.resolution-paper.resolution-tape nav {
+  justify-content: center;
+  border-top-color: var(--ui-border);
+}
+.resolution-tape .resolution-logo {
   display: grid;
   justify-items: center;
-  gap: var(--ui-space-2);
   margin-bottom: var(--ui-space-4);
 }
-.resolution-logo span {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--ui-paper-accent);
-  font:
-    400 1.0625rem / 1.6 "Preah Vihear",
-    sans-serif;
-  letter-spacing: 0;
-}
-.resolution-logo span::before,
-.resolution-logo span::after {
-  content: "";
-  width: 28px;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--ui-paper-accent));
-}
-.resolution-logo span::after {
-  transform: scaleX(-1);
-}
 .resolution-logo img {
-  width: min(26rem, 100%);
+  width: min(13rem, 60%);
   height: auto;
+  filter: drop-shadow(2.5px 0 0 rgb(255 30 50 / 0.55)) drop-shadow(-2.5px 0 0 rgb(0 210 255 / 0.4))
+    drop-shadow(0 0 18px rgb(180 30 20 / 0.35));
 }
 .resolution-paper p {
   max-width: 65ch;

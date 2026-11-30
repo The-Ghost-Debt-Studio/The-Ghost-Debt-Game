@@ -313,24 +313,22 @@ export class ScreenFade {
     const previousFocus = document.activeElement as HTMLElement | null;
     this.card.replaceChildren();
     this.card.classList.add("story-entry");
-    // The ritual hall from the title, out of focus, as if the eyes have not adjusted.
+    // The title's tape of the studio, out of focus, as if the eyes have not adjusted.
     const atmosphere = document.createElement("div");
     atmosphere.className = "entry-atmosphere";
     atmosphere.setAttribute("aria-hidden", "true");
-    atmosphere.innerHTML = '<div class="entry-hall"></div><div class="entry-grain"></div>';
+    atmosphere.innerHTML =
+      '<div class="entry-room"></div><div class="ui-tape"></div><p class="ui-osd">PLAY <span>▶</span></p>';
     this.node.prepend(atmosphere);
-    const label = document.createElement("p");
-    label.className = "entry-eyebrow";
-    label.lang = "km";
-    label.textContent = "បំណុលខ្មោច";
+    const label = document.createElement("img");
+    label.className = "entry-logo";
+    label.src = `${import.meta.env.BASE_URL}assets/ui/welcome-title.webp`;
+    label.alt = "The Ghost Debt";
+    label.width = 1100;
+    label.height = 1039;
     const title = document.createElement("h1");
     title.id = "entry-title";
-    const lettering = document.createElement("img");
-    lettering.src = `${import.meta.env.BASE_URL}assets/ui/entry-listen.webp`;
-    lettering.alt = t("start.listen");
-    lettering.width = 1600;
-    lettering.height = 317;
-    title.append(lettering);
+    title.textContent = t("start.listen");
     const recommendation = document.createElement("p");
     recommendation.className = "entry-recommendation";
     recommendation.textContent = t("start.note");
