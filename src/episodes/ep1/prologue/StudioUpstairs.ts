@@ -143,6 +143,15 @@ export class StudioUpstairs {
     this.unsubscribe = this.game.bus.on("player:step", () => this.hers());
   }
 
+  /** At the threshold, weight lands on the next ceiling joist and dust crosses the player's path. */
+  lastFootfall(): void {
+    const ahead = this.game.camera.getDirection(Vector3.Forward());
+    const at = stepAbove(this.game.player.feet, ahead.negate());
+    this.play(this.steps, at, 1);
+    this.play(this.creaks, at, 0.65);
+    this.dust(new Vector3(at.x, CEILING - 0.02, at.z), 24);
+  }
+
   /** At the stairs: nothing more from above. */
   stop(): void {
     this.active = false;
@@ -178,7 +187,12 @@ export class StudioUpstairs {
     // She has stopped: one more step above, then stillness.
     if (!this.settled && this.time - this.lastHers > 0.62) {
       this.settled = true;
-      this.pending.push({ at: this.time + 0.28, where: this.behind() });
+      // One last foot comes down directly overhead after Sora has stopped.
+      const feet = this.game.player.feet;
+      this.pending.push({
+        at: this.time + 0.12,
+        where: new Vector3(feet.x, CEILING + 0.12, feet.z),
+      });
     }
     // Standing still a while: the board right over her head.
     if (
