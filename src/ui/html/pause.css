@@ -343,6 +343,28 @@
   }
 }
 
+@media (max-height: 560px) and (orientation: landscape) {
+  .pause {
+    padding: max(12px, env(safe-area-inset-top)) var(--ui-safe-x)
+      max(12px, env(safe-area-inset-bottom)) max(32px, env(safe-area-inset-left));
+  }
+  .pause-logo {
+    width: min(10rem, 16vw, 22vh);
+    margin-bottom: var(--ui-space-2);
+  }
+  .pause-title {
+    font-size: clamp(2rem, 1.4rem + 2.5vw, 3.25rem);
+  }
+  .pause-whisper {
+    margin-bottom: var(--ui-space-4);
+    font-size: 0.9375rem;
+  }
+  .pause button {
+    min-height: 38px;
+    font-size: 1.0625rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pause-veil .ui-tape::before,
   .pause-veil .ui-osd span,
