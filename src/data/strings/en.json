@@ -225,6 +225,7 @@
   "welcome.status.entering": "Entering the darkness…",
   "welcome.status.noFullscreen": "Fullscreen is unavailable in this browser window.",
   "welcome.sound.on": "Sound on · Mute",
+  "welcome.sound.waiting": "Music ready · click anywhere",
   "welcome.sound.enable": "Enable sound",
   "welcome.fullscreen": "Fullscreen",
   "welcome.beginAgain": "Begin again?",
