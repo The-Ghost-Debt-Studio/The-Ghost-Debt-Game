@@ -10,6 +10,8 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { LakeWaves, rippleNormals } from "@/render/water";
 import type { Game } from "@/core/Game";
 import { seededRandom } from "@/audio/synth";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { CLINIC, inside } from "./data/village";
 
 /** Specular water, original tiled normals, GPU waves and a readable expanding threat wake. */
 export class VillageWater {
@@ -24,9 +26,16 @@ export class VillageWater {
   private readonly scum: Mesh;
   private readonly game: Game;
   private time = 0;
+  /** Floating records, planks and sheets in the clinic (`flood_float_*` in the area). */
+  private readonly floats: { mesh: AbstractMesh; x: number; z: number; rise: number }[] = [];
   constructor(game: Game) {
     this.game = game;
     const scene = game.scene;
+    for (const mesh of scene.meshes) {
+      if (!mesh.name.startsWith("flood_float_")) continue;
+      const at = mesh.getAbsolutePosition();
+      if (inside(CLINIC.main, at)) this.floats.push({ mesh, x: at.x, z: at.z, rise: at.y - 0.27 });
+    }
     const material = (this.material = new PBRMaterial("M_ep3_lake_water", scene));
     material.albedoColor = Color3.FromHexString("#25312c").toLinearSpace();
     material.metallic = 0;
@@ -44,11 +53,10 @@ export class VillageWater {
     const patches = [
       [-208, -12, -150, 150],
       [12, 132, -150, 150],
-      [-12, 12, -150, -27.5],
+      [-12, 12, -150, -28],
       [-12, 12, 10, 150],
-      [-12, 12, -18.5, -11],
-      [-12, -7, -27.5, -18.5],
-      [7, 12, -27.5, -18.5],
+      [-12, -8, -28, -16],
+      [8, 12, -28, -16],
       [-1068, -208, -1000, 1000],
       [132, 1032, -1000, 1000],
       [-208, 132, -1000, -150],
@@ -78,26 +86,26 @@ export class VillageWater {
     this.floodWaves = new LakeWaves(inner);
     this.wards = CreateGround(
       "ward_flood_water",
-      { width: 23.7, height: 20.7, subdivisions: 24 },
+      { width: 23.7, height: 25.7, subdivisions: 26 },
       scene,
     );
-    this.wards.position.set(0, 0.26, -0.5);
+    this.wards.position.set(0, 0.26, -3);
     this.wards.material = inner;
     this.wards.isPickable = false;
     this.cellar = CreateGround(
       "cellar_flood_water",
-      { width: 13.8, height: 8.8, subdivisions: 12 },
+      { width: 15.3, height: 11, subdivisions: 14 },
       scene,
     );
-    this.cellar.position.set(0, 0.35, -23);
+    this.cellar.position.set(0, 0.35, (CLINIC.cellar.minZ + CLINIC.cellar.maxZ) / 2);
     this.cellar.material = inner;
     this.cellar.isPickable = false;
     this.scum = CreateGround(
       "clinic_water_silt",
-      { width: 23.7, height: 20.7, subdivisions: 1 },
+      { width: 23.7, height: 25.7, subdivisions: 1 },
       scene,
     );
-    this.scum.position.set(0, 0.269, -0.5);
+    this.scum.position.set(0, 0.269, -3);
     this.scum.isPickable = false;
     const scumMat = new PBRMaterial("M_ep3_water_silt", scene);
     const scumTex = new DynamicTexture(
@@ -188,14 +196,19 @@ export class VillageWater {
     this.normal.vOffset = this.time * 0.001;
     this.cellar.position.y += (target - this.cellar.position.y) * Math.min(1, dt * 0.6);
     this.scum.position.y = this.wards.position.y + 0.009;
+    // Flotsam inside the clinic rides its flood.
+    for (const f of this.floats)
+      f.mesh.setAbsolutePosition(
+        f.mesh.getAbsolutePosition().set(f.x, this.wards.position.y + f.rise, f.z),
+      );
     if (this.mirror) {
       const feet = this.game.player.feet;
-      const inside = Math.abs(feet.x) < 12 && feet.z < 10 && feet.z > -28;
-      this.mirror.mirrorPlane.d = inside
-        ? feet.z < -18.5
+      this.mirror.mirrorPlane.d =
+        inside(CLINIC.cellar, feet) && feet.y < 0.3
           ? this.cellar.position.y
-          : this.wards.position.y
-        : -0.08;
+          : inside(CLINIC.main, feet)
+            ? this.wards.position.y
+            : -0.08;
     }
     this.wake.forEach((ring, i) => {
       ring.setEnabled(wake !== null);
