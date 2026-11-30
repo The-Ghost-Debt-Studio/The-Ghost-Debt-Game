@@ -8,6 +8,7 @@ import { loadArea, type Area } from "@/core/areaLoader";
 import type { SaveData } from "@/systems/saves/SaveData";
 import { encodeSaveCode } from "@/systems/saves/saveCode";
 import { ResolutionView } from "@/ui/html/ResolutionView";
+import { warmSceneViews } from "@/render/warmSceneViews";
 import { RelicCraft } from "@/shared/RelicCraft";
 import { ShadowFigure } from "@/shared/entities/ShadowFigure";
 import { LanternEquipment } from "@/systems/lamp/LanternEquipment";
@@ -250,6 +251,40 @@ export class DrownedVillage {
       at.yaw,
     );
   }
+
+  /** Pre-renders the floating market, lake crossing, and clinic floors behind the load fade. */
+  async warmup(): Promise<void> {
+    const g = this.game;
+    await ShadowFigure.warmup(g.scene);
+    const kanhaWas = this.kanha.isEnabled();
+    const pichWas = this.pich.isEnabled();
+    this.kanha.setEnabled(true);
+    this.pich.setEnabled(true);
+    try {
+      await warmSceneViews(g.scene, g.camera, [
+        {
+          eye: new Vector3(-64, 1.9, 2),
+          target: new Vector3(-64, 1.5, -18),
+        },
+        {
+          eye: new Vector3(-35, 2.2, 6),
+          target: new Vector3(0, 2.5, -4),
+        },
+        {
+          eye: new Vector3(0, 1.9, 6),
+          target: new Vector3(0, 1.6, -10),
+        },
+        {
+          eye: new Vector3(-12.5, 4.9, 6),
+          target: new Vector3(-13, 4.2, -2),
+        },
+      ]);
+    } finally {
+      this.kanha.setEnabled(kanhaWas);
+      this.pich.setEnabled(pichWas);
+    }
+  }
+
   async begin(): Promise<void> {
     const g = this.game;
     this.lights.begin();

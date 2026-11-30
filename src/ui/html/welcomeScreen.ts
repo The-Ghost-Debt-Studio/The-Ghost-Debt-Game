@@ -6,6 +6,12 @@ import { animateCords, type CordLayer } from "./welcomeCords";
 import "./welcome.css";
 import { setControlText } from "./controlText";
 import { mountGraphicsMenu } from "./graphicsMenu";
+import { mountOfflineMenu, type OfflineMenu } from "./offlineMenu";
+import {
+  cancelBackgroundPrefetch,
+  nextPrefetchGroups,
+  startBackgroundPrefetch,
+} from "@/core/assetCache";
 import type { DeviceProfile } from "@/render/DeviceProfile";
 import { readGraphicsSettings, writeGraphicsSettings } from "@/render/graphicsSettings";
 
@@ -185,8 +191,22 @@ export async function showWelcomeScreen(
       : hasSave
         ? `Continue: ${checkpointName(result.save!)} · ${result.save!.clock}`
         : "No saved game. Begin a new story.";
+    if (!hasSave) {
+      startBackgroundPrefetch(nextPrefetchGroups("welcome-new"));
+    } else if (result.save?.episode === 3) {
+      startBackgroundPrefetch(nextPrefetchGroups("welcome-ep3"));
+    } else if (result.save?.episode === 2) {
+      startBackgroundPrefetch(nextPrefetchGroups("welcome-ep2"));
+    } else if (result.save?.flags["ep1.travel.pending"] === true) {
+      startBackgroundPrefetch(["ep1-taxi", "shared"]);
+    } else if (result.save?.checkpoint === "CP0") {
+      startBackgroundPrefetch(nextPrefetchGroups("welcome-new"));
+    } else {
+      startBackgroundPrefetch(nextPrefetchGroups("welcome-ep1"));
+    }
   } catch {
     status.textContent = "Browser saves are unavailable. Progress may not be saved.";
+    startBackgroundPrefetch(nextPrefetchGroups("welcome-new"));
   }
   root.querySelector<HTMLElement>(".welcome")!.dataset.resume = String(hasSave);
   menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
@@ -231,6 +251,7 @@ export async function showWelcomeScreen(
     root.addEventListener("pointerdown", gesture, listen);
     root.addEventListener("keydown", gesture, listen);
     const start = (continuing: boolean) => {
+      if (!continuing && hasSave) cancelBackgroundPrefetch();
       // Phones and tablets play best full screen and sideways; the press is the gesture that allows it.
       if (device && wantsTouch(settings.touchControls, device)) enterFullscreenLandscape();
       abort.abort();
@@ -296,15 +317,15 @@ export async function showWelcomeScreen(
               </select></label>`,
             );
             {
-              const menu = mountGraphicsMenu(
-                dialog.querySelector<HTMLElement>(".welcome-dialog-content")!,
-                {
-                  settings: readGraphicsSettings(),
-                  device,
-                  onChange: writeGraphicsSettings,
-                },
-              );
+              const content = dialog.querySelector<HTMLElement>(".welcome-dialog-content")!;
+              const menu = mountGraphicsMenu(content, {
+                settings: readGraphicsSettings(),
+                device,
+                onChange: writeGraphicsSettings,
+              });
               if (!device) void detecting?.then((profile) => menu.setDevice(profile));
+              const offline: OfflineMenu = mountOfflineMenu(content);
+              dialog.addEventListener("close", () => offline.dispose(), { once: true });
             }
             break;
           case "controls":
