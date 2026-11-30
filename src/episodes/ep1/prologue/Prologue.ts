@@ -325,6 +325,7 @@ export class Prologue {
         view([-1.2, -6.5], [-3.2, 1.0, -8.5]),
         view([-0.9, -10.3], [-1.9, 1.0, -13.5]),
         view([-2.5, -11.5], [-1.2, 1.4, -13.8]),
+        view([-3.0, -11.5], [-3.8, 0.7, -12.32]),
         // Rear 1932 tiled bathroom annex (mirror, cistern, toilet, towels & dynamic haunt decals).
         view([-1.7, -14.7], [-1.7, 1.4, -16.6]),
       ]);
@@ -435,7 +436,7 @@ export class Prologue {
       this.lights.snuffCandle();
       this.scares?.onShelfCandleSnuffed?.();
       // P06: a breath of silence, then the telephone, ringing until Sora answers.
-      await this.wait(1.1);
+      await this.wait(0.65);
       game.sketchbook?.close();
       this.ringing = true;
       this.room?.play();
@@ -480,7 +481,7 @@ export class Prologue {
     // The scream is in the earpiece, nowhere else: no sting, no flash to go with it.
     this.play("scream");
     await cutOff;
-    await this.wait(1.6);
+    await this.wait(0.55);
     // The line dies; the rain comes back into the silence.
     this.sfx.get("static")?.stop();
     this.score.pressure(0);
@@ -680,12 +681,17 @@ export class Prologue {
     game.interaction.remove(id);
     const nodes =
       id === "letters" ? ["letters_string", ...[0, 1, 2, 3, 4].map((i) => `letter_${i}`)] : [id];
-    for (const name of nodes) this.node(name)?.setEnabled(false);
-    this.play("pickup");
+    if (item === "satchel") game.hints.performed("hint.takeSatchel");
+    const satchelHint = () => game.hints.show("hint.satchel", 6);
+    const caught = item === "satchel" && this.scares.catchSatchel(satchelHint);
+    if (!caught) {
+      for (const name of nodes) this.node(name)?.setEnabled(false);
+      this.play("pickup");
+    }
     game.inventory.add(item, count);
     if (item === "matches") game.hints.performed("hint.takeMatches");
     // Where things go, without opening the satchel over the room (that took E away).
-    if (item === "satchel") game.hints.show("hint.satchel", 6);
+    if (item === "satchel" && !caught) satchelHint();
     if (!game.flags.get("ep1.kit.collected", false)) this.showObjectives();
     // The dread rises with each thing packed, before anything has happened.
     if (!this.ringing && !game.flags.get("ep1.phone.answered", false))
@@ -881,11 +887,13 @@ export class Prologue {
     if (this.game.flags.get("ep1.phone.answered", false)) room.play();
     this.loops.push(room);
     this.score = new DreadScore(audio);
-    await this.score.load([
-      `${base}amb_ep1_studio_dread_bed.ogg`,
-      `${base}amb_ep1_studio_dread_bed.m4a`,
+    await Promise.all([
+      this.score.load([
+        `${base}amb_ep1_studio_dread_bed.ogg`,
+        `${base}amb_ep1_studio_dread_bed.m4a`,
+      ]),
+      this.scares.makeSounds(),
     ]);
-    await this.scares.makeSounds();
     const made = await Promise.all(
       list.map(async ([name, clip, make, bus, position, options], i) => {
         const buffer =

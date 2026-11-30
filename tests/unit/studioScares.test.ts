@@ -6,6 +6,8 @@ import {
   BROWNOUT,
   DRYING,
   FOOTPRINTS,
+  FOOTFALL_TIMES,
+  OMEN,
   MAINS_RETURN,
   PICTURE,
   SILHOUETTE,
@@ -71,17 +73,19 @@ describe("beat 1–2: the street, and its silence", () => {
 });
 
 describe("beat 2: the picture and the drawing", () => {
-  it("hangs the picture crooked only while Sora is not looking at it", () => {
+  it("lets the picture slip under a sustained gaze or sooner when Sora turns", () => {
     const eye = eyeAt(0.9, 2.5);
     expect(pictureTiltDue(PICTURE.after - 1, eye, WEST, PICTURE_AT)).toBe(false);
     expect(pictureTiltDue(PICTURE.after + 1, eye, WEST, PICTURE_AT)).toBe(true);
     expect(pictureTiltDue(PICTURE.after + 1, eye, EAST, PICTURE_AT)).toBe(false);
+    expect(pictureTiltDue(PICTURE.visibleSlip, eye, EAST, PICTURE_AT)).toBe(true);
     // From the back room it can be crooked whichever way she looks.
     expect(pictureTiltDue(PICTURE.after + 1, eyeAt(2, 11), SOUTH, PICTURE_AT)).toBe(true);
   });
 
-  it("lets the picture fall only once she is far off, to be heard and found", () => {
+  it("lets a lingering player see the picture fall up close", () => {
     expect(pictureFallDue(PICTURE.fall + 1, eyeAt(3.5, 2), PICTURE_AT)).toBe(false);
+    expect(pictureFallDue(PICTURE.nearFall, eyeAt(3.5, 2), PICTURE_AT)).toBe(true);
     expect(pictureFallDue(PICTURE.fall - 1, eyeAt(2, 11), PICTURE_AT)).toBe(false);
     expect(pictureFallDue(PICTURE.fall + 1, eyeAt(2, 11), PICTURE_AT)).toBe(true);
   });
@@ -94,22 +98,33 @@ describe("beat 2: the picture and the drawing", () => {
     const sheet = runtime(2.3, 0.7, 0.92);
     expect(sketchUnseen(eyeAt(2.3, 1.6), SOUTH, sheet)).toBe(false);
     expect(sketchUnseen(eyeAt(2.3, 1.6), NORTH, sheet)).toBe(true);
-    expect(sketchUnseen(eyeAt(2.3, 5.5), SOUTH, sheet)).toBe(true);
+    expect(sketchUnseen(eyeAt(2.3, 5.5), SOUTH, sheet)).toBe(false);
   });
 });
 
 describe("beat 3: the bathroom", () => {
   it("puts the woman behind the glass while Sora's back is turned, to be found", () => {
     const eye = eyeAt(2.4, 11.6);
-    expect(silhouettePlaceDue(SILHOUETTE.after - 1, eye, SOUTH, BATH_DOOR, true)).toBe(false);
-    expect(silhouettePlaceDue(SILHOUETTE.after + 1, eye, SOUTH, BATH_DOOR, true)).toBe(true);
-    // Never in sight, never with the door open, never from the front of the house.
-    expect(silhouettePlaceDue(SILHOUETTE.after + 1, eye, NORTH, BATH_DOOR, true)).toBe(false);
-    expect(silhouettePlaceDue(SILHOUETTE.after + 1, eye, SOUTH, BATH_DOOR, false)).toBe(false);
-    expect(silhouettePlaceDue(SILHOUETTE.after + 1, eyeAt(2.4, 4), SOUTH, BATH_DOOR, true)).toBe(
+    expect(silhouettePlaceDue(SILHOUETTE.after - 1, eye, SOUTH, BATH_DOOR, true, false)).toBe(
       false,
     );
+    expect(silhouettePlaceDue(SILHOUETTE.after + 1, eye, SOUTH, BATH_DOOR, true, false)).toBe(true);
+    // A straight approach can discover her as the solid bedroom door opens.
+    expect(silhouettePlaceDue(SILHOUETTE.after, eyeAt(0.6, 8), NORTH, BATH_DOOR, true, true)).toBe(
+      true,
+    );
+    // Both routes keep placement out of sight.
+    expect(silhouettePlaceDue(SILHOUETTE.after + 1, eye, NORTH, BATH_DOOR, true, false)).toBe(
+      false,
+    );
+    expect(silhouettePlaceDue(SILHOUETTE.after + 1, eye, SOUTH, BATH_DOOR, false, false)).toBe(
+      false,
+    );
+    expect(
+      silhouettePlaceDue(SILHOUETTE.after + 1, eyeAt(2.4, 4), SOUTH, BATH_DOOR, true, false),
+    ).toBe(false);
     expect(silhouetteSeen(eye, NORTH, BATH_DOOR)).toBe(true);
+    expect(silhouetteSeen(eye, Vector3.Down(), BATH_DOOR)).toBe(false);
     expect(silhouetteSeen(eye, EAST, BATH_DOOR)).toBe(false);
   });
 
@@ -129,6 +144,8 @@ describe("beat 3: the bathroom", () => {
       expect(FOOTPRINTS[i][2]).not.toBe(FOOTPRINTS[i - 1][2]);
     expect(footprintHeading(FOOTPRINTS.length - 1)).toBe(0);
     expect(Math.sin(footprintHeading(0))).toBeLessThan(0);
+    expect(FOOTFALL_TIMES).toHaveLength(FOOTPRINTS.length);
+    expect([...FOOTFALL_TIMES].sort((a, b) => a - b)).toEqual(FOOTFALL_TIMES);
     // Wet for a while; the first dries first; all gone in the end.
     expect(footprintWetness(DRYING.after - 1, 0, 7)).toBe(1);
     const mid = DRYING.after + DRYING.takes * 0.5;
@@ -160,6 +177,7 @@ describe("beat 4: the bed, the altar and the brownout", () => {
   });
 
   it("sags, flickers, reddens and dies, and comes back weak after the call", () => {
+    expect(OMEN.done).toBeGreaterThan(OMEN.brownout + BROWNOUT.length);
     expect(brownoutAt(0)).toBe(1);
     expect(brownoutAt(BROWNOUT.length)).toBe(0);
     expect(brownoutAt(2)).toBeLessThan(0.6);
@@ -183,6 +201,7 @@ describe("beat 5: after the call", () => {
   it("shows the woman in the doorway only to Sora looking down the walkway at it", () => {
     expect(sightingDue(1, eyeAt(0.6, 4), NORTH)).toBe(false);
     expect(sightingDue(9, eyeAt(0.6, 4), NORTH)).toBe(true);
+    expect(sightingDue(9, eyeAt(0.6, 4), Vector3.Down())).toBe(false);
     expect(sightingDue(9, eyeAt(0.6, 4), SOUTH)).toBe(false);
     expect(sightingDue(9, eyeAt(0.6, 8.5), NORTH)).toBe(false);
     expect(sightingDue(9, eyeAt(1.5, 11), SOUTH)).toBe(false);

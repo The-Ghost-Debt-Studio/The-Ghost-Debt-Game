@@ -95,7 +95,7 @@ it("rings the phone once the altar has fallen and the lights are back, without o
         expect(bookOpen).toBe(false);
         expect(satchelOpen).toBe(false);
         // The lights are back from the power cut (altarFallen): a breath, then the bell.
-        expect(state.wait).toHaveBeenNthCalledWith(1, 1.1);
+        expect(state.wait).toHaveBeenNthCalledWith(1, 0.65);
         expect(state.game.hints.show).toHaveBeenCalledWith("hint.phone", 12);
         order.push("phone");
       }

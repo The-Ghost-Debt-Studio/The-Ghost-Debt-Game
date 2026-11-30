@@ -14,7 +14,13 @@ import type { Scene } from "@babylonjs/core/scene";
 import { seededRandom } from "@/audio/synth";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import { Mesh as MeshClass } from "@babylonjs/core/Meshes/mesh";
-import { FOOTPRINTS, footprintHeading, footprintWetness, runtime } from "../data/studioScares";
+import {
+  FOOTFALL_TIMES,
+  FOOTPRINTS,
+  footprintHeading,
+  footprintWetness,
+  runtime,
+} from "../data/studioScares";
 
 interface RippleRing {
   mesh: Mesh;
@@ -290,11 +296,11 @@ export class StudioBathVisuals {
       if (this.footprintRevealT >= 0) this.footprintRevealT += dt;
       const n = this.footprints.length;
       this.footprints.forEach((fp, i) => {
-        // Stepping in, one after another, at a slow walk; then drying, the oldest first.
+        // Stepping in, one after another, as each heel lands; then drying, the oldest first.
         const stepped =
           this.footprintRevealT < 0
             ? 1
-            : Math.max(0, Math.min(1, (this.footprintRevealT - i * 0.55) / 0.2));
+            : Math.max(0, Math.min(1, (this.footprintRevealT - FOOTFALL_TIMES[i]) / 0.09));
         const wet = footprintWetness(this.footprintAge, i, n) * stepped;
         fp.isVisible = wet > 0.01;
         fp.visibility = wet;
