@@ -130,9 +130,19 @@
   --ui-leading: 1.85;
   --ui-heading-leading: 1.45;
 }
-/* Letter spacing pulls Khmer clusters apart, wherever a screen sets it. */
+/* Letter spacing pulls Khmer clusters apart, wherever a screen sets it. Koulen and Preah Vihear
+   have one weight each: no synthetic bold, so every Khmer heading matches the logo's Koulen. */
 :lang(km) {
   letter-spacing: 0 !important;
+  font-synthesis-weight: none;
+}
+/* Buttons and fields take the screen's type, never the browser's system face (which would
+   also swap Khmer for a system Khmer font). */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 /* Opt-in surface scope keeps developer overlays and physical page textures independent. */
