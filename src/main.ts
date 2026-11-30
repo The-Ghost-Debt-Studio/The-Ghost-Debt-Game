@@ -4,6 +4,8 @@ import { readGraphicsSettings } from "./render/graphicsSettings";
 import { isQualityName } from "./render/qualityPresets";
 import { hasSpike, runSpike } from "./spikes";
 import { showRequirementsPage } from "./ui/html/requirementsPage";
+import { installDiagnostics } from "./ui/html/diagnostics";
+import { showGpuLoss } from "./ui/html/renderStallNotice";
 import {
   readWelcomeSettings,
   showBootError,
@@ -22,6 +24,9 @@ const gameModules = Promise.all([
 ]);
 // A failed download is reported when boot awaits it, not while the welcome screen is up.
 gameModules.catch(() => undefined);
+
+// ?debug: errors and GPU warnings on screen, for phones and tablets that have no console.
+const diagnostics = new URLSearchParams(location.search).has("debug") ? installDiagnostics() : null;
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById("game") as HTMLCanvasElement;
@@ -42,6 +47,9 @@ async function boot(): Promise<void> {
   // Browsers without (hardware) WebGPU get the requirements page.
   const device = await detecting;
   console.info(`[boot] ${device.label} → ${device.blocked ?? `${device.quality} preset`}`);
+  diagnostics?.note(
+    `device: ${device.label} · ${device.formFactor} → ${device.blocked ?? `${device.quality} preset`}`,
+  );
   if (device.blocked) {
     showRequirementsPage(overlay, device.blocked);
     return;
@@ -55,6 +63,8 @@ async function boot(): Promise<void> {
   }
 
   useLocalDecoders();
+  diagnostics?.attach(engine);
+  showGpuLoss(engine);
 
   // Phase 1 spikes: ?spike=s1 (movement), ?spike=s2 (lighting), ?spike=s3 (assets), ?spike=s4 (spatial audio), ?spike=s5 (sketchbook), ?spike=s6 (saves) or ?spike=s7 (atmosphere).
   if (hasSpike(spike)) {
@@ -78,6 +88,7 @@ async function boot(): Promise<void> {
   game.input.sensitivity = settings.sensitivity;
   game.input.invertY = settings.invertY;
   await game.start({ audio: settings.sound });
+  diagnostics?.note("game started");
   overlay.hidden = true;
   overlay.replaceChildren();
 
