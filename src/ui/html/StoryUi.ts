@@ -178,10 +178,19 @@ export class Subtitles {
   }
 }
 
+export interface LoadingProgress {
+  ratio: number | null;
+  detail?: string;
+}
+
 /** Black fades, the keyboard entry screen, and title cards. */
 export class ScreenFade {
   private readonly node = element("div", "story-fade");
   private readonly card = document.createElement("div");
+  private loadingLabel: HTMLElement | null = null;
+  private loadingTrack: HTMLElement | null = null;
+  private loadingFill: HTMLElement | null = null;
+  private loadingDetail: HTMLElement | null = null;
 
   constructor() {
     this.card.className = "story-card";
@@ -202,6 +211,7 @@ export class ScreenFade {
     body?: string;
     button?: string;
   }): Promise<void> {
+    this.clearLoadingRefs();
     this.card.innerHTML = "";
     const title = document.createElement("h1");
     title.textContent = parts.title;
@@ -229,12 +239,21 @@ export class ScreenFade {
   }
 
   hideCard(): void {
+    this.clearLoadingRefs();
     this.card.classList.remove("shown");
   }
 
-  /** Shows or clears a quiet loading notice on the black fade so boot never looks frozen. */
-  setLoading(message: string | null): void {
+  private clearLoadingRefs(): void {
+    this.loadingLabel = null;
+    this.loadingTrack = null;
+    this.loadingFill = null;
+    this.loadingDetail = null;
+  }
+
+  /** Shows or clears a quiet loading notice (with optional progress bar) on the black fade. */
+  setLoading(message: string | null, progress?: LoadingProgress): void {
     if (!message) {
+      this.clearLoadingRefs();
       this.card.classList.remove("shown");
       this.card.replaceChildren();
       return;
@@ -242,15 +261,55 @@ export class ScreenFade {
     this.node.style.transitionDuration = "0s";
     this.node.style.opacity = "1";
     this.card.classList.remove("story-entry");
-    this.card.replaceChildren();
-    const p = document.createElement("p");
-    p.textContent = message;
-    this.card.appendChild(p);
+    if (!this.loadingLabel) {
+      this.card.replaceChildren();
+      const wrap = document.createElement("div");
+      wrap.className = "story-loading";
+      const label = document.createElement("p");
+      label.className = "story-loading-label";
+      const track = document.createElement("div");
+      track.className = "story-progress";
+      track.setAttribute("role", "progressbar");
+      track.setAttribute("aria-valuemin", "0");
+      track.setAttribute("aria-valuemax", "100");
+      const fill = document.createElement("div");
+      fill.className = "story-progress-fill";
+      track.appendChild(fill);
+      const detail = document.createElement("p");
+      detail.className = "story-loading-detail";
+      wrap.append(label, track, detail);
+      this.card.appendChild(wrap);
+      this.loadingLabel = label;
+      this.loadingTrack = track;
+      this.loadingFill = fill;
+      this.loadingDetail = detail;
+    }
+    this.loadingLabel.textContent = message;
+    if (progress) {
+      this.loadingTrack!.hidden = false;
+      if (progress.ratio !== null) {
+        const clamped = Math.max(0, Math.min(1, progress.ratio));
+        const pct = Math.round(clamped * 100);
+        this.loadingTrack!.setAttribute("aria-valuenow", String(pct));
+        this.loadingFill!.classList.remove("indeterminate");
+        this.loadingFill!.style.width = `${(clamped * 100).toFixed(1)}%`;
+      } else {
+        this.loadingTrack!.removeAttribute("aria-valuenow");
+        this.loadingFill!.classList.add("indeterminate");
+        this.loadingFill!.style.width = "";
+      }
+      this.loadingDetail!.textContent = progress.detail ?? "";
+      this.loadingDetail!.hidden = !progress.detail;
+    } else {
+      this.loadingTrack!.hidden = true;
+      this.loadingDetail!.hidden = true;
+    }
     this.card.classList.add("shown");
   }
 
   /** Keep audio unlock and pointer capture in the player's activation gesture. */
   async waitForEnter(onEnter: () => void): Promise<void> {
+    this.clearLoadingRefs();
     const previousFocus = document.activeElement as HTMLElement | null;
     this.card.replaceChildren();
     this.card.classList.add("story-entry");

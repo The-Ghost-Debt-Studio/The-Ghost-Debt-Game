@@ -7,9 +7,55 @@ import { mergeStaticMeshes } from "@/render/staticBatcher";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Scene } from "@babylonjs/core/scene";
 import { registerBuiltInLoaders } from "@babylonjs/loaders/dynamic";
+import { fetchCachedAsset } from "./assetCache";
 import { buildLevel, type Level } from "./levelBuilder";
 
 let loadersRegistered = false;
+
+export interface AreaLoadProgress {
+  areaId: string;
+  stage: "downloading" | "preparing";
+  loaded: number;
+  total: number | null;
+  cached: boolean;
+}
+
+let progressListener: ((progress: AreaLoadProgress) => void) | null = null;
+
+/** Registers a listener for area GLB download/preparation progress updates. */
+export function setAreaLoadProgressListener(
+  listener: ((progress: AreaLoadProgress) => void) | null,
+): void {
+  progressListener = listener;
+}
+
+/** Fetches a `.glb` through browser Cache Storage and parses it into an AssetContainer. */
+export async function loadCachedGlb(
+  url: string,
+  scene: Scene,
+  areaId: string,
+): Promise<AssetContainer> {
+  if (!loadersRegistered) {
+    registerBuiltInLoaders();
+    loadersRegistered = true;
+  }
+  const bytes = await fetchCachedAsset(
+    url,
+    (progress) => progressListener?.({ areaId, stage: "downloading", ...progress }),
+    { foreground: true },
+  );
+  progressListener?.({
+    areaId,
+    stage: "preparing",
+    loaded: bytes.byteLength,
+    total: bytes.byteLength,
+    cached: false,
+  });
+  return LoadAssetContainerAsync(bytes, scene, {
+    pluginExtension: ".glb",
+    name: `${areaId}.glb`,
+  });
+}
 
 export interface Area {
   id: string;
@@ -44,12 +90,8 @@ export async function loadArea(
   id: string,
   options: AreaOptions = {},
 ): Promise<Area> {
-  if (!loadersRegistered) {
-    registerBuiltInLoaders();
-    loadersRegistered = true;
-  }
   const url = `${import.meta.env.BASE_URL}assets/${episode}/${id}.glb`;
-  const container = await LoadAssetContainerAsync(url, scene);
+  const container = await loadCachedGlb(url, scene, id);
   container.addAllToScene();
   dropTransmission(scene, container);
   realiseInstances(container);
