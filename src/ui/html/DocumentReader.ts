@@ -1,3 +1,4 @@
+import { t } from "@/data/strings";
 import "./document.css";
 import { setControlText } from "./controlText";
 
@@ -19,7 +20,7 @@ export class DocumentReader {
 
   constructor(
     private readonly pages: readonly { title: string; text: string }[],
-    label = "Sok’s journal · Translation",
+    label = t("reader.journal"),
   ) {
     this.overlay.className = "document-reader-overlay";
     this.overlay.hidden = true;
@@ -35,14 +36,14 @@ export class DocumentReader {
     const byline = document.createElement("small");
     byline.textContent = label;
     const controls = document.createElement("footer");
-    this.previous.textContent = "← Previous";
+    this.previous.textContent = t("reader.previous");
     this.previous.onclick = () => this.turn(-1);
     this.previous.hidden = this.count.hidden = this.pages.length === 1;
     this.count.setAttribute("role", "status");
     this.next.className = "ui-button ui-button-primary document-reader-next";
     this.next.onclick = () => this.turn(1);
     const close = document.createElement("button");
-    setControlText(close, "Close · Esc");
+    setControlText(close, t("ui.close"));
     close.onclick = () => this.close();
     controls.append(this.previous, this.count, this.next, close);
     this.content.append(byline, this.title, this.body);
@@ -134,7 +135,10 @@ export class DocumentReader {
     if (this.previous.disabled && document.activeElement === this.previous)
       this.next.focus({ preventScroll: true });
     this.content.scrollTop = 0;
-    setControlText(this.next, this.page === this.pages.length - 1 ? "Finish · E" : "Next · E →");
+    setControlText(
+      this.next,
+      t(this.page === this.pages.length - 1 ? "reader.finish" : "reader.next"),
+    );
     this.pageAction?.(this.page);
   }
 }

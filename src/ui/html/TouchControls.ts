@@ -1,3 +1,4 @@
+import { t } from "@/data/strings";
 import "./touch.css";
 import type { KeyboardMouseInput } from "@/player/InputSource";
 
@@ -29,32 +30,32 @@ interface Button {
 }
 
 const TOP: Button[] = [
-  { label: "Pause", key: "Escape", hint: "Esc" },
-  { label: "Notebook", key: "KeyQ", hint: "Q" },
-  { label: "Satchel", key: "Tab", hint: "Tab" },
-  { label: "Watch", key: "KeyT", hint: "T", episodes: [1] },
+  { label: t("control.pause"), key: "Escape", hint: "Esc" },
+  { label: t("touch.button.notebook"), key: "KeyQ", hint: "Q" },
+  { label: t("control.satchel"), key: "Tab", hint: "Tab" },
+  { label: t("touch.button.watch"), key: "KeyT", hint: "T", episodes: [1] },
 ];
 
 const ACTIONS: Button[] = [
-  { label: "Use", key: "KeyE", hint: "E", className: "touch-primary" },
-  { label: "Lamp", key: "KeyF", hint: "F" },
-  { label: "Crouch", action: "crouch", hint: "C" },
-  { label: "Raise", mouse: 2, hint: "R-click" },
+  { label: t("touch.button.use"), key: "KeyE", hint: "E", className: "touch-primary" },
+  { label: t("touch.button.lamp"), key: "KeyF", hint: "F" },
+  { label: t("control.crouch"), action: "crouch", hint: "C" },
+  { label: t("touch.control.raise"), mouse: 2, hint: "R-click" },
 ];
 
 const EXTRAS: Button[] = [
-  { label: "Breath", key: "Space", hint: "Space", episodes: [2] },
-  { label: "Shutter", key: "KeyX", hint: "X", episodes: [2, 3] },
-  { label: "Throw", key: "KeyG", hint: "G", episodes: [2] },
-  { label: "Refill", key: "KeyR", hint: "R", episodes: [2, 3] },
-  { label: "Row", action: "row", hint: "A / D", episodes: [3] },
+  { label: t("touch.button.breath"), key: "Space", hint: "Space", episodes: [2] },
+  { label: t("touch.button.shutter"), key: "KeyX", hint: "X", episodes: [2, 3] },
+  { label: t("touch.button.throw"), key: "KeyG", hint: "G", episodes: [2] },
+  { label: t("touch.button.refill"), key: "KeyR", hint: "R", episodes: [2, 3] },
+  { label: t("touch.button.row"), action: "row", hint: "A / D", episodes: [3] },
 ];
 
 const BOOK: Button[] = [
   { label: "◀", key: "KeyA", hint: "A" },
-  { label: "Read", key: "KeyR", hint: "R" },
+  { label: t("touch.button.read"), key: "KeyR", hint: "R" },
   { label: "▶", key: "KeyD", hint: "D" },
-  { label: "Close", key: "KeyQ", hint: "Q" },
+  { label: t("touch.button.close"), key: "KeyQ", hint: "Q" },
 ];
 
 /**
@@ -112,7 +113,7 @@ export class TouchControls {
 
     const rotate = document.createElement("p");
     rotate.className = "touch-rotate";
-    rotate.textContent = "Turn your phone sideways to play";
+    rotate.textContent = t("touch.rotate");
 
     root.append(
       this.stick,
@@ -132,10 +133,10 @@ export class TouchControls {
     });
     this.keypadToggle.type = "button";
     this.keypadToggle.className = "touch-keypad-toggle";
-    this.keypadToggle.textContent = "Keys";
+    this.keypadToggle.textContent = t("touch.control.keys");
     this.keypadToggle.setAttribute("aria-expanded", "false");
     this.keypadToggle.tabIndex = -1;
-    this.listen(this.keypadToggle, { label: "Keys", action: "keys" });
+    this.listen(this.keypadToggle, { label: t("touch.control.keys"), action: "keys" });
 
     document.body.append(root, this.keypad, this.keypadToggle);
     this.watchSurface();

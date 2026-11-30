@@ -2,6 +2,7 @@
    the pause menu. Rows of label and control, with a quiet note under each. */
 .settings-graphics,
 .settings-look,
+.settings-language,
 .settings-offline {
   margin-top: var(--ui-space-6);
 }
@@ -62,6 +63,7 @@
 }
 .settings-graphics .settings-note,
 .settings-look .settings-note,
+.settings-language .settings-note,
 .settings-offline .settings-note {
   margin: var(--ui-space-1) 0 0;
   color: var(--ui-muted);

@@ -1,3 +1,4 @@
+import { t } from "@/data/strings";
 import { loadNotebookPortraits } from "@/ui/notebook/notebookPortraits";
 import {
   notebookContent as buildNotebookContent,
@@ -283,7 +284,7 @@ export class Game {
 
   /** Visual review fixtures can omit audio initialization; normal play enables it. */
   async start({ audio = true }: { audio?: boolean } = {}): Promise<void> {
-    this.fade.setLoading("Preparing engine…", { ratio: null });
+    this.fade.setLoading(t("loading.engine"), { ratio: null });
     await Promise.all([enablePhysics(this.scene), loadSketchbookFonts(), this.hands.load()]);
     this.audio = audio
       ? await AudioSystem.create(undefined, { hideUnmuteButton: true }).catch((error: unknown) => {
@@ -306,27 +307,27 @@ export class Game {
     setAreaLoadProgressListener((p) => {
       if (p.stage === "downloading") {
         if (p.cached) {
-          this.fade.setLoading("Opening cached area…", {
+          this.fade.setLoading(t("loading.cached"), {
             ratio: 0.78,
-            detail: `${formatMegabytes(p.loaded)} from browser cache`,
+            detail: t("loading.cached.detail", { size: formatMegabytes(p.loaded) }),
           });
         } else if (p.total) {
           const ratio = Math.min(0.78, (p.loaded / p.total) * 0.78);
           const pct = Math.round((p.loaded / p.total) * 100);
-          this.fade.setLoading("Downloading area…", {
+          this.fade.setLoading(t("loading.download"), {
             ratio,
             detail: `${formatMegabytes(p.loaded)} / ${formatMegabytes(p.total)} · ${pct}%`,
           });
         } else {
-          this.fade.setLoading("Downloading area…", {
+          this.fade.setLoading(t("loading.download"), {
             ratio: null,
-            detail: `${formatMegabytes(p.loaded)} downloaded`,
+            detail: t("loading.downloaded", { size: formatMegabytes(p.loaded) }),
           });
         }
       } else {
-        this.fade.setLoading("Preparing scene…", {
+        this.fade.setLoading(t("loading.scene"), {
           ratio: 0.85,
-          detail: "Building meshes & colliders",
+          detail: t("loading.scene.detail"),
         });
       }
     });
@@ -337,9 +338,9 @@ export class Game {
       await loadNotebookPortraits();
       this.createSketchbook();
       if (section.warmup) {
-        this.fade.setLoading("Warming shaders…", {
+        this.fade.setLoading(t("loading.shaders"), {
           ratio: 0.94,
-          detail: "Preventing mid-scene stutters",
+          detail: t("loading.shaders.detail"),
         });
         await this.fade.to(1, 0);
         await section.warmup();
@@ -520,11 +521,13 @@ export class Game {
     let failed = false;
     while (true) {
       await this.fade.show({
-        title: failed ? "Retry could not be saved" : "You were caught",
+        title: t(failed ? "caught.retryFailed" : "caught.title"),
         body: failed
-          ? "Your checkpoint is still here. Free browser storage and retry."
-          : `Return to ${last ? checkpointName(last) : "your last checkpoint"}.`,
-        button: "Retry checkpoint",
+          ? t("caught.retryFailed.body")
+          : last
+            ? t("caught.body", { place: checkpointName(last) })
+            : t("caught.body.none"),
+        button: t("caught.retry"),
       });
       try {
         await this.checkpoints.prepareRetry();
@@ -730,7 +733,7 @@ export class Game {
               .catch(() => this.reload(true))
         : null,
       quit: () => this.reload(false),
-      clock: ep1Clock ? `${ep1Clock} · Episode 1` : undefined,
+      clock: ep1Clock ? t("pause.clock", { time: ep1Clock }) : undefined,
       settings: {
         graphics: structuredClone(this.graphics),
         loaded: this.loadedGraphics,

@@ -1,4 +1,15 @@
 import { SaveStore } from "@/systems/saves/SaveStore";
+import {
+  KHMER_AVAILABLE,
+  LANGUAGE_NAMES,
+  WELCOME_SETTINGS_KEY,
+  language,
+  logoImg,
+  switchLanguage,
+  t,
+  type Language,
+  type StringKey,
+} from "@/data/strings";
 import { checkpointName } from "@/systems/saves/Checkpoints";
 import { WelcomeAmbience } from "@/audio/WelcomeAmbience";
 import { playTape } from "./welcomeTape";
@@ -15,45 +26,78 @@ import type { DeviceProfile } from "@/render/DeviceProfile";
 import { readGraphicsSettings, writeGraphicsSettings } from "@/render/graphicsSettings";
 
 /** Third-party scans, adapted for the game. CC BY 4.0 requires this credit wherever they ship. */
-const MODEL_CREDITS = `<p class="welcome-note">3D scans, adapted for this game (decimated, weathered, re-rigged or partly reused). CC BY 4.0: ${[
-  ["Monk", "Obi.Moz", "monk-c0348e63db6647e991d63f8aeb1e6cc5"],
-  ["Buddha", "Francesco Coldesina", "buddha-22d11b87097644f3a9bb6f6a8015176f"],
-  [
-    "Burmese Buddha in National Museum Ireland",
-    "sofiarudi",
-    "burmese-buddha-in-national-museum-ireland-658fab5464e94f118947c2384121104a",
-  ],
-  ["Thai Monk", "manusainz", "thai-monk-59840b1ce83e40c291ffb6d5d730be74"],
-  ["Pocong (Scary)", "fdhlan21", "pocong-scary-d67d45b786cb4b69b345aef43ea4f59b"],
-  [
-    "Kuntilanak Merah (Scary)",
-    "fdhlan21",
-    "kuntilanak-merah-scary-f403d41cda214c06ab6044d780463b7e",
-  ],
-  ["Tree GN", "TechArtBGN", "tree-gn-40da979cb23f492583ec89c4196cff4e"],
-  [
-    "Chinese Banyan (Ficus Microcarpa)",
-    "Valery.Li",
-    "chinese-banyan-ficus-microcarpa-2a0dbcdf8f5d48f5ad79987c7a8170ce",
-  ],
-  [
-    "Washingtonia Robusta Palm_01",
-    "andre.arq.89",
-    "washingtonia-robusta-palm-01-e59d8c7f054248fbbf32cfe4851b8911",
-  ],
-  [
-    "Smartinius Scarecrow Complete Mesh",
-    "smartinius",
-    "smartinius-scarecrow-complete-mesh-451f6d6c41cb47e5aee8aae4ec082d64",
-  ],
-]
-  .map(
-    ([title, author, slug]) =>
-      `<a href="https://sketchfab.com/3d-models/${slug}" target="_blank" rel="noopener">${title}</a> by ${author}`,
-  )
-  .join(
-    "; ",
-  )} (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">licence</a>). CC0: Prajnaparamita, Minneapolis Institute of Art; 1987.14.2 Naga Finial, Cleveland Museum of Art.</p><p class="welcome-note">The motion capture data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.</p>`;
+const modelCredits = () =>
+  `<p class="welcome-note">${t("credits.scans")} ${[
+    ["Monk", "Obi.Moz", "monk-c0348e63db6647e991d63f8aeb1e6cc5"],
+    ["Buddha", "Francesco Coldesina", "buddha-22d11b87097644f3a9bb6f6a8015176f"],
+    [
+      "Burmese Buddha in National Museum Ireland",
+      "sofiarudi",
+      "burmese-buddha-in-national-museum-ireland-658fab5464e94f118947c2384121104a",
+    ],
+    ["Thai Monk", "manusainz", "thai-monk-59840b1ce83e40c291ffb6d5d730be74"],
+    ["Pocong (Scary)", "fdhlan21", "pocong-scary-d67d45b786cb4b69b345aef43ea4f59b"],
+    [
+      "Kuntilanak Merah (Scary)",
+      "fdhlan21",
+      "kuntilanak-merah-scary-f403d41cda214c06ab6044d780463b7e",
+    ],
+    ["Tree GN", "TechArtBGN", "tree-gn-40da979cb23f492583ec89c4196cff4e"],
+    [
+      "Chinese Banyan (Ficus Microcarpa)",
+      "Valery.Li",
+      "chinese-banyan-ficus-microcarpa-2a0dbcdf8f5d48f5ad79987c7a8170ce",
+    ],
+    [
+      "Washingtonia Robusta Palm_01",
+      "andre.arq.89",
+      "washingtonia-robusta-palm-01-e59d8c7f054248fbbf32cfe4851b8911",
+    ],
+    [
+      "Smartinius Scarecrow Complete Mesh",
+      "smartinius",
+      "smartinius-scarecrow-complete-mesh-451f6d6c41cb47e5aee8aae4ec082d64",
+    ],
+  ]
+    .map(([title, author, slug]) =>
+      t("credits.scanBy", {
+        title: `<a href="https://sketchfab.com/3d-models/${slug}" target="_blank" rel="noopener">${title}</a>`,
+        author,
+      }),
+    )
+    .join(
+      "; ",
+    )} (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">${t("credits.licence")}</a>). ${t("credits.cc0")}</p><p class="welcome-note">${t("credits.mocap")}</p>`;
+
+/** The keys How to play lists, and what each does. */
+const HOW_TO_PLAY: [string, StringKey][] = [
+  ["W A S D", "control.move"],
+  [t("key.mouse"), "control.look"],
+  ["E", "control.use"],
+  ["Shift", "control.hurry"],
+  ["C / Ctrl", "control.crouchHold"],
+  ["F", "control.lamp"],
+  ["X", "control.shutter"],
+  ["Space", "control.breath"],
+  ["G", "control.throw"],
+  ["R", "control.refill"],
+  ["Q", "control.notebook"],
+  ["Tab", "control.satchel"],
+];
+
+/** English or ខ្មែរ, each named in its own language; only where Khmer may be chosen. */
+function languageSetting(): string {
+  if (!KHMER_AVAILABLE) return "";
+  const options = (Object.keys(LANGUAGE_NAMES) as Language[])
+    .map(
+      (code) =>
+        `<option value="${code}" lang="${code}"${code === language ? " selected" : ""}>${LANGUAGE_NAMES[code]}</option>`,
+    )
+    .join("");
+  return `<label class="welcome-setting" for="welcome-language">${t("settings.language")}
+              <select id="welcome-language" name="language" class="welcome-select">${options}</select></label>
+            <p class="welcome-note">${t("settings.language.note")}</p>`;
+}
 
 /** On-screen touch controls: "auto" shows them on phones and tablets. */
 export type TouchChoice = "auto" | "on" | "off";
@@ -63,6 +107,8 @@ export interface WelcomeSettings {
   sensitivity: number;
   invertY: boolean;
   touchControls: TouchChoice;
+  /** The player's choice; none yet follows the browser (see chooseLanguage). */
+  language: Language | null;
 }
 
 const defaults: WelcomeSettings = {
@@ -70,8 +116,9 @@ const defaults: WelcomeSettings = {
   sensitivity: 0.0022,
   invertY: false,
   touchControls: "auto",
+  language: null,
 };
-const settingsKey = "boon-sop.welcome-settings";
+const settingsKey = WELCOME_SETTINGS_KEY;
 
 export function writeWelcomeSettings(settings: WelcomeSettings): void {
   try {
@@ -105,6 +152,8 @@ export function readWelcomeSettings(): WelcomeSettings {
         saved?.touchControls === "on" || saved?.touchControls === "off"
           ? saved.touchControls
           : defaults.touchControls,
+      language:
+        saved?.language === "en" || saved?.language === "km" ? saved.language : defaults.language,
     };
   } catch {
     return { ...defaults };
@@ -127,7 +176,7 @@ export async function showWelcomeScreen(
   void detecting?.then((profile) => (device = profile)).catch(() => undefined);
   root.hidden = false;
   root.innerHTML = `
-    <main class="welcome" aria-label="The Ghost Debt main menu">
+    <main class="welcome" aria-label="${t("welcome.label")}">
       <div class="welcome-stage" aria-hidden="true">
         <svg class="welcome-filters" width="0" height="0">
           <filter id="welcome-red"><feColorMatrix values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/></filter>
@@ -147,28 +196,28 @@ export async function showWelcomeScreen(
         <div class="welcome-band"></div>
       </div>
       <div class="welcome-osd" aria-hidden="true">
-        <p>PLAY <span>▶</span></p>
+        <p>${t("osd.play")} <span>▶</span></p>
         <p class="welcome-counter">SP 0:00:00</p>
       </div>
       <section class="welcome-content">
         <header class="welcome-brand">
-          <h1><img class="welcome-logo" src="${ui}welcome-title.webp" alt="The Ghost Debt" width="1100" height="1039"></h1>
-          <p class="welcome-chapter">Episode I <span aria-hidden="true">·</span> The House of Mourning</p>
+          <h1>${logoImg("welcome-logo")}</h1>
+          <p class="welcome-chapter">${t("episode.1")}</p>
         </header>
-        <nav class="welcome-menu" aria-label="Main menu">
-          <button type="button" data-action="continue" aria-describedby="welcome-status" disabled><span>Continue</span></button>
-          <button type="button" data-action="new"><span>New game</span></button>
-          <button type="button" data-action="settings"><span>Settings</span></button>
-          <button type="button" data-action="controls"><span>How to play</span></button>
-          <button type="button" data-action="credits"><span>Credits</span></button>
+        <nav class="welcome-menu" aria-label="${t("welcome.menu")}">
+          <button type="button" data-action="continue" aria-describedby="welcome-status" disabled><span>${t("welcome.continue")}</span></button>
+          <button type="button" data-action="new"><span>${t("welcome.new")}</span></button>
+          <button type="button" data-action="settings"><span>${t("welcome.settings")}</span></button>
+          <button type="button" data-action="controls"><span>${t("welcome.howToPlay")}</span></button>
+          <button type="button" data-action="credits"><span>${t("welcome.credits")}</span></button>
         </nav>
-        <p id="welcome-status" class="welcome-status" role="status">Checking for a saved game…</p>
+        <p id="welcome-status" class="welcome-status" role="status">${t("welcome.status.checking")}</p>
       </section>
       <footer class="welcome-footer">
-        <p class="welcome-listening">The Ghost Debt <span aria-hidden="true">·</span> Headphones recommended</p>
+        <p class="welcome-listening">${t("brand.name")} <span aria-hidden="true">·</span> ${t("start.note")}</p>
         <div class="welcome-footer-actions">
-          <button type="button" data-action="ambience" aria-pressed="false">Enable sound</button>
-          <button type="button" data-action="fullscreen">Fullscreen</button>
+          <button type="button" data-action="ambience" aria-pressed="false">${t("welcome.sound.enable")}</button>
+          <button type="button" data-action="fullscreen">${t("welcome.fullscreen")}</button>
         </div>
       </footer>
       <dialog class="welcome-dialog" aria-labelledby="welcome-dialog-title"></dialog>
@@ -181,7 +230,7 @@ export async function showWelcomeScreen(
   const soundButton = root.querySelector<HTMLButtonElement>('[data-action="ambience"]')!;
   const updateSoundButton = () => {
     const active = settings.sound && ambience.started;
-    soundButton.textContent = active ? "Sound on · Mute" : "Enable sound";
+    soundButton.textContent = t(active ? "welcome.sound.on" : "welcome.sound.enable");
     soundButton.setAttribute("aria-pressed", String(active));
   };
   const unlockAmbience = () => {
@@ -192,17 +241,18 @@ export async function showWelcomeScreen(
     const result = await saves.load("autosave");
     hasSave = result.save !== null;
     if (result.save?.episode === 3)
-      root.querySelector<HTMLElement>(".welcome-chapter")!.textContent =
-        "Episode III · The Drowned Village";
+      root.querySelector<HTMLElement>(".welcome-chapter")!.textContent = t("episode.3");
     else if (result.save?.episode === 2)
-      root.querySelector<HTMLElement>(".welcome-chapter")!.textContent =
-        "Episode II · The Whispering Pagoda";
+      root.querySelector<HTMLElement>(".welcome-chapter")!.textContent = t("episode.2");
     resume.disabled = !hasSave;
     status.textContent = result.problem
-      ? "Your saved game could not be read. You can begin a new game."
+      ? t("welcome.status.unreadable")
       : hasSave
-        ? `Continue: ${checkpointName(result.save!)} · ${result.save!.clock}`
-        : "No saved game. Begin a new story.";
+        ? t("welcome.status.continue", {
+            place: checkpointName(result.save!),
+            clock: result.save!.clock,
+          })
+        : t("welcome.status.none");
     if (!hasSave) {
       startBackgroundPrefetch(nextPrefetchGroups("welcome-new"));
     } else if (result.save?.episode === 3) {
@@ -217,7 +267,7 @@ export async function showWelcomeScreen(
       startBackgroundPrefetch(nextPrefetchGroups("welcome-ep1"));
     }
   } catch {
-    status.textContent = "Browser saves are unavailable. Progress may not be saved.";
+    status.textContent = t("welcome.status.noStorage");
     startBackgroundPrefetch(nextPrefetchGroups("welcome-new"));
   }
   root.querySelector<HTMLElement>(".welcome")!.dataset.resume = String(hasSave);
@@ -294,14 +344,14 @@ export async function showWelcomeScreen(
       if (continuing) url.searchParams.set("continue", "");
       history.replaceState(null, "", url);
       menu.hidden = true;
-      status.textContent = continuing ? "Returning to your saved place…" : "Entering the darkness…";
+      status.textContent = t(continuing ? "welcome.status.returning" : "welcome.status.entering");
       root.querySelector(".welcome")?.classList.add("welcome-loading");
       root.querySelector<HTMLButtonElement>('[data-action="fullscreen"]')!.disabled = true;
       resolve({ ...settings });
     };
     const open = (title: string, body: string, confirmation = false) => {
-      dialog.innerHTML = `<div class="welcome-dialog-content" tabindex="0"><h2 id="welcome-dialog-title">${title}</h2>${body}</div><form method="dialog" class="welcome-dialog-actions"><button class="ui-button welcome-back" autofocus>Back · Esc</button>${confirmation ? '<button type="button" class="ui-button ui-button-primary" data-action="confirm-new">Begin new game</button>' : ""}</form>`;
-      setControlText(dialog.querySelector(".welcome-back")!, "Back · Esc");
+      dialog.innerHTML = `<div class="welcome-dialog-content" tabindex="0"><h2 id="welcome-dialog-title">${title}</h2>${body}</div><form method="dialog" class="welcome-dialog-actions"><button class="ui-button welcome-back" autofocus></button>${confirmation ? `<button type="button" class="ui-button ui-button-primary" data-action="confirm-new">${t("welcome.beginAgain.confirm")}</button>` : ""}</form>`;
+      setControlText(dialog.querySelector(".welcome-back")!, t("ui.back"));
       for (const control of dialog.querySelectorAll<HTMLElement>(".welcome-controls dt")) {
         setControlText(control, control.textContent ?? "");
       }
@@ -321,30 +371,25 @@ export async function showWelcomeScreen(
             break;
           case "new":
             if (!hasSave) start(false);
-            else
-              open(
-                "Begin again?",
-                `<p>Starting a new game will replace your autosave when you reach a checkpoint.</p>`,
-                true,
-              );
+            else open(t("welcome.beginAgain"), `<p>${t("welcome.beginAgain.body")}</p>`, true);
             break;
           case "confirm-new":
             start(false);
             break;
           case "settings":
             open(
-              "Settings",
-              `
-            <label class="welcome-setting">Sound <input name="sound" type="checkbox" ${settings.sound ? "checked" : ""}></label>
-            <p class="welcome-note">Controls the title music and the game’s sound. Headphones recommended.</p>
-            <label class="welcome-setting" for="welcome-sensitivity">Mouse sensitivity</label>
-            <input id="welcome-sensitivity" name="sensitivity" aria-label="Mouse sensitivity" type="range" min="0.0005" max="0.005" step="0.0001" value="${settings.sensitivity}">
-            <label class="welcome-setting">Invert vertical look <input name="invertY" type="checkbox" ${settings.invertY ? "checked" : ""}></label>
-            <label class="welcome-setting" for="welcome-touch">Touch controls
+              t("welcome.settings"),
+              `${languageSetting()}
+            <label class="welcome-setting">${t("settings.sound")} <input name="sound" type="checkbox" ${settings.sound ? "checked" : ""}></label>
+            <p class="welcome-note">${t("settings.sound.note")}</p>
+            <label class="welcome-setting" for="welcome-sensitivity">${t("settings.sensitivity")}</label>
+            <input id="welcome-sensitivity" name="sensitivity" aria-label="${t("settings.sensitivity")}" type="range" min="0.0005" max="0.005" step="0.0001" value="${settings.sensitivity}">
+            <label class="welcome-setting">${t("pause.invertY")} <input name="invertY" type="checkbox" ${settings.invertY ? "checked" : ""}></label>
+            <label class="welcome-setting" for="welcome-touch">${t("settings.touch")}
               <select id="welcome-touch" name="touchControls" class="welcome-select">
-                <option value="auto"${settings.touchControls === "auto" ? " selected" : ""}>Auto (phones and tablets)</option>
-                <option value="on"${settings.touchControls === "on" ? " selected" : ""}>On</option>
-                <option value="off"${settings.touchControls === "off" ? " selected" : ""}>Off</option>
+                <option value="auto"${settings.touchControls === "auto" ? " selected" : ""}>${t("settings.touch.auto")}</option>
+                <option value="on"${settings.touchControls === "on" ? " selected" : ""}>${t("settings.on")}</option>
+                <option value="off"${settings.touchControls === "off" ? " selected" : ""}>${t("settings.off")}</option>
               </select></label>`,
             );
             {
@@ -361,14 +406,14 @@ export async function showWelcomeScreen(
             break;
           case "controls":
             open(
-              "How to play",
-              `<p>Return to the house. Listen closely. Keep your lamp near.</p><dl class="welcome-controls"><dt>W A S D</dt><dd>Move</dd><dt>Mouse</dt><dd>Look</dd><dt>E</dt><dd>Interact / save at a spirit house or writing desk</dd><dt>Shift</dt><dd>Hurry</dd><dt>C / Ctrl</dt><dd>Hold to crouch</dd><dt>F</dt><dd>Light or put out the lamp</dd><dt>X</dt><dd>Episode 2: slide lamp shutter</dd><dt>Space</dt><dd>Episode 2: hold breath (six seconds)</dd><dt>G</dt><dd>Episode 2: throw empty clay bowl</dd><dt>R</dt><dd>Episode 2: refill lamp</dd><dt>Q</dt><dd>Notebook: objective, map, clues and people</dd><dt>Tab</dt><dd>Satchel</dd></dl><p class="welcome-note">Progress saves at checkpoints. Being caught returns you to your last safe checkpoint. Click inside the game to capture your mouse. Escape pauses the game.</p><p class="welcome-note">On a phone or tablet: drag on the left of the screen to walk (push to the rim to hurry), drag anywhere else to look, and use the buttons in the corners. Each button shows the key it stands for. Keys, top left, opens every other key.</p>`,
+              t("welcome.howToPlay"),
+              `<p>${t("howto.intro")}</p><dl class="welcome-controls">${HOW_TO_PLAY.map(([key, what]) => `<dt>${key}</dt><dd>${t(what)}</dd>`).join("")}</dl><p class="welcome-note">${t("howto.saves")}</p><p class="welcome-note">${t("howto.touch")}</p>`,
             );
             break;
           case "credits":
             open(
-              "Credits",
-              `<img class="welcome-credits-logo" src="${ui}welcome-title.webp" alt="The Ghost Debt" width="1100" height="1039"><p>A game by Rithy Bondeth.</p><p class="welcome-note">Built with Babylon.js and Havok. Ubuntu font by Canonical; Preah Vihear by Danh Hong. Patrick Hand and Freehand are used in Sora’s sketchbook. Title and logo set in Big Shoulders Display (The Big Shoulders Project Authors) and Koulen (Danh Hong).</p><p class="welcome-note">Library assets from Poly Haven, character bases from the MakeHuman Community and sounds from Kenney (all CC0). Archive photographs by Léon Busy, 1921, Albert Kahn Museum (CC0).</p>${MODEL_CREDITS}<p class="welcome-note">Title scene rendered from Sora’s studio in Blender Cycles. Title music: “Creepy Music Box”.</p>`,
+              t("welcome.credits"),
+              `${logoImg("welcome-credits-logo")}<p>${t("credits.by")}</p><p class="welcome-note">${t("credits.built")}</p><p class="welcome-note">${t("credits.library")}</p>${modelCredits()}<p class="welcome-note">${t("credits.title")}</p>`,
             );
             break;
           case "fullscreen":
@@ -377,7 +422,7 @@ export async function showWelcomeScreen(
                 ? document.exitFullscreen()
                 : document.documentElement.requestFullscreen()
             ).catch(() => {
-              status.textContent = "Fullscreen is unavailable in this browser window.";
+              status.textContent = t("welcome.status.noFullscreen");
             });
             break;
           case "ambience":
@@ -429,6 +474,11 @@ export async function showWelcomeScreen(
         if (input.name === "invertY") settings.invertY = input.checked;
         if (input.name === "sensitivity") settings.sensitivity = Number(input.value);
         writeWelcomeSettings(settings);
+        if (input.name === "language" && input.value !== language) {
+          settings.language = input.value as Language;
+          writeWelcomeSettings(settings);
+          switchLanguage(settings.language);
+        }
       },
       listen,
     );
@@ -469,7 +519,7 @@ function enterFullscreenLandscape(): void {
 
 export function showBootError(root: HTMLElement): void {
   root.hidden = false;
-  root.innerHTML = `<main class="welcome welcome-error"><section role="alert"><h1>The house could not be reached.</h1><p>The game could not finish loading. Reload to try again.</p><button class="ui-button ui-button-primary" type="button">Return to title</button></section></main>`;
+  root.innerHTML = `<main class="welcome welcome-error"><section role="alert"><h1>${t("boot.title")}</h1><p>${t("boot.body")}</p><button class="ui-button ui-button-primary" type="button">${t("boot.button")}</button></section></main>`;
   const button = root.querySelector("button")!;
   button.addEventListener("click", () => {
     const url = new URL(location.href);

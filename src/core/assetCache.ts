@@ -4,6 +4,8 @@
  * network fetches when Cache Storage is unavailable or full.
  */
 
+import { t } from "@/data/strings";
+
 export const ASSET_CACHE_NAME = "the-ghost-debt-assets-v1";
 
 export type AssetGroupId = "shared" | "ep1-studio" | "ep1-taxi" | "ep1-village" | "ep2" | "ep3";
@@ -22,7 +24,7 @@ export interface AssetGroup {
 export const ASSET_GROUPS: readonly AssetGroup[] = [
   {
     id: "shared",
-    label: "Shared characters & gear",
+    label: t("pack.shared"),
     assets: [
       { path: "assets/shared/krasue/krasue-creature.glb", bytes: 13_600_000 },
       { path: "assets/shared/sora_hand.mesh", bytes: 6_500_000 },
@@ -30,7 +32,7 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
   },
   {
     id: "ep1-studio",
-    label: "Episode I · Studio",
+    label: t("pack.studio"),
     assets: [
       { path: "assets/ep1/ep1_area_studio.glb", bytes: 109_000_000 },
       { path: "assets/ep1/studio_lightmap.ktx2", bytes: 6_700_000 },
@@ -38,7 +40,7 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
   },
   {
     id: "ep1-taxi",
-    label: "Episode I · Night Drive",
+    label: t("pack.taxi"),
     assets: [
       { path: "assets/ep1/ep1_taxi_cabin.glb", bytes: 25_200_000 },
       { path: "assets/ep1/ep1_taxi_roadside.glb", bytes: 16_800_000 },
@@ -47,7 +49,7 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
   },
   {
     id: "ep1-village",
-    label: "Episode I · The House of Mourning",
+    label: t("episode.1"),
     assets: [
       { path: "assets/ep1/ep1_area_village.glb", bytes: 275_800_000 },
       { path: "assets/ep1/phra_phum.glb", bytes: 10_500_000 },
@@ -55,7 +57,7 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
   },
   {
     id: "ep2",
-    label: "Episode II · The Whispering Pagoda",
+    label: t("episode.2"),
     assets: [
       { path: "assets/ep2/ep2_area_pagoda.glb", bytes: 196_000_000 },
       { path: "assets/ep2/ep2_cinematics.glb", bytes: 34_600_000 },
@@ -65,7 +67,7 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
   },
   {
     id: "ep3",
-    label: "Episode III · The Drowned Village",
+    label: t("episode.3"),
     assets: [{ path: "assets/ep3/ep3_area_village.glb", bytes: 137_400_000 }],
   },
 ];

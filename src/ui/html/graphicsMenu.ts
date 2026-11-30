@@ -1,4 +1,5 @@
 import "./settings.css";
+import { t, type StringKey } from "@/data/strings";
 import type { DeviceProfile } from "@/render/DeviceProfile";
 import {
   autoFrameRate,
@@ -11,7 +12,7 @@ import {
   type GraphicsSettings,
   type PresetChoice,
 } from "@/render/graphicsSettings";
-import { QUALITY_ORDER, QUALITY_PRESETS, type QualityName } from "@/render/qualityPresets";
+import { QUALITY_ORDER, type QualityName } from "@/render/qualityPresets";
 
 type Device = Pick<DeviceProfile, "quality" | "formFactor">;
 
@@ -32,24 +33,7 @@ export interface GraphicsMenu {
   setDevice(device: Device): void;
 }
 
-const NAMES: Record<string, string> = {
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-  ultra: "Ultra",
-};
-
-const EFFECT_LABELS: Record<EffectKey, { label: string; note: string }> = {
-  ssao: { label: "Ambient occlusion", note: "Soft contact shadows in corners and under objects." },
-  volumetricFog: {
-    label: "Volumetric fog",
-    note: "The mist glows around the lamp and flames. Off: plain distance fog, much cheaper.",
-  },
-  taa: {
-    label: "Temporal anti-aliasing",
-    note: "Smooth, stable edges while still. Off: FXAA, sharper and cheaper.",
-  },
-};
+const name = (quality: QualityName) => t(`gfx.quality.${quality}`);
 
 /** Fallback while the device is unknown: what "Auto" would mean on a laptop. */
 const UNKNOWN_DEVICE: Device = { quality: "low", formFactor: "desktop" };
@@ -73,51 +57,51 @@ export function mountGraphicsMenu(
   const render = () => {
     const known = device ?? UNKNOWN_DEVICE;
     const resolved = resolveGraphics(settings, known).preset;
-    const autoName = device ? NAMES[known.quality] : "detecting…";
+    const autoName = device ? name(known.quality) : t("gfx.detecting");
     const autoFps = autoFrameRate(known.formFactor);
     const chosen = settings.preset === "auto" ? known.quality : settings.preset;
     const reload = options.loaded && needsReload(options.loaded, settings);
 
     section.innerHTML = `
-      <h3 id="settings-graphics-title" class="settings-heading">Graphics</h3>
+      <h3 id="settings-graphics-title" class="settings-heading">${t("gfx.title")}</h3>
       <div class="settings-row">
-        <label for="gfx-preset">Quality</label>
+        <label for="gfx-preset">${t("gfx.quality")}</label>
         <select id="gfx-preset" name="gfx-preset">
-          ${option("auto", `Auto (${autoName})`, settings.preset)}
-          ${QUALITY_ORDER.map((name) => option(name, NAMES[name], settings.preset)).join("")}
+          ${option("auto", t("gfx.auto", { quality: autoName }), settings.preset)}
+          ${QUALITY_ORDER.map((quality) => option(quality, name(quality), settings.preset)).join("")}
         </select>
       </div>
       <p class="settings-note">${escapeHtml(qualityNote(settings.preset, known, chosen))}</p>
       <div class="settings-row">
-        <label for="gfx-scale">Resolution</label>
+        <label for="gfx-scale">${t("gfx.resolution")}</label>
         <select id="gfx-scale" name="gfx-scale">
           ${RENDER_SCALES.map((scale) =>
             option(String(scale), `${Math.round(scale * 100)}%`, String(settings.renderScale)),
           ).join("")}
         </select>
       </div>
-      <p class="settings-note">Share of up to ${resolved.maxRenderHeight}p rendered, then scaled to the screen. Lower is faster and softer.</p>
-      ${checkbox("gfx-dynamic", "Dynamic resolution", settings.dynamicResolution)}
-      <p class="settings-note">Lowers the resolution for a moment instead of dropping frames.</p>
+      <p class="settings-note">${t("gfx.resolution.note", { height: resolved.maxRenderHeight })}</p>
+      ${checkbox("gfx-dynamic", t("gfx.dynamic"), settings.dynamicResolution)}
+      <p class="settings-note">${t("gfx.dynamic.note")}</p>
       <div class="settings-row">
-        <label for="gfx-fps">Frame rate</label>
+        <label for="gfx-fps">${t("gfx.fps")}</label>
         <select id="gfx-fps" name="gfx-fps">
-          ${option("auto", `Auto (${autoFps} fps)`, settings.frameCap)}
-          ${option("30", "30 fps · steady, cooler, longer battery", settings.frameCap)}
-          ${option("60", "60 fps", settings.frameCap)}
-          ${option("max", "Unlimited (display refresh)", settings.frameCap)}
+          ${option("auto", t("gfx.fps.auto", { fps: autoFps }), settings.frameCap)}
+          ${option("30", t("gfx.fps.30"), settings.frameCap)}
+          ${option("60", t("gfx.fps.60"), settings.frameCap)}
+          ${option("max", t("gfx.fps.max"), settings.frameCap)}
         </select>
       </div>
       ${EFFECT_KEYS.map(
         (key) =>
-          checkbox(`gfx-${key}`, EFFECT_LABELS[key].label, resolved[key]) +
-          `<p class="settings-note">${EFFECT_LABELS[key].note}</p>`,
+          checkbox(`gfx-${key}`, t(`gfx.${key}`), resolved[key]) +
+          `<p class="settings-note">${t(`gfx.${key}.note` as StringKey)}</p>`,
       ).join("")}
-      <h3 class="settings-heading">Camera</h3>
-      ${checkbox("gfx-headBob", "Head bob while walking", settings.headBob)}
-      ${checkbox("gfx-cameraShake", "Camera shake (fear tremor, scare jolts)", settings.cameraShake)}
-      ${checkbox("gfx-showFps", "Show frame rate", settings.showFps)}
-      <p class="settings-reload" role="status" ${reload ? "" : "hidden"}>Quality and effect changes apply the next time the game loads, from your last checkpoint.</p>`;
+      <h3 class="settings-heading">${t("gfx.camera")}</h3>
+      ${checkbox("gfx-headBob", t("gfx.headBob"), settings.headBob)}
+      ${checkbox("gfx-cameraShake", t("gfx.cameraShake"), settings.cameraShake)}
+      ${checkbox("gfx-showFps", t("gfx.showFps"), settings.showFps)}
+      <p class="settings-reload" role="status" ${reload ? "" : "hidden"}>${t("gfx.reload")}</p>`;
   };
 
   const commit = (next: GraphicsSettings) => {
@@ -173,8 +157,8 @@ export function mountGraphicsMenu(
 /** What the chosen quality is for; on Auto on a phone or tablet, what Auto did. */
 function qualityNote(preset: PresetChoice, device: Device, chosen: QualityName): string {
   if (preset === "auto" && device.formFactor !== "desktop")
-    return `Tuned for this ${device.formFactor}: ${NAMES[chosen]}, a lower render height and dynamic resolution that can go further down as it warms up.`;
-  return QUALITY_PRESETS[chosen].target;
+    return t("gfx.tuned", { device: t(`gfx.device.${device.formFactor}`), quality: name(chosen) });
+  return t(`gfx.target.${chosen}`);
 }
 
 function option(value: string, label: string, current: string): string {

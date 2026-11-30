@@ -1,13 +1,14 @@
 import type { ResolutionProgress } from "@/episodes/ep1/resolution/ResolutionProgress";
 import "./resolution.css";
 import { setControlText } from "./controlText";
+import { LOGO, t } from "@/data/strings";
 /** Accessible paper overlays: translated slip, seal map, and Sora's closing spread. */
 export class ResolutionView {
   private static nextId = 0;
   readonly panel = document.createElement("section");
   private readonly content = document.createElement("div");
   private previousFocus: HTMLElement | null = null;
-  constructor(label = "Episode 1 resolution") {
+  constructor(label = t("resolution.label")) {
     this.panel.className = "resolution";
     this.panel.hidden = true;
     this.panel.setAttribute("aria-label", label);
@@ -53,7 +54,7 @@ export class ResolutionView {
       this.content.append(p);
     }
     const nav = document.createElement("nav");
-    nav.setAttribute("aria-label", "Story actions");
+    nav.setAttribute("aria-label", t("resolution.actions"));
     paper.append(this.content, nav);
     this.panel.append(paper);
     this.content.scrollTop = 0;
@@ -74,11 +75,9 @@ export class ResolutionView {
   }
   async slip(): Promise<void> {
     const action = this.show(
-      "The fourth name",
-      [
-        "Sok’s folded slip. Three names crossed out. A fourth scraped away until the paper is thin.",
-      ],
-      ["Unfold the map"],
+      t("resolution.slip.title"),
+      [t("resolution.slip.body")],
+      [t("resolution.slip.button")],
     );
     const names = document.createElement("div");
     names.className = "resolution-names";
@@ -95,52 +94,55 @@ export class ResolutionView {
   }
   async map(): Promise<void> {
     const action = this.show(
-      "The village pagoda",
-      [
-        "Blood seeps across the map. The first faint mark darkens: the village pagoda.",
-        "Sora fills the third circle. Four nights remain.",
-      ],
-      ["Close the map"],
+      t("resolution.map.title"),
+      [t("resolution.map.body1"), t("resolution.map.body2")],
+      [t("resolution.map.button")],
     );
     const map = document.createElement("div");
     map.className = "resolution-map";
-    map.innerHTML =
-      '<svg viewBox="0 0 400 160" role="img" aria-label="River map with the village pagoda marked in blood"><path d="M20 140 Q100 20 160 90 T380 20" fill="none" stroke="#697b79" stroke-width="12"/><path d="M95 55 L120 30 L145 55 M100 55 H140 V85 H100 Z" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="120" cy="65" r="32" fill="#842a27" opacity=".35"/><text x="165" y="60" fill="currentColor" font-size="18">Village pagoda</text><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="220" cy="125" r="7"/><circle cx="270" cy="100" r="7"/><circle cx="305" cy="65" r="7"/><circle cx="360" cy="85" r="7"/></g></svg>';
+    map.innerHTML = `<svg viewBox="0 0 400 160" role="img" aria-label="${t("resolution.map.label")}"><path d="M20 140 Q100 20 160 90 T380 20" fill="none" stroke="#697b79" stroke-width="12"/><path d="M95 55 L120 30 L145 55 M100 55 H140 V85 H100 Z" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="120" cy="65" r="32" fill="#842a27" opacity=".35"/><text x="165" y="60" fill="currentColor" font-size="18">${t("resolution.map.pagoda")}</text><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="220" cy="125" r="7"/><circle cx="270" cy="100" r="7"/><circle cx="305" cy="65" r="7"/><circle cx="360" cy="85" r="7"/></g></svg>`;
     const nights = document.createElement("p");
-    nights.setAttribute("aria-label", "Night 3 of 7");
+    nights.setAttribute("aria-label", t("resolution.map.nights"));
     nights.textContent = "● ● ● ○ ○ ○ ○";
     map.append(nights);
     this.content.append(map);
     await action;
   }
-  /** The end credits as the title screen: the logo (its badge carries the Khmer title) on tape. */
+  /** The end credits as the title screen: the logo in the player's language (its badge carries the other) on tape. */
   credits(paragraphs: string[], buttons: string[]): Promise<number> {
-    const title = "The Ghost Debt";
+    const title = t("brand.name");
     const action = this.show(title, paragraphs, buttons);
     this.panel.querySelector(".resolution-paper")!.classList.add("resolution-tape");
     const heading = this.content.querySelector("h1")!;
     heading.className = "resolution-logo";
     heading.setAttribute("aria-label", title);
     const logo = document.createElement("img");
-    logo.src = `${import.meta.env.BASE_URL}assets/ui/welcome-title.webp`;
+    logo.src = LOGO.src;
     logo.alt = "";
-    logo.width = 1100;
-    logo.height = 1039;
+    logo.width = LOGO.width;
+    logo.height = LOGO.height;
     heading.replaceChildren(logo);
     return action;
   }
   summary(progress: ResolutionProgress): Promise<number> {
     this.panel.classList.add("resolution-book");
     return this.show(
-      "The House of Mourning",
+      t("resolution.summary.title"),
       [
-        "Episode 1 · Sora’s sketchbook",
-        "First seal broken · Night 3 of 7",
-        `Lore found: ${progress.lore.length} / 5${progress.lore.length ? ` · ${progress.lore.join(", ")}` : ""}`,
-        `Respect: ${progress.flags.get("ep1.betel.firstTry", false) ? "●" : "○"} First offering · ${progress.flags.get("ep1.incense.neglected", false) ? "○" : "●"} Vigil kept`,
-        `Journal: ${progress.flags.get("ep1.journal.shared", false) ? "shown to Vuthy" : "kept from Vuthy"}`,
+        t("resolution.summary.book"),
+        t("resolution.summary.seal"),
+        `${t("resolution.summary.lore", { count: progress.lore.length })}${progress.lore.length ? ` · ${progress.lore.join(", ")}` : ""}`,
+        t("resolution.summary.respect", {
+          offering: progress.flags.get("ep1.betel.firstTry", false) ? "●" : "○",
+          vigil: progress.flags.get("ep1.incense.neglected", false) ? "○" : "●",
+        }),
+        t(
+          progress.flags.get("ep1.journal.shared", false)
+            ? "resolution.summary.shared"
+            : "resolution.summary.kept",
+        ),
       ],
-      ["View credits"],
+      [t("resolution.summary.button")],
     );
   }
   hide(): void {

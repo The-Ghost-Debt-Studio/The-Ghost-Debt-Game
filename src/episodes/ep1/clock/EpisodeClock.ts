@@ -1,5 +1,7 @@
 import "@/ui/html/clockCard.css";
 import type { Flags } from "@/core/Flags";
+import en from "@/data/strings/en.json";
+import { t, type StringKey } from "@/data/strings";
 
 /** The cursed stopped-clock motif shared by Studio (P05), Taxi, and the Hall Wall Clock. */
 export const CURSED_CLOCK_TIME = "20:12";
@@ -17,6 +19,17 @@ const LABELS: Record<string, string> = {
   "02:05": "Beneath the Stilts",
   "03:00": "Before Three",
   "05:30": "Dawn",
+};
+
+/** The labels stay English in the clock's state; the card and watch show them translated. */
+const LABEL_KEYS = new Map(
+  Object.entries(en)
+    .filter(([key]) => key.startsWith("clock.label."))
+    .map(([key, english]) => [english, key as StringKey]),
+);
+const shown = (label: string) => {
+  const key = LABEL_KEYS.get(label);
+  return key ? t(key) : label;
 };
 
 /**
@@ -146,7 +159,9 @@ export class EpisodeClockUi {
   glanceWatch(): void {
     const glitched = this.state.glitched;
     this.watchTime.textContent = this.state.displayTime;
-    this.watchSub.textContent = glitched ? "Stopped · 20:12" : `${this.state.label} · Until Dawn`;
+    this.watchSub.textContent = glitched
+      ? t("clock.watch.stopped")
+      : t("clock.watch.untilDawn", { label: shown(this.state.label) });
     this.watch.classList.toggle("glitched", glitched);
     this.watch.classList.add("shown");
     this.onWatchClick?.();
@@ -165,7 +180,7 @@ export class EpisodeClockUi {
 
   private showCard(time: string, label: string, glitched: boolean): void {
     this.cardTime.textContent = time;
-    this.cardLabel.textContent = label;
+    this.cardLabel.textContent = shown(label);
     this.card.classList.toggle("glitched", glitched);
     this.card.classList.add("shown");
     clearTimeout(this.cardTimer);

@@ -1,7 +1,7 @@
 import "./story.css";
 import { setControlText } from "./controlText";
 import "./entry.css";
-import { t, type StringKey } from "@/data/strings";
+import { LOGO, t, type StringKey } from "@/data/strings";
 import { EntryAmbience } from "@/audio/EntryAmbience";
 import { readWelcomeSettings } from "./welcomeScreen";
 
@@ -317,15 +317,14 @@ export class ScreenFade {
     const atmosphere = document.createElement("div");
     atmosphere.className = "entry-atmosphere";
     atmosphere.setAttribute("aria-hidden", "true");
-    atmosphere.innerHTML =
-      '<div class="entry-room"></div><div class="ui-tape"></div><p class="ui-osd">PLAY <span>▶</span></p>';
+    atmosphere.innerHTML = `<div class="entry-room"></div><div class="ui-tape"></div><p class="ui-osd">${t("osd.play")} <span>▶</span></p>`;
     this.node.prepend(atmosphere);
     const label = document.createElement("img");
     label.className = "entry-logo";
-    label.src = `${import.meta.env.BASE_URL}assets/ui/welcome-title.webp`;
-    label.alt = "The Ghost Debt";
-    label.width = 1100;
-    label.height = 1039;
+    label.src = LOGO.src;
+    label.alt = LOGO.alt;
+    label.width = LOGO.width;
+    label.height = LOGO.height;
     const title = document.createElement("h1");
     title.id = "entry-title";
     title.textContent = t("start.listen");
