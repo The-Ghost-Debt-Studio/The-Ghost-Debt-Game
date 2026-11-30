@@ -1,8 +1,7 @@
 import type { Game } from "@/core/Game";
+import { loadCachedGlb } from "@/core/areaLoader";
 import type { Scene } from "@babylonjs/core/scene";
-import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
-import { registerBuiltInLoaders } from "@babylonjs/loaders/dynamic";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
@@ -1225,12 +1224,11 @@ export class TaxiVisuals {
     }
   }
   static async load(game: Game): Promise<TaxiVisuals> {
-    registerBuiltInLoaders();
     const scene = game.scene,
       base = `${import.meta.env.BASE_URL}assets/ep1/`;
     const [cabin, roadside, spiritAsset] = await Promise.all([
-      LoadAssetContainerAsync(`${base}ep1_taxi_cabin.glb`, scene),
-      LoadAssetContainerAsync(`${base}ep1_taxi_roadside.glb`, scene),
+      loadCachedGlb(`${base}ep1_taxi_cabin.glb`, scene, "ep1_taxi_cabin"),
+      loadCachedGlb(`${base}ep1_taxi_roadside.glb`, scene, "ep1_taxi_roadside"),
       Preay.load(scene),
     ]);
     cabin.addAllToScene();

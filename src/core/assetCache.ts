@@ -1,0 +1,530 @@
+/**
+ * Persistent browser Cache Storage + streaming progress + background prefetching
+ * for large game assets (.glb, .ktx2, .mesh). Falls back cleanly to direct
+ * network fetches when Cache Storage is unavailable or full.
+ */
+
+export const ASSET_CACHE_NAME = "the-ghost-debt-assets-v1";
+
+export type AssetGroupId = "shared" | "ep1-studio" | "ep1-taxi" | "ep1-village" | "ep2" | "ep3";
+
+export interface AssetEntry {
+  readonly path: string;
+  readonly bytes: number;
+}
+
+export interface AssetGroup {
+  readonly id: AssetGroupId;
+  readonly label: string;
+  readonly assets: readonly AssetEntry[];
+}
+
+export const ASSET_GROUPS: readonly AssetGroup[] = [
+  {
+    id: "shared",
+    label: "Shared characters & gear",
+    assets: [
+      { path: "assets/shared/krasue/krasue-creature.glb", bytes: 13_600_000 },
+      { path: "assets/shared/sora_hand.mesh", bytes: 6_500_000 },
+    ],
+  },
+  {
+    id: "ep1-studio",
+    label: "Episode I · Studio",
+    assets: [
+      { path: "assets/ep1/ep1_area_studio.glb", bytes: 109_000_000 },
+      { path: "assets/ep1/studio_lightmap.ktx2", bytes: 6_700_000 },
+    ],
+  },
+  {
+    id: "ep1-taxi",
+    label: "Episode I · Night Drive",
+    assets: [
+      { path: "assets/ep1/ep1_taxi_cabin.glb", bytes: 25_200_000 },
+      { path: "assets/ep1/ep1_taxi_roadside.glb", bytes: 16_800_000 },
+      { path: "assets/ep1/neakta_roadside.glb", bytes: 6_500_000 },
+    ],
+  },
+  {
+    id: "ep1-village",
+    label: "Episode I · The House of Mourning",
+    assets: [
+      { path: "assets/ep1/ep1_area_village.glb", bytes: 275_800_000 },
+      { path: "assets/ep1/phra_phum.glb", bytes: 10_500_000 },
+    ],
+  },
+  {
+    id: "ep2",
+    label: "Episode II · The Whispering Pagoda",
+    assets: [
+      { path: "assets/ep2/ep2_area_pagoda.glb", bytes: 196_000_000 },
+      { path: "assets/ep2/ep2_cinematics.glb", bytes: 34_600_000 },
+      { path: "assets/ep2/ep2_kmaoch.glb", bytes: 7_200_000 },
+      { path: "assets/ep2/chea_hand.mesh", bytes: 6_500_000 },
+    ],
+  },
+  {
+    id: "ep3",
+    label: "Episode III · The Drowned Village",
+    assets: [{ path: "assets/ep3/ep3_area_village.glb", bytes: 137_400_000 }],
+  },
+];
+
+export type PrefetchStage =
+  | "welcome-new"
+  | "welcome-ep1"
+  | "welcome-ep2"
+  | "welcome-ep3"
+  | "ep1-studio"
+  | "ep1-taxi"
+  | "ep1-village"
+  | "ep2";
+
+export interface AssetProgress {
+  loaded: number;
+  total: number | null;
+  cached: boolean;
+}
+
+export interface FetchAssetOptions {
+  signal?: AbortSignal;
+  foreground?: boolean;
+  estimatedBytes?: number;
+}
+
+export interface CacheGroupSummary {
+  id: AssetGroupId;
+  label: string;
+  cachedCount: number;
+  totalCount: number;
+  cachedBytes: number;
+  totalBytes: number;
+}
+
+export interface CacheSummary {
+  supported: boolean;
+  groups: CacheGroupSummary[];
+  cachedCount: number;
+  totalCount: number;
+  cachedBytes: number;
+  totalBytes: number;
+}
+
+export interface DownloadAllProgress {
+  groupLabel: string;
+  loadedBytes: number;
+  totalBytes: number;
+  completedFiles: number;
+  totalFiles: number;
+}
+
+interface InflightEntry {
+  promise: Promise<Uint8Array<ArrayBuffer>>;
+  listeners: Set<(p: AssetProgress) => void>;
+  loaded: number;
+  total: number | null;
+  abortController: AbortController;
+  foreground: boolean;
+}
+
+const inflight = new Map<string, InflightEntry>();
+let backgroundController: AbortController | null = null;
+
+/** Normalizes a relative asset path against `base` (defaults to Vite's `BASE_URL`). */
+export function resolveAssetUrl(path: string, base = import.meta.env.BASE_URL): string {
+  const normalizedBase = base.endsWith("/") ? base : `${base}/`;
+  const normalizedPath = path.startsWith("/") ? path.slice(1) : path;
+  return `${normalizedBase}${normalizedPath}`;
+}
+
+/** Returns resolved asset URLs for a named chapter/pack group. */
+export function groupUrls(id: AssetGroupId, base = import.meta.env.BASE_URL): string[] {
+  const group = ASSET_GROUPS.find((g) => g.id === id);
+  return group ? group.assets.map((asset) => resolveAssetUrl(asset.path, base)) : [];
+}
+
+/** Maps a welcome state or active gameplay section to the next asset groups to prefetch. */
+export function nextPrefetchGroups(stage: PrefetchStage): AssetGroupId[] {
+  switch (stage) {
+    case "welcome-new":
+      return ["ep1-studio", "shared"];
+    case "welcome-ep1":
+      return ["ep1-village", "shared"];
+    case "welcome-ep2":
+      return ["ep2", "shared"];
+    case "welcome-ep3":
+      return ["ep3", "shared"];
+    case "ep1-studio":
+      return ["ep1-taxi"];
+    case "ep1-taxi":
+      return ["ep1-village"];
+    case "ep1-village":
+      return ["ep2"];
+    case "ep2":
+      return ["ep3"];
+  }
+}
+
+/** True when the browser exposes the Cache Storage API. */
+export function isAssetCacheSupported(): boolean {
+  return typeof globalThis.caches !== "undefined" && typeof globalThis.caches.open === "function";
+}
+
+/** Formats byte counts into readable megabytes (e.g. "131 MB", "6.4 MB"). */
+export function formatMegabytes(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 10) return `${Math.round(mb)} MB`;
+  if (mb >= 0.1) return `${mb.toFixed(1)} MB`;
+  return "0.1 MB";
+}
+
+function toArrayBufferBytes(buffer: ArrayBuffer): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(buffer);
+}
+
+function concatChunks(chunks: readonly Uint8Array[], totalLength: number): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(new ArrayBuffer(totalLength));
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
+async function openAssetCache(): Promise<Cache | null> {
+  if (!isAssetCacheSupported()) return null;
+  try {
+    return await globalThis.caches.open(ASSET_CACHE_NAME);
+  } catch {
+    return null;
+  }
+}
+
+async function matchCachedBytes(url: string): Promise<Uint8Array<ArrayBuffer> | null> {
+  const cache = await openAssetCache();
+  if (!cache) return null;
+  try {
+    const match = await cache.match(url);
+    if (!match || !match.ok) return null;
+    const buffer = await match.arrayBuffer();
+    return toArrayBufferBytes(buffer);
+  } catch {
+    return null;
+  }
+}
+
+async function storeCachedBytes(
+  url: string,
+  bytes: Uint8Array<ArrayBuffer>,
+  contentType: string,
+): Promise<void> {
+  const cache = await openAssetCache();
+  if (!cache) return;
+  try {
+    await cache.put(
+      url,
+      new Response(bytes, {
+        status: 200,
+        headers: {
+          "Content-Type": contentType || "application/octet-stream",
+          "Content-Length": String(bytes.byteLength),
+        },
+      }),
+    );
+  } catch {
+    /* Ignore quota exceeded, opaque/private-mode restrictions. */
+  }
+}
+
+function emitProgress(entry: InflightEntry): void {
+  const snapshot: AssetProgress = {
+    loaded: entry.loaded,
+    total: entry.total,
+    cached: false,
+  };
+  for (const listener of entry.listeners) listener(snapshot);
+}
+
+async function readStreamWithProgress(
+  response: Response,
+  entry: InflightEntry,
+): Promise<Uint8Array<ArrayBuffer>> {
+  if (!response.body || typeof response.body.getReader !== "function") {
+    const buffer = await response.arrayBuffer();
+    const bytes = toArrayBufferBytes(buffer);
+    entry.loaded = bytes.byteLength;
+    if (entry.total === null) entry.total = bytes.byteLength;
+    emitProgress(entry);
+    return bytes;
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let loaded = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && value.byteLength > 0) {
+        chunks.push(value);
+        loaded += value.byteLength;
+        entry.loaded = loaded;
+        emitProgress(entry);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return concatChunks(chunks, loaded);
+}
+
+/**
+ * Fetches an asset via Cache Storage when available, streaming network bytes
+ * with progress updates on a cache miss and deduplicating concurrent requests.
+ */
+export async function fetchCachedAsset(
+  url: string,
+  onProgress?: (progress: AssetProgress) => void,
+  options: FetchAssetOptions = {},
+): Promise<Uint8Array<ArrayBuffer>> {
+  const cached = await matchCachedBytes(url);
+  if (cached) {
+    onProgress?.({ loaded: cached.byteLength, total: cached.byteLength, cached: true });
+    return cached;
+  }
+
+  const existing = inflight.get(url);
+  if (existing) {
+    if (options.foreground) existing.foreground = true;
+    if (onProgress) {
+      existing.listeners.add(onProgress);
+      onProgress({ loaded: existing.loaded, total: existing.total, cached: false });
+    }
+    try {
+      return await existing.promise;
+    } finally {
+      if (onProgress) existing.listeners.delete(onProgress);
+    }
+  }
+
+  const abortController = new AbortController();
+  const forwardAbort = () => abortController.abort(options.signal?.reason);
+  if (options.signal) {
+    if (options.signal.aborted) abortController.abort(options.signal.reason);
+    else options.signal.addEventListener("abort", forwardAbort, { once: true });
+  }
+
+  const entry: InflightEntry = {
+    promise: Promise.resolve(new Uint8Array(new ArrayBuffer(0))),
+    listeners: new Set(onProgress ? [onProgress] : []),
+    loaded: 0,
+    total: options.estimatedBytes ?? null,
+    abortController,
+    foreground: options.foreground ?? false,
+  };
+
+  entry.promise = (async () => {
+    const response = await fetch(url, { signal: abortController.signal });
+    if (!response.ok) {
+      throw new Error(`Failed to fetch ${url} (${response.status} ${response.statusText})`);
+    }
+    const contentLengthHeader = response.headers.get("Content-Length");
+    const parsedLength = contentLengthHeader ? Number(contentLengthHeader) : NaN;
+    if (Number.isFinite(parsedLength) && parsedLength > 0) {
+      entry.total = parsedLength;
+    }
+    emitProgress(entry);
+    const bytes = await readStreamWithProgress(response, entry);
+    const contentType = response.headers.get("Content-Type") ?? "application/octet-stream";
+    await storeCachedBytes(url, bytes, contentType);
+    return bytes;
+  })();
+
+  inflight.set(url, entry);
+  try {
+    return await entry.promise;
+  } finally {
+    inflight.delete(url);
+    options.signal?.removeEventListener("abort", forwardAbort);
+    entry.listeners.clear();
+  }
+}
+
+/**
+ * Cancels any passive background prefetch loop and aborts background-only
+ * in-flight requests without interrupting active foreground loads.
+ */
+export function cancelBackgroundPrefetch(): void {
+  if (backgroundController) {
+    backgroundController.abort();
+    backgroundController = null;
+  }
+  for (const entry of inflight.values()) {
+    if (!entry.foreground) {
+      entry.abortController.abort();
+    }
+  }
+}
+
+/**
+ * Sequentially prefetches asset groups in the background so upcoming scenes
+ * open from local Cache Storage instead of waiting on the network.
+ */
+export function startBackgroundPrefetch(
+  groups: readonly AssetGroupId[],
+  base = import.meta.env.BASE_URL,
+): void {
+  if (!isAssetCacheSupported() || groups.length === 0) return;
+  cancelBackgroundPrefetch();
+  const controller = new AbortController();
+  backgroundController = controller;
+
+  const entries: AssetEntry[] = [];
+  for (const id of groups) {
+    const group = ASSET_GROUPS.find((g) => g.id === id);
+    if (group) entries.push(...group.assets);
+  }
+
+  void (async () => {
+    for (const asset of entries) {
+      if (controller.signal.aborted) return;
+      const url = resolveAssetUrl(asset.path, base);
+      try {
+        await fetchCachedAsset(url, undefined, {
+          signal: controller.signal,
+          foreground: false,
+          estimatedBytes: asset.bytes,
+        });
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+    }
+  })().finally(() => {
+    if (backgroundController === controller) {
+      backgroundController = null;
+    }
+  });
+}
+
+/** Inspects Cache Storage to report how many chapter packs/bytes are currently cached. */
+export async function getCacheSummary(base = import.meta.env.BASE_URL): Promise<CacheSummary> {
+  const supported = isAssetCacheSupported();
+  const cache = await openAssetCache();
+
+  const groups: CacheGroupSummary[] = [];
+  let cachedCount = 0;
+  let totalCount = 0;
+  let cachedBytes = 0;
+  let totalBytes = 0;
+
+  for (const group of ASSET_GROUPS) {
+    let groupCachedCount = 0;
+    let groupCachedBytes = 0;
+    let groupTotalBytes = 0;
+
+    for (const asset of group.assets) {
+      groupTotalBytes += asset.bytes;
+      if (cache) {
+        try {
+          const hit = await cache.match(resolveAssetUrl(asset.path, base));
+          if (hit) {
+            groupCachedCount += 1;
+            const len = Number(hit.headers.get("Content-Length"));
+            groupCachedBytes += Number.isFinite(len) && len > 0 ? len : asset.bytes;
+          }
+        } catch {
+          /* Treat unreadable entry as uncached. */
+        }
+      }
+    }
+
+    groups.push({
+      id: group.id,
+      label: group.label,
+      cachedCount: groupCachedCount,
+      totalCount: group.assets.length,
+      cachedBytes: groupCachedBytes,
+      totalBytes: groupTotalBytes,
+    });
+
+    cachedCount += groupCachedCount;
+    totalCount += group.assets.length;
+    cachedBytes += groupCachedBytes;
+    totalBytes += groupTotalBytes;
+  }
+
+  return {
+    supported,
+    groups,
+    cachedCount,
+    totalCount,
+    cachedBytes,
+    totalBytes,
+  };
+}
+
+/**
+ * Downloads all uncached chapter packs sequentially for offline/instant play,
+ * reporting aggregate byte progress across the entire manifest.
+ */
+export async function downloadAllChapters(
+  onProgress?: (state: DownloadAllProgress) => void,
+  signal?: AbortSignal,
+  base = import.meta.env.BASE_URL,
+): Promise<void> {
+  cancelBackgroundPrefetch();
+  const items = ASSET_GROUPS.flatMap((group) =>
+    group.assets.map((asset) => ({ groupLabel: group.label, asset })),
+  );
+  const totalBytes = items.reduce((sum, item) => sum + item.asset.bytes, 0);
+  const totalFiles = items.length;
+  let completedBytes = 0;
+  let completedFiles = 0;
+
+  for (const { groupLabel, asset } of items) {
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const url = resolveAssetUrl(asset.path, base);
+    let currentAssetTotal = asset.bytes;
+
+    const bytes = await fetchCachedAsset(
+      url,
+      (progress) => {
+        if (progress.total !== null) currentAssetTotal = progress.total;
+        onProgress?.({
+          groupLabel,
+          loadedBytes: Math.min(totalBytes, completedBytes + progress.loaded),
+          totalBytes,
+          completedFiles,
+          totalFiles,
+        });
+      },
+      {
+        signal,
+        foreground: true,
+        estimatedBytes: asset.bytes,
+      },
+    );
+
+    completedBytes += Math.max(bytes.byteLength, currentAssetTotal);
+    completedFiles += 1;
+    onProgress?.({
+      groupLabel,
+      loadedBytes: Math.min(totalBytes, completedBytes),
+      totalBytes,
+      completedFiles,
+      totalFiles,
+    });
+  }
+}
+
+/** Deletes all cached chapter assets from browser Cache Storage. */
+export async function clearAssetCache(): Promise<void> {
+  cancelBackgroundPrefetch();
+  if (!isAssetCacheSupported()) return;
+  try {
+    await globalThis.caches.delete(ASSET_CACHE_NAME);
+  } catch {
+    /* Ignore storage errors. */
+  }
+}
