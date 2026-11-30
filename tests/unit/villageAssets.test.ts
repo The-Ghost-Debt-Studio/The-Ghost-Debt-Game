@@ -62,6 +62,23 @@ describe.skipIf(isLfsPointer(path))("Episode 3 physical art", () => {
     expect(contact).toBeGreaterThanOrEqual(-0.005);
     expect(contact).toBeLessThan(0.012);
   });
+  it("rigs every locked door and the crowbar that opens them", () => {
+    const names = new Set(
+      document
+        .getRoot()
+        .listNodes()
+        .map((n) => n.getName()),
+    );
+    for (const id of ["consulting", "records", "sterile", "isolation"])
+      for (const part of [
+        `interact_door_${id}`,
+        `door_${id}_leaf`,
+        `door_${id}_swing`,
+        `col_door_${id}`,
+      ])
+        expect(names.has(part), part).toBe(true);
+    expect(names.has("interact_crowbar")).toBe(true);
+  });
   it("supports every story document in height and across its footprint", () => {
     const nodes = document.getRoot().listNodes();
     const supports = nodes.filter((n) => n.getExtras().ep3_supports_document);

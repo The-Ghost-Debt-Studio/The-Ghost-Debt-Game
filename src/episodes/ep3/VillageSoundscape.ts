@@ -5,6 +5,15 @@ import { seededRandom, brown, normalise, boardCreak, wetStep, rattlingBreath } f
 import { villageRain, dawnBirds, branchSnap } from "@/audio/sounds/nightSounds";
 import { DreadScore } from "@/audio/DreadScore";
 import type { VillageStage } from "./VillageProgress";
+import type { Sting } from "@/audio/sounds/dreadSounds";
+import {
+  roofDrips,
+  salaGong,
+  shriek,
+  thunderRoll,
+  waterBurst,
+  windGust,
+} from "./audio/stormSounds";
 
 /** Positioned water, breathing under the boards, tin rain and timber failure share the series mix. */
 export class VillageSoundscape {
@@ -19,6 +28,19 @@ export class VillageSoundscape {
   private lullaby: StaticSound | null = null;
   private readonly score: DreadScore;
   private time = 0;
+  private thunder: StaticSound[] = [];
+  private gust: StaticSound | null = null;
+  private drips: StaticSound | null = null;
+  private gong: StaticSound | null = null;
+  private burstSound: StaticSound | null = null;
+  private shriekSound: StaticSound | null = null;
+  /** Thunder waiting to arrive: seconds left and how near (0 far, 1 overhead). */
+  private pending: { at: number; near: number }[] = [];
+  private wasFlashing = false;
+  private gustIn = 9;
+  private dripIn = 4;
+  private gongIn = 20;
+  private readonly rand = seededRandom(3301);
   constructor(private readonly game: Game) {
     this.score = new DreadScore(game.audio);
     game.scene.onDisposeObservable.addOnce(() => this.dispose());
@@ -118,6 +140,65 @@ export class VillageSoundscape {
     );
     this.lullaby.play();
     await this.score.load();
+    // The storm (thunder near and far), gusts, drips through the roof, the sala's gong.
+    this.thunder = await Promise.all(
+      [0.15, 0.55, 1].map((near, k) =>
+        a.sound(
+          `ep3_thunder_${k}`,
+          a.buffer(thunderRoll(rate, seededRandom(330 + k), near), rate),
+          "ambience",
+          0.8,
+        ),
+      ),
+    );
+    this.gust = await a.sound(
+      "ep3_gust",
+      a.buffer(windGust(rate, seededRandom(334)), rate),
+      "ambience",
+      0.22,
+    );
+    this.drips = await a.spatialSound(
+      "ep3_roof_drips",
+      a.buffer(roofDrips(rate, seededRandom(335)), rate),
+      "sfx",
+      new Vector3(0, 1, 0),
+      { volume: 0.35, minDistance: 1, maxDistance: 10 },
+    );
+    this.gong = await a.spatialSound(
+      "ep3_sala_gong",
+      a.buffer(salaGong(rate, seededRandom(336)), rate),
+      "ambience",
+      new Vector3(-64, 2, -26),
+      { volume: 0.4, minDistance: 8, maxDistance: 120 },
+    );
+    this.burstSound = await a.sound(
+      "ep3_water_burst",
+      a.buffer(waterBurst(rate, seededRandom(337)), rate),
+      "threat",
+      0.9,
+    );
+    this.shriekSound = await a.sound(
+      "ep3_shriek",
+      a.buffer(shriek(rate, seededRandom(338)), rate),
+      "threat",
+      0.8,
+    );
+  }
+  /** A dread sting, its hit `lead` seconds after now (see DreadScore). */
+  sting(kind: Sting, volume = 1): void {
+    this.score.sting(kind, volume);
+  }
+  /** Thunder `delay` seconds from now, `near` 0 (far) to 1 (overhead). */
+  thunderSoon(delay: number, near: number): void {
+    this.pending.push({ at: delay, near });
+  }
+  /** The lake bursting as she stands up out of it. */
+  burst(): void {
+    this.burstSound?.play();
+  }
+  /** The shriek on a face-to-face scare. */
+  shriek(): void {
+    this.shriekSound?.play();
   }
   oar(): void {
     this.stroke?.play();
@@ -128,8 +209,18 @@ export class VillageSoundscape {
     at: { x: number; z: number },
     danger: number,
     pumping: boolean,
+    weather: {
+      flashing: boolean;
+      indoors: boolean;
+      listener: { x: number; y: number; z: number };
+    } = {
+      flashing: false,
+      indoors: false,
+      listener: { x: 0, y: 0, z: 0 },
+    },
   ): void {
     this.time += dt;
+    this.weather(dt, stage, weather);
     const storm = !["market", "memory", "dawn", "complete"].includes(stage);
     if (this.rain) this.rain.volume = storm ? 0.24 : stage === "market" ? 0.14 : 0;
     if (this.birds)
@@ -152,6 +243,54 @@ export class VillageSoundscape {
       if (stage === "escape" || stage === "purification") this.snap?.play();
     }
   }
+  /** Thunder after each flash, gusts outside, drips inside, the gong across the market. */
+  private weather(
+    dt: number,
+    stage: VillageStage,
+    w: { flashing: boolean; indoors: boolean; listener: { x: number; y: number; z: number } },
+  ): void {
+    const storm = !["market", "memory", "dawn", "complete"].includes(stage);
+    const r = this.rand;
+    if (w.flashing && !this.wasFlashing && (storm || stage === "market"))
+      this.pending.push({
+        at: 1.2 + r() * 3.5,
+        near: stage === "market" ? 0.2 + r() * 0.3 : 0.4 + r() * 0.6,
+      });
+    this.wasFlashing = w.flashing;
+    for (const p of this.pending) p.at -= dt;
+    for (const p of this.pending.filter((p) => p.at <= 0)) {
+      const sound = this.thunder[p.near > 0.75 ? 2 : p.near > 0.35 ? 1 : 0];
+      if (sound) {
+        sound.volume = (w.indoors ? 0.5 : 0.8) * (0.6 + 0.4 * p.near);
+        sound.play();
+      }
+    }
+    this.pending = this.pending.filter((p) => p.at > 0);
+    if ((this.gustIn -= dt) <= 0) {
+      this.gustIn = 12 + r() * 14;
+      if ((storm || stage === "market") && !w.indoors && this.gust) {
+        this.gust.volume = storm ? 0.24 : 0.12;
+        this.gust.play();
+      }
+    }
+    if ((this.dripIn -= dt) <= 0) {
+      this.dripIn = 2.5 + r() * 4;
+      if (storm && w.indoors && this.drips) {
+        const a = r() * Math.PI * 2,
+          d = 1.5 + r() * 3;
+        this.drips.spatial.position = new Vector3(
+          w.listener.x + Math.cos(a) * d,
+          w.listener.y + 1.8,
+          w.listener.z + Math.sin(a) * d,
+        );
+        this.drips.play();
+      }
+    }
+    if ((this.gongIn -= dt) <= 0) {
+      this.gongIn = 40 + r() * 30;
+      if (stage === "market") this.gong?.play();
+    }
+  }
   private dispose(): void {
     for (const s of [
       this.water,
@@ -163,6 +302,12 @@ export class VillageSoundscape {
       this.stroke,
       this.pump,
       this.lullaby,
+      this.gust,
+      this.drips,
+      this.gong,
+      this.burstSound,
+      this.shriekSound,
+      ...this.thunder,
     ])
       s?.stop();
     this.score.stop();

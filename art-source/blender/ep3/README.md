@@ -60,3 +60,55 @@ The forest/contact/anatomy revision is documented in
 nine actors with fitted eyes, including child-specific MakeHuman targets for
 Pich. `human_finish.py` adds loose clothing, hair and blinking. `dread_scene.py`
 plants the measured forest, dresses the market and checks prop/boat contact.
+
+## Clinic compound redesign (November 2026)
+
+The old open-deck clinic is replaced by an enclosed two-storey French-Khmer clinic on
+piles with a corridor ring round the nurses' station, a maternity annex reached by a
+gallery, a masonry pump house over an enclosed cellar, and six outbuildings (kitchen and
+laundry, isolation pavilion, dead house, latrine, generator shed, water tower), joined by
+plank and broken walks. One plan, `tools/ep3/clinic/plan.py`, drives the build, the plan
+drawing (`python3 tools/ep3/clinic/plan_svg.py out.svg`) and the gameplay anchors.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/ep3/build-clinic.py -- /tmp/ep3_clinic.blend
+blender -b art-source/blender/ep3/ep3_area_village.blend --python-exit-code 1 \
+    -P tools/ep3/rebuild-clinic.py -- /tmp/ep3_clinic.blend
+npm run export -- ep3 && npm run assets -- ep3 && node tools/ep3/finish-village.mjs
+```
+
+The first step builds the compound into an empty scene (the kit's per-part scene
+refreshes are skipped there; about four minutes). The second removes the old clinic
+from the area by footprint (keeping the forest, boats, people, roof escape, ritual set
+and every `interact_` object), appends the compound under `village_axes`, moves the
+gameplay objects into their new rooms, seats every prop on its surface and writes the
+fuse and leak positions to `village-layout.json`. Run it on the area as committed
+(the ritual set and Sora's boat move once; the area records it in `ep3_clinic_v2`).
+
+Generated textures (weatherboards, ward walls with flood tide lines, ceilings, doors,
+shutters, corrugated rust, pump-house plaster and brick, ledger spines) are written to
+`art-source/textures/ep3/clinic`. `flood_float_*` meshes ride the clinic's flood in the
+game; `patch_<leak>_<n>` planks appear when a leak is sealed. The runtime footprints
+(flooded main block, cellar, ramp pit, roofs) are `CLINIC` in
+`src/episodes/ep3/data/village.ts`.
+
+## Floating market redesign (November 2026)
+
+The market becomes a floating village on bamboo rafts: a plank street running north to a
+tiled sala, shop houses either side (noodle shop, tea shop, Chinese herbalist, rice and
+dry goods, potter, open fish market and drying racks, barber and tailor, boat builder),
+an alley across to the back rafts (laundry, pig pens, net-mender's shed, a family home,
+the spirit-house raft, a house the last flood half sank) and Pa Lok's raft by the open
+lake. The crossing gets storm-lantern poles, a capsized sampan, a fish fence and a
+drowned spirit house. Plan: `tools/ep3/market/market_plan.py`.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/ep3/build-market.py -- /tmp/ep3_market.blend
+blender -b art-source/blender/ep3/ep3_area_village.blend --python-exit-code 1 \
+    -P tools/ep3/rebuild-market.py -- /tmp/ep3_market.blend
+```
+
+Run it after the clinic rebuild. It keeps the nine people, the six moored boats (moved
+whole to their moorings) and Pa Lok's lamp on its stool, and can be run again on its own
+output. The game reads the market roofs (rain shelter) from `MARKET` in
+`src/episodes/ep3/data/village.ts`.
