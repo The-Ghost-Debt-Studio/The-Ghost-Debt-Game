@@ -1,3 +1,4 @@
+import { t } from "@/data/strings";
 import { saveWithRetry } from "@/systems/saves/saveWithRetry";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Game } from "@/core/Game";
@@ -127,7 +128,7 @@ export class DawnResolution {
       } else if (stage === "title") {
         this.view.hide();
         await g.fade.to(1, 2);
-        await this.view.show("Four nights remain.", [], ["Open the sketchbook"]);
+        await this.view.show(t("resolution.nightsLeft"), [], [t("resolution.openSketchbook")]);
       } else if (stage === "summary") {
         await this.view.summary(p);
       } else {
@@ -147,11 +148,7 @@ export class DawnResolution {
           await this.game.saves.save("episode1", save);
       },
       async () => {
-        await this.view.show(
-          "The page could not be saved",
-          ["Your progress is still here. Free some browser storage, then retry."],
-          ["Retry save"],
-        );
+        await this.view.show(t("save.pageFailed"), [t("ui.storageFull")], [t("ui.retrySave")]);
       },
     );
   }
@@ -161,16 +158,16 @@ export class DawnResolution {
     while (true) {
       const action = await this.view.credits(
         [
-          "Episode 1 · The House of Mourning",
-          "Created by Rithy Bondeth",
-          "Built with Babylon.js · Havok · TypeScript · Vite",
-          "Fonts: Ubuntu · Preah Vihear · Patrick Hand · Freehand. Original fonts retain their licences.",
-          "Library assets: Poly Haven (CC0). Character base: MakeHuman Community (CC0). Sound library: Kenney (CC0).",
-          "Archive photographs: Léon Busy, 1921, Albert Kahn Museum, Archives of the Planet (CC0).",
-          "Story, art and audio © 2026 Rithy Bondeth. Third-party assets retain their own licences.",
-          "Episode 1 complete. Your journal choice, lore and respect are saved for Episode 2: The Whispering Pagoda.",
+          t("credits.episode1"),
+          t("credits.created"),
+          t("credits.tools"),
+          t("credits.fonts"),
+          t("credits.assets"),
+          t("credits.photos"),
+          t("credits.rights"),
+          t("credits.carryOver"),
         ],
-        ["Episode summary", "Export completion save", "Continue to Episode 2"],
+        [t("credits.summary"), t("credits.export"), t("credits.nextEpisode")],
       );
       if (action === 2) {
         const url = new URL(location.href);

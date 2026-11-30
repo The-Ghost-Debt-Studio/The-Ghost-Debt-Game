@@ -25,6 +25,13 @@
   font-weight: 700;
   font-display: swap;
 }
+/* Koulen: the logo's Khmer face, also the Khmer for every tape heading, menu and button. */
+@font-face {
+  font-family: "Koulen";
+  src: url("/fonts/Koulen-Regular.ttf");
+  font-display: swap;
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200B-200D, U+25CC;
+}
 @font-face {
   font-family: "Preah Vihear";
   src: url("/fonts/Preahvihear-Regular.ttf");
@@ -36,7 +43,7 @@
   --ui-font-body: "Ubuntu", "Preah Vihear", sans-serif;
   --ui-font-display: Georgia, "Preah Vihear", serif;
   /* The title screen's tape lettering: headings, menus, buttons, labels. */
-  --ui-font-tape: "Big Shoulders Display", "Ubuntu", "Preah Vihear", sans-serif;
+  --ui-font-tape: "Big Shoulders Display", "Koulen", "Ubuntu", "Preah Vihear", sans-serif;
   /* VHS colour bleed: red one way, cyan the other. */
   --ui-tape-fringe: 1.5px 0 rgb(255 30 50 / 0.4), -1.5px 0 rgb(0 210 255 / 0.3);
   /* Screen UI shares the title screen: near black, bone text, the logo's red. */
@@ -112,11 +119,20 @@
   --ui-z-book-controls: 1700;
   --ui-z-reader: 1800;
 }
-/* Letter spacing breaks Khmer shaping. */
+/* Khmer: Koulen for headings, menus and buttons (Big Shoulders has no Khmer, so the tape
+   stack falls through to it), Preah Vihear for reading text. Vowels sit above and subscripts
+   below the line, so lines need more room. */
 :root:lang(km) {
   --ui-title-tracking: 0;
   --ui-label-tracking: 0;
   --ui-tape-tracking: 0;
+  --ui-font-display: "Koulen", Georgia, serif;
+  --ui-leading: 1.85;
+  --ui-heading-leading: 1.45;
+}
+/* Letter spacing pulls Khmer clusters apart, wherever a screen sets it. */
+:lang(km) {
+  letter-spacing: 0 !important;
 }
 
 /* Opt-in surface scope keeps developer overlays and physical page textures independent. */

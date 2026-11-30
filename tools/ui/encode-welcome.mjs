@@ -2,13 +2,34 @@
 //   room.png, dim.png    the studio plates (tools/ui/render-welcome-studio.py `room` and `dim`)
 //   sweep/sweep_*.png    the passing headlights, light only (`sweep`, 72 frames at 24 fps)
 //   logo-raw.png         the logo rendered from art-source/ui/welcome/logo.html (see its header)
+//   logo-km-raw.png      the Khmer logo rendered from art-source/ui/welcome/logo-km.html
 //   icon-raw.png         the icons rendered from art-source/ui/welcome/icon.html
-// and writes the plates, the sweep video, the logo and the icons. Run from the repository root: node tools/ui/encode-welcome.mjs
+// and writes the plates, the sweep video, the logos and the icons. Run from the repository root:
+//   node tools/ui/encode-welcome.mjs          everything
+//   node tools/ui/encode-welcome.mjs logos    only the two logos
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import sharp from "sharp";
 
 const SRC = "art-source/ui/welcome";
 const UI = "public/assets/ui";
+const LOGO_WIDTH = 1100;
+
+/** Trims a logo render to its ink and writes it at the width the screens show it. */
+async function encodeLogo(raw, out) {
+  if (!existsSync(`${SRC}/${raw}`)) return console.log(`${out}: no ${raw}, kept as it is`);
+  const logo = await sharp(`${SRC}/${raw}`).trim({ threshold: 1 }).png().toBuffer();
+  await sharp(logo)
+    .resize({ width: LOGO_WIDTH })
+    .webp({ quality: 85, alphaQuality: 90, effort: 6 })
+    .toFile(`${UI}/${out}`);
+  const meta = await sharp(`${UI}/${out}`).metadata();
+  console.log(`${out} ${meta.width}x${meta.height}`);
+}
+
+await encodeLogo("logo-raw.png", "welcome-title.webp");
+await encodeLogo("logo-km-raw.png", "welcome-title-km.webp");
+if (process.argv[2] === "logos") process.exit(0);
 
 for (const name of ["room", "dim"]) {
   await sharp(`${SRC}/${name}.png`)
@@ -59,13 +80,6 @@ const ffmpeg = spawnSync(
 );
 if (ffmpeg.status !== 0) throw new Error("ffmpeg could not encode the sweep");
 
-const logo = await sharp(`${SRC}/logo-raw.png`).trim({ threshold: 1 }).png().toBuffer();
-const LOGO_WIDTH = 1100;
-await sharp(logo)
-  .resize({ width: LOGO_WIDTH })
-  .webp({ quality: 85, alphaQuality: 90, effort: 6 })
-  .toFile(`${UI}/welcome-title.webp`);
-
 // The icons (art-source/ui/welcome/icon.html, two 360 px tiles): GHOST over DEBT in the
 // browser tab, where Latin letters hold at 32 px; the Khmer title on the home screen.
 for (const [out, tile, size] of [
@@ -81,7 +95,7 @@ for (const [out, tile, size] of [
 }
 
 const sizes = await Promise.all(
-  ["room", "dim", "title"].map(async (name) => {
+  ["room", "dim"].map(async (name) => {
     const meta = await sharp(`${UI}/welcome-${name}.webp`).metadata();
     return `welcome-${name}.webp ${meta.width}x${meta.height}`;
   }),

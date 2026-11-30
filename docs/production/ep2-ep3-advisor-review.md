@@ -59,4 +59,4 @@ The Bone Terrace (`terrace()` in `tools/areas/pagoda_lost_garden.py`, pieces in 
 
 ## Khmer text across the game
 
-`docs/production/khmer-strings-review.csv` has 130 interface strings that are still drafts, with columns for the reviewer's corrections. It doesn't yet include the Episode 2 or Episode 3 strings.
+`docs/production/khmer-strings-review.csv` has 540 interface strings that are still drafts, with columns for the reviewer's corrections, including the Episode 2 and 3 title cards, hints and checkpoint names. The episodes' story text (dialogue, documents, sketchbook pages) is not in it yet.

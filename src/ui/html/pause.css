@@ -110,6 +110,10 @@
     0 2px 18px rgb(0 0 0 / 0.9);
   animation: pause-flicker 5.3s steps(1) infinite;
 }
+/* Khmer vowels and subscripts need the room that tight capitals do not. */
+.pause-title:lang(km) {
+  line-height: 1.4;
+}
 .pause-title::after {
   content: attr(data-text);
   position: absolute;

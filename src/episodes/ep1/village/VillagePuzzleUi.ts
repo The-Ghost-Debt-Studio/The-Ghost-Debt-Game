@@ -1,4 +1,5 @@
 import "@/ui/html/villagePuzzle.css";
+import { t, type StringKey } from "@/data/strings";
 import {
   WARD_STATIONS,
   type IncenseCount,
@@ -6,22 +7,10 @@ import {
   type WardStationId,
 } from "../data/villagePuzzles";
 
-const OFFERING_META: Record<WardOfferingId, { label: string; sub: string; icon: string }> = {
-  well_water: {
-    label: "Bowl of Well Water",
-    sub: "Drawn cool from the brick shaft",
-    icon: "◠",
-  },
-  sacred_thread: {
-    label: "White Cotton Thread",
-    sub: "Undyed sai sin skein",
-    icon: "◎",
-  },
-  ward_marigold: {
-    label: "Marigold Phan Dish",
-    sub: "Fresh golden blossoms",
-    icon: "❀",
-  },
+const OFFERING_META: Record<WardOfferingId, { label: StringKey; sub: StringKey; icon: string }> = {
+  well_water: { label: "puzzle.ward.water", sub: "puzzle.ward.water.sub", icon: "◠" },
+  sacred_thread: { label: "puzzle.ward.thread", sub: "puzzle.ward.thread.sub", icon: "◎" },
+  ward_marigold: { label: "puzzle.ward.marigold", sub: "puzzle.ward.marigold.sub", icon: "❀" },
 };
 
 export interface PadlockClueItem {
@@ -122,8 +111,8 @@ export class VillagePuzzleUi {
     this.panel.replaceChildren();
     this.panel.className = "vp-panel vp-panel-padlock";
 
-    const eyebrow = el("p", "vp-eyebrow", "Compound Gate · Rusted Brass Padlock");
-    const title = el("h2", "vp-title", "Three-Tumbler Lock");
+    const eyebrow = el("p", "vp-eyebrow", t("puzzle.padlock.eyebrow"));
+    const title = el("h2", "vp-title", t("puzzle.padlock.title"));
 
     // Clue ledger strip showing investigated vs unvisited roadside shops
     const clueList = el("div", "vp-clue-strip");
@@ -131,7 +120,7 @@ export class VillagePuzzleUi {
       const chip = el("div", `vp-clue-chip ${c.found ? "vp-clue-found" : "vp-clue-missing"}`);
       chip.append(
         el("span", "vp-clue-shop", `${c.found ? "✓" : "○"} ${c.shop}`),
-        el("span", "vp-clue-note", c.found ? c.text : "Not yet inspected"),
+        el("span", "vp-clue-note", c.found ? c.text : t("puzzle.padlock.notInspected")),
       );
       clueList.append(chip);
     }
@@ -140,7 +129,11 @@ export class VillagePuzzleUi {
     const lockFrame = el("div", "vp-padlock-body");
     const shackle = el("div", "vp-padlock-shackle");
     const dialsRow = el("div", "vp-dials");
-    const labels = ["I · Calendar", "II · Knocks", "III · Lot"];
+    const labels = [
+      t("puzzle.padlock.wheel1"),
+      t("puzzle.padlock.wheel2"),
+      t("puzzle.padlock.wheel3"),
+    ];
     const wheelBoxes: HTMLElement[] = [];
     const renderers: (() => void)[] = [];
 
@@ -196,11 +189,7 @@ export class VillagePuzzleUi {
     lockFrame.append(dialsRow);
 
     const status = el("p", "vp-status", "");
-    const hintKey = el(
-      "p",
-      "vp-kbd-hint",
-      "Tip: Use ←/→ & ↑/↓ or type 0–9 · Enter to pull shackle",
-    );
+    const hintKey = el("p", "vp-kbd-hint", t("puzzle.padlock.tip"));
 
     const tryUnlock = () => {
       const res = opts.onTry([...digits] as [number, number, number]);
@@ -215,8 +204,8 @@ export class VillagePuzzleUi {
     };
 
     const actions = el("div", "vp-actions");
-    const cancel = btn("ui-button", "Step back", () => this.close());
-    const confirm = btn("ui-button ui-button-primary", "Pull shackle", tryUnlock);
+    const cancel = btn("ui-button", t("puzzle.stepBack"), () => this.close());
+    const confirm = btn("ui-button ui-button-primary", t("puzzle.padlock.pull"), tryUnlock);
     actions.append(cancel, confirm);
 
     this.modalKeyHandler = (e) => {
@@ -279,14 +268,14 @@ export class VillagePuzzleUi {
     const eyebrow = el(
       "p",
       "vp-eyebrow",
-      `Compound Ward · ${opts.solvedCount} of ${WARD_STATIONS.length} Restored`,
+      t("puzzle.ward.eyebrow", { solved: opts.solvedCount, total: WARD_STATIONS.length }),
     );
     const title = el("h2", "vp-title", spec.name);
     const inscription = el("blockquote", "vp-inscription", spec.hint);
     const status = el("p", "vp-status", "");
 
     const offGroup = el("div", "vp-group");
-    offGroup.append(el("span", "vp-dial-label", "1. Place Ritual Offering"));
+    offGroup.append(el("span", "vp-dial-label", t("puzzle.ward.offering")));
     const offGrid = el("div", "vp-choice-grid");
     const offButtons: { id: WardOfferingId; node: HTMLButtonElement }[] = [];
     for (const id of ["well_water", "sacred_thread", "ward_marigold"] as WardOfferingId[]) {
@@ -299,8 +288,8 @@ export class VillagePuzzleUi {
       b.setAttribute("aria-pressed", String(id === selectedOffering));
       b.append(
         el("span", "vp-choice-icon", meta.icon),
-        el("span", "vp-choice-title", meta.label),
-        el("span", "vp-choice-sub", has ? meta.sub : "Not carried"),
+        el("span", "vp-choice-title", t(meta.label)),
+        el("span", "vp-choice-sub", t(has ? meta.sub : "puzzle.ward.notCarried")),
       );
       b.addEventListener("click", () => {
         selectedOffering = id;
@@ -314,13 +303,13 @@ export class VillagePuzzleUi {
     offGroup.append(offGrid);
 
     const incGroup = el("div", "vp-group");
-    incGroup.append(el("span", "vp-dial-label", "2. Light Incense Sticks"));
+    incGroup.append(el("span", "vp-dial-label", t("puzzle.ward.incense")));
     const incGrid = el("div", "vp-choice-grid");
     const incButtons: { n: IncenseCount; node: HTMLButtonElement }[] = [];
     const incSpecs: { n: IncenseCount; sticks: string; title: string; sub: string }[] = [
-      { n: 1, sticks: "│", title: "1 Stick", sub: "Unquiet wandering dead" },
-      { n: 2, sticks: "│ │", title: "2 Sticks", sub: "Incomplete offering" },
-      { n: 3, sticks: "│ │ │", title: "3 Sticks", sub: "Sacred guardians & elders" },
+      { n: 1, sticks: "│", title: t("puzzle.ward.stick1"), sub: t("puzzle.ward.stick1.sub") },
+      { n: 2, sticks: "│ │", title: t("puzzle.ward.stick2"), sub: t("puzzle.ward.stick2.sub") },
+      { n: 3, sticks: "│ │ │", title: t("puzzle.ward.stick3"), sub: t("puzzle.ward.stick3.sub") },
     ];
     for (const s of incSpecs) {
       const b = document.createElement("button");
@@ -344,10 +333,10 @@ export class VillagePuzzleUi {
     incGroup.append(incGrid);
 
     const actions = el("div", "vp-actions");
-    const cancel = btn("ui-button", "Leave", () => this.close());
-    const confirm = btn("ui-button ui-button-primary", "Place & light", () => {
+    const cancel = btn("ui-button", t("puzzle.ward.leave"), () => this.close());
+    const confirm = btn("ui-button ui-button-primary", t("puzzle.ward.place"), () => {
       if (!selectedOffering) {
-        status.textContent = "I have no offering to place here yet.";
+        status.textContent = t("puzzle.ward.nothing");
         return;
       }
       const res = opts.onCommit(selectedOffering, selectedIncense);
@@ -384,8 +373,8 @@ export class VillagePuzzleUi {
     this.panel.replaceChildren();
     this.panel.className = "vp-panel vp-panel-clock";
 
-    const eyebrow = el("p", "vp-eyebrow", "Hall Pendulum Clock · Phnom Penh 1932");
-    const title = el("h2", "vp-title", "Set the Vigil Hour");
+    const eyebrow = el("p", "vp-eyebrow", t("puzzle.clock.eyebrow"));
+    const title = el("h2", "vp-title", t("puzzle.clock.title"));
 
     // Live interactive antique enamel Roman-numeral analog clock face
     const clockWrap = el("div", "vp-clock-stage");
@@ -489,16 +478,17 @@ export class VillagePuzzleUi {
     const renderClock = () => {
       hVal.textContent = fmt(hour);
       mVal.textContent = fmt(minute);
-      periodTag.textContent =
+      periodTag.textContent = t(
         hour === 0
-          ? "Midnight Watch (AM)"
+          ? "puzzle.clock.midnight"
           : hour < 5
-            ? "Past Midnight (Night Watch)"
+            ? "puzzle.clock.night"
             : hour < 12
-              ? "Morning"
+              ? "puzzle.clock.morning"
               : hour < 18
-                ? "Afternoon"
-                : "Evening Watch (PM)";
+                ? "puzzle.clock.afternoon"
+                : "puzzle.clock.evening",
+      );
       const hDeg = ((hour % 12) + minute / 60) * 30;
       const mDeg = minute * 6;
       hourLine.setAttribute("transform", `rotate(${hDeg} 100 100)`);
@@ -515,7 +505,7 @@ export class VillagePuzzleUi {
 
     const row = el("div", "vp-dials vp-dials-clock");
     const hBox = el("div", "vp-dial");
-    hBox.append(el("span", "vp-dial-label", "Hour (00–23)"), hVal);
+    hBox.append(el("span", "vp-dial-label", t("puzzle.clock.hour")), hVal);
     const hBtns = el("div", "vp-step-row");
     hBtns.append(
       btn("vp-step", "−1", () => stepClock(-1, 0)),
@@ -526,7 +516,7 @@ export class VillagePuzzleUi {
     const colon = el("div", "vp-colon", ":");
 
     const mBox = el("div", "vp-dial");
-    mBox.append(el("span", "vp-dial-label", "Minute (00–59)"), mVal);
+    mBox.append(el("span", "vp-dial-label", t("puzzle.clock.minute")), mVal);
     const mBtns = el("div", "vp-step-row");
     mBtns.append(
       btn("vp-step", "−6", () => stepClock(0, -6)),
@@ -544,8 +534,8 @@ export class VillagePuzzleUi {
 
     const status = el("p", "vp-status", "");
     const actions = el("div", "vp-actions");
-    const cancel = btn("ui-button", "Step back", () => this.close());
-    const confirm = btn("ui-button ui-button-primary", "Strike chime", () => {
+    const cancel = btn("ui-button", t("puzzle.stepBack"), () => this.close());
+    const confirm = btn("ui-button ui-button-primary", t("puzzle.clock.strike"), () => {
       const res = opts.onConfirm(hour, minute);
       status.textContent = res.message;
       if (res.ok || res.closeAfter) this.close();

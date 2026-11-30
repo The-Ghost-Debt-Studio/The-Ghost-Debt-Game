@@ -8,6 +8,8 @@ import { ResolutionView } from "@/ui/html/ResolutionView";
 import { ResolutionProgress } from "@/episodes/ep1/resolution/ResolutionProgress";
 import { showWelcomeScreen, showBootError } from "@/ui/html/welcomeScreen";
 import { PauseMenu } from "@/ui/html/PauseMenu";
+import { readGraphicsSettings } from "@/render/graphicsSettings";
+import { t } from "@/data/strings";
 import { showRequirementsPage } from "@/ui/html/requirementsPage";
 import { renderStallNotice } from "@/ui/html/renderStallNotice";
 import { newGameSave } from "@/systems/saves/SaveData";
@@ -54,21 +56,33 @@ async function preview(): Promise<void> {
   const overlay = document.getElementById("overlay")!;
   switch (view) {
     case "pause": {
+      const graphics = readGraphicsSettings();
       new PauseMenu().open({
         resume: () => undefined,
         restart: () => undefined,
         quit: () => undefined,
-        clock: "23:45 · The Farmstead",
+        clock: t("pause.clock", { time: "23:45" }),
+        // The Settings panel with its real controls; changes are not kept.
+        settings: {
+          graphics,
+          loaded: graphics,
+          device: { quality: "low", formFactor: "desktop" },
+          sensitivity: 0.0022,
+          invertY: false,
+          touch: params.has("touch"),
+          onGraphics: () => undefined,
+          onLook: () => undefined,
+        },
       });
       break;
     }
     case "title": {
       const fade = new ScreenFade();
       await fade.show({
-        title: "The House of Mourning",
+        title: t("resolution.summary.title"),
         khmer: "បំណុលខ្មោច",
-        body: "Episode I",
-        button: "Continue",
+        body: t("episode.1"),
+        button: t("welcome.continue"),
       });
       await fade.to(0, 0.65);
       break;
@@ -100,12 +114,12 @@ async function preview(): Promise<void> {
           ? ARRIVAL_NOTE
           : [
               {
-                title: "The fourth name",
-                text: "Sok’s folded slip. Three names crossed out. A fourth scraped away until the paper is thin.",
+                title: t("resolution.slip.title"),
+                text: t("resolution.slip.body"),
               },
               {
-                title: "The village pagoda",
-                text: "Blood seeps across the map. The first faint mark darkens: the village pagoda.",
+                title: t("resolution.map.title"),
+                text: t("resolution.map.body1"),
               },
             ],
         arrival ? "Mak Yey’s instructions" : undefined,
@@ -157,8 +171,8 @@ async function preview(): Promise<void> {
       if (view === "map") await resolution.map();
       else if (view === "credits")
         await resolution.credits(
-          ["Episode 1 · The House of Mourning", "Created by Rithy Bondeth"],
-          ["Episode summary", "Export completion save"],
+          [t("credits.episode1"), t("credits.created")],
+          [t("credits.summary"), t("credits.export")],
         );
       else if (view === "summary") {
         const flags = new Flags();
@@ -177,7 +191,7 @@ async function preview(): Promise<void> {
       const panel = document.createElement("div");
       panel.className = "walker-caught";
       const text = document.createElement("p");
-      text.textContent = "The page tears.\nSomething moves beneath the house again.";
+      text.textContent = t("caught.page.hunt");
       panel.append(text);
       document.body.append(panel);
       break;

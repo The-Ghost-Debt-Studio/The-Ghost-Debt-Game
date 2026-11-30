@@ -1,3 +1,4 @@
+import { t } from "@/data/strings";
 import { saveWithRetry } from "@/systems/saves/saveWithRetry";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
@@ -49,7 +50,7 @@ export class DrownedVillage {
   readonly progress: VillageProgress;
   readonly survival = new WaterSurvival();
   readonly spirit = new DrownedBrain();
-  readonly view = new ResolutionView("Episode 3 · The Drowned Village");
+  readonly view = new ResolutionView(t("resolution.ep3"));
   readonly sounds: VillageSoundscape;
   readonly memoryHands: CheaHands;
   readonly cinematics: VillageCinematics;
@@ -303,9 +304,9 @@ export class DrownedVillage {
     if (!g.flags.get("ep3.started", false)) {
       document.exitPointerLock();
       await g.fade.show({
-        title: "The Drowned Village",
-        body: "Episode III · Tonle Sap · Night 5 of 7 · 4:30 PM",
-        button: "Step onto the floating market",
+        title: t("ep3.card.title"),
+        body: t("ep3.card.body"),
+        button: t("ep3.card.button"),
       });
       g.fade.hideCard();
       g.flags.set("ep3.started", true);
@@ -722,7 +723,7 @@ export class DrownedVillage {
       this.sync();
       this.game.player.teleport(new Vector3(at.x, at.y, at.z), at.yaw);
       this.game.fallGuard.reset(this.game.player.feet);
-      await this.game.fade.show({ title, body, button: "Keep going" });
+      await this.game.fade.show({ title, body, button: t("ep3.keepGoing") });
       this.game.fade.hideCard();
       await this.game.fade.to(0, 1.2);
     });
