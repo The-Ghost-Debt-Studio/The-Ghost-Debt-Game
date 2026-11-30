@@ -7,6 +7,7 @@ import { NotebookReader } from "@/ui/html/NotebookReader";
 import { ResolutionView } from "@/ui/html/ResolutionView";
 import { ResolutionProgress } from "@/episodes/ep1/resolution/ResolutionProgress";
 import { showWelcomeScreen, showBootError } from "@/ui/html/welcomeScreen";
+import { PauseMenu } from "@/ui/html/PauseMenu";
 import { showRequirementsPage } from "@/ui/html/requirementsPage";
 import { renderStallNotice } from "@/ui/html/renderStallNotice";
 import { newGameSave } from "@/systems/saves/SaveData";
@@ -38,6 +39,7 @@ async function preview(): Promise<void> {
     caught: "Caught",
     entry: "Entry",
     menu: "Main menu",
+    pause: "Pause",
     requirements: "Requirements",
     error: "Load error",
     stall: "Render warning",
@@ -51,6 +53,15 @@ async function preview(): Promise<void> {
   controls.hidden = params.has("clean");
   const overlay = document.getElementById("overlay")!;
   switch (view) {
+    case "pause": {
+      new PauseMenu().open({
+        resume: () => undefined,
+        restart: () => undefined,
+        quit: () => undefined,
+        clock: "23:45 · The Farmstead",
+      });
+      break;
+    }
     case "title": {
       const fade = new ScreenFade();
       await fade.show({

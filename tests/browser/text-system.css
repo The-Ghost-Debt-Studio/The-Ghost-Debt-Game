@@ -2,7 +2,7 @@
 #game {
   background:
     linear-gradient(rgb(var(--ui-bg-rgb) / 0.12), rgb(var(--ui-bg-rgb) / 0.22)),
-    url("/assets/ui/welcome-hall.webp") 65% center / cover;
+    url("/assets/ui/welcome-room.webp") 60% center / cover;
 }
 .text-preview-controls {
   position: fixed;
