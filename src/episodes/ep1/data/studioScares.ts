@@ -37,6 +37,8 @@ export type StudioScareId =
   | "pictureTilt"
   | "picture"
   | "bathFaucet"
+  | "bathKnock"
+  | "hallKnock"
   | "bathFrosted"
   | "bathTank"
   | "footprints"
@@ -151,11 +153,11 @@ export function studioSpaceAt(eye: Vector3): StudioSpaceName {
  * dog whines and is quiet at `dogs`.
  */
 export const STREET = {
-  calm: 45,
-  latest: 100,
-  chantFade: 9,
-  gecko: 7,
-  dogs: 13,
+  calm: 8,
+  latest: 28,
+  chantFade: 3.5,
+  gecko: 0.8,
+  dogs: 6.6,
   /** The tokay's third call is cut here (s into sfx_ep2_gecko_2): after "tok", before "kay". */
   geckoCut: 5.22,
 };
@@ -172,9 +174,16 @@ export function silenceDue(time: number, packed: number, sawBackRoom: boolean): 
  * The picture by the balcony doors. `after` s into the silence, while Sora is not
  * looking at it, it is found hanging crooked (`tilt`, degrees, about its nail). `fall` s
  * later, if she is far off in the back of the house (at least `heardFrom` m), it comes
- * off the nail: she hears it, and finds it on the floor.
+ * off the nail. If she stays to watch, it slips and then falls in front of her.
  */
-export const PICTURE = { after: 6, tilt: 7.5, fall: 30, heardFrom: 7 };
+export const PICTURE = {
+  after: 1.6,
+  tilt: 9,
+  fall: 4.5,
+  heardFrom: 6.2,
+  visibleSlip: 4,
+  nearFall: 8,
+};
 
 export function pictureTiltDue(
   sinceSilence: number,
@@ -183,11 +192,18 @@ export function pictureTiltDue(
   picture: Vector3,
 ): boolean {
   if (sinceSilence < PICTURE.after) return false;
-  return !inFrontStudio(eye) || angleTo(eye, forward, picture) >= 100;
+  return (
+    sinceSilence >= PICTURE.visibleSlip ||
+    !inFrontStudio(eye) ||
+    angleTo(eye, forward, picture) >= 100
+  );
 }
 
 export function pictureFallDue(sinceTilt: number, eye: Vector3, picture: Vector3): boolean {
-  return sinceTilt >= PICTURE.fall && along(eye, picture) >= PICTURE.heardFrom;
+  return (
+    sinceTilt >= PICTURE.nearFall ||
+    (sinceTilt >= PICTURE.fall && along(eye, picture) >= PICTURE.heardFrom)
+  );
 }
 
 // ------------------------------------------------------------------ beat 2: the drawing
@@ -204,29 +220,29 @@ export function sketchStage(silence: boolean, bathroom: boolean, called: boolean
 }
 
 export function sketchUnseen(eye: Vector3, forward: Vector3, sheet: Vector3): boolean {
-  return along(eye, sheet) > 2.6 || angleTo(eye, forward, sheet) > 80;
+  return inBackRoom(eye) || angleTo(eye, forward, sheet) > 80;
 }
 
 // ------------------------------------------------------------------ beat 3: the bathroom
 
 /**
  * The woman behind the frosted glass of the closed bathroom door. She is put there,
- * `after` s into the silence, while Sora is in the back room with her back to the door
+ * `after` s into the silence, behind the closed bedroom door, or while Sora is in the back room looking away
  * (`away` degrees or more), so that she is simply there when Sora turns; she has been
  * seen once Sora faces the door (within `facing` degrees) from `near`–`far` m. Seen, she
  * goes (the bulb dips, and when it comes back she is gone, and the tap with her) once
  * Sora is within `leave` m, opens the door, looks away for `unwatched` s, or has
- * watched her for `stay` s. Unseen, she is taken away when Sora leaves the room.
+ * watched her for `stay` s. Until seen, she waits behind the glass.
  */
 export const SILHOUETTE = {
-  after: 12,
+  after: 1.2,
   away: 70,
   near: 1.6,
   far: 4.8,
   facing: 30,
   leave: 1.35,
-  unwatched: 0.6,
-  stay: 9,
+  unwatched: 0.18,
+  stay: 1.65,
 };
 
 export function silhouettePlaceDue(
@@ -235,18 +251,26 @@ export function silhouettePlaceDue(
   forward: Vector3,
   door: Vector3,
   doorClosed: boolean,
+  bedroomClosed: boolean,
 ): boolean {
   if (sinceSilence < SILHOUETTE.after || !doorClosed) return false;
-  if (!inBackRoom(eye) || inBathroom(eye)) return false;
+  if (!inBackRoom(eye)) return bedroomClosed;
+  if (inBathroom(eye)) return false;
   if (along(eye, door) < SILHOUETTE.near) return false;
   return angleTo(eye, forward, door) >= SILHOUETTE.away;
+}
+
+/** Measure the actual view ray. Looking at the floor below a figure is not seeing her. */
+function inGaze(eye: Vector3, forward: Vector3, target: Vector3, degrees: number): boolean {
+  const to = target.subtract(eye).normalize();
+  return Vector3.Dot(forward, to) >= forward.length() * Math.cos((degrees * Math.PI) / 180);
 }
 
 export function silhouetteSeen(eye: Vector3, forward: Vector3, door: Vector3): boolean {
   if (!inBackRoom(eye) || inBathroom(eye)) return false;
   const d = along(eye, door);
   if (d < SILHOUETTE.near * 0.6 || d > SILHOUETTE.far) return false;
-  return angleTo(eye, forward, door) <= SILHOUETTE.facing;
+  return inGaze(eye, forward, new Vector3(door.x, 1.5, door.z), SILHOUETTE.facing);
 }
 
 /** Looking at the cistern from close by in the bathroom: its water is still moving. */
@@ -270,6 +294,9 @@ export const FOOTPRINTS: readonly (readonly [number, number, -1 | 1])[] = [
   [3.27, 12.72, 1],
   [3.27, 12.9, -1],
 ];
+
+/** Seconds of heel contact along the trail. The stride quickens, then checks beside the bed. */
+export const FOOTFALL_TIMES = [0, 0.37, 0.66, 0.94, 1.19, 1.46, 1.88] as const;
 
 /** Heading of footprint `i` (Blender, radians from +x): towards the next, the pair east. */
 export function footprintHeading(i: number): number {
@@ -311,7 +338,7 @@ export const UNDER_BED = { x: 3.85, y: 12.9, z: 0.18 };
  * silence (`after` s in) or once the footprints are down, and stops dead, mid-breath,
  * when she comes within `noticed` m, or takes the satchel.
  */
-export const BED = { hear: 2.4, noticed: 1.15, after: 25 };
+export const BED = { hear: 2.65, noticed: 1.15, after: 4.5 };
 
 export function bedBreathDue(
   eye: Vector3,
@@ -330,7 +357,7 @@ export function bedBreathDue(
  * back room, as soon as the altar is in her view (within `inView` degrees), or after
  * `patience` s; out of it, after `offstage` s, unseen, so the telephone always rings.
  */
-export const ALTAR = { settle: 1.2, inView: 55, patience: 9, offstage: 25 };
+export const ALTAR = { settle: 0.65, inView: 55, patience: 3, offstage: 6 };
 
 export function altarDue(holding: number, inside: boolean, away: number): boolean {
   if (holding < ALTAR.settle) return false;
@@ -346,12 +373,12 @@ export function altarDue(holding: number, inside: boolean, away: number): boolea
  * may ring (`done`).
  */
 export const OMEN = {
-  candles: [0.55, 1.35, 2.05],
-  incense: [0.3, 4.0] as const,
-  print: 2.7,
+  candles: [0.08, 0.29, 0.64],
+  incense: [0.12, 1.5] as const,
+  print: 0.98,
   printTilt: 4,
-  brownout: 4.3,
-  done: 4.3 + 5.2,
+  brownout: 1.6,
+  done: 1.6 + 2.65,
 };
 
 /**
@@ -363,19 +390,15 @@ export const BROWNOUT = {
   /** [s, level] corners; a flutter rides on the slopes between them. */
   curve: [
     [0, 1],
-    [1.1, 0.62],
-    [1.3, 0.36],
-    [1.45, 0.56],
-    [2.9, 0.3],
-    [3.15, 0.46],
-    [4.2, 0.08],
-    [4.35, 0.22],
-    [4.5, 0.03],
-    [4.62, 0.12],
-    [4.75, 0],
+    [0.22, 0.4],
+    [0.46, 0.56],
+    [1.62, 0.39],
+    [2.05, 0.32],
+    [2.23, 0.11],
+    [2.4, 0],
   ] as const satisfies readonly (readonly [number, number])[],
   /** Seconds until it is over. */
-  length: 4.75,
+  length: 2.4,
 };
 
 export function brownoutAt(t: number): number {
@@ -427,15 +450,15 @@ export const DOORWAY = { x: 0.6, y: 9.5 };
  * (Blender y `from`..`to`), at least `distance` m off, looking down the walkway to the
  * back room's doorway (within `facing` degrees).
  */
-export const SIGHTING = { after: 5, from: 2.0, to: 8.4, distance: 2.6, facing: 24 };
+export const SIGHTING = { after: 1.25, from: 2.0, to: 8.4, distance: 2.6, facing: 32 };
 
 export function sightingDue(sinceCall: number, eye: Vector3, forward: Vector3): boolean {
   if (sinceCall < SIGHTING.after || inBackRoom(eye)) return false;
   const [, y] = plan(eye);
   if (y < SIGHTING.from || y > SIGHTING.to) return false;
-  const door = runtime(DOORWAY.x, DOORWAY.y, 0);
+  const door = runtime(DOORWAY.x, DOORWAY.y, 1.5);
   if (along(eye, door) < SIGHTING.distance) return false;
-  return angleTo(eye, forward, door) <= SIGHTING.facing;
+  return inGaze(eye, forward, door, SIGHTING.facing);
 }
 
 /**
@@ -444,7 +467,7 @@ export function sightingDue(sinceCall: number, eye: Vector3, forward: Vector3): 
  * nothing; standing still `stillCreak` s, a board creaks right over her. From the
  * sighting (or `fallback` s after the call), until she is within `gate` m of the stairs.
  */
-export const UPSTAIRS = { delay: 0.32, behind: 1.3, stillCreak: 4, fallback: 25, gate: 2.3 };
+export const UPSTAIRS = { delay: 0.23, behind: 1.3, stillCreak: 2.7, fallback: 7, gate: 2.3 };
 
 /** Where the step above lands: over the floor `behind` m back along her heading. */
 export function stepAbove(feet: Vector3, forward: Vector3): Vector3 {
