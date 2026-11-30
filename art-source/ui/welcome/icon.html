@@ -1,0 +1,33 @@
+<!doctype html>
+<!--
+  The game's icons, from the logo: GHOST over DEBT for the browser tab, and the Khmer title
+  (បំណុល in the logo's red over ខ្មោច in its bone) for the home screen. A lighter wear than
+  the logo's, so the letters hold at 32 px. Render at 2x, then encode with
+  tools/ui/encode-welcome.mjs:
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars       --default-background-color=00000000 --force-device-scale-factor=2 --window-size=360,180       --screenshot=art-source/ui/welcome/icon-raw.png "file://$PWD/art-source/ui/welcome/icon.html"
+-->
+<html lang="en"><head><meta charset="utf-8"><style>
+@font-face{font-family:Shoulders;src:url("../../fonts/BigShouldersDisplay-VF.ttf");font-weight:100 900}
+@font-face{font-family:Koulen;src:url("../../fonts/Koulen-Regular.ttf")}
+html,body{margin:0;background:transparent}
+.row{display:flex}
+.t{width:180px;height:180px;background:#0b0a09;overflow:hidden}
+.w{filter:url(#worn);display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%}
+.bone{color:#e6dfcf}.red{color:#b3231a}
+.sh{font-family:Shoulders;font-weight:900;line-height:.8;font-size:70px;letter-spacing:1px}
+.km{font-family:Koulen;letter-spacing:0;white-space:nowrap}
+.k1{font-size:60px;line-height:.98}
+.k2{font-size:64px;line-height:.98;margin-top:-4px}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><filter id="worn" x="-5%" y="-5%" width="110%" height="110%">
+<feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="3" result="m"/>
+<feDisplacementMap in="SourceGraphic" in2="m" scale="3" result="d"/>
+<feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" seed="7" result="fine"/>
+<feColorMatrix in="fine" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -12 10.4" result="specks"/>
+<feComposite in="d" in2="specks" operator="in" result="d1"/>
+<feGaussianBlur in="d1" stdDeviation="0.4"/>
+</filter></svg>
+<div class="row">
+<div class="t"><div class="w"><span class="sh bone">GHOST</span><span class="sh red">DEBT</span></div></div>
+<div class="t"><div class="w" lang="km"><span class="km k1 red">បំណុល</span><span class="km k2 bone">ខ្មោច</span></div></div>
+</div></body></html>

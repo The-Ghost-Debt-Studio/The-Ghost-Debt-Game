@@ -1,42 +1,58 @@
 # Welcome screen and title identity
 
-The welcome screen follows the user-selected Home Sweet Home reference for mood only: a realistic, dim interior rendered from the game itself, hand-smeared red title lettering, film grain and a sparse text menu with a red selection mark. The scene, lettering and behaviour are original to The Ghost Debt. The Cambodian house, Khmer title and Episode I identity are preserved.
+The welcome screen plays like a 1990s horror-game title over a VHS tape: Sora's studio at night, seen from the hall doorway, rendered in Blender Cycles from the game's own studio scene, under a stencilled marquee logo, a red-bar menu and a camcorder's on-screen display. It was redesigned on 30 November 2026 (Home Sweet Home's posters and title screen as mood references only); the earlier ritual-hall title, its Neak Ta haunt, painted brush lettering and synthesised chant are retired. Everything on it is original to The Ghost Debt.
 
-Reference: https://www.mobygames.com/game/96548/home-sweet-home/screenshots/windows/960273/
+## Logo
 
-## Assets
+The official logo since 30 November 2026: “THE” over “GHOST” in bone and “DEBT” in red, set in Big Shoulders Display (900), with the Khmer title បំណុលខ្មោច in Koulen on a red badge beneath, all worn by an SVG filter (displaced edges, specks and bare patches). Source: `art-source/ui/welcome/logo.html`, rendered with Chrome at 2× (the command is in its header) to `logo-raw.png`.
 
-The title scene is key art, not the Episode 1 layout: the village house hall seen from the front door, dressed for a binding ritual. The camera's lens shift puts the hall in the right of the frame and leaves the dark left side for the menu. Blood-soaked red cords web the whole room from the family altar, out to both walls and behind the menu, with hanks of black hair knotted to them, cloth effigies hanging from them by the neck and paper charms on both walls. Uncle Sok's coffin lies across the frame in the open floor beside the menu, its long side to the camera, inside a circle of floor candles and a sigil that catches the moonlight like chalk, under incense smoke, something has been dragged from it out of the back door, and paper charms with red brush marks (abstract, not writing) are pinned to the walls. The black Neak Ta has glowing eyes.
+- `public/assets/ui/welcome-title.webp`: the logo, 1100 px wide with alpha. It heads the welcome screen, the listening screen, the pause menu, the Credits dialog and the end credits.
+- Icons (`art-source/ui/welcome/icon.html`, a lighter wear so the letters hold when small): GHOST over DEBT for the browser tab (`public/favicon.png`, 32 px) and the Khmer title, បំណុល in red over ខ្មោច in bone, for the home screen (`public/apple-touch-icon.png`, 180 px). Check the Khmer with the advisor.
 
-The coffin lid is rebuilt for the title: black lacquer gone to craquelure, flaking to dark teak, with worn gilt mouldings and a medallion on the foot. The lid has been shoved round on the rim, leaving a wide wedge of the dark inside facing the camera. The red cords that tied it shut have snapped and their frayed ends hang. Bloody handprints are dragged down its end and across its slope, beside fingernail gouges down to pale wood. Nails torn up along the rim are bent outward, the funeral flowers on it have blackened, and long black hair spills out of the gap and down the front of the coffin.
+The fonts' sources and SIL OFL licences are in `art-source/fonts/`; Big Shoulders Display also ships in `public/fonts/` for the menu.
 
-- `public/assets/ui/welcome-hall.webp`: the empty hall.
-- `public/assets/ui/welcome-hall-far.webp` and `welcome-hall-near.webp`: the same frame with the Neak Ta by the back door, and at the far end of the open coffin, against the lit doorway. They are full plates shown over the empty hall.
-- `public/assets/ui/welcome-cords.webp`, `welcome-cords-far.webp` and `welcome-cords-near.webp`: the cords, their dolls and hair alone on transparency, with the room (and the Neak Ta, where it stands) cut out of them. The plates leave the cords out but keep their shadows.
-- `src/ui/html/welcomeCordPaths.ts`: the cords projected into the frame, for the blood beads.
-- `public/assets/ui/welcome-title.webp`: “THE GHOST DEBT” painted as wet red brush strokes. No font is used: each letter is a stroke skeleton dragged with a simulated bristle brush that runs dry, followed by drips and splatter. This lettering is the game's official logo (the lettering chosen 31 October 2026, repainted for the new name on 29 November 2026; chosen over a cord seal, a threaded serif wordmark, a ledger stamp and gilt Moul on lacquer). Use it, with the red Khmer title បំណុលខ្មោច above it, wherever the game is branded: the welcome screen and the end credits. It does not read at icon size, so the favicon is a single "G" painted with the same brush and red (`art-source/ui/favicon-letter.png`) on the title's near-black, as `public/favicon.png` (32 px) and `public/apple-touch-icon.png` (180 px).
+## Scene assets
 
-Everything is rendered in Blender Cycles from `ep1_area_village.blend` with the game's own geometry, coffin and Neak Ta, at 1920×1080 from one camera and seed, and graded cold and desaturated with only the lamps, candles and red paint keeping their colour.
+`tools/ui/render-welcome-studio.py` renders the studio from one camera and seed (`EYE (3.9, 4.9, 1.55)`, looking at `(0.6, 1.4, 0.95)`, 24 mm), AgX:
+
+- `room`: the room as the level lights it (wall sconce over the desk, the green banker's lamp).
+- `dim`: the same with the lamps browned out (lights at 12 %, bulb emission at 15 %), for the sconce's stutter.
+- `sweep`: only a car's headlights passing in the street below, shining up through the balcony doors and dragging the panes' shapes across the ceiling and walls, everything else black: 72 frames, 3 s at 24 fps, added over the room.
+
+`tools/ui/encode-welcome.mjs` turns the sources in `art-source/ui/welcome/` (kept out of Git) into `public/assets/ui/welcome-room.webp` and `welcome-dim.webp` (1920×1080, WebP 86), `welcome-sweep.mp4` (1280×720 H.264 CRF 18, BT.709 tagged, about 0.5 MB: indistinguishable from the frames under the grade), the logo and the icons.
 
 Rebuild from the repository root (the .blend is never saved):
 
 ```sh
-B=art-source/blender/ep1/ep1_area_village.blend
-for m in empty far near; do
-  blender -b $B -P tools/ui/render-title-scene.py -- /tmp/hall-$m.png $m 1920 128
-  blender -b -P tools/ui/grade-title-scene.py -- /tmp/hall-$m.png /tmp/hall-$m-graded.png
-  blender -b $B -P tools/ui/render-title-scene.py -- /tmp/cords-$m.png threads-$m 1920 128
-  blender -b -P tools/ui/grade-title-scene.py -- /tmp/cords-$m.png /tmp/cords-$m-graded.png cords
-done
-blender -b $B -P tools/ui/render-title-scene.py -- src/ui/html/welcomeCordPaths.ts threads-data
-npx prettier --write src/ui/html/welcomeCordPaths.ts
-blender -b -P tools/ui/paint-title.py -- /tmp/title.png 31
-blender -b -P tools/ui/paint-title.py -- /tmp/listen.png 7 listen
-blender -b -P tools/ui/paint-title.py -- art-source/ui/favicon-letter.png 17 icon
-node tools/ui/encode-favicon.mjs art-source/ui/favicon-letter.png public/favicon.png 32 public/apple-touch-icon.png 180
+B=art-source/blender/ep1/ep1_area_studio.blend
+W=art-source/ui/welcome
+blender -b $B -P tools/ui/render-welcome-studio.py -- $W/room.png room
+blender -b $B -P tools/ui/render-welcome-studio.py -- $W/dim.png dim
+blender -b $B -P tools/ui/render-welcome-studio.py -- $W/sweep sweep 1280
+# logo-raw.png and icon-raw.png: see the headers of logo.html and icon.html
+node tools/ui/encode-welcome.mjs
 ```
 
-Encode with sharp: the three plates at WebP quality 90, the cord layers at 88 with alpha, the title resized to 1600 px wide at 88 with alpha. The entry screen's lettering is resized to 1600 px at 88 with alpha. Its background is the empty hall with the cord layer over it, resized to 960 px, blurred (sigma 10), dimmed to 85 % and saved at WebP quality 80. The script also has an animated `loop` mode and transparent `figure-far|figure-near` layers; they were tried for the title and set aside in favour of the still plates.
+The listening screen reuses `welcome-room.webp`. The earlier title's ritual-hall renders, painted lettering and their tools were retired with it (in Git history before 30 November 2026).
+
+## The tape
+
+`src/ui/html/welcomeTape.ts` and `welcome.css`:
+
+- The render sits at its cover crop and creeps in over 90 s, drifting like a hand-held camcorder (slow layered sways of a few pixels and a hair of roll).
+- The picture is graded faded and warm (brightness .72, saturation .8, contrast 1.12, sepia .14, a half-pixel blur) and split into a red copy and a cyan copy 2.5 px apart, the VHS colour bleed.
+- The sconce stutters every 4–12 s: a few quick dips toward the dim plate.
+- Every 16–26 s (first at 5 s) a car passes below the balcony: the headlight clip plays, screen-blended over the room, fading in and out over half a second.
+- Dust turns in the sconce's light (about 61 % across, 36 % down the render).
+- Over it all: scan lines rolling, grey tape snow, a vignette and the left-hand shade behind the menu, and every 14–24 s a tracking glitch (a band rolling up the picture, a jump, the colours tearing to 9 px).
+- The camcorder's display: “PLAY ▶” blinking at the top right and an SP tape counter running from 0:00:00.
+- The menu is set in Big Shoulders Display with the VHS colour fringe; the choice under the pointer or keyboard focus gets the red bar and a blinking ▶. The logo breathes like a tube.
+
+Hidden tabs hold every timer and pause the animations. Reduced motion keeps the still picture, its grade, the scan lines and one frame of snow: no creep, drift, dust, flicker, headlights, glitches or blinking.
+
+## Sound
+
+The title music is “Creepy Music Box”, supplied by the studio (`art-source/audio/music/dark-music-creepy-music-box.mp3`, source and licence to be recorded before release). `tools/audio/make-welcome-music.sh` trims its silences, crossfades its last 4 s into its start for a seamless 176.6 s loop, levels it to -20 LUFS and writes `public/assets/ui/mus_welcome_music_box.ogg` (Opus) and `.m4a` (AAC fallback). `src/audio/WelcomeAmbience.ts` streams it through a looping audio element into Web Audio. Sound is on by default: the music fades in as soon as the screen opens wherever the browser allows sound, and otherwise at the player's first click, tap or key press. It follows the shared sound setting and the footer toggle, mutes and pauses in hidden tabs, and fades away over 1.2 s when a game starts, after which the element and its audio context are released.
 
 ## Behavior
 
@@ -46,7 +62,7 @@ Existing `?start=act1`, `?continue` and recognized spike URLs retain their direc
 
 ## Listening screen
 
-After the scene loads, a dedicated listening screen replaces the old click-to-begin card. It matches the title screen. Behind it is the same ritual hall, cords and all, heavily blurred and slowly drifting, as if the eyes have not adjusted to the dark (`public/assets/ui/entry-hall.webp`), under a dark vignette and the title's film grain. The red បុណ្យសព mark sits above “LISTEN CLOSELY.”, painted with the title's brush tool in ash-white paint (`public/assets/ui/entry-listen.webp`). Below it come the headphones recommendation, the line explaining that directional sound helps locate things in the darkness, and a plain “Press Enter to begin” with the menu's red paint smear breathing beside it. An L–R line under the prompt lights up on the side a whisper is crossing. Enter starts the scene from anywhere on the screen; the focused button also supports pointer activation. Clicking the background does not start play.
+After the scene loads, a dedicated listening screen replaces the old click-to-begin card. It matches the title screen: behind it is the title's studio, graded the same, heavily blurred and slowly drifting, as if the eyes have not adjusted to the dark, under a vignette, the tape's scan lines and snow and the camcorder's “PLAY ▶”. The logo sits above “LISTEN CLOSELY.” in heavy tape capitals with the VHS colour bleed. Below it come the headphones recommendation, the line explaining that directional sound helps locate things in the darkness, and “Press Enter to begin” on the menu's red bar with its blinking play mark. An L–R line under the prompt lights up on the side a whisper is crossing. Enter starts the scene from anywhere on the screen; the focused button also supports pointer activation. Clicking the background does not start play.
 
 While it waits, the screen has its own quiet soundscape (`src/audio/EntryAmbience.ts`, synthesised in `entryDread.ts` and `dread.ts`): a low drone with two tones beating against each other, and rain far off. Every 5.5–7.5 seconds a whisper crosses the head from the left ear to the right, a little closer each time, sometimes followed by knocks behind to the right or boards creaking to the left. It is kept well below the welcome screen, so players can set their volume. Pressing Enter cuts it all off under a sharp breath at the ear and a heavy thud, and the scene fades in on the silence that follows. Browsers allow sound only after a gesture: coming from the title menu it plays, and on a direct link the screen stays silent until Enter. It respects the shared sound setting and mutes in hidden tabs.
 
@@ -56,14 +72,10 @@ Audio unlock and pointer capture run synchronously inside the activation gesture
 
 ## In-game text
 
-Subtitles, hints, dialogs, story cards and the listening screen share the title screen's look through the tokens in `src/ui/html/design-system.css`: cold black, bone text and blood red used as paint (heading rules, button smears, keycap underlines, speaker marks). Screen headings are spaced Ubuntu capitals, not a serif; letter spacing is dropped for Khmer. Physical paper (documents, the notebook, the ending pages) keeps its own palette and Georgia headings.
+Every screen shares the title screen's look through the tokens and classes in `src/ui/html/design-system.css` (redone 30 November 2026): near black, bone text (#e6dfcf) and the logo's red (#b3231a). Headings, menu choices, buttons, labels, keycaps, the loading bar, the speaker in subtitles, the objective, the night clock and the “Saving” light (a blinking REC dot) are set in Big Shoulders Display with the VHS red/cyan colour bleed (`--ui-tape-fringe`); reading text (subtitles, hints, notes, credits) stays in Ubuntu for legibility. A button's hover and keyboard focus is the menu's solid red bar; primary buttons sit on it. Panels (the title's dialogs, the satchel, requirements and error pages) are dark tape with scan lines and a red bar across the top (`--ui-tape-panel`). Full-screen views add `.ui-tape` (rolling scan lines and snow) and `.ui-osd` (the camcorder's display). Letter spacing is dropped for Khmer.
 
-## Living atmosphere
+- The pause menu is the frozen frame as a paused tape: drained of colour and trembling, scan lines and snow, “❚❚ PAUSE” blinking at the top right, the logo, the night's clock, a heavy “PAUSED” that tears out of register now and then, and the title's red-bar menu on the left (the pointer moves the bar; Up and Down walk it). The eyes at the edge of the dark remain.
+- The end credits leave the paper for the tape panel with the logo.
+- The Credits dialog opens with the logo.
 
-The scene fades up from black and creeps slowly inward. Dust turns in the back-door moonlight and animated grain covers the frame. All layers track the image's cover crop.
-
-The cords are alive (`src/ui/html/welcomeCords.ts`). A small WebGL pass draws the cord layer displaced by a slow sway and a fine tremble, held still near the coffin and the frame's left edge, so their ends stay tied. A dull red pulse runs outward from the altar along them, like something feeding. Blood beads slide along each cord to its lowest point, swell there and drip. When the Neak Ta appears beside the coffin, every cord thrashes in travelling waves and the beads run; smaller shudders mark its other moves. The pass runs at about 30 fps and stops in hidden tabs. Without WebGL, or with reduced motion, the static cord layer is shown instead.
-
-The Neak Ta haunts the room in a cycle. It stands by the altar when the menu appears; after 9–14 seconds the lamps gutter to near-black and it is gone. 5–9 seconds later they gutter again and it is suddenly at the far end of the open coffin, close: the frame jolts and the edges bleed red. About two seconds later it is gone, and after another 5–9 seconds it is back by the altar. Every change is timed to a stinger whose hit lands on the darkest frame. Hidden tabs postpone the cycle and pause the visual loops. Reduced-motion preferences show the figure by the altar, with no flicker, jolt, grain or drift.
-
-The welcome screen synthesizes all of its sound with Web Audio (`src/audio/welcomeDread.ts`); nothing is downloaded. The background is a funeral chant gone wrong: six low male voices recite rhythmic, wordless syllables in unison, each phrase ending on a long hum that sags flat, with one voice a semitone low and one an octave below, in a reverberant hall. Under it: the original bell motif far away, a whisper bed with creaking boards and three slow knocks, quiet rain and wind. Stingers mark the Neak Ta: a sub drop and cracked bell as it returns, the same with a shrieking string cluster and a whisper when it is close, and an inhale and thud when it vanishes. Synthesis runs in a worker after the first gesture, so the menu never stalls; rain and wind start at once and the chant fades in a moment later. Audio is created only after a player gesture, respects the shared sound setting, and has a visible ambience toggle in the footer. Hidden tabs are muted. Starting or continuing fades out every source, including stingers, and closes the menu audio context, so the soundscape cannot continue under gameplay.
+Physical paper (documents, the notebook, the other ending pages) keeps its own palette and Georgia headings, without the colour bleed. `/tests/browser/text-system.html` shows every screen, the pause menu included.

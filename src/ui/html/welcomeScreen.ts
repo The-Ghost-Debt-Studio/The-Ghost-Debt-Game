@@ -1,8 +1,7 @@
 import { SaveStore } from "@/systems/saves/SaveStore";
 import { checkpointName } from "@/systems/saves/Checkpoints";
 import { WelcomeAmbience } from "@/audio/WelcomeAmbience";
-import { STINGER_HIT, type Stinger } from "@/audio/welcomeDread";
-import { animateCords, type CordLayer } from "./welcomeCords";
+import { playTape } from "./welcomeTape";
 import "./welcome.css";
 import { setControlText } from "./controlText";
 import { mountGraphicsMenu } from "./graphicsMenu";
@@ -120,27 +119,40 @@ export async function showWelcomeScreen(
   detecting: Promise<DeviceProfile> | null = null,
 ): Promise<WelcomeSettings> {
   const settings = readWelcomeSettings();
+  const ui = `${import.meta.env.BASE_URL}assets/ui/`;
+  /** One plate as the tape shows it: red split from green and blue, a hair apart. */
+  const tapePlate = (name: string) =>
+    `<img class="welcome-cyan" src="${ui}welcome-${name}.webp" alt=""><img class="welcome-red" src="${ui}welcome-${name}.webp" alt="">`;
   let device: DeviceProfile | null = null;
   void detecting?.then((profile) => (device = profile)).catch(() => undefined);
   root.hidden = false;
   root.innerHTML = `
     <main class="welcome" aria-label="The Ghost Debt main menu">
-      <div class="welcome-stage" aria-hidden="true" data-presence="far">
-        <div class="welcome-shake"><div class="welcome-frame">
-          <div class="welcome-plate"></div>
-          <div class="welcome-plate welcome-far"></div>
-          <div class="welcome-plate welcome-near"></div>
-          <div class="welcome-plate welcome-cords"></div>
-          <div class="welcome-dust"></div>
+      <div class="welcome-stage" aria-hidden="true">
+        <svg class="welcome-filters" width="0" height="0">
+          <filter id="welcome-red"><feColorMatrix values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/></filter>
+          <filter id="welcome-cyan"><feColorMatrix values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter>
+        </svg>
+        <div class="welcome-frame"><div class="welcome-drift">
+          <div class="welcome-picture">
+            ${tapePlate("room")}
+            <div class="welcome-dim">${tapePlate("dim")}</div>
+            <video class="welcome-sweep" src="${ui}welcome-sweep.mp4" muted playsinline preload="auto" disablepictureinpicture></video>
+          </div>
+          <canvas class="welcome-dust" width="1920" height="1080"></canvas>
         </div></div>
-        <div class="welcome-blood"></div>
-        <div class="welcome-dark"></div>
-        <div class="welcome-grain"></div>
+        <div class="welcome-shade"></div>
+        <div class="welcome-scan"></div>
+        <canvas class="welcome-noise" width="320" height="180"></canvas>
+        <div class="welcome-band"></div>
+      </div>
+      <div class="welcome-osd" aria-hidden="true">
+        <p>PLAY <span>▶</span></p>
+        <p class="welcome-counter">SP 0:00:00</p>
       </div>
       <section class="welcome-content">
         <header class="welcome-brand">
-          <p class="welcome-khmer" lang="km">បំណុលខ្មោច</p>
-          <h1><img class="welcome-logo" src="${import.meta.env.BASE_URL}assets/ui/welcome-title.webp" alt="The Ghost Debt" width="1439" height="1134"></h1>
+          <h1><img class="welcome-logo" src="${ui}welcome-title.webp" alt="The Ghost Debt" width="1100" height="1039"></h1>
           <p class="welcome-chapter">Episode I <span aria-hidden="true">·</span> The House of Mourning</p>
         </header>
         <nav class="welcome-menu" aria-label="Main menu">
@@ -209,7 +221,14 @@ export async function showWelcomeScreen(
     startBackgroundPrefetch(nextPrefetchGroups("welcome-new"));
   }
   root.querySelector<HTMLElement>(".welcome")!.dataset.resume = String(hasSave);
-  menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
+  /** The red bar marks one choice at a time: the focused one, which the pointer also moves. */
+  const select = (choice: HTMLButtonElement) => {
+    for (const button of menu.querySelectorAll("button"))
+      button.toggleAttribute("data-selected", button === choice);
+  };
+  const first = menu.querySelector<HTMLButtonElement>("button:not(:disabled)");
+  if (first) select(first);
+  first?.focus({ preventScroll: true });
 
   return new Promise((resolve) => {
     const abort = new AbortController();
@@ -219,18 +238,26 @@ export async function showWelcomeScreen(
       ambience.setVisible(visible);
       root.querySelector(".welcome")?.classList.toggle("welcome-paused", !visible);
     };
-    // Decode the Neak Ta's plates now, so neither arrives a beat late when it is revealed.
-    for (const name of ["hall-far", "hall-near"]) {
-      const image = new Image();
-      image.src = `${import.meta.env.BASE_URL}assets/ui/welcome-${name}.webp`;
-      void image.decode().catch(() => undefined);
-    }
-    const cords = animateCords(root.querySelector<HTMLElement>(".welcome-frame")!, abort.signal);
-    haunt(
+    playTape(
       root.querySelector<HTMLElement>(".welcome-stage")!,
+      root.querySelector<HTMLElement>(".welcome-counter")!,
       abort.signal,
-      (kind) => ambience.cue(kind),
-      cords,
+    );
+    menu.addEventListener(
+      "focusin",
+      (event) => {
+        const button = (event.target as HTMLElement).closest("button");
+        if (button) select(button);
+      },
+      listen,
+    );
+    menu.addEventListener(
+      "pointerover",
+      (event) => {
+        const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button:enabled");
+        if (button && button !== document.activeElement) button.focus({ preventScroll: true });
+      },
+      listen,
     );
     document.addEventListener("visibilitychange", visibility, listen);
     visibility();
@@ -243,13 +270,17 @@ export async function showWelcomeScreen(
       listen,
     );
     window.addEventListener("pageshow", visibility, listen);
+    // The music plays from the start where the browser allows it; where it waits for the
+    // player, the first click, tap or key press starts it.
+    unlockAmbience();
     const gesture = (event: Event) => {
       const target = event.target as HTMLElement;
       if (target.closest('[data-action="ambience"], input[name="sound"]')) return;
       unlockAmbience();
     };
-    root.addEventListener("pointerdown", gesture, listen);
-    root.addEventListener("keydown", gesture, listen);
+    // A tap only counts as permission once the finger lifts, hence pointerup as well.
+    for (const type of ["pointerdown", "pointerup", "keydown"])
+      root.addEventListener(type, gesture, listen);
     const start = (continuing: boolean) => {
       if (!continuing && hasSave) cancelBackgroundPrefetch();
       // Phones and tablets play best full screen and sideways; the press is the gesture that allows it.
@@ -305,7 +336,7 @@ export async function showWelcomeScreen(
               "Settings",
               `
             <label class="welcome-setting">Sound <input name="sound" type="checkbox" ${settings.sound ? "checked" : ""}></label>
-            <p class="welcome-note">Controls the title theme, ambience and game sound. Headphones recommended.</p>
+            <p class="welcome-note">Controls the title music and the game’s sound. Headphones recommended.</p>
             <label class="welcome-setting" for="welcome-sensitivity">Mouse sensitivity</label>
             <input id="welcome-sensitivity" name="sensitivity" aria-label="Mouse sensitivity" type="range" min="0.0005" max="0.005" step="0.0001" value="${settings.sensitivity}">
             <label class="welcome-setting">Invert vertical look <input name="invertY" type="checkbox" ${settings.invertY ? "checked" : ""}></label>
@@ -337,7 +368,7 @@ export async function showWelcomeScreen(
           case "credits":
             open(
               "Credits",
-              `<p>The Ghost Debt</p><p>A game by Rithy Bondeth.</p><p class="welcome-note">Built with Babylon.js and Havok. Ubuntu font by Canonical; Preah Vihear by Danh Hong. Patrick Hand and Freehand are used in Sora’s sketchbook.</p><p class="welcome-note">Library assets from Poly Haven, character bases from the MakeHuman Community and sounds from Kenney (all CC0). Archive photographs by Léon Busy, 1921, Albert Kahn Museum (CC0).</p>${MODEL_CREDITS}<p class="welcome-note">Title scene rendered from the game’s own house in Blender Cycles; title lettering painted procedurally for this game. Original title music synthesized for this game.</p>`,
+              `<img class="welcome-credits-logo" src="${ui}welcome-title.webp" alt="The Ghost Debt" width="1100" height="1039"><p>A game by Rithy Bondeth.</p><p class="welcome-note">Built with Babylon.js and Havok. Ubuntu font by Canonical; Preah Vihear by Danh Hong. Patrick Hand and Freehand are used in Sora’s sketchbook. Title and logo set in Big Shoulders Display (The Big Shoulders Project Authors) and Koulen (Danh Hong).</p><p class="welcome-note">Library assets from Poly Haven, character bases from the MakeHuman Community and sounds from Kenney (all CC0). Archive photographs by Léon Busy, 1921, Albert Kahn Museum (CC0).</p>${MODEL_CREDITS}<p class="welcome-note">Title scene rendered from Sora’s studio in Blender Cycles. Title music: “Creepy Music Box”.</p>`,
             );
             break;
           case "fullscreen":
@@ -419,61 +450,6 @@ export async function showWelcomeScreen(
       listen,
     );
   });
-}
-
-type Presence = "far" | "none" | "near";
-
-/**
- * Each step: how long the room holds, what comes next, and the stinger that
- * lands as it changes. The Neak Ta stands by the altar, is gone when the lamps
- * gutter, returns for a moment beside the open coffin, then is gone again.
- */
-const hauntSteps: Record<Presence, { hold: [number, number]; next: Presence; cue: Stinger }> = {
-  far: { hold: [9000, 14000], next: "none", cue: "vanish" },
-  none: { hold: [5000, 9000], next: "near", cue: "near" },
-  near: { hold: [1800, 2600], next: "none", cue: "vanish" },
-};
-
-/** Swaps the plates during the darkest frame of a flicker, timed to the stinger's hit. */
-function haunt(
-  stage: HTMLElement,
-  signal: AbortSignal,
-  cue: (kind: Stinger) => void,
-  cords: CordLayer,
-): void {
-  stage.dataset.presence = "far";
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  let timer = 0;
-  let afterNear = false;
-  const schedule = (state: Presence) => {
-    const step = hauntSteps[state];
-    // After the near visit the room empties, then the figure is back by the altar.
-    const next = state === "none" && afterNear ? "far" : step.next;
-    const [min, max] = step.hold;
-    timer = window.setTimeout(
-      () => {
-        if (document.hidden) return schedule(state);
-        cue(state === "none" && next === "far" ? "appear" : step.cue);
-        timer = window.setTimeout(
-          () => {
-            stage.classList.remove("welcome-flicker");
-            void stage.offsetWidth;
-            stage.classList.add("welcome-flicker");
-            timer = window.setTimeout(() => {
-              stage.dataset.presence = next;
-              cords.setPresence(next);
-              afterNear = next === "near" ? true : next === "far" ? false : afterNear;
-              schedule(next);
-            }, 300);
-          },
-          STINGER_HIT * 1000 - 300,
-        );
-      },
-      min + Math.random() * (max - min),
-    );
-  };
-  schedule("far");
-  signal.addEventListener("abort", () => clearTimeout(timer));
 }
 
 /** Best effort: iPhone Safari has no page fullscreen, and orientation lock needs fullscreen. */

@@ -1,60 +1,60 @@
-import { seededRandom } from "./synth";
-import { loadDread, type DreadBank, type Stinger } from "./welcomeDread";
+/** How loud the title music sits (it is mastered to -20 LUFS). */
+const LEVEL = 0.75;
+/** Seconds the music takes to fade away when the game starts. */
+const FADE_OUT = 1.2;
+
+/** The title music's URL: Opus where the browser plays it, AAC otherwise. */
+export function welcomeMusicUrl(probe: Pick<HTMLMediaElement, "canPlayType">): string {
+  const base = `${import.meta.env.BASE_URL}assets/ui/mus_welcome_music_box`;
+  return probe.canPlayType('audio/ogg; codecs="opus"') ? `${base}.ogg` : `${base}.m4a`;
+}
 
 /**
- * A wrong funeral chant over whispers and creaks under rain, timber
- * and wind, plus stingers cued by the apparitions; gesture-activated.
+ * The title music: a creepy music box, streamed and looped (the file's end is crossfaded
+ * into its start, tools/audio/make-welcome-music.sh). On by default: it fades in as soon as
+ * the browser allows sound, mutes and pauses while hidden or switched off, and fades away
+ * when the game starts.
  */
 export class WelcomeAmbience {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
-  private readonly sources: AudioScheduledSourceNode[] = [];
-  private readonly cues = new Set<AudioBufferSourceNode>();
-  private stingers: Partial<Record<Stinger, AudioBuffer>> = {};
+  private music: HTMLAudioElement | null = null;
   private disposed = false;
   private visible = true;
 
   constructor(
     private enabled: boolean,
     private readonly createContext = () => new AudioContext(),
-    private readonly loadBank: (rate: number) => Promise<DreadBank> = loadDread,
+    private readonly createAudio = () => new Audio(),
   ) {}
 
   get started(): boolean {
-    return this.context?.state === "running" && !this.disposed;
+    return !this.disposed && this.context?.state === "running" && this.music?.paused === false;
   }
 
-  /** Call directly from a player gesture so browser autoplay rules are respected. */
+  /**
+   * Starts the music. Browsers that hold sound back until the player interacts refuse it
+   * (false); call it again from a click, tap or key press, which they allow.
+   */
   async unlock(): Promise<boolean> {
     if (this.disposed || !this.enabled || !this.visible) return false;
     try {
       if (!this.context) this.build();
       const context = this.context!;
+      // Asked for inside the gesture itself: some browsers allow playback only there.
+      const playing = this.music!.play().then(
+        () => true,
+        () => false,
+      );
       await context.resume();
+      const played = await playing;
       if (this.disposed || this.context !== context) return false;
       this.updateGain();
-      return context.state === "running";
+      return played && this.started;
     } catch {
       // The game remains playable when a browser or output device denies audio.
       return false;
     }
-  }
-
-  /**
-   * Plays a stinger now; its hit lands STINGER_HIT seconds later. Silent until
-   * unlocked and synthesised.
-   */
-  cue(kind: Stinger): void {
-    const context = this.context;
-    const buffer = this.stingers[kind];
-    if (!context || !this.master || !buffer || !this.started || !this.enabled || !this.visible)
-      return;
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    source.connect(this.master);
-    source.onended = () => this.cues.delete(source);
-    this.cues.add(source);
-    source.start();
   }
 
   setEnabled(enabled: boolean): void {
@@ -68,125 +68,55 @@ export class WelcomeAmbience {
   }
 
   private updateGain(): void {
-    if (!this.context || !this.master || this.disposed) return;
-    const now = this.context.currentTime;
-    this.master.gain.cancelScheduledValues(now);
-    // Hide/mute immediately; fade gently back in to avoid a sudden drone onset.
-    if (!this.enabled || !this.visible) this.master.gain.setValueAtTime(0, now);
-    else this.master.gain.setTargetAtTime(0.32, now, 0.8);
+    const { context, master, music } = this;
+    if (!context || !master || !music || this.disposed) return;
+    const now = context.currentTime;
+    master.gain.cancelScheduledValues(now);
+    // Hide/mute at once and hold the music where it was; fade gently back in.
+    if (!this.enabled || !this.visible) {
+      master.gain.setValueAtTime(0, now);
+      music.pause();
+    } else {
+      master.gain.setTargetAtTime(LEVEL, now, 1.2);
+      if (music.paused) music.play().catch(() => undefined);
+    }
   }
 
   private build(): void {
     const context = this.createContext();
     this.context = context;
+    const music = this.createAudio();
+    this.music = music;
+    music.src = welcomeMusicUrl(music);
+    music.loop = true;
+    music.preload = "auto";
     const master = context.createGain();
     this.master = master;
     master.gain.value = 0;
-    master.connect(context.destination);
-
-    const buffer = context.createBuffer(2, context.sampleRate * 8, context.sampleRate);
-    const rand = seededRandom(1932);
-    for (let channel = 0; channel < 2; channel++) {
-      const data = buffer.getChannelData(channel);
-      for (let i = 0; i < data.length; i++) data[i] = (rand() * 2 - 1) * 0.28;
-    }
-    const rain = context.createBufferSource();
-    rain.buffer = buffer;
-    rain.loop = true;
-    const rainFilter = context.createBiquadFilter();
-    rainFilter.type = "lowpass";
-    rainFilter.frequency.value = 1800;
-    rainFilter.Q.value = 0.45;
-    const rainGain = context.createGain();
-    rainGain.gain.value = 0.5;
-    rain.connect(rainFilter).connect(rainGain).connect(master);
-    this.sources.push(rain);
-    rain.start();
-
-    // Close pitches beat slowly against one another, like distant resonant timber.
-    for (const [frequency, level] of [
-      [55, 0.035],
-      [55.23, 0.025],
-      [82.4, 0.009],
-    ]) {
-      const tone = context.createOscillator();
-      tone.type = "sine";
-      tone.frequency.value = frequency;
-      const gain = context.createGain();
-      gain.gain.value = level;
-      tone.connect(gain).connect(master);
-      this.sources.push(tone);
-      tone.start();
-    }
-
-    const wind = context.createBiquadFilter();
-    wind.type = "bandpass";
-    wind.frequency.value = 370;
-    wind.Q.value = 3.5;
-    const windGain = context.createGain();
-    windGain.gain.value = 0.12;
-    rain.connect(wind).connect(windGain).connect(master);
-    const breath = context.createOscillator();
-    breath.frequency.value = 0.067;
-    const depth = context.createGain();
-    depth.gain.value = 0.09;
-    breath.connect(depth).connect(windGain.gain);
-    this.sources.push(breath);
-    breath.start();
-
-    void this.loadBank(Math.min(24000, context.sampleRate)).then((bank) =>
-      this.attach(context, master, bank),
-    );
-  }
-
-  /** The chant and whispers join once synthesised, under the same gain and lifecycle. */
-  private attach(context: AudioContext, master: GainNode, bank: DreadBank): void {
-    if (this.disposed || this.context !== context) return;
-    const loop = (buffer: AudioBuffer, level: number) => {
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.loop = true;
-      const gain = context.createGain();
-      gain.gain.value = level;
-      source.connect(gain).connect(master);
-      this.sources.push(source);
-      source.start();
-    };
-    // No ringing bells under the title: chant and whispers loop at different lengths.
-    loop(this.stereoBuffer(context, bank.rate, bank.chant), 1);
-    loop(this.stereoBuffer(context, bank.rate, bank.bed), 1);
-    for (const kind of ["appear", "near", "vanish"] as const)
-      this.stingers[kind] = this.stereoBuffer(context, bank.rate, bank.stingers[kind]);
-  }
-
-  private stereoBuffer(
-    context: AudioContext,
-    rate: number,
-    [left, right]: [Float32Array, Float32Array],
-  ): AudioBuffer {
-    const buffer = context.createBuffer(2, left.length, rate);
-    buffer.getChannelData(0).set(left);
-    buffer.getChannelData(1).set(right);
-    return buffer;
+    context.createMediaElementSource(music).connect(master).connect(context.destination);
   }
 
   /** Fade away before gameplay and release the menu's entire audio graph. */
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    const context = this.context;
+    const { context, master, music } = this;
     if (!context) return;
     const now = context.currentTime;
-    this.master?.gain.cancelScheduledValues(now);
-    this.master?.gain.setValueAtTime(this.master.gain.value, now);
-    this.master?.gain.linearRampToValueAtTime(0, now + 0.22);
-    for (const source of [...this.sources, ...this.cues]) source.stop(now + 0.24);
-    this.sources.length = 0;
-    this.cues.clear();
+    master?.gain.cancelScheduledValues(now);
+    master?.gain.setValueAtTime(master.gain.value, now);
+    master?.gain.linearRampToValueAtTime(0, now + FADE_OUT);
     this.context = null;
     this.master = null;
-    setTimeout(() => {
-      void context.close().catch(() => undefined);
-    }, 280);
+    this.music = null;
+    setTimeout(
+      () => {
+        music?.pause();
+        music?.removeAttribute("src");
+        music?.load();
+        void context.close().catch(() => undefined);
+      },
+      FADE_OUT * 1000 + 60,
+    );
   }
 }

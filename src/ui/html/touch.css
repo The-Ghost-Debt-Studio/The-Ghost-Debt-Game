@@ -14,7 +14,7 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
-  font-family: var(--ui-font-body);
+  font-family: var(--ui-font-tape);
 }
 
 .touch-group {
