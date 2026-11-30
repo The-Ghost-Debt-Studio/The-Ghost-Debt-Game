@@ -19,12 +19,24 @@ export interface DeviceSignals {
   touchOnly: boolean;
   /** Shorter side of the screen in CSS pixels (0 if unknown): tells phones from tablets. */
   screenShort: number;
+  /** Logical CPU cores (`navigator.hardwareConcurrency`), 0 if unknown. */
+  hardwareConcurrency?: number;
+  /** Approximate RAM in GB (`navigator.deviceMemory`), 0 if unknown (Safari hides it). */
+  deviceMemory?: number;
+  /** Display scale factor (`window.devicePixelRatio`), 1 if unknown. */
+  devicePixelRatio?: number;
+  /** WebGPU `adapter.limits.maxTextureDimension2D`, 0 if unknown. */
+  maxTextureDimension2D?: number;
 }
 
 /** "mobile": a phone or tablet whose browser has no WebGPU (the message names the ones that do). */
 export type BlockReason = "no-webgpu" | "software-renderer" | "mobile";
 
 export type FormFactor = "desktop" | "tablet" | "phone";
+
+export type HardwareTier = "low" | "mid" | "high";
+
+export type MobileOS = "ios" | "android" | "other";
 
 export interface DeviceProfile {
   /** Null when the game can run; otherwise why it can't. */
@@ -37,6 +49,10 @@ export interface DeviceProfile {
   label: string;
   /** Phones and tablets play with touch controls and start on lighter settings. */
   formFactor: FormFactor;
+  /** Hardware spec tier used to tune mobile/tablet render targets and frame pacing. */
+  hardwareTier: HardwareTier;
+  /** Mobile OS family for iOS/Android-specific tuning and UX hints. */
+  os: MobileOS;
 }
 
 /**
@@ -50,6 +66,8 @@ export function classifyDevice(s: DeviceSignals): DeviceProfile {
   const label =
     [s.vendor, s.architecture, s.description].filter(Boolean).join(" · ") || "unknown GPU";
   const formFactor = formFactorOf(s);
+  const os = detectMobileOS(s.userAgent, s.maxTouchPoints);
+  const hardwareTier = classifyHardwareTier(s, formFactor, os);
   const result = (
     blocked: BlockReason | null,
     quality: QualityName,
@@ -60,6 +78,8 @@ export function classifyDevice(s: DeviceSignals): DeviceProfile {
     integrated,
     label,
     formFactor,
+    hardwareTier,
+    os,
   });
 
   if (!s.webgpu) return result(formFactor === "desktop" ? "no-webgpu" : "mobile", "low", false);
@@ -95,6 +115,42 @@ export function formFactorOf(s: DeviceSignals): FormFactor {
   // No mouse or trackpad at all (a Windows or ChromeOS tablet): touch controls.
   if (s.touchOnly) return small ? "phone" : "tablet";
   return "desktop";
+}
+
+export function detectMobileOS(ua: string, maxTouchPoints: number): MobileOS {
+  if (/iPhone|iPod|iPad/.test(ua) || (/Macintosh/.test(ua) && maxTouchPoints > 1)) return "ios";
+  if (/Android/.test(ua)) return "android";
+  return "other";
+}
+
+/**
+ * Classifies mobile/tablet hardware capability from RAM, CPU cores, and GPU limits
+ * so entry Android/iOS devices drop to lighter render budgets while flagship tablets
+ * and phones can run sharper and smoother.
+ */
+export function classifyHardwareTier(
+  s: DeviceSignals,
+  formFactor: FormFactor,
+  os: MobileOS,
+): HardwareTier {
+  if (formFactor === "desktop") return "high";
+  const ram = s.deviceMemory ?? 0;
+  const cores = s.hardwareConcurrency ?? 0;
+  const maxTex = s.maxTextureDimension2D ?? 0;
+  const dpr = s.devicePixelRatio ?? 1;
+
+  if (ram > 0 && ram <= 4) return "low";
+  if (cores > 0 && cores <= 4) return "low";
+
+  if (formFactor === "tablet") {
+    if (ram >= 8 || (os === "ios" && (cores >= 8 || maxTex >= 16384))) return "high";
+    if (ram > 0 && ram <= 6) return "mid";
+    return cores >= 8 ? "high" : "mid";
+  }
+
+  // Phone: flagship 8GB+ Android or Pro-tier iPhone (6+ cores, 3x Retina).
+  if (ram >= 8 || (os === "ios" && cores >= 6 && dpr >= 3)) return "high";
+  return "mid";
 }
 
 /**
