@@ -1,0 +1,36 @@
+<!doctype html>
+<!--
+  The Ghost Debt Khmer logo: the Khmer title in Koulen, បំណុល in bone over ខ្មោច in red, with the
+  English name on a red badge (Big Shoulders), mirroring logo.html and worn by the same SVG
+  filter. Render it with a transparent background at 2x,
+  then trim and encode it with tools/ui/encode-welcome.mjs:
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+      --default-background-color=00000000 --force-device-scale-factor=2 --window-size=1200,700 \
+      --screenshot=art-source/ui/welcome/logo-km-raw.png "file://$PWD/art-source/ui/welcome/logo-km.html"
+-->
+<html lang="km"><head><meta charset="utf-8"><style>
+@font-face{font-family:Shoulders;src:url("../../fonts/BigShouldersDisplay-VF.ttf");font-weight:100 900}
+@font-face{font-family:Koulen;src:url("../../fonts/Koulen-Regular.ttf")}
+html,body{margin:0;background:transparent}
+.card{width:1200px;height:700px;display:flex;flex-direction:column;align-items:center;justify-content:center;filter:url(#worn);color:#e6dfcf}
+.km{font-family:Koulen;font-weight:400;font-size:196px;line-height:1.08;letter-spacing:0}
+.top{margin-bottom:4px}
+.debt{color:#b3231a}
+.en{font-family:Shoulders;font-weight:900;font-size:44px;letter-spacing:11px;line-height:1.25;margin-top:36px;padding:0 11px 0 22px;background:#b3231a;color:#0b0a09}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><filter id="worn" x="-5%" y="-5%" width="110%" height="110%">
+<feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="3" result="m"/>
+<feDisplacementMap in="SourceGraphic" in2="m" scale="4" result="d"/>
+<feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" seed="7" result="fine"/>
+<feColorMatrix in="fine" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -12 9.9" result="specks"/>
+<feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="4" seed="11" result="coarse"/>
+<feColorMatrix in="coarse" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -16 12.4" result="patches"/>
+<feTurbulence type="fractalNoise" baseFrequency="0.2" numOctaves="2" seed="19" result="mid"/>
+<feColorMatrix in="mid" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -10 8.2" result="grain"/>
+<feComposite in="patches" in2="grain" operator="arithmetic" k1="0" k2="1" k3="1" k4="-1" result="wear"/>
+<feComposite in="d" in2="specks" operator="in" result="d1"/>
+<feComposite in="d1" in2="wear" operator="in" result="d2"/>
+<feGaussianBlur in="d2" stdDeviation="0.5"/>
+</filter></svg>
+<div class="card"><div class="km top">បំណុល</div><div class="km debt">ខ្មោច</div><div class="en" lang="en">THE GHOST DEBT</div></div>
+</body></html>

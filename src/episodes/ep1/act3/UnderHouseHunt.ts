@@ -1,3 +1,4 @@
+import { t } from "@/data/strings";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Ray } from "@babylonjs/core/Culling/ray";
@@ -78,7 +79,7 @@ export class UnderHouseHunt {
     this.caught.className = "walker-caught";
     this.caught.hidden = true;
     const text = document.createElement("p");
-    text.textContent = "The page tears.\nSomething moves beneath the house again.";
+    text.textContent = t("caught.page.hunt");
     this.caught.append(text);
     document.body.append(this.caught);
   }
@@ -210,12 +211,12 @@ export class UnderHouseHunt {
           ? null
           : {
               label: this.progress.assembled
-                ? "Key assembled · return to Sok’s room"
+                ? t("satchel.keyAssembled")
                 : inside
-                  ? "Find a safe place to fit the pieces"
+                  ? t("satchel.findSafe")
                   : this.progress.pieces < 3
-                    ? `Key pieces: ${this.progress.pieces} / 3`
-                    : "E · Fit the three key pieces",
+                    ? t("satchel.keyPieces", { n: this.progress.pieces })
+                    : t("satchel.fitPieces"),
               enabled:
                 !inside &&
                 !this.progress.assembled &&

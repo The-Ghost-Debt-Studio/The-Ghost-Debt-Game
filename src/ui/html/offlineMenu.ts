@@ -1,4 +1,5 @@
 import "./settings.css";
+import { t } from "@/data/strings";
 import {
   clearAssetCache,
   downloadAllChapters,
@@ -36,21 +37,25 @@ export function mountOfflineMenu(container: HTMLElement): OfflineMenu {
     const heading = document.createElement("h3");
     heading.className = "settings-heading";
     heading.id = "settings-offline-title";
-    heading.textContent = "Downloads & cache";
+    heading.textContent = t("cache.title");
 
     const note = document.createElement("p");
     note.className = "settings-note";
     if (summary && !summary.supported) {
-      note.textContent =
-        "Browser offline asset storage is unavailable here. Chapters will stream as you play.";
+      note.textContent = t("cache.unsupported");
       section.append(heading, note);
       return;
     }
 
     if (summary) {
-      note.textContent = `${summary.cachedCount} of ${summary.totalCount} chapter packs cached (${formatMegabytes(summary.cachedBytes)} / ${formatMegabytes(summary.totalBytes)}). Upcoming chapters also preload quietly while you play.`;
+      note.textContent = t("cache.summary", {
+        cached: summary.cachedCount,
+        total: summary.totalCount,
+        cachedSize: formatMegabytes(summary.cachedBytes),
+        totalSize: formatMegabytes(summary.totalBytes),
+      });
     } else {
-      note.textContent = "Checking cached chapter packs…";
+      note.textContent = t("cache.checking");
     }
 
     const actions = document.createElement("div");
@@ -60,17 +65,15 @@ export function mountOfflineMenu(container: HTMLElement): OfflineMenu {
     downloadBtn.type = "button";
     downloadBtn.className = "ui-button ui-button-primary";
     const allCached = !!summary && summary.cachedCount >= summary.totalCount;
-    downloadBtn.textContent = downloading
-      ? "Cancel download"
-      : allCached
-        ? "All chapters cached"
-        : "Download all chapters";
+    downloadBtn.textContent = t(
+      downloading ? "cache.cancel" : allCached ? "cache.allCached" : "cache.downloadAll",
+    );
     downloadBtn.disabled = !summary || (!downloading && allCached);
 
     const clearBtn = document.createElement("button");
     clearBtn.type = "button";
     clearBtn.className = "ui-button";
-    clearBtn.textContent = "Clear cache";
+    clearBtn.textContent = t("cache.clear");
     clearBtn.disabled = !summary || downloading || summary.cachedCount === 0;
 
     actions.append(downloadBtn, clearBtn);
@@ -115,7 +118,7 @@ export function mountOfflineMenu(container: HTMLElement): OfflineMenu {
         state.className = "settings-offline-state";
         state.textContent =
           group.cachedCount >= group.totalCount
-            ? `Cached · ${formatMegabytes(group.totalBytes)}`
+            ? t("cache.packCached", { size: formatMegabytes(group.totalBytes) })
             : group.cachedCount > 0
               ? `${group.cachedCount}/${group.totalCount} · ${formatMegabytes(group.cachedBytes)} / ${formatMegabytes(group.totalBytes)}`
               : formatMegabytes(group.totalBytes);
@@ -134,7 +137,7 @@ export function mountOfflineMenu(container: HTMLElement): OfflineMenu {
       statusNote = "";
       controller = new AbortController();
       progress = {
-        groupLabel: "Starting download…",
+        groupLabel: t("cache.starting"),
         loadedBytes: summary?.cachedBytes ?? 0,
         totalBytes: summary?.totalBytes ?? 0,
         completedFiles: summary?.cachedCount ?? 0,
@@ -146,13 +149,13 @@ export function mountOfflineMenu(container: HTMLElement): OfflineMenu {
         render();
       }, controller.signal)
         .then(() => {
-          statusNote = "All chapters are cached for fast loading.";
+          statusNote = t("cache.done");
         })
         .catch((error: unknown) => {
           if (error instanceof DOMException && error.name === "AbortError") {
-            statusNote = "Download paused. Cached packs were kept.";
+            statusNote = t("cache.paused");
           } else {
-            statusNote = "Download could not finish. Check your connection and try again.";
+            statusNote = t("cache.failed");
           }
         })
         .finally(() => {
@@ -166,7 +169,7 @@ export function mountOfflineMenu(container: HTMLElement): OfflineMenu {
     clearBtn.addEventListener("click", () => {
       statusNote = "";
       void clearAssetCache().then(() => {
-        statusNote = "Cached chapter packs cleared.";
+        statusNote = t("cache.cleared");
         return refresh();
       });
     });

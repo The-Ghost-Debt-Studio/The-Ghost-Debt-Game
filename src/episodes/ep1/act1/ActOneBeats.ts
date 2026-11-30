@@ -22,7 +22,7 @@ import { BLESSED_MATCHES } from "../data/betel";
 import { phoneRing, lineStatic } from "../audio/prologueSounds";
 import { PhoneBell } from "../audio/PhoneBell";
 import { ep1AudioUrls } from "../audio/VillageAudio";
-import { checkpointName } from "@/systems/saves/Checkpoints";
+import { checkpointLocation } from "@/systems/saves/Checkpoints";
 import { inFuneralRoom, inHall } from "../data/funeral";
 
 /** CP2: just inside the hall's front door, facing the altar and the coffin beyond it. */
@@ -438,7 +438,7 @@ export class ActOneBeats {
       // autosaves within the chapter do not replace the death checkpoint.
       if (!game.threatActive && game.checkpoints.last?.checkpoint !== save.checkpoint) {
         delete save.flags["checkpoint.location"];
-        await game.checkpoints.mark(save, checkpointName(save));
+        await game.checkpoints.mark(save, checkpointLocation(save));
       } else await game.saves.save("autosave", save);
       game.bus.emit("checkpoint:reached", { id: save.checkpoint });
     } catch (error) {
