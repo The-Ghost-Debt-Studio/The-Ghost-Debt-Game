@@ -1,7 +1,7 @@
 import type { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 
 /** How many lines the panel keeps: the first errors matter most, so later ones are dropped. */
-const MAX_LINES = 80;
+const MAX_LINES = 160;
 
 export interface Diagnostics {
   /** Adds a line of its own (the device check, a stage reached). */
@@ -26,7 +26,7 @@ export function installDiagnostics(): Diagnostics {
     left: "0",
     right: "0",
     bottom: "0",
-    maxHeight: "45dvh",
+    maxHeight: "28dvh",
     margin: "0",
     padding: "6px 8px calc(6px + env(safe-area-inset-bottom))",
     overflow: "auto",
@@ -35,7 +35,8 @@ export function installDiagnostics(): Diagnostics {
     font: "11px/1.35 ui-monospace, Menlo, monospace",
     whiteSpace: "pre-wrap",
     wordBreak: "break-word",
-    pointerEvents: "auto",
+    // Taps go through to the game; the panel keeps its newest lines in view by itself.
+    pointerEvents: "none",
   });
   const start = performance.now();
   const add = (kind: string, text: string) => {
@@ -44,6 +45,8 @@ export function installDiagnostics(): Diagnostics {
     lines.push(`${seconds}s ${kind} ${text}`);
     panel.textContent = lines.join("\n");
     if (!panel.isConnected) document.body.append(panel);
+    // The newest line in view: a phone screenshot then shows where things stopped.
+    panel.scrollTop = panel.scrollHeight;
   };
   const describe = (value: unknown): string =>
     value instanceof Error
@@ -58,10 +61,15 @@ export function installDiagnostics(): Diagnostics {
             }
           })();
 
-  for (const level of ["error", "warn"] as const) {
+  for (const level of ["error", "warn", "info"] as const) {
+    // eslint-disable-next-line no-console -- copying the console's own methods to wrap them
     const original = console[level].bind(console);
+    // eslint-disable-next-line no-console -- the wrapper still writes to the console
     console[level] = (...args: unknown[]) => {
-      add(level === "error" ? "ERROR" : "warn ", args.map(describe).join(" "));
+      add(
+        level === "error" ? "ERROR" : level === "warn" ? "warn " : "info ",
+        args.map(describe).join(" "),
+      );
       original(...args);
     };
   }
@@ -100,6 +108,33 @@ export function installDiagnostics(): Diagnostics {
       }
       engine.onContextLostObservable.add(() => add("ERROR", "WebGPU device lost"));
       engine.onContextRestoredObservable.add(() => add("info ", "WebGPU device restored"));
+      // Every five seconds: is the game still drawing, how big, and what covers the screen.
+      // Frames climbing on a black screen means it draws black; frames stuck means it stopped.
+      setInterval(() => {
+        const canvas = engine.getRenderingCanvas();
+        const covering = [...document.querySelectorAll<HTMLElement>("body > *")]
+          .filter((node) => {
+            const style = getComputedStyle(node);
+            return (
+              !node.hidden &&
+              style.display !== "none" &&
+              Number(style.opacity) > 0.5 &&
+              node !== panel &&
+              node.getBoundingClientRect().height > innerHeight / 2
+            );
+          })
+          .map(
+            (node) =>
+              `${node.tagName.toLowerCase()}${node.className ? `.${String(node.className).split(" ")[0]}` : ""}`,
+          )
+          .join(" ");
+        add(
+          "tick ",
+          `frame ${engine.frameId} · ${engine.getFps().toFixed(0)} fps · render ` +
+            `${engine.getRenderWidth()}×${engine.getRenderHeight()} · canvas ` +
+            `${canvas?.clientWidth}×${canvas?.clientHeight} · on top: ${covering}`,
+        );
+      }, 5000);
     },
   };
 }
