@@ -1,3 +1,4 @@
+import { t } from "@/data/strings";
 import type { Game } from "@/core/Game";
 import { CinematicClock, type CinematicScript, type SubtitleCue } from "./timeline";
 import "./cinematics.css";
@@ -22,11 +23,11 @@ export class CinematicDirector {
     this.controls.className = "cinematic-controls";
     this.controls.hidden = true;
     this.controls.setAttribute("role", "group");
-    this.controls.setAttribute("aria-label", "Cinematic playback");
+    this.controls.setAttribute("aria-label", t("cinematic.label"));
     this.label.className = "cinematic-label";
     this.pause.type = this.skip.type = "button";
     this.pause.className = this.skip.className = "ui-button";
-    this.skip.textContent = "Skip scene";
+    this.skip.textContent = t("cinematic.skip");
     this.pause.onclick = () => this.togglePause();
     this.skip.onclick = () => this.skipScene();
     this.controls.append(this.label, this.pause, this.skip);
@@ -74,7 +75,7 @@ export class CinematicDirector {
     this.controls.hidden = false;
     this.controls.dataset.paused = "false";
     this.label.textContent = script.title;
-    this.pause.textContent = "Pause · Esc";
+    this.pause.textContent = t("cinematic.pause");
     this.pause.focus({ preventScroll: true });
     g.bus.emit("sequence:start", { id: script.id });
     try {
@@ -99,7 +100,7 @@ export class CinematicDirector {
   private togglePause(): void {
     if (!this.clock) return;
     this.clock.paused = !this.clock.paused;
-    this.pause.textContent = this.clock.paused ? "Resume · Enter" : "Pause · Esc";
+    this.pause.textContent = t(this.clock.paused ? "cinematic.resume" : "cinematic.pause");
     this.controls.dataset.paused = String(this.clock.paused);
   }
   skipScene(): void {

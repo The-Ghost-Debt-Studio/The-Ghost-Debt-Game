@@ -1,18 +1,44 @@
+import en from "@/data/strings/en.json";
+import { t, type StringKey } from "@/data/strings";
 import type { SaveData } from "./SaveData";
 import type { SaveStore } from "./SaveStore";
 
-const NAMES: Record<string, string> = {
-  CP0: "Studio · Before the journey",
-  CP1: "Village · Flooded road",
-  CP2: "House · Sok’s open doorway",
-  CP3: "House · Sok’s room",
-  CP4: "Hall · Broken thread",
-  CP5: "Under the house · Safe entrance",
-  CP6: "Hall · Final ritual",
+const NAMES: Record<string, StringKey> = {
+  CP0: "checkpoint.CP0",
+  CP1: "checkpoint.CP1",
+  CP2: "checkpoint.CP2",
+  CP3: "checkpoint.CP3",
+  CP4: "checkpoint.CP4",
+  CP5: "checkpoint.CP5",
+  CP6: "checkpoint.CP6",
 };
-export function checkpointName(save: SaveData): string {
+
+/**
+ * Saves keep a checkpoint's place in English, so they read the same in either language;
+ * each known place has a string, found by its English text.
+ */
+const PLACES = new Map(
+  Object.entries(en)
+    .filter(([key]) => key.startsWith("checkpoint."))
+    .map(([key, english]) => [english, key as StringKey]),
+);
+
+/** The English place a save records: what the save names, or its checkpoint's place. */
+export function checkpointLocation(save: SaveData): string {
   const name = save.flags["checkpoint.location"];
-  return typeof name === "string" && name ? name : (NAMES[save.checkpoint] ?? "Last safe place");
+  return typeof name === "string" && name
+    ? name
+    : en[NAMES[save.checkpoint] ?? "checkpoint.fallback"];
+}
+
+/** A place as the screens show it, in the current language. */
+export function placeName(english: string): string {
+  const key = PLACES.get(english);
+  return key ? t(key) : english;
+}
+/** Where a save stands, as the screens show it. */
+export function checkpointName(save: SaveData): string {
+  return placeName(checkpointLocation(save));
 }
 
 /** An immutable retry snapshot, separate from puzzle-progress autosaves. */
