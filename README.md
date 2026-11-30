@@ -80,6 +80,8 @@ npm run dev
 | `npm run assets`    | Optimise Blender exports from `art-export/` into `public/assets/` (needs [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) 4.4+) |
 | `npm run docs`      | Rebuild the design PDFs from `docs/src/` (needs Google Chrome)                                                                                       |
 
+**Deploys.** Only `main` goes live. After CI passes on a push to `main`, the Deploy workflow (`.github/workflows/deploy.yml`) builds it and publishes it to the Netlify site `the-ghost-debt-play` (https://the-ghost-debt-play.netlify.app); `develop` and pull requests never deploy. It needs a Netlify personal access token in the repository secret `NETLIFY_AUTH_TOKEN`. To redeploy `main` by hand, run Deploy from the Actions tab.
+
 ## 🗂️ Project Structure
 
 ```
