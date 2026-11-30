@@ -1,8 +1,8 @@
 {
-  "name": "boon-sop-the-unbroken-debt",
+  "name": "the-ghost-debt",
   "version": "0.1.0",
   "private": true,
-  "description": "Boon Sop: The Unbroken Debt — a first-person survival horror game for the web (Babylon.js, WebGPU)",
+  "description": "The Ghost Debt — a first-person survival horror game for the web (Babylon.js, WebGPU)",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "engines": {

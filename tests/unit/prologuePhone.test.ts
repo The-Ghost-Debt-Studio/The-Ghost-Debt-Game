@@ -1,8 +1,8 @@
-import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import { expect, it, vi } from "vitest";
-import { Prologue } from "../../src/episodes/ep1/prologue/Prologue";
-import { DreadScore } from "../../src/episodes/ep1/audio/DreadScore";
-import { Flags } from "../../src/core/Flags";
+import { Prologue } from "@/episodes/ep1/prologue/Prologue";
+import { DreadScore } from "@/audio/DreadScore";
+import { PhoneBell } from "@/episodes/ep1/audio/PhoneBell";
+import { Flags } from "@/core/Flags";
 
 it.each([
   ["satchel", "hint.packSatchel"],
@@ -25,7 +25,7 @@ it.each([
   expect(state.game.flags.get("ep1.phone.answered", false)).toBe(false);
 });
 
-it("puts the automatic notebook away before waiting for the ringing phone", async () => {
+it("rings the phone once the altar has fallen and the lights are back, without opening the notebook", async () => {
   let bookOpen = false;
   let satchelOpen = true;
   const order: string[] = [];
@@ -33,6 +33,7 @@ it("puts the automatic notebook away before waiting for the ringing phone", asyn
     game: {
       cutscene: false,
       input: { lockPointer: vi.fn() },
+      player: { inputEnabled: false },
       audio: null,
       fade: { to: vi.fn(), waitForEnter: vi.fn() },
       interaction: { allow: () => true },
@@ -44,9 +45,14 @@ it("puts the automatic notebook away before waiting for the ringing phone", asyn
         },
       },
       sketchbook: {
+        written: new Set<string>(),
         write: () => {
           bookOpen = true;
           order.push("write");
+        },
+        restore: (ids: string[]) => {
+          state.game.sketchbook.written = new Set(ids);
+          order.push("restore");
         },
         close: () => {
           bookOpen = false;
@@ -59,7 +65,18 @@ it("puts the automatic notebook away before waiting for the ringing phone", asyn
     ink: { inkLine: vi.fn(), spill: vi.fn() },
     sfx: new Map(),
     score: new DreadScore(null),
+    bell: new PhoneBell(null),
     ringing: false,
+    objectives: { show: vi.fn(), hide: vi.fn() },
+    packingList: () => [],
+    showObjectives: Reflect.get(Prologue.prototype, "showObjectives") as () => void,
+    // The altar torn down in the back room is what sets the telephone ringing.
+    scares: {
+      altarFallen: vi.fn(() => {
+        order.push("altar");
+        return Promise.resolve();
+      }),
+    },
     makeSounds: vi.fn(),
     idleHints: vi.fn(),
     play: vi.fn(),
@@ -72,18 +89,26 @@ it("puts the automatic notebook away before waiting for the ringing phone", asyn
     used: vi.fn((id: string) => {
       if (id === "interact_telephone") {
         expect(state.ringing).toBe(true);
+        // Only rain and thunder are heard before the phone: no clock, candle or dread sting.
+        expect(state.play).not.toHaveBeenCalled();
+        expect(sting).not.toHaveBeenCalled();
         expect(bookOpen).toBe(false);
         expect(satchelOpen).toBe(false);
+        // The lights are back from the power cut (altarFallen): a breath, then the bell.
+        expect(state.wait).toHaveBeenNthCalledWith(1, 1.1);
+        expect(state.game.hints.show).toHaveBeenCalledWith("hint.phone", 12);
         order.push("phone");
       }
       return Promise.resolve();
     }),
   };
+  const sting = vi.spyOn(state.score, "sting");
   vi.useFakeTimers();
   try {
     const run = Reflect.get(Prologue.prototype, "run") as (this: typeof state) => Promise<void>;
     await run.call(state);
-    expect(order).toEqual(["write", "close", "phone"]);
+    expect(order).toEqual(["altar", "restore", "close", "phone"]);
+    expect(state.game.sketchbook.written.has("SB-01")).toBe(true);
     expect(state.phoneCall).toHaveBeenCalledOnce();
     expect(state.leave).toHaveBeenCalledOnce();
   } finally {
@@ -91,39 +116,3 @@ it("puts the automatic notebook away before waiting for the ringing phone", asyn
     vi.useRealTimers();
   }
 });
-
-it.each([false, true])(
-  "releases drawing input and restores the view after completion or failure (failure=%s)",
-  async (fail) => {
-    const game = {
-      player: { yaw: 1.2, pitch: 0.6 },
-      gated: { holdStill: false, holdLook: false },
-      inspectObject: vi.fn(),
-      stopInspecting: vi.fn(),
-    };
-    const state = {
-      game,
-      mesh: () => ({
-        scaling: { x: 1 },
-        computeWorldMatrix: () => Matrix.Translation(-3, 0.914, -0.72),
-      }),
-      play: vi.fn(),
-      ink: {
-        inkLine: vi.fn(() => {
-          expect(game.gated.holdStill && game.gated.holdLook).toBe(true);
-          game.player.yaw = 3;
-          return fail ? Promise.reject(new Error("drawing failed")) : Promise.resolve();
-        }),
-      },
-    };
-    const draw = Reflect.get(Prologue.prototype, "drawIllustration") as (
-      this: typeof state,
-    ) => Promise<void>;
-    if (fail) await expect(draw.call(state)).rejects.toThrow("drawing failed");
-    else await draw.call(state);
-    expect(state.ink.inkLine).toHaveBeenCalledWith(3.6);
-    expect(game.stopInspecting).toHaveBeenCalledOnce();
-    expect(game.player).toEqual({ yaw: 1.2, pitch: 0.6 });
-    expect(game.gated).toEqual({ holdStill: false, holdLook: false });
-  },
-);

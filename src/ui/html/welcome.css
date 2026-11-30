@@ -168,9 +168,10 @@
   padding: clamp(28px, 6vh, 72px) 24px clamp(16px, 3vh, 32px) clamp(40px, 6vw, 120px);
 }
 .welcome-brand {
-  width: min(42vw, 72vh, 780px);
+  /* The painted title is roughly 4:3, so its width is capped by the height too and the menu fits below. */
+  width: min(28.5vw, 49vh, 530px);
 }
-/* "Funeral", in red behind a short brush rule; no letter spacing, which breaks Khmer shaping. */
+/* The Khmer title, in red behind a short brush rule; no letter spacing, which breaks Khmer shaping. */
 .welcome-khmer {
   display: flex;
   align-items: center;
@@ -365,6 +366,10 @@
   color: var(--ui-muted);
   font-size: var(--ui-small);
 }
+.welcome-dialog .welcome-note a {
+  color: inherit;
+  text-decoration: underline;
+}
 .welcome button:not(.ui-button):enabled:active {
   transform: translateY(1px);
 }
@@ -396,6 +401,17 @@
 .welcome-dialog input[type="range"] {
   width: 100%;
   min-height: 44px;
+}
+.welcome-dialog .welcome-select {
+  min-height: 40px;
+  max-width: 60%;
+  padding: 0 var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: var(--ui-small);
 }
 .welcome-dialog input[type="checkbox"] {
   width: 20px;
@@ -572,7 +588,7 @@
     padding-inline: 24px;
   }
   .welcome-brand {
-    width: min(86vw, 60vh);
+    width: min(64vw, 41vh);
   }
   .welcome-frame {
     left: 58%;
@@ -592,7 +608,43 @@
     padding-block: 2px;
   }
   .welcome-brand {
-    width: min(42vw, 60vh, 780px);
+    width: min(28.5vw, 41vh, 530px);
+  }
+}
+/* Phones held sideways: the title beside the menu, so every choice fits the height. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .welcome-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 1fr auto;
+    column-gap: 6vw;
+    align-content: center;
+    padding: max(12px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 4px
+      max(32px, env(safe-area-inset-left));
+  }
+  .welcome-brand {
+    grid-row: 1 / 3;
+    align-self: center;
+    width: min(42vw, 54vh, 400px);
+  }
+  .welcome-menu {
+    margin-top: 0;
+    padding-top: 0;
+    align-self: end;
+  }
+  .welcome-menu button {
+    min-height: 40px;
+    font-size: 0.875rem;
+  }
+  .welcome-status {
+    max-width: 40vw;
+    margin-top: 6px;
+  }
+  .welcome-footer {
+    padding: 0 max(24px, env(safe-area-inset-right)) 6px max(32px, env(safe-area-inset-left));
+  }
+  .welcome-listening {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

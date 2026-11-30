@@ -1,12 +1,12 @@
-import { loadNotebookPortraits } from "../ui/notebook/NotebookPortraits";
+import { loadNotebookPortraits } from "@/ui/notebook/notebookPortraits";
 import {
   notebookContent as buildNotebookContent,
   type NotebookSnapshot,
-} from "../ui/notebook/NotebookContent";
-import { FirstPersonHands } from "../player/FirstPersonHands";
+} from "@/ui/notebook/notebookContent";
+import { FirstPersonHands } from "@/player/FirstPersonHands";
 import type { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { Scene } from "@babylonjs/core/scene";
-import { keepSurfaceDetail } from "../render/SurfaceDetail";
+import { keepSurfaceDetail } from "@/render/surfaceDetail";
 import { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
@@ -15,28 +15,38 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { EventBus } from "./EventBus";
 import { Flags } from "./Flags";
 import type { GameEvents } from "./events";
-import { enablePhysics } from "./Physics";
-import type { DeviceProfile } from "../render/DeviceProfile";
-import { getPreset, type QualityPreset } from "../render/QualityPresets";
-import { createPostPipeline, type PostPipeline } from "../render/RenderSetup";
-import { DynamicResolution } from "../render/DynamicResolution";
-import { runRenderLoop } from "../render/renderLoop";
-import { keepLightBudgets } from "../render/lightBudget";
-import { installSoftLampFalloff } from "../render/softLampFalloff";
-import { renderStallNotice } from "../ui/html/RenderStallNotice";
-import { Atmosphere } from "../render/Atmosphere";
-import { GatedInput, KeyboardMouseInput } from "../player/InputSource";
-import { PlayerController } from "../player/PlayerController";
-import { FallGuard } from "../player/FallGuard";
-import { PerfOverlay } from "../debug/PerfOverlay";
-import { AudioSystem } from "../audio/AudioSystem";
-import { Footsteps } from "../audio/Footsteps";
-import { Inventory } from "../systems/inventory/Inventory";
-import { Interaction } from "../systems/interaction/Interaction";
-import { SaveStore } from "../systems/saves/SaveStore";
-import { Sketchbook } from "../ui/diegetic/Sketchbook";
-import { loadSketchbookFonts } from "../ui/diegetic/fonts";
-import { SECTIONS } from "../ui/diegetic/sketchbookContent";
+import { enablePhysics } from "./physics";
+import type { DeviceProfile } from "@/render/DeviceProfile";
+import type { QualityPreset } from "@/render/qualityPresets";
+import {
+  DEFAULT_GRAPHICS,
+  resolveGraphics,
+  writeGraphicsSettings,
+  type GraphicsSettings,
+} from "@/render/graphicsSettings";
+import { createPostPipeline, type PostPipeline } from "@/render/renderSetup";
+import { DynamicResolution, gpuFrameTimer } from "@/render/DynamicResolution";
+import { FramePacer, runRenderLoop } from "@/render/renderLoop";
+import { TouchControls } from "@/ui/html/TouchControls";
+import { FpsCounter } from "@/ui/html/FpsCounter";
+import { readWelcomeSettings, writeWelcomeSettings } from "@/ui/html/welcomeScreen";
+import { keepLightBudgets } from "@/render/lightBudget";
+import { installSoftLampFalloff } from "@/render/softLampFalloff";
+import { renderStallNotice } from "@/ui/html/renderStallNotice";
+import { Atmosphere } from "@/render/Atmosphere";
+import { WindState } from "@/render/wind";
+import { GatedInput, KeyboardMouseInput } from "@/player/InputSource";
+import { PlayerController } from "@/player/PlayerController";
+import { FallGuard } from "@/player/FallGuard";
+import { PerfOverlay } from "@/debug/PerfOverlay";
+import { AudioSystem } from "@/audio/AudioSystem";
+import { Footsteps } from "@/audio/Footsteps";
+import { Inventory } from "@/systems/inventory/Inventory";
+import { Interaction } from "@/systems/interaction/Interaction";
+import { SaveStore } from "@/systems/saves/SaveStore";
+import { Sketchbook } from "@/ui/diegetic/Sketchbook";
+import { loadSketchbookFonts } from "@/ui/diegetic/fonts";
+import { SECTIONS } from "@/ui/diegetic/sketchbookContent";
 import {
   Hints,
   SatchelPanel,
@@ -44,24 +54,27 @@ import {
   ScreenFade,
   Subtitles,
   type SatchelEntry,
-} from "../ui/html/StoryUi";
-import { EP1_GRADE } from "../episodes/ep1/data/grade";
-import { EP1_SKETCHBOOK } from "../episodes/ep1/data/sketchbook";
-import { ITEMS, type ItemInfo } from "../episodes/ep1/data/items";
-import { Prologue } from "../episodes/ep1/prologue/Prologue";
-import { ActOne } from "../episodes/ep1/act1/ActOne";
-import type { SaveData } from "../systems/saves/SaveData";
-import { Checkpoints, checkpointName } from "../systems/saves/Checkpoints";
-import { NotebookReader } from "../ui/html/NotebookReader";
-import { TaxiRide } from "../episodes/ep1/travel/TaxiRide";
-import { WhisperingPagoda } from "../episodes/ep2/WhisperingPagoda";
-import { PagodaProgress, enterPagoda } from "../episodes/ep2/PagodaProgress";
-import { EP2_SKETCHBOOK, pagodaNotebook } from "../episodes/ep2/data/notebook";
-import { EP2_ITEMS } from "../episodes/ep2/data/pagoda";
-import { DrownedVillage } from "../episodes/ep3/DrownedVillage";
-import { VillageProgress, enterVillage } from "../episodes/ep3/VillageProgress";
-import { EP3_SKETCHBOOK, villageNotebook } from "../episodes/ep3/data/notebook";
-import { EP3_ITEMS } from "../episodes/ep3/data/village";
+} from "@/ui/html/StoryUi";
+import { NIGHT_GRADE } from "@/render/nightGrade";
+import { EP1_SKETCHBOOK } from "@/episodes/ep1/data/sketchbook";
+import { ITEMS } from "@/episodes/ep1/data/items";
+import type { ItemInfo } from "@/systems/inventory/Inventory";
+import { Prologue } from "@/episodes/ep1/prologue/Prologue";
+import { ActOne } from "@/episodes/ep1/act1/ActOne";
+import type { SaveData } from "@/systems/saves/SaveData";
+import { Checkpoints, checkpointName } from "@/systems/saves/Checkpoints";
+import { NotebookReader } from "@/ui/html/NotebookReader";
+import { PauseMenu } from "@/ui/html/PauseMenu";
+import { storyClock } from "@/ui/html/StoryUi";
+import { TaxiRide } from "@/episodes/ep1/travel/TaxiRide";
+import { WhisperingPagoda } from "@/episodes/ep2/WhisperingPagoda";
+import { PagodaProgress, enterPagoda } from "@/episodes/ep2/PagodaProgress";
+import { EP2_SKETCHBOOK, pagodaNotebook } from "@/episodes/ep2/data/notebook";
+import { EP2_ITEMS } from "@/episodes/ep2/data/pagoda";
+import { DrownedVillage } from "@/episodes/ep3/DrownedVillage";
+import { VillageProgress, enterVillage } from "@/episodes/ep3/VillageProgress";
+import { EP3_SKETCHBOOK, villageNotebook } from "@/episodes/ep3/data/notebook";
+import { EP3_ITEMS } from "@/episodes/ep3/data/village";
 
 /** A part of an episode with its own area and script (the prologue, an act). */
 interface Section {
@@ -104,6 +117,10 @@ export class Game {
   /** The lamp from the save being resumed, if any (the act restores it). */
   savedLamp: SaveData["lamp"] | null = null;
   resumedSave: SaveData | null = null;
+  /** Escape has frozen the game under the pause menu. */
+  paused = false;
+  private readonly pauseMenu = new PauseMenu();
+  private started = false;
   /** A scripted moment has Sora's hands: nothing can be used, opened or read. */
   cutscene = false;
   handsHidden = false;
@@ -114,10 +131,19 @@ export class Game {
   pipeline!: PostPipeline;
   atmosphere!: Atmosphere;
   player!: PlayerController;
+  /** The outdoor wind: sections set its strength, the story its calm and tension. */
+  readonly wind = new WindState();
   /** Puts Sora back on solid ground if she ever leaves the world (the area may set walls). */
   readonly fallGuard = new FallGuard();
   private readonly feetNow = new Vector3();
   private resolution!: DynamicResolution;
+  private pacer: FramePacer | null = null;
+  private touch: TouchControls | null = null;
+  private fps: FpsCounter | null = null;
+  /** The player's graphics settings now, and as the game loaded (quality and effects need a reload). */
+  private graphics: GraphicsSettings;
+  private readonly loadedGraphics: GraphicsSettings;
+  private readonly targetFps: number;
   private inspection: Vector3 | null = null;
   private inspectionRadius = 0.31;
   private readonly normalFov = (75 * Math.PI) / 180;
@@ -141,6 +167,18 @@ export class Game {
     this.player.pitch = Math.atan2(from.y - at.y, Math.hypot(dx, dz));
   }
 
+  /** Freezes play for a scripted moment: closes the books and satchel, hides hints, releases the mouse. */
+  enterCutscene(): void {
+    this.cutscene = true;
+    this.gated.holdStill = true;
+    this.input.clear();
+    this.stopInspecting();
+    this.closeSketchbook();
+    this.satchel.close();
+    this.hints.hide();
+    document.exitPointerLock();
+  }
+
   stopInspecting(): void {
     this.inspection = null;
     this.gated.inspecting = false;
@@ -148,18 +186,33 @@ export class Game {
 
   constructor(
     private readonly engine: WebGPUEngine,
-    device: DeviceProfile,
+    private readonly device: DeviceProfile,
     saveDatabase?: string,
+    options: {
+      /** The player's graphics settings; review fixtures leave them at the defaults. */
+      graphics?: GraphicsSettings;
+      /** On-screen touch controls (phones and tablets). */
+      touch?: boolean;
+    } = {},
   ) {
     this.saves = new SaveStore(
       (saving, result) => this.saveIndicator.set(saving, result),
       saveDatabase,
     );
-    this.preset = getPreset(device.quality);
+    this.graphics = structuredClone(options.graphics ?? DEFAULT_GRAPHICS);
+    this.loadedGraphics = structuredClone(this.graphics);
+    const resolved = resolveGraphics(this.graphics, device);
+    this.preset = resolved.preset;
+    // ?fps=max renders every refresh, whatever the setting.
+    this.targetFps =
+      new URLSearchParams(location.search).get("fps") === "max" ? 0 : resolved.targetFps;
+    console.info(
+      `[Game] ${this.preset.name} preset · ${device.formFactor} · ${this.targetFps || "display"} fps target`,
+    );
     // Before any material compiles: the falloff Sora's lamp uses (VillageLights).
     installSoftLampFalloff();
     this.scene = new Scene(engine);
-    keepSurfaceDetail(this.scene, device.quality);
+    keepSurfaceDetail(this.scene, this.preset.name);
     this.scene.clearColor = new Color4(0.01, 0.01, 0.012, 1);
     this.scene.skipPointerMovePicking = true;
     keepLightBudgets(this.scene);
@@ -174,10 +227,31 @@ export class Game {
     const canvas = engine.getRenderingCanvas() as HTMLCanvasElement;
     canvas.tabIndex = 0;
     this.input = new KeyboardMouseInput(canvas, 0.0022);
+    if (options.touch) {
+      this.input.enableTouch();
+      this.hints.touch = true;
+    }
     this.gated = new GatedInput(this.input);
     this.interaction = new Interaction(this.scene, this.camera, this.bus);
     this.notebook = new NotebookReader(this);
+    // Ahead of every other key handler: while paused nothing else hears the keyboard,
+    // and Escape is weighed before a reader or the wardrobe can take it.
+    window.addEventListener("keydown", (e) => this.pauseKey(e), { capture: true });
     window.addEventListener("keydown", (e) => this.press(e));
+    // Escape while the mouse is captured releases it before the page sees the key:
+    // losing the pointer with nothing open on screen pauses too (and so does alt-tab).
+    document.addEventListener("pointerlockchange", () => {
+      if (document.pointerLockElement || !this.started || this.paused) return;
+      setTimeout(() => {
+        if (!document.pointerLockElement && !this.paused && !this.cutscene && this.nothingOpen())
+          this.pause();
+      }, 120);
+    });
+    // Touch has no pointer lock to lose: switching apps or locking the phone pauses instead.
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && this.input.touchEnabled && !this.cutscene && this.nothingOpen())
+        this.pause();
+    });
     if (import.meta.env.DEV)
       window.addEventListener(
         "keydown",
@@ -202,6 +276,7 @@ export class Game {
 
   /** Visual review fixtures can omit audio initialization; normal play enables it. */
   async start({ audio = true }: { audio?: boolean } = {}): Promise<void> {
+    this.fade.setLoading("Loading…");
     await Promise.all([enablePhysics(this.scene), loadSketchbookFonts(), this.hands.load()]);
     this.audio = audio
       ? await AudioSystem.create(undefined, { hideUnmuteButton: true }).catch((error: unknown) => {
@@ -211,17 +286,25 @@ export class Game {
       : null;
     this.audio?.attachListener(this.camera);
     if (this.audio) this.footsteps = await Footsteps.load(this.audio, this.bus);
-    this.resolution = new DynamicResolution(this.engine, this.preset);
+    this.resolution = new DynamicResolution(this.engine, this.preset, {
+      enabled: this.graphics.dynamicResolution,
+      gpuMs: gpuFrameTimer(this.engine),
+      targetMs: 1000 / (this.targetFps || 60),
+      maxScale: this.graphics.renderScale,
+    });
     const section = await this.chooseSection();
     await section.load();
     this.pipeline = createPostPipeline(this.scene, this.camera, this.preset);
-    this.atmosphere = new Atmosphere(this.scene, this.pipeline.main, EP1_GRADE, this.camera);
+    this.atmosphere = new Atmosphere(this.scene, this.pipeline.main, NIGHT_GRADE, this.camera);
     await loadNotebookPortraits();
     this.createSketchbook();
     if (section.warmup) {
       await this.fade.to(1, 0);
       await section.warmup();
     }
+    // Shader compiles during loading and warm-up are not the scene's real cost.
+    this.resolution.restart();
+    this.fade.setLoading(null);
     if (import.meta.env.DEV)
       new PerfOverlay(this.engine, this.scene, document.body, () => [
         `input diagnostic v1`,
@@ -234,8 +317,21 @@ export class Game {
         ...(section instanceof Prologue ? [section.debugStatus] : []),
       ]);
     this.scene.onBeforeRenderObservable.add(() => this.update());
+    if (this.input.touchEnabled) this.touch = new TouchControls(this.input);
+    this.applyGraphics(this.graphics, false);
     void section.begin();
-    runRenderLoop(this.engine, () => this.scene.render(), renderStallNotice);
+    this.started = true;
+    // An even frame rate on 120 Hz displays and the frame-rate cap (see FramePacer).
+    this.pacer = new FramePacer(this.targetFps);
+    this.engine.customAnimationFrameRequester = this.pacer;
+    // Paused, the last frame stays on screen and the world stops (scripts run on frame time).
+    runRenderLoop(
+      this.engine,
+      () => {
+        if (!this.paused) this.scene.render();
+      },
+      renderStallNotice,
+    );
   }
 
   /**
@@ -384,7 +480,37 @@ export class Game {
   spawnPlayer(feet = Vector3.Zero(), yaw = 0): void {
     this.player = new PlayerController(this.scene, this.camera, this.gated, feet, this.bus);
     this.player.yaw = yaw;
+    this.player.headBobEnabled = this.graphics.headBob;
+    this.player.reducedMotion = !this.graphics.cameraShake;
     this.fallGuard.reset(feet);
+  }
+
+  /**
+   * Applies the graphics settings that can change while playing: resolution,
+   * dynamic resolution, frame rate, camera motion and the frame-rate readout.
+   * Quality and effects are saved for the next load (they shape loading itself).
+   * `save` is off at start: fixtures and `?quality=` must not overwrite the player's choices.
+   */
+  applyGraphics(next: GraphicsSettings, save = true): void {
+    this.graphics = structuredClone(next);
+    if (save) writeGraphicsSettings(this.graphics);
+    const resolved = resolveGraphics(this.graphics, this.device);
+    const fps = new URLSearchParams(location.search).get("fps") === "max" ? 0 : resolved.targetFps;
+    if (this.resolution) {
+      this.resolution.maxScale = resolved.maxScale;
+      this.resolution.enabled = resolved.dynamicResolution;
+      this.resolution.targetMs = 1000 / (fps || 60);
+    }
+    if (this.pacer) this.pacer.targetFps = fps;
+    if (this.player) {
+      this.player.headBobEnabled = this.graphics.headBob;
+      this.player.reducedMotion = !this.graphics.cameraShake;
+    }
+    if (this.graphics.showFps && !this.fps) this.fps = new FpsCounter(this.engine);
+    if (!this.graphics.showFps && this.fps) {
+      this.fps.dispose();
+      this.fps = null;
+    }
   }
 
   /** The sketchbook in Sora's hands (S5), lit by its own reading light. */
@@ -415,6 +541,12 @@ export class Game {
 
   private update(): void {
     this.guardFall();
+    const eye = this.camera.globalPosition;
+    this.wind.update(this.deltaSeconds, eye.x, eye.z);
+    if (this.wind.push && this.player) {
+      this.wind.push.x = this.feetNow.x;
+      this.wind.push.z = this.feetNow.z;
+    }
     if (
       this.notebook.isOpen &&
       (this.cutscene || this.threatActive || this.hiding || this.satchel.isOpen)
@@ -444,7 +576,10 @@ export class Game {
           ),
         )
       : this.normalFov;
-    this.camera.fov += (fov - this.camera.fov) * (1 - Math.exp(-this.deltaSeconds * 8));
+    // Lands exactly on the target, so the projection stops being rebuilt every frame.
+    const nextFov =
+      this.camera.fov + (fov - this.camera.fov) * (1 - Math.exp(-this.deltaSeconds * 8));
+    this.camera.fov = Math.abs(fov - nextFov) < 1e-5 ? fov : nextFov;
     this.gated.reading = this.notebook.isOpen || ((book?.isVisible || book?.isBusy) ?? false);
     this.interaction.active =
       !this.cutscene && !this.hiding && !this.gated.reading && !this.satchel.isOpen;
@@ -462,6 +597,11 @@ export class Game {
       this.player?.speed ?? 0,
       book?.turnState ?? null,
     );
+    this.touch?.update({
+      playing: !this.cutscene && !this.paused,
+      bookRaised: book?.isRaised ?? false,
+      episode: this.episode,
+    });
   }
 
   /** Back to the last solid footing, behind a brief black, if Sora has dropped out of the world. */
@@ -477,6 +617,94 @@ export class Game {
     void this.fade.to(1, 0).then(() => this.fade.to(0, 0.8));
   }
 
+  /** No book, satchel, reader, title card or entry screen is open over the game. */
+  private nothingOpen(): boolean {
+    const book = this.sketchbook;
+    return (
+      !(book?.isVisible || book?.isBusy) &&
+      !this.notebook.isOpen &&
+      !this.satchel.isOpen &&
+      !document.querySelector(
+        ".document-reader:not([hidden]), .story-fade.waiting, .story-card.shown, .resolution:not([hidden])",
+      )
+    );
+  }
+
+  private pauseKey(e: KeyboardEvent): void {
+    if (this.paused) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.code === "Escape" && !e.repeat) this.pauseMenu.back();
+      return;
+    }
+    if (e.code !== "Escape" || e.repeat || !this.started) return;
+    // Escape first steps back out of whatever has Sora's attention.
+    if (this.inspecting || this.hiding || !this.nothingOpen()) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    this.pause();
+  }
+
+  /** Freezes the world, its sound and its story timing under the pause menu. */
+  pause(): void {
+    if (this.paused || !this.started) return;
+    this.paused = true;
+    storyClock.paused = true;
+    this.input.clear();
+    this.stopInspecting();
+    void (this.audio?.context as AudioContext | undefined)?.suspend?.();
+    document.exitPointerLock();
+    const last = this.checkpoints.last;
+    const ep1Clock = this.episode === 1 ? this.flags.get<string>("ep1.clock", "") : "";
+    this.pauseMenu.open({
+      resume: () => this.resume(),
+      restart: last
+        ? () =>
+            void this.checkpoints
+              .prepareRetry()
+              .then(() => this.reload(true))
+              .catch(() => this.reload(true))
+        : null,
+      quit: () => this.reload(false),
+      clock: ep1Clock ? `${ep1Clock} · Episode 1` : undefined,
+      settings: {
+        graphics: structuredClone(this.graphics),
+        loaded: this.loadedGraphics,
+        device: this.device,
+        sensitivity: this.input.sensitivity,
+        invertY: this.input.invertY,
+        touch: this.input.touchEnabled,
+        onGraphics: (graphics) => this.applyGraphics(graphics),
+        onLook: (sensitivity, invertY) => {
+          this.input.sensitivity = sensitivity;
+          this.input.invertY = invertY;
+          writeWelcomeSettings({ ...readWelcomeSettings(), sensitivity, invertY });
+        },
+      },
+    });
+  }
+
+  resume(): void {
+    if (!this.paused) return;
+    this.pauseMenu.close();
+    this.paused = false;
+    storyClock.paused = false;
+    this.input.clear();
+    void (this.audio?.context as AudioContext | undefined)?.resume?.();
+    this.engine.getRenderingCanvas()?.focus({ preventScroll: true });
+    // The Resume click or key is a fresh gesture: take the mouse back at once.
+    if (!this.cutscene) void this.input.lockPointer();
+  }
+
+  /** Back to the last checkpoint (`?continue`), or to the title screen. */
+  private reload(toCheckpoint: boolean): void {
+    const url = new URL(location.href);
+    url.searchParams.delete("start");
+    if (toCheckpoint) url.searchParams.set("continue", "");
+    else url.searchParams.delete("continue");
+    location.replace(url.toString());
+  }
+
   /** E uses, Tab opens the satchel, Q the sketchbook; A/D and 1–5 turn its pages. */
   private press(e: KeyboardEvent): void {
     if (import.meta.env.DEV) this.debugHandledKey = `${e.code || "no code"} / ${e.key}`;
@@ -487,6 +715,7 @@ export class Game {
     const book = this.sketchbook;
     if (e.code === "KeyE" && this.interaction.use()) this.hints.performed("hint.use");
     if (e.code === "Tab") this.toggleSatchel();
+    if (e.code === "Escape" && this.satchel.isOpen) this.satchel.close();
     if (e.code === "KeyQ") {
       e.preventDefault();
       this.toggleSketchbook();

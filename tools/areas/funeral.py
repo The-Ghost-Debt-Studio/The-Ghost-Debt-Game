@@ -318,13 +318,7 @@ def altar(coll,m,x,y,z,rng):
     place(coll,'bananas',(x-.48,y+.05,top+.025),rot_deg=20,scale=.45)
     from shrine import grains
     grains('altar_rice',coll,[(x+.48+rng.normal(0,.022),y+.05+rng.normal(0,.022),top+.030+rng.uniform(0,.018)) for _ in range(230)],m['rice'],rng)
-    # Modern frosted memorial lamps, matching the selected photographic direction.
-    for i,side in enumerate((-1,1)):
-        px=x+side*.96;py=y-.02
-        lathe(f'altar_globe_stand_{i}',coll,[(0,0),(.105,0),(.11,.025),(.065,.07),(.022,.11),(.017,1.12),(.045,1.14),(.050,1.16)],px,py,z,f['brass'],segments=36)
-        globe=[(.104*math.sin(a),.105-.104*math.cos(a)) for a in (j*math.pi/32 for j in range(33))]
-        lathe(f'altar_globe_{i}',coll,globe,px,py,z+1.14,f['globe'],segments=64)
-        empty(f'light_flame_altar_globe_{i}',coll,(px,py,z+1.25),radius=3.2,intensity=.6)
+    # (The frosted globe lamps on brass stands were removed on 2026-11-07.)
     return flames
 
 

@@ -36,28 +36,21 @@ export const LINES = {
     id: "E1-P06-2",
     speaker: "Sora",
     text: "Yay? What's wrong? It's past eight—",
-    seconds: 2.6,
+    seconds: 3.31,
   },
   call3: {
     id: "E1-P06-3",
     speaker: "Yay Mey",
     text: "You must come home. Right now. Uncle Sok… he broke it… it's inside the house—",
-    seconds: 4.6,
+    seconds: 4.81,
   },
-  call4: { id: "E1-P06-4", speaker: "Sora", text: "Yay? …Yay!", seconds: 2.4 },
+  call4: { id: "E1-P06-4", speaker: "Sora", text: "Yay? Can you hear me? Yay!", seconds: 2.4 },
 } satisfies Record<string, Line>;
-
-/** The title card after the journey (P07). The Khmer needs the advisor's review. */
-export const TITLE_CARD = { title: "Night 3", khmer: "យប់ទី ៣" };
 
 /** Seconds between scripted beats. */
 export const TIMING = {
   /** P01: pencil hints appear if the player hasn't looked or moved by then. */
   idleHint: 3,
-  /** P05 starts this long after the kit is complete. */
-  dreadDelay: 2.5,
-  /** P06: the telephone rings this long after the ink spills. */
-  ringDelay: 5,
   /** Checkpoint CP1: the carriage arrives at the village at 11:30 PM. */
   cp1Clock: "23:30",
 };

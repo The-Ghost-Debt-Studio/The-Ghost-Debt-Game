@@ -1,16 +1,16 @@
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import type { Game } from "../../../core/Game";
-import type { SaveData } from "../../../systems/saves/SaveData";
+import type { Game } from "@/core/Game";
+import type { SaveData } from "@/systems/saves/SaveData";
 import type { Vigil } from "../act1/Vigil";
 import type { SokInvestigation } from "./SokInvestigation";
 import { WalkerBrain } from "./WalkerBrain";
 import type { WalkerModels } from "./WalkerModels";
 import { WardrobeHiding } from "./WardrobeHiding";
 import { CP3_FEET, CP3_YAW } from "../data/walker";
-import { boardCreak, seededRandom, wetStep } from "../../../audio/synth";
-import { breathOut } from "../audio/nightSounds";
-import { heartbeat } from "../audio/houseSounds";
+import { boardCreak, seededRandom, wetStep } from "@/audio/synth";
+import { breathOut } from "@/audio/sounds/nightSounds";
+import { ep1AudioUrls } from "../audio/VillageAudio";
 import { StalkerVoice } from "../audio/StalkerVoice";
 
 const copySave = (save: SaveData): SaveData => structuredClone(save);
@@ -24,14 +24,15 @@ export class HallwayWalker {
   private checkpoint: SaveData | null = null;
   private preparing = false;
   private recovering = false;
-  private stepIn = 0;
+  private stepCount = 0;
   private hissIn = 0;
   private hinted = false;
   private readonly steps: StaticSound[] = [];
   private breath: StaticSound | null = null;
   private creak: StaticSound | null = null;
-  private heartbeat: StaticSound | null = null;
-  private heartbeatOn = false;
+  /** Her round's sounds (bed, sigh, pour0, pour1), and which have played at this stop. */
+  private readonly routine = new Map<string, StaticSound>();
+  private readonly routineDone = new Set<string>();
   private readonly voice = new StalkerVoice(0.5);
   private pendingEntry = false;
   private readonly caught = document.createElement("div");
@@ -45,6 +46,8 @@ export class HallwayWalker {
     private readonly saveProgress: () => Promise<SaveData>,
   ) {
     this.hiding = new WardrobeHiding(game, models, vigil.lamp);
+    // Her bare steps on the boards land with her heels, not on a clock.
+    models.onStep = (at) => this.footfall(at);
     if (game.resumedSave?.checkpoint === "CP3") this.checkpoint = copySave(game.resumedSave);
     const previousAllow = game.interaction.allow;
     game.interaction.allow = (id) =>
@@ -73,6 +76,32 @@ export class HallwayWalker {
     return !!this.checkpoint && this.game.flags.get("ep1.walker.armed", false);
   }
 
+  /** The sounds of what she does where she stops: once each, at its moment. */
+  private stepRoutine(): void {
+    const act = this.brain.act;
+    if (!act) {
+      this.routineDone.clear();
+      return;
+    }
+    const t = this.brain.paused;
+    const at = this.brain.position.add(new Vector3(0, 0.9, 0));
+    const cue = (key: string, when: number, where = at) => {
+      if (t < when || this.routineDone.has(`${act}:${key}`)) return;
+      this.routineDone.add(`${act}:${key}`);
+      const sound = this.routine.get(key);
+      if (!sound) return;
+      sound.spatial.position = where.clone();
+      sound.play();
+    };
+    if (act === "kanha") {
+      cue("bed", 1.6, at.add(new Vector3(-0.7, -0.4, 0)));
+      cue("sigh", 3.4, at.add(new Vector3(0, 0.7, 0)));
+    } else {
+      cue("pour0", 0.9, at.add(new Vector3(0, -0.5, 0.3)));
+      cue("pour1", 3.8, at.add(new Vector3(0, -0.5, 0.3)));
+    }
+  }
+
   async makeSounds(): Promise<void> {
     const audio = this.game.audio;
     if (!audio) return;
@@ -87,29 +116,52 @@ export class HallwayWalker {
         this.brain.position,
         { minDistance: 2, volume: 0.65 },
       );
-      sound.playbackRate = 0.66 + k * 0.035;
+      // Bare feet, unhurried: lighter than a man's tread, still low and close.
+      sound.playbackRate = 0.84 + k * 0.035;
       this.steps.push(sound);
     }
+    const [recCreak, recBreath, recBed, recSigh, ...recPours] = await Promise.all([
+      audio.load(ep1AudioUrls("sfx_ep1_studio_creak_2")),
+      audio.load(ep1AudioUrls("sfx_ep1_preay_breath_2")),
+      audio.load(ep1AudioUrls("sfx_ep1_village_bed_creak")),
+      audio.load(ep1AudioUrls("sfx_ep1_studio_breath")),
+      audio.load(ep1AudioUrls("sfx_ep1_village_pour_1")),
+      audio.load(ep1AudioUrls("sfx_ep1_village_pour_3")),
+    ]);
     this.creak = await audio.spatialSound(
       "hallway_walker_creak",
-      audio.buffer(boardCreak(rate, seededRandom(947)), rate),
+      recCreak ?? audio.buffer(boardCreak(rate, seededRandom(947)), rate),
       "threat",
       this.brain.position,
       { minDistance: 3, volume: 0.6 },
     );
     this.breath = await audio.sound(
       "hallway_caught_breath",
-      audio.buffer(breathOut(rate, seededRandom(948)), rate),
+      recBreath ?? audio.buffer(breathOut(rate, seededRandom(948)), rate),
       "threat",
       0.7,
     );
-    this.heartbeat = await audio.sound(
-      "wardrobe_heartbeat",
-      audio.buffer(heartbeat(rate, seededRandom(949)), rate),
-      "sfx",
-      0.08,
-    );
-    this.heartbeat.loop = true;
+    // Her round: a hand on Kanha's bed, a long breath out; water poured in the washing room.
+    const near = { minDistance: 1.5, maxDistance: 18, volume: 0.6 };
+    if (recBed)
+      this.routine.set(
+        "bed",
+        await audio.spatialSound("walker_bed", recBed, "threat", Vector3.Zero(), near),
+      );
+    if (recSigh)
+      this.routine.set(
+        "sigh",
+        await audio.spatialSound("walker_sigh", recSigh, "threat", Vector3.Zero(), near),
+      );
+    for (const [k, buffer] of recPours.entries())
+      if (buffer)
+        this.routine.set(
+          `pour${k}`,
+          await audio.spatialSound(`walker_pour_${k}`, buffer, "threat", Vector3.Zero(), {
+            ...near,
+            volume: 0.7,
+          }),
+        );
     await this.voice.load(audio, "hallway_walker", 950);
   }
 
@@ -147,7 +199,7 @@ export class HallwayWalker {
       !game.sketchbook?.isOpen &&
       p.y > 2.2 &&
       p.z < -11.4 &&
-      p.z > -18.1 &&
+      p.z > -22.1 &&
       p.x > -3.55 &&
       p.x < 3
     )
@@ -160,6 +212,8 @@ export class HallwayWalker {
       this.brain.hear(this.hiding.wardrobe.front, 0.12, false);
     }
     this.brain.update(dt, p, this.hiding.concealed);
+    // At the foot of Kanha's bed she stands with her head bowed.
+    this.models.act(this.brain.act === "kanha" ? "grieve" : null, this.brain.paused);
     this.models.pose(this.brain.position, this.brain.direction, this.brain.elapsed);
     if (this.brain.state === "caught") {
       void this.restart();
@@ -169,34 +223,28 @@ export class HallwayWalker {
       this.complete();
       return;
     }
-    this.stepIn -= dt;
-    if (this.stepIn <= 0 && !this.brain.waiting) {
-      const index = Math.floor(this.brain.elapsed / 0.85) % Math.max(1, this.steps.length);
-      const step = this.steps[index];
-      if (step) {
-        step.spatial.position = this.brain.position.add(new Vector3(0, 0.05, 0));
-        step.play();
-      }
-      this.voice.step(this.brain.position);
-      if (index === 0 && this.creak) {
-        this.creak.spatial.position = this.brain.position.clone();
-        this.creak.play();
-      }
-      this.stepIn = 0.85;
-    }
     // Its breath goes with it, heavier while it stands listening at a door.
     this.voice.breathe(this.brain.position, this.brain.waiting ? 0.2 : 0);
     if (!this.hinted && this.brain.elapsed > 4 && !game.hiding) {
       this.hinted = true;
       game.hints.show("hint.walkerHide", 10);
     }
-    if (game.hiding && !this.heartbeatOn) {
-      this.heartbeat?.play();
-      this.heartbeatOn = true;
+    this.stepRoutine();
+  }
+
+  /** One of her steps on the boards; every third one, a board gives under it. */
+  private footfall(at: Vector3): void {
+    if (!this.brain.active) return;
+    const index = this.stepCount++ % Math.max(1, this.steps.length);
+    const step = this.steps[index];
+    if (step) {
+      step.spatial.position = at.clone();
+      step.play();
     }
-    if (!game.hiding && this.heartbeatOn) {
-      this.heartbeat?.stop();
-      this.heartbeatOn = false;
+    this.voice.step(this.brain.position);
+    if (index === 0 && this.creak) {
+      this.creak.spatial.position = at.clone();
+      this.creak.play();
     }
   }
 
@@ -219,7 +267,7 @@ export class HallwayWalker {
     this.brain.start();
     this.models.walker.setEnabled(true);
     this.hinted = false;
-    this.stepIn = 0;
+    this.stepCount = 0;
     this.game.bus.emit("sequence:start", { id: "A2-06" });
     this.game.hints.show("note.walkerApproach", 4);
   }
@@ -228,8 +276,6 @@ export class HallwayWalker {
     const game = this.game;
     this.models.walker.setEnabled(false);
     this.voice.stop();
-    this.heartbeat?.stop();
-    this.heartbeatOn = false;
     game.threatActive = false;
     game.flags.set("ep1.walker.complete", true);
     game.flags.set("ep1.clock", "01:25");
@@ -260,16 +306,11 @@ export class HallwayWalker {
     game.satchel.close();
     game.hints.hide();
     this.hiding.exit(false);
-    this.heartbeat?.stop();
-    this.heartbeatOn = false;
     this.voice.breathe(null);
     this.breath?.play();
     const eye = game.camera.globalPosition;
     const forward = game.camera.getForwardRay().direction;
-    this.models.walker.position.copyFrom(
-      eye.add(forward.scale(0.8)).subtract(new Vector3(0, 2.05, 0)),
-    );
-    this.models.walker.rotation.y = Math.atan2(-forward.x, -forward.z);
+    this.models.confront(eye, forward, 0.62);
     await after(0.8);
     this.caught.hidden = false;
     await after(0.7);

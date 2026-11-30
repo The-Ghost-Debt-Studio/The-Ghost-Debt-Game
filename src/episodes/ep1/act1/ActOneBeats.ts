@@ -1,10 +1,10 @@
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import type { Game } from "../../../core/Game";
-import type { Area } from "../../../core/AreaLoader";
-import { boardCreak, seededRandom, wetStep } from "../../../audio/synth";
-import { newGameSave } from "../../../systems/saves/SaveData";
-import type { SaveData } from "../../../systems/saves/SaveData";
+import type { Game } from "@/core/Game";
+import type { Area } from "@/core/areaLoader";
+import { boardCreak, seededRandom, wetStep } from "@/audio/synth";
+import { newGameSave } from "@/systems/saves/SaveData";
+import type { SaveData } from "@/systems/saves/SaveData";
 import { ACT_TWO_OPENING, ARRIVAL, ARRIVAL_NOTE, TENT_FLAME_MESH } from "../data/arrival";
 import type { Line } from "../data/prologue";
 import { coldGust } from "../audio/actTwoSounds";
@@ -17,20 +17,30 @@ import { VigilProgress } from "./VigilProgress";
 import { VillageDoor } from "./VillageDoor";
 import type { ArrivalModels } from "./ArrivalModels";
 import { ArrivalProgress } from "./ArrivalProgress";
-import { DocumentReader } from "../../../ui/html/DocumentReader";
+import { DocumentReader } from "@/ui/html/DocumentReader";
 import { BLESSED_MATCHES } from "../data/betel";
 import { phoneRing, lineStatic } from "../audio/prologueSounds";
-import { checkpointName } from "../../../systems/saves/Checkpoints";
+import { PhoneBell } from "../audio/PhoneBell";
+import { ep1AudioUrls } from "../audio/VillageAudio";
+import { checkpointName } from "@/systems/saves/Checkpoints";
+import { inFuneralRoom, inHall } from "../data/funeral";
 
-/** CP2's clear aisle at the south end of the pavilion, facing the house. */
-export const CP2_FEET = new Vector3(0, 0, -2);
+/** CP2: just inside the hall's front door, facing the altar and the coffin beyond it. */
+export const CP2_FEET = inHall(0, 0, -2);
 
 /** Arrival, optional Act I exploration, and the A1-12 → A2-02 handover. */
 export class ActOneBeats {
   readonly progress: VigilProgress;
   readonly arrival: ArrivalProgress;
   private readonly note = new DocumentReader(ARRIVAL_NOTE, "Mak Yey’s instructions");
-  private ring: StaticSound | null = null;
+  private bell = new PhoneBell(null);
+  /**
+   * After the footsteps cross the floor above the funeral (A2-01), the telephone up in the
+   * hall rings, right where they went: Mak Yey calling from the relatives' house as her
+   * note said she would. Four rings, nobody answers, it stops.
+   */
+  private lateCall = new PhoneBell(null);
+  private lateCallIn = -1;
   private line: StaticSound | null = null;
   private readonly sok: VillageDoor;
   private readonly shed: VillageDoor;
@@ -65,7 +75,8 @@ export class ActOneBeats {
     const door = (id: string, collider: string, lock: string) => {
       const marker = area.level.interactables.find((m) => m.name === id);
       if (!marker) throw new Error(`[Act I] missing ${id}`);
-      return new VillageDoor(game.scene, marker, collider, lock);
+      // Sok's study lies west of its door; the tool shed north of its own.
+      return new VillageDoor(game.scene, marker, collider, lock, -1);
     };
     this.sok = door("interact_door_sok", "col_door_sok", "door_sok_padlock");
     this.shed = door("interact_shed_door", "col_shed_door", "shed_padlock");
@@ -85,19 +96,27 @@ export class ActOneBeats {
     if (!audio) return;
     const rate = audio.context.sampleRate;
     const at = this.sok.marker.position;
-    this.ring = await audio.spatialSound(
+    const [recRing, recCreak, recStep1, recStep2] = await Promise.all([
+      audio.load(ep1AudioUrls("sfx_ep1_studio_phone_ring")),
+      audio.load(ep1AudioUrls("sfx_ep1_studio_creak_1")),
+      audio.load(ep1AudioUrls("sfx_ep1_preay_step_1")),
+      audio.load(ep1AudioUrls("sfx_ep1_preay_step_2")),
+    ]);
+    const ring = await audio.spatialSound(
       "arrival_phone_ring",
-      audio.buffer(phoneRing(rate, seededRandom(96)), rate),
+      recRing ?? audio.buffer(phoneRing(rate, seededRandom(96)), rate),
       "sfx",
       this.arrivalModels.phone.position,
-      { minDistance: 5, volume: 0.7, loop: true },
+      { distanceModel: "linear", minDistance: 4, maxDistance: 28, volume: 0.62, loop: true },
     );
+    this.bell = new PhoneBell(ring);
+    this.lateCall = new PhoneBell(ring, 4, Number.POSITIVE_INFINITY);
     this.line = await audio.spatialSound(
       "arrival_phone_line",
       audio.buffer(lineStatic(rate, seededRandom(97)), rate),
       "sfx",
       this.arrivalModels.phone.position,
-      { minDistance: 2, volume: 0.16, loop: true },
+      { distanceModel: "linear", minDistance: 1.5, maxDistance: 8, volume: 0.14, loop: true },
     );
     this.gust = await audio.spatialSound(
       "cold_gust",
@@ -108,29 +127,32 @@ export class ActOneBeats {
     );
     this.creak = await audio.spatialSound(
       "upstairs_creak",
-      audio.buffer(boardCreak(rate, seededRandom(92)), rate),
+      recCreak ?? audio.buffer(boardCreak(rate, seededRandom(92)), rate),
       "threat",
       at,
-      { minDistance: 6, volume: 0.6 },
+      { minDistance: 6, volume: 0.72 },
     );
+    const stepClips = [recStep1, recStep2, recStep1];
     for (let k = 0; k < 3; k++)
       this.steps.push(
         await audio.spatialSound(
           `upstairs_step_${k}`,
-          audio.buffer(wetStep(rate, seededRandom(93 + k)), rate),
+          stepClips[k] ?? audio.buffer(wetStep(rate, seededRandom(93 + k)), rate),
           "threat",
           at,
-          { minDistance: 7, volume: 0.85 },
+          { panning: "HRTF", minDistance: 7, volume: 0.88 },
         ),
       );
   }
 
   async begin(): Promise<void> {
     this.started = true;
-    if (!this.arrival.called) this.ring?.play();
-    if (this.game.flags.get("ep1.arrival.road", false)) return;
-    await this.dialogue(ARRIVAL.road);
-    this.game.flags.set("ep1.arrival.road", true);
+    // The hall phone starts once Sora has taken in the road, not over her words.
+    if (!this.game.flags.get("ep1.arrival.road", false)) {
+      await this.dialogue(ARRIVAL.road);
+      this.game.flags.set("ep1.arrival.road", true);
+    }
+    if (!this.arrival.called) this.bell.start();
   }
 
   update(dt: number): void {
@@ -139,10 +161,20 @@ export class ActOneBeats {
     this.sok.update(dt);
     this.shed.update(dt);
     this.progress.update(dt);
+    this.bell.update(dt);
+    this.lateCall.update(dt);
+    if (this.lateCallIn > 0) {
+      this.lateCallIn -= dt;
+      if (this.lateCallIn <= 0) {
+        this.game.flags.set("ep1.haunt.lateCall", true);
+        this.lateCall.start();
+      }
+    }
+    if (this.lateCall.active && this.lateCall.done) this.lateCall.stop();
     const game = this.game;
     const feet = game.player.feet;
     this.arrivalModels.updateTelephoneCord(game.hands.phoneCordPoint);
-    // A1-02: let the first view of the tent breathe without taking movement or look.
+    // A1-02: let the first view of the house breathe without taking movement or look.
     if (
       !game.cutscene &&
       !game.flags.get("ep1.arrival.courtyard", false) &&
@@ -188,16 +220,16 @@ export class ActOneBeats {
       this.startOpening();
   }
 
+  /** With the coffin, in the hall (data/funeral.ts). */
   private underTent(): boolean {
-    const p = this.game.player.feet;
-    return Math.abs(p.x) < 3.8 && p.z < -1 && p.z > -7 && p.y < 0.5;
+    return inFuneralRoom(this.game.player.feet);
   }
 
   /** Both relatives speak through the hall telephone; an interrupted call can be replayed. */
   private async call(): Promise<void> {
     if (this.busy || this.arrival.called) return;
     this.busy = true;
-    this.ring?.stop();
+    this.bell.stop();
     this.line?.play();
     this.arrivalModels.receiver.setEnabled(false);
     this.game.hands.holdPhone(true);
@@ -334,9 +366,10 @@ export class ActOneBeats {
       for (const flame of this.flames) flame.visibility = 1 - snuff;
     }
     while (this.nextStep < timing.stepTimes.length && t >= timing.stepTimes[this.nextStep]) {
-      // The sound crosses the actual upper hall towards Sok's door, at floor height.
+      // Heavy steps cross the hall's floor right over the funeral (the farmstead house, Nov 22,
+      // 2026): in by the altar's east door and over the coffin towards the front, at floor height.
       const k = this.nextStep++;
-      const at = new Vector3(1.5 - k * 0.9, 2.55, -13.45);
+      const at = new Vector3(-2.4 + k * 0.8, 2.55, -17.2 + k * 0.76);
       const sound = this.steps[k % Math.max(1, this.steps.length)];
       if (sound) {
         sound.spatial.position = at;
@@ -355,6 +388,7 @@ export class ActOneBeats {
     this.game.cutscene = false;
     this.game.bus.emit("sequence:end", { id: "A2-01" });
     void this.game.subtitles.say("Sora", "Footsteps? But they’ve both gone…", 2.5);
+    if (!this.game.flags.get("ep1.haunt.lateCall", false)) this.lateCallIn = 4.5;
     this.entries.push("SB-A2-01");
     this.game.hints.show("note.upstairs", 6);
     void this.saveProgress();

@@ -1,18 +1,20 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
-import type { Game } from "../../../core/Game";
-import type { Area } from "../../../core/AreaLoader";
+import type { Game } from "@/core/Game";
+import type { Area } from "@/core/areaLoader";
 import type { VillageLights } from "../act1/VillageLights";
 import { RitualProgress, RITUAL_SECONDS } from "./RitualProgress";
-import { RelicCraft } from "./RelicCraft";
+import { RelicCraft } from "@/shared/RelicCraft";
 import { CP6_FEET, RITUAL_BURNER } from "../data/ritual";
 import { TENT_FLAME_MESH } from "../data/arrival";
 import { FAILING_LAMPS } from "../data/desk";
 import { coldGust } from "../audio/actTwoSounds";
 import { matchStrike } from "../audio/vigilSounds";
-import { ritualDrone, spiritShriek } from "../audio/actThreeSounds";
-import { rattlingBreath, seededRandom } from "../../../audio/synth";
+import { ritualDrone } from "../audio/actThreeSounds";
+import { spiritShriek } from "@/audio/sounds/spiritSounds";
+import { rattlingBreath, seededRandom } from "@/audio/synth";
+import { hallAt } from "../data/funeral";
 
 /** A3-07–08. The player keeps mouse look while movement and other interactions are gated. */
 export class FinalRitual {
@@ -34,7 +36,16 @@ export class FinalRitual {
   ) {
     this.progress = new RitualProgress(game.flags, game.inventory);
     const craft = new RelicCraft(game.scene);
-    this.burner = craft.root("ritual_burner", [0, 0, 0]);
+    // Authored against the old tent's main burner (the rim at (0, 0.575, -3.55) in the
+    // root's frame); set so the rim sits on the burner on the offering table under the
+    // house (marker_main_burner, Nov 22, 2026).
+    const burner = area.level.markers.get("main_burner");
+    this.burner = craft.root(
+      "ritual_burner",
+      burner
+        ? [burner.position.x, burner.position.y - 0.575, burner.position.z + 3.55]
+        : hallAt([0, 0, 0]),
+    );
     const brass = craft.mat("ritual_brass", "#93713b", 0.65, 0.7);
     // A thin rim over the existing main burner provides a precise interaction target.
     craft.ring(this.burner, "ritual_burner_rim", 0.41, 0.025, [0, 0.575, -3.55], brass);
@@ -57,7 +68,7 @@ export class FinalRitual {
     );
     this.spare = craft.root("ritual_spare", [0, 0, 0]);
     const altar = area.level.interactables.find((m) => m.name === "interact_incense_bundle");
-    const at = altar?.position ?? new Vector3(-0.45, 3.62, -17.55);
+    const at = altar?.position ?? new Vector3(-0.45, 3.62, -21.55);
     craft.box(
       this.spare,
       "ritual_spare_match",
@@ -67,10 +78,16 @@ export class FinalRitual {
     );
     const shade = craft.mat("ritual_shadow", "#09090a");
     shade.alpha = 0.78;
-    this.shadow = craft.root("ritual_shadow_on_tent", [0, 0, -6.85]);
+    // Behind the coffin, where the tent's back cloth hung: in the hall it stands free, a
+    // flat black figure at the dais's far edge.
+    this.shadow = craft.root("ritual_shadow_on_tent", hallAt([0, 0, -6.85]));
     craft.sphere(this.shadow, "ritual_shadow_head", [0.32, 0.45, 0.015], [0, 1.85, 0], shade);
     craft.sphere(this.shadow, "ritual_shadow_body", [0.65, 1.6, 0.015], [0, 0.95, 0], shade);
-    this.fire = new PointLight("ritual_fire", RITUAL_BURNER.clone(), game.scene);
+    this.fire = new PointLight(
+      "ritual_fire",
+      burner ? burner.position.add(new Vector3(0, 0.05, 0)) : RITUAL_BURNER.clone(),
+      game.scene,
+    );
     this.fire.diffuse.set(1, 0.35, 0.06);
     this.fire.range = 3;
     this.fire.renderPriority = 9;

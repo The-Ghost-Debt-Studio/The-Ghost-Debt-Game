@@ -2,14 +2,14 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { Game } from "../../src/core/Game";
-import { createEngine } from "../../src/render/createEngine";
-import { detectDevice } from "../../src/render/detectDevice";
-import { isQualityName } from "../../src/render/QualityPresets";
-import { useLocalDecoders } from "../../src/render/decoders";
-import { SaveStore } from "../../src/systems/saves/SaveStore";
-import { saveShot } from "../../src/debug/saveShot";
-import type { ActOne } from "../../src/episodes/ep1/act1/ActOne";
+import { Game } from "@/core/Game";
+import { createEngine } from "@/render/createEngine";
+import { detectDevice } from "@/render/detectDevice";
+import { isQualityName } from "@/render/qualityPresets";
+import { useLocalDecoders } from "@/render/decoders";
+import { SaveStore } from "@/systems/saves/SaveStore";
+import { saveShot } from "@/debug/saveShot";
+import type { ActOne } from "@/episodes/ep1/act1/ActOne";
 
 async function review(): Promise<void> {
   if (!import.meta.env.DEV) return;
@@ -60,7 +60,7 @@ async function review(): Promise<void> {
     road: [new Vector3(-1.5, 0, 60), new Vector3(-1.5, 2, 49), 5],
     yard: [new Vector3(10.5, 0, -1), new Vector3(17, 1.8, 1), 3],
     house: [new Vector3(-10.8, 0, -4), new Vector3(0, 3.8, -14), 8],
-    rear: [new Vector3(0, 0, -20.5), new Vector3(0, 4, -30), 5],
+    rear: [new Vector3(0, 0, -25.5), new Vector3(0, 4, -35), 5],
   };
   const show = async (which: string) => {
     view = which;

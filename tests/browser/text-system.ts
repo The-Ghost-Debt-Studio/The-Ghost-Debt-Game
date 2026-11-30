@@ -1,28 +1,22 @@
 /** Real UI components, isolated from graphics initialization and player saves. */
-import {
-  Hints,
-  SaveIndicator,
-  SatchelPanel,
-  ScreenFade,
-  Subtitles,
-} from "../../src/ui/html/StoryUi";
-import { setControlText } from "../../src/ui/html/controlText";
-import { DocumentReader } from "../../src/ui/html/DocumentReader";
-import { ARRIVAL_NOTE } from "../../src/episodes/ep1/data/arrival";
-import { NotebookReader } from "../../src/ui/html/NotebookReader";
-import { ResolutionView } from "../../src/episodes/ep1/resolution/ResolutionView";
-import { ResolutionProgress } from "../../src/episodes/ep1/resolution/ResolutionProgress";
-import { showWelcomeScreen, showBootError } from "../../src/ui/html/WelcomeScreen";
-import { showRequirementsPage } from "../../src/ui/html/RequirementsPage";
-import { renderStallNotice } from "../../src/ui/html/RenderStallNotice";
-import { newGameSave } from "../../src/systems/saves/SaveData";
-import { Flags } from "../../src/core/Flags";
-import { Inventory } from "../../src/systems/inventory/Inventory";
-import { EventBus } from "../../src/core/EventBus";
-import { notebookContent } from "../../src/ui/notebook/NotebookContent";
-import type { Game } from "../../src/core/Game";
-import type { SectionId } from "../../src/ui/diegetic/sketchbookContent";
-import "../../src/ui/html/walker.css";
+import { Hints, SaveIndicator, SatchelPanel, ScreenFade, Subtitles } from "@/ui/html/StoryUi";
+import { setControlText } from "@/ui/html/controlText";
+import { DocumentReader } from "@/ui/html/DocumentReader";
+import { ARRIVAL_NOTE } from "@/episodes/ep1/data/arrival";
+import { NotebookReader } from "@/ui/html/NotebookReader";
+import { ResolutionView } from "@/ui/html/ResolutionView";
+import { ResolutionProgress } from "@/episodes/ep1/resolution/ResolutionProgress";
+import { showWelcomeScreen, showBootError } from "@/ui/html/welcomeScreen";
+import { showRequirementsPage } from "@/ui/html/requirementsPage";
+import { renderStallNotice } from "@/ui/html/renderStallNotice";
+import { newGameSave } from "@/systems/saves/SaveData";
+import { Flags } from "@/core/Flags";
+import { Inventory } from "@/systems/inventory/Inventory";
+import { EventBus } from "@/core/EventBus";
+import { notebookContent } from "@/ui/notebook/notebookContent";
+import type { Game } from "@/core/Game";
+import type { SectionId } from "@/ui/diegetic/sketchbookContent";
+import "@/ui/html/walker.css";
 
 async function preview(): Promise<void> {
   if (!import.meta.env.DEV) return;
@@ -39,6 +33,7 @@ async function preview(): Promise<void> {
     ending: "Ending",
     map: "Ending map",
     summary: "Ending summary",
+    credits: "Credits",
     choice: "Story choice",
     caught: "Caught",
     entry: "Entry",
@@ -60,7 +55,7 @@ async function preview(): Promise<void> {
       const fade = new ScreenFade();
       await fade.show({
         title: "The House of Mourning",
-        khmer: "បុណ្យសព៖ បំណុលមិនដាច់",
+        khmer: "បំណុលខ្មោច",
         body: "Episode I",
         button: "Continue",
       });
@@ -143,11 +138,17 @@ async function preview(): Promise<void> {
       break;
     }
     case "ending":
+    case "credits":
     case "map":
     case "summary":
     case "choice": {
       const resolution = new ResolutionView();
       if (view === "map") await resolution.map();
+      else if (view === "credits")
+        await resolution.credits(
+          ["Episode 1 · The House of Mourning", "Created by Rithy Bondeth"],
+          ["Episode summary", "Export completion save"],
+        );
       else if (view === "summary") {
         const flags = new Flags();
         flags.set("lore.ep1.L1", true);

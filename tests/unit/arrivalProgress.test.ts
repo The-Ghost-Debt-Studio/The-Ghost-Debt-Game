@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Flags } from "../../src/core/Flags";
-import { ArrivalProgress } from "../../src/episodes/ep1/act1/ArrivalProgress";
-import { VigilProgress } from "../../src/episodes/ep1/act1/VigilProgress";
+import { Flags } from "@/core/Flags";
+import { ArrivalProgress } from "@/episodes/ep1/act1/ArrivalProgress";
+import { VigilProgress } from "@/episodes/ep1/act1/VigilProgress";
 
 const reload = (flags: Flags) => {
   const restored = new Flags();
@@ -45,7 +45,8 @@ describe("phone arrival", () => {
     const arrival = new ArrivalProgress(flags);
     arrival.finishCall();
     flags.set("ep1.betel.done", true);
-    flags.set("ep1.early.complete", true);
+    flags.set("ep1.village.puzzlesActive", true);
+    flags.set("ep1.puzzle.clock.solved", true);
     const vigil = new VigilProgress(flags, 660);
     vigil.update(660);
     expect(vigil.ready(true, true)).toBe(false);
@@ -62,8 +63,11 @@ describe("phone arrival", () => {
     expect(arrival.takeMatches()).toBe(false);
     const vigil = new VigilProgress(flags, 660);
     vigil.update(660);
+    // Legacy save without village.puzzlesActive advances cleanly without forcing new puzzles
+    expect(vigil.ready(true, true)).toBe(true);
+    flags.set("ep1.village.puzzlesActive", true);
     expect(vigil.ready(true, true)).toBe(false);
-    flags.set("ep1.early.complete", true);
+    flags.set("ep1.puzzle.clock.solved", true);
     expect(vigil.ready(true, true)).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { Flags } from "../../src/core/Flags";
-import { GatedInput, type InputSource } from "../../src/player/InputSource";
-import { ActOneBeats } from "../../src/episodes/ep1/act1/ActOneBeats";
+import { Flags } from "@/core/Flags";
+import { GatedInput, type InputSource } from "@/player/InputSource";
+import { ActOneBeats } from "@/episodes/ep1/act1/ActOneBeats";
 
 function courtyard() {
   const flags = new Flags();
@@ -33,6 +33,9 @@ function courtyard() {
     entries: [],
     sok: { update: vi.fn() },
     shed: { update: vi.fn() },
+    bell: { update: vi.fn() },
+    lateCall: { update: vi.fn(), active: false, done: false, stop: vi.fn() },
+    lateCallIn: -1,
     progress: { update: vi.fn(), ready: () => false },
     arrivalModels: { updateTelephoneCord: vi.fn() },
   }) as ActOneBeats;
