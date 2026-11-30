@@ -9,15 +9,15 @@ export type StringVars = Record<string, string | number>;
 export const WELCOME_SETTINGS_KEY = "boon-sop.welcome-settings";
 
 /**
- * The Khmer table is an unreviewed draft (docs/production/khmer-strings-review.csv): until a
- * native speaker has approved it, only development builds offer it, and release builds leave
- * it out of the download altogether.
+ * Whether players can choose Khmer. Since 30 November 2026 it ships in every build as a draft
+ * (the setting says so) while the native-speaker review goes on in
+ * docs/production/khmer-strings-review.csv; set it to false to take Khmer out of a release.
  */
-export const KHMER_AVAILABLE: boolean = import.meta.env.DEV;
+export const KHMER_AVAILABLE: boolean = true;
 
 const TABLES: Record<Language, Partial<Record<StringKey, string>>> = {
   en,
-  km: import.meta.env.DEV ? km : {},
+  km: KHMER_AVAILABLE ? km : {},
 };
 
 /** Each language's name, written in that language, for the Language setting. */
