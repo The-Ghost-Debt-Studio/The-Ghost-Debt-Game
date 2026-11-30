@@ -543,3 +543,5 @@ Something moves beneath the house again.","ទំព័ររហែក។
 "satchel.findSafe","Find a safe place to fit the pieces","រកកន្លែងសុវត្ថិភាព ដើម្បីផ្គុំបំណែក","Draft","","",""
 "satchel.keyPieces","Key pieces: {n} / 3","បំណែកកូនសោ៖ {n} / 3","Draft","","",""
 "satchel.fitPieces","E · Fit the three key pieces","E · ផ្គុំបំណែកកូនសោទាំងបី","Draft","","",""
+"render.lost.title","The graphics stopped responding","ក្រាហ្វិកឈប់ឆ្លើយតប","Draft","","",""
+"render.lost.body","The browser took the graphics card away from the game. It is trying to recover; if the picture doesn't come back, reload the page to continue from your last checkpoint.","កម្មវិធីរុករកបានដកកាតក្រាហ្វិកចេញពីហ្គេម។ ហ្គេមកំពុងព្យាយាមស្ដារវាឡើងវិញ; បើរូបភាពមិនត្រឡប់មកវិញទេ សូមផ្ទុកទំព័រឡើងវិញ ដើម្បីបន្តពីចំណុចត្រួតពិនិត្យចុងក្រោយ។","Draft","","",""

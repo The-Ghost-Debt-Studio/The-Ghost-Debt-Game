@@ -11,6 +11,8 @@
   "requirements.browser.value": "Current Chrome or Edge · Safari on macOS, iOS or iPadOS 26+ · Chrome on Android · Firefox on Windows or Apple Silicon",
   "render.stall.title": "The picture has stopped updating",
   "render.stall.body": "The game is still trying to draw it. If this message doesn't go away, reload the page.",
+  "render.lost.title": "The graphics stopped responding",
+  "render.lost.body": "The browser took the graphics card away from the game. It is trying to recover; if the picture doesn't come back, reload the page to continue from your last checkpoint.",
   "start.enter": "Press Enter to begin",
   "start.listen": "Listen closely.",
   "start.detail": "Sound reveals what the darkness hides. Wear headphones to hear where it comes from.",
