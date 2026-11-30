@@ -61,6 +61,33 @@ describe("resolveGraphics", () => {
     expect(resolved.targetFps).toBe(30);
   });
 
+  it("scales mobile and tablet Auto settings by hardware tier", () => {
+    const lowPhone = resolveGraphics(settings(), {
+      quality: "low",
+      formFactor: "phone",
+      hardwareTier: "low",
+    });
+    expect(lowPhone.preset.maxRenderHeight).toBe(540);
+    expect(lowPhone.preset.clusteredLights).toBe(8);
+    expect(lowPhone.targetFps).toBe(30);
+
+    const lowTablet = resolveGraphics(settings(), {
+      quality: "low",
+      formFactor: "tablet",
+      hardwareTier: "low",
+    });
+    expect(lowTablet.preset.maxRenderHeight).toBe(720);
+    expect(lowTablet.targetFps).toBe(30);
+
+    const highTablet = resolveGraphics(settings(), {
+      quality: "low",
+      formFactor: "tablet",
+      hardwareTier: "high",
+    });
+    expect(highTablet.preset.maxRenderHeight).toBe(900);
+    expect(highTablet.targetFps).toBe(60);
+  });
+
   it("lets the player's preset, effects and frame rate override the device", () => {
     const resolved = resolveGraphics(
       settings({ preset: "high", frameCap: "max", effects: { ssao: false } }),

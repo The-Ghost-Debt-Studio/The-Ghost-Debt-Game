@@ -6,6 +6,7 @@ import { hasSpike, runSpike } from "./spikes";
 import { showRequirementsPage } from "./ui/html/requirementsPage";
 import { installDiagnostics } from "./ui/html/diagnostics";
 import { showGpuLoss } from "./ui/html/renderStallNotice";
+import { t } from "./data/strings";
 import {
   readWelcomeSettings,
   showBootError,
@@ -28,7 +29,18 @@ gameModules.catch(() => undefined);
 // ?debug: errors and GPU warnings on screen, for phones and tablets that have no console.
 const diagnostics = new URLSearchParams(location.search).has("debug") ? installDiagnostics() : null;
 
+function installLandscapeGate(): void {
+  if (document.querySelector(".landscape-gate")) return;
+  const gate = document.createElement("div");
+  gate.className = "landscape-gate";
+  gate.setAttribute("role", "status");
+  gate.innerHTML = `<div class="landscape-gate-card"><svg class="landscape-gate-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/><path d="M3 10a9 9 0 0 1 2.2-5.8M4.5 2.5v2.5H7"/></svg><p class="landscape-gate-text"></p></div>`;
+  gate.querySelector(".landscape-gate-text")!.textContent = t("touch.rotate");
+  document.body.append(gate);
+}
+
 async function boot(): Promise<void> {
+  installLandscapeGate();
   const canvas = document.getElementById("game") as HTMLCanvasElement;
   const overlay = document.getElementById("overlay") as HTMLElement;
   overlay.hidden = true;
@@ -40,6 +52,12 @@ async function boot(): Promise<void> {
     hasSpike(spike) || params.has("start") || params.has("continue") || params.has("episode");
   // The device check runs behind the title screen, whose settings name the "Auto" pick.
   const detecting = detectDevice();
+  void detecting
+    .then((profile) => {
+      document.documentElement.dataset.handheld = String(profile.formFactor !== "desktop");
+      document.documentElement.dataset.formFactor = profile.formFactor;
+    })
+    .catch(() => undefined);
   const settings = direct
     ? readWelcomeSettings()
     : await showWelcomeScreen(overlay, undefined, detecting);

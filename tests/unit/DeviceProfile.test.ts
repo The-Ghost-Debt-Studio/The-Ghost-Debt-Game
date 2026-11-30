@@ -105,4 +105,46 @@ describe("classifyDevice: starting preset", () => {
   it("starts unknown GPUs on Low, where dynamic resolution can only help", () => {
     expect(quality({ vendor: "", architecture: "" })).toBe("low");
   });
+
+  it("classifies Android and iOS mobile/tablet hardware tiers from device specs", () => {
+    const lowPhone = classifyDevice(
+      desktop(
+        {
+          vendor: "arm",
+          uaMobile: true,
+          screenShort: 384,
+          deviceMemory: 4,
+          hardwareConcurrency: 4,
+        },
+        ANDROID_PHONE,
+      ),
+    );
+    expect(lowPhone).toMatchObject({ formFactor: "phone", os: "android", hardwareTier: "low" });
+
+    const proIphone = classifyDevice(
+      desktop(
+        { vendor: "apple", screenShort: 430, hardwareConcurrency: 6, devicePixelRatio: 3 },
+        IPHONE,
+      ),
+    );
+    expect(proIphone).toMatchObject({ formFactor: "phone", os: "ios", hardwareTier: "high" });
+
+    const ipadPro = classifyDevice(
+      desktop(
+        {
+          vendor: "apple",
+          maxTouchPoints: 5,
+          hardwareConcurrency: 8,
+          maxTextureDimension2D: 16384,
+        },
+        MAC,
+      ),
+    );
+    expect(ipadPro).toMatchObject({ formFactor: "tablet", os: "ios", hardwareTier: "high" });
+
+    const entryTablet = classifyDevice(
+      desktop({ vendor: "arm", screenShort: 800, deviceMemory: 4 }, ANDROID_TABLET),
+    );
+    expect(entryTablet).toMatchObject({ formFactor: "tablet", os: "android", hardwareTier: "low" });
+  });
 });
