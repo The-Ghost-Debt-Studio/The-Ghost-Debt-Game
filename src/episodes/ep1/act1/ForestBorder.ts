@@ -13,29 +13,31 @@ import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { PhysicsShapeBox, PhysicsShapeContainer } from "@babylonjs/core/Physics/v2/physicsShape";
 import type { Scene } from "@babylonjs/core/scene";
-import { seededRandom } from "../../../audio/synth";
-import type { QualityPreset } from "../../../render/QualityPresets";
+import { seededRandom } from "@/audio/synth";
+import type { QualityPreset } from "@/render/qualityPresets";
+import { foliageKind } from "@/render/FoliageWind";
+import { footOf, plantPhase, type PlantSite, type TreeVoice } from "@/render/plantHeights";
 import {
   GROUND_TILE,
+  GROW_FOREST,
   PLAY,
   ROAD_Z,
   TERRAIN,
+  WATER_Y,
   borderHeight,
-  inBelt,
   inBund,
   layoutBorder,
   onOuterRoad,
-  openGround,
   outside,
   type Card,
   type Layer,
   type Plant,
   type Species,
 } from "../data/forestBorder";
-import { CARD_COLUMNS, CARD_ROWS, paintForestCards } from "./forestCards";
+import { CARD_COLUMNS, CARD_ROWS, paintForestCards } from "@/render/forestCards";
 
 /** One material's geometry from a village plant, its foot at the origin. */
-interface Part {
+export interface Part {
   material: Material;
   positions: Float32Array;
   normals: Float32Array;
@@ -58,6 +60,7 @@ interface Template {
  */
 const TEMPLATES: Record<Species, string[][]> = {
   broadleaf: [["tree_0"], ["tree_3"], ["tree_12"], ["tree_301"], ["tree_305"], ["tree_311"]],
+  fig: [["banyan"]],
   young: [["tree_10"], ["tree_11"], ["tree_317"]],
   sugarPalm: [["palm_0"], ["palm_3"], ["palm_6"]],
   coconut: [["coco_0"], ["coco_3"]],
@@ -68,27 +71,73 @@ const TEMPLATES: Record<Species, string[][]> = {
     `pachira_aquatica_01_bark_${v}.001`,
     `pachira_aquatica_01_leaves_${v}.001`,
   ]),
-  shrub: [
-    ["shrub_02_a.001"],
-    ["shrub_02_c.001"],
-    ["shrub_03_a.001"],
-    ["shrub_03_c.001"],
-    ["shrub_03_d.001"],
-  ],
+  // (No shrub_02: its leggy stalks read as toys, the user, Nov 26, 2026.)
+  shrub: [["shrub_03_a.001"], ["shrub_03_c.001"], ["shrub_03_d.001"]],
   fern: [["fern_02_a.001"], ["fern_02_b.001"], ["fern_02_c.001"], ["fern_02_d.001"]],
 };
+/**
+ * The user's scanned plants (tools/areas/village_nature.py exports one of each as
+ * `tpl_<scan>`, hidden): the forest within a few metres of the walls at full detail,
+ * past them the lighter LOD. Where a file predates them the village's own trees serve.
+ */
+const SCANNED: Partial<Record<Species, { near: string; far: string }>> = {
+  broadleaf: { near: "tpl_forest_tree_gn_lod1", far: "tpl_forest_tree_gn_lod2" },
+  fig: { near: "tpl_forest_banyan_lod2", far: "tpl_forest_banyan_lod2" },
+  young: { near: "tpl_forest_tree_gn_lod2", far: "tpl_forest_tree_gn_lod2" },
+  sugarPalm: { near: "tpl_sugar_palm_lod1", far: "tpl_sugar_palm_lod2" },
+  coconut: { near: "tpl_sugar_palm_lod1", far: "tpl_sugar_palm_lod2" },
+  banana: { near: "tpl_banana_clump_lod1", far: "tpl_banana_clump_lod2" },
+  // No leafless trees (the user, Nov 19): a "dead" plant is drawn as a living giant.
+  dead: { near: "tpl_forest_tree_gn_lod1", far: "tpl_forest_tree_gn_lod2" },
+};
+/** Scanned undergrowth set down in the village (floor cover), added to the library's own. */
+const UNDER: Partial<Record<Species, RegExp[]>> = {
+  shrub: [/^anthurium_botany_01\w*_n(\.\d+)?$/, /^nettle_plant\w*_n(\.\d+)?$/],
+  fern: [/^calathea_orbifolia_01\w*_n(\.\d+)?$/, /^periwinkle_plant\w*_n(\.\d+)?$/],
+};
+/** Beyond this distance outside the walls (m) the forest uses the lighter LODs. */
+const FAR = 6;
 const LOG = ["dead_tree_trunk.001"];
 const POLE = ["telegraph_2"];
 
 /** Trunk half-widths for colliders near where Sora walks (× the plant's scale, palms aside). */
 const TRUNK: Partial<Record<Species, number>> = {
   broadleaf: 0.4,
+  fig: 0.7,
   young: 0.4,
   sugarPalm: 0.22,
   coconut: 0.18,
   bamboo: 0.65,
   dead: 0.22,
   pachira: 0.1,
+};
+
+/** How readily each species bends in the wind (FoliageWind reads height × this from uv6). */
+const FLEX: Record<Species, number> = {
+  broadleaf: 0.85,
+  fig: 0.7,
+  young: 1.2,
+  sugarPalm: 0.75,
+  coconut: 0.85,
+  bamboo: 1.15,
+  banana: 1.1,
+  dead: 0.6,
+  pachira: 1.1,
+  shrub: 1.4,
+  fern: 1.5,
+};
+
+/** What each species sounds like in the wind; undergrowth is too low to be heard. */
+const VOICE: Partial<Record<Species, TreeVoice>> = {
+  broadleaf: "leafy",
+  fig: "leafy",
+  young: "leafy",
+  pachira: "leafy",
+  sugarPalm: "palm",
+  coconut: "palm",
+  banana: "palm",
+  bamboo: "bamboo",
+  dead: "dead",
 };
 
 /** Cell sizes (m) and distances past which a layer is not drawn. */
@@ -104,7 +153,10 @@ interface Bucket {
   receiveShadows: boolean;
   lod: number | null;
   hasUv: boolean;
-  items: { part: Part; m: Float32Array; r: Float32Array }[];
+  /** Plant material: carries height and phase in uv6 for the wind. */
+  sways: boolean;
+  /** Each placement, with its height scale for the wind (0: rigid) and its phase. */
+  items: { part: Part; m: Float32Array; r: Float32Array; reach: number; phase: number }[];
   verts: number;
   indices: number;
 }
@@ -126,7 +178,15 @@ interface Box {
  */
 export class ForestBorder {
   readonly meshes: Mesh[] = [];
+  /** The trees of the border, for the sounds the wind draws from them. */
+  readonly sites: PlantSite[] = [];
   private readonly templates = new Map<Species, Template[]>();
+  /** The lighter versions for the forest past the walls (the same as `templates` where none). */
+  private readonly farTemplates = new Map<Species, Template[]>();
+  /** The far-forest atlas rendered from the scans (`tpl_far_cards`), if the file has one. */
+  private farAtlas: Texture | null = null;
+  /** The scanned grass clump (`tpl_grass_clump`) for TallGrass, if the file has one. */
+  grassClump: Part | null = null;
   private log: Template | null = null;
   private pole: Template | null = null;
   private readonly obstacles: Box[] = [];
@@ -156,6 +216,10 @@ export class ForestBorder {
       if (!mesh.name.startsWith("col_") || mesh.name === "col_ground") continue;
       mesh.computeWorldMatrix(true);
       const box = mesh.getBoundingInfo().boundingBox;
+      // A floor the size of a field (the old paddies' wading floor) is ground, not an obstacle.
+      const footprint =
+        (box.maximumWorld.x - box.minimumWorld.x) * (box.maximumWorld.z - box.minimumWorld.z);
+      if (footprint > 400) continue;
       this.obstacles.push({
         minX: box.minimumWorld.x,
         maxX: box.maximumWorld.x,
@@ -166,12 +230,50 @@ export class ForestBorder {
     this.sampleTerrain(container);
 
     for (const [species, lists] of Object.entries(TEMPLATES) as [Species, string[][]][]) {
+      const scan = SCANNED[species];
+      const near = scan && this.template(byName, [scan.near]);
+      const far = scan && this.template(byName, [scan.far]);
+      if (near) {
+        this.templates.set(species, [near]);
+        this.farTemplates.set(species, [far ?? near]);
+        continue;
+      }
       const found = lists
         .map((names) => this.template(byName, names))
         .filter((t): t is Template => t !== null);
-      if (found.length === 0) console.warn(`[ForestBorder] no templates for ${species}`);
+      for (const pattern of UNDER[species] ?? []) {
+        const node = [...byName.keys()].find((name) => pattern.test(name));
+        const t = node && this.template(byName, [node]);
+        if (t) found.push(t);
+      }
+      // Banana plants were cleared out of the forest (old growth): any left by the houses serve.
+      if (found.length === 0)
+        for (const node of byName.values()) {
+          if (found.length >= 3 || !new RegExp(`^${species}_\\d+$`).test(node.name)) continue;
+          const t = this.template(byName, [node.name]);
+          if (t) found.push(t);
+        }
+      // No bamboo in Episode 1's countryside any more (the user, Nov 19): none expected.
+      if (found.length === 0 && species !== "bamboo")
+        console.warn(`[ForestBorder] no templates for ${species}`);
       this.templates.set(species, found);
+      this.farTemplates.set(species, found);
     }
+    // The scanned grass clump for TallGrass, its foot at the origin.
+    const grass = byName.get("tpl_grass_clump");
+    const grassMesh = grass && this.meshesOf(grass)[0];
+    const grassFoot = grass && footOf(grass);
+    if (grassMesh && grassFoot) this.grassClump = this.bakePart(grassMesh, grassFoot);
+    const cards = byName.get("tpl_far_cards");
+    const cardMaterial = cards && this.meshesOf(cards)[0]?.material;
+    if (cardMaterial instanceof PBRMaterial && cardMaterial.albedoTexture instanceof Texture)
+      this.farAtlas = cardMaterial.albedoTexture;
+    // The templates are copied; they never draw where they were exported.
+    const template = (node: Node) => /^tpl_/.test(this.placed(node).name);
+    for (const mesh of container.meshes.filter(template)) mesh.dispose(false, false);
+    container.meshes = container.meshes.filter((mesh) => !template(mesh));
+    for (const node of container.transformNodes.filter(template)) node.dispose(false, false);
+    container.transformNodes = container.transformNodes.filter((node) => !template(node));
     this.log = this.template(byName, LOG);
     this.pole = this.template(byName, POLE);
     // Where the existing line's end poles hold their wires.
@@ -193,18 +295,23 @@ export class ForestBorder {
       nearDepth: low ? 8 : this.preset.name === "medium" ? 14 : 16,
       farDepth: low ? 24 : 44,
       density: low ? 0.55 : this.preset.name === "medium" ? 0.85 : 1,
+      walkCanopy: low ? 0.45 : 1,
       clear: (x: number, z: number, r: number) => this.clear(x, z, r),
     };
-    const layout = layoutBorder(options);
+    // The compound's tree wall is in the area itself (GROW_FOREST): only the ground
+    // past the terrain and the walls are made here.
+    const layout = GROW_FOREST ? layoutBorder(options) : { plants: [], cards: [] };
     this.buildGround(options.farDepth + 6);
     const buckets = new Map<string, Bucket>();
     const trunks: Box[] = [];
     for (const plant of layout.plants) this.place(plant, buckets, trunks);
-    this.placeRoadblocks(buckets, trunks);
-    this.placeTelegraph(buckets, options.farDepth);
+    if (GROW_FOREST) {
+      this.placeRoadblocks(buckets, trunks);
+      this.placeTelegraph(buckets, options.farDepth);
+    }
     for (const bucket of buckets.values()) this.bake(bucket);
-    this.buildCards(layout.cards);
-    this.buildPuddles();
+    if (layout.cards.length) this.buildCards(layout.cards);
+    // (No puddles in the old forest belt: the countryside's water is the paddies.)
     this.buildColliders(trunks);
     this.stats.plants = layout.plants.length;
     this.stats.cards = layout.cards.length;
@@ -232,6 +339,13 @@ export class ForestBorder {
   }
 
   // ------------------------------------------------------------- capture
+
+  /** The object a mesh belongs to: its ancestor just below the file's root. */
+  private placed(node: Node): Node {
+    let n = node;
+    while (n.parent && n.parent.name !== "__root__") n = n.parent;
+    return n;
+  }
 
   private meshesOf(node: Node): Mesh[] {
     const all = node instanceof Mesh ? [node] : [];
@@ -306,11 +420,16 @@ export class ForestBorder {
       max.maximizeInPlace(box.maximumWorld);
     }
     const collider = byName.get(`col_${names[0]}`);
-    const foot = new Vector3((min.x + max.x) / 2, 0, (min.z + max.z) / 2);
-    if (collider instanceof Mesh) {
+    // The foot is the plant's lowest point, so each copy stands on the ground it is
+    // placed on, whatever height the original stood at; a scan's foot is its origin
+    // (its roots run on below the ground).
+    const foot = new Vector3((min.x + max.x) / 2, min.y, (min.z + max.z) / 2);
+    const scanFoot = footOf(nodes[0]!);
+    if (scanFoot) foot.copyFrom(scanFoot);
+    else if (collider instanceof Mesh) {
       collider.computeWorldMatrix(true);
       const c = collider.getBoundingInfo().boundingBox.centerWorld;
-      foot.set(c.x, 0, c.z);
+      foot.set(c.x, min.y, c.z);
     }
     const parts = meshes.map((mesh) => this.bakePart(mesh, foot));
     const size = new Vector3(max.x - min.x, max.y - foot.y, max.z - min.z);
@@ -388,22 +507,44 @@ export class ForestBorder {
 
   // ------------------------------------------------------------- layout
 
-  private clear(x: number, z: number, r: number): boolean {
+  /** No authored building, prop or collider stands within `r` of this point. */
+  clear(x: number, z: number, r: number): boolean {
     for (const o of this.obstacles)
       if (x > o.minX - r && x < o.maxX + r && z > o.minZ - r && z < o.maxZ + r) return false;
     return true;
   }
 
   private place(plant: Plant, buckets: Map<string, Bucket>, trunks: Box[]): void {
-    const list = this.templates.get(plant.species);
+    const far = outside(PLAY, plant.x, plant.z) > FAR;
+    const list = (far ? this.farTemplates : this.templates).get(plant.species);
     if (!list?.length) return;
     const template = list[Math.min(list.length - 1, Math.floor(plant.pick * list.length))];
     const y = this.groundAt(plant.x, plant.z) - 0.03;
-    this.add(buckets, template, plant.layer, plant.x, y, plant.z, plant.yaw, plant.scale);
+    this.add(
+      buckets,
+      template,
+      plant.layer,
+      plant.x,
+      y,
+      plant.z,
+      plant.yaw,
+      plant.scale,
+      FLEX[plant.species],
+    );
+    const voice = VOICE[plant.species];
+    if (voice && plant.layer !== "under")
+      this.sites.push({
+        x: plant.x,
+        y,
+        z: plant.z,
+        height: template.size.y * plant.scale,
+        voice,
+      });
     const half = TRUNK[plant.species];
-    if (half && plant.layer !== "under" && outside(PLAY, plant.x, plant.z) < 1.5) {
+    if (half && plant.layer !== "under" && (plant.solid || outside(PLAY, plant.x, plant.z) < 1.5)) {
       const fixed =
         plant.species === "sugarPalm" || plant.species === "coconut" || plant.species === "dead";
+      // (A scan's trunk scales with it; the old palms' trunks did not.)
       const w = half * (fixed ? 1 : plant.scale);
       trunks.push({ minX: plant.x - w, maxX: plant.x + w, minZ: plant.z - w, maxZ: plant.z + w });
     }
@@ -418,8 +559,10 @@ export class ForestBorder {
     z: number,
     yaw: number,
     scale: number,
+    flex = 0,
   ): void {
     const rotation = Matrix.RotationY(yaw);
+    const phase = plantPhase(x, z);
     const matrix = Matrix.Scaling(scale, scale, scale)
       .multiply(rotation)
       .multiply(Matrix.Translation(x, y, z));
@@ -435,13 +578,20 @@ export class ForestBorder {
           receiveShadows: part.receiveShadows,
           lod: cell.lod,
           hasUv: part.uvs !== null,
+          sways: part.uvs !== null && foliageKind(part.material.name) !== null,
           items: [],
           verts: 0,
           indices: 0,
         };
         buckets.set(id, bucket);
       }
-      bucket.items.push({ part, m: Float32Array.from(matrix.m), r: Float32Array.from(rotation.m) });
+      bucket.items.push({
+        part,
+        m: Float32Array.from(matrix.m),
+        r: Float32Array.from(rotation.m),
+        reach: scale * flex,
+        phase,
+      });
       bucket.verts += part.positions.length / 3;
       bucket.indices += part.indices.length;
     }
@@ -471,7 +621,7 @@ export class ForestBorder {
         ["shrub", 2, -1.8, 1.8],
         ["fern", 0.6, -0.4, 1.3],
         ["shrub", 3.2, 0.8, 1.6],
-        ["bamboo", 3.6, -3.8, 0.9],
+        ["banana", 3.6, -3.8, 0.9],
       ];
       for (const [species, dx, dz, s] of brush) {
         const list = this.templates.get(species);
@@ -487,6 +637,7 @@ export class ForestBorder {
           bz,
           random() * Math.PI * 2,
           s,
+          FLEX[species],
         );
       }
     }
@@ -560,10 +711,11 @@ export class ForestBorder {
     const positions = new Float32Array(bucket.verts * 3);
     const normals = new Float32Array(bucket.verts * 3);
     const uvs = bucket.hasUv ? new Float32Array(bucket.verts * 2) : null;
+    const heights = bucket.sways ? new Float32Array(bucket.verts * 2) : null;
     const indices = new Uint32Array(bucket.indices);
     let vo = 0,
       io = 0;
-    for (const { part, m, r } of bucket.items) {
+    for (const { part, m, r, reach, phase } of bucket.items) {
       const p = part.positions,
         n = part.normals;
       const count = p.length / 3;
@@ -581,6 +733,10 @@ export class ForestBorder {
         normals[o] = nx * r[0] + ny * r[4] + nz * r[8];
         normals[o + 1] = nx * r[1] + ny * r[5] + nz * r[9];
         normals[o + 2] = nx * r[2] + ny * r[6] + nz * r[10];
+        if (heights) {
+          heights[(vo + i) * 2] = Math.max(0, y) * reach;
+          heights[(vo + i) * 2 + 1] = phase;
+        }
       }
       if (uvs && part.uvs) uvs.set(part.uvs, vo * 2);
       for (let k = 0; k < part.indices.length; k++) indices[io + k] = part.indices[k] + vo;
@@ -588,6 +744,7 @@ export class ForestBorder {
       io += part.indices.length;
     }
     const mesh = this.mesh(bucket.name, bucket.material, positions, normals, uvs, indices);
+    if (heights) mesh.setVerticesData("uv6", heights, false, 2);
     mesh.receiveShadows = bucket.receiveShadows;
     if (bucket.lod !== null) mesh.addLODLevel(bucket.lod, null);
   }
@@ -649,7 +806,45 @@ export class ForestBorder {
     const drawn = (cx: number, cz: number) =>
       (outside(TERRAIN, cx, cz) > 0 || (inBund(cx, cz) && Math.abs(cz - ROAD_Z) > 2.7)) &&
       !onOuterRoad(cx, cz);
-    this.grid("forest_border_ground", floor, xs, zs, height, drawn);
+    // The countryside past the walls: litter under the tree line and the hamlets, the
+    // paddies' mud under their water.
+    const wet = (cx: number, cz: number) => height(cx, cz) < WATER_Y + 0.02;
+    this.grid(
+      "forest_border_ground",
+      floor,
+      xs,
+      zs,
+      height,
+      (cx, cz) => drawn(cx, cz) && !wet(cx, cz),
+    );
+    this.grid(
+      "forest_border_paddy_floor",
+      mud,
+      xs,
+      zs,
+      height,
+      (cx, cz) => drawn(cx, cz) && wet(cx, cz),
+    );
+    const flood = this.materials.get("M_flood_water");
+    if (flood) {
+      const lowest = (cx: number, cz: number) =>
+        Math.min(
+          height(cx - 0.5, cz - 0.5),
+          height(cx + 0.5, cz - 0.5),
+          height(cx, cz),
+          height(cx - 0.5, cz + 0.5),
+          height(cx + 0.5, cz + 0.5),
+        );
+      this.grid(
+        "forest_border_water",
+        flood,
+        xs,
+        zs,
+        () => WATER_Y,
+        (cx, cz) =>
+          outside(TERRAIN, cx, cz) > 0 && !onOuterRoad(cx, cz) && lowest(cx, cz) < WATER_Y - 0.004,
+      ).receiveShadows = true;
+    }
     const road: number[] = [];
     for (let z = ROAD_Z - 2.5; z <= ROAD_Z + 2.5 + 1e-6; z += 0.25) road.push(z);
     const outer = (cx: number) => Math.abs(cx) > TERRAIN.maxX;
@@ -663,7 +858,7 @@ export class ForestBorder {
     zs: number[],
     height: (x: number, z: number) => number,
     drawn: (cx: number, cz: number) => boolean,
-  ): void {
+  ): Mesh {
     const nx = xs.length;
     const positions: number[] = [];
     const uvs: number[] = [];
@@ -693,6 +888,7 @@ export class ForestBorder {
       Uint32Array.from(indices),
     );
     mesh.receiveShadows = this.groundShadows;
+    return mesh;
   }
 
   /** Far trees: two crossed painted cards each, merged in large cells. */
@@ -714,7 +910,12 @@ export class ForestBorder {
     texture.update();
     this.atlas = texture;
     const material = new PBRMaterial("M_forest_far_cards", this.scene);
-    material.albedoTexture = texture;
+    // The atlas rendered from the scanned trees, where the file has it: the far tree
+    // line is the same forest as the near one.
+    if (this.farAtlas) {
+      this.farAtlas.hasAlpha = true;
+      material.albedoTexture = this.farAtlas;
+    } else material.albedoTexture = texture;
     material.useAlphaFromAlbedoTexture = true;
     material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
     material.alphaCutOff = 0.45;
@@ -739,8 +940,10 @@ export class ForestBorder {
       const positions = new Float32Array(list.length * 8 * 3);
       const normals = new Float32Array(list.length * 8 * 3);
       const uvs = new Float32Array(list.length * 8 * 2);
+      const heights = new Float32Array(list.length * 8 * 2);
       const indices = new Uint32Array(list.length * 12);
       list.forEach((card, k) => {
+        const phase = plantPhase(card.x, card.z);
         const y = this.groundAt(card.x, card.z) - 0.25;
         const col = card.variant % CARD_COLUMNS;
         const row = Math.floor(card.variant / CARD_COLUMNS);
@@ -775,6 +978,8 @@ export class ForestBorder {
             normals[o + 2] = n.z;
             uvs[(v + c) * 2] = u;
             uvs[(v + c) * 2 + 1] = vv;
+            heights[(v + c) * 2] = up * card.height;
+            heights[(v + c) * 2 + 1] = phase;
           });
           indices.set([v, v + 2, v + 1, v, v + 3, v + 2], k * 12 + q * 6);
         }
@@ -787,57 +992,9 @@ export class ForestBorder {
         uvs,
         indices,
       );
+      mesh.setVerticesData("uv6", heights, false, 2);
       mesh.receiveShadows = false;
     }
-  }
-
-  /** Standing water in hollows of the belt round the compound: the ground reads wet. */
-  private buildPuddles(): void {
-    const material = this.materials.get("M_puddle");
-    if (!material) return;
-    const random = seededRandom(6242050);
-    const positions: number[] = [];
-    const indices: number[] = [];
-    let made = 0;
-    for (let tries = 0; tries < 4000 && made < 18; tries++) {
-      const x = (random() - 0.5) * 70;
-      const z = -36 + random() * 42;
-      const r = 0.45 + random() * 0.8;
-      if (!inBelt(x, z) || !openGround(x, z, r) || !this.clear(x, z, r + 0.5)) continue;
-      // Water finds the lowest ground: level with the hollow, the rest under the bank.
-      let level = Infinity;
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2;
-        level = Math.min(
-          level,
-          this.terrainAt(x + Math.cos(a) * r * 0.6, z + Math.sin(a) * r * 0.6),
-        );
-      }
-      level = Math.min(level, this.terrainAt(x, z)) + 0.035;
-      const base = positions.length / 3;
-      positions.push(x, level, z);
-      const n = 16;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2;
-        const k = r * (0.7 + 0.35 * random());
-        positions.push(x + Math.cos(a) * k, level, z + Math.sin(a) * k * (0.6 + 0.3 * random()));
-        indices.push(base, base + 1 + ((i + 1) % n), base + 1 + i);
-      }
-      made++;
-    }
-    if (!made) return;
-    const normals: number[] = [];
-    VertexData.ComputeNormals(positions, indices, normals);
-    const uvs = [];
-    for (let i = 0; i < positions.length; i += 3) uvs.push(positions[i] / 2, positions[i + 2] / 2);
-    this.mesh(
-      "forest_border_puddles",
-      material,
-      Float32Array.from(positions),
-      Float32Array.from(normals),
-      Float32Array.from(uvs),
-      Uint32Array.from(indices),
-    ).receiveShadows = true;
   }
 
   /**

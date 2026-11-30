@@ -1,6 +1,6 @@
-import type { Game } from "../../../core/Game";
+import type { Game } from "@/core/Game";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { DocumentReader } from "../../../ui/html/DocumentReader";
+import { DocumentReader } from "@/ui/html/DocumentReader";
 import { GramophoneGovernor } from "./GramophoneGovernor";
 import type { SokRoomModels } from "./SokRoomModels";
 import { JOURNAL_A, SOK_RECORDING } from "../data/investigation";
@@ -163,7 +163,7 @@ export class SokInvestigation {
       game.gated.holdStill = true;
       game.gated.holdLook = true;
       game.hints.hide();
-      if (document.pointerLockElement) document.exitPointerLock();
+      document.exitPointerLock();
       this.reader.show(0, () => {
         game.cutscene = false;
         game.gated.holdStill = false;

@@ -1,12 +1,12 @@
 /** Actual house, runtime furniture and lamp, with an isolated save database. */
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { Game } from "../../src/core/Game";
-import { createEngine } from "../../src/render/createEngine";
-import { detectDevice } from "../../src/render/detectDevice";
-import { useLocalDecoders } from "../../src/render/decoders";
-import { SaveStore } from "../../src/systems/saves/SaveStore";
-import { saveShot } from "../../src/debug/saveShot";
-import type { ActOne } from "../../src/episodes/ep1/act1/ActOne";
+import { Game } from "@/core/Game";
+import { createEngine } from "@/render/createEngine";
+import { detectDevice } from "@/render/detectDevice";
+import { useLocalDecoders } from "@/render/decoders";
+import { SaveStore } from "@/systems/saves/SaveStore";
+import { saveShot } from "@/debug/saveShot";
+import type { ActOne } from "@/episodes/ep1/act1/ActOne";
 
 async function review(): Promise<void> {
   if (!import.meta.env.DEV) return;
@@ -74,9 +74,14 @@ async function review(): Promise<void> {
     kitchen: { feet: [4.8, 2.5, -13.1], target: [5.2, 3.2, -12.6], radius: 1.3 },
     hall: { feet: [-1.8, 2.5, -15.5], target: [-2.85, 3.8, -15.85], radius: 0.8 },
     mats: { feet: [1.3, 2.5, -13], target: [2.15, 2.62, -12.7], radius: 1 },
-    altar: { feet: [0, 2.5, -14.8], target: [0, 3.5, -17.6], radius: 1.65 },
-    "altar-detail": { feet: [0, 2.5, -16.3], target: [0, 3.99, -17.7], radius: 0.8 },
-    "leaf-offering": { feet: [0.65, 2.5, -16.8], target: [0, 3.69, -17.56], radius: 0.16 },
+    altar: { feet: [0, 2.5, -18.8], target: [0, 3.5, -21.6], radius: 1.65 },
+    "altar-detail": { feet: [0, 2.5, -20.3], target: [0, 3.99, -21.7], radius: 0.8 },
+    "leaf-offering": { feet: [0.65, 2.5, -20.8], target: [0, 3.69, -21.56], radius: 0.16 },
+    "vuthy-room": { feet: [-3.4, 2.5, -18.4], target: [-4.6, 2.9, -21.3], radius: 1.4 },
+    "vuthy-table": { feet: [-3.9, 2.5, -20.3], target: [-3.9, 2.9, -21.5], radius: 0.6 },
+    "yaymey-room": { feet: [3.7, 2.5, -18.8], target: [5.2, 3.6, -21.5], radius: 1.4 },
+    "bathing-corner": { feet: [-1.4, 0, -19], target: [-5.3, 0.6, -21], radius: 1.4 },
+    "house-rear": { feet: [-9.5, 0, -25.8], target: [-1, 3.6, -18], radius: 6 },
     bedroom: { feet: [4.1, 2.5, -17], target: [4.7, 2.9, -15.9], radius: 1.4 },
     desk: { feet: [-4.2, 2.5, -16.1], target: [-5.2, 2.9, -17.1], radius: 1.3 },
     gramophone: { feet: [-4.2, 2.5, -15], target: [-5.4, 2.95, -15.6], radius: 1.1 },

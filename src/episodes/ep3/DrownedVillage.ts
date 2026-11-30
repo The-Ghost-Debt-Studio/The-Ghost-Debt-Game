@@ -1,16 +1,17 @@
+import { saveWithRetry } from "@/systems/saves/saveWithRetry";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { CreateRibbon } from "@babylonjs/core/Meshes/Builders/ribbonBuilder";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
-import type { Game } from "../../core/Game";
-import { loadArea, type Area } from "../../core/AreaLoader";
-import type { SaveData } from "../../systems/saves/SaveData";
-import { encodeSaveCode } from "../../systems/saves/saveCode";
-import { ResolutionView } from "../ep1/resolution/ResolutionView";
-import { RelicCraft } from "../ep1/act3/RelicCraft";
-import { ShadowFigure } from "../ep1/entities/ShadowFigure";
-import { PagodaEquipment } from "../ep2/PagodaEquipment";
-import { CheaHands } from "../ep2/cinematics/CheaHands";
+import type { Game } from "@/core/Game";
+import { loadArea, type Area } from "@/core/areaLoader";
+import type { SaveData } from "@/systems/saves/SaveData";
+import { encodeSaveCode } from "@/systems/saves/saveCode";
+import { ResolutionView } from "@/ui/html/ResolutionView";
+import { RelicCraft } from "@/shared/RelicCraft";
+import { ShadowFigure } from "@/shared/entities/ShadowFigure";
+import { LanternEquipment } from "@/systems/lamp/LanternEquipment";
+import { CheaHands } from "@/player/CheaHands";
 import { VillageLights } from "./VillageLights";
 import { VillageWater } from "./VillageWater";
 import { VillageSoundscape } from "./VillageSoundscape";
@@ -19,6 +20,8 @@ import { WaterSurvival } from "./WaterSurvival";
 import { DrownedBrain } from "./DrownedBrain";
 import { VillageCinematics } from "./VillageCinematics";
 import { VillageSafe } from "./VillageSafe";
+import { ClinicDoors, doorLine, tryDoor } from "./ClinicDoors";
+import { VAULT, VillageScares, type ScareId } from "./VillageScares";
 import { VillageDetailMotion } from "./VillageDetailMotion";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import {
@@ -30,6 +33,9 @@ import {
   LEAK_IDS,
   RITUAL_FIGURES,
   type NoteId,
+  CLINIC,
+  inside,
+  type DoorId,
 } from "./data/village";
 import "./village.css";
 
@@ -38,7 +44,7 @@ export class DrownedVillage {
   area!: Area;
   lights!: VillageLights;
   water!: VillageWater;
-  equipment!: PagodaEquipment;
+  equipment!: LanternEquipment;
   readonly progress: VillageProgress;
   readonly survival = new WaterSurvival();
   readonly spirit = new DrownedBrain();
@@ -50,6 +56,9 @@ export class DrownedVillage {
   private pen!: TransformNode;
   private readonly looseBeams: TransformNode[] = [];
   private safeDials!: VillageSafe;
+  private doors!: ClinicDoors;
+  private scares!: VillageScares;
+  private vaultSeconds = 0;
   private guardian!: ShadowFigure;
   private details!: VillageDetailMotion;
   private kanha!: TransformNode;
@@ -126,6 +135,7 @@ export class DrownedVillage {
         /^collapse_beam_/,
         /^generator_flywheel/,
         /^curtain_motion_/,
+        /^flood_float_/,
       ],
     });
     g.camera.maxZ = 4000;
@@ -135,12 +145,13 @@ export class DrownedVillage {
     this.kanha = this.node("kanha")!;
     this.pich = this.node("pich")!;
     if (!this.kanha || !this.pich) throw new Error("Episode 3 spirit anatomy missing");
+    this.scares = new VillageScares(g, this.kanha, this.lights.lightning, this.sounds);
     for (const root of [this.kanha, this.pich]) {
       root.rotationQuaternion = null;
       for (const mesh of root.getChildMeshes()) mesh.isPickable = false;
     }
     this.spawn();
-    this.equipment = new PagodaEquipment(
+    this.equipment = new LanternEquipment(
       g,
       this.lights,
       "No dry matches. Pa Lok left a matchbox beside the attic stove.",
@@ -156,6 +167,7 @@ export class DrownedVillage {
     this.guardian.root.setEnabled(false);
     await document.fonts.load('76px "Preah Vihear"');
     this.safeDials = new VillageSafe(g);
+    this.doors = new ClinicDoors(g.scene);
     this.node("safe_numerals")?.setEnabled(false);
     for (let i = 0; i < 3; i++) {
       const beam = this.node("collapse_beam_" + i);
@@ -252,6 +264,7 @@ export class DrownedVillage {
       void g.audio?.unlock();
     });
     await this.sounds.load();
+    await this.doors.load(g.audio);
     if (!g.flags.get("ep3.started", false)) {
       document.exitPointerLock();
       await g.fade.show({
@@ -304,6 +317,13 @@ export class DrownedVillage {
     if (id === "interact_mother_choice") return s === "purification" && this.progress.candles === 3;
     if (id === "interact_rescue") return s === "escape" || s === "dawn";
     if (id === "interact_stove") return ["clinic", "vault"].includes(s);
+    if (id === "interact_crowbar")
+      return ["clinic", "vault", "purification"].includes(s) && !f.get("ep3.crowbar.taken", false);
+    if (id.startsWith("interact_door_"))
+      return (
+        ["clinic", "vault", "purification"].includes(s) &&
+        !f.get("ep3.door." + id.replace("interact_door_", ""), false)
+      );
     if (id === "interact_calendar_key") return ["clinic", "vault"].includes(s);
     if (id.startsWith("interact_note_"))
       return (
@@ -448,6 +468,33 @@ export class DrownedVillage {
         p.read(note);
         await this.persist();
       });
+      return;
+    }
+    if (id === "interact_crowbar") {
+      g.hands.animate("reach");
+      g.inventory.add("crowbar");
+      g.flags.set("ep3.crowbar.taken", true);
+      this.message("Sora", "A crowbar, left on the coffin lid. Someone opened these before me.");
+      await this.persist();
+      this.sync();
+      return;
+    }
+    if (id.startsWith("interact_door_")) {
+      const door = this.doors.doors.get(id.replace("interact_door_", "") as DoorId);
+      if (!door) return;
+      const verdict = tryDoor(
+        door.kind,
+        g.inventory.has("crowbar"),
+        door.onSwingSide(g.player.feet),
+      );
+      this.message("Sora", doorLine(door.kind, verdict));
+      if (verdict !== "open") return;
+      g.hands.animate("reach");
+      g.flags.set("ep3.door." + door.id, true);
+      door.open();
+      this.doors.play(door.kind);
+      await this.persist();
+      this.sync();
       return;
     }
     if (id === "interact_stove") {
@@ -619,13 +666,7 @@ export class DrownedVillage {
     if (this.busy) return;
     this.busy = true;
     const g = this.game;
-    g.cutscene = true;
-    g.gated.holdStill = true;
-    g.closeSketchbook();
-    g.satchel.close();
-    g.hints.hide();
-    g.input.clear();
-    document.exitPointerLock();
+    g.enterCutscene();
     try {
       await action();
     } finally {
@@ -689,15 +730,14 @@ export class DrownedVillage {
       this.game.flags.set("ep3.spawn.y", at.y + 0.05);
       this.game.flags.set("ep3.spawn.z", at.z);
     }
-    while (true) {
-      try {
+    await saveWithRetry(
+      async () => {
         const save = this.capture();
         if (location) await this.game.checkpoints.mark(save, location);
         else await this.game.saves.save("autosave", save);
         if (this.progress.stage === "complete") await this.game.saves.save("episode3", save);
-        return;
-      } catch {
-        document.exitPointerLock();
+      },
+      async () => {
         await this.view.show(
           "The page could not be saved",
           [
@@ -706,8 +746,8 @@ export class DrownedVillage {
           ["Retry save"],
         );
         this.view.hide();
-      }
-    }
+      },
+    );
   }
   private sync(): void {
     const g = this.game,
@@ -720,6 +760,9 @@ export class DrownedVillage {
     this.memoryHands.active = s === "memory";
     g.handsHidden = s === "memory";
     g.gated.holdStill = s === "crossing";
+    for (const [id, door] of this.doors?.doors ?? [])
+      if (g.flags.get("ep3.door." + id, false)) door.open(true);
+    this.node("interact_crowbar")?.setEnabled(!g.flags.get("ep3.crowbar.taken", false));
     for (const id of FUSE_IDS)
       this.node("interact_fuse_" + id)?.setEnabled(!g.flags.get("ep3.fuse." + id, false));
     for (const id of LEAK_IDS)
@@ -743,12 +786,22 @@ export class DrownedVillage {
     if (s === "purification") {
       this.kanha.setAbsolutePosition(Vector3.FromArray(RITUAL_FIGURES.mother));
       this.pich.setAbsolutePosition(Vector3.FromArray(RITUAL_FIGURES.child));
-      this.kanha.rotation.y = Math.atan2(g.player.feet.x + 13.05, g.player.feet.z - 2.7);
-      this.pich.rotation.y = Math.atan2(g.player.feet.x + 12.2, g.player.feet.z - 3.1);
+      this.kanha.rotation.y = Math.atan2(
+        g.player.feet.x - RITUAL_FIGURES.mother[0],
+        g.player.feet.z - RITUAL_FIGURES.mother[2],
+      );
+      this.pich.rotation.y = Math.atan2(
+        g.player.feet.x - RITUAL_FIGURES.child[0],
+        g.player.feet.z - RITUAL_FIGURES.child[2],
+      );
     }
     this.pich.setEnabled(s === "clinic" || s === "purification");
     if (s === "clinic") this.pich.setAbsolutePosition(new Vector3(-10, 3.35, -3));
-    this.water?.cellar.position.set(0, g.flags.get("ep3.pump.running", false) ? -1.8 : 0.35, -23);
+    this.water?.cellar.position.set(
+      0,
+      g.flags.get("ep3.pump.running", false) ? -1.8 : 0.35,
+      (CLINIC.cellar.minZ + CLINIC.cellar.maxZ) / 2,
+    );
   }
   private makeBoat(): void {
     const c = new RelicCraft(this.game.scene),
@@ -886,6 +939,7 @@ export class DrownedVillage {
     this.memoryHands.update(dt, this.equipment);
     this.cinematics.updateAmbient(this.time);
     this.details.update(dt, !["market", "memory", "dawn", "complete"].includes(s));
+    this.doors.update(dt);
     if (s === "escape") this.guardian.animate(this.time, 0, 1);
     const memoryVisible =
       s === "memory" &&
@@ -914,6 +968,28 @@ export class DrownedVillage {
     if (!active) return;
     this.activeSeconds += dt;
     this.grace = Math.max(0, this.grace - dt);
+    {
+      const feet = g.player.feet,
+        look = g.camera.getDirection(Vector3.Forward()),
+        flat = Math.hypot(look.x, look.z) || 1;
+      const inVault =
+        s === "vault" &&
+        feet.x > VAULT.x0 &&
+        feet.x < VAULT.x1 &&
+        feet.z > VAULT.z0 &&
+        feet.z < VAULT.z1;
+      this.vaultSeconds = inVault ? this.vaultSeconds + dt : 0;
+      this.scares.update(dt, {
+        stage: s,
+        feet,
+        facing: { x: look.x / flat, z: look.z / flat },
+        crossing: this.crossing,
+        fuses: p.fuses,
+        metLok: g.flags.get("ep3.met.lok", false),
+        vaultSeconds: this.vaultSeconds,
+        seen: (id: ScareId) => g.flags.get(`ep3.scare.${id}`, false),
+      });
+    }
     this.strokeAge += dt;
     if (s === "crossing") {
       if (this.crossing > 0) this.crossing = Math.min(1, this.crossing + dt * 0.0035);
@@ -951,12 +1027,13 @@ export class DrownedVillage {
       warm = VILLAGE.warmth.some(
         (l) => Math.abs(feet.y - l.y) < 0.7 && Math.hypot(feet.x - l.x, feet.z - l.z) < l.radius,
       );
-    const inClinic = Math.abs(feet.x) < 12 && feet.z > -11 && feet.z < 10;
-    const inCellar = Math.abs(feet.x) < 7.2 && feet.z < -18.5 && feet.z > -28;
+    const inClinic = inside(CLINIC.main, feet);
+    const inPit = inside(CLINIC.pit, feet);
+    const inCellar = inside(CLINIC.cellar, feet) && feet.y < 0.3;
     const waterLevel = inCellar ? this.water.cellar.position.y : inClinic ? this.flood : -0.08;
     const depth = Math.max(0, waterLevel - feet.y);
     const vulnerable = (s === "clinic" || s === "vault" || s === "purification") && depth > 0.12;
-    const sheltered = inClinic || (feet.y > 3 && feet.x < -3 && feet.x > -12 && feet.z < 4);
+    const sheltered = CLINIC.roofs.some((r) => inside(r, feet) && feet.y < r.top - 1);
     if (["clinic", "vault", "purification", "escape"].includes(s))
       this.survival.update(dt, { depth, rain: storm, warm, sheltered });
     const speed = 1 - this.survival.wetness * 0.18;
@@ -968,19 +1045,22 @@ export class DrownedVillage {
     this.water.wards.position.y = this.flood;
     this.spirit.update(dt, feet, vulnerable, warm);
     const rising = this.spirit.state === "rising" && vulnerable;
-    this.kanha.setEnabled(rising || (s === "purification" && feet.y > 3));
-    this.kanha.setAbsolutePosition(
-      s === "purification" && feet.y > 3
-        ? Vector3.FromArray(RITUAL_FIGURES.mother)
-        : new Vector3(
-            this.spirit.position.x,
-            -1.1 + Math.min(1, this.activeSeconds * 0.2),
-            this.spirit.position.z,
-          ),
-    );
-    const spiritAt = this.kanha.getAbsolutePosition();
-    this.kanha.rotation.y = Math.atan2(feet.x - spiritAt.x, feet.z - spiritAt.z);
-    this.kanha.rotation.z = 0;
+    // A scare holds Kanha's figure while it plays.
+    if (!this.scares.active) {
+      this.kanha.setEnabled(rising || (s === "purification" && feet.y > 3));
+      this.kanha.setAbsolutePosition(
+        s === "purification" && feet.y > 3
+          ? Vector3.FromArray(RITUAL_FIGURES.mother)
+          : new Vector3(
+              this.spirit.position.x,
+              -1.1 + Math.min(1, this.activeSeconds * 0.2),
+              this.spirit.position.z,
+            ),
+      );
+      const spiritAt = this.kanha.getAbsolutePosition();
+      this.kanha.rotation.y = Math.atan2(feet.x - spiritAt.x, feet.z - spiritAt.z);
+      this.kanha.rotation.z = 0;
+    }
     if (s === "clinic") {
       const t = (this.activeSeconds % 24) / 24;
       this.pich.setAbsolutePosition(new Vector3(-10 + t * 4, 3.35, -3 - t * 4));
@@ -988,7 +1068,8 @@ export class DrownedVillage {
     } else if (s === "purification") {
       this.pich.setEnabled(true);
       this.pich.setAbsolutePosition(Vector3.FromArray(RITUAL_FIGURES.child));
-      this.pich.rotation.y = Math.atan2(feet.x + 12.2, feet.z - 3.1) - 0.15;
+      this.pich.rotation.y =
+        Math.atan2(feet.x - RITUAL_FIGURES.child[0], feet.z - RITUAL_FIGURES.child[2]) - 0.15;
     }
     const danger = vulnerable
       ? Math.max(
@@ -998,7 +1079,18 @@ export class DrownedVillage {
       : 0;
     g.threatActive = active && (s === "escape" || danger > 0.35);
     g.atmosphere.mood.fear = s === "escape" ? 0.75 : danger * 0.8;
-    this.sounds.update(dt, s, this.spirit.position, danger, g.flags.get("ep3.pump.running", false));
+    this.sounds.update(
+      dt,
+      s,
+      this.spirit.position,
+      danger,
+      g.flags.get("ep3.pump.running", false),
+      {
+        flashing: this.lights.lightning.flashing,
+        indoors: sheltered,
+        listener: feet,
+      },
+    );
     if (this.spirit.state === "ripple" && !this.warnedWake) {
       this.warnedWake = true;
       this.message("Sora", "No wind. Those rings are coming toward me. The raised boards.");
@@ -1029,7 +1121,7 @@ export class DrownedVillage {
       this.grace <= 0 &&
       (this.spirit.catches(feet, vulnerable, warm) ||
         this.survival.collapsed ||
-        (["clinic", "purification"].includes(s) && !inCellar && feet.y < -1.2) ||
+        (["clinic", "purification"].includes(s) && !inCellar && !inPit && feet.y < -1.2) ||
         (s === "escape" && (this.escapeSeconds > 210 || feet.y < 1)))
     ) {
       this.catching = true;
@@ -1075,7 +1167,7 @@ export class DrownedVillage {
             "Third seal broken · Night 5 of 7",
             `Records found: ${this.progress.lore.length} / 5 · Respect: ${this.game.flags.get("series.respect", 0)}`,
             "Next: Episode 4 · The Rubber Plantation",
-            "Created by Rithy Bondeth. Babylon.js · Havok. Episode 1 and 2’s CC0 materials, anatomy and library credits apply.",
+            "Created by Rithy Bondeth. Babylon.js · Havok. Full third-party credits are on the title screen.",
           ],
           ["Return to title", "Export completion save"],
         );

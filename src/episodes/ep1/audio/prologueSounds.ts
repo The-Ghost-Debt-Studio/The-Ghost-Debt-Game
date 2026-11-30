@@ -1,7 +1,6 @@
 import {
   biquad,
   brown,
-  bubble,
   decay,
   formant,
   mix,
@@ -12,7 +11,7 @@ import {
   stickSlip,
   sweep,
   wrapLoop,
-} from "../../../audio/synth";
+} from "@/audio/synth";
 
 /**
  * Synthesised stand-ins for the prologue's sounds (Audio Design Document,
@@ -43,18 +42,10 @@ function seamless(samples: Float32Array, sampleRate: number, fade = 0.05): Float
   return samples;
 }
 
-/** Random impulses at `perSecond`, each of random sign and a size skewed small. */
-function scatter(length: number, rand: () => number, count: number, skew = 2): Float32Array {
-  const out = new Float32Array(length);
-  for (let k = 0; k < count; k++)
-    out[Math.floor(rand() * length)] += (rand() < 0.5 ? -1 : 1) * rand() ** skew;
-  return out;
-}
-
 /**
- * Heavy monsoon rain heard from inside the studio: the wash through the
- * walls, drops ringing on the tin awning, rapping the wooden shutters and
- * ticking on the glass, and the downpipe gurgling as it overflows.
+ * Heavy monsoon rain heard from inside the studio, and nothing else: the wash
+ * through the walls and its hiss. No awning, shutter, glass or downpipe
+ * layers; their pings and ticks read as a ringing under the rain.
  */
 export function rainLoop(sampleRate: number, rand: () => number): Float32Array {
   const fade = 1;
@@ -72,39 +63,6 @@ export function rainLoop(sampleRate: number, rand: () => number): Float32Array {
   for (let i = 0; i < length; i++) {
     const swell = 0.88 + 0.12 * Math.sin((i / sampleRate) * 0.45);
     out[i] = (hiss[i] * 0.4 + wash[i] * 2.2) * swell;
-  }
-  // The tin awning over the window: one sheet, so every drop rings the same modes.
-  const tin = modal(scatter(length, rand, 2600), sampleRate, [
-    [2210, 0.035, 1],
-    [3130, 0.028, 0.8],
-    [4470, 0.02, 0.6],
-    [5890, 0.014, 0.4],
-    [1480, 0.045, 0.5],
-  ]);
-  // The shutters: dull wooden raps.
-  const wood = modal(scatter(length, rand, 700, 1.5), sampleRate, [
-    [620, 0.012, 1],
-    [1180, 0.009, 0.7],
-    [1950, 0.006, 0.5],
-  ]);
-  // The glass: tiny, bright ticks.
-  const glass = modal(scatter(length, rand, 900, 3), sampleRate, [
-    [3900, 0.004, 1],
-    [6100, 0.003, 0.6],
-  ]);
-  for (let i = 0; i < length; i++) out[i] += tin[i] * 0.16 + wood[i] * 0.5 + glass[i] * 0.3;
-  // The downpipe overflowing: a stream of bubbles, its flow surging.
-  for (let k = 0; k < 520; k++) {
-    const at = rand() * (length / sampleRate - 0.05);
-    const surge = 0.5 + 0.5 * Math.sin(at * 1.7 + 0.4) * Math.sin(at * 0.53);
-    mix(
-      out,
-      bubble(sampleRate, 320 + rand() * 700, 0.006 + rand() * 0.01),
-      sampleRate,
-      at,
-      0.05 * surge * (0.3 + rand()),
-      () => 1,
-    );
   }
   return normalise(wrapLoop(out, sampleRate, fade), 0.9);
 }
@@ -257,46 +215,40 @@ function telephone(samples: Float32Array, sampleRate: number, drive = 2): Float3
 export function callScream(sampleRate: number, rand: () => number): Float32Array {
   const length = seconds(3.2, sampleRate);
   const raw = new Float32Array(length);
-  // The voice: a glottal buzz with jitter, rising, its pitch breaking near the top.
-  const screamFor = 1.45;
+  // The voice: a breathy distressed gasp and cry without harsh sawtooth buzzing.
+  const screamFor = 1.25;
   const n = seconds(screamFor, sampleRate);
-  const buzz = new Float32Array(n);
+  const glottal = new Float32Array(n);
   let phase = 0,
-    wobble = 0,
-    cycle = 0;
+    wobble = 0;
   for (let i = 0; i < n; i++) {
     const t = i / sampleRate;
-    wobble += (rand() - 0.5) * 0.02 - wobble * 0.002;
+    wobble += (rand() - 0.5) * 0.015 - wobble * 0.003;
     const f0 =
-      (520 + 380 * Math.min(1, t / 0.5) + (t > 0.9 ? 120 * Math.sin((t - 0.9) * 9) : 0)) *
-      (1 + 0.025 * Math.sin(t * 2 * Math.PI * 7.5) + wobble);
+      (340 + 180 * Math.min(1, t / 0.35) - 60 * Math.max(0, t - 0.7)) *
+      (1 + 0.018 * Math.sin(t * 2 * Math.PI * 5.8) + wobble);
     phase += f0 / sampleRate;
-    if (phase >= 1) {
-      phase -= 1;
-      cycle++;
-    }
-    // A sawtooth, every other cycle weaker: the rough period-doubling of a throat at its limit.
-    buzz[i] = (phase * 2 - 1) * (cycle % 2 ? 0.7 : 1);
+    const w = 2 * Math.PI * phase;
+    glottal[i] = Math.sin(w) * 0.65 + Math.sin(2 * w) * 0.3 + Math.sin(3 * w) * 0.12;
   }
-  const voice = formant(buzz, sampleRate, [
-    [950, 130, 1],
-    [1450, 160, 0.75],
-    [2900, 260, 0.45],
-    [3800, 400, 0.2],
+  const voice = formant(glottal, sampleRate, [
+    [720, 140, 1],
+    [1320, 180, 0.7],
+    [2450, 320, 0.32],
   ]);
   const breath = formant(noise(n, rand), sampleRate, [
-    [950, 300, 1],
-    [2900, 600, 0.5],
+    [820, 260, 1],
+    [2100, 500, 0.55],
   ]);
   mix(
     raw,
     voice,
     sampleRate,
-    0.03,
-    1,
-    (t) => Math.min(1, t / 0.08) * (t > 1.15 ? Math.max(0, 1 - (t - 1.15) / 0.3) : 1),
+    0.05,
+    0.65,
+    (t) => Math.min(1, t / 0.1) * (t > 0.85 ? Math.max(0, 1 - (t - 0.85) / 0.4) : 1),
   );
-  mix(raw, breath, sampleRate, 0.03, 0.25, (t) => (t < screamFor ? Math.min(1, t / 0.05) : 0));
+  mix(raw, breath, sampleRate, 0.03, 0.55, (t) => (t < screamFor ? Math.min(1, t / 0.06) : 0));
   // Glass: the pane cracks, then shards ring as they fall and scatter.
   mix(
     raw,
@@ -554,21 +506,4 @@ export function drawerOpen(sampleRate: number, rand: () => number): Float32Array
   for (let i = 0; i < seconds(0.004, sampleRate); i++) stop[i] = rand() * 2 - 1;
   mix(out, modal(stop, sampleRate, box), sampleRate, 0.475, 0.6, () => 1);
   return normalise(out, 0.8);
-}
-
-/** A candle snuffed by a draught: the puff, the flame's flutter, then the wick's thin hiss. */
-export function candleOut(sampleRate: number, rand: () => number): Float32Array {
-  const length = seconds(0.7, sampleRate);
-  const puff = biquad(noise(length, rand), sampleRate, "lowpass", 520, 0.7);
-  const flutter = biquad(noise(length, rand), sampleRate, "bandpass", 180, 2);
-  const wick = biquad(noise(length, rand), sampleRate, "bandpass", 5200, 2);
-  const out = new Float32Array(length);
-  for (let i = 0; i < length; i++) {
-    const t = i / sampleRate;
-    out[i] =
-      puff[i] * Math.min(1, t / 0.04) * Math.exp(-t / 0.12) +
-      flutter[i] * 1.5 * Math.exp(-t / 0.08) * (0.6 + 0.4 * Math.sin(t * 2 * Math.PI * 14)) +
-      wick[i] * 0.05 * Math.min(1, t / 0.15) * Math.max(0, 1 - t / 0.7);
-  }
-  return normalise(out, 0.6);
 }

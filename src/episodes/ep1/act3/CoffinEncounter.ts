@@ -1,15 +1,18 @@
-import type { Game } from "../../../core/Game";
+import type { Game } from "@/core/Game";
 import type { CorpseModels } from "./CorpseModels";
 import { CoffinProgress } from "./CoffinProgress";
-import { boardCreak, seededRandom } from "../../../audio/synth";
+import { boardCreak, seededRandom } from "@/audio/synth";
 import { drawerOpen } from "../audio/prologueSounds";
 import { coffinKnock } from "../audio/actThreeSounds";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { COFFIN, inHall } from "../data/funeral";
+import { ep1AudioUrls } from "../audio/VillageAudio";
 
 export class CoffinEncounter {
   readonly progress: CoffinProgress;
   private sounds = new Map<string, StaticSound>();
+  private readonly knocks: StaticSound[] = [];
+  private nextKnock = 2;
   constructor(
     private game: Game,
     private body: CorpseModels,
@@ -26,23 +29,56 @@ export class CoffinEncounter {
     const audio = this.game.audio;
     if (!audio) return;
     const rate = audio.context.sampleRate;
-    const bang = coffinKnock(rate, seededRandom(1691));
-    for (const [name, data] of [
-      ["rattle", boardCreak(rate, seededRandom(1690))],
-      ["bang", bang],
-      ["scrape", drawerOpen(rate, seededRandom(1692))],
+    // Real wood: a board giving inside, the lid's fall, its drag shut; and knocks from
+    // inside, one at a time, slow and uneven, as from someone too tired to knock properly.
+    const [creak, thud, drag, ...knocks] = await Promise.all([
+      audio.load(ep1AudioUrls("sfx_ep1_studio_creak_3")),
+      audio.load(ep1AudioUrls("sfx_ep1_studio_door_close_2")),
+      audio.load(ep1AudioUrls("sfx_ep1_studio_door_creak_1")),
+      ...[1, 2, 3].map((k) => audio.load(ep1AudioUrls(`sfx_ep1_studio_knock_${k}`))),
+    ]);
+    for (const [name, data, fallback] of [
+      ["rattle", creak, boardCreak(rate, seededRandom(1690))],
+      ["bang", thud, coffinKnock(rate, seededRandom(1691))],
+      ["scrape", drag, drawerOpen(rate, seededRandom(1692))],
     ] as const)
       this.sounds.set(
         name,
         await audio.spatialSound(
           `coffin_${name}`,
-          audio.buffer(data, rate),
+          data ?? audio.buffer(fallback, rate),
           "sfx",
-          new Vector3(0, 1, -5.9),
+          inHall(0, 1, -5.9),
           { minDistance: 2, volume: 0.65 },
         ),
       );
+    for (const [k, buffer] of knocks.entries())
+      if (buffer)
+        this.knocks.push(
+          await audio.spatialSound(`coffin_knock_${k}`, buffer, "sfx", inHall(0, 0.45, -5.9), {
+            minDistance: 1.5,
+            maxDistance: 14,
+            volume: 0.32,
+          }),
+        );
   }
+
+  /** One knock from inside, now and then, while she is near and it has not opened. */
+  private knockFromInside(dt: number, available: boolean, near: number): void {
+    if (!available || this.progress.phase !== "waiting" || near > 7 || !this.knocks.length) {
+      this.nextKnock = Math.max(this.nextKnock, 2);
+      return;
+    }
+    this.nextKnock -= dt;
+    if (this.nextKnock > 0) return;
+    const knock = this.knocks[Math.floor(Math.random() * this.knocks.length)];
+    // Softer and slower than a living knock: lower, quieter, the gaps never even.
+    knock.playbackRate = 0.78 + Math.random() * 0.1;
+    knock.volume = 0.22 + Math.random() * 0.12;
+    knock.play();
+    this.nextKnock = 3.5 + Math.random() * 5.5;
+  }
+
   update(dt: number, available: boolean): void {
     const g = this.game,
       p = this.progress;
@@ -53,8 +89,15 @@ export class CoffinEncounter {
       !!g.sketchbook?.isOpen ||
       !!g.sketchbook?.isBusy ||
       g.threatActive;
+    // Beside the coffin on the bare ground under the house (no dais to climb now).
     const near =
-      Math.hypot(g.player.feet.x, g.player.feet.z + 5.9) < 1.85 && g.player.feet.y > 0.35;
+      Math.hypot(g.player.feet.x - COFFIN.x, g.player.feet.z - COFFIN.z) < 1.85 &&
+      Math.abs(g.player.feet.y - COFFIN.y) < 0.6;
+    this.knockFromInside(
+      dt,
+      available && !paused,
+      Math.hypot(g.player.feet.x - COFFIN.x, g.player.feet.z - COFFIN.z),
+    );
     const focused = g.interaction.focus === "interact_coffin_close";
     const before = p.phase;
     const revealedBefore = g.flags.get("ep1.coffin.revealed", false);

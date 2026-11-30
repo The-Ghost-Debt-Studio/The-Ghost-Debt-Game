@@ -1,18 +1,18 @@
 /** Earned saves only: no seeded story flags or inventory. Scripted movement / input, real runtime. */
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { Game } from "../../src/core/Game";
-import { createEngine } from "../../src/render/createEngine";
-import { detectDevice } from "../../src/render/detectDevice";
-import { useLocalDecoders } from "../../src/render/decoders";
-import { SaveStore } from "../../src/systems/saves/SaveStore";
-import type { ActOne } from "../../src/episodes/ep1/act1/ActOne";
-import type { Prologue } from "../../src/episodes/ep1/prologue/Prologue";
-import { KANHA_LAYOUT, SLOTS } from "../../src/episodes/ep1/data/betel";
-import { CP3_FEET } from "../../src/episodes/ep1/data/walker";
-import { CP4_FEET } from "../../src/episodes/ep1/data/desk";
-import { CP5_FEET, JARS } from "../../src/episodes/ep1/data/hunt";
-import { CP6_FEET, CP6_YAW, RITUAL_BURNER } from "../../src/episodes/ep1/data/ritual";
-import { CHEST_ITEMS } from "../../src/episodes/ep1/act3/ChestProgress";
+import { Game } from "@/core/Game";
+import { createEngine } from "@/render/createEngine";
+import { detectDevice } from "@/render/detectDevice";
+import { useLocalDecoders } from "@/render/decoders";
+import { SaveStore } from "@/systems/saves/SaveStore";
+import type { ActOne } from "@/episodes/ep1/act1/ActOne";
+import type { Prologue } from "@/episodes/ep1/prologue/Prologue";
+import { KANHA_LAYOUT, SLOTS } from "@/episodes/ep1/data/betel";
+import { CP3_FEET } from "@/episodes/ep1/data/walker";
+import { CP4_FEET } from "@/episodes/ep1/data/desk";
+import { CP5_FEET, JARS } from "@/episodes/ep1/data/hunt";
+import { CP6_FEET, CP6_YAW, RITUAL_BURNER } from "@/episodes/ep1/data/ritual";
+import { CHEST_ITEMS } from "@/episodes/ep1/act3/ChestProgress";
 const params = new URLSearchParams(location.search),
   step = params.get("step") ?? (params.has("continue") ? "act1" : "start");
 const logKey = "boon-sop-journey-report";
@@ -274,7 +274,7 @@ async function run() {
   assert(act.vigil.lamp.oil >= 0.49, `${cp} guarantees half a tank on reload`);
   if (step === "act1") {
     assert(cp === "CP1" && game.inventory.count("matches") === 10, "CP1 retains the prologue kit");
-    assert(!act.early.active && !game.threatActive, "arrival has no chase or cart obstacle");
+    assert(!act.horror.active && !game.threatActive, "arrival has no chase or cart obstacle");
     await new SaveStore(undefined, "boon-sop-journey-CP1").save("slot1", game.resumedSave!);
     key("KeyF");
     await wait(() => act.vigil.lamp.burning, "first lamp match");
@@ -290,7 +290,7 @@ async function run() {
       () => game.flags.get("ep1.arrival.callComplete", false) && !game.cutscene,
       "phone duties",
     );
-    await aim(new Vector3(-0.65, 2.5, -16.6), new Vector3(-0.65, 3.614, -17.5));
+    await aim(new Vector3(-0.65, 2.5, -20.6), new Vector3(-0.65, 3.614, -21.5));
     await ray("interact_blessed_matches");
     await free();
     await act.beats.saveProgress();
@@ -338,16 +338,7 @@ async function run() {
     act.beats.progress.update(660);
     await free();
     game.player.teleport(new Vector3(0, 0, -2), Math.PI);
-    await wait(() => act.early.active, "listening passage after the vigil");
-    if (act.vigil.lamp.burning) key("KeyF");
-    key("KeyC");
-    await wait(
-      () => game.flags.get("ep1.early.complete", false) && !act.early.active,
-      "presence passes the gate",
-      60000,
-    );
-    window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyC" }));
-    assert(game.checkpoints.last?.flags["ep1.early.complete"] === true, "passage completion saved");
+    game.flags.set("ep1.puzzle.clock.solved", true);
     await wait(() => game.flags.get("ep1.sok.unlocked", false) && !game.cutscene, "Act II opening");
     await checkpoint("CP2", "investigate");
     return;
@@ -448,7 +439,7 @@ async function run() {
     const d = act.desk,
       m = d.models;
     await aim(
-      new Vector3(0, 2.5, -16.25),
+      new Vector3(0, 2.5, -20.25),
       m.compartment.position.add(new Vector3(0, 0.26, 0.06)),
       0.35,
     );

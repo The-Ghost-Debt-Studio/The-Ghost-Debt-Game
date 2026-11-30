@@ -1,5 +1,5 @@
-import type { Flags } from "../../../core/Flags";
-import type { Inventory } from "../../../systems/inventory/Inventory";
+import type { Flags } from "@/core/Flags";
+import type { Inventory } from "@/systems/inventory/Inventory";
 import { JARS, FRAGMENT_IDS } from "../data/hunt";
 
 /** Durable jar contents and a single, atomic three-piece key recipe. */
@@ -44,6 +44,7 @@ export class HuntProgress {
     this.flags.set(`ep1.jar.${id}.taken`, true);
     if (jar.contents === "key") this.inventory.add(FRAGMENT_IDS[jar.piece]);
     else if (jar.contents === "oil") this.inventory.add("oil");
+    else if (jar.contents === "gate") this.inventory.add("barn_gate_key");
     else {
       this.flags.set("lore.ep1.L2", true);
       this.flags.increment("ep1.lore");
