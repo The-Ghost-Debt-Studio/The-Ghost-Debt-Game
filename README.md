@@ -80,7 +80,9 @@ npm run dev
 | `npm run assets`    | Optimise Blender exports from `art-export/` into `public/assets/` (needs [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) 4.4+) |
 | `npm run docs`      | Rebuild the design PDFs from `docs/src/` (needs Google Chrome)                                                                                       |
 
-**Deploys.** Only `main` goes live. After CI passes on a push to `main`, the Deploy workflow (`.github/workflows/deploy.yml`) builds it and publishes it to the Netlify site `the-ghost-debt-play` (https://the-ghost-debt-play.netlify.app); `develop` and pull requests never deploy. It needs a Netlify personal access token in the repository secret `NETLIFY_AUTH_TOKEN`. To redeploy `main` by hand, run Deploy from the Actions tab.
+**Deploys.** Vercel's GitHub integration deploys this repository to [the-ghost-debt](https://vercel.com/benx-s-projects-72303b5d/the-ghost-debt) in **Benx's projects**. `main` is the production branch; other branches and pull requests use Vercel preview deployments. The production address is [the-ghost-debt.vercel.app](https://the-ghost-debt.vercel.app). CI continues to run independently in `.github/workflows/ci.yml`; deployments are handled by Vercel, without a GitHub Actions deployment token. Redeploy from the project's Deployments tab in Vercel.
+
+`vercel.json` defines the Vite build (`npm run build`), dependency installation (`npm ci`), output directory (`dist/`), and the redirect from the old custom domain. Keep **Git LFS support enabled** in the Vercel project's Git settings so models, textures and audio are checked out as real files. Custom domains must be attached to the Vercel project and their DNS pointed to Vercel before they can serve or redirect traffic. Local Vercel linking is stored in `.vercel/` and is not committed.
 
 ## 🗂️ Project Structure
 
