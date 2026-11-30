@@ -26,6 +26,8 @@ import {
   BED,
   DOORWAY,
   FALLEN_FLAG,
+  FOOTFALL_TIMES,
+  FOOTPRINTS,
   MAINS_RETURN,
   OMEN,
   PICTURE,
@@ -65,6 +67,7 @@ import { StudioDoorFigure } from "./StudioDoorFigure";
 import { StudioFlamesAndSmoke } from "./StudioFlamesAndSmoke";
 import { StudioSketchFigure } from "./StudioSketchFigure";
 import { StudioStreetLife } from "./StudioStreetLife";
+import { SatchelGrab } from "./SatchelGrab";
 import { StudioUpstairs } from "./StudioUpstairs";
 
 /** What every camera sees (cameras see 0x0FFFFFFF). */
@@ -92,6 +95,9 @@ type Kind =
   | "waterStir"
   | "bulbFlicker"
   | "breath"
+  | "panelTap"
+  | "buckle"
+  | "bedJoint"
   | "wetStep";
 
 export type DoorToggleResult = "opened" | "closed" | "locked";
@@ -214,7 +220,13 @@ export class StudioScares {
   private breathing = false;
   private breathVoice: StaticSound | null = null;
   private nextBreath = 0;
+  private satchelGrab: SatchelGrab | null = null;
+  private grabbing = false;
   private sightingLive = false;
+  private doorwayInView = 0;
+  private trailEndsAt = 0;
+  private bathUnseenTime = 0;
+  private bathInsideTime = 0;
   private nextCreak = 40;
   private readonly rand = seededRandom(1932_28);
 
@@ -306,6 +318,10 @@ export class StudioScares {
     this.flames = new StudioFlamesAndSmoke(this.scene);
     const paper = this.scene.getMeshByName("interact_illustration");
     if (paper) this.sketch = new StudioSketchFigure(this.scene, paper);
+    const bag = this.group("interact_satchel");
+    const flap = this.scene.getMeshByName("satchel_flap_front");
+    if (bag && flap instanceof Mesh && !this.game.inventory.has("satchel"))
+      this.satchelGrab = new SatchelGrab(bag, this.game.hands.leftRig.skin, flap);
     this.findIncense();
 
     try {
@@ -328,7 +344,10 @@ export class StudioScares {
     const called = flags.get("ep1.phone.answered", false);
     if (this.done("silence")) this.silenceAt = -1000;
     if (this.done("picture")) this.layPicture(poses);
-    else if (this.done("pictureTilt")) this.tiltPicture(true);
+    else if (this.done("pictureTilt")) {
+      this.tiltPicture(true);
+      this.tiltAt = this.time;
+    }
     this.sketch?.show(Number(flags.get(SKETCH_FLAG, 0)) || 0);
     if (flags.get("ep1.clock.stopped", "")) this.flames.extinguish("shelf", false);
     if (this.done("bathFrosted")) this.silhouette = "gone";
@@ -346,7 +365,7 @@ export class StudioScares {
       this.slipPrint(1);
       this.lights.setMains(called ? MAINS_RETURN.level : 0, called);
     }
-    if (called) this.callAt = -1000;
+    if (called) this.callAt = this.time;
     if (this.done("upstairs")) this.upstairs.stop();
   }
 
@@ -451,19 +470,43 @@ export class StudioScares {
       // Under the bed: slow, shallow, close; the mattress over it takes the edge off.
       [
         "breath",
-        ["sfx_ep1_preay_breath_1", "sfx_ep1_preay_breath_2", "sfx_ep1_studio_breath"],
+        ["sfx_ep1_studio_breath"],
         null,
         "threat",
         1,
-        { minDistance: 0.7, maxDistance: 6, volume: 0.42 },
+        { minDistance: 1.5, maxDistance: 6, volume: 0.6 },
+      ],
+      [
+        "panelTap",
+        ["sfx_ep1_studio_panel_tap"],
+        sounds.doorLatch,
+        "threat",
+        1,
+        { minDistance: 2.6, volume: 0.82 },
+      ],
+      [
+        "buckle",
+        ["sfx_ep1_studio_strap_catch"],
+        sounds.doorLatch,
+        "threat",
+        1,
+        { minDistance: 1.8, volume: 0.9 },
+      ],
+      [
+        "bedJoint",
+        ["sfx_ep1_studio_bed_joint"],
+        sounds.creak,
+        "sfx",
+        1,
+        { minDistance: 1.7, volume: 0.66 },
       ],
       [
         "wetStep",
-        ["sfx_ep1_preay_step_1", "sfx_ep1_preay_step_2"],
+        [1, 2, 3].map((i) => `sfx_ep1_studio_wet_heel_${i}`),
         null,
         "threat",
         1,
-        { minDistance: 1.2, volume: 0.5 },
+        { minDistance: 1.7, volume: 0.74 },
       ],
     ];
 
@@ -535,6 +578,7 @@ export class StudioScares {
       ...(this.flames?.warmupMeshes() ?? []),
       ...(this.doorFigure?.warmupMeshes() ?? []),
       ...this.upstairs.warmupMeshes(),
+      ...(this.satchelGrab ? [this.satchelGrab.hand] : []),
     ]) {
       if (!mesh.isVisible) {
         mesh.isVisible = true;
@@ -567,6 +611,28 @@ export class StudioScares {
   }
 
   // ---------------------------------------------------------------- public hooks
+
+  /** Takes ownership of the visible prop until the player's fingers get it free. */
+  catchSatchel(onRelease: () => void): boolean {
+    const grab = this.satchelGrab;
+    if (!grab || this.grabbing) return false;
+    this.grabbing = true;
+    this.breathVoice?.stop();
+    this.breathing = false;
+    const fall: Fall = {
+      time: 0,
+      cues: [{ at: 0.29, play: () => this.play("buckle", grab.hand.getAbsolutePosition(), 1) }],
+      step: (t) => {
+        if (t < 0.7) return grab.step(t);
+        grab.finish();
+        this.grabbing = false;
+        onRelease();
+        fall.step = undefined;
+      },
+    };
+    this.falls.push(fall);
+    return true;
+  }
 
   /** Resolves once the altar's omen and the brownout are over (at once if they are). */
   altarFallen(): Promise<void> {
@@ -627,6 +693,8 @@ export class StudioScares {
 
   /** The stair gate unlatched and swung open (P07). */
   playDoorOpen(at: Vector3): void {
+    if (this.game.flags.get("ep1.phone.answered", false) && !this.done("upstairs"))
+      this.endUpstairs();
     this.play("doorLatch", at, 0.7);
     this.play("doorOpen", at, 0.85);
   }
@@ -659,6 +727,13 @@ export class StudioScares {
 
   /** Yay Mey's call is over: the supply comes back, weak (beat 5 begins). */
   onPhoneAnswered(): void {
+    // A player can finish packing without investigating the bathroom.
+    // Clear the glass before the same woman can appear in the doorway.
+    if (this.silhouette === "placed" || this.silhouette === "seen") {
+      this.silhouette = "gone";
+      this.doorFigure?.hide();
+      this.setFaucetRunning(false);
+    }
     this.callAt = this.time;
     this.lights.mainsBack();
     this.score().pressure(0.22);
@@ -713,7 +788,7 @@ export class StudioScares {
       this.preay.watch(eye);
       this.preay.standStill(dt);
     }
-    if (game.cutscene) return;
+    if (game.cutscene || this.grabbing) return;
     this.time += dt;
     const forward = game.camera.getDirection(Vector3.Forward());
     if (inBackRoom(eye)) this.visitedBackOrBath = true;
@@ -723,7 +798,10 @@ export class StudioScares {
       this.silenceAt < -1 ? 999 : this.silenceAt < 0 ? -1 : this.time - this.silenceAt;
 
     // ---- Beat 2: the street goes quiet; the picture; the drawing.
-    if (this.silenceAt === -1 && silenceDue(this.time, packed, this.visitedBackOrBath))
+    if (
+      this.silenceAt === -1 &&
+      (silenceDue(this.time, packed, this.visitedBackOrBath) || game.inventory.has("satchel"))
+    )
       this.silence();
     if (sinceSilence >= 0) {
       if (
@@ -745,7 +823,7 @@ export class StudioScares {
 
     // ---- Beat 3: the bathroom.
     if (sinceSilence >= 0 && !called)
-      this.stepBathroom(eye, forward, sinceSilence, bathDoor, bathClosed);
+      this.stepBathroom(dt, eye, forward, sinceSilence, bathDoor, bathClosed);
 
     // ---- Beat 4: the bed, then the altar and the brownout.
     if (sinceSilence >= 0 && !called) this.stepBed(eye, sinceSilence);
@@ -753,11 +831,16 @@ export class StudioScares {
       this.holding += dt;
       const inside = inBackRoom(eye) && !inBathroom(eye);
       const away = inside ? angleTo(eye, forward, this.altarAt) : 180;
-      if (altarDue(this.holding, inside, away)) this.altarOmen();
+      if (
+        this.time >= this.trailEndsAt &&
+        sinceSilence >= 0 &&
+        altarDue(this.holding, inside, away)
+      )
+        this.altarOmen();
     }
 
     // ---- Beat 5: after the call.
-    if (called && this.callAt > -1) this.stepAfterCall(eye, forward);
+    if (called && this.callAt > -1) this.stepAfterCall(dt, eye, forward);
 
     // The house itself: old timber settling now and then, quietly.
     if (this.time >= this.nextCreak && !ringing) {
@@ -794,8 +877,23 @@ export class StudioScares {
   private tiltPicture(restoring: boolean): void {
     const node = this.pictureNode();
     if (!node) return;
-    node.rotationQuaternion = Quaternion.RotationAxis(new Vector3(1, 0, 0), PICTURE.tilt * DEG);
-    if (restoring) return;
+    const axis = new Vector3(1, 0, 0);
+    const rest = PICTURE.tilt * DEG;
+    if (restoring) {
+      node.rotationQuaternion = Quaternion.RotationAxis(axis, rest);
+      return;
+    }
+    this.play("creak", node.position, 0.65);
+    const slip: Fall = {
+      time: 0,
+      cues: [],
+      step: (t) => {
+        const angle = rest * (1 - Math.exp(-6 * t) * Math.cos(15 * t));
+        node.rotationQuaternion = Quaternion.RotationAxis(axis, t < 1 ? angle : rest);
+        if (t >= 1) slip.step = undefined;
+      },
+    };
+    this.falls.push(slip);
     this.tiltAt = this.time;
     this.game.flags.set(studioScareFlag("pictureTilt"), true);
   }
@@ -875,7 +973,13 @@ export class StudioScares {
 
   // ---------------------------------------------------------------- beat 3
 
+  private bedroomShut(): boolean {
+    const door = this.doors.get("haunt_bedroom_door");
+    return !!door && Math.abs(door.angle - door.closedRad) < 0.02;
+  }
+
   private stepBathroom(
+    dt: number,
     eye: Vector3,
     forward: Vector3,
     sinceSilence: number,
@@ -887,21 +991,35 @@ export class StudioScares {
       this.game.flags.set(studioScareFlag("bathFaucet"), true);
       this.setFaucetRunning(true);
     }
+    // A player packing with their back to the bathroom hears the pane answer once.
+    // If they are already facing it, the shadow can approach the glass in plain view.
+    const inBedroom = inBackRoom(eye) && !inBathroom(eye);
+    this.bathUnseenTime = inBedroom && closed ? this.bathUnseenTime + dt : 0;
+    this.bathInsideTime = inBathroom(eye) ? this.bathInsideTime + dt : 0;
     // The woman behind the glass.
-    if (door && this.doorFigure && this.silhouette !== "gone") {
+    if (door && this.doorFigure && this.silhouette !== "gone" && !this.done("footprints")) {
       const at = door.closedCenter;
-      if (
-        this.silhouette === "none" &&
-        silhouettePlaceDue(sinceSilence, eye, forward, at, closed)
-      ) {
+      const unseenPlacement = silhouettePlaceDue(
+        sinceSilence,
+        eye,
+        forward,
+        at,
+        closed,
+        this.bedroomShut(),
+      );
+      if (this.silhouette === "none" && (unseenPlacement || this.bathUnseenTime >= 1.2)) {
         this.silhouette = "placed";
-        this.doorFigure.show(0);
+        this.doorFigure.show(unseenPlacement ? 0 : 0.25);
       } else if (this.silhouette === "placed") {
-        if (!inBackRoom(eye)) {
-          // She was never seen: gone before Sora is back, to be there another time.
-          this.silhouette = "none";
-          this.doorFigure.hide();
-        } else if (silhouetteSeen(eye, forward, at)) {
+        if (
+          this.bathUnseenTime >= 0.7 &&
+          !this.done("bathKnock") &&
+          !silhouetteSeen(eye, forward, at)
+        ) {
+          this.game.flags.set(studioScareFlag("bathKnock"), true);
+          this.knock(at, 0.29);
+        }
+        if (silhouetteSeen(eye, forward, at)) {
           this.silhouette = "seen";
           this.watched = 0;
           this.lookedAway = 0;
@@ -909,28 +1027,40 @@ export class StudioScares {
           this.score().pressure(0.26);
         }
       } else if (this.silhouette === "seen") {
-        const dt = this.game.deltaSeconds;
         const seen = silhouetteSeen(eye, forward, at);
         this.watched += dt;
         this.lookedAway = seen ? 0 : this.lookedAway + dt;
         if (
           along(eye, at) < SILHOUETTE.leave ||
           this.watched > SILHOUETTE.stay ||
-          (this.watched > 1.5 && this.lookedAway > SILHOUETTE.unwatched)
+          this.lookedAway > SILHOUETTE.unwatched
         )
           this.silhouetteGone(true);
       }
     }
     // Inside: the footprints behind her, the hair, the water still moving.
     const doorway = door?.closedCenter ?? runtime(2.42, 14.1, 0);
-    if (!this.done("footprints") && footprintsDue(eye, forward, doorway)) {
+    if (
+      !this.done("footprints") &&
+      (footprintsDue(eye, forward, doorway) ||
+        this.bathInsideTime >= 1.15 ||
+        (inBedroom && this.game.inventory.has("satchel")))
+    ) {
       this.game.flags.set(studioScareFlag("footprints"), true);
-      this.bathVisuals?.showWetFootprints(true, false, 0);
+      this.trailEndsAt = this.time + FOOTFALL_TIMES[FOOTFALL_TIMES.length - 1] + 0.25;
+      this.bathVisuals?.showWetFootprints(true, true);
+      this.falls.push({
+        time: 0,
+        cues: FOOTPRINTS.map(([x, y], i) => ({
+          at: FOOTFALL_TIMES[i],
+          play: () => this.play("wetStep", runtime(x, y, FLOOR + 0.02), i % 2 ? 0.72 : 0.9),
+        })),
+      });
       this.bathVisuals?.showHair(true);
-      if (this.silhouette === "placed") {
-        this.silhouette = "gone";
-        this.doorFigure?.hide();
+      if (this.silhouette === "placed" || this.silhouette === "seen") {
+        this.silhouetteGone(this.silhouette === "seen");
       }
+      this.setFaucetRunning(false);
     }
     if (
       this.done("footprints") &&
@@ -967,7 +1097,8 @@ export class StudioScares {
           // One wet step on the tiles, inside, away from the door.
           at: 0.7,
           play: () => {
-            if (seen) this.play("wetStep", runtime(1.6, 15.2, 0.05), 0.45);
+            if (seen && !this.done("footprints"))
+              this.play("wetStep", runtime(1.6, 15.2, 0.05), 0.45);
           },
         },
       ],
@@ -1017,6 +1148,7 @@ export class StudioScares {
         return;
       }
       if (d > BED.hear + 0.6) {
+        this.breathVoice?.stop();
         this.breathing = false;
         return;
       }
@@ -1028,7 +1160,9 @@ export class StudioScares {
     }
     if (bedBreathDue(eye, sinceSilence, this.done("footprints"), omen)) {
       this.breathing = true;
-      this.nextBreath = this.time + 0.4;
+      this.play("bedJoint", under, 0.8);
+      this.breathVoice = this.play("breath", under, 0.9);
+      this.nextBreath = this.time + 2.8;
     }
   }
 
@@ -1199,9 +1333,31 @@ export class StudioScares {
 
   // ---------------------------------------------------------------- beat 5
 
-  private stepAfterCall(eye: Vector3, forward: Vector3): void {
+  private knock(at: Vector3, interval: number): void {
+    this.play("panelTap", at, 0.68);
+    this.falls.push({
+      time: 0,
+      cues: [{ at: interval, play: () => this.play("panelTap", at, 1) }],
+    });
+  }
+
+  private stepAfterCall(dt: number, eye: Vector3, forward: Vector3): void {
     const since = this.time - this.callAt;
-    if (this.preay && !this.done("sighting") && sightingDue(since, eye, forward)) this.sighting();
+    const looking = sightingDue(since, eye, forward);
+    this.doorwayInView = looking ? this.doorwayInView + dt : 0;
+    if (
+      since >= 1.6 &&
+      !looking &&
+      !inBackRoom(eye) &&
+      !this.done("sighting") &&
+      !this.done("hallKnock") &&
+      !this.done("upstairs")
+    ) {
+      this.game.flags.set(studioScareFlag("hallKnock"), true);
+      this.knock(runtime(DOORWAY.x, DOORWAY.y, 1.35), 0.43);
+    }
+    if (this.preay && !this.done("sighting") && !this.lights.flashing && this.doorwayInView >= 0.14)
+      this.sighting();
     if (
       !this.done("upstairs") &&
       !this.upstairs.walking &&
@@ -1214,9 +1370,14 @@ export class StudioScares {
       this.stairDoorAt &&
       along(eye, this.stairDoorAt) <= UPSTAIRS.gate
     ) {
-      this.upstairs.stop();
-      this.game.flags.set(studioScareFlag("upstairs"), true);
+      this.endUpstairs();
     }
+  }
+
+  private endUpstairs(): void {
+    this.upstairs.lastFootfall();
+    this.upstairs.stop();
+    this.game.flags.set(studioScareFlag("upstairs"), true);
   }
 
   /**
@@ -1230,7 +1391,7 @@ export class StudioScares {
     this.game.flags.set(studioScareFlag("sighting"), true);
     this.sightingLive = true;
     this.score().pressure(0);
-    this.lights.mainsDip(3.8);
+    this.lights.mainsDip(2.0);
     this.play("bulbFlicker", this.marker("airwell_bulb", runtime(1.95, 8.0, 2.02)), 0.4);
     const open = this.isDoorOpen("haunt_bedroom_door");
     const feet = open ? runtime(DOORWAY.x, DOORWAY.y, FLOOR) : runtime(DOORWAY.x, 8.9, FLOOR);
@@ -1242,7 +1403,7 @@ export class StudioScares {
       time: 0,
       cues: [
         {
-          at: 0.55,
+          at: 0.06,
           play: () => {
             const eye = this.game.camera.globalPosition;
             preay.place(feet, Math.atan2(eye.x - feet.x, eye.z - feet.z));
@@ -1255,7 +1416,7 @@ export class StudioScares {
               sky,
               onDoor,
               this.figure,
-              { pulses: [0, 0.09, 0.24], decay: 0.1 },
+              { pulses: [0], decay: 0.16 },
               0.9,
               cold,
             );
@@ -1263,20 +1424,20 @@ export class StudioScares {
         },
         {
           // In the dark between the flashes she is gone.
-          at: 1.45,
+          at: 0.67,
           play: () => {
             preay.setEnabled(false);
             this.setFigureLayer(UNSEEN);
-            this.sightingLive = false;
           },
         },
         {
-          at: 2.4,
-          play: () =>
-            this.lights.strikeFrom(sky, onDoor, [], { pulses: [0, 0.15], decay: 0.12 }, 0.85, cold),
+          at: 1.38,
+          play: () => {
+            this.lights.strikeFrom(sky, onDoor, [], { pulses: [0], decay: 0.12 }, 0.85, cold);
+            this.sightingLive = false;
+          },
         },
-        { at: 4.2, play: () => this.score().pressure(0.2) },
-        { at: 6, play: () => this.upstairs.start() },
+        { at: 2.1, play: () => this.score().pressure(0.2) },
       ],
     });
   }

@@ -106,7 +106,7 @@ export class StudioStreetLife {
     for (const gecko of [gecko1, gecko2]) if (gecko) this.geckos.push(gecko);
     this.cutGecko = cut;
     for (const dog of dogs) if (dog) this.dogs.push(dog);
-    if (silent) {
+    if (silent || this.quiet) {
       this.quiet = true;
       return;
     }
