@@ -12,6 +12,7 @@ import { loadArea, type Area } from "@/core/areaLoader";
 import type { SaveData } from "@/systems/saves/SaveData";
 import { encodeSaveCode } from "@/systems/saves/saveCode";
 import { ResolutionView } from "@/ui/html/ResolutionView";
+import { warmSceneViews } from "@/render/warmSceneViews";
 import { ShadowFigure } from "@/shared/entities/ShadowFigure";
 import { PAGODA_GRADE } from "./pagodaLook";
 import { PagodaLights } from "./PagodaLights";
@@ -293,6 +294,31 @@ export class WhisperingPagoda {
     this.game.fallGuard.bounds =
       stage === "memory" ? { minX: 69, maxX: 91, minZ: -16, maxZ: 16 } : BOUNDS;
   }
+
+  /** Pre-renders key pagoda areas behind the black load fade so shaders never stall mid-chase. */
+  async warmup(): Promise<void> {
+    const g = this.game;
+    await ShadowFigure.warmup(g.scene);
+    await warmSceneViews(g.scene, g.camera, [
+      {
+        eye: new Vector3(ENTRY.x, ENTRY.y + 1.58, ENTRY.z),
+        target: new Vector3(0, 1.8, 0),
+      },
+      {
+        eye: new Vector3(KUTI.x, KUTI.y + 1.58, KUTI.z),
+        target: new Vector3(0, 1.8, -10),
+      },
+      {
+        eye: new Vector3(LIBRARY.x, LIBRARY.y + 1.58, LIBRARY.z),
+        target: new Vector3(0, 2.0, -45),
+      },
+      {
+        eye: new Vector3(DAWN.x, DAWN.y + 1.58, DAWN.z),
+        target: new Vector3(-42, 1.4, -36),
+      },
+    ]);
+  }
+
   async begin(): Promise<void> {
     const g = this.game;
     this.lights.begin();
