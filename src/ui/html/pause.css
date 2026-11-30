@@ -1,15 +1,16 @@
-/* The pause menu: the frozen frame drained of colour under a blood-dark veil, with the
-   title screen's type, red paint smears and grain. */
+/* The pause menu: the frozen frame as a paused tape (drained of colour, scan lines, snow and
+   the camcorder's PAUSE), under the title screen's logo and red-bar menu. */
 .pause {
-  --pause-bone: #d9d6cc;
-  --pause-blood: #a3150f;
+  --pause-bone: var(--ui-text);
+  --pause-blood: var(--ui-accent);
   position: fixed;
   inset: 0;
   z-index: var(--ui-z-menu);
   display: grid;
-  place-items: center;
+  align-items: center;
+  justify-items: start;
   box-sizing: border-box;
-  padding: var(--ui-safe-bottom) var(--ui-safe-x);
+  padding: var(--ui-safe-bottom) var(--ui-safe-x) var(--ui-safe-bottom) clamp(40px, 6vw, 120px);
   overflow-y: auto;
   font-family: var(--ui-font-body);
   color: var(--pause-bone);
@@ -24,51 +25,22 @@
   inset: 0;
   z-index: -1;
   overflow: hidden;
-  backdrop-filter: grayscale(0.85) brightness(0.42) contrast(1.15) blur(2px);
-  background: radial-gradient(
-    ellipse 62% 58% at 50% 48%,
-    rgb(5 6 6 / 0.15),
-    rgb(30 3 2 / 0.72) 70%,
-    rgb(5 1 1 / 0.97)
-  );
+  backdrop-filter: grayscale(0.8) sepia(0.15) brightness(0.4) contrast(1.15) blur(2px);
+  background:
+    linear-gradient(90deg, rgb(3 3 3 / 0.82) 0%, rgb(3 3 3 / 0.45) 36%, rgb(3 3 3 / 0.1) 64%),
+    radial-gradient(ellipse 75% 70% at 55% 50%, transparent 50%, rgb(0 0 0 / 0.72) 100%);
 }
 .pause.shown .pause-veil {
-  animation: pause-veil-in 0.9s ease-out both;
+  animation: pause-veil-in 0.6s ease-out both;
 }
-/* A slow pulse of red at the edges, like blood in the ears. */
-.pause-veil::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  box-shadow: inset 0 0 18vmin 4vmin rgb(120 6 4 / 0.45);
-  animation: pause-pulse 4.2s ease-in-out infinite;
+/* The paused frame trembles a little, as a tape does on pause. */
+.pause-veil .ui-tape::before {
+  animation:
+    ui-tape-roll 8s linear infinite,
+    pause-shiver 0.18s steps(2) infinite;
 }
-.pause-grain {
-  position: absolute;
-  inset: -50%;
-  opacity: 0.2;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 1.4 -0.2'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
-  animation: pause-grain 0.6s steps(6) infinite;
-}
-/* Paint run down from the top edge. */
-.pause-drip {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 22vh;
-  background:
-    radial-gradient(4px 70px at 12% 0, rgb(110 8 5 / 0.8), transparent),
-    radial-gradient(3px 110px at 31% 0, rgb(110 8 5 / 0.7), transparent),
-    radial-gradient(5px 60px at 58% 0, rgb(110 8 5 / 0.75), transparent),
-    radial-gradient(3px 140px at 77% 0, rgb(110 8 5 / 0.65), transparent),
-    radial-gradient(4px 90px at 91% 0, rgb(110 8 5 / 0.7), transparent),
-    linear-gradient(rgb(90 5 3 / 0.55), transparent 18%);
-  transform-origin: top;
-}
-.pause.shown .pause-drip {
-  animation: pause-drip 2.4s cubic-bezier(0.3, 0, 0.2, 1) both;
+.pause-veil .ui-osd span {
+  animation: ui-tape-blink 1s steps(1) infinite;
 }
 
 /* Eyes, low in the dark at the edge of the screen. */
@@ -105,33 +77,37 @@
   width: min(30rem, 100%);
 }
 .pause.shown .pause-panel {
-  animation: pause-panel-in 0.7s 0.15s ease-out both;
+  animation: pause-panel-in 0.5s 0.1s ease-out both;
 }
+.pause-logo {
+  display: block;
+  width: min(15rem, 22vw, 26vh);
+  height: auto;
+  margin: 0 0 var(--ui-space-6);
+  filter: drop-shadow(2.5px 0 0 rgb(255 30 50 / 0.55)) drop-shadow(-2.5px 0 0 rgb(0 210 255 / 0.4))
+    drop-shadow(0 0 18px rgb(180 30 20 / 0.35));
+}
+/* The night's clock, like the title's chapter line. */
 .pause-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0 0 var(--ui-space-3);
-  font-size: 0.95rem;
-  color: var(--pause-blood);
-  letter-spacing: 0.08em;
+  margin: 0 0 var(--ui-space-2);
+  font: 600 0.9375rem / 1.3 var(--ui-font-tape);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: rgb(230 223 207 / 0.7);
+  text-shadow: var(--ui-tape-fringe);
 }
-.pause-eyebrow::before {
-  content: "";
-  width: 34px;
-  height: 3px;
-  background: var(--pause-blood);
-  clip-path: polygon(0 40%, 18% 10%, 55% 0, 100% 30%, 92% 80%, 60% 100%, 22% 85%, 4% 100%);
-}
-/* The title shudders: a red ghost of it slips out of register now and then. */
+/* The title tears now and then: a red ghost of it slips out of register. */
 .pause-title {
   position: relative;
   margin: 0 0 var(--ui-space-2);
-  font: 400 var(--ui-display) / 1 var(--ui-font-display);
-  letter-spacing: 0.18em;
+  font: 900 clamp(3rem, 2rem + 4vw, 5.5rem) / 0.9 var(--ui-font-tape);
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--pause-bone);
-  text-shadow: 0 2px 18px rgb(0 0 0 / 0.9);
+  text-shadow:
+    2.5px 0 rgb(255 30 50 / 0.5),
+    -2.5px 0 rgb(0 210 255 / 0.4),
+    0 2px 18px rgb(0 0 0 / 0.9);
   animation: pause-flicker 5.3s steps(1) infinite;
 }
 .pause-title::after {
@@ -145,14 +121,17 @@
 }
 .pause-whisper {
   margin: 0 0 var(--ui-space-8);
-  font: italic 1rem / 1.5 var(--ui-font-display);
-  color: rgb(217 214 204 / 0.55);
+  font: 600 1.0625rem / 1.4 var(--ui-font-tape);
+  letter-spacing: 0.1em;
+  color: rgb(230 223 207 / 0.55);
 }
 
 .pause-menu {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: 2px;
+  font: 700 clamp(1.125rem, 0.55rem + 1.05vw, 1.625rem) / 1.15 var(--ui-font-tape);
 }
 .pause-menu[hidden],
 .pause-controls[hidden],
@@ -160,44 +139,46 @@
 .pause-confirm[hidden] {
   display: none;
 }
+/* The title menu's choices: tape capitals, the red bar and a blinking play mark. */
 .pause button {
   position: relative;
   min-height: 44px;
-  padding: 6px 0 6px 34px;
+  padding: 2px 0.75em 2px 0.55em;
   border: 0;
   background: none;
-  font: 500 1rem / 1.2 var(--ui-font-body);
-  letter-spacing: 0.22em;
+  font: 700 clamp(1.125rem, 0.55rem + 1.05vw, 1.625rem) / 1.15 var(--ui-font-tape);
+  letter-spacing: var(--ui-tape-tracking);
   text-transform: uppercase;
   text-align: left;
-  color: rgb(217 214 204 / 0.58);
+  color: rgb(230 223 207 / 0.72);
+  text-shadow: var(--ui-tape-fringe);
   cursor: pointer;
 }
-/* A smear of red paint marks the choice under the cursor, as on the title. */
-.pause button::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 22px;
-  height: 5px;
+.pause button:is(:hover, :focus) {
+  color: #f6efe2;
   background: var(--pause-blood);
-  clip-path: polygon(0 40%, 18% 10%, 55% 0, 100% 30%, 92% 80%, 60% 100%, 22% 85%, 4% 100%);
-  transform: translateY(-50%) scaleX(0);
-  transform-origin: left;
-  transition: transform 0.18s ease-out;
-}
-.pause button:hover,
-.pause button:focus-visible {
-  color: var(--pause-bone);
+  text-shadow:
+    1.5px 0 rgb(255 120 120 / 0.5),
+    -1.5px 0 rgb(0 210 255 / 0.3);
   outline: none;
 }
-.pause button:hover::before,
-.pause button:focus-visible::before {
-  transform: translateY(-50%) scaleX(1);
+.pause button:is(:hover, :focus)::before {
+  content: "▶";
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  margin-right: 0.45em;
+  transform: translateY(-50%);
+  font-size: 0.7em;
+  color: var(--ui-accent-hot);
+  text-shadow: none;
+  animation: ui-tape-blink 1s steps(1) infinite;
 }
 .pause button.pause-danger {
   color: var(--ui-accent-bright);
+}
+.pause button.pause-danger:is(:hover, :focus) {
+  color: #f6efe2;
 }
 .pause-controls {
   display: grid;
@@ -208,11 +189,12 @@
 }
 .pause-controls dt {
   color: var(--ui-accent-bright);
+  font: 700 1.0625rem / 1.4 var(--ui-font-tape);
   letter-spacing: 0.08em;
 }
 .pause-controls dd {
   margin: 0;
-  color: rgb(217 214 204 / 0.75);
+  color: rgb(230 223 207 / 0.75);
 }
 .pause-controls .pause-back {
   grid-column: 1 / -1;
@@ -233,13 +215,14 @@
   margin-top: 0;
 }
 .pause-settings select {
-  background: rgb(5 6 6 / 0.7);
+  background: rgb(4 4 4 / 0.7);
 }
 .pause-settings .pause-back {
   margin-top: var(--ui-space-4);
 }
 /* A phone held sideways: the settings take the whole height. */
 @media (max-height: 560px) {
+  .pause.pause-in-settings .pause-logo,
   .pause.pause-in-settings .pause-eyebrow,
   .pause.pause-in-settings .pause-title,
   .pause.pause-in-settings .pause-whisper,
@@ -259,7 +242,7 @@
 .pause-confirm p {
   max-width: 26rem;
   margin: 0 0 var(--ui-space-4);
-  color: rgb(217 214 204 / 0.75);
+  color: rgb(230 223 207 / 0.75);
   line-height: 1.6;
 }
 .pause-confirm {
@@ -273,10 +256,10 @@
   left: 50%;
   margin: 0;
   transform: translateX(-50%);
-  font-size: var(--ui-caption);
-  letter-spacing: var(--ui-label-tracking);
+  font: 600 0.875rem / 1.4 var(--ui-font-tape);
+  letter-spacing: 0.3em;
   text-transform: uppercase;
-  color: rgb(217 214 204 / 0.4);
+  color: rgb(230 223 207 / 0.45);
 }
 .pause-hint kbd {
   margin-right: 0.4em;
@@ -295,42 +278,9 @@
     filter: blur(4px);
   }
 }
-@keyframes pause-drip {
-  from {
-    transform: scaleY(0.15);
-    opacity: 0;
-  }
-}
-@keyframes pause-pulse {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  12% {
-    opacity: 1;
-  }
-  22% {
-    opacity: 0.7;
-  }
-  30% {
-    opacity: 0.95;
-  }
-}
-@keyframes pause-grain {
-  0% {
-    transform: translate(0, 0);
-  }
-  20% {
-    transform: translate(-6%, 4%);
-  }
-  40% {
-    transform: translate(5%, -3%);
-  }
-  60% {
-    transform: translate(-3%, -6%);
-  }
-  80% {
-    transform: translate(6%, 5%);
+@keyframes pause-shiver {
+  50% {
+    translate: 0 1px;
   }
 }
 @keyframes pause-flicker {
@@ -390,13 +340,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pause-veil::after,
-  .pause-grain,
+  .pause-veil .ui-tape::before,
+  .pause-veil .ui-osd span,
   .pause-title,
   .pause-title::after,
+  .pause button::before,
   .pause.shown .pause-veil,
   .pause.shown .pause-panel,
-  .pause.shown .pause-drip,
   .pause-eyes.open i {
     animation: none;
   }

@@ -28,12 +28,13 @@
   border-color: rgba(188, 58, 42, 0.62);
 }
 
+/* The night clock reads like the camcorder's tape counter. */
 .ep1-clock-time {
-  font-family: var(--ui-font-display);
-  font-size: clamp(1.3rem, 2.2vw, 1.75rem);
+  font: 800 clamp(1.5rem, 2.4vw, 2rem) / 1.1 var(--ui-font-tape);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.16em;
-  color: #efe2c6;
+  letter-spacing: 0.1em;
+  color: #f4f4f0;
+  text-shadow: var(--ui-tape-fringe);
   margin: 0;
 }
 
@@ -43,9 +44,8 @@
 }
 
 .ep1-clock-label {
-  font-family: var(--ui-font-body);
-  font-size: var(--ui-caption, 0.78rem);
-  letter-spacing: 0.14em;
+  font: 600 0.9375rem / 1.3 var(--ui-font-tape);
+  letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--ui-muted, #c8bfb0);
   margin: 0;

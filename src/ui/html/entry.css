@@ -1,9 +1,9 @@
 /* The listening threshold. Scoped to entry; story title cards stay separate. It matches
-   the title screen: the same ritual hall out of focus, grain, painted lettering and the
-   red smear of the menu. */
+   the title screen: its tape of the studio out of focus, scan lines and snow, the logo, tape
+   capitals and the menu's red bar with its blinking play mark. */
 .story-fade.waiting {
-  --entry-bone: #d9d6cc;
-  --entry-blood: #a3150f;
+  --entry-bone: var(--ui-text);
+  --entry-blood: var(--ui-accent);
   z-index: var(--ui-z-entry);
   box-sizing: border-box;
   min-height: 100dvh;
@@ -11,7 +11,7 @@
   overflow-y: auto;
   pointer-events: auto;
   cursor: default;
-  background: #050606;
+  background: #020202;
   isolation: isolate;
 }
 
@@ -23,12 +23,12 @@
   pointer-events: none;
 }
 
-/* The hall, blurred, as if the eyes have not adjusted to the dark yet. */
-.entry-hall {
+/* The studio, graded as on the title and blurred, as if the eyes have not adjusted yet. */
+.entry-room {
   position: absolute;
   inset: -4%;
-  background: url("/assets/ui/entry-hall.webp") center / cover;
-  filter: blur(6px);
+  background: url("/assets/ui/welcome-room.webp") center / cover;
+  filter: brightness(0.6) saturate(0.75) contrast(1.12) sepia(0.14) blur(7px);
   animation: entry-breathe 14s ease-in-out infinite alternate;
 }
 
@@ -38,20 +38,15 @@
   inset: 0;
   background: radial-gradient(
     ellipse 70% 62% at 50% 52%,
-    rgb(5 6 6 / 0.25),
-    rgb(5 6 6 / 0.75) 74%,
-    #050606
+    rgb(3 3 3 / 0.25),
+    rgb(3 3 3 / 0.75) 74%,
+    #030303
   );
 }
 
-.entry-grain {
-  position: absolute;
-  inset: -50%;
+.entry-atmosphere .ui-tape,
+.entry-atmosphere .ui-osd {
   z-index: 1;
-  opacity: 0.16;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 1.4 -0.2'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
-  animation: entry-grain 0.6s steps(6) infinite;
 }
 
 .story-card.story-entry {
@@ -71,58 +66,40 @@
     transform var(--ui-motion-fade) ease;
 }
 
-/* "Funeral", in red between two short brush rules, as on the title. */
-.story-entry p.entry-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: none;
-  margin: 0 0 clamp(20px, 3.5vh, 32px);
-  font-family: "Preah Vihear", sans-serif;
-  font-size: 1.0625rem;
-  line-height: 1.5;
-  color: var(--entry-blood);
-  text-shadow: 0 0 14px rgb(163 21 15 / 0.35);
-  opacity: 1;
-}
-
-.entry-eyebrow::before,
-.entry-eyebrow::after {
-  content: "";
-  width: 28px;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--entry-blood));
-}
-
-.entry-eyebrow::after {
-  background: linear-gradient(90deg, var(--entry-blood), transparent);
+.entry-logo {
+  display: block;
+  width: min(11rem, 30vw, 22vh);
+  height: auto;
+  margin: 0 0 clamp(20px, 4vh, 40px);
+  filter: drop-shadow(2.5px 0 0 rgb(255 30 50 / 0.55)) drop-shadow(-2.5px 0 0 rgb(0 210 255 / 0.4))
+    drop-shadow(0 0 18px rgb(180 30 20 / 0.35));
 }
 
 .story-entry h1 {
   margin: 0;
   padding: 0;
-  line-height: 0;
+  font: 900 clamp(2.75rem, 1.5rem + 5vw, 6.5rem) / 0.95 var(--ui-font-tape);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--entry-bone);
+  text-shadow:
+    2.5px 0 rgb(255 30 50 / 0.5),
+    -2.5px 0 rgb(0 210 255 / 0.4),
+    0 2px 18px rgb(0 0 0 / 0.8);
 }
 
 .story-entry h1::after {
   display: none;
 }
 
-.story-entry h1 img {
-  width: min(62vw, 880px);
-  height: auto;
-  filter: drop-shadow(0 2px 12px rgb(0 0 0 / 0.6));
-}
-
 .story-entry p.entry-recommendation {
   max-width: none;
-  margin: clamp(28px, 5vh, 40px) 0 10px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1.6;
+  margin: clamp(24px, 4.5vh, 40px) 0 10px;
+  font: 600 1rem / 1.5 var(--ui-font-tape);
   letter-spacing: 0.32em;
   text-transform: uppercase;
-  color: rgb(217 214 204 / 0.62);
+  color: rgb(230 223 207 / 0.7);
+  text-shadow: var(--ui-tape-fringe);
   opacity: 1;
 }
 
@@ -132,42 +109,48 @@
   font-size: 0.95rem;
   line-height: 1.6;
   text-wrap: pretty;
-  color: rgb(217 214 204 / 0.5);
+  color: rgb(230 223 207 / 0.55);
   opacity: 1;
 }
 
-/* The menu's red smear, breathing beside a plain prompt. */
+/* The title menu's choice: the red bar, with the play mark blinking beside it. */
 .story-entry button.entry-begin {
   position: relative;
   min-height: 44px;
   margin-top: clamp(32px, 6vh, 54px);
-  padding: 6px 0 6px 34px;
+  padding: 2px 0.75em 2px 0.55em;
   border: 0;
-  background: none;
-  font: 500 1rem / 1.2 var(--ui-font-body);
-  letter-spacing: 0.26em;
+  background: var(--entry-blood);
+  font: 700 clamp(1.125rem, 0.55rem + 1.05vw, 1.625rem) / 1.15 var(--ui-font-tape);
+  letter-spacing: var(--ui-tape-tracking);
   text-transform: uppercase;
-  color: var(--entry-bone);
+  color: #f6efe2;
+  text-shadow:
+    1.5px 0 rgb(255 120 120 / 0.5),
+    -1.5px 0 rgb(0 210 255 / 0.3);
 }
 
 .entry-begin::before {
-  content: "";
+  content: "▶";
   position: absolute;
-  left: 0;
+  right: 100%;
   top: 50%;
-  width: 22px;
-  height: 5px;
-  background: var(--entry-blood);
-  clip-path: polygon(0 40%, 18% 10%, 55% 0, 100% 30%, 92% 80%, 60% 100%, 22% 85%, 4% 100%);
+  margin-right: 0.45em;
   transform: translateY(-50%);
-  transform-origin: left;
-  animation: entry-smear 2.8s ease-in-out infinite;
+  font-size: 0.7em;
+  color: var(--ui-accent-hot);
+  text-shadow: none;
+  animation: ui-tape-blink 1s steps(1) infinite;
 }
 
-/* It is the only control and always focused: the breathing smear is its focus mark,
+/* It is the only control and always focused: the red bar is its focus mark,
    as on the title menu, rather than a box. */
 .story-card.story-entry button.entry-begin:focus-visible {
   outline: none;
+}
+.story-card.story-entry button.entry-begin:enabled:is(:hover, :focus-visible) {
+  background: var(--ui-accent-hot);
+  color: #f6efe2;
 }
 
 /* L and R light up as a whisper crosses from one ear to the other. */
@@ -178,22 +161,22 @@
   align-items: center;
   gap: 12px;
   margin-top: 16px;
-  font-size: 0.6875rem;
+  font: 700 0.875rem / 1 var(--ui-font-tape);
   letter-spacing: 0.24em;
-  color: rgb(217 214 204 / 0.3);
+  color: rgb(230 223 207 / 0.3);
 }
 
 .entry-ears i {
   width: 46px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgb(163 21 15 / 0.7), transparent);
+  background: linear-gradient(90deg, transparent, rgb(179 35 26 / 0.7), transparent);
 }
 
 .entry-ears b {
   position: relative;
   width: 64px;
   height: 1px;
-  background: rgb(217 214 204 / 0.14);
+  background: rgb(230 223 207 / 0.14);
 }
 
 .entry-ears b::after {
@@ -205,7 +188,7 @@
   height: 5px;
   border-radius: 50%;
   background: var(--entry-blood);
-  box-shadow: 0 0 8px rgb(163 21 15 / 0.8);
+  box-shadow: 0 0 8px rgb(179 35 26 / 0.8);
   opacity: 0;
 }
 
@@ -234,39 +217,6 @@
   }
 }
 
-@keyframes entry-grain {
-  0% {
-    transform: translate(0, 0);
-  }
-  20% {
-    transform: translate(-3%, 2%);
-  }
-  40% {
-    transform: translate(2%, -3%);
-  }
-  60% {
-    transform: translate(-2%, -1%);
-  }
-  80% {
-    transform: translate(3%, 3%);
-  }
-  100% {
-    transform: translate(-1%, 2%);
-  }
-}
-
-@keyframes entry-smear {
-  0%,
-  100% {
-    transform: translateY(-50%) scaleX(0.7);
-    opacity: 0.7;
-  }
-  50% {
-    transform: translateY(-50%) scaleX(1);
-    opacity: 1;
-  }
-}
-
 @keyframes entry-whisper {
   0% {
     left: 0;
@@ -290,20 +240,20 @@
   }
   60%,
   100% {
-    color: rgb(217 214 204 / 0.3);
+    color: rgb(230 223 207 / 0.3);
   }
 }
 
 @keyframes entry-ear-late {
   0%,
   45% {
-    color: rgb(217 214 204 / 0.3);
+    color: rgb(230 223 207 / 0.3);
   }
   85% {
     color: var(--entry-bone);
   }
   100% {
-    color: rgb(217 214 204 / 0.3);
+    color: rgb(230 223 207 / 0.3);
   }
 }
 
@@ -311,24 +261,17 @@
   .story-fade.waiting {
     padding-block: 24px;
   }
-  .story-entry h1 img {
-    width: min(56vw, 640px);
+  .entry-logo {
+    display: none;
   }
   .story-entry button.entry-begin {
     margin-top: 24px;
   }
 }
 
-@media (max-width: 560px) {
-  .story-entry h1 img {
-    width: 86vw;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .story-card.story-entry,
-  .entry-hall,
-  .entry-grain,
+  .entry-room,
   .entry-begin::before,
   .entry-ears * {
     transition: none;

@@ -1,4 +1,12 @@
-/* Shared screen typography. Handwriting belongs to the physical sketchbook. */
+/* Shared screen typography. Handwriting belongs to the physical sketchbook. Every screen
+   follows the title screen: a 90s tape, Big Shoulders capitals with VHS colour bleed, a red
+   bar marking the choice. Reading text stays in Ubuntu. */
+@font-face {
+  font-family: "Big Shoulders Display";
+  src: url("/fonts/BigShouldersDisplay-VF.ttf");
+  font-weight: 100 900;
+  font-display: swap;
+}
 @font-face {
   font-family: "Ubuntu";
   src: url("/fonts/Ubuntu-Regular.ttf");
@@ -27,22 +35,34 @@
 :root {
   --ui-font-body: "Ubuntu", "Preah Vihear", sans-serif;
   --ui-font-display: Georgia, "Preah Vihear", serif;
-  /* Screen UI shares the title screen: cold black, bone text, blood red only as paint. */
-  --ui-bg-rgb: 5 6 6;
+  /* The title screen's tape lettering: headings, menus, buttons, labels. */
+  --ui-font-tape: "Big Shoulders Display", "Ubuntu", "Preah Vihear", sans-serif;
+  /* VHS colour bleed: red one way, cyan the other. */
+  --ui-tape-fringe: 1.5px 0 rgb(255 30 50 / 0.4), -1.5px 0 rgb(0 210 255 / 0.3);
+  /* Screen UI shares the title screen: near black, bone text, the logo's red. */
+  --ui-bg-rgb: 4 4 4;
   --ui-bg: rgb(var(--ui-bg-rgb));
-  --ui-surface: #0c0d0d;
-  --ui-surface-hover: #191a19;
-  --ui-text: #d9d6cc;
-  --ui-muted: #aeaba2;
-  --ui-subtle: #94918a;
-  --ui-border: #3b3a37;
-  --ui-accent: #a3150f;
+  --ui-surface: #0b0a0a;
+  --ui-surface-hover: #181614;
+  --ui-text: #e6dfcf;
+  --ui-muted: #b0aa9c;
+  --ui-subtle: #948f84;
+  --ui-border: #3b3835;
+  --ui-accent: #b3231a;
+  --ui-accent-hot: #d8301f;
   /* The red lifted far enough to be read as small text. */
   --ui-accent-bright: #e05a4a;
-  --ui-primary-bg: rgb(163 21 15 / 0.22);
+  /* The menu's selection: a solid red bar under bone capitals. */
+  --ui-select-bg: var(--ui-accent);
+  --ui-select-text: #f6efe2;
+  --ui-primary-bg: var(--ui-accent);
   --ui-primary-border: var(--ui-accent);
-  --ui-primary-text: var(--ui-text);
-  --ui-primary-hover: var(--ui-accent);
+  --ui-primary-text: #f6efe2;
+  --ui-primary-hover: var(--ui-accent-hot);
+  /* A dark panel with the tape's scan lines through it. */
+  --ui-tape-panel:
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.32) 0 1px, transparent 1px 3px),
+    linear-gradient(rgb(12 11 10 / 0.97), rgb(6 6 6 / 0.97));
   --ui-paper: #e8dfcb;
   --ui-ink: #30291f;
   --ui-paper-muted: #685a45;
@@ -62,6 +82,7 @@
   --ui-title: clamp(1.125rem, 1.8vw, 1.375rem);
   --ui-title-tracking: 0.22em;
   --ui-label-tracking: 0.14em;
+  --ui-tape-tracking: 0.12em;
   --ui-leading: 1.65;
   --ui-heading-leading: 1.16;
   --ui-space-1: 0.25rem;
@@ -72,13 +93,13 @@
   --ui-space-8: 2rem;
   --ui-space-12: 3rem;
   --ui-panel-padding: clamp(var(--ui-space-6), 4vw, var(--ui-space-8));
-  --ui-radius: 1px;
+  --ui-radius: 0;
   --ui-safe-x: clamp(1rem, 3vw, 3rem);
   --ui-safe-bottom: max(1.25rem, env(safe-area-inset-bottom));
   --ui-motion-fast: 180ms;
   --ui-motion-fade: 650ms;
-  --ui-shadow: 0 18px 64px rgb(5 4 3 / 0.5);
-  --ui-backdrop: rgb(var(--ui-bg-rgb) / 0.85);
+  --ui-shadow: 0 18px 64px rgb(0 0 0 / 0.6);
+  --ui-backdrop: rgb(var(--ui-bg-rgb) / 0.86);
   --ui-hud-bg: rgb(var(--ui-bg-rgb) / 0.9);
   --ui-overlay-bg: rgb(var(--ui-bg-rgb) / 0.94);
   --ui-z-hud: 10;
@@ -95,6 +116,7 @@
 :root:lang(km) {
   --ui-title-tracking: 0;
   --ui-label-tracking: 0;
+  --ui-tape-tracking: 0;
 }
 
 /* Opt-in surface scope keeps developer overlays and physical page textures independent. */
@@ -174,14 +196,15 @@
 .ui-button {
   box-sizing: border-box;
   min-height: 44px;
-  padding: var(--ui-space-3) var(--ui-space-4);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
-  background: var(--ui-control-bg, var(--ui-surface));
+  padding: var(--ui-space-2) var(--ui-space-4);
+  border: 0;
+  border-radius: 0;
+  background: var(--ui-control-bg, transparent);
   color: var(--ui-text);
-  font: 500 var(--ui-caption) / 1.4 var(--ui-font-body);
-  letter-spacing: var(--ui-label-tracking);
+  font: 700 1.0625rem / 1.2 var(--ui-font-tape);
+  letter-spacing: var(--ui-tape-tracking);
   text-transform: uppercase;
+  text-shadow: var(--ui-tape-fringe);
   cursor: pointer;
   pointer-events: auto;
   transition:
@@ -200,11 +223,11 @@
     .notebook-reader,
     .notebook-controls
   )
-  button:enabled:hover,
-.taxi-skip:enabled:hover,
-.ui-button:enabled:hover {
-  background: var(--ui-surface-hover);
-  border-color: var(--ui-muted);
+  button:enabled:is(:hover, :focus-visible),
+.taxi-skip:enabled:is(:hover, :focus-visible),
+.ui-button:enabled:is(:hover, :focus-visible) {
+  background: var(--ui-select-bg);
+  color: var(--ui-select-text);
 }
 
 :where(
@@ -231,11 +254,24 @@
     .notebook-reader,
     .notebook-controls
   )
-  :is(button, input, [tabindex]):focus-visible,
-.taxi-skip:focus-visible,
-.ui-button:focus-visible {
+  :is(input, select, [tabindex]):focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 4px;
+}
+/* A button's focus is the red bar itself, as on the title menu. */
+:where(
+    .welcome-dialog,
+    .story-card,
+    .story-satchel,
+    .resolution,
+    .document-reader,
+    .notebook-reader,
+    .notebook-controls
+  )
+  button:focus-visible,
+.taxi-skip:focus-visible,
+.ui-button:focus-visible {
+  outline: none;
 }
 
 :where(
@@ -266,6 +302,10 @@
   --ui-primary-text: var(--ui-paper);
   --ui-primary-hover: var(--ui-ink);
   --ui-primary-hover-text: var(--ui-paper);
+  --ui-select-bg: var(--ui-paper-accent);
+  --ui-select-text: var(--ui-paper);
+  /* Ink on paper does not bleed like a tape. */
+  --ui-tape-fringe: none;
   scrollbar-color: var(--ui-paper-border) transparent;
 }
 
@@ -275,22 +315,23 @@
   background: var(--ui-primary-bg);
   color: var(--ui-primary-text);
 }
-.ui-button.ui-button-primary:enabled:hover {
+.ui-button.ui-button-primary:enabled:is(:hover, :focus-visible) {
   border-color: var(--ui-primary-hover);
   background: var(--ui-primary-hover);
   color: var(--ui-primary-hover-text, var(--ui-primary-text));
 }
 
-/* Screen headings: spaced capitals over a short smear of red, never a serif. */
+/* Screen headings: the title's heavy tape capitals over a short red bar. */
 .welcome-dialog h2,
 .welcome-error h1,
 .story-satchel h2,
 .requirements h1,
 .render-stall h1 {
   margin: 0 0 var(--ui-space-6);
-  font: 500 var(--ui-title) / 1.4 var(--ui-font-body);
-  letter-spacing: var(--ui-title-tracking);
+  font: 800 clamp(1.5rem, 1.1rem + 1.2vw, 2.125rem) / 1.05 var(--ui-font-tape);
+  letter-spacing: var(--ui-tape-tracking);
   text-transform: uppercase;
+  text-shadow: var(--ui-tape-fringe);
   text-wrap: balance;
 }
 .welcome-dialog h2::after,
@@ -300,10 +341,91 @@
 .render-stall h1::after {
   content: "";
   display: block;
-  width: 28px;
-  height: 2px;
+  width: 44px;
+  height: 4px;
   margin-top: var(--ui-space-3);
-  background: linear-gradient(90deg, var(--ui-accent), transparent);
+  background: var(--ui-accent);
+}
+/* Panels: dark tape with a red bar across the top. */
+.welcome-dialog,
+.welcome-error section,
+.requirements,
+.render-stall {
+  border: 0;
+  border-top: 4px solid var(--ui-accent);
+  background: var(--ui-tape-panel);
+  box-shadow:
+    0 0 0 1px rgb(230 223 207 / 0.08),
+    var(--ui-shadow);
+}
+
+/* The tape's texture for a full-screen view: rolling scan lines and snow. */
+.ui-tape {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ui-tape::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.3;
+  background: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.55) 0 1px, transparent 1px 3px);
+  animation: ui-tape-roll 8s linear infinite;
+}
+.ui-tape::after {
+  content: "";
+  position: absolute;
+  inset: -50%;
+  opacity: 0.14;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 1.4 -0.2'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: ui-tape-snow 0.5s steps(6) infinite;
+}
+/* The camcorder's on-screen display: PLAY, PAUSE and the like at the top right. */
+.ui-osd {
+  position: absolute;
+  top: clamp(16px, 5vh, 56px);
+  right: clamp(24px, 4.5vw, 96px);
+  margin: 0;
+  pointer-events: none;
+  font: 800 clamp(1.25rem, 0.75rem + 1vw, 1.75rem) / 1 var(--ui-font-tape);
+  letter-spacing: 0.08em;
+  color: #f4f4f0;
+  text-shadow:
+    2px 2px 0 rgb(0 0 0 / 0.6),
+    var(--ui-tape-fringe);
+}
+.ui-osd span {
+  animation: ui-tape-blink 1.2s steps(1) infinite;
+}
+@keyframes ui-tape-roll {
+  to {
+    background-position: 0 30px;
+  }
+}
+@keyframes ui-tape-snow {
+  0% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-6%, 4%);
+  }
+  40% {
+    transform: translate(5%, -3%);
+  }
+  60% {
+    transform: translate(-3%, -6%);
+  }
+  80% {
+    transform: translate(6%, 5%);
+  }
+}
+@keyframes ui-tape-blink {
+  50% {
+    opacity: 0;
+  }
 }
 
 :where(
@@ -326,8 +448,8 @@
   border-bottom: 2px solid var(--ui-accent);
   border-radius: var(--ui-radius);
   color: inherit;
-  font: 500 0.8em / 1.45 var(--ui-font-body);
-  letter-spacing: 0.03em;
+  font: 700 0.9em / 1.35 var(--ui-font-tape);
+  letter-spacing: 0.06em;
   text-align: center;
   vertical-align: 0.04em;
   white-space: nowrap;
@@ -337,5 +459,10 @@
   :root {
     --ui-motion-fast: 0ms;
     --ui-motion-fade: 0ms;
+  }
+  .ui-tape::before,
+  .ui-tape::after,
+  .ui-osd span {
+    animation: none;
   }
 }
