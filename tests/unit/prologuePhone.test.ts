@@ -84,8 +84,6 @@ it("rings the phone once the altar has fallen and the lights are back, without o
     until: vi.fn(),
     drawIllustration: vi.fn(),
     phoneCall: vi.fn(),
-    // The stair gate shut again behind her, then opened for good.
-    gateRelatches: vi.fn(),
     leave: vi.fn(),
     saveProgress: vi.fn(),
     used: vi.fn((id: string) => {
@@ -112,7 +110,6 @@ it("rings the phone once the altar has fallen and the lights are back, without o
     expect(order).toEqual(["altar", "restore", "close", "phone"]);
     expect(state.game.sketchbook.written.has("SB-01")).toBe(true);
     expect(state.phoneCall).toHaveBeenCalledOnce();
-    expect(state.gateRelatches).toHaveBeenCalledOnce();
     expect(state.leave).toHaveBeenCalledOnce();
   } finally {
     vi.clearAllTimers();

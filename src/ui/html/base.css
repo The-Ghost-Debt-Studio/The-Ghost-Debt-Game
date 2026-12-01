@@ -162,3 +162,9 @@ body {
   border-radius: 6px;
   pointer-events: none;
 }
+
+@media (max-width: 820px), (max-height: 520px) {
+  .perf-overlay {
+    display: none;
+  }
+}

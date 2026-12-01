@@ -226,6 +226,23 @@
 }
 /* A phone held sideways: the settings take the whole height. */
 @media (max-height: 560px) {
+  .pause {
+    padding: max(12px, env(safe-area-inset-top)) var(--ui-safe-x) var(--ui-safe-bottom)
+      max(28px, env(safe-area-inset-left));
+  }
+  .pause-logo {
+    display: none;
+  }
+  .pause-title {
+    font-size: clamp(2rem, 1.4rem + 3vw, 3rem);
+  }
+  .pause-whisper {
+    margin-bottom: var(--ui-space-4);
+    font-size: 0.9rem;
+  }
+  .pause button {
+    min-height: 36px;
+  }
   .pause.pause-in-settings .pause-logo,
   .pause.pause-in-settings .pause-eyebrow,
   .pause.pause-in-settings .pause-title,
@@ -235,6 +252,15 @@
   }
   .pause-settings {
     max-height: calc(100dvh - 2 * var(--ui-safe-bottom));
+  }
+}
+@media (max-width: 600px) {
+  .pause {
+    padding-inline: max(24px, env(safe-area-inset-left)) var(--ui-safe-x);
+  }
+  .pause-controls {
+    font-size: var(--ui-caption);
+    gap: var(--ui-space-1) var(--ui-space-3);
   }
 }
 /* No keyboard to press Esc on. */

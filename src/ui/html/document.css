@@ -69,6 +69,19 @@
 .document-reader .document-reader-next {
   margin-left: auto;
 }
+@media (max-width: 680px), (max-height: 520px) {
+  .document-reader {
+    --document-padding: var(--ui-space-4);
+    font-size: var(--ui-small);
+  }
+  .document-reader h2 {
+    margin: var(--ui-space-2) 0 var(--ui-space-3);
+    font-size: clamp(1.2rem, 4vw, 1.5rem);
+  }
+  .document-reader footer {
+    padding-block: var(--ui-space-3) var(--ui-space-3);
+  }
+}
 @media (max-width: 480px) {
   .document-reader footer {
     display: grid;
