@@ -7,7 +7,6 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
-import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
@@ -20,7 +19,7 @@ import { HeldLamp } from "@/player/HeldLamp";
 import { Lamp } from "@/systems/lamp/Lamp";
 import { DocumentReader } from "@/ui/html/DocumentReader";
 import type { Objective } from "@/ui/html/StoryUi";
-import { drawerOpen, pickUp } from "../audio/prologueSounds";
+import { pickUp } from "../audio/prologueSounds";
 import { lampWick, matchStrike, pourOil } from "../audio/vigilSounds";
 import { runtime } from "../data/studioScares";
 
@@ -29,9 +28,9 @@ export const QUEST_IDS = {
   kerosene: "quest_kerosene_tin",
   fare: "quest_savings_tin",
   letters: ["quest_letter_0", "quest_letter_1", "quest_letter_2"],
-  fuseWire: "quest_fuse_wire",
-  fuseBoard: "quest_fuse_board",
 } as const;
+
+export type StudioQuestAction = "lampFilled" | "lampLit" | "fare" | "letter" | "letterRead";
 
 const FLAG = {
   filled: "ep1.studio.lampFilled",
@@ -39,8 +38,6 @@ const FLAG = {
   fare: "ep1.studio.fare",
   letter: (k: number) => `ep1.studio.letter${k}`,
   read: "ep1.studio.letterRead",
-  wire: "ep1.studio.fuseWire",
-  fuse: "ep1.studio.fuseFixed",
 };
 
 /** Where each loose page lies (Blender x, y, turn): blown off the desk by the draught. */
@@ -81,12 +78,10 @@ export class StudioQuests {
   private reader: DocumentReader | null = null;
   private readonly abort = new AbortController();
   private readonly nodes = new Map<string, TransformNode>();
-  private fuseCarrier: Mesh | null = null;
-  private fuseScorch: Mesh | null = null;
-  /** Told when the fuse is mended (the supply comes back, weak). */
-  onFuseMended: () => void = () => undefined;
   /** Told when something changes what is left to do. */
   onProgress: () => void = () => undefined;
+  /** Told whenever the player completes a studio quest action (drives action-synced haunts). */
+  onAction: (action: StudioQuestAction) => void = () => undefined;
 
   constructor(private readonly game: Game) {
     this.scene = game.scene;
@@ -106,18 +101,13 @@ export class StudioQuests {
     return loose + (this.game.inventory.has("letters") ? 1 : 0);
   }
 
-  /** Everything here is done (the fuse only counts once the call has come). */
-  complete(called: boolean): boolean {
-    return (
-      this.flag(FLAG.lit) &&
-      this.flag(FLAG.fare) &&
-      this.flag(FLAG.read) &&
-      (!called || this.flag(FLAG.fuse))
-    );
+  /** Everything here is done. */
+  complete(): boolean {
+    return this.flag(FLAG.lit) && this.flag(FLAG.fare) && this.flag(FLAG.read);
   }
 
   /** The lines for the checklist: what is still to do, in the order it can be done. */
-  objectives(called: boolean): Objective[] {
+  objectives(): Objective[] {
     const list: Objective[] = [];
     const inv = this.game.inventory;
     if (!this.flag(FLAG.filled)) list.push({ text: t("objective.fillLamp") });
@@ -126,14 +116,7 @@ export class StudioQuests {
     if (this.lettersFound < 4)
       list.push({ text: t("objective.letters", { n: this.lettersFound }) });
     else if (!this.flag(FLAG.read)) list.push({ text: t("objective.readLetter") });
-    if (called && !this.flag(FLAG.fuse))
-      list.push({ text: t(this.flag(FLAG.wire) ? "objective.fuse" : "objective.fuseWire") });
     return list;
-  }
-
-  /** Whether the fuse has been mended (the house's light is back, weak). */
-  get fuseMended(): boolean {
-    return this.flag(FLAG.fuse);
   }
 
   // ------------------------------------------------------------------ loading
@@ -143,16 +126,12 @@ export class StudioQuests {
     this.buildKeroseneTin();
     this.buildSavingsTin();
     this.buildLooseLetters();
-    this.buildFuseBoard();
-    this.buildFuseWire();
     for (const [id, node] of this.nodes) game.interaction.add(id, node);
     // Taken already (a checkpoint): gone from where they were.
     if (this.flag(FLAG.fare)) this.take(QUEST_IDS.fare);
     LOOSE_LETTERS.forEach((_, k) => {
       if (this.flag(FLAG.letter(k))) this.take(QUEST_IDS.letters[k]);
     });
-    if (this.flag(FLAG.wire)) this.take(QUEST_IDS.fuseWire);
-    if (this.flag(FLAG.fuse)) this.showFuseMended();
 
     // The lamp in Sora's hand, and its light from just below her eyes.
     try {
@@ -200,7 +179,6 @@ export class StudioQuests {
     await make("wick", lampWick(rate, seededRandom(32)));
     await make("pour", pourOil(rate, seededRandom(33)));
     await make("pickup", pickUp(rate, seededRandom(34)));
-    await make("click", drawerOpen(rate, seededRandom(35)), 0.7);
   }
 
   private play(name: string, at?: Vector3): void {
@@ -245,6 +223,7 @@ export class StudioQuests {
     game.hints.performed("hint.lightLamp");
     game.flags.set(FLAG.lit, true);
     this.onProgress();
+    this.onAction("lampLit");
   }
 
   // ------------------------------------------------------------------ using things
@@ -263,13 +242,10 @@ export class StudioQuests {
       );
     if (id === QUEST_IDS.fare) hints.show("hint.takeFare", 5);
     if ((QUEST_IDS.letters as readonly string[]).includes(id)) hints.show("hint.takeLetter", 5);
-    if (id === QUEST_IDS.fuseWire) hints.show("hint.takeFuseWire", 5);
-    if (id === QUEST_IDS.fuseBoard && !this.flag(FLAG.fuse))
-      hints.show(this.flag(FLAG.wire) ? "hint.fuseBoard" : "hint.fuseNeedWire", 5);
   }
 
   /** Handles a use of one of the quest's things; false if it is not one of them. */
-  onUse(id: string, called: boolean): boolean {
+  onUse(id: string): boolean {
     const game = this.game;
     const flags = game.flags;
     const at = this.nodes.get(id)?.getAbsolutePosition();
@@ -283,6 +259,7 @@ export class StudioQuests {
         this.play("pour", at);
         game.hints.show("hint.lightLamp", 6);
         this.onProgress();
+        this.onAction("lampFilled");
       }
       return true;
     }
@@ -293,6 +270,7 @@ export class StudioQuests {
       this.take(id);
       game.hints.show("hint.fareTaken", 4);
       this.onProgress();
+      this.onAction("fare");
       return true;
     }
     const letter = (QUEST_IDS.letters as readonly string[]).indexOf(id);
@@ -302,30 +280,8 @@ export class StudioQuests {
       this.play("pickup", at);
       this.take(id);
       this.onProgress();
+      this.onAction("letter");
       this.readIfAll();
-      return true;
-    }
-    if (id === QUEST_IDS.fuseWire) {
-      flags.set(FLAG.wire, true);
-      game.hands.animate("reach");
-      this.play("pickup", at);
-      this.take(id);
-      this.onProgress();
-      return true;
-    }
-    if (id === QUEST_IDS.fuseBoard) {
-      if (this.flag(FLAG.fuse)) return true;
-      if (!called || !this.flag(FLAG.wire)) {
-        game.hints.show("hint.fuseNeedWire", 4);
-        return true;
-      }
-      game.hands.animate("reach");
-      this.play("click", at);
-      flags.set(FLAG.fuse, true);
-      this.showFuseMended();
-      game.hints.show("hint.fuseFixed", 4);
-      this.onFuseMended();
-      this.onProgress();
       return true;
     }
     return false;
@@ -346,6 +302,7 @@ export class StudioQuests {
       game.gated.holdStill = false;
       game.flags.set(FLAG.read, true);
       this.onProgress();
+      this.onAction("letterRead");
     });
   }
 
@@ -353,12 +310,6 @@ export class StudioQuests {
   private take(id: string): void {
     this.nodes.get(id)?.setEnabled(false);
     this.game.interaction.remove(id);
-  }
-
-  private showFuseMended(): void {
-    this.fuseScorch?.setEnabled(false);
-    if (this.fuseCarrier) this.fuseCarrier.position.z = 0;
-    this.game.interaction.remove(QUEST_IDS.fuseBoard);
   }
 
   dispose(): void {
@@ -663,157 +614,6 @@ export class StudioQuests {
       reach.position.y = 0.05;
       reach.visibility = 0;
     });
-  }
-
-  /**
-   * The house's fuse board, on the walkway side of the partition by the hall switch: a
-   * varnished teak board, a porcelain main switch with its brass lever, three porcelain
-   * fuse carriers. The middle one is half out of its base, blackened by the blown wire.
-   */
-  private buildFuseBoard(): void {
-    const node = this.root(QUEST_IDS.fuseBoard, runtime(0.72, 6.135, 1.86), Math.PI);
-    const teak = this.material("M_quest_fuse_teak", new Color3(0.23, 0.12, 0.06), 0.55);
-    const porcelain = this.material("M_quest_porcelain", new Color3(0.86, 0.85, 0.8), 0.22);
-    const brass = this.material("M_quest_brass_fuse", new Color3(0.62, 0.47, 0.22), 0.35, 1);
-    const soot = this.material("M_quest_soot", new Color3(0.03, 0.03, 0.03), 0.95);
-    soot.alpha = 0.85;
-    const cloth = this.material("M_quest_flex", new Color3(0.08, 0.06, 0.05), 0.85);
-    // Facing +z in its own frame (turned to face the walkway).
-    this.part(
-      CreateBox("fuse_backboard", { width: 0.34, height: 0.44, depth: 0.022 }, this.scene),
-      node,
-      teak,
-      new Vector3(0, 0, 0.011),
-    );
-    this.part(
-      CreateBox("fuse_main_base", { width: 0.11, height: 0.13, depth: 0.045 }, this.scene),
-      node,
-      porcelain,
-      new Vector3(0, 0.12, 0.044),
-    );
-    const lever = this.part(
-      CreateBox("fuse_main_lever", { width: 0.016, height: 0.07, depth: 0.012 }, this.scene),
-      node,
-      brass,
-      new Vector3(0, 0.14, 0.074),
-    );
-    lever.rotation.x = 0.4;
-    this.part(
-      CreateCylinder(
-        "fuse_main_knob",
-        { diameter: 0.022, height: 0.03, tessellation: 14 },
-        this.scene,
-      ),
-      node,
-      this.material("M_quest_bakelite", new Color3(0.05, 0.03, 0.02), 0.3),
-      new Vector3(0, 0.172, 0.082),
-    ).rotation.x = Math.PI / 2;
-    for (const k of [-1, 0, 1]) {
-      const x = k * 0.095;
-      this.part(
-        CreateBox(`fuse_base_${k}`, { width: 0.06, height: 0.085, depth: 0.03 }, this.scene),
-        node,
-        porcelain,
-        new Vector3(x, -0.085, 0.037),
-      );
-      for (const y of [-0.115, -0.055])
-        this.part(
-          CreateBox(
-            `fuse_contact_${k}_${y}`,
-            { width: 0.022, height: 0.01, depth: 0.006 },
-            this.scene,
-          ),
-          node,
-          brass,
-          new Vector3(x, y, 0.054),
-        );
-      const carrier = this.part(
-        CreateBox(`fuse_carrier_${k}`, { width: 0.05, height: 0.07, depth: 0.026 }, this.scene),
-        node,
-        porcelain,
-        new Vector3(x, -0.085, k === 0 ? 0.072 : 0.062),
-      );
-      if (k === 0) {
-        this.fuseCarrier = carrier;
-        carrier.rotation.x = 0.18;
-        this.fuseScorch = this.part(
-          CreateBox("fuse_scorch", { width: 0.052, height: 0.03, depth: 0.001 }, this.scene),
-          node,
-          soot,
-          new Vector3(0, -0.075, 0.087),
-        );
-        this.fuseScorch.rotation.x = 0.18;
-      }
-      // The flex out of the bottom of each base, down the board.
-      this.part(
-        CreateTube(
-          `fuse_flex_${k}`,
-          {
-            path: [
-              new Vector3(x, -0.13, 0.03),
-              new Vector3(x, -0.2, 0.028),
-              new Vector3(x * 0.4, -0.24, 0.026),
-            ],
-            radius: 0.004,
-            tessellation: 6,
-          },
-          this.scene,
-        ),
-        node,
-        cloth,
-        Vector3.Zero(),
-      );
-    }
-    // A brass ring at the top it hangs from.
-    this.part(
-      CreateTorus(
-        "fuse_hang_ring",
-        { diameter: 0.03, thickness: 0.004, tessellation: 16 },
-        this.scene,
-      ),
-      node,
-      brass,
-      new Vector3(0, 0.235, 0.014),
-    ).rotation.x = Math.PI / 2;
-  }
-
-  /** A card of copper fuse wire on the back room's washstand, by the basin. */
-  private buildFuseWire(): void {
-    const node = this.root(QUEST_IDS.fuseWire, runtime(0.24, 12.42, 0.887), 0.4);
-    const tex = this.paint("T_quest_fuse_card", 256, 192, (c) => {
-      c.fillStyle = "#d9c79a";
-      c.fillRect(0, 0, 256, 192);
-      c.fillStyle = "#3a2a1a";
-      c.font = "bold 22px Georgia, serif";
-      c.textAlign = "center";
-      c.fillText("FIL FUSIBLE", 128, 40);
-      c.font = "16px Georgia, serif";
-      c.fillText("5 · 10 · 15 A", 128, 176);
-      // The wire wound round the card's waist, copper.
-      for (let k = 0; k < 26; k++) {
-        c.strokeStyle = `rgba(${170 + (k % 3) * 15},${95 + (k % 2) * 10},52,0.95)`;
-        c.lineWidth = 2.2;
-        c.beginPath();
-        c.moveTo(30, 62 + k * 3.6);
-        c.lineTo(226, 64 + k * 3.6);
-        c.stroke();
-      }
-    });
-    const card = this.material("M_quest_fuse_card", Color3.White(), 0.7, 0.15, tex);
-    this.part(
-      CreateBox("fuse_card", { width: 0.075, height: 0.003, depth: 0.056 }, this.scene),
-      node,
-      card,
-      new Vector3(0, 0.0015, 0),
-    );
-    const reach = CreateBox(
-      "fuse_card_reach",
-      { width: 0.2, depth: 0.18, height: 0.12 },
-      this.scene,
-    );
-    reach.parent = node;
-    reach.position.y = 0.04;
-    reach.visibility = 0;
   }
 
   /** Meshes to show once so their shaders are built before they are needed. */

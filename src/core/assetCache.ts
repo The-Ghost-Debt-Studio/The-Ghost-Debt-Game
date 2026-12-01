@@ -36,6 +36,7 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
     assets: [
       { path: "assets/ep1/ep1_area_studio.glb", bytes: 109_000_000 },
       { path: "assets/ep1/studio_lightmap.ktx2", bytes: 6_700_000 },
+      { path: "assets/ep1/white_dress_ghost.glb", bytes: 4_750_000 },
     ],
   },
   {
