@@ -1,5 +1,5 @@
 import { TAXI_CONVERSATION } from "./taxiConversation";
-import { TAXI_MIRROR, TAXI_STANDER, TAXI_WINDOW, taxiFlinch } from "./taxiApparitions";
+import { TAXI_MIRROR, TAXI_WINDOW, taxiFlinch } from "./taxiApparitions";
 import { taxiAnxietyLevel } from "./TaxiSoundscape";
 
 /** Weights (0–1) for the driver's baked head/face shapes; blinking is timed separately. */
@@ -39,6 +39,20 @@ const hash = (n: number) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
 };
+/**
+ * Slow organic drift, -1..1: three unrelated slow waves, never a visible repeat. A person
+ * is never still: the eyes wander a little, the hands correct the wheel, the body settles.
+ */
+export const drift = (t: number, seed = 0) =>
+  Math.sin(t * 0.71 + seed * 1.3) * 0.5 +
+  Math.sin(t * 1.37 + seed * 2.9 + 0.4) * 0.3 +
+  Math.sin(t * 2.53 + seed * 0.7 + 2.2) * 0.2;
+
+/**
+ * Quick glances at the rear-view mirror (ride seconds): a driver's habit, taken in the
+ * quiet stretches, never while he talks or something is in the road.
+ */
+export const DRIVER_MIRROR_CHECKS = [9.6, 19.4, 27.6, 56.0] as const;
 
 /**
  * What the driver's face and hands do at ride time `t`. Speaking, his jaw moves
@@ -84,6 +98,13 @@ export function taxiDriverFace(t: number): DriverFace {
     0.5,
   );
   nod = Math.min(1, nod + mirrorCheck * 0.16);
+  // His own glances at the mirror: the head comes a little round and up, and back.
+  for (const at of DRIVER_MIRROR_CHECKS)
+    sora = Math.max(sora, window(t, at, at + 0.75, 0.18, 0.3) * 0.3);
+  // Eyes and head never quite still: a slow wander, a small settling nod over the bumps.
+  const wander = 0.5 + 0.5 * drift(t, 3);
+  sora = Math.min(1, sora + 0.05 * wander);
+  nod = Math.min(1, nod + 0.04 * (0.5 + 0.5 * drift(t * 1.7, 5)));
   // He keeps looking into the forest on Sora's side (his rest pose) while she asks
   // why, then mostly watches the road; the crossing snaps his eyes forward.
   const forest = Math.max(window(t, 20.5, 24, 0.8, 0.8), window(t, 26.5, 34, 0.8, 0.8));
@@ -107,9 +128,11 @@ export function taxiDriverBody(t: number, wheelAngle: number): DriverBodyPose {
   const braking = ease((t - 62.0) / 3.0) * (1 - ease((t - 70.5) / 1.5));
   const steerNorm = Math.max(-1, Math.min(1, wheelAngle / 0.16));
 
-  // Breathing rate speeds naturally from relaxed ~15 bpm to tense ~32 bpm after scares
-  const breathPhase = t * (1.55 + anxiety * 1.35);
-  const breathe = clamp01((0.5 + 0.5 * Math.sin(breathPhase)) * (0.42 + 0.52 * anxiety));
+  // Breathing from a relaxed ~15 a minute to a tense ~32 after scares, each breath a little
+  // different in depth and length (the phase wanders).
+  const breathPhase = t * (1.55 + anxiety * 1.35) + drift(t * 0.31, 7) * 0.9;
+  const depth = 0.42 + 0.52 * anxiety + 0.08 * drift(t * 0.43, 9);
+  const breathe = clamp01((0.5 + 0.5 * Math.sin(breathPhase)) * depth);
 
   // Peering forward through heavy rain/fog before Beat 1, Beat 2, Beat 4 & village braking
   const lean_peer = clamp01(
@@ -149,20 +172,11 @@ export function taxiSoraBody(t: number): SoraBodyPose {
     (0.5 + 0.5 * Math.sin(t * (1.42 + anxiety * 1.55) + 0.8)) * (0.38 + 0.58 * anxiety),
   );
 
-  // Extra startle clench on Beat 1 verge snap (in addition to major flinch beats 2–5)
-  const snapStartle =
-    t >= TAXI_STANDER.snapAt && t < TAXI_STANDER.snapAt + 2.2
-      ? Math.min(1, (t - TAXI_STANDER.snapAt) * 14) *
-        Math.exp(-(t - TAXI_STANDER.snapAt) * 1.7) *
-        0.78
-      : 0;
   // Post-window-face lingering nervous grip that slowly releases during braking
   const windowAftershock = window(t, TAXI_WINDOW.beat, TAXI_WINDOW.beat + 3.4, 0.08, 2.2) * 0.68;
   // Microscopic adrenaline hand tremor right after big shocks
   const tremor = flinch > 0.14 ? Math.sin(t * 62) * 0.09 * flinch : 0;
-  const tense_grip = clamp01(
-    Math.max(anxiety * 0.42, snapStartle, flinch * 0.96, windowAftershock) + tremor,
-  );
+  const tense_grip = clamp01(Math.max(anxiety * 0.42, flinch * 0.96, windowAftershock) + tremor);
 
   // Gentle organic watch-glance tilt & fingertip rest shift during calm stretches only
   const calm = 1 - clamp01(anxiety * 1.3 + flinch * 2.0);

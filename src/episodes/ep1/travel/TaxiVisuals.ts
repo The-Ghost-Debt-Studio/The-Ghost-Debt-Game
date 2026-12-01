@@ -22,6 +22,7 @@ import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import type { MorphTarget } from "@babylonjs/core/Morph/morphTarget";
 import {
+  drift,
   taxiDriverBody,
   taxiDriverFace,
   taxiSoraBody,
@@ -39,7 +40,6 @@ import { addStaticBox } from "@/core/physics";
 import { buildTaxiRoadside } from "./taxiRoadside";
 import { StormSky } from "@/render/weather/StormSky";
 import { MocapFigure } from "@/shared/entities/MocapFigure";
-import { Preay } from "../entities/Preay";
 import { NIGHT_LOOK } from "@/render/nightLook";
 import { applyRainWetness } from "@/render/surfaceDetail";
 import { TaxiWeather } from "./TaxiWeather";
@@ -60,6 +60,7 @@ import {
 } from "./taxiMotion";
 import {
   TAXI_MIRROR,
+  TAXI_SORA_TURN,
   TAXI_SCARE_BEATS,
   TAXI_WINDOW,
   taxiElectrics,
@@ -79,6 +80,8 @@ import { TaxiGlassMarks } from "./TaxiGlassMarks";
 
 /** A layer the player's camera never draws (its mask is the default 0x0FFFFFFF). */
 const MIRROR_ONLY = 0x10000000;
+/** The white-dress woman is built 1.62 m tall; the haunts are placed for a 1.58 m figure. */
+const TAXI_GHOST_SCALE = 1.58 / 1.62;
 /** Leaf materials the headlamps reach, graded to match ep1-refine's deep wet jungle palette. */
 const FOLIAGE_IN_THE_LAMPS =
   /^(M_forest_leaf|fern_02|shrub_02|M_bamboo_leaves|M_palm_fan|M_forest_grass|M_taxi_rice|banana_leef|M_ep1_flora_|M_flora_|M_paddy_rice_)/;
@@ -356,8 +359,6 @@ export class TaxiVisuals {
     /** How far ahead it stays on: across the open paddies, all the way to the haze. */
     ahead: number;
   }[] = [];
-  /** The oil lamp in the stilt house's window, and its flicker. */
-  private readonly houseLamp: PointLight | null = null;
   /** Hanging warm practical bulbs under the roadside wooden shops and Khmer 90s poster boards. */
   private readonly roadsideLamps: {
     light: PointLight;
@@ -390,8 +391,7 @@ export class TaxiVisuals {
   private readonly wheel: TransformNode | null = null;
   private readonly wheelBase: Quaternion | null = null;
   private wheelAngle = 0;
-  /** The form that stands by the road, and later runs at Sora's window. */
-  /** The Preay on the road, moving on motion capture. */
+  /** The white-dress woman of the studio on the road (white_ghost.glb), on motion capture. */
   private readonly spirit: MocapFigure;
   /** Frames left to draw it out of sight below the road, so it compiles before it is needed. */
   private spiritWarm = 4;
@@ -400,7 +400,7 @@ export class TaxiVisuals {
    * the car: the storm's own light comes from above and behind it and leaves only a hole.
    */
   private readonly spiritFill: PointLight;
-  /** What sits behind Sora: the Preay, drawn into the rear-view mirror and cabin during her lunge. */
+  /** What sits behind Sora: the same woman, drawn into the rear-view mirror and cabin during her lunge. */
   private readonly rider: MocapFigure;
   private readonly riderLights: PointLight[] = [];
   private readonly riderEyes: StandardMaterial;
@@ -421,14 +421,15 @@ export class TaxiVisuals {
   private bonnetBeads: Texture | null = null;
   private readonly charm: TransformNode | null;
   private readonly charmSwing = { side: 0, sideRate: 0, pitch: 0, pitchRate: 0 };
+  /** The driver's seated body on the sprung seat: roll out of the bends, pitch on the brake. */
+  private readonly driverSway = { roll: 0, rollRate: 0, pitch: 0, pitchRate: 0 };
   private readonly driver: TransformNode | null = null;
   private lastYaw = 0;
   private lastSpeed = 6.8;
   private lastT = -1;
   private mirrorCharmTriggered = false;
-  private rearGlanceState: "idle" | "active" | "done" = "idle";
-  private rearGlanceReturnYaw = -0.12;
-  private rearGlanceLastYaw = -0.12;
+  /** Where Sora was looking when she was turned to her window, and where she is turned to. */
+  private soraTurnTarget = { yaw: 1.35, pitch: 0.02 };
   private readonly blinkTargets: MorphTarget[] = [];
   /** The driver's head/face shapes by name, eased towards taxiDriverFace each frame. */
   private readonly faceTargets = new Map<keyof DriverFace, MorphTarget[]>();
@@ -583,7 +584,7 @@ export class TaxiVisuals {
       ...forest.filter((m) => m.name.startsWith("taxi_far_forest")),
       this.sky.dome,
     ];
-    // The flood over the paddies holds the storm sky, the distant palms and stilt houses;
+    // The flood over the paddies holds the storm sky, the distant palms and family stupas;
     // exclude tiny roadside shop props, posters, mud & puddles so draw calls stay low and FPS stays high!
     const paddyReflection = new MirrorTexture("taxi_paddy_flood_reflection", 256, scene, false);
     paddyReflection.mirrorPlane = new Plane(0, 1, 0, -TAXI_PADDY_WATER);
@@ -595,12 +596,12 @@ export class TaxiVisuals {
       ...forest.filter((m) => {
         const mn = m.material?.name ?? "";
         // Allowlist ONLY tall silhouettes that read in the blurry flooded-paddy reflections
-        // (soaring palms, stilt houses, far treeline) -> cuts ~350 mirror draw calls!
+        // (soaring palms, the stupas on their mounds, far treeline) -> cuts ~350 mirror draw calls!
         if (
           !/^(M_palm_trunk|M_palm_fan|Wash_|Wahs_|M_flora_sugar_palm_|M_taxi_palm_card|M_wet_bark|M_forest_leaf)/.test(
             mn,
           ) &&
-          !/stilt_house|far_forest/.test(m.name)
+          !/stupa|far_forest/.test(m.name)
         )
           return false;
         return m.getBoundingInfo().boundingBox.minimumWorld.z < TAXI_FOREST_START + 30;
@@ -679,23 +680,6 @@ export class TaxiVisuals {
         if (material.transparencyMode === PBRMaterial.PBRMATERIAL_ALPHABLEND)
           material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
       }
-    // The oil lamp behind the stilt house's shutters, glowing softly out across the flooded paddies.
-    const lampAt = scene.getTransformNodeByName("taxi_road_anchor_house_lamp");
-    if (lampAt) {
-      lampAt.computeWorldMatrix(true);
-      const lamp = new PointLight(
-        "taxi_house_oil_lamp",
-        lampAt.getAbsolutePosition().clone(),
-        scene,
-      );
-      lamp.parent = route;
-      lamp.diffuse.set(1, 0.62, 0.3);
-      lamp.specular.set(0.3, 0.2, 0.1);
-      lamp.range = 11;
-      lamp.intensity = 6;
-      lamp.includedOnlyMeshes = within(forest, lamp.position, lamp.range);
-      this.houseLamp = lamp;
-    }
     // Warm flickering practical bulbs under the roadside wooden shops and Khmer 90s poster boards
     // (calibrated so every hand-painted Khmer 90s shop sign stays rich, colourful and legible with zero white blowout!).
     for (const node of scene.transformNodes) {
@@ -1101,9 +1085,10 @@ export class TaxiVisuals {
     const face = cabinMeshes.find((m) => m.name.includes("taxi_mirror_surface"));
     if (face) face.material = mirrorMaterial;
     this.rain = new TaxiWeather(scene, game.preset.name === "low");
-    // The Preay (build-preay.py), as she is: her white dress is what the lamps find.
-    this.spirit = new MocapFigure(spiritAsset, "taxi_preay");
+    // The studio's white-dress woman (build-white-ghost.py): her white dress is what the lamps find.
+    this.spirit = new MocapFigure(spiritAsset, "taxi_white_ghost");
     this.spirit.root.parent = route;
+    this.spirit.root.scaling.setAll(TAXI_GHOST_SCALE);
     this.spiritFill = new PointLight("taxi_spirit_flash_fill", new Vector3(0.5, 1.05, 0.2), scene);
     this.spiritFill.diffuse.set(0.76, 0.82, 0.98);
     this.spiritFill.specular.set(0.02, 0.02, 0.03);
@@ -1114,6 +1099,7 @@ export class TaxiVisuals {
     this.spirit.pose("stand", 0);
     this.spirit.root.position.set(0, -50, 0);
     this.rider = new MocapFigure(spiritAsset, "taxi_mirror_rider");
+    this.rider.root.scaling.setAll(TAXI_GHOST_SCALE);
     this.rider.setEnabled(false);
     for (const lamp of this.headlamps) lamp.light.excludedMeshes.push(...this.rider.meshes);
     this.mirror.renderList.push(...this.rider.meshes);
@@ -1229,8 +1215,20 @@ export class TaxiVisuals {
     const [cabin, roadside, spiritAsset] = await Promise.all([
       loadCachedGlb(`${base}ep1_taxi_cabin.glb`, scene, "ep1_taxi_cabin"),
       loadCachedGlb(`${base}ep1_taxi_roadside.glb`, scene, "ep1_taxi_roadside"),
-      Preay.load(scene),
+      loadCachedGlb(`${base}white_ghost.glb`, scene, "ep1_white_ghost"),
     ]);
+    realiseInstances(spiritAsset);
+    spiritAsset.removeAllFromScene();
+    scene.onDisposeObservable.addOnce(() => spiritAsset.dispose());
+    for (const material of spiritAsset.materials)
+      if (material instanceof PBRMaterial) {
+        material.maxSimultaneousLights = 8;
+        // The studio's damp ivory (StudioGhost.ts): white cloth that never glows.
+        material.albedoColor.set(0.74, 0.75, 0.72);
+        material.emissiveColor = Color3.Black();
+        material.metallic = 0.02;
+        material.enableSpecularAntiAliasing = true;
+      }
     cabin.addAllToScene();
     for (const material of cabin.materials) {
       if (!(material instanceof PBRMaterial)) continue;
@@ -1276,9 +1274,16 @@ export class TaxiVisuals {
           // forehead, dry stubble and hair, wet eyes and lips, so it is used as it is.
           material.roughness = 1;
           material.specularIntensity = 0.24;
-          // His relief is baked against Blender's tangents and the game derives its own, so
-          // at full strength it facets the cheeks: it is kept faint.
-          if (material.bumpTexture) material.bumpTexture.level = 0.4;
+          // His relief is baked against Blender's tangents and the game derives its own, so it
+          // facets and roughens the face and neck: kept to a trace, for smooth living skin
+          // (December 2026, the user: "not smooth like real human skin").
+          if (material.bumpTexture) material.bumpTexture.level = 0.1;
+          material.enableSpecularAntiAliasing = true;
+          // A humid monsoon night: a faint, smooth film of sweat on the brow, nose and
+          // cheekbones catches the dash glow and the lightning, as skin does and clay never would.
+          material.clearCoat.isEnabled = true;
+          material.clearCoat.intensity = 0.12;
+          material.clearCoat.roughness = 0.4;
         } else {
           material.roughness = 0.52;
           material.specularIntensity = 0.26;
@@ -1292,16 +1297,19 @@ export class TaxiVisuals {
         material.roughness = 1;
         material.specularIntensity = 0.06;
         material.sheen.isEnabled = true;
-        material.sheen.intensity = 0.22;
+        // Cotton and wool, not fleece: a faint sheen, so the white collar never looks fluffy.
+        material.sheen.intensity = 0.1;
         material.sheen.roughness = 0.7;
         material.sheen.color.set(0.85, 0.82, 0.76);
+        // Smooth pressed cotton: the weave only a whisper, the baked relief (Blender's tangents,
+        // which the game re-derives and facets) kept to a trace.
         material.detailMap.isEnabled = true;
         material.detailMap.texture = makeClothWeave(scene, `${material.name}_weave`, 70, true);
-        material.detailMap.diffuseBlendLevel = 0.1;
-        material.detailMap.bumpLevel = 0.3;
-        material.detailMap.roughnessBlendLevel = 0.15;
-        // Baked relief kept faint (its tangents are Blender's; the game derives its own).
-        if (material.bumpTexture) material.bumpTexture.level = 0.35;
+        material.detailMap.diffuseBlendLevel = 0.03;
+        material.detailMap.bumpLevel = 0.06;
+        material.detailMap.roughnessBlendLevel = 0.08;
+        material.enableSpecularAntiAliasing = true;
+        if (material.bumpTexture) material.bumpTexture.level = 0.1;
       } else if (material.name === "M_taxi_driver_leather") {
         // His belt and tall boots: old polished leather, duller in the creases (baked).
         material.metallic = 0;
@@ -1509,10 +1517,7 @@ export class TaxiVisuals {
       distance = taxiDistance(t),
       speed = taxiSpeed(t),
       livePlay = dt > 0 && this.lastT >= 0 && t > this.lastT && t - this.lastT < 0.35;
-    if (t < TAXI_MIRROR.seated.from - 0.5) {
-      this.mirrorCharmTriggered = false;
-      this.rearGlanceState = "idle";
-    }
+    if (t < TAXI_MIRROR.seated.from - 0.5) this.mirrorCharmTriggered = false;
     if (this.lastT >= 0 && t < this.lastT - 0.5) this.firedScares.clear();
     for (const chunk of this.routeChunks) {
       const active = taxiRouteChunkVisible(chunk.minZ, chunk.maxZ, distance, chunk.ahead);
@@ -1563,9 +1568,6 @@ export class TaxiVisuals {
     this.route.position.set(pose.x * c + pose.z * s, 0, -pose.x * s + pose.z * c);
     // Storm lightning tuned for high-contrast moody silver-blue highlights (never washes foliage to flat pastel).
     this.flash.intensity = flash * 2.15;
-    if (this.houseLamp)
-      this.houseLamp.intensity =
-        6 * (0.82 + 0.1 * Math.sin(t * 9.1) + 0.08 * Math.sin(t * 23.7 + 1.3));
     // Animate warm shop & Khmer poster practicals only near the car (<= 42 m), and sweep warm light
     // across the dark cabin as the taxi rolls past each detailed roadside shop!
     let bestSweep = 0;
@@ -1637,6 +1639,7 @@ export class TaxiVisuals {
     if (this.footwellBulbMat) this.footwellBulbMat.emissiveIntensity = 0.1 + 2.1 * power;
     this.updateSpirit(t, flash);
     this.updateMirrorRider(dt, t, flash, livePlay);
+    this.updateSoraTurn(dt, t, livePlay);
     this.glassMarks?.update(t, flash);
     this.tallGrass.update(distance);
     this.mist.update(dt, t, distance, power, flash);
@@ -1697,14 +1700,8 @@ export class TaxiVisuals {
   private updateSpirit(t: number, flash: number): void {
     const pose = taxiSpiritAt(t),
       form = this.spirit;
-    const atTheGlass =
-      pose?.kind === "window" || (pose?.kind === "overtake" && pose.clip === "reach");
-    if (pose?.kind === "bonnet") {
-      // Cold lightning silhouette inches off the wet bonnet: hauntingly legible gaunt face & bloodied cloth, zero white bloom!
-      this.spiritFill.position.set(0.18, 0.96, 2.15);
-      this.spiritFill.range = 4.6;
-      this.spiritFill.intensity = 0.48 + flash * 0.92;
-    } else if (pose?.kind === "window") {
+    const atTheGlass = pose?.kind === "window" || (pose?.kind === "overtake" && pose.hunch > 0.3);
+    if (pose?.kind === "window") {
       // Positioned cleanly between Sora's passenger glass and the ghost's face outside so her
       // gaunt features & white dress read vividly while her black hair stays pitch-black!
       this.spiritFill.position.set(0.68, 1.06, -0.04);
@@ -1718,10 +1715,6 @@ export class TaxiVisuals {
       this.spiritFill.position.set(0, 1.15, 4.8);
       this.spiritFill.range = 9.5;
       this.spiritFill.intensity = flash * 1.25;
-    } else if (pose?.kind === "stander") {
-      this.spiritFill.position.set(1.3, 1.1, 4.2);
-      this.spiritFill.range = 9.5;
-      this.spiritFill.intensity = flash * 1.8;
     } else {
       this.spiritFill.intensity = 0;
     }
@@ -1734,15 +1727,17 @@ export class TaxiVisuals {
     if (!pose || !pose.visible) return;
     form.root.position.set(pose.x, pose.y, pose.z);
     form.root.rotation.set(0, pose.heading, 0);
-    form.pose(pose.clip, pose.clipTime, pose.clip !== "reach");
+    form.pose(pose.clip, pose.clipTime, true);
     form.root.computeWorldMatrix(true);
     form.lookAt(this.game.camera.globalPosition, pose.look);
+    // Held dead still (a fixed clock), or breathing and swaying where she stands.
+    form.distortHorror({ hunch: pose.hunch, neckRoll: pose.neckRoll, time: pose.alive ?? 0 });
   }
 
   /**
-   * The in-car back-seat haunt: first appears silently behind Sora in the rear-view mirror while
-   * the driver warns her, then lunges forward between the front seats—filling the entire mirror
-   * frame AND manifesting physically inside the cabin if Sora turns her head!
+   * The back seat, in the rear-view mirror only: her pale face, lit out of the dark of the
+   * back seat while the rest of her stays black, watching Sora in the glass. Turn round and
+   * the seat is empty: she is drawn only into the mirror.
    */
   private updateMirrorRider(dt: number, t: number, flash: number, livePlay: boolean): void {
     const g = this.game,
@@ -1754,115 +1749,91 @@ export class TaxiVisuals {
     const [fr, fg, fb] = MIRROR_FOG;
     this.mirror.clearColor.set(fr + flash * 0.1, fg + flash * 0.13, fb + flash * 0.17, 1);
     const [faceKey, rim, dash] = this.riderLights;
-    if (pose) {
-      const p = pose.presence;
-      const lungeBoost = pose.kind === "lean" ? 1.4 : 0.95;
-      this.mirrorRiderBoost = p;
-      faceKey.intensity = p * (1.85 * lungeBoost + flash * 1.9);
-      rim.intensity = p * (1.25 * lungeBoost + flash * 1.45);
-      dash.intensity = p * (0.65 * taxiElectrics(t) + 0.35);
-
-      if (pose.kind === "seated") {
-        // Unmistakable subtle cue: charm twitches once, mirror fills cleanly, and gaze gently drifts toward the mirror.
-        this.mirrorFillTarget += p * 1.4;
-        if (livePlay) {
-          if (!this.mirrorCharmTriggered) {
-            this.charmSwing.sideRate += 4.2;
-            this.charmSwing.pitchRate -= 2.4;
-            this.mirrorCharmTriggered = true;
-          }
-          if (g.player.yaw > -0.25 && g.player.yaw < 0.35) {
-            const pull = 1 - Math.exp(-dt * 1.4);
-            g.player.yaw += wrapAngle(-0.36 - g.player.yaw) * pull * 0.45;
-            g.player.pitch += (-0.1 - g.player.pitch) * pull * 0.45;
-          }
-        }
-      } else {
-        // Violent overhead cabin dome strobe spilling cold light onto the dash + involuntary startle glance-back!
-        if (t < 53.65) {
-          const pulse = Math.sin(t * 53) * Math.sin(t * 21.7) > -0.25;
-          if (pulse) {
-            this.domeLight.diffuse.set(0.84, 0.9, 1);
-            this.domeLight.intensity = 2.2;
-            if (this.domeGlassMat) this.domeGlassMat.emissiveIntensity = 3.6;
-          } else {
-            this.domeLight.diffuse.set(1, 0.78, 0.46);
-            this.domeLight.intensity = 0.15;
-            if (this.domeGlassMat) this.domeGlassMat.emissiveIntensity = 0.2;
-          }
-        } else {
-          this.domeLight.intensity = 0;
-          if (this.domeGlassMat) this.domeGlassMat.emissiveIntensity = 0.05;
-        }
-        if (livePlay) {
-          if (this.rearGlanceState === "idle") {
-            if (Math.abs(wrapAngle(g.player.yaw - Math.PI)) > 1.15) {
-              this.rearGlanceReturnYaw = g.player.yaw;
-              this.rearGlanceLastYaw = g.player.yaw;
-              this.rearGlanceState = "active";
-            } else {
-              this.rearGlanceState = "done";
-            }
-          }
-          if (this.rearGlanceState === "active") {
-            if (Math.abs(wrapAngle(g.player.yaw - this.rearGlanceLastYaw)) > 0.14) {
-              this.rearGlanceState = "done";
-            } else {
-              let targetYaw = this.rearGlanceReturnYaw,
-                targetPitch = 0.025,
-                rate = 9;
-              if (t < 52.34) {
-                targetYaw = -0.46;
-                targetPitch = -0.14;
-                rate = 14;
-              } else if (t < 53.55) {
-                targetYaw = -2.71 + Math.sin(t * 36) * 0.015;
-                targetPitch = 0.06;
-                rate = 11;
-              }
-              const step = 1 - Math.exp(-dt * rate);
-              g.player.yaw = wrapAngle(g.player.yaw + wrapAngle(targetYaw - g.player.yaw) * step);
-              g.player.pitch += (targetPitch - g.player.pitch) * step;
-              this.rearGlanceLastYaw = g.player.yaw;
-              if (t >= 54.12) this.rearGlanceState = "done";
-            }
-          }
-        }
-      }
-    } else {
+    if (!pose) {
       this.mirrorRiderBoost = 0;
       faceKey.intensity = 0;
       rim.intensity = 0;
       dash.intensity = 0;
+      return;
     }
-    if (!pose) return;
-    // Seated phase haunts ONLY the mirror (vanishing if you turn around); snap-lunge manifests
-    // physically INSIDE the cabin between the front seats as well as filling the mirror!
-    const mask = pose.inCabin ? 0x0fffffff | MIRROR_ONLY : MIRROR_ONLY;
+    const p = pose.presence;
+    this.mirrorRiderBoost = p;
+    // Only her face: one small light just in front of it, nothing on her dress or hair, so a
+    // dead-white face hangs in the dark of the glass.
+    faceKey.diffuse.set(0.95, 0.96, 1);
+    faceKey.intensity = p * (2.6 + flash * 1.4);
+    rim.intensity = 0;
+    dash.intensity = 0;
+    // Unmistakable subtle cue: the charm twitches once, and Sora's gaze drifts to the mirror.
+    this.mirrorFillTarget += p * 1.4;
+    if (livePlay) {
+      if (!this.mirrorCharmTriggered) {
+        this.charmSwing.sideRate += 4.2;
+        this.charmSwing.pitchRate -= 2.4;
+        this.mirrorCharmTriggered = true;
+      }
+      if (g.player.yaw > -0.25 && g.player.yaw < 0.35) {
+        const pull = 1 - Math.exp(-dt * 1.4);
+        g.player.yaw += wrapAngle(-0.36 - g.player.yaw) * pull * 0.45;
+        g.player.pitch += (-0.1 - g.player.pitch) * pull * 0.45;
+      }
+    }
     for (const mesh of form.meshes) {
-      mesh.layerMask = mask;
-      mesh.visibility = pose.presence;
+      mesh.layerMask = MIRROR_ONLY;
+      mesh.visibility = p;
     }
     this.riderEyes.emissiveColor
       .set(0.78, 0.76, 0.72)
-      .scaleInPlace(pose.presence * (0.8 + 0.2 * Math.sin(t * 2.3)) + flash * 0.9);
+      .scaleInPlace(p * (0.8 + 0.2 * Math.sin(t * 2.3)) + flash * 0.9);
     form.root.position.set(pose.x, pose.y, pose.z);
-    form.root.rotation.set(pose.lean, pose.kind === "lean" ? 0.02 : 0.06, 0);
-    // Seated phase holds an eerie motionless stare in the rear-view mirror; snap-lunge transitions
-    // into `reach` with pale fingers clawing forward between the headrests right behind Sora's neck!
-    form.pose(
-      pose.kind === "lean" ? "reach" : "stand",
-      pose.kind === "lean"
-        ? 0.22 + (t - TAXI_MIRROR.lean.from) * 0.72
-        : t - TAXI_MIRROR.seated.from + 1.5,
-      pose.kind !== "lean",
-    );
+    form.root.rotation.set(pose.lean, 0.06, 0);
+    // A motionless stare, barely breathing, her head slowly laying over.
+    form.pose("stand", t - TAXI_MIRROR.seated.from + 1.5, true);
     form.root.computeWorldMatrix(true);
-    // Lock her gaze directly into the rear-view mirror and straight at Sora.
-    form.lookAt(
-      pose.kind === "lean" ? new Vector3(0.06, 1.06, 0.36) : this.game.camera.globalPosition,
-      pose.attention,
-    );
+    form.lookAt(this.game.camera.globalPosition, pose.attention);
+    form.distortHorror({ hunch: pose.hunch, neckRoll: pose.neckRoll, time: t });
+    const head = form.headNode;
+    if (head) {
+      head.computeWorldMatrix(true);
+      const face = head.getAbsolutePosition();
+      faceKey.position.set(face.x - 0.02, face.y + 0.05, face.z + 0.34);
+    }
+  }
+
+  /**
+   * Beat 3: Sora is turned to her window as the woman comes out of the jungle at it (the
+   * user: "automatically turn around Sora to see the ghost"), following her strobe by strobe
+   * to the glass and the face there, then back to the road.
+   */
+  private updateSoraTurn(dt: number, t: number, livePlay: boolean): void {
+    const { from, to, back } = TAXI_SORA_TURN;
+    if (!livePlay || t < from || t > back) return;
+    const g = this.game;
+    let yaw = -0.12,
+      pitch = 0.025,
+      rate = 2.6;
+    if (t <= to) {
+      const pose = taxiSpiritAt(t);
+      if (pose) {
+        // Where she is (or is about to be shown): her head, from Sora's eyes.
+        const at = Vector3.TransformCoordinates(
+          new Vector3(pose.x, pose.y + 1.45, pose.z),
+          this.route.computeWorldMatrix(true),
+        );
+        const eye = g.camera.globalPosition;
+        const flat = Math.hypot(at.x - eye.x, at.z - eye.z);
+        this.soraTurnTarget = {
+          // Never past her own window: the car moves on while the glass stays beside her.
+          yaw: Math.max(0.3, Math.min(1.62, Math.atan2(at.x - eye.x, at.z - eye.z))),
+          pitch: Math.max(-0.12, Math.min(0.2, Math.atan2(eye.y - at.y, flat))),
+        };
+      }
+      ({ yaw, pitch } = this.soraTurnTarget);
+      rate = t < from + 0.5 ? 5 : 8;
+    }
+    const step = 1 - Math.exp(-dt * rate);
+    g.player.yaw = wrapAngle(g.player.yaw + wrapAngle(yaw - g.player.yaw) * step);
+    g.player.pitch += (pitch - g.player.pitch) * step;
   }
 
   /**
@@ -1898,7 +1869,9 @@ export class TaxiVisuals {
         -0.16,
         Math.min(
           0.16,
-          turnRate * 0.62 + taxiSwerve(t) * 1.95 + Math.sin(t * 7.3) * 0.012 * (speed / 6.8),
+          // The bends and the swerves, and the small slow corrections a driver's hands
+          // make all the time on a rutted road (never a buzz).
+          turnRate * 0.62 + taxiSwerve(t) * 1.95 + drift(t * 1.1, 21) * 0.014 * (speed / 6.8),
         ),
       );
       this.wheelAngle += (targetAngle - this.wheelAngle) * (1 - Math.exp(-dt * 14));
@@ -1947,10 +1920,28 @@ export class TaxiVisuals {
       for (const target of this.soraTargets.get(name) ?? []) target.influence = this.soraBody[name];
     }
     if (this.driver) {
-      const flinch = taxiFlinch(t);
-      this.driver.rotation.x = Math.sin(t * 1.45) * 0.005 - flinch * 0.048 - flash * 0.008;
-      this.driver.rotation.y = flinch * 0.04;
-      this.driver.rotation.z = Math.sin(t * 0.37) * 0.003;
+      const flinch = taxiFlinch(t),
+        sway = this.driverSway;
+      // A seated body on a sprung bench: thrown out of the bends and the swerves, rocked
+      // forward by the brake, and jolted through the seat by the ruts, then settling.
+      const lateral = turnRate * speed,
+        ruts = (Math.sin(t * 9.9 + 0.7) * 0.6 + Math.sin(t * 15.3 + 2.1) * 0.3) * (speed / 6.8),
+        stiffness = 38,
+        damping = 9;
+      sway.rollRate +=
+        (-stiffness * sway.roll - damping * sway.rollRate + lateral * 3 + ruts * 0.35) * dt;
+      sway.roll = Math.max(-0.06, Math.min(0.06, sway.roll + sway.rollRate * dt));
+      sway.pitchRate +=
+        (-stiffness * sway.pitch - damping * sway.pitchRate - braking * 0.9 + ruts * 0.5) * dt;
+      sway.pitch = Math.max(-0.05, Math.min(0.06, sway.pitch + sway.pitchRate * dt));
+      this.driver.rotation.x =
+        sway.pitch +
+        Math.sin(t * 1.45) * 0.004 +
+        drift(t * 0.5, 11) * 0.005 -
+        flinch * 0.048 -
+        flash * 0.008;
+      this.driver.rotation.y = flinch * 0.04 + drift(t * 0.4, 13) * 0.007;
+      this.driver.rotation.z = sway.roll + drift(t * 0.3, 17) * 0.004;
     }
   }
 
