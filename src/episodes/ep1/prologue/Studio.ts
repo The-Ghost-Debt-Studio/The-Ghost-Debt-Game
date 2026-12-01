@@ -154,6 +154,7 @@ export class StudioLights {
   /** How much brighter than usual this flash is (strikeFrom). */
   private flashGain = 1;
   private time = 0;
+  private wasLightningLit = false;
   private readonly flashShadows: ShadowGenerator;
   private readonly candleShadows: ShadowGenerator | null = null;
 
@@ -481,12 +482,16 @@ export class StudioLights {
     this.storm.strike();
   }
 
-  /** Something near the candle, altar or bathroom door moved: draw shadows again once. */
-  refreshShadows(): void {
-    this.candleShadows?.getShadowMap()?.resetRefreshCounter();
-    this.altarShadows?.getShadowMap()?.resetRefreshCounter();
-    this.bathShadows?.getShadowMap()?.resetRefreshCounter();
-    this.flashShadows.getShadowMap()?.resetRefreshCounter();
+  /** Redraws shadow maps only for lights that are currently lit and near `at`. */
+  refreshShadows(at?: Vector3): void {
+    const within = (light: PointLight) =>
+      !at || Vector3.Distance(at, light.getAbsolutePosition()) <= light.range + 0.8;
+    if (this.candleLit && this.candle.intensity > 0.001 && within(this.candle))
+      this.candleShadows?.getShadowMap()?.resetRefreshCounter();
+    if (this.altarLit && this.altarLamp.intensity > 0.001 && within(this.altarLamp))
+      this.altarShadows?.getShadowMap()?.resetRefreshCounter();
+    if (this.bathBulb.intensity > 0.001 && within(this.bathBulb))
+      this.bathShadows?.getShadowMap()?.resetRefreshCounter();
   }
 
   /** Sets the bathroom pendant bulb's base output (0 = dead, 1 = normal). */
@@ -576,6 +581,8 @@ export class StudioLights {
       map?.resetRefreshCounter();
     };
     this.storm.strike(pattern);
+    map?.resetRefreshCounter();
+    this.wasLightningLit = true;
   }
 
   /** Puts the special flash's casters in the lightning's shadows once, to build their shaders. */
@@ -641,11 +648,14 @@ export class StudioLights {
     this.mainsWaver = waver;
   }
 
-  /** P05: the shelf candle goes out. */
+  /**
+   * P05: the shelf candle goes out. Keep the light enabled at intensity 0 (same as
+   * `altarLampOut`) so Babylon/WebGPU never recompiles PBR shaders mid-play.
+   */
   snuffCandle(): void {
     this.candleLit = false;
-    this.candle.setEnabled(false);
-    this.candleFlame.setEnabled(false);
+    this.candle.intensity = 0;
+    this.candleFlame.isVisible = false;
   }
 
   /** Light reaching Sora's eyes for eye adaptation (1 = her lamp at arm's length). */
@@ -765,8 +775,11 @@ export class StudioLights {
       this.special();
       this.special = null;
     }
-    // Things are picked up and drawers opened between flashes: redraw while lit.
-    if (level > 0) this.flashShadows.getShadowMap()?.resetRefreshCounter();
+    // Redraw the 2048px lightning shadow map once when a flash begins (never every decay frame).
+    const lightningLit = level > 0.001;
+    if (lightningLit && !this.wasLightningLit)
+      this.flashShadows.getShadowMap()?.resetRefreshCounter();
+    this.wasLightningLit = lightningLit;
     const glassFlash = this.specialIndoor ? 0 : level * 1.2;
     for (const glass of this.glass)
       glass.emissiveColor.set(0.6 * glassFlash, 0.68 * glassFlash, 0.85 * glassFlash);
