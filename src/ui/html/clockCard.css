@@ -93,3 +93,29 @@
   text-transform: uppercase;
   color: var(--ui-subtle, #9e9587);
 }
+
+@media (max-width: 820px), (max-height: 520px) {
+  .ep1-clock-card {
+    top: max(8px, env(safe-area-inset-top));
+    padding: 5px 12px;
+    gap: 2px;
+  }
+  .ep1-clock-time {
+    font-size: 1.05rem;
+  }
+  .ep1-clock-label {
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+  }
+  .ep1-watch-glance {
+    bottom: max(12px, env(safe-area-inset-bottom));
+    right: max(12px, env(safe-area-inset-right));
+    padding: 6px 10px;
+  }
+  .ep1-watch-glance .ep1-clock-time {
+    font-size: 0.95rem;
+  }
+  .ep1-watch-sub {
+    font-size: 0.62rem;
+  }
+}

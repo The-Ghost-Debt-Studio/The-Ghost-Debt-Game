@@ -93,6 +93,7 @@ export class StudioFlamesAndSmoke {
   /** The altar incense burning fast (beat 4): embers bright, smoke thick (0–1). */
   private flare = 0;
   private time = 0;
+  private readonly spawnAt = new Vector3();
 
   constructor(private readonly scene: Scene) {
     this.flameMat = this.makeFlameMaterial();
@@ -261,7 +262,7 @@ export class StudioFlamesAndSmoke {
     this.smokeMat.disableDepthWrite = true;
     this.smokeMat.zOffset = -1;
 
-    const poolSize = 84;
+    const poolSize = 56;
     for (let i = 0; i < poolSize; i++) {
       const mesh = CreatePlane(`vfx_smoke_${i}`, { size: 1 }, scene);
       mesh.billboardMode = Mesh.BILLBOARDMODE_ALL;
@@ -422,10 +423,6 @@ export class StudioFlamesAndSmoke {
       const visible = c.lit && this.power > 0.35;
       c.flame.isVisible = visible;
       c.halo.isVisible = visible;
-      if (c.node && !c.node.isDisposed()) {
-        c.node.computeWorldMatrix(true);
-        c.anchor.copyFrom(c.node.getAbsolutePosition());
-      }
       if (visible) {
         const flick =
           0.9 +
@@ -445,9 +442,10 @@ export class StudioFlamesAndSmoke {
 
         // Gentle hot heat wisp rising occasionally from lit candles
         c.smokeAcc += dt;
-        if (c.smokeAcc >= 0.48) {
+        if (c.smokeAcc >= 0.56) {
           c.smokeAcc = 0;
-          this.spawnWisp(c.anchor.add(new Vector3(0, 0.028, 0)), {
+          this.spawnAt.set(c.anchor.x, c.anchor.y + 0.028, c.anchor.z);
+          this.spawnWisp(this.spawnAt, {
             life: 2.0,
             rise: 0.15,
             baseSize: 0.015,
@@ -460,7 +458,7 @@ export class StudioFlamesAndSmoke {
         c.snuffSmokeLeft = Math.max(0, c.snuffSmokeLeft - dt);
         c.smokeAcc += dt;
         // A snuffed wick gives a thin ribbon of smoke, close puffs, faint and thinning.
-        const interval = 0.045 + (1 - c.snuffSmokeLeft / 4.8) * 0.06;
+        const interval = 0.055 + (1 - c.snuffSmokeLeft / 4.8) * 0.065;
         if (c.smokeAcc >= interval) {
           c.smokeAcc = 0;
           this.spawnWisp(c.anchor, {
@@ -499,11 +497,6 @@ export class StudioFlamesAndSmoke {
       const active = inc.lit && this.power > 0.2;
       inc.emberHalo.isVisible = active;
       if (!active) continue;
-      if (inc.node && !inc.node.isDisposed()) {
-        inc.node.computeWorldMatrix(true);
-        inc.anchor.copyFrom(inc.node.getAbsolutePosition());
-        inc.emberHalo.position.copyFrom(inc.anchor);
-      }
       const flare = inc.group === "altar" ? this.flare : 0;
       const breath =
         (0.78 + 0.28 * Math.sin(t * 2.8 + inc.phase) + 0.1 * Math.sin(t * 7.1 + inc.phase)) *
@@ -512,11 +505,12 @@ export class StudioFlamesAndSmoke {
 
       inc.smokeAcc += dt;
       const every =
-        flare > 0.2 ? 0.07 : inc.group === "altar" && this.omenSmoke > 0.2 ? 0.13 : 0.18;
+        flare > 0.2 ? 0.09 : inc.group === "altar" && this.omenSmoke > 0.2 ? 0.16 : 0.22;
       if (inc.smokeAcc >= every) {
         inc.smokeAcc = 0;
         const omen = inc.group === "altar" ? this.omenSmoke : 0;
-        this.spawnWisp(inc.anchor.add(new Vector3(0, 0.004, 0)), {
+        this.spawnAt.set(inc.anchor.x, inc.anchor.y + 0.004, inc.anchor.z);
+        this.spawnWisp(this.spawnAt, {
           life: omen > 0.2 ? 2.8 : 3.4,
           rise: 0.15 * (1 - omen * 0.72),
           baseSize: 0.015,

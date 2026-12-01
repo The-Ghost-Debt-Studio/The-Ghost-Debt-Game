@@ -260,6 +260,19 @@ export class Game {
       if (document.hidden && this.input.touchEnabled && !this.cutscene && this.nothingOpen())
         this.pause();
     });
+    // Rotating a phone or tablet to portrait pauses play behind the landscape gate.
+    const portraitQuery = window.matchMedia?.("(orientation: portrait)");
+    portraitQuery?.addEventListener?.("change", (e) => {
+      if (
+        e.matches &&
+        this.input.touchEnabled &&
+        this.started &&
+        !this.paused &&
+        !this.cutscene &&
+        this.nothingOpen()
+      )
+        this.pause();
+    });
     if (import.meta.env.DEV)
       window.addEventListener(
         "keydown",
@@ -285,15 +298,23 @@ export class Game {
   /** Visual review fixtures can omit audio initialization; normal play enables it. */
   async start({ audio = true }: { audio?: boolean } = {}): Promise<void> {
     this.fade.setLoading(t("loading.engine"), { ratio: null });
-    await Promise.all([enablePhysics(this.scene), loadSketchbookFonts(), this.hands.load()]);
-    this.audio = audio
-      ? await AudioSystem.create(undefined, { hideUnmuteButton: true }).catch((error: unknown) => {
-          console.warn("[Game] no audio", error);
-          return null;
-        })
-      : null;
+    const [, , , , createdAudio] = await Promise.all([
+      enablePhysics(this.scene),
+      loadSketchbookFonts(),
+      this.hands.load(),
+      loadNotebookPortraits(),
+      audio
+        ? AudioSystem.create(undefined, { hideUnmuteButton: true }).catch((error: unknown) => {
+            console.warn("[Game] no audio", error);
+            return null;
+          })
+        : Promise.resolve(null),
+    ]);
+    this.audio = createdAudio;
     this.audio?.attachListener(this.camera);
-    if (this.audio) this.footsteps = await Footsteps.load(this.audio, this.bus);
+    const footstepsPromise = this.audio
+      ? Footsteps.load(this.audio, this.bus)
+      : Promise.resolve(null);
     this.resolution = new DynamicResolution(this.engine, this.preset, {
       enabled: this.graphics.dynamicResolution,
       gpuMs: gpuFrameTimer(this.engine),
@@ -332,10 +353,10 @@ export class Game {
       }
     });
     try {
-      await section.load();
+      const [, loadedFootsteps] = await Promise.all([section.load(), footstepsPromise]);
+      this.footsteps = loadedFootsteps;
       this.pipeline = createPostPipeline(this.scene, this.camera, this.preset);
       this.atmosphere = new Atmosphere(this.scene, this.pipeline.main, NIGHT_GRADE, this.camera);
-      await loadNotebookPortraits();
       this.createSketchbook();
       if (section.warmup) {
         this.fade.setLoading(t("loading.shaders"), {

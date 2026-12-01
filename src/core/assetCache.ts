@@ -36,6 +36,7 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
     assets: [
       { path: "assets/ep1/ep1_area_studio.glb", bytes: 109_000_000 },
       { path: "assets/ep1/studio_lightmap.ktx2", bytes: 6_700_000 },
+      { path: "assets/ep1/white_dress_ghost.glb", bytes: 4_750_000 },
     ],
   },
   {
@@ -251,6 +252,7 @@ function emitProgress(entry: InflightEntry): void {
 async function readStreamWithProgress(
   response: Response,
   entry: InflightEntry,
+  knownLength: number | null,
 ): Promise<Uint8Array<ArrayBuffer>> {
   if (!response.body || typeof response.body.getReader !== "function") {
     const buffer = await response.arrayBuffer();
@@ -262,6 +264,10 @@ async function readStreamWithProgress(
   }
 
   const reader = response.body.getReader();
+  // Pre-allocate a single buffer when Content-Length is known to avoid a 2x memory
+  // spike and final copy on large (100+ MB) GLBs on mobile devices.
+  let prealloc: Uint8Array<ArrayBuffer> | null =
+    knownLength !== null && knownLength > 0 ? new Uint8Array(new ArrayBuffer(knownLength)) : null;
   const chunks: Uint8Array[] = [];
   let loaded = 0;
   try {
@@ -269,7 +275,17 @@ async function readStreamWithProgress(
       const { done, value } = await reader.read();
       if (done) break;
       if (value && value.byteLength > 0) {
-        chunks.push(value);
+        if (prealloc) {
+          if (loaded + value.byteLength <= prealloc.byteLength) {
+            prealloc.set(value, loaded);
+          } else {
+            if (loaded > 0) chunks.push(prealloc.slice(0, loaded));
+            chunks.push(value);
+            prealloc = null;
+          }
+        } else {
+          chunks.push(value);
+        }
         loaded += value.byteLength;
         entry.loaded = loaded;
         emitProgress(entry);
@@ -277,6 +293,9 @@ async function readStreamWithProgress(
     }
   } finally {
     reader.releaseLock();
+  }
+  if (prealloc) {
+    return loaded === prealloc.byteLength ? prealloc : prealloc.slice(0, loaded);
   }
   return concatChunks(chunks, loaded);
 }
@@ -333,11 +352,12 @@ export async function fetchCachedAsset(
     }
     const contentLengthHeader = response.headers.get("Content-Length");
     const parsedLength = contentLengthHeader ? Number(contentLengthHeader) : NaN;
-    if (Number.isFinite(parsedLength) && parsedLength > 0) {
-      entry.total = parsedLength;
+    const knownLength = Number.isFinite(parsedLength) && parsedLength > 0 ? parsedLength : null;
+    if (knownLength !== null) {
+      entry.total = knownLength;
     }
     emitProgress(entry);
-    const bytes = await readStreamWithProgress(response, entry);
+    const bytes = await readStreamWithProgress(response, entry, knownLength);
     const contentType = response.headers.get("Content-Type") ?? "application/octet-stream";
     await storeCachedBytes(url, bytes, contentType);
     return bytes;
@@ -369,15 +389,29 @@ export function cancelBackgroundPrefetch(): void {
   }
 }
 
+interface NetworkInformationLike {
+  saveData?: boolean;
+  effectiveType?: string;
+}
+
+function shouldSkipBackgroundPrefetch(): boolean {
+  const conn = (navigator as Navigator & { connection?: NetworkInformationLike }).connection;
+  if (!conn) return false;
+  return Boolean(conn.saveData || conn.effectiveType === "slow-2g" || conn.effectiveType === "2g");
+}
+
+const PREFETCH_CONCURRENCY = 2;
+
 /**
- * Sequentially prefetches asset groups in the background so upcoming scenes
- * open from local Cache Storage instead of waiting on the network.
+ * Prefetches asset groups in the background (with bounded concurrency) so
+ * upcoming scenes open from local Cache Storage instead of waiting on the network.
+ * Respects browser Data Saver / 2G signals on mobile connections.
  */
 export function startBackgroundPrefetch(
   groups: readonly AssetGroupId[],
   base = import.meta.env.BASE_URL,
 ): void {
-  if (!isAssetCacheSupported() || groups.length === 0) return;
+  if (!isAssetCacheSupported() || groups.length === 0 || shouldSkipBackgroundPrefetch()) return;
   cancelBackgroundPrefetch();
   const controller = new AbortController();
   backgroundController = controller;
@@ -388,9 +422,12 @@ export function startBackgroundPrefetch(
     if (group) entries.push(...group.assets);
   }
 
-  void (async () => {
-    for (const asset of entries) {
-      if (controller.signal.aborted) return;
+  let cursor = 0;
+  const worker = async () => {
+    while (!controller.signal.aborted) {
+      const index = cursor++;
+      if (index >= entries.length) return;
+      const asset = entries[index];
       const url = resolveAssetUrl(asset.path, base);
       try {
         await fetchCachedAsset(url, undefined, {
@@ -402,7 +439,10 @@ export function startBackgroundPrefetch(
         if (controller.signal.aborted) return;
       }
     }
-  })().finally(() => {
+  };
+
+  const workers = Array.from({ length: Math.min(PREFETCH_CONCURRENCY, entries.length) }, worker);
+  void Promise.all(workers).finally(() => {
     if (backgroundController === controller) {
       backgroundController = null;
     }
