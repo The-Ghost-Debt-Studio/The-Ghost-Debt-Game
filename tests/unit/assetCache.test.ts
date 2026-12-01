@@ -56,10 +56,13 @@ afterEach(() => {
 });
 
 describe("assetCache", () => {
-  it("returns cached bytes without hitting fetch on cache hit", async () => {
+  it("returns cached bytes without downloading again on cache hit", async () => {
     const { storage, stores } = createMemoryCacheStorage();
     vi.stubGlobal("caches", storage);
-    const fetchSpy = vi.fn();
+    // Only asked whether it is still current: the same size, no download.
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 200, headers: { "Content-Length": "5" } }));
     vi.stubGlobal("fetch", fetchSpy);
 
     const url = "/assets/ep3/ep3_area_village.glb";
@@ -75,8 +78,53 @@ describe("assetCache", () => {
     const bytes = await fetchCachedAsset(url, (p) => events.push(p));
 
     expect(Array.from(bytes)).toEqual([1, 2, 3, 4, 5]);
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy.mock.calls[0][1]).toMatchObject({ method: "HEAD" });
     expect(events).toEqual([{ loaded: 5, total: 5, cached: true }]);
+    // Asked once a session.
+    await fetchCachedAsset(url);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("replaces a cached copy when the server has an updated file", async () => {
+    const { storage } = createMemoryCacheStorage();
+    vi.stubGlobal("caches", storage);
+    const url = "/assets/ep1/ep1_taxi_roadside.glb";
+    const cache = await storage.open(ASSET_CACHE_NAME);
+    await cache.put(
+      url,
+      new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: { "Content-Length": "3", "X-Asset-Validator": '"old"' },
+      }),
+    );
+    const fetchSpy = vi.fn((_: string, init?: RequestInit) =>
+      Promise.resolve(
+        init?.method === "HEAD"
+          ? new Response(null, { status: 200, headers: { ETag: '"new"', "Content-Length": "4" } })
+          : new Response(new Uint8Array([7, 8, 9, 10]), {
+              status: 200,
+              headers: { ETag: '"new"', "Content-Length": "4" },
+            }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchSpy);
+    expect(Array.from(await fetchCachedAsset(url))).toEqual([7, 8, 9, 10]);
+    const stored = await cache.match(url);
+    expect(stored?.headers.get("X-Asset-Validator")).toBe('"new"');
+    expect(Array.from(new Uint8Array(await stored!.arrayBuffer()))).toEqual([7, 8, 9, 10]);
+  });
+
+  it("keeps the cached copy when the server cannot be asked", async () => {
+    const { storage } = createMemoryCacheStorage();
+    vi.stubGlobal("caches", storage);
+    const url = "/assets/ep1/white_ghost.glb";
+    const cache = await storage.open(ASSET_CACHE_NAME);
+    await cache.put(url, new Response(new Uint8Array([4, 2]), { status: 200 }));
+    const fetchSpy = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    vi.stubGlobal("fetch", fetchSpy);
+    expect(Array.from(await fetchCachedAsset(url))).toEqual([4, 2]);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
   it("streams chunks with progress on cache miss and stores in Cache Storage", async () => {

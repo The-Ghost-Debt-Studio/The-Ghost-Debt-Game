@@ -790,7 +790,9 @@ def build():
     print('FACTS', json.dumps(facts), flush=True)
 
 
-if '--smooth-blend' in sys.argv:
-    smooth_existing_blend()
-else:
-    build()
+# (Imported by build-white-ghost.py for its skeleton and weights: only run as a script.)
+if __name__ == '__main__':
+    if '--smooth-blend' in sys.argv:
+        smooth_existing_blend()
+    else:
+        build()

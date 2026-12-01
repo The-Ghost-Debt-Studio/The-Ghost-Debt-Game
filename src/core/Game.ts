@@ -500,6 +500,12 @@ export class Game {
       if (resumed.episode === 2) return new WhisperingPagoda(this);
       if (resumed.flags["ep1.travel.pending"] === true) return new TaxiRide(this);
       if (resumed.checkpoint === "CP0") return new Prologue(this);
+    } else if (params.get("start") === "taxi") {
+      // Straight into the taxi ride from its first second, as the studio hands over to it
+      // (testing the drive without playing the prologue; a reload starts it again).
+      this.flags.set("ep1.travel.pending", true);
+      this.flags.set("ep1.travel.elapsed", 0);
+      return new TaxiRide(this);
     } else if (params.get("start") === "act1") {
       this.flags.set("ep1.checkpoint", "CP1");
       for (const [item, n] of Object.entries({
