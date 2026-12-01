@@ -163,6 +163,12 @@ body {
   pointer-events: none;
 }
 
+@media (max-width: 820px), (max-height: 520px) {
+  .perf-overlay {
+    display: none;
+  }
+}
+
 /* Landscape-only gate for phones and tablets (Android & iOS). */
 .landscape-gate {
   display: none;

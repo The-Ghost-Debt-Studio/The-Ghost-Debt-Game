@@ -651,19 +651,17 @@ export class StudioLights {
   /** Light reaching Sora's eyes for eye adaptation (1 = her lamp at arm's length). */
   lightAtEye(eye: Vector3): number {
     let light = 0;
-    // Runtime intensities are matched to the bake, not to each other: weigh them as seen.
-    for (const [l, weight] of [
-      [this.deskLamp, 0.2],
-      [this.writingLight, 0.3],
-      [this.candle, 1],
-      [this.airwellBulb, 0.3],
-      [this.altarLamp, 1],
-      [this.bathBulb, 0.7],
-    ] as const) {
-      if (!l.isEnabled()) continue;
+    const add = (l: PointLight, weight: number) => {
+      if (!l.isEnabled() || l.intensity <= 0.001) return;
       const d = Math.max(0.5, Vector3.Distance(eye, l.getAbsolutePosition()));
       light += (l.intensity * weight) / (d * d) / 14;
-    }
+    };
+    add(this.deskLamp, 0.2);
+    add(this.writingLight, 0.3);
+    add(this.candle, 1);
+    add(this.airwellBulb, 0.3);
+    add(this.altarLamp, 1);
+    add(this.bathBulb, 0.7);
     for (const { light: flame } of this.flames) {
       const d = Math.max(0.5, Vector3.Distance(eye, flame.getAbsolutePosition()));
       light += 0.6 / (d * d) / 14;
@@ -771,7 +769,7 @@ export class StudioLights {
     if (level > 0) this.flashShadows.getShadowMap()?.resetRefreshCounter();
     const glassFlash = this.specialIndoor ? 0 : level * 1.2;
     for (const glass of this.glass)
-      glass.emissiveColor = new Color3(0.6, 0.68, 0.85).scale(glassFlash);
+      glass.emissiveColor.set(0.6 * glassFlash, 0.68 * glassFlash, 0.85 * glassFlash);
   }
 
   /** True during a lightning flash (thunder follows a few seconds later). */
