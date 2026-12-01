@@ -37,8 +37,8 @@ export class TelephoneCord {
     this.lastStart.copyFrom(start);
     this.lastEnd.copyFrom(end);
     const sag = Math.min(0.3, Math.max(0.12, Vector3.Distance(start, end) * 0.22));
-    const path = Array.from({ length: 33 }, (_, i) => {
-      const t = i / 32;
+    const path = Array.from({ length: 41 }, (_, i) => {
+      const t = i / 40;
       const p = Vector3.Lerp(start, end, t);
       p.y -= Math.sin(t * Math.PI) * sag;
       p.x += Math.sin(t * Math.PI) * 0.035;
@@ -49,7 +49,7 @@ export class TelephoneCord {
       {
         path,
         radius: this.radius,
-        tessellation: 8,
+        tessellation: 12,
         cap: Mesh.CAP_ALL,
         updatable: true,
         instance: this.mesh ?? undefined,

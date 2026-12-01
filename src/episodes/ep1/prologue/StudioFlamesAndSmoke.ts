@@ -164,20 +164,27 @@ export class StudioFlamesAndSmoke {
       addCandle(`altar_${k}`, "altar", mk, p, 0.84, 3.2 + k * 1.9);
     }
 
+    // Limit tiny local candle/incense micro-lights strictly to nearby meshes so they don't add
+    // extra fragment-shader lighting passes across every wall and prop in the shophouse.
+    const excludeFar = (light: PointLight, at: Vector3, reach: number) => {
+      light.excludedMeshes = scene.meshes.filter((m) => {
+        const s = m.getBoundingInfo().boundingSphere;
+        return Vector3.Distance(s.centerWorld, at) >= reach + s.radiusWorld;
+      });
+    };
+
     // Dedicated warm flicker light shared by the 3 altar candles (goes out when altar falls!)
     if (altarCandlePositions.length) {
       const center = altarCandlePositions
         .reduce((acc, p) => acc.add(p), Vector3.Zero())
         .scale(1 / altarCandlePositions.length);
-      const light = new PointLight(
-        "altar_candles_glow",
-        center.add(new Vector3(0, 0.03, 0.06)),
-        scene,
-      );
+      const at = center.add(new Vector3(0, 0.03, 0.06));
+      const light = new PointLight("altar_candles_glow", at, scene);
       light.diffuse = FLAME_COLOR.clone();
       light.intensity = this.altarCandleBase;
       light.range = 2.6;
       light.shadowEnabled = false;
+      excludeFar(light, at, light.range);
       this.altarCandleLight = light;
     }
 
@@ -213,15 +220,13 @@ export class StudioFlamesAndSmoke {
       const center = studioIncensePositions
         .reduce((acc, p) => acc.add(p), Vector3.Zero())
         .scale(1 / studioIncensePositions.length);
-      const glow = new PointLight(
-        "studio_incense_glow",
-        center.add(new Vector3(0, 0.02, 0.03)),
-        scene,
-      );
+      const at = center.add(new Vector3(0, 0.02, 0.03));
+      const glow = new PointLight("studio_incense_glow", at, scene);
       glow.diffuse = new Color3(1, 0.44, 0.14);
       glow.intensity = this.studioIncenseBase;
       glow.range = 0.65;
       glow.shadowEnabled = false;
+      excludeFar(glow, at, glow.range);
       this.studioIncenseLight = glow;
     }
     const altarIncensePositions: Vector3[] = [];
@@ -238,15 +243,13 @@ export class StudioFlamesAndSmoke {
       const center = altarIncensePositions
         .reduce((acc, p) => acc.add(p), Vector3.Zero())
         .scale(1 / altarIncensePositions.length);
-      const glow = new PointLight(
-        "altar_incense_glow",
-        center.add(new Vector3(0, 0.02, 0.03)),
-        scene,
-      );
+      const at = center.add(new Vector3(0, 0.02, 0.03));
+      const glow = new PointLight("altar_incense_glow", at, scene);
       glow.diffuse = new Color3(1, 0.45, 0.14);
       glow.intensity = this.altarIncenseBase;
       glow.range = 0.85;
       glow.shadowEnabled = false;
+      excludeFar(glow, at, glow.range);
       this.altarIncenseLight = glow;
     }
 
@@ -262,7 +265,7 @@ export class StudioFlamesAndSmoke {
     this.smokeMat.disableDepthWrite = true;
     this.smokeMat.zOffset = -1;
 
-    const poolSize = 56;
+    const poolSize = 36;
     for (let i = 0; i < poolSize; i++) {
       const mesh = CreatePlane(`vfx_smoke_${i}`, { size: 1 }, scene);
       mesh.billboardMode = Mesh.BILLBOARDMODE_ALL;
@@ -377,7 +380,7 @@ export class StudioFlamesAndSmoke {
     target.lit = false;
     target.flame.isVisible = false;
     target.halo.isVisible = false;
-    if (emitSnuffSmoke) target.snuffSmokeLeft = 4.6;
+    if (emitSnuffSmoke) target.snuffSmokeLeft = 2.4;
     const remaining = altarCandles.filter((c) => c.lit).length;
     if (remaining === 0) {
       this.altarLit = false;
@@ -394,7 +397,7 @@ export class StudioFlamesAndSmoke {
       c.lit = false;
       c.flame.isVisible = false;
       c.halo.isVisible = false;
-      if (emitSnuffSmoke) c.snuffSmokeLeft = 4.8;
+      if (emitSnuffSmoke) c.snuffSmokeLeft = 2.4;
     }
     for (const inc of this.incenses) {
       if (inc.group !== group || !inc.lit) continue;
@@ -457,17 +460,17 @@ export class StudioFlamesAndSmoke {
       } else if (c.snuffSmokeLeft > 0) {
         c.snuffSmokeLeft = Math.max(0, c.snuffSmokeLeft - dt);
         c.smokeAcc += dt;
-        // A snuffed wick gives a thin ribbon of smoke, close puffs, faint and thinning.
-        const interval = 0.055 + (1 - c.snuffSmokeLeft / 4.8) * 0.065;
+        // Thin, airy ribbon of wick smoke without dense close-range alpha overdraw.
+        const interval = 0.15 + (1 - c.snuffSmokeLeft / 2.4) * 0.14;
         if (c.smokeAcc >= interval) {
           c.smokeAcc = 0;
           this.spawnWisp(c.anchor, {
-            life: 2.6,
+            life: 2.0,
             rise: 0.16,
             baseSize: 0.008,
-            endSize: 0.06,
-            alpha: 0.13 * Math.min(1, c.snuffSmokeLeft / 1.4),
-            curlAmp: 0.024,
+            endSize: 0.052,
+            alpha: 0.11 * Math.min(1, c.snuffSmokeLeft / 1.0),
+            curlAmp: 0.022,
           });
         }
       }

@@ -129,6 +129,8 @@ export class Prologue {
         /^bath_lamp_/,
         /^bath_mirror_glass$/,
         /^bath_win_louvre_/,
+        // Keep the baked stairwell dead-end wall separate so StudioDetails can open the real downstairs view.
+        "stair_well_wall_north",
       ],
     });
     this.details = new StudioDetails(game.scene, this.area);
@@ -330,6 +332,13 @@ export class Prologue {
     // looked at them: a second's stall turning to the airwell's doorway (November 24, 2026).
     if (game.pipeline.taa) game.pipeline.taa.isEnabled = false;
     const hide = this.scares.prepareWarm();
+    const warmedInk: AbstractMesh[] = [];
+    for (const mesh of this.ink.warmupMeshes()) {
+      if (!mesh.isVisible) {
+        mesh.isVisible = true;
+        warmedInk.push(mesh);
+      }
+    }
     try {
       await warmSceneViews(game.scene, game.camera, [
         view([-2.3, -0.6], [-2.3, 1.3, -5.5]),
@@ -340,8 +349,11 @@ export class Prologue {
         view([-3.0, -11.5], [-3.8, 0.7, -12.32]),
         // Rear 1932 tiled bathroom annex (mirror, cistern, toilet, towels & dynamic haunt decals).
         view([-1.7, -14.7], [-1.7, 1.4, -16.6]),
+        // Downstairs 1932 Phnom Penh shophouse foyer & stairwell descent.
+        view([-3.85, -6.48], [-3.95, -1.6, -11.5]),
       ]);
     } finally {
+      for (const mesh of warmedInk) mesh.isVisible = false;
       hide();
     }
   }
@@ -373,6 +385,7 @@ export class Prologue {
     this.playTime += dt;
     this.lights.update(dt);
     this.details.updateTelephoneCord(game.hands.phoneCordPoint);
+    this.details.updateAtmosphere(dt, this.lights.power * (0.35 + 0.65 * this.lights.mains));
     for (const rain of this.rain) rain.update(dt, this.lights.lightning.intensity / 60);
     this.ink.update(dt);
     this.score.update(dt);
@@ -585,11 +598,14 @@ export class Prologue {
 
     const pickup = PICKUPS[id];
     if (pickup) {
+      const pos = this.node(id)?.getAbsolutePosition().clone();
       void this.take(id, pickup.item, pickup.count);
-      return void setTimeout(() => this.lights.refreshShadows(), 600);
+      if (pos) setTimeout(() => this.lights.refreshShadows(pos), 600);
+      return;
     }
     if (id === DRAWER && !this.drawerOpen) {
-      setTimeout(() => this.lights.refreshShadows(), 600);
+      const pos = this.node(id)?.getAbsolutePosition().clone();
+      if (pos) setTimeout(() => this.lights.refreshShadows(pos), 600);
       return this.openDrawer();
     }
     if (id === BATH_FAUCET) {
@@ -666,7 +682,6 @@ export class Prologue {
       });
     if (restoring) move(1);
     else {
-      this.scares?.onDrawerOpened?.();
       const slide = this.game.scene.onBeforeRenderObservable.add(() => {
         t = Math.min(1, t + this.game.deltaSeconds / 0.45);
         const ease = 1 - (1 - t) ** 3;
@@ -718,29 +733,38 @@ export class Prologue {
     if (!game.flags.get("ep1.kit.collected", false)) this.showObjectives();
     if (!this.ringing && !game.flags.get("ep1.phone.answered", false))
       this.score.pressure(0.04 + 0.03 * KIT.filter((k) => game.inventory.has(k)).length);
-    await this.saveProgress();
+    // Satchel triggers the brownout and saves right after altarFallen() (~1.45 s later);
+    // skip the duplicate immediate save here to avoid a storage hitch during pickup.
+    if (item !== "satchel" || game.flags.get("ep1.phone.answered", false)) {
+      await this.saveProgress();
+    }
   }
 
-  /** The checklist: the telephone while it rings, what is left to pack, then the stairs. */
+  /** The checklist: heading followed by consistent checkbox rows for every active task. */
   private showObjectives(): void {
     const game = this.game;
-    const list: Objective[] = [];
     const called = game.flags.get("ep1.phone.answered", false);
-    if (this.ringing) list.push({ text: t("objective.phone") });
-    if (!KIT.every((item) => game.inventory.has(item))) list.push(...this.packingList());
-    list.push(...(this.quests?.objectives() ?? []));
-    if (!list.length && called) list.push({ text: t("objective.leave") });
-    if (list.length) this.objectives.show(list);
+    const allKit = KIT.every((item) => game.inventory.has(item));
+    const questsDone = this.quests?.complete() ?? true;
+    const tasks: Objective[] = [];
+    if (this.ringing) tasks.push({ text: t("objective.phone"), done: false, sub: true });
+    if (!allKit || !questsDone) {
+      tasks.push(...this.packingList());
+      tasks.push(...(this.quests?.objectives() ?? []));
+    }
+    if (!tasks.length && called) tasks.push({ text: t("objective.leave"), done: false, sub: true });
+    if (tasks.length) this.objectives.show([{ text: t("objective.pack") }, ...tasks]);
     else this.objectives.hide();
   }
 
   /** P04: what Sora still has to pack, and where each thing is, ticked off as she takes it. */
   private packingList(): Objective[] {
     const inventory = this.game.inventory;
-    return [
-      { text: t("objective.pack") },
-      ...KIT.map((item) => ({ text: t(KIT_PLACES[item]), done: inventory.has(item), sub: true })),
-    ];
+    return KIT.map((item) => ({
+      text: t(KIT_PLACES[item]),
+      done: inventory.has(item),
+      sub: true,
+    }));
   }
 
   captureProgress(): SaveData {
