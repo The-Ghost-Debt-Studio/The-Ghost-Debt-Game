@@ -1,4 +1,4 @@
-import type { DeviceProfile, FormFactor } from "./DeviceProfile";
+import type { DeviceProfile, FormFactor, HardwareTier } from "./DeviceProfile";
 import { getPreset, isQualityName, type QualityName, type QualityPreset } from "./qualityPresets";
 
 /**
@@ -99,28 +99,52 @@ export interface ResolvedGraphics {
 }
 
 /**
- * Phones and tablets on "Auto": Low, a lower render height (a phone's 1170
- * native pixels are far more than its GPU can fill in a horror game's fog and
- * shadow), and room for dynamic resolution to go further down under heat.
+ * Phones and tablets on "Auto": Low, a lower render height tuned to the
+ * device's hardware tier (so entry Android/iOS devices stay cool and smooth,
+ * while flagship tablets get sharper resolution), and room for dynamic
+ * resolution to scale down under load.
  */
-const AUTO_FORM_FACTOR: Record<FormFactor, Partial<QualityPreset>> = {
-  desktop: {},
-  tablet: { maxRenderHeight: 900, minRenderScale: 0.5 },
-  phone: { maxRenderHeight: 720, minRenderScale: 0.5, lampShadowMapSize: 512 },
+const AUTO_FORM_FACTOR: Record<FormFactor, Record<HardwareTier, Partial<QualityPreset>>> = {
+  desktop: { low: {}, mid: {}, high: {} },
+  tablet: {
+    low: { maxRenderHeight: 720, minRenderScale: 0.5, lampShadowMapSize: 512, clusteredLights: 12 },
+    mid: { maxRenderHeight: 800, minRenderScale: 0.5, lampShadowMapSize: 512, clusteredLights: 16 },
+    high: {
+      maxRenderHeight: 900,
+      minRenderScale: 0.55,
+      lampShadowMapSize: 1024,
+      clusteredLights: 16,
+    },
+  },
+  phone: {
+    low: { maxRenderHeight: 540, minRenderScale: 0.5, lampShadowMapSize: 512, clusteredLights: 8 },
+    mid: { maxRenderHeight: 720, minRenderScale: 0.5, lampShadowMapSize: 512, clusteredLights: 16 },
+    high: {
+      maxRenderHeight: 720,
+      minRenderScale: 0.5,
+      lampShadowMapSize: 512,
+      clusteredLights: 16,
+    },
+  },
 };
 
-/** Phones hold 30 fps by default: steady, and they stay cool for a whole episode. */
-export function autoFrameRate(formFactor: FormFactor): number {
-  return formFactor === "phone" ? 30 : 60;
+/** Phones hold 30 fps by default; entry/mid tablets hold 30/40 fps; flagship tablets hold 60 fps. */
+export function autoFrameRate(formFactor: FormFactor, hardwareTier: HardwareTier = "mid"): number {
+  if (formFactor === "phone") return 30;
+  if (formFactor === "tablet") return hardwareTier === "low" ? 30 : 60;
+  return 60;
 }
 
 export function resolveGraphics(
   settings: GraphicsSettings,
-  device: Pick<DeviceProfile, "quality" | "formFactor">,
+  device: Pick<DeviceProfile, "quality" | "formFactor"> & { hardwareTier?: HardwareTier },
 ): ResolvedGraphics {
   const auto = settings.preset === "auto";
   const name = auto ? device.quality : settings.preset;
-  const overrides: Partial<QualityPreset> = auto ? { ...AUTO_FORM_FACTOR[device.formFactor] } : {};
+  const tier: HardwareTier = device.hardwareTier ?? "mid";
+  const overrides: Partial<QualityPreset> = auto
+    ? { ...AUTO_FORM_FACTOR[device.formFactor][tier] }
+    : {};
   for (const key of EFFECT_KEYS) {
     const choice = settings.effects[key];
     if (choice !== undefined) overrides[key] = choice;
@@ -129,7 +153,7 @@ export function resolveGraphics(
     preset: getPreset(name as QualityName, overrides),
     targetFps:
       settings.frameCap === "auto"
-        ? autoFrameRate(device.formFactor)
+        ? autoFrameRate(device.formFactor, tier)
         : settings.frameCap === "max"
           ? 0
           : Number(settings.frameCap),

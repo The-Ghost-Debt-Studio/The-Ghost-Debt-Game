@@ -229,14 +229,17 @@ export function createPostPipeline(
   // FXAA always: it is what smooths edges while TAA stands aside on camera moves.
   main.fxaaEnabled = true;
   // TAA softens the image: a light sharpen gives back the grain of wood and thatch.
-  main.sharpenEnabled = true;
-  main.sharpen.edgeAmount = 0.16;
-  main.sharpen.colorAmount = 1;
+  // Skip sharpen when TAA is off (Low / mobile) to save a full-screen pass.
+  main.sharpenEnabled = preset.taa;
+  if (preset.taa) {
+    main.sharpen.edgeAmount = 0.16;
+    main.sharpen.colorAmount = 1;
+  }
   main.bloomEnabled = true;
   main.bloomThreshold = 1.2;
   main.bloomWeight = 0.16;
-  main.bloomKernel = 32;
-  main.bloomScale = 0.5;
+  main.bloomKernel = preset.name === "low" ? 16 : 32;
+  main.bloomScale = preset.name === "low" ? 0.25 : 0.5;
   main.chromaticAberrationEnabled = true;
   main.chromaticAberration.aberrationAmount = LOOK.aberration;
   main.chromaticAberration.radialIntensity = 1;
