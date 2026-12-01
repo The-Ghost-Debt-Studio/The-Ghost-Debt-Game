@@ -6,16 +6,17 @@ import { getBounds } from "@gltf-transform/functions";
 import { MeshoptDecoder } from "meshoptimizer";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-let cabin: Document, road: Document, spirit: Document;
+let cabin: Document, road: Document, spirit: Document, ghost: Document;
 beforeAll(async () => {
   await MeshoptDecoder.ready;
   const io = new NodeIO()
     .registerExtensions(ALL_EXTENSIONS)
     .registerDependencies({ "meshopt.decoder": MeshoptDecoder });
-  [cabin, road, spirit] = await Promise.all([
+  [cabin, road, spirit, ghost] = await Promise.all([
     io.read("public/assets/ep1/ep1_taxi_cabin.glb"),
     io.read("public/assets/ep1/ep1_taxi_roadside.glb"),
     io.read("public/assets/ep1/preay.glb"),
+    io.read("public/assets/ep1/white_ghost.glb"),
   ]);
 });
 describe("authored taxi assets", () => {
@@ -226,10 +227,9 @@ describe("authored taxi assets", () => {
       water = 0;
     for (const node of road.getRoot().listNodes()) {
       const name = node.getName(),
-        plant =
-          /^taxi_road_(?:(?:far_)?tree_|palm_|coco_|banana_|bamboo_|fern_|shrub_|forest_grass_)/.test(
-            name,
-          ),
+        plant = /^taxi_road_(?:(?:far_)?tree_|palm_|coco_|banana_|bamboo_|forest_grass_)/.test(
+          name,
+        ),
         track = name === "taxi_muddy_track",
         pool = name.startsWith("taxi_rut_water");
       if (!plant && !track && !pool) continue;
@@ -254,7 +254,7 @@ describe("authored taxi assets", () => {
         }
       }
     }
-    expect(plants).toBeGreaterThan(1000);
+    expect(plants).toBeGreaterThan(600);
     expect(clearance).toBeGreaterThan(3.2);
     expect(halfWidth).toBeGreaterThan(2.75);
     expect(halfWidth).toBeLessThan(2.85);
@@ -391,9 +391,7 @@ describe("authored taxi assets", () => {
       .listNodes()
       .map((n) => n.getName());
     const count = (pattern: RegExp, names: string[]) => names.filter((n) => pattern.test(n)).length;
-    // A colonial telegraph line, gravel, centre grass and flooded ditches along the track.
-    expect(count(/^taxi_telegraph_post/, roadNames)).toBeGreaterThan(10);
-    expect(count(/^taxi_telegraph_wire/, roadNames)).toBeGreaterThan(20);
+    // Gravel, centre grass and flooded ditches along the track.
     expect(count(/^taxi_road_pebble/, roadNames)).toBeGreaterThan(500);
     expect(count(/^taxi_ditch_water/, roadNames)).toBeGreaterThan(20);
     expect(roadNames).toContain("taxi_median_grass");
@@ -423,9 +421,42 @@ describe("authored taxi assets", () => {
     // The driver wears no krama now; a folded one still lies on the back seat.
     expect(cabinNames).not.toContain("taxi_driver_krama");
     expect(cabinNames).toContain("taxi_rear_folded_krama");
-    expect(roadNames).toContain("taxi_road_khmer_posters");
     for (const name of ["taxi_meter_case", "taxi_rear_lotus_bud"])
       expect(cabinNames).toContain(name);
+  });
+  it("keeps the road's forest as clean as the village's: only trees, grass and the road", () => {
+    const names = road
+      .getRoot()
+      .listNodes()
+      .filter((n) => n.getMesh())
+      .map((n) => n.getName());
+    const clutter =
+      /telegraph|stilt|scarecrow|culvert|corduroy|milestone|omen|guardian|tingmong|termite|litter|understory|fern_|shrub_|verge_flora|house_lamp/;
+    expect(names.filter((n) => clutter.test(n))).toEqual([]);
+    const allowed =
+      /^taxi_road_(tree|far_tree|ep1_tree|ep1_palm|sugar_palm|palm|banana|ep1_banana|dead|ep1_dead|house_coconut|forest_grass|forest_edge_sedge|ep1_rice|ground|mud_rut|pebble|cobble|house_plot|shop|poster_board|khmer_posters|stupa)|^taxi_(paddy_rice|paddy_dike|paddy_water|median_grass|muddy_track|laterite_track|rut_water|ditch_water)/;
+    expect(names.filter((n) => !allowed.test(n))).toEqual([]);
+    // The eight shops stay, with their poster boards.
+    expect(
+      new Set(names.filter((n) => /^taxi_road_shop_\d/.test(n)).map((n) => n.split("_")[3])).size,
+    ).toBe(8);
+    expect(names).toContain("taxi_road_khmer_posters");
+  });
+  it("stands the family stupas well back from the road, none by the shops", () => {
+    const road_x = (z: number) => 3.8 * Math.sin(z * 0.018) + 2.2 * Math.sin(z * 0.037);
+    const stupas = road
+      .getRoot()
+      .listNodes()
+      .filter((n) => /^taxi_road_stupa_[pfhg]\d+_\d+$/.test(n.getName()));
+    expect(stupas.length).toBeGreaterThanOrEqual(15);
+    // The old wat's stupa garden in the forest: many of them, ranked among the trunks.
+    expect(stupas.filter((n) => /^taxi_road_stupa_g/.test(n.getName())).length).toBeGreaterThan(35);
+    for (const node of stupas) {
+      const [x, , z] = node.getWorldTranslation();
+      // glTF x is the route's -x; z is along the route.
+      const lateral = Math.abs(-x - road_x(z));
+      expect(lateral, node.getName()).toBeGreaterThan(7);
+    }
   });
   it("seats the sculpted driver with both fists closed round the cabin's own rim", () => {
     const nodes = cabin.getRoot().listNodes();
@@ -527,10 +558,44 @@ describe("authored taxi assets", () => {
       expect(joints).toContain(bone);
     expect(statSync("public/assets/ep1/preay.glb").size).toBeLessThan(2 * 1024 * 1024);
   });
+  it("ships the studio's white-dress woman rigged for the ride, standing and grieving", () => {
+    const root = ghost.getRoot();
+    expect(root.listSkins().length).toBe(1);
+    // She never walks or runs: the game carries her, still.
+    expect(
+      root
+        .listAnimations()
+        .map((a) => a.getName())
+        .sort(),
+    ).toEqual(["grieve", "stand"]);
+    const joints = root
+      .listSkins()[0]
+      .listJoints()
+      .map((j) => j.getName());
+    // The bones MocapFigure turns for her head, hunch and hanging arms.
+    for (const bone of [
+      "root",
+      "spine01",
+      "neck01",
+      "neck03",
+      "head",
+      "clavicle.L",
+      "upperarm01.R",
+      "wrist.L",
+    ])
+      expect(joints).toContain(bone);
+    const tris = root
+      .listMeshes()
+      .flatMap((m) => m.listPrimitives())
+      .reduce((n, p) => n + (p.getIndices()?.getCount() ?? 0) / 3, 0);
+    expect(tris).toBeGreaterThan(40_000);
+    expect(tris).toBeLessThan(60_000);
+    expect(statSync("public/assets/ep1/white_ghost.glb").size).toBeLessThan(6 * 1024 * 1024);
+  });
   it("keeps download and geometry costs bounded for the transition scene", () => {
     // The photoscanned people keep 2K colour and relief (the face in UASTC): about half the cabin.
     expect(statSync("public/assets/ep1/ep1_taxi_cabin.glb").size).toBeLessThan(26 * 1024 * 1024);
-    // Paddies, stilt houses, palms and scanned ruts as well as the forest.
+    // Paddies, palms, scanned ruts, the shops and the stupas as well as the forest.
     expect(statSync("public/assets/ep1/ep1_taxi_roadside.glb").size).toBeLessThan(17 * 1024 * 1024);
     for (const asset of [cabin, road])
       expect(

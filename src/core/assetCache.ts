@@ -44,8 +44,8 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
     label: t("pack.taxi"),
     assets: [
       { path: "assets/ep1/ep1_taxi_cabin.glb", bytes: 25_200_000 },
-      { path: "assets/ep1/ep1_taxi_roadside.glb", bytes: 16_800_000 },
-      { path: "assets/ep1/neakta_roadside.glb", bytes: 6_500_000 },
+      { path: "assets/ep1/ep1_taxi_roadside.glb", bytes: 16_620_000 },
+      { path: "assets/ep1/white_ghost.glb", bytes: 5_270_000 },
     ],
   },
   {
@@ -204,16 +204,62 @@ async function openAssetCache(): Promise<Cache | null> {
   }
 }
 
-async function matchCachedBytes(url: string): Promise<Uint8Array<ArrayBuffer> | null> {
+/** The header a cached copy keeps its server version in (the ETag, else Last-Modified). */
+const VALIDATOR_HEADER = "X-Asset-Validator";
+/** How long a cache hit waits to ask the server whether its copy is still current. */
+const REVALIDATE_TIMEOUT_MS = 2500;
+/** URLs already confirmed current this session: each is asked about once. */
+const revalidated = new Set<string>();
+
+function validatorOf(headers: Headers): string | null {
+  return headers.get("ETag") ?? headers.get("Last-Modified");
+}
+
+async function matchCachedBytes(
+  url: string,
+): Promise<{ bytes: Uint8Array<ArrayBuffer>; validator: string | null } | null> {
   const cache = await openAssetCache();
   if (!cache) return null;
   try {
     const match = await cache.match(url);
     if (!match || !match.ok) return null;
+    const validator = match.headers.get(VALIDATOR_HEADER);
     const buffer = await match.arrayBuffer();
-    return toArrayBufferBytes(buffer);
+    return { bytes: toArrayBufferBytes(buffer), validator };
   } catch {
     return null;
+  }
+}
+
+/**
+ * Whether the server now holds a different file than the cached copy (an updated asset
+ * after a release): compared by ETag / Last-Modified, or by size for copies cached before
+ * the version was kept. Any doubt (offline, a slow or failed answer) keeps the cached copy.
+ */
+async function cachedCopyIsStale(
+  url: string,
+  cached: { bytes: Uint8Array<ArrayBuffer>; validator: string | null },
+): Promise<boolean> {
+  if (revalidated.has(url)) return false;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REVALIDATE_TIMEOUT_MS);
+  try {
+    const head = await fetch(url, { method: "HEAD", cache: "no-cache", signal: controller.signal });
+    if (!head.ok) return false;
+    const current = validatorOf(head.headers);
+    let stale = false;
+    if (current && cached.validator) stale = current !== cached.validator;
+    else if (!head.headers.get("Content-Encoding")) {
+      const length = Number(head.headers.get("Content-Length"));
+      stale = Number.isFinite(length) && length > 0 && length !== cached.bytes.byteLength;
+    }
+    if (!stale) revalidated.add(url);
+    return stale;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -221,20 +267,17 @@ async function storeCachedBytes(
   url: string,
   bytes: Uint8Array<ArrayBuffer>,
   contentType: string,
+  validator: string | null = null,
 ): Promise<void> {
   const cache = await openAssetCache();
   if (!cache) return;
   try {
-    await cache.put(
-      url,
-      new Response(bytes, {
-        status: 200,
-        headers: {
-          "Content-Type": contentType || "application/octet-stream",
-          "Content-Length": String(bytes.byteLength),
-        },
-      }),
-    );
+    const headers: Record<string, string> = {
+      "Content-Type": contentType || "application/octet-stream",
+      "Content-Length": String(bytes.byteLength),
+    };
+    if (validator) headers[VALIDATOR_HEADER] = validator;
+    await cache.put(url, new Response(bytes, { status: 200, headers }));
   } catch {
     /* Ignore quota exceeded, opaque/private-mode restrictions. */
   }
@@ -310,9 +353,10 @@ export async function fetchCachedAsset(
   options: FetchAssetOptions = {},
 ): Promise<Uint8Array<ArrayBuffer>> {
   const cached = await matchCachedBytes(url);
-  if (cached) {
-    onProgress?.({ loaded: cached.byteLength, total: cached.byteLength, cached: true });
-    return cached;
+  // A cached copy is used unless the server has a newer file (checked once a session).
+  if (cached && !(await cachedCopyIsStale(url, cached))) {
+    onProgress?.({ loaded: cached.bytes.byteLength, total: cached.bytes.byteLength, cached: true });
+    return cached.bytes;
   }
 
   const existing = inflight.get(url);
@@ -359,7 +403,8 @@ export async function fetchCachedAsset(
     emitProgress(entry);
     const bytes = await readStreamWithProgress(response, entry, knownLength);
     const contentType = response.headers.get("Content-Type") ?? "application/octet-stream";
-    await storeCachedBytes(url, bytes, contentType);
+    await storeCachedBytes(url, bytes, contentType, validatorOf(response.headers));
+    revalidated.add(url);
     return bytes;
   })();
 

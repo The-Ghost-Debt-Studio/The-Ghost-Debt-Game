@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  LFS_TEST_MODELS: public/assets/ep1/sok_corpse.glb,public/assets/ep1/neakta_shadow.glb,public/assets/ep1/phra_phum_effigy.glb,public/assets/ep1/ep1_taxi_cabin.glb,public/assets/ep1/ep1_taxi_roadside.glb,public/assets/ep1/neakta_roadside.glb,public/assets/ep1/preay.glb
+  LFS_TEST_MODELS: public/assets/ep1/sok_corpse.glb,public/assets/ep1/neakta_shadow.glb,public/assets/ep1/phra_phum_effigy.glb,public/assets/ep1/ep1_taxi_cabin.glb,public/assets/ep1/ep1_taxi_roadside.glb,public/assets/ep1/neakta_roadside.glb,public/assets/ep1/preay.glb,public/assets/ep1/white_ghost.glb
 
 jobs:
   check:

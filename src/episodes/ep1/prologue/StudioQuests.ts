@@ -7,6 +7,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
+import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
@@ -74,7 +75,6 @@ export class StudioQuests {
   private held: HeldLamp | null = null;
   private lampLight: PointLight | null = null;
   private time = 0;
-  private striking = false;
   private reader: DocumentReader | null = null;
   private readonly abort = new AbortController();
   private readonly nodes = new Map<string, TransformNode>();
@@ -106,16 +106,23 @@ export class StudioQuests {
     return this.flag(FLAG.lit) && this.flag(FLAG.fare) && this.flag(FLAG.read);
   }
 
-  /** The lines for the checklist: what is still to do, in the order it can be done. */
+  /** The lines for the checklist: every task shown consistently as a checkbox row. */
   objectives(): Objective[] {
     const list: Objective[] = [];
-    const inv = this.game.inventory;
-    if (!this.flag(FLAG.filled)) list.push({ text: t("objective.fillLamp") });
-    else if (!this.flag(FLAG.lit) && inv.has("lamp")) list.push({ text: t("objective.lightLamp") });
-    if (!this.flag(FLAG.fare)) list.push({ text: t("objective.fare") });
+    const filled = this.flag(FLAG.filled);
+    const lit = this.flag(FLAG.lit);
+    const fare = this.flag(FLAG.fare);
+    const read = this.flag(FLAG.read);
+    if (!filled) list.push({ text: t("objective.fillLamp"), done: false, sub: true });
+    else list.push({ text: t("objective.lightLamp"), done: lit, sub: true });
+    list.push({ text: t("objective.fare"), done: fare, sub: true });
     if (this.lettersFound < 4)
-      list.push({ text: t("objective.letters", { n: this.lettersFound }) });
-    else if (!this.flag(FLAG.read)) list.push({ text: t("objective.readLetter") });
+      list.push({
+        text: t("objective.letters", { n: this.lettersFound }),
+        done: false,
+        sub: true,
+      });
+    else list.push({ text: t("objective.readLetter"), done: read, sub: true });
     return list;
   }
 
@@ -136,7 +143,7 @@ export class StudioQuests {
     // The lamp in Sora's hand, and its light from just below her eyes.
     try {
       this.held = await HeldLamp.load(this.scene, game.camera);
-      game.hands.attachLamp(this.held.root, () => this.lamp.burning || this.striking);
+      game.hands.attachLamp(this.held.root, () => this.lamp.burning);
       const light = (this.lampLight = new PointLight(
         "studio_hurricane_lamp",
         LAMP_LIGHT_AT.clone(),
@@ -156,7 +163,7 @@ export class StudioQuests {
     window.addEventListener(
       "keydown",
       (e) => {
-        if (!e.repeat && e.code === "KeyF") void this.lampKey();
+        if (!e.repeat && e.code === "KeyF") this.lampKey();
       },
       { signal: this.abort.signal },
     );
@@ -193,15 +200,15 @@ export class StudioQuests {
   update(dt: number): void {
     this.time += dt;
     this.lamp.update(dt);
-    const flame = this.lamp.burning ? this.lamp.flame(this.time) : this.striking ? 0.25 : 0;
+    const flame = this.lamp.burning ? this.lamp.flame(this.time) : 0;
     this.held?.update(dt, flame, this.lamp.oil, false, this.game.player.speed);
     if (this.lampLight) this.lampLight.intensity = flame * 2.6;
   }
 
-  /** Light the lamp (or turn it down) with F. */
-  private async lampKey(): Promise<void> {
+  /** Light the lamp (or put it out) with F — brings up only the left hand carrying the lamp directly. */
+  private lampKey(): void {
     const game = this.game;
-    if (game.cutscene || game.satchel.isOpen || game.sketchbook?.isOpen || this.striking) return;
+    if (game.cutscene || game.satchel.isOpen || game.sketchbook?.isOpen) return;
     if (!game.inventory.has("lamp")) return;
     if (this.lamp.burning) {
       this.lamp.putOut();
@@ -213,11 +220,7 @@ export class StudioQuests {
     if (this.lamp.oil <= 0) return game.hints.show("hint.lampDry", 4);
     if (!game.inventory.has("matches")) return game.hints.show("hint.noMatchesForLamp", 4);
     game.inventory.remove("matches");
-    this.striking = true;
-    game.hands.animate("strike");
     this.play("match");
-    await new Promise((done) => setTimeout(done, 900));
-    this.striking = false;
     this.lamp.light();
     this.play("wick");
     game.hints.performed("hint.lightLamp");
@@ -325,14 +328,52 @@ export class StudioQuests {
     roughness: number,
     metallic = 0,
     texture?: DynamicTexture,
+    bump?: DynamicTexture,
   ): PBRMaterial {
     const mat = new PBRMaterial(name, this.scene);
     mat.albedoColor = colour;
     if (texture) mat.albedoTexture = texture;
+    if (bump) {
+      mat.bumpTexture = bump;
+      mat.bumpTexture.level = 0.55;
+    }
     mat.roughness = roughness;
     mat.metallic = metallic;
+    mat.enableSpecularAntiAliasing = true;
     mat.maxSimultaneousLights = 8;
     return mat;
+  }
+
+  /** Soft feathered contact shadow under a quest prop so it sits grounded in the room. */
+  private addContactShadow(parent: TransformNode, w: number, d: number, alpha = 0.72): void {
+    const tex = this.paint(`T_quest_shadow_${parent.name}`, 128, 128, (c) => {
+      c.clearRect(0, 0, 128, 128);
+      const g = c.createRadialGradient(64, 64, 14, 64, 64, 60);
+      g.addColorStop(0, "rgba(0,0,0,0.92)");
+      g.addColorStop(0.55, "rgba(0,0,0,0.45)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      c.fillStyle = g;
+      c.fillRect(0, 0, 128, 128);
+    });
+    tex.hasAlpha = true;
+    const mat = new PBRMaterial(`M_quest_shadow_${parent.name}`, this.scene);
+    mat.albedoColor = Color3.Black();
+    mat.emissiveColor = Color3.Black();
+    mat.unlit = true;
+    mat.disableLighting = true;
+    mat.opacityTexture = tex;
+    mat.alpha = alpha;
+    mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    mat.backFaceCulling = false;
+    mat.disableDepthWrite = true;
+    mat.zOffset = -2;
+    const plane = CreatePlane(`${parent.name}_shadow`, { width: w, height: d }, this.scene);
+    plane.parent = parent;
+    plane.rotation.x = Math.PI / 2;
+    plane.position.y = 0.0014;
+    plane.material = mat;
+    plane.isPickable = false;
+    plane.receiveShadows = false;
   }
 
   private root(id: string, at: Vector3, yaw = 0): TransformNode {
@@ -375,74 +416,165 @@ export class StudioQuests {
     const node = this.root(QUEST_IDS.kerosene, runtime(0.24, 10.58, 0), 0.25);
     const rand = seededRandom(1932_41);
     const tex = this.paint("T_quest_kerosene", 512, 512, (c) => {
-      c.fillStyle = "#6f7468";
+      // Aged galvanised tinplate base with vertical oil streaks & oxidation
+      const grad = c.createLinearGradient(0, 0, 0, 512);
+      grad.addColorStop(0, "#7f8479");
+      grad.addColorStop(0.5, "#676c62");
+      grad.addColorStop(0.88, "#525148");
+      grad.addColorStop(1, "#443627");
+      c.fillStyle = grad;
       c.fillRect(0, 0, 512, 512);
-      // A painted band round the middle, stencilled.
-      c.fillStyle = "#8c2b1c";
-      c.fillRect(0, 170, 512, 150);
-      c.fillStyle = "#e3d7b5";
-      c.font = "bold 64px Georgia, serif";
+
+      // Subtle pressed X-ribbed reinforcing creases on the tin walls
+      c.strokeStyle = "rgba(225,228,218,0.18)";
+      c.lineWidth = 6;
+      c.strokeRect(26, 26, 460, 460);
+      c.strokeStyle = "rgba(20,22,18,0.24)";
+      c.lineWidth = 3;
+      c.strokeRect(32, 32, 448, 448);
+
+      // Stencilled colonial crimson band with gold border & weathered Phnom Penh lettering
+      c.fillStyle = "#7e2518";
+      c.fillRect(0, 158, 512, 174);
+      c.fillStyle = "#c9a452";
+      c.fillRect(0, 156, 512, 5);
+      c.fillRect(0, 329, 512, 5);
+      c.strokeStyle = "rgba(227,215,181,0.45)";
+      c.lineWidth = 2;
+      c.strokeRect(18, 170, 476, 150);
+
+      c.fillStyle = "#e4d6b2";
       c.textAlign = "center";
-      c.fillText("PÉTROLE", 256, 268);
-      c.font = "28px Georgia, serif";
-      c.fillText("18 LITRES", 256, 304);
-      // Wear: bright tin at the edges, rust where it stood in the wet.
-      for (let k = 0; k < 900; k++) {
+      c.font = "bold 56px Georgia, serif";
+      c.fillText("PÉTROLE", 256, 238);
+      c.font = "bold 22px Georgia, serif";
+      c.fillText("LAMPANT · QUALITÉ SUPÉRIEURE", 256, 272);
+      c.font = "26px Georgia, serif";
+      c.fillText("18 LITRES", 256, 306);
+
+      // Dark paraffin spill streaks running down from the top spout corner
+      for (let s = 0; s < 14; s++) {
+        const sx = 300 + rand() * 140;
+        const sh = 90 + rand() * 240;
+        const sg = c.createLinearGradient(sx, 0, sx, sh);
+        sg.addColorStop(0, "rgba(26,20,12,0.52)");
+        sg.addColorStop(1, "rgba(26,20,12,0)");
+        c.fillStyle = sg;
+        c.fillRect(sx, 0, 4 + rand() * 11, sh);
+      }
+
+      // Wear: bright exposed tin scratches & wet-floor rust mottling near the base seam
+      for (let k = 0; k < 1400; k++) {
         const x = rand() * 512;
-        const y = rand() < 0.6 ? 440 + rand() * 72 : rand() * 512;
-        const r = 1 + rand() * (y > 440 ? 9 : 4);
+        const y = rand() < 0.62 ? 415 + rand() * 97 : rand() * 512;
+        const r = 1 + rand() * (y > 415 ? 10 : 3.8);
         c.fillStyle =
-          rand() < 0.65
-            ? `rgba(${110 + rand() * 40},${55 + rand() * 25},${25},${0.25 + rand() * 0.5})`
-            : `rgba(190,192,186,${0.2 + rand() * 0.35})`;
+          rand() < 0.68
+            ? `rgba(${98 + rand() * 44},${46 + rand() * 24},${20},${0.22 + rand() * 0.48})`
+            : `rgba(205,208,200,${0.18 + rand() * 0.36})`;
         c.beginPath();
         c.arc(x, y, r, 0, Math.PI * 2);
         c.fill();
       }
-      for (const edge of [0, 506]) {
-        c.fillStyle = "rgba(190,192,186,0.55)";
-        c.fillRect(edge, 0, 6, 512);
+      // Bright crimped edge highlights
+      for (const edge of [0, 505]) {
+        c.fillStyle = "rgba(208,210,202,0.55)";
+        c.fillRect(edge, 0, 7, 512);
       }
     });
-    const tin = this.material("M_quest_kerosene_tin", Color3.White(), 0.58, 0.22, tex);
-    const brass = this.material("M_quest_brass", new Color3(0.62, 0.47, 0.22), 0.38, 1);
-    const wire = this.material("M_quest_wire", new Color3(0.28, 0.27, 0.25), 0.55, 1);
-    const body = this.part(
+    const tinBump = this.paint("T_quest_kerosene_bump", 256, 256, (c) => {
+      const r = seededRandom(1932_44);
+      c.fillStyle = "rgb(128,128,255)";
+      c.fillRect(0, 0, 256, 256);
+      // Pressed embossed border & diagonal X-stiffening ribs
+      c.strokeStyle = "rgb(172,148,242)";
+      c.lineWidth = 4;
+      c.strokeRect(14, 14, 228, 228);
+      c.beginPath();
+      c.moveTo(22, 22);
+      c.lineTo(234, 234);
+      c.moveTo(234, 22);
+      c.lineTo(22, 234);
+      c.stroke();
+      for (let i = 0; i < 1600; i++) {
+        const dx = Math.round(128 + (r() - 0.5) * 34);
+        const dy = Math.round(128 + (r() - 0.5) * 34);
+        c.fillStyle = `rgb(${dx},${dy},248)`;
+        c.fillRect(r() * 256, r() * 256, 2, 2);
+      }
+    });
+    const tin = this.material("M_quest_kerosene_tin", Color3.White(), 0.44, 0.52, tex, tinBump);
+    tin.clearCoat.isEnabled = true;
+    tin.clearCoat.intensity = 0.22;
+    tin.clearCoat.roughness = 0.36;
+    const rawTin = this.material("M_quest_raw_tin", new Color3(0.58, 0.59, 0.56), 0.38, 0.78);
+    const brass = this.material("M_quest_brass", new Color3(0.7, 0.54, 0.24), 0.32, 0.85);
+    const wire = this.material("M_quest_wire", new Color3(0.28, 0.27, 0.25), 0.48, 0.86);
+    const woodGrip = this.material("M_quest_grip", new Color3(0.24, 0.14, 0.08), 0.64);
+    this.part(
       CreateBox("kerosene_body", { width: 0.235, depth: 0.235, height: 0.34 }, this.scene),
       node,
       tin,
       new Vector3(0, 0.17, 0),
     );
-    void body;
-    // The crimped rims, top and bottom.
-    for (const y of [0.004, 0.338])
+    // Double-rolled soldered rims top & bottom + recessed top deck bevel
+    for (const y of [0.005, 0.338])
       this.part(
-        CreateBox(`kerosene_rim_${y}`, { width: 0.243, depth: 0.243, height: 0.008 }, this.scene),
+        CreateBox(`kerosene_rim_${y}`, { width: 0.244, depth: 0.244, height: 0.01 }, this.scene),
         node,
-        tin,
+        rawTin,
         new Vector3(0, y, 0),
       );
-    const spout = this.part(
+    // Threaded pouring neck, cork washer collar, and knurled brass screw cap
+    this.part(
       CreateCylinder(
-        "kerosene_spout",
-        { diameter: 0.034, height: 0.022, tessellation: 18 },
+        "kerosene_spout_collar",
+        { diameter: 0.044, height: 0.006, tessellation: 20 },
         this.scene,
       ),
       node,
-      tin,
-      new Vector3(0.065, 0.351, 0.065),
+      rawTin,
+      new Vector3(0.065, 0.344, 0.065),
     );
-    void spout;
+    this.part(
+      CreateCylinder(
+        "kerosene_spout",
+        { diameter: 0.032, height: 0.022, tessellation: 20 },
+        this.scene,
+      ),
+      node,
+      rawTin,
+      new Vector3(0.065, 0.354, 0.065),
+    );
     this.part(
       CreateCylinder(
         "kerosene_cap",
-        { diameter: 0.04, height: 0.016, tessellation: 18 },
+        { diameter: 0.039, height: 0.016, tessellation: 20 },
         this.scene,
       ),
       node,
       brass,
-      new Vector3(0.065, 0.369, 0.065),
+      new Vector3(0.065, 0.371, 0.065),
     );
+    // Small vent-hole solder dimple opposite the pouring spout
+    this.part(
+      CreateCylinder(
+        "kerosene_vent",
+        { diameter: 0.014, height: 0.006, tessellation: 12 },
+        this.scene,
+      ),
+      node,
+      brass,
+      new Vector3(-0.072, 0.344, -0.068),
+    );
+    // Riveted tin mounting lugs holding the wire bail handle
+    for (const sx of [-0.1, 0.1])
+      this.part(
+        CreateBox(`kerosene_lug_${sx}`, { width: 0.018, height: 0.014, depth: 0.016 }, this.scene),
+        node,
+        rawTin,
+        new Vector3(sx, 0.346, -0.02),
+      );
     const bail = CreateTube(
       "kerosene_bail",
       {
@@ -450,8 +582,8 @@ export class StudioQuests {
           const a = Math.PI * (k / 16);
           return new Vector3(Math.cos(a) * 0.1, 0.345 + Math.sin(a) * 0.075, -0.02);
         }),
-        radius: 0.0025,
-        tessellation: 6,
+        radius: 0.0026,
+        tessellation: 8,
       },
       this.scene,
     );
@@ -459,13 +591,14 @@ export class StudioQuests {
     this.part(
       CreateCylinder(
         "kerosene_grip",
-        { diameter: 0.016, height: 0.07, tessellation: 10 },
+        { diameter: 0.017, height: 0.074, tessellation: 14 },
         this.scene,
       ),
       node,
-      this.material("M_quest_grip", new Color3(0.2, 0.13, 0.07), 0.7),
+      woodGrip,
       new Vector3(0, 0.42, -0.02),
     ).rotation.z = Math.PI / 2;
+    this.addContactShadow(node, 0.34, 0.34, 0.78);
   }
 
   /**
@@ -475,52 +608,113 @@ export class StudioQuests {
    */
   private buildSavingsTin(): void {
     const node = this.root(QUEST_IDS.fare, runtime(0.63, 11.3, 2.142), 0.3);
-    const tex = this.paint("T_quest_biscuit_lid", 256, 256, (c) => {
-      c.fillStyle = "#1d2f52";
-      c.fillRect(0, 0, 256, 256);
-      c.strokeStyle = "#b8963f";
-      c.lineWidth = 10;
-      c.strokeRect(16, 16, 224, 224);
-      c.lineWidth = 3;
-      c.strokeRect(34, 34, 188, 188);
-      c.fillStyle = "#b8963f";
+    const rand = seededRandom(1932_42);
+    const lidTex = this.paint("T_quest_biscuit_lid", 512, 512, (c) => {
+      // Deep royal indigo lithographed tinplate with Art Deco gold border & filigree
+      const bg = c.createRadialGradient(256, 256, 40, 256, 256, 360);
+      bg.addColorStop(0, "#233b66");
+      bg.addColorStop(1, "#14223d");
+      c.fillStyle = bg;
+      c.fillRect(0, 0, 512, 512);
+      c.strokeStyle = "#caa248";
+      c.lineWidth = 14;
+      c.strokeRect(24, 24, 464, 464);
+      c.lineWidth = 4;
+      c.strokeRect(48, 48, 416, 416);
+      // Corner rosettes
+      for (const [cx, cy] of [
+        [68, 68],
+        [444, 68],
+        [68, 444],
+        [444, 444],
+      ]) {
+        c.fillStyle = "#caa248";
+        c.beginPath();
+        c.arc(cx, cy, 12, 0, Math.PI * 2);
+        c.fill();
+      }
+      // Central gilded oval medallion
+      c.fillStyle = "#c8a046";
       c.beginPath();
-      c.ellipse(128, 128, 54, 40, 0, 0, Math.PI * 2);
+      c.ellipse(256, 256, 134, 92, 0, 0, Math.PI * 2);
       c.fill();
-      c.fillStyle = "#1d2f52";
-      c.font = "bold 22px Georgia, serif";
+      c.strokeStyle = "#5c4215";
+      c.lineWidth = 4;
+      c.beginPath();
+      c.ellipse(256, 256, 122, 80, 0, 0, Math.PI * 2);
+      c.stroke();
+      c.fillStyle = "#162645";
       c.textAlign = "center";
-      c.fillText("BISCUITS", 128, 136);
-      const rand = seededRandom(1932_42);
-      for (let k = 0; k < 160; k++) {
-        c.fillStyle = `rgba(180,180,170,${0.3 + rand() * 0.4})`;
-        c.fillRect(rand() * 256, rand() * 256, 1 + rand() * 3, 1 + rand() * 2);
+      c.font = "bold 44px Georgia, serif";
+      c.fillText("BISCUITS", 256, 252);
+      c.font = "italic 24px Georgia, serif";
+      c.fillText("Phnom Penh · 1932", 256, 290);
+      // Fine lid scratches & exposed silver tin edges
+      for (let k = 0; k < 520; k++) {
+        c.fillStyle =
+          k % 3 === 0
+            ? `rgba(202,204,196,${0.2 + rand() * 0.35})`
+            : `rgba(85,62,32,${0.18 + rand() * 0.28})`;
+        c.fillRect(rand() * 512, rand() * 512, 1 + rand() * 8, 1 + rand() * 2);
       }
     });
-    const lid = this.material("M_quest_biscuit_lid", Color3.White(), 0.42, 0.4, tex);
-    const side = this.material("M_quest_biscuit_side", new Color3(0.13, 0.19, 0.32), 0.45, 0.45);
+    const sideTex = this.paint("T_quest_biscuit_side", 256, 128, (c) => {
+      c.fillStyle = "#182847";
+      c.fillRect(0, 0, 256, 128);
+      c.fillStyle = "#c39d45";
+      c.fillRect(0, 14, 256, 6);
+      c.fillRect(0, 108, 256, 6);
+      c.strokeStyle = "rgba(202,162,72,0.55)";
+      c.lineWidth = 2;
+      c.strokeRect(10, 28, 236, 72);
+      for (let k = 0; k < 220; k++) {
+        c.fillStyle = `rgba(190,192,184,${0.14 + rand() * 0.25})`;
+        c.fillRect(rand() * 256, rand() * 128, 1 + rand() * 5, 1);
+      }
+    });
+    const lid = this.material("M_quest_biscuit_lid", Color3.White(), 0.34, 0.58, lidTex);
+    lid.clearCoat.isEnabled = true;
+    lid.clearCoat.intensity = 0.38;
+    lid.clearCoat.roughness = 0.24;
+    const side = this.material("M_quest_biscuit_side", Color3.White(), 0.38, 0.56, sideTex);
+    side.clearCoat.isEnabled = true;
+    side.clearCoat.intensity = 0.26;
+    const claspMat = this.material(
+      "M_quest_biscuit_clasp",
+      new Color3(0.72, 0.58, 0.28),
+      0.34,
+      0.84,
+    );
     this.part(
       CreateBox("biscuit_body", { width: 0.21, depth: 0.15, height: 0.06 }, this.scene),
       node,
       side,
       new Vector3(0, 0.03, 0),
     );
-    const top = this.part(
-      CreateBox("biscuit_lid", { width: 0.214, depth: 0.154, height: 0.012 }, this.scene),
+    this.part(
+      CreateBox("biscuit_lid", { width: 0.216, depth: 0.156, height: 0.014 }, this.scene),
       node,
       lid,
       new Vector3(0, 0.064, 0),
     );
-    void top;
+    // Brass front latch tab & subtle base bead
+    this.part(
+      CreateBox("biscuit_clasp", { width: 0.026, height: 0.018, depth: 0.005 }, this.scene),
+      node,
+      claspMat,
+      new Vector3(0, 0.056, 0.078),
+    );
     // Dust on the lid where no one looks: a soft grey film.
     const dust = this.material("M_quest_dust", new Color3(0.55, 0.52, 0.47), 1);
-    dust.alpha = 0.32;
+    dust.alpha = 0.26;
+    dust.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
     this.part(
       CreateBox("biscuit_dust", { width: 0.2, depth: 0.14, height: 0.001 }, this.scene),
       node,
       dust,
-      new Vector3(0, 0.0705, 0),
+      new Vector3(0, 0.0715, 0),
     );
+    this.addContactShadow(node, 0.27, 0.21, 0.65);
     // A larger, unseen reach target, so it can be taken from the floor.
     const reach = CreateBox("biscuit_reach", { width: 0.4, depth: 0.32, height: 0.3 }, this.scene);
     reach.parent = node;
@@ -533,22 +727,38 @@ export class StudioQuests {
   private buildLooseLetters(): void {
     const rand = seededRandom(1932_43);
     const tex = this.paint("T_quest_letter", 512, 640, (c) => {
-      c.fillStyle = "#e6dcc4";
+      c.fillStyle = "#e2d6bc";
       c.fillRect(0, 0, 512, 640);
+      // Warm tea-aged paper edge vignette & fine rag fibers
+      const vig = c.createRadialGradient(256, 320, 120, 256, 320, 390);
+      vig.addColorStop(0, "rgba(246,238,218,0.22)");
+      vig.addColorStop(1, "rgba(130,104,72,0.34)");
+      c.fillStyle = vig;
+      c.fillRect(0, 0, 512, 640);
+      for (let i = 0; i < 900; i++) {
+        c.fillStyle = `rgba(92,70,44,${(0.03 + rand() * 0.07).toFixed(3)})`;
+        c.fillRect(rand() * 512, rand() * 640, 1 + rand() * 4, 1);
+      }
+      // Subtle French-Indochina red/blue airmail corner dashes
+      for (let x = 22; x < 490; x += 28) {
+        c.fillStyle = x % 56 === 22 ? "rgba(150,48,40,0.42)" : "rgba(42,68,128,0.4)";
+        c.fillRect(x, 12, 16, 5);
+        c.fillRect(x, 623, 16, 5);
+      }
       // Faint ruled lines, and a hand in brown-black ink running along them.
-      c.strokeStyle = "rgba(120,140,170,0.25)";
+      c.strokeStyle = "rgba(110,132,162,0.28)";
       c.lineWidth = 1;
-      for (let y = 70; y < 620; y += 26) {
+      for (let y = 70; y < 610; y += 26) {
         c.beginPath();
         c.moveTo(30, y);
         c.lineTo(482, y);
         c.stroke();
       }
-      c.strokeStyle = "rgba(48,34,24,0.85)";
-      c.lineWidth = 1.6;
-      for (let y = 66; y < 600; y += 26) {
+      c.strokeStyle = "rgba(42,30,20,0.88)";
+      c.lineWidth = 1.7;
+      for (let y = 66; y < 596; y += 26) {
         let x = 40 + rand() * 10;
-        const end = 470 - rand() * (y > 560 ? 300 : 40);
+        const end = 470 - rand() * (y > 550 ? 300 : 40);
         c.beginPath();
         c.moveTo(x, y);
         while (x < end) {
@@ -570,12 +780,20 @@ export class StudioQuests {
         }
         c.stroke();
       }
-      // The fold creases.
-      c.fillStyle = "rgba(0,0,0,0.06)";
+      // Faint damp raindrop smudge & fold creases
+      const stain = c.createRadialGradient(388, 492, 6, 388, 492, 46);
+      stain.addColorStop(0, "rgba(74,56,42,0.16)");
+      stain.addColorStop(1, "rgba(74,56,42,0)");
+      c.fillStyle = stain;
+      c.fillRect(340, 444, 96, 96);
+      c.fillStyle = "rgba(0,0,0,0.08)";
       c.fillRect(0, 212, 512, 3);
       c.fillRect(0, 426, 512, 3);
+      c.fillStyle = "rgba(255,250,236,0.16)";
+      c.fillRect(0, 215, 512, 2);
+      c.fillRect(0, 429, 512, 2);
     });
-    const paper = this.material("M_quest_letter", Color3.White(), 0.9, 0, tex);
+    const paper = this.material("M_quest_letter", Color3.White(), 0.92, 0, tex);
     paper.backFaceCulling = false;
     LOOSE_LETTERS.forEach(([x, y, turn], k) => {
       const id = QUEST_IDS.letters[k];
@@ -605,6 +823,7 @@ export class StudioQuests {
       Object.assign(data, { positions, indices, uvs, normals });
       data.applyToMesh(mesh);
       this.part(mesh, node, paper, Vector3.Zero());
+      this.addContactShadow(node, 0.21, 0.25, 0.42);
       const reach = CreateBox(
         `quest_letter_reach_${k}`,
         { width: 0.3, depth: 0.32, height: 0.12 },
