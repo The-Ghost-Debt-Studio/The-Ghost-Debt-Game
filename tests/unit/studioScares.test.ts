@@ -3,6 +3,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import {
   ALTAR,
   BED,
+  BED_FIGURE,
   BROWNOUT,
   DRYING,
   FOOTPRINTS,
@@ -10,6 +11,7 @@ import {
   OMEN,
   MAINS_RETURN,
   PICTURE,
+  SIGHTING,
   SILHOUETTE,
   STREET,
   STUDIO_DOORS,
@@ -18,6 +20,7 @@ import {
   altarDue,
   angleTo,
   bedBreathDue,
+  bedFigureDue,
   brownoutAt,
   decodePoses,
   encodePoses,
@@ -167,6 +170,21 @@ describe("beat 4: the bed, the altar and the brownout", () => {
     expect(bedBreathDue(eyeAt(1, 10), 99, true, false)).toBe(false);
   });
 
+  it("shows the bed in the lightning only to Sora in the back room, facing it, in the dark", () => {
+    // From the back room's doorway, looking north-east at the bed.
+    const eye = eyeAt(1.4, 10.2);
+    const atBed = looking(3.85 - 1.4, 12.95 - 10.2);
+    expect(bedFigureDue(BED_FIGURE.after + 0.1, eye, atBed)).toBe(true);
+    expect(bedFigureDue(BED_FIGURE.after - 0.1, eye, atBed)).toBe(false);
+    // Facing away, at the wardrobe.
+    expect(bedFigureDue(99, eye, looking(-1, 0))).toBe(false);
+    // Right at the bed's side: too near to be shown her.
+    expect(bedFigureDue(99, eyeAt(3.2, 12.9), looking(1, 0))).toBe(false);
+    // Out in the walkway, or in the bathroom.
+    expect(bedFigureDue(99, eyeAt(1.4, 8.0), looking(1, 1))).toBe(false);
+    expect(bedFigureDue(99, eyeAt(1.0, 15.6), looking(1, -1))).toBe(false);
+  });
+
   it("starts the omen with the satchel held, the altar in view, or in the end unseen", () => {
     expect(altarDue(ALTAR.settle - 0.1, true, 0)).toBe(false);
     expect(altarDue(ALTAR.settle + 0.1, true, 20)).toBe(true);
@@ -180,8 +198,8 @@ describe("beat 4: the bed, the altar and the brownout", () => {
     expect(OMEN.done).toBeGreaterThan(OMEN.brownout + BROWNOUT.length);
     expect(brownoutAt(0)).toBe(1);
     expect(brownoutAt(BROWNOUT.length)).toBe(0);
-    expect(brownoutAt(2)).toBeLessThan(0.6);
-    expect(brownoutAt(2)).toBeGreaterThan(0.2);
+    expect(brownoutAt(1.05)).toBeLessThan(0.6);
+    expect(brownoutAt(1.05)).toBeGreaterThan(0.2);
     for (let t = 0; t < BROWNOUT.length; t += 0.01) {
       expect(brownoutAt(t)).toBeGreaterThanOrEqual(0);
       expect(brownoutAt(t)).toBeLessThanOrEqual(1);
@@ -199,7 +217,7 @@ describe("beat 4: the bed, the altar and the brownout", () => {
 
 describe("beat 5: after the call", () => {
   it("shows the woman in the doorway only to Sora looking down the walkway at it", () => {
-    expect(sightingDue(1, eyeAt(0.6, 4), NORTH)).toBe(false);
+    expect(sightingDue(SIGHTING.after - 0.1, eyeAt(0.6, 4), NORTH)).toBe(false);
     expect(sightingDue(9, eyeAt(0.6, 4), NORTH)).toBe(true);
     expect(sightingDue(9, eyeAt(0.6, 4), Vector3.Down())).toBe(false);
     expect(sightingDue(9, eyeAt(0.6, 4), SOUTH)).toBe(false);

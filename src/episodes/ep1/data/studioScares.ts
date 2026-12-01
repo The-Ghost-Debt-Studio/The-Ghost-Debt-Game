@@ -43,9 +43,12 @@ export type StudioScareId =
   | "bathTank"
   | "footprints"
   | "bedBreath"
+  | "bedFigure"
   | "altar"
   | "sighting"
-  | "upstairs";
+  | "upstairs"
+  | "gate"
+  | "callSketch";
 
 export type StudioDoorId =
   "haunt_partition_door" | "haunt_bedroom_door" | "haunt_bath_door" | "haunt_balcony_door";
@@ -153,8 +156,8 @@ export function studioSpaceAt(eye: Vector3): StudioSpaceName {
  * dog whines and is quiet at `dogs`.
  */
 export const STREET = {
-  calm: 8,
-  latest: 28,
+  calm: 0,
+  latest: 40,
   chantFade: 3.5,
   gecko: 0.8,
   dogs: 6.6,
@@ -177,12 +180,12 @@ export function silenceDue(time: number, packed: number, sawBackRoom: boolean): 
  * off the nail. If she stays to watch, it slips and then falls in front of her.
  */
 export const PICTURE = {
-  after: 1.6,
+  after: 0,
   tilt: 9,
-  fall: 4.5,
+  fall: 0.8,
   heardFrom: 6.2,
-  visibleSlip: 4,
-  nearFall: 8,
+  visibleSlip: 2.5,
+  nearFall: 5,
 };
 
 export function pictureTiltDue(
@@ -235,7 +238,7 @@ export function sketchUnseen(eye: Vector3, forward: Vector3, sheet: Vector3): bo
  * watched her for `stay` s. Until seen, she waits behind the glass.
  */
 export const SILHOUETTE = {
-  after: 1.2,
+  after: 0,
   away: 70,
   near: 1.6,
   far: 4.8,
@@ -338,7 +341,7 @@ export const UNDER_BED = { x: 3.85, y: 12.9, z: 0.18 };
  * silence (`after` s in) or once the footprints are down, and stops dead, mid-breath,
  * when she comes within `noticed` m, or takes the satchel.
  */
-export const BED = { hear: 2.65, noticed: 1.15, after: 4.5 };
+export const BED = { hear: 2.65, noticed: 1.15, after: 0 };
 
 export function bedBreathDue(
   eye: Vector3,
@@ -353,11 +356,30 @@ export function bedBreathDue(
 }
 
 /**
+ * The bed in the lightning (beat 4, after the omen, the house dark). Sora in the back
+ * room, `near`..`far` m from the bed and facing it (within `facing` degrees), at least
+ * `after` s after the brownout began: one flash shows the bed as it was; in the dark the
+ * frame creaks as if someone lay down; the next flash shows no one, but the sheet pressed
+ * in the shape of a body, and damp.
+ */
+export const BED_FIGURE = { near: 1.3, far: 5.4, facing: 48, after: 0.5 };
+/** The mattress (Blender): x 3.42..4.28, y 12.02..13.88, its top 0.56 m up; the pillow 0.66. */
+export const MATTRESS = { x0: 3.42, x1: 4.28, y0: 12.02, y1: 13.88, top: 0.56, pillow: 0.66 };
+
+export function bedFigureDue(sinceBrownout: number, eye: Vector3, forward: Vector3): boolean {
+  if (sinceBrownout < BED_FIGURE.after || !inBackRoom(eye) || inBathroom(eye)) return false;
+  const bed = runtime((MATTRESS.x0 + MATTRESS.x1) / 2, 12.95, MATTRESS.top);
+  const d = along(eye, bed);
+  if (d < BED_FIGURE.near || d > BED_FIGURE.far) return false;
+  return angleTo(eye, forward, bed) <= BED_FIGURE.facing;
+}
+
+/**
  * The altar's omen and the brownout. Once Sora has held the satchel `settle` s: in the
  * back room, as soon as the altar is in her view (within `inView` degrees), or after
  * `patience` s; out of it, after `offstage` s, unseen, so the telephone always rings.
  */
-export const ALTAR = { settle: 0.65, inView: 55, patience: 3, offstage: 6 };
+export const ALTAR = { settle: 0.2, inView: 55, patience: 1.2, offstage: 2.5 };
 
 export function altarDue(holding: number, inside: boolean, away: number): boolean {
   if (holding < ALTAR.settle) return false;
@@ -373,12 +395,12 @@ export function altarDue(holding: number, inside: boolean, away: number): boolea
  * may ring (`done`).
  */
 export const OMEN = {
-  candles: [0.08, 0.29, 0.64],
-  incense: [0.12, 1.5] as const,
-  print: 0.98,
-  printTilt: 4,
-  brownout: 1.6,
-  done: 1.6 + 2.65,
+  candles: [0.05, 0.17, 0.32],
+  incense: [0.06, 0.8] as const,
+  print: 0.5,
+  printTilt: 9,
+  brownout: 0.75,
+  done: 0.75 + 1.65,
 };
 
 /**
@@ -390,15 +412,15 @@ export const BROWNOUT = {
   /** [s, level] corners; a flutter rides on the slopes between them. */
   curve: [
     [0, 1],
-    [0.22, 0.4],
-    [0.46, 0.56],
-    [1.62, 0.39],
-    [2.05, 0.32],
-    [2.23, 0.11],
-    [2.4, 0],
+    [0.12, 0.4],
+    [0.25, 0.56],
+    [0.85, 0.39],
+    [1.08, 0.32],
+    [1.18, 0.11],
+    [1.3, 0],
   ] as const satisfies readonly (readonly [number, number])[],
   /** Seconds until it is over. */
-  length: 2.4,
+  length: 1.3,
 };
 
 export function brownoutAt(t: number): number {
@@ -450,7 +472,7 @@ export const DOORWAY = { x: 0.6, y: 9.5 };
  * (Blender y `from`..`to`), at least `distance` m off, looking down the walkway to the
  * back room's doorway (within `facing` degrees).
  */
-export const SIGHTING = { after: 1.25, from: 2.0, to: 8.4, distance: 2.6, facing: 32 };
+export const SIGHTING = { after: 0.4, from: 2.0, to: 8.4, distance: 2.6, facing: 32 };
 
 export function sightingDue(sinceCall: number, eye: Vector3, forward: Vector3): boolean {
   if (sinceCall < SIGHTING.after || inBackRoom(eye)) return false;
@@ -467,7 +489,7 @@ export function sightingDue(sinceCall: number, eye: Vector3, forward: Vector3): 
  * nothing; standing still `stillCreak` s, a board creaks right over her. From the
  * sighting (or `fallback` s after the call), until she is within `gate` m of the stairs.
  */
-export const UPSTAIRS = { delay: 0.23, behind: 1.3, stillCreak: 2.7, fallback: 7, gate: 2.3 };
+export const UPSTAIRS = { delay: 0.23, behind: 1.3, stillCreak: 2.7, fallback: 4, gate: 2.3 };
 
 /** Where the step above lands: over the floor `behind` m back along her heading. */
 export function stepAbove(feet: Vector3, forward: Vector3): Vector3 {

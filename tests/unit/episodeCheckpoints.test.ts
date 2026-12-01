@@ -49,6 +49,7 @@ it("retries the departure checkpoint before navigating into the taxi journey", a
     },
     play: vi.fn(),
     wait: vi.fn(),
+    swingGate: vi.fn(),
     loops: [],
     score: new DreadScore(null),
     playTime: 15,

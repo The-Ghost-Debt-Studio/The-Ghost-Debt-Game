@@ -9,6 +9,7 @@ import { meshesOf } from "@/systems/interaction/Interaction";
 import type { BusName, SpatialOptions } from "@/audio/AudioSystem";
 import { seededRandom } from "@/audio/synth";
 import * as sounds from "../audio/prologueSounds";
+import { telephoneLine } from "../audio/telephoneLine";
 import { DreadScore } from "@/audio/DreadScore";
 import { PhoneBell } from "../audio/PhoneBell";
 import { studioRoom } from "@/audio/sounds/dreadSounds";
@@ -21,7 +22,15 @@ import { t, type StringKey } from "@/data/strings";
 import { Objectives, type Objective } from "@/ui/html/StoryUi";
 import { StudioDetails } from "./StudioDetails";
 import { StudioScares } from "./StudioScares";
-import { STUDIO_DOORS, studioSpaceAt, type StudioDoorId } from "../data/studioScares";
+import { StudioQuests } from "./StudioQuests";
+import {
+  STUDIO_DOORS,
+  angleTo,
+  runtime,
+  studioScareFlag,
+  studioSpaceAt,
+  type StudioDoorId,
+} from "../data/studioScares";
 import { shufflePosters } from "./posterShuffle";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { SaveData } from "@/systems/saves/SaveData";
@@ -32,6 +41,9 @@ import { EpisodeClockUi } from "../clock/EpisodeClock";
 const ILLUSTRATION = "interact_illustration";
 const DRAWER = "interact_drawer";
 const DOOR = "interact_door";
+/** The stair gate swung right open over the stairs, and swung open a little way (rad). */
+const GATE_OPEN = 1.15;
+const GATE_AJAR = 0.95;
 const PHONE = "interact_telephone";
 const BATH_FAUCET = "interact_bath_faucet";
 const DOOR_IDS = new Set<string>(Object.keys(STUDIO_DOORS));
@@ -81,12 +93,16 @@ export class Prologue {
   private bell = new PhoneBell(null);
   private room: StaticSound | null = null;
   private playTime = 0;
+  /** The stair gate's swing (rad, 0 shut and latched). */
+  private gateAngle = 0;
   private wasFlashing = false;
   private readonly taking = new Set<string>();
   private readonly objectives = new Objectives();
   private clock: EpisodeClockUi | null = null;
   details!: StudioDetails;
   scares!: StudioScares;
+  /** The lamp's kerosene, the fare, Yay Mey's letters and the fuse. */
+  quests!: StudioQuests;
 
   constructor(private readonly game: Game) {}
 
@@ -143,6 +159,11 @@ export class Prologue {
     // The picture off the wall, the shadow in the lightning, the altar torn down.
     this.scares = new StudioScares(game, this.lights, () => this.score);
     await this.scares.load();
+    this.quests = new StudioQuests(game);
+    await this.quests.load();
+    // After the call the supply comes back only once the fuse is mended.
+    this.quests.onFuseMended = () => this.lights.mainsBack();
+    this.quests.onProgress = () => this.showObjectives();
     // Rain runs down the glass of both balcony doors.
     for (const glass of game.scene.meshes.filter((m) => /^window_glass/.test(m.name)))
       this.rain.push(new Rain(game.scene, glass));
@@ -262,6 +283,7 @@ export class Prologue {
         : undefined,
     );
     game.bus.on("interact:focus", ({ id }) => {
+      this.quests?.onFocus(id);
       if (id === DRAWER && !this.drawerOpen) game.hints.show("hint.drawer", 8);
       if (id === "matchbox") game.hints.show("hint.takeMatches", 8);
       if (id === "interact_sketchbook") game.hints.show("hint.takeSketchbook", 6);
@@ -366,6 +388,7 @@ export class Prologue {
     this.score.update(dt);
     this.bell.update(dt);
     this.scares.update(dt, this.ringing);
+    this.quests.update(dt);
     this.clock?.update(dt);
     // Smoothly shift room reverb & street-rain occlusion between front studio, back room & tiled bathroom.
     game.audio?.setSpace(studioSpaceAt(game.camera.globalPosition), 1.6);
@@ -450,13 +473,20 @@ export class Prologue {
     } else void this.ink.spill(0.01);
     if (game.flags.has("ep1.clock.stopped")) this.lights.snuffCandle();
     this.showObjectives();
-    await this.until(() => KIT.every((item) => game.inventory.has(item)));
+    await this.until(
+      () => KIT.every((item) => game.inventory.has(item)) && this.quests.complete(true),
+    );
     game.flags.set("ep1.kit.collected", true);
     game.satchel.close();
 
     // P07: out of the door, into the night.
     this.showObjectives();
     await this.used(DOOR);
+    // Unlatched: and while she looks away it is shut and latched again behind her.
+    if (!game.flags.get(studioScareFlag("gate"), false)) {
+      await this.gateRelatches();
+      await this.used(DOOR);
+    }
     this.objectives.hide();
     await this.leave();
   }
@@ -488,12 +518,105 @@ export class Prologue {
     game.audio?.duckAmbience(1, 2.2);
     await this.wait(0.9);
     await this.say(LINES.call4);
+    await this.breathOnTheLine();
     this.node("telephone_earpiece")?.setEnabled(true);
     game.hands.holdPhone(false);
     game.gated.holdStill = false;
     game.cutscene = false;
     game.flags.set("ep1.phone.answered", true);
     this.scares?.onPhoneAnswered?.();
+  }
+
+  /**
+   * The line is dead; Sora has called into it and had no answer. She listens. A slow
+   * breath comes out of the dark behind her, in the airwell, at her own height; and a
+   * moment after it, the same breath, small and thin, in the earpiece at her ear. (The
+   * one in the room reaches her first: the line is the longer way round.) Nothing more.
+   */
+  private async breathOnTheLine(): Promise<void> {
+    const room = this.sfx.get("roomBreath");
+    const line = this.sfx.get("lineBreath");
+    if (!room || !line) return;
+    const game = this.game;
+    game.audio?.duckAmbience(0.55, 0.8);
+    await this.wait(1.5);
+    // Behind her: a pace back from the telephone, out in the walkway, at head height.
+    room.spatial.position = runtime(2.85, 7.15, 1.55);
+    room.play();
+    await this.wait(0.17);
+    line.play();
+    await this.wait(2.6);
+    game.audio?.duckAmbience(1, 1.6);
+    await this.wait(0.5);
+  }
+
+  /** The stair gate turns on its hinges to `angle` rad (0 shut) over `seconds`. */
+  private swingGate(angle: number, seconds: number, ease: "out" | "in" | "even"): Promise<void> {
+    const gate = this.node?.(DOOR);
+    if (!gate) return Promise.resolve();
+    const from = this.gateAngle;
+    let t = 0;
+    return new Promise((done) => {
+      const obs = this.game.scene.onBeforeRenderObservable.add(() => {
+        t = Math.min(1, t + this.game.deltaSeconds / seconds);
+        const k =
+          ease === "out" ? 1 - (1 - t) ** 3 : ease === "in" ? t * t * t : t * t * (3 - 2 * t);
+        this.gateAngle = from + (angle - from) * k;
+        gate.rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), -this.gateAngle);
+        if (t < 1) return;
+        obs.remove();
+        done();
+      });
+    });
+  }
+
+  /**
+   * P07, the first time: the latch lifts and the gate swings open over the stairs. Then,
+   * behind her, the telephone's bell gives one short ting, the way a bell does when the
+   * line is touched far off. While she is turned to it, the gate swings shut and latches.
+   * If she never looks away, it shuts anyway, slowly, while she watches it.
+   */
+  private async gateRelatches(): Promise<void> {
+    const game = this.game;
+    game.flags.set(studioScareFlag("gate"), true);
+    const gate = this.node?.(DOOR);
+    const at = gate?.getAbsolutePosition().clone();
+    if (!gate || !at) return;
+    this.scares?.playDoorOpen?.(at);
+    await this.swingGate(GATE_AJAR, 0.8, "out");
+    await this.wait(0.35);
+    this.tingBell();
+    let away = 0;
+    let left = 7;
+    await this.until(() => {
+      const eye = game.camera.globalPosition;
+      const forward = game.camera.getDirection(Vector3.Forward());
+      away = angleTo(eye, forward, at) > 95 ? away + game.deltaSeconds : 0;
+      left -= game.deltaSeconds;
+      return away >= 0.3 || left <= 0;
+    });
+    const unseen = left > 0;
+    // Pushed to: quick and quiet behind her, or slowly in front of her eyes.
+    if (unseen) await this.swingGate(0, 0.42, "in");
+    else await this.swingGate(0, 1.9, "even");
+    this.scares?.playDoorLatch?.(at);
+    this.score.pressure(0.3);
+  }
+
+  /** One short strike of the telephone's bell (a stray current on the line), cut off. */
+  private tingBell(): void {
+    const ring = this.sfx.get("ring");
+    if (!ring) return;
+    const volume = ring.volume;
+    ring.volume = volume * 0.55;
+    ring.play();
+    setTimeout(() => {
+      ring.setVolume(0, { duration: 0.09 });
+      setTimeout(() => {
+        ring.stop();
+        ring.volume = volume;
+      }, 110);
+    }, 150);
   }
 
   private async leave(): Promise<void> {
@@ -506,17 +629,7 @@ export class Prologue {
     if (gatePos && this.scares?.playDoorOpen) this.scares.playDoorOpen(gatePos);
     else this.play("drawer");
     // Visually swing the wooden stair gate open as Sora heads downstairs into the night.
-    if (gate) {
-      let swing = 0;
-      const obs = game.scene.onBeforeRenderObservable.add(() => {
-        swing = Math.min(1, swing + game.deltaSeconds / 0.65);
-        gate.rotationQuaternion = Quaternion.RotationAxis(
-          Vector3.Up(),
-          -(1 - (1 - swing) ** 3) * 1.15,
-        );
-        if (swing >= 1) obs.remove();
-      });
-    }
+    void this.swingGate(GATE_OPEN, 0.65, "out");
     this.score.pressure(0);
     await game.fade.to(1, 1.5);
     for (const sound of this.loops) sound.stop();
@@ -559,6 +672,7 @@ export class Prologue {
     const game = this.game;
     this.waiting.get(id)?.();
     this.waiting.delete(id);
+    if (this.quests?.onUse(id, game.flags.get("ep1.phone.answered", false))) return;
 
     const pickup = PICKUPS[id];
     if (pickup) {
@@ -599,7 +713,8 @@ export class Prologue {
       const gatePos = this.node?.(DOOR)?.getAbsolutePosition();
       const ready =
         game.flags.get("ep1.phone.answered", false) &&
-        KIT.every((item) => game.inventory.has(item));
+        KIT.every((item) => game.inventory.has(item)) &&
+        this.quests.complete(true);
       if (!ready) {
         if (gatePos) this.scares?.playDoorLatch?.(gatePos);
         game.hints.show(this.stairGateHint(), 8);
@@ -618,7 +733,8 @@ export class Prologue {
     if (this.ringing) return "hint.answerPhoneFirst";
     const missing = KIT.find((item) => !this.game.inventory.has(item));
     if (missing) return KIT_HINTS[missing];
-    if (!this.game.flags.get("ep1.phone.answered", false)) return "hint.notReadyToLeave";
+    const called = this.game.flags.get("ep1.phone.answered", false);
+    if (!called || !this.quests.complete(called)) return "hint.notReadyToLeave";
     return "hint.leaveDownstairs";
   }
 
@@ -690,6 +806,7 @@ export class Prologue {
     }
     game.inventory.add(item, count);
     if (item === "matches") game.hints.performed("hint.takeMatches");
+    if (item === "letters") this.quests.readIfAll();
     // Where things go, without opening the satchel over the room (that took E away).
     if (item === "satchel" && !caught) satchelHint();
     if (!game.flags.get("ep1.kit.collected", false)) this.showObjectives();
@@ -703,9 +820,11 @@ export class Prologue {
   private showObjectives(): void {
     const game = this.game;
     const list: Objective[] = [];
+    const called = game.flags.get("ep1.phone.answered", false);
     if (this.ringing) list.push({ text: t("objective.phone") });
     if (!KIT.every((item) => game.inventory.has(item))) list.push(...this.packingList());
-    else if (game.flags.get("ep1.phone.answered", false)) list.push({ text: t("objective.leave") });
+    list.push(...(this.quests?.objectives(called) ?? []));
+    if (!list.length && called) list.push({ text: t("objective.leave") });
     if (list.length) this.objectives.show(list);
     else this.objectives.hide();
   }
@@ -910,6 +1029,37 @@ export class Prologue {
       }
     });
     this.loops.push(made[list.findIndex(([n]) => n === "static")]);
+    // The breath after the call: in the room behind her, and down the line at her ear.
+    const breath = await loadClip("sfx_ep1_preay_breath_1");
+    if (breath) {
+      const phone = at(PHONE, desk);
+      this.sfx.set(
+        "roomBreath",
+        await audio.spatialSound("studio_room_breath", breath, "threat", phone, {
+          minDistance: 1.1,
+          maxDistance: 9,
+          volume: 0.5,
+        }),
+      );
+      const thin = telephoneLine(
+        breath.getChannelData(0),
+        breath.sampleRate,
+        seededRandom(1932_33),
+      );
+      this.sfx.set(
+        "lineBreath",
+        await audio.spatialSound(
+          "studio_line_breath",
+          audio.buffer(thin, breath.sampleRate),
+          "voice",
+          phone,
+          {
+            minDistance: 3,
+            volume: 0.32,
+          },
+        ),
+      );
+    }
     this.bell = new PhoneBell(this.sfx.get("ring") ?? null);
   }
 
