@@ -12,6 +12,8 @@ sys.path.insert(0, str(ROOT/'tools/travel'))
 from kit import library_material, plain, world_uvs
 from taxi_cabin_details import apply_cabin_details
 from taxi_roadside_details import apply_roadside_details
+from taxi_roadside_clean import clean_roadside
+from taxi_roadside_stupas import add_stupas
 OUT = ROOT/'art-export/ep1'
 OUT.mkdir(parents=True, exist_ok=True)
 ART = ROOT/'art-source/blender/ep1'
@@ -1223,6 +1225,10 @@ def roadside():
     apply_roadside_details(mats,rng,w,road_point,road_heading,PADDY_WATER,library_material,plain,world_uvs,full_gltf_group,import_glb,plant)
     for obj in far_templates:bpy.data.objects.remove(obj,do_unlink=True)
     bpy.data.scenes.remove(original)
+    # Only trees, grass, the road and its shops go out (the village's own clean forest edge),
+    # with family stupas standing well back from the road.
+    clean_roadside()
+    add_stupas()
     bpy.data.orphans_purge(do_recursive=True)
     export('ep1_taxi_roadside')
 
