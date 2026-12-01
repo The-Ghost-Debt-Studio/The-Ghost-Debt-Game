@@ -9,8 +9,9 @@ import numpy as np
 ROOT=Path(__file__).resolve().parents[2];SRC=ROOT/'art-source/library/makehuman-sora';OUT=ROOT/'public/assets/shared'
 OUT.mkdir(parents=True,exist_ok=True);EDIT=ROOT/'art-source/characters/sora';EDIT.mkdir(parents=True,exist_ok=True)
 phone_only='--phone-only' in sys.argv
-previous=(OUT/'sora_hand.mesh').read_bytes() if phone_only else None
-preserved_textures={name:(OUT/name).read_bytes() for name in ['sora_hand_skin.png','sora_hand_normal.png','sora_hand_roughness.png']} if phone_only else {}
+grips_only='--grips-only' in sys.argv
+previous=(OUT/'sora_hand.mesh').read_bytes() if (phone_only or grips_only) else None
+preserved_textures={name:(OUT/name).read_bytes() for name in ['sora_hand_skin.png','sora_hand_normal.png','sora_hand_roughness.png']} if (phone_only or grips_only) else {}
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 verts=[];uvs=[];faces=[];faceuv=[];group=''
 for line in (SRC/'base.obj').read_text().splitlines():
@@ -124,10 +125,11 @@ crop=bpy.data.images.new('Sora_photo_skin',width=x1-x0,height=y1-y0,alpha=False)
 crop.pixels.foreach_set(pixels.ravel());crop.filepath_raw=str(OUT/'sora_hand_skin.png');crop.file_format='PNG';crop.save();crop.pack()
 for loop in layer.data:loop.uv=((loop.uv.x*w-x0)/(x1-x0),(loop.uv.y*h-y0)/(y1-y0))
 # The material uses anatomical rest coordinates for folds, veins and pores.
-sys.path.insert(0,str(Path(__file__).resolve().parent))
-from sora_skin import build_skin
-joints={(digit,part):(local(head(f'finger{digit}-{part}.L')),local(tail(f'finger{digit}-{part}.L'))) for digit in range(1,6) for part in range(1,4)}
-build_skin(anatomy,crop,poses['reach'],f,joints,OUT)
+if not grips_only:
+ sys.path.insert(0,str(Path(__file__).resolve().parent))
+ from sora_skin import build_skin
+ joints={(digit,part):(local(head(f'finger{digit}-{part}.L')),local(tail(f'finger{digit}-{part}.L'))) for digit in range(1,6) for part in range(1,4)}
+ build_skin(anatomy,crop,poses['reach'],f,joints,OUT)
 # Remove the full body and rig from the presentation view, retaining editable authoring data.
 body.hide_render=True;body.hide_set(True);rig.hide_render=True;rig.hide_set(True)
 # Compact single-index mesh including UV splits; runtime mirrors for the other hand.
@@ -155,16 +157,19 @@ with (OUT/'sora_hand.mesh').open('wb') as out:
 # Restore a relaxed view, with palm facing the studio camera.
 for v,co in zip(real.vertices,poses['relaxed']):v.co=co
 real.update()
-bpy.ops.object.select_all(action='DESELECT');anatomy.select_set(True);bpy.context.view_layer.objects.active=anatomy
-bpy.ops.wm.save_as_mainfile(filepath=str(EDIT/'sora-hands.blend'))
-bpy.ops.export_scene.gltf(filepath=str(EDIT/'sora-hands.glb'),export_format='GLB',use_selection=True,export_morph=True,export_yup=False)
-if phone_only:
+if not grips_only:
+ bpy.ops.object.select_all(action='DESELECT');anatomy.select_set(True);bpy.context.view_layer.objects.active=anatomy
+ bpy.ops.wm.save_as_mainfile(filepath=str(EDIT/'sora-hands.blend'))
+ bpy.ops.export_scene.gltf(filepath=str(EDIT/'sora-hands.glb'),export_format='GLB',use_selection=True,export_morph=True,export_yup=False)
+if phone_only or grips_only:
  old_size=struct.unpack_from('<I',previous,4)[0]
  old_header=json.loads(previous[8:8+old_size])
- assert all(old_header[key]==header[key] for key in ['vertexCount','indexCount','poses']), 'Phone-only rebuild requires matching topology'
+ assert all(old_header[key]==header[key] for key in ['vertexCount','indexCount','poses']), 'Grip-only rebuild requires matching topology'
  start=8+old_size+header['indexCount']*4+header['vertexCount']*8
- at=start+header['poses'].index('phone')*header['vertexCount']*24
- patched=bytearray(previous);patched[at:at+header['vertexCount']*24]=arrays[header['poses'].index('phone')].tobytes()
+ patched=bytearray(previous)
+ for pname in (['phone'] if phone_only else ['lamp','phone']):
+  at=start+header['poses'].index(pname)*header['vertexCount']*24
+  patched[at:at+header['vertexCount']*24]=arrays[header['poses'].index(pname)].tobytes()
  (OUT/'sora_hand.mesh').write_bytes(patched)
  for name,data in preserved_textures.items():(OUT/name).write_bytes(data)
 print('HAND_ASSET',json.dumps(header),'atlas',x1-x0,y1-y0,flush=True)

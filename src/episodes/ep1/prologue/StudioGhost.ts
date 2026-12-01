@@ -77,12 +77,12 @@ export class StudioGhost {
     const mat = mesh.material;
     if (!(mat instanceof PBRMaterial)) return;
     const tuned = mat.clone(`studio_ghost_${mat.name}_env`);
-    // Weathered, damp ivory tint so the white dress fits the dim studio without glowing neon.
-    tuned.albedoColor = new Color3(0.76, 0.78, 0.75);
+    // Deeply shadowed, damp weathered ivory so she blends eerily into the dark studio and never glows.
+    tuned.albedoColor = new Color3(0.42, 0.44, 0.43);
     tuned.emissiveColor = Color3.Black();
-    tuned.metallic = 0.04;
-    tuned.roughness = 0.92;
-    tuned.environmentIntensity = 0.34;
+    tuned.metallic = 0.02;
+    tuned.roughness = 0.96;
+    tuned.environmentIntensity = 0.14;
     tuned.enableSpecularAntiAliasing = true;
     tuned.maxSimultaneousLights = 8;
     tuned.backFaceCulling = true;

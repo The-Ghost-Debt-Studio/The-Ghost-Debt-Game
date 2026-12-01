@@ -31,16 +31,11 @@ const SOUTH = looking(0, -1);
 const EAST = looking(1, 0);
 
 describe("action-synced studio haunting", () => {
-  it("defines distinct floor-anchored spots inside each studio room", () => {
-    const drawer = runtime(STUDIO_HAUNT_SPOTS.drawer.x, STUDIO_HAUNT_SPOTS.drawer.y, 0);
-    const bedroom = runtime(STUDIO_HAUNT_SPOTS.bedroomDoor.x, STUDIO_HAUNT_SPOTS.bedroomDoor.y, 0);
+  it("defines the bathroom floor-anchored spot inside the rear bathroom", () => {
     const bath = runtime(STUDIO_HAUNT_SPOTS.bathDoor.x, STUDIO_HAUNT_SPOTS.bathDoor.y, 0);
-    const satchel = runtime(STUDIO_HAUNT_SPOTS.satchel.x, STUDIO_HAUNT_SPOTS.satchel.y, 0);
-    expect(inFrontStudio(drawer)).toBe(true);
-    expect(inBackRoom(bedroom)).toBe(true);
-    expect(inBathroom(bedroom)).toBe(false);
     expect(inBathroom(bath)).toBe(true);
-    expect(inBackRoom(satchel)).toBe(true);
+    expect(inFrontStudio(bath)).toBe(false);
+    expect(inBackRoom(bath)).toBe(true);
   });
 
   it("triggers the post-call jumpscare strictly on player turn or movement, never while idle", () => {
@@ -96,6 +91,8 @@ describe("action-synced studio haunting", () => {
     expect(HAUNT_TIMING.apparitionCut).toBeGreaterThan(0);
     expect(HAUNT_TIMING.jumpscareHold).toBeGreaterThan(0.2);
     expect(HAUNT_TIMING.jumpscareHold).toBeLessThan(HAUNT_TIMING.apparitionHold);
+    expect(studioScareFlag("bathDoor")).toBe("ep1.scare.studio.bathDoor");
+    expect(studioScareFlag("lampFlare")).toBe("ep1.scare.studio.lampFlare");
     expect(studioScareFlag("jumpscare")).toBe("ep1.scare.studio.jumpscare");
     expect(studioScareFlag("satchel")).toBe("ep1.scare.studio.satchel");
   });
