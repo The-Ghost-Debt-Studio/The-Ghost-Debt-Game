@@ -22,6 +22,7 @@ import { seededRandom } from "@/audio/synth";
  */
 export class InkMarks {
   private readonly ink: PBRMaterial;
+  private readonly blot: AbstractMesh;
   private lineSurface: AbstractMesh | null = null;
   private drawing = false;
   private readonly tweens: ((dt: number) => boolean)[] = [];
@@ -39,6 +40,30 @@ export class InkMarks {
     this.ink.metallic = 0;
     this.m = 1 / Math.abs(paper.scaling.x || 1);
     makeDraftingSurface(scene, paper);
+    this.blot = this.createBlotMesh();
+  }
+
+  /** Meshes to reveal once during loading warmup so spill() never compiles shaders mid-play. */
+  warmupMeshes(): AbstractMesh[] {
+    return [this.blot];
+  }
+
+  private createBlotMesh(): AbstractMesh {
+    const m = this.m;
+    const blot = CreatePlane("ink_blot", { size: 0.24 * m }, this.scene);
+    blot.parent = this.paper;
+    blot.isPickable = false;
+    blot.rotation.x = Math.PI / 2;
+    blot.position.set(-0.03 * m, 0.0016 * m, 0.0);
+    const material = this.ink.clone("M_ink_blot");
+    material.albedoTexture = blotTexture(this.scene);
+    material.useAlphaFromAlbedoTexture = true;
+    material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+    material.alphaCutOff = 0.45;
+    blot.material = material;
+    blot.scaling.setAll(0.05);
+    blot.isVisible = false;
+    return blot;
   }
 
   update(dt: number): void {
@@ -245,22 +270,15 @@ export class InkMarks {
     return root;
   }
 
-  /** P05: the ink jar's spill runs across the drawing. */
+  /** P05: the ink jar's spill runs across the drawing (pre-warmed mesh, zero runtime compile). */
   spill(seconds: number): Promise<void> {
-    const m = this.m;
-    const blot = CreatePlane("ink_blot", { size: 0.24 * m }, this.scene);
-    blot.parent = this.paper;
-    blot.isPickable = false;
-    blot.rotation.x = Math.PI / 2;
-    blot.position.set(-0.03 * m, 0.0016 * m, 0.0);
-    const material = this.ink.clone("M_ink_blot");
-    material.albedoTexture = blotTexture(this.scene);
-    material.useAlphaFromAlbedoTexture = true;
-    material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
-    material.alphaCutOff = 0.45;
-    blot.material = material;
-    blot.scaling.setAll(0.05);
-    return this.tween(seconds, (k) => blot.scaling.setAll(0.05 + 0.95 * k));
+    this.blot.isVisible = true;
+    if (seconds <= 0.05) {
+      this.blot.scaling.setAll(1);
+      return Promise.resolve();
+    }
+    this.blot.scaling.setAll(0.05);
+    return this.tween(seconds, (k) => this.blot.scaling.setAll(0.05 + 0.95 * k));
   }
 
   private tween(seconds: number, apply: (k: number) => void, ease = true): Promise<void> {

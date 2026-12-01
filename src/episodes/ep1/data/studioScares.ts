@@ -5,18 +5,15 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
  *
  * Every haunted apparition in Sora's studio is triggered strictly by a player action
  * (never by idle wall-clock timers):
- * - `drawer`: opening the writing desk drawer or taking the sketchbook -> still ghost in the partition doorway
- * - `bedroomDoor`: opening the bedroom door -> still ghost in the back room beside the bed
- * - `bathDoor`: opening the bathroom door -> still ghost in the tiled bathroom under the sputtering Edison bulb
- * - `satchel`: picking up the satchel -> altar candles snuff out, mains brownout, still ghost in the back doorway, arms the telephone
- * - `lampFlare`: lighting the hurricane lamp or taking the savings tin -> still ghost caught ahead in the sudden flare
- * - `jumpscare`: turning or stepping away after hanging up the telephone -> sudden close-up still apparition right in front of Sora with blinding cold strobe and shock shriek
+ * - `bathDoor`: opening the rear bathroom door -> still ghost inside the bathroom with sputtering Edison bulb
+ * - `satchel`: picking up the satchel -> altar candles snuff out and mains brownout (arms the telephone; no ghost)
+ * - `lampFlare`: lighting the hurricane lamp (F) or taking the savings tin -> still ghost directly ahead in the sudden flare
+ * - `jumpscare`: turning or stepping away after hanging up the telephone -> sudden close-up still apparition right in front of Sora with cold strobe and loud horror shock
  *
  * Positions are Blender's (tools/areas/ep1_area_studio.py: x east, y north, z up);
  * `runtime` turns them into the game's (x = -x, y = z, z = -y).
  */
-export type StudioScareId =
-  "drawer" | "bedroomDoor" | "bathDoor" | "satchel" | "lampFlare" | "jumpscare";
+export type StudioScareId = "bathDoor" | "satchel" | "lampFlare" | "jumpscare";
 
 export type StudioDoorId =
   "haunt_partition_door" | "haunt_bedroom_door" | "haunt_bath_door" | "haunt_balcony_door";
@@ -112,14 +109,8 @@ export function studioSpaceAt(eye: Vector3): StudioSpaceName {
 
 /** Fixed clear floor spots (Blender x, y) for room-anchored still apparitions. */
 export const STUDIO_HAUNT_SPOTS = {
-  /** Framed inside the open front partition archway, staring into the front studio. */
-  drawer: { x: 0.78, y: 5.75 },
-  /** Clear floor beside the back-room bed, facing the bedroom doorway. */
-  bedroomDoor: { x: 2.68, y: 12.55 },
-  /** Centered inside the tiled rear bathroom before the antique mirror, facing the door. */
+  /** Inside the tiled rear bathroom facing the doorway as Sora swings it open. */
   bathDoor: { x: 1.72, y: 15.65 },
-  /** Standing motionless in the back-room doorway during the brownout flash. */
-  satchel: { x: 0.75, y: 9.55 },
 } as const;
 
 /** Flash-and-vanish window (seconds) for an already-triggered apparition (never a trigger delay). */

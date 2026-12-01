@@ -8,7 +8,12 @@ import { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { drawingFrame } from "@/player/drawingPose";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { FirstPersonHands } from "@/player/FirstPersonHands";
+import {
+  FirstPersonHands,
+  LAMP_BAIL_CROWN_LOCAL,
+  LEFT_LAMP_BASE_ROT,
+  LEFT_LAMP_GRIP_POCKET,
+} from "@/player/FirstPersonHands";
 const asset = decodeHandAsset(
   new Uint8Array(readFileSync("public/assets/shared/sora_hand.mesh")).buffer,
 );
@@ -30,7 +35,7 @@ function setup() {
   hands.attachLamp(lamp);
   return { scene, hands, lamp, camera };
 }
-it("keeps the exploration view clear and first-person meshes out of world picking", () => {
+it("keeps the exploration view clear with only the left carrying hand and keeps first-person meshes out of world picking", () => {
   const { hands, lamp } = setup();
   hands.update(0.016, false, null, 2);
   expect(hands.left.isEnabled()).toBe(true);
@@ -55,19 +60,20 @@ it("stows an unlit lamp and restores the carrying pose only while presented", ()
   let presented = false;
   hands.attachLamp(lamp, () => presented);
   hands.update(0.016, false, null, 0);
-  expect(lamp.isEnabled() || hands.left.isEnabled()).toBe(false);
+  expect(lamp.isEnabled() || hands.left.isEnabled() || hands.right.isEnabled()).toBe(false);
   presented = true;
   hands.update(0.016, false, null, 0);
   expect(lamp.isEnabled() && hands.left.isEnabled()).toBe(true);
+  expect(hands.right.isEnabled()).toBe(false);
   presented = false;
   hands.update(0.016, false, null, 0);
-  expect(lamp.isEnabled() || hands.left.isEnabled()).toBe(false);
+  expect(lamp.isEnabled() || hands.left.isEnabled() || hands.right.isEnabled()).toBe(false);
   const book = new TransformNode("book", scene);
   hands.update(0.016, false, book, 0);
   expect(hands.left.isEnabled() && hands.right.isEnabled()).toBe(true);
   expect(lamp.isEnabled()).toBe(false);
   hands.update(0.016, false, null, 0);
-  expect(lamp.isEnabled() || hands.left.isEnabled()).toBe(false);
+  expect(lamp.isEnabled() || hands.left.isEnabled() || hands.right.isEnabled()).toBe(false);
 });
 it("puts away the lamp for calls and restores it when the call ends", () => {
   const { hands, lamp } = setup();
@@ -80,6 +86,7 @@ it("puts away the lamp for calls and restores it when the call ends", () => {
   hands.holdPhone(false);
   hands.update(0.016, false, null, 0);
   expect(lamp.isEnabled()).toBe(true);
+  expect(hands.left.isEnabled()).toBe(true);
   expect(hands.right.isEnabled()).toBe(false);
   expect(hands.phoneCordPoint).toBeNull();
 });
@@ -110,17 +117,21 @@ it("supports the book and hides hands and lamp during hiding or overlays", () =>
   hands.update(0.016, true, null, 0);
   expect(hands.left.isEnabled() || hands.right.isEnabled() || lamp.isEnabled()).toBe(false);
 });
-it("keeps the lamp grip attached when the camera rotates and moves", () => {
+it("keeps the lamp bail seated in the left grip pocket when the camera rotates and moves", () => {
   const { hands, camera, lamp } = setup();
   camera.position.set(30, 2, -18);
   camera.rotation.y = 2;
   hands.update(0.016, false, null, 0);
   const expected = Vector3.TransformCoordinates(
-    new Vector3(-0.005, 0.24, -0.005),
+    LAMP_BAIL_CROWN_LOCAL,
     lamp.computeWorldMatrix(true),
   );
-  const actual = Vector3.TransformCoordinates(Vector3.Zero(), hands.left.computeWorldMatrix(true));
-  expect(Vector3.Distance(actual, expected)).toBeLessThan(0.0001);
+  // Hand local grip pocket (unscaled by 0.85 because `left.scaling` already applies 0.85).
+  const pocketInWorld = Vector3.TransformCoordinates(
+    LEFT_LAMP_GRIP_POCKET.scale(1 / 0.85),
+    hands.left.computeWorldMatrix(true),
+  );
+  expect(Vector3.Distance(pocketInWorld, expected)).toBeLessThan(0.0001);
 });
 it("blends authored anatomical poses on the GPU without rebuilding meshes", () => {
   const { hands, scene } = setup();
@@ -143,9 +154,9 @@ it("follows lamp raising without turning the hand around with the gauge", () => 
   const { hands, lamp } = setup();
   lamp.rotation.set(-0.2, Math.PI + 0.3, 0.07);
   hands.update(0.016, false, null, 0);
-  expect(hands.left.rotation.x).toBeCloseTo(-0.2);
-  expect(hands.left.rotation.y).toBeCloseTo(0.3);
-  expect(hands.left.rotation.z).toBeCloseTo(0.07);
+  expect(hands.left.rotation.x).toBeCloseTo(LEFT_LAMP_BASE_ROT.x - 0.2);
+  expect(hands.left.rotation.y).toBeCloseTo(LEFT_LAMP_BASE_ROT.y + 0.3);
+  expect(hands.left.rotation.z).toBeCloseTo(LEFT_LAMP_BASE_ROT.z + 0.07);
 });
 
 it("keeps skin surface winding aligned with its lighting normals", () => {
