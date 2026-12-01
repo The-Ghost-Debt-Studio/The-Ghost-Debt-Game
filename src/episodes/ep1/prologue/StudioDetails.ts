@@ -1,6 +1,9 @@
+import { Constants } from "@babylonjs/core/Engines/constants";
+import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { TelephoneCord } from "@/player/TelephoneCord";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
@@ -30,23 +33,43 @@ export class StudioDetails {
   private readonly staticMeshes: Mesh[] = [];
   private batching = false;
   private cord!: TelephoneCord;
+  private readonly dustMotes: {
+    mesh: Mesh;
+    base: Vector3;
+    phase: number;
+    speed: number;
+    ampX: number;
+    ampY: number;
+    ampZ: number;
+    peak: number;
+  }[] = [];
+  private dustTime = 0;
+  private stairBulbLight: PointLight | null = null;
+  private stairConsoleLight: PointLight | null = null;
+  private stairBulbMat: PBRMaterial | null = null;
+  private stairGlassMat: PBRMaterial | null = null;
 
   constructor(
     private readonly scene: Scene,
     area: Area,
   ) {
-    this.walnut = this.wood("polished_walnut", "#614334", 0.46);
-    this.drawerWood = this.wood("drawer_cedar", "#a58a64", 0.78);
+    this.walnut = this.wood("polished_walnut", "#614334", 0.42);
+    this.walnut.clearCoat.isEnabled = true;
+    this.walnut.clearCoat.intensity = 0.28;
+    this.walnut.clearCoat.roughness = 0.28;
+    this.drawerWood = this.wood("drawer_cedar", "#a58a64", 0.76);
     this.brass = this.patinatedMetal();
-    this.darkBrass = this.mat("oxidised_brass", "#554a34", 0.72, 0.58);
-    this.black = this.mat("ebonite", "#272620", 0.32, 0.12);
+    this.darkBrass = this.mat("oxidised_brass", "#554a34", 0.62, 0.68);
+    this.black = this.mat("ebonite", "#23211c", 0.26, 0.08);
     this.black.clearCoat.isEnabled = true;
-    this.black.clearCoat.intensity = 0.3;
-    this.black.clearCoat.roughness = 0.26;
-    this.paper = this.mat("unbleached_paper", "#dfcfaa", 0.98);
-    this.ceramic = this.mat("glazed_ivory", "#ccc4a8", 0.23);
+    this.black.clearCoat.intensity = 0.46;
+    this.black.clearCoat.roughness = 0.2;
+    this.paper = this.mat("unbleached_paper", "#dfcfaa", 0.96);
+    this.ceramic = this.mat("glazed_ivory", "#ccc4a8", 0.2);
     this.ceramic.clearCoat.isEnabled = true;
-    this.ceramic.clearCoat.intensity = 0.45;
+    this.ceramic.clearCoat.intensity = 0.55;
+    this.ceramic.clearCoat.roughness = 0.14;
+    this.enhanceStudioMaterials();
     this.buildPhone(this.anchor(area, "interact_telephone"));
     this.buildDrawer(this.anchor(area, "interact_drawer"));
     const matchbox = scene.getMeshByName("matchbox");
@@ -55,6 +78,8 @@ export class StudioDetails {
     this.buildMatchbox();
     this.buildLetters();
     this.buildSketchbook();
+    this.buildDownstairsView();
+    this.buildDustMotes();
     this.batching = true;
     mergeStaticMeshes(this.staticMeshes, { cellSize: 3 });
   }
@@ -70,8 +95,1324 @@ export class StudioDetails {
     mat.albedoColor = Color3.FromHexString(colour).toLinearSpace();
     mat.roughness = roughness;
     mat.metallic = metallic;
+    mat.enableSpecularAntiAliasing = true;
     mat.maxSimultaneousLights = 8;
     return mat;
+  }
+
+  /**
+   * Zero-draw-call PBR craftsmanship pass over the loaded studio interior GLB materials:
+   * restores authentic metallic sheen on antique brass/nickel/copper hardware, French-polish
+   * varnish on Indochine teak/rosewood/lacquer furniture, ceramic/tile glazes, optical glass
+   * clarity, supple oiled leather, woven cloth grazing sheen, and vintage Bakelite grain.
+   */
+  private enhanceStudioMaterials(): void {
+    const eboniteBump = this.makeMicroGrainBump("T_studio_ebonite_bump", 128, 9101, 14);
+    const leatherBump = this.makeMicroGrainBump("T_studio_leather_bump", 128, 9102, 22);
+    const braidedTex = this.makeBraidedCordTexture("T_studio_braided_cord");
+    const braidedBump = this.makeBraidedCordBump("T_studio_braided_cord_bump");
+
+    for (const mat of this.scene.materials) {
+      if (!(mat instanceof PBRMaterial)) continue;
+      mat.enableSpecularAntiAliasing = true;
+      const n = mat.name;
+
+      // 1. Hardware metals: GLB exported brass & nickel at metallic=0 (plastic-looking).
+      // Keep _LM variants semi-metallic so baked lightmap diffuse stays rich while rims gleam.
+      if (n === "M_brass_LM") {
+        mat.metallic = 0.56;
+        mat.roughness = 0.34;
+        mat.environmentIntensity = 0.85;
+      } else if (
+        n === "M_brass" ||
+        /^brass_(candleholders_0|pot_)/.test(n) ||
+        n === "Lantern_01_brass"
+      ) {
+        if (!mat.metallicTexture) mat.metallic = 0.78;
+        mat.roughness = Math.min(mat.roughness ?? 0.4, 0.36);
+        mat.environmentIntensity = 0.9;
+      } else if (n === "M_studio_nickel") {
+        mat.metallic = 0.84;
+        mat.roughness = 0.24;
+        mat.environmentIntensity = 0.95;
+      } else if (/^M_black_iron/.test(n) || /^M_studio_bath_copper/.test(n)) {
+        mat.environmentIntensity = 0.72;
+      } else if (/^M_studio_ebonite/.test(n)) {
+        // Vintage 1932 moulded Bakelite/ebonite wall telephone & fittings.
+        mat.roughness = 0.28;
+        mat.metallic = 0.06;
+        mat.clearCoat.isEnabled = true;
+        mat.clearCoat.intensity = 0.48;
+        mat.clearCoat.roughness = 0.22;
+        mat.bumpTexture = eboniteBump;
+        mat.bumpTexture.level = 0.14;
+      } else if (/^M_studio_braided_cord/.test(n)) {
+        mat.albedoTexture = braidedTex;
+        mat.albedoColor.set(1, 1, 1);
+        mat.bumpTexture = braidedBump;
+        mat.bumpTexture.level = 0.45;
+        mat.roughness = 0.86;
+      } else if (
+        // 2. French-polished rosewood, red lacquer, carved Chinese furniture & picture frames.
+        /^M_studio_rosewood/.test(n) ||
+        /^M_studio_red_lacquer/.test(n) ||
+        /^M_teak_veneer/.test(n) ||
+        /^chinese_(armchair|sofa|tea_table)/.test(n) ||
+        /^mantel_clock_01_LM$/.test(n) ||
+        /^old_bed_frame_LM$/.test(n) ||
+        /^M_studio_frame/.test(n) ||
+        n === "standing_picture_frame_01" ||
+        n === "wooden_candlestick"
+      ) {
+        const lacquer = /lacquer|rosewood|chinese_/.test(n);
+        mat.clearCoat.isEnabled = true;
+        mat.clearCoat.intensity = lacquer ? 0.38 : 0.24;
+        mat.clearCoat.roughness = lacquer ? 0.24 : 0.36;
+        mat.environmentIntensity = 0.72;
+      } else if (
+        // 3. Glazed porcelain, celadon, ceramic vases, enamelware & tiled surfaces.
+        /porcelain|celadon|glaze|enamel|bowl_blue|ceramic_vase|ceramic_pot|bath_wall_tiles|bath_tile_trim/i.test(
+          n,
+        )
+      ) {
+        const highGloss = /porcelain|celadon|glaze|enamel|bowl_blue|bath_wall_tiles/i.test(n);
+        mat.clearCoat.isEnabled = true;
+        mat.clearCoat.intensity = highGloss ? 0.62 : 0.38;
+        mat.clearCoat.roughness = highGloss ? 0.14 : 0.26;
+        mat.environmentIntensity = 0.78;
+      } else if (n === "M_studio_cement_tiles_LM" || n === "M_studio_bath_floor_LM") {
+        // Worn waxed Indochine encaustic cement floor tiles softly catch warm lamps.
+        mat.clearCoat.isEnabled = true;
+        mat.clearCoat.intensity = n === "M_studio_bath_floor_LM" ? 0.26 : 0.16;
+        mat.clearCoat.roughness = n === "M_studio_bath_floor_LM" ? 0.32 : 0.42;
+      } else if (
+        // 4. Optical glass & wet liquid surfaces (banker's shade, picture glass, ink, tea, water).
+        /(_glass|^M_window_glass|^M_studio_water|^M_studio_bath_water|^M_studio_tea|^M_ink)/.test(
+          n,
+        ) &&
+        !/frosted/i.test(n)
+      ) {
+        mat.clearCoat.isEnabled = true;
+        mat.clearCoat.intensity = 0.85;
+        mat.clearCoat.roughness = 0.06;
+        mat.environmentIntensity = 1.05;
+      } else if (
+        // 5. Supple oiled leather on Sora's satchel, diary & vintage luggage.
+        /leather|vintage_suitcase/i.test(n)
+      ) {
+        mat.clearCoat.isEnabled = true;
+        mat.clearCoat.intensity = 0.18;
+        mat.clearCoat.roughness = 0.44;
+        if (!mat.bumpTexture) {
+          mat.bumpTexture = leatherBump;
+          mat.bumpTexture.level = 0.18;
+        }
+      } else if (
+        // 6. Woven fabrics (krama, sampot, linen, rug, towels) — soft grazing-angle velvet sheen.
+        /sampot|krama|M_linen|M_rug|towel_cotton|umbrella_cloth|mosquito_net/i.test(n)
+      ) {
+        mat.sheen.isEnabled = true;
+        mat.sheen.intensity = 0.26;
+        mat.sheen.roughness = 0.72;
+      }
+    }
+  }
+
+  private makeMicroGrainBump(
+    name: string,
+    size: number,
+    seed: number,
+    contrast: number,
+  ): DynamicTexture {
+    const tex = new DynamicTexture(name, size, this.scene, true);
+    const c = tex.getContext() as unknown as CanvasRenderingContext2D;
+    const rand = seededRandom(seed);
+    c.fillStyle = "rgb(128,128,255)";
+    c.fillRect(0, 0, size, size);
+    for (let i = 0; i < size * 18; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const dx = Math.round(128 + (rand() - 0.5) * contrast * 2);
+      const dy = Math.round(128 + (rand() - 0.5) * contrast * 2);
+      c.fillStyle = `rgb(${dx},${dy},248)`;
+      c.fillRect(x, y, 1 + rand() * 2, 1 + rand() * 2);
+    }
+    tex.uScale = 6;
+    tex.vScale = 6;
+    tex.update();
+    return tex;
+  }
+
+  /** Woven 1930s braided dark-mahogany textile flex texture for telephone & lamp cords. */
+  private makeBraidedCordTexture(name: string): DynamicTexture {
+    const tex = new DynamicTexture(name, { width: 128, height: 128 }, this.scene, true);
+    const c = tex.getContext() as unknown as CanvasRenderingContext2D;
+    c.fillStyle = "#261d17";
+    c.fillRect(0, 0, 128, 128);
+    // Crisp diagonal diamond herringbone weave characteristic of 1930s braided cloth wire.
+    c.lineWidth = 4;
+    for (let i = -128; i < 256; i += 12) {
+      c.strokeStyle = i % 24 === 0 ? "#3c2d23" : "#1a130f";
+      c.beginPath();
+      c.moveTo(i, 0);
+      c.lineTo(i + 128, 128);
+      c.stroke();
+
+      c.strokeStyle = i % 24 === 0 ? "#35261d" : "#2d221b";
+      c.beginPath();
+      c.moveTo(i + 128, 0);
+      c.lineTo(i, 128);
+      c.stroke();
+    }
+    const rand = seededRandom(3284);
+    for (let i = 0; i < 600; i++) {
+      c.fillStyle = i % 2 ? "rgba(185,155,120,0.06)" : "rgba(0,0,0,0.12)";
+      c.fillRect(rand() * 128, rand() * 128, 2, 1);
+    }
+    tex.uScale = 3;
+    tex.vScale = 36;
+    tex.update();
+    return tex;
+  }
+
+  private makeBraidedCordBump(name: string): DynamicTexture {
+    const tex = new DynamicTexture(name, { width: 128, height: 128 }, this.scene, true);
+    const c = tex.getContext() as unknown as CanvasRenderingContext2D;
+    c.fillStyle = "rgb(128,128,255)";
+    c.fillRect(0, 0, 128, 128);
+    c.lineWidth = 3;
+    for (let i = -128; i < 256; i += 12) {
+      c.strokeStyle = "rgb(168,148,245)";
+      c.beginPath();
+      c.moveTo(i, 0);
+      c.lineTo(i + 128, 128);
+      c.stroke();
+      c.strokeStyle = "rgb(92,148,245)";
+      c.beginPath();
+      c.moveTo(i + 128, 0);
+      c.lineTo(i, 128);
+      c.stroke();
+    }
+    tex.uScale = 3;
+    tex.vScale = 36;
+    tex.update();
+    return tex;
+  }
+
+  /**
+   * Subtle golden dust motes drifting slowly through the warm banker's lamp, writing sconce,
+   * and back-room light pools (18 pooled planes sharing 1 lightweight additive material).
+   */
+  private buildDustMotes(): void {
+    const tex = new DynamicTexture("T_studio_dust_mote", 64, this.scene, true);
+    const c = tex.getContext() as unknown as CanvasRenderingContext2D;
+    const g = c.createRadialGradient(32, 32, 1, 32, 32, 28);
+    g.addColorStop(0, "rgba(255, 226, 172, 0.95)");
+    g.addColorStop(0.35, "rgba(255, 206, 138, 0.42)");
+    g.addColorStop(1, "rgba(255, 190, 120, 0)");
+    c.fillStyle = g;
+    c.fillRect(0, 0, 64, 64);
+    tex.hasAlpha = true;
+    tex.update();
+
+    const mat = new PBRMaterial("M_studio_dust_motes", this.scene);
+    mat.albedoTexture = tex;
+    mat.opacityTexture = tex;
+    mat.emissiveTexture = tex;
+    mat.emissiveColor = new Color3(1.0, 0.85, 0.62);
+    mat.disableLighting = true;
+    mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    mat.alphaMode = Constants.ALPHA_ADD;
+    mat.disableDepthWrite = true;
+
+    const rand = seededRandom(193277);
+    const anchors: [number, number, number, number][] = [
+      // Around banker's lamp & drafting desk (front studio)
+      [-2.0, 1.35, -1.25, 0.8],
+      [-0.55, 1.45, -2.35, 0.65],
+      [-2.85, 1.55, -3.45, 0.9],
+      // Under airwell skylight & back bedroom
+      [-1.85, 1.85, -7.8, 0.85],
+      [-1.55, 1.75, -12.8, 0.95],
+    ];
+    for (let i = 0; i < 18; i++) {
+      const [ax, ay, az, spread] = anchors[i % anchors.length];
+      const base = new Vector3(
+        ax + (rand() - 0.5) * spread * 2,
+        ay + (rand() - 0.5) * 0.65,
+        az + (rand() - 0.5) * spread * 2,
+      );
+      const size = 0.007 + rand() * 0.008;
+      const mesh = CreatePlane(`studio_dust_${i}`, { size }, this.scene);
+      mesh.billboardMode = Mesh.BILLBOARDMODE_ALL;
+      mesh.position.copyFrom(base);
+      mesh.material = mat;
+      mesh.isPickable = false;
+      mesh.visibility = 0.16;
+      this.dustMotes.push({
+        mesh,
+        base,
+        phase: rand() * Math.PI * 2,
+        speed: 0.35 + rand() * 0.45,
+        ampX: 0.04 + rand() * 0.07,
+        ampY: 0.03 + rand() * 0.05,
+        ampZ: 0.04 + rand() * 0.07,
+        peak: 0.14 + rand() * 0.16,
+      });
+    }
+  }
+
+  /** Animates subtle golden dust motes & keeps the downstairs stairwell pendant synced to house power. */
+  updateAtmosphere(dt: number, lightLevel: number): void {
+    this.dustTime += dt;
+    const t = this.dustTime;
+    const gain = Math.max(0.08, Math.min(1, lightLevel));
+    for (const m of this.dustMotes) {
+      const p = t * m.speed + m.phase;
+      m.mesh.position.set(
+        m.base.x + Math.sin(p) * m.ampX,
+        m.base.y + Math.sin(p * 0.72 + 1.1) * m.ampY,
+        m.base.z + Math.cos(p * 0.86 + 0.5) * m.ampZ,
+      );
+      const shimmer = 0.55 + 0.45 * Math.sin(p * 1.9 + m.phase);
+      m.mesh.visibility = m.peak * shimmer * gain;
+    }
+    // Downstairs pendant & console table lamp flicker softly and dim with the shophouse supply,
+    // while the rainy Phnom Penh streetlamp glow behind the distant French foyer doors stays alive.
+    if (this.stairBulbLight) {
+      const hum = 0.96 + 0.025 * Math.sin(t * 9.7) + 0.015 * Math.sin(t * 23.1);
+      const electric = Math.max(0.06, lightLevel);
+      this.stairBulbLight.intensity = 7.2 * electric * hum;
+      if (this.stairConsoleLight) {
+        this.stairConsoleLight.intensity = 2.6 * electric * (0.97 + 0.03 * Math.cos(t * 6.4));
+      }
+      if (this.stairBulbMat) {
+        this.stairBulbMat.emissiveColor.set(
+          1.5 * electric * hum,
+          0.98 * electric * hum,
+          0.46 * electric * hum,
+        );
+      }
+    }
+    if (this.stairGlassMat) {
+      const rainPulse = 0.94 + 0.06 * Math.sin(t * 1.8);
+      const glow = (0.48 + 0.24 * gain) * rainPulse;
+      this.stairGlassMat.emissiveColor.set(0.84 * glow, 0.78 * glow, 0.7 * glow);
+    }
+  }
+
+  /**
+   * Clones an existing Poly Haven PBR material from the studio GLB without its upstairs
+   * baked lightmap so downstairs architecture shares identical photorealistic texture quality.
+   */
+  private cloneStudioMat(
+    sourceBase: string,
+    name: string,
+    opts?: { tint?: Color3; roughness?: number; clearCoat?: number },
+  ): PBRMaterial {
+    const src = this.scene.materials.find(
+      (m): m is PBRMaterial =>
+        m instanceof PBRMaterial && (m.name === sourceBase || m.name === `${sourceBase}_LM`),
+    );
+    if (!src) {
+      return this.mat(name, "#5a4d3f", opts?.roughness ?? 0.78);
+    }
+    const mat = src.clone(`M_downstairs_${name}`);
+    mat.lightmapTexture = null;
+    mat.useLightmapAsShadowmap = false;
+    mat.maxSimultaneousLights = 8;
+    mat.enableSpecularAntiAliasing = true;
+    mat.environmentIntensity = 0.42;
+    if (opts?.tint) mat.albedoColor = opts.tint.clone();
+    if (opts?.roughness !== undefined) mat.roughness = opts.roughness;
+    if (opts?.clearCoat !== undefined) {
+      mat.clearCoat.isEnabled = opts.clearCoat > 0;
+      mat.clearCoat.intensity = opts.clearCoat;
+      mat.clearCoat.roughness = 0.26;
+    }
+    return mat;
+  }
+
+  /** Scales a mesh's UV coordinates in place so boxes/planes preserve crisp world-scale tiling. */
+  private scaleUVs(mesh: Mesh, su: number, sv: number): Mesh {
+    const uv = mesh.getVerticesData(VertexBuffer.UVKind);
+    if (uv) {
+      for (let i = 0; i < uv.length; i += 2) {
+        uv[i] *= su;
+        uv[i + 1] *= sv;
+      }
+      mesh.setVerticesData(VertexBuffer.UVKind, uv);
+    }
+    return mesh;
+  }
+
+  /**
+   * Opens up the dead-end stairwell wall (`stair_well_wall_north`) into a real, walkable-scale
+   * 3D 1932 Phnom Penh ground-floor shophouse foyer & parlor visible straight down the stairs:
+   * - Full 16-step wooden staircase descending cleanly from y=0 down to the ground floor (y=-3.04)
+   *   with worn brass nosings, correctly sloped teak handrail (`-slope`) & lower turned balustrade
+   * - Real 3D downstairs shophouse vestibule extending 4.5 m beyond the stairwell (`z=-9.05..-13.6`)
+   *   and opening west into the ground-floor parlor (`x=-4.60..-1.55`), clad in cloned studio
+   *   Poly Haven encaustic cement tiles, aged limewash plaster, colonial dado & exposed timber joists
+   * - Tall 2.4 m French-colonial glass shopfront doors + fanlight & green louvered shutter window
+   *   at the far north wall showing rainy Phnom Penh streetlamps and monsoon night mist
+   * - Lived-in ground-floor furnishings: crimson runner rug, carved teak console table with glowing
+   *   table lamp & tied ledgers, framed wall mirror, stoneware umbrella crock + parasol, teak bench,
+   *   wall coat pegs with krama, and a hanging enamel stairwell pendant with warm-vs-cool depth lighting
+   */
+  private buildDownstairsView(): void {
+    // 1. Open the dead-end stairwell north wall so players actually see through into the ground floor.
+    for (const mesh of this.scene.meshes) {
+      if (mesh.name === "stair_well_wall_north" || mesh.name.startsWith("stair_well_wall_north_")) {
+        mesh.setEnabled(false);
+        mesh.isVisible = false;
+      }
+    }
+
+    const root = new TransformNode("studio_downstairs_view", this.scene);
+
+    // Real studio Poly Haven PBR materials cloned without the upstairs lightmap
+    const tileFloorMat = this.cloneStudioMat("M_studio_cement_tiles", "cement_tiles", {
+      tint: new Color3(0.92, 0.88, 0.82),
+      roughness: 0.36,
+      clearCoat: 0.34,
+    });
+    const plasterMat = this.cloneStudioMat("M_studio_limewash", "limewash", {
+      tint: new Color3(0.92, 0.84, 0.68),
+      roughness: 0.88,
+    });
+    const dadoMat = this.cloneStudioMat("M_studio_dado_paint", "dado", {
+      tint: new Color3(0.46, 0.5, 0.42),
+      roughness: 0.82,
+    });
+    const treadMat = this.cloneStudioMat("M_studio_stair_treads", "stair_treads", {
+      tint: new Color3(0.76, 0.64, 0.52),
+      roughness: 0.58,
+      clearCoat: 0.14,
+    });
+    const teakMat = this.cloneStudioMat("M_teak_veneer", "teak", {
+      tint: new Color3(0.62, 0.46, 0.34),
+      roughness: 0.42,
+      clearCoat: 0.28,
+    });
+    const darkWoodMat = this.cloneStudioMat("M_dark_wood", "dark_wood", {
+      tint: new Color3(0.42, 0.3, 0.22),
+      roughness: 0.52,
+      clearCoat: 0.18,
+    });
+    const ceilingMat = this.cloneStudioMat("M_studio_ceiling", "ceiling", {
+      tint: new Color3(0.54, 0.44, 0.34),
+      roughness: 0.72,
+    });
+    const shutterMat = this.cloneStudioMat("M_studio_shutter", "shutter", {
+      tint: new Color3(0.46, 0.54, 0.44),
+      roughness: 0.68,
+    });
+    const jarMat = this.cloneStudioMat("M_studio_jar_glaze", "jar_glaze", {
+      tint: new Color3(0.26, 0.2, 0.13),
+      roughness: 0.2,
+      clearCoat: 0.75,
+    });
+    const rugClothMat = this.cloneStudioMat("M_rug", "runner_rug", {
+      tint: new Color3(0.76, 0.56, 0.44),
+      roughness: 0.94,
+    });
+    const iron = this.mat("downstairs_iron", "#1d1b19", 0.48, 0.78);
+    const enamelShade = this.mat("downstairs_enamel_shade", "#182d22", 0.24, 0.18);
+    enamelShade.clearCoat.isEnabled = true;
+    enamelShade.clearCoat.intensity = 0.65;
+    enamelShade.clearCoat.roughness = 0.16;
+    const cord = this.mat("downstairs_cord", "#1d1814", 0.9, 0);
+
+    // 14-step shophouse flight (rise 0.19 m x 14 = 2.66 m) opening straight onto the ground-floor
+    // entrance hall & western parlor cleanly inside the player's stair-gate sightline.
+    const floorY = -2.66;
+    const ceilY = -0.06;
+    // Flush underneath the inner edge of `floor_hall_border_e` (x=-4.50) — zero seam & zero clipping!
+    const wallEastX = -4.505;
+    const wallWestX = -1.55;
+    const wallNorthZ = -12.65;
+    const stairCx = -3.975;
+    // Correct Babylon LH slope around +X: negative angle tilts south (+Z) UP and north (-Z) DOWN.
+    const slope = -Math.atan2(0.19, 0.25);
+
+    // 2. Continue the wooden staircase cleanly from step 8 (z=-9.0, y=-1.52) down to step 12 (y=-2.47),
+    //    then drop via the final riser cleanly onto the ground-floor tile slab at y=-2.66 (zero seam!).
+    for (let i = 8; i < 13; i++) {
+      const zFront = -(7.0 + i * 0.25);
+      const yTop = -0.19 * (i + 1);
+      this.scaleUVs(
+        this.box(
+          root,
+          `downstairs_tread_${i}`,
+          [1.06, 0.036, 0.27],
+          [stairCx, yTop - 0.018, zFront - 0.135],
+          treadMat,
+        ),
+        1.2,
+        0.4,
+      );
+      this.box(
+        root,
+        `downstairs_riser_${i}`,
+        [1.06, 0.156, 0.022],
+        [stairCx, yTop + 0.078, zFront - 0.011],
+        darkWoodMat,
+      );
+    }
+    // Final bottom riser dropping cleanly from step 12 (y=-2.47) down to the tile floor (y=-2.66)
+    this.box(
+      root,
+      "downstairs_riser_bottom",
+      [1.06, 0.19, 0.024],
+      [stairCx, floorY + 0.095, -10.26],
+      darkWoodMat,
+    );
+    // Worn antique brass nosing strips flush along all 13 descending steps (0..12) so every tread catches warm light.
+    for (let i = 0; i < 13; i++) {
+      const sy = -0.19 * (i + 1) + 0.0025;
+      const sz = -(7.0 + i * 0.25) - 0.013;
+      this.box(
+        root,
+        `downstairs_nosing_${i}`,
+        [1.02, 0.007, 0.022],
+        [stairCx, sy, sz],
+        this.darkBrass,
+      );
+    }
+
+    // 3. Dark-teak floor-edge fascia trim sealing the cut edge of `floor_hall_border_e` cleanly,
+    //    plus a sloping east-wall handrail mounted cleanly BELOW the slab edge (zero floor clipping!)
+    //    from z=-7.88, y=-0.16 down to the bottom step (z=-10.48, y=-2.14).
+    this.box(
+      root,
+      "downstairs_east_floor_trim",
+      [0.032, 0.068, 2.08],
+      [wallEastX + 0.008, -0.032, -8.02],
+      darkWoodMat,
+    );
+    const railDz = 2.6;
+    const railDy = railDz * (0.19 / 0.25);
+    const railLen = Math.hypot(railDz, railDy);
+    const railStartZ = -7.88;
+    const railStartY = -0.16;
+    const eastRail = this.box(
+      root,
+      "downstairs_east_handrail",
+      [0.042, 0.046, railLen],
+      [wallEastX + 0.062, railStartY - railDy / 2, railStartZ - railDz / 2],
+      teakMat,
+    );
+    eastRail.rotation.x = slope;
+    // Wrought-iron return brackets solidly anchored into the continuous east stairwell wall
+    for (const frac of [0.06, 0.5, 0.94]) {
+      const bz = railStartZ - frac * railDz;
+      const by = railStartY - frac * railDy;
+      this.box(
+        root,
+        "downstairs_rail_arm",
+        [0.056, 0.02, 0.02],
+        [wallEastX + 0.034, by - 0.032, bz],
+        iron,
+      );
+      this.box(
+        root,
+        "downstairs_rail_plate",
+        [0.012, 0.068, 0.042],
+        [wallEastX + 0.01, by - 0.04, bz],
+        iron,
+      );
+    }
+    // Continuous sloping dark-teak wall stringer along the east edge of all 14 steps
+    const strDz = 3.5;
+    const strDy = strDz * (0.19 / 0.25);
+    const eastStringer = this.box(
+      root,
+      "downstairs_east_stringer",
+      [0.024, 0.22, Math.hypot(strDz, strDy) + 0.1],
+      [wallEastX + 0.015, -0.12 - strDy / 2, -7.02 - strDz / 2],
+      darkWoodMat,
+    );
+    eastStringer.rotation.x = slope;
+
+    // 4. Open lower stair balustrade & carved newel post along the west stair edge (z=-9.05..-10.50)
+    //    separating the descending stairs from the open ground-floor parlor to the west.
+    const lowRailLen = Math.hypot(1.45, 1.12);
+    const lowRail = this.box(
+      root,
+      "downstairs_west_handrail",
+      [0.056, 0.052, lowRailLen],
+      [-3.44, -1.24, -9.78],
+      teakMat,
+    );
+    lowRail.rotation.x = slope;
+    const lowStringer = this.box(
+      root,
+      "downstairs_west_stringer",
+      [0.044, 0.24, lowRailLen + 0.14],
+      [-3.44, -2.1, -9.78],
+      darkWoodMat,
+    );
+    lowStringer.rotation.x = slope;
+    for (let k = 0; k < 8; k++) {
+      const f = (k + 0.5) / 8;
+      const bz = -9.12 - f * 1.32;
+      const stepY = -1.62 - f * 1.0;
+      this.cylinder(
+        root,
+        `downstairs_baluster_${k}`,
+        0.024,
+        0.84,
+        [-3.44, stepY + 0.42, bz],
+        teakMat,
+        0.02,
+      );
+    }
+    this.box(
+      root,
+      "downstairs_newel_post",
+      [0.105, 1.04, 0.105],
+      [-3.44, floorY + 0.52, -10.5],
+      teakMat,
+    );
+    this.box(
+      root,
+      "downstairs_newel_cap",
+      [0.125, 0.032, 0.125],
+      [-3.44, floorY + 1.05, -10.5],
+      teakMat,
+    );
+    this.box(
+      root,
+      "downstairs_understair_wall",
+      [0.05, 1.48, 2.05],
+      [-3.44, floorY + 0.74, -8.02],
+      dadoMat,
+    );
+
+    // 5. Real 3D Ground-Floor Shophouse Architecture (1:1 20 cm Encaustic Tiles, Joist Ceiling, Walls)
+    const floorW = wallWestX - wallEastX; // 2.955 m
+    const floorD = -8.9 - wallNorthZ; // 3.75 m
+    const roomCx = (wallEastX + wallWestX) / 2;
+    const roomCz = (-8.9 + wallNorthZ) / 2;
+    const groundFloor = this.attach(
+      CreatePlane("studio_downstairs_floor", { width: floorW, height: floorD }, this.scene),
+      root,
+      [roomCx, floorY, roomCz],
+      tileFloorMat,
+    );
+    groundFloor.rotation.x = Math.PI / 2;
+    // Exact 0.8 m per 4x4 tile map matching the upstairs encaustic cement tiles 1:1 (20 cm each)!
+    this.scaleUVs(groundFloor, floorW / 0.8, floorD / 0.8);
+
+    const ceilD = -9.05 - wallNorthZ;
+    const ceilCz = (-9.05 + wallNorthZ) / 2;
+    const groundCeil = this.attach(
+      CreatePlane("studio_downstairs_ceiling", { width: floorW, height: ceilD }, this.scene),
+      root,
+      [roomCx, ceilY, ceilCz],
+      ceilingMat,
+    );
+    groundCeil.rotation.x = -Math.PI / 2;
+    this.scaleUVs(groundCeil, floorW / 1.6, ceilD / 1.6);
+
+    // Solid stairwell header beam sealing flush up to y=-0.005 (zero dark gap at slab edge!)
+    this.box(
+      root,
+      "downstairs_header_beam",
+      [floorW, 0.2, 0.18],
+      [roomCx, -0.105, -9.09],
+      darkWoodMat,
+    );
+    for (let j = 0; j < 6; j++) {
+      const jz = -9.65 - j * 0.58;
+      this.box(
+        root,
+        `downstairs_joist_${j}`,
+        [floorW, 0.12, 0.085],
+        [roomCx, ceilY - 0.06, jz],
+        darkWoodMat,
+      );
+    }
+    this.box(
+      root,
+      "downstairs_arch_pilaster",
+      [0.13, 2.66, 0.13],
+      [-3.44, floorY + 1.33, -9.06],
+      darkWoodMat,
+    );
+    this.box(root, "downstairs_arch_corbel", [0.18, 0.085, 0.18], [-3.44, -0.22, -9.06], teakMat);
+
+    const buildWall = (
+      id: string,
+      len: number,
+      pos: [number, number, number],
+      rotY: number,
+      topY = ceilY,
+    ) => {
+      const dadoH = 0.96;
+      const upperH = Math.max(0.1, topY - (floorY + dadoH));
+      const base = this.box(
+        root,
+        `${id}_skirting`,
+        [len, 0.13, 0.032],
+        [pos[0], floorY + 0.065, pos[2]],
+        darkWoodMat,
+      );
+      base.rotation.y = rotY;
+      const dadoMesh = this.scaleUVs(
+        this.box(
+          root,
+          `${id}_dado`,
+          [len, dadoH, 0.02],
+          [pos[0], floorY + dadoH / 2, pos[2]],
+          dadoMat,
+        ),
+        len / 1.5,
+        dadoH / 1.5,
+      );
+      dadoMesh.rotation.y = rotY;
+      const rail = this.box(
+        root,
+        `${id}_dado_rail`,
+        [len, 0.04, 0.036],
+        [pos[0], floorY + dadoH, pos[2]],
+        teakMat,
+      );
+      rail.rotation.y = rotY;
+      const upper = this.scaleUVs(
+        this.box(
+          root,
+          `${id}_upper`,
+          [len, upperH, 0.02],
+          [pos[0], floorY + dadoH + upperH / 2, pos[2]],
+          plasterMat,
+        ),
+        len / 1.8,
+        upperH / 1.8,
+      );
+      upper.rotation.y = rotY;
+    };
+
+    // ONE seamless unbroken east wall from stair head (z=-6.98) straight to far north facade (z=-12.65)
+    // flush under `floor_hall_border_e` (topY=-0.045) — eliminates the vertical seam 100%!
+    buildWall("downstairs_wall_east", 5.7, [wallEastX, 0, -9.82], -Math.PI / 2, -0.045);
+    buildWall("downstairs_wall_west_parlor", 3.65, [wallWestX, 0, -10.85], Math.PI / 2, ceilY);
+    buildWall("downstairs_wall_south_parlor", 1.92, [-2.5, 0, -9.06], 0, ceilY);
+    buildWall("downstairs_wall_north_e", 0.08, [-4.46, 0, wallNorthZ], Math.PI, ceilY);
+    buildWall("downstairs_wall_north_mid", 0.48, [-3.16, 0, wallNorthZ], Math.PI, ceilY);
+    buildWall("downstairs_wall_north_w", 0.36, [-1.73, 0, wallNorthZ], Math.PI, ceilY);
+    this.scaleUVs(
+      this.box(
+        root,
+        "downstairs_north_door_head",
+        [1.08, 0.44, 0.04],
+        [-3.94, -0.28, wallNorthZ],
+        plasterMat,
+      ),
+      1.0,
+      0.4,
+    );
+    this.scaleUVs(
+      this.box(
+        root,
+        "downstairs_north_win_head",
+        [1.02, 0.72, 0.04],
+        [-2.42, -0.42, wallNorthZ],
+        plasterMat,
+      ),
+      1.0,
+      0.7,
+    );
+    this.scaleUVs(
+      this.box(
+        root,
+        "downstairs_north_win_sill_wall",
+        [1.02, 0.82, 0.04],
+        [-2.42, floorY + 0.41, wallNorthZ],
+        dadoMat,
+      ),
+      1.0,
+      0.7,
+    );
+
+    // 6. Far North Street Doors (z=-12.61) — glass panes starting low (0.48 m off floor) so the
+    //    glowing rainy Phnom Penh streetlamp & cool monsoon night light shine straight up the stair sightline!
+    const glassTex = new DynamicTexture(
+      "T_studio_downstairs_glass",
+      { width: 512, height: 768 },
+      this.scene,
+      true,
+    );
+    const gc = glassTex.getContext() as unknown as CanvasRenderingContext2D;
+    const grand = seededRandom(193299);
+    const sky = gc.createLinearGradient(0, 0, 0, 768);
+    sky.addColorStop(0, "#0e1726");
+    sky.addColorStop(0.32, "#19293e");
+    sky.addColorStop(0.62, "#2b3744");
+    sky.addColorStop(0.84, "#3b2f24");
+    sky.addColorStop(1, "#14171c");
+    gc.fillStyle = sky;
+    gc.fillRect(0, 0, 512, 768);
+    const lampHalo = gc.createRadialGradient(280, 380, 14, 280, 380, 210);
+    lampHalo.addColorStop(0, "rgba(255, 228, 160, 0.96)");
+    lampHalo.addColorStop(0.26, "rgba(238, 174, 94, 0.58)");
+    lampHalo.addColorStop(0.62, "rgba(110, 118, 138, 0.24)");
+    lampHalo.addColorStop(1, "rgba(22, 32, 48, 0)");
+    gc.fillStyle = lampHalo;
+    gc.fillRect(20, 100, 480, 540);
+    const wetRoad = gc.createRadialGradient(275, 640, 14, 275, 640, 180);
+    wetRoad.addColorStop(0, "rgba(235, 186, 114, 0.54)");
+    wetRoad.addColorStop(0.5, "rgba(88, 118, 158, 0.28)");
+    wetRoad.addColorStop(1, "rgba(16, 20, 26, 0)");
+    gc.fillStyle = wetRoad;
+    gc.fillRect(60, 460, 420, 308);
+    gc.fillStyle = "rgba(10, 14, 20, 0.52)";
+    gc.fillRect(0, 0, 48, 768);
+    gc.fillRect(464, 0, 48, 768);
+    for (let x = 0; x < 512; x += 10) {
+      gc.fillStyle = x % 20 === 0 ? "rgba(220,234,250,0.05)" : "rgba(8,12,18,0.08)";
+      gc.fillRect(x, 0, 4, 768);
+    }
+    gc.strokeStyle = "rgba(210, 228, 248, 0.24)";
+    gc.lineWidth = 1.4;
+    for (let i = 0; i < 95; i++) {
+      const rx = grand() * 512;
+      const ry = grand() * 768;
+      const len = 26 + grand() * 74;
+      gc.beginPath();
+      gc.moveTo(rx, ry);
+      gc.lineTo(rx - len * 0.08, ry + len);
+      gc.stroke();
+    }
+    glassTex.update();
+
+    const stairGlass = new PBRMaterial("M_downstairs_street_glass", this.scene);
+    stairGlass.albedoTexture = glassTex;
+    stairGlass.emissiveTexture = glassTex;
+    stairGlass.emissiveColor = new Color3(0.72, 0.68, 0.62);
+    stairGlass.roughness = 0.16;
+    stairGlass.metallic = 0.04;
+    stairGlass.clearCoat.isEnabled = true;
+    stairGlass.clearCoat.intensity = 0.82;
+    stairGlass.clearCoat.roughness = 0.1;
+    stairGlass.maxSimultaneousLights = 8;
+    this.stairGlassMat = stairGlass;
+
+    const doorZ = wallNorthZ + 0.04;
+    const doorCx = -3.94;
+    const doorBaseY = floorY;
+    this.box(
+      root,
+      "downstairs_door_jamb_e",
+      [0.075, 2.22, 0.08],
+      [doorCx - 0.5, doorBaseY + 1.11, doorZ],
+      teakMat,
+    );
+    this.box(
+      root,
+      "downstairs_door_jamb_w",
+      [0.075, 2.22, 0.08],
+      [doorCx + 0.5, doorBaseY + 1.11, doorZ],
+      teakMat,
+    );
+    this.box(
+      root,
+      "downstairs_door_head",
+      [1.08, 0.08, 0.09],
+      [doorCx, doorBaseY + 2.2, doorZ],
+      teakMat,
+    );
+    this.box(
+      root,
+      "downstairs_door_transom",
+      [0.96, 0.055, 0.07],
+      [doorCx, doorBaseY + 1.82, doorZ],
+      teakMat,
+    );
+    this.box(
+      root,
+      "downstairs_door_lower",
+      [0.94, 0.48, 0.044],
+      [doorCx, doorBaseY + 0.24, doorZ],
+      teakMat,
+    );
+    for (const px of [doorCx - 0.22, doorCx + 0.22]) {
+      this.box(
+        root,
+        "downstairs_door_panel",
+        [0.34, 0.3, 0.02],
+        [px, doorBaseY + 0.25, doorZ + 0.025],
+        darkWoodMat,
+      );
+    }
+    this.box(
+      root,
+      "downstairs_door_stile",
+      [0.052, 2.16, 0.056],
+      [doorCx, doorBaseY + 1.08, doorZ + 0.008],
+      teakMat,
+    );
+    for (const my of [doorBaseY + 0.92, doorBaseY + 1.38]) {
+      this.box(
+        root,
+        "downstairs_door_muntin",
+        [0.94, 0.022, 0.032],
+        [doorCx, my, doorZ + 0.01],
+        teakMat,
+      );
+    }
+    for (const mx of [doorCx - 0.23, doorCx + 0.23]) {
+      this.box(
+        root,
+        "downstairs_fan_muntin",
+        [0.02, 0.34, 0.028],
+        [mx, doorBaseY + 2.0, doorZ + 0.01],
+        teakMat,
+      );
+    }
+    const doorGlass = this.attach(
+      CreatePlane("studio_downstairs_door_glass", { width: 0.92, height: 1.7 }, this.scene),
+      root,
+      [doorCx, doorBaseY + 1.33, doorZ - 0.008],
+      stairGlass,
+    );
+    doorGlass.rotation.y = Math.PI;
+    this.cylinder(
+      root,
+      "downstairs_espagnolette",
+      0.011,
+      1.78,
+      [doorCx + 0.03, doorBaseY + 0.92, doorZ + 0.036],
+      this.brass,
+    );
+    this.box(
+      root,
+      "downstairs_door_handle",
+      [0.09, 0.02, 0.03],
+      [doorCx + 0.07, doorBaseY + 0.94, doorZ + 0.048],
+      this.brass,
+    );
+
+    const winCx = -2.42;
+    this.box(
+      root,
+      "downstairs_win_frame_l",
+      [0.06, 1.08, 0.07],
+      [winCx - 0.48, floorY + 1.34, doorZ],
+      teakMat,
+    );
+    this.box(
+      root,
+      "downstairs_win_frame_r",
+      [0.06, 1.08, 0.07],
+      [winCx + 0.48, floorY + 1.34, doorZ],
+      teakMat,
+    );
+    this.box(
+      root,
+      "downstairs_win_sill",
+      [1.06, 0.05, 0.1],
+      [winCx, floorY + 0.81, doorZ + 0.02],
+      teakMat,
+    );
+    this.box(
+      root,
+      "downstairs_win_head",
+      [1.06, 0.06, 0.08],
+      [winCx, floorY + 1.86, doorZ],
+      teakMat,
+    );
+    const winGlass = this.attach(
+      CreatePlane("studio_downstairs_win_glass", { width: 0.9, height: 1.0 }, this.scene),
+      root,
+      [winCx, floorY + 1.34, doorZ - 0.015],
+      stairGlass,
+    );
+    winGlass.rotation.y = Math.PI;
+    for (let s = 0; s < 10; s++) {
+      const slat = this.box(
+        root,
+        `downstairs_win_slat_${s}`,
+        [0.88, 0.045, 0.016],
+        [winCx, floorY + 0.91 + s * 0.095, doorZ + 0.012],
+        shutterMat,
+      );
+      slat.rotation.x = 0.45;
+    }
+
+    // 7. Lived-In 1932 Ground-Floor Furnishings composed right inside the stair-gate sightline!
+    this.scaleUVs(
+      this.box(
+        root,
+        "downstairs_runner_rug",
+        [0.82, 0.012, 1.85],
+        [doorCx + 0.04, floorY + 0.006, -11.52],
+        rugClothMat,
+      ),
+      1.1,
+      2.2,
+    );
+    this.box(
+      root,
+      "downstairs_rug_trim_s",
+      [0.84, 0.013, 0.03],
+      [doorCx + 0.04, floorY + 0.0065, -10.59],
+      darkWoodMat,
+    );
+    this.box(
+      root,
+      "downstairs_rug_trim_n",
+      [0.84, 0.013, 0.03],
+      [doorCx + 0.04, floorY + 0.0065, -12.45],
+      darkWoodMat,
+    );
+
+    // Carved dark-teak entryway console table against the east foyer wall (x=-4.29, z=-11.42)
+    const consX = wallEastX + 0.22;
+    const consZ = -11.42;
+    const consH = 0.76;
+    this.box(
+      root,
+      "downstairs_console_top",
+      [0.42, 0.036, 0.96],
+      [consX, floorY + consH, consZ],
+      teakMat,
+    );
+    this.box(
+      root,
+      "downstairs_console_apron",
+      [0.36, 0.1, 0.88],
+      [consX, floorY + consH - 0.068, consZ],
+      darkWoodMat,
+    );
+    this.box(
+      root,
+      "downstairs_console_shelf",
+      [0.34, 0.024, 0.86],
+      [consX, floorY + 0.2, consZ],
+      darkWoodMat,
+    );
+    for (const [lx, lz] of [
+      [-0.16, -0.41],
+      [0.16, -0.41],
+      [-0.16, 0.41],
+      [0.16, 0.41],
+    ]) {
+      this.box(
+        root,
+        "downstairs_console_leg",
+        [0.042, consH, 0.042],
+        [consX + lx, floorY + consH / 2, consZ + lz],
+        teakMat,
+      );
+    }
+    for (const pz of [-0.2, 0.2]) {
+      this.box(
+        root,
+        "downstairs_console_pull",
+        [0.016, 0.016, 0.056],
+        [consX + 0.185, floorY + consH - 0.068, consZ + pz],
+        this.brass,
+      );
+    }
+    const tLampY = floorY + consH + 0.018;
+    const tLampZ = consZ - 0.24;
+    this.cylinder(
+      root,
+      "downstairs_tlamp_base",
+      0.105,
+      0.15,
+      [consX, tLampY + 0.075, tLampZ],
+      jarMat,
+      0.06,
+    );
+    this.cylinder(
+      root,
+      "downstairs_tlamp_stem",
+      0.022,
+      0.075,
+      [consX, tLampY + 0.18, tLampZ],
+      this.brass,
+    );
+    const shadeMat = new PBRMaterial("M_downstairs_lamp_shade", this.scene);
+    shadeMat.albedoColor = new Color3(0.95, 0.82, 0.58);
+    shadeMat.emissiveColor = new Color3(0.88, 0.6, 0.28);
+    shadeMat.roughness = 0.72;
+    shadeMat.maxSimultaneousLights = 8;
+    this.cylinder(
+      root,
+      "downstairs_tlamp_shade",
+      0.23,
+      0.16,
+      [consX, tLampY + 0.27, tLampZ],
+      shadeMat,
+      0.125,
+    );
+    const bookRed = this.mat("downstairs_ledger_red", "#5c1f1a", 0.78);
+    const bookBlue = this.mat("downstairs_ledger_blue", "#1f2e3b", 0.8);
+    this.box(
+      root,
+      "downstairs_ledger_1",
+      [0.21, 0.034, 0.28],
+      [consX, tLampY + 0.017, consZ + 0.2],
+      bookRed,
+    );
+    const led2 = this.box(
+      root,
+      "downstairs_ledger_2",
+      [0.19, 0.028, 0.25],
+      [consX, tLampY + 0.048, consZ + 0.21],
+      bookBlue,
+    );
+    led2.rotation.y = 0.14;
+    // Glazed porcelain catch-all bowl & folded mail letter on the visible near corner of the console
+    this.cylinder(
+      root,
+      "downstairs_console_bowl",
+      0.13,
+      0.045,
+      [consX + 0.03, tLampY + 0.022, consZ + 0.34],
+      this.ceramic,
+      0.16,
+    );
+    const mail = this.box(
+      root,
+      "downstairs_console_mail",
+      [0.14, 0.006, 0.1],
+      [consX - 0.02, tLampY + 0.004, consZ + 0.04],
+      this.paper,
+    );
+    mail.rotation.y = -0.22;
+    // Neat pair of wooden/leather sandals resting cleanly on the bare cement tiles beside the bottom step
+    const sandalMat = this.mat("downstairs_sandals", "#3b2318", 0.62);
+    for (const [sx, sz, srot] of [
+      [-4.34, -10.42, 0.14],
+      [-4.22, -10.45, -0.09],
+    ]) {
+      const s = this.box(
+        root,
+        "downstairs_sandal",
+        [0.082, 0.022, 0.22],
+        [sx, floorY + 0.011, sz],
+        sandalMat,
+      );
+      s.rotation.y = srot;
+    }
+
+    const mirrorMat = this.mat("downstairs_mirror", "#6b665d", 0.1, 0.88);
+    mirrorMat.environmentIntensity = 0.9;
+    this.box(
+      root,
+      "downstairs_mirror_frame",
+      [0.034, 0.78, 0.58],
+      [wallEastX + 0.022, floorY + 1.48, consZ],
+      teakMat,
+    );
+    const mirrorPane = this.attach(
+      CreatePlane("studio_downstairs_mirror_pane", { width: 0.48, height: 0.68 }, this.scene),
+      root,
+      [wallEastX + 0.042, floorY + 1.48, consZ],
+      mirrorMat,
+    );
+    mirrorPane.rotation.y = -Math.PI / 2;
+
+    this.cylinder(
+      root,
+      "downstairs_jar_body",
+      0.21,
+      0.44,
+      [-3.38, floorY + 0.22, -12.18],
+      jarMat,
+      0.25,
+    );
+    this.cylinder(
+      root,
+      "downstairs_jar_rim",
+      0.27,
+      0.036,
+      [-3.38, floorY + 0.44, -12.18],
+      jarMat,
+      0.26,
+    );
+    const parasolMat = this.mat("downstairs_parasol", "#6b211c", 0.74);
+    const parasol = this.cylinder(
+      root,
+      "downstairs_parasol_body",
+      0.052,
+      0.58,
+      [-3.36, floorY + 0.58, -12.16],
+      parasolMat,
+      0.02,
+    );
+    parasol.rotation.set(0.14, 0, -0.16);
+    const cane = this.cylinder(
+      root,
+      "downstairs_parasol_cane",
+      0.015,
+      0.18,
+      [-3.31, floorY + 0.88, -12.12],
+      teakMat,
+    );
+    cane.rotation.set(0.14, 0, -0.16);
+
+    // Open western parlor corner right beside the lower balustrade (`x=-2.72, z=-11.28`):
+    // Round carved teak tea table with porcelain teapot & teacup + angled colonial chair!
+    const tblX = -2.72;
+    const tblZ = -11.28;
+    const tblH = 0.66;
+    this.cylinder(root, "downstairs_table_top", 0.74, 0.034, [tblX, floorY + tblH, tblZ], teakMat);
+    this.cylinder(
+      root,
+      "downstairs_table_pedestal",
+      0.095,
+      tblH - 0.08,
+      [tblX, floorY + tblH / 2, tblZ],
+      darkWoodMat,
+      0.068,
+    );
+    this.cylinder(
+      root,
+      "downstairs_table_foot",
+      0.42,
+      0.05,
+      [tblX, floorY + 0.025, tblZ],
+      darkWoodMat,
+      0.16,
+    );
+    this.cylinder(
+      root,
+      "downstairs_teapot",
+      0.125,
+      0.11,
+      [tblX - 0.08, floorY + tblH + 0.072, tblZ + 0.04],
+      this.ceramic,
+      0.08,
+    );
+    this.cylinder(
+      root,
+      "downstairs_teacup",
+      0.058,
+      0.05,
+      [tblX + 0.14, floorY + tblH + 0.042, tblZ - 0.08],
+      this.ceramic,
+      0.068,
+    );
+    const chX = -2.22;
+    const chZ = -11.55;
+    const chair = new TransformNode("downstairs_parlor_chair", this.scene);
+    chair.parent = root;
+    chair.position.set(chX, floorY, chZ);
+    chair.rotation.y = -0.58;
+    this.box(chair, "downstairs_chair_seat", [0.42, 0.036, 0.42], [0, 0.44, 0], teakMat);
+    this.box(chair, "downstairs_chair_back", [0.42, 0.46, 0.032], [0, 0.68, -0.19], darkWoodMat);
+    for (const [lx, lz] of [
+      [-0.18, -0.18],
+      [0.18, -0.18],
+      [-0.18, 0.18],
+      [0.18, 0.18],
+    ]) {
+      this.box(chair, "downstairs_chair_leg", [0.036, 0.44, 0.036], [lx, 0.22, lz], darkWoodMat);
+    }
+
+    // 8. Hanging Vintage Enamel-Shaded Downstairs Pendant Lamp + Moody Warm-vs-Cool Lighting
+    const lampX = -3.88;
+    const lampZ = -10.92;
+    const lampY = -0.84;
+    const cordLen = ceilY - lampY;
+    this.cylinder(
+      root,
+      "downstairs_pendant_rosette",
+      0.11,
+      0.03,
+      [lampX, ceilY - 0.015, lampZ],
+      this.ceramic,
+    );
+    this.cylinder(
+      root,
+      "downstairs_pendant_cord",
+      0.008,
+      cordLen,
+      [lampX, lampY + cordLen / 2, lampZ],
+      cord,
+    );
+    this.cylinder(
+      root,
+      "downstairs_pendant_shade",
+      0.32,
+      0.085,
+      [lampX, lampY + 0.04, lampZ],
+      enamelShade,
+      0.075,
+    );
+    this.cylinder(
+      root,
+      "downstairs_pendant_socket",
+      0.044,
+      0.056,
+      [lampX, lampY + 0.02, lampZ],
+      this.brass,
+    );
+    const bulbMat = new PBRMaterial("M_studio_stair_pendant_bulb", this.scene);
+    bulbMat.albedoColor = new Color3(1.0, 0.88, 0.66);
+    bulbMat.emissiveColor = new Color3(1.5, 0.98, 0.46);
+    bulbMat.roughness = 0.15;
+    bulbMat.maxSimultaneousLights = 8;
+    this.stairBulbMat = bulbMat;
+    this.cylinder(
+      root,
+      "downstairs_pendant_bulb",
+      0.058,
+      0.09,
+      [lampX, lampY - 0.034, lampZ],
+      bulbMat,
+      0.04,
+    );
+
+    this.batchParts(root, chair);
+
+    const scopeToDownstairs = (light: PointLight) => {
+      light.shadowEnabled = false;
+      light.excludedMeshes = this.scene.meshes.filter((m) => {
+        if (m.name.startsWith("studio_downstairs") || m.name.startsWith("stair_")) return false;
+        const b = m.getBoundingInfo().boundingBox;
+        if (b.minimumWorld.y > 0.25 || b.minimumWorld.z > -6.6) return true;
+        const s = m.getBoundingInfo().boundingSphere;
+        return Vector3.Distance(s.centerWorld, light.position) >= light.range + s.radiusWorld;
+      });
+    };
+
+    const stairLight = new PointLight(
+      "downstairs_stair_light",
+      new Vector3(lampX, lampY - 0.22, lampZ + 0.18),
+      this.scene,
+    );
+    stairLight.diffuse = new Color3(1.0, 0.72, 0.38);
+    stairLight.intensity = 7.2;
+    stairLight.range = 6.8;
+    scopeToDownstairs(stairLight);
+    this.stairBulbLight = stairLight;
+
+    const consoleLight = new PointLight(
+      "downstairs_console_light",
+      new Vector3(consX + 0.2, tLampY + 0.32, tLampZ),
+      this.scene,
+    );
+    consoleLight.diffuse = new Color3(1.0, 0.68, 0.32);
+    consoleLight.intensity = 2.6;
+    consoleLight.range = 3.4;
+    scopeToDownstairs(consoleLight);
+    this.stairConsoleLight = consoleLight;
+
+    const doorLight = new PointLight(
+      "downstairs_door_bounce",
+      new Vector3(doorCx, floorY + 1.15, wallNorthZ + 0.42),
+      this.scene,
+    );
+    doorLight.diffuse = new Color3(0.42, 0.58, 0.86);
+    doorLight.intensity = 3.2;
+    doorLight.range = 4.6;
+    scopeToDownstairs(doorLight);
   }
 
   private wood(name: string, colour: string, roughness: number): PBRMaterial {
@@ -301,8 +1642,11 @@ export class StudioDetails {
     const terminal = this.scene.getTransformNodeByName("telephone_cord_terminal");
     const rest = this.scene.getTransformNodeByName("telephone_cord_rest");
     if (!terminal || !rest) throw new Error("[Studio] telephone cord anchors missing");
-    const cord = this.mat("telephone_cloth_cord", "#2c2620", 0.85);
-    this.cord = new TelephoneCord(this.scene, "studio_phone_cord", terminal, rest, cord, 0.0035);
+    const cord = this.mat("telephone_cloth_cord", "#ffffff", 0.84, 0.02);
+    cord.albedoTexture = this.makeBraidedCordTexture("T_studio_phone_cord_braid");
+    cord.bumpTexture = this.makeBraidedCordBump("T_studio_phone_cord_bump");
+    cord.bumpTexture.level = 0.5;
+    this.cord = new TelephoneCord(this.scene, "studio_phone_cord", terminal, rest, cord, 0.0038);
     anchor.computeWorldMatrix(true);
     const { min, max } = anchor.getHierarchyBoundingVectors(true);
     const size = max.subtract(min);

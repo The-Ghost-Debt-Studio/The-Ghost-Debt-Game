@@ -53,6 +53,7 @@ export class Sketchbook {
   private newest: string | null = null;
   private snapshot: NotebookSnapshot | null = null;
   private presentationHidden = false;
+  private spreadDirty = false;
 
   constructor(
     scene: Scene,
@@ -104,7 +105,9 @@ export class Sketchbook {
     this.syncContent();
     this.painter.layout(this.written);
     this.spread = this.painter.spreadOf(this.newest);
-    this.paintSpread();
+    // Defer heavy 2D canvas page repaints while the book is closed to prevent mid-play hitches.
+    if (this.isVisible) this.paintSpread();
+    else this.spreadDirty = true;
   }
 
   /** Whether the notebook is requested open, including its raising animation. */
@@ -124,6 +127,7 @@ export class Sketchbook {
     this.refreshContent();
     if (this.wantOpen) {
       if (section) this.goToSection(section);
+      else if (this.spreadDirty) this.paintSpread();
       return;
     }
     this.wantOpen = true;
@@ -171,7 +175,8 @@ export class Sketchbook {
       anchor && this.painter.pages.some((p) => p.layout.blocks.some((b) => b.entryId === anchor))
         ? this.painter.spreadOf(anchor)
         : this.painter.sectionSpread(section);
-    this.paintSpread();
+    if (this.isVisible) this.paintSpread();
+    else this.spreadDirty = true;
     return true;
   }
 
@@ -298,6 +303,7 @@ export class Sketchbook {
   }
 
   private paintSpread(): void {
+    this.spreadDirty = false;
     this.paint("left", this.spread * 2);
     this.paint("right", this.spread * 2 + 1);
   }
