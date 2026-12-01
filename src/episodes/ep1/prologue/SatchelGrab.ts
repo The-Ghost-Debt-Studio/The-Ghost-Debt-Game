@@ -1,5 +1,5 @@
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { MorphTargetManager } from "@babylonjs/core/Morph/morphTargetManager";
@@ -50,30 +50,45 @@ export class SatchelGrab {
 
   private placeHand(extension: number, grip: number, lift: number, drag: number): void {
     const hand = this.hand;
+    // Out of the dark under the bed's near (west) edge, up over the mattress towards the
+    // bag: runtime +x is Blender's west, the side of the room Sora comes from.
+    const out = 1 - extension;
     hand.position.set(
-      this.flap.x + 0.025,
-      this.flap.y - 0.21 + extension * 0.244 + lift,
-      this.flap.z + 0.43 - extension * 0.33 + drag,
+      this.flap.x + 0.06 + out * 0.42 + drag,
+      this.flap.y + 0.03 - out * 0.36 + lift,
+      this.flap.z + 0.02,
     );
-    hand.rotation.set(0.65 + extension * 0.39, Math.PI - 0.28, -0.18);
+    hand.rotation.set(0.65 + extension * 0.39, Math.PI - 0.28 + Math.PI / 2, -0.18);
     this.poses.getTarget(0).influence = 1 - grip;
     this.poses.getTarget(1).influence = grip;
   }
 
-  /** The bag initially lifts as expected. Fingers catch it, wrench it back, then slip free. */
+  /** Seconds the whole snatch takes: out, a twitch of the fingers, gone again. */
+  static readonly LENGTH = 0.3;
+
+  /**
+   * A hand darts out over the foot of the mattress at the bag, fingers spread, and stops
+   * a hand's breadth short of it; the fingers twitch closed on nothing and it is gone
+   * again, quicker than it came. The bag never moves.
+   */
   step(t: number): void {
     const ramp = (start: number, duration: number) =>
       Math.max(0, Math.min(1, (t - start) / duration));
-    const lift = 0.075 * ramp(0, 0.16) * (1 - ramp(0.29, 0.09));
-    const drag = 0.15 * (1 - (1 - ramp(0.29, 0.11)) ** 3);
-    this.bag.setAbsolutePosition(this.home.add(new Vector3(0, lift, drag)));
-    const lunge = 1 - (1 - ramp(0.16, 0.13)) ** 2;
-    const retreat = ramp(0.53, 0.16);
-    this.hand.isVisible = t >= 0.16 && t < 0.69;
-    this.placeHand(lunge * (1 - retreat), ramp(0.25, 0.065) * (1 - retreat), lift, drag);
+    // Out in 60 ms, to three quarters of the way: never touching the bag.
+    const lunge = 0.72 * (1 - (1 - ramp(0, 0.06)) ** 3);
+    const retreat = ramp(0.15, 0.1) ** 0.7;
+    const grip = 0.55 * ramp(0.06, 0.05) * (1 - retreat);
+    this.bag.setAbsolutePosition(this.home);
+    // Only while it is out of the dark: below the mattress it is not seen at all.
+    this.hand.isVisible = lunge * (1 - retreat) > 0.12;
+    this.placeHand(lunge * (1 - retreat), grip, 0, 0);
   }
 
+  /** The snatch is over and the bag is Sora's. */
+  done = false;
+
   finish(): void {
+    this.done = true;
     this.hand.isVisible = false;
     this.bag.setEnabled(false);
     this.bag.setAbsolutePosition(this.home);

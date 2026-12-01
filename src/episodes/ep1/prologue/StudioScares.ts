@@ -5,6 +5,8 @@ import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { SpotLight } from "@babylonjs/core/Lights/spotLight";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import {
@@ -41,6 +43,7 @@ import {
   angleTo,
   bathTankDue,
   bedBreathDue,
+  bedFigureDue,
   decodePoses,
   encodePoses,
   footprintsDue,
@@ -63,6 +66,8 @@ import {
 import { Preay } from "../entities/Preay";
 import type { StudioLights } from "./Studio";
 import { StudioBathVisuals } from "./StudioBathVisuals";
+import { StudioCallSketch } from "./StudioCallSketch";
+import { StudioBedImprint } from "./StudioBedImprint";
 import { StudioDoorFigure } from "./StudioDoorFigure";
 import { StudioFlamesAndSmoke } from "./StudioFlamesAndSmoke";
 import { StudioSketchFigure } from "./StudioSketchFigure";
@@ -98,6 +103,8 @@ type Kind =
   | "panelTap"
   | "buckle"
   | "bedJoint"
+  | "bedCreak"
+  | "sting"
   | "wetStep";
 
 export type DoorToggleResult = "opened" | "closed" | "locked";
@@ -195,9 +202,22 @@ export class StudioScares {
   private altarEmber: PBRMaterial | null = null;
 
   private bathVisuals: StudioBathVisuals | null = null;
+  private bedImprint: StudioBedImprint;
+  /** When the brownout began (free time), or null before it. */
+  private brownoutAt: number | null = null;
+  /**
+   * The storm's light on her alone, so she is never lost in the dark she stands in: a
+   * cold key from where the flash comes from, a faint rim from behind. Both follow the
+   * lightning's own level, flash for flash, and light nothing else.
+   */
+  private ghostKey: SpotLight | null = null;
+  private ghostRim: PointLight | null = null;
+  private ghostLit = false;
   private flames: StudioFlamesAndSmoke | null = null;
   private street: StudioStreetLife;
   private sketch: StudioSketchFigure | null = null;
+  /** After the call: the drawing of Sora at the telephone, from behind. */
+  private callSketch: StudioCallSketch | null = null;
   private doorFigure: StudioDoorFigure | null = null;
   private upstairs: StudioUpstairs;
   private visitedBackOrBath = false;
@@ -224,6 +244,8 @@ export class StudioScares {
   private grabbing = false;
   private sightingLive = false;
   private doorwayInView = 0;
+  /** When the bedroom door slams if Sora has not turned to the knock (free time), or -1. */
+  private hallSlamAt = -1;
   private trailEndsAt = 0;
   private bathUnseenTime = 0;
   private bathInsideTime = 0;
@@ -238,6 +260,7 @@ export class StudioScares {
     this.scene = game.scene;
     this.street = new StudioStreetLife(game);
     this.upstairs = new StudioUpstairs(game);
+    this.bedImprint = new StudioBedImprint(game.scene);
   }
 
   // ---------------------------------------------------------------- loading
@@ -252,6 +275,8 @@ export class StudioScares {
       this.altarAt = Vector3.Center(min, max);
     }
     this.bathDipperNode = this.group("haunt_bath_dipper");
+    // The cotton sheet over the mattress, smooth until a body has lain on it.
+    this.bedImprint.build();
     this.stairDoorAt = this.group("interact_door")?.getAbsolutePosition().clone() ?? null;
 
     // The four hinged doors, each with a solid Havok leaf.
@@ -317,7 +342,10 @@ export class StudioScares {
     });
     this.flames = new StudioFlamesAndSmoke(this.scene);
     const paper = this.scene.getMeshByName("interact_illustration");
-    if (paper) this.sketch = new StudioSketchFigure(this.scene, paper);
+    if (paper) {
+      this.sketch = new StudioSketchFigure(this.scene, paper);
+      this.callSketch = new StudioCallSketch(this.scene, paper);
+    }
     const bag = this.group("interact_satchel");
     const flap = this.scene.getMeshByName("satchel_flap_front");
     if (bag && flap instanceof Mesh && !this.game.inventory.has("satchel"))
@@ -335,6 +363,7 @@ export class StudioScares {
       this.setFigureLayer(UNSEEN);
       preay.standStill(0);
       preay.setEnabled(false);
+      this.makeGhostLights();
     } catch (error) {
       console.warn("[StudioScares] the Preay did not load", error);
     }
@@ -349,6 +378,7 @@ export class StudioScares {
       this.tiltAt = this.time;
     }
     this.sketch?.show(Number(flags.get(SKETCH_FLAG, 0)) || 0);
+    if (this.done("callSketch")) this.callSketch?.show(true);
     if (flags.get("ep1.clock.stopped", "")) this.flames.extinguish("shelf", false);
     if (this.done("bathFrosted")) this.silhouette = "gone";
     if (this.done("footprints")) {
@@ -356,14 +386,18 @@ export class StudioScares {
       if (!called) this.bathVisuals.showWetFootprints(true, false, 60);
       this.bathVisuals.showHair(true);
     }
+    if (this.done("bedFigure")) this.bedImprint.show(true);
     if (this.done("altar") || called) {
+      // Back in the dark after a reload: the bed can still be shown in the lightning.
+      if (!called) this.brownoutAt = -1000;
       this.altar = "fallen";
       this.flames.extinguish("altar", false);
       this.burnIncense(1);
       this.flames.incenseBurntOut();
       this.ashIncense();
       this.slipPrint(1);
-      this.lights.setMains(called ? MAINS_RETURN.level : 0, called);
+      const mended = called && flags.get("ep1.studio.fuseFixed", false);
+      this.lights.setMains(mended ? MAINS_RETURN.level : 0, mended);
     }
     if (called) this.callAt = this.time;
     if (this.done("upstairs")) this.upstairs.stop();
@@ -385,7 +419,8 @@ export class StudioScares {
         (r, n) => sounds.smash(r, n, 1.7),
         "sfx",
         1,
-        { minDistance: 2.5 },
+        // A framed print hitting the boards is heard through the whole floor.
+        { minDistance: 7, maxDistance: 40, volume: 1 },
       ],
       [
         "thunder",
@@ -401,7 +436,7 @@ export class StudioScares {
         (r, n) => sounds.smash(r, n, 1.8),
         "sfx",
         1,
-        { minDistance: 2, volume: 0.7 },
+        { minDistance: 5, maxDistance: 34, volume: 1 },
       ],
       [
         "creak",
@@ -501,6 +536,23 @@ export class StudioScares {
         { minDistance: 1.7, volume: 0.66 },
       ],
       [
+        // The hit on each sight of her: a deep recorded blow, close.
+        "sting",
+        ["sfx_ep1_village_stinger_low"],
+        null,
+        "threat",
+        1,
+        { minDistance: 4, volume: 1 },
+      ],
+      [
+        "bedCreak",
+        ["sfx_ep1_village_bed_creak"],
+        null,
+        "sfx",
+        1,
+        { minDistance: 1.4, maxDistance: 9, volume: 0.62 },
+      ],
+      [
         "wetStep",
         [1, 2, 3].map((i) => `sfx_ep1_studio_wet_heel_${i}`),
         null,
@@ -573,11 +625,14 @@ export class StudioScares {
    */
   prepareWarm(): () => void {
     const shown: AbstractMesh[] = [];
+    const bedShown = this.bedImprint.warmupMeshes().filter((m) => !m.isEnabled());
+    for (const m of bedShown) m.setEnabled(true);
     for (const mesh of [
       ...(this.bathVisuals?.warmupMeshes() ?? []),
       ...(this.flames?.warmupMeshes() ?? []),
       ...(this.doorFigure?.warmupMeshes() ?? []),
       ...this.upstairs.warmupMeshes(),
+      ...this.bedImprint.warmupMeshes(),
       ...(this.satchelGrab ? [this.satchelGrab.hand] : []),
     ]) {
       if (!mesh.isVisible) {
@@ -586,6 +641,7 @@ export class StudioScares {
       }
     }
     const unsketch = this.sketch?.warm() ?? (() => undefined);
+    const uncall = this.callSketch?.warm() ?? (() => undefined);
     this.bathVisuals?.showHair(true);
     const glass = this.pictureAt
       ? this.brokenGlass("warm_glass", 1, this.pictureAt.add(new Vector3(0.3, 0, 0)), 0)
@@ -600,9 +656,11 @@ export class StudioScares {
       unwarm = this.lights.warmFlash(this.figure);
     }
     return () => {
+      for (const m of bedShown) m.setEnabled(false);
       for (const mesh of shown) mesh.isVisible = false;
       for (const mesh of glass) mesh.dispose();
       unsketch();
+      uncall();
       this.bathVisuals?.showHair(this.done("footprints"));
       unwarm();
       this.setFigureLayer(UNSEEN);
@@ -612,22 +670,43 @@ export class StudioScares {
 
   // ---------------------------------------------------------------- public hooks
 
-  /** Takes ownership of the visible prop until the player's fingers get it free. */
+  /**
+   * As Sora reaches for the satchel a hand darts out at it from over the foot of the bed
+   * and is gone again before it touches it: a blow, the bed's frame knocked. The bag is
+   * hers a moment later.
+   */
   catchSatchel(onRelease: () => void): boolean {
     const grab = this.satchelGrab;
     if (!grab || this.grabbing) return false;
     this.grabbing = true;
     this.breathVoice?.stop();
     this.breathing = false;
+    const at = grab.hand.getAbsolutePosition();
+    this.surprise(1);
+    this.play("bedJoint", at, 1);
+    // The room sinks dark as it comes (the bulbs sag, Sora's eyes flinch), so the hand is
+    // only a pale shape out of the dark, and nothing of where its arm should be.
+    this.lights.mainsDip(0.5);
+    this.play("bulbFlicker", at.add(new Vector3(0, 1.6, 0)), 0.6);
+    const atmosphere = this.game.atmosphere;
+    const ease = (x: number) => x * x * (3 - 2 * x);
     const fall: Fall = {
       time: 0,
-      cues: [{ at: 0.29, play: () => this.play("buckle", grab.hand.getAbsolutePosition(), 1) }],
+      cues: [{ at: 0.12, play: () => this.play("buckle", at, 0.6) }],
       step: (t) => {
-        if (t < 0.7) return grab.step(t);
-        grab.finish();
-        this.grabbing = false;
-        onRelease();
-        fall.step = undefined;
+        const down = Math.min(1, t / 0.05);
+        const up = Math.max(0, Math.min(1, (t - SatchelGrab.LENGTH) / 0.4));
+        atmosphere.dim = 1 - 0.62 * ease(down) * (1 - ease(up));
+        if (t < SatchelGrab.LENGTH) return grab.step(t);
+        if (!grab.done) {
+          grab.finish();
+          this.grabbing = false;
+          onRelease();
+        }
+        if (up >= 1) {
+          atmosphere.dim = 1;
+          fall.step = undefined;
+        }
       },
     };
     this.falls.push(fall);
@@ -725,7 +804,7 @@ export class StudioScares {
     this.game.audio?.duckAmbience(1, 0.2);
   }
 
-  /** Yay Mey's call is over: the supply comes back, weak (beat 5 begins). */
+  /** Yay Mey's call is over; the house stays dark until the fuse is mended (beat 5 begins). */
   onPhoneAnswered(): void {
     // A player can finish packing without investigating the bathroom.
     // Clear the glass before the same woman can appear in the doorway.
@@ -734,8 +813,8 @@ export class StudioScares {
       this.doorFigure?.hide();
       this.setFaucetRunning(false);
     }
+    // The supply does not come back by itself: the fuse has blown (StudioQuests).
     this.callAt = this.time;
-    this.lights.mainsBack();
     this.score().pressure(0.22);
   }
 
@@ -783,6 +862,12 @@ export class StudioScares {
       }
       fall.step?.(fall.time, dt);
       if (!fall.cues.length && !fall.step) this.falls.splice(this.falls.indexOf(fall), 1);
+    }
+    if (this.ghostLit && this.ghostKey && this.ghostRim) {
+      // The lightning's level (it is 60 at a flash's peak, times its gain).
+      const level = this.lights.lightning.intensity / 60;
+      this.ghostKey.intensity = level * 26;
+      this.ghostRim.intensity = level * 3.2;
     }
     if (this.sightingLive && this.preay?.isEnabled()) {
       this.preay.watch(eye);
@@ -839,6 +924,17 @@ export class StudioScares {
         this.altarOmen();
     }
 
+    // The bed in the lightning: in the dark after the omen, before the call.
+    if (
+      !called &&
+      this.brownoutAt !== null &&
+      !this.done("bedFigure") &&
+      !this.sightingLive &&
+      !this.lights.flashing &&
+      bedFigureDue(this.time - this.brownoutAt, eye, forward)
+    )
+      this.bedFigure();
+
     // ---- Beat 5: after the call.
     if (called && this.callAt > -1) this.stepAfterCall(dt, eye, forward);
 
@@ -863,6 +959,12 @@ export class StudioScares {
 
   /** The drawing: she comes nearer only while the sheet is out of Sora's sight. */
   private stepSketch(eye: Vector3, forward: Vector3, silence: boolean, called: boolean): void {
+    // After the call, a sheet that was not there: Sora at the telephone, from behind.
+    const call = this.callSketch;
+    if (call && called && !call.visible && sketchUnseen(eye, forward, call.centre)) {
+      call.show(true);
+      this.game.flags.set(studioScareFlag("callSketch"), true);
+    }
     const sketch = this.sketch;
     if (!sketch) return;
     const bathroom = this.done("bathFrosted") || this.done("footprints");
@@ -919,7 +1021,9 @@ export class StudioScares {
   }
 
   private pictureHits(at: Vector3, speed: number): void {
-    this.play("picture", at, Math.min(1, 0.6 + speed / 7));
+    void speed;
+    this.play("picture", at, 1);
+    this.play("glass", at, 1);
     const glass = this.scene.getMeshByName("fall_picture_glass");
     if (glass) glass.isVisible = false;
     const pieces = this.brokenGlass("picture_glass", 7, at.add(new Vector3(0, 0.04, 0)), 11);
@@ -1025,6 +1129,7 @@ export class StudioScares {
           this.lookedAway = 0;
           this.game.flags.set(studioScareFlag("bathFrosted"), true);
           this.score().pressure(0.26);
+          this.surprise(0.8);
         }
       } else if (this.silhouette === "seen") {
         const seen = silhouetteSeen(eye, forward, at);
@@ -1208,6 +1313,7 @@ export class StudioScares {
         at: OMEN.brownout,
         play: () => {
           this.lights.brownout();
+          this.brownoutAt = this.time;
           this.score().pressure(0.3);
           const eye = this.game.camera.globalPosition;
           const bulbs = [
@@ -1331,6 +1437,41 @@ export class StudioScares {
     this.falls.push(fall);
   }
 
+  /**
+   * The bed in the lightning. The house is dark; the storm's light comes in only through
+   * the back room's doorway from the airwell. In one flash the bed is as it was. In the
+   * dark after it the old frame's joints creak, slowly, as if a body lay down on it. In
+   * the next flash no one is there, but the sheet is pressed down in the shape of a
+   * woman lying on her back, and damp where she lay. No one is ever seen.
+   */
+  private bedFigure(): void {
+    this.game.flags.set(studioScareFlag("bedFigure"), true);
+    this.score().pressure(0);
+    const bed = runtime(3.85, 12.95, 0.6);
+    // Through the doorway from the airwell: inside its head, aimed down onto the bed.
+    const door = runtime(DOORWAY.x + 0.35, DOORWAY.y + 0.1, 2.05);
+    const cold = new Color3(0.7, 0.78, 1);
+    const flash = (gain: number, decay: number) =>
+      this.lights.strikeFrom(door, bed, [], { pulses: [0], decay }, gain, cold);
+    this.falls.push({
+      time: 0,
+      cues: [
+        { at: 0.05, play: () => flash(1.1, 0.14) },
+        // In the dark: the frame takes a weight, then settles.
+        { at: 0.6, play: () => this.play("bedCreak", bed, 1) },
+        // Where someone lay, in the dark between the flashes.
+        { at: 0.9, play: () => this.bedImprint.show(true) },
+        { at: 1.25, play: () => flash(1.3, 0.2) },
+        {
+          at: 1.8,
+          play: () => {
+            this.score().pressure(0.34);
+          },
+        },
+      ],
+    });
+  }
+
   // ---------------------------------------------------------------- beat 5
 
   private knock(at: Vector3, interval: number): void {
@@ -1345,23 +1486,32 @@ export class StudioScares {
     const since = this.time - this.callAt;
     const looking = sightingDue(since, eye, forward);
     this.doorwayInView = looking ? this.doorwayInView + dt : 0;
-    if (
-      since >= 1.6 &&
-      !looking &&
-      !inBackRoom(eye) &&
-      !this.done("sighting") &&
-      !this.done("hallKnock") &&
-      !this.done("upstairs")
-    ) {
+    const waiting = !this.done("sighting") && !this.done("upstairs");
+    // Something at the back room's doorway draws her round: a knock on its frame and the
+    // door's hinges, while her back is to it.
+    if (since >= 0.5 && !looking && !inBackRoom(eye) && waiting && !this.done("hallKnock")) {
       this.game.flags.set(studioScareFlag("hallKnock"), true);
-      this.knock(runtime(DOORWAY.x, DOORWAY.y, 1.35), 0.43);
+      this.knock(runtime(DOORWAY.x, DOORWAY.y, 1.35), 0.38);
+      this.play("doorCreak", runtime(DOORWAY.x, DOORWAY.y, 1.2), 1);
+      this.hallSlamAt = this.time + 5;
     }
-    if (this.preay && !this.done("sighting") && !this.lights.flashing && this.doorwayInView >= 0.14)
+    // If she still has not turned, the bedroom door slams, hard.
+    if (
+      waiting &&
+      this.hallSlamAt > 0 &&
+      this.time >= this.hallSlamAt &&
+      !looking &&
+      !inBackRoom(eye)
+    ) {
+      this.hallSlamAt = -1;
+      this.slamBedroomDoor();
+    }
+    if (this.preay && !this.done("sighting") && !this.lights.flashing && this.doorwayInView >= 0.08)
       this.sighting();
     if (
       !this.done("upstairs") &&
       !this.upstairs.walking &&
-      (this.done("sighting") || since > UPSTAIRS.fallback)
+      (this.done("sighting") || since > UPSTAIRS.fallback + 6)
     ) {
       if (!this.sightingLive) this.upstairs.start();
     }
@@ -1374,6 +1524,20 @@ export class StudioScares {
     }
   }
 
+  /** The bedroom door swung to with a bang from the back of the house. */
+  private slamBedroomDoor(): void {
+    const door = this.doors.get("haunt_bedroom_door");
+    const at = door?.node.getAbsolutePosition() ?? runtime(DOORWAY.x, DOORWAY.y, 1.2);
+    if (door) {
+      door.target = door.closedRad;
+      door.speed = 9;
+      door.closingLatch = "none";
+    }
+    this.play("doorSlam", at, 1);
+    this.lights.mainsDip(0.35);
+    this.score().pressure(0.45);
+  }
+
   private endUpstairs(): void {
     this.upstairs.lastFootfall();
     this.upstairs.stop();
@@ -1381,9 +1545,10 @@ export class StudioScares {
   }
 
   /**
-   * Beat 5: the weak supply fails and the house is dark; lightning through the airwell
-   * shows a woman standing in the back room's doorway, quite still, facing Sora; in the
-   * next flash the doorway is empty. No sound but the rain, and the thunder after.
+   * Beat 5: the weak supply all but fails; lightning flickers down the open airwell onto
+   * the back room's doorway, and a woman is standing in it, facing Sora. With each flash
+   * she is a step nearer, her head lower; on the last she is close, and then the dark,
+   * and no one. A blow on the first sight of her, a harder one on the last.
    */
   private sighting(): void {
     const preay = this.preay;
@@ -1391,55 +1556,65 @@ export class StudioScares {
     this.game.flags.set(studioScareFlag("sighting"), true);
     this.sightingLive = true;
     this.score().pressure(0);
-    this.lights.mainsDip(2.0);
-    this.play("bulbFlicker", this.marker("airwell_bulb", runtime(1.95, 8.0, 2.02)), 0.4);
+    this.lights.mainsDip(2.2);
+    this.play("bulbFlicker", this.marker("airwell_bulb", runtime(1.95, 8.0, 2.02)), 0.7);
     const open = this.isDoorOpen("haunt_bedroom_door");
     const feet = open ? runtime(DOORWAY.x, DOORWAY.y, FLOOR) : runtime(DOORWAY.x, 8.9, FLOOR);
-    // Lightning straight down the open airwell, onto the doorway.
     const sky = runtime(2.1, 7.5, 3.9);
-    const onDoor = runtime(DOORWAY.x, DOORWAY.y, 1.1);
     const cold = new Color3(0.72, 0.8, 1);
-    this.falls.push({
-      time: 0,
-      cues: [
-        {
-          at: 0.06,
-          play: () => {
-            const eye = this.game.camera.globalPosition;
-            preay.place(feet, Math.atan2(eye.x - feet.x, eye.z - feet.z));
-            preay.setHorror({ neckTilt: 0.1, hunch: 0.15, overShoulder: 0 });
-            preay.standStill(0);
-            this.setFigureLayer(SEEN);
-            preay.setEnabled(true);
-            for (const mesh of this.figure) mesh.computeWorldMatrix(true);
-            this.lights.strikeFrom(
-              sky,
-              onDoor,
-              this.figure,
-              { pulses: [0], decay: 0.16 },
-              0.9,
-              cold,
-            );
-          },
+    // Four flashes, a stride nearer each time (never closer than 1.5 m).
+    const pulses = [0, 0.32, 0.62, 0.9];
+    const eye0 = this.game.camera.globalPosition.clone();
+    const toward = new Vector3(eye0.x - feet.x, 0, eye0.z - feet.z);
+    const room = Math.max(0, toward.length() - 1.5);
+    toward.normalize();
+    // Out of the doorway's shadow from the first flash, into the airwell's light.
+    const at = (k: number) => feet.add(toward.scale(Math.min(room, 0.55 + k * 0.5)));
+    const key = runtime(0.95, 8.05, 2.95);
+    const pose = (k: number) => {
+      const p = at(k);
+      this.lightGhost(key, p.add(new Vector3(0, 1.25, 0)), runtime(0.6, 10.3, 1.9));
+      const eye = this.game.camera.globalPosition;
+      preay.place(p, Math.atan2(eye.x - p.x, eye.z - p.z));
+      preay.setHorror({ neckTilt: 0.1 + k * 0.12, hunch: 0.12 + k * 0.12, overShoulder: 0 });
+      if (k === 3) preay.triggerTwitch(0.8, 0.3);
+      preay.standStill(0);
+      for (const mesh of this.figure) mesh.computeWorldMatrix(true);
+    };
+    const cues: Cue[] = pulses.map((t, k) => ({
+      at: 0.05 + t,
+      play: () => {
+        pose(k);
+        if (k === 0) {
+          this.setFigureLayer(SEEN);
+          preay.setEnabled(true);
+          this.lights.strikeFrom(
+            sky,
+            at(1).add(new Vector3(0, 1.1, 0)),
+            this.figure,
+            { pulses, decay: 0.13 },
+            1.1,
+            cold,
+          );
+          this.surprise(1);
+        }
+        if (k === 3) this.surprise(0.75);
+      },
+    }));
+    cues.push(
+      {
+        // In the dark after the last flash she is gone.
+        at: 0.05 + pulses[3] + 0.32,
+        play: () => {
+          preay.setEnabled(false);
+          this.setFigureLayer(UNSEEN);
+          this.unlightGhost();
+          this.sightingLive = false;
         },
-        {
-          // In the dark between the flashes she is gone.
-          at: 0.67,
-          play: () => {
-            preay.setEnabled(false);
-            this.setFigureLayer(UNSEEN);
-          },
-        },
-        {
-          at: 1.38,
-          play: () => {
-            this.lights.strikeFrom(sky, onDoor, [], { pulses: [0], decay: 0.12 }, 0.85, cold);
-            this.sightingLive = false;
-          },
-        },
-        { at: 2.1, play: () => this.score().pressure(0.2) },
-      ],
-    });
+      },
+      { at: 2.2, play: () => this.score().pressure(0.3) },
+    );
+    this.falls.push({ time: 0, cues });
   }
 
   // ---------------------------------------------------------------- solid Havok door system
@@ -1712,6 +1887,42 @@ export class StudioScares {
     return new Vector3(p.x < -2.3 ? 1 : -1, 0, 0);
   }
 
+  private makeGhostLights(): void {
+    const key = (this.ghostKey = new SpotLight(
+      "studio_ghost_key",
+      Vector3.Zero(),
+      Vector3.Down(),
+      0.9,
+      2,
+      this.scene,
+    ));
+    key.diffuse = new Color3(0.72, 0.8, 1);
+    key.specular = new Color3(0.6, 0.68, 0.85);
+    key.range = 7;
+    key.intensity = 0;
+    key.includedOnlyMeshes = this.figure;
+    const rim = (this.ghostRim = new PointLight("studio_ghost_rim", Vector3.Zero(), this.scene));
+    rim.diffuse = new Color3(0.55, 0.62, 0.8);
+    rim.range = 3.5;
+    rim.intensity = 0;
+    rim.includedOnlyMeshes = this.figure;
+  }
+
+  /** The storm's light on her from `from` (aimed at her chest), a rim from `behind`. */
+  private lightGhost(from: Vector3, chest: Vector3, behind: Vector3): void {
+    if (!this.ghostKey || !this.ghostRim) return;
+    this.ghostKey.position.copyFrom(from);
+    this.ghostKey.direction.copyFrom(chest.subtract(from).normalize());
+    this.ghostRim.position.copyFrom(behind);
+    this.ghostLit = true;
+  }
+
+  private unlightGhost(): void {
+    this.ghostLit = false;
+    if (this.ghostKey) this.ghostKey.intensity = 0;
+    if (this.ghostRim) this.ghostRim.intensity = 0;
+  }
+
   private setFigureLayer(mask: number): void {
     for (const mesh of this.figure) mesh.layerMask = mask;
   }
@@ -1731,6 +1942,17 @@ export class StudioScares {
   }
 
   /** Plays one of a kind's recordings at `at` (never the same one twice running). */
+  /**
+   * The moment she is seen: a deep blow and the close shock on top of it. Sound only:
+   * the view never moves by itself (a kick of the camera read as the game misbehaving).
+   * `strength` 0–1.
+   */
+  private surprise(strength = 1): void {
+    const eye = this.game.camera.globalPosition;
+    this.play("sting", eye, strength);
+    this.score().sting("shock", 0.8 * strength + 0.2);
+  }
+
   private play(kind: Kind, at: Vector3, loudness = 1): StaticSound | null {
     const pool = this.sfx.get(kind);
     if (!pool || !pool.voices.length) return null;
