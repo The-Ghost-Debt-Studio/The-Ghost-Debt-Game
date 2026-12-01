@@ -102,31 +102,55 @@ export interface Objective {
 
 /**
  * What to do now, in the top-left corner: one line, or a short checklist that
- * ticks itself off, so the next step is never a guess.
+ * ticks itself off, so the next step is never a guess. On mobile / compact screens
+ * the checklist collapses into a small tap-to-expand badge so it never blocks play.
  */
 export class Objectives {
   private readonly node = element("div", "story-objectives");
+  private readonly toggle = document.createElement("button");
+  private readonly list = document.createElement("ul");
+  private expanded = false;
 
   constructor() {
     this.node.setAttribute("role", "status");
     this.node.setAttribute("aria-live", "polite");
+    this.toggle.type = "button";
+    this.toggle.className = "story-objectives-toggle";
+    this.toggle.tabIndex = -1;
+    this.toggle.setAttribute("aria-expanded", "false");
+    this.toggle.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+    this.toggle.addEventListener("pointerdown", (e) => e.stopPropagation());
+    this.toggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.expanded = !this.expanded;
+      this.node.classList.toggle("expanded", this.expanded);
+      this.toggle.setAttribute("aria-expanded", String(this.expanded));
+    });
+    this.list.className = "story-objectives-list";
+    this.node.append(this.toggle, this.list);
   }
 
   show(lines: readonly Objective[]): void {
-    const list = document.createElement("ul");
+    const items: HTMLLIElement[] = [];
+    let remaining = 0;
     for (const line of lines) {
       const item = document.createElement("li");
       item.textContent = line.text;
       item.classList.toggle("done", !!line.done);
       item.classList.toggle("sub", !!line.sub);
-      list.append(item);
+      if (!line.done && (line.sub || lines.length === 1)) remaining++;
+      items.push(item);
     }
-    this.node.replaceChildren(list);
+    this.list.replaceChildren(...items);
+    const label = t("objective.toggle");
+    this.toggle.textContent = remaining > 0 ? `${label} · ${remaining}` : label;
     this.node.classList.add("shown");
   }
 
   hide(): void {
-    this.node.classList.remove("shown");
+    this.expanded = false;
+    this.node.classList.remove("shown", "expanded");
+    this.toggle.setAttribute("aria-expanded", "false");
   }
 }
 
@@ -168,7 +192,9 @@ export class Subtitles {
   /** Shows a line; a long one is split at sentence breaks and shown in turn. */
   async say(speaker: string, text: string, seconds: number): Promise<void> {
     const sequence = ++this.sequence;
-    const chunks = subtitleChunks(text);
+    const compact =
+      typeof window !== "undefined" && (window.innerWidth <= 680 || window.innerHeight <= 480);
+    const chunks = subtitleChunks(text, compact ? 44 : SUBTITLE_CHARS);
     for (const chunk of chunks) {
       if (sequence !== this.sequence) return;
       this.render(speaker, chunk);

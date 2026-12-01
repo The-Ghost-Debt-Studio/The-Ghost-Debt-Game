@@ -111,13 +111,12 @@ export class TouchControls {
     this.knob.className = "touch-stick-knob";
     this.stick.append(this.knob);
 
-    const rotate = document.createElement("p");
-    rotate.className = "touch-rotate";
-    rotate.textContent = t("touch.rotate");
+    const stickAnchor = document.createElement("div");
+    stickAnchor.className = "touch-stick-anchor";
 
     root.append(
+      stickAnchor,
       this.stick,
-      rotate,
       this.group("touch-top", TOP),
       this.group("touch-extras", EXTRAS),
       this.group("touch-actions", ACTIONS),

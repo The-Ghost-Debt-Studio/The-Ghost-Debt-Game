@@ -74,6 +74,33 @@ shot() { # NAME ID START DUR FADE FILTERS
   printf '%-30s %5.2fs mono   peak %5.1f -> -3 dB\n' "$name" "$dur" "$level"
 }
 
+# Studio-only foley. The damp friction take and bed frame are in
+# ep1-village-haunt-freesound.json; the other takes are in ep1-studio-freesound.json.
+wet_heel() { # variation, onset of foot on wood, onset of wet friction
+  local name="sfx_ep1_studio_wet_heel_$1" level
+  ffmpeg -hide_banner -loglevel error -y \
+    -ss "$2" -i "$(src 766212)" -ss "$3" -i "$(src 455272)" -filter_complex "
+      [0:a]atrim=duration=0.24,asetpts=PTS-STARTPTS,highpass=f=65,lowpass=f=1900,volume=20,afade=t=out:st=0.12:d=0.12[heel];
+      [1:a]atrim=duration=0.16,asetpts=PTS-STARTPTS,highpass=f=540,lowpass=f=5400,volume=0.48,afade=t=in:d=0.012,afade=t=out:st=0.07:d=0.09,adelay=55:all=1[peel];
+      [heel][peel]amix=inputs=2:normalize=0,aresample=48000,aformat=channel_layouts=mono,afade=t=in:d=0.003" "$TMP/heel.wav"
+  level=$(peak "$TMP/heel.wav")
+  encode "$TMP/heel.wav" "$(calc "-3 - ($level)")" "$name" 72
+}
+
+wet_heel 1 14.38 2.25
+wet_heel 2 15.14 11.41
+wet_heel 3 23.34 16.86
+shot sfx_ep1_studio_panel_tap 448359 16.17 0.27 0.08 "highpass=f=65,lowpass=f=3200"
+shot sfx_ep1_studio_bed_joint 570599 1.86 0.60 0.16 "highpass=f=75,lowpass=f=2100"
+# Teak takes the weight first, followed by the short rattle of the brass buckle.
+ffmpeg -hide_banner -loglevel error -y -ss 16.17 -i "$(src 448359)" -ss 0.18 -i "$(src 181115)" \
+  -filter_complex "[0:a]atrim=duration=0.22,asetpts=PTS-STARTPTS,highpass=f=65,lowpass=f=1400,volume=2.4[wood];
+    [1:a]atrim=duration=0.31,asetpts=PTS-STARTPTS,highpass=f=950,lowpass=f=5600,volume=0.34,adelay=27:all=1[brass];
+    [wood][brass]amix=inputs=2:normalize=0,afade=t=in:d=0.002,afade=t=out:st=0.17:d=0.17,aresample=48000,aformat=channel_layouts=mono" "$TMP/strap.wav"
+level=$(peak "$TMP/strap.wav")
+encode "$TMP/strap.wav" "$(calc "-3 - ($level)")" sfx_ep1_studio_strap_catch 72
+if [[ ${1:-} == --haunts-only ]]; then exit 0; fi
+
 # ---- Seamless environmental & dread beds
 loop amb_ep1_studio_rain      812182 8   55 stereo -20 3   "highpass=f=65,lowpass=f=4800"
 loop amb_ep1_studio_dread_bed 609149 6   52 stereo -22 3   "highpass=f=32,lowpass=f=480"

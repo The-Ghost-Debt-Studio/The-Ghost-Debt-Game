@@ -50,6 +50,16 @@ export default defineConfig({
     target: "es2022",
     sourcemap: true,
     chunkSizeWarningLimit: 4000,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules/@babylonjs/core")) return "babylon-core";
+          if (id.includes("node_modules/@babylonjs/loaders")) return "babylon-loaders";
+          if (id.includes("node_modules/@babylonjs/havok")) return "babylon-havok";
+          return undefined;
+        },
+      },
+    },
   },
   server: {
     port: 5173,

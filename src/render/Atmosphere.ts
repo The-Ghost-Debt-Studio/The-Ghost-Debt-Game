@@ -35,6 +35,8 @@ export class Atmosphere {
   mood: Mood = { fear: 0, scare: 0, memory: false };
   /** Exposure with Sora's lamp open at arm's length, and the most the eye ever reaches. */
   baseExposure = 1.5;
+  /** A momentary darkening on top of the eye's own exposure (1: none), for a scare. */
+  dim = 1;
   maxExposure = 4.5;
   private lut: RawTexture3D;
   private readonly curves: ColorCurves | null;
@@ -117,7 +119,7 @@ export class Atmosphere {
       targetExposure(light, this.baseExposure, this.maxExposure),
     );
     const ip = this.main.imageProcessing;
-    ip.exposure = exposure * Math.pow(2, this.settings.brightness);
+    ip.exposure = exposure * Math.pow(2, this.settings.brightness) * this.dim;
     // How far the eye has adjusted towards the dark (0 at the base exposure, 1 at the cap).
     const adjusted = Math.max(
       0,
