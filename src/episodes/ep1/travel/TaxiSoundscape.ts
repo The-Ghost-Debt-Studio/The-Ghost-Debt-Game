@@ -18,7 +18,6 @@ import {
   ghostScreechSting,
   glassNailScrape,
   mudSprint,
-  neckBreathWhisper,
   radioStatic,
   seatSpringCreak,
   subTensionDrone,
@@ -26,10 +25,10 @@ import {
   windowSlap,
 } from "../audio/taxiDreadSounds";
 import {
-  TAXI_BONNET,
+  TAXI_GARDEN_FLASHES,
   TAXI_MIRROR,
+  TAXI_SORA_TURN,
   TAXI_PASSES,
-  TAXI_STANDER,
   TAXI_WINDOW,
   taxiPass,
   taxiPassBeat,
@@ -57,15 +56,11 @@ export function taxiNightLevels(t: number): { forest: number; radio: number } {
     ramp(t, 55.8, 57) * (1 - ramp(t, 61, 67)),
   );
   let radio =
-    0.08 +
-    0.28 * Math.exp(-(((t - TAXI_STANDER.snapAt) / 1.4) ** 2)) +
-    0.34 * Math.exp(-(((t - 30.2) / 3.2) ** 2)) +
-    0.5 * Math.exp(-(((t - 37.8) / 1.6) ** 2));
+    0.08 + 0.34 * Math.exp(-(((t - 30.2) / 3.2) ** 2)) + 0.5 * Math.exp(-(((t - 37.8) / 1.6) ** 2));
   for (const beat of [
     ...TAXI_PASSES.map(taxiPassBeat),
     TAXI_WINDOW.beat,
-    TAXI_MIRROR.lean.beat,
-    TAXI_BONNET.beat,
+    TAXI_MIRROR.seated.from + 0.6,
   ])
     radio += 0.75 * Math.exp(-(((t - beat) / 0.7) ** 2));
   return { forest: 1 - hush, radio: Math.min(1, radio) };
@@ -85,8 +80,7 @@ export function taxiAnxietyLevel(t: number): number {
     ramp(t, 56, 60.5) * 0.35 -
     ramp(t, 61.8, 64.6) * 0.62;
   const vacuumBoost = taxiVacuumDuck(t) * 0.55;
-  const bonnetSpike = Math.exp(-(((t - TAXI_BONNET.beat) / 1.6) ** 2)) * 0.72;
-  return Math.max(0, Math.min(1, base + vacuumBoost + bonnetSpike));
+  return Math.max(0, Math.min(1, base + vacuumBoost));
 }
 
 /** The driver lifts off the throttle when something crosses ahead, then drives on harder. */
@@ -188,10 +182,10 @@ export class TaxiSoundscape {
     );
     this.meter.volume = 0.44;
 
-    // Real-time 3D HRTF-tracked barefoot mud sprint during Beat 4a jungle chase
+    // Real-time 3D HRTF-tracked rush of air as she is carried out of the jungle (Beat 4a): she never runs.
     this.sprint = await audio.spatialSound(
       "taxi_sprint",
-      buffer(mudSprint(rate, seededRandom(225))),
+      buffer(ghostRush(rate, seededRandom(225), 1, -1)),
       "threat",
       Vector3.Zero(),
       { minDistance: 1.2, maxDistance: 32 },
@@ -229,7 +223,6 @@ export class TaxiSoundscape {
       th3Buf,
       slamRecBuf,
       scrapeRecBuf,
-      neckRecBuf,
       wh1Buf,
       wh2Buf,
       wh3Buf,
@@ -246,7 +239,6 @@ export class TaxiSoundscape {
       loadRecorded("sfx_ep1_taxi_thunder_3", () => thunderCrack(rate, seededRandom(236))),
       loadRecorded("sfx_ep1_taxi_window_slam", () => windowSlap(rate, seededRandom(230))),
       loadRecorded("sfx_ep1_taxi_glass_scrape", () => glassNailScrape(rate, seededRandom(251))),
-      loadRecorded("sfx_ep1_taxi_neck_breath", () => neckBreathWhisper(rate, seededRandom(247))),
       loadRecorded("sfx_ep1_taxi_whisper_1", () => whispers(rate, seededRandom(233))),
       loadRecorded("sfx_ep1_taxi_whisper_2", () => whispers(rate, seededRandom(234))),
       loadRecorded("sfx_ep1_taxi_whisper_3", () => whispers(rate, seededRandom(237))),
@@ -373,31 +365,6 @@ export class TaxiSoundscape {
       0.45,
       12,
     );
-    const screechRear = await spatialShot(
-      "taxi_screech_rear",
-      buffer(ghostScreechSting(rate, seededRandom(246))),
-      "threat",
-      new Vector3(0.24, 1.12, -0.35),
-      0.35,
-      8,
-    );
-    // Ultra-close 22 cm binaural behind-ear breath (real close-mic recording + icy synth whisper layer)
-    const neckBreathReal = await spatialShot(
-      "taxi_neck_breath_real",
-      neckRecBuf,
-      "threat",
-      new Vector3(0.24, 1.1, -0.26),
-      0.2,
-      3.2,
-    );
-    const neckBreathSynth = await spatialShot(
-      "taxi_neck_breath_synth",
-      buffer(neckBreathWhisper(rate, seededRandom(247))),
-      "threat",
-      new Vector3(0.22, 1.12, -0.3),
-      0.22,
-      3.5,
-    );
     const breathSeated = await spatialShot(
       "taxi_back_seat_breath",
       buffer(breathOut(rate, seededRandom(232))),
@@ -487,19 +454,17 @@ export class TaxiSoundscape {
     this.cues.push({ at: 14.0, play: playThunder(0.58, false) });
     this.cues.push({ at: 16.8, play: playAt(splashLeft, 0.36, 1.02) });
 
-    // BEAT 1 (17.4..24.0 s): Verge watcher — dread swell, then splintering branch snap + double lightning crack!
-    this.cues.push({ at: TAXI_STANDER.level - 1.3, play: () => this.score.sting("swell", 0.56) });
-    this.cues.push({ at: TAXI_STANDER.snapAt - 0.03, play: playAt(snap, 0.88) });
-    this.cues.push({ at: TAXI_STANDER.snapAt + 0.03, play: playThunder(0.66, true) });
-    // Subtle eerie splash/scrape off right rear fender right as cab passes where she stood
+    // The storm closes in over the first of the forest: a nearer stroke, a branch down in the trees.
+    this.cues.push({ at: 22.7, play: playThunder(0.6, false) });
+    this.cues.push({ at: 24.1, play: playAt(snap, 0.42, 0.9) });
     this.cues.push({ at: 23.65, play: playAt(splashRight, 0.44, 0.82) });
 
-    // MICRO-DREAD BEAT (~30.2 s): Subtle distant jungle presence & back-cabin chill bridging Beat 1 -> Beat 2
+    // MICRO-DREAD BEAT (~30.2 s): a distant presence in the jungle and a chill in the back of the cab
     this.cues.push({ at: 29.8, play: playAt(splashLeft, 0.32, 0.88) });
     this.cues.push({ at: 30.35, play: playAt(whisper1, 0.36, 0.92) });
     this.cues.push({ at: 32.8, play: playAt(elecFlicker, 0.34, 1.04) });
 
-    // BEAT 2 (37.05..38.03 s, beat 37.78 s): Relay sputter -> suffocating silence -> blistering Doppler sprint!
+    // BEAT 1 (37.25..38.2 s, beat 37.78 s): relay sputter -> suffocating silence -> the rush of her carried past!
     const cross = taxiPass("crossing"),
       overtake = taxiPass("overtake");
     const crossBeat = taxiPassBeat(cross);
@@ -517,32 +482,24 @@ export class TaxiSoundscape {
     this.cues.push({ at: crossBeat + 0.24, play: playAt(splashRight, 0.56, 0.9) });
     this.cues.push({ at: crossBeat + 0.44, play: () => this.score.ring() });
 
-    // BEAT 3 (46.0..49.2 s seated -> 52.02..54.15 s snap-lunge):
-    // Mirror presence -> back-seat leather/spring weight shift -> 22 cm behind-ear breath (leads visual!) -> lunge!
-    const { seated, lean } = TAXI_MIRROR;
+    // The stupa garden in the forest: thunder after each stroke that shows it.
+    for (const flash of TAXI_GARDEN_FLASHES)
+      this.cues.push({ at: flash + 0.45, play: playThunder(0.62, false) });
+
+    // BEAT 2 (46.0..53.8 s): her face comes into the rear-view mirror, behind Sora; a breath
+    // from the empty back seat, a whisper, and later one more, as she watches.
+    const { seated } = TAXI_MIRROR;
     this.cues.push({ at: seated.from + 0.22, play: () => this.score.sting("swell", 0.56) });
     this.cues.push({ at: seated.from + 0.52, play: playAt(breathSeated, 0.66) });
     this.cues.push({ at: seated.from + 1.15, play: playAt(whisper1, 0.44, 0.96) });
-    // Pure Shutter / P.T. chill: heavy back-seat spring creak right behind Sora BEFORE the lunge!
-    this.cues.push({ at: lean.from - 0.42, play: playAt(seatCreak, 0.78) });
-    this.cues.push({ at: lean.from - 0.38, play: playAt(seatCreakSynth, 0.42) });
-    this.cues.push({ at: lean.beat - 0.32, play: playAt(arcZap, 0.68) });
-    this.cues.push({ at: lean.beat - 0.3, play: playAt(elecFlicker, 0.58) });
-    // Audio leads visual by 0.22 s: icy wet breath 22 cm behind Sora's right ear!
-    this.cues.push({ at: lean.from - 0.02, play: playAt(neckBreathReal, 0.96) });
-    this.cues.push({ at: lean.from, play: playAt(neckBreathSynth, 0.58) });
-    this.cues.push({ at: lean.from + 0.06, play: playAt(whisper2, 0.66) });
-    this.cues.push({
-      at: lean.beat - this.score.lead("shock"),
-      play: () => this.score.sting("shock", 0.98),
-    });
-    this.cues.push({ at: lean.beat - 0.02, play: playAt(screechRear, 0.72) });
-    this.cues.push({ at: lean.beat + 0.02, play: playThunder(0.86, true) });
-    this.cues.push({ at: lean.beat + 0.24, play: playAt(soraGasp1, 0.54) });
-    this.cues.push({ at: lean.beat + 0.36, play: () => this.score.ring() });
-    this.cues.push({ at: lean.to - 0.12, play: () => whisper2.stop() });
+    this.cues.push({ at: 51.9, play: playAt(seatCreak, 0.42) });
+    this.cues.push({ at: 51.94, play: playAt(seatCreakSynth, 0.22) });
+    this.cues.push({ at: 52.3, play: playAt(whisper2, 0.38, 0.94) });
 
-    // BEAT 4a (57.30..57.88 s): Precursor crack -> real-time HRTF mud sprint -> violent right-glass SLAM #1!
+    // Sora's breath catches as she is turned to her window.
+    this.cues.push({ at: TAXI_SORA_TURN.from + 0.25, play: playAt(soraGasp1, 0.46) });
+
+    // BEAT 3a (57.30..57.88 s): precursor crack -> her rush tracked out of the jungle -> right-glass SLAM!
     this.cues.push({ at: 55.64, play: playThunder(0.68, true) });
     this.cues.push({ at: overtake.start - 0.22, play: () => this.sprint?.play() });
     const slapBeat = taxiPassBeat(overtake);
@@ -559,7 +516,7 @@ export class TaxiSoundscape {
     this.cues.push({ at: 58.92, play: playAt(glassScrapeSynth, 0.44) });
     this.cues.push({ at: 59.35, play: playAt(whisper3, 0.56, 0.94) });
 
-    // BEAT 4b (60.16..60.96 s, beat 60.56 s): Total blackout -> deepest vacuum -> PEAK eye-level glass impact!
+    // BEAT 3b (60.16..60.96 s, beat 60.56 s): total blackout -> deepest vacuum -> her face at the glass!
     this.cues.push({ at: TAXI_WINDOW.beat - 0.88, play: playAt(arcZap, 0.78) });
     this.cues.push({ at: TAXI_WINDOW.beat - 0.85, play: playAt(elecFlicker, 0.68) });
     this.cues.push({
@@ -573,18 +530,6 @@ export class TaxiSoundscape {
     this.cues.push({ at: TAXI_WINDOW.beat + 0.14, play: playAt(gasp, 0.95) });
     this.cues.push({ at: TAXI_WINDOW.beat + 0.24, play: playAt(soraGasp2, 0.6) });
     this.cues.push({ at: TAXI_WINDOW.beat + 0.4, play: () => this.score.ring() });
-
-    // BEAT 5 (65.45..65.72 s, beat 65.56 s): False calm during braking -> sudden zap -> unexpected BONNET flash!
-    this.cues.push({ at: TAXI_BONNET.start - 0.16, play: playAt(arcZap, 0.76) });
-    this.cues.push({ at: TAXI_BONNET.start - 0.14, play: playAt(elecFlicker, 0.64) });
-    this.cues.push({
-      at: TAXI_BONNET.beat - this.score.lead("shock"),
-      play: () => this.score.sting("shock", 0.96),
-    });
-    this.cues.push({ at: TAXI_BONNET.beat - 0.02, play: playAt(screechFront, 0.9) });
-    this.cues.push({ at: TAXI_BONNET.beat + 0.01, play: playThunder(0.94, true) });
-    this.cues.push({ at: TAXI_BONNET.beat + 0.06, play: playAt(brake, 0.84) });
-    this.cues.push({ at: TAXI_BONNET.beat + 0.36, play: () => this.score.ring() });
   }
 
   /** Starts the beds. Cues before `t` (a resumed ride) are not replayed. */
