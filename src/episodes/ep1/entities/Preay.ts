@@ -120,6 +120,17 @@ export class Preay {
         mat.alphaCutOff = 0.5;
         mat.needDepthPrePass = true;
         mat.backFaceCulling = false;
+        // Hair catches light along its strands, not in round spots; soaked, it shines.
+        mat.anisotropy.isEnabled = true;
+        mat.anisotropy.intensity = 0.85;
+        mat.clearCoat.isEnabled = true;
+        mat.clearCoat.intensity = 0.4;
+        mat.clearCoat.roughness = 0.22;
+      } else {
+        // Drowned: a thin film of water over her skin and the cloth clinging to her.
+        mat.clearCoat.isEnabled = true;
+        mat.clearCoat.intensity = 0.5;
+        mat.clearCoat.roughness = 0.3;
       }
       mesh.material = mat;
     }

@@ -21,6 +21,7 @@ import { t, type StringKey } from "@/data/strings";
 import { Objectives, type Objective } from "@/ui/html/StoryUi";
 import { StudioDetails } from "./StudioDetails";
 import { StudioScares } from "./StudioScares";
+import { StudioQuests } from "./StudioQuests";
 import { STUDIO_DOORS, studioSpaceAt, type StudioDoorId } from "../data/studioScares";
 import { shufflePosters } from "./posterShuffle";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -32,6 +33,8 @@ import { EpisodeClockUi } from "../clock/EpisodeClock";
 const ILLUSTRATION = "interact_illustration";
 const DRAWER = "interact_drawer";
 const DOOR = "interact_door";
+/** The stair gate swung right open over the stairs (rad). */
+const GATE_OPEN = 1.15;
 const PHONE = "interact_telephone";
 const BATH_FAUCET = "interact_bath_faucet";
 const DOOR_IDS = new Set<string>(Object.keys(STUDIO_DOORS));
@@ -81,12 +84,16 @@ export class Prologue {
   private bell = new PhoneBell(null);
   private room: StaticSound | null = null;
   private playTime = 0;
+  /** The stair gate's swing (rad, 0 shut and latched). */
+  private gateAngle = 0;
   private wasFlashing = false;
   private readonly taking = new Set<string>();
   private readonly objectives = new Objectives();
   private clock: EpisodeClockUi | null = null;
   details!: StudioDetails;
   scares!: StudioScares;
+  /** The lamp's kerosene, the fare, Yay Mey's letters and the fuse. */
+  quests!: StudioQuests;
 
   constructor(private readonly game: Game) {}
 
@@ -143,6 +150,10 @@ export class Prologue {
     // The picture off the wall, the shadow in the lightning, the altar torn down.
     this.scares = new StudioScares(game, this.lights, () => this.score);
     await this.scares.load();
+    this.quests = new StudioQuests(game);
+    await this.quests.load();
+    this.quests.onProgress = () => this.showObjectives();
+    this.quests.onAction = (action) => this.scares.onQuestAction(action);
     // Rain runs down the glass of both balcony doors.
     for (const glass of game.scene.meshes.filter((m) => /^window_glass/.test(m.name)))
       this.rain.push(new Rain(game.scene, glass));
@@ -262,6 +273,7 @@ export class Prologue {
         : undefined,
     );
     game.bus.on("interact:focus", ({ id }) => {
+      this.quests?.onFocus(id);
       if (id === DRAWER && !this.drawerOpen) game.hints.show("hint.drawer", 8);
       if (id === "matchbox") game.hints.show("hint.takeMatches", 8);
       if (id === "interact_sketchbook") game.hints.show("hint.takeSketchbook", 6);
@@ -366,6 +378,7 @@ export class Prologue {
     this.score.update(dt);
     this.bell.update(dt);
     this.scares.update(dt, this.ringing);
+    this.quests.update(dt);
     this.clock?.update(dt);
     // Smoothly shift room reverb & street-rain occlusion between front studio, back room & tiled bathroom.
     game.audio?.setSpace(studioSpaceAt(game.camera.globalPosition), 1.6);
@@ -450,7 +463,7 @@ export class Prologue {
     } else void this.ink.spill(0.01);
     if (game.flags.has("ep1.clock.stopped")) this.lights.snuffCandle();
     this.showObjectives();
-    await this.until(() => KIT.every((item) => game.inventory.has(item)));
+    await this.until(() => KIT.every((item) => game.inventory.has(item)) && this.quests.complete());
     game.flags.set("ep1.kit.collected", true);
     game.satchel.close();
 
@@ -478,7 +491,6 @@ export class Prologue {
     const cutOff = this.say(LINES.call3);
     await this.wait(LINES.call3.seconds - 0.35);
     game.audio?.duckAmbience(0.24, 0.3);
-    // The scream is in the earpiece, nowhere else: no sting, no flash to go with it.
     this.play("scream");
     await cutOff;
     await this.wait(0.55);
@@ -496,6 +508,26 @@ export class Prologue {
     this.scares?.onPhoneAnswered?.();
   }
 
+  /** The stair gate turns on its hinges to `angle` rad (0 shut) over `seconds`. */
+  private swingGate(angle: number, seconds: number, ease: "out" | "in" | "even"): Promise<void> {
+    const gate = this.node?.(DOOR);
+    if (!gate) return Promise.resolve();
+    const from = this.gateAngle;
+    let t = 0;
+    return new Promise((done) => {
+      const obs = this.game.scene.onBeforeRenderObservable.add(() => {
+        t = Math.min(1, t + this.game.deltaSeconds / seconds);
+        const k =
+          ease === "out" ? 1 - (1 - t) ** 3 : ease === "in" ? t * t * t : t * t * (3 - 2 * t);
+        this.gateAngle = from + (angle - from) * k;
+        gate.rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), -this.gateAngle);
+        if (t < 1) return;
+        obs.remove();
+        done();
+      });
+    });
+  }
+
   private async leave(): Promise<void> {
     const game = this.game;
     game.cutscene = true;
@@ -506,17 +538,7 @@ export class Prologue {
     if (gatePos && this.scares?.playDoorOpen) this.scares.playDoorOpen(gatePos);
     else this.play("drawer");
     // Visually swing the wooden stair gate open as Sora heads downstairs into the night.
-    if (gate) {
-      let swing = 0;
-      const obs = game.scene.onBeforeRenderObservable.add(() => {
-        swing = Math.min(1, swing + game.deltaSeconds / 0.65);
-        gate.rotationQuaternion = Quaternion.RotationAxis(
-          Vector3.Up(),
-          -(1 - (1 - swing) ** 3) * 1.15,
-        );
-        if (swing >= 1) obs.remove();
-      });
-    }
+    void this.swingGate(GATE_OPEN, 0.65, "out");
     this.score.pressure(0);
     await game.fade.to(1, 1.5);
     for (const sound of this.loops) sound.stop();
@@ -559,6 +581,7 @@ export class Prologue {
     const game = this.game;
     this.waiting.get(id)?.();
     this.waiting.delete(id);
+    if (this.quests?.onUse(id)) return;
 
     const pickup = PICKUPS[id];
     if (pickup) {
@@ -599,7 +622,8 @@ export class Prologue {
       const gatePos = this.node?.(DOOR)?.getAbsolutePosition();
       const ready =
         game.flags.get("ep1.phone.answered", false) &&
-        KIT.every((item) => game.inventory.has(item));
+        KIT.every((item) => game.inventory.has(item)) &&
+        this.quests.complete();
       if (!ready) {
         if (gatePos) this.scares?.playDoorLatch?.(gatePos);
         game.hints.show(this.stairGateHint(), 8);
@@ -618,7 +642,8 @@ export class Prologue {
     if (this.ringing) return "hint.answerPhoneFirst";
     const missing = KIT.find((item) => !this.game.inventory.has(item));
     if (missing) return KIT_HINTS[missing];
-    if (!this.game.flags.get("ep1.phone.answered", false)) return "hint.notReadyToLeave";
+    const called = this.game.flags.get("ep1.phone.answered", false);
+    if (!called || !this.quests.complete()) return "hint.notReadyToLeave";
     return "hint.leaveDownstairs";
   }
 
@@ -641,6 +666,7 @@ export class Prologue {
       });
     if (restoring) move(1);
     else {
+      this.scares?.onDrawerOpened?.();
       const slide = this.game.scene.onBeforeRenderObservable.add(() => {
         t = Math.min(1, t + this.game.deltaSeconds / 0.45);
         const ease = 1 - (1 - t) ** 3;
@@ -682,18 +708,14 @@ export class Prologue {
     const nodes =
       id === "letters" ? ["letters_string", ...[0, 1, 2, 3, 4].map((i) => `letter_${i}`)] : [id];
     if (item === "satchel") game.hints.performed("hint.takeSatchel");
-    const satchelHint = () => game.hints.show("hint.satchel", 6);
-    const caught = item === "satchel" && this.scares.catchSatchel(satchelHint);
-    if (!caught) {
-      for (const name of nodes) this.node(name)?.setEnabled(false);
-      this.play("pickup");
-    }
+    for (const name of nodes) this.node(name)?.setEnabled(false);
+    this.play("pickup");
     game.inventory.add(item, count);
+    this.scares?.onItemTaken?.(item);
     if (item === "matches") game.hints.performed("hint.takeMatches");
-    // Where things go, without opening the satchel over the room (that took E away).
-    if (item === "satchel" && !caught) satchelHint();
+    if (item === "letters") this.quests.readIfAll();
+    if (item === "satchel") game.hints.show("hint.satchel", 6);
     if (!game.flags.get("ep1.kit.collected", false)) this.showObjectives();
-    // The dread rises with each thing packed, before anything has happened.
     if (!this.ringing && !game.flags.get("ep1.phone.answered", false))
       this.score.pressure(0.04 + 0.03 * KIT.filter((k) => game.inventory.has(k)).length);
     await this.saveProgress();
@@ -703,9 +725,11 @@ export class Prologue {
   private showObjectives(): void {
     const game = this.game;
     const list: Objective[] = [];
+    const called = game.flags.get("ep1.phone.answered", false);
     if (this.ringing) list.push({ text: t("objective.phone") });
     if (!KIT.every((item) => game.inventory.has(item))) list.push(...this.packingList());
-    else if (game.flags.get("ep1.phone.answered", false)) list.push({ text: t("objective.leave") });
+    list.push(...(this.quests?.objectives() ?? []));
+    if (!list.length && called) list.push({ text: t("objective.leave") });
     if (list.length) this.objectives.show(list);
     else this.objectives.hide();
   }
