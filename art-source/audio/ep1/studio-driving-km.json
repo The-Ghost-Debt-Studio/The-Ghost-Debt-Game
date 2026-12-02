@@ -8,15 +8,15 @@
       "source": "https://huggingface.co/spaces/muyleanging/VoxPocket-TTS-Demo/tree/91c9f9741fa7d927961111f6fc2397e3ad3a4a63/voices"
     },
     "mey": {
-      "direction": "An elderly woman, warm lived-in voice, calling gently to her granddaughter and growing urgent.",
-      "seed": 61,
-      "referenceText": "សូរ៉ា… ឮយាយអត់ ចៅ? ចៅមកផ្ទះវិញមក។ មកឥឡូវហ្នឹងណា ចៅ។",
+      "direction": "An old woman in her seventies, gentle raspy quiet voice, worried sad slow tone.",
+      "seed": 742,
+      "referenceText": "អាឡូ… សូរ៉ា… សូរ៉ាចៅមែនទេ? ឮយាយនិយាយអត់ចៅអើយ?",
       "reference": "studio-driving-cast/mey-reference.wav"
     },
     "driver": {
-      "direction": "A middle-aged man, low dry conversational voice, speaking quietly but firmly to his passenger.",
-      "seed": 814,
-      "referenceText": "ក្មួយ មើលទៅមុខទៅ។ កុំហៅវាអី។",
+      "direction": "An older man in his fifties, low warm raspy voice, calm slow conversational tone.",
+      "seed": 618,
+      "referenceText": "អូយ… ភ្លៀងលិចផ្លូវអស់ហើយក្មួយអើយ! យប់ស្មើនេះ មានអ្នកចាំនៅផ្ទះអត់ហ្នឹង?",
       "reference": "studio-driving-cast/driver-reference.wav"
     }
   },
@@ -24,115 +24,139 @@
     {
       "key": "studio_letters",
       "role": "sora",
-      "text": "សំបុត្រយាយ… យប់នេះ ខ្ញុំអានមិនកើតទេ។",
+      "text": "សំបុត្រយាយទៀតហើយ… យប់នេះ ខ្ញុំអត់ទាន់ហ៊ានបើកអានទេ។",
       "asset": "vo_studio_km_E1-P03-1"
     },
     {
       "key": "studio_call1",
       "role": "mey",
-      "text": "សូរ៉ា? សូរ៉ា ចៅមែនទេ? ឮយាយនិយាយទេ ចៅ?",
+      "text": "អាឡូ… សូរ៉ា… សូរ៉ាចៅមែនទេ? ឮយាយនិយាយអត់ចៅអើយ?",
       "asset": "vo_studio_km_E1-P06-1"
     },
     {
       "key": "studio_call2",
       "role": "sora",
-      "text": "យាយ? មានរឿងអីយាយ? ម៉ោងប្រាំបីជាងហើយ…",
+      "text": "ចាសយាយ! ឮតើ… មានរឿងអីហ្នឹងយាយ? យប់ស្មើនេះហើយ ម៉េចសំឡេងយាយញ័រអ៊ីចឹង?",
       "asset": "vo_studio_km_E1-P06-2"
     },
     {
       "key": "studio_call3",
       "role": "mey",
-      "text": "ចៅមកផ្ទះវិញមក។ មកឥឡូវនេះ! ពូសុខធ្វើឱ្យវាបែកហើយ… វានៅក្នុងផ្ទះ។",
+      "text": "ចៅអើយ… មកផ្ទះវិញភ្លាមមកចៅ! ពូសុខធ្វើឱ្យវាបែកហើយ… វាចូលមកដល់ក្នុងផ្ទះហើយ—",
       "asset": "vo_studio_km_E1-P06-3"
     },
     {
       "key": "studio_call4",
       "role": "sora",
-      "text": "យាយ? យាយឮខ្ញុំទេ? យាយ!",
+      "text": "អាឡូយាយ! យាយឮចៅអត់?! យាយ… ឆ្លើយចៅផងយាយ!",
       "asset": "vo_studio_km_E1-P06-4"
+    },
+    {
+      "key": "studio_after_call",
+      "role": "sora",
+      "text": "អត់កើតទេ… ខ្ញុំត្រូវប្រញាប់ទៅផ្ទះយប់នេះតែម្ដង។",
+      "asset": "vo_studio_km_E1-P06-5"
+    },
+    {
+      "key": "studio_lamp_lit",
+      "role": "sora",
+      "text": "អឺ… បានហើយ យ៉ាងណាក៏ភ្លឺគ្រាន់មើលផ្លូវដែរ។",
+      "asset": "vo_studio_km_E1-P07-1"
+    },
+    {
+      "key": "studio_fare",
+      "role": "sora",
+      "text": "ល្អណាស់ លុយនៅហ្នឹងតើ… ល្មមថ្លៃតាក់ស៊ីទៅភូមិហើយ។",
+      "asset": "vo_studio_km_E1-P07-2"
+    },
+    {
+      "key": "studio_letter_read",
+      "role": "sora",
+      "text": "បើមានគេហៅឈ្មោះក្នុងទីងងឹត កុំឆ្លើយ… ពូសុខទៅធ្វើស្អីហ្នឹង?",
+      "asset": "vo_studio_km_E1-P07-3"
     },
     {
       "key": "taxi_driver_1",
       "role": "driver",
-      "text": "ផ្លូវលិចទឹកអស់ហើយ។ មានគេចាំក្មួយនៅផ្ទះទេ?",
+      "text": "អូយ… ភ្លៀងលិចផ្លូវអស់ហើយក្មួយអើយ! យប់ស្មើនេះ មានអ្នកចាំនៅផ្ទះអត់ហ្នឹង?",
       "asset": "vo_taxi_driver_km_1"
     },
     {
       "key": "taxi_sora_1",
       "role": "sora",
-      "text": "យាយខ្ញុំទូរស័ព្ទមក។ ខ្ញុំទៅផ្ទះពូសុខ។",
+      "text": "ចាសពូ… មិញយាយខ្ញុំទូរស័ព្ទមក សំឡេងគាត់ដូចភ័យណាស់។ ខ្ញុំត្រូវប្រញាប់ទៅផ្ទះពូសុខយប់នេះហើយ។",
       "asset": "vo_taxi_sora_km_1"
     },
     {
       "key": "taxi_driver_2",
       "role": "driver",
-      "text": "ព្រឹកមិញ ពូទើបតែដឹកអ្នកទៅបុណ្យសពនៅទីនោះ។",
+      "text": "ហ្អេ ផ្ទះពូសុខអ្ហេក្មួយ? ព្រឹកមិញពូទើបដឹកគេទៅបុណ្យសពនៅហ្នឹងតើ។",
       "asset": "vo_taxi_driver_km_2"
     },
     {
       "key": "taxi_sora_2",
       "role": "sora",
-      "text": "ខ្ញុំខានមកផ្ទះច្រើនឆ្នាំហើយ។ មើលទៅប្លែកណាស់។",
+      "text": "តូបតាមផ្លូវបិទស្ងាត់ជ្រៀបអស់ហើយ… ខានមកភូមិយូរ មើលទៅប្លែកភ្នែកណាស់ពូ។",
       "asset": "vo_taxi_sora_km_2"
     },
     {
       "key": "taxi_driver_3",
       "role": "driver",
-      "text": "ដើមឈើធំអស់ហើយ… តែផ្លូវនៅដដែល។",
+      "text": "អឺ… ផុតពីតូបមក ព្រៃដុះគ្របផ្លូវជិតអស់ហើយក្មួយ តែផ្លូវនេះនៅដដែលហ្នឹង។",
       "asset": "vo_taxi_driver_km_3"
     },
     {
       "key": "taxi_sora_3",
       "role": "sora",
-      "text": "ពូចេះតែងាកមើលទៅក្នុងព្រៃ។",
+      "text": "អេ ពូ… ម៉េចពូចេះតែងាកមើលចូលក្នុងព្រៃអ៊ីចឹង?",
       "asset": "vo_taxi_sora_km_3"
     },
     {
       "key": "taxi_driver_4",
       "role": "driver",
-      "text": "គ្មានអ្នកណាមកឈរចាំក្បែរផ្លូវនេះទេ… ជាពិសេសពេលភ្លៀងបែបនេះ។",
+      "text": "ភ្លៀងផ្គរស្មើនេះហើយ… អត់មានមនុស្សរស់ណាគេមកឈរចាំក្បែរផ្លូវនេះទេក្មួយ។",
       "asset": "vo_taxi_driver_km_4"
     },
     {
       "key": "taxi_sora_4",
       "role": "sora",
-      "text": "អ៊ីចឹង ពូកំពុងរកអ្នកណា?",
+      "text": "ហ្អាស? ពូនិយាយអ៊ីចឹងបានន័យថាម៉េច?",
       "asset": "vo_taxi_sora_km_4"
     },
     {
       "key": "taxi_sora_5",
       "role": "sora",
-      "text": "ពូ… មិញពូឃើញអត់? ដូចមានអ្នកណាឈរកណ្ដាលផ្លូវ។",
+      "text": "អូយពូ! មិញពូឃើញអត់?! មនុស្សស្រីស្លៀកសឆ្លងកាត់មុខឡានមិញហ្នឹង!",
       "asset": "vo_taxi_sora_km_5"
     },
     {
       "key": "taxi_driver_5",
       "role": "driver",
-      "text": "ក្មួយ មើលទៅមុខទៅ។ កុំហៅវាអី។",
+      "text": "ដល់ចេតិយចាស់ហើយក្មួយ! មើលតែទៅមុខទៅ កុំមាត់ កុំហៅវាឱ្យសោះ!",
       "asset": "vo_taxi_driver_km_5"
     },
     {
       "key": "taxi_sora_6",
       "role": "sora",
-      "text": "ក្រោយឡានយើង អត់មានអ្នកណាទេ។",
+      "text": "ពូ… ក្នុងកញ្ចក់មិញដូចមានគេអង្គុយ តែងាកទៅក្រោយអត់មានអ្នកណាសោះ!",
       "asset": "vo_taxi_sora_km_6"
     },
     {
       "key": "taxi_driver_6",
       "role": "driver",
-      "text": "ល្អហើយ។ គ្របចង្កៀងទុកសិន ទាល់តែចេញផុត។",
+      "text": "កុំងាកមើលទៀតក្មួយ! គ្របចង្កៀងទុកសិនទៅ ទាល់តែចូលដល់ក្នុងផ្ទះ។",
       "asset": "vo_taxi_driver_km_6"
     },
     {
       "key": "taxi_sora_7",
       "role": "sora",
-      "text": "ពូជូនខ្ញុំទៅដល់ផ្ទះតែម្ដងមិនបានទេ?",
+      "text": "ពូ! មិញវានៅជាប់កញ្ចក់ជិតខ្ញុំហ្នឹង! ពូជូនខ្ញុំដល់ផ្ទះតែម្ដងបានអត់?",
       "asset": "vo_taxi_sora_km_7"
     },
     {
       "key": "taxi_driver_7",
       "role": "driver",
-      "text": "ពូជូនបានត្រឹមនេះហើយ។ ដើរតាមផ្លូវនេះទៅដល់ផ្ទះហើយ។ កុំមាត់ឮៗណា។",
+      "text": "ពូអត់ហ៊ានចូលទៀតទេក្មួយអើយ… ដើរតាមផ្លូវទឹកនេះទៅដល់ហើយ កុំមាត់ឮៗណា!",
       "asset": "vo_taxi_driver_km_7"
     }
   ]

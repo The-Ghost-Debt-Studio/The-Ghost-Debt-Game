@@ -79,9 +79,9 @@ export class Hints {
 /** Characters that fit two subtitle lines on a small laptop screen. */
 const SUBTITLE_CHARS = 60;
 
-/** Splits a line after sentences or pauses (". ", "… ", "? ") into pieces of two lines at most. */
+/** Splits a line after sentences or pauses (". ", "… ", "? ", "។ ") into pieces of two lines at most. */
 export function subtitleChunks(text: string, max = SUBTITLE_CHARS): string[] {
-  const parts = text.match(/[.?!…—]*[^.?!…—]+[.?!…—]+\s*|[.?!…—]*[^.?!…—]+$/g) ?? [text];
+  const parts = text.match(/[.?!…—។]*[^.?!…—។]+[.?!…—។]+\s*|[.?!…—។]*[^.?!…—។]+$/g) ?? [text];
   const chunks: string[] = [];
   for (const part of parts) {
     const last = chunks.at(-1);

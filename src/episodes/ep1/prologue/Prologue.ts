@@ -13,15 +13,24 @@ import { DreadScore } from "@/audio/DreadScore";
 import { PhoneBell } from "../audio/PhoneBell";
 import { studioRoom } from "@/audio/sounds/dreadSounds";
 import { newGameSave } from "@/systems/saves/SaveData";
-import { INK_BLOT_ENTRY, KIT, LINES, STARTING_MATCHES, TIMING, type Line } from "../data/prologue";
+import {
+  INK_BLOT_ENTRY,
+  KIT,
+  LINES,
+  STARTING_MATCHES,
+  TIMING,
+  studioSpeakerName,
+  studioVoiceUrls,
+  type StudioLine,
+} from "../data/prologue";
 import { loadStudioLightmap, StudioLights } from "./Studio";
 import { Rain } from "@/render/weather/Rain";
 import { InkMarks } from "./InkMarks";
-import { t, type StringKey } from "@/data/strings";
+import { language, t, type StringKey } from "@/data/strings";
 import { Objectives, type Objective } from "@/ui/html/StoryUi";
 import { StudioDetails } from "./StudioDetails";
 import { StudioScares } from "./StudioScares";
-import { StudioQuests } from "./StudioQuests";
+import { StudioQuests, type StudioQuestAction } from "./StudioQuests";
 import { STUDIO_DOORS, studioSpaceAt, type StudioDoorId } from "../data/studioScares";
 import { shufflePosters } from "./posterShuffle";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -78,6 +87,10 @@ export class Prologue {
   private readonly loops: StaticSound[] = [];
   private sfx = new Map<string, StaticSound>();
   private dialogueReady = Promise.resolve();
+  private speaking: StaticSound | null = null;
+  private speechDepth = 0;
+  private phoneHorrorDuck = false;
+  private readonly spokenOnce = new Set<string>();
   private score = new DreadScore(null);
   private drawerOpen = false;
   private ringing = false;
@@ -155,7 +168,10 @@ export class Prologue {
     this.quests = new StudioQuests(game);
     await this.quests.load();
     this.quests.onProgress = () => this.showObjectives();
-    this.quests.onAction = (action) => this.scares.onQuestAction(action);
+    this.quests.onAction = (action) => {
+      this.scares.onQuestAction(action);
+      this.onQuestSpeech(action);
+    };
     // Rain runs down the glass of both balcony doors.
     for (const glass of game.scene.meshes.filter((m) => /^window_glass/.test(m.name)))
       this.rain.push(new Rain(game.scene, glass));
@@ -498,20 +514,22 @@ export class Prologue {
     game.hands.holdPhone(true);
     this.play("static");
     await this.say(LINES.call1);
-    await this.wait(0.4);
+    await this.wait(0.24);
     await this.say(LINES.call2);
-    await this.wait(0.3);
+    await this.wait(0.22);
     const cutOff = this.say(LINES.call3);
-    await this.wait(LINES.call3.seconds - 0.35);
-    game.audio?.duckAmbience(0.24, 0.3);
+    await this.wait(Math.max(0.2, LINES.call3.clip - 0.14));
+    this.phoneHorrorDuck = true;
+    game.audio?.duckAmbience(0.24, 0.25);
     this.play("scream");
     await cutOff;
-    await this.wait(0.55);
+    await this.wait(0.5);
     // The line dies; the rain comes back into the silence.
     this.sfx.get("static")?.stop();
     this.score.pressure(0);
-    game.audio?.duckAmbience(1, 2.2);
-    await this.wait(0.9);
+    this.phoneHorrorDuck = false;
+    game.audio?.duckAmbience(1, 2.0);
+    await this.wait(0.75);
     await this.say(LINES.call4);
     this.node("telephone_earpiece")?.setEnabled(true);
     game.hands.holdPhone(false);
@@ -519,6 +537,13 @@ export class Prologue {
     game.cutscene = false;
     game.flags.set("ep1.phone.answered", true);
     this.scares?.onPhoneAnswered?.();
+    // Non-blocking resolve line right as Sora gets control back.
+    void this.wait(0.45).then(() => {
+      if (!game.cutscene && !this.spokenOnce.has(LINES.afterCall.id)) {
+        this.spokenOnce.add(LINES.afterCall.id);
+        void this.say(LINES.afterCall);
+      }
+    });
   }
 
   /** The stair gate turns on its hinges to `angle` rad (0 shut) over `seconds`. */
@@ -553,6 +578,7 @@ export class Prologue {
     // Visually swing the wooden stair gate open as Sora heads downstairs into the night.
     void this.swingGate(GATE_OPEN, 0.65, "out");
     this.score.pressure(0);
+    this.speaking?.stop();
     await game.fade.to(1, 1.5);
     for (const sound of this.loops) sound.stop();
     this.scares?.stopLoops?.();
@@ -841,17 +867,46 @@ export class Prologue {
     if (!audio) return;
     await Promise.allSettled(
       Object.values(LINES).map(async ({ id }) => {
-        const base = `${import.meta.env.BASE_URL}assets/ep1/audio/vo_studio_km_${id}`;
-        const buffer = await audio.load([`${base}.ogg`, `${base}.m4a`]);
-        if (buffer) this.sfx.set(id, await audio.sound(id, buffer, "voice", 0.95));
+        const urls = studioVoiceUrls(id).map((u) => `${import.meta.env.BASE_URL}${u}`);
+        const buffer = await audio.load(urls);
+        if (buffer) this.sfx.set(id, await audio.sound(id, buffer, "voice", 0.98));
       }),
     );
   }
 
-  private async say(line: Line): Promise<void> {
+  private onQuestSpeech(action: StudioQuestAction): void {
+    if (this.game.cutscene || this.ringing) return;
+    const line =
+      action === "lampLit"
+        ? LINES.lampLit
+        : action === "fare"
+          ? LINES.fareFound
+          : action === "letterRead"
+            ? LINES.letterRead
+            : null;
+    if (!line || this.spokenOnce.has(line.id)) return;
+    this.spokenOnce.add(line.id);
+    void this.say(line);
+  }
+
+  private async say(line: StudioLine): Promise<void> {
     await this.dialogueReady;
-    this.play(line.id);
-    return this.game.subtitles.say(line.speaker, line.text, line.seconds);
+    this.speaking?.stop();
+    const voice = this.sfx.get(line.id) ?? null;
+    this.speaking = voice;
+    voice?.play();
+    this.speechDepth++;
+    if (!this.phoneHorrorDuck) this.game.audio?.duckAmbience(0.68, 0.18);
+    try {
+      const speaker = studioSpeakerName(line.speaker, language);
+      const text = language === "km" ? line.km : line.text;
+      await this.game.subtitles.say(speaker, text, line.seconds);
+    } finally {
+      this.speechDepth = Math.max(0, this.speechDepth - 1);
+      if (this.speechDepth === 0 && !this.phoneHorrorDuck) {
+        this.game.audio?.duckAmbience(1, 0.45);
+      }
+    }
   }
 
   /** P01: look and move hints, only if the player hasn't done either after a few seconds. */
