@@ -1,27 +1,61 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { KRASUE_PADDY_PATHS, type PaddyFlightPath } from "../data/krasue";
 
-export type KrasueState = "dormant" | "drifting" | "alert" | "approaching" | "pass" | "retreating";
+export type KrasueState =
+  "dormant" | "drifting" | "alert" | "approaching" | "pass" | "hunting" | "caught" | "retreating";
 
-/** Seconds between autonomous rice-field appearances (calm dread, never constant spam). */
-export const KRASUE_DORMANT_MIN = 28;
-export const KRASUE_DORMANT_MAX = 58;
-/** Seconds of first sighting delay once Sora enters the village road/fields. */
+/** Long quiet intervals (s) between autonomous appearances so sightings feel earned, never spammed. */
+export const KRASUE_DORMANT_MIN = 55;
+export const KRASUE_DORMANT_MAX = 95;
+/** Seconds of quiet monsoon tension once Sora steps out into the open rice paddies. */
 export const KRASUE_FIRST_WAIT = 14;
-/** Range (m) within which an open kerosene lamp or staring disturbs the Krasue. */
+/** Range (m) within which an open kerosene lamp or close gaze disturbs the Krasue. */
 export const KRASUE_DISTURB_RANGE = 34;
-/** Distance (m) at which an unchecked approaching Krasue sweeps past and snuffs Sora's lamp. */
+/** Distance (m) at which an unchecked red-glowing Krasue sweeps past and snuffs Sora's lamp. */
 export const KRASUE_PASS_RANGE = 4.4;
+/** Distance (m) at which a hunting blood-red Krasue catches an exposed player. */
+export const KRASUE_CATCH_RANGE = 1.45;
+
+/** Evaluates a smooth Catmull-Rom curve across `pts` at segment `seg` and fraction `u` (0..1). */
+function catmullRom(pts: readonly Vector3[], seg: number, u: number, out: Vector3): void {
+  const n = pts.length;
+  const p0 = pts[Math.max(0, seg - 1)];
+  const p1 = pts[Math.max(0, Math.min(n - 1, seg))];
+  const p2 = pts[Math.max(0, Math.min(n - 1, seg + 1))];
+  const p3 = pts[Math.max(0, Math.min(n - 1, seg + 2))];
+  const u2 = u * u;
+  const u3 = u2 * u;
+  out.x =
+    0.5 *
+    (2 * p1.x +
+      (-p0.x + p2.x) * u +
+      (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * u2 +
+      (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * u3);
+  out.y =
+    0.5 *
+    (2 * p1.y +
+      (-p0.y + p2.y) * u +
+      (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * u2 +
+      (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * u3);
+  out.z =
+    0.5 *
+    (2 * p1.z +
+      (-p0.z + p2.z) * u +
+      (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * u2 +
+      (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * u3);
+}
 
 /**
- * Pure state machine for the redesigned Rice-Field Krasue (អាប).
+ * Pure state machine for Episode 1's Rice-Field Krasue (អាប).
  *
- * At periodic night moments it glides slowly over the flooded rice paddies pulsing with
- * a bioluminescent emerald-green or blood-red organ light. Watching it from afar is pure
- * atmospheric dread; keeping an open kerosene lamp exposed nearby agitates it (glow turns
- * blood-red and it banks steadily closer). Extinguishing the lamp (`F`) or taking cover
- * calms it so it retreats into the palms. Ignoring the red warning leads to a terrifying
- * close-range fly-by shriek that blows out Sora's lamp.
+ * - **Green Light (`redness = 0`, `drifting`):** Glides smoothly along curved Catmull-Rom flight
+ *   paths over the flooded paddies — non-hostile atmospheric horror unless provoked.
+ * - **Red Light (`redness -> 1`, `alert` → `approaching` → `pass`):** Keeping an open kerosene
+ *   lamp exposed nearby (or staring straight at her up close) agitates her. Her glowing organs
+ *   shift smoothly from emerald-green to deep blood-red as she hovers and locks onto Sora.
+ *   Extinguishing the lamp (`F`) or taking shelter calms her back toward green and she drifts
+ *   gracefully away; ignoring the red warning triggers a swift banking attack pass that shrieks
+ *   and snuffs Sora's lantern.
  */
 export class KrasueBrain {
   state: KrasueState = "dormant";
@@ -29,33 +63,62 @@ export class KrasueBrain {
   readonly position = new Vector3(38, 4.5, 36);
   readonly direction = new Vector3(-1, 0, -0.3);
   elapsed = 0;
-  /** 0 = emerald-green calm drift, 1 = deep blood-red alerted/hunting. */
+  /** 0 = emerald-green calm drift (no attack), 1 = deep blood-red alerted/attacking. */
   redness = 0;
   /** 0–1 agitation driven by Sora's open lamp and direct gaze while exposed. */
   agitation = 0;
-  /** Incremented each time it shifts into blood-red alert (triggers audio cue). */
+  /** Incremented each time it shifts into blood-red alert (triggers scary alert audio). */
   alerts = 0;
-  /** Incremented each time a close pass hits Sora (snuffs lamp + jolt). */
+  /** Incremented each time a red close pass strikes Sora (snuffs lamp + shriek). */
   passes = 0;
+  /** Incremented each time a blood-red lethal pursuit locks onto Sora outdoors. */
+  hunts = 0;
+  /** Incremented each time the hunting Krasue catches an exposed player. */
+  catches = 0;
+  /** Incremented each time Sora breaks a red hunt by reaching shelter or hiding in the dark. */
+  escapes = 0;
   /** Incremented each time a new rice-field appearance starts. */
   sightings = 0;
 
   private stateAge = 0;
   private waitRemaining = KRASUE_FIRST_WAIT;
   private pathIndex = 0;
-  private waypoint = 0;
+  private splineSeg = 0;
+  private splineU = 0;
   private speed = 2.4;
+  private hideProgress = 0;
   private readonly passTarget = new Vector3();
+  private readonly curveGoal = new Vector3();
 
   get hidden(): boolean {
     return this.state === "dormant";
   }
 
   get active(): boolean {
-    return this.state === "alert" || this.state === "approaching" || this.state === "pass";
+    return (
+      this.state === "alert" ||
+      this.state === "approaching" ||
+      this.state === "pass" ||
+      this.state === "hunting"
+    );
   }
 
-  /** Forces an immediate rice-field appearance along `index` (e.g. story beat or QA). */
+  get hunting(): boolean {
+    return this.state === "hunting";
+  }
+
+  /** Starts an immediate blood-red outdoor pursuit from `from` (or current position). */
+  startHunt(from?: Vector3): void {
+    if (from) this.position.copyFrom(from);
+    this.redness = 1;
+    this.agitation = 1;
+    this.hideProgress = 0;
+    this.speed = 2.95;
+    this.hunts++;
+    this.setState("hunting");
+  }
+
+  /** Forces an immediate rice-field appearance along `index` (story milestone or QA). */
   summon(pathIndex?: number): void {
     const idx =
       pathIndex !== undefined
@@ -63,11 +126,19 @@ export class KrasueBrain {
           KRASUE_PADDY_PATHS.length
         : this.pathIndex++ % KRASUE_PADDY_PATHS.length;
     this.path = KRASUE_PADDY_PATHS[idx];
-    this.waypoint = 1;
+    this.splineSeg = 0;
+    this.splineU = 0;
     this.position.copyFrom(this.path.waypoints[0]);
+    if (this.path.waypoints.length > 1) {
+      this.direction
+        .copyFrom(this.path.waypoints[1])
+        .subtractInPlace(this.path.waypoints[0])
+        .normalize();
+    }
+    // Always begins calm & emerald-green (no attack until disturbed)
     this.redness = this.path.baseRedness;
     this.agitation = 0;
-    this.speed = 2.3;
+    this.speed = 2.4;
     this.sightings++;
     this.setState("drifting");
   }
@@ -78,14 +149,17 @@ export class KrasueBrain {
     playerLookingAtKrasue: boolean,
     lampOpen: boolean,
     playerExposed: boolean,
+    playerHiddenInDark = false,
   ): void {
     dt = Math.max(0, Math.min(dt, 0.05));
     this.elapsed += dt;
     this.stateAge += dt;
 
+    if (this.state === "caught") return;
+
     if (this.state === "dormant") {
-      // Only tick down the sighting wait while Sora is near the south/yard area or outdoors
-      if (playerExposed || playerEye.z > -20) this.waitRemaining -= dt;
+      // Only build toward a sighting when Sora is actually outdoors in Krasue territory
+      if (playerExposed) this.waitRemaining -= dt;
       if (this.waitRemaining <= 0) this.summon();
       return;
     }
@@ -97,56 +171,68 @@ export class KrasueBrain {
       ((lampOpen && (playerLookingAtKrasue || dist < 21)) || (playerLookingAtKrasue && dist < 17));
 
     if (this.state === "drifting") {
-      const target = this.path.waypoints[this.waypoint];
-      this.flyTo(target, dt * 2.45);
-      // Dip slightly over rice plots like feeding above water
-      this.position.y += Math.sin(this.elapsed * 0.9) * 0.14 * dt;
+      // Smooth Catmull-Rom curved flight with gentle breathing buoyancy over the flooded rice
+      const pts = this.path.waypoints;
+      const segLen = Math.max(
+        1,
+        Vector3.Distance(pts[this.splineSeg], pts[Math.min(pts.length - 1, this.splineSeg + 1)]),
+      );
+      const cruiseSpeed = 2.55 + 0.35 * Math.sin(this.elapsed * 0.55);
+      this.splineU += (dt * cruiseSpeed) / segLen;
+      while (this.splineU >= 1 && this.splineSeg < pts.length - 2) {
+        this.splineU -= 1;
+        this.splineSeg++;
+      }
+      if (this.splineU >= 1 && this.splineSeg >= pts.length - 2) {
+        this.beginRetreat();
+        return;
+      }
+
+      catmullRom(pts, this.splineSeg, Math.min(1, this.splineU), this.curveGoal);
+      this.curveGoal.y +=
+        0.16 * Math.sin(this.elapsed * 0.85) + 0.06 * Math.sin(this.elapsed * 1.7 + 0.8);
+      this.flyTo(this.curveGoal, dt * (cruiseSpeed + 1.2));
 
       if (disturbed) {
         this.agitation = Math.min(1, this.agitation + dt * (lampOpen ? 0.38 : 0.2));
       } else {
-        this.agitation = Math.max(0, this.agitation - dt * 0.28);
+        this.agitation = Math.max(0, this.agitation - dt * 0.32);
       }
 
-      const wantRed = Math.max(this.path.baseRedness, this.agitation);
-      this.redness += (wantRed - this.redness) * Math.min(1, dt * 2.2);
+      // Calm green (`0`) while undisturbed; shifts smoothly toward red as agitation climbs
+      const wantRed = Math.max(this.path.baseRedness, Math.max(0, (this.agitation - 0.12) / 0.65));
+      this.redness += (Math.min(1, wantRed) - this.redness) * Math.min(1, dt * 2.6);
 
       if (this.agitation >= 0.65) {
         this.alerts++;
         this.setState("alert");
         return;
       }
-
-      if (Vector3.Distance(this.position, target) < 1.1) {
-        this.waypoint++;
-        if (this.waypoint >= this.path.waypoints.length) {
-          this.beginRetreat();
-        }
-      }
       return;
     }
 
     if (this.state === "alert") {
-      // Hovers and turns its glowing red viscera toward Sora as a clear readable warning
-      this.redness += (1 - this.redness) * Math.min(1, dt * 4.5);
+      // Hovers smoothly, turning its glowing blood-red viscera directly toward Sora as a clear warning
+      this.redness += (1 - this.redness) * Math.min(1, dt * 5.0);
+      this.position.y += Math.sin(this.elapsed * 1.9) * 0.08 * dt;
       const toSora = playerEye.subtract(this.position);
       if (toSora.lengthSquared() > 1e-4) this.direction.copyFrom(toSora).normalize();
-      if (!disturbed && !lampOpen) {
-        this.agitation = Math.max(0, this.agitation - dt * 0.65);
-        if (this.agitation <= 0.15) {
+      if (!playerExposed || (!disturbed && !lampOpen)) {
+        this.agitation = Math.max(0, this.agitation - dt * 0.7);
+        if (this.agitation <= 0.15 || !playerExposed) {
           this.beginRetreat();
           return;
         }
       }
       if (this.stateAge >= 1.9) {
-        this.speed = 3.2;
+        this.speed = 3.6;
         this.setState("approaching");
       }
       return;
     }
 
     if (this.state === "approaching") {
-      this.redness += (1 - this.redness) * Math.min(1, dt * 5);
+      this.redness += (1 - this.redness) * Math.min(1, dt * 5.5);
       if (!playerExposed || (!lampOpen && !playerLookingAtKrasue)) {
         this.agitation = Math.max(0, this.agitation - dt * 0.55);
         if (this.agitation <= 0.12 || !playerExposed) {
@@ -157,35 +243,101 @@ export class KrasueBrain {
         this.agitation = Math.min(1, this.agitation + dt * 0.3);
       }
 
-      this.speed = Math.min(6.4, this.speed + dt * 1.4);
-      const goal = playerEye.add(new Vector3(0, 0.35, 0));
+      // Smooth accelerating crimson swoop toward Sora's eye height
+      this.speed = Math.min(7.2, this.speed + dt * 1.8);
+      const goal = playerEye.add(new Vector3(0, 0.32, 0));
       this.flyTo(goal, dt * this.speed);
       if (Vector3.Distance(this.position, playerEye) <= KRASUE_PASS_RANGE) {
         this.passes++;
         const away = this.direction.clone();
-        away.y = 0.25;
+        away.y = 0.28;
         away.normalize();
-        this.passTarget.copyFrom(playerEye).addInPlace(away.scale(22));
-        this.passTarget.y = playerEye.y + 4.5;
+        this.passTarget.copyFrom(playerEye).addInPlace(away.scale(24));
+        this.passTarget.y = playerEye.y + 4.8;
         this.setState("pass");
       }
       return;
     }
 
     if (this.state === "pass") {
-      // Sweeps swiftly past Sora's face and banks up into the storm clouds
+      // Sweeps swiftly past Sora's face with glowing red light and banks smoothly up into the storm.
+      // If Sora relights her lamp or keeps staring straight at her outdoors after the strike,
+      // she whips around into a deadly blood-red pursuit!
       this.redness = 1;
-      this.flyTo(this.passTarget, dt * 11.5);
+      this.flyTo(this.passTarget, dt * 11.8);
+      if (
+        this.stateAge >= 1.35 &&
+        playerExposed &&
+        (lampOpen || (playerLookingAtKrasue && dist < 24))
+      ) {
+        this.startHunt();
+        return;
+      }
       if (this.stateAge >= 2.2) {
         this.beginRetreat();
       }
       return;
     }
 
+    if (this.state === "hunting") {
+      // Relentless blood-red aerial pursuit across open paddies & yard!
+      // Escape by sprinting under a roof (`!playerExposed`), OR dousing the lamp and
+      // crouching motionless away from her gaze in the rain (`playerHiddenInDark`).
+      this.redness = 1;
+      if (!playerExposed) {
+        this.escapes++;
+        this.beginRetreat();
+        return;
+      }
+      if (!lampOpen && !playerLookingAtKrasue && playerHiddenInDark) {
+        this.hideProgress += dt;
+        if (this.hideProgress >= 2.3) {
+          this.escapes++;
+          this.beginRetreat();
+          return;
+        }
+      } else {
+        this.hideProgress = Math.max(0, this.hideProgress - dt * 1.4);
+      }
+
+      // Predatory accelerating curve: slower when Sora is dark & still, surging when lit
+      const topSpeed = lampOpen ? 3.55 : playerHiddenInDark ? 2.15 : 3.05;
+      this.speed += (topSpeed - this.speed) * Math.min(1, dt * 2.2);
+      const sway = Math.sin(this.elapsed * 3.1) * Math.min(0.65, dist * 0.08);
+      const rightX = -this.direction.z;
+      const rightZ = this.direction.x;
+      const goal = new Vector3(
+        playerEye.x + rightX * sway,
+        playerEye.y + 0.12 + Math.sin(this.elapsed * 2.4) * 0.14,
+        playerEye.z + rightZ * sway,
+      );
+      this.flyTo(goal, dt * this.speed);
+
+      if (Vector3.Distance(this.position, playerEye) <= KRASUE_CATCH_RANGE) {
+        this.catches++;
+        this.setState("caught");
+      }
+      return;
+    }
+
     if (this.state === "retreating") {
-      const exit = this.path.waypoints[this.path.waypoints.length - 1].add(new Vector3(0, 4.5, 0));
-      this.redness += (this.path.baseRedness * 0.5 - this.redness) * Math.min(1, dt * 1.5);
-      this.speed = Math.min(9.5, Math.max(3.5, this.speed + dt * 3));
+      const exit = this.path.waypoints[this.path.waypoints.length - 1].add(new Vector3(0, 4.8, 0));
+      // If Sora provocatively flashes an open lamp while the Krasue is still glowing red nearby,
+      // she snaps back into a deadly pursuit!
+      if (
+        this.passes > 0 &&
+        this.redness > 0.45 &&
+        playerExposed &&
+        lampOpen &&
+        dist < 24 &&
+        this.stateAge > 0.6
+      ) {
+        this.startHunt();
+        return;
+      }
+      // Calms back from blood-red to emerald-green as she withdraws into the palms
+      this.redness += (0 - this.redness) * Math.min(1, dt * 2.0);
+      this.speed = Math.min(9.5, Math.max(3.6, this.speed + dt * 2.8));
       this.flyTo(exit, dt * this.speed);
       if (Vector3.Distance(this.position, exit) < 1.8 || this.stateAge >= 6.5) {
         this.goDormant();
@@ -196,11 +348,13 @@ export class KrasueBrain {
   reset(): void {
     this.agitation = 0;
     this.redness = 0;
+    this.hideProgress = 0;
     this.goDormant(KRASUE_DORMANT_MIN * 0.8);
   }
 
   private beginRetreat(): void {
     this.agitation = 0;
+    this.hideProgress = 0;
     this.speed = 4.0;
     this.setState("retreating");
   }

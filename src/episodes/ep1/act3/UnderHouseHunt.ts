@@ -8,6 +8,7 @@ import type { Vigil } from "../act1/Vigil";
 import { wetStep, seededRandom } from "@/audio/synth";
 import { jarLid } from "../audio/actThreeSounds";
 import { StalkerVoice } from "../audio/StalkerVoice";
+import type { VillageAudio } from "../audio/VillageAudio";
 import { CP5_FEET, CP5_YAW, FRAGMENT_IDS, HOUSE_ARENA, JARS, arenaAt, inHunt } from "../data/hunt";
 import { HuntProgress } from "./HuntProgress";
 import { RoamerBrain } from "./RoamerBrain";
@@ -34,6 +35,7 @@ export class UnderHouseHunt {
   private lidSound: StaticSound | null = null;
   private readonly voice = new StalkerVoice(0.55);
   private lastState = "";
+  private lastChases = 0;
   private readonly caught = document.createElement("div");
 
   constructor(
@@ -42,6 +44,7 @@ export class UnderHouseHunt {
     private readonly vigil: Vigil,
     private readonly captureProgress: () => SaveData,
     private readonly saveProgress: () => Promise<SaveData>,
+    private readonly villageAudio: VillageAudio | null = null,
   ) {
     this.progress = new HuntProgress(game.flags, game.inventory);
     if (game.resumedSave?.checkpoint === "CP5") this.checkpoint = structuredClone(game.resumedSave);
@@ -87,6 +90,15 @@ export class UnderHouseHunt {
   get restarting(): boolean {
     return this.recovering;
   }
+  /** 0–1 horror danger level for dynamic heartbeat, stamina adrenaline, & vignette. */
+  get danger(): number {
+    if (!this.brain.active || this.recovering || this.intro > 0) return 0;
+    const dist = Vector3.Distance(this.game.camera.globalPosition, this.brain.position);
+    const near = Math.max(0, Math.min(1, (12 - dist) / 10));
+    if (this.brain.state === "chasing") return Math.max(0.72, near);
+    if (this.brain.state === "investigating") return Math.max(0.4, near * 0.85);
+    return near * 0.55;
+  }
 
   async makeSounds(): Promise<void> {
     const audio = this.game.audio;
@@ -119,6 +131,7 @@ export class UnderHouseHunt {
   update(dt: number): void {
     this.models.updateJars(dt);
     if (this.game.flags.get("ep1.ritual.tokenPlaced", false)) {
+      this.models.unlight();
       this.models.roamer.setEnabled(false);
       return;
     }
@@ -156,13 +169,21 @@ export class UnderHouseHunt {
       this.intro = Math.max(0, this.intro - dt);
       if (this.intro <= 0)
         this.brain.update(dt, g.player.feet, this.vigil.lamp.state === "open", this.canSeeSora());
+      const state = this.brain.state;
+      if (this.brain.chases !== this.lastChases) {
+        this.lastChases = this.brain.chases;
+        this.villageAudio?.playScare("chase", this.brain.position);
+        g.player.jolt?.(0.6);
+      }
       this.models.pose(
         this.brain.position,
         this.brain.direction,
         this.brain.elapsed,
         Math.min(1, Math.max(0, 1 - this.intro)),
+        state === "chasing",
+        this.brain.surging,
+        g.camera.globalPosition,
       );
-      const state = this.brain.state;
       // Wet breath on its patrol, ragged when it hunts; it stops to scent where it lost her.
       this.voice.breathe(
         this.intro < 1 ? this.brain.position : null,
@@ -176,6 +197,7 @@ export class UnderHouseHunt {
         return;
       }
     } else if (this.lastState) {
+      this.models.unlight();
       this.voice.breathe(null);
       this.lastState = "";
     }
@@ -387,9 +409,11 @@ export class UnderHouseHunt {
     this.entries.length = 0;
     this.restoreModels();
     this.brain.reset();
+    this.models.unlight();
     this.models.roamer.setEnabled(false);
     g.player.teleport(CP5_FEET, CP5_YAW);
     g.player.pitch = 0;
+    g.player.resetStamina?.();
     this.caught.hidden = true;
     await g.fade.to(0, 0.65);
     g.cutscene = false;

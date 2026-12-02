@@ -39,6 +39,7 @@ async function rig() {
   };
   const villageAudio = {
     play: vi.fn(),
+    playScare: vi.fn(),
     createSpatialLoop: vi.fn(() => Promise.resolve(humSound)),
   };
 
@@ -52,6 +53,7 @@ async function rig() {
   };
 
   const eye = new Vector3(28, 1.58, 36);
+  const flagValues = new Map<string, boolean>([["ep1.puzzle.gate.open", true]]);
   const game = {
     camera: {
       globalPosition: eye,
@@ -60,7 +62,7 @@ async function rig() {
     },
     player: { feet: new Vector3(28, 0, 36) },
     input: { pointerLocked: true },
-    flags: { get: () => false },
+    flags: { get: (k: string, d = false) => flagValues.get(k) ?? d },
     atmosphere: { scare: vi.fn() },
     subtitles: { say: vi.fn(() => Promise.resolve()) },
     scene: { onDisposeObservable: { addOnce: vi.fn() } },
@@ -79,37 +81,41 @@ async function rig() {
     for (let i = 0; i < Math.ceil(seconds * 60); i++) encounter.update(1 / 60);
   };
 
-  return { encounter, game, lamp, villageAudio, humSound, doc, tick };
+  return { encounter, game, flagValues, lamp, villageAudio, humSound, doc, tick };
 }
 
 describe("Rice-Field KrasueEncounter integration", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("activates hum over the paddies, alerts on open lamp, and snuffs lamp on a close pass", async () => {
+  it("drifts emerald-green, shifts blood-red on open lamp with horror alert, and attacks on close pass", async () => {
     const r = await rig();
     r.encounter.summon(0);
     r.tick(0.2);
     expect(r.humSound.play).toHaveBeenCalled();
+    expect(r.encounter.model.redness).toBeLessThan(0.2);
 
-    // Keep the lamp open towards it: it turns to the lamp. Its light never changes
-    // colour and no sting plays; only its hum nears.
+    // Keep the lamp open towards it: shifts to blood-red alert and plays scary horror alert audio.
     r.tick(2.4);
     expect(r.encounter.brain.state).toBe("alert");
-    expect(r.encounter.model.redness).toBe(0);
-    expect(r.villageAudio.play).not.toHaveBeenCalled();
+    expect(r.encounter.model.redness).toBeGreaterThan(0.6);
+    expect(r.villageAudio.playScare).toHaveBeenCalledWith("krasueAlert", expect.any(Vector3));
 
-    // Left open -> it comes close past her with its cry and blows the lamp out; nothing
-    // jolts the picture.
+    // Left open -> approaches and sweeps past in full crimson attack, shrieking & snuffing the lamp.
     r.tick(6.5);
     expect(r.encounter.brain.passes).toBe(1);
     expect(r.lamp.putOut).toHaveBeenCalled();
-    expect(r.villageAudio.play).toHaveBeenCalledWith(
-      "krasueAlert",
-      expect.any(Vector3),
-      expect.any(Number),
-      expect.any(Number),
-    );
-    expect(r.game.atmosphere.scare).not.toHaveBeenCalled();
+    expect(r.villageAudio.playScare).toHaveBeenCalledWith("krasueAttack", expect.any(Vector3));
+    expect(r.game.atmosphere.scare).toHaveBeenCalled();
+    r.encounter.stop();
+  });
+
+  it("stays dormant on the village road before the gate is unlocked", async () => {
+    const r = await rig();
+    r.flagValues.set("ep1.puzzle.gate.open", false);
+    r.game.player.feet.set(0, 0, 50);
+    r.tick(20);
+    expect(r.encounter.brain.state).toBe("dormant");
+    expect(r.encounter.brain.sightings).toBe(0);
     r.encounter.stop();
   });
 

@@ -44,6 +44,7 @@ const SHOWCASE_FILES = new Set([
   "ep1/dancer_ghost.glb",
   "ep1/white_ghost.glb",
   "ep1/white_dress_ghost.glb",
+  "ep1/krasue.glb",
   "ep1/ep1_taxi_cabin.glb",
   "shared/krasue/krasue-creature.glb",
 ]);

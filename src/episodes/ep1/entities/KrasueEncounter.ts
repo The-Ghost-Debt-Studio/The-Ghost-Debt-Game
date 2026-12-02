@@ -3,33 +3,48 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Axis } from "@babylonjs/core/Maths/math.axis";
 import type { Game } from "@/core/Game";
 import type { Vigil } from "../act1/Vigil";
-import { exposedToPaddies } from "../data/krasue";
+import { exposedToPaddies, inKrasueTerritory } from "../data/krasue";
 import type { VillageAudio } from "../audio/VillageAudio";
 import { KrasueBrain } from "./KrasueBrain";
 import { KrasueFlyer } from "./KrasueFlyer";
 import "@/ui/html/krasue.css";
+import "@/ui/html/walker.css";
+
+const after = (seconds: number) => new Promise<void>((done) => setTimeout(done, seconds * 1000));
+/** Safe sheltered refuge right beneath the stilt house's south veranda eaves. */
+const SHELTER_RESPAWN = new Vector3(0, 0, -10.8);
 
 /**
- * The Krasue (អាប) over the rice: mostly far off, a dim light drifting low over the
- * paddies too slowly, the frogs and insects falling quiet under it (NightLife). If Sora
- * keeps her lamp open out in the open it turns towards the lamp, its hum nearing; dousing
- * the lamp (`F`) or taking shelter lets it drift back to the palms; otherwise it comes
- * close past her with its cry and puts the lamp out. Its light never changes colour and
- * nothing on screen warns her (the user, Nov 29, 2026: no traffic-light glow).
+ * The Krasue (អាប) over Episode 1's flooded rice paddies:
+ *
+ * - Appears only at the right atmospheric moments outdoors once Sora passes through the
+ *   village gate into the paddies/yard (never spamming while exploring roadside shops).
+ * - **Green light (no attack):** Glides smoothly along curved flight paths over the flooded
+ *   rice with a pulsing emerald-green bioluminescent organ glow and eerie spatial hum while
+ *   frogs and insects fall silent beneath her.
+ * - **Red light (attack):** If Sora leaves her kerosene lantern open nearby (or stares close),
+ *   her glowing viscera shift smoothly from emerald-green to deep blood-red with a scary horror
+ *   alert sting. Dousing the lamp (`F`) or ducking under cover calms her so she drifts away;
+ *   otherwise she swoops in with a terrifying shriek, blows out the lamp, and banks up into
+ *   the monsoon clouds.
  */
 export class KrasueEncounter {
   readonly brain = new KrasueBrain();
   readonly model: KrasueFlyer;
   private readonly warning = document.createElement("div");
+  private readonly caught = document.createElement("div");
   private readonly forward = new Vector3();
   private hum: StaticSound | null = null;
   private humOn = false;
   private volume = 0;
   private lastAlert = 0;
   private lastPass = 0;
+  private lastHunt = 0;
+  private lastEscape = 0;
   private screamAt = -Infinity;
   private stopped = false;
-  /** Sora has said it is coming for her lamp. */
+  private recovering = false;
+  /** Sora has warned herself once when it turns blood-red toward her lamp. */
   private warned = false;
   private readonly abort = new AbortController();
 
@@ -42,7 +57,13 @@ export class KrasueEncounter {
     this.warning.className = "krasue-warning";
     this.warning.setAttribute("role", "status");
     this.warning.hidden = true;
+    this.caught.className = "walker-caught";
+    this.caught.hidden = true;
+    const text = document.createElement("p");
+    text.textContent = "THE KRASUE FOUND YOU\nIN THE DARK";
+    this.caught.append?.(text);
     document.body.append(this.warning);
+    document.body.append(this.caught);
 
     document.addEventListener(
       "visibilitychange",
@@ -62,8 +83,35 @@ export class KrasueEncounter {
       this.stop();
       this.abort.abort();
       this.warning.remove();
+      this.caught.remove();
       this.hum?.dispose();
     });
+  }
+
+  /** 0–1 horror danger level for dynamic heartbeat & peripheral vignette. */
+  get danger(): number {
+    if (this.brain.hidden || this.recovering) return 0;
+    const dist = Vector3.Distance(this.game.camera.globalPosition, this.brain.position);
+    const near = Math.max(0, Math.min(1, (26 - dist) / 22));
+    if (this.brain.state === "hunting") return Math.max(0.68, near);
+    if (this.brain.state === "approaching" || this.brain.state === "pass")
+      return Math.max(0.45, near * 0.85);
+    if (this.brain.state === "alert") return 0.35 + near * 0.35;
+    return near * 0.22;
+  }
+
+  /** Urgent diegetic survival banner while locked in a blood-red pursuit. */
+  get banner(): string | undefined {
+    if (this.brain.state !== "hunting" || this.recovering) return undefined;
+    return this.vigil.lamp.state === "open"
+      ? "BLOOD-RED KRASUE — DOUSE LAMP (F) OR RUN FOR SHELTER"
+      : "BLOOD-RED KRASUE — REACH A ROOF OR CROUCH STILL IN THE DARK";
+  }
+
+  /** Forces an immediate blood-red pursuit for story escalations or live QA. */
+  summonHunt(from?: Vector3): void {
+    if (this.stopped || this.recovering) return;
+    this.brain.startHunt(from);
   }
 
   async makeSounds(): Promise<void> {
@@ -83,7 +131,7 @@ export class KrasueEncounter {
   }
 
   update(dt: number, protectedMoment = false): void {
-    if (this.stopped) return;
+    if (this.stopped || this.recovering) return;
     const g = this.game;
     if (document.hidden || !g.input.pointerLocked) {
       this.silence();
@@ -104,33 +152,80 @@ export class KrasueEncounter {
       !this.brain.hidden &&
       dist > 0.5 &&
       Vector3.Dot(this.forward, toKrasue.scale(1 / dist)) > 0.72;
-    const exposed = exposedToPaddies(feet);
+    const gateOpen = g.flags.get("ep1.puzzle.gate.open", false);
+    // While dormant, only allow autonomous spawns once Sora enters the flooded paddies/yard past the gate.
+    // Once already summoned/visible, use full outdoor exposure checks so counterplay always works.
+    const exposed = this.brain.hidden ? inKrasueTerritory(feet, gateOpen) : exposedToPaddies(feet);
     const lampOpen = this.vigil.lamp.state === "open";
+    const crouchingOrStill =
+      g.player.stance === "crouch" || (typeof g.player.speed === "number" && g.player.speed < 0.35);
 
-    this.brain.update(dt, eye, looking, lampOpen, exposed);
+    this.brain.update(dt, eye, looking, lampOpen, exposed, crouchingOrStill);
 
-    // It has seen the lamp and turned towards it: no sting, no colour change; its hum
-    // comes nearer, and Sora says what she sees, once.
+    // Green -> Blood-Red Alert: scary horror sting + Krasue warning cry
     if (this.brain.alerts !== this.lastAlert) {
       this.lastAlert = this.brain.alerts;
+      this.villageAudio?.playScare("krasueAlert", this.brain.position);
       if (!this.warned && lampOpen) {
         this.warned = true;
-        void g.subtitles.say("Sora", "That light over the fields… it's turned towards my lamp.", 4);
+        void g.subtitles.say(
+          "Sora",
+          "Its glow turned blood-red… it’s coming for my lamp! Put it out!",
+          4.2,
+        );
       }
     }
 
-    // Close past her: its cry, the lamp blown out. Nothing jolts the picture.
+    // Blood-Red Attack Pass: terrifying shriek + horror shock + lamp blown out
     if (this.brain.passes !== this.lastPass) {
       this.lastPass = this.brain.passes;
       this.screamAt = this.brain.elapsed;
-      this.villageAudio?.play("krasueAlert", this.brain.position, 1.0, 1.0);
+      this.villageAudio?.playScare("krasueAttack", this.brain.position);
+      g.atmosphere.scare();
+      g.player.jolt?.(0.85);
       if (this.vigil.lamp.burning) this.vigil.lamp.putOut();
-      void g.subtitles.say("Sora", "The light—it came straight for the lamp…", 3.5);
+      void g.subtitles.say(
+        "Sora",
+        "The light—it came straight for the lamp! Get under a roof!",
+        3.8,
+      );
+    }
+
+    // Blood-Red Lethal Pursuit Lock-On: relentless outdoor chase until Sora shelters or hides dark
+    if (this.brain.hunts !== this.lastHunt) {
+      this.lastHunt = this.brain.hunts;
+      this.screamAt = this.brain.elapsed;
+      this.villageAudio?.playScare("krasueAttack", this.brain.position);
+      g.player.jolt?.(0.75);
+      void g.subtitles.say("Sora", "It’s still coming! Kill the lamp—run under the house!", 4.2);
+    }
+
+    // Clean evasion feedback when Sora slips under a roof or hides still in the dark
+    if (this.brain.escapes !== this.lastEscape) {
+      this.lastEscape = this.brain.escapes;
+      this.villageAudio?.play("krasueAlert", this.brain.position, 0.8, 0.86);
+      void g.subtitles.say(
+        "Sora",
+        exposed
+          ? "It passed right over… it can’t see me in the dark."
+          : "Under the eaves—it won’t come in.",
+        3.6,
+      );
+    }
+
+    // Caught in the open paddies by the blood-red Krasue -> cinematic jumpscare & shelter recovery
+    if (this.brain.state === "caught") {
+      void this.handleCaught();
+      return;
     }
 
     this.model.root.setEnabled(!this.brain.hidden);
-    this.model.redness = 0;
-    const attacking = this.brain.state === "approaching" || this.brain.state === "pass";
+    // Drive emerald-green (0 = calm/no attack) -> deep blood-red (1 = alerted/attacking)
+    this.model.redness = this.brain.redness;
+    const attacking =
+      this.brain.state === "approaching" ||
+      this.brain.state === "pass" ||
+      this.brain.state === "hunting";
     this.model.pose(
       this.brain.position,
       this.brain.active ? eye : this.brain.position.add(this.brain.direction.scale(6)),
@@ -138,47 +233,110 @@ export class KrasueEncounter {
       attacking,
       this.brain.direction,
       this.brain.active,
-      this.brain.elapsed - this.screamAt,
+      this.screamAt >= 0 ? this.brain.elapsed - this.screamAt : -1,
     );
 
-    // Spatialized organic lament hum audible clearly across the paddies
-    const audible = !this.brain.hidden && dist < 58;
-    const targetVol = audible ? (attacking ? 0.68 : this.brain.active ? 0.52 : 0.36) : 0;
-    this.volume += (targetVol - this.volume) * Math.min(1, dt * 3.5);
-    if (this.hum) {
-      this.hum.volume = this.volume;
-      this.hum.spatial.position = this.brain.position.clone();
-      this.hum.spatial.update?.();
-      if (audible && !this.humOn) {
-        this.hum.play();
-        this.humOn = true;
-      } else if (!audible && this.volume < 0.004) {
-        this.silence();
-      }
-    }
+    this.updateAudio(dt, dist);
+  }
 
-    // No on-screen warning: the hum and Sora's own words are the warning.
+  private async handleCaught(): Promise<void> {
+    if (this.recovering) return;
+    this.recovering = true;
+    const g = this.game;
+    this.silence();
+    g.bus?.emit?.("player:caught", { by: "krasue" });
+    g.cutscene = true;
+    if (g.gated) {
+      g.gated.holdStill = true;
+      g.gated.holdLook = true;
+    }
+    g.stopInspecting?.();
+    g.satchel?.close?.();
+    g.hints?.hide?.();
+    if (this.vigil.lamp.burning) this.vigil.lamp.putOut();
+
+    const eye = g.camera.globalPosition;
+    g.camera.getDirectionToRef(Axis.Z, this.forward);
+    this.model.confront?.(eye, this.forward, 0.58);
+    this.villageAudio?.playScare("krasueCaught", eye);
+    g.atmosphere.scare();
+    g.player.jolt?.(1.2);
+
+    await after(0.75);
+    this.caught.hidden = false;
+    await after(0.85);
+    if (g.fade) await g.fade.to(1, 0.45);
+
+    this.reset();
+    g.player.teleport?.(SHELTER_RESPAWN, 0);
+    if (typeof g.player.pitch === "number") g.player.pitch = 0;
+    g.player.resetStamina?.();
+    this.caught.hidden = true;
+
+    if (g.fade) await g.fade.to(0, 0.7);
+    g.cutscene = false;
+    if (g.gated) {
+      g.gated.holdStill = false;
+      g.gated.holdLook = false;
+    }
+    this.recovering = false;
+    void g.subtitles.say(
+      "Sora",
+      "Made it back under the eaves… keep the lamp out when it glows red.",
+      4.5,
+    );
+  }
+
+  private updateAudio(dt: number, dist: number): void {
+    const hum = this.hum;
+    if (!hum) return;
+    if (this.brain.hidden) {
+      this.fadeHum(dt, 0);
+      return;
+    }
+    hum.spatial.position = this.brain.position.clone();
+    hum.spatial.update?.();
+    const prox = Math.max(0.14, Math.min(1, (54 - dist) / 42));
+    const urgency = 0.6 + this.brain.redness * 0.5;
+    hum.playbackRate = 0.92 + this.brain.redness * 0.24;
+    this.fadeHum(dt, Math.min(0.88, 0.45 * prox * urgency));
+  }
+
+  private fadeHum(dt: number, target: number): void {
+    const hum = this.hum;
+    if (!hum) return;
+    if (target > 0.005 && !this.humOn) {
+      hum.volume = 0;
+      hum.play();
+      this.humOn = true;
+    }
+    this.volume += (target - this.volume) * Math.min(1, dt * 4);
+    hum.volume = Math.max(0, this.volume);
+    if (target <= 0.005 && this.volume < 0.005 && this.humOn) {
+      hum.stop();
+      this.humOn = false;
+      this.volume = 0;
+    }
+  }
+
+  private silence(): void {
+    if (this.hum && this.humOn) {
+      this.hum.stop();
+      this.humOn = false;
+      this.volume = 0;
+    }
+  }
+
+  reset(): void {
+    this.brain.reset();
+    this.model.root.setEnabled(false);
+    this.model.redness = 0;
     this.warning.hidden = true;
+    this.silence();
   }
 
   stop(): void {
     this.stopped = true;
     this.reset();
-  }
-
-  private reset(): void {
-    this.brain.reset();
-    this.model.root.setEnabled(false);
-    this.warning.hidden = true;
-    this.lastAlert = this.brain.alerts;
-    this.lastPass = this.brain.passes;
-    this.silence();
-  }
-
-  private silence(): void {
-    this.screamAt = -Infinity;
-    this.hum?.stop();
-    this.humOn = false;
-    this.volume = 0;
   }
 }

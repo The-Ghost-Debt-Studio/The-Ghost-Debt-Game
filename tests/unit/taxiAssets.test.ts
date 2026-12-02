@@ -6,16 +6,15 @@ import { getBounds } from "@gltf-transform/functions";
 import { MeshoptDecoder } from "meshoptimizer";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-let cabin: Document, road: Document, spirit: Document, ghost: Document;
+let cabin: Document, road: Document, ghost: Document;
 beforeAll(async () => {
   await MeshoptDecoder.ready;
   const io = new NodeIO()
     .registerExtensions(ALL_EXTENSIONS)
     .registerDependencies({ "meshopt.decoder": MeshoptDecoder });
-  [cabin, road, spirit, ghost] = await Promise.all([
+  [cabin, road, ghost] = await Promise.all([
     io.read("public/assets/ep1/ep1_taxi_cabin.glb"),
     io.read("public/assets/ep1/ep1_taxi_roadside.glb"),
-    io.read("public/assets/ep1/preay.glb"),
     io.read("public/assets/ep1/white_ghost.glb"),
   ]);
 });
@@ -541,24 +540,7 @@ describe("authored taxi assets", () => {
     expect(total).toBeGreaterThan(0);
     expect(outward / total).toBeGreaterThan(0.8);
   });
-  it("ships the Preay rigged, with her motion-captured clips", () => {
-    const root = spirit.getRoot();
-    expect(root.listSkins().length).toBeGreaterThan(0);
-    expect(
-      root
-        .listAnimations()
-        .map((a) => a.getName())
-        .sort(),
-    ).toEqual(["carry", "comb", "grieve", "hurry", "reach", "stand", "walk"]);
-    const joints = root
-      .listSkins()[0]
-      .listJoints()
-      .map((j) => j.getName());
-    for (const bone of ["root", "head", "neck03", "upperleg01.L", "foot.R", "upperarm01.L"])
-      expect(joints).toContain(bone);
-    expect(statSync("public/assets/ep1/preay.glb").size).toBeLessThan(2 * 1024 * 1024);
-  });
-  it("ships the studio's white-dress woman rigged for the ride, standing and grieving", () => {
+  it("ships the studio's white-dress woman rigged for the ride and village, standing and grieving", () => {
     const root = ghost.getRoot();
     expect(root.listSkins().length).toBe(1);
     // She never walks or runs: the game carries her, still.

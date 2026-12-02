@@ -5,7 +5,11 @@ import {
   KRASUE_PASS_RANGE,
   KrasueBrain,
 } from "@/episodes/ep1/entities/KrasueBrain";
-import { KRASUE_PADDY_PATHS, exposedToPaddies } from "@/episodes/ep1/data/krasue";
+import {
+  KRASUE_PADDY_PATHS,
+  exposedToPaddies,
+  inKrasueTerritory,
+} from "@/episodes/ep1/data/krasue";
 import { krasueLament, krasueShriek, krasueSting } from "@/audio/sounds/krasueSounds";
 import { rms, seededRandom } from "@/audio/synth";
 
@@ -29,6 +33,13 @@ describe("Krasue rice-field exposure", () => {
     expect(exposedToPaddies({ x: 0, y: 2.5, z: -15 })).toBe(false);
     expect(exposedToPaddies({ x: 24, y: 0, z: -18 })).toBe(false);
     expect(exposedToPaddies({ x: -24, y: 0, z: -22 })).toBe(false);
+    // Right-time territory gating: stays away while Sora is on the village road before the gate opens.
+    expect(inKrasueTerritory({ x: 0, y: 0, z: 50 }, false)).toBe(false);
+    expect(inKrasueTerritory({ x: 0, y: 0, z: 32 }, false)).toBe(false);
+    expect(inKrasueTerritory({ x: 0, y: 0, z: 32 }, true)).toBe(true);
+    expect(inKrasueTerritory({ x: 0, y: 2.5, z: -15 }, true)).toBe(false);
+    // Every calm paddy flight route starts emerald-green (no attack until disturbed).
+    for (const path of KRASUE_PADDY_PATHS) expect(path.baseRedness).toBe(0);
   });
 });
 
