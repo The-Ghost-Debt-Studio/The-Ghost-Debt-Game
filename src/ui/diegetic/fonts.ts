@@ -4,8 +4,8 @@
  * only uses a font once it has loaded, so pages wait for this.
  */
 const HANDS = [
-  { family: "Patrick Hand", file: "PatrickHand-Regular.ttf" },
-  { family: "Freehand", file: "Freehand-Regular.ttf" },
+  { family: "Patrick Hand", file: "PatrickHand-Regular.woff2" },
+  { family: "Freehand", file: "Freehand-Regular.woff2" },
 ];
 
 export async function loadSketchbookFonts(): Promise<void> {

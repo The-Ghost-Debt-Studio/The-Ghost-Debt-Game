@@ -41,6 +41,8 @@ export function mergeStaticMeshes(meshes: readonly Mesh[], options: BatchOptions
     const batchGroup = groupNames.get(key) ?? "";
     if (list.length < 2) {
       list[0].metadata = { ...(list[0].metadata as object | null), batchGroup };
+      list[0].isPickable = false;
+      list[0].freezeWorldMatrix();
       merged.push(list[0]);
       continue;
     }
