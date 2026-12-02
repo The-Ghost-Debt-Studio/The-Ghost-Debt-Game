@@ -188,7 +188,7 @@ export async function showWelcomeScreen(
             <div class="welcome-dim">${tapePlate("dim")}</div>
             <video class="welcome-sweep" src="${ui}welcome-sweep.mp4" muted playsinline preload="auto" disablepictureinpicture></video>
           </div>
-          <canvas class="welcome-dust" width="1920" height="1080"></canvas>
+          <canvas class="welcome-dust" width="640" height="360"></canvas>
         </div></div>
         <div class="welcome-shade"></div>
         <div class="welcome-scan"></div>

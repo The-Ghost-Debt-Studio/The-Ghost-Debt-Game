@@ -59,7 +59,11 @@ export function createShadowedPointLight(
   const map = shadows.getShadowMap();
   if (map) {
     const casters: AbstractMesh[] = [];
+    let lastUpdatedFrame = -1;
     const update = () => {
+      const frame = scene.getFrameId();
+      if (frame === lastUpdatedFrame) return;
+      lastUpdatedFrame = frame;
       const origin = light.getAbsolutePosition();
       let count = 0;
       for (const mesh of scene.meshes) {
@@ -74,7 +78,9 @@ export function createShadowedPointLight(
     };
     update();
     map.renderList = casters;
-    scene.onBeforeRenderObservable.add(update);
+    // Only rescan casters on frames when this shadow map actually renders
+    // (skips per-frame full-scene scans for REFRESHRATE_RENDER_ONCE lights).
+    map.onBeforeRenderObservable.add(update);
   }
   cacheShadowReadiness(shadows, scene);
   return { light, shadows };

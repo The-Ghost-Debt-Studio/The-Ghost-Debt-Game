@@ -9,19 +9,19 @@ import "@babylonjs/core/Engines/WebGPU/Extensions";
  * Creates the WebGPU engine. The game requires WebGPU (no WebGL2 fallback);
  * returns null when it is unavailable so the caller can show the requirements page.
  *
- * `handheld` (phones and tablets) drops multisampling on the canvas: every frame
- * reaches it as one full-screen post-process quad, which multisampling can't
- * smooth (FXAA and TAA do that earlier), so the 4× target only cost memory and
- * bandwidth that a phone's GPU is shortest of.
+ * Canvas multisampling is always disabled: every frame reaches the swapchain as
+ * a single full-screen post-process quad (FXAA and TAA smooth geometry earlier),
+ * so a 4× MSAA canvas target only wastes VRAM and resolve bandwidth on both
+ * desktop and handheld GPUs.
  */
 export async function createEngine(
   canvas: HTMLCanvasElement,
-  { handheld = false }: { handheld?: boolean } = {},
+  { handheld: _handheld = false }: { handheld?: boolean } = {},
 ): Promise<WebGPUEngine | null> {
   if (!(await WebGPUEngine.IsSupportedAsync)) return null;
 
   const engine = new WebGPUEngine(canvas, {
-    antialias: !handheld,
+    antialias: false,
     adaptToDeviceRatio: true,
     powerPreference: "high-performance",
     // High-end target: request every adapter feature (timestamp queries for GPU

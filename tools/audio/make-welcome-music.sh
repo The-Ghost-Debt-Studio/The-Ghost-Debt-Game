@@ -28,6 +28,6 @@ LUFS=$(ffmpeg -hide_banner -nostats -i "$TMP/loop.wav" -af ebur128 -f null - 2>&
   sed -n 's/^ *I: *\(-*[0-9.]*\) LUFS.*/\1/p' | tail -1)
 GAIN=$(echo "-20 - $LUFS" | bc -l)
 CHAIN="volume=${GAIN}dB,alimiter=limit=0.89:attack=5:release=60:level=0"
-ffmpeg -hide_banner -loglevel error -y -i "$TMP/loop.wav" -af "$CHAIN" -c:a libopus -b:a 112k -application audio "$OUT/$NAME.ogg"
-ffmpeg -hide_banner -loglevel error -y -i "$TMP/loop.wav" -af "$CHAIN" -c:a aac -b:a 128k "$OUT/$NAME.m4a"
+ffmpeg -hide_banner -loglevel error -y -i "$TMP/loop.wav" -af "$CHAIN" -c:a libopus -b:a 64k -vbr on -application audio "$OUT/$NAME.ogg"
+ffmpeg -hide_banner -loglevel error -y -i "$TMP/loop.wav" -af "$CHAIN" -c:a aac -b:a 80k -movflags +faststart "$OUT/$NAME.m4a"
 echo "$NAME: $(printf %.1f "$DUR") s loop, gain $(printf %.1f "$GAIN") dB"

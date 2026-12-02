@@ -89,7 +89,7 @@ export class WelcomeAmbience {
     this.music = music;
     music.src = welcomeMusicUrl(music);
     music.loop = true;
-    music.preload = "auto";
+    music.preload = "metadata";
     const master = context.createGain();
     this.master = master;
     master.gain.value = 0;
