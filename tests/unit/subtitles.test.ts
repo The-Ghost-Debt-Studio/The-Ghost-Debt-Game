@@ -14,4 +14,12 @@ describe("subtitleChunks", () => {
     expect(chunks.every((c) => c.length <= 60)).toBe(true);
     expect(chunks.join(" ")).toBe(line);
   });
+
+  it("splits long Khmer subtitles cleanly at Khmer sentence boundaries (។)", () => {
+    const line = "សំបុត្រយាយទៀតហើយ។ យប់នេះខ្ញុំអត់ទាន់ហ៊ានអានទេ។ ចាំព្រឹកសិនទៅបានហើយ។";
+    const chunks = subtitleChunks(line, 44);
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.every((c) => c.length <= 44)).toBe(true);
+    expect(chunks.join(" ")).toBe(line);
+  });
 });

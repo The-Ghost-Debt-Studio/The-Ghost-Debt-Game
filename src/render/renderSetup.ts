@@ -86,7 +86,7 @@ export function createShadowedPointLight(
  * garbage after the render-list fix. Once a caster is ready for a render pass
  * the answer rarely changes, so re-check each caster/pass once a second.
  */
-function cacheShadowReadiness(shadows: ShadowGenerator, scene: Scene): void {
+export function cacheShadowReadiness(shadows: ShadowGenerator, scene: Scene): void {
   const original = shadows.isReady.bind(shadows);
   const readyAt = new Map<number, WeakMap<SubMesh, number>>();
   const engine = scene.getEngine();
