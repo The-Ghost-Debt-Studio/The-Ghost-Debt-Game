@@ -6,9 +6,7 @@ import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTextur
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { seededRandom } from "@/audio/synth";
-
-const WIDTH = 1024;
-const SIDE_SIZE = 512;
+import type { TaxiPerfBudget } from "./taxiPerfBudget";
 
 /**
  * The windscreen's glass as the cabin marks it: its lower and upper corners (the glass
@@ -28,6 +26,20 @@ interface Drop {
   phase: number;
 }
 
+type RainBudget = Pick<
+  TaxiPerfBudget,
+  "rainWidth" | "rainSideSize" | "rainDrops" | "rainSideDrops" | "rainHz" | "rainAlternate"
+>;
+
+const DEFAULT_RAIN_BUDGET: RainBudget = {
+  rainWidth: 1024,
+  rainSideSize: 512,
+  rainDrops: 720,
+  rainSideDrops: 360,
+  rainHz: 24,
+  rainAlternate: false,
+};
+
 /** The flat, upright 1930s windscreen. The same wiper angle drives the blades and water removal. */
 export class TaxiRain {
   readonly glass: Mesh;
@@ -35,69 +47,110 @@ export class TaxiRain {
   private readonly texture: DynamicTexture;
   private readonly material: PBRMaterial;
   private readonly mask: HTMLCanvasElement;
+  private readonly maskCtx: CanvasRenderingContext2D;
+  private readonly mainCtx: CanvasRenderingContext2D;
+  private readonly sideCtx: CanvasRenderingContext2D;
   private readonly mist: HTMLCanvasElement;
   private readonly sideMist: HTMLCanvasElement;
   private readonly random = seededRandom(5910);
   private readonly drops: Drop[] = [];
   private readonly sideDrops: Drop[] = [];
+  private readonly width: number;
+  private readonly height: number;
+  private readonly sideSize: number;
+  private readonly scaleW: number;
+  private readonly scaleS: number;
+  private readonly drawInterval: number;
+  private readonly alternate: boolean;
+  private drawPhase = 0;
   private sinceDraw = 0;
   private previous = 0;
-  /** Canvas height: square pixels on the glass. */
-  private readonly height: number;
+
   constructor(
     scene: Scene,
     private readonly frame: WindscreenFrame,
+    budget: RainBudget = DEFAULT_RAIN_BUDGET,
   ) {
-    const width = frame.max.x - frame.min.x,
+    this.width = budget.rainWidth;
+    this.sideSize = budget.rainSideSize;
+    this.scaleW = this.width / 1024;
+    this.scaleS = this.sideSize / 512;
+    this.drawInterval = 1 / Math.max(8, budget.rainHz);
+    this.alternate = budget.rainAlternate;
+
+    const spanW = frame.max.x - frame.min.x,
       tall = frame.max.y - frame.min.y;
-    this.height = Math.max(128, Math.round((WIDTH * tall) / width / 32) * 32);
-    const HEIGHT = this.height;
+    this.height = Math.max(128, Math.round((this.width * tall) / spanW / 32) * 32);
+    const W = this.width,
+      H = this.height,
+      S = this.sideSize;
+
     this.texture = new DynamicTexture(
       "taxi_windshield_water",
-      { width: WIDTH, height: HEIGHT },
+      { width: W, height: H },
       scene,
       false,
     );
     this.texture.hasAlpha = true;
+    this.mainCtx = this.texture.getContext() as CanvasRenderingContext2D;
+
     this.sideTexture = new DynamicTexture(
       "taxi_side_window_runoff",
-      { width: SIDE_SIZE, height: SIDE_SIZE },
+      { width: S, height: S },
       scene,
       false,
     );
     this.sideTexture.hasAlpha = true;
+    this.sideCtx = this.sideTexture.getContext() as CanvasRenderingContext2D;
+
     this.mask = document.createElement("canvas");
-    this.mask.width = WIDTH;
-    this.mask.height = HEIGHT;
-    const mask = this.mask.getContext("2d")!;
-    mask.fillStyle = "white";
-    mask.fillRect(0, 0, WIDTH, HEIGHT);
+    this.mask.width = W;
+    this.mask.height = H;
+    this.maskCtx = this.mask.getContext("2d")!;
+    this.maskCtx.fillStyle = "white";
+    this.maskCtx.fillRect(0, 0, W, H);
+
     this.mist = document.createElement("canvas");
-    this.mist.width = WIDTH;
-    this.mist.height = HEIGHT;
+    this.mist.width = W;
+    this.mist.height = H;
     const mist = this.mist.getContext("2d")!;
-    for (let i = 0; i < 2400; i++) {
-      const x = this.random() * WIDTH,
-        y = this.random() * HEIGHT;
-      mist.fillStyle = `rgba(165,184,198,${0.025 + this.random() * 0.065})`;
+    const mistCount = Math.round(2200 * this.scaleW * this.scaleW);
+    for (let i = 0; i < mistCount; i++) {
+      const x = this.random() * W,
+        y = this.random() * H;
+      mist.fillStyle = `rgba(165,184,198,${(0.025 + this.random() * 0.065).toFixed(3)})`;
       mist.beginPath();
-      mist.ellipse(x, y, 0.55 + this.random() * 0.9, 0.7 + this.random() * 1.1, 0, 0, Math.PI * 2);
+      mist.ellipse(
+        x,
+        y,
+        (0.55 + this.random() * 0.9) * this.scaleW,
+        (0.7 + this.random() * 1.1) * this.scaleW,
+        0,
+        0,
+        Math.PI * 2,
+      );
       mist.fill();
     }
+
     this.sideMist = document.createElement("canvas");
-    this.sideMist.width = SIDE_SIZE;
-    this.sideMist.height = SIDE_SIZE;
+    this.sideMist.width = S;
+    this.sideMist.height = S;
     const sideMist = this.sideMist.getContext("2d")!;
-    for (let i = 0; i < 1600; i++) {
-      const x = this.random() * SIDE_SIZE,
-        y = this.random() * SIDE_SIZE;
-      sideMist.fillStyle = `rgba(150,172,188,${0.03 + this.random() * 0.075})`;
+    const sideMistCount = Math.round(1400 * this.scaleS * this.scaleS);
+    for (let i = 0; i < sideMistCount; i++) {
+      const x = this.random() * S,
+        y = this.random() * S;
+      sideMist.fillStyle = `rgba(150,172,188,${(0.03 + this.random() * 0.075).toFixed(3)})`;
       sideMist.beginPath();
-      sideMist.arc(x, y, 0.6 + this.random() * 1.1, 0, Math.PI * 2);
+      sideMist.arc(x, y, (0.6 + this.random() * 1.1) * this.scaleS, 0, Math.PI * 2);
       sideMist.fill();
     }
-    for (let i = 0; i < 820; i++) this.drops.push(this.drop(true));
-    for (let i = 0; i < 420; i++) this.sideDrops.push(this.sideDrop(true));
+
+    for (let i = 0; i < budget.rainDrops; i++)
+      this.drops.push(this.resetDrop({ x: 0, y: 0, radius: 1, speed: 1, phase: 0 }, true));
+    for (let i = 0; i < budget.rainSideDrops; i++)
+      this.sideDrops.push(this.resetSideDrop({ x: 0, y: 0, radius: 1, speed: 1, phase: 0 }, true));
+
     this.material = new PBRMaterial("M_taxi_wet_windshield", scene);
     this.material.albedoTexture = this.texture;
     this.material.emissiveTexture = this.texture;
@@ -138,71 +191,87 @@ export class TaxiRain {
     data.applyToMesh(this.glass);
     this.glass.material = this.material;
     this.glass.isPickable = false;
-    this.paint(0, 1);
+    this.paintWindscreen(0, 1);
+    this.paintSide(0, 1);
   }
-  private drop(anywhere = false): Drop {
-    const HEIGHT = this.height;
-    const r = 0.85 + this.random() ** 2.1 * 2.75;
-    return {
-      x: this.random() * WIDTH,
-      y: anywhere ? this.random() * HEIGHT : -12,
-      radius: r,
-      speed: r > 1.75 ? 48 + this.random() * 88 : 1.2 + this.random() * 3.8,
-      phase: this.random() * Math.PI * 2,
-    };
+
+  private resetDrop(d: Drop, anywhere = false): Drop {
+    const r = (0.85 + this.random() ** 2.1 * 2.75) * this.scaleW;
+    d.x = this.random() * this.width;
+    d.y = anywhere ? this.random() * this.height : -12 * this.scaleW;
+    d.radius = r;
+    d.speed =
+      (r > 1.75 * this.scaleW ? 48 + this.random() * 88 : 1.2 + this.random() * 3.8) * this.scaleW;
+    d.phase = this.random() * Math.PI * 2;
+    return d;
   }
-  private sideDrop(anywhere = false): Drop {
-    const r = 0.9 + this.random() ** 2.0 * 2.5;
-    return {
-      x: anywhere ? this.random() * SIDE_SIZE : this.random() * (SIDE_SIZE * 0.72),
-      y: anywhere ? this.random() * SIDE_SIZE : -10 + this.random() * (SIDE_SIZE * 0.45),
-      radius: r,
-      speed: r > 1.7 ? 38 + this.random() * 68 : 1.5 + this.random() * 4.2,
-      phase: this.random() * Math.PI * 2,
-    };
+
+  private resetSideDrop(d: Drop, anywhere = false): Drop {
+    const r = (0.9 + this.random() ** 2.0 * 2.5) * this.scaleS;
+    d.x = anywhere ? this.random() * this.sideSize : this.random() * (this.sideSize * 0.72);
+    d.y = anywhere ? this.random() * this.sideSize : (-10 + this.random() * 230) * this.scaleS;
+    d.radius = r;
+    d.speed =
+      (r > 1.7 * this.scaleS ? 38 + this.random() * 68 : 1.5 + this.random() * 4.2) * this.scaleS;
+    d.phase = this.random() * Math.PI * 2;
+    return d;
   }
+
   update(dt: number, angle: number, flash: number, power = 1): void {
-    const HEIGHT = this.height,
+    const W = this.width,
+      H = this.height,
+      S = this.sideSize,
       { min, max, wipers, blade } = this.frame,
-      width = max.x - min.x,
+      spanW = max.x - min.x,
       tall = max.y - min.y;
-    for (const d of this.drops) {
+    const wobble = 2.4 * this.scaleW;
+    const hLimit = H + 16 * this.scaleW;
+    for (let i = 0; i < this.drops.length; i++) {
+      const d = this.drops[i];
       d.y += d.speed * dt;
-      d.x += (d.speed * 0.065 + Math.sin(d.y * 0.028 + d.phase) * 2.4) * dt;
-      if (d.y > HEIGHT + 16) Object.assign(d, this.drop());
+      d.x += (d.speed * 0.065 + Math.sin(d.y * 0.028 + d.phase) * wobble) * dt;
+      if (d.y > hLimit) this.resetDrop(d, false);
     }
     // Side-window droplets stream diagonally back in the car's slipstream while gravity pulls down.
-    for (const d of this.sideDrops) {
+    const sideWobble = 3 * this.scaleS;
+    const sLimit = S + 14 * this.scaleS;
+    for (let i = 0; i < this.sideDrops.length; i++) {
+      const d = this.sideDrops[i];
       d.y += d.speed * 0.72 * dt;
-      d.x += (d.speed * 0.92 + Math.sin(d.y * 0.03 + d.phase) * 3) * dt;
-      if (d.y > SIDE_SIZE + 14 || d.x > SIDE_SIZE + 14) Object.assign(d, this.sideDrop());
+      d.x += (d.speed * 0.92 + Math.sin(d.y * 0.03 + d.phase) * sideWobble) * dt;
+      if (d.y > sLimit || d.x > sLimit) this.resetSideDrop(d, false);
     }
-    const mask = this.mask.getContext("2d")!;
+    const mask = this.maskCtx;
     mask.globalCompositeOperation = "source-over";
-    mask.fillStyle = `rgba(255,255,255,${Math.min(1, dt * 1.55)})`;
-    mask.fillRect(0, 0, WIDTH, HEIGHT);
+    mask.fillStyle = `rgba(255,255,255,${Math.min(1, dt * 1.55).toFixed(3)})`;
+    mask.fillRect(0, 0, W, H);
     mask.globalCompositeOperation = "destination-out";
     mask.fillStyle = "black";
+    const bladeScaleX = (blade / spanW) * W;
+    const bladeScaleY = (blade / tall) * H;
+    const sinPrev = Math.sin(this.previous),
+      cosPrev = Math.cos(this.previous);
+    const sinNow = Math.sin(angle),
+      cosNow = Math.cos(angle);
+    mask.lineWidth = Math.max(4, 8 * this.scaleW);
     // Each blade hangs from its pivot at the head of the glass and sweeps the arc below it.
-    for (const pivot of wipers) {
-      const cx = ((pivot.x - min.x) / width) * WIDTH,
-        cy = (1 - (pivot.y - min.y) / tall) * HEIGHT;
-      const end = (a: number) => [
-        cx + ((Math.sin(a) * blade) / width) * WIDTH,
-        cy + ((Math.cos(a) * blade) / tall) * HEIGHT,
-      ];
-      const a = end(this.previous),
-        b = end(angle);
+    for (let i = 0; i < wipers.length; i++) {
+      const pivot = wipers[i];
+      const cx = ((pivot.x - min.x) / spanW) * W,
+        cy = (1 - (pivot.y - min.y) / tall) * H;
+      const ax = cx + sinPrev * bladeScaleX,
+        ay = cy + cosPrev * bladeScaleY;
+      const bx = cx + sinNow * bladeScaleX,
+        by = cy + cosNow * bladeScaleY;
       mask.beginPath();
       mask.moveTo(cx, cy);
-      mask.lineTo(a[0], a[1]);
-      mask.lineTo(b[0], b[1]);
+      mask.lineTo(ax, ay);
+      mask.lineTo(bx, by);
       mask.closePath();
       mask.fill();
-      mask.lineWidth = 8;
       mask.beginPath();
       mask.moveTo(cx, cy);
-      mask.lineTo(b[0], b[1]);
+      mask.lineTo(bx, by);
       mask.stroke();
     }
     mask.globalCompositeOperation = "source-over";
@@ -213,44 +282,61 @@ export class TaxiRain {
       0.09 + power * 0.04 + flash * 0.34,
     );
     this.sinceDraw += dt;
-    if (this.sinceDraw >= 1 / 24) {
+    if (this.sinceDraw >= this.drawInterval) {
       this.sinceDraw = 0;
-      this.paint(flash, power);
+      if (this.alternate) {
+        if ((this.drawPhase++ & 1) === 0) this.paintWindscreen(flash, power);
+        else this.paintSide(flash, power);
+      } else {
+        this.paintWindscreen(flash, power);
+        this.paintSide(flash, power);
+      }
     }
   }
-  private paint(flash: number, power: number): void {
-    const HEIGHT = this.height;
-    const c = this.texture.getContext() as CanvasRenderingContext2D;
-    c.clearRect(0, 0, WIDTH, HEIGHT);
+
+  private paintWindscreen(flash: number, power: number): void {
+    const W = this.width,
+      H = this.height,
+      c = this.mainCtx;
+    c.clearRect(0, 0, W, H);
     c.drawImage(this.mist, 0, 0);
-    // Warm amber headlamp refraction blended with cold silver-blue lightning flash on each bead.
+    // Hoist per-frame rgba strings outside the droplet loop (zero per-drop string allocations!).
     const rHi = Math.round(212 + power * 36 - flash * 16);
     const gHi = Math.round(214 + power * 14 + flash * 20);
     const bHi = Math.round(205 - power * 38 + flash * 48);
     const rimAlpha = 0.28 + power * 0.24 + flash * 0.36;
     const trailAlpha = 0.1 + power * 0.08 + flash * 0.16;
-    for (const d of this.drops) {
-      if (d.speed > 20) {
-        c.strokeStyle = `rgba(${rHi},${gHi},${bHi},${trailAlpha.toFixed(3)})`;
+    const trailStyle = `rgba(${rHi},${gHi},${bHi},${trailAlpha.toFixed(3)})`;
+    const rimStyle = `rgba(${rHi},${gHi},${bHi},${rimAlpha.toFixed(3)})`;
+    const specStyle = `rgba(${rHi},${gHi},${bHi},${Math.min(0.85, rimAlpha * 1.15).toFixed(3)})`;
+    const coreStyle = "rgba(8,14,20,0.12)";
+    const fastThresh = 20 * this.scaleW;
+    const specThresh = 1.55 * this.scaleW;
+    const xTrail = 1.2 * this.scaleW;
+    const xOff = 0.15 * this.scaleW;
+    const yOff = 0.35 * this.scaleW;
+    c.lineCap = "round";
+
+    for (let i = 0; i < this.drops.length; i++) {
+      const d = this.drops[i];
+      if (d.speed > fastThresh) {
+        c.strokeStyle = trailStyle;
         c.lineWidth = Math.max(0.7, d.radius * 0.45);
-        c.lineCap = "round";
         c.beginPath();
-        c.moveTo(d.x - 1.2, d.y - d.radius * 9.5);
+        c.moveTo(d.x - xTrail, d.y - d.radius * 9.5);
         c.lineTo(d.x, d.y);
         c.stroke();
       }
-      // Subtle translucent dark refraction core (never opaque dark ink blots)
-      c.fillStyle = "rgba(8,14,20,0.12)";
+      c.fillStyle = coreStyle;
       c.beginPath();
       c.ellipse(d.x, d.y, d.radius, d.radius * 1.45, -0.08, 0, Math.PI * 2);
       c.fill();
-      // Lower warm/silver refractive lens crescent
-      c.strokeStyle = `rgba(${rHi},${gHi},${bHi},${rimAlpha.toFixed(3)})`;
+      c.strokeStyle = rimStyle;
       c.lineWidth = Math.max(0.6, d.radius * 0.35);
       c.beginPath();
       c.ellipse(
-        d.x + 0.15,
-        d.y + 0.35,
+        d.x + xOff,
+        d.y + yOff,
         d.radius * 0.78,
         d.radius * 1.15,
         -0.08,
@@ -258,9 +344,8 @@ export class TaxiRain {
         Math.PI * 0.88,
       );
       c.stroke();
-      // Sharp pinprick upper specular catchlight on larger beads
-      if (d.radius > 1.55) {
-        c.fillStyle = `rgba(${rHi},${gHi},${bHi},${Math.min(0.85, rimAlpha * 1.15).toFixed(3)})`;
+      if (d.radius > specThresh) {
+        c.fillStyle = specStyle;
         c.beginPath();
         c.arc(d.x - d.radius * 0.25, d.y - d.radius * 0.45, d.radius * 0.26, 0, Math.PI * 2);
         c.fill();
@@ -270,33 +355,42 @@ export class TaxiRain {
     c.drawImage(this.mask, 0, 0);
     c.globalCompositeOperation = "source-over";
     this.texture.update();
+  }
 
-    // Dedicated 1:1 aspect-ratio diagonal wind-blown rain on the side windows (zero stretching!).
-    const side = this.sideTexture.getContext() as CanvasRenderingContext2D;
-    side.clearRect(0, 0, SIDE_SIZE, SIDE_SIZE);
+  private paintSide(flash: number, power: number): void {
+    const S = this.sideSize,
+      side = this.sideCtx;
+    side.clearRect(0, 0, S, S);
     side.drawImage(this.sideMist, 0, 0);
     const sRim = 0.22 + power * 0.12 + flash * 0.42;
     const sTrail = 0.08 + power * 0.05 + flash * 0.18;
-    for (const d of this.sideDrops) {
-      if (d.speed > 18) {
-        side.strokeStyle = `rgba(182,202,218,${sTrail.toFixed(3)})`;
+    const trailStyle = `rgba(182,202,218,${sTrail.toFixed(3)})`;
+    const rimStyle = `rgba(196,214,228,${sRim.toFixed(3)})`;
+    const coreStyle = "rgba(8,14,20,0.14)";
+    const fastThresh = 18 * this.scaleS;
+    const yOff = 0.25 * this.scaleS;
+    side.lineCap = "round";
+
+    for (let i = 0; i < this.sideDrops.length; i++) {
+      const d = this.sideDrops[i];
+      if (d.speed > fastThresh) {
+        side.strokeStyle = trailStyle;
         side.lineWidth = Math.max(0.65, d.radius * 0.42);
-        side.lineCap = "round";
         side.beginPath();
         side.moveTo(d.x - d.radius * 7.8, d.y - d.radius * 6.2);
         side.lineTo(d.x, d.y);
         side.stroke();
       }
-      side.fillStyle = "rgba(8,14,20,0.14)";
+      side.fillStyle = coreStyle;
       side.beginPath();
       side.ellipse(d.x, d.y, d.radius * 1.1, d.radius * 1.45, -0.68, 0, Math.PI * 2);
       side.fill();
-      side.strokeStyle = `rgba(196,214,228,${sRim.toFixed(3)})`;
+      side.strokeStyle = rimStyle;
       side.lineWidth = 0.7;
       side.beginPath();
       side.ellipse(
         d.x,
-        d.y + 0.25,
+        d.y + yOff,
         d.radius * 0.85,
         d.radius * 1.15,
         -0.68,
@@ -306,5 +400,12 @@ export class TaxiRain {
       side.stroke();
     }
     this.sideTexture.update();
+  }
+
+  dispose(): void {
+    this.texture.dispose();
+    this.sideTexture.dispose();
+    this.material.dispose();
+    this.glass.dispose();
   }
 }

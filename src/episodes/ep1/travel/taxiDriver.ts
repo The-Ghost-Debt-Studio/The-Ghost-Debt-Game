@@ -1,4 +1,4 @@
-import { TAXI_CONVERSATION } from "./taxiConversation";
+import { TAXI_CONVERSATION, sampleVoiceEnvelope } from "./taxiConversation";
 import { TAXI_MIRROR, TAXI_WINDOW, taxiFlinch } from "./taxiApparitions";
 import { taxiAnxietyLevel } from "./TaxiSoundscape";
 
@@ -74,14 +74,22 @@ export function taxiDriverFace(t: number): DriverFace {
     if (inLine <= 0) continue;
     const s = t - line.at;
     if (line.speaker === "Driver") {
-      const syllable = s * 3.1 + hash(index) * 3,
-        word = Math.floor(syllable / 3.2),
-        within = syllable - word * 3.2,
-        open = within < 2.6 ? Math.sin((within % 1) * Math.PI) ** 1.4 : 0;
-      // The baked shape is a full jaw drop: speech only ever parts the lips a little.
-      talk = inLine * open * (0.14 + 0.12 * hash(index * 31 + word)) * ease((end - t) / 0.3);
-      sora = Math.max(sora, window(t, line.at, line.at + line.seconds * 0.45, 0.35, 0.6) * 0.75);
-      nod = inLine * 0.55 * Math.max(0, Math.sin(s * 2.4 + hash(index))) ** 6;
+      const clipEnd = line.at + Math.min(line.seconds, line.clip);
+      const env = sampleVoiceEnvelope(line, s);
+      if (env !== null) {
+        // Real audio-synced Khmer syllable loudness envelope driving the carved parted-lip jaw morph (0..0.82)!
+        const tailFade = ease((clipEnd - t) / 0.14);
+        const leadFade = ease(s / 0.06);
+        talk = clamp01(env * 0.82 * leadFade * tailFade);
+      } else if (t < clipEnd) {
+        const syllable = s * 3.2 + hash(index) * 3,
+          word = Math.floor(syllable / 3.2),
+          within = syllable - word * 3.2,
+          open = within < 2.5 ? Math.sin((within % 1) * Math.PI) ** 1.35 : 0;
+        talk = inLine * open * (0.46 + 0.34 * hash(index * 31 + word)) * ease((clipEnd - t) / 0.22);
+      }
+      sora = Math.max(sora, window(t, line.at, line.at + line.seconds * 0.45, 0.35, 0.6) * 0.78);
+      nod = inLine * 0.58 * Math.max(0, Math.sin(s * 2.4 + hash(index))) ** 6;
       // Two fingers of his near hand lift and tap the rim as he talks.
       const taps = 0.5 + 0.5 * Math.sin(s * 7);
       grip = Math.max(grip, window(t, line.at + 0.6, line.at + 2.6, 0.3, 0.5) * 0.85 * taps);

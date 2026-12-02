@@ -9,6 +9,17 @@ import { seededRandom } from "@/audio/synth";
 import { FoliageWind } from "@/render/FoliageWind";
 import type { WindState } from "@/render/wind";
 import { TAXI_FOREST_START, TAXI_GROUND_DROP, TAXI_PADDY_END, taxiRoadPoint } from "./taxiMotion";
+import type { TaxiPerfBudget } from "./taxiPerfBudget";
+
+type GrassBudget = Pick<
+  TaxiPerfBudget,
+  | "grassBlades"
+  | "grassSegments"
+  | "grassStepZ"
+  | "grassForestRows"
+  | "grassCullAhead"
+  | "grassReceiveShadows"
+>;
 
 /** Chunk span along the road (m): 1 thin-instanced draw call per chunk, culled by route distance. */
 const CHUNK_LEN = 26;
@@ -115,8 +126,27 @@ function isShopClear(side: number, z: number): boolean {
 export class TaxiTallGrass {
   readonly chunks: { mesh: Mesh; minZ: number; maxZ: number; active: boolean }[] = [];
   readonly material: PBRMaterial;
+  private readonly cullAhead: number;
 
-  constructor(scene: Scene, route: TransformNode, wind: WindState, lowQuality: boolean) {
+  constructor(
+    scene: Scene,
+    route: TransformNode,
+    wind: WindState,
+    budgetOrLow: GrassBudget | boolean,
+  ) {
+    const budget: GrassBudget =
+      typeof budgetOrLow === "boolean"
+        ? {
+            grassBlades: budgetOrLow ? 12 : 16,
+            grassSegments: budgetOrLow ? 3 : 4,
+            grassStepZ: budgetOrLow ? 1.05 : 0.78,
+            grassForestRows: budgetOrLow ? 2 : 3,
+            grassCullAhead: budgetOrLow ? 58 : 68,
+            grassReceiveShadows: !budgetOrLow,
+          }
+        : budgetOrLow;
+    this.cullAhead = budget.grassCullAhead;
+
     const mat = new PBRMaterial("M_taxi_tall_grass", scene);
     mat.metallic = 0;
     mat.roughness = 0.42;
@@ -125,14 +155,18 @@ export class TaxiTallGrass {
     mat.environmentIntensity = 0.45;
     mat.backFaceCulling = false;
     mat.twoSidedLighting = true;
-    mat.maxSimultaneousLights = 8;
+    mat.maxSimultaneousLights = 5;
     new FoliageWind(mat, wind, "grass", true);
     this.material = mat;
 
     const random = seededRandom(193309);
-    const shape = tropicalSwordClumpData(seededRandom(193310), lowQuality ? 12 : 18, 4);
+    const shape = tropicalSwordClumpData(
+      seededRandom(193310),
+      budget.grassBlades,
+      budget.grassSegments,
+    );
     const buckets = new Map<number, ClumpPlacement[]>();
-    const stepZ = lowQuality ? 1.05 : 0.72;
+    const stepZ = budget.grassStepZ;
 
     for (let z = -20; z < 508; z += stepZ) {
       const inForest = z >= TAXI_FOREST_START - 8;
@@ -144,7 +178,7 @@ export class TaxiTallGrass {
       for (const side of [-1, 1]) {
         if (!inForest && isShopClear(side, z)) continue;
         // Dense thick banks in the jungle (2–3 rows deep per shoulder), lighter embankment verge grass along paddies!
-        const rows = inForest ? (lowQuality ? 2 : 3) : inTransition ? 2 : 1;
+        const rows = inForest ? budget.grassForestRows : inTransition ? 2 : 1;
         for (let r = 0; r < rows; r++) {
           if (!inForest && random() < 0.25) continue;
           const zz = z + (random() - 0.5) * stepZ;
@@ -189,7 +223,7 @@ export class TaxiTallGrass {
       mesh.material = mat;
       mesh.parent = route;
       mesh.isPickable = false;
-      mesh.receiveShadows = true;
+      mesh.receiveShadows = budget.grassReceiveShadows;
 
       const lo = new Vector3(Infinity, Infinity, Infinity);
       const hi = new Vector3(-Infinity, -Infinity, -Infinity);
@@ -225,8 +259,9 @@ export class TaxiTallGrass {
   }
 
   update(distance: number): void {
+    const ahead = this.cullAhead;
     for (const chunk of this.chunks) {
-      const active = chunk.maxZ > distance - 12 && chunk.minZ < distance + 68;
+      const active = chunk.maxZ > distance - 12 && chunk.minZ < distance + ahead;
       if (active !== chunk.active) {
         chunk.mesh.setEnabled(active);
         chunk.active = active;

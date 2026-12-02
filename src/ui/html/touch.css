@@ -134,7 +134,11 @@
 .touch[data-playing="false"] .touch-actions,
 .touch[data-playing="false"] .touch-extras,
 .touch[data-playing="false"] .touch-book,
-.touch[data-playing="false"] .touch-stick-anchor {
+.touch[data-playing="false"] .touch-stick-anchor,
+.touch[data-look-only="true"] .touch-top .touch-button:not(:first-child) {
+  display: none;
+}
+.touch-keypad-toggle[hidden] {
   display: none;
 }
 

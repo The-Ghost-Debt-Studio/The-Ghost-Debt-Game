@@ -112,6 +112,7 @@ export class TaxiSoundscape {
   private sprint: StaticSound | null = null;
   private readonly activeOneShots: StaticSound[] = [];
   private readonly cues: Cue[] = [];
+  private readonly worldScratch = new Vector3();
   private last = -1;
   private stopped = false;
 
@@ -583,7 +584,14 @@ export class TaxiSoundscape {
   }
 
   private toWorld(x: number, y: number, z: number): Vector3 {
-    return Vector3.TransformCoordinates(new Vector3(x, y, z), this.route.computeWorldMatrix(true));
+    Vector3.TransformCoordinatesFromFloatsToRef(
+      x,
+      y,
+      z,
+      this.route.computeWorldMatrix(true),
+      this.worldScratch,
+    );
+    return this.worldScratch;
   }
 
   stop(): void {
