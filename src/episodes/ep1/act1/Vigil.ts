@@ -63,6 +63,7 @@ export class Vigil {
     return this.held?.meshes ?? [];
   }
   private readonly burners: Burner[] = [];
+  private smokeTexture: DynamicTexture | null = null;
   private readonly ash: PBRMaterial;
   private readonly sfx = new Map<string, StaticSound>();
   /** The corner furthest from the bulb: its stick burns down twice as fast (the haunting). */
@@ -71,7 +72,6 @@ export class Vigil {
   private readonly snuffed = new Set<number>();
   private raising = false;
   private striking = false;
-  private lightingLamp = false;
   private time = 0;
   private readonly abort = new AbortController();
 
@@ -83,7 +83,7 @@ export class Vigil {
     this.ash = new PBRMaterial("M_scripted_incense_ash", game.scene);
     this.ash.albedoColor = Color3.FromHexString("#c7c0ac").toLinearSpace();
     this.ash.roughness = 1;
-    this.ash.maxSimultaneousLights = 8;
+    this.ash.maxSimultaneousLights = lights.maxSimultaneousLights;
     const saved = game.savedLamp;
     // CP1 starts with a full lamp, unlit: the darkness at the carriage forces the first match.
     this.lamp = new Lamp(game.bus, saved?.oil ?? 1, saved?.state ?? "out");
@@ -121,7 +121,7 @@ export class Vigil {
   async load(): Promise<void> {
     const game = this.game;
     this.held = await HeldLamp.load(game.scene, game.camera);
-    game.hands.attachLamp(this.held.root, () => this.lamp.burning || this.lightingLamp);
+    game.hands.attachLamp(this.held.root, () => this.lamp.burning);
     // The light stays just below Sora's eyes, fixed to the camera, not at the wick:
     // from the hand, off to one side and swinging, every turn of the head swept the
     // shadows of leaves and posts across the scene and the mist. From near the eye
@@ -129,8 +129,10 @@ export class Vigil {
     this.lights.lamp.parent = game.camera;
     this.lights.lamp.position.copyFrom(LIGHT_AT);
     // Lit from a few centimetres the lamp's own cage and glass would blaze; they glow
-    // from their own materials instead (HeldLamp).
+    // from their own materials instead (HeldLamp). Viewmodel meshes (renderingGroupId = 1)
+    // also skip world clustered practicals so camera-space sleeves never index near-plane slices.
     this.lights.lamp.excludedMeshes.push(...this.held.meshes, ...game.hands.meshes);
+    this.lights.excludeFromPracticals([...this.held.meshes, ...game.hands.meshes]);
     await this.makeSounds();
   }
 
@@ -279,7 +281,7 @@ export class Vigil {
       this.play("wick");
       return;
     }
-    if (this.handsFree) void this.lightLamp();
+    if (this.handsFree) this.lightLamp();
   }
 
   private onMouse(e: MouseEvent, down: boolean): void {
@@ -291,19 +293,16 @@ export class Vigil {
     if (e.button === 0 && down && this.handsFree) this.pour();
   }
 
-  private async lightLamp(): Promise<void> {
+  /** Light the lamp with F — brings up only the left hand carrying the lamp directly, like Studio. */
+  private lightLamp(): void {
     const game = this.game;
     if (this.striking) return;
     if (this.lamp.oil <= 0) return game.hints.show("note.lampDry", 4);
-    this.lightingLamp = true;
-    try {
-      if (!(await this.strikeMatch())) return;
-      this.lamp.light();
-      this.play("wick");
-      game.hints.performed("hint.lamp");
-    } finally {
-      this.lightingLamp = false;
-    }
+    if (!game.inventory.remove("matches")) return game.hints.show("note.noMatches", 4);
+    this.play("match");
+    this.lamp.light();
+    this.play("wick");
+    game.hints.performed("hint.lamp");
   }
 
   /** Strikes one ordinary match; false if there are none. */
@@ -398,7 +397,7 @@ export class Vigil {
       ? sand.getBoundingInfo().boundingBox.maximumWorld.clone()
       : marker.position.clone();
     const smoke = new ParticleSystem(`incense_smoke_${marker.name}`, 60, scene);
-    smoke.particleTexture = smokePuff(scene);
+    smoke.particleTexture = this.smokeTexture ??= smokePuff(scene);
     smoke.emitter = base.add(new Vector3(0, 0.3, 0));
     smoke.minEmitBox.set(-0.02, 0, -0.02);
     smoke.maxEmitBox.set(0.02, 0.02, 0.02);
@@ -444,11 +443,13 @@ export class Vigil {
         name,
         await audio.spatialSound(name, audio.buffer(samples, rate), "sfx", eye, { minDistance: 2 }),
       );
-    await make("match", matchStrike(rate, seededRandom(21)));
-    await make("wick", lampWick(rate, seededRandom(22)));
-    await make("pour", pourOil(rate, seededRandom(23)));
-    await make("pickup", pickUp(rate, seededRandom(24)));
-    await make("drawer", drawerOpen(rate, seededRandom(25)));
+    await Promise.all([
+      make("match", matchStrike(rate, seededRandom(21))),
+      make("wick", lampWick(rate, seededRandom(22))),
+      make("pour", pourOil(rate, seededRandom(23))),
+      make("pickup", pickUp(rate, seededRandom(24))),
+      make("drawer", drawerOpen(rate, seededRandom(25))),
+    ]);
   }
 
   /** Sora's own sounds come from where she stands. */
@@ -462,7 +463,9 @@ export class Vigil {
   dispose(): void {
     this.abort.abort();
     this.held?.dispose();
-    for (const b of this.burners) b.smoke.dispose();
+    for (const b of this.burners) b.smoke.dispose(false);
+    this.smokeTexture?.dispose();
+    this.smokeTexture = null;
   }
 }
 

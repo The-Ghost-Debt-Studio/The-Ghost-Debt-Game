@@ -348,17 +348,23 @@
 .story-objectives li.sub {
   position: relative;
   margin-top: var(--ui-space-1);
-  padding-left: 1.25em;
+  padding-left: 1.35em;
   color: var(--ui-muted);
 }
 .story-objectives li.sub::before {
   content: "";
   position: absolute;
   left: 0;
-  top: 0.55em;
-  width: 0.55em;
-  height: 0.55em;
+  top: 0.38em;
+  width: 0.72em;
+  height: 0.72em;
   border: 1px solid var(--ui-accent-bright);
+  border-radius: 1px;
+  display: grid;
+  place-items: center;
+  font-size: 0.65em;
+  line-height: 1;
+  color: #fff;
 }
 .story-objectives li.done {
   color: var(--ui-subtle);
@@ -366,11 +372,41 @@
   text-decoration-color: var(--ui-accent);
 }
 .story-objectives li.sub.done::before {
+  content: "✓";
   background: var(--ui-accent);
   border-color: var(--ui-accent);
 }
+.story-objectives li.urgent {
+  color: var(--ui-accent-hot);
+  font-weight: 600;
+}
+.story-objectives li.urgent::before {
+  border-color: var(--ui-accent-hot);
+  background: rgb(224 90 74 / 0.25);
+}
+.story-objectives-toggle.has-urgent {
+  border-color: rgb(224 90 74 / 0.65);
+  color: #fff;
+}
+.story-objectives-progress {
+  margin-top: var(--ui-space-2);
+  height: 3px;
+  width: 100%;
+  background: rgb(230 223 207 / 0.14);
+  overflow: hidden;
+}
+.story-objectives-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--ui-accent-bright);
+  transition: width 220ms linear;
+}
+.story-objectives-progress[hidden] {
+  display: none;
+}
 @media (prefers-reduced-motion: reduce) {
-  .story-objectives {
+  .story-objectives,
+  .story-objectives-progress-fill {
     transition: none;
   }
   .story-saving::before {
@@ -416,9 +452,22 @@
   right: max(12px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
   min-height: 44px;
-  padding: 0.45rem 0.9rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid rgb(230 223 207 / 0.28);
+  border-radius: var(--ui-radius);
+  background: rgb(var(--ui-bg-rgb) / 0.72);
+  color: var(--ui-text);
+  font: 600 0.85rem / 1.2 var(--ui-font-tape);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+.taxi-skip:hover,
+.taxi-skip:focus-visible {
+  border-color: var(--ui-accent-bright);
+  background: rgb(var(--ui-bg-rgb) / 0.9);
 }
 @media (min-width: 850px) {
   .story-satchel.has-action {
@@ -443,30 +492,33 @@
 }
 
 /* Mobile & compact viewports (portrait phones, landscape phones, small tablets):
-   keep objectives collapsed into a tiny tap-to-expand badge, and shrink subtitles,
+   keep objectives collapsed into a tap-to-expand badge, and scale subtitles,
    hints, satchel, and cards so they never obstruct gameplay or touch controls. */
 @media (max-width: 820px), (max-height: 520px) {
   .story-objectives {
     top: max(10px, env(safe-area-inset-top));
     left: max(12px, env(safe-area-inset-left));
-    max-width: min(17rem, calc(100vw - 24px));
+    max-width: min(17.5rem, calc(100vw - 24px));
     padding: 0;
     border-left: 0;
     background: none;
-    font-size: 0.75rem;
-    line-height: 1.38;
+    font-size: 0.78rem;
+    line-height: 1.4;
     z-index: calc(var(--ui-z-hud) + 8);
   }
   .story-objectives-toggle {
     display: inline-flex;
+    min-height: 40px;
+    padding: 6px 12px;
   }
   .story-objectives-list {
     display: none;
-    margin-top: 4px;
-    padding: 6px 10px;
+    margin-top: 6px;
+    padding: 8px 11px;
     border-left: 3px solid var(--ui-accent);
-    background: rgb(var(--ui-bg-rgb) / 0.86);
-    max-height: 44dvh;
+    border-radius: var(--ui-radius);
+    background: rgb(var(--ui-bg-rgb) / 0.88);
+    max-height: 46dvh;
     overflow-y: auto;
     pointer-events: auto;
   }
@@ -474,17 +526,17 @@
     display: block;
   }
   .story-objectives li:first-child:not(.sub) {
-    font-size: 0.82rem;
-    line-height: 1.25;
+    font-size: 0.84rem;
+    line-height: 1.28;
   }
   .story-objectives li.sub {
-    margin-top: 2px;
-    padding-left: 1.05em;
+    margin-top: 3px;
+    padding-left: 1.2em;
   }
   .story-objectives li.sub::before {
-    top: 0.42em;
-    width: 0.48em;
-    height: 0.48em;
+    top: 0.34em;
+    width: 0.65em;
+    height: 0.65em;
   }
 
   .story-subtitles {
@@ -554,24 +606,78 @@
   }
 }
 
-/* On coarse touch devices, offset the collapsed objectives badge past the top-left Keys button. */
-@media (hover: none) and (pointer: coarse) and (max-width: 960px),
-  (hover: none) and (pointer: coarse) and (max-height: 560px) {
-  .story-objectives {
-    left: calc(max(12px, env(safe-area-inset-left)) + 68px);
+/* Touch mode (phones AND tablets including large iPads): avoid overlapping the top-left
+   Keys pill, top-right touch bar, and left/right thumb controls at every viewport size. */
+html[data-touch="true"] .story-objectives {
+  top: max(10px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  padding: 0;
+  border-left: 0;
+  background: none;
+  z-index: calc(var(--ui-z-hud) + 8);
+}
+html[data-touch="true"][data-touch-keys="visible"] .story-objectives {
+  left: calc(max(12px, env(safe-area-inset-left)) + 74px);
+}
+html[data-touch="true"][data-touch-keys="hidden"] .story-objectives {
+  left: max(12px, env(safe-area-inset-left));
+}
+html[data-touch="true"] .story-objectives-toggle {
+  display: inline-flex;
+  min-height: 40px;
+  padding: 6px 12px;
+}
+html[data-touch="true"] .story-objectives-list {
+  display: none;
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--ui-accent);
+  border-radius: var(--ui-radius);
+  background: rgb(var(--ui-bg-rgb) / 0.86);
+  max-height: 46dvh;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+html[data-touch="true"] .story-objectives.expanded .story-objectives-list {
+  display: block;
+}
+html[data-touch="true"] .story-saving {
+  top: calc(max(10px, env(safe-area-inset-top)) + 50px);
+  right: max(12px, env(safe-area-inset-right));
+}
+html[data-touch="true"]:not([data-touch-look-only="true"]) .story-subtitles,
+html[data-touch="true"]:not([data-touch-look-only="true"]) .story-hint {
+  max-width: min(32rem, calc(100vw - 18rem));
+}
+html[data-touch="true"][data-touch-look-only="true"] .story-subtitles {
+  max-width: min(44rem, calc(100vw - 2.5rem));
+}
+html[data-touch="true"][data-touch-look-only="true"] .story-hint {
+  max-width: min(34rem, calc(100vw - 2.5rem));
+}
+
+/* Tablet touch viewports: keep checklist legible without crowding top-right buttons. */
+@media (min-width: 821px) and (min-height: 521px) {
+  html[data-touch="true"] .story-objectives {
+    max-width: min(21rem, calc(100vw - 280px));
+  }
+  html[data-touch="true"] .story-objectives-list {
+    padding: 10px 14px;
   }
 }
 
 /* Very narrow portrait phones: give subtitles & hints almost full width cleanly. */
 @media (max-width: 520px) {
-  .story-subtitles {
+  .story-subtitles,
+  html[data-touch="true"] .story-subtitles {
+    max-width: calc(100vw - 1.5rem);
+    font-size: 0.78rem;
+    padding: 0.35rem 0.65rem;
+  }
+  .story-hint,
+  html[data-touch="true"] .story-hint {
     max-width: calc(100vw - 1.5rem);
     font-size: 0.76rem;
-    padding: 0.3rem 0.6rem;
-  }
-  .story-hint {
-    max-width: calc(100vw - 1.5rem);
-    font-size: 0.74rem;
   }
 }
 

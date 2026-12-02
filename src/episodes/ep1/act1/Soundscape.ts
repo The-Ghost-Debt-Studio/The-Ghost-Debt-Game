@@ -68,7 +68,7 @@ export class Soundscape {
 
   async makeSounds(): Promise<void> {
     const audio = this.game.audio;
-    if (!audio) return;
+    if (!audio || this.stopped) return;
     const rate = audio.context.sampleRate;
 
     const loadOrSynth = async (
@@ -77,45 +77,51 @@ export class Soundscape {
       fallback: () => Float32Array | Float32Array[],
     ) => {
       const recorded = await audio.load(urls);
+      if (this.stopped || this.game.scene.isDisposed) return null;
       const sound = await audio.sound(name, recorded ?? audio.buffer(fallback(), rate), "room", 0);
+      if (this.stopped || this.game.scene.isDisposed) return null;
       sound.loop = true;
       sound.play();
       return sound;
     };
-
-    this.roof = await loadOrSynth(
-      "village_roof_rain",
-      ep1AudioUrls("amb_ep1_village_roof_rain"),
-      () => [roofRain(rate, seededRandom(2511)), roofRain(rate, seededRandom(2512))],
-    );
-    this.wind = await loadOrSynth("village_shutter_wind", ep2AudioUrls("amb_ep2_wind_leaves"), () =>
-      shutterWind(rate, seededRandom(2513)),
-    );
-    this.drips = await loadOrSynth(
-      "village_floor_drips",
-      ep1AudioUrls("amb_ep1_village_under_drips"),
-      () => floorDrips(rate, seededRandom(2514)),
-    );
-    // Canopy wind is handled directly by WindAudio (no redundant looping bed)
-    this.canopy = null;
 
     const creakClips = [
       "sfx_ep1_studio_creak_1",
       "sfx_ep1_studio_creak_2",
       "sfx_ep1_studio_creak_3",
     ];
-    for (let k = 0; k < creakClips.length; k++) {
-      const rec = await audio.load(ep1AudioUrls(creakClips[k]));
-      this.settles.push(
-        await audio.spatialSound(
-          `house_settle_${k}`,
-          rec ?? audio.buffer(houseSettle(rate, seededRandom(2520 + k)), rate),
-          "sfx",
-          Vector3.Zero(),
-          { minDistance: 2, maxDistance: 18, volume: 0.36 },
-        ),
-      );
-    }
+    // Canopy wind is handled directly by WindAudio (no redundant looping bed).
+    this.canopy = null;
+    const [roof, wind, drips, settles] = await Promise.all([
+      loadOrSynth("village_roof_rain", ep1AudioUrls("amb_ep1_village_roof_rain"), () => [
+        roofRain(rate, seededRandom(2511)),
+        roofRain(rate, seededRandom(2512)),
+      ]),
+      loadOrSynth("village_shutter_wind", ep2AudioUrls("amb_ep2_wind_leaves"), () =>
+        shutterWind(rate, seededRandom(2513)),
+      ),
+      loadOrSynth("village_floor_drips", ep1AudioUrls("amb_ep1_village_under_drips"), () =>
+        floorDrips(rate, seededRandom(2514)),
+      ),
+      Promise.all(
+        creakClips.map(async (clip, k) => {
+          const rec = await audio.load(ep1AudioUrls(clip));
+          if (this.stopped || this.game.scene.isDisposed) return null;
+          return audio.spatialSound(
+            `house_settle_${k}`,
+            rec ?? audio.buffer(houseSettle(rate, seededRandom(2520 + k)), rate),
+            "sfx",
+            Vector3.Zero(),
+            { minDistance: 2, maxDistance: 18, volume: 0.36 },
+          );
+        }),
+      ),
+    ]);
+    if (this.stopped || this.game.scene.isDisposed) return;
+    this.roof = roof;
+    this.wind = wind;
+    this.drips = drips;
+    for (const s of settles) if (s) this.settles.push(s);
   }
 
   update(dt: number): void {
