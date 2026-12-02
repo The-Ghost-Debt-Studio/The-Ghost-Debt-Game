@@ -43,8 +43,8 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
     id: "ep1-taxi",
     label: t("pack.taxi"),
     assets: [
-      { path: "assets/ep1/ep1_taxi_cabin.glb", bytes: 22_410_000 },
-      { path: "assets/ep1/ep1_taxi_roadside.glb", bytes: 16_620_000 },
+      { path: "assets/ep1/ep1_taxi_cabin.glb", bytes: 21_915_000 },
+      { path: "assets/ep1/ep1_taxi_roadside.glb", bytes: 16_660_000 },
       { path: "assets/ep1/white_ghost.glb", bytes: 5_270_000 },
     ],
   },
