@@ -1,0 +1,206 @@
+import type { Flags } from "@/core/Flags";
+import type { Inventory } from "@/systems/inventory/Inventory";
+import { t, type StringKey } from "@/data/strings";
+import type { Objective } from "@/ui/html/StoryUi";
+import { SLOTS } from "../data/betel";
+import { WARD_STATIONS, solvedWardCount, type WardStationId } from "../data/villagePuzzles";
+
+export interface VillageUpkeepSnapshot {
+  lampBurning: boolean;
+  lampOil: number;
+  incenseWarning: number;
+}
+
+const WARD_KEYS: Record<WardStationId, StringKey> = {
+  neakta: "objective.ep1.wardNeakta",
+  stupas: "objective.ep1.wardStupas",
+  ruin: "objective.ep1.wardRuin",
+};
+
+const BETEL_IDS = ["betel_tray", "betel", "areca", "lime", "candle", "incense"] as const;
+
+/**
+ * Pure Studio-style checkbox objectives derived from Episode 1 Village's durable
+ * flags, inventory, and live lamp/incense upkeep state.
+ */
+export function villageObjectives(
+  f: Flags,
+  items: Inventory,
+  upkeep: VillageUpkeepSnapshot,
+): Objective[] {
+  const yes = (key: string) => f.get(key, false);
+
+  const withUpkeep = (lines: Objective[]): Objective[] => {
+    if (
+      yes("ep1.vigil.started") &&
+      !yes("ep1.ritual.tokenPlaced") &&
+      !yes("ep1.seal1.broken") &&
+      upkeep.incenseWarning >= 2
+    ) {
+      return [...lines, { text: t("objective.ep1.warnIncense"), sub: true, urgent: true }];
+    }
+    if (!yes("ep1.seal1.broken") && upkeep.lampOil > 0 && upkeep.lampOil < 0.25) {
+      return [...lines, { text: t("objective.ep1.warnOil"), sub: true, urgent: true }];
+    }
+    return lines;
+  };
+
+  if (yes("ep1.complete")) return [{ text: t("objective.ep1.complete"), done: true }];
+
+  if (
+    yes("ep1.village.puzzlesActive") &&
+    !yes("ep1.puzzle.gate.open") &&
+    !yes("ep1.act2.started")
+  ) {
+    return withUpkeep([
+      { text: t("objective.ep1.gate") },
+      { text: t("objective.ep1.lightLamp"), sub: true, done: upkeep.lampBurning },
+      { text: t("objective.ep1.clueNoodle"), sub: true, done: yes("ep1.clue.noodleCalendar") },
+      { text: t("objective.ep1.clueBarber"), sub: true, done: yes("ep1.clue.barberKnocks") },
+      { text: t("objective.ep1.clueMoto"), sub: true, done: yes("ep1.clue.motoLedger") },
+      { text: t("objective.ep1.unlockGate"), sub: true, done: false },
+    ]);
+  }
+
+  if (yes("ep1.seal1.broken")) return [{ text: t("objective.ep1.dawn") }];
+
+  if (items.has("bronze_token") || yes("ep1.ritual.tokenPlaced")) {
+    return withUpkeep([
+      { text: t("objective.ep1.ritual") },
+      { text: t("objective.ep1.ritualPlace"), sub: true, done: yes("ep1.ritual.tokenPlaced") },
+      { text: t("objective.ep1.ritualLight"), sub: true, done: yes("ep1.seal1.broken") },
+    ]);
+  }
+
+  if (items.has("brass_key")) {
+    return withUpkeep([
+      { text: t("objective.ep1.chest") },
+      { text: t("objective.ep1.chestPlanks"), sub: true, done: yes("ep1.chest.planksOpen") },
+      {
+        text: t("objective.ep1.chestToken"),
+        sub: true,
+        done: yes("ep1.chest.bronze_token.taken"),
+      },
+    ]);
+  }
+
+  if (yes("ep1.thread.broken") || yes("ep1.hunt.started")) {
+    const pieces = ["brass_key_bow", "brass_key_shaft", "brass_key_bit"].filter((id) =>
+      items.has(id),
+    ).length;
+    return withUpkeep([
+      { text: t(pieces === 3 ? "objective.ep1.assembleKey" : "objective.ep1.jars") },
+      {
+        text: t("objective.ep1.jarPieces", { n: pieces }),
+        sub: true,
+        done: pieces === 3,
+      },
+      { text: t("objective.ep1.jarAssemble"), sub: true, done: items.has("brass_key") },
+    ]);
+  }
+
+  if (yes("ep1.walker.complete")) {
+    return withUpkeep([
+      { text: t("objective.ep1.desk") },
+      {
+        text: t("objective.ep1.deskKey"),
+        sub: true,
+        done: items.has("drawer_key") || yes("ep1.desk.keyTaken") || yes("ep1.desk.open"),
+      },
+      { text: t("objective.ep1.deskRead"), sub: true, done: yes("ep1.journalB.read") },
+    ]);
+  }
+
+  if (yes("ep1.gramophone.heard")) {
+    return withUpkeep([
+      { text: t("objective.ep1.walker") },
+      { text: t("objective.ep1.walkerHide"), sub: true, done: false },
+    ]);
+  }
+
+  if (yes("ep1.act2.started")) {
+    return withUpkeep([
+      { text: t("objective.ep1.sokRoom") },
+      { text: t("objective.ep1.sokJournal"), sub: true, done: yes("ep1.journal.found") },
+      { text: t("objective.ep1.gramophone"), sub: true, done: yes("ep1.gramophone.heard") },
+    ]);
+  }
+
+  if (!yes("ep1.arrival.callComplete") && !yes("ep1.vigil.started")) {
+    return withUpkeep([
+      { text: t("objective.ep1.arrival") },
+      { text: t("objective.ep1.readNote"), sub: true, done: yes("ep1.arrival.noteRead") },
+      { text: t("objective.ep1.answerPhone"), sub: true, done: yes("ep1.arrival.callComplete") },
+    ]);
+  }
+
+  if (!yes("ep1.arrival.matchesTaken") && yes("ep1.arrival.phoneFlow")) {
+    return withUpkeep([
+      { text: t("objective.ep1.blessedMatches") },
+      {
+        text: t("objective.ep1.takeBlessed"),
+        sub: true,
+        done: yes("ep1.arrival.matchesTaken"),
+      },
+    ]);
+  }
+
+  if (!yes("ep1.betel.done")) {
+    const gathered = BETEL_IDS.filter(
+      (id) =>
+        items.has(id) ||
+        (id === "betel_tray"
+          ? yes("ep1.betel.trayPlaced")
+          : SLOTS.some((s) => f.get<string>(`ep1.betel.slot.${s}`, "") === id)),
+    ).length;
+    return withUpkeep([
+      { text: t("objective.ep1.betel") },
+      { text: t("objective.ep1.studyDrawing"), sub: true, done: yes("ep1.betel.drawingSeen") },
+      {
+        text: t("objective.ep1.gatherBetel", { n: gathered }),
+        sub: true,
+        done: gathered === BETEL_IDS.length,
+      },
+      { text: t("objective.ep1.arrangeTray"), sub: true, done: yes("ep1.betel.done") },
+    ]);
+  }
+
+  if (yes("ep1.village.puzzlesActive") && !yes("ep1.puzzle.clock.solved")) {
+    if (!yes("ep1.puzzle.well.complete")) {
+      return withUpkeep([
+        { text: t("objective.ep1.well") },
+        {
+          text: t("objective.ep1.wellWeight"),
+          sub: true,
+          done: items.has("well_weight") || yes("ep1.puzzle.well.weightAttached"),
+        },
+        {
+          text: t("objective.ep1.wellHook"),
+          sub: true,
+          done: items.has("well_hook") || yes("ep1.puzzle.well.hookAttached"),
+        },
+        { text: t("objective.ep1.wellHaul"), sub: true, done: yes("ep1.puzzle.well.complete") },
+      ]);
+    }
+    if (solvedWardCount(f) < WARD_STATIONS.length) {
+      return withUpkeep([
+        { text: t("objective.ep1.wards") },
+        ...WARD_STATIONS.map((station) => ({
+          text: t(WARD_KEYS[station.id]),
+          sub: true,
+          done: yes(`ep1.puzzle.ward.${station.id}`),
+        })),
+      ]);
+    }
+    return withUpkeep([
+      { text: t("objective.ep1.clock") },
+      { text: t("objective.ep1.clockDial"), sub: true, done: yes("ep1.puzzle.clock.solved") },
+    ]);
+  }
+
+  return withUpkeep([
+    { text: t("objective.ep1.vigil") },
+    { text: t("objective.ep1.vigilKeep"), sub: true, done: false },
+    { text: t("objective.ep1.vigilThread"), sub: true, done: yes("ep1.thread.inspected") },
+  ]);
+}
