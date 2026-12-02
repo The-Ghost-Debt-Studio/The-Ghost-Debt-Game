@@ -1,5 +1,6 @@
 import type { Scene } from "@babylonjs/core/scene";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import "@babylonjs/core/Meshes/thinInstanceMesh";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -255,6 +256,7 @@ export class TaxiTallGrass {
       });
 
       mesh.thinInstanceSetBuffer("matrix", matrices, 16, true);
+      mesh.thinInstanceSetBuffer("previousMatrix", matrices, 16, true);
       mesh.thinInstanceSetBuffer("color", tints, 4, true);
       mesh.setBoundingInfo(new BoundingInfo(lo, hi));
       mesh.doNotSyncBoundingInfo = true;

@@ -11,12 +11,16 @@ import { JarFace } from "../act3/JarFace";
 import type { VillageAudio } from "../audio/VillageAudio";
 import {
   FIELD_SPOTS,
+  HOUSE_DOORWAY_SPOT,
+  HOUSE_FLOOR,
   MISTAKE,
   PACE,
   POWER,
   clothDue,
   fieldSpots,
   hauntFlag,
+  houseDoorwayDue,
+  housePassRoute,
   hutDue,
   monksDue,
   onTrack,
@@ -186,6 +190,24 @@ export class VillageHorrorDirector {
       return;
     }
 
+    // 5. Inside the stilt house: fast supernatural float right past Sora down the corridor,
+    // plus a Studio-style frozen apparition in the far doorway.
+    if (sightingReady && !done("housePass")) {
+      const route = housePassRoute(feet, this.forward);
+      if (route) {
+        mark("housePass");
+        this.lastSighting = this.time;
+        this.sightings.housePass(route);
+        return;
+      }
+    }
+    if (sightingReady && !done("houseDoorway") && houseDoorwayDue(feet, this.forward)) {
+      mark("houseDoorway");
+      this.lastSighting = this.time;
+      this.sightings.houseDoorway(HOUSE_DOORWAY_SPOT);
+      return;
+    }
+
     // 3. The vigil, at the funeral.
     if (!this.vigilRunning) return;
     if (detailReady && !done("thread") && this.vigilTime > 60 && threadDue(feet, this.forward)) {
@@ -255,7 +277,19 @@ export class VillageHorrorDirector {
    * Development review: stages a beat now, wherever Sora is, for screenshots (the
    * gallery, tests/browser/village-haunts.ts). Not part of play.
    */
-  stage(beat: "field" | "well" | "hut" | "walkway" | "thread" | "monks" | "cloth" | "power"): void {
+  stage(
+    beat:
+      | "field"
+      | "well"
+      | "hut"
+      | "walkway"
+      | "housePass"
+      | "houseDoorway"
+      | "thread"
+      | "monks"
+      | "cloth"
+      | "power",
+  ): void {
     switch (beat) {
       case "field":
         this.sightings.field(FIELD_SPOTS[0]);
@@ -268,6 +302,16 @@ export class VillageHorrorDirector {
         break;
       case "walkway":
         this.sightings.walkway();
+        break;
+      case "housePass":
+        this.sightings.housePass({
+          from: new Vector3(-0.32, HOUSE_FLOOR, -32.2),
+          to: new Vector3(-0.32, HOUSE_FLOOR, -22.8),
+          side: -1,
+        });
+        break;
+      case "houseDoorway":
+        this.sightings.houseDoorway(HOUSE_DOORWAY_SPOT);
         break;
       case "thread":
         this.vigilWrong.pullThread();

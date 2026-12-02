@@ -1,5 +1,6 @@
 import type { Scene } from "@babylonjs/core/scene";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import "@babylonjs/core/Meshes/thinInstanceMesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -208,6 +209,7 @@ export class TallGrass {
         farTints.set(dry ? [2.1, 1.55, 1.45, 1] : [shade, shade, shade * 0.95, 1], i * 4);
       });
       mesh.thinInstanceSetBuffer("matrix", matrices, 16, true);
+      mesh.thinInstanceSetBuffer("previousMatrix", matrices, 16, true);
       mesh.thinInstanceSetBuffer("color", tints, 4, true);
       mesh.setBoundingInfo(bounds);
       mesh.doNotSyncBoundingInfo = true;
@@ -220,6 +222,7 @@ export class TallGrass {
         lod.isPickable = false;
         lod.receiveShadows = true;
         lod.thinInstanceSetBuffer("matrix", matrices, 16, true);
+        lod.thinInstanceSetBuffer("previousMatrix", matrices, 16, true);
         lod.thinInstanceSetBuffer("color", farTints, 4, true);
         lod.setBoundingInfo(new BoundingInfo(lo, hi));
         lod.doNotSyncBoundingInfo = true;
