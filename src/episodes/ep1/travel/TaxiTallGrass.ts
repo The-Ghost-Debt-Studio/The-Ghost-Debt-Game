@@ -177,10 +177,14 @@ export class TaxiTallGrass {
 
       for (const side of [-1, 1]) {
         if (!inForest && isShopClear(side, z)) continue;
+        // Keep the roadside verge low along the ancient stupa field so tall sword grass never hides the chedei!
+        const inStupaField =
+          (side === 1 && z >= 256 && z <= 364) || (side === -1 && z >= 276 && z <= 354);
         // Dense thick banks in the jungle (2–3 rows deep per shoulder), lighter embankment verge grass along paddies!
-        const rows = inForest ? budget.grassForestRows : inTransition ? 2 : 1;
+        const rows = inStupaField ? 1 : inForest ? budget.grassForestRows : inTransition ? 2 : 1;
         for (let r = 0; r < rows; r++) {
           if (!inForest && random() < 0.25) continue;
+          if (inStupaField && random() < 0.45) continue;
           const zz = z + (random() - 0.5) * stepZ;
           const latMin = inForest ? 3.22 + r * 1.15 : 3.35 + r * 0.75;
           const latMax = latMin + (inForest ? 1.25 : 0.95);
@@ -196,7 +200,11 @@ export class TaxiTallGrass {
             const ditch = 0.17 * Math.exp(-(((absLat - 3.3) / 0.34) ** 2));
             groundY = -0.22 - ditch;
           }
-          const scaleY = inForest ? 0.85 + random() * 0.62 + r * 0.14 : 0.55 + random() * 0.42;
+          const scaleY = inStupaField
+            ? 0.36 + random() * 0.24
+            : inForest
+              ? 0.85 + random() * 0.62 + r * 0.14
+              : 0.55 + random() * 0.42;
           list.push({
             x: pt.x,
             y: groundY + TAXI_GROUND_DROP - 0.04,
