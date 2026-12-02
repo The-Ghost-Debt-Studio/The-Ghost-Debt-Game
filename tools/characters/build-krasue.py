@@ -38,18 +38,20 @@ SCAN = ROOT / "art-source/library/scans/krasue.glb"
 OUT = ROOT / "art-export/ep1/krasue.glb"
 BLEND = ROOT / "art-source/characters/krasue-ep1/krasue.blend"
 
-SCALE = 1.4
-# Landmarks in the source's own units (Blender, Z up, the face toward -Y).
-CENTRE = np.array((0.0, -0.035, 0.765))          # the head's centre
-NECK = np.array((0.0, -0.01, 0.615))             # the head's pivot
-JAW = np.array((0.0, -0.045, 0.705))             # the jaw's hinge, under the ears
-CHIN = np.array((0.0, -0.17, 0.595))
-EYES = [np.array((-0.051, -0.172, 0.765)), np.array((0.048, -0.173, 0.766))]
+SCALE = 1.28
+# Landmarks measured on the new Krasue Tripo scan (Blender, Z up, face toward -Y, height 1.0):
+# Head spans z ~ 0.72..0.99, red throat strip z ~ 0.57..0.72, heart/lungs z ~ 0.40..0.58,
+# dangling viscera tendrils z ~ 0.0..0.42, long flowing black hair z ~ 0.43..1.0.
+CENTRE = np.array((0.005, -0.02, 0.84))          # the head's centre
+NECK = np.array((0.005, 0.0, 0.72))              # the head's pivot
+JAW = np.array((0.005, -0.035, 0.80))            # the jaw's hinge, under the ears
+CHIN = np.array((0.005, -0.115, 0.725))
+EYES = [np.array((-0.032, -0.11, 0.865)), np.array((0.042, -0.11, 0.865))]
 # The skull: an egg round CENTRE, longer to the face than to the back.
-SKULL = dict(x=0.125, front=0.185, back=0.15, up=0.215, down=0.19)
+SKULL = dict(x=0.11, front=0.135, back=0.14, up=0.17, down=0.145)
 HAIR_SECTORS = 16
-HAIR_SHELLS = [0.13, 0.19, 0.25, 0.31, 0.37, 0.44, 0.7]  # distances from the centre
-GUT_Z = [0.6, 0.48, 0.36, 0.24, 0.12, 0.0]        # the viscera's joints, top to bottom
+HAIR_SHELLS = [0.115, 0.17, 0.23, 0.29, 0.35, 0.42, 0.56]  # distances from the centre
+GUT_Z = [0.68, 0.55, 0.42, 0.28, 0.14, 0.02]               # the viscera's joints, top to bottom
 
 
 def smoothstep(a, b, x):
@@ -110,26 +112,22 @@ def skull_distance(co):
 def regions(co, col):
     r, g, b = col.T
     lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
-    red = r > 1.5 * np.maximum(g, b)
-    dark_hair = (b >= 0.9 * r) & (lum < 0.15)
+    red = r > 1.42 * np.maximum(g, b)
+    dark_hair = (b >= 0.85 * r) & (lum < 0.16)
     x, y, z = co.T
-    # By place first: below the throat, all that hangs within the viscera's bounds is
-    # viscera, its dark shadowed folds too (by colour they read as hair, and tore away as
-    # black blades when the gut swung). Only at the throat, where the hair falls past it,
-    # does colour decide.
-    box = (z < 0.62) & (np.abs(x) < 0.17) & (y < 0.075)
-    viscera = box & ((z < 0.5) | ~(dark_hair & ~red))
-    viscera |= red & (z < 0.6)
-    # Then by its neighbours: a vertex goes with what most of the surface round it is
-    # (a dark fold between the organs is viscera; a red-lit lock is hair).
+    # Below z=0.43 everything is dangling viscera tendrils; from 0.43..0.72, red organs & throat
+    # are viscera while surrounding dark black strands belong to the long flowing hair.
+    viscera = (z < 0.43) | (red & (z < 0.73))
+    viscera |= (z < 0.58) & (np.abs(x) < 0.16) & (y < 0.09) & ~(dark_hair & ~red)
+    # Smooth isolated specks via local neighbourhood voting.
     tree = KDTree(len(co))
     for i, p in enumerate(co):
         tree.insert(p, i)
     tree.balance()
-    near = [[j for _, j, _ in tree.find_range(p, 0.018)] for p in co]
+    near = [[j for _, j, _ in tree.find_range(p, 0.016)] for p in co]
     for _ in range(2):
         vote = np.array([viscera[js].mean() for js in near])
-        viscera = (vote > 0.5) & (z < 0.64)
+        viscera = (vote > 0.5) & (z < 0.74)
     return viscera, dark_hair, lum
 
 
@@ -173,9 +171,13 @@ def gut_chain(co, viscera):
 
 def leaf_centres(co, viscera):
     x, y, z = co.T
-    heart = viscera & (y < -0.12) & (z > 0.3) & (z < 0.46) & (np.abs(x) < 0.07)
-    lungs = [viscera & (x * s > 0.08) & (z > 0.33) & (z < 0.47) for s in (1, -1)]
-    return co[heart].mean(0), [co[m].mean(0) for m in lungs]
+    heart_m = viscera & (y < -0.01) & (z > 0.42) & (z < 0.57) & (np.abs(x) < 0.07)
+    lung_l_m = viscera & (x > 0.04) & (z > 0.42) & (z < 0.58)
+    lung_r_m = viscera & (x < -0.04) & (z > 0.42) & (z < 0.58)
+    heart = co[heart_m].mean(0) if heart_m.sum() > 5 else np.array((0.0, -0.03, 0.50))
+    lung_l = co[lung_l_m].mean(0) if lung_l_m.sum() > 5 else np.array((0.07, -0.01, 0.51))
+    lung_r = co[lung_r_m].mean(0) if lung_r_m.sum() > 5 else np.array((-0.07, -0.01, 0.51))
+    return heart, [lung_l, lung_r]
 
 
 def place(p):
@@ -244,10 +246,10 @@ def skin(body, rig, chains, gut, heart, lungs, viscera, dark_hair, lum, sector, 
 
     # The skull (and the face on it); the jaw below the mouth's middle.
     rho = skull_distance(co)
-    face = (lum > 0.18) & ~dark_hair & (y < -0.04) & (z > 0.55)
+    face = (lum > 0.14) & ~dark_hair & (y < -0.02) & (z > 0.68)
     skull = np.maximum(1 - smoothstep(1.0, 1.3, rho), face.astype(float)) * ~viscera
-    jaw = ((1 - smoothstep(0.646, 0.684, z)) * (1 - smoothstep(-0.07, -0.015, y)) *
-           (1 - smoothstep(0.1, 0.14, np.abs(x))) * (z > 0.54) * (rho < 1.15))
+    jaw = ((1 - smoothstep(0.75, 0.79, z)) * (1 - smoothstep(-0.06, -0.01, y)) *
+           (1 - smoothstep(0.08, 0.12, np.abs(x))) * (z > 0.68) * (rho < 1.15))
     W[:, index["krasue_head"]] += skull * (1 - jaw)
     W[:, index["krasue_jaw"]] += skull * jaw
 
@@ -281,7 +283,7 @@ def skin(body, rig, chains, gut, heart, lungs, viscera, dark_hair, lum, sector, 
             W[m, index[f"krasue_hair_{k}_{j}"]] += part * w[:, j]
 
     # The viscera: the chain at its height; the top of the throat goes with the head.
-    neck = smoothstep(0.56, 0.63, z) * viscera
+    neck = smoothstep(0.65, 0.72, z) * viscera
     W[:, index["krasue_head"]] += neck
     hang = viscera * (1 - neck)
     u = np.interp(-z, -gut[:, 2], np.arange(len(gut)))
@@ -314,20 +316,22 @@ def skin(body, rig, chains, gut, heart, lungs, viscera, dark_hair, lum, sector, 
           "hair", int((share > 0.5).sum()), "viscera", int(viscera.sum()), "empty", int(empty.sum()), flush=True)
 
 
-def eye_glow(body, colours, px):
-    """An emission map that is the irises' red and nothing else."""
+def organ_glow(body, px, viscera):
+    """A soft greyscale emission mask over the hanging heart and organ cluster so runtime
+    `emissiveColor` tints the internal bioluminescence cleanly from emerald-green to blood-red."""
     me = body.data
     co = coords(body)
-    near = np.zeros(len(co), bool)
-    for e in EYES:
-        near |= np.linalg.norm(co - e, axis=1) < 0.03
+    z = co[:, 2]
+    # Strongest in the heart/lungs cluster (z 0.36..0.58), tapering softly down the dangling tendrils.
+    vert_glow = viscera.astype(np.float32) * (1.0 - smoothstep(0.55, 0.64, z)) * (0.28 + 0.72 * smoothstep(0.18, 0.44, z))
     h, w = px.shape[:2]
     mask = np.zeros((h, w), np.float32)
     uv = np.empty(len(me.loops) * 2, np.float32)
     me.uv_layers[0].data.foreach_get("uv", uv)
     uv = uv.reshape(-1, 2) * (w, h)
     for p in me.polygons:
-        if not all(near[v] for v in p.vertices):
+        vg = float(vert_glow[list(p.vertices)].mean())
+        if vg < 0.05:
             continue
         tri = uv[list(p.loop_indices)]
         x0, y0 = np.floor(tri.min(0)).astype(int) - 1
@@ -345,17 +349,18 @@ def eye_glow(body, colours, px):
         inside = (l1 >= -0.02) & (l2 >= -0.02) & (l1 + l2 <= 1.02)
         xs = np.clip(gx.ravel()[inside], 0, w - 1)
         ys = np.clip(gy.ravel()[inside], 0, h - 1)
-        mask[ys, xs] = 1
+        mask[ys, xs] = np.maximum(mask[ys, xs], vg)
     rgb = px[..., :3]
-    redness = np.clip((rgb[..., 0] - np.maximum(rgb[..., 1], rgb[..., 2])) * 4, 0, 1)
-    glow = rgb * (mask * redness)[..., None]
+    # Weight by organic tissue redness/crevice depth so the veins & folds read through the glow.
+    tissue = np.clip(0.35 + (rgb[..., 0] - np.maximum(rgb[..., 1], rgb[..., 2])) * 2.5, 0.15, 1.0)
+    glow = (mask * tissue)[..., None] * np.ones((1, 1, 3), np.float32)
     img = bpy.data.images.new("T_ep1_krasue_E", w, h)
     out = np.ones((h, w, 4), np.float32)
-    out[..., :3] = glow
+    out[..., :3] = np.clip(glow, 0, 1)
     img.pixels.foreach_set(out.ravel())
     img.file_format = "JPEG"
     img.pack()
-    print("EYE GLOW texels", int((mask * redness > 0.1).sum()), flush=True)
+    print("ORGAN GLOW texels", int((mask > 0.1).sum()), flush=True)
     return img
 
 
@@ -388,7 +393,7 @@ def main():
         print("SECTOR", k, [int((m & (dist >= a) & (dist < b)).sum()) for a, b in zip(HAIR_SHELLS[:-1], HAIR_SHELLS[1:])], flush=True)
     print("HAIR joints", [0 if c is None else len(c) for c in chains], "GUT", gut.round(3).tolist(), "HEART", heart.round(3),
           "LUNGS", [l.round(3) for l in lungs], flush=True)
-    glow = eye_glow(body, colours, px)
+    glow = organ_glow(body, px, viscera)
     rig = build_rig(chains, gut, heart, lungs)
     skin(body, rig, chains, gut, heart, lungs, viscera, dark_hair, lum, sector, bearing, dist)
     # The mesh into the game's frame: the head's centre at the origin, scaled.

@@ -63,7 +63,7 @@ const EXTRAS: Button[] = [
     episodes: [1],
     className: "touch-refill-ep1",
   },
-  { label: t("touch.button.breath"), key: "Space", hint: "Space", episodes: [2] },
+  { label: t("touch.button.breath"), key: "Space", hint: "Space", episodes: [1, 2] },
   { label: t("touch.button.shutter"), key: "KeyX", hint: "X", episodes: [2, 3] },
   { label: t("touch.button.throw"), key: "KeyG", hint: "G", episodes: [2] },
   { label: t("touch.button.refill"), key: "KeyR", hint: "R", episodes: [2, 3] },

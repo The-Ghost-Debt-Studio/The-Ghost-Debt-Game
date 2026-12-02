@@ -55,6 +55,8 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
     assets: [
       { path: "assets/ep1/ep1_area_village.glb", bytes: 114_130_000 },
       { path: "assets/ep1/phra_phum.glb", bytes: 5_605_000 },
+      { path: "assets/ep1/white_ghost.glb", bytes: 3_820_000 },
+      { path: "assets/ep1/krasue.glb", bytes: 1_960_000 },
     ],
   },
   {

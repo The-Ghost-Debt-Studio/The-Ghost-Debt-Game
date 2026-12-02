@@ -1,0 +1,112 @@
+.survival-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: calc(var(--ui-z-caught, 40) - 2);
+  opacity: 0;
+  transition: opacity 120ms linear;
+  background: radial-gradient(
+    ellipse at 50% 48%,
+    transparent 44%,
+    rgb(18 4 6 / 0.34) 74%,
+    rgb(42 6 8 / 0.72) 100%
+  );
+}
+
+.survival-vignette.breath-hold {
+  background: radial-gradient(
+    ellipse at 50% 48%,
+    transparent 34%,
+    rgb(6 8 14 / 0.48) 70%,
+    rgb(0 0 4 / 0.88) 100%
+  );
+}
+
+.survival-meter {
+  position: fixed;
+  left: 50%;
+  bottom: max(7.4rem, 16vh);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  pointer-events: none;
+  z-index: calc(var(--ui-z-caught, 40) - 1);
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+
+.survival-meter.visible {
+  opacity: 1;
+}
+
+.survival-label {
+  font: 600 0.74rem / 1.2 var(--ui-font-tape, system-ui, sans-serif);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgb(236 226 210 / 0.88);
+  text-shadow:
+    0 1px 6px #000,
+    0 0 14px #000;
+  white-space: nowrap;
+}
+
+.survival-label.urgent {
+  color: #ffb8a8;
+  text-shadow:
+    0 0 12px rgb(195 25 25 / 0.85),
+    0 1px 6px #000;
+}
+
+.survival-track {
+  width: min(12rem, 42vw);
+  height: 3px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: 0 0 10px rgb(0 0 0 / 0.75);
+  overflow: hidden;
+}
+
+.survival-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgb(215 198 172 / 0.82), rgb(246 238 222 / 0.92));
+  transition: background-color 180ms ease;
+}
+
+.survival-fill.exhausted {
+  background: linear-gradient(90deg, rgb(185 45 38 / 0.9), rgb(238 118 96 / 0.95));
+}
+
+.survival-fill.breath {
+  background: linear-gradient(90deg, rgb(146 196 226 / 0.85), rgb(215 236 248 / 0.95));
+}
+
+.survival-fill.breath-low {
+  background: linear-gradient(90deg, rgb(212 62 46 / 0.92), rgb(248 134 110 / 0.96));
+}
+
+.escape-banner {
+  position: fixed;
+  top: max(6.4rem, 12.5vh);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.45rem 1.1rem;
+  border: 1px solid rgb(195 45 38 / 0.45);
+  background: rgb(14 4 6 / 0.76);
+  color: #f4d6ca;
+  font: 700 0.8rem / 1.3 var(--ui-font-tape, system-ui, sans-serif);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 0 12px rgb(190 25 25 / 0.65);
+  pointer-events: none;
+  z-index: calc(var(--ui-z-caught, 40) - 1);
+  white-space: nowrap;
+}
+
+.escape-banner[hidden] {
+  display: none;
+}
