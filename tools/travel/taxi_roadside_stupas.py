@@ -33,7 +33,7 @@ FOREST_START = 150
 # Groups: (metres along the route, metres right of the centreline, how many, seed).
 # In the paddies each stands on its own raised earth mound; in the forest on the floor.
 PADDY_GROUPS = ((27, 18.5, 2, 1), (58, -20.0, 3, 2), (104, 17.0, 1, 3), (121, -21.5, 2, 4))
-FOREST_GROUPS = ((186, 12.5, 2, 5), (238, -13.5, 1, 6), (352, -15.0, 2, 8),
+FOREST_GROUPS = ((186, 12.5, 2, 5), (238, -13.5, 1, 6), (382, -14.5, 2, 8),
                  (409, 13.0, 1, 9), (466, -12.0, 2, 10))
 
 
@@ -77,6 +77,12 @@ def _lods(target=LOD_TRIS, prefix='taxi_stupa_lod_'):
         depsgraph = bpy.context.evaluated_depsgraph_get()
         lod = bpy.data.meshes.new_from_object(o.evaluated_get(depsgraph))
         lod.name = name
+        # Deduplicate stone materials across near/far LOD imports so textures are packed once.
+        for idx, mat in enumerate(lod.materials):
+            if mat and '.' in mat.name:
+                base = bpy.data.materials.get(mat.name.rsplit('.', 1)[0])
+                if base:
+                    lod.materials[idx] = base
         bpy.data.objects.remove(o)
         bpy.data.meshes.remove(me)
         lods[name.removeprefix(prefix)] = lod
@@ -102,12 +108,18 @@ def ground_at(p, grounds, default):
     return default if best is None else best
 
 
+def _obj_foot(o):
+    """True world-space foot center (x, y, min_z) of `o` (handles village trees whose origin != mesh)."""
+    pts = [o.matrix_world @ Vector(c) for c in o.bound_box]
+    return Vector((sum(p.x for p in pts) / 8, sum(p.y for p in pts) / 8, min(p.z for p in pts)))
+
+
 def _trunks():
-    """Where every tree, palm and banana stands (its origin is its foot), blend x/y."""
+    """Where every tree, palm and banana truly stands (world bound-box foot), blend x/y."""
     kinds = ('taxi_road_tree', 'taxi_road_far_tree', 'taxi_road_ep1_tree', 'taxi_road_palm', 'taxi_road_sugar_palm',
              'taxi_road_ep1_palm', 'taxi_road_banana', 'taxi_road_ep1_banana', 'taxi_road_dead', 'taxi_road_ep1_dead',
              'taxi_road_house_coconut')
-    return np.array([tuple(o.matrix_world.translation.xy) for o in bpy.context.scene.objects
+    return np.array([tuple(_obj_foot(o).xy) for o in bpy.context.scene.objects
                      if o.type == 'MESH' and o.name.startswith(kinds)])
 
 
@@ -222,79 +234,137 @@ def add_stupas():
     add_garden(lods)
 
 
-# The old wat's stupa garden in the forest (December 2026, the user: "Stupas garden (a lot of
-# stupas) in the middle of the forest"): a clearing on Sora's side, rank on rank of old family
-# stupas among the trunks, the road's own rank of trees left standing in front of it. The car
-# passes it between the crossing and the mirror (about 41 to 46 s), when the lightning shows it.
-GARDEN = {'along': (281.0, 315.0), 'lateral': (8.5, 25.0), 'rows': 3.1, 'columns': 3.0, 'keep': 6.6}
+# The old wat's stupa field in the forest: a long ~104 m clearing on Sora's right side
+# (258..362 m, ~15 s of driving from 37.9 to 53.2 s) paired with an ancient 74 m stupa field
+# across the left side of the bend (278..352 m) so pale chedei spires gleam through both the
+# windscreen and side windows as the driver warns Sora about the old stupas.
+GARDEN = {'along': (258.0, 362.0), 'lateral': (8.2, 24.5), 'rows': 3.6, 'columns': 3.3}
+GARDEN_LEFT = {'along': (278.0, 352.0), 'lateral': (-8.2, -19.5), 'rows': 4.1, 'columns': 3.5}
+
+
+def _min_low_lateral(o):
+    """Minimum |lateral| of any vertex of `o` below y=2.8 m (matches taxiAssets.test.ts clearance)."""
+    m = o.matrix_world
+    best = 999.0
+    for v in o.data.vertices:
+        p = m @ v.co
+        if p.z >= 2.8:
+            continue
+        along = -p.y
+        a = road_heading(along)
+        lat = abs((-p.x - road_x(along)) * math.cos(a))
+        if lat < best:
+            best = lat
+    return best
+
+
+def _relocate_trees_for_clearing(a0, a1, side, field_far, backdrop_min, backdrop_max, grounds, rng):
+    """Opens sightlines across a stupa clearing by moving obstructing roadside & interior trees
+    backward behind the stupa field into a dark jungle backdrop (keeps 100% of forest giants!)."""
+    kinds = ('taxi_road_tree', 'taxi_road_far_tree', 'taxi_road_ep1_tree', 'taxi_road_palm', 'taxi_road_sugar_palm',
+             'taxi_road_ep1_palm', 'taxi_road_banana', 'taxi_road_ep1_banana', 'taxi_road_dead', 'taxi_road_ep1_dead')
+    moved = 0
+    for o in bpy.context.scene.objects:
+        if o.type != 'MESH' or not o.name.startswith(kinds):
+            continue
+        foot = _obj_foot(o)
+        along = -foot.y
+        if not (a0 - 20.0 <= along <= a1 + 35.0):
+            continue
+        a = road_heading(along)
+        lat = (-foot.x - road_x(along)) * math.cos(a)
+        in_clearing = (a0 - 2.0 <= along <= a1 + 2.0) and (0.0 <= lat * side <= field_far + 1.0)
+        too_close = abs(lat) < 7.5 and _min_low_lateral(o) < 3.45
+        if not (in_clearing or too_close):
+            continue
+        # Push the tree's TRUE foot cleanly behind the stupa field into the dark jungle backdrop.
+        target_side = side if in_clearing else (1 if lat >= 0 else -1)
+        new_lat = target_side * float(rng.uniform(backdrop_min, backdrop_max))
+        new_along = along + float(rng.uniform(-2.0, 2.0))
+        gx, gz = route_point(new_lat, new_along)
+        dest = blender(gx, gz)
+        new_z = ground_at(dest, grounds, -.45)
+        delta = Vector((dest.x - foot.x, dest.y - foot.y, new_z - foot.z))
+        o.location = o.location + delta
+        moved += 1
+    return moved
 
 
 def add_garden(lods):
-    """Clears the trees from the garden's ground and stands its stupas (re-run safe)."""
+    """Opens sightlines across the long stupa field on both sides of the road and populates
+    weathered Khmer chedei spires (re-run safe)."""
     rng = np.random.default_rng(1932)
-    far = _lods(2600, 'taxi_stupa_far_')
-    (a0, a1), (l0, l1) = GARDEN['along'], GARDEN['lateral']
-
-    def inside(p, margin):
-        # Blend x/y to the route's along and lateral (the road barely bends over 35 m).
-        along = -p.y
-        a = road_heading(along)
-        lateral = (-p.x - road_x(along)) * math.cos(a)
-        return (a0 - margin <= along <= a1 + margin and l0 - margin <= lateral <= l1 + margin
-                and lateral > GARDEN['keep'])
-
-    kinds = ('taxi_road_tree', 'taxi_road_far_tree', 'taxi_road_ep1_tree', 'taxi_road_palm', 'taxi_road_sugar_palm',
-             'taxi_road_ep1_palm', 'taxi_road_banana', 'taxi_road_ep1_banana', 'taxi_road_dead', 'taxi_road_ep1_dead')
-    cleared = [o for o in bpy.context.scene.objects
-               if o.type == 'MESH' and o.name.startswith(kinds) and inside(o.matrix_world.translation, 1.0)]
-    for o in cleared:
-        bpy.data.objects.remove(o, do_unlink=True)
+    far = _lods(2400, 'taxi_stupa_far_')
     grounds = _ground_objects()
+
+    moved_r = _relocate_trees_for_clearing(
+        GARDEN['along'][0], GARDEN['along'][1], 1, GARDEN['lateral'][1], 27.5, 34.5, grounds, rng
+    )
+    moved_l = _relocate_trees_for_clearing(
+        GARDEN_LEFT['along'][0], GARDEN_LEFT['along'][1], -1, abs(GARDEN_LEFT['lateral'][1]), 22.5, 29.5, grounds, rng
+    )
+    bpy.context.view_layer.update()
     trunks = _trunks()
     tufts = [o for o in bpy.context.scene.objects if o.type == 'MESH' and o.name.startswith('taxi_road_forest_grass')]
     count = 0
-    centre_along, centre_lat = (a0 + a1) / 2, (l0 + l1) / 2 + 1.5
-    along = a0
-    row = 0
-    while along <= a1:
-        lateral = l0 + (row % 2) * GARDEN['columns'] / 2
-        col = 0
-        while lateral <= l1:
-            # The great stupa at the middle, ranks of family stupas round it, gaps where
-            # some have gone back to the earth.
-            main = abs(along - centre_along) < GARDEN['rows'] / 2 and abs(lateral - centre_lat) < GARDEN['columns'] / 2
-            if main or rng.random() < .78:
-                ja, jl = (0, 0) if main else (float(rng.normal(0, .35)), float(rng.normal(0, .3)))
-                gx, gz = route_point(lateral + jl, along + ja)
-                at = blender(gx, gz)
-                if main or _clear(trunks, at, 1.3):
-                    broken = not main and rng.random() < .3
-                    form = 'stupa_prang' if main else (BROKEN[col % 2] if broken else WHOLE[int(rng.integers(0, len(WHOLE)))])
-                    scale = 1.45 if main else float(rng.uniform(.55, .98))
-                    mesh = (lods if lateral < 15.5 or main else far)[form]
-                    o = bpy.data.objects.new(f'taxi_road_stupa_g{row}_{col}', mesh)
-                    bpy.context.scene.collection.objects.link(o)
-                    z = ground_at(at, grounds, -.45)
-                    o.location = (at.x, at.y, z - .05)
-                    lean = 0 if main else .035
-                    o.rotation_euler = (float(rng.normal(0, lean)), float(rng.normal(0, lean)),
-                                        int(rng.integers(0, 4)) * math.pi / 2 + float(rng.normal(0, .06)))
-                    o.scale = (scale,) * 3
-                    count += 1
-                    # Grass grown up round its base.
-                    if tufts and rng.random() < .55:
-                        src = tufts[count % len(tufts)]
-                        box = [src.matrix_world @ Vector(c) for c in src.bound_box]
-                        foot = Vector((sum(p.x for p in box) / 8, sum(p.y for p in box) / 8, min(p.z for p in box)))
-                        tuft = bpy.data.objects.new(f'taxi_road_stupa_grass_g{row}_{col}', src.data)
-                        bpy.context.scene.collection.objects.link(tuft)
-                        a = rng.uniform(0, math.tau)
-                        target = Vector((at.x + .9 * math.cos(a), at.y + .9 * math.sin(a), z))
-                        tuft.matrix_world = (Matrix.Translation(target) @ Matrix.Rotation(rng.uniform(0, math.tau), 4, 'Z')
-                                             @ Matrix.Scale(float(rng.uniform(.6, 1.0)), 4) @ Matrix.Translation(-foot)
-                                             @ src.matrix_world)
-            lateral += GARDEN['columns']
-            col += 1
-        along += GARDEN['rows']
-        row += 1
-    print('TAXI_STUPAS garden', count, 'stupas,', len(cleared), 'trees cleared', flush=True)
+
+    def populate_side(spec, side, row_offset, fill_prob, main_spots):
+        nonlocal count
+        (a0, a1) = spec['along']
+        l_near = abs(spec['lateral'][0])
+        l_far = abs(spec['lateral'][1])
+        along = a0
+        row = row_offset
+        while along <= a1:
+            lat_mag = l_near + (row % 2) * spec['columns'] / 2
+            col = 0
+            while lat_mag <= l_far:
+                is_main = any(
+                    abs(along - ma) < spec['rows'] / 2 and abs(lat_mag - ml) < spec['columns'] / 2
+                    for (ma, ml) in main_spots
+                )
+                if is_main or rng.random() < fill_prob:
+                    ja, jl = (0.0, 0.0) if is_main else (float(rng.normal(0, .35)), float(rng.normal(0, .28)))
+                    eff_lat = side * max(l_near - 0.15, lat_mag + jl)
+                    gx, gz = route_point(eff_lat, along + ja)
+                    # Guarantee taxiAssets.test.ts lateral > 7.0 m bound even across road bends.
+                    if abs(gx - road_x(gz)) < 7.65:
+                        eff_lat = side * (abs(eff_lat) + (7.75 - abs(gx - road_x(gz))))
+                        gx, gz = route_point(eff_lat, along + ja)
+                    at = blender(gx, gz)
+                    if is_main or _clear(trunks, at, 1.3):
+                        broken = not is_main and rng.random() < .26
+                        form = 'stupa_prang' if is_main else (
+                            BROKEN[col % 2] if broken else WHOLE[int(rng.integers(0, len(WHOLE)))]
+                        )
+                        scale = (1.48 if side > 0 else 1.38) if is_main else float(rng.uniform(.64, 1.08))
+                        mesh = (lods if abs(eff_lat) < 14.5 or is_main else far)[form]
+                        o = bpy.data.objects.new(f'taxi_road_stupa_g{row}_{col}', mesh)
+                        bpy.context.scene.collection.objects.link(o)
+                        z = ground_at(at, grounds, -.45)
+                        o.location = (at.x, at.y, z - .05)
+                        lean = 0.0 if is_main else .032
+                        o.rotation_euler = (float(rng.normal(0, lean)), float(rng.normal(0, lean)),
+                                            int(rng.integers(0, 4)) * math.pi / 2 + float(rng.normal(0, .06)))
+                        o.scale = (scale,) * 3
+                        count += 1
+                        if tufts and rng.random() < .42:
+                            src = tufts[count % len(tufts)]
+                            box = [src.matrix_world @ Vector(c) for c in src.bound_box]
+                            foot = Vector((sum(p.x for p in box) / 8, sum(p.y for p in box) / 8, min(p.z for p in box)))
+                            tuft = bpy.data.objects.new(f'taxi_road_stupa_grass_g{row}_{col}', src.data)
+                            bpy.context.scene.collection.objects.link(tuft)
+                            ang = rng.uniform(0, math.tau)
+                            target = Vector((at.x + .9 * math.cos(ang), at.y + .9 * math.sin(ang), z))
+                            tuft.matrix_world = (Matrix.Translation(target) @ Matrix.Rotation(rng.uniform(0, math.tau), 4, 'Z')
+                                                 @ Matrix.Scale(float(rng.uniform(.55, .9)), 4) @ Matrix.Translation(-foot)
+                                                 @ src.matrix_world)
+                lat_mag += spec['columns']
+                col += 1
+            along += spec['rows']
+            row += 1
+        return row
+
+    next_row = populate_side(GARDEN, 1, 0, 0.78, ((288.0, 15.0), (332.0, 15.5)))
+    populate_side(GARDEN_LEFT, -1, next_row, 0.68, ((315.0, 13.5),))
+    print('TAXI_STUPAS garden', count, 'stupas,', moved_r + moved_l, 'trees relocated to backdrop', flush=True)

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { taxiDriverBody, taxiDriverFace, taxiSoraBody } from "@/episodes/ep1/travel/taxiDriver";
 import { TAXI_CONVERSATION } from "@/episodes/ep1/travel/taxiConversation";
-import { TAXI_WINDOW, taxiPass, taxiPassBeat } from "@/episodes/ep1/travel/taxiApparitions";
+import { TAXI_MIRROR, taxiPass, taxiPassBeat } from "@/episodes/ep1/travel/taxiApparitions";
 
 it("moves his jaw expressively in sync with his Khmer audio envelope, closing on pauses and silence", () => {
   for (const line of TAXI_CONVERSATION) {
@@ -52,11 +52,12 @@ it("drives driver steering-wheel morphs with wheel angle and tenses Sora's hands
   expect(taxiDriverBody(10, 0.25).steer_right).toBe(0);
   expect(taxiDriverBody(10, -0.25).steer_right).toBeGreaterThan(0.8);
   expect(taxiDriverBody(10, -0.25).steer_left).toBe(0);
-  expect(taxiDriverBody(TAXI_WINDOW.beat + 0.15, 0).grip_tense).toBeGreaterThan(0.7);
+  const crossBeat = taxiPassBeat(taxiPass("crossing"));
+  expect(taxiDriverBody(crossBeat + 0.15, 0).grip_tense).toBeGreaterThan(0.7);
 
-  // Sora fidgets subtly while calm, and clenches her knees tightly on Beat 4b's window scare!
+  // Sora fidgets subtly while calm, and clenches her knees tightly on the crossing & mirror scares!
   expect(taxiSoraBody(7).fidget).toBeGreaterThan(0.4);
   expect(taxiSoraBody(7).tense_grip).toBeLessThan(0.2);
-  expect(taxiSoraBody(TAXI_WINDOW.beat + 0.15).tense_grip).toBeGreaterThan(0.75);
-  expect(taxiSoraBody(TAXI_WINDOW.beat + 0.15).fidget).toBe(0);
+  expect(taxiSoraBody(TAXI_MIRROR.seated.from + 0.15).tense_grip).toBeGreaterThan(0.75);
+  expect(taxiSoraBody(TAXI_MIRROR.seated.from + 0.15).fidget).toBe(0);
 });

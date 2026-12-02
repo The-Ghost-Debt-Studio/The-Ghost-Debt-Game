@@ -1,5 +1,5 @@
 import { TAXI_CONVERSATION, sampleVoiceEnvelope } from "./taxiConversation";
-import { TAXI_MIRROR, TAXI_WINDOW, taxiFlinch } from "./taxiApparitions";
+import { TAXI_MIRROR, taxiFlinch } from "./taxiApparitions";
 import { taxiAnxietyLevel } from "./TaxiSoundscape";
 
 /** Weights (0–1) for the driver's baked head/face shapes; blinking is timed separately. */
@@ -77,18 +77,23 @@ export function taxiDriverFace(t: number): DriverFace {
       const clipEnd = line.at + Math.min(line.seconds, line.clip);
       const env = sampleVoiceEnvelope(line, s);
       if (env !== null) {
-        // Real audio-synced Khmer syllable loudness envelope driving the carved parted-lip jaw morph (0..0.82)!
+        // Real audio-synced Khmer syllable loudness envelope driving the carved parted-lip jaw morph:
+        // gamma lift (env ** 0.72) makes every spoken syllable clearly articulate his jaw & lips
+        // while still closing cleanly to zero on natural pauses and line ends.
         const tailFade = ease((clipEnd - t) / 0.14);
-        const leadFade = ease(s / 0.06);
-        talk = clamp01(env * 0.82 * leadFade * tailFade);
+        const leadFade = ease(s / 0.05);
+        talk = clamp01(Math.pow(env, 0.72) * 0.84 * leadFade * tailFade);
       } else if (t < clipEnd) {
         const syllable = s * 3.2 + hash(index) * 3,
           word = Math.floor(syllable / 3.2),
           within = syllable - word * 3.2,
           open = within < 2.5 ? Math.sin((within % 1) * Math.PI) ** 1.35 : 0;
-        talk = inLine * open * (0.46 + 0.34 * hash(index * 31 + word)) * ease((clipEnd - t) / 0.22);
+        talk = inLine * open * (0.48 + 0.34 * hash(index * 31 + word)) * ease((clipEnd - t) / 0.22);
       }
-      sora = Math.max(sora, window(t, line.at, line.at + line.seconds * 0.45, 0.35, 0.6) * 0.78);
+      // Keep his face turned cleanly toward Sora across his spoken take so she clearly sees his
+      // expression and moving lips, then glance back to the wet road before the line finishes.
+      const glanceEnd = line.at + Math.min(line.clip, Math.max(1.4, line.seconds - 0.75));
+      sora = Math.max(sora, window(t, line.at, glanceEnd, 0.32, 0.55) * 0.86);
       nod = inLine * 0.58 * Math.max(0, Math.sin(s * 2.4 + hash(index))) ** 6;
       // Two fingers of his near hand lift and tap the rim as he talks.
       const taps = 0.5 + 0.5 * Math.sin(s * 7);
@@ -142,12 +147,11 @@ export function taxiDriverBody(t: number, wheelAngle: number): DriverBodyPose {
   const depth = 0.42 + 0.52 * anxiety + 0.08 * drift(t * 0.43, 9);
   const breathe = clamp01((0.5 + 0.5 * Math.sin(breathPhase)) * depth);
 
-  // Peering forward through heavy rain/fog before Beat 1, Beat 2, Beat 4 & village braking
+  // Peering forward through heavy rain/fog before the crossing & village braking
   const lean_peer = clamp01(
     Math.max(
       window(t, 18.2, 23.8, 1.2, 1.0) * 0.55,
       window(t, 33.2, 38.6, 1.4, 0.9) * 0.82,
-      window(t, 56.2, 61.5, 1.0, 1.2) * 0.88,
       window(t, 63.5, 68.5, 1.0, 1.4) * 0.65,
       flinch * 0.72,
     ),
@@ -180,11 +184,12 @@ export function taxiSoraBody(t: number): SoraBodyPose {
     (0.5 + 0.5 * Math.sin(t * (1.42 + anxiety * 1.55) + 0.8)) * (0.38 + 0.58 * anxiety),
   );
 
-  // Post-window-face lingering nervous grip that slowly releases during braking
-  const windowAftershock = window(t, TAXI_WINDOW.beat, TAXI_WINDOW.beat + 3.4, 0.08, 2.2) * 0.68;
+  // Post-mirror-scare lingering nervous grip that slowly releases as the road quiets
+  const mirrorAftershock =
+    window(t, TAXI_MIRROR.seated.from, TAXI_MIRROR.seated.to + 3.4, 0.08, 2.2) * 0.68;
   // Microscopic adrenaline hand tremor right after big shocks
   const tremor = flinch > 0.14 ? Math.sin(t * 62) * 0.09 * flinch : 0;
-  const tense_grip = clamp01(Math.max(anxiety * 0.42, flinch * 0.96, windowAftershock) + tremor);
+  const tense_grip = clamp01(Math.max(anxiety * 0.42, flinch * 0.96, mirrorAftershock) + tremor);
 
   // Gentle organic watch-glance tilt & fingertip rest shift during calm stretches only
   const calm = 1 - clamp01(anxiety * 1.3 + flinch * 2.0);
