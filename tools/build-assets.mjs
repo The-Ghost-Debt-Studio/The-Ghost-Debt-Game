@@ -42,9 +42,9 @@ const SHOWCASE = new Set(["ep1/dancer_ghost.glb"]);
 // colour stays free of ETC1S blocks too, at 2K.
 const SHOWCASE_COLOUR = "@(T_dancer_ghost_BC|T_white_ghost_BC)";
 
-// Hero assets and player items get 4K textures; everything else 2K (Art Bible, section 6).
+// Hero assets and player items get 2K textures; general environment stays 1K for fast loads & low VRAM.
 function maxTextureSize(file) {
-  return /(^|\/)(shared_|hero_)/.test(file) || SHOWCASE.has(file) ? 4096 : 2048;
+  return /(^|\/)(shared_|hero_)/.test(file) || SHOWCASE.has(file) ? 2048 : 1024;
 }
 
 /** Areas with a baked lightmap: their second UV set (TEXCOORD_1) is used by no glTF texture and must survive prune. */
@@ -85,6 +85,11 @@ function buildLightmaps() {
       "uastc",
       "--uastc-quality",
       "2",
+      "--uastc-rdo",
+      "--uastc-rdo-l",
+      "1.5",
+      "--uastc-rdo-d",
+      "4096",
       "--zstd",
       "18",
       "--generate-mipmap",
@@ -145,25 +150,57 @@ for (const input of files) {
   if (relative(SRC, input) === "ep1/neakta_shadow.glb")
     gltf("simplify", output, output, "--ratio", "0.4", "--error", "0.001");
   gltf("resize", output, output, "--width", size, "--height", size);
-  // Normal and packed occlusion-roughness-metal maps at 1K: detail the eye barely sees at
-  // furniture scale, and the biggest share of download size (Phase 2 studio: 122 MB → see TDD 8).
+  // Normal and packed occlusion-roughness-metal maps at 512px for environment assets
+  // (biggest share of download size & VRAM; showcase characters keep higher detail).
   if (!SHOWCASE.has(relative(SRC, input)))
-    gltf("resize", output, output, "--width", "1024", "--height", "1024", "--pattern", DETAIL_MAPS);
+    gltf("resize", output, output, "--width", "512", "--height", "512", "--pattern", DETAIL_MAPS);
   // Slot globs use @(a|b): the CLI's argument parser splits {a,b} into separate arguments.
-  // UASTC for line art first (ETC1S blocks smear thin pen lines and small Khmer letters),
-  // then ETC1S (small) for the remaining colour and ORM; UASTC (no block artefacts in
-  // lighting) for normals. Each step skips textures that are already KTX2.
-  gltf("uastc", output, output, "--pattern", LINE_ART, "--slots", "baseColorTexture");
-  gltf("uastc", output, output, "--pattern", KIT_STONE, "--slots", "baseColorTexture");
-  gltf("uastc", output, output, "--pattern", SHOWCASE_COLOUR, "--slots", "baseColorTexture");
+  // UASTC + RDO + Zstd for line art & carved stone first (no ETC1S block smearing),
+  // then ETC1S for general colour/ORM, and UASTC + RDO for normals.
+  const uastcRdo = [
+    "--rdo",
+    "--rdo-lambda",
+    "2.5",
+    "--rdo-dictionary-size",
+    "4096",
+    "--zstd",
+    "18",
+  ];
+  gltf("uastc", output, output, "--pattern", LINE_ART, "--slots", "baseColorTexture", ...uastcRdo);
+  gltf("uastc", output, output, "--pattern", KIT_STONE, "--slots", "baseColorTexture", ...uastcRdo);
+  gltf(
+    "uastc",
+    output,
+    output,
+    "--pattern",
+    SHOWCASE_COLOUR,
+    "--slots",
+    "baseColorTexture",
+    ...uastcRdo,
+  );
   gltf(
     "etc1s",
     output,
     output,
+    "--quality",
+    "160",
     "--slots",
     "@(baseColorTexture|emissiveTexture|occlusionTexture|metallicRoughnessTexture)",
   );
-  gltf("uastc", output, output, "--slots", "normalTexture");
+  gltf(
+    "uastc",
+    output,
+    output,
+    "--slots",
+    "normalTexture",
+    "--rdo",
+    "--rdo-lambda",
+    "1.5",
+    "--rdo-dictionary-size",
+    "4096",
+    "--zstd",
+    "18",
+  );
   gltf("meshopt", output, output);
 
   const before = statSync(input).size;

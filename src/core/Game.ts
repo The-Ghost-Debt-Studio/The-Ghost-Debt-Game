@@ -23,6 +23,7 @@ import {
   formatMegabytes,
   nextPrefetchGroups,
   startBackgroundPrefetch,
+  type PrefetchStage,
 } from "./assetCache";
 import type { DeviceProfile } from "@/render/DeviceProfile";
 import type { QualityPreset } from "@/render/qualityPresets";
@@ -47,7 +48,6 @@ import { WindState } from "@/render/wind";
 import { GatedInput, KeyboardMouseInput } from "@/player/InputSource";
 import { PlayerController } from "@/player/PlayerController";
 import { FallGuard } from "@/player/FallGuard";
-import { PerfOverlay } from "@/debug/PerfOverlay";
 import { AudioSystem } from "@/audio/AudioSystem";
 import { Footsteps } from "@/audio/Footsteps";
 import { Inventory } from "@/systems/inventory/Inventory";
@@ -68,19 +68,15 @@ import { NIGHT_GRADE } from "@/render/nightGrade";
 import { EP1_SKETCHBOOK } from "@/episodes/ep1/data/sketchbook";
 import { ITEMS } from "@/episodes/ep1/data/items";
 import type { ItemInfo } from "@/systems/inventory/Inventory";
-import { Prologue } from "@/episodes/ep1/prologue/Prologue";
-import { ActOne } from "@/episodes/ep1/act1/ActOne";
 import type { SaveData } from "@/systems/saves/SaveData";
 import { Checkpoints, checkpointName } from "@/systems/saves/Checkpoints";
+import { DocumentReader } from "@/ui/html/DocumentReader";
 import { NotebookReader } from "@/ui/html/NotebookReader";
 import { PauseMenu } from "@/ui/html/PauseMenu";
 import { storyClock } from "@/ui/html/StoryUi";
-import { TaxiRide } from "@/episodes/ep1/travel/TaxiRide";
-import { WhisperingPagoda } from "@/episodes/ep2/WhisperingPagoda";
 import { PagodaProgress, enterPagoda } from "@/episodes/ep2/PagodaProgress";
 import { EP2_SKETCHBOOK, pagodaNotebook } from "@/episodes/ep2/data/notebook";
 import { EP2_ITEMS } from "@/episodes/ep2/data/pagoda";
-import { DrownedVillage } from "@/episodes/ep3/DrownedVillage";
 import { VillageProgress, enterVillage } from "@/episodes/ep3/VillageProgress";
 import { EP3_SKETCHBOOK, villageNotebook } from "@/episodes/ep3/data/notebook";
 import { EP3_ITEMS } from "@/episodes/ep3/data/village";
@@ -90,6 +86,12 @@ interface Section {
   load(): Promise<void>;
   begin(): Promise<void>;
   warmup?(): Promise<void>;
+  readonly debugStatus?: string;
+}
+
+interface ChosenSection {
+  section: Section;
+  prefetchStage: PrefetchStage | null;
 }
 
 /**
@@ -330,10 +332,11 @@ export class Game {
       targetMs: 1000 / (this.targetFps || 60),
       maxScale: this.graphics.renderScale,
     });
-    const section = await this.chooseSection();
+    const { section, prefetchStage } = await this.chooseSection();
     // Cancel unrelated passive prefetches so the active area gets full bandwidth;
     // in-flight fetches for the active area are promoted to foreground automatically.
     cancelBackgroundPrefetch();
+    let lastProgressUpdate = 0;
     setAreaLoadProgressListener((p) => {
       if (p.stage === "downloading") {
         if (p.cached) {
@@ -341,18 +344,24 @@ export class Game {
             ratio: 0.78,
             detail: t("loading.cached.detail", { size: formatMegabytes(p.loaded) }),
           });
-        } else if (p.total) {
-          const ratio = Math.min(0.78, (p.loaded / p.total) * 0.78);
-          const pct = Math.round((p.loaded / p.total) * 100);
-          this.fade.setLoading(t("loading.download"), {
-            ratio,
-            detail: `${formatMegabytes(p.loaded)} / ${formatMegabytes(p.total)} · ${pct}%`,
-          });
         } else {
-          this.fade.setLoading(t("loading.download"), {
-            ratio: null,
-            detail: t("loading.downloaded", { size: formatMegabytes(p.loaded) }),
-          });
+          const now = performance.now();
+          const complete = p.total !== null && p.loaded >= p.total;
+          if (!complete && now - lastProgressUpdate < 80) return;
+          lastProgressUpdate = now;
+          if (p.total) {
+            const ratio = Math.min(0.78, (p.loaded / p.total) * 0.78);
+            const pct = Math.round((p.loaded / p.total) * 100);
+            this.fade.setLoading(t("loading.download"), {
+              ratio,
+              detail: `${formatMegabytes(p.loaded)} / ${formatMegabytes(p.total)} · ${pct}%`,
+            });
+          } else {
+            this.fade.setLoading(t("loading.download"), {
+              ratio: null,
+              detail: t("loading.downloaded", { size: formatMegabytes(p.loaded) }),
+            });
+          }
         }
       } else {
         this.fade.setLoading(t("loading.scene"), {
@@ -381,7 +390,8 @@ export class Game {
     // Shader compiles during loading and warm-up are not the scene's real cost.
     this.resolution.restart();
     this.fade.setLoading(null);
-    if (import.meta.env.DEV)
+    if (import.meta.env.DEV) {
+      const { PerfOverlay } = await import("@/debug/PerfOverlay");
       new PerfOverlay(this.engine, this.scene, document.body, () => [
         `input diagnostic v1`,
         `key received: ${this.debugKey}`,
@@ -390,14 +400,15 @@ export class Game {
         `target: ${this.interaction.focus ?? "none"} active=${this.interaction.active}`,
         `page focused=${document.hasFocus()} pointer=${this.input.pointerLocked}`,
         `cutscene=${this.cutscene} reading=${this.gated.reading} satchel=${this.satchel.isOpen}`,
-        ...(section instanceof Prologue ? [section.debugStatus] : []),
+        ...(typeof section.debugStatus === "string" ? [section.debugStatus] : []),
       ]);
+    }
     this.scene.onBeforeRenderObservable.add(() => this.update());
     if (this.input.touchEnabled) this.touch = new TouchControls(this.input);
     this.applyGraphics(this.graphics, false);
     void section.begin();
     this.started = true;
-    this.scheduleNextChapterPrefetch(section);
+    this.scheduleNextChapterPrefetch(prefetchStage);
     // An even frame rate on 120 Hz displays and the frame-rate cap (see FramePacer).
     this.pacer = new FramePacer(this.targetFps);
     this.engine.customAnimationFrameRequester = this.pacer;
@@ -412,17 +423,7 @@ export class Game {
   }
 
   /** Prefetches the next chapter's packs silently after gameplay settles. */
-  private scheduleNextChapterPrefetch(section: Section): void {
-    const stage =
-      section instanceof Prologue
-        ? "ep1-studio"
-        : section instanceof TaxiRide
-          ? "ep1-taxi"
-          : section instanceof ActOne
-            ? "ep1-village"
-            : section instanceof WhisperingPagoda
-              ? "ep2"
-              : null;
+  private scheduleNextChapterPrefetch(stage: PrefetchStage | null): void {
     if (!stage) return;
     window.setTimeout(() => {
       if (!this.scene.isDisposed) startBackgroundPrefetch(nextPrefetchGroups(stage));
@@ -432,15 +433,38 @@ export class Game {
   /**
    * Where to start: `?continue` resumes the autosave (the prologue reloads into
    * it at CP1), `?start=act1` jumps there with the starting kit for testing.
+   * Each episode section is imported lazily so players only download the JS
+   * for the chapter they are actually entering.
    */
-  private async chooseSection(): Promise<Section> {
+  private async chooseSection(): Promise<ChosenSection> {
+    const loadPrologue = async (): Promise<ChosenSection> => {
+      const { Prologue } = await import("@/episodes/ep1/prologue/Prologue");
+      return { section: new Prologue(this), prefetchStage: "ep1-studio" };
+    };
+    const loadTaxiRide = async (): Promise<ChosenSection> => {
+      const { TaxiRide } = await import("@/episodes/ep1/travel/TaxiRide");
+      return { section: new TaxiRide(this), prefetchStage: "ep1-taxi" };
+    };
+    const loadActOne = async (): Promise<ChosenSection> => {
+      const { ActOne } = await import("@/episodes/ep1/act1/ActOne");
+      return { section: new ActOne(this), prefetchStage: "ep1-village" };
+    };
+    const loadPagoda = async (): Promise<ChosenSection> => {
+      const { WhisperingPagoda } = await import("@/episodes/ep2/WhisperingPagoda");
+      return { section: new WhisperingPagoda(this), prefetchStage: "ep2" };
+    };
+    const loadDrownedVillage = async (): Promise<ChosenSection> => {
+      const { DrownedVillage } = await import("@/episodes/ep3/DrownedVillage");
+      return { section: new DrownedVillage(this), prefetchStage: null };
+    };
+
     const params = new URLSearchParams(location.search);
     if (params.get("start") === "ep3" || params.get("episode") === "3") {
       const current = (await this.saves.load("autosave")).save;
       if (current?.episode === 3) {
         this.restore(current);
         await this.checkpoints.load(current);
-        return new DrownedVillage(this);
+        return loadDrownedVillage();
       }
       const previous =
         current?.episode === 2 && current.flags["ep2.complete"] === true
@@ -449,7 +473,7 @@ export class Game {
       if (previous?.episode === 2 && previous.flags["ep2.complete"] === true) {
         await this.saves.save("episode2", previous);
         this.restore(enterVillage(previous));
-        return new DrownedVillage(this);
+        return loadDrownedVillage();
       }
       if (import.meta.env.DEV && params.get("start") === "ep3") {
         this.episode = 3;
@@ -463,7 +487,7 @@ export class Game {
           oil: 3,
         }))
           this.inventory.add(item, n);
-        return new DrownedVillage(this);
+        return loadDrownedVillage();
       }
       throw new Error("Complete Episode 2 before entering The Drowned Village.");
     }
@@ -473,7 +497,7 @@ export class Game {
       if (current?.episode === 2) {
         this.restore(current);
         await this.checkpoints.load(current);
-        return new WhisperingPagoda(this);
+        return loadPagoda();
       }
       const previous =
         current?.episode === 1 && current.flags["ep1.complete"] === true
@@ -483,7 +507,7 @@ export class Game {
         // Archive the completion before the pagoda writes its own first checkpoint.
         await this.saves.save("episode1", previous);
         this.restore(enterPagoda(previous));
-        return new WhisperingPagoda(this);
+        return loadPagoda();
       }
       if (import.meta.env.DEV && params.get("start") === "ep2") {
         this.episode = 2;
@@ -497,7 +521,7 @@ export class Game {
           oil: 2,
         }))
           this.inventory.add(item, n);
-        return new WhisperingPagoda(this);
+        return loadPagoda();
       }
       throw new Error("Complete Episode 1 before entering The Whispering Pagoda.");
     }
@@ -505,10 +529,10 @@ export class Game {
     if (resumed) {
       this.restore(resumed);
       await this.checkpoints.load(resumed);
-      if (resumed.episode === 3) return new DrownedVillage(this);
-      if (resumed.episode === 2) return new WhisperingPagoda(this);
-      if (resumed.flags["ep1.travel.pending"] === true) return new TaxiRide(this);
-      if (resumed.checkpoint === "CP0") return new Prologue(this);
+      if (resumed.episode === 3) return loadDrownedVillage();
+      if (resumed.episode === 2) return loadPagoda();
+      if (resumed.flags["ep1.travel.pending"] === true) return loadTaxiRide();
+      if (resumed.checkpoint === "CP0") return loadPrologue();
       // Recover saves created by an earlier direct `?start=taxi` test that lacked the studio kit.
       if (!this.inventory.has("lamp")) this.seedActOneKit();
     } else if (params.get("start") === "taxi") {
@@ -517,12 +541,12 @@ export class Game {
       this.seedActOneKit();
       this.flags.set("ep1.travel.pending", true);
       this.flags.set("ep1.travel.elapsed", 0);
-      return new TaxiRide(this);
+      return loadTaxiRide();
     } else if (params.get("start") === "act1") {
       this.flags.set("ep1.checkpoint", "CP1");
       this.seedActOneKit();
-    } else return new Prologue(this);
-    return new ActOne(this);
+    } else return loadPrologue();
+    return loadActOne();
   }
 
   /** Gives Sora the studio packing kit for direct `?start=taxi` / `?start=act1` testing. */
@@ -699,7 +723,7 @@ export class Game {
     this.interaction.active =
       !this.cutscene && !this.hiding && !this.gated.reading && !this.satchel.isOpen;
     this.interaction.update();
-    const documentOpen = !!document.querySelector(".document-reader:not([hidden])");
+    const documentOpen = DocumentReader.anyOpen;
     this.hands.update(
       this.deltaSeconds,
       this.cutscene ||

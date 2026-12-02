@@ -26,50 +26,50 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
     id: "shared",
     label: t("pack.shared"),
     assets: [
-      { path: "assets/shared/krasue/krasue-creature.glb", bytes: 13_600_000 },
-      { path: "assets/shared/sora_hand.mesh", bytes: 6_500_000 },
+      { path: "assets/shared/krasue/krasue-creature.glb", bytes: 8_350_000 },
+      { path: "assets/shared/sora_hand.mesh", bytes: 6_525_000 },
     ],
   },
   {
     id: "ep1-studio",
     label: t("pack.studio"),
     assets: [
-      { path: "assets/ep1/ep1_area_studio.glb", bytes: 109_000_000 },
-      { path: "assets/ep1/studio_lightmap.ktx2", bytes: 6_700_000 },
-      { path: "assets/ep1/white_dress_ghost.glb", bytes: 4_750_000 },
+      { path: "assets/ep1/ep1_area_studio.glb", bytes: 44_860_000 },
+      { path: "assets/ep1/studio_lightmap.ktx2", bytes: 5_480_000 },
+      { path: "assets/ep1/white_dress_ghost.glb", bytes: 3_525_000 },
     ],
   },
   {
     id: "ep1-taxi",
     label: t("pack.taxi"),
     assets: [
-      { path: "assets/ep1/ep1_taxi_cabin.glb", bytes: 21_915_000 },
-      { path: "assets/ep1/ep1_taxi_roadside.glb", bytes: 16_660_000 },
-      { path: "assets/ep1/white_ghost.glb", bytes: 5_270_000 },
+      { path: "assets/ep1/ep1_taxi_cabin.glb", bytes: 19_370_000 },
+      { path: "assets/ep1/ep1_taxi_roadside.glb", bytes: 16_655_000 },
+      { path: "assets/ep1/white_ghost.glb", bytes: 3_820_000 },
     ],
   },
   {
     id: "ep1-village",
     label: t("episode.1"),
     assets: [
-      { path: "assets/ep1/ep1_area_village.glb", bytes: 275_800_000 },
-      { path: "assets/ep1/phra_phum.glb", bytes: 10_500_000 },
+      { path: "assets/ep1/ep1_area_village.glb", bytes: 114_130_000 },
+      { path: "assets/ep1/phra_phum.glb", bytes: 5_605_000 },
     ],
   },
   {
     id: "ep2",
     label: t("episode.2"),
     assets: [
-      { path: "assets/ep2/ep2_area_pagoda.glb", bytes: 196_000_000 },
-      { path: "assets/ep2/ep2_cinematics.glb", bytes: 34_600_000 },
-      { path: "assets/ep2/ep2_kmaoch.glb", bytes: 7_200_000 },
-      { path: "assets/ep2/chea_hand.mesh", bytes: 6_500_000 },
+      { path: "assets/ep2/ep2_area_pagoda.glb", bytes: 91_835_000 },
+      { path: "assets/ep2/ep2_cinematics.glb", bytes: 13_235_000 },
+      { path: "assets/ep2/ep2_kmaoch.glb", bytes: 1_480_000 },
+      { path: "assets/ep2/chea_hand.mesh", bytes: 6_490_000 },
     ],
   },
   {
     id: "ep3",
     label: t("episode.3"),
-    assets: [{ path: "assets/ep3/ep3_area_village.glb", bytes: 137_400_000 }],
+    assets: [{ path: "assets/ep3/ep3_area_village.glb", bytes: 58_370_000 }],
   },
 ];
 
@@ -207,7 +207,7 @@ async function openAssetCache(): Promise<Cache | null> {
 /** The header a cached copy keeps its server version in (the ETag, else Last-Modified). */
 const VALIDATOR_HEADER = "X-Asset-Validator";
 /** How long a cache hit waits to ask the server whether its copy is still current. */
-const REVALIDATE_TIMEOUT_MS = 2500;
+const REVALIDATE_TIMEOUT_MS = 1000;
 /** URLs already confirmed current this session: each is asked about once. */
 const revalidated = new Set<string>();
 
@@ -215,17 +215,30 @@ function validatorOf(headers: Headers): string | null {
   return headers.get("ETag") ?? headers.get("Last-Modified");
 }
 
-async function matchCachedBytes(
-  url: string,
-): Promise<{ bytes: Uint8Array<ArrayBuffer>; validator: string | null } | null> {
+function contentLengthOf(headers: Headers): number | null {
+  const raw = headers.get("Content-Length");
+  if (!raw) return null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+interface CachedMatch {
+  response: Response;
+  validator: string | null;
+  contentLength: number | null;
+}
+
+async function matchCachedResponse(url: string): Promise<CachedMatch | null> {
   const cache = await openAssetCache();
   if (!cache) return null;
   try {
     const match = await cache.match(url);
     if (!match || !match.ok) return null;
-    const validator = match.headers.get(VALIDATOR_HEADER);
-    const buffer = await match.arrayBuffer();
-    return { bytes: toArrayBufferBytes(buffer), validator };
+    return {
+      response: match,
+      validator: match.headers.get(VALIDATOR_HEADER),
+      contentLength: contentLengthOf(match.headers),
+    };
   } catch {
     return null;
   }
@@ -233,13 +246,11 @@ async function matchCachedBytes(
 
 /**
  * Whether the server now holds a different file than the cached copy (an updated asset
- * after a release): compared by ETag / Last-Modified, or by size for copies cached before
- * the version was kept. Any doubt (offline, a slow or failed answer) keeps the cached copy.
+ * after a release): compared by ETag / Last-Modified, or by cached Content-Length header
+ * WITHOUT reading the cached body into RAM first. Any doubt (offline, slow or failed HEAD)
+ * keeps the cached copy.
  */
-async function cachedCopyIsStale(
-  url: string,
-  cached: { bytes: Uint8Array<ArrayBuffer>; validator: string | null },
-): Promise<boolean> {
+async function cachedCopyIsStale(url: string, cached: CachedMatch): Promise<boolean> {
   if (revalidated.has(url)) return false;
   if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
   const controller = new AbortController();
@@ -249,10 +260,13 @@ async function cachedCopyIsStale(
     if (!head.ok) return false;
     const current = validatorOf(head.headers);
     let stale = false;
-    if (current && cached.validator) stale = current !== cached.validator;
-    else if (!head.headers.get("Content-Encoding")) {
-      const length = Number(head.headers.get("Content-Length"));
-      stale = Number.isFinite(length) && length > 0 && length !== cached.bytes.byteLength;
+    if (current && cached.validator) {
+      stale = current !== cached.validator;
+    } else if (!head.headers.get("Content-Encoding")) {
+      const length = contentLengthOf(head.headers);
+      if (length !== null && cached.contentLength !== null) {
+        stale = length !== cached.contentLength;
+      }
     }
     if (!stale) revalidated.add(url);
     return stale;
@@ -352,11 +366,16 @@ export async function fetchCachedAsset(
   onProgress?: (progress: AssetProgress) => void,
   options: FetchAssetOptions = {},
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const cached = await matchCachedBytes(url);
-  // A cached copy is used unless the server has a newer file (checked once a session).
+  const cached = await matchCachedResponse(url);
+  // Check freshness from headers before reading potentially 100+ MB into RAM.
   if (cached && !(await cachedCopyIsStale(url, cached))) {
-    onProgress?.({ loaded: cached.bytes.byteLength, total: cached.bytes.byteLength, cached: true });
-    return cached.bytes;
+    try {
+      const bytes = toArrayBufferBytes(await cached.response.arrayBuffer());
+      onProgress?.({ loaded: bytes.byteLength, total: bytes.byteLength, cached: true });
+      return bytes;
+    } catch {
+      /* Fall through to network fetch if reading the cached body fails. */
+    }
   }
 
   const existing = inflight.get(url);
@@ -475,6 +494,9 @@ export function startBackgroundPrefetch(
       const asset = entries[index];
       const url = resolveAssetUrl(asset.path, base);
       try {
+        // Avoid reading 100+ MB cached assets into RAM just to discard them during prefetch.
+        const cached = await matchCachedResponse(url);
+        if (cached && !(await cachedCopyIsStale(url, cached))) continue;
         await fetchCachedAsset(url, undefined, {
           signal: controller.signal,
           foreground: false,
@@ -573,6 +595,21 @@ export async function downloadAllChapters(
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
     const url = resolveAssetUrl(asset.path, base);
     let currentAssetTotal = asset.bytes;
+
+    // Skip reading already-cached, up-to-date packs into RAM during bulk downloads.
+    const cached = await matchCachedResponse(url);
+    if (cached && !(await cachedCopyIsStale(url, cached))) {
+      completedBytes += Math.max(cached.contentLength ?? 0, asset.bytes);
+      completedFiles += 1;
+      onProgress?.({
+        groupLabel,
+        loadedBytes: Math.min(totalBytes, completedBytes),
+        totalBytes,
+        completedFiles,
+        totalFiles,
+      });
+      continue;
+    }
 
     const bytes = await fetchCachedAsset(
       url,

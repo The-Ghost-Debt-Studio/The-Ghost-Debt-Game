@@ -15,16 +15,25 @@ import {
 } from "./ui/html/welcomeScreen";
 
 /**
- * The engine and the game are a separate chunk, so the welcome screen appears
- * before the whole game has downloaded; fetching starts at once, behind it.
+ * The engine and the game live in separate chunks so the welcome screen renders
+ * first without competing with Babylon.js for bandwidth or main-thread parse time.
+ * Preloading starts right after first paint (or immediately for direct-entry URLs).
  */
-const gameModules = Promise.all([
-  import("./core/Game"),
-  import("./render/createEngine"),
-  import("./render/decoders"),
-]);
-// A failed download is reported when boot awaits it, not while the welcome screen is up.
-gameModules.catch(() => undefined);
+const importGameModules = () =>
+  Promise.all([
+    import("./core/Game"),
+    import("./render/createEngine"),
+    import("./render/decoders"),
+  ]);
+let gameModulesPromise: ReturnType<typeof importGameModules> | null = null;
+function loadGameModules(): ReturnType<typeof importGameModules> {
+  if (!gameModulesPromise) {
+    gameModulesPromise = importGameModules();
+    // A failed download is reported when boot awaits it, not while the welcome screen is up.
+    gameModulesPromise.catch(() => undefined);
+  }
+  return gameModulesPromise;
+}
 
 // ?debug: errors and GPU warnings on screen, for phones and tablets that have no console.
 const diagnostics = new URLSearchParams(location.search).has("debug") ? installDiagnostics() : null;
@@ -50,6 +59,14 @@ async function boot(): Promise<void> {
   // Keep existing developer/checkpoint entry URLs direct.
   const direct =
     hasSpike(spike) || params.has("start") || params.has("continue") || params.has("episode");
+  if (direct) {
+    void loadGameModules();
+  } else {
+    // Let the welcome plate and fonts paint first, then warm the engine chunks behind it.
+    requestAnimationFrame(() => {
+      window.setTimeout(() => void loadGameModules(), 150);
+    });
+  }
   // The device check runs behind the title screen, whose settings name the "Auto" pick.
   const detecting = detectDevice();
   void detecting
@@ -73,7 +90,7 @@ async function boot(): Promise<void> {
     return;
   }
 
-  const [{ Game }, { createEngine }, { useLocalDecoders }] = await gameModules;
+  const [{ Game }, { createEngine }, { useLocalDecoders }] = await loadGameModules();
   const engine = await createEngine(canvas, { handheld: device.formFactor !== "desktop" });
   if (!engine) {
     showRequirementsPage(overlay, "no-webgpu");
