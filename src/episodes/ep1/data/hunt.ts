@@ -24,12 +24,14 @@ export const JARS = [
 ] as const;
 export const FRAGMENT_IDS = ["brass_key_bow", "brass_key_shaft", "brass_key_bit"] as const;
 /**
- * The Preay's pace under the house (m/s): an unhurried walk on patrol, and her stumbling
- * hurry when she has Sora, never faster than a person (build-preay.py: walk 0.81 and hurry
- * 1.08 m/s at 1x, played at most 1.6x).
+ * The Preay's pace under the house (m/s):
+ * - Patrol: steady, silent gliding between stilts (`1.15 m/s`)
+ * - Chase: fast enough (`2.65 m/s`) that Sora must sprint/manage stamina or kill the lamp
+ * - Burst-float surge: brief supernatural lunge (`3.2 m/s`) right when she spots an open lamp
  */
-export const ROAMER_PATROL_SPEED = 1.0;
-export const ROAMER_CHASE_SPEED = 1.7;
+export const ROAMER_PATROL_SPEED = 1.15;
+export const ROAMER_CHASE_SPEED = 2.65;
+export const ROAMER_SURGE_SPEED = 3.2;
 
 /** The ground under the back block, between its outer stilts. */
 export const HUNT_AREA = { minX: -8.3, maxX: 8.3, minZ: -34.3, maxZ: -22.0 } as const;

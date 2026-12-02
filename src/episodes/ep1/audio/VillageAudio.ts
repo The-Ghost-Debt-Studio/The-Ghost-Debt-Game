@@ -1,12 +1,20 @@
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AudioSystem, BusName, SpatialOptions } from "@/audio/AudioSystem";
+import { seededRandom } from "@/audio/synth";
+import { deadAirDrop, erhuDread } from "./studioSounds";
 
 export type VillageSfxKind =
   | "thunder"
   | "preayBreath"
   | "preayStep"
+  | "ghostWhisper"
+  | "ghostRattle"
+  | "ghostSob"
+  | "bulbFlicker"
+  | "soraGasp"
   | "krasueAlert"
+  | "krasueShriek"
   | "lockClick"
   | "lockOpen"
   | "gateOpen"
@@ -19,7 +27,21 @@ export type VillageSfxKind =
   | "shrinePlace"
   | "knock"
   | "woodCreak"
-  | "waterStir";
+  | "waterStir"
+  | "doorSlam"
+  | "doorCreak"
+  | "doorLatch"
+  | "preayClaw"
+  | "preayNeck"
+  | "fastSteps"
+  | "wetHeel"
+  | "panelTap"
+  | "glassBreak";
+
+export type VillageScareIntensity =
+  "apparition" | "flyby" | "jumpscare" | "krasueAlert" | "krasueAttack" | "krasueCaught" | "chase";
+
+type ScareLayer = "impact" | "shock" | "shriek" | "erhu" | "subDrop";
 
 interface SoundPool {
   voices: StaticSound[];
@@ -63,9 +85,9 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     options: {
       panning: "HRTF",
       minDistance: 2.2,
-      maxDistance: 22,
-      rolloffFactor: 0.95,
-      volume: 0.98,
+      maxDistance: 24,
+      rolloffFactor: 0.9,
+      volume: 1.05,
     },
   },
   preayStep: {
@@ -82,19 +104,84 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       minDistance: 2.8,
       maxDistance: 24,
       rolloffFactor: 0.95,
-      volume: 0.96,
+      volume: 0.92,
     },
   },
-  krasueAlert: {
-    clips: ["sfx_ep1_krasue_alert"],
+  ghostWhisper: {
+    clips: [
+      "sfx_ep1_preay_whisper_1",
+      "sfx_ep1_preay_whisper_2",
+      "sfx_ep1_studio_whisper_1",
+      "sfx_ep1_studio_whisper_2",
+    ],
+    bus: "threat",
+    copies: 2,
+    options: {
+      panning: "HRTF",
+      minDistance: 3.5,
+      maxDistance: 28,
+      rolloffFactor: 0.85,
+      volume: 1.12,
+    },
+  },
+  ghostRattle: {
+    clips: ["sfx_ep1_preay_rattle"],
     bus: "threat",
     copies: 1,
     options: {
       panning: "HRTF",
+      minDistance: 3.5,
+      maxDistance: 28,
+      rolloffFactor: 0.85,
+      volume: 1.15,
+    },
+  },
+  ghostSob: {
+    clips: ["sfx_ep1_preay_sob_1", "sfx_ep1_preay_sob_2"],
+    bus: "threat",
+    copies: 1,
+    options: {
+      panning: "HRTF",
+      minDistance: 4.5,
+      maxDistance: 34,
+      rolloffFactor: 0.85,
+      volume: 0.92,
+    },
+  },
+  bulbFlicker: {
+    clips: ["sfx_ep1_studio_bulb_flicker", "sfx_ep1_taxi_elec_flicker"],
+    bus: "sfx",
+    copies: 2,
+    options: { minDistance: 3.5, maxDistance: 20, volume: 0.95 },
+  },
+  soraGasp: {
+    clips: ["sfx_ep1_taxi_sora_gasp_1", "sfx_ep1_taxi_sora_gasp_2"],
+    bus: "voice",
+    copies: 1,
+    options: { minDistance: 2, maxDistance: 12, volume: 0.72 },
+  },
+  krasueAlert: {
+    clips: ["sfx_ep1_krasue_alert"],
+    bus: "threat",
+    copies: 2,
+    options: {
+      panning: "HRTF",
       minDistance: 10,
       maxDistance: 72,
-      rolloffFactor: 0.85,
-      volume: 0.94,
+      rolloffFactor: 0.82,
+      volume: 1.08,
+    },
+  },
+  krasueShriek: {
+    clips: ["sfx_ep1_studio_call_terror", "sfx_ep1_krasue_alert"],
+    bus: "threat",
+    copies: 2,
+    options: {
+      panning: "HRTF",
+      minDistance: 12,
+      maxDistance: 78,
+      rolloffFactor: 0.8,
+      volume: 1.18,
     },
   },
   lockClick: {
@@ -181,17 +268,108 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 1,
     options: { minDistance: 2.4, maxDistance: 20, volume: 0.88 },
   },
+  doorSlam: {
+    clips: ["sfx_ep1_studio_door_slam", "sfx_ep1_taxi_window_slam"],
+    bus: "threat",
+    copies: 2,
+    options: {
+      panning: "HRTF",
+      minDistance: 4.5,
+      maxDistance: 36,
+      rolloffFactor: 0.85,
+      volume: 1.15,
+    },
+  },
+  doorCreak: {
+    clips: ["sfx_ep1_studio_door_creak_1", "sfx_ep1_studio_door_creak_2"],
+    bus: "sfx",
+    copies: 2,
+    options: { minDistance: 2.4, maxDistance: 22, volume: 0.85 },
+  },
+  doorLatch: {
+    clips: ["sfx_ep1_studio_door_latch"],
+    bus: "sfx",
+    copies: 2,
+    options: { minDistance: 2.0, maxDistance: 16, volume: 0.88 },
+  },
+  preayClaw: {
+    clips: ["sfx_ep1_preay_claw_1", "sfx_ep1_preay_claw_2"],
+    bus: "threat",
+    copies: 2,
+    options: {
+      panning: "HRTF",
+      minDistance: 2.0,
+      maxDistance: 22,
+      rolloffFactor: 0.9,
+      volume: 1.08,
+    },
+  },
+  preayNeck: {
+    clips: ["sfx_ep1_preay_neck_1", "sfx_ep1_preay_neck_2"],
+    bus: "threat",
+    copies: 2,
+    options: {
+      panning: "HRTF",
+      minDistance: 2.2,
+      maxDistance: 22,
+      rolloffFactor: 0.9,
+      volume: 1.1,
+    },
+  },
+  fastSteps: {
+    clips: ["sfx_ep1_studio_steps_fast"],
+    bus: "threat",
+    copies: 2,
+    options: {
+      panning: "HRTF",
+      minDistance: 3.0,
+      maxDistance: 26,
+      rolloffFactor: 0.9,
+      volume: 0.96,
+    },
+  },
+  wetHeel: {
+    clips: ["sfx_ep1_studio_wet_heel_1", "sfx_ep1_studio_wet_heel_2", "sfx_ep1_studio_wet_heel_3"],
+    bus: "threat",
+    copies: 2,
+    options: {
+      panning: "HRTF",
+      minDistance: 2.4,
+      maxDistance: 24,
+      rolloffFactor: 0.9,
+      volume: 0.95,
+    },
+  },
+  panelTap: {
+    clips: ["sfx_ep1_studio_panel_tap"],
+    bus: "threat",
+    copies: 2,
+    options: {
+      panning: "HRTF",
+      minDistance: 2.0,
+      maxDistance: 18,
+      rolloffFactor: 0.9,
+      volume: 0.92,
+    },
+  },
+  glassBreak: {
+    clips: ["sfx_ep1_studio_glass"],
+    bus: "threat",
+    copies: 1,
+    options: { minDistance: 4.0, maxDistance: 32, volume: 1.05 },
+  },
 };
 
 /**
- * Episode 1 village's recorded one-shots (doors, the well, the clock, thunder, her bare
- * steps), each placed where it happens with its panner set before it plays. The stingers,
- * shock hits, neck cracks, weeping, whispers and Sora's scripted gasps went with the old
- * scares (Nov 29, 2026).
+ * Episode 1 village's spatial recordings and Studio-grade non-spatial horror scare layers
+ * (stingers, shock hits, shrieks, erhu dread, sub drops, intimate HRTF whispers and breaths),
+ * paired with ambient sound-vacuum ducking so every apparition, fast indoor float-by, and
+ * Krasue attack hits with realistic cinematic impact.
  */
 export class VillageAudio {
   private readonly pools = new Map<VillageSfxKind, SoundPool>();
   private readonly loops = new Map<string, StaticSound>();
+  private readonly scareLayers = new Map<ScareLayer, StaticSound>();
   private vacuumTimer = 0;
   private vacuumActive = false;
 
@@ -200,8 +378,22 @@ export class VillageAudio {
   async load(): Promise<void> {
     const audio = this.audio;
     if (!audio) return;
-    await Promise.all(
-      (Object.entries(POOLS) as [VillageSfxKind, PoolSpec][]).map(async ([kind, spec]) => {
+    const rate = audio.context.sampleRate;
+    const layers: [
+      ScareLayer,
+      string | null,
+      (rate: number, rand: () => number) => Float32Array,
+      number,
+    ][] = [
+      ["impact", "sfx_ep1_village_stinger_low", deadAirDrop, 1.45],
+      ["shock", "sfx_ep1_village_shock", erhuDread, 1.5],
+      ["shriek", "sfx_ep1_studio_call_terror", erhuDread, 1.65],
+      ["erhu", null, erhuDread, 1.25],
+      ["subDrop", null, deadAirDrop, 1.4],
+    ];
+
+    await Promise.all([
+      ...(Object.entries(POOLS) as [VillageSfxKind, PoolSpec][]).map(async ([kind, spec]) => {
         const buffers = (await Promise.all(spec.clips.map((c) => audio.load(ep1Urls(c))))).filter(
           (b): b is AudioBuffer => b !== null,
         );
@@ -226,7 +418,97 @@ export class VillageAudio {
           lastIndex: -1,
         });
       }),
-    );
+      ...layers.map(async ([name, clip, make, volume], i) => {
+        const buf =
+          (clip ? await audio.load(ep1Urls(clip)) : null) ??
+          audio.buffer(make(rate, seededRandom(2240 + i)), rate);
+        this.scareLayers.set(
+          name,
+          await audio.sound(`village_scare_${name}`, buf, "threat", volume),
+        );
+      }),
+    ]);
+  }
+
+  /** Plays a non-spatial full-impact horror layer on the threat bus (matches StudioScares). */
+  playLayer(name: ScareLayer, volumeScale = 1): void {
+    const sound = this.scareLayers.get(name);
+    if (!sound) return;
+    sound.volume = Math.max(0, Math.min(2.0, volumeScale));
+    sound.stop();
+    sound.play();
+  }
+
+  /**
+   * Fires a cohesive multi-layered Studio/Driving-style horror scare sting, combining
+   * ambient sound-vacuum ducking, non-spatial threat impact layers, and spatial HRTF cues.
+   */
+  playScare(
+    intensity: VillageScareIntensity,
+    at: Vector3,
+    eye?: Vector3,
+    forward?: Vector3,
+    side: -1 | 1 = 1,
+  ): void {
+    switch (intensity) {
+      case "apparition":
+        this.triggerVacuum(1.25, 0.08);
+        this.playLayer("impact", 1.35);
+        this.playLayer("erhu", 1.15);
+        this.play("ghostWhisper", at, 1.05, 0.96);
+        break;
+      case "flyby":
+        this.triggerVacuum(1.45, 0.06);
+        this.playLayer("impact", 1.55);
+        this.playLayer("shock", 1.48);
+        this.playLayer("subDrop", 1.4);
+        this.playLayer("erhu", 1.25);
+        if (eye && forward) {
+          this.playNearEar("preayBreath", eye, forward, side, 0.72, 1.12, 1.06);
+          this.playNearEar("ghostWhisper", eye, forward, (side * -1) as -1 | 1, 0.95, 1.0, 1.0);
+        } else {
+          this.play("preayBreath", at, 1.1, 1.04);
+        }
+        break;
+      case "jumpscare":
+        this.triggerVacuum(1.6, 0.05);
+        this.playLayer("shriek", 1.75);
+        this.playLayer("shock", 1.65);
+        this.playLayer("impact", 1.65);
+        this.playLayer("subDrop", 1.55);
+        this.play("ghostRattle", at, 1.15, 1.0);
+        break;
+      case "krasueAlert":
+        this.triggerVacuum(1.1, 0.12);
+        this.playLayer("impact", 1.15);
+        this.playLayer("erhu", 1.05);
+        this.play("krasueAlert", at, 1.05, 0.94);
+        break;
+      case "krasueAttack":
+        this.triggerVacuum(1.5, 0.06);
+        this.playLayer("shriek", 1.7);
+        this.playLayer("shock", 1.55);
+        this.playLayer("subDrop", 1.45);
+        this.play("krasueShriek", at, 1.15, 1.02);
+        break;
+      case "krasueCaught":
+        this.triggerVacuum(1.9, 0.04);
+        this.playLayer("shriek", 1.85);
+        this.playLayer("shock", 1.75);
+        this.playLayer("impact", 1.75);
+        this.playLayer("subDrop", 1.65);
+        this.play("krasueShriek", at, 1.25, 0.94);
+        this.play("preayNeck", at, 1.15, 0.92);
+        break;
+      case "chase":
+        this.triggerVacuum(1.3, 0.14);
+        this.playLayer("impact", 1.45);
+        this.playLayer("shock", 1.35);
+        this.playLayer("erhu", 1.3);
+        this.play("preayNeck", at, 1.05, 0.96);
+        this.play("ghostRattle", at, 1.08, 1.02);
+        break;
+    }
   }
 
   /** Creates and registers a spatialized looping sound from a mastered ep1 clip. */
@@ -266,7 +548,7 @@ export class VillageAudio {
     const voice = pool.voices[idx];
     voice.spatial.position = position.clone();
     voice.spatial.update();
-    voice.volume = Math.max(0, Math.min(1.25, pool.baseVolume * volumeScale));
+    voice.volume = Math.max(0, Math.min(1.35, pool.baseVolume * volumeScale));
     voice.playbackRate = Math.max(0.5, Math.min(1.6, rateScale * (0.97 + Math.random() * 0.06)));
     voice.play();
     return voice;
@@ -274,7 +556,7 @@ export class VillageAudio {
 
   /**
    * Plays an intimate HRTF cue directly behind Sora's left (`side = -1`) or right (`side = +1`) ear.
-   * Gives razor-sharp directional chills for whispers, cold breath, and blackout dart-past steps.
+   * Gives razor-sharp directional chills for whispers, cold breath, and fast float-by sweeps.
    */
   playNearEar(
     kind: VillageSfxKind,
@@ -316,7 +598,7 @@ export class VillageAudio {
     this.vacuumTimer = Math.max(this.vacuumTimer, durationSeconds);
     if (!this.vacuumActive) {
       this.vacuumActive = true;
-      this.audio?.duckAmbience(duckTo, 0.32);
+      this.audio?.duckAmbience(duckTo, 0.22);
     }
   }
 
@@ -342,5 +624,6 @@ export class VillageAudio {
     this.audio?.duckAmbience(1, 0.3);
     for (const pool of this.pools.values()) for (const v of pool.voices) v.stop();
     for (const loop of this.loops.values()) loop.stop();
+    for (const layer of this.scareLayers.values()) layer.stop();
   }
 }
