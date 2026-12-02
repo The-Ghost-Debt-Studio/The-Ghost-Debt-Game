@@ -4,7 +4,8 @@
   z-index: var(--ui-z-dialog, 40);
   display: grid;
   place-items: center;
-  padding: var(--ui-safe-edge, 16px);
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   background: radial-gradient(circle at 50% 45%, rgba(18, 14, 11, 0.72), rgba(7, 6, 5, 0.88));
   backdrop-filter: blur(4px);
   font-family: var(--ui-font-body);
@@ -251,15 +252,17 @@
 }
 
 .vp-step {
-  min-width: 38px;
-  min-height: 36px;
-  padding: 0 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
   background: rgba(255, 245, 224, 0.06);
   border: 1px solid rgba(224, 207, 169, 0.24);
   border-radius: 3px;
   color: #f0e4cc;
   font-size: 0.95rem;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .vp-step:hover,
@@ -301,6 +304,8 @@
   border-radius: 4px;
   color: var(--ui-text);
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition:
     border-color 0.15s ease,
     background 0.15s ease;
@@ -343,6 +348,19 @@
 }
 
 /* Interactive analog hall clock modal */
+.vp-clock-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vp-clock-face-col,
+.vp-clock-ctrl-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .vp-clock-stage {
   display: flex;
   justify-content: center;
@@ -436,9 +454,113 @@
   background: linear-gradient(90deg, #8e2018, #d94c38);
 }
 
+/* Hide keyboard-only arrow hints on pure touch devices. */
+@media (hover: none) and (pointer: coarse) {
+  .vp-kbd-hint {
+    display: none;
+  }
+}
+
+/* On touch devices and short viewports, place the brick-well tension bar at top-center
+   so it never overlaps subtitles or bottom-right thumb controls. */
+html[data-touch="true"] .vp-tension {
+  top: calc(max(10px, env(safe-area-inset-top)) + 54px);
+  bottom: auto;
+  width: min(360px, calc(100vw - 24px));
+}
+
+/* Landscape phones (e.g. 844×390, 667×375): tighten padding & switch clock to 2 columns
+   so padlock, ward, and clock modals fit cleanly without cramped scrolling. */
+@media (max-height: 540px) {
+  .vp-panel {
+    width: min(640px, 100%);
+    max-height: calc(100dvh - 16px);
+    padding: 14px 16px;
+    gap: 10px;
+  }
+  .vp-title {
+    font-size: 1.18rem;
+  }
+  .vp-copy,
+  .vp-inscription {
+    font-size: 0.84rem;
+    line-height: 1.42;
+  }
+  .vp-padlock-shackle {
+    width: 82px;
+    height: 24px;
+    border-width: 7px;
+    margin: 0 auto -12px;
+  }
+  .vp-padlock-body {
+    padding: 10px;
+  }
+  .vp-drum-current,
+  .vp-dial-value {
+    font-size: 1.55rem;
+  }
+  .vp-panel-clock .vp-clock-body {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: start;
+    gap: 14px;
+  }
+  .vp-clock-svg {
+    width: 122px;
+    height: 122px;
+  }
+  .vp-clock-clues {
+    padding: 8px 10px 8px 22px;
+    font-size: 0.78rem;
+  }
+  .vp-choice-card {
+    min-height: 68px;
+    padding: 8px 9px;
+  }
+  .vp-tension {
+    top: calc(max(10px, env(safe-area-inset-top)) + 48px);
+    bottom: auto;
+    padding: 8px 12px;
+  }
+}
+
+/* Tablets: slightly roomier modal width and generous dial touch targets. */
+@media (min-width: 720px) and (max-width: 1180px) and (min-height: 541px) {
+  .vp-panel {
+    width: min(580px, 92vw);
+    padding: 26px 28px;
+  }
+  .vp-step {
+    min-width: 48px;
+    min-height: 46px;
+    font-size: 1rem;
+  }
+}
+
 @media (max-width: 520px) {
+  .vp-panel {
+    padding: 16px;
+    gap: 10px;
+  }
   .vp-clue-strip,
   .vp-choice-grid {
     grid-template-columns: 1fr;
+  }
+  .vp-dials-clock {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .vp-colon {
+    display: none;
+  }
+  .vp-step-row {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .vp-actions {
+    flex-wrap: wrap;
+  }
+  .vp-actions button {
+    flex: 1 1 120px;
   }
 }

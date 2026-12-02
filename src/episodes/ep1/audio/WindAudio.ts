@@ -129,65 +129,83 @@ export class WindAudio {
 
   async makeSounds(): Promise<void> {
     const audio = this.game.audio;
-    if (!audio) return;
+    if (!audio || this.stopped) return;
     const rate = audio.context.sampleRate;
     const loadBed = async (name: string, clip: string, fallback: () => Float32Array[]) => {
       const rec = await audio.load(ep2AudioUrls(clip));
+      if (this.stopped) return null;
       const sound = await audio.sound(name, rec ?? audio.buffer(fallback(), rate), "ambience", 0);
+      if (this.stopped) return null;
       sound.loop = true;
       sound.play();
       return sound;
     };
-    this.roar = await loadBed("wind_roar", "amb_ep2_wind_canopy", () => [
-      windRoar(rate, seededRandom(7401)),
-      windRoar(rate, seededRandom(7402)),
-    ]);
-    this.hiss = await loadBed("wind_leaves", "amb_ep2_wind_leaves", () => [
-      leafHiss(rate, seededRandom(7403)),
-      leafHiss(rate, seededRandom(7404)),
-    ]);
-    for (let k = 0; k < 2; k++) {
-      const recGust = await audio.load(ep2AudioUrls(`sfx_ep2_gust_${k + 1}`));
-      this.gusts.push({
-        sound: await audio.spatialSound(
-          `wind_gust_${k}`,
-          recGust ?? audio.buffer(gustSwell(rate, seededRandom(7405 + k)), rate),
-          "ambience",
-          Vector3.Zero(),
-          { minDistance: 14, maxDistance: 120 },
-        ),
-        gust: null,
-      });
-    }
-    if (this.options.vehicle)
-      this.buffet = await audio.sound(
-        "wind_buffet",
-        audio.buffer(carBuffet(rate, seededRandom(7409)), rate),
-        "sfx",
-        0,
-      );
     const kinds: [TreeSound, string[], (rate: number, random: () => number) => Float32Array][] = [
       ["rustle", ["sfx_ep2_gust_3", "sfx_ep2_gust_4"], crownRustle],
       ["bamboo", ["sfx_ep2_creak_bamboo_1", "sfx_ep2_creak_bamboo_2"], bambooKnock],
       ["fronds", ["sfx_ep2_gust_5", "sfx_ep2_gust_2"], frondClatter],
       ["groan", ["sfx_ep2_creak_tree_1", "sfx_ep2_creak_tree_2"], trunkGroan],
     ];
-    if (this.options.sites?.length)
-      for (const [kind, clips, make] of kinds)
-        for (let k = 0; k < 2; k++) {
-          const recTree = await audio.load(ep2AudioUrls(clips[k % clips.length]));
-          this.voices.push({
-            kind,
-            busyUntil: 0,
-            sound: await audio.spatialSound(
-              `wind_${kind}_${k}`,
-              recTree ?? audio.buffer(make(rate, seededRandom(7420 + this.voices.length)), rate),
-              "ambience",
-              Vector3.Zero(),
-              { minDistance: 5, maxDistance: 40 },
+    const [roar, hiss, gustSounds, buffet, treeVoices] = await Promise.all([
+      loadBed("wind_roar", "amb_ep2_wind_canopy", () => [
+        windRoar(rate, seededRandom(7401)),
+        windRoar(rate, seededRandom(7402)),
+      ]),
+      loadBed("wind_leaves", "amb_ep2_wind_leaves", () => [
+        leafHiss(rate, seededRandom(7403)),
+        leafHiss(rate, seededRandom(7404)),
+      ]),
+      Promise.all(
+        [0, 1].map(async (k) => {
+          const recGust = await audio.load(ep2AudioUrls(`sfx_ep2_gust_${k + 1}`));
+          if (this.stopped) return null;
+          const sound = await audio.spatialSound(
+            `wind_gust_${k}`,
+            recGust ?? audio.buffer(gustSwell(rate, seededRandom(7405 + k)), rate),
+            "ambience",
+            Vector3.Zero(),
+            { minDistance: 14, maxDistance: 120 },
+          );
+          return { sound, gust: null as Gust | null };
+        }),
+      ),
+      this.options.vehicle
+        ? audio.sound(
+            "wind_buffet",
+            audio.buffer(carBuffet(rate, seededRandom(7409)), rate),
+            "sfx",
+            0,
+          )
+        : Promise.resolve(null),
+      this.options.sites?.length
+        ? Promise.all(
+            kinds.flatMap(([kind, clips, make], ki) =>
+              [0, 1].map(async (k) => {
+                const recTree = await audio.load(ep2AudioUrls(clips[k % clips.length]));
+                if (this.stopped) return null;
+                const sound = await audio.spatialSound(
+                  `wind_${kind}_${k}`,
+                  recTree ?? audio.buffer(make(rate, seededRandom(7420 + ki * 2 + k)), rate),
+                  "ambience",
+                  Vector3.Zero(),
+                  { minDistance: 5, maxDistance: 40 },
+                );
+                return { kind, busyUntil: 0, sound };
+              }),
             ),
-          });
-        }
+          )
+        : Promise.resolve([]),
+    ]);
+    if (this.stopped) {
+      roar?.stop();
+      hiss?.stop();
+      return;
+    }
+    this.roar = roar;
+    this.hiss = hiss;
+    for (const g of gustSounds) if (g) this.gusts.push(g);
+    this.buffet = buffet;
+    for (const v of treeVoices) if (v) this.voices.push(v);
     // The swell's height lands as the front's height reaches the listener.
     this.wind.onGust = (gust, arrivesIn) =>
       this.pending.push({ gust, at: this.wind.time + arrivesIn - GUST_RISE * GUST_SECONDS });

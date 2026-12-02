@@ -6,11 +6,15 @@ import type { KeyboardMouseInput } from "@/player/InputSource";
 export interface TouchState {
   /** Sora can be steered (no cutscene); otherwise only the menus show. */
   playing: boolean;
-  /** Seated / ride look-only mode: full-screen drag-to-look, no movement stick, only Pause button. */
+  /** Seated / ride look-only mode: full-screen drag-to-look, no movement stick, Pause & Watch only. */
   lookOnly?: boolean;
   /** The sketchbook is up: its page buttons replace the action buttons. */
   bookRaised: boolean;
   episode: number;
+  /** True when an interactable is in reach (highlights the Use button). */
+  hasTarget?: boolean;
+  /** True when Episode 1 player carries oil and can refill with a single tap. */
+  canRefill?: boolean;
 }
 
 /** The stick knob travels this far (CSS px); pushing a thumb past the rim hurries. */
@@ -32,10 +36,16 @@ interface Button {
 }
 
 const TOP: Button[] = [
-  { label: t("control.pause"), key: "Escape", hint: "Esc" },
+  { label: t("control.pause"), key: "Escape", hint: "Esc", className: "touch-keep-look" },
   { label: t("touch.button.notebook"), key: "KeyQ", hint: "Q" },
   { label: t("control.satchel"), key: "Tab", hint: "Tab" },
-  { label: t("touch.button.watch"), key: "KeyT", hint: "T", episodes: [1] },
+  {
+    label: t("touch.button.watch"),
+    key: "KeyT",
+    hint: "T",
+    episodes: [1],
+    className: "touch-keep-look",
+  },
 ];
 
 const ACTIONS: Button[] = [
@@ -46,6 +56,13 @@ const ACTIONS: Button[] = [
 ];
 
 const EXTRAS: Button[] = [
+  {
+    label: t("touch.button.refill"),
+    mouse: 0,
+    hint: "L-click",
+    episodes: [1],
+    className: "touch-refill-ep1",
+  },
   { label: t("touch.button.breath"), key: "Space", hint: "Space", episodes: [2] },
   { label: t("touch.button.shutter"), key: "KeyX", hint: "X", episodes: [2, 3] },
   { label: t("touch.button.throw"), key: "KeyG", hint: "G", episodes: [2] },
@@ -94,6 +111,8 @@ export class TouchControls {
   private readonly keypad = document.createElement("div");
   private readonly keypadToggle = document.createElement("button");
   private readonly crouchButtons: HTMLButtonElement[] = [];
+  private primaryButton: HTMLButtonElement | null = null;
+  private ep1RefillButton: HTMLButtonElement | null = null;
   private readonly abort = new AbortController();
   private stickId: number | null = null;
   private stickX = 0;
@@ -140,32 +159,47 @@ export class TouchControls {
     this.keypadToggle.tabIndex = -1;
     this.listen(this.keypadToggle, { label: t("touch.control.keys"), action: "keys" });
 
+    document.documentElement.dataset.touch = "true";
+    document.documentElement.dataset.touchKeys = "visible";
+    document.documentElement.dataset.touchLookOnly = "false";
     document.body.append(root, this.keypad, this.keypadToggle);
+    this.primaryButton = root.querySelector<HTMLButtonElement>(".touch-primary");
+    this.ep1RefillButton = root.querySelector<HTMLButtonElement>(".touch-refill-ep1");
     this.watchSurface();
   }
 
   /** Shows the buttons that fit the moment; cheap enough to call every frame. */
   update(state: TouchState): void {
     const layout = resolveTouchLayout(state);
-    const key = `${layout.playing}|${layout.lookOnly}|${layout.bookRaised}|${state.episode}`;
+    const hasTarget = Boolean(state.hasTarget);
+    const canRefill = Boolean(state.canRefill);
+    const key = `${layout.playing}|${layout.lookOnly}|${layout.bookRaised}|${state.episode}|${hasTarget}|${canRefill}`;
     if (key === this.shown) return;
     this.shown = key;
     this.allowStick = layout.allowStick;
     this.root.dataset.playing = String(layout.playing);
     this.root.dataset.lookOnly = String(layout.lookOnly);
     this.root.dataset.book = String(layout.bookRaised);
+    document.documentElement.dataset.touchKeys = layout.hideKeypadToggle ? "hidden" : "visible";
+    document.documentElement.dataset.touchLookOnly = String(layout.lookOnly);
+    this.primaryButton?.classList.toggle("has-target", hasTarget);
     this.keypadToggle.hidden = layout.hideKeypadToggle;
     if (layout.hideKeypadToggle && !this.keypad.hidden) {
       this.keypad.hidden = true;
       this.keypadToggle.setAttribute("aria-expanded", "false");
     }
-    for (const node of this.root.querySelectorAll<HTMLElement>("[data-episodes]"))
-      node.hidden = !node.dataset.episodes!.split(",").includes(String(state.episode));
+    for (const node of this.root.querySelectorAll<HTMLElement>("[data-episodes]")) {
+      const matchesEpisode = node.dataset.episodes!.split(",").includes(String(state.episode));
+      node.hidden = !matchesEpisode || (node === this.ep1RefillButton && !canRefill);
+    }
     if (!this.allowStick) this.releaseStick();
   }
 
   dispose(): void {
     this.abort.abort();
+    delete document.documentElement.dataset.touch;
+    delete document.documentElement.dataset.touchKeys;
+    delete document.documentElement.dataset.touchLookOnly;
     this.root.remove();
     this.keypad.remove();
     this.keypadToggle.remove();

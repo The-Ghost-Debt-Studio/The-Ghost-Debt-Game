@@ -1,5 +1,6 @@
 import type { Scene } from "@babylonjs/core/scene";
 import type { Camera } from "@babylonjs/core/Cameras/camera";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
@@ -120,14 +121,22 @@ export class VillageLights {
 
   /** The previews' practical lights, merged to the preset's budget, in one clustered container. */
   readonly clustered: PointLight[] = [];
+  readonly maxSimultaneousLights: number;
+  private readonly flameMeta: {
+    base: number;
+    funeral: boolean;
+    isFire: boolean;
+    isBulb: boolean;
+  }[] = [];
   private readonly practicals: ClusteredLightContainer | null;
   /** The volumetric fog's light list, refilled each frame with the lamp and the flames that matter most to Sora. */
   fogLights: PointLight[] | null = null;
   private readonly camera: Camera;
 
   /** `budget`: how many clustered lights the quality preset allows (QualityPreset.clusteredLights). */
-  constructor(scene: Scene, area: Area, camera: Camera, budget = 32) {
+  constructor(scene: Scene, area: Area, camera: Camera, budget = 32, maxSimultaneousLights = 8) {
     this.camera = camera;
+    this.maxSimultaneousLights = maxSimultaneousLights;
     // Rain-heavy sky with the moon somewhere behind the clouds: near black, the
     // storm dome and fog just light enough that roofs, palms and the flag read as
     // silhouettes (Art Bible 1, 3).
@@ -174,7 +183,16 @@ export class VillageLights {
     }
     this.clustered.push(...mergeLights(practicals, Math.max(4, budget)));
     this.flames.push(...this.clustered);
-    for (let i = 0; i < this.flames.length; i++) this.phases.push(Math.random() * 10);
+    for (let i = 0; i < this.flames.length; i++) {
+      const light = this.flames[i];
+      this.phases.push(Math.random() * 10);
+      this.flameMeta.push({
+        base: (light.metadata as { base: number }).base,
+        funeral: FUNERAL_LIGHT.test(light.name),
+        isFire: light.name === "fu_fire",
+        isBulb: light.name === "fu_bulb",
+      });
+    }
     this.practicals = this.clustered.length
       ? new ClusteredLightContainer("village_practicals", this.clustered, scene)
       : null;
@@ -182,6 +200,7 @@ export class VillageLights {
       this.practicals.maxRange = 12;
       // After the lamp, the lightning, the moon and the sky: always given a slot.
       this.practicals.renderPriority = 2;
+      this.practicals.shadowEnabled = false;
     }
 
     // Sora's hurricane lamp; the vigil places it just below her eyes. It casts no
@@ -210,9 +229,14 @@ export class VillageLights {
     scene.requireLightSorting = true;
     for (const material of scene.materials)
       if (material instanceof PBRMaterial) {
-        material.maxSimultaneousLights = 8;
+        material.maxSimultaneousLights = this.maxSimultaneousLights;
         applyRainWetness(material);
       }
+  }
+
+  /** Keeps camera-space viewmodel meshes (hands, held lamp) out of world clustered practicals. */
+  excludeFromPracticals(meshes: readonly AbstractMesh[]): void {
+    this.practicals?.excludedMeshes.push(...meshes);
   }
 
   /**
@@ -276,20 +300,19 @@ export class VillageLights {
     // funeral's (under the house now: fu_) dim as the corner incense burns down and go
     // out in A2-01's gust, but for the fire pot, which sinks to its embers. The bulb
     // holds steady but for a stutter in the wire.
-    this.flames.forEach((light, i) => {
+    for (let i = 0; i < this.flames.length; i++) {
+      const light = this.flames[i];
+      const meta = this.flameMeta[i];
       const p = this.phases[i];
-      const base = (light.metadata as { base: number }).base;
-      const funeral = FUNERAL_LIGHT.test(light.name);
-      const hanging = !funeral
+      const hanging = !meta.funeral
         ? 1
-        : light.name === "fu_fire"
+        : meta.isFire
           ? 0.3 + 0.7 * this.hangingLevel
           : this.hangingLevel;
-      let flicker =
-        light.name === "fu_bulb"
-          ? 0.97 + 0.03 * Math.sin(t * 50 + p) * (Math.sin(t * 0.7 + p) > 0.97 ? 8 : 0)
-          : 0.88 + 0.07 * Math.sin(t * 8.3 + p) + 0.05 * Math.sin(t * 15.1 + p * 2);
-      if (draught && light.name !== "fu_bulb" && light.name !== "fu_fire") {
+      let flicker = meta.isBulb
+        ? 0.97 + 0.03 * Math.sin(t * 50 + p) * (Math.sin(t * 0.7 + p) > 0.97 ? 8 : 0)
+        : 0.88 + 0.07 * Math.sin(t * 8.3 + p) + 0.05 * Math.sin(t * 15.1 + p * 2);
+      if (draught && !meta.isBulb && !meta.isFire) {
         const at = light.position;
         const target = draught.at(at.x, at.y, at.z);
         const g0 = this.gusts[i] ?? 0;
@@ -305,12 +328,12 @@ export class VillageLights {
             : 0.06;
       }
       light.intensity =
-        base *
+        meta.base *
         (this.practicalLevels.get(light.name) ?? 1) *
-        (funeral ? this.tentLevel : 1) *
+        (meta.funeral ? this.tentLevel : 1) *
         hanging *
         Math.max(0, flicker);
-    });
+    }
     this.chooseFogLights();
     // Strong enough for a warm pool round Sora that the dark eats a few metres out.
     // With her near, the flame gutters a little in the still air, as in a draught; its
@@ -378,9 +401,10 @@ export class VillageLights {
     // Calibrated when the lamp was 6: the eye's response to it stays the same. The
     // flame, not the shaded light: shading the lamp must not open the eyes wider.
     let light = this.lampFlame * (6 / 14);
-    for (const l of this.flames) {
-      const d = Math.max(0.5, Vector3.Distance(eye, l.position));
-      light += l.intensity / (d * d) / 14;
+    for (let i = 0; i < this.flames.length; i++) {
+      const l = this.flames[i];
+      const d2 = Math.max(0.25, Vector3.DistanceSquared(eye, l.position));
+      light += l.intensity / d2 / 14;
     }
     return light + this.storm.level * 0.3;
   }

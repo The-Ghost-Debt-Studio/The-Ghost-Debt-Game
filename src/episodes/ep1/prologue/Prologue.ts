@@ -1,5 +1,6 @@
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
-import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import type { Scene } from "@babylonjs/core/scene";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
@@ -42,8 +43,66 @@ import { EpisodeClockUi } from "../clock/EpisodeClock";
 const ILLUSTRATION = "interact_illustration";
 const DRAWER = "interact_drawer";
 const DOOR = "interact_door";
-/** The stair gate swung right open over the stairs (rad). */
-const GATE_OPEN = 1.15;
+/** The stair gate swung wide open over the stairs on its east post hinges (rad, ~77°). */
+export const GATE_OPEN = 1.35;
+
+export interface StairGateHinge {
+  pivot: TransformNode;
+  /** Sign for `Quaternion.RotationAxis(Vector3.Up(), swingSign * angle)` so the latch swings north (-Z) over the stairs. */
+  swingSign: 1 | -1;
+}
+
+/**
+ * Wraps the studio's stair gate (`interact_door`) in a world-space hinge pivot at its
+ * post-mounted hinge edge. The GLB's `interact_door` empty sits at the centre of the gate
+ * leaf (for interaction aiming), so rotating it directly spins the gate from the middle;
+ * parenting it under a hinge node at the east hinge pins makes it swing naturally into the
+ * stairwell without clipping `stair_gate_post` or sweeping backward into the hall.
+ */
+export function attachStairGateHinge(scene: Scene, gate: TransformNode): StairGateHinge {
+  gate.computeWorldMatrix(true);
+  const visible = meshesOf(gate).filter(
+    (m) => m.getTotalVertices() > 0 && m.name !== "studio_stair_gate_pickup",
+  );
+  const leafMin = new Vector3(Infinity, Infinity, Infinity);
+  const leafMax = new Vector3(-Infinity, -Infinity, -Infinity);
+  const pins: AbstractMesh[] = [];
+  for (const mesh of visible) {
+    mesh.computeWorldMatrix(true);
+    const box = mesh.getBoundingInfo().boundingBox;
+    if (/hinge_pin/i.test(mesh.name)) {
+      pins.push(mesh);
+      continue;
+    }
+    if (/hinge|latch/i.test(mesh.name)) continue;
+    leafMin.minimizeInPlace(box.minimumWorld);
+    leafMax.maximizeInPlace(box.maximumWorld);
+  }
+  const gatePos = gate.getAbsolutePosition().clone();
+  const hasLeaf = Number.isFinite(leafMin.x);
+  const leafCenterX = hasLeaf ? (leafMin.x + leafMax.x) / 2 : gatePos.x;
+
+  let hingeX = hasLeaf ? leafMin.x : gatePos.x;
+  if (pins.length > 0) {
+    let sumX = 0;
+    for (const pin of pins) sumX += pin.getBoundingInfo().boundingBox.centerWorld.x;
+    hingeX = sumX / pins.length;
+  }
+  // Place the hinge Z near the stairwell (-Z) edge of the gate stile so swinging inward
+  // over the stairs keeps the stile completely clear of `stair_gate_post`.
+  const hingeZ = hasLeaf ? leafMin.z + 0.004 : gatePos.z;
+  const hingeOnMinX = hingeX <= leafCenterX;
+  const swingSign: 1 | -1 = hingeOnMinX ? 1 : -1;
+
+  const pivot = new TransformNode(`${gate.name}_hinge`, scene);
+  pivot.position.set(hingeX, gatePos.y, hingeZ);
+  pivot.rotationQuaternion = Quaternion.Identity();
+  pivot.computeWorldMatrix(true);
+  // Preserve world pose and negative-scale sign inherited from glTF's `__root__`.
+  gate.setParent(pivot, true);
+  gate.computeWorldMatrix(true);
+  return { pivot, swingSign };
+}
 const PHONE = "interact_telephone";
 const BATH_FAUCET = "interact_bath_faucet";
 const DOOR_IDS = new Set<string>(Object.keys(STUDIO_DOORS));
@@ -99,6 +158,7 @@ export class Prologue {
   private playTime = 0;
   /** The stair gate's swing (rad, 0 shut and latched). */
   private gateAngle = 0;
+  private gateHinge: StairGateHinge | null = null;
   private wasFlashing = false;
   private readonly taking = new Set<string>();
   private readonly objectives = new Objectives();
@@ -198,12 +258,13 @@ export class Prologue {
       pickup.setParent(lamp);
     }
 
-    // The waist-high stair gate (0.92 m) sits below eye level: add an invisible doorway-height
-    // pickup volume so approaching the stairs looking naturally ahead always focuses `interact_door`.
+    // The waist-high stair gate (0.92 m) sits below eye level: rig its east-post hinge pivot
+    // before adding an invisible doorway-height pickup volume so aiming ahead focuses `interact_door`.
     const stairGate = this.node(DOOR);
     let stairGateVisible: AbstractMesh[] | undefined;
     if (stairGate) {
       stairGateVisible = meshesOf(stairGate);
+      this.gateHinge = attachStairGateHinge(game.scene, stairGate);
       const gatePickup = CreateBox(
         "studio_stair_gate_pickup",
         { width: 1.04, height: 1.85, depth: 0.28 },
@@ -390,7 +451,10 @@ export class Prologue {
       game.flags,
       () => !game.paused && !game.cutscene && !game.satchel.isOpen && !game.sketchbook?.isOpen,
     );
-    game.scene.onDisposeObservable.addOnce(() => this.clock?.dispose());
+    game.scene.onDisposeObservable.addOnce(() => {
+      this.clock?.dispose();
+      this.objectives.dispose();
+    });
     game.scene.onBeforeRenderObservable.add(() => this.update(game.deltaSeconds));
     if (import.meta.env.DEV) (window as unknown as { prologue: Prologue }).prologue = this;
     await this.run();
@@ -546,10 +610,13 @@ export class Prologue {
     });
   }
 
-  /** The stair gate turns on its hinges to `angle` rad (0 shut) over `seconds`. */
+  /** The stair gate turns on its east post hinges to `angle` rad (0 shut) over `seconds`. */
   private swingGate(angle: number, seconds: number, ease: "out" | "in" | "even"): Promise<void> {
+    const hinge = this.gateHinge;
     const gate = this.node?.(DOOR);
-    if (!gate) return Promise.resolve();
+    const target = hinge?.pivot ?? gate;
+    if (!target) return Promise.resolve();
+    const sign = hinge?.swingSign ?? 1;
     const from = this.gateAngle;
     let t = 0;
     return new Promise((done) => {
@@ -558,7 +625,7 @@ export class Prologue {
         const k =
           ease === "out" ? 1 - (1 - t) ** 3 : ease === "in" ? t * t * t : t * t * (3 - 2 * t);
         this.gateAngle = from + (angle - from) * k;
-        gate.rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), -this.gateAngle);
+        target.rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), sign * this.gateAngle);
         if (t < 1) return;
         obs.remove();
         done();
@@ -575,11 +642,16 @@ export class Prologue {
     const gatePos = gate?.getAbsolutePosition();
     if (gatePos && this.scares?.playDoorOpen) this.scares.playDoorOpen(gatePos);
     else this.play("drawer");
-    // Visually swing the wooden stair gate open as Sora heads downstairs into the night.
-    void this.swingGate(GATE_OPEN, 0.65, "out");
+    // Disable the gate's static doorway collider and swing it cleanly open on its east hinge
+    // so the player sees the stairwell open up before fading out into the night drive.
+    const doorCol = game.scene?.getTransformNodeByName?.("col_door_body");
+    doorCol?.physicsBody?.shape?.dispose();
+    doorCol?.physicsBody?.dispose();
+    doorCol?.dispose();
+    await this.swingGate(GATE_OPEN, 0.72, "out");
     this.score.pressure(0);
     this.speaking?.stop();
-    await game.fade.to(1, 1.5);
+    await game.fade.to(1, 1.25);
     for (const sound of this.loops) sound.stop();
     this.scares?.stopLoops?.();
     this.score.stop();

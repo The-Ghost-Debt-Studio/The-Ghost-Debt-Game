@@ -299,8 +299,6 @@ export class DrownedVillage {
       void g.input.lockPointer();
       void g.audio?.unlock();
     });
-    await this.sounds.load();
-    await this.doors.load(g.audio);
     if (!g.flags.get("ep3.started", false)) {
       document.exitPointerLock();
       await g.fade.show({
@@ -314,7 +312,8 @@ export class DrownedVillage {
     }
     this.running = true;
     g.cutscene = false;
-    await g.fade.to(0, 2);
+    void Promise.allSettled([this.sounds.load(), this.doors.load(g.audio)]);
+    void g.fade.to(0, 1.1);
     if (this.progress.stage === "complete") void this.ending();
     else if (this.progress.stage === "dawn") void this.rescue();
     else

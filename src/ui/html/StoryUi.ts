@@ -42,9 +42,16 @@ const after = (seconds: number) =>
 /** Hints that name the mouse or W A S D, as they read with the touch controls. */
 const TOUCH_HINTS: Partial<Record<StringKey, StringKey>> = {
   "hint.look": "touch.hint.look",
+  "hint.taxiLook": "touch.hint.taxiLook",
   "hint.move": "touch.hint.move",
+  "hint.use": "touch.hint.use",
+  "hint.lamp": "touch.hint.lamp",
+  "hint.lightLamp": "touch.hint.lamp",
   "hint.refill": "touch.hint.refill",
   "hint.raise": "touch.hint.raise",
+  "hint.underHouse": "touch.hint.underHouse",
+  "hint.wardrobeLamp": "touch.hint.wardrobeLamp",
+  "hint.walkerHide": "touch.hint.walkerHide",
 };
 
 export class Hints {
@@ -58,7 +65,8 @@ export class Hints {
   show(key: StringKey, seconds = 7): void {
     if (this.performedKeys.has(key)) return;
     this.current = key;
-    setControlText(this.node, t((this.touch && TOUCH_HINTS[key]) || key));
+    const mapped = this.touch ? TOUCH_HINTS[key] : undefined;
+    setControlText(this.node, t(mapped ?? key), this.touch && !mapped);
     this.node.classList.add("shown");
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.hide(), seconds * 1000);
@@ -98,6 +106,13 @@ export interface Objective {
   done?: boolean;
   /** An item under the line above it. */
   sub?: boolean;
+  /** Quiet warning emphasis (e.g. dying incense or low kerosene). */
+  urgent?: boolean;
+}
+
+export interface ObjectivesOptions {
+  /** Optional 0..1 journey/phase hairline tape bar rendered beneath the checklist. */
+  progress?: number;
 }
 
 /**
@@ -108,8 +123,13 @@ export interface Objective {
 export class Objectives {
   private readonly node = element("div", "story-objectives");
   private readonly toggle = document.createElement("button");
+  private readonly panel = document.createElement("div");
   private readonly list = document.createElement("ul");
-  private expanded = false;
+  private readonly progressTrack = document.createElement("div");
+  private readonly progressFill = document.createElement("div");
+  private expanded =
+    typeof window !== "undefined" && window.innerWidth > 820 && window.innerHeight > 520;
+  private lastSignature = "";
 
   constructor() {
     this.node.setAttribute("role", "status");
@@ -117,7 +137,8 @@ export class Objectives {
     this.toggle.type = "button";
     this.toggle.className = "story-objectives-toggle";
     this.toggle.tabIndex = -1;
-    this.toggle.setAttribute("aria-expanded", "false");
+    this.node.classList.toggle("expanded", this.expanded);
+    this.toggle.setAttribute("aria-expanded", String(this.expanded));
     this.toggle.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
     this.toggle.addEventListener("pointerdown", (e) => e.stopPropagation());
     this.toggle.addEventListener("click", (e) => {
@@ -126,31 +147,64 @@ export class Objectives {
       this.node.classList.toggle("expanded", this.expanded);
       this.toggle.setAttribute("aria-expanded", String(this.expanded));
     });
-    this.list.className = "story-objectives-list";
-    this.node.append(this.toggle, this.list);
+    this.panel.className = "story-objectives-list";
+    this.progressTrack.className = "story-objectives-progress";
+    this.progressTrack.setAttribute("aria-hidden", "true");
+    this.progressTrack.hidden = true;
+    this.progressFill.className = "story-objectives-progress-fill";
+    this.progressTrack.appendChild(this.progressFill);
+    this.panel.append(this.list, this.progressTrack);
+    this.node.append(this.toggle, this.panel);
   }
 
-  show(lines: readonly Objective[]): void {
-    const items: HTMLLIElement[] = [];
-    let remaining = 0;
-    for (const line of lines) {
-      const item = document.createElement("li");
-      item.textContent = line.text;
-      item.classList.toggle("done", !!line.done);
-      item.classList.toggle("sub", !!line.sub);
-      if (!line.done && (line.sub || lines.length === 1)) remaining++;
-      items.push(item);
+  show(lines: readonly Objective[], options?: ObjectivesOptions): void {
+    const signature = lines
+      .map((l) => `${l.text}|${l.done ? 1 : 0}|${l.sub ? 1 : 0}|${l.urgent ? 1 : 0}`)
+      .join("\n");
+    if (signature !== this.lastSignature) {
+      this.lastSignature = signature;
+      const items: HTMLLIElement[] = [];
+      let remaining = 0;
+      for (const line of lines) {
+        const item = document.createElement("li");
+        item.textContent = line.text;
+        item.classList.toggle("done", !!line.done);
+        item.classList.toggle("sub", !!line.sub);
+        item.classList.toggle("urgent", !!line.urgent);
+        if (!line.done && (line.sub || lines.length === 1)) remaining++;
+        items.push(item);
+      }
+      this.list.replaceChildren(...items);
+      const label = t("objective.toggle");
+      this.toggle.textContent = remaining > 0 ? `${label} · ${remaining}` : label;
+      this.toggle.classList.toggle(
+        "has-urgent",
+        lines.some((l) => l.urgent && !l.done),
+      );
     }
-    this.list.replaceChildren(...items);
-    const label = t("objective.toggle");
-    this.toggle.textContent = remaining > 0 ? `${label} · ${remaining}` : label;
+    if (typeof options?.progress === "number" && Number.isFinite(options.progress)) {
+      const pct = Math.max(0, Math.min(1, options.progress)) * 100;
+      this.progressTrack.hidden = false;
+      this.progressFill.style.width = `${pct.toFixed(1)}%`;
+    } else {
+      this.progressTrack.hidden = true;
+    }
     this.node.classList.add("shown");
   }
 
   hide(): void {
-    this.expanded = false;
-    this.node.classList.remove("shown", "expanded");
-    this.toggle.setAttribute("aria-expanded", "false");
+    const compact =
+      typeof window !== "undefined" && (window.innerWidth <= 820 || window.innerHeight <= 520);
+    if (compact) {
+      this.expanded = false;
+      this.node.classList.remove("expanded");
+      this.toggle.setAttribute("aria-expanded", "false");
+    }
+    this.node.classList.remove("shown");
+  }
+
+  dispose(): void {
+    this.node.remove();
   }
 }
 

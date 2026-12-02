@@ -212,9 +212,12 @@ export class RainStreaks {
   readonly system: ParticleSystem;
   /** Drops that reach under one of these end there (`shelter`). */
   private shelters: readonly Shelter[] = [];
-  private readonly sheltering: Observer<Scene> | null = null;
+  private readonly activeShelters: Shelter[] = [];
+  private readonly scene: Scene;
+  private sheltering: Observer<Scene> | null = null;
 
   constructor(scene: Scene, capacity: number, perSecond: number) {
+    this.scene = scene;
     const streak = new DynamicTexture("T_rain_streak", { width: 8, height: 64 }, scene, false);
     const ctx = streak.getContext();
     const gradient = ctx.createLinearGradient(0, 0, 0, 64);
@@ -247,23 +250,53 @@ export class RainStreaks {
     ps.preWarmCycles = 60;
     ps.start();
     this.system = ps;
-    this.sheltering = scene.onBeforeRenderObservable.add(() => this.endUnderRoofs());
   }
 
   /** The roofs the rain stops at (it would fall through them into the rooms below). */
   shelter(shelters: readonly Shelter[]): void {
     this.shelters = shelters;
+    if (shelters.length && !this.sheltering) {
+      this.sheltering = this.scene.onBeforeRenderObservable.add(() => this.endUnderRoofs());
+    } else if (!shelters.length && this.sheltering) {
+      this.sheltering.remove();
+      this.sheltering = null;
+    }
   }
 
   private endUnderRoofs(): void {
-    if (!this.shelters.length) return;
-    for (const p of this.system.particles) {
+    const shelters = this.shelters;
+    if (!shelters.length) return;
+    // Broad-phase reject roofs outside the rain emitter box (+ wind slant margin)
+    // so open road/paddy frames skip the per-particle loop entirely.
+    const active = this.activeShelters;
+    active.length = 0;
+    const emitter = this.system.emitter;
+    if (emitter instanceof Vector3) {
+      const margin = 3.5;
+      const minX = emitter.x + this.system.minEmitBox.x - margin;
+      const maxX = emitter.x + this.system.maxEmitBox.x + margin;
+      const minZ = emitter.z + this.system.minEmitBox.z - margin;
+      const maxZ = emitter.z + this.system.maxEmitBox.z + margin;
+      for (let i = 0; i < shelters.length; i++) {
+        const s = shelters[i];
+        if (s.maxX >= minX && s.minX <= maxX && s.maxZ >= minZ && s.minZ <= maxZ) active.push(s);
+      }
+      if (!active.length) return;
+    } else {
+      for (let i = 0; i < shelters.length; i++) active.push(shelters[i]);
+    }
+    const particles = this.system.particles;
+    const nShelters = active.length;
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
       const at = p.position;
-      for (const s of this.shelters)
+      for (let j = 0; j < nShelters; j++) {
+        const s = active[j];
         if (at.y < s.top && at.x > s.minX && at.x < s.maxX && at.z > s.minZ && at.z < s.maxZ) {
           p.age = p.lifeTime;
           break;
         }
+      }
     }
   }
 
