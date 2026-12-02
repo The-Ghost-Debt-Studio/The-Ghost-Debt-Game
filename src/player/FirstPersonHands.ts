@@ -118,6 +118,7 @@ export class FirstPersonHands {
     fill.diffuse.set(1, 0.84, 0.68);
     fill.intensity = 0.34;
     fill.renderPriority = 20;
+    fill.shadowEnabled = false;
     fill.includedOnlyMeshes = this.meshes;
     fill.range = 1.6;
     // Dynamic lamp-wick firelight / matchlight / phone-call rim light for tactile close-up realism.
@@ -127,6 +128,7 @@ export class FirstPersonHands {
     accent.diffuse.set(1, 0.66, 0.32);
     accent.intensity = 0;
     accent.renderPriority = 21;
+    accent.shadowEnabled = false;
     accent.includedOnlyMeshes = this.meshes;
     accent.range = 1.5;
     this.left.setEnabled(false);

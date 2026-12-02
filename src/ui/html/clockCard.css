@@ -119,3 +119,21 @@
     font-size: 0.62rem;
   }
 }
+
+/* On touch devices (phones & tablets), anchor the Watch glance card right beneath the
+   top-right Watch button so bottom-right action controls never cover it. */
+html[data-touch="true"] .ep1-watch-glance {
+  top: calc(max(10px, env(safe-area-inset-top)) + 52px);
+  right: max(12px, env(safe-area-inset-right));
+  bottom: auto;
+  transform: translateY(-6px);
+}
+html[data-touch="true"] .ep1-watch-glance.shown {
+  transform: translateY(0);
+}
+@media (min-width: 821px) and (min-height: 540px) {
+  html[data-touch="true"] .ep1-watch-glance {
+    top: calc(max(10px, env(safe-area-inset-top)) + 58px);
+    right: max(22px, env(safe-area-inset-right));
+  }
+}
