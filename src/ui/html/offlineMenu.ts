@@ -29,10 +29,26 @@ export function mountOfflineMenu(container: HTMLElement): OfflineMenu {
   let summary: CacheSummary | null = null;
   let progress: DownloadAllProgress | null = null;
   let statusNote = "";
+  let progressTrack: HTMLElement | null = null;
+  let progressFill: HTMLElement | null = null;
+  let progressLabel: HTMLElement | null = null;
+  let lastProgressPaint = 0;
+
+  const paintProgress = (next: DownloadAllProgress) => {
+    if (!progressTrack || !progressFill || !progressLabel) return;
+    const ratio = next.totalBytes > 0 ? next.loadedBytes / next.totalBytes : 0;
+    const pct = Math.min(100, Math.round(ratio * 100));
+    progressTrack.setAttribute("aria-valuenow", String(pct));
+    progressFill.style.width = `${pct}%`;
+    progressLabel.textContent = `${next.groupLabel} · ${formatMegabytes(next.loadedBytes)} / ${formatMegabytes(next.totalBytes)} (${pct}%)`;
+  };
 
   const render = () => {
     if (disposed) return;
 
+    progressTrack = null;
+    progressFill = null;
+    progressLabel = null;
     section.replaceChildren();
     const heading = document.createElement("h3");
     heading.className = "settings-heading";
@@ -87,17 +103,16 @@ export function mountOfflineMenu(container: HTMLElement): OfflineMenu {
       track.setAttribute("role", "progressbar");
       track.setAttribute("aria-valuemin", "0");
       track.setAttribute("aria-valuemax", "100");
-      const ratio = progress.totalBytes > 0 ? progress.loadedBytes / progress.totalBytes : 0;
-      const pct = Math.min(100, Math.round(ratio * 100));
-      track.setAttribute("aria-valuenow", String(pct));
       const fill = document.createElement("div");
       fill.className = "story-progress-fill";
-      fill.style.width = `${pct}%`;
       track.appendChild(fill);
 
       const label = document.createElement("p");
       label.className = "settings-note";
-      label.textContent = `${progress.groupLabel} · ${formatMegabytes(progress.loadedBytes)} / ${formatMegabytes(progress.totalBytes)} (${pct}%)`;
+      progressTrack = track;
+      progressFill = fill;
+      progressLabel = label;
+      paintProgress(progress);
       progressWrap.append(track, label);
       section.append(progressWrap);
     } else if (statusNote) {
@@ -143,10 +158,17 @@ export function mountOfflineMenu(container: HTMLElement): OfflineMenu {
         completedFiles: summary?.cachedCount ?? 0,
         totalFiles: summary?.totalCount ?? 0,
       };
+      lastProgressPaint = 0;
       render();
       void downloadAllChapters((next) => {
+        const fileAdvanced = !progress || next.completedFiles !== progress.completedFiles;
         progress = next;
-        render();
+        const now = performance.now();
+        if (!fileAdvanced && next.loadedBytes < next.totalBytes && now - lastProgressPaint < 80) {
+          return;
+        }
+        lastProgressPaint = now;
+        paintProgress(next);
       }, controller.signal)
         .then(() => {
           statusNote = t("cache.done");

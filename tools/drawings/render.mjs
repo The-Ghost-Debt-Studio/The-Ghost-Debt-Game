@@ -18,9 +18,9 @@ const OUT = join("art-source", "textures", episode);
 
 // Khmer and English faces chosen in S5 and the Art Bible (SIL Open Font Licence).
 const FONTS = {
-  Preahvihear: "public/fonts/Preahvihear-Regular.ttf",
-  Freehand: "public/fonts/Freehand-Regular.ttf",
-  PatrickHand: "public/fonts/PatrickHand-Regular.ttf",
+  Preahvihear: "public/fonts/Preahvihear-Regular.woff2",
+  Freehand: "public/fonts/Freehand-Regular.woff2",
+  PatrickHand: "public/fonts/PatrickHand-Regular.woff2",
 };
 
 function findChrome() {
@@ -41,7 +41,7 @@ function findChrome() {
 const fontFaces = Object.entries(FONTS)
   .map(
     ([family, file]) =>
-      `@font-face{font-family:"${family}";font-display:block;src:url(data:font/ttf;base64,${readFileSync(file).toString("base64")})}`,
+      `@font-face{font-family:"${family}";font-display:block;src:url(data:font/woff2;base64,${readFileSync(file).toString("base64")}) format("woff2")}`,
   )
   .join("");
 

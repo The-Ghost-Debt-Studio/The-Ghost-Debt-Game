@@ -48,7 +48,7 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
-    sourcemap: true,
+    sourcemap: process.env.SOURCEMAP === "1" ? "hidden" : false,
     chunkSizeWarningLimit: 4000,
     rollupOptions: {
       output: {

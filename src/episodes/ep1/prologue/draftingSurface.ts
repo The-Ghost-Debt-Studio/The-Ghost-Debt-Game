@@ -41,7 +41,7 @@ export function makeDraftingSurface(scene: Scene, anchor: AbstractMesh): void {
   data.applyToMesh(sheet);
   const paper = new PBRMaterial("M_studio_cotton_drawing", scene);
   paper.albedoTexture = new Texture(
-    `${import.meta.env.BASE_URL}assets/ep1/drafting/illustration.png`,
+    `${import.meta.env.BASE_URL}assets/ep1/drafting/illustration.webp`,
     scene,
   );
   paper.albedoTexture.anisotropicFilteringLevel = 16;
