@@ -191,7 +191,7 @@ describe("what the road shows besides the passes", () => {
 describe("the back seat in the rear-view mirror", () => {
   it("shows only her face in the mirror, behind Sora, never leaning into the cabin", () => {
     expect(taxiMirrorRiderAt(TAXI_MIRROR.seated.from - 0.05)).toBeNull();
-    const nobody = TAXI_CONVERSATION.find((line) => line.text.startsWith("There's nobody"))!;
+    const nobody = TAXI_CONVERSATION.find((line) => line.text.includes("nobody behind us"))!;
     // Still there in the glass while Sora says nobody is behind them.
     expect(TAXI_MIRROR.seated.from).toBeLessThan(nobody.at);
     expect(TAXI_MIRROR.seated.to).toBeGreaterThan(nobody.at + nobody.seconds);

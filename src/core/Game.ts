@@ -194,7 +194,7 @@ export class Game {
 
   constructor(
     private readonly engine: WebGPUEngine,
-    private readonly device: DeviceProfile,
+    readonly device: DeviceProfile,
     saveDatabase?: string,
     options: {
       /** The player's graphics settings; review fixtures leave them at the defaults. */
@@ -257,7 +257,14 @@ export class Game {
     });
     // Touch has no pointer lock to lose: switching apps or locking the phone pauses instead.
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden && this.input.touchEnabled && !this.cutscene && this.nothingOpen())
+      if (
+        document.hidden &&
+        this.input.touchEnabled &&
+        this.started &&
+        !this.paused &&
+        (!this.cutscene || !this.gated.holdLook) &&
+        this.nothingOpen()
+      )
         this.pause();
     });
     // Rotating a phone or tablet to portrait pauses play behind the landscape gate.
@@ -268,7 +275,7 @@ export class Game {
         this.input.touchEnabled &&
         this.started &&
         !this.paused &&
-        !this.cutscene &&
+        (!this.cutscene || !this.gated.holdLook) &&
         this.nothingOpen()
       )
         this.pause();
@@ -693,6 +700,7 @@ export class Game {
     );
     this.touch?.update({
       playing: !this.cutscene && !this.paused,
+      lookOnly: this.cutscene && !this.gated.holdLook && !this.paused,
       bookRaised: book?.isRaised ?? false,
       episode: this.episode,
     });
@@ -787,7 +795,7 @@ export class Game {
     void (this.audio?.context as AudioContext | undefined)?.resume?.();
     this.engine.getRenderingCanvas()?.focus({ preventScroll: true });
     // The Resume click or key is a fresh gesture: take the mouse back at once.
-    if (!this.cutscene) void this.input.lockPointer();
+    if (!this.cutscene || !this.gated.holdLook) void this.input.lockPointer();
   }
 
   /** Back to the last checkpoint (`?continue`), or to the title screen. */

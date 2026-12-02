@@ -1,6 +1,7 @@
-import { t } from "@/data/strings";
+import { language, t } from "@/data/strings";
 import { setControlText } from "@/ui/html/controlText";
 import type { Game } from "@/core/Game";
+import { warmSceneViews } from "@/render/warmSceneViews";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { newGameSave, type SaveData } from "@/systems/saves/SaveData";
@@ -47,7 +48,9 @@ export class TaxiRide {
   private speaking: StaticSound | null = null;
   private score = new DreadScore(null);
   private skip: HTMLButtonElement | null = null;
+  private skipAbort: AbortController | null = null;
   private clock: EpisodeClockUi | null = null;
+  private speechDuck = 1;
 
   constructor(private readonly game: Game) {}
 
@@ -64,6 +67,31 @@ export class TaxiRide {
     this.windAudio = new WindAudio(g, g.wind, { vehicle: true });
     if (import.meta.env.DEV) (window as unknown as { taxi: TaxiRide }).taxi = this;
     g.scene.onBeforeRenderObservable.add(() => this.update(g.deltaSeconds));
+  }
+
+  /** Pre-compile all cabin, roadside, ghost, mirror-RTT & glass shaders behind the loading screen (like Studio). */
+  async warmup(): Promise<void> {
+    const g = this.game;
+    this.visuals.configure();
+    this.visuals.setWarmupVisibility(true);
+    const eye = g.camera.position.clone();
+    try {
+      this.visuals.update(0, this.elapsed, 0.2);
+      await warmSceneViews(g.scene, g.camera, [
+        { eye, target: eye.add(new Vector3(-0.1, -0.02, 10)) },
+        { eye, target: eye.add(new Vector3(-0.65, -0.04, 0.15)) },
+        { eye, target: eye.add(new Vector3(0.85, -0.04, 0.15)) },
+        { eye, target: eye.add(new Vector3(-0.27, 0.04, 0.45)) },
+      ]);
+      // Also compile dark forest tunnel chunks before the drive begins.
+      this.visuals.update(0, 28, 0.3);
+      await warmSceneViews(g.scene, g.camera, [
+        { eye, target: eye.add(new Vector3(0, -0.02, 10)) },
+      ]);
+    } finally {
+      this.visuals.setWarmupVisibility(false);
+      this.visuals.update(0, this.elapsed, 0);
+    }
   }
 
   async begin(): Promise<void> {
@@ -86,13 +114,23 @@ export class TaxiRide {
     try {
       if (localStorage.getItem("boon-sop.taxi.seen") === "1") {
         this.skip = document.createElement("button");
-        setControlText(this.skip, t("taxi.skip"));
+        const skipText = g.input.touchEnabled
+          ? t("taxi.skip").replace(/\s*·\s*Enter$/i, "")
+          : t("taxi.skip");
+        setControlText(this.skip, skipText);
         this.skip.className = "taxi-skip";
+        this.skip.addEventListener("pointerdown", (e) => e.stopPropagation());
+        this.skip.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
         this.skip.onclick = () => void this.finish();
         document.body.append(this.skip);
-        window.addEventListener("keydown", (e) => {
-          if (e.code === "Enter" && !e.repeat) void this.finish();
-        });
+        this.skipAbort = new AbortController();
+        window.addEventListener(
+          "keydown",
+          (e) => {
+            if (e.code === "Enter" && !e.repeat) void this.finish();
+          },
+          { signal: this.skipAbort.signal },
+        );
       }
     } catch {
       /* Storage preference is optional; the journey still plays. */
@@ -124,6 +162,12 @@ export class TaxiRide {
     this.clock?.update(dt);
     if (flinch > 0.35) this.clock?.glitch(6);
 
+    const line = taxiConversationAt(t);
+    const voiceActive = Boolean(line && t - line.at < line.clip + 0.15);
+    const wantSpeechDuck = voiceActive ? 0.76 : 1;
+    this.speechDuck += (wantSpeechDuck - this.speechDuck) * (1 - Math.exp(-dt * 7));
+    const bedKeep = ambientKeep * this.speechDuck;
+
     // Smooth Web Audio bus vacuum ducking + subtle post-shock stunned-ear hush!
     const shockHush = flinch > 0.35 ? (flinch - 0.35) * 0.32 : 0;
     const duckTarget = Math.max(0.14, 1 - vacuum * 0.82 - shockHush);
@@ -137,16 +181,16 @@ export class TaxiRide {
       const rpm = 0.64 + 0.36 * speedRatio * (0.76 + 0.24 * throttle) + Math.sin(t * 0.85) * 0.015;
       this.motorLoop.sound.playbackRate = rpm;
       this.motorLoop.sound.volume =
-        this.motorLoop.base * (0.45 + 0.55 * throttle) * (0.26 + 0.74 * ambientKeep);
+        this.motorLoop.base * (0.45 + 0.55 * throttle) * (0.26 + 0.74 * bedKeep);
     }
     // Speed-scaled flooded laterite tire spray & puddle wash (fades cleanly to zero as car stops!)
     if (this.roadLoop) {
       this.roadLoop.sound.playbackRate = 0.72 + 0.3 * speedRatio;
-      this.roadLoop.sound.volume = this.roadLoop.base * speedRatio ** 1.35 * ambientKeep;
+      this.roadLoop.sound.volume = this.roadLoop.base * speedRatio ** 1.35 * bedKeep;
     }
-    // Real enclosed-cabin heavy monsoon rain + subtle tin-roof droplet body
-    if (this.rainLoop) this.rainLoop.sound.volume = this.rainLoop.base * ambientKeep;
-    if (this.roofLoop) this.roofLoop.sound.volume = this.roofLoop.base * ambientKeep;
+    // Real enclosed-cabin heavy monsoon rain + subtle tin-roof droplet body (gently dipped under voices!)
+    if (this.rainLoop) this.rainLoop.sound.volume = this.rainLoop.base * bedKeep;
+    if (this.roofLoop) this.roofLoop.sound.volume = this.roofLoop.base * bedKeep;
 
     // Exact visual-synchronized windscreen wiper squeegee sweeps tied to `taxiWiperAngle(t)` reversals!
     if (dt > 0 && this.wiperStrokes.length > 0) {
@@ -154,7 +198,7 @@ export class TaxiRide {
       if (dir !== 0 && this.lastWiperDir !== 0 && dir !== this.lastWiperDir && vacuum < 0.75) {
         const stroke = this.wiperStrokes[this.wiperToggle++ % this.wiperStrokes.length];
         stroke.playbackRate = (dir > 0 ? 1.03 : 0.94) * (0.88 + 0.12 * power);
-        stroke.volume = 0.32 * ambientKeep * (0.55 + 0.45 * power);
+        stroke.volume = 0.32 * bedKeep * (0.55 + 0.45 * power);
         stroke.play();
       }
       if (dir !== 0) this.lastWiperDir = dir;
@@ -171,11 +215,20 @@ export class TaxiRide {
     );
     this.score.update(dt);
 
-    const line = taxiConversationAt(t);
     if ((line?.index ?? -1) !== this.dialogueIndex) {
       this.dialogueIndex = line?.index ?? -1;
-      if (line) this.game.subtitles.show(line.speaker, line.text);
-      else this.game.subtitles.hide();
+      if (line) {
+        const speakerLabel =
+          language === "km"
+            ? line.speaker === "Driver"
+              ? "អ្នកបើកតាក់ស៊ី"
+              : "សូរ៉ា"
+            : line.speaker;
+        const subtitleText = language === "km" && line.km ? line.km : line.text;
+        this.game.subtitles.show(speakerLabel, subtitleText);
+      } else {
+        this.game.subtitles.hide();
+      }
       // Spoken from its first word; a ride resumed mid-line shows only the subtitle.
       const voice = line ? this.dialogueVoice.get(line.index) : undefined;
       if (line && voice && t - line.at < 0.5) {
@@ -216,6 +269,8 @@ export class TaxiRide {
   private async finish(): Promise<void> {
     if (this.ending) return;
     this.ending = true;
+    this.skipAbort?.abort();
+    this.skipAbort = null;
     this.skip?.remove();
     this.game.subtitles.hide();
     const g = this.game;
@@ -318,8 +373,8 @@ export class TaxiRide {
       ),
     );
 
-    // 4. Recorded Khmer dialogue: Driver spatialized at his front-left seat, Sora centered.
-    const driverHeadPos = new Vector3(-0.48, 1.04, -0.02);
+    // 4. Recorded Khmer dialogue: Driver spatialized accurately at his front-left seat, Sora centered.
+    const driverHeadPos = new Vector3(-0.32, 1.04, 0.0);
     await Promise.all(
       TAXI_CONVERSATION.map(async (line, index) => {
         const urls = taxiVoiceUrls(line.speaker, line.voice).map(
@@ -338,10 +393,10 @@ export class TaxiRide {
                   {
                     minDistance: 0.95,
                     maxDistance: 6,
-                    volume: 0.96,
+                    volume: 1.0,
                   },
                 )
-              : await audio.sound(`taxi_${line.speaker}_${line.voice}`, buffer, "voice", 0.95),
+              : await audio.sound(`taxi_${line.speaker}_${line.voice}`, buffer, "voice", 0.98),
           );
       }),
     );

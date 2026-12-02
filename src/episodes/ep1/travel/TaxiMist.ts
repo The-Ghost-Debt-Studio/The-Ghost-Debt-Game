@@ -72,7 +72,9 @@ function makeBeamConeTexture(scene: Game["scene"]): DynamicTexture {
 export class TaxiMist {
   private readonly banks: Bank[] = [];
   private readonly glow: PointLight[] = [];
+  private glowDummy: Mesh | null = null;
   private readonly lowCones: { mesh: Mesh; mat: StandardMaterial }[] = [];
+  private coneTex: DynamicTexture | null = null;
   private readonly random = seededRandom(4471);
   private readonly point = new Vector3();
 
@@ -81,18 +83,6 @@ export class TaxiMist {
     private readonly route: TransformNode,
     private readonly headlamps: readonly SpotLight[] = [],
   ) {
-    const scene = game.scene;
-    // Fog-only scatter point lights: one hidden mesh keeps them out of surface shading.
-    const nothing = new Mesh("taxi_mist_glow_target", scene);
-    nothing.isVisible = false;
-    for (const [z, y, range] of BEAM_GLOW) {
-      const light = new PointLight(`taxi_mist_beam_${z}`, new Vector3(0, y, 2.2 + z), scene);
-      light.diffuse.set(1, 0.8, 0.46);
-      light.range = range;
-      light.includedOnlyMeshes = [nothing];
-      light.intensity = 0;
-      this.glow.push(light);
-    }
     for (let i = 0; i < 6; i++) this.banks.push(this.lay((i / 6) * (AHEAD + BEHIND) - BEHIND, 0));
   }
 
@@ -125,10 +115,25 @@ export class TaxiMist {
   configure(): void {
     const fog = this.game.pipeline?.fog;
     if (fog) {
+      if (this.glow.length === 0) {
+        const scene = this.game.scene;
+        // Fog-only scatter point lights: one hidden mesh keeps them out of surface shading.
+        const nothing = new Mesh("taxi_mist_glow_target", scene);
+        nothing.isVisible = false;
+        this.glowDummy = nothing;
+        for (const [z, y, range] of BEAM_GLOW) {
+          const light = new PointLight(`taxi_mist_beam_${z}`, new Vector3(0, y, 2.2 + z), scene);
+          light.diffuse.set(1, 0.8, 0.46);
+          light.range = range;
+          light.includedOnlyMeshes = [nothing];
+          light.intensity = 0;
+          this.glow.push(light);
+        }
+        fog.lights.push(...this.glow);
+      }
       fog.heightFalloff = HAZE.heightFalloff;
       fog.maxDistance = HAZE.maxDistance;
       fog.setMistPockets(this.banks);
-      fog.lights.push(...this.glow);
       fog.spots.length = 0;
       for (const lamp of this.headlamps) fog.spots.push({ light: lamp, scatter: 0.028 });
       return;
@@ -137,6 +142,7 @@ export class TaxiMist {
     if (this.lowCones.length === 0 && this.headlamps.length > 0) {
       const scene = this.game.scene;
       const tex = makeBeamConeTexture(scene);
+      this.coneTex = tex;
       this.headlamps.forEach((lamp, i) => {
         const length = 19;
         const cone = CreateCylinder(
@@ -190,13 +196,14 @@ export class TaxiMist {
       g.scene.fogDensity = HAZE.density * 0.95 * level;
       g.scene.fogColor.set(r + lit * 0.78, gr + lit * 0.88, b + lit);
     }
-    BEAM_GLOW.forEach(([, , , strength], i) => {
-      this.glow[i].intensity = strength * beams * (0.75 + 0.35 * level);
-    });
+    for (let i = 0; i < this.glow.length; i++) {
+      this.glow[i].intensity = BEAM_GLOW[i][3] * beams * (0.75 + 0.35 * level);
+    }
     for (const cone of this.lowCones) {
       cone.mesh.isVisible = beams > 0.04;
       cone.mat.alpha = Math.min(0.45, 0.24 * beams * (0.75 + 0.3 * level));
     }
+    if (!fog) return;
     const matrix = this.route.computeWorldMatrix(true),
       wind = g.wind;
     for (const bank of this.banks) {
@@ -210,5 +217,19 @@ export class TaxiMist {
       bank.x = this.point.x;
       bank.z = this.point.z;
     }
+  }
+
+  dispose(): void {
+    for (const light of this.glow) light.dispose();
+    this.glow.length = 0;
+    this.glowDummy?.dispose();
+    this.glowDummy = null;
+    for (const cone of this.lowCones) {
+      cone.mesh.dispose();
+      cone.mat.dispose();
+    }
+    this.lowCones.length = 0;
+    this.coneTex?.dispose();
+    this.coneTex = null;
   }
 }

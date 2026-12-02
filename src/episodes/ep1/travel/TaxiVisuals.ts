@@ -34,6 +34,7 @@ import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { SpotLight } from "@babylonjs/core/Lights/spotLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import { cacheShadowReadiness } from "@/render/renderSetup";
 import { realiseInstances } from "@/core/areaLoader";
 import { mergeStaticMeshes } from "@/render/staticBatcher";
 import { addStaticBox } from "@/core/physics";
@@ -46,6 +47,7 @@ import { TaxiWeather } from "./TaxiWeather";
 import { applyFoliageWind } from "@/render/FoliageWind";
 import { gradeJungle } from "../act1/jungleGrade";
 import { TaxiRain } from "./TaxiRain";
+import { resolveTaxiPerfBudget, type TaxiPerfBudget } from "./taxiPerfBudget";
 import {
   TAXI_FOREST_START,
   TAXI_GROUND_DROP,
@@ -330,18 +332,6 @@ function anchorAt(scene: Scene, name: string, fallback: Vector3): Vector3 {
   return node.getAbsolutePosition().clone();
 }
 
-/**
- * The roadside meshes a small light can reach (route frame, at load): a candle or a lamp
- * lights only these, not every pixel of the forest.
- */
-function within(meshes: readonly AbstractMesh[], at: Vector3, range: number): AbstractMesh[] {
-  return meshes.filter((m) => {
-    const box = m.getBoundingInfo().boundingBox;
-    const nearest = Vector3.Clamp(at, box.minimumWorld, box.maximumWorld);
-    return Vector3.Distance(nearest, at) < range;
-  });
-}
-
 /** The five period instruments across the Rosalie's cluster: centre, as a fraction of its width. */
 const DIALS = [0.115, 0.3, 0.5, 0.7, 0.885] as const;
 
@@ -359,17 +349,23 @@ export class TaxiVisuals {
     /** How far ahead it stays on: across the open paddies, all the way to the haze. */
     ahead: number;
   }[] = [];
-  /** Hanging warm practical bulbs under the roadside wooden shops and Khmer 90s poster boards. */
-  private readonly roadsideLamps: {
-    light: PointLight;
+  private readonly budget: TaxiPerfBudget;
+  /** Hanging warm practical bulbs under roadside wooden shops & Khmer 90s poster boards (pooled — zero shader hitches!). */
+  private readonly roadsideLampSpecs: {
+    pos: Vector3;
+    diffuse: Color3;
+    specular: Color3;
+    range: number;
     base: number;
     z: number;
     phase: number;
     isShop: boolean;
+    side: number;
   }[] = [];
+  private readonly shopLightPool: PointLight[] = [];
   /** The left lamp's shadows, and the roadside that may cast into them. */
   private headlampShadow: ShadowGenerator | null = null;
-  private shadowCasters: AbstractMesh[] = [];
+  private shadowCasters = new Set<AbstractMesh>();
   private shadowStretch = Number.NaN;
   private readonly tallGrass: TaxiTallGrass;
   private readonly mist: TaxiMist;
@@ -380,7 +376,7 @@ export class TaxiVisuals {
   private mirrorFillTarget = 0;
   private mirrorRiderBoost = 0;
   private readonly soraFill: PointLight;
-  private readonly footwellLight: PointLight;
+  private readonly footwellLight: PointLight | null;
   private readonly roadBounce: PointLight;
   private readonly cabinShopSweep: PointLight;
   private readonly radioDialMat: PBRMaterial | null = null;
@@ -390,6 +386,8 @@ export class TaxiVisuals {
   /** The sculpted steering wheel pivot and its neutral quaternion, spun live with road turns & swerves. */
   private readonly wheel: TransformNode | null = null;
   private readonly wheelBase: Quaternion | null = null;
+  private readonly wheelQuatScratch = new Quaternion();
+  private readonly turnScratch = new Vector3();
   private wheelAngle = 0;
   /** The white-dress woman of the studio on the road (white_ghost.glb), on motion capture. */
   private readonly spirit: MocapFigure;
@@ -411,8 +409,13 @@ export class TaxiVisuals {
   private readonly rain: TaxiWeather;
   private readonly glass: TaxiRain;
   private readonly dialTexture: DynamicTexture;
+  private readonly dialCtx: CanvasRenderingContext2D;
+  private readonly dialWidth: number;
+  private readonly dialHeight: number;
+  private lastPaintedSpeed = Number.NaN;
   private dialIn = 0;
   private readonly mirror: RenderTargetTexture;
+  private readonly roadReflection: MirrorTexture;
   private readonly paddyReflection: MirrorTexture;
   private paddyReflectionActive = true;
   private readonly waterRipples: Texture;
@@ -451,6 +454,8 @@ export class TaxiVisuals {
   private readonly firedScares = new Set<number>();
   private blinkAt = -10;
   private nextBlink = 1.4;
+  private disposed = false;
+  private configured = false;
   /** Sora's eyes above the cabin floor. */
   private readonly eyeHeight: number;
 
@@ -462,13 +467,15 @@ export class TaxiVisuals {
     spiritAsset: AssetContainer,
   ) {
     const scene = game.scene;
+    const budget = resolveTaxiPerfBudget(game.device, game.preset.name);
+    this.budget = budget;
     this.route = route;
-    // Old growth is not a row of trees: plant the understorey twice, and carry the
-    // forest on past the authored ranks with Episode 2's far tree cards.
+    // Old growth is not a row of trees: plant the understorey twice (on desktop/mid-tablet),
+    // and carry the forest on past the authored ranks with Episode 2's far tree cards.
     const ground = scene.getMaterialByName("M_wet_forest_floor");
     const forest: AbstractMesh[] = [
       ...landscape,
-      ...thickenTaxiUnderstorey(landscape),
+      ...(budget.skipUnderstoreyClones ? [] : thickenTaxiUnderstorey(landscape)),
       ...buildTaxiFarForest(scene, route, game.wind, ground),
     ];
     for (const mesh of forest) {
@@ -479,7 +486,8 @@ export class TaxiVisuals {
         minZ: box.minimumWorld.z,
         maxZ: box.maximumWorld.z,
         active: true,
-        ahead: box.minimumWorld.z < TAXI_PADDY_END + 10 ? 170 : 80,
+        ahead:
+          box.minimumWorld.z < TAXI_PADDY_END + 10 ? budget.paddyCullAhead : budget.forestCullAhead,
       });
     }
     const materials = new Set(landscape.map((mesh) => mesh.material));
@@ -571,11 +579,17 @@ export class TaxiVisuals {
     this.flash.diffuse.set(0.68, 0.78, 1);
     this.flash.intensity = 0;
     this.sky = new StormSky(scene);
-    const roadReflection = new MirrorTexture("taxi_standing_water_reflection", 256, scene, false);
+    const roadReflection = new MirrorTexture(
+      "taxi_standing_water_reflection",
+      budget.roadReflectionSize,
+      scene,
+      false,
+    );
     roadReflection.mirrorPlane = new Plane(0, 1, 0, 0.058 - TAXI_GROUND_DROP);
-    roadReflection.refreshRate = 3;
+    roadReflection.refreshRate = budget.roadReflectionRate;
     roadReflection.level = 0.52;
-    roadReflection.blurKernel = 6;
+    if (budget.roadReflectionBlur > 0) roadReflection.blurKernel = budget.roadReflectionBlur;
+    roadReflection.noPrePassRenderer = true;
     roadReflection.renderParticles = false;
     // At night the ruts' water shows the storm sky and the dark line of the crowns
     // against it, not the trunks: the far cards stand in for the forest, at a fraction
@@ -584,13 +598,20 @@ export class TaxiVisuals {
       ...forest.filter((m) => m.name.startsWith("taxi_far_forest")),
       this.sky.dome,
     ];
+    this.roadReflection = roadReflection;
     // The flood over the paddies holds the storm sky, the distant palms and family stupas;
     // exclude tiny roadside shop props, posters, mud & puddles so draw calls stay low and FPS stays high!
-    const paddyReflection = new MirrorTexture("taxi_paddy_flood_reflection", 256, scene, false);
+    const paddyReflection = new MirrorTexture(
+      "taxi_paddy_flood_reflection",
+      budget.paddyReflectionSize,
+      scene,
+      false,
+    );
     paddyReflection.mirrorPlane = new Plane(0, 1, 0, -TAXI_PADDY_WATER);
-    paddyReflection.refreshRate = 5;
+    paddyReflection.refreshRate = budget.paddyReflectionRate;
     paddyReflection.level = 0.72;
-    paddyReflection.blurKernel = 10;
+    if (budget.paddyReflectionBlur > 0) paddyReflection.blurKernel = budget.paddyReflectionBlur;
+    paddyReflection.noPrePassRenderer = true;
     paddyReflection.renderParticles = false;
     paddyReflection.renderList = [
       ...forest.filter((m) => {
@@ -680,49 +701,64 @@ export class TaxiVisuals {
         if (material.transparencyMode === PBRMaterial.PBRMATERIAL_ALPHABLEND)
           material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
       }
-    // Warm flickering practical bulbs under the roadside wooden shops and Khmer 90s poster boards
-    // (calibrated so every hand-painted Khmer 90s shop sign stays rich, colourful and legible with zero white blowout!).
+    // Warm flickering practical bulbs under roadside wooden shops and Khmer 90s poster boards:
+    // keep all 24 specs as lightweight data and drive them with a small fixed pool of always-enabled
+    // PointLights (2 on mobile/tablet, 3 on desktop) so ZERO lights toggle setEnabled() mid-drive!
     for (const node of scene.transformNodes) {
       const shopMatch = /^taxi_road_anchor_(shop|poster|shop_int)_lamp_(\d+)$/.exec(node.name);
       if (!shopMatch) continue;
       const kind = shopMatch[1];
       const isShop = kind === "shop" || kind === "shop_int";
       const idx = Number(shopMatch[2]);
+      // On mobile/tablet, prioritise primary shop lanterns (skips secondary poster fill lights).
+      if (budget.tier !== "desktop" && kind === "poster") continue;
       node.computeWorldMatrix(true);
       const pos = node.getAbsolutePosition().clone();
-      const lamp = new PointLight(`taxi_${kind}_lamp_${idx}`, pos, scene);
-      lamp.parent = route;
+      let diffuse: Color3;
+      let specular: Color3;
+      let range: number;
       if (kind === "shop_int") {
         // Authentic 90s rural Cambodian contrast: cool-white 4ft fluorescent tube inside Barber/Dentist/Moto
         // shops (1, 2, 4) vs warm golden tungsten bulbs inside Noodle, TV, Grocery, Salon & Outpost shops!
         if (idx === 1 || idx === 2 || idx === 4) {
-          lamp.diffuse.set(0.82, 0.94, 1);
-          lamp.specular.set(0.24, 0.28, 0.32);
+          diffuse = new Color3(0.82, 0.94, 1);
+          specular = new Color3(0.24, 0.28, 0.32);
         } else {
-          lamp.diffuse.set(1, 0.72, 0.34);
-          lamp.specular.set(0.3, 0.22, 0.1);
+          diffuse = new Color3(1, 0.72, 0.34);
+          specular = new Color3(0.3, 0.22, 0.1);
         }
-        lamp.range = 8.8;
+        range = 8.8;
       } else if (kind === "shop") {
-        lamp.diffuse.set(1, 0.66, 0.28);
-        lamp.specular.set(0.28, 0.18, 0.09);
-        lamp.range = 11.8;
+        diffuse = new Color3(1, 0.66, 0.28);
+        specular = new Color3(0.28, 0.18, 0.09);
+        range = 11.8;
       } else {
-        lamp.diffuse.set(1, 0.74, 0.38);
-        lamp.specular.set(0.18, 0.14, 0.08);
-        lamp.range = 6.5;
+        diffuse = new Color3(1, 0.74, 0.38);
+        specular = new Color3(0.18, 0.14, 0.08);
+        range = 6.5;
       }
       const base = kind === "shop" ? 10.6 : kind === "shop_int" ? 10.2 : 2.8;
-      lamp.intensity = base;
-      lamp.includedOnlyMeshes = within(forest, pos, lamp.range);
-      lamp.setEnabled(false);
-      this.roadsideLamps.push({
-        light: lamp,
+      this.roadsideLampSpecs.push({
+        pos,
+        diffuse,
+        specular,
+        range,
         base,
         z: pos.z,
         phase: idx * 2.17 + (kind === "shop" ? 0.5 : kind === "shop_int" ? 1.8 : 3.9),
         isShop,
+        side: pos.x < taxiRoadX(pos.z) ? -1 : 1,
       });
+    }
+    for (let i = 0; i < budget.shopPoolSize; i++) {
+      const light = new PointLight(`taxi_shop_pool_${i}`, Vector3.Zero(), scene);
+      light.parent = route;
+      light.diffuse.set(1, 0.68, 0.3);
+      light.specular.set(0.24, 0.18, 0.09);
+      light.intensity = 0;
+      light.range = 11.8;
+      light.excludedMeshes = [...cabinMeshes];
+      this.shopLightPool.push(light);
     }
     // The bonnet's old lacquer under running rain: a hard wet clear coat, beaded and moving.
     for (const lacquer of scene.materials.filter((m) => m.name.startsWith("M_taxi_body_lacquer"))) {
@@ -751,12 +787,17 @@ export class TaxiVisuals {
       const glassZ = winMax.z - (pivotY - winMax.y) * glassSlopeZ;
       return new Vector3(a.x, pivotY, glassZ + 0.0014);
     });
-    this.glass = new TaxiRain(scene, {
-      min: winMin,
-      max: winMax,
-      wipers: wiperPivots,
-      blade: 0.23,
-    });
+    this.glass = new TaxiRain(
+      scene,
+      {
+        min: winMin,
+        max: winMax,
+        wipers: wiperPivots,
+        blade: 0.23,
+      },
+      budget,
+    );
+    for (const light of this.shopLightPool) light.excludedMeshes.push(this.glass.glass);
     const sideGlass = scene.materials.find((m) => m.name === "M_taxi_window_glass");
     if (sideGlass instanceof PBRMaterial) {
       sideGlass.albedoTexture = this.glass.sideTexture;
@@ -777,8 +818,8 @@ export class TaxiVisuals {
     );
     dash.diffuse.set(0.95, 0.68, 0.32);
     dash.specular.set(0.06, 0.04, 0.02);
-    dash.intensity = 0.16;
-    dash.range = 1.15;
+    dash.intensity = budget.consolidateCabinFill ? 0.24 : 0.16;
+    dash.range = budget.consolidateCabinFill ? 1.55 : 1.15;
     dash.includedOnlyMeshes = cabinSolid;
     this.dash = dash;
 
@@ -801,19 +842,22 @@ export class TaxiVisuals {
     soraFill.includedOnlyMeshes = cabinSolid;
     this.soraFill = soraFill;
 
-    // Subtle shielded warm tungsten under-dash courtesy lamp sculpting the gearshift, ratchet
-    // handbrake, pedals, firewall fusebox, brass sill plates, wet floor mats, and Sora's satchel.
-    const footwellLight = new PointLight(
-      "taxi_underdash_footwell_glow",
-      new Vector3(0.01, 0.51, 0.48),
-      scene,
-    );
-    footwellLight.diffuse.set(1, 0.72, 0.38);
-    footwellLight.specular.set(0.14, 0.1, 0.05);
-    footwellLight.intensity = 0.24;
-    footwellLight.range = 1.45;
-    footwellLight.includedOnlyMeshes = cabinSolid;
-    this.footwellLight = footwellLight;
+    // Subtle shielded warm tungsten under-dash courtesy lamp (folded into dash glow on phones/low-tier tablets).
+    if (!budget.consolidateCabinFill) {
+      const footwellLight = new PointLight(
+        "taxi_underdash_footwell_glow",
+        new Vector3(0.01, 0.51, 0.48),
+        scene,
+      );
+      footwellLight.diffuse.set(1, 0.72, 0.38);
+      footwellLight.specular.set(0.14, 0.1, 0.05);
+      footwellLight.intensity = 0.24;
+      footwellLight.range = 1.45;
+      footwellLight.includedOnlyMeshes = cabinSolid;
+      this.footwellLight = footwellLight;
+    } else {
+      this.footwellLight = null;
+    }
 
     const domeMat = scene.getMaterialByName("M_cab_dome_glass");
     if (domeMat instanceof PBRMaterial) this.domeGlassMat = domeMat;
@@ -866,26 +910,33 @@ export class TaxiVisuals {
       headlamp.excludedMeshes = [...cabinMeshes, this.glass.glass];
       this.headlamps.push({ light: headlamp, power: headlamp.intensity });
       if (x < 0) {
-        const shadow = new ShadowGenerator(game.preset.name === "low" ? 512 : 1024, headlamp);
+        const shadow = new ShadowGenerator(budget.shadowSize, headlamp);
         shadow.usePercentageCloserFiltering = true;
+        shadow.filteringQuality = budget.shadowLowQuality
+          ? ShadowGenerator.QUALITY_LOW
+          : ShadowGenerator.QUALITY_MEDIUM;
         shadow.bias = 0.001;
         shadow.normalBias = 0.025;
+        // Cache caster shader-define readiness once per second (same fix as Studio renderSetup.ts!).
+        cacheShadowReadiness(shadow, scene);
         // Only vertical roadside structures/trees in the beam cast shadows (skip flat ground, mud,
         // puddles, grass and pebbles to cut shadow-map triangle cost by >60%!).
-        this.shadowCasters = landscape.filter((mesh) => {
-          if ((mesh.metadata as { batchGroup?: string } | null)?.batchGroup === "distant")
-            return false;
-          const matName = mesh.material?.name ?? "";
-          if (
-            /^(M_wet_forest_floor|M_wet_mud|M_taxi_laterite|M_puddle|M_ditch_water|M_taxi_paddy_water|M_taxi_dike_earth|M_forest_grass|M_taxi_rice)$/.test(
-              matName,
+        this.shadowCasters = new Set(
+          landscape.filter((mesh) => {
+            if ((mesh.metadata as { batchGroup?: string } | null)?.batchGroup === "distant")
+              return false;
+            const matName = mesh.material?.name ?? "";
+            if (
+              /^(M_wet_forest_floor|M_wet_mud|M_taxi_laterite|M_puddle|M_ditch_water|M_taxi_paddy_water|M_taxi_dike_earth|M_forest_grass|M_taxi_rice)$/.test(
+                matName,
+              )
             )
-          )
-            return false;
-          return !/pebble|median_grass|rut_water|ditch_water|muddy_track|laterite_track|road_ground/.test(
-            mesh.name,
-          );
-        });
+              return false;
+            return !/pebble|median_grass|rut_water|ditch_water|muddy_track|laterite_track|road_ground/.test(
+              mesh.name,
+            );
+          }),
+        );
         this.headlampShadow = shadow;
       }
     }
@@ -974,13 +1025,16 @@ export class TaxiVisuals {
       blade.position.set(0, -0.142, 0.0012);
       this.wipers.push(pivot);
     }
+    this.dialWidth = budget.dialWidth;
+    this.dialHeight = budget.dialHeight;
     this.dialTexture = new DynamicTexture(
       "taxi_analogue_gauges",
-      { width: 1024, height: 256 },
+      { width: this.dialWidth, height: this.dialHeight },
       scene,
       false,
     );
     this.dialTexture.hasAlpha = true;
+    this.dialCtx = this.dialTexture.getContext() as CanvasRenderingContext2D;
     const dials = new StandardMaterial("taxi_instrument_glass_and_print", scene);
     dials.diffuseTexture = this.dialTexture;
     dials.emissiveTexture = this.dialTexture;
@@ -1011,7 +1065,11 @@ export class TaxiVisuals {
     // Only the RTT renders through it; it must not take part in input or the main view.
     mirrorEye.inputs.clear();
     mirrorEye.layerMask = 0x0fffffff | MIRROR_ONLY;
-    this.mirror = new RenderTargetTexture("taxi_rear_view", { width: 512, height: 212 }, scene);
+    this.mirror = new RenderTargetTexture(
+      "taxi_rear_view",
+      { width: budget.mirrorWidth, height: budget.mirrorHeight },
+      scene,
+    );
     this.mirror.activeCamera = mirrorEye;
     // Through the rear and side glass: dark storm night (sky dome supplies the real clouds & flashes).
     this.mirror.clearColor = new Color4(...MIRROR_FOG, 1);
@@ -1019,7 +1077,7 @@ export class TaxiVisuals {
     this.mirror.noPrePassRenderer = true;
     scene.customRenderTargets.push(this.mirror);
     this.mirror.level = 2.85;
-    this.mirror.refreshRate = 3;
+    this.mirror.refreshRate = budget.mirrorRateIdle;
     this.mirror.renderParticles = false;
     // Render ONLY rear-visible cabin interior meshes + storm sky dome (~85% fewer mirror tris!).
     const rearCabinMeshes = cabinMeshes.filter((m) => {
@@ -1084,7 +1142,7 @@ export class TaxiVisuals {
     mirrorMaterial.backFaceCulling = false;
     const face = cabinMeshes.find((m) => m.name.includes("taxi_mirror_surface"));
     if (face) face.material = mirrorMaterial;
-    this.rain = new TaxiWeather(scene, game.preset.name === "low");
+    this.rain = new TaxiWeather(scene, budget);
     // The studio's white-dress woman (build-white-ghost.py): her white dress is what the lamps find.
     this.spirit = new MocapFigure(spiritAsset, "taxi_white_ghost");
     this.spirit.root.parent = route;
@@ -1102,6 +1160,7 @@ export class TaxiVisuals {
     this.rider.root.scaling.setAll(TAXI_GHOST_SCALE);
     this.rider.setEnabled(false);
     for (const lamp of this.headlamps) lamp.light.excludedMeshes.push(...this.rider.meshes);
+    for (const light of this.shopLightPool) light.excludedMeshes.push(...this.rider.meshes);
     this.mirror.renderList.push(...this.rider.meshes);
     // Three dedicated cold-moonlight horror lights sculpting her pale gaunt face, staring eyes &
     // white dress while keeping her long wet black hair deeply jet-black (zero orange nose-glare!).
@@ -1130,7 +1189,7 @@ export class TaxiVisuals {
       (m): m is Mesh => m instanceof Mesh && m.name.startsWith("taxi_side_glass_sora"),
     );
     if (soraGlass) this.glassMarks = new TaxiGlassMarks(scene, soraGlass);
-    this.tallGrass = new TaxiTallGrass(scene, route, game.wind, game.preset.name === "low");
+    this.tallGrass = new TaxiTallGrass(scene, route, game.wind, budget);
     this.mist = new TaxiMist(
       game,
       route,
@@ -1183,13 +1242,18 @@ export class TaxiVisuals {
             this.soraTargets.set(target.name as keyof SoraBodyPose, list);
           }
         }
+    // Tight simultaneous-light caps per zone (cuts per-pixel fragment work dramatically on phones & tablets!).
+    const cabinMats = new Set(cabinMeshes.map((m) => m.material));
     for (const material of scene.materials)
-      if (material instanceof PBRMaterial) material.maxSimultaneousLights = 12;
-    // Keep high simultaneous-light headroom and deeply matte hair/cloth shading on both ghost
-    // figures AFTER the global cap so their face lights stay active and white cloth never blows out!
+      if (material instanceof PBRMaterial) {
+        material.maxSimultaneousLights = cabinMats.has(material)
+          ? budget.maxLightsCabin
+          : budget.maxLightsRoad;
+      }
+    // Keep clean simultaneous-light headroom and deeply matte hair/cloth shading on both ghost figures.
     for (const mesh of this.rider.meshes)
       if (mesh.material instanceof PBRMaterial) {
-        mesh.material.maxSimultaneousLights = 16;
+        mesh.material.maxSimultaneousLights = 8;
         mesh.material.roughness = 0.96;
         mesh.material.specularIntensity = 0.02;
         mesh.material.environmentIntensity = 0.22;
@@ -1197,17 +1261,24 @@ export class TaxiVisuals {
       }
     for (const mesh of this.spirit.meshes)
       if (mesh.material instanceof PBRMaterial) {
-        mesh.material.maxSimultaneousLights = 16;
+        mesh.material.maxSimultaneousLights = 8;
         mesh.material.roughness = 0.96;
         mesh.material.specularIntensity = 0.02;
         mesh.material.environmentIntensity = 0.16;
         // Prevents close 2400-intensity twin headlamps & lightning from turning her white dress into HDR bloom.
         mesh.material.directIntensity = 0.28;
       }
+    // Freeze world matrices on static cabin meshes so Babylon skips recomputing them every frame.
+    const dynamicCabin = /taxi_driver|taxi_sora|taxi_charm|taxi_steering_wheel|taxi_wiper/;
     for (const mesh of cabinMeshes) {
       mesh.isPickable = false;
       mesh.receiveShadows = true;
+      if (!dynamicCabin.test(mesh.name) && !mesh.morphTargetManager && !mesh.parent) {
+        mesh.computeWorldMatrix(true);
+        mesh.freezeWorldMatrix();
+      }
     }
+    scene.onDisposeObservable.addOnce(() => this.dispose());
   }
   static async load(game: Game): Promise<TaxiVisuals> {
     const scene = game.scene,
@@ -1270,20 +1341,15 @@ export class TaxiVisuals {
           material.roughness = 0.62;
           material.specularIntensity = 0.16;
         } else if (material.name === "M_taxi_driver_skin") {
-          // The sculpted driver's face, neck and hands: the baked map holds oily nose and
-          // forehead, dry stubble and hair, wet eyes and lips, so it is used as it is.
+          // Living weathered Khmer skin: baked roughness holds matte cheeks, humid T-zone,
+          // soft lips, dry hair/brows, and moist dark eyes — subtle dermal bump & satin sheen!
           material.roughness = 1;
-          material.specularIntensity = 0.24;
-          // His relief is baked against Blender's tangents and the game derives its own, so it
-          // facets and roughens the face and neck: kept to a trace, for smooth living skin
-          // (December 2026, the user: "not smooth like real human skin").
-          if (material.bumpTexture) material.bumpTexture.level = 0.1;
+          material.specularIntensity = 0.2;
+          if (material.bumpTexture) material.bumpTexture.level = 0.18;
           material.enableSpecularAntiAliasing = true;
-          // A humid monsoon night: a faint, smooth film of sweat on the brow, nose and
-          // cheekbones catches the dash glow and the lightning, as skin does and clay never would.
           material.clearCoat.isEnabled = true;
-          material.clearCoat.intensity = 0.12;
-          material.clearCoat.roughness = 0.4;
+          material.clearCoat.intensity = 0.08;
+          material.clearCoat.roughness = 0.46;
         } else {
           material.roughness = 0.52;
           material.specularIntensity = 0.26;
@@ -1291,25 +1357,22 @@ export class TaxiVisuals {
         material.metallic = 0;
       }
       if (material.name === "M_taxi_driver_cloth") {
-        // His cap, shirt, vest and trousers: the baked map carries each cloth's roughness; a fine
-        // plain weave shows only up close (no diagonal twill ribs across the atlas).
+        // Smooth washed cotton poplin shirt, wool cap, and drill trousers: crisp clean folds
+        // with only a whisper of fine cotton weave up close (zero gritty plaster relief!).
         material.metallic = 0;
         material.roughness = 1;
-        material.specularIntensity = 0.06;
+        material.specularIntensity = 0.05;
         material.sheen.isEnabled = true;
-        // Cotton and wool, not fleece: a faint sheen, so the white collar never looks fluffy.
-        material.sheen.intensity = 0.1;
-        material.sheen.roughness = 0.7;
-        material.sheen.color.set(0.85, 0.82, 0.76);
-        // Smooth pressed cotton: the weave only a whisper, the baked relief (Blender's tangents,
-        // which the game re-derives and facets) kept to a trace.
+        material.sheen.intensity = 0.08;
+        material.sheen.roughness = 0.74;
+        material.sheen.color.set(0.86, 0.83, 0.77);
         material.detailMap.isEnabled = true;
-        material.detailMap.texture = makeClothWeave(scene, `${material.name}_weave`, 70, true);
-        material.detailMap.diffuseBlendLevel = 0.03;
-        material.detailMap.bumpLevel = 0.06;
-        material.detailMap.roughnessBlendLevel = 0.08;
+        material.detailMap.texture = makeClothWeave(scene, `${material.name}_weave`, 78, true);
+        material.detailMap.diffuseBlendLevel = 0.02;
+        material.detailMap.bumpLevel = 0.04;
+        material.detailMap.roughnessBlendLevel = 0.06;
         material.enableSpecularAntiAliasing = true;
-        if (material.bumpTexture) material.bumpTexture.level = 0.1;
+        if (material.bumpTexture) material.bumpTexture.level = 0.12;
       } else if (material.name === "M_taxi_driver_leather") {
         // His belt and tall boots: old polished leather, duller in the creases (baked).
         material.metallic = 0;
@@ -1484,6 +1547,8 @@ export class TaxiVisuals {
     return new TaxiVisuals(game, cabinMeshes, route, landscape, spiritAsset);
   }
   configure(): void {
+    if (this.configured) return;
+    this.configured = true;
     const g = this.game;
     g.atmosphere.baseExposure = NIGHT_LOOK.baseExposure;
     g.atmosphere.maxExposure = NIGHT_LOOK.maxExposure;
@@ -1497,8 +1562,8 @@ export class TaxiVisuals {
     g.atmosphere.nightSight.includedOnlyMeshes = this.cabinMeshes.filter(
       (m) => m !== this.glass.glass && m.material?.name !== "M_taxi_window_glass",
     );
-    // Far enough for the far tree cards on both sides; the haze closes beyond.
-    g.camera.maxZ = 140;
+    // Far enough for the far tree cards on both sides; tightened on phones/tablets where fog hides distance.
+    g.camera.maxZ = this.budget.cameraMaxZ;
     this.baseFov = g.camera.fov;
     if (g.pipeline.fog) {
       g.pipeline.fog.density = 0.034;
@@ -1533,7 +1598,7 @@ export class TaxiVisuals {
     if (needPaddyMirror !== this.paddyReflectionActive) {
       this.paddyReflectionActive = needPaddyMirror;
       this.paddyReflection.refreshRate = needPaddyMirror
-        ? 4
+        ? this.budget.paddyReflectionRate
         : RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
     }
     // The lamps' shadows come from the 40 m of vertical roadside structures in front of the car.
@@ -1542,9 +1607,7 @@ export class TaxiVisuals {
       const shadowMap = this.headlampShadow.getShadowMap();
       if (shadowMap) {
         shadowMap.refreshRate =
-          power > 0.05
-            ? RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME
-            : RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+          power > 0.05 ? this.budget.shadowRate : RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
         if (stretch !== this.shadowStretch) {
           this.shadowStretch = stretch;
           const list = shadowMap.renderList!;
@@ -1553,7 +1616,7 @@ export class TaxiVisuals {
             if (
               chunk.maxZ > distance - 2 &&
               chunk.minZ < distance + 40 &&
-              this.shadowCasters.includes(chunk.mesh)
+              this.shadowCasters.has(chunk.mesh)
             )
               list.push(chunk.mesh);
         }
@@ -1568,26 +1631,53 @@ export class TaxiVisuals {
     this.route.position.set(pose.x * c + pose.z * s, 0, -pose.x * s + pose.z * c);
     // Storm lightning tuned for high-contrast moody silver-blue highlights (never washes foliage to flat pastel).
     this.flash.intensity = flash * 2.15;
-    // Animate warm shop & Khmer poster practicals only near the car (<= 42 m), and sweep warm light
-    // across the dark cabin as the taxi rolls past each detailed roadside shop!
+    // Pooled roadside shop & poster practicals: reposition the 2-3 always-enabled pool lights onto the
+    // nearest shops with smooth distance fade (ZERO setEnabled shader recompiles mid-drive!).
     let bestSweep = 0;
     let sweepZ = 0;
     let sweepSide = -1;
-    for (const lamp of this.roadsideLamps) {
-      const dz = lamp.z - distance;
-      const near = Math.abs(dz) < 42;
-      if (lamp.light.isEnabled() !== near) lamp.light.setEnabled(near);
-      if (!near) continue;
-      const flutter =
-        0.88 +
-        0.07 * Math.sin(t * 11.3 + lamp.phase) +
-        0.05 * Math.sin(t * 27.1 + lamp.phase * 1.7);
-      lamp.light.intensity = lamp.base * flutter;
-      const closeness = Math.exp(-((dz / 6.5) ** 2)) * (lamp.isShop ? 1 : 0.4);
+    const poolCount = this.shopLightPool.length;
+    const pickedIdx: number[] = [];
+    const pickedDist: number[] = [];
+    for (let i = 0; i < this.roadsideLampSpecs.length; i++) {
+      const spec = this.roadsideLampSpecs[i];
+      const dz = spec.z - distance;
+      const adz = Math.abs(dz);
+      if (adz >= 40) continue;
+      const closeness = Math.exp(-((dz / 6.5) ** 2)) * (spec.isShop ? 1 : 0.4);
       if (closeness > bestSweep) {
         bestSweep = closeness;
         sweepZ = dz * 0.14;
-        sweepSide = lamp.light.position.x < taxiRoadX(lamp.z) ? -1 : 1;
+        sweepSide = spec.side;
+      }
+      // Keep the `poolCount` nearest practicals (tiny insertion sort, N <= 3, zero allocations).
+      let pos = pickedIdx.length;
+      while (pos > 0 && adz < pickedDist[pos - 1]) pos--;
+      if (pos < poolCount) {
+        pickedIdx.splice(pos, 0, i);
+        pickedDist.splice(pos, 0, adz);
+        if (pickedIdx.length > poolCount) {
+          pickedIdx.pop();
+          pickedDist.pop();
+        }
+      }
+    }
+    for (let slot = 0; slot < poolCount; slot++) {
+      const light = this.shopLightPool[slot];
+      if (slot < pickedIdx.length) {
+        const spec = this.roadsideLampSpecs[pickedIdx[slot]];
+        const fade = Math.max(0, Math.min(1, (40 - pickedDist[slot]) / 10));
+        const flutter =
+          0.88 +
+          0.07 * Math.sin(t * 11.3 + spec.phase) +
+          0.05 * Math.sin(t * 27.1 + spec.phase * 1.7);
+        light.position.copyFrom(spec.pos);
+        light.diffuse.copyFrom(spec.diffuse);
+        light.specular.copyFrom(spec.specular);
+        light.range = spec.range;
+        light.intensity = spec.base * flutter * fade;
+      } else {
+        light.intensity = 0;
       }
     }
     this.cabinShopSweep.intensity = bestSweep * 0.54;
@@ -1609,7 +1699,7 @@ export class TaxiVisuals {
     if (this.bonnetBeads) this.bonnetBeads.vOffset = -t * 0.05 * (speed / 6.8);
     this.rain.update(t, speed, flash);
     for (const lamp of this.headlamps) lamp.light.intensity = lamp.power * power;
-    this.dash.intensity = 0.18 * (0.12 + 0.88 * power);
+    this.dash.intensity = (this.budget.consolidateCabinFill ? 0.26 : 0.18) * (0.12 + 0.88 * power);
     this.domeLight.intensity = 0.42 * (0.06 + 0.94 * power);
     this.domeLight.diffuse.set(1, 0.78, 0.46);
     this.mirrorFillTarget = 2.8 * (0.12 + 0.88 * power) + flash * 1.6;
@@ -1626,7 +1716,8 @@ export class TaxiVisuals {
     } else {
       this.soraFill.diffuse.set(0.9, 0.8, 0.64);
     }
-    this.footwellLight.intensity = 0.24 * (0.08 + 0.92 * power) + flash * 0.1;
+    if (this.footwellLight)
+      this.footwellLight.intensity = 0.24 * (0.08 + 0.92 * power) + flash * 0.1;
     this.roadBounce.intensity = 0.16 * power + flash * 0.34;
     this.roadBounce.diffuse.set(
       0.84 * (1 - flash * 0.3) + 0.65 * flash * 0.3,
@@ -1644,6 +1735,7 @@ export class TaxiVisuals {
     this.tallGrass.update(distance);
     this.mist.update(dt, t, distance, power, flash);
     this.updateCabinLife(dt, t, speed, flash);
+    const prevT = this.lastT;
     this.lastT = t;
     // Small suspension movement + visceral shock micro-jolt + smooth adrenaline FOV punch & Atmosphere fear!
     const bump = (Math.sin(t * 5.6) * 0.0028 + Math.sin(t * 9.9 + 0.7) * 0.0012) * (speed / 6.8);
@@ -1651,12 +1743,12 @@ export class TaxiVisuals {
     const anxiety = taxiAnxietyLevel(t);
     if (livePlay) {
       for (const [idx, beat] of TAXI_SCARE_BEATS.entries()) {
-        if (!this.firedScares.has(idx) && this.lastT < beat && t >= beat) {
+        if (!this.firedScares.has(idx) && prevT < beat && t >= beat) {
           this.firedScares.add(idx);
           g.atmosphere.scare();
           this.fovKick = idx === 0 ? 0.022 : 0.036;
-          // Subtle lateral mirror-charm jolt on Beat 4a/4b side-window slams!
-          if (idx === 3 || idx === 4) this.charmSwing.sideRate -= 5.2;
+          // Subtle lateral mirror-charm jolt on Beat 3a/3b side-window slams!
+          if (idx >= 1) this.charmSwing.sideRate -= 5.2;
         }
       }
     }
@@ -1744,7 +1836,7 @@ export class TaxiVisuals {
       pose = taxiMirrorRiderAt(t),
       form = this.rider;
     form.setEnabled(pose !== null);
-    this.mirror.refreshRate = pose ? 1 : 3;
+    this.mirror.refreshRate = pose ? this.budget.mirrorRateScare : this.budget.mirrorRateIdle;
     // Moody storm blue-grey behind the rear window (real clouds come from sky.dome — never a harsh white bar!).
     const [fr, fg, fb] = MIRROR_FOG;
     this.mirror.clearColor.set(fr + flash * 0.1, fg + flash * 0.13, fb + flash * 0.17, 1);
@@ -1815,11 +1907,15 @@ export class TaxiVisuals {
     if (t <= to) {
       const pose = taxiSpiritAt(t);
       if (pose) {
-        // Where she is (or is about to be shown): her head, from Sora's eyes.
-        const at = Vector3.TransformCoordinates(
-          new Vector3(pose.x, pose.y + 1.45, pose.z),
+        // Where she is (or is about to be shown): her head, from Sora's eyes (zero per-frame alloc).
+        Vector3.TransformCoordinatesFromFloatsToRef(
+          pose.x,
+          pose.y + 1.45,
+          pose.z,
           this.route.computeWorldMatrix(true),
+          this.turnScratch,
         );
+        const at = this.turnScratch;
         const eye = g.camera.globalPosition;
         const flat = Math.hypot(at.x - eye.x, at.z - eye.z);
         this.soraTurnTarget = {
@@ -1875,10 +1971,8 @@ export class TaxiVisuals {
         ),
       );
       this.wheelAngle += (targetAngle - this.wheelAngle) * (1 - Math.exp(-dt * 14));
-      this.wheelBase.multiplyToRef(
-        Quaternion.RotationAxis(Vector3.Up(), this.wheelAngle),
-        this.wheel.rotationQuaternion,
-      );
+      Quaternion.RotationAxisToRef(Vector3.UpReadOnly, this.wheelAngle, this.wheelQuatScratch);
+      this.wheelBase.multiplyToRef(this.wheelQuatScratch, this.wheel.rotationQuaternion);
     }
     // He blinks every few seconds, twice in quick succession now and then, and
     // screws his eyes half shut when something crosses the road.
@@ -1891,13 +1985,15 @@ export class TaxiVisuals {
     const since = t - this.blinkAt,
       lid = since < 0.07 ? since / 0.07 : since < 0.22 ? 1 - (since - 0.07) / 0.15 : 0;
     for (const target of this.blinkTargets) target.influence = Math.max(lid, taxiFlinch(t) * 0.55);
-    // Lips, glances, nods & cap follow the conversation; arms/cuffs steer the wheel & tense with dread!
+    // Lips, glances, nods & cap follow the conversation; snappy opening/closing on spoken Khmer syllables!
     const want = taxiDriverFace(t),
-      follow = 1 - Math.exp(-dt / 0.12);
+      follow = 1 - Math.exp(-dt / 0.12),
+      talkOpen = 1 - Math.exp(-dt / 0.038),
+      talkClose = 1 - Math.exp(-dt / 0.068);
     for (const name of Object.keys(this.face) as (keyof DriverFace)[]) {
-      this.face[name] +=
-        (want[name] - this.face[name]) *
-        (name === "talk" ? Math.min(1, follow * 1.4) : follow * 0.6);
+      const rate =
+        name === "talk" ? (want.talk > this.face.talk ? talkOpen : talkClose) : follow * 0.6;
+      this.face[name] += (want[name] - this.face[name]) * rate;
       for (const target of this.faceTargets.get(name) ?? []) target.influence = this.face[name];
     }
     const wantBody = taxiDriverBody(t, this.wheelAngle),
@@ -1948,10 +2044,17 @@ export class TaxiVisuals {
   /**
    * The cluster's five instruments as a 1930s French car carried them, ivory faces gone
    * the colour of tea: fuel, ammeter, the speedometer, oil pressure and the clock.
+   * Skips redrawing & GPU upload whenever speed hasn't moved measurably (constant cruise).
    */
   private paintDials(speed: number): void {
-    const c = this.dialTexture.getContext() as CanvasRenderingContext2D;
-    c.clearRect(0, 0, 1024, 256);
+    if (Math.abs(speed - this.lastPaintedSpeed) < 0.03) return;
+    this.lastPaintedSpeed = speed;
+    const c = this.dialCtx;
+    const sx = this.dialWidth / 1024;
+    const sy = this.dialHeight / 256;
+    c.save();
+    c.clearRect(0, 0, this.dialWidth, this.dialHeight);
+    c.scale(sx, sy);
     const r = 74;
     const needle = (cx: number, a: number, length: number) => {
       c.strokeStyle = "#1a120a";
@@ -2011,6 +2114,49 @@ export class TaxiVisuals {
       c.arc(cx, 128, 6, 0, Math.PI * 2);
       c.fill();
     }
+    c.restore();
     this.dialTexture.update();
+  }
+
+  /** Enable ghost, mirror rider, and glass marks behind the loading fade so their GPU pipelines compile before play. */
+  setWarmupVisibility(active: boolean): void {
+    this.spirit.setEnabled(active);
+    this.rider.setEnabled(active);
+    if (active) {
+      this.spirit.root.position.set(0, -40, 0);
+      this.spirit.pose("stand", 0, true);
+      this.rider.root.position.set(0.14, -0.49, -1.14);
+      this.rider.pose("stand", 1.5, true);
+      this.mirror.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
+      this.spiritWarm = 0;
+    } else {
+      this.mirror.refreshRate = this.budget.mirrorRateIdle;
+      this.shadowStretch = Number.NaN;
+      this.firedScares.clear();
+      this.lastT = -1;
+    }
+  }
+
+  /** Release all RTTs, dynamic textures, particle systems and shadow maps (important for iOS Safari WebGPU RAM). */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    const scene = this.game.scene;
+    const idx = scene.customRenderTargets.indexOf(this.mirror);
+    if (idx >= 0) scene.customRenderTargets.splice(idx, 1);
+    this.mirror.dispose();
+    this.roadReflection.dispose();
+    this.paddyReflection.dispose();
+    this.glass.dispose();
+    this.rain.dispose();
+    this.tallGrass.dispose();
+    this.mist.dispose();
+    this.dialTexture.dispose();
+    this.waterRipples.dispose();
+    this.puddleRipples?.dispose();
+    this.roadSheenRipples?.dispose();
+    this.bonnetBeads?.dispose();
+    this.headlampShadow?.dispose();
+    this.headlampShadow = null;
   }
 }
