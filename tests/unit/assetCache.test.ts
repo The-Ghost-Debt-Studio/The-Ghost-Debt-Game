@@ -240,4 +240,39 @@ describe("assetCache", () => {
     const afterClear = await getCacheSummary("/");
     expect(afterClear.cachedCount).toBe(0);
   });
+
+  it("checks staleness from headers before reading stale cached bodies into RAM", async () => {
+    const arrayBufferSpy = vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3]).buffer);
+    const fakeMatch = {
+      ok: true,
+      headers: new Headers({ "Content-Length": "3", "X-Asset-Validator": '"v1"' }),
+      arrayBuffer: arrayBufferSpy,
+    } as unknown as Response;
+    const putSpy = vi.fn().mockResolvedValue(undefined);
+    const storage = {
+      open: vi.fn().mockResolvedValue({
+        match: vi.fn().mockResolvedValue(fakeMatch),
+        put: putSpy,
+      }),
+      delete: vi.fn().mockResolvedValue(true),
+    } as unknown as CacheStorage;
+    vi.stubGlobal("caches", storage);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_: string, init?: RequestInit) =>
+        Promise.resolve(
+          init?.method === "HEAD"
+            ? new Response(null, { status: 200, headers: { ETag: '"v2"', "Content-Length": "4" } })
+            : new Response(new Uint8Array([9, 8, 7, 6]), {
+                status: 200,
+                headers: { ETag: '"v2"', "Content-Length": "4" },
+              }),
+        ),
+      ),
+    );
+
+    const bytes = await fetchCachedAsset("/assets/ep1/stale-check-test.glb");
+    expect(Array.from(bytes)).toEqual([9, 8, 7, 6]);
+    expect(arrayBufferSpy).not.toHaveBeenCalled();
+  });
 });

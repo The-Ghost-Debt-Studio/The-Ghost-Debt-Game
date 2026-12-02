@@ -5,6 +5,11 @@ import { setControlText } from "./controlText";
 /** A readable translation alongside the physical journal, with keyboard and button controls. */
 export class DocumentReader {
   private static nextId = 0;
+  private static openCount = 0;
+  /** True while any DocumentReader dialog is open (avoids per-frame DOM queries). */
+  static get anyOpen(): boolean {
+    return DocumentReader.openCount > 0;
+  }
   private readonly overlay = document.createElement("div");
   private readonly panel = document.createElement("article");
   private readonly content = document.createElement("div");
@@ -100,6 +105,7 @@ export class DocumentReader {
   }
 
   show(page: number, onClose: () => void, onPage?: (page: number) => void): void {
+    const wasOpen = this.open;
     this.page = Math.max(0, Math.min(this.pages.length - 1, page));
     this.closeAction = onClose;
     this.pageAction = onPage ?? null;
@@ -107,6 +113,7 @@ export class DocumentReader {
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.panel.hidden = false;
     this.overlay.hidden = false;
+    if (!wasOpen) DocumentReader.openCount++;
     this.paint();
     this.next.focus({ preventScroll: true });
   }
@@ -115,6 +122,7 @@ export class DocumentReader {
     if (!this.open) return;
     this.panel.hidden = true;
     this.overlay.hidden = true;
+    DocumentReader.openCount = Math.max(0, DocumentReader.openCount - 1);
     this.previousFocus?.focus({ preventScroll: true });
     this.closeAction?.();
     this.closeAction = null;

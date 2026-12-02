@@ -31,9 +31,9 @@ export class CheaHands {
     const response = await fetch(base + "chea_hand.mesh");
     if (!response.ok) throw new Error("Chea’s authored hands could not load");
     const asset = decodeHandAsset(await response.arrayBuffer());
-    const skin = new Texture(base + "chea_hand_skin.png", g.scene),
-      normal = new Texture(base + "chea_hand_normal.png", g.scene),
-      rough = new Texture(base + "chea_hand_roughness.png", g.scene);
+    const skin = new Texture(base + "chea_hand_skin.webp", g.scene),
+      normal = new Texture(base + "chea_hand_normal.webp", g.scene),
+      rough = new Texture(base + "chea_hand_roughness.webp", g.scene);
     normal.gammaSpace = rough.gammaSpace = false;
     for (const tex of [skin, normal, rough])
       tex.anisotropicFilteringLevel = g.preset.name === "low" ? 4 : 8;

@@ -55,12 +55,14 @@ export function playTape(stage: HTMLElement, counter: HTMLElement, signal: Abort
   const dust = dustInLamplight(stage.querySelector<HTMLCanvasElement>(".welcome-dust")!);
   let last = performance.now();
   const tick = (now: number) => {
-    const t = now / 1000;
-    const x = 3.2 * Math.sin(t * 0.37) + 1.4 * Math.sin(t * 0.91 + 1.3);
-    const y = 2.4 * Math.sin(t * 0.29 + 0.7) + 1.1 * Math.sin(t * 1.13);
-    const roll = 0.09 * Math.sin(t * 0.21 + 2.1);
-    drift.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${roll.toFixed(3)}deg)`;
-    dust(Math.min(0.05, (now - last) / 1000));
+    if (!document.hidden) {
+      const t = now / 1000;
+      const x = 3.2 * Math.sin(t * 0.37) + 1.4 * Math.sin(t * 0.91 + 1.3);
+      const y = 2.4 * Math.sin(t * 0.29 + 0.7) + 1.1 * Math.sin(t * 1.13);
+      const roll = 0.09 * Math.sin(t * 0.21 + 2.1);
+      drift.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${roll.toFixed(3)}deg)`;
+      dust(Math.min(0.05, (now - last) / 1000));
+    }
     last = now;
     raf = requestAnimationFrame(tick);
   };
@@ -145,38 +147,56 @@ function tapeNoise(canvas: HTMLCanvasElement): () => void {
 function dustInLamplight(canvas: HTMLCanvasElement): (dt: number) => void {
   const context = canvas.getContext("2d");
   if (!context) return () => undefined;
+  const scale = canvas.width / 1920;
   const lamp = { x: 0.612 * canvas.width, y: 0.36 * canvas.height };
+  // Pre-render one soft glow sprite so each frame stamps images instead of allocating
+  // 70 radial gradients per animation frame.
+  const sprite = document.createElement("canvas");
+  sprite.width = 32;
+  sprite.height = 32;
+  const sctx = sprite.getContext("2d");
+  if (sctx) {
+    const gradient = sctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gradient.addColorStop(0, "rgba(255, 228, 190, 1)");
+    gradient.addColorStop(1, "rgba(255, 228, 190, 0)");
+    sctx.fillStyle = gradient;
+    sctx.fillRect(0, 0, 32, 32);
+  }
   const spawn = (anywhere: boolean) => {
     const angle = Math.random() * Math.PI * 2;
     const r = Math.sqrt(Math.random());
     return {
-      x: lamp.x + Math.cos(angle) * r * 260,
-      y: lamp.y + 40 + Math.sin(angle) * r * 300 * (anywhere ? 1 : 0.3) - (anywhere ? 0 : 200),
-      vx: (Math.random() - 0.5) * 4,
-      vy: 2 + Math.random() * 6,
-      size: 0.6 + Math.random() * 1.8,
+      x: lamp.x + Math.cos(angle) * r * 260 * scale,
+      y:
+        lamp.y +
+        (40 + Math.sin(angle) * r * 300 * (anywhere ? 1 : 0.3) - (anywhere ? 0 : 200)) * scale,
+      vx: (Math.random() - 0.5) * 4 * scale,
+      vy: (2 + Math.random() * 6) * scale,
+      radius: (0.6 + Math.random() * 1.8) * 3 * scale,
       phase: Math.random() * 10,
     };
   };
   const motes = Array.from({ length: 70 }, () => spawn(true));
+  const rx = 280 * scale;
+  const ry = 340 * scale;
+  const yOff = 60 * scale;
+  const maxY = lamp.y + 420 * scale;
+  const sway = 3 * scale;
   return (dt) => {
     context.clearRect(0, 0, canvas.width, canvas.height);
     for (const mote of motes) {
       mote.phase += dt;
-      mote.x += (mote.vx + 3 * Math.sin(mote.phase * 0.7)) * dt;
+      mote.x += (mote.vx + sway * Math.sin(mote.phase * 0.7)) * dt;
       mote.y += mote.vy * dt;
-      const d = Math.hypot((mote.x - lamp.x) / 280, (mote.y - lamp.y - 60) / 340);
-      if (d > 1.1 || mote.y > lamp.y + 420) Object.assign(mote, spawn(false));
+      const d = Math.hypot((mote.x - lamp.x) / rx, (mote.y - lamp.y - yOff) / ry);
+      if (d > 1.1 || mote.y > maxY) Object.assign(mote, spawn(false));
       // Drawn outside the picture's grade, so the light is dimmed here to match it.
       const glow = Math.max(0, 1 - d) * (0.55 + 0.45 * Math.sin(mote.phase * 2.3)) * 0.4;
-      const radius = mote.size * 3;
-      const gradient = context.createRadialGradient(mote.x, mote.y, 0, mote.x, mote.y, radius);
-      gradient.addColorStop(0, `rgba(255, 228, 190, ${glow.toFixed(3)})`);
-      gradient.addColorStop(1, "rgba(255, 228, 190, 0)");
-      context.fillStyle = gradient;
-      context.beginPath();
-      context.arc(mote.x, mote.y, radius, 0, Math.PI * 2);
-      context.fill();
+      if (glow <= 0.005) continue;
+      const r = mote.radius;
+      context.globalAlpha = glow;
+      context.drawImage(sprite, mote.x - r, mote.y - r, r * 2, r * 2);
     }
+    context.globalAlpha = 1;
   };
 }

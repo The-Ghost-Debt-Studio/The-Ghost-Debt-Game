@@ -551,7 +551,7 @@ export class DeskModels {
     // with plain portrait UVs, independent of the village's texture atlas.
     const photoMat = this.mat("framed_photograph", authoredFrame ? "#c9c5ba" : "#ffffff", 0.86);
     photoMat.albedoTexture = new Texture(
-      `${import.meta.env.BASE_URL}assets/ep1/T_ep1_photo_sok_BC.png`,
+      `${import.meta.env.BASE_URL}assets/ep1/T_ep1_photo_sok_BC.webp`,
       this.scene,
     );
     const photo = CreatePlane(
