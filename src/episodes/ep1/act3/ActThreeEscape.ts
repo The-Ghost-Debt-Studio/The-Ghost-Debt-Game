@@ -2,11 +2,14 @@ import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { language } from "@/data/strings";
 import type { Game } from "@/core/Game";
 import type { VillageLights } from "../act1/VillageLights";
 import type { Vigil } from "../act1/Vigil";
 import type { VillageAudio } from "../audio/VillageAudio";
 import type { SurvivalAudio } from "../audio/SurvivalAudio";
+import type { VillageVoice } from "../audio/VillageVoice";
+import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 import { Preay, PREAY_EYE_HEIGHT } from "../entities/Preay";
 import {
   ESCAPE_GHOST_SPAWN,
@@ -51,6 +54,7 @@ export class ActThreeEscape {
     private readonly survivalAudio: SurvivalAudio | null = null,
     private readonly groundAt: (x: number, z: number) => number = () => 0,
     private readonly saveProgress: () => Promise<unknown> = () => Promise.resolve(),
+    private readonly voice: VillageVoice | null = null,
   ) {
     this.root = new TransformNode("ep1_escape_pursuer", game.scene);
     this.form = new Preay(preayAsset, "escape_pursuer", 3.2);
@@ -219,11 +223,7 @@ export class ActThreeEscape {
     g.player.jolt?.(0.8);
     g.flags.set("ep1.escape.started", true);
 
-    void g.subtitles.say(
-      "Sora",
-      "She knows I took the token—run downstairs to the funeral altar!",
-      4.2,
-    );
+    this.say("E1-A3-ESC-1");
   }
 
   private finishEscape(): void {
@@ -237,11 +237,7 @@ export class ActThreeEscape {
     this.villageAudio.playScare("apparition", this.brain.position);
     this.survivalAudio?.playRelievedExhale(1.1);
     g.player.jolt?.(0.45);
-    void g.subtitles.say(
-      "Sora",
-      "The funeral fire held her back… place the bronze token in the burner now!",
-      4.5,
-    );
+    this.say("E1-A3-ESC-2");
     void this.saveProgress();
   }
 
@@ -249,6 +245,7 @@ export class ActThreeEscape {
     if (this.recovering) return;
     this.recovering = true;
     const g = this.game;
+    this.voice?.stop(true);
     g.bus.emit("player:caught", { by: "act3_escape" });
     g.cutscene = true;
     g.threatActive = true;
@@ -296,11 +293,18 @@ export class ActThreeEscape {
     g.gated.holdStill = false;
     g.gated.holdLook = false;
     this.recovering = false;
-    void g.subtitles.say(
-      "Sora",
-      "The token is still in my hand… sprint straight for the front stairs!",
-      4.5,
-    );
+    this.say("E1-A3-ESC-3");
+  }
+
+  private say(id: VillageLineId): void {
+    if (this.voice) {
+      void this.voice.say(id);
+      return;
+    }
+    const line = VILLAGE_DIALOGUE[id];
+    const speaker = villageSpeakerName(line.speaker, language);
+    const text = language === "km" ? line.km : line.text;
+    void this.game.subtitles.say(speaker, text, line.seconds);
   }
 
   stop(): void {

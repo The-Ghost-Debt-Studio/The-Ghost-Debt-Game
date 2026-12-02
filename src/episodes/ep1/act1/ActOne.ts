@@ -71,6 +71,7 @@ import { BarnGate, BARN_GATE_MESH } from "../act3/BarnGate";
 import { Trapdoor, TRAPDOOR_MESH } from "./Trapdoor";
 import { cullVillageRoad, dressVillageRoad } from "./villageRoadLook";
 import { VillageAudio, ep1AudioUrls } from "../audio/VillageAudio";
+import { VillageVoice } from "../audio/VillageVoice";
 import { VillageHorrorDirector } from "../village/VillageHorrorDirector";
 import { VillagePuzzles } from "../village/VillagePuzzles";
 import { openWalkableShopInteriors } from "../village/openShopInteriors";
@@ -128,6 +129,7 @@ export class ActOne {
   barnGate!: BarnGate;
   trapdoor!: Trapdoor;
   villageAudio!: VillageAudio;
+  voice!: VillageVoice;
   survivalAudio!: SurvivalAudio;
   horror!: VillageHorrorDirector;
   puzzles!: VillagePuzzles;
@@ -149,6 +151,7 @@ export class ActOne {
   private wasFlashing = false;
   private candlelit = 0;
   private housebound = 0;
+  private lampOffAdapt = 0;
   private readonly objectives = new Objectives();
   private objectivesVisible = false;
   private objectivesDirty = true;
@@ -330,6 +333,7 @@ export class ActOne {
     }
 
     this.villageAudio = new VillageAudio(game.audio);
+    this.voice = new VillageVoice(game, this.villageAudio);
     this.barnGate = new BarnGate(game, this.area);
     this.trapdoor = new Trapdoor(game, this.area);
     this.vigil = new Vigil(game, this.area, this.lights);
@@ -365,6 +369,7 @@ export class ActOne {
       this.objectives.dispose();
       this.survivalUi.dispose();
       this.survivalAudio?.dispose();
+      this.voice?.dispose();
       game.player.staminaEnabled = false;
       game.player.onExhausted = null;
     });
@@ -378,6 +383,7 @@ export class ActOne {
     game.bus.on("upkeep:expired", markObjectivesDirty);
     game.bus.on("interact:focus", ({ id }) => this.showFocusHint(id));
     game.bus.on("player:caught", ({ by }) => {
+      this.voice?.stop(true);
       if (by === "krasue") return;
       this.villageAudio.playScare("jumpscare", game.camera.globalPosition);
       game.atmosphere.scare();
@@ -396,10 +402,11 @@ export class ActOne {
       (x, z) => this.border.groundAt(x, z),
       this.night,
       this.vigil,
+      this.voice,
     );
     await this.horror.load();
 
-    this.betel = new BetelOffering(game, this.area, offeringModels);
+    this.betel = new BetelOffering(game, this.area, offeringModels, this.voice);
     this.beats = new ActOneBeats(
       game,
       this.area,
@@ -408,6 +415,7 @@ export class ActOne {
       this.betel,
       this.night,
       arrivalModels,
+      this.voice,
     );
 
     if (!actTwo && !game.flags.has("ep1.village.puzzlesActive")) {
@@ -426,9 +434,15 @@ export class ActOne {
         onClockCursed: () => this.horror.mistake("clock"),
         onMilestoneClock: (time, label) => this.clock.announce(time, label, true),
       },
+      this.voice,
     );
 
-    this.investigation = new SokInvestigation(game, sokModels, () => this.beats.saveProgress());
+    this.investigation = new SokInvestigation(
+      game,
+      sokModels,
+      () => this.beats.saveProgress(),
+      this.voice,
+    );
     this.walker = new HallwayWalker(
       game,
       walkerModels,
@@ -438,8 +452,14 @@ export class ActOne {
       this.villageAudio,
       this.survivalAudio,
     );
-    this.desk = new DeskInvestigation(game, this.area, deskModels, this.vigil, this.lights, () =>
-      this.beats.saveProgress(),
+    this.desk = new DeskInvestigation(
+      game,
+      this.area,
+      deskModels,
+      this.vigil,
+      this.lights,
+      () => this.beats.saveProgress(),
+      this.voice,
     );
     this.hunt = new UnderHouseHunt(
       game,
@@ -448,11 +468,18 @@ export class ActOne {
       () => this.beats.captureProgress(),
       () => this.beats.saveProgress(),
       this.villageAudio,
+      this.voice,
     );
-    this.chest = new ChestInvestigation(game, chestModels, corpseModels, () => {
-      this.hunt.refreshCheckpoint();
-      return this.beats.saveProgress();
-    });
+    this.chest = new ChestInvestigation(
+      game,
+      chestModels,
+      corpseModels,
+      () => {
+        this.hunt.refreshCheckpoint();
+        return this.beats.saveProgress();
+      },
+      this.voice,
+    );
     this.escape = new ActThreeEscape(
       game,
       preay,
@@ -462,14 +489,22 @@ export class ActOne {
       this.survivalAudio,
       (x, z) => this.border.groundAt(x, z),
       () => this.beats.saveProgress(),
+      this.voice,
     );
     this.resolution = new DawnResolution(
       game,
       () => this.beats.captureProgress(),
       () => this.dawn(),
+      this.voice,
     );
-    this.ritual = new FinalRitual(game, this.area, this.lights, () => this.beats.saveProgress());
-    this.krasue = new KrasueEncounter(game, this.vigil, this.villageAudio);
+    this.ritual = new FinalRitual(
+      game,
+      this.area,
+      this.lights,
+      () => this.beats.saveProgress(),
+      this.voice,
+    );
+    this.krasue = new KrasueEncounter(game, this.vigil, this.villageAudio, this.voice);
     this.hunt.onJarOpened = (jar) => this.horror.jarOpened(jar.id, jar.root, jar.contents);
 
     this.saveShrine = new PhraPhum(game, SAVE_SHRINE_POSITION);
@@ -596,24 +631,39 @@ export class ActOne {
     this.candlelit += (inside - this.candlelit) * Math.min(1, dt * 1.5);
     const rooms = inHouseRooms(feet) ? 1 : 0;
     this.housebound += (rooms - this.housebound) * Math.min(1, dt * 1.2);
+    const lampOffTarget = this.lights.lampFlame < 0.08 ? 1 : 0;
+    this.lampOffAdapt += (lampOffTarget - this.lampOffAdapt) * Math.min(1, dt * 1.35);
+
     const k = this.candlelit;
     const h = this.housebound * (1 - k);
+    const indoors = Math.max(k, h);
+    const darkAdapt = indoors * this.lampOffAdapt;
     const mix = (night: number, funeral: number, house: number) =>
       night + (funeral - night) * k + (house - night) * h;
-    this.lights.indoors = Math.max(k, h);
-    sight.diffuse.set(0.55 + 0.27 * k, 0.62 + 0.02 * k, 0.75 - 0.3 * k);
-    atmosphere.nightSightIntensity =
+    this.lights.indoors = indoors;
+
+    // Cool moonlit tint inside unlit rooms so dark walls, doorways and stairs stay readable without a lamp.
+    sight.diffuse.set(
+      0.55 + 0.24 * k * (1 - this.lampOffAdapt * 0.65) + 0.06 * darkAdapt,
+      0.62 + 0.02 * k + 0.06 * darkAdapt,
+      0.75 - 0.28 * k * (1 - this.lampOffAdapt * 0.65) + 0.07 * darkAdapt,
+    );
+    const baseSight =
       VILLAGE_NIGHT.nightSightIntensity * mix(1, FUNERAL_LOOK.nightSight, HOUSE_LOOK.nightSight);
-    atmosphere.baseExposure = mix(
+    atmosphere.nightSightIntensity = Math.max(
+      baseSight,
+      VILLAGE_NIGHT.nightSightIntensity * (0.4 + 1.15 * darkAdapt),
+    );
+    sight.range = VILLAGE_NIGHT.nightSightRange + 5.2 * darkAdapt;
+
+    const baseExp = mix(
       VILLAGE_NIGHT.baseExposure,
       FUNERAL_LOOK.baseExposure,
       HOUSE_LOOK.baseExposure,
     );
-    atmosphere.maxExposure = mix(
-      VILLAGE_NIGHT.maxExposure,
-      FUNERAL_LOOK.maxExposure,
-      HOUSE_LOOK.maxExposure,
-    );
+    const maxExp = mix(VILLAGE_NIGHT.maxExposure, FUNERAL_LOOK.maxExposure, HOUSE_LOOK.maxExposure);
+    atmosphere.baseExposure = baseExp + 0.16 * darkAdapt;
+    atmosphere.maxExposure = Math.max(maxExp, maxExp + (2.15 - maxExp) * darkAdapt);
     if (h > k) atmosphere.blendGrade(NIGHT_GRADE, HOUSE_LOOK.grade, h);
     else atmosphere.blendGrade(NIGHT_GRADE, FUNERAL_LOOK.grade, k);
   }
@@ -695,23 +745,28 @@ export class ActOne {
       this.lowMist = new LowGroundMist(game.scene, GROUND_MIST, spawnForestWisp, mistCount);
     }
 
-    game.wind.base = 0.55;
-    game.wind.sway = 0;
+    game.wind.base = 0.42;
+    // Subtle, calm leaf breathing without heavy swinging trunks.
+    game.wind.sway = 0.14;
     game.scene.onDisposeObservable.addOnce(() => (game.wind.sway = 1));
     game.scene.onBeforeRenderObservable.add(() => this.update(game.deltaSeconds));
     if (import.meta.env.DEV) (window as unknown as { act: ActOne }).act = this;
 
-    // Prefetch primary rain buffer while the Enter prompt is visible (no playback yet).
+    // Prefetch primary rain buffer and Act I roadside dialogue while the Enter prompt is visible (no playback yet).
     const rainPreload = game.audio
       ? game.audio.load(ep1AudioUrls("amb_ep1_village_rain")).catch(() => null)
       : Promise.resolve(null);
+    void this.voice.preload("act1");
 
     game.cutscene = true;
     await game.fade.to(1, 0);
-    await game.fade.waitForEnter(() => {
-      void game.input.lockPointer();
-      void game.audio?.unlock();
-    });
+    await game.fade.waitForEnter(
+      () => {
+        void game.input.lockPointer();
+        void game.audio?.unlock();
+      },
+      { scene: "village" },
+    );
     // Start revealing the village immediately upon Enter while audio loads in parallel waves
     // so the player never stares at a black screen with ambience already playing.
     void game.audio?.unlock().catch(() => undefined);
@@ -774,7 +829,21 @@ export class ActOne {
   }
 
   private update(dt: number): void {
-    if (!this.running) return;
+    if (!this.running) {
+      // Keep the village sky, lanterns, rain, and night adaptation softly alive behind the entry veil.
+      const eye = this.game.camera.globalPosition;
+      this.candlelitSight(dt);
+      this.lights.update(dt);
+      this.rainAt.set(eye.x, eye.y + 7, eye.z);
+      this.rain.light(this.lights.storm.level, 0, 0.55);
+      this.sky.update(
+        this.lights.storm.level,
+        this.game.pipeline.main.imageProcessing.exposure,
+        dt,
+      );
+      this.game.atmosphere.update(dt, this.lights.lightAtEye(eye));
+      return;
+    }
     const game = this.game;
     const eye = game.camera.globalPosition;
     if (this.rainSound && this.rainFade < 1 && !this.resolution.active) {
@@ -941,6 +1010,8 @@ export class ActOne {
     this.rain.system.stop();
     this.rainSound?.stop();
     this.score.pressure(0);
+    this.voice.stop(true);
+    void this.voice.preload("dawn");
     this.villageAudio.stopAll();
     g.wind.base = 0.16;
     g.wind.calm = 0;
@@ -1016,7 +1087,8 @@ export class ActOne {
           ? await rainPreload
           : await audio.load(ep1AudioUrls("amb_ep1_village_rain"));
       if (disposed()) return;
-      this.rainTargetVolume = recRain ? 0.66 : 0.34;
+      // Keep outdoor monsoon rain soft and misty so speech, footsteps and eerie rural cues stay clear.
+      this.rainTargetVolume = recRain ? 0.22 : 0.14;
       this.rainFade = 0;
       const rain = await audio.sound(
         "village_rain",
@@ -1049,6 +1121,7 @@ export class ActOne {
       this.windAudio.makeSounds(),
       this.puzzles.makeSounds(),
       this.beats.makeSounds(),
+      this.voice.preload("act1"),
     ];
 
     const startWave2 = () => [
@@ -1061,6 +1134,9 @@ export class ActOne {
       this.hunt.makeSounds(),
       this.chest.makeSounds(),
       this.ritual.makeSounds(),
+      this.voice.preload("act2"),
+      this.voice.preload("act3"),
+      this.voice.preload("dawn"),
     ];
 
     // If resuming Act II or Act III, load later-act sounds alongside Wave 1; otherwise

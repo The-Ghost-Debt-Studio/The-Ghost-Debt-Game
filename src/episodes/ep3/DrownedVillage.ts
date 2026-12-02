@@ -295,10 +295,13 @@ export class DrownedVillage {
     g.scene.onBeforeRenderObservable.add(() => this.update(g.deltaSeconds));
     if (import.meta.env.DEV) (window as unknown as { village: DrownedVillage }).village = this;
     await g.fade.to(1, 0);
-    await g.fade.waitForEnter(() => {
-      void g.input.lockPointer();
-      void g.audio?.unlock();
-    });
+    await g.fade.waitForEnter(
+      () => {
+        void g.input.lockPointer();
+        void g.audio?.unlock();
+      },
+      { scene: "drowned" },
+    );
     if (!g.flags.get("ep3.started", false)) {
       document.exitPointerLock();
       await g.fade.show({
@@ -964,7 +967,22 @@ export class DrownedVillage {
     }
   }
   private update(dt: number): void {
-    if (!this.running) return;
+    if (!this.running) {
+      this.time += dt;
+      this.cinematics.updateAmbient(this.time);
+      const s = this.progress.stage;
+      this.water.update(
+        dt,
+        this.progress.flags.get("ep3.pump.running", false) && s === "vault"
+          ? -1.8
+          : s === "memory"
+            ? -1.85
+            : 0.5,
+        null,
+        !["market", "memory", "dawn", "complete"].includes(s),
+      );
+      return;
+    }
     const g = this.game,
       p = this.progress,
       s = p.stage,
