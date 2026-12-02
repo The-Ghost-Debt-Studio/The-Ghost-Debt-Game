@@ -1,4 +1,5 @@
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
+import { language } from "@/data/strings";
 import type { Game } from "@/core/Game";
 import { ChestProgress, CHEST_ITEMS, type ChestItem } from "./ChestProgress";
 import type { ChestModels } from "./ChestModels";
@@ -7,6 +8,8 @@ import { CorpseProgress } from "./CorpseProgress";
 import type { CorpseModels } from "./CorpseModels";
 import { boardCreak, seededRandom } from "@/audio/synth";
 import { drawerOpen, pickUp } from "../audio/prologueSounds";
+import type { VillageVoice } from "../audio/VillageVoice";
+import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 
 /** A3-02, A3-05–06. The chest discoveries prepare the later CP6 ritual. */
 export class ChestInvestigation {
@@ -23,6 +26,7 @@ export class ChestInvestigation {
     readonly models: ChestModels,
     readonly body: CorpseModels,
     private readonly saveProgress: () => Promise<unknown>,
+    private readonly voice: VillageVoice | null = null,
   ) {
     this.progress = new ChestProgress(game.flags, game.inventory);
     this.corpse = new CorpseProgress(game.flags);
@@ -30,7 +34,7 @@ export class ChestInvestigation {
     models.restore(this.progress.planksOpen, this.progress.unlocked, (id) =>
       this.progress.taken(id),
     );
-    this.coffin = new CoffinEncounter(game, body, saveProgress);
+    this.coffin = new CoffinEncounter(game, body, saveProgress, voice);
     game.interaction.add("interact_loose_planks", models.planks);
     game.interaction.add("interact_hidden_chest", models.chest);
     for (const id of CHEST_ITEMS) game.interaction.add(`interact_chest_${id}`, models.pickups[id]);
@@ -109,7 +113,7 @@ export class ChestInvestigation {
       this.remember("SB-07");
       this.entryDelay = 4;
       g.hints.show("note.ritualPrepared", 9);
-      this.say("Before three. The burner. The blessed matches. Don’t turn around.", 6);
+      this.say("E1-A3-06-1");
       g.bus.emit("sequence:end", { id: "A3-05" });
       g.bus.emit("sequence:start", { id: "A3-06" });
       void this.saveProgress();
@@ -142,15 +146,24 @@ export class ChestInvestigation {
         folded_slip: "note.slipTaken",
       };
       g.hints.show(note[item], 6);
-      if (item === "bronze_token") this.say("Grandfather’s token. This is the first seal.", 4);
+      if (item === "bronze_token") this.say("E1-A3-05-1");
       if (item === "seal_map") this.remember("SB-CHEST-MAP");
       if (item === "folded_slip") this.remember("SB-CHEST-SLIP");
       this.entryDelay = 3;
     }
     void this.saveProgress();
   }
-  private say(text: string, seconds: number): void {
-    this.dialogue = this.dialogue.then(() => this.game.subtitles.say("Sora", text, seconds));
+  private say(id: VillageLineId): void {
+    this.dialogue = this.dialogue.then(async () => {
+      if (this.voice) {
+        await this.voice.say(id);
+        return;
+      }
+      const line = VILLAGE_DIALOGUE[id];
+      const speaker = villageSpeakerName(line.speaker, language);
+      const text = language === "km" ? line.km : line.text;
+      await this.game.subtitles.say(speaker, text, line.seconds);
+    });
   }
   private remember(id: string): void {
     const g = this.game;

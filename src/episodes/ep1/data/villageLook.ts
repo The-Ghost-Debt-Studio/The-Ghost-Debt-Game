@@ -40,43 +40,39 @@ export const FUNERAL_GRADE: GradeParams = {
  * to the village's 2.4 (which doubled the mats and lit the jungle beyond).
  */
 export const FUNERAL_LOOK = {
-  baseExposure: 1.0,
-  maxExposure: 1.12,
+  baseExposure: 1.06,
+  maxExposure: 1.32,
   /**
-   * Of the village's night sight, the share left under the funeral: none. It rides
-   * with Sora, so a torn cloth at arm's length glowed grey-blue where the previews
-   * have it black against the candles.
+   * Subtle floor under the funeral so turning the lamp off never leaves the player blind;
+   * ActOne expands indoor dark-adaptation further whenever Sora's lamp is off.
    */
-  nightSight: 0,
+  nightSight: 0.25,
   /** Of the village's blue-grey mist light, the share left (the lightning's stays). */
-  mist: 0,
+  mist: 0.08,
   grade: FUNERAL_GRADE,
 } as const;
 
 /**
- * In the house's rooms (the user, Nov 24, 2026: "make the whole house clean but more
- * scary, darkness and horribles"): shadows pressed down and a little cold against the
- * lamps' amber, the colour drained a step further than the night outside.
+ * In the house's rooms: moody cool shadows against the lamps' amber without crushing
+ * unlit walls, stairs, and furniture into unreadable pitch black.
  */
 export const HOUSE_GRADE: GradeParams = {
   ...NIGHT_GRADE,
-  saturation: -0.2,
-  shadows: { tint: tintFromHex("#5E6B73"), strength: 0.34 },
-  blackPoint: 0.012,
+  saturation: -0.18,
+  shadows: { tint: tintFromHex("#657582"), strength: 0.3 },
+  blackPoint: 0.004,
 };
 
 /**
- * Up in the rooms the eye stays low, so past Sora's lantern and the house's few lamps the
- * rooms go black: the village's exposure (1.65 to 2.4) lit the boards grey-green from
- * wall to wall. Night sight mostly goes too (it rides with Sora, so the far end of a
- * corridor stayed readable).
+ * Up in the rooms the eye stays darker than outside when the lamp burns, while leaving
+ * enough dark-adaptation range and night sight so rooms stay navigable with the lamp off.
  */
 export const HOUSE_LOOK = {
-  baseExposure: 1.08,
-  maxExposure: 1.4,
-  /** Of the village's night sight, the share left in the rooms. */
-  nightSight: 0.3,
+  baseExposure: 1.22,
+  maxExposure: 1.64,
+  /** Of the village's night sight, the share left in the rooms with the lamp lit. */
+  nightSight: 0.62,
   /** Of the village's blue-grey mist light, the share left (the lightning's stays). */
-  mist: 0.35,
+  mist: 0.42,
   grade: HOUSE_GRADE,
 } as const;

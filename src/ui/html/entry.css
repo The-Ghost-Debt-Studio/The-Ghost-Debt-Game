@@ -1,6 +1,6 @@
-/* The listening threshold. Scoped to entry; story title cards stay separate. It matches
-   the title screen: its tape of the studio out of focus, scan lines and snow, the logo, tape
-   capitals and the menu's red bar with its blinking play mark. */
+/* The listening threshold. Scoped to entry; story title cards stay separate. It dynamically
+   frames the live upcoming 3D scene out of focus behind VHS scan lines, scene-specific tinting,
+   the logo, tape capitals and the menu's red bar with its blinking play mark. */
 .story-fade.waiting {
   --entry-bone: var(--ui-text);
   --entry-blood: var(--ui-accent);
@@ -15,6 +15,11 @@
   isolation: isolate;
 }
 
+/* When a live upcoming 3D scene is rendered on #game, let it breathe right through the VHS veil. */
+.story-fade.waiting.entry-live {
+  background: transparent;
+}
+
 .entry-atmosphere {
   position: fixed;
   inset: 0;
@@ -23,7 +28,7 @@
   pointer-events: none;
 }
 
-/* The studio, graded as on the title and blurred, as if the eyes have not adjusted yet. */
+/* Standalone fallback still (used by isolated UI tests without a running 3D scene). */
 .entry-room {
   position: absolute;
   inset: -4%;
@@ -32,7 +37,111 @@
   animation: entry-breathe 14s ease-in-out infinite alternate;
 }
 
-.entry-atmosphere::after {
+/* Live blurred VHS grading over the actual upcoming 3D scene behind #overlay. */
+.entry-live-veil {
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(5px) brightness(0.85) contrast(1.12) saturate(0.86) sepia(0.08);
+  -webkit-backdrop-filter: blur(5px) brightness(0.85) contrast(1.12) saturate(0.86) sepia(0.08);
+  animation: entry-veil-in 0.7s ease-out both;
+}
+
+.entry-scene-tint {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 72% 64% at 50% 50%,
+    rgb(4 4 4 / 0.16),
+    rgb(4 4 4 / 0.62) 72%,
+    rgb(2 2 2 / 0.92)
+  );
+}
+
+/* Scene-specific atmospheric grading matched to each chapter's lighting & mood. */
+.entry-atmosphere[data-scene="studio"] .entry-live-veil {
+  backdrop-filter: blur(5.5px) brightness(0.76) contrast(1.12) saturate(0.82) sepia(0.14);
+  -webkit-backdrop-filter: blur(5.5px) brightness(0.76) contrast(1.12) saturate(0.82) sepia(0.14);
+}
+.entry-atmosphere[data-scene="studio"] .entry-scene-tint {
+  background: radial-gradient(
+    ellipse 64% 58% at 50% 48%,
+    rgb(46 28 14 / 0.14),
+    rgb(8 10 18 / 0.68) 76%,
+    rgb(2 3 6 / 0.94)
+  );
+}
+
+.entry-atmosphere[data-scene="taxi"] .entry-live-veil {
+  backdrop-filter: blur(5px) brightness(0.88) contrast(1.16) saturate(0.84);
+  -webkit-backdrop-filter: blur(5px) brightness(0.88) contrast(1.16) saturate(0.84);
+}
+.entry-atmosphere[data-scene="taxi"] .entry-scene-tint {
+  background:
+    radial-gradient(
+      ellipse 68% 58% at 50% 46%,
+      rgb(14 26 30 / 0.12),
+      rgb(4 10 14 / 0.66) 74%,
+      rgb(2 4 6 / 0.94)
+    ),
+    linear-gradient(180deg, rgb(6 14 18 / 0.36) 0%, transparent 40%, rgb(18 10 6 / 0.42) 100%);
+}
+
+.entry-atmosphere[data-scene="village"] .entry-live-veil {
+  backdrop-filter: blur(4.5px) brightness(1.08) contrast(1.12) saturate(0.92);
+  -webkit-backdrop-filter: blur(4.5px) brightness(1.08) contrast(1.12) saturate(0.92);
+}
+.entry-atmosphere[data-scene="village"] .entry-scene-tint {
+  background:
+    radial-gradient(
+      ellipse 74% 64% at 50% 52%,
+      rgb(12 18 12 / 0.08),
+      rgb(5 8 6 / 0.54) 74%,
+      rgb(2 3 2 / 0.9)
+    ),
+    linear-gradient(180deg, rgb(4 8 10 / 0.34) 0%, transparent 42%, rgb(16 12 8 / 0.44) 100%);
+}
+
+.entry-atmosphere[data-scene="pagoda"] .entry-live-veil {
+  backdrop-filter: blur(5px) brightness(0.92) contrast(1.14) saturate(0.85) sepia(0.08);
+  -webkit-backdrop-filter: blur(5px) brightness(0.92) contrast(1.14) saturate(0.85) sepia(0.08);
+}
+.entry-atmosphere[data-scene="pagoda"] .entry-scene-tint {
+  background: radial-gradient(
+    ellipse 70% 62% at 50% 50%,
+    rgb(22 18 12 / 0.12),
+    rgb(6 8 12 / 0.6) 74%,
+    rgb(2 3 5 / 0.92)
+  );
+}
+
+.entry-atmosphere[data-scene="drowned"] .entry-live-veil {
+  backdrop-filter: blur(5px) brightness(0.84) contrast(1.12) saturate(0.78);
+  -webkit-backdrop-filter: blur(5px) brightness(0.84) contrast(1.12) saturate(0.78);
+}
+.entry-atmosphere[data-scene="drowned"] .entry-scene-tint {
+  background: radial-gradient(
+    ellipse 72% 62% at 50% 50%,
+    rgb(12 22 26 / 0.14),
+    rgb(4 10 13 / 0.64) 74%,
+    rgb(2 5 7 / 0.93)
+  );
+}
+
+/* Smooth black dip when pressing Enter so removing .waiting never flashes before scene fade-in. */
+.entry-shroud {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #000;
+  opacity: 0;
+  transition: opacity 0.52s ease;
+}
+
+.story-fade.waiting.entering .entry-shroud {
+  opacity: 1;
+}
+
+.entry-atmosphere:not([data-scene])::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -194,22 +303,25 @@
   background: var(--entry-blood);
   box-shadow: 0 0 8px rgb(179 35 26 / 0.8);
   opacity: 0;
+  animation: entry-whisper 6.5s ease-in-out infinite;
 }
 
-.entry-ears.whispering b::after {
-  animation: entry-whisper var(--whisper) ease-in-out both;
+.entry-ears span:first-of-type {
+  animation: entry-ear 6.5s ease-out infinite;
 }
 
-.entry-ears.whispering span:first-of-type {
-  animation: entry-ear var(--whisper) ease-out both;
-}
-
-.entry-ears.whispering span:last-of-type {
-  animation: entry-ear-late var(--whisper) ease-in-out both;
+.entry-ears span:last-of-type {
+  animation: entry-ear-late 6.5s ease-in-out infinite;
 }
 
 .entering .story-entry {
   transform: translateY(-8px);
+}
+
+@keyframes entry-veil-in {
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes entry-breathe {
@@ -276,8 +388,11 @@
 @media (prefers-reduced-motion: reduce) {
   .story-card.story-entry,
   .entry-room,
+  .entry-live-veil,
+  .entry-shroud,
   .entry-begin::before,
-  .entry-ears * {
+  .entry-ears *,
+  .entry-ears b::after {
     transition: none;
     animation: none !important;
   }

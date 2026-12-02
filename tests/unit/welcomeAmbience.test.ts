@@ -163,4 +163,21 @@ describe("welcome music", () => {
     expect(blocked.started).toBe(false);
     blocked.dispose();
   });
+
+  it("supports custom level and fade durations for pause and entry screens", async () => {
+    vi.useFakeTimers();
+    const { context, master, music, createContext, createAudio } = audioFixture();
+    const sound = new WelcomeAmbience(true, createContext, createAudio, {
+      level: 0.48,
+      fadeIn: 0.55,
+      fadeOut: 0.35,
+    });
+    expect(await sound.unlock()).toBe(true);
+    expect(master.gain.setTargetAtTime).toHaveBeenLastCalledWith(0.48, 10, 0.55);
+    sound.dispose();
+    expect(master.gain.linearRampToValueAtTime).toHaveBeenCalledExactlyOnceWith(0, 10.35);
+    await vi.advanceTimersByTimeAsync(450);
+    expect(music.pause).toHaveBeenCalledTimes(1);
+    expect(context.close).toHaveBeenCalledTimes(1);
+  });
 });

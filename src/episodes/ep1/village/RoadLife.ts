@@ -20,6 +20,7 @@ import { seededRandom } from "@/audio/synth";
 import type { VillageLights } from "../act1/VillageLights";
 import { wisp } from "../act1/FuneralRoom";
 import { ep1AudioUrls } from "../audio/VillageAudio";
+import type { VillageVoice } from "../audio/VillageVoice";
 import {
   CLOSING,
   MOTO_ENGINE,
@@ -242,6 +243,7 @@ export class RoadLife {
   constructor(
     private readonly game: Game,
     private readonly lights: VillageLights,
+    private readonly voice: VillageVoice | null = null,
   ) {
     const scene = game.scene;
     this.iron = new PBRMaterial("M_road_gate_iron", scene);
@@ -359,6 +361,14 @@ export class RoadLife {
         this.shutter.spatial.position = spec.door.add(new Vector3(0, 1.1, 0));
         this.shutter.playbackRate = 0.94 + this.rand() * 0.1;
         this.shutter.play();
+      }
+      if (
+        since >= 0.5 &&
+        !this.game.flags.get("ep1.voice.firstShopGate", false) &&
+        !this.game.cutscene
+      ) {
+        this.game.flags.set("ep1.voice.firstShopGate", true);
+        void this.voice?.say("E1-V01-SHOP", { yieldIfActive: true });
       }
       if (since >= 0) closing.gate.pose(Math.max(0.0001, gateTravel(since)));
       if (since >= CLOSING.gateTakes) closing.gate.lock();

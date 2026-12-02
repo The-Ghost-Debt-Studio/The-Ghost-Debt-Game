@@ -9,6 +9,7 @@ import type { Vigil } from "../act1/Vigil";
 import type { VillageLights } from "../act1/VillageLights";
 import { JarFace } from "../act3/JarFace";
 import type { VillageAudio } from "../audio/VillageAudio";
+import type { VillageVoice } from "../audio/VillageVoice";
 import {
   FIELD_SPOTS,
   HOUSE_DOORWAY_SPOT,
@@ -74,9 +75,10 @@ export class VillageHorrorDirector {
     groundAt: (x: number, z: number) => number,
     private readonly night: NightLife,
     private readonly vigil: Vigil,
+    voice: VillageVoice | null = null,
   ) {
     this.groundAt = groundAt;
-    this.road = new RoadLife(game, lights);
+    this.road = new RoadLife(game, lights, voice);
     this.sightings = new PreaySightings(game, lights, villageAudio, preayAsset, groundAt);
     this.sightings.onSeenInField = () => this.night.hushDogs();
     this.vigilWrong = new VigilWrongness(game, lights);

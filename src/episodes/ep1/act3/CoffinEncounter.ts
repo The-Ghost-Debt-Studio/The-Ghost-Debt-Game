@@ -1,3 +1,4 @@
+import { language } from "@/data/strings";
 import type { Game } from "@/core/Game";
 import type { CorpseModels } from "./CorpseModels";
 import { CoffinProgress } from "./CoffinProgress";
@@ -7,6 +8,8 @@ import { coffinKnock } from "../audio/actThreeSounds";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { COFFIN, inHall } from "../data/funeral";
 import { ep1AudioUrls } from "../audio/VillageAudio";
+import type { VillageVoice } from "../audio/VillageVoice";
+import { VILLAGE_DIALOGUE, villageSpeakerName } from "../data/villageDialogue";
 
 export class CoffinEncounter {
   readonly progress: CoffinProgress;
@@ -17,6 +20,7 @@ export class CoffinEncounter {
     private game: Game,
     private body: CorpseModels,
     private save: () => Promise<unknown>,
+    private voice: VillageVoice | null = null,
   ) {
     this.progress = new CoffinProgress(game.flags);
     game.interaction.add("interact_coffin_close", body.closeGrip);
@@ -117,7 +121,16 @@ export class CoffinEncounter {
     }
     if (event === "bang") {
       this.sounds.get("bang")?.play();
-      void g.subtitles.say("Sora", "I closed this… didn’t I?", 4);
+      if (this.voice) {
+        void this.voice.say("E1-A3-06-2");
+      } else {
+        const line = VILLAGE_DIALOGUE["E1-A3-06-2"];
+        void g.subtitles.say(
+          villageSpeakerName(line.speaker, language),
+          language === "km" ? line.km : line.text,
+          line.seconds,
+        );
+      }
     }
     if (p.phase === "closing" && before !== "closing") this.sounds.get("scrape")?.play();
     this.apply();

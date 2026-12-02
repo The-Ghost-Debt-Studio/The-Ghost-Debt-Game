@@ -139,10 +139,10 @@ export class VigilWrongness {
     if (chant) {
       this.chant = await audio.spatialSound("funeral_speakers_chant", chant, "ambience", SPEAKERS, {
         loop: true,
-        minDistance: 9,
-        maxDistance: 170,
-        rolloffFactor: 0.8,
-        volume: 0.55,
+        minDistance: 6,
+        maxDistance: 85,
+        rolloffFactor: 1.0,
+        volume: 0.24,
       });
       if (!dead) this.chant.play();
     }

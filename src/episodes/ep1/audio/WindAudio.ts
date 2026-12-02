@@ -34,7 +34,7 @@ export interface WindAudioOptions {
 export function bedLevels(amount: number, vehicle = false): { roar: number; hiss: number } {
   const a = Math.max(0, Math.min(2, amount));
   const k = vehicle ? 0.45 : 1;
-  return { roar: 0.16 * a ** 1.3 * k, hiss: 0.09 * a ** 1.1 * (vehicle ? 0.25 : 1) };
+  return { roar: 0.065 * a ** 1.3 * k, hiss: 0.035 * a ** 1.1 * (vehicle ? 0.25 : 1) };
 }
 
 /** What a tree says to the wind; trunks groan only when a gust really leans on them. */
@@ -233,10 +233,10 @@ export class WindAudio {
       if (!slot) continue;
       slot.gust = gust;
       const loud = Math.min(1.4, gust.peak) * (1 - wind.calm);
-      slot.sound.volume = loud * (this.options.vehicle ? 0.18 : 0.5);
+      slot.sound.volume = loud * (this.options.vehicle ? 0.16 : 0.24);
       slot.sound.play({ startOffset: Math.min(GUST_SECONDS - 0.5, wind.time - at) });
       if (this.buffet) {
-        this.buffet.volume = loud * 0.55;
+        this.buffet.volume = loud * 0.42;
         this.buffet.play();
       }
     }
@@ -264,10 +264,10 @@ export class WindAudio {
     this.nextTree -= dt;
     const sites = this.options.sites;
     if (this.nextTree > 0 || !sites?.length || wind.calm > 0.3) return;
-    this.nextTree = (0.6 + this.random() * 1.8) / (0.25 + Math.min(1.6, amount));
+    this.nextTree = (2.4 + this.random() * 4.2) / (0.3 + Math.min(1.4, amount));
     const now = wind.time;
     const busy = this.voices.filter((v) => v.busyUntil > now).length;
-    if (busy >= (this.options.voices ?? 4)) return;
+    if (busy >= Math.min(2, this.options.voices ?? 2)) return;
     const site = pickTree(sites, eye.x, eye.z, (x, z) => wind.at(x, z), this.random);
     if (!site) return;
     const there = wind.at(site.x, site.z);
@@ -281,7 +281,7 @@ export class WindAudio {
       site.y + (kind === "groan" ? 2.5 : Math.min(9, site.height * 0.7)),
       site.z,
     );
-    const loud = { rustle: 0.32, bamboo: 0.42, fronds: 0.34, groan: 0.5 }[kind];
+    const loud = { rustle: 0.14, bamboo: 0.2, fronds: 0.15, groan: 0.24 }[kind];
     voice.sound.volume = loud * Math.min(1.3, there);
     voice.sound.playbackRate = 0.9 + this.random() * 0.2;
     voice.sound.play();

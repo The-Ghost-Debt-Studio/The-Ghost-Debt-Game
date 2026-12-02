@@ -60,7 +60,7 @@ export function currentObjective(f: Flags, items: Inventory): Objective {
   }
   if (yes("ep1.village.puzzlesActive") && !yes("ep1.puzzle.gate.open") && !yes("ep1.act2.started"))
     return objective(
-      "Open the sealed farm gate",
+      "Open the chained farm gate",
       "A 3-dial brass padlock seals the compound gate. Search the roadside stalls for the three digits, or pry the red-corded side fence with an iron crowbar.",
       [
         { text: "Noodle stall — rain-stained wall calendar", done: yes("ep1.clue.noodleCalendar") },

@@ -35,12 +35,12 @@ export function spaceAt(feet: Vector3): SpaceName {
   return "outdoors";
 }
 
-/** [Roof rain, shutter wind, drips, canopy wind]. Canopy wind lives in WindAudio (no duplicate bed). */
+/** [Roof rain, shutter wind, drips, canopy wind]. Restrained indoor beds so silence carries tension. */
 const LAYERS: Record<SpaceName, [number, number, number, number]> = {
-  house: [0.58, 0.14, 0, 0],
-  wardrobe: [0.22, 0.04, 0, 0],
-  underHouse: [0.14, 0, 0.46, 0],
-  tent: [0.26, 0.06, 0, 0],
+  house: [0.22, 0.05, 0, 0],
+  wardrobe: [0.1, 0.02, 0, 0],
+  underHouse: [0.08, 0, 0.18, 0],
+  tent: [0.12, 0.03, 0, 0],
   outdoors: [0, 0, 0, 0],
   studio: [0, 0, 0, 0],
 };
@@ -112,7 +112,7 @@ export class Soundscape {
             rec ?? audio.buffer(houseSettle(rate, seededRandom(2520 + k)), rate),
             "sfx",
             Vector3.Zero(),
-            { minDistance: 2, maxDistance: 18, volume: 0.36 },
+            { minDistance: 2, maxDistance: 18, volume: 0.26 },
           );
         }),
       ),

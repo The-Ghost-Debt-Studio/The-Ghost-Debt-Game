@@ -496,10 +496,13 @@ export class Prologue {
     const game = this.game;
     game.cutscene = true;
     await game.fade.to(1, 0);
-    await game.fade.waitForEnter(() => {
-      void game.input.lockPointer();
-      void game.audio?.unlock();
-    });
+    await game.fade.waitForEnter(
+      () => {
+        void game.input.lockPointer();
+        void game.audio?.unlock();
+      },
+      { scene: "studio" },
+    );
     // Decode audio in the background while fading straight into the studio so pressing Enter
     // never stalls on a blank black screen!
     void this.makeSounds();
