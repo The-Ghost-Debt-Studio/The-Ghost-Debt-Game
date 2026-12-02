@@ -362,6 +362,9 @@ export class TaxiVisuals {
     maxDist?: number;
   }[] = [];
   private readonly shopLightPool: PointLight[] = [];
+  private readonly pickedIdx: number[] = [];
+  private readonly pickedDist: number[] = [];
+  private readonly savedRiderIntensities: number[] = [];
   /** The left lamp's shadows, and the roadside that may cast into them. */
   private headlampShadow: ShadowGenerator | null = null;
   private shadowCasters = new Set<AbstractMesh>();
@@ -478,6 +481,8 @@ export class TaxiVisuals {
     for (const mesh of forest) {
       mesh.computeWorldMatrix(true);
       const box = mesh.getBoundingInfo().boundingBox;
+      // Do not set doNotSyncBoundingInfo here: `this.route` translates every frame so
+      // forest and stupa chunks must keep their world bounding boxes updated for frustum culling.
       this.routeChunks.push({
         mesh,
         minZ: box.minimumWorld.z,
@@ -1128,26 +1133,25 @@ export class TaxiVisuals {
       (m) => m.material?.name !== "M_taxi_window_glass",
     );
     this.mirrorCabinFill = mirrorCabinFill;
-    let savedRiderIntensities: number[] = [];
     this.mirror.onBeforeRenderObservable.add(() => {
       this.mirrorCabinFill.intensity = this.mirrorFillTarget;
+      this.savedRiderIntensities.length = 0;
       if (this.mirrorRiderBoost > 0 && this.riderLights.length === 3) {
         // mirror.level is already 2.85x to keep the dark rear cabin legible, so keep the
         // mirror-pass face key low enough to sculpt hollow eyes & cheekbones with ZERO white blowout!
-        savedRiderIntensities = this.riderLights.map((l) => l.intensity);
+        for (let i = 0; i < this.riderLights.length; i++)
+          this.savedRiderIntensities.push(this.riderLights[i].intensity);
         this.riderLights[0].intensity *= 0.4;
         this.riderLights[1].intensity *= 0.4;
         this.riderLights[2].intensity *= 0.35;
-      } else {
-        savedRiderIntensities = [];
       }
     });
     this.mirror.onAfterRenderObservable.add(() => {
       this.mirrorCabinFill.intensity = 0;
-      if (savedRiderIntensities.length === this.riderLights.length) {
+      if (this.savedRiderIntensities.length === this.riderLights.length) {
         for (let i = 0; i < this.riderLights.length; i++)
-          this.riderLights[i].intensity = savedRiderIntensities[i];
-        savedRiderIntensities = [];
+          this.riderLights[i].intensity = this.savedRiderIntensities[i];
+        this.savedRiderIntensities.length = 0;
       }
     });
     // The same shape as the glass (its projection follows the target's size), mirrored left to right.
@@ -1321,6 +1325,21 @@ export class TaxiVisuals {
         material.metallic = 0.02;
         material.enableSpecularAntiAliasing = true;
       }
+    const clothWeaveCache = new Map<string, RawTexture>();
+    const clothWeave = (repeat: number, plain = false): RawTexture => {
+      const key = `${repeat}|${plain ? 1 : 0}`;
+      let tex = clothWeaveCache.get(key);
+      if (!tex) {
+        tex = makeClothWeave(
+          scene,
+          `taxi_cloth_weave_${repeat}_${plain ? "p" : "t"}`,
+          repeat,
+          plain,
+        );
+        clothWeaveCache.set(key, tex);
+      }
+      return tex;
+    };
     cabin.addAllToScene();
     for (const material of cabin.materials) {
       if (!(material instanceof PBRMaterial)) continue;
@@ -1389,7 +1408,7 @@ export class TaxiVisuals {
         material.sheen.roughness = 0.72;
         material.sheen.color.set(0.88, 0.85, 0.79);
         material.detailMap.isEnabled = true;
-        material.detailMap.texture = makeClothWeave(scene, `${material.name}_weave`, 92, true);
+        material.detailMap.texture = clothWeave(92, true);
         material.detailMap.diffuseBlendLevel = 0.03;
         material.detailMap.bumpLevel = 0.08;
         material.detailMap.roughnessBlendLevel = 0.06;
@@ -1421,9 +1440,7 @@ export class TaxiVisuals {
         // Woven cotton drill up close (the shirt, waistcoat, collar and cuffs, not the felt cap).
         if (material.name !== "M_cab_driver_cap" && material.name !== "M_cab_driver_krama") {
           material.detailMap.isEnabled = true;
-          material.detailMap.texture = makeClothWeave(
-            scene,
-            `${material.name}_weave`,
+          material.detailMap.texture = clothWeave(
             // Whole-body scan atlases need a finer repeat than the cotton parts with their own UVs.
             /_scan$/.test(material.name) ? 52 : 11,
           );
@@ -1666,8 +1683,10 @@ export class TaxiVisuals {
     let sweepZ = 0;
     let sweepSide = -1;
     const poolCount = this.shopLightPool.length;
-    const pickedIdx: number[] = [];
-    const pickedDist: number[] = [];
+    const pickedIdx = this.pickedIdx;
+    const pickedDist = this.pickedDist;
+    pickedIdx.length = 0;
+    pickedDist.length = 0;
     for (let i = 0; i < this.roadsideLampSpecs.length; i++) {
       const spec = this.roadsideLampSpecs[i];
       const dz = spec.z - distance;
@@ -1773,7 +1792,9 @@ export class TaxiVisuals {
       }
     }
     this.fovKick *= Math.exp(-dt * 4.4);
-    g.camera.fov = this.baseFov + this.fovKick;
+    if (this.fovKick < 1e-5) this.fovKick = 0;
+    const nextFov = this.baseFov + this.fovKick;
+    if (Math.abs(g.camera.fov - nextFov) > 1e-5) g.camera.fov = nextFov;
     g.atmosphere.mood.fear = Math.min(1, anxiety * 0.78 + flinch * 0.42);
     const tremor = flinch * Math.sin(t * 48) * 0.0055;
     g.camera.position.y = g.player.feet.y + this.eyeHeight + bump - flinch * 0.018 + tremor;

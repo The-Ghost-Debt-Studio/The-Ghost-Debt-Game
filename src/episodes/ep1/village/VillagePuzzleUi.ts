@@ -542,7 +542,14 @@ export class VillagePuzzleUi {
     });
     actions.append(cancel, confirm);
 
-    this.panel.append(eyebrow, title, clockWrap, periodTag, row, clueBox, status, actions);
+    const clockBody = el("div", "vp-clock-body");
+    const clockFaceCol = el("div", "vp-clock-face-col");
+    clockFaceCol.append(clockWrap, periodTag);
+    const clockCtrlCol = el("div", "vp-clock-ctrl-col");
+    clockCtrlCol.append(row, clueBox);
+    clockBody.append(clockFaceCol, clockCtrlCol);
+
+    this.panel.append(eyebrow, title, clockBody, status, actions);
     this.show(opts.onClose);
     confirm.focus();
   }

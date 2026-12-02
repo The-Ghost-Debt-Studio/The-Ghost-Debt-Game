@@ -75,6 +75,9 @@ import { VillageHorrorDirector } from "../village/VillageHorrorDirector";
 import { VillagePuzzles } from "../village/VillagePuzzles";
 import { openWalkableShopInteriors } from "../village/openShopInteriors";
 import { EpisodeClockUi } from "../clock/EpisodeClock";
+import { Objectives } from "@/ui/html/StoryUi";
+import type { StringKey } from "@/data/strings";
+import { villageObjectives } from "./villageObjectives";
 import {
   SAVE_SHRINE_POSITION,
   SAVE_SHRINE_LOCATION,
@@ -130,6 +133,8 @@ export class ActOne {
   private lowMist: LowGroundMist | null = null;
   private readonly rainAt = new Vector3();
   private rainSound: StaticSound | null = null;
+  private rainTargetVolume = 0;
+  private rainFade = 0;
   private score = new DreadScore(null);
   private soundscape!: Soundscape;
   private windAudio!: WindAudio;
@@ -137,6 +142,9 @@ export class ActOne {
   private wasFlashing = false;
   private candlelit = 0;
   private housebound = 0;
+  private readonly objectives = new Objectives();
+  private objectivesVisible = false;
+  private objectivesDirty = true;
 
   constructor(private readonly game: Game) {}
 
@@ -227,11 +235,16 @@ export class ActOne {
     this.sky = new StormSky(game.scene);
     this.funeralRoom = new FuneralRoom(game.scene, this.area, game.preset.name === "low");
     game.scene.onDisposeObservable.addOnce(() => this.funeralRoom.dispose());
+    const isPhone = game.device.formFactor === "phone";
+    const isTablet = game.device.formFactor === "tablet";
+    const isLow = game.preset.name === "low";
+    const maxLights = isPhone || (isTablet && isLow) ? 6 : 8;
     this.lights = new VillageLights(
       game.scene,
       this.area,
       game.camera,
       game.preset.clusteredLights,
+      maxLights,
     );
     this.lights.draught = this.draught;
     gradeJungle(game.scene.materials);
@@ -240,10 +253,16 @@ export class ActOne {
     applyFoliageWind(game.scene.materials, game.wind);
     this.windAudio = new WindAudio(game, game.wind, {
       sites: [...this.plantSites, ...this.border.sites],
-      voices: game.preset.name === "low" ? 2 : 4,
+      voices: isLow ? 2 : 4,
     });
 
-    this.rain = new RainStreaks(game.scene, 6000, 7000);
+    const rainCapacity = isPhone ? 1600 : isTablet ? 2600 : isLow ? 3400 : 5200;
+    const rainRate = isPhone ? 2000 : isTablet ? 3200 : isLow ? 4200 : 6200;
+    this.rain = new RainStreaks(game.scene, rainCapacity, rainRate);
+    if (isPhone || isTablet) {
+      this.rain.system.minSize = 0.015;
+      this.rain.system.maxSize = 0.022;
+    }
     this.rain.system.emitter = this.rainAt;
     this.rain.system.minEmitBox.set(-9, 0, -9);
     this.rain.system.maxEmitBox.set(9, 0, 9);
@@ -334,7 +353,19 @@ export class ActOne {
       },
       () => this.villageAudio.play("clockTick", game.camera.globalPosition, 0.5),
     );
-    game.scene.onDisposeObservable.addOnce(() => this.clock.dispose());
+    game.scene.onDisposeObservable.addOnce(() => {
+      this.clock.dispose();
+      this.objectives.dispose();
+    });
+    const markObjectivesDirty = () => {
+      this.objectivesDirty = true;
+    };
+    game.bus.on("flag:changed", markObjectivesDirty);
+    game.bus.on("inventory:changed", markObjectivesDirty);
+    game.bus.on("lamp:state", markObjectivesDirty);
+    game.bus.on("upkeep:warning", markObjectivesDirty);
+    game.bus.on("upkeep:expired", markObjectivesDirty);
+    game.bus.on("interact:focus", ({ id }) => this.showFocusHint(id));
 
     this.horror = new VillageHorrorDirector(
       game,
@@ -440,6 +471,76 @@ export class ActOne {
     );
   }
 
+  private showFocusHint(id: string): void {
+    const game = this.game;
+    if (!this.running || game.cutscene || this.puzzles?.uiOpen) return;
+    const direct: Record<string, StringKey> = {
+      interact_arrival_note: "hint.village.arrivalNote",
+      interact_arrival_phone: "hint.village.arrivalPhone",
+      interact_blessed_matches: "hint.village.blessedMatches",
+      interact_thread: "hint.village.thread",
+      interact_sewing_box: "hint.village.sewingBox",
+      interact_shed_door: "hint.village.shedDoor",
+      interact_door_sok: "hint.village.sokDoor",
+      interact_kanha_drawing: "hint.village.kanhaDrawing",
+      interact_altar: "hint.village.altar",
+      interact_trapdoor: "hint.village.trapdoor",
+    };
+    if (direct[id]) {
+      game.hints.show(direct[id], 4);
+      return;
+    }
+    const marker = this.area.level.interactables.find((m) => m.name === id);
+    if (!marker) return;
+    const { action, item } = marker.extras;
+    if (action === "tend") game.hints.show("hint.incense", 4);
+    else if (action === "pickup" && item === "oil") game.hints.show("hint.village.oil", 4);
+    else if (action === "pickup" && item === "incense")
+      game.hints.show("hint.village.incensePickup", 4);
+    else if (action === "open" && item === "matches")
+      game.hints.show("hint.village.drawerMatches", 4);
+    else if (
+      action === "pickup" &&
+      typeof item === "string" &&
+      ["betel_tray", "betel", "areca", "lime", "candle"].includes(item)
+    ) {
+      game.hints.show("hint.village.betelPickup", 4);
+    }
+  }
+
+  private syncObjectives(): void {
+    const game = this.game;
+    const shouldShow =
+      this.running &&
+      !this.resolution.active &&
+      !game.cutscene &&
+      !game.paused &&
+      !this.puzzles.uiOpen &&
+      !game.satchel.isOpen &&
+      !(game.sketchbook?.isOpen ?? false) &&
+      !game.notebook.isOpen;
+    if (!shouldShow) {
+      if (this.objectivesVisible) {
+        this.objectives.hide();
+        this.objectivesVisible = false;
+      }
+      return;
+    }
+    const lowOil = this.vigil.lamp.oil > 0 && this.vigil.lamp.oil < 0.25;
+    if (!this.objectivesVisible || this.objectivesDirty || lowOil) {
+      this.objectivesDirty = false;
+      this.objectivesVisible = true;
+      const incenseWarning = this.vigil.incense.alive ? this.vigil.incense.warning : 3;
+      this.objectives.show(
+        villageObjectives(game.flags, game.inventory, {
+          lampBurning: this.vigil.lamp.burning,
+          lampOil: this.vigil.lamp.oil,
+          incenseWarning,
+        }),
+      );
+    }
+  }
+
   /** The frogs and insects fall quiet under the Krasue as it passes over the fields. */
   private krasueHush(): number {
     const brain = this.krasue?.brain;
@@ -495,8 +596,11 @@ export class ActOne {
   }
 
   private cullFarPlants(): void {
-    const distance = PLANT_DISTANCE[this.game.preset.name];
-    if (!distance) return;
+    const base = PLANT_DISTANCE[this.game.preset.name];
+    if (!base) return;
+    const form = this.game.device.formFactor;
+    const distance =
+      form === "phone" ? Math.min(base, 44) : form === "tablet" ? Math.min(base, 64) : base;
     let culled = 0;
     for (const mesh of this.game.scene.meshes) {
       if (!(mesh instanceof Mesh) || !/^batch_/.test(mesh.name) || mesh.hasLODLevels) continue;
@@ -508,17 +612,25 @@ export class ActOne {
   }
 
   private cullSmallProps(): void {
+    const form = this.game.device.formFactor;
+    const distance = form === "phone" ? 10 : form === "tablet" ? 12 : SMALL_PROP_DISTANCE;
     let culled = 0;
     for (const mesh of this.game.scene.meshes) {
-      if (!(mesh instanceof Mesh) || mesh.skeleton || mesh.getTotalVertices() === 0) continue;
+      if (
+        !(mesh instanceof Mesh) ||
+        mesh.skeleton ||
+        mesh.getTotalVertices() === 0 ||
+        mesh.renderingGroupId !== 0
+      )
+        continue;
       if (/^batch/.test(mesh.name) || mesh.material?.name === "M_flame") continue;
       if (mesh.hasLODLevels) continue;
       mesh.computeWorldMatrix(true);
       if (mesh.getBoundingInfo().boundingSphere.radiusWorld > SMALL_PROP_RADIUS) continue;
-      mesh.addLODLevel(SMALL_PROP_DISTANCE, null);
+      mesh.addLODLevel(distance, null);
       culled++;
     }
-    console.info(`[ActOne] ${culled} small props drawn only within ${SMALL_PROP_DISTANCE} m`);
+    console.info(`[ActOne] ${culled} small props drawn only within ${distance} m`);
   }
 
   async begin(): Promise<void> {
@@ -540,7 +652,9 @@ export class ActOne {
     } else {
       game.scene.fogDensity = VILLAGE_NIGHT.fogDensity;
       game.scene.fogColor.set(...VILLAGE_NIGHT.fogAmbient);
-      this.lowMist = new LowGroundMist(game.scene, GROUND_MIST, spawnForestWisp, 160);
+      const mistCount =
+        game.device.formFactor === "phone" ? 70 : game.device.formFactor === "tablet" ? 100 : 150;
+      this.lowMist = new LowGroundMist(game.scene, GROUND_MIST, spawnForestWisp, mistCount);
     }
 
     game.wind.base = 0.55;
@@ -549,19 +663,28 @@ export class ActOne {
     game.scene.onBeforeRenderObservable.add(() => this.update(game.deltaSeconds));
     if (import.meta.env.DEV) (window as unknown as { act: ActOne }).act = this;
 
+    // Prefetch primary rain buffer while the Enter prompt is visible (no playback yet).
+    const rainPreload = game.audio
+      ? game.audio.load(ep1AudioUrls("amb_ep1_village_rain")).catch(() => null)
+      : Promise.resolve(null);
+
     game.cutscene = true;
     await game.fade.to(1, 0);
     await game.fade.waitForEnter(() => {
       void game.input.lockPointer();
       void game.audio?.unlock();
     });
-    await game.audio?.unlock().catch(() => undefined);
-    await this.makeSounds();
-    void game.fade.to(0, 3);
+    // Start revealing the village immediately upon Enter while audio loads in parallel waves
+    // so the player never stares at a black screen with ambience already playing.
+    void game.audio?.unlock().catch(() => undefined);
+    void game.fade.to(0, 1.1);
     game.cutscene = false;
     this.running = true;
     this.vigil.begin();
     this.clock.announce(this.clock.state.rawTime, undefined, false);
+    this.objectivesDirty = true;
+    this.syncObjectives();
+    void this.makeSounds(rainPreload);
     await this.beats.begin();
   }
 
@@ -576,22 +699,29 @@ export class ActOne {
     this.walker.models.pose(new Vector3(0, 2.5, -14.5), new Vector3(0, 0, -1), 0);
     this.walker.models.walker.setEnabled(true);
     this.hunt.models.pose(new Vector3(2.6, 0, -26.5), new Vector3(0, 0, -1), 0, 1);
+    const compact = this.game.preset.name === "low" || this.game.device.formFactor !== "desktop";
+    const views = compact
+      ? [
+          { eye: new Vector3(0, 1.58, 46), target: new Vector3(-1, 1.3, 30) },
+          { eye: new Vector3(0, 1.58, 0), target: new Vector3(0, 1.8, -12) },
+          { eye: new Vector3(-2.4, 1.58, -11.4), target: new Vector3(-1.2, 1.0, -19) },
+          { eye: new Vector3(-2.2, 4.12, -12.1), target: new Vector3(0.6, 3.4, -17.4) },
+          { eye: new Vector3(14.5, 1.7, -6.5), target: new Vector3(24, 3.2, -19) },
+        ]
+      : [
+          { eye: new Vector3(0, 1.58, 46), target: new Vector3(-1, 1.3, 30) },
+          { eye: new Vector3(1, 1.58, 18), target: new Vector3(0.5, 1.3, 2) },
+          { eye: new Vector3(0, 1.58, 0), target: new Vector3(0, 1.8, -12) },
+          { eye: new Vector3(-2.4, 1.58, -11.4), target: new Vector3(-1.2, 1.0, -19) },
+          {
+            eye: SAVE_SHRINE_POSITION.add(new Vector3(0, 1.58, 3)),
+            target: SAVE_SHRINE_POSITION.add(new Vector3(0, 1.6, 0)),
+          },
+          { eye: new Vector3(-2.2, 4.12, -12.1), target: new Vector3(0.6, 3.4, -17.4) },
+          { eye: new Vector3(-0.15, 4.1, -22.55), target: new Vector3(0, 3.6, -34) },
+        ];
     try {
-      await warmSceneViews(this.game.scene, this.game.camera, [
-        { eye: new Vector3(0, 1.58, 46), target: new Vector3(-1, 1.3, 30) },
-        { eye: new Vector3(1, 1.58, 18), target: new Vector3(0.5, 1.3, 2) },
-        { eye: new Vector3(0, 1.58, 0), target: new Vector3(0, 1.8, -12) },
-        { eye: new Vector3(-2.4, 1.58, -11.4), target: new Vector3(-1.2, 1.0, -19) },
-        {
-          eye: SAVE_SHRINE_POSITION.add(new Vector3(0, 1.58, 3)),
-          target: SAVE_SHRINE_POSITION.add(new Vector3(0, 1.6, 0)),
-        },
-        { eye: new Vector3(-2.2, 4.12, -12.1), target: new Vector3(0.6, 3.4, -17.4) },
-        { eye: new Vector3(-0.15, 4.1, -22.55), target: new Vector3(0, 3.6, -34) },
-        { eye: new Vector3(1.7, 4.05, -25), target: new Vector3(7.5, 3.2, -25.3) },
-        { eye: new Vector3(14.5, 1.7, -6.5), target: new Vector3(24, 3.2, -19) },
-        { eye: new Vector3(-22.2, 2.8, -22.5), target: new Vector3(-28.5, 1.7, -23) },
-      ]);
+      await warmSceneViews(this.game.scene, this.game.camera, views);
     } finally {
       for (const actor of actors) {
         actor.node.position.copyFrom(actor.position);
@@ -605,6 +735,10 @@ export class ActOne {
     if (!this.running) return;
     const game = this.game;
     const eye = game.camera.globalPosition;
+    if (this.rainSound && this.rainFade < 1 && !this.resolution.active) {
+      this.rainFade = Math.min(1, this.rainFade + dt / 0.85);
+      this.rainSound.volume = this.rainTargetVolume * this.rainFade;
+    }
     this.windAudio.update(dt);
     this.villageAudio.update(dt);
     this.clock.update(dt);
@@ -614,6 +748,7 @@ export class ActOne {
     this.grass?.update(dt, eye);
 
     if (this.resolution.active) {
+      this.syncObjectives();
       this.resolution.update(dt);
       return;
     }
@@ -626,6 +761,7 @@ export class ActOne {
     }
 
     this.vigil.update(dt);
+    this.syncObjectives();
     this.barnGate.update(dt);
     this.trapdoor.update(dt);
     this.puzzles.update(dt);
@@ -770,49 +906,80 @@ export class ActOne {
     }
   }
 
-  /** Loads the redesigned mastered CC0 Village soundscape and SFX pools. */
-  private async makeSounds(): Promise<void> {
+  /** Loads the redesigned mastered CC0 Village soundscape and SFX pools in parallel waves. */
+  private async makeSounds(rainPreload?: Promise<AudioBuffer | null>): Promise<void> {
     const audio = this.game.audio;
     if (!audio) {
       await this.investigation.makeSounds();
       return;
     }
+    const disposed = () => this.game.scene.isDisposed || this.resolution.active;
     const rate = audio.context.sampleRate;
-    const recRain = await audio.load(ep1AudioUrls("amb_ep1_village_rain"));
-    this.rainSound = await audio.sound(
-      "village_rain",
-      recRain ??
-        audio.buffer(
-          [villageRain(rate, seededRandom(3)), villageRain(rate, seededRandom(5))],
-          rate,
-        ),
-      "ambience",
-      recRain ? 0.66 : 0.34,
-    );
-    this.rainSound.loop = true;
-    this.rainSound.play();
+
+    const loadRain = async () => {
+      const recRain =
+        rainPreload !== undefined
+          ? await rainPreload
+          : await audio.load(ep1AudioUrls("amb_ep1_village_rain"));
+      if (disposed()) return;
+      this.rainTargetVolume = recRain ? 0.66 : 0.34;
+      this.rainFade = 0;
+      const rain = await audio.sound(
+        "village_rain",
+        recRain ??
+          audio.buffer(
+            [villageRain(rate, seededRandom(3)), villageRain(rate, seededRandom(5))],
+            rate,
+          ),
+        "ambience",
+        0,
+      );
+      if (disposed()) return;
+      this.rainSound = rain;
+      this.rainSound.loop = true;
+      this.rainSound.play();
+    };
 
     this.score = new DreadScore(audio);
     this.score.onSting = (kind, volume) =>
       stingGust(this.game.wind, kind, volume, this.score.lead(kind));
-    await this.score.load(ep1AudioUrls("amb_ep1_village_dread"));
     this.saveShrine.score = this.score;
 
-    await this.villageAudio.load();
-    await this.night.makeSounds();
-    await this.soundscape.makeSounds();
-    await this.windAudio.makeSounds();
-    await this.puzzles.makeSounds();
-    await this.betel.makeSounds();
-    await this.beats.makeSounds();
-    await this.investigation.makeSounds();
-    await this.walker.makeSounds();
-    await this.desk.makeSounds();
-    await this.hunt.makeSounds();
-    await this.chest.makeSounds();
-    await this.ritual.makeSounds();
-    await this.krasue.makeSounds();
-    await this.saveShrine.makeSounds();
+    const wave1: Promise<unknown>[] = [
+      loadRain(),
+      this.score.load(ep1AudioUrls("amb_ep1_village_dread")),
+      this.villageAudio.load(),
+      this.night.makeSounds(),
+      this.soundscape.makeSounds(),
+      this.windAudio.makeSounds(),
+      this.puzzles.makeSounds(),
+      this.beats.makeSounds(),
+    ];
+
+    const startWave2 = () => [
+      this.betel.makeSounds(),
+      this.saveShrine.makeSounds(),
+      this.krasue.makeSounds(),
+      this.investigation.makeSounds(),
+      this.walker.makeSounds(),
+      this.desk.makeSounds(),
+      this.hunt.makeSounds(),
+      this.chest.makeSounds(),
+      this.ritual.makeSounds(),
+    ];
+
+    // If resuming Act II or Act III, load later-act sounds alongside Wave 1; otherwise
+    // keep Wave 1 focused on immediate arrival ambience & Act I puzzles, then stream Wave 2.
+    if (this.game.flags.get("ep1.act2.started", false)) {
+      await Promise.allSettled([...wave1, ...startWave2()]);
+      return;
+    }
+
+    await Promise.allSettled(wave1);
+    if (disposed()) return;
+    await new Promise<void>((done) => setTimeout(done, 0));
+    if (disposed()) return;
+    await Promise.allSettled(startWave2());
   }
 }
 

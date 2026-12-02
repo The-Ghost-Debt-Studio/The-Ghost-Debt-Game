@@ -4,6 +4,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
+import type { StringKey } from "@/data/strings";
 import type { Game } from "@/core/Game";
 import type { Vigil } from "../act1/Vigil";
 import type { VillageAudio } from "../audio/VillageAudio";
@@ -88,7 +89,29 @@ export class VillagePuzzles {
     this.well.restore(game.flags);
     this.buildPropsAndObstacles();
     game.bus.on("interact:use", ({ id }) => this.use(id));
+    game.bus.on("interact:focus", ({ id }) => this.onFocus(id));
     game.scene.onDisposeObservable.addOnce(() => this.dispose());
+  }
+
+  private onFocus(id: string): void {
+    if (this.game.cutscene || this.ui.isOpen) return;
+    const FOCUS_HINTS: Record<string, StringKey> = {
+      interact_village_gate_lock: "hint.village.gateLock",
+      interact_side_fence_ward: "hint.village.sideFence",
+      interact_shop_noodle_clue: "hint.village.noodleClue",
+      interact_shop_barber_radio: "hint.village.barberRadio",
+      interact_shop_moto_ledger: "hint.village.motoLedger",
+      interact_shop_crowbar: "hint.village.crowbar",
+      interact_village_well: "hint.village.well",
+      interact_well_weight: "hint.village.wellWeight",
+      interact_well_hook: "hint.village.wellHook",
+      interact_torn_drawing: "hint.village.tornDrawing",
+      interact_sacred_thread_pickup: "hint.village.sacredThread",
+      interact_ward_marigold_pickup: "hint.village.wardMarigold",
+      interact_hall_clock: "hint.village.hallClock",
+    };
+    const key = id.startsWith("interact_ward_") ? "hint.village.wardStation" : FOCUS_HINTS[id];
+    if (key) this.game.hints.show(key, 4);
   }
 
   get uiOpen(): boolean {
@@ -170,7 +193,9 @@ export class VillagePuzzles {
         Math.min(1, 1 - this.well.tugRemaining / Math.max(0.1, this.wellTugInitial)),
       );
       const warning = lampOpen
-        ? "Douse the oil lamp (F) — it sees the flame!"
+        ? g.input.touchEnabled
+          ? "Tap Lamp to douse the flame — it sees the light!"
+          : "Douse the oil lamp (F) — it sees the flame!"
         : movingFast
           ? "Hold still — the rope is straining!"
           : "Keep dark and still — wait for the grip below to release…";
