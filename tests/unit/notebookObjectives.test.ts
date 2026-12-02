@@ -34,7 +34,7 @@ it("does not confuse placed tray with collected ingredients and transcribes the 
 it("tracks the new village puzzle chain from sealed gate through well, wards, and stopped clock", () => {
   const { flags, items } = setup();
   flags.load({ "ep1.checkpoint": "CP1", "ep1.village.puzzlesActive": true });
-  expect(currentObjective(flags, items).title).toBe("Open the sealed farm gate");
+  expect(currentObjective(flags, items).title).toBe("Open the chained farm gate");
   flags.set("ep1.puzzle.gate.open", true);
   expect(currentObjective(flags, items).title).toBe("Find Mak Yey’s instructions");
   flags.set("ep1.vigil.started", true);

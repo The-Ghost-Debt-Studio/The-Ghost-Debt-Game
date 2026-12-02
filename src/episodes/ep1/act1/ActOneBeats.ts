@@ -5,8 +5,22 @@ import type { Area } from "@/core/areaLoader";
 import { boardCreak, seededRandom, wetStep } from "@/audio/synth";
 import { newGameSave } from "@/systems/saves/SaveData";
 import type { SaveData } from "@/systems/saves/SaveData";
-import { ACT_TWO_OPENING, ARRIVAL, ARRIVAL_NOTE, TENT_FLAME_MESH } from "../data/arrival";
-import type { Line } from "../data/prologue";
+import {
+  ACT_TWO_OPENING,
+  ARRIVAL,
+  ARRIVAL_CLOSING,
+  ARRIVAL_NOTE,
+  TENT_FLAME_MESH,
+} from "../data/arrival";
+import { language } from "@/data/strings";
+import { storyClock } from "@/ui/html/StoryUi";
+import {
+  VILLAGE_DIALOGUE,
+  villageSpeakerName,
+  type VillageLine,
+  type VillageLineId,
+} from "../data/villageDialogue";
+import type { VillageVoice } from "../audio/VillageVoice";
 import { coldGust } from "../audio/actTwoSounds";
 import type { BetelOffering } from "./BetelOffering";
 import type { NightLife } from "./NightLife";
@@ -66,6 +80,7 @@ export class ActOneBeats {
     private readonly betel: BetelOffering,
     private readonly night: NightLife,
     private readonly arrivalModels: ArrivalModels,
+    private readonly voice: VillageVoice | null = null,
   ) {
     this.progress = new VigilProgress(game.flags, INCENSE_SECONDS);
     this.arrival = new ArrivalProgress(game.flags);
@@ -156,9 +171,9 @@ export class ActOneBeats {
 
   async begin(): Promise<void> {
     this.started = true;
-    // The hall phone starts once Sora has taken in the road, not over her words.
+    // The driver has already left at the end of TaxiRide; mark arrival road done without re-playing a drop-off exchange.
     if (!this.game.flags.get("ep1.arrival.road", false)) {
-      await this.dialogue(ARRIVAL.road);
+      if (ARRIVAL.road.length) await this.dialogue(ARRIVAL.road);
       this.game.flags.set("ep1.arrival.road", true);
     }
     if (!this.arrival.called) {
@@ -247,13 +262,15 @@ export class ActOneBeats {
     this.arrivalModels.receiver.setEnabled(false);
     this.game.hands.holdPhone(true);
     try {
-      await this.dialogue([...ARRIVAL.greeting, ...ARRIVAL.vuthy, ...ARRIVAL.duties], async () => {
+      await this.dialogue(ARRIVAL.greeting, async () => {
+        await this.pauseBeat(0.5);
+        await this.speakLines(ARRIVAL.vuthy);
+        await this.pauseBeat(0.5);
+        await this.speakLines(ARRIVAL.duties);
+        await this.pauseBeat(0.32);
         await this.betel.ask(true);
-        await this.game.subtitles.say(
-          "Mak Yey · Phone",
-          "I must rest now. Vuthy will be there at dawn. Keep the watch, child.",
-          5,
-        );
+        await this.pauseBeat(0.32);
+        await this.sayLine(ARRIVAL_CLOSING);
       });
       this.arrival.finishCall();
       this.game.hints.show("note.arrivalMatches", 8);
@@ -284,19 +301,50 @@ export class ActOneBeats {
     });
   }
 
-  private async dialogue(lines: Line[], extra?: () => Promise<void>): Promise<void> {
+  private async dialogue(lines: VillageLine[], extra?: () => Promise<void>): Promise<void> {
     const game = this.game;
     game.cutscene = true;
     game.gated.holdStill = true;
     game.satchel.close();
     if (game.sketchbook?.isOpen) game.sketchbook.toggle();
     try {
-      for (const line of lines) await game.subtitles.say(line.speaker, line.text, line.seconds);
+      await this.speakLines(lines);
       await extra?.();
     } finally {
       game.gated.holdStill = false;
       game.cutscene = false;
     }
+  }
+
+  private async speakLines(lines: readonly VillageLine[]): Promise<void> {
+    for (let i = 0; i < lines.length; i++) {
+      await this.sayLine(lines[i]);
+      if (i < lines.length - 1) await this.pauseBeat(0.28);
+    }
+  }
+
+  private sayLine(line: VillageLine): Promise<void> {
+    if (this.voice) return this.voice.say(line.id as VillageLineId);
+    const speaker = villageSpeakerName(line.speaker, language);
+    const text = language === "km" ? line.km : line.text;
+    return this.game.subtitles.say(speaker, text, line.seconds);
+  }
+
+  /** Brief unpaused conversational beat between turns (skips cleanly if audio is absent in fast tests). */
+  private pauseBeat(seconds: number): Promise<void> {
+    if (!this.voice || !this.game.audio) return Promise.resolve();
+    return new Promise((done) => {
+      let left = seconds * 1000;
+      let last = performance.now();
+      const tick = () => {
+        const now = performance.now();
+        if (!storyClock.paused) left -= now - last;
+        last = now;
+        if (left <= 0) done();
+        else setTimeout(tick, Math.min(left, 50));
+      };
+      setTimeout(tick, Math.min(left, 50));
+    });
   }
 
   /** A1-07, A1-11: inspect the thread, find the key, open the shed and collect its lore. */
@@ -400,7 +448,7 @@ export class ActOneBeats {
     this.game.gated.holdStill = false;
     this.game.cutscene = false;
     this.game.bus.emit("sequence:end", { id: "A2-01" });
-    void this.game.subtitles.say("Sora", "Footsteps? But they’ve both gone…", 2.5);
+    void this.sayLine(VILLAGE_DIALOGUE["E1-A2-01-1"]);
     if (!this.game.flags.get("ep1.haunt.lateCall", false)) this.lateCallIn = 4.5;
     this.entries.push("SB-A2-01");
     this.game.hints.show("note.upstairs", 6);

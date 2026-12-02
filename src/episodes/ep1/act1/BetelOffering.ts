@@ -14,6 +14,7 @@ import type { LevelMarker } from "@/core/levelBuilder";
 import { seededRandom } from "@/audio/synth";
 import type { StringKey } from "@/ui/html/StoryUi";
 import { clockStop, pickUp } from "../audio/prologueSounds";
+import { language } from "@/data/strings";
 import {
   BETEL_ENTRIES,
   BETEL_LINES,
@@ -28,7 +29,8 @@ import {
   type Slot,
   type Tray,
 } from "../data/betel";
-import type { Line } from "../data/prologue";
+import { villageSpeakerName, type VillageLine, type VillageLineId } from "../data/villageDialogue";
+import type { VillageVoice } from "../audio/VillageVoice";
 import type { OfferingModels } from "./OfferingModels";
 
 /** Surface of the turned lacquer tray, from OfferingModels.tray. */
@@ -65,6 +67,7 @@ export class BetelOffering {
     private readonly game: Game,
     private readonly area: Area,
     private readonly models: OfferingModels,
+    private readonly voice: VillageVoice | null = null,
   ) {
     const level = area.level;
     this.ring = new DynamicTexture("T_offering_focus_ring", 128, game.scene, true);
@@ -379,8 +382,11 @@ export class BetelOffering {
     return (this.trayAt ?? Vector3.Zero()).add(new Vector3(-dx, top + lift, -dy));
   }
 
-  private say(line: Line): Promise<void> {
-    return this.game.subtitles.say(line.speaker, line.text, line.seconds);
+  private say(line: VillageLine): Promise<void> {
+    if (this.voice) return this.voice.say(line.id as VillageLineId);
+    const speaker = villageSpeakerName(line.speaker, language);
+    const text = language === "km" ? line.km : line.text;
+    return this.game.subtitles.say(speaker, text, line.seconds);
   }
 
   private play(name: string, at = this.game.camera.globalPosition): void {

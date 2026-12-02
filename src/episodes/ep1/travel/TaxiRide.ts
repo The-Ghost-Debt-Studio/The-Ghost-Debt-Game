@@ -115,10 +115,13 @@ export class TaxiRide {
     // Start preparing cabin audio while the entry gate is displayed (nothing plays until Enter),
     // so pressing Enter fades straight into the rainy drive with zero black-screen stall.
     const cabinAudioReady = this.prepareCabinAudio();
-    await g.fade.waitForEnter(() => {
-      void g.input.lockPointer();
-      void g.audio?.unlock();
-    });
+    await g.fade.waitForEnter(
+      () => {
+        void g.input.lockPointer();
+        void g.audio?.unlock();
+      },
+      { scene: "taxi" },
+    );
     this.clock = new EpisodeClockUi(g.flags, () => this.running && !this.ending && !g.paused);
     g.scene.onDisposeObservable.addOnce(() => {
       this.clock?.dispose();
@@ -162,7 +165,11 @@ export class TaxiRide {
   }
 
   private update(dt: number): void {
-    if (!this.running || this.ending) return;
+    if (!this.running) {
+      if (!this.ending) this.visuals.update(dt, this.elapsed, 0);
+      return;
+    }
+    if (this.ending) return;
     const prevT = this.elapsed;
     this.elapsed = Math.min(TAXI_SECONDS, this.elapsed + dt);
     const t = this.elapsed,
