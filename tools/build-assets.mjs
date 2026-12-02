@@ -40,7 +40,7 @@ const LINE_ART =
 const SHOWCASE = new Set(["ep1/dancer_ghost.glb"]);
 // The taxi's white-dress woman is seen at arm's length (Sora's window, the mirror lunge): her
 // colour stays free of ETC1S blocks too, at 2K.
-const SHOWCASE_COLOUR = "@(T_dancer_ghost_BC|T_white_ghost_BC)";
+const SHOWCASE_COLOUR = "@(T_dancer_ghost_BC|T_white_ghost_BC|T_ep1_krasue_BC)";
 
 // Hero assets and player items get 2K textures; general environment stays 1K for fast loads & low VRAM.
 function maxTextureSize(file) {

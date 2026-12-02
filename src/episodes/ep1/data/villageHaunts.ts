@@ -19,6 +19,8 @@ export type VillageHauntId =
   | "well"
   | "hut"
   | "walkway"
+  | "housePass"
+  | "houseDoorway"
   | "thread"
   | "monks"
   | "cloth"
@@ -30,10 +32,10 @@ export type VillageHauntId =
 export const hauntFlag = (id: VillageHauntId): string => `ep1.haunt.${id}`;
 
 /**
- * Pacing (seconds). A sighting (the Preay seen) waits `sighting` after the last one; the
- * small wrong things (a thread, a cup, the speakers) `detail` after anything.
+ * Pacing (seconds). A sighting waits `sighting` after the last one; small environmental
+ * details wait `detail`. Keeps real horror tension without spamming every few seconds.
  */
-export const PACE = { opening: 35, sighting: 150, detail: 45 } as const;
+export const PACE = { opening: 25, sighting: 75, detail: 38 } as const;
 
 /** The house's floor; the funeral's ground under its front block. */
 export const HOUSE_FLOOR = 2.5;
@@ -239,6 +241,119 @@ export function walkwayDue(feet: { x: number; y: number; z: number }, forward: F
   const mid = { x: 13.9, z: -19.15 };
   const d = flatDistance(feet, mid);
   return d > 6 && d < 22 && facing(forward, feet, mid) > 0.6;
+}
+
+// ------------------------------------------------------------------ 5. inside the house
+/**
+ * Fast supernatural float-by inside the stilt house (upstairs, y = 2.5, respecting `houseWalls.ts`):
+ * - In the long north corridor (`x ∈ [-0.7, 0.7]`, `z ∈ [-33.6, -23.4]`): materializes down the
+ *   corridor and streaks straight past Sora's shoulder (~10.5 m/s) inside the corridor width.
+ * - In the wide front hall (`x ∈ [-2.9, 2.9]`, `z ∈ [-17.2, -11.8]`): streaks laterally right
+ *   across the hall ~2.2 m ahead of Sora (Driving crossing style) before vanishing on a dark cut.
+ */
+export const HOUSE_PASS = {
+  /** Speed (m/s) of the indoor fast float-by (matches Driving's 10 m/s supernatural crossing). */
+  speed: 10.5,
+  /** Long corridor clear interior z-bounds (north of `wall_corr` at -23.4). */
+  corridorMinZ: -33.2,
+  corridorMaxZ: -23.6,
+  corridorHalfW: 0.42,
+  /** Main front hall clear interior bounds (between `wall_altar` -17.5 and `wall_front` -11.47). */
+  hallMinZ: -17.0,
+  hallMaxZ: -12.1,
+  hallHalfW: 2.35,
+} as const;
+
+export interface HousePassRoute {
+  readonly from: Vector3;
+  readonly to: Vector3;
+  readonly side: -1 | 1;
+}
+
+/** Sora is upstairs on the house's floor (`y ≈ 2.5`). */
+export const onHouseFloor = (feet: { y: number }): boolean => Math.abs(feet.y - HOUSE_FLOOR) < 0.7;
+
+/**
+ * Computes a clean, wall-free indoor fast float-by lane whenever Sora is upstairs in either
+ * the long north corridor (streaking past her shoulder) or the wide front hall (streaking
+ * laterally across her sightline). Never crosses any house partition wall.
+ */
+export function housePassRoute(
+  feet: { x: number; y: number; z: number },
+  forward: Flat,
+): HousePassRoute | null {
+  if (!onHouseFloor(feet)) return null;
+  const fl = Math.hypot(forward.x, forward.z);
+  if (fl < 1e-4) return null;
+  const fx = forward.x / fl;
+  const fz = forward.z / fl;
+
+  // Lane A: Long north corridor (`wall_lc_e` at -0.7, `wall_lc_w` at +0.7, north of `wall_corr` -23.4)
+  if (
+    Math.abs(feet.x) <= 0.65 &&
+    feet.z >= HOUSE_PASS.corridorMinZ + 0.5 &&
+    feet.z <= HOUSE_PASS.corridorMaxZ + 0.6 &&
+    Math.abs(fz) >= 0.68
+  ) {
+    const dirZ = fz < 0 ? -1 : 1;
+    const aheadSpace =
+      dirZ < 0 ? feet.z - HOUSE_PASS.corridorMinZ : HOUSE_PASS.corridorMaxZ - feet.z;
+    if (aheadSpace >= 5.2) {
+      const startDist = Math.min(8.2, aheadSpace - 0.3);
+      const behindSpace =
+        dirZ < 0 ? HOUSE_PASS.corridorMaxZ + 0.8 - feet.z : feet.z - HOUSE_PASS.corridorMinZ;
+      const endDist = Math.min(2.6, Math.max(1.2, behindSpace - 0.2));
+      const side: -1 | 1 = feet.x >= 0 ? -1 : 1;
+      const laneX = Math.max(
+        -HOUSE_PASS.corridorHalfW,
+        Math.min(HOUSE_PASS.corridorHalfW, feet.x + side * 0.44),
+      );
+      return {
+        from: new Vector3(laneX, HOUSE_FLOOR, feet.z + dirZ * startDist),
+        to: new Vector3(laneX, HOUSE_FLOOR, feet.z - dirZ * endDist),
+        side,
+      };
+    }
+  }
+
+  // Lane B: Wide main hall (between `wall_altar` -17.5 and `wall_front` -11.47)
+  if (
+    Math.abs(feet.x) <= 2.2 &&
+    feet.z >= HOUSE_PASS.hallMinZ &&
+    feet.z <= HOUSE_PASS.hallMaxZ &&
+    Math.abs(fz) >= 0.55
+  ) {
+    const dirZ = fz < 0 ? -1 : 1;
+    const passZ = feet.z + dirZ * 2.2;
+    if (passZ >= HOUSE_PASS.hallMinZ + 0.2 && passZ <= HOUSE_PASS.hallMaxZ - 0.2) {
+      const side: -1 | 1 = fx >= 0 ? 1 : -1;
+      return {
+        from: new Vector3(-side * HOUSE_PASS.hallHalfW, HOUSE_FLOOR, passZ),
+        to: new Vector3(side * HOUSE_PASS.hallHalfW, HOUSE_FLOOR, passZ),
+        side,
+      };
+    }
+  }
+
+  return null;
+}
+
+/** True when Sora is upstairs in a clear wall-free sightline for the fast indoor float-by. */
+export function housePassDue(feet: { x: number; y: number; z: number }, forward: Flat): boolean {
+  return housePassRoute(feet, forward) !== null;
+}
+
+/**
+ * Studio-style motionless doorway apparition at the far north end of the upstairs corridor
+ * (`(0, 2.5, -31.8)`) when Sora is already inside the long corridor looking north.
+ */
+export const HOUSE_DOORWAY_SPOT = new Vector3(0, HOUSE_FLOOR, -31.8);
+
+export function houseDoorwayDue(feet: { x: number; y: number; z: number }, forward: Flat): boolean {
+  if (!onHouseFloor(feet) || Math.abs(feet.x) > 0.65) return false;
+  if (feet.z < -27.5 || feet.z > -23.5) return false;
+  const d = flatDistance(feet, HOUSE_DOORWAY_SPOT);
+  return d > 4.2 && d < 9.5 && facing(forward, feet, HOUSE_DOORWAY_SPOT) > 0.85;
 }
 
 // ------------------------------------------------------------------ 3. the vigil

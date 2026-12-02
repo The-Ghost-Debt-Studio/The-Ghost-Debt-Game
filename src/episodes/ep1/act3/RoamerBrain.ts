@@ -6,6 +6,7 @@ import {
   ROAMER_FOLLOWS_AFTER,
   ROAMER_PATROL_SPEED,
   ROAMER_ROUTE,
+  ROAMER_SURGE_SPEED,
   arenaAt,
   huntHearing,
   type HuntArena,
@@ -26,6 +27,8 @@ export class RoamerBrain {
   readonly direction = new Vector3(0, 0, 1);
   elapsed = 0;
   arena: HuntArena = HOUSE_ARENA;
+  /** Incremented each time she spots Sora and bursts into an active chase. */
+  chases = 0;
   private route = 1;
   private points: Vector3[] = [];
   private target: Vector3 | null = null;
@@ -33,6 +36,8 @@ export class RoamerBrain {
   private search = 0;
   private destination: Vector3 | null = null;
   private memory = 0;
+  private surgeRemaining = 0;
+  private surgeCooldown = 0;
   /** Seconds Sora has been in the other arena. */
   private away = 0;
   private readonly navigations = new Map<string, HuntNavigation>();
@@ -50,15 +55,23 @@ export class RoamerBrain {
   get active(): boolean {
     return this.state !== "idle" && this.state !== "caught";
   }
+  /** True during the brief supernatural burst-float lunge when she first locks onto Sora. */
+  get surging(): boolean {
+    return this.state === "chasing" && this.surgeRemaining > 0;
+  }
   start(arena: HuntArena = HOUSE_ARENA): void {
     this.enter(arena);
     this.elapsed = 0;
+    this.surgeRemaining = 0;
+    this.surgeCooldown = 0;
     this.state = "patrol";
   }
   reset(): void {
     this.state = "idle";
     this.points = [];
     this.target = null;
+    this.surgeRemaining = 0;
+    this.surgeCooldown = 0;
   }
   /** Into `arena` by its way in, patrolling. */
   enter(arena: HuntArena): void {
@@ -104,17 +117,29 @@ export class RoamerBrain {
         continue;
       }
       this.away = 0;
+      this.surgeRemaining = Math.max(0, this.surgeRemaining - step);
+      this.surgeCooldown = Math.max(0, this.surgeCooldown - step);
       const here = where === this.arena;
       const distance = Vector3.Distance(this.position, sora);
-      const seen = here && visible && distance <= (openLamp ? 10 : 1.5);
+      const seen = here && visible && distance <= (openLamp ? 10.5 : 1.7);
       if (seen) {
+        if (this.state !== "chasing") {
+          this.chases++;
+          if (this.surgeCooldown <= 0) {
+            this.surgeRemaining = 1.6;
+            this.surgeCooldown = 5.5;
+          }
+        }
         this.state = "chasing";
         this.target = new Vector3(sora.x, this.arena.floor, sora.z);
         this.memory = 2.5;
         this.search = 4;
       } else if (this.state === "chasing") {
         this.memory -= step;
-        if (this.memory <= 0) this.state = "investigating";
+        if (this.memory <= 0) {
+          this.state = "investigating";
+          this.surgeRemaining = 0;
+        }
       }
       if (this.contact(sora)) {
         this.state = "caught";
@@ -147,7 +172,13 @@ export class RoamerBrain {
       } else {
         const to = this.points[0].subtract(this.position),
           length = to.length();
-        const travel = step * (this.state === "chasing" ? ROAMER_CHASE_SPEED : ROAMER_PATROL_SPEED);
+        const speed =
+          this.state === "chasing"
+            ? this.surgeRemaining > 0
+              ? ROAMER_SURGE_SPEED
+              : ROAMER_CHASE_SPEED
+            : ROAMER_PATROL_SPEED;
+        const travel = step * speed;
         if (length > 0.001) {
           this.direction.copyFrom(to).normalize();
           const next = this.position.add(to.scale(Math.min(1, travel / length)));

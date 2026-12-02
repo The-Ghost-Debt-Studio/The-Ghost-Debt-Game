@@ -65,8 +65,13 @@ export function villageObjectives(
   if (yes("ep1.seal1.broken")) return [{ text: t("objective.ep1.dawn") }];
 
   if (items.has("bronze_token") || yes("ep1.ritual.tokenPlaced")) {
+    const escaping =
+      yes("ep1.escape.started") && !yes("ep1.escape.complete") && !yes("ep1.ritual.tokenPlaced");
     return withUpkeep([
       { text: t("objective.ep1.ritual") },
+      ...(escaping
+        ? [{ text: "Escape downstairs to the funeral altar!", sub: true, urgent: true }]
+        : []),
       { text: t("objective.ep1.ritualPlace"), sub: true, done: yes("ep1.ritual.tokenPlaced") },
       { text: t("objective.ep1.ritualLight"), sub: true, done: yes("ep1.seal1.broken") },
     ]);

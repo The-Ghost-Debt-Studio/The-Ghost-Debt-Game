@@ -2,7 +2,6 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
@@ -13,7 +12,7 @@ import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
-import { realiseInstances } from "@/core/areaLoader";
+import { loadCachedGlb, realiseInstances } from "@/core/areaLoader";
 import { krasueScreamMouth } from "@/shared/entities/krasueExpression";
 import { KrasueGlide, STRAND_STEP, Strand, type StrandSpec } from "./krasueMotion";
 
@@ -107,9 +106,10 @@ export class KrasueFlyer {
 
   static async prepare(scene: Scene): Promise<void> {
     if (assets.has(scene)) return;
-    const container = await LoadAssetContainerAsync(
+    const container = await loadCachedGlb(
       `${import.meta.env.BASE_URL}assets/ep1/krasue.glb`,
       scene,
+      "ep1_krasue",
     );
     realiseInstances(container);
     assets.set(scene, container);
@@ -215,36 +215,37 @@ export class KrasueFlyer {
     rim.range = 3.2;
     rim.renderPriority = 10;
     rim.includedOnlyMeshes = this.meshes;
-    // The glow it carries: never disabled (that would rebuild every lit material's
-    // shader), only dimmed to nothing while it is away. Shifts from emerald-green to blood-red.
+    // The bioluminescent organ light that travels with it: casts eerie emerald-green across
+    // her wet organs and the flooded paddies when calm, shifting to blood-red when attacking.
+    // Never disabled (only dimmed to 0 when away so shaders never recompile).
     this.glow = new PointLight("krasue_glow", Vector3.Zero(), scene);
-    this.glow.diffuse.set(0.24, 0.94, 0.44);
-    this.glow.specular.set(0.2, 0.72, 0.34);
+    this.glow.diffuse.set(0.16, 0.96, 0.42);
+    this.glow.specular.set(0.14, 0.72, 0.32);
     this.glow.intensity = 0;
-    this.glow.range = 15;
-    this.glow.renderPriority = 2;
+    this.glow.range = 16;
+    this.glow.renderPriority = 4;
     this.glow.shadowEnabled = false;
-    this.glow.includedOnlyMeshes = [...this.meshes];
 
-    // Bioluminescent organ core + soft radial-gradient misty billboard halo (zero hard circle edge)
+    // Subtle internal organ core tucked inside the heart cluster (no artificial floating ball)
+    // + soft atmospheric radial halo so her sculpted face, black hair, and wet crimson viscera stay crisp.
     const coreMat = new StandardMaterial("M_krasue_organ_core", scene);
     coreMat.disableLighting = true;
     coreMat.diffuseColor = Color3.Black();
-    coreMat.emissiveColor = new Color3(0.32, 1.0, 0.52);
-    coreMat.alpha = 0.85;
+    coreMat.emissiveColor = new Color3(0.2, 0.96, 0.42);
+    coreMat.alpha = 0.24;
     this.glowCoreMat = coreMat;
-    this.glowCore = CreateSphere("krasue_organ_core", { diameter: 0.22, segments: 12 }, scene);
+    this.glowCore = CreateSphere("krasue_organ_core", { diameter: 0.08, segments: 10 }, scene);
     this.glowCore.parent = this.root;
-    this.glowCore.position.set(0, -0.56, 0.08);
+    this.glowCore.position.set(0, -0.43, -0.02);
     this.glowCore.material = coreMat;
     this.glowCore.isPickable = false;
 
     const haloTex = new DynamicTexture("T_krasue_halo_soft", 128, scene, true);
     const hctx = haloTex.getContext();
     const grad = hctx.createRadialGradient(64, 64, 2, 64, 64, 62);
-    grad.addColorStop(0, "rgba(255,255,255,0.92)");
-    grad.addColorStop(0.28, "rgba(255,255,255,0.44)");
-    grad.addColorStop(0.62, "rgba(255,255,255,0.11)");
+    grad.addColorStop(0, "rgba(255,255,255,0.85)");
+    grad.addColorStop(0.24, "rgba(255,255,255,0.34)");
+    grad.addColorStop(0.56, "rgba(255,255,255,0.08)");
     grad.addColorStop(1, "rgba(255,255,255,0)");
     hctx.fillStyle = grad;
     hctx.fillRect(0, 0, 128, 128);
@@ -256,16 +257,16 @@ export class KrasueFlyer {
     haloMat.diffuseColor = Color3.Black();
     haloMat.opacityTexture = haloTex;
     haloMat.emissiveTexture = haloTex;
-    haloMat.emissiveColor = new Color3(0.18, 0.95, 0.38);
-    haloMat.alpha = 0.65;
+    haloMat.emissiveColor = new Color3(0.14, 0.96, 0.4);
+    haloMat.alpha = 0.24;
     haloMat.alphaMode = Constants.ALPHA_ADD;
     haloMat.disableDepthWrite = true;
     haloMat.backFaceCulling = false;
     this.glowHaloMat = haloMat;
-    this.glowHalo = CreatePlane("krasue_organ_halo", { size: 2.15 }, scene);
+    this.glowHalo = CreatePlane("krasue_organ_halo", { size: 1.55 }, scene);
     this.glowHalo.billboardMode = Mesh.BILLBOARDMODE_ALL;
     this.glowHalo.parent = this.root;
-    this.glowHalo.position.set(0, -0.56, 0.06);
+    this.glowHalo.position.set(0, -0.43, -0.04);
     this.glowHalo.material = haloMat;
     this.glowHalo.isPickable = false;
 
@@ -301,6 +302,26 @@ export class KrasueFlyer {
   /** The glow lights these too (the walls and frames round the windows). */
   lightAround(meshes: readonly AbstractMesh[]): void {
     this.glow.includedOnlyMeshes = [...this.meshes, ...meshes];
+  }
+
+  /**
+   * Face-to-face lethal strike pose: locks the blood-red Krasue inches in front of Sora's
+   * eyes with jaws gaping wide and intense crimson organ glow for the catch jumpscare.
+   */
+  confront(eye: Vector3, forward: Vector3, distance = 0.62): void {
+    const flat = new Vector3(forward.x, 0, forward.z);
+    if (flat.lengthSquared() < 1e-4) flat.set(0, 0, 1);
+    else flat.normalize();
+    const at = new Vector3(eye.x + flat.x * distance, eye.y + 0.08, eye.z + flat.z * distance);
+    const back = flat.scale(-1);
+    this.redness = 1;
+    this.root.setEnabled(true);
+    this.wasEnabled = false;
+    this.glide.reset(at);
+    this.visible = 1;
+    this.pose(at, eye, Math.max(0.2, this.lastTime + 0.05), true, back, true, 0.28);
+    this.visible = 1;
+    this.glow.intensity = 6.5;
   }
 
   /** Flight heading reveals cheeks and profile; an alerted head turns toward Sora. */
@@ -342,36 +363,53 @@ export class KrasueFlyer {
     this.simulate(dt, time, fresh);
     this.breathe(time, attack);
 
-    // Its light, as villagers tell it: a dim, sickly glow low over the fields, wavering
-    // like a weak flame, never pulsing like a beacon, never changing colour.
-    this.visible = Math.min(1, this.visible + dt * 1.4);
-    const waver =
-      0.86 +
-      0.08 * Math.sin(time * 2.3) +
-      0.04 * Math.sin(time * 5.9 + 1.3) +
-      0.02 * Math.sin(time * 13.1);
-    const pulse = waver;
-    const cr = 0.62,
-      cg = 0.72,
-      cb = 0.42;
+    // Bioluminescent organ glow synced to its heartbeat:
+    // - redness = 0: eerie emerald-green (calm drift over rice paddies, no attack)
+    // - redness = 1: deep pulsing blood-red (alerted / attacking)
+    this.visible = Math.min(1, this.visible + dt * 1.6);
+    const r = Math.max(0, Math.min(1, this.redness));
+    const rs = r * r * (3 - 2 * r);
+    const beatRate = 1.15 + 0.85 * rs + (attack ? 0.45 : 0);
+    const phase = (time * beatRate) % 1;
+    const heartbeat =
+      Math.exp(-(((phase - 0.08) / 0.055) ** 2)) +
+      0.55 * Math.exp(-(((phase - 0.28) / 0.065) ** 2));
+    const flicker =
+      0.86 + 0.08 * Math.sin(time * 2.7) + 0.04 * Math.sin(time * 6.3 + 1.1) + 0.22 * heartbeat;
+
+    // Smooth blend: emerald-green (0.14, 0.98, 0.42) -> deep blood-red (1.0, 0.11, 0.07)
+    const cr = 0.14 + (1.0 - 0.14) * rs;
+    const cg = 0.98 + (0.11 - 0.98) * rs;
+    const cb = 0.42 + (0.07 - 0.42) * rs;
+
     this.glow.diffuse.set(cr, cg, cb);
-    this.glow.specular.set(cr * 0.5, cg * 0.5, cb * 0.5);
-    this.glow.intensity = this.visible * (0.9 + 0.25 * this.watch) * pulse;
-    this.glowCoreMat.emissiveColor.set(cr * 0.9 * pulse, cg * 0.9 * pulse, cb * 0.9 * pulse);
-    this.glowCoreMat.alpha = this.visible * 0.55;
-    this.glowHaloMat.emissiveColor.set(cr * 0.5 * pulse, cg * 0.5 * pulse, cb * 0.5 * pulse);
-    this.glowHaloMat.alpha = this.visible * 0.22 * pulse;
-    this.glowHalo.scaling.setAll(0.8 + 0.08 * pulse);
-    this.glowCore.scaling.setAll(0.8 + 0.06 * pulse);
+    this.glow.specular.set(cr * 0.55, cg * 0.55, cb * 0.55);
+    this.glow.intensity = this.visible * (2.6 + 2.4 * rs + (attack ? 0.8 : 0)) * flicker;
+
+    this.glowCoreMat.emissiveColor.set(cr * flicker, cg * flicker, cb * flicker);
+    this.glowCoreMat.alpha = this.visible * (0.22 + 0.14 * rs);
+
+    this.glowHaloMat.emissiveColor.set(
+      cr * 0.72 * flicker,
+      cg * 0.72 * flicker,
+      cb * 0.72 * flicker,
+    );
+    this.glowHaloMat.alpha = this.visible * (0.15 + 0.12 * rs) * Math.min(1.15, flicker);
+    this.glowHalo.scaling.setAll(0.95 + 0.25 * rs + 0.12 * heartbeat);
+    this.glowCore.scaling.setAll(0.82 + 0.18 * rs + 0.12 * heartbeat);
+
     Vector3.TransformCoordinatesFromFloatsToRef(
       0,
-      -0.62,
-      0.12,
+      -0.43,
+      0.08,
       this.root.getWorldMatrix(),
       this.glow.position,
     );
-    // Its eyes catch the light; they do not shine.
-    for (const material of this.materials) material.emissiveIntensity = 0.08;
+    // Internal organ bioluminescence via T_ep1_krasue_E mask (face & hair stay pure PBR)
+    for (const material of this.materials) {
+      material.emissiveColor.set(cr, cg, cb);
+      material.emissiveIntensity = this.visible * (0.62 + 0.68 * rs) * flicker;
+    }
   }
 
   /** Where it is and how it holds itself in the air. */

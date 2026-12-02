@@ -26,6 +26,7 @@ import {
 } from "./movement";
 import { advanceStride, bobOffsetX, bobOffsetY, type StrideState } from "./headBob";
 import { approachExactly, followWithin, REST_DEADBAND, settleEye } from "./cameraRest";
+import { Stamina } from "./Stamina";
 
 /**
  * A ladder the player can climb. In levels this will come from a `ladder_`
@@ -54,6 +55,15 @@ export class PlayerController {
   /** 0–1 subtle handheld adrenaline tremor while dread / a nearby ghost presses in. */
   dreadTremor = 0;
   /**
+   * Opt-in realistic sprint stamina (enabled in Episode 1 Village chases).
+   * Off by default so isolated controller tests and other episodes keep their tuned speeds.
+   */
+  staminaEnabled = false;
+  /** 0–1 chase adrenaline slightly easing sprint stamina drain during active pursuits. */
+  chaseAdrenaline = 0;
+  /** Fired once whenever sprint stamina hits zero so audio can play an exhausted gasp. */
+  onExhausted: (() => void) | null = null;
+  /**
    * Reduced camera motion (a graphics setting): no dread tremor, and scare
    * jolts at a third of their strength. Head-bob has its own switch.
    */
@@ -61,6 +71,9 @@ export class PlayerController {
 
   yaw = 0;
   pitch = 0;
+
+  readonly staminaState = new Stamina();
+  private effectiveHurry = false;
 
   private joltTime = 0;
   private joltStrength = 0;
@@ -162,6 +175,27 @@ export class PlayerController {
     return this._speed;
   }
 
+  /** Remaining sprint stamina (0–1). Always 1 when `staminaEnabled` is false. */
+  get stamina(): number {
+    return this.staminaEnabled ? this.staminaState.level : 1;
+  }
+
+  /** True while Sora is winded and catching her breath before sprinting again. */
+  get exhausted(): boolean {
+    return this.staminaEnabled && this.staminaState.exhausted;
+  }
+
+  /** True when Sora is actively sprinting this frame. */
+  get sprinting(): boolean {
+    return this.effectiveHurry;
+  }
+
+  /** Restores full sprint stamina (checkpoints, retries, cutscenes). */
+  resetStamina(): void {
+    this.staminaState.reset();
+    this.effectiveHurry = false;
+  }
+
   /** Wished horizontal velocity for the current input, used by tests to detect snagging. */
   get wishVelocity(): Readonly<Vec2> {
     return this.wish;
@@ -228,7 +262,18 @@ export class PlayerController {
       this._climbing = ladder;
     }
 
-    const speed = targetSpeed(this._stance, this.intent.hurry, c);
+    const movingIntent = Math.hypot(this.intent.x, this.intent.z) > 0.05;
+    if (this.staminaEnabled) {
+      const wantsSprint =
+        this.inputEnabled && this._stance === "stand" && !this._climbing && this.intent.hurry;
+      const step = this.staminaState.update(dt, wantsSprint, movingIntent, this.chaseAdrenaline);
+      this.effectiveHurry = step.sprinting;
+      if (step.justExhausted) this.onExhausted?.();
+    } else {
+      this.effectiveHurry = this._stance === "stand" && this.intent.hurry && movingIntent;
+    }
+
+    const speed = targetSpeed(this._stance, this.effectiveHurry, c);
     wishVelocity(this.intent, this.yaw, speed, this.wish);
 
     if (this._climbing) this.climb(dt, support, this._climbing);
@@ -460,12 +505,16 @@ export class PlayerController {
     // Head-bob and footsteps while walking on the ground.
     const moving = onGround && this._speed > 0.2;
     const stride =
-      this._stance === "crouch" ? c.strideCrouch : this.intent.hurry ? c.strideHurry : c.strideWalk;
+      this._stance === "crouch"
+        ? c.strideCrouch
+        : this.effectiveHurry
+          ? c.strideHurry
+          : c.strideWalk;
     const bobTarget = !moving
       ? 0
       : this._stance === "crouch"
         ? c.bobCrouch
-        : this.intent.hurry
+        : this.effectiveHurry
           ? c.bobHurry
           : c.bobWalk;
     // Lands exactly on 0 when Sora stops, instead of creeping towards it for minutes.
@@ -522,7 +571,7 @@ export class PlayerController {
     this.physics.raycastToRef(this.rayFrom, this.rayTo, this.ray);
     const surface = surfaceOf(this.ray.body?.transformNode) ?? "dirt";
     const loudness =
-      this._stance === "crouch" ? c.noiseCrouch : this.intent.hurry ? c.noiseHurry : c.noiseWalk;
+      this._stance === "crouch" ? c.noiseCrouch : this.effectiveHurry ? c.noiseHurry : c.noiseWalk;
     this.bus.emit("player:step", { surface, loudness });
     this.bus.emit("noise:made", {
       position: { x: p.x, y: feetY, z: p.z },

@@ -78,6 +78,9 @@ import { EpisodeClockUi } from "../clock/EpisodeClock";
 import { Objectives } from "@/ui/html/StoryUi";
 import type { StringKey } from "@/data/strings";
 import { villageObjectives } from "./villageObjectives";
+import { SurvivalAudio } from "../audio/SurvivalAudio";
+import { ActThreeEscape } from "../act3/ActThreeEscape";
+import { SurvivalOverlay } from "@/ui/html/SurvivalOverlay";
 import {
   SAVE_SHRINE_POSITION,
   SAVE_SHRINE_LOCATION,
@@ -117,6 +120,7 @@ export class ActOne {
   desk!: DeskInvestigation;
   hunt!: UnderHouseHunt;
   chest!: ChestInvestigation;
+  escape!: ActThreeEscape;
   ritual!: FinalRitual;
   resolution!: DawnResolution;
   saveShrine!: PhraPhum;
@@ -124,9 +128,12 @@ export class ActOne {
   barnGate!: BarnGate;
   trapdoor!: Trapdoor;
   villageAudio!: VillageAudio;
+  survivalAudio!: SurvivalAudio;
   horror!: VillageHorrorDirector;
   puzzles!: VillagePuzzles;
   clock!: EpisodeClockUi;
+
+  private readonly survivalUi = new SurvivalOverlay();
 
   private resolutionDelay = 0;
   private running = false;
@@ -356,6 +363,10 @@ export class ActOne {
     game.scene.onDisposeObservable.addOnce(() => {
       this.clock.dispose();
       this.objectives.dispose();
+      this.survivalUi.dispose();
+      this.survivalAudio?.dispose();
+      game.player.staminaEnabled = false;
+      game.player.onExhausted = null;
     });
     const markObjectivesDirty = () => {
       this.objectivesDirty = true;
@@ -366,6 +377,16 @@ export class ActOne {
     game.bus.on("upkeep:warning", markObjectivesDirty);
     game.bus.on("upkeep:expired", markObjectivesDirty);
     game.bus.on("interact:focus", ({ id }) => this.showFocusHint(id));
+    game.bus.on("player:caught", ({ by }) => {
+      if (by === "krasue") return;
+      this.villageAudio.playScare("jumpscare", game.camera.globalPosition);
+      game.atmosphere.scare();
+    });
+
+    this.survivalAudio = new SurvivalAudio(game.audio);
+    game.player.staminaEnabled = true;
+    game.player.resetStamina();
+    game.player.onExhausted = () => this.survivalAudio.playGasp(0.82);
 
     this.horror = new VillageHorrorDirector(
       game,
@@ -408,8 +429,14 @@ export class ActOne {
     );
 
     this.investigation = new SokInvestigation(game, sokModels, () => this.beats.saveProgress());
-    this.walker = new HallwayWalker(game, walkerModels, this.vigil, this.investigation, () =>
-      this.beats.saveProgress(),
+    this.walker = new HallwayWalker(
+      game,
+      walkerModels,
+      this.vigil,
+      this.investigation,
+      () => this.beats.saveProgress(),
+      this.villageAudio,
+      this.survivalAudio,
     );
     this.desk = new DeskInvestigation(game, this.area, deskModels, this.vigil, this.lights, () =>
       this.beats.saveProgress(),
@@ -420,11 +447,22 @@ export class ActOne {
       this.vigil,
       () => this.beats.captureProgress(),
       () => this.beats.saveProgress(),
+      this.villageAudio,
     );
     this.chest = new ChestInvestigation(game, chestModels, corpseModels, () => {
       this.hunt.refreshCheckpoint();
       return this.beats.saveProgress();
     });
+    this.escape = new ActThreeEscape(
+      game,
+      preay,
+      this.lights,
+      this.vigil,
+      this.villageAudio,
+      this.survivalAudio,
+      (x, z) => this.border.groundAt(x, z),
+      () => this.beats.saveProgress(),
+    );
     this.resolution = new DawnResolution(
       game,
       () => this.beats.captureProgress(),
@@ -699,6 +737,9 @@ export class ActOne {
     this.walker.models.pose(new Vector3(0, 2.5, -14.5), new Vector3(0, 0, -1), 0);
     this.walker.models.walker.setEnabled(true);
     this.hunt.models.pose(new Vector3(2.6, 0, -26.5), new Vector3(0, 0, -1), 0, 1);
+    const krasueWas = this.krasue.model.root.isEnabled();
+    this.krasue.model.root.setEnabled(true);
+    this.krasue.model.pose(new Vector3(-1, 2.2, 34), new Vector3(0, 1.58, 46), 0, false);
     const compact = this.game.preset.name === "low" || this.game.device.formFactor !== "desktop";
     const views = compact
       ? [
@@ -723,6 +764,7 @@ export class ActOne {
     try {
       await warmSceneViews(this.game.scene, this.game.camera, views);
     } finally {
+      this.krasue.model.root.setEnabled(krasueWas);
       for (const actor of actors) {
         actor.node.position.copyFrom(actor.position);
         actor.node.rotation.copyFrom(actor.rotation);
@@ -770,22 +812,58 @@ export class ActOne {
     this.investigation.update(dt);
     this.walker.update(dt);
     this.desk.update(dt);
-    this.hunt.update(dt);
+    if (!this.escape.active) this.hunt.update(dt);
     this.chest.update(dt);
+    this.escape.update(dt);
     this.ritual.update(dt);
 
-    this.horror.update(dt, this.puzzles.uiOpen);
-    this.krasue.update(dt, this.horror.active || this.puzzles.uiOpen);
+    this.horror.update(dt, this.puzzles.uiOpen || this.escape.active);
+    this.krasue.update(dt, this.horror.active || this.puzzles.uiOpen || this.escape.active);
     this.soundscape.update(dt);
 
-    // Cold lamp-choking aura when Preay (village haunt, hallway walker, or roamer) draws near
+    // Cold lamp-choking aura when Preay (village haunt, hallway walker, roamer, or escape pursuer) draws near
     const walkerChill = this.walker.brain.active
       ? Math.max(0, 1 - Vector3.Distance(eye, this.walker.brain.position) / 8.5) ** 2
       : 0;
     const huntChill = this.hunt.brain.active
       ? Math.max(0, 1 - Vector3.Distance(eye, this.hunt.brain.position) / 8.5) ** 2
       : 0;
-    this.lights.coldAura = Math.max(this.horror.preayChill, walkerChill, huntChill);
+    const escapeChill = this.escape.brain.active
+      ? Math.max(0, 1 - Vector3.Distance(eye, this.escape.brain.position) / 9.5) ** 2
+      : 0;
+    this.lights.coldAura = Math.max(this.horror.preayChill, walkerChill, huntChill, escapeChill);
+
+    const activeDanger = Math.max(
+      this.krasue.danger,
+      this.walker.danger,
+      this.hunt.danger,
+      this.escape.danger,
+    );
+    const uiPaused = game.paused || game.cutscene || this.puzzles.uiOpen || this.resolution.active;
+    game.player.chaseAdrenaline = activeDanger;
+    this.survivalAudio.update(
+      dt,
+      activeDanger,
+      game.player.stamina,
+      game.player.exhausted,
+      this.walker.hiding.holdingBreath,
+      uiPaused,
+    );
+    this.survivalUi.update({
+      stamina: game.player.stamina,
+      exhausted: game.player.exhausted,
+      sprinting: game.player.sprinting,
+      inWardrobe: !!this.walker.hiding.wardrobe,
+      wardrobeDanger: this.walker.inspectingWardrobe,
+      holdingBreath: this.walker.hiding.holdingBreath,
+      breath: this.walker.hiding.breath,
+      danger: activeDanger,
+      pulse: this.survivalAudio.pulse,
+      reducedMotion: game.player.reducedMotion,
+      banner: this.escape.banner ?? this.krasue.banner,
+      touchEnabled: game.input.touchEnabled,
+      hidden: uiPaused,
+    });
 
     const pressure = Math.max(
       this.horror.dread * 0.78,
@@ -795,12 +873,13 @@ export class ActOne {
       this.krasue.brain.active ? 0.65 : 0,
       walkerChill * 0.85,
       huntChill * 0.9,
+      activeDanger,
     );
     this.score.pressure(pressure);
-    // Sora's fear narrows her sight a little; no heartbeat, no shaking picture.
-    const fearTarget = Math.min(1, pressure * 0.6);
+    // Sora's fear narrows sight and introduces subtle handheld tremor only during active high danger
+    const fearTarget = Math.min(1, pressure * 0.65);
     game.atmosphere.mood.fear += (fearTarget - game.atmosphere.mood.fear) * Math.min(1, dt * 1.5);
-    game.player.dreadTremor = 0;
+    game.player.dreadTremor = activeDanger > 0.55 ? (activeDanger - 0.55) * 0.8 : 0;
     game.wind.calm = Math.max(
       this.night.threatSilence,
       this.villageAudio.silence,
@@ -869,6 +948,21 @@ export class ActOne {
     this.night.stopForDawn();
     this.soundscape.stop();
     this.krasue.stop();
+    this.escape.stop();
+    this.survivalAudio.stop();
+    this.survivalUi.update({
+      stamina: 1,
+      exhausted: false,
+      sprinting: false,
+      inWardrobe: false,
+      wardrobeDanger: false,
+      holdingBreath: false,
+      breath: 1,
+      danger: 0,
+      pulse: 0,
+      reducedMotion: true,
+      hidden: true,
+    });
     this.horror.stop();
     this.lowMist?.stop();
     this.sky.dome.setEnabled(false);
@@ -949,6 +1043,7 @@ export class ActOne {
       loadRain(),
       this.score.load(ep1AudioUrls("amb_ep1_village_dread")),
       this.villageAudio.load(),
+      this.survivalAudio.load(),
       this.night.makeSounds(),
       this.soundscape.makeSounds(),
       this.windAudio.makeSounds(),

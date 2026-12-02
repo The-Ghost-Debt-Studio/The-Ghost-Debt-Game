@@ -3,6 +3,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Color4 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import "@babylonjs/core/Meshes/thinInstanceMesh";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import "@babylonjs/core/Particles/particleSystemComponent";
@@ -75,6 +76,7 @@ export class FuneralRoom {
   private candles: Mesh | null = null;
   private readonly wicks: Wick[] = [];
   private wickMatrices: Float32Array | null = null;
+  private prevWickMatrices: Float32Array | null = null;
   private sourceWorld = Matrix.Identity();
   private sourceInverse = Matrix.Identity();
   private readonly columns: Column[] = [];
@@ -237,7 +239,9 @@ export class FuneralRoom {
     }
     this.wickMatrices = new Float32Array(16 * this.wicks.length);
     this.wicks.forEach((w, i) => w.base.copyToArray(this.wickMatrices!, i * 16));
+    this.prevWickMatrices = new Float32Array(this.wickMatrices);
     source.thinInstanceSetBuffer("matrix", this.wickMatrices, 16, false);
+    source.thinInstanceSetBuffer("previousMatrix", this.prevWickMatrices, 16, false);
     source.thinInstanceRefreshBoundingInfo(false);
     this.sourceWorld = source.getWorldMatrix().clone();
     this.sourceInverse = inverse;
@@ -257,6 +261,10 @@ export class FuneralRoom {
   private updateCandles(t: number, dt: number, draught: Draught | null): void {
     const buffer = this.wickMatrices;
     if (!this.candles || !buffer || !this.candles.isEnabled()) return;
+    if (this.prevWickMatrices) {
+      this.prevWickMatrices.set(buffer);
+      this.candles.thinInstanceBufferUpdated("previousMatrix");
+    }
     const a = this.wickA,
       b = this.wickB;
     this.wicks.forEach((w, i) => {

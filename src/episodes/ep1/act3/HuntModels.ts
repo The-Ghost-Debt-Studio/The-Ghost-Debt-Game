@@ -42,6 +42,7 @@ export class HuntModels {
   private preview: TransformNode | null = null;
   private previewPieces: TransformNode[] = [];
   private previewLight: PointLight | null = null;
+  private chaseLight!: PointLight;
 
   constructor(
     private readonly scene: Scene,
@@ -209,8 +210,16 @@ export class HuntModels {
       jar.lid.rotation.z = -jar.opening * 0.85;
     }
   }
-  /** Where the brain has her, at its clock: she walks, or hurries, there as a person would. */
-  pose(at: Vector3, direction: Vector3, seconds: number, visibility: number): void {
+  /** Where the brain has her, at its clock: she glides, or surges during a burst-float chase. */
+  pose(
+    at: Vector3,
+    direction: Vector3,
+    seconds: number,
+    visibility: number,
+    chasing = false,
+    surging = false,
+    eye?: Vector3,
+  ): void {
     const dt = Math.max(0, Math.min(0.1, seconds - this.lastSeconds));
     this.lastSeconds = seconds;
     // Her feet on the earth under the house (the brain keeps the arena's flat height).
@@ -218,6 +227,27 @@ export class HuntModels {
     this.roamer.position.copyFrom(feet);
     this.roamer.rotation.y = 0;
     this.roamer.setEnabled(visibility > 0);
+    if (chasing) {
+      this.form.setHorror({
+        neckTilt: surging ? -0.26 : -0.16,
+        hunch: surging ? 0.14 : 0.08,
+        twitch: surging ? 0.42 : 0.16,
+      });
+      if (eye) this.form.watch(eye);
+      const strobe = surging
+        ? 0.65 + 0.35 * Math.sin(seconds * 58)
+        : 0.45 + 0.28 * Math.sin(seconds * 28);
+      this.chaseLight.position.set(
+        feet.x + direction.x * 1.15,
+        feet.y + 1.55,
+        feet.z + direction.z * 1.15,
+      );
+      this.chaseLight.intensity = visibility * (surging ? 3.2 : 1.75) * Math.max(0.2, strobe);
+    } else {
+      this.form.setHorror({ neckTilt: 0, hunch: 0.04, twitch: 0 });
+      this.form.watch(null);
+      this.chaseLight.intensity = 0;
+    }
     this.form.follow(dt, feet, direction, false);
   }
 
@@ -228,9 +258,16 @@ export class HuntModels {
     this.roamer.position.y = eye.y - PREAY_EYE_HEIGHT;
     this.roamer.rotation.y = 0;
     this.roamer.setEnabled(true);
+    this.chaseLight.position.set(eye.x - flat.x * 0.25, eye.y + 0.1, eye.z - flat.z * 0.25);
+    this.chaseLight.intensity = 4.2;
     this.form.place(Vector3.Zero(), Math.atan2(-flat.x, -flat.z));
+    this.form.setHorror({ neckTilt: -0.26, hunch: 0.1, twitch: 0.5 });
     this.form.watch(eye);
     this.form.standStill(0);
+  }
+
+  unlight(): void {
+    if (this.chaseLight) this.chaseLight.intensity = 0;
   }
 
   createPreview(camera: Camera): void {
@@ -347,6 +384,12 @@ export class HuntModels {
     this.form.root.parent = this.roamer;
     this.form.onStep = (at) => this.onStep?.(at);
     this.meshes.push(...(this.form.figure.meshes as Mesh[]));
+    this.chaseLight = new PointLight("roamer_chase_key", Vector3.Zero(), this.scene);
+    this.chaseLight.diffuse.set(0.68, 0.78, 0.96);
+    this.chaseLight.specular.set(0.5, 0.58, 0.72);
+    this.chaseLight.range = 6.5;
+    this.chaseLight.intensity = 0;
+    this.chaseLight.includedOnlyMeshes = this.form.figure.meshes;
   }
   private root(name: string, at: Vector3, parent?: TransformNode): TransformNode {
     const root = new TransformNode(name, this.scene);
