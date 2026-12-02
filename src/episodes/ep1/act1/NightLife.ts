@@ -48,7 +48,10 @@ export class NightLife {
   private time = 0;
   private nextCall = 7;
   private presenceQuiet = 0;
+  private stopped = false;
   private readonly rand = seededRandom(1932);
+  private mothTexture: DynamicTexture | null = null;
+  private flyTexture: DynamicTexture | null = null;
 
   constructor(
     private readonly game: Game,
@@ -70,13 +73,14 @@ export class NightLife {
   }
 
   stopForDawn(): void {
+    this.stopped = true;
     this.threatSilence = 1;
     for (const l of this.loops) l.sound.stop();
   }
 
   async makeSounds(): Promise<void> {
     const audio = this.game.audio;
-    if (!audio) return;
+    if (!audio || this.stopped) return;
     const pos = (x: number, y: number, z: number) => new Vector3(-x, z, -y); // Blender to Babylon
 
     const addLoop = async (
@@ -87,7 +91,7 @@ export class NightLife {
       minDistance: number,
     ) => {
       const buffer = await audio.load(ep2AudioUrls(ep2Clip));
-      if (!buffer) return;
+      if (!buffer || this.stopped || this.game.scene.isDisposed) return;
       const sound = await audio.spatialSound(name, buffer, "ambience", at, {
         loop: true,
         distanceModel: "linear",
@@ -95,19 +99,10 @@ export class NightLife {
         maxDistance: 58,
         volume,
       });
+      if (this.stopped || this.game.scene.isDisposed) return;
       sound.play();
       this.loops.push({ sound, base: volume });
     };
-
-    // Real Southeast Asian paddy frogs, pond water, and tropical night crickets
-    // (canopy wind is owned solely by WindAudio so there are zero stacked wind beds)
-    await Promise.all([
-      addLoop("village_frogs_w", "amb_ep2_frogs_a", pos(-22, -24, 0), 0.28, 12),
-      addLoop("village_frogs_e", "amb_ep2_frogs_b", pos(24, -22, 0), 0.26, 12),
-      addLoop("village_pond_water", "amb_ep2_pond", pos(-38, 12, 0), 0.2, 8),
-      addLoop("village_insects_n", "amb_ep2_insects_a", pos(-10, 26, 0.8), 0.18, 12),
-      addLoop("village_insects_s", "amb_ep2_insects_b", pos(8, -42, 0.8), 0.18, 12),
-    ]);
 
     const addCallGroup = async (
       groupName: string,
@@ -115,23 +110,32 @@ export class NightLife {
       volume: number,
       near: Vector3[],
     ) => {
-      const sounds: StaticSound[] = [];
-      for (const clip of clips) {
-        const buffer = await audio.load(ep2AudioUrls(clip));
-        if (!buffer) continue;
-        sounds.push(
-          await audio.spatialSound(`${groupName}_${clip}`, buffer, "ambience", near[0], {
+      const loaded = await Promise.all(
+        clips.map(async (clip) => {
+          const buffer = await audio.load(ep2AudioUrls(clip));
+          if (!buffer || this.stopped || this.game.scene.isDisposed) return null;
+          return audio.spatialSound(`${groupName}_${clip}`, buffer, "ambience", near[0], {
             minDistance: 8,
             maxDistance: 85,
             volume,
-          }),
-        );
+          });
+        }),
+      );
+      const sounds = loaded.filter((s): s is StaticSound => s !== null);
+      if (sounds.length && !this.stopped && !this.game.scene.isDisposed) {
+        this.calls.push({ sounds, near, name: groupName });
       }
-      if (sounds.length) this.calls.push({ sounds, near, name: groupName });
     };
 
     const farDogs = [pos(-36, -42, 1), pos(34, -36, 1), pos(-30, 32, 1), pos(32, 14, 1)];
+    // Real Southeast Asian paddy frogs, pond water, tropical night crickets, and distant calls
+    // load concurrently so ambience arrives quickly without stalling scene fade-in.
     await Promise.all([
+      addLoop("village_frogs_w", "amb_ep2_frogs_a", pos(-22, -24, 0), 0.28, 12),
+      addLoop("village_frogs_e", "amb_ep2_frogs_b", pos(24, -22, 0), 0.26, 12),
+      addLoop("village_pond_water", "amb_ep2_pond", pos(-38, 12, 0), 0.2, 8),
+      addLoop("village_insects_n", "amb_ep2_insects_a", pos(-10, 26, 0.8), 0.18, 12),
+      addLoop("village_insects_s", "amb_ep2_insects_b", pos(8, -42, 0.8), 0.18, 12),
       addCallGroup(
         "cambodian_dogs",
         ["sfx_ep2_dog_1", "sfx_ep2_dog_2", "sfx_ep2_dog_3", "sfx_ep2_dog_4"],
@@ -254,8 +258,10 @@ export class NightLife {
   }
 
   private moths(scene: Scene, at: Vector3): void {
-    const ps = new ParticleSystem("moths", 12, scene);
-    ps.particleTexture = speck(scene, "T_moth", "rgba(230,215,190,1)");
+    const low = this.game.preset.name === "low";
+    const ps = new ParticleSystem("moths", low ? 8 : 12, scene);
+    this.mothTexture ??= speck(scene, "T_moth", "rgba(230,215,190,1)");
+    ps.particleTexture = this.mothTexture;
     ps.emitter = at.clone();
     ps.minEmitBox.set(-0.3, -0.2, -0.3);
     ps.maxEmitBox.set(0.3, 0.3, 0.3);
@@ -267,18 +273,20 @@ export class NightLife {
     ps.maxLifeTime = 3;
     ps.minSize = 0.015;
     ps.maxSize = 0.025;
-    ps.emitRate = 5;
+    ps.emitRate = low ? 3 : 5;
     ps.color1 = new Color4(1, 0.95, 0.85, 1);
     ps.color2 = new Color4(0.9, 0.85, 0.75, 1);
     ps.colorDead = new Color4(0.9, 0.85, 0.75, 0);
     ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
-    ps.preWarmCycles = 60;
+    ps.preWarmCycles = 40;
     ps.start();
   }
 
   private flies(scene: Scene, at: Vector3): void {
-    const ps = new ParticleSystem("flies", 30, scene);
-    ps.particleTexture = speck(scene, "T_fly", "rgba(20,18,16,1)");
+    const low = this.game.preset.name === "low";
+    const ps = new ParticleSystem("flies", low ? 18 : 30, scene);
+    this.flyTexture ??= speck(scene, "T_fly", "rgba(20,18,16,1)");
+    ps.particleTexture = this.flyTexture;
     ps.emitter = at.clone();
     ps.minEmitBox.set(-0.2, 0, -0.2);
     ps.maxEmitBox.set(0.2, 0.25, 0.2);
@@ -290,7 +298,7 @@ export class NightLife {
     ps.maxLifeTime = 0.9;
     ps.minSize = 0.008;
     ps.maxSize = 0.012;
-    ps.emitRate = 35;
+    ps.emitRate = low ? 20 : 35;
     ps.color1 = new Color4(0.1, 0.09, 0.08, 1);
     ps.color2 = new Color4(0.05, 0.05, 0.04, 1);
     ps.colorDead = new Color4(0.05, 0.05, 0.04, 0);

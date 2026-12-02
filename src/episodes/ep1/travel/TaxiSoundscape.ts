@@ -97,6 +97,8 @@ export class TaxiSoundscape {
   private readonly activeOneShots: StaticSound[] = [];
   private readonly cues: Cue[] = [];
   private last = -1;
+  private loaded = false;
+  private begun = false;
   private stopped = false;
 
   constructor(
@@ -399,11 +401,23 @@ export class TaxiSoundscape {
 
     // Distant late-storm rumble as the taxi approaches the flooded village track
     this.cues.push({ at: 58.35, play: playThunder(0.46, false) });
+    this.loaded = true;
+    if (this.stopped) {
+      this.stop();
+      return;
+    }
+    if (this.begun) this.startBeds(Math.max(0, this.last));
   }
 
   /** Starts the beds. Cues before `t` (a resumed ride) are not replayed. */
   begin(t: number): void {
     this.last = t;
+    this.begun = true;
+    if (!this.loaded || this.stopped) return;
+    this.startBeds(t);
+  }
+
+  private startBeds(t: number): void {
     for (const sound of this.forest) sound.play();
     this.radio?.play();
     this.meter?.play();
@@ -414,6 +428,10 @@ export class TaxiSoundscape {
 
   update(t: number): void {
     if (this.stopped || this.last < 0) return;
+    if (!this.loaded) {
+      this.last = t;
+      return;
+    }
     for (const cue of this.cues) if (cue.at > this.last && cue.at <= t) cue.play();
     this.last = t;
     this.apply(t);

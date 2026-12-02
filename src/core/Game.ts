@@ -39,6 +39,7 @@ import { TouchControls } from "@/ui/html/TouchControls";
 import { FpsCounter } from "@/ui/html/FpsCounter";
 import { readWelcomeSettings, writeWelcomeSettings } from "@/ui/html/welcomeScreen";
 import { keepLightBudgets } from "@/render/lightBudget";
+import { installClusteredSheenFix } from "@/render/clusteredSheenFix";
 import { installSoftLampFalloff } from "@/render/softLampFalloff";
 import { renderStallNotice } from "@/ui/html/renderStallNotice";
 import { Atmosphere } from "@/render/Atmosphere";
@@ -217,7 +218,8 @@ export class Game {
     console.info(
       `[Game] ${this.preset.name} preset · ${device.formFactor} · ${this.targetFps || "display"} fps target`,
     );
-    // Before any material compiles: the falloff Sora's lamp uses (VillageLights).
+    // Before any material compiles: patch clustered sheen WGSL/GLSL and install the lamp's soft falloff.
+    installClusteredSheenFix();
     installSoftLampFalloff();
     this.scene = new Scene(engine);
     keepSurfaceDetail(this.scene, this.preset.name);
@@ -507,25 +509,37 @@ export class Game {
       if (resumed.episode === 2) return new WhisperingPagoda(this);
       if (resumed.flags["ep1.travel.pending"] === true) return new TaxiRide(this);
       if (resumed.checkpoint === "CP0") return new Prologue(this);
+      // Recover saves created by an earlier direct `?start=taxi` test that lacked the studio kit.
+      if (!this.inventory.has("lamp")) this.seedActOneKit();
     } else if (params.get("start") === "taxi") {
       // Straight into the taxi ride from its first second, as the studio hands over to it
       // (testing the drive without playing the prologue; a reload starts it again).
+      this.seedActOneKit();
       this.flags.set("ep1.travel.pending", true);
       this.flags.set("ep1.travel.elapsed", 0);
       return new TaxiRide(this);
     } else if (params.get("start") === "act1") {
       this.flags.set("ep1.checkpoint", "CP1");
-      for (const [item, n] of Object.entries({
-        satchel: 1,
-        sketchbook: 1,
-        matches: 10,
-        lamp: 1,
-        letters: 1,
-      }))
-        this.inventory.add(item, n);
-      this.flags.set("sketchbook.written", "SB-01");
+      this.seedActOneKit();
     } else return new Prologue(this);
     return new ActOne(this);
+  }
+
+  /** Gives Sora the studio packing kit for direct `?start=taxi` / `?start=act1` testing. */
+  private seedActOneKit(): void {
+    for (const [item, n] of Object.entries({
+      satchel: 1,
+      sketchbook: 1,
+      matches: 10,
+      lamp: 1,
+      letters: 1,
+    })) {
+      const missing = n - this.inventory.count(item);
+      if (missing > 0) this.inventory.add(item, missing);
+    }
+    if (!this.flags.get<string>("sketchbook.written", "")) {
+      this.flags.set("sketchbook.written", "SB-01");
+    }
   }
 
   /** Puts a save's story state back (the area and position come from its checkpoint). */
@@ -703,6 +717,8 @@ export class Game {
       lookOnly: this.cutscene && !this.gated.holdLook && !this.paused,
       bookRaised: book?.isRaised ?? false,
       episode: this.episode,
+      hasTarget: this.interaction.focus !== null && !this.cutscene && !this.paused,
+      canRefill: this.episode === 1 && this.inventory.has("oil"),
     });
   }
 

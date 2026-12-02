@@ -50,6 +50,7 @@ export class ActOneBeats {
   private creak: StaticSound | null = null;
   private started = false;
   private busy = false;
+  private wantBell = false;
   private opening = -1;
   private gustPlayed = false;
   private nextStep = 0;
@@ -93,7 +94,7 @@ export class ActOneBeats {
 
   async makeSounds(): Promise<void> {
     const audio = this.game.audio;
-    if (!audio) return;
+    if (!audio || this.game.scene.isDisposed) return;
     const rate = audio.context.sampleRate;
     const at = this.sok.marker.position;
     const [recRing, recCreak, recStep1, recStep2] = await Promise.all([
@@ -102,47 +103,55 @@ export class ActOneBeats {
       audio.load(ep1AudioUrls("sfx_ep1_preay_step_1")),
       audio.load(ep1AudioUrls("sfx_ep1_preay_step_2")),
     ]);
-    const ring = await audio.spatialSound(
-      "arrival_phone_ring",
-      recRing ?? audio.buffer(phoneRing(rate, seededRandom(96)), rate),
-      "sfx",
-      this.arrivalModels.phone.position,
-      { distanceModel: "linear", minDistance: 4, maxDistance: 28, volume: 0.62, loop: true },
-    );
-    this.bell = new PhoneBell(ring);
-    this.lateCall = new PhoneBell(ring, 4, Number.POSITIVE_INFINITY);
-    this.line = await audio.spatialSound(
-      "arrival_phone_line",
-      audio.buffer(lineStatic(rate, seededRandom(97)), rate),
-      "sfx",
-      this.arrivalModels.phone.position,
-      { distanceModel: "linear", minDistance: 1.5, maxDistance: 8, volume: 0.14, loop: true },
-    );
-    this.gust = await audio.spatialSound(
-      "cold_gust",
-      audio.buffer(coldGust(rate, seededRandom(91)), rate),
-      "threat",
-      CP2_FEET.add(new Vector3(0, 1.5, -2)),
-      { minDistance: 5, volume: 0.8 },
-    );
-    this.creak = await audio.spatialSound(
-      "upstairs_creak",
-      recCreak ?? audio.buffer(boardCreak(rate, seededRandom(92)), rate),
-      "threat",
-      at,
-      { minDistance: 6, volume: 0.72 },
-    );
+    if (this.game.scene.isDisposed) return;
     const stepClips = [recStep1, recStep2, recStep1];
-    for (let k = 0; k < 3; k++)
-      this.steps.push(
-        await audio.spatialSound(
+    const [ring, line, gust, creak, ...steps] = await Promise.all([
+      audio.spatialSound(
+        "arrival_phone_ring",
+        recRing ?? audio.buffer(phoneRing(rate, seededRandom(96)), rate),
+        "sfx",
+        this.arrivalModels.phone.position,
+        { distanceModel: "linear", minDistance: 4, maxDistance: 28, volume: 0.62, loop: true },
+      ),
+      audio.spatialSound(
+        "arrival_phone_line",
+        audio.buffer(lineStatic(rate, seededRandom(97)), rate),
+        "sfx",
+        this.arrivalModels.phone.position,
+        { distanceModel: "linear", minDistance: 1.5, maxDistance: 8, volume: 0.14, loop: true },
+      ),
+      audio.spatialSound(
+        "cold_gust",
+        audio.buffer(coldGust(rate, seededRandom(91)), rate),
+        "threat",
+        CP2_FEET.add(new Vector3(0, 1.5, -2)),
+        { minDistance: 5, volume: 0.8 },
+      ),
+      audio.spatialSound(
+        "upstairs_creak",
+        recCreak ?? audio.buffer(boardCreak(rate, seededRandom(92)), rate),
+        "threat",
+        at,
+        { minDistance: 6, volume: 0.72 },
+      ),
+      ...stepClips.map((clip, k) =>
+        audio.spatialSound(
           `upstairs_step_${k}`,
-          stepClips[k] ?? audio.buffer(wetStep(rate, seededRandom(93 + k)), rate),
+          clip ?? audio.buffer(wetStep(rate, seededRandom(93 + k)), rate),
           "threat",
           at,
           { panning: "HRTF", minDistance: 7, volume: 0.88 },
         ),
-      );
+      ),
+    ]);
+    if (this.game.scene.isDisposed) return;
+    this.bell = new PhoneBell(ring);
+    this.lateCall = new PhoneBell(ring, 4, Number.POSITIVE_INFINITY);
+    this.line = line;
+    this.gust = gust;
+    this.creak = creak;
+    this.steps.push(...steps);
+    if (this.wantBell && !this.arrival.called && !this.busy) this.bell.start();
   }
 
   async begin(): Promise<void> {
@@ -152,7 +161,10 @@ export class ActOneBeats {
       await this.dialogue(ARRIVAL.road);
       this.game.flags.set("ep1.arrival.road", true);
     }
-    if (!this.arrival.called) this.bell.start();
+    if (!this.arrival.called) {
+      this.wantBell = true;
+      this.bell.start();
+    }
   }
 
   update(dt: number): void {
@@ -229,6 +241,7 @@ export class ActOneBeats {
   private async call(): Promise<void> {
     if (this.busy || this.arrival.called) return;
     this.busy = true;
+    this.wantBell = false;
     this.bell.stop();
     this.line?.play();
     this.arrivalModels.receiver.setEnabled(false);

@@ -1,0 +1,137 @@
+import { describe, expect, it } from "vitest";
+import { Flags } from "@/core/Flags";
+import { Inventory } from "@/systems/inventory/Inventory";
+import { villageObjectives } from "@/episodes/ep1/act1/villageObjectives";
+
+function makeState() {
+  return { flags: new Flags(), inventory: new Inventory() };
+}
+
+describe("villageObjectives", () => {
+  it("starts at the sealed roadside farm gate and ticks off lamp + shop clues", () => {
+    const { flags, inventory } = makeState();
+    flags.set("ep1.village.puzzlesActive", true);
+
+    const initial = villageObjectives(flags, inventory, {
+      lampBurning: false,
+      lampOil: 1,
+      incenseWarning: 0,
+    });
+    expect(initial[0].text).toContain("gate");
+    expect(initial[1].done).toBe(false); // light lamp
+    expect(initial[2].done).toBe(false); // noodle clue
+
+    flags.set("ep1.clue.noodleCalendar", true);
+    flags.set("ep1.clue.barberKnocks", true);
+    const partial = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.9,
+      incenseWarning: 0,
+    });
+    expect(partial[1].done).toBe(true);
+    expect(partial[2].done).toBe(true);
+    expect(partial[3].done).toBe(true);
+    expect(partial[4].done).toBe(false);
+  });
+
+  it("advances cleanly through arrival, betel offering, well, wards, clock, Act II, and Act III", () => {
+    const { flags, inventory } = makeState();
+    flags.set("ep1.village.puzzlesActive", true);
+    flags.set("ep1.puzzle.gate.open", true);
+
+    // Arrival note & phone
+    const arrival = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(arrival[0].text).toContain("hall");
+    expect(arrival[1].done).toBe(false);
+
+    // Betel offering
+    flags.set("ep1.arrival.callComplete", true);
+    flags.set("ep1.arrival.matchesTaken", true);
+    flags.set("ep1.betel.drawingSeen", true);
+    inventory.add("betel_tray");
+    inventory.add("betel");
+    const betel = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(betel[1].done).toBe(true); // drawing seen
+    expect(betel[2].text).toContain("2 / 6");
+
+    // Brick well
+    flags.set("ep1.betel.done", true);
+    inventory.add("well_weight");
+    const well = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(well[0].text).toContain("well");
+    expect(well[1].done).toBe(true);
+    expect(well[2].done).toBe(false);
+
+    // Three compound wards
+    flags.set("ep1.puzzle.well.complete", true);
+    flags.set("ep1.puzzle.ward.neakta", true);
+    const wards = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(wards[1].done).toBe(true);
+    expect(wards[2].done).toBe(false);
+    expect(wards[3].done).toBe(false);
+
+    // Stopped hall clock
+    flags.set("ep1.puzzle.ward.stupas", true);
+    flags.set("ep1.puzzle.ward.ruin", true);
+    const clock = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(clock[0].text).toContain("clock");
+
+    // Act III water jars -> assemble key
+    flags.set("ep1.puzzle.clock.solved", true);
+    flags.set("ep1.act2.started", true);
+    flags.set("ep1.thread.broken", true);
+    inventory.add("brass_key_bow");
+    inventory.add("brass_key_shaft");
+    inventory.add("brass_key_bit");
+    const jars = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(jars[1].text).toContain("3 / 3");
+    expect(jars[1].done).toBe(true);
+  });
+
+  it("appends urgent upkeep warnings when corner incense is dying or lamp oil is low", () => {
+    const { flags, inventory } = makeState();
+    flags.set("ep1.puzzle.gate.open", true);
+    flags.set("ep1.vigil.started", true);
+    flags.set("ep1.betel.done", true);
+
+    const lowIncense = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 2,
+    });
+    expect(lowIncense.at(-1)?.urgent).toBe(true);
+    expect(lowIncense.at(-1)?.text.toLowerCase()).toContain("incense");
+
+    const lowOil = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.15,
+      incenseWarning: 0,
+    });
+    expect(lowOil.at(-1)?.urgent).toBe(true);
+    expect(lowOil.at(-1)?.text.toLowerCase()).toContain("oil");
+  });
+});
