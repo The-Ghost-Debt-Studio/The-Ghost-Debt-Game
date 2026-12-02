@@ -74,6 +74,7 @@ const PEOPLE_2K = [
 ];
 const CRISP_UASTC = [
   "T_taxi_driver_skin_BC",
+  "T_taxi_driver_cloth_BC",
   "T_taxi_sora_watch_dial_BC",
   "T_taxi_sora_watch_strap_BC",
   "T_taxi_driver_krama_BC",
