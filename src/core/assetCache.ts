@@ -6,7 +6,8 @@
 
 import { t } from "@/data/strings";
 
-export const ASSET_CACHE_NAME = "the-ghost-debt-assets-v1";
+const LEGACY_ASSET_CACHE_NAMES = ["the-ghost-debt-assets-v1"];
+export const ASSET_CACHE_NAME = "the-ghost-debt-assets-v2";
 
 export type AssetGroupId = "shared" | "ep1-studio" | "ep1-taxi" | "ep1-village" | "ep2" | "ep3";
 
@@ -195,9 +196,17 @@ function concatChunks(chunks: readonly Uint8Array[], totalLength: number): Uint8
   return out;
 }
 
+let legacyCachesCleared = false;
+
 async function openAssetCache(): Promise<Cache | null> {
   if (!isAssetCacheSupported()) return null;
   try {
+    if (!legacyCachesCleared) {
+      legacyCachesCleared = true;
+      for (const oldName of LEGACY_ASSET_CACHE_NAMES) {
+        void globalThis.caches.delete?.(oldName)?.catch?.(() => undefined);
+      }
+    }
     return await globalThis.caches.open(ASSET_CACHE_NAME);
   } catch {
     return null;
@@ -207,7 +216,7 @@ async function openAssetCache(): Promise<Cache | null> {
 /** The header a cached copy keeps its server version in (the ETag, else Last-Modified). */
 const VALIDATOR_HEADER = "X-Asset-Validator";
 /** How long a cache hit waits to ask the server whether its copy is still current. */
-const REVALIDATE_TIMEOUT_MS = 1000;
+const REVALIDATE_TIMEOUT_MS = 2500;
 /** URLs already confirmed current this session: each is asked about once. */
 const revalidated = new Set<string>();
 
@@ -409,7 +418,9 @@ export async function fetchCachedAsset(
   };
 
   entry.promise = (async () => {
-    const response = await fetch(url, { signal: abortController.signal });
+    // Revalidate unhashed asset URLs with the server/CDN so stale browser HTTP cache
+    // entries are never written back into Cache Storage after a deployment.
+    const response = await fetch(url, { cache: "no-cache", signal: abortController.signal });
     if (!response.ok) {
       throw new Error(`Failed to fetch ${url} (${response.status} ${response.statusText})`);
     }
