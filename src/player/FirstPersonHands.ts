@@ -140,12 +140,12 @@ export class FirstPersonHands {
     const response = await fetch(`${base}sora_hand.mesh`);
     if (!response.ok) throw new Error("Sora’s hand mesh could not load");
     const asset = decodeHandAsset(await response.arrayBuffer());
-    const texture = new Texture(`${base}sora_hand_skin.png`, this.scene);
+    const texture = new Texture(`${base}sora_hand_skin.webp`, this.scene);
     texture.anisotropicFilteringLevel = 8;
-    const normal = new Texture(`${base}sora_hand_normal.png`, this.scene);
+    const normal = new Texture(`${base}sora_hand_normal.webp`, this.scene);
     normal.gammaSpace = false;
     normal.anisotropicFilteringLevel = 8;
-    const roughness = new Texture(`${base}sora_hand_roughness.png`, this.scene);
+    const roughness = new Texture(`${base}sora_hand_roughness.webp`, this.scene);
     roughness.gammaSpace = false;
     roughness.anisotropicFilteringLevel = 8;
     this.initialize(asset, texture, normal, roughness);

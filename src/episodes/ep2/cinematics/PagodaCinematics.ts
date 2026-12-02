@@ -178,7 +178,7 @@ export class PagodaCinematics {
     c.box(this.photo, "clinic_photo", [0.23, 0.003, 0.175], [0, 0, 0], paper);
     const print = new PBRMaterial("clinic_contact_print", this.game.scene);
     print.albedoTexture = new Texture(
-      `${import.meta.env.BASE_URL}assets/ep2/clinic_photo.png`,
+      `${import.meta.env.BASE_URL}assets/ep2/clinic_photo.webp`,
       this.game.scene,
     );
     print.albedoColor = Color3.FromHexString("#C5B092").toLinearSpace();

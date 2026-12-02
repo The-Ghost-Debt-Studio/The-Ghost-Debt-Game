@@ -3,38 +3,38 @@
    bar marking the choice. Reading text stays in Ubuntu. */
 @font-face {
   font-family: "Big Shoulders Display";
-  src: url("/fonts/BigShouldersDisplay-VF.ttf");
+  src: url("/fonts/BigShouldersDisplay-VF.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
 }
 @font-face {
   font-family: "Ubuntu";
-  src: url("/fonts/Ubuntu-Regular.ttf");
+  src: url("/fonts/Ubuntu-Regular.woff2") format("woff2");
   font-weight: 400;
   font-display: swap;
 }
 @font-face {
   font-family: "Ubuntu";
-  src: url("/fonts/Ubuntu-Medium.ttf");
+  src: url("/fonts/Ubuntu-Medium.woff2") format("woff2");
   font-weight: 500;
   font-display: swap;
 }
 @font-face {
   font-family: "Ubuntu";
-  src: url("/fonts/Ubuntu-Bold.ttf");
+  src: url("/fonts/Ubuntu-Bold.woff2") format("woff2");
   font-weight: 700;
   font-display: swap;
 }
 /* Koulen: the logo's Khmer face, also the Khmer for every tape heading, menu and button. */
 @font-face {
   font-family: "Koulen";
-  src: url("/fonts/Koulen-Regular.ttf");
+  src: url("/fonts/Koulen-Regular.woff2") format("woff2");
   font-display: swap;
   unicode-range: U+1780-17FF, U+19E0-19FF, U+200B-200D, U+25CC;
 }
 @font-face {
   font-family: "Preah Vihear";
-  src: url("/fonts/Preahvihear-Regular.ttf");
+  src: url("/fonts/Preahvihear-Regular.woff2") format("woff2");
   font-display: swap;
   unicode-range: U+1780-17FF, U+19E0-19FF;
 }
