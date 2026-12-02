@@ -1,9 +1,12 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
+import { language } from "@/data/strings";
 import type { Game } from "@/core/Game";
 import type { Area } from "@/core/areaLoader";
 import type { VillageLights } from "../act1/VillageLights";
+import type { VillageVoice } from "../audio/VillageVoice";
+import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 import { RitualProgress, RITUAL_SECONDS } from "./RitualProgress";
 import { RelicCraft } from "@/shared/RelicCraft";
 import { CP6_FEET, RITUAL_BURNER } from "../data/ritual";
@@ -33,6 +36,7 @@ export class FinalRitual {
     private readonly area: Area,
     private readonly lights: VillageLights,
     private readonly save: () => Promise<unknown>,
+    private readonly voice: VillageVoice | null = null,
   ) {
     this.progress = new RitualProgress(game.flags, game.inventory);
     const craft = new RelicCraft(game.scene);
@@ -156,7 +160,7 @@ export class FinalRitual {
     this.sounds.get("breath")?.play();
     this.sounds.get("mantra")?.play();
     g.bus.emit("sequence:start", { id: "A3-07" });
-    void g.subtitles.say("Sora", "I give it back. Whatever he took, I give it back.", 7);
+    this.say("E1-A3-07-1");
     // Persist the cost before any success or failure, even if the browser closes mid-hold.
     this.apply();
     void this.save();
@@ -180,13 +184,23 @@ export class FinalRitual {
       const result = p.update(dt, this.angle(), paused);
       if (!this.midpoint && p.elapsed >= RITUAL_SECONDS / 2) {
         this.midpoint = true;
-        void g.subtitles.say("Presence", "…Sora.", 4);
+        // Intimate HRTF whisper directly behind Sora's ear during the ritual hold.
+        const eye = g.camera.globalPosition;
+        const forward = g.camera.getForwardRay().direction;
+        const flatLen = Math.hypot(forward.x, forward.z) || 1;
+        const behind = new Vector3(
+          eye.x - (forward.x / flatLen) * 0.72,
+          eye.y - 0.04,
+          eye.z - (forward.z / flatLen) * 0.72,
+        );
+        this.say("E1-A3-07-2", behind);
       }
       this.shadow.scaling.setAll(0.65 + (p.elapsed / RITUAL_SECONDS) * 0.8);
       g.hints.show("hint.ritualHold", 1);
       if (result) {
         this.sounds.get("breath")?.stop();
         this.sounds.get("mantra")?.stop();
+        this.voice?.stop(false);
         g.gated.holdStill = false;
         g.threatActive = false;
         g.bus.emit("sequence:end", { id: "A3-07" });
@@ -268,5 +282,16 @@ export class FinalRitual {
           volume: 0.65,
         }),
       );
+  }
+
+  private say(id: VillageLineId, position?: Vector3): void {
+    if (this.voice) {
+      void this.voice.say(id, position ? { position, volume: 1.08 } : undefined);
+      return;
+    }
+    const line = VILLAGE_DIALOGUE[id];
+    const speaker = villageSpeakerName(line.speaker, language);
+    const text = language === "km" ? line.km : line.text;
+    void this.game.subtitles.say(speaker, text, line.seconds);
   }
 }

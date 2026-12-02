@@ -1,10 +1,14 @@
 import type { Game } from "@/core/Game";
+import { language } from "@/data/strings";
+import { storyClock } from "@/ui/html/StoryUi";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { DocumentReader } from "@/ui/html/DocumentReader";
 import { GramophoneGovernor } from "./GramophoneGovernor";
 import type { SokRoomModels } from "./SokRoomModels";
 import { JOURNAL_A, SOK_RECORDING } from "../data/investigation";
+import { SOK_RECORDING_LINES, villageSpeakerName } from "../data/villageDialogue";
 import { GramophoneAudio } from "../audio/GramophoneAudio";
+import type { VillageVoice } from "../audio/VillageVoice";
 
 /** A2-03–05: journal discovery → supernatural record → sustained speed correction → key clue. */
 export class SokInvestigation {
@@ -23,6 +27,7 @@ export class SokInvestigation {
     private readonly game: Game,
     readonly models: SokRoomModels,
     private readonly saveProgress: () => Promise<unknown>,
+    private readonly voice: VillageVoice | null = null,
   ) {
     this.governor = new GramophoneGovernor(game.flags);
     game.interaction.remove("interact_gramophone");
@@ -135,7 +140,7 @@ export class SokInvestigation {
       void this.saveProgress();
       this.playMessage();
     }
-    if (this.messagePlaying) {
+    if (this.messagePlaying && !storyClock.paused) {
       this.paragraphElapsed += dt;
       const elapsed =
         game.audio?.context.state === "running"
@@ -203,6 +208,7 @@ export class SokInvestigation {
 
   private playMessage(): void {
     if (this.messagePlaying) return;
+    this.voice?.stop(false);
     this.messagePlaying = true;
     this.audio.start();
     this.audio.beginMessage();
@@ -229,10 +235,29 @@ export class SokInvestigation {
     this.paragraphElapsed = 0;
     this.paragraphAt = this.game.audio?.context.currentTime ?? 0;
     this.audio.playParagraph(this.paragraph);
+    const line = SOK_RECORDING_LINES[this.paragraph];
+    const duration = this.audio.durations[this.paragraph] ?? line?.clip ?? 3;
+    const speaker = villageSpeakerName("Sok", language);
+    const text = language === "km" && line ? line.km : SOK_RECORDING[this.paragraph];
+    const scale = line && line.clip > 0 ? duration / line.clip : 1;
+    const chunks =
+      line && line.chunks.length > 1
+        ? line.chunks.map((c) => ({
+            text: language === "km" ? c.km : c.en,
+            at: c.at * scale,
+          }))
+        : undefined;
+    const audio = this.game.audio;
+    const startedAt = this.paragraphAt;
+    const elapsed =
+      audio && audio.context.state === "running"
+        ? () => (audio.context.state === "running" ? audio.context.currentTime - startedAt : null)
+        : undefined;
     void this.game.subtitles.say(
-      "Sok",
-      SOK_RECORDING[this.paragraph],
-      this.audio.durations[this.paragraph] ?? 3,
+      speaker,
+      text,
+      duration,
+      chunks || elapsed ? { chunks, elapsed } : undefined,
     );
   }
 }

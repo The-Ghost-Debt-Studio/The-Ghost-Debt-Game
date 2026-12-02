@@ -4,7 +4,10 @@ import { Axis } from "@babylonjs/core/Maths/math.axis";
 import type { Game } from "@/core/Game";
 import type { Vigil } from "../act1/Vigil";
 import { exposedToPaddies, inKrasueTerritory } from "../data/krasue";
+import { language } from "@/data/strings";
 import type { VillageAudio } from "../audio/VillageAudio";
+import type { VillageVoice } from "../audio/VillageVoice";
+import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 import { KrasueBrain } from "./KrasueBrain";
 import { KrasueFlyer } from "./KrasueFlyer";
 import "@/ui/html/krasue.css";
@@ -52,6 +55,7 @@ export class KrasueEncounter {
     private readonly game: Game,
     private readonly vigil: Vigil,
     private readonly villageAudio: VillageAudio | null = null,
+    private readonly voice: VillageVoice | null = null,
   ) {
     this.model = new KrasueFlyer(game.scene);
     this.warning.className = "krasue-warning";
@@ -168,11 +172,7 @@ export class KrasueEncounter {
       this.villageAudio?.playScare("krasueAlert", this.brain.position);
       if (!this.warned && lampOpen) {
         this.warned = true;
-        void g.subtitles.say(
-          "Sora",
-          "Its glow turned blood-red… it’s coming for my lamp! Put it out!",
-          4.2,
-        );
+        this.say("E1-K01-ALERT");
       }
     }
 
@@ -184,11 +184,7 @@ export class KrasueEncounter {
       g.atmosphere.scare();
       g.player.jolt?.(0.85);
       if (this.vigil.lamp.burning) this.vigil.lamp.putOut();
-      void g.subtitles.say(
-        "Sora",
-        "The light—it came straight for the lamp! Get under a roof!",
-        3.8,
-      );
+      this.say("E1-K02-PASS");
     }
 
     // Blood-Red Lethal Pursuit Lock-On: relentless outdoor chase until Sora shelters or hides dark
@@ -197,20 +193,14 @@ export class KrasueEncounter {
       this.screamAt = this.brain.elapsed;
       this.villageAudio?.playScare("krasueAttack", this.brain.position);
       g.player.jolt?.(0.75);
-      void g.subtitles.say("Sora", "It’s still coming! Kill the lamp—run under the house!", 4.2);
+      this.say("E1-K03-HUNT");
     }
 
     // Clean evasion feedback when Sora slips under a roof or hides still in the dark
     if (this.brain.escapes !== this.lastEscape) {
       this.lastEscape = this.brain.escapes;
       this.villageAudio?.play("krasueAlert", this.brain.position, 0.8, 0.86);
-      void g.subtitles.say(
-        "Sora",
-        exposed
-          ? "It passed right over… it can’t see me in the dark."
-          : "Under the eaves—it won’t come in.",
-        3.6,
-      );
+      this.say(exposed ? "E1-K04-ESCAPE-DARK" : "E1-K05-ESCAPE-ROOF");
     }
 
     // Caught in the open paddies by the blood-red Krasue -> cinematic jumpscare & shelter recovery
@@ -244,6 +234,7 @@ export class KrasueEncounter {
     this.recovering = true;
     const g = this.game;
     this.silence();
+    this.voice?.stop(true);
     g.bus?.emit?.("player:caught", { by: "krasue" });
     g.cutscene = true;
     if (g.gated) {
@@ -280,11 +271,18 @@ export class KrasueEncounter {
       g.gated.holdLook = false;
     }
     this.recovering = false;
-    void g.subtitles.say(
-      "Sora",
-      "Made it back under the eaves… keep the lamp out when it glows red.",
-      4.5,
-    );
+    this.say("E1-K06-RECOVER");
+  }
+
+  private say(id: VillageLineId): void {
+    if (this.voice) {
+      void this.voice.say(id);
+      return;
+    }
+    const line = VILLAGE_DIALOGUE[id];
+    const speaker = villageSpeakerName(line.speaker, language);
+    const text = language === "km" ? line.km : line.text;
+    void this.game.subtitles.say(speaker, text, line.seconds);
   }
 
   private updateAudio(dt: number, dist: number): void {

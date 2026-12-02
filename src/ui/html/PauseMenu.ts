@@ -9,7 +9,7 @@ import {
   type Language,
   type StringKey,
 } from "@/data/strings";
-import { EntryAmbience } from "@/audio/EntryAmbience";
+import { WelcomeAmbience } from "@/audio/WelcomeAmbience";
 import { readWelcomeSettings } from "./welcomeScreen";
 import { mountGraphicsMenu } from "./graphicsMenu";
 import type { DeviceProfile } from "@/render/DeviceProfile";
@@ -75,9 +75,9 @@ const WHISPERS = ["pause.whisper1", "pause.whisper2", "pause.whisper3", "pause.w
 
 /**
  * Escape freezes the night under a stained veil: the frame drained of colour
- * behind a blood-dark vignette and grain, the title menu's red smears, whispers
- * crossing the ears, and now and then a pair of eyes opening in the dark at
- * the edge of the screen. Escape again, or Resume, goes back.
+ * behind a blood-dark vignette and grain, the title menu's red smears, the
+ * welcome screen's eerie music box looping softly, and now and then a pair of
+ * eyes opening in the dark at the edge of the screen. Escape again, or Resume, goes back.
  */
 export class PauseMenu {
   private readonly node = document.createElement("div");
@@ -88,7 +88,8 @@ export class PauseMenu {
   private readonly whisper = document.createElement("p");
   private readonly clockLine = document.createElement("p");
   private readonly eyes = document.createElement("div");
-  private sound: EntryAmbience | null = null;
+  private sound: WelcomeAmbience | null = null;
+  private soundAbort: AbortController | null = null;
   private eyeTimer: ReturnType<typeof setTimeout> | undefined;
   private actions: PauseActions | null = null;
   private returnFocus: HTMLElement | null = null;
@@ -206,8 +207,25 @@ export class PauseMenu {
     void this.node.offsetWidth;
     this.node.classList.add("shown");
     this.menu.querySelector("button")?.focus({ preventScroll: true });
-    this.sound = new EntryAmbience();
-    this.sound.start(readWelcomeSettings().sound);
+    this.soundAbort?.abort();
+    const abort = new AbortController();
+    this.soundAbort = abort;
+    const sound = new WelcomeAmbience(readWelcomeSettings().sound, undefined, undefined, {
+      level: 0.48,
+      fadeIn: 0.55,
+      fadeOut: 0.35,
+    });
+    this.sound = sound;
+    sound.setVisible(!document.hidden);
+    void sound.unlock();
+    const retryUnlock = () => {
+      if (!sound.started) void sound.unlock();
+    };
+    this.node.addEventListener("pointerdown", retryUnlock, { signal: abort.signal });
+    this.node.addEventListener("keydown", retryUnlock, { signal: abort.signal });
+    document.addEventListener("visibilitychange", () => sound.setVisible(!document.hidden), {
+      signal: abort.signal,
+    });
     this.scheduleEyes(2.5);
   }
 
@@ -215,6 +233,8 @@ export class PauseMenu {
     if (!this.isOpen) return;
     this.node.hidden = true;
     this.node.classList.remove("shown");
+    this.soundAbort?.abort();
+    this.soundAbort = null;
     this.sound?.dispose();
     this.sound = null;
     clearTimeout(this.eyeTimer);

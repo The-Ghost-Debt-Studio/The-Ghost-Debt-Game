@@ -358,8 +358,12 @@ export class VillageLights {
       (0.9 + 0.06 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 13.1));
     this.flash.intensity = this.storm.update(dt) * 3;
     if (!this.atDawn) {
-      this.sky.intensity = VILLAGE_NIGHT.skyIntensity * (1 - 0.75 * this.indoors);
-      this.moon.intensity = VILLAGE_NIGHT.moonIntensity * (1 - 0.8 * this.indoors);
+      // Keep gentle moonlight shutter/eave bounce indoors when Sora's lamp is off so rooms stay readable.
+      const lampOff = Math.max(0, 1 - this.lampFlame * 4);
+      const skyDrop = 0.62 - 0.26 * lampOff;
+      const moonDrop = 0.68 - 0.26 * lampOff;
+      this.sky.intensity = VILLAGE_NIGHT.skyIntensity * (1 - skyDrop * this.indoors);
+      this.moon.intensity = VILLAGE_NIGHT.moonIntensity * (1 - moonDrop * this.indoors);
     }
   }
 
