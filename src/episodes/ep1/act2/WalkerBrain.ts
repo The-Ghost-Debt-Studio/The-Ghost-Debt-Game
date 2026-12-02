@@ -9,9 +9,14 @@ import {
   type WalkerAct,
 } from "../data/walker";
 
-export type WalkerState = "idle" | "walking" | "investigating" | "caught" | "complete";
+export type WalkerState = "idle" | "walking" | "investigating" | "checking" | "caught" | "complete";
 
-/** Blind, deterministic threat. Sound can interrupt its route; no camera / lamp sight test. */
+/** Faster purposeful glide when reacting to a heard sound or approaching a wardrobe. */
+const WALKER_INVESTIGATE_SPEED = 1.7;
+/** Duration (s) she stands breathing & scraping right outside a wardrobe listening for Sora. */
+const WARDROBE_CHECK_SECONDS = 3.9;
+
+/** Blind, deterministic threat. Sound can interrupt its route; inspects nearby occupied wardrobes. */
 export class WalkerBrain {
   state: WalkerState = "idle";
   readonly position = WALKER_ROUTE[0].at.clone();
@@ -22,12 +27,20 @@ export class WalkerBrain {
   private detour: Vector3[] = [];
   private resume: Vector3 | null = null;
   private returning = false;
+  private checkTimer = 0;
+  private checkTarget: Vector3 | null = null;
+  private checkFace: Vector3 | null = null;
+  private wardrobeChecked = false;
 
   get active(): boolean {
-    return this.state === "walking" || this.state === "investigating";
+    return this.state === "walking" || this.state === "investigating" || this.state === "checking";
   }
   get waiting(): boolean {
-    return this.pause > 0;
+    return this.pause > 0 || (this.state === "checking" && this.checkTimer > 0);
+  }
+  /** True while she is standing right outside the louvred slats listening closely for Sora. */
+  get inspectingWardrobe(): boolean {
+    return this.state === "checking" && this.checkTimer > 0;
   }
 
   /** What she is doing where she has stopped on her round (null walking, or listening). */
@@ -49,6 +62,10 @@ export class WalkerBrain {
     this.detour = [];
     this.resume = null;
     this.returning = false;
+    this.checkTimer = 0;
+    this.checkTarget = null;
+    this.checkFace = null;
+    this.wardrobeChecked = false;
     this.elapsed = 0;
     this.state = "walking";
   }
@@ -57,12 +74,17 @@ export class WalkerBrain {
     this.state = "idle";
     this.detour = [];
     this.pause = 0;
+    this.checkTimer = 0;
+    this.checkTarget = null;
+    this.checkFace = null;
+    this.wardrobeChecked = false;
   }
 
   hear(at: Vector3, loudness: number, concealed: boolean): boolean {
     if (
       !this.active ||
       concealed ||
+      this.state === "checking" ||
       Math.abs(at.y - this.position.y) > 1.2 ||
       Vector3.Distance(at, this.position) > hearingRadius(loudness)
     )
@@ -77,17 +99,103 @@ export class WalkerBrain {
     return true;
   }
 
-  update(dt: number, sora: Vector3, concealed: boolean): void {
+  /**
+   * Forces a wardrobe door-check inspection (used for QA or when Sora hides right in front of her).
+   */
+  beginWardrobeCheck(wardrobeFront: Vector3, wardrobeInterior: Vector3): void {
+    if (!this.active) return;
+    this.resume = this.position.clone();
+    this.returning = false;
+    this.pause = 0;
+    this.checkTarget = wardrobeFront.clone();
+    this.checkFace = wardrobeInterior.clone();
+    this.checkTimer = 0;
+    this.detour = doorwayPath(this.position, wardrobeFront);
+    this.wardrobeChecked = true;
+    this.state = "checking";
+  }
+
+  update(
+    dt: number,
+    sora: Vector3,
+    concealed: boolean,
+    wardrobeFront: Vector3 | null = null,
+    wardrobeQuiet = true,
+  ): void {
     // Small substeps preserve contact and the four-second pause across test / frame sizes.
     let remaining = Math.max(0, dt);
     while (remaining > 0 && this.active) {
       const step = Math.min(remaining, 0.05);
       remaining -= step;
       this.elapsed += step;
+
+      // If Sora failed her breath-hold or gasped while the walker was inspecting the wardrobe!
+      if (this.state === "checking" && this.checkTimer > 0 && !wardrobeQuiet) {
+        this.state = "caught";
+        return;
+      }
+
       if (this.contact(sora, concealed)) {
         this.state = "caught";
         return;
       }
+
+      // Trigger one tense wardrobe door-check if she passes within 4.2m of Sora's occupied wardrobe
+      if (
+        !this.wardrobeChecked &&
+        wardrobeFront &&
+        concealed &&
+        this.state !== "checking" &&
+        Math.abs(this.position.y - wardrobeFront.y) < 1 &&
+        Vector3.Distance(this.position, wardrobeFront) < 4.2 &&
+        throughDoorways(this.position, wardrobeFront)
+      ) {
+        this.beginWardrobeCheck(wardrobeFront, sora);
+      }
+
+      if (this.state === "checking") {
+        if (this.checkTimer > 0) {
+          this.checkTimer -= step;
+          if (this.checkFace) {
+            const look = this.checkFace.subtract(this.position);
+            look.y = 0;
+            if (look.lengthSquared() > 1e-4) this.direction.copyFrom(look).normalize();
+          }
+          if (this.checkTimer <= 0) {
+            this.checkTimer = 0;
+            this.returning = true;
+            this.detour = this.resume ? doorwayPath(this.position, this.resume) : [];
+            this.state = this.detour.length ? "investigating" : "walking";
+            if (!this.detour.length) this.resume = null;
+          }
+          continue;
+        }
+        const goal = this.detour[0] ?? this.checkTarget;
+        if (!goal) {
+          this.checkTimer = WARDROBE_CHECK_SECONDS;
+          continue;
+        }
+        const delta = goal.subtract(this.position);
+        const distance = delta.length();
+        const move = step * WALKER_INVESTIGATE_SPEED;
+        if (distance > 0.0001) {
+          this.direction.copyFrom(delta).normalize();
+          this.position.addInPlace(delta.scale(Math.min(1, move / distance)));
+        }
+        if (distance <= move + 0.0001) {
+          if (this.detour.length) this.detour.shift();
+          if (!this.detour.length) {
+            this.checkTimer = WARDROBE_CHECK_SECONDS;
+            if (this.checkFace) {
+              const look = this.checkFace.subtract(this.position);
+              look.y = 0;
+              if (look.lengthSquared() > 1e-4) this.direction.copyFrom(look).normalize();
+            }
+          }
+        }
+        continue;
+      }
+
       if (this.pause > 0) {
         this.pause = Math.max(0, this.pause - step);
         continue;
@@ -98,13 +206,14 @@ export class WalkerBrain {
         this.state = "complete";
         return;
       }
+      const speed = this.state === "investigating" ? WALKER_INVESTIGATE_SPEED : WALKER_SPEED;
       const delta = target.subtract(this.position),
         distance = delta.length();
       if (distance > 0.0001) {
         this.direction.copyFrom(delta).normalize();
-        this.position.addInPlace(delta.scale(Math.min(1, (step * WALKER_SPEED) / distance)));
+        this.position.addInPlace(delta.scale(Math.min(1, (step * speed) / distance)));
       }
-      if (distance <= step * WALKER_SPEED + 0.0001) this.arrive();
+      if (distance <= step * speed + 0.0001) this.arrive();
       if (this.contact(sora, concealed)) {
         this.state = "caught";
         return;

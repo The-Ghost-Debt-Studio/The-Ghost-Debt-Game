@@ -1,5 +1,6 @@
 import { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import type { WebGPUCacheBindGroups } from "@babylonjs/core/Engines/WebGPU/webgpuCacheBindGroups";
+import type { WebGPUPipelineContext } from "@babylonjs/core/Engines/WebGPU/webgpuPipelineContext";
 // Tree-shaken imports leave out WebGPU engine features (multiple render targets
 // for the pre-pass, cube render targets for point-light shadows, timestamp
 // queries for GPU timing, raw and dynamic textures). Load them all once here.
@@ -31,9 +32,81 @@ export async function createEngine(
   });
   await engine.initAsync();
   repairHalfBuiltBindGroups(engine);
+  repairMissingVertexAttributes(engine);
 
   window.addEventListener("resize", () => engine.resize());
   return engine;
+}
+
+/**
+ * Appends any vertex input attribute declared by the compiled WGSL shader
+ * (`availableAttributes`) that the material forgot to list in `attributesNames`,
+ * in ascending shader-location order so consecutive attributes sharing a GPU
+ * buffer (e.g. `previousWorld0..3`) merge into one `GPUVertexBufferLayout`.
+ */
+export function appendMissingShaderAttributes(
+  attributesNames: string[],
+  availableAttributes: Readonly<Record<string, number>> | undefined,
+): void {
+  if (!availableAttributes) return;
+  const present = new Set(attributesNames);
+  const missing: [string, number][] = [];
+  for (const [name, location] of Object.entries(availableAttributes)) {
+    if (typeof location === "number" && location >= 0 && !present.has(name)) {
+      missing.push([name, location]);
+    }
+  }
+  if (!missing.length) return;
+  missing.sort((a, b) => a[1] - b[1]);
+  for (const [name] of missing) attributesNames.push(name);
+}
+
+/**
+ * Babylon 9.31's `PrepareAttributesForInstances` checks only `PREPASS_VELOCITY`,
+ * omitting `PREPASS_VELOCITY_LINEAR` (which `TAARenderingPipeline.reprojectHistory`
+ * enables). Meanwhile `instancesDeclaration` / `instancesVertex` WGSL shaders check
+ * both defines and emit `@location(N) previousWorld0..3` into `VertexInputs`.
+ * Because `WebGPUPipelineContext._fillEffectInformation` only looks up attributes
+ * listed in `attributesNames`, `WebGPUCacheRenderPipeline` builds a `VertexState`
+ * missing `previousWorld0..3`, causing WebGPU `CreateRenderPipeline` validation to
+ * fail and drop the entire frame (blank black screen) whenever any instanced or
+ * thin-instanced mesh enters the camera frustum.
+ */
+function repairMissingVertexAttributes(engine: WebGPUEngine): void {
+  const createPipelineContext = engine.createPipelineContext.bind(engine);
+  engine.createPipelineContext = (shaderProcessingContext) => {
+    const context = createPipelineContext(shaderProcessingContext);
+    const gpuContext = context as WebGPUPipelineContext;
+    const fill = gpuContext._fillEffectInformation?.bind(gpuContext);
+    if (fill) {
+      gpuContext._fillEffectInformation = (
+        effect,
+        uniformBuffersNames,
+        uniformsNames,
+        uniforms,
+        samplerList,
+        samplers,
+        attributesNames,
+        attributes,
+      ) => {
+        appendMissingShaderAttributes(
+          attributesNames,
+          gpuContext.shaderProcessingContext?.availableAttributes,
+        );
+        fill(
+          effect,
+          uniformBuffersNames,
+          uniformsNames,
+          uniforms,
+          samplerList,
+          samplers,
+          attributesNames,
+          attributes,
+        );
+      };
+    }
+    return context;
+  };
 }
 
 /**

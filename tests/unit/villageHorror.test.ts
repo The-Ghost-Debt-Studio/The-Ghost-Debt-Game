@@ -3,6 +3,7 @@ import { Flags } from "@/core/Flags";
 import {
   CLOTH,
   FIELD_SPOTS,
+  HOUSE_FLOOR,
   HUT_SPOT,
   MONKS,
   PACE,
@@ -16,6 +17,9 @@ import {
   fieldSpot,
   gateTravel,
   hauntFlag,
+  houseDoorwayDue,
+  housePassDue,
+  housePassRoute,
   hutDue,
   monksDue,
   onRoad,
@@ -156,6 +160,27 @@ describe("the village's night", () => {
     expect(bulbSag(POWER.sag * 0.6)).toBeLessThan(1);
     expect(bulbSag(POWER.sag + 1)).toBe(POWER.level);
     expect(bulbSag(1000)).toBe(POWER.level);
+  });
+
+  it("triggers the fast indoor float-by only upstairs along a wall-free corridor or hall sightline", () => {
+    const corridor = at(0, HOUSE_FLOOR, -24.2);
+    const north = { x: 0, z: -1 };
+    expect(housePassDue(corridor, north)).toBe(true);
+    const route = housePassRoute(corridor, north)!;
+    expect(route.from.z).toBeLessThan(corridor.z - 5);
+    expect(route.to.z).toBeGreaterThan(corridor.z + 0.5);
+    expect(Math.abs(route.from.x)).toBeLessThanOrEqual(0.45);
+    // Also supports lateral fast crossing in the wide main front hall.
+    const hall = at(0, HOUSE_FLOOR, -13.4);
+    expect(housePassDue(hall, north)).toBe(true);
+    const hallRoute = housePassRoute(hall, north)!;
+    expect(Math.abs(hallRoute.from.x - hallRoute.to.x)).toBeGreaterThan(4);
+    // Never outdoors on the ground or looking sideways into a wall.
+    expect(housePassDue(at(0, 0, -24.2), north)).toBe(false);
+    expect(housePassDue(corridor, { x: 1, z: 0 })).toBe(false);
+    // Studio-style doorway apparition triggers when looking down the upstairs corridor.
+    expect(houseDoorwayDue(at(0, HOUSE_FLOOR, -24.5), north)).toBe(true);
+    expect(houseDoorwayDue(at(0, HOUSE_FLOOR, -24.5), { x: 0, z: 1 })).toBe(false);
   });
 });
 

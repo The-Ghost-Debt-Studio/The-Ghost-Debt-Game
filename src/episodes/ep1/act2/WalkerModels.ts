@@ -5,6 +5,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
@@ -33,6 +34,7 @@ export class WalkerModels {
   private readonly edge: PBRMaterial;
   private readonly brass: PBRMaterial;
   private form!: Preay;
+  private peerLight!: PointLight;
   private lastTime = 0;
   /** Her heel strikes, for the walker's footsteps. */
   onStep: ((at: Vector3) => void) | null = null;
@@ -75,12 +77,25 @@ export class WalkerModels {
     );
   }
 
-  animate(dt: number, opening: string | null): void {
+  animate(dt: number, opening: string | null, rattleId: string | null = null, rattleAge = 0): void {
     for (const w of this.wardrobes) {
       w.open += ((opening === w.id ? 1 : 0) - w.open) * (1 - Math.exp(-dt * 9));
-      w.doors[0].rotation.y = -w.open * 1.15;
-      w.doors[1].rotation.y = w.open * 1.15;
+      const tremor =
+        rattleId === w.id && w.open < 0.15
+          ? Math.sin(rattleAge * 44) * 0.022 + Math.sin(rattleAge * 19) * 0.012
+          : 0;
+      w.doors[0].rotation.y = -w.open * 1.15 - Math.abs(tremor);
+      w.doors[1].rotation.y = w.open * 1.15 + Math.abs(tremor);
     }
+  }
+
+  /** Violently flings both wardrobe doors wide open when the walker finds Sora inside. */
+  yankWardrobe(id: string): void {
+    const w = this.wardrobes.find((item) => item.id === id);
+    if (!w) return;
+    w.open = 1.12;
+    w.doors[0].rotation.y = -1.28;
+    w.doors[1].rotation.y = 1.28;
   }
 
   /** Holds a clip where she has stopped (her head bowed at Kanha's bed), or lets it go. */
@@ -90,11 +105,26 @@ export class WalkerModels {
   }
 
   /** Where the brain has her, at its clock: she walks there at her own pace, turning as a person turns. */
-  pose(at: Vector3, direction: Vector3, time: number): void {
+  pose(at: Vector3, direction: Vector3, time: number, peeringAt?: Vector3 | null): void {
     const dt = Math.max(0, Math.min(0.1, time - this.lastTime));
     this.lastTime = time;
     this.walker.position.copyFrom(at);
     this.walker.rotation.y = 0;
+    if (peeringAt) {
+      this.form.setHorror({ neckTilt: 0.22, hunch: 0.12, twitch: 0.18 });
+      this.form.watch(peeringAt);
+      const pulse = 0.72 + 0.28 * Math.sin(time * 24);
+      this.peerLight.position.set(
+        at.x + direction.x * 0.55,
+        at.y + 1.55,
+        at.z + direction.z * 0.55,
+      );
+      this.peerLight.intensity = 2.4 * pulse;
+    } else {
+      this.form.setHorror({ neckTilt: 0, hunch: 0.03, twitch: 0 });
+      this.form.watch(null);
+      this.peerLight.intensity = 0;
+    }
     this.form.follow(dt, at, direction, false);
   }
 
@@ -104,9 +134,16 @@ export class WalkerModels {
     this.walker.position.copyFrom(eye.add(flat.scale(distance)));
     this.walker.position.y = eye.y - PREAY_EYE_HEIGHT;
     this.walker.rotation.y = 0;
+    this.peerLight.position.set(eye.x - flat.x * 0.2, eye.y + 0.1, eye.z - flat.z * 0.2);
+    this.peerLight.intensity = 4.0;
     this.form.place(Vector3.Zero(), Math.atan2(-flat.x, -flat.z));
+    this.form.setHorror({ neckTilt: 0.24, hunch: 0.08, twitch: 0.45 });
     this.form.watch(eye);
     this.form.standStill(0);
+  }
+
+  unlight(): void {
+    if (this.peerLight) this.peerLight.intensity = 0;
   }
 
   private material(name: string, hex: string, roughness: number, metallic = 0): PBRMaterial {
@@ -213,5 +250,11 @@ export class WalkerModels {
     this.form.root.parent = this.walker;
     this.form.onStep = (at) => this.onStep?.(at);
     this.meshes.push(...(this.form.figure.meshes as Mesh[]));
+    this.peerLight = new PointLight("walker_peer_key", Vector3.Zero(), this.scene);
+    this.peerLight.diffuse.set(0.68, 0.8, 0.96);
+    this.peerLight.specular.set(0.5, 0.6, 0.74);
+    this.peerLight.range = 5.5;
+    this.peerLight.intensity = 0;
+    this.peerLight.includedOnlyMeshes = this.form.figure.meshes;
   }
 }
