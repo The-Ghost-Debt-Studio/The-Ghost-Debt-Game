@@ -3,16 +3,17 @@ import { taxiDriverBody, taxiDriverFace, taxiSoraBody } from "@/episodes/ep1/tra
 import { TAXI_CONVERSATION } from "@/episodes/ep1/travel/taxiConversation";
 import { TAXI_WINDOW, taxiPass, taxiPassBeat } from "@/episodes/ep1/travel/taxiApparitions";
 
-it("moves his jaw only while he speaks, opening and closing on syllables", () => {
+it("moves his jaw expressively in sync with his Khmer audio envelope, closing on pauses and silence", () => {
   for (const line of TAXI_CONVERSATION) {
     const samples: number[] = [];
-    for (let t = line.at + 0.3; t < line.at + line.seconds - 0.4; t += 0.02)
+    for (let t = line.at + 0.1; t < line.at + Math.min(line.seconds, line.clip) - 0.1; t += 0.02)
       samples.push(taxiDriverFace(t).talk);
     if (line.speaker === "Driver") {
-      expect(Math.max(...samples)).toBeGreaterThan(0.12);
-      expect(Math.max(...samples)).toBeLessThan(0.3);
-      expect(Math.min(...samples)).toBeLessThan(0.05);
+      expect(Math.max(...samples)).toBeGreaterThan(0.5);
+      expect(Math.max(...samples)).toBeLessThanOrEqual(0.85);
+      expect(Math.min(...samples)).toBeLessThan(0.08);
     } else expect(Math.max(...samples)).toBe(0);
+    expect(taxiDriverFace(line.at + line.clip + 0.05).talk).toBeLessThan(0.01);
     expect(taxiDriverFace(line.at + line.seconds + 0.05).talk).toBeLessThan(0.01);
   }
 });

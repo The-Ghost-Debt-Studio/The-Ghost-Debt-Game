@@ -6,6 +6,8 @@ import type { KeyboardMouseInput } from "@/player/InputSource";
 export interface TouchState {
   /** Sora can be steered (no cutscene); otherwise only the menus show. */
   playing: boolean;
+  /** Seated / ride look-only mode: full-screen drag-to-look, no movement stick, only Pause button. */
+  lookOnly?: boolean;
   /** The sketchbook is up: its page buttons replace the action buttons. */
   bookRaised: boolean;
   episode: number;
@@ -100,6 +102,7 @@ export class TouchControls {
   private lookX = 0;
   private lookY = 0;
   private rowNext: "KeyA" | "KeyD" = "KeyA";
+  private allowStick = true;
   private shown = "";
 
   constructor(private readonly input: KeyboardMouseInput) {
@@ -143,14 +146,22 @@ export class TouchControls {
 
   /** Shows the buttons that fit the moment; cheap enough to call every frame. */
   update(state: TouchState): void {
-    const key = `${state.playing}|${state.bookRaised}|${state.episode}`;
+    const layout = resolveTouchLayout(state);
+    const key = `${layout.playing}|${layout.lookOnly}|${layout.bookRaised}|${state.episode}`;
     if (key === this.shown) return;
     this.shown = key;
-    this.root.dataset.playing = String(state.playing);
-    this.root.dataset.book = String(state.bookRaised);
+    this.allowStick = layout.allowStick;
+    this.root.dataset.playing = String(layout.playing);
+    this.root.dataset.lookOnly = String(layout.lookOnly);
+    this.root.dataset.book = String(layout.bookRaised);
+    this.keypadToggle.hidden = layout.hideKeypadToggle;
+    if (layout.hideKeypadToggle && !this.keypad.hidden) {
+      this.keypad.hidden = true;
+      this.keypadToggle.setAttribute("aria-expanded", "false");
+    }
     for (const node of this.root.querySelectorAll<HTMLElement>("[data-episodes]"))
       node.hidden = !node.dataset.episodes!.split(",").includes(String(state.episode));
-    if (!state.playing) this.releaseStick();
+    if (!this.allowStick) this.releaseStick();
   }
 
   dispose(): void {
@@ -254,7 +265,9 @@ export class TouchControls {
         if (event.target !== root) return;
         event.preventDefault();
         void this.input.lockPointer();
-        if (this.stickId === null && event.clientX < window.innerWidth * 0.42) {
+        if (
+          shouldStartStick(this.allowStick, this.stickId !== null, event.clientX, window.innerWidth)
+        ) {
           this.stickId = event.pointerId;
           this.stickX = event.clientX;
           this.stickY = event.clientY;
@@ -310,6 +323,34 @@ export class TouchControls {
     this.knob.classList.remove("hurry");
     this.input.setTouchMove(0, 0, false);
   }
+}
+
+/** Pure layout flags for `TouchControls.update()`, separated for unit testing. */
+export function resolveTouchLayout(state: TouchState): {
+  playing: boolean;
+  lookOnly: boolean;
+  bookRaised: boolean;
+  allowStick: boolean;
+  hideKeypadToggle: boolean;
+} {
+  const lookOnly = Boolean(state.lookOnly);
+  return {
+    playing: state.playing,
+    lookOnly,
+    bookRaised: state.bookRaised,
+    allowStick: state.playing && !state.bookRaised && !lookOnly,
+    hideKeypadToggle: lookOnly,
+  };
+}
+
+/** True when a left-side press should spawn the movement stick rather than rotating look. */
+export function shouldStartStick(
+  allowStick: boolean,
+  hasStick: boolean,
+  clientX: number,
+  innerWidth: number,
+): boolean {
+  return allowStick && !hasStick && clientX < innerWidth * 0.42;
 }
 
 /**
