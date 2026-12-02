@@ -1,5 +1,4 @@
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
-import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AudioSystem } from "@/audio/AudioSystem";
 import { biquad, seededRandom } from "@/audio/synth";
@@ -16,23 +15,18 @@ import {
   electricalArcZap,
   ghostRush,
   ghostScreechSting,
-  glassNailScrape,
   mudSprint,
   radioStatic,
   seatSpringCreak,
   subTensionDrone,
   thunderCrack,
-  windowSlap,
 } from "../audio/taxiDreadSounds";
 import {
   TAXI_GARDEN_FLASHES,
   TAXI_MIRROR,
-  TAXI_SORA_TURN,
   TAXI_PASSES,
-  TAXI_WINDOW,
   taxiPass,
   taxiPassBeat,
-  taxiSpiritAt,
   taxiVacuumDuck,
 } from "./taxiApparitions";
 
@@ -47,21 +41,14 @@ function ep1AudioUrls(name: string): string[] {
 /**
  * The night outside and the radio inside, 0–1, from the ride clock. The forest's
  * frogs and insects fall silent as the car comes up on the still form at the
- * verge and stay silent while something is near, come back, then stop again just
- * before the overtake; the radio drifts into static and surges on every haunt beat.
+ * verge and stay silent through the crossing, stupas, and rear-view mirror flash;
+ * the radio drifts into static and surges on every haunt beat.
  */
 export function taxiNightLevels(t: number): { forest: number; radio: number } {
-  const hush = Math.max(
-    ramp(t, 22, 27) * (1 - ramp(t, 50, 55)),
-    ramp(t, 55.8, 57) * (1 - ramp(t, 61, 67)),
-  );
+  const hush = ramp(t, 22, 27) * (1 - ramp(t, 50, 56));
   let radio =
     0.08 + 0.34 * Math.exp(-(((t - 30.2) / 3.2) ** 2)) + 0.5 * Math.exp(-(((t - 37.8) / 1.6) ** 2));
-  for (const beat of [
-    ...TAXI_PASSES.map(taxiPassBeat),
-    TAXI_WINDOW.beat,
-    TAXI_MIRROR.seated.from + 0.6,
-  ])
+  for (const beat of [...TAXI_PASSES.map(taxiPassBeat), TAXI_MIRROR.seated.from + 0.35])
     radio += 0.75 * Math.exp(-(((t - beat) / 0.7) ** 2));
   return { forest: 1 - hush, radio: Math.min(1, radio) };
 }
@@ -75,10 +62,9 @@ export function taxiAnxietyLevel(t: number): number {
   const base =
     ramp(t, 18, 25) * 0.28 +
     ramp(t, 33, 37.5) * 0.42 -
-    ramp(t, 41, 45) * 0.25 +
-    ramp(t, 46, 52) * 0.35 +
-    ramp(t, 56, 60.5) * 0.35 -
-    ramp(t, 61.8, 64.6) * 0.62;
+    ramp(t, 41, 45) * 0.22 +
+    ramp(t, 46.2, 48.2) * 0.42 -
+    ramp(t, 53.5, 62.5) * 0.65;
   const vacuumBoost = taxiVacuumDuck(t) * 0.55;
   return Math.max(0, Math.min(1, base + vacuumBoost));
 }
@@ -97,11 +83,10 @@ interface Cue {
 
 /**
  * Cinema-grade spatial HRTF horror soundscape for the 1933 Citroën Rosalie night drive:
- * pairs mastered real CC0 Freesound recordings (thunder pools, layered steel-door & glass
- * slams, wet glass fingernail drag, back-seat weight creak, close-mic breath/whispers,
- * startled female gasp, vintage Edison filament sputter, splintering jungle branch, mud
- * splashes) with physically modelled acoustic synths, real-time HRTF chase tracking,
- * accelerating chest heartbeat, and suffocating pre-scare silence vacuums.
+ * pairs mastered real CC0 Freesound recordings (thunder pools, back-seat weight creak,
+ * close-mic breath/whispers, vintage Edison filament sputter, splintering jungle branch,
+ * mud splashes) with physically modelled acoustic synths, accelerating chest heartbeat,
+ * and suffocating pre-scare silence vacuums.
  */
 export class TaxiSoundscape {
   private forest: StaticSound[] = [];
@@ -109,16 +94,13 @@ export class TaxiSoundscape {
   private meter: StaticSound | null = null;
   private heartbeat: StaticSound | null = null;
   private subDrone: StaticSound | null = null;
-  private sprint: StaticSound | null = null;
   private readonly activeOneShots: StaticSound[] = [];
   private readonly cues: Cue[] = [];
-  private readonly worldScratch = new Vector3();
   private last = -1;
   private stopped = false;
 
   constructor(
     private readonly audio: AudioSystem | null,
-    private readonly route: TransformNode,
     private readonly score: DreadScore,
     private readonly meterAt = new Vector3(0.27, 1.17, 1.13),
   ) {}
@@ -183,15 +165,6 @@ export class TaxiSoundscape {
     );
     this.meter.volume = 0.44;
 
-    // Real-time 3D HRTF-tracked rush of air as she is carried out of the jungle (Beat 4a): she never runs.
-    this.sprint = await audio.spatialSound(
-      "taxi_sprint",
-      buffer(ghostRush(rate, seededRandom(225), 1, -1)),
-      "threat",
-      Vector3.Zero(),
-      { minDistance: 1.2, maxDistance: 32 },
-    );
-
     const track = (s: StaticSound) => {
       this.activeOneShots.push(s);
       return s;
@@ -222,13 +195,7 @@ export class TaxiSoundscape {
       th1Buf,
       th2Buf,
       th3Buf,
-      slamRecBuf,
-      scrapeRecBuf,
       wh1Buf,
-      wh2Buf,
-      wh3Buf,
-      soraGasp1Buf,
-      soraGasp2Buf,
       branchRecBuf,
       seatCreakRecBuf,
       elecRecBuf,
@@ -238,13 +205,7 @@ export class TaxiSoundscape {
       loadRecorded("sfx_ep1_taxi_thunder_1", () => thunder(rate, seededRandom(231))),
       loadRecorded("sfx_ep1_taxi_thunder_2", () => thunder(rate, seededRandom(235))),
       loadRecorded("sfx_ep1_taxi_thunder_3", () => thunderCrack(rate, seededRandom(236))),
-      loadRecorded("sfx_ep1_taxi_window_slam", () => windowSlap(rate, seededRandom(230))),
-      loadRecorded("sfx_ep1_taxi_glass_scrape", () => glassNailScrape(rate, seededRandom(251))),
       loadRecorded("sfx_ep1_taxi_whisper_1", () => whispers(rate, seededRandom(233))),
-      loadRecorded("sfx_ep1_taxi_whisper_2", () => whispers(rate, seededRandom(234))),
-      loadRecorded("sfx_ep1_taxi_whisper_3", () => whispers(rate, seededRandom(237))),
-      loadRecorded("sfx_ep1_taxi_sora_gasp_1", () => breathOut(rate, seededRandom(252))),
-      loadRecorded("sfx_ep1_taxi_sora_gasp_2", () => breathOut(rate, seededRandom(253))),
       loadRecorded("sfx_ep1_taxi_branch_snap", () => branchSnap(rate, seededRandom(242))),
       loadRecorded("sfx_ep1_taxi_seat_creak", () => seatSpringCreak(rate, seededRandom(254))),
       loadRecorded("sfx_ep1_taxi_elec_flicker", () => electricalArcZap(rate, seededRandom(243))),
@@ -272,44 +233,6 @@ export class TaxiSoundscape {
       0.55,
       5,
     );
-    const soraGasp1 = await oneShot("taxi_sora_gasp_1", soraGasp1Buf, "voice", 0.56);
-    const soraGasp2 = await oneShot("taxi_sora_gasp_2", soraGasp2Buf, "voice", 0.62);
-
-    // Layered real steel-door/glass slam + physical sub-pressure punch on Sora's right window!
-    const slapReal = await spatialShot(
-      "taxi_window_slam_real",
-      slamRecBuf,
-      "threat",
-      new Vector3(0.86, 1.12, 0.04),
-      0.42,
-      10,
-    );
-    const slapSub = await spatialShot(
-      "taxi_window_slap_sub",
-      buffer(windowSlap(rate, seededRandom(230))),
-      "threat",
-      new Vector3(0.86, 1.14, 0.05),
-      0.42,
-      8,
-    );
-    // Wet fingernail drag down Sora's right glass in blackout silence!
-    const glassScrape = await spatialShot(
-      "taxi_glass_nail_scrape",
-      scrapeRecBuf,
-      "threat",
-      new Vector3(0.82, 1.1, 0.02),
-      0.35,
-      6,
-    );
-    const glassScrapeSynth = await spatialShot(
-      "taxi_glass_nail_scrape_synth",
-      buffer(glassNailScrape(rate, seededRandom(251))),
-      "threat",
-      new Vector3(0.82, 1.1, 0.02),
-      0.35,
-      6,
-    );
-
     const snap = await spatialShot(
       "taxi_branch_snap",
       branchRecBuf,
@@ -358,14 +281,6 @@ export class TaxiSoundscape {
       0.9,
       16,
     );
-    const screechSide = await spatialShot(
-      "taxi_screech_side",
-      buffer(ghostScreechSting(rate, seededRandom(245))),
-      "threat",
-      new Vector3(0.88, 1.12, 0.05),
-      0.45,
-      12,
-    );
     const breathSeated = await spatialShot(
       "taxi_back_seat_breath",
       buffer(breathOut(rate, seededRandom(232))),
@@ -381,22 +296,6 @@ export class TaxiSoundscape {
       new Vector3(0.26, 1.16, -0.52),
       0.26,
       3.5,
-    );
-    const whisper2 = await spatialShot(
-      "taxi_whisper_rear_2",
-      wh2Buf,
-      "threat",
-      new Vector3(0.22, 1.14, -0.36),
-      0.24,
-      3.2,
-    );
-    const whisper3 = await spatialShot(
-      "taxi_whisper_window",
-      wh3Buf,
-      "threat",
-      new Vector3(0.76, 1.12, 0.02),
-      0.34,
-      4.5,
     );
     const splashLeft = await spatialShot(
       "taxi_mud_splash_l",
@@ -456,18 +355,17 @@ export class TaxiSoundscape {
     this.cues.push({ at: 16.8, play: playAt(splashLeft, 0.36, 1.02) });
 
     // The storm closes in over the first of the forest: a nearer stroke, a branch down in the trees.
-    this.cues.push({ at: 22.7, play: playThunder(0.6, false) });
+    this.cues.push({ at: 22.7, play: playThunder(0.54, false) });
     this.cues.push({ at: 24.1, play: playAt(snap, 0.42, 0.9) });
     this.cues.push({ at: 23.65, play: playAt(splashRight, 0.44, 0.82) });
 
-    // MICRO-DREAD BEAT (~30.2 s): a distant presence in the jungle and a chill in the back of the cab
+    // BEAT 0 (~30.2 s): the single motionless figure beside the road verge as the driver warns Sora
     this.cues.push({ at: 29.8, play: playAt(splashLeft, 0.32, 0.88) });
     this.cues.push({ at: 30.35, play: playAt(whisper1, 0.36, 0.92) });
     this.cues.push({ at: 32.8, play: playAt(elecFlicker, 0.34, 1.04) });
 
     // BEAT 1 (37.25..38.2 s, beat 37.78 s): relay sputter -> suffocating silence -> the rush of her carried past!
-    const cross = taxiPass("crossing"),
-      overtake = taxiPass("overtake");
+    const cross = taxiPass("crossing");
     const crossBeat = taxiPassBeat(cross);
     this.cues.push({ at: crossBeat - 1.05, play: playAt(arcZap, 0.68) });
     this.cues.push({ at: crossBeat - 1.02, play: playAt(elecFlicker, 0.62) });
@@ -483,54 +381,24 @@ export class TaxiSoundscape {
     this.cues.push({ at: crossBeat + 0.24, play: playAt(splashRight, 0.56, 0.9) });
     this.cues.push({ at: crossBeat + 0.44, play: () => this.score.ring() });
 
-    // The stupa garden in the forest: thunder after each stroke that shows it.
-    for (const flash of TAXI_GARDEN_FLASHES)
-      this.cues.push({ at: flash + 0.45, play: playThunder(0.62, false) });
+    // The long stupa field in the forest: rolling thunder after key strokes that reveal the chedei.
+    for (const [idx, flash] of TAXI_GARDEN_FLASHES.entries())
+      this.cues.push({ at: flash + 0.45, play: playThunder(idx % 2 === 0 ? 0.56 : 0.44, false) });
 
-    // BEAT 2 (46.0..53.8 s): her face comes into the rear-view mirror, behind Sora; a breath
-    // from the empty back seat, a whisper, and later one more, as she watches.
+    // BEAT 2 (47.3..48.55 s): her big static staring face snaps into the rear-view mirror for 1.25 s,
+    // then immediately vanishes before Sora speaks — sharp shock sting, creak, and cold back-seat breath!
     const { seated } = TAXI_MIRROR;
-    this.cues.push({ at: seated.from + 0.22, play: () => this.score.sting("swell", 0.56) });
-    this.cues.push({ at: seated.from + 0.52, play: playAt(breathSeated, 0.66) });
-    this.cues.push({ at: seated.from + 1.15, play: playAt(whisper1, 0.44, 0.96) });
-    this.cues.push({ at: 51.9, play: playAt(seatCreak, 0.42) });
-    this.cues.push({ at: 51.94, play: playAt(seatCreakSynth, 0.22) });
-    this.cues.push({ at: 52.3, play: playAt(whisper2, 0.38, 0.94) });
-
-    // Sora's breath catches as she is turned to her window.
-    this.cues.push({ at: TAXI_SORA_TURN.from + 0.25, play: playAt(soraGasp1, 0.46) });
-
-    // BEAT 3a (57.30..57.88 s): precursor crack -> her rush tracked out of the jungle -> right-glass SLAM!
-    this.cues.push({ at: 55.64, play: playThunder(0.68, true) });
-    this.cues.push({ at: overtake.start - 0.22, play: () => this.sprint?.play() });
-    const slapBeat = taxiPassBeat(overtake);
+    this.cues.push({ at: seated.from - 0.05, play: playAt(seatCreak, 0.52) });
+    this.cues.push({ at: seated.from - 0.03, play: playAt(seatCreakSynth, 0.26) });
     this.cues.push({
-      at: slapBeat - this.score.lead("shock"),
-      play: () => this.score.sting("shock", 0.9),
+      at: seated.from - this.score.lead("shock"),
+      play: () => this.score.sting("shock", 0.78),
     });
-    this.cues.push({ at: slapBeat - 0.015, play: playAt(slapReal, 1.0) });
-    this.cues.push({ at: slapBeat - 0.005, play: playAt(slapSub, 0.78) });
-    this.cues.push({ at: slapBeat + 0.01, play: playAt(screechSide, 0.62) });
+    this.cues.push({ at: seated.from + 0.02, play: playAt(breathSeated, 0.72) });
+    this.cues.push({ at: seated.from + 0.08, play: playAt(whisper1, 0.48, 0.96) });
 
-    // BLACKOUT SUSPENSE (58.85..60.2 s): Pitch-dark cab -> wet fingernails dragging slowly across Sora's glass!
-    this.cues.push({ at: 58.88, play: playAt(glassScrape, 0.72) });
-    this.cues.push({ at: 58.92, play: playAt(glassScrapeSynth, 0.44) });
-    this.cues.push({ at: 59.35, play: playAt(whisper3, 0.56, 0.94) });
-
-    // BEAT 3b (60.16..60.96 s, beat 60.56 s): total blackout -> deepest vacuum -> her face at the glass!
-    this.cues.push({ at: TAXI_WINDOW.beat - 0.88, play: playAt(arcZap, 0.78) });
-    this.cues.push({ at: TAXI_WINDOW.beat - 0.85, play: playAt(elecFlicker, 0.68) });
-    this.cues.push({
-      at: TAXI_WINDOW.beat - this.score.lead("shock"),
-      play: () => this.score.sting("shock", 1.0),
-    });
-    this.cues.push({ at: TAXI_WINDOW.beat - 0.02, play: playAt(screechSide, 0.92) });
-    this.cues.push({ at: TAXI_WINDOW.beat + 0.005, play: playThunder(1.0, true) });
-    this.cues.push({ at: TAXI_WINDOW.beat + 0.02, play: playAt(slapReal, 0.88, 0.92) });
-    this.cues.push({ at: TAXI_WINDOW.beat + 0.04, play: playAt(slapSub, 0.72) });
-    this.cues.push({ at: TAXI_WINDOW.beat + 0.14, play: playAt(gasp, 0.95) });
-    this.cues.push({ at: TAXI_WINDOW.beat + 0.24, play: playAt(soraGasp2, 0.6) });
-    this.cues.push({ at: TAXI_WINDOW.beat + 0.4, play: () => this.score.ring() });
+    // Distant late-storm rumble as the taxi approaches the flooded village track
+    this.cues.push({ at: 58.35, play: playThunder(0.46, false) });
   }
 
   /** Starts the beds. Cues before `t` (a resumed ride) are not replayed. */
@@ -576,22 +444,6 @@ export class TaxiSoundscape {
     if (this.subDrone) {
       this.subDrone.volume = Math.min(0.68, anxiety * 0.24 + vacuum * 0.58);
     }
-
-    // Real-time 3D HRTF tracking of barefoot mud sprint rushing out of the trees onto Sora's glass
-    const spirit = taxiSpiritAt(t);
-    if (this.sprint && spirit?.kind === "overtake")
-      this.sprint.spatial.position = this.toWorld(spirit.x, 0.9, spirit.z);
-  }
-
-  private toWorld(x: number, y: number, z: number): Vector3 {
-    Vector3.TransformCoordinatesFromFloatsToRef(
-      x,
-      y,
-      z,
-      this.route.computeWorldMatrix(true),
-      this.worldScratch,
-    );
-    return this.worldScratch;
   }
 
   stop(): void {
@@ -601,7 +453,6 @@ export class TaxiSoundscape {
     this.meter?.stop();
     this.heartbeat?.stop();
     this.subDrone?.stop();
-    this.sprint?.stop();
     for (const sound of this.activeOneShots) sound.stop();
   }
 }

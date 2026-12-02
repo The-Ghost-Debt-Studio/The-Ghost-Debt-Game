@@ -63,7 +63,11 @@ export class TaxiRide {
     g.interaction.allow = () => false;
     this.visuals = await TaxiVisuals.load(g);
     // The storm the taxi drives into: gusts off the paddies buffet the car.
+    // Calm visual foliage sway so trees move gently in the monsoon air instead of swinging wildly,
+    // while keeping full storm wind audio (`WindAudio` reads `strength`, not `sway`).
     g.wind.base = 0.78;
+    g.wind.sway = 0.08;
+    g.scene.onDisposeObservable.addOnce(() => (g.wind.sway = 1));
     this.windAudio = new WindAudio(g, g.wind, { vehicle: true });
     if (import.meta.env.DEV) (window as unknown as { taxi: TaxiRide }).taxi = this;
     g.scene.onBeforeRenderObservable.add(() => this.update(g.deltaSeconds));
@@ -407,12 +411,7 @@ export class TaxiRide {
       stingGust(this.game.wind, kind, volume, this.score.lead(kind));
     await this.score.load(ep1AudioUrls("amb_ep1_taxi_dread_drone"));
     await this.windAudio.makeSounds();
-    this.dread = new TaxiSoundscape(
-      audio,
-      this.visuals.route,
-      this.score,
-      this.visuals.meterPosition(),
-    );
+    this.dread = new TaxiSoundscape(audio, this.score, this.visuals.meterPosition());
     await this.dread.load();
   }
 }

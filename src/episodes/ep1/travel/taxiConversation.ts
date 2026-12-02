@@ -31,9 +31,9 @@ export function sampleVoiceEnvelope(line: TaxiLine, offsetSeconds: number): numb
 
 /**
  * The road-synced exchange on the way to the village: leaves pure silence around
- * Beat 1 (the white-dress woman crossing at 38.2 s) and Beat 3 (the window rush,
- * thump, scrape, and glass face at 57.5–60.8 s). Both speakers carry authentic
- * Khmer voice takes, bilingual subtitles, and 16 Hz driver lip-sync envelopes.
+ * Beat 1 (the white-dress woman crossing at 37.8 s) and the final approach to the
+ * flooded village drop-off. Both speakers carry authentic Khmer voice takes,
+ * bilingual subtitles, and 16 Hz driver lip-sync envelopes.
  */
 export const TAXI_CONVERSATION: readonly TaxiLine[] = [
   {
@@ -149,15 +149,6 @@ export const TAXI_CONVERSATION: readonly TaxiLine[] = [
     voice: 6,
     clip: 3.38,
     envelope: "8869629946113763000006960525508305415098458969045107500",
-  },
-  {
-    at: 61.3,
-    speaker: "Sora",
-    text: "She was right at my window! Take me to the house!",
-    km: "ពូ! មិញវានៅជាប់កញ្ចក់ជិតខ្ញុំហ្នឹង! ពូជូនខ្ញុំដល់ផ្ទះតែម្ដងបានអត់?",
-    seconds: 3.8,
-    voice: 7,
-    clip: 3.67,
   },
   {
     at: 65.2,

@@ -5,8 +5,7 @@ import {
   TAXI_GARDEN_FLASHES,
   TAXI_MIRROR,
   TAXI_PASSES,
-  TAXI_SORA_TURN,
-  TAXI_WINDOW,
+  TAXI_STANDERS,
   taxiElectrics,
   taxiFlinch,
   taxiLightning,
@@ -40,13 +39,10 @@ function lateral(x: number, z: number): number {
   return best * side;
 }
 
-describe("the white-dress woman's two passes", () => {
-  it("runs two passes that never overlap", () => {
-    expect(TAXI_PASSES.map((p) => p.kind)).toEqual(["crossing", "overtake"]);
-    for (const [a, b] of TAXI_PASSES.slice(0, -1).map((p, i) => [p, TAXI_PASSES[i + 1]] as const))
-      expect(a.start + a.seconds).toBeLessThan(b.start);
+describe("the white-dress woman's road crossing", () => {
+  it("runs a single crossing pass cleanly before the stupa field and village arrival", () => {
+    expect(TAXI_PASSES.map((p) => p.kind)).toEqual(["crossing"]);
     for (const pass of TAXI_PASSES) {
-      // Every pass finishes before the car starts to brake at the drop-off.
       expect(pass.start + pass.seconds).toBeLessThan(62);
     }
   });
@@ -83,35 +79,6 @@ describe("the white-dress woman's two passes", () => {
     expect(taxiSpiritAt(beat + 0.7)).toBeNull();
   });
 
-  it("is caught by four flickers in the trees on Sora's side, nearer each time, then at her glass", () => {
-    const pass = taxiPass("overtake"),
-      beat = taxiPassBeat(pass);
-    const seen: { t: number; lateral: number; ahead: number }[] = [];
-    for (let t = pass.start - 0.1; t <= pass.start + pass.seconds; t += 0.005) {
-      const pose = taxiSpiritAt(t);
-      if (!pose?.visible) continue;
-      expect(taxiLightning(t)).toBeGreaterThan(0);
-      const last = seen.at(-1);
-      if (!last || t - last.t > 0.05)
-        seen.push({ t, lateral: lateral(pose.x, pose.z), ahead: pose.z - taxiDistance(t) });
-      else last.t = t;
-    }
-    expect(seen.length).toBe(4);
-    for (let i = 1; i < 4; i++) expect(seen[i].lateral).toBeLessThan(seen[i - 1].lateral);
-    expect(seen[0].lateral).toBeGreaterThan(5.5);
-    // The last flicker is the slap: at the glass, level with her window, bent to it.
-    const slap = taxiSpiritAt(beat)!;
-    expect(slap.visible).toBe(true);
-    expect(slap.clip).toBe("stand");
-    expect(slap.hunch).toBeGreaterThan(0.3);
-    expect(Math.abs(slap.z - taxiDistance(beat))).toBeLessThan(1);
-    expect(lateral(slap.x, slap.z)).toBeGreaterThan(1.1);
-    expect(lateral(slap.x, slap.z)).toBeLessThan(1.9);
-    // Never seen between the flickers.
-    expect(taxiSpiritAt(seen[0].t + 0.03)!.visible).toBe(false);
-    expect(taxiSpiritAt(pass.start + pass.seconds + 0.01)).toBeNull();
-  });
-
   it("swerves and flinches briefly after the crossing, then settles", () => {
     const beat = taxiPassBeat(taxiPass("crossing"));
     expect(taxiSwerve(beat - 0.1)).toBe(0);
@@ -125,17 +92,46 @@ describe("the white-dress woman's two passes", () => {
   });
 });
 
-describe("what the road shows besides the passes", () => {
-  it("shows nothing in the first 20 seconds, nor as the car brakes for the village", () => {
-    for (let t = 0; t <= 20; t += 0.05) expect(taxiSpiritAt(t)).toBeNull();
-    for (let t = 61.5; t <= 72; t += 0.05) expect(taxiSpiritAt(t)).toBeNull();
+describe("what the road shows besides the crossing", () => {
+  it("shows nothing in the first 28 seconds, nor any side-window ghost after the crossing", () => {
+    for (let t = 0; t <= 28; t += 0.05) expect(taxiSpiritAt(t)).toBeNull();
+    for (let t = 39; t <= 72; t += 0.05) expect(taxiSpiritAt(t)).toBeNull();
     for (let t = 0; t <= 72; t += 0.05) {
-      expect(taxiElectrics(t < 30 || t > 62 ? t : 0)).toBe(1);
-      expect(taxiFlinch(t < 30 || t > 63.5 ? t : 0)).toBe(0);
+      expect(taxiElectrics(t < 30 || t > 40 ? t : 0)).toBe(1);
+      expect(taxiFlinch(t < 30 || t > 52 ? t : 0)).toBe(0);
     }
   });
 
-  it("lights the stupa garden with two strokes, with nobody in the road", () => {
+  it("stands motionless once beside the road on Sora's verge when the driver warns nobody living waits there", () => {
+    const warning = TAXI_CONVERSATION.find((line) => line.text.includes("Nobody waits"))!;
+    expect(warning).toBeDefined();
+    expect(TAXI_STANDERS).toHaveLength(1);
+    // Earlier roadside stander is removed: nothing stands by the road at 22.3 s.
+    expect(taxiSpiritAt(22.3)).toBeNull();
+    const stander = TAXI_STANDERS[0];
+    expect(stander.from).toBeGreaterThan(25);
+    expect(stander.until).toBeLessThan(taxiPass("crossing").start);
+    const pose = taxiSpiritAt((stander.from + stander.level) / 2)!;
+    expect(pose.kind).toBe("stander");
+    expect(pose.visible).toBe(true);
+    expect(pose.clip).toBe("stand");
+    expect(pose.alive).toBeNull();
+    // Right beside the 2.8 m road edge on Sora's side, cleanly in front of the tree trunks.
+    const lat = lateral(pose.x, pose.z);
+    expect(lat).toBeGreaterThan(2.9);
+    expect(lat).toBeLessThan(3.8);
+    // Present right during the driver's roadside warning line and illuminated by the 30.4 s lightning stroke.
+    const duringWarning = taxiSpiritAt(30.4)!;
+    expect(duringWarning.kind).toBe("stander");
+    expect(duringWarning.visible).toBe(true);
+    expect(30.4).toBeGreaterThanOrEqual(warning.at);
+    expect(30.4).toBeLessThan(warning.at + warning.seconds);
+    expect(taxiLightning(30.4)).toBeGreaterThan(0.7);
+  });
+
+  it("lights the extended stupa field with spaced strokes, with nobody in the road", () => {
+    expect(TAXI_GARDEN_FLASHES.length).toBeGreaterThanOrEqual(4);
+    expect(TAXI_GARDEN_FLASHES.at(-1)! - TAXI_GARDEN_FLASHES[0]).toBeGreaterThan(8);
     for (const flash of TAXI_GARDEN_FLASHES) {
       expect(taxiLightning(flash)).toBeGreaterThan(0.5);
       expect(taxiSpiritAt(flash)).toBeNull();
@@ -143,104 +139,73 @@ describe("what the road shows besides the passes", () => {
     }
   });
 
-  it("runs level with Sora's window in the dark after the slap, before the car brakes", () => {
-    const slap = taxiPassBeat(taxiPass("overtake"));
-    expect(TAXI_WINDOW.start).toBeGreaterThan(slap + 1.5);
-    expect(TAXI_WINDOW.end).toBeLessThan(62);
-    for (const t of [TAXI_WINDOW.start + 0.01, TAXI_WINDOW.beat, TAXI_WINDOW.end - 0.01]) {
-      const pose = taxiSpiritAt(t)!;
-      expect(pose.kind).toBe("window");
-      expect(Math.abs(pose.z - taxiDistance(t))).toBeLessThan(0.6);
-      // Outside the door (the body is about 0.85 m from the centreline), within reach of the glass.
-      expect(lateral(pose.x, pose.z)).toBeGreaterThan(1.1);
-      expect(lateral(pose.x, pose.z)).toBeLessThan(1.9);
-    }
-    expect(taxiSpiritAt(TAXI_WINDOW.end + 0.05)).toBeNull();
-    for (const line of TAXI_CONVERSATION)
-      expect(TAXI_WINDOW.beat < line.at || TAXI_WINDOW.beat > line.at + 1).toBe(true);
-  });
-
-  it("kills the lamps just before the crossing and the face at the window", () => {
+  it("kills the lamps just before the crossing and keeps them steady afterward", () => {
     const cross = taxiPassBeat(taxiPass("crossing"));
-    for (const t of [5, 20, 30, 45, 57.9, 64, 71]) expect(taxiElectrics(t)).toBe(1);
+    for (const t of [5, 20, 30, 45, 58, 60.5, 64, 71]) expect(taxiElectrics(t)).toBe(1);
     expect(taxiElectrics(cross - 0.3)).toBe(0);
     // Back on as the lightning shows it in the road.
     expect(taxiElectrics(cross)).toBe(1);
-    expect(taxiElectrics(TAXI_WINDOW.beat)).toBe(0);
-    expect(taxiElectrics(TAXI_WINDOW.beat + 1.05)).toBe(1);
   });
 
-  it("ducks ambient sound into a silence vacuum right before major scares and spikes anxiety", () => {
+  it("ducks ambient sound into a silence vacuum before the crossing and mirror flash and spikes anxiety", () => {
     const cross = taxiPassBeat(taxiPass("crossing"));
     expect(taxiVacuumDuck(10)).toBe(0);
     expect(taxiVacuumDuck(cross - 0.15)).toBeGreaterThan(0.65);
-    expect(taxiVacuumDuck(TAXI_MIRROR.seated.from + 0.3)).toBeGreaterThan(0.3);
-    expect(taxiVacuumDuck(TAXI_WINDOW.beat - 0.12)).toBeGreaterThan(0.75);
+    expect(taxiVacuumDuck(TAXI_MIRROR.seated.from + 0.1)).toBeGreaterThan(0.4);
     expect(taxiAnxietyLevel(5)).toBe(0);
-    expect(taxiAnxietyLevel(TAXI_WINDOW.beat - 0.1)).toBeGreaterThan(0.8);
+    expect(taxiAnxietyLevel(cross - 0.1)).toBeGreaterThan(0.8);
+    expect(taxiAnxietyLevel(TAXI_MIRROR.seated.from + 0.1)).toBeGreaterThan(0.65);
   });
 
-  it("thickens the haze only a little round each of them, never into a wall", () => {
+  it("thickens the haze only a little round the crossing and stupa clearing, never into a wall", () => {
     expect(taxiMistLevel(5)).toBeCloseTo(1, 1);
     expect(taxiMistLevel(36)).toBeGreaterThan(1.15);
-    expect(taxiMistLevel(59.5)).toBeGreaterThan(1.1);
+    expect(taxiMistLevel(45)).toBeGreaterThan(1.08);
     for (let t = 0; t <= 72; t += 0.5) expect(taxiMistLevel(t)).toBeLessThan(1.3);
   });
 });
 
-describe("the back seat in the rear-view mirror", () => {
-  it("shows only her face in the mirror, behind Sora, never leaning into the cabin", () => {
-    expect(taxiMirrorRiderAt(TAXI_MIRROR.seated.from - 0.05)).toBeNull();
+describe("the big static face in the rear-view mirror", () => {
+  it("snaps in at full presence for 1.0–1.5 s with zero animation, then immediately disappears before Sora reacts", () => {
+    const { from, to } = TAXI_MIRROR.seated;
+    const duration = to - from;
+    expect(duration).toBeGreaterThanOrEqual(1.0);
+    expect(duration).toBeLessThanOrEqual(1.5);
+    expect(taxiMirrorRiderAt(from - 0.01)).toBeNull();
+    expect(taxiMirrorRiderAt(to + 0.01)).toBeNull();
     const nobody = TAXI_CONVERSATION.find((line) => line.text.includes("nobody behind us"))!;
-    // Still there in the glass while Sora says nobody is behind them.
-    expect(TAXI_MIRROR.seated.from).toBeLessThan(nobody.at);
-    expect(TAXI_MIRROR.seated.to).toBeGreaterThan(nobody.at + nobody.seconds);
-    let first: ReturnType<typeof taxiMirrorRiderAt> = null;
-    for (let t = TAXI_MIRROR.seated.from; t <= TAXI_MIRROR.seated.to; t += 0.05) {
+    expect(to).toBeLessThan(nobody.at);
+    const first = taxiMirrorRiderAt(from)!;
+    expect(first).not.toBeNull();
+    expect(first.presence).toBe(1);
+    // Close enough to the rear-view mirror camera to show a big unmistakable face, completely static.
+    expect(first.z).toBeGreaterThan(-0.55);
+    expect(first.z).toBeLessThan(-0.15);
+    for (let t = from; t <= to; t += 0.05) {
       const pose = taxiMirrorRiderAt(t)!;
-      first ??= pose;
-      // On the rear bench behind Sora's seat, and never coming forward.
-      expect(pose.x).toBeGreaterThan(0.1);
-      expect(pose.z).toBe(first.z);
-      expect(pose.z).toBeLessThan(-1);
-      expect(pose.hunch).toBeLessThan(0.2);
+      expect(pose).toEqual(first);
     }
-    expect(taxiMirrorRiderAt(TAXI_MIRROR.seated.to + 0.05)).toBeNull();
-    expect(TAXI_MIRROR.seated.to).toBeLessThan(TAXI_SORA_TURN.from);
   });
 
-  it("stays clear of the runners and the face at the window", () => {
+  it("stays clear of the road crossing", () => {
     for (const pass of TAXI_PASSES)
       expect(Math.abs(TAXI_MIRROR.seated.from - taxiPassBeat(pass))).toBeGreaterThan(3);
-    expect(Math.abs(TAXI_MIRROR.seated.from - TAXI_WINDOW.beat)).toBeGreaterThan(3);
-  });
-});
-
-describe("Sora turned to her window", () => {
-  it("turns her just before the first strobe, holds through the face at the glass, then lets go", () => {
-    const overtake = taxiPass("overtake");
-    expect(TAXI_SORA_TURN.from).toBeLessThan(overtake.start - 0.3);
-    expect(TAXI_SORA_TURN.to).toBeGreaterThan(TAXI_WINDOW.end);
-    expect(TAXI_SORA_TURN.back).toBeGreaterThan(TAXI_SORA_TURN.to);
-    expect(TAXI_SORA_TURN.back).toBeLessThan(64);
   });
 });
 
 describe("the ride's night and radio", () => {
-  it("silences the forest through the middle of the ride, and again before the overtake", () => {
+  it("silences the forest through the middle of the ride, then returns toward the village", () => {
     expect(taxiNightLevels(10).forest).toBe(1);
     for (const t of [28, 37.8, 47]) expect(taxiNightLevels(t).forest).toBe(0);
-    expect(taxiNightLevels(55).forest).toBeGreaterThan(0.8);
-    expect(taxiNightLevels(58).forest).toBe(0);
+    expect(taxiNightLevels(58).forest).toBe(1);
     expect(taxiNightLevels(70).forest).toBe(1);
   });
 
   it("surges the radio static only when something is near", () => {
     const quiet = taxiNightLevels(12).radio;
     expect(quiet).toBeLessThan(0.15);
-    for (const pass of TAXI_PASSES.slice(1))
-      expect(taxiNightLevels(taxiPassBeat(pass)).radio).toBeGreaterThan(0.7);
     expect(taxiNightLevels(37.8).radio).toBeGreaterThan(0.5);
+    expect(taxiNightLevels(TAXI_MIRROR.seated.from + 0.35).radio).toBeGreaterThan(0.7);
   });
 
   it("lifts off the throttle on the crossing only", () => {

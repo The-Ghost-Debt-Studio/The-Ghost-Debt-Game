@@ -131,9 +131,9 @@ async function boot() {
         game.player.yaw = 0.02;
         game.player.pitch = 0.02;
       });
-      button("Verge ghost", () => {
-        view = "verge-ghost";
-        inspectionTime = 22.25;
+      button("Roadside ghost (30.4s)", () => {
+        view = "roadside-ghost";
+        inspectionTime = 30.4;
         game.player.yaw = 0.14;
         game.player.pitch = 0.02;
       });
@@ -143,29 +143,23 @@ async function boot() {
         game.player.yaw = -0.12;
         game.player.pitch = 0.025;
       });
+      button("Stupas field", () => {
+        view = "stupas-field";
+        inspectionTime = 44.5;
+        game.player.yaw = 0.42;
+        game.player.pitch = 0.02;
+      });
       button("Mirror ghost", () => {
         view = "mirror-ghost";
-        inspectionTime = 52.22;
+        inspectionTime = 47.9;
         game.player.yaw = -0.44;
         game.player.pitch = -0.08;
       });
-      button("Rear seat ghost", () => {
+      button("Rear seat empty", () => {
         view = "rear-ghost";
-        inspectionTime = 52.24;
+        inspectionTime = 47.9;
         game.player.yaw = -2.88;
         game.player.pitch = 0.04;
-      });
-      button("Window ghost", () => {
-        view = "window-ghost";
-        inspectionTime = 60.56;
-        game.player.yaw = 1.42;
-        game.player.pitch = 0.0;
-      });
-      button("Bonnet ghost", () => {
-        view = "bonnet-ghost";
-        inspectionTime = 65.56;
-        game.player.yaw = -0.05;
-        game.player.pitch = 0.02;
       });
     }
     const captureStatus = document.createElement("output");
@@ -256,7 +250,7 @@ async function boot() {
       sessionStorage.setItem("boon-sop-opening-qa.taxi-lines", JSON.stringify(conversationTrace));
     }
     if (conversationTrace.length)
-      output.textContent += `\nTaxi replies observed: ${conversationTrace.length}/14`;
+      output.textContent += `\nTaxi replies observed: ${conversationTrace.length}/13`;
     if (act && conversationTrace.length) output.textContent += `\n${conversationTrace.join("\n")}`;
     if (taxi)
       output.textContent += `\nTaxi ${taxi.elapsed.toFixed(1)}s · road lights ${road?.lightSources.map((l) => `${l.name}:${l.intensity.toFixed(1)}`).join(", ")} · rain ${game.scene.particleSystems.map((ps) => ps.getActiveCount()).join("+")} · route yaw ${game.scene.getTransformNodeByName("taxi_continuous_route")?.rotation.y.toFixed(3)} · dialogue ${document.querySelector(".story-subtitles:not([hidden])")?.textContent ?? "silent"}`;
