@@ -75,10 +75,11 @@ export class VillageHorrorDirector {
     groundAt: (x: number, z: number) => number,
     private readonly night: NightLife,
     private readonly vigil: Vigil,
-    voice: VillageVoice | null = null,
+    _voice: VillageVoice | null = null,
   ) {
+    void _voice;
     this.groundAt = groundAt;
-    this.road = new RoadLife(game, lights, voice);
+    this.road = new RoadLife(game);
     this.sightings = new PreaySightings(game, lights, villageAudio, preayAsset, groundAt);
     this.sightings.onSeenInField = () => this.night.hushDogs();
     this.vigilWrong = new VigilWrongness(game, lights);

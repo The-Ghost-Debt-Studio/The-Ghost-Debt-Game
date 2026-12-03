@@ -26,14 +26,13 @@ interface ShotSpec {
 
 const SHOTS: readonly ShotSpec[] = [
   {
-    id: "haunt-01-road-gate",
-    label: "1. Road: the dentist's gate hauled shut",
-    feet: [-11.5, 0.1, 52.5],
-    lookAt: [-11.46, 1.2, 46.3],
+    id: "haunt-01-road-noodle",
+    label: "1. Road: the open shops left mid-meal",
+    feet: [-1.5, 0.1, 53.0],
+    lookAt: [-1.2, 1.2, 58.2],
     lamp: true,
     setup: (act) => {
       act.krasue.model.root.setEnabled(false);
-      act.horror.road.closeNow(6);
     },
   },
   {

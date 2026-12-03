@@ -71,15 +71,15 @@ export const PUZZLE_SPOTS = {
   gate: [0, 40.0] as const,
   /** Side fence loose planks bound with red ward cord (risky crowbar bypass). */
   sideFence: [-7.5, 40.0] as const,
-  /** Roadside Noodle Stall wooden veranda table (`Y = 1.45`) beside the oil lamp: Clue 1 calendar (7). */
-  noodleClue: [-1.92, 57.56] as const,
+  /** Roadside Noodle Stall wooden veranda table (`Y = 1.456`) beside the oil lamp: Clue 1 calendar (7). */
+  noodleClue: [-1.857, 57.506] as const,
   /** Roadside Barber Shop wooden veranda bench (`Y = 0.91`) beside the oil lamp: vintage valve radio -> 4 knocks. */
   barberRadio: [13.3, 46.15] as const,
   /** Roadside Barber Shop walkable interior between the two red barber chairs where Headless Ghost appears. */
   barberGhost: [11.7, 44.1] as const,
   /** Roadside Moto Shop walkable interior workbench (`Y = 0.48`): open kerosene ledger (Lot 2) & crowbar. */
   motoLedger: [12.45, 60.85] as const,
-  motoCrowbar: [13.02, 60.82] as const,
+  motoCrowbar: [12.94, 60.9] as const,
   /** Detailed brick village well inside the south gate (village_well.py). */
   well: [-9.5, 33.0] as const,
   /** Behind the brick well curb where Headless Ghost peeks during a failed tug. */

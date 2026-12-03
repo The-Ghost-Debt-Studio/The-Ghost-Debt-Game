@@ -1355,11 +1355,11 @@ export class TaxiVisuals {
     for (const material of cabin.materials) {
       if (!(material instanceof PBRMaterial)) continue;
       if (material.name === "M_taxi_dashboard_walnut") {
-        // Old varnished walnut: a dark grain under a clear lacquer that catches the lightning.
-        material.albedoColor.scaleInPlace(1.6);
+        // Aged satin French-polish walnut: warm wood grain without blinding mirror glare in corners.
+        material.albedoColor.scaleInPlace(1.45);
         material.clearCoat.isEnabled = true;
-        material.clearCoat.intensity = 0.65;
-        material.clearCoat.roughness = 0.18;
+        material.clearCoat.intensity = 0.32;
+        material.clearCoat.roughness = 0.34;
       }
       if (
         /^M_taxi_(driver_skin|driver_hands_scan|sora_skin_scan|driver_head_scan|driver_neck_skin)$/.test(
@@ -1527,6 +1527,17 @@ export class TaxiVisuals {
       if (material instanceof PBRMaterial && material.name === "M_taxi_window_glass")
         material.specularIntensity = 0.03;
     realiseInstances(cabin);
+    // Remove the entire rear offering tray assembly (tray, leaf, lotus, incense, thread skein)
+    // BEFORE merging static trim so ZERO parts get baked into a merged batch!
+    const removedRearOffering =
+      /^taxi_rear_(offering_tray|banana_leaf|lotus_bud|lotus_calyx|lotus_stem|incense|blessing_skein)/;
+    for (const m of cabin.meshes) {
+      if (removedRearOffering.test(m.name)) {
+        m.isVisible = false;
+        m.isPickable = false;
+        m.setEnabled(false);
+      }
+    }
     // Six hundred small authored parts would each be drawn twice (scene and mirror):
     // batch the static trim by material, keeping apart what moves or is re-textured.
     // Keep apart what moves, animates via morph targets (driver + Sora + watch), or is re-textured.
@@ -1537,6 +1548,7 @@ export class TaxiVisuals {
         m instanceof Mesh &&
         m.getTotalVertices() > 0 &&
         !apart.test(m.name) &&
+        !removedRearOffering.test(m.name) &&
         !m.morphTargetManager,
     );
     const batched = mergeStaticMeshes(trim, {
@@ -1547,7 +1559,11 @@ export class TaxiVisuals {
     const cabinMeshes = [
       ...batched,
       ...cabin.meshes.filter(
-        (m) => m.getTotalVertices() > 0 && !m.isDisposed() && !trim.includes(m as Mesh),
+        (m) =>
+          m.getTotalVertices() > 0 &&
+          !m.isDisposed() &&
+          !removedRearOffering.test(m.name) &&
+          !trim.includes(m as Mesh),
       ),
     ];
     for (const material of roadside.materials)

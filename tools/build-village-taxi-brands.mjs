@@ -18,6 +18,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
+import {
+  buildAllRealisticPropTextures,
+  renderCambodianCalendarBuffer,
+} from "./build-realistic-props-textures.mjs";
 
 const ROOT = process.cwd();
 const STUDIO_RAW = path.join(ROOT, "art-source/textures/ep1/studio-brands/raw");
@@ -300,8 +304,8 @@ const WRAP_SPECS = {
   },
   vinegar: {
     src: "village/pearl_river_vinegar.jpg",
-    crop: [0.32, 0.44, 0.36, 0.38],
-    fit: "cover",
+    crop: [0.12, 0.46, 0.76, 0.4],
+    fit: "fill",
   },
   soda: {
     src: "village/coca_cola.jpg",
@@ -703,9 +707,71 @@ const INDIVIDUAL_BRANDS = [
       fit: "cover",
     },
   },
+  {
+    id: "coca_cola_label",
+    w: 512,
+    h: 256,
+    spec: {
+      src: "village/coca_cola.jpg",
+      rotate: 90,
+      crop: [0.18, 0.3, 0.64, 0.4],
+      fit: "cover",
+    },
+  },
+  {
+    id: "fanta_orange_label",
+    w: 512,
+    h: 256,
+    spec: {
+      src: "village/fanta_orange.jpg",
+      rotate: -90,
+      crop: [0.12, 0.2, 0.76, 0.62],
+      fit: "cover",
+    },
+  },
+  {
+    id: "pearl_river_vinegar",
+    w: 512,
+    h: 256,
+    spec: {
+      src: "village/pearl_river_vinegar.jpg",
+      crop: [0.12, 0.46, 0.76, 0.4],
+      fit: "fill",
+    },
+  },
+  {
+    id: "erguotou_rice_wine",
+    w: 512,
+    h: 256,
+    spec: {
+      src: "village/erguotou_spirit.jpg",
+      crop: [0.32, 0.34, 0.18, 0.38],
+      fit: "cover",
+    },
+  },
+  {
+    id: "florida_water_label",
+    w: 512,
+    h: 256,
+    spec: {
+      src: "village/florida_water.jpg",
+      crop: [0.06, 0.12, 0.88, 0.74],
+      fit: "cover",
+    },
+  },
+  {
+    id: "nin_jiom_bottle",
+    w: 512,
+    h: 256,
+    spec: {
+      src: "village/nin_jiom_sg.jpg",
+      crop: [0.26, 0.22, 0.48, 0.54],
+      fit: "cover",
+    },
+  },
 ];
 
-async function buildAtlas() {
+async function buildAtlas(calStdBuf) {
   const composites = [];
 
   // 1. All 32 WRAP cells (top half: y = 0..1024, 4×8 cells of 512×128)
@@ -724,14 +790,9 @@ async function buildAtlas() {
     const [key] = FACE_SPECS[i];
     const [left, top, w, h] = faceRect(i);
     if (key === "calendar") {
-      // Enhance top 42% of the Khmer calendar with real Angkor Wat sunrise photo
-      const headerH = Math.round(h * 0.4);
-      const photo = await renderCrop(
-        { src: "village/angkor_wat_sunrise.jpg", fit: "cover", brightness: 0.96 },
-        w - 10,
-        headerH,
-      );
-      composites.push({ input: photo, left: left + 5, top: top + 5 });
+      // Replace the entire shop calendar cell with the real May 1998 Cambodian wall calendar!
+      const calCell = await sharp(calStdBuf).resize(w, h, { fit: "fill" }).png().toBuffer();
+      composites.push({ input: calCell, left, top });
       continue;
     }
     const spec = FACE_OVERRIDES[key];
@@ -774,7 +835,8 @@ async function buildIndividuals() {
 }
 
 async function main() {
-  const atlasPath = await buildAtlas();
+  const { calStd } = await buildAllRealisticPropTextures();
+  const atlasPath = await buildAtlas(calStd ?? (await renderCambodianCalendarBuffer("standard")));
   await buildIndividuals();
 
   // Optional visual verification contact sheets in scratch/

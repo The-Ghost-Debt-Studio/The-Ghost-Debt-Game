@@ -73,9 +73,8 @@ SHOPS = [
     dict(trade="salon", side=1, x=-24.8, eyaw=0.08, hw=2.65, open_front=True, parapet=False, tarp=True,
          fluoro=False, dim=False, posters={"hero": 7, "front": (15, 3), "side": (4, 11), "hang": (7, 3)}),
 ]
-# Gooseneck-lit poster boards on the banks between the shops: side, x, the two posters.
-BOARDS = [(1, 5.4, 3, 11), (-1, -6.3, 4, 6), (-1, 6.4, 0, 8), (-1, -19.0, 12, 13), (-1, 18.9, 1, 7),
-          (1, 18.2, 15, 14), (1, -18.0, 10, 2)]
+# Sparse gooseneck-lit roadside notice boards near the outer ends of the village road (uncluttered!)
+BOARDS = [(-1, -19.0, 12, 13), (1, 18.2, 15, 14)]
 # Power poles along the north bank, and the one with the junction's bulb.
 POLES = [-31.5, -17.8, -4.2, 4.0, 17.6, 31.2]
 JUNCTION_POLE = -4.2
@@ -1093,15 +1092,7 @@ def verge(coll, ground, base, m, rng):
         px, py = at(x, side * lt)
         VN.place(coll, palm, f"vroad_sugar_palm_{k}", px, py, ground(px, py) - 0.05, float(rng.uniform(0, 6.283)),
                  float(rng.uniform(0.85, 1.0)))
-    # The road itself is kept clean (the user, Nov 26, 2026: "cleanup to make the road clean"):
-    # no branches, bark or loose stones on the carriageway, shoulders or in the ditches; only
-    # a few fallen twigs and bark on the outer banks between the shops, as any verge has.
-    for _ in range(40):
-        x = float(rng.uniform(-WALK_X - 6, WALK_X + 6))
-        lt = float(rng.choice([-1, 1])) * float(rng.uniform(6.2, 7.0))
-        if not free(x, lt):
-            continue
-        put(litter[int(rng.integers(len(litter)))], x, lt, float(rng.uniform(0.6, 1.0)))
+    # The road & verges are kept completely clean (no fallen branches or bark debris along road).
     print(f"[village_road] verge plants {n}", flush=True)
 
 
