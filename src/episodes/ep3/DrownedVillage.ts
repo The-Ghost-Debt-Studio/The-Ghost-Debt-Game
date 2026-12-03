@@ -25,6 +25,7 @@ import { VillageSafe } from "./VillageSafe";
 import { ClinicDoors, doorLine, tryDoor } from "./ClinicDoors";
 import { VAULT, VillageScares, type ScareId } from "./VillageScares";
 import { VillageDetailMotion } from "./VillageDetailMotion";
+import { applyDrownedVillageRealisticUpgrades } from "./DrownedVillageRealisticUpgrades";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import {
   BOUNDS,
@@ -124,6 +125,8 @@ export class DrownedVillage {
         );
         const target = container.transformNodes.find((n) => n.name === "interact_purify");
         if (vessel && target) vessel.setParent(target, true);
+        const realisticUpgrades = applyDrownedVillageRealisticUpgrades(g.scene, container);
+        g.scene.onDisposeObservable.addOnce(() => realisticUpgrades.dispose());
       },
       keep: [
         "kanha",

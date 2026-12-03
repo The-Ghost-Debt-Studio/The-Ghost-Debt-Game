@@ -111,7 +111,7 @@ def _torus_bm(bm, center, axis, r_maj, r_min, n_maj=18, n_min=8):
     for i in range(n_maj):
         rA, rB = rings[i], rings[(i + 1) % n_maj]
         for j in range(n_min):
-            bm.faces.new((rA[j], rA[(j + 1) % n_min], rB[(j + 1) % n_min], rB[j]))
+            bm.faces.new((rA[j], rB[j], rB[(j + 1) % n_min], rA[(j + 1) % n_min]))
 
 
 def _corrugated_sheet_bm(bm, x0, x1, y0, y1, z_x0, z_x1, waves=24, amp=0.022, thick=0.012):
@@ -551,19 +551,30 @@ def _add_side_meter(bm_iron, bm_white, post_x, post_y, side, z_box=1.78, z_top=2
 
 
 def _add_spirit_shrine(bm_red, bm_amber, bm_shrine_glow, pos):
-    """Authentic red-and-gold Khmer doorway spirit shrine shelf (Chumneang Phteah) with tiny glowing red diodes."""
+    """Detailed Sino-Khmer doorway spirit shrine shelf (Chumneang Phteah) with curved tiled eaves,
+    carved scroll brackets, turned pillars, incense censer & warm altar lamps."""
     x, y, z = pos
-    _box_bm(bm_red, (x + 0.14, y, z), (0.28, 0.34, 0.03))  # Shelf base
-    _box_bm(bm_red, (x + 0.04, y, z + 0.18), (0.04, 0.32, 0.36))  # Lacquered backplate
-    for sy_p in (-0.13, 0.13):
-        _cyl_bm(bm_amber, (x + 0.24, y + sy_p, z + 0.015), (x + 0.24, y + sy_p, z + 0.32), 0.012, 0.011, segs=6)
-    # Tiered traditional curved Khmer/Chinese miniature shrine roof
-    _box_bm(bm_red, (x + 0.15, y, z + 0.34), (0.32, 0.40, 0.045), rot=Euler((0, math.radians(10), 0)))
-    _box_bm(bm_amber, (x + 0.15, y, z + 0.375), (0.14, 0.44, 0.026))
-    # Tiny glowing red shrine altar diodes & incense cup
-    for sy_d in (-0.075, 0.075):
-        bmesh.ops.create_uvsphere(bm_shrine_glow, u_segments=6, v_segments=4, radius=0.016, matrix=Matrix.Translation((x + 0.18, y + sy_d, z + 0.08)))
-    _cyl_bm(bm_amber, (x + 0.18, y, z + 0.015), (x + 0.18, y, z + 0.068), 0.028, 0.032, segs=8)
+    # Stepped altar base + bevelled gilt apron + curved support corbels
+    _box_bm(bm_red, (x + 0.14, y, z), (0.28, 0.38, 0.026), bevel=0.004, segs=1)
+    _box_bm(bm_amber, (x + 0.282, y, z), (0.008, 0.384, 0.012), bevel=0.002, segs=1)
+    for sy_b in (-0.13, 0.13):
+        _box_bm(bm_red, (x + 0.09, y + sy_b, z - 0.065), (0.16, 0.022, 0.11), rot=Euler((0, math.radians(-22), 0)))
+    # Recessed lacquered backboard + side cheeks + gilt inner tablet frame
+    _box_bm(bm_red, (x + 0.025, y, z + 0.20), (0.028, 0.36, 0.38), bevel=0.003, segs=1)
+    for sy_s in (-0.17, 0.17):
+        _box_bm(bm_red, (x + 0.08, y + sy_s, z + 0.20), (0.11, 0.016, 0.36), bevel=0.002, segs=1)
+        _cyl_bm(bm_amber, (x + 0.25, y + sy_s * 0.94, z + 0.015), (x + 0.25, y + sy_s * 0.94, z + 0.36), 0.011, 0.010, segs=8)
+    _box_bm(bm_amber, (x + 0.042, y, z + 0.22), (0.008, 0.16, 0.22), bevel=0.002, segs=1)
+    # Pitched Sino-Khmer twin-slope roof + raised ridge & lotus finial
+    for side in (-1, 1):
+        _box_bm(bm_red, (x + 0.15, y + side * 0.115, z + 0.405), (0.34, 0.24, 0.022), rot=Euler((-side * 0.38, 0, 0)), bevel=0.003, segs=1)
+    _cyl_bm(bm_amber, (x, y, z + 0.455), (x + 0.34, y, z + 0.465), 0.012, 0.012, segs=8)
+    # Pair of slender lotus-base altar candle lamps + bronze incense censer
+    for sy_d in (-0.10, 0.10):
+        _cyl_bm(bm_amber, (x + 0.16, y + sy_d, z + 0.014), (x + 0.16, y + sy_d, z + 0.068), 0.016, 0.012, segs=8)
+        _cyl_bm(bm_red, (x + 0.16, y + sy_d, z + 0.068), (x + 0.16, y + sy_d, z + 0.118), 0.008, 0.007, segs=8)
+        bmesh.ops.create_uvsphere(bm_shrine_glow, u_segments=8, v_segments=5, radius=0.008, matrix=Matrix.Translation((x + 0.16, y + sy_d, z + 0.128)))
+    _cyl_bm(bm_amber, (x + 0.16, y, z + 0.016), (x + 0.16, y, z + 0.068), 0.032, 0.038, segs=10)
 
 
 def _add_accordion_gate(bm_iron, x, y_jamb, z0, z1, side_sgn):
@@ -1028,10 +1039,7 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
     # (The village's shrines are built in detail by shop_interiors.spirit_shrine.)
     if trade in ("noodle", "tv_coffee", "grocery", "barber") and not village:
         _add_spirit_shrine(bm_red, bm_amber, bm_shrine_glow, (0.04, -flank_y * 0.62 if trade != "barber" else flank_y * 0.62, 1.88))
-    # Galvanized iron accordion folding security gate pushed open at doorway jambs (barber, dentist & tv shops!)
-    if trade in ("barber", "dentist_salon", "tv_coffee"):
-        for sgn in (-1, 1):
-            _add_accordion_gate(bm_iron, 0.02, sgn * (door_w * 0.50), 0.19, 2.52, sgn)
+    # (All metal accordion doors removed across all shops — storefronts remain open with louvered wooden doors.)
     for sgn in (-1, 1):
         _box_bm(wall_bm, (0.0, sgn * flank_y, 1.80), (0.10, flank_w, 3.34))
     # Upper wooden-baluster ventilation transom above the shopfront doorway (iconic Khmer shophouse detail!)
@@ -1201,12 +1209,13 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
 
     elif trade == "dentist_salon":
         # SHOP 2: KIM CHENG DENTIST & RACHANA BEAUTY SALON TWIN COLONIAL SHOPHOUSE!
-        for sgn in (-1, 1):
-            ry = sgn * (hw * 0.64)
-            _box_bm(bm_posts, (1.75, ry, 0.92), (0.08, hw * 0.72, 0.07))
-            _box_bm(bm_posts, (1.75, ry, 0.30), (0.07, hw * 0.72, 0.06))
-            _box_bm(bm_posts, (1.75, ry, 0.61), (0.05, hw * 0.68, 0.05), rot=Euler((math.radians(28), 0, 0)))
-            _box_bm(bm_posts, (1.75, ry, 0.61), (0.05, hw * 0.68, 0.05), rot=Euler((math.radians(-28), 0, 0)))
+        if not village:
+            for sgn in (-1, 1):
+                ry = sgn * (hw * 0.64)
+                _box_bm(bm_posts, (1.75, ry, 0.92), (0.08, hw * 0.72, 0.07))
+                _box_bm(bm_posts, (1.75, ry, 0.30), (0.07, hw * 0.72, 0.06))
+                _box_bm(bm_posts, (1.75, ry, 0.61), (0.05, hw * 0.68, 0.05), rot=Euler((math.radians(28), 0, 0)))
+                _box_bm(bm_posts, (1.75, ry, 0.61), (0.05, hw * 0.68, 0.05), rot=Euler((math.radians(-28), 0, 0)))
         for sp_k in range(11):
             sy_f = -hw * 0.90 + sp_k * (hw * 1.80 / 10.0)
             _box_bm(bm_posts, (1.75, sy_f, 2.34), (0.036, 0.036, 0.24))
@@ -1377,9 +1386,10 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
         if not village:     # (the village's dryer is a hood dryer; its curtain hangs in folds)
             _add_hair_dryer_stand(bm_iron, bm_white, (-1.75, 0.72, 0.18))
             _box_bm(bm_linen, (0.06, 0.74, 1.38), (0.05, 0.42, 2.34), rot=Euler((0, 0, 0.14)))
-        _box_bm(bm_posts, (1.75, 1.52, 0.88), (0.07, 1.85, 0.06))
-        for ks in range(7):
-            _box_bm(bm_posts, (1.75, 0.72 + ks * 0.26, 0.52), (0.036, 0.036, 0.68))
+        if not village:
+            _box_bm(bm_posts, (1.75, 1.52, 0.88), (0.07, 1.85, 0.06))
+            for ks in range(7):
+                _box_bm(bm_posts, (1.75, 0.72 + ks * 0.26, 0.52), (0.036, 0.036, 0.68))
         _box_bm(bm_table_wood, (1.02, 1.42, 0.52), (0.38, 1.45, 0.055))
         for by in (0.85, 1.98):
             _box_bm(bm_posts, (1.02, by, 0.33), (0.32, 0.07, 0.38))
@@ -1448,12 +1458,10 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
     _cyl_bm(bm_iron, (1.82, bs_y, 2.12), (2.52, bs_y, 2.52), 0.014, 0.014, segs=6)  # Diagonal iron brace
     _box_bm(bm_posts, (2.42, bs_y, 2.02), (1.02, 0.048, 0.82), bevel=0.008, segs=1)
 
-    # Opposite corner secondary framed signboard + wooden framing moldings for all exterior wall posters!
+    # Opposite corner secondary framed signboard (driving-scene roadside pass only; village shops keep fewer, cleaner signs)
     cb_x = 1.855 if village else 1.76
-    _box_bm(bm_posts, (cb_x, -hw * 0.96, 2.08), (0.06, 1.06, 0.82))
-    if village:     # its two iron straps round the post
-        for zc in (1.82, 2.34):
-            _box_bm(bm_iron, (1.75, -hw, zc), (0.17, 0.17, 0.03))
+    if not village:
+        _box_bm(bm_posts, (cb_x, -hw * 0.96, 2.08), (0.06, 1.06, 0.82))
 
     # 6. CURATED REAL HAND-PAINTED KHMER 90s SHOP SIGNS & POSTERS (ZERO GENERATED POSTERS!)
     p_hero = spec["posters"]["hero"]
@@ -1461,44 +1469,57 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
     p_side_a, p_side_b = spec["posters"]["side"]
     p_hang_a, p_hang_b = spec["posters"]["hang"]
 
-    sx_a, sx_b, so = (-0.56, -1.63, 0.088) if village else (-0.82, -2.02, 0.068)
-    slots = [
-        # Prominent overhead veranda fascia signboard (lit by gooseneck lamp!)
-        ((2.172, 0.0, 2.86), (0, 1, 0), (0, 0, 1), 2.22, 0.78, p_hero),
-        # Front interior-flank walls (facing road +X)
-        ((0.068, -flank_y, 1.92), (0, 1, 0), (0, 0, 1), min(1.08, flank_w * 0.82), 1.24, p_front_l),
-        ((0.068, flank_y, 1.92), (0, 1, 0), (0, 0, 1), min(1.08, flank_w * 0.82), 1.24, p_front_r),
-        # Protruding perpendicular roadside hanging bracket sign (DOUBLE-SIDED for oncoming approach!)
-        ((2.42, bs_y + 0.032, 2.02), (-1, 0, 0), (0, 0, 1), 0.94, 0.74, p_hang_a),
-        ((2.42, bs_y - 0.032, 2.02), (1, 0, 0), (0, 0, 1), 0.94, 0.74, p_hang_b),
-        # Opposite corner post board facing road
-        ((cb_x + (0.042 if village else 0.032), -hw * 0.96, 2.08), (0, 1, 0), (0, 0, 1), 0.98, 0.74, p_side_a),
-        # Approach side walls (+Y and -Y so approaching headlights ALWAYS illuminate two big signs!)
-        # (In the village clear of the side window and proud of the moulding rail they cut.)
-        ((sx_a, hw + so, 1.92), (-1, 0, 0), (0, 0, 1), 0.98, 1.26, p_side_a),
-        ((sx_b, hw + so, 1.88), (-1, 0, 0), (0, 0, 1), 0.98, 1.26, p_side_b),
-        ((sx_a, -hw - so, 1.92), (1, 0, 0), (0, 0, 1), 0.98, 1.26, p_side_a),
-        ((sx_b, -hw - so, 1.88), (1, 0, 0), (0, 0, 1), 0.98, 1.26, p_side_b),
-    ]
-    if has_parapet:
-        # Upper colonial parapet banner sign on Shop 1!
-        slots.append(((0.14, 0.0, 3.92), (0, 1, 0), (0, 0, 1), 2.15, 0.48, p_hang_b))
-    for i, (lp, lr, lu, pw, ph, pidx) in enumerate(slots):
-        # Real 3D framed wooden signboard moldings around wall-mounted signs (never bare pasted quads!)
-        if i in (1, 2, 6, 7, 8, 9):
-            _add_poster_frame_bm(bm_posts, lp, lr, lu, pw, ph)
-        if village and i in (6, 7, 8, 9):
-            # A plank backing board nailed over the moulding rail, the poster pasted on it.
-            nb = Vector(lr).cross(Vector(lu)).normalized()
-            rb = Vector(lr)
-            # (1.2 cm behind the poster: its rain buckle dips 7 mm, and the board showed through.)
-            _box_bm(bm_posts, Vector(lp) - nb * 0.03, (abs(rb.x) * (pw + 0.05) + abs(nb.x) * 0.036,
-                                                       abs(rb.y) * (pw + 0.05) + abs(nb.y) * 0.036, ph + 0.05))
-        _add_poster_to_lists(
-            p_verts, p_faces, p_uvs,
-            to_w(lp), dir_w(lr), dir_w(lu),
-            pw, ph, pidx, seed=400 + shop_idx * 25 + i,
-        )
+    if village:
+        # Keep each village shop authentic & uncluttered: 1 main fascia signboard, 1 double-sided
+        # hanging bracket sign, and 1 framed front wall poster on the side opposite the spirit shrine.
+        front_sign = -1.0 if trade == "barber" else 1.0
+        front_pidx = p_front_l if front_sign < 0 else p_front_r
+        slots = [
+            # Prominent overhead veranda fascia signboard (lit by gooseneck lamp!)
+            ((2.172, 0.0, 2.86), (0, 1, 0), (0, 0, 1), 2.22, 0.78, p_hero),
+            # Single framed front flank poster on the clear side opposite the spirit shrine
+            ((0.068, front_sign * flank_y, 1.92), (0, 1, 0), (0, 0, 1), min(1.02, flank_w * 0.78), 1.18, front_pidx),
+            # Protruding perpendicular roadside hanging bracket sign (double-sided for street approach)
+            ((2.42, bs_y + 0.032, 2.02), (-1, 0, 0), (0, 0, 1), 0.94, 0.74, p_hang_a),
+            ((2.42, bs_y - 0.032, 2.02), (1, 0, 0), (0, 0, 1), 0.94, 0.74, p_hang_b),
+        ]
+        for i, (lp, lr, lu, pw, ph, pidx) in enumerate(slots):
+            if i == 1:
+                _add_poster_frame_bm(bm_posts, lp, lr, lu, pw, ph)
+            _add_poster_to_lists(
+                p_verts, p_faces, p_uvs,
+                to_w(lp), dir_w(lr), dir_w(lu),
+                pw, ph, pidx, seed=400 + shop_idx * 25 + i,
+            )
+    else:
+        sx_a, sx_b, so = (-0.82, -2.02, 0.068)
+        slots = [
+            # Prominent overhead veranda fascia signboard (lit by gooseneck lamp!)
+            ((2.172, 0.0, 2.86), (0, 1, 0), (0, 0, 1), 2.22, 0.78, p_hero),
+            # Front interior-flank walls (facing road +X)
+            ((0.068, -flank_y, 1.92), (0, 1, 0), (0, 0, 1), min(1.08, flank_w * 0.82), 1.24, p_front_l),
+            ((0.068, flank_y, 1.92), (0, 1, 0), (0, 0, 1), min(1.08, flank_w * 0.82), 1.24, p_front_r),
+            # Protruding perpendicular roadside hanging bracket sign (DOUBLE-SIDED for oncoming approach!)
+            ((2.42, bs_y + 0.032, 2.02), (-1, 0, 0), (0, 0, 1), 0.94, 0.74, p_hang_a),
+            ((2.42, bs_y - 0.032, 2.02), (1, 0, 0), (0, 0, 1), 0.94, 0.74, p_hang_b),
+            # Opposite corner post board facing road
+            ((cb_x + 0.032, -hw * 0.96, 2.08), (0, 1, 0), (0, 0, 1), 0.98, 0.74, p_side_a),
+            # Approach side walls (+Y and -Y so approaching headlights illuminate roadside signs)
+            ((sx_a, hw + so, 1.92), (-1, 0, 0), (0, 0, 1), 0.98, 1.26, p_side_a),
+            ((sx_b, hw + so, 1.88), (-1, 0, 0), (0, 0, 1), 0.98, 1.26, p_side_b),
+            ((sx_a, -hw - so, 1.92), (1, 0, 0), (0, 0, 1), 0.98, 1.26, p_side_a),
+            ((sx_b, -hw - so, 1.88), (1, 0, 0), (0, 0, 1), 0.98, 1.26, p_side_b),
+        ]
+        if has_parapet:
+            slots.append(((0.14, 0.0, 3.92), (0, 1, 0), (0, 0, 1), 2.15, 0.48, p_hang_b))
+        for i, (lp, lr, lu, pw, ph, pidx) in enumerate(slots):
+            if i in (1, 2, 6, 7, 8, 9):
+                _add_poster_frame_bm(bm_posts, lp, lr, lu, pw, ph)
+            _add_poster_to_lists(
+                p_verts, p_faces, p_uvs,
+                to_w(lp), dir_w(lr), dir_w(lu),
+                pw, ph, pidx, seed=400 + shop_idx * 25 + i,
+            )
 
     service_pt = None
     if village and not dim_outpost:
@@ -1639,8 +1660,9 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
 
     if village:
         # The rain jar (shop_interiors.rain_jar) stands where the water jar scan did; a broom
-        # left lying there went under it: brooms lie along the front wall instead.
-        prop_layout = [(k, (0.2, hw - 0.5, 0.18), (0.0, 0.0, math.pi / 2), sc) if k == "broom" else (k, lp, rot, sc)
+        # left lying there went under it (and in the moto shop it clipped the red drum at y=2.35).
+        broom_y = hw - 1.45 if trade == "moto" else hw - 0.5
+        prop_layout = [(k, (0.2, broom_y, 0.18), (0.0, 0.0, math.pi / 2), sc) if k == "broom" else (k, lp, rot, sc)
                        for k, lp, rot, sc in prop_layout if k != "water_jar"]
     for pkey, lp, prot, psc in prop_layout:
         if props.get(pkey):
@@ -2449,9 +2471,64 @@ def shop_props(full_gltf_group, import_glb):
     return props, ph_props
 
 
-def build_poster_board(coll, shop_mats, M_b, b_idx, p_a, p_b, p_verts, p_faces, p_uvs, world_uvs_fn):
-    """One gooseneck-lit roadside board carrying two atlas posters (p_a, p_b), placed by M_b;
-    its posters are appended to the shared poster lists."""
+def _corrugated_canopy_y_bm(bm, x0, x1, y0, y1, z_y0, z_y1, waves=18, amp=0.014, thick=0.012):
+    """Build a sculpted wavy corrugated galvanized zinc canopy sloping cleanly front-to-back
+    along Y (from z_y0 at y0 to z_y1 at y1), with crisp corrugations running front-to-back across X."""
+    nx = waves * 2
+    ny = 4
+    top, bot = [], []
+    for i in range(nx + 1):
+        fx = i / nx
+        x = x0 + (x1 - x0) * fx
+        w_off = math.sin(fx * waves * math.tau) * amp
+        t_row, b_row = [], []
+        for j in range(ny + 1):
+            fy = j / ny
+            y = y0 + (y1 - y0) * fy
+            z_base = z_y0 + (z_y1 - z_y0) * fy
+            t_row.append(bm.verts.new((x, y, z_base + w_off)))
+            b_row.append(bm.verts.new((x, y, z_base + w_off - thick)))
+        top.append(t_row)
+        bot.append(b_row)
+    for i in range(nx):
+        for j in range(ny):
+            bm.faces.new((top[i][j], top[i + 1][j], top[i + 1][j + 1], top[i][j + 1]))
+            bm.faces.new((bot[i][j], bot[i][j + 1], bot[i + 1][j + 1], bot[i + 1][j]))
+    # Close front (+y), rear (-y), and side edges cleanly so canopy looks solid from all angles
+    for i in range(nx):
+        bm.faces.new((top[i][ny], bot[i][ny], bot[i + 1][ny], top[i + 1][ny]))
+        bm.faces.new((top[i + 1][0], bot[i + 1][0], bot[i][0], top[i][0]))
+    for j in range(ny):
+        bm.faces.new((top[0][j], bot[0][j], bot[0][j + 1], top[0][j + 1]))
+        bm.faces.new((top[nx][j + 1], bot[nx][j + 1], bot[nx][j], top[nx][j]))
+
+
+def build_poster_board(
+    coll,
+    shop_mats,
+    M_b,
+    b_idx,
+    p_a,
+    p_b,
+    p_verts,
+    p_faces,
+    p_uvs,
+    world_uvs_fn,
+    emit_posters=True,
+    prefix="taxi_road_",
+):
+    """Detailed Cambodian roadside timber notice board carrying two framed posters (p_a, p_b):
+      - Stepped weathered concrete footing plinths & bolted iron U-channel post anchor shoes
+      - Chamfered hardwood main posts stopping cleanly beneath the pitched rafters (zero pokes!)
+      - Mortised rear angled timber braces + heel concrete pads + level bevelled lower apron rail
+        with diagonal corner knee-braces
+      - Individual tongue-and-groove vertical backing planks + rear battens + deeply moulded
+        double shadow-box frame + forged iron corner L-brackets & bolts
+      - Architecturally true front-to-back sloped corrugated zinc canopy on 5 angled timber
+        rafters & flush front knee-corbels (zero sideways tilt or protruding sticks!)
+      - Curved cast-iron junction box + smooth gooseneck steel conduit lamp tucked cleanly under
+        the canopy with a sculpted flared dark-green enamel dome reflector shade & conduit drop.
+    """
     bm_b = bmesh.new()
     bm_btin = bmesh.new()
     bm_biron = bmesh.new()
@@ -2459,54 +2536,164 @@ def build_poster_board(coll, shop_mats, M_b, b_idx, p_a, p_b, p_verts, p_faces, 
     bm_bsh = bmesh.new()
     bm_bbulb = bmesh.new()
 
-    # Sturdy timber posts anchored into weathered concrete footings + diagonal rear timber support struts + iron L-brackets!
-    for px_b in (-0.70, 0.70):
-        _box_bm(bm_bconc, (px_b, 0.0, 0.08), (0.24, 0.24, 0.46), bevel=0.014, segs=1)
-        _box_bm(bm_b, (px_b, 0.0, 1.05), (0.10, 0.10, 2.55))
-        _box_bm(bm_b, (px_b, -0.34, 0.72), (0.075, 0.075, 1.55), rot=Euler((math.radians(-24), 0, 0)))
-        # Rusted steel corner reinforcement brackets & bolt heads
-        for bz_k in (1.02, 2.14):
-            _box_bm(bm_biron, (px_b, 0.056, bz_k), (0.12, 0.018, 0.065))
-    # Plank backing panel + mitered outer picture frame border + lower directional timber slat & notice stub!
-    _box_bm(bm_b, (0.0, 0.0, 1.58), (1.56, 0.055, 1.16))
-    _box_bm(bm_b, (0.0, 0.036, 2.16), (1.64, 0.044, 0.068))
-    _box_bm(bm_b, (0.0, 0.036, 1.00), (1.64, 0.044, 0.068))
-    _box_bm(bm_b, (-0.79, 0.036, 1.58), (0.065, 0.044, 1.22))
-    _box_bm(bm_b, (0.79, 0.036, 1.58), (0.065, 0.044, 1.22))
-    _box_bm(bm_b, (0.0, 0.036, 1.58), (0.045, 0.038, 1.12))  # Center vertical divider
-    _box_bm(bm_b, (0.0, 0.03, 0.74), (1.28, 0.035, 0.14), rot=Euler((0, 0.025 if b_idx % 2 == 0 else -0.025, 0)))
-    # Sculpted corrugated rusty tin rain-hood overhang + side timber bargeboards & iron brackets!
-    _corrugated_sheet_bm(bm_btin, -0.86, 0.86, -0.08, 0.44, 2.25, 2.12, waves=12, amp=0.014, thick=0.010)
-    for bx_s in (-0.84, 0.84):
-        _box_bm(bm_b, (bx_s, 0.18, 2.16), (0.032, 0.50, 0.065), rot=Euler((math.radians(-14), 0, 0)))
-    for bx_s in (-0.72, 0.72):
-        _box_bm(bm_biron, (bx_s, 0.20, 2.10), (0.025, 0.40, 0.03), rot=Euler((math.radians(-16), 0, 0)))
-    # Curved black conduit gooseneck lamp with green enamel reflector shade shining down on posters!
-    _add_gooseneck_lamp(bm_biron, bm_bsh, bm_bbulb, (0.0, 0.05, 2.26), (0, 1, 0), drop_z=-0.10, reach=0.44)
-    # Conduit wire running neatly down back of left post
-    _cyl_bm(bm_biron, (-0.64, -0.05, 0.35), (-0.64, -0.05, 2.24), 0.011, 0.011, segs=5)
+    # 1. Stepped weathered concrete footing plinths, steel post-base anchor shoes & chamfered main posts
+    for px_b in (-0.755, 0.755):
+        # Stepped concrete plinth buried solidly into verge
+        _box_bm(bm_bconc, (px_b, 0.0, -0.02), (0.28, 0.28, 0.44), bevel=0.016, segs=2)
+        _box_bm(bm_bconc, (px_b, 0.0, 0.22), (0.22, 0.22, 0.10), bevel=0.014, segs=2)
+        # Galvanized steel U-channel anchor shoe + bolts around post foot
+        _box_bm(bm_biron, (px_b, 0.0, 0.30), (0.126, 0.124, 0.12), bevel=0.004, segs=1)
+        for bz_bolt in (0.275, 0.325):
+            for s_face in (-1, 1):
+                _cyl_bm(
+                    bm_biron,
+                    (px_b, s_face * 0.060, bz_bolt),
+                    (px_b, s_face * 0.072, bz_bolt),
+                    0.009,
+                    0.009,
+                    segs=6,
+                )
+        # Chamfered hardwood main post stopping cleanly at z = 2.24 underneath roof header beam!
+        _box_bm(bm_b, (px_b, 0.0, 1.24), (0.104, 0.104, 2.00), bevel=0.008, segs=2)
+        # Rear angled timber stabilizer strut + concrete heel pad + iron bolt strap
+        _box_bm(bm_bconc, (px_b, -0.52, 0.02), (0.18, 0.18, 0.28), bevel=0.012, segs=1)
+        _cyl_bm(bm_b, (px_b, -0.50, 0.14), (px_b, -0.04, 1.38), 0.038, 0.036, segs=4)
+        _box_bm(bm_biron, (px_b, -0.052, 1.38), (0.116, 0.018, 0.08), bevel=0.003, segs=1)
+        # Decorative 45-degree timber knee-brace linking main post cleanly into lower cross-rail
+        sgn = -1.0 if px_b > 0 else 1.0
+        _cyl_bm(bm_b, (px_b, 0.0, 0.50), (px_b + sgn * 0.26, 0.0, 0.76), 0.028, 0.028, segs=4)
 
-    _bm_obj(f"taxi_road_poster_board_{b_idx}", bm_b, shop_mats["dark_wood"], coll, world_uvs_fn=world_uvs_fn, smooth=False, M_world=M_b)
-    _bm_obj(f"taxi_road_poster_board_{b_idx}_conc", bm_bconc, shop_mats["concrete"], coll, world_uvs_fn=world_uvs_fn, smooth=False, M_world=M_b)
-    _bm_obj(f"taxi_road_poster_board_{b_idx}_tin", bm_btin, shop_mats["tin"], coll, world_uvs_fn=world_uvs_fn, smooth=True, M_world=M_b)
-    _bm_obj(f"taxi_road_poster_board_{b_idx}_iron", bm_biron, shop_mats["iron"], coll, world_uvs_fn=world_uvs_fn, smooth=True, M_world=M_b)
-    _bm_obj(f"taxi_road_poster_board_{b_idx}_shade", bm_bsh, shop_mats["enamel_green"], coll, world_uvs_fn=world_uvs_fn, smooth=True, M_world=M_b)
-    _bm_obj(f"taxi_road_poster_board_{b_idx}_bulb", bm_bbulb, shop_mats["bulb"], coll, smooth=True, M_world=M_b)
+    # 2. Level bevelled lower cross-rail & framed apron skirt between posts (no crooked floating boards!)
+    _box_bm(bm_b, (0.0, 0.0, 0.78), (1.42, 0.062, 0.088), bevel=0.006, segs=2)
+    _box_bm(bm_b, (0.0, 0.0, 0.90), (1.42, 0.042, 0.14), bevel=0.004, segs=1)
+    # Forged iron tie-plates bolting the lower cross-rail to both posts
+    for px_b in (-0.71, 0.71):
+        _box_bm(bm_biron, (px_b, 0.046, 0.78), (0.12, 0.012, 0.056), bevel=0.002, segs=1)
 
-    def bw(p):
-        return M_b @ Vector(p)
+    # 3. Tongue-and-groove vertical plank backing cabinet + 3 rear horizontal battens
+    n_planks = 14
+    pw = 1.48 / n_planks
+    for k in range(n_planks):
+        px = -0.74 + (k + 0.5) * pw
+        _box_bm(bm_b, (px, 0.010, 1.58), (pw - 0.005, 0.034, 1.12), bevel=0.003, segs=1)
+    for bz_bat in (1.14, 1.58, 2.02):
+        _box_bm(bm_b, (0.0, -0.024, bz_bat), (1.50, 0.034, 0.068), bevel=0.004, segs=1)
 
-    def bdir(v):
-        return (M_b.to_3x3() @ Vector(v)).normalized()
+    # 4. Deeply moulded mitered double shadow-box poster frame hugging both poster quads cleanly!
+    # Posters sit at x ∈ [-0.71, -0.03] & [+0.03, +0.71], y = 0.042, z ∈ [1.08, 2.08].
+    # Outer deep bevelled casing rails (y = 0.032..0.078)
+    _box_bm(bm_b, (0.0, 0.054, 2.125), (1.60, 0.052, 0.082), bevel=0.007, segs=2)
+    _box_bm(bm_b, (0.0, 0.054, 1.035), (1.60, 0.052, 0.082), bevel=0.007, segs=2)
+    _box_bm(bm_b, (-0.755, 0.054, 1.58), (0.086, 0.052, 1.09), bevel=0.007, segs=2)
+    _box_bm(bm_b, (0.755, 0.054, 1.58), (0.086, 0.052, 1.09), bevel=0.007, segs=2)
+    # Bevelled center mullion divider cleanly separating the 2 posters (x ∈ [-0.026, +0.026])
+    _box_bm(bm_b, (0.0, 0.052, 1.58), (0.052, 0.048, 1.04), bevel=0.006, segs=2)
+    # Recessed inner shadow-box lip trim framing each poster recess (y = 0.036..0.056)
+    for cx_p in (-0.37, 0.37):
+        for dz_in in (-0.505, 0.505):
+            _box_bm(bm_b, (cx_p, 0.046, 1.58 + dz_in), (0.69, 0.022, 0.018), bevel=0.003, segs=1)
+        for dx_in in (-0.345, 0.345):
+            _box_bm(bm_b, (cx_p + dx_in, 0.046, 1.58), (0.018, 0.022, 1.01), bevel=0.003, segs=1)
+    # Forged iron corner L-brackets & center T-straps with rivet studs
+    for sx in (-1.0, 1.0):
+        for sz in (-1.0, 1.0):
+            cx_c = sx * 0.745
+            cz_c = 1.58 + sz * 0.545
+            _box_bm(bm_biron, (cx_c - sx * 0.045, 0.080, cz_c), (0.11, 0.008, 0.036), bevel=0.002, segs=1)
+            _box_bm(bm_biron, (cx_c, 0.080, cz_c - sz * 0.045), (0.036, 0.008, 0.11), bevel=0.002, segs=1)
+            for rx, rz in ((cx_c, cz_c), (cx_c - sx * 0.075, cz_c), (cx_c, cz_c - sz * 0.075)):
+                _cyl_bm(bm_biron, (rx, 0.082, rz), (rx, 0.090, rz), 0.007, 0.007, segs=6)
+    for sz in (-1.0, 1.0):
+        _box_bm(bm_biron, (0.0, 0.080, 1.58 + sz * 0.545), (0.09, 0.008, 0.036), bevel=0.002, segs=1)
 
-    # Front face (+Y in local -> faces back toward approaching car!): viewer's right is (-1, 0, 0)
-    _add_poster_to_lists(p_verts, p_faces, p_uvs, bw((0.37, 0.042, 1.58)), bdir((-1, 0, 0)), bdir((0, 0, 1)), 0.68, 1.00, p_a, seed=700 + b_idx * 4)
-    _add_poster_to_lists(p_verts, p_faces, p_uvs, bw((-0.37, 0.042, 1.58)), bdir((-1, 0, 0)), bdir((0, 0, 1)), 0.68, 1.00, p_b, seed=701 + b_idx * 4)
+    # 5. Architecturally true pitched rain canopy (sloping cleanly front-to-back along +Y!)
+    # Roof plane: y = -0.14 (z = 2.34) -> y = +0.46 (z = 2.19) => exact slope -0.15 / 0.60 = -0.25 (-14.04 deg)
+    slope = math.atan2(-0.15, 0.60)
+    # Top header ledger beam & front eave purlin tucked cleanly under the rafters
+    _box_bm(bm_b, (0.0, 0.0, 2.255), (1.76, 0.085, 0.075), bevel=0.006, segs=2)
+    _box_bm(bm_b, (0.0, 0.34, 2.175), (1.76, 0.054, 0.054), bevel=0.005, segs=2)
+    # 5 flush-fitted angled timber rafters seated squarely beneath the zinc roof sheet
+    for rx_r in (-0.82, -0.41, 0.0, 0.41, 0.82):
+        _box_bm(
+            bm_b,
+            (rx_r, 0.16, 2.248),
+            (0.042, 0.58, 0.048),
+            rot=Euler((slope, 0, 0)),
+            bevel=0.004,
+            segs=1,
+        )
+    # Clean mortised front knee-corbel brackets supporting the canopy overhang from the 2 main posts
+    for px_b in (-0.755, 0.755):
+        _cyl_bm(bm_b, (px_b, 0.04, 1.94), (px_b, 0.34, 2.165), 0.026, 0.026, segs=4)
+        _box_bm(bm_biron, (px_b, 0.056, 2.24), (0.09, 0.014, 0.06), bevel=0.002, segs=1)
+    # Sculpted corrugated galvanized zinc roof sheet sloping cleanly front-to-back + drip flashings!
+    _corrugated_canopy_y_bm(bm_btin, -0.90, 0.90, -0.14, 0.46, 2.345, 2.195, waves=18, amp=0.012, thick=0.012)
+    # Bent front eave zinc drip-edge trim & rear galvanized ridge flashing cap
+    _box_bm(bm_btin, (0.0, 0.462, 2.176), (1.81, 0.012, 0.036), bevel=0.002, segs=1)
+    _box_bm(bm_btin, (0.0, -0.142, 2.348), (1.81, 0.028, 0.022), bevel=0.003, segs=1)
 
-    # Anchor for calibrated warm signboard bulb right beneath the gooseneck shade!
-    anc = bpy.data.objects.new(f"taxi_road_anchor_poster_lamp_{b_idx}", None)
-    coll.objects.link(anc)
-    anc.location = bw((0.0, 0.56, 2.06))
+    # 6. Weatherproof junction box + smooth curved gooseneck enamel reflector lamp UNDER the canopy
+    # Junction box mounted flush to front upper timber frame at (0.0, 0.08, 2.155) — never piercing roof!
+    _box_bm(bm_biron, (0.0, 0.088, 2.150), (0.072, 0.036, 0.064), bevel=0.005, segs=2)
+    # Smooth curved gooseneck conduit curving cleanly underneath the eave purlin out to (0.0, 0.50, 2.08)
+    _tube_bm(
+        bm_biron,
+        [
+            (0.0, 0.10, 2.150),
+            (0.0, 0.22, 2.148),
+            (0.0, 0.36, 2.142),
+            (0.0, 0.46, 2.126),
+            (0.0, 0.51, 2.092),
+            (0.0, 0.51, 2.055),
+        ],
+        0.010,
+        segs=8,
+    )
+    # Threaded socket neck collar + sculpted flared dark-green enamel dome reflector hood (multi-tier!)
+    p_lamp = Vector((0.0, 0.51, 2.055))
+    _cyl_bm(bm_biron, p_lamp + Vector((0, 0, 0.012)), p_lamp + Vector((0, 0, -0.026)), 0.022, 0.026, segs=12)
+    _cyl_bm(bm_bsh, p_lamp + Vector((0, 0, -0.012)), p_lamp + Vector((0, 0, -0.042)), 0.030, 0.082, segs=18)
+    _cyl_bm(bm_bsh, p_lamp + Vector((0, 0, -0.042)), p_lamp + Vector((0, 0, -0.088)), 0.082, 0.155, segs=18)
+    _torus_bm(bm_bsh, p_lamp + Vector((0, 0, -0.088)), (0, 0, 1), 0.155, 0.005, n_maj=20, n_min=5)
+    bmesh.ops.create_uvsphere(
+        bm_bbulb,
+        u_segments=12,
+        v_segments=8,
+        radius=0.040,
+        matrix=Matrix.Translation(p_lamp + Vector((0, 0, -0.072))),
+    )
+    # Neat steel electrical conduit pipe clamped with saddle straps down the back of the left post
+    _tube_bm(
+        bm_biron,
+        [(0.0, -0.042, 2.150), (-0.70, -0.042, 2.150), (-0.70, -0.062, 2.12), (-0.70, -0.062, 0.25)],
+        0.010,
+        segs=6,
+    )
+    for cz_strap in (0.55, 1.05, 1.55, 2.02):
+        _box_bm(bm_biron, (-0.70, -0.062, cz_strap), (0.036, 0.024, 0.018), bevel=0.002, segs=1)
+
+    _bm_obj(f"{prefix}poster_board_{b_idx}", bm_b, shop_mats["dark_wood"], coll, world_uvs_fn=world_uvs_fn, smooth=False, M_world=M_b)
+    _bm_obj(f"{prefix}poster_board_{b_idx}_conc", bm_bconc, shop_mats["concrete"], coll, world_uvs_fn=world_uvs_fn, smooth=False, M_world=M_b)
+    _bm_obj(f"{prefix}poster_board_{b_idx}_tin", bm_btin, shop_mats["tin"], coll, world_uvs_fn=world_uvs_fn, smooth=True, M_world=M_b)
+    _bm_obj(f"{prefix}poster_board_{b_idx}_iron", bm_biron, shop_mats["iron"], coll, world_uvs_fn=world_uvs_fn, smooth=True, M_world=M_b)
+    _bm_obj(f"{prefix}poster_board_{b_idx}_shade", bm_bsh, shop_mats["enamel_green"], coll, world_uvs_fn=world_uvs_fn, smooth=True, M_world=M_b)
+    _bm_obj(f"{prefix}poster_board_{b_idx}_bulb", bm_bbulb, shop_mats["bulb"], coll, smooth=True, M_world=M_b)
+
+    if emit_posters:
+        def bw(p):
+            return M_b @ Vector(p)
+
+        def bdir(v):
+            return (M_b.to_3x3() @ Vector(v)).normalized()
+
+        # Front face (+Y in local -> faces back toward approaching car!): viewer's right is (-1, 0, 0)
+        _add_poster_to_lists(p_verts, p_faces, p_uvs, bw((0.37, 0.042, 1.58)), bdir((-1, 0, 0)), bdir((0, 0, 1)), 0.68, 1.00, p_a, seed=700 + b_idx * 4)
+        _add_poster_to_lists(p_verts, p_faces, p_uvs, bw((-0.37, 0.042, 1.58)), bdir((-1, 0, 0)), bdir((0, 0, 1)), 0.68, 1.00, p_b, seed=701 + b_idx * 4)
+
+        # Anchor for calibrated warm signboard bulb right beneath the gooseneck shade!
+        anc = bpy.data.objects.new(f"{prefix}anchor_poster_lamp_{b_idx}", None)
+        coll.objects.link(anc)
+        anc.location = bw((0.0, 0.51, 1.97))
 
 
 def full_gltf_group():
