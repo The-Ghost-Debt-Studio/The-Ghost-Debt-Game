@@ -1,0 +1,2168 @@
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
+import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
+import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
+import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
+import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
+import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { Scene } from "@babylonjs/core/scene";
+import { StudioBrandLibrary, type StudioBrandId } from "./StudioKhmerLabels";
+
+/**
+ * Exact GLB node-name patterns of crude placeholder props that `StudioKhmerProps`
+ * hides and replaces with multi-part, real-branded 1990s–2000s studio objects.
+ */
+const REPLACED_PROP_PATTERNS: readonly RegExp[] = [
+  /^desk_(ink_bottle|brush_cup|dip_pen_|envelope_|ruler)/,
+  /^paper_roll_\d+$/,
+  /^ink_jar(_cap)?$/,
+  /^water_jar_for_brushes/,
+  /^drafting_pencil$/,
+  /^newspaper_\d+$/,
+  /^tea_cup_tea$/,
+  /^bath_(soap_dish|soap_bar|tumbler|toothbrush|amber_|green_|comb|razor|spare_soap|tin_powder|tp_roll|scrub_)/,
+];
+
+/**
+ * Builds an open-ended cylindrical or tapered label sleeve with guaranteed:
+ * - Outward-facing normals (verified in Babylon LHS)
+ * - Upright UVs (`v = 0` bottom, `v = 1` top)
+ * - Non-mirrored left-to-right UVs (`u = 0.5` centered on `+Z`, rotating `rotation.y = yaw`
+ *   points the front label along `(sin(yaw), 0, cos(yaw))`).
+ */
+export function createLabelSleeve(
+  name: string,
+  rBottom: number,
+  rTop: number,
+  height: number,
+  segments: number,
+  scene: Scene,
+): Mesh {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  for (let i = 0; i <= segments; i++) {
+    const u = i / segments;
+    const ang = (0.5 - u) * Math.PI * 2;
+    const sx = Math.sin(ang);
+    const cz = Math.cos(ang);
+    positions.push(sx * rBottom, -height / 2, cz * rBottom);
+    uvs.push(u, 0);
+    positions.push(sx * rTop, height / 2, cz * rTop);
+    uvs.push(u, 1);
+  }
+  for (let i = 0; i < segments; i++) {
+    const b0 = i * 2;
+    const t0 = b0 + 1;
+    const b1 = b0 + 2;
+    const t1 = b0 + 3;
+    indices.push(b0, b1, t1, b0, t1, t0);
+  }
+  const normals: number[] = [];
+  VertexData.ComputeNormals(positions, indices, normals);
+  const mesh = new Mesh(name, scene);
+  const vd = new VertexData();
+  vd.positions = positions;
+  vd.normals = normals;
+  vd.uvs = uvs;
+  vd.indices = indices;
+  vd.applyToMesh(mesh);
+  return mesh;
+}
+
+/**
+ * Replaces every simple/unbranded placeholder prop across all 4 rooms of the Episode 1
+ * Phnom Penh studio with detailed multi-part 3D objects carrying real 1990s–2000s Cambodian
+ * and non-Thai regional household branding.
+ */
+export class StudioKhmerProps {
+  readonly root: TransformNode;
+  readonly staticMeshes: Mesh[] = [];
+  readonly replacedCount: number;
+  readonly brands: StudioBrandLibrary;
+
+  private readonly solidMats = new Map<string, PBRMaterial>();
+  private readonly brandMats = new Map<string, PBRMaterial>();
+
+  constructor(
+    private readonly scene: Scene,
+    brands?: StudioBrandLibrary,
+  ) {
+    this.brands = brands ?? new StudioBrandLibrary(scene);
+    this.root = new TransformNode("studio_khmer_props_root", scene);
+    this.replacedCount = this.hideOriginalPlaceholders();
+
+    // Zone 1: Front Studio — Writing Desk & Corner
+    this.buildWritingDeskProps();
+    this.buildWickerBasketPaperRolls();
+
+    // Zone 2: Front Studio — Drafting Table, Newspaper Stack, Tea Table, Lamp Stand
+    this.buildDraftingTableProps();
+    this.buildNewspaperStack();
+    this.buildTeaTableProps();
+    this.buildLampStandProps();
+
+    // Zone 3: Rear Bathroom — Sink Shelf, East Ledge, Toilet Paper, Cistern Rim, Floor
+    this.buildBathSinkShelfProps();
+    this.buildBathEastLedgeProps();
+    this.buildBathToiletRoll();
+    this.buildBathCisternAndFloorProps();
+
+    // Zone 4: Hall / Kitchen & Back Bedroom
+    this.buildHallAndKitchenProps();
+    this.buildBedroomWashstandProps();
+  }
+
+  private hideOriginalPlaceholders(): number {
+    let hidden = 0;
+    for (const mesh of this.scene.meshes) {
+      if (REPLACED_PROP_PATTERNS.some((re) => re.test(mesh.name))) {
+        mesh.isVisible = false;
+        mesh.setEnabled(false);
+        hidden++;
+      }
+    }
+    return hidden;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Material helpers (cached so mergeStaticMeshes batches parts cleanly)
+  // ---------------------------------------------------------------------------
+
+  private solid(
+    key: string,
+    hex: string,
+    roughness: number,
+    metallic = 0,
+    clearCoat = 0,
+    alpha = 1,
+  ): PBRMaterial {
+    const existing = this.solidMats.get(key);
+    if (existing) return existing;
+    const mat = new PBRMaterial(`M_khprop_${key}`, this.scene);
+    mat.albedoColor = Color3.FromHexString(hex).toLinearSpace();
+    mat.roughness = roughness;
+    mat.metallic = metallic;
+    mat.enableSpecularAntiAliasing = true;
+    mat.maxSimultaneousLights = 8;
+    if (clearCoat > 0) {
+      mat.clearCoat.isEnabled = true;
+      mat.clearCoat.intensity = clearCoat;
+      mat.clearCoat.roughness = Math.max(0.06, roughness * 0.65);
+    }
+    if (alpha < 1) {
+      mat.alpha = alpha;
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      mat.needDepthPrePass = true;
+    }
+    this.solidMats.set(key, mat);
+    return mat;
+  }
+
+  private brandMat(
+    id: StudioBrandId,
+    opts: { roughness?: number; metallic?: number; clearCoat?: number } = {},
+  ): PBRMaterial {
+    const r = opts.roughness ?? 0.64;
+    const m = opts.metallic ?? 0;
+    const cc = opts.clearCoat ?? 0;
+    const key = `${id}_${r}_${m}_${cc}`;
+    const existing = this.brandMats.get(key);
+    if (existing) return existing;
+    const mat = new PBRMaterial(`M_khbrand_${key}`, this.scene);
+    mat.albedoTexture = this.brands.brand(id);
+    mat.albedoColor = Color3.White();
+    mat.roughness = r;
+    mat.metallic = m;
+    mat.enableSpecularAntiAliasing = true;
+    mat.maxSimultaneousLights = 8;
+    if (cc > 0) {
+      mat.clearCoat.isEnabled = true;
+      mat.clearCoat.intensity = cc;
+      mat.clearCoat.roughness = 0.22;
+    }
+    this.brandMats.set(key, mat);
+    return mat;
+  }
+
+  private texMat(
+    key: string,
+    tex: BaseTexture,
+    roughness = 0.72,
+    metallic = 0,
+    clearCoat = 0,
+  ): PBRMaterial {
+    const existing = this.brandMats.get(key);
+    if (existing) return existing;
+    const mat = new PBRMaterial(`M_khtex_${key}`, this.scene);
+    mat.albedoTexture = tex;
+    mat.albedoColor = Color3.White();
+    mat.roughness = roughness;
+    mat.metallic = metallic;
+    mat.enableSpecularAntiAliasing = true;
+    mat.maxSimultaneousLights = 8;
+    if (clearCoat > 0) {
+      mat.clearCoat.isEnabled = true;
+      mat.clearCoat.intensity = clearCoat;
+      mat.clearCoat.roughness = 0.24;
+    }
+    this.brandMats.set(key, mat);
+    return mat;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Geometry helpers
+  // ---------------------------------------------------------------------------
+
+  private group(name: string, pos: [number, number, number], yaw = 0): TransformNode {
+    const node = new TransformNode(name, this.scene);
+    node.parent = this.root;
+    node.position.set(pos[0], pos[1], pos[2]);
+    node.rotation.y = yaw;
+    return node;
+  }
+
+  private add(
+    mesh: Mesh,
+    parent: TransformNode,
+    pos: [number, number, number],
+    mat: PBRMaterial,
+    rot?: [number, number, number],
+    scale?: [number, number, number],
+  ): Mesh {
+    mesh.parent = parent;
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
+    if (scale) mesh.scaling.set(scale[0], scale[1], scale[2]);
+    mesh.material = mat;
+    mesh.isPickable = false;
+    mesh.checkCollisions = false;
+    mesh.receiveShadows = true;
+    this.staticMeshes.push(mesh);
+    return mesh;
+  }
+
+  private lathe(
+    name: string,
+    profile: readonly [number, number][],
+    parent: TransformNode,
+    mat: PBRMaterial,
+    tessellation = 24,
+    pos: [number, number, number] = [0, 0, 0],
+    scale?: [number, number, number],
+  ): Mesh {
+    const shape = profile.map(([r, y]) => new Vector3(r, y, 0));
+    const mesh = CreateLathe(name, { shape, tessellation }, this.scene);
+    return this.add(mesh, parent, pos, mat, undefined, scale);
+  }
+
+  private sleeve(
+    name: string,
+    rBottom: number,
+    rTop: number,
+    height: number,
+    yCenter: number,
+    parent: TransformNode,
+    mat: PBRMaterial,
+    segments = 24,
+    yaw = 0,
+    scale?: [number, number, number],
+  ): Mesh {
+    const mesh = createLabelSleeve(name, rBottom, rTop, height, segments, this.scene);
+    return this.add(mesh, parent, [0, yCenter, 0], mat, [0, yaw, 0], scale);
+  }
+
+  /** Creates a detailed Hero 202 ink bottle (optionally open with cap resting nearby). */
+  private buildHeroInkBottle(
+    prefix: string,
+    pos: [number, number, number],
+    yaw: number,
+    openCap: boolean,
+  ): void {
+    const root = this.group(prefix, pos, yaw);
+    const glass = this.solid("ink_glass", "#12151d", 0.14, 0.05, 0.85);
+    const bakelite = this.solid("ink_cap", "#1c1c1e", 0.34, 0.06, 0.42);
+    const label = this.brandMat("hero_ink_label", { roughness: 0.72 });
+
+    // Faceted wide-shouldered ink bottle profile (base y=0, total h=0.088)
+    this.lathe(
+      `${prefix}_body`,
+      [
+        [0.0, 0.0],
+        [0.023, 0.0],
+        [0.026, 0.005],
+        [0.026, 0.056],
+        [0.023, 0.064],
+        [0.0155, 0.071],
+        [0.0155, 0.084],
+        [0.014, 0.085],
+        [0.013, 0.072],
+        [0.0, 0.072],
+      ],
+      root,
+      glass,
+      20,
+    );
+    this.sleeve(`${prefix}_label`, 0.0264, 0.0264, 0.044, 0.031, root, label, 20);
+
+    // Fluted Bakelite screw cap
+    const capParent = openCap
+      ? this.group(`${prefix}_cap_off`, [pos[0] + 0.054, pos[1], pos[2] - 0.016], yaw + 0.4)
+      : root;
+    const capY = openCap ? 0.018 : 0.084;
+    const capRot: [number, number, number] = openCap ? [Math.PI, 0, 0] : [0, 0, 0];
+    this.add(
+      CreateCylinder(
+        `${prefix}_cap_core`,
+        { diameter: 0.034, height: 0.018, tessellation: 20 },
+        this.scene,
+      ),
+      capParent,
+      [0, openCap ? 0.009 : capY + 0.009, 0],
+      bakelite,
+      capRot,
+    );
+    // Molded grip ribs on cap circumference
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      this.add(
+        CreateBox(
+          `${prefix}_cap_rib_${i}`,
+          { width: 0.0022, height: 0.015, depth: 0.0024 },
+          this.scene,
+        ),
+        capParent,
+        [Math.sin(a) * 0.0172, openCap ? 0.009 : capY + 0.009, Math.cos(a) * 0.0172],
+        bakelite,
+        [0, a, 0],
+      );
+    }
+    if (openCap) {
+      // Glossy wet ink meniscus inside open neck
+      const inkLiquid = this.solid("ink_wet", "#0a0c16", 0.05, 0.04, 0.92);
+      this.add(
+        CreateDisc(`${prefix}_meniscus`, { radius: 0.013, tessellation: 16 }, this.scene),
+        root,
+        [0, 0.073, 0],
+        inkLiquid,
+        [Math.PI / 2, 0, 0],
+      );
+    }
+  }
+
+  /** Creates a detailed hexagonal drawing pencil with cedar cone, graphite tip, ferrule & eraser. */
+  private buildPencil(
+    name: string,
+    parent: TransformNode,
+    pos: [number, number, number],
+    rot: [number, number, number],
+    barrelHex: string,
+    length = 0.165,
+  ): void {
+    const p = new TransformNode(name, this.scene);
+    p.parent = parent;
+    p.position.set(pos[0], pos[1], pos[2]);
+    p.rotation.set(rot[0], rot[1], rot[2]);
+
+    const barrel = this.solid(`pencil_${barrelHex}`, barrelHex, 0.38, 0.05, 0.35);
+    const cedar = this.solid("pencil_cedar", "#b78c5d", 0.82);
+    const lead = this.solid("pencil_graphite", "#222326", 0.34, 0.35);
+    const brass = this.solid("pencil_brass", "#8c723c", 0.34, 0.82);
+    const pink = this.solid("pencil_eraser", "#b46c64", 0.88);
+
+    const shaftLen = length - 0.04;
+    this.add(
+      CreateCylinder(
+        `${name}_shaft`,
+        { diameter: 0.0072, height: shaftLen, tessellation: 6 },
+        this.scene,
+      ),
+      p,
+      [0, 0, 0],
+      barrel,
+    );
+    this.add(
+      CreateCylinder(
+        `${name}_cone`,
+        { diameterBottom: 0.0072, diameterTop: 0.0018, height: 0.018, tessellation: 10 },
+        this.scene,
+      ),
+      p,
+      [0, shaftLen / 2 + 0.009, 0],
+      cedar,
+    );
+    this.add(
+      CreateCylinder(
+        `${name}_lead`,
+        { diameterBottom: 0.0018, diameterTop: 0.0004, height: 0.0055, tessellation: 8 },
+        this.scene,
+      ),
+      p,
+      [0, shaftLen / 2 + 0.0205, 0],
+      lead,
+    );
+    this.add(
+      CreateCylinder(
+        `${name}_ferrule`,
+        { diameter: 0.0076, height: 0.012, tessellation: 12 },
+        this.scene,
+      ),
+      p,
+      [0, -shaftLen / 2 - 0.006, 0],
+      brass,
+    );
+    this.add(
+      CreateCylinder(
+        `${name}_eraser`,
+        { diameter: 0.0068, height: 0.008, tessellation: 12 },
+        this.scene,
+      ),
+      p,
+      [0, -shaftLen / 2 - 0.015, 0],
+      pink,
+    );
+  }
+
+  /** Creates a wooden artist paintbrush with tapered lacquered handle, metal ferrule & sable bristles. */
+  private buildPaintbrush(
+    name: string,
+    parent: TransformNode,
+    pos: [number, number, number],
+    rot: [number, number, number],
+    handleHex: string,
+    length = 0.185,
+  ): void {
+    const p = new TransformNode(name, this.scene);
+    p.parent = parent;
+    p.position.set(pos[0], pos[1], pos[2]);
+    p.rotation.set(rot[0], rot[1], rot[2]);
+
+    const handle = this.solid(`brush_${handleHex}`, handleHex, 0.36, 0.04, 0.42);
+    const ferrule = this.solid("brush_ferrule", "#a8aaac", 0.26, 0.88);
+    const bristle = this.solid("brush_bristle", "#251c16", 0.78);
+    const inkTip = this.solid("brush_ink_tip", "#14141c", 0.44);
+
+    const hLen = length - 0.044;
+    this.add(
+      CreateCylinder(
+        `${name}_handle`,
+        { diameterBottom: 0.0038, diameterTop: 0.0074, height: hLen, tessellation: 10 },
+        this.scene,
+      ),
+      p,
+      [0, -0.012, 0],
+      handle,
+    );
+    this.add(
+      CreateCylinder(
+        `${name}_ferrule`,
+        { diameterBottom: 0.0076, diameterTop: 0.0068, height: 0.022, tessellation: 12 },
+        this.scene,
+      ),
+      p,
+      [0, hLen / 2 - 0.002, 0],
+      ferrule,
+    );
+    this.add(
+      CreateCylinder(
+        `${name}_bristle_base`,
+        { diameterBottom: 0.0064, diameterTop: 0.004, height: 0.012, tessellation: 10 },
+        this.scene,
+      ),
+      p,
+      [0, hLen / 2 + 0.015, 0],
+      bristle,
+    );
+    this.add(
+      CreateCylinder(
+        `${name}_bristle_tip`,
+        { diameterBottom: 0.004, diameterTop: 0.0005, height: 0.012, tessellation: 10 },
+        this.scene,
+      ),
+      p,
+      [0, hLen / 2 + 0.027, 0],
+      inkTip,
+    );
+  }
+
+  /** Creates a Pelikan BR 40 classic red/blue rubber eraser. */
+  private buildPelikanEraser(name: string, pos: [number, number, number], yaw: number): void {
+    const root = this.group(name, pos, yaw);
+    const mat = this.brandMat("pelikan_eraser", { roughness: 0.88 });
+    this.add(
+      CreateBox(
+        `${name}_body`,
+        { width: 0.052, height: 0.011, depth: 0.021, wrap: true },
+        this.scene,
+      ),
+      root,
+      [0, 0.0055, 0],
+      mat,
+    );
+  }
+
+  /** Creates an iconic miniature hexagonal Tiger Balm Red Ointment glass jar with gold lid. */
+  private buildTigerBalmJar(name: string, pos: [number, number, number], yaw: number): void {
+    const root = this.group(name, pos, yaw);
+    const glass = this.solid("tiger_glass", "#52321b", 0.14, 0.05, 0.8);
+    const goldLid = this.solid("tiger_gold_lid", "#b98e35", 0.28, 0.84, 0.35);
+    const label = this.brandMat("tiger_balm_label", { roughness: 0.56 });
+
+    this.add(
+      CreateCylinder(
+        `${name}_glass`,
+        { diameter: 0.028, height: 0.023, tessellation: 6 },
+        this.scene,
+      ),
+      root,
+      [0, 0.0115, 0],
+      glass,
+    );
+    this.sleeve(`${name}_label`, 0.0144, 0.0144, 0.0155, 0.0115, root, label, 18);
+    this.add(
+      CreateCylinder(
+        `${name}_lid`,
+        { diameter: 0.0285, height: 0.0075, tessellation: 20 },
+        this.scene,
+      ),
+      root,
+      [0, 0.0265, 0],
+      goldLid,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Zone 1: Front Studio — Writing Desk & Corner (Screenshot 1)
+  // ---------------------------------------------------------------------------
+
+  private buildWritingDeskProps(): void {
+    // 1. Hero 202 ink bottle (replaces desk_ink_bottle at (-0.550, 0.780, -1.950))
+    this.buildHeroInkBottle("khprop_desk_hero_ink", [-0.55, 0.78, -1.95], -Math.PI * 0.34, false);
+
+    // Pelikan BR 40 eraser & brass sharpener tucked beside the ink bottle
+    this.buildPelikanEraser("khprop_desk_eraser", [-0.47, 0.78, -2.01], 0.42);
+    const sharpRoot = this.group("khprop_desk_sharpener", [-0.42, 0.78, -1.94], -0.35);
+    const sharpBrass = this.solid("sharpener_brass", "#9e8544", 0.32, 0.84);
+    const sharpBlade = this.solid("sharpener_blade", "#b8bcc0", 0.22, 0.9);
+    this.add(
+      CreateBox("sharpener_body", { width: 0.024, height: 0.011, depth: 0.016 }, this.scene),
+      sharpRoot,
+      [0, 0.0055, 0],
+      sharpBrass,
+    );
+    this.add(
+      CreateBox("sharpener_blade", { width: 0.018, height: 0.0014, depth: 0.008 }, this.scene),
+      sharpRoot,
+      [0, 0.0114, 0.002],
+      sharpBlade,
+      [0, 0.14, 0],
+    );
+
+    // 2. Ceramic Rooster Mug (replaces desk_brush_cup & desk_dip_pen_0..3 at (-0.220, 0.780, -1.920))
+    const cupRoot = this.group("khprop_desk_rooster_cup", [-0.22, 0.78, -1.92], -Math.PI * 0.42);
+    const creamCeramic = this.solid("rooster_ceramic", "#cbc0a8", 0.26, 0.02, 0.52);
+    const darkInterior = this.solid("rooster_interior", "#5c5345", 0.48);
+    const roosterWrap = this.brandMat("rooster_mug", { roughness: 0.28, clearCoat: 0.54 });
+
+    // Turned stoneware mug with recessed foot ring and thick glazed lip (prevents harsh white glow)
+    this.lathe(
+      "desk_rooster_cup_body",
+      [
+        [0.0, 0.002],
+        [0.025, 0.0],
+        [0.029, 0.007],
+        [0.0345, 0.082],
+        [0.0365, 0.088],
+        [0.0345, 0.091],
+        [0.031, 0.088],
+        [0.028, 0.015],
+        [0.0, 0.014],
+      ],
+      cupRoot,
+      creamCeramic,
+      28,
+    );
+    this.sleeve("desk_rooster_cup_art", 0.0308, 0.0349, 0.068, 0.045, cupRoot, roosterWrap, 28);
+    // Shaded recessed bottom inside cup so rim looks convincingly hollow
+    this.add(
+      CreateDisc("desk_rooster_cup_inner", { radius: 0.0285, tessellation: 20 }, this.scene),
+      cupRoot,
+      [0, 0.024, 0],
+      darkInterior,
+      [Math.PI / 2, 0, 0],
+    );
+
+    // 6 detailed artist tools leaning organically inside the mug
+    this.buildPaintbrush(
+      "desk_brush_0",
+      cupRoot,
+      [-0.012, 0.102, 0.008],
+      [0.16, 0.3, 0.14],
+      "#5c2418",
+      0.19,
+    );
+    this.buildPaintbrush(
+      "desk_brush_1",
+      cupRoot,
+      [0.013, 0.098, -0.009],
+      [-0.14, 1.1, -0.15],
+      "#233c2e",
+      0.175,
+    );
+    this.buildPencil(
+      "desk_pencil_staedtler",
+      cupRoot,
+      [-0.004, 0.096, -0.011],
+      [-0.17, 0.4, 0.08],
+      "#214b82",
+      0.17,
+    );
+    this.buildPencil(
+      "desk_pencil_yellow",
+      cupRoot,
+      [0.011, 0.094, 0.011],
+      [0.15, -0.5, -0.12],
+      "#c79a26",
+      0.165,
+    );
+
+    // Dip pen with split steel calligraphy nib
+    const dipRoot = new TransformNode("desk_calligraphy_pen", this.scene);
+    dipRoot.parent = cupRoot;
+    dipRoot.position.set(0.002, 0.104, 0.0);
+    dipRoot.rotation.set(0.08, 0.8, -0.14);
+    const rosewood = this.solid("dip_rosewood", "#472017", 0.34, 0.04, 0.45);
+    const steelNib = this.solid("dip_steel", "#b6bac0", 0.24, 0.9);
+    this.add(
+      CreateCylinder(
+        "dip_pen_handle",
+        { diameterBottom: 0.004, diameterTop: 0.0084, height: 0.145, tessellation: 12 },
+        this.scene,
+      ),
+      dipRoot,
+      [0, -0.012, 0],
+      rosewood,
+    );
+    this.add(
+      CreateCylinder(
+        "dip_pen_nib",
+        { diameterBottom: 0.0055, diameterTop: 0.0005, height: 0.028, tessellation: 10 },
+        this.scene,
+      ),
+      dipRoot,
+      [0, 0.072, 0],
+      steelNib,
+      undefined,
+      [1.0, 1.0, 0.38],
+    );
+
+    // Vintage blue ballpoint pen with pocket clip
+    const ballRoot = new TransformNode("desk_ballpoint_pen", this.scene);
+    ballRoot.parent = cupRoot;
+    ballRoot.position.set(-0.013, 0.088, -0.006);
+    ballRoot.rotation.set(-0.12, -0.4, 0.18);
+    const penBlue = this.solid("ballpoint_blue", "#25467c", 0.28, 0.05, 0.48);
+    const penCream = this.solid("ballpoint_cream", "#d5ccb6", 0.34, 0.02, 0.32);
+    this.add(
+      CreateCylinder(
+        "ballpoint_barrel",
+        { diameter: 0.0076, height: 0.128, tessellation: 6 },
+        this.scene,
+      ),
+      ballRoot,
+      [0, 0, 0],
+      penCream,
+    );
+    this.add(
+      CreateCylinder(
+        "ballpoint_cap",
+        { diameter: 0.0086, height: 0.036, tessellation: 10 },
+        this.scene,
+      ),
+      ballRoot,
+      [0, 0.052, 0],
+      penBlue,
+    );
+    this.add(
+      CreateBox("ballpoint_clip", { width: 0.0018, height: 0.028, depth: 0.0032 }, this.scene),
+      ballRoot,
+      [0.005, 0.044, 0],
+      penBlue,
+    );
+
+    // 3. Beveled 30cm Wooden Metric Ruler (replaces desk_ruler at (-0.405, 0.786, -3.093))
+    const rulerRoot = this.group("khprop_desk_ruler", [-0.405, 0.786, -3.093], 0.14);
+    const rulerWood = this.solid("ruler_wood_side", "#8b6334", 0.62);
+    const rulerTopMat = this.texMat(
+      "ruler_metric_top",
+      this.brands.rulerMetric(),
+      0.54,
+      0.02,
+      0.18,
+    );
+    const brassEdge = this.solid("ruler_brass_inlay", "#a58842", 0.3, 0.86);
+    this.add(
+      CreateBox("desk_ruler_base", { width: 0.312, height: 0.0044, depth: 0.029 }, this.scene),
+      rulerRoot,
+      [0, 0.0022, 0],
+      rulerWood,
+    );
+    this.add(
+      CreatePlane("desk_ruler_scale", { width: 0.308, height: 0.027 }, this.scene),
+      rulerRoot,
+      [0, 0.0046, 0],
+      rulerTopMat,
+      [Math.PI / 2, 0, 0],
+    );
+    this.add(
+      CreateBox(
+        "desk_ruler_brass_edge",
+        { width: 0.312, height: 0.0022, depth: 0.0026 },
+        this.scene,
+      ),
+      rulerRoot,
+      [0, 0.0034, 0.0145],
+      brassEdge,
+    );
+
+    // 4. Aged Cambodia Post Airmail Envelopes (replaces desk_envelope_0..3 at (-0.240, 0.786, -2.826))
+    const envBase = this.group("khprop_desk_envelopes", [-0.24, 0.786, -2.826], -0.08);
+    const envPaper = this.solid("env_paper_edge", "#c4b491", 0.92);
+    const stampMat = this.brandMat("cambodia_stamp", { roughness: 0.78 });
+    for (let k = 0; k < 4; k++) {
+      const eNode = new TransformNode(`desk_env_${k}`, this.scene);
+      eNode.parent = envBase;
+      eNode.position.set((k - 1.5) * 0.004, 0.001 + k * 0.0024, (k - 1.5) * 0.005);
+      eNode.rotation.y = (k - 1.5) * 0.055;
+      this.add(
+        CreateBox(`desk_env_body_${k}`, { width: 0.128, height: 0.0019, depth: 0.086 }, this.scene),
+        eNode,
+        [0, 0, 0],
+        envPaper,
+      );
+      if (k === 3) {
+        const frontMat = this.texMat(`airmail_env_${k}`, this.brands.airmailEnvelope(0), 0.88);
+        this.add(
+          CreatePlane("desk_env_top_front", { width: 0.126, height: 0.084 }, this.scene),
+          eNode,
+          [0, 0.00115, 0],
+          frontMat,
+          [Math.PI / 2, Math.PI / 2, 0],
+        );
+        // Real weathered Cambodia Post stamp mesh on top-right corner
+        this.add(
+          CreatePlane("desk_env_cambodia_stamp", { width: 0.024, height: 0.018 }, this.scene),
+          eNode,
+          [0.026, 0.0014, -0.044],
+          stampMat,
+          [Math.PI / 2, Math.PI / 2, 0],
+        );
+      }
+    }
+  }
+
+  /** Replaces 6 low-poly solid paper cylinders in wicker_basket_01 with smooth spiral-ended drawing rolls. */
+  private buildWickerBasketPaperRolls(): void {
+    const basketRoot = this.group("khprop_paper_rolls", [-0.35, 0.04, -1.45], 0);
+    const spiralMat = this.texMat("paper_spiral_end", this.brands.paperSpiralEnd(), 0.9);
+    const twineMat = this.solid("roll_twine", "#8b6642", 0.94);
+    const tones = ["#cbc1aa", "#bfb297", "#d3c9b2", "#c3b79d", "#ccc0a6", "#b9ad92"];
+
+    const configs: readonly {
+      dx: number;
+      dz: number;
+      h: number;
+      r: number;
+      rx: number;
+      rz: number;
+      tied: boolean;
+    }[] = [
+      { dx: -0.052, dz: -0.028, h: 0.78, r: 0.023, rx: 0.08, rz: -0.09, tied: true },
+      { dx: 0.048, dz: -0.036, h: 0.83, r: 0.025, rx: 0.11, rz: 0.08, tied: false },
+      { dx: -0.028, dz: 0.046, h: 0.67, r: 0.021, rx: -0.1, rz: -0.07, tied: false },
+      { dx: 0.056, dz: 0.034, h: 0.74, r: 0.022, rx: -0.08, rz: 0.11, tied: true },
+      { dx: -0.006, dz: -0.004, h: 0.86, r: 0.026, rx: 0.04, rz: -0.03, tied: false },
+      { dx: 0.018, dz: 0.052, h: 0.63, r: 0.019, rx: -0.12, rz: 0.04, tied: false },
+    ];
+
+    configs.forEach((cfg, i) => {
+      const rNode = new TransformNode(`khprop_roll_${i}`, this.scene);
+      rNode.parent = basketRoot;
+      rNode.position.set(cfg.dx, 0, cfg.dz);
+      rNode.rotation.set(cfg.rx, i * 0.9, cfg.rz);
+
+      const paperMat = this.solid(`roll_paper_${i}`, tones[i], 0.92);
+      // Smooth 24-sided outer cylinder
+      this.add(
+        CreateCylinder(
+          `khprop_roll_tube_${i}`,
+          { diameter: cfg.r * 2, height: cfg.h, tessellation: 24, hasRings: false },
+          this.scene,
+        ),
+        rNode,
+        [0, cfg.h / 2, 0],
+        paperMat,
+      );
+      // Subtle overlapping outer sheet seam ridge running down the roll
+      this.add(
+        CreateBox(
+          `khprop_roll_seam_${i}`,
+          { width: 0.0014, height: cfg.h - 0.006, depth: 0.0024 },
+          this.scene,
+        ),
+        rNode,
+        [cfg.r, cfg.h / 2, 0],
+        this.solid(`roll_seam_${i}`, "#9d9179", 0.94),
+      );
+      // Concentric spiral coiled-paper top end cap
+      this.add(
+        CreateDisc(
+          `khprop_roll_spiral_${i}`,
+          { radius: cfg.r * 0.98, tessellation: 24 },
+          this.scene,
+        ),
+        rNode,
+        [0, cfg.h + 0.0006, 0],
+        spiralMat,
+        [Math.PI / 2, 0, 0],
+      );
+      // Cotton twine tie band around selected rolls
+      if (cfg.tied) {
+        this.add(
+          CreateCylinder(
+            `khprop_roll_tie_${i}`,
+            { diameter: cfg.r * 2 + 0.0022, height: 0.007, tessellation: 24 },
+            this.scene,
+          ),
+          rNode,
+          [0, cfg.h * 0.56, 0],
+          twineMat,
+        );
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Zone 2: Drafting Table, Floor Newspapers, Tea Table, Lamp Stand
+  // ---------------------------------------------------------------------------
+
+  private buildDraftingTableProps(): void {
+    // 1. Open Hero 202 ink bottle on drafting ledge (replaces ink_jar at (-3.450, 0.858, -1.130))
+    this.buildHeroInkBottle("khprop_draft_hero_ink", [-3.45, 0.858, -1.13], Math.PI * 0.95, true);
+
+    // 2. Reused Nescafé Classic glass rinse jar with murky inky water & brush (replaces water_jar_for_brushes)
+    const jarRoot = this.group("khprop_draft_nescafe_jar", [-2.58, 0.858, -1.13], Math.PI * 0.94);
+    const clearGlass = this.solid("nescafe_glass", "#cfd6d1", 0.08, 0.04, 0.92, 0.44);
+    const murkyWater = this.solid("nescafe_rinse_water", "#24303a", 0.12, 0.03, 0.88, 0.82);
+    const nescafeLabel = this.brandMat("nescafe_label", { roughness: 0.68 });
+
+    // Sculpted Nescafé glass coffee jar silhouette
+    this.lathe(
+      "draft_nescafe_glass",
+      [
+        [0.0, 0.0],
+        [0.034, 0.0],
+        [0.038, 0.008],
+        [0.039, 0.078],
+        [0.035, 0.09],
+        [0.032, 0.098],
+        [0.034, 0.102],
+        [0.0305, 0.103],
+        [0.0305, 0.008],
+        [0.0, 0.008],
+      ],
+      jarRoot,
+      clearGlass,
+      24,
+    );
+    // Murky blue-black rinse water filling ~65% of the jar
+    this.add(
+      CreateCylinder(
+        "draft_nescafe_water",
+        { diameter: 0.071, height: 0.062, tessellation: 20 },
+        this.scene,
+      ),
+      jarRoot,
+      [0, 0.039, 0],
+      murkyWater,
+    );
+    // Weathered Nescafé Classic label sleeve wrapped around the outside
+    this.sleeve("draft_nescafe_label", 0.0395, 0.0395, 0.056, 0.046, jarRoot, nescafeLabel, 24);
+    // Resting wash brush soaking inside the rinse jar
+    this.buildPaintbrush(
+      "draft_rinse_brush",
+      jarRoot,
+      [0.008, 0.095, 0.004],
+      [0.14, 0.2, -0.22],
+      "#634124",
+      0.18,
+    );
+
+    // 3. Detailed drafting pencil & Pelikan BR 40 eraser (replaces drafting_pencil)
+    const pencilRoot = this.group("khprop_draft_pencil", [-3.165, 0.8618, -1.132], 0.12);
+    this.buildPencil(
+      "draft_hex_pencil",
+      pencilRoot,
+      [0, 0, 0],
+      [0, 0, Math.PI / 2],
+      "#1f5a3f",
+      0.17,
+    );
+    this.buildPelikanEraser("khprop_draft_eraser", [-2.97, 0.858, -1.132], -0.22);
+  }
+
+  /** Replaces plain newspaper_0..6 stack with real Rasmei Kampuchea & Koh Santepheap Cambodian papers. */
+  private buildNewspaperStack(): void {
+    const stackRoot = this.group("khprop_newspapers", [-4.175, 0.0, -1.325], -Math.PI * 0.36);
+    const pageEdge = this.solid("newsprint_edge", "#b5a687", 0.95);
+    const rasmeiMat = this.brandMat("rasmei_newspaper", { roughness: 0.92 });
+    const kohMat = this.brandMat("koh_newspaper", { roughness: 0.92 });
+
+    const offsets: readonly [number, number, number][] = [
+      [-0.006, 0.005, -0.09],
+      [0.004, -0.008, 0.06],
+      [-0.002, 0.004, -0.04],
+      [0.008, -0.002, 0.11],
+      [-0.005, 0.006, -0.07],
+      [0.012, 0.009, 0.14],
+      [0.0, 0.0, -0.03],
+    ];
+    offsets.forEach(([dx, dz, rotY], k) => {
+      const y = 0.002 + k * 0.0042;
+      const nNode = new TransformNode(`khprop_news_${k}`, this.scene);
+      nNode.parent = stackRoot;
+      nNode.position.set(dx, y, dz);
+      nNode.rotation.y = rotY;
+      this.add(
+        CreateBox(
+          `khprop_news_body_${k}`,
+          { width: 0.265, height: 0.0036, depth: 0.355 },
+          this.scene,
+        ),
+        nNode,
+        [0, 0, 0],
+        pageEdge,
+      );
+      if (k === 5 || k === 6) {
+        this.add(
+          CreatePlane(`khprop_news_front_${k}`, { width: 0.261, height: 0.351 }, this.scene),
+          nNode,
+          [0, 0.002, 0],
+          k === 6 ? rasmeiMat : kohMat,
+          [Math.PI / 2, Math.PI, 0],
+        );
+      }
+    });
+  }
+
+  /** Fixes the square tea liquid box in tea_cup_0 and adds a Sunflower Brand Jasmine Tea tin on the tea table. */
+  private buildTeaTableProps(): void {
+    // Circular amber tea liquid meniscus inside round tea_cup_0 at (-3.580, 0.512, -2.720)
+    const teaLiquid = this.solid("tea_meniscus", "#4a2409", 0.06, 0.02, 0.92);
+    const cupRoot = this.group("khprop_tea_meniscus", [-3.58, 0.536, -2.72], 0);
+    this.add(
+      CreateDisc("khprop_tea_disc", { radius: 0.0235, tessellation: 24 }, this.scene),
+      cupRoot,
+      [0, 0, 0],
+      teaLiquid,
+      [Math.PI / 2, 0, 0],
+    );
+
+    // Sunflower Brand Jasmine Tea yellow metal caddy on free spot of Chinese tea table (-3.98, 0.500, -2.74)
+    const tinRoot = this.group("khprop_jasmine_tea_tin", [-3.98, 0.5, -2.74], Math.PI * 0.42);
+    const goldTin = this.solid("jasmine_gold_tin", "#c28c1e", 0.32, 0.68, 0.35);
+    const rawRim = this.solid("jasmine_rim", "#a89d84", 0.3, 0.82);
+    const teaWrap = this.brandMat("jasmine_tea_tin", {
+      roughness: 0.38,
+      metallic: 0.36,
+      clearCoat: 0.3,
+    });
+
+    this.add(
+      CreateCylinder(
+        "jasmine_body",
+        { diameter: 0.078, height: 0.112, tessellation: 28 },
+        this.scene,
+      ),
+      tinRoot,
+      [0, 0.056, 0],
+      goldTin,
+    );
+    this.sleeve("jasmine_label", 0.0394, 0.0394, 0.104, 0.056, tinRoot, teaWrap, 28);
+    // Rolled bottom & top tin rims + stepped friction-fit lid
+    this.add(
+      CreateCylinder(
+        "jasmine_rim_bot",
+        { diameter: 0.081, height: 0.004, tessellation: 28 },
+        this.scene,
+      ),
+      tinRoot,
+      [0, 0.002, 0],
+      rawRim,
+    );
+    this.add(
+      CreateCylinder(
+        "jasmine_lid",
+        { diameter: 0.082, height: 0.015, tessellation: 28 },
+        this.scene,
+      ),
+      tinRoot,
+      [0, 0.114, 0],
+      goldTin,
+    );
+    this.add(
+      CreateCylinder(
+        "jasmine_lid_knob",
+        { diameter: 0.052, height: 0.004, tessellation: 24 },
+        this.scene,
+      ),
+      tinRoot,
+      [0, 0.123, 0],
+      goldTin,
+    );
+  }
+
+  /** Adds a Baygon mosquito coil box + green spiral coil on metal stand to the empty lamp stand lower shelf. */
+  private buildLampStandProps(): void {
+    const shelfRoot = this.group("khprop_mosquito_coil_set", [-2.05, 0.27, -0.77], Math.PI * 0.92);
+    const coilBoxMat = this.brandMat("mosquito_coil_box", { roughness: 0.62 });
+    const coilSide = this.solid("coil_box_side", "#185994", 0.66);
+
+    // Baygon mosquito coil cardboard box (0.126 x 0.044 x 0.126)
+    this.add(
+      CreateBox("mosquito_coil_body", { width: 0.126, height: 0.042, depth: 0.126 }, this.scene),
+      shelfRoot,
+      [-0.04, 0.021, 0],
+      coilSide,
+    );
+    this.add(
+      CreatePlane("mosquito_coil_top", { width: 0.124, height: 0.124 }, this.scene),
+      shelfRoot,
+      [-0.04, 0.0425, 0],
+      coilBoxMat,
+      [Math.PI / 2, 0, 0],
+    );
+
+    // Green spiral mosquito coil resting on stamped tin holder beside the box
+    const spiralRoot = new TransformNode("mosquito_spiral_holder", this.scene);
+    spiralRoot.parent = shelfRoot;
+    spiralRoot.position.set(0.085, 0, 0.02);
+    const tinHolder = this.solid("coil_tin_holder", "#8d9092", 0.34, 0.82);
+    const coilGreen = this.solid("coil_green_paste", "#284b2a", 0.94);
+    const ashTip = this.solid("coil_ash_tip", "#a8a298", 0.98);
+    this.add(
+      CreateCylinder(
+        "coil_saucer",
+        { diameter: 0.095, height: 0.004, tessellation: 24 },
+        this.scene,
+      ),
+      spiralRoot,
+      [0, 0.002, 0],
+      tinHolder,
+    );
+    this.add(
+      CreateCylinder("coil_pin", { diameter: 0.004, height: 0.02, tessellation: 8 }, this.scene),
+      spiralRoot,
+      [0, 0.011, 0],
+      tinHolder,
+    );
+    const path: Vector3[] = [];
+    const turns = 3.2;
+    const steps = 64;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const a = t * turns * Math.PI * 2;
+      const r = 0.006 + t * 0.038;
+      path.push(new Vector3(Math.cos(a) * r, 0.021, Math.sin(a) * r));
+    }
+    this.add(
+      CreateTube("mosquito_spiral_tube", { path, radius: 0.0024, tessellation: 6 }, this.scene),
+      spiralRoot,
+      [0, 0, 0],
+      coilGreen,
+    );
+    const tip = path[path.length - 1];
+    this.add(
+      CreateSphere("mosquito_coil_ash", { diameter: 0.0055, segments: 6 }, this.scene),
+      spiralRoot,
+      [tip.x, tip.y, tip.z],
+      ashTip,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Zone 3: Rear Bathroom (Screenshots 2 & 3)
+  // ---------------------------------------------------------------------------
+
+  private buildBathSinkShelfProps(): void {
+    // 1. Ridged porcelain draining soap dish + contoured LUX soap bar at (-1.540, 1.068, -16.675)
+    const soapRoot = this.group("khprop_bath_soap_set", [-1.54, 1.068, -16.675], 0);
+    const porcelain = this.solid("bath_porcelain_dish", "#c9c5b8", 0.18, 0.02, 0.64);
+    const soapBase = this.solid("lux_soap_body", "#d5cdb9", 0.52, 0.0, 0.14);
+    const luxTop = this.brandMat("lux_soap", { roughness: 0.48, clearCoat: 0.14 });
+
+    // Dish base + raised lip walls + 5 draining ribs
+    this.add(
+      CreateBox("bath_dish_floor", { width: 0.118, height: 0.006, depth: 0.078 }, this.scene),
+      soapRoot,
+      [0, 0.003, 0],
+      porcelain,
+    );
+    for (const z of [-0.036, 0.036]) {
+      this.add(
+        CreateBox(
+          `bath_dish_rim_z_${z}`,
+          { width: 0.122, height: 0.011, depth: 0.008 },
+          this.scene,
+        ),
+        soapRoot,
+        [0, 0.0065, z],
+        porcelain,
+      );
+    }
+    for (const x of [-0.057, 0.057]) {
+      this.add(
+        CreateBox(
+          `bath_dish_rim_x_${x}`,
+          { width: 0.008, height: 0.011, depth: 0.078 },
+          this.scene,
+        ),
+        soapRoot,
+        [x, 0.0065, 0],
+        porcelain,
+      );
+    }
+    for (let i = -2; i <= 2; i++) {
+      this.add(
+        CreateBox(`bath_dish_rib_${i}`, { width: 0.004, height: 0.0045, depth: 0.058 }, this.scene),
+        soapRoot,
+        [i * 0.019, 0.0075, 0],
+        porcelain,
+      );
+    }
+    // Contoured rounded LUX soap bar resting on the ribs
+    const barNode = new TransformNode("bath_lux_bar", this.scene);
+    barNode.parent = soapRoot;
+    barNode.position.set(0, 0.021, 0);
+    barNode.rotation.y = 0.08;
+    this.add(
+      CreateSphere(
+        "bath_lux_pillow",
+        { diameterX: 0.088, diameterY: 0.026, diameterZ: 0.054, segments: 18 },
+        this.scene,
+      ),
+      barNode,
+      [0, 0, 0],
+      soapBase,
+    );
+    this.add(
+      CreateDisc("bath_lux_stamp", { radius: 0.034, tessellation: 20 }, this.scene),
+      barNode,
+      [0, 0.0128, 0],
+      luxTop,
+      [Math.PI / 2, 0, 0],
+      [1.15, 0.7, 1],
+    );
+
+    // 2. Vintage enamel tumbler + 2 ergonomic toothbrushes + Colgate red toothpaste tube at (-1.680, 1.068, -16.672)
+    const cupRoot = this.group("khprop_bath_tumbler_set", [-1.68, 1.068, -16.672], 0);
+    const enamel = this.solid("bath_enamel_cream", "#c9c4b4", 0.22, 0.04, 0.62);
+    const enamelRim = this.solid("bath_enamel_navy", "#1e324a", 0.24, 0.05, 0.58);
+    const cupInside = this.solid("bath_cup_shadow", "#59564e", 0.52);
+
+    this.lathe(
+      "bath_enamel_cup",
+      [
+        [0.0, 0.002],
+        [0.024, 0.0],
+        [0.026, 0.007],
+        [0.0325, 0.086],
+        [0.0345, 0.092],
+        [0.032, 0.094],
+        [0.0295, 0.088],
+        [0.024, 0.012],
+        [0.0, 0.012],
+      ],
+      cupRoot,
+      enamel,
+      28,
+    );
+    // Classic navy-blue enamel rim band
+    this.sleeve("bath_cup_navy_rim", 0.0324, 0.0344, 0.009, 0.088, cupRoot, enamelRim, 28);
+    this.add(
+      CreateDisc("bath_cup_inner_base", { radius: 0.025, tessellation: 20 }, this.scene),
+      cupRoot,
+      [0, 0.022, 0],
+      cupInside,
+      [Math.PI / 2, 0, 0],
+    );
+
+    // 2 detailed toothbrushes (crimson & sea-green handles, narrowed necks, multi-row white bristles)
+    this.buildToothbrush(
+      "bath_tb_0",
+      cupRoot,
+      [-0.011, 0.092, -0.005],
+      [0.11, 0.35, 0.16],
+      "#9e2929",
+    );
+    this.buildToothbrush(
+      "bath_tb_1",
+      cupRoot,
+      [0.009, 0.09, -0.008],
+      [0.09, -0.5, -0.13],
+      "#246e66",
+    );
+
+    // Colgate Great Regular Flavor red toothpaste tube standing inside the tumbler facing +Z!
+    const pasteNode = new TransformNode("bath_colgate_tube", this.scene);
+    pasteNode.parent = cupRoot;
+    pasteNode.position.set(0.004, 0.094, 0.008);
+    pasteNode.rotation.set(0.14, 0.06, -0.12);
+    const colgateMat = this.brandMat("colgate_tube", { roughness: 0.36, clearCoat: 0.32 });
+    const whiteCap = this.solid("colgate_white_cap", "#d6d4cc", 0.34, 0.02, 0.35);
+    const redCrimp = this.solid("colgate_red_crimp", "#a81d22", 0.42);
+    const tubeBody = CreateBox(
+      "colgate_tube_body",
+      { width: 0.032, height: 0.096, depth: 0.016, wrap: true },
+      this.scene,
+    );
+    // Rotate UVs 90 deg CW so the red "Colgate" logo sits clearly at the upper visible half of the tube
+    const uvData = tubeBody.getVerticesData("uv");
+    if (uvData) {
+      for (let i = 0; i < uvData.length; i += 2) {
+        const u = uvData[i];
+        const v = uvData[i + 1];
+        uvData[i] = 1 - v;
+        uvData[i + 1] = u;
+      }
+      tubeBody.setVerticesData("uv", uvData);
+    }
+    this.add(tubeBody, pasteNode, [0, 0.006, 0], colgateMat);
+    // Flattened crimped metal/laminate tail at top of inverted tube
+    this.add(
+      CreateBox("colgate_tail_crimp", { width: 0.036, height: 0.01, depth: 0.0035 }, this.scene),
+      pasteNode,
+      [0, 0.058, 0],
+      redCrimp,
+    );
+    // White threaded shoulder & screw cap at bottom (inside cup)
+    this.add(
+      CreateCylinder(
+        "colgate_shoulder",
+        { diameterBottom: 0.013, diameterTop: 0.022, height: 0.01, tessellation: 14 },
+        this.scene,
+      ),
+      pasteNode,
+      [0, -0.046, 0],
+      whiteCap,
+    );
+    this.add(
+      CreateCylinder(
+        "colgate_cap",
+        { diameter: 0.013, height: 0.013, tessellation: 14 },
+        this.scene,
+      ),
+      pasteNode,
+      [0, -0.056, 0],
+      whiteCap,
+    );
+
+    // 3. 22-tooth curved dressing comb replacing flat black bath_comb at (-1.762, 1.068, -16.648)
+    const combRoot = this.group("khprop_bath_comb", [-1.762, 1.068, -16.648], 0.18);
+    const combMat = this.solid("bath_comb_ebonite", "#261b15", 0.28, 0.05, 0.45);
+    this.add(
+      CreateBox("comb_spine", { width: 0.118, height: 0.0042, depth: 0.0085 }, this.scene),
+      combRoot,
+      [0, 0.0021, -0.012],
+      combMat,
+    );
+    // 12 fine teeth on left half + 8 coarse teeth on right half
+    for (let i = 0; i < 12; i++) {
+      this.add(
+        CreateBox(`comb_fine_${i}`, { width: 0.0018, height: 0.0028, depth: 0.022 }, this.scene),
+        combRoot,
+        [-0.053 + i * 0.0046, 0.0014, 0.003],
+        combMat,
+      );
+    }
+    for (let i = 0; i < 8; i++) {
+      this.add(
+        CreateBox(`comb_coarse_${i}`, { width: 0.0026, height: 0.003, depth: 0.022 }, this.scene),
+        combRoot,
+        [0.006 + i * 0.0072, 0.0015, 0.003],
+        combMat,
+      );
+    }
+
+    // Miniature Tiger Balm Red Ointment hexagonal jar tucked cleanly behind comb at (-1.758, 1.068, -16.698)
+    this.buildTigerBalmJar("khprop_bath_tiger_balm", [-1.758, 1.068, -16.698], 0.12);
+
+    // 4. Sculpted Dettol Antiseptic Liquid amber bottle replacing bath_amber_bottle at (-1.820, 1.068, -16.675)
+    const dettolRoot = this.group("khprop_bath_dettol", [-1.82, 1.068, -16.675], 0.08);
+    const amberGlass = this.solid("dettol_amber_glass", "#6e330b", 0.12, 0.04, 0.88);
+    const dettolCap = this.solid("dettol_cap", "#d4d2c8", 0.34, 0.02, 0.35);
+    const dettolLabel = this.brandMat("dettol_label", { roughness: 0.44, clearCoat: 0.22 });
+
+    this.lathe(
+      "bath_dettol_body",
+      [
+        [0.0, 0.0],
+        [0.02, 0.0],
+        [0.024, 0.008],
+        [0.024, 0.086],
+        [0.021, 0.102],
+        [0.011, 0.114],
+        [0.011, 0.124],
+        [0.0, 0.124],
+      ],
+      dettolRoot,
+      amberGlass,
+      24,
+      [0, 0, 0],
+      [1.06, 1.0, 0.82],
+    );
+    this.sleeve(
+      "bath_dettol_label",
+      0.0244,
+      0.0244,
+      0.068,
+      0.048,
+      dettolRoot,
+      dettolLabel,
+      24,
+      0,
+      [1.06, 1.0, 0.82],
+    );
+    this.add(
+      CreateCylinder(
+        "bath_dettol_cap",
+        { diameter: 0.024, height: 0.02, tessellation: 20 },
+        this.scene,
+      ),
+      dettolRoot,
+      [0, 0.132, 0],
+      dettolCap,
+    );
+
+    // 5. Sculpted Eagle Brand Medicated Oil emerald bottle replacing bath_green_bottle at (-1.895, 1.068, -16.668)
+    const eagleRoot = this.group("khprop_bath_eagle_oil", [-1.895, 1.068, -16.668], 0.04);
+    const emeraldGlass = this.solid("eagle_emerald_glass", "#125c30", 0.12, 0.04, 0.9);
+    const eagleCap = this.solid("eagle_cap", "#d6d4cc", 0.32, 0.02, 0.36);
+    const eagleLabel = this.brandMat("eagle_oil_label", { roughness: 0.48, clearCoat: 0.2 });
+
+    this.lathe(
+      "bath_eagle_body",
+      [
+        [0.0, 0.0],
+        [0.022, 0.0],
+        [0.025, 0.008],
+        [0.025, 0.072],
+        [0.02, 0.086],
+        [0.0105, 0.095],
+        [0.0105, 0.104],
+        [0.0, 0.104],
+      ],
+      eagleRoot,
+      emeraldGlass,
+      24,
+      [0, 0, 0],
+      [1.08, 1.0, 0.78],
+    );
+    this.sleeve(
+      "bath_eagle_label",
+      0.0254,
+      0.0254,
+      0.056,
+      0.041,
+      eagleRoot,
+      eagleLabel,
+      24,
+      0,
+      [1.08, 1.0, 0.78],
+    );
+    this.add(
+      CreateCylinder(
+        "bath_eagle_cap",
+        { diameter: 0.021, height: 0.017, tessellation: 18 },
+        this.scene,
+      ),
+      eagleRoot,
+      [0, 0.111, 0],
+      eagleCap,
+    );
+
+    // 6. Chrome Double-Edge Safety Razor + Super Gillette Blue Blades tuck box replacing bath_razor
+    const razorRoot = this.group("khprop_bath_razor", [-1.958, 1.068, -16.644], 0.38);
+    const chrome = this.solid("razor_chrome", "#b8bcc0", 0.22, 0.92, 0.35);
+    const knurl = this.solid("razor_knurl", "#8d9298", 0.38, 0.88);
+    const bladeSteel = this.solid("razor_blade", "#cfd4d8", 0.18, 0.94);
+
+    // Handle lying flat on shelf
+    this.add(
+      CreateCylinder(
+        "razor_handle",
+        { diameter: 0.0095, height: 0.078, tessellation: 16 },
+        this.scene,
+      ),
+      razorRoot,
+      [-0.008, 0.006, 0],
+      knurl,
+      [0, 0, Math.PI / 2],
+    );
+    for (const dx of [-0.044, 0.026]) {
+      this.add(
+        CreateCylinder(
+          `razor_ring_${dx}`,
+          { diameter: 0.0112, height: 0.006, tessellation: 16 },
+          this.scene,
+        ),
+        razorRoot,
+        [dx, 0.006, 0],
+        chrome,
+        [0, 0, Math.PI / 2],
+      );
+    }
+    // Curved double-edge razor head + safety comb guard + steel blade edge
+    this.add(
+      CreateBox("razor_head_cap", { width: 0.018, height: 0.007, depth: 0.039 }, this.scene),
+      razorRoot,
+      [0.034, 0.008, 0],
+      chrome,
+    );
+    this.add(
+      CreateBox("razor_blade_peeking", { width: 0.021, height: 0.0012, depth: 0.037 }, this.scene),
+      razorRoot,
+      [0.034, 0.0058, 0],
+      bladeSteel,
+    );
+
+    // Super Gillette Blue Blades tuck box behind the safety razor
+    const gilletteRoot = this.group("khprop_bath_gillette_box", [-1.96, 1.068, -16.695], -0.06);
+    const gilletteMat = this.brandMat("gillette_blades", { roughness: 0.56 });
+    const gilletteEdge = this.solid("gillette_edge", "#275378", 0.62);
+    this.add(
+      CreateBox("gillette_tuck_body", { width: 0.048, height: 0.011, depth: 0.028 }, this.scene),
+      gilletteRoot,
+      [0, 0.0055, 0],
+      gilletteEdge,
+    );
+    this.add(
+      CreatePlane("gillette_tuck_top", { width: 0.046, height: 0.026 }, this.scene),
+      gilletteRoot,
+      [0, 0.0113, 0],
+      gilletteMat,
+      [Math.PI / 2, 0, 0],
+    );
+  }
+
+  /** Builds a sculpted ergonomic toothbrush with narrowed neck and multi-row bristle tufts. */
+  private buildToothbrush(
+    name: string,
+    parent: TransformNode,
+    pos: [number, number, number],
+    rot: [number, number, number],
+    handleHex: string,
+  ): void {
+    const tb = new TransformNode(name, this.scene);
+    tb.parent = parent;
+    tb.position.set(pos[0], pos[1], pos[2]);
+    tb.rotation.set(rot[0], rot[1], rot[2]);
+
+    const plastic = this.solid(`tb_${handleHex}`, handleHex, 0.24, 0.04, 0.52);
+    const bristle = this.solid("tb_bristles", "#d6d2c6", 0.88);
+
+    // Lower grip handle
+    this.add(
+      CreateBox(`${name}_grip`, { width: 0.0095, height: 0.095, depth: 0.0055 }, this.scene),
+      tb,
+      [0, -0.032, 0],
+      plastic,
+    );
+    // Narrowed neck
+    this.add(
+      CreateBox(`${name}_neck`, { width: 0.0055, height: 0.036, depth: 0.0044 }, this.scene),
+      tb,
+      [0, 0.031, 0],
+      plastic,
+    );
+    // Rounded brush head plate
+    this.add(
+      CreateBox(`${name}_head`, { width: 0.0105, height: 0.026, depth: 0.0048 }, this.scene),
+      tb,
+      [0, 0.06, 0],
+      plastic,
+    );
+    // 5 rows × 2 columns of individual bristle tufts
+    for (let row = 0; row < 5; row++) {
+      for (const col of [-0.0024, 0.0024]) {
+        this.add(
+          CreateBox(
+            `${name}_tuft_${row}_${col}`,
+            { width: 0.0032, height: 0.0036, depth: 0.0085 },
+            this.scene,
+          ),
+          tb,
+          [col, 0.05 + row * 0.0048, 0.0062],
+          bristle,
+        );
+      }
+    }
+  }
+
+  /** East bathroom ledge (Screenshot 3): Agnesia Antiseptic Red Powder + Cussons Imperial Leather wrapped soap. */
+  private buildBathEastLedgeProps(): void {
+    // 1. Agnesia Antiseptic Hygiene Care Powder (replaces bath_tin_powder at (-3.270, 0.940, -15.650), faces +X)
+    const powRoot = this.group("khprop_bath_agnesia", [-3.27, 0.94, -15.65], Math.PI * 0.44);
+    const agnesiaRed = this.solid("agnesia_red_body", "#a82124", 0.34, 0.04, 0.36);
+    const sifterCap = this.solid("agnesia_sifter_cap", "#d6d1c6", 0.36, 0.02, 0.32);
+    const agnesiaWrap = this.brandMat("agnesia_powder", { roughness: 0.36, clearCoat: 0.28 });
+
+    this.lathe(
+      "bath_agnesia_body",
+      [
+        [0.0, 0.0],
+        [0.024, 0.0],
+        [0.027, 0.012],
+        [0.028, 0.095],
+        [0.024, 0.112],
+        [0.016, 0.12],
+        [0.0, 0.12],
+      ],
+      powRoot,
+      agnesiaRed,
+      24,
+      [0, 0, 0],
+      [1.08, 1.0, 0.78],
+    );
+    this.sleeve(
+      "bath_agnesia_label",
+      0.0276,
+      0.0282,
+      0.088,
+      0.056,
+      powRoot,
+      agnesiaWrap,
+      24,
+      0,
+      [1.08, 1.0, 0.78],
+    );
+    // Twist sprinkler top cap
+    this.add(
+      CreateCylinder(
+        "bath_agnesia_cap",
+        { diameter: 0.032, height: 0.015, tessellation: 20 },
+        this.scene,
+      ),
+      powRoot,
+      [0, 0.127, 0],
+      sifterCap,
+    );
+
+    // 2. Cussons Imperial Leather wrapped spare soap (replaces bath_spare_soap at (-3.275, 0.940, -15.525), faces +X)
+    const spareRoot = this.group(
+      "khprop_bath_imperial_soap",
+      [-3.275, 0.94, -15.525],
+      Math.PI * 0.5,
+    );
+    const wrapMat = this.brandMat("imperial_leather", { roughness: 0.58, clearCoat: 0.12 });
+    const pleatMat = this.solid("imperial_pleat", "#b83024", 0.64);
+    this.add(
+      CreateBox(
+        "bath_imperial_bar",
+        { width: 0.088, height: 0.029, depth: 0.056, wrap: true },
+        this.scene,
+      ),
+      spareRoot,
+      [0, 0.0145, 0],
+      wrapMat,
+    );
+    // Crisp folded paper end-tucks on both ends of the wrapped soap
+    for (const sx of [-0.0445, 0.0445]) {
+      this.add(
+        CreateBox(
+          `bath_imperial_tuck_${sx}`,
+          { width: 0.002, height: 0.024, depth: 0.048 },
+          this.scene,
+        ),
+        spareRoot,
+        [sx, 0.0145, 0],
+        pleatMat,
+      );
+    }
+  }
+
+  /** Hollow cardboard-core toilet paper roll with hanging perforated paper tail (replaces bath_tp_roll). */
+  private buildBathToiletRoll(): void {
+    const tpRoot = this.group("khprop_bath_tp_roll", [-3.255, 0.68, -15.63], 0);
+    const paperMat = this.texMat("bath_tp_quilted", this.brands.toiletPaper(), 0.94);
+    const coreMat = this.solid("bath_tp_core", "#6b543c", 0.92);
+    const darkHole = this.solid("bath_tp_hole", "#1b1714", 0.98);
+
+    // Hollow thick-walled roll oriented along Z axis (matches bath_tp_wire spindle)
+    const rollNode = new TransformNode("bath_tp_axis", this.scene);
+    rollNode.parent = tpRoot;
+    rollNode.rotation.x = Math.PI / 2;
+    this.lathe(
+      "bath_tp_hollow_cylinder",
+      [
+        [0.021, -0.054],
+        [0.051, -0.054],
+        [0.052, -0.051],
+        [0.052, 0.051],
+        [0.051, 0.054],
+        [0.021, 0.054],
+        [0.021, -0.054],
+      ],
+      rollNode,
+      paperMat,
+      28,
+    );
+    // Visible cardboard inner tube sleeve protruding 1.5mm on each end
+    this.add(
+      CreateCylinder(
+        "bath_tp_cardboard",
+        { diameter: 0.041, height: 0.112, tessellation: 20 },
+        this.scene,
+      ),
+      rollNode,
+      [0, 0, 0],
+      coreMat,
+    );
+    // Dark hollow center caps so the tube reads as open cardboard
+    for (const dy of [-0.0565, 0.0565]) {
+      this.add(
+        CreateDisc(`bath_tp_hollow_${dy}`, { radius: 0.0185, tessellation: 18 }, this.scene),
+        rollNode,
+        [0, dy, 0],
+        darkHole,
+        [dy > 0 ? Math.PI / 2 : -Math.PI / 2, 0, 0],
+      );
+    }
+
+    // Draping perforated paper tail cascading down the room-facing (+X) side of the roll
+    const tailSegs = [
+      { x: 0.052, y: -0.022, rx: 0, rz: 0.05, h: 0.048 },
+      { x: 0.055, y: -0.068, rx: 0, rz: -0.06, h: 0.048 },
+      { x: 0.052, y: -0.112, rx: 0, rz: 0.08, h: 0.042 },
+    ];
+    tailSegs.forEach((seg, i) => {
+      this.add(
+        CreateBox(
+          `bath_tp_tail_${i}`,
+          { width: 0.0016, height: seg.h, depth: 0.106, wrap: true },
+          this.scene,
+        ),
+        tpRoot,
+        [seg.x, seg.y, 0],
+        paperMat,
+        [seg.rx, 0, seg.rz],
+      );
+    });
+  }
+
+  /** Sunsilk Black Shine shampoo on water cistern coping + OMO washing powder & tufted scrub brush on floor. */
+  private buildBathCisternAndFloorProps(): void {
+    // 1. Sunsilk Black Shine Shampoo on bath_tank_rim_e coping (-0.928, 0.866, -16.12, facing -X/+Z)
+    const shamRoot = this.group("khprop_bath_sunsilk", [-0.928, 0.866, -16.12], -Math.PI * 0.34);
+    const blackPlastic = this.solid("sunsilk_black_plastic", "#17151c", 0.24, 0.05, 0.56);
+    const sunsilkWrap = this.brandMat("sunsilk_shampoo", { roughness: 0.26, clearCoat: 0.44 });
+
+    this.lathe(
+      "bath_sunsilk_body",
+      [
+        [0.0, 0.0],
+        [0.025, 0.0],
+        [0.029, 0.015],
+        [0.032, 0.125],
+        [0.027, 0.155],
+        [0.018, 0.168],
+        [0.018, 0.186],
+        [0.0, 0.186],
+      ],
+      shamRoot,
+      blackPlastic,
+      24,
+      [0, 0, 0],
+      [1.12, 1.0, 0.66],
+    );
+    this.sleeve(
+      "bath_sunsilk_label",
+      0.0305,
+      0.0315,
+      0.116,
+      0.078,
+      shamRoot,
+      sunsilkWrap,
+      24,
+      0,
+      [1.12, 1.0, 0.66],
+    );
+
+    // 2. Classic OMO Washing Powder Box beside bath_wash_bucket on bathroom floor (-0.22, -0.020, -14.27)
+    const omoRoot = this.group("khprop_bath_omo", [-0.22, -0.02, -14.27], -Math.PI * 0.72);
+    const omoFace = this.brandMat("omo_detergent", { roughness: 0.72 });
+    const omoSide = this.solid("omo_box_side", "#b42926", 0.74);
+    this.add(
+      CreateBox("bath_omo_box", { width: 0.15, height: 0.215, depth: 0.066 }, this.scene),
+      omoRoot,
+      [0, 0.1075, 0],
+      omoSide,
+    );
+    for (const sz of [0.0334, -0.0334]) {
+      this.add(
+        CreatePlane(`bath_omo_face_${sz}`, { width: 0.148, height: 0.212 }, this.scene),
+        omoRoot,
+        [0, 0.1075, sz],
+        omoFace,
+        [0, sz > 0 ? Math.PI : 0, 0],
+      );
+    }
+
+    // 3. Detailed wooden scrub brush with natural coconut-fiber bristle tufts replacing bath_scrub_wood/bristles
+    const scrubRoot = this.group("khprop_bath_scrub_brush", [-0.575, -0.02, -14.475], 0.22);
+    const scrubWood = this.solid("scrub_wood", "#85623d", 0.74);
+    const scrubBristle = this.solid("scrub_coir", "#a58550", 0.95);
+    this.add(
+      CreateBox("bath_scrub_block", { width: 0.145, height: 0.017, depth: 0.056 }, this.scene),
+      scrubRoot,
+      [0, 0.03, 0],
+      scrubWood,
+    );
+    this.add(
+      CreateBox("bath_scrub_ridge", { width: 0.132, height: 0.008, depth: 0.038 }, this.scene),
+      scrubRoot,
+      [0, 0.041, 0],
+      scrubWood,
+    );
+    for (let ix = 0; ix < 8; ix++) {
+      for (let iz = 0; iz < 3; iz++) {
+        this.add(
+          CreateCylinder(
+            `bath_scrub_tuft_${ix}_${iz}`,
+            { diameterBottom: 0.011, diameterTop: 0.0085, height: 0.023, tessellation: 8 },
+            this.scene,
+          ),
+          scrubRoot,
+          [-0.056 + ix * 0.016, 0.0115, -0.017 + iz * 0.017],
+          scrubBristle,
+        );
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Zone 4: Hall / Kitchen & Back Bedroom
+  // ---------------------------------------------------------------------------
+
+  private buildHallAndKitchenProps(): void {
+    // === A. Dining Table (wooden_table_02, top y = 0.799) ===
+    // 1. Ngov Heng Kampot Fish Sauce (Cambodia — ទឹកត្រីកំពត) at (-1.62, 0.799, -7.78)
+    this.buildTallSauceBottle(
+      "khprop_table_kampot_sauce",
+      [-1.62, 0.799, -7.78],
+      Math.PI * 0.28,
+      "kampot_fish_sauce",
+      "#321709",
+      "#1f6a38",
+      0.245,
+      0.033,
+    );
+
+    // 2. Maggi Seasoning Sauce (iconic yellow cap brown square-shoulder bottle) at (-1.71, 0.799, -7.75)
+    const maggiRoot = this.group("khprop_table_maggi", [-1.71, 0.799, -7.75], Math.PI * 0.14);
+    const maggiGlass = this.solid("maggi_dark_glass", "#1c130c", 0.12, 0.04, 0.9);
+    const maggiYellow = this.solid("maggi_yellow_cap", "#d6aa18", 0.32, 0.03, 0.42);
+    const maggiLabel = this.brandMat("maggi_seasoning", { roughness: 0.44, clearCoat: 0.2 });
+    this.lathe(
+      "maggi_body",
+      [
+        [0.0, 0.0],
+        [0.025, 0.0],
+        [0.027, 0.01],
+        [0.026, 0.095],
+        [0.012, 0.132],
+        [0.011, 0.165],
+        [0.0, 0.165],
+      ],
+      maggiRoot,
+      maggiGlass,
+      20,
+    );
+    this.sleeve("maggi_label", 0.0272, 0.0264, 0.072, 0.052, maggiRoot, maggiLabel, 20);
+    this.add(
+      CreateCylinder("maggi_cap", { diameter: 0.023, height: 0.026, tessellation: 18 }, this.scene),
+      maggiRoot,
+      [0, 0.176, 0],
+      maggiYellow,
+    );
+
+    // 3. Vintage Red Tinplate Vacuum Thermos Flask at (-1.65, 0.799, -7.96)
+    const thermosRoot = this.group("khprop_table_thermos", [-1.65, 0.799, -7.96], Math.PI * 0.35);
+    const thermosRed = this.solid("thermos_red_enamel", "#8f221c", 0.24, 0.35, 0.52);
+    const thermosCream = this.solid("thermos_cream_cup", "#d4cab4", 0.32, 0.02, 0.36);
+    const thermosGold = this.solid("thermos_gold_trim", "#b38d39", 0.28, 0.82);
+    this.lathe(
+      "thermos_body",
+      [
+        [0.0, 0.0],
+        [0.056, 0.0],
+        [0.058, 0.012],
+        [0.058, 0.215],
+        [0.044, 0.248],
+        [0.036, 0.258],
+        [0.0, 0.258],
+      ],
+      thermosRoot,
+      thermosRed,
+      28,
+    );
+    for (const bandY of [0.022, 0.205]) {
+      this.add(
+        CreateCylinder(
+          `thermos_band_${bandY}`,
+          { diameter: 0.118, height: 0.007, tessellation: 28 },
+          this.scene,
+        ),
+        thermosRoot,
+        [0, bandY, 0],
+        thermosGold,
+      );
+    }
+    this.add(
+      CreateCylinder(
+        "thermos_cup_lid",
+        { diameterBottom: 0.074, diameterTop: 0.064, height: 0.048, tessellation: 24 },
+        this.scene,
+      ),
+      thermosRoot,
+      [0, 0.278, 0],
+      thermosCream,
+    );
+    // Arched handle on side
+    this.add(
+      CreateTube(
+        "thermos_handle",
+        {
+          path: [
+            new Vector3(0.056, 0.2, 0),
+            new Vector3(0.088, 0.185, 0),
+            new Vector3(0.09, 0.115, 0),
+            new Vector3(0.056, 0.098, 0),
+          ],
+          radius: 0.0065,
+          tessellation: 8,
+        },
+        this.scene,
+      ),
+      thermosRoot,
+      [0, 0, 0],
+      thermosCream,
+    );
+
+    // === B. Kitchen Plank Shelves (x = -0.145, facing -X) ===
+    // Lower shelf y = 1.328: Longevity Condensed Milk can + Ajinomoto MSG pouch
+    this.buildCondensedMilkCan("khprop_shelf_longevity", [-0.145, 1.328, -7.51], -Math.PI * 0.52);
+
+    const ajiRoot = this.group("khprop_shelf_ajinomoto", [-0.145, 1.328, -7.86], -Math.PI * 0.46);
+    const ajiMat = this.brandMat("ajinomoto_msg", { roughness: 0.36, clearCoat: 0.35 });
+    const ajiCrimp = this.solid("aji_crimp", "#b62624", 0.42);
+    this.add(
+      CreateBox(
+        "aji_pouch_body",
+        { width: 0.092, height: 0.128, depth: 0.028, wrap: true },
+        this.scene,
+      ),
+      ajiRoot,
+      [0, 0.068, 0],
+      ajiMat,
+    );
+    for (const cy of [0.004, 0.133]) {
+      this.add(
+        CreateBox(`aji_crimp_${cy}`, { width: 0.096, height: 0.008, depth: 0.004 }, this.scene),
+        ajiRoot,
+        [0, cy, 0],
+        ajiCrimp,
+      );
+    }
+
+    // Upper shelf y = 1.708: Viet Huong Three Crabs Fish Sauce bottle
+    this.buildTallSauceBottle(
+      "khprop_shelf_three_crabs",
+      [-0.145, 1.708, -7.48],
+      -Math.PI * 0.48,
+      "three_crabs_sauce",
+      "#471a07",
+      "#b5241e",
+      0.235,
+      0.032,
+    );
+
+    // === C. Food Safe Top (y = 1.590, clear east half x = -1.74..-1.48, facing +Z) ===
+    // 1. Stacked Ayam Brand Sardines oval tins at (-1.58, 1.590, -8.83)
+    const tinRim = this.solid("sardine_rim", "#a6a9ab", 0.28, 0.86);
+    const tinRedSide = this.solid("sardine_red_side", "#ad241c", 0.34, 0.32, 0.32);
+    const ayamTop = this.brandMat("ayam_sardines", {
+      roughness: 0.32,
+      metallic: 0.34,
+      clearCoat: 0.34,
+    });
+    for (let s = 0; s < 2; s++) {
+      const sNode = this.group(
+        `khprop_foodsafe_ayam_${s}`,
+        [-1.58 + s * 0.006, 1.59 + s * 0.036, -8.83],
+        0.12 - s * 0.26,
+      );
+      this.add(
+        CreateCylinder(
+          `ayam_body_${s}`,
+          { diameter: 0.072, height: 0.034, tessellation: 28 },
+          this.scene,
+        ),
+        sNode,
+        [0, 0.017, 0],
+        tinRedSide,
+        undefined,
+        [1.56, 1.0, 1.0],
+      );
+      this.add(
+        CreateCylinder(
+          `ayam_rim_${s}`,
+          { diameter: 0.074, height: 0.0035, tessellation: 28 },
+          this.scene,
+        ),
+        sNode,
+        [0, 0.034, 0],
+        tinRim,
+        undefined,
+        [1.56, 1.0, 1.0],
+      );
+      this.add(
+        CreateDisc(`ayam_lid_${s}`, { radius: 0.035, tessellation: 28 }, this.scene),
+        sNode,
+        [0, 0.0362, 0],
+        ayamTop,
+        [Math.PI / 2, 0, 0],
+        [1.54, 0.98, 1.0],
+      );
+    }
+
+    // 2. Stacked Acecook Hao Hao Instant Noodle pillow packets at (-1.75, 1.590, -8.84)
+    const noodleMat = this.brandMat("haohao_noodles", { roughness: 0.34, clearCoat: 0.36 });
+    const noodleCrimp = this.solid("haohao_crimp", "#b82436", 0.42);
+    for (let s = 0; s < 2; s++) {
+      const nNode = this.group(
+        `khprop_foodsafe_haohao_${s}`,
+        [-1.75 + s * 0.008, 1.59 + s * 0.035, -8.84 + s * 0.006],
+        -0.14 + s * 0.22,
+      );
+      this.add(
+        CreateBox(
+          `haohao_pack_${s}`,
+          { width: 0.132, height: 0.032, depth: 0.102, wrap: true },
+          this.scene,
+        ),
+        nNode,
+        [0, 0.016, 0],
+        noodleMat,
+      );
+      for (const sx of [-0.071, 0.071]) {
+        this.add(
+          CreateBox(
+            `haohao_seal_${s}_${sx}`,
+            { width: 0.01, height: 0.0035, depth: 0.102 },
+            this.scene,
+          ),
+          nNode,
+          [sx, 0.016, 0],
+          noodleCrimp,
+        );
+      }
+    }
+
+    // 3. Second Longevity Condensed Milk can at (-1.49, 1.590, -8.94)
+    this.buildCondensedMilkCan("khprop_foodsafe_longevity", [-1.49, 1.59, -8.94], 0.18);
+  }
+
+  private buildTallSauceBottle(
+    prefix: string,
+    pos: [number, number, number],
+    yaw: number,
+    brand: StudioBrandId,
+    liquidHex: string,
+    capHex: string,
+    height: number,
+    radius: number,
+  ): void {
+    const root = this.group(prefix, pos, yaw);
+    const glass = this.solid(`sauce_glass_${liquidHex}`, liquidHex, 0.1, 0.04, 0.92);
+    const cap = this.solid(`sauce_cap_${capHex}`, capHex, 0.34, 0.02, 0.38);
+    const label = this.brandMat(brand, { roughness: 0.46, clearCoat: 0.22 });
+
+    this.lathe(
+      `${prefix}_body`,
+      [
+        [0.0, 0.0],
+        [radius * 0.92, 0.0],
+        [radius, 0.012],
+        [radius, height * 0.56],
+        [radius * 0.42, height * 0.78],
+        [radius * 0.38, height * 0.92],
+        [0.0, height * 0.92],
+      ],
+      root,
+      glass,
+      24,
+    );
+    this.sleeve(
+      `${prefix}_label`,
+      radius + 0.0005,
+      radius + 0.0005,
+      height * 0.44,
+      height * 0.3,
+      root,
+      label,
+      24,
+    );
+    this.add(
+      CreateCylinder(
+        `${prefix}_cap`,
+        { diameter: radius * 0.82, height: height * 0.1, tessellation: 18 },
+        this.scene,
+      ),
+      root,
+      [0, height * 0.95, 0],
+      cap,
+    );
+  }
+
+  private buildCondensedMilkCan(prefix: string, pos: [number, number, number], yaw: number): void {
+    const root = this.group(prefix, pos, yaw);
+    const tin = this.solid("milk_can_tin", "#a6a9ac", 0.28, 0.86);
+    const label = this.brandMat("longevity_milk", { roughness: 0.52, clearCoat: 0.14 });
+    this.add(
+      CreateCylinder(
+        `${prefix}_body`,
+        { diameter: 0.074, height: 0.084, tessellation: 28 },
+        this.scene,
+      ),
+      root,
+      [0, 0.042, 0],
+      tin,
+    );
+    this.sleeve(`${prefix}_label`, 0.0374, 0.0374, 0.076, 0.042, root, label, 28);
+    for (const ry of [0.002, 0.082]) {
+      this.add(
+        CreateCylinder(
+          `${prefix}_rim_${ry}`,
+          { diameter: 0.077, height: 0.004, tessellation: 28 },
+          this.scene,
+        ),
+        root,
+        [0, ry, 0],
+        tin,
+      );
+    }
+  }
+
+  /** Back bedroom washstand cabinet (painted_wooden_cabinet, top y = 0.886, clear north end z = -12.96..-12.84). */
+  private buildBedroomWashstandProps(): void {
+    // 1. Axe Brand Universal Oil (Singapore — iconic green/white bottle) at (-0.28, 0.886, -12.88)
+    const axeRoot = this.group("khprop_bed_axe_oil", [-0.28, 0.886, -12.88], -Math.PI * 0.54);
+    const axeGlass = this.solid("axe_clear_glass", "#cfd6cc", 0.1, 0.04, 0.92, 0.55);
+    const axeCap = this.solid("axe_white_cap", "#d4d2c8", 0.34, 0.02, 0.36);
+    const axeLabel = this.brandMat("axe_oil_label", { roughness: 0.56 });
+    this.lathe(
+      "bed_axe_body",
+      [
+        [0.0, 0.0],
+        [0.017, 0.0],
+        [0.019, 0.006],
+        [0.019, 0.068],
+        [0.015, 0.078],
+        [0.0085, 0.086],
+        [0.0, 0.086],
+      ],
+      axeRoot,
+      axeGlass,
+      20,
+      [0, 0, 0],
+      [1.15, 1.0, 0.72],
+    );
+    this.sleeve(
+      "bed_axe_label",
+      0.0194,
+      0.0194,
+      0.056,
+      0.037,
+      axeRoot,
+      axeLabel,
+      20,
+      0,
+      [1.15, 1.0, 0.72],
+    );
+    this.add(
+      CreateCylinder(
+        "bed_axe_cap",
+        { diameter: 0.017, height: 0.014, tessellation: 16 },
+        this.scene,
+      ),
+      axeRoot,
+      [0, 0.092, 0],
+      axeCap,
+    );
+
+    // 2. Vintage Johnson's Baby Powder Bottle at (-0.37, 0.886, -12.94)
+    const jbpRoot = this.group("khprop_bed_johnsons", [-0.37, 0.886, -12.94], -Math.PI * 0.44);
+    const jbpWhite = this.solid("jbp_white_plastic", "#c8c5bc", 0.36, 0.02, 0.28);
+    const jbpLabel = this.brandMat("johnsons_powder", { roughness: 0.42, clearCoat: 0.2 });
+    this.lathe(
+      "bed_jbp_body",
+      [
+        [0.0, 0.0],
+        [0.024, 0.0],
+        [0.027, 0.01],
+        [0.027, 0.114],
+        [0.022, 0.128],
+        [0.015, 0.134],
+        [0.0, 0.134],
+      ],
+      jbpRoot,
+      jbpWhite,
+      24,
+      [0, 0, 0],
+      [1.12, 1.0, 0.74],
+    );
+    this.sleeve(
+      "bed_jbp_label",
+      0.0274,
+      0.0274,
+      0.096,
+      0.062,
+      jbpRoot,
+      jbpLabel,
+      24,
+      0,
+      [1.12, 1.0, 0.74],
+    );
+    this.add(
+      CreateCylinder(
+        "bed_jbp_cap",
+        { diameter: 0.03, height: 0.014, tessellation: 20 },
+        this.scene,
+      ),
+      jbpRoot,
+      [0, 0.141, 0],
+      jbpWhite,
+    );
+
+    // 3. Tiger Balm Red Ointment jar prominently in front-left of washstand at (-0.34, 0.886, -12.82)
+    this.buildTigerBalmJar("khprop_bed_tiger_balm", [-0.34, 0.886, -12.82], -Math.PI * 0.48);
+  }
+}

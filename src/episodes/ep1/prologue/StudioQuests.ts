@@ -1,12 +1,15 @@
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
+import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -23,6 +26,7 @@ import type { Objective } from "@/ui/html/StoryUi";
 import { pickUp } from "../audio/prologueSounds";
 import { lampWick, matchStrike, pourOil } from "../audio/vigilSounds";
 import { runtime } from "../data/studioScares";
+import { studioBrandTextureUrl } from "./StudioKhmerLabels";
 
 /** Interaction ids of the quest's things. */
 export const QUEST_IDS = {
@@ -327,7 +331,7 @@ export class StudioQuests {
     colour: Color3,
     roughness: number,
     metallic = 0,
-    texture?: DynamicTexture,
+    texture?: BaseTexture,
     bump?: DynamicTexture,
   ): PBRMaterial {
     const mat = new PBRMaterial(name, this.scene);
@@ -407,81 +411,21 @@ export class StudioQuests {
   }
 
   /**
-   * A four-gallon square kerosene tin of the period: tinplate, the paint worn through
-   * to bright metal at the edges and rusting where it stood in the wet, a stencilled
-   * band, a brass screw cap on its pouring spout, a wire bail handle. By the back room's
+   * A weathered 4-gallon vintage Caltex Home Kerosine metal tin with pressed X-ribs,
+   * brass screw cap, vent dimple, and wooden-grip wire bail handle. By the back room's
    * west wall, south of the wardrobe.
    */
   private buildKeroseneTin(): void {
     const node = this.root(QUEST_IDS.kerosene, runtime(0.24, 10.58, 0), 0.25);
-    const rand = seededRandom(1932_41);
-    const tex = this.paint("T_quest_kerosene", 512, 512, (c) => {
-      // Aged galvanised tinplate base with vertical oil streaks & oxidation
-      const grad = c.createLinearGradient(0, 0, 0, 512);
-      grad.addColorStop(0, "#7f8479");
-      grad.addColorStop(0.5, "#676c62");
-      grad.addColorStop(0.88, "#525148");
-      grad.addColorStop(1, "#443627");
-      c.fillStyle = grad;
-      c.fillRect(0, 0, 512, 512);
-
-      // Subtle pressed X-ribbed reinforcing creases on the tin walls
-      c.strokeStyle = "rgba(225,228,218,0.18)";
-      c.lineWidth = 6;
-      c.strokeRect(26, 26, 460, 460);
-      c.strokeStyle = "rgba(20,22,18,0.24)";
-      c.lineWidth = 3;
-      c.strokeRect(32, 32, 448, 448);
-
-      // Stencilled colonial crimson band with gold border & weathered Phnom Penh lettering
-      c.fillStyle = "#7e2518";
-      c.fillRect(0, 158, 512, 174);
-      c.fillStyle = "#c9a452";
-      c.fillRect(0, 156, 512, 5);
-      c.fillRect(0, 329, 512, 5);
-      c.strokeStyle = "rgba(227,215,181,0.45)";
-      c.lineWidth = 2;
-      c.strokeRect(18, 170, 476, 150);
-
-      c.fillStyle = "#e4d6b2";
-      c.textAlign = "center";
-      c.font = "bold 56px Georgia, serif";
-      c.fillText("PÉTROLE", 256, 238);
-      c.font = "bold 22px Georgia, serif";
-      c.fillText("LAMPANT · QUALITÉ SUPÉRIEURE", 256, 272);
-      c.font = "26px Georgia, serif";
-      c.fillText("18 LITRES", 256, 306);
-
-      // Dark paraffin spill streaks running down from the top spout corner
-      for (let s = 0; s < 14; s++) {
-        const sx = 300 + rand() * 140;
-        const sh = 90 + rand() * 240;
-        const sg = c.createLinearGradient(sx, 0, sx, sh);
-        sg.addColorStop(0, "rgba(26,20,12,0.52)");
-        sg.addColorStop(1, "rgba(26,20,12,0)");
-        c.fillStyle = sg;
-        c.fillRect(sx, 0, 4 + rand() * 11, sh);
-      }
-
-      // Wear: bright exposed tin scratches & wet-floor rust mottling near the base seam
-      for (let k = 0; k < 1400; k++) {
-        const x = rand() * 512;
-        const y = rand() < 0.62 ? 415 + rand() * 97 : rand() * 512;
-        const r = 1 + rand() * (y > 415 ? 10 : 3.8);
-        c.fillStyle =
-          rand() < 0.68
-            ? `rgba(${98 + rand() * 44},${46 + rand() * 24},${20},${0.22 + rand() * 0.48})`
-            : `rgba(205,208,200,${0.18 + rand() * 0.36})`;
-        c.beginPath();
-        c.arc(x, y, r, 0, Math.PI * 2);
-        c.fill();
-      }
-      // Bright crimped edge highlights
-      for (const edge of [0, 505]) {
-        c.fillStyle = "rgba(208,210,202,0.55)";
-        c.fillRect(edge, 0, 7, 512);
-      }
-    });
+    const tex = new Texture(
+      studioBrandTextureUrl("caltex_kerosene"),
+      this.scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    tex.name = "T_quest_kerosene_caltex";
+    tex.anisotropicFilteringLevel = 8;
     const tinBump = this.paint("T_quest_kerosene_bump", 256, 256, (c) => {
       const r = seededRandom(1932_44);
       c.fillStyle = "rgb(128,128,255)";
@@ -503,16 +447,20 @@ export class StudioQuests {
         c.fillRect(r() * 256, r() * 256, 2, 2);
       }
     });
-    const tin = this.material("M_quest_kerosene_tin", Color3.White(), 0.44, 0.52, tex, tinBump);
+    const tin = this.material("M_quest_kerosene_tin", Color3.White(), 0.42, 0.22, tex, tinBump);
     tin.clearCoat.isEnabled = true;
-    tin.clearCoat.intensity = 0.22;
-    tin.clearCoat.roughness = 0.36;
+    tin.clearCoat.intensity = 0.26;
+    tin.clearCoat.roughness = 0.32;
     const rawTin = this.material("M_quest_raw_tin", new Color3(0.58, 0.59, 0.56), 0.38, 0.78);
     const brass = this.material("M_quest_brass", new Color3(0.7, 0.54, 0.24), 0.32, 0.85);
     const wire = this.material("M_quest_wire", new Color3(0.28, 0.27, 0.25), 0.48, 0.86);
     const woodGrip = this.material("M_quest_grip", new Color3(0.24, 0.14, 0.08), 0.64);
     this.part(
-      CreateBox("kerosene_body", { width: 0.235, depth: 0.235, height: 0.34 }, this.scene),
+      CreateBox(
+        "kerosene_body",
+        { width: 0.235, depth: 0.235, height: 0.34, wrap: true },
+        this.scene,
+      ),
       node,
       tin,
       new Vector3(0, 0.17, 0),
@@ -602,119 +550,96 @@ export class StudioQuests {
   }
 
   /**
-   * Sora's savings: a painted biscuit tin pushed back on top of the wardrobe, a corner of
-   * it over the cornice's edge, just seen from below. (Wardrobe: x 0..0.62, y 10.87..12.02,
-   * its cornice's top 2.14 m up.)
+   * Sora's savings: an iconic round blue Danisa Premium Butter Cookies tin pushed back on top
+   * of the wardrobe, its rim overhanging the cornice's edge, just seen from below.
+   * (Wardrobe: x 0..0.62, y 10.87..12.02, its cornice's top 2.14 m up.)
    */
   private buildSavingsTin(): void {
     const node = this.root(QUEST_IDS.fare, runtime(0.63, 11.3, 2.142), 0.3);
     const rand = seededRandom(1932_42);
-    const lidTex = this.paint("T_quest_biscuit_lid", 512, 512, (c) => {
-      // Deep royal indigo lithographed tinplate with Art Deco gold border & filigree
-      const bg = c.createRadialGradient(256, 256, 40, 256, 256, 360);
-      bg.addColorStop(0, "#233b66");
-      bg.addColorStop(1, "#14223d");
-      c.fillStyle = bg;
-      c.fillRect(0, 0, 512, 512);
-      c.strokeStyle = "#caa248";
-      c.lineWidth = 14;
-      c.strokeRect(24, 24, 464, 464);
-      c.lineWidth = 4;
-      c.strokeRect(48, 48, 416, 416);
-      // Corner rosettes
-      for (const [cx, cy] of [
-        [68, 68],
-        [444, 68],
-        [68, 444],
-        [444, 444],
-      ]) {
-        c.fillStyle = "#caa248";
-        c.beginPath();
-        c.arc(cx, cy, 12, 0, Math.PI * 2);
-        c.fill();
-      }
-      // Central gilded oval medallion
-      c.fillStyle = "#c8a046";
-      c.beginPath();
-      c.ellipse(256, 256, 134, 92, 0, 0, Math.PI * 2);
-      c.fill();
-      c.strokeStyle = "#5c4215";
-      c.lineWidth = 4;
-      c.beginPath();
-      c.ellipse(256, 256, 122, 80, 0, 0, Math.PI * 2);
-      c.stroke();
-      c.fillStyle = "#162645";
-      c.textAlign = "center";
-      c.font = "bold 44px Georgia, serif";
-      c.fillText("BISCUITS", 256, 252);
-      c.font = "italic 24px Georgia, serif";
-      c.fillText("Phnom Penh · 1932", 256, 290);
-      // Fine lid scratches & exposed silver tin edges
-      for (let k = 0; k < 520; k++) {
-        c.fillStyle =
-          k % 3 === 0
-            ? `rgba(202,204,196,${0.2 + rand() * 0.35})`
-            : `rgba(85,62,32,${0.18 + rand() * 0.28})`;
-        c.fillRect(rand() * 512, rand() * 512, 1 + rand() * 8, 1 + rand() * 2);
-      }
-    });
-    const sideTex = this.paint("T_quest_biscuit_side", 256, 128, (c) => {
-      c.fillStyle = "#182847";
-      c.fillRect(0, 0, 256, 128);
-      c.fillStyle = "#c39d45";
-      c.fillRect(0, 14, 256, 6);
-      c.fillRect(0, 108, 256, 6);
-      c.strokeStyle = "rgba(202,162,72,0.55)";
-      c.lineWidth = 2;
-      c.strokeRect(10, 28, 236, 72);
-      for (let k = 0; k < 220; k++) {
-        c.fillStyle = `rgba(190,192,184,${0.14 + rand() * 0.25})`;
-        c.fillRect(rand() * 256, rand() * 128, 1 + rand() * 5, 1);
-      }
-    });
-    const lid = this.material("M_quest_biscuit_lid", Color3.White(), 0.34, 0.58, lidTex);
-    lid.clearCoat.isEnabled = true;
-    lid.clearCoat.intensity = 0.38;
-    lid.clearCoat.roughness = 0.24;
-    const side = this.material("M_quest_biscuit_side", Color3.White(), 0.38, 0.56, sideTex);
-    side.clearCoat.isEnabled = true;
-    side.clearCoat.intensity = 0.26;
-    const claspMat = this.material(
-      "M_quest_biscuit_clasp",
-      new Color3(0.72, 0.58, 0.28),
-      0.34,
-      0.84,
+    const lidTex = new Texture(
+      studioBrandTextureUrl("danisa_tin_lid"),
+      this.scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
     );
+    lidTex.name = "T_quest_danisa_lid";
+    lidTex.anisotropicFilteringLevel = 8;
+    const sideTex = this.paint("T_quest_biscuit_side", 512, 128, (c) => {
+      c.fillStyle = "#172a57";
+      c.fillRect(0, 0, 512, 128);
+      c.fillStyle = "#cfa54a";
+      c.fillRect(0, 12, 512, 6);
+      c.fillRect(0, 110, 512, 6);
+      c.fillStyle = "#a52422";
+      c.fillRect(0, 26, 512, 10);
+      c.strokeStyle = "rgba(218,178,86,0.65)";
+      c.lineWidth = 2;
+      c.strokeRect(10, 42, 492, 62);
+      for (let k = 0; k < 280; k++) {
+        c.fillStyle = `rgba(190,192,184,${0.14 + rand() * 0.25})`;
+        c.fillRect(rand() * 512, rand() * 128, 1 + rand() * 5, 1);
+      }
+    });
+    const lid = this.material("M_quest_biscuit_lid", Color3.White(), 0.32, 0.45, lidTex);
+    lid.clearCoat.isEnabled = true;
+    lid.clearCoat.intensity = 0.42;
+    lid.clearCoat.roughness = 0.22;
+    const side = this.material("M_quest_biscuit_side", Color3.White(), 0.36, 0.54, sideTex);
+    side.clearCoat.isEnabled = true;
+    side.clearCoat.intensity = 0.28;
+    const rimMat = this.material("M_quest_biscuit_rim", new Color3(0.76, 0.62, 0.3), 0.3, 0.84);
+    // Round Danisa butter cookie tin body + stepped overhanging slip lid + gold rolled bead
     this.part(
-      CreateBox("biscuit_body", { width: 0.21, depth: 0.15, height: 0.06 }, this.scene),
+      CreateCylinder(
+        "biscuit_body",
+        { diameter: 0.202, height: 0.056, tessellation: 32 },
+        this.scene,
+      ),
       node,
       side,
-      new Vector3(0, 0.03, 0),
+      new Vector3(0, 0.028, 0),
     );
     this.part(
-      CreateBox("biscuit_lid", { width: 0.216, depth: 0.156, height: 0.014 }, this.scene),
+      CreateCylinder(
+        "biscuit_lid",
+        { diameter: 0.208, height: 0.014, tessellation: 32 },
+        this.scene,
+      ),
+      node,
+      side,
+      new Vector3(0, 0.059, 0),
+    );
+    this.part(
+      CreateCylinder(
+        "biscuit_rim_bead",
+        { diameter: 0.21, height: 0.004, tessellation: 32 },
+        this.scene,
+      ),
+      node,
+      rimMat,
+      new Vector3(0, 0.065, 0),
+    );
+    const lidDisc = this.part(
+      CreateDisc("biscuit_danisa_top", { radius: 0.103, tessellation: 32 }, this.scene),
       node,
       lid,
-      new Vector3(0, 0.064, 0),
+      new Vector3(0, 0.0672, 0),
     );
-    // Brass front latch tab & subtle base bead
-    this.part(
-      CreateBox("biscuit_clasp", { width: 0.026, height: 0.018, depth: 0.005 }, this.scene),
-      node,
-      claspMat,
-      new Vector3(0, 0.056, 0.078),
-    );
+    lidDisc.rotation.x = Math.PI / 2;
     // Dust on the lid where no one looks: a soft grey film.
     const dust = this.material("M_quest_dust", new Color3(0.55, 0.52, 0.47), 1);
-    dust.alpha = 0.26;
+    dust.alpha = 0.22;
     dust.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-    this.part(
-      CreateBox("biscuit_dust", { width: 0.2, depth: 0.14, height: 0.001 }, this.scene),
+    const dustDisc = this.part(
+      CreateDisc("biscuit_dust", { radius: 0.098, tessellation: 24 }, this.scene),
       node,
       dust,
-      new Vector3(0, 0.0715, 0),
+      new Vector3(0, 0.068, 0),
     );
-    this.addContactShadow(node, 0.27, 0.21, 0.65);
+    dustDisc.rotation.x = Math.PI / 2;
+    this.addContactShadow(node, 0.25, 0.25, 0.65);
     // A larger, unseen reach target, so it can be taken from the floor.
     const reach = CreateBox("biscuit_reach", { width: 0.4, depth: 0.32, height: 0.3 }, this.scene);
     reach.parent = node;
