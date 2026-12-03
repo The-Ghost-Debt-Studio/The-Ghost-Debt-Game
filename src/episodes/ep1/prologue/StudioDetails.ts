@@ -17,6 +17,8 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { Area } from "@/core/areaLoader";
 import { mergeStaticMeshes } from "@/render/staticBatcher";
 import { seededRandom } from "@/audio/synth";
+import { StudioBrandLibrary } from "./StudioKhmerLabels";
+import { StudioKhmerProps } from "./StudioKhmerProps";
 
 /** Close-range studio craftsmanship. Existing anchors, colliders and story IDs remain authoritative. */
 export class StudioDetails {
@@ -30,6 +32,7 @@ export class StudioDetails {
   private readonly black: PBRMaterial;
   private readonly paper: PBRMaterial;
   private readonly ceramic: PBRMaterial;
+  private readonly brands: StudioBrandLibrary;
   private readonly staticMeshes: Mesh[] = [];
   private batching = false;
   private cord!: TelephoneCord;
@@ -69,7 +72,10 @@ export class StudioDetails {
     this.ceramic.clearCoat.isEnabled = true;
     this.ceramic.clearCoat.intensity = 0.55;
     this.ceramic.clearCoat.roughness = 0.14;
+    this.brands = new StudioBrandLibrary(this.scene);
     this.enhanceStudioMaterials();
+    const khmerProps = new StudioKhmerProps(this.scene, this.brands);
+    this.staticMeshes.push(...khmerProps.staticMeshes);
     this.buildPhone(this.anchor(area, "interact_telephone"));
     this.buildDrawer(this.anchor(area, "interact_drawer"));
     const matchbox = scene.getMeshByName("matchbox");
@@ -1981,44 +1987,19 @@ export class StudioDetails {
     const detail = new TransformNode("studio_matchbox_detail", this.scene);
     detail.position.copyFrom(box.getAbsolutePosition());
     detail.setParent(box);
-    this.box(detail, "matchbox_cardboard_sleeve", [0.076, 0.032, 0.105], [0, 0, 0], this.paper);
-    const striker = this.mat("matchbox_striker", "#61443b", 0.96);
+    const sleevePaper = this.mat("matchbox_sleeve", "#cbbba0", 0.92);
+    this.box(detail, "matchbox_cardboard_sleeve", [0.076, 0.032, 0.105], [0, 0, 0], sleevePaper);
+    const striker = this.mat("matchbox_striker", "#5d352a", 0.98);
     for (const x of [-0.0383, 0.0383])
-      this.box(detail, "matchbox_striker", [0.001, 0.018, 0.088], [x, 0, 0], striker);
-    const label = this.label("matchbox_label", 512, 384, (c) => {
-      const rand = seededRandom(83);
-      c.fillStyle = "#dbc8a1";
-      c.fillRect(0, 0, 512, 384);
-      c.fillStyle = "#963e29";
-      c.fillRect(15, 15, 482, 354);
-      c.fillStyle = "#eddfba";
-      c.fillRect(30, 30, 452, 324);
-      c.strokeStyle = "#963e29";
-      c.lineWidth = 4;
-      c.strokeRect(42, 42, 428, 300);
-      c.textAlign = "center";
-      c.fillStyle = "#893f2a";
-      c.font = "bold 39px serif";
-      c.fillText("SAFETY MATCHES", 256, 92);
-      c.beginPath();
-      c.arc(256, 193, 69, 0, Math.PI * 2);
-      c.stroke();
-      for (let i = -1; i <= 1; i++) {
-        c.fillStyle = "#8c6b3e";
-        c.fillRect(245 + i * 30, 161 + Math.abs(i) * 10, 8, 79);
-        c.fillStyle = "#923b27";
-        c.beginPath();
-        c.arc(249 + i * 30, 157 + Math.abs(i) * 10, 9, 0, Math.PI * 2);
-        c.fill();
-      }
-      c.font = "bold 35px serif";
-      c.fillStyle = "#893f2a";
-      c.fillText("10 MATCHES", 256, 309);
-      for (let i = 0; i < 500; i++) {
-        c.fillStyle = "rgba(67,46,25,0.12)";
-        c.fillRect(rand() * 512, rand() * 384, 1 + rand() * 3, 1);
-      }
-    });
+      this.box(detail, "matchbox_striker", [0.001, 0.02, 0.092], [x, 0, 0], striker);
+    // Real vintage Southeast Asian elephant safety matches label on the cardboard sleeve
+    const label = new PBRMaterial("M_studio_matchbox_real_label", this.scene);
+    label.albedoTexture = this.brands.brand("matchbox_label");
+    label.albedoColor = Color3.White();
+    label.roughness = 0.86;
+    label.metallic = 0;
+    label.enableSpecularAntiAliasing = true;
+    label.maxSimultaneousLights = 8;
     const top = this.attach(
       CreatePlane("studio_matchbox_print", { width: 0.101, height: 0.073 }, this.scene),
       detail,
@@ -2026,6 +2007,28 @@ export class StudioDetails {
       label,
     );
     top.rotation.set(Math.PI / 2, Math.PI / 2, 0);
+
+    // Slightly ajar inner wooden slide tray peeking out the open right (-Z) side with wooden matchsticks
+    const trayWood = this.mat("matchbox_tray_wood", "#bfa57a", 0.9);
+    const matchStem = this.mat("matchbox_stem", "#cfb98f", 0.88);
+    const matchHead = this.mat("matchbox_head", "#74281f", 0.62);
+    this.box(detail, "matchbox_tray_floor", [0.068, 0.003, 0.03], [0, -0.011, -0.056], trayWood);
+    this.box(detail, "matchbox_tray_end", [0.068, 0.024, 0.003], [0, -0.001, -0.07], trayWood);
+    for (const sx of [-0.033, 0.033])
+      this.box(
+        detail,
+        `matchbox_tray_side_${sx}`,
+        [0.003, 0.024, 0.03],
+        [sx, -0.001, -0.056],
+        trayWood,
+      );
+    for (let i = 0; i < 6; i++) {
+      const mx = -0.022 + i * 0.0086;
+      const my = -0.006 + (i % 2) * 0.004;
+      this.box(detail, `matchbox_stick_${i}`, [0.0032, 0.0032, 0.026], [mx, my, -0.053], matchStem);
+      this.box(detail, `matchbox_tip_${i}`, [0.0046, 0.0046, 0.006], [mx, my, -0.064], matchHead);
+    }
+
     const hit = this.box(
       detail,
       "matchbox_pickup_volume",
@@ -2069,10 +2072,9 @@ export class StudioDetails {
       c.font = "italic 25px serif";
       c.fillText("Phnom Penh", 288, 347);
       c.strokeStyle = "#596a65";
-      c.lineWidth = 6;
-      c.strokeRect(650, 38, 78, 98);
+      c.lineWidth = 5;
       c.beginPath();
-      c.arc(632, 130, 51, 0, Math.PI * 2);
+      c.arc(614, 128, 48, 0, Math.PI * 2);
       c.stroke();
     });
     const top = this.attach(
@@ -2082,6 +2084,21 @@ export class StudioDetails {
       envelope,
     );
     top.rotation.set(Math.PI / 2, Math.PI / 2, 0);
+    // Real weathered Cambodia Post stamp on the top-right corner of the addressed bundle
+    const stampMat = new PBRMaterial("M_studio_letter_cambodia_stamp", this.scene);
+    stampMat.albedoTexture = this.brands.brand("cambodia_stamp");
+    stampMat.albedoColor = Color3.White();
+    stampMat.roughness = 0.84;
+    stampMat.metallic = 0;
+    stampMat.enableSpecularAntiAliasing = true;
+    stampMat.maxSimultaneousLights = 8;
+    const stamp = this.attach(
+      CreatePlane("studio_letter_cambodia_stamp", { width: 0.026, height: 0.02 }, this.scene),
+      root,
+      [0.048, 0.0226, -0.064],
+      stampMat,
+    );
+    stamp.rotation.set(Math.PI / 2, Math.PI / 2, 0);
     const cotton = this.mat("red_cotton_tie", "#78372f", 0.96);
     this.tube(
       root,
