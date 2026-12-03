@@ -1,0 +1,486 @@
+import type { Scene } from "@babylonjs/core/scene";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
+import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Vector4 } from "@babylonjs/core/Maths/math.vector";
+import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { studioBrandTextureUrl, type StudioBrandId } from "../prologue/StudioKhmerLabels";
+import { createLabelSleeve } from "../prologue/StudioKhmerProps";
+
+/**
+ * 2048×2048 replacement shop goods atlas matching tools/areas/shop_goods.py
+ * (32 WRAP + 32 FACE cells), populated with real 1990s–2000s Cambodian and
+ * non-Thai regional product packaging.
+ */
+export const VILLAGE_SHOP_GOODS_ATLAS_URL =
+  "assets/ep1/village-brands/T_village_shop_goods_real.webp";
+
+/**
+ * Individual real 1990s–2000s Cambodian & non-Thai brand textures exported by
+ * tools/build-village-taxi-brands.mjs into public/assets/ep1/village-brands/.
+ *
+ * STRICT ZERO-THAILAND POLICY: every brand here is Cambodian or non-Thai
+ * (Singapore, Malaysia, Vietnam, Indonesia, Hong Kong, China, Japan, UK, France).
+ */
+export const VILLAGE_BRAND_IDS = [
+  "cambodia_1997_map",
+  "angkor_beer_label",
+  "vital_water_label",
+  "state_express_555",
+  "marlboro_red",
+  "tdk_cassette",
+  "yeos_chrysanthemum",
+  "brylcreem_label",
+  "nivea_tin_lid",
+  "nin_jiom_box",
+  "panadol_box",
+  "milo_tin_label",
+  "knife_oil_label",
+  "chinsu_chili_label",
+  "indomie_pack",
+  "khong_guan_tin",
+  "eveready_battery",
+  "castrol_2t_tin",
+] as const;
+
+export type VillageBrandId = (typeof VILLAGE_BRAND_IDS)[number];
+
+export type Ep1BrandKey = VillageBrandId | StudioBrandId;
+
+const VILLAGE_SET = new Set<string>(VILLAGE_BRAND_IDS);
+
+export function villageBrandTextureUrl(id: VillageBrandId): string {
+  return `assets/ep1/village-brands/${id}.webp`;
+}
+
+export function resolveEp1BrandUrl(id: Ep1BrandKey): string {
+  return VILLAGE_SET.has(id)
+    ? villageBrandTextureUrl(id as VillageBrandId)
+    : studioBrandTextureUrl(id as StudioBrandId);
+}
+
+/**
+ * Shared cache of PBRMaterials & Textures for real-branded 1990s–2000s props
+ * across the Driving (Taxi) and Village scenes.
+ */
+export class Ep1BrandLibrary {
+  private readonly textures = new Map<string, Texture>();
+  private readonly materials = new Map<string, PBRMaterial>();
+  private readonly plainMaterials = new Map<string, PBRMaterial>();
+
+  constructor(
+    private readonly scene: Scene,
+    private readonly prefix: string,
+    private readonly maxLights = 8,
+  ) {}
+
+  texture(id: Ep1BrandKey, invertY = true): Texture {
+    const cacheKey = `${id}_${invertY ? "iy" : "ny"}`;
+    const cached = this.textures.get(cacheKey);
+    if (cached) return cached;
+    const tex = new Texture(
+      resolveEp1BrandUrl(id),
+      this.scene,
+      false,
+      invertY,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    tex.name = `${this.prefix}_tex_${id}`;
+    tex.wrapU = Texture.CLAMP_ADDRESSMODE;
+    tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+    tex.anisotropicFilteringLevel = 4;
+    this.textures.set(cacheKey, tex);
+    return tex;
+  }
+
+  labelMaterial(
+    id: Ep1BrandKey,
+    opts?: {
+      roughness?: number;
+      metallic?: number;
+      albedoScale?: number;
+      clearCoat?: number;
+      doubleSided?: boolean;
+      invertY?: boolean;
+    },
+  ): PBRMaterial {
+    const key = `${id}_${opts?.roughness ?? 0.45}_${opts?.metallic ?? 0}_${opts?.albedoScale ?? 0.92}_${opts?.doubleSided ? 1 : 0}_${(opts?.invertY ?? true) ? 1 : 0}`;
+    const cached = this.materials.get(key);
+    if (cached) return cached;
+    const mat = new PBRMaterial(`${this.prefix}_mat_${id}`, this.scene);
+    const scale = opts?.albedoScale ?? 0.92;
+    mat.albedoTexture = this.texture(id, opts?.invertY ?? true);
+    mat.albedoColor = new Color3(scale, scale, scale);
+    mat.roughness = opts?.roughness ?? 0.46;
+    mat.metallic = opts?.metallic ?? 0;
+    mat.maxSimultaneousLights = this.maxLights;
+    if (opts?.clearCoat && opts.clearCoat > 0) {
+      mat.clearCoat.isEnabled = true;
+      mat.clearCoat.intensity = opts.clearCoat;
+      mat.clearCoat.roughness = 0.25;
+    }
+    if (opts?.doubleSided) mat.backFaceCulling = false;
+    this.materials.set(key, mat);
+    return mat;
+  }
+
+  solid(name: string, hex: string, roughness: number, metallic = 0, alpha = 1): PBRMaterial {
+    const key = `${name}_${hex}_${roughness}_${metallic}_${alpha}`;
+    const cached = this.plainMaterials.get(key);
+    if (cached) return cached;
+    const mat = new PBRMaterial(`${this.prefix}_solid_${name}`, this.scene);
+    mat.albedoColor = Color3.FromHexString(hex).toLinearSpace();
+    mat.roughness = roughness;
+    mat.metallic = metallic;
+    mat.maxSimultaneousLights = this.maxLights;
+    if (alpha < 1) {
+      mat.alpha = alpha;
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      mat.backFaceCulling = false;
+    }
+    this.plainMaterials.set(key, mat);
+    return mat;
+  }
+
+  dispose(): void {
+    for (const m of this.materials.values()) m.dispose(false, false);
+    for (const m of this.plainMaterials.values()) m.dispose(false, false);
+    for (const t of this.textures.values()) t.dispose();
+    this.materials.clear();
+    this.plainMaterials.clear();
+    this.textures.clear();
+  }
+}
+
+/**
+ * Replaces an authored PBRMaterial's albedo texture with a real .webp brand image
+ * while preserving the material's existing UV `invertY` convention (glTF textures
+ * use `invertY = false`). Returns true if the material was found and updated.
+ */
+export function swapMaterialAlbedoTexture(
+  scene: Scene,
+  materialName: string,
+  textureUrl: string,
+  opts?: {
+    albedoColor?: Color3;
+    roughness?: number;
+    clearCoat?: number;
+    anisotropy?: number;
+    defaultInvertY?: boolean;
+  },
+): Texture | null {
+  const mat = scene.getMaterialByName(materialName);
+  if (!(mat instanceof PBRMaterial)) return null;
+  const existing = mat.albedoTexture;
+  const invertY = existing instanceof Texture ? existing.invertY : (opts?.defaultInvertY ?? false);
+  const tex = new Texture(textureUrl, scene, false, invertY, Texture.TRILINEAR_SAMPLINGMODE);
+  tex.name = `${materialName}_real_brand`;
+  tex.anisotropicFilteringLevel = opts?.anisotropy ?? 4;
+  if (existing instanceof Texture) {
+    tex.wrapU = existing.wrapU;
+    tex.wrapV = existing.wrapV;
+    tex.uScale = existing.uScale;
+    tex.vScale = existing.vScale;
+    tex.uOffset = existing.uOffset;
+    tex.vOffset = existing.vOffset;
+  }
+  mat.albedoTexture = tex;
+  if (opts?.albedoColor) mat.albedoColor.copyFrom(opts.albedoColor);
+  if (opts?.roughness !== undefined) mat.roughness = opts.roughness;
+  if (opts?.clearCoat !== undefined) {
+    mat.clearCoat.isEnabled = opts.clearCoat > 0;
+    mat.clearCoat.intensity = opts.clearCoat;
+    mat.clearCoat.roughness = 0.28;
+  }
+  return tex;
+}
+
+export interface PropBuilderContext {
+  scene: Scene;
+  lib: Ep1BrandLibrary;
+  parent: TransformNode;
+  meshes: Mesh[];
+}
+
+/**
+ * Builds a realistic rectangular packaged box (e.g. cigarette pack, matchbox,
+ * detergent box, medicine box, soap carton, tea carton) with solid box body and
+ * crisp front + back (and optional top) real-brand graphic panels.
+ */
+export function addBrandedBoxProp(
+  ctx: PropBuilderContext,
+  opts: {
+    name: string;
+    brand: Ep1BrandKey;
+    bodyHex: string;
+    width: number;
+    height: number;
+    depth: number;
+    x: number;
+    y: number;
+    z: number;
+    rotY?: number;
+    rotX?: number;
+    rotZ?: number;
+    roughness?: number;
+    topBrand?: Ep1BrandKey;
+    sides?: "frontBack" | "top" | "allVertical";
+  },
+): Mesh[] {
+  const created: Mesh[] = [];
+  const { scene, lib, parent } = ctx;
+  const body = CreateBox(
+    opts.name,
+    { width: opts.width, height: opts.height, depth: opts.depth },
+    scene,
+  );
+  body.position.set(opts.x, opts.y + opts.height / 2, opts.z);
+  if (opts.rotX) body.rotation.x = opts.rotX;
+  if (opts.rotY) body.rotation.y = opts.rotY;
+  if (opts.rotZ) body.rotation.z = opts.rotZ;
+  body.material = lib.solid(`${opts.name}_body`, opts.bodyHex, opts.roughness ?? 0.56);
+  body.parent = parent;
+  body.isPickable = false;
+  created.push(body);
+
+  const labelMat = lib.labelMaterial(opts.brand, {
+    roughness: opts.roughness ?? 0.48,
+    albedoScale: 0.94,
+  });
+  const eps = 0.0006;
+  const sides = opts.sides ?? "frontBack";
+
+  if (sides === "frontBack" || sides === "allVertical") {
+    for (const sign of [-1, 1]) {
+      const face = CreatePlane(
+        `${opts.name}_face_${sign > 0 ? "b" : "f"}`,
+        { width: opts.width * 0.96, height: opts.height * 0.96 },
+        scene,
+      );
+      face.parent = body;
+      face.position.set(0, 0, sign * (opts.depth / 2 + eps));
+      if (sign > 0) face.rotation.y = Math.PI;
+      face.material = labelMat;
+      face.isPickable = false;
+      created.push(face);
+    }
+  }
+  if (sides === "top" || opts.topBrand) {
+    const topMat = opts.topBrand
+      ? lib.labelMaterial(opts.topBrand, { roughness: opts.roughness ?? 0.48 })
+      : labelMat;
+    const top = CreatePlane(
+      `${opts.name}_top`,
+      { width: opts.width * 0.96, height: opts.depth * 0.96 },
+      scene,
+    );
+    top.parent = body;
+    top.position.set(0, opts.height / 2 + eps, 0);
+    top.rotation.x = Math.PI / 2;
+    top.material = topMat;
+    top.isPickable = false;
+    created.push(top);
+  }
+  ctx.meshes.push(...created);
+  return created;
+}
+
+/**
+ * Builds a realistic multi-part cylindrical bottle, jar, or metal tin with body,
+ * tapered neck/shoulder, screw/crown cap, and upright outward-facing real-brand
+ * wrap sleeve (`createLabelSleeve`).
+ */
+export function addBrandedBottleProp(
+  ctx: PropBuilderContext,
+  opts: {
+    name: string;
+    brand: Ep1BrandKey;
+    bodyHex: string;
+    capHex: string;
+    radius: number;
+    bodyHeight: number;
+    neckHeight?: number;
+    neckRadius?: number;
+    capHeight?: number;
+    capRadius?: number;
+    labelFrac?: number;
+    labelYFrac?: number;
+    x: number;
+    y: number;
+    z: number;
+    rotY?: number;
+    rotX?: number;
+    rotZ?: number;
+    bodyRoughness?: number;
+    bodyMetallic?: number;
+    bodyAlpha?: number;
+    capMetallic?: number;
+    lidBrand?: Ep1BrandKey;
+  },
+): Mesh[] {
+  const created: Mesh[] = [];
+  const { scene, lib, parent } = ctx;
+  const body = CreateCylinder(
+    opts.name,
+    {
+      diameter: opts.radius * 2,
+      height: opts.bodyHeight,
+      tessellation: 16,
+    },
+    scene,
+  );
+  body.position.set(opts.x, opts.y + opts.bodyHeight / 2, opts.z);
+  if (opts.rotX) body.rotation.x = opts.rotX;
+  if (opts.rotY) body.rotation.y = opts.rotY;
+  if (opts.rotZ) body.rotation.z = opts.rotZ;
+  body.material = lib.solid(
+    `${opts.name}_body`,
+    opts.bodyHex,
+    opts.bodyRoughness ?? 0.24,
+    opts.bodyMetallic ?? 0,
+    opts.bodyAlpha ?? 1,
+  );
+  body.parent = parent;
+  body.isPickable = false;
+  created.push(body);
+
+  const labelH = opts.bodyHeight * (opts.labelFrac ?? 0.62);
+  const labelY = (opts.labelYFrac ?? 0) * opts.bodyHeight;
+  const rSleeve = opts.radius + 0.0008;
+  const sleeve = createLabelSleeve(`${opts.name}_label`, rSleeve, rSleeve, labelH, 18, scene);
+  sleeve.parent = body;
+  sleeve.position.y = labelY;
+  sleeve.material = lib.labelMaterial(opts.brand, {
+    roughness: 0.44,
+    albedoScale: 0.94,
+  });
+  sleeve.isPickable = false;
+  created.push(sleeve);
+
+  let topY = opts.bodyHeight / 2;
+  if (opts.neckHeight && opts.neckHeight > 0) {
+    const neckR = opts.neckRadius ?? opts.radius * 0.42;
+    const shoulder = CreateCylinder(
+      `${opts.name}_shoulder`,
+      {
+        diameterBottom: opts.radius * 2,
+        diameterTop: neckR * 2,
+        height: opts.neckHeight * 0.55,
+        tessellation: 16,
+      },
+      scene,
+    );
+    shoulder.parent = body;
+    shoulder.position.y = topY + (opts.neckHeight * 0.55) / 2;
+    shoulder.material = body.material;
+    shoulder.isPickable = false;
+    created.push(shoulder);
+    topY += opts.neckHeight * 0.55;
+
+    const neck = CreateCylinder(
+      `${opts.name}_neck`,
+      {
+        diameter: neckR * 2,
+        height: opts.neckHeight * 0.45,
+        tessellation: 14,
+      },
+      scene,
+    );
+    neck.parent = body;
+    neck.position.y = topY + (opts.neckHeight * 0.45) / 2;
+    neck.material = body.material;
+    neck.isPickable = false;
+    created.push(neck);
+    topY += opts.neckHeight * 0.45;
+  }
+
+  const capH = opts.capHeight ?? 0.014;
+  const capR = opts.capRadius ?? (opts.neckRadius ?? opts.radius * 0.92) * 1.06;
+  const cap = CreateCylinder(
+    `${opts.name}_cap`,
+    {
+      diameter: capR * 2,
+      height: capH,
+      tessellation: 16,
+    },
+    scene,
+  );
+  cap.parent = body;
+  cap.position.y = topY + capH / 2;
+  cap.material = lib.solid(
+    `${opts.name}_cap`,
+    opts.capHex,
+    opts.capMetallic ? 0.28 : 0.42,
+    opts.capMetallic ?? 0,
+  );
+  cap.isPickable = false;
+  created.push(cap);
+
+  if (opts.lidBrand) {
+    const lid = CreateCylinder(
+      `${opts.name}_lid_art`,
+      {
+        diameter: capR * 1.92,
+        height: 0.001,
+        tessellation: 16,
+        faceUV: [new Vector4(0, 0, 1, 1), new Vector4(0, 0, 1, 1), new Vector4(0, 0, 1, 1)],
+      },
+      scene,
+    );
+    lid.parent = cap;
+    lid.position.y = capH / 2 + 0.0006;
+    lid.material = lib.labelMaterial(opts.lidBrand, {
+      roughness: 0.36,
+      metallic: 0.15,
+    });
+    lid.isPickable = false;
+    created.push(lid);
+  }
+
+  ctx.meshes.push(...created);
+  return created;
+}
+
+/**
+ * Builds a flat printed paper item (folded newspaper, stamped airmail envelope,
+ * audio cassette case, instant noodle packet) resting cleanly on a surface.
+ */
+export function addFlatPrintedProp(
+  ctx: PropBuilderContext,
+  opts: {
+    name: string;
+    brand: Ep1BrandKey;
+    edgeHex: string;
+    width: number;
+    thickness: number;
+    depth: number;
+    x: number;
+    y: number;
+    z: number;
+    rotY?: number;
+    rotX?: number;
+    rotZ?: number;
+    roughness?: number;
+  },
+): Mesh[] {
+  return addBrandedBoxProp(ctx, {
+    name: opts.name,
+    brand: opts.brand,
+    bodyHex: opts.edgeHex,
+    width: opts.width,
+    height: opts.thickness,
+    depth: opts.depth,
+    x: opts.x,
+    y: opts.y,
+    z: opts.z,
+    rotY: opts.rotY,
+    rotX: opts.rotX,
+    rotZ: opts.rotZ,
+    roughness: opts.roughness ?? 0.78,
+    sides: "top",
+  });
+}
