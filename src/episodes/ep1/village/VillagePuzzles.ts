@@ -398,9 +398,9 @@ export class VillagePuzzles {
       );
     }
 
-    // Roadside Shop Clue 1: Noodle Stall 1990s Khmer Calendar on real wooden veranda table (Y = 1.45)
+    // Roadside Shop Clue 1: Noodle Stall 1990s Khmer Calendar on real wooden veranda table (Y = 1.456)
     const [nx, nz] = PUZZLE_SPOTS.noodleClue;
-    addPropAt("interact_shop_noodle_clue", nx, 1.45, nz, Math.PI + 0.35, (root) =>
+    addPropAt("interact_shop_noodle_clue", nx, 1.456, nz, Math.PI + 0.45, (root) =>
       this.models.buildNoodleCalendar(root),
     );
 
@@ -423,7 +423,7 @@ export class VillagePuzzles {
       crx,
       0.48,
       crz,
-      0.4,
+      Math.PI - 0.14,
       (root) => this.models.buildMotoCrowbar(root),
       !flags.get("ep1.pickup.interact_shop_crowbar", false),
     );

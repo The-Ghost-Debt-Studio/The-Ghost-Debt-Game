@@ -70,6 +70,111 @@ def counter(K, M, w=1.6, d=0.55, h=0.92, glass_top=True, wood=WOOD):
     return h + (0.006 if glass_top else 0.018), floor + 0.01
 
 
+def veranda_balustrade(K, M, length, style="turned", wood=WOOD):
+    """Detailed Cambodian colonial/Khmer timber veranda balustrade along local +y (from 0 to
+    `length`, base at z = 0, facing road +x):
+      - Chamfered end newel posts with stepped pyramidal Khmer caps & neck collars
+      - Bevelled moulded top handrail with underside cove fillet
+      - Raised bottom shoe rail on monsoon rain-drain spacer blocks
+      - Smooth 14-segment turned vase balusters (or Colonial Khmer diamond-fretwork & spindles)
+      - Wrought-iron corner mounting brackets with rivets
+    """
+    if length < 0.28:
+        return
+    h = 0.78  # balustrade top height above veranda planks (~0.96m total elevation)
+    # 1. End newel posts with stepped Khmer pyramidal caps & neck rings
+    for py in (0.04, length - 0.04):
+        boxm(K[wood], M, (0.0, py, (h + 0.05) * 0.5), (0.082, 0.082, h + 0.05), bevel=0.006)
+        # Molded neck collar + stepped bevelled cap finial
+        boxm(K[wood], M, (0.0, py, h + 0.055), (0.098, 0.098, 0.022), bevel=0.004)
+        boxm(K[wood], M, (0.0, py, h + 0.08), (0.106, 0.106, 0.028), bevel=0.006)
+        lathe(K[wood], [(0.0, 0.0), (0.052, 0.0), (0.036, 0.024), (0.018, 0.044), (0.0, 0.05)],
+              M @ T(0.0, py, h + 0.092), segs=4)
+        # Wrought-iron mounting brackets at top & bottom rails
+        for bz in (0.12, h - 0.04):
+            boxm(K["shop_iron"], M, (0.0, py, bz), (0.094, 0.094, 0.018), bevel=0.002)
+
+    span = length - 0.08
+    cy = length * 0.5
+    # 2. Moulded top handrail (chamfered cap + narrower underside fillet)
+    boxm(K[wood], M, (0.0, cy, h), (0.086, span + 0.04, 0.042), bevel=0.008)
+    boxm(K[wood], M, (0.0, cy, h - 0.03), (0.052, span, 0.024), bevel=0.004)
+    # 3. Raised bottom plinth rail + monsoon water-drainage spacer blocks
+    z_bot = 0.085
+    boxm(K[wood], M, (0.0, cy, z_bot), (0.068, span, 0.042), bevel=0.005)
+    n_blocks = max(2, int(span / 0.55) + 1)
+    for k in range(n_blocks):
+        by = 0.16 + (span - 0.24) * (k / max(1, n_blocks - 1)) if n_blocks > 1 else cy
+        boxm(K[wood], M, (0.0, by, z_bot * 0.5 - 0.005), (0.052, 0.065, z_bot - 0.014), bevel=0.003)
+
+    if style == "colonial" and span >= 0.65:
+        # Colonial Khmer veranda balustrade: upper decorative frieze band with turned spindles +
+        # carved mid-rail + turned classical vase balusters + diamond-fretwork center medallion!
+        z_mid = h - 0.18
+        boxm(K[wood], M, (0.0, cy, z_mid), (0.054, span, 0.03), bevel=0.004)
+        # Upper frieze miniature spindles
+        n_frieze = max(4, int(span / 0.115))
+        f_prof = [(0.013, 0.0), (0.013, 0.02), (0.018, 0.055), (0.011, 0.095), (0.016, 0.115), (0.013, 0.135)]
+        for k in range(n_frieze):
+            by = 0.11 + (span - 0.14) * ((k + 0.5) / n_frieze)
+            lathe(K[wood], f_prof, M @ T(0.0, by, z_mid + 0.012), segs=12, cap_bottom=False)
+        # Main lower turned vase balusters (leaving room for central diamond fretwork panel when wide)
+        has_medallion = span >= 1.15
+        bal_h = z_mid - z_bot - 0.028
+        b_prof = [
+            (0.018, 0.0), (0.018, bal_h * 0.1), (0.012, bal_h * 0.16),
+            (0.024, bal_h * 0.34), (0.022, bal_h * 0.48), (0.011, bal_h * 0.66),
+            (0.019, bal_h * 0.78), (0.013, bal_h * 0.88), (0.018, bal_h * 0.94), (0.018, bal_h),
+        ]
+        n_bal = max(4, int(span / 0.135))
+        for k in range(n_bal):
+            by = 0.11 + (span - 0.14) * ((k + 0.5) / n_bal)
+            if has_medallion and abs(by - cy) < 0.24:
+                continue
+            lathe(K[wood], b_prof, M @ T(0.0, by, z_bot + 0.016), segs=14, cap_bottom=False)
+        if has_medallion:
+            # Framed Khmer diamond-lozenge centerpiece panel — every member meets the
+            # surrounding stiles and rails cleanly at their exact midpoints (zero overhang!).
+            cz = (z_bot + z_mid) * 0.5
+            hy = 0.20
+            hz = (z_mid - z_bot) * 0.5 - 0.015
+            for sy in (-hy, hy):
+                boxm(K[wood], M, (0.0, cy + sy, cz), (0.044, 0.036, bal_h + 0.02), bevel=0.004)
+            # Four exact diamond lozenge bars connecting (left, top, right, bottom) midpoints
+            seg_len = math.hypot(hy, hz)
+            ang = math.atan2(hz, hy)
+            for oy, oz, tilt_x in (
+                (-hy * 0.5, hz * 0.5, ang),
+                (hy * 0.5, -hz * 0.5, ang),
+                (hy * 0.5, hz * 0.5, -ang),
+                (-hy * 0.5, -hz * 0.5, -ang),
+            ):
+                boxm(
+                    K[wood],
+                    M @ T(0.0, cy + oy, cz + oz, tilt=(tilt_x, 0.0)),
+                    (0.0, 0.0, 0.0),
+                    (0.032, seg_len, 0.028),
+                    bevel=0.004,
+                )
+            # Delicate vertical & horizontal cross-bars joining the diamond vertices inside the frame
+            boxm(K[wood], M, (0.0, cy, cz), (0.024, 0.024, hz * 2.0), bevel=0.003)
+            boxm(K[wood], M, (0.0, cy, cz), (0.024, hy * 2.0, 0.024), bevel=0.003)
+            # Carved diamond boss at the center intersection
+            boxm(K[wood], M @ T(0.0, cy, cz, tilt=(math.pi * 0.25, 0.0)), (0.0, 0.0, 0.0), (0.046, 0.09, 0.09), bevel=0.006)
+    else:
+        # Traditional Khmer turned timber balusters + decorative chamfered mid-rail collars
+        bal_h = h - z_bot - 0.05
+        b_prof = [
+            (0.019, 0.0), (0.019, bal_h * 0.08), (0.013, bal_h * 0.14),
+            (0.025, bal_h * 0.30), (0.023, bal_h * 0.44), (0.012, bal_h * 0.62),
+            (0.021, bal_h * 0.74), (0.013, bal_h * 0.85), (0.019, bal_h * 0.92), (0.019, bal_h),
+        ]
+        n_bal = max(3, int(span / 0.13))
+        for k in range(n_bal):
+            by = 0.10 + (span - 0.12) * ((k + 0.5) / n_bal)
+            lathe(K[wood], b_prof, M @ T(0.0, by, z_bot + 0.018), segs=14, cap_bottom=False)
+
+
 def bench(K, M, w=1.5, d=0.34, h=0.45, wood=WOOD):
     boxm(K[wood], M, (0, 0, h - 0.02), (d, w, 0.04), bevel=0.006)
     for y in (-w / 2 + 0.12, w / 2 - 0.12):
@@ -81,7 +186,9 @@ def bench(K, M, w=1.5, d=0.34, h=0.45, wood=WOOD):
 
 def stool(K, M, key="plastic_red"):
     """A moulded plastic stool, the low kind every roadside shop stacks."""
-    lathe(K[key], [(0.0, 0.42), (0.14, 0.42), (0.155, 0.415), (0.155, 0.395), (0.13, 0.39), (0.13, 0.36)], M, segs=24)
+    # Bottom-up profile so lathe() outward normals face upward on top of the seat!
+    lathe(K[key], [(0.13, 0.36), (0.13, 0.39), (0.155, 0.395), (0.155, 0.415), (0.14, 0.42), (0.0, 0.42)], M, segs=24,
+          cap_bottom=False)
     for k in range(4):
         a = k * math.pi / 2 + math.pi / 4
         cylm(K[key], M, (math.cos(a) * 0.1, math.sin(a) * 0.1, 0.38), (math.cos(a) * 0.16, math.sin(a) * 0.16, 0.0),
@@ -153,8 +260,10 @@ def dental_chair(K, M):
     for y in (-0.26, 0.26):
         boxm(K["vinyl_cream"], M, (0.02, y * 0.96, 0.66), (0.44, 0.06, 0.04), bevel=0.015)
         cylm(K["chrome"], M, (0.2, y * 0.9, 0.45), (0.2, y * 0.9, 0.65), 0.014, segs=8)
-    # The spittoon on its swing arm, a glass for rinsing beside it.
+    # The spittoon on its swing arm, with a chrome side-tray supporting the rinsing glass beside it.
     cylm(K["chrome"], M, (0.0, -0.22, 0.42), (0.1, -0.46, 0.8), 0.014, segs=8)
+    cylm(K["chrome"], M, (0.1, -0.46, 0.8), (0.22, -0.42, 0.8), 0.008, segs=6)
+    lathe(K["chrome"], [(0.0, -0.008), (0.042, -0.008), (0.044, 0.0), (0.0, 0.0)], M @ T(0.22, -0.42, 0.8), segs=16)
     from shop_goods import bowl, tumbler
     bowl(K, M @ T(0.12, -0.5, 0.8), 0.11, 0.07, key="porcelain")
     tumbler(K, M @ T(0.22, -0.42, 0.8), r=0.028, h=0.09, liquid="water")
@@ -277,12 +386,23 @@ def motorbike(K, M, paint="plastic_blue"):
         lathe(K["glass"], [(0.0, 0.0105), (0.038, 0.0105), (0.0, 0.0115)],
               M @ T(bar.x - 0.06, y * 0.25, bar.z + 0.36, tilt=(0, -math.pi / 2)), segs=14, cap_bottom=False)
     boxm(K[paint], M, bar + Vector((0.02, 0, -0.02)), (0.16, 0.3, 0.12), bevel=0.04)
-    lathe(K["chrome"], [(0.0, 0.0), (0.07, 0.0), (0.075, 0.03), (0.07, 0.07), (0.0, 0.075)],
-          M @ T(bar.x + 0.08, 0, bar.z - 0.04, tilt=(0, math.pi / 2)), segs=20)
-    lathe(K["glass"], [(0.0, 0.07), (0.066, 0.072), (0.0, 0.09)], M @ T(bar.x + 0.08, 0, bar.z - 0.04, tilt=(0, math.pi / 2)),
-          segs=20, cap_bottom=False)
-    lathe(K["plastic_white"], [(0.0, 0.0), (0.035, 0.0), (0.035, 0.006), (0.0, 0.006)],
-          M @ T(bar.x - 0.02, 0, bar.z + 0.045, tilt=(0, -0.5)), segs=16)
+    # Recessed chrome headlamp rim + glass lens + twin amber turn-signal lamps flanking cowl!
+    lathe(K["chrome"], [(0.0, 0.0), (0.072, 0.0), (0.078, 0.032), (0.072, 0.072), (0.0, 0.076)],
+          M @ T(bar.x + 0.08, 0, bar.z - 0.04, tilt=(0, math.pi / 2)), segs=22)
+    lathe(K["glass"], [(0.0, 0.07), (0.068, 0.072), (0.0, 0.092)], M @ T(bar.x + 0.08, 0, bar.z - 0.04, tilt=(0, math.pi / 2)),
+          segs=22, cap_bottom=False)
+    for y in (-0.125, 0.125):
+        lathe(K["chrome"], [(0.0, 0.0), (0.024, 0.0), (0.024, 0.028), (0.0, 0.03)],
+              M @ T(bar.x + 0.075, y, bar.z - 0.032, tilt=(0, math.pi / 2)), segs=12)
+        lathe(K["orange_fruit"], [(0.0, 0.026), (0.021, 0.026), (0.018, 0.042), (0.0, 0.046)],
+              M @ T(bar.x + 0.075, y, bar.z - 0.032, tilt=(0, math.pi / 2)), segs=12, cap_bottom=False)
+    # Recessed chrome-rimmed speedometer dial & needle
+    lathe(K["chrome"], [(0.0, 0.0), (0.040, 0.0), (0.040, 0.008), (0.0, 0.008)],
+          M @ T(bar.x - 0.02, 0, bar.z + 0.045, tilt=(0, -0.5)), segs=18)
+    lathe(K["porcelain"], [(0.0, 0.0085), (0.034, 0.0085), (0.0, 0.009)],
+          M @ T(bar.x - 0.02, 0, bar.z + 0.045, tilt=(0, -0.5)), segs=18, cap_bottom=False)
+    # Subtle rear license plate blue Cambodian border trim
+    boxm(K["machinery_blue"], M, (-0.918, 0, 0.642), (0.003, 0.145, 0.014))
     # The centre stand down, the kick-start, the footpegs.
     for y in (-0.09, 0.09):
         cylm(K["black_paint"], M, (-0.05, y, 0.3), (-0.12, y * 1.4, 0.0), 0.012, segs=6)
@@ -406,35 +526,72 @@ def sewing_machine(K, M):
 
 
 def dress_form(K, M, silk="shop_hol_silk"):
-    """A tailor's dress form on its tripod, a length of silk pinned round its waist."""
+    """A tailor's dress form on its tripod, a length of silk pinned snugly round its waist,
+    with a crimson silk waist sash hugging the torso and a yellow cloth measuring tape draped
+    over the neck and shoulders (zero floating rings!)."""
     torso = [(0.0, 0.0), (0.12, 0.0), (0.135, 0.06), (0.125, 0.16), (0.105, 0.24), (0.125, 0.32), (0.14, 0.4),
              (0.13, 0.46), (0.09, 0.5), (0.045, 0.52), (0.04, 0.58), (0.045, 0.6), (0.0, 0.61)]
-    lathe(K["vinyl_cream"], torso, M @ T(0, 0, 0.92) @ Matrix.Diagonal((0.78, 1.0, 1.0, 1.0)), segs=24, cap_bottom=True)
+    T_torso = M @ T(0, 0, 0.92) @ Matrix.Diagonal((0.78, 1.0, 1.0, 1.0))
+    lathe(K["vinyl_cream"], torso, T_torso, segs=24, cap_bottom=True)
     lathe(K[WOOD], [(0.0, 0.0), (0.05, 0.0), (0.05, 0.02), (0.0, 0.02)], M @ T(0, 0, 1.53), segs=14)
     cylm(K[WOOD], M, (0, 0, 0.3), (0, 0, 0.93), 0.013, segs=8)
     for k in range(3):
         a = k * math.tau / 3
         cylm(K[WOOD], M, (0, 0, 0.32), (math.cos(a) * 0.28, math.sin(a) * 0.28, 0.0), 0.012, segs=6)
-    skirt = [(0.135, 0.18), (0.145, 0.1), (0.17, -0.1), (0.2, -0.32), (0.22, -0.5)]
-    for k, (r, z) in enumerate(skirt[:-1]):
-        band_mesh = skirt[k:k + 2]
-        lathe(K[silk], [(band_mesh[0][0], band_mesh[0][1]), (band_mesh[1][0], band_mesh[1][1])],
-              M @ T(0, 0, 0.92) @ Matrix.Diagonal((0.82, 1.0, 1.0, 1.0)), segs=24, cap_bottom=False)
-    torus(K["thread_red"], M @ Matrix.Diagonal((0.8, 1.0, 1.0, 1.0)), (0, 0, 0.92 + 0.18), (0, 0, 1), 0.137, 0.006, n=24, m=4)
-    torus(K["thread_yellow"], M @ Matrix.Diagonal((0.8, 1.0, 1.0, 1.0)), (0, 0, 0.92 + 0.44), (0, 0, 1), 0.13, 0.004, n=24, m=4)
+    # Bottom-up silk sampot skirt pinned cleanly around the waist (r=0.128 hugs torso's 0.125 at z=0.16!)
+    skirt = [(0.21, -0.5), (0.19, -0.32), (0.165, -0.1), (0.142, 0.08), (0.128, 0.175)]
+    lathe(K[silk], skirt, T_torso, segs=24, cap_bottom=False)
+    # Snug crimson waist sash wrapped flush around torso at the skirt waistline (z = 0.16..0.21)
+    sash = [(0.129, 0.158), (0.132, 0.175), (0.126, 0.198), (0.119, 0.212)]
+    lathe(K["thread_red"], sash, T_torso, segs=24, cap_bottom=False)
+    # Yellow tailor's cloth measuring tape contoured directly along the elliptical torso surface
+    # (accounting for the 0.78 X-scale on T_torso so there is ZERO air gap from any angle!)
+    def _torso_r(zq):
+        for (r0, z0), (r1, z1) in zip(torso, torso[1:]):
+            if z0 <= zq <= z1 and z1 > z0:
+                return r0 + (r1 - r0) * ((zq - z0) / (z1 - z0))
+        return 0.045
+
+    def _front_pt(y, zq):
+        r = _torso_r(zq)
+        x_ell = math.sqrt(max(0.0, r * r - y * y))
+        return (0.78 * x_ell + 0.0045, y, 0.92 + zq)
+
+    tape_pts = [
+        _front_pt(-0.040, 0.23),
+        _front_pt(-0.042, 0.30),
+        _front_pt(-0.044, 0.38),
+        _front_pt(-0.044, 0.44),
+        _front_pt(-0.044, 0.49),
+        _front_pt(-0.038, 0.52),
+        (0.0, -0.044, 0.92 + 0.534),
+        (-(0.78 * 0.043 + 0.0045), 0.0, 0.92 + 0.538),
+        (0.0, 0.044, 0.92 + 0.534),
+        _front_pt(0.038, 0.52),
+        _front_pt(0.044, 0.49),
+        _front_pt(0.044, 0.44),
+        _front_pt(0.044, 0.38),
+        _front_pt(0.042, 0.30),
+        _front_pt(0.040, 0.25),
+    ]
+    tube(K["thread_yellow"], M, tape_pts, 0.0055, segs=6)
 
 
 def hood_dryer(K, M):
-    """A standing hood hair dryer: five-legged foot, the pole, its arm and the hood."""
+    """A standing hood hair dryer: five-legged foot, pole, curved gooseneck arm joined cleanly
+    into the hood swivel cap, and outward-normal pink hood shell."""
     for k in range(5):
         a = k * math.tau / 5
         cylm(K["chrome"], M, (0, 0, 0.06), (math.cos(a) * 0.3, math.sin(a) * 0.3, 0.03), 0.012, segs=6)
         sphere(K["plastic_black"], M, (math.cos(a) * 0.3, math.sin(a) * 0.3, 0.025), 0.025, 8, 5)
-    cylm(K["chrome"], M, (0, 0, 0.04), (0, 0, 1.1), 0.018, segs=10)
-    cylm(K["chrome"], M, (0, 0, 1.1), (0.22, 0, 1.25), 0.014, segs=8)
+    cylm(K["chrome"], M, (0, 0, 0.04), (0, 0, 1.18), 0.018, segs=10)
+    # Curved chrome gooseneck arm connecting pole top solidly into hood top swivel cap at H@(0,0,0.35)
+    tube(K["chrome"], M, [(0.0, 0.0, 1.15), (0.02, 0.0, 1.48), (0.132, 0.0, 1.487)], 0.014, segs=10)
     H = M @ T(0.3, 0, 1.18, tilt=(0, -0.5))
-    lathe(K["plastic_pink"], [(0.0, 0.32), (0.08, 0.31), (0.16, 0.27), (0.2, 0.18), (0.21, 0.04), (0.2, 0.0),
-                              (0.185, 0.0), (0.195, 0.04), (0.185, 0.17), (0.15, 0.25), (0.0, 0.29)], H, segs=28, cap_bottom=False)
+    # Reversed to bottom-up outer shell -> top-down inner shell so BOTH walls have outward normals!
+    lathe(K["plastic_pink"], [(0.0, 0.29), (0.15, 0.25), (0.185, 0.17), (0.195, 0.04), (0.185, 0.0),
+                              (0.2, 0.0), (0.21, 0.04), (0.2, 0.18), (0.16, 0.27), (0.08, 0.31), (0.0, 0.32)],
+          H, segs=28, cap_bottom=False)
     lathe(K["chrome"], [(0.0, 0.32), (0.06, 0.32), (0.06, 0.38), (0.0, 0.38)], H, segs=16)
     boxm(K["plastic_white"], M, (0, 0, 1.0), (0.1, 0.08, 0.14), bevel=0.02)
     sphere(K["plastic_black"], M, (0.05, 0, 1.03), 0.012, 8, 5)
@@ -504,22 +661,26 @@ def radio(K, M, w=0.42):
 
 
 def desk_fan(K, M, s=1.0):
-    """A desk fan: round foot, stand, motor, four blades in their wire cage."""
+    """A desk fan: round foot, stand, motor, spinner hub, four blades in their wire cage."""
     S = M @ Matrix.Scale(s, 4)
     lathe(K["plastic_cream"], [(0.0, 0.0), (0.12, 0.0), (0.12, 0.03), (0.05, 0.05), (0.0, 0.05)], S, segs=24)
-    cylm(K["chrome"], S, (0, 0, 0.05), (0, 0, 0.3), 0.012, segs=8)
+    cylm(K["chrome"], S, (0, 0, 0.045), (0, 0, 0.36), 0.012, segs=10)
     H = S @ T(0, 0, 0.36, tilt=(0, math.pi / 2 - 0.1))
     lathe(K["plastic_cream"], [(0.0, -0.1), (0.05, -0.09), (0.055, 0.0), (0.02, 0.03), (0.0, 0.03)], H, segs=16)
+    # Center spinner hub & shaft connecting the 4 blue blades cleanly to the motor nose
+    lathe(K["plastic_blue"], [(0.0, 0.028), (0.028, 0.03), (0.026, 0.062), (0.014, 0.072), (0.0, 0.074)], H, segs=16)
     for k in range(4):
         a = k * math.pi / 2
         R = H @ Matrix.Translation((0, 0, 0.05)) @ Matrix.Rotation(a, 4, "Z")
-        extrude_outline(K["plastic_blue"], R, [(0.02, -0.02), (0.13, -0.05), (0.15, 0.0), (0.12, 0.04), (0.02, 0.02)], 0.003)
+        extrude_outline(K["plastic_blue"], R, [(0.016, -0.02), (0.13, -0.05), (0.15, 0.0), (0.12, 0.04), (0.016, 0.02)], 0.003)
     for z, r in ((0.03, 0.17), (0.08, 0.17), (0.11, 0.1)):
         torus(K["chrome"], H, (0, 0, z), (0, 0, 1), r, 0.0025, n=28, m=4)
     for k in range(16):
         a = k / 16 * math.tau
         tube(K["chrome"], H, [(math.cos(a) * 0.17, math.sin(a) * 0.17, 0.03), (math.cos(a) * 0.17, math.sin(a) * 0.17, 0.08),
                               (math.cos(a) * 0.1, math.sin(a) * 0.1, 0.11), (0, 0, 0.12)], 0.0015, segs=3)
+    # Small chrome center grille badge where all 16 cage wires meet
+    lathe(K["chrome"], [(0.0, 0.117), (0.024, 0.117), (0.024, 0.123), (0.0, 0.124)], H, segs=16)
 
 
 def wall_clock(K, M, r=0.15, pendulum=False):
@@ -539,7 +700,7 @@ def wall_clock(K, M, r=0.15, pendulum=False):
         boxm(K["black_paint"], M @ Matrix.Rotation(a, 4, "X"), (0.003, 0, r * 0.84), (0.002, 0.006 if k % 3 else 0.012, 0.022))
     for a, length, wdt in ((0.9, r * 0.55, 0.008), (-2.2, r * 0.8, 0.005)):
         boxm(K["black_paint"], M @ Matrix.Rotation(a, 4, "X"), (0.005, 0, length / 2), (0.002, wdt, length))
-    lathe(K["glass"], [(0.0, 0.025), (r, 0.0), (r + 0.002, 0.0)], M @ T(0.004, 0, 0, tilt=(0, math.pi / 2)), segs=32, cap_bottom=False)
+    lathe(K["glass"], [(r + 0.002, 0.0), (r, 0.0), (0.0, 0.025)], M @ T(0.004, 0, 0, tilt=(0, math.pi / 2)), segs=32, cap_bottom=False)
 
 
 def balance_scale(K, M):
@@ -561,8 +722,12 @@ def lpg_cylinder(K, M, paint="plastic_red"):
     lathe(K[paint], [(0.0, 0.02), (0.14, 0.02), (0.15, 0.06), (0.15, 0.46), (0.12, 0.54), (0.05, 0.57), (0.0, 0.57)], M, segs=24)
     lathe(K[paint], [(0.13, 0.0), (0.14, 0.0), (0.14, 0.05), (0.13, 0.05)], M, segs=24, cap_bottom=False)
     lathe(K["brass"], [(0.0, 0.57), (0.02, 0.57), (0.02, 0.62), (0.012, 0.64), (0.0, 0.64)], M, segs=12)
-    torus(K[paint], M, (0, 0, 0.66), (0, 1, 0), 0.07, 0.01, n=16, m=5)
-    tube(K["rubber"], M, [(0.02, 0, 0.62), (0.1, 0, 0.6), (0.25, 0.1, 0.4), (0.35, 0.2, 0.62)], 0.007, segs=6)
+    # Horizontal valve guard collar ring welded on two struts to the tank shoulder (never floating!)
+    torus(K[paint], M, (0, 0, 0.645), (0, 0, 1), 0.085, 0.01, n=20, m=6)
+    for y in (-0.085, 0.085):
+        cylm(K[paint], M, (0, y, 0.54), (0, y, 0.645), 0.01, segs=8)
+    # Coiled rubber hose resting naturally down the shoulder onto the floor
+    tube(K["rubber"], M, [(0.02, 0, 0.61), (0.09, 0.02, 0.58), (0.16, 0.06, 0.44), (0.19, 0.12, 0.18), (0.20, 0.16, 0.012)], 0.007, segs=6)
 
 
 def drum(K, M, paint="plastic_blue", r=0.29, h=0.88):
@@ -572,7 +737,9 @@ def drum(K, M, paint="plastic_blue", r=0.29, h=0.88):
         prof += [(r, z - 0.02), (r + 0.012, z), (r, z + 0.02)]
     prof += [(r, h - 0.03), (r + 0.004, h - 0.02), (r, h - 0.012), (r - 0.01, h), (0.0, h - 0.004)]
     lathe(K[paint], prof, M, segs=32)
-    lathe(K["steel"], [(0.0, 0.0), (0.03, 0.0), (0.03, 0.012), (0.0, 0.012)], M @ T(r * 0.55, 0, h - 0.004), segs=10)
+    # Large 2-inch & small 3/4-inch threaded steel drum bung plugs
+    lathe(K["steel"], [(0.0, 0.0), (0.032, 0.0), (0.032, 0.014), (0.022, 0.018), (0.0, 0.018)], M @ T(r * 0.55, 0, h - 0.004), segs=12)
+    lathe(K["steel"], [(0.0, 0.0), (0.016, 0.0), (0.016, 0.012), (0.0, 0.014)], M @ T(-r * 0.52, 0.06, h - 0.004), segs=10)
 
 
 def tyre(K, M, r=0.29, w=0.075):

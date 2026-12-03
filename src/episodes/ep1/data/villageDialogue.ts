@@ -63,24 +63,6 @@ export function villageVoiceUrls(asset: string): string[] {
 }
 
 export const VILLAGE_DIALOGUE = {
-  "E1-V01-SHOP": {
-    id: "E1-V01-SHOP",
-    asset: "vo_village_km_E1-V01-SHOP",
-    speaker: "Sora",
-    wave: "act1",
-    acoustic: "close",
-    text: "Wait… did someone just pull that gate shut?",
-    km: "អេ… មិញដូចមានគេទាញទ្វារដែកបិទ?",
-    clip: 1.78,
-    seconds: 3.69,
-    chunks: [
-      {
-        en: "Wait… did someone just pull that gate shut?",
-        km: "អេ… មិញដូចមានគេទាញទ្វារដែកបិទ?",
-        at: 0,
-      },
-    ],
-  },
   "E1-V02-NOODLE": {
     id: "E1-V02-NOODLE",
     asset: "vo_village_km_E1-V02-NOODLE",

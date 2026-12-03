@@ -44,6 +44,7 @@ import { KmaochDescent, type DescentEvent } from "./KmaochDescent";
 import { captureClimbTrees, type ClimbTree } from "./pagodaTrees";
 import { ClimbSounds } from "./audio/climbSounds";
 import { PagodaKrasue } from "./PagodaKrasue";
+import { applyPagodaRealisticUpgrades } from "./PagodaRealisticUpgrades";
 import { zoneDistance } from "./PagodaZones";
 import {
   LOST_GARDEN,
@@ -165,6 +166,8 @@ export class WhisperingPagoda {
         beltTemplates = captureBeltTemplates(container);
         this.climbTrees = captureClimbTrees(container);
         waterUvs(container);
+        const realisticUpgrades = applyPagodaRealisticUpgrades(g.scene, container);
+        g.scene.onDisposeObservable.addOnce(() => realisticUpgrades.dispose());
       },
       coarse: { pattern: /leaf|leaves|fern|bark|bamboo/, cellSize: 24 },
       group: zoneOf,
