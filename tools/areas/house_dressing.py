@@ -343,7 +343,8 @@ def store(coll, m, rng):
     for k in range(6):
         HP.bottle(b, m, 5.2 + 0.08 * k, 30.35, FLOOR, rng, h=rng.uniform(0.22, 0.3))
     b.build(coll)
-    for k, (x, y) in enumerate(((1.25, 28.0), (1.3, 30.1))):
+    # Place dress_store_basket_1 at y = 29.72 (well clear of store_shelving at y = 30.15..30.57)
+    for k, (x, y) in enumerate(((1.25, 28.0), (1.3, 29.72))):
         import_model(coll, "wicker_basket_01", (x, y, FLOOR), rot_deg=rng.uniform(0, 90), name=f"dress_store_basket_{k}", collide=False)
     import_model(coll, "wooden_crate_01", (6.3, 28.0, FLOOR), rot_deg=5, name="dress_store_crate", collide=False)
 

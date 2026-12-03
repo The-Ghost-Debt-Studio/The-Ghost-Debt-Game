@@ -14,6 +14,7 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
 import { StudioBrandLibrary, type StudioBrandId } from "./StudioKhmerLabels";
+import { swapMaterialAlbedoTexture, villageBrandTextureUrl } from "../village/VillageBrandLibrary";
 
 /**
  * Exact GLB node-name patterns of crude placeholder props that `StudioKhmerProps`
@@ -118,6 +119,17 @@ export class StudioKhmerProps {
     // Zone 4: Hall / Kitchen & Back Bedroom
     this.buildHallAndKitchenProps();
     this.buildBedroomWashstandProps();
+
+    // Ensure Studio's books atlas A carries 100% authentic Khmer/French/classic covers (zero Thai)
+    for (const matName of ["M_studio_book_books_a", "M_studio_book_books_a_LM"]) {
+      const tex = swapMaterialAlbedoTexture(
+        scene,
+        matName,
+        villageBrandTextureUrl("real_books_atlas_a"),
+        { defaultInvertY: false },
+      );
+      if (tex) scene.onDisposeObservable.addOnce(() => tex.dispose());
+    }
   }
 
   private hideOriginalPlaceholders(): number {

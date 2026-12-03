@@ -62,79 +62,14 @@ export const onGround = (feet: { y: number }): boolean => feet.y < 1.3;
 
 // ------------------------------------------------------------------ 1. the road
 /**
- * The roadside shops (tools/areas/village_road.py; openShopInteriors.ts): every shop open
- * and lit, nobody in any of them. As Sora walks the road their keepers close up ahead of
- * her, never seen: the light inside goes off and a folding iron gate is dragged across the
- * doorway from inside. The shops holding the gate's clues (0, 2, 5)
- * stay open. The porch lamps stay on all night.
+ * The roadside shops (tools/areas/village_road.py; openShopInteriors.ts): every shop stands
+ * open and lit to the rain with nobody inside, everything left mid-task — a steaming noodle
+ * pot, a cigarette burning down in its tin ashtray, and a cooling motorbike engine ticking.
  */
-export interface ShopClosing {
-  shop: number;
-  /** Its doorway: between the front wall's two pieces (col_vroad_shop_N_front_a/_b). */
-  gate: boolean;
-  /** The doorway's middle, on the deck (for distance and view). */
-  door: Vector3;
-}
-
-export const SHOP_CLOSINGS: readonly ShopClosing[] = [
-  { shop: 6, gate: true, door: new Vector3(-11.46, 0.48, 46.3) },
-  { shop: 7, gate: false, door: new Vector3(24.95, 0.51, 47.2) },
-  { shop: 3, gate: true, door: new Vector3(-25.15, 0.49, 56.68) },
-];
-
-/** On the road between the two rows of shops (not in a shop, not through the gate). */
-export function onRoad(feet: { x: number; y: number; z: number }): boolean {
-  return feet.z > 47.4 && feet.z < 56.2 && feet.x > -34 && feet.x < 34 && onGround(feet);
-}
-
-/**
- * A shop closes when Sora, out on the road, is 7-26 m from it and has it in front of her
- * (within 55 degrees), `ROAD_GAP` after the last one closed; never in the first moments.
- */
-export const ROAD_GAP = 20;
-
-export function shopCloseDue(
-  feet: { x: number; y: number; z: number },
-  forward: Flat,
-  door: Flat,
-  sinceStart: number,
-  sinceLast: number,
-): boolean {
-  if (!onRoad(feet) || sinceStart < PACE.opening || sinceLast < ROAD_GAP) return false;
-  const d = flatDistance(feet, door);
-  return d > 7 && d < 26 && facing(forward, feet, door) > 0.57;
-}
-
-/** The closing, after it starts (s): the light inside goes, the gate is hauled, it is done. */
-export const CLOSING = { lightIn: 0, gateFrom: 0.9, gateTakes: 4.6, done: 6.4 } as const;
-
-/**
- * The gate's travel at time `t` after it starts hauling (0 open .. 1 across): hauled in
- * three pulls, each easing in and out, a catch between them, as a man drags a sticky
- * scissor gate from inside.
- */
-export function gateTravel(t: number): number {
-  const pulls = [
-    { at: 0, takes: 1.25, to: 0.42 },
-    { at: 1.6, takes: 1.1, to: 0.8 },
-    { at: 3.05, takes: 1.2, to: 1 },
-  ];
-  let travel = 0;
-  for (const p of pulls) {
-    if (t <= p.at) break;
-    const k = Math.min(1, (t - p.at) / p.takes);
-    const eased = k * k * (3 - 2 * k);
-    const from = travel;
-    travel = from + (p.to - from) * eased;
-    if (k < 1) break;
-  }
-  return Math.max(0, Math.min(1, travel));
-}
-
-/** The noodle stall left mid-meal: the pot on its stove, the table by the lamp. */
+/** The noodle stall left mid-meal: the pot on its stove, the ashtray on the table by the lamp. */
 export const NOODLE = {
-  pot: new Vector3(-1.57, 1.2, 58.08),
-  ashtray: new Vector3(-1.38, 1.465, 57.62),
+  pot: new Vector3(1.196, 1.204, 58.576),
+  ashtray: new Vector3(-2.068, 1.456, 57.395),
 } as const;
 /** The moto shop's bench: an engine on it, just run and stopped, ticking as it cools. */
 export const MOTO_ENGINE = new Vector3(12.6, 1.0, 61.0);

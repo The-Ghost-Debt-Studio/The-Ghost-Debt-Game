@@ -157,7 +157,7 @@ describe("Episode 1 Village dialogue catalog", () => {
   const lines = Object.values(VILLAGE_DIALOGUE);
 
   it("ships complete bilingual copy with synced audio assets for every village line", () => {
-    expect(lines.length).toBe(81);
+    expect(lines.length).toBe(80);
     for (const line of lines) {
       expect(line.text.trim().length).toBeGreaterThan(0);
       expect(line.km.trim().length).toBeGreaterThan(0);
@@ -262,7 +262,7 @@ describe("VillageVoice runtime player", () => {
     expect(r.sayCalls.length).toBe(1);
 
     // Non-yielding call cuts and disposes the previous spatial whisper.
-    const second = r.voice.say("E1-V01-SHOP", { cooldownSeconds: 10 });
+    const second = r.voice.say("E1-V03-BARBER-1", { cooldownSeconds: 10 });
     await vi.waitFor(() => expect(r.sayCalls.length).toBe(2));
     expect(r.createdSounds[0].stop).toHaveBeenCalledTimes(1);
     expect(r.createdSounds[0].dispose).toHaveBeenCalledTimes(1);
@@ -272,15 +272,15 @@ describe("VillageVoice runtime player", () => {
     await Promise.all([first, second]);
 
     // Immediate repeat inside cooldown window is suppressed.
-    await r.voice.say("E1-V01-SHOP", { cooldownSeconds: 10 });
+    await r.voice.say("E1-V03-BARBER-1", { cooldownSeconds: 10 });
     expect(r.sayCalls.length).toBe(2);
   });
 
   it("falls back cleanly to timed subtitles when audio is unavailable and stops cleanly", async () => {
     const r = makeVoiceRig({ audio: false });
-    const p = r.voice.say("E1-V01-SHOP");
+    const p = r.voice.say("E1-V02-NOODLE");
     await vi.waitFor(() => expect(r.sayCalls.length).toBe(1));
-    expect(r.sayCalls[0].text).toBe(VILLAGE_DIALOGUE["E1-V01-SHOP"].text);
+    expect(r.sayCalls[0].text).toBe(VILLAGE_DIALOGUE["E1-V02-NOODLE"].text);
     r.voice.stop(true);
     expect(r.hide).toHaveBeenCalledTimes(1);
     r.sayCalls[0].resolve();

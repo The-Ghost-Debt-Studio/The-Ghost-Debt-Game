@@ -546,32 +546,97 @@ def _upgrade_interior_props(coll, m, plain, world_uvs_fn):
     _box_bm(bm_map, (-0.564, 0.08, 0.258), (0.003, 0.11, 0.065), rot=Euler((0.06, 0.05, 0.02)), bevel=0.001, segs=1)
     _bm_obj("taxi_door_folded_map", bm_map, plain("M_cab_aged_map", (0.36, 0.29, 0.19), 0.88, 0.0), coll, smooth=True)
 
-    # 2. Upgraded Phnom Penh Taximeter (hired flag folded down!)
-    mx, my, mz = -0.495, -0.422, 0.728
+    # 2. Museum-grade vintage Phnom Penh Mechanical Taximeter (cast crinkle-black housing with
+    #    hooded visor, cooling fins, bolted A-pillar swivel mount, stepped brass bezel with screws,
+    #    knurled tariff knob, curved chrome flag arm with red-enamel paddle & armored drive cable!)
+    _build_detailed_taximeter(coll, m)
+
+
+def _build_detailed_taximeter(coll, m):
+    """Builds the vintage cast-enamel mechanical Phnom Penh taximeter on Sora's right cowl."""
+    mx, my, mz = -0.442, -0.402, 0.758
+
+    # 1. Stepped cast crinkle-enamel main housing + hooded top glare visor + side cooling ribs + armored cable
     bm_mcase = bmesh.new()
-    _box_bm(bm_mcase, (mx, my, mz), (0.122, 0.078, 0.092), bevel=0.008, segs=2)
+    _box_bm(bm_mcase, (mx, my, mz), (0.122, 0.074, 0.092), bevel=0.009, segs=3)
+    # Recessed stepped front body lip & sloped top visor brow shielding the fare readout from cabin glare
+    _box_bm(bm_mcase, (mx, my + 0.039, mz + 0.045), (0.118, 0.022, 0.010), rot=Euler((math.radians(-10), 0, 0)), bevel=0.003, segs=2)
+    for sx in (-0.062, 0.062):
+        for rk in range(4):
+            _box_bm(bm_mcase, (mx + sx, my - 0.004, mz - 0.025 + rk * 0.0165), (0.0055, 0.052, 0.0055), bevel=0.002, segs=1)
+    # Outer-side cast swivel mount lug & bottom cable gland collar + curved armored drive cable into lower cowl
+    _box_bm(bm_mcase, (mx - 0.060, my - 0.010, mz), (0.020, 0.034, 0.040), bevel=0.004, segs=1)
+    _cyl_bm(bm_mcase, (mx - 0.018, my - 0.010, mz - 0.044), (mx - 0.018, my - 0.010, mz - 0.064), 0.0105, 0.0085, segs=10)
+    cable_pts = [
+        (mx - 0.018, my - 0.010, mz - 0.062),
+        (mx - 0.030, my - 0.026, mz - 0.094),
+        (mx - 0.050, my - 0.050, mz - 0.122),
+        (mx - 0.072, my - 0.078, mz - 0.140),
+    ]
+    for p0, p1 in zip(cable_pts, cable_pts[1:]):
+        _cyl_bm(bm_mcase, p0, p1, 0.0062, 0.0062, segs=8)
     _bm_obj("taxi_meter_case", bm_mcase, m["wrinkle_enamel"], coll, smooth=True)
 
+    # 2. Stepped aged-brass outer bezel frame, 4 corner screws, serial plate, bolted cowl bracket & knurled knob
     bm_mtrim = bmesh.new()
-    _box_bm(bm_mtrim, (mx, my + 0.039, mz + 0.006), (0.104, 0.006, 0.052), bevel=0.002, segs=1)
-    _cyl_bm(bm_mtrim, (mx - 0.056, my, mz), (-0.59, my - 0.02, mz + 0.01), 0.007, 0.007, segs=10)
-    _cyl_bm(bm_mtrim, (mx + 0.058, my, mz + 0.015), (mx + 0.115, my + 0.008, mz - 0.012), 0.0042, 0.0042, segs=10)
-    _cyl_bm(bm_mtrim, (mx - 0.062, my, mz - 0.015), (mx - 0.084, my + 0.012, mz - 0.026), 0.004, 0.004, segs=10)
+    # Recessed stepped bezel rails framing the fare readout (top, bottom, left, right)
+    _box_bm(bm_mtrim, (mx, my + 0.039, mz + 0.030), (0.104, 0.009, 0.008), bevel=0.002, segs=1)
+    _box_bm(bm_mtrim, (mx, my + 0.039, mz - 0.018), (0.104, 0.009, 0.008), bevel=0.002, segs=1)
+    _box_bm(bm_mtrim, (mx - 0.049, my + 0.039, mz + 0.006), (0.008, 0.009, 0.052), bevel=0.002, segs=1)
+    _box_bm(bm_mtrim, (mx + 0.049, my + 0.039, mz + 0.006), (0.008, 0.009, 0.052), bevel=0.002, segs=1)
+    # 4 tiny domed brass bezel screws
+    for sx in (-0.048, 0.048):
+        for sz in (-0.017, 0.029):
+            _cyl_bm(bm_mtrim, (mx + sx, my + 0.041, mz + sz), (mx + sx, my + 0.046, mz + sz), 0.0032, 0.0026, segs=8)
+    # Engraved brass manufacturer serial tag below the main fare window + knurled reset knob beside it
+    _box_bm(bm_mtrim, (mx + 0.010, my + 0.038, mz - 0.031), (0.060, 0.004, 0.011), bevel=0.001, segs=1)
+    _cyl_bm(bm_mtrim, (mx - 0.038, my + 0.036, mz - 0.031), (mx - 0.038, my + 0.049, mz - 0.031), 0.0082, 0.0078, segs=14)
+    # Bolted cowl-shroud mounting flange plate & swivel arm anchoring solidly into the contoured right cowl!
+    _box_bm(bm_mtrim, (-0.518, my - 0.010, mz + 0.002), (0.016, 0.048, 0.058), rot=Euler((0, 0, math.radians(-22))), bevel=0.003, segs=1)
+    _cyl_bm(bm_mtrim, (mx - 0.058, my - 0.010, mz + 0.002), (-0.518, my - 0.010, mz + 0.002), 0.009, 0.010, segs=12)
+    # Left-side sculpted brass flag pivot boss + collar
+    _cyl_bm(bm_mtrim, (mx + 0.058, my + 0.006, mz + 0.012), (mx + 0.074, my + 0.008, mz + 0.012), 0.0115, 0.0095, segs=12)
     _bm_obj("taxi_meter_brass", bm_mtrim, m["brass"], coll, smooth=True)
 
-    fw, fh = 0.047, 0.022
+    # 3. Sleek curved chrome flag arm angled cleanly upward-left (100% clear of dash rails & glovebox handle!)
+    bm_mchr = bmesh.new()
+    arm_pts = [
+        (mx + 0.068, my + 0.008, mz + 0.012),
+        (mx + 0.082, my + 0.012, mz + 0.018),
+        (mx + 0.095, my + 0.015, mz + 0.027),
+        (mx + 0.106, my + 0.017, mz + 0.036),
+    ]
+    for p0, p1 in zip(arm_pts, arm_pts[1:]):
+        _cyl_bm(bm_mchr, p0, p1, 0.0042, 0.0042, segs=10)
+    # Chrome collar trim bar along the hired flag lower spine + two tiny top tariff plunger buttons
+    _box_bm(bm_mchr, (mx + 0.104, my + 0.018, mz + 0.032), (0.042, 0.0065, 0.005), rot=Euler((0, math.radians(-28), 0)), bevel=0.001, segs=1)
+    for bx in (-0.026, 0.026):
+        _cyl_bm(bm_mchr, (mx + bx, my + 0.008, mz + 0.045), (mx + bx, my + 0.008, mz + 0.055), 0.0068, 0.0058, segs=10)
+    _bm_obj("taxi_meter_chrome", bm_mchr, m["chrome"], coll, smooth=True)
+
+    # 4. Crisp recessed mechanical fare readout face
+    fw, fh = 0.045, 0.021
     _make_mesh(
         "taxi_meter_face",
-        [(mx + fw, my + 0.0425, mz + 0.006 - fh), (mx - fw, my + 0.0425, mz + 0.006 - fh),
-         (mx - fw, my + 0.0425, mz + 0.006 + fh), (mx + fw, my + 0.0425, mz + 0.006 + fh)],
+        [(mx + fw, my + 0.0395, mz + 0.006 - fh), (mx - fw, my + 0.0395, mz + 0.006 - fh),
+         (mx - fw, my + 0.0395, mz + 0.006 + fh), (mx + fw, my + 0.0395, mz + 0.006 + fh)],
         [(0, 1, 2, 3)],
         m["meter_face"],
         coll,
         uvs=[(0, 0), (1, 0), (1, 1), (0, 1)],
         smooth=False,
     )
+
+    # 5. Sculpted bevelled dark crimson-enamel HIRED flag paddle mounted cleanly onto the upward chrome arm
     bm_flag = bmesh.new()
-    _box_bm(bm_flag, (mx + 0.118, my + 0.010, mz - 0.020), (0.046, 0.004, 0.026), rot=Euler((0, math.radians(28), 0)), bevel=0.002, segs=1)
+    _box_bm(
+        bm_flag,
+        (mx + 0.108, my + 0.018, mz + 0.044),
+        (0.042, 0.005, 0.023),
+        rot=Euler((0, math.radians(-28), 0)),
+        bevel=0.0022,
+        segs=2,
+    )
     _bm_obj("taxi_meter_flag", bm_flag, m["red_enamel"], coll, smooth=True)
 
 
@@ -1198,51 +1263,94 @@ def _upgrade_pillars_and_cowl(coll, m, world_uvs_fn):
             obj.data.update()
         bm.free()
 
+    def _loft_strip(bm, inner_pts, outer_pts, z_bots, z_tops):
+        """Loft a closed, outward-facing smooth curved panel along paired inner/outer XY rails."""
+        rings = []
+        for (xi, yi), (xo, yo), zb, zt in zip(inner_pts, outer_pts, z_bots, z_tops):
+            rings.append([
+                bm.verts.new((xi, yi, zb)),
+                bm.verts.new((xi, yi, zt)),
+                bm.verts.new((xo, yo, zt)),
+                bm.verts.new((xo, yo, zb)),
+            ])
+        for rA, rB in zip(rings, rings[1:]):
+            for k in range(4):
+                kn = (k + 1) % 4
+                bm.faces.new((rA[k], rA[kn], rB[kn], rB[k]))
+        bm.faces.new(list(reversed(rings[0])))
+        bm.faces.new(rings[-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+
+    # Smooth contoured matte-leatherette interior corner cowl shrouds (sealing the Rosalie dash-end
+    # curve cleanly into both curved grey A-pillars with ZERO protruding boxes & ZERO specular glare!)
     bm_trim = bmesh.new()
-    rake = Euler((-0.166, 0.0, 0.0), "XYZ")
     for side in (-1.0, 1.0):
-        # Slim matte rubber windscreen vertical inner gasket hugging the glass opening cleanly
-        # (NEVER pokes obliquely through the curved Rosalie A-pillar headliner!)
-        _box_bm(
-            bm_trim,
-            (side * 0.486, -0.474, 0.996),
-            (0.014, 0.022, 0.268),
-            rot=rake,
-            bevel=0.003,
-            segs=2,
-        )
-        # Lower cowl corner blocker tucked cleanly BELOW the walnut dash top rail to seal corner light leaks
-        _box_bm(
-            bm_trim,
-            (side * 0.514, -0.486, 0.728),
-            (0.048, 0.056, 0.252),
-            bevel=0.006,
-            segs=2,
-        )
-    # Upper windscreen header trim rail bridging cleanly inside the A-pillars
+        # 6-station curve hugging 8-10 mm cabin-ward of the raw dash-end sheet and tucking flush into
+        # the front crease of the curved Rosalie A-pillar at (side * 0.534, -0.378)
+        in_xy = [
+            (side * 0.474, -0.478),
+            (side * 0.488, -0.465),
+            (side * 0.500, -0.448),
+            (side * 0.511, -0.424),
+            (side * 0.521, -0.398),
+            (side * 0.535, -0.376),
+        ]
+        out_xy = [
+            (side * 0.488, -0.512),
+            (side * 0.508, -0.502),
+            (side * 0.526, -0.486),
+            (side * 0.540, -0.460),
+            (side * 0.548, -0.424),
+            (side * 0.552, -0.386),
+        ]
+        z_bot = [0.608] * 6
+        z_top = [0.848, 0.851, 0.855, 0.860, 0.865, 0.869]
+        _loft_strip(bm_trim, in_xy, out_xy, z_bot, z_top)
+    # Upper windscreen header trim rail bridging cleanly inside the A-pillars (zero side A-pillar clipping!)
     _box_bm(
         bm_trim,
         (0.0, -0.446, 1.148),
-        (0.985, 0.044, 0.034),
+        (0.960, 0.044, 0.034),
         bevel=0.006,
         segs=2,
     )
     _bm_obj("taxi_interior_apillar_trim", bm_trim, m["pillar_trim"], coll, smooth=True)
 
-    # Full-width beveled walnut dashboard top cowl molding tying cleanly into both cowl jambs
+    # Full-width beveled walnut dashboard top cowl molding with smooth curved wrap-around corner returns
+    # tying seamlessly into the curved Rosalie grey A-pillars (no abrupt cut end & no vertical cheek post!)
     bm_cap = bmesh.new()
     _box_bm(
         bm_cap,
         (0.0, -0.486, 0.858),
-        (1.035, 0.050, 0.026),
+        (0.964, 0.054, 0.028),
         bevel=0.006,
         segs=2,
     )
+    for side in (-1.0, 1.0):
+        cap_in = [
+            (side * 0.478, -0.459),
+            (side * 0.491, -0.450),
+            (side * 0.503, -0.436),
+            (side * 0.514, -0.415),
+            (side * 0.524, -0.393),
+            (side * 0.535, -0.374),
+        ]
+        cap_out = [
+            (side * 0.478, -0.513),
+            (side * 0.506, -0.504),
+            (side * 0.526, -0.488),
+            (side * 0.540, -0.462),
+            (side * 0.548, -0.426),
+            (side * 0.552, -0.386),
+        ]
+        cap_zb = [0.844, 0.847, 0.851, 0.856, 0.861, 0.865]
+        cap_zt = [0.872, 0.874, 0.877, 0.881, 0.884, 0.887]
+        _loft_strip(bm_cap, cap_in, cap_out, cap_zb, cap_zt)
     # Subtle lower fascia return edge
     _box_bm(
         bm_cap,
         (0.0, -0.492, 0.612),
-        (1.03, 0.036, 0.018),
+        (0.960, 0.038, 0.020),
         bevel=0.004,
         segs=2,
     )

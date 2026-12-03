@@ -1,6 +1,7 @@
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
@@ -15,6 +16,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { WardStationId } from "../data/villagePuzzles";
 import { buildCompoundGate, type GateRigHandles } from "./CompoundGateModel";
 import { buildSideFenceWard, type SideFenceWardRig } from "./SideFenceWardModel";
+import { villageBrandTextureUrl } from "./VillageBrandLibrary";
 
 export type { GateRigHandles, SideFenceWardRig };
 
@@ -50,6 +52,7 @@ export interface HallClockHandles {
 export class VillagePuzzleModels {
   private readonly mats = new Map<string, PBRMaterial>();
   private readonly textures: DynamicTexture[] = [];
+  private readonly externalTextures: Texture[] = [];
   private serial = 0;
 
   constructor(private readonly scene: Scene) {}
@@ -310,68 +313,34 @@ export class VillagePuzzleModels {
     this.box(root, "cal_strut", [0.04, 0.22, 0.018], [0, 0.12, -0.08], teak, [0.42, 0, 0]);
     this.box(root, "cal_clip", [0.16, 0.026, 0.024], [0, 0.3, -0.056], brass, [-0.24, 0, 0]);
 
-    const calMat = this.paintedMat(
-      "noodle_calendar_page",
-      512,
-      512,
-      0.88,
-      0.0,
-      (ctx, w, h) => {
-        ctx.fillStyle = "#dfd3b4";
-        ctx.fillRect(0, 0, w, h);
-        // Damp water stain along bottom
-        ctx.fillStyle = "rgba(110,82,52,0.22)";
-        ctx.fillRect(0, h - 90, w, 90);
-        // Classic Cambodian red calendar header banner
-        ctx.fillStyle = "#8e1c16";
-        ctx.fillRect(20, 22, w - 40, 88);
-        ctx.fillStyle = "#f2e5c6";
-        ctx.textAlign = "center";
-        ctx.font = "bold 36px Georgia, serif";
-        ctx.fillText("ប្រតិទិន · ខែពិសាខ", w / 2, 66);
-        ctx.font = "20px Georgia, serif";
-        ctx.fillText("NOODLE STALL · 7TH NIGHT TALLY", w / 2, 98);
+    // Real authentic May 1998 Cambodian wall calendar with Angkor Wat header, Khmer numerals,
+    // monsoon dampness, and red betel-juice circle around Day 7.
+    let calMat = this.mats.get("noodle_calendar_page");
+    if (!calMat) {
+      const calTex = new Texture(
+        villageBrandTextureUrl("cambodia_calendar_noodle"),
+        this.scene,
+        false,
+        true,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      // Babylon's CreateBox +Z face maps UV rotated 180°; invert both axes so vertical calendar reads upright
+      calTex.uScale = -1;
+      calTex.uOffset = 1;
+      calTex.vScale = -1;
+      calTex.vOffset = 1;
+      calTex.anisotropicFilteringLevel = 4;
+      this.externalTextures.push(calTex);
+      calMat = new PBRMaterial("M_vp_noodle_calendar_page", this.scene);
+      calMat.albedoTexture = calTex;
+      calMat.albedoColor = new Color3(0.95, 0.93, 0.89);
+      calMat.roughness = 0.86;
+      calMat.metallic = 0;
+      calMat.maxSimultaneousLights = 8;
+      this.mats.set("noodle_calendar_page", calMat);
+    }
 
-        // 7-column calendar grid
-        const gx = 32;
-        const gy = 132;
-        const cw = (w - 64) / 7;
-        const ch = 64;
-        ctx.strokeStyle = "rgba(48,34,24,0.45)";
-        ctx.lineWidth = 2;
-        for (let r = 0; r < 5; r++) {
-          for (let c = 0; c < 7; c++) {
-            const day = r * 7 + c + 1;
-            if (day > 30) continue;
-            const x = gx + c * cw;
-            const y = gy + r * ch;
-            ctx.strokeRect(x, y, cw, ch);
-            ctx.fillStyle = day === 7 ? "#7a0f0c" : "#2b2017";
-            ctx.font = day === 7 ? "bold 38px Georgia, serif" : "26px Georgia, serif";
-            ctx.fillText(String(day), x + cw / 2, y + ch * 0.64);
-            if (day === 7) {
-              // Hand-smeared red betel-juice ring around day 7!
-              ctx.strokeStyle = "#a31410";
-              ctx.lineWidth = 9;
-              ctx.beginPath();
-              ctx.ellipse(x + cw / 2, y + ch / 2, cw * 0.44, ch * 0.44, -0.14, 0, Math.PI * 2);
-              ctx.stroke();
-              ctx.fillStyle = "rgba(150,20,16,0.22)";
-              ctx.fill();
-              ctx.strokeStyle = "rgba(48,34,24,0.45)";
-              ctx.lineWidth = 2;
-            }
-          }
-        }
-        ctx.fillStyle = "#5a1410";
-        ctx.font = "italic 22px Georgia, serif";
-        ctx.fillText("First mark — 7th night of mourning", w / 2, h - 28);
-      },
-      0,
-      true,
-    );
-
-    this.box(root, "cal_paper", [0.23, 0.28, 0.01], [0, 0.16, -0.008], calMat, [-0.24, 0, 0]);
+    this.box(root, "cal_paper", [0.23, 0.3, 0.01], [0, 0.16, -0.008], calMat, [-0.24, 0, 0]);
     const hit = this.box(root, "noodle_clue_hit", [0.46, 0.42, 0.36], [0, 0.18, 0], teak);
     hit.visibility = 0;
   }
@@ -529,31 +498,72 @@ export class VillagePuzzleModels {
   // ------------------------------------------------------------------ 1e. Moto Shop Workbench & Kerosene Ledger (Digit 2)
   buildMotoLedgerBench(root: TransformNode): void {
     const teak = this.teakMat();
+    const darkWood = this.mat("moto_bench_apron", "#322217", 0.84, 0.02);
     const iron = this.ironForgedMat();
     const brass = this.brassAgedMat();
     const coverMat = this.mat("ledger_cover", "#4e1d19", 0.72, 0.05);
+    const pageEdgeMat = this.mat("ledger_edge", "#c9ba98", 0.88, 0.0);
+    const pencilWood = this.mat("moto_pencil_body", "#c48c2b", 0.65, 0.04);
+    const eraserPink = this.mat("moto_pencil_eraser", "#b86b66", 0.82, 0.0);
+    const tinMat = this.mat("moto_kerosene_tin", "#7c6b50", 0.42, 0.65);
 
-    // Oil-stained wooden mechanic's workbench crate resting squarely on Moto Shop concrete floor (Y=0..0.78)
-    this.box(root, "moto_bench_top", [0.82, 0.055, 0.56], [0, 0.75, 0], teak);
-    this.box(root, "moto_bench_shelf", [0.74, 0.035, 0.48], [0, 0.24, 0], teak);
+    // Oil-stained planked mechanic's timber table resting squarely on Moto Shop floor (Y=0..0.78)
+    for (let i = 0; i < 4; i++) {
+      const pz = -0.21 + i * 0.14;
+      this.box(root, `moto_bench_plank_${i}`, [0.84, 0.048, 0.132], [0, 0.754, pz], teak);
+    }
+    // Perimeter timber skirt aprons + forged steel corner L-brackets
+    this.box(root, "moto_bench_apron_f", [0.76, 0.075, 0.028], [0, 0.695, 0.23], darkWood);
+    this.box(root, "moto_bench_apron_b", [0.76, 0.075, 0.028], [0, 0.695, -0.23], darkWood);
+    this.box(root, "moto_bench_apron_l", [0.028, 0.075, 0.46], [-0.36, 0.695, 0], darkWood);
+    this.box(root, "moto_bench_apron_r", [0.028, 0.075, 0.46], [0.36, 0.695, 0], darkWood);
+    // Slatted lower storage shelf (3 wooden boards + side stretchers)
+    for (let i = 0; i < 3; i++) {
+      const sz = -0.15 + i * 0.15;
+      this.box(root, `moto_bench_shelf_${i}`, [0.74, 0.028, 0.136], [0, 0.235, sz], teak);
+    }
     for (const [lx, lz] of [
       [-0.36, -0.23],
       [0.36, -0.23],
       [-0.36, 0.23],
       [0.36, 0.23],
     ]) {
-      this.box(root, "moto_bench_leg", [0.065, 0.74, 0.065], [lx, 0.37, lz], teak);
+      this.box(root, "moto_bench_leg", [0.062, 0.735, 0.062], [lx, 0.368, lz], darkWood);
+      this.box(root, "moto_bench_bracket", [0.072, 0.048, 0.072], [lx, 0.7, lz], iron);
     }
 
     // Open stitched hardcover Kerosene Account Ledger resting cleanly at waist height (Y = 0.78)
     const bookRoot = new TransformNode(`moto_ledger_book_${this.serial++}`, this.scene);
     bookRoot.parent = root;
-    bookRoot.position.set(-0.04, 0.78, 0.02);
+    bookRoot.position.set(-0.05, 0.78, 0.01);
     bookRoot.rotation.y = 0.16;
 
-    this.box(bookRoot, "ledger_cover_l", [0.22, 0.014, 0.34], [-0.115, 0.007, 0], coverMat);
-    this.box(bookRoot, "ledger_cover_r", [0.22, 0.014, 0.34], [0.115, 0.007, 0], coverMat);
-    this.box(bookRoot, "ledger_spine", [0.04, 0.018, 0.345], [0, 0.008, 0], coverMat);
+    this.box(bookRoot, "ledger_cover_l", [0.225, 0.012, 0.345], [-0.115, 0.006, 0], coverMat);
+    this.box(bookRoot, "ledger_cover_r", [0.225, 0.012, 0.345], [0.115, 0.006, 0], coverMat);
+    this.box(bookRoot, "ledger_spine", [0.042, 0.016, 0.348], [0, 0.008, 0], coverMat);
+    this.box(
+      bookRoot,
+      "ledger_pages_block_l",
+      [0.195, 0.022, 0.315],
+      [-0.102, 0.02, 0],
+      pageEdgeMat,
+    );
+    this.box(
+      bookRoot,
+      "ledger_pages_block_r",
+      [0.195, 0.022, 0.315],
+      [0.102, 0.02, 0],
+      pageEdgeMat,
+    );
+    // Red cloth bookmark ribbon trailing gently past the bottom edge
+    this.box(
+      bookRoot,
+      "ledger_ribbon",
+      [0.014, 0.003, 0.22],
+      [0.01, 0.032, 0.12],
+      coverMat,
+      [0, 0.18, 0],
+    );
 
     const spreadMat = this.paintedMat("moto_ledger_spread", 512, 512, 0.9, 0.0, (ctx, w, h) => {
       // CreateBox +Y top face UVs sit 90 deg CW relative to front-facing root; rotate CCW so the open spread reads upright.
@@ -620,20 +630,65 @@ export class VillagePuzzleModels {
       ctx.fill();
       ctx.restore();
     });
-    this.box(bookRoot, "ledger_pages", [0.4, 0.026, 0.31], [0, 0.02, 0], spreadMat);
-    // Brass pencil resting beside the ledger
+    this.box(bookRoot, "ledger_pages", [0.395, 0.008, 0.312], [0, 0.03, 0], spreadMat);
+    // Sharpened hexagonal yellow mechanic's pencil with brass ferrule & pink eraser beside the ledger
+    const penRoot = new TransformNode(`moto_pencil_${this.serial++}`, this.scene);
+    penRoot.parent = root;
+    penRoot.position.set(0.25, 0.784, 0.07);
+    penRoot.rotation.set(0, 0.42, 0);
     this.cyl(
-      root,
-      "moto_pencil",
-      0.011,
-      0.18,
-      [0.26, 0.785, 0.08],
-      brass,
-      [Math.PI / 2, 0, 0.4],
+      penRoot,
+      "moto_pencil_shaft",
+      0.009,
+      0.145,
+      [0, 0, 0],
+      pencilWood,
+      [Math.PI / 2, 0, 0],
       6,
     );
-    // Oil tin on lower shelf for grounded Moto Shop detail
-    this.cyl(root, "moto_oil_can", 0.14, 0.22, [-0.18, 0.36, 0.02], iron, undefined, 16);
+    this.cyl(
+      penRoot,
+      "moto_pencil_ferrule",
+      0.0096,
+      0.016,
+      [0, 0, -0.078],
+      brass,
+      [Math.PI / 2, 0, 0],
+      10,
+    );
+    this.cyl(
+      penRoot,
+      "moto_pencil_eraser",
+      0.009,
+      0.012,
+      [0, 0, -0.09],
+      eraserPink,
+      [Math.PI / 2, 0, 0],
+      10,
+    );
+    this.cyl(penRoot, "moto_pencil_tip", 0.004, 0.022, [0, 0, 0.082], iron, [Math.PI / 2, 0, 0], 6);
+
+    // Vintage square 4L metal kerosene tin + long-spout brass mechanic's oil can on lower shelf!
+    this.box(
+      root,
+      "moto_kero_tin_body",
+      [0.16, 0.24, 0.16],
+      [-0.18, 0.369, 0.01],
+      tinMat,
+      [0, 0.14, 0],
+    );
+    this.cyl(root, "moto_kero_tin_cap", 0.032, 0.022, [-0.15, 0.5, 0.04], brass, undefined, 12);
+    this.cyl(root, "moto_oil_can_base", 0.095, 0.072, [0.12, 0.285, 0.04], brass, undefined, 18);
+    this.cyl(
+      root,
+      "moto_oil_can_spout",
+      0.014,
+      0.145,
+      [0.12, 0.38, 0.04],
+      brass,
+      [0, 0, -0.18],
+      10,
+    );
 
     const hit = this.box(root, "moto_ledger_hit", [0.76, 0.45, 0.56], [0, 0.92, 0], teak);
     hit.visibility = 0;
@@ -644,51 +699,52 @@ export class VillagePuzzleModels {
     const iron = this.ironForgedMat();
     const steelEdge = this.mat("crowbar_edge", "#7d7a74", 0.35, 0.9);
 
-    // Leaning gooseneck forged iron pry-bar resting squarely on the floor (Y = 0..0.72)
+    // Gooseneck forged iron pry-bar resting squarely on the floor and leaning solidly
+    // against the Moto Shop ledger workbench's right oak edge (local +X points into bench)
     this.tube(
       root,
       "crowbar_body",
       [
-        [-0.08, 0.02, 0.08],
-        [-0.02, 0.22, 0.03],
-        [0.04, 0.46, -0.02],
-        [0.09, 0.68, -0.06],
-        [0.14, 0.74, -0.08],
-        [0.2, 0.72, -0.08],
-        [0.24, 0.65, -0.08],
+        [-0.14, 0.018, 0.028],
+        [-0.075, 0.24, 0.018],
+        [-0.01, 0.48, 0.008],
+        [0.055, 0.725, 0.0],
+        [0.095, 0.798, -0.004],
+        [0.15, 0.805, -0.008],
+        [0.188, 0.788, -0.01],
       ],
-      0.017,
+      0.015,
       iron,
-      6,
+      8,
     );
-    // Split forked nail-puller claw tips
+    // Split forked nail-puller claw tips resting right onto the workbench plank edge
     this.box(
       root,
       "crowbar_claw_l",
-      [0.055, 0.014, 0.018],
-      [0.25, 0.63, -0.094],
+      [0.05, 0.012, 0.016],
+      [0.2, 0.784, -0.022],
       steelEdge,
-      [0, 0, -0.9],
+      [0, 0, -0.45],
     );
     this.box(
       root,
       "crowbar_claw_r",
-      [0.055, 0.014, 0.018],
-      [0.25, 0.63, -0.066],
+      [0.05, 0.012, 0.016],
+      [0.2, 0.784, 0.002],
       steelEdge,
-      [0, 0, -0.9],
+      [0, 0, -0.45],
     );
-    // Chisel foot tip
+    // Beveled flat chisel foot seated squarely on the Moto Shop planks
     this.box(
       root,
       "crowbar_chisel",
-      [0.045, 0.016, 0.038],
-      [-0.09, 0.015, 0.09],
+      [0.048, 0.014, 0.036],
+      [-0.152, 0.012, 0.03],
       steelEdge,
-      [0.3, 0, 0.2],
+      [0, 0, 0.35],
     );
 
-    const hit = this.box(root, "crowbar_hit", [0.5, 0.85, 0.4], [0.06, 0.4, 0], iron);
+    const hit = this.box(root, "crowbar_hit", [0.46, 0.88, 0.34], [0.02, 0.42, 0], iron);
     hit.visibility = 0;
   }
 
@@ -1410,8 +1466,10 @@ export class VillagePuzzleModels {
 
   dispose(): void {
     for (const t of this.textures) t.dispose();
+    for (const t of this.externalTextures) t.dispose();
     for (const m of this.mats.values()) m.dispose();
     this.textures.length = 0;
+    this.externalTextures.length = 0;
     this.mats.clear();
   }
 }
