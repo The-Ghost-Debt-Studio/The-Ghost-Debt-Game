@@ -75,6 +75,7 @@ import { TaxiMist } from "./TaxiMist";
 import { buildTaxiFarForest, thickenTaxiUnderstorey } from "./taxiForestDepth";
 import { TaxiTallGrass } from "./TaxiTallGrass";
 import { ageTaxiCabin } from "./taxiCabinWear";
+import { buildTaxiKhmerProps, type TaxiKhmerPropsResult } from "./TaxiKhmerProps";
 
 /** A layer the player's camera never draws (its mask is the default 0x0FFFFFFF). */
 const MIRROR_ONLY = 0x10000000;
@@ -371,6 +372,7 @@ export class TaxiVisuals {
   private shadowStretch = Number.NaN;
   private readonly tallGrass: TaxiTallGrass;
   private readonly mist: TaxiMist;
+  private readonly khmerProps: TaxiKhmerPropsResult;
   private readonly headlamps: { light: SpotLight; power: number }[] = [];
   private readonly dash: PointLight;
   private readonly domeLight: PointLight;
@@ -1221,6 +1223,15 @@ export class TaxiVisuals {
       this.headlamps.map((h) => h.light),
     );
     ageTaxiCabin(scene);
+    this.khmerProps = buildTaxiKhmerProps(scene, budget.maxLightsCabin);
+    cabinMeshes.push(...this.khmerProps.allMeshes);
+    cabinSolid.push(...this.khmerProps.allMeshes);
+    for (const lamp of this.headlamps) lamp.light.excludedMeshes.push(...this.khmerProps.allMeshes);
+    for (const light of this.shopLightPool) light.excludedMeshes.push(...this.khmerProps.allMeshes);
+    this.mirror.renderList.push(...this.khmerProps.rearMeshes);
+    if (this.mirrorCabinFill.includedOnlyMeshes) {
+      this.mirrorCabinFill.includedOnlyMeshes.push(...this.khmerProps.rearMeshes);
+    }
     this.charm = scene.getTransformNodeByName("taxi_mirror_charm_pivot");
     if (this.charm) this.charm.rotationQuaternion ??= Quaternion.Identity();
     this.wheel = scene.getTransformNodeByName("taxi_steering_wheel_pivot");
@@ -2161,6 +2172,7 @@ export class TaxiVisuals {
     this.rain.dispose();
     this.tallGrass.dispose();
     this.mist.dispose();
+    this.khmerProps.dispose();
     this.dialTexture.dispose();
     this.waterRipples.dispose();
     this.puddleRipples?.dispose();
