@@ -306,8 +306,9 @@ def wreath_portrait(coll, m, ground, rng, x, y, portrait_image):
         flowers.palm(centre + Vector((d.x * 0.3, 0.05, d.z * 0.34)), centre + Vector((d.x * rng.uniform(0.55, 0.7), 0.08, d.z * rng.uniform(0.6, 0.78))),
                      rng.uniform(0.05, 0.08))
     flowers.finish()
-    bow("fu_wreath_bow_l", coll, fm, (x - 0.22, y - 0.1, g + 0.72), 0.17)
-    bow("fu_wreath_bow_r", coll, fm, (x + 0.22, y - 0.1, g + 0.72), 0.17)
+    # Single tasteful white mourning bow mounted cleanly at the bottom center of the wreath
+    # (replaces the two floating mid-air side bows at g + 0.72).
+    bow("fu_wreath_bow_l", coll, fm, (x, y - 0.085, g + 0.98), 0.13)
     # The photograph and its frame.
     photo = image_material("M_fu_portrait", portrait_image, rough=0.4)
     pw, ph = 0.3, 0.4
@@ -320,14 +321,27 @@ def wreath_portrait(coll, m, ground, rng, x, y, portrait_image):
 
 
 def monks_table(coll, m, ground, rng, x, y):
-    """The monks' place: a low table under a red cloth with a yellow fringe band, two dark
-    lacquer vases of flowers, candles in red glasses; their cushions behind it."""
+    """The monks' place: a grounded teak low table draped on all four sides in red cloth
+    reaching down to the mats with a neat gold-yellow fringe, two dark lacquer vases of
+    flowers, and candles in red glasses."""
     g = ground(x, y)
     h = 0.62
     box("fu_monks_table", coll, x - 0.45, x + 0.45, y - 0.3, y + 0.3, g + h - 0.03, g + h, m["red_cloth"])
-    for side, (a0, a1, plane, axis) in enumerate(((x - 0.46, x + 0.46, y - 0.31, "x"), (y - 0.31, y + 0.31, x + 0.46, "y"))):
-        cloth(f"fu_monks_cloth_{side}", coll, a0, a1, g + h - 0.3, g + h, plane, m["red_cloth"], folds=6, depth=0.015, segments=(24, 8), axis=axis)
-    box("fu_monks_fringe", coll, x - 0.47, x + 0.47, y - 0.325, y - 0.315, g + h - 0.36, g + h - 0.29, m["fringe"])
+    # Four sturdy wooden table legs reaching cleanly down onto the mats/ground
+    leg_mat = m.get("wood_dark") or m.get("lacquer") or m["red_cloth"]
+    for li, (lx, ly) in enumerate(((x - 0.41, y - 0.26), (x + 0.41, y - 0.26), (x - 0.41, y + 0.26), (x + 0.41, y + 0.26))):
+        box(f"fu_monks_leg_{li}", coll, lx - 0.024, lx + 0.024, ly - 0.024, ly + 0.024, g, g + h - 0.03, leg_mat)
+    # Complete 4-sided draped red tablecloth reaching cleanly to just above the reed mats
+    hem_z = g + 0.045
+    cloth("fu_monks_cloth_0", coll, x - 0.46, x + 0.46, hem_z, g + h, y - 0.305, m["red_cloth"], folds=6, depth=0.012, segments=(24, 8), axis="x")
+    cloth("fu_monks_cloth_1", coll, y - 0.305, y + 0.305, hem_z, g + h, x + 0.46, m["red_cloth"], folds=5, depth=0.012, segments=(18, 8), axis="y")
+    cloth("fu_monks_cloth_2", coll, x - 0.46, x + 0.46, hem_z, g + h, y + 0.305, m["red_cloth"], folds=6, depth=0.012, segments=(24, 8), axis="x")
+    cloth("fu_monks_cloth_3", coll, y - 0.305, y + 0.305, hem_z, g + h, x - 0.46, m["red_cloth"], folds=5, depth=0.012, segments=(18, 8), axis="y")
+    # Neat yellow fringe border hugging the draped cloth hem on all four sides (grounded, never floating)
+    box("fu_monks_fringe", coll, x - 0.47, x + 0.47, y - 0.315, y - 0.303, hem_z - 0.03, hem_z + 0.012, m["fringe"])
+    box("fu_monks_fringe_e", coll, x + 0.456, x + 0.468, y - 0.315, y + 0.315, hem_z - 0.03, hem_z + 0.012, m["fringe"])
+    box("fu_monks_fringe_w", coll, x - 0.468, x - 0.456, y - 0.315, y + 0.315, hem_z - 0.03, hem_z + 0.012, m["fringe"])
+    box("fu_monks_fringe_n", coll, x - 0.47, x + 0.47, y + 0.303, y + 0.315, hem_z - 0.03, hem_z + 0.012, m["fringe"])
     b = Batch("fu_monks_things")
     for dx in (-0.25, 0.25):
         b.lathe(m["lacquer"], [(0, 0), (0.06, 0), (0.07, 0.03), (0.1, 0.15), (0.08, 0.27), (0.04, 0.33), (0.05, 0.37), (0, 0.36)],
@@ -1273,24 +1287,6 @@ def dread(coll, m, ground, rng):
     st.build(coll)
     decal(coll, "fu_dread_spill", d["spill"], ground, cx_ + 0.18, cy_ + 0.05, 0.42, 0.3, 1.1, lift=0.002)
 
-    # Torn white cloths hung from the joists round the funeral, stained at their hems.
-    for k, (hx, hy, along, width, length) in enumerate((
-            (-2.3, 13.3, "x", 0.32, 1.25), (-2.7, 16.4, "y", 0.28, 1.45), (-1.2, 19.7, "x", 0.36, 1.1),
-            (4.1, 19.5, "x", 0.3, 1.35), (4.7, 16.2, "y", 0.34, 1.0), (4.3, 13.1, "x", 0.26, 1.5), (-0.7, 12.5, "x", 0.3, 0.9))):
-        verts, faces, uvs = [], [], []
-        nu, nv = 6, 14
-        rr = np.random.default_rng(800 + k)
-        hem = [length * rr.uniform(0.82, 1.0) for _ in range(nu + 1)]
-        for j in range(nv + 1):
-            for i in range(nu + 1):
-                u, v = i / nu, j / nv
-                a_ = (u - 0.5) * width
-                drop = hem[i] * v
-                wave = 0.025 * math.sin(u * 7 + k) * v + 0.01 * math.sin(v * 9 + i)
-                x, y = (hx + a_, hy + wave) if along == "x" else (hx + wave, hy + a_)
-                verts.append((x, y, JOISTS - 0.01 - drop))
-                uvs.append((u * width / 0.5, v * length / 0.5))
-        faces = [(j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i)
-                 for j in range(nv) for i in range(nu)]
-        mesh_object(f"fu_dread_rag_{k}", coll, verts, faces, d["rag"], uvs=[uvs[q] for f in faces for q in f], smooth=True)
+    # Floating vertical white cloths hung from the joists (`fu_dread_rag_0..6`) removed so
+    # nothing hangs awkwardly in mid-air across the funeral canopy.
     return d

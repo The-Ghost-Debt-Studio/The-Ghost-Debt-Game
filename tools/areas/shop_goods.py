@@ -163,6 +163,23 @@ def materials(m):
     p("water_dark", (0.012, 0.016, 0.016), rough=0.02)
     p("coconut", (0.2, 0.12, 0.06), rough=0.75)
     p("stalk", (0.16, 0.17, 0.07), rough=0.7)
+    # Realistic aged & weathered workshop / Sino-Khmer shrine palette (merged via vertex colors!)
+    p("shrine_lacquer", (0.20, 0.022, 0.018), rough=0.36)
+    p("shrine_roof", (0.14, 0.024, 0.020), rough=0.32)
+    p("shrine_gold", (0.50, 0.35, 0.10), rough=0.38, metal=0.78)
+    p("bronze_aged", (0.15, 0.10, 0.055), rough=0.44, metal=0.84)
+    p("celadon", (0.56, 0.66, 0.59), rough=0.18)
+    p("banana_ripe", (0.54, 0.43, 0.08), rough=0.58)
+    p("banana_tip", (0.10, 0.06, 0.025), rough=0.85)
+    p("orange_fruit", (0.72, 0.26, 0.03), rough=0.46)
+    p("ash_grey", (0.46, 0.43, 0.39), rough=0.95)
+    p("steel_dark", (0.15, 0.16, 0.17), rough=0.44, metal=0.82)
+    p("machinery_blue", (0.065, 0.13, 0.22), rough=0.48, metal=0.22)
+    p("toolbox_red", (0.30, 0.036, 0.032), rough=0.42, metal=0.16)
+    p("jerry_yellow", (0.58, 0.41, 0.045), rough=0.48)
+    p("aluminum_cast", (0.46, 0.47, 0.49), rough=0.34, metal=0.88)
+    p("copper_aged", (0.54, 0.26, 0.11), rough=0.36, metal=0.88)
+    p("oily_rag", (0.24, 0.20, 0.16), rough=0.88)
     p("dial_glow", (0.95, 0.62, 0.25), rough=0.3, emission=(1.0, 0.55, 0.2), strength=0.8)
     p("led_red", (0.8, 0.05, 0.03), rough=0.3, emission=(1.0, 0.05, 0.02), strength=2.0)
     stat = bpy.data.materials.get("M_vroad_goods_crt_static")
@@ -197,7 +214,11 @@ SMOOTH = {"glass", "glass_amber", "glass_green", "glass_blue", "fish_sauce", "so
           "thread_white", "thread_yellow", "tooth", "gum_pink", "leather_black", "leather_red", "vinyl_cream",
           "plastic_red", "plastic_blue", "plastic_green", "plastic_yellow", "plastic_white", "plastic_pink",
           "plastic_black", "plastic_orange_plastic", "plastic_cream", "label", "cast_iron", "black_paint",
-          "gold_paint", "herbs", "shop_bulb", "dial_glow"}
+          "gold_paint", "herbs", "shop_bulb", "dial_glow",
+          "shop_glaze", "glaze_tan", "glaze_brown", "coconut", "water_dark",
+          "shrine_lacquer", "shrine_roof", "shrine_gold", "bronze_aged", "celadon",
+          "banana_ripe", "banana_tip", "orange_fruit", "ash_grey", "steel_dark",
+          "machinery_blue", "toolbox_red", "jerry_yellow", "aluminum_cast", "copper_aged", "oily_rag"}
 
 
 class Kit:
@@ -342,10 +363,10 @@ def lathe(bm, prof, M, segs=14, cap_bottom=True, cap_top=False):
             continue
         if len(ra) == 1:
             for k in range(segs):
-                bm.faces.new((ra[0], rb[k], rb[(k + 1) % segs]))
+                bm.faces.new((ra[0], rb[(k + 1) % segs], rb[k]))
         elif len(rb) == 1:
             for k in range(segs):
-                bm.faces.new((ra[k], rb[0], ra[(k + 1) % segs]))
+                bm.faces.new((ra[k], ra[(k + 1) % segs], rb[0]))
         else:
             for k in range(segs):
                 bm.faces.new((ra[k], ra[(k + 1) % segs], rb[(k + 1) % segs], rb[k]))
@@ -698,8 +719,8 @@ def spanner(K, M, length=0.18, key="chrome"):
 
 def screwdriver(K, M, length=0.2, handle="plastic_yellow"):
     lathe(K[handle], [(0.0, 0.0), (0.011, 0.002), (0.013, 0.02), (0.012, 0.07), (0.008, 0.085), (0.0, 0.088)],
-          M @ Matrix.Rotation(-math.pi / 2, 4, "Y"), segs=10)
-    cylm(K["steel"], M, (0.085, 0, 0), (length, 0, 0), 0.003, 0.0024, segs=6)
+          M @ Matrix.Rotation(math.pi / 2, 4, "Y"), segs=10)
+    cylm(K["steel"], M, (0.084, 0, 0), (length, 0, 0), 0.003, 0.0024, segs=6)
 
 
 def pliers(K, M):

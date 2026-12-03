@@ -393,13 +393,13 @@ def store_room(coll, m, rng):
     on("house_basket_deep_13", 0, 1, 0.72, 0.36)
     on("house_ceramic_pot_10", 1, 0, 0.3, 0.4, 0.3)
     on("house_pot_enamel_01_14", 1, 0, 0.78, 0.3)
-    on("house_brass_pot_02_15", 1, 1, 0.35, 0.34)
+    on("house_brass_pot_02_15", 1, 1, 0.20, 0.34)
     on("house_jar_plain_9", 2, 0, 0.25, 0.3, 0.3)
     on("house_oil_tin_11", 2, 0, 0.7, 0.22)
     on("house_wooden_bowl_02_16", 3, 1, 0.3, 0.2)
     sb = Batch("store_shelf_things")
     for k in range(2):
-        HP.kerosene_tin(sb, m, bays[1][0] + 0.55 + 0.25 * k, yc + 0.02, F + levels[1], rot=rng.uniform(-0.1, 0.1))
+        HP.kerosene_tin(sb, m, bays[1][0] + 0.72 + 0.25 * k, yc + 0.02, F + levels[1], rot=rng.uniform(-0.1, 0.1))
     for k in range(4):
         HP.bottle(sb, m, bays[1][0] + 0.12 + 0.11 * k, yc + rng.normal(0, 0.03), F + levels[2], rng, h=rng.uniform(0.22, 0.28))
     for k in range(3):        # a stack of coconut-shell bowls and a rolled mat on the top board
