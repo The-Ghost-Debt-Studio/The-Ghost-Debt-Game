@@ -74,8 +74,6 @@ loop_from() { # NAME FILE START DUR TARGET_LUFS XF FILTERS LAYOUT
 }
 
 # --- the roadside ---------------------------------------------------------------------------
-# The last few metres of a shop's roller shutter hauled down, and its stop.
-one_shot sfx_ep1_village_shutter "$(src 335364)" 71.0 76.3 -4 "highpass=f=70" 0.35 0.45
 # A motorbike's engine ticking as it cools, left on the road a minute ago.
 one_shot sfx_ep1_village_engine_tick "$(src 539514)" 0.0 26.0 -9 "highpass=f=400,lowpass=f=9000" 0.05 6.0
 

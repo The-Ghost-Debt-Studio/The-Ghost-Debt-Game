@@ -76,6 +76,7 @@ import { VillageHorrorDirector } from "../village/VillageHorrorDirector";
 import { VillagePuzzles } from "../village/VillagePuzzles";
 import { openWalkableShopInteriors } from "../village/openShopInteriors";
 import { buildVillageKhmerProps } from "../village/VillageKhmerProps";
+import { applyVillageRealisticUpgrades } from "../village/VillageRealisticUpgrades";
 import { EpisodeClockUi } from "../clock/EpisodeClock";
 import { Objectives } from "@/ui/html/StoryUi";
 import type { StringKey } from "@/data/strings";
@@ -201,6 +202,15 @@ export class ActOne {
           mesh.isPickable = false;
           mesh.setEnabled(false);
         }
+        const realisticUpgrades = applyVillageRealisticUpgrades(
+          game.scene,
+          container,
+          game.device.formFactor === "phone" ||
+            (game.device.formFactor === "tablet" && game.preset.name === "low")
+            ? 6
+            : 8,
+        );
+        game.scene.onDisposeObservable.addOnce(() => realisticUpgrades.dispose());
       },
     });
     const openedShops = openWalkableShopInteriors(game.scene);
