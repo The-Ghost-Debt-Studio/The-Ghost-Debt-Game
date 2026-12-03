@@ -3,10 +3,13 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { inHall } from "../data/funeral";
 import { Axis } from "@babylonjs/core/Maths/math.axis";
 import { Ray } from "@babylonjs/core/Culling/ray";
+import { language } from "@/data/strings";
 import type { Game } from "@/core/Game";
 import type { Area } from "@/core/areaLoader";
 import type { Vigil } from "../act1/Vigil";
 import type { VillageLights } from "../act1/VillageLights";
+import type { VillageVoice } from "../audio/VillageVoice";
+import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 import { DocumentReader } from "@/ui/html/DocumentReader";
 import { DeskProgress } from "./DeskProgress";
 import type { DeskModels } from "./DeskModels";
@@ -33,6 +36,7 @@ export class DeskInvestigation {
     private readonly vigil: Vigil,
     private readonly lights: VillageLights,
     private readonly saveProgress: () => Promise<unknown>,
+    private readonly voice: VillageVoice | null = null,
   ) {
     this.progress = new DeskProgress(game.flags, game.inventory);
     const p = this.progress;
@@ -118,7 +122,7 @@ export class DeskInvestigation {
       this.sounds.get("snap")?.play();
       g.bus.emit("sequence:end", { id: "A2-09" });
       g.bus.emit("sequence:start", { id: "A3-01" });
-      void g.subtitles.say("Sora", "The thread—", 2.5);
+      this.say("E1-A3-01-1");
       this.remember("SB-A3-01");
       this.entryDelay = 4;
       g.hints.show("note.threadSnapped", 8);
@@ -243,8 +247,19 @@ export class DeskInvestigation {
     );
     if (!hit?.pickedMesh || !this.models.portrait.getChildMeshes().includes(hit.pickedMesh)) return;
     g.flags.set("ep1.portrait.seen", true);
-    void g.subtitles.say("Sora", "No. No, no, no.", 3);
+    this.say("E1-A2-09-1");
     void this.saveProgress();
+  }
+
+  private say(id: VillageLineId): void {
+    if (this.voice) {
+      void this.voice.say(id);
+      return;
+    }
+    const line = VILLAGE_DIALOGUE[id];
+    const speaker = villageSpeakerName(line.speaker, language);
+    const text = language === "km" ? line.km : line.text;
+    void this.game.subtitles.say(speaker, text, line.seconds);
   }
 
   private updateLamps(): void {

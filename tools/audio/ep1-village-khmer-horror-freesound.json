@@ -1,0 +1,49 @@
+{
+  "about": "Episode 1 village Khmer rural horror soundscape (Dec 2, 2026): Freesound HQ previews of 6 CC0 1.0 recordings (licence verified on each sound's page, 2026-12-02). Cut and mastered to 48 kHz Ogg Opus + AAC (.m4a) by tools/audio/make-ep1-village-khmer-audio.sh.",
+  "folder": "art-source/audio/library/freesound-ep1-khmer",
+  "licence": "CC0 1.0",
+  "sources": [
+    {
+      "id": 558726,
+      "user": "Gerent",
+      "file": "558726_gerent_dogs_howling_far.mp3",
+      "title": "dogs-howling-yelping-distance-far-08.wav",
+      "used": "sfx_ep1_village_dog_howl_1"
+    },
+    {
+      "id": 463694,
+      "user": "felix.blume",
+      "file": "463694_felix_blume_dog_singing_night.mp3",
+      "title": "Dog singing during the night (Brazil)",
+      "used": "sfx_ep1_village_dog_howl_2, sfx_ep1_village_dog_howl_3"
+    },
+    {
+      "id": 569841,
+      "user": "tarane468",
+      "file": "569841_tarane468_erhu_d3.mp3",
+      "title": "#1 Erhu D3.wav",
+      "used": "sfx_ep1_village_tro_sigh_1, sfx_ep1_village_tro_scare, amb_ep1_village_dread"
+    },
+    {
+      "id": 467483,
+      "user": "tarane468",
+      "file": "467483_tarane468_erhu_d5.mp3",
+      "title": "005-Erhu-D5.wav",
+      "used": "sfx_ep1_village_tro_sigh_2, sfx_ep1_village_tro_scare"
+    },
+    {
+      "id": 659915,
+      "user": "PanPiper5",
+      "file": "659915_panpiper5_low_bamboo_flute.mp3",
+      "title": "Low Bamboo Flute.wav",
+      "used": "sfx_ep1_village_khloy_sigh"
+    },
+    {
+      "id": 473523,
+      "user": "sleepCircle",
+      "file": "473523_sleepcircle_black_gong.mp3",
+      "title": "Black Gong",
+      "used": "sfx_ep1_village_dark_gong, amb_ep1_village_dread"
+    }
+  ]
+}

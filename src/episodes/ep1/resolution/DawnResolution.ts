@@ -1,4 +1,4 @@
-import { t } from "@/data/strings";
+import { language, t } from "@/data/strings";
 import { saveWithRetry } from "@/systems/saves/saveWithRetry";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Game } from "@/core/Game";
@@ -7,6 +7,8 @@ import { encodeSaveCode } from "@/systems/saves/saveCode";
 import { ResolutionProgress } from "./ResolutionProgress";
 import { ResolutionView } from "@/ui/html/ResolutionView";
 import { RelicCraft } from "@/shared/RelicCraft";
+import type { VillageVoice } from "../audio/VillageVoice";
+import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 
 /** R01–R05. Save each decision before presenting the next reveal. */
 export class DawnResolution {
@@ -19,6 +21,7 @@ export class DawnResolution {
     private readonly game: Game,
     private readonly capture: () => SaveData,
     private readonly dawn: () => void,
+    private readonly voice: VillageVoice | null = null,
   ) {
     this.progress = new ResolutionProgress(game.flags);
     const craft = new RelicCraft(game.scene);
@@ -76,23 +79,30 @@ export class DawnResolution {
       });
       if (stage === "dawn") {
         await this.view.show(
-          "5:30 AM",
+          language === "km" ? "៥:៣០ ព្រឹក" : "5:30 AM",
           [
-            "The rain has stopped. Birdsong carries across the wet fields. Sok lies still beneath the white cloth.",
+            language === "km"
+              ? "ភ្លៀងរាំងហើយ។ សំឡេងសត្វចាបយំរងំពេញវាលស្រែសើម។ ពូសុខដេកស្ងៀមក្រោមក្រណាត់ស។"
+              : "The rain has stopped. Birdsong carries across the wet fields. Sok lies still beneath the white cloth.",
           ],
-          ["Wait for Vuthy"],
+          [language === "km" ? "រង់ចាំបងវុទ្ធី" : "Wait for Vuthy"],
         );
       } else if (stage === "choice") {
+        const lineText = (id: VillageLineId) =>
+          language === "km" ? VILLAGE_DIALOGUE[id].km : VILLAGE_DIALOGUE[id].text;
+        const soraName = villageSpeakerName("Sora", language);
+        const vuthyName = villageSpeakerName("Vuthy", language);
         this.vuthy.setEnabled(true);
         if (!g.flags.has("ep1.journal.shared")) {
+          void this.voice?.saySequence(["E1-R02-1", "E1-R02-2"], 0.35);
           const choice = await this.view.show(
-            "Vuthy",
-            [
-              "Sora? You look… What happened here?",
-              "Did my father leave anything? Papers, letters? Anything for me?",
-            ],
-            ["Show him the journal", "Keep the journal"],
+            vuthyName,
+            [lineText("E1-R02-1"), lineText("E1-R02-2")],
+            language === "km"
+              ? ["បង្ហាញសៀវភៅកំណត់ហេតុឱ្យបងមើល", "លាក់សៀវភៅកំណត់ហេតុទុក"]
+              : ["Show him the journal", "Keep the journal"],
           );
+          this.voice?.stop(true);
           p.choose(choice === 0);
           await this.persist();
           g.bus.emit("choice:made", {
@@ -100,28 +110,41 @@ export class DawnResolution {
             option: choice === 0 ? "share" : "keep",
           });
         }
-        await this.view.show(
-          "Vuthy",
-          g.flags.get("ep1.journal.shared", false)
-            ? [
-                "Sora: He left this. You should read it.",
-                "…He believed all of it. Every word.",
-                "I need to think. I’ll go back to Grandmother.",
-                "He hands the journal back.",
-              ]
-            : [
-                "Sora: Old papers. Manuscripts. Nothing for you.",
-                "…Of course. Old papers. I’ll go back to Grandmother.",
-              ],
-          ["Let him return to Grandmother"],
+        const shared = g.flags.get("ep1.journal.shared", false);
+        void this.voice?.saySequence(
+          shared ? ["E1-R02-A1", "E1-R02-A2", "E1-R02-A3"] : ["E1-R02-B1", "E1-R02-B2"],
+          0.38,
         );
+        await this.view.show(
+          vuthyName,
+          shared
+            ? [
+                `${soraName}: ${lineText("E1-R02-A1")}`,
+                lineText("E1-R02-A2"),
+                lineText("E1-R02-A3"),
+                language === "km" ? "គាត់ហុចសៀវភៅកំណត់ហេតុមកឱ្យវិញ។" : "He hands the journal back.",
+              ]
+            : [`${soraName}: ${lineText("E1-R02-B1")}`, lineText("E1-R02-B2")],
+          [language === "km" ? "ឱ្យបងទៅមើលយាយវិញ" : "Let him return to Grandmother"],
+        );
+        this.voice?.stop(true);
         this.vuthy.setEnabled(false);
       } else if (stage === "slip") {
         this.vuthy.setEnabled(false);
         g.player.teleport(new Vector3(2.7, 0, -1.4), Math.PI);
         g.player.pitch = 0.25;
-        void g.subtitles.say("Sora", "…Me.", 3);
+        if (this.voice) {
+          void this.voice.say("E1-R03-1");
+        } else {
+          const line = VILLAGE_DIALOGUE["E1-R03-1"];
+          void g.subtitles.say(
+            villageSpeakerName(line.speaker, language),
+            language === "km" ? line.km : line.text,
+            line.seconds,
+          );
+        }
         await this.view.slip();
+        this.voice?.stop(true);
       } else if (stage === "map") {
         g.sketchbook?.restore(["SB-08"]);
         await this.view.map();

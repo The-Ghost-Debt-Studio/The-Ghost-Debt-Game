@@ -4,10 +4,12 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
-import type { StringKey } from "@/data/strings";
+import { language, type StringKey } from "@/data/strings";
 import type { Game } from "@/core/Game";
 import type { Vigil } from "../act1/Vigil";
 import type { VillageAudio } from "../audio/VillageAudio";
+import type { VillageSayOptions, VillageVoice } from "../audio/VillageVoice";
+import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 import {
   PUZZLE_SPOTS,
   WARD_STATIONS,
@@ -22,6 +24,8 @@ import {
 import {
   VillagePuzzleModels,
   type BarberRadioRig,
+  type GateRigHandles,
+  type SideFenceWardRig,
   type WardStationHandles,
   type WellRigHandles,
 } from "./VillagePuzzleModels";
@@ -53,8 +57,10 @@ export class VillagePuzzles {
   private readonly colliders: { node: TransformNode; body: PhysicsBody }[] = [];
   private gateCollider: { node: TransformNode; body: PhysicsBody } | null = null;
   private sideFenceCollider: { node: TransformNode; body: PhysicsBody } | null = null;
-  private gateBarNode: TransformNode | null = null;
+  private gateRig: GateRigHandles | null = null;
+  private gateOpenAnim = 0;
   private sidePlankNode: TransformNode | null = null;
+  private sideWardRig: SideFenceWardRig | null = null;
   private barberRadioSound: StaticSound | null = null;
   private shopBuzzSound: StaticSound | null = null;
   private barberRadioRig: BarberRadioRig | null = null;
@@ -65,6 +71,8 @@ export class VillagePuzzles {
   private radioKnockTimer = -1;
   private radioKnocksLeft = 0;
   private radioKnocksPaused = 0;
+  private pendingBarberSpeech: "E1-V03-BARBER-1" | "E1-V03-BARBER-2" | null = null;
+  private barberSpeechDelay = -1;
   private barberRadioPos = Vector3.Zero();
   private wellPos = Vector3.Zero();
   private clockPos = Vector3.Zero();
@@ -83,6 +91,7 @@ export class VillagePuzzles {
     private readonly groundAt: (x: number, z: number) => number,
     private readonly saveProgress: () => Promise<unknown>,
     private readonly callbacks: PuzzleHorrorCallbacks = {},
+    private readonly voice: VillageVoice | null = null,
   ) {
     this.models = new VillagePuzzleModels(game.scene);
     this.game.flags.set("ep1.village.puzzlesActive", true);
@@ -126,7 +135,7 @@ export class VillagePuzzles {
         "amb_ep1_village_radio",
         this.barberRadioPos,
         "sfx",
-        { distanceModel: "linear", minDistance: 2.0, maxDistance: 16, volume: 0.62 },
+        { distanceModel: "linear", minDistance: 1.5, maxDistance: 12, volume: 0.22 },
       );
       this.barberRadioSound?.play();
     }
@@ -137,7 +146,7 @@ export class VillagePuzzles {
       "amb_ep1_village_shop_buzz",
       new Vector3(nx, ny, nz),
       "sfx",
-      { distanceModel: "linear", minDistance: 1.5, maxDistance: 9.5, volume: 0.22 },
+      { distanceModel: "linear", minDistance: 1.2, maxDistance: 7.5, volume: 0.09 },
     );
     this.shopBuzzSound?.play();
   }
@@ -145,6 +154,32 @@ export class VillagePuzzles {
   update(dt: number): void {
     this.time += dt;
     const g = this.game;
+
+    // Gentle wind sway on the compound gate's tattered funeral cloth strips, dead lantern & swing-open leaves
+    if (this.gateRig) {
+      for (const s of this.gateRig.swayStrips) {
+        s.node.rotation.x = Math.sin(this.time * 1.45 + s.phase) * s.amp + 0.06;
+        s.node.rotation.z = Math.cos(this.time * 1.1 + s.phase * 1.3) * s.amp * 0.7;
+      }
+      this.gateRig.lanternPivot.rotation.z = Math.sin(this.time * 1.15) * 0.045;
+      this.gateRig.lanternPivot.rotation.x = Math.cos(this.time * 0.9) * 0.03;
+      const targetOpen = g.flags.get("ep1.puzzle.gate.open", false) ? 1 : 0;
+      if (this.gateOpenAnim !== targetOpen) {
+        this.gateOpenAnim += (targetOpen - this.gateOpenAnim) * Math.min(1, dt * 2.6);
+        if (Math.abs(targetOpen - this.gateOpenAnim) < 0.002) this.gateOpenAnim = targetOpen;
+        const ease = 1 - (1 - this.gateOpenAnim) ** 3;
+        this.gateRig.leftLeaf.rotation.y = -1.18 * ease;
+        this.gateRig.rightLeaf.rotation.y = 1.02 * ease;
+      }
+    }
+
+    // Gentle breeze sway on the side fence ward's aged Khmer Yantra cloth, cord tails & rag
+    if (this.sideWardRig && this.sidePlankNode?.isEnabled()) {
+      for (const s of this.sideWardRig.swayNodes) {
+        s.node.rotation.x = Math.sin(this.time * 1.55 + s.phase) * s.amp + 0.04;
+        s.node.rotation.z = Math.cos(this.time * 1.15 + s.phase * 1.2) * s.amp * 0.65;
+      }
+    }
 
     // Subtle vintage radio dial flicker while static is still playing
     if (this.barberRadioRig) {
@@ -215,17 +250,13 @@ export class VillagePuzzles {
       if (this.well.update(dt, lampOpen, movingFast) === "released") {
         this.ui.setWellTension(false, 0, "", false);
         this.villageAudio?.play("wellSplash", this.wellPos, 0.72, 0.92);
-        void g.subtitles.say(
-          "Sora",
-          "The weight below let go… pull it up quickly while the lamp stays out.",
-          4,
-        );
+        this.say("E1-V19-WELL-RELEASED");
       }
     } else {
       this.ui.setWellTension(false, 0, "", false);
     }
 
-    // Barber shop behind-shutter knock rhythm (4 sharp knocks -> pause -> repeats twice!)
+    // Barber shop behind-shutter knock rhythm (4 sharp knocks -> Sora reacts right after knock 4!)
     if (this.radioKnockTimer >= 0) {
       this.radioKnockTimer -= dt;
       if (this.radioKnockTimer <= 0) {
@@ -240,14 +271,27 @@ export class VillagePuzzles {
             0.95,
           );
           this.radioKnocksLeft--;
+          if (this.radioKnocksLeft === 0 && this.pendingBarberSpeech) {
+            // Speak right after the 4th knock lands so speech & subtitle match what just happened.
+            this.barberSpeechDelay = 0.28;
+          }
           this.radioKnockTimer = 0.42;
         } else if (this.radioKnocksPaused > 0) {
           this.radioKnocksPaused--;
           this.radioKnocksLeft = 4;
-          this.radioKnockTimer = 2.4;
+          this.radioKnockTimer = 3.2;
         } else {
           this.radioKnockTimer = -1;
         }
+      }
+    }
+    if (this.barberSpeechDelay >= 0) {
+      this.barberSpeechDelay -= dt;
+      if (this.barberSpeechDelay <= 0) {
+        this.barberSpeechDelay = -1;
+        const speech = this.pendingBarberSpeech;
+        this.pendingBarberSpeech = null;
+        if (speech) this.say(speech);
       }
     }
 
@@ -303,16 +347,27 @@ export class VillagePuzzles {
     const gateOpen = flags.get("ep1.puzzle.gate.open", false);
     const [gx, gz] = PUZZLE_SPOTS.gate;
     const gy = this.groundAt(gx, gz);
-    this.gateBarNode = addPropAt(
+    this.gateOpenAnim = gateOpen ? 1 : 0;
+    addPropAt(
       "interact_village_gate_lock",
       gx,
       gy,
       gz,
       0,
-      (root) => this.models.buildGateLock(root),
-      !gateOpen,
+      (root) => {
+        this.gateRig = this.models.buildGateLock(root);
+        if (gateOpen) {
+          this.gateRig.lockGroup.setEnabled(false);
+          this.gateRig.pickup.setEnabled(false);
+          this.gateRig.leftLeaf.rotation.y = -1.18;
+          this.gateRig.rightLeaf.rotation.y = 1.02;
+        }
+      },
+      true,
     );
-    if (!gateOpen) {
+    if (gateOpen) {
+      g.interaction.remove("interact_village_gate_lock");
+    } else {
       this.gateCollider = this.addStaticCollider(
         "col_village_gate_bar",
         new Vector3(gx, gy + 1.1, gz),
@@ -330,7 +385,9 @@ export class VillagePuzzles {
       fy,
       fz,
       0,
-      (root) => this.models.buildSideFenceWard(root),
+      (root) => {
+        this.sideWardRig = this.models.buildSideFenceWard(root);
+      },
       !sideOpen,
     );
     if (!sideOpen) {
@@ -516,11 +573,7 @@ export class VillagePuzzles {
     if (id === "interact_shop_noodle_clue") {
       g.flags.set("ep1.clue.noodleCalendar", true);
       this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.5);
-      void g.subtitles.say(
-        "Sora",
-        "A red betel ring circles the 7th night of mourning on the noodle stall calendar.",
-        5,
-      );
+      this.say("E1-V02-NOODLE", { cooldownSeconds: 4 });
       void this.saveProgress();
       return;
     }
@@ -540,18 +593,16 @@ export class VillagePuzzles {
         this.radioKnocksLeft = 4;
         this.radioKnocksPaused = 1;
         this.radioKnockTimer = 0.75;
+        this.pendingBarberSpeech = "E1-V03-BARBER-1";
+        this.barberSpeechDelay = -1;
         this.callbacks.onBarberRadioSilenced?.(this.barberRadioPos);
-        void g.subtitles.say(
-          "Sora",
-          "The static stopped… listen—someone is knocking from inside the barber shop. Four times.",
-          5.5,
-        );
         void this.saveProgress();
       } else {
         this.radioKnocksLeft = 4;
         this.radioKnocksPaused = 0;
         this.radioKnockTimer = 0.4;
-        void g.subtitles.say("Sora", "Four slow knocks echoing inside the barber shop…", 3.5);
+        this.pendingBarberSpeech = "E1-V03-BARBER-2";
+        this.barberSpeechDelay = -1;
       }
       return;
     }
@@ -559,11 +610,7 @@ export class VillagePuzzles {
     if (id === "interact_shop_moto_ledger") {
       g.flags.set("ep1.clue.motoLedger", true);
       this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.5);
-      void g.subtitles.say(
-        "Sora",
-        "Uncle Sok’s kerosene account: Lot 2. Under it, three marks: Calendar · Knocks · Lot. And a line: “Vigil begins one hour past midnight.”",
-        6.5,
-      );
+      this.say("E1-V04-MOTO", { cooldownSeconds: 4 });
       void this.saveProgress();
       return;
     }
@@ -573,22 +620,14 @@ export class VillagePuzzles {
       g.inventory.add("iron_crowbar");
       this.hidePickup(id);
       this.villageAudio?.play("lockOpen", g.camera.globalPosition, 0.65);
-      void g.subtitles.say(
-        "Sora",
-        "A rusted iron pry-bar. Heavy enough to force old fence boards.",
-        4,
-      );
+      this.say("E1-V05-CROWBAR");
       void this.saveProgress();
       return;
     }
 
     if (id === "interact_side_fence_ward") {
       if (!g.inventory.has("iron_crowbar")) {
-        void g.subtitles.say(
-          "Sora",
-          "Loose planks bound with a red spirit cord. I’d need an iron bar to pry it—though breaking a ward feels wrong.",
-          5,
-        );
+        this.say("E1-V06-FENCE-LOCKED", { cooldownSeconds: 4 });
         return;
       }
       g.flags.set("ep1.puzzle.sideFence.open", true);
@@ -599,7 +638,8 @@ export class VillagePuzzles {
       this.removeCollider(this.gateCollider);
       this.gateCollider = null;
       this.sidePlankNode?.setEnabled(false);
-      this.gateBarNode?.setEnabled(false);
+      this.gateRig?.lockGroup.setEnabled(false);
+      this.gateRig?.pickup.setEnabled(false);
       g.interaction.remove("interact_side_fence_ward");
       g.interaction.remove("interact_village_gate_lock");
       const at = new Vector3(
@@ -619,7 +659,7 @@ export class VillagePuzzles {
       );
       this.callbacks.onFenceWardSnapped?.(at);
       this.callbacks.onMilestoneClock?.("23:45", "Compound Grounds");
-      void g.subtitles.say("Sora", "The red cord snapped… the whole yard just went cold.", 4.5);
+      this.say("E1-V07-FENCE-SNAP");
       void this.saveProgress();
       return;
     }
@@ -663,13 +703,14 @@ export class VillagePuzzles {
             g.flags.set("ep1.puzzle.gate.open", true);
             this.removeCollider(this.gateCollider);
             this.gateCollider = null;
-            this.gateBarNode?.setEnabled(false);
+            this.gateRig?.lockGroup.setEnabled(false);
+            this.gateRig?.pickup.setEnabled(false);
             g.interaction.remove("interact_village_gate_lock");
             const at = new Vector3(PUZZLE_SPOTS.gate[0], g.player.feet.y + 1, PUZZLE_SPOTS.gate[1]);
             this.villageAudio?.play("lockOpen", at, 1.0);
             this.villageAudio?.play("gateOpen", at, 0.95);
             this.callbacks.onMilestoneClock?.("23:45", "The Farmstead");
-            void g.subtitles.say("Sora", "It opened. The family compound is just ahead.", 4);
+            this.say("E1-V08-GATE-OPEN");
             void this.saveProgress();
             return { ok: true, message: "Unlocked." };
           },
@@ -685,11 +726,7 @@ export class VillagePuzzles {
       g.inventory.add("well_weight");
       this.hidePickup(id);
       this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.85, 0.78);
-      void g.subtitles.say(
-        "Sora",
-        "A lashed laterite counterweight stone—heavy enough for the well sweep.",
-        4.5,
-      );
+      this.say("E1-V09-WELL-WEIGHT");
       void this.saveProgress();
       return;
     }
@@ -699,14 +736,14 @@ export class VillagePuzzles {
       g.inventory.add("well_hook");
       this.hidePickup(id);
       this.villageAudio?.play("lockOpen", g.camera.globalPosition, 0.65);
-      void g.subtitles.say("Sora", "An iron grapple hook and coiled hemp rope.", 4);
+      this.say("E1-V10-WELL-HOOK");
       void this.saveProgress();
       return;
     }
 
     if (id === "interact_village_well") {
       if (this.well.phase === "complete") {
-        void g.subtitles.say("Sora", "Nothing left in the bucket but black water and wet hair.", 4);
+        this.say("E1-V11-WELL-DONE", { cooldownSeconds: 4 });
         return;
       }
       if (this.well.phase === "broken") {
@@ -724,30 +761,14 @@ export class VillagePuzzles {
         }
         if (res === "rigged") {
           this.villageAudio?.play("wellCreak", this.wellPos, 0.9);
-          void g.subtitles.say(
-            "Sora",
-            "The stone counterweight and iron hook are lashed tight. Now I can haul up whatever sank down there.",
-            5,
-          );
+          this.say("E1-V12-WELL-RIGGED");
           void this.saveProgress();
         } else if (res === "need_weight") {
-          void g.subtitles.say(
-            "Sora",
-            "The hook is rigged, but the bamboo pole needs a counterweight stone—check near the buffalo byre.",
-            5,
-          );
+          this.say("E1-V13-WELL-NEED-WEIGHT", { cooldownSeconds: 4 });
         } else if (res === "need_hook") {
-          void g.subtitles.say(
-            "Sora",
-            "The counterweight is tied, but the bucket line has no hook. Maybe inside the servants’ hut past the kitchen fence.",
-            5,
-          );
+          this.say("E1-V14-WELL-NEED-HOOK", { cooldownSeconds: 4 });
         } else {
-          void g.subtitles.say(
-            "Sora",
-            "The well sweep is stripped—missing both its counterweight stone (by the byre) and its iron bucket hook (servants’ hut).",
-            5.5,
-          );
+          this.say("E1-V15-WELL-NEED-BOTH", { cooldownSeconds: 4 });
         }
         return;
       }
@@ -757,30 +778,18 @@ export class VillagePuzzles {
       if (pullRes === "rising") {
         this.villageAudio?.play("wellCreak", this.wellPos, 0.9);
         this.villageAudio?.play("wellSplash", this.wellPos, 0.8);
-        void g.subtitles.say(
-          "Sora",
-          "Heavy… something brass clinked inside the bucket. Pull again.",
-          4,
-        );
+        this.say("E1-V16-WELL-RISING");
       } else if (pullRes === "tug_started") {
         this.wellTugInitial = this.well.tugRemaining;
         this.villageAudio?.triggerVacuum(4.8, 0.1);
         this.villageAudio?.play("wellTug", this.wellPos, 1.0);
         this.callbacks.onWellTugStart?.(this.wellPos);
-        void g.subtitles.say(
-          "Sora",
-          "Wait—something down the shaft just grabbed the rope! Put out the lamp (F) and hold still until it lets go!",
-          5,
-        );
+        this.say("E1-V17-WELL-TUG");
       } else if (pullRes === "yanked_back") {
         this.wellTugInitial = Math.max(3.2, this.well.tugRemaining);
         this.villageAudio?.play("wellTug", this.wellPos, 1.1, 0.86);
         this.callbacks.onWellTugFailed?.(this.wellPos);
-        void g.subtitles.say(
-          "Sora",
-          "It yanked the bucket right back down! Douse the lamp (F) and wait still when it grabs!",
-          5,
-        );
+        this.say("E1-V18-WELL-YANKED");
       } else if (pullRes === "hauled") {
         g.flags.set("ep1.puzzle.well.complete", true);
         g.inventory.add("clock_pendulum");
@@ -788,11 +797,7 @@ export class VillagePuzzles {
         this.villageAudio?.play("wellSplash", this.wellPos, 0.95);
         this.villageAudio?.play("lockOpen", this.wellPos, 0.7);
         this.callbacks.onMilestoneClock?.("00:00", "Midnight Watch");
-        void g.subtitles.say(
-          "Sora",
-          "Long wet hair tangled around… Uncle Sok’s brass clock pendulum! And a clay bowl of cold well water.",
-          6,
-        );
+        this.say("E1-V20-WELL-HAULED");
         void this.saveProgress();
       }
       return;
@@ -805,11 +810,7 @@ export class VillagePuzzles {
       g.inventory.add("torn_drawing_half");
       this.hidePickup(id);
       this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.6);
-      void g.subtitles.say(
-        "Sora",
-        "The torn half of Mother’s betel diagram! Right: areca nuts. Front: incense. Now I have the whole tray layout.",
-        6,
-      );
+      this.say("E1-V21-TORN-DRAWING");
       void this.saveProgress();
       return;
     }
@@ -819,7 +820,7 @@ export class VillagePuzzles {
       g.inventory.add("sacred_thread");
       this.hidePickup(id);
       this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.55);
-      void g.subtitles.say("Sora", "Undyed white cotton thread for the ancestral stupas.", 4);
+      this.say("E1-V22-THREAD");
       void this.saveProgress();
       return;
     }
@@ -829,7 +830,7 @@ export class VillagePuzzles {
       g.inventory.add("ward_marigold");
       this.hidePickup(id);
       this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.55);
-      void g.subtitles.say("Sora", "Fresh marigolds on a brass phan dish.", 3.5);
+      this.say("E1-V23-MARIGOLD");
       void this.saveProgress();
       return;
     }
@@ -837,7 +838,7 @@ export class VillagePuzzles {
     if (id.startsWith("interact_ward_")) {
       const stationId = id.replace("interact_ward_", "") as WardStationId;
       if (g.flags.get(`ep1.puzzle.ward.${stationId}`, false)) {
-        void g.subtitles.say("Sora", "This offering is already burning steady.", 3.5);
+        this.say("E1-V24-WARD-LIT", { cooldownSeconds: 4 });
         return;
       }
       const spec = WARD_STATIONS.find((s) => s.id === stationId);
@@ -861,12 +862,12 @@ export class VillagePuzzles {
             const verdict = checkWardStation(stationId, offering, incense);
             if (verdict !== "correct") {
               this.callbacks.onWardMistake?.(stPos, stationId);
-              const msg =
+              const lineId: VillageLineId =
                 verdict === "wrong_incense"
-                  ? "The sticks snap and go out. Out past the trees, the dogs have stopped."
-                  : "The offering turns sour at once. That did not belong here.";
-              void g.subtitles.say("Sora", msg, 5);
-              return { ok: false, closeAfter: true, message: msg };
+                  ? "E1-V25-WARD-WRONG-INCENSE"
+                  : "E1-V26-WARD-WRONG-OFFERING";
+              this.say(lineId);
+              return { ok: false, closeAfter: true, message: VILLAGE_DIALOGUE[lineId].text };
             }
             g.inventory.remove(offering);
             g.flags.set(`ep1.puzzle.ward.${stationId}`, true);
@@ -876,17 +877,9 @@ export class VillagePuzzles {
               g.flags.set("ep1.clue.stupaTime", true);
               this.villageAudio?.play("clockChime", stPos, 0.72);
               this.callbacks.onMilestoneClock?.("00:30", "The Three Wards");
-              void g.subtitles.say(
-                "Sora",
-                "All three wards hold! Beneath the ashes is carved: “One past midnight, twelve beats after the bell.” 01:12…",
-                6.5,
-              );
+              this.say("E1-V29-WARD-ALL");
             } else {
-              void g.subtitles.say(
-                "Sora",
-                `The smoke rises straight. (${total} of ${WARD_STATIONS.length} compound wards restored.)`,
-                4.5,
-              );
+              this.say(total === 1 ? "E1-V27-WARD-1" : "E1-V28-WARD-2");
             }
             void this.saveProgress();
             return { ok: true, message: "The offering holds." };
@@ -900,27 +893,19 @@ export class VillagePuzzles {
     // ---- Puzzle 4: Stopped 20:12 Hall Pendulum Clock
     if (id === "interact_hall_clock") {
       if (g.flags.get("ep1.puzzle.clock.solved", false)) {
-        void g.subtitles.say("Sora", "The hall clock ticks steadily past 01:12.", 3.5);
+        this.say("E1-V30-CLOCK-SOLVED", { cooldownSeconds: 4 });
         return;
       }
       if (!g.flags.get("ep1.puzzle.clock.pendulumFitted", false)) {
         if (!g.inventory.has("clock_pendulum")) {
-          void g.subtitles.say(
-            "Sora",
-            "Stopped dead at 20:12—just like Phnom Penh and the taxi. Its brass pendulum is missing; check the brick village well.",
-            5.5,
-          );
+          this.say("E1-V31-CLOCK-NO-PENDULUM", { cooldownSeconds: 4 });
           return;
         }
         g.inventory.remove("clock_pendulum");
         g.flags.set("ep1.puzzle.clock.pendulumFitted", true);
         this.villageAudio?.play("lockOpen", this.clockPos, 0.8);
         this.villageAudio?.play("clockTick", this.clockPos, 0.8);
-        void g.subtitles.say(
-          "Sora",
-          "The brass pendulum catches and begins to swing. Now I need to set the hands to the vigil hour.",
-          5,
-        );
+        this.say("E1-V32-CLOCK-FITTED");
         void this.saveProgress();
         return;
       }
@@ -950,7 +935,7 @@ export class VillagePuzzles {
             if (verdict === "cursed") {
               this.villageAudio?.play("clockChimeLow", this.clockPos, 1.0);
               this.callbacks.onClockCursed?.(this.clockPos);
-              void g.subtitles.say("Sora", "It struck thirteen times…", 4.5);
+              this.say("E1-V33-CLOCK-CURSED");
               return {
                 ok: false,
                 closeAfter: true,
@@ -968,11 +953,7 @@ export class VillagePuzzles {
             this.villageAudio?.play("clockChime", this.clockPos, 0.9);
             this.villageAudio?.play("lockOpen", this.clockPos, 0.85);
             this.callbacks.onMilestoneClock?.("01:00", "The First Watch");
-            void g.subtitles.say(
-              "Sora",
-              "The base compartment sprang open—and the air downstairs shifted. I should return to the coffin.",
-              5.5,
-            );
+            this.say("E1-V34-CLOCK-OPEN");
             void this.saveProgress();
             return { ok: true, message: "The brass latch clicks open." };
           },
@@ -980,6 +961,17 @@ export class VillagePuzzles {
         });
       });
     }
+  }
+
+  private say(id: VillageLineId, options?: VillageSayOptions): void {
+    if (this.voice) {
+      void this.voice.say(id, options);
+      return;
+    }
+    const line = VILLAGE_DIALOGUE[id];
+    const speaker = villageSpeakerName(line.speaker, language);
+    const text = language === "km" ? line.km : line.text;
+    void this.game.subtitles.say(speaker, text, line.seconds);
   }
 
   private hidePickup(id: string): void {

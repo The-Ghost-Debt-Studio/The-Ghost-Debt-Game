@@ -1,4 +1,4 @@
-import { t } from "@/data/strings";
+import { language, t } from "@/data/strings";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Ray } from "@babylonjs/core/Culling/ray";
@@ -9,6 +9,8 @@ import { wetStep, seededRandom } from "@/audio/synth";
 import { jarLid } from "../audio/actThreeSounds";
 import { StalkerVoice } from "../audio/StalkerVoice";
 import type { VillageAudio } from "../audio/VillageAudio";
+import type { VillageVoice } from "../audio/VillageVoice";
+import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 import { CP5_FEET, CP5_YAW, FRAGMENT_IDS, HOUSE_ARENA, JARS, arenaAt, inHunt } from "../data/hunt";
 import { HuntProgress } from "./HuntProgress";
 import { RoamerBrain } from "./RoamerBrain";
@@ -45,6 +47,7 @@ export class UnderHouseHunt {
     private readonly captureProgress: () => SaveData,
     private readonly saveProgress: () => Promise<SaveData>,
     private readonly villageAudio: VillageAudio | null = null,
+    private readonly villageVoice: VillageVoice | null = null,
   ) {
     this.progress = new HuntProgress(game.flags, game.inventory);
     if (game.resumedSave?.checkpoint === "CP5") this.checkpoint = structuredClone(game.resumedSave);
@@ -153,11 +156,7 @@ export class UnderHouseHunt {
       this.intro = 2.5;
       this.stepCount = 0;
       g.hints.show("hint.underHouse", 12);
-      void g.subtitles.say(
-        "Sora",
-        "Something is dragging through the mud. Keep the lamp out. Move quietly.",
-        5,
-      );
+      this.say("E1-A3-03-1");
     }
     // The ground floor is the danger zone. Upstairs and the courtyard remain safe to read / assemble.
     if (this.progress.started) g.threatActive = inside;
@@ -332,7 +331,7 @@ export class UnderHouseHunt {
       this.remember("SB-A3-05");
       this.commit();
       g.hints.show("note.keyAssembled", 8);
-      void g.subtitles.say("Sora", "It fits. The chest behind Sok’s floorboards.", 4);
+      this.say("E1-A3-04-1");
       g.bus.emit("sequence:end", { id: "A3-04" });
     }
     this.assembly = -1;
@@ -376,6 +375,7 @@ export class UnderHouseHunt {
     this.recovering = true;
     const g = this.game,
       saved = structuredClone(this.checkpoint);
+    this.villageVoice?.stop(true);
     g.bus.emit("player:caught", { by: "under_house_roamer" });
     g.cutscene = true;
     g.threatActive = true;
@@ -423,5 +423,16 @@ export class UnderHouseHunt {
     this.recovering = false;
     this.restarts++;
     g.hints.show("note.cp5Restart", 8);
+  }
+
+  private say(id: VillageLineId): void {
+    if (this.villageVoice) {
+      void this.villageVoice.say(id);
+      return;
+    }
+    const line = VILLAGE_DIALOGUE[id];
+    const speaker = villageSpeakerName(line.speaker, language);
+    const text = language === "km" ? line.km : line.text;
+    void this.game.subtitles.say(speaker, text, line.seconds);
   }
 }

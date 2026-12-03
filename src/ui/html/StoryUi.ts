@@ -2,10 +2,20 @@ import "./story.css";
 import { setControlText } from "./controlText";
 import "./entry.css";
 import { LOGO, t, type StringKey } from "@/data/strings";
-import { EntryAmbience } from "@/audio/EntryAmbience";
+import { WelcomeAmbience } from "@/audio/WelcomeAmbience";
 import { readWelcomeSettings } from "./welcomeScreen";
 
 export type { StringKey };
+
+/** Upcoming chapter/scene identifier used to tailor the Listen Carefully screen's live backdrop. */
+export type EntrySceneTheme = "studio" | "taxi" | "village" | "pagoda" | "drowned";
+
+export interface EntryScreenOptions {
+  /** Upcoming scene theme for dynamic backdrop grading. */
+  scene?: EntrySceneTheme;
+  /** Show the live rendered 3D upcoming scene behind a blurred VHS veil (defaults to true when `scene` is set). */
+  liveBackdrop?: boolean;
+}
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -208,10 +218,19 @@ export class Objectives {
   }
 }
 
+/** Optional audio-locked chunk schedule so multi-sentence subtitles stay in sync with voice playback. */
+export interface SubtitleSyncOptions {
+  /** Explicit timed chunks (each shown starting at `at` seconds into playback). */
+  chunks?: readonly { text: string; at: number }[];
+  /** Live playback clock in seconds since speech started; null falls back to unpaused wall time. */
+  elapsed?: () => number | null;
+}
+
 /** Bottom centre, at most two lines, with the speaker's name (section 6.3). */
 export class Subtitles {
   private readonly node = element("div", "story-subtitles");
   private sequence = 0;
+  private wakeWaiter: (() => void) | null = null;
 
   /** Environmental cues yield while a story line is being presented. */
   get active(): boolean {
@@ -232,22 +251,118 @@ export class Subtitles {
     this.node.hidden = false;
   }
 
+  private bump(): number {
+    this.sequence++;
+    const wake = this.wakeWaiter;
+    this.wakeWaiter = null;
+    wake?.();
+    return this.sequence;
+  }
+
   /** A timeline owns visibility; stale timed subtitles cannot overwrite it. */
   show(speaker: string, text: string): void {
-    this.sequence++;
+    this.bump();
     this.render(speaker, text);
   }
 
   hide(): void {
-    this.sequence++;
+    this.bump();
     this.node.hidden = true;
   }
 
   /** Shows a line; a long one is split at sentence breaks and shown in turn. */
-  async say(speaker: string, text: string, seconds: number): Promise<void> {
-    const sequence = ++this.sequence;
+  async say(
+    speaker: string,
+    text: string,
+    seconds: number,
+    sync?: SubtitleSyncOptions,
+  ): Promise<void> {
+    const sequence = this.bump();
     const compact =
       typeof window !== "undefined" && (window.innerWidth <= 680 || window.innerHeight <= 480);
+
+    if (sync && (sync.chunks?.length || sync.elapsed)) {
+      const maxChars = compact ? 44 : SUBTITLE_CHARS;
+      const baseChunks: { text: string; at: number }[] = sync.chunks?.length
+        ? sync.chunks.map((c) => ({ text: c.text.trim(), at: Math.max(0, c.at) }))
+        : (() => {
+            const parts = subtitleChunks(text, maxChars);
+            const totalChars = Math.max(
+              1,
+              parts.reduce((sum, p) => sum + p.length, 0),
+            );
+            let cursor = 0;
+            return parts.map((p) => {
+              const at = cursor;
+              cursor += (seconds * p.length) / totalChars;
+              return { text: p, at };
+            });
+          })();
+
+      // Keep compact mobile subtitles legible by sub-splitting any long timed chunk inside its own slot.
+      const scheduled: { text: string; at: number; end: number }[] = [];
+      for (let i = 0; i < baseChunks.length; i++) {
+        const cur = baseChunks[i];
+        const end = Math.max(cur.at + 0.35, baseChunks[i + 1]?.at ?? seconds);
+        const subParts =
+          compact && cur.text.length > maxChars ? subtitleChunks(cur.text, maxChars) : [cur.text];
+        const subChars = Math.max(
+          1,
+          subParts.reduce((sum, p) => sum + p.length, 0),
+        );
+        let subCursor = cur.at;
+        for (let j = 0; j < subParts.length; j++) {
+          const part = subParts[j];
+          const subEnd =
+            j === subParts.length - 1 ? end : subCursor + ((end - cur.at) * part.length) / subChars;
+          scheduled.push({ text: part, at: subCursor, end: subEnd });
+          subCursor = subEnd;
+        }
+      }
+
+      let fallbackElapsed = 0;
+      let lastNow = performance.now();
+      const waitUntil = (targetSeconds: number) =>
+        new Promise<void>((done) => {
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          const finish = () => {
+            if (timer !== undefined) clearTimeout(timer);
+            if (this.wakeWaiter === finish) this.wakeWaiter = null;
+            done();
+          };
+          this.wakeWaiter = finish;
+          const step = () => {
+            if (sequence !== this.sequence) return finish();
+            const now = performance.now();
+            if (!storyClock.paused) fallbackElapsed += (now - lastNow) / 1000;
+            lastNow = now;
+            if (storyClock.paused) {
+              timer = setTimeout(step, 50);
+              return;
+            }
+            const live = sync.elapsed?.() ?? null;
+            if (live !== null && Number.isFinite(live)) {
+              fallbackElapsed = Math.max(fallbackElapsed, live);
+            }
+            const current = live !== null && Number.isFinite(live) ? live : fallbackElapsed;
+            if (current >= targetSeconds) return finish();
+            const remainingMs = Math.max(16, Math.min(45, (targetSeconds - current) * 1000));
+            timer = setTimeout(step, remainingMs);
+          };
+          step();
+        });
+
+      for (const item of scheduled) {
+        if (sequence !== this.sequence) return;
+        if (item.at > 0.01) await waitUntil(item.at);
+        if (sequence !== this.sequence) return;
+        this.render(speaker, item.text);
+        await waitUntil(item.end);
+      }
+      if (sequence === this.sequence) this.node.hidden = true;
+      return;
+    }
+
     const chunks = subtitleChunks(text, compact ? 44 : SUBTITLE_CHARS);
     for (const chunk of chunks) {
       if (sequence !== this.sequence) return;
@@ -388,16 +503,22 @@ export class ScreenFade {
   }
 
   /** Keep audio unlock and pointer capture in the player's activation gesture. */
-  async waitForEnter(onEnter: () => void): Promise<void> {
+  async waitForEnter(onEnter: () => void, options: EntryScreenOptions = {}): Promise<void> {
     this.clearLoadingRefs();
     const previousFocus = document.activeElement as HTMLElement | null;
     this.card.replaceChildren();
     this.card.classList.add("story-entry");
-    // The title's tape of the studio, out of focus, as if the eyes have not adjusted.
+    const sceneTheme = options.scene;
+    const liveBackdrop = options.liveBackdrop ?? Boolean(sceneTheme);
+    // Live blurred preview of the upcoming 3D scene (or fallback studio still when standalone).
     const atmosphere = document.createElement("div");
     atmosphere.className = "entry-atmosphere";
     atmosphere.setAttribute("aria-hidden", "true");
-    atmosphere.innerHTML = `<div class="entry-room"></div><div class="ui-tape"></div><p class="ui-osd">${t("osd.play")} <span>▶</span></p>`;
+    if (sceneTheme) atmosphere.dataset.scene = sceneTheme;
+    const backdropMarkup = liveBackdrop
+      ? `<div class="entry-live-veil"></div><div class="entry-scene-tint"></div>`
+      : `<div class="entry-room"></div>`;
+    atmosphere.innerHTML = `${backdropMarkup}<div class="ui-tape"></div><p class="ui-osd">${t("osd.play")} <span>▶</span></p><div class="entry-shroud"></div>`;
     this.node.prepend(atmosphere);
     const label = document.createElement("img");
     label.className = "entry-logo";
@@ -420,7 +541,7 @@ export class ScreenFade {
     button.className = "entry-begin";
     button.setAttribute("aria-keyshortcuts", "Enter");
     button.textContent = t("start.enter");
-    // Lights on the side a whisper is crossing, so the point of headphones is heard.
+    // Quiet visual L/R headphone motif matching the listening prompt.
     const ears = document.createElement("div");
     ears.className = "entry-ears";
     ears.setAttribute("aria-hidden", "true");
@@ -430,16 +551,23 @@ export class ScreenFade {
     this.card.setAttribute("aria-labelledby", title.id);
     this.card.setAttribute("aria-describedby", detail.id);
     this.node.classList.add("waiting");
+    this.node.classList.toggle("entry-live", liveBackdrop);
     this.card.classList.add("shown");
     button.focus({ preventScroll: true });
     const abort = new AbortController();
-    const sound = new EntryAmbience((seconds) => {
-      ears.style.setProperty("--whisper", `${seconds}s`);
-      ears.classList.remove("whispering");
-      void ears.offsetWidth;
-      ears.classList.add("whispering");
+    const sound = new WelcomeAmbience(readWelcomeSettings().sound, undefined, undefined, {
+      level: 0.58,
+      fadeIn: 0.85,
+      fadeOut: 0.65,
     });
-    sound.start(readWelcomeSettings().sound);
+    sound.setVisible(!document.hidden);
+    void sound.unlock();
+    const retryUnlock = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key === "Enter") return;
+      if (!sound.started) void sound.unlock();
+    };
+    this.node.addEventListener("pointerdown", retryUnlock, { signal: abort.signal });
+    window.addEventListener("keydown", retryUnlock, { signal: abort.signal });
     document.addEventListener("visibilitychange", () => sound.setVisible(!document.hidden), {
       signal: abort.signal,
     });
@@ -450,7 +578,7 @@ export class ScreenFade {
         entering = true;
         button.disabled = true;
         onEnter();
-        sound.enter();
+        sound.dispose();
         this.node.classList.add("entering");
         this.hideCard();
         const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -476,7 +604,9 @@ export class ScreenFade {
       button.addEventListener("click", begin, { signal: abort.signal });
     });
     abort.abort();
+    sound.dispose();
     this.node.classList.remove("waiting");
+    this.node.classList.remove("entry-live");
     this.node.classList.remove("entering");
     atmosphere.remove();
     this.card.classList.remove("story-entry");
