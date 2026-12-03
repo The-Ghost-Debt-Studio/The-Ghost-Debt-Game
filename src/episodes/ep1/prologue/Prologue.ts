@@ -204,6 +204,16 @@ export class Prologue {
         /^bath_win_louvre_/,
         // Keep the baked stairwell dead-end wall separate so StudioDetails can open the real downstairs view.
         "stair_well_wall_north",
+        // Keep simple GLB studio & bathroom props unmerged so StudioKhmerProps can replace them
+        // with detailed, branded 1990s–2000s Cambodian everyday objects at runtime.
+        /^desk_(ink_bottle|brush_cup|dip_pen_|envelope_|ruler)/,
+        /^paper_roll_\d+$/,
+        /^ink_jar(_cap)?$/,
+        /^water_jar_for_brushes/,
+        "drafting_pencil",
+        /^newspaper_\d+$/,
+        "tea_cup_tea",
+        /^bath_(soap_dish|soap_bar|tumbler|toothbrush|amber_|green_|comb|razor|spare_soap|tin_powder|tp_roll|scrub_)/,
       ],
     });
     this.details = new StudioDetails(game.scene, this.area);
