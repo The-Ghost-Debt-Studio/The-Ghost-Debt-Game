@@ -75,6 +75,7 @@ import { VillageVoice } from "../audio/VillageVoice";
 import { VillageHorrorDirector } from "../village/VillageHorrorDirector";
 import { VillagePuzzles } from "../village/VillagePuzzles";
 import { openWalkableShopInteriors } from "../village/openShopInteriors";
+import { buildVillageKhmerProps } from "../village/VillageKhmerProps";
 import { EpisodeClockUi } from "../clock/EpisodeClock";
 import { Objectives } from "@/ui/html/StoryUi";
 import type { StringKey } from "@/data/strings";
@@ -528,6 +529,9 @@ export class ActOne {
       () => !game.hiding && !game.flags.get("ep1.seal1.broken", false),
       this.saveShrine,
     );
+
+    const khmerProps = buildVillageKhmerProps(game.scene, deskModels.desk, maxLights);
+    game.scene.onDisposeObservable.addOnce(() => khmerProps.dispose());
 
     this.cullSmallProps();
     this.cullFarPlants();
