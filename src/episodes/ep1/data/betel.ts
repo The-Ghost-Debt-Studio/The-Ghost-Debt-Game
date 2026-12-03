@@ -1,4 +1,4 @@
-import type { Line } from "./prologue";
+import { VILLAGE_DIALOGUE, type VillageLine } from "./villageDialogue";
 
 /**
  * The betel offering (Episode 1, section 6.1; Beat Sheet A1-06 to A1-09): Kanha's
@@ -73,31 +73,11 @@ export const JUDGE_DELAY = 2.5;
 
 /** Script lines, by their id in the Episode 1 Script. Phone request and Sora’s responses to the drawing. */
 export const BETEL_LINES = {
-  request: {
-    id: "E1-A1-06-1",
-    speaker: "Mak Yey · Phone",
-    text: "One more thing. Make the betel offering for the ancestors. Do it as your mother used to. Her drawing is still by the altar.",
-    seconds: 7.5,
-  },
-  wrong: {
-    id: "E1-A1-09-1",
-    speaker: "Sora",
-    text: "That doesn’t match Mother’s drawing. I should look again.",
-    seconds: 3.2,
-  },
-  right: {
-    id: "E1-A1-09-2",
-    speaker: "Sora",
-    text: "There. Just as Mother drew it.",
-    seconds: 3.4,
-  },
-  preparedMatches: {
-    id: "E1-A1-09-3",
-    speaker: "Sora",
-    text: "The offering is ready. Mak Yey’s blessed matches are beside the altar. I should keep them with me.",
-    seconds: 6,
-  },
-} satisfies Record<string, Line>;
+  request: VILLAGE_DIALOGUE["E1-A1-06-1"],
+  wrong: VILLAGE_DIALOGUE["E1-A1-09-1"],
+  right: VILLAGE_DIALOGUE["E1-A1-09-2"],
+  preparedMatches: VILLAGE_DIALOGUE["E1-A1-09-3"],
+} satisfies Record<string, VillageLine>;
 
 /** Sketchbook entries: the request (A1-06) and Sora's copy of the drawing (A1-08). */
 export const BETEL_ENTRIES = { duties: "SB-02", request: "SB-03", drawing: "SB-03b" };

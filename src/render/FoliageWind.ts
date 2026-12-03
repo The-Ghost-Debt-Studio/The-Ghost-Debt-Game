@@ -16,16 +16,16 @@ export type FoliageKind =
 
 /** [Trunk bend (∝ h²), stem lean (∝ h), branch sway, flutter, push]. */
 const SHAPES: Record<FoliageKind, readonly [number, number, number, number, number]> = {
-  leaf: [1, 0, 1, 1, 0],
-  frond: [1, 0, 1.4, 1.7, 0],
-  bark: [1, 0, 0.25, 0, 0],
-  grass: [0.5, 0.11, 0.3, 0.7, 1],
-  card: [0.6, 0, 0.35, 0, 0],
-  cloth: [0, 0.32, 0.7, 2.4, 0.6],
+  leaf: [0.35, 0, 0.45, 0.6, 0],
+  frond: [0.35, 0, 0.65, 0.9, 0],
+  bark: [0.35, 0, 0.08, 0, 0],
+  grass: [0.35, 0.08, 0.2, 0.5, 1],
+  card: [0.25, 0, 0.15, 0, 0],
+  cloth: [0, 0.24, 0.5, 1.4, 0.6],
   /** Aerial roots and vines: long, heavy strands that swing slowly from where they hang. */
-  hanging: [0, 0.1, 0.5, 0.3, 0.4],
+  hanging: [0, 0.06, 0.25, 0.2, 0.4],
   /** A doll hung on a cord: it swings whole, from where it is tied. */
-  effigy: [0, 0.26, 0.6, 0.12, 0.6],
+  effigy: [0, 0.18, 0.35, 0.08, 0.6],
 };
 
 /**
@@ -121,14 +121,14 @@ export function foliageWindCode(wgsl: boolean): string {
     float fw_roll = 0.5 + 0.5 * sin(fw_along * 0.12 - fw_t * 1.3 + fw_across * 0.05);
     float fw_amount = fw_main.w * (0.65 + 0.35 * fw_roll) + ${gust("fw_gustA")} + ${gust("fw_gustB")};
     float fw_reach = fw_shape.x * 0.0021 * fw_h * fw_h + fw_shape.y * fw_h;
-    float fw_sway = sin(fw_t * (1.05 + 0.15 * sin(fw_phase * 3.1)) + fw_phase);
-    // A tip leans at most a tenth of its height (about 6°), however hard it blows.
-    float fw_lean = min(fw_reach * (fw_amount + fw_sway * (0.12 + 0.3 * fw_amount)), 0.1 * fw_h + fw_shape.y * fw_h);
-    float fw_side = fw_reach * 0.3 * fw_amount * sin(fw_t * 0.83 + fw_phase * 1.7);
+    float fw_sway = sin(fw_t * (0.78 + 0.12 * sin(fw_phase * 3.1)) + fw_phase);
+    // Keep motion strictly proportional to wind strength so calm scenes never wobble artificially.
+    float fw_lean = min(fw_reach * (fw_amount * 0.55 + fw_sway * (0.22 * fw_amount)), 0.055 * fw_h + fw_shape.y * fw_h);
+    float fw_side = fw_reach * 0.18 * fw_amount * sin(fw_t * 0.62 + fw_phase * 1.7);
     vec3 fw_d = vec3(fw_dir.x * fw_lean - fw_dir.y * fw_side, 0.0, fw_dir.y * fw_lean + fw_dir.x * fw_side);
-    float fw_branch = fw_shape.z * min(fw_h, 8.0) * 0.016 * fw_amount * sin(fw_t * (2.2 + fw_amount) + dot(fw_p, vec3(0.31, 0.17, 0.23)) + fw_phase);
+    float fw_branch = fw_shape.z * min(fw_h, 7.0) * 0.009 * fw_amount * sin(fw_t * (1.45 + 0.6 * fw_amount) + dot(fw_p, vec3(0.31, 0.17, 0.23)) + fw_phase);
     fw_d = fw_d + vec3(fw_dir.x, 0.3, fw_dir.y) * fw_branch;
-    float fw_flutter = fw_shape.w * 0.026 * min(fw_h * 2.0, 1.0) * (0.25 + fw_amount) * sin(fw_t * (8.0 + 5.0 * fw_amount) + dot(fw_p, vec3(2.7, 3.1, 2.3)));
+    float fw_flutter = fw_shape.w * 0.014 * min(fw_h * 2.0, 1.0) * fw_amount * sin(fw_t * (4.5 + 3.0 * fw_amount) + dot(fw_p, vec3(2.7, 3.1, 2.3)));
     fw_d = fw_d + vec3(-fw_dir.y * 0.6, 1.0, fw_dir.x * 0.6) * fw_flutter;
     vec2 fw_away = fw_p.xz - fw_push.xy;
     float fw_dist = length(fw_away);

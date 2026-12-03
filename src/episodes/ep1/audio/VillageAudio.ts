@@ -76,7 +76,7 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     clips: ["sfx_ep1_taxi_thunder_1", "sfx_ep1_taxi_thunder_2", "sfx_ep1_taxi_thunder_3"],
     bus: "sfx",
     copies: 1,
-    options: { minDistance: 36, maxDistance: 140, rolloffFactor: 0.7, volume: 0.92 },
+    options: { minDistance: 36, maxDistance: 140, rolloffFactor: 0.7, volume: 0.72 },
   },
   preayBreath: {
     clips: ["sfx_ep1_preay_breath_1", "sfx_ep1_preay_breath_2", "sfx_ep1_taxi_neck_breath"],
@@ -152,7 +152,7 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     clips: ["sfx_ep1_studio_bulb_flicker", "sfx_ep1_taxi_elec_flicker"],
     bus: "sfx",
     copies: 2,
-    options: { minDistance: 3.5, maxDistance: 20, volume: 0.95 },
+    options: { minDistance: 3.5, maxDistance: 20, volume: 0.56 },
   },
   soraGasp: {
     clips: ["sfx_ep1_taxi_sora_gasp_1", "sfx_ep1_taxi_sora_gasp_2"],
@@ -385,11 +385,12 @@ export class VillageAudio {
       (rate: number, rand: () => number) => Float32Array,
       number,
     ][] = [
-      ["impact", "sfx_ep1_village_stinger_low", deadAirDrop, 1.45],
-      ["shock", "sfx_ep1_village_shock", erhuDread, 1.5],
-      ["shriek", "sfx_ep1_studio_call_terror", erhuDread, 1.65],
-      ["erhu", null, erhuDread, 1.25],
-      ["subDrop", null, deadAirDrop, 1.4],
+      ["impact", "sfx_ep1_village_stinger_low", deadAirDrop, 0.95],
+      ["shock", "sfx_ep1_village_shock", erhuDread, 0.95],
+      ["shriek", "sfx_ep1_studio_call_terror", erhuDread, 1.0],
+      // Use real acoustic bowed Khmer Tro / Erhu scare recording instead of harsh synthetic oscillator.
+      ["erhu", "sfx_ep1_village_tro_scare", erhuDread, 0.88],
+      ["subDrop", "sfx_ep1_village_dark_gong", deadAirDrop, 0.92],
     ];
 
     await Promise.all([
@@ -434,14 +435,14 @@ export class VillageAudio {
   playLayer(name: ScareLayer, volumeScale = 1): void {
     const sound = this.scareLayers.get(name);
     if (!sound) return;
-    sound.volume = Math.max(0, Math.min(2.0, volumeScale));
+    sound.volume = Math.max(0, Math.min(1.15, volumeScale));
     sound.stop();
     sound.play();
   }
 
   /**
-   * Fires a cohesive multi-layered Studio/Driving-style horror scare sting, combining
-   * ambient sound-vacuum ducking, non-spatial threat impact layers, and spatial HRTF cues.
+   * Fires a clean, non-clipping Khmer horror scare cue combining a brief ambient sound-vacuum
+   * drop with acoustic bowed Tro / dark gong threat layers and HRTF spatial cues.
    */
   playScare(
     intensity: VillageScareIntensity,
@@ -452,61 +453,61 @@ export class VillageAudio {
   ): void {
     switch (intensity) {
       case "apparition":
-        this.triggerVacuum(1.25, 0.08);
-        this.playLayer("impact", 1.35);
-        this.playLayer("erhu", 1.15);
-        this.play("ghostWhisper", at, 1.05, 0.96);
+        this.triggerVacuum(1.35, 0.06);
+        this.playLayer("impact", 0.78);
+        this.playLayer("erhu", 0.76);
+        this.play("ghostWhisper", at, 0.88, 0.96);
         break;
       case "flyby":
-        this.triggerVacuum(1.45, 0.06);
-        this.playLayer("impact", 1.55);
-        this.playLayer("shock", 1.48);
-        this.playLayer("subDrop", 1.4);
-        this.playLayer("erhu", 1.25);
+        this.triggerVacuum(1.5, 0.05);
+        this.playLayer("impact", 0.88);
+        this.playLayer("shock", 0.82);
+        this.playLayer("subDrop", 0.82);
+        this.playLayer("erhu", 0.84);
         if (eye && forward) {
-          this.playNearEar("preayBreath", eye, forward, side, 0.72, 1.12, 1.06);
-          this.playNearEar("ghostWhisper", eye, forward, (side * -1) as -1 | 1, 0.95, 1.0, 1.0);
+          this.playNearEar("preayBreath", eye, forward, side, 0.72, 0.95, 1.04);
+          this.playNearEar("ghostWhisper", eye, forward, (side * -1) as -1 | 1, 0.95, 0.86, 1.0);
         } else {
-          this.play("preayBreath", at, 1.1, 1.04);
+          this.play("preayBreath", at, 0.92, 1.02);
         }
         break;
       case "jumpscare":
-        this.triggerVacuum(1.6, 0.05);
-        this.playLayer("shriek", 1.75);
-        this.playLayer("shock", 1.65);
-        this.playLayer("impact", 1.65);
-        this.playLayer("subDrop", 1.55);
-        this.play("ghostRattle", at, 1.15, 1.0);
+        this.triggerVacuum(1.6, 0.04);
+        this.playLayer("shriek", 0.96);
+        this.playLayer("shock", 0.88);
+        this.playLayer("impact", 0.86);
+        this.playLayer("subDrop", 0.9);
+        this.play("ghostRattle", at, 0.95, 1.0);
         break;
       case "krasueAlert":
-        this.triggerVacuum(1.1, 0.12);
-        this.playLayer("impact", 1.15);
-        this.playLayer("erhu", 1.05);
-        this.play("krasueAlert", at, 1.05, 0.94);
+        this.triggerVacuum(1.15, 0.1);
+        this.playLayer("impact", 0.74);
+        this.playLayer("erhu", 0.78);
+        this.play("krasueAlert", at, 0.92, 0.94);
         break;
       case "krasueAttack":
-        this.triggerVacuum(1.5, 0.06);
-        this.playLayer("shriek", 1.7);
-        this.playLayer("shock", 1.55);
-        this.playLayer("subDrop", 1.45);
-        this.play("krasueShriek", at, 1.15, 1.02);
+        this.triggerVacuum(1.5, 0.05);
+        this.playLayer("shriek", 0.95);
+        this.playLayer("shock", 0.85);
+        this.playLayer("subDrop", 0.88);
+        this.play("krasueShriek", at, 0.96, 1.02);
         break;
       case "krasueCaught":
         this.triggerVacuum(1.9, 0.04);
-        this.playLayer("shriek", 1.85);
-        this.playLayer("shock", 1.75);
-        this.playLayer("impact", 1.75);
-        this.playLayer("subDrop", 1.65);
-        this.play("krasueShriek", at, 1.25, 0.94);
-        this.play("preayNeck", at, 1.15, 0.92);
+        this.playLayer("shriek", 1.05);
+        this.playLayer("shock", 0.92);
+        this.playLayer("impact", 0.92);
+        this.playLayer("subDrop", 0.96);
+        this.play("krasueShriek", at, 1.0, 0.94);
+        this.play("preayNeck", at, 0.95, 0.92);
         break;
       case "chase":
-        this.triggerVacuum(1.3, 0.14);
-        this.playLayer("impact", 1.45);
-        this.playLayer("shock", 1.35);
-        this.playLayer("erhu", 1.3);
-        this.play("preayNeck", at, 1.05, 0.96);
-        this.play("ghostRattle", at, 1.08, 1.02);
+        this.triggerVacuum(1.3, 0.12);
+        this.playLayer("impact", 0.85);
+        this.playLayer("shock", 0.78);
+        this.playLayer("erhu", 0.82);
+        this.play("preayNeck", at, 0.88, 0.96);
+        this.play("ghostRattle", at, 0.9, 1.02);
         break;
     }
   }

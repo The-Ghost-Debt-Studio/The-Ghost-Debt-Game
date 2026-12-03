@@ -329,10 +329,13 @@ export class WhisperingPagoda {
     g.scene.onBeforeRenderObservable.add(() => this.update(g.deltaSeconds));
     if (import.meta.env.DEV) (window as unknown as { pagoda: WhisperingPagoda }).pagoda = this;
     await g.fade.to(1, 0);
-    await g.fade.waitForEnter(() => {
-      void g.input.lockPointer();
-      void g.audio?.unlock();
-    });
+    await g.fade.waitForEnter(
+      () => {
+        void g.input.lockPointer();
+        void g.audio?.unlock();
+      },
+      { scene: "pagoda" },
+    );
     await this.sounds.load();
     if (g.audio) await this.climbSounds.load(g.audio);
     g.scene.onDisposeObservable.addOnce(() => this.climbSounds.stop());
@@ -1149,7 +1152,10 @@ export class WhisperingPagoda {
     }
   }
   private update(dt: number): void {
-    if (!this.running) return;
+    if (!this.running) {
+      this.water.update(dt);
+      return;
+    }
     const g = this.game,
       p = this.progress;
     this.time += dt;

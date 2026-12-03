@@ -41,11 +41,13 @@ Only assets in use (status other than Not started or Retired) by someone other t
 | ExplosiveTamale | CC0 1.0 | [Knocks in the kuti and hall walls (3 takes)](https://freesound.org/people/ExplosiveTamale/sounds/448359/) (S2-019) |
 | eye-candy.xyz | CC0 1.0 | [Mud Forest](https://polyhaven.com/a/mud_forest) (V1-137) |
 | fdhlan21 | CC BY 4.0 | [Pocong (Scary) (adapted: head and face on a new body, as the kmaoch ghost)](https://sketchfab.com/3d-models/pocong-scary-d67d45b786cb4b69b345aef43ea4f59b) (V2-007), [Kuntilanak Merah (Scary) (adapted: re-rigged, new motion)](https://sketchfab.com/3d-models/kuntilanak-merah-scary-f403d41cda214c06ab6044d780463b7e) (V2-008) |
+| felix.blume | CC0 1.0 | [Distant dog singing/howling in the night (takes 2-3)](https://freesound.org/people/felix.blume/sounds/463694/) (S1-052) |
 | Fission9 | CC0 1.0 | [Clay bowl shattering, small (1 take)](https://freesound.org/people/Fission9/sounds/583310/) (S2-031) |
 | Fran Calvente | CC0 1.0 | [Wooden Table 02](https://polyhaven.com/a/WoodenTable_02) (V1-068) |
 | Francesco Coldesina | CC BY 4.0 | [Seated Buddha (adapted: decimated; shapes reused for weathered statues)](https://sketchfab.com/3d-models/buddha-22d11b87097644f3a9bb6f6a8015176f) (V2-002) |
 | FreeToUseSounds | CC0 1.0 | [Village dog barking far off (recorded in Cambodia; 4 takes)](https://freesound.org/people/FreeToUseSounds/sounds/393829/) (S2-023) |
 | Garuda1982 | CC0 1.0 | [Wind: large leaves rustling close by](https://freesound.org/people/Garuda1982/sounds/575645/) (S2-007) |
+| Gerent | CC0 1.0 | [Distant village dogs howling at night (Khmer ghost omen; 3 takes)](https://freesound.org/people/Gerent/sounds/558726/) (S1-051) |
 | Greg Zaal | CC0 1.0 | [Kloofendal Overcast (Pure Sky)](https://polyhaven.com/a/kloofendal_overcast_puresky) (V3-001) |
 | harrisonlace | CC0 1.0 | [Timber splintering in the escape (3 takes, pitched down)](https://freesound.org/people/harrisonlace/sounds/873248/) (S2-022) |
 | High | In progress | Taxi driver (seated; fitted hair (V1-155) |
@@ -81,11 +83,10 @@ Only assets in use (status other than Not started or Retired) by someone other t
 | matousekfoto | CC BY 4.0 | [Mud ruts in the forest track (Forest mud puddle) (adapted: scaled, reduced)](https://sketchfab.com/3d-models/6a92c9c3db254defa8bc31d240ebe1f2) (V1-212) |
 | Maximilian Schuster | CC0 1.0 | [Vintage Suitcase](https://polyhaven.com/a/vintage_suitcase) (V1-067) |
 | meddboubakerr | CC BY 4.0 | [Clay brazier (Tunisian Kanoun) (adapted: scaled, reduced)](https://sketchfab.com/3d-models/b81f528045394110afb39ca26bcd815a) (V1-182) |
-| Microsoft (synthetic voice) | Unclear for commercial release | Sok's Khmer gramophone recording (A2-05), four paragraphs (S1-040) |
 | Minneapolis Institute of Art | CC0 1.0 | [Prajnaparamita (adapted: decimated; shapes reused for weathered statues)](https://sketchfab.com/3d-models/prajnaparamita-929fa75bd5714802b121564ae32e7c94) (V2-005) |
 | Mista Bumpy | CC0 1.0 | [Large bell and the dawn bell (Byodo-In bronze bell)](https://freesound.org/people/Mista%20Bumpy/sounds/232333/) (S2-015) |
 | Monsta3D | CC0 1.0 | [Vintage Oil Lamp](https://polyhaven.com/a/vintage_oil_lamp) (V1-066) |
-| muyleanging (VoxPocket Khmer TTS) | Apache-2.0 (model and demo) | [Studio and driving scene Khmer dialogue (19 lines)](https://huggingface.co/muyleanging/VoxPocket-TTS-Khmer) (S1-042) |
+| muyleanging (VoxPocket Khmer TTS) | Apache-2.0 (model and demo) | [Sok's Khmer gramophone recording (A2-05), four paragraphs](https://huggingface.co/muyleanging/VoxPocket-TTS-Khmer) (S1-040), [Studio and driving scene Khmer dialogue (19 lines)](https://huggingface.co/muyleanging/VoxPocket-TTS-Khmer) (S1-042), [Village scene Khmer dialogue (77 lines: Acts I–III, puzzles, Krasue, Final Ritual, Dawn)](https://huggingface.co/muyleanging/VoxPocket-TTS-Khmer) (S1-050) |
 | nahmandub | CC0 1.0 | [Small bell (Daitokuji calling bell)](https://freesound.org/people/nahmandub/sounds/131348/) (S2-014) |
 | nicola_ariutti | CC0 1.0 | [Roadside shop's iron gate hauled shut from inside (the last metres of a roller shutter)](https://freesound.org/people/nicola_ariutti/sounds/335364/) (S1-043) |
 | Niklas | CC0 1.0 | [Oil Tin](https://polyhaven.com/a/oil_tin) (V1-180) |
@@ -94,6 +95,7 @@ Only assets in use (status other than Not started or Retired) by someone other t
 | Odin.Branigan | CC BY 4.0 | [Old Kettle with Lid (adapted: scaled, reduced)](https://sketchfab.com/3d-models/5c109d4cc69946b4add01824b9e8aed8) (V1-189) |
 | Oliver Harries | CC0 1.0 | [Wooden Bowl 01](https://polyhaven.com/a/wooden_bowl_01) (V1-093), [Food Ginger 01](https://polyhaven.com/a/food_ginger_01) (V1-170), [Food Lime 01](https://polyhaven.com/a/food_lime_01) (V1-171), [Food Lychee 01](https://polyhaven.com/a/food_lychee_01) (V1-172), [Food Pomegranate 01](https://polyhaven.com/a/food_pomegranate_01) (V1-236) |
 | Organuz | CC0 1.0 | [Tokay gecko calling on the eaves](https://freesound.org/people/Organuz/sounds/686626/) (S2-024) |
+| PanPiper5 | CC0 1.0 | [Lonely distant low bamboo flute (Khloy) sigh at night](https://freesound.org/people/PanPiper5/sounds/659915/) (S1-054) |
 | Patrick Wagesreiter | SIL OFL 1.1 | [Sora's English handwriting (sketchbook, hints)](https://fonts.google.com/specimen/Patrick+Hand) (V1-052) |
 | Pierre Dieulefils (d. 1937) | Public domain | Print atlas: five Phnom Penh postcards (V1-160) |
 | PlantCatalog | CC BY 4.0 | [Fan palms over the paddies (Realistic HD Mexican fan palm (8/10)) (adapted: scaled, reduced; also baked to a far card)](https://sketchfab.com/3d-models/00bd2ea54eb1405bb056eac3f1e14673) (V1-211) |
@@ -118,8 +120,10 @@ Only assets in use (status other than Not started or Retired) by someone other t
 | Serhii Khromov | CC0 1.0 | [Wooden Table 02](https://polyhaven.com/a/wooden_table_02) (V1-162) |
 | sidequesting | CC0 1.0 | [Kmaoch coming down a tree: scrambling down bark (take 1)](https://freesound.org/people/sidequesting/sounds/491179/) (S2-033) |
 | Skjor1 | CC0 1.0 | [Night insects, take B (Ko Jum, southern Thailand)](https://freesound.org/people/Skjor1/sounds/386474/) (S2-002) |
+| sleepCircle | CC0 1.0 | [Deep distant bronze temple gong & re-mastered Khmer dark village dread bed](https://freesound.org/people/sleepCircle/sounds/473523/) (S1-055) |
 | smartinius | CC BY 4.0 | [Smartinius Scarecrow Complete Mesh (the Ting Mong watchers; adapted: scaled to 2.15 m, stake set 0.3 m into the ground)](https://sketchfab.com/3d-models/smartinius-scarecrow-complete-mesh-451f6d6c41cb47e5aee8aae4ec082d64) (V1-228) |
 | sofiarudi | CC BY 4.0 | [Burmese Buddha in National Museum Ireland (adapted: decimated)](https://sketchfab.com/3d-models/burmese-buddha-in-national-museum-ireland-658fab5464e94f118947c2384121104a) (V2-003) |
+| tarane468 | CC0 1.0 | [Haunting distant bowed Tro/Erhu nocturnal sighs & acoustic scare sting](https://freesound.org/people/tarane468/sounds/569841/) (S1-053) |
 | tec_studio | CC0 1.0 | [Middle bronze bell (1532 temple bell, raised a fifth)](https://freesound.org/people/tec_studio/sounds/668647/) (S2-013) |
 | TechArtBGN | CC BY 4.0 | [Tree GN (the village's broadleaf giants and the forest past the walls; adapted: materials rebuilt with alpha clip, bark greyed, leaves toned to the jungle palette, trunk foot at the origin, LOD1 at a third of the triangles)](https://sketchfab.com/3d-models/tree-gn-40da979cb23f492583ec89c4196cff4e) (V1-224) |
 | teilorandersen | CC BY 4.0 | [Burlap rice sack (Old burlap bag photo scan) (adapted: scaled, reduced)](https://sketchfab.com/3d-models/d52b9c947f994d528e872f71a1cabba1) (V1-183) |
@@ -151,7 +155,6 @@ Only assets in use (status other than Not started or Retired) by someone other t
 ## Release blockers
 
 - **S1-038 Funeral chanting for the ritual**: Unknown: placeholder until cleared. RELEASE BLOCKER: source, performers and permission unknown; replace or document before release. Master at art-source/audio/ep1/smot_source.mp3 (28 min 24 s, no artist tags, FFmpeg-encoded). Game version: mono, high-passed at 110 Hz, 3 s loop fades, -20 LUFS; Opus 64 kbps with AAC fallback, streamed from the pavilion (NightLife). Before release: find the original recording and its performers, get the licence and the monks' or temple's permission (Cultural Guide), or replace it with a recording made with permission. The master is clipped (true peak +1 dBTP)
-- **S1-040 Sok's Khmer gramophone recording (A2-05), four paragraphs**: Unclear for commercial release. RELEASE BLOCKER: the free Edge read-aloud service is not licensed for shipping in a game; replace with a recorded actor or a licensed TTS service. Khmer text AI-drafted, native review pending. Provenance in art-source/audio/ep1/sok-piseth/
 - **S1-041 Sok's English scratch recording (fallback)**: Scratch only. RELEASE BLOCKER: scratch voice; remove or replace before release
 - **S1-049 Title music: a creepy music box under the welcome screen**: Unknown: placeholder until cleared. RELEASE BLOCKER: composer, source and licence unknown; record them or replace the track before release. Master at art-source/audio/music/dark-music-creepy-music-box.mp3 (185.6 s, 128 kbps MP3, no tags). Game version by tools/audio/make-welcome-music.sh: silences trimmed, last 4 s crossfaded into the start for a 176.6 s loop, -20 LUFS; Opus 112 kbps with AAC fallback, streamed by src/audio/WelcomeAmbience.ts
 - **V1-161 Colour print atlas: Kuling travel poster (1920s), Le Petit Journal colour map of Siam and Cambodia (1893), René Piot's Cambodian dancer, three 1921 Busy autochromes of royal dancers in costume**: Public domain; CC0 1.0 (Busy, and the photograph of the Piot painting). Archive: KULING, SIAM1893, PIOT, A36116, A36112, A36107; the dancers and the Piot painting to confirm with the cultural advisor; also pinned on the walls of the Ep1 village house (colonial_house.py, prints())
