@@ -21,16 +21,29 @@ async function review() {
   // Runtime coordinates are Blender's (-x, z, -y) (tools/areas/ep1_area_studio.py).
   const views: [string, number[], number[]][] = [
     ["Drawing table", [-3, 0, -1.7], [-3, 0.914, -0.72]],
+    ["Desk corner", [-1.15, 0, -2.0], [-0.36, 0.84, -1.84]],
+    ["Tea & papers", [-2.95, 0, -2.5], [-3.92, 0.56, -2.72]],
+    ["Newspapers", [-3.4, 0, -1.55], [-4.16, 0.08, -1.32]],
     ["Room", [-2.3, 0, -5.4], [-1.6, 1.25, -1.5]],
     ["Writing desk", [-1.65, 0, -2.35], [-0.42, 0.9, -2.45]],
     ["Posters", [-2.6, 0, -2.6], [-4.58, 1.9, -2.6]],
     ["Balcony doors", [-3.0, 0, -2.4], [-3.4, 1.65, 0.13]],
     ["Books and candle", [-3.0, 0, -4.9], [-3.0, 1.45, -5.85]],
     ["Airwell", [-0.6, 0, -6.5], [-2.3, 1.0, -8.2]],
+    ["Kitchen & table", [-1.05, 0, -7.25], [-1.66, 0.94, -7.84]],
+    ["Kitchen shelves", [-1.25, 0, -7.65], [-0.15, 1.46, -7.64]],
+    ["Food safe top", [-1.65, 0, -7.85], [-1.62, 1.64, -8.84]],
     ["Telephone", [-2.95, 0, -6.9], [-2.95, 1.47, -6.2]],
     ["Lantern hook", [-2.42, 0, -6.9], [-2.42, 1.4, -6.25]],
     ["Stair gate", [-3.97, 0, -6.55], [-3.97, 0.6, -7.0]],
     ["Bed and altar", [-1.6, 0, -10.2], [-2.5, 1.2, -13.0]],
+    ["Bedroom washstand", [-1.25, 0, -12.88], [-0.3, 0.96, -12.91]],
+    ["Kerosene tin", [-1.15, 0, -10.58], [-0.24, 0.2, -10.58]],
+    ["Savings tin", [-1.55, 0, -11.3], [-0.63, 2.18, -11.3]],
+    ["Bath sink shelf", [-1.74, 0, -15.88], [-1.74, 1.14, -16.66]],
+    ["Bath east ledge", [-2.45, 0, -15.58], [-3.27, 0.92, -15.58]],
+    ["Bath Sunsilk", [-1.62, 0, -15.65], [-0.93, 0.95, -16.12]],
+    ["Bath OMO & brush", [-1.1, 0, -14.85], [-0.36, 0.14, -14.36]],
     ["Gathered net", [-2.6, 0, -11.2], [-3.85, 2.6, -12.95]],
   ];
   async function view(feet: number[], at: number[], radius = 0.65) {
@@ -72,7 +85,10 @@ async function review() {
     game.bus.emit("interact:use", { id: "interact_drawer" });
     void view([-1.5, 0, -2.5], [-0.88, 0.65, -2.6], 0.23);
   });
-  button("Matchbox close-up", () => void view([-1.5, 0, -2.65], [-0.89, 0.665, -2.65], 0.11));
+  button("Matchbox close-up", () => {
+    currentView = "matchbox-closeup";
+    void view([-1.5, 0, -2.65], [-0.89, 0.665, -2.65], 0.11);
+  });
   button("Preview drawing", () => {
     const prologue = (window as unknown as { prologue?: object }).prologue;
     if (!prologue) return;
