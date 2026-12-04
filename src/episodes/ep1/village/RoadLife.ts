@@ -16,7 +16,7 @@ import { MOTO_ENGINE, NOODLE } from "../data/villageHaunts";
  * Beat 1: the road. Every shop open and lit and nobody in any of them, everything left
  * as it was: the noodle stall's pot steaming on its stove, a cigarette burning down in a
  * tin ashtray on the table by the lamp, an engine on the moto shop's bench ticking as it
- * cools. Far off over the fields, the funeral's loudspeakers carry the monks' chanting.
+ * cools.
  */
 export class RoadLife {
   private time = 0;

@@ -90,7 +90,7 @@ wet_heel() { # variation, onset of foot on wood, onset of wet friction
 wet_heel 1 14.38 2.25
 wet_heel 2 15.14 11.41
 wet_heel 3 23.34 16.86
-shot sfx_ep1_studio_panel_tap 448359 16.17 0.27 0.08 "highpass=f=65,lowpass=f=3200"
+# (moved to tools/audio/make-ep1-horror-pack.sh on Dec 4, 2026: sfx_ep1_studio_panel_tap)
 shot sfx_ep1_studio_bed_joint 570599 1.86 0.60 0.16 "highpass=f=75,lowpass=f=2100"
 # Teak takes the weight first, followed by the short rattle of the brass buckle.
 ffmpeg -hide_banner -loglevel error -y -ss 16.17 -i "$(src 448359)" -ss 0.18 -i "$(src 181115)" \
@@ -125,9 +125,9 @@ shot sfx_ep1_studio_bowl      245944 1.2  2.60 0.50 "highpass=f=100,lowpass=f=68
 shot sfx_ep1_studio_creak_1   822745 1.0  1.00 0.20 "highpass=f=90,lowpass=f=4500"
 shot sfx_ep1_studio_creak_2   822745 2.1  1.10 0.22 "highpass=f=90,lowpass=f=4200"
 shot sfx_ep1_studio_creak_3   822745 4.5  1.75 0.35 "highpass=f=80,lowpass=f=4000"
-shot sfx_ep1_studio_knock_1   448359 12.2 1.45 0.28 "highpass=f=70,lowpass=f=4000"
-shot sfx_ep1_studio_knock_2   448359 15.4 1.45 0.28 "highpass=f=70,lowpass=f=4000"
-shot sfx_ep1_studio_knock_3   728716 0.0  1.85 0.30 "highpass=f=70,lowpass=f=3800"
+# (moved to tools/audio/make-ep1-horror-pack.sh on Dec 4, 2026: sfx_ep1_studio_knock_1)
+# (moved to tools/audio/make-ep1-horror-pack.sh on Dec 4, 2026: sfx_ep1_studio_knock_2)
+# (moved to tools/audio/make-ep1-horror-pack.sh on Dec 4, 2026: sfx_ep1_studio_knock_3)
 shot sfx_ep1_studio_steps_slow 874897 0.0 4.20 0.70 "highpass=f=60,lowpass=f=3400"
 shot sfx_ep1_studio_steps_fast 523273 3.5 3.60 0.55 "highpass=f=65,lowpass=f=4000"
 
@@ -158,8 +158,8 @@ shot sfx_ep1_studio_phone_ring   456433 7.2 4.00 0.55 "highpass=f=240,lowpass=f=
 
 # ---- Close-mic real breath & whispers (organic human air, zero noisy white static)
 shot sfx_ep1_studio_breath    368615 0.0  1.45 0.30 "highpass=f=160,lowpass=f=4800"
-shot sfx_ep1_studio_whisper_1 832742 0.0  0.74 0.16 "highpass=f=240,lowpass=f=4200"
-shot sfx_ep1_studio_whisper_2 234044 0.55 2.80 0.45 "highpass=f=220,lowpass=f=4000"
+# (moved to tools/audio/make-ep1-horror-pack.sh on Dec 4, 2026: sfx_ep1_studio_whisper_1)
+# (moved to tools/audio/make-ep1-horror-pack.sh on Dec 4, 2026: sfx_ep1_studio_whisper_2)
 
 # ---- Telephone call climax: real female gasp + breaking glass + heavy crash through 1930s phone EQ
 ffmpeg -hide_banner -loglevel error -y \

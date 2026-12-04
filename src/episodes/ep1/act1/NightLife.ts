@@ -14,10 +14,31 @@ import { seededRandom } from "@/audio/synth";
 import { ep1AudioUrls, ep2AudioUrls } from "../audio/VillageAudio";
 import "@babylonjs/core/Particles/particleSystemComponent";
 
-/** Seconds between distant rural night calls (Cambodian village dogs, howls, owl, gecko, bamboo). */
+/** Seconds between distant rural night calls (owl, gecko, bamboo). */
 const CALL_GAP: [number, number] = [13, 27];
+/**
+ * The village's dogs are its background: a howl every so often from somewhere out past the
+ * houses, and often a second dog answering from another direction a moment later.
+ */
+const DOG_GAP: [number, number] = [11, 24];
+/** Chance that another dog answers a howl, and how long it waits (seconds). */
+const DOG_ANSWER_CHANCE = 0.55;
+const DOG_ANSWER_DELAY: [number, number] = [1.4, 3.8];
+/**
+ * Howl level at the source (the takes are levelled to -17 LUFS): a dog 40-55 m out lands near
+ * -30 LUFS, level with the village rain. The answering dog is further off and quieter.
+ */
+const DOG_VOLUME = 0.65;
+const DOG_ANSWER_VOLUME = 0.6;
+/** Distance falloff for the dogs: full level within 20 m, still heard 140 m away. */
+const DOG_MIN_DISTANCE = 20;
+const DOG_MAX_DISTANCE = 140;
+/** Seconds the dogs stay quiet after something hushes them, before they start up again. */
+const DOG_HUSH_SECONDS = 150;
 /** Seconds between sparse haunting Khmer folklore nocturnal omens (distant Tro, Khloy, dark gong). */
 const OMEN_GAP: [number, number] = [26, 48];
+/** Share of those omens that are the ghost children laughing far off. */
+const CHILDREN_OMEN_CHANCE = 0.45;
 
 interface Bat {
   node: TransformNode;
@@ -45,8 +66,14 @@ export class NightLife {
   private readonly loops: WildlifeLoop[] = [];
   private readonly calls: { sounds: StaticSound[]; near: Vector3[]; name: string }[] = [];
   private readonly omens: { sounds: StaticSound[]; near: Vector3[]; name: string }[] = [];
-  /** The dogs have stopped for the night (the field sighting, a mistake at a ward). */
-  private dogsHushed = false;
+  /** Game time until which the dogs are hushed (the field sighting, a mistake at a ward). */
+  private dogsHushedUntil = 0;
+  /** The Khmer village dog's howls (tools/audio/make-ep1-horror-pack.sh) and where dogs are. */
+  private dogs: StaticSound[] = [];
+  private dogSpots: Vector3[] = [];
+  private nextDog = 5;
+  private lastDog = -1;
+  private dogAnswer: { at: number; spot: Vector3 } | null = null;
   private readonly bats: Bat[] = [];
   private time = 0;
   private nextCall = 8;
@@ -71,15 +98,22 @@ export class NightLife {
       if (id.startsWith("tent_") || id === "fu_bulb") this.moths(scene, flame.position);
   }
 
-  /** The village's dogs fall silent, and stay silent until dawn. */
-  hushDogs(): void {
-    this.dogsHushed = true;
+  /**
+   * The village's dogs fall silent: the whole village holds its breath for a while, then the
+   * dogs start up again, as dogs do when something has passed.
+   */
+  hushDogs(seconds = DOG_HUSH_SECONDS): void {
+    this.dogsHushedUntil = Math.max(this.dogsHushedUntil, this.time + seconds);
+    this.dogAnswer = null;
+    for (const dog of this.dogs) dog.stop();
   }
 
   stopForDawn(): void {
     this.stopped = true;
     this.threatSilence = 1;
     for (const l of this.loops) l.sound.stop();
+    for (const dog of this.dogs) dog.stop();
+    this.dogAnswer = null;
   }
 
   async makeSounds(): Promise<void> {
@@ -115,14 +149,16 @@ export class NightLife {
       urlFn: (clip: string) => string[],
       volume: number,
       near: Vector3[],
+      minDistance = 8,
+      maxDistance = 85,
     ) => {
       const loaded = await Promise.all(
         clips.map(async (clip) => {
           const buffer = await audio.load(urlFn(clip));
           if (!buffer || this.stopped || this.game.scene.isDisposed) return null;
           return audio.spatialSound(`${groupName}_${clip}`, buffer, "ambience", near[0], {
-            minDistance: 8,
-            maxDistance: 85,
+            minDistance,
+            maxDistance,
             volume,
           });
         }),
@@ -133,10 +169,19 @@ export class NightLife {
       }
     };
 
-    const farDogs = [pos(-36, -42, 1), pos(34, -36, 1), pos(-30, 32, 1), pos(32, 14, 1)];
+    const farDogs = [
+      pos(-36, -42, 1),
+      pos(34, -36, 1),
+      pos(-30, 32, 1),
+      pos(32, 14, 1),
+      pos(-44, -6, 1),
+      pos(40, 40, 1),
+    ];
     const farMists = [pos(-28, -18, 3), pos(28, -14, 3), pos(-24, 24, 3.5), pos(24, 26, 3.5)];
     // Restrained Southeast Asian countryside night loops + sparse eerie Khmer horror omens
-    // (distant howling village dogs, lonely bowed Tro fiddle, bamboo Khloy sigh, dark temple gong).
+    // (lonely bowed Tro fiddle, bamboo Khloy sigh, dark temple gong, children laughing far off),
+    // with the village's howling dogs as their own background layer.
+    const dogs: { sounds: StaticSound[]; near: Vector3[]; name: string }[] = [];
     await Promise.all([
       addLoop("village_frogs_w", "amb_ep2_frogs_a", pos(-22, -24, 0), 0.1, 12),
       addLoop("village_frogs_e", "amb_ep2_frogs_b", pos(24, -22, 0), 0.09, 12),
@@ -144,20 +189,15 @@ export class NightLife {
       addLoop("village_insects_n", "amb_ep2_insects_a", pos(-10, 26, 0.8), 0.07, 12),
       addLoop("village_insects_s", "amb_ep2_insects_b", pos(8, -42, 0.8), 0.07, 12),
       addCallGroup(
-        this.calls,
-        "cambodian_dogs",
-        ["sfx_ep2_dog_1", "sfx_ep2_dog_2", "sfx_ep2_dog_3", "sfx_ep2_dog_4"],
-        ep2AudioUrls,
-        0.16,
-        farDogs,
-      ),
-      addCallGroup(
-        this.calls,
+        dogs,
         "khmer_dog_howl",
         ["sfx_ep1_village_dog_howl_1", "sfx_ep1_village_dog_howl_2", "sfx_ep1_village_dog_howl_3"],
         ep1AudioUrls,
-        0.24,
+        // Each howl sets its own level when it plays (see howl()).
+        1,
         farDogs,
+        DOG_MIN_DISTANCE,
+        DOG_MAX_DISTANCE,
       ),
       addCallGroup(
         this.calls,
@@ -201,6 +241,22 @@ export class NightLife {
       ),
       addCallGroup(
         this.omens,
+        "ghost_children",
+        [
+          "sfx_ep1_ghost_children_1",
+          "sfx_ep1_ghost_children_2",
+          "sfx_ep1_ghost_children_3",
+          "sfx_ep1_ghost_children_4",
+          "sfx_ep1_ghost_children_5",
+        ],
+        ep1AudioUrls,
+        // About -32 LUFS from 30 m: as loud as the rain, so the laughter is heard, not felt.
+        0.5,
+        farMists,
+        16,
+      ),
+      addCallGroup(
+        this.omens,
         "khmer_dark_gong",
         ["sfx_ep1_village_dark_gong"],
         ep1AudioUrls,
@@ -208,6 +264,10 @@ export class NightLife {
         [pos(-34, 38, 6), pos(36, 32, 6), pos(0, 48, 8)],
       ),
     ]);
+    if (dogs[0]) {
+      this.dogs = dogs[0].sounds;
+      this.dogSpots = dogs[0].near;
+    }
   }
 
   update(dt: number): void {
@@ -238,10 +298,7 @@ export class NightLife {
       t >= this.nextCall &&
       this.calls.length
     ) {
-      const calls = this.dogsHushed
-        ? this.calls.filter((c) => c.name !== "cambodian_dogs" && c.name !== "khmer_dog_howl")
-        : this.calls;
-      const group = calls[Math.floor(this.rand() * calls.length)];
+      const group = this.calls[Math.floor(this.rand() * this.calls.length)];
       if (group) {
         const sound = group.sounds[Math.floor(this.rand() * group.sounds.length)];
         sound.spatial.position = group.near[Math.floor(this.rand() * group.near.length)].clone();
@@ -251,6 +308,8 @@ export class NightLife {
       this.nextCall = t + CALL_GAP[0] + this.rand() * (CALL_GAP[1] - CALL_GAP[0]);
     }
 
+    this.updateDogs(t);
+
     if (
       this.threatSilence === 0 &&
       !this.game.threatActive &&
@@ -258,13 +317,66 @@ export class NightLife {
       t >= this.nextOmen &&
       this.omens.length
     ) {
-      const group = this.omens[Math.floor(this.rand() * this.omens.length)];
+      // The children's laughter is the night's main omen; the Tro, Khloy and gong share the rest.
+      const children = this.omens.find((o) => o.name === "ghost_children");
+      const others = this.omens.filter((o) => o !== children);
+      const group =
+        children && (this.rand() < CHILDREN_OMEN_CHANCE || !others.length)
+          ? children
+          : others[Math.floor(this.rand() * others.length)];
       const sound = group.sounds[Math.floor(this.rand() * group.sounds.length)];
       sound.spatial.position = group.near[Math.floor(this.rand() * group.near.length)].clone();
       sound.playbackRate = 0.95 + this.rand() * 0.1;
       sound.play();
       this.nextOmen = t + OMEN_GAP[0] + this.rand() * (OMEN_GAP[1] - OMEN_GAP[0]);
     }
+  }
+
+  /**
+   * The dogs: one howls from out past the houses, and often another answers from a different
+   * side a moment later, a little deeper and further off. They hold off while a threat is
+   * close, a scene plays or the player is somewhere hushed, and for a while after something
+   * has hushed them; the rest of the night's quiet (Act 2's dead air) does not stop them.
+   */
+  private updateDogs(t: number): void {
+    if (!this.dogs.length || this.stopped) return;
+    const quiet =
+      t < this.dogsHushedUntil ||
+      this.game.cutscene ||
+      this.game.threatActive ||
+      this.localSilence() >= 0.1;
+    if (quiet) {
+      this.dogAnswer = null;
+      if (t >= this.nextDog) this.nextDog = t + 4 + this.rand() * 6;
+      return;
+    }
+    const answer = this.dogAnswer;
+    if (answer && t >= answer.at) {
+      this.dogAnswer = null;
+      this.howl(answer.spot, DOG_VOLUME * DOG_ANSWER_VOLUME, 0.86 + this.rand() * 0.08);
+    }
+    if (t < this.nextDog) return;
+    const spot = this.dogSpots[Math.floor(this.rand() * this.dogSpots.length)];
+    this.howl(spot, DOG_VOLUME * (0.85 + this.rand() * 0.15), 0.95 + this.rand() * 0.1);
+    if (this.rand() < DOG_ANSWER_CHANCE && this.dogSpots.length > 1) {
+      let other = spot;
+      while (other === spot) other = this.dogSpots[Math.floor(this.rand() * this.dogSpots.length)];
+      const delay = DOG_ANSWER_DELAY[0] + this.rand() * (DOG_ANSWER_DELAY[1] - DOG_ANSWER_DELAY[0]);
+      this.dogAnswer = { at: t + delay, spot: other };
+    }
+    this.nextDog = t + DOG_GAP[0] + this.rand() * (DOG_GAP[1] - DOG_GAP[0]);
+  }
+
+  /** One howl at `spot`, never the take the last dog used. */
+  private howl(spot: Vector3, volume: number, rate: number): void {
+    const count = this.dogs.length;
+    let k = Math.floor(this.rand() * count);
+    if (count > 1 && k === this.lastDog) k = (k + 1) % count;
+    this.lastDog = k;
+    const sound = this.dogs[k];
+    sound.spatial.position = spot.clone();
+    sound.playbackRate = rate;
+    sound.play({ volume });
   }
 
   /** Bats circling over the courtyard and roofs. */
