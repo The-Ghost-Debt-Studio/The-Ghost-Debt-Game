@@ -173,8 +173,8 @@ shot_from sfx_ep1_preay_neck_2 "$(src 483354)" 0.44 0.44 0.10 "asetrate=44100*1.
 # Intimate close-ear HRTF ghost breaths & creeping whispers (trimmed to active core + compressed for presence!)
 shot_from sfx_ep1_preay_breath_1  "$(src 368615)" 0.00 1.32 0.28 "asetrate=44100*0.80,aresample=48000,highpass=f=120,lowpass=f=5200,acompressor=threshold=-22dB:ratio=3:attack=5:release=90" -1.8
 shot_from sfx_ep1_preay_breath_2  "$(src 234044)" 0.58 2.85 0.42 "asetrate=44100*0.84,aresample=48000,highpass=f=160,lowpass=f=5400,acompressor=threshold=-24dB:ratio=3.5:attack=5:release=110" -1.8
-shot_from sfx_ep1_preay_whisper_1 "$(src 234044)" 0.60 2.75 0.40 "highpass=f=220,lowpass=f=5800,acompressor=threshold=-24dB:ratio=4:attack=5:release=100,aecho=0.85:0.75:40|95:0.26|0.14" -1.8
-shot_from sfx_ep1_preay_whisper_2 "$(src 175944)" 14.5 2.80 0.45 "asetrate=44100*0.92,aresample=48000,highpass=f=200,lowpass=f=5600,acompressor=threshold=-22dB:ratio=3.5:attack=5:release=110" -1.8
+# (moved to tools/audio/make-ep1-horror-pack.sh on Dec 4, 2026: sfx_ep1_preay_whisper_1)
+# (moved to tools/audio/make-ep1-horror-pack.sh on Dec 4, 2026: sfx_ep1_preay_whisper_2)
 
 # Preay clawing wooden walls/shutters
 shot_from sfx_ep1_preay_claw_1 "$(ep2 sfx_ep2_scratch_1)" 0.0 1.15 0.22 "highpass=f=160,lowpass=f=6000,acompressor=threshold=-22dB:ratio=3:attack=4:release=80" -2.0
@@ -200,8 +200,7 @@ encode "$TMP/shock_hit.wav" "$gain" "sfx_ep1_village_shock" 72
 printf '%-34s %5.2fs mono   peak %5.1f -> -1.2 dB\n' "sfx_ep1_village_shock" 2.30 "$level"
 
 # Low rising cinema tension swell (dark sub-pressure swell for stalking reveals)
-shot_from sfx_ep1_village_stinger_low "$(src 609149)" 18.0 3.60 1.20 \
-  "highpass=f=36,lowpass=f=920,equalizer=f=72:t=q:w=1.2:g=4,afade=t=in:d=0.65:curve=exp" -2.0
+# (moved to tools/audio/make-ep1-horror-pack.sh on Dec 4, 2026: sfx_ep1_village_stinger_low)
 
 # ------------------------------------------------------------------ 3. Krasue (អាប) Rice-Field Audio
 # Eerie low breathy lament floating across flooded paddies (organic swell, NO robotic LFO tremolo)
@@ -221,19 +220,7 @@ level=$(lufs "$TMP/krasue_hum.wav"); gain=$(calc "-18.0 - ($level)")
 encode "$TMP/krasue_hum.wav" "$gain" "amb_ep1_krasue_hum" 64
 printf '%-34s %5.1fs mono   %5.1f -> -18.0 LUFS\n' "amb_ep1_krasue_hum" 9.5 "$level"
 
-# Alerted red-state eerie guttural swoop & dark wind rush
-ffmpeg -hide_banner -loglevel error -y \
-  -i "$(src 318078)" -i "$(ep2 sfx_ep2_gust_1)" -i "$(src 709887)" \
-  -filter_complex "
-    [0:a]atrim=0:0.98,asetpts=PTS-STARTPTS,asetrate=44100*1.08,aresample=48000,highpass=f=280,lowpass=f=5200,volume=1.4[shriek];
-    [1:a]atrim=0:1.80,asetpts=PTS-STARTPTS,highpass=f=110,lowpass=f=4200,volume=1.1[whoosh];
-    [2:a]atrim=0.05:1.60,asetpts=PTS-STARTPTS,lowpass=f=200,volume=1.2[sub];
-    [shriek][whoosh][sub]amix=inputs=3:duration=longest:normalize=0,
-    aecho=0.8:0.75:55|110:0.28|0.14,atrim=0:1.85,afade=t=in:d=0.015,afade=t=out:st=1.25:d=0.60,
-    aresample=48000,aformat=channel_layouts=mono" -f wav "$TMP/krasue_alert.wav"
-level=$(peak "$TMP/krasue_alert.wav"); gain=$(calc "-1.5 - ($level)")
-encode "$TMP/krasue_alert.wav" "$gain" "sfx_ep1_krasue_alert" 72
-printf '%-34s %5.2fs mono   peak %5.1f -> -1.5 dB\n' "sfx_ep1_krasue_alert" 1.85 "$level"
+# (moved to tools/audio/make-ep1-horror-pack.sh on Dec 4, 2026: sfx_ep1_krasue_alert, now her laugh)
 
 # ------------------------------------------------------------------ 4. Village Puzzles, Gate, Well & Clock Foley
 shot_from sfx_ep1_village_lock_click "$(src 181115)" 0.20 0.24 0.06 "asetrate=44100*1.45,aresample=48000,highpass=f=420,lowpass=f=7200" -3.0

@@ -2,13 +2,12 @@ import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSo
 import type { AudioSystem } from "@/audio/AudioSystem";
 import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { seededRandom } from "@/audio/synth";
-import { chantDrone } from "@/audio/sounds/nightSounds";
 import { shellacNoise } from "./houseSounds";
 import { SOK_RECORDING } from "../data/investigation";
 import voiceManifest from "../data/sokVoice.json";
 import { parseVoiceManifest } from "../data/voiceManifest";
 
-/** Positioned shellac noise, speed-controlled reversed drone and Sok's recorded performance. */
+/** Positioned shellac noise, speed-controlled reversed voice and Sok's recorded performance. */
 export class GramophoneAudio {
   private wrong: StaticSound | null = null;
   private preview: StaticSound | null = null;
@@ -26,15 +25,6 @@ export class GramophoneAudio {
       return;
     }
     const rate = audio.context.sampleRate;
-    // Use the wordless stand-in, never reverse the licensed ceremonial recording.
-    const reversed = chantDrone(rate, seededRandom(810)).reverse();
-    this.wrong = await audio.spatialSound(
-      "gramophone_reverse",
-      audio.buffer(reversed, rate),
-      "sfx",
-      at,
-      { loop: true, minDistance: 1.3, volume: 0.28 },
-    );
     this.crackle = await audio.spatialSound(
       "gramophone_crackle",
       audio.buffer(shellacNoise(rate, seededRandom(811)), rate),
@@ -70,12 +60,21 @@ export class GramophoneAudio {
           : null,
       );
       this.durations.push(buffer?.duration ?? SOK_RECORDING[i].split(" ").length / 2.8);
-      if (i === 0 && buffer)
+      if (i === 0 && buffer) {
         this.preview = await audio.spatialSound("gramophone_voice_preview", buffer, "voice", at, {
           loop: true,
           minDistance: 1.3,
           volume: 0,
         });
+        // The record at the wrong speed: Sok's own voice running backwards (no chant).
+        this.wrong = await audio.spatialSound(
+          "gramophone_reverse",
+          reversedBuffer(audio, buffer),
+          "sfx",
+          at,
+          { loop: true, minDistance: 1.3, volume: 0.28 },
+        );
+      }
     }
   }
 
@@ -112,4 +111,12 @@ export class GramophoneAudio {
     this.crackle?.stop();
     this.running = false;
   }
+}
+
+/** A copy of `buffer` played backwards. */
+function reversedBuffer(audio: AudioSystem, buffer: AudioBuffer): AudioBuffer {
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) =>
+    buffer.getChannelData(c).slice().reverse(),
+  );
+  return audio.buffer(channels, buffer.sampleRate);
 }

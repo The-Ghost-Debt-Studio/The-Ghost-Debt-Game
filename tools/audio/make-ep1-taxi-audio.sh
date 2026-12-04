@@ -133,7 +133,7 @@ printf '%-30s  1.35s mono   peak %5.1f -> -3 dB\n' "sfx_ep1_taxi_glass_scrape" "
 
 # ---- 6. Close-mic behind-ear breath & wordless whispers (Beat 3 rear seat & Beat 4 blackout)
 shot sfx_ep1_taxi_neck_breath 368615 0.0  1.42 0.28 "asetrate=44100*0.92,aresample=48000,highpass=f=140,lowpass=f=5200"
-shot sfx_ep1_taxi_whisper_1   832742 0.0  0.72 0.16 "highpass=f=220,lowpass=f=4400"
+# (moved to tools/audio/make-ep1-horror-pack.sh on Dec 4, 2026: sfx_ep1_taxi_whisper_1)
 shot sfx_ep1_taxi_whisper_2   234044 0.50 2.65 0.45 "highpass=f=210,lowpass=f=4200"
 shot sfx_ep1_taxi_whisper_3   175944 1.20 2.40 0.48 "highpass=f=240,lowpass=f=4000"
 
