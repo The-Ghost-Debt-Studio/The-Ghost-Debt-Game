@@ -53,12 +53,11 @@ const SHADOW_SIZE = { width: 1.1, height: 2.2 } as const;
  *   huge and faint as she comes, sharper as she nears it; she stands there, then leans in,
  *   and the cloth bellies out towards Sora where her face is, breathing. Go near and the
  *   shadow draws back off it. Go round: nobody, the lamp, the grass.
- * - The loudspeakers lose their power with the bulb (POWER): the chant stops mid-phrase,
- *   the horns hum and fall quiet, and the bulb stays weak for the rest of the night.
+ * - The loudspeakers lose their power with the bulb (POWER): the horns hum and fall
+ *   quiet, and the bulb stays weak for the rest of the night. (No chant plays in Episode 1.)
  */
 export class VigilWrongness {
   private time = 0;
-  private chant: StaticSound | null = null;
   private hum: StaticSound | null = null;
   private powerAt = -1;
   private threadMesh: Mesh | null = null;
@@ -78,7 +77,6 @@ export class VigilWrongness {
   private shadowRetreat = -1;
   private outsideLamp: PointLight | null = null;
   private bulbMeshes: { mesh: AbstractMesh; base: Color3; intensity: number }[] = [];
-  private chantStopped = false;
 
   constructor(
     private readonly game: Game,
@@ -133,20 +131,7 @@ export class VigilWrongness {
     if (dead) this.setBulb(POWER.level);
     const audio = this.game.audio;
     if (!audio) return;
-    const [chant, hum] = await Promise.all([
-      audio.load(ep1AudioUrls("amb_ep1_village_chant_horns")),
-      audio.load(ep1AudioUrls("amb_ep1_village_shop_buzz")),
-    ]);
-    if (chant) {
-      this.chant = await audio.spatialSound("funeral_speakers_chant", chant, "ambience", SPEAKERS, {
-        loop: true,
-        minDistance: 6,
-        maxDistance: 85,
-        rolloffFactor: 1.0,
-        volume: 0.24,
-      });
-      if (!dead) this.chant.play();
-    }
+    const hum = await audio.load(ep1AudioUrls("amb_ep1_village_shop_buzz"));
     if (hum)
       this.hum = await audio.spatialSound("funeral_speakers_hum", hum, "sfx", SPEAKERS, {
         loop: true,
@@ -156,7 +141,7 @@ export class VigilWrongness {
       });
   }
 
-  /** The chant stops for the night with the power. */
+  /** The loudspeakers are dead for the night with the power. */
   get speakersDead(): boolean {
     return this.powerAt >= 0 || this.game.flags.get("ep1.haunt.speakers", false);
   }
@@ -826,12 +811,10 @@ export class VigilWrongness {
   }
 
   // ------------------------------------------------------------------ the power
-  /** The power sags: the chant stops, the horns hum, the bulb stays weak. */
+  /** The power sags: the horns hum, the bulb stays weak. */
   cutPower(): void {
     if (this.powerAt >= 0) return;
     this.powerAt = this.time;
-    // Mid-phrase, as a loudspeaker does when its power goes.
-    this.chant?.setVolume(0, { duration: 0.08 });
     const hum = this.hum;
     if (hum) {
       hum.volume = 0.32;
@@ -844,10 +827,6 @@ export class VigilWrongness {
     if (this.powerAt < 0) return;
     const since = t - this.powerAt;
     this.setBulb(bulbSag(since));
-    if (since > 0.3 && !this.chantStopped) {
-      this.chantStopped = true;
-      this.chant?.stop();
-    }
     if (since > POWER.hum + 0.5) this.hum?.stop();
   }
 
@@ -868,7 +847,6 @@ export class VigilWrongness {
 
   /** Away from the funeral for good (dawn). */
   stop(): void {
-    this.chant?.stop();
     this.hum?.stop();
     this.steam.stop();
   }

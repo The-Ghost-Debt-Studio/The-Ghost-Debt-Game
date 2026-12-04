@@ -35,15 +35,18 @@ export class CoffinEncounter {
     const rate = audio.context.sampleRate;
     // Real wood: a board giving inside, the lid's fall, its drag shut; and knocks from
     // inside, one at a time, slow and uneven, as from someone too tired to knock properly.
-    const [creak, thud, drag, ...knocks] = await Promise.all([
+    // The lid bursting open is a fist pounding on wood from the inside.
+    const [creak, thud, drag, pound, ...knocks] = await Promise.all([
       audio.load(ep1AudioUrls("sfx_ep1_studio_creak_3")),
       audio.load(ep1AudioUrls("sfx_ep1_studio_door_close_2")),
       audio.load(ep1AudioUrls("sfx_ep1_studio_door_creak_1")),
+      audio.load(ep1AudioUrls("sfx_ep1_door_pound_1")),
       ...[1, 2, 3].map((k) => audio.load(ep1AudioUrls(`sfx_ep1_studio_knock_${k}`))),
     ]);
     for (const [name, data, fallback] of [
       ["rattle", creak, boardCreak(rate, seededRandom(1690))],
       ["bang", thud, coffinKnock(rate, seededRandom(1691))],
+      ["burst", pound, coffinKnock(rate, seededRandom(1693))],
       ["scrape", drag, drawerOpen(rate, seededRandom(1692))],
     ] as const)
       this.sounds.set(
@@ -120,7 +123,7 @@ export class CoffinEncounter {
       void this.save();
     }
     if (event === "bang") {
-      this.sounds.get("bang")?.play();
+      this.sounds.get("burst")?.play();
       if (this.voice) {
         void this.voice.say("E1-A3-06-2");
       } else {
