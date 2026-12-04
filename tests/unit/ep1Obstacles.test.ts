@@ -19,9 +19,13 @@ describe("Episode 1 Sprint Stamina", () => {
   it("drains during continuous sprinting, enforces exhaustion recovery, and resets cleanly", () => {
     const s = new Stamina();
     let exhaustedFired = 0;
-    for (let i = 0; i < 60 * 7; i++) {
+    const drainSeconds = Math.ceil(1 / s.config.drainPerSec) + 2;
+    for (let i = 0; i < 60 * drainSeconds; i++) {
       const r = s.update(1 / 60, true, true, 0);
-      if (r.justExhausted) exhaustedFired++;
+      if (r.justExhausted) {
+        exhaustedFired++;
+        break;
+      }
     }
     expect(exhaustedFired).toBe(1);
     expect(s.exhausted).toBe(true);

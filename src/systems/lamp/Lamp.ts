@@ -1,8 +1,8 @@
 import type { EventBus } from "@/core/EventBus";
 import type { GameEvents, LampState } from "@/core/events";
 
-/** Episode 1 Beat Sheet, section 5: "A full tank lasts ~12 min." */
-export const FULL_TANK_SECONDS = 12 * 60;
+/** Generous exploration burn time: a full kerosene tank lasts ~30 min. */
+export const FULL_TANK_SECONDS = 30 * 60;
 /** Controls and Interface, section 6: "the flame shrinks and sputters below 25%". */
 const SPUTTER_BELOW = 0.25;
 

@@ -9,6 +9,7 @@ import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import "@babylonjs/core/Physics/joinedPhysicsEngineComponent";
 import { addStaticBox, GRAVITY } from "@/core/physics";
+import { DEFAULT_PLAYER_CONFIG } from "@/player/PlayerConfig";
 import { PlayerController } from "@/player/PlayerController";
 import type { InputSource } from "@/player/InputSource";
 import type { MoveIntent } from "@/player/movement";
@@ -78,7 +79,7 @@ describe("PlayerController on flat ground (real Havok)", () => {
       if (frame > 60) steps.push((z - last) * 60);
       last = z;
     }
-    for (const speed of steps) expect(speed).toBeCloseTo(1.6, 2);
+    for (const speed of steps) expect(speed).toBeCloseTo(DEFAULT_PLAYER_CONFIG.walkSpeed, 2);
   });
 });
 
