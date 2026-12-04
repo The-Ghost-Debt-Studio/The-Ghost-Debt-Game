@@ -3,6 +3,11 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
+import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
+import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
+import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
@@ -286,6 +291,522 @@ export function applyVillageRealisticUpgrades(
   }
 
   // =========================================================================
+  // 2b. PHOTOREALISTIC AGED KHMER PAPERS, DRAWINGS, PHOTO & WEATHERED JARS
+  //     Replaces flat cartoon papers & jagged white alpha-fringe drawings across
+  //     Episode 1 (`kanha_drawing`, `kanha_drawing_0`, `hall_tax_receipt`,
+  //     `vuthy_letter`, `vuthy_ledger_page_0/1`, `land_deed`, `kanha_photo`),
+  //     upgrades glossy plastic `M_jar_glaze` on Act 3 jars to weathered stoneware,
+  //     and hides static duplicate `well_bucket` / `well_iron` before batching.
+  // =========================================================================
+  const paperBumpTex = new Texture(
+    villageBrandTextureUrl("paper_fiber_n"),
+    scene,
+    false,
+    false,
+    Texture.TRILINEAR_SAMPLINGMODE,
+  );
+  paperBumpTex.level = 0.72;
+  swappedTextures.push(paperBumpTex);
+
+  const makeRealisticPaperMat = (
+    name: string,
+    brand: "kanha_drawing_real" | "old_document_real" | "kanha_photo_real",
+  ): PBRMaterial => {
+    const tex = new Texture(
+      villageBrandTextureUrl(brand),
+      scene,
+      false,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    tex.wrapU = Texture.CLAMP_ADDRESSMODE;
+    tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+    tex.anisotropicFilteringLevel = 4;
+    swappedTextures.push(tex);
+    const mat = new PBRMaterial(name, scene);
+    mat.albedoTexture = tex;
+    mat.bumpTexture = paperBumpTex;
+    mat.albedoColor = new Color3(0.92, 0.9, 0.86);
+    mat.roughness = 0.93;
+    mat.metallic = 0;
+    mat.transparencyMode = PBRMaterial.PBRMATERIAL_OPAQUE;
+    mat.maxSimultaneousLights = maxLights;
+    customMats.push(mat);
+    return mat;
+  };
+
+  const kanhaDrawingMat = makeRealisticPaperMat("M_kanha_drawing_photoreal", "kanha_drawing_real");
+  const oldDocMat = makeRealisticPaperMat("M_old_document_photoreal", "old_document_real");
+  const kanhaPhotoMat = makeRealisticPaperMat("M_kanha_photo_photoreal", "kanha_photo_real");
+
+  for (const m of container.meshes) {
+    if (!(m instanceof Mesh) || m.getTotalVertices() === 0) continue;
+    const mn = m.name;
+    const matName = m.material?.name ?? "";
+    if (
+      mn === "kanha_drawing" ||
+      mn === "kanha_drawing_0" ||
+      matName === "M_kanha_drawing" ||
+      matName === "M_nr_kanha_drawing"
+    ) {
+      m.material = kanhaDrawingMat;
+    } else if (mn === "kanha_photo") {
+      m.material = kanhaPhotoMat;
+    } else if (
+      mn === "hall_tax_receipt" ||
+      mn === "vuthy_letter" ||
+      mn === "vuthy_ledger_page_0" ||
+      mn === "vuthy_ledger_page_1" ||
+      mn === "land_deed"
+    ) {
+      m.material = oldDocMat;
+    } else if (mn === "well_bucket" || mn === "well_iron") {
+      // Hide duplicate static well bucket/hook so only VillagePuzzles' animated well rig shows
+      hideMesh(m);
+    }
+  }
+
+  // Upgrade glossy untextured `M_jar_glaze` on Act 3 under-house jars to damp matte stoneware
+  const jarGlazeMat = container.materials.find(
+    (m): m is PBRMaterial => m instanceof PBRMaterial && m.name === "M_jar_glaze",
+  );
+  if (jarGlazeMat) {
+    const glazeBc = new Texture(
+      villageBrandTextureUrl("peang_glaze_bc"),
+      scene,
+      false,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    const glazeN = new Texture(
+      villageBrandTextureUrl("peang_glaze_n"),
+      scene,
+      false,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    glazeN.level = 0.95;
+    swappedTextures.push(glazeBc, glazeN);
+    jarGlazeMat.albedoTexture = glazeBc;
+    jarGlazeMat.bumpTexture = glazeN;
+    jarGlazeMat.albedoColor = new Color3(0.76, 0.7, 0.64);
+    jarGlazeMat.roughness = 0.64;
+    jarGlazeMat.metallic = 0.02;
+    jarGlazeMat.clearCoat.isEnabled = true;
+    jarGlazeMat.clearCoat.intensity = 0.14;
+    jarGlazeMat.clearCoat.roughness = 0.48;
+  }
+
+  // Image 8 (round 3): Photorealistic weathered Cambodian stoneware/cement texture + normal map
+  // on the 3 giant outdoor shower jars (`back_shower_jars_body`) at the back of the house!
+  const backShowerJars = findMesh("back_shower_jars_body");
+  if (backShowerJars) {
+    const sjBc = new Texture(
+      villageBrandTextureUrl("shower_jar_real_bc"),
+      scene,
+      false,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    const sjN = new Texture(
+      villageBrandTextureUrl("shower_jar_real_n"),
+      scene,
+      false,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    sjN.level = 1.15;
+    swappedTextures.push(sjBc, sjN);
+    const sjMat = new PBRMaterial("M_back_shower_jars_photoreal", scene);
+    sjMat.albedoTexture = sjBc;
+    sjMat.bumpTexture = sjN;
+    sjMat.albedoColor = new Color3(0.94, 0.92, 0.89);
+    sjMat.roughness = 0.82;
+    sjMat.metallic = 0.0;
+    sjMat.clearCoat.isEnabled = true;
+    sjMat.clearCoat.intensity = 0.1;
+    sjMat.clearCoat.roughness = 0.56;
+    sjMat.maxSimultaneousLights = maxLights;
+    customMats.push(sjMat);
+    backShowerJars.material = sjMat;
+  }
+
+  // Image 3 (round 3): Sculpted realistic weathered ceramic oval soap dish + ivory bath soap bar
+  // cleanly seated on the bathroom shelf (`-7.835, 3.745, -31.045`), covering the old cartoon dish.
+  const bathShelfPresent = container.meshes.some(
+    (m) => m.name === "bath_things_hr_dark_teak" || m.name === "bath_things_offering_coconut_skin",
+  );
+  if (bathShelfPresent) {
+    const dishMat = new PBRMaterial("M_bath_soap_dish_ceramic", scene);
+    dishMat.albedoColor = Color3.FromHexString("#3a3731").toLinearSpace();
+    dishMat.roughness = 0.46;
+    dishMat.metallic = 0.04;
+    dishMat.clearCoat.isEnabled = true;
+    dishMat.clearCoat.intensity = 0.25;
+    dishMat.clearCoat.roughness = 0.35;
+    dishMat.maxSimultaneousLights = maxLights;
+
+    const soapMat = new PBRMaterial("M_bath_soap_bar_real", scene);
+    soapMat.albedoColor = Color3.FromHexString("#dfd2bc").toLinearSpace();
+    soapMat.roughness = 0.58;
+    soapMat.metallic = 0.0;
+    soapMat.subSurface.isTranslucencyEnabled = false;
+    soapMat.maxSimultaneousLights = maxLights;
+    customMats.push(dishMat, soapMat);
+
+    const dish = CreateLathe(
+      "vreal_bath_soap_dish",
+      {
+        shape: [
+          new Vector3(0.0, 0.0),
+          new Vector3(0.036, 0.0),
+          new Vector3(0.046, 0.008),
+          new Vector3(0.052, 0.017),
+          new Vector3(0.048, 0.018),
+          new Vector3(0.041, 0.009),
+          new Vector3(0.028, 0.005),
+          new Vector3(0.0, 0.005),
+        ],
+        tessellation: 22,
+        closed: true,
+      },
+      scene,
+    );
+    dish.position.set(-7.835, 3.742, -31.045);
+    dish.scaling.set(0.76, 1.0, 1.24);
+    dish.material = dishMat;
+    dish.parent = root;
+    createdMeshes.push(dish);
+
+    // Sculpted beveled ivory bath soap bar resting inside the ceramic dish
+    const soap = CreateSphere(
+      "vreal_bath_soap_bar",
+      { diameterX: 0.056, diameterY: 0.024, diameterZ: 0.082, segments: 14 },
+      scene,
+    );
+    soap.position.set(-7.835, 3.761, -31.045);
+    soap.rotation.y = 0.14;
+    soap.material = soapMat;
+    soap.parent = root;
+    createdMeshes.push(soap);
+  }
+
+  // Image 7 (round 3): Rebuild Mak Yey's cartoon red/white sewing box (`interact_sewing_box`)
+  // into a detailed weathered dark-teak & antique-crimson lacquer Cambodian sewing box with
+  // brass corner brackets, keyhole clasp, realistic steel shears, wooden spools, thimble & pincushion!
+  const sewMeshes = container.meshes.filter(
+    (m): m is Mesh =>
+      m instanceof Mesh &&
+      m.getTotalVertices() > 0 &&
+      /^sewing_box_(mesh|fittings|spool)/.test(m.name),
+  );
+  if (sewMeshes.length > 0) {
+    const sewParent = (sewMeshes[0].parent as TransformNode | null) ?? root;
+    const min = new Vector3(Infinity, Infinity, Infinity);
+    const max = new Vector3(-Infinity, -Infinity, -Infinity);
+    for (const sm of sewMeshes) {
+      const b = worldBox(sm);
+      min.minimizeInPlace(b.minimumWorld);
+      max.maximizeInPlace(b.maximumWorld);
+      hideMesh(sm);
+    }
+    const cx = (min.x + max.x) * 0.5;
+    const cz = (min.z + max.z) * 0.5;
+    const baseY = min.y;
+
+    const makeMat = (name: string, hex: string, rough: number, metal = 0, cc = 0): PBRMaterial => {
+      const m = new PBRMaterial(name, scene);
+      m.albedoColor = Color3.FromHexString(hex).toLinearSpace();
+      m.roughness = rough;
+      m.metallic = metal;
+      if (cc > 0) {
+        m.clearCoat.isEnabled = true;
+        m.clearCoat.intensity = cc;
+        m.clearCoat.roughness = 0.32;
+      }
+      m.maxSimultaneousLights = maxLights;
+      customMats.push(m);
+      return m;
+    };
+
+    const teakDark = makeMat("M_sew_teak_dark", "#2f1c11", 0.72, 0.02, 0.14);
+    const teakTrim = makeMat("M_sew_teak_trim", "#442818", 0.64, 0.02, 0.18);
+    const lacquerDeep = makeMat("M_sew_lacquer_deep", "#5e1814", 0.44, 0.04, 0.36);
+    const brassAged = makeMat("M_sew_brass_aged", "#9e7c3e", 0.36, 0.86);
+    const steelDark = makeMat("M_sew_steel_dark", "#7c8086", 0.32, 0.9);
+    const threadRed = makeMat("M_sew_thread_red", "#7c1a16", 0.9, 0.0);
+    const threadIndigo = makeMat("M_sew_thread_indigo", "#1f2e4c", 0.9, 0.0);
+    const cushionMat = makeMat("M_sew_cushion_velvet", "#68191b", 0.94, 0.0);
+
+    const sewRoot = new TransformNode("vreal_sewing_box_root", scene);
+    sewRoot.parent = sewParent;
+    sewRoot.setAbsolutePosition(new Vector3(cx, baseY, cz));
+    container.transformNodes.push(sewRoot);
+
+    const sewParts: Mesh[] = [];
+    const addPart = (
+      mesh: Mesh,
+      mat: PBRMaterial,
+      pos: [number, number, number],
+      rot?: [number, number, number],
+    ) => {
+      mesh.material = mat;
+      mesh.position.set(pos[0], pos[1], pos[2]);
+      if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
+      mesh.parent = sewRoot;
+      mesh.isPickable = true;
+      sewParts.push(mesh);
+      return mesh;
+    };
+
+    // Main weathered dark-teak sewing chest body + recessed plinth base + stepped molding lid
+    const W = 0.38;
+    const D = 0.36;
+    const H = 0.21;
+    addPart(
+      CreateBox("vreal_sew_plinth", { width: W + 0.016, height: 0.024, depth: D + 0.016 }, scene),
+      teakDark,
+      [0, 0.012, 0],
+    );
+    addPart(
+      CreateBox("vreal_sew_body", { width: W, height: H - 0.044, depth: D }, scene),
+      teakDark,
+      [0, 0.024 + (H - 0.044) * 0.5, 0],
+    );
+    // Raised bevelled wooden lid frame + recessed antique deep-crimson Khmer lacquer inlay panel
+    addPart(
+      CreateBox("vreal_sew_lid_rim", { width: W + 0.014, height: 0.026, depth: D + 0.014 }, scene),
+      teakTrim,
+      [0, H - 0.013, 0],
+    );
+    addPart(
+      CreateBox("vreal_sew_lid_inlay", { width: W - 0.042, height: 0.01, depth: D - 0.042 }, scene),
+      lacquerDeep,
+      [0, H + 0.002, 0],
+    );
+
+    // 8 tarnished brass corner reinforcement brackets (top & bottom corners)
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        addPart(
+          CreateBox(
+            `vreal_sew_br_t_${sx}_${sz}`,
+            { width: 0.044, height: 0.032, depth: 0.044 },
+            scene,
+          ),
+          brassAged,
+          [sx * (W * 0.5 - 0.012), H - 0.012, sz * (D * 0.5 - 0.012)],
+        );
+        addPart(
+          CreateBox(
+            `vreal_sew_br_b_${sx}_${sz}`,
+            { width: 0.042, height: 0.028, depth: 0.042 },
+            scene,
+          ),
+          brassAged,
+          [sx * (W * 0.5 - 0.01), 0.016, sz * (D * 0.5 - 0.01)],
+        );
+      }
+    }
+    // Front brass keyhole escutcheon & lock hasp + 2 rear brass hinges
+    addPart(
+      CreateBox("vreal_sew_clasp", { width: 0.044, height: 0.052, depth: 0.01 }, scene),
+      brassAged,
+      [0, H - 0.032, D * 0.5 + 0.006],
+    );
+    for (const hx of [-0.11, 0.11]) {
+      addPart(
+        CreateBox(`vreal_sew_hinge_${hx}`, { width: 0.036, height: 0.024, depth: 0.01 }, scene),
+        brassAged,
+        [hx, H - 0.022, -D * 0.5 - 0.006],
+      );
+    }
+
+    const topY = H + 0.007;
+    // Realistic sculpted dark-steel tailor's shears resting on lid
+    addPart(
+      CreateBox("vreal_sew_shear_b1", { width: 0.011, height: 0.003, depth: 0.125 }, scene),
+      steelDark,
+      [-0.048, topY + 0.002, 0.02],
+      [0, 0.24, 0],
+    );
+    addPart(
+      CreateBox("vreal_sew_shear_b2", { width: 0.011, height: 0.003, depth: 0.125 }, scene),
+      steelDark,
+      [-0.042, topY + 0.005, 0.02],
+      [0, 0.06, 0],
+    );
+    addPart(
+      CreateCylinder(
+        "vreal_sew_shear_pivot",
+        { diameter: 0.008, height: 0.008, tessellation: 10 },
+        scene,
+      ),
+      brassAged,
+      [-0.045, topY + 0.004, 0.025],
+    );
+    addPart(
+      CreateTorus(
+        "vreal_sew_shear_loop1",
+        { diameter: 0.034, thickness: 0.005, tessellation: 16 },
+        scene,
+      ),
+      steelDark,
+      [-0.068, topY + 0.003, -0.046],
+    );
+    addPart(
+      CreateTorus(
+        "vreal_sew_shear_loop2",
+        { diameter: 0.034, thickness: 0.005, tessellation: 16 },
+        scene,
+      ),
+      steelDark,
+      [-0.034, topY + 0.003, -0.052],
+    );
+
+    // 2 turned wooden thread spools (deep crimson upright + dark indigo lying on its side)
+    const addSpool = (
+      tag: string,
+      pos: [number, number, number],
+      rot: [number, number, number],
+      threadMat: PBRMaterial,
+    ) => {
+      const spNode = new TransformNode(`vreal_sew_spool_${tag}`, scene);
+      spNode.parent = sewRoot;
+      spNode.position.set(pos[0], pos[1], pos[2]);
+      spNode.rotation.set(rot[0], rot[1], rot[2]);
+      container.transformNodes.push(spNode);
+      const flangeB = CreateCylinder(
+        `vreal_sp_fb_${tag}`,
+        { diameter: 0.034, height: 0.006, tessellation: 16 },
+        scene,
+      );
+      const flangeT = CreateCylinder(
+        `vreal_sp_ft_${tag}`,
+        { diameter: 0.034, height: 0.006, tessellation: 16 },
+        scene,
+      );
+      const thread = CreateCylinder(
+        `vreal_sp_th_${tag}`,
+        { diameter: 0.028, height: 0.034, tessellation: 16 },
+        scene,
+      );
+      flangeB.position.y = 0.003;
+      thread.position.y = 0.023;
+      flangeT.position.y = 0.043;
+      flangeB.material = teakTrim;
+      flangeT.material = teakTrim;
+      thread.material = threadMat;
+      for (const p of [flangeB, flangeT, thread]) {
+        p.parent = spNode;
+        p.isPickable = true;
+        sewParts.push(p);
+      }
+    };
+    addSpool("red", [-0.095, topY, 0.085], [0, 0.3, 0], threadRed);
+    addSpool("indigo", [-0.04, topY + 0.017, 0.105], [Math.PI / 2, 0.65, 0], threadIndigo);
+
+    // Tarnished brass thimble
+    addPart(
+      CreateCylinder(
+        "vreal_sew_thimble",
+        { diameterTop: 0.015, diameterBottom: 0.02, height: 0.024, tessellation: 14 },
+        scene,
+      ),
+      brassAged,
+      [0.042, topY + 0.012, -0.055],
+    );
+
+    // Velvet burgundy pincushion in brass cup with fine steel needle pins
+    addPart(
+      CreateCylinder(
+        "vreal_sew_pin_cup",
+        { diameterTop: 0.056, diameterBottom: 0.046, height: 0.018, tessellation: 18 },
+        scene,
+      ),
+      brassAged,
+      [0.088, topY + 0.009, 0.068],
+    );
+    addPart(
+      CreateSphere(
+        "vreal_sew_pin_velvet",
+        { diameterX: 0.058, diameterY: 0.036, diameterZ: 0.058, segments: 14 },
+        scene,
+      ),
+      cushionMat,
+      [0.088, topY + 0.024, 0.068],
+    );
+    for (const [pi, dx, dz, rx, rz] of [
+      [0, -0.01, 0.008, 0.35, 0.25],
+      [1, 0.012, -0.006, -0.28, -0.32],
+      [2, 0.003, 0.012, 0.4, -0.18],
+    ] as const) {
+      addPart(
+        CreateCylinder(
+          `vreal_sew_pin_${pi}`,
+          { diameter: 0.0018, height: 0.034, tessellation: 6 },
+          scene,
+        ),
+        steelDark,
+        [0.088 + dx, topY + 0.044, 0.068 + dz],
+        [rx, 0, rz],
+      );
+      addPart(
+        CreateSphere(`vreal_sew_pinhead_${pi}`, { diameter: 0.006, segments: 8 }, scene),
+        brassAged,
+        [0.088 + dx * 1.45, topY + 0.059, 0.068 + dz * 1.45],
+      );
+    }
+
+    for (const sp of sewParts) container.meshes.push(sp);
+  }
+
+  // =========================================================================
+  // 2c. REAL TRANSLUCENT GLASS KHMER BOTTLES ON OUTDOOR BAMBOO BED (`yard_kre`)
+  //     Bamboo slat top y = 0.464; paired with Khmer household goods in VillageKhmerProps.
+  // =========================================================================
+  buildRealisticBottle(scene, lib, root, createdMeshes, {
+    name: "vreal_kre_vital_water",
+    brand: "vital_water_label",
+    silhouette: "waterPet",
+    glassHex: "#d8eaf2",
+    glassAlpha: 0.34,
+    glassRoughness: 0.09,
+    liquidHex: "#b8d6e4",
+    liquidFill: 0.78,
+    capHex: "#1c5ea8",
+    capMetallic: 0.1,
+    height: 0.225,
+    radius: 0.032,
+    pos: new Vector3(5.82, 0.464, 0.72),
+    rotY: -0.4,
+  });
+  bottlesReplaced++;
+
+  for (const [idx, bx, bz, yaw, fill] of [
+    [0, 5.76, 1.18, 0.32, 0.68],
+    [1, 5.94, 1.32, -0.55, 0.85],
+  ] as const) {
+    buildRealisticBottle(scene, lib, root, createdMeshes, {
+      name: `vreal_kre_angkor_beer_${idx}`,
+      brand: "angkor_beer_label",
+      silhouette: "longneck",
+      glassHex: "#5c2f0c",
+      glassAlpha: 0.64,
+      glassRoughness: 0.08,
+      liquidHex: "#8c4a12",
+      liquidFill: fill,
+      capHex: "#c99b2c",
+      capMetallic: 0.78,
+      height: 0.255,
+      radius: 0.035,
+      pos: new Vector3(bx, 0.464, bz),
+      rotY: yaw,
+    });
+    bottlesReplaced++;
+  }
+
+  // =========================================================================
   // 3. REPLACE ALL 11 BROKEN CRUSTY WATER JARS (`MAHS-IDN-COL-028-O-0002*`)
   // =========================================================================
   const jarMeshes = container.meshes.filter(
@@ -552,45 +1073,123 @@ export function applyVillageRealisticUpgrades(
   replaceBottleRow("neakta_review_rv_rice_wine_bottle", 1, [4], [0.255], 0.032, Math.PI * 0.5);
   replaceBottleRow("neakta_shrine_neakta_bottle_glass", 1, [0], [0.248], 0.033, -Math.PI * 0.4);
 
-  // G. Oil pickup bottles (`oil_*_mesh` inside dynamic `interact_oil_*` anchors — preserve pickability!)
-  for (const oilName of [
-    "oil_hall_mesh",
-    "oil_kitchen_mesh",
-    "oil_shed_1_mesh",
-    "oil_shed_2_mesh",
-    "oil_tent_mesh",
-  ]) {
-    const oilMesh = findMesh(oilName);
-    if (!oilMesh || !oilMesh.parent) continue;
-    const obox = worldBox(oilMesh);
-    const parentNode = oilMesh.parent as TransformNode;
-    const pickupParts: Mesh[] = [];
-    const oilModel = buildRealisticBottle(scene, lib, parentNode, pickupParts, {
-      name: `vreal_${oilName}`,
+  // G. Oil pickup bottles (`oil_*_mesh` — multi-primitive glTF meshes split into `_primitive0/1`!
+  //    Replace EVERY blank green bottle with a distinct authentic realistic glass bottle while
+  //    preserving `interact_oil_*` pickability!)
+  const oilBottleSpecs: readonly {
+    oilName: string;
+    brand: Ep1BrandKey;
+    silhouette: BottleSilhouette;
+    glassHex: string;
+    glassAlpha: number;
+    liquidHex: string;
+    capHex: string;
+    capMetallic: number;
+    rotY: number;
+  }[] = [
+    {
+      oilName: "oil_hall_mesh",
       brand: "caltex_kerosene",
       silhouette: "oilFlask",
       glassHex: "#cfd4b8",
       glassAlpha: 0.44,
-      glassRoughness: 0.1,
       liquidHex: "#c99628",
-      liquidFill: 0.82,
       capHex: "#b82218",
       capMetallic: 0.2,
-      height: Math.max(0.2, obox.maximumWorld.y - obox.minimumWorld.y),
+      rotY: Math.PI * 0.5 + 0.15,
+    },
+    {
+      oilName: "oil_kitchen_mesh",
+      brand: "knife_oil_label",
+      silhouette: "oilFlask",
+      glassHex: "#d6cfa4",
+      glassAlpha: 0.42,
+      liquidHex: "#c48e1a",
+      capHex: "#b82218",
+      capMetallic: 0.15,
+      rotY: 0.25,
+    },
+    {
+      oilName: "oil_shed_1_mesh",
+      brand: "angkor_beer_label",
+      silhouette: "longneck",
+      glassHex: "#5c2f0c",
+      glassAlpha: 0.64,
+      liquidHex: "#8c5616",
+      capHex: "#b89030",
+      capMetallic: 0.78,
+      rotY: -0.3,
+    },
+    {
+      oilName: "oil_shed_2_mesh",
+      brand: "pearl_river_vinegar",
+      silhouette: "longneck",
+      glassHex: "#3a2210",
+      glassAlpha: 0.68,
+      liquidHex: "#6e4216",
+      capHex: "#9e1c18",
+      capMetallic: 0.25,
+      rotY: 0.55,
+    },
+    {
+      oilName: "oil_tent_mesh",
+      brand: "erguotou_rice_wine",
+      silhouette: "tonic",
+      glassHex: "#c8dcc6",
+      glassAlpha: 0.36,
+      liquidHex: "#c2922a",
+      capHex: "#a8241c",
+      capMetallic: 0.4,
+      rotY: -0.2,
+    },
+  ];
+
+  for (const spec of oilBottleSpecs) {
+    const parts = container.meshes.filter(
+      (m): m is Mesh =>
+        m instanceof Mesh &&
+        m.getTotalVertices() > 0 &&
+        (m.name === spec.oilName || m.name.startsWith(`${spec.oilName}_primitive`)),
+    );
+    if (parts.length === 0) continue;
+    const min = new Vector3(Infinity, Infinity, Infinity);
+    const max = new Vector3(-Infinity, -Infinity, -Infinity);
+    let parentNode: TransformNode | null = null;
+    for (const pm of parts) {
+      const b = worldBox(pm);
+      min.minimizeInPlace(b.minimumWorld);
+      max.maximizeInPlace(b.maximumWorld);
+      if (!parentNode && pm.parent) {
+        // Multi-primitive glTF meshes sit under a wrapper TransformNode whose parent is `interact_oil_*`
+        const p = pm.parent as TransformNode;
+        parentNode = (p.name === spec.oilName && p.parent ? p.parent : p) as TransformNode;
+      }
+      hideMesh(pm);
+    }
+    if (!parentNode) continue;
+    const pickupParts: Mesh[] = [];
+    const oilModel = buildRealisticBottle(scene, lib, parentNode, pickupParts, {
+      name: `vreal_${spec.oilName}`,
+      brand: spec.brand,
+      silhouette: spec.silhouette,
+      glassHex: spec.glassHex,
+      glassAlpha: spec.glassAlpha,
+      glassRoughness: 0.09,
+      liquidHex: spec.liquidHex,
+      liquidFill: 0.84,
+      capHex: spec.capHex,
+      capMetallic: spec.capMetallic,
+      height: Math.max(0.21, max.y - min.y),
       radius: 0.036,
       pos: Vector3.Zero(),
-      rotY: 0.4,
+      rotY: spec.rotY,
     });
-    // Seat base flush at original mesh bottom in world space while staying parented to interact_oil_*
-    oilModel.setAbsolutePosition(
-      new Vector3(obox.centerWorld.x, obox.minimumWorld.y, obox.centerWorld.z),
-    );
+    oilModel.setAbsolutePosition(new Vector3((min.x + max.x) * 0.5, min.y, (min.z + max.z) * 0.5));
     for (const pm of pickupParts) {
       pm.isPickable = true; // Keep interactable pickup raycast working!
       container.meshes.push(pm);
     }
     container.transformNodes.push(oilModel);
-    hideMesh(oilMesh);
     bottlesReplaced++;
   }
 

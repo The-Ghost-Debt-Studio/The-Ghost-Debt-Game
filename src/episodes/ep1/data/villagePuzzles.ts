@@ -61,7 +61,7 @@ export const WARD_STATIONS: readonly WardStationSpec[] = [
     hint: "Charred scratch on the fallen beam: “Marigolds for the nameless one left outside—never three sticks, only one.”",
     expectedOffering: "ward_marigold",
     expectedIncense: 1,
-    position: [8.9, -47.8],
+    position: [6.6, -45.8],
   },
 ];
 

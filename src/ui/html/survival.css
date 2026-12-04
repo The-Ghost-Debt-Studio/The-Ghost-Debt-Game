@@ -110,3 +110,90 @@
 .escape-banner[hidden] {
   display: none;
 }
+
+.survival-gear {
+  position: fixed;
+  right: max(1.25rem, 2.2vw);
+  bottom: max(1.25rem, 2.4vh);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 11.4rem;
+  padding: 0.55rem 0.75rem;
+  background: rgb(10 8 7 / 0.62);
+  border: 1px solid rgb(224 196 156 / 0.16);
+  border-left: 2px solid rgb(218 148 64 / 0.65);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+  z-index: calc(var(--ui-z-caught, 40) - 1);
+  transition:
+    border-color 260ms ease,
+    box-shadow 260ms ease;
+}
+
+.survival-gear[hidden] {
+  display: none;
+}
+
+.survival-gear.match-struck {
+  border-color: rgb(242 164 78 / 0.65);
+  box-shadow: 0 0 18px rgb(232 132 42 / 0.32);
+}
+
+.survival-gear-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.survival-gear-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  font: 600 0.68rem / 1.1 var(--ui-font-tape, system-ui, sans-serif);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 4px #000;
+}
+
+.survival-gear-name {
+  color: rgb(214 198 176 / 0.78);
+}
+
+.survival-gear-val {
+  color: rgb(246 234 214 / 0.94);
+  font-variant-numeric: tabular-nums;
+}
+
+.survival-gear-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  overflow: hidden;
+}
+
+.survival-gear-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  border-radius: 999px;
+  transition: transform 180ms ease;
+}
+
+.survival-gear-fill.lamp {
+  background: linear-gradient(90deg, rgb(212 136 48 / 0.92), rgb(248 206 122 / 0.96));
+}
+
+.survival-gear-fill.lamp.out {
+  background: rgb(160 152 142 / 0.45);
+}
+
+.survival-gear-fill.matches {
+  background: linear-gradient(90deg, rgb(196 86 54 / 0.9), rgb(240 162 92 / 0.95));
+}
+
+.survival-gear-fill.low {
+  background: linear-gradient(90deg, rgb(196 42 36 / 0.95), rgb(244 108 82 / 0.98));
+}

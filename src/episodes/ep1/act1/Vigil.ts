@@ -293,12 +293,18 @@ export class Vigil {
     if (e.button === 0 && down && this.handsFree) this.pour();
   }
 
+  /** Total ordinary matches struck so far to light the lamp or incense. */
+  get matchesUsed(): number {
+    return Number(this.game.flags.get("ep1.matches.used", 0));
+  }
+
   /** Light the lamp with F — brings up only the left hand carrying the lamp directly, like Studio. */
   private lightLamp(): void {
     const game = this.game;
     if (this.striking) return;
     if (this.lamp.oil <= 0) return game.hints.show("note.lampDry", 4);
     if (!game.inventory.remove("matches")) return game.hints.show("note.noMatches", 4);
+    game.flags.set("ep1.matches.used", this.matchesUsed + 1);
     this.play("match");
     this.lamp.light();
     this.play("wick");
@@ -312,6 +318,7 @@ export class Vigil {
       game.hints.show("note.noMatches", 4);
       return false;
     }
+    game.flags.set("ep1.matches.used", this.matchesUsed + 1);
     this.striking = true;
     game.hands?.animate("strike");
     this.play("match");

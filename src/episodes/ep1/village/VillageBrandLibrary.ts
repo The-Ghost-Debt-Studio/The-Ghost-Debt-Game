@@ -66,6 +66,14 @@ export const VILLAGE_BRAND_IDS = [
   "lotus_petal_n",
   "enamel_pot_clean",
   "krama_check_red",
+  "paper_fiber_n",
+  "kanha_drawing_real",
+  "kanha_torn_half_real",
+  "mak_yey_note_real",
+  "old_document_real",
+  "kanha_photo_real",
+  "shower_jar_real_bc",
+  "shower_jar_real_n",
 ] as const;
 
 export type VillageBrandId = (typeof VILLAGE_BRAND_IDS)[number];
