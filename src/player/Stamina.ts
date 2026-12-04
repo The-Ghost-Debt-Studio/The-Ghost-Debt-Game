@@ -19,11 +19,11 @@ export interface StaminaConfig {
 }
 
 export const DEFAULT_STAMINA_CONFIG: StaminaConfig = {
-  drainPerSec: 0.16,
-  idleRecoverPerSec: 0.24,
-  walkRecoverPerSec: 0.13,
-  recoverAt: 0.3,
-  regenDelay: 0.55,
+  drainPerSec: 0.08,
+  idleRecoverPerSec: 0.32,
+  walkRecoverPerSec: 0.2,
+  recoverAt: 0.22,
+  regenDelay: 0.35,
 };
 
 export interface StaminaStepResult {

@@ -181,7 +181,7 @@ describe("Game-wide realistic upgrades (Village, Pagoda, Drowned Village)", () =
 
       const res = applyVillageRealisticUpgrades(scene, container, 8);
       expect(res.jarsReplaced).toBe(1);
-      expect(res.bottlesReplaced).toBe(4);
+      expect(res.bottlesReplaced).toBe(7);
       expect(res.booksCreated).toBeGreaterThan(40);
       expect(res.lotusesCreated).toBe(8);
       expect(jar.isEnabled()).toBe(false);

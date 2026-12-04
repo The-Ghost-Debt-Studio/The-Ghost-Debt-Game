@@ -68,7 +68,7 @@ const UASTC_COLOR_PATTERN =
 
 /** Nodes/meshes that must never be geometrically simplified. */
 const PROTECTED_GEO =
-  /(^|_)(col|ladder|interact|spawn|patrol|marker|trigger|hide|door|coffin|jar|portrait|sampan|boat|lok|sora|taxi|krasue|ghost|preay|shrine|phra_phum|neakta|spirit|stupa|guardian|buddha|monk|document|letter|book|lamp|lantern|clock|phone|eye|body|head|face|hand|pich|crowbar|table|desk|stool|altar)/i;
+  /(^|_)(col|ladder|interact|spawn|patrol|marker|trigger|hide|door|coffin|jar|portrait|sampan|boat|lok|sora|taxi|krasue|ghost|preay|shrine|phra_phum|neakta|spirit|stupa|guardian|buddha|monk|document|letter|book|lamp|lantern|clock|phone|eye|body|head|face|hand|pich|crowbar|table|desk|stool|altar|ground|vroad_road|sugar_palm)/i;
 
 /** Decorative foliage/natural clutter that tolerates stronger triangle reduction. */
 const FOLIAGE_GEO =

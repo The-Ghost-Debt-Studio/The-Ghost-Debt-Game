@@ -105,68 +105,16 @@ export function buildVillageKhmerProps(
   let propCount = 0;
 
   // =========================================================================
-  // A. VILLAGE HOUSE BATHROOM (shelf at x = -7.83, y = 3.746, z = -31.7..-30.73)
+  // A. VILLAGE HOUSE BATHROOM (shelf at x = -7.83, y = 3.746, z = -31.70..-30.73)
+  //    Existing shelf props: clay lamp (-31.635..-31.525), Florida Water bottle
+  //    (-31.386..-31.314), soap dish (-31.083..-30.998).
   // =========================================================================
-  addBrandedBottleProp(ctx, {
-    name: "vh_bath_sunsilk",
-    brand: "sunsilk_shampoo",
-    bodyHex: "#151518",
-    capHex: "#d63b7a",
-    radius: 0.032,
-    bodyHeight: 0.148,
-    neckHeight: 0.022,
-    neckRadius: 0.014,
-    capHeight: 0.024,
-    capRadius: 0.017,
-    labelFrac: 0.68,
-    x: -7.83,
-    y: 3.746,
-    z: -31.22,
-    rotY: Math.PI / 2,
-    bodyRoughness: 0.28,
-  });
-  propCount++;
-
-  addBrandedBoxProp(ctx, {
-    name: "vh_bath_imperial_soap",
-    brand: "imperial_leather",
-    bodyHex: "#a81d1a",
-    width: 0.056,
-    height: 0.03,
-    depth: 0.088,
-    x: -7.83,
-    y: 3.746,
-    z: -30.88,
-    rotY: 0.14,
-    sides: "top",
-    roughness: 0.5,
-  });
-  propCount++;
-
-  addBrandedBottleProp(ctx, {
-    name: "vh_bath_agnesia",
-    brand: "agnesia_powder",
-    bodyHex: "#b82026",
-    capHex: "#e6e0d4",
-    radius: 0.028,
-    bodyHeight: 0.128,
-    capHeight: 0.018,
-    capRadius: 0.024,
-    labelFrac: 0.72,
-    x: -7.83,
-    y: 3.746,
-    z: -31.46,
-    rotY: Math.PI / 2 - 0.12,
-    bodyRoughness: 0.42,
-  });
-  propCount++;
-
   addBrandedBottleProp(ctx, {
     name: "vh_bath_dettol",
     brand: "dettol_label",
     bodyHex: "#6a4218",
     capHex: "#1b6b3a",
-    radius: 0.03,
+    radius: 0.028,
     bodyHeight: 0.125,
     neckHeight: 0.026,
     neckRadius: 0.012,
@@ -175,29 +123,51 @@ export function buildVillageKhmerProps(
     labelFrac: 0.64,
     x: -7.83,
     y: 3.746,
-    z: -31.66,
-    rotY: Math.PI / 2 + 0.18,
+    z: -31.455,
+    rotY: Math.PI / 2 + 0.14,
     bodyRoughness: 0.18,
   });
   propCount++;
 
-  addBrandedBoxProp(ctx, {
-    name: "vh_bath_colgate",
-    brand: "colgate_tube",
-    bodyHex: "#c61c1c",
-    width: 0.034,
-    height: 0.034,
-    depth: 0.152,
+  addBrandedBottleProp(ctx, {
+    name: "vh_bath_agnesia",
+    brand: "agnesia_powder",
+    bodyHex: "#b82026",
+    capHex: "#e6e0d4",
+    radius: 0.027,
+    bodyHeight: 0.128,
+    capHeight: 0.018,
+    capRadius: 0.023,
+    labelFrac: 0.72,
     x: -7.83,
     y: 3.746,
-    z: -30.78,
-    rotY: 0.05,
-    sides: "top",
-    roughness: 0.44,
+    z: -31.235,
+    rotY: Math.PI / 2 - 0.12,
+    bodyRoughness: 0.42,
   });
   propCount++;
 
-  // OMO laundry detergent carton on bathroom floor beside the washing corner
+  addBrandedBottleProp(ctx, {
+    name: "vh_bath_sunsilk",
+    brand: "sunsilk_shampoo",
+    bodyHex: "#151518",
+    capHex: "#d63b7a",
+    radius: 0.03,
+    bodyHeight: 0.148,
+    neckHeight: 0.022,
+    neckRadius: 0.014,
+    capHeight: 0.024,
+    capRadius: 0.017,
+    labelFrac: 0.68,
+    x: -7.83,
+    y: 3.746,
+    z: -31.145,
+    rotY: Math.PI / 2,
+    bodyRoughness: 0.28,
+  });
+  propCount++;
+
+  // OMO laundry detergent carton seated cleanly ON TOP of the wooden bathroom duckboard (y = 2.574)
   addBrandedBoxProp(ctx, {
     name: "vh_bath_omo_box",
     brand: "omo_detergent",
@@ -206,7 +176,7 @@ export function buildVillageKhmerProps(
     height: 0.22,
     depth: 0.075,
     x: -7.52,
-    y: 2.5,
+    y: 2.574,
     z: -31.6,
     rotY: 0.42,
     roughness: 0.56,
@@ -293,7 +263,7 @@ export function buildVillageKhmerProps(
   });
   propCount++;
 
-  // Lower kitchen wall shelf (y = 3.40, z = -22.42; clear of jars at x = 23.1 & 23.8)
+  // Lower kitchen wall shelf (y = 3.405, z = -22.42; clear of jars at x = 23.1 & 23.8)
   addBrandedBottleProp(ctx, {
     name: "vh_kit_knife_oil",
     brand: "knife_oil_label",
@@ -307,7 +277,7 @@ export function buildVillageKhmerProps(
     capRadius: 0.02,
     labelFrac: 0.54,
     x: 22.1,
-    y: 3.4,
+    y: 3.405,
     z: -22.42,
     rotY: 0.08,
     bodyRoughness: 0.16,
@@ -327,7 +297,7 @@ export function buildVillageKhmerProps(
     capMetallic: 0.8,
     labelFrac: 0.88,
     x: 22.64,
-    y: 3.4,
+    y: 3.405,
     z: -22.42,
     rotY: -0.1,
     bodyRoughness: 0.34,
@@ -347,7 +317,7 @@ export function buildVillageKhmerProps(
     capMetallic: 0.8,
     labelFrac: 0.86,
     x: 22.84,
-    y: 3.4,
+    y: 3.405,
     z: -22.42,
     rotY: 0.16,
     bodyRoughness: 0.36,
@@ -362,7 +332,7 @@ export function buildVillageKhmerProps(
     height: 0.155,
     depth: 0.036,
     x: 23.44,
-    y: 3.4,
+    y: 3.405,
     z: -22.43,
     rotY: 0.04,
     roughness: 0.36,
@@ -382,14 +352,14 @@ export function buildVillageKhmerProps(
     capRadius: 0.015,
     labelFrac: 0.56,
     x: 24.16,
-    y: 3.4,
+    y: 3.405,
     z: -22.42,
     rotY: -0.12,
     bodyRoughness: 0.18,
   });
   propCount++;
 
-  // Upper kitchen wall shelf (y = 3.95, z = -22.42; clear of pots/jars at x = 22.4 & 23.5)
+  // Upper kitchen wall shelf (y = 3.955, z = -22.42; clear of pots/jars at x = 22.4 & 23.5)
   addBrandedBottleProp(ctx, {
     name: "vh_kit_milo_tin",
     brand: "milo_tin_label",
@@ -403,7 +373,7 @@ export function buildVillageKhmerProps(
     capMetallic: 0.45,
     labelFrac: 0.84,
     x: 22.06,
-    y: 3.95,
+    y: 3.955,
     z: -22.42,
     rotY: 0.1,
     bodyRoughness: 0.34,
@@ -418,7 +388,7 @@ export function buildVillageKhmerProps(
     height: 0.102,
     depth: 0.032,
     x: 22.84,
-    y: 3.95,
+    y: 3.955,
     z: -22.42,
     rotY: -0.08,
     roughness: 0.38,
@@ -433,7 +403,7 @@ export function buildVillageKhmerProps(
     height: 0.102,
     depth: 0.032,
     x: 23.08,
-    y: 3.95,
+    y: 3.955,
     z: -22.42,
     rotY: 0.1,
     roughness: 0.38,
@@ -458,25 +428,29 @@ export function buildVillageKhmerProps(
 
   // =========================================================================
   // C. MAIN HALL — CHINESE TEA TABLE & HALL WALL SHELF
-  //    Tea table: x = -4.92..-4.08, y = 3.003, z = -13.77..-12.93
-  //    Hall shelf: x = -2.84, y = 3.74 (clear of lime -13.41 & oil -14.01)
+  //    Tea table: x = -4.921..-4.079, y = 3.003, z = -13.768..-12.932
+  //    Red lacquer tea tray centered at (-4.50, -13.35), radius 0.254 m.
+  //    All 4 items placed cleanly in the 4 outer corners with >= 7 cm clearance
+  //    from the red tray rim, teapot, saucers, and table edges!
+  //    Hall shelf: x = -2.95..-2.75, y = 3.74, z = -14.407..-12.807
+  //    (clear of calendar -13.34..-13.04, lime -13.46..-13.35, satra -13.81..-13.50, oil -14.05..-13.96)
   // =========================================================================
   addBrandedBottleProp(ctx, {
     name: "vh_hall_jasmine_tea",
     brand: "jasmine_tea_tin",
     bodyHex: "#d69a24",
     capHex: "#b87a1c",
-    radius: 0.044,
-    bodyHeight: 0.128,
-    capHeight: 0.016,
-    capRadius: 0.045,
+    radius: 0.038,
+    bodyHeight: 0.118,
+    capHeight: 0.015,
+    capRadius: 0.039,
     bodyMetallic: 0.62,
     capMetallic: 0.72,
     labelFrac: 0.82,
-    x: -4.3,
+    x: -4.165,
     y: 3.003,
-    z: -13.18,
-    rotY: -0.4,
+    z: -13.025,
+    rotY: -0.45,
     bodyRoughness: 0.34,
   });
   propCount++;
@@ -487,17 +461,17 @@ export function buildVillageKhmerProps(
     lidBrand: "danisa_tin_lid",
     bodyHex: "#1c3670",
     capHex: "#203e80",
-    radius: 0.095,
-    bodyHeight: 0.056,
-    capHeight: 0.012,
-    capRadius: 0.097,
+    radius: 0.072,
+    bodyHeight: 0.046,
+    capHeight: 0.01,
+    capRadius: 0.074,
     bodyMetallic: 0.58,
     capMetallic: 0.65,
     labelFrac: 0.78,
-    x: -4.64,
+    x: -4.81,
     y: 3.003,
-    z: -13.48,
-    rotY: 0.3,
+    z: -13.66,
+    rotY: 0.35,
     bodyRoughness: 0.34,
   });
   propCount++;
@@ -506,13 +480,13 @@ export function buildVillageKhmerProps(
     name: "vh_hall_khong_guan",
     brand: "khong_guan_tin",
     bodyHex: "#a81d1a",
-    width: 0.155,
-    height: 0.165,
-    depth: 0.155,
-    x: -4.28,
+    width: 0.118,
+    height: 0.128,
+    depth: 0.118,
+    x: -4.185,
     y: 3.003,
-    z: -13.56,
-    rotY: -0.25,
+    z: -13.66,
+    rotY: 0.14,
     roughness: 0.38,
   });
   propCount++;
@@ -521,18 +495,18 @@ export function buildVillageKhmerProps(
     name: "vh_hall_rasmei_paper",
     brand: "rasmei_newspaper",
     edgeHex: "#d4c8ae",
-    width: 0.28,
-    thickness: 0.008,
-    depth: 0.2,
-    x: -4.64,
+    width: 0.2,
+    thickness: 0.007,
+    depth: 0.14,
+    x: -4.77,
     y: 3.003,
-    z: -13.14,
-    rotY: 0.22,
+    z: -13.06,
+    rotY: -Math.PI / 4,
     roughness: 0.88,
   });
   propCount++;
 
-  // Hall wall shelf (staying well away from interact_lime_pot -13.41 & interact_oil_hall -14.01)
+  // Hall wall shelf (clear of calendar, tax receipt, lime pot, satra manuscripts & oil bottle)
   addBrandedBottleProp(ctx, {
     name: "vh_hall_nescafe",
     brand: "nescafe_label",
@@ -547,7 +521,7 @@ export function buildVillageKhmerProps(
     labelFrac: 0.68,
     x: -2.84,
     y: 3.74,
-    z: -12.96,
+    z: -12.92,
     rotY: Math.PI / 2,
     bodyRoughness: 0.16,
   });
@@ -562,7 +536,7 @@ export function buildVillageKhmerProps(
     depth: 0.062,
     x: -2.84,
     y: 3.74,
-    z: -13.14,
+    z: -14.18,
     rotY: Math.PI / 2 - 0.12,
     roughness: 0.48,
   });
@@ -582,7 +556,7 @@ export function buildVillageKhmerProps(
     labelFrac: 0.72,
     x: -2.84,
     y: 3.74,
-    z: -13.72,
+    z: -13.89,
     rotY: Math.PI / 2,
     bodyRoughness: 0.22,
   });
@@ -601,7 +575,7 @@ export function buildVillageKhmerProps(
     labelFrac: 0.88,
     x: -2.84,
     y: 3.74,
-    z: -14.26,
+    z: -14.31,
     rotY: Math.PI / 2,
     bodyRoughness: 0.36,
   });
@@ -618,14 +592,16 @@ export function buildVillageKhmerProps(
     labelFrac: 0.88,
     x: -2.84,
     y: 3.74,
-    z: -14.31,
+    z: -14.355,
     rotY: Math.PI / 2 + 0.4,
     bodyRoughness: 0.36,
   });
   propCount++;
 
   // =========================================================================
-  // D. YAY MEY'S BEDROOM SHELF (x = 5.46..6.20, y = 4.09, z = -14.26..-14.04)
+  // D. YAY MEY'S BEDROOM SHELF (runs along Z: x = 5.72..5.94, y = 4.09, z = -14.525..-13.775)
+  //    Existing props: brass vase (-14.382..-14.268), prayer beads (-14.164..-14.086),
+  //    incense bowl (-14.040..-13.910).
   // =========================================================================
   addBrandedBottleProp(ctx, {
     name: "vh_ym_eagle_oil",
@@ -640,10 +616,10 @@ export function buildVillageKhmerProps(
     capRadius: 0.009,
     capMetallic: 0.7,
     labelFrac: 0.72,
-    x: 5.56,
+    x: 5.83,
     y: 4.09,
-    z: -14.14,
-    rotY: 0.1,
+    z: -14.465,
+    rotY: -Math.PI / 2 + 0.1,
     bodyRoughness: 0.16,
   });
   propCount++;
@@ -660,10 +636,10 @@ export function buildVillageKhmerProps(
     capHeight: 0.01,
     capRadius: 0.0075,
     labelFrac: 0.72,
-    x: 5.66,
+    x: 5.82,
     y: 4.09,
-    z: -14.13,
-    rotY: -0.15,
+    z: -14.415,
+    rotY: -Math.PI / 2 - 0.15,
     bodyRoughness: 0.18,
   });
   propCount++;
@@ -673,15 +649,15 @@ export function buildVillageKhmerProps(
     brand: "johnsons_powder",
     bodyHex: "#eceae4",
     capHex: "#e4e2dc",
-    radius: 0.028,
+    radius: 0.026,
     bodyHeight: 0.132,
     capHeight: 0.018,
-    capRadius: 0.025,
+    capRadius: 0.023,
     labelFrac: 0.74,
-    x: 5.8,
+    x: 5.83,
     y: 4.09,
-    z: -14.15,
-    rotY: 0.08,
+    z: -13.865,
+    rotY: -Math.PI / 2 + 0.08,
     bodyRoughness: 0.42,
   });
   propCount++;
@@ -692,17 +668,17 @@ export function buildVillageKhmerProps(
     lidBrand: "nivea_tin_lid",
     bodyHex: "#162d68",
     capHex: "#183374",
-    radius: 0.036,
+    radius: 0.034,
     bodyHeight: 0.015,
     capHeight: 0.008,
-    capRadius: 0.037,
+    capRadius: 0.035,
     bodyMetallic: 0.55,
     capMetallic: 0.62,
     labelFrac: 0.78,
-    x: 5.95,
+    x: 5.83,
     y: 4.09,
-    z: -14.14,
-    rotY: 0.2,
+    z: -14.215,
+    rotY: -Math.PI / 2 + 0.2,
     bodyRoughness: 0.34,
   });
   propCount++;
@@ -711,20 +687,21 @@ export function buildVillageKhmerProps(
     name: "vh_ym_mosquito_coil",
     brand: "mosquito_coil_box",
     bodyHex: "#1a5a2c",
-    width: 0.128,
-    height: 0.128,
-    depth: 0.034,
-    x: 6.1,
+    width: 0.115,
+    height: 0.115,
+    depth: 0.032,
+    x: 5.83,
     y: 4.09,
-    z: -14.15,
-    rotY: -0.18,
+    z: -13.802,
+    rotY: -0.06,
     roughness: 0.54,
   });
   propCount++;
 
   // =========================================================================
-  // E. VUTHY'S BEDROOM TABLE (x = -4.45..-3.35, y = 2.85, z = -21.8..-21.2)
-  //    Keeping Vuthy's ledger, letter, ink pot, and purse clear!
+  // E. VUTHY'S BEDROOM TABLE (x = -4.45..-3.35, y = 2.85, z = -21.80..-21.20)
+  //    Keeping oil lamp (-4.34..-4.16, -21.74..-21.56), books (-4.12..-3.40, -21.63..-21.47),
+  //    ledger, letter, ink pot, coins, and purse (-3.51..-3.39, -21.75..-21.65) clear!
   // =========================================================================
   addBrandedBottleProp(ctx, {
     name: "vh_vuthy_hero_ink",
@@ -738,9 +715,9 @@ export function buildVillageKhmerProps(
     capHeight: 0.014,
     capRadius: 0.015,
     labelFrac: 0.76,
-    x: -4.28,
+    x: -4.32,
     y: 2.85,
-    z: -21.66,
+    z: -21.46,
     rotY: 0.3,
     bodyRoughness: 0.16,
   });
@@ -753,9 +730,9 @@ export function buildVillageKhmerProps(
     width: 0.056,
     thickness: 0.022,
     depth: 0.088,
-    x: -4.34,
+    x: -4.24,
     y: 2.85,
-    z: -21.38,
+    z: -21.26,
     rotY: -0.35,
     roughness: 0.44,
   });
@@ -771,9 +748,9 @@ export function buildVillageKhmerProps(
     capHeight: 0.002,
     capRadius: 0.036,
     labelFrac: 0.78,
-    x: -4.32,
+    x: -4.33,
     y: 2.85,
-    z: -21.52,
+    z: -21.34,
     rotY: 0.8,
     bodyRoughness: 0.22,
   });
@@ -783,13 +760,13 @@ export function buildVillageKhmerProps(
     name: "vh_vuthy_koh_paper",
     brand: "koh_newspaper",
     edgeHex: "#cfc4ac",
-    width: 0.24,
+    width: 0.22,
     thickness: 0.007,
-    depth: 0.16,
-    x: -3.55,
+    depth: 0.12,
+    x: -3.82,
     y: 2.85,
-    z: -21.7,
-    rotY: -0.14,
+    z: -21.72,
+    rotY: -0.06,
     roughness: 0.88,
   });
   propCount++;
@@ -876,25 +853,27 @@ export function buildVillageKhmerProps(
   }
 
   // =========================================================================
-  // G. WASHING / STORE ROOM (wooden crates & table behind the altar)
-  //    wash_room_crate_1: x = -2.82..-2.00, y = 3.144, z = -21.87..-21.47
+  // G. WASHING / STORE ROOM (solid lidded wooden crate `wash_room_crate_1_lid` behind altar)
+  //    Lid bounds: x = -2.819..-1.997, y = 3.144, z = -21.904..-21.452
+  //    Beeswax candle bundle & lit saucer occupy x = -2.37..-2.10, z = -21.67..-21.54;
+  //    place oil can & bottles neatly on the open left half well inset from edges!
   // =========================================================================
   addBrandedBottleProp(ctx, {
     name: "vh_store_castrol_2t",
     brand: "castrol_2t_tin",
     bodyHex: "#1c4a28",
     capHex: "#c8241c",
-    radius: 0.052,
-    bodyHeight: 0.175,
+    radius: 0.05,
+    bodyHeight: 0.172,
     neckHeight: 0.012,
     neckRadius: 0.016,
     capHeight: 0.014,
     capRadius: 0.018,
     bodyMetallic: 0.6,
     labelFrac: 0.84,
-    x: -2.62,
+    x: -2.66,
     y: 3.144,
-    z: -21.66,
+    z: -21.67,
     rotY: 0.35,
     bodyRoughness: 0.38,
   });
@@ -913,9 +892,9 @@ export function buildVillageKhmerProps(
     capRadius: 0.014,
     capMetallic: 0.82,
     labelFrac: 0.52,
-    x: -2.18,
+    x: -2.49,
     y: 3.144,
-    z: -21.62,
+    z: -21.73,
     rotY: -0.25,
     bodyRoughness: 0.14,
   });
@@ -932,28 +911,29 @@ export function buildVillageKhmerProps(
     capRadius: 0.014,
     capMetallic: 0.82,
     labelFrac: 0.52,
-    x: -2.28,
+    x: -2.52,
     y: 3.144,
-    z: -21.72,
+    z: -21.6,
     rotY: 0.45,
     bodyRoughness: 0.14,
   });
   propCount++;
 
   // =========================================================================
-  // H. VILLAGE COURTYARD BRICK WELL (well_stool: x = -8.74..-8.36, y = 0.432, z = 33.72..33.98)
+  // H. VILLAGE COURTYARD BRICK WELL (widened 0.78m x 0.38m washing bench `well_stool`
+  //    centered at (-8.46, 0.432, 33.98), tangent to the brick well at yaw = -0.72 rad)
   // =========================================================================
   addBrandedBoxProp(ctx, {
     name: "vh_well_omo",
     brand: "omo_detergent",
     bodyHex: "#1c4894",
-    width: 0.15,
-    height: 0.19,
+    width: 0.145,
+    height: 0.185,
     depth: 0.068,
-    x: -8.62,
+    x: -8.308,
     y: 0.432,
-    z: 33.85,
-    rotY: 0.4,
+    z: 34.14,
+    rotY: -0.6,
     roughness: 0.56,
   });
   propCount++;
@@ -970,10 +950,10 @@ export function buildVillageKhmerProps(
     capHeight: 0.022,
     capRadius: 0.016,
     labelFrac: 0.68,
-    x: -8.46,
+    x: -8.51,
     y: 0.432,
-    z: 33.81,
-    rotY: -0.6,
+    z: 33.976,
+    rotY: -1.07,
     bodyRoughness: 0.28,
   });
   propCount++;
@@ -985,12 +965,212 @@ export function buildVillageKhmerProps(
     width: 0.056,
     height: 0.03,
     depth: 0.088,
-    x: -8.48,
+    x: -8.62,
     y: 0.432,
-    z: 33.92,
-    rotY: -0.25,
+    z: 33.813,
+    rotY: -0.47,
     sides: "top",
     roughness: 0.5,
+  });
+  propCount++;
+
+  // =========================================================================
+  // I. OUTDOOR BAMBOO BED (`yard_kre`) — Authentic Cambodian evening yard goods
+  //    Bamboo slat top y = 0.464 (x = 5.52..7.68, z = 0.255..1.745);
+  //    woven `kantel` mat top y = 0.470 (x = 6.09..7.47, z = 0.48..1.48).
+  //    (Glass Angkor Beer & Vital Water bottles are added in VillageRealisticUpgrades.)
+  // =========================================================================
+  addBrandedBoxProp(ctx, {
+    name: "vh_kre_yeos_tea",
+    brand: "yeos_chrysanthemum",
+    bodyHex: "#d8a822",
+    width: 0.058,
+    height: 0.106,
+    depth: 0.038,
+    x: 5.94,
+    y: 0.464,
+    z: 0.88,
+    rotY: 0.24,
+    roughness: 0.56,
+  });
+  propCount++;
+
+  addBrandedBottleProp(ctx, {
+    name: "vh_kre_danisa",
+    brand: "danisa_tin_lid",
+    lidBrand: "danisa_tin_lid",
+    bodyHex: "#153674",
+    capHex: "#1c438a",
+    radius: 0.088,
+    bodyHeight: 0.056,
+    capHeight: 0.012,
+    capRadius: 0.09,
+    capMetallic: 0.55,
+    labelFrac: 0.82,
+    x: 6.48,
+    y: 0.47,
+    z: 1.18,
+    rotY: -0.35,
+    bodyRoughness: 0.34,
+  });
+  propCount++;
+
+  addBrandedBoxProp(ctx, {
+    name: "vh_kre_khong_guan",
+    brand: "khong_guan_tin",
+    bodyHex: "#a81d1a",
+    width: 0.118,
+    height: 0.128,
+    depth: 0.118,
+    x: 6.82,
+    y: 0.47,
+    z: 1.24,
+    rotY: 0.18,
+    roughness: 0.38,
+  });
+  propCount++;
+
+  addBrandedBottleProp(ctx, {
+    name: "vh_kre_sunflower_tea",
+    brand: "jasmine_tea_tin",
+    lidBrand: "jasmine_tea_tin",
+    bodyHex: "#d49a1e",
+    capHex: "#c62820",
+    radius: 0.044,
+    bodyHeight: 0.128,
+    capHeight: 0.016,
+    capRadius: 0.045,
+    capMetallic: 0.45,
+    labelFrac: 0.85,
+    x: 7.14,
+    y: 0.47,
+    z: 1.14,
+    rotY: -0.5,
+    bodyRoughness: 0.36,
+  });
+  propCount++;
+
+  addBrandedBottleProp(ctx, {
+    name: "vh_kre_rooster_mug_a",
+    brand: "rooster_mug",
+    bodyHex: "#ece6d8",
+    capHex: "#d8d0be",
+    radius: 0.038,
+    bodyHeight: 0.088,
+    capHeight: 0.004,
+    capRadius: 0.036,
+    labelFrac: 0.84,
+    x: 7.04,
+    y: 0.47,
+    z: 0.96,
+    rotY: 0.35,
+    bodyRoughness: 0.24,
+  });
+  propCount++;
+
+  addBrandedBottleProp(ctx, {
+    name: "vh_kre_rooster_mug_b",
+    brand: "rooster_mug",
+    bodyHex: "#ece6d8",
+    capHex: "#d8d0be",
+    radius: 0.038,
+    bodyHeight: 0.088,
+    capHeight: 0.004,
+    capRadius: 0.036,
+    labelFrac: 0.84,
+    x: 7.22,
+    y: 0.47,
+    z: 0.92,
+    rotY: -0.82,
+    bodyRoughness: 0.24,
+  });
+  propCount++;
+
+  addFlatPrintedProp(ctx, {
+    name: "vh_kre_rasmei_paper",
+    brand: "rasmei_newspaper",
+    edgeHex: "#d4c8ae",
+    width: 0.22,
+    thickness: 0.008,
+    depth: 0.16,
+    x: 6.46,
+    y: 0.47,
+    z: 0.76,
+    rotY: 0.22,
+    roughness: 0.9,
+  });
+  propCount++;
+
+  addBrandedBoxProp(ctx, {
+    name: "vh_kre_555_cigs",
+    brand: "state_express_555",
+    bodyHex: "#1c3368",
+    width: 0.056,
+    height: 0.024,
+    depth: 0.086,
+    x: 6.74,
+    y: 0.47,
+    z: 0.72,
+    rotY: -0.32,
+    sides: "top",
+    roughness: 0.52,
+  });
+  propCount++;
+
+  addBrandedBoxProp(ctx, {
+    name: "vh_kre_matches",
+    brand: "matchbox_label",
+    bodyHex: "#a8241c",
+    width: 0.052,
+    height: 0.017,
+    depth: 0.036,
+    x: 6.86,
+    y: 0.47,
+    z: 0.68,
+    rotY: 0.42,
+    sides: "top",
+    roughness: 0.68,
+  });
+  propCount++;
+
+  addBrandedBottleProp(ctx, {
+    name: "vh_kre_eagle_oil",
+    brand: "eagle_oil_label",
+    bodyHex: "#1c5828",
+    capHex: "#c9a44c",
+    radius: 0.018,
+    bodyHeight: 0.068,
+    neckHeight: 0.02,
+    neckRadius: 0.008,
+    capHeight: 0.012,
+    capRadius: 0.009,
+    capMetallic: 0.7,
+    labelFrac: 0.72,
+    x: 7.14,
+    y: 0.47,
+    z: 0.68,
+    rotY: 0.15,
+    bodyRoughness: 0.16,
+  });
+  propCount++;
+
+  addBrandedBottleProp(ctx, {
+    name: "vh_kre_tiger_balm",
+    brand: "tiger_balm_label",
+    lidBrand: "tiger_balm_label",
+    bodyHex: "#d8cdb4",
+    capHex: "#b8281c",
+    radius: 0.02,
+    bodyHeight: 0.026,
+    capHeight: 0.01,
+    capRadius: 0.02,
+    capMetallic: 0.55,
+    labelFrac: 0.72,
+    x: 7.24,
+    y: 0.47,
+    z: 0.72,
+    rotY: -0.45,
+    bodyRoughness: 0.24,
   });
   propCount++;
 

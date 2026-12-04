@@ -102,6 +102,7 @@ export class PlayerController {
 
   // Scratch objects: no allocation per frame (TDD section 14).
   private readonly wish: Vec2 = { x: 0, z: 0 };
+  private readonly smoothWish: Vec2 = { x: 0, z: 0 };
   private readonly next: Vec2 = { x: 0, z: 0 };
   private readonly forward = new Vector3();
   private readonly desired = new Vector3();
@@ -233,6 +234,8 @@ export class PlayerController {
     this.controller.setVelocity(Vector3.Zero());
     this.lastPosition.copyFrom(this.controller.getPosition());
     this.horizontal = { x: 0, z: 0 };
+    this.smoothWish.x = 0;
+    this.smoothWish.z = 0;
     this.yaw = yaw;
     this.eyeY = feet.y + this.eyeHeight;
     this._climbing = null;
@@ -275,6 +278,17 @@ export class PlayerController {
 
     const speed = targetSpeed(this._stance, this.effectiveHurry, c);
     wishVelocity(this.intent, this.yaw, speed, this.wish);
+    const wishBlend = smoothingFactor(dt, 0.055);
+    this.smoothWish.x += (this.wish.x - this.smoothWish.x) * wishBlend;
+    this.smoothWish.z += (this.wish.z - this.smoothWish.z) * wishBlend;
+    if (
+      this.wish.x === 0 &&
+      this.wish.z === 0 &&
+      Math.hypot(this.smoothWish.x, this.smoothWish.z) < 0.02
+    ) {
+      this.smoothWish.x = 0;
+      this.smoothWish.z = 0;
+    }
 
     if (this._climbing) this.climb(dt, support, this._climbing);
     else if (support.supportedState === CharacterSupportedState.SUPPORTED) this.walk(dt, support);
@@ -285,7 +299,7 @@ export class PlayerController {
     const moved = this._climbing
       ? Math.abs(p.y - this.lastPosition.y)
       : Math.hypot(p.x - this.lastPosition.x, p.z - this.lastPosition.z);
-    this._speed += (moved / dt - this._speed) * smoothingFactor(dt, 0.05);
+    this._speed += (moved / dt - this._speed) * smoothingFactor(dt, 0.075);
     this.lastPosition.copyFrom(p);
     this.updateCamera(dt);
   }
@@ -345,7 +359,7 @@ export class PlayerController {
 
   private walk(dt: number, support: CharacterSurfaceInfo): void {
     this.forward.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
-    this.desired.set(this.wish.x, 0, this.wish.z);
+    this.desired.set(this.smoothWish.x, 0, this.smoothWish.z);
     const current = this.controller.getVelocity();
     const out = this.controller.calculateMovement(
       dt,
