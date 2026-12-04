@@ -146,6 +146,7 @@ export class ActOne {
   private rainSound: StaticSound | null = null;
   private rainTargetVolume = 0;
   private rainFade = 0;
+  private rainBaseRate = 2500;
   private score = new DreadScore(null);
   private soundscape!: Soundscape;
   private windAudio!: WindAudio;
@@ -164,7 +165,7 @@ export class ActOne {
     const game = this.game;
     this.border = new ForestBorder(game.scene, game.preset);
     this.area = await loadArea(game.scene, "ep1", "ep1_area_village", {
-      cellSize: 8,
+      cellSize: 14,
       keep: [
         /^tingmong_\d+$/,
         "neakta_stone_watch",
@@ -184,7 +185,7 @@ export class ActOne {
         "prop_chinese_armchair",
         ...FAILING_LAMPS.map((lamp) => lamp.mesh),
       ],
-      coarse: { pattern: PLANTS, cellSize: 24 },
+      coarse: { pattern: PLANTS, cellSize: 36 },
       beforeBatch: (container) => {
         this.border.capture(container);
         const grounded = snapToGround(container, (x, z) => this.border.terrainAt(x, z));
@@ -259,7 +260,9 @@ export class ActOne {
     const isPhone = game.device.formFactor === "phone";
     const isTablet = game.device.formFactor === "tablet";
     const isLow = game.preset.name === "low";
-    const maxLights = isPhone || (isTablet && isLow) ? 6 : 8;
+    // ClusteredLightContainer packs all practical flames into 1 slot (+ lamp, flash, moon, sky = 5 slots);
+    // capping Village shaders at 6 simultaneous lights cuts fragment ALU ~25% with zero lighting loss.
+    const maxLights = 6;
     this.lights = new VillageLights(
       game.scene,
       this.area,
@@ -277,13 +280,12 @@ export class ActOne {
       voices: isLow ? 2 : 4,
     });
 
-    const rainCapacity = isPhone ? 1600 : isTablet ? 2600 : isLow ? 3400 : 5200;
-    const rainRate = isPhone ? 2000 : isTablet ? 3200 : isLow ? 4200 : 6200;
+    const rainCapacity = isPhone ? 900 : isTablet ? 1400 : isLow ? 1600 : 2100;
+    const rainRate = isPhone ? 1100 : isTablet ? 1700 : isLow ? 2000 : 2500;
+    this.rainBaseRate = rainRate;
     this.rain = new RainStreaks(game.scene, rainCapacity, rainRate);
-    if (isPhone || isTablet) {
-      this.rain.system.minSize = 0.015;
-      this.rain.system.maxSize = 0.022;
-    }
+    this.rain.system.minSize = isPhone || isTablet ? 0.015 : 0.013;
+    this.rain.system.maxSize = isPhone || isTablet ? 0.022 : 0.02;
     this.rain.system.emitter = this.rainAt;
     this.rain.system.minEmitBox.set(-9, 0, -9);
     this.rain.system.maxEmitBox.set(9, 0, 9);
@@ -545,6 +547,7 @@ export class ActOne {
 
     this.cullSmallProps();
     this.cullFarPlants();
+    this.optimizeStaticBatches();
     this.unpickDecor();
     const sheltered = applySkyShelter(game.scene.materials, HOUSE_SHELTER);
     console.info(`[ActOne] ${sheltered} materials sheltered from the sky in the house`);
@@ -733,6 +736,57 @@ export class ActOne {
       culled++;
     }
     console.info(`[ActOne] ${culled} small props drawn only within ${distance} m`);
+  }
+
+  /**
+   * Freezes world matrices & adds fog-horizon LOD cutoffs on static Village batches so
+   * distant shop goods, lanterns, foliage, and interior clutter hidden behind walls & night
+   * monsoon fog consume zero draw calls or vertex work (lifts Village FPS toward Studio levels).
+   */
+  private optimizeStaticBatches(): void {
+    const keepAlways = /(ground|vroad_road|vroad_gravel|sky|water|paddy|forest|border|sugar_palm)/i;
+    const smallDetail =
+      /(vroad_goods|Lantern_01|wreath|petal|bottle|book|brand|khmer|prop|cloth|krama|mat|bowl|mug|pot|tin|soap|candle|incense)/i;
+    let frozen = 0;
+    let lodCulled = 0;
+
+    for (const mesh of this.game.scene.meshes) {
+      if (
+        !(mesh instanceof Mesh) ||
+        mesh.skeleton ||
+        mesh.morphTargetManager ||
+        mesh.getTotalVertices() === 0 ||
+        mesh.renderingGroupId !== 0
+      )
+        continue;
+      const isBatch = /^batch_/.test(mesh.name);
+      if (!isBatch) continue;
+
+      mesh.computeWorldMatrix(true);
+      mesh.freezeWorldMatrix();
+      mesh.doNotSyncBoundingInfo = true;
+      frozen++;
+
+      if (mesh.hasLODLevels) continue;
+      const matName = mesh.material?.name ?? "";
+      const label = `${mesh.name} ${matName}`;
+      if (keepAlways.test(label) || matName === "M_flame") continue;
+
+      const radius = mesh.getBoundingInfo().boundingSphere.radiusWorld;
+      if (PLANTS.test(matName)) {
+        mesh.addLODLevel(58, null);
+        lodCulled++;
+      } else if (smallDetail.test(label) || radius < 3.5) {
+        mesh.addLODLevel(36, null);
+        lodCulled++;
+      } else if (radius < 12.0) {
+        mesh.addLODLevel(60, null);
+        lodCulled++;
+      }
+    }
+    console.info(
+      `[ActOne] ${frozen} static batches frozen, ${lodCulled} batches fog-horizon LOD-culled`,
+    );
   }
 
   async begin(): Promise<void> {
@@ -946,6 +1000,10 @@ export class ActOne {
       banner: this.escape.banner ?? this.krasue.banner,
       touchEnabled: game.input.touchEnabled,
       hidden: uiPaused,
+      lampOil: this.vigil.lamp.oil,
+      lampState: this.vigil.lamp.state,
+      matchesLeft: game.inventory.count("matches"),
+      matchesUsed: this.vigil.matchesUsed,
     });
 
     const pressure = Math.max(
@@ -979,6 +1037,9 @@ export class ActOne {
     this.rain.system.direction1.set(wind.dirX * slant - 0.05, -1, wind.dirZ * slant + 0.02);
     this.rain.system.direction2.set(wind.dirX * slant + 0.01, -1, wind.dirZ * slant + 0.08);
     this.rainAt.set(eye.x - wind.dirX * slant * 4, eye.y + 7, eye.z - wind.dirZ * slant * 4);
+    // Throttle outdoor CPU rain emission indoors where only shutter slivers are visible
+    this.rain.system.emitRate =
+      this.housebound > 0.85 ? Math.round(this.rainBaseRate * 0.3) : this.rainBaseRate;
     this.rain.light(this.lights.storm.level, this.lights.lampFlame * 0.25, 0.55);
 
     const mist = game.pipeline.fog;

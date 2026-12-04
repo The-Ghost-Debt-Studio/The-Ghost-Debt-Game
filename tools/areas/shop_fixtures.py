@@ -245,35 +245,59 @@ def salon_chair(K, M):
 
 
 def dental_chair(K, M):
-    """An old dentist's chair facing local +x, raked back: cast-iron foot, cream upholstery,
-    a headrest, a spittoon bowl on its arm, the lamp on its jointed arm."""
-    lathe(K["cast_iron"], [(0.0, 0.0), (0.32, 0.0), (0.33, 0.02), (0.18, 0.06), (0.09, 0.1), (0.08, 0.38), (0.0, 0.38)], M,
-          segs=28)
-    boxm(K["porcelain"], M, (0, 0, 0.42), (0.5, 0.48, 0.08), bevel=0.02)
-    boxm(K["vinyl_cream"], M, (0.03, 0, 0.5), (0.52, 0.46, 0.09), bevel=0.04, segs=4)
-    B = M @ T(-0.24, 0, 0.5, tilt=(0, -0.5))
+    """An old dentist's chair facing local +x, raked back: cast-iron hydraulic foot & pedal,
+    cream upholstery, articulated headrest, supported armrests & footrest, spittoon bowl on its
+    plumbed swing arm, and overhead articulated examination lamp."""
+    # Heavy cast-iron pedestal base + hydraulic pump foot pedal lever
+    lathe(K["cast_iron"], [(0.0, 0.0), (0.32, 0.0), (0.33, 0.022), (0.20, 0.065), (0.105, 0.11),
+                           (0.088, 0.36), (0.098, 0.39), (0.0, 0.39)], M, segs=28)
+    cylm(K["chrome"], M, (-0.08, 0.0, 0.14), (-0.28, -0.06, 0.10), 0.011, segs=8)
+    boxm(K["chrome"], M, (-0.30, -0.065, 0.095), (0.08, 0.045, 0.012), bevel=0.003)
+    # Enamel seat pan + tufted cream vinyl seat cushion
+    boxm(K["porcelain"], M, (0, 0, 0.42), (0.50, 0.48, 0.08), bevel=0.02)
+    boxm(K["vinyl_cream"], M, (0.03, 0, 0.50), (0.52, 0.46, 0.09), bevel=0.04, segs=4)
+    # Raked backrest with solid cast-iron hinge bracket joining seat pan to backrest shell
+    B = M @ T(-0.24, 0, 0.50, tilt=(0, -0.5))
+    cylm(K["cast_iron"], M, (-0.22, 0.0, 0.43), (-0.31, 0.0, 0.62), 0.022, segs=10)
     boxm(K["vinyl_cream"], B, (0.04, 0, 0.34), (0.09, 0.44, 0.66), bevel=0.04, segs=4)
     boxm(K["porcelain"], B, (-0.015, 0, 0.32), (0.035, 0.46, 0.64), bevel=0.012)
+    # Articulated twin-pad headrest on chrome twin-rod column
     cylm(K["chrome"], B, (0.0, 0, 0.62), (0.03, 0, 0.82), 0.012, segs=8)
-    boxm(K["vinyl_cream"], B, (0.06, 0, 0.84), (0.08, 0.24, 0.12), bevel=0.03)
-    boxm(K["vinyl_cream"], M, (0.42, 0, 0.36), (0.36, 0.4, 0.07), bevel=0.025)
+    cylm(K["chrome"], B, (0.03, -0.06, 0.82), (0.03, 0.06, 0.82), 0.009, segs=8)
+    for hy in (-0.065, 0.065):
+        boxm(K["vinyl_cream"], B, (0.06, hy, 0.84), (0.075, 0.11, 0.115), bevel=0.028, segs=3)
+    # Calf-rest & footrest firmly connected to the seat pan via twin chrome support arms
+    for fy in (-0.17, 0.17):
+        cylm(K["chrome"], M, (0.22, fy, 0.42), (0.42, fy, 0.34), 0.014, segs=8)
+        cylm(K["chrome"], M, (0.42, fy, 0.34), (0.54, fy, 0.19), 0.013, segs=8)
+    boxm(K["vinyl_cream"], M, (0.42, 0, 0.36), (0.34, 0.40, 0.065), bevel=0.025, segs=3)
+    boxm(K["chrome"], M, (0.56, 0, 0.18), (0.14, 0.38, 0.016), bevel=0.004)
+    for k in range(5):
+        boxm(K["rubber"], M, (0.52 + k * 0.018, 0, 0.191), (0.008, 0.34, 0.005))
+    # Armrests supported at BOTH front and rear ends (zero floating rear ends)
     for y in (-0.26, 0.26):
-        boxm(K["vinyl_cream"], M, (0.02, y * 0.96, 0.66), (0.44, 0.06, 0.04), bevel=0.015)
-        cylm(K["chrome"], M, (0.2, y * 0.9, 0.45), (0.2, y * 0.9, 0.65), 0.014, segs=8)
-    # The spittoon on its swing arm, with a chrome side-tray supporting the rinsing glass beside it.
-    cylm(K["chrome"], M, (0.0, -0.22, 0.42), (0.1, -0.46, 0.8), 0.014, segs=8)
-    cylm(K["chrome"], M, (0.1, -0.46, 0.8), (0.22, -0.42, 0.8), 0.008, segs=6)
-    lathe(K["chrome"], [(0.0, -0.008), (0.042, -0.008), (0.044, 0.0), (0.0, 0.0)], M @ T(0.22, -0.42, 0.8), segs=16)
+        boxm(K["porcelain"], M, (0.02, y * 0.96, 0.635), (0.45, 0.052, 0.028), bevel=0.01)
+        boxm(K["vinyl_cream"], M, (0.02, y * 0.96, 0.665), (0.44, 0.062, 0.038), bevel=0.015, segs=3)
+        cylm(K["chrome"], M, (0.20, y * 0.92, 0.43), (0.20, y * 0.96, 0.64), 0.014, segs=8)
+        cylm(K["chrome"], M, (-0.17, y * 0.92, 0.44), (-0.17, y * 0.96, 0.64), 0.014, segs=8)
+    # Spittoon on plumbed swing arm, bowl drain neck, chrome rinsing tap & cup-holder tray
+    cylm(K["chrome"], M, (0.0, -0.22, 0.42), (0.10, -0.48, 0.78), 0.015, segs=8)
+    cylm(K["chrome"], M, (0.10, -0.48, 0.78), (0.12, -0.50, 0.80), 0.018, segs=8)
+    cylm(K["chrome"], M, (0.10, -0.48, 0.78), (0.22, -0.42, 0.80), 0.009, segs=6)
+    # Curved chrome water-rinse spout over the spittoon rim
+    tube(K["chrome"], M, [(0.05, -0.54, 0.82), (0.05, -0.54, 0.91), (0.08, -0.52, 0.93), (0.10, -0.50, 0.90)], 0.0055, segs=6)
+    lathe(K["chrome"], [(0.0, -0.008), (0.042, -0.008), (0.044, 0.0), (0.0, 0.0)], M @ T(0.22, -0.42, 0.80), segs=16)
     from shop_goods import bowl, tumbler
-    bowl(K, M @ T(0.12, -0.5, 0.8), 0.11, 0.07, key="porcelain")
-    tumbler(K, M @ T(0.22, -0.42, 0.8), r=0.028, h=0.09, liquid="water")
-    # The lamp: a jointed arm from a pole behind the chair, the reflector over the mouth.
-    cylm(K["cast_iron"], M, (-0.45, 0.32, 0.0), (-0.45, 0.32, 1.55), 0.02, segs=10)
-    cylm(K["chrome"], M, (-0.45, 0.32, 1.5), (-0.05, 0.18, 1.6), 0.012, segs=8)
-    cylm(K["chrome"], M, (-0.05, 0.18, 1.6), (0.18, 0.05, 1.42), 0.011, segs=8)
-    lathe(K["porcelain"], [(0.0, 0.0), (0.05, 0.005), (0.09, 0.04), (0.095, 0.05)], M @ T(0.2, 0.04, 1.42, tilt=(0, 2.4)),
+    bowl(K, M @ T(0.12, -0.50, 0.80), 0.11, 0.07, key="porcelain")
+    tumbler(K, M @ T(0.22, -0.42, 0.80), r=0.028, h=0.09, liquid="water")
+    # Overhead lamp on weighted cast-iron floor pole & articulated chrome scissor arm
+    lathe(K["cast_iron"], [(0.0, 0.0), (0.13, 0.0), (0.12, 0.028), (0.035, 0.05), (0.022, 0.07)], M @ T(-0.45, 0.32, 0.0), segs=18)
+    cylm(K["cast_iron"], M, (-0.45, 0.32, 0.05), (-0.45, 0.32, 1.55), 0.02, segs=10)
+    cylm(K["chrome"], M, (-0.45, 0.32, 1.50), (-0.05, 0.18, 1.60), 0.012, segs=8)
+    cylm(K["chrome"], M, (-0.05, 0.18, 1.60), (0.18, 0.05, 1.42), 0.011, segs=8)
+    lathe(K["porcelain"], [(0.0, 0.0), (0.05, 0.005), (0.09, 0.04), (0.095, 0.05)], M @ T(0.20, 0.04, 1.42, tilt=(0, 2.4)),
           segs=18, cap_bottom=False)
-    sphere(K["shop_bulb"], M @ T(0.2, 0.04, 1.42, tilt=(0, 2.4)), (0, 0, 0.03), 0.02, 10, 6)
+    sphere(K["shop_bulb"], M @ T(0.20, 0.04, 1.42, tilt=(0, 2.4)), (0, 0, 0.03), 0.02, 10, 6)
 
 
 # ------------------------------------------------------------------ the motorbike

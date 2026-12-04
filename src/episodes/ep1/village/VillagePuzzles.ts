@@ -208,12 +208,13 @@ export class VillagePuzzles {
                 ? 0.34
                 : 0;
       this.wellSweepAngle += (targetProgress - this.wellSweepAngle) * Math.min(1, dt * 4.5);
-      this.wellRig.sweepNode.rotation.x = -0.25 + this.wellSweepAngle * 0.55;
-      const bucketY = 0.28 + this.wellSweepAngle * 0.72;
+      this.wellRig.sweepNode.position.y = 1.18 - this.wellPos.y - this.wellSweepAngle * 0.14;
+      const bucketY = 0.34 + this.wellSweepAngle * 0.78;
       this.wellRig.bucketNode.position.y = bucketY;
 
-      const ropeTop = 1.65;
-      const ropeBot = bucketY + 0.3;
+      // Connect taut haul rope cleanly all the way up to the real GLB bamboo sweep tip (world Y = 3.235)
+      const ropeTop = 3.235 - this.wellPos.y;
+      const ropeBot = bucketY + 0.32;
       const ropeLen = Math.max(0.18, ropeTop - ropeBot);
       this.wellRig.ropeMesh.scaling.y = ropeLen / 1.4;
       this.wellRig.ropeMesh.position.y = ropeBot + ropeLen * 0.5;
@@ -429,10 +430,26 @@ export class VillagePuzzles {
     );
 
     // -------------------------------------------------------- 2. Brick Village Well Mechanism
-    const [wx, wz] = PUZZLE_SPOTS.well;
+    // Anchor directly beneath the real GLB bamboo sweep pole tip (-9.60, 3.235, 32.92)
+    // and hide duplicate static GLB bucket/iron meshes so only the animated rig is visible.
+    for (const staticWellMesh of ["well_bucket", "well_iron"]) {
+      const m = g.scene.getMeshByName(staticWellMesh);
+      if (m) {
+        m.isVisible = false;
+        m.isPickable = false;
+      }
+    }
+    const wx = -9.6;
+    const wz = 32.92;
     this.wellPos = new Vector3(wx, this.groundAt(wx, wz), wz);
+    const wellRopeTopLocal = 3.235 - this.wellPos.y;
+    const wellBasketLocal: [number, number, number] = [
+      -12.27 - wx,
+      1.18 - this.wellPos.y,
+      33.88 - wz,
+    ];
     addPropAt("interact_village_well", wx, this.wellPos.y, wz, 0, (root) => {
-      this.wellRig = this.models.buildWellRig(root);
+      this.wellRig = this.models.buildWellRig(root, wellRopeTopLocal, wellBasketLocal);
     });
 
     const [wwx, wwz] = PUZZLE_SPOTS.wellWeight;
