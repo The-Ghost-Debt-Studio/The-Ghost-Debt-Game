@@ -374,7 +374,7 @@ export const SHADOW = { comeIn: 1.6, lean: 3.4, stay: 9, goOut: 1.8, withdraw: 1
 
 /**
  * The loudspeakers lose their power with the bulbs under the house (an old line from the
- * road, a generator worn out by three nights): the chant stops mid-phrase, the horns hiss
+ * road, a generator worn out by three nights): the horns hiss
  * and go quiet, and the bulb stays weak for the rest of the night. Due once the vigil has
  * gone on `after` s.
  */

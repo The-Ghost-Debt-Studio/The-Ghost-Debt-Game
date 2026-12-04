@@ -104,4 +104,48 @@ describe.skipIf(isLfsPointer(PATH))("farmsteadAsset (needs the real Git LFS asse
       expect(name).not.toMatch(/^(paddy_water|pond|puddle|flood|tent_|fu_smoke)/);
     }
   });
+
+  it("keeps Round-4 realism & bugfix invariants (no well red cloth, no floating rope mats, walkable attic, clear loom/bedroom/store)", () => {
+    // Image 9 & Image 1: red string removed from well; floating-rope straw mats & cartoon cotton slabs removed
+    for (const removed of [
+      "well_cloth",
+      "straw_mat.002",
+      "straw_mat.003",
+      "attic_form_nr_linen",
+      "dress_yaymey_hp_cotton",
+      "dress_bedroom_hp_cotton",
+      "dress_vuthy_hp_cotton",
+    ]) {
+      expect(nodes.has(removed), removed).toBe(false);
+    }
+
+    // Image 2: full walkable attic floor colliders & boundary colliders around the hatch cutout
+    for (const col of [
+      "col_attic_floor_0",
+      "col_attic_floor_1",
+      "col_attic_floor_2",
+      "col_attic_floor_3",
+      "col_attic_bound_w",
+      "col_attic_bound_e",
+      "col_attic_bound_s",
+      "col_attic_bound_n",
+      "col_khmer_loom",
+      "col_yaymey_bedside_table",
+      "col_fs_servants_bed",
+    ]) {
+      expect(nodes.has(col), col).toBe(true);
+    }
+
+    // Image 8: Kanha's rocking chair is cleanly clear of wardrobe H2 (glTF x=7.12..8.02)
+    const chair = getBounds(nodes.get("Rockingchair_01")!);
+    expect(chair.max[0]).toBeLessThan(6.2);
+
+    // Image 7: Store room rice sacks are grounded on y=2.50 and clear of the rice bin (z=-30.52..-29.46)
+    const bin = getBounds(nodes.get("store_rice_bin_hr_dark_teak")!);
+    for (const sackName of ["rice_sack.001", "rice_sack.002", "rice_sack.003"]) {
+      const sack = getBounds(nodes.get(sackName)!);
+      expect(sack.min[1], `${sackName} grounded`).toBeCloseTo(2.5, 1);
+      expect(sack.min[2], `${sackName} clear of rice bin`).toBeGreaterThan(bin.max[2] + 0.1);
+    }
+  });
 });

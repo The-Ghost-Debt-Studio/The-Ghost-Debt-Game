@@ -397,6 +397,163 @@ export function applyVillageRealisticUpgrades(
     jarGlazeMat.clearCoat.roughness = 0.48;
   }
 
+  // =========================================================================
+  // 2c. PHOTOREALISTIC FABRIC, SILK, CLAY, BRASS & LACQUER MATERIAL UPGRADES
+  //     Eliminates flat cartoon/blue-grey materials across the entire Village
+  //     (`M_nr_linen`, `M_hp_cotton`, `M_nr_silk`, `M_clay`, `M_brass`,
+  //     `M_red_lacquer`, `M_coconut`, `M_nr_warp`) with tiled WebP PBR maps!
+  // =========================================================================
+  const loadTiledTex = (
+    brand: Parameters<typeof villageBrandTextureUrl>[0],
+    uScale: number,
+    vScale: number,
+    isNormal = false,
+  ): Texture => {
+    const t = new Texture(
+      villageBrandTextureUrl(brand),
+      scene,
+      false,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    t.wrapU = Texture.WRAP_ADDRESSMODE;
+    t.wrapV = Texture.WRAP_ADDRESSMODE;
+    t.uScale = uScale;
+    t.vScale = vScale;
+    t.anisotropicFilteringLevel = 4;
+    if (isNormal) t.level = 1.05;
+    swappedTextures.push(t);
+    return t;
+  };
+
+  const upgradeMat = (
+    name: string,
+    opts: {
+      bc?: Parameters<typeof villageBrandTextureUrl>[0];
+      n?: Parameters<typeof villageBrandTextureUrl>[0];
+      uScale?: number;
+      vScale?: number;
+      albedoHex?: string;
+      roughness: number;
+      metallic: number;
+      clearCoat?: number;
+      clearCoatRough?: number;
+      bumpLevel?: number;
+    },
+  ) => {
+    const mat = container.materials.find(
+      (m): m is PBRMaterial => m instanceof PBRMaterial && m.name === name,
+    );
+    if (!mat) return;
+    const us = opts.uScale ?? 1;
+    const vs = opts.vScale ?? 1;
+    if (opts.bc) {
+      mat.albedoTexture = loadTiledTex(opts.bc, us, vs, false);
+    }
+    if (opts.n) {
+      const nt = loadTiledTex(opts.n, us, vs, true);
+      if (opts.bumpLevel !== undefined) nt.level = opts.bumpLevel;
+      mat.bumpTexture = nt;
+    }
+    // Clear any leftover ORM metallicTexture that forced metallic=1 blue-grey highlights
+    mat.metallicTexture = null;
+    mat.albedoColor = opts.albedoHex
+      ? Color3.FromHexString(opts.albedoHex).toLinearSpace()
+      : new Color3(0.94, 0.92, 0.88);
+    mat.roughness = opts.roughness;
+    mat.metallic = opts.metallic;
+    if (opts.clearCoat && opts.clearCoat > 0) {
+      mat.clearCoat.isEnabled = true;
+      mat.clearCoat.intensity = opts.clearCoat;
+      mat.clearCoat.roughness = opts.clearCoatRough ?? 0.35;
+    } else {
+      mat.clearCoat.isEnabled = false;
+    }
+  };
+
+  // Warm dusty unbleached handwoven Khmer cotton/linen (eliminates bright blue-grey cartoon sheen!)
+  upgradeMat("M_nr_linen", {
+    bc: "aged_cotton_linen_bc",
+    n: "aged_cotton_linen_n",
+    uScale: 2.5,
+    vScale: 2.5,
+    albedoHex: "#cfc4ae",
+    roughness: 0.94,
+    metallic: 0.0,
+    bumpLevel: 0.9,
+  });
+  upgradeMat("M_hp_cotton", {
+    bc: "aged_cotton_linen_bc",
+    n: "aged_cotton_linen_n",
+    uScale: 2.0,
+    vScale: 2.0,
+    albedoHex: "#c8bca6",
+    roughness: 0.95,
+    metallic: 0.0,
+    bumpLevel: 0.85,
+  });
+  // Authentic Khmer Hol ikat silk weave for the rebuilt weaving loom (`ម៉ាស៊ីនត្បាញ`)
+  upgradeMat("M_nr_silk", {
+    bc: "khmer_hol_silk_bc",
+    n: "khmer_hol_silk_n",
+    uScale: 1.0,
+    vScale: 1.0,
+    albedoHex: "#ece4da",
+    roughness: 0.58,
+    metallic: 0.02,
+    clearCoat: 0.12,
+    clearCoatRough: 0.42,
+    bumpLevel: 0.85,
+  });
+  // Hand-thrown Cambodian unglazed terracotta clay (`ក្អមទឹក`)
+  upgradeMat("M_clay", {
+    bc: "khmer_terracotta_bc",
+    n: "khmer_terracotta_n",
+    uScale: 1.0,
+    vScale: 1.0,
+    albedoHex: "#e6dcd2",
+    roughness: 0.88,
+    metallic: 0.0,
+    bumpLevel: 1.15,
+  });
+  // Hammered tarnished antique Khmer brass (never black mirror-chrome balls!)
+  upgradeMat("M_brass", {
+    bc: "aged_brass_patina_bc",
+    n: "aged_brass_patina_n",
+    uScale: 1.5,
+    vScale: 1.5,
+    albedoHex: "#e8d6b0",
+    roughness: 0.48,
+    metallic: 0.68,
+    bumpLevel: 0.85,
+  });
+  // Aged Cambodian vermilion-and-black tree-sap lacquer (`ម្រ័ក្សណ៍`)
+  upgradeMat("M_red_lacquer", {
+    bc: "khmer_lacquer_bc",
+    n: "khmer_lacquer_n",
+    uScale: 1.4,
+    vScale: 1.4,
+    albedoHex: "#e6d8d2",
+    roughness: 0.42,
+    metallic: 0.0,
+    clearCoat: 0.28,
+    clearCoatRough: 0.32,
+    bumpLevel: 0.75,
+  });
+  // Fibrous dark-brown aged coconut shell dipper (`ត្រឡោកដូង`) — fixes cartoon olive-green M_coconut
+  upgradeMat("M_coconut", {
+    bc: "khmer_terracotta_bc",
+    n: "khmer_terracotta_n",
+    uScale: 2.0,
+    vScale: 2.0,
+    albedoHex: "#5c3b22",
+    roughness: 0.72,
+    metallic: 0.0,
+    clearCoat: 0.14,
+    clearCoatRough: 0.45,
+    bumpLevel: 0.9,
+  });
+
   // Image 8 (round 3): Photorealistic weathered Cambodian stoneware/cement texture + normal map
   // on the 3 giant outdoor shower jars (`back_shower_jars_body`) at the back of the house!
   const backShowerJars = findMesh("back_shower_jars_body");

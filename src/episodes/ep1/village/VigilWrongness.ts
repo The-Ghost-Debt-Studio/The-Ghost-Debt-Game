@@ -8,6 +8,7 @@ import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTextur
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
@@ -52,12 +53,11 @@ const SHADOW_SIZE = { width: 1.1, height: 2.2 } as const;
  *   huge and faint as she comes, sharper as she nears it; she stands there, then leans in,
  *   and the cloth bellies out towards Sora where her face is, breathing. Go near and the
  *   shadow draws back off it. Go round: nobody, the lamp, the grass.
- * - The loudspeakers lose their power with the bulb (POWER): the chant stops mid-phrase,
- *   the horns hum and fall quiet, and the bulb stays weak for the rest of the night.
+ * - The loudspeakers lose their power with the bulb (POWER): the horns hum and fall
+ *   quiet, and the bulb stays weak for the rest of the night. (No chant plays in Episode 1.)
  */
 export class VigilWrongness {
   private time = 0;
-  private chant: StaticSound | null = null;
   private hum: StaticSound | null = null;
   private powerAt = -1;
   private threadMesh: Mesh | null = null;
@@ -77,7 +77,6 @@ export class VigilWrongness {
   private shadowRetreat = -1;
   private outsideLamp: PointLight | null = null;
   private bulbMeshes: { mesh: AbstractMesh; base: Color3; intensity: number }[] = [];
-  private chantStopped = false;
 
   constructor(
     private readonly game: Game,
@@ -132,20 +131,7 @@ export class VigilWrongness {
     if (dead) this.setBulb(POWER.level);
     const audio = this.game.audio;
     if (!audio) return;
-    const [chant, hum] = await Promise.all([
-      audio.load(ep1AudioUrls("amb_ep1_village_chant_horns")),
-      audio.load(ep1AudioUrls("amb_ep1_village_shop_buzz")),
-    ]);
-    if (chant) {
-      this.chant = await audio.spatialSound("funeral_speakers_chant", chant, "ambience", SPEAKERS, {
-        loop: true,
-        minDistance: 6,
-        maxDistance: 85,
-        rolloffFactor: 1.0,
-        volume: 0.24,
-      });
-      if (!dead) this.chant.play();
-    }
+    const hum = await audio.load(ep1AudioUrls("amb_ep1_village_shop_buzz"));
     if (hum)
       this.hum = await audio.spatialSound("funeral_speakers_hum", hum, "sfx", SPEAKERS, {
         loop: true,
@@ -155,7 +141,7 @@ export class VigilWrongness {
       });
   }
 
-  /** The chant stops for the night with the power. */
+  /** The loudspeakers are dead for the night with the power. */
   get speakersDead(): boolean {
     return this.powerAt >= 0 || this.game.flags.get("ep1.haunt.speakers", false);
   }
@@ -407,7 +393,7 @@ export class VigilWrongness {
     mat.maxSimultaneousLights = 8;
     mesh.material = mat;
     mesh.isPickable = false;
-    // The bamboo pole it hangs from, tied to the stilts.
+    // The weathered bamboo pole it hangs from, lashed to the stilts with dark rattan cord.
     const pole = CreateTube(
       "funeral_side_cloth_pole",
       {
@@ -415,70 +401,299 @@ export class VigilWrongness {
           new Vector3(CLOTH.x, CLOTH.top + 0.015, CLOTH.z0 + 0.12),
           new Vector3(CLOTH.x, CLOTH.top + 0.015, CLOTH.z1 - 0.12),
         ],
-        radius: 0.018,
-        tessellation: 10,
+        radius: 0.02,
+        tessellation: 12,
       },
       scene,
     );
-    const bamboo = new PBRMaterial("M_funeral_cloth_pole", scene);
-    bamboo.albedoColor = new Color3(0.36, 0.28, 0.14);
-    bamboo.roughness = 0.6;
-    bamboo.maxSimultaneousLights = 8;
+    const bamboo = this.makeWeatheredWoodMat("M_funeral_cloth_pole", "#4c3d26", "#2a2013", 0.88);
     pole.material = bamboo;
     pole.isPickable = false;
     return mesh;
   }
 
-  /** The lamp on its pole in the yard beyond the cloth, burning low, a light of its own. */
+  /** Procedural matte weathered Cambodian hardwood / seasoned bamboo PBR material (zero plastic shine). */
+  private makeWeatheredWoodMat(
+    name: string,
+    baseHex: string,
+    grainHex: string,
+    roughness = 0.9,
+  ): PBRMaterial {
+    const scene = this.game.scene;
+    const tex = new DynamicTexture(`T_${name}`, { width: 256, height: 256 }, scene, true);
+    const ctx = tex.getContext();
+    const rand = seededRandom(name.length * 919 + 37);
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 256, 256);
+    // Longitudinal wood fibers & weathered check cracks
+    for (let i = 0; i < 420; i++) {
+      const x = rand() * 256;
+      const w = 0.6 + rand() * 2.2;
+      ctx.fillStyle = i % 3 === 0 ? grainHex : "rgba(18, 13, 8, 0.24)";
+      ctx.globalAlpha = 0.14 + rand() * 0.28;
+      ctx.fillRect(x, 0, w, 256);
+    }
+    // Damp moss & rain streaks near the bottom half
+    for (let i = 0; i < 90; i++) {
+      const x = rand() * 256;
+      const y = rand() * 256;
+      ctx.fillStyle = i % 4 === 0 ? "rgba(42, 48, 28, 0.22)" : "rgba(14, 11, 8, 0.22)";
+      ctx.globalAlpha = 0.25;
+      ctx.fillRect(x, y, 4 + rand() * 14, 10 + rand() * 44);
+    }
+    ctx.globalAlpha = 1;
+    tex.update();
+    const mat = new PBRMaterial(name, scene);
+    mat.albedoTexture = tex;
+    mat.roughness = roughness;
+    mat.metallic = 0.0;
+    mat.maxSimultaneousLights = 6;
+    return mat;
+  }
+
+  /**
+   * The outdoor funeral-yard hurricane lamp hanging from a traditional Cambodian hand-hewn
+   * weathered timber lantern post (`បង្គោលចង្កៀង`): planted firmly in damp soil with wedged
+   * laterite base stones, chamfered hardwood post, mortised cross-arm, diagonal knee-brace,
+   * dark rattan cord lashings, forged iron bracket & linked hanging chain connected physically
+   * to the lantern bail, and a weathered dark-tin rain hood above the globe.
+   */
   private hangOutsideLamp(container: AssetContainer): void {
     const scene = this.game.scene;
-    // Its own materials, so its glass glows with its own flame, not Sora's.
+    // Its own materials, so its glass glows softly with its own flame, not Sora's.
     const copy = container.instantiateModelsToScene((n) => `yard_lamp_${n}`, true, {
       doNotInstantiate: true,
     });
     const root = new TransformNode("yard_lamp", scene);
     for (const node of copy.rootNodes) node.parent = root;
     let top = -Infinity;
+    let bottom = Infinity;
     for (const m of root.getChildMeshes(false)) {
       m.isPickable = false;
       m.computeWorldMatrix(true);
-      top = Math.max(top, m.getBoundingInfo().boundingBox.maximumWorld.y);
+      const bb = m.getBoundingInfo().boundingBox;
+      top = Math.max(top, bb.maximumWorld.y);
+      bottom = Math.min(bottom, bb.minimumWorld.y);
       if (m.material instanceof PBRMaterial) {
         m.material.subSurface.isRefractionEnabled = false;
-        m.material.maxSimultaneousLights = 8;
+        m.material.maxSimultaneousLights = 6;
         if (/glass/i.test(m.material.name)) {
-          m.material.alpha = 0.18;
+          m.material.alpha = 0.24;
+          m.material.roughness = 0.18;
           m.material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-          m.material.emissiveColor = new Color3(0.5, 0.32, 0.12);
+          m.material.emissiveColor = new Color3(0.42, 0.25, 0.08);
         }
       }
     }
     const lamp = CLOTH.lamp;
-    root.position.set(lamp.x, lamp.y + 0.12 - top, lamp.z);
+    const bailY = lamp.y + 0.14;
+    const lampH = Number.isFinite(top - bottom) && top > bottom ? top - bottom : 0.3;
+    root.position.set(lamp.x, bailY - top, lamp.z);
     root.rotation.y = 1.2;
-    // A bamboo pole stuck in the ground, a hook of wire at its top.
-    const pole = CreateTube(
-      "yard_lamp_pole",
-      {
-        path: [
-          new Vector3(lamp.x + 0.12, -0.3, lamp.z + 0.05),
-          new Vector3(lamp.x + 0.1, lamp.y + 0.28, lamp.z + 0.04),
-          new Vector3(lamp.x + 0.02, lamp.y + 0.3, lamp.z + 0.01),
-        ],
-        radius: 0.016,
-        tessellation: 8,
-      },
+
+    // Warm inner oil-wick flame core seated inside the glass chimney
+    const flameMat = new PBRMaterial("M_yard_lamp_wick_flame", scene);
+    flameMat.unlit = true;
+    flameMat.emissiveColor = new Color3(1.0, 0.68, 0.26);
+    flameMat.albedoColor = new Color3(1.0, 0.78, 0.36);
+    const flame = CreateSphere(
+      "yard_lamp_wick_flame",
+      { diameterX: 0.014, diameterY: 0.028, diameterZ: 0.014, segments: 8 },
       scene,
     );
-    const bamboo = new PBRMaterial("M_yard_lamp_pole", scene);
-    bamboo.albedoColor = new Color3(0.3, 0.24, 0.12);
-    bamboo.roughness = 0.65;
-    bamboo.maxSimultaneousLights = 8;
-    pole.material = bamboo;
-    pole.isPickable = false;
-    const light = new PointLight("yard_lamp_light", lamp.add(new Vector3(0, -0.05, 0)), scene);
+    flame.position.set(lamp.x, bailY - lampH * 0.54, lamp.z);
+    flame.material = flameMat;
+    flame.isPickable = false;
+
+    // Materials for the realistic timber lantern post (`បង្គោលចង្កៀង`)
+    const postWood = this.makeWeatheredWoodMat("M_yard_lamp_post_wood", "#3c2f21", "#1e160e", 0.92);
+    const armWood = this.makeWeatheredWoodMat("M_yard_lamp_arm_wood", "#463726", "#231a11", 0.9);
+    const rattanMat = new PBRMaterial("M_yard_lamp_rattan", scene);
+    rattanMat.albedoColor = Color3.FromHexString("#4b3922").toLinearSpace();
+    rattanMat.roughness = 0.94;
+    rattanMat.metallic = 0.0;
+    rattanMat.maxSimultaneousLights = 6;
+
+    const rustedIron = new PBRMaterial("M_yard_lamp_iron", scene);
+    rustedIron.albedoColor = Color3.FromHexString("#2b221c").toLinearSpace();
+    rustedIron.roughness = 0.76;
+    rustedIron.metallic = 0.62;
+    rustedIron.maxSimultaneousLights = 6;
+
+    const tinHoodMat = new PBRMaterial("M_yard_lamp_tin_hood", scene);
+    tinHoodMat.albedoColor = Color3.FromHexString("#38342f").toLinearSpace();
+    tinHoodMat.roughness = 0.64;
+    tinHoodMat.metallic = 0.55;
+    tinHoodMat.backFaceCulling = false;
+    tinHoodMat.maxSimultaneousLights = 6;
+
+    const stoneMat = new PBRMaterial("M_yard_lamp_base_stone", scene);
+    stoneMat.albedoColor = Color3.FromHexString("#463529").toLinearSpace();
+    stoneMat.roughness = 0.95;
+    stoneMat.metallic = 0.0;
+    stoneMat.maxSimultaneousLights = 6;
+
+    // Post sits 0.28 m east-south of lantern center so the lantern hangs freely off the cross-arm
+    const postX = lamp.x + 0.28;
+    const postZ = lamp.z + 0.04;
+    const groundY = -0.02;
+    const armY = bailY + 0.26;
+    const postTopY = armY + 0.14;
+    const postRoot = new TransformNode("yard_lamp_post_assembly", scene);
+
+    const addPart = (m: Mesh, mat: PBRMaterial) => {
+      m.material = mat;
+      m.isPickable = false;
+      m.parent = postRoot;
+      return m;
+    };
+
+    // 1. Hand-hewn weathered hardwood upright post with slight organic lean & chamfered timber cap
+    const postH = postTopY - (groundY - 0.18);
+    const post = addPart(
+      CreateBox("yard_lamp_pole", { width: 0.074, height: postH, depth: 0.074 }, scene),
+      postWood,
+    );
+    post.position.set(postX, groundY - 0.18 + postH * 0.5, postZ);
+    post.rotation.set(0.012, 0.14, -0.018);
+
+    // Beveled timber rain-cap block on top of the post
+    const cap = addPart(
+      CreateBox("yard_lamp_post_cap", { width: 0.092, height: 0.028, depth: 0.092 }, scene),
+      armWood,
+    );
+    cap.position.set(postX - 0.018, postTopY + 0.01, postZ + 0.012);
+    cap.rotation.y = 0.14;
+
+    // 2. Damp earth mound + 3 wedged laterite packing stones anchoring the post base into the mud
+    const mound = addPart(
+      CreateCylinder(
+        "yard_lamp_base_mound",
+        { diameterTop: 0.16, diameterBottom: 0.34, height: 0.08, tessellation: 12 },
+        scene,
+      ),
+      stoneMat,
+    );
+    mound.position.set(postX + 0.008, groundY + 0.03, postZ);
+
+    const stones: [number, number, number, number, number, number][] = [
+      [-0.085, 0.045, 0.055, 0.11, 0.085, 0.095],
+      [0.085, 0.04, 0.045, 0.1, 0.08, 0.09],
+      [-0.01, 0.05, -0.085, 0.115, 0.09, 0.085],
+    ];
+    stones.forEach(([dx, dy, dz, sx, sy, sz], i) => {
+      const st = addPart(
+        CreateSphere(
+          `yard_lamp_base_stone_${i}`,
+          { diameterX: sx, diameterY: sy, diameterZ: sz, segments: 8 },
+          scene,
+        ),
+        stoneMat,
+      );
+      st.position.set(postX + dx, groundY + dy, postZ + dz);
+      st.rotation.set(i * 0.4, i * 1.1, i * 0.3);
+    });
+
+    // 3. Mortised horizontal timber cross-arm extending over the lantern center
+    const armStart = new Vector3(postX + 0.07, armY, postZ + 0.01);
+    const armEnd = new Vector3(lamp.x - 0.08, armY + 0.015, lamp.z - 0.01);
+    const armVec = armEnd.subtract(armStart);
+    const armLen = armVec.length();
+    const arm = addPart(
+      CreateBox("yard_lamp_cross_arm", { width: armLen, height: 0.052, depth: 0.048 }, scene),
+      armWood,
+    );
+    arm.position.copyFrom(armStart.add(armEnd).scale(0.5));
+    arm.rotation.y = Math.atan2(-armVec.z, armVec.x);
+    arm.rotation.z = Math.atan2(armVec.y, Math.hypot(armVec.x, armVec.z));
+
+    // 4. Diagonal timber knee-brace supporting the cross-arm from the upright post
+    const braceBot = new Vector3(postX - 0.025, armY - 0.28, postZ);
+    const braceTop = new Vector3(lamp.x + 0.07, armY - 0.015, lamp.z + 0.01);
+    const braceVec = braceTop.subtract(braceBot);
+    const brace = addPart(
+      CreateBox(
+        "yard_lamp_knee_brace",
+        { width: braceVec.length(), height: 0.038, depth: 0.036 },
+        scene,
+      ),
+      armWood,
+    );
+    brace.position.copyFrom(braceBot.add(braceTop).scale(0.5));
+    brace.rotation.y = Math.atan2(-braceVec.z, braceVec.x);
+    brace.rotation.z = Math.atan2(braceVec.y, Math.hypot(braceVec.x, braceVec.z));
+
+    // 5. Multi-turn dark rattan cord lashings binding the cross-arm and brace to the post
+    for (let k = 0; k < 4; k++) {
+      const ring = addPart(
+        CreateTorus(
+          `yard_lamp_lashing_top_${k}`,
+          { diameter: 0.115, thickness: 0.0085, tessellation: 14 },
+          scene,
+        ),
+        rattanMat,
+      );
+      ring.position.set(postX - 0.015, armY + (k - 1.5) * 0.012, postZ + 0.005);
+      ring.rotation.set(0.32 * (k % 2 === 0 ? 1 : -1), 0.2, 0.72);
+    }
+    for (let k = 0; k < 3; k++) {
+      const ring = addPart(
+        CreateTorus(
+          `yard_lamp_lashing_bot_${k}`,
+          { diameter: 0.105, thickness: 0.008, tessellation: 12 },
+          scene,
+        ),
+        rattanMat,
+      );
+      ring.position.set(postX - 0.01, armY - 0.27 + (k - 1) * 0.012, postZ);
+      ring.rotation.x = Math.PI * 0.5;
+    }
+
+    // 6. Forged iron collar strap around cross-arm + interlocking iron chain & S-hook directly into bail
+    const strap = addPart(
+      CreateBox("yard_lamp_iron_strap", { width: 0.034, height: 0.062, depth: 0.056 }, scene),
+      rustedIron,
+    );
+    strap.position.set(lamp.x, armY + 0.01, lamp.z);
+
+    // Three interlocking oval wrought-iron links bridging arm underside down to the lantern bail
+    const chainTop = armY - 0.025;
+    const chainBot = bailY - 0.005;
+    const links = 4;
+    for (let i = 0; i < links; i++) {
+      const t = (i + 0.5) / links;
+      const ly = chainTop + (chainBot - chainTop) * t;
+      const link = addPart(
+        CreateTorus(
+          `yard_lamp_chain_link_${i}`,
+          { diameter: 0.032, thickness: 0.0055, tessellation: 12 },
+          scene,
+        ),
+        rustedIron,
+      );
+      link.position.set(lamp.x, ly, lamp.z);
+      link.scaling.set(0.75, 1.38, 0.75);
+      link.rotation.y = i % 2 === 0 ? 0.2 : Math.PI * 0.5 + 0.2;
+    }
+
+    // 7. Small conical weathered dark-tin rain-shield hood suspended above the lantern cap
+    const hood = addPart(
+      CreateCylinder(
+        "yard_lamp_rain_hood",
+        { diameterTop: 0.028, diameterBottom: 0.23, height: 0.06, tessellation: 18 },
+        scene,
+      ),
+      tinHoodMat,
+    );
+    hood.position.set(lamp.x, bailY + 0.085, lamp.z);
+
+    const light = new PointLight(
+      "yard_lamp_light",
+      new Vector3(lamp.x, bailY - lampH * 0.52, lamp.z),
+      scene,
+    );
     light.diffuse = Color3.FromHexString("#FFC07A");
-    light.range = 4.2;
+    light.range = 4.4;
     light.intensity = 1.25;
     light.shadowEnabled = false;
     this.outsideLamp = light;
@@ -596,12 +811,10 @@ export class VigilWrongness {
   }
 
   // ------------------------------------------------------------------ the power
-  /** The power sags: the chant stops, the horns hum, the bulb stays weak. */
+  /** The power sags: the horns hum, the bulb stays weak. */
   cutPower(): void {
     if (this.powerAt >= 0) return;
     this.powerAt = this.time;
-    // Mid-phrase, as a loudspeaker does when its power goes.
-    this.chant?.setVolume(0, { duration: 0.08 });
     const hum = this.hum;
     if (hum) {
       hum.volume = 0.32;
@@ -614,10 +827,6 @@ export class VigilWrongness {
     if (this.powerAt < 0) return;
     const since = t - this.powerAt;
     this.setBulb(bulbSag(since));
-    if (since > 0.3 && !this.chantStopped) {
-      this.chantStopped = true;
-      this.chant?.stop();
-    }
     if (since > POWER.hum + 0.5) this.hum?.stop();
   }
 
@@ -638,7 +847,6 @@ export class VigilWrongness {
 
   /** Away from the funeral for good (dawn). */
   stop(): void {
-    this.chant?.stop();
     this.hum?.stop();
     this.steam.stop();
   }
