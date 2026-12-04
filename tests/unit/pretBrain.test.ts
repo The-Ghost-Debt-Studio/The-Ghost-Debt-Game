@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Breath, gardenClear, gardenPath, PretBrain } from "@/episodes/ep2/PretBrain";
 import { ANCESTORS, GARDEN_OBSTACLES, PATROLS, STUPAS } from "@/episodes/ep2/data/pagoda";
-import { Lamp } from "@/systems/lamp/Lamp";
+import { FULL_TANK_SECONDS, Lamp } from "@/systems/lamp/Lamp";
 
 describe("Pret hearing and navigation", () => {
   it("keeps the clustered cemetery connected to every offering and patrol waypoint", () => {
@@ -96,7 +96,7 @@ describe("Pret hearing and navigation", () => {
     const lamp = new Lamp(undefined, 1, "open");
     lamp.toggleShutter();
     expect(lamp.state).toBe("shuttered");
-    lamp.update(72);
+    lamp.update(FULL_TANK_SECONDS * 0.1);
     expect(lamp.oil).toBeCloseTo(0.9);
     lamp.toggleShutter();
     expect(lamp.state).toBe("open");

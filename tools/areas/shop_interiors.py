@@ -1489,46 +1489,109 @@ def dress_barber(K, coll, idx, sp, rng, light):
 def dress_dentist(K, coll, idx, sp, rng, light):
     hw = sp["hw"]
     F.dental_chair(K, T(-1.6, 0.8, ZI, yaw=0.15))
-    # The glass counter: dentures and tools in it; jars of cotton, spirit, pastes on it.
+    # Glass display counter: sculpted dentures on porcelain trays, chrome kidney dish & tools inside;
+    # realistic apothecary bottles, cotton swab jar, sterilizer tray, mortar & boxes on top.
     top, floor = F.counter(K, T(-1.5, -1.5, ZI), w=1.6, d=0.55, h=0.95)
     for k in range(3):
-        denture(K, T(-1.25, -2.0 + k * 0.3, ZI + floor, yaw=math.pi / 2))
-    for k in range(6):
-        probe(K, T(-1.08, -1.2 + k * 0.05, ZI + floor + 0.002, yaw=0.05 * k))
+        dy = -2.02 + k * 0.30
+        G.boxm(K["porcelain"], T(-1.24, dy, ZI + floor), (0, 0, 0.004), (0.13, 0.14, 0.008), bevel=0.003)
+        denture(K, T(-1.24, dy, ZI + floor + 0.008, yaw=math.pi / 2))
+    # Stainless steel instrument tray + neat row of dental probes & mouth mirror inside the case
+    G.boxm(K["chrome"], T(-1.14, -1.08, ZI + floor), (0, 0, 0.005), (0.20, 0.34, 0.010), bevel=0.003)
+    for k in range(5):
+        probe(K, T(-1.14, -1.20 + k * 0.052, ZI + floor + 0.011, yaw=0.04 * (k - 2)))
+    # Dental mouth mirror inside display case
+    G.cylm(K["chrome"], T(-1.14, -0.94, ZI + floor + 0.012, yaw=0.12), (-0.06, 0, 0.003), (0.045, 0, 0.003), 0.0028, segs=6)
+    G.cylm(K["chrome"], T(-1.14, -0.94, ZI + floor + 0.012, yaw=0.12), (0.055, 0, 0.001), (0.055, 0, 0.005), 0.012, segs=12)
+
     z = ZI + top
-    G.jar(K, T(-1.35, -2.1, z), 0.05, 0.12, contents="egg", lid="tinplate")
-    G.bottle(K, T(-1.3, -1.9, z), "spirit", label="alcohol", segs=12)
-    G.bottle(K, T(-1.38, -1.78, z), "medicine", label="cough_syrup", segs=12)
+    # Detailed clear glass apothecary jar with knobbed chrome lid & rolled white cotton swabs inside
+    G.lathe(K["glass"], [(0.0, 0.0), (0.044, 0.0), (0.048, 0.006), (0.048, 0.112), (0.040, 0.122), (0.040, 0.130)],
+            T(-1.32, -2.08, z), segs=20)
+    G.lathe(K["chrome"], [(0.042, 0.122), (0.046, 0.124), (0.046, 0.136), (0.036, 0.142),
+                          (0.010, 0.145), (0.013, 0.156), (0.006, 0.162), (0.0, 0.163)],
+            T(-1.32, -2.08, z), segs=20)
+    # Individual vertical cotton swabs / gauze rolls neatly clustered inside the glass apothecary jar
+    for sw in range(7):
+        ang = sw * math.tau / 6.0 if sw > 0 else 0.0
+        rr = 0.022 if sw > 0 else 0.0
+        G.cylm(K["porcelain"], T(-1.32 + math.cos(ang) * rr, -2.08 + math.sin(ang) * rr, z + 0.006),
+               (0, 0, 0), (0, 0, 0.088), 0.0095, segs=10)
+    # Amber antiseptic Dettol bottle + emerald eugenol/tonic bottle + dark amber cough syrup bottle (spaced cleanly)
+    G.bottle(K, T(-1.26, -1.88, z, yaw=0.35), "tonic", glass="glass_amber", liquid="syrup", label="alcohol", segs=16)
+    G.bottle(K, T(-1.36, -1.72, z, yaw=-0.2), "medicine", glass="glass_amber", liquid="syrup", label="cough_syrup", segs=16)
+    G.bottle(K, T(-1.22, -1.62, z, yaw=0.6), "tonic", glass="glass_green", liquid="oil", label="balm", segs=16)
     # Neatly stacked 2x2 toothpaste cartons on the glass counter (zero overlap / zero floating)
     for k in range(4):
-        G.carton(K, T(-1.3 + (k % 2) * 0.052, -1.42, z + (k // 2) * 0.031, yaw=math.pi / 2), 0.16, 0.04, 0.03, "toothpaste")
-    G.carton(K, T(-1.25, -1.0, z), 0.12, 0.08, 0.06, "medicine")
-    # The instrument tray on its stand by the chair.
-    G.cylm(K["chrome"], T(-0.95, 1.4, ZI), (0, 0, 0), (0, 0, 0.9), 0.012, segs=8)
-    G.boxm(K["porcelain"], T(-0.95, 1.4, ZI + 0.9), (0, 0, 0.01), (0.3, 0.22, 0.02), bevel=0.006)
+        G.carton(K, T(-1.28 + (k % 2) * 0.056, -1.36, z + (k // 2) * 0.031, yaw=math.pi / 2), 0.16, 0.042, 0.03, "toothpaste")
+    # Stainless steel lidded dental sterilizer tray + small porcelain mortar & pestle
+    G.boxm(K["chrome"], T(-1.24, -1.04, z), (0, 0, 0.022), (0.14, 0.22, 0.044), bevel=0.005)
+    G.boxm(K["chrome"], T(-1.24, -1.04, z + 0.046), (0, 0, 0.005), (0.146, 0.226, 0.010), bevel=0.003)
+    G.cylm(K["chrome"], T(-1.24, -1.04, z + 0.056), (0, -0.022, 0), (0, 0.022, 0), 0.004, segs=8)
+    G.carton(K, T(-1.26, -0.82, z, yaw=0.08), 0.11, 0.075, 0.055, "medicine")
+    G.bowl(K, T(-1.12, -1.76, z), 0.042, 0.048, key="porcelain")
+    G.cylm(K["porcelain"], T(-1.12, -1.76, z + 0.022), (-0.01, -0.005, 0.0), (0.038, 0.018, 0.052), 0.009, segs=10)
+
+    # Instrument Mayo stand by the dental chair: weighted cast-iron base, telescoping chrome pole, rimmed tray
+    G.lathe(K["cast_iron"], [(0.0, 0.0), (0.16, 0.0), (0.155, 0.024), (0.06, 0.05), (0.024, 0.08), (0.0, 0.08)],
+            T(-0.95, 1.4, ZI), segs=22)
+    G.cylm(K["chrome"], T(-0.95, 1.4, ZI), (0, 0, 0.06), (0, 0, 0.88), 0.013, segs=10)
+    G.cylm(K["cast_iron"], T(-0.95, 1.4, ZI), (0, 0, 0.56), (0, 0, 0.62), 0.018, segs=10)
+    G.boxm(K["chrome"], T(-0.95, 1.4, ZI + 0.89), (0, 0, 0.008), (0.32, 0.24, 0.016), bevel=0.004)
+    G.boxm(K["porcelain"], T(-0.95, 1.4, ZI + 0.902), (0, 0, 0.004), (0.29, 0.21, 0.008), bevel=0.002)
     for k in range(5):
-        probe(K, T(-1.0 + k * 0.025, 1.4, ZI + 0.922, yaw=math.pi / 2))
-    G.bowl(K, T(-0.88, 1.47, ZI + 0.92), 0.04, 0.025, key="chrome")
-    # The back wall: the chart of the teeth, shelves of jars and bottles.
+        probe(K, T(-1.02 + k * 0.026, 1.40, ZI + 0.908, yaw=math.pi / 2))
+    G.bowl(K, T(-0.87, 1.47, ZI + 0.906), 0.036, 0.024, key="chrome")
+
+    # Grounded clinician swivel stool + enamel foot-pedal waste bin in the corner (replacing the removed floor fan!)
+    S_M = T(-0.72, -2.42, ZI)
+    G.lathe(K["cast_iron"], [(0.0, 0.0), (0.19, 0.0), (0.18, 0.022), (0.055, 0.06), (0.032, 0.14), (0.0, 0.14)], S_M, segs=20)
+    G.cylm(K["chrome"], S_M, (0, 0, 0.12), (0, 0, 0.48), 0.018, segs=12)
+    G.torus(K["chrome"], S_M, (0, 0, 0.20), (0, 0, 1), 0.15, 0.008, n=22, m=6)
+    G.lathe(K["vinyl_cream"], [(0.0, 0.47), (0.16, 0.47), (0.175, 0.49), (0.175, 0.54), (0.155, 0.56), (0.0, 0.565)], S_M, segs=22)
+    # White enamel lidded medical waste bin cleanly grounded beside the counter end
+    B_M = T(-0.48, -2.56, ZI)
+    G.lathe(K["porcelain"], [(0.0, 0.0), (0.115, 0.0), (0.125, 0.02), (0.132, 0.31), (0.128, 0.32), (0.0, 0.32)], B_M, segs=20)
+    G.lathe(K["chrome"], [(0.134, 0.315), (0.138, 0.325), (0.122, 0.352), (0.04, 0.368), (0.0, 0.370)], B_M, segs=20)
+    G.boxm(K["chrome"], B_M, (0.145, 0, 0.026), (0.055, 0.042, 0.012), bevel=0.002)
+
+    # Back wall: anatomical teeth chart + two well-stocked apothecary wall shelves
     G.wall_paper(K, T(BACK + 0.012, -1.6, 1.65, yaw=math.pi / 2), 0.5, 0.7, "teeth_chart")
     zs = ZI + 1.25
-    F.wall_shelf(K, T(BACK, -0.5, zs), w=1.1)
+    F.wall_shelf(K, T(BACK, -0.5, zs), w=1.2)
     for k in range(6):
-        G.bottle(K, T(BACK + 0.1, -0.95 + k * 0.17, zs + 0.012), ("medicine", "tonic")[k % 2],
-                 label=("cough_syrup", "alcohol", "balm")[k % 3], segs=12)
-    F.wall_shelf(K, T(BACK, -0.5, zs + 0.4), w=1.1)
-    for k in range(4):
-        G.jar(K, T(BACK + 0.1, -0.9 + k * 0.26, zs + 0.412), 0.045, 0.11, contents=("egg", "candy_b", "egg", "candy")[k], lid="tinplate")
-    F.desk_fan(K, T(-0.5, -2.6, ZI + 0.0, yaw=1.0), s=1.6)
+        G.bottle(K, T(BACK + 0.10, -0.98 + k * 0.17, zs + 0.012, yaw=0.2 * k),
+                 ("medicine", "tonic")[k % 2],
+                 glass=("glass_amber", "glass_green")[k % 2],
+                 label=("cough_syrup", "alcohol", "balm")[k % 3], segs=14)
+    G.carton(K, T(BACK + 0.11, -0.02, zs + 0.012), 0.10, 0.07, 0.05, "medicine")
+    F.wall_shelf(K, T(BACK, -0.5, zs + 0.42), w=1.2)
+    for k in range(3):
+        G.bottle(K, T(BACK + 0.10, -0.92 + k * 0.20, zs + 0.432, yaw=-0.15 * k),
+                 "tonic", glass="glass_amber", label=("alcohol", "cough_syrup", "balm")[k], segs=14)
+    for k in range(3):
+        G.towel(K, T(BACK + 0.11, -0.20, zs + 0.432 + k * 0.036, yaw=0.04 * (k - 1)), w=0.22, d=0.16, key="shop_linen_towel")
     _common(K, sp, rng, (-0.9, hw - 0.06, 1.65, 0.0), (BACK + 0.06, 0.95, 2.35, 0.0, False))
 
 
 def denture(K, M):
-    """A set of dentures on the display felt: pink gum arch, white teeth."""
+    """A realistic set of anatomical dentures on display: smooth U-shaped acrylic gum arch & sculpted teeth."""
+    arch_pts = []
+    for k in range(13):
+        a = math.pi * (0.06 + 0.88 * k / 12)
+        arch_pts.append((math.cos(a) * 0.038, math.sin(a) * 0.042, 0.009))
+    G.tube(K["gum_pink"], M, arch_pts, 0.0085, segs=10)
+    # Recessed pink acrylic palate plate
+    G.cylm(K["gum_pink"], M, (0.0, 0.018, 0.002), (0.0, 0.018, 0.006), 0.030, segs=14)
+    # Contoured ivory teeth following the dental arch (incisors narrow, molars broader)
     for k in range(12):
-        a = math.pi * (0.1 + 0.8 * k / 11)
-        G.sphere(K["gum_pink"], M, (math.cos(a) * 0.04, math.sin(a) * 0.035, 0.01), 0.011, 8, 5, scale=(1, 1, 0.8))
-        G.sphere(K["tooth"], M, (math.cos(a) * 0.042, math.sin(a) * 0.037, 0.02), 0.0065, 8, 5, scale=(0.8, 0.8, 1.3))
+        t = (k + 0.5) / 12.0
+        a = math.pi * (0.08 + 0.84 * t)
+        is_molar = t < 0.25 or t > 0.75
+        w_t = 0.0072 if is_molar else 0.0056
+        h_t = 0.0085 if is_molar else 0.0102
+        G.boxm(K["tooth"], M @ T(math.cos(a) * 0.039, math.sin(a) * 0.043, 0.016, yaw=a - math.pi / 2),
+               (0, 0, 0), (w_t, 0.0055, h_t), bevel=0.002, segs=2)
 
 
 def probe(K, M):

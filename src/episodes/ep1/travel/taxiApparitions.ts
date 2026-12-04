@@ -168,12 +168,12 @@ export function taxiSwerve(t: number): number {
 }
 
 /**
- * Beat 2: the rear-view mirror — a big, completely static staring ghost face filling the glass
- * for 1.25 s right after the driver finishes his stupa warning (47.1 s), then immediately gone
- * right before Sora reacts at 48.7 s ("Someone was in the mirror… wait, there's nobody behind us.").
- * Turn round and the seat is empty: she is drawn only into the mirror.
+ * Beat 2: the rear-view mirror — our 3D ghost model's pale staring face fills the mirror glass
+ * for exactly 1.0 s in pure silence right after the Driver's stupa warning clears (47.75 s) and
+ * snaps gone 50 ms before Sora's startled reaction & audio at 48.85 s ("Someone was in the
+ * mirror… wait, there's nobody behind us."). Turn round and the seat is empty.
  */
-export const TAXI_MIRROR = { seated: { from: 47.3, to: 48.55 } } as const;
+export const TAXI_MIRROR = { seated: { from: 47.8, to: 48.8 } } as const;
 
 /** Shock-beat impact times (s) for synchronized post-FX scare kicks, FOV punches & cabin flash bounces. */
 export const TAXI_SCARE_BEATS: readonly number[] = [
@@ -252,21 +252,22 @@ export interface MirrorRiderPose {
 
 /**
  * The big static ghost face in the rear-view mirror at ride time `t`, or null.
- * Snaps in at full presence with zero motion for 1.25 s, then vanishes immediately.
+ * Snaps in at full presence with zero motion for 1.0 s, then vanishes immediately.
  */
 export function taxiMirrorRiderAt(t: number): MirrorRiderPose | null {
   const { seated } = TAXI_MIRROR;
   if (t < seated.from || t > seated.to) return null;
-  // Placed close along the rear-view mirror camera's sightline (mirrorEye at (0, 1.102, 0.378)
-  // looking toward (0.05, 0.89, -1.15)) so her big pale front-facing face fills the mirror.
+  // Placed dead-center along the rear-view mirror camera's sightline (mirrorEye at (0, 1.102, 0.378)
+  // looking toward (0.05, 0.89, -1.15) -> y ≈ 1.02 at z = -0.24) so our 3D ghost model's full face
+  // fills the mirror cleanly for 1.0 s then disappears immediately before Sora's line.
   return {
-    x: 0.03,
-    y: -0.36,
-    z: -0.43,
+    x: 0.04,
+    y: -0.35,
+    z: -0.24,
     lean: 0,
     presence: 1,
     attention: 1,
     hunch: 0,
-    neckRoll: 0.03,
+    neckRoll: 0.04,
   };
 }
