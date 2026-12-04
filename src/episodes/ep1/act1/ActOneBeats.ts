@@ -406,6 +406,8 @@ export class ActOneBeats {
     game.flags.set("ep1.act2.started", true);
     game.flags.set("ep1.clock", "01:00");
     game.bus.emit("sequence:start", { id: "A2-01" });
+    // The dogs fall quiet as the lamps go out, and start up again a while into the dark.
+    this.night.hushDogs(75);
     game.cutscene = true;
     game.gated.holdStill = true;
     this.opening = 0;

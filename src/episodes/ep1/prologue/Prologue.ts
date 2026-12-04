@@ -1030,7 +1030,8 @@ export class Prologue {
         sounds.rainLoop,
         "ambience",
         window,
-        { loop: true, minDistance: 3.5, volume: 0.72 },
+        // Rain beyond a shut window: about -30 LUFS at the desk, near the village's rain bed.
+        { loop: true, minDistance: 3.5, volume: 0.3 },
       ],
       [
         "ring",

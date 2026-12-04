@@ -45,6 +45,8 @@ export class KrasueEncounter {
   private lastHunt = 0;
   private lastEscape = 0;
   private screamAt = -Infinity;
+  /** Seconds until she next laughs while in flight (she laughs as she hunts). */
+  private laughIn = 6;
   private stopped = false;
   private recovering = false;
   /** Sora has warned herself once when it turns blood-red toward her lamp. */
@@ -199,7 +201,9 @@ export class KrasueEncounter {
     // Clean evasion feedback when Sora slips under a roof or hides still in the dark
     if (this.brain.escapes !== this.lastEscape) {
       this.lastEscape = this.brain.escapes;
-      this.villageAudio?.play("krasueAlert", this.brain.position, 0.8, 0.86);
+      // She laughs as she loses her: not over, only for now.
+      this.villageAudio?.play("krasueLaugh", this.brain.position, 0.85, 0.94);
+      this.laughIn = 9 + Math.random() * 6;
       this.say(exposed ? "E1-K04-ESCAPE-DARK" : "E1-K05-ESCAPE-ROOF");
     }
 
@@ -227,6 +231,23 @@ export class KrasueEncounter {
     );
 
     this.updateAudio(dt, dist);
+    this.laughInFlight(dt);
+  }
+
+  /**
+   * Her laugh carries across the paddies every so often while she is out, so the player can
+   * place her by ear before they see her (a spirit's sound only where the spirit is).
+   */
+  private laughInFlight(dt: number): void {
+    if (this.brain.hidden) {
+      this.laughIn = Math.max(this.laughIn, 4);
+      return;
+    }
+    this.laughIn -= dt;
+    if (this.laughIn > 0) return;
+    const hunting = this.brain.state === "hunting";
+    this.villageAudio?.play("krasueLaugh", this.brain.position, hunting ? 1 : 0.8);
+    this.laughIn = hunting ? 5 + Math.random() * 4 : 9 + Math.random() * 7;
   }
 
   private async handleCaught(): Promise<void> {

@@ -15,6 +15,9 @@ export type VillageSfxKind =
   | "soraGasp"
   | "krasueAlert"
   | "krasueShriek"
+  | "krasueLaugh"
+  | "doorPound"
+  | "childLaugh"
   | "lockClick"
   | "lockOpen"
   | "gateOpen"
@@ -172,8 +175,9 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       volume: 1.08,
     },
   },
+  // Her attack: the long manic cackle or the sharp laugh, never Sora's own scream.
   krasueShriek: {
-    clips: ["sfx_ep1_studio_call_terror", "sfx_ep1_krasue_alert"],
+    clips: ["sfx_ep1_krasue_cackle", "sfx_ep1_krasue_alert"],
     bus: "threat",
     copies: 2,
     options: {
@@ -182,6 +186,56 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       maxDistance: 78,
       rolloffFactor: 0.8,
       volume: 1.18,
+    },
+  },
+  // Her laugh carrying over the paddies while she flies, and when she loses Sora.
+  krasueLaugh: {
+    clips: [
+      "sfx_ep1_krasue_laugh_1",
+      "sfx_ep1_krasue_laugh_2",
+      "sfx_ep1_krasue_laugh_3",
+      "sfx_ep1_krasue_laugh_4",
+    ],
+    bus: "threat",
+    copies: 1,
+    options: {
+      panning: "HRTF",
+      minDistance: 9,
+      maxDistance: 80,
+      rolloffFactor: 0.8,
+      volume: 0.95,
+    },
+  },
+  // A fist pounding on wood: the weight under a jump scare.
+  doorPound: {
+    clips: ["sfx_ep1_door_pound_1", "sfx_ep1_door_pound_2"],
+    bus: "threat",
+    copies: 1,
+    options: {
+      panning: "HRTF",
+      minDistance: 3.5,
+      maxDistance: 34,
+      rolloffFactor: 0.85,
+      volume: 1.0,
+    },
+  },
+  // Children laughing somewhere they should not be, beside an apparition.
+  childLaugh: {
+    clips: [
+      "sfx_ep1_ghost_children_1",
+      "sfx_ep1_ghost_children_2",
+      "sfx_ep1_ghost_children_3",
+      "sfx_ep1_ghost_children_4",
+      "sfx_ep1_ghost_children_5",
+    ],
+    bus: "threat",
+    copies: 1,
+    options: {
+      panning: "HRTF",
+      minDistance: 4,
+      maxDistance: 40,
+      rolloffFactor: 0.9,
+      volume: 0.7,
     },
   },
   lockClick: {
@@ -457,6 +511,7 @@ export class VillageAudio {
         this.playLayer("impact", 0.78);
         this.playLayer("erhu", 0.76);
         this.play("ghostWhisper", at, 0.88, 0.96);
+        this.play("childLaugh", at, 0.55, 0.97);
         break;
       case "flyby":
         this.triggerVacuum(1.5, 0.05);
@@ -478,12 +533,13 @@ export class VillageAudio {
         this.playLayer("impact", 0.86);
         this.playLayer("subDrop", 0.9);
         this.play("ghostRattle", at, 0.95, 1.0);
+        this.play("doorPound", at, 0.9, 0.98);
         break;
       case "krasueAlert":
         this.triggerVacuum(1.15, 0.1);
         this.playLayer("impact", 0.74);
         this.playLayer("erhu", 0.78);
-        this.play("krasueAlert", at, 0.92, 0.94);
+        this.play("krasueAlert", at, 0.92, 1.0);
         break;
       case "krasueAttack":
         this.triggerVacuum(1.5, 0.05);

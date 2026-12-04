@@ -86,11 +86,12 @@ export type KrasueWindow = (typeof KRASUE_WINDOWS)[number];
 
 /** True when Sora is outdoors near the fields, track, or yard (exposed to paddy sky). */
 export function exposedToPaddies(feet: { x: number; y: number; z: number }): boolean {
-  // Indoors inside main house rooms or beneath roof shelter protects Sora
-  const insideMainHouse = Math.abs(feet.x) < 8.4 && feet.z > -34.5 && feet.z < -9.5 && feet.y < 5.2;
+  // Indoors inside main house rooms (including attic) or outbuildings protects Sora
+  const insideMainHouse = Math.abs(feet.x) < 8.4 && feet.z > -34.5 && feet.z < -9.5 && feet.y < 8.5;
   const insideKitchen = feet.x > 19.6 && feet.x < 28.4 && feet.z > -23 && feet.z < -15.2;
   const insideBarn = feet.x > -29.2 && feet.x < -20.8 && feet.z > -25.8 && feet.z < -19.2;
-  return !insideMainHouse && !insideKitchen && !insideBarn;
+  const insideServants = feet.x > 35.6 && feet.x < 41.4 && feet.z > -39.8 && feet.z < -35.2;
+  return !insideMainHouse && !insideKitchen && !insideBarn && !insideServants;
 }
 
 /**

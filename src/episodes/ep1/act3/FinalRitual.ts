@@ -263,7 +263,7 @@ export class FinalRitual {
     const a = this.game.audio;
     if (!a) return;
     const rate = a.context.sampleRate;
-    // Wordless timing stand-in: no invented ceremonial text. The licensed smot remains in NightLife.
+    // Wordless timing stand-in: no invented ceremonial text. Episode 1 plays no chant.
     const mantra = ritualDrone(rate, seededRandom(1913));
     const screech = spiritShriek(rate, seededRandom(1914));
     const breath = rattlingBreath(rate, seededRandom(1910));

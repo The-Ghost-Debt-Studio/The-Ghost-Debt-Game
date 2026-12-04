@@ -419,13 +419,6 @@ def sweep(P, coll, x, y, ground, rng, lip):
         s = 0.3 / max(dims.x, dims.y)
         SI.place(coll, bucket, Matrix.Translation((tip.x - 0.02, tip.y, rod_bot.z - 0.1 - dims.z * s)) @ Matrix.Rotation(0.5, 4, "Z") @
                  Matrix.Scale(s, 4), "well_bucket")
-    # A strip of red cloth knotted round the post, as on any post a spirit is asked to keep.
-    for k in range(5):
-        zz = pg + 1.05 + k * 0.016
-        G.tube(P["cloth"], Matrix.Identity(4), [(px + 0.112 * math.cos(a), py + 0.112 * math.sin(a), zz + 0.003 * a)
-                                                for a in np.linspace(0, math.tau, 13)], 0.007, segs=4)
-    G.tube(P["cloth"], Matrix.Identity(4), [(px + 0.11, py, pg + 1.09), (px + 0.16, py + 0.03, pg + 0.95), (px + 0.15, py + 0.06, pg + 0.8)],
-           0.01, segs=4)
     return px, py, pg, pivot_z
 
 

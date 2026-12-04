@@ -74,6 +74,16 @@ export const VILLAGE_BRAND_IDS = [
   "kanha_photo_real",
   "shower_jar_real_bc",
   "shower_jar_real_n",
+  "aged_cotton_linen_bc",
+  "aged_cotton_linen_n",
+  "khmer_hol_silk_bc",
+  "khmer_hol_silk_n",
+  "khmer_terracotta_bc",
+  "khmer_terracotta_n",
+  "aged_brass_patina_bc",
+  "aged_brass_patina_n",
+  "khmer_lacquer_bc",
+  "khmer_lacquer_n",
 ] as const;
 
 export type VillageBrandId = (typeof VILLAGE_BRAND_IDS)[number];

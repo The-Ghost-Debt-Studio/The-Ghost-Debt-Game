@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Episode 1 village Khmer rural horror soundscape (Dec 2, 2026):
 # Masters 7 verified CC0 1.0 Freesound recordings into 48 kHz Ogg Opus + AAC (.m4a):
-#   - Distant howling village dogs (ឆ្កែលូ): sfx_ep1_village_dog_howl_1..3
+#   - (Distant howling village dogs moved to make-ep1-horror-pack.sh, Dec 4, 2026)
 #   - Haunting distant bowed Tro / Erhu sighs & scare cue: sfx_ep1_village_tro_sigh_1..2, sfx_ep1_village_tro_scare
 #   - Lonely distant low bamboo flute (Khloy) sigh: sfx_ep1_village_khloy_sigh
 #   - Deep distant pagoda bronze gong: sfx_ep1_village_dark_gong
@@ -55,12 +55,7 @@ one_shot() { # NAME FILE START END TARGET_PEAK FILTERS [FADE_IN] [FADE_OUT]
 }
 
 # --- Distant howling village dogs (ឆ្កែលូ — iconic Khmer ghost omen) ----------------------
-one_shot sfx_ep1_village_dog_howl_1 "$(src 558726)" 0.0 3.45 -8 \
-  "highpass=f=180,lowpass=f=2800,aecho=0.88:0.75:140|290:0.24|0.12" 0.15 0.65
-one_shot sfx_ep1_village_dog_howl_2 "$(src 463694)" 31.0 37.0 -8 \
-  "highpass=f=180,lowpass=f=2500,aecho=0.88:0.72:150|320:0.22|0.10" 0.25 0.90
-one_shot sfx_ep1_village_dog_howl_3 "$(src 463694)" 45.5 52.0 -8 \
-  "highpass=f=180,lowpass=f=2500,aecho=0.88:0.72:160|330:0.22|0.10" 0.25 0.90
+# (moved to tools/audio/make-ep1-horror-pack.sh on Dec 4, 2026: sfx_ep1_village_dog_howl_1..3, the studio's Khmer dog howl)
 
 # --- Distant bowed Tro / Erhu nocturnal sighs (haunting Cambodian horror atmosphere) ------
 ffmpeg -hide_banner -loglevel error -y -i "$(src 569841)" -af "
