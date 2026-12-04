@@ -1,5 +1,10 @@
 import type { Scene } from "@babylonjs/core/scene";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { RelicCraft } from "@/shared/RelicCraft";
+import { villageBrandTextureUrl } from "../village/VillageBrandLibrary";
 import { WallTelephone } from "./WallTelephone";
 import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 
@@ -19,17 +24,41 @@ export class ArrivalModels {
     for (const x of [-0.25, 0.25])
       for (const z of [-0.18, 0.18])
         c.box(table, "arrival_table_leg", [0.055, 0.72, 0.055], [x, 0.36, z], wood);
-    this.note = c.root("arrival_note", [2.7, 0.788, -2.6]);
-    c.box(this.note, "arrival_note_paper", [0.24, 0.004, 0.3], [0, 0, 0], paper);
-    // Raised ink strokes keep the note legible as a written prop under the lamp.
-    for (let i = 0; i < 8; i++)
-      c.box(
-        this.note,
-        "arrival_note_ink",
-        [0.13 + (i % 3) * 0.018, 0.001, 0.002],
-        [0, 0.003, -0.1 + i * 0.025],
-        wood,
-      );
+    this.note = c.root("arrival_note", [2.7, 0.784, -2.6]);
+    // Photorealistic aged Cambodian exercise-book paper with real Khmer handwritten note from Mak Yey
+    const noteMat = new PBRMaterial("M_arrival_mak_yey_note_real", scene);
+    const noteTex = new Texture(
+      villageBrandTextureUrl("mak_yey_note_real"),
+      scene,
+      false,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    noteTex.wrapU = Texture.CLAMP_ADDRESSMODE;
+    noteTex.wrapV = Texture.CLAMP_ADDRESSMODE;
+    noteTex.anisotropicFilteringLevel = 4;
+    const noteBump = new Texture(
+      villageBrandTextureUrl("paper_fiber_n"),
+      scene,
+      false,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    noteBump.level = 0.7;
+    noteMat.albedoTexture = noteTex;
+    noteMat.bumpTexture = noteBump;
+    noteMat.albedoColor = new Color3(0.92, 0.9, 0.86);
+    noteMat.roughness = 0.92;
+    noteMat.metallic = 0;
+    noteMat.maxSimultaneousLights = 8;
+    const sheet = CreateBox(
+      "arrival_note_paper",
+      { width: 0.24, height: 0.003, depth: 0.3 },
+      scene,
+    );
+    sheet.parent = this.note;
+    sheet.rotation.y = 0.08;
+    sheet.material = noteMat;
     const telephone = (this.telephone = new WallTelephone(scene));
     this.phone = telephone.root;
     this.receiver = telephone.receiver;

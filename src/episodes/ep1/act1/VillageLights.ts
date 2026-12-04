@@ -226,7 +226,8 @@ export class VillageLights {
     // priority; none of these has a shadow map, so none claims to.
     for (const light of [this.lamp, this.flash, this.moon, this.sky, ...this.flames])
       light.shadowEnabled = false;
-    scene.requireLightSorting = true;
+    // Only sort lights per mesh when unclustered standalone flames exceed the slot budget
+    scene.requireLightSorting = this.flames.length > this.clustered.length;
     for (const material of scene.materials)
       if (material instanceof PBRMaterial) {
         material.maxSimultaneousLights = this.maxSimultaneousLights;
@@ -267,6 +268,7 @@ export class VillageLights {
   private blackoutRemaining = 0;
   private blackoutDuration = 0.45;
   private flickerBurstRemaining = 0;
+  private fogPickTimer = 0;
   private readonly gusts: number[] = [];
   private readonly warmLamp = Color3.FromHexString("#FFD4A0");
 
@@ -303,6 +305,9 @@ export class VillageLights {
     for (let i = 0; i < this.flames.length; i++) {
       const light = this.flames[i];
       const meta = this.flameMeta[i];
+      const d2 = Vector3.DistanceSquared(eyePos, light.position);
+      // Skip per-frame flicker trig on distant flames deep in the fog (> 36 m away)
+      if (d2 > 1296 && !inBlackout && !burst && !meta.funeral) continue;
       const p = this.phases[i];
       const hanging = !meta.funeral
         ? 1
@@ -312,7 +317,7 @@ export class VillageLights {
       let flicker = meta.isBulb
         ? 0.97 + 0.03 * Math.sin(t * 50 + p) * (Math.sin(t * 0.7 + p) > 0.97 ? 8 : 0)
         : 0.88 + 0.07 * Math.sin(t * 8.3 + p) + 0.05 * Math.sin(t * 15.1 + p * 2);
-      if (draught && !meta.isBulb && !meta.isFire) {
+      if (draught && !meta.isBulb && !meta.isFire && d2 < 256) {
         const at = light.position;
         const target = draught.at(at.x, at.y, at.z);
         const g0 = this.gusts[i] ?? 0;
@@ -320,7 +325,7 @@ export class VillageLights {
         this.gusts[i] = g;
         flicker *= 1 - g * (0.4 + 0.2 * Math.sin(t * 31 + p * 3));
       }
-      if ((inBlackout || burst) && Vector3.DistanceSquared(eyePos, light.position) < 225) {
+      if ((inBlackout || burst) && d2 < 225) {
         flicker *= inBlackout
           ? 0.04
           : Math.sin(t * 58 + p) > -0.15
@@ -334,7 +339,11 @@ export class VillageLights {
         hanging *
         Math.max(0, flicker);
     }
-    this.chooseFogLights();
+    this.fogPickTimer -= dt;
+    if (this.fogPickTimer <= 0) {
+      this.fogPickTimer = 0.15;
+      this.chooseFogLights();
+    }
     // Strong enough for a warm pool round Sora that the dark eats a few metres out.
     // With her near, the flame gutters a little in the still air, as in a draught; its
     // colour stays a kerosene flame's.

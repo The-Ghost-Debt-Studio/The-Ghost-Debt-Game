@@ -18,11 +18,19 @@ const SET_FOR: Record<Surface, StepSet> = {
   stone: "stone",
   water: "mud",
 };
-/** Evens out the takes: the grass-based sets are quieter than wood and stone. */
-const TRIM: Record<StepSet, number> = { teak: 1, stone: 0.9, leaves: 1.1, dirt: 1.4, mud: 1.5 };
+/** Evens out the takes: natural, grounded volume under the night ambience. */
+const TRIM: Record<StepSet, number> = {
+  teak: 0.72,
+  stone: 0.66,
+  leaves: 0.78,
+  dirt: 0.86,
+  mud: 0.88,
+};
 /** Sora walking: her steps sit under the night, never over it. */
 const WALK_VOLUME = 0.3;
 const SUCTIONS = 4;
+/** Minimum ms between footsteps so uneven micro-slopes never stutter-fire. */
+const MIN_STEP_INTERVAL_MS = 220;
 
 /** The URLs of one recorded take, Opus first and AAC as the fallback. */
 export function stepUrls(set: StepSet, take: number): string[] {
@@ -53,6 +61,7 @@ export function stepVolume(loudness: number): number {
 export class Footsteps {
   private readonly last = new Map<StepSet, number>();
   private lastSuction = 0;
+  private lastStepAt = 0;
   private readonly rand = seededRandom(711);
 
   private constructor(
@@ -95,6 +104,9 @@ export class Footsteps {
   }
 
   private step(surface: Surface, loudness: number): void {
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (now - this.lastStepAt < MIN_STEP_INTERVAL_MS) return;
+    this.lastStepAt = now;
     const set = Footsteps.setFor(surface);
     const takes = this.sets.get(set) ?? [];
     if (takes.length === 0) return;
@@ -102,15 +114,15 @@ export class Footsteps {
     this.last.set(set, k);
     const volume = stepVolume(loudness) * TRIM[set];
     const take = takes[k];
-    take.playbackRate = 0.94 + this.rand() * 0.12;
-    take.play({ volume: volume * (0.85 + this.rand() * 0.3) });
+    take.playbackRate = 0.965 + this.rand() * 0.07;
+    take.play({ volume: volume * (0.9 + this.rand() * 0.16) });
     if (set === "mud") {
       const s = pickTake(this.suctions.length, this.lastSuction, this.rand);
       this.lastSuction = s;
       const suction = this.suctions[s];
-      suction.playbackRate = 0.9 + this.rand() * 0.2;
-      // The foot comes free a moment after it lands.
-      suction.play({ volume: volume * (0.25 + this.rand() * 0.25), waitTime: 0.06 });
+      suction.playbackRate = 0.94 + this.rand() * 0.12;
+      // Subtle low-frequency wet earth release as the sole lifts off damp soil.
+      suction.play({ volume: volume * (0.1 + this.rand() * 0.08), waitTime: 0.05 });
     }
   }
 }

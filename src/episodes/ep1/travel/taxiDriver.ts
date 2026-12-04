@@ -186,7 +186,7 @@ export function taxiSoraBody(t: number): SoraBodyPose {
 
   // Post-mirror-scare lingering nervous grip that slowly releases as the road quiets
   const mirrorAftershock =
-    window(t, TAXI_MIRROR.seated.from, TAXI_MIRROR.seated.to + 3.4, 0.08, 2.2) * 0.68;
+    window(t, TAXI_MIRROR.seated.from, TAXI_MIRROR.seated.to + 3.4, 0.08, 2.2) * 0.82;
   // Microscopic adrenaline hand tremor right after big shocks
   const tremor = flinch > 0.14 ? Math.sin(t * 62) * 0.09 * flinch : 0;
   const tense_grip = clamp01(Math.max(anxiety * 0.42, flinch * 0.96, mirrorAftershock) + tremor);
