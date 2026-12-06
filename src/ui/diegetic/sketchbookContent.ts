@@ -27,6 +27,8 @@ export interface SketchEntry {
   text?: string;
   /** Live notebook headings and compact checklist/checkpoint text. */
   heading?: string;
+  /** Quiet archival subtitle / role caption under a heading (e.g. character role or date). */
+  subtitle?: string;
   smallText?: string;
   /** Keep a live checklist on the facing page of its objective. */
   pageBreakBefore?: boolean;
