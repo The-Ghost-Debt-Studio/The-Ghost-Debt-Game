@@ -33,6 +33,8 @@ export class KeyboardMouseInput implements InputSource {
   private crouchLatched = false;
   private lookX = 0;
   private lookY = 0;
+  /** Drops the single bogus cursor-warp mousemove event Chromium emits on macOS right after pointer lock engages. */
+  private skipNextMove = false;
   private readonly abort = new AbortController();
   private touch = false;
   private touchEngaged = false;
@@ -56,11 +58,29 @@ export class KeyboardMouseInput implements InputSource {
     window.addEventListener("blur", () => this.held.clear(), { signal });
     canvas.addEventListener("click", () => void this.lockPointer(), { signal });
     document.addEventListener(
+      "pointerlockchange",
+      () => {
+        this.lookX = 0;
+        this.lookY = 0;
+        this.skipNextMove = document.pointerLockElement === canvas;
+      },
+      { signal },
+    );
+    document.addEventListener(
       "mousemove",
       (e) => {
         if (document.pointerLockElement !== canvas) return;
-        this.lookX += e.movementX;
-        this.lookY += e.movementY;
+        if (this.skipNextMove) {
+          this.skipNextMove = false;
+          return;
+        }
+        const dx = e.movementX;
+        const dy = e.movementY;
+        // Reject non-finite or abnormal OS/Chromium pointer-lock warp spikes (>300 px in one event).
+        if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+        if (Math.abs(dx) > 300 || Math.abs(dy) > 300) return;
+        this.lookX += dx;
+        this.lookY += dy;
       },
       { signal },
     );
@@ -140,8 +160,11 @@ export class KeyboardMouseInput implements InputSource {
   }
 
   consumeLook(out: { yaw: number; pitch: number }): void {
-    out.yaw = this.lookX * this.sensitivity;
-    out.pitch = this.lookY * this.sensitivity * (this.invertY ? -1 : 1);
+    // Clamp per-frame accumulated look delta so frame hitches can never spin the camera uncontrollably.
+    const clampedX = Math.max(-240, Math.min(240, Number.isFinite(this.lookX) ? this.lookX : 0));
+    const clampedY = Math.max(-240, Math.min(240, Number.isFinite(this.lookY) ? this.lookY : 0));
+    out.yaw = clampedX * this.sensitivity;
+    out.pitch = clampedY * this.sensitivity * (this.invertY ? -1 : 1);
     this.lookX = 0;
     this.lookY = 0;
   }
@@ -169,6 +192,16 @@ export class KeyboardMouseInput implements InputSource {
       return;
     }
     if (this.pointerLocked || typeof this.canvas.requestPointerLock !== "function") return;
+    const isMac =
+      typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || navigator.userAgent);
+    if (isMac) {
+      // macOS Chromium pointer lock with unadjustedMovement produces unstable cursor-recenter spikes;
+      // standard pointer lock keeps mouse/trackpad rotation smooth and deterministic.
+      await this.canvas.requestPointerLock().catch((error: unknown) => {
+        console.warn("[Input] pointer lock refused", error);
+      });
+      return;
+    }
     try {
       await this.canvas.requestPointerLock({ unadjustedMovement: true });
     } catch {

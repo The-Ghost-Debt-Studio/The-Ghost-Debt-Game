@@ -1,5 +1,11 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { KRASUE_PADDY_PATHS, type PaddyFlightPath } from "../data/krasue";
+import {
+  KRASUE_PADDY_PATHS,
+  KRASUE_ROOFTOP_PATHS,
+  rooftopOverheadAnchor,
+  type PaddyFlightPath,
+  type RooftopSide,
+} from "../data/krasue";
 
 export type KrasueState =
   "dormant" | "drifting" | "alert" | "approaching" | "pass" | "hunting" | "caught" | "retreating";
@@ -79,6 +85,9 @@ export class KrasueBrain {
   escapes = 0;
   /** Incremented each time a new rice-field appearance starts. */
   sightings = 0;
+  /** True while flying a rooftop/attic gable lookout sighting where Sora must close the lamp & crouch to hide. */
+  rooftopMode = false;
+  rooftopSide: RooftopSide = "south";
 
   private stateAge = 0;
   private waitRemaining = KRASUE_FIRST_WAIT;
@@ -89,6 +98,7 @@ export class KrasueBrain {
   private hideProgress = 0;
   private readonly passTarget = new Vector3();
   private readonly curveGoal = new Vector3();
+  private readonly windowPeerGoal = new Vector3();
 
   get hidden(): boolean {
     return this.state === "dormant";
@@ -125,6 +135,7 @@ export class KrasueBrain {
         ? ((pathIndex % KRASUE_PADDY_PATHS.length) + KRASUE_PADDY_PATHS.length) %
           KRASUE_PADDY_PATHS.length
         : this.pathIndex++ % KRASUE_PADDY_PATHS.length;
+    this.rooftopMode = false;
     this.path = KRASUE_PADDY_PATHS[idx];
     this.splineSeg = 0;
     this.splineU = 0;
@@ -138,7 +149,30 @@ export class KrasueBrain {
     // Always begins calm & emerald-green (no attack until disturbed)
     this.redness = this.path.baseRedness;
     this.agitation = 0;
+    this.hideProgress = 0;
     this.speed = 2.4;
+    this.sightings++;
+    this.setState("drifting");
+  }
+
+  /** Forces an immediate attic roof-rafter flyby where Sora sees the Krasue through the rafters and must close her lamp & crouch to hide. */
+  summonRooftop(side: RooftopSide = "south"): void {
+    this.rooftopMode = true;
+    this.rooftopSide = side;
+    this.path = KRASUE_ROOFTOP_PATHS[side];
+    this.splineSeg = 0;
+    this.splineU = 0;
+    this.position.copyFrom(this.path.waypoints[0]);
+    if (this.path.waypoints.length > 1) {
+      this.direction
+        .copyFrom(this.path.waypoints[1])
+        .subtractInPlace(this.path.waypoints[0])
+        .normalize();
+    }
+    this.redness = 0;
+    this.agitation = 0;
+    this.hideProgress = 0;
+    this.speed = 1.9;
     this.sightings++;
     this.setState("drifting");
   }
@@ -165,10 +199,14 @@ export class KrasueBrain {
     }
 
     const dist = Vector3.Distance(this.position, playerEye);
-    const disturbed =
-      playerExposed &&
-      dist < KRASUE_DISTURB_RANGE &&
-      ((lampOpen && (playerLookingAtKrasue || dist < 21)) || (playerLookingAtKrasue && dist < 17));
+    const rooftopDisturbed =
+      this.rooftopMode && playerExposed && dist < 26 && (lampOpen || !playerHiddenInDark);
+    const disturbed = this.rooftopMode
+      ? rooftopDisturbed
+      : playerExposed &&
+        dist < KRASUE_DISTURB_RANGE &&
+        ((lampOpen && (playerLookingAtKrasue || dist < 21)) ||
+          (playerLookingAtKrasue && dist < 17));
 
     if (this.state === "drifting") {
       // Smooth Catmull-Rom curved flight with gentle breathing buoyancy over the flooded rice
@@ -177,7 +215,7 @@ export class KrasueBrain {
         1,
         Vector3.Distance(pts[this.splineSeg], pts[Math.min(pts.length - 1, this.splineSeg + 1)]),
       );
-      const cruiseSpeed = 2.55 + 0.35 * Math.sin(this.elapsed * 0.55);
+      const cruiseSpeed = (this.rooftopMode ? 1.85 : 2.55) + 0.28 * Math.sin(this.elapsed * 0.55);
       this.splineU += (dt * cruiseSpeed) / segLen;
       while (this.splineU >= 1 && this.splineSeg < pts.length - 2) {
         this.splineU -= 1;
@@ -194,9 +232,10 @@ export class KrasueBrain {
       this.flyTo(this.curveGoal, dt * (cruiseSpeed + 1.2));
 
       if (disturbed) {
-        this.agitation = Math.min(1, this.agitation + dt * (lampOpen ? 0.38 : 0.2));
+        const rate = this.rooftopMode ? (lampOpen ? 0.34 : 0.18) : lampOpen ? 0.38 : 0.2;
+        this.agitation = Math.min(1, this.agitation + dt * rate);
       } else {
-        this.agitation = Math.max(0, this.agitation - dt * 0.32);
+        this.agitation = Math.max(0, this.agitation - dt * 0.36);
       }
 
       // Calm green (`0`) while undisturbed; shifts smoothly toward red as agitation climbs
@@ -205,6 +244,7 @@ export class KrasueBrain {
 
       if (this.agitation >= 0.65) {
         this.alerts++;
+        this.hideProgress = 0;
         this.setState("alert");
         return;
       }
@@ -212,6 +252,42 @@ export class KrasueBrain {
     }
 
     if (this.state === "alert") {
+      if (this.rooftopMode) {
+        // Looms menacingly right OUTSIDE the sloped wooden roof rafters in front of Sora, peering down at her!
+        const hover = rooftopOverheadAnchor(playerEye, this.rooftopSide, 1.05);
+        this.windowPeerGoal.set(
+          hover.x + Math.sin(this.elapsed * 1.15) * 0.42,
+          hover.y + Math.sin(this.elapsed * 1.9) * 0.14,
+          hover.z + Math.cos(this.elapsed * 0.95) * 0.22,
+        );
+        this.flyTo(this.windowPeerGoal, dt * 3.2);
+        const toSora = playerEye.subtract(this.position);
+        if (toSora.lengthSquared() > 1e-4) this.direction.copyFrom(toSora).normalize();
+        if (!playerExposed) {
+          this.escapes++;
+          this.beginRetreat();
+          return;
+        }
+        if (!lampOpen && playerHiddenInDark) {
+          // Sora closed the lamp & crouched low in the dark — she searches outside the rafters, cools down & drifts off
+          this.hideProgress += dt;
+          this.redness += (0.28 - this.redness) * Math.min(1, dt * 1.6);
+          if (this.hideProgress >= 2.1) {
+            this.escapes++;
+            this.beginRetreat();
+            return;
+          }
+          return;
+        }
+        this.hideProgress = Math.max(0, this.hideProgress - dt * 1.4);
+        this.redness += (1 - this.redness) * Math.min(1, dt * 5.0);
+        if (this.stateAge >= 3.5) {
+          this.speed = 4.2;
+          this.setState("approaching");
+        }
+        return;
+      }
+
       // Hovers smoothly, turning its glowing blood-red viscera directly toward Sora as a clear warning
       this.redness += (1 - this.redness) * Math.min(1, dt * 5.0);
       this.position.y += Math.sin(this.elapsed * 1.9) * 0.08 * dt;
@@ -232,6 +308,37 @@ export class KrasueBrain {
     }
 
     if (this.state === "approaching") {
+      if (this.rooftopMode) {
+        const anchor = rooftopOverheadAnchor(playerEye, this.rooftopSide, 0.65);
+        if (!playerExposed) {
+          this.escapes++;
+          this.beginRetreat();
+          return;
+        }
+        if (!lampOpen && playerHiddenInDark) {
+          // Last-second lamp close + crouch brakes her outside the roof rafters and breaks lock-on
+          this.hideProgress += dt;
+          this.redness += (0.25 - this.redness) * Math.min(1, dt * 2.0);
+          if (this.hideProgress >= 1.5) {
+            this.escapes++;
+            this.beginRetreat();
+            return;
+          }
+          return;
+        }
+        this.hideProgress = Math.max(0, this.hideProgress - dt * 1.2);
+        this.redness += (1 - this.redness) * Math.min(1, dt * 5.5);
+        this.speed = Math.min(6.0, this.speed + dt * 1.8);
+        this.flyTo(anchor, dt * this.speed);
+        if (Vector3.Distance(this.position, anchor) <= 0.9) {
+          this.passes++;
+          const outZ = this.rooftopSide === "south" ? 12 : -12;
+          this.passTarget.set(anchor.x - 4, 15.8, anchor.z + outZ);
+          this.setState("pass");
+        }
+        return;
+      }
+
       this.redness += (1 - this.redness) * Math.min(1, dt * 5.5);
       if (!playerExposed || (!lampOpen && !playerLookingAtKrasue)) {
         this.agitation = Math.max(0, this.agitation - dt * 0.55);
@@ -266,6 +373,7 @@ export class KrasueBrain {
       this.redness = 1;
       this.flyTo(this.passTarget, dt * 11.8);
       if (
+        !this.rooftopMode &&
         this.stateAge >= 1.35 &&
         playerExposed &&
         (lampOpen || (playerLookingAtKrasue && dist < 24))
@@ -325,6 +433,7 @@ export class KrasueBrain {
       // If Sora provocatively flashes an open lamp while the Krasue is still glowing red nearby,
       // she snaps back into a deadly pursuit!
       if (
+        !this.rooftopMode &&
         this.passes > 0 &&
         this.redness > 0.45 &&
         playerExposed &&
@@ -360,6 +469,7 @@ export class KrasueBrain {
   }
 
   private goDormant(customWait?: number): void {
+    this.rooftopMode = false;
     this.setState("dormant");
     const span = KRASUE_DORMANT_MAX - KRASUE_DORMANT_MIN;
     const pseudo = Math.abs(Math.sin(this.elapsed * 1.37 + this.sightings * 2.13));

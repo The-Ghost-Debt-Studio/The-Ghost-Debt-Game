@@ -3,7 +3,13 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Axis } from "@babylonjs/core/Maths/math.axis";
 import type { Game } from "@/core/Game";
 import type { Vigil } from "../act1/Vigil";
-import { exposedToPaddies, inKrasueTerritory } from "../data/krasue";
+import {
+  exposedToPaddies,
+  inAtticRoom,
+  inKrasueTerritory,
+  rooftopSideFor,
+  type RooftopSide,
+} from "../data/krasue";
 import { language } from "@/data/strings";
 import type { VillageAudio } from "../audio/VillageAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
@@ -51,6 +57,11 @@ export class KrasueEncounter {
   private recovering = false;
   /** Sora has warned herself once when it turns blood-red toward her lamp. */
   private warned = false;
+  /** Time spent in the attic / rooftop room waiting for a gable window Krasue pass. */
+  private rooftopWait = 0;
+  /** Quiet cooldown (s) after a rooftop pass finishes before another can occur in the attic. */
+  private rooftopCooldown = 0;
+  private wasRooftopMode = false;
   private readonly abort = new AbortController();
 
   constructor(
@@ -96,7 +107,7 @@ export class KrasueEncounter {
 
   /** 0–1 horror danger level for dynamic heartbeat & peripheral vignette. */
   get danger(): number {
-    if (this.brain.hidden || this.recovering) return 0;
+    if (this.brain.hidden || this.brain.state === "retreating" || this.recovering) return 0;
     const dist = Vector3.Distance(this.game.camera.globalPosition, this.brain.position);
     const near = Math.max(0, Math.min(1, (26 - dist) / 22));
     if (this.brain.state === "hunting") return Math.max(0.68, near);
@@ -106,12 +117,44 @@ export class KrasueEncounter {
     return near * 0.22;
   }
 
-  /** Urgent diegetic survival banner while locked in a blood-red pursuit. */
+  /** Urgent diegetic survival banner while locked in a blood-red pursuit or rooftop window sighting. */
   get banner(): string | undefined {
-    if (this.brain.state !== "hunting" || this.recovering) return undefined;
-    return this.vigil.lamp.state === "open"
+    if (this.recovering || this.brain.hidden) return undefined;
+    const lampOpen = this.vigil.lamp.state === "open";
+    const crouched = this.game.player.stance === "crouch";
+    if (
+      this.brain.rooftopMode &&
+      (this.brain.state === "drifting" ||
+        this.brain.state === "alert" ||
+        this.brain.state === "approaching")
+    ) {
+      if (lampOpen && !crouched) {
+        return "KRASUE OVER THE ROOF — CLOSE LAMP (F) AND CROUCH TO HIDE (C)";
+      }
+      if (lampOpen) {
+        return "KRASUE SPOTS YOUR LIGHT — CLOSE LAMP (F) TO HIDE";
+      }
+      if (!crouched) {
+        return "KRASUE OVER THE ROOF — CROUCH TO HIDE (C)";
+      }
+      return "STAY HIDDEN IN THE DARK UNTIL THE KRASUE PASSES…";
+    }
+    if (this.brain.state !== "hunting") return undefined;
+    return lampOpen
       ? "BLOOD-RED KRASUE — DOUSE LAMP (F) OR RUN FOR SHELTER"
       : "BLOOD-RED KRASUE — REACH A ROOF OR CROUCH STILL IN THE DARK";
+  }
+
+  /** Forces an immediate attic roof-rafter flyby (story trigger or live QA). */
+  summonRooftop(side?: RooftopSide): void {
+    if (this.stopped || this.recovering) return;
+    this.game.camera.getDirectionToRef(Axis.Z, this.forward);
+    const pick = side ?? rooftopSideFor(this.game.player.feet, this.forward.z);
+    this.rooftopWait = 0;
+    this.wasRooftopMode = true;
+    this.brain.summonRooftop(pick);
+    this.villageAudio?.play("krasueLaugh", this.brain.position, 0.85);
+    this.laughIn = 7 + Math.random() * 4;
   }
 
   /** Forces an immediate blood-red pursuit for story escalations or live QA. */
@@ -159,14 +202,50 @@ export class KrasueEncounter {
       dist > 0.5 &&
       Vector3.Dot(this.forward, toKrasue.scale(1 / dist)) > 0.72;
     const gateOpen = g.flags.get("ep1.puzzle.gate.open", false);
-    // While dormant, only allow autonomous spawns once Sora enters the flooded paddies/yard past the gate.
-    // Once already summoned/visible, use full outdoor exposure checks so counterplay always works.
-    const exposed = this.brain.hidden ? inKrasueTerritory(feet, gateOpen) : exposedToPaddies(feet);
-    const lampOpen = this.vigil.lamp.state === "open";
-    const crouchingOrStill =
-      g.player.stance === "crouch" || (typeof g.player.speed === "number" && g.player.speed < 0.35);
+    const inAttic = inAtticRoom(feet);
+    this.rooftopCooldown = Math.max(0, this.rooftopCooldown - dt);
 
-    this.brain.update(dt, eye, looking, lampOpen, exposed, crouchingOrStill);
+    // Rooftop Room sighting: shortly after Sora climbs into the attic, the Krasue glides right
+    // outside the sloped wooden roof rafters in front of her so she spots her and must close the
+    // lamp (F) and crouch to hide (C)!
+    if (inAttic && this.brain.hidden && this.rooftopCooldown <= 0) {
+      this.rooftopWait += dt;
+      if (this.rooftopWait >= 0.8) {
+        this.summonRooftop(rooftopSideFor(feet, this.forward.z));
+      }
+    } else if (!inAttic) {
+      this.rooftopWait = 0;
+    }
+
+    const lampOpen = this.vigil.lamp.state === "open";
+    const crouched = g.player.stance === "crouch";
+    // While dormant, only allow autonomous outdoor spawns once Sora enters the flooded paddies/yard past the gate.
+    // While in rooftop mode, exposure tracks staying in the attic and hiding requires lamp closed + crouched!
+    const exposed = this.brain.rooftopMode
+      ? inAttic
+      : this.brain.hidden
+        ? inKrasueTerritory(feet, gateOpen)
+        : exposedToPaddies(feet);
+    const hiddenInDark = this.brain.rooftopMode
+      ? !lampOpen && crouched
+      : crouched || (typeof g.player.speed === "number" && g.player.speed < 0.35);
+
+    const prevState = this.brain.state;
+    this.brain.update(dt, eye, looking, lampOpen, exposed, hiddenInDark);
+
+    // The moment the Krasue retreats or vanishes across ANY encounter (attic rooftop, paddies,
+    // yard), clear any transient camera shake/roll so player mouse rotation stays rock-steady.
+    if (
+      prevState !== this.brain.state &&
+      (this.brain.state === "retreating" || this.brain.state === "dormant")
+    ) {
+      g.player.stabilizeCamera?.();
+    }
+
+    if (this.wasRooftopMode && !this.brain.rooftopMode) {
+      this.wasRooftopMode = false;
+      this.rooftopCooldown = 22;
+    }
 
     // Green -> Blood-Red Alert: scary horror sting + Krasue warning cry
     if (this.brain.alerts !== this.lastAlert) {
@@ -178,13 +257,12 @@ export class KrasueEncounter {
       }
     }
 
-    // Blood-Red Attack Pass: terrifying shriek + horror shock + lamp blown out
+    // Blood-Red Attack Pass: terrifying shriek + horror flash + lamp blown out (never yanks camera rotation)
     if (this.brain.passes !== this.lastPass) {
       this.lastPass = this.brain.passes;
       this.screamAt = this.brain.elapsed;
       this.villageAudio?.playScare("krasueAttack", this.brain.position);
       g.atmosphere.scare();
-      g.player.jolt?.(0.85);
       if (this.vigil.lamp.burning) this.vigil.lamp.putOut();
       this.say("E1-K02-PASS");
     }
@@ -194,7 +272,6 @@ export class KrasueEncounter {
       this.lastHunt = this.brain.hunts;
       this.screamAt = this.brain.elapsed;
       this.villageAudio?.playScare("krasueAttack", this.brain.position);
-      g.player.jolt?.(0.75);
       this.say("E1-K03-HUNT");
     }
 
@@ -258,6 +335,7 @@ export class KrasueEncounter {
     this.voice?.stop(true);
     g.bus?.emit?.("player:caught", { by: "krasue" });
     g.cutscene = true;
+    g.input?.clear?.();
     if (g.gated) {
       g.gated.holdStill = true;
       g.gated.holdLook = true;
@@ -267,31 +345,36 @@ export class KrasueEncounter {
     g.hints?.hide?.();
     if (this.vigil.lamp.burning) this.vigil.lamp.putOut();
 
-    const eye = g.camera.globalPosition;
-    g.camera.getDirectionToRef(Axis.Z, this.forward);
-    this.model.confront?.(eye, this.forward, 0.58);
-    this.villageAudio?.playScare("krasueCaught", eye);
-    g.atmosphere.scare();
-    g.player.jolt?.(1.2);
+    try {
+      const eye = g.camera.globalPosition;
+      g.camera.getDirectionToRef(Axis.Z, this.forward);
+      this.model.confront?.(eye, this.forward, 0.58);
+      this.villageAudio?.playScare("krasueCaught", eye);
+      g.atmosphere.scare();
 
-    await after(0.75);
-    this.caught.hidden = false;
-    await after(0.85);
-    if (g.fade) await g.fade.to(1, 0.45);
+      await after(0.75);
+      this.caught.hidden = false;
+      await after(0.85);
+      if (g.fade) await g.fade.to(1, 0.45);
 
-    this.reset();
-    g.player.teleport?.(SHELTER_RESPAWN, 0);
-    if (typeof g.player.pitch === "number") g.player.pitch = 0;
-    g.player.resetStamina?.();
-    this.caught.hidden = true;
+      this.reset();
+      g.player.teleport?.(SHELTER_RESPAWN, 0);
+      if (typeof g.player.pitch === "number") g.player.pitch = 0;
+      g.player.stabilizeCamera?.();
+      g.player.resetStamina?.();
+      this.caught.hidden = true;
 
-    if (g.fade) await g.fade.to(0, 0.7);
-    g.cutscene = false;
-    if (g.gated) {
-      g.gated.holdStill = false;
-      g.gated.holdLook = false;
+      if (g.fade) await g.fade.to(0, 0.7);
+    } finally {
+      g.input?.clear?.();
+      g.player.stabilizeCamera?.();
+      g.cutscene = false;
+      if (g.gated) {
+        g.gated.holdStill = false;
+        g.gated.holdLook = false;
+      }
+      this.recovering = false;
     }
-    this.recovering = false;
     this.say("E1-K06-RECOVER");
   }
 
@@ -351,6 +434,7 @@ export class KrasueEncounter {
     this.model.root.setEnabled(false);
     this.model.redness = 0;
     this.warning.hidden = true;
+    this.game.player?.stabilizeCamera?.();
     this.silence();
   }
 

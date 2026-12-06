@@ -98,7 +98,8 @@ const rawPatchBytes = statSync(patchPath).size;
   );
 }
 const DETAIL_MAPS = "@(*_N|*_n|*_nor_gl*|*_ORM|*_arm*)";
-const CRISP_ART = "@(*caltex_oil_tin*|*krama_check*|*khmer_hol_silk*|*banana_leaf*)";
+const CRISP_ART =
+  "@(*caltex_oil_tin*|*krama_check*|*khmer_hol_silk*|*banana_leaf*|*noodle_pack_*|*carton_box*|*kuyteav_broth*|*sign_*|*barber_towel*|*kitchen_thatch_under*)";
 const uastcRdo = ["--rdo", "--rdo-lambda", "2.2", "--rdo-dictionary-size", "4096", "--zstd", "18"];
 
 // Each __stub__* material has a unique baseColorFactor + roughnessFactor assigned above,
@@ -262,6 +263,31 @@ const REMOVE_EXACT = new Set([
   "vroad_shop_3_ph_jug_01",
   "vroad_shop_4_ph_vintage_oil_lamp",
   "vroad_shop_5_ph_vintage_oil_lamp",
+  // Round 10 (Image 6): Remove EVERY instance of the deformed horizontal scanned broom (`broom.glb`)
+  // across the ENTIRE Village Scene (west gallery, kitchen house, and roadside shops 2, 5, 6, 7)!
+  "broom.002",
+  "house_broom_5",
+  "broom.004",
+  "fs_kitchen_broom_13",
+  "vroad_shop_2_broom",
+  "vroad_shop_5_broom",
+  "vroad_shop_6_broom",
+  "vroad_shop_7_broom",
+  // Round 10 (Image 8): Remove the broken cartoony doll from Kanha's bed!
+  "kanha_nr_doll_cloth",
+  "kanha_nr_doll_dress",
+  "kanha_nr_doll_hair",
+  // Round 10 (Image 7): Remove legacy flat untextured peg cloths in the stair/loom room (keep cloth-sim krama!)
+  "dress_loom_silk_0_nr_silk",
+  "dress_loom_silk_2_nr_silk",
+  // Round 11 (Image 7): Remove flat smooth beige ceiling slab (`fs_kitchen_inside_rk_soot`) hiding the pitched
+  // kitchen thatch roof & remove unused orphan floating floor plank (`kitchen_drawer`/`interact_kitchen_drawer`)!
+  "fs_kitchen_inside_rk_soot",
+  "kitchen_drawer",
+  "interact_kitchen_drawer",
+  // Round 12: Remove attic vertical standing photo without a stand (`standing_picture_frame_01.001`).
+  // (Keep original solid attic gables intact — the Krasue is seen directly overhead through the open roof rafters!)
+  "standing_picture_frame_01.001",
 ]);
 
 const REMOVE_PREFIXES = [
@@ -276,6 +302,7 @@ const REMOVE_PREFIXES = [
   "r5_attic_frame",
   "r5_attic_floor",
   "r5_attic_stair",
+  "r5_attic_props",
   "r5_kitchen_ext",
   "r5_servants_ext",
   "r5_barn_ext",
@@ -287,15 +314,19 @@ const REMOVE_PREFIXES = [
 ];
 
 // Rebuilt Kit-emitted roadside shop interiors & veranda fixtures across ALL 8 shops (0..7)
-// (preserve scanned rice sacks, wicker baskets, and produce placed alongside them in shop 3!)
 const REBUILT_SHOP_KIT_RE =
   /^vroad_goods_[0-7]_(matte|gloss|metal|glass|glass_amber|glass_green|glass_blue|label|dial_glow|led_red|crt_static|shop_.*)$/;
+// Round 10 (Image 1): Remove old crooked Shop 3 grocery floor baskets, vertical coral ginger, loose produce
+// & scattered rice sacks so our clean organized slatted produce rack + flat-laid ginger rebuild replaces them!
+const OLD_GROCERY_PRODUCE_RE =
+  /^vroad_goods_3_(basket|food_ginger_01|food_lime_01|yellow_onion|rice_sack)(\.\d+)?$/;
 
 const shouldRemove = (name) =>
   patchNodeNames.has(name) ||
   REMOVE_EXACT.has(name) ||
   REMOVE_PREFIXES.some((p) => name.startsWith(p)) ||
   REBUILT_SHOP_KIT_RE.test(name) ||
+  OLD_GROCERY_PRODUCE_RE.test(name) ||
   /^col_attic_floor_\d+$/.test(name) ||
   /^col_attic_bound_/.test(name) ||
   /^col_attic_(stair|well)/.test(name) ||
@@ -319,25 +350,6 @@ function transformPt(m, x, y, z) {
     m[1] * x + m[5] * y + m[9] * z + m[13],
     m[2] * x + m[6] * y + m[10] * z + m[14],
   ];
-}
-
-function getWorldYBounds(node) {
-  const mesh = node?.getMesh();
-  if (!mesh) return null;
-  const m = node.getWorldMatrix();
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (const prim of mesh.listPrimitives()) {
-    const pos = prim.getAttribute("POSITION");
-    if (!pos) continue;
-    for (let i = 0; i < pos.getCount(); i++) {
-      const v = pos.getElement(i, [0, 0, 0]);
-      const y = m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13];
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-    }
-  }
-  return Number.isFinite(minY) ? { minY, maxY } : null;
 }
 
 // Shot 15: Strip ONLY the crude solid-black altar cube island (X > 1.7, Z > -24.1) from kanha_ep1_colonial_trim.001
@@ -371,32 +383,45 @@ if (kanhaTrim?.getMesh()) {
   }
 }
 
-// Shot 14: Lift Kanha's doll cleanly ON TOP of her floral mattress so zero parts sink through it
-const kanhaMattress = root.listNodes().find((n) => n.getName() === "dress_kanha_hp_pillow_floral");
-const kanhaDollNodes = ["kanha_nr_doll_cloth", "kanha_nr_doll_dress", "kanha_nr_doll_hair"]
-  .map((nm) => root.listNodes().find((n) => n.getName() === nm))
-  .filter(Boolean);
-if (kanhaMattress && kanhaDollNodes.length > 0) {
-  const mb = getWorldYBounds(kanhaMattress);
-  const dollMins = kanhaDollNodes
-    .map(getWorldYBounds)
-    .filter(Boolean)
-    .map((b) => b.minY);
-  if (mb && dollMins.length > 0) {
-    const curMinY = Math.min(...dollMins);
-    const targetMinY = mb.maxY - 0.002;
-    const dy = targetMinY - curMinY;
-    if (Math.abs(dy) > 0.001) {
-      for (const dn of kanhaDollNodes) {
-        const t = dn.getTranslation();
-        dn.setTranslation([t[0], t[1] + dy, t[2]]);
-      }
+// Round 10 (Image 9): Strip ONLY the old rustic bare-bark gate posts & overhead hewn timber beam
+// inside the compound gate opening so our redesigned 1999–2000s Cambodian concrete-pier &
+// wrought-iron compound gate + overhead funeral cloth banner stand 100% cleanly unobstructed!
+for (const [nodeName, maxAbsX, minY] of [
+  ["fs_fence_rk_bark", 2.55, -Infinity],
+  ["fs_fence_rk_hewn", 2.65, 1.75],
+]) {
+  const fenceNode = root.listNodes().find((n) => n.getName() === nodeName);
+  if (!fenceNode?.getMesh()) continue;
+  const wm = fenceNode.getWorldMatrix();
+  for (const prim of fenceNode.getMesh().listPrimitives()) {
+    const pos = prim.getAttribute("POSITION");
+    const idx = prim.getIndices();
+    if (!pos || !idx) continue;
+    const kept = [];
+    for (let i = 0; i < idx.getCount(); i += 3) {
+      const i0 = idx.getScalar(i);
+      const i1 = idx.getScalar(i + 1);
+      const i2 = idx.getScalar(i + 2);
+      const w0 = transformPt(wm, ...pos.getElement(i0, [0, 0, 0]));
+      const w1 = transformPt(wm, ...pos.getElement(i1, [0, 0, 0]));
+      const w2 = transformPt(wm, ...pos.getElement(i2, [0, 0, 0]));
+      const cx = (w0[0] + w1[0] + w2[0]) / 3;
+      const cy = (w0[1] + w1[1] + w2[1]) / 3;
+      const cz = (w0[2] + w1[2] + w2[2]) / 3;
+      if (cz > 39.5 && Math.abs(cx) < maxAbsX && cy > minY) continue;
+      kept.push(i0, i1, i2);
+    }
+    if (kept.length !== idx.getCount()) {
+      const Arr = idx.getArray().constructor;
+      idx.setArray(new Arr(kept));
       console.log(
-        `[apply-round6] Grounded Kanha doll onto mattress (dy=${dy >= 0 ? "+" : ""}${dy.toFixed(4)}m -> minY=${targetMinY.toFixed(3)})`,
+        `[apply-round6] Stripped old rustic gate geometry from ${nodeName} (${idx.getCount()} indices kept)`,
       );
     }
   }
 }
+
+// (Kanha's broken doll `kanha_nr_doll_*` is removed via `REMOVE_EXACT` per Image 8!)
 
 // (Spread-out European tea sets `vroad_shop_{0,1,3}_ph_tea_set_01` and `vroad_shop_{1,3}_ph_jug_01`
 // are removed via `REMOVE_EXACT` above and replaced with authentic compact Khmer stoneware tea trays!)
