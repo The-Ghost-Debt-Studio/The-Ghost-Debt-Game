@@ -1,0 +1,635 @@
+/* Clean, minimalist atmospheric loading screen matching The Ghost Debt's "Listen closely"
+   threshold: open veiled darkness, subtle scene-tuned rain & incense smoke, a glowing 1932
+   brass hurricane lamp, quiet rotating field notes, and a prominent crisp percentage bar. */
+
+.loading-screen {
+  --lamp-x: 50%;
+  --lamp-y: 38%;
+  --lamp-flicker: 1;
+  --scene-accent: #df8a42;
+  --scene-glow-rgb: 232 146 68;
+  --scene-veil: brightness(0.5) saturate(0.76) contrast(1.14) sepia(0.18) blur(6px);
+  position: fixed;
+  inset: 0;
+  z-index: var(--ui-z-loading);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--ui-text);
+  background: #030303;
+  overflow: hidden;
+  isolation: isolate;
+  opacity: 1;
+  animation: loading-fade-in 0.36s ease-out both;
+  transition: opacity 0.34s ease;
+}
+
+.loading-screen.loading-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- Veiled scene-specific atmospheric stage ---------- */
+.loading-stage-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: #020202;
+}
+
+.loading-backdrop {
+  position: absolute;
+  inset: -5%;
+  background: url("/assets/ui/welcome-room.webp") center / cover no-repeat;
+  filter: var(--scene-veil);
+  opacity: 0.78;
+  transform: scale(1.06);
+  animation: loading-drift 30s ease-in-out infinite alternate;
+}
+
+.loading-scene-tint {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 70% 62% at 50% 42%,
+      rgb(22 14 9 / 0.22) 0%,
+      rgb(4 4 4 / 0.7) 64%,
+      rgb(2 2 2 / 0.96) 100%
+    ),
+    linear-gradient(180deg, rgb(2 2 2 / 0.65) 0%, transparent 28%, rgb(2 2 2 / 0.88) 100%);
+}
+
+.loading-screen[data-scene="studio"] {
+  --scene-accent: #e08d42;
+  --scene-glow-rgb: 236 154 74;
+  --scene-veil: brightness(0.54) saturate(0.8) contrast(1.12) sepia(0.2) blur(5.5px);
+}
+
+.loading-screen[data-scene="taxi"] {
+  --scene-accent: #d98945;
+  --scene-glow-rgb: 214 148 82;
+  --scene-veil: brightness(0.42) saturate(0.54) contrast(1.18) hue-rotate(155deg) blur(6.5px);
+}
+.loading-screen[data-scene="taxi"] .loading-scene-tint {
+  background:
+    radial-gradient(
+      ellipse 72% 62% at 50% 44%,
+      rgb(14 28 38 / 0.2) 0%,
+      rgb(3 9 14 / 0.74) 66%,
+      rgb(2 4 6 / 0.96) 100%
+    ),
+    linear-gradient(180deg, rgb(4 10 15 / 0.7) 0%, transparent 30%, rgb(10 6 5 / 0.9) 100%);
+}
+
+.loading-screen[data-scene="village"] {
+  --scene-accent: #d85230;
+  --scene-glow-rgb: 224 114 54;
+  --scene-veil: brightness(0.48) saturate(0.72) contrast(1.15) sepia(0.18) blur(6px);
+}
+.loading-screen[data-scene="village"] .loading-scene-tint {
+  background:
+    radial-gradient(
+      ellipse 72% 64% at 50% 44%,
+      rgb(36 16 10 / 0.2) 0%,
+      rgb(5 5 4 / 0.72) 64%,
+      rgb(2 2 2 / 0.96) 100%
+    ),
+    linear-gradient(180deg, rgb(3 5 5 / 0.68) 0%, transparent 30%, rgb(8 4 3 / 0.9) 100%);
+}
+
+.loading-screen[data-scene="pagoda"] {
+  --scene-accent: #b8c8dc;
+  --scene-glow-rgb: 168 188 214;
+  --scene-veil: brightness(0.44) saturate(0.44) contrast(1.16) hue-rotate(175deg) blur(6.5px);
+}
+.loading-screen[data-scene="pagoda"] .loading-scene-tint {
+  background:
+    radial-gradient(
+      ellipse 72% 64% at 50% 44%,
+      rgb(22 30 44 / 0.2) 0%,
+      rgb(4 7 12 / 0.74) 64%,
+      rgb(2 3 6 / 0.96) 100%
+    ),
+    linear-gradient(180deg, rgb(4 7 12 / 0.7) 0%, transparent 32%, rgb(2 3 7 / 0.92) 100%);
+}
+
+.loading-screen[data-scene="drowned"] {
+  --scene-accent: #6ab2be;
+  --scene-glow-rgb: 116 188 198;
+  --scene-veil: brightness(0.42) saturate(0.5) contrast(1.18) hue-rotate(148deg) blur(6.5px);
+}
+.loading-screen[data-scene="drowned"] .loading-scene-tint {
+  background:
+    radial-gradient(
+      ellipse 72% 64% at 50% 44%,
+      rgb(12 34 42 / 0.22) 0%,
+      rgb(3 10 14 / 0.74) 64%,
+      rgb(1 4 7 / 0.96) 100%
+    ),
+    linear-gradient(180deg, rgb(2 9 12 / 0.72) 0%, transparent 32%, rgb(2 7 10 / 0.92) 100%);
+}
+
+/* Soft cursor-following warm lamplight glow. */
+.loading-lamp-beam {
+  position: absolute;
+  inset: 0;
+  opacity: calc(0.5 * var(--lamp-flicker));
+  mix-blend-mode: screen;
+  background: radial-gradient(
+    circle 30vmax at var(--lamp-x) var(--lamp-y),
+    rgb(var(--scene-glow-rgb) / 0.18) 0%,
+    rgb(var(--scene-glow-rgb) / 0.06) 38%,
+    transparent 70%
+  );
+}
+
+.loading-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ---------- Minimalist Centered Layout ---------- */
+.loading-shell {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(16px, 3vh, 32px);
+  width: 100%;
+  max-width: 100%;
+  height: 100dvh;
+  padding: max(20px, clamp(20px, 4.5vh, 48px), env(safe-area-inset-top))
+    max(clamp(20px, 4vw, 56px), env(safe-area-inset-right))
+    max(22px, clamp(22px, 4.5vh, 44px), env(safe-area-inset-bottom))
+    max(clamp(20px, 4vw, 56px), env(safe-area-inset-left));
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* Quiet top edge: chapter place on left, single-line VHS LOAD on right. */
+.loading-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ui-space-4);
+  min-width: 0;
+}
+
+.loading-chapter {
+  margin: 0;
+  font: 600 clamp(0.8125rem, 0.72rem + 0.35vw, 0.95rem) / 1.3 var(--ui-font-tape);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgb(230 223 207 / 0.56);
+  text-shadow: var(--ui-tape-fringe);
+}
+
+.loading-osd {
+  margin: 0;
+  flex-shrink: 0;
+  font: 800 clamp(0.95rem, 0.78rem + 0.5vw, 1.3rem) / 1 var(--ui-font-tape);
+  letter-spacing: 0.1em;
+  color: rgb(244 244 240 / 0.88);
+  text-shadow:
+    1.5px 1.5px 0 rgb(0 0 0 / 0.55),
+    var(--ui-tape-fringe);
+}
+
+.loading-osd-dot {
+  display: inline-block;
+  margin-right: 0.22em;
+  color: var(--ui-accent-hot);
+  text-shadow: 0 0 8px rgb(216 48 31 / 0.7);
+  animation: ui-tape-blink 1.15s steps(1) infinite;
+}
+
+/* Centerpiece: floating brass hurricane lamp + borderless quiet survival note. */
+.loading-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 2.8vh, 28px);
+  width: min(34rem, 100%);
+  min-width: 0;
+  margin: auto;
+  text-align: center;
+}
+
+.loading-lamp-button {
+  display: grid;
+  place-items: center;
+  width: clamp(118px, 16vw, 158px);
+  height: clamp(118px, 16vw, 158px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 200ms ease;
+}
+
+.loading-lamp-button:hover {
+  transform: scale(1.04);
+}
+
+.loading-lamp-button:active {
+  transform: scale(0.97);
+}
+
+.loading-lamp-button:focus-visible {
+  outline: 1px solid rgb(230 223 207 / 0.55);
+  outline-offset: 6px;
+}
+
+.loading-lamp-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 6px 20px rgb(0 0 0 / 0.65));
+}
+
+.loading-lamp-arc {
+  transition: stroke-dashoffset 220ms ease-out;
+}
+
+.loading-flame-group {
+  --flame-scale: 0.72;
+  transform-box: view-box;
+  transform-origin: 90px 97px;
+  transform: scale(var(--flame-scale));
+  animation: loading-flame-sway 2.4s ease-in-out infinite;
+  transition: transform 280ms ease-out;
+}
+
+.loading-lamp-glow {
+  transition: opacity 280ms ease-out;
+  animation: loading-glow-breathe 3.4s ease-in-out infinite;
+}
+
+.loading-sparks {
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 90px 84px;
+}
+
+.loading-lamp-button.sparking .loading-sparks {
+  animation: loading-spark-burst 0.56s cubic-bezier(0.16, 0.84, 0.26, 1) forwards;
+}
+
+.loading-lamp-button.sparking .loading-flame-group {
+  animation:
+    loading-flame-sway 2.4s ease-in-out infinite,
+    loading-flame-flare 0.5s ease-out 1;
+}
+
+/* Open floating field note (zero box, zero border, pure typography). */
+.loading-note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ui-space-3);
+  width: 100%;
+  min-width: 0;
+}
+
+.loading-note-rule {
+  width: 34px;
+  height: 2px;
+  background: var(--ui-accent);
+  opacity: 0.88;
+}
+
+.loading-note-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.loading-note.note-swap .loading-note-body {
+  animation: loading-note-enter 0.36s ease-out both;
+}
+
+.loading-note-title {
+  margin: 0;
+  font: 700 clamp(1.125rem, 0.95rem + 0.65vw, 1.45rem) / 1.15 var(--ui-font-tape);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ui-text);
+  text-shadow: var(--ui-tape-fringe);
+  text-wrap: balance;
+}
+
+.loading-note-title:lang(km) {
+  line-height: 1.45;
+}
+
+.loading-note-text {
+  margin: 0;
+  max-width: 46ch;
+  font-size: clamp(0.875rem, 0.84rem + 0.2vw, 0.975rem);
+  line-height: 1.65;
+  color: rgb(230 223 207 / 0.66);
+  text-wrap: pretty;
+}
+
+.loading-note-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.loading-note-arrow {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgb(230 223 207 / 0.36);
+  font: 600 1.25rem / 1 var(--ui-font-body);
+  cursor: pointer;
+  transition: color var(--ui-motion-fast) ease;
+}
+
+.loading-note-arrow:hover,
+.loading-note-arrow:focus-visible {
+  color: var(--ui-text);
+  outline: none;
+}
+
+.loading-note-count {
+  font: 600 0.78rem / 1 var(--ui-font-tape);
+  letter-spacing: 0.16em;
+  font-variant-numeric: tabular-nums;
+  color: rgb(230 223 207 / 0.34);
+}
+
+/* ---------- Minimalist Bottom Progress Strip with Prominent Percentage ---------- */
+.loading-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(36rem, 100%);
+  min-width: 0;
+  margin: 0 auto;
+}
+
+.loading-status-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ui-space-4);
+}
+
+.loading-status-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-width: 0;
+}
+
+.loading-label {
+  margin: 0;
+  font: 700 clamp(0.95rem, 0.85rem + 0.35vw, 1.125rem) / 1.2 var(--ui-font-tape);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgb(230 223 207 / 0.86);
+  text-shadow: var(--ui-tape-fringe);
+}
+
+.loading-detail {
+  margin: 0;
+  font: 600 0.8125rem / 1.3 var(--ui-font-tape);
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: rgb(230 223 207 / 0.44);
+}
+
+.loading-pct {
+  margin: 0;
+  flex-shrink: 0;
+  font: 800 clamp(1.35rem, 1.1rem + 0.8vw, 1.85rem) / 1 var(--ui-font-tape);
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  color: #f6efe2;
+  text-shadow: var(--ui-tape-fringe);
+}
+
+/* Razor-clean 3px hairline progress line with glowing ember playhead. */
+.loading-progress {
+  position: relative;
+  width: 100%;
+  height: 3px;
+  overflow: hidden;
+  background: rgb(230 223 207 / 0.14);
+}
+
+.loading-progress-fill {
+  position: relative;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--ui-accent) 0%, var(--scene-accent) 100%);
+  box-shadow: 0 0 10px rgb(var(--scene-glow-rgb) / 0.5);
+  transition: width 160ms ease-out;
+}
+
+.loading-progress-head {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  background: #fff4dd;
+  box-shadow: 0 0 8px rgb(255 216 144 / 0.95);
+}
+
+.loading-progress-fill.indeterminate {
+  width: 28%;
+  animation: loading-progress-slide 1.35s ease-in-out infinite;
+}
+
+/* ---------- Animations ---------- */
+@keyframes loading-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes loading-drift {
+  from {
+    transform: scale(1.06) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.11) translate3d(-1%, -0.8%, 0);
+  }
+}
+
+@keyframes loading-flame-sway {
+  0%,
+  100% {
+    transform: scale(var(--flame-scale)) rotate(-1.5deg) scaleY(1);
+  }
+  38% {
+    transform: scale(var(--flame-scale)) rotate(1.6deg) scaleY(1.04);
+  }
+  68% {
+    transform: scale(var(--flame-scale)) rotate(-0.8deg) scaleY(0.97);
+  }
+}
+
+@keyframes loading-flame-flare {
+  0% {
+    filter: brightness(1);
+  }
+  30% {
+    filter: brightness(1.85) drop-shadow(0 0 14px #ffd27d);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+
+@keyframes loading-glow-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes loading-spark-burst {
+  0% {
+    opacity: 1;
+    transform: scale(0.45);
+  }
+  45% {
+    opacity: 0.95;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+@keyframes loading-note-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes loading-progress-slide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(370%);
+  }
+}
+
+/* ---------- Responsive: Compact Mobile Landscape (e.g., 844×390) ---------- */
+@media (max-height: 520px) and (orientation: landscape) {
+  .loading-shell {
+    gap: 10px;
+    padding: max(12px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+      max(14px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  }
+  .loading-center {
+    flex-direction: row;
+    gap: 24px;
+    width: min(44rem, 100%);
+    text-align: left;
+  }
+  .loading-lamp-button {
+    width: 104px;
+    height: 104px;
+    flex-shrink: 0;
+  }
+  .loading-note {
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .loading-note-body {
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .loading-note-text {
+    font-size: 0.85rem;
+    line-height: 1.48;
+  }
+  .loading-footer {
+    gap: 6px;
+    width: min(44rem, 100%);
+  }
+  .loading-pct {
+    font-size: 1.25rem;
+  }
+}
+
+/* ---------- Responsive: Narrow Portrait ---------- */
+@media (max-width: 560px) {
+  .loading-shell {
+    gap: 14px;
+    padding-inline: max(18px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-right));
+  }
+  .loading-chapter {
+    letter-spacing: 0.14em;
+    font-size: 0.78rem;
+  }
+  .loading-lamp-button {
+    width: 112px;
+    height: 112px;
+  }
+  .loading-note-text {
+    font-size: 0.875rem;
+    line-height: 1.55;
+  }
+  .loading-pct {
+    font-size: 1.3rem;
+  }
+}
+
+/* ---------- Reduced Motion Accessibility ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .loading-screen,
+  .loading-backdrop,
+  .loading-osd-dot,
+  .loading-flame-group,
+  .loading-lamp-glow,
+  .loading-sparks,
+  .loading-note.note-swap .loading-note-body,
+  .loading-progress-fill.indeterminate {
+    animation: none !important;
+  }
+  .loading-screen,
+  .loading-lamp-arc,
+  .loading-progress-fill {
+    transition: none !important;
+  }
+  .loading-progress-fill.indeterminate {
+    width: 100%;
+    opacity: 0.45;
+  }
+}
