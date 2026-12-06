@@ -268,17 +268,18 @@ export class FirstPersonHands {
         this.right.position.z - 0.02,
       );
       this.accentLight.diffuse.set(1, 0.58, 0.2);
-      this.accentLight.intensity = 1.05 * matchFlicker;
+      this.accentLight.intensity = 0.58 * matchFlicker;
     } else if (show && carrying && !reading && this.lamp) {
       const wickFlicker =
-        0.86 + 0.09 * Math.sin(t * 17) * Math.sin(t * 5.3) + 0.05 * Math.sin(t * 11.4);
+        0.88 + 0.08 * Math.sin(t * 17) * Math.sin(t * 5.3) + 0.04 * Math.sin(t * 11.4);
+      // Warm gentle firelight positioned near the hurricane glass so skin & sleeve stay rich without blowing out
       this.accentLight.position.set(
-        this.lamp.position.x + 0.03,
-        this.lamp.position.y + 0.14,
-        this.lamp.position.z - 0.05,
+        this.lamp.position.x + 0.04,
+        this.lamp.position.y + 0.08,
+        this.lamp.position.z + 0.02,
       );
-      this.accentLight.diffuse.set(1, 0.64, 0.28);
-      const targetAccent = (activePre && this.action === "strike" ? 0.35 : 0.96) * wickFlicker;
+      this.accentLight.diffuse.set(1, 0.62, 0.28);
+      const targetAccent = (activePre && this.action === "strike" ? 0.2 : 0.36) * wickFlicker;
       this.accentLight.intensity += (targetAccent - this.accentLight.intensity) * smoothLight;
     } else if (this.phone) {
       this.accentLight.position.set(0.32, 0.24, 0.2);

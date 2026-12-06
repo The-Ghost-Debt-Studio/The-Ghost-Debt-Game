@@ -49,6 +49,8 @@ export class Atmosphere {
   readonly nightSight: PointLight;
   /** Night sight at full adjustment in total darkness. */
   nightSightIntensity = 5;
+  /** Minimum night-sight share (0–1) retained even with a lamp lit, for peripheral night vision. */
+  nightSightFloor = 0;
 
   constructor(
     private readonly scene: Scene,
@@ -63,6 +65,7 @@ export class Atmosphere {
     this.nightSight.specular = Color3.Black();
     this.nightSight.range = 2.5;
     this.nightSight.intensity = 0;
+    this.nightSight.renderPriority = 6;
     this.nightSight.shadowEnabled = false;
     this.curves = main.imageProcessing.colorCurves;
     this.lut = this.makeLut(grade);
@@ -126,7 +129,8 @@ export class Atmosphere {
       Math.log(exposure / this.baseExposure) / Math.log(this.maxExposure / this.baseExposure),
     );
     const darkness = Math.max(0, 1 - light);
-    this.nightSight.intensity = this.nightSightIntensity * adjusted * darkness;
+    const sightWeight = Math.max(this.nightSightFloor, adjusted * darkness);
+    this.nightSight.intensity = this.nightSightIntensity * sightWeight;
 
     const look = lookValues(this.mood, this.settings);
     ip.vignetteWeight = look.vignetteWeight;

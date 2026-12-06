@@ -1,4 +1,5 @@
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
+import { SoundState } from "@babylonjs/core/AudioV2/soundState";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AudioSystem, BusName, SpatialOptions } from "@/audio/AudioSystem";
 import { seededRandom } from "@/audio/synth";
@@ -50,6 +51,8 @@ interface SoundPool {
   voices: StaticSound[];
   baseVolume: number;
   lastIndex: number;
+  lastPlayedMs: number;
+  minGapMs: number;
 }
 
 interface PoolSpec {
@@ -57,6 +60,8 @@ interface PoolSpec {
   bus: BusName;
   copies: number;
   options: SpatialOptions;
+  /** Minimum ms between triggers of this kind to prevent harsh overlap or audio spam. */
+  minGapMs?: number;
 }
 
 function ep1Urls(name: string): string[] {
@@ -79,7 +84,8 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     clips: ["sfx_ep1_taxi_thunder_1", "sfx_ep1_taxi_thunder_2", "sfx_ep1_taxi_thunder_3"],
     bus: "sfx",
     copies: 1,
-    options: { minDistance: 36, maxDistance: 140, rolloffFactor: 0.7, volume: 0.72 },
+    minGapMs: 260,
+    options: { minDistance: 36, maxDistance: 140, rolloffFactor: 0.7, volume: 0.58 },
   },
   preayBreath: {
     clips: ["sfx_ep1_preay_breath_1", "sfx_ep1_preay_breath_2", "sfx_ep1_taxi_neck_breath"],
@@ -155,7 +161,8 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     clips: ["sfx_ep1_studio_bulb_flicker", "sfx_ep1_taxi_elec_flicker"],
     bus: "sfx",
     copies: 2,
-    options: { minDistance: 3.5, maxDistance: 20, volume: 0.56 },
+    minGapMs: 180,
+    options: { minDistance: 3.0, maxDistance: 16, volume: 0.34 },
   },
   soraGasp: {
     clips: ["sfx_ep1_taxi_sora_gasp_1", "sfx_ep1_taxi_sora_gasp_2"],
@@ -278,7 +285,8 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     clips: ["sfx_ep1_clock_tick"],
     bus: "sfx",
     copies: 2,
-    options: { distanceModel: "linear", minDistance: 1.5, maxDistance: 12, volume: 0.48 },
+    minGapMs: 220,
+    options: { distanceModel: "linear", minDistance: 1.2, maxDistance: 8, volume: 0.24 },
   },
   clockChime: {
     clips: ["sfx_ep1_clock_chime"],
@@ -314,7 +322,8 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     clips: ["sfx_ep1_studio_creak_1", "sfx_ep1_studio_creak_2", "sfx_ep1_studio_creak_3"],
     bus: "sfx",
     copies: 1,
-    options: { minDistance: 3.0, maxDistance: 22, volume: 0.78 },
+    minGapMs: 180,
+    options: { minDistance: 2.6, maxDistance: 18, volume: 0.56 },
   },
   waterStir: {
     clips: ["sfx_ep1_studio_water_stir"],
@@ -471,6 +480,8 @@ export class VillageAudio {
           voices,
           baseVolume: spec.options.volume ?? 0.8,
           lastIndex: -1,
+          lastPlayedMs: -Infinity,
+          minGapMs: spec.minGapMs ?? 55,
         });
       }),
       ...layers.map(async ([name, clip, make, volume], i) => {
@@ -489,9 +500,13 @@ export class VillageAudio {
   playLayer(name: ScareLayer, volumeScale = 1): void {
     const sound = this.scareLayers.get(name);
     if (!sound) return;
-    sound.volume = Math.max(0, Math.min(1.15, volumeScale));
-    sound.stop();
-    sound.play();
+    try {
+      sound.volume = Math.max(0, Math.min(1.2, volumeScale));
+      sound.stop();
+      sound.play();
+    } catch {
+      // Ignore playback errors during scene teardown or locked context.
+    }
   }
 
   /**
@@ -589,7 +604,7 @@ export class VillageAudio {
     return sound;
   }
 
-  /** Plays a non-repeating spatial voice from `kind` at `position` with instant PannerNode sync. */
+  /** Plays a non-repeating spatial voice from `kind` at `position` with idle-voice priority and anti-spam guard. */
   play(
     kind: VillageSfxKind,
     position: Vector3,
@@ -598,17 +613,35 @@ export class VillageAudio {
   ): StaticSound | null {
     const pool = this.pools.get(kind);
     if (!pool || !pool.voices.length) return null;
+    const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (pool.minGapMs > 0 && nowMs - pool.lastPlayedMs < pool.minGapMs) return null;
+    pool.lastPlayedMs = nowMs;
+
     const count = pool.voices.length;
-    let idx = Math.floor(Math.random() * count);
-    if (count > 1 && idx === pool.lastIndex) idx = (idx + 1) % count;
+    const idleIndices: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const st = pool.voices[i].state;
+      if (st !== SoundState.Started && st !== SoundState.Starting) idleIndices.push(i);
+    }
+    const candidates = idleIndices.length
+      ? idleIndices
+      : Array.from({ length: count }, (_, i) => i);
+    const nonRepeat =
+      candidates.length > 1 ? candidates.filter((i) => i !== pool.lastIndex) : candidates;
+    const idx = nonRepeat[Math.floor(Math.random() * nonRepeat.length)];
     pool.lastIndex = idx;
     const voice = pool.voices[idx];
-    voice.spatial.position = position.clone();
-    voice.spatial.update();
-    voice.volume = Math.max(0, Math.min(1.35, pool.baseVolume * volumeScale));
-    voice.playbackRate = Math.max(0.5, Math.min(1.6, rateScale * (0.97 + Math.random() * 0.06)));
-    voice.play();
-    return voice;
+    try {
+      voice.spatial.position = position.clone();
+      voice.spatial.update();
+      voice.volume = Math.max(0, Math.min(1.35, pool.baseVolume * volumeScale));
+      voice.playbackRate = Math.max(0.5, Math.min(1.6, rateScale * (0.97 + Math.random() * 0.06)));
+      if (voice.state === SoundState.Started || voice.state === SoundState.Starting) voice.stop();
+      voice.play();
+      return voice;
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -655,7 +688,7 @@ export class VillageAudio {
     this.vacuumTimer = Math.max(this.vacuumTimer, durationSeconds);
     if (!this.vacuumActive) {
       this.vacuumActive = true;
-      this.audio?.duckAmbience(duckTo, 0.22);
+      this.audio?.setAmbienceDuck("vacuum", duckTo, 0.22);
     }
   }
 
@@ -665,7 +698,7 @@ export class VillageAudio {
       if (this.vacuumTimer <= 0) {
         this.vacuumActive = false;
         this.vacuumTimer = 0;
-        this.audio?.duckAmbience(1, 0.95);
+        this.audio?.setAmbienceDuck("vacuum", 1, 0.95);
       }
     }
   }
@@ -678,7 +711,7 @@ export class VillageAudio {
   stopAll(): void {
     this.vacuumActive = false;
     this.vacuumTimer = 0;
-    this.audio?.duckAmbience(1, 0.3);
+    this.audio?.setAmbienceDuck("vacuum", 1, 0.3);
     for (const pool of this.pools.values()) for (const v of pool.voices) v.stop();
     for (const loop of this.loops.values()) loop.stop();
     for (const layer of this.scareLayers.values()) layer.stop();

@@ -84,6 +84,22 @@ export const VILLAGE_BRAND_IDS = [
   "aged_brass_patina_n",
   "khmer_lacquer_bc",
   "khmer_lacquer_n",
+  "woven_rattan_bc",
+  "woven_rattan_n",
+  "hearth_ash_bc",
+  "hearth_ash_n",
+  "forged_iron_bc",
+  "forged_iron_n",
+  "carved_granite_bc",
+  "carved_granite_n",
+  "hemp_rope_bc",
+  "hemp_rope_n",
+  "stoneware_bowl_bc",
+  "stoneware_bowl_n",
+  "weathered_terracotta_bc",
+  "weathered_terracotta_n",
+  "weathered_sandstone_bc",
+  "weathered_sandstone_n",
 ] as const;
 
 export type VillageBrandId = (typeof VILLAGE_BRAND_IDS)[number];

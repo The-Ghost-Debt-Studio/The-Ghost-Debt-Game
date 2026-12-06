@@ -14,31 +14,31 @@ import { seededRandom } from "@/audio/synth";
 import { ep1AudioUrls, ep2AudioUrls } from "../audio/VillageAudio";
 import "@babylonjs/core/Particles/particleSystemComponent";
 
-/** Seconds between distant rural night calls (owl, gecko, bamboo). */
-const CALL_GAP: [number, number] = [13, 27];
+/** Seconds between distant rural night calls (owl, gecko, bamboo) — sparse, never repetitive. */
+const CALL_GAP: [number, number] = [28, 56];
 /**
- * The village's dogs are its background: a howl every so often from somewhere out past the
- * houses, and often a second dog answering from another direction a moment later.
+ * The village's dogs are an occasional eerie background accent: a distant howl now and then
+ * from past the treeline, with a rarer second dog answering from another direction.
  */
-const DOG_GAP: [number, number] = [11, 24];
+const DOG_GAP: [number, number] = [45, 90];
 /** Chance that another dog answers a howl, and how long it waits (seconds). */
-const DOG_ANSWER_CHANCE = 0.55;
-const DOG_ANSWER_DELAY: [number, number] = [1.4, 3.8];
+const DOG_ANSWER_CHANCE = 0.25;
+const DOG_ANSWER_DELAY: [number, number] = [1.8, 4.2];
 /**
- * Howl level at the source (the takes are levelled to -17 LUFS): a dog 40-55 m out lands near
- * -30 LUFS, level with the village rain. The answering dog is further off and quieter.
+ * Howl level at the source (the takes are levelled to -17 LUFS): kept genuinely distant
+ * so village dogs add rural unease without nagging or fatiguing the player.
  */
-const DOG_VOLUME = 0.65;
-const DOG_ANSWER_VOLUME = 0.6;
-/** Distance falloff for the dogs: full level within 20 m, still heard 140 m away. */
-const DOG_MIN_DISTANCE = 20;
-const DOG_MAX_DISTANCE = 140;
+const DOG_VOLUME = 0.36;
+const DOG_ANSWER_VOLUME = 0.55;
+/** Distance falloff for the dogs: full level within 10 m, gently trailing off to 120 m. */
+const DOG_MIN_DISTANCE = 10;
+const DOG_MAX_DISTANCE = 120;
 /** Seconds the dogs stay quiet after something hushes them, before they start up again. */
 const DOG_HUSH_SECONDS = 150;
 /** Seconds between sparse haunting Khmer folklore nocturnal omens (distant Tro, Khloy, dark gong). */
-const OMEN_GAP: [number, number] = [26, 48];
+const OMEN_GAP: [number, number] = [38, 72];
 /** Share of those omens that are the ghost children laughing far off. */
-const CHILDREN_OMEN_CHANCE = 0.45;
+const CHILDREN_OMEN_CHANCE = 0.35;
 
 interface Bat {
   node: TransformNode;
@@ -71,13 +71,13 @@ export class NightLife {
   /** The Khmer village dog's howls (tools/audio/make-ep1-horror-pack.sh) and where dogs are. */
   private dogs: StaticSound[] = [];
   private dogSpots: Vector3[] = [];
-  private nextDog = 5;
+  private nextDog = 24;
   private lastDog = -1;
   private dogAnswer: { at: number; spot: Vector3 } | null = null;
   private readonly bats: Bat[] = [];
   private time = 0;
-  private nextCall = 8;
-  private nextOmen = 16;
+  private nextCall = 18;
+  private nextOmen = 26;
   private presenceQuiet = 0;
   private stopped = false;
   private readonly rand = seededRandom(1932);
@@ -183,11 +183,11 @@ export class NightLife {
     // with the village's howling dogs as their own background layer.
     const dogs: { sounds: StaticSound[]; near: Vector3[]; name: string }[] = [];
     await Promise.all([
-      addLoop("village_frogs_w", "amb_ep2_frogs_a", pos(-22, -24, 0), 0.1, 12),
-      addLoop("village_frogs_e", "amb_ep2_frogs_b", pos(24, -22, 0), 0.09, 12),
-      addLoop("village_pond_water", "amb_ep2_pond", pos(-38, 12, 0), 0.07, 8),
-      addLoop("village_insects_n", "amb_ep2_insects_a", pos(-10, 26, 0.8), 0.07, 12),
-      addLoop("village_insects_s", "amb_ep2_insects_b", pos(8, -42, 0.8), 0.07, 12),
+      addLoop("village_frogs_w", "amb_ep2_frogs_a", pos(-22, -24, 0), 0.062, 12),
+      addLoop("village_frogs_e", "amb_ep2_frogs_b", pos(24, -22, 0), 0.056, 12),
+      addLoop("village_pond_water", "amb_ep2_pond", pos(-38, 12, 0), 0.044, 8),
+      addLoop("village_insects_n", "amb_ep2_insects_a", pos(-10, 26, 0.8), 0.044, 12),
+      addLoop("village_insects_s", "amb_ep2_insects_b", pos(8, -42, 0.8), 0.044, 12),
       addCallGroup(
         dogs,
         "khmer_dog_howl",
@@ -204,7 +204,7 @@ export class NightLife {
         "scops_owl",
         ["sfx_ep2_owl_1", "sfx_ep2_owl_2", "sfx_ep2_owl_3"],
         ep2AudioUrls,
-        0.16,
+        0.11,
         [pos(-7, -35, 9), pos(15, 10, 12), pos(-22, 16, 10)],
       ),
       addCallGroup(
@@ -212,7 +212,7 @@ export class NightLife {
         "tokay_gecko",
         ["sfx_ep2_gecko_1", "sfx_ep2_gecko_2"],
         ep2AudioUrls,
-        0.18,
+        0.1,
         [pos(-5, 18.8, 4.5), pos(5, 9.2, 4.5), pos(-24, 18, 4.2)],
       ),
       addCallGroup(
@@ -220,7 +220,7 @@ export class NightLife {
         "bamboo_creak",
         ["sfx_ep2_creak_bamboo_1", "sfx_ep2_creak_bamboo_2", "sfx_ep2_creak_tree_1"],
         ep2AudioUrls,
-        0.18,
+        0.11,
         [pos(-14, -26, 2.0), pos(12, -16, 2.0), pos(-18, 8, 2.0), pos(18, 6, 2.0)],
       ),
       addCallGroup(
@@ -228,7 +228,7 @@ export class NightLife {
         "khmer_tro_sigh",
         ["sfx_ep1_village_tro_sigh_1", "sfx_ep1_village_tro_sigh_2"],
         ep1AudioUrls,
-        0.2,
+        0.22,
         farMists,
       ),
       addCallGroup(
@@ -236,7 +236,7 @@ export class NightLife {
         "khmer_khloy_sigh",
         ["sfx_ep1_village_khloy_sigh"],
         ep1AudioUrls,
-        0.18,
+        0.2,
         farMists,
       ),
       addCallGroup(
@@ -250,8 +250,8 @@ export class NightLife {
           "sfx_ep1_ghost_children_5",
         ],
         ep1AudioUrls,
-        // About -32 LUFS from 30 m: as loud as the rain, so the laughter is heard, not felt.
-        0.5,
+        // Haunting distant laughter remains clearly audible above the calm night bed.
+        0.54,
         farMists,
         16,
       ),
@@ -260,7 +260,7 @@ export class NightLife {
         "khmer_dark_gong",
         ["sfx_ep1_village_dark_gong"],
         ep1AudioUrls,
-        0.22,
+        0.26,
         [pos(-34, 38, 6), pos(36, 32, 6), pos(0, 48, 8)],
       ),
     ]);

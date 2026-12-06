@@ -119,6 +119,65 @@ export class VillagePuzzleModels {
     return m;
   }
 
+  private pbrWebpMat(
+    name: string,
+    bcBrand: Parameters<typeof villageBrandTextureUrl>[0],
+    nBrand: Parameters<typeof villageBrandTextureUrl>[0] | null,
+    opts: {
+      uScale?: number;
+      vScale?: number;
+      albedoHex?: string;
+      roughness: number;
+      metallic: number;
+      bumpLevel?: number;
+    },
+  ): PBRMaterial {
+    const existing = this.mats.get(name);
+    if (existing) return existing;
+    const m = new PBRMaterial(`M_vp_${name}`, this.scene);
+    const us = opts.uScale ?? 1;
+    const vs = opts.vScale ?? 1;
+    const bc = new Texture(
+      villageBrandTextureUrl(bcBrand),
+      this.scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    bc.wrapU = Texture.WRAP_ADDRESSMODE;
+    bc.wrapV = Texture.WRAP_ADDRESSMODE;
+    bc.uScale = us;
+    bc.vScale = vs;
+    bc.anisotropicFilteringLevel = 4;
+    this.externalTextures.push(bc);
+    m.albedoTexture = bc;
+    if (nBrand) {
+      const nt = new Texture(
+        villageBrandTextureUrl(nBrand),
+        this.scene,
+        false,
+        true,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      nt.wrapU = Texture.WRAP_ADDRESSMODE;
+      nt.wrapV = Texture.WRAP_ADDRESSMODE;
+      nt.uScale = us;
+      nt.vScale = vs;
+      nt.anisotropicFilteringLevel = 4;
+      nt.level = opts.bumpLevel ?? 1.05;
+      this.externalTextures.push(nt);
+      m.bumpTexture = nt;
+    }
+    m.albedoColor = opts.albedoHex
+      ? Color3.FromHexString(opts.albedoHex).toLinearSpace()
+      : new Color3(0.92, 0.9, 0.86);
+    m.roughness = opts.roughness;
+    m.metallic = opts.metallic;
+    m.maxSimultaneousLights = 8;
+    this.mats.set(name, m);
+    return m;
+  }
+
   private box(
     parent: TransformNode,
     name: string,
@@ -296,10 +355,6 @@ export class VillagePuzzleModels {
     });
   }
 
-  private ashMat(): PBRMaterial {
-    return this.mat("incense_ash", "#7d776c", 0.98, 0.0);
-  }
-
   // ------------------------------------------------------------------ 1. Compound Gate (Photorealistic Khmer Gateway)
   buildGateLock(root: TransformNode): GateRigHandles {
     return buildCompoundGate(this.scene, root, this.textures);
@@ -315,11 +370,14 @@ export class VillagePuzzleModels {
     const teak = this.teakMat();
     const brass = this.brassAgedMat();
 
-    // Compact angled wooden tabletop display easel resting cleanly on the Noodle Stall veranda table
-    this.box(root, "cal_base", [0.28, 0.02, 0.14], [0, 0.01, 0], teak);
-    this.box(root, "cal_back_board", [0.26, 0.32, 0.018], [0, 0.16, -0.02], teak, [-0.24, 0, 0]);
-    this.box(root, "cal_strut", [0.04, 0.22, 0.018], [0, 0.12, -0.08], teak, [0.42, 0, 0]);
-    this.box(root, "cal_clip", [0.16, 0.026, 0.024], [0, 0.3, -0.056], brass, [-0.24, 0, 0]);
+    // Slim weathered rain-stained May 1998 Cambodian wall calendar clipped to a thin dark-teak
+    // hanging board resting gently flat/low-angled on the clear corner of the Noodle Stall table
+    // (no bulky vertical wooden easel blocking the table or sticking off the edge!).
+    const pitch = -Math.PI * 0.42; // ~14° gentle reading tilt above flat tabletop
+    this.box(root, "cal_back_board", [0.22, 0.28, 0.008], [0, 0.04, 0], teak, [pitch, 0, 0]);
+    this.box(root, "cal_clip", [0.18, 0.018, 0.014], [0, 0.078, -0.132], brass, [pitch, 0, 0]);
+    // Small worn bamboo spacer cleat tucked cleanly beneath the upper edge so it sits flush on wood
+    this.box(root, "cal_cleat", [0.16, 0.056, 0.018], [0, 0.028, -0.11], teak);
 
     // Real authentic May 1998 Cambodian wall calendar with Angkor Wat header, Khmer numerals,
     // monsoon dampness, and red betel-juice circle around Day 7.
@@ -341,15 +399,15 @@ export class VillagePuzzleModels {
       this.externalTextures.push(calTex);
       calMat = new PBRMaterial("M_vp_noodle_calendar_page", this.scene);
       calMat.albedoTexture = calTex;
-      calMat.albedoColor = new Color3(0.95, 0.93, 0.89);
-      calMat.roughness = 0.86;
+      calMat.albedoColor = new Color3(0.86, 0.84, 0.79);
+      calMat.roughness = 0.9;
       calMat.metallic = 0;
       calMat.maxSimultaneousLights = 8;
       this.mats.set("noodle_calendar_page", calMat);
     }
 
-    this.box(root, "cal_paper", [0.23, 0.3, 0.01], [0, 0.16, -0.008], calMat, [-0.24, 0, 0]);
-    const hit = this.box(root, "noodle_clue_hit", [0.46, 0.42, 0.36], [0, 0.18, 0], teak);
+    this.box(root, "cal_paper", [0.205, 0.265, 0.004], [0, 0.046, 0.002], calMat, [pitch, 0, 0]);
+    const hit = this.box(root, "noodle_clue_hit", [0.36, 0.28, 0.36], [0, 0.1, 0], teak);
     hit.visibility = 0;
   }
 
@@ -985,8 +1043,17 @@ export class VillagePuzzleModels {
   // ------------------------------------------------------------------ 3. Torn Betel Diagram, Sacred Thread, Marigold Dish & 3 Ward Stations
   buildTornDrawing(root: TransformNode): void {
     const teak = this.teakMat();
-    // Low weathered wooden storage crate inside the servants' hut holding the torn drawing visibly
-    this.box(root, "torn_crate", [0.54, 0.34, 0.44], [0, 0.17, 0], teak);
+    // Prefer the real Poly Haven `wooden_crate_01` GLB mesh (`r6_servants_torn_crate`) when loaded;
+    // keep a lightweight box fallback only for headless unit tests without the village GLB.
+    const realCrate = this.scene.getMeshByName("r6_servants_torn_crate");
+    let pageY = 0.343;
+    if (realCrate) {
+      realCrate.computeWorldMatrix(true);
+      const crateTopWorld = realCrate.getBoundingInfo().boundingBox.maximumWorld.y;
+      pageY = Math.max(0.28, crateTopWorld - root.position.y + 0.003);
+    } else {
+      this.box(root, "torn_crate", [0.54, 0.34, 0.44], [0, 0.17, 0], teak);
+    }
 
     // Photorealistic aged fibrous paper with real Khmer notes & charcoal betel half
     const pageMat = new PBRMaterial(`M_vp_torn_betel_half_${this.serial++}`, this.scene);
@@ -1017,8 +1084,8 @@ export class VillagePuzzleModels {
     pageMat.maxSimultaneousLights = 8;
     this.mats.set(`torn_betel_half_${this.serial}`, pageMat);
 
-    this.box(root, "torn_kanha_page", [0.28, 0.004, 0.34], [0, 0.343, 0], pageMat, [0, -0.22, 0]);
-    const hit = this.box(root, "torn_drawing_hit", [0.6, 0.55, 0.5], [0, 0.32, 0], teak);
+    this.box(root, "torn_kanha_page", [0.28, 0.004, 0.34], [0, pageY, 0], pageMat, [0, -0.22, 0]);
+    const hit = this.box(root, "torn_drawing_hit", [0.6, 0.55, 0.5], [0, pageY, 0], teak);
     hit.visibility = 0;
   }
 
@@ -1384,79 +1451,423 @@ export class VillagePuzzleModels {
     stationId: WardStationId,
     worldPos: Vector3,
   ): WardStationHandles {
-    const stone = this.lateriteMat();
-    const brass = this.brassAgedMat();
-    const ash = this.ashMat();
-    const wax = this.mat("beeswax_candle", "#d6be80", 0.78, 0.0);
     const flameMat = this.mat("ward_candle_flame", "#ffb84d", 0.15, 0, "#ff9922");
     const emberMat = this.mat("incense_ember", "#ff4a18", 0.2, 0, "#ff3b10");
-    const stickMat = this.mat("incense_stick_body", "#6d4829", 0.94, 0);
-    const stickBase = this.mat("incense_stick_red", "#8f2119", 0.88, 0);
 
-    // Carved low laterite offering plinth + fluted antique-brass Khmer incense censer
-    this.box(root, `ward_plinth_${stationId}`, [0.58, 0.12, 0.52], [0, 0.06, 0], stone);
+    // If the photorealistic Blender/Poly Haven GLB ward altar (`ward_altar_${stationId}_*`) is loaded,
+    // bind directly to the real 3D meshes (carved mossy sandstone, photogrammetry rocks, `brass_pot_02`,
+    // sculpted beeswax taper, real solved bowls/bananas/marigolds) and add only the dynamic flame,
+    // glowing incense embers, warm PointLight, and invisible interact collider!
+    const glbPrefix = `ward_altar_${stationId}_`;
+    const solvedPrefix = `ward_solved_${stationId}_`;
+    const glbAltarMeshes = this.scene.meshes.filter((m) => m.name.startsWith(glbPrefix));
+    if (glbAltarMeshes.length > 0) {
+      root.computeWorldMatrix(true);
+      const wickMesh = glbAltarMeshes.find((m) => m.name.includes("_wick"));
+      let flameLocal = new Vector3(-0.21, 0.382, 0.12);
+      if (wickMesh) {
+        wickMesh.computeWorldMatrix(true);
+        const wb = wickMesh.getBoundingInfo().boundingBox;
+        flameLocal = new Vector3(
+          wb.centerWorld.x - root.position.x,
+          wb.maximumWorld.y - root.position.y + 0.016,
+          wb.centerWorld.z - root.position.z,
+        );
+      }
+
+      const flameMesh = CreateSphere(
+        `ward_flame_${stationId}_${this.serial++}`,
+        { diameter: 0.03, segments: 10 },
+        this.scene,
+      );
+      flameMesh.scaling.set(0.65, 1.85, 0.65);
+      flameMesh.position.copyFrom(flameLocal);
+      flameMesh.material = flameMat;
+      flameMesh.isPickable = false;
+      flameMesh.parent = root;
+
+      const solvedGroup = new TransformNode(
+        `ward_solved_${stationId}_${this.serial++}`,
+        this.scene,
+      );
+      solvedGroup.parent = root;
+
+      // Re-parent all real 3D solved GLB meshes under `solvedGroup` preserving exact world transforms
+      // so `solvedGroup.setEnabled(lit)` toggles them cleanly!
+      const glbSolvedMeshes = this.scene.meshes.filter((m) => m.name.startsWith(solvedPrefix));
+      for (const sm of glbSolvedMeshes) {
+        sm.isPickable = false;
+        sm.setParent(solvedGroup);
+      }
+
+      // Add glowing ember tips atop the lit ritual incense sticks
+      const stickCount = stationId === "ruin" ? 1 : 3;
+      const incenseMesh = glbSolvedMeshes.find((m) => m.name.includes("_incense"));
+      let emberBaseY = 0.54;
+      let emberBaseX = 0;
+      let emberBaseZ = -0.02;
+      if (incenseMesh) {
+        incenseMesh.computeWorldMatrix(true);
+        const ib = incenseMesh.getBoundingInfo().boundingBox;
+        emberBaseY = ib.maximumWorld.y - root.position.y;
+        emberBaseX = ib.centerWorld.x - root.position.x;
+        emberBaseZ = ib.centerWorld.z - root.position.z;
+      }
+      const emberOffsets =
+        stickCount === 1
+          ? [[0, 0]]
+          : [
+              [-0.048, -0.008],
+              [0, 0.018],
+              [0.048, -0.008],
+            ];
+      for (const [ex, ez] of emberOffsets) {
+        const tip = CreateSphere(
+          `inc_ember_${this.serial++}`,
+          { diameter: 0.011, segments: 8 },
+          this.scene,
+        );
+        tip.position.set(emberBaseX + ex, emberBaseY, emberBaseZ + ez);
+        tip.material = emberMat;
+        tip.isPickable = false;
+        tip.parent = solvedGroup;
+      }
+
+      const light = new PointLight(
+        `ward_light_${stationId}`,
+        new Vector3(
+          root.position.x + flameLocal.x,
+          root.position.y + flameLocal.y + 0.14,
+          root.position.z + flameLocal.z,
+        ),
+        this.scene,
+      );
+      light.diffuse.set(1.0, 0.64, 0.24);
+      light.range = 4.8;
+      light.intensity = 0;
+      light.shadowEnabled = false;
+
+      const hit = this.box(
+        root,
+        `ward_hit_${stationId}`,
+        [0.84, 0.72, 0.76],
+        [0, 0.34, 0],
+        this.teakMat(),
+      );
+      hit.visibility = 0;
+      return { flameMesh, light, solvedGroup };
+    }
+
+    // Fallback (headless unit tests without the village GLB loaded)
+    const sandstone = this.pbrWebpMat(
+      "ward_sandstone",
+      "weathered_sandstone_bc",
+      "weathered_sandstone_n",
+      {
+        uScale: 1.5,
+        vScale: 1.5,
+        albedoHex: "#b8b0a0",
+        roughness: 0.94,
+        metallic: 0,
+        bumpLevel: 1.3,
+      },
+    );
+    const darkStone = this.pbrWebpMat("ward_granite", "carved_granite_bc", "carved_granite_n", {
+      uScale: 1.6,
+      vScale: 1.6,
+      albedoHex: "#8d877e",
+      roughness: 0.92,
+      metallic: 0,
+      bumpLevel: 1.2,
+    });
+    const brass = this.pbrWebpMat(
+      "ward_brass_patina",
+      "aged_brass_patina_bc",
+      "aged_brass_patina_n",
+      {
+        uScale: 1.6,
+        vScale: 1.6,
+        albedoHex: "#d8c398",
+        roughness: 0.46,
+        metallic: 0.72,
+        bumpLevel: 1.0,
+      },
+    );
+    const ash = this.pbrWebpMat("ward_hearth_ash", "hearth_ash_bc", "hearth_ash_n", {
+      uScale: 1.8,
+      vScale: 1.8,
+      albedoHex: "#c6beb2",
+      roughness: 0.98,
+      metallic: 0,
+      bumpLevel: 1.25,
+    });
+    const clay = this.pbrWebpMat(
+      "ward_clay_vessel",
+      "weathered_terracotta_bc",
+      "weathered_terracotta_n",
+      {
+        uScale: 1.4,
+        vScale: 1.4,
+        albedoHex: "#d8cec2",
+        roughness: 0.9,
+        metallic: 0,
+        bumpLevel: 1.2,
+      },
+    );
+    const cottonMat = this.pbrWebpMat(
+      "ward_sai_sin",
+      "aged_cotton_linen_bc",
+      "aged_cotton_linen_n",
+      {
+        uScale: 2.2,
+        vScale: 2.2,
+        albedoHex: "#e6dec8",
+        roughness: 0.95,
+        metallic: 0,
+        bumpLevel: 0.95,
+      },
+    );
+    const leafMat = this.bananaLeafMat();
+    const wax = this.mat("beeswax_candle", "#c7ab6a", 0.62, 0.0);
+    const waxDrip = this.mat("beeswax_drip", "#b89c5e", 0.56, 0.0);
+    const charMat = this.mat("ward_char_wick", "#171412", 0.96, 0.0);
+    const stickMat = this.mat("incense_stick_body", "#6d4829", 0.94, 0);
+    const stickBase = this.mat("incense_stick_red", "#7d2219", 0.88, 0);
+    const burntAsh = this.mat("ward_burnt_tip", "#8e8980", 0.98, 0);
+
+    // 1) Stepped carved Khmer sandstone offering altar sunk 12 cm into the dirt so it NEVER floats!
+    // Base foundation slab (y = -0.12 .. +0.06)
+    this.box(root, `ward_footing_${stationId}`, [0.74, 0.18, 0.66], [0, -0.03, 0], darkStone);
+    // Recessed lotus-waisted middle pedestal plinth (y = 0.06 .. 0.15)
+    this.box(root, `ward_waist_${stationId}`, [0.62, 0.09, 0.54], [0, 0.105, 0], sandstone);
+    // Stepped bevelled top altar slab (y = 0.15 .. 0.215)
+    this.box(root, `ward_slab_${stationId}`, [0.68, 0.065, 0.6], [0, 0.1825, 0], sandstone);
+    // Four carved corner lotus-petal moulding blocks along the pedestal rim
+    for (const cx of [-0.31, 0.31]) {
+      for (const cz of [-0.27, 0.27]) {
+        this.box(root, `ward_corner_${stationId}`, [0.07, 0.11, 0.07], [cx, 0.115, cz], darkStone);
+      }
+    }
+    const altarTop = 0.215;
+
+    // Folded banana-leaf runner laid across the altar surface for ritual offerings
+    this.box(
+      root,
+      `ward_leaf_mat_${stationId}`,
+      [0.54, 0.005, 0.44],
+      [0, altarTop + 0.0025, 0],
+      leafMat,
+      [0, 0.04, 0],
+    );
+
+    // 2) Footed repoussé hammered antique-brass tripod censer (`ជើងធូបស្ពាន់`)
     this.lathe(
       root,
       `ward_censer_${stationId}`,
       [
-        [0, 0.12],
-        [0.12, 0.12],
-        [0.09, 0.155],
-        [0.15, 0.24],
-        [0.165, 0.3],
-        [0.145, 0.31],
-        [0.125, 0.26],
-        [0, 0.26],
+        [0, 0.014],
+        [0.088, 0.014],
+        [0.096, 0.024],
+        [0.072, 0.045],
+        [0.125, 0.095],
+        [0.142, 0.152],
+        [0.132, 0.174],
+        [0.152, 0.194],
+        [0.14, 0.2],
+        [0.118, 0.16],
+        [0.105, 0.125],
+        [0, 0.125],
       ],
-      [0, 0, 0],
+      [0, altarTop, -0.02],
       brass,
-      24,
+      28,
     );
-    this.cyl(root, `ward_ash_${stationId}`, 0.25, 0.02, [0, 0.275, 0], ash, undefined, 18);
-
-    // Small beeswax offering candle beside the censer
-    this.cyl(
-      root,
-      `ward_candle_${stationId}`,
-      0.028,
-      0.13,
-      [-0.19, 0.185, 0.12],
-      wax,
-      undefined,
-      12,
-    );
-    const flameMesh = CreateSphere(
-      `ward_flame_${stationId}_${this.serial++}`,
-      { diameter: 0.036, segments: 10 },
+    // Three cast-brass tripod feet + chased mid-belly rib + twin sculpted ear handles
+    for (let k = 0; k < 3; k++) {
+      const a = (k * Math.PI * 2) / 3 + 0.5;
+      this.cyl(
+        root,
+        `ward_foot_${stationId}`,
+        0.026,
+        0.036,
+        [Math.cos(a) * 0.082, altarTop + 0.018, -0.02 + Math.sin(a) * 0.082],
+        brass,
+        [Math.sin(a) * 0.18, 0, -Math.cos(a) * 0.18],
+        10,
+      );
+    }
+    const bellyRing = CreateTorus(
+      `ward_censer_band_${stationId}_${this.serial++}`,
+      { diameter: 0.278, thickness: 0.011, tessellation: 24 },
       this.scene,
     );
-    flameMesh.scaling.set(0.75, 1.85, 0.75);
-    flameMesh.position.set(-0.19, 0.278, 0.12);
+    bellyRing.position.set(0, altarTop + 0.148, -0.02);
+    bellyRing.material = brass;
+    bellyRing.isPickable = false;
+    bellyRing.parent = root;
+    for (const sgn of [-1, 1]) {
+      const ear = CreateTorus(
+        `ward_censer_ear_${stationId}_${this.serial++}`,
+        { diameter: 0.052, thickness: 0.011, tessellation: 14 },
+        this.scene,
+      );
+      ear.position.set(sgn * 0.145, altarTop + 0.152, -0.02);
+      ear.rotation.y = Math.PI / 2;
+      ear.material = brass;
+      ear.isPickable = false;
+      ear.parent = root;
+    }
+
+    // Heaped granular wood-ash dome inside the censer + 4 old burnt-down joss stubs
+    this.lathe(
+      root,
+      `ward_ash_mound_${stationId}`,
+      [
+        [0, 0.032],
+        [0.055, 0.028],
+        [0.095, 0.016],
+        [0.118, 0.002],
+        [0, 0.0],
+      ],
+      [0, altarTop + 0.158, -0.02],
+      ash,
+      20,
+    );
+    const oldStubs: readonly [number, number, number, number][] = [
+      [-0.048, -0.025, 0.046, -0.22],
+      [0.052, -0.038, 0.038, 0.18],
+      [-0.028, 0.042, 0.052, -0.14],
+      [0.042, 0.032, 0.032, 0.25],
+    ];
+    for (const [ox, oz, len, tilt] of oldStubs) {
+      this.cyl(
+        root,
+        `ward_old_stub_${stationId}`,
+        0.0055,
+        len,
+        [ox, altarTop + 0.175 + len * 0.4, -0.02 + oz],
+        charMat,
+        [tilt * 0.5, 0, tilt],
+        6,
+      );
+      this.cyl(
+        root,
+        `ward_old_stub_ash_${stationId}`,
+        0.006,
+        0.012,
+        [ox - tilt * len * 0.45, altarTop + 0.175 + len * 0.88, -0.02 + oz],
+        burntAsh,
+        [tilt * 0.5, 0, tilt],
+        6,
+      );
+    }
+
+    // 3) Antique brass candle saucer + melted wax pool + organically tapered beeswax candle + drips + wick
+    const cx = -0.21;
+    const cz = 0.12;
+    this.lathe(
+      root,
+      `ward_saucer_${stationId}`,
+      [
+        [0, 0],
+        [0.046, 0],
+        [0.064, 0.014],
+        [0.058, 0.016],
+        [0.04, 0.004],
+        [0, 0.004],
+      ],
+      [cx, altarTop + 0.004, cz],
+      brass,
+      18,
+    );
+    // Melted beeswax puddle pooled inside the saucer
+    this.cyl(
+      root,
+      `ward_wax_pool_${stationId}`,
+      0.072,
+      0.007,
+      [cx, altarTop + 0.012, cz],
+      waxDrip,
+      undefined,
+      14,
+    );
+    // Organic tapered hand-dipped beeswax candle with slightly hollowed cup top
+    this.lathe(
+      root,
+      `ward_candle_${stationId}`,
+      [
+        [0, 0],
+        [0.018, 0],
+        [0.0165, 0.045],
+        [0.0145, 0.105],
+        [0.0135, 0.132],
+        [0.011, 0.138],
+        [0.007, 0.128],
+        [0, 0.126],
+      ],
+      [cx, altarTop + 0.014, cz],
+      wax,
+      14,
+    );
+    // Three wax drips running down the candle body
+    for (let k = 0; k < 3; k++) {
+      const a = k * 2.1 + 0.4;
+      const dh = 0.036 + k * 0.014;
+      this.cyl(
+        root,
+        `ward_drip_${stationId}`,
+        0.0055,
+        dh,
+        [cx + Math.cos(a) * 0.014, altarTop + 0.14 - dh * 0.5, cz + Math.sin(a) * 0.014],
+        waxDrip,
+        undefined,
+        6,
+      );
+    }
+    // Charred cotton candle wick
+    this.cyl(
+      root,
+      `ward_wick_${stationId}`,
+      0.0028,
+      0.016,
+      [cx, altarTop + 0.148, cz],
+      charMat,
+      [0.08, 0, -0.06],
+      6,
+    );
+
+    const flameMesh = CreateSphere(
+      `ward_flame_${stationId}_${this.serial++}`,
+      { diameter: 0.032, segments: 10 },
+      this.scene,
+    );
+    flameMesh.scaling.set(0.68, 1.9, 0.68);
+    flameMesh.position.set(cx, altarTop + 0.176, cz);
     flameMesh.material = flameMat;
     flameMesh.isPickable = false;
     flameMesh.parent = root;
 
-    // Solved offerings + exact ritual incense stick count (1 for ruin, 3 for neakta & stupas)
+    // 4) Solved offerings + exact ritual incense stick count (1 for ruin, 3 for neakta & stupas)
     const solvedGroup = new TransformNode(`ward_solved_${stationId}_${this.serial++}`, this.scene);
     solvedGroup.parent = root;
 
     const stickCount = stationId === "ruin" ? 1 : 3;
     const stickOffsets =
       stickCount === 1
-        ? [[0, 0]]
+        ? [[0, -0.02]]
         : [
-            [-0.032, 0.01],
-            [0, -0.015],
-            [0.032, 0.01],
+            [-0.032, -0.01],
+            [0, -0.035],
+            [0.032, -0.01],
           ];
     stickOffsets.forEach(([sx, sz], i) => {
-      const tilt = stickCount === 1 ? 0.06 : (i - 1) * 0.12;
+      const tilt = stickCount === 1 ? 0.06 : (i - 1) * 0.11;
       this.cyl(
         solvedGroup,
         `inc_red_${i}`,
-        0.007,
-        0.07,
-        [sx, 0.31, sz],
+        0.006,
+        0.075,
+        [sx, altarTop + 0.21, sz],
         stickBase,
         [0, 0, tilt],
         8,
@@ -1464,93 +1875,132 @@ export class VillagePuzzleModels {
       this.cyl(
         solvedGroup,
         `inc_body_${i}`,
-        0.009,
-        0.17,
-        [sx - tilt * 0.12, 0.42, sz],
+        0.008,
+        0.175,
+        [sx - tilt * 0.12, altarTop + 0.325, sz],
         stickMat,
         [0, 0, tilt],
         8,
       );
       const tip = CreateSphere(
         `inc_ember_${this.serial++}`,
-        { diameter: 0.014, segments: 8 },
+        { diameter: 0.013, segments: 8 },
         this.scene,
       );
-      tip.position.set(sx - tilt * 0.21, 0.505, sz);
+      tip.position.set(sx - tilt * 0.21, altarTop + 0.415, sz);
       tip.material = emberMat;
       tip.isPickable = false;
       tip.parent = solvedGroup;
     });
 
-    // Dedicated physical offering placed beside the censer once solved
+    // Dedicated physical offering placed cleanly on the right side of the banana-leaf altar mat
     const offAnchor = new TransformNode(
       `ward_offering_placed_${stationId}_${this.serial++}`,
       this.scene,
     );
     offAnchor.parent = solvedGroup;
-    offAnchor.position.set(0.18, 0.12, 0.08);
+    offAnchor.position.set(0.2, altarTop + 0.006, 0.08);
     if (stationId === "neakta") {
-      // Clay bowl of cool well water
+      // Wheel-ribbed weathered terracotta bowl filled with cool reflective well water
       this.lathe(
         offAnchor,
         "placed_water_bowl",
         [
           [0, 0],
-          [0.075, 0],
-          [0.11, 0.075],
-          [0.095, 0.078],
-          [0.065, 0.018],
-          [0, 0.018],
+          [0.056, 0],
+          [0.088, 0.035],
+          [0.098, 0.072],
+          [0.102, 0.082],
+          [0.09, 0.084],
+          [0.078, 0.038],
+          [0.05, 0.014],
+          [0, 0.014],
         ],
         [0, 0, 0],
-        stone,
-        20,
+        clay,
+        22,
       );
       this.cyl(
         offAnchor,
         "placed_water_fill",
-        0.18,
-        0.01,
-        [0, 0.06, 0],
-        this.mat("bowl_water", "#18282b", 0.08, 0.12),
+        0.172,
+        0.008,
+        [0, 0.068, 0],
+        this.mat("bowl_water", "#182b2e", 0.06, 0.14),
         undefined,
-        16,
+        18,
       );
     } else if (stationId === "stupas") {
-      const s = CreateTorus(
-        `placed_thread_${this.serial++}`,
-        { diameter: 0.13, thickness: 0.028, tessellation: 18 },
-        this.scene,
+      // Multi-coil braided sacred cotton thread (`សីមា / អំបោះស`) on a small brass saucer
+      this.lathe(
+        offAnchor,
+        "placed_thread_dish",
+        [
+          [0, 0],
+          [0.072, 0],
+          [0.092, 0.018],
+          [0.084, 0.02],
+          [0.066, 0.005],
+          [0, 0.005],
+        ],
+        [0, 0, 0],
+        brass,
+        20,
       );
-      s.position.y = 0.02;
-      s.material = this.mat("sai_sin_cotton", "#ece4d0", 0.94, 0.0);
-      s.parent = offAnchor;
+      for (let k = 0; k < 3; k++) {
+        const s = CreateTorus(
+          `placed_thread_${k}_${this.serial++}`,
+          { diameter: 0.11 - k * 0.016, thickness: 0.022, tessellation: 18 },
+          this.scene,
+        );
+        s.position.set((k - 1) * 0.004, 0.016 + k * 0.015, (k % 2) * 0.005);
+        s.rotation.set(0.06 * k, k * 0.7, -0.05 * k);
+        s.material = cottonMat;
+        s.isPickable = false;
+        s.parent = offAnchor;
+      }
     } else {
       const repBrass = this.repousseBrassMat();
-      const leaf = this.bananaLeafMat();
-      this.cyl(offAnchor, "placed_m_dish", 0.17, 0.022, [0, 0.012, 0], repBrass, undefined, 20);
-      this.cyl(offAnchor, "placed_m_leaf", 0.14, 0.005, [0, 0.025, 0], leaf, undefined, 16);
+      this.lathe(
+        offAnchor,
+        "placed_m_dish",
+        [
+          [0, 0],
+          [0.065, 0],
+          [0.095, 0.022],
+          [0.102, 0.028],
+          [0.092, 0.03],
+          [0.062, 0.006],
+          [0, 0.006],
+        ],
+        [0, 0, 0],
+        repBrass,
+        22,
+      );
+      this.cyl(offAnchor, "placed_m_leaf", 0.155, 0.005, [0, 0.018, 0], leafMat, undefined, 16);
       const placedSpecs: readonly [number, number, "deep" | "golden"][] = [
-        [-0.03, 0.02, "golden"],
-        [0.035, -0.01, "deep"],
+        [-0.032, 0.022, "golden"],
+        [0.036, -0.014, "deep"],
         [0.0, 0.036, "golden"],
+        [-0.012, -0.034, "deep"],
+        [0.022, 0.024, "golden"],
       ];
       for (const [mx, mz, variant] of placedSpecs) {
-        this.buildMarigoldBlossom(offAnchor, [mx, 0.032, mz], 0.85, [0.1, mx * 8, -0.1], variant);
+        this.buildMarigoldBlossom(offAnchor, [mx, 0.026, mz], 0.85, [0.1, mx * 8, -0.1], variant);
       }
     }
 
     const light = new PointLight(
       `ward_light_${stationId}`,
-      new Vector3(worldPos.x, worldPos.y + 0.45, worldPos.z),
+      new Vector3(worldPos.x, worldPos.y + altarTop + 0.28, worldPos.z),
       this.scene,
     );
     light.diffuse.set(1.0, 0.64, 0.24);
-    light.range = 4.6;
+    light.range = 4.8;
     light.intensity = 0;
     light.shadowEnabled = false;
 
-    const hit = this.box(root, `ward_hit_${stationId}`, [0.76, 0.68, 0.72], [0, 0.32, 0], stone);
+    const hit = this.box(root, `ward_hit_${stationId}`, [0.8, 0.72, 0.74], [0, 0.34, 0], darkStone);
     hit.visibility = 0;
 
     return { flameMesh, light, solvedGroup };
