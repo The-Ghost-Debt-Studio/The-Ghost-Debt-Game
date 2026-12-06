@@ -217,7 +217,9 @@ function unweldPrim(prim) {
   }
   const seq = n > 65535 ? new Uint32Array(n) : new Uint16Array(n);
   for (let k = 0; k < n; k++) seq[k] = k;
-  prim.setIndices(target.createAccessor().setType("SCALAR").setArray(seq).setBuffer(idx.getBuffer()));
+  prim.setIndices(
+    target.createAccessor().setType("SCALAR").setArray(seq).setBuffer(idx.getBuffer()),
+  );
 }
 
 const RENORMAL = [
