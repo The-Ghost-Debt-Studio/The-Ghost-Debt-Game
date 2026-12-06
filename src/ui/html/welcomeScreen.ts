@@ -1,4 +1,6 @@
+import type { SaveData } from "@/systems/saves/SaveData";
 import { SaveStore } from "@/systems/saves/SaveStore";
+import type { LoadingScreenContext, LoadingSceneTheme } from "./LoadingScreen";
 import {
   KHMER_AVAILABLE,
   LANGUAGE_NAMES,
@@ -160,12 +162,22 @@ export function readWelcomeSettings(): WelcomeSettings {
   }
 }
 
+function sceneForSave(save: SaveData): LoadingSceneTheme {
+  if (save.episode === 3) return "drowned";
+  if (save.episode === 2) return "pagoda";
+  if (save.flags["ep1.travel.pending"] === true) return "taxi";
+  if (save.checkpoint === "CP0") return "studio";
+  return "village";
+}
+
 /** A lightweight title screen: no engine, input capture or game audio until Start. */
 export async function showWelcomeScreen(
   root: HTMLElement,
   saves: Pick<SaveStore, "load"> = new SaveStore(),
   /** The device check, run alongside: "Auto" quality names its pick once it is known. */
   detecting: Promise<DeviceProfile> | null = null,
+  /** Called immediately when the player commits to New Game or Continue, carrying chapter context. */
+  onStart?: (context: LoadingScreenContext) => void,
 ): Promise<WelcomeSettings> {
   const settings = readWelcomeSettings();
   const ui = `${import.meta.env.BASE_URL}assets/ui/`;
@@ -283,9 +295,11 @@ export async function showWelcomeScreen(
     root.addEventListener(type, gesture, listen);
   visibility();
   let hasSave = false;
+  let savedGame: SaveData | null = null;
   try {
     const result = await saves.load("autosave");
-    hasSave = result.save !== null;
+    savedGame = result.save;
+    hasSave = savedGame !== null;
     if (result.save?.episode === 3)
       root.querySelector<HTMLElement>(".welcome-chapter")!.textContent = t("episode.3");
     else if (result.save?.episode === 2)
@@ -364,6 +378,15 @@ export async function showWelcomeScreen(
       status.textContent = t(continuing ? "welcome.status.returning" : "welcome.status.entering");
       root.querySelector(".welcome")?.classList.add("welcome-loading");
       root.querySelector<HTMLButtonElement>('[data-action="fullscreen"]')!.disabled = true;
+      onStart?.(
+        continuing && savedGame
+          ? {
+              scene: sceneForSave(savedGame),
+              place: checkpointName(savedGame),
+              stage: "engine",
+            }
+          : { scene: "studio", stage: "engine" },
+      );
       resolve({ ...settings });
     };
     const open = (title: string, body: string, confirmation = false) => {

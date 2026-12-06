@@ -8,6 +8,11 @@ import { installDiagnostics } from "./ui/html/diagnostics";
 import { showGpuLoss } from "./ui/html/renderStallNotice";
 import { t } from "./data/strings";
 import {
+  sharedLoadingScreen,
+  type LoadingScreenContext,
+  type LoadingSceneTheme,
+} from "./ui/html/LoadingScreen";
+import {
   readWelcomeSettings,
   showBootError,
   showWelcomeScreen,
@@ -48,6 +53,15 @@ function installLandscapeGate(): void {
   document.body.append(gate);
 }
 
+function inferDirectLoadingContext(params: URLSearchParams): LoadingScreenContext {
+  let scene: LoadingSceneTheme = "studio";
+  if (params.get("start") === "ep3" || params.get("episode") === "3") scene = "drowned";
+  else if (params.get("start") === "ep2" || params.get("episode") === "2") scene = "pagoda";
+  else if (params.get("start") === "taxi") scene = "taxi";
+  else if (params.get("start") === "act1" || params.has("continue")) scene = "village";
+  return { scene, stage: "engine" };
+}
+
 async function boot(): Promise<void> {
   installLandscapeGate();
   const canvas = document.getElementById("game") as HTMLCanvasElement;
@@ -56,10 +70,17 @@ async function boot(): Promise<void> {
 
   const params = new URLSearchParams(window.location.search);
   const spike = params.get("spike");
+  const isSpike = hasSpike(spike);
   // Keep existing developer/checkpoint entry URLs direct.
-  const direct =
-    hasSpike(spike) || params.has("start") || params.has("continue") || params.has("episode");
+  const direct = isSpike || params.has("start") || params.has("continue") || params.has("episode");
   if (direct) {
+    if (!isSpike) {
+      sharedLoadingScreen.update(t("loading.modules"), {
+        ratio: 0.04,
+        detail: t("loading.modules.detail"),
+        ...inferDirectLoadingContext(params),
+      });
+    }
     void loadGameModules();
   } else {
     // Let the welcome plate and fonts paint first, then warm the engine chunks behind it.
@@ -77,7 +98,17 @@ async function boot(): Promise<void> {
     .catch(() => undefined);
   const settings = direct
     ? readWelcomeSettings()
-    : await showWelcomeScreen(overlay, undefined, detecting);
+    : await showWelcomeScreen(overlay, undefined, detecting, (context) => {
+        // Transition straight from the title screen into the atmospheric loading screen,
+        // clearing the welcome overlay so it never obscures live download progress.
+        sharedLoadingScreen.update(t("loading.modules"), {
+          ratio: 0.04,
+          detail: t("loading.modules.detail"),
+          ...context,
+        });
+        overlay.hidden = true;
+        overlay.replaceChildren();
+      });
 
   // Browsers without (hardware) WebGPU get the requirements page.
   const device = await detecting;
@@ -86,13 +117,22 @@ async function boot(): Promise<void> {
     `device: ${device.label} · ${device.formFactor} → ${device.blocked ?? `${device.quality} preset`}`,
   );
   if (device.blocked) {
+    sharedLoadingScreen.hide(true);
     showRequirementsPage(overlay, device.blocked);
     return;
   }
 
+  if (!isSpike) {
+    sharedLoadingScreen.update(t("loading.gpu"), {
+      ratio: 0.09,
+      detail: t("loading.gpu.detail"),
+      stage: "engine",
+    });
+  }
   const [{ Game }, { createEngine }, { useLocalDecoders }] = await loadGameModules();
   const engine = await createEngine(canvas, { handheld: device.formFactor !== "desktop" });
   if (!engine) {
+    sharedLoadingScreen.hide(true);
     showRequirementsPage(overlay, "no-webgpu");
     return;
   }
@@ -135,5 +175,6 @@ async function boot(): Promise<void> {
 
 void boot().catch((error: unknown) => {
   console.error("[boot]", error);
+  sharedLoadingScreen.hide(true);
   showBootError(document.getElementById("overlay")!);
 });

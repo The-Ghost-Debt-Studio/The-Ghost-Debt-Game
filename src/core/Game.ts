@@ -62,6 +62,7 @@ import {
   SaveIndicator,
   ScreenFade,
   Subtitles,
+  type EntrySceneTheme,
   type SatchelEntry,
 } from "@/ui/html/StoryUi";
 import { NIGHT_GRADE } from "@/render/nightGrade";
@@ -92,6 +93,7 @@ interface Section {
 interface ChosenSection {
   section: Section;
   prefetchStage: PrefetchStage | null;
+  scene: EntrySceneTheme;
 }
 
 /**
@@ -310,7 +312,11 @@ export class Game {
 
   /** Visual review fixtures can omit audio initialization; normal play enables it. */
   async start({ audio = true }: { audio?: boolean } = {}): Promise<void> {
-    this.fade.setLoading(t("loading.engine"), { ratio: null });
+    this.fade.setLoading(t("loading.engine"), {
+      ratio: 0.14,
+      detail: t("loading.engine.detail"),
+      stage: "engine",
+    });
     const [, , , createdAudio] = await Promise.all([
       enablePhysics(this.scene),
       loadSketchbookFonts(),
@@ -333,7 +339,14 @@ export class Game {
       targetMs: 1000 / (this.targetFps || 60),
       maxScale: this.graphics.renderScale,
     });
-    const { section, prefetchStage } = await this.chooseSection();
+    const { section, prefetchStage, scene } = await this.chooseSection();
+    const place = this.resumedSave ? checkpointName(this.resumedSave) : undefined;
+    this.fade.setLoading(t("loading.download"), {
+      ratio: 0.18,
+      stage: "area",
+      scene,
+      place,
+    });
     // Cancel unrelated passive prefetches so the active area gets full bandwidth;
     // in-flight fetches for the active area are promoted to foreground automatically.
     cancelBackgroundPrefetch();
@@ -344,6 +357,9 @@ export class Game {
           this.fade.setLoading(t("loading.cached"), {
             ratio: 0.78,
             detail: t("loading.cached.detail", { size: formatMegabytes(p.loaded) }),
+            stage: "area",
+            scene,
+            place,
           });
         } else {
           const now = performance.now();
@@ -351,23 +367,32 @@ export class Game {
           if (!complete && now - lastProgressUpdate < 80) return;
           lastProgressUpdate = now;
           if (p.total) {
-            const ratio = Math.min(0.78, (p.loaded / p.total) * 0.78);
+            const ratio = Math.min(0.78, 0.18 + (p.loaded / p.total) * 0.6);
             const pct = Math.round((p.loaded / p.total) * 100);
             this.fade.setLoading(t("loading.download"), {
               ratio,
               detail: `${formatMegabytes(p.loaded)} / ${formatMegabytes(p.total)} · ${pct}%`,
+              stage: "area",
+              scene,
+              place,
             });
           } else {
             this.fade.setLoading(t("loading.download"), {
               ratio: null,
               detail: t("loading.downloaded", { size: formatMegabytes(p.loaded) }),
+              stage: "area",
+              scene,
+              place,
             });
           }
         }
       } else {
         this.fade.setLoading(t("loading.scene"), {
-          ratio: 0.85,
+          ratio: 0.86,
           detail: t("loading.scene.detail"),
+          stage: "scene",
+          scene,
+          place,
         });
       }
     });
@@ -381,6 +406,9 @@ export class Game {
         this.fade.setLoading(t("loading.shaders"), {
           ratio: 0.94,
           detail: t("loading.shaders.detail"),
+          stage: "shaders",
+          scene,
+          place,
         });
         await this.fade.to(1, 0);
         await section.warmup();
@@ -440,23 +468,23 @@ export class Game {
   private async chooseSection(): Promise<ChosenSection> {
     const loadPrologue = async (): Promise<ChosenSection> => {
       const { Prologue } = await import("@/episodes/ep1/prologue/Prologue");
-      return { section: new Prologue(this), prefetchStage: "ep1-studio" };
+      return { section: new Prologue(this), prefetchStage: "ep1-studio", scene: "studio" };
     };
     const loadTaxiRide = async (): Promise<ChosenSection> => {
       const { TaxiRide } = await import("@/episodes/ep1/travel/TaxiRide");
-      return { section: new TaxiRide(this), prefetchStage: "ep1-taxi" };
+      return { section: new TaxiRide(this), prefetchStage: "ep1-taxi", scene: "taxi" };
     };
     const loadActOne = async (): Promise<ChosenSection> => {
       const { ActOne } = await import("@/episodes/ep1/act1/ActOne");
-      return { section: new ActOne(this), prefetchStage: "ep1-village" };
+      return { section: new ActOne(this), prefetchStage: "ep1-village", scene: "village" };
     };
     const loadPagoda = async (): Promise<ChosenSection> => {
       const { WhisperingPagoda } = await import("@/episodes/ep2/WhisperingPagoda");
-      return { section: new WhisperingPagoda(this), prefetchStage: "ep2" };
+      return { section: new WhisperingPagoda(this), prefetchStage: "ep2", scene: "pagoda" };
     };
     const loadDrownedVillage = async (): Promise<ChosenSection> => {
       const { DrownedVillage } = await import("@/episodes/ep3/DrownedVillage");
-      return { section: new DrownedVillage(this), prefetchStage: null };
+      return { section: new DrownedVillage(this), prefetchStage: null, scene: "drowned" };
     };
 
     const params = new URLSearchParams(location.search);
