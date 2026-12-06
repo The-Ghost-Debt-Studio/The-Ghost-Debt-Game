@@ -1,3 +1,8 @@
+/* --------------------------------------------------------------------------
+ * Sora's Sketchbook — Floating HUD Controls & "Read Clearly" Archival Reader
+ * Harmonized with The Ghost Debt's dark archival glass + warm cotton paper.
+ * -------------------------------------------------------------------------- */
+
 .notebook-reader {
   position: fixed;
   inset: 0;
@@ -6,190 +11,399 @@
   place-items: center;
   box-sizing: border-box;
   padding: var(--ui-safe-bottom) var(--ui-safe-x);
-  background: var(--ui-backdrop);
+  background: rgb(6 5 4 / 0.88);
+  backdrop-filter: blur(6px);
   color: var(--ui-ink);
   font-family: var(--ui-font-body);
 }
 .notebook-reader[hidden] {
   display: none;
 }
+
 .notebook-reader > article {
   box-sizing: border-box;
-  width: min(65rem, 100%);
+  width: min(62rem, 100%);
   max-height: calc(100dvh - 2 * var(--ui-safe-bottom));
   display: flex;
   flex-direction: column;
-  background: var(--ui-paper);
-  border: 1px solid var(--ui-paper-border);
+  background:
+    radial-gradient(circle at 50% 0%, rgb(255 250 238 / 0.45), transparent 68%),
+    linear-gradient(180deg, #eee4cf 0%, #e6dac2 100%);
+  border: 1px solid #ad9b7a;
+  border-top: 4px solid var(--ui-paper-accent);
   border-radius: var(--ui-radius);
-  box-shadow: var(--ui-shadow);
+  box-shadow:
+    0 24px 72px rgb(0 0 0 / 0.72),
+    inset 0 0 0 6px rgb(173 155 122 / 0.14);
   overflow: hidden;
 }
+
 .notebook-reader-body {
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--ui-paper-border) transparent;
 }
+
 .notebook-reader header {
   padding: var(--ui-panel-padding) var(--ui-panel-padding) var(--ui-space-4);
+  border-bottom: 1px solid rgb(138 118 86 / 0.25);
+  margin-inline: var(--ui-panel-padding);
+  padding-inline: 0;
 }
+
 .notebook-reader h1 {
   font: 400 var(--ui-heading) / var(--ui-heading-leading) var(--ui-font-display);
-  margin: var(--ui-space-3) 0 0;
-  letter-spacing: -0.025em;
+  margin: var(--ui-space-2) 0 0;
+  letter-spacing: -0.02em;
+  color: #1f1811;
   text-wrap: balance;
 }
+
 .notebook-reader small {
   font-size: var(--ui-caption);
-  letter-spacing: 0.12em;
+  letter-spacing: 0.16em;
   color: var(--ui-paper-muted);
+  text-transform: uppercase;
 }
+
 .notebook-reader nav {
   display: flex;
-  gap: var(--ui-space-2);
-  padding: 0 var(--ui-panel-padding) var(--ui-space-6);
+  gap: 6px;
+  padding: var(--ui-space-4) var(--ui-panel-padding) var(--ui-space-6);
   flex-wrap: wrap;
 }
+
+.notebook-reader nav button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid rgb(138 118 86 / 0.36);
+  background: rgb(255 250 240 / 0.32);
+  padding: 6px 12px;
+}
+
+.notebook-reader nav button.ui-button-primary {
+  border-color: var(--ui-paper-accent);
+  background: var(--ui-paper-accent);
+  color: var(--ui-paper);
+}
+
+.notebook-reader nav button .notebook-key {
+  font-size: 0.78em;
+  padding: 0.05em 0.4em;
+  border-color: currentColor;
+  border-bottom-width: 1px;
+  opacity: 0.85;
+}
+
 .notebook-content {
   padding: 0 var(--ui-panel-padding) var(--ui-space-6);
   min-height: 0;
   font-size: var(--ui-reading);
   line-height: var(--ui-leading);
 }
+
 .notebook-content h2 {
   font: 400 var(--ui-section) / var(--ui-heading-leading) var(--ui-font-display);
-  margin: var(--ui-space-4) 0;
+  margin: var(--ui-space-3) 0 var(--ui-space-2);
+  color: #201810;
 }
+
 .notebook-content h3 {
   font-size: var(--ui-body);
   font-weight: 500;
   margin: var(--ui-space-6) 0 var(--ui-space-2);
 }
+
 .notebook-content p {
   max-width: 65ch;
-  margin: var(--ui-space-3) 0 var(--ui-space-4);
+  margin: var(--ui-space-2) 0 var(--ui-space-4);
 }
+
 .notebook-content article {
-  padding: 0 0 var(--ui-space-3);
-  border-bottom: 1px solid var(--ui-paper-border);
+  padding: var(--ui-space-3) 0;
+  border-bottom: 1px solid rgb(146 126 94 / 0.3);
 }
+
 .notebook-content > article:last-child {
   padding-bottom: 0;
   border-bottom: 0;
 }
-.notebook-tasks {
-  list-style: none;
-  padding: var(--ui-space-3) 0;
-  margin: var(--ui-space-3) 0 var(--ui-space-6);
+
+/* Map view inside Read Clearly */
+.notebook-map-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--ui-space-2);
+  margin-bottom: var(--ui-space-3);
 }
-.notebook-tasks li {
-  padding: var(--ui-space-2) 0;
-  border-bottom: 1px solid var(--ui-paper-border);
+.notebook-map-head h2 {
+  margin: 0;
 }
-.notebook-tasks .done {
-  color: var(--ui-paper-success);
+.notebook-map-sub {
+  font-size: var(--ui-caption);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ui-paper-muted);
 }
+
 .notebook-map {
-  background: #f7efd9;
-  border: 1px solid #c1b291;
-  max-width: 650px;
+  background:
+    radial-gradient(circle at 50% 45%, rgb(252 246 232 / 0.55), rgb(224 211 182 / 0.45)), #efe5cf;
+  border: 1px solid #b5a382;
+  box-shadow: inset 0 0 24px rgb(98 74 42 / 0.1);
+  padding: 8px;
 }
+
 .notebook-map svg {
   display: block;
   width: 100%;
-  max-height: 56vh;
+  max-height: 62vh;
+  min-height: 300px;
 }
+
 .notebook-map rect {
-  fill: #ddd1b2;
-  stroke: #6a604b;
+  fill: #dbd0b6;
+  stroke: #5e503d;
   stroke-width: 0.04;
 }
+
 .notebook-map .walls {
-  fill: #eae0c5;
-  stroke: #433d31;
+  fill: #e8dec5;
+  stroke: #2c2319;
   stroke-width: 0.08;
 }
+
 .notebook-map path {
   fill: none;
-  stroke: #70644d;
+  stroke: #5e503c;
   stroke-width: 0.07;
 }
-.notebook-map .door,
+
 .notebook-map .window {
-  stroke: #477c8c;
-  stroke-width: 0.16;
+  stroke: #2b657a;
 }
+
 .notebook-map .path {
-  stroke: #a18e68;
-  stroke-dasharray: 0.2 0.2;
+  stroke: #856f4d;
 }
+
 .notebook-map text {
-  text-anchor: middle;
   dominant-baseline: middle;
-  font: 0.22px var(--ui-font-body);
+  font-family: var(--ui-font-body);
   letter-spacing: 0;
-  fill: #30291f;
+  fill: #241c14;
 }
-.notebook-map svg[viewBox^="-11"] text {
-  font-size: 1.22px;
-}
-.notebook-map.approach-map text {
-  font-size: 1.8px;
-}
+
 .notebook-map .you {
-  fill: #b13c2e;
-  stroke: #faf1d7;
-  stroke-width: 0.035;
+  fill: #ad291c;
+  stroke: #faf1dc;
+  stroke-width: 0.08;
 }
-.notebook-controls {
-  position: fixed;
-  z-index: var(--ui-z-book-controls);
-  inset: auto 12px max(12px, env(safe-area-inset-bottom));
-  display: grid;
-  justify-content: center;
-  gap: 8px;
-  color: var(--ui-text);
-  font: 500 var(--ui-small) / 1.4 var(--ui-font-body);
-  pointer-events: none;
-}
-.notebook-controls[hidden] {
-  display: none;
-}
-.notebook-section-controls,
-.notebook-page-controls {
+
+.notebook-map-legend {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  gap: 8px 18px;
+  list-style: none;
+  margin: var(--ui-space-3) 0 var(--ui-space-4);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid rgb(146 126 94 / 0.34);
+  background: rgb(255 250 238 / 0.38);
+  font-size: var(--ui-small);
+  color: var(--ui-ink);
+}
+
+.notebook-map-legend li {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
 }
-.notebook-controls button {
-  pointer-events: auto;
-  padding: 8px 11px;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
-  color: inherit;
-  background: var(--ui-surface);
-  font: 500 var(--ui-small) / 1.4 var(--ui-font-body);
-  cursor: pointer;
+
+.notebook-legend-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  position: relative;
+  flex-shrink: 0;
 }
-.notebook-controls button[aria-pressed="true"] {
-  border-color: var(--ui-accent-bright);
-  background: var(--ui-surface-hover);
+.notebook-legend-swatch.swatch-you {
+  border-radius: 50%;
+  border: 2px solid #ad291c;
+  background: radial-gradient(circle, #ad291c 42%, transparent 48%);
 }
-.notebook-controls button:hover {
-  background: var(--ui-surface-hover);
+.notebook-legend-swatch.swatch-window {
+  height: 5px;
+  background: linear-gradient(180deg, #2b657a 0 1.5px, #efe5cf 1.5px 3.5px, #2b657a 3.5px 5px);
 }
-.notebook-controls button:focus-visible {
-  outline: 2px solid var(--ui-focus);
-  outline-offset: 2px;
+.notebook-legend-swatch.swatch-shrine {
+  background: #9c3222;
+  clip-path: polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%);
 }
-.notebook-page-status {
-  padding: 5px 8px;
-  background: var(--ui-surface);
-  border-radius: var(--ui-radius);
+.notebook-legend-swatch.swatch-path {
+  height: 0;
+  border-top: 2.5px dashed #7a6648;
 }
+.notebook-legend-swatch.swatch-stairs {
+  height: 10px;
+  background: repeating-linear-gradient(90deg, #4c4030 0 2px, transparent 2px 4.5px);
+}
+.notebook-legend-swatch.swatch-door {
+  width: 12px;
+  height: 12px;
+  border-top: 2px solid #5e4c36;
+  border-right: 2px solid #5e4c36;
+  border-top-right-radius: 12px;
+}
+
+/* Seven Nights Lunar Vigil Strip */
+.notebook-nights {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-3) var(--ui-space-4);
+  margin: 0 0 var(--ui-space-4);
+  border: 1px solid rgb(146 126 94 / 0.36);
+  background: rgb(146 122 86 / 0.08);
+}
+
+.notebook-nights-label {
+  font: 700 var(--ui-caption) / 1.2 var(--ui-font-tape);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ui-paper-muted);
+}
+
+.notebook-nights-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.notebook-night-mark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.notebook-night-mark .night-circle {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid #3c3022;
+  background: transparent;
+  box-sizing: border-box;
+}
+.notebook-night-mark.mark-empty .night-circle {
+  box-shadow:
+    inset 0 0 0 3px #ebe1cc,
+    inset 0 0 0 4px rgb(94 76 54 / 0.35);
+}
+.notebook-night-mark.mark-pencil .night-circle {
+  background: repeating-linear-gradient(-45deg, rgb(60 50 38 / 0.38) 0 2px, transparent 2px 4.5px);
+}
+.notebook-night-mark.mark-ink .night-circle {
+  background: radial-gradient(circle, #9c2d20 0 28%, #1d1610 34% 100%);
+  border-color: #1d1610;
+}
+.notebook-night-mark .night-num {
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: var(--ui-paper-muted);
+}
+.notebook-night-mark.mark-ink .night-num {
+  color: var(--ui-paper-accent);
+  font-weight: 700;
+}
+
+/* Archival Character Dossier Cards (zero AI images) */
+.notebook-person-card {
+  padding: var(--ui-space-4) 0;
+}
+.notebook-person-header {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-4);
+  margin-bottom: var(--ui-space-3);
+}
+.notebook-person-crest {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid #3c3022;
+  box-shadow:
+    inset 0 0 0 3px #ebe1cc,
+    inset 0 0 0 4px rgb(125 63 53 / 0.55);
+  background: rgb(156 126 80 / 0.14);
+  color: #241a12;
+  font: 700 1.45rem / 1 var(--ui-font-display);
+}
+.notebook-person-meta h2 {
+  margin: 0;
+}
+.notebook-person-role {
+  margin: 2px 0 0 !important;
+  font-size: var(--ui-caption);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ui-paper-muted);
+}
+.notebook-person-khmer {
+  display: inline-block;
+  margin-top: 2px;
+  font-family: "Preah Vihear", serif;
+  font-size: var(--ui-body);
+  color: var(--ui-paper-accent);
+}
+
+.notebook-checkpoint-card {
+  padding: var(--ui-space-3) var(--ui-space-4) !important;
+  margin-top: var(--ui-space-3);
+  border: 1px dashed rgb(126 102 68 / 0.52) !important;
+  background: rgb(138 112 74 / 0.08);
+  font-size: var(--ui-small);
+  color: var(--ui-paper-muted);
+}
+.notebook-checkpoint-card p {
+  margin: 0;
+}
+
+.notebook-task-done {
+  color: var(--ui-paper-success);
+  font-weight: 500;
+}
+.notebook-task-open {
+  color: var(--ui-ink);
+}
+
+.notebook-lore-pips {
+  display: flex;
+  gap: 10px;
+  margin-top: var(--ui-space-4);
+}
+.notebook-lore-pips .lore-pip {
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  border: 1.5px solid #6e5a40;
+}
+.notebook-lore-pips .lore-pip.found {
+  border-color: var(--ui-paper-accent);
+  background: var(--ui-paper-accent);
+}
+
 .notebook-reader-actions {
   display: flex;
   justify-content: flex-end;
@@ -198,52 +412,32 @@
   flex-wrap: wrap;
   margin-inline: var(--ui-panel-padding);
   padding-block: var(--ui-space-4) var(--ui-space-6);
-  border-top: 1px solid var(--ui-paper-border);
+  border-top: 1px solid rgb(138 118 86 / 0.35);
 }
 .notebook-reader-actions button {
   max-width: 100%;
 }
-.notebook-task-done {
-  color: var(--ui-paper-success);
-}
 .notebook-content:focus-visible {
   outline-offset: -4px;
 }
-@media (max-width: 600px) {
-  .notebook-controls {
-    font-size: var(--ui-caption);
-    gap: 5px;
-  }
-  .notebook-controls button {
-    min-height: 44px;
-    padding: 7px 8px;
-  }
-  .notebook-page-status {
-    display: none;
-  }
-}
 
-.notebook-portrait {
-  width: min(320px, 100%);
-  aspect-ratio: 1;
-  background-size: 200% 200%;
-  background-repeat: no-repeat;
-  mix-blend-mode: multiply;
-  margin: 8px 0 16px;
-}
-.notebook-map {
-  max-width: none;
-}
-.notebook-map svg {
-  max-height: 68vh;
-  min-height: 320px;
-}
-
-/* Leave both paper footers clear: sections above the book, one action bar below. */
+/* --------------------------------------------------------------------------
+ * Floating Diegetic Sketchbook HUD Bars (Top Section Strip & Bottom Action Bar)
+ * Sleek translucent archival charcoal glass, hairline dividers, crisp keycaps.
+ * -------------------------------------------------------------------------- */
 .notebook-controls {
+  position: fixed;
+  z-index: var(--ui-z-book-controls);
   inset: 0;
   display: block;
+  color: var(--ui-text);
+  font: 500 var(--ui-small) / 1.4 var(--ui-font-body);
+  pointer-events: none;
 }
+.notebook-controls[hidden] {
+  display: none;
+}
+
 .notebook-section-controls,
 .notebook-page-controls {
   position: absolute;
@@ -252,36 +446,206 @@
   width: fit-content;
   max-width: calc(100% - 24px);
   margin-inline: auto;
-  padding: 6px;
-  border: 1px solid var(--ui-border);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid rgb(230 223 207 / 0.16);
   border-radius: var(--ui-radius);
-  background: var(--ui-surface);
+  background: linear-gradient(180deg, rgb(14 12 11 / 0.88), rgb(8 7 6 / 0.92));
+  backdrop-filter: blur(10px);
+  box-shadow:
+    0 10px 32px rgb(0 0 0 / 0.58),
+    inset 0 1px 0 rgb(255 245 230 / 0.06);
   pointer-events: auto;
 }
+
 .notebook-section-controls {
   top: max(12px, env(safe-area-inset-top));
+  border-top: 2px solid rgb(179 35 26 / 0.72);
 }
+
 .notebook-page-controls {
   bottom: max(12px, env(safe-area-inset-bottom));
+  border-bottom: 2px solid rgb(179 35 26 / 0.55);
+  gap: 4px;
 }
+
 .notebook-controls button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   min-height: 44px;
-  padding: 7px 10px;
+  padding: 7px 13px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius);
+  color: rgb(230 223 207 / 0.88);
+  background: transparent;
+  font: 700 0.96rem / 1.15 var(--ui-font-tape);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.75);
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
 }
+
+.notebook-controls .notebook-tab-btn::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  background: transparent;
+  transition: background-color 160ms ease;
+}
+
+.notebook-controls button:enabled:hover {
+  background: rgb(230 223 207 / 0.09);
+  border-color: rgb(230 223 207 / 0.16);
+  color: #f8f2e6;
+}
+
+.notebook-controls button:enabled:focus-visible {
+  background: rgb(179 35 26 / 0.34);
+  border-color: var(--ui-accent-bright);
+  color: #fff;
+  outline: none;
+}
+
+.notebook-controls button[aria-pressed="true"],
+.notebook-controls button[aria-pressed="true"]:enabled:hover,
+.notebook-controls button[aria-pressed="true"]:enabled:focus-visible {
+  background: linear-gradient(180deg, rgb(186 38 28 / 0.94), rgb(146 26 19 / 0.96));
+  border-color: rgb(238 118 96 / 0.62);
+  color: #fdf6ea;
+  box-shadow: inset 0 1px 0 rgb(255 224 204 / 0.28);
+}
+.notebook-controls button[aria-pressed="true"]::after {
+  background: rgb(252 222 184 / 0.78);
+}
+
+/* Keep the open sketchbook completely unobstructed by the top-left gameplay objective HUD. */
+html[data-reading-book] .story-objectives {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.notebook-controls button:disabled {
+  opacity: 0.34;
+  cursor: default;
+}
+
+.notebook-controls .notebook-key,
+.notebook-controls kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.45em;
+  padding: 0.08em 0.42em;
+  border: 1px solid rgb(230 223 207 / 0.28);
+  border-bottom: 2px solid rgb(210 176 132 / 0.55);
+  background: rgb(255 250 240 / 0.07);
+  color: #f4ead6;
+  font: 700 0.82em / 1.25 var(--ui-font-tape);
+  letter-spacing: 0.06em;
+  text-shadow: none;
+}
+
+.notebook-controls button[aria-pressed="true"] .notebook-key {
+  border-color: rgb(255 232 212 / 0.45);
+  border-bottom-color: rgb(255 232 212 / 0.8);
+  background: rgb(0 0 0 / 0.22);
+  color: #fff;
+}
+
+.notebook-controls .notebook-clarity-btn {
+  border-color: rgb(224 196 156 / 0.22);
+  background: rgb(224 196 156 / 0.06);
+}
+.notebook-controls .notebook-clarity-btn:enabled:hover {
+  border-color: rgb(224 196 156 / 0.48);
+  background: rgb(224 196 156 / 0.14);
+}
+
+.notebook-controls-divider {
+  width: 1px;
+  height: 24px;
+  margin-inline: 4px;
+  background: rgb(230 223 207 / 0.16);
+}
+
 .notebook-page-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 7.2rem;
+  padding: 4px 12px;
   background: transparent;
 }
+
+.notebook-page-status-text {
+  font: 700 0.84rem / 1.1 var(--ui-font-tape);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgb(238 228 210 / 0.92);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.notebook-page-pips {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.notebook-pip {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgb(230 223 207 / 0.25);
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease;
+}
+
+.notebook-pip.active {
+  background: var(--ui-accent-bright);
+  transform: scale(1.35);
+}
+
+@media (max-width: 720px) {
+  .notebook-controls-divider {
+    display: none;
+  }
+}
+
 @media (max-width: 600px) {
   .notebook-section-controls,
   .notebook-page-controls {
-    gap: 4px;
+    gap: 3px;
     padding: 4px;
   }
   .notebook-controls button {
-    padding-inline: 8px;
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 0.84rem;
+    gap: 5px;
   }
-}
-@media (max-width: 600px) {
+  .notebook-page-status {
+    display: none;
+  }
   .notebook-page-controls {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
