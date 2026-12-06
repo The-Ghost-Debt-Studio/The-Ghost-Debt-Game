@@ -1024,10 +1024,13 @@ export class ActOne {
       activeDanger,
     );
     this.score.pressure(pressure);
-    // Sora's fear narrows sight and introduces subtle handheld tremor only during active high danger
+    // Sora's fear narrows sight; keep camera rotation completely steady during all Krasue
+    // encounters (no involuntary tremor/roll fighting mouse look), reserving subtle tremor
+    // only for close non-Krasue pursuits.
     const fearTarget = Math.min(1, pressure * 0.65);
     game.atmosphere.mood.fear += (fearTarget - game.atmosphere.mood.fear) * Math.min(1, dt * 1.5);
-    game.player.dreadTremor = activeDanger > 0.55 ? (activeDanger - 0.55) * 0.8 : 0;
+    const tremorDanger = Math.max(this.walker.danger, this.hunt.danger, this.escape.danger);
+    game.player.dreadTremor = tremorDanger > 0.55 ? (tremorDanger - 0.55) * 0.8 : 0;
     game.wind.calm = Math.max(
       this.night.threatSilence,
       this.villageAudio.silence,

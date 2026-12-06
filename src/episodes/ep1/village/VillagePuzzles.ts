@@ -488,12 +488,12 @@ export class VillagePuzzles {
       !flags.get("ep1.pickup.interact_torn_drawing", false),
     );
 
-    // Kitchen house wooden plank floor verified via Blender raycast at Y = 2.505
+    // Kitchen house wooden plank floor (`Y = 2.491..2.509`; seat tray at 2.496 so it kisses every board)
     const [stx, stz] = PUZZLE_SPOTS.sacredThread;
     addPropAt(
       "interact_sacred_thread_pickup",
       stx,
-      2.505,
+      2.496,
       stz,
       0.2,
       (root) => this.models.buildSacredThread(root),

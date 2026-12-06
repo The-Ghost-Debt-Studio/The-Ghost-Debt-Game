@@ -596,56 +596,78 @@ def doorway_curtain(K, y0, y1, z_top=2.5, z_bottom=0.24, x0=-0.03):
 
 # ------------------------------------------------------------------ stocking shelves
 
+# Real-world product carton proportions (width along shelf, depth into shelf, height, stack count)
+# matching each brand label's exact aspect ratio in `T_village_shop_goods_real.webp` so every shelf
+# looks crisply organized and proportionally authentic (never giant crooked squashed boxes!).
+_CARTON_DIMS = {
+    "toothpaste": (0.148, 0.036, 0.044, 3),
+    "medicine": (0.112, 0.044, 0.070, 2),
+    "razor": (0.090, 0.028, 0.056, 2),
+    "soap": (0.088, 0.034, 0.058, 2),
+    "washing_powder": (0.112, 0.058, 0.150, 1),
+    "tea_box": (0.092, 0.062, 0.130, 1),
+    "candles": (0.072, 0.042, 0.145, 1),
+    "matches": (0.064, 0.038, 0.044, 2),
+    "incense": (0.054, 0.034, 0.160, 1),
+}
+
+
 def stock_tier(K, M, y0, y1, depth, kind, rng, labels=None):
     """Fills one shelf from y0 to y1 (its front edge at local x `depth`, the plank's top at
-    z 0) with one kind of goods, in rows two deep, the odd one turned or missing."""
+    z 0) with one kind of goods, neatly fronted in orderly Cambodian shopkeeper rows."""
     labels = labels or []
     y = y0
     k = 0
     while y < y1:
         lab = labels[k % len(labels)] if labels else None
         if kind == "bottles":
-            if rng.random() > 0.08:
-                for row in (depth - 0.06, depth - 0.15):
-                    G.bottle(K, M @ T(row, y + 0.035, 0, yaw=rng.uniform(-0.5, 0.5)),
+            if rng.random() > 0.04:
+                for row in (depth - 0.058, depth - 0.148):
+                    G.bottle(K, M @ T(row, y + 0.036, 0, yaw=rng.uniform(-0.10, 0.10)),
                              ("sauce", "oil", "beer", "spirit")[k % 4], liquid=_LIQ.get(lab), label=lab,
-                             glass="glass_amber" if lab in ("beer",) else None, fill=rng.uniform(0.75, 0.95), segs=12)
-            y += 0.085
+                             glass="glass_amber" if lab in ("beer",) else None, fill=rng.uniform(0.80, 0.96), segs=12)
+            y += 0.084
         elif kind == "small_bottles":
-            for row in (depth - 0.05, depth - 0.12):
-                G.bottle(K, M @ T(row, y + 0.025, 0, yaw=rng.uniform(-0.6, 0.6)), ("tonic", "medicine", "perfume")[k % 3],
+            for row in (depth - 0.048, depth - 0.118):
+                G.bottle(K, M @ T(row, y + 0.026, 0, yaw=rng.uniform(-0.12, 0.12)), ("tonic", "medicine", "perfume")[k % 3],
                          label=lab, segs=12)
-            y += 0.06
+            y += 0.060
         elif kind == "tins":
-            r = rng.choice([0.038, 0.042])
-            h = rng.choice([0.1, 0.12, 0.08])
-            for row in (depth - 0.06, depth - 0.16):
-                G.tin(K, M @ T(row, y + r + 0.004, 0, yaw=rng.uniform(0, 6.283)), r, h, label=lab, segs=16)
-                if rng.random() < 0.4:
-                    G.tin(K, M @ T(row, y + r + 0.004, h + 0.002, yaw=rng.uniform(0, 6.283)), r, h, label=lab, segs=16)
+            r = 0.040
+            h = 0.105 if lab in ("condensed_milk", "canned_fish", "battery") else 0.125
+            for row in (depth - 0.058, depth - 0.155):
+                G.tin(K, M @ T(row, y + r + 0.004, 0, yaw=rng.uniform(-0.14, 0.14)), r, h, label=lab, segs=16)
+                if rng.random() < 0.45:
+                    G.tin(K, M @ T(row, y + r + 0.004, h + 0.001, yaw=rng.uniform(-0.14, 0.14)), r, h, label=lab, segs=16)
             y += 2 * r + 0.012
         elif kind == "jars":
-            G.jar(K, M @ T(depth - 0.07, y + 0.05, 0), 0.05, 0.14, label=lab,
+            G.jar(K, M @ T(depth - 0.068, y + 0.052, 0, yaw=rng.uniform(-0.08, 0.08)), 0.05, 0.14, label=lab,
                   contents=("sweets", "candy_b", "chili", "noodles")[k % 4], segs=14)
-            y += 0.115
+            y += 0.114
         elif kind == "cartons":
             face = lab or "tea_box"
-            w, d, h = rng.uniform(0.08, 0.12), rng.uniform(0.06, 0.09), rng.uniform(0.12, 0.18)
-            for row in (depth - 0.05, depth - 0.14):
-                stackh = 0
-                for s in range(int(rng.integers(1, 3))):
-                    G.carton(K, M @ T(row, y + w / 2, stackh, yaw=math.pi / 2 + rng.normal(0, 0.06)), w, d, h, face)
-                    stackh += h
-            y += w + 0.01
+            w, d, h, max_s = _CARTON_DIMS.get(face, (0.095, 0.058, 0.130, 1))
+            if y + w > y1 + 0.02:
+                break
+            back_row = depth - 0.042 - d - 0.018
+            rows = (depth - 0.042, back_row) if back_row > d * 0.5 + 0.01 else (depth - 0.042,)
+            for row in rows:
+                stackh = 0.0
+                for _s in range(max_s):
+                    G.carton(K, M @ T(row, y + w / 2, stackh, yaw=math.pi / 2 + rng.normal(0, 0.015)), w, d, h, face)
+                    stackh += h + 0.0005
+            y += w + 0.014
         elif kind == "packets":
             face = lab or "noodles_red"
-            for s in range(int(rng.integers(3, 6))):
-                G.packet(K, M @ T(depth - 0.1 + rng.normal(0, 0.01), y + 0.07, s * 0.032, yaw=math.pi / 2 + rng.normal(0, 0.12)),
-                         0.15, 0.12, 0.03, face)
-            y += 0.16
+            if y + 0.15 > y1 + 0.02:
+                break
+            for s in range(4):
+                G.packet(K, M @ T(depth - 0.092 + rng.normal(0, 0.003), y + 0.072, s * 0.031, yaw=math.pi / 2 + rng.normal(0, 0.022)),
+                         0.146, 0.114, 0.030, face)
+            y += 0.162
         elif kind == "bowls":
-            G.bowl_stack(K, M @ T(depth - 0.1, y + 0.08, 0), int(rng.integers(4, 8)))
-            y += 0.17
+            G.bowl_stack(K, M @ T(depth - 0.10, y + 0.082, 0), 6)
+            y += 0.172
         k += 1
 
 
@@ -718,15 +740,16 @@ def dress_noodle(K, coll, idx, sp, rng, light):
     # completely open for the May 1998 puzzle calendar and (1.30, -1.90) for the smoking ashtray.
     top = _ph_top(coll, idx, "wooden_table_02")
     tz, c = top if top else (0.912, Vector((1.08, -1.98, 0.0)))
-    # Cleanly spaced authentic Cambodian noodle dining table (spread-out European tea set removed!)
-    G.chopsticks(K, T(c.x - 0.28, c.y + 0.44, tz))
-    G.jar(K, T(c.x - 0.28, c.y + 0.34, tz), 0.035, 0.09, label="chili", contents="chili")
-    G.bottle(K, T(c.x - 0.26, c.y + 0.24, tz), "sauce", label="fish_sauce", segs=12)
-    G.bottle(K, T(c.x - 0.17, c.y + 0.20, tz), "sauce", liquid="soy", label="soy_sauce", segs=12)
-    cylm_roll(K, T(c.x - 0.18, c.y + 0.04, tz))
-    G.bowl(K, T(c.x - 0.06, c.y + 0.36, tz), 0.085, 0.06, rim="enamel_blue", inner="rice_noodles")
-    G.spoon(K, T(c.x + 0.05, c.y + 0.37, tz + 0.002, yaw=1.25))
-    G.tumbler(K, T(c.x + 0.02, c.y + 0.18, tz), liquid="tea", ice=True)
+    # Cleanly organized authentic Cambodian noodle dining table (spread-out European tea set,
+    # cartoon worm-noodle bowl, sunken white spoon strip & bluish tape-roll all replaced with
+    # hero photorealistic stoneware kuy-teav bowl + real 3D Indomie/Hảo Hảo packages in patch!):
+    # Back-right condiment row sits neatly inside a dark-teak caddy built in the Round-7 patch,
+    # keeping the May 1998 puzzle calendar (front-right) and smoking ashtray completely clean!
+    G.chopsticks(K, T(c.x - 0.26, c.y + 0.44, tz + 0.010))
+    G.jar(K, T(c.x - 0.26, c.y + 0.34, tz + 0.010), 0.034, 0.09, label="chili", contents="chili")
+    G.bottle(K, T(c.x - 0.26, c.y + 0.24, tz + 0.010, yaw=0.05), "sauce", label="fish_sauce", segs=12)
+    G.bottle(K, T(c.x - 0.26, c.y + 0.14, tz + 0.010, yaw=-0.05), "sauce", liquid="soy", label="soy_sauce", segs=12)
+    G.tumbler(K, T(c.x - 0.04, c.y + 0.15, tz), liquid="tea", ice=True)
     # Inside: stocked shelves on the back wall, crates of soda, the ice box, a spare gas bottle.
     stocked_shelves(K, T(BACK, -1.25, ZI), rng, 1.3, 1.85, 0.38, 5,
                     [("packets", ["noodles_red", "noodles_yellow"]), ("tins", ["condensed_milk", "canned_fish"]),
@@ -1002,7 +1025,8 @@ def dress_moto(K, coll, idx, sp, rng, light):
         G.boxm(K["steel_dark"], T(tx, hw - 0.052, 1.525), (0, 0, 0), (0.065, 0.008, 0.065), bevel=0.002)
         wall_peg(K, tx, hw - 0.052, 1.525, -1, length=0.12)
     compressor(K, T(-1.22, -1.92, ZI, yaw=0.30))
-    rag_bucket(K, T(-0.56, -2.32, ZI))
+    # (Bugged clipping rag_bucket removed — replaced in Round-7 patch with real wooden crate,
+    # oil cans, and Blender cloth-simulated oily mechanic's cloth!)
     # Wall calendar on the opposite clear wall (+hw, x = -0.45) completely clear of inner tubes & tyres
     _common(K, sp, rng, (-0.45, hw - 0.06, 1.65, 0.0), (BACK + 0.06, 1.32, 2.15, 0.0, False))
 
@@ -1556,17 +1580,8 @@ def dress_dentist(K, coll, idx, sp, rng, light):
         probe(K, T(-1.02 + k * 0.026, 1.40, ZI + 0.908, yaw=math.pi / 2))
     G.bowl(K, T(-0.87, 1.47, ZI + 0.906), 0.036, 0.024, key="chrome")
 
-    # Grounded clinician swivel stool + enamel foot-pedal waste bin in the corner (replacing the removed floor fan!)
-    S_M = T(-0.72, -2.42, ZI)
-    G.lathe(K["cast_iron"], [(0.0, 0.0), (0.19, 0.0), (0.18, 0.022), (0.055, 0.06), (0.032, 0.14), (0.0, 0.14)], S_M, segs=20)
-    G.cylm(K["chrome"], S_M, (0, 0, 0.12), (0, 0, 0.48), 0.018, segs=12)
-    G.torus(K["chrome"], S_M, (0, 0, 0.20), (0, 0, 1), 0.15, 0.008, n=22, m=6)
-    G.lathe(K["vinyl_cream"], [(0.0, 0.47), (0.16, 0.47), (0.175, 0.49), (0.175, 0.54), (0.155, 0.56), (0.0, 0.565)], S_M, segs=22)
-    # White enamel lidded medical waste bin cleanly grounded beside the counter end
-    B_M = T(-0.48, -2.56, ZI)
-    G.lathe(K["porcelain"], [(0.0, 0.0), (0.115, 0.0), (0.125, 0.02), (0.132, 0.31), (0.128, 0.32), (0.0, 0.32)], B_M, segs=20)
-    G.lathe(K["chrome"], [(0.134, 0.315), (0.138, 0.325), (0.122, 0.352), (0.04, 0.368), (0.0, 0.370)], B_M, segs=20)
-    G.boxm(K["chrome"], B_M, (0.145, 0, 0.026), (0.055, 0.042, 0.012), bevel=0.002)
+    # (Modern chrome hydraulic clinician stool & modern foot-pedal trash bin removed per user request
+    # so the 1999–2000s rural Cambodian teeth shop stays period-authentic and uncluttered!)
 
     # Back wall: anatomical teeth chart + two well-stocked apothecary wall shelves
     G.wall_paper(K, T(BACK + 0.012, -1.6, 1.65, yaw=math.pi / 2), 0.5, 0.7, "teeth_chart")
@@ -1636,9 +1651,8 @@ def dress_salon(K, coll, idx, sp, rng, light):
     for k in range(3):
         G.towel(K, T(BACK + 0.2, 0.67, z + k * 0.036), d=0.2, key="shop_linen_towel")
     G.boxm(K["shop_news"], T(-1.0, -0.4, ZI + 0.0), (0, 0, 0.005), (0.28, 0.4, 0.01), bevel=0.002)
-    # The tailoring corner: treadle machine, a dress form in silk, spools on the wall, bolts.
+    # The tailoring corner: treadle machine, spools on the wall, bolts (mannequin removed per user request).
     F.sewing_machine(K, T(-1.1, -1.7, ZI, yaw=0.0))
-    F.dress_form(K, T(-0.6, 1.4, ZI))
     F.wall_shelf(K, T(-2.2, -hw + 0.05, ZI + 1.35, yaw=math.pi / 2), w=0.9, d=0.14)
     for k in range(10):
         spool = ("thread_red", "thread_blue", "thread_white", "thread_yellow")[k % 4]

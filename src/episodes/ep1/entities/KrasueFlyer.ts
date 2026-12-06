@@ -222,8 +222,8 @@ export class KrasueFlyer {
     this.glow.diffuse.set(0.16, 0.96, 0.42);
     this.glow.specular.set(0.14, 0.72, 0.32);
     this.glow.intensity = 0;
-    this.glow.range = 16;
-    this.glow.renderPriority = 4;
+    this.glow.range = 18;
+    this.glow.renderPriority = 8;
     this.glow.shadowEnabled = false;
 
     // Subtle internal organ core tucked inside the heart cluster (no artificial floating ball)
@@ -384,19 +384,19 @@ export class KrasueFlyer {
 
     this.glow.diffuse.set(cr, cg, cb);
     this.glow.specular.set(cr * 0.55, cg * 0.55, cb * 0.55);
-    this.glow.intensity = this.visible * (2.6 + 2.4 * rs + (attack ? 0.8 : 0)) * flicker;
+    this.glow.intensity = this.visible * (3.2 + 2.8 * rs + (attack ? 1.0 : 0)) * flicker;
 
     this.glowCoreMat.emissiveColor.set(cr * flicker, cg * flicker, cb * flicker);
-    this.glowCoreMat.alpha = this.visible * (0.22 + 0.14 * rs);
+    this.glowCoreMat.alpha = this.visible * (0.28 + 0.16 * rs);
 
     this.glowHaloMat.emissiveColor.set(
-      cr * 0.72 * flicker,
-      cg * 0.72 * flicker,
-      cb * 0.72 * flicker,
+      cr * 0.84 * flicker,
+      cg * 0.84 * flicker,
+      cb * 0.84 * flicker,
     );
-    this.glowHaloMat.alpha = this.visible * (0.15 + 0.12 * rs) * Math.min(1.15, flicker);
-    this.glowHalo.scaling.setAll(0.95 + 0.25 * rs + 0.12 * heartbeat);
-    this.glowCore.scaling.setAll(0.82 + 0.18 * rs + 0.12 * heartbeat);
+    this.glowHaloMat.alpha = this.visible * (0.22 + 0.16 * rs) * Math.min(1.18, flicker);
+    this.glowHalo.scaling.setAll(1.05 + 0.28 * rs + 0.12 * heartbeat);
+    this.glowCore.scaling.setAll(0.88 + 0.18 * rs + 0.12 * heartbeat);
 
     Vector3.TransformCoordinatesFromFloatsToRef(
       0,
@@ -495,7 +495,7 @@ export class KrasueFlyer {
       pitch = Math.atan2(local.y, Math.hypot(local.x, local.z));
     const reach = 0.35 + 0.35 * this.watch;
     yaw = Math.max(-reach, Math.min(reach, yaw * (0.4 + 0.6 * this.watch)));
-    pitch = Math.max(-0.4, Math.min(0.35, pitch * (0.4 + 0.6 * this.watch)));
+    pitch = Math.max(-0.58, Math.min(0.35, pitch * (0.4 + 0.6 * this.watch)));
     // Idle, it looks about; watching, it holds still and cocks its head.
     yaw += (1 - this.watch) * 0.12 * Math.sin(time * 0.37 + 0.8);
     pitch += (1 - this.watch) * 0.05 * Math.sin(time * 0.29);

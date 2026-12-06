@@ -107,4 +107,27 @@ describe("PlayerController camera at rest (TAA needs an exactly still camera)", 
     expect(movedFrames).toBeGreaterThan(85);
     expect(camera.position.z).toBeGreaterThan(1);
   });
+
+  it("keeps camera rotation rock-steady and bounded after jolt/tremor and stabilizeCamera()", async () => {
+    const { scene, camera, player } = await setup();
+    player.pitch = -DEFAULT_PLAYER_CONFIG.maxPitch;
+    player.dreadTremor = 0.8;
+    player.jolt(1.2);
+    scene.render();
+    // Even at extreme upward look during a jolt, pitch never crosses ±maxPitch into gimbal lock.
+    expect(Math.abs(camera.rotation.x)).toBeLessThanOrEqual(DEFAULT_PLAYER_CONFIG.maxPitch + 1e-6);
+
+    // Stabilizing clears all residual roll, jolt, tremor, and inertia immediately.
+    player.stabilizeCamera();
+    scene.render();
+    expect(camera.rotation.z).toBe(0);
+    expect(camera.rotationQuaternion).toBeNull();
+    expect(player.dreadTremor).toBe(0);
+    const yawBefore = camera.rotation.y;
+    const pitchBefore = camera.rotation.x;
+    for (let i = 0; i < 60; i++) scene.render();
+    expect(camera.rotation.y).toBe(yawBefore);
+    expect(camera.rotation.x).toBe(pitchBefore);
+    expect(camera.rotation.z).toBe(0);
+  });
 });
