@@ -229,6 +229,25 @@ export class PlayerController {
     this.joltRollDir = rollDir ?? (Math.random() < 0.5 ? -1 : 1);
   }
 
+  /**
+   * Immediately clears any transient camera jolt, dread tremor, or residual UniversalCamera
+   * inertia/quaternion so player mouse rotation stays rock-steady and fully responsive.
+   */
+  stabilizeCamera(): void {
+    this.joltTime = 0;
+    this.joltStrength = 0;
+    this.dreadTremor = 0;
+    if (!Number.isFinite(this.yaw)) this.yaw = 0;
+    if (!Number.isFinite(this.pitch)) this.pitch = 0;
+    const max = this.config.maxPitch;
+    this.pitch = Math.max(-max, Math.min(max, this.pitch));
+    if (this.camera.rotationQuaternion !== null) this.camera.rotationQuaternion = null;
+    if (this.camera.cameraRotation.x !== 0 || this.camera.cameraRotation.y !== 0) {
+      this.camera.cameraRotation.set(0, 0);
+    }
+    this.camera.rotation.set(this.pitch, this.yaw, 0);
+  }
+
   teleport(feet: Vector3, yaw = this.yaw): void {
     this.controller.setPosition(feet.add(new Vector3(0, this.currentHeight() / 2, 0)));
     this.controller.setVelocity(Vector3.Zero());
@@ -314,9 +333,16 @@ export class PlayerController {
     }
     this.input.readMove(this.intent);
     this.input.consumeLook(this.look);
-    this.yaw += this.look.yaw;
-    const max = this.config.maxPitch;
-    this.pitch = Math.max(-max, Math.min(max, this.pitch + this.look.pitch));
+    if (Number.isFinite(this.look.yaw)) {
+      this.yaw += this.look.yaw;
+      if (this.yaw > Math.PI || this.yaw <= -Math.PI) {
+        this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
+      }
+    }
+    if (Number.isFinite(this.look.pitch)) {
+      const max = this.config.maxPitch;
+      this.pitch = Math.max(-max, Math.min(max, this.pitch + this.look.pitch));
+    }
   }
 
   private updateStance(): void {
@@ -554,17 +580,30 @@ export class PlayerController {
     let kickRoll = 0;
     if (this.joltTime > 0) {
       this.joltTime = Math.max(0, this.joltTime - dt);
-      const env =
-        (this.joltTime / 0.44) ** 1.6 * this.joltStrength * (this.reducedMotion ? 0.33 : 1);
-      kickPitch = -0.042 * env + Math.sin(this.tremorClock * 58) * 0.014 * env;
-      kickYaw = Math.cos(this.tremorClock * 47) * 0.016 * env;
-      kickRoll = 0.048 * env * this.joltRollDir + Math.sin(this.tremorClock * 41) * 0.012 * env;
+      if (this.joltTime <= 0) {
+        this.joltStrength = 0;
+      } else {
+        const env =
+          (this.joltTime / 0.44) ** 1.6 * this.joltStrength * (this.reducedMotion ? 0.33 : 1);
+        kickPitch = -0.042 * env + Math.sin(this.tremorClock * 58) * 0.014 * env;
+        kickYaw = Math.cos(this.tremorClock * 47) * 0.016 * env;
+        kickRoll = 0.048 * env * this.joltRollDir + Math.sin(this.tremorClock * 41) * 0.012 * env;
+      }
     }
     if (this.dreadTremor > 0.05 && !this.reducedMotion) {
       const tr = Math.min(1, this.dreadTremor) * 0.0045;
       kickPitch += Math.sin(this.tremorClock * 11.3) * tr;
       kickRoll += Math.cos(this.tremorClock * 8.7) * tr * 1.1;
     }
+
+    // Never let UniversalCamera inertia or an external quaternion fight Euler player look,
+    // and never let kickPitch push camera.rotation.x past maxPitch into ±90° gimbal flip.
+    if (this.camera.rotationQuaternion !== null) this.camera.rotationQuaternion = null;
+    if (this.camera.cameraRotation.x !== 0 || this.camera.cameraRotation.y !== 0) {
+      this.camera.cameraRotation.set(0, 0);
+    }
+    const max = this.config.maxPitch;
+    const finalPitch = Math.max(-max, Math.min(max, this.pitch + kickPitch));
 
     // With no bob and no kick these are the same numbers as last frame, so the
     // camera's view matrix is not rebuilt and TAA counts the frame as still.
@@ -573,7 +612,7 @@ export class PlayerController {
       this.eyeY + bobOffsetY(this.stride.phase, bob),
       this.rest.z + rightZ * sway,
     );
-    this.camera.rotation.set(this.pitch + kickPitch, this.yaw + kickYaw, kickRoll);
+    this.camera.rotation.set(finalPitch, this.yaw + kickYaw, kickRoll);
   }
 
   private footstep(feetY: number): void {

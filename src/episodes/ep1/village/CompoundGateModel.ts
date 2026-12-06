@@ -1,6 +1,7 @@
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
@@ -12,6 +13,7 @@ import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
+import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibrary";
 
 export interface GateRigHandles {
   leftLeaf: TransformNode;
@@ -23,24 +25,85 @@ export interface GateRigHandles {
 }
 
 /**
- * Builds an old, humble, heavily weathered 1932 rural Cambodian wooden farmstead gate:
- * - Zero ornate roof, zero decorative wrought-iron railings, zero fancy bunting
- * - Uses the village GLB's real scanned Poly Haven PBR materials (albedo + normal + roughness:
- *   `M_fs_fence_wood`, `M_wet_old_planks`, `M_rk_hewn`, `M_rk_bark`, `M_ep1_house_iron.001`,
- *   `M_funeral_linen`, `M_cobweb_veil`) so the gate blends seamlessly with the rough mossy fence
- * - Sagging, crooked handmade split-plank double leaves with uneven heights, dark gaps,
- *   a half-snapped board hanging on one rusty nail, rough diagonal pole braces, crude rusted
- *   mending straps, lashed twine/wire repairs, limp tattered white funeral rags, and a crooked
- *   rain-washed `ពិធីបុណ្យសព` plank wired unevenly beneath the exposed rough timber beam
- * - Hastily chained center stiles with antique verdigris-brass 3-dial padlock and Vuthy &
- *   Yay Mey's damp crumpled handwritten note explaining they chained it after everyone fled
+ * Builds a simple, clean, deeply aged 1950s–1999 rural Cambodian family compound gateway
+ * (`ខ្លោងទ្វារផ្ទះជនបទចាស់`) focused on authentic architectural proportions, fine carpentry
+ * craftsmanship, and 2K photographic weathering (zero clutter or horror gimmicks):
+ *
+ * - **Aged Ochre-Limewash & Brick Piers**: Classic rural Cambodian square brick piers with
+ *   stepped mossy concrete plinths, subtle recessed front/rear pilaster panel molding, multi-tier
+ *   cornice caps, and low masonry cheek walls tying cleanly into the compound timber fence.
+ * - **Clean Pitched Clay-Tile Gatehouse Roof (`ដំបូលក្បឿង`)**: Weathered terracotta Marseille
+ *   clay tiles, complete row of half-round terracotta ridge cap tiles with end-stops, exposed
+ *   seasoned hardwood tie-beams, beveled Khmer knee-braces (`ដៃក្លោង`), 9 pairs of notched rafters,
+ *   longitudinal purlins, clean eave fascia, and slatted dark-wood gable infill (`ហោជាង`).
+ * - **Seasoned Hardwood & Forged Iron-Bar Double Gates**: Straight, mortise-and-tenon dark Khmer
+ *   hardwood leaves with recessed vertical tongue-and-groove lower planks, beveled panel moldings,
+ *   visible wooden mortise pegs, forged corner L-straps, clean weathered round iron bars seated in
+ *   forged collar washers, riveted middle tie-bar, tapered hand-forged strap hinges, and rear drop-bolt.
+ * - **Restrained, Dignified 1999 Funeral Elements**: Straight weathered dark-wood `ពិធីបុណ្យសព`
+ *   signboard hung cleanly beneath the front beam, two quiet weathered white mourning cloth strips,
+ *   a single extinguished rusty tin kerosene hurricane lantern, heavy rusted chain & tarnished
+ *   3-dial brass padlock, and Vuthy & Yay Mey's weathered handwritten note.
  */
 export function buildCompoundGate(
   scene: Scene,
   root: TransformNode,
   textures: DynamicTexture[],
+  externalTextures?: Texture[],
 ): GateRigHandles {
   let serial = 0;
+
+  const loadPhotoPbr = (
+    name: string,
+    bcId: VillageBrandId,
+    nId: VillageBrandId,
+    opts: {
+      roughness: number;
+      metallic: number;
+      tintHex?: string;
+      bumpLevel?: number;
+      doubleSided?: boolean;
+    },
+  ): PBRMaterial => {
+    const bc = new Texture(
+      villageBrandTextureUrl(bcId),
+      scene,
+      false,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    bc.name = `T_gate_${name}_bc`;
+    bc.wrapU = Texture.WRAP_ADDRESSMODE;
+    bc.wrapV = Texture.WRAP_ADDRESSMODE;
+    bc.anisotropicFilteringLevel = 4;
+
+    const nm = new Texture(
+      villageBrandTextureUrl(nId),
+      scene,
+      false,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    nm.name = `T_gate_${name}_n`;
+    nm.wrapU = Texture.WRAP_ADDRESSMODE;
+    nm.wrapV = Texture.WRAP_ADDRESSMODE;
+    nm.anisotropicFilteringLevel = 4;
+    nm.level = opts.bumpLevel ?? 1.15;
+
+    externalTextures?.push(bc, nm);
+
+    const mat = new PBRMaterial(`M_gate_${name}`, scene);
+    mat.albedoTexture = bc;
+    mat.bumpTexture = nm;
+    mat.albedoColor = opts.tintHex
+      ? Color3.FromHexString(opts.tintHex).toLinearSpace()
+      : Color3.White();
+    mat.roughness = opts.roughness;
+    mat.metallic = opts.metallic;
+    mat.maxSimultaneousLights = 8;
+    if (opts.doubleSided) mat.backFaceCulling = false;
+    return mat;
+  };
 
   const findScenePbr = (
     name: string,
@@ -228,6 +291,32 @@ export function buildCompoundGate(
     return m;
   };
 
+  const smoothPath = (pts: [number, number, number][], subdivs = 4): [number, number, number][] => {
+    if (pts.length < 3) return pts;
+    const out: [number, number, number][] = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const steps = i === pts.length - 2 ? subdivs + 1 : subdivs;
+      for (let s = 0; s < steps; s++) {
+        const t = s / subdivs;
+        const t2 = t * t;
+        const t3 = t2 * t;
+        const interp = (a: number, b: number, c: number, d: number) =>
+          0.5 *
+          (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+        out.push([
+          interp(p0[0], p1[0], p2[0], p3[0]),
+          interp(p0[1], p1[1], p2[1], p3[1]),
+          interp(p0[2], p1[2], p2[2], p3[2]),
+        ]);
+      }
+    }
+    return out;
+  };
+
   const tube = (
     parent: TransformNode,
     name: string,
@@ -236,9 +325,10 @@ export function buildCompoundGate(
     mat: PBRMaterial,
     tessellation = 8,
   ): Mesh => {
+    const smooth = smoothPath(pts, 4);
     const m = CreateTube(
       `${name}_${serial++}`,
-      { path: pts.map(([x, y, z]) => new Vector3(x, y, z)), radius, tessellation, cap: 3 },
+      { path: smooth.map(([x, y, z]) => new Vector3(x, y, z)), radius, tessellation, cap: 3 },
       scene,
     );
     m.material = mat;
@@ -246,13 +336,12 @@ export function buildCompoundGate(
     return m;
   };
 
-  /** Organic, wrinkled tattered hanging rag (CreateRibbon with uneven frayed edge). */
-  const tatteredRag = (
+  /** Clean, subtly weathered narrow white cotton Cambodian mourning cloth strip (`ទង់ស`). */
+  const mourningClothStrip = (
     parent: TransformNode,
     name: string,
     len: number,
     topWidth: number,
-    botWidth: number,
     mat: PBRMaterial,
     seed: number,
   ): Mesh => {
@@ -261,20 +350,24 @@ export function buildCompoundGate(
     const pathArray: Vector3[][] = [];
     for (let r = 0; r <= rows; r++) {
       const v = r / rows;
-      const w = topWidth + (botWidth - topWidth) * v;
+      const w = topWidth * (1.0 - 0.32 * v);
       const y = -v * len;
-      const bendZ = Math.sin(v * Math.PI * 1.5 + seed) * 0.025 * v + v * v * 0.03;
-      const swayX = Math.sin(v * Math.PI * 2.1 + seed * 1.7) * 0.024 * v;
-      const twist = Math.sin(v * Math.PI + seed) * 0.34 * v;
+      const drapeZ = Math.sin(v * Math.PI * 1.15 + seed) * 0.016 * v + v * v * 0.014;
+      const swayX = Math.sin(v * Math.PI * 1.4 + seed * 1.3) * 0.012 * v;
+      const twist = Math.sin(v * Math.PI * 0.8 + seed) * 0.16 * v;
       const row: Vector3[] = [];
       for (let c = 0; c <= cols; c++) {
         const u = c / cols - 0.5;
-        const pleat = Math.cos(u * Math.PI * 3.0 + seed) * 0.008 * (0.4 + v);
-        // Uneven torn bottom edge
-        const jag = v > 0.85 ? -Math.abs(Math.sin(c * 2.3 + seed)) * 0.05 * ((v - 0.85) / 0.15) : 0;
+        const pleat = Math.cos(u * Math.PI * 2.4 + seed) * 0.005 * (0.3 + v);
+        // Subtle gentle swallowtail notch at the bottom hem
+        const hemNotch = v > 0.9 ? Math.abs(u) * 0.045 * ((v - 0.9) / 0.1) : 0;
         const lx = u * w;
         row.push(
-          new Vector3(lx * Math.cos(twist) + swayX, y + jag, lx * Math.sin(twist) + bendZ + pleat),
+          new Vector3(
+            lx * Math.cos(twist) + swayX,
+            y - hemNotch,
+            lx * Math.sin(twist) + drapeZ + pleat,
+          ),
         );
       }
       pathArray.push(row);
@@ -302,327 +395,658 @@ export function buildCompoundGate(
     return merged;
   };
 
-  // ---- Real scanned Poly Haven PBR materials matching the rustic village fence & posts
-  const fenceWood = findScenePbr(
-    "fence",
-    ["M_fs_fence_wood", "M_wet_old_planks", "M_rk_boards"],
-    "#2a2118",
-    0.92,
-  );
-  const rottedPlank = findScenePbr(
-    "rotted",
-    ["M_wet_old_planks", "M_rk_boards", "M_worn_wood"],
-    "#231912",
-    0.94,
-    0,
-    { tintHex: "#8d867a", roughnessMin: 0.92 },
-  );
-  const hewnWood = findScenePbr(
-    "hewn",
-    ["M_rk_hewn", "M_fu_post_wood", "M_worn_wood"],
-    "#2c2017",
-    0.9,
-  );
-  const barkWood = findScenePbr("bark", ["M_rk_bark", "M_well_bark"], "#2b231b", 0.94);
-  const iron = findScenePbr(
-    "iron",
-    ["M_ep1_house_iron.001", "M_vroad_shop_iron"],
-    "#201d1b",
-    0.64,
-    0.72,
-  );
-  const ropeMat = paintedMat("old_rope", 128, 128, 0.96, 0.0, (ctx, w, h) => {
-    ctx.fillStyle = "#5a4b35";
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = "rgba(22,16,10,0.58)";
-    ctx.lineWidth = 3;
-    for (let i = -h; i < w + h; i += 7) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i + h, h);
-      ctx.stroke();
-    }
+  // =========================================================================
+  // 1. AUTHENTIC 2K PHOTOGRAPHIC AGED RURAL CAMBODIAN PBR MATERIALS
+  // =========================================================================
+  const ochreBrick = loadPhotoPbr("ochre_brick", "gate_ochre_brick_bc", "gate_ochre_brick_n", {
+    roughness: 0.94,
+    metallic: 0.0,
+    tintHex: "#cabca0",
+    bumpLevel: 1.25,
   });
-  const dirtyCloth = findScenePbr(
-    "rag",
+  const dampPlinth = loadPhotoPbr("damp_plinth", "gate_ochre_brick_bc", "gate_ochre_brick_n", {
+    roughness: 0.96,
+    metallic: 0.0,
+    tintHex: "#7b7464",
+    bumpLevel: 1.3,
+  });
+  const clayTiles = loadPhotoPbr("clay_tiles", "gate_clay_tiles_bc", "gate_clay_tiles_n", {
+    roughness: 0.88,
+    metallic: 0.0,
+    tintHex: "#baaa98",
+    bumpLevel: 1.35,
+  });
+  const agedHardwood = loadPhotoPbr(
+    "aged_hardwood",
+    "gate_aged_hardwood_bc",
+    "gate_aged_hardwood_n",
+    {
+      roughness: 0.9,
+      metallic: 0.0,
+      tintHex: "#baa996",
+      bumpLevel: 1.35,
+    },
+  );
+  const darkTimber = loadPhotoPbr("dark_timber", "gate_aged_hardwood_bc", "gate_aged_hardwood_n", {
+    roughness: 0.93,
+    metallic: 0.0,
+    tintHex: "#8d7e6e",
+    bumpLevel: 1.4,
+  });
+  const agedIron = loadPhotoPbr("aged_iron", "forged_iron_bc", "forged_iron_n", {
+    roughness: 0.78,
+    metallic: 0.62,
+    tintHex: "#7d5b49",
+    bumpLevel: 1.2,
+  });
+  const ropeMat = loadPhotoPbr("hemp_cord", "hemp_rope_bc", "hemp_rope_n", {
+    roughness: 0.95,
+    metallic: 0.0,
+    tintHex: "#8d7e64",
+    bumpLevel: 1.0,
+  });
+  const brass = loadPhotoPbr("brass_lock", "aged_brass_patina_bc", "aged_brass_patina_n", {
+    roughness: 0.46,
+    metallic: 0.78,
+    tintHex: "#c4ae80",
+    bumpLevel: 0.85,
+  });
+  const mourningCloth = findScenePbr(
+    "mourning_cloth",
     ["M_fu_rag_cloth", "M_funeral_linen", "M_rv_rag_white"],
-    "#b0a899",
-    0.96,
+    "#a29988",
+    0.97,
     0,
-    { doubleSided: true, tintHex: "#b4ac9c", roughnessMin: 0.94 },
+    { doubleSided: true, tintHex: "#9e9684", roughnessMin: 0.95 },
   );
-  const vineMat = findScenePbr("vine", ["M_well_moss", "M_rk_bark"], "#1c2415", 0.95);
 
-  // Normal-mapped aged tarnished brass for the 3-dial padlock
-  const brass = paintedMat("brass_verdigris", 256, 256, 0.48, 0.78, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, "#745a2f");
-    g.addColorStop(0.5, "#5b4421");
-    g.addColorStop(1, "#423016");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 200; i++) {
-      const x = (i * 47 + 19) % w;
-      const y = (i * 61 + 11) % h;
-      ctx.fillStyle =
-        i % 5 === 0
-          ? "rgba(50,82,64,0.36)"
-          : i % 2 === 0
-            ? "rgba(22,14,8,0.36)"
-            : "rgba(138,112,64,0.16)";
-      ctx.fillRect(x, y, 3 + (i % 7), 2 + (i % 5));
-    }
-  });
-  brass.bumpTexture = normalFromHeight("brass_n", 256, 3.2, (ctx, w, h) => {
+  // Clean, quietly weathered antique dark-wood Khmer funeral signboard (`ពិធីបុណ្យសព`)
+  const woodSignMat = paintedMat(
+    "rural_funeral_sign",
+    640,
+    144,
+    0.92,
+    0.0,
+    (ctx, w, h) => {
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, "#2f251d");
+      bg.addColorStop(0.5, "#3b2f24");
+      bg.addColorStop(1, "#251d17");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Authentic horizontal weathered wood fibers
+      for (let i = 0; i < 150; i++) {
+        ctx.fillStyle =
+          i % 3 === 0
+            ? "rgba(14,10,6,0.4)"
+            : i % 3 === 1
+              ? "rgba(92,78,62,0.18)"
+              : "rgba(50,42,32,0.22)";
+        ctx.fillRect(0, (i * 1.08) % h, w, 1.2 + (i % 2));
+      }
+      // Subtle aged top & bottom moisture edge darkening
+      const topFade = ctx.createLinearGradient(0, 0, 0, 26);
+      topFade.addColorStop(0, "rgba(12,10,8,0.55)");
+      topFade.addColorStop(1, "rgba(12,10,8,0)");
+      ctx.fillStyle = topFade;
+      ctx.fillRect(0, 0, w, 26);
+      const botFade = ctx.createLinearGradient(0, h - 26, 0, h);
+      botFade.addColorStop(0, "rgba(12,10,8,0)");
+      botFade.addColorStop(1, "rgba(12,10,8,0.62)");
+      ctx.fillStyle = botFade;
+      ctx.fillRect(0, h - 26, w, 26);
+
+      // Simple aged hand-painted double border rule
+      ctx.strokeStyle = "rgba(196,188,168,0.34)";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(14, 14, w - 28, h - 28);
+
+      // Quiet, hand-brushed faded chalk-white Khmer funeral lettering
+      ctx.fillStyle = "rgba(226,219,202,0.84)";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "bold 52px Georgia, serif";
+      ctx.fillText("ពិធីបុណ្យសព", w / 2, h / 2 + 2);
+
+      // Gentle age-wear & tiny rust patina right around the two top wire eyelets
+      for (const wx of [62, w - 62]) {
+        const rust = ctx.createLinearGradient(wx, 10, wx, 52);
+        rust.addColorStop(0, "rgba(96,42,18,0.52)");
+        rust.addColorStop(1, "rgba(96,42,18,0)");
+        ctx.fillStyle = rust;
+        ctx.fillRect(wx - 6, 10, 12, 42);
+        ctx.fillStyle = "#16100b";
+        ctx.beginPath();
+        ctx.arc(wx, 20, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Light rain weathering streaks across the board
+      for (let i = 0; i < 20; i++) {
+        const rx = 20 + i * 31;
+        const rg = ctx.createLinearGradient(rx, 0, rx, h);
+        rg.addColorStop(0, "rgba(16,13,10,0.22)");
+        rg.addColorStop(1, "rgba(16,13,10,0.04)");
+        ctx.fillStyle = rg;
+        ctx.fillRect(rx, 0, 3 + (i % 4), h);
+      }
+    },
+    true,
+  );
+  woodSignMat.bumpTexture = normalFromHeight("rural_sign_n", 256, 3.0, (ctx, w, h) => {
     ctx.fillStyle = "#808080";
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 320; i++) {
-      const x = (i * 53 + 11) % w;
-      const y = (i * 79 + 17) % h;
-      ctx.fillStyle = i % 2 === 0 ? "#4e4e4e" : "#a8a8a8";
-      ctx.fillRect(x, y, 2 + (i % 6), 2 + (i % 5));
+    for (let i = 0; i < 110; i++) {
+      ctx.fillStyle = i % 2 === 0 ? "#5a5a5a" : "#a4a4a4";
+      ctx.fillRect(0, (i * 2.4) % h, w, 1 + (i % 2));
     }
   });
-  brass.bumpTexture.level = 0.7;
+  woodSignMat.bumpTexture.level = 0.72;
 
-  // ---- A. Minimal Rough Old Hardware on the Existing Exposed Log Posts & Overhead Timber Beam
+  // =========================================================================
+  // 2. AGED BRICK & LIMEWASH PIERS + CLEAN PITCHED CLAY-TILE GATEHOUSE ROOF
+  // =========================================================================
   const frameNode = new TransformNode(`gate_frame_${serial++}`, scene);
   frameNode.parent = root;
   const frameMeshes: Mesh[] = [];
   const tmpFrame = new TransformNode(`gate_frame_tmp_${serial++}`, scene);
 
+  const pierX = 2.06;
+  const beamY = 2.54;
+
   for (const side of [-1, 1] as const) {
-    const postX = side * 1.98;
-    // Crude rusted iron hinge bands & pintles wrapped around the existing rough bark log posts
-    for (const hy of [0.46, 1.48]) {
+    const px = side * pierX;
+
+    // 1) Grounded stepped mossy concrete plinth & beveled water-table shoulder
+    frameMeshes.push(
+      uvBox(
+        tmpFrame,
+        "pier_plinth_base",
+        [0.56, 0.44, 0.56],
+        [px, 0.06, 0],
+        dampPlinth,
+        undefined,
+        0.76,
+      ),
+      uvBox(
+        tmpFrame,
+        "pier_plinth_bevel",
+        [0.49, 0.08, 0.49],
+        [px, 0.32, 0],
+        dampPlinth,
+        undefined,
+        0.76,
+      ),
+      // Main aged ochre-limewash masonry shaft
+      uvBox(tmpFrame, "pier_shaft", [0.4, 2.02, 0.4], [px, 1.37, 0], ochreBrick, undefined, 0.95, [
+        side > 0 ? 0.0 : 0.43,
+        0.04,
+      ]),
+    );
+
+    // Classic 1960s rural Cambodian recessed architectural panel trim on road (+Z) & courtyard (-Z) faces
+    for (const faceZ of [-1, 1] as const) {
+      const fz = faceZ * 0.205;
       frameMeshes.push(
-        cyl(tmpFrame, "post_collar", 0.33, 0.085, [postX, hy, 0], iron, undefined, 14),
         uvBox(
           tmpFrame,
-          "post_pintle_lug",
-          [0.15, 0.068, 0.08],
-          [side * 1.84, hy, 0.04],
-          iron,
+          `pier_trim_l_${faceZ}`,
+          [0.064, 1.74, 0.022],
+          [px - 0.168, 1.37, fz],
+          ochreBrick,
           undefined,
-          0.4,
+          0.85,
         ),
-        cyl(
+        uvBox(
           tmpFrame,
-          "post_pintle_pin",
-          0.032,
-          0.13,
-          [side * 1.82, hy + 0.028, 0.04],
-          iron,
+          `pier_trim_r_${faceZ}`,
+          [0.064, 1.74, 0.022],
+          [px + 0.168, 1.37, fz],
+          ochreBrick,
           undefined,
-          10,
+          0.85,
+        ),
+        uvBox(
+          tmpFrame,
+          `pier_trim_b_${faceZ}`,
+          [0.272, 0.064, 0.022],
+          [px, 0.532, fz],
+          ochreBrick,
+          undefined,
+          0.85,
+        ),
+        uvBox(
+          tmpFrame,
+          `pier_trim_t_${faceZ}`,
+          [0.272, 0.064, 0.022],
+          [px, 2.208, fz],
+          ochreBrick,
+          undefined,
+          0.85,
         ),
       );
     }
-    // Rough round-pole diagonal corner struts braced under the exposed log beam (lashed with old rope)
+
+    // Multi-tiered traditional molded cornice cap + weathered cap slab
     frameMeshes.push(
-      cyl(
+      uvBox(
         tmpFrame,
-        "rough_brace_pole",
-        0.095,
+        "pier_cap_neck",
+        [0.45, 0.055, 0.45],
+        [px, 2.385, 0],
+        ochreBrick,
+        undefined,
         0.72,
-        [side * 1.68, 2.3, 0],
-        barkWood,
-        [0, 0, side * 0.76],
-        9,
       ),
-      // Lashed hemp rope / rusted wire binding where the brace meets the post & beam
+      uvBox(
+        tmpFrame,
+        "pier_cap_cornice",
+        [0.52, 0.065, 0.52],
+        [px, 2.445, 0],
+        ochreBrick,
+        undefined,
+        0.72,
+      ),
+      uvBox(
+        tmpFrame,
+        "pier_cap_slab",
+        [0.56, 0.055, 0.56],
+        [px, 2.502, 0],
+        dampPlinth,
+        undefined,
+        0.72,
+      ),
+      // Low clean masonry side wing wall tying seamlessly into the old wooden compound fence
+      uvBox(
+        tmpFrame,
+        "pier_wing_plinth",
+        [0.5, 0.38, 0.3],
+        [px + side * 0.44, 0.05, -0.02],
+        dampPlinth,
+        undefined,
+        0.78,
+      ),
+      uvBox(
+        tmpFrame,
+        "pier_wing_wall",
+        [0.46, 1.18, 0.24],
+        [px + side * 0.43, 0.83, -0.02],
+        ochreBrick,
+        undefined,
+        0.92,
+        [side > 0 ? 0.22 : 0.68, 0.15],
+      ),
+      uvBox(
+        tmpFrame,
+        "pier_wing_cap",
+        [0.5, 0.06, 0.3],
+        [px + side * 0.43, 1.45, -0.02],
+        dampPlinth,
+        undefined,
+        0.72,
+      ),
+      // Traditional beveled Khmer hardwood diagonal knee-braces (`ដៃក្លោង`) under front & back tie-beams
+      uvBox(
+        tmpFrame,
+        "knee_brace_f",
+        [0.095, 0.74, 0.088],
+        [px - side * 0.42, 2.24, 0.15],
+        darkTimber,
+        [0, 0, side * 0.785],
+        0.75,
+        [0, 0],
+        true,
+      ),
+      uvBox(
+        tmpFrame,
+        "knee_brace_b",
+        [0.095, 0.74, 0.088],
+        [px - side * 0.42, 2.24, -0.15],
+        darkTimber,
+        [0, 0, side * 0.785],
+        0.75,
+        [0, 0],
+        true,
+      ),
+      // Forged through-bolt heads securing the knee-brace ends
       cyl(
         tmpFrame,
-        "brace_lash_post",
-        0.32,
-        0.09,
-        [postX, 2.08, 0],
-        ropeMat,
-        [0.08, 0, side * 0.05],
-        12,
-      ),
-      cyl(
-        tmpFrame,
-        "brace_lash_top",
-        0.19,
-        0.11,
-        [side * 1.44, 2.55, 0],
-        ropeMat,
-        [0, 0, Math.PI / 2],
-        10,
-      ),
-      // Creeping wet vines climbing up the old damp bark posts
-      tube(
-        tmpFrame,
-        "post_vine",
-        [
-          [side * 1.9, 2.56, 0.12],
-          [side * 1.95, 2.0, 0.15],
-          [side * 1.88, 1.38, 0.14],
-          [side * 1.93, 0.72, 0.12],
-          [side * 1.89, 0.18, 0.11],
-        ],
-        0.015,
-        vineMat,
+        "brace_bolt_top",
+        0.022,
+        0.115,
+        [px - side * 0.62, 2.46, 0.15],
+        agedIron,
+        [Math.PI / 2, 0, 0],
         6,
+      ),
+      cyl(
+        tmpFrame,
+        "brace_bolt_bot",
+        0.022,
+        0.115,
+        [px - side * 0.24, 2.06, 0.15],
+        agedIron,
+        [Math.PI / 2, 0, 0],
+        6,
+      ),
+    );
+
+    // Heavy hand-forged rusted iron hinge pintles bolted cleanly to the inner pier face
+    for (const hy of [0.24, 1.82]) {
+      frameMeshes.push(
+        uvBox(
+          tmpFrame,
+          `pier_pintle_plate_${hy}`,
+          [0.026, 0.155, 0.086],
+          [side * 1.855, hy, 0.03],
+          agedIron,
+          undefined,
+          0.35,
+        ),
+        cyl(
+          tmpFrame,
+          `pier_pintle_pin_${hy}`,
+          0.028,
+          0.115,
+          [side * 1.84, hy + 0.02, 0.03],
+          agedIron,
+          undefined,
+          10,
+        ),
+        cyl(
+          tmpFrame,
+          `pier_pintle_bolt_t_${hy}`,
+          0.018,
+          0.032,
+          [side * 1.848, hy + 0.052, 0.03],
+          agedIron,
+          [0, 0, Math.PI / 2],
+          6,
+        ),
+        cyl(
+          tmpFrame,
+          `pier_pintle_bolt_b_${hy}`,
+          0.018,
+          0.032,
+          [side * 1.848, hy - 0.052, 0.03],
+          agedIron,
+          [0, 0, Math.PI / 2],
+          6,
+        ),
+      );
+    }
+  }
+
+  // ---- Clean, Detailed Pitched Clay-Tile Khmer Gatehouse Roof (`ដំបូលក្បឿង`) ----
+  const roofW = 4.96;
+  const eaveZ = 0.74;
+  const eaveY = 2.56;
+  const ridgeY = 3.24;
+  const slopeLen = Math.hypot(eaveZ, ridgeY - eaveY) + 0.1;
+  const slopePitch = Math.atan2(ridgeY - eaveY, eaveZ);
+
+  // Twin seasoned hardwood longitudinal tie-beams + forged iron tie-straps over piers
+  for (const bz of [-0.15, 0.15]) {
+    frameMeshes.push(
+      uvBox(
+        tmpFrame,
+        "roof_tie_beam",
+        [roofW - 0.18, 0.12, 0.105],
+        [0, beamY + 0.055, bz],
+        darkTimber,
+        undefined,
+        0.85,
+      ),
+    );
+  }
+  for (const side of [-1, 1] as const) {
+    frameMeshes.push(
+      uvBox(
+        tmpFrame,
+        `beam_iron_strap_${side}`,
+        [0.048, 0.132, 0.42],
+        [side * pierX, beamY + 0.058, 0],
+        agedIron,
+        undefined,
+        0.35,
+      ),
+    );
+  }
+  // 5 cross tie-beams + 3 king-posts + central ridge beam
+  for (const cx of [-pierX, -1.03, 0, 1.03, pierX]) {
+    frameMeshes.push(
+      uvBox(
+        tmpFrame,
+        "roof_cross_tie",
+        [0.105, 0.11, 0.62],
+        [cx, beamY + 0.145, 0],
+        darkTimber,
+        undefined,
+        0.75,
+      ),
+    );
+  }
+  for (const kx of [-pierX, 0, pierX]) {
+    frameMeshes.push(
+      uvBox(
+        tmpFrame,
+        "roof_king_post",
+        [0.095, ridgeY - beamY - 0.16, 0.095],
+        [kx, (beamY + 0.16 + ridgeY) * 0.5, 0],
+        darkTimber,
+        undefined,
+        0.75,
+        [0, 0],
+        true,
+      ),
+    );
+  }
+  frameMeshes.push(
+    uvBox(
+      tmpFrame,
+      "roof_ridge_beam",
+      [roofW - 0.1, 0.115, 0.09],
+      [0, ridgeY - 0.06, 0],
+      darkTimber,
+      undefined,
+      0.85,
+    ),
+  );
+
+  // 9 pairs of exposed dark hardwood rafters + longitudinal mid-slope purlins
+  for (let i = -4; i <= 4; i++) {
+    const rx = i * 0.56;
+    for (const sgn of [-1, 1] as const) {
+      frameMeshes.push(
+        uvBox(
+          tmpFrame,
+          `rafter_${i}_${sgn}`,
+          [0.058, 0.084, slopeLen],
+          [rx, (eaveY + ridgeY) * 0.5 - 0.036, sgn * (eaveZ * 0.5)],
+          darkTimber,
+          [sgn * slopePitch, 0, 0],
+          0.75,
+        ),
+      );
+    }
+  }
+  for (const sgn of [-1, 1] as const) {
+    frameMeshes.push(
+      // Mid-slope purlin beam visible underneath the eaves
+      uvBox(
+        tmpFrame,
+        `roof_purlin_${sgn}`,
+        [roofW - 0.12, 0.065, 0.065],
+        [0, (eaveY + ridgeY) * 0.5 - 0.06, sgn * (eaveZ * 0.52)],
+        agedHardwood,
+        [sgn * slopePitch, 0, 0],
+        0.85,
+      ),
+      // Weathered terracotta Marseille clay-tile roof slope
+      uvBox(
+        tmpFrame,
+        `clay_roof_slope_${sgn}`,
+        [roofW, 0.052, slopeLen],
+        [0, (eaveY + ridgeY) * 0.5 + 0.028, sgn * (eaveZ * 0.5)],
+        clayTiles,
+        [sgn * slopePitch, 0, 0],
+        0.68,
+      ),
+      // Clean straight weathered hardwood eave fascia board + drip edge
+      uvBox(
+        tmpFrame,
+        `eave_fascia_${sgn}`,
+        [roofW + 0.04, 0.108, 0.028],
+        [0, eaveY - 0.015, sgn * (eaveZ + 0.032)],
+        agedHardwood,
+        undefined,
+        0.88,
       ),
     );
   }
 
-  // Crude, rain-washed wooden funeral plank (`ពិធីបុណ្យសព`) hung slightly crooked on rusty wire
-  const plankSignMat = paintedMat(
-    "plank_sign",
-    512,
-    128,
-    0.94,
-    0.0,
-    (ctx, w, h) => {
-      // Sun-bleached, rain-grayed weathered wood matching the mossy fence planks
-      const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, "#4c443a");
-      bg.addColorStop(0.45, "#5c5347");
-      bg.addColorStop(1, "#3b342b");
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 120; i++) {
-        ctx.fillStyle =
-          i % 3 === 0
-            ? "rgba(22,17,12,0.44)"
-            : i % 3 === 1
-              ? "rgba(116,105,88,0.22)"
-              : "rgba(38,44,28,0.16)";
-        ctx.fillRect(0, (i * 1.4) % h, w, 1.3 + (i % 2));
-      }
-      // Damp rot darkening along top/bottom board edges & nail/wire rust streaks
-      const topRot = ctx.createLinearGradient(0, 0, 0, 26);
-      topRot.addColorStop(0, "rgba(18,15,11,0.72)");
-      topRot.addColorStop(1, "rgba(18,15,11,0)");
-      ctx.fillStyle = topRot;
-      ctx.fillRect(0, 0, w, 26);
-      const botRot = ctx.createLinearGradient(0, h - 28, 0, h);
-      botRot.addColorStop(0, "rgba(20,24,14,0)");
-      botRot.addColorStop(1, "rgba(16,19,11,0.78)");
-      ctx.fillStyle = botRot;
-      ctx.fillRect(0, h - 28, w, 28);
-      for (const wx of [54, w - 58]) {
-        const rust = ctx.createLinearGradient(wx, 0, wx, h * 0.72);
-        rust.addColorStop(0, "rgba(74,34,16,0.75)");
-        rust.addColorStop(1, "rgba(74,34,16,0)");
-        ctx.fillStyle = rust;
-        ctx.fillRect(wx - 6, 0, 12, h * 0.72);
-        ctx.fillStyle = "#160e08";
-        ctx.beginPath();
-        ctx.arc(wx, 14, 4.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // Deep horizontal split crack across the weathered board
-      ctx.strokeStyle = "rgba(10,8,6,0.88)";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(0, h * 0.74);
-      ctx.lineTo(w * 0.58, h * 0.78);
-      ctx.lineTo(w, h * 0.72);
-      ctx.stroke();
-      // Faded chalk/lime-wash hand-brushed Khmer funeral text
-      ctx.fillStyle = "rgba(226,218,198,0.8)";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.font = "bold 44px Georgia, serif";
-      ctx.fillText("ពិធីបុណ្យសព", w / 2, h / 2 - 2);
-      // Rain streaks washing unevenly down over the lime-wash letters
-      for (let i = 0; i < 16; i++) {
-        const rx = 20 + i * 31;
-        const rg = ctx.createLinearGradient(rx, 0, rx, h);
-        rg.addColorStop(0, "rgba(24,20,15,0.44)");
-        rg.addColorStop(1, "rgba(24,20,15,0.08)");
-        ctx.fillStyle = rg;
-        ctx.fillRect(rx, 0, 5 + (i % 5), h);
-      }
-    },
-    true,
-  );
-  plankSignMat.bumpTexture = normalFromHeight("sign_n", 256, 3.6, (ctx, w, h) => {
-    ctx.fillStyle = "#808080";
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 110; i++) {
-      ctx.fillStyle = i % 2 === 0 ? "#4e4e4e" : "#a6a6a6";
-      ctx.fillRect(0, (i * 2.7) % h, w, 1 + (i % 3));
+  // Gable end weathered bargeboards (`ជើងគោ`) + clean slatted wood gable infill (`ហោជាង`)
+  for (const side of [-1, 1] as const) {
+    const gx = side * (roofW * 0.5 - 0.036);
+    for (const sgn of [-1, 1] as const) {
+      frameMeshes.push(
+        uvBox(
+          tmpFrame,
+          `bargeboard_${side}_${sgn}`,
+          [0.034, 0.125, slopeLen + 0.08],
+          [gx, (eaveY + ridgeY) * 0.5 + 0.012, sgn * (eaveZ * 0.5)],
+          darkTimber,
+          [sgn * slopePitch, 0, 0],
+          0.82,
+        ),
+      );
     }
-    ctx.strokeStyle = "#202020";
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(0, h * 0.68);
-    ctx.lineTo(w, h * 0.66);
-    ctx.stroke();
-  });
-  plankSignMat.bumpTexture.level = 0.8;
+    for (let tier = 0; tier < 4; tier++) {
+      const ty = eaveY + 0.11 + tier * 0.14;
+      const frac = 1.0 - (tier * 0.14 + 0.11) / (ridgeY - eaveY);
+      const spanZ = Math.max(0.16, eaveZ * 1.78 * frac);
+      frameMeshes.push(
+        uvBox(
+          tmpFrame,
+          `gable_board_${side}_${tier}`,
+          [0.028, 0.128, spanZ],
+          [side * (pierX + 0.14), ty, 0],
+          agedHardwood,
+          undefined,
+          0.82,
+        ),
+      );
+    }
+  }
 
-  // Hung noticeably crooked (right wire slack/longer) so it feels hastily lashed & old
+  // Complete unbroken row of 13 half-round weathered terracotta ridge cap tiles + gable end-stops
+  const ridgeTileCount = 13;
+  for (let k = 0; k < ridgeTileCount; k++) {
+    const rx = -roofW * 0.465 + (k * (roofW * 0.93)) / (ridgeTileCount - 1);
+    frameMeshes.push(
+      cyl(
+        tmpFrame,
+        `ridge_tile_${k}`,
+        0.135,
+        0.41,
+        [rx, ridgeY + 0.042, 0],
+        clayTiles,
+        [0, 0, Math.PI / 2],
+        12,
+      ),
+    );
+  }
+  for (const side of [-1, 1] as const) {
+    frameMeshes.push(
+      uvBox(
+        tmpFrame,
+        `ridge_end_cap_${side}`,
+        [0.045, 0.16, 0.15],
+        [side * (roofW * 0.495), ridgeY + 0.065, 0],
+        clayTiles,
+        [0, 0, -side * 0.14],
+        0.4,
+      ),
+    );
+  }
+
+  // Straight, dignified aged wooden funeral signboard (`ពិធីបុណ្យសព`) hung neatly under front beam
   frameMeshes.push(
-    box(
+    box(tmpFrame, "rural_funeral_signboard", [1.22, 0.22, 0.028], [0, 2.28, 0.17], woodSignMat),
+    // Subtle dark-teak perimeter frame trim around the wooden signboard
+    uvBox(
       tmpFrame,
-      "funeral_plank_sign",
-      [1.14, 0.22, 0.028],
-      [0.08, 2.3, 0.09],
-      plankSignMat,
-      [0.03, 0, -0.055],
+      "sign_trim_t",
+      [1.25, 0.022, 0.038],
+      [0, 2.395, 0.17],
+      darkTimber,
+      undefined,
+      0.8,
     ),
-    cyl(tmpFrame, "sign_wire_l", 0.006, 0.2, [0.54, 2.43, 0.09], iron, [0, 0, 0.06], 6),
-    cyl(tmpFrame, "sign_wire_r", 0.006, 0.3, [-0.36, 2.42, 0.09], iron, [0, 0, -0.08], 6),
-    // Simple bent iron spike/hook hammered into the right log post for a dead old farm lantern
+    uvBox(
+      tmpFrame,
+      "sign_trim_b",
+      [1.25, 0.022, 0.038],
+      [0, 2.165, 0.17],
+      darkTimber,
+      undefined,
+      0.8,
+    ),
+    uvBox(
+      tmpFrame,
+      "sign_trim_l",
+      [0.022, 0.25, 0.038],
+      [0.615, 2.28, 0.17],
+      darkTimber,
+      undefined,
+      0.8,
+      [0, 0],
+      true,
+    ),
+    uvBox(
+      tmpFrame,
+      "sign_trim_r",
+      [0.022, 0.25, 0.038],
+      [-0.615, 2.28, 0.17],
+      darkTimber,
+      undefined,
+      0.8,
+      [0, 0],
+      true,
+    ),
+    // Twin straight rusted iron wire hangers up to the front tie-beam
+    cyl(tmpFrame, "sign_wire_l", 0.006, 0.18, [0.49, 2.47, 0.17], agedIron, undefined, 6),
+    cyl(tmpFrame, "sign_wire_r", 0.006, 0.18, [-0.49, 2.47, 0.17], agedIron, undefined, 6),
+    // Clean forged iron J-hook beneath the right eave beam for the antique kerosene lantern
     tube(
       tmpFrame,
-      "lantern_hook",
+      "lantern_eave_hook",
       [
-        [-1.88, 2.18, 0.05],
-        [-1.66, 2.19, 0.14],
-        [-1.6, 2.14, 0.16],
+        [-1.48, 2.54, 0.22],
+        [-1.48, 2.38, 0.22],
+        [-1.46, 2.32, 0.23],
       ],
-      0.01,
-      iron,
-      6,
-    ),
-    // Trailing damp jungle vine tendrils hanging loosely from the weathered top beam
-    tube(
-      tmpFrame,
-      "beam_vine_hang_l",
-      [
-        [1.46, 2.55, 0.11],
-        [1.42, 2.28, 0.14],
-        [1.48, 2.02, 0.12],
-        [1.44, 1.84, 0.14],
-      ],
-      0.011,
-      vineMat,
-      6,
-    ),
-    tube(
-      tmpFrame,
-      "beam_vine_hang_r",
-      [
-        [-1.38, 2.54, 0.1],
-        [-1.34, 2.34, 0.13],
-        [-1.39, 2.15, 0.11],
-      ],
-      0.01,
-      vineMat,
-      6,
+      0.0085,
+      agedIron,
+      7,
     ),
   );
+
   mergeLocal(frameMeshes, "gate_frame_merged", frameNode);
   tmpFrame.dispose();
 
-  // Extinguished rusty tin farm lantern swaying quietly on the right post
+  // Single extinguished rusty tin kerosene hurricane lantern hanging cleanly beneath right eave
   const lanternPivot = new TransformNode(`gate_dead_lantern_${serial++}`, scene);
   lanternPivot.parent = root;
-  lanternPivot.position.set(-1.6, 2.14, 0.16);
+  lanternPivot.position.set(-1.46, 2.32, 0.23);
   const tmpLantern = new TransformNode(`gate_lantern_tmp_${serial++}`, scene);
   const smokedGlass = new PBRMaterial(`M_gate_dead_glass_${serial++}`, scene);
-  smokedGlass.albedoColor = Color3.FromHexString("#2f3735").toLinearSpace();
-  smokedGlass.roughness = 0.3;
-  smokedGlass.metallic = 0.06;
-  smokedGlass.alpha = 0.45;
+  smokedGlass.albedoColor = Color3.FromHexString("#262d2b").toLinearSpace();
+  smokedGlass.roughness = 0.36;
+  smokedGlass.metallic = 0.08;
+  smokedGlass.alpha = 0.54;
   smokedGlass.maxSimultaneousLights = 8;
+
   const globe = CreateLathe(
     `lan_globe_${serial++}`,
     {
@@ -632,7 +1056,7 @@ export function buildCompoundGate(
         new Vector3(0.052, 0.125, 0),
         new Vector3(0.04, 0.155, 0),
       ],
-      tessellation: 12,
+      tessellation: 14,
       closed: true,
     },
     scene,
@@ -640,12 +1064,13 @@ export function buildCompoundGate(
   globe.position.set(0, -0.26, 0);
   globe.material = smokedGlass;
   globe.parent = tmpLantern;
+
   const lanternMeshes: Mesh[] = [
-    cyl(tmpLantern, "lan_ring", 0.04, 0.01, [0, -0.02, 0], iron, [Math.PI / 2, 0, 0], 8),
-    cyl(tmpLantern, "lan_chimney", 0.065, 0.055, [0, -0.07, 0], iron, undefined, 10),
-    cyl(tmpLantern, "lan_hood", 0.135, 0.028, [0, -0.105, 0], iron, undefined, 12),
+    cyl(tmpLantern, "lan_ring", 0.04, 0.01, [0, -0.02, 0], agedIron, [Math.PI / 2, 0, 0], 10),
+    cyl(tmpLantern, "lan_chimney", 0.064, 0.055, [0, -0.07, 0], agedIron, undefined, 12),
+    cyl(tmpLantern, "lan_hood", 0.138, 0.026, [0, -0.105, 0], agedIron, undefined, 14),
     globe,
-    cyl(tmpLantern, "lan_fount", 0.14, 0.06, [0, -0.295, 0], iron, undefined, 12),
+    cyl(tmpLantern, "lan_fount", 0.142, 0.06, [0, -0.295, 0], agedIron, undefined, 14),
     tube(
       tmpLantern,
       "lan_tube_l",
@@ -654,9 +1079,9 @@ export function buildCompoundGate(
         [-0.086, -0.185, 0],
         [-0.045, -0.1, 0],
       ],
-      0.008,
-      iron,
-      6,
+      0.0075,
+      agedIron,
+      7,
     ),
     tube(
       tmpLantern,
@@ -666,44 +1091,49 @@ export function buildCompoundGate(
         [0.086, -0.185, 0],
         [0.045, -0.1, 0],
       ],
-      0.008,
-      iron,
-      6,
+      0.0075,
+      agedIron,
+      7,
     ),
   ];
   mergeLocal(lanternMeshes, "gate_dead_lantern_merged", lanternPivot);
   tmpLantern.dispose();
 
-  // Only 2 asymmetric, damp, tattered white funeral cloth rags tied unevenly to the rough overhead beam
+  // Two quiet, slender weathered white cotton mourning strips flanking the signboard beneath the beam
   const swayStrips: { node: TransformNode; phase: number; amp: number }[] = [];
-  const ragSpecs: [number, number, number, number, number, number][] = [
-    [1.26, 2.52, 0.09, 0.62, 0.075, 0.7],
-    [-1.12, 2.53, 0.09, 0.44, 0.058, 2.9],
+  const stripSpecs: [number, number, number, number, number, number][] = [
+    [1.06, 2.51, 0.18, 0.58, 0.066, 0.8],
+    [-1.06, 2.51, 0.18, 0.56, 0.066, 3.1],
   ];
-  for (let i = 0; i < ragSpecs.length; i++) {
-    const [sx, sy, sz, len, width, phase] = ragSpecs[i];
-    const piv = new TransformNode(`gate_rag_piv_${serial++}`, scene);
+  for (let i = 0; i < stripSpecs.length; i++) {
+    const [sx, sy, sz, len, width, phase] = stripSpecs[i];
+    const piv = new TransformNode(`gate_mourning_strip_piv_${serial++}`, scene);
     piv.parent = root;
     piv.position.set(sx, sy, sz);
-    tatteredRag(piv, `gate_rag_${i}`, len, width, width * 0.45, dirtyCloth, phase);
-    swayStrips.push({ node: piv, phase, amp: 0.05 + i * 0.02 });
+    // Tiny hemp knot tying the strip cleanly around the front tie-beam
+    cyl(piv, `strip_knot_${i}`, 0.032, 0.024, [0, 0.01, 0], ropeMat, undefined, 8);
+    mourningClothStrip(piv, `gate_mourning_strip_${i}`, len, width, mourningCloth, phase);
+    swayStrips.push({ node: piv, phase, amp: 0.038 + i * 0.012 });
   }
 
-  // ---- B. Damp crumpled handwritten note pinned hastily by Vuthy & Yay Mey after the mourners fled
+  // =========================================================================
+  // 3. VUTHY & YAY MEY'S WEATHERED HANDWRITTEN NOTE
+  // =========================================================================
   const noticeMat = paintedMat(
     "funeral_notice",
     512,
     512,
-    0.95,
+    0.94,
     0.0,
     (ctx, w, h) => {
       const bg = ctx.createLinearGradient(0, 0, w, h);
-      bg.addColorStop(0, "#91846c");
-      bg.addColorStop(0.55, "#7d705a");
-      bg.addColorStop(1, "#5e5340");
+      bg.addColorStop(0, "#a89b82");
+      bg.addColorStop(0.55, "#94876f");
+      bg.addColorStop(1, "#796d58");
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = "rgba(40,33,24,0.16)";
+
+      ctx.strokeStyle = "rgba(44,36,26,0.16)";
       ctx.lineWidth = 1.5;
       for (let ly = 72; ly < h - 36; ly += 42) {
         ctx.beginPath();
@@ -711,69 +1141,79 @@ export function buildCompoundGate(
         ctx.lineTo(w - 28, ly);
         ctx.stroke();
       }
-      ctx.fillStyle = "rgba(38,27,16,0.38)";
-      ctx.fillRect(0, 0, w, 58);
-      ctx.fillRect(0, h - 84, w, 84);
-      for (let i = 0; i < 42; i++) {
-        ctx.fillStyle = i % 2 === 0 ? "rgba(32,22,14,0.2)" : "rgba(24,30,16,0.15)";
+      // Gentle rain-damp edge aging
+      const edgeTop = ctx.createLinearGradient(0, 0, 0, 56);
+      edgeTop.addColorStop(0, "rgba(46,34,20,0.34)");
+      edgeTop.addColorStop(1, "rgba(46,34,20,0)");
+      ctx.fillStyle = edgeTop;
+      ctx.fillRect(0, 0, w, 56);
+      const edgeBot = ctx.createLinearGradient(0, h - 72, 0, h);
+      edgeBot.addColorStop(0, "rgba(46,34,20,0)");
+      edgeBot.addColorStop(1, "rgba(46,34,20,0.38)");
+      ctx.fillStyle = edgeBot;
+      ctx.fillRect(0, h - 72, w, 72);
+
+      for (let i = 0; i < 28; i++) {
+        ctx.fillStyle = "rgba(40,28,16,0.12)";
         ctx.beginPath();
-        ctx.arc((i * 73) % w, (i * 97) % h, 10 + (i % 24), 0, Math.PI * 2);
+        ctx.arc((i * 73) % w, (i * 97) % h, 10 + (i % 20), 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.strokeStyle = "rgba(26,16,9,0.36)";
-      ctx.lineWidth = 3;
+      // Subtle horizontal fold crease across center
+      ctx.strokeStyle = "rgba(28,18,10,0.24)";
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(0, h * 0.5);
-      ctx.lineTo(w, h * 0.51);
+      ctx.lineTo(w, h * 0.505);
       ctx.stroke();
 
-      ctx.fillStyle = "#18120d";
+      ctx.fillStyle = "#1a130d";
       ctx.textAlign = "left";
       ctx.font = "bold 36px Georgia, serif";
       ctx.fillText("សូរ៉ា — Sora,", 40, 106);
 
       ctx.font = "italic 25px Georgia, serif";
-      ctx.fillStyle = "#1f1710";
+      ctx.fillStyle = "#221912";
       ctx.fillText("Everyone fled when the lamps died.", 40, 166);
       ctx.fillText("We chained the gate from outside", 40, 208);
       ctx.fillText("so nothing follows us to the road.", 40, 250);
 
-      ctx.fillStyle = "#4d140e";
+      ctx.fillStyle = "#5a1810";
       ctx.font = "italic bold 24px Georgia, serif";
       ctx.fillText("Lock uses Sok's three marks", 40, 316);
       ctx.fillText("at the roadside shops.", 40, 354);
 
-      ctx.fillStyle = "#1d1610";
+      ctx.fillStyle = "#1f1711";
       ctx.font = "italic 26px Georgia, serif";
       ctx.textAlign = "right";
       ctx.fillText("— Vuthy & Yay Mey", w - 40, 434);
     },
     true,
   );
-  noticeMat.bumpTexture = normalFromHeight("notice_n", 256, 3.0, (ctx, w, h) => {
+  noticeMat.bumpTexture = normalFromHeight("notice_n", 256, 2.4, (ctx, w, h) => {
     ctx.fillStyle = "#808080";
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 20; i++) {
-      ctx.strokeStyle = i % 2 === 0 ? "#585858" : "#a8a8a8";
-      ctx.lineWidth = 3 + (i % 4);
+    for (let i = 0; i < 14; i++) {
+      ctx.strokeStyle = i % 2 === 0 ? "#666666" : "#9c9c9c";
+      ctx.lineWidth = 2 + (i % 3);
       ctx.beginPath();
       ctx.moveTo((i * 47) % w, (i * 29) % h);
       ctx.lineTo((i * 91 + 110) % w, (i * 63 + 80) % h);
       ctx.stroke();
     }
-    ctx.strokeStyle = "#3e3e3e";
-    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#4c4c4c";
+    ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(0, h * 0.5);
-    ctx.lineTo(w, h * 0.51);
+    ctx.lineTo(w, h * 0.505);
     ctx.stroke();
   });
-  noticeMat.bumpTexture.level = 0.78;
+  noticeMat.bumpTexture.level = 0.65;
 
-  // ---- C. Old, Humble, Sagging Rural Cambodian Split-Plank Double Farm Gate Leaves
+  // =========================================================================
+  // 4. CLEAN, AGED SEASONED HARDWOOD & FORGED IRON-BAR DOUBLE GATES
+  // =========================================================================
   const buildLeaf = (side: -1 | 1): TransformNode => {
-    // `side = +1` is the LEFT leaf (hinged at x=+1.84, extends toward x=0 in -X local).
-    // `side = -1` is the RIGHT leaf (hinged at x=-1.84, extends toward x=0 in +X local).
     const leafPivot = new TransformNode(
       `gate_leaf_${side > 0 ? "left" : "right"}_${serial++}`,
       scene,
@@ -782,223 +1222,410 @@ export function buildCompoundGate(
     leafPivot.position.set(side * 1.84, 0, 0);
 
     const dir = -side;
-    const leafW = 1.8;
-    // Decades-old wooden farm gates sag unevenly down toward the center meeting gap
-    const sag = side > 0 ? 0.032 : -0.024;
+    const leafW = 1.815;
+    const yBot = 0.16;
+    const yMid = 0.94;
+    const yTop = 1.84;
     const tmp = new TransformNode(`gate_leaf_tmp_${serial++}`, scene);
     const meshes: Mesh[] = [];
 
-    // Rough hewn hinge upright & sagging center meeting post (no caps, no decorative trim!)
+    // 1) Heavy mortise-and-tenon seasoned Khmer hardwood perimeter frame
     meshes.push(
       uvBox(
         tmp,
         "stile_hinge",
-        [0.105, 1.76, 0.095],
-        [dir * 0.055, 0.96, -0.015],
-        hewnWood,
+        [0.11, yTop - yBot + 0.08, 0.074],
+        [dir * 0.055, (yBot + yTop) * 0.5 + 0.01, 0],
+        darkTimber,
         undefined,
-        0.9,
-        [0.1, 0.05],
+        0.85,
+        [0.08, 0.05],
+        true,
       ),
       uvBox(
         tmp,
         "stile_meet",
-        [0.095, 1.72, 0.095],
-        [dir * (leafW - 0.055), 0.92, -0.015],
-        hewnWood,
-        [0, 0, sag * 0.6],
-        0.9,
-        [0.42, 0.25],
-      ),
-      // Two weathered horizontal cross-ledges (bottom & upper-mid) nailed across the back of the boards
-      uvBox(
-        tmp,
-        "ledge_low",
-        [leafW - 0.05, 0.115, 0.068],
-        [dir * (leafW * 0.5), 0.44 - Math.abs(sag) * 0.4, -0.032],
-        hewnWood,
-        [0, 0, sag],
-        0.95,
-        [0.1, 0.2],
+        [0.105, yTop - yBot + 0.08, 0.074],
+        [dir * (leafW - 0.052), (yBot + yTop) * 0.5 + 0.01, 0],
+        darkTimber,
+        undefined,
+        0.85,
+        [0.42, 0.18],
         true,
       ),
       uvBox(
         tmp,
-        "ledge_high",
-        [leafW - 0.05, 0.12, 0.07],
-        [dir * (leafW * 0.5), 1.44 - Math.abs(sag) * 0.4, -0.032],
-        hewnWood,
-        [0, 0, sag],
-        0.95,
-        [0.35, 0.5],
-        true,
+        "rail_bottom",
+        [leafW - 0.16, 0.13, 0.07],
+        [dir * (leafW * 0.5), yBot + 0.05, 0],
+        darkTimber,
+        undefined,
+        0.85,
       ),
-      // Rough diagonal timber brace nailed between the two ledges to keep the sagging leaf from collapsing
       uvBox(
         tmp,
-        "diag_brace",
-        [0.095, 1.76, 0.055],
-        [dir * (leafW * 0.5), 0.94, -0.055],
-        barkWood,
-        [0, 0, -side * 0.98],
-        0.9,
+        "rail_mid",
+        [leafW - 0.16, 0.13, 0.074],
+        [dir * (leafW * 0.5), yMid, 0],
+        darkTimber,
+        undefined,
+        0.85,
+        [0.18, 0.25],
+      ),
+      uvBox(
+        tmp,
+        "rail_top",
+        [leafW - 0.16, 0.105, 0.074],
+        [dir * (leafW * 0.5), yTop, 0],
+        darkTimber,
+        undefined,
+        0.85,
+        [0.35, 0.12],
+      ),
+      // Beveled rain-shedding hardwood top cap rail
+      uvBox(
+        tmp,
+        "rail_top_cap",
+        [leafW + 0.012, 0.032, 0.096],
+        [dir * (leafW * 0.5), yTop + 0.062, 0],
+        agedHardwood,
+        undefined,
+        0.85,
+      ),
+      // Interior beveled panel-frame molding rails around the lower plank recess (front & back)
+      uvBox(
+        tmp,
+        "panel_trim_bot_f",
+        [leafW - 0.21, 0.024, 0.016],
+        [dir * (leafW * 0.5), yBot + 0.122, 0.028],
+        agedHardwood,
+        undefined,
+        0.6,
+      ),
+      uvBox(
+        tmp,
+        "panel_trim_top_f",
+        [leafW - 0.21, 0.024, 0.016],
+        [dir * (leafW * 0.5), yMid - 0.072, 0.028],
+        agedHardwood,
+        undefined,
+        0.6,
+      ),
+      uvBox(
+        tmp,
+        "panel_trim_bot_b",
+        [leafW - 0.21, 0.024, 0.016],
+        [dir * (leafW * 0.5), yBot + 0.122, -0.028],
+        agedHardwood,
+        undefined,
+        0.6,
+      ),
+      uvBox(
+        tmp,
+        "panel_trim_top_b",
+        [leafW - 0.21, 0.024, 0.016],
+        [dir * (leafW * 0.5), yMid - 0.072, -0.028],
+        agedHardwood,
+        undefined,
+        0.6,
+      ),
+      // Sturdy rear diagonal Z-brace on courtyard side
+      uvBox(
+        tmp,
+        "lower_diag_brace",
+        [0.082, 1.5, 0.036],
+        [dir * (leafW * 0.5), (yBot + yMid) * 0.5 + 0.02, -0.044],
+        darkTimber,
+        [0, 0, -side * 1.14],
+        0.8,
+        [0.1, 0.1],
+        true,
       ),
     );
 
-    // Uneven rough-sawn rural vertical boards matching the exact mossy fence right beside the gate!
-    // Deliberately weathered: varied widths, jagged uneven tops (1.58..1.88m), crooked lean, dark
-    // irregular sightline gaps between boards, plus one broken/half-rotted board on each leaf!
-    const boardSpecs: {
-      w: number;
-      h: number;
-      gap: number;
-      lean: number;
-      zOff: number;
-      broken?: boolean;
-    }[] =
-      side > 0
-        ? [
-            { w: 0.155, h: 1.82, gap: 0.03, lean: 0.012, zOff: 0.004 },
-            { w: 0.14, h: 1.74, gap: 0.045, lean: -0.015, zOff: -0.005 },
-            { w: 0.165, h: 1.86, gap: 0.035, lean: 0.008, zOff: 0.006 },
-            { w: 0.145, h: 1.71, gap: 0.055, lean: -0.022, zOff: -0.003 },
-            { w: 0.155, h: 1.79, gap: 0.04, lean: 0.014, zOff: 0.005 },
-            { w: 0.135, h: 1.65, gap: 0.05, lean: -0.01, zOff: -0.006 },
-            { w: 0.16, h: 1.76, gap: 0.04, lean: 0.018, zOff: 0.003 },
-            { w: 0.145, h: 1.68, gap: 0.038, lean: -0.016, zOff: -0.004 },
-            { w: 0.14, h: 1.72, gap: 0.02, lean: 0.01, zOff: 0.002 },
-          ]
-        : [
-            { w: 0.15, h: 1.78, gap: 0.035, lean: -0.014, zOff: 0.003 },
-            { w: 0.145, h: 1.69, gap: 0.048, lean: 0.016, zOff: -0.005 },
-            { w: 0.16, h: 1.84, gap: 0.042, lean: -0.009, zOff: 0.005 },
-            // Half-rotted/snapped board creating an ominous dark jagged peek-gap into the compound
-            { w: 0.14, h: 0.96, gap: 0.06, lean: 0.038, zOff: 0.008, broken: true },
-            { w: 0.155, h: 1.75, gap: 0.045, lean: -0.02, zOff: -0.004 },
-            { w: 0.14, h: 1.63, gap: 0.052, lean: 0.014, zOff: 0.006 },
-            // Loose warped plank tilted crookedly off its top nail
-            { w: 0.15, h: 1.72, gap: 0.042, lean: -0.065, zOff: 0.014 },
-            { w: 0.155, h: 1.77, gap: 0.036, lean: 0.011, zOff: -0.003 },
-            { w: 0.135, h: 1.66, gap: 0.02, lean: -0.012, zOff: 0.004 },
-          ];
+    // Traditional wooden mortise-and-tenon dowel pegs at every stile-to-rail joint
+    for (const jx of [dir * 0.056, dir * (leafW - 0.054)]) {
+      for (const jy of [yBot + 0.05, yMid, yTop]) {
+        for (const dy of [-0.022, 0.022]) {
+          meshes.push(
+            cyl(
+              tmp,
+              `mortise_peg_${jy}_${dy}`,
+              0.014,
+              0.082,
+              [jx, jy + dy, 0],
+              agedHardwood,
+              [Math.PI / 2, 0, 0],
+              6,
+            ),
+          );
+        }
+      }
+    }
 
-    let cursor = 0.09;
-    for (let i = 0; i < boardSpecs.length; i++) {
-      const b = boardSpecs[i];
-      if (cursor + b.w > leafW - 0.06) break;
-      const bx = dir * (cursor + b.w * 0.5);
-      const yBase = 0.12 + ((i * 19 + (side > 0 ? 3 : 7)) % 5) * 0.014 - (cursor / leafW) * 0.04;
-      const mat = i % 3 === 1 ? rottedPlank : fenceWood;
-      const tiltX = (((i * 23 + side * 7) % 5) - 2) * 0.008;
+    // 2) Lower panel: 9 tight, clean vertical tongue-and-groove seasoned hardwood planks
+    const boardCount = 9;
+    const innerSpan = leafW - 0.215;
+    const bw = innerSpan / boardCount;
+    const plankH = yMid - yBot - 0.18;
+    const plankMidY = (yBot + 0.115 + yMid - 0.065) * 0.5;
+    for (let i = 0; i < boardCount; i++) {
+      const bx = dir * (0.11 + (i + 0.5) * bw);
+      const subtleZ = (((i * 13 + (side > 0 ? 1 : 2)) % 3) - 1) * 0.0018;
       meshes.push(
         uvBox(
           tmp,
-          `board_${i}`,
-          [b.w, b.h, 0.03],
-          [bx, yBase + b.h * 0.5, 0.015 + b.zOff],
-          mat,
-          [tiltX, 0, b.lean + sag * 0.45],
-          0.9,
-          [(i * 0.31) % 1, (i * 0.17 + (side > 0 ? 0.12 : 0.58)) % 1],
+          `lower_plank_${i}`,
+          [bw - 0.006, plankH, 0.032],
+          [bx, plankMidY, subtleZ],
+          i % 3 === 0 ? darkTimber : agedHardwood,
+          undefined,
+          0.74,
+          [(i * 0.29) % 1, (i * 0.17) % 1],
+          true,
         ),
       );
-      // Rusted nail heads securing each rough plank to the lower & upper ledges
-      for (const ny of [0.44, 1.44]) {
-        if (b.broken && ny > 0.9) continue;
-        meshes.push(
-          cyl(
-            tmp,
-            `nail_${i}_${ny}`,
-            0.016,
-            0.018,
-            [bx, ny - (cursor / leafW) * 0.03, 0.032 + b.zOff],
-            iron,
-            [Math.PI / 2, 0, 0],
-            6,
-          ),
-        );
-      }
-      cursor += b.w + b.gap;
     }
 
-    // Crude old hand-forged rusted strap hinges + lashed rope patch on the sagging upper hinge
-    for (const hy of [0.46, 1.48]) {
-      meshes.push(
-        uvBox(
-          tmp,
-          "strap_hinge",
-          [0.68, 0.062, 0.018],
-          [dir * 0.34, hy, 0.042],
-          iron,
-          [0, 0, sag * 0.5],
-          0.45,
-        ),
-        cyl(tmp, "hinge_eye", 0.06, 0.075, [dir * 0.01, hy, 0.035], iron, undefined, 10),
-      );
-      for (let b = 0; b < 3; b++) {
-        meshes.push(
-          cyl(
-            tmp,
-            `hinge_bolt_${b}`,
-            0.02,
-            0.036,
-            [dir * (0.14 + b * 0.21), hy, 0.048],
-            iron,
-            [Math.PI / 2, 0, 0],
-            6,
-          ),
-        );
-      }
-    }
-    // Makeshift rope lashing patching the worn upper hinge joint on the right leaf
-    if (side === -1) {
+    // 3) Upper grille: 8 straight, evenly-spaced aged forged round iron bars + collar rings + riveted tie-bar
+    const barCount = 8;
+    const tieY = (yMid + yTop) * 0.5;
+    for (let p = 0; p < barCount; p++) {
+      const frac = p / (barCount - 1);
+      const px = dir * (0.24 + frac * (leafW - 0.48));
       meshes.push(
         cyl(
           tmp,
-          "hinge_rope_patch",
-          0.16,
-          0.08,
-          [dir * 0.06, 1.56, 0.01],
-          ropeMat,
-          [0.15, 0, 0.2],
+          `iron_bar_${p}`,
+          0.021,
+          yTop - yMid - 0.03,
+          [px, tieY, 0],
+          agedIron,
+          undefined,
           10,
+        ),
+        // Forged collar washers where each bar enters the middle & top hardwood rails
+        cyl(
+          tmp,
+          `iron_collar_bot_${p}`,
+          0.034,
+          0.016,
+          [px, yMid + 0.07, 0],
+          agedIron,
+          undefined,
+          10,
+        ),
+        cyl(
+          tmp,
+          `iron_collar_top_${p}`,
+          0.034,
+          0.016,
+          [px, yTop - 0.056, 0],
+          agedIron,
+          undefined,
+          10,
+        ),
+        // Forged iron collar rivet boss at the horizontal tie-bar intersection
+        uvBox(
+          tmp,
+          `iron_tie_boss_${p}`,
+          [0.03, 0.036, 0.026],
+          [px, tieY, 0],
+          agedIron,
+          undefined,
+          0.25,
+        ),
+      );
+    }
+    // Single clean horizontal forged iron tie-bar
+    meshes.push(
+      uvBox(
+        tmp,
+        "iron_mid_tie",
+        [leafW - 0.18, 0.028, 0.016],
+        [dir * (leafW * 0.5), tieY, 0],
+        agedIron,
+        undefined,
+        0.4,
+      ),
+    );
+
+    // 4) Hand-forged tapered rusted iron strap hinges + carriage bolts + corner L-reinforcements
+    for (const hy of [0.24, 1.82]) {
+      meshes.push(
+        uvBox(
+          tmp,
+          `strap_hinge_${hy}`,
+          [0.64, 0.056, 0.014],
+          [dir * 0.32, hy, 0.044],
+          agedIron,
+          undefined,
+          0.4,
+        ),
+        uvBox(
+          tmp,
+          `strap_tip_${hy}`,
+          [0.08, 0.036, 0.014],
+          [dir * 0.67, hy, 0.044],
+          agedIron,
+          undefined,
+          0.4,
+        ),
+        cyl(tmp, `hinge_knuckle_${hy}`, 0.052, 0.076, [0, hy, 0.03], agedIron, undefined, 12),
+      );
+      for (let b = 0; b < 4; b++) {
+        meshes.push(
+          cyl(
+            tmp,
+            `hinge_bolt_${hy}_${b}`,
+            0.018,
+            0.028,
+            [dir * (0.12 + b * 0.165), hy, 0.049],
+            agedIron,
+            [Math.PI / 2, 0, 0],
+            6,
+          ),
+        );
+      }
+    }
+    // Forged iron L-bracket reinforcement at meeting corners (clean non-overlapping arms + bolts)
+    for (const cy of [yBot + 0.05, yTop]) {
+      const vertSign = cy < 1.0 ? 1 : -1;
+      const vx = dir * (leafW - 0.068);
+      meshes.push(
+        uvBox(
+          tmp,
+          `corner_strap_v_${cy}`,
+          [0.036, 0.165, 0.01],
+          [vx, cy + vertSign * 0.065, 0.041],
+          agedIron,
+          undefined,
+          0.35,
+        ),
+        uvBox(
+          tmp,
+          `corner_strap_h_${cy}`,
+          [0.135, 0.036, 0.01],
+          [dir * (leafW - 0.154), cy, 0.041],
+          agedIron,
+          undefined,
+          0.35,
+        ),
+        cyl(
+          tmp,
+          `corner_bolt_a_${cy}`,
+          0.014,
+          0.022,
+          [vx, cy, 0.045],
+          agedIron,
+          [Math.PI / 2, 0, 0],
+          6,
+        ),
+        cyl(
+          tmp,
+          `corner_bolt_b_${cy}`,
+          0.014,
+          0.022,
+          [vx, cy + vertSign * 0.115, 0.045],
+          agedIron,
+          [Math.PI / 2, 0, 0],
+          6,
+        ),
+        cyl(
+          tmp,
+          `corner_bolt_c_${cy}`,
+          0.014,
+          0.022,
+          [dir * (leafW - 0.19), cy, 0.045],
+          agedIron,
+          [Math.PI / 2, 0, 0],
+          6,
         ),
       );
     }
 
-    // Crude rusted iron mending plate nailed across the weathered center meeting edge
-    meshes.push(
-      uvBox(
-        tmp,
-        "center_mend_plate",
-        [0.18, 0.09, 0.02],
-        [dir * (leafW - 0.1), 1.42, 0.04],
-        iron,
-        [0, 0, sag + 0.04],
-        0.35,
-      ),
-    );
-
-    // Pin Vuthy & Yay Mey's damp crumpled handwritten note crookedly to a plank on the left leaf
+    // 5) Center meeting astragal stop + Vuthy & Yay Mey's note (left) / rear ground drop-bolt (right)
     if (side === 1) {
       meshes.push(
+        uvBox(
+          tmp,
+          "center_wood_stop",
+          [0.056, yTop - yBot + 0.06, 0.022],
+          [dir * (leafW - 0.01), (yBot + yTop) * 0.5 + 0.01, 0.042],
+          darkTimber,
+          undefined,
+          0.78,
+          [0, 0],
+          true,
+        ),
+        // Vuthy & Yay Mey's weathered note tacked neatly onto the left leaf
         box(
           tmp,
           "gate_notice_board",
           [0.36, 0.44, 0.008],
-          [dir * 1.02, 1.32, 0.046],
+          [dir * 0.98, 1.32, 0.04],
           noticeMat,
-          [0.02, -0.02, -0.065],
+          [0, 0, -0.018],
         ),
         cyl(
           tmp,
-          "gate_notice_nail",
-          0.018,
-          0.032,
-          [dir * 1.04, 1.51, 0.052],
-          iron,
+          "gate_notice_nail_l",
+          0.011,
+          0.026,
+          [dir * 1.12, 1.51, 0.038],
+          agedIron,
           [Math.PI / 2, 0, 0],
+          6,
+        ),
+        cyl(
+          tmp,
+          "gate_notice_nail_r",
+          0.011,
+          0.026,
+          [dir * 0.84, 1.51, 0.038],
+          agedIron,
+          [Math.PI / 2, 0, 0],
+          6,
+        ),
+      );
+    } else {
+      meshes.push(
+        cyl(
+          tmp,
+          "drop_bolt_rod",
+          0.018,
+          0.68,
+          [dir * (leafW - 0.11), 0.4, -0.048],
+          agedIron,
+          undefined,
           8,
+        ),
+        uvBox(
+          tmp,
+          "drop_bolt_guide_lo",
+          [0.044, 0.026, 0.032],
+          [dir * (leafW - 0.11), 0.24, -0.046],
+          agedIron,
+          undefined,
+          0.3,
+        ),
+        uvBox(
+          tmp,
+          "drop_bolt_guide_hi",
+          [0.044, 0.026, 0.032],
+          [dir * (leafW - 0.11), 0.56, -0.046],
+          agedIron,
+          undefined,
+          0.3,
+        ),
+        uvBox(
+          tmp,
+          "drop_bolt_handle",
+          [0.088, 0.018, 0.018],
+          [dir * (leafW - 0.15), 0.72, -0.048],
+          agedIron,
+          undefined,
+          0.3,
         ),
       );
     }
@@ -1011,34 +1638,38 @@ export function buildCompoundGate(
   const leftLeaf = buildLeaf(1);
   const rightLeaf = buildLeaf(-1);
 
-  // ---- D. Heavy Rusted Chain Wrapped Frantically Around the Meeting Stiles & Antique 3-Dial Padlock
+  // =========================================================================
+  // 5. HEAVY FORGED RUSTED CHAIN & TARNISHED 3-DIAL BRASS PADLOCK
+  // =========================================================================
   const lockGroup = new TransformNode(`gate_lock_group_${serial++}`, scene);
   lockGroup.parent = root;
   const tmpLock = new TransformNode(`gate_lock_tmp_${serial++}`, scene);
   const lockMeshes: Mesh[] = [];
 
-  for (const hx of [-0.15, 0.15]) {
+  for (const hx of [-0.135, 0.135]) {
     lockMeshes.push(
       uvBox(
         tmpLock,
         "hasp_plate",
-        [0.11, 0.16, 0.018],
-        [hx, 1.15, 0.055],
-        iron,
-        [0, 0, hx > 0 ? -0.04 : 0.03],
+        [0.092, 0.148, 0.016],
+        [hx, 1.15, 0.048],
+        agedIron,
+        undefined,
         0.35,
       ),
+      cyl(tmpLock, "hasp_bolt_t", 0.015, 0.024, [hx, 1.2, 0.054], agedIron, [Math.PI / 2, 0, 0], 6),
+      cyl(tmpLock, "hasp_bolt_b", 0.015, 0.024, [hx, 1.1, 0.054], agedIron, [Math.PI / 2, 0, 0], 6),
       tube(
         tmpLock,
         "hasp_staple",
         [
-          [hx - 0.022, 1.18, 0.058],
-          [hx - 0.022, 1.18, 0.11],
-          [hx + 0.022, 1.18, 0.11],
-          [hx + 0.022, 1.18, 0.058],
+          [hx - 0.02, 1.175, 0.05],
+          [hx - 0.02, 1.175, 0.105],
+          [hx + 0.02, 1.175, 0.105],
+          [hx + 0.02, 1.175, 0.05],
         ],
-        0.01,
-        iron,
+        0.0095,
+        agedIron,
         8,
       ),
     );
@@ -1058,48 +1689,48 @@ export function buildCompoundGate(
       const dy = b[1] - a[1];
       const link = CreateTorus(
         `gate_chain_link_${serial++}`,
-        { diameter: 0.072, thickness: 0.015, tessellation: 12 },
+        { diameter: 0.068, thickness: 0.0145, tessellation: 12 },
         scene,
       );
       link.position.set(px, py, pz);
-      link.scaling.set(0.66, 1.18, 0.88);
+      link.scaling.set(0.66, 1.16, 0.88);
       link.rotation.set(
-        i % 2 === 0 ? 0.18 : 0,
-        i % 2 === 0 ? 0.1 : Math.PI / 2,
+        i % 2 === 0 ? 0.14 : 0,
+        i % 2 === 0 ? 0.08 : Math.PI / 2,
         Math.atan2(dy, dx),
       );
-      link.material = iron;
+      link.material = agedIron;
       link.parent = tmpLock;
       lockMeshes.push(link);
     }
   };
   addChainArc(
     [
-      [-0.26, 1.28, 0.05],
-      [-0.14, 1.3, 0.1],
-      [0.0, 1.26, 0.12],
-      [0.14, 1.29, 0.1],
-      [0.26, 1.26, 0.05],
+      [-0.24, 1.26, 0.048],
+      [-0.125, 1.28, 0.098],
+      [0.0, 1.245, 0.118],
+      [0.125, 1.275, 0.098],
+      [0.24, 1.25, 0.048],
     ],
     11,
   );
   addChainArc(
     [
-      [-0.25, 1.02, 0.045],
-      [-0.12, 1.12, 0.105],
-      [0.0, 1.22, 0.125],
-      [0.12, 1.13, 0.105],
-      [0.25, 1.03, 0.045],
+      [-0.23, 1.04, 0.046],
+      [-0.12, 1.13, 0.102],
+      [0.0, 1.215, 0.124],
+      [0.12, 1.135, 0.102],
+      [0.23, 1.045, 0.046],
     ],
     12,
   );
   addChainArc(
     [
-      [-0.11, 1.09, 0.105],
-      [-0.14, 0.9, 0.095],
-      [-0.12, 0.72, 0.088],
+      [-0.11, 1.09, 0.102],
+      [-0.135, 0.9, 0.092],
+      [-0.12, 0.74, 0.084],
     ],
-    7,
+    6,
   );
 
   const lx = 0;
@@ -1119,24 +1750,36 @@ export function buildCompoundGate(
         [lx + 0.05, ly + 0.082, lz],
       ],
       0.014,
-      iron,
+      agedIron,
       10,
     ),
     box(tmpLock, "padlock_body", [0.165, 0.195, 0.07], [lx, ly - 0.01, lz], brass),
     box(tmpLock, "padlock_cap_top", [0.18, 0.024, 0.082], [lx, ly + 0.088, lz], brass),
     box(tmpLock, "padlock_cap_bot", [0.18, 0.024, 0.082], [lx, ly - 0.106, lz], brass),
-    box(tmpLock, "padlock_slot", [0.124, 0.128, 0.018], [lx, ly - 0.01, lz + 0.032], iron),
-    box(tmpLock, "padlock_ptr_l", [0.015, 0.013, 0.012], [lx - 0.072, ly - 0.01, lz + 0.037], iron),
-    box(tmpLock, "padlock_ptr_r", [0.015, 0.013, 0.012], [lx + 0.072, ly - 0.01, lz + 0.037], iron),
+    box(tmpLock, "padlock_slot", [0.124, 0.128, 0.018], [lx, ly - 0.01, lz + 0.032], agedIron),
+    box(
+      tmpLock,
+      "padlock_ptr_l",
+      [0.015, 0.013, 0.012],
+      [lx - 0.072, ly - 0.01, lz + 0.037],
+      agedIron,
+    ),
+    box(
+      tmpLock,
+      "padlock_ptr_r",
+      [0.015, 0.013, 0.012],
+      [lx + 0.072, ly - 0.01, lz + 0.037],
+      agedIron,
+    ),
   );
-  const dialTex = paintedMat("padlock_wheel", 128, 128, 0.46, 0.74, (ctx, w, h) => {
-    ctx.fillStyle = "#7a5f2f";
+  const dialTex = paintedMat("padlock_wheel", 128, 128, 0.44, 0.76, (ctx, w, h) => {
+    ctx.fillStyle = "#886b38";
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "rgba(20,12,6,0.5)";
+    ctx.fillStyle = "rgba(18,10,5,0.52)";
     for (let d = 0; d < 10; d++) {
       ctx.fillRect(d * (w / 10), 0, 2, h);
     }
-    ctx.fillStyle = "#160e07";
+    ctx.fillStyle = "#180f08";
     ctx.font = "bold 20px Georgia, serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -1162,7 +1805,7 @@ export function buildCompoundGate(
   mergeLocal(lockMeshes, "gate_lock_merged", lockGroup);
   tmpLock.dispose();
 
-  const pickup = box(root, "gate_lock_pickup", [3.5, 2.0, 0.55], [0, 1.15, 0.14], hewnWood);
+  const pickup = box(root, "gate_lock_pickup", [3.5, 2.0, 0.55], [0, 1.15, 0.14], darkTimber);
   pickup.visibility = 0;
 
   return { leftLeaf, rightLeaf, lockGroup, pickup, swayStrips, lanternPivot };

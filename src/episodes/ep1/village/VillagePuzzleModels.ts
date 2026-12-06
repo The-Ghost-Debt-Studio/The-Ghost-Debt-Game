@@ -357,7 +357,7 @@ export class VillagePuzzleModels {
 
   // ------------------------------------------------------------------ 1. Compound Gate (Photorealistic Khmer Gateway)
   buildGateLock(root: TransformNode): GateRigHandles {
-    return buildCompoundGate(this.scene, root, this.textures);
+    return buildCompoundGate(this.scene, root, this.textures, this.externalTextures);
   }
 
   // ------------------------------------------------------------------ 1b. Side Fence Red-Cord Ward

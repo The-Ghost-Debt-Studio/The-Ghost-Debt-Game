@@ -265,13 +265,9 @@ describe.skipIf(isLfsPointer(PATH))("farmsteadAsset (needs the real Git LFS asse
       expect(mat?.getBaseColorTexture(), `${nodeName} baseColorTexture`).toBeTruthy();
     }
 
-    // 3. Kanha's doll rests cleanly ON TOP of her floral mattress (zero sinking/clipping)
-    const mattress = getBounds(nodes.get("dress_kanha_hp_pillow_floral")!);
+    // 3. Image 8: Kanha's broken cartoony doll is completely removed from her bed
     for (const dollPart of ["kanha_nr_doll_cloth", "kanha_nr_doll_dress", "kanha_nr_doll_hair"]) {
-      const db = getBounds(nodes.get(dollPart)!);
-      expect(db.min[1], `${dollPart} above mattress`).toBeGreaterThanOrEqual(
-        mattress.max[1] - 0.01,
-      );
+      expect(nodes.has(dollPart), `${dollPart} should be removed`).toBe(false);
     }
 
     // 4. Kanha's altar rebuilt (no crude clay lamp / dead marigold stems)
@@ -373,7 +369,7 @@ describe.skipIf(isLfsPointer(PATH))("farmsteadAsset (needs the real Git LFS asse
       );
     }
 
-    // 8f. Hero Noodle Cart, Barber/Salon oxblood leather chairs, Dress Form & Draped Bench Krama present
+    // 8f. Hero Noodle Cart, Barber/Salon oxblood leather chairs & Draped Bench Krama present
     for (const heroNode of [
       "r6_noodle_cart_M_r7_aged_planks",
       "r6_noodle_cart_M_r7_honed_steel",
@@ -383,8 +379,6 @@ describe.skipIf(isLfsPointer(PATH))("farmsteadAsset (needs the real Git LFS asse
       "r6_barber_chair_1_M_r7_oxblood_leather",
       "r6_salon_chair_M_r7_oxblood_leather",
       "r6_salon_chair_M_r7_forged_iron",
-      "r6_salon_dress_form_M_r7_cotton_real",
-      "r6_salon_dress_form_M_r7_hol_silk_real",
       "r6_salon_bench_krama_M_r7_krama_real",
     ]) {
       expect(nodes.has(heroNode), heroNode).toBe(true);
@@ -392,5 +386,128 @@ describe.skipIf(isLfsPointer(PATH))("farmsteadAsset (needs the real Git LFS asse
     // Tailor's krama fabric bolts remain inside Shop 7 (Z < 44.5) with intact UVs; veranda bench uses draped `r6_salon_bench_krama`
     const salonKrama = getBounds(nodes.get("vroad_goods_7_shop_krama")!);
     expect(salonKrama.max[2]).toBeLessThan(44.5);
+
+    // 9. Round 10 visual polish, organization & zero-bug anti-regression checks (Images 1–9 + extra branding):
+    // 9a. Image 6: ZERO deformed horizontal `broom.glb` scans remain anywhere in the Village Scene!
+    for (const badBroom of [
+      "broom.002",
+      "house_broom_5",
+      "broom.004",
+      "fs_kitchen_broom_13",
+      "vroad_shop_2_broom",
+      "vroad_shop_5_broom",
+      "vroad_shop_6_broom",
+      "vroad_shop_7_broom",
+    ]) {
+      expect(nodes.has(badBroom), `${badBroom} should be removed`).toBe(false);
+    }
+
+    // 9b. Image 5: Kitchen horizontal firewood branches removed & whole-kitchen realism upgrades present
+    expect(nodes.has("r6_kitchen_stack_branch_a")).toBe(false);
+    expect(nodes.has("r6_kitchen_stack_branch_b")).toBe(false);
+    for (const kitNode of [
+      "r6_kitchen_enamel_pot",
+      "r6_kitchen_pantry_crate",
+      "r6_kitchen_krama",
+      "r6_kitchen_noodles_M_r7_indomie_carton",
+      "r6_kitchen_noodles_M_r7_noodle_indomie",
+    ]) {
+      expect(nodes.has(kitNode), kitNode).toBe(true);
+    }
+
+    // 9c. Image 7: Yay Mey & Stair/Loom room clipping floor mess & flat legacy peg silks removed
+    for (const removedClutter of [
+      "r6_yaymey_silk_basket",
+      "r6_yaymey_silk_basket_lid",
+      "dress_loom_silk_0_nr_silk",
+      "dress_loom_silk_2_nr_silk",
+    ]) {
+      expect(nodes.has(removedClutter), `${removedClutter} should be removed`).toBe(false);
+    }
+    expect(nodes.has("r6_yaymey_closed_basket")).toBe(true);
+
+    // 9d. Image 1: Shop 3 Grocery organized produce rack, aligned baskets & cartons (old crooked baskets removed!)
+    expect(nodes.has("vroad_goods_3_basket")).toBe(false);
+    for (const grocNode of [
+      "r6_grocery_produce_rack_M_r7_dark_teak",
+      "r6_grocery_produce_rack_M_r7_indomie_carton",
+      "r6_grocery_basket_limes",
+      "r6_grocery_basket_onions",
+      "r6_grocery_basket_ginger",
+    ]) {
+      expect(nodes.has(grocNode), grocNode).toBe(true);
+    }
+
+    // 9e. Image 3: Shop 0 Noodle Shop real 3D instant noodle packs, photo broth bowl & interior stock cartons
+    for (const noodleNode of [
+      "r6_noodle_cart_M_r7_noodle_indomie",
+      "r6_noodle_cart_M_r7_noodle_haohao",
+      "r6_noodle_table_props_M_r7_kuyteav_broth",
+      "r6_noodle_table_props_M_r7_noodle_indomie",
+      "r6_noodle_interior_stock_M_r7_indomie_carton",
+    ]) {
+      expect(nodes.has(noodleNode), noodleNode).toBe(true);
+    }
+
+    // 9f. Image 4: Shop 2 Motor Shop hero weathered PBR compressor & zero-bug oil crate + draped cloth
+    for (const motoNode of [
+      "r6_moto_compressor_M_r7_moto_red_metal",
+      "r6_moto_compressor_M_r7_moto_blue_metal",
+      "r6_moto_oil_crate",
+      "r6_moto_oil_can",
+      "r6_moto_rag_M_r7_oily_cloth",
+    ]) {
+      expect(nodes.has(motoNode), motoNode).toBe(true);
+    }
+
+    // 9g. Bonus real vintage Cambodian enamel advertising signs mounted across shops
+    for (const signNode of [
+      "r6_shop_0_brand_signs_M_r7_sign_indomie_haohao",
+      "r6_shop_2_brand_signs_M_r7_sign_castrol_2t",
+      "r6_shop_3_brand_signs_M_r7_sign_coca_cola",
+      "r6_shop_6_brand_signs_M_r7_sign_colgate_panadol",
+    ]) {
+      expect(nodes.has(signNode), signNode).toBe(true);
+    }
+
+    // 10. Round 11–12 photorealistic shop hero upgrades, removals, kitchen roof/floor fixes & attic fixes:
+    for (const removedNode of [
+      "r6_salon_dress_form_M_r7_cotton_real",
+      "r6_salon_dress_form_M_r7_hol_silk_real",
+      "r6_salon_tailor_shears_M_r7_brushed_steel",
+      "r6_salon_tailor_shears_M_r7_sewing_japanned",
+      "r6_yaymey_water_jar",
+      "standing_picture_frame_01.001",
+      "r6_attic_gables_M_ep1_colonial_weatherboard_001",
+      "fs_kitchen_inside_rk_soot",
+      "kitchen_drawer",
+      "interact_kitchen_drawer",
+      "r6_kitchen_brass_pan",
+    ]) {
+      expect(nodes.has(removedNode), `${removedNode} should be removed`).toBe(false);
+    }
+    for (const r11Node of [
+      "r6_barber_scissors_0_M_r7_brushed_steel",
+      "r6_barber_scissors_1_M_r7_brushed_steel",
+      "r6_salon_scissors_0_M_r7_brushed_steel",
+      "r6_grocery_balance_scale_M_r7_antique_brass",
+      "r6_grocery_balance_scale_M_r7_dark_teak",
+      "r6_salon_sewing_machine_M_r7_sewing_japanned",
+      "r6_salon_sewing_machine_M_r7_brushed_steel",
+      "r6_salon_sewing_machine_M_r7_forged_iron",
+      "r6_salon_sewing_machine_M_r7_krama_real",
+      "r6_shop_5_towels_M_r7_barber_towel",
+      "r6_shop_6_towels_M_r7_barber_towel",
+      "r6_shop_7_towels_M_r7_barber_towel",
+      "r6_kitchen_roof_M_r7_dark_teak",
+      "r6_kitchen_roof_M_r7_bamboo",
+      "r6_kitchen_roof_M_r7_kitchen_thatch_under",
+      "gable_-6",
+      "gable_6",
+      "r5_attic_props_M_hr_dark_teak",
+      "r5_attic_props_M_hp_pillow_gingham",
+    ]) {
+      expect(nodes.has(r11Node), r11Node).toBe(true);
+    }
   });
 });

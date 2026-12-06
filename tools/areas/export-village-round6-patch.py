@@ -142,9 +142,10 @@ def add_grid(b, mat, fn, nu, nv, uv_fn=None, double_sided=False, smooth=True):
     b.add(mat, verts, faces, uvs, smooth=smooth)
 
 
-def split_firewood_log(b, mat_bark, mat_split, p0, p1, r0, r1, split_ang=0.0, arc_frac=0.58, segs=7):
-    """Realistic half/wedge-split firewood log with longitudinal bark grain along length (NEVER cross-rings!)
-    and flat pale-heartwood split faces + rough cut end caps."""
+def split_firewood_log(b, mat_bark, mat_split, p0, p1, r0, r1, split_ang=0.0, arc_frac=0.44, segs=7):
+    """Realistic solid watertight wedge/half-split firewood log with longitudinal bark grain along
+    length, flat pale-heartwood split planes, and strictly convex cut end-grain caps (zero dark
+    hollow crescent end shadows!)."""
     a, c = Vector(p0), Vector(p1)
     d = c - a
     L = d.length
@@ -158,12 +159,13 @@ def split_firewood_log(b, mat_bark, mat_split, p0, p1, r0, r1, split_ang=0.0, ar
     u2 = u * cs + v * sn
     v2 = -u * sn + v * cs
 
-    arc_span = math.tau * arc_frac
+    # Strictly <= 0.48 full turn so the cross-section wedge is always strictly convex & solid!
+    arc_span = math.tau * min(0.48, max(0.32, arc_frac))
     ring0, ring1 = [], []
     for k in range(segs + 1):
         ang = -arc_span * 0.5 + arc_span * (k / segs)
         ca, sa = math.cos(ang), math.sin(ang)
-        wob = 1.0 + 0.05 * math.sin(ang * 3.0 + split_ang)
+        wob = 1.0 + 0.04 * math.sin(ang * 3.0 + split_ang)
         ring0.append(a + (u2 * ca + v2 * sa) * (r0 * wob))
         ring1.append(c + (u2 * ca + v2 * sa) * (r1 * wob))
 
@@ -174,20 +176,20 @@ def split_firewood_log(b, mat_bark, mat_split, p0, p1, r0, r1, split_ang=0.0, ar
         base = len(b_verts)
         b_verts.extend([ring0[k], ring0[k + 1], ring1[k + 1], ring1[k]])
         b_faces.append((base, base + 1, base + 2, base + 3))
-        b_uvs.extend([(0.0, t0 * 0.8), (0.0, t1 * 0.8), (L * 1.4, t1 * 0.8), (L * 1.4, t0 * 0.8)])
+        b_uvs.extend([(0.0, t0 * 0.75), (0.0, t1 * 0.75), (L * 1.4, t1 * 0.75), (L * 1.4, t0 * 0.75)])
     b.add(mat_bark, b_verts, b_faces, b_uvs, smooth=True)
 
-    # 2. Inner fractured heartwood split planes + cut end-grain caps
-    spine0 = a - u2 * (r0 * 0.12)
-    spine1 = c - u2 * (r1 * 0.12)
+    # 2. Inner fractured heartwood split planes + watertight convex end-grain caps
+    spine0 = a + u2 * (r0 * 0.04)
+    spine1 = c + u2 * (r1 * 0.04)
     s_verts, s_faces, s_uvs = [], [], []
-    s_verts.extend([ring0[0], spine0, spine1, ring1[0]])
+    s_verts.extend([ring0[0], ring1[0], spine1, spine0])
     s_faces.append((0, 1, 2, 3))
-    s_uvs.extend([(0.0, 0.0), (0.0, 0.28), (L * 1.6, 0.28), (L * 1.6, 0.0)])
-    s_verts.extend([spine0, ring0[-1], ring1[-1], spine1])
+    s_uvs.extend([(0.0, 0.0), (L * 1.5, 0.0), (L * 1.5, 0.28), (0.0, 0.28)])
+    s_verts.extend([spine0, spine1, ring1[-1], ring0[-1]])
     s_faces.append((4, 5, 6, 7))
-    s_uvs.extend([(0.0, 0.32), (0.0, 0.60), (L * 1.6, 0.60), (L * 1.6, 0.32)])
-    for end_ring, sp, flip in ((ring0, spine0, True), (ring1, spine1, False)):
+    s_uvs.extend([(0.0, 0.32), (L * 1.5, 0.32), (L * 1.5, 0.60), (0.0, 0.60)])
+    for end_ring, sp, flip in ((ring0, spine0, False), (ring1, spine1, True)):
         ci = len(s_verts)
         s_verts.append(sp)
         s_uvs.append((0.5, 0.5))
@@ -247,6 +249,122 @@ def add_marigold_blossom(b, mat, center, scale=1.0, tilt=(0.0, 0.0, 0.0), seed=0
             py = math.sin(a) * rad
             pxf = xf_base @ place(px, py, zz, rz=a) @ Euler((0.0, out_tilt, 0.0), "XYZ").to_matrix().to_4x4()
             b.box(mat, (0.003 * scale, pw, ph), (0.0, 0.0, ph * 0.4), xf=pxf, chamfer=0.0008, tile=0.08)
+
+
+def _add_pillow_noodle_pack(b, mat, xf, w=0.145, h=0.115, thick=0.032, lying=False, seed=0):
+    """Realistic puffed 3D sealed foil instant-noodle pillow package (`Indomie` / `Hảo Hảo`)
+    with crimped side heat-seal fins, organic pouch fullness, and exact [0..1] front/back UVs.
+    - When `lying=False`: stands upright on `z = 0`, width along local Y (`[-w/2, +w/2]`),
+      height along local Z (`[0, h]`), front artwork facing `+X` (readable left-to-right!).
+    - When `lying=True`: lies flat on `z = 0`, width along local Y (`[-w/2, +w/2]`),
+      length along local X (`[-h/2, +h/2]`), front artwork facing `+Z`."""
+    nu, nv = 12, 8
+    half_t = thick * 0.5
+
+    def _puff(u, v):
+        # Outer 8% on left/right ends are flat crimped heat-seal fins!
+        if u <= 0.08 or u >= 0.92:
+            crimp = 0.0007 * math.sin(v * math.tau * 7.0)
+            return 0.0014 + abs(crimp)
+        fx = (u - 0.08) / 0.84
+        # Smooth pillow profile across width & height + subtle foil crinkle
+        px = math.sin(fx * math.pi) ** 0.58
+        pz = math.sin(max(0.02, min(0.98, v)) * math.pi) ** 0.48
+        crinkle = 0.0012 * math.sin(u * 14.0 + v * 9.0 + seed)
+        return max(0.0016, half_t * (0.14 + 0.86 * px * pz) + crinkle)
+
+    def _emit_shell(sign):
+        verts, faces, uvs = [], [], []
+        for j in range(nv + 1):
+            v = j / float(nv)
+            for i in range(nu + 1):
+                u = i / float(nu)
+                d = _puff(u, v) * sign
+                # Keep front & back text readable left-to-right from outside
+                ly = (u - 0.5) * w if sign > 0 else (0.5 - u) * w
+                if lying:
+                    # Resting flat at z = 0: center z = half_t
+                    lx = (0.5 - v) * h
+                    lz = half_t + d
+                    p = xf @ Vector((lx, ly, lz))
+                else:
+                    lz = v * h
+                    p = xf @ Vector((d, ly, lz))
+                verts.append((p.x, p.y, p.z))
+                uvs.append((u, v))
+        for j in range(nv):
+            for i in range(nu):
+                a = j * (nu + 1) + i
+                c = a + (nu + 1)
+                if lying:
+                    faces.append((a, a + 1, c + 1, c) if sign > 0 else (a, c, c + 1, a + 1))
+                else:
+                    faces.append((a, a + 1, c + 1, c))
+        b.add(mat, verts, faces, uvs, smooth=True)
+
+    _emit_shell(+1.0)
+    _emit_shell(-1.0)
+
+
+def _add_noodle_shipping_carton(b, mat, tape_mat, xf, w=0.34, d=0.24, h=0.21):
+    """Realistic 30-pack corrugated instant-noodle cardboard shipping carton resting squarely on
+    `z = 0`, with crisp upright brand print on all 4 vertical walls & taped cardboard top flaps."""
+    hx, hy = d * 0.5, w * 0.5
+    # 8 corners: bottom 0..3, top 4..7
+    corners = [
+        xf @ Vector((sx, sy, sz))
+        for sz in (0.0, h)
+        for sy in (-hy, hy)
+        for sx in (-hx, hx)
+    ]
+    # Quad specs: (indices, uv00, uv10, uv11, uv01) with exact outward normals!
+    # +X front: BL(+hx,-hy,0)=1, BR(+hx,+hy,0)=3, TR(+hx,+hy,h)=7, TL(+hx,-hy,h)=5
+    # -X back : BL(-hx,+hy,0)=2, BR(-hx,-hy,0)=0, TR(-hx,-hy,h)=4, TL(-hx,+hy,h)=6
+    # +Y right: BL(+hx,+hy,0)=3, BR(-hx,+hy,0)=2, TR(-hx,+hy,h)=6, TL(+hx,+hy,h)=7
+    # -Y left : BL(-hx,-hy,0)=0, BR(+hx,-hy,0)=1, TR(+hx,-hy,h)=5, TL(-hx,-hy,h)=4
+    # +Z top  : 4,5,7,6 -> clean corrugated margin crop (0.02..0.10, 0.02..0.10)
+    # -Z bot  : 0,2,3,1
+    wall_quads = [
+        ((1, 3, 7, 5), (0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)),
+        ((2, 0, 4, 6), (0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)),
+        ((3, 2, 6, 7), (0.06, 0.02), (0.94, 0.02), (0.94, 0.98), (0.06, 0.98)),
+        ((0, 1, 5, 4), (0.06, 0.02), (0.94, 0.02), (0.94, 0.98), (0.06, 0.98)),
+        ((4, 5, 7, 6), (0.015, 0.015), (0.08, 0.015), (0.08, 0.08), (0.015, 0.08)),
+        ((0, 2, 3, 1), (0.015, 0.015), (0.08, 0.015), (0.08, 0.08), (0.015, 0.08)),
+    ]
+    verts, faces, uvs = [], [], []
+    for idxs, u00, u10, u11, u01 in wall_quads:
+        base = len(verts)
+        for ci in idxs:
+            p = corners[ci]
+            verts.append((p.x, p.y, p.z))
+        uvs.extend([u00, u10, u11, u01])
+        faces.append((base, base + 1, base + 2, base + 3))
+    b.add(mat, verts, faces, uvs, smooth=False)
+    # Center packing tape strip across top seam & folded slightly down both ends
+    b.box(tape_mat, (0.048, w + 0.003, 0.0025), (0.0, 0.0, h + 0.0012), xf=xf, tile=0.25)
+    for sy_t in (-hy - 0.001, hy + 0.001):
+        b.box(tape_mat, (0.048, 0.0025, 0.036), (0.0, sy_t, h - 0.018), xf=xf, tile=0.25)
+
+
+def _add_enamel_sign(b, sign_mat, iron_mat, xf, w=0.64, h=0.42):
+    """Weathered 1990s–2000s Cambodian painted tin/enamel street advertising sign with slim rolled
+    dark-iron perimeter rim & 4 corner mounting screws. Local +X faces outward (readable L->R)."""
+    hw, hh = w * 0.5, h * 0.5
+    # Slim stamped-iron backing plate (`x ∈ [0, 0.007]`) + raised rolled frame lip
+    b.box(iron_mat, (0.007, w + 0.016, h + 0.016), (0.0035, 0.0, 0.0), xf=xf, chamfer=0.0015, tile=0.4)
+    # Front printed enamel sheet slightly proud of backing (`x = 0.0082`, exact [0..1] UV!)
+    pts = [
+        xf @ Vector((0.0082, -hw, -hh)),
+        xf @ Vector((0.0082, +hw, -hh)),
+        xf @ Vector((0.0082, +hw, +hh)),
+        xf @ Vector((0.0082, -hw, +hh)),
+    ]
+    b.add(sign_mat, [(p.x, p.y, p.z) for p in pts], [(0, 1, 2, 3)], [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)], smooth=False)
+    # Four forged corner nail/screw heads
+    for sy_s in (-hw + 0.018, hw - 0.018):
+        for sz_s in (-hh + 0.018, hh - 0.018):
+            b.box(iron_mat, (0.005, 0.008, 0.008), (0.0095, sy_s, sz_s), xf=xf, chamfer=0.0015, tile=0.1)
 
 
 # ------------------------------------------------------------------ 1. ATTIC STAIR & LOOM (KEEP INTACT)
@@ -490,6 +608,211 @@ def build_attic_v6(coll):
         b.box(dark, (0.028, 0.028, gz - ATTIC_Z - 0.12), (ST_X1 + 0.01, yy, ATTIC_Z + 0.10 + (gz - ATTIC_Z - 0.12) / 2), chamfer=0.004, tile=0.8)
         yy += 0.17
     build(b, coll, "r5_attic_stair")
+
+    # F. Fixed Attic Props (`r5_attic_props`): preserves dressmaker dummy, camphorwood trunk,
+    #    slatted crate + ledgers, coiled rope, earthenware pots & bamboo bundle, while fixing
+    #    Image 1 bugs: (1) framed canvas now leans INWARD resting solidly against the slatted
+    #    crate's north rail (no longer leaning backward in thin air!) and (2) gingham cloth
+    #    drapes snugly over the crate's east rail instead of hovering horizontally across open air.
+    _build_attic_props_fixed(coll, rng)
+
+
+def _build_attic_props_fixed(coll, rng):
+    b = SC.Batch("r5_attic_props")
+    dark, teak, iron, brass = M("M_hr_dark_teak"), M("M_house_teak"), M("M_hr_cast_iron"), M("M_brass")
+    linen, cotton, silk = M("M_nr_linen"), M("M_hp_cotton"), M("M_nr_silk")
+    boards, rope, clay = M("M_rk_boards"), M("M_rk_rope"), M("M_fu_terracotta")
+    az = ATTIC_Z
+
+    # 1. Dressmaker's dummy on a turned tripod (Blender 2.05, 17.45), a dust cloth over one shoulder.
+    fx, fy = 2.05, 17.45
+    for k in range(3):
+        a = k * math.tau / 3 + 0.4
+        p0 = Vector((fx + 0.03 * math.cos(a), fy + 0.03 * math.sin(a), az + 0.3))
+        p1 = Vector((fx + 0.27 * math.cos(a), fy + 0.27 * math.sin(a), az + 0.03))
+        pole(b, dark, p0, p1, 0.016, 0.012, sides=8)
+        b.lathe(brass, [(0.0, 0.0), (0.016, 0.0), (0.018, 0.03), (0.0, 0.035)], xf=place(p1.x, p1.y, az), segments=8, cap=False)
+    b.lathe(dark, [(0.0, 0.0), (0.045, 0.0), (0.05, 0.03), (0.03, 0.07), (0.022, 0.09), (0.03, 0.11), (0.0, 0.12)],
+            xf=place(fx, fy, az + 0.24), segments=14, tile=0.3, cap=False)
+    pole(b, dark, (fx, fy, az + 0.3), (fx, fy, az + 0.86), 0.014, sides=10)
+    b.lathe(brass, [(0.0, 0.0), (0.024, 0.0), (0.024, 0.05), (0.0, 0.05)], xf=place(fx, fy, az + 0.62), segments=10, cap=False)
+
+    torso = [(0.0, 0.0, 0.0), (0.01, 0.12, 0.085), (0.08, 0.175, 0.125), (0.18, 0.18, 0.13), (0.27, 0.15, 0.105),
+             (0.33, 0.135, 0.095), (0.42, 0.155, 0.12), (0.50, 0.17, 0.135), (0.57, 0.178, 0.12), (0.62, 0.17, 0.095),
+             (0.655, 0.12, 0.07), (0.675, 0.06, 0.05), (0.72, 0.045, 0.045), (0.74, 0.05, 0.05), (0.745, 0.0, 0.0)]
+    base_z = az + 0.86
+
+    def torso_wd(h):
+        h = min(max(h, 0.0), 0.745)
+        for (h0, w0, d0), (h1, w1, d1) in zip(torso, torso[1:]):
+            if h0 <= h <= h1:
+                t = (h - h0) / max(1e-6, h1 - h0)
+                t = t * t * (3 - 2 * t)
+                return w0 + (w1 - w0) * t, d0 + (d1 - d0) * t
+        return torso[-1][1], torso[-1][2]
+
+    def torso_pt(u, v):
+        h = v * 0.745
+        w, d = torso_wd(h)
+        a = u * math.tau
+        bust = 1.0 + 0.09 * max(0.0, math.sin(a)) ** 3 * math.exp(-((h - 0.5) / 0.06) ** 2)
+        return (fx + math.cos(a) * w, fy + math.sin(a) * d * bust, base_z + h)
+
+    b.grid(linen, torso_pt, 28, 22, uv=lambda u, v: (u * 2.2, v * 1.4), smooth=True)
+    b.lathe(dark, [(0.0, 0.0), (0.05, 0.0), (0.052, 0.02), (0.03, 0.04), (0.0, 0.05)],
+            xf=place(fx, fy, base_z + 0.745), segments=14, tile=0.3, cap=False)
+
+    def sheet(u, v):
+        a = math.pi * (0.52 + 0.96 * u)
+        h = 0.655 - v * (0.98 + 0.07 * math.sin(u * 9.0 + 1.3)) - 0.03 * v * math.sin(u * math.pi)
+        w, d = torso_wd(max(h, 0.07))
+        hang = max(0.0, 0.07 - h)
+        fold = (0.011 * math.sin(a * 7.0 + v * 4.0) + 0.006 * math.sin(a * 13.0 - v * 6.0)) * v ** 0.8
+        off = 0.011 + 0.03 * v ** 1.6 + fold + hang * 0.22
+        return (fx + math.cos(a) * (w + off), fy + math.sin(a) * (d + off), base_z + h)
+
+    b.grid(cotton, sheet, 30, 24, uv=lambda u, v: (u * 1.5, v * 1.9), smooth=True)
+
+    # 2. Camphorwood chest with a domed lid (Blender -0.85, 18.85), iron straps, brass hasp.
+    kx, ky, kr = -0.85, 18.85, -0.06
+    cw, cd, ch = 0.94, 0.52, 0.42
+    xf = place(kx, ky, az, rz=kr)
+    b.box(dark, (cw, cd, ch - 0.05), (0, 0, 0.05 + (ch - 0.05) / 2), xf=xf, chamfer=0.008, tile=1.0)
+    for zz in (0.08, ch - 0.03):
+        b.box(teak, (cw + 0.01, 0.018, 0.05), (0, -cd / 2 - 0.006, zz), xf=xf, chamfer=0.004, tile=0.8)
+    for xx in (-cw / 2 + 0.03, 0.0, cw / 2 - 0.03):
+        b.box(teak, (0.05, 0.018, ch - 0.1), (xx, -cd / 2 - 0.006, ch / 2 + 0.025), xf=xf, chamfer=0.004, tile=0.8)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.box(dark, (0.08, 0.08, 0.06), (sx * (cw / 2 - 0.05), sy * (cd / 2 - 0.05), 0.03), xf=xf, chamfer=0.01)
+
+    def dome(u, v):
+        x = (u - 0.5) * (cw + 0.02)
+        a = math.pi * v
+        return tuple(xf @ Vector((x, -math.cos(a) * (cd / 2 + 0.01), ch + math.sin(a) * 0.11)))
+
+    b.grid(teak, dome, 12, 12, uv=lambda u, v: (u * 1.0, v * 0.7), smooth=True)
+    for side in (-1, 1):
+        verts = [(side * (cw / 2 + 0.01), -math.cos(math.pi * k / 12) * (cd / 2 + 0.01), ch + math.sin(math.pi * k / 12) * 0.11)
+                 for k in range(13)]
+        verts.append((side * (cw / 2 + 0.01), 0.0, ch))
+        faces = [((k, k + 1, 13) if side > 0 else (k + 1, k, 13)) for k in range(12)]
+        b.add(teak, verts, faces, [(v[1], v[2]) for v in verts], smooth=False, xf=xf)
+    for xx in (-0.34, 0.0, 0.34):
+        b.grid(iron, lambda u, v, xx=xx: tuple(xf @ Vector((xx + (u - 0.5) * 0.04, -math.cos(math.pi * v) * (cd / 2 + 0.016),
+                                                             ch + math.sin(math.pi * v) * 0.116))), 1, 12, smooth=True)
+        b.box(iron, (0.04, 0.006, ch - 0.06), (xx, -cd / 2 - 0.016, ch / 2 + 0.02), xf=xf)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.box(iron, (0.07, 0.07, 0.09), (sx * (cw / 2 - 0.025), sy * (cd / 2 - 0.025), ch - 0.03), xf=xf, chamfer=0.004)
+        ring(b, iron, tuple(xf @ Vector((sx * (cw / 2 + 0.02), 0.0, ch * 0.62))), tuple(xf.to_3x3() @ Vector((1, 0, 0))),
+             0.035, 0.005, n=14, m=5)
+    b.box(brass, (0.09, 0.012, 0.11), (0.0, -cd / 2 - 0.02, ch - 0.02), xf=xf, chamfer=0.004)
+    b.lathe(brass, [(0.0, -0.025), (0.03, -0.025), (0.03, 0.025), (0.0, 0.025)],
+            xf=xf @ place(0.0, -cd / 2 - 0.035, ch - 0.1, rx=math.pi / 2), segments=12, cap=False)
+
+    def shawl(u, v):
+        x = -cw / 2 + 0.08 + u * 0.32
+        a = math.pi * (0.1 + 0.8 * v)
+        r = cd / 2 + 0.03
+        y = -math.cos(a) * r
+        z = ch + math.sin(a) * 0.12 + 0.012 + 0.006 * math.sin(u * 11 + v * 4)
+        if v > 0.85:
+            z -= (v - 0.85) * 1.2
+        return tuple(xf @ Vector((x, y, z)))
+
+    b.grid(silk, shawl, 10, 14, uv=lambda u, v: (u * 0.8, v * 1.1), smooth=True)
+
+    # 3. Slatted crate with ledgers inside & physically draped gingham cloth hugging east rail (0.85, 19.05).
+    rx_, ry_, rr = 0.85, 19.05, 0.14
+    xf_cr = place(rx_, ry_, az, rz=rr)
+    w_, d_, h_ = 0.64, 0.44, 0.38
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.box(boards, (0.045, 0.045, h_), (sx * (w_ / 2 - 0.0225), sy * (d_ / 2 - 0.0225), h_ / 2), xf=xf_cr,
+                  chamfer=0.004, jitter=0.001, rng=rng, tile=0.9)
+    for k in range(4):
+        zz = 0.04 + k * 0.105
+        for sy in (-1, 1):
+            b.box(boards, (w_, 0.016, 0.075), (0, sy * d_ / 2, zz), xf=xf_cr, chamfer=0.003, jitter=0.0008, rng=rng, tile=0.9)
+        for sx in (-1, 1):
+            b.box(boards, (0.016, d_ - 0.02, 0.075), (sx * w_ / 2, 0, zz), xf=xf_cr, chamfer=0.003, jitter=0.0008, rng=rng, tile=0.9)
+    b.box(boards, (w_ - 0.03, d_ - 0.03, 0.016), (0, 0, 0.01), xf=xf_cr, tile=0.9)
+    papers = M("M_old_paper")
+    for k in range(3):
+        b.box(papers, (0.24, 0.32, 0.05), (-0.12 + k * 0.1, 0.0, 0.025 + 0.05 * k), xf=xf_cr @ place(rz=0.2 * k - 0.2),
+              chamfer=0.004, tile=0.4)
+        b.box(dark, (0.25, 0.33, 0.008), (-0.12 + k * 0.1, 0.0, 0.054 + 0.05 * k), xf=xf_cr @ place(rz=0.2 * k - 0.2), tile=0.4)
+    gingham = M("M_hp_pillow_gingham")
+
+    # Physically draped gingham cloth folded cleanly over the east crate rim (`x = +w_/2`) — NEVER hovering in mid-air!
+    def cloth_draped(u, v):
+        # u = 0..0.48 hangs down inside east crate wall -> u = 0.48..0.56 wraps tightly over top rail -> u = 0.56..1.0 hangs down outside
+        ly = -0.14 + v * 0.28
+        pleat = 0.0045 * math.sin(v * math.pi * 4.0 + u * 2.5)
+        if u < 0.46:
+            t = u / 0.46  # 0 (inside bottom resting on ledger) -> 1 (top rail inner edge)
+            lx = w_ * 0.5 - 0.016 - (1.0 - t) * 0.022 + pleat
+            lz = 0.18 + t * (h_ - 0.18)
+        elif u <= 0.56:
+            t = (u - 0.46) / 0.10
+            ang = math.pi * (1.0 - t)
+            lx = w_ * 0.5 + math.cos(ang) * 0.016
+            lz = h_ + 0.004 + math.sin(ang) * 0.014 + pleat * 0.3
+        else:
+            t = (u - 0.56) / 0.44  # 0 (top rail outer edge) -> 1 (hanging down outside slats)
+            lx = w_ * 0.5 + 0.016 + t * 0.010 + pleat
+            lz = h_ - t * 0.24
+        return tuple(xf_cr @ Vector((lx, ly, lz)))
+
+    b.grid(gingham, cloth_draped, 16, 12, uv=lambda u, v: (u * 1.2, v * 0.9), smooth=True)
+
+    # 4. Framed canvas leaning SOLIDLY INWARD (`rx = +0.34`) against the slatted crate's north upper rail
+    #    (bottom edge grounded flush on floorboards, back stretcher resting directly on crate rim — ZERO floating!).
+    fw, fh = 0.52, 0.66
+    fxf = xf_cr @ place(0.0, d_ * 0.5 + 0.046, 0.312, rx=0.34)
+    for sx in (-1, 1):
+        b.box(dark, (0.05, 0.03, fh), (sx * (fw / 2 - 0.025), 0.0, 0.0), xf=fxf, chamfer=0.006, tile=0.7)
+    for sz in (-1, 1):
+        b.box(dark, (fw, 0.03, 0.05), (0.0, 0.0, sz * (fh / 2 - 0.025)), xf=fxf, chamfer=0.006, tile=0.7)
+    b.box(linen, (fw - 0.08, 0.004, fh - 0.08), (0.0, 0.006, 0.0), xf=fxf, tile=0.6)
+    b.box(teak, (fw - 0.1, 0.015, 0.03), (0.0, 0.012, 0.0), xf=fxf, tile=0.5)
+    b.box(teak, (0.03, 0.015, fh - 0.1), (0.0, 0.012, 0.0), xf=fxf, tile=0.5)
+    pts = [tuple(fxf @ Vector((x, 0.03, 0.18 + 0.05 * (1 - abs(x) / 0.2)))) for x in np.linspace(-0.2, 0.2, 7)]
+    b.tube(iron, pts, 0.0015, sides=4)
+
+    # 5. Rope coiled on the boards (3.55, 18.75), its end trailing.
+    pts = []
+    for i in range(6 * 40):
+        t = i / 40
+        r = 0.17 - 0.006 * t
+        pts.append((3.55 + r * math.cos(t * math.tau), 18.75 + r * math.sin(t * math.tau), az + 0.013 + 0.0245 * (t % 1 > 0.97) + 0.0235 * int(t)))
+    pts = [(p[0], p[1], az + 0.013 + 0.0245 * (i / 40)) for i, p in enumerate(pts)]
+    tail = [(pts[-1][0], pts[-1][1], pts[-1][2])]
+    for k in range(1, 8):
+        tail.append((pts[-1][0] + 0.06 * k, pts[-1][1] - 0.03 * k + 0.01 * math.sin(k), max(az + 0.013, pts[-1][2] - 0.04 * k)))
+    b.tube(rope, pts + tail[1:], 0.012, sides=7, tile=0.06)
+
+    # 6. Stacked earthenware pots and lids along the north-east eave.
+    for k, (px, py_, s) in enumerate(((4.75, 19.35, 1.0), (4.42, 19.55, 0.8), (4.95, 18.9, 0.7))):
+        prof = [(0.0, 0.0), (0.09 * s, 0.0), (0.15 * s, 0.07 * s), (0.17 * s, 0.15 * s), (0.14 * s, 0.24 * s),
+                (0.09 * s, 0.28 * s), (0.095 * s, 0.30 * s), (0.08 * s, 0.30 * s), (0.075 * s, 0.27 * s)]
+        b.lathe(clay, prof, xf=place(px, py_, az), segments=20, tile=0.5, cap=False,
+                radial=lambda a, h, k=k: 1 + 0.015 * math.sin(a * 3 + k))
+        if k == 0:
+            b.lathe(clay, [(0.0, 0.0), (0.105, 0.0), (0.1, 0.02), (0.03, 0.05), (0.02, 0.07), (0.0, 0.072)],
+                    xf=place(px + 0.02, py_, az + 0.3 * s, rx=0.12), segments=18, cap=False, tile=0.4)
+
+    # 7. Bundle of old bamboo poles tied with rattan along the north eave (east of the well).
+    bam, rat = M("M_rk_bamboo"), M("M_rk_rattan")
+    for k in range(7):
+        off_y = 19.85 + (k % 4) * 0.055
+        off_z = az + 0.035 + (k // 4) * 0.05
+        pole(b, bam, (0.9, off_y, off_z), (3.9 + 0.05 * k, off_y + 0.01, off_z + 0.005), 0.026, sides=9)
+    for xx in (1.4, 2.4, 3.4):
+        ring(b, rat, (xx, 19.93, az + 0.07), (1, 0, 0), 0.11, 0.006, n=16, m=5)
+
+    build(b, coll, "r5_attic_props")
 
 
 def build_khmer_loom_v6(coll, mats):
@@ -1317,12 +1640,13 @@ def build_kitchen_v7(coll, lib, mats, gnd):
         lashed bamboo drying rack holding real `basket_round.glb` (with 3 sculpted smoked fish),
         real `ceramic_pot` prahok crock, real `jar_plain.glb`, & hanging real `yellow_onion` bunch!"""
     kx0, kx1, ky0, ky1, kF = -28.0, -20.0, 15.65, 22.65, FLOOR
+    kF_fl = kF - 0.005  # Micro-seat all floor props into undulating floorboards (2.491..2.509) -> zero shadow gap!
     rng = np.random.default_rng(604)
 
     # A. Preserved structural PartBatch (rolled mat, exterior ladder, propped shutters)
     wood_s, boards_s, bamboo_s, iron_s = "M_rk_hewn", "M_rk_boards", "M_rk_bamboo", "M_hr_cast_iron"
     pb = R4.PartBatch("r4_kitchen", coll)
-    R5.add_rolled_reed_mat_v5(pb, -24.45, 17.25, kF, length=0.96, radius=0.072, yaw=0.12)
+    R5.add_rolled_reed_mat_v5(pb, -24.45, 17.25, kF_fl, length=0.96, radius=0.072, yaw=0.12)
     R4.add_flat_tread_ladder(
         pb, foot=(-29.0, 19.10, gnd(-29.0, 19.10)), top=(-28.04, 19.10, kF + 0.02),
         width=0.58, tread_step=0.25, handrail_side=1, mat_wood=wood_s, mat_tread=boards_s, mat_iron=iron_s,
@@ -1385,14 +1709,14 @@ def build_kitchen_v7(coll, lib, mats, gnd):
             target_size=sz, submeshes=[rsub], max_tris=650, mat_override=mats["hearth_rock"],
         )
 
-    # Real charred branches radiating into kettle firepit + small charcoal lumps (properly centered!)
+    # Real charred branches tucked compactly under `kettle.003` + charcoal lumps (nothing poking out awkwardly!)
     for bi, (a_log, sub_b) in enumerate(((-2.45, "dry_branches_medium_01_b"), (-0.78, "dry_branches_medium_01_c"), (1.40, "dry_branches_medium_01_c"))):
-        lx = ket_x + math.cos(a_log) * 0.18
-        ly = ket_y + math.sin(a_log) * 0.18
+        lx = ket_x + math.cos(a_log) * 0.145
+        ly = ket_y + math.sin(a_log) * 0.145
         lib.place(
             coll, f"r6_kitchen_firewood_stick_{bi}", "dry_branches_medium_01",
-            loc=(lx, ly, 2.615), rot=(0.04, 0.02, a_log + math.pi * 0.5),
-            submeshes=[sub_b], target_max_dim=0.28, max_tris=700,
+            loc=(lx, ly, 2.616), rot=(0.03, 0.02, a_log + math.pi * 0.5),
+            submeshes=[sub_b], target_max_dim=0.22, max_tris=700,
         )
     for k in range(12):
         ang = rng.uniform(0, math.tau)
@@ -1405,27 +1729,28 @@ def build_kitchen_v7(coll, lib, mats, gnd):
             (0, 0, 0), xf=place(cx_c, cy_c, 2.632, rx=rng.uniform(-0.3, 0.3), rz=ang), chamfer=0.006, tile=0.2,
         )
 
-    # Bamboo fire-blowpipe (`បំពង់ផ្លុំភ្លើង`) & forged iron fire tongs on front hearth curb
-    pole(b, mats["bamboo"], (-26.96, 20.82, 2.668), (-26.42, 20.80, 2.668), 0.014, 0.013, sides=10)
-    ring(b, mats["bamboo"], (-26.68, 20.81, 2.668), (1, 0, 0), 0.0155, 0.002, n=10, m=4)
-    for dy_t in (-0.010, 0.010):
-        beam(b, mats["forged_iron"], (-26.22, 20.84, 2.662), (-25.92, 20.85 + dy_t * 2.2, 2.662), 0.008, 0.007, chamfer=0.002)
-    # Vintage hammered brass pan leaning against west wall beside hearth
-    lib.place(coll, "r6_kitchen_brass_pan", "brass_pan_01", loc=(-27.76, 21.75, kF), rot=(1.38, 0.0, 1.35), scale=0.92, max_tris=2200)
+    # Bamboo fire-blowpipe (`បំពង់ផ្លុំភ្លើង`) & forged iron fire tongs centered squarely on front hearth curb (y=20.80)
+    pole(b, mats["bamboo"], (-26.96, 20.80, 2.664), (-26.42, 20.79, 2.664), 0.014, 0.013, sides=10)
+    ring(b, mats["bamboo"], (-26.68, 20.795, 2.664), (1, 0, 0), 0.0155, 0.002, n=10, m=4)
+    for dy_t in (-0.009, 0.009):
+        beam(b, mats["forged_iron"], (-26.22, 20.80, 2.658), (-25.92, 20.80 + dy_t * 2.1, 2.658), 0.008, 0.007, chamfer=0.002)
+    # (`r6_kitchen_brass_pan` removed per user request — Poly Haven `brass_pan_01` bottom face culls from above.)
 
     # C. REAL Vintage Caltex Home Kerosine Metal Tin (`oil_tin` + photographic Caltex patina!)
-    # Placed at exact Blender (-25.45, 21.95, 2.50) matching Babylon (25.45, 2.50, -21.95)
+    # Placed at exact Blender (-25.45, 21.95, kF_fl) matching Babylon (25.45, 2.495, -21.95)
     lib.place(
         coll, "r6_kitchen_caltex_tin", "oil_tin",
-        loc=(-25.45, 21.95, kF), rot=(0.0, 0.0, -0.55),
+        loc=(-25.45, 21.95, kF_fl), rot=(0.0, 0.0, -0.55),
         target_size=(0.135, 0.185, 0.262), max_tris=2800, mat_override=mats["caltex_tin"],
     )
 
     # D. Overhead Timber Rafters, Knotted Braided Hemp Ropes & Hanging Bamboo Drying Rack
+    #    Suspension beams span cleanly from the west gable tie-beam (kx0=-28.00) to the first interior
+    #    king-post truss tie-beam (X=-25.33) so ZERO timber ends cantilever into mid-air!
     hx, hy = kx0 + 1.6, ky1 - 1.4  # (-26.4, 21.25)
     rack_z, beam_z = kF + 1.50, kF + 2.02
     for dy_b in (-0.32, 0.32):
-        beam(b, mats["dark_teak"], (kx0 + 0.08, hy + dy_b, beam_z), (kx0 + 3.4, hy + dy_b, beam_z), 0.085, 0.105, chamfer=0.007, tile=1.2)
+        beam(b, mats["dark_teak"], (kx0, hy + dy_b, beam_z), (kx0 + 2.67, hy + dy_b, beam_z), 0.085, 0.105, chamfer=0.007, tile=1.2)
     for dx_p in (-0.54, 0.54):
         pole(b, mats["bamboo"], (hx + dx_p, hy - 0.55, beam_z - 0.065), (hx + dx_p, hy + 0.55, beam_z - 0.065), 0.022, sides=10)
 
@@ -1455,16 +1780,20 @@ def build_kitchen_v7(coll, lib, mats, gnd):
             for dx_r in (-0.52, 0.52):
                 ring(b, mats["rattan"], (hx + dx_r, ry, rack_z + 0.009), (1, 1, 0), 0.025, 0.0042, n=12, m=4)
 
-    # Real scanned basket + sculpted smoked fish on skewers resting clearly across basket rim + real ceramic prahok crock!
+    # Real scanned basket + organic smoked Mekong fish (`trey chha-oeur`) on bamboo skewers across basket rim!
     bsk_x, bsk_y, bsk_z = hx - 0.24, hy + 0.01, rack_z + 0.026
     lib.place(coll, "r6_kitchen_rack_basket", "basket_round.glb", loc=(bsk_x, bsk_y, bsk_z), rot=(0, 0, 0.25), target_max_dim=0.35, max_tris=1200)
-    for k, (dy_f, yaw_f) in enumerate(((-0.048, 0.14), (0.004, -0.08), (0.052, 0.06))):
-        fx_c, fy_c, fz_c = bsk_x + (k - 1) * 0.012, bsk_y + dy_f, bsk_z + 0.136
+    for k, (dy_f, yaw_f) in enumerate(((-0.048, 0.12), (0.004, -0.06), (0.052, 0.05))):
+        fx_c, fy_c, fz_c = bsk_x + (k - 1) * 0.010, bsk_y + dy_f, bsk_z + 0.132
         ca, sa = math.cos(yaw_f), math.sin(yaw_f)
-        pole(b, mats["bamboo"], (fx_c - ca * 0.16, fy_c - sa * 0.16, fz_c), (fx_c + ca * 0.17, fy_c + sa * 0.17, fz_c + 0.006), 0.0032, 0.0024, sides=6)
-        fish_prof = [(0.0, -0.095), (0.015, -0.075), (0.025, -0.025), (0.022, 0.035), (0.009, 0.072), (0.024, 0.100), (0.0, 0.104)]
-        xf_f = place(fx_c, fy_c, fz_c, rz=yaw_f) @ Matrix.Rotation(math.pi / 2, 4, "Y") @ Matrix.Diagonal((0.48, 1.0, 1.0, 1.0))
-        b.lathe(mats["smoked_fish"], fish_prof, xf=xf_f, segments=14, tile=0.25, cap=False)
+        pole(b, mats["bamboo"], (fx_c - ca * 0.15, fy_c - sa * 0.15, fz_c), (fx_c + ca * 0.16, fy_c + sa * 0.16, fz_c + 0.005), 0.0030, 0.0022, sides=6)
+        fish_prof = [(0.0, -0.088), (0.014, -0.068), (0.023, -0.022), (0.019, 0.032), (0.007, 0.068), (0.020, 0.092), (0.0, 0.096)]
+        xf_f = place(fx_c, fy_c, fz_c, rz=yaw_f) @ Matrix.Rotation(math.pi / 2, 4, "Y") @ Matrix.Diagonal((0.40, 1.0, 1.0, 1.0))
+        lathe_vessel(
+            b, mats["smoked_fish"], fish_prof, xf=xf_f, segments=14, u_wrap=1.2, v_span=0.9,
+            radial=lambda a, hz, kk=k: 1.0 + 0.10 * math.sin(a * 3.0 + kk) + 0.06 * math.cos(hz * 22.0),
+        )
+        ring(b, mats["hemp_rope"], (fx_c + ca * 0.062, fy_c + sa * 0.062, fz_c), (ca, sa, 0.0), 0.010, 0.0018, n=10, m=4)
 
     pr_x, pr_y, pr_z = hx + 0.20, hy + 0.04, rack_z + 0.026
     # Ceramic prahok crock ALREADY has a real glazed ceramic lid (no redundant cloth cap!)
@@ -1488,11 +1817,11 @@ def build_kitchen_v7(coll, lib, mats, gnd):
     cb_x, cb_y = -25.35, 16.55
     stump = lib.place(
         coll, "r6_kitchen_butcher_stump", "tree_stump_01",
-        loc=(cb_x, cb_y, kF), rot=(0, 0, 0.5), target_size=(0.52, 0.49, 0.365), max_tris=3200,
+        loc=(cb_x, cb_y, kF_fl), rot=(0, 0, 0.5), target_size=(0.52, 0.49, 0.365), max_tris=3200,
     )
-    # Slice cleanly at 64% height (`stump_top_z = kF + 0.235`) across the broad trunk so the flat-dished
+    # Slice cleanly at 64% height (`stump_top_z = kF_fl + 0.235`) across the broad trunk so the flat-dished
     # chopping block face is ~28 cm wide and the cleaver rests 100% squarely on top!
-    stump_top_z = kF + 0.235
+    stump_top_z = kF_fl + 0.235
     stump.data.materials.append(mats["soot_stump_top"])
     top_mat_idx = len(stump.data.materials) - 1
     for v in stump.data.vertices:
@@ -1529,56 +1858,191 @@ def build_kitchen_v7(coll, lib, mats, gnd):
         (0.100, 0.190), (0.088, 0.174), (0.074, 0.112), (0.048, 0.064), (0.0, 0.056),
     ]
     lathe_vessel(
-        b_m, mats["granite"], mortar_prof, xf=place(mx, my, kF), segments=32, u_wrap=2.0, v_span=1.2,
+        b_m, mats["granite"], mortar_prof, xf=place(mx, my, kF_fl), segments=32, u_wrap=2.0, v_span=1.2,
         radial=lambda a, h: 1.0 + 0.016 * math.sin(a * 4 + 0.9) + 0.008 * math.cos(a * 9 + h * 15),
     )
-    pestle_xf = place(mx - 0.01, my - 0.01, kF + 0.058, rx=-0.32, ry=0.38)
+    pestle_xf = place(mx - 0.01, my - 0.01, kF_fl + 0.058, rx=-0.32, ry=0.38)
     b_m.lathe(
         mats["dark_teak"],
         [(0.0, 0.0), (0.021, 0.012), (0.023, 0.055), (0.016, 0.125), (0.014, 0.195), (0.020, 0.245), (0.015, 0.270), (0.0, 0.276)],
         xf=pestle_xf, segments=16, cap=False, tile=0.35,
     )
-    build_with_ao(b_m, coll, "r6_kitchen_mortar", floor_z=kF, samples=24, min_ao=0.36)
+    build_with_ao(b_m, coll, "r6_kitchen_mortar", floor_z=kF_fl, samples=24, min_ao=0.36)
 
-    # Real Poly Haven kitchen prep items around chopping block (cutting board, aromatics, stool, winnowing tray!)
-    cb2 = lib.place(coll, "r6_kitchen_cutting_board", "wooden_cutting_board", loc=(-25.00, 16.92, kF), rot=(0, 0, -0.35), scale=0.80, max_tris=1200)
+    # Real Poly Haven kitchen prep items around chopping block (all seated firmly into floorboards & cutting board!)
+    cb2 = lib.place(coll, "r6_kitchen_cutting_board", "wooden_cutting_board", loc=(-25.00, 16.92, kF_fl), rot=(0, 0, -0.35), scale=0.80, max_tris=1200)
     cb2_top = max(v.co.z for v in cb2.data.vertices)
-    lib.place(coll, "r6_kitchen_ginger", "food_ginger_01", loc=(-25.06, 16.94, cb2_top - 0.002), rot=(1.52, 0.2, 0.6), target_max_dim=0.115, max_tris=1200)
-    lib.place(coll, "r6_kitchen_lime_0", "food_lime_01", loc=(-24.94, 16.88, cb2_top - 0.002), rot=(0.3, 0.2, 0.4), scale=0.92, max_tris=600)
-    lib.place(coll, "r6_kitchen_lime_1", "food_lime_01", loc=(-24.90, 16.95, cb2_top - 0.002), rot=(-0.2, 0.5, 1.2), scale=0.86, max_tris=600)
-    lib.place(coll, "r6_kitchen_onion_0", "yellow_onion", loc=(-25.60, 16.46, kF), rot=(0.1, 0.0, 0.3), scale=0.95, max_tris=600)
-    lib.place(coll, "r6_kitchen_stool", "wooden_stool_02", loc=(-24.82, 16.30, kF), rot=(0, 0, 2.35), scale=1.08, max_tris=1800)
+    lib.place(coll, "r6_kitchen_ginger", "food_ginger_01", loc=(-25.04, 16.93, cb2_top - 0.006), rot=(1.52, 0.2, 0.6), target_max_dim=0.115, max_tris=1200)
+    lib.place(coll, "r6_kitchen_lime_0", "food_lime_01", loc=(-24.95, 16.89, cb2_top - 0.006), rot=(0.3, 0.2, 0.4), scale=0.92, max_tris=600)
+    lib.place(coll, "r6_kitchen_lime_1", "food_lime_01", loc=(-24.93, 16.95, cb2_top - 0.006), rot=(-0.2, 0.5, 1.2), scale=0.86, max_tris=600)
+    lib.place(coll, "r6_kitchen_onion_0", "yellow_onion", loc=(-25.60, 16.46, kF_fl), rot=(0.1, 0.0, 0.3), scale=0.95, max_tris=600)
+    lib.place(coll, "r6_kitchen_stool", "wooden_stool_02", loc=(-24.18, 16.86, kF_fl), rot=(0, 0, 2.35), scale=1.08, max_tris=1800)
 
-    # Shot 9: Realistic split firewood logs (longitudinal bark grain + pale fractured split heartwood faces)
-    # stacked cleanly beside hearth with real `dry_branches_medium_01` kindling resting ON TOP (zero clipping!)
+    # Neat solid split firewood stack seated on twin dark-teak floor skids + end retaining stakes!
+    # (Horizontal overhanging `r6_kitchen_stack_branch_a/b` completely removed per user request!)
+    skid_z = kF_fl + 0.012
+    for sx_s in (hx + 1.04, hx + 1.40):
+        b.box(mats["dark_teak"], (0.044, 0.44, 0.024), (sx_s, hy - 0.15, skid_z), chamfer=0.004, tile=0.5)
+        for sy_p in (hy - 0.35, hy + 0.05):
+            pole(b, mats["dark_teak"], (sx_s, sy_p, kF_fl), (sx_s, sy_p, kF_fl + 0.24), 0.014, 0.013, sides=8)
     log_tiers = [
-        (0.00, 0.036, 0.58, 0.040, 0.035, 0.4),
-        (0.10, 0.038, 0.55, 0.042, 0.037, -1.8),
-        (0.20, 0.037, 0.60, 0.040, 0.036, 2.3),
-        (0.30, 0.035, 0.54, 0.038, 0.034, -0.7),
-        (0.05, 0.104, 0.56, 0.038, 0.034, 1.5),
-        (0.15, 0.106, 0.58, 0.040, 0.035, -2.5),
-        (0.25, 0.102, 0.54, 0.037, 0.033, 0.9),
-        (0.10, 0.168, 0.55, 0.036, 0.032, -1.1),
-        (0.20, 0.166, 0.53, 0.035, 0.031, 2.7),
+        (0.00, 0.052, 0.56, 0.038, 0.035, 0.25),
+        (0.095, 0.054, 0.54, 0.040, 0.036, -0.35),
+        (0.195, 0.052, 0.57, 0.038, 0.035, 0.18),
+        (0.290, 0.050, 0.53, 0.037, 0.034, -0.20),
+        (0.048, 0.116, 0.55, 0.036, 0.033, -0.30),
+        (0.145, 0.118, 0.56, 0.038, 0.034, 0.32),
+        (0.242, 0.115, 0.53, 0.036, 0.032, -0.15),
+        (0.098, 0.178, 0.54, 0.035, 0.031, 0.20),
+        (0.194, 0.176, 0.52, 0.034, 0.030, -0.25),
     ]
     for ly_off, lz_off, length, r0, r1, sang in log_tiers:
-        l0 = hx + 0.94 + rng.uniform(-0.025, 0.025)
+        l0 = hx + 0.95 + rng.uniform(-0.015, 0.015)
         l1 = l0 + length
-        ly_log = hy - 0.30 + ly_off + rng.uniform(-0.005, 0.005)
+        ly_log = hy - 0.295 + ly_off + rng.uniform(-0.004, 0.004)
         split_firewood_log(
             b, mats["bark"], mats["aged_planks"],
-            (l0, ly_log, kF + lz_off),
-            (l1, ly_log + rng.uniform(-0.012, 0.012), kF + lz_off),
-            r0, r1, split_ang=sang, arc_frac=rng.uniform(0.52, 0.66),
+            (l0, ly_log, kF_fl + lz_off),
+            (l1, ly_log + rng.uniform(-0.006, 0.006), kF_fl + lz_off),
+            r0, r1, split_ang=sang, arc_frac=rng.uniform(0.40, 0.46),
         )
-    # Kindling branches resting cleanly ON TOP of Tier 2 (z = kF + 0.208) & ON FLOOR BESIDE stack (zero clipping!)
-    lib.place(coll, "r6_kitchen_stack_branch_a", "dry_branches_medium_01", loc=(hx + 1.22, hy - 0.15, kF + 0.208), rot=(0.04, -0.02, 0.14), submeshes=["dry_branches_medium_01_b"], target_max_dim=0.52, max_tris=900)
-    lib.place(coll, "r6_kitchen_stack_branch_b", "dry_branches_medium_01", loc=(hx + 1.24, hy - 0.44, kF), rot=(0.0, 0.0, 0.26), submeshes=["dry_branches_medium_01_c"], target_max_dim=0.48, max_tris=900)
-    kwj = lib.place(coll, "r6_kitchen_water_jar", "jar_plain.glb", loc=(-22.25, 16.35, kF), rot=(0, 0, 1.4), target_height=0.42, max_tris=1800)
+
+    # F. Whole-Kitchen Realism Upgrades (carefully spaced clear of interact_oil_kitchen, betel/areca,
+    #    interact_sacred_thread (-22.2, 17.5) & walkways!):
+    # 1) Clean cobalt enamel cooking pot resting neatly beside the clay hearth curb
+    lib.place(
+        coll, "r6_kitchen_enamel_pot", "pot_enamel_01",
+        loc=(-25.44, 20.66, kF_fl), rot=(0, 0, -0.45),
+        submeshes=["pot_enamel_01_base", "pot_enamel_01_lid"], scale=0.92, max_tris=2200, mat_override=mats["enamel_clean"],
+    )
+    # 2) Weathered wooden pantry crate under north wall shelves (`-23.58, 22.10`) fitted with a
+    #    SOLID 4-plank weathered hardwood lid (wooden_crate_02 is hollow open-top!) so the tableware
+    #    and real 3D Indomie & Hảo Hảo noodle packs rest 100% solidly on wood (ZERO hovering!).
+    pc_x, pc_y = -23.58, 22.10
+    p_crate = lib.place(
+        coll, "r6_kitchen_pantry_crate", "wooden_crate_02",
+        loc=(pc_x, pc_y, kF_fl), rot=(0, 0, 0.02), target_size=(0.58, 0.42, 0.34), max_tris=2800,
+    )
+    pc_top = max(v.co.z for v in p_crate.data.vertices)
+    # Solid 4-plank fitted hardwood lid resting cleanly across the crate rim + underside cleats
+    lid_xf = place(pc_x, pc_y, pc_top - 0.002, rz=0.02)
+    for lk in range(4):
+        ly_p = -0.153 + lk * 0.102
+        b.box(mats["aged_planks"], (0.586, 0.098, 0.016), (0.0, ly_p, 0.008), xf=lid_xf, chamfer=0.002, tile=0.55)
+    for cx_l in (-0.21, 0.21):
+        b.box(mats["dark_teak"], (0.036, 0.37, 0.014), (cx_l, 0.0, -0.005), xf=lid_xf, chamfer=0.002, tile=0.4)
+    pc_lid_top = pc_top + 0.014
+    lib.place(coll, "r6_kitchen_crate_plate", "carved_wooden_plate", loc=(pc_x - 0.14, pc_y + 0.02, pc_lid_top - 0.002), rot=(0, 0, 0.2), scale=0.88, max_tris=1400)
+    lib.place(coll, "r6_kitchen_crate_bowl_a", "wooden_bowl_01", loc=(pc_x - 0.14, pc_y + 0.02, pc_lid_top + 0.014), rot=(0, 0, -0.3), scale=0.82, max_tris=1200)
+    lib.place(coll, "r6_kitchen_crate_bowl_b", "wooden_bowl_02", loc=(pc_x + 0.02, pc_y - 0.06, pc_lid_top - 0.002), rot=(0, 0, 0.5), scale=0.82, max_tris=1200)
+    # 3 real 3D instant noodle packs standing neatly on solid crate lid + 2 stacked cartons grounded on floor!
+    b_kn = SC.Batch("r6_kitchen_noodles")
+    for ni, (nx_o, ny_o, nmat, nyaw) in enumerate((
+        (0.14, 0.06, mats["noodle_indomie"], -math.pi * 0.5 + 0.08),
+        (0.17, 0.01, mats["noodle_indomie"], -math.pi * 0.5 - 0.04),
+        (0.16, -0.05, mats["noodle_haohao"], -math.pi * 0.5 + 0.10),
+    )):
+        _add_pillow_noodle_pack(b_kn, nmat, place(pc_x + nx_o, pc_y + ny_o, pc_lid_top - 0.001, rz=nyaw), w=0.142, h=0.112, thick=0.030, lying=False, seed=40 + ni)
+    _add_noodle_shipping_carton(b_kn, mats["indomie_carton"], mats["aged_planks"], place(-22.92, 22.14, kF_fl, rz=-math.pi * 0.5 + 0.03), w=0.33, d=0.23, h=0.205)
+    _add_noodle_shipping_carton(b_kn, mats["haohao_carton"], mats["aged_planks"], place(-22.93, 22.14, kF_fl + 0.205, rz=-math.pi * 0.5 - 0.04), w=0.32, d=0.22, h=0.200)
+    build_with_ao(b_kn, coll, "r6_kitchen_noodles", floor_z=kF_fl, samples=18, min_ao=0.45)
+
+    # 3) Bamboo utensil rail anchored solidly onto the SOLID north bamboo wall (`X ∈ [-23.40..-20.00]`,
+    #    east of the hanging krama at -21.65) with carved hardwood rice paddle & soup ladle (NEVER on open west railing!)
+    pole(b, mats["bamboo"], (-21.08, 22.50, kF + 1.38), (-20.42, 22.50, kF + 1.38), 0.013, 0.012, sides=8)
+    for ux_b in (-21.02, -20.48):
+        b.box(mats["dark_teak"], (0.026, 0.085, 0.045), (ux_b, 22.56, kF + 1.38), chamfer=0.003, tile=0.25)
+    for lx_u, h_u, bowl_r in ((-20.88, 0.28, 0.036), (-20.62, 0.31, 0.042)):
+        pole(b, mats["hemp_rope"], (lx_u, 22.50, kF + 1.38), (lx_u, 22.50, kF + 1.33), 0.0028, 0.0026, sides=5)
+        pole(b, mats["dark_teak"], (lx_u, 22.495, kF + 1.33), (lx_u, 22.495, kF + 1.33 - h_u), 0.0085, 0.007, sides=8)
+        b.box(mats["dark_teak"], (bowl_r * 1.6, 0.016, bowl_r * 2.1), (lx_u, 22.495, kF + 1.33 - h_u - bowl_r * 0.7), chamfer=0.006, tile=0.25)
+    # 4) Bamboo towel peg on SOLID bamboo north wall east of shelves (`-21.65, 22.52`, clear of window!)
+    #    + REAL Blender Cloth-Simulated Kitchen Krama!
+    pole(b, mats["bamboo"], (-21.87, 22.50, kF + 1.40), (-21.43, 22.50, kF + 1.40), 0.012, 0.011, sides=8)
+    for kx_b in (-21.83, -21.47):
+        b.box(mats["dark_teak"], (0.026, 0.085, 0.044), (kx_b, 22.56, kF + 1.40), chamfer=0.003, tile=0.25)
+
+    kwj = lib.place(coll, "r6_kitchen_water_jar", "jar_plain.glb", loc=(-22.25, 16.35, kF_fl), rot=(0, 0, 1.4), target_height=0.42, max_tris=1800)
     kwj_top = max(v.co.z for v in kwj.data.vertices)
     add_coconut_dipper_and_lid(b, mats["aged_planks"], mats["bamboo"], mats["dark_teak"], -22.25, 16.35, kwj_top, r_mouth=0.12, yaw=1.4)
-    build_with_ao(b, coll, "r6_kitchen_craft", floor_z=kF, samples=18, min_ao=0.45)
+    build_with_ao(b, coll, "r6_kitchen_craft", floor_z=kF_fl, samples=18, min_ao=0.45)
+
+    PK.simulate_draped_cloth(
+        coll, "r6_kitchen_krama", mats["krama"],
+        rail_center=(-21.65, 22.50, kF + 1.40), width=0.30, drop_front=0.66, drop_back=0.42,
+        axis="x", rail_r=0.013, wall_offset=0.072, frames=36, seed=71, u_tile=1.0, v_tile=1.35,
+    )
+
+    # G. Detailed Authentic Exposed Rural Cambodian Timber & Bamboo Pitched Kitchen Roof (`r6_kitchen_roof`)
+    #    Replaces the removed flat smooth beige ceiling slab (`fs_kitchen_inside_rk_soot`) with real
+    #    dark smoke-cured timber king-post trusses, diagonal struts, collar beams, 11 pairs of sloped
+    #    bamboo rafters, 10 bamboo purlin battens, rattan lashings & smoke-cured palm-thatch sheathing!
+    b_rf = SC.Batch("r6_kitchen_roof")
+    yc = 19.15
+    z_ridge = 7.34
+    z_eave = 4.54
+    half_y = 3.50
+    slope_k = (z_ridge - z_eave) / half_y  # 0.800 m rise per m horizontal
+
+    def z_roof(y_val):
+        return z_ridge - slope_k * abs(y_val - yc)
+
+    # 1) Smoke-cured woven palm-leaf thatch underside sheathing hugging inside both pitched roof slopes
+    for sgn in (-1, 1):
+        def _thatch_fn(u, v, sg=sgn):
+            px = (kx0 - 0.04) + (kx1 - kx0 + 0.08) * u
+            py = yc + sg * (half_y * v)
+            wave = 0.012 * math.sin(px * 4.5 + v * 6.0) * math.sin(v * math.pi)
+            return (px, py, z_roof(py) + 0.032 + wave)
+
+        add_grid(
+            b_rf, mats["kitchen_thatch_under"], _thatch_fn, 18, 12,
+            uv_fn=lambda u, v: (u * 6.2, v * 3.4), double_sided=True, smooth=True,
+        )
+
+    # 2) Longitudinal wall-plate beams along N & S walls + central heavy timber ridge pole (`មេដំបូល`)
+    for wy_p in (ky0 + 0.07, ky1 - 0.07):
+        beam(b_rf, mats["dark_teak"], (kx0 - 0.02, wy_p, z_eave + 0.02), (kx1 + 0.02, wy_p, z_eave + 0.02), 0.11, 0.12, chamfer=0.008, tile=1.4)
+    pole(b_rf, mats["dark_teak"], (kx0 - 0.05, yc, z_ridge - 0.05), (kx1 + 0.05, yc, z_ridge - 0.05), 0.068, 0.064, sides=12)
+
+    # 3) Four complete dark smoke-cured hardwood king-post trusses matching the 4 structural post bays
+    truss_xs = (kx0 + 0.08, -25.33, -22.67, kx1 - 0.08)
+    for tx in truss_xs:
+        # Heavy transverse tie-beam (`ធ្នឹម`) spanning north-south
+        beam(b_rf, mats["dark_teak"], (tx, ky0 + 0.04, z_eave + 0.06), (tx, ky1 - 0.04, z_eave + 0.06), 0.105, 0.125, chamfer=0.008, tile=1.4)
+        # Central vertical king-post (`ជើងគោ`) from tie-beam up to ridge pole
+        beam(b_rf, mats["dark_teak"], (tx, yc, z_eave + 0.10), (tx, yc, z_ridge - 0.04), 0.095, 0.095, chamfer=0.007, tile=1.2)
+        # Raised horizontal collar tie-beam midway up the roof cavity
+        y_col = 1.62
+        z_col = z_roof(yc + y_col) - 0.08
+        beam(b_rf, mats["dark_teak"], (tx, yc - y_col, z_col), (tx, yc + y_col, z_col), 0.082, 0.092, chamfer=0.006, tile=1.2)
+        # Twin angled hardwood principal rafters + diagonal king-post struts + rattan truss lashings
+        for sgn in (-1, 1):
+            y_e = yc + sgn * (half_y - 0.04)
+            beam(b_rf, mats["dark_teak"], (tx, y_e, z_roof(y_e) - 0.03), (tx, yc, z_ridge - 0.06), 0.085, 0.095, chamfer=0.006, tile=1.2)
+            y_s = yc + sgn * 1.48
+            beam(b_rf, mats["dark_teak"], (tx, yc, z_eave + 0.22), (tx, y_s, z_roof(y_s) - 0.10), 0.072, 0.076, chamfer=0.005, tile=1.0)
+        # Knotted rattan lashings at king-post base, collar joint, and ridge peak
+        for lz in (z_eave + 0.14, z_col, z_ridge - 0.12):
+            ring(b_rf, mats["rattan"], (tx, yc, lz), (0, 0, 1), 0.072, 0.012, n=12, m=5)
+
+    # 4) 11 pairs of sloped bamboo common rafters (`ដៃរណែង`) across the full kitchen span
+    for k in range(11):
+        rx = (kx0 + 0.20) + (kx1 - kx0 - 0.40) * (k / 10.0)
+        for sgn in (-1, 1):
+            y_e = yc + sgn * (half_y - 0.02)
+            pole(b_rf, mats["bamboo"], (rx, y_e, z_roof(y_e) - 0.015), (rx, yc, z_ridge - 0.025), 0.026, 0.022, sides=8)
+
+    # 5) 10 longitudinal round bamboo purlin battens (`ផ្ទោងឬស្សី`, 5 per slope) + rattan bindings at trusses
+    for sgn in (-1, 1):
+        for dy_p in (0.56, 1.24, 1.92, 2.60, 3.22):
+            py_b = yc + sgn * dy_p
+            pz_b = z_roof(py_b) - 0.048
+            pole(b_rf, mats["bamboo"], (kx0 - 0.02, py_b, pz_b), (kx1 + 0.02, py_b, pz_b), 0.024, 0.022, sides=8)
+            for tx in truss_xs:
+                ring(b_rf, mats["rattan"], (tx, py_b, pz_b), (1, 0, 0), 0.032, 0.007, n=10, m=4)
+
+    build_with_ao(b_rf, coll, "r6_kitchen_roof", floor_z=None, samples=16, min_ao=0.38)
 
 
 # ------------------------------------------------------------------ 6. YAY MEY'S ROOM
@@ -1614,7 +2078,8 @@ def build_yaymey_v7(coll, lib, mats):
     pb.build(uv_scale_map={"M_reed_mat": 1.8, "M_rk_rattan": 2.8})
 
     # A. REAL Antique Carved Southeast Asian Dowry Cabinet (`gallinera_table`) under west window!
-    cx, cy = -5.65, 13.34
+    #    Shifted cleanly inward (`cx = -5.58`) so back face never clips west wall at `-5.94`!
+    cx, cy = -5.58, 13.34
     cab = lib.place(
         coll, "r6_yaymey_cabinet", "gallinera_table",
         loc=(cx, cy, FLOOR), rot=(0.0, 0.0, math.pi * 0.5),
@@ -1680,23 +2145,13 @@ def build_yaymey_v7(coll, lib, mats):
         loc=(tx + 0.19, ty - 0.04, tz), rot=(0, 0, 0.5), target_height=0.088, max_tris=1800,
     )
 
-    # D. REAL Handwoven Silk Work Basket (`wicker_basket_02` open + lid resting beside it!) & Water Jar
-    wb_x, wb_y = tx + 0.06, ty + 0.46
+    # D. Clean Closed Woven Storage Basket (`wicker_basket_02`, lid seated flush!) tucked neatly beside
+    #    the cabinet out of the walkway (water jar + dipper removed from bedroom per user request!).
     lib.place(
-        coll, "r6_yaymey_silk_basket", "wicker_basket_02",
-        loc=(wb_x, wb_y, FLOOR), rot=(0, 0, 0.45),
-        submeshes=["wicker_basket_02_base"], scale=0.88, max_tris=3200,
+        coll, "r6_yaymey_closed_basket", "wicker_basket_02",
+        loc=(-5.56, 12.66, FLOOR), rot=(0, 0, 0.12),
+        submeshes=["wicker_basket_02_base", "wicker_basket_02_lid"], scale=0.84, max_tris=3600,
     )
-    lib.place(
-        coll, "r6_yaymey_silk_basket_lid", "wicker_basket_02",
-        loc=(wb_x + 0.21, wb_y + 0.14, FLOOR), rot=(1.15, 0.15, -0.65),
-        submeshes=["wicker_basket_02_lid"], scale=0.88, max_tris=1600,
-    )
-    ym_jar = lib.place(
-        coll, "r6_yaymey_water_jar", "jar_plain.glb",
-        loc=(-4.55, 11.96, FLOOR), rot=(0, 0, 0.35), target_height=0.39, max_tris=1600,
-    )
-    ym_jar_top = max(v.co.z for v in ym_jar.data.vertices)
 
     # E. Bespoke Khmer Craft Details (Dark Teak Shrine Shelf, Scripture Box, Mala Beads,
     #    Silk Skeins, Boat Shuttle, Palm Fan, Walking Cane, Wooden Sandals, Dipper)
@@ -1775,31 +2230,8 @@ def build_yaymey_v7(coll, lib, mats):
 
     add_grid(b, silk, sc_wrap_fn, 16, 20, uv_fn=lambda u, v: (u * 0.7, v * 1.15), double_sided=True)
 
-    # 6) Overflowing Hol silk & krama skeins + carved boat shuttle + woven palm fan in/beside basket!
-    for dx_s, dy_s, dz_s, mat_s, rot_a in (
-        (-0.04, -0.03, 0.095, silk, 0.3), (0.05, 0.02, 0.108, krama, -0.4),
-        (-0.01, 0.04, 0.128, silk, 0.9), (0.03, -0.05, 0.135, linen, 1.4),
-    ):
-        ring(b, mat_s, (wb_x + dx_s, wb_y + dy_s, FLOOR + dz_s), (math.cos(rot_a) * 0.25, math.sin(rot_a) * 0.25, 1.0), 0.052, 0.018, n=16, m=7)
-    sh_xf = place(wb_x + 0.02, wb_y - 0.02, FLOOR + 0.175, ry=0.10, rz=0.72)
-    b.box(dark, (0.16, 0.032, 0.022), (0, 0, 0), xf=sh_xf, chamfer=0.006, tile=0.3)
-    for es in (-1, 1):
-        b.lathe(dark, [(0.0, 0.0), (0.014, 0.0), (0.003, 0.055), (0.0, 0.058)], xf=sh_xf @ place(es * 0.08, 0, 0, ry=es * math.pi / 2), segments=10, cap=False, tile=0.2)
-    # Graceful rounded handwoven Cambodian palm-leaf fan (`ផ្លិតស្លឹកត្នោត`) with split-bamboo rim hoop
-    fan_xf = place(wb_x - 0.17, wb_y + 0.08, FLOOR + 0.125, rx=0.28, ry=-0.32, rz=-0.4)
-    fan_outline = []
-    for fk in range(18):
-        fa = -math.pi * 0.5 + fk * (math.tau / 18.0)
-        # Authentic heart/spade Cambodian palm fan silhouette
-        rx_f = 0.105 * math.cos(fa) * (0.86 + 0.18 * math.sin(fa))
-        ry_f = 0.108 * math.sin(fa) + 0.015 * (math.cos(fa) ** 2)
-        fan_outline.append((rx_f, ry_f))
-    b.extrude(mats["rattan"], fan_outline, 0.005, xf=fan_xf, tile=0.22)
-    fan_rim = [tuple(fan_xf @ Vector((px, py, 0.0025))) for px, py in fan_outline] + [tuple(fan_xf @ Vector((fan_outline[0][0], fan_outline[0][1], 0.0025)))]
-    b.tube(mats["bamboo"], fan_rim, 0.0042, sides=6, tile=0.12)
-    pole(b, mats["bamboo"], tuple(fan_xf @ Vector((0, -0.175, 0.002))), tuple(fan_xf @ Vector((0, 0.095, 0.002))), 0.0055, 0.0042, sides=6)
-
-    # 7) Gnarled carved walking cane, sandals & coconut water dipper
+    # 6) Gnarled carved walking cane & coconut water dipper (all clipping foreground floor clutter
+    #    — open basket skeins, sticking-out shuttle, clipping fan & blocky wooden sandals — removed!)
     cane_pts = [
         (-5.64, 13.78, FLOOR + 0.025), (-5.69, 13.76, FLOOR + 0.28), (-5.76, 13.75, FLOOR + 0.56),
         (-5.84, 13.73, FLOOR + 0.88), (-5.85, 13.73, FLOOR + 0.945), (-5.81, 13.72, FLOOR + 0.990),
@@ -1809,16 +2241,6 @@ def build_yaymey_v7(coll, lib, mats):
     pole(b, brass, (-5.638, 13.781, FLOOR), (-5.644, 13.779, FLOOR + 0.032), 0.011, 0.012, sides=10)
     for kz in range(5):
         ring(b, mats["hemp_rope"], (-5.83 + kz * 0.002, 13.732, FLOOR + 0.80 + kz * 0.012), (-0.2, 0, 1), 0.015, 0.0032, n=12, m=4)
-
-    add_coconut_dipper_and_lid(b, mats["aged_planks"], mats["bamboo"], mats["dark_teak"], -4.55, 11.96, ym_jar_top, r_mouth=0.115, yaw=0.35)
-
-    for sgn, dy in ((-1, -0.055), (1, 0.055)):
-        sx_s, sy_s = -4.28, 13.45 + dy
-        sf = place(sx_s, sy_s, FLOOR, rz=0.14 * sgn)
-        b.box(mats["aged_planks"], (0.21, 0.082, 0.016), (0, 0, 0.016), xf=sf, chamfer=0.004, tile=0.4)
-        b.box(mats["aged_planks"], (0.044, 0.070, 0.012), (-0.06, 0, 0.006), xf=sf, chamfer=0.002, tile=0.3)
-        b.box(mats["aged_planks"], (0.044, 0.070, 0.012), (0.06, 0, 0.006), xf=sf, chamfer=0.002, tile=0.3)
-        ring(b, mats["rattan"], (sx_s + 0.02, sy_s, FLOOR + 0.025), (1, 0.14 * sgn, 0), 0.036, 0.007, n=12, m=5)
 
     build_with_ao(b, coll, "r6_yaymey_craft", floor_z=FLOOR, wall_planes=[(Vector((-5.94, 13.5, 3.5)), Vector((1, 0, 0)))], samples=20, min_ao=0.44)
 
@@ -2469,35 +2891,33 @@ def _build_hero_noodle_cart(coll, lib, mats, M_shop, K, G, floor_z):
             )
             ring(b, mats["hemp_rope"], tuple(CM @ Vector((0.0, 0.0, -0.022))), tuple(CM.to_3x3() @ Vector((0, 0, 1))), 0.024, 0.0024, n=14, m=5)
 
-    # 5. Glazed stoneware display saucers holding tangled noodle nests + REAL Poly Haven fresh produce!
-    def _noodle_dish(dish_xf, noodle_mat, seed_n):
-        lathe_vessel(
-            b, mats["stoneware_bowl"],
-            [(0.0, 0.0), (0.038, 0.0), (0.056, 0.011), (0.052, 0.013), (0.034, 0.005), (0.0, 0.005)],
-            xf=dish_xf, segments=16, u_wrap=1.0, v_span=0.5,
-        )
-        rng_n = np.random.default_rng(seed_n)
-        for nk in range(7):
-            rr = 0.036 * rng_n.uniform(0.55, 0.98)
-            zn = rng_n.uniform(0.010, 0.026)
-            a0 = rng_n.uniform(0, math.tau)
-            pts = []
-            for nj in range(17):
-                ang = a0 + (nj / 16.0) * math.tau * 1.05
-                wob = 1.0 + 0.18 * math.sin(ang * 3 + nk)
-                pts.append(tuple(dish_xf @ Vector((math.cos(ang) * rr * wob, math.sin(ang) * rr * wob, zn + 0.005 * math.sin(ang * 2 + nk)))))
-            b.tube(noodle_mat, pts, 0.0032, sides=5, tile=0.06, cap_end=True)
-
-    # Upper shelf: 2×4 stoneware saucers of ivory rice noodles (`mats["cotton_cloth"]`)
-    for i in range(2):
+    # 5. REAL 3D Instant Noodle Pillow Packages (`Indomie Mi Goreng` & `Hảo Hảo`) cleanly arranged inside
+    #    the glass display case + hanging retail noodle strip on cart side (ZERO cartoon worm noodles!)
+    # Upper shelf: 2 tidy rows of 4 upright real instant noodle packs facing straight out through the glass
+    for row_i, (px_n, mat_n) in enumerate(((cx + 0.11, mats["noodle_indomie"]), (cx - 0.07, mats["noodle_haohao"]))):
         for j in range(4):
-            px = cx - 0.11 + i * 0.22
             py = cy - cw * 0.5 + 0.105 + j * ((cw - 0.21) / 3.0)
-            _noodle_dish(NC @ place(px, py, z0 + 0.232), mats["cotton_cloth"], 100 + i * 11 + j)
-    # Lower shelf front row: 4 stoneware saucers of golden egg noodles (`mats["rattan"]`)
-    for j in range(4):
-        py = cy - cw * 0.5 + 0.105 + j * ((cw - 0.21) / 3.0)
-        _noodle_dish(NC @ place(cx + 0.115, py, z0 + 0.014), mats["rattan"], 200 + j)
+            _add_pillow_noodle_pack(
+                b, mat_n, NC @ place(px_n, py, z0 + 0.232, ry=-0.06, rz=(j - 1.5) * 0.03),
+                w=0.142, h=0.112, thick=0.030, lying=False, seed=10 + row_i * 7 + j,
+            )
+    # Lower shelf front row: 2 neat 3-pack flat stacks of Indomie & Hảo Hảo instant noodles!
+    for stack_j, (sy_n, mat_n) in enumerate(((cy - 0.16, mats["noodle_indomie"]), (cy + 0.15, mats["noodle_haohao"]))):
+        for sk in range(3):
+            _add_pillow_noodle_pack(
+                b, mat_n, NC @ place(cx + 0.115, sy_n, z0 + 0.014 + sk * 0.030, rz=0.04 * (sk - 1)),
+                w=0.142, h=0.112, thick=0.029, lying=True, seed=30 + stack_j * 5 + sk,
+            )
+    # Hanging retail strip of 4 real 3D instant noodle packs clipped down the front-left glass frame post!
+    strip_x, strip_y = cx + cd * 0.5 + 0.038, cy - cw * 0.5 - 0.02
+    pole(b, mats["hemp_rope"], tuple(NC @ Vector((strip_x, strip_y, z0 + ch - 0.02))),
+         tuple(NC @ Vector((strip_x, strip_y, z0 + 0.08))), 0.0022, 0.0020, sides=5)
+    for hk in range(4):
+        hmat = mats["noodle_indomie"] if hk % 2 == 0 else mats["noodle_haohao"]
+        _add_pillow_noodle_pack(
+            b, hmat, NC @ place(strip_x, strip_y, z0 + ch - 0.145 - hk * 0.126, rz=0.18 + 0.06 * (hk % 2)),
+            w=0.135, h=0.108, thick=0.026, lying=False, seed=60 + hk,
+        )
     # Lower shelf rear row: shallow stoneware produce bowl + REAL Poly Haven limes, ginger & yellow onions!
     lathe_vessel(
         b, mats["stoneware_bowl"],
@@ -2713,17 +3133,1147 @@ def _build_khmer_tea_tray(coll, mats, M_tray, name, floor_z, tray_mat_key="dark_
     build_with_ao(b, coll, name, floor_z=floor_z, samples=20, min_ao=0.45)
 
 
+def _build_hero_noodle_shop_upgrade(coll, mats, M_shop, floor_z, tz, c):
+    """Hero Round-7 Noodle Shop (Shop 0) veranda table & interior upgrade:
+      - Neatly organized dark-teak condiment caddy cradling chopsticks, chili, fish & soy sauce
+      - Clean off-white Cambodian paper tissue roll (replaces bluish tape-looking roll!)
+      - Photorealistic glazed stoneware `kuy teav` soup bowl with real photographic noodle broth
+        disc (`kuyteav_broth`) & tapered bamboo chopsticks resting cleanly on rim (ZERO white line
+        near the calendar, ZERO cartoony worm tubes!)
+      - 2 real 3D instant noodle pillow packages (`Indomie` & `Hảo Hảo`) on veranda table
+      - Stacked real 3D 30-pack Indomie & Hảo Hảo corrugated shipping cartons + 4 upright retail
+        noodle packages neatly organized inside Shop 0!"""
+    import shop_interiors as SI
+
+    b = SC.Batch("r6_noodle_table_props")
+
+    # 1. Dark-teak rectangular condiment caddy tray cleanly organizing back-right condiments
+    cy_cad = c.y + 0.29
+    M_cad = M_shop @ place(c.x - 0.26, cy_cad, tz)
+    b.box(mats["dark_teak"], (0.108, 0.42, 0.010), (0.0, 0.0, 0.005), xf=M_cad, chamfer=0.002, tile=0.35)
+    for sx_c in (-0.050, 0.050):
+        b.box(mats["dark_teak"], (0.008, 0.42, 0.030), (sx_c, 0.0, 0.020), xf=M_cad, chamfer=0.002, tile=0.30)
+    for sy_c in (-0.206, 0.206):
+        b.box(mats["dark_teak"], (0.108, 0.008, 0.030), (0.0, sy_c, 0.020), xf=M_cad, chamfer=0.002, tile=0.30)
+
+    # 2. Clean off-white Cambodian paper tissue roll (`tissue_paper`) with recessed cardboard core
+    M_tis = M_shop @ place(c.x - 0.25, c.y - 0.05, tz)
+    b.lathe(
+        mats["tissue_paper"],
+        [(0.016, 0.0), (0.044, 0.0), (0.045, 0.007), (0.045, 0.086), (0.044, 0.092), (0.016, 0.092), (0.016, 0.0)],
+        xf=M_tis, segments=22, cap=False, tile=0.35,
+    )
+    b.lathe(
+        mats["aged_planks"],
+        [(0.0, 0.0), (0.0155, 0.0), (0.0155, 0.093), (0.0135, 0.093), (0.0135, 0.004), (0.0, 0.004)],
+        xf=M_tis, segments=14, cap=False, tile=0.25,
+    )
+
+    # 3. Hero glazed stoneware `kuy teav` noodle soup bowl with real photographic broth & rim chopsticks
+    r_b, h_b = 0.088, 0.062
+    M_bowl = M_shop @ place(c.x - 0.04, c.y + 0.35, tz)
+    bowl_prof = [
+        (0.0, 0.005), (r_b * 0.40, 0.005), (r_b * 0.40, 0.0), (r_b * 0.46, 0.0),
+        (r_b * 0.76, h_b * 0.32), (r_b * 0.96, h_b * 0.76), (r_b, h_b),
+        (r_b - 0.0045, h_b + 0.001), (r_b * 0.92, h_b * 0.74), (r_b * 0.70, h_b * 0.30), (0.0, 0.009),
+    ]
+    lathe_vessel(b, mats["stoneware_bowl"], bowl_prof, xf=M_bowl, segments=28, u_wrap=1.4, v_span=0.9)
+    # Planar circular photographic `kuyteav_broth` disc seated cleanly inside bowl at z = h_b * 0.72!
+    r_liq = r_b * 0.855
+    z_liq = h_b * 0.72
+    segs_l = 28
+    ctr_p = M_bowl @ Vector((0.0, 0.0, z_liq))
+    l_verts = [(ctr_p.x, ctr_p.y, ctr_p.z)]
+    l_uvs = [(0.5, 0.5)]
+    l_faces = []
+    for lk in range(segs_l):
+        a = lk * math.tau / segs_l
+        ca, sa = math.cos(a), math.sin(a)
+        p = M_bowl @ Vector((ca * r_liq, sa * r_liq, z_liq - 0.0015))
+        l_verts.append((p.x, p.y, p.z))
+        l_uvs.append((0.5 + 0.48 * ca, 0.5 + 0.48 * sa))
+    for lk in range(segs_l):
+        l_faces.append((0, 1 + lk, 1 + (lk + 1) % segs_l))
+    b.add(mats["kuyteav_broth"], l_verts, l_faces, l_uvs, smooth=True)
+    # Pair of tapered bamboo chopsticks resting cleanly across the back-right side of the bowl rim!
+    for ci, (off_x, yaw_c) in enumerate(((-0.040, 0.03), (-0.028, -0.02))):
+        M_ch = M_bowl @ place(off_x, 0.0, h_b + 0.0035, rz=yaw_c)
+        pole(b, mats["bamboo"], tuple(M_ch @ Vector((0.0, -0.115, 0.0))),
+             tuple(M_ch @ Vector((0.0, +0.115, 0.0))), 0.0036, 0.0020, sides=6)
+
+    # 4. Two real 3D instant noodle pillow packs neatly placed on the back-left side of veranda table
+    #    (100% clear of the puzzle calendar at front-right & smoking ashtray!)
+    _add_pillow_noodle_pack(
+        b, mats["noodle_indomie"], M_shop @ place(c.x - 0.14, c.y - 0.22, tz, rz=0.14),
+        w=0.144, h=0.114, thick=0.030, lying=True, seed=101,
+    )
+    _add_pillow_noodle_pack(
+        b, mats["noodle_haohao"], M_shop @ place(c.x - 0.14, c.y - 0.23, tz + 0.030, rz=-0.06),
+        w=0.144, h=0.114, thick=0.030, lying=True, seed=102,
+    )
+    build_with_ao(b, coll, "r6_noodle_table_props", floor_z=floor_z + tz, samples=20, min_ao=0.45)
+
+    # 5. Inside Shop 0: tidy stacked Indomie & Hảo Hảo 30-pack shipping cartons + 4 upright packs on top!
+    b_in = SC.Batch("r6_noodle_interior_stock")
+    sx_c, sy_c = -1.78, -2.08
+    _add_noodle_shipping_carton(
+        b_in, mats["indomie_carton"], mats["aged_planks"],
+        M_shop @ place(sx_c, sy_c, SI.ZI, rz=0.04), w=0.34, d=0.24, h=0.21,
+    )
+    _add_noodle_shipping_carton(
+        b_in, mats["haohao_carton"], mats["aged_planks"],
+        M_shop @ place(sx_c + 0.005, sy_c - 0.004, SI.ZI + 0.212, rz=-0.03), w=0.33, d=0.235, h=0.205,
+    )
+    _add_noodle_shipping_carton(
+        b_in, mats["indomie_carton"], mats["aged_planks"],
+        M_shop @ place(sx_c - 0.02, sy_c + 0.37, SI.ZI, rz=0.02), w=0.34, d=0.24, h=0.21,
+    )
+    top_z = SI.ZI + 0.418
+    for pk_i, (py_p, pmat) in enumerate((
+        (-0.10, mats["noodle_indomie"]), (-0.03, mats["noodle_indomie"]),
+        (+0.04, mats["noodle_haohao"]), (+0.11, mats["noodle_haohao"]),
+    )):
+        _add_pillow_noodle_pack(
+            b_in, pmat, M_shop @ place(sx_c + 0.01, sy_c + py_p, top_z, rz=0.05 * (pk_i - 1.5)),
+            w=0.142, h=0.112, thick=0.029, lying=False, seed=120 + pk_i,
+        )
+    build_with_ao(b_in, coll, "r6_noodle_interior_stock", floor_z=floor_z + SI.ZI, samples=18, min_ao=0.44)
+
+
+def _build_hero_grocery_organize(coll, lib, mats, M_shop, floor_z):
+    """Hero Round-7 Shop 3 (Grocery) interior organization upgrade (Image 1):
+      - Low slatted dark-teak produce display rack cleanly aligned parallel to the side aisle
+      - 3 uniformly aligned (`yaw=0`) real Poly Haven `wicker_basket_01` baskets filled abundantly:
+          * 18 plump green limes (`food_lime_01`)
+          * 14 golden yellow onions (`yellow_onion`)
+          * 9 HORIZONTALLY-LAID ginger roots (`food_ginger_01`, `rx = pi/2`, ZERO upright coral!)
+      - 3 neatly stacked `rice_sack.glb` bags in back corner
+      - 2 stacked real 3D Indomie & Hảo Hảo shipping cartons flush against front-left interior wall!"""
+    import shop_interiors as SI
+
+    _, _, shop_yaw = M_shop.to_euler()
+    zi = SI.ZI
+
+    # 1. Low slatted dark-teak wooden produce rack (`x ∈ [-1.44, -0.26], y = -2.34, top = zi + 0.105`)
+    b = SC.Batch("r6_grocery_produce_rack")
+    rx_c, ry_c, rw, rd, rh = -0.85, -2.34, 1.18, 0.36, 0.105
+    R_M = M_shop @ place(rx_c, ry_c, zi)
+    for lx in (-rw * 0.45, rw * 0.45):
+        for ly in (-rd * 0.42, rd * 0.42):
+            b.box(mats["dark_teak"], (0.044, 0.044, rh - 0.014), (lx, ly, (rh - 0.014) * 0.5), xf=R_M, chamfer=0.004, tile=0.45)
+    for ly in (-rd * 0.42, rd * 0.42):
+        b.box(mats["dark_teak"], (rw - 0.04, 0.032, 0.036), (0.0, ly, rh - 0.032), xf=R_M, chamfer=0.003, tile=0.60)
+    # 5 crisp longitudinal wooden deck slats
+    for sk in range(5):
+        sy_s = -rd * 0.42 + sk * (rd * 0.84 / 4.0)
+        b.box(mats["aged_planks"], (rw, 0.056, 0.016), (0.0, sy_s, rh - 0.008), xf=R_M, chamfer=0.003, tile=0.70)
+    # Stacked real 3D Indomie & Hảo Hảo 30-pack shipping cartons flush against front-left inner wall
+    _add_noodle_shipping_carton(
+        b, mats["indomie_carton"], mats["aged_planks"],
+        M_shop @ place(-0.34, -1.68, zi, rz=math.pi + 0.02), w=0.34, d=0.24, h=0.21,
+    )
+    _add_noodle_shipping_carton(
+        b, mats["haohao_carton"], mats["aged_planks"],
+        M_shop @ place(-0.34, -1.68, zi + 0.212, rz=math.pi - 0.03), w=0.33, d=0.235, h=0.205,
+    )
+    build_with_ao(b, coll, "r6_grocery_produce_rack", floor_z=floor_z + zi, samples=20, min_ao=0.42)
+
+    # 2. 3 Uniformly aligned `wicker_basket_01` baskets seated squarely on top of the rack (`z = zi + rh`)!
+    rng = np.random.default_rng(7303)
+    basket_specs = [
+        ("limes", -1.23, "food_lime_01", 0.050, 18, False),
+        ("onions", -0.85, "yellow_onion", 0.072, 14, False),
+        ("ginger", -0.47, "food_ginger_01", 0.115, 9, True),
+    ]
+    for tag, bx_l, model_id, max_dim, count, lay_flat in basket_specs:
+        b_loc = tuple(M_shop @ Vector((bx_l, ry_c, zi + rh)))
+        lib.place(
+            coll, f"r6_grocery_basket_{tag}", "wicker_basket_01",
+            loc=b_loc, rot=(0.0, 0.0, shop_yaw), target_size=(0.33, 0.31, 0.138), max_tris=2400,
+        )
+        # Two neat mounded layers well inside the basket inner cavity (`r <= 0.105 m`, `z ∈ [0.022, 0.095]`)
+        n_bot = int(count * 0.60)
+        for j in range(count):
+            is_top = j >= n_bot
+            if not is_top:
+                ring_idx = j
+                ring_n = max(1, n_bot - 1)
+                if j == 0:
+                    rr, a = 0.0, 0.0
+                else:
+                    rr = 0.082 if lay_flat else 0.092
+                    a = (ring_idx - 1) * math.tau / ring_n + rng.uniform(-0.18, 0.18)
+                dz = 0.026 if lay_flat else 0.024
+            else:
+                top_idx = j - n_bot
+                top_n = max(1, count - n_bot)
+                rr = 0.0 if (top_idx == 0 and top_n > 3) else (0.048 if lay_flat else 0.056)
+                a = top_idx * math.tau / max(1, top_n - (1 if top_n > 3 else 0)) + 0.45
+                dz = 0.068 if lay_flat else (0.062 if max_dim < 0.06 else 0.074)
+            px_p = bx_l + math.cos(a) * rr * rng.uniform(0.85, 1.05)
+            py_p = ry_c + math.sin(a) * rr * rng.uniform(0.85, 1.05)
+            p_loc = tuple(M_shop @ Vector((px_p, py_p, zi + rh + dz)))
+            if lay_flat:
+                # CRITICAL: `rx = pi/2` lays ginger rhizomes flat on their broad side (ZERO vertical spikes!)
+                p_rot = (math.pi * 0.5 + float(rng.uniform(-0.16, 0.16)), float(rng.uniform(-0.14, 0.14)), shop_yaw + float(rng.uniform(0, math.tau)))
+            else:
+                p_rot = (float(rng.uniform(-0.35, 0.35)), float(rng.uniform(-0.35, 0.35)), shop_yaw + float(rng.uniform(0, math.tau)))
+            lib.place(
+                coll, f"r6_grocery_{tag}_{j}", model_id,
+                loc=p_loc, rot=p_rot, target_max_dim=max_dim * float(rng.uniform(0.90, 1.12)),
+                max_tris=340 if lay_flat else 280,
+            )
+
+    # 3. Three neatly aligned burlap `rice_sack.glb` bags stacked cleanly in the back-right corner
+    for sk, (sx_r, sy_r, sz_r, syaw) in enumerate((
+        (-2.55, 2.38, zi, 0.06),
+        (-2.14, 2.40, zi, -0.05),
+        (-2.34, 2.39, zi + 0.24, 0.04),
+    )):
+        lib.place(
+            coll, f"r6_grocery_rice_sack_{sk}", "rice_sack.glb",
+            loc=tuple(M_shop @ Vector((sx_r, sy_r, sz_r))),
+            rot=(0.0, 0.0, shop_yaw + syaw), target_height=0.28, max_tris=2200,
+        )
+
+
+def _build_hero_moto_shop_upgrade(coll, lib, mats, M_shop, floor_z):
+    """Hero Round-7 Shop 2 (Motor Shop) photorealistic upgrade (Image 4):
+      - Replaces smooth untextured cartoony air compressor with high-detail weathered photographic PBR
+        belt-driven air compressor (`r6_moto_compressor`: `moto_red_metal`, `moto_blue_metal`,
+        `forged_iron`, `honed_steel`, `brass`, `tire_rubber`, cooling fins, spoked flywheel, V-belts,
+        brass dual-gauge manifold & coiled rubber air hose with BVH AO!)
+      - Replaces bugged clipping rag-bucket at `(-0.56, -2.32, ZI)` with real Poly Haven weathered
+        `wooden_crate_02` + `small_oil_can_01` + `can_rusted` + gravity-draped `oily_cloth` shop rag!"""
+    import shop_interiors as SI
+
+    zi = SI.ZI
+    _, _, shop_yaw = M_shop.to_euler()
+
+    # A. Hero Photorealistic Weathered Air Compressor at exact `T(-1.22, -1.92, ZI, yaw=0.30)`
+    M = M_shop @ place(-1.22, -1.92, zi, rz=0.30)
+    b = SC.Batch("r6_moto_compressor")
+    red = mats["moto_red_metal"]
+    blue = mats["moto_blue_metal"]
+    iron = mats["forged_iron"]
+    steel = mats["honed_steel"]
+    brass = mats["brass"]
+    rubber = mats["tire_rubber"]
+
+    # 1. Welded horizontal pressure receiver tank (centered z = 0.245, L = 0.66) + end weld seams + drain cock
+    tank_prof = [
+        (0.0, 0.0), (0.088, 0.014), (0.144, 0.060), (0.156, 0.098),
+        (0.156, 0.562), (0.144, 0.600), (0.088, 0.646), (0.0, 0.660),
+    ]
+    lathe_vessel(b, red, tank_prof, xf=M @ place(-0.33, 0.0, 0.245, ry=math.pi * 0.5), segments=28, u_wrap=2.0, v_span=1.6)
+    for tx_s in (-0.232, 0.232):
+        ring(b, iron, tuple(M @ Vector((tx_s, 0.0, 0.245))), tuple(M.to_3x3() @ Vector((1, 0, 0))), 0.157, 0.0055, n=26, m=6)
+    # Bottom brass condensation drain valve
+    b.lathe(brass, [(0.0, 0.0), (0.011, 0.0), (0.011, 0.022), (0.008, 0.026), (0.0, 0.026)],
+            xf=M @ place(0.0, 0.0, 0.066), segments=10, cap=False, tile=0.15)
+    b.box(brass, (0.032, 0.008, 0.008), (0.0, 0.0, 0.066), xf=M, chamfer=0.001, tile=0.10)
+
+    # 2. Heavy rear axle + grooved rubber wheels + steel hubs + front rubber-footed legs + arched pull bar
+    pole(b, iron, tuple(M @ Vector((-0.21, -0.205, 0.098))), tuple(M @ Vector((-0.21, 0.205, 0.098))), 0.011, 0.011, sides=10)
+    w_ax = tuple(M.to_3x3() @ Vector((0, 1, 0)))
+    for sy_w in (-0.192, 0.192):
+        w_c = tuple(M @ Vector((-0.21, sy_w, 0.098)))
+        ring(b, rubber, w_c, w_ax, 0.072, 0.025, n=24, m=10)
+        b.lathe(iron, [(0.0, -0.016), (0.052, -0.016), (0.052, 0.016), (0.0, 0.016)],
+                xf=M @ place(-0.21, sy_w, 0.098, rx=-math.pi * 0.5), segments=16, cap=False, tile=0.25)
+        b.lathe(steel, [(0.0, -0.020), (0.018, -0.020), (0.018, 0.020), (0.0, 0.020)],
+                xf=M @ place(-0.21, sy_w, 0.098, rx=-math.pi * 0.5), segments=12, cap=False, tile=0.15)
+        b.box(iron, (0.042, 0.016, 0.088), (-0.21, sy_w * 0.58, 0.135), xf=M, chamfer=0.003, tile=0.25)
+    for sy_f in (-0.098, 0.098):
+        pole(b, iron, tuple(M @ Vector((0.21, sy_f, 0.024))), tuple(M @ Vector((0.21, sy_f * 0.85, 0.145))), 0.012, 0.011, sides=8)
+        b.lathe(rubber, [(0.0, 0.0), (0.026, 0.0), (0.023, 0.026), (0.0, 0.026)], xf=M @ place(0.21, sy_f, 0.0), segments=12, cap=False, tile=0.15)
+    # Curved tubular pull handle with ribbed rubber grip
+    b.tube(iron, [tuple(M @ Vector(p)) for p in (
+        (0.26, -0.085, 0.32), (0.40, -0.085, 0.365), (0.42, 0.0, 0.370), (0.40, 0.085, 0.365), (0.26, 0.085, 0.32),
+    )], 0.010, sides=8, tile=0.18, cap_end=True)
+    pole(b, rubber, tuple(M @ Vector((0.415, -0.055, 0.368))), tuple(M @ Vector((0.415, 0.055, 0.368))), 0.014, 0.014, sides=10)
+
+    # 3. Welded steel mounting saddle plate + bolted finned weathered blue electric motor
+    b.box(iron, (0.46, 0.195, 0.016), (0.0, 0.0, 0.406), xf=M, chamfer=0.003, tile=0.45)
+    motor_prof = [
+        (0.0, -0.108), (0.066, -0.102), (0.078, -0.082), (0.078, 0.082), (0.068, 0.102), (0.0, 0.106),
+    ]
+    lathe_vessel(b, blue, motor_prof, xf=M @ place(-0.115, 0.0, 0.494, ry=math.pi * 0.5), segments=22, u_wrap=1.6, v_span=1.0)
+    # 10 longitudinal radial cooling fins around the electric motor housing + top terminal box + mounting feet
+    for fk in range(10):
+        ang_f = fk * math.tau / 10.0
+        fy_m = math.cos(ang_f) * 0.080
+        fz_m = 0.494 + math.sin(ang_f) * 0.080
+        b.box(blue, (0.145, 0.006, 0.012), (0.0, 0.0, 0.0), xf=M @ place(-0.115, fy_m, fz_m, rx=ang_f), chamfer=0.001, tile=0.25)
+    b.box(blue, (0.078, 0.068, 0.044), (-0.115, 0.0, 0.586), xf=M, chamfer=0.005, tile=0.30)
+    for sy_ft in (-0.062, 0.062):
+        b.box(iron, (0.125, 0.026, 0.022), (-0.115, sy_ft, 0.422), xf=M, chamfer=0.003, tile=0.25)
+
+    # 4. Single-cylinder finned cast-iron compressor pump head + brass intake filter & copper delivery line
+    b.box(iron, (0.118, 0.112, 0.108), (0.122, 0.0, 0.468), xf=M, chamfer=0.012, tile=0.35)
+    for fk in range(7):
+        b.box(iron, (0.122, 0.122, 0.006), (0.122, 0.0, 0.530 + fk * 0.0155), xf=M, chamfer=0.001, tile=0.28)
+    b.box(steel, (0.112, 0.112, 0.030), (0.122, 0.0, 0.642), xf=M, chamfer=0.005, tile=0.30)
+    # Cylindrical air-intake muffler filter canister on cylinder head
+    b.lathe(iron, [(0.0, 0.0), (0.030, 0.0), (0.032, 0.046), (0.028, 0.052), (0.0, 0.052)],
+            xf=M @ place(0.185, 0.0, 0.642, ry=math.pi * 0.5), segments=14, cap=False, tile=0.20)
+    # Curved copper-brass delivery pipe with hex flare nuts into tank check valve
+    b.tube(brass, [tuple(M @ Vector(p)) for p in (
+        (0.122, 0.058, 0.640), (0.122, 0.102, 0.600), (0.042, 0.102, 0.468), (0.020, 0.062, 0.398),
+    )], 0.0075, sides=8, tile=0.14, cap_end=True)
+    b.lathe(brass, [(0.0, 0.0), (0.016, 0.0), (0.016, 0.024), (0.0, 0.024)], xf=M @ place(0.020, 0.058, 0.382), segments=6, cap=False, tile=0.12)
+
+    # 5. Spoked cast-iron flywheel + motor pulley + twin taut rubber V-belts on -Y side
+    fw_c = tuple(M @ Vector((0.122, -0.108, 0.470)))
+    ring(b, iron, fw_c, w_ax, 0.094, 0.013, n=26, m=8)
+    b.lathe(steel, [(0.0, -0.018), (0.024, -0.018), (0.024, 0.018), (0.0, 0.018)],
+            xf=M @ place(0.122, -0.108, 0.470, rx=-math.pi * 0.5), segments=14, cap=False, tile=0.18)
+    for spk in range(5):
+        a_sp = spk * math.tau / 5.0
+        pole(b, iron, fw_c, tuple(M @ Vector((0.122 + math.cos(a_sp) * 0.090, -0.108, 0.470 + math.sin(a_sp) * 0.090))), 0.0075, 0.0065, sides=6)
+    ring(b, steel, tuple(M @ Vector((-0.115, -0.108, 0.494))), w_ax, 0.038, 0.011, n=18, m=6)
+    for dy_b in (-0.006, 0.006):
+        pole(b, rubber, tuple(M @ Vector((-0.115, -0.108 + dy_b, 0.532))), tuple(M @ Vector((0.122, -0.108 + dy_b, 0.562))), 0.0048, 0.0048, sides=6)
+        pole(b, rubber, tuple(M @ Vector((-0.115, -0.108 + dy_b, 0.456))), tuple(M @ Vector((0.122, -0.108 + dy_b, 0.378))), 0.0048, 0.0048, sides=6)
+
+    # 6. Brass pressure-switch regulator manifold, twin pressure gauges & coiled black rubber air hose
+    b.box(iron, (0.068, 0.064, 0.068), (-0.248, 0.072, 0.422), xf=M, chamfer=0.006, tile=0.25)
+    b.box(brass, (0.044, 0.046, 0.042), (-0.248, 0.105, 0.412), xf=M, chamfer=0.004, tile=0.18)
+    for gx_o in (-0.270, -0.222):
+        G_M = M @ place(gx_o, 0.126, 0.448, rx=-math.pi * 0.5)
+        b.lathe(steel, [(0.0, 0.0), (0.026, 0.0), (0.026, 0.016), (0.0, 0.016)], xf=G_M, segments=18, cap=False, tile=0.15)
+        b.lathe(mats["tissue_paper"], [(0.0, 0.0165), (0.022, 0.0165), (0.0, 0.017)], xf=G_M, segments=18, cap=False, tile=0.15)
+        b.box(iron, (0.0025, 0.016, 0.002), (0.002, 0.004, 0.018), xf=G_M, tile=0.1)
+    b.box(red, (0.044, 0.014, 0.014), (-0.248, 0.072, 0.464), xf=M, chamfer=0.003, tile=0.15)
+    # Coiled rubber air hose resting cleanly on floor + brass inflator nozzle
+    b.tube(rubber, [tuple(M @ Vector(p)) for p in (
+        (-0.248, 0.120, 0.398), (-0.34, 0.18, 0.16), (-0.28, 0.30, 0.014), (-0.04, 0.36, 0.014),
+        (0.16, 0.28, 0.014), (0.12, 0.18, 0.014), (-0.08, 0.22, 0.014), (-0.12, 0.31, 0.018),
+    )], 0.0082, sides=8, tile=0.12, cap_end=True)
+    pole(b, brass, tuple(M @ Vector((-0.12, 0.31, 0.018))), tuple(M @ Vector((-0.165, 0.355, 0.022))), 0.0085, 0.006, sides=8)
+    build_with_ao(b, coll, "r6_moto_compressor", floor_z=floor_z + zi, samples=22, min_ao=0.38)
+
+    # B. Zero-Bug Mechanic's Wooden Oil Crate + Real Oil Cans + Draped Oily Cloth (replaces clipped rag_bucket!)
+    cr_x, cr_y, cr_yaw = -0.56, -2.32, -0.18
+    cr_obj = lib.place(
+        coll, "r6_moto_oil_crate", "wooden_crate_02",
+        loc=tuple(M_shop @ Vector((cr_x, cr_y, zi))), rot=(0.0, 0.0, shop_yaw + cr_yaw),
+        target_size=(0.44, 0.34, 0.265), max_tris=2600,
+    )
+    cr_top_w = max(v.co.z for v in cr_obj.data.vertices)
+    cr_top_l = cr_top_w - floor_z
+    CR_M = M_shop @ place(cr_x, cr_y, cr_top_l, rz=cr_yaw)
+    lib.place(
+        coll, "r6_moto_oil_can", "small_oil_can_01",
+        loc=tuple(CR_M @ Vector((0.08, 0.04, 0.0))), rot=(0.0, 0.0, shop_yaw + 0.55),
+        scale=0.88, max_tris=2000,
+    )
+    lib.place(
+        coll, "r6_moto_grease_can", "can_rusted",
+        loc=tuple(CR_M @ Vector((0.09, -0.08, 0.0))), rot=(0.0, 0.0, shop_yaw - 0.8),
+        scale=0.95, max_tris=1200,
+    )
+    # Softly draped oil-stained mechanic's cloth folded cleanly over the left corner of the crate (ZERO clipping!)
+    b_rag = SC.Batch("r6_moto_rag")
+
+    def _rag_pt(u, v):
+        # u ∈ [0,1] along crate Y (-0.11..+0.11), v ∈ [0,0.58] flat on crate top (-0.02..-0.22),
+        # v ∈ [0.58,0.70] smooth roll over crate -X edge (-0.224), v ∈ [0.70,1.0] soft hang down side!
+        ly = -0.115 + 0.230 * u
+        rip = 0.0045 * math.sin(u * math.tau * 2.5 + 0.5) + 0.0025 * math.cos(u * math.tau * 4.0)
+        if v <= 0.58:
+            t = v / 0.58
+            lx = -0.015 - t * 0.208
+            lz = 0.004 + 0.008 * (1.0 - 0.5 * t) + abs(rip) * 0.7
+        elif v <= 0.70:
+            f = (v - 0.58) / 0.12
+            ang = f * (math.pi * 0.5)
+            lx = -0.223 - 0.012 * math.sin(ang)
+            lz = 0.004 - 0.012 * (1.0 - math.cos(ang)) + 0.003 * (1.0 - f)
+        else:
+            t = (v - 0.70) / 0.30
+            lx = -0.235 - 0.006 * t + rip * 1.4 * t
+            lz = -0.008 - 0.125 * t + 0.008 * math.sin(u * math.pi) * t
+        return tuple(CR_M @ Vector((lx, ly, lz)))
+
+    add_grid(b_rag, mats["oily_cloth"], _rag_pt, 18, 22, uv_fn=lambda u, v: (u * 1.2, v * 1.4), double_sided=True, smooth=True)
+    build_with_ao(b_rag, coll, "r6_moto_rag", floor_z=cr_top_w, samples=18, min_ao=0.44)
+
+
+def _build_shop_brand_signs(coll, mats, idx, sp, M_shop, floor_z):
+    """Mounts weathered vintage 1990s–2000s Cambodian enamel & tin advertising signs cleanly flush
+    against solid shop interior/exterior walls (STRICT ZERO-THAILAND POLICY — 100% Cambodian &
+    non-Thai global/regional brands!)."""
+    hw = sp["hw"]
+    back = -3.14
+    specs = {
+        0: [
+            ("sign_indomie_haohao", (back + 0.045, 1.15, 1.92, 0.0), 0.64, 0.42),
+            ("sign_angkor_beer", (-1.10, hw - 0.06, 1.82, -math.pi * 0.5), 0.62, 0.40),
+            ("sign_coca_cola", (-0.65, -hw - 0.06, 1.86, -math.pi * 0.5), 0.58, 0.38),
+        ],
+        1: [
+            ("sign_milo_nescafe", (-1.10, hw - 0.06, 1.84, -math.pi * 0.5), 0.64, 0.42),
+            ("sign_coca_cola", (-0.65, -hw - 0.06, 1.86, -math.pi * 0.5), 0.60, 0.38),
+        ],
+        2: [
+            ("sign_castrol_2t", (-0.56, -hw + 0.06, 1.78, math.pi * 0.5), 0.64, 0.42),
+            ("sign_shell_ngk", (-1.25, hw - 0.06, 1.98, -math.pi * 0.5), 0.62, 0.40),
+        ],
+        3: [
+            ("sign_coca_cola", (-0.68, -hw + 0.06, 1.74, math.pi * 0.5), 0.64, 0.42),
+            ("sign_tiger_eagle", (-1.25, hw - 0.06, 1.86, -math.pi * 0.5), 0.58, 0.38),
+            ("sign_angkor_beer", (-0.65, -hw - 0.06, 1.88, -math.pi * 0.5), 0.62, 0.40),
+        ],
+        5: [
+            ("sign_tiger_eagle", (-2.25, hw - 0.06, 1.78, -math.pi * 0.5), 0.56, 0.36),
+        ],
+        6: [
+            ("sign_colgate_panadol", (-0.82, -hw + 0.06, 1.78, math.pi * 0.5), 0.64, 0.42),
+        ],
+    }
+    shop_signs = specs.get(idx)
+    if not shop_signs:
+        return
+    b = SC.Batch(f"r6_shop_{idx}_brand_signs")
+    for mat_key, (sx, sy, sz, syaw), sw, sh in shop_signs:
+        _add_enamel_sign(b, mats[mat_key], mats["forged_iron"], M_shop @ place(sx, sy, sz, rz=syaw), w=sw, h=sh)
+    build_with_ao(b, coll, f"r6_shop_{idx}_brand_signs", floor_z=floor_z, samples=16, min_ao=0.52)
+
+
+def _build_hero_scissors(coll, mats, M_world, name, scale=1.0, style="barber", floor_z=0.0):
+    """Photorealistic anatomically accurate forged-steel barber shears (`style='barber'`)
+    or heavy black-japanned dressmaking tailor shears (`style='tailor'`).
+    Zero disconnected rings — continuous beveled cutting blades, crossed tension pivot
+    with machined brass screw, gracefully curving forged shanks, closed ergonomic
+    elliptical finger bows, silencer stopper, and curved barber pinky rest."""
+    b = SC.Batch(name)
+    M_s = M_world @ Matrix.Scale(scale, 4)
+    mat_blade = mats["brushed_steel"]
+    mat_handle = mats["sewing_japanned"] if style == "tailor" else mats["brushed_steel"]
+    mat_brass = mats["brass"]
+
+    open_ang = 0.21 if style == "barber" else 0.19
+    blade_len = 0.108 if style == "barber" else 0.122
+
+    for half_idx, sgn in enumerate((-1, 1)):
+        # sgn = -1: lower half (blade toward +x,-y; bow toward -x,+y)
+        # sgn = +1: upper half (blade toward +x,+y; bow toward -x,-y)
+        R = M_s @ Matrix.Rotation(sgn * open_ang, 4, "Z")
+        z_bot = 0.0005 if half_idx == 0 else 0.0036
+        z_top = z_bot + 0.0030
+        z_mid = (z_bot + z_top) * 0.5
+        z_bow = 0.0034 if half_idx == 0 else 0.0038
+
+        # 1. Sculpted beveled cutting blade loft (heel x=-0.010 to fine tapered tip x=blade_len)
+        # Stations: (x, y_inner_edge, y_outer_spine, spine_thick, edge_thick)
+        stations = [
+            (-0.010, -sgn * 0.0030, sgn * 0.0068, 0.0030, 0.0026),
+            (0.000, -sgn * 0.0036, sgn * 0.0076, 0.0031, 0.0020),
+            (blade_len * 0.28, -sgn * 0.0022, sgn * 0.0072, 0.0029, 0.0008),
+            (blade_len * 0.60, -sgn * 0.0012, sgn * 0.0056, 0.0025, 0.0006),
+            (blade_len * 0.86, -sgn * 0.0006, sgn * 0.0032, 0.0019, 0.0005),
+            (blade_len, 0.0, sgn * 0.0007, 0.0010, 0.0005),
+        ]
+        # Build watertight 4-sided beveled prism loft with guaranteed outward winding
+        verts, faces, uvs = [], [], []
+        for si, (sx, y_in, y_out, t_sp, t_ed) in enumerate(stations):
+            # Order cross-section rings CCW when looking toward +X:
+            # For sgn=+1: y_in < y_out -> (y_in, bot), (y_out, bot), (y_out, top), (y_in, top)
+            # For sgn=-1: y_out < y_in -> (y_out, bot), (y_in, bot), (y_in, top), (y_out, top)
+            if sgn > 0:
+                ring_pts = [
+                    (sx, y_in, z_bot),
+                    (sx, y_out, z_bot),
+                    (sx, y_out, z_bot + t_sp),
+                    (sx, y_in, z_bot + t_ed),
+                ]
+            else:
+                ring_pts = [
+                    (sx, y_out, z_bot),
+                    (sx, y_in, z_bot),
+                    (sx, y_in, z_bot + t_ed),
+                    (sx, y_out, z_bot + t_sp),
+                ]
+            u_st = (sx + 0.010) / 0.14
+            for ri, pt in enumerate(ring_pts):
+                verts.append(pt)
+                uvs.append((u_st, ri * 0.25))
+        for si in range(len(stations) - 1):
+            a0 = si * 4
+            b0 = (si + 1) * 4
+            for k in range(4):
+                kn = (k + 1) % 4
+                faces.append((a0 + k, a0 + kn, b0 + kn, b0 + k))
+        # Close heel (facing -X) and tip (facing +X)
+        faces.append((0, 3, 2, 1))
+        last = (len(stations) - 1) * 4
+        faces.append((last, last + 1, last + 2, last + 3))
+        b.add(mat_blade, verts, faces, uvs, smooth=False, xf=R)
+
+        # 2. Continuous forged shank seamlessly sweeping from blade heel to finger bow!
+        shank_end_x = -0.058 if style == "barber" else -0.062
+        shank_end_y = -sgn * (0.0045 if style == "barber" else 0.0060)
+        shank_pts_loc = [
+            (-0.006, sgn * 0.0018, z_mid),
+            (-0.018, sgn * 0.0008, z_mid * 0.7 + z_bow * 0.3),
+            (-0.032, -sgn * 0.0012, z_mid * 0.4 + z_bow * 0.6),
+            (-0.046, -sgn * 0.0032, z_bow),
+            (shank_end_x, shank_end_y, z_bow),
+        ]
+        shank_radii = [0.0036, 0.0034, 0.0031, 0.0030, 0.0031] if style == "barber" else [0.0044, 0.0042, 0.0040, 0.0038, 0.0038]
+        b.tube(
+            mat_handle,
+            [tuple(R @ Vector(p)) for p in shank_pts_loc],
+            [r * scale for r in shank_radii],
+            sides=10, tile=0.08, cap_end=True, flatten=0.82,
+        )
+
+        # 3. Ergonomic elliptical finger bow seamlessly welded onto shank_end!
+        if style == "tailor":
+            rx_bow = 0.023 if half_idx == 0 else 0.0155
+            ry_bow = 0.0135 if half_idx == 0 else 0.0115
+            r_tube = 0.0036 * scale
+        else:
+            rx_bow = 0.0165
+            ry_bow = 0.0115
+            r_tube = 0.0029 * scale
+        cx_bow = shank_end_x - rx_bow + 0.002
+        cy_bow = shank_end_y - sgn * (0.0025 if style == "barber" else 0.0040)
+        n_bow = 24
+        bow_pts = []
+        for k in range(n_bow + 1):
+            ang = math.tau * (k / n_bow)
+            px = cx_bow + math.cos(ang) * rx_bow
+            py = cy_bow + math.sin(ang) * ry_bow
+            bow_pts.append(tuple(R @ Vector((px, py, z_bow))))
+        b.tube(mat_handle, bow_pts, r_tube, sides=8, tile=0.06, cap_end=False, flatten=0.88)
+
+        # 4. Barber curved finger tang (pinky rest) off the rear of the lower bow + inner bumper nub
+        if style == "barber" and half_idx == 0:
+            tang_pts = [
+                (cx_bow - rx_bow + 0.001, cy_bow - 0.001, z_bow),
+                (cx_bow - rx_bow - 0.009, cy_bow - 0.003, z_bow),
+                (cx_bow - rx_bow - 0.017, cy_bow - 0.007, z_bow + 0.0008),
+                (cx_bow - rx_bow - 0.022, cy_bow - 0.012, z_bow + 0.0014),
+            ]
+            b.tube(
+                mat_handle,
+                [tuple(R @ Vector(p)) for p in tang_pts],
+                [0.0024 * scale, 0.0021 * scale, 0.0016 * scale, 0.0010 * scale],
+                sides=8, tile=0.05, cap_end=True,
+            )
+            # Tiny brass shank silencer bumper between shanks
+            b.lathe(
+                mat_brass,
+                [(0.0, 0.0), (0.0016, 0.0), (0.0014, 0.0045), (0.0, 0.005)],
+                xf=R @ place(-0.044, 0.001, z_bow, rx=-math.pi / 2),
+                segments=8, cap=False, tile=0.04,
+            )
+
+    # 5. Machined brass tension pivot screw, knurled washer & screw slot right through (0, 0)
+    b.lathe(
+        mat_brass,
+        [(0.0, 0.0002), (0.0042, 0.0002), (0.0044, 0.0068), (0.0052, 0.0070),
+         (0.0052, 0.0080), (0.0038, 0.0088), (0.0, 0.0090)],
+        xf=M_s, segments=14, cap=False, tile=0.05,
+    )
+    b.box(mat_blade, (0.0068, 0.0010, 0.0010), (0.0, 0.0, 0.0087), xf=M_s, tile=0.04)
+
+    build_with_ao(b, coll, name, floor_z=floor_z, samples=16, min_ao=0.52)
+
+
+def _build_hero_balance_scale(coll, mats, M_world, name, floor_z=0.0):
+    """Museum-grade antique Cambodian apothecary & grocery brass pan balance:
+      - Stepped molded dark-teak plinth base on 4 turned brass bun feet with decorative front plaque
+      - 5 graduated turned brass gram weights (100g..5g) seated cleanly in front deck sockets
+      - Turned fluted antique-brass pillar with cast-iron collar, lyre fulcrum arch & steel pointer needle
+      - Sculpted tapered double-bellied brass balance beam with swan-neck end hooks
+      - TWO SOLID DOUBLE-WALLED HAMMERED BRASS PANS (verified outward normals on inner & outer bowls —
+        100% visible from above & below!) suspended on 3 taut brass chains each."""
+    b = SC.Batch(name)
+    wood = mats["dark_teak"]
+    iron = mats["forged_iron"]
+    brass = mats["brass"]
+    steel = mats["brushed_steel"]
+
+    # 1. Stepped dark-teak plinth base on 4 turned antique-brass bun feet (z = 0.000..0.048)
+    for sx in (-0.068, 0.068):
+        for sy in (-0.152, 0.152):
+            b.lathe(
+                brass,
+                [(0.0, 0.0), (0.011, 0.0), (0.014, 0.004), (0.012, 0.010), (0.0, 0.010)],
+                xf=M_world @ place(sx, sy, 0.0), segments=12, cap=False, tile=0.12,
+            )
+    b.box(wood, (0.168, 0.344, 0.015), (0.0, 0.0, 0.0155), xf=M_world, chamfer=0.003, tile=0.35)
+    b.box(wood, (0.156, 0.330, 0.014), (0.0, 0.0, 0.0295), xf=M_world, chamfer=0.002, tile=0.35)
+    b.box(wood, (0.162, 0.336, 0.013), (0.0, 0.0, 0.0420), xf=M_world, chamfer=0.003, tile=0.35)
+    # Inlaid antique-brass front decorative scale badge plate
+    b.box(brass, (0.003, 0.072, 0.018), (0.080, 0.0, 0.0295), xf=M_world, chamfer=0.001, tile=0.15)
+    # Recessed dark-iron base ring plate under pillar
+    b.lathe(
+        iron,
+        [(0.0, 0.048), (0.042, 0.048), (0.040, 0.055), (0.030, 0.060), (0.0, 0.060)],
+        xf=M_world, segments=22, cap=False, tile=0.2,
+    )
+
+    # 2. Five graduated turned brass gram weights seated neatly on front deck (x = +0.050, z = 0.0485)
+    weight_specs = [
+        (-0.092, 0.0145, 0.026),
+        (-0.050, 0.0120, 0.022),
+        (-0.014, 0.0100, 0.018),
+        (0.018, 0.0082, 0.015),
+        (0.044, 0.0066, 0.0125),
+    ]
+    for wy, wr, wh in weight_specs:
+        # Brass socket collar ring
+        b.lathe(
+            iron,
+            [(0.0, 0.0), (wr + 0.003, 0.0), (wr + 0.003, 0.003), (0.0, 0.003)],
+            xf=M_world @ place(0.048, wy, 0.048), segments=14, cap=False, tile=0.1,
+        )
+        # Turned brass gram weight with shoulder, waist & spherical knob
+        w_prof = [
+            (0.0, 0.0), (wr, 0.0), (wr, wh * 0.62), (wr * 0.86, wh * 0.68),
+            (wr * 0.34, wh * 0.72), (wr * 0.52, wh * 0.86), (wr * 0.42, wh * 0.97), (0.0, wh),
+        ]
+        b.lathe(brass, w_prof, xf=M_world @ place(0.048, wy, 0.0505), segments=16, cap=False, tile=0.12)
+
+    # 3. Turned fluted antique-brass central pillar & classic lyre fulcrum stirrup (z = 0.058..0.405)
+    pillar_prof = [
+        (0.0, 0.058), (0.028, 0.058), (0.025, 0.072), (0.017, 0.086),
+        (0.014, 0.098), (0.015, 0.175), (0.019, 0.182), (0.015, 0.190),
+        (0.0125, 0.285), (0.0165, 0.292), (0.0125, 0.300), (0.0115, 0.335),
+        (0.016, 0.342), (0.0, 0.345),
+    ]
+    b.lathe(brass, pillar_prof, xf=M_world, segments=20, cap=False, tile=0.25)
+
+    # U-shaped antique-brass fulcrum fork/lyre cradling the beam pivot at z = 0.356
+    for sx_f in (-1, 1):
+        lyre_pts = [
+            (0.0, 0.0, 0.340),
+            (sx_f * 0.015, 0.0, 0.346),
+            (sx_f * 0.020, 0.0, 0.365),
+            (sx_f * 0.017, 0.0, 0.392),
+            (0.0, 0.0, 0.404),
+        ]
+        b.tube(brass, [tuple(M_world @ Vector(p)) for p in lyre_pts], 0.0038, sides=8, tile=0.12, cap_end=True)
+    # Finial acorn on top of lyre arch
+    b.lathe(
+        brass,
+        [(0.0, 0.402), (0.007, 0.406), (0.008, 0.414), (0.004, 0.424), (0.0, 0.428)],
+        xf=M_world, segments=12, cap=False, tile=0.08,
+    )
+    # Brushed-steel calibration pointer arch & downward indicator needle
+    ring(b, brass, tuple(M_world @ Vector((0.0, 0.0, 0.298))), tuple(M_world.to_3x3() @ Vector((1.0, 0.0, 0.0))), 0.016, 0.0022, n=18, m=6)
+
+    # 4. Sculpted tapered antique-brass balance beam (slight natural 1.4-deg tilt for realism!)
+    tilt = 0.024
+    M_beam = M_world @ Matrix.Translation((0.0, 0.0, 0.358)) @ Matrix.Rotation(tilt, 4, "X")
+    # Central diamond knife-edge pivot block + delicate downward pointer needle
+    b.box(brass, (0.020, 0.044, 0.022), (0.0, 0.0, 0.0), xf=M_beam, chamfer=0.004, tile=0.15)
+    pole(b, steel, tuple(M_beam @ Vector((-0.020, 0.0, 0.0))), tuple(M_beam @ Vector((0.020, 0.0, 0.0))), 0.0032, 0.0032, sides=8)
+    pole(b, steel, tuple(M_beam @ Vector((0.0, 0.0, -0.010))), tuple(M_beam @ Vector((0.0, 0.0, -0.068))), 0.0024, 0.0006, sides=6)
+
+    # Tapered twin beam arms extending to y = ±0.195 with raised ornamental mid-boss & swan-neck terminal hooks
+    for sy in (-1, 1):
+        arm_pts = [
+            (0.0, sy * 0.018, 0.0),
+            (0.0, sy * 0.080, 0.002),
+            (0.0, sy * 0.145, 0.001),
+            (0.0, sy * 0.195, -0.002),
+        ]
+        b.tube(
+            brass,
+            [tuple(M_beam @ Vector(p)) for p in arm_pts],
+            [0.0092, 0.0074, 0.0056, 0.0042],
+            sides=10, tile=0.2, cap_end=True, flatten=0.68,
+        )
+        # Decorative turned terminal finial + curved swan-neck suspension hook
+        b.lathe(
+            brass,
+            [(0.0, 0.0), (0.0065, 0.0), (0.0075, 0.008), (0.004, 0.016), (0.0, 0.018)],
+            xf=M_beam @ place(0.0, sy * 0.195, -0.002, rx=-sy * math.pi / 2),
+            segments=10, cap=False, tile=0.08,
+        )
+        hook_pts = [
+            (0.0, sy * 0.195, -0.002),
+            (0.0, sy * 0.200, -0.012),
+            (0.0, sy * 0.195, -0.020),
+            (0.0, sy * 0.190, -0.015),
+        ]
+        b.tube(brass, [tuple(M_beam @ Vector(p)) for p in hook_pts], 0.0024, sides=6, tile=0.06, cap_end=True)
+
+        # 5. Suspended SOLID DOUBLE-WALLED hammered antique-brass weighing pan + 3 taut brass chains!
+        # Compute exact world hang point from tilted beam hook so chains hang straight vertically!
+        hook_local = M_world.inverted() @ (M_beam @ Vector((0.0, sy * 0.195, -0.020)))
+        hx, hy, hz = hook_local.x, hook_local.y, hook_local.z
+        # Suspension ring directly under swan-neck hook
+        ring(b, brass, tuple(M_world @ Vector((hx, hy, hz - 0.007))), tuple(M_world.to_3x3() @ Vector((1.0, 0.0, 0.0))), 0.0075, 0.0018, n=14, m=5)
+
+        pan_z = hz - 0.222  # ~0.112..0.122 m above counter (well clear above base plinth z=0.048!)
+        pan_prof = [
+            (0.0, 0.0),
+            (0.040, 0.002),
+            (0.066, 0.009),
+            (0.079, 0.020),
+            (0.083, 0.026),
+            (0.080, 0.0285),
+            (0.075, 0.025),
+            (0.063, 0.014),
+            (0.038, 0.006),
+            (0.0, 0.005),
+        ]
+        lathe_vessel(
+            b, brass, pan_prof,
+            xf=M_world @ place(hx, hy, pan_z),
+            segments=28, u_wrap=2.0, v_span=1.0, smooth=True,
+        )
+        # 3 small brass eyelet lugs & 3 taut brass suspension chains rising from pan rim to top ring
+        top_pt = tuple(M_world @ Vector((hx, hy, hz - 0.012)))
+        for ci in range(3):
+            ca = ci * math.tau / 3.0 + (0.52 if sy < 0 else -0.52)
+            lx = hx + math.cos(ca) * 0.079
+            ly = hy + math.sin(ca) * 0.079
+            lz = pan_z + 0.027
+            ring(b, brass, tuple(M_world @ Vector((lx, ly, lz + 0.003))),
+                 tuple(M_world.to_3x3() @ Vector((-math.sin(ca), math.cos(ca), 0.0))), 0.0042, 0.0014, n=10, m=4)
+            pole(b, brass, tuple(M_world @ Vector((lx, ly, lz + 0.005))), top_pt, 0.0018, 0.0018, sides=6)
+
+        # Resting tiny antique 20g brass calibration weight inside the lower pan (+y side)
+        if sy > 0:
+            b.lathe(
+                brass,
+                [(0.0, 0.0), (0.011, 0.0), (0.011, 0.014), (0.005, 0.017), (0.0065, 0.021), (0.0, 0.023)],
+                xf=M_world @ place(hx + 0.008, hy - 0.005, pan_z + 0.0052),
+                segments=14, cap=False, tile=0.1,
+            )
+
+    build_with_ao(b, coll, name, floor_z=floor_z, samples=22, min_ao=0.42)
+
+
+def _build_hero_sewing_machine(coll, mats, M_world, name, floor_z=0.0):
+    """Photorealistic 1960s–1999 Singer / Butterfly Cast-Iron Treadle Sewing Machine:
+      - Ornate curved cast-iron S-profile A-frame side standards with oval center medallion & claw feet
+      - Openwork grated cast-iron foot treadle, pitman connecting rod & 5-spoke lower band-wheel
+      - Aged dark-teak cabinet tabletop (exact top z = 0.768 m) with inlaid brass tailor's ruler,
+        two-drawer side pedestal box with antique-brass bail pulls & center tilt-out notions pocket
+      - Smoothly sculpted curved black-japanned cast-iron swan-neck head (ZERO clunky boxes!),
+        embossed brass oval maker's badge, hairline gold pinstripe trim, fluted brushed-steel
+        faceplate, tension dial, needle bar, presser foot clamping real folded red krama cloth
+        mid-stitch, 3-spoke brushed-steel handwheel, taut oiled-leather belt & crimson thread spool!"""
+    b = SC.Batch(name)
+    iron = mats["forged_iron"]
+    japan = mats["sewing_japanned"]
+    steel = mats["brushed_steel"]
+    brass = mats["brass"]
+    wood = mats["dark_teak"]
+    belt_mat = mats["oxblood_leather"]
+    thread_red = mats["incense_red"]
+    krama = mats["krama"]
+
+    # 1. Ornate Cast-Iron Treadle Stand (z = 0.000..0.732)
+    for sy in (-0.365, 0.365):
+        # Front & rear gracefully curved S-legs terminating in cast foot pads resting flush on floor
+        for sx in (-1, 1):
+            leg_pts = [
+                (sx * 0.205, sy, 0.012),
+                (sx * 0.185, sy, 0.140),
+                (sx * 0.145, sy, 0.335),
+                (sx * 0.168, sy, 0.560),
+                (sx * 0.200, sy, 0.725),
+            ]
+            b.tube(
+                iron,
+                [tuple(M_world @ Vector(p)) for p in leg_pts],
+                [0.016, 0.014, 0.013, 0.013, 0.015],
+                sides=10, tile=0.25, cap_end=True, flatten=0.75,
+            )
+            # Wide cast footpad touching z = 0.000
+            b.box(iron, (0.056, 0.036, 0.014), (sx * 0.205, sy, 0.007), xf=M_world, chamfer=0.003, tile=0.18)
+        # Top mounting rail, middle cross-bar, lower arched stretcher & vertical filigree ribs
+        b.box(iron, (0.420, 0.028, 0.022), (0.0, sy, 0.724), xf=M_world, chamfer=0.003, tile=0.3)
+        pole(b, iron, tuple(M_world @ Vector((-0.148, sy, 0.335))), tuple(M_world @ Vector((0.148, sy, 0.335))), 0.011, 0.011, sides=8)
+        arch_pts = [(-0.195, sy, 0.095), (-0.11, sy, 0.125), (0.0, sy, 0.135), (0.11, sy, 0.125), (0.195, sy, 0.095)]
+        b.tube(iron, [tuple(M_world @ Vector(p)) for p in arch_pts], 0.010, sides=8, tile=0.2, cap_end=True)
+        # Classic Singer oval filigree medallion ring + radial scrolls inside upper A-frame
+        ring(b, iron, tuple(M_world @ Vector((0.0, sy, 0.525))), tuple(M_world.to_3x3() @ Vector((0.0, 1.0, 0.0))), 0.088, 0.0085, n=22, m=6)
+        ring(b, iron, tuple(M_world @ Vector((0.0, sy, 0.525))), tuple(M_world.to_3x3() @ Vector((0.0, 1.0, 0.0))), 0.044, 0.0065, n=16, m=6)
+        for ka in range(6):
+            aa = ka * math.tau / 6.0
+            pole(
+                b, iron,
+                tuple(M_world @ Vector((math.cos(aa) * 0.044, sy, 0.525 + math.sin(aa) * 0.044))),
+                tuple(M_world @ Vector((math.cos(aa) * 0.155, sy, 0.525 + math.sin(aa) * 0.155))),
+                0.0065, 0.0065, sides=6,
+            )
+        # Lower Gothic arch brace connecting center axle up to middle bar
+        pole(b, iron, tuple(M_world @ Vector((0.0, sy, 0.132))), tuple(M_world @ Vector((0.0, sy, 0.335))), 0.0095, 0.0095, sides=8)
+
+    # Rear cross-brace stretcher & lower treadle pivot axle spanning left to right
+    pole(b, iron, tuple(M_world @ Vector((-0.142, -0.365, 0.315))), tuple(M_world @ Vector((-0.142, 0.365, 0.315))), 0.011, 0.011, sides=8)
+    pole(b, iron, tuple(M_world @ Vector((0.01, -0.365, 0.112))), tuple(M_world @ Vector((0.01, 0.365, 0.112))), 0.0095, 0.0095, sides=8)
+
+    # Openwork grated cast-iron foot treadle pedal (slightly tilted forward for natural rest)
+    M_ped = M_world @ place(0.02, 0.0, 0.118, ry=-0.15)
+    for py in (-0.175, 0.175):
+        b.box(iron, (0.28, 0.018, 0.014), (0.0, py, 0.0), xf=M_ped, chamfer=0.003, tile=0.2)
+    for px in (-0.132, 0.132):
+        b.box(iron, (0.018, 0.368, 0.014), (px, 0.0, 0.0), xf=M_ped, chamfer=0.003, tile=0.2)
+    b.box(iron, (0.26, 0.014, 0.011), (0.0, 0.0, 0.0), xf=M_ped, chamfer=0.002, tile=0.2)
+    for rk in range(7):
+        rx_p = -0.102 + rk * 0.034
+        b.box(iron, (0.010, 0.340, 0.009), (rx_p, 0.0, 0.0), xf=M_ped, chamfer=0.002, tile=0.18)
+
+    # Spoked Cast-Iron Lower Band-Wheel (Flywheel) on +Y side + Pitman Rod to Treadle Pedal
+    fw_c = Vector((0.0, 0.295, 0.365))
+    ring(b, iron, tuple(M_world @ fw_c), tuple(M_world.to_3x3() @ Vector((0.0, 1.0, 0.0))), 0.155, 0.012, n=28, m=8)
+    ring(b, steel, tuple(M_world @ fw_c), tuple(M_world.to_3x3() @ Vector((0.0, 1.0, 0.0))), 0.144, 0.006, n=26, m=6)
+    pole(b, steel, tuple(M_world @ (fw_c + Vector((0, -0.025, 0)))), tuple(M_world @ (fw_c + Vector((0, 0.075, 0)))), 0.013, 0.013, sides=10)
+    b.lathe(
+        iron,
+        [(0.0, -0.022), (0.026, -0.022), (0.026, 0.022), (0.0, 0.022)],
+        xf=M_world @ place(fw_c.x, fw_c.y, fw_c.z, rx=-math.pi / 2), segments=14, cap=False, tile=0.15,
+    )
+    for sk in range(5):
+        sa = sk * math.tau / 5.0
+        sa_mid = sa + 0.16
+        sp_pts = [
+            fw_c,
+            fw_c + Vector((math.cos(sa_mid) * 0.078, 0.0, math.sin(sa_mid) * 0.078)),
+            fw_c + Vector((math.cos(sa) * 0.150, 0.0, math.sin(sa) * 0.150)),
+        ]
+        b.tube(iron, [tuple(M_world @ p) for p in sp_pts], [0.009, 0.0075, 0.007], sides=7, tile=0.15, cap_end=True)
+    # Pitman connecting rod from flywheel eccentric crank down to treadle right corner
+    pole(
+        b, steel,
+        tuple(M_world @ Vector((-0.055, 0.265, 0.345))),
+        tuple(M_ped @ Vector((-0.115, 0.178, 0.005))),
+        0.0065, 0.0065, sides=8,
+    )
+
+    # 2. Aged Dark-Teak Cabinet Tabletop (EXACT top z = 0.768!), 2-Drawer Pedestal & Brass Ruler
+    b.box(wood, (0.460, 0.920, 0.036), (0.0, 0.0, 0.750), xf=M_world, chamfer=0.005, tile=0.55)
+    # Recessed dark metal drip-pan surround + inlaid brass tailor's ruler strip along front edge
+    b.box(iron, (0.192, 0.402, 0.004), (0.0, 0.0, 0.7685), xf=M_world, chamfer=0.001, tile=0.25)
+    b.box(brass, (0.015, 0.360, 0.002), (0.195, 0.180, 0.7688), xf=M_world, tile=0.18)
+    # Two-drawer dark-teak wooden side cabinet box under left end (-y) with brass bail pulls
+    b.box(wood, (0.380, 0.185, 0.215), (0.0, -0.295, 0.624), xf=M_world, chamfer=0.004, tile=0.45)
+    for dz_d in (0.572, 0.674):
+        b.box(wood, (0.016, 0.162, 0.088), (0.193, -0.295, dz_d), xf=M_world, chamfer=0.003, tile=0.30)
+        b.box(brass, (0.004, 0.054, 0.020), (0.202, -0.295, dz_d), xf=M_world, chamfer=0.001, tile=0.1)
+        pull_pts = [
+            (0.203, -0.295 - 0.020, dz_d),
+            (0.214, -0.295 - 0.016, dz_d - 0.014),
+            (0.214, -0.295 + 0.016, dz_d - 0.014),
+            (0.203, -0.295 + 0.020, dz_d),
+        ]
+        b.tube(brass, [tuple(M_world @ Vector(p)) for p in pull_pts], 0.0026, sides=6, tile=0.08, cap_end=True)
+    # Center front tilt-out wooden notions tray with small brass knob
+    b.box(wood, (0.042, 0.240, 0.068), (0.178, 0.0, 0.696), xf=M_world, chamfer=0.003, tile=0.35)
+    b.lathe(
+        brass,
+        [(0.0, 0.0), (0.005, 0.0), (0.004, 0.008), (0.0085, 0.012), (0.007, 0.017), (0.0, 0.018)],
+        xf=M_world @ place(0.198, 0.0, 0.696, ry=math.pi / 2), segments=12, cap=False, tile=0.08,
+    )
+
+    # 3. Iconic Smoothly Curved Black-Japanned Cast-Iron Sewing Head (H at exact tabletop z = 0.768!)
+    H = M_world @ place(0.0, 0.0, 0.768)
+    # Capsule-rounded black-japanned cast-iron bedplate + thin hairline brass trim border
+    b.box(japan, (0.174, 0.340, 0.036), (0.0, 0.0, 0.018), xf=H, chamfer=0.008, tile=0.35)
+    for sy_b in (-0.170, 0.170):
+        b.lathe(
+            japan,
+            [(0.0, 0.0), (0.086, 0.0), (0.087, 0.028), (0.078, 0.036), (0.0, 0.036)],
+            xf=H @ place(0.0, sy_b, 0.0) @ Matrix.Diagonal((1.0, 0.26, 1.0, 1.0)),
+            segments=18, cap=False, tile=0.25,
+        )
+    # Subtle hairline gold decal border along front & rear bedplate top edges (never chunky bricks!)
+    for sx_g in (-0.072, 0.072):
+        b.box(brass, (0.0028, 0.320, 0.0014), (sx_g, 0.0, 0.0365), xf=H, tile=0.15)
+    # Flush brushed-steel throat/needle plate & sliding bobbin cover on left side of bed
+    b.box(steel, (0.086, 0.105, 0.003), (0.0, -0.122, 0.0365), xf=H, chamfer=0.0008, tile=0.18)
+    b.box(steel, (0.056, 0.054, 0.0032), (0.0, -0.158, 0.0366), xf=H, chamfer=0.0006, tile=0.15)
+
+    # Sculpted flared cast-iron pillar base collar (right side y = +0.125)
+    b.lathe(
+        japan,
+        [(0.0, 0.034), (0.064, 0.034), (0.062, 0.052), (0.050, 0.078), (0.043, 0.115), (0.0, 0.115)],
+        xf=H @ place(0.0, 0.125, 0.0) @ Matrix.Diagonal((0.92, 1.0, 1.0, 1.0)),
+        segments=22, cap=False, tile=0.25,
+    )
+    # Smooth continuous curved swan-neck pillar & tapered upper horizontal arm!
+    arm_pts = [
+        (0.0, 0.125, 0.088),
+        (0.0, 0.130, 0.145),
+        (0.0, 0.128, 0.195),
+        (0.0, 0.112, 0.228),
+        (0.0, 0.075, 0.244),
+        (0.0, 0.010, 0.245),
+        (0.0, -0.065, 0.241),
+        (0.0, -0.124, 0.233),
+        (0.0, -0.152, 0.222),
+    ]
+    arm_rad = [0.044, 0.041, 0.039, 0.036, 0.033, 0.030, 0.027, 0.025, 0.024]
+    b.tube(
+        japan,
+        [tuple(H @ Vector(p)) for p in arm_pts],
+        arm_rad,
+        sides=18, tile=0.30, cap_end=True, flatten=0.92,
+    )
+    # Vertical cylindrical cast-iron needle-bar head housing (left end y = -0.152)
+    b.lathe(
+        japan,
+        [(0.0, 0.114), (0.024, 0.114), (0.027, 0.126), (0.027, 0.234), (0.024, 0.244), (0.0, 0.246)],
+        xf=H @ place(0.0, -0.152, 0.0), segments=20, cap=False, tile=0.22,
+    )
+    # Embossed antique-brass oval maker's badge medallion on pillar front + stitch-length thumbscrew
+    b.lathe(
+        brass,
+        [(0.0, 0.0), (0.017, 0.0), (0.017, 0.003), (0.014, 0.0045), (0.0, 0.005)],
+        xf=H @ place(0.039, 0.126, 0.148, ry=math.pi / 2) @ Matrix.Diagonal((1.35, 0.90, 1.0, 1.0)),
+        segments=18, cap=False, tile=0.08,
+    )
+    b.box(steel, (0.004, 0.012, 0.042), (0.044, 0.125, 0.095), xf=H, chamfer=0.001, tile=0.08)
+    b.lathe(
+        brass,
+        [(0.0, 0.0), (0.007, 0.0), (0.008, 0.014), (0.005, 0.018), (0.0, 0.018)],
+        xf=H @ place(0.046, 0.125, 0.098, ry=math.pi / 2), segments=12, cap=False, tile=0.06,
+    )
+    # Delicate gold pinstripe line along front of upper arm (classic Singer filigree silhouette)
+    b.tube(
+        brass,
+        [tuple(H @ Vector((0.032, 0.085, 0.242))), tuple(H @ Vector((0.029, 0.010, 0.244))),
+         tuple(H @ Vector((0.026, -0.065, 0.240))), tuple(H @ Vector((0.025, -0.115, 0.235)))],
+        0.0022, sides=6, tile=0.12, cap_end=True,
+    )
+
+    # 4. Fluted Brushed-Steel Faceplate, Tension Dial, Needle Bar, Presser Foot & Stitched Krama Cloth!
+    b.lathe(
+        steel,
+        [(0.0, 0.0), (0.023, 0.0), (0.024, 0.010), (0.018, 0.014), (0.0, 0.015)],
+        xf=H @ place(0.0, -0.174, 0.178, rx=math.pi / 2) @ Matrix.Diagonal((1.0, 2.45, 1.0, 1.0)),
+        segments=18, cap=False, tile=0.15,
+    )
+    # Top knurled presser-foot pressure thumbscrew + thread take-up lever
+    b.lathe(
+        steel,
+        [(0.0, 0.244), (0.006, 0.244), (0.006, 0.262), (0.0095, 0.264), (0.0095, 0.273), (0.0, 0.274)],
+        xf=H @ place(0.0, -0.152, 0.0), segments=12, cap=False, tile=0.06,
+    )
+    pole(b, steel, tuple(H @ Vector((0.012, -0.168, 0.214))), tuple(H @ Vector((0.036, -0.178, 0.230))), 0.0026, 0.0020, sides=6)
+    # Circular spring-loaded thread tension dial on front (+X) of needle head
+    b.lathe(
+        steel,
+        [(0.0, 0.0), (0.013, 0.0), (0.014, 0.007), (0.011, 0.009), (0.014, 0.012),
+         (0.014, 0.016), (0.008, 0.018), (0.009, 0.024), (0.0, 0.025)],
+        xf=H @ place(0.026, -0.148, 0.168, ry=math.pi / 2), segments=16, cap=False, tile=0.08,
+    )
+    b.lathe(
+        brass,
+        [(0.0, 0.024), (0.0075, 0.024), (0.0075, 0.030), (0.0, 0.031)],
+        xf=H @ place(0.026, -0.148, 0.168, ry=math.pi / 2), segments=12, cap=False, tile=0.06,
+    )
+    # Needle bar, presser bar, pointed sewing needle & dual-toe presser foot
+    pole(b, steel, tuple(H @ Vector((0.0, -0.152, 0.118))), tuple(H @ Vector((0.0, -0.152, 0.064))), 0.0038, 0.0038, sides=8)
+    pole(b, steel, tuple(H @ Vector((0.0, -0.152, 0.066))), tuple(H @ Vector((0.0, -0.152, 0.038))), 0.0011, 0.0005, sides=6)
+    pole(b, steel, tuple(H @ Vector((-0.014, -0.146, 0.118))), tuple(H @ Vector((-0.014, -0.146, 0.048))), 0.0032, 0.0032, sides=8)
+    b.box(steel, (0.026, 0.014, 0.004), (-0.002, -0.152, 0.046), xf=H, chamfer=0.0008, tile=0.06)
+
+    # Folded swatch of red-and-white Cambodian krama cloth mid-stitch under the presser foot!
+    def _krama_fn(u, v):
+        # u along X (-0.062 -> +0.105, draping softly down over bedplate front edge at x > 0.086)
+        # v along Y (-0.175 -> -0.052)
+        px = -0.062 + u * 0.168
+        py = -0.175 + v * 0.124
+        if px <= 0.082:
+            pz = 0.041 + 0.0032 * math.sin(u * math.pi * 2.2 + v * 3.0) * math.sin(v * math.pi)
+        else:
+            over = px - 0.082
+            px = 0.082 + over * 0.55
+            pz = max(0.003, 0.041 - over * 1.45 + 0.002 * math.sin(v * 7.0))
+        return tuple(H @ Vector((px, py, pz)))
+
+    add_grid(b, krama, _krama_fn, nu=16, nv=12, uv_fn=lambda u, v: (u * 0.75, v * 0.65), double_sided=True, smooth=True)
+
+    # 5. Spoked Brushed-Steel Balance Handwheel (y = +0.202, z = 0.196) & Oiled-Leather Drive Belt!
+    hw_c = Vector((0.0, 0.202, 0.196))
+    ring(b, steel, tuple(H @ hw_c), tuple(H.to_3x3() @ Vector((0.0, 1.0, 0.0))), 0.074, 0.0095, n=26, m=8)
+    # Inner pulley drum groove (y = +0.184) where the leather treadle belt rides cleanly
+    b.lathe(
+        steel,
+        [(0.0, -0.026), (0.046, -0.026), (0.042, -0.018), (0.046, -0.010),
+         (0.026, -0.006), (0.026, 0.014), (0.018, 0.022), (0.0, 0.024)],
+        xf=H @ place(hw_c.x, hw_c.y, hw_c.z, rx=-math.pi / 2), segments=20, cap=False, tile=0.14,
+    )
+    for sk in range(3):
+        sa = sk * math.tau / 3.0 + 0.4
+        sp_pts = [
+            hw_c + Vector((math.cos(sa) * 0.022, 0.0, math.sin(sa) * 0.022)),
+            hw_c + Vector((math.cos(sa + 0.18) * 0.048, 0.004, math.sin(sa + 0.18) * 0.048)),
+            hw_c + Vector((math.cos(sa) * 0.072, 0.0, math.sin(sa) * 0.072)),
+        ]
+        b.tube(steel, [tuple(H @ p) for p in sp_pts], [0.0075, 0.0062, 0.0055], sides=7, tile=0.1, cap_end=True)
+
+    # Taut continuous oiled-leather round drive belt linking lower band-wheel to upper handwheel pulley!
+    for sx_b in (-1, 1):
+        b_bot = Vector((sx_b * 0.142, 0.295, 0.365))
+        b_tbl = Vector((sx_b * 0.068, 0.228, 0.768))
+        b_top = Vector((sx_b * 0.042, 0.184, 0.768 + 0.196))
+        b.tube(belt_mat, [tuple(M_world @ b_bot), tuple(M_world @ b_tbl), tuple(M_world @ b_top)], 0.0045, sides=6, tile=0.18, cap_end=True)
+
+    # 6. Top Spool Pin, Wound Crimson Cotton Thread Spool & Taut Thread Path to Tension Dial
+    pole(b, steel, tuple(H @ Vector((0.0, 0.062, 0.268))), tuple(H @ Vector((0.0, 0.062, 0.328))), 0.0024, 0.0022, sides=6)
+    b.lathe(
+        wood,
+        [(0.0, 0.0), (0.0135, 0.0), (0.0135, 0.004), (0.008, 0.006), (0.008, 0.036),
+         (0.0135, 0.038), (0.0135, 0.042), (0.0, 0.042)],
+        xf=H @ place(0.0, 0.062, 0.273), segments=14, cap=False, tile=0.1,
+    )
+    b.lathe(
+        thread_red,
+        [(0.0085, 0.0045), (0.0122, 0.006), (0.0125, 0.021), (0.0122, 0.036), (0.0085, 0.0375)],
+        xf=H @ place(0.0, 0.062, 0.273), segments=16, cap=False, tile=0.06,
+    )
+    # Fine red cotton stitch thread leading cleanly from spool across guide to take-up lever & needle
+    thread_pts = [
+        (0.011, 0.062, 0.294),
+        (0.026, -0.040, 0.262),
+        (0.036, -0.148, 0.180),
+        (0.034, -0.176, 0.228),
+        (0.012, -0.162, 0.112),
+        (0.002, -0.152, 0.050),
+    ]
+    b.tube(thread_red, [tuple(H @ Vector(p)) for p in thread_pts], 0.0010, sides=4, tile=0.05, cap_end=True)
+
+    build_with_ao(b, coll, name, floor_z=floor_z, samples=22, min_ao=0.40)
+
+
+def _build_hero_towel_stack(coll, mats, M_world, name, count=3, depth_x=0.28, width_y=0.21, h_each=0.033, floor_z=0.0, seed=1):
+    """Photorealistic stack of U-folded laundered woven waffle-terry cotton barber/salon towels
+    (`mats['barber_towel']` with softly faded woven navy & crimson dobby stripes).
+    Each towel is sculpted as a plush double-ply U-folded cloth wrap with rounded front spine
+    facing +X, real recessed ply-fold shadow seams on the back & sides, soft central crown,
+    gentle per-towel cloth ripples, and tiny natural stack misalignment (ZERO cartoon blocks!)."""
+    b = SC.Batch(name)
+    mat_towel = mats["barber_towel"]
+
+    hx = depth_x * 0.5
+    hy = width_y * 0.5
+    nu = 28
+    nv = 22
+
+    # Build a closed cross-section curve (x_norm, z_norm) around the U-folded double-ply towel:
+    # u = 0.00..0.38: top ply (-hx -> +hx - r)
+    # u = 0.38..0.54: plush rounded front U-fold spine at +hx (top -> bottom)
+    # u = 0.54..0.92: bottom ply (+hx - r -> -hx)
+    # u = 0.92..1.00: open rear double-ply tuck crease (-hx, bot -> indent -> top)
+    def _section_xz(u, t_h, is_top, t_seed):
+        r_fold = t_h * 0.50
+        x_f = hx - r_fold
+        if u <= 0.38:
+            t = u / 0.38
+            sx = -hx + t * (hx + x_f)
+            # Soft central pillow crown & natural cloth waviness
+            crown = 0.0038 * math.sin(t * math.pi)
+            ripple = 0.0012 * math.sin(t * 7.5 + t_seed * 2.1)
+            sz = t_h + crown + ripple
+        elif u <= 0.54:
+            t = (u - 0.38) / 0.16
+            ang = math.pi * 0.5 - t * math.pi  # +pi/2 (top) -> -pi/2 (bottom)
+            sx = x_f + math.cos(ang) * (r_fold * 1.08)
+            sz = r_fold + math.sin(ang) * r_fold
+        elif u <= 0.92:
+            t = (u - 0.54) / 0.38
+            sx = x_f - t * (hx + x_f)
+            sz = 0.0012 * math.sin(t * math.pi)
+        else:
+            t = (u - 0.92) / 0.08
+            # Inward V-crease at rear showing the two distinct folded fabric layers!
+            indent = math.sin(t * math.pi) * min(0.015, depth_x * 0.07)
+            sx = -hx + indent
+            sz = t * t_h
+        return sx, sz
+
+    z_cursor = 0.0
+    for k in range(count):
+        is_top = (k == count - 1)
+        t_seed = seed * 7.3 + k * 2.9
+        # Gentle organic stagger & rotation so it looks hand-folded, not CAD-cloned
+        yaw_k = math.sin(t_seed) * 0.042
+        dx_k = math.cos(t_seed * 1.3) * 0.0045
+        dy_k = math.sin(t_seed * 1.7) * 0.0055
+        # Lower towels compress slightly under the weight of upper towels
+        t_h = h_each * (0.94 + 0.06 * (k / max(1, count - 1)))
+        Mt = M_world @ place(dx_k, dy_k, z_cursor, rz=yaw_k)
+
+        # Build main U-folded cloth wrap surface with continuous isotropic terry UVs
+        # (v = 0..1 across towel width Y so navy/crimson dobby stripes run cleanly across top & front!)
+        def _wrap_pt(u, v, _Mt=Mt, _th=t_h, _top=is_top, _ts=t_seed):
+            sx, sz = _section_xz(u, _th, _top, _ts)
+            sy = -hy + v * width_y
+            # Subtle soft pillow taper & organic hem ripples along Y width
+            edge_y = math.sin(v * math.pi)
+            wave = 0.0018 * math.sin(v * math.pi * 3.0 + _ts) * math.sin(u * math.tau)
+            if sz > _th * 0.55:
+                sz += 0.0022 * (edge_y ** 0.6) + wave
+                if _top:
+                    # Extra organic relaxed drape corner on top towel
+                    sz += 0.0018 * math.sin(v * 5.2 + sx * 14.0 + _ts)
+            elif sz < _th * 0.45:
+                sz = max(0.0, sz - 0.0005 * edge_y)
+            # Soft inward tuck along side hems at mid-height (shows double-ply crease!)
+            mid_prox = max(0.0, 1.0 - abs(sz - _th * 0.5) / (_th * 0.5))
+            sy *= (1.0 - 0.018 * mid_prox * (0.5 + 0.5 * math.cos(u * math.tau)))
+            return tuple(_Mt @ Vector((sx, sy, sz)))
+
+        add_grid(
+            b, mat_towel, _wrap_pt, nu=nu, nv=nv,
+            uv_fn=lambda u, v, _k=k: (u * 1.45 + _k * 0.11, v),
+            double_sided=False, smooth=True,
+        )
+
+        # Close left (v=0, -Y) and right (v=1, +Y) side faces with recessed horizontal double-ply seam!
+        for s_side, v_val in ((-1, 0.0), (1, 1.0)):
+            s_verts, s_faces, s_uvs = [], [], []
+            # Perimeter ring at side edge + inner recessed crease ring at z = t_h * 0.5
+            perim = []
+            for i in range(nu + 1):
+                u = i / nu
+                sx, sz = _section_xz(u, t_h, is_top, t_seed)
+                # Recessed inner spine point along the double-ply fold line
+                perim.append((u, sx, sz, _wrap_pt(u, v_val)))
+            for i in range(nu):
+                u0, sx0, sz0, p0 = perim[i]
+                u1, sx1, sz1, p1 = perim[i + 1]
+                # Center-line spine recessed 5 mm inward along Y so side edge reads as 2 folded plies!
+                c0 = tuple(Mt @ Vector((sx0 * 0.96, s_side * (hy - 0.006), t_h * 0.50)))
+                c1 = tuple(Mt @ Vector((sx1 * 0.96, s_side * (hy - 0.006), t_h * 0.50)))
+                base = len(s_verts)
+                s_verts.extend([p0, p1, c1, c0])
+                s_uvs.extend([(u0 * 1.45, v_val), (u1 * 1.45, v_val), (u1 * 1.45, 0.5), (u0 * 1.45, 0.5)])
+                if s_side > 0:
+                    s_faces.append((base, base + 1, base + 2, base + 3))
+                else:
+                    s_faces.append((base, base + 3, base + 2, base + 1))
+            b.add(mat_towel, s_verts, s_faces, s_uvs, smooth=True)
+
+        # Stack next towel snugly seated into the plush terry top (zero floating gap!)
+        z_cursor += t_h * 0.94
+
+    build_with_ao(b, coll, name, floor_z=floor_z, samples=24, min_ao=0.38)
+
+
 def build_rebuilt_shops_v7(coll, lib, mats):
-    """Round 9: Rebuilds ALL 8 roadside shops (`0..7`) exteriors & interiors with:
+    """Round 11: Rebuilds ALL 8 roadside shops (`0..7`) exteriors & interiors with:
       - 100% preserved `TEXCOORD_0` & real-world `tile` scaling on EVERY label, wall calendar,
         Khmer newspaper, Hol silk, krama, linen towel, bottle wrap, cigarette pack & CRT screen!
       - Real photogrammetry `jar_plain.glb` + rim-grounded wooden half-lid & carved coconut dipper
         veranda rain jars across ALL 8 shops (`0..7`), replacing ALL cartoon procedural brown jars!
-      - Hero photorealistic Noodle Cart (`r6_noodle_cart` in Shop 0) with weathered plank cabinet,
-        real `cooking_pot.glb`, glistening roast meats, stoneware bowls & real Poly Haven produce!
-      - Hero photorealistic hydraulic oxblood-leather barber/salon chairs (`r6_barber_chair_0/1`
-        in Shop 5, `r6_salon_chair` in Shop 7), `r6_salon_dress_form` & draped `r6_salon_bench_krama`!
-    """
+      - Hero photorealistic Noodle Cart (`r6_noodle_cart` in Shop 0), Moto Air Compressor (Shop 2),
+        Antique Brass Balance Scale (Shop 3), Barber/Salon Chairs (Shops 5 & 7), Cast-Iron Singer
+        Treadle Sewing Machine (Shop 7), Forged-Steel Barber & Tailor Shears (Shops 5 & 7), and
+        U-Folded Waffle-Terry Cotton Towel Stacks (Shops 5, 6 & 7) — with mannequin removed!"""
     sys.path.insert(0, os.path.join(ROOT, "tools", "travel"))
     import shop_fixtures as SF
     import shop_goods as G
@@ -2772,12 +4322,21 @@ def build_rebuilt_shops_v7(coll, lib, mats):
     orig_noodle_cart = SF.noodle_cart
     orig_barber_chair = SF.barber_chair
     orig_salon_chair = SF.salon_chair
+    orig_balance_scale = SF.balance_scale
+    orig_sewing_machine = SF.sewing_machine
+    orig_compressor = SI.compressor
+    orig_scissors = G.scissors
+    orig_towel = G.towel
     SI.place = lambda *a, **kw: [None]
     SI.fill_basket = lambda *a, **kw: None
     SI.ph = lambda *a, **kw: []
     SI.scan = lambda *a, **kw: []
     # Allow `_ph_top` to inspect existing Poly Haven tables in `bpy.data.objects` so table props land at exact height!
     SI._ph_top = lambda _c, idx, key: orig_ph_top(bpy.context.scene.collection, idx, key)
+    # Suppress legacy cartoon scissors, marshmallow towels & mannequin globally across ALL shops!
+    G.scissors = lambda *a, **kw: None
+    G.towel = lambda *a, **kw: None
+    SF.dress_form = lambda *a, **kw: None
 
     Gm = G.materials(shop_m)
     # CRITICAL: Force BOTH `label` and `crt_static` through `__stub__*` materials so `apply-village-round6-patch.mjs`
@@ -2798,15 +4357,33 @@ def build_rebuilt_shops_v7(coll, lib, mats):
         SF.noodle_cart = (lambda *a, **kw: None) if idx == 0 else orig_noodle_cart
         SF.barber_chair = (lambda *a, **kw: None) if idx in (5, 7) else orig_barber_chair
         SF.salon_chair = (lambda *a, **kw: None) if idx == 7 else orig_salon_chair
-        SF.dress_form = (lambda *a, **kw: None) if idx == 7 else orig_dress_form
+        SF.balance_scale = (lambda *a, **kw: None) if idx == 3 else orig_balance_scale
+        SF.sewing_machine = (lambda *a, **kw: None) if idx == 7 else orig_sewing_machine
+        SI.compressor = (lambda *a, **kw: None) if idx == 2 else orig_compressor
 
         if sp["trade"] in SI.DRESS:
             SI.DRESS[sp["trade"]](K, coll, idx, sp, rng, lambda *_: None)
         SI.add_veranda_fences(K, sp)
 
-        # Hero Photorealistic Noodle Cart in Shop 0 (also emits its glass panes & branded condiments into `K`!)
+        # Hero Photorealistic Noodle Cart + Table + Real Instant Noodle Packs in Shop 0!
         if idx == 0:
             _build_hero_noodle_cart(coll, lib, mats, M_shop, K, G, floor_z=SHOP_OZ[idx] + SI.ZV)
+            top0 = SI._ph_top(coll, 0, "wooden_table_02")
+            tz0, c0 = top0 if top0 else (0.912, Vector((1.08, -1.98, 0.0)))
+            _build_hero_noodle_shop_upgrade(coll, mats, M_shop, floor_z=SHOP_OZ[idx], tz=tz0, c=c0)
+
+        # Hero Motor Shop photorealistic PBR air compressor & zero-bug wooden oil crate + draped cloth (Shop 2)!
+        if idx == 2:
+            _build_hero_moto_shop_upgrade(coll, lib, mats, M_shop, floor_z=SHOP_OZ[idx])
+
+        # Hero Grocery Shop clean slatted produce rack, 3 aligned baskets, noodle cartons & antique brass balance scale (Shop 3)!
+        if idx == 3:
+            _build_hero_grocery_organize(coll, lib, mats, M_shop, floor_z=SHOP_OZ[idx])
+            M_scale = M_shop @ Matrix.Translation((-1.14, 1.90, SI.ZI + 0.926)) @ Matrix.Rotation(0.20, 4, "Z")
+            _build_hero_balance_scale(coll, mats, M_scale, "r6_grocery_balance_scale", floor_z=SHOP_OZ[3] + SI.ZI + 0.926)
+
+        # Weathered 1990s–2000s Cambodian vintage enamel advertising signs across the roadside shops!
+        _build_shop_brand_signs(coll, mats, idx, sp, M_shop, floor_z=SHOP_OZ[idx])
 
         # Compact authentic Cambodian stoneware tea trays replacing spread-out European tea sets & Victorian lamps
         # in Shops 1, 3, and 4 (placed at exact `ep1_area_village.glb` veranda tabletop coordinates -> 0 mm floating!)
@@ -2853,91 +4430,40 @@ def build_rebuilt_shops_v7(coll, lib, mats):
         _add_shop_rain_lid_and_dipper(b_rj, mats, rj_world[0], rj_world[1], jar_top, r_mouth, yaw=yaw - 2.35 + 0.12 * (idx % 3))
         build_with_ao(b_rj, coll, f"r6_shop_{idx}_rain_lid", floor_z=jar_top, samples=18, min_ao=0.45)
 
-        # Hero photorealistic hydraulic barber chairs in Shop 5 (Barber)
+        # Hero photorealistic Barber Shop props (Shop 5): hydraulic chairs, forged-steel shears & U-folded cotton towels!
         if idx == 5:
             for ci, cy_b in enumerate((-0.62, 0.72)):
                 M_ch = M_shop @ Matrix.Translation((-1.8, cy_b, SI.ZI)) @ Matrix.Rotation(math.pi, 4, "Z")
                 _build_hero_barber_chair(coll, mats, M_ch, f"r6_barber_chair_{ci}", floor_z=SHOP_OZ[5] + SI.ZI)
+            z_b5 = SI.ZI + 0.918
+            M_sc5_0 = M_shop @ Matrix.Translation((SI.BACK + 0.32, -0.55, z_b5)) @ Matrix.Rotation(0.40, 4, "Z")
+            M_sc5_1 = M_shop @ Matrix.Translation((SI.BACK + 0.34, 0.45, z_b5)) @ Matrix.Rotation(-1.00, 4, "Z")
+            _build_hero_scissors(coll, mats, M_sc5_0, "r6_barber_scissors_0", scale=1.0, style="barber", floor_z=SHOP_OZ[5] + z_b5)
+            _build_hero_scissors(coll, mats, M_sc5_1, "r6_barber_scissors_1", scale=1.0, style="barber", floor_z=SHOP_OZ[5] + z_b5)
+            M_tw5 = M_shop @ Matrix.Translation((SI.BACK + 0.21, 1.07, z_b5)) @ Matrix.Rotation(0.03, 4, "Z")
+            _build_hero_towel_stack(coll, mats, M_tw5, "r6_shop_5_towels", count=4, depth_x=0.27, width_y=0.21, h_each=0.032, floor_z=SHOP_OZ[5] + z_b5, seed=5)
 
-        # Hero Salon upgrades in Shop 7: hydraulic oxblood-leather chair, draped veranda bench krama & dress form!
+        # Hero Dentist upper-shelf folded cotton towels (Shop 6)
+        if idx == 6:
+            z_s6 = SI.ZI + 1.25 + 0.432
+            M_tw6 = M_shop @ Matrix.Translation((SI.BACK + 0.11, -0.18, z_s6)) @ Matrix.Rotation(0.02, 4, "Z")
+            _build_hero_towel_stack(coll, mats, M_tw6, "r6_shop_6_towels", count=3, depth_x=0.18, width_y=0.21, h_each=0.030, floor_z=SHOP_OZ[6] + z_s6, seed=6)
+
+        # Hero Salon & Tailor upgrades in Shop 7 (Mannequin REMOVED per user request!):
+        # hydraulic oxblood-leather chair, draped veranda bench krama, forged-steel salon shears,
+        # U-folded cotton towels, cast-iron Singer/Butterfly treadle sewing machine & heavy tailor shears!
         if idx == 7:
             M_sch = M_shop @ Matrix.Translation((-1.9, 0.0, SI.ZI)) @ Matrix.Rotation(math.pi, 4, "Z")
             _build_hero_barber_chair(coll, mats, M_sch, "r6_salon_chair", floor_z=SHOP_OZ[7] + SI.ZI)
             _build_hero_bench_krama(coll, mats, M_shop, floor_z=SHOP_OZ[7])
-
-            DF = M_shop @ Matrix.Translation((-0.6, 1.4, SI.ZI))
-            b_df = SC.Batch("r6_salon_dress_form")
-            # Turned dark-teak center pole, decorative top neck finial & scrolled 3-legged tripod base
-            pole(b_df, mats["dark_teak"], tuple(DF @ Vector((0, 0, 0.28))), tuple(DF @ Vector((0, 0, 0.94))), 0.015, 0.014, sides=12)
-            b_df.lathe(
-                mats["dark_teak"],
-                [(0.0, 0.0), (0.044, 0.0), (0.046, 0.014), (0.032, 0.026), (0.020, 0.042),
-                 (0.026, 0.056), (0.014, 0.072), (0.0, 0.078)],
-                xf=DF @ place(0, 0, 1.525), segments=16, cap=False, tile=0.25,
-            )
-            b_df.lathe(
-                mats["brass"],
-                [(0.0, 0.0), (0.047, 0.0), (0.047, 0.010), (0.0, 0.010)],
-                xf=DF @ place(0, 0, 1.518), segments=18, cap=False, tile=0.15,
-            )
-            b_df.lathe(
-                mats["dark_teak"],
-                [(0.0, 0.26), (0.034, 0.27), (0.042, 0.31), (0.032, 0.35), (0.020, 0.38), (0.0, 0.38)],
-                xf=DF, segments=14, cap=False, tile=0.3,
-            )
-            for k_leg in range(3):
-                a_l = k_leg * math.tau / 3.0 + 0.3
-                p_top = tuple(DF @ Vector((math.cos(a_l) * 0.028, math.sin(a_l) * 0.028, 0.31)))
-                p_mid = tuple(DF @ Vector((math.cos(a_l) * 0.16, math.sin(a_l) * 0.16, 0.17)))
-                p_bot = tuple(DF @ Vector((math.cos(a_l) * 0.27, math.sin(a_l) * 0.27, 0.012)))
-                b_df.tube(mats["dark_teak"], [p_top, p_mid, p_bot], 0.0135, sides=10, tile=0.2, cap_end=True)
-                b_df.lathe(mats["brass"], [(0.0, 0.0), (0.015, 0.0), (0.014, 0.020), (0.0, 0.022)],
-                           xf=DF @ place(math.cos(a_l) * 0.27, math.sin(a_l) * 0.27, 0.0), segments=10, cap=False, tile=0.15)
-
-            # Real photographic woven unbleached linen torso (`mats["cotton_cloth"]`) with cylindrical UVs!
-            torso_prof = [
-                (0.0, 0.0), (0.118, 0.0), (0.136, 0.065), (0.126, 0.155), (0.104, 0.240),
-                (0.126, 0.325), (0.140, 0.400), (0.128, 0.462), (0.088, 0.502),
-                (0.046, 0.522), (0.042, 0.580), (0.046, 0.602), (0.0, 0.608),
-            ]
-            T_torso = DF @ Matrix.Translation((0, 0, 0.92)) @ Matrix.Diagonal((0.78, 1.0, 1.0, 1.0))
-            lathe_vessel(b_df, mats["cotton_cloth"], torso_prof, xf=T_torso, segments=32, u_wrap=2.2, v_span=1.6)
-
-            # Finely pleated traditional Cambodian Hol silk skirt (`mats["hol_silk"]`) with CRISP cylindrical UVs (ZERO stretching!)
-            skirt_prof = [
-                (0.215, -0.49), (0.205, -0.38), (0.188, -0.22), (0.166, -0.06),
-                (0.145, 0.08), (0.131, 0.172), (0.124, 0.178),
-            ]
-            lathe_vessel(
-                b_df, mats["hol_silk"], skirt_prof, xf=T_torso, segments=40, u_wrap=2.0, v_span=1.15,
-                radial=lambda a, h: 1.0 + 0.024 * math.sin(a * 16.0) * max(0.05, 1.0 - (h + 0.49) / 0.68),
-            )
-            # Woven dark-crimson silk sash (`mats["krama"]`) tied snugly around waistline
-            sash_prof = [(0.133, 0.158), (0.136, 0.178), (0.130, 0.202), (0.122, 0.214)]
-            lathe_vessel(b_df, mats["krama"], sash_prof, xf=T_torso, segments=32, u_wrap=3.0, v_span=0.35)
-            # Tailored linen princess seam trim & soft braided measuring tape draped naturally over neck
-            def _torso_r(zq):
-                for (r0, z0), (r1, z1) in zip(torso_prof, torso_prof[1:]):
-                    if z0 <= zq <= z1 and z1 > z0:
-                        return r0 + (r1 - r0) * ((zq - z0) / (z1 - z0))
-                return 0.045
-
-            def _front_pt(y_p, zq):
-                rr = _torso_r(zq)
-                x_e = math.sqrt(max(0.0, rr * rr - y_p * y_p))
-                return tuple(DF @ Vector((0.78 * x_e + 0.0045, y_p, 0.92 + zq)))
-
-            tape_pts = [
-                _front_pt(-0.040, 0.24), _front_pt(-0.042, 0.32), _front_pt(-0.044, 0.40),
-                _front_pt(-0.044, 0.47), _front_pt(-0.036, 0.52),
-                tuple(DF @ Vector((0.0, -0.044, 0.92 + 0.534))),
-                tuple(DF @ Vector((-(0.78 * 0.043 + 0.0045), 0.0, 0.92 + 0.538))),
-                tuple(DF @ Vector((0.0, 0.044, 0.92 + 0.534))),
-                _front_pt(0.036, 0.52), _front_pt(0.044, 0.47), _front_pt(0.044, 0.40),
-                _front_pt(0.042, 0.32), _front_pt(0.040, 0.26),
-            ]
-            b_df.tube(mats["hemp_rope"], tape_pts, 0.0045, sides=6, tile=0.08, cap_end=True)
-            build_with_ao(b_df, coll, "r6_salon_dress_form", floor_z=SHOP_OZ[7] + SI.ZV, samples=22, min_ao=0.40)
+            z_c7 = SI.ZI + 0.898
+            M_sc7 = M_shop @ Matrix.Translation((SI.BACK + 0.30, 0.28, z_c7)) @ Matrix.Rotation(-0.60, 4, "Z")
+            _build_hero_scissors(coll, mats, M_sc7, "r6_salon_scissors_0", scale=1.0, style="barber", floor_z=SHOP_OZ[7] + z_c7)
+            M_tw7 = M_shop @ Matrix.Translation((SI.BACK + 0.21, 0.66, z_c7)) @ Matrix.Rotation(0.02, 4, "Z")
+            _build_hero_towel_stack(coll, mats, M_tw7, "r6_shop_7_towels", count=3, depth_x=0.28, width_y=0.21, h_each=0.033, floor_z=SHOP_OZ[7] + z_c7, seed=7)
+            # Hero Cast-Iron Singer/Butterfly Treadle Sewing Machine (sewing-table shears removed per user request!)
+            M_sew = M_shop @ Matrix.Translation((-1.10, -1.70, SI.ZI))
+            _build_hero_sewing_machine(coll, mats, M_sew, "r6_salon_sewing_machine", floor_z=SHOP_OZ[7] + SI.ZI)
 
     # Restore monkeypatches cleanly
     SI.place = orig_place
@@ -2949,6 +4475,11 @@ def build_rebuilt_shops_v7(coll, lib, mats):
     SF.noodle_cart = orig_noodle_cart
     SF.barber_chair = orig_barber_chair
     SF.salon_chair = orig_salon_chair
+    SF.balance_scale = orig_balance_scale
+    SF.sewing_machine = orig_sewing_machine
+    SI.compressor = orig_compressor
+    G.scissors = orig_scissors
+    G.towel = orig_towel
 
 
 # ------------------------------------------------------------------ Sanity Audit & Main

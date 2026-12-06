@@ -244,5 +244,6 @@ export class PagodaKrasue {
     this.flight = null;
     this.model?.root.setEnabled(false);
     this.lament?.stop();
+    this.game.player?.stabilizeCamera?.();
   }
 }

@@ -66,10 +66,10 @@ export const onGround = (feet: { y: number }): boolean => feet.y < 1.3;
  * open and lit to the rain with nobody inside, everything left mid-task — a steaming noodle
  * pot, a cigarette burning down in its tin ashtray, and a cooling motorbike engine ticking.
  */
-/** The noodle stall left mid-meal: the pot on its stove, the ashtray on the table by the lamp. */
+/** The noodle stall left mid-meal: the pot on its stove, the ashtray at the far corner beside the bottles. */
 export const NOODLE = {
   pot: new Vector3(1.196, 1.204, 58.576),
-  ashtray: new Vector3(-2.068, 1.456, 57.395),
+  ashtray: new Vector3(-2.62, 1.456, 57.38),
 } as const;
 /** The moto shop's bench: an engine on it, just run and stopped, ticking as it cools. */
 export const MOTO_ENGINE = new Vector3(12.6, 1.0, 61.0);
