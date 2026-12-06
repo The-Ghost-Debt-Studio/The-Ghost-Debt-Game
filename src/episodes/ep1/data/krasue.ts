@@ -67,6 +67,69 @@ export const KRASUE_PADDY_PATHS: readonly PaddyFlightPath[] = [
   },
 ];
 
+export type RooftopSide = "south" | "north";
+
+/**
+ * Exact height (Babylon Y) of the main house's sloped attic roof ridge & tile planes at `z`.
+ * Ridge runs east-west at `z = -16.0, y = 10.65`, sloping down at `0.90 m/m` toward north & south eaves.
+ */
+export function atticRoofSurfaceY(z: number): number {
+  return Math.max(5.3, 10.65 - 0.9 * Math.abs(z + 16.0));
+}
+
+/**
+ * Visible standoff point right OUTSIDE the sloped wooden roof rafters (`south` or `north` face)
+ * ~3.4–4.2 m in front of Sora (at a natural 30°–42° upward elevation — never 90° straight above
+ * her head where the 42° vertical FOV would hide it!), keeping the Krasue strictly outside the roof.
+ */
+export function rooftopOverheadAnchor(
+  target: { x: number; z: number },
+  side: RooftopSide = "south",
+  clearance = 1.05,
+): Vector3 {
+  const cx = Math.max(-4.2, Math.min(4.2, target.x));
+  const cz =
+    side === "south"
+      ? Math.max(-14.4, Math.min(-12.8, target.z + 3.6))
+      : Math.max(-19.2, Math.min(-17.6, target.z - 3.6));
+  return new Vector3(cx, atticRoofSurfaceY(cz) + clearance, cz);
+}
+
+/**
+ * Sloped-roof flyby routes gliding right OUTSIDE the open wooden roof rafters & battens
+ * (`roof_s_rafters` / `roof_n_rafters`, `x ∈ [-4.4, +4.4]`) — starting ALREADY visible through
+ * the rafters (never hidden behind the solid end gables at `x = ±6`) at a natural 30°–42° upward
+ * angle so Sora unmistakably spots the glowing Krasue and must close her lamp (`F`) and crouch (`C`).
+ */
+export const KRASUE_ROOFTOP_PATHS: Readonly<Record<RooftopSide, PaddyFlightPath>> = {
+  south: {
+    id: "rooftop_south_rafters",
+    baseRedness: 0.0,
+    waypoints: [
+      new Vector3(-1.4, 9.35, -13.4),
+      new Vector3(1.2, 9.55, -13.6),
+      new Vector3(3.6, 9.25, -13.2),
+      new Vector3(1.6, 9.85, -14.1),
+      new Vector3(-1.8, 9.3, -13.3),
+      new Vector3(-4.4, 9.8, -13.8),
+      new Vector3(-14.0, 12.8, -10.5),
+    ],
+  },
+  north: {
+    id: "rooftop_north_rafters",
+    baseRedness: 0.0,
+    waypoints: [
+      new Vector3(1.4, 9.35, -18.6),
+      new Vector3(-1.2, 9.55, -18.4),
+      new Vector3(-3.6, 9.25, -18.8),
+      new Vector3(-1.6, 9.85, -17.9),
+      new Vector3(1.8, 9.3, -18.7),
+      new Vector3(4.4, 9.8, -18.2),
+      new Vector3(14.0, 12.8, -21.5),
+    ],
+  },
+};
+
 /** Still exported for window sight/framing checks inside Yay Mey's room. */
 export const KRASUE_WINDOWS = [
   {
@@ -83,6 +146,28 @@ export const KRASUE_WINDOWS = [
   },
 ] as const;
 export type KrasueWindow = (typeof KRASUE_WINDOWS)[number];
+
+/** True when Sora is standing up inside the main house's attic / rooftop room (`y >= 4.9 m`). */
+export function inAtticRoom(feet: { x: number; y: number; z: number }): boolean {
+  return Math.abs(feet.x) < 6.0 && feet.z > -22.2 && feet.z < -11.4 && feet.y >= 4.9;
+}
+
+/**
+ * Chooses the sloped roof face (`south` or `north` rafters) clearly visible in front of Sora:
+ * avoids picking the cramped eave directly behind/against her when near a wall, and otherwise
+ * picks whichever roof slope she is currently facing (`forwardZ >= 0` -> south rafters).
+ */
+export function rooftopSideFor(
+  feet: { x: number; y: number; z: number },
+  forwardZ?: number,
+): RooftopSide {
+  if (feet.z < -17.8) return "south";
+  if (feet.z > -14.2) return "north";
+  if (forwardZ !== undefined && Math.abs(forwardZ) > 0.2) {
+    return forwardZ >= 0 ? "south" : "north";
+  }
+  return feet.z <= -16.0 ? "south" : "north";
+}
 
 /** True when Sora is outdoors near the fields, track, or yard (exposed to paddy sky). */
 export function exposedToPaddies(feet: { x: number; y: number; z: number }): boolean {
