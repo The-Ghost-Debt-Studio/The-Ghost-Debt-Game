@@ -46,6 +46,30 @@ export interface SpatialOptions {
 }
 
 /**
+ * Default mix bus trims: keep continuous background beds (ambience, room, music)
+ * calm and non-fatiguing while letting dialogue (`voice`) and haunted scares
+ * (`threat`) cut through with crisp, unmuted impact under the master limiter.
+ */
+export const BUS_DEFAULTS: Record<BusName, number> = {
+  ambience: 0.72,
+  room: 0.72,
+  music: 0.76,
+  sfx: 0.86,
+  voice: 1.0,
+  ui: 0.85,
+  threat: 1.12,
+};
+
+/** Combines independent ambience ducking sources without one clobbering another. */
+export function composeDuckFactor(factors: Iterable<number>): number {
+  let lowest = 1;
+  for (const f of factors) {
+    if (Number.isFinite(f)) lowest = Math.min(lowest, f);
+  }
+  return Math.max(0.02, Math.min(1, lowest));
+}
+
+/**
  * Buses sent into the space's reverb, and how much.
  * Open-air field recordings on `ambience` stay dry so real outdoor acoustics are never
  * smeared into noisy wash; `sfx`, `threat`, and `voice` get crisp, restrained spatial glue.
@@ -100,6 +124,11 @@ export class AudioSystem {
   private space: AcousticSpace | null = null;
   private reverb: { convolver: ConvolverNode; gain: GainNode } | null = null;
   private readonly impulses = new Map<AcousticSpace, AudioBuffer>();
+  private readonly bufferCache = new Map<string, Promise<AudioBuffer | null>>();
+  private readonly duckChannels = new Map<string, number>();
+  private unlockInflight: Promise<void> | null = null;
+  private visibilityGain: GainNode | null = null;
+  private wasRunningBeforeHide = false;
 
   private constructor(
     readonly engine: AudioEngineV2,
@@ -108,7 +137,10 @@ export class AudioSystem {
     private readonly acoustics: Acoustics | null,
     /** The last node before the speakers, after the master limiter (for meters). */
     readonly master: AudioNode | null = null,
-  ) {}
+    visibilityGain: GainNode | null = null,
+  ) {
+    this.visibilityGain = visibilityGain;
+  }
 
   /**
    * @param audioContext an `OfflineAudioContext` renders silently to a buffer
@@ -128,28 +160,70 @@ export class AudioSystem {
     const buses = Object.fromEntries(
       await Promise.all(names.map(async (n) => [n, await engine.createBusAsync(n)] as const)),
     ) as Record<BusName, AudioBus>;
+    for (const name of names) buses[name].volume = BUS_DEFAULTS[name];
     const context = (engine as unknown as { _audioContext: BaseAudioContext })._audioContext;
-    const master = AudioSystem.limit(engine, context);
+    const limited = AudioSystem.limit(engine, context);
     const acoustics = AudioSystem.wire(engine, buses, context);
-    const sys = new AudioSystem(engine, buses, context, acoustics, master);
+    const sys = new AudioSystem(
+      engine,
+      buses,
+      context,
+      acoustics,
+      limited?.master ?? null,
+      limited?.visibility ?? null,
+    );
     if (!audioContext && typeof window !== "undefined") {
       const resumeOnGesture = () => {
-        if (context.state === "suspended") void sys.unlock().catch(() => undefined);
+        const state = context.state as string;
+        if (state === "suspended" || state === "interrupted") {
+          void sys.unlock().catch(() => undefined);
+        }
       };
       window.addEventListener("pointerdown", resumeOnGesture, { passive: true });
       window.addEventListener("keydown", resumeOnGesture, { passive: true });
       // A touch only counts as a gesture that may start sound when it lifts (iOS).
       window.addEventListener("pointerup", resumeOnGesture, { passive: true });
       window.addEventListener("touchend", resumeOnGesture, { passive: true });
+      if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", () => sys.handleVisibilityChange());
+      }
     }
     return sys;
+  }
+
+  /**
+   * Smoothly mutes and pauses audio when the player switches tabs, and restores
+   * it cleanly when they return so background loops never drone out of focus.
+   */
+  private handleVisibilityChange(): void {
+    if (typeof document === "undefined") return;
+    const ctx = this.context as AudioContext;
+    const hidden = document.hidden;
+    const vis = this.visibilityGain;
+    if (vis) {
+      const now = this.context.currentTime;
+      vis.gain.cancelScheduledValues(now);
+      vis.gain.setTargetAtTime(hidden ? 0 : 1, now, hidden ? 0.03 : 0.08);
+    }
+    if (hidden) {
+      this.wasRunningBeforeHide = ctx.state === "running";
+      if (this.wasRunningBeforeHide && typeof ctx.suspend === "function") {
+        void ctx.suspend().catch(() => undefined);
+      }
+    } else if (this.wasRunningBeforeHide && typeof ctx.resume === "function") {
+      this.wasRunningBeforeHide = false;
+      void ctx.resume().catch(() => undefined);
+    }
   }
 
   /**
    * Puts the master limiter between Babylon's main output and the speakers. Left
    * out, and the mix runs as before, if the graph is not the plain Web Audio one.
    */
-  private static limit(engine: AudioEngineV2, context: BaseAudioContext): AudioNode | null {
+  private static limit(
+    engine: AudioEngineV2,
+    context: BaseAudioContext,
+  ): { master: AudioNode; visibility: GainNode } | null {
     const mainOut = (engine as unknown as { mainOut?: { _inNode?: AudioNode | null } }).mainOut;
     const out = mainOut?._inNode;
     if (!out || typeof context.createDynamicsCompressor !== "function") return null;
@@ -162,12 +236,14 @@ export class AudioSystem {
       limiter.release.value = LIMITER.release;
       const trim = context.createGain();
       trim.gain.value = 10 ** (-compressorMakeupDb(LIMITER.threshold, LIMITER.ratio) / 20);
+      const visibility = context.createGain();
+      visibility.gain.value = 1;
       const destination =
         (engine as unknown as { _audioDestination?: AudioNode })._audioDestination ??
         context.destination;
       out.disconnect();
-      out.connect(limiter).connect(trim).connect(destination);
-      return trim;
+      out.connect(limiter).connect(trim).connect(visibility).connect(destination);
+      return { master: trim, visibility };
     } catch (error) {
       console.warn("[AudioSystem] no master limiter", error);
       return null;
@@ -255,8 +331,16 @@ export class AudioSystem {
     if (old) {
       old.gain.gain.setTargetAtTime(0, now, tau);
       setTimeout(() => {
-        acoustics.send.disconnect(old.convolver);
-        old.gain.disconnect();
+        try {
+          acoustics.send.disconnect(old.convolver);
+        } catch {
+          // Already disconnected during cleanup or rapid transition.
+        }
+        try {
+          old.gain.disconnect();
+        } catch {
+          // Already disconnected.
+        }
       }, fade * 2000);
     }
   }
@@ -267,21 +351,50 @@ export class AudioSystem {
   }
 
   /**
-   * Ducks the open-air ambience and room bed together (e.g. a brief vacuum of
-   * near-silence right before a major scare), then restores them with `factor = 1`.
+   * Sets a named ducking channel on the open-air ambience and room beds together
+   * (e.g. `"voice"` under dialogue, `"vacuum"` before a major scare). Multiple
+   * callers compose cleanly via the lowest active factor so releasing one never
+   * cancels another. Pass `factor = 1` to release `key`.
    */
-  duckAmbience(factor: number, fade = 0.6): void {
+  setAmbienceDuck(key: string, factor: number, fade = 0.6): void {
+    const clamped = Math.max(0.02, Math.min(1, factor));
+    if (clamped >= 0.999) this.duckChannels.delete(key);
+    else this.duckChannels.set(key, clamped);
     const acoustics = this.acoustics;
     if (!acoustics) return;
-    const clamped = Math.max(0.02, Math.min(1, factor));
+    const effective = composeDuckFactor(this.duckChannels.values());
     const now = this.context.currentTime;
     const tau = Math.max(0.015, fade / 3);
-    acoustics.ambienceDuck.gain.setTargetAtTime(clamped, now, tau);
-    acoustics.roomDuck?.gain.setTargetAtTime(clamped, now, tau);
+    acoustics.ambienceDuck.gain.setTargetAtTime(effective, now, tau);
+    acoustics.roomDuck?.gain.setTargetAtTime(effective, now, tau);
+  }
+
+  /**
+   * Ducks the open-air ambience and room bed together (e.g. under dialogue or a
+   * brief vacuum of near-silence before a scare), then restores with `factor = 1`.
+   */
+  duckAmbience(factor: number, fade = 0.6): void {
+    this.setAmbienceDuck("default", factor, fade);
   }
 
   async unlock(): Promise<void> {
-    await this.engine.unlockAsync();
+    if (this.unlockInflight) return this.unlockInflight;
+    this.unlockInflight = (async () => {
+      try {
+        await this.engine.unlockAsync();
+        const ctx = this.context as AudioContext;
+        const state = ctx.state as string;
+        if (
+          (state === "suspended" || state === "interrupted") &&
+          typeof ctx.resume === "function"
+        ) {
+          await ctx.resume();
+        }
+      } finally {
+        this.unlockInflight = null;
+      }
+    })();
+    return this.unlockInflight;
   }
 
   /** The listener follows this node (the player's camera): position and turn. */
@@ -299,19 +412,28 @@ export class AudioSystem {
 
   /**
    * Fetches and decodes the first of `urls` this browser can play (Opus first,
-   * AAC as the fallback). Null if none loads.
+   * AAC as the fallback), deduplicating repeat or concurrent loads in memory.
+   * Null if none loads.
    */
   async load(urls: string[]): Promise<AudioBuffer | null> {
-    for (const url of urls) {
-      try {
-        const response = await fetch(url);
-        if (!response.ok) continue;
-        return await this.context.decodeAudioData(await response.arrayBuffer());
-      } catch {
-        // Not playable here: try the next format.
+    const key = urls.join("|");
+    const cached = this.bufferCache.get(key);
+    if (cached) return cached;
+    const pending = (async () => {
+      for (const url of urls) {
+        try {
+          const response = await fetch(url);
+          if (!response.ok) continue;
+          return await this.context.decodeAudioData(await response.arrayBuffer());
+        } catch {
+          // Not playable here: try the next format.
+        }
       }
-    }
-    return null;
+      this.bufferCache.delete(key);
+      return null;
+    })();
+    this.bufferCache.set(key, pending);
+    return pending;
   }
 
   /** A sound heard from the listener's own position (Sora's feet, her hands). */
