@@ -3,8 +3,8 @@ import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
@@ -24,6 +24,7 @@ import { seededRandom } from "@/audio/synth";
 import type { VillageLights } from "../act1/VillageLights";
 import { wisp } from "../act1/FuneralRoom";
 import { ep1AudioUrls } from "../audio/VillageAudio";
+import { villageBrandTextureUrl } from "./VillageBrandLibrary";
 import {
   CLOTH,
   COFFIN,
@@ -70,7 +71,7 @@ export class VigilWrongness {
   private readonly steam: ParticleSystem;
   private readonly cloth: Mesh;
   private readonly clothBase: Float32Array;
-  private readonly clothMaterial: StandardMaterial;
+  private readonly clothMaterial: PBRMaterial;
   private readonly shadowShape: HTMLCanvasElement;
   private readonly clothLight: DynamicTexture;
   private shadowAt = -1;
@@ -94,8 +95,9 @@ export class VigilWrongness {
     this.cushionBase = Float32Array.from(this.cushion.getVerticesData("position") ?? []);
     this.dentCushion(game.flags.get("ep1.haunt.monks", false) ? 1 : 0);
 
-    // The white cloth between the west stilts, and the shadow that comes onto it.
-    this.clothMaterial = new StandardMaterial("M_funeral_side_cloth", scene);
+    // The white cotton funeral curtain between the west stilts, and the shadow that comes onto it.
+    // Must be PBRMaterial (never StandardMaterial!) so physical HDR lighting & nightSight never blow it out to neon white!
+    this.clothMaterial = new PBRMaterial("M_funeral_side_cloth", scene);
     this.cloth = this.makeCloth(scene, this.clothMaterial);
     this.clothBase = Float32Array.from(this.cloth.getVerticesData("position") ?? []);
     // Her shadow: painted into the lamp's light through the cotton, so it lies on the
@@ -349,7 +351,7 @@ export class VigilWrongness {
     return this.shadowAt >= 0;
   }
 
-  private makeCloth(scene: Scene, mat: StandardMaterial): Mesh {
+  private makeCloth(scene: Scene, mat: PBRMaterial): Mesh {
     const { u: nu, v: nv } = CLOTH_GRID;
     const positions: number[] = [];
     const uvs: number[] = [];
@@ -383,13 +385,38 @@ export class VigilWrongness {
     data.normals = normals;
     const mesh = new Mesh("funeral_side_cloth", scene);
     data.applyToMesh(mesh, true);
-    mat.diffuseTexture = weave(scene, true);
-    mat.diffuseColor = new Color3(0.9, 0.88, 0.83);
-    mat.specularColor = Color3.Black();
+    const linenBc = new Texture(
+      villageBrandTextureUrl("aged_cotton_linen_bc"),
+      scene,
+      false,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    linenBc.wrapU = linenBc.wrapV = Texture.WRAP_ADDRESSMODE;
+    linenBc.uScale = 3.5;
+    linenBc.vScale = 2.5;
+    const linenN = new Texture(
+      villageBrandTextureUrl("aged_cotton_linen_n"),
+      scene,
+      false,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    linenN.wrapU = linenN.wrapV = Texture.WRAP_ADDRESSMODE;
+    linenN.uScale = 3.5;
+    linenN.vScale = 2.5;
+    linenN.level = 0.85;
+    mat.albedoTexture = linenBc;
+    mat.bumpTexture = linenN;
+    mat.albedoColor = new Color3(0.54, 0.5, 0.44);
+    mat.roughness = 0.94;
+    mat.metallic = 0;
     mat.backFaceCulling = false;
-    // The lamp's light through the cotton from the yard side, round where it hangs.
+    mat.twoSidedLighting = true;
+    // Physically calibrated warm lantern backlight through the cotton (zero blown-out white sheet!)
     mat.emissiveTexture = clothGlow(scene);
-    mat.emissiveColor = Color3.Black();
+    mat.emissiveColor = Color3.White();
+    mat.emissiveIntensity = 0.24;
     mat.maxSimultaneousLights = 8;
     mesh.material = mat;
     mesh.isPickable = false;
@@ -761,11 +788,11 @@ export class VigilWrongness {
     const v = (CLOTH.lamp.y - CLOTH.bottom) / (CLOTH.top - CLOTH.bottom);
     const cx = u * w,
       cy = (1 - v) * h;
-    const g = c.createRadialGradient(cx, cy, 0, cx, cy, w * 0.75);
-    g.addColorStop(0, "rgb(255,196,120)");
-    g.addColorStop(0.25, "rgb(170,118,62)");
-    g.addColorStop(0.6, "rgb(60,38,18)");
-    g.addColorStop(1, "rgb(10,6,3)");
+    const g = c.createRadialGradient(cx, cy, 0, cx, cy, w * 0.72);
+    g.addColorStop(0, "rgb(185,124,62)");
+    g.addColorStop(0.28, "rgb(112,72,34)");
+    g.addColorStop(0.62, "rgb(36,22,10)");
+    g.addColorStop(1, "rgb(6,4,2)");
     c.globalAlpha = 1;
     c.fillStyle = g;
     c.fillRect(0, 0, w, h);
@@ -885,7 +912,7 @@ function weave(scene: Scene, light = false): DynamicTexture {
 /** The lamp's glow through the cotton, as seen from inside (painted by VigilWrongness). */
 function clothGlow(scene: Scene): DynamicTexture {
   const tex = new DynamicTexture("T_funeral_cloth_glow", { width: 512, height: 512 }, scene, true);
-  tex.level = 0.85;
+  tex.level = 1.0;
   return tex;
 }
 

@@ -2,8 +2,8 @@ import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSo
 import type { AudioSystem } from "./AudioSystem";
 import { STING_HIT, pressureBed, ringingEars, sting, type Sting } from "./sounds/dreadSounds";
 
-/** The pressure bed at full dread: quiet, haunting undertone under voices and footsteps. */
-const BED_MAX = 0.22;
+/** The pressure bed at full dread: subtle, brooding undertone under voices and footsteps. */
+const BED_MAX = 0.14;
 
 /**
  * The title screen's dread carried into the game: a pressure bed whose level

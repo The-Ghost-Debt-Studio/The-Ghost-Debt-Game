@@ -12,14 +12,16 @@ import { tintFromHex, type GradeParams } from "@/render/grade";
  */
 export const VILLAGE_NIGHT: Look = {
   ...NIGHT_LOOK,
-  baseExposure: 1.65,
-  maxExposure: 2.4,
-  fogDensity: 0.036,
-  // A dark blue-grey the trees and the sky fade into, as the previews' mist (not black).
-  fogAmbient: [0.016, 0.021, 0.03],
-  clearColor: [0.008, 0.011, 0.015],
-  skyIntensity: 0.27,
-  moonIntensity: 0.17,
+  baseExposure: 1.85,
+  maxExposure: 2.95,
+  fogDensity: 0.028,
+  // Cool moonlit indigo-slate mist so silhouettes, stupas, stilt houses and trails read clearly at night.
+  fogAmbient: [0.024, 0.032, 0.048],
+  clearColor: [0.012, 0.017, 0.026],
+  skyIntensity: 0.42,
+  moonIntensity: 0.29,
+  nightSightRange: 7.2,
+  nightSightIntensity: 2.15,
 };
 
 /**
@@ -40,15 +42,15 @@ export const FUNERAL_GRADE: GradeParams = {
  * to the village's 2.4 (which doubled the mats and lit the jungle beyond).
  */
 export const FUNERAL_LOOK = {
-  baseExposure: 1.06,
-  maxExposure: 1.32,
+  baseExposure: 1.18,
+  maxExposure: 1.58,
   /**
    * Subtle floor under the funeral so turning the lamp off never leaves the player blind;
-   * ActOne expands indoor dark-adaptation further whenever Sora's lamp is off.
+   * ActOne expands dark-adaptation further whenever Sora's lamp is off.
    */
-  nightSight: 0.25,
+  nightSight: 0.45,
   /** Of the village's blue-grey mist light, the share left (the lightning's stays). */
-  mist: 0.08,
+  mist: 0.14,
   grade: FUNERAL_GRADE,
 } as const;
 
@@ -68,11 +70,11 @@ export const HOUSE_GRADE: GradeParams = {
  * enough dark-adaptation range and night sight so rooms stay navigable with the lamp off.
  */
 export const HOUSE_LOOK = {
-  baseExposure: 1.22,
-  maxExposure: 1.64,
+  baseExposure: 1.42,
+  maxExposure: 2.02,
   /** Of the village's night sight, the share left in the rooms with the lamp lit. */
-  nightSight: 0.62,
+  nightSight: 0.78,
   /** Of the village's blue-grey mist light, the share left (the lightning's stays). */
-  mist: 0.42,
+  mist: 0.5,
   grade: HOUSE_GRADE,
 } as const;
