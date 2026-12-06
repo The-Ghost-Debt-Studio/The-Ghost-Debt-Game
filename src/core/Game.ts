@@ -1,5 +1,4 @@
 import { t } from "@/data/strings";
-import { loadNotebookPortraits } from "@/ui/notebook/notebookPortraits";
 import {
   notebookContent as buildNotebookContent,
   type NotebookSnapshot,
@@ -11,6 +10,7 @@ import { keepSurfaceDetail } from "@/render/surfaceDetail";
 import { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { EventBus } from "./EventBus";
@@ -125,6 +125,8 @@ export class Game {
   footsteps: Footsteps | null = null;
   /** Exists once the game has started. */
   sketchbook: Sketchbook | null = null;
+  private readingLight: PointLight | null = null;
+  private readingAge = 0;
   /** The lamp from the save being resumed, if any (the act restores it). */
   savedLamp: SaveData["lamp"] | null = null;
   resumedSave: SaveData | null = null;
@@ -309,11 +311,10 @@ export class Game {
   /** Visual review fixtures can omit audio initialization; normal play enables it. */
   async start({ audio = true }: { audio?: boolean } = {}): Promise<void> {
     this.fade.setLoading(t("loading.engine"), { ratio: null });
-    const [, , , , createdAudio] = await Promise.all([
+    const [, , , createdAudio] = await Promise.all([
       enablePhysics(this.scene),
       loadSketchbookFonts(),
       this.hands.load(),
-      loadNotebookPortraits(),
       audio
         ? AudioSystem.create(undefined, { hideUnmuteButton: true }).catch((error: unknown) => {
             console.warn("[Game] no audio", error);
@@ -652,9 +653,9 @@ export class Game {
     }
   }
 
-  /** The sketchbook in Sora's hands (S5), lit by its own reading light. */
+  /** The sketchbook in Sora's hands (S5), lit evenly at 2048px print clarity across all presets. */
   private createSketchbook(): void {
-    const height = this.preset.name === "low" ? 1024 : 1536;
+    const height = 2048;
     const sketchbook = new Sketchbook(
       this.scene,
       this.episode === 3 ? EP3_SKETCHBOOK : this.episode === 2 ? EP2_SKETCHBOOK : EP1_SKETCHBOOK,
@@ -668,14 +669,27 @@ export class Game {
     // Drawn after the room with its own depth, so the book never sinks into a wall.
     sketchbook.book.setRenderingGroup(1);
     this.scene.setRenderingAutoClearDepthStencil(1, true, true, true);
-    // The room's lights would blow the paper out at 30 cm (S5): one soft light of its own.
-    const reading = new PointLight("reading_light", new Vector3(-0.06, 0.1, 0.08), this.scene);
+    // Distant camera-parented warm key + soft ambient fill keep both leaves evenly lit
+    // and razor-sharp without close-range circular white hotspots washing out the ink.
+    const reading = new PointLight("reading_light", new Vector3(-0.42, 0.58, -0.82), this.scene);
     reading.parent = this.camera;
-    reading.diffuse = new Color3(1, 0.84, 0.64);
-    reading.intensity = 0.22;
+    reading.diffuse = new Color3(1, 0.89, 0.74);
+    reading.intensity = 1.48;
+    reading.range = 6;
     reading.includedOnlyMeshes = sketchbook.book.meshes;
+    this.readingLight = reading;
+    const ambient = new HemisphericLight(
+      "reading_ambient",
+      new Vector3(0.15, 0.8, -0.5),
+      this.scene,
+    );
+    ambient.diffuse = new Color3(0.95, 0.88, 0.76);
+    ambient.groundColor = new Color3(0.28, 0.22, 0.16);
+    ambient.intensity = 0.28;
+    ambient.includedOnlyMeshes = sketchbook.book.meshes;
     for (const light of this.scene.lights)
-      if (light !== reading) light.excludedMeshes.push(...sketchbook.book.meshes);
+      if (light !== reading && light !== ambient)
+        light.excludedMeshes.push(...sketchbook.book.meshes);
   }
 
   private update(): void {
@@ -695,9 +709,17 @@ export class Game {
     if ((this.threatActive || this.hiding || this.satchel.isOpen) && book?.isRaised)
       this.closeSketchbook();
     book?.update(this.deltaSeconds);
+    if (this.readingLight && book?.isVisible) {
+      this.readingAge += this.deltaSeconds;
+      const flicker =
+        1 +
+        0.018 * Math.sin(this.readingAge * 8.7) * Math.sin(this.readingAge * 3.3) +
+        0.01 * Math.sin(this.readingAge * 14.3);
+      this.readingLight.intensity = 1.48 * flicker;
+    }
     this.notebook.update(this.deltaSeconds);
     if (book?.isOpen || book?.isBusy) this.stopInspecting();
-    this.holdResolution(book?.isOpen || book?.isBusy || this.inspecting ? 0.85 : null);
+    this.holdResolution(book?.isOpen || book?.isBusy || this.inspecting ? 1.0 : null);
     const distance = this.inspection
       ? Vector3.Distance(this.camera.globalPosition, this.inspection)
       : 0;
@@ -874,7 +896,8 @@ export class Game {
       return;
     }
     if (!book?.isRaised) return;
-    if (e.code === "KeyA" || e.code === "KeyD") book.turn(e.code === "KeyD" ? 1 : -1);
+    if (e.code === "KeyA" || e.code === "ArrowLeft") book.turn(-1);
+    if (e.code === "KeyD" || e.code === "ArrowRight") book.turn(1);
     const digit = Number(e.code.replace("Digit", ""));
     if (e.code.startsWith("Digit") && digit >= 1 && digit <= SECTIONS.length)
       book.goToSection(SECTIONS[digit - 1].id);

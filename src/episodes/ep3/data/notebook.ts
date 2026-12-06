@@ -92,21 +92,38 @@ export function villageNotebook(
       heading: "The fourth name",
       text: "Sok erased Vuthy and wrote me into the debt. Kanha is my mother. Pich is my brother. The journal was an apology, and a trap.",
     });
-  for (const [id, name, description] of [
-    ["lok", "Pa Lok", "He rowed Kanha here in 1920. His raft is south-west of the market."],
+  for (const [id, name, role, description, emblem] of [
+    [
+      "lok",
+      "Pa Lok",
+      "Boatman · Tonle Sap",
+      "He rowed Kanha here in 1920. His raft is south-west of the market.",
+      "emblem:palok",
+    ],
     [
       "vuthy",
       "Vuthy",
+      "Cousin · Village kin",
       "Grandmother told him whose name was written first. He wants me to leave the seals alone.",
+      "emblem:vuthy",
     ],
-    ["pich", "Pich", "Small footsteps on dry boards. He is leading me away from the water."],
+    [
+      "pich",
+      "Pich",
+      "Child · The flooded clinic",
+      "Small footsteps on dry boards. He is leading me away from the water.",
+      "emblem:pich",
+    ],
   ])
     entries.push({
       id: "ep3:person:" + id,
       beat: "live",
       section: "people",
       heading: name,
+      subtitle: role,
       text: description,
+      drawing: { id: emblem, height: 48 },
+      pageBreakBefore: true,
     });
   for (const id of p.lore)
     entries.push({
