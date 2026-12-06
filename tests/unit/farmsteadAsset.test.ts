@@ -178,4 +178,219 @@ describe.skipIf(isLfsPointer(PATH))("farmsteadAsset (needs the real Git LFS asse
       expect(sack.min[2], `${sackName} clear of rice bin`).toBeGreaterThan(bin.max[2] + 0.1);
     }
   });
+
+  it("keeps Round-6 realism & stair walkthrough invariants (attic headroom, kitchen/servants/Yay Mey/ward rebuilds)", () => {
+    // Removed flat/cartoon/clipping legacy meshes
+    for (const removed of [
+      "fs_kitchen_inside_rk_ash",
+      "fs_kitchen_inside_neakta_laterite",
+      "brass_vase_01.001",
+      "dress_yaymey_pegs_hang_0_hp_pillow_triangle",
+      "dress_loom_silk_1_hp_pillow_triangle",
+      "dress_bedroom_pegs_hang_2_hp_pillow_triangle",
+      "dress_corr_pegs_hang_2_hp_pillow_triangle",
+    ]) {
+      expect(nodes.has(removed), removed).toBe(false);
+    }
+    for (const name of nodes.keys()) {
+      expect(name.startsWith("yaymey_chest"), name).toBe(false);
+    }
+
+    // Rebuilt photorealistic prop sets, ward altars & cabinet collider are present
+    for (const required of [
+      "r6_servants_krama",
+      "r6_servants_bowl_a",
+      "r6_servants_torn_crate",
+      "r6_kitchen_caltex_tin",
+      "r6_kitchen_butcher_stump",
+      "r6_kitchen_cleaver_M_r7_forged_iron",
+      "r6_kitchen_mortar_M_r7_dark_granite",
+      "r6_yaymey_cabinet",
+      "r6_yaymey_vase",
+      "r6_yaymey_tea_table",
+      "r6_yaymey_shawl",
+      "ward_altar_stupas_censer",
+      "ward_altar_neakta_censer",
+      "ward_altar_ruin_censer",
+      "col_yaymey_cabinet",
+    ]) {
+      expect(nodes.has(required), required).toBe(true);
+    }
+
+    // Verify zero kitchen hearth stones clip into `clay_stove.002` (glTF x = -26.32..-25.98)
+    for (const idx of [0, 1, 2]) {
+      const stone = nodes.get(`r6_kitchen_hearth_stone_${idx}`);
+      expect(stone, `r6_kitchen_hearth_stone_${idx}`).toBeTruthy();
+      expect(getBounds(stone!).max[0]).toBeLessThan(-26.4);
+    }
+
+    // Loft stair landing has comfortable >= 1.95 m headroom under attic floor,
+    // >= 1.0 m clear floor east of the bottom steps, and >= 2.0 m clear north of the loom.
+    const steps = getBounds(nodes.get("col_attic_stair_steps")!);
+    const landing = getBounds(nodes.get("col_attic_stair_landing")!);
+    const attic1 = getBounds(nodes.get("col_attic_floor_1")!);
+    const loom = getBounds(nodes.get("col_khmer_loom")!);
+    expect(attic1.min[1] - landing.max[1]).toBeGreaterThanOrEqual(1.95);
+    expect(steps.max[0]).toBeLessThanOrEqual(-4.0);
+    expect(loom.min[2] - steps.max[2]).toBeGreaterThanOrEqual(2.0);
+  });
+
+  it("keeps Round-8 material integrity, grounding, and roadside shop realism invariants", () => {
+    // 1. ZERO unbound `__stub__*` materials anywhere in ep1_area_village.glb
+    const survivingStubs = asset
+      .getRoot()
+      .listMaterials()
+      .map((m) => m.getName())
+      .filter((nm) => nm.startsWith("__stub__"));
+    expect(survivingStubs).toEqual([]);
+
+    // 2. Stub-rebound hero meshes MUST keep their exact textured materials (never collapsed to white M_hp_cotton!)
+    const expectedMats: readonly [string, string][] = [
+      ["r5_attic_stair_M_house_teak", "M_house_teak"],
+      ["r5_attic_stair_M_hr_dark_teak", "M_hr_dark_teak"],
+      ["r4_khmer_loom_M_hr_dark_teak", "M_hr_dark_teak"],
+      ["r4_khmer_loom_M_nr_silk", "M_nr_silk"],
+      ["r4_khmer_loom_M_nr_warp", "M_nr_warp"],
+      ["r4_servants_M_rk_bamboo", "M_rk_bamboo"],
+      ["r4_servants_M_hp_pillow_gingham", "M_hp_pillow_gingham"],
+      ["r4_kitchen_M_rk_boards", "M_rk_boards"],
+    ];
+    for (const [nodeName, expectedMat] of expectedMats) {
+      const node = nodes.get(nodeName);
+      expect(node, nodeName).toBeTruthy();
+      const prims = node!.getMesh()?.listPrimitives() ?? [];
+      expect(prims.length, `${nodeName} primitives`).toBeGreaterThan(0);
+      const mat = prims[0].getMaterial();
+      expect(mat?.getName(), `${nodeName} material`).toBe(expectedMat);
+      expect(mat?.getBaseColorTexture(), `${nodeName} baseColorTexture`).toBeTruthy();
+    }
+
+    // 3. Kanha's doll rests cleanly ON TOP of her floral mattress (zero sinking/clipping)
+    const mattress = getBounds(nodes.get("dress_kanha_hp_pillow_floral")!);
+    for (const dollPart of ["kanha_nr_doll_cloth", "kanha_nr_doll_dress", "kanha_nr_doll_hair"]) {
+      const db = getBounds(nodes.get(dollPart)!);
+      expect(db.min[1], `${dollPart} above mattress`).toBeGreaterThanOrEqual(
+        mattress.max[1] - 0.01,
+      );
+    }
+
+    // 4. Kanha's altar rebuilt (no crude clay lamp / dead marigold stems)
+    expect(nodes.has("kanha_nr_clay_lamp")).toBe(false);
+    expect(nodes.has("kanha_offering_marigold_dead")).toBe(false);
+    expect(nodes.has("r6_kanha_altar_M_r7_dark_teak")).toBe(true);
+    expect(nodes.has("r6_kanha_vase")).toBe(true);
+    expect(nodes.has("r6_kanha_censer")).toBe(true);
+
+    // 5. Sok's desk has zero broken exploded `manuscript_*` nodes and clean bound palm-leaf scriptures clear of lamps
+    for (const name of nodes.keys()) {
+      expect(name.startsWith("manuscript_"), name).toBe(false);
+    }
+    const sokMs = getBounds(nodes.get("r6_sok_manuscript_M_r7_dark_teak")!);
+    expect(sokMs.max[0]).toBeLessThan(-1.95); // >= 16 cm clear west of vintage_oil_lamp.001/.007 (minX=-1.82)
+
+    // 6. Courtyard rainwater jar dipper rests solidly ON middle jar rim (top Y=1.120, zero mid-air float)
+    const dipCup = getBounds(nodes.get("back_shower_dipper_cup_M_r7_dark_teak")!);
+    const dipHdl = getBounds(nodes.get("back_shower_dipper_handle_M_r7_bamboo")!);
+    expect(dipCup.min[1]).toBeGreaterThanOrEqual(1.1);
+    expect(dipCup.min[1]).toBeLessThanOrEqual(1.124);
+    expect(dipHdl.min[1]).toBeGreaterThanOrEqual(1.11);
+    expect(dipHdl.min[1]).toBeLessThanOrEqual(1.128);
+
+    // 7. Covered ox cart has continuous woven rattan hood & real scanned/Poly Haven cargo
+    for (const oxPart of [
+      "fs_ox_cart_real_rattan_M_r7_rattan",
+      "fs_ox_cart_real_bamboo_M_r7_bamboo",
+      "r6_ox_cart_crate",
+      "r6_ox_cart_sack_0",
+      "r6_ox_cart_basket",
+    ]) {
+      expect(nodes.has(oxPart), oxPart).toBe(true);
+    }
+
+    // 8. Round 9 roadside shop realism, UV integrity, grounding & zero-cartoon anti-regression checks:
+    // 8a. ZERO textured meshes anywhere in `ep1_area_village.glb` may lose `TEXCOORD_0`!
+    const missingUvs: string[] = [];
+    for (const n of nodes.values()) {
+      const mesh = n.getMesh();
+      if (!mesh || n.getName() === "vroad_culvert_bore") continue;
+      for (const prim of mesh.listPrimitives()) {
+        if (prim.getMaterial()?.getBaseColorTexture() && !prim.getAttribute("TEXCOORD_0")) {
+          missingUvs.push(`${n.getName()}(${prim.getMaterial()?.getName()})`);
+        }
+      }
+    }
+    expect(missingUvs, `Textured meshes missing TEXCOORD_0: ${missingUvs.join(", ")}`).toEqual([]);
+
+    // 8b. ALL 7 furnished shops retain crisp branded `M_vroad_goods_labels` + `TEXCOORD_0` (plus Shop 1 CRT static)
+    for (const idx of [0, 1, 2, 3, 5, 6, 7]) {
+      const lbl = nodes.get(`vroad_goods_${idx}_label`);
+      expect(lbl, `Shop ${idx} label mesh`).toBeTruthy();
+      const prim = lbl!.getMesh()!.listPrimitives()[0];
+      expect(prim.getMaterial()?.getName()).toBe("M_vroad_goods_labels");
+      expect(prim.getAttribute("TEXCOORD_0")?.getCount() ?? 0).toBeGreaterThan(100);
+    }
+    const crtPrim = nodes.get("vroad_goods_1_crt_static")?.getMesh()?.listPrimitives()[0];
+    expect(crtPrim?.getMaterial()?.getName()).toBe("M_vroad_goods_crt_static");
+    expect(crtPrim?.getAttribute("TEXCOORD_0")?.getCount() ?? 0).toBeGreaterThan(0);
+
+    // 8c. Awkward spread-out European tea sets, floral jugs & Victorian floral oil lamps removed from roadside shops
+    for (const removed of [
+      "vroad_shop_0_ph_tea_set_01",
+      "vroad_shop_0_ph_vintage_oil_lamp",
+      "vroad_shop_1_ph_tea_set_01",
+      "vroad_shop_1_ph_jug_01",
+      "vroad_shop_3_ph_tea_set_01",
+      "vroad_shop_3_ph_jug_01",
+      "vroad_shop_4_ph_vintage_oil_lamp",
+      "vroad_shop_5_ph_vintage_oil_lamp",
+    ]) {
+      expect(nodes.has(removed), `${removed} should be removed`).toBe(false);
+    }
+
+    // 8d. Compact authentic Khmer stoneware tea trays rest flush & squarely inside Shop 3 & Shop 4 veranda tables
+    for (const [trayNode, tblNode] of [
+      ["r6_shop3_porch_tray_M_r7_rattan", "vroad_shop_3_ph_wooden_table_02"],
+      ["r6_shop4_porch_tray_M_r7_dark_teak", "vroad_shop_4_ph_wooden_table_02"],
+    ]) {
+      const tb = getBounds(nodes.get(trayNode)!);
+      const wb = getBounds(nodes.get(tblNode)!);
+      expect(Math.abs(tb.min[1] - wb.max[1]), `${trayNode} grounded`).toBeLessThanOrEqual(0.006);
+      expect(tb.min[0]).toBeGreaterThan(wb.min[0] + 0.05);
+      expect(tb.max[0]).toBeLessThan(wb.max[0] - 0.05);
+      expect(tb.min[2]).toBeGreaterThan(wb.min[2] + 0.05);
+      expect(tb.max[2]).toBeLessThan(wb.max[2] - 0.05);
+    }
+    expect(nodes.has("r6_shop1_coffee_tray_M_r7_dark_teak")).toBe(true);
+    expect(nodes.has("r6_shop1_coffee_tray_M_r7_stoneware_bowl")).toBe(true);
+
+    // 8e. ALL 8 shops have real photogrammetry `jar_plain.glb` rain jars + rim-grounded lids (no procedural glaze jars)
+    for (let idx = 0; idx < 8; idx++) {
+      expect(nodes.has(`vroad_goods_${idx}_shop_glaze`), `old shop ${idx} rain jar`).toBe(false);
+      const jarB = getBounds(nodes.get(`r6_shop_${idx}_rain_jar`)!);
+      const lidB = getBounds(nodes.get(`r6_shop_${idx}_rain_lid_M_r7_aged_planks`)!);
+      expect(Math.abs(lidB.min[1] - jarB.max[1]), `Shop ${idx} rain lid flush`).toBeLessThanOrEqual(
+        0.008,
+      );
+    }
+
+    // 8f. Hero Noodle Cart, Barber/Salon oxblood leather chairs, Dress Form & Draped Bench Krama present
+    for (const heroNode of [
+      "r6_noodle_cart_M_r7_aged_planks",
+      "r6_noodle_cart_M_r7_honed_steel",
+      "r6_noodle_cart_M_r7_roast_meat",
+      "r6_noodle_cart_M_r7_stoneware_bowl",
+      "r6_barber_chair_0_M_r7_oxblood_leather",
+      "r6_barber_chair_1_M_r7_oxblood_leather",
+      "r6_salon_chair_M_r7_oxblood_leather",
+      "r6_salon_chair_M_r7_forged_iron",
+      "r6_salon_dress_form_M_r7_cotton_real",
+      "r6_salon_dress_form_M_r7_hol_silk_real",
+      "r6_salon_bench_krama_M_r7_krama_real",
+    ]) {
+      expect(nodes.has(heroNode), heroNode).toBe(true);
+    }
+    // Tailor's krama fabric bolts remain inside Shop 7 (Z < 44.5) with intact UVs; veranda bench uses draped `r6_salon_bench_krama`
+    const salonKrama = getBounds(nodes.get("vroad_goods_7_shop_krama")!);
+    expect(salonKrama.max[2]).toBeLessThan(44.5);
+  });
 });

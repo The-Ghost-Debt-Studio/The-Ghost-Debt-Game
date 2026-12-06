@@ -23,8 +23,8 @@ import { VILLAGE_NIGHT } from "../data/villageLook";
  * and Sora's hurricane lamp, the hero light, carried at her side.
  */
 /** Working light calibrated at 4 m, with a soft core to protect nearby skin and paper. */
-const PHYSICAL_INTENSITY = 22;
-const LAMP_RANGE = 11.5;
+const PHYSICAL_INTENSITY = 26;
+const LAMP_RANGE = 14.5;
 /**
  * With the soft falloff (render/softLampFalloff.ts), the same light at Sora's
  * working distance, 4 m. The extended pool exposes the trail ahead while the
@@ -37,8 +37,8 @@ const LAMP_INTENSITY = PHYSICAL_INTENSITY / (16 * softFalloff(4, LAMP_RANGE));
  * soft falloff already keeps what she holds from burning out; this keeps an object
  * she inspects at 1 m as bright as it was, and one at 0.5 m from glaring.
  */
-const SHADE_FROM = 1.3;
-const SHADE_FLOOR = 0.5;
+const SHADE_FROM = 1.2;
+const SHADE_FLOOR = 0.58;
 
 /**
  * The game's light intensity for one watt of a preview's Cycles point light, calibrated
@@ -142,16 +142,17 @@ export class VillageLights {
     // silhouettes (Art Bible 1, 3).
     scene.clearColor = new Color4(...VILLAGE_NIGHT.clearColor, 1);
     this.sky = new HemisphericLight("night_sky", new Vector3(0.2, 1, -0.3), scene);
-    this.sky.diffuse = new Color3(0.48, 0.56, 0.72);
-    this.sky.groundColor = new Color3(0.13, 0.16, 0.2);
-    this.sky.specular = new Color3(0.03, 0.04, 0.06);
+    this.sky.diffuse = new Color3(0.52, 0.62, 0.8);
+    // Cool moonlit ground bounce keeps under-stilt spaces, mud paths, and shadowed props readable.
+    this.sky.groundColor = new Color3(0.24, 0.29, 0.36);
+    this.sky.specular = new Color3(0.04, 0.05, 0.07);
     // Soft cloud bounce exposes leaf veins and bark between pools of lamplight.
     this.sky.intensity = VILLAGE_NIGHT.skyIntensity;
     // The moon hides low in the south, over the flooded fields: their water catches it.
     this.moon = new DirectionalLight("moonlight", new Vector3(-0.25, -0.45, -0.85), scene);
-    // Cool and weak through the cloud: the forest reads only as dim shapes in blue.
-    this.moon.diffuse = Color3.FromHexString("#7F9FD6");
-    this.moon.specular = new Color3(0.1, 0.13, 0.18);
+    // Crisp silver-blue monsoon moonlight rim so roofs, palms, stupas and tracks read cleanly.
+    this.moon.diffuse = Color3.FromHexString("#8EB2EC");
+    this.moon.specular = new Color3(0.12, 0.15, 0.22);
     this.moon.intensity = VILLAGE_NIGHT.moonIntensity;
 
     this.flash = new DirectionalLight("lightning", new Vector3(0.4, -1, 0.5), scene);
@@ -367,10 +368,10 @@ export class VillageLights {
       (0.9 + 0.06 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 13.1));
     this.flash.intensity = this.storm.update(dt) * 3;
     if (!this.atDawn) {
-      // Keep gentle moonlight shutter/eave bounce indoors when Sora's lamp is off so rooms stay readable.
+      // Keep gentle moonlight shutter/eave bounce indoors so unlit corners and stairs stay navigable.
       const lampOff = Math.max(0, 1 - this.lampFlame * 4);
-      const skyDrop = 0.62 - 0.26 * lampOff;
-      const moonDrop = 0.68 - 0.26 * lampOff;
+      const skyDrop = 0.48 - 0.26 * lampOff;
+      const moonDrop = 0.54 - 0.26 * lampOff;
       this.sky.intensity = VILLAGE_NIGHT.skyIntensity * (1 - skyDrop * this.indoors);
       this.moon.intensity = VILLAGE_NIGHT.moonIntensity * (1 - moonDrop * this.indoors);
     }

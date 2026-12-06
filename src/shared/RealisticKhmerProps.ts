@@ -94,12 +94,12 @@ export class RealisticPropLibrary {
     m.albedoTexture = this.tex(villageBrandTextureUrl("lotus_petal_bc"), true, true);
     m.bumpTexture = this.tex(villageBrandTextureUrl("lotus_petal_n"), true, true);
     m.bumpTexture.level = 0.65;
-    m.albedoColor = new Color3(0.98, 0.96, 0.97);
-    m.roughness = 0.42;
+    m.albedoColor = new Color3(0.68, 0.6, 0.63);
+    m.roughness = 0.62;
     m.metallic = 0;
     m.clearCoat.isEnabled = true;
-    m.clearCoat.intensity = 0.24;
-    m.clearCoat.roughness = 0.36;
+    m.clearCoat.intensity = 0.08;
+    m.clearCoat.roughness = 0.48;
     m.backFaceCulling = false;
     m.twoSidedLighting = true;
     m.maxSimultaneousLights = this.maxLights;

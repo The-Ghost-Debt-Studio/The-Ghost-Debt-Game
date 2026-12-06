@@ -183,6 +183,9 @@ export class ActOne {
         /^coffin_/,
         /^main_burner/,
         "prop_chinese_armchair",
+        /^ward_altar_/,
+        /^ward_solved_/,
+        "r6_servants_torn_crate",
         ...FAILING_LAMPS.map((lamp) => lamp.mesh),
       ],
       coarse: { pattern: PLANTS, cellSize: 36 },
@@ -326,6 +329,7 @@ export class ActOne {
     const devSpot = devAt ? DEV_SPOTS[devAt] : undefined;
     if (devSpot) {
       game.player.teleport(new Vector3(...devSpot.feet), devSpot.yaw);
+      if (devSpot.pitch !== undefined) game.player.pitch = devSpot.pitch;
       game.fallGuard.reset(game.player.feet);
     }
     for (const ladder of this.area.level.ladders) game.player.addLadder(ladder);
@@ -654,24 +658,26 @@ export class ActOne {
     const k = this.candlelit;
     const h = this.housebound * (1 - k);
     const indoors = Math.max(k, h);
-    const darkAdapt = indoors * this.lampOffAdapt;
+    const lampOff = this.lampOffAdapt;
     const mix = (night: number, funeral: number, house: number) =>
       night + (funeral - night) * k + (house - night) * h;
     this.lights.indoors = indoors;
 
-    // Cool moonlit tint inside unlit rooms so dark walls, doorways and stairs stay readable without a lamp.
+    // Continuous peripheral moonlit night vision across the whole village (outdoors, small houses,
+    // main house & attic), smoothly expanding whenever Sora's lamp is dim or extinguished.
     sight.diffuse.set(
-      0.55 + 0.24 * k * (1 - this.lampOffAdapt * 0.65) + 0.06 * darkAdapt,
-      0.62 + 0.02 * k + 0.06 * darkAdapt,
-      0.75 - 0.28 * k * (1 - this.lampOffAdapt * 0.65) + 0.07 * darkAdapt,
+      0.58 + 0.2 * k * (1 - lampOff * 0.72) + 0.05 * lampOff,
+      0.67 + 0.02 * k + 0.06 * lampOff,
+      0.83 - 0.26 * k * (1 - lampOff * 0.72) + 0.07 * lampOff,
     );
     const baseSight =
       VILLAGE_NIGHT.nightSightIntensity * mix(1, FUNERAL_LOOK.nightSight, HOUSE_LOOK.nightSight);
+    atmosphere.nightSightFloor = 0.26 + 0.74 * lampOff;
     atmosphere.nightSightIntensity = Math.max(
       baseSight,
-      VILLAGE_NIGHT.nightSightIntensity * (0.4 + 1.15 * darkAdapt),
+      VILLAGE_NIGHT.nightSightIntensity * (0.62 + 1.05 * lampOff),
     );
-    sight.range = VILLAGE_NIGHT.nightSightRange + 5.2 * darkAdapt;
+    sight.range = VILLAGE_NIGHT.nightSightRange + 5.5 * lampOff;
 
     const baseExp = mix(
       VILLAGE_NIGHT.baseExposure,
@@ -679,8 +685,9 @@ export class ActOne {
       HOUSE_LOOK.baseExposure,
     );
     const maxExp = mix(VILLAGE_NIGHT.maxExposure, FUNERAL_LOOK.maxExposure, HOUSE_LOOK.maxExposure);
-    atmosphere.baseExposure = baseExp + 0.16 * darkAdapt;
-    atmosphere.maxExposure = Math.max(maxExp, maxExp + (2.15 - maxExp) * darkAdapt);
+    const darkFloorMax = indoors > 0.3 ? 2.45 : 2.95;
+    atmosphere.baseExposure = baseExp + 0.22 * lampOff;
+    atmosphere.maxExposure = Math.max(maxExp, maxExp + (darkFloorMax - maxExp) * lampOff);
     if (h > k) atmosphere.blendGrade(NIGHT_GRADE, HOUSE_LOOK.grade, h);
     else atmosphere.blendGrade(NIGHT_GRADE, FUNERAL_LOOK.grade, k);
   }
@@ -1072,7 +1079,7 @@ export class ActOne {
             eye.y + 20 + far * 0.3,
             eye.z + Math.sin(a) * far,
           );
-          this.villageAudio.play("thunder", at, 0.95, 1.08 - (far / 80) * 0.22);
+          this.villageAudio.play("thunder", at, 0.58, 1.08 - (far / 80) * 0.22);
         },
         1400 + Math.random() * 2400,
       );
@@ -1117,6 +1124,7 @@ export class ActOne {
     g.scene.clearColor.set(...DAWN_LOOK.clearColor, 1);
     g.atmosphere.baseExposure = DAWN_LOOK.baseExposure;
     g.atmosphere.maxExposure = DAWN_LOOK.maxExposure;
+    g.atmosphere.nightSightFloor = 0;
     g.atmosphere.nightSightIntensity = DAWN_LOOK.nightSightIntensity;
     g.atmosphere.nightSight.range = DAWN_LOOK.nightSightRange;
     g.pipeline.main.imageProcessing.exposure = DAWN_LOOK.baseExposure;
@@ -1162,8 +1170,8 @@ export class ActOne {
           ? await rainPreload
           : await audio.load(ep1AudioUrls("amb_ep1_village_rain"));
       if (disposed()) return;
-      // Keep outdoor monsoon rain soft and misty so speech, footsteps and eerie rural cues stay clear.
-      this.rainTargetVolume = recRain ? 0.22 : 0.14;
+      // Keep outdoor monsoon rain soft and misty so speech, footsteps and haunted cues stand out clearly.
+      this.rainTargetVolume = recRain ? 0.13 : 0.085;
       this.rainFade = 0;
       const rain = await audio.sound(
         "village_rain",

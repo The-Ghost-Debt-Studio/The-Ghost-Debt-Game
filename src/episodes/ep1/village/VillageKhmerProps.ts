@@ -2,8 +2,10 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { mergeStaticMeshes } from "@/render/staticBatcher";
+import { RealisticPropLibrary, buildRealisticBottle } from "@/shared/RealisticKhmerProps";
 import { studioBrandTextureUrl } from "../prologue/StudioKhmerLabels";
 import {
   Ep1BrandLibrary,
@@ -66,6 +68,7 @@ export function buildVillageKhmerProps(
 ): VillageKhmerPropsResult {
   const root = new TransformNode("village_khmer_props_root", scene);
   const lib = new Ep1BrandLibrary(scene, "village_khmer", maxLights);
+  const realLib = new RealisticPropLibrary(scene, "vkhmer_real", maxLights);
   const swappedTextures: Texture[] = [];
   let swappedMaterials = 0;
 
@@ -410,21 +413,9 @@ export function buildVillageKhmerProps(
   });
   propCount++;
 
-  // Caltex Kerosine metal can on kitchen floor near stove
-  addBrandedBoxProp(ctx, {
-    name: "vh_kit_caltex_tin",
-    brand: "caltex_kerosene",
-    bodyHex: "#d8b428",
-    width: 0.18,
-    height: 0.27,
-    depth: 0.115,
-    x: 25.45,
-    y: 2.5,
-    z: -21.95,
-    rotY: 0.55,
-    roughness: 0.46,
-  });
-  propCount++;
+  // Note: Kitchen house's vintage Caltex Home Kerosine tin (`r6_kitchen_caltex_tin`) is now
+  // authored directly in `ep1_area_village.glb` on Poly Haven's dented `oil_tin` 3D model
+  // with photographic Caltex patina + normal + ORM maps (replacing the old boxy primitive!).
 
   // =========================================================================
   // C. MAIN HALL — CHINESE TEA TABLE & HALL WALL SHELF
@@ -599,66 +590,63 @@ export function buildVillageKhmerProps(
   propCount++;
 
   // =========================================================================
-  // D. YAY MEY'S BEDROOM SHELF (runs along Z: x = 5.72..5.94, y = 4.09, z = -14.525..-13.775)
-  //    Existing props: brass vase (-14.382..-14.268), prayer beads (-14.164..-14.086),
-  //    incense bowl (-14.040..-13.910).
+  // D. YAY MEY'S REBUILT CARVED WALL SHRINE & MEDICINE SHELF
+  //    Shelf surface: x = 5.69..5.94, y = 4.072, z = -14.62..-13.76
+  //    Rebuilt shrine items: `r6_yaymey_vase` (z=-14.42), prayer beads (z=-14.18),
+  //    `r6_yaymey_censer` (z=-14.00), folded palm-leaf mantra (z=-13.85).
+  //    Dark smoky antique apothecary glass so bottles blend naturally in lantern light!
   // =========================================================================
-  addBrandedBottleProp(ctx, {
+  buildRealisticBottle(scene, realLib, root, worldMeshes, {
+    name: "vh_ym_florida_water",
+    brand: "florida_water_label",
+    silhouette: "tonic",
+    glassHex: "#123820",
+    glassAlpha: 0.72,
+    glassRoughness: 0.18,
+    liquidHex: "#1c4a2b",
+    liquidFill: 0.72,
+    capHex: "#876c34",
+    capMetallic: 0.72,
+    height: 0.138,
+    radius: 0.021,
+    pos: new Vector3(5.82, 4.072, -14.545),
+    rotY: -Math.PI / 2 + 0.15,
+  });
+  propCount++;
+
+  buildRealisticBottle(scene, realLib, root, worldMeshes, {
     name: "vh_ym_eagle_oil",
     brand: "eagle_oil_label",
-    bodyHex: "#1c5828",
-    capHex: "#c9a44c",
-    radius: 0.018,
-    bodyHeight: 0.068,
-    neckHeight: 0.02,
-    neckRadius: 0.008,
-    capHeight: 0.012,
-    capRadius: 0.009,
+    silhouette: "apothecary",
+    glassHex: "#143a1d",
+    glassAlpha: 0.74,
+    glassRoughness: 0.18,
+    liquidHex: "#184723",
+    liquidFill: 0.68,
+    capHex: "#856a32",
     capMetallic: 0.7,
-    labelFrac: 0.72,
-    x: 5.83,
-    y: 4.09,
-    z: -14.465,
-    rotY: -Math.PI / 2 + 0.1,
-    bodyRoughness: 0.16,
+    height: 0.09,
+    radius: 0.016,
+    pos: new Vector3(5.81, 4.072, -14.305),
+    rotY: -Math.PI / 2 - 0.18,
   });
   propCount++;
 
-  addBrandedBottleProp(ctx, {
-    name: "vh_ym_axe_oil",
-    brand: "axe_oil_label",
-    bodyHex: "#c4d2c4",
-    capHex: "#e6e2d6",
-    radius: 0.015,
-    bodyHeight: 0.056,
-    neckHeight: 0.016,
-    neckRadius: 0.006,
-    capHeight: 0.01,
-    capRadius: 0.0075,
-    labelFrac: 0.72,
-    x: 5.82,
-    y: 4.09,
-    z: -14.415,
-    rotY: -Math.PI / 2 - 0.15,
-    bodyRoughness: 0.18,
-  });
-  propCount++;
-
-  addBrandedBottleProp(ctx, {
-    name: "vh_ym_johnsons_powder",
-    brand: "johnsons_powder",
-    bodyHex: "#eceae4",
-    capHex: "#e4e2dc",
-    radius: 0.026,
-    bodyHeight: 0.132,
-    capHeight: 0.018,
-    capRadius: 0.023,
-    labelFrac: 0.74,
-    x: 5.83,
-    y: 4.09,
-    z: -13.865,
-    rotY: -Math.PI / 2 + 0.08,
-    bodyRoughness: 0.42,
+  buildRealisticBottle(scene, realLib, root, worldMeshes, {
+    name: "vh_ym_nin_jiom",
+    brand: "nin_jiom_bottle",
+    silhouette: "apothecary",
+    glassHex: "#261408",
+    glassAlpha: 0.82,
+    glassRoughness: 0.18,
+    liquidHex: "#140803",
+    liquidFill: 0.76,
+    capHex: "#6a1b14",
+    capMetallic: 0.3,
+    height: 0.122,
+    radius: 0.02,
+    pos: new Vector3(5.82, 4.072, -14.245),
+    rotY: -Math.PI / 2 + 0.12,
   });
   propCount++;
 
@@ -666,35 +654,20 @@ export function buildVillageKhmerProps(
     name: "vh_ym_nivea",
     brand: "nivea_tin_lid",
     lidBrand: "nivea_tin_lid",
-    bodyHex: "#162d68",
-    capHex: "#183374",
-    radius: 0.034,
-    bodyHeight: 0.015,
-    capHeight: 0.008,
-    capRadius: 0.035,
-    bodyMetallic: 0.55,
-    capMetallic: 0.62,
+    bodyHex: "#142240",
+    capHex: "#162648",
+    radius: 0.03,
+    bodyHeight: 0.013,
+    capHeight: 0.006,
+    capRadius: 0.031,
+    bodyMetallic: 0.48,
+    capMetallic: 0.55,
     labelFrac: 0.78,
-    x: 5.83,
-    y: 4.09,
-    z: -14.215,
-    rotY: -Math.PI / 2 + 0.2,
-    bodyRoughness: 0.34,
-  });
-  propCount++;
-
-  addBrandedBoxProp(ctx, {
-    name: "vh_ym_mosquito_coil",
-    brand: "mosquito_coil_box",
-    bodyHex: "#1a5a2c",
-    width: 0.115,
-    height: 0.115,
-    depth: 0.032,
-    x: 5.83,
-    y: 4.09,
-    z: -13.802,
-    rotY: -0.06,
-    roughness: 0.54,
+    x: 5.79,
+    y: 4.072,
+    z: -14.098,
+    rotY: -Math.PI / 2 + 0.24,
+    bodyRoughness: 0.44,
   });
   propCount++;
 
@@ -1204,6 +1177,7 @@ export function buildVillageKhmerProps(
       root.dispose();
       for (const t of swappedTextures) t.dispose();
       lib.dispose();
+      realLib.dispose();
     },
   };
 }

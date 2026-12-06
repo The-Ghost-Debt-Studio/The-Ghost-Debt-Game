@@ -245,8 +245,14 @@ export function applyVillageRealisticUpgrades(
     }
   }
 
-  // Polish shop glass bottle materials so Barber & Grocery bottles look like glossy real glass
-  const polishGlass = (matName: string, hex: string, alpha: number, roughness: number) => {
+  // Polish shop glass bottle materials so Barber, Noodle & Grocery glass looks damp and realistic
+  const polishGlass = (
+    matName: string,
+    hex: string,
+    alpha: number,
+    roughness: number,
+    clearCoatIntensity = 0.55,
+  ) => {
     const mat = scene.getMaterialByName(matName);
     if (!(mat instanceof PBRMaterial)) return;
     mat.albedoColor = Color3.FromHexString(hex).toLinearSpace();
@@ -255,14 +261,13 @@ export function applyVillageRealisticUpgrades(
     mat.alpha = alpha;
     mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
     mat.clearCoat.isEnabled = true;
-    mat.clearCoat.intensity = 0.9;
-    mat.clearCoat.roughness = 0.08;
+    mat.clearCoat.intensity = clearCoatIntensity;
+    mat.clearCoat.roughness = Math.max(0.08, roughness);
   };
-  // Polish shop glass materials: crystal-clear dark-tinted glass for display cases & petrol bottles
-  // (bright white albedo with alpha > 0.35 turns glass cases & bottles milky under warm shop lamps!)
-  polishGlass("M_vroad_goods_glass", "#1e282c", 0.16, 0.05);
-  polishGlass("M_vroad_goods_glass_green", "#195e30", 0.52, 0.08);
-  polishGlass("M_vroad_goods_glass_amber", "#52280a", 0.64, 0.08);
+  // Polish shop glass materials: subtle dark-tinted glass without blinding mirror pinpoints
+  polishGlass("M_vroad_goods_glass", "#182226", 0.14, 0.1, 0.42);
+  polishGlass("M_vroad_goods_glass_green", "#195e30", 0.46, 0.09, 0.55);
+  polishGlass("M_vroad_goods_glass_amber", "#3d1c06", 0.42, 0.08, 0.55);
 
   // =========================================================================
   // 2. REAL CAMBODIAN WALL CALENDAR ON VILLAGE HOUSE `hall_calendar`
@@ -505,17 +510,141 @@ export function applyVillageRealisticUpgrades(
     clearCoatRough: 0.42,
     bumpLevel: 0.85,
   });
-  // Hand-thrown Cambodian unglazed terracotta clay (`ក្អមទឹក`)
+  // Hand-thrown fire-mottled Cambodian unglazed terracotta clay (`ក្អមទឹក`, bowls, braziers)
   upgradeMat("M_clay", {
-    bc: "khmer_terracotta_bc",
-    n: "khmer_terracotta_n",
+    bc: "weathered_terracotta_bc",
+    n: "weathered_terracotta_n",
     uScale: 1.0,
     vScale: 1.0,
     albedoHex: "#e6dcd2",
-    roughness: 0.88,
+    roughness: 0.9,
     metallic: 0.0,
+    bumpLevel: 1.25,
+  });
+  // Round-6 realism upgrades: eliminate ALL smooth untextured village materials!
+  upgradeMat("M_rk_rattan", {
+    bc: "woven_rattan_bc",
+    n: "woven_rattan_n",
+    uScale: 1.6,
+    vScale: 1.6,
+    albedoHex: "#d4c6ac",
+    roughness: 0.9,
+    metallic: 0.0,
+    bumpLevel: 1.35,
+  });
+  upgradeMat("M_rk_rope", {
+    bc: "hemp_rope_bc",
+    n: "hemp_rope_n",
+    uScale: 2.0,
+    vScale: 2.0,
+    albedoHex: "#c2b096",
+    roughness: 0.95,
+    metallic: 0.0,
+    bumpLevel: 1.3,
+  });
+  for (const ashName of ["M_rk_ash", "M_offering_ash"]) {
+    upgradeMat(ashName, {
+      bc: "hearth_ash_bc",
+      n: "hearth_ash_n",
+      uScale: 1.5,
+      vScale: 1.5,
+      albedoHex: "#c8c2b8",
+      roughness: 0.98,
+      metallic: 0.0,
+      bumpLevel: 1.35,
+    });
+  }
+  upgradeMat("M_hr_cast_iron", {
+    bc: "forged_iron_bc",
+    n: "forged_iron_n",
+    uScale: 1.8,
+    vScale: 1.8,
+    albedoHex: "#a2a4a8",
+    roughness: 0.56,
+    metallic: 0.78,
     bumpLevel: 1.15,
   });
+  upgradeMat("M_r6_granite", {
+    bc: "carved_granite_bc",
+    n: "carved_granite_n",
+    uScale: 1.4,
+    vScale: 1.4,
+    albedoHex: "#b0aba2",
+    roughness: 0.92,
+    metallic: 0.0,
+    bumpLevel: 1.35,
+  });
+  upgradeMat("M_r6_krama", {
+    bc: "krama_check_red",
+    n: "aged_cotton_linen_n",
+    uScale: 1.0,
+    vScale: 1.0,
+    albedoHex: "#c2b4a4",
+    roughness: 0.94,
+    metallic: 0.0,
+    bumpLevel: 1.0,
+  });
+  upgradeMat("M_r6_stoneware", {
+    bc: "stoneware_bowl_bc",
+    n: "stoneware_bowl_n",
+    uScale: 1.0,
+    vScale: 1.0,
+    albedoHex: "#e0d8cc",
+    roughness: 0.34,
+    metallic: 0.02,
+    clearCoat: 0.36,
+    clearCoatRough: 0.24,
+    bumpLevel: 0.85,
+  });
+  upgradeMat("M_r6_enamel", {
+    bc: "enamel_pot_clean",
+    n: "stoneware_bowl_n",
+    uScale: 1.0,
+    vScale: 1.0,
+    albedoHex: "#c6ccd4",
+    roughness: 0.3,
+    metallic: 0.06,
+    clearCoat: 0.48,
+    clearCoatRough: 0.22,
+    bumpLevel: 0.45,
+  });
+  const reedMat = container.materials.find(
+    (m): m is PBRMaterial => m instanceof PBRMaterial && m.name === "M_reed_mat",
+  );
+  if (reedMat) {
+    reedMat.bumpTexture = loadTiledTex("woven_rattan_n", 2.2, 2.2, true);
+    reedMat.bumpTexture.level = 0.65;
+    reedMat.albedoColor = Color3.FromHexString("#c8bfa4").toLinearSpace();
+    reedMat.roughness = 0.88;
+    reedMat.metallic = 0.0;
+  }
+  const winnowMat = container.materials.find(
+    (m): m is PBRMaterial => m instanceof PBRMaterial && /^Traditionalbamboobasket/i.test(m.name),
+  );
+  if (winnowMat) {
+    winnowMat.metallic = 0.0;
+    winnowMat.roughness = 0.88;
+    winnowMat.albedoColor = Color3.FromHexString("#c2b092").toLinearSpace();
+  }
+  for (const potMatName of ["Scene_-_Root.001", "Cooking_pot_lowpoly.001"]) {
+    const pm = container.materials.find(
+      (m): m is PBRMaterial => m instanceof PBRMaterial && m.name === potMatName,
+    );
+    if (pm) {
+      pm.metallic = 0.0;
+      pm.roughness = 0.9;
+      pm.albedoColor = Color3.FromHexString("#b8a492").toLinearSpace();
+    }
+  }
+  for (const offName of ["M_offering_char", "M_offering_marigold_dead", "M_phra_phum_beeswax"]) {
+    const om = container.materials.find(
+      (m): m is PBRMaterial => m instanceof PBRMaterial && m.name === offName,
+    );
+    if (om && !om.bumpTexture) {
+      om.bumpTexture = loadTiledTex("hearth_ash_n", 2.0, 2.0, true);
+      om.bumpTexture.level = 0.75;
+    }
+  }
   // Hammered tarnished antique Khmer brass (never black mirror-chrome balls!)
   upgradeMat("M_brass", {
     bc: "aged_brass_patina_bc",
@@ -1088,29 +1217,85 @@ export function applyVillageRealisticUpgrades(
     if (tableBud) hideMesh(tableBud);
   }
 
-  // C. Kanha's shrine (fix missing lotus buds on bare stems `kanha_offering_lotus_stem`!)
+  // C. Kanha's shrine: anchor natural lotus buds cleanly inside the rebuilt brass offering vase
+  //    (`r6_kanha_vase`, Poly Haven `brass_vase_03`) or fallback to legacy `kanha_offering_lotus_stem`.
+  const kanhaVase = findMesh("r6_kanha_vase");
   const kanhaStem = findMesh("kanha_offering_lotus_stem");
-  if (kanhaStem) {
-    const kbox = worldBox(kanhaStem);
+  if (kanhaVase || kanhaStem) {
+    const kbox = worldBox(kanhaVase ?? kanhaStem!);
     const kx = kbox.centerWorld.x;
     const kz = kbox.centerWorld.z;
-    const baseY = kbox.minimumWorld.y;
+    const mouthY = kanhaVase ? kbox.maximumWorld.y - 0.008 : kbox.minimumWorld.y;
     const specs = [
-      { dx: -0.014, dz: -0.006, h: 0.135, scale: 0.88, rot: new Vector3(0.06, 0.4, 0.14) },
-      { dx: 0.016, dz: 0.01, h: 0.112, scale: 0.8, rot: new Vector3(-0.12, 2.4, -0.15) },
+      { dx: -0.014, dz: -0.006, h: 0.135, scale: 0.86, rot: new Vector3(0.06, 0.4, 0.14) },
+      { dx: 0.016, dz: 0.01, h: 0.108, scale: 0.78, rot: new Vector3(-0.12, 2.4, -0.15) },
     ];
     specs.forEach((sp, k) => {
       buildRealisticLotus(scene, lib, root, createdMeshes, {
         name: `vreal_kanha_lotus_${k}`,
-        budPos: new Vector3(kx + sp.dx, baseY + sp.h, kz + sp.dz),
-        stemStart: new Vector3(kx, baseY, kz),
+        budPos: new Vector3(kx + sp.dx, mouthY + sp.h, kz + sp.dz),
+        stemStart: new Vector3(kx, mouthY - 0.032, kz),
         scale: sp.scale,
         rot: sp.rot,
-        style: "bud",
+        style: k === 0 ? "halfOpen" : "bud",
       });
       lotusesCreated++;
     });
-    hideMesh(kanhaStem);
+    if (kanhaStem) hideMesh(kanhaStem);
+  }
+
+  // D. Yay Mey's rebuilt wall-shelf chased antique-brass lotus vase (`r6_yaymey_vase`, Poly Haven `brass_vase_03`)
+  //    Populates the exact vase mouth with 3 sculpted botanical pink Khmer lotus buds & stems!
+  const ymVase = findMesh("r6_yaymey_vase") ?? findMesh("r6_yaymey_props_M_brass");
+  if (ymVase) {
+    const vbox = ymVase.name === "r6_yaymey_vase" ? worldBox(ymVase) : null;
+    const mouthY = vbox ? vbox.maximumWorld.y - 0.006 : 4.342;
+    const vx = vbox ? vbox.centerWorld.x : 5.81;
+    const vz = vbox ? vbox.centerWorld.z : -14.42;
+    const ymSpecs: readonly {
+      dx: number;
+      dz: number;
+      h: number;
+      scale: number;
+      rot: Vector3;
+      style: "bud" | "halfOpen";
+    }[] = [
+      {
+        dx: -0.015,
+        dz: -0.004,
+        h: 0.155,
+        scale: 0.94,
+        rot: new Vector3(0.06, 0.3, 0.1),
+        style: "halfOpen",
+      },
+      {
+        dx: -0.042,
+        dz: 0.022,
+        h: 0.125,
+        scale: 0.84,
+        rot: new Vector3(-0.1, 2.1, 0.2),
+        style: "bud",
+      },
+      {
+        dx: -0.036,
+        dz: -0.024,
+        h: 0.105,
+        scale: 0.78,
+        rot: new Vector3(0.14, -1.6, 0.18),
+        style: "bud",
+      },
+    ];
+    ymSpecs.forEach((sp, k) => {
+      buildRealisticLotus(scene, lib, root, createdMeshes, {
+        name: `vreal_yaymey_lotus_${k}`,
+        budPos: new Vector3(vx + sp.dx, mouthY + sp.h, vz + sp.dz),
+        stemStart: new Vector3(vx, mouthY - 0.04, vz),
+        scale: sp.scale,
+        rot: sp.rot,
+        style: sp.style,
+      });
+      lotusesCreated++;
+    });
   }
 
   // =========================================================================

@@ -211,7 +211,7 @@ export class PauseMenu {
     const abort = new AbortController();
     this.soundAbort = abort;
     const sound = new WelcomeAmbience(readWelcomeSettings().sound, undefined, undefined, {
-      level: 0.48,
+      level: 0.28,
       fadeIn: 0.55,
       fadeOut: 0.35,
     });

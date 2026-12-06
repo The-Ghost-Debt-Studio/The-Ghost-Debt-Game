@@ -71,8 +71,8 @@ export const PUZZLE_SPOTS = {
   gate: [0, 40.0] as const,
   /** Side fence loose planks bound with red ward cord (risky crowbar bypass). */
   sideFence: [-7.5, 40.0] as const,
-  /** Roadside Noodle Stall wooden veranda table (`Y = 1.456`) beside the oil lamp: Clue 1 calendar (7). */
-  noodleClue: [-1.857, 57.506] as const,
+  /** Roadside Noodle Stall wooden veranda table (`Y = 1.456`) clear corner beside the ashtray: Clue 1 calendar (7). */
+  noodleClue: [-1.84, 57.46] as const,
   /** Roadside Barber Shop wooden veranda bench (`Y = 0.91`) beside the oil lamp: vintage valve radio -> 4 knocks. */
   barberRadio: [13.3, 46.15] as const,
   /** Roadside Barber Shop walkable interior between the two red barber chairs where Headless Ghost appears. */
