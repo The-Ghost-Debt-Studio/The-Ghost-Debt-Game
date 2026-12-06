@@ -1,5 +1,6 @@
 /** Real UI components, isolated from graphics initialization and player saves. */
 import { Hints, SaveIndicator, SatchelPanel, ScreenFade, Subtitles } from "@/ui/html/StoryUi";
+import type { LoadingSceneTheme, LoadingStage } from "@/ui/html/LoadingScreen";
 import { setControlText } from "@/ui/html/controlText";
 import { DocumentReader } from "@/ui/html/DocumentReader";
 import { ARRIVAL_NOTE } from "@/episodes/ep1/data/arrival";
@@ -39,6 +40,7 @@ async function preview(): Promise<void> {
     credits: "Credits",
     choice: "Story choice",
     caught: "Caught",
+    loading: "Loading",
     entry: "Entry",
     menu: "Main menu",
     pause: "Pause",
@@ -85,6 +87,99 @@ async function preview(): Promise<void> {
         button: t("welcome.continue"),
       });
       await fade.to(0, 0.65);
+      break;
+    }
+    case "loading": {
+      const fade = new ScreenFade();
+      const rawScene = params.get("scene");
+      const scene: LoadingSceneTheme =
+        rawScene === "taxi" ||
+        rawScene === "village" ||
+        rawScene === "pagoda" ||
+        rawScene === "drowned"
+          ? rawScene
+          : "studio";
+      const rawStage = params.get("stage");
+      const stage: LoadingStage =
+        rawStage === "engine" ||
+        rawStage === "area" ||
+        rawStage === "scene" ||
+        rawStage === "shaders"
+          ? rawStage
+          : "area";
+      const rawRatio = params.get("ratio");
+      const ratio =
+        rawRatio !== null && Number.isFinite(Number(rawRatio)) ? Number(rawRatio) : 0.46;
+      const pct = Math.round(Math.max(0, Math.min(1, ratio)) * 100);
+      const labelByStage: Record<LoadingStage, string> = {
+        engine: t("loading.engine"),
+        area: t("loading.download"),
+        scene: t("loading.scene"),
+        shaders: t("loading.shaders"),
+      };
+      const detailByStage: Record<LoadingStage, string> = {
+        engine: t("loading.engine.detail"),
+        area: `52 MB / 114 MB · ${pct}%`,
+        scene: t("loading.scene.detail"),
+        shaders: t("loading.shaders.detail"),
+      };
+      fade.setLoading(labelByStage[stage], {
+        ratio,
+        detail: detailByStage[stage],
+        stage,
+        scene,
+      });
+      if (params.has("demo")) {
+        let step = 0;
+        const timeline: {
+          label: string;
+          ratio: number;
+          detail: string;
+          stage: LoadingStage;
+        }[] = [
+          {
+            label: t("loading.engine"),
+            ratio: 0.14,
+            detail: t("loading.engine.detail"),
+            stage: "engine",
+          },
+          {
+            label: t("loading.download"),
+            ratio: 0.36,
+            detail: "34 MB / 114 MB · 30%",
+            stage: "area",
+          },
+          {
+            label: t("loading.download"),
+            ratio: 0.62,
+            detail: "84 MB / 114 MB · 74%",
+            stage: "area",
+          },
+          {
+            label: t("loading.scene"),
+            ratio: 0.86,
+            detail: t("loading.scene.detail"),
+            stage: "scene",
+          },
+          {
+            label: t("loading.shaders"),
+            ratio: 0.96,
+            detail: t("loading.shaders.detail"),
+            stage: "shaders",
+          },
+        ];
+        window.setInterval(() => {
+          const item = timeline[step % timeline.length];
+          if (step > 0 && step % timeline.length === 0) fade.setLoading(null);
+          fade.setLoading(item.label, {
+            ratio: item.ratio,
+            detail: item.detail,
+            stage: item.stage,
+            scene,
+          });
+          step++;
+        }, 2400);
+      }
       break;
     }
     case "entry": {
