@@ -72,6 +72,8 @@ ATTIC_Z = JZ + 0.025  # 5.265 (attic floor top)
 HATCH = (-5.65, -4.95, 19.3, 20.0)  # Blender x0, x1, y0, y1
 
 _STUBS = {}
+# Faces meeting at more than this angle get split (hard) normals; rounder parts stay smooth.
+SHARP_DEG = 50.0
 
 
 def stub_mat(name):
@@ -350,7 +352,11 @@ class PartBatch:
             if mat_name not in keep_uv_mats:
                 uv_layer = bm.loops.layers.uv.verify()
                 sc = uv_scale_map.get(mat_name, 1.0)
+                # Faces tagged by `tag_explicit_uv` (round 5) keep the UVs they were built with.
+                xuv = bm.faces.layers.int.get("xuv")
                 for f in bm.faces:
+                    if xuv is not None and f[xuv]:
+                        continue
                     n = f.normal
                     ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
                     for lp in f.loops:
@@ -367,6 +373,10 @@ class PartBatch:
             bm.to_mesh(mesh)
             bm.free()
             mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
+            # Round 5 fix: split normals at hard edges (box corners, cylinder caps). Fully
+            # smooth normals bled the caps' axial normals along every roll, post and plank,
+            # which lit one end of each part pitch black.
+            mesh.set_sharp_from_angle(angle=math.radians(SHARP_DEG))
             mesh.materials.append(stub_mat(mat_name))
             obj = bpy.data.objects.new(obj_name, mesh)
             self.coll.objects.link(obj)
@@ -1357,8 +1367,8 @@ def build_other_houses_upgrades(coll, gnd):
     pb.box(thatch, (1.18, 0.64, 0.065), (-39.99, sy0 - 0.26, sF + 1.76), rot=(0.46, 0, 0), bevel=0.012)
     #    - Crossed Khmer gable finials at ridge ends (pitch=42 deg -> half_span=2.0 -> ridge z = sF + 1.9 + 2.0*tan(42)=4.90)
     s_ridge = sF + 1.9 + 2.0 * math.tan(math.radians(42.0))
-    add_gable_finials(pb, -38.5, sy0 - 0.15, s_ridge, dir_y=-1.0, span=0.40)
-    add_gable_finials(pb, -38.5, sy1 + 0.15, s_ridge, dir_y=1.0, span=0.40)
+    # (round 5: ridge-end finials moved to export-village-round5-patch.py)
+    # (round 5: ridge-end finials moved to export-village-round5-patch.py)
     #    - Stacked firewood & stoneware rainwater jar neatly under the servants' hut stilts
     g_u = gnd(-37.2, 37.5)
     for r in range(3):
@@ -1427,8 +1437,8 @@ def build_other_houses_upgrades(coll, gnd):
     add_propped_shutter(pb, -23.90, ky1, kF + 1.52, 1.04, 0.72, (0.0, 1.0), open_angle=0.68)
     #    - Diagonal timber eave knee-braces & crossed Khmer gable finials
     k_ridge = kF + 2.1 + 3.5 * math.tan(math.radians(38.0))
-    add_gable_finials(pb, -24.0, ky0 - 0.15, k_ridge, dir_y=-1.0, span=0.48)
-    add_gable_finials(pb, -24.0, ky1 + 0.15, k_ridge, dir_y=1.0, span=0.48)
+    # (round 5: ridge-end finials moved to export-village-round5-patch.py)
+    # (round 5: ridge-end finials moved to export-village-round5-patch.py)
     pb.build(uv_scale_map=out_uv_map)
 
     # =========================================================================
@@ -1473,8 +1483,8 @@ def build_other_houses_upgrades(coll, gnd):
         pb.beam(wood, (bx0_b, py_b, g1 + 0.12), (bx0_b, py_b + 2.0, bF - 0.16), 0.065, 0.065)
         pb.beam(wood, (bx0_b, py_b + 2.0, g2 + 0.12), (bx0_b, py_b, bF - 0.16), 0.065, 0.065)
     b_ridge = bF + 2.5 + 3.0 * math.tan(math.radians(38.0))
-    add_gable_finials(pb, 25.0, by0_b - 0.15, b_ridge, dir_y=-1.0, span=0.52)
-    add_gable_finials(pb, 25.0, by1_b + 0.15, b_ridge, dir_y=1.0, span=0.52)
+    # (round 5: ridge-end finials moved to export-village-round5-patch.py)
+    # (round 5: ridge-end finials moved to export-village-round5-patch.py)
     pb.build(uv_scale_map=out_uv_map)
 
     # =========================================================================

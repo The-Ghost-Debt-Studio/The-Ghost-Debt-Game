@@ -44,11 +44,43 @@ describe.skipIf(isLfsPointer(PATH))("farmsteadAsset (needs the real Git LFS asse
       "ladder_fs_servants",
       "ladder_fs_barn_loft",
       "ladder_trapdoor",
-      "ladder_attic",
     ]) {
       const node = nodes.get(name)!;
       expect(node, name).toBeTruthy();
       expect(["+x", "-x", "+y", "-y"], name).toContain(node.getExtras().facing);
+    }
+    // The loft is reached by a walkable stair now, not a ladder.
+    expect(nodes.has("ladder_attic")).toBe(false);
+  });
+
+  it("walks up the loft stair: steps to a landing, then a flight to the attic floor", () => {
+    const steps = getBounds(nodes.get("col_attic_stair_steps")!);
+    const landing = getBounds(nodes.get("col_attic_stair_landing")!);
+    const flight = getBounds(nodes.get("col_attic_stair")!);
+    const attic = getBounds(nodes.get("col_attic_floor_0")!);
+    // Steps rise from the loom room floor to the landing.
+    expect(steps.min[1]).toBeCloseTo(2.5, 2);
+    expect(steps.max[1]).toBeCloseTo(landing.max[1], 2);
+    // The flight starts at the landing and ends level with the attic floor, at its edge.
+    expect(flight.min[1]).toBeCloseTo(landing.max[1], 2);
+    expect(flight.max[1]).toBeCloseTo(attic.max[1], 1);
+    // glTF z = -Blender y: the flight's top edge meets the attic floor's north edge.
+    expect(flight.max[2]).toBeCloseTo(attic.min[2], 2);
+    // Gentle enough to walk (the player walks up to 55°) and a full stair's width.
+    const rise = flight.max[1] - flight.min[1];
+    const run = flight.max[2] - flight.min[2];
+    expect((Math.atan2(rise, run) * 180) / Math.PI).toBeLessThan(45);
+    expect(flight.max[0] - flight.min[0]).toBeGreaterThan(0.7);
+    // Headroom from the landing up the flight: no attic floor over the stairwell.
+    for (const [name, node] of nodes) {
+      if (!/^col_attic_floor_/.test(name)) continue;
+      const b = getBounds(node);
+      const overLanding =
+        b.min[0] < flight.max[0] - 0.01 &&
+        b.max[0] > flight.min[0] + 0.01 &&
+        b.min[2] < landing.max[2] - 0.01 &&
+        b.max[2] > landing.min[2] + 0.01;
+      expect(overLanding, name).toBe(false);
     }
   });
 
@@ -119,12 +151,10 @@ describe.skipIf(isLfsPointer(PATH))("farmsteadAsset (needs the real Git LFS asse
       expect(nodes.has(removed), removed).toBe(false);
     }
 
-    // Image 2: full walkable attic floor colliders & boundary colliders around the hatch cutout
+    // Walkable attic floor round the stairwell, and its bounds.
     for (const col of [
       "col_attic_floor_0",
       "col_attic_floor_1",
-      "col_attic_floor_2",
-      "col_attic_floor_3",
       "col_attic_bound_w",
       "col_attic_bound_e",
       "col_attic_bound_s",
