@@ -149,7 +149,7 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       section: "people",
       text: "Sora",
       khmer: "សូរ៉ា",
-      drawing: { id: "portrait", height: 34 },
+      drawing: { id: "emblem:sora", height: 42 },
     },
     {
       id: "P-YAYMEY",
@@ -157,7 +157,7 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       section: "people",
       text: "Yay Mey",
       khmer: "យាយម៉ី",
-      drawing: { id: "portrait", height: 34 },
+      drawing: { id: "emblem:yaymey", height: 42 },
     },
     {
       id: "P-VUTHY",
@@ -165,7 +165,7 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       section: "people",
       text: "Vuthy",
       khmer: "វុទ្ធី",
-      drawing: { id: "portrait", height: 34 },
+      drawing: { id: "emblem:vuthy", height: 42 },
     },
     {
       id: "P-SOK",
@@ -173,7 +173,7 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       section: "people",
       text: "Uncle Sok",
       khmer: "សុខ",
-      drawing: { id: "portrait", height: 34 },
+      drawing: { id: "emblem:sok", height: 42 },
     },
   ],
   mapLabels: [

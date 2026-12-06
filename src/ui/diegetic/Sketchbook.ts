@@ -2,10 +2,12 @@ import { bookTurnFrame, readingFrame, type BookTurnState } from "./bookMotion";
 import type { NotebookSnapshot } from "../notebook/notebookContent";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Node } from "@babylonjs/core/node";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { BookModel, type PageSlot } from "./BookModel";
 import { PagePainter } from "./PagePainter";
 import type { SectionId, SketchbookData } from "./sketchbookContent";
+
+export type BookHit = { kind: "tab"; section: SectionId } | { kind: "turn"; direction: -1 | 1 };
 
 const OPEN_SECONDS = 0.6;
 const FLIP_SECONDS = 1.05;
@@ -14,7 +16,7 @@ const WRITE_SECONDS = 1.6;
 /** Held pose relative to the camera: lowered at the hip (closed) and raised to read (open). */
 const POSE = {
   closed: { position: new Vector3(0.07, -0.42, 0.34), tilt: 1.1 },
-  open: { position: new Vector3(-0.006, -0.045, 0.33), tilt: 0.29 },
+  open: { position: new Vector3(-0.006, -0.045, 0.33), tilt: 0.2 },
 };
 
 const smooth = (x: number) => {
@@ -54,6 +56,8 @@ export class Sketchbook {
   private snapshot: NotebookSnapshot | null = null;
   private presentationHidden = false;
   private spreadDirty = false;
+  private pointerTarget = { x: 0, y: 0 };
+  private pointerTilt = { x: 0, y: 0 };
 
   constructor(
     scene: Scene,
@@ -88,8 +92,81 @@ export class Sketchbook {
     return this.flip !== null || this.writing !== null || (this.opening > 0 && this.opening < 1);
   }
 
+  get activeSpread(): number {
+    return this.queue.at(-1) ?? this.flip?.to ?? this.spread;
+  }
+
   get section(): SectionId {
-    return this.painter.pages[this.spread * 2]?.section ?? "map";
+    return this.painter.pages[this.activeSpread * 2]?.section ?? "map";
+  }
+
+  canTurn(direction: -1 | 1): boolean {
+    const current = this.queue.at(-1) ?? this.flip?.to ?? this.spread;
+    return direction < 0 ? current > 0 : current < this.painter.spreadCount - 1;
+  }
+
+  /** Subtle damped reading-angle parallax (-1..1 normalized viewport cursor coords). */
+  setPointerTilt(nx: number, ny: number): void {
+    this.pointerTarget.x = Math.max(-1, Math.min(1, nx));
+    this.pointerTarget.y = Math.max(-1, Math.min(1, ny));
+  }
+
+  setHoveredSection(section: SectionId | null): void {
+    this.book.setHoveredSection(section);
+  }
+
+  setCanvasCursor(cursor: string): void {
+    const canvas = this.book.root.getScene().getEngine().getRenderingCanvas();
+    if (canvas && canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
+  }
+
+  /**
+   * Direct ray test against the 3D physical ribbon tabs and outer page edges
+   * without making book meshes pickable by world interaction raycasts.
+   */
+  pickInteractive(clientX: number, clientY: number): BookHit | null {
+    if (!this.isOpen || this.presentationHidden) return null;
+    const scene = this.book.root.getScene();
+    const engine = scene.getEngine();
+    const canvas = engine.getRenderingCanvas();
+    const camera = scene.activeCamera;
+    if (!canvas || !camera) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const scaleX = engine.getRenderWidth() / rect.width;
+    const scaleY = engine.getRenderHeight() / rect.height;
+    const x = (clientX - rect.left) * scaleX;
+    const y = (clientY - rect.top) * scaleY;
+    const ray = scene.createPickingRay(x, y, Matrix.Identity(), camera, false);
+
+    // 1. Prioritize physical right-edge ribbon tabs.
+    let bestTab: SectionId | null = null;
+    let bestDist = Infinity;
+    for (const [id, mesh] of this.book.tabMeshes) {
+      mesh.computeWorldMatrix(true);
+      const hit = ray.intersectsMesh(mesh, false);
+      if (hit.hit && hit.distance < bestDist) {
+        bestDist = hit.distance;
+        bestTab = id;
+      }
+    }
+    if (bestTab) return { kind: "tab", section: bestTab };
+
+    // 2. Clicking the outer 28% margin of the left or right page turns backward/forward.
+    for (const [mesh, direction] of [
+      [this.book.leftPageMesh, -1] as const,
+      [this.book.rightPageMesh, 1] as const,
+    ]) {
+      mesh.computeWorldMatrix(true);
+      const hit = ray.intersectsMesh(mesh, false);
+      if (hit.hit && hit.pickedPoint) {
+        const inv = mesh.getWorldMatrix().clone().invert();
+        const local = Vector3.TransformCoordinates(hit.pickedPoint, inv);
+        const outerRatio = Math.abs(local.x) / 0.148;
+        if (outerRatio >= 0.72 && this.canTurn(direction)) return { kind: "turn", direction };
+      }
+    }
+    return null;
   }
 
   /** Forgets paint timings, e.g. after the first paints that make the paper and load fonts. */
@@ -147,6 +224,9 @@ export class Sketchbook {
   close(immediate = false): void {
     this.wantOpen = false;
     this.presentationHidden = false;
+    this.pointerTarget.x = 0;
+    this.pointerTarget.y = 0;
+    this.book.setHoveredSection(null);
     if (this.writing || this.flip || this.queue.length) {
       this.writing = null;
       this.flip = null;
@@ -246,6 +326,13 @@ export class Sketchbook {
       1,
       Math.max(0, this.opening + (this.wantOpen ? dt : -dt) / OPEN_SECONDS),
     );
+    const tiltLerp = 1 - Math.exp(-Math.min(0.1, Math.max(0, dt)) * 7);
+    const targetX = this.wantOpen && !this.presentationHidden ? this.pointerTarget.x : 0;
+    const targetY = this.wantOpen && !this.presentationHidden ? this.pointerTarget.y : 0;
+    this.pointerTilt.x += (targetX - this.pointerTilt.x) * tiltLerp;
+    this.pointerTilt.y += (targetY - this.pointerTilt.y) * tiltLerp;
+    this.book.setActiveSection(this.section);
+    this.book.updateTabs(dt);
     this.applyPose();
 
     if (!this.flip && this.queue.length > 0 && this.opening >= 1)
@@ -350,8 +437,14 @@ export class Sketchbook {
     }
     root.position.z = POSE.closed.position.z + (readingZ - POSE.closed.position.z) * raise;
     const tilt = POSE.closed.tilt + (POSE.open.tilt - POSE.closed.tilt) * raise;
+    const inspectPitch = this.pointerTilt.y * 0.022 * raise;
+    const inspectYaw = -this.pointerTilt.x * 0.028 * raise;
     // Page normal (local +y) towards the eye, the top of the page tipped away.
-    root.rotation.set(-Math.PI / 2 + tilt, -0.025 * raise, 0.025 * raise);
+    root.rotation.set(
+      -Math.PI / 2 + tilt + inspectPitch,
+      -0.025 * raise + inspectYaw,
+      0.025 * raise - this.pointerTilt.x * 0.008 * raise,
+    );
     if (this.turnState) {
       const motion = bookTurnFrame(this.turnState);
       root.rotation.z -= this.turnState.direction * motion.settle * 0.014;
