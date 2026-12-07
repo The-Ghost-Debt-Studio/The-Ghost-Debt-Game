@@ -69,7 +69,8 @@ import { applySkyShelter } from "@/render/skyShelter";
 import { HOUSE_SHELTER } from "../data/shelter";
 import { BarnGate, BARN_GATE_MESH } from "../act3/BarnGate";
 import { Trapdoor, TRAPDOOR_MESH } from "./Trapdoor";
-import { cullVillageRoad, dressVillageRoad } from "./villageRoadLook";
+import { cullVillageRoad, dressVillageRoad, ROAD_NORTH_EDGE } from "./villageRoadLook";
+import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { VillageAudio, ep1AudioUrls } from "../audio/VillageAudio";
 import { VillageVoice } from "../audio/VillageVoice";
 import { VillageHorrorDirector } from "../village/VillageHorrorDirector";
@@ -92,11 +93,16 @@ import {
 
 const SMALL_PROP_RADIUS = 0.35;
 const SMALL_PROP_DISTANCE = 14;
-const PLANT_DISTANCE: Record<string, number> = { low: 62, medium: 86, high: 120 };
+const PLANT_DISTANCE: Record<string, number> = { low: 50, medium: 58, high: 96 };
 const FLASH_MIST: readonly [number, number, number] = [0.15, 0.19, 0.29];
 const FARM_GRASS = false;
 const PLANTS =
   /^(M_(banana|palm|tree_leaves|bamboo|grass|forest_|coconut|wet_bark|flora_|paddy_)|shrub_|fern_|pachira_|grass_medium|moss_01|island_tree)/;
+const CONTINUOUS_TIMER_FLAGS = new Set([
+  "ep1.act3.seconds",
+  "ep1.portrait.seconds",
+  "ep1.corpse.unseenSeconds",
+]);
 
 /**
  * Episode 1 village: redesigned Asian psychological horror, 4 interconnected village puzzles
@@ -158,14 +164,38 @@ export class ActOne {
   private readonly objectives = new Objectives();
   private objectivesVisible = false;
   private objectivesDirty = true;
+  private lastLowOilBucket = -1;
+  private readonly thunderTimers = new Set<ReturnType<typeof setTimeout>>();
+  private readonly upstairsInterior: Mesh[] = [];
+  private readonly atticInterior: Mesh[] = [];
+  private readonly underHouseInterior: Mesh[] = [];
+  private readonly roadZone: Mesh[] = [];
+  private readonly outdoorGroundClutter: Mesh[] = [];
+  private readonly behindHouseZone: { mesh: Mesh; clutter: boolean }[] = [];
+  private upstairsVisible = true;
+  private atticVisible = true;
+  private underHouseVisible = true;
+  private roadVisible = true;
+  private outdoorGroundVisible = true;
+  private behindHouseMode = 2;
+  private warmupAudio: {
+    rain: Promise<AudioBuffer | null>;
+    village: Promise<void>;
+    survival: Promise<void>;
+    score: Promise<void>;
+    wind: Promise<void>;
+  } | null = null;
 
   constructor(private readonly game: Game) {}
 
   async load(): Promise<void> {
     const game = this.game;
     this.border = new ForestBorder(game.scene, game.preset);
+    const structGuard =
+      /(wall|roof|floor|ceiling|beam|joist|rafter|stilt|post|stair|window|shutter|veranda|balcony|porch|eave|gable|truss|gutter|facade|frame|curtain|cloth|ground|track|water|paddy)/i;
     this.area = await loadArea(game.scene, "ep1", "ep1_area_village", {
-      cellSize: 14,
+      cellSize: 48,
+      planar: true,
       keep: [
         /^tingmong_\d+$/,
         "neakta_stone_watch",
@@ -173,6 +203,10 @@ export class ActOne {
         "shed_padlock",
         TENT_FLAME_MESH,
         /^house_flame_[\d_]+$/,
+        /^fu_bulb/,
+        "well_bowl",
+        "well_cloth",
+        "well_apron",
         BARN_GATE_MESH,
         TRAPDOOR_MESH,
         /^door_back_(leaf|nail)/,
@@ -180,7 +214,7 @@ export class ActOne {
         "portrait_sok",
         /^floor_board_(10|11|12|13)(\.|$)/,
         "joist_13",
-        /^coffin_/,
+        /^coffin_(body|band|lid|ridge|finial|cloth|garland|lamp)/,
         /^main_burner/,
         "prop_chinese_armchair",
         /^ward_altar_/,
@@ -188,7 +222,32 @@ export class ActOne {
         "r6_servants_torn_crate",
         ...FAILING_LAMPS.map((lamp) => lamp.mesh),
       ],
-      coarse: { pattern: PLANTS, cellSize: 36 },
+      coarse: { pattern: PLANTS, cellSize: 30 },
+      group: (mesh) => {
+        mesh.computeWorldMatrix(true);
+        const box = mesh.getBoundingInfo().boundingBox;
+        // Isolate village road meshes south of the farm gate so cullVillageRoad never merges
+        // road shops with farm compound architecture.
+        if (box.minimumWorld.z >= ROAD_NORTH_EDGE) return "road";
+        const c = box.centerWorld;
+        const label = `${mesh.name} ${mesh.material?.name ?? ""}`;
+        // Separate enclosed upstairs/attic room decor into its own batch group so
+        // syncInteriorZones can toggle whole upstairs room batches off when outside.
+        if (
+          c.y >= 2.52 &&
+          !PLANTS.test(mesh.material?.name ?? "") &&
+          (/shelf/i.test(mesh.name) || !structGuard.test(label)) &&
+          ((Math.abs(c.x) < 5.95 && c.z > -21.95 && c.z < -11.55) ||
+            (Math.abs(c.x) < 7.95 && c.z > -33.95 && c.z <= -21.95))
+        ) {
+          return c.y > 5.05 ? "attic" : "up";
+        }
+        return "yard";
+      },
+      cellSizeFor: (mesh) => {
+        if (mesh.getBoundingInfo().boundingBox.minimumWorld.z < ROAD_NORTH_EDGE) return undefined;
+        return /^M_vroad_(goods_|shop_ph_)/.test(mesh.material?.name ?? "") ? 18 : 42;
+      },
       beforeBatch: (container) => {
         this.border.capture(container);
         const grounded = snapToGround(container, (x, z) => this.border.terrainAt(x, z));
@@ -222,6 +281,22 @@ export class ActOne {
     console.info(
       `[ActOne] ${openedShops.openedCount} roadside shop interiors opened for exploration`,
     );
+    // Dispose original GLB `col_*` placeholder meshes now that Havok bodies live on `col_*_body`
+    // TransformNodes and `openWalkableShopInteriors` has read its shop bounds (~620 fewer scene meshes).
+    let prunedCols = 0;
+    for (const mesh of game.scene.meshes.slice()) {
+      if (
+        mesh.name.startsWith("col_") &&
+        !mesh.name.endsWith("_shape") &&
+        !mesh.physicsBody &&
+        mesh.getChildren().length === 0
+      ) {
+        mesh.dispose(false, false);
+        prunedCols++;
+      }
+    }
+    if (prunedCols)
+      console.info(`[ActOne] ${prunedCols} static collider placeholder meshes pruned`);
     this.border.build();
     this.grass = FARM_GRASS
       ? new TallGrass(
@@ -283,17 +358,22 @@ export class ActOne {
       voices: isLow ? 2 : 4,
     });
 
-    const rainCapacity = isPhone ? 900 : isTablet ? 1400 : isLow ? 1600 : 2100;
-    const rainRate = isPhone ? 1100 : isTablet ? 1700 : isLow ? 2000 : 2500;
+    const isMedium = game.preset.name === "medium";
+    const rainCapacity = isPhone ? 800 : isTablet || isLow || isMedium ? 1050 : 1800;
+    const rainRate = isPhone ? 1000 : isTablet || isLow || isMedium ? 1350 : 2200;
     this.rainBaseRate = rainRate;
     this.rain = new RainStreaks(game.scene, rainCapacity, rainRate);
-    this.rain.system.minSize = isPhone || isTablet ? 0.015 : 0.013;
-    this.rain.system.maxSize = isPhone || isTablet ? 0.022 : 0.02;
+    this.rain.system.minSize = isPhone || isTablet || isMedium ? 0.015 : 0.013;
+    this.rain.system.maxSize = isPhone || isTablet || isMedium ? 0.022 : 0.02;
     this.rain.system.emitter = this.rainAt;
     this.rain.system.minEmitBox.set(-9, 0, -9);
     this.rain.system.maxEmitBox.set(9, 0, 9);
     this.rain.shelter(ROOFS);
-    this.drips = new EaveDrips(game.scene, this.area);
+    this.drips = new EaveDrips(
+      game.scene,
+      this.area,
+      isPhone || isTablet || isLow || game.preset.name === "medium",
+    );
 
     const spawn = this.area.level.spawns.get("player");
     const actTwo = game.flags.get("ep1.act2.started", false);
@@ -382,18 +462,27 @@ export class ActOne {
       () => this.villageAudio.play("clockTick", game.camera.globalPosition, 0.5),
     );
     game.scene.onDisposeObservable.addOnce(() => {
+      for (const timer of this.thunderTimers) clearTimeout(timer);
+      this.thunderTimers.clear();
       this.clock.dispose();
       this.objectives.dispose();
       this.survivalUi.dispose();
       this.survivalAudio?.dispose();
       this.voice?.dispose();
+      this.vigil?.dispose();
+      this.drips?.dispose();
+      this.rain?.dispose();
+      this.night?.dispose();
+      this.betel?.dispose();
       game.player.staminaEnabled = false;
       game.player.onExhausted = null;
     });
     const markObjectivesDirty = () => {
       this.objectivesDirty = true;
     };
-    game.bus.on("flag:changed", markObjectivesDirty);
+    game.bus.on("flag:changed", ({ key }) => {
+      if (!CONTINUOUS_TIMER_FLAGS.has(key)) this.objectivesDirty = true;
+    });
     game.bus.on("inventory:changed", markObjectivesDirty);
     game.bus.on("lamp:state", markObjectivesDirty);
     game.bus.on("upkeep:warning", markObjectivesDirty);
@@ -549,6 +638,26 @@ export class ActOne {
     const khmerProps = buildVillageKhmerProps(game.scene, deskModels.desk, maxLights);
     game.scene.onDisposeObservable.addOnce(() => khmerProps.dispose());
 
+    // Collapse multi-part non-interactable decorative assemblies into 1 draw call per material.
+    for (const name of [
+      "yard_lamp_post_assembly",
+      "fu_wreath_flowers",
+      "hall_slathor",
+      "hall_altar_brassware",
+    ]) {
+      const node = game.scene.getTransformNodeByName(name) ?? game.scene.getMeshByName(name);
+      if (node) {
+        mergeRigidHierarchy(node, {
+          skip: (m) => m.material?.name === "M_flame" || /flame|bulb|glow/i.test(m.name),
+        });
+      }
+    }
+
+    const roadDressed = dressVillageRoad(game.scene.materials);
+    const roadLimited = cullVillageRoad(game.scene.meshes);
+    console.info(
+      `[ActOne] ${roadDressed} village road materials dressed, ${roadLimited} road meshes drawn only near`,
+    );
     this.cullSmallProps();
     this.cullFarPlants();
     this.optimizeStaticBatches();
@@ -558,11 +667,6 @@ export class ActOne {
     for (const material of game.scene.materials)
       if (/^M_paddy_rice_/.test(material.name) && "alphaCutOff" in material)
         (material as { alphaCutOff: number }).alphaCutOff = 0.34;
-    const roadDressed = dressVillageRoad(game.scene.materials);
-    const roadLimited = cullVillageRoad(game.scene.meshes);
-    console.info(
-      `[ActOne] ${roadDressed} village road materials dressed, ${roadLimited} road meshes drawn only near`,
-    );
   }
 
   private showFocusHint(id: string): void {
@@ -621,9 +725,12 @@ export class ActOne {
       return;
     }
     const lowOil = this.vigil.lamp.oil > 0 && this.vigil.lamp.oil < 0.25;
-    if (!this.objectivesVisible || this.objectivesDirty || lowOil) {
+    const lowOilBucket = lowOil ? Math.round(this.vigil.lamp.oil * 40) : -1;
+    const lowOilChanged = lowOilBucket !== this.lastLowOilBucket;
+    if (!this.objectivesVisible || this.objectivesDirty || lowOilChanged) {
       this.objectivesDirty = false;
       this.objectivesVisible = true;
+      this.lastLowOilBucket = lowOilBucket;
       const incenseWarning = this.vigil.incense.alive ? this.vigil.incense.warning : 3;
       this.objectives.show(
         villageObjectives(game.flags, game.inventory, {
@@ -694,10 +801,13 @@ export class ActOne {
 
   private unpickDecor(): void {
     const decor =
-      /(offering|phra_phum_|^M_fo_|^M_hr_|shroud|^M_cp_|^M_rk_|^M_flora_|incense|flame|marigold|jasmine|beeswax|^M_funeral_petal|^M_rice$)/i;
+      /(offering|phra_phum_|^M_fo_|^M_hr_|shroud|^M_cp_|^M_rk_|^M_flora_|^M_vroad_(goods_|shop_ph_)|incense|flame|marigold|jasmine|beeswax|^M_funeral_petal|^M_rice$)/i;
+    const decorMesh = /^(forest_|far_tree|omen_)/;
     let n = 0;
     for (const mesh of this.game.scene.meshes) {
-      if (!mesh.isPickable || !decor.test(mesh.material?.name ?? "")) continue;
+      if (!mesh.isPickable) continue;
+      const matName = mesh.material?.name ?? "";
+      if (!decor.test(matName) && !PLANTS.test(matName) && !decorMesh.test(mesh.name)) continue;
       let used = false;
       for (let p = mesh.parent; p && !used; p = p.parent) used = /^interact_/.test(p.name);
       if (used || /^interact_/.test(mesh.name)) continue;
@@ -713,14 +823,24 @@ export class ActOne {
     const form = this.game.device.formFactor;
     const distance =
       form === "phone" ? Math.min(base, 44) : form === "tablet" ? Math.min(base, 64) : base;
+    const lowFoliage =
+      /^(M_(banana|grass|paddy_|flora_banana)|shrub_|fern_|pachira_|grass_medium|moss_01)/;
+    const lowDistance = Math.min(distance, this.game.preset.name === "high" ? 72 : 38);
     let culled = 0;
     for (const mesh of this.game.scene.meshes) {
       if (!(mesh instanceof Mesh) || !/^batch_/.test(mesh.name) || mesh.hasLODLevels) continue;
-      if (!PLANTS.test(mesh.material?.name ?? "")) continue;
-      mesh.addLODLevel(distance, null);
+      const matName = mesh.material?.name ?? "";
+      if (!PLANTS.test(matName)) continue;
+      mesh.computeWorldMatrix(true);
+      const radius = mesh.getBoundingInfo().boundingSphere.radiusWorld;
+      const cutoff = lowFoliage.test(matName) ? lowDistance : distance;
+      // Add bounding-sphere radius so Babylon's center-based LOD checks from the batch's near edge.
+      mesh.addLODLevel(cutoff + radius, null);
       culled++;
     }
-    console.info(`[ActOne] ${culled} plant batches drawn only within ${distance} m`);
+    console.info(
+      `[ActOne] ${culled} plant batches drawn within ${distance} m (${lowDistance} m low foliage)`,
+    );
   }
 
   private cullSmallProps(): void {
@@ -751,49 +871,261 @@ export class ActOne {
    * monsoon fog consume zero draw calls or vertex work (lifts Village FPS toward Studio levels).
    */
   private optimizeStaticBatches(): void {
-    const keepAlways = /(ground|vroad_road|vroad_gravel|sky|water|paddy|forest|border|sugar_palm)/i;
+    const keepAlways =
+      /(ground|vroad_road|vroad_gravel|sky|water|paddy|forest|border|sugar_palm|stilt|post|plank|roof|gable|wall|floor|veranda|stair|rail|beam|joist|rafter|truss|shutter|window|door|gate|shrine|stupa|fence|porch|eave|facade|colonial_terracotta|colonial_plaster|colonial_wood|colonial_trim)/i;
     const smallDetail =
-      /(vroad_goods|Lantern_01|wreath|petal|bottle|book|brand|khmer|prop|cloth|krama|mat|bowl|mug|pot|tin|soap|candle|incense)/i;
+      /(vroad_goods|Lantern_01|wreath|petal|bottle|book|brand|khmer|prop|cloth|krama|mat|bowl|mug|pot|tin|soap|candle|incense|sew|basket|broom|jar|cup|stool|cushion|bucket|plate|tray|dish|pillow)/i;
+    const dynamicAncestor =
+      /^(interact_|krasue|bat_|village_white_ghost|hallway_walker|under_house_roamer|ep1_escape_pursuer|jar_face_sok|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cushion|funeral_side_cloth|barn_gate|trapdoor|arrival_receiver|hut_comb|phra_phum_)/i;
+    const dynamicMesh =
+      /(flame|incense|ember|_cord|well_bowl|well_wet_bricks|fu_bulb|hanging_lamp|lantern|sway|pendulum|lid|door|gate|cloth|cushion|thread|padlock|wing)/i;
+    const zoneSkipAncestor =
+      /^(krasue|bat_|village_white_ghost|hallway_walker|under_house_roamer|ep1_escape_pursuer|jar_face_sok|sok_funeral_body|coffin_close_grip|sok_desk_key|sok_journal_b|broken_thread|thread_frayed|ritual_|ward_solved_|bronze_token|sok_folded_map|sok_sealed_slip)/i;
+    const zoneSkipName =
+      /(flame|fu_bulb|coffin_lid|coffin_close|sok_funeral_body|wall|roof|floor|ceiling|beam|joist|rafter|stilt|post|stair|window|shutter|veranda|balcony|porch|eave|gable|truss|gutter|facade|frame|curtain)/i;
     let frozen = 0;
     let lodCulled = 0;
 
     for (const mesh of this.game.scene.meshes) {
       if (
         !(mesh instanceof Mesh) ||
+        mesh.infiniteDistance ||
         mesh.skeleton ||
         mesh.morphTargetManager ||
         mesh.getTotalVertices() === 0 ||
-        mesh.renderingGroupId !== 0
+        mesh.renderingGroupId !== 0 ||
+        mesh.thinInstanceCount > 0 ||
+        /^(sky_dome|sky|moon|sun)/i.test(mesh.name)
       )
         continue;
       const isBatch = /^batch_/.test(mesh.name);
-      if (!isBatch) continue;
+      let hasDynamicAnc = false;
+      let hasZoneSkipAnc = false;
+      for (let p = mesh.parent; p; p = p.parent) {
+        if (!hasDynamicAnc && dynamicAncestor.test(p.name)) hasDynamicAnc = true;
+        if (!hasZoneSkipAnc && zoneSkipAncestor.test(p.name)) hasZoneSkipAnc = true;
+      }
 
-      mesh.computeWorldMatrix(true);
-      mesh.freezeWorldMatrix();
-      mesh.doNotSyncBoundingInfo = true;
-      frozen++;
+      if (
+        isBatch ||
+        (!mesh.isWorldMatrixFrozen &&
+          !dynamicMesh.test(mesh.name) &&
+          !hasDynamicAnc &&
+          !dynamicAncestor.test(mesh.name))
+      ) {
+        mesh.computeWorldMatrix(true);
+        mesh.freezeWorldMatrix();
+        mesh.doNotSyncBoundingInfo = true;
+        frozen++;
+      } else {
+        mesh.computeWorldMatrix(true);
+      }
 
-      if (mesh.hasLODLevels) continue;
+      const bi = mesh.getBoundingInfo();
+      const bs = bi.boundingSphere;
+      const bb = bi.boundingBox;
+      const radius = bs.radiusWorld;
+      const c = bs.centerWorld;
+      const maxZ = bb.maximumWorld.z;
+      const outsideHouseFar =
+        bb.minimumWorld.z > 10 ||
+        bb.maximumWorld.z < -42 ||
+        bb.maximumWorld.x < -24 ||
+        bb.minimumWorld.x > 24;
       const matName = mesh.material?.name ?? "";
       const label = `${mesh.name} ${matName}`;
-      if (keepAlways.test(label) || matName === "M_flame") continue;
 
-      const radius = mesh.getBoundingInfo().boundingSphere.radiusWorld;
-      if (PLANTS.test(matName)) {
-        mesh.addLODLevel(58, null);
-        lodCulled++;
-      } else if (smallDetail.test(label) || radius < 3.5) {
-        mesh.addLODLevel(36, null);
-        lodCulled++;
-      } else if (radius < 12.0) {
-        mesh.addLODLevel(60, null);
-        lodCulled++;
+      // Edge-measured fog-horizon LODs strictly for tiny/small decorative clutter — never for
+      // buildings, shops, walls, fences, poles, trees, or large terrain/foliage batches.
+      if (
+        !mesh.hasLODLevels &&
+        !keepAlways.test(label) &&
+        !PLANTS.test(matName) &&
+        !/^M_vroad_shop_(?!ph_)/.test(matName) &&
+        matName !== "M_flame" &&
+        !hasZoneSkipAnc &&
+        !zoneSkipAncestor.test(mesh.name)
+      ) {
+        if (radius <= 0.35) {
+          mesh.addLODLevel(16 + radius, null);
+          lodCulled++;
+        } else if (smallDetail.test(label) && radius <= 1.2) {
+          mesh.addLODLevel(26 + radius, null);
+          lodCulled++;
+        } else if (
+          /(Lantern_01|phra_phum_beeswax|lambert1|hemp_rope)/i.test(matName) &&
+          radius <= 5
+        ) {
+          mesh.addLODLevel(34 + radius, null);
+          lodCulled++;
+        } else if (
+          !isBatch &&
+          radius <= 3.5 &&
+          c.y < 3.6 &&
+          !zoneSkipName.test(mesh.name) &&
+          !/(pole|power|board|sign|banner|flag|banyan|tree|shed|barn|hut|house|tent|altar|coffin|road|shop|culvert|transformer|track)/i.test(
+            label,
+          )
+        ) {
+          mesh.addLODLevel(38 + radius, null);
+          lodCulled++;
+        }
+      }
+
+      // Track grouped road/upstairs/attic batches and enclosed interior singletons for zone culling.
+      if (isBatch && mesh.isEnabled()) {
+        if (mesh.name.includes("|road|")) {
+          this.roadZone.push(mesh);
+        } else if (mesh.name.includes("|attic|")) {
+          this.atticInterior.push(mesh);
+        } else if (mesh.name.includes("|up|")) {
+          this.upstairsInterior.push(mesh);
+        } else if (
+          !PLANTS.test(matName) &&
+          !/(ground|sky|water|paddy|forest|border|sugar_palm)/i.test(label) &&
+          (maxZ < -21.5 ||
+            (maxZ < 5 &&
+              bb.maximumWorld.y < 2.35 &&
+              radius < 16 &&
+              !keepAlways.test(label) &&
+              !zoneSkipName.test(label)))
+        ) {
+          const clutter =
+            bb.maximumWorld.y < 2.35 &&
+            radius < 12 &&
+            !keepAlways.test(label) &&
+            !zoneSkipName.test(label);
+          this.behindHouseZone.push({ mesh, clutter });
+        } else if (
+          /^M_(flora_banana_clump_|paddy_rice_)/.test(matName) ||
+          (PLANTS.test(matName) && outsideHouseFar) ||
+          (bb.maximumWorld.y < 2.35 &&
+            radius < 12 &&
+            !PLANTS.test(matName) &&
+            !keepAlways.test(label) &&
+            !zoneSkipName.test(label))
+        ) {
+          this.outdoorGroundClutter.push(mesh);
+        }
+      } else if (
+        mesh.isEnabled() &&
+        /^(vroad_jungle|treewall_sugar|fs_grove)/.test(mesh.name) &&
+        outsideHouseFar
+      ) {
+        this.outdoorGroundClutter.push(mesh);
+      } else if (
+        mesh.isEnabled() &&
+        matName !== "M_flame" &&
+        !hasZoneSkipAnc &&
+        !zoneSkipAncestor.test(mesh.name) &&
+        !zoneSkipName.test(label)
+      ) {
+        const inFrontPlan = Math.abs(c.x) < 5.95 && c.z > -21.95 && c.z < -11.55;
+        const inBackPlan = Math.abs(c.x) < 7.95 && c.z > -33.95 && c.z <= -21.95;
+        const isInteriorDoor = /^(H[12]_door|interact_door_(sok|yaymey))/.test(mesh.name);
+        if (radius < 2.8 && (!keepAlways.test(label) || isInteriorDoor)) {
+          if (c.y > 5.05 && inFrontPlan) {
+            this.atticInterior.push(mesh);
+          } else if (c.y >= 2.52 && c.y <= 4.95 && (inFrontPlan || inBackPlan)) {
+            this.upstairsInterior.push(mesh);
+          } else if (
+            c.y >= -0.1 &&
+            c.y < 2.25 &&
+            (inFrontPlan || inBackPlan) &&
+            !isInteriorDoor &&
+            !/^interact_/.test(mesh.name)
+          ) {
+            this.underHouseInterior.push(mesh);
+          } else if (
+            maxZ < 5 &&
+            c.y < 3.6 &&
+            !PLANTS.test(matName) &&
+            !isInteriorDoor &&
+            !(inFrontPlan || inBackPlan) &&
+            !/(pole|power|board|sign|banner|flag|banyan|tree|shed|barn|hut|house|tent|altar|coffin|road|shop|culvert|transformer|track)/i.test(
+              label,
+            )
+          ) {
+            this.behindHouseZone.push({ mesh, clutter: bb.maximumWorld.y < 2.35 });
+          } else if (
+            bb.maximumWorld.y < 2.35 &&
+            !PLANTS.test(matName) &&
+            !isInteriorDoor &&
+            !(inFrontPlan || inBackPlan)
+          ) {
+            this.outdoorGroundClutter.push(mesh);
+          }
+        } else if (
+          radius <= 10 &&
+          maxZ < 5 &&
+          c.y < 3.6 &&
+          !PLANTS.test(matName) &&
+          !keepAlways.test(label) &&
+          !(inFrontPlan || inBackPlan) &&
+          !/(pole|power|board|sign|banner|flag|banyan|tree|shed|barn|hut|house|tent|altar|coffin|road|shop|culvert|transformer|track)/i.test(
+            label,
+          )
+        ) {
+          this.behindHouseZone.push({ mesh, clutter: bb.maximumWorld.y < 2.35 });
+        }
       }
     }
     console.info(
-      `[ActOne] ${frozen} static batches frozen, ${lodCulled} batches fog-horizon LOD-culled`,
+      `[ActOne] ${frozen} static meshes frozen, ${lodCulled} fog-horizon LODs, zones(up=${this.upstairsInterior.length}, attic=${this.atticInterior.length}, under=${this.underHouseInterior.length}, road=${this.roadZone.length}, yard=${this.outdoorGroundClutter.length}, back=${this.behindHouseZone.length})`,
     );
+  }
+
+  private syncInteriorZones(feet: Vector3): void {
+    const wantUpstairs = feet.y > 0.85 && feet.z < -7.0 && Math.abs(feet.x) < 11.5;
+    if (wantUpstairs !== this.upstairsVisible) {
+      this.upstairsVisible = wantUpstairs;
+      for (let i = 0; i < this.upstairsInterior.length; i++) {
+        this.upstairsInterior[i].setEnabled(wantUpstairs);
+      }
+    }
+    // Attic floor sits at y = 5.05 m (reached via ladder from the y = 2.5 m upstairs floor).
+    const wantAttic = feet.y > 3.6;
+    if (wantAttic !== this.atticVisible) {
+      this.atticVisible = wantAttic;
+      for (let i = 0; i < this.atticInterior.length; i++) {
+        this.atticInterior[i].setEnabled(wantAttic);
+      }
+    }
+    const insideUpper = inHouseRooms(feet);
+    // Under-house props are occluded both from inside upstairs rooms and from the distant road (> 46 m away).
+    const wantUnder = !insideUpper && feet.z < 34;
+    if (wantUnder !== this.underHouseVisible) {
+      this.underHouseVisible = wantUnder;
+      for (let i = 0; i < this.underHouseInterior.length; i++) {
+        this.underHouseInterior[i].setEnabled(wantUnder);
+      }
+    }
+    // Village road shops (65 m south) are occluded from enclosed upstairs rooms and past ROAD_DRAW_DISTANCE (56 m).
+    const wantRoad = !insideUpper && feet.z >= ROAD_NORTH_EDGE - 58;
+    if (wantRoad !== this.roadVisible) {
+      this.roadVisible = wantRoad;
+      for (let i = 0; i < this.roadZone.length; i++) {
+        this.roadZone[i].setEnabled(wantRoad);
+      }
+    }
+    const wantOutdoorGround = !insideUpper;
+    if (wantOutdoorGround !== this.outdoorGroundVisible) {
+      this.outdoorGroundVisible = wantOutdoorGround;
+      for (let i = 0; i < this.outdoorGroundClutter.length; i++) {
+        this.outdoorGroundClutter[i].setEnabled(wantOutdoorGround);
+      }
+    }
+    // Non-plant structures & props completely behind the front stilt house (maxZ < -21.5) are > 61 m
+    // away and occluded from the outer village road (z > 40); low clutter is also hidden indoors.
+    // mode: 0 = outer road (all hidden), 1 = inside upper rooms (clutter hidden), 2 = all visible.
+    const behindMode = feet.z > 40 ? 0 : insideUpper ? 1 : 2;
+    if (behindMode !== this.behindHouseMode) {
+      this.behindHouseMode = behindMode;
+      for (let i = 0; i < this.behindHouseZone.length; i++) {
+        const entry = this.behindHouseZone[i];
+        entry.mesh.setEnabled(behindMode === 2 || (behindMode === 1 && !entry.clutter));
+      }
+    }
   }
 
   async begin(): Promise<void> {
@@ -827,10 +1159,8 @@ export class ActOne {
     game.scene.onBeforeRenderObservable.add(() => this.update(game.deltaSeconds));
     if (import.meta.env.DEV) (window as unknown as { act: ActOne }).act = this;
 
-    // Prefetch primary rain buffer and Act I roadside dialogue while the Enter prompt is visible (no playback yet).
-    const rainPreload = game.audio
-      ? game.audio.load(ep1AudioUrls("amb_ep1_village_rain")).catch(() => null)
-      : Promise.resolve(null);
+    // Reuse audio buffers already pre-warmed behind the loading screen (or kick off if warmup was skipped).
+    const pre = this.warmupAudio ?? this.startPrewarmAudio();
     void this.voice.preload("act1");
 
     game.cutscene = true;
@@ -852,21 +1182,51 @@ export class ActOne {
     this.clock.announce(this.clock.state.rawTime, undefined, false);
     this.objectivesDirty = true;
     this.syncObjectives();
-    void this.makeSounds(rainPreload);
+    void this.makeSounds(pre);
     await this.beats.begin();
   }
 
+  private startPrewarmAudio(): NonNullable<ActOne["warmupAudio"]> {
+    const audio = this.game.audio;
+    this.score = new DreadScore(audio);
+    this.score.onSting = (kind, volume) =>
+      stingGust(this.game.wind, kind, volume, this.score.lead(kind));
+    this.saveShrine.score = this.score;
+    const pre = {
+      rain: audio
+        ? audio.load(ep1AudioUrls("amb_ep1_village_rain")).catch(() => null)
+        : Promise.resolve(null),
+      village: this.villageAudio.load().catch(() => undefined),
+      survival: this.survivalAudio.load().catch(() => undefined),
+      score: this.score.load(ep1AudioUrls("amb_ep1_village_dread")).catch(() => undefined),
+      wind: this.windAudio.makeSounds().catch(() => undefined),
+    };
+    this.warmupAudio = pre;
+    return pre;
+  }
+
   async warmup(): Promise<void> {
+    const pre = this.startPrewarmAudio();
+    const spacesWarm =
+      this.game.audio?.prewarmSpaces(["outdoors", "tent", "house", "underHouse", "wardrobe"]) ??
+      Promise.resolve();
     await ShadowFigure.warmup(this.game.scene);
-    const actors = [this.walker.models.walker, this.hunt.models.roamer].map((node) => ({
-      node,
-      position: node.position.clone(),
-      rotation: node.rotation.clone(),
-      enabled: node.isEnabled(),
-    }));
+    const actors = [this.walker.models.walker, this.hunt.models.roamer, this.escape.root].map(
+      (node) => ({
+        node,
+        position: node.position.clone(),
+        rotation: node.rotation.clone(),
+        enabled: node.isEnabled(),
+      }),
+    );
     this.walker.models.pose(new Vector3(0, 2.5, -14.5), new Vector3(0, 0, -1), 0);
     this.walker.models.walker.setEnabled(true);
     this.hunt.models.pose(new Vector3(2.6, 0, -26.5), new Vector3(0, 0, -1), 0, 1);
+    this.escape.root.position.set(0, 2.5, -18);
+    this.escape.root.setEnabled(true);
+    const restoreHorror = this.horror.prepareWarm();
+    const restoreCorpse = this.chest.body.prepareWarm();
+    const restoreLamp = this.vigil.prepareWarm();
     const krasueWas = this.krasue.model.root.isEnabled();
     this.krasue.model.root.setEnabled(true);
     this.krasue.model.pose(new Vector3(-1, 2.2, 34), new Vector3(0, 1.58, 46), 0, false);
@@ -881,19 +1241,34 @@ export class ActOne {
         ]
       : [
           { eye: new Vector3(0, 1.58, 46), target: new Vector3(-1, 1.3, 30) },
+          { eye: new Vector3(0, 1.58, 28), target: new Vector3(5, 1.4, 20) },
           { eye: new Vector3(1, 1.58, 18), target: new Vector3(0.5, 1.3, 2) },
           { eye: new Vector3(0, 1.58, 0), target: new Vector3(0, 1.8, -12) },
+          { eye: new Vector3(1.25, 1.58, -9.5), target: new Vector3(0, 0.9, -17) },
           { eye: new Vector3(-2.4, 1.58, -11.4), target: new Vector3(-1.2, 1.0, -19) },
           {
             eye: SAVE_SHRINE_POSITION.add(new Vector3(0, 1.58, 3)),
             target: SAVE_SHRINE_POSITION.add(new Vector3(0, 1.6, 0)),
           },
           { eye: new Vector3(-2.2, 4.12, -12.1), target: new Vector3(0.6, 3.4, -17.4) },
+          { eye: new Vector3(3.5, 4.08, -13.2), target: new Vector3(-4, 3.3, -14.5) },
           { eye: new Vector3(-0.15, 4.1, -22.55), target: new Vector3(0, 3.6, -34) },
+          { eye: new Vector3(0, 1.58, -22), target: new Vector3(0, 1.6, -34) },
         ];
     try {
-      await warmSceneViews(this.game.scene, this.game.camera, views);
+      await Promise.all([
+        warmSceneViews(this.game.scene, this.game.camera, views),
+        spacesWarm,
+        pre.rain,
+        pre.village,
+        pre.survival,
+        pre.score,
+        pre.wind,
+      ]);
     } finally {
+      restoreLamp();
+      restoreHorror();
+      restoreCorpse();
       this.krasue.model.root.setEnabled(krasueWas);
       for (const actor of actors) {
         actor.node.position.copyFrom(actor.position);
@@ -921,6 +1296,7 @@ export class ActOne {
     }
     const game = this.game;
     const eye = game.camera.globalPosition;
+    this.syncInteriorZones(game.player.feet);
     if (this.rainSound && this.rainFade < 1 && !this.resolution.active) {
       this.rainFade = Math.min(1, this.rainFade + dt / 0.85);
       this.rainSound.volume = this.rainTargetVolume * this.rainFade;
@@ -929,7 +1305,7 @@ export class ActOne {
     this.villageAudio.update(dt);
     this.clock.update(dt);
     this.draught.update(dt, game.player.feet);
-    this.funeralRoom.update(dt, this.lights.tentLevel, this.draught);
+    this.funeralRoom.update(dt, this.lights.tentLevel, this.draught, eye);
     this.candlelitSight(dt);
     this.grass?.update(dt, eye);
 
@@ -1066,15 +1442,22 @@ export class ActOne {
         b * own + f * FLASH_MIST[2],
       );
     }
-    this.drips.light(this.lights.storm.level);
+    const playerFeet = game.player.feet;
+    const dripsNear =
+      !inHouseRooms(playerFeet) &&
+      (playerFeet.x * playerFeet.x + (playerFeet.z + 14) * (playerFeet.z + 14) < 38 * 38 ||
+        (playerFeet.z > 40 && Math.abs(playerFeet.x) < 28));
+    this.drips.setActive(dripsNear);
+    if (dripsNear) this.drips.light(this.lights.storm.level);
     this.sky.update(this.lights.storm.level, game.pipeline.main.imageProcessing.exposure, dt);
     game.atmosphere.update(dt, this.lights.lightAtEye(eye));
 
     const flashing = this.lights.flashing;
     if (flashing && !this.wasFlashing) {
-      setTimeout(
+      const timer = setTimeout(
         () => {
-          if (this.resolution.active) return;
+          this.thunderTimers.delete(timer);
+          if (this.resolution.active || this.game.scene.isDisposed) return;
           const a = Math.random() * Math.PI * 2;
           const far = 25 + Math.random() * 55;
           const at = new Vector3(
@@ -1086,6 +1469,7 @@ export class ActOne {
         },
         1400 + Math.random() * 2400,
       );
+      this.thunderTimers.add(timer);
     }
     this.wasFlashing = flashing;
   }
@@ -1093,6 +1477,7 @@ export class ActOne {
   private dawn(): void {
     const g = this.game;
     this.rain.system.stop();
+    this.drips.stop();
     this.rainSound?.stop();
     this.score.pressure(0);
     this.voice.stop(true);
@@ -1157,8 +1542,8 @@ export class ActOne {
     }
   }
 
-  /** Loads the redesigned mastered CC0 Village soundscape and SFX pools in parallel waves. */
-  private async makeSounds(rainPreload?: Promise<AudioBuffer | null>): Promise<void> {
+  /** Loads the redesigned mastered CC0 Village soundscape and SFX pools in paced waves. */
+  private async makeSounds(pre?: NonNullable<ActOne["warmupAudio"]>): Promise<void> {
     const audio = this.game.audio;
     if (!audio) {
       await this.investigation.makeSounds();
@@ -1168,10 +1553,7 @@ export class ActOne {
     const rate = audio.context.sampleRate;
 
     const loadRain = async () => {
-      const recRain =
-        rainPreload !== undefined
-          ? await rainPreload
-          : await audio.load(ep1AudioUrls("amb_ep1_village_rain"));
+      const recRain = pre ? await pre.rain : await audio.load(ep1AudioUrls("amb_ep1_village_rain"));
       if (disposed()) return;
       // Keep outdoor monsoon rain soft and misty so speech, footsteps and haunted cues stand out clearly.
       this.rainTargetVolume = recRain ? 0.13 : 0.085;
@@ -1192,51 +1574,55 @@ export class ActOne {
       this.rainSound.play();
     };
 
-    this.score = new DreadScore(audio);
-    this.score.onSting = (kind, volume) =>
-      stingGust(this.game.wind, kind, volume, this.score.lead(kind));
-    this.saveShrine.score = this.score;
-
-    const wave1: Promise<unknown>[] = [
-      loadRain(),
-      this.score.load(ep1AudioUrls("amb_ep1_village_dread")),
-      this.villageAudio.load(),
-      this.survivalAudio.load(),
-      this.night.makeSounds(),
-      this.soundscape.makeSounds(),
-      this.windAudio.makeSounds(),
-      this.puzzles.makeSounds(),
-      this.beats.makeSounds(),
-      this.voice.preload("act1"),
-    ];
-
-    const startWave2 = () => [
-      this.betel.makeSounds(),
-      this.saveShrine.makeSounds(),
-      this.krasue.makeSounds(),
-      this.investigation.makeSounds(),
-      this.walker.makeSounds(),
-      this.desk.makeSounds(),
-      this.hunt.makeSounds(),
-      this.chest.makeSounds(),
-      this.ritual.makeSounds(),
-      this.voice.preload("act2"),
-      this.voice.preload("act3"),
-      this.voice.preload("dawn"),
-    ];
-
-    // If resuming Act II or Act III, load later-act sounds alongside Wave 1; otherwise
-    // keep Wave 1 focused on immediate arrival ambience & Act I puzzles, then stream Wave 2.
-    if (this.game.flags.get("ep1.act2.started", false)) {
-      await Promise.allSettled([...wave1, ...startWave2()]);
-      return;
+    if (!pre) {
+      this.score = new DreadScore(audio);
+      this.score.onSting = (kind, volume) =>
+        stingGust(this.game.wind, kind, volume, this.score.lead(kind));
+      this.saveShrine.score = this.score;
     }
 
-    await Promise.allSettled(wave1);
+    const yieldFrame = () => new Promise<void>((done) => setTimeout(done, 24));
+    const runPaced = async (tasks: (() => Promise<unknown>)[]) => {
+      for (const task of tasks) {
+        if (disposed()) return;
+        await task().catch(() => undefined);
+        await yieldFrame();
+      }
+    };
+
+    const wave1Tasks: (() => Promise<unknown>)[] = [
+      () => loadRain(),
+      () => pre?.score ?? this.score.load(ep1AudioUrls("amb_ep1_village_dread")),
+      () => pre?.village ?? this.villageAudio.load(),
+      () => pre?.survival ?? this.survivalAudio.load(),
+      () => this.night.makeSounds(),
+      () => this.soundscape.makeSounds(),
+      () => pre?.wind ?? this.windAudio.makeSounds(),
+      () => this.puzzles.makeSounds(),
+      () => this.beats.makeSounds(),
+      () => this.voice.preload("act1"),
+    ];
+
+    const wave2Tasks: (() => Promise<unknown>)[] = [
+      () => this.betel.makeSounds(),
+      () => this.saveShrine.makeSounds(),
+      () => this.krasue.makeSounds(),
+      () => this.investigation.makeSounds(),
+      () => this.walker.makeSounds(),
+      () => this.desk.makeSounds(),
+      () => this.hunt.makeSounds(),
+      () => this.chest.makeSounds(),
+      () => this.ritual.makeSounds(),
+      () => this.voice.preload("act2"),
+      () => this.voice.preload("act3"),
+      () => this.voice.preload("dawn"),
+    ];
+
+    // Pace audio synthesis/decoding across frames so neither Wave 1 nor Wave 2 ever
+    // stalls the main thread with back-to-back procedural DSP loops during gameplay.
+    await runPaced(wave1Tasks);
     if (disposed()) return;
-    await new Promise<void>((done) => setTimeout(done, 0));
-    if (disposed()) return;
-    await Promise.allSettled(startWave2());
+    await runPaced(wave2Tasks);
   }
 }
 

@@ -122,7 +122,17 @@ export class Atmosphere {
       targetExposure(light, this.baseExposure, this.maxExposure),
     );
     const ip = this.main.imageProcessing;
-    ip.exposure = exposure * Math.pow(2, this.settings.brightness) * this.dim;
+    const nextExposure = exposure * Math.pow(2, this.settings.brightness) * this.dim;
+    // ImageProcessingConfiguration setters fire onUpdateParameters on every distinct float;
+    // skip sub-perceptual jitter so steady frames don't re-evaluate post-process defines.
+    if (Math.abs(ip.exposure - nextExposure) > 5e-4) {
+      ip.exposure = nextExposure;
+      // Keep DefaultRenderingPipeline's bloom downscale synced when postConfig is isolated from scene.
+      const bloomDownscale = (
+        this.main as unknown as { _bloom?: { _downscale?: { _exposure: number } } }
+      )._bloom?._downscale;
+      if (bloomDownscale) bloomDownscale._exposure = nextExposure;
+    }
     // How far the eye has adjusted towards the dark (0 at the base exposure, 1 at the cap).
     const adjusted = Math.max(
       0,
@@ -133,14 +143,20 @@ export class Atmosphere {
     this.nightSight.intensity = this.nightSightIntensity * sightWeight;
 
     const look = lookValues(this.mood, this.settings);
-    ip.vignetteWeight = look.vignetteWeight;
+    if (Math.abs(ip.vignetteWeight - look.vignetteWeight) > 5e-4)
+      ip.vignetteWeight = look.vignetteWeight;
     // Turning an effect on or off rebuilds post-processes: only on change.
     if (this.main.grainEnabled !== look.grain > 0) this.main.grainEnabled = look.grain > 0;
-    if (look.grain > 0) this.main.grain.intensity = look.grain;
+    if (look.grain > 0 && Math.abs(this.main.grain.intensity - look.grain) > 5e-4)
+      this.main.grain.intensity = look.grain;
     const aberration = look.aberration > 0;
     if (this.main.chromaticAberrationEnabled !== aberration)
       this.main.chromaticAberrationEnabled = aberration;
-    if (aberration) this.main.chromaticAberration.aberrationAmount = look.aberration;
+    if (
+      aberration &&
+      Math.abs(this.main.chromaticAberration.aberrationAmount - look.aberration) > 5e-4
+    )
+      this.main.chromaticAberration.aberrationAmount = look.aberration;
     // Fade the scare after showing it, so its frame always gets the full jolt.
     this.mood.scare = decayScare(this.mood.scare, dt);
   }

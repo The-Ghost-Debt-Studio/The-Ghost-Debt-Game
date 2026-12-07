@@ -70,6 +70,7 @@ export class Soundscape {
     const audio = this.game.audio;
     if (!audio || this.stopped) return;
     const rate = audio.context.sampleRate;
+    const yieldSlice = () => new Promise<void>((r) => setTimeout(r, 0));
 
     const loadOrSynth = async (
       name: string,
@@ -77,6 +78,8 @@ export class Soundscape {
       fallback: () => Float32Array | Float32Array[],
     ) => {
       const recorded = await audio.load(urls);
+      if (this.stopped || this.game.scene.isDisposed) return null;
+      if (!recorded) await yieldSlice();
       if (this.stopped || this.game.scene.isDisposed) return null;
       const sound = await audio.sound(name, recorded ?? audio.buffer(fallback(), rate), "room", 0);
       if (this.stopped || this.game.scene.isDisposed) return null;

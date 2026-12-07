@@ -65,6 +65,8 @@ export class VillageHorrorDirector {
   private vigilTime = 0;
   private nextLook = 0;
   private readonly forward = new Vector3();
+  private readonly sightDir = new Vector3();
+  private readonly sightRay = new Ray(Vector3.Zero(), Vector3.Forward(), 1);
   private readonly groundAt: (x: number, z: number) => number;
 
   constructor(
@@ -95,6 +97,16 @@ export class VillageHorrorDirector {
       this.vigilWrong.load(),
       this.jar.load(),
     ]);
+  }
+
+  /** Enables dormant apparition and jar-face meshes during scene warmup so first scares never hitch. */
+  prepareWarm(): () => void {
+    const restoreSightings = this.sightings.prepareWarm();
+    const restoreJar = this.jar.prepareWarm();
+    return () => {
+      restoreSightings();
+      restoreJar();
+    };
   }
 
   /** True while a sighting or the jar's face is playing (the Krasue keeps away). */
@@ -255,10 +267,17 @@ export class VillageHorrorDirector {
       !/preay|^col_/.test(m.name);
     let clear = 0;
     for (const h of [1.7, 1.3, 0.95]) {
-      const target = new Vector3(spot.x, ground + h, spot.z);
-      const dir = target.subtract(eye);
+      const dir = this.sightDir.set(spot.x - eye.x, ground + h - eye.y, spot.z - eye.z);
       const length = dir.length();
-      const hit = scene.pickWithRay(new Ray(eye, dir.normalize(), length - 0.4), blocks, true);
+      if (length < 0.45) {
+        clear++;
+        continue;
+      }
+      dir.scaleInPlace(1 / length);
+      this.sightRay.origin.copyFrom(eye);
+      this.sightRay.direction.copyFrom(dir);
+      this.sightRay.length = length - 0.4;
+      const hit = scene.pickWithRay(this.sightRay, blocks, true);
       if (!hit?.hit) clear++;
     }
     return clear >= 2;

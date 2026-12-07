@@ -12,6 +12,7 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import type { Area } from "@/core/areaLoader";
+import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { seededRandom } from "@/audio/synth";
 import { OFFERINGS, type Offering } from "../data/betel";
 
@@ -84,6 +85,7 @@ export class OfferingModels {
     if (prop === "lime") this.limePot(root);
     if (prop === "candle") this.candle(root);
     if (prop === "incense") this.sticks(root);
+    mergeRigidHierarchy(root);
     return root;
   }
 
@@ -101,7 +103,7 @@ export class OfferingModels {
     name: string,
     profile: [number, number][],
     material: PBRMaterial,
-    segments = 64,
+    segments = 24,
   ): Mesh {
     const mesh = CreateLathe(
       `${root.name}_${name}`,
@@ -137,7 +139,7 @@ export class OfferingModels {
         [0, 0.018],
       ],
       this.wood,
-      96,
+      36,
     );
     // The rounded rim and concentric turning marks catch grazing lamplight.
     for (const [r, y] of [
@@ -154,7 +156,7 @@ export class OfferingModels {
           [r + 0.0006, y],
         ],
         this.rim,
-        96,
+        36,
       );
   }
 
@@ -232,13 +234,13 @@ export class OfferingModels {
           [0, 0.004],
         ],
         this.husk,
-        40,
+        20,
       );
       slice.position.set(-0.017 + k * 0.017, k * 0.002, -0.015);
       slice.rotation.z = (k - 1) * 0.12;
       const face = CreateDisc(
         `${root.name}_marbled_cut_${k}`,
-        { radius: 0.0125, tessellation: 40 },
+        { radius: 0.0125, tessellation: 20 },
         this.scene,
       );
       face.rotation.x = Math.PI / 2;
@@ -278,7 +280,7 @@ export class OfferingModels {
         [0, 0.031],
       ],
       this.lime,
-      48,
+      20,
     );
     const lid = this.lathe(
       root,
@@ -328,7 +330,7 @@ export class OfferingModels {
         [0, 0.069],
       ],
       this.wax,
-      40,
+      20,
     );
     for (let k = 0; k < 4; k++) {
       const a = k * 1.7;

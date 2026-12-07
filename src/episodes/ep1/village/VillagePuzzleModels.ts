@@ -13,6 +13,7 @@ import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
+import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import type { WardStationId } from "../data/villagePuzzles";
 import { buildCompoundGate, type GateRigHandles } from "./CompoundGateModel";
 import { buildSideFenceWard, type SideFenceWardRig } from "./SideFenceWardModel";
@@ -409,6 +410,7 @@ export class VillagePuzzleModels {
     this.box(root, "cal_paper", [0.205, 0.265, 0.004], [0, 0.046, 0.002], calMat, [pitch, 0, 0]);
     const hit = this.box(root, "noodle_clue_hit", [0.36, 0.28, 0.36], [0, 0.1, 0], teak);
     hit.visibility = 0;
+    mergeRigidHierarchy(root);
   }
 
   // ------------------------------------------------------------------ 1d. Barber Shop Vintage Valve Radio
@@ -557,6 +559,7 @@ export class VillagePuzzleModels {
 
     const hit = this.box(root, "radio_pickup_hit", [0.68, 0.58, 0.52], [0, 0.24, 0.08], bakelite);
     hit.visibility = 0;
+    mergeRigidHierarchy(root);
 
     return { dialMat, dialLight };
   }
@@ -758,6 +761,7 @@ export class VillagePuzzleModels {
 
     const hit = this.box(root, "moto_ledger_hit", [0.76, 0.45, 0.56], [0, 0.92, 0], teak);
     hit.visibility = 0;
+    mergeRigidHierarchy(root);
   }
 
   // ------------------------------------------------------------------ 1f. Moto Shop Forged Gooseneck Crowbar
@@ -812,6 +816,7 @@ export class VillagePuzzleModels {
 
     const hit = this.box(root, "crowbar_hit", [0.46, 0.88, 0.34], [0.02, 0.42, 0], iron);
     hit.visibility = 0;
+    mergeRigidHierarchy(root);
   }
 
   // ------------------------------------------------------------------ 2. Brick Well Bucket Rig, Counterweight & Grapple Hook
@@ -913,6 +918,9 @@ export class VillagePuzzleModels {
 
     const pickup = this.cyl(root, "well_rim_pickup", 3.4, 1.7, [0, 0.95, 0], teak, undefined, 16);
     pickup.visibility = 0;
+    mergeRigidHierarchy(attachedWeightNode);
+    mergeRigidHierarchy(attachedHookNode);
+    mergeRigidHierarchy(bucketNode, { skip: (m) => m.isDescendantOf(attachedHookNode) });
 
     return { sweepNode, bucketNode, ropeMesh, attachedWeightNode, attachedHookNode };
   }
@@ -927,6 +935,7 @@ export class VillagePuzzleModels {
       this.lateriteMat(),
     );
     hit.visibility = 0;
+    mergeRigidHierarchy(root);
   }
 
   private buildLateriteBoulder(parent: TransformNode, scale: number): void {
@@ -1038,6 +1047,7 @@ export class VillagePuzzleModels {
 
     const hit = this.box(root, "well_hook_hit", [0.65, 0.55, 0.65], [0, 0.22, 0], rope);
     hit.visibility = 0;
+    mergeRigidHierarchy(root);
   }
 
   // ------------------------------------------------------------------ 3. Torn Betel Diagram, Sacred Thread, Marigold Dish & 3 Ward Stations
@@ -1087,6 +1097,7 @@ export class VillagePuzzleModels {
     this.box(root, "torn_kanha_page", [0.28, 0.004, 0.34], [0, pageY, 0], pageMat, [0, -0.22, 0]);
     const hit = this.box(root, "torn_drawing_hit", [0.6, 0.55, 0.5], [0, pageY, 0], teak);
     hit.visibility = 0;
+    mergeRigidHierarchy(root);
   }
 
   buildSacredThread(root: TransformNode): void {
@@ -1129,6 +1140,7 @@ export class VillagePuzzleModels {
 
     const hit = this.box(root, "thread_hit", [0.55, 0.38, 0.55], [0, 0.16, 0], teak);
     hit.visibility = 0;
+    mergeRigidHierarchy(root);
   }
 
   private repousseBrassMat(): PBRMaterial {
@@ -1444,6 +1456,7 @@ export class VillagePuzzleModels {
 
     const hit = this.box(root, "marigold_hit", [0.55, 0.42, 0.55], [0, 0.18, 0], brass);
     hit.visibility = 0;
+    mergeRigidHierarchy(root);
   }
 
   buildWardStation(
@@ -2002,6 +2015,10 @@ export class VillagePuzzleModels {
 
     const hit = this.box(root, `ward_hit_${stationId}`, [0.8, 0.72, 0.74], [0, 0.34, 0], darkStone);
     hit.visibility = 0;
+    mergeRigidHierarchy(solvedGroup);
+    mergeRigidHierarchy(root, {
+      skip: (m) => m === flameMesh || m.isDescendantOf(solvedGroup),
+    });
 
     return { flameMesh, light, solvedGroup };
   }
@@ -2168,6 +2185,15 @@ export class VillagePuzzleModels {
 
     const hit = this.box(root, "hall_clock_hit", [0.65, 1.25, 0.4], [0, 0.05, 0.1], mahogany);
     hit.visibility = 0;
+    mergeRigidHierarchy(hourHand);
+    mergeRigidHierarchy(minuteHand);
+    mergeRigidHierarchy(pendulumPivot);
+    mergeRigidHierarchy(root, {
+      skip: (m) =>
+        m.isDescendantOf(hourHand) ||
+        m.isDescendantOf(minuteHand) ||
+        m.isDescendantOf(pendulumPivot),
+    });
 
     return { hourHand, minuteHand, pendulumPivot };
   }

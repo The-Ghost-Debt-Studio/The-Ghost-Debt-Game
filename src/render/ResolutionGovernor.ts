@@ -112,7 +112,8 @@ export class ResolutionGovernor {
 
     if (overBudget) {
       this.headroomTime = 0;
-      this.overTime += dt;
+      // Cap per-frame accumulation so a single 200 ms hitch can never satisfy 0.2 s sustained load.
+      this.overTime += Math.min(dt, 0.05);
       // React to sustained load (0.2 s), not to a single hitch.
       if (this.overTime >= 0.2 && this.cooldown === 0 && this.scale > this.lowest) {
         this.lower(gpuMs !== null ? load : null);

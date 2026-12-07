@@ -124,22 +124,23 @@ function repairHalfBuiltBindGroups(engine: WebGPUEngine): void {
     console.warn("[render] WebGPU engine internals changed: recheck repairHalfBuiltBindGroups");
     return;
   }
-  const getBindGroups = cache.getBindGroups.bind(cache);
+  const origGetBindGroups = cache.getBindGroups.bind(cache);
   const halfBuilt = new WeakSet<GPUBindGroup[]>();
-  cache.getBindGroups = (pipelineContext, drawContext, materialContext) => {
+  let hasAnyHalfBuilt = false;
+  cache.getBindGroups = function (pipelineContext, drawContext, materialContext) {
     try {
-      const bindGroups = getBindGroups(pipelineContext, drawContext, materialContext);
-      if (!halfBuilt.has(bindGroups)) return bindGroups;
+      const bindGroups = origGetBindGroups(pipelineContext, drawContext, materialContext);
+      if (!hasAnyHalfBuilt || !halfBuilt.has(bindGroups)) return bindGroups;
       // The cache handed back an entry a throw left half-filled. The cache is
       // keyed by bindings, so the entry can't be removed: build the bind groups
       // again outside the cache, then fill the cached array in place.
-      const disabled = cache.disabled;
-      cache.disabled = true;
+      const disabled = this.disabled;
+      this.disabled = true;
       let rebuilt: GPUBindGroup[];
       try {
-        rebuilt = getBindGroups(pipelineContext, drawContext, materialContext);
+        rebuilt = origGetBindGroups(pipelineContext, drawContext, materialContext);
       } finally {
-        cache.disabled = disabled;
+        this.disabled = disabled;
       }
       bindGroups.splice(0, bindGroups.length, ...rebuilt);
       halfBuilt.delete(bindGroups);
@@ -148,7 +149,10 @@ function repairHalfBuiltBindGroups(engine: WebGPUEngine): void {
     } catch (error) {
       // The draw holds the half-filled array too: remember it, and make the
       // draw look its bind groups up again next time instead of reusing it.
-      if (drawContext.bindGroups) halfBuilt.add(drawContext.bindGroups);
+      if (drawContext.bindGroups) {
+        halfBuilt.add(drawContext.bindGroups);
+        hasAnyHalfBuilt = true;
+      }
       materialContext.isDirty = true;
       throw error;
     }

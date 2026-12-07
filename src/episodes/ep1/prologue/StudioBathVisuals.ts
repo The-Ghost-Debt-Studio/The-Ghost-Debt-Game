@@ -30,7 +30,8 @@ export class StudioBathVisuals {
   private readonly faucetSplash: Mesh;
   private readonly faucetMat: PBRMaterial;
   private mirrorLightGain = 1;
-  private mirrorActive = false;
+  private readonly mirrorTargetTmp = new Vector3();
+  private mirrorGlass: AbstractMesh | null = null;
   private faucetRunning = false;
   private clock = 0;
 
@@ -102,8 +103,16 @@ export class StudioBathVisuals {
       mat.backFaceCulling = false;
       mirrorGlass.material = mat;
       this.mirrorMat = mat;
+      this.mirrorGlass = mirrorGlass;
 
       this.populateMirrorRenderList(mirrorGlass);
+      scene.onDisposeObservable.addOnce(() => {
+        const idx = scene.customRenderTargets.indexOf(rtt);
+        if (idx >= 0) scene.customRenderTargets.splice(idx, 1);
+        rtt.dispose();
+        cam.dispose();
+        roomFill.dispose();
+      });
     }
 
     // Antique tarnished silvering & humid mist veil over the mirror glass.
@@ -156,13 +165,18 @@ export class StudioBathVisuals {
 
   /** Enables live mirror rendering only while Sora is inside the bathroom (zero cost outside). */
   setMirrorActive(active: boolean, eye?: Vector3, power = 1): void {
-    this.mirrorActive = active;
     if (!this.mirrorTex || !this.mirrorCam) return;
+    // Babylon's refreshRate setter unconditionally calls resetRefreshCounter(), forcing a full
+    // RTT render every frame. Only assign on state transitions so outside-bathroom cost is 0.
     if (!active) {
-      this.mirrorTex.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+      if (this.mirrorTex.refreshRate !== RenderTargetTexture.REFRESHRATE_RENDER_ONCE) {
+        this.mirrorTex.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+      }
       return;
     }
-    this.mirrorTex.refreshRate = 2;
+    if (this.mirrorTex.refreshRate !== 2) {
+      this.mirrorTex.refreshRate = 2;
+    }
     this.mirrorLightGain = Math.max(0.04, Math.min(1.25, power));
     if (this.mirrorMat) {
       const gain = Math.max(0.06, Math.min(1.1, power));
@@ -176,13 +190,19 @@ export class StudioBathVisuals {
         this.mirrorAt.y + dy * 0.14,
         this.mirrorAt.z + 0.035,
       );
-      this.mirrorCam.setTarget(
-        new Vector3(
-          this.mirrorAt.x - dx * 0.65,
-          this.mirrorAt.y - dy * 0.35 - 0.04,
-          this.mirrorAt.z + 2.15,
-        ),
+      this.mirrorTargetTmp.set(
+        this.mirrorAt.x - dx * 0.65,
+        this.mirrorAt.y - dy * 0.35 - 0.04,
+        this.mirrorAt.z + 2.15,
       );
+      this.mirrorCam.setTarget(this.mirrorTargetTmp);
+    }
+  }
+
+  /** Rebuilds the mirror RTT renderList after late rigid-hierarchy merging so no disposed meshes stay. */
+  refreshMirrorRenderList(): void {
+    if (this.mirrorGlass && !this.mirrorGlass.isDisposed()) {
+      this.populateMirrorRenderList(this.mirrorGlass);
     }
   }
 
@@ -197,12 +217,7 @@ export class StudioBathVisuals {
   }
 
   update(dt: number): void {
-    if (!this.faucetRunning) {
-      if (this.mirrorTex && !this.mirrorActive) {
-        this.mirrorTex.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
-      }
-      return;
-    }
+    if (!this.faucetRunning) return;
     this.clock += dt;
     const pulse = 0.88 + 0.12 * Math.sin(this.clock * 31) + 0.06 * Math.sin(this.clock * 53);
     this.faucetStream.scaling.set(pulse, 1, 2 - pulse);
@@ -217,8 +232,8 @@ export class StudioBathVisuals {
     if (!rtt) return;
     const list: AbstractMesh[] = [];
     for (const m of this.scene.meshes) {
-      if (m === mirrorGlass) continue;
-      if (!m.isVisible || m.getTotalVertices() === 0) continue;
+      if (m === mirrorGlass || m.isDisposed()) continue;
+      if (!m.isVisible || !m.isEnabled() || m.getTotalVertices() === 0) continue;
       if (/^bath_mirror_|pickup_volume|_contact_shadow|^vfx_|^studio_phone_cord/.test(m.name))
         continue;
       const b = m.getBoundingInfo().boundingBox;

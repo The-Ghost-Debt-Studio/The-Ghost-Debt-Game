@@ -38,6 +38,12 @@ function ep1AudioUrls(name: string): string[] {
   return [`${base}.ogg`, `${base}.m4a`];
 }
 
+const RADIO_BEATS: readonly number[] = [
+  ...TAXI_PASSES.map(taxiPassBeat),
+  TAXI_MIRROR.seated.from + 0.35,
+];
+const FOREST_VOLUMES: readonly number[] = [0.42, 0.3];
+
 /**
  * The night outside and the radio inside, 0–1, from the ride clock. The forest's
  * frogs and insects fall silent as the car comes up on the still form at the
@@ -48,8 +54,10 @@ export function taxiNightLevels(t: number): { forest: number; radio: number } {
   const hush = ramp(t, 22, 27) * (1 - ramp(t, 50, 56));
   let radio =
     0.08 + 0.34 * Math.exp(-(((t - 30.2) / 3.2) ** 2)) + 0.5 * Math.exp(-(((t - 37.8) / 1.6) ** 2));
-  for (const beat of [...TAXI_PASSES.map(taxiPassBeat), TAXI_MIRROR.seated.from + 0.35])
+  for (let i = 0; i < RADIO_BEATS.length; i++) {
+    const beat = RADIO_BEATS[i];
     radio += 0.75 * Math.exp(-(((t - beat) / 0.7) ** 2));
+  }
   return { forest: 1 - hush, radio: Math.min(1, radio) };
 }
 
@@ -112,15 +120,24 @@ export class TaxiSoundscape {
     if (!audio) return;
     const rate = audio.context.sampleRate,
       buffer = (samples: Float32Array | Float32Array[]) => audio.buffer(samples, rate);
+    // Yield between heavy synchronous DSP synthesis buffers so the first seconds of the drive
+    // never block render frames below 60 fps if the player clicks Enter immediately.
+    const yieldSlice = () => new Promise<void>((r) => setTimeout(r, 0));
 
-    const loadRecorded = async (asset: string, fallback: () => Float32Array | Float32Array[]) =>
-      (await audio.load(ep1AudioUrls(asset))) ?? buffer(fallback());
+    const loadRecorded = async (asset: string, fallback: () => Float32Array | Float32Array[]) => {
+      const recorded = await audio.load(ep1AudioUrls(asset));
+      if (recorded) return recorded;
+      await yieldSlice();
+      return buffer(fallback());
+    };
 
     // Forest night beds muffled through closed 1930s sedan glass
     for (const [name, samples, seed] of [
       ["taxi_frogs", frogsLoop, 220],
       ["taxi_crickets", cricketsLoop, 221],
     ] as const) {
+      await yieldSlice();
+      if (this.stopped) return;
       const sound = await audio.sound(
         name,
         buffer(biquad(samples(rate, seededRandom(seed)), rate, "lowpass", 2400, 0.7)),
@@ -132,6 +149,8 @@ export class TaxiSoundscape {
     }
 
     // Continuous psychological dread beds: accelerating heartbeat & infrasonic vacuum drone
+    await yieldSlice();
+    if (this.stopped) return;
     this.heartbeat = await audio.sound(
       "taxi_anxious_heartbeat",
       buffer(anxiousHeartbeat(rate, seededRandom(240))),
@@ -140,6 +159,8 @@ export class TaxiSoundscape {
     );
     this.heartbeat.loop = true;
 
+    await yieldSlice();
+    if (this.stopped) return;
     this.subDrone = await audio.sound(
       "taxi_sub_tension_drone",
       buffer(subTensionDrone(rate, seededRandom(241))),
@@ -149,6 +170,8 @@ export class TaxiSoundscape {
     this.subDrone.loop = true;
 
     // Dashboard valve radio static & mechanical Phnom Penh clockwork taximeter
+    await yieldSlice();
+    if (this.stopped) return;
     this.radio = await audio.spatialSound(
       "taxi_radio_static",
       buffer(radioStatic(rate, seededRandom(222))),
@@ -158,6 +181,8 @@ export class TaxiSoundscape {
     );
     this.radio.volume = 0;
 
+    await yieldSlice();
+    if (this.stopped) return;
     this.meter = await audio.spatialSound(
       "taxi_meter_clockwork",
       buffer(taxiMeter(rate, seededRandom(232))),
@@ -215,18 +240,22 @@ export class TaxiSoundscape {
       loadRecorded("sfx_ep1_taxi_mud_splash_2", () => mudSprint(rate, seededRandom(256))),
     ]);
 
+    await yieldSlice();
+    if (this.stopped) return;
     const rush = await oneShot(
       "taxi_ghost_rush",
       buffer(ghostRush(rate, seededRandom(224), -1, 1)),
       "threat",
       0.92,
     );
+    await yieldSlice();
     const brake = await oneShot(
       "taxi_brake_slither",
       buffer(brakeSlither(rate, seededRandom(228))),
       "sfx",
       0.86,
     );
+    await yieldSlice();
     const gasp = await spatialShot(
       "taxi_driver_gasp",
       buffer(driverGasp(rate, seededRandom(229))),
@@ -243,6 +272,7 @@ export class TaxiSoundscape {
       1.0,
       18,
     );
+    await yieldSlice();
     const arcZap = await spatialShot(
       "taxi_electrical_arc",
       buffer(electricalArcZap(rate, seededRandom(243))),
@@ -267,6 +297,7 @@ export class TaxiSoundscape {
       0.32,
       4.5,
     );
+    await yieldSlice();
     const seatCreakSynth = await spatialShot(
       "taxi_back_seat_creak_synth",
       buffer(seatSpringCreak(rate, seededRandom(254))),
@@ -275,6 +306,7 @@ export class TaxiSoundscape {
       0.32,
       4.5,
     );
+    await yieldSlice();
     const screechFront = await spatialShot(
       "taxi_screech_front",
       buffer(ghostScreechSting(rate, seededRandom(244))),
@@ -283,6 +315,7 @@ export class TaxiSoundscape {
       0.9,
       16,
     );
+    await yieldSlice();
     const breathSeated = await spatialShot(
       "taxi_back_seat_breath",
       buffer(breathOut(rate, seededRandom(232))),
@@ -444,7 +477,9 @@ export class TaxiSoundscape {
 
     // Forest crickets & frogs fall silent around haunts AND drop completely inside silence vacuums
     const forestGain = levels.forest * (1 - vacuum * 0.96);
-    this.forest.forEach((sound, i) => (sound.volume = forestGain * [0.42, 0.3][i]));
+    for (let i = 0; i < this.forest.length; i++) {
+      this.forest[i].volume = forestGain * (FOREST_VOLUMES[i] ?? 0.3);
+    }
 
     // Radio swells sharply with paranormal proximity, sputtering slightly in total silence vacuum
     if (this.radio) this.radio.volume = levels.radio * 0.56 * (1 - vacuum * 0.32);

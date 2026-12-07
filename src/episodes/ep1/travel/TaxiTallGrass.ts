@@ -236,6 +236,8 @@ export class TaxiTallGrass {
 
       const lo = new Vector3(Infinity, Infinity, Infinity);
       const hi = new Vector3(-Infinity, -Infinity, -Infinity);
+      const tmpLo = new Vector3();
+      const tmpHi = new Vector3();
       const matrices = new Float32Array(list.length * 16);
       const tints = new Float32Array(list.length * 4);
 
@@ -251,15 +253,18 @@ export class TaxiTallGrass {
             : [c.shade, c.shade, c.shade * 0.96, 1],
           i * 4,
         );
-        lo.minimizeInPlace(new Vector3(c.x - 1.2, c.y - 0.1, c.z - 1.2));
-        hi.maximizeInPlace(new Vector3(c.x + 1.2, c.y + 1.9, c.z + 1.2));
+        tmpLo.set(c.x - 1.2, c.y - 0.1, c.z - 1.2);
+        tmpHi.set(c.x + 1.2, c.y + 1.9, c.z + 1.2);
+        lo.minimizeInPlace(tmpLo);
+        hi.maximizeInPlace(tmpHi);
       });
 
       mesh.thinInstanceSetBuffer("matrix", matrices, 16, true);
       mesh.thinInstanceSetBuffer("previousMatrix", matrices, 16, true);
       mesh.thinInstanceSetBuffer("color", tints, 4, true);
       mesh.setBoundingInfo(new BoundingInfo(lo, hi));
-      mesh.doNotSyncBoundingInfo = true;
+      // Do not freeze bounding info: `route` translates every frame so grass chunks must
+      // keep their world bounding boxes updated for frustum culling (forest grass bug fix).
       mesh.setEnabled(false);
 
       const minZ = idx * CHUNK_LEN - 26;

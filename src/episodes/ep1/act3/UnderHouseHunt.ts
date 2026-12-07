@@ -1,5 +1,6 @@
 import { language, t } from "@/data/strings";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import type { Game } from "@/core/Game";
@@ -39,6 +40,12 @@ export class UnderHouseHunt {
   private lastState = "";
   private lastChases = 0;
   private readonly caught = document.createElement("div");
+  private ownMeshes: Set<AbstractMesh> | null = null;
+  private readonly losStart = new Vector3();
+  private readonly losTo = new Vector3();
+  private readonly losRay = new Ray(Vector3.Zero(), Vector3.Forward(), 1);
+  private losTimer = 0;
+  private losCached = false;
 
   constructor(
     private readonly game: Game,
@@ -166,8 +173,14 @@ export class UnderHouseHunt {
     }
     if (this.brain.active && !g.cutscene) {
       this.intro = Math.max(0, this.intro - dt);
-      if (this.intro <= 0)
-        this.brain.update(dt, g.player.feet, this.vigil.lamp.state === "open", this.canSeeSora());
+      if (this.intro <= 0) {
+        this.losTimer -= dt;
+        if (this.losTimer <= 0) {
+          this.losTimer = 0.1;
+          this.losCached = this.canSeeSora();
+        }
+        this.brain.update(dt, g.player.feet, this.vigil.lamp.state === "open", this.losCached);
+      }
       const state = this.brain.state;
       if (this.brain.chases !== this.lastChases) {
         this.lastChases = this.brain.chases;
@@ -252,14 +265,24 @@ export class UnderHouseHunt {
   /** The floor, posts, jars and stored clutter occlude sight; the held lamp does not. */
   canSeeSora(): boolean {
     if (!inHunt(this.game.player.feet)) return false;
-    const start = this.brain.position.add(new Vector3(0, 1.4, 0));
+    const bp = this.brain.position;
+    const start = this.losStart.set(bp.x, bp.y + 1.4, bp.z);
     const end = this.game.camera.globalPosition;
-    const to = end.subtract(start),
-      length = to.length();
+    const to = this.losTo.set(end.x - start.x, end.y - start.y, end.z - start.z);
+    const length = to.length();
     if (length < 0.01) return true;
-    const own = new Set([...this.models.roamer.getChildMeshes(), ...this.vigil.heldMeshes]);
+    if (!this.ownMeshes) {
+      this.ownMeshes = new Set<AbstractMesh>([
+        ...this.models.roamer.getChildMeshes(),
+        ...this.vigil.heldMeshes,
+      ]);
+    }
+    const own = this.ownMeshes;
+    this.losRay.origin.copyFrom(start);
+    this.losRay.direction.copyFromFloats(to.x / length, to.y / length, to.z / length);
+    this.losRay.length = length;
     const hit = this.game.scene.pickWithRay(
-      new Ray(start, to.scale(1 / length), length),
+      this.losRay,
       (m) =>
         m.isEnabled() && m.isVisible && m.visibility > 0 && m.renderingGroupId === 0 && !own.has(m),
     );

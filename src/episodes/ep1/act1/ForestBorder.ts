@@ -142,9 +142,9 @@ const VOICE: Partial<Record<Species, TreeVoice>> = {
 
 /** Cell sizes (m) and distances past which a layer is not drawn. */
 const CELLS: Record<Layer, { group: string; size: number; lod: number | null }> = {
-  canopy: { group: "canopy", size: 48, lod: null },
-  mid: { group: "under", size: 32, lod: 42 },
-  under: { group: "under", size: 32, lod: 42 },
+  canopy: { group: "canopy", size: 40, lod: null },
+  mid: { group: "under", size: 28, lod: 52 },
+  under: { group: "under", size: 28, lod: 52 },
 };
 
 interface Bucket {
@@ -893,29 +893,31 @@ export class ForestBorder {
 
   /** Far trees: two crossed painted cards each, merged in large cells. */
   private buildCards(cards: Card[]): void {
-    const cell = 256;
-    const texture = new DynamicTexture(
-      "T_forest_far_cards",
-      { width: cell * CARD_COLUMNS, height: cell * CARD_ROWS },
-      this.scene,
-      true,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    paintForestCards(
-      texture.getContext() as unknown as CanvasRenderingContext2D,
-      cell,
-      seededRandom(6242040),
-    );
-    texture.hasAlpha = true;
-    texture.update();
-    this.atlas = texture;
     const material = new PBRMaterial("M_forest_far_cards", this.scene);
     // The atlas rendered from the scanned trees, where the file has it: the far tree
-    // line is the same forest as the near one.
+    // line is the same forest as the near one (skip painting the procedural 1024px fallback).
     if (this.farAtlas) {
       this.farAtlas.hasAlpha = true;
       material.albedoTexture = this.farAtlas;
-    } else material.albedoTexture = texture;
+    } else {
+      const cell = 256;
+      const texture = new DynamicTexture(
+        "T_forest_far_cards",
+        { width: cell * CARD_COLUMNS, height: cell * CARD_ROWS },
+        this.scene,
+        true,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      paintForestCards(
+        texture.getContext() as unknown as CanvasRenderingContext2D,
+        cell,
+        seededRandom(6242040),
+      );
+      texture.hasAlpha = true;
+      texture.update();
+      this.atlas = texture;
+      material.albedoTexture = texture;
+    }
     material.useAlphaFromAlbedoTexture = true;
     material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
     material.alphaCutOff = 0.45;

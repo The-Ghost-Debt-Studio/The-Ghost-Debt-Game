@@ -106,6 +106,18 @@ export class JarFace {
     if (gasp) this.gasp = await audio.sound("jar_face_gasp", gasp, "voice", 0.6);
   }
 
+  /** Enables dormant face and water meshes during scene warmup so the jar scare never hitches. */
+  prepareWarm(): () => void {
+    const faceWas = this.face?.isEnabled() ?? false;
+    const waterWas = this.water?.isEnabled() ?? false;
+    this.face?.setEnabled(true);
+    this.water?.setEnabled(true);
+    return () => {
+      this.face?.setEnabled(faceWas);
+      this.water?.setEnabled(waterWas);
+    };
+  }
+
   /** The hunt lifted a jar's lid: the first key piece's jar holds the face, once. */
   jarOpened(id: string, root: TransformNode, contents: TransformNode): void {
     if (id !== SCARE_JAR || this.run || this.game.flags.get(hauntFlag("jar"), false)) return;
@@ -119,7 +131,8 @@ export class JarFace {
     const eye = this.game.camera.globalPosition;
     const toward = eye.subtract(mouth);
     toward.y = 0;
-    toward.normalize();
+    if (toward.lengthSquared() < 1e-4) toward.set(0, 0, 1);
+    else toward.normalize();
     toward.scaleInPlace(JarFace.facing);
     // Lying, his head is to +x and his face up (+y). Tipped 40 degrees from upright: the
     // crown leans away from her and the face looks up into her eyes.
