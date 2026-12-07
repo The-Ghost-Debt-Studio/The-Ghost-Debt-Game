@@ -54,7 +54,10 @@ export class WallTelephone {
     brass.roughness = 0.43;
     const edge = c.mat("telephone_brass_edges", "#b79b64", 0.35, 0.78);
     const dark = c.mat("telephone_recesses", "#070806", 0.9);
-    const cord = c.surface("telephone_braided_cord", "#302b22", "cloth");
+    const cord = c.surface("telephone_braided_cord", "#1d1813", "cloth");
+    cord.roughness = 0.94;
+    cord.metallic = 0;
+    cord.environmentIntensity = 0.35;
     const wood = c.surface("telephone_mounting_board", "#38271d", "wood");
     this.root = c.root(mount.name, mount.position);
     this.root.rotation.y = mount.turn ?? 0;
@@ -213,9 +216,6 @@ export class WallTelephone {
       }
     }
     faceCylinder("telephone_cord_grommet", 0.023, 0.016, -0.005, -0.149, 0.092, black);
-    const terminal = c.root(`${mount.name}_cord_terminal`, [-0.005, -0.149, 0.092], this.root);
-    const rest = c.root(`${mount.name}_cord_rest`, [0, 0, 0.17], this.receiver);
-    this.receiverCord = new TelephoneCord(scene, `${mount.name}_cord`, terminal, rest, cord, 0.004);
     c.tube(
       this.root,
       "telephone_line_wire",
@@ -231,6 +231,19 @@ export class WallTelephone {
     mergeRigidHierarchy(this.root, {
       skip: (m) => m.isDescendantOf(this.receiver) || /_cord/.test(m.name),
     });
+    // Create cord anchors AFTER merging static parts so terminal/rest stay parented to the wall phone.
+    const terminal = c.root(`${mount.name}_cord_terminal`, [-0.005, -0.149, 0.092], this.root);
+    const rest = c.root(`${mount.name}_cord_rest`, [0, 0, 0.17], this.receiver);
+    this.root.computeWorldMatrix(true);
+    this.receiver.computeWorldMatrix(true);
+    this.receiverCord = new TelephoneCord(
+      scene,
+      `${mount.name}_cord`,
+      terminal,
+      rest,
+      cord,
+      0.0038,
+    );
   }
 
   updateTelephoneCord(heldEnd: Vector3 | null = null): void {

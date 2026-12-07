@@ -257,4 +257,25 @@ describe("Rice-Field KrasueEncounter integration", () => {
     expect(r.flagValues.get("ep1.krasue.barnCleared")).toBe(true);
     r.encounter.stop();
   });
+
+  it("plays terrifying chase audio and sustains high danger while hunting a fleeing player", async () => {
+    const r = await rig();
+    r.encounter.summonHunt(new Vector3(14, 2.6, 36));
+    r.tick(0.1);
+    expect(r.encounter.brain.state).toBe("hunting");
+    expect(r.encounter.danger).toBeGreaterThanOrEqual(0.8);
+    expect(r.encounter.banner).toContain("KRASUE CHASING YOU");
+    expect(r.villageAudio.playScare).toHaveBeenCalledWith("krasueChase", expect.any(Vector3));
+
+    // While Sora runs away for several seconds, the Krasue repeatedly fires scary chase cries
+    r.villageAudio.play.mockClear();
+    for (let i = 0; i < 60 * 5; i++) {
+      r.game.player.feet.x += 4.2 / 60;
+      r.game.camera.globalPosition.x += 4.2 / 60;
+      r.encounter.update(1 / 60);
+    }
+    expect(r.encounter.brain.state).toBe("hunting");
+    expect(r.villageAudio.play).toHaveBeenCalled();
+    r.encounter.stop();
+  });
 });

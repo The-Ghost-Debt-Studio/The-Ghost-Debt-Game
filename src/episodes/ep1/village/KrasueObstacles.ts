@@ -31,10 +31,10 @@ import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibra
  *   plastic pipes), and tight braided hemp twine lashings (`interact_thorny_bamboo_yard`,
  *   `interact_thorny_bamboo_barn`).
  * - **Roadside & Barn Ward Stakes (`interact_krasue_thorn_post`, `interact_barn_thorn_post`)**:
- *   Hand-hewn gnarled mossy hardwood timber stakes anchored in wet mud with knotted crimson
- *   cotton talismans. Planting thorny bamboo stakes a grounded, tightly lashed crossed A-frame
- *   sheaf of weathered thorny bamboo planted cleanly into the earth around the stake (compact
- *   silhouette with generous fence clearance — zero clipping, zero mid-air pinwheel).
+ *   Hand-hewn gnarled mossy hardwood timber stakes anchored in wet mud. Planting thorny
+ *   bamboo stakes a grounded, tightly lashed crossed A-frame sheaf of weathered thorny bamboo
+ *   planted cleanly into the earth around the stake (compact silhouette with generous fence
+ *   clearance — zero clipping, zero mid-air pinwheel).
  */
 export class KrasueObstacles {
   private readonly yardBundle: TransformNode;
@@ -51,7 +51,6 @@ export class KrasueObstacles {
   private readonly ropeMat: PBRMaterial;
   private readonly barkMat: PBRMaterial;
   private readonly mudMat: PBRMaterial;
-  private readonly clothMat: PBRMaterial;
 
   constructor(
     private readonly game: Game,
@@ -183,21 +182,6 @@ export class KrasueObstacles {
     this.mudMat.clearCoat.isEnabled = true;
     this.mudMat.clearCoat.intensity = 0.4;
     this.mudMat.clearCoat.roughness = 0.28;
-
-    this.clothMat = this.pbrTex(
-      scene,
-      "krasue_talisman_cloth",
-      "aged_cotton_linen_bc",
-      "aged_cotton_linen_n",
-      "#6e1c16",
-      0.92,
-      0.0,
-      1.25,
-      1.5,
-      2.5,
-    );
-    this.clothMat.backFaceCulling = false;
-    this.clothMat.twoSidedLighting = true;
 
     // 1. Collectible Thorny Bamboo Bundles — resting naturally on the muddy earth beside the path!
     const yardPos = KRASUE_PATH_BLOCKADE.pickupSpot;
@@ -968,65 +952,6 @@ export class KrasueObstacles {
     post.isPickable = false;
   }
 
-  /** Draped weathered crimson cotton talisman cloth (`ក្រណាត់ក្រហម`) tied neatly around the stake throat. */
-  private buildDrapedTalismanCloth(
-    scene: Scene,
-    parent: TransformNode,
-    name: string,
-    yTop: number,
-  ): void {
-    for (let turn = 0; turn < 2; turn++) {
-      const pts: Vector3[] = [];
-      for (let i = 0; i <= 20; i++) {
-        const a = (i / 20) * Math.PI * 2;
-        const r = 0.058 + Math.sin(a * 3 + turn) * 0.004;
-        pts.push(
-          new Vector3(
-            Math.cos(a) * r,
-            yTop - turn * 0.02 + Math.sin(a * 2) * 0.006,
-            Math.sin(a) * r,
-          ),
-        );
-      }
-      const wrap = CreateTube(
-        `${name}_cloth_wrap_${turn}`,
-        { path: pts, radius: 0.009, tessellation: 8 },
-        scene,
-      );
-      wrap.parent = parent;
-      wrap.material = this.clothMat;
-      wrap.isPickable = false;
-    }
-
-    const tails: readonly [number, number, number][] = [
-      [0.046, 0.26, 0.036],
-      [-0.018, 0.2, 0.028],
-    ];
-    for (const [ti, [offX, len, width]] of tails.entries()) {
-      const left: Vector3[] = [];
-      const right: Vector3[] = [];
-      for (let s = 0; s <= 7; s++) {
-        const u = s / 7;
-        const swayX =
-          offX + Math.sin(u * 3.4 + ti * 1.4) * 0.022 * u + (ti === 0 ? 0.026 : -0.018) * u;
-        const swayZ = 0.056 + Math.cos(u * 2.8 + ti) * 0.014 * u + 0.016 * u;
-        const y = yTop - 0.016 - u * len;
-        const halfW = width * 0.5 * (0.76 + 0.32 * Math.sin(u * Math.PI) - u * 0.42);
-        const fold = Math.sin(u * 6.0 + ti) * 0.006;
-        left.push(new Vector3(swayX - halfW, y, swayZ + fold));
-        right.push(new Vector3(swayX + halfW, y, swayZ - fold));
-      }
-      const strip = CreateRibbon(
-        `${name}_cloth_tail_${ti}`,
-        { pathArray: [left, right], sideOrientation: Mesh.DOUBLESIDE },
-        scene,
-      );
-      strip.parent = parent;
-      strip.material = this.clothMat;
-      strip.isPickable = false;
-    }
-  }
-
   /**
    * Clean, realistic harvested sheaf of 6 hollow-cut segmented thorny bamboo canes (`បន្លាឫស្សី`)
    * lying naturally on the muddy ground (ZERO hovering-on-tip levitation!).
@@ -1133,7 +1058,6 @@ export class KrasueObstacles {
     }
 
     const lashY = height * 0.64; // ~0.86 m — natural chest/waist lashing height
-    this.buildDrapedTalismanCloth(scene, root, name, lashY - 0.045);
 
     // Authentic grounded Cambodian crossed thorny-bamboo sheaf (`បន្លាឫស្សី`):
     // 6 weathered segmented thorny bamboo canes whose butts are planted solidly into the ground

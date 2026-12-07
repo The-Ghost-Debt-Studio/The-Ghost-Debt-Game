@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Stamina } from "@/player/Stamina";
-import { KRASUE_CATCH_RANGE, KrasueBrain } from "@/episodes/ep1/entities/KrasueBrain";
+import {
+  KRASUE_CATCH_RANGE,
+  KRASUE_HUNT_HIDE_SECONDS,
+  KrasueBrain,
+} from "@/episodes/ep1/entities/KrasueBrain";
 import { WardrobeBreath } from "@/episodes/ep1/act2/WardrobeBreath";
 import { WalkerBrain } from "@/episodes/ep1/act2/WalkerBrain";
 import { WARDROBES } from "@/episodes/ep1/data/walker";
@@ -84,10 +88,14 @@ describe("Episode 1 Deadly Krasue Red-Light Pursuit", () => {
     expect(roofBrain.state).toBe("retreating");
     expect(roofBrain.escapes).toBe(1);
 
-    // 2. Kill lamp + look away + crouch still in the rain
+    // 2. Kill lamp + look away + crouch still in the rain for sustained hide duration
     const darkBrain = new KrasueBrain();
     darkBrain.startHunt(new Vector3(28, 2.5, 28));
-    for (let i = 0; i < 60 * 3 && darkBrain.state === "hunting"; i++) {
+    for (
+      let i = 0;
+      i < Math.ceil(60 * (KRASUE_HUNT_HIDE_SECONDS + 0.5)) && darkBrain.state === "hunting";
+      i++
+    ) {
       darkBrain.update(1 / 60, eye, false, false, true, true);
     }
     expect(darkBrain.state).toBe("retreating");

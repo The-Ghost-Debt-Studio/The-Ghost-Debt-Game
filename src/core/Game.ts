@@ -67,9 +67,13 @@ import {
   ScreenFade,
   Subtitles,
   type EntrySceneTheme,
+  type SatchelAction,
   type SatchelEntry,
 } from "@/ui/html/StoryUi";
 import { NIGHT_GRADE } from "@/render/nightGrade";
+import { ARRIVAL_NOTE } from "@/episodes/ep1/data/arrival";
+import { JOURNAL_B } from "@/episodes/ep1/data/desk";
+import { JOURNAL_A } from "@/episodes/ep1/data/investigation";
 import { EP1_SKETCHBOOK } from "@/episodes/ep1/data/sketchbook";
 import { ITEMS } from "@/episodes/ep1/data/items";
 import type { ItemInfo } from "@/systems/inventory/Inventory";
@@ -122,6 +126,9 @@ export class Game {
   readonly subtitles = new Subtitles();
   readonly fade = new ScreenFade();
   readonly satchel = new SatchelPanel();
+  private readonly satchelItemActions = new Map<string, () => SatchelAction | null>();
+  private readonly satchelItemNotes = new Map<string, () => string | null>();
+  private readonly satchelReaders = new Map<string, DocumentReader>();
   private readonly saveIndicator = new SaveIndicator();
   readonly saves: SaveStore;
   readonly checkpoints = new Checkpoints(() => this.saves);
@@ -304,9 +311,41 @@ export class Game {
       this.debugUse = id;
       if (!this.cutscene && !this.hiding) this.hands.animate("reach");
     });
-    this.bus.on("inventory:changed", () => {
+    this.satchel.setCallbacks(
+      () => this.finishSatchelClose(true),
+      () => this.toggleSatchel(),
+    );
+    this.bus.on("inventory:changed", ({ count }) => {
       if (this.satchel.isOpen) this.satchel.open(this.satchelEntries());
+      this.syncSatchelBadge(count > 0);
     });
+  }
+
+  /** Registers a live per-item action shown inside the Satchel inspector (e.g. pour lamp oil). */
+  registerSatchelItemAction(itemId: string, resolver: () => SatchelAction | null): () => void {
+    this.satchelItemActions.set(itemId, resolver);
+    if (this.satchel.isOpen) this.satchel.open(this.satchelEntries());
+    return () => {
+      if (this.satchelItemActions.get(itemId) === resolver) {
+        this.satchelItemActions.delete(itemId);
+      }
+    };
+  }
+
+  /** Registers a live dynamic note for an item in the Satchel inspector (e.g. lamp tank %). */
+  registerSatchelItemNote(itemId: string, resolver: () => string | null): () => void {
+    this.satchelItemNotes.set(itemId, resolver);
+    if (this.satchel.isOpen) this.satchel.open(this.satchelEntries());
+    return () => {
+      if (this.satchelItemNotes.get(itemId) === resolver) {
+        this.satchelItemNotes.delete(itemId);
+      }
+    };
+  }
+
+  /** Refreshes the open Satchel panel when a live item state (like lamp oil) changes. */
+  refreshSatchel(): void {
+    if (this.satchel.isOpen) this.satchel.open(this.satchelEntries());
   }
 
   /** Seconds since the last frame, capped so a stall never jumps the world. */
@@ -886,6 +925,7 @@ export class Game {
       hasTarget: this.interaction.focus !== null && !this.cutscene && !this.paused,
       canRefill: this.episode === 1 && this.inventory.has("oil"),
     });
+    this.syncSatchelBadge(false);
   }
 
   /** Back to the last solid footing, behind a brief black, if Sora has dropped out of the world. */
@@ -989,17 +1029,27 @@ export class Game {
     location.replace(url.toString());
   }
 
-  /** E uses, Tab opens the satchel, Q the sketchbook; A/D and 1–5 turn its pages. */
+  /** E uses, Tab / I opens the satchel, Q the sketchbook; A/D and 1–5 turn its pages. */
   private press(e: KeyboardEvent): void {
     if (import.meta.env.DEV) this.debugHandledKey = `${e.code || "no code"} / ${e.key}`;
     if (e.code === "Tab") e.preventDefault();
     if (e.repeat) return;
-    if (["Escape", "KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "Tab"].includes(e.code))
+    if (["Escape", "KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyI", "Tab"].includes(e.code))
       this.stopInspecting();
     const book = this.sketchbook;
     if (e.code === "KeyE" && this.interaction.use()) this.hints.performed("hint.use");
-    if (e.code === "Tab") this.toggleSatchel();
-    if (e.code === "Escape" && this.satchel.isOpen) this.satchel.close();
+    if (e.code === "Tab" || e.code === "KeyI") {
+      if (e.code === "KeyI" && (this.cutscene || this.gated.reading || DocumentReader.anyOpen))
+        return;
+      e.preventDefault();
+      this.toggleSatchel();
+      return;
+    }
+    if (e.code === "Escape" && this.satchel.isOpen) {
+      e.preventDefault();
+      this.closeSatchel(true);
+      return;
+    }
     if (e.code === "KeyQ") {
       e.preventDefault();
       this.toggleSketchbook();
@@ -1024,11 +1074,129 @@ export class Game {
   }
 
   toggleSatchel(): void {
-    if (this.cutscene || this.threatActive || this.hiding || !this.inventory.has("satchel")) return;
+    if (
+      this.cutscene ||
+      this.threatActive ||
+      this.hiding ||
+      DocumentReader.anyOpen ||
+      !this.inventory.has("satchel")
+    )
+      return;
     this.hints.performed("hint.satchel");
     this.closeSketchbook();
-    if (this.satchel.isOpen) return this.satchel.close();
+    if (this.satchel.isOpen) return this.closeSatchel(true);
+    this.input.clear();
+    document.exitPointerLock();
     this.satchel.open(this.satchelEntries());
+  }
+
+  closeSatchel(relock = false): void {
+    if (!this.satchel.isOpen) return;
+    this.satchel.close();
+    this.finishSatchelClose(relock);
+  }
+
+  private finishSatchelClose(relock: boolean): void {
+    this.input.clear();
+    const canvas = this.engine.getRenderingCanvas();
+    canvas?.focus({ preventScroll: true });
+    this.syncSatchelBadge(false);
+    if (
+      relock &&
+      !this.cutscene &&
+      !this.hiding &&
+      !this.threatActive &&
+      !DocumentReader.anyOpen &&
+      !this.notebook.isOpen &&
+      !this.sketchbook?.isVisible
+    ) {
+      void this.input.lockPointer();
+    }
+  }
+
+  private syncSatchelBadge(pulse: boolean): void {
+    const visible =
+      this.started &&
+      !this.paused &&
+      !this.cutscene &&
+      !this.threatActive &&
+      !this.hiding &&
+      !this.input.touchEnabled &&
+      this.inventory.has("satchel") &&
+      this.nothingOpen();
+    const itemCount = visible ? this.satchelEntryCount() : 0;
+    this.satchel.updateBadge(itemCount, visible, pulse);
+  }
+
+  private satchelEntryCount(): number {
+    const items: Record<string, ItemInfo> = { ...ITEMS, ...EP2_ITEMS, ...EP3_ITEMS };
+    return this.inventory.list().filter(([id]) => Boolean(items[id])).length;
+  }
+
+  private openSatchelDocument(
+    pages: readonly { title: string; text: string }[],
+    title: string,
+  ): void {
+    this.satchel.close();
+    let reader = this.satchelReaders.get(title);
+    if (!reader) {
+      reader = new DocumentReader(pages, title);
+      this.satchelReaders.set(title, reader);
+    }
+    reader.show(0, () => this.finishSatchelClose(true));
+  }
+
+  private resolveSatchelItemAction(id: string): SatchelAction | undefined {
+    const custom = this.satchelItemActions.get(id)?.();
+    if (custom) return custom;
+    if (id === "sketchbook" && this.sketchbook) {
+      return {
+        label: t("satchel.action.openBook"),
+        enabled: !this.threatActive && !this.hiding && !this.cutscene,
+        perform: () => {
+          this.satchel.close();
+          this.toggleSketchbook();
+        },
+      };
+    }
+    if (id === "sok_journal") {
+      return {
+        label: t("satchel.action.read"),
+        enabled: true,
+        perform: () => this.openSatchelDocument(JOURNAL_A, "Sok’s journal pages"),
+      };
+    }
+    if (id === "sok_journal_b") {
+      return {
+        label: t("satchel.action.read"),
+        enabled: true,
+        perform: () => this.openSatchelDocument(JOURNAL_B, "Sok’s final instructions"),
+      };
+    }
+    if (id === "torn_drawing_half") {
+      return {
+        label: t("satchel.action.inspect"),
+        enabled: true,
+        perform: () =>
+          this.openSatchelDocument(
+            [
+              {
+                title: "Torn half of Mother’s drawing",
+                text: "Recovered from the servants’ hut.\n\nRight — areca nuts.\nFront — incense.\n\nMatch it beside the other half on the upstairs ancestral altar.",
+              },
+            ],
+            "Mother’s torn drawing",
+          ),
+      };
+    }
+    if (id === "letters" && this.flags.get("ep1.arrival.noteRead", false)) {
+      return {
+        label: t("satchel.action.read"),
+        enabled: true,
+        perform: () => this.openSatchelDocument(ARRIVAL_NOTE, "Mak Yey’s instructions"),
+      };
+    }
+    return undefined;
   }
 
   toggleSketchbook(): void {
@@ -1098,8 +1266,11 @@ export class Game {
       .list()
       .filter(([id]) => items[id])
       .map(([id, n]) => ({
+        id,
         name: items[id].name,
-        note: items[id].note?.replace("{n}", String(n)),
+        count: n,
+        note: this.satchelItemNotes.get(id)?.() ?? items[id].note?.replace("{n}", String(n)),
+        action: this.resolveSatchelItemAction(id),
       }));
   }
 

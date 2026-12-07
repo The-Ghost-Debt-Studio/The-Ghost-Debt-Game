@@ -13,9 +13,9 @@ import {
 export type KrasueState =
   "dormant" | "drifting" | "alert" | "approaching" | "pass" | "hunting" | "caught" | "retreating";
 
-/** Long quiet intervals (s) between autonomous appearances so sightings feel earned, never spammed. */
-export const KRASUE_DORMANT_MIN = 55;
-export const KRASUE_DORMANT_MAX = 95;
+/** Quiet intervals (s) between autonomous appearances outdoors in Krasue territory. */
+export const KRASUE_DORMANT_MIN = 36;
+export const KRASUE_DORMANT_MAX = 62;
 /** Seconds of quiet monsoon tension once Sora steps out into the open rice paddies. */
 export const KRASUE_FIRST_WAIT = 14;
 /** Range (m) within which an open kerosene lamp or close gaze disturbs the Krasue. */
@@ -24,6 +24,10 @@ export const KRASUE_DISTURB_RANGE = 34;
 export const KRASUE_PASS_RANGE = 4.4;
 /** Distance (m) at which a hunting blood-red Krasue catches an exposed player. */
 export const KRASUE_CATCH_RANGE = 1.45;
+/** Seconds Sora must stay crouched motionless in the dark to break a blood-red hunt. */
+export const KRASUE_HUNT_HIDE_SECONDS = 5.5;
+/** Max sustained outdoor chase duration (s) before a hunting Krasue finally rises back into the clouds. */
+export const KRASUE_HUNT_MAX_SECONDS = 34;
 
 /** Evaluates a smooth Catmull-Rom curve across `pts` at segment `seg` and fraction `u` (0..1). */
 function catmullRom(pts: readonly Vector3[], seg: number, u: number, out: Vector3): void {
@@ -97,12 +101,15 @@ export class KrasueBrain {
   obstacleMode: KrasueObstacleMode = "none";
 
   private stateAge = 0;
+  private chaseAge = 0;
   private waitRemaining = KRASUE_FIRST_WAIT;
   private pathIndex = 0;
   private splineSeg = 0;
   private splineU = 0;
   private speed = 2.4;
   private hideProgress = 0;
+  private hasPrevEye = false;
+  private readonly prevEye = new Vector3();
   private readonly passTarget = new Vector3();
   private readonly curveGoal = new Vector3();
   private readonly windowPeerGoal = new Vector3();
@@ -127,10 +134,13 @@ export class KrasueBrain {
   /** Starts an immediate blood-red outdoor pursuit from `from` (or current position). */
   startHunt(from?: Vector3): void {
     if (from) this.position.copyFrom(from);
+    this.obstacleMode = "none";
+    this.rooftopMode = false;
     this.redness = 1;
     this.agitation = 1;
     this.hideProgress = 0;
-    this.speed = 2.95;
+    this.chaseAge = 0;
+    this.speed = 3.45;
     this.hunts++;
     this.setState("hunting");
   }
@@ -248,6 +258,15 @@ export class KrasueBrain {
     dt = Math.max(0, Math.min(dt, 0.05));
     this.elapsed += dt;
     this.stateAge += dt;
+
+    let playerMoving = false;
+    if (this.hasPrevEye && dt > 1e-4) {
+      const horizSpeed =
+        Math.hypot(playerEye.x - this.prevEye.x, playerEye.z - this.prevEye.z) / dt;
+      playerMoving = horizSpeed > 0.55;
+    }
+    this.prevEye.copyFrom(playerEye);
+    this.hasPrevEye = true;
 
     if (this.state === "caught") return;
 
@@ -574,6 +593,11 @@ export class KrasueBrain {
       this.speed = Math.min(7.2, this.speed + dt * 1.8);
       const goal = playerEye.add(new Vector3(0, 0.32, 0));
       this.flyTo(goal, dt * this.speed);
+      // If Sora sprints/flees outdoors while the blood-red Krasue is closing in, lock straight into a sustained chase!
+      if (playerMoving && playerExposed && this.stateAge >= 1.1 && dist < 24) {
+        this.startHunt();
+        return;
+      }
       if (Vector3.Distance(this.position, playerEye) <= KRASUE_PASS_RANGE) {
         this.passes++;
         const away = this.direction.clone();
@@ -588,16 +612,16 @@ export class KrasueBrain {
 
     if (this.state === "pass") {
       // Sweeps swiftly past Sora's face with glowing red light and banks smoothly up into the storm.
-      // If Sora relights her lamp or keeps staring straight at her outdoors after the strike,
-      // she whips around into a deadly blood-red pursuit!
+      // If Sora runs away outdoors, relights her lamp, or keeps staring at her after the strike,
+      // she whips around into a relentless blood-red pursuit!
       this.redness = 1;
       this.flyTo(this.passTarget, dt * 11.8);
       if (
         !this.rooftopMode &&
-        this.obstacleMode === "none" &&
-        this.stateAge >= 1.35 &&
+        !isBarnAmbush &&
+        this.stateAge >= 1.15 &&
         playerExposed &&
-        (lampOpen || (playerLookingAtKrasue && dist < 24))
+        (lampOpen || playerMoving || (playerLookingAtKrasue && dist < 24))
       ) {
         this.startHunt();
         return;
@@ -609,35 +633,48 @@ export class KrasueBrain {
     }
 
     if (this.state === "hunting") {
-      // Relentless blood-red aerial pursuit across open paddies & yard!
-      // Escape by sprinting under a roof (`!playerExposed`), OR dousing the lamp and
-      // crouching motionless away from her gaze in the rain (`playerHiddenInDark`).
+      // Relentless, sustained blood-red aerial pursuit across open paddies & yard!
+      // Keeps chasing Sora for a long, tense run until she reaches solid indoor shelter,
+      // plants thorny bamboo, or hides crouched & motionless in pitch darkness long enough.
       this.redness = 1;
+      this.chaseAge += dt;
+      if (this.chaseAge >= KRASUE_HUNT_MAX_SECONDS) {
+        this.escapes++;
+        this.beginRetreat();
+        return;
+      }
       if (!playerExposed) {
         this.escapes++;
         this.beginRetreat();
         return;
       }
-      if (!lampOpen && !playerLookingAtKrasue && playerHiddenInDark) {
+
+      if (!lampOpen && !playerLookingAtKrasue && playerHiddenInDark && !playerMoving) {
         this.hideProgress += dt;
-        if (this.hideProgress >= 2.3) {
+        if (this.hideProgress >= KRASUE_HUNT_HIDE_SECONDS) {
           this.escapes++;
           this.beginRetreat();
           return;
         }
       } else {
-        this.hideProgress = Math.max(0, this.hideProgress - dt * 1.4);
+        this.hideProgress = Math.max(0, this.hideProgress - dt * 1.1);
       }
 
-      // Predatory accelerating curve: slower when Sora is dark & still, surging when lit
-      const topSpeed = lampOpen ? 3.55 : playerHiddenInDark ? 2.15 : 3.05;
-      this.speed += (topSpeed - this.speed) * Math.min(1, dt * 2.2);
-      const sway = Math.sin(this.elapsed * 3.1) * Math.min(0.65, dist * 0.08);
+      // Predatory chase speed: fast enough to stay right behind a sprinting player & catch walkers,
+      // rubber-banding slightly if she falls far behind so the chase stays thrilling all the way!
+      const farSurge = dist > 11 ? 0.45 : 0;
+      const topSpeed = lampOpen
+        ? 3.95 + farSurge * 0.5
+        : playerHiddenInDark && !playerMoving
+          ? 1.85
+          : 3.38 + farSurge;
+      this.speed += (topSpeed - this.speed) * Math.min(1, dt * 2.4);
+      const sway = Math.sin(this.elapsed * 3.3) * Math.min(0.65, dist * 0.075);
       const rightX = -this.direction.z;
       const rightZ = this.direction.x;
       const goal = new Vector3(
         playerEye.x + rightX * sway,
-        playerEye.y + 0.12 + Math.sin(this.elapsed * 2.4) * 0.14,
+        playerEye.y + 0.14 + Math.sin(this.elapsed * 2.6) * 0.15,
         playerEye.z + rightZ * sway,
       );
       this.flyTo(goal, dt * this.speed);
@@ -685,12 +722,15 @@ export class KrasueBrain {
     this.agitation = 0;
     this.redness = 0;
     this.hideProgress = 0;
+    this.chaseAge = 0;
+    this.hasPrevEye = false;
     this.goDormant(KRASUE_DORMANT_MIN * 0.8);
   }
 
   private beginRetreat(): void {
     this.agitation = 0;
     this.hideProgress = 0;
+    this.chaseAge = 0;
     this.speed = 4.0;
     this.setState("retreating");
   }

@@ -1,0 +1,255 @@
+import type { Flags } from "@/core/Flags";
+import type { Game } from "@/core/Game";
+import { t, type StringKey } from "@/data/strings";
+import type { Inventory } from "@/systems/inventory/Inventory";
+import { SLOTS } from "../data/betel";
+import { WARD_STATIONS, solvedWardCount } from "../data/villagePuzzles";
+import type { VillageAudio } from "../audio/VillageAudio";
+import type { VillageLights } from "./VillageLights";
+import type { VillageUpkeepSnapshot } from "./villageObjectives";
+
+export interface ResolvedVillageHint {
+  key: StringKey;
+  params?: Record<string, string | number>;
+}
+
+/** Seconds without objective progress before the first gentle hint appears automatically. */
+export const IDLE_HINT_FIRST_SECONDS = 42;
+/** Seconds without progress before a clearer directional reminder appears automatically. */
+export const IDLE_HINT_SECOND_SECONDS = 96;
+/** Interval (s) between eerie atmospheric surges when corner incense is neglected and dead. */
+export const NEGLECT_SURGE_INTERVAL = 45;
+
+const BETEL_LOCATIONS: readonly {
+  id: string;
+  labelKey: StringKey;
+}[] = [
+  { id: "betel_tray", labelKey: "guide.ep1.item.betelTray" },
+  { id: "betel", labelKey: "guide.ep1.item.betelLeaves" },
+  { id: "areca", labelKey: "guide.ep1.item.arecaNut" },
+  { id: "lime", labelKey: "guide.ep1.item.limePot" },
+  { id: "candle", labelKey: "guide.ep1.item.altarCandle" },
+  { id: "incense", labelKey: "guide.ep1.item.incenseBundle" },
+];
+
+/**
+ * Pure stage-aware hint resolver for Episode 1 Village: returns a clear, actionable,
+ * localized hint naming the exact room/landmark and next step for the player's current state.
+ */
+export function resolveVillageHint(
+  f: Flags,
+  items: Inventory,
+  upkeep: VillageUpkeepSnapshot,
+): ResolvedVillageHint {
+  const yes = (key: string) => f.get(key, false);
+
+  // Urgent survival upkeep overrides first
+  if (
+    yes("ep1.vigil.started") &&
+    !yes("ep1.ritual.tokenPlaced") &&
+    !yes("ep1.seal1.broken") &&
+    upkeep.incenseWarning >= 2
+  ) {
+    return { key: "guide.ep1.urgentIncense" };
+  }
+  if (!yes("ep1.seal1.broken") && upkeep.lampOil <= 0.15) {
+    return { key: "guide.ep1.urgentOil" };
+  }
+  if (
+    yes("ep1.arrival.road") &&
+    !yes("ep1.seal1.broken") &&
+    !upkeep.lampBurning &&
+    items.count("matches") === 0
+  ) {
+    return { key: "guide.ep1.urgentMatches" };
+  }
+
+  if (yes("ep1.complete")) return { key: "guide.ep1.dawn" };
+  if (yes("ep1.seal1.broken")) return { key: "guide.ep1.dawn" };
+
+  // Stage 1: Roadside village & chained farm gate
+  if (
+    yes("ep1.village.puzzlesActive") &&
+    !yes("ep1.puzzle.gate.open") &&
+    !yes("ep1.act2.started")
+  ) {
+    if (!upkeep.lampBurning) return { key: "guide.ep1.lightLamp" };
+    if (!yes("ep1.clue.noodleCalendar")) return { key: "guide.ep1.clueNoodle" };
+    if (!yes("ep1.clue.barberKnocks")) return { key: "guide.ep1.clueBarber" };
+    if (!yes("ep1.clue.motoLedger")) return { key: "guide.ep1.clueMoto" };
+    return { key: "guide.ep1.unlockGate" };
+  }
+
+  // Stage 9: Final ritual with Bronze Token
+  if (items.has("bronze_token") || yes("ep1.ritual.tokenPlaced")) {
+    if (!yes("ep1.ritual.tokenPlaced")) return { key: "guide.ep1.ritualPlace" };
+    return { key: "guide.ep1.ritualLight" };
+  }
+
+  // Stage 8: Sok's hidden chest
+  if (items.has("brass_key")) {
+    return { key: "guide.ep1.chest" };
+  }
+
+  // Stage 7: Act III water jars
+  if (yes("ep1.thread.broken") || yes("ep1.hunt.started")) {
+    const pieces = ["brass_key_bow", "brass_key_shaft", "brass_key_bit"].filter((id) =>
+      items.has(id),
+    ).length;
+    if (pieces >= 3) return { key: "guide.ep1.assembleKey" };
+    return { key: "guide.ep1.jars", params: { n: 3 - pieces } };
+  }
+
+  // Stage 6: Sok's locked desk
+  if (yes("ep1.walker.complete")) {
+    if (!items.has("drawer_key") && !yes("ep1.desk.keyTaken") && !yes("ep1.desk.open")) {
+      return { key: "guide.ep1.deskKey" };
+    }
+    return { key: "guide.ep1.deskRead" };
+  }
+
+  // Stage 5: Hallway walker
+  if (yes("ep1.gramophone.heard")) {
+    return { key: "guide.ep1.walker" };
+  }
+
+  // Stage 4: Act II Sok's room
+  if (yes("ep1.act2.started")) {
+    if (!yes("ep1.journal.found")) return { key: "guide.ep1.sokJournal" };
+    return { key: "guide.ep1.gramophone" };
+  }
+
+  // Stage 2: Arrival note & telephone
+  if (!yes("ep1.arrival.callComplete") && !yes("ep1.vigil.started")) {
+    if (!yes("ep1.arrival.noteRead")) return { key: "guide.ep1.arrivalNote" };
+    return { key: "guide.ep1.arrivalPhone" };
+  }
+
+  if (!yes("ep1.arrival.matchesTaken") && yes("ep1.arrival.phoneFlow")) {
+    return { key: "guide.ep1.blessedMatches" };
+  }
+
+  // Stage 3: Mother's betel offering (lists the exact remaining items & where each sits!)
+  if (!yes("ep1.betel.done")) {
+    if (!yes("ep1.betel.drawingSeen")) return { key: "guide.ep1.betelDrawing" };
+    const missing = BETEL_LOCATIONS.filter(({ id }) => {
+      const owned =
+        items.has(id) ||
+        (id === "betel_tray"
+          ? yes("ep1.betel.trayPlaced")
+          : SLOTS.some((s) => f.get<string>(`ep1.betel.slot.${s}`, "") === id));
+      return !owned;
+    });
+    if (missing.length > 0) {
+      const nextList = missing
+        .slice(0, 2)
+        .map((m) => t(m.labelKey))
+        .join(" · ");
+      return { key: "guide.ep1.betelMissing", params: { items: nextList } };
+    }
+    return { key: "guide.ep1.betelArrange" };
+  }
+
+  // Stage 3b: Village puzzles (Well -> 3 Wards -> Hall Clock)
+  if (yes("ep1.village.puzzlesActive") && !yes("ep1.puzzle.clock.solved")) {
+    if (!yes("ep1.puzzle.well.complete")) {
+      if (!items.has("well_weight") && !yes("ep1.puzzle.well.weightAttached")) {
+        return { key: "guide.ep1.wellWeight" };
+      }
+      if (!items.has("well_hook") && !yes("ep1.puzzle.well.hookAttached")) {
+        return { key: "guide.ep1.wellHook" };
+      }
+      return { key: "guide.ep1.wellHaul" };
+    }
+    if (solvedWardCount(f) < WARD_STATIONS.length) {
+      if (!yes("ep1.puzzle.ward.neakta")) return { key: "guide.ep1.wardNeakta" };
+      if (!yes("ep1.puzzle.ward.stupas")) return { key: "guide.ep1.wardStupas" };
+      return { key: "guide.ep1.wardRuin" };
+    }
+    return { key: "guide.ep1.clock" };
+  }
+
+  return { key: "guide.ep1.vigil" };
+}
+
+/**
+ * Interactive & automatic guidance controller for Episode 1 Village:
+ * - Press `H` at any time for an immediate, crystal-clear hint naming the exact location/step.
+ * - If a player stalls on the same objective without progressing, automatically offers a
+ *   gentle directional hint at 42s and a clearer landmark reminder at 96s.
+ * - If a player ignores the dying corner incense during the midnight vigil, drives an eerie
+ *   atmospheric reminder (flickering funeral lights + whisper) so doing nothing has felt weight.
+ */
+export class VillageHintGuide {
+  private lastStageKey = "";
+  private stallSeconds = 0;
+  private autoHintStage: 0 | 1 | 2 = 0;
+  private neglectSurgeTimer = 20;
+  private readonly abort = new AbortController();
+
+  constructor(
+    private readonly game: Game,
+    private readonly lights: VillageLights,
+    private readonly villageAudio: VillageAudio | null,
+    private readonly getUpkeep: () => VillageUpkeepSnapshot,
+    private readonly canTrigger: () => boolean,
+  ) {
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.repeat || e.code !== "KeyH" || !this.canTrigger()) return;
+        this.showCurrentHint(9);
+      },
+      { signal: this.abort.signal },
+    );
+  }
+
+  showCurrentHint(seconds = 8): void {
+    const resolved = resolveVillageHint(this.game.flags, this.game.inventory, this.getUpkeep());
+    this.game.hints.show(resolved.key, seconds, resolved.params);
+  }
+
+  update(dt: number, active: boolean): void {
+    if (!active || !this.canTrigger()) return;
+
+    const upkeep = this.getUpkeep();
+    const resolved = resolveVillageHint(this.game.flags, this.game.inventory, upkeep);
+    const sig = `${resolved.key}|${resolved.params ? JSON.stringify(resolved.params) : ""}`;
+    if (sig !== this.lastStageKey) {
+      this.lastStageKey = sig;
+      this.stallSeconds = 0;
+      this.autoHintStage = 0;
+    } else {
+      this.stallSeconds += dt;
+      if (this.autoHintStage === 0 && this.stallSeconds >= IDLE_HINT_FIRST_SECONDS) {
+        this.autoHintStage = 1;
+        this.game.hints.show(resolved.key, 8, resolved.params);
+      } else if (this.autoHintStage === 1 && this.stallSeconds >= IDLE_HINT_SECOND_SECONDS) {
+        this.autoHintStage = 2;
+        this.game.hints.show(resolved.key, 10, resolved.params);
+      }
+    }
+
+    // Atmospheric escalation if the user ignores the burnt-out corner incense during vigil
+    const neglected =
+      this.game.flags.get("ep1.vigil.started", false) &&
+      !this.game.flags.get("ep1.ritual.tokenPlaced", false) &&
+      !this.game.flags.get("ep1.seal1.broken", false) &&
+      upkeep.incenseWarning >= 3;
+    if (neglected) {
+      this.neglectSurgeTimer -= dt;
+      if (this.neglectSurgeTimer <= 0) {
+        this.neglectSurgeTimer = NEGLECT_SURGE_INTERVAL;
+        this.lights.flickerBurst(0.85);
+        this.villageAudio?.play("ghostWhisper", this.game.camera.globalPosition, 0.82);
+        this.game.hints.show("note.vigilNeglectSurge", 8);
+      }
+    } else {
+      this.neglectSurgeTimer = 20;
+    }
+  }
+
+  dispose(): void {
+    this.abort.abort();
+  }
+}

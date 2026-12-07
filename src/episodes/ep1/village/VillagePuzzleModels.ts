@@ -832,19 +832,27 @@ export class VillagePuzzleModels {
       this.box(root, `radio_knob_ptr_${label}`, [0.0026, 0.011, 0.004], [kx, 0.101, 0.154], brass);
     }
 
-    // Multi-segment tapered brushed-chrome telescopic antenna with knurled swivel collar & ball tip
-    this.cyl(root, "radio_ant_base", 0.022, 0.026, [-0.18, 0.332, -0.08], chrome, undefined, 12);
-    this.cyl(root, "radio_ant_s1", 0.011, 0.22, [-0.194, 0.435, -0.08], chrome, [0, 0, -0.15], 10);
-    this.cyl(root, "radio_ant_s2", 0.0075, 0.21, [-0.224, 0.63, -0.08], chrome, [0, 0, -0.15], 10);
-    this.cyl(root, "radio_ant_s3", 0.005, 0.16, [-0.25, 0.79, -0.08], chrome, [0, 0, -0.15], 8);
+    // Continuous collinear multi-stage brushed-chrome telescopic antenna on a swivel pivot
+    this.cyl(root, "radio_ant_base", 0.024, 0.026, [-0.18, 0.332, -0.08], chrome, undefined, 14);
+    this.cyl(root, "radio_ant_collar", 0.018, 0.014, [-0.18, 0.348, -0.08], brass, undefined, 12);
+    const antPivot = new TransformNode(`radio_ant_pivot_${this.serial++}`, this.scene);
+    antPivot.parent = root;
+    antPivot.position.set(-0.18, 0.348, -0.08);
+    // Tilt cleanly outward along a single shared local +Y axis so every segment stays coaxial
+    antPivot.rotation.set(-0.04, 0, 0.14);
+    this.cyl(antPivot, "radio_ant_s1", 0.0105, 0.21, [0, 0.102, 0], chrome, undefined, 12);
+    this.cyl(antPivot, "radio_ant_ring_1", 0.0125, 0.008, [0, 0.205, 0], chrome, undefined, 12);
+    this.cyl(antPivot, "radio_ant_s2", 0.0074, 0.2, [0, 0.298, 0], chrome, undefined, 10);
+    this.cyl(antPivot, "radio_ant_ring_2", 0.0092, 0.007, [0, 0.396, 0], chrome, undefined, 10);
+    this.cyl(antPivot, "radio_ant_s3", 0.0048, 0.16, [0, 0.47, 0], chrome, undefined, 8);
     const tip = CreateSphere(
       `radio_ant_tip_${this.serial++}`,
-      { diameter: 0.016, segments: 10 },
+      { diameter: 0.014, segments: 12 },
       this.scene,
     );
-    tip.position.set(-0.264, 0.87, -0.08);
+    tip.position.set(0, 0.553, 0);
     tip.material = chrome;
-    tip.parent = root;
+    tip.parent = antPivot;
 
     // Braided vintage cloth AC power cord curling neatly off the back edge of the bench
     this.tube(
