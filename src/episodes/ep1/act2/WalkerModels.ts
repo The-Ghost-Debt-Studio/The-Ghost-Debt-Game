@@ -12,6 +12,7 @@ import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
 import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { seededRandom } from "@/audio/synth";
+import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { WARDROBES } from "../data/walker";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { Preay, PREAY_EYE_HEIGHT } from "../entities/Preay";
@@ -67,6 +68,14 @@ export class WalkerModels {
       old?.dispose();
     }
     for (const spot of WARDROBES) this.makeWardrobe(spot.id, spot.at, spot.yaw);
+    const live = new Set<Mesh>(this.meshes.filter((m) => !m.isDisposed()));
+    for (const w of this.wardrobes) {
+      for (const m of w.root.getChildMeshes(false)) {
+        if (m instanceof Mesh && !m.isDisposed()) live.add(m);
+      }
+    }
+    this.meshes.length = 0;
+    this.meshes.push(...live);
     this.walker = new TransformNode("hallway_walker", scene);
     this.makeWalker();
     this.walker.setEnabled(false);
@@ -240,7 +249,11 @@ export class WalkerModels {
         [dx - side * 0.155, 1.02, 0.029],
         this.brass,
       );
+      mergeRigidHierarchy(hinge);
     }
+    mergeRigidHierarchy(root, {
+      skip: (m) => doors.some((d) => m.isDescendantOf(d)),
+    });
     const front = at.add(new Vector3(Math.sin(yaw) * 1.1, 0, Math.cos(yaw) * 1.1));
     this.wardrobes.push({ id, root, doors, front, yaw, open: 0 });
   }

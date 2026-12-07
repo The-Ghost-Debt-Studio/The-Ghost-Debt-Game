@@ -13,6 +13,7 @@ import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTextur
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { seededRandom } from "@/audio/synth";
 import { JARS } from "../data/hunt";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
@@ -90,7 +91,7 @@ export class HuntModels {
         `${spec.id}_hollow_jar`,
         {
           shape: profile.map(([r, y]) => new Vector3(r, y, 0)),
-          tessellation: 80,
+          tessellation: 28,
           sideOrientation: Mesh.DOUBLESIDE,
         },
         scene,
@@ -100,7 +101,7 @@ export class HuntModels {
       for (const y of [0.72, 0.75, 0.805]) {
         const band = CreateTorus(
           `${spec.id}_thrown_ridge`,
-          { diameter: y < 0.8 ? 0.53 : 0.438, thickness: 0.005, tessellation: 80 },
+          { diameter: y < 0.8 ? 0.53 : 0.438, thickness: 0.005, tessellation: 28 },
           scene,
         );
         this.finish(band, root, [0, y, 0], ceramic);
@@ -184,8 +185,21 @@ export class HuntModels {
           this.cloth,
         ).rotation.y = 0.12;
       }
+      mergeRigidHierarchy(lid);
+      mergeRigidHierarchy(contents);
+      mergeRigidHierarchy(root, {
+        skip: (m) => m.isDescendantOf(lid) || m.isDescendantOf(contents),
+      });
       this.jars.push({ id: spec.id, root, lid, contents, opening: 0 });
     }
+    const jarLive = new Set<Mesh>(this.meshes.filter((m) => !m.isDisposed()));
+    for (const j of this.jars) {
+      for (const m of j.root.getChildMeshes(false)) {
+        if (m instanceof Mesh && !m.isDisposed()) jarLive.add(m);
+      }
+    }
+    this.meshes.length = 0;
+    this.meshes.push(...jarLive);
     this.roamer = this.root("under_house_roamer", Vector3.Zero());
     this.buildRoamer();
     this.roamer.setEnabled(false);
@@ -334,7 +348,7 @@ export class HuntModels {
     if (index === 0) {
       const bow = CreateTorus(
         "key_bow_forged_ring",
-        { diameter: 0.047, thickness: 0.006, tessellation: 48 },
+        { diameter: 0.047, thickness: 0.006, tessellation: 20 },
         this.scene,
       );
       this.finish(bow, root, [-0.055, 0, 0], this.brass);
@@ -435,7 +449,7 @@ export class HuntModels {
     mat: PBRMaterial,
   ): Mesh {
     return this.finish(
-      CreateCylinder(name, { diameter, height, tessellation: 48 }, this.scene),
+      CreateCylinder(name, { diameter, height, tessellation: 20 }, this.scene),
       root,
       at,
       mat,

@@ -319,6 +319,17 @@ export class StudioQuests {
     this.game.interaction.remove(id);
   }
 
+  /** Briefly reveals the held hurricane lamp during loading-screen warmup so its shaders compile upfront. */
+  prepareWarm(): () => void {
+    const held = this.held;
+    if (!held) return () => undefined;
+    const wasEnabled = held.root.isEnabled();
+    held.root.setEnabled(true);
+    return () => {
+      held.root.setEnabled(wasEnabled);
+    };
+  }
+
   dispose(): void {
     this.abort.abort();
     this.held?.dispose();
@@ -348,34 +359,39 @@ export class StudioQuests {
     return mat;
   }
 
+  private sharedShadowMat: PBRMaterial | null = null;
+
   /** Soft feathered contact shadow under a quest prop so it sits grounded in the room. */
   private addContactShadow(parent: TransformNode, w: number, d: number, alpha = 0.72): void {
-    const tex = this.paint(`T_quest_shadow_${parent.name}`, 128, 128, (c) => {
-      c.clearRect(0, 0, 128, 128);
-      const g = c.createRadialGradient(64, 64, 14, 64, 64, 60);
-      g.addColorStop(0, "rgba(0,0,0,0.92)");
-      g.addColorStop(0.55, "rgba(0,0,0,0.45)");
-      g.addColorStop(1, "rgba(0,0,0,0)");
-      c.fillStyle = g;
-      c.fillRect(0, 0, 128, 128);
-    });
-    tex.hasAlpha = true;
-    const mat = new PBRMaterial(`M_quest_shadow_${parent.name}`, this.scene);
-    mat.albedoColor = Color3.Black();
-    mat.emissiveColor = Color3.Black();
-    mat.unlit = true;
-    mat.disableLighting = true;
-    mat.opacityTexture = tex;
-    mat.alpha = alpha;
-    mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-    mat.backFaceCulling = false;
-    mat.disableDepthWrite = true;
-    mat.zOffset = -2;
+    if (!this.sharedShadowMat) {
+      const tex = this.paint("T_quest_shadow_shared", 128, 128, (c) => {
+        c.clearRect(0, 0, 128, 128);
+        const g = c.createRadialGradient(64, 64, 14, 64, 64, 60);
+        g.addColorStop(0, "rgba(0,0,0,0.92)");
+        g.addColorStop(0.55, "rgba(0,0,0,0.45)");
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        c.fillStyle = g;
+        c.fillRect(0, 0, 128, 128);
+      });
+      tex.hasAlpha = true;
+      const mat = new PBRMaterial("M_quest_shadow_shared", this.scene);
+      mat.albedoColor = Color3.Black();
+      mat.emissiveColor = Color3.Black();
+      mat.unlit = true;
+      mat.disableLighting = true;
+      mat.opacityTexture = tex;
+      mat.alpha = alpha;
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      mat.backFaceCulling = false;
+      mat.disableDepthWrite = true;
+      mat.zOffset = -2;
+      this.sharedShadowMat = mat;
+    }
     const plane = CreatePlane(`${parent.name}_shadow`, { width: w, height: d }, this.scene);
     plane.parent = parent;
     plane.rotation.x = Math.PI / 2;
     plane.position.y = 0.0014;
-    plane.material = mat;
+    plane.material = this.sharedShadowMat;
     plane.isPickable = false;
     plane.receiveShadows = false;
   }

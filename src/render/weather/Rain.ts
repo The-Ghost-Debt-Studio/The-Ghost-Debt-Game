@@ -77,8 +77,16 @@ export class Rain {
     this.streaks.system.maxEmitBox = new Vector3((max.x - min.x) / 2 + 1.2, 0, 1.6);
   }
 
-  /** `lightning` is the flash level, 0 to about 1. */
-  update(dt: number, lightning: number): void {
+  private static readonly BASE_STREAK_RATE = 1600;
+  private visible = true;
+
+  /** `lightning` is the flash level, 0 to about 1. Set `visible = false` when far from the window. */
+  update(dt: number, lightning: number, visible = true): void {
+    if (visible !== this.visible) {
+      this.visible = visible;
+      this.streaks.system.emitRate = visible ? Rain.BASE_STREAK_RATE : 0;
+    }
+    if (!visible) return;
     const flash = Math.min(1, lightning);
     this.material.emissiveColor.set(0.05 + flash * 0.9, 0.055 + flash * 0.95, 0.07 + flash);
     this.streaks.light(flash);

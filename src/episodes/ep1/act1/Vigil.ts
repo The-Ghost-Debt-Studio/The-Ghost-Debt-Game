@@ -72,6 +72,7 @@ export class Vigil {
   private readonly snuffed = new Set<number>();
   private raising = false;
   private striking = false;
+  private warming = false;
   private time = 0;
   private readonly abort = new AbortController();
 
@@ -121,7 +122,7 @@ export class Vigil {
   async load(): Promise<void> {
     const game = this.game;
     this.held = await HeldLamp.load(game.scene, game.camera);
-    game.hands.attachLamp(this.held.root, () => this.lamp.burning);
+    game.hands.attachLamp(this.held.root, () => this.lamp.burning || this.warming);
     // The light stays just below Sora's eyes, fixed to the camera, not at the wick:
     // from the hand, off to one side and swinging, every turn of the head swept the
     // shadows of leaves and posts across the scene and the mist. From near the eye
@@ -134,6 +135,23 @@ export class Vigil {
     this.lights.lamp.excludedMeshes.push(...this.held.meshes, ...game.hands.meshes);
     this.lights.excludeFromPracticals([...this.held.meshes, ...game.hands.meshes]);
     await this.makeSounds();
+  }
+
+  /** Temporarily displays the lit held lamp and viewmodel hands during scene shader warmup. */
+  prepareWarm(): () => void {
+    const prevLampFlame = this.lights.lampFlame;
+    this.warming = true;
+    this.lights.lampFlame = 1;
+    this.lights.update(0.016);
+    this.held?.update(0.016, 1, this.lamp.oil, false, 0);
+    this.game.hands.update(0.016, false, null, 0);
+    return () => {
+      this.warming = false;
+      this.lights.lampFlame = prevLampFlame;
+      this.lights.update(0);
+      this.held?.update(0, prevLampFlame, this.lamp.oil, false, 0);
+      this.game.hands.update(0.016, false, null, 0);
+    };
   }
 
   /** At the carriage: the dark asks for the lamp (A1-01, match tutorial). */
@@ -167,6 +185,7 @@ export class Vigil {
     const left = this.incense.alive ? this.incense.fraction : 0;
     if (this.fastCorner < 0) this.fastCorner = this.darkestCorner(new Set());
     const scripted = game.flags.get("ep1.incense.scripted", false);
+    const eye = game.camera.globalPosition;
     for (const [corner, b] of this.burners.entries()) {
       const fast = corner === this.fastCorner ? Math.max(0, 2 * left - 1) : left;
       const k = !this.incense.alive && scripted ? 0.9 : 0.15 + 0.85 * fast;
@@ -180,7 +199,11 @@ export class Vigil {
         e.mesh.isVisible = lit;
         e.mesh.position.y = e.y - e.drop * (1 - k);
       }
-      b.smoke.emitRate = lit ? 4 + 6 * fast : 0;
+      const nearBurner = Vector3.DistanceSquared(eye, b.marker.position) < 18 * 18;
+      const emit = lit && nearBurner;
+      b.smoke.emitRate = emit ? 4 + 5 * fast : 0;
+      if (!emit && b.smoke.isStarted() && b.smoke.getActiveCount() === 0) b.smoke.stop();
+      else if (emit && !b.smoke.isStarted()) b.smoke.start();
     }
     const warning = this.incense.alive ? this.incense.warning : 3;
     this.lights.tentLevel = [1, 0.9, 0.75, 0.55][warning];
@@ -403,7 +426,7 @@ export class Vigil {
     const base = sand
       ? sand.getBoundingInfo().boundingBox.maximumWorld.clone()
       : marker.position.clone();
-    const smoke = new ParticleSystem(`incense_smoke_${marker.name}`, 60, scene);
+    const smoke = new ParticleSystem(`incense_smoke_${marker.name}`, 36, scene);
     smoke.particleTexture = this.smokeTexture ??= smokePuff(scene);
     smoke.emitter = base.add(new Vector3(0, 0.3, 0));
     smoke.minEmitBox.set(-0.02, 0, -0.02);

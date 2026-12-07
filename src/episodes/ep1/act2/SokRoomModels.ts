@@ -13,6 +13,7 @@ import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTextur
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import type { Area } from "@/core/areaLoader";
+import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { seededRandom } from "@/audio/synth";
 import { GOVERNOR } from "../data/investigation";
 
@@ -97,7 +98,18 @@ export class SokRoomModels {
     this.governor.parent = this.gramophone;
     this.governor.position.set(0, 0.705, 0.247);
     this.buildDial();
-    this.gramophoneMeshes.push(...this.meshes);
+    mergeRigidHierarchy(this.record);
+    mergeRigidHierarchy(this.tonearm);
+    mergeRigidHierarchy(this.governor);
+    mergeRigidHierarchy(this.gramophone, {
+      skip: (m) =>
+        m.isDescendantOf(this.record) ||
+        m.isDescendantOf(this.tonearm) ||
+        m.isDescendantOf(this.governor),
+    });
+    this.gramophoneMeshes.push(
+      ...this.gramophone.getChildMeshes(false).filter((m): m is Mesh => m instanceof Mesh),
+    );
 
     // A wall hiding place beside the desk, separate from the later chest's floor planks.
     // The re-planned house (Nov 2026) marks its board on the study wall by the desk
@@ -156,6 +168,16 @@ export class SokRoomModels {
     }
     // A small split and an exposed nail give the player an authored visual clue.
     this.box(this.plank, "plank_split", [0.0015, 0.19, 0.001], [-0.055, -0.16, 0.045], this.dark);
+    mergeRigidHierarchy(this.plank);
+    mergeRigidHierarchy(this.papers);
+    mergeRigidHierarchy(this.journal, {
+      skip: (m) => m.isDescendantOf(this.plank) || m.isDescendantOf(this.papers),
+    });
+    this.meshes.length = 0;
+    this.meshes.push(
+      ...this.gramophoneMeshes,
+      ...this.journal.getChildMeshes(false).filter((m): m is Mesh => m instanceof Mesh),
+    );
     area.container.meshes.push(...this.meshes);
     area.container.transformNodes.push(
       this.gramophone,
@@ -214,7 +236,7 @@ export class SokRoomModels {
     at: number[],
     material: PBRMaterial,
   ): Mesh {
-    const m = CreateCylinder(`sok_${name}`, { diameter, height, tessellation: 64 }, this.scene);
+    const m = CreateCylinder(`sok_${name}`, { diameter, height, tessellation: 24 }, this.scene);
     m.parent = root;
     m.position.copyFromFloats(at[0], at[1], at[2]);
     m.material = material;
@@ -320,7 +342,7 @@ export class SokRoomModels {
     mat.albedoTexture = texture;
     const face = CreateDisc(
       "sok_record_face",
-      { radius: 0.157, tessellation: 96, sideOrientation: Mesh.DOUBLESIDE },
+      { radius: 0.157, tessellation: 40, sideOrientation: Mesh.DOUBLESIDE },
       this.scene,
     );
     face.rotation.x = Math.PI / 2;
@@ -347,8 +369,8 @@ export class SokRoomModels {
     const positions: number[] = [],
       indices: number[] = [],
       uvs: number[] = [];
-    const rings = 28,
-      sides = 96;
+    const rings = 16,
+      sides = 40;
     for (let i = 0; i <= rings; i++) {
       const t = i / rings;
       for (let j = 0; j <= sides; j++) {

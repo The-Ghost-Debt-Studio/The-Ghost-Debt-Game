@@ -48,7 +48,7 @@ export class RelicCraft {
   }
   sphere(parent: TransformNode, name: string, size: XYZ, at: XYZ, mat: PBRMaterial): Mesh {
     const m = this.finish(
-      CreateSphere(name, { diameter: 1, segments: 24 }, this.scene),
+      CreateSphere(name, { diameter: 1, segments: 12 }, this.scene),
       parent,
       at,
       mat,
@@ -65,7 +65,7 @@ export class RelicCraft {
     mat: PBRMaterial,
   ): Mesh {
     return this.finish(
-      CreateCylinder(name, { diameter, height, tessellation: 64 }, this.scene),
+      CreateCylinder(name, { diameter, height, tessellation: 20 }, this.scene),
       parent,
       at,
       mat,
@@ -80,7 +80,7 @@ export class RelicCraft {
     mat: PBRMaterial,
   ): Mesh {
     return this.finish(
-      CreateTorus(name, { diameter, thickness, tessellation: 64 }, this.scene),
+      CreateTorus(name, { diameter, thickness, tessellation: 22 }, this.scene),
       parent,
       at,
       mat,

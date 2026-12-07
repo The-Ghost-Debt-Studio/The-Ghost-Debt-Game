@@ -58,6 +58,9 @@ export class Sketchbook {
   private spreadDirty = false;
   private pointerTarget = { x: 0, y: 0 };
   private pointerTilt = { x: 0, y: 0 };
+  private cssHeight = 0;
+  private resizeObserver: ResizeObserver | null = null;
+  private writePaintTimer = 0;
 
   constructor(
     scene: Scene,
@@ -69,6 +72,21 @@ export class Sketchbook {
     this.painter = new PagePainter(data, textureHeight);
     this.book = new BookModel(scene, this.painter.textureWidth, textureHeight);
     this.book.root.parent = holder;
+    const canvas = scene.getEngine().getRenderingCanvas();
+    if (canvas) {
+      this.cssHeight = canvas.clientHeight;
+      if (typeof ResizeObserver !== "undefined") {
+        this.resizeObserver = new ResizeObserver((entries) => {
+          const box = entries[entries.length - 1]?.contentRect;
+          this.cssHeight = box ? box.height : canvas.clientHeight;
+        });
+        this.resizeObserver.observe(canvas);
+        scene.onDisposeObservable.addOnce(() => {
+          this.resizeObserver?.disconnect();
+          this.resizeObserver = null;
+        });
+      }
+    }
     this.syncContent();
     this.painter.layout(this.written);
     this.applyPose();
@@ -321,6 +339,11 @@ export class Sketchbook {
   }
 
   update(dt: number): void {
+    // Fast-path when the sketchbook is stowed: zero per-frame pose math, tab updates, or layout reads.
+    if (!this.wantOpen && this.opening <= 0 && !this.flip && !this.writing) {
+      if (this.book.root.isEnabled()) this.book.root.setEnabled(false);
+      return;
+    }
     this.age += dt;
     this.opening = Math.min(
       1,
@@ -350,15 +373,24 @@ export class Sketchbook {
 
     // Writing starts once the book is open on the right spread.
     if (this.writing && !this.flip && this.queue.length === 0 && this.opening >= 1) {
-      if (this.writing.t < 0) this.writing.t = 0;
+      const firstFrame = this.writing.t < 0;
+      if (firstFrame) {
+        this.writing.t = 0;
+        this.writePaintTimer = 0;
+      }
       this.writing.t = Math.min(1, this.writing.t + dt / WRITE_SECONDS);
-      const page = this.painter.pages.findIndex((p) =>
-        p.layout.blocks.some((b) => b.entryId === this.writing?.entryId),
-      );
-      this.paint(page % 2 === 0 ? "left" : "right", page, {
-        entryId: this.writing.entryId,
-        progress: this.writing.t,
-      });
+      this.writePaintTimer += dt;
+      // Throttle 2048px page canvas uploads to ~18 Hz during writing reveals (always paint start & finish).
+      if (firstFrame || this.writing.t >= 1 || this.writePaintTimer >= 1 / 18) {
+        this.writePaintTimer = 0;
+        const page = this.painter.pages.findIndex((p) =>
+          p.layout.blocks.some((b) => b.entryId === this.writing?.entryId),
+        );
+        this.paint(page % 2 === 0 ? "left" : "right", page, {
+          entryId: this.writing.entryId,
+          progress: this.writing.t,
+        });
+      }
       if (this.writing.t >= 1) this.writing = null;
     }
   }
@@ -421,8 +453,7 @@ export class Sketchbook {
     const aspect = engine.getRenderWidth() / engine.getRenderHeight();
     let readingZ = POSE.open.position.z * Math.max(0.78, Math.min(1, aspect / 1.4));
     if (this.content) {
-      const canvas = engine.getRenderingCanvas();
-      const height = canvas?.clientHeight || engine.getRenderHeight();
+      const height = this.cssHeight || engine.getRenderHeight();
       const camera = root.getScene().activeCamera;
       const frame = readingFrame(
         aspect,

@@ -108,11 +108,14 @@ export class CoffinEncounter {
     const focused = g.interaction.focus === "interact_coffin_close";
     const before = p.phase;
     const revealedBefore = g.flags.get("ep1.coffin.revealed", false);
+    const checkObserved =
+      !paused &&
+      ((available && near && p.phase === "waiting") || p.phase === "open" || p.phase === "closing");
     const event = p.update(
       dt,
       available,
       near,
-      this.body.observed(g.camera),
+      checkObserved ? this.body.observed(g.camera) : false,
       // Once grasped, the moving lid can occlude the handle without releasing Sora's grip.
       (focused || p.phase === "closing") && g.input.isHeld("KeyE"),
       paused,
