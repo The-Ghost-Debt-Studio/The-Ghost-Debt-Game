@@ -1,5 +1,6 @@
 import "./story.css";
 import { setControlText } from "./controlText";
+import { itemMeta, renderItemSvg, type SatchelCategory } from "./satchelCatalog";
 import "./entry.css";
 import { LOGO, t, type StringKey } from "@/data/strings";
 import { WelcomeAmbience } from "@/audio/WelcomeAmbience";
@@ -73,11 +74,11 @@ export class Hints {
   private current: StringKey | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
-  show(key: StringKey, seconds = 7): void {
+  show(key: StringKey, seconds = 7, params?: Record<string, string | number>): void {
     if (this.performedKeys.has(key)) return;
     this.current = key;
     const mapped = this.touch ? TOUCH_HINTS[key] : undefined;
-    setControlText(this.node, t(mapped ?? key), this.touch && !mapped);
+    setControlText(this.node, t(mapped ?? key, params), this.touch && !mapped);
     this.node.classList.add("shown");
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.hide(), seconds * 1000);
@@ -587,8 +588,12 @@ export class ScreenFade {
 }
 
 export interface SatchelEntry {
+  id?: string;
   name: string;
   note?: string;
+  count?: number;
+  usage?: string;
+  action?: SatchelAction;
 }
 
 export interface SatchelAction {
@@ -597,27 +602,119 @@ export interface SatchelAction {
   perform: () => void;
 }
 
-/** Carried items and contextual actions beside the held 3D workspace. */
+const SATCHEL_CATEGORIES: readonly { id: SatchelCategory; key: StringKey }[] = [
+  { id: "all", key: "satchel.cat.all" },
+  { id: "supplies", key: "satchel.cat.supplies" },
+  { id: "keys", key: "satchel.cat.keys" },
+  { id: "offerings", key: "satchel.cat.offerings" },
+  { id: "notes", key: "satchel.cat.notes" },
+];
+
+const CATEGORY_LABELS: Record<Exclude<SatchelCategory, "all">, StringKey> = {
+  supplies: "satchel.cat.supplies",
+  keys: "satchel.cat.keys",
+  offerings: "satchel.cat.offerings",
+  notes: "satchel.cat.notes",
+};
+
+/**
+ * Atmospheric Khmer-horror Satchel inventory overlay (`Tab` / `I`):
+ * categorized item grid with bespoke archival icons, count badges, click-to-inspect
+ * details & usage guidance, direct per-item actions, contextual recipe bar (Act III key),
+ * and a subtle bottom-left desktop HUD reminder badge.
+ */
 export class SatchelPanel {
+  private readonly backdrop = element("div", "story-satchel-backdrop");
   private readonly node = element("div", "story-satchel");
+  private readonly badge = element("div", "satchel-hud-badge");
   private action: SatchelAction | null = null;
   private entries: SatchelEntry[] = [];
+  private category: SatchelCategory = "all";
+  private selectedKey: string | null = null;
+  private onCloseCb: (() => void) | null = null;
+  private onBadgeClickCb: (() => void) | null = null;
+  private badgePulseTimer: ReturnType<typeof setTimeout> | undefined;
+  private lastBadgeCount = -1;
+  private lastBadgeVisible: boolean | null = null;
 
   setAction(action: SatchelAction | null): void {
     this.action = action;
     this.node.classList.toggle("has-action", !!action);
-    if (this.isOpen) this.open(this.entries);
+    this.backdrop.classList.toggle("has-action", !!action);
+    if (this.isOpen) this.render();
+  }
+
+  /** Registers lifecycle callbacks so Game can manage pointer lock and badge clicks cleanly. */
+  setCallbacks(onClose: () => void, onBadgeClick?: () => void): void {
+    this.onCloseCb = onClose;
+    this.onBadgeClickCb = onBadgeClick ?? null;
+  }
+
+  /** Updates the subtle bottom-left desktop HUD badge (`Tab / I · Satchel (N)`). */
+  updateBadge(count: number, visible: boolean, pulse = false): void {
+    const show = visible && !this.isOpen;
+    if (show === this.lastBadgeVisible && count === this.lastBadgeCount && !pulse) return;
+    const grew = this.lastBadgeCount >= 0 && count > this.lastBadgeCount;
+    this.lastBadgeVisible = show;
+    this.lastBadgeCount = count;
+    this.badge.hidden = !show;
+    if (!show) return;
+    setControlText(this.badge, t("satchel.badge", { n: count }));
+    if (pulse || grew) {
+      this.badge.classList.remove("pulse");
+      void this.badge.offsetWidth;
+      this.badge.classList.add("pulse");
+      clearTimeout(this.badgePulseTimer);
+      this.badgePulseTimer = setTimeout(() => this.badge.classList.remove("pulse"), 900);
+    }
   }
 
   constructor() {
+    this.backdrop.hidden = true;
     this.node.hidden = true;
+    this.node.setAttribute("role", "dialog");
+    this.node.setAttribute("aria-label", t("satchel.title"));
+    this.badge.hidden = true;
+    this.badge.setAttribute("role", "status");
+
+    this.backdrop.addEventListener("click", () => this.requestClose());
+    this.badge.addEventListener("click", () => this.onBadgeClickCb?.());
+
     window.addEventListener(
       "keydown",
       (event) => {
-        if (!this.isOpen || !this.action || !["KeyE", "Enter"].includes(event.code)) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        if (!event.repeat && this.action.enabled) this.action.perform();
+        if (!this.isOpen) return;
+        if (this.action && ["KeyE", "Enter"].includes(event.code)) {
+          const target = event.target as HTMLElement | null;
+          const insideControl =
+            target?.closest(".satchel-item-action, .satchel-tab, .satchel-close") !== null;
+          if (!insideControl) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (!event.repeat && this.action.enabled) this.action.perform();
+            return;
+          }
+        }
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.code)) {
+          const list = this.visibleEntries();
+          if (!list.length) return;
+          event.preventDefault();
+          const idx = Math.max(
+            0,
+            list.findIndex((e) => this.entryKey(e) === this.selectedKey),
+          );
+          const step =
+            event.code === "ArrowRight"
+              ? 1
+              : event.code === "ArrowLeft"
+                ? -1
+                : event.code === "ArrowDown"
+                  ? 3
+                  : -3;
+          const next = (idx + step + list.length) % list.length;
+          this.selectedKey = this.entryKey(list[next]);
+          this.render();
+        }
       },
       true,
     );
@@ -628,38 +725,278 @@ export class SatchelPanel {
   }
 
   open(entries: SatchelEntry[]): void {
+    const wasOpen = this.isOpen;
     this.entries = entries;
+    if (!wasOpen) {
+      this.category = "all";
+    }
+    this.ensureValidSelection();
+    this.backdrop.hidden = false;
+    this.node.hidden = false;
+    this.badge.hidden = true;
+    this.lastBadgeVisible = false;
+    this.render();
+  }
+
+  close(): void {
+    if (!this.isOpen) return;
+    this.backdrop.hidden = true;
+    this.node.hidden = true;
+  }
+
+  private requestClose(): void {
+    this.close();
+    this.onCloseCb?.();
+  }
+
+  private entryKey(entry: SatchelEntry): string {
+    return entry.id ?? entry.name;
+  }
+
+  private visibleEntries(): SatchelEntry[] {
+    if (this.category === "all") return this.entries;
+    return this.entries.filter((e) => itemMeta(e.id).category === this.category);
+  }
+
+  private ensureValidSelection(): void {
+    const visible = this.visibleEntries();
+    if (!visible.length) {
+      this.selectedKey = null;
+      return;
+    }
+    if (!this.selectedKey || !visible.some((e) => this.entryKey(e) === this.selectedKey)) {
+      this.selectedKey = this.entryKey(visible[0]);
+    }
+  }
+
+  private render(): void {
+    this.ensureValidSelection();
     this.node.innerHTML = "";
+
+    // 1. Header
+    const header = document.createElement("header");
+    header.className = "satchel-header";
+    const titleWrap = document.createElement("div");
+    titleWrap.className = "satchel-title-wrap";
     const title = document.createElement("h2");
     title.textContent = t("satchel.title");
-    const list = document.createElement("ul");
-    for (const entry of entries) {
-      const item = document.createElement("li");
-      item.textContent = entry.name;
-      if (entry.note) {
-        const note = document.createElement("span");
-        note.textContent = entry.note;
-        item.appendChild(note);
+    const countPill = document.createElement("span");
+    countPill.className = "satchel-count";
+    countPill.textContent = t("satchel.count", { n: this.entries.length });
+    titleWrap.append(title, countPill);
+
+    const closeControl = document.createElement("div");
+    closeControl.className = "satchel-close";
+    closeControl.setAttribute("role", "button");
+    closeControl.tabIndex = 0;
+    setControlText(closeControl, t("satchel.close"));
+    closeControl.onclick = () => this.requestClose();
+    closeControl.onkeydown = (ev) => {
+      if (ev.code === "Enter" || ev.code === "Space") {
+        ev.preventDefault();
+        this.requestClose();
       }
-      list.appendChild(item);
+    };
+    header.append(titleWrap, closeControl);
+
+    // 2. Category filter tabs (non-<button> role="tab" keeps .story-satchel button for primary recipe action)
+    const tabs = document.createElement("div");
+    tabs.className = "satchel-tabs";
+    tabs.setAttribute("role", "tablist");
+    for (const cat of SATCHEL_CATEGORIES) {
+      const catCount =
+        cat.id === "all"
+          ? this.entries.length
+          : this.entries.filter((e) => itemMeta(e.id).category === cat.id).length;
+      const tab = document.createElement("div");
+      tab.className = "satchel-tab";
+      if (this.category === cat.id) tab.classList.add("active");
+      if (catCount === 0 && cat.id !== "all") tab.classList.add("empty");
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", String(this.category === cat.id));
+      tab.tabIndex = 0;
+      const lbl = document.createElement("span");
+      lbl.textContent = t(cat.key);
+      tab.append(lbl);
+      if (catCount > 0) {
+        const badge = document.createElement("em");
+        badge.textContent = String(catCount);
+        tab.append(badge);
+      }
+      const activate = () => {
+        if (this.category === cat.id) return;
+        this.category = cat.id;
+        this.render();
+      };
+      tab.onclick = activate;
+      tab.onkeydown = (ev) => {
+        if (ev.code === "Enter" || ev.code === "Space") {
+          ev.preventDefault();
+          activate();
+        }
+      };
+      tabs.append(tab);
     }
-    if (!entries.length) list.textContent = t("satchel.empty");
-    const placeholder = document.createElement("small");
-    placeholder.textContent = t("satchel.placeholder");
-    this.node.append(title, list);
+
+    // 3. Two-column body: Grid (left) + Archival Inspector (right)
+    const body = document.createElement("div");
+    body.className = "satchel-body";
+
+    const visible = this.visibleEntries();
+    const grid = document.createElement("ul");
+    grid.className = "satchel-grid";
+    grid.setAttribute("role", "listbox");
+
+    if (!visible.length) {
+      const empty = document.createElement("li");
+      empty.className = "satchel-empty";
+      empty.textContent = this.entries.length ? t("satchel.emptyCategory") : t("satchel.empty");
+      grid.append(empty);
+    } else {
+      for (const entry of visible) {
+        const key = this.entryKey(entry);
+        const meta = itemMeta(entry.id);
+        const selected = key === this.selectedKey;
+        const li = document.createElement("li");
+        li.className = "satchel-card";
+        if (selected) li.classList.add("selected");
+        if (entry.action?.enabled) li.classList.add("usable");
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", String(selected));
+        li.tabIndex = 0;
+
+        const iconBox = document.createElement("div");
+        iconBox.className = "satchel-icon";
+        iconBox.innerHTML = renderItemSvg(meta.icon);
+
+        const nameEl = document.createElement("div");
+        nameEl.className = "satchel-card-name";
+        nameEl.textContent = entry.name;
+
+        li.append(iconBox, nameEl);
+
+        const qty = entry.count ?? 1;
+        if (qty > 1 || (meta.stackable && entry.count !== undefined)) {
+          const qtyBadge = document.createElement("span");
+          qtyBadge.className = "satchel-qty-badge";
+          qtyBadge.textContent = `×${qty}`;
+          li.append(qtyBadge);
+        }
+
+        const selectItem = () => {
+          if (this.selectedKey === key) return;
+          this.selectedKey = key;
+          this.render();
+        };
+        li.onclick = selectItem;
+        li.onkeydown = (ev) => {
+          if (ev.code === "Enter" || ev.code === "Space") {
+            ev.preventDefault();
+            if (this.selectedKey === key && entry.action?.enabled) {
+              entry.action.perform();
+            } else {
+              selectItem();
+            }
+          }
+        };
+        grid.append(li);
+      }
+    }
+
+    // Inspector pane
+    const inspector = document.createElement("aside");
+    inspector.className = "satchel-inspector";
+    const selected = visible.find((e) => this.entryKey(e) === this.selectedKey) ?? visible[0];
+    if (selected) {
+      const meta = itemMeta(selected.id);
+      const preview = document.createElement("div");
+      preview.className = "satchel-preview";
+      preview.innerHTML = renderItemSvg(meta.icon);
+
+      const catTag = document.createElement("div");
+      catTag.className = "satchel-inspector-cat";
+      catTag.textContent = t(CATEGORY_LABELS[meta.category]);
+
+      const heading = document.createElement("h3");
+      heading.className = "satchel-inspector-name";
+      heading.textContent = selected.name;
+
+      inspector.append(preview, catTag, heading);
+
+      const qty = selected.count ?? 1;
+      if (qty > 1 || (meta.stackable && selected.count !== undefined)) {
+        const qtyLine = document.createElement("div");
+        qtyLine.className = "satchel-inspector-qty";
+        qtyLine.textContent = t("satchel.qty", { n: qty });
+        inspector.append(qtyLine);
+      }
+
+      if (selected.note) {
+        const note = document.createElement("p");
+        note.className = "satchel-inspector-note";
+        note.textContent = selected.note;
+        inspector.append(note);
+      }
+
+      const usageText = selected.usage ?? meta.usage;
+      if (usageText) {
+        const usageBox = document.createElement("div");
+        usageBox.className = "satchel-usage";
+        const usageTitle = document.createElement("span");
+        usageTitle.className = "satchel-usage-title";
+        usageTitle.textContent = t("satchel.usageLabel");
+        const usageBody = document.createElement("p");
+        usageBody.textContent = usageText;
+        usageBox.append(usageTitle, usageBody);
+        inspector.append(usageBox);
+      }
+
+      if (selected.action) {
+        const act = selected.action;
+        const btn = document.createElement("div");
+        btn.className = "ui-button ui-button-secondary satchel-item-action";
+        if (!act.enabled) btn.classList.add("disabled");
+        btn.setAttribute("role", "button");
+        btn.setAttribute("aria-disabled", String(!act.enabled));
+        btn.tabIndex = act.enabled ? 0 : -1;
+        setControlText(btn, act.label);
+        const runAction = () => {
+          if (act.enabled) act.perform();
+        };
+        btn.onclick = runAction;
+        btn.onkeydown = (ev) => {
+          if (ev.code === "Enter" || ev.code === "Space") {
+            ev.preventDefault();
+            runAction();
+          }
+        };
+        inspector.append(btn);
+      }
+    } else {
+      const emptyNote = document.createElement("p");
+      emptyNote.className = "satchel-inspector-note";
+      emptyNote.textContent = t("satchel.empty");
+      inspector.append(emptyNote);
+    }
+
+    body.append(grid, inspector);
+    this.node.append(header, tabs, body);
+
+    // 4. Footer / Contextual Global Recipe Action (sole <button> inside .story-satchel for test stability)
     if (this.action) {
       const button = document.createElement("button");
-      button.className = "ui-button ui-button-primary";
+      button.type = "button";
+      button.className = "ui-button ui-button-primary satchel-primary-action";
       setControlText(button, this.action.label);
       button.disabled = !this.action.enabled;
       button.onclick = () => this.action?.enabled && this.action.perform();
       this.node.append(button);
-    } else this.node.append(placeholder);
-    this.node.hidden = false;
-  }
-
-  close(): void {
-    this.node.hidden = true;
+    } else {
+      const footer = document.createElement("small");
+      footer.className = "satchel-footer";
+      setControlText(footer, t("satchel.placeholder"));
+      this.node.append(footer);
+    }
   }
 }
 
