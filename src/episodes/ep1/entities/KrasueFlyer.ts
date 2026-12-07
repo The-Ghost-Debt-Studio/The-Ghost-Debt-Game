@@ -103,6 +103,8 @@ export class KrasueFlyer {
   private watch = 0;
   /** The wall it hovers at: its body never drifts nearer than the brain's point. */
   private readonly wall = { centre: new Vector3(), normal: new Vector3(), set: false };
+  private readonly refreshCache = new Map<TransformNode, TransformNode[]>();
+  private readonly simYaw = new Quaternion();
 
   static async prepare(scene: Scene): Promise<void> {
     if (assets.has(scene)) return;
@@ -526,10 +528,10 @@ export class KrasueFlyer {
   }
 
   private simulate(dt: number, time: number, fresh: boolean): void {
-    const yaw = Quaternion.RotationAxis(Vector3.UpReadOnly, this.yaw);
+    Quaternion.RotationAxisToRef(Vector3.UpReadOnly, this.yaw, this.simYaw);
     const top = this.throat.getAbsolutePosition();
     for (const c of this.chains) {
-      if (c.gut) gutTargets(c, this.gutOffsets, top, yaw);
+      if (c.gut) gutTargets(c, this.gutOffsets, top, this.simYaw);
       else
         for (let i = 0; i < c.nodes.length; i++)
           Vector3.TransformCoordinatesToRef(
@@ -565,8 +567,19 @@ export class KrasueFlyer {
 
   /** World matrices from `node` down (the glTF bones read their nodes'). */
   private refresh(node: TransformNode): void {
-    node.computeWorldMatrix(true);
-    for (const child of node.getChildTransformNodes(true)) this.refresh(child);
+    let list = this.refreshCache.get(node);
+    if (!list) {
+      list = [node];
+      const collect = (n: TransformNode) => {
+        for (const child of n.getChildTransformNodes(true)) {
+          list!.push(child);
+          collect(child);
+        }
+      };
+      collect(node);
+      this.refreshCache.set(node, list);
+    }
+    for (let i = 0; i < list.length; i++) list[i].computeWorldMatrix(true);
   }
 }
 
@@ -577,27 +590,33 @@ function gutTargets(c: Chain, offsets: readonly Vector3[], top: Vector3, yaw: Qu
 }
 
 const MAX_SWING = (22 * Math.PI) / 180;
+const AIM_TO_CHILD = new Vector3();
+const AIM_REST_DIR = new Vector3();
+const AIM_HEAD = new Vector3();
+const AIM_DELTA = new Vector3();
+const AIM_INV = new Matrix();
+const AIM_SWING = new Quaternion();
+const AIM_IDENTITY = Quaternion.Identity();
 
 /** Turns each joint of a chain so it points at the next simulated point. */
 function aim(c: Chain): void {
   const pts = c.strand.points;
-  const toChild = new Vector3(),
-    restDir = new Vector3(),
-    swing = new Quaternion();
   for (let i = 0; i < c.nodes.length - 1; i++) {
     const n = c.nodes[i];
     const parent = n.parent as TransformNode;
-    const inverse = Matrix.Invert(parent.getWorldMatrix());
-    const head = Vector3.TransformCoordinates(n.position, parent.getWorldMatrix());
-    Vector3.TransformNormalToRef(pts[i + 1].subtract(head), inverse, toChild);
-    c.child[i].rotateByQuaternionToRef(c.rest[i], restDir);
-    if (toChild.lengthSquared() < 1e-10 || restDir.lengthSquared() < 1e-10) continue;
-    Quaternion.FromUnitVectorsToRef(restDir.normalize(), toChild.normalize(), swing);
+    const parentWorld = parent.getWorldMatrix();
+    parentWorld.invertToRef(AIM_INV);
+    Vector3.TransformCoordinatesToRef(n.position, parentWorld, AIM_HEAD);
+    pts[i + 1].subtractToRef(AIM_HEAD, AIM_DELTA);
+    Vector3.TransformNormalToRef(AIM_DELTA, AIM_INV, AIM_TO_CHILD);
+    c.child[i].rotateByQuaternionToRef(c.rest[i], AIM_REST_DIR);
+    if (AIM_TO_CHILD.lengthSquared() < 1e-10 || AIM_REST_DIR.lengthSquared() < 1e-10) continue;
+    Quaternion.FromUnitVectorsToRef(AIM_REST_DIR.normalize(), AIM_TO_CHILD.normalize(), AIM_SWING);
     // However hard the air pulls, a joint turns at most MAX_SWING from its rest.
-    const angle = 2 * Math.acos(Math.min(1, Math.abs(swing.w)));
+    const angle = 2 * Math.acos(Math.min(1, Math.abs(AIM_SWING.w)));
     if (angle > MAX_SWING)
-      Quaternion.SlerpToRef(Quaternion.Identity(), swing, MAX_SWING / angle, swing);
-    swing.multiplyToRef(c.rest[i], n.rotationQuaternion!);
+      Quaternion.SlerpToRef(AIM_IDENTITY, AIM_SWING, MAX_SWING / angle, AIM_SWING);
+    AIM_SWING.multiplyToRef(c.rest[i], n.rotationQuaternion!);
     n.computeWorldMatrix(true);
   }
   const last = c.nodes[c.nodes.length - 1];

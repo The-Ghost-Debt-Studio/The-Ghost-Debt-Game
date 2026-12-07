@@ -62,6 +62,8 @@ export class BetelOffering {
   private leavesBlack = false;
   private leavesNoticed = false;
   private time = 0;
+  private readonly reducedMotion =
+    typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   constructor(
     private readonly game: Game,
@@ -151,9 +153,10 @@ export class BetelOffering {
     for (const [slot, disc] of this.slotDiscs) {
       if (!disc.material) continue;
       const target = game.interaction.focus === slotId(slot) ? 0.85 : 0;
-      const snap =
-        typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-      disc.material.alpha += (target - disc.material.alpha) * (snap ? 1 : 1 - Math.exp(-dt / 0.06));
+      const next =
+        disc.material.alpha +
+        (target - disc.material.alpha) * (this.reducedMotion ? 1 : 1 - Math.exp(-dt / 0.06));
+      if (Math.abs(next - disc.material.alpha) > 1e-4) disc.material.alpha = next;
     }
     // One entry at a time: the book turns to each and Sora's hand writes it in.
     const book = game.sketchbook;
@@ -285,7 +288,7 @@ export class BetelOffering {
       // New tray contents need to join the nearby lights, too.
       for (const id of this.area.level.flames.keys()) {
         const light = game.scene.getLightByName(id);
-        if (!(light instanceof PointLight)) continue;
+        if (!(light instanceof PointLight) || !light.includedOnlyMeshes.length) continue;
         const list = light.includedOnlyMeshes.filter((m) => !m.isDisposed());
         if (Vector3.Distance(light.getAbsolutePosition(), model.position) < light.range + 0.1)
           list.push(...model.getChildMeshes<Mesh>(false));

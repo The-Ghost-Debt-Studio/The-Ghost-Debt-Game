@@ -14,6 +14,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Game } from "@/core/Game";
 import { seededRandom } from "@/audio/synth";
+import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import type { VillageLights } from "../act1/VillageLights";
 import type { VillageAudio } from "../audio/VillageAudio";
 import { ep1AudioUrls } from "../audio/VillageAudio";
@@ -73,6 +74,8 @@ export class PreaySightings {
   private bowlRock = 0;
   private bowlTime = 0;
   private wellCloth: AbstractMesh | null = null;
+  private soakedClothMat: PBRMaterial | null = null;
+  private readonly toEyeScratch = new Vector3();
   /** Dedicated cold moonlight horror lights sculpting only the ghost during flickers (zero shader toggles). */
   private readonly ghostKey: PointLight;
   private readonly ghostRim: PointLight;
@@ -134,6 +137,12 @@ export class PreaySightings {
     this.bowl = scene.getMeshByName("well_bowl");
     this.bowlRest = this.bowl ? this.bowl.rotation.clone() : null;
     this.wellCloth = scene.getMeshByName("well_cloth");
+    if (this.wellCloth && this.wellCloth.material instanceof PBRMaterial) {
+      const wet = this.wellCloth.material.clone(`${this.wellCloth.material.name}_soaked`);
+      wet.albedoColor = wet.albedoColor.scale(0.55);
+      wet.roughness = Math.min(wet.roughness ?? 0.8, 0.28);
+      this.soakedClothMat = wet;
+    }
     const apron = scene.getMeshByName("well_apron");
     if (apron) {
       apron.computeWorldMatrix(true);
@@ -203,9 +212,18 @@ export class PreaySightings {
     this.comb?.stop();
   }
 
+  /** Warm up ghost figure materials during loading so the first sighting never hitches. */
+  prepareWarm(): () => void {
+    const wasEnabled = this.preay.isEnabled();
+    if (!wasEnabled) this.preay.setEnabled(true);
+    return () => {
+      if (!wasEnabled) this.preay.setEnabled(false);
+    };
+  }
+
   private lightGhost(peakKey: number, peakRim: number, elapsed: number, intense = false): void {
     const pos = this.preay.position;
-    const toEye = new Vector3(this.eye.x - pos.x, 0, this.eye.z - pos.z);
+    const toEye = this.toEyeScratch.set(this.eye.x - pos.x, 0, this.eye.z - pos.z);
     if (toEye.lengthSquared() < 1e-4) toEye.set(0, 0, 1);
     else toEye.normalize();
     this.ghostKey.position.set(pos.x + toEye.x * 1.35, pos.y + 1.55, pos.z + toEye.z * 1.35);
@@ -627,9 +645,14 @@ export class PreaySightings {
     const cloth = this.wellCloth;
     if (!cloth || !(cloth.material instanceof PBRMaterial)) return;
     if (cloth.material.name.endsWith("_soaked")) return;
+    if (this.soakedClothMat) {
+      cloth.material = this.soakedClothMat;
+      return;
+    }
     const wet = cloth.material.clone(`${cloth.material.name}_soaked`);
     wet.albedoColor = wet.albedoColor.scale(0.55);
     wet.roughness = Math.min(wet.roughness ?? 0.8, 0.28);
+    this.soakedClothMat = wet;
     cloth.material = wet;
   }
 
@@ -684,6 +707,7 @@ export class PreaySightings {
       merged.parent = root;
     }
     root.rotation.set(0.2, 0.9, 1.25);
+    mergeRigidHierarchy(root, { pickable: false });
     for (const m of root.getChildMeshes()) m.isPickable = false;
     return root;
   }

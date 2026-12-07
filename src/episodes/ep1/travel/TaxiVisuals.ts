@@ -37,7 +37,7 @@ import { SpotLight } from "@babylonjs/core/Lights/spotLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import { cacheShadowReadiness } from "@/render/renderSetup";
 import { realiseInstances } from "@/core/areaLoader";
-import { mergeStaticMeshes } from "@/render/staticBatcher";
+import { mergeRigidHierarchy, mergeStaticMeshes } from "@/render/staticBatcher";
 import { addStaticBox } from "@/core/physics";
 import { buildTaxiRoadside } from "./taxiRoadside";
 import { StormSky } from "@/render/weather/StormSky";
@@ -337,6 +337,23 @@ const DIALS = [0.115, 0.3, 0.5, 0.7, 0.885] as const;
 const MIRROR_FOG = [0.042, 0.062, 0.088] as const;
 
 /** Authored cabin, Act I foliage/materials, physical headlights and the same storm grade. */
+const DRIVER_FACE_KEYS: readonly (keyof DriverFace)[] = [
+  "talk",
+  "look_road",
+  "look_sora",
+  "nod",
+  "grip",
+];
+const DRIVER_BODY_KEYS: readonly (keyof DriverBodyPose)[] = [
+  "steer_left",
+  "steer_right",
+  "grip_tense",
+  "breathe",
+  "lean_peer",
+];
+const SORA_BODY_KEYS: readonly (keyof SoraBodyPose)[] = ["breathe", "tense_grip", "fidget"];
+const MIRROR_FALLBACK_CAM = new Vector3(0, 1.102, 0.378);
+
 export class TaxiVisuals {
   readonly route: TransformNode;
   private readonly routeChunks: {
@@ -408,6 +425,8 @@ export class TaxiVisuals {
   private readonly riderLights: PointLight[] = [];
   private readonly riderEyes: StandardMaterial;
   private mirrorWasActive = false;
+  private riderPosed = false;
+  private warming = false;
   private readonly wipers: TransformNode[] = [];
   private readonly sky: StormSky;
   private readonly flash: DirectionalLight;
@@ -415,6 +434,7 @@ export class TaxiVisuals {
   private readonly glass: TaxiRain;
   private readonly dialTexture: DynamicTexture;
   private readonly dialCtx: CanvasRenderingContext2D;
+  private readonly dialBackdrop: HTMLCanvasElement;
   private readonly dialWidth: number;
   private readonly dialHeight: number;
   private lastPaintedSpeed = Number.NaN;
@@ -481,9 +501,31 @@ export class TaxiVisuals {
       ...(budget.skipUnderstoreyClones ? [] : thickenTaxiUnderstorey(landscape)),
       ...buildTaxiFarForest(scene, route, game.wind, ground),
     ];
+    const horizonKeep =
+      /(ground|track|laterite|wet_mud|puddle|ditch|paddy|rice|dike|forest_floor|far_forest|far_tree|stupa|palm|Wash_|Wahs_|sugar_palm|forest_leaf|wet_bark|sky)/i;
     for (const mesh of forest) {
       mesh.computeWorldMatrix(true);
       const box = mesh.getBoundingInfo().boundingBox;
+      const radius = mesh.getBoundingInfo().boundingSphere.radiusWorld;
+      const matName = mesh.material?.name ?? "";
+      const label = `${mesh.name} ${matName}`;
+      const baseAhead =
+        box.minimumWorld.z < TAXI_PADDY_END + 10 ? budget.paddyCullAhead : budget.forestCullAhead;
+      // Fog density 0.034 hides tiny roadside shop interiors (pots, baskets, bottles, stools)
+      // well before 45 m, while shop buildings, roofs, lights, posters & horizon trees stay far.
+      const isShopInteriorClutter =
+        matName.startsWith("M_taxi_shop_ph_") || matName.startsWith("M_taxi_shop_goods_");
+      const ahead = horizonKeep.test(label)
+        ? baseAhead
+        : isShopInteriorClutter
+          ? Math.min(baseAhead, 46)
+          : matName.startsWith("M_taxi_shop_") || matName.startsWith("M_taxi_poster")
+            ? radius < 1.35
+              ? Math.min(baseAhead, 48)
+              : Math.min(baseAhead, 102)
+            : radius < 4.5
+              ? Math.min(baseAhead, 62)
+              : baseAhead;
       // Do not set doNotSyncBoundingInfo here: `this.route` translates every frame so
       // forest and stupa chunks must keep their world bounding boxes updated for frustum culling.
       this.routeChunks.push({
@@ -491,8 +533,7 @@ export class TaxiVisuals {
         minZ: box.minimumWorld.z,
         maxZ: box.maximumWorld.z,
         active: true,
-        ahead:
-          box.minimumWorld.z < TAXI_PADDY_END + 10 ? budget.paddyCullAhead : budget.forestCullAhead,
+        ahead,
       });
     }
     const materials = new Set(landscape.map((mesh) => mesh.material));
@@ -592,6 +633,8 @@ export class TaxiVisuals {
     );
     roadReflection.mirrorPlane = new Plane(0, 1, 0, 0.058 - TAXI_GROUND_DROP);
     roadReflection.refreshRate = budget.roadReflectionRate;
+    // Stagger RTT refresh phases so mirror, reflections & shadow map never collide on the same frame.
+    (roadReflection as unknown as { _currentRefreshId: number })._currentRefreshId = 1;
     roadReflection.level = 0.52;
     if (budget.roadReflectionBlur > 0) roadReflection.blurKernel = budget.roadReflectionBlur;
     roadReflection.noPrePassRenderer = true;
@@ -600,7 +643,9 @@ export class TaxiVisuals {
     // against it, not the trunks: the far cards stand in for the forest, at a fraction
     // of its cost (the full roadside here doubled the frame every third frame).
     roadReflection.renderList = [
-      ...forest.filter((m) => m.name.startsWith("taxi_far_forest")),
+      ...forest.filter(
+        (m) => m.name.startsWith("taxi_far_forest") && !m.name.startsWith("taxi_far_forest_floor"),
+      ),
       this.sky.dome,
     ];
     this.roadReflection = roadReflection;
@@ -614,6 +659,7 @@ export class TaxiVisuals {
     );
     paddyReflection.mirrorPlane = new Plane(0, 1, 0, -TAXI_PADDY_WATER);
     paddyReflection.refreshRate = budget.paddyReflectionRate;
+    (paddyReflection as unknown as { _currentRefreshId: number })._currentRefreshId = 3;
     paddyReflection.level = 0.72;
     if (budget.paddyReflectionBlur > 0) paddyReflection.blurKernel = budget.paddyReflectionBlur;
     paddyReflection.noPrePassRenderer = true;
@@ -794,16 +840,21 @@ export class TaxiVisuals {
       this.shopLightPool.push(light);
     }
     // The bonnet's old lacquer under running rain: a hard wet clear coat, beaded and moving.
-    for (const lacquer of scene.materials.filter((m) => m.name.startsWith("M_taxi_body_lacquer"))) {
-      if (!(lacquer instanceof PBRMaterial)) continue;
-      lacquer.clearCoat.isEnabled = true;
-      lacquer.clearCoat.intensity = 1;
-      lacquer.clearCoat.roughness = 0.06;
+    // Clone one shared normal texture so multiple lacquer materials never leak orphaned clones.
+    const lacquerMats = scene.materials.filter(
+      (m): m is PBRMaterial => m instanceof PBRMaterial && m.name.startsWith("M_taxi_body_lacquer"),
+    );
+    if (lacquerMats.length) {
       const beads = this.waterRipples.clone();
       beads.uScale = beads.vScale = 7;
       beads.level = 0.5;
-      lacquer.clearCoat.bumpTexture = beads;
       this.bonnetBeads = beads;
+      for (const lacquer of lacquerMats) {
+        lacquer.clearCoat.isEnabled = true;
+        lacquer.clearCoat.intensity = 1;
+        lacquer.clearCoat.roughness = 0.06;
+        lacquer.clearCoat.bumpTexture = beads;
+      }
     }
     this.eyeHeight = anchorAt(scene, "sora_eye", new Vector3(0.27, 1.065, -0.06)).y;
     const winMin = anchorAt(scene, "windscreen_min", new Vector3(-0.485, 0.875, 0.49));
@@ -1068,6 +1119,7 @@ export class TaxiVisuals {
     );
     this.dialTexture.hasAlpha = true;
     this.dialCtx = this.dialTexture.getContext() as CanvasRenderingContext2D;
+    this.dialBackdrop = this.buildDialBackdrop();
     const dials = new StandardMaterial("taxi_instrument_glass_and_print", scene);
     dials.diffuseTexture = this.dialTexture;
     dials.emissiveTexture = this.dialTexture;
@@ -1350,14 +1402,26 @@ export class TaxiVisuals {
         // Prevents close 2400-intensity twin headlamps & lightning from turning her white dress into HDR bloom.
         mesh.material.directIntensity = 0.28;
       }
-    // Freeze world matrices on static cabin meshes so Babylon skips recomputing them every frame.
-    const dynamicCabin = /taxi_driver|taxi_sora|taxi_charm|taxi_steering_wheel|taxi_wiper/;
+    // Freeze world matrices on static cabin & Khmer prop meshes (checking ancestors instead of
+    // `!mesh.parent`, since glTF meshes sit under `__root__` and props under `taxi_khmer_props_root`).
+    const dynamicCabin =
+      /taxi_driver|taxi_sora|taxi_charm|taxi_steering_wheel|taxi_wiper|taxi_mirror_charm/;
+    const isDynamicCabinMesh = (mesh: AbstractMesh): boolean => {
+      if (mesh.morphTargetManager || dynamicCabin.test(mesh.name)) return true;
+      let p = mesh.parent;
+      while (p) {
+        if (dynamicCabin.test(p.name)) return true;
+        p = p.parent;
+      }
+      return false;
+    };
     for (const mesh of cabinMeshes) {
       mesh.isPickable = false;
       mesh.receiveShadows = true;
-      if (!dynamicCabin.test(mesh.name) && !mesh.morphTargetManager && !mesh.parent) {
+      if (!isDynamicCabinMesh(mesh)) {
         mesh.computeWorldMatrix(true);
         mesh.freezeWorldMatrix();
+        mesh.doNotSyncBoundingInfo = true;
       }
     }
     scene.onDisposeObservable.addOnce(() => this.dispose());
@@ -1602,8 +1666,12 @@ export class TaxiVisuals {
       group: (mesh) =>
         `${isMirrorCabinMesh(mesh) ? "rear" : "front"}|${mesh.getVerticesDataKinds().sort().join(",")}`,
     });
+    // Merge the swinging mirror charm's ~10 tiny beads/talisman parts by material under its pivot.
+    const charmPivot = scene.getTransformNodeByName("taxi_mirror_charm_pivot");
+    const charmBatches = charmPivot ? mergeRigidHierarchy(charmPivot) : [];
     const cabinMeshes = [
       ...batched,
+      ...charmBatches,
       ...cabin.meshes.filter(
         (m) =>
           m.getTotalVertices() > 0 &&
@@ -1725,8 +1793,13 @@ export class TaxiVisuals {
     if (this.headlampShadow) {
       const shadowMap = this.headlampShadow.getShadowMap();
       if (shadowMap) {
-        shadowMap.refreshRate =
+        // Babylon's refreshRate setter unconditionally resets the refresh counter, forcing a full
+        // shadow render every frame if re-assigned blindly. Only write on state transitions.
+        const wantShadowRate =
           power > 0.05 ? this.budget.shadowRate : RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+        if (shadowMap.refreshRate !== wantShadowRate) {
+          shadowMap.refreshRate = wantShadowRate;
+        }
         if (stretch !== this.shadowStretch) {
           this.shadowStretch = stretch;
           const list = shadowMap.renderList!;
@@ -1734,7 +1807,7 @@ export class TaxiVisuals {
           for (const chunk of this.routeChunks)
             if (
               chunk.maxZ > distance - 2 &&
-              chunk.minZ < distance + 40 &&
+              chunk.minZ < distance + 28 &&
               this.shadowCasters.has(chunk.mesh)
             )
               list.push(chunk.mesh);
@@ -1925,6 +1998,10 @@ export class TaxiVisuals {
     } else {
       this.spiritFill.intensity = 0;
     }
+    if (this.warming) {
+      form.setEnabled(true);
+      return;
+    }
     if (this.spiritWarm > 0 && !pose) {
       this.spiritWarm--;
       form.setEnabled(true);
@@ -1951,16 +2028,22 @@ export class TaxiVisuals {
       pose = taxiMirrorRiderAt(t),
       form = this.rider,
       active = pose !== null;
+    if (this.warming) {
+      form.setEnabled(true);
+      return;
+    }
     if (this.spiritWarm > 0 && !active) {
       form.setEnabled(true);
       form.root.position.set(0, -50, 0);
       return;
     }
     form.setEnabled(active);
-    // Render mirror every single frame during the 1-second apparition so snap-in & snap-out have zero lag!
-    this.mirror.refreshRate = active
-      ? RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME
-      : this.budget.mirrorRateIdle;
+    // Guard refreshRate setter so Babylon doesn't reset the cadence counter every frame.
+    // On active state transitions we explicitly call resetRefreshCounter() for instant snap-in/out!
+    const wantMirrorRate = active ? this.budget.mirrorRateScare : this.budget.mirrorRateIdle;
+    if (this.mirror.refreshRate !== wantMirrorRate) {
+      this.mirror.refreshRate = wantMirrorRate;
+    }
     if (active !== this.mirrorWasActive) {
       this.mirrorWasActive = active;
       this.mirror.resetRefreshCounter();
@@ -1970,6 +2053,7 @@ export class TaxiVisuals {
     this.mirror.clearColor.set(fr + flash * 0.1, fg + flash * 0.13, fb + flash * 0.17, 1);
     const [faceKey, rim, dash] = this.riderLights;
     if (!pose) {
+      this.riderPosed = false;
       this.mirrorRiderBoost = 0;
       faceKey.intensity = 0;
       rim.intensity = 0;
@@ -1997,29 +2081,34 @@ export class TaxiVisuals {
         g.player.pitch += (-0.07 - g.player.pitch) * pull * 0.65;
       }
     }
-    for (const mesh of form.meshes) {
-      mesh.layerMask = MIRROR_ONLY;
-      mesh.alwaysSelectAsActiveMesh = true;
-      mesh.visibility = p;
+    for (let i = 0; i < form.meshes.length; i++) {
+      form.meshes[i].visibility = p;
     }
-    // Frozen piercing pale glint inside dark hollow eye sockets — zero pulsing or animation.
-    this.riderEyes.emissiveColor.set(0.86, 0.89, 0.92);
-    form.root.position.set(pose.x, pose.y, pose.z);
-    // Align her shoulders squarely toward the rear-view mirror camera (+Z) so her hair frames
-    // both cheeks evenly and her full pale face stares straight out of the glass.
-    form.root.rotation.set(pose.lean, 0.36, 0);
-    // Single completely frozen frame (fixed clipTime=1.2, fixed time=0 -> zero breathing or head motion).
-    form.pose("stand", 1.2, true);
-    form.root.computeWorldMatrix(true);
-    const mirrorCamPos = this.mirror.activeCamera?.position ?? new Vector3(0, 1.102, 0.378);
-    form.lookAt(mirrorCamPos, pose.attention);
-    form.distortHorror({ hunch: pose.hunch, neckRoll: pose.neckRoll, time: 0 });
-    const head = form.headNode;
-    if (head) {
-      head.computeWorldMatrix(true);
-      const face = head.getAbsolutePosition();
-      // Slightly off-axis upper-right moonlight key carves eye sockets, cheekbones & nose bridge.
-      faceKey.position.set(face.x + 0.14, face.y + 0.08, face.z + 0.44);
+    if (!this.riderPosed) {
+      this.riderPosed = true;
+      // Frozen piercing pale glint inside dark hollow eye sockets — zero pulsing or animation.
+      this.riderEyes.emissiveColor.set(0.86, 0.89, 0.92);
+      for (let i = 0; i < form.meshes.length; i++) {
+        form.meshes[i].layerMask = MIRROR_ONLY;
+        form.meshes[i].alwaysSelectAsActiveMesh = true;
+      }
+      form.root.position.set(pose.x, pose.y, pose.z);
+      // Align her shoulders squarely toward the rear-view mirror camera (+Z) so her hair frames
+      // both cheeks evenly and her full pale face stares straight out of the glass.
+      form.root.rotation.set(pose.lean, 0.36, 0);
+      // Single completely frozen frame (fixed clipTime=1.2, fixed time=0 -> zero breathing or head motion).
+      form.pose("stand", 1.2, true);
+      form.root.computeWorldMatrix(true);
+      const mirrorCamPos = this.mirror.activeCamera?.position ?? MIRROR_FALLBACK_CAM;
+      form.lookAt(mirrorCamPos, pose.attention);
+      form.distortHorror({ hunch: pose.hunch, neckRoll: pose.neckRoll, time: 0 });
+      const head = form.headNode;
+      if (head) {
+        head.computeWorldMatrix(true);
+        const face = head.getAbsolutePosition();
+        // Slightly off-axis upper-right moonlight key carves eye sockets, cheekbones & nose bridge.
+        faceKey.position.set(face.x + 0.14, face.y + 0.08, face.z + 0.44);
+      }
     }
   }
 
@@ -2081,30 +2170,37 @@ export class TaxiVisuals {
       follow = 1 - Math.exp(-dt / 0.12),
       talkOpen = 1 - Math.exp(-dt / 0.028),
       talkClose = 1 - Math.exp(-dt / 0.055);
-    for (const name of Object.keys(this.face) as (keyof DriverFace)[]) {
+    for (let k = 0; k < DRIVER_FACE_KEYS.length; k++) {
+      const name = DRIVER_FACE_KEYS[k];
       const rate =
         name === "talk" ? (want.talk > this.face.talk ? talkOpen : talkClose) : follow * 0.6;
       this.face[name] += (want[name] - this.face[name]) * rate;
-      for (const target of this.faceTargets.get(name) ?? []) target.influence = this.face[name];
+      const targets = this.faceTargets.get(name);
+      if (targets) for (let i = 0; i < targets.length; i++) targets[i].influence = this.face[name];
     }
     const wantBody = taxiDriverBody(t, this.wheelAngle),
       bodyFollow = 1 - Math.exp(-dt / 0.085);
-    for (const name of Object.keys(this.driverBody) as (keyof DriverBodyPose)[]) {
+    for (let k = 0; k < DRIVER_BODY_KEYS.length; k++) {
+      const name = DRIVER_BODY_KEYS[k];
       const rate =
         name === "steer_left" || name === "steer_right"
           ? Math.min(1, bodyFollow * 1.45)
           : bodyFollow;
       this.driverBody[name] += (wantBody[name] - this.driverBody[name]) * rate;
-      for (const target of this.driverBodyTargets.get(name) ?? [])
-        target.influence = this.driverBody[name];
+      const targets = this.driverBodyTargets.get(name);
+      if (targets)
+        for (let i = 0; i < targets.length; i++) targets[i].influence = this.driverBody[name];
     }
     // Sora's live passenger hands, sleeves, nails & Art Deco watch breathe, fidget & clench in terror!
     const wantSora = taxiSoraBody(t),
       soraFollow = 1 - Math.exp(-dt / 0.09);
-    for (const name of Object.keys(this.soraBody) as (keyof SoraBodyPose)[]) {
+    for (let k = 0; k < SORA_BODY_KEYS.length; k++) {
+      const name = SORA_BODY_KEYS[k];
       const rate = name === "tense_grip" ? Math.min(1, soraFollow * 1.65) : soraFollow * 0.7;
       this.soraBody[name] += (wantSora[name] - this.soraBody[name]) * rate;
-      for (const target of this.soraTargets.get(name) ?? []) target.influence = this.soraBody[name];
+      const targets = this.soraTargets.get(name);
+      if (targets)
+        for (let i = 0; i < targets.length; i++) targets[i].influence = this.soraBody[name];
     }
     if (this.driver) {
       const flinch = taxiFlinch(t),
@@ -2132,19 +2228,15 @@ export class TaxiVisuals {
     }
   }
 
-  /**
-   * The cluster's five instruments as a 1930s French car carried them, ivory faces gone
-   * the colour of tea: fuel, ammeter, the speedometer, oil pressure and the clock.
-   * Skips redrawing & GPU upload whenever speed hasn't moved measurably (constant cruise).
-   */
-  private paintDials(speed: number): void {
-    if (Math.abs(speed - this.lastPaintedSpeed) < 0.03) return;
-    this.lastPaintedSpeed = speed;
-    const c = this.dialCtx;
+  /** Pre-renders the 5 static gauge faces + 4 fixed needles once; only the speedometer moves. */
+  private buildDialBackdrop(): HTMLCanvasElement {
+    const canvas = document.createElement("canvas");
+    canvas.width = this.dialWidth;
+    canvas.height = this.dialHeight;
+    const c = canvas.getContext("2d")!;
     const sx = this.dialWidth / 1024;
     const sy = this.dialHeight / 256;
     c.save();
-    c.clearRect(0, 0, this.dialWidth, this.dialHeight);
     c.scale(sx, sy);
     const r = 74;
     const needle = (cx: number, a: number, length: number) => {
@@ -2192,9 +2284,9 @@ export class TaxiVisuals {
           const a = Math.PI * 0.75 + (k / 10) * Math.PI * 1.5;
           c.fillText(String(k * 10), cx + Math.cos(a) * (r - 26), 128 + Math.sin(a) * (r - 26));
         }
+        continue;
       }
-      const value =
-        i === 0 ? 0.31 : i === 1 ? 0.56 : i === 2 ? (speed * 3.6) / 100 : i === 3 ? 0.42 : 0;
+      const value = i === 0 ? 0.31 : i === 1 ? 0.56 : i === 3 ? 0.42 : 0;
       if (i === 4) {
         // The clock stopped long ago at twenty past eight, as the studio's did.
         needle(cx, -Math.PI / 2 + (8.33 / 12) * Math.PI * 2, r * 0.48);
@@ -2206,11 +2298,44 @@ export class TaxiVisuals {
       c.fill();
     }
     c.restore();
+    return canvas;
+  }
+
+  /**
+   * The cluster's five instruments as a 1930s French car carried them, ivory faces gone
+   * the colour of tea: blits the static backdrop and redraws only the live speedometer needle.
+   */
+  private paintDials(speed: number): void {
+    if (Math.abs(speed - this.lastPaintedSpeed) < 0.03) return;
+    this.lastPaintedSpeed = speed;
+    const c = this.dialCtx;
+    const sx = this.dialWidth / 1024;
+    const sy = this.dialHeight / 256;
+    c.clearRect(0, 0, this.dialWidth, this.dialHeight);
+    c.drawImage(this.dialBackdrop, 0, 0);
+    c.save();
+    c.scale(sx, sy);
+    const cx = DIALS[2] * 1024;
+    const r = 74;
+    const a = Math.PI * 0.75 + Math.min(1, (speed * 3.6) / 100) * Math.PI * 1.5;
+    c.strokeStyle = "#1a120a";
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(cx - Math.cos(a) * 12, 128 - Math.sin(a) * 12);
+    c.lineTo(cx + Math.cos(a) * (r - 16), 128 + Math.sin(a) * (r - 16));
+    c.stroke();
+    c.fillStyle = "#1a120a";
+    c.beginPath();
+    c.arc(cx, 128, 6, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
     this.dialTexture.update();
   }
 
   /** Enable ghost and mirror rider behind the loading fade so their GPU pipelines compile before play. */
   setWarmupVisibility(active: boolean): void {
+    this.warming = active;
+    this.riderPosed = false;
     this.spirit.setEnabled(active);
     this.rider.setEnabled(active);
     if (active) {
@@ -2219,9 +2344,15 @@ export class TaxiVisuals {
       this.rider.root.position.set(0.03, -0.36, -0.43);
       this.rider.pose("stand", 1.2, true);
       this.mirror.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
+      this.roadReflection.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
+      this.paddyReflection.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
       this.spiritWarm = 0;
     } else {
       this.mirror.refreshRate = this.budget.mirrorRateIdle;
+      this.roadReflection.refreshRate = this.budget.roadReflectionRate;
+      this.paddyReflection.refreshRate = this.budget.paddyReflectionRate;
+      (this.roadReflection as unknown as { _currentRefreshId: number })._currentRefreshId = 1;
+      (this.paddyReflection as unknown as { _currentRefreshId: number })._currentRefreshId = 3;
       this.mirrorWasActive = false;
       this.mirror.resetRefreshCounter();
       this.shadowStretch = Number.NaN;

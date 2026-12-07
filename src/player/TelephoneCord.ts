@@ -10,6 +10,9 @@ export class TelephoneCord {
   private mesh: Mesh | null = null;
   private readonly lastStart = new Vector3(Infinity, Infinity, Infinity);
   private readonly lastEnd = new Vector3(Infinity, Infinity, Infinity);
+  private readonly tmpStart = new Vector3();
+  private readonly tmpEnd = new Vector3();
+  private wasHeld = true;
 
   constructor(
     private readonly scene: Scene,
@@ -23,12 +26,22 @@ export class TelephoneCord {
   }
 
   update(heldEnd: Vector3 | null = null): void {
-    const start = Vector3.TransformCoordinates(
-      Vector3.Zero(),
+    // When on the hook and already seated, both wall anchors are static: skip matrix work & allocations.
+    if (heldEnd === null && !this.wasHeld && this.mesh) return;
+    this.wasHeld = heldEnd !== null;
+    Vector3.TransformCoordinatesToRef(
+      Vector3.ZeroReadOnly,
       this.terminal.computeWorldMatrix(true),
+      this.tmpStart,
     );
-    const end =
-      heldEnd ?? Vector3.TransformCoordinates(Vector3.Zero(), this.rest.computeWorldMatrix(true));
+    const start = this.tmpStart;
+    const end = heldEnd
+      ? this.tmpEnd.copyFrom(heldEnd)
+      : Vector3.TransformCoordinatesToRef(
+          Vector3.ZeroReadOnly,
+          this.rest.computeWorldMatrix(true),
+          this.tmpEnd,
+        );
     if (
       Vector3.DistanceSquared(start, this.lastStart) < 0.000001 &&
       Vector3.DistanceSquared(end, this.lastEnd) < 0.000001

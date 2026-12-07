@@ -15,6 +15,7 @@ import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Ray } from "@babylonjs/core/Culling/ray";
+import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { seededRandom } from "@/audio/synth";
 import { HALL, inHall } from "../data/funeral";
 
@@ -229,6 +230,28 @@ export class DeskModels {
       }
       end.setEnabled(false);
     }
+
+    mergeRigidHierarchy(this.panel);
+    mergeRigidHierarchy(this.key);
+    mergeRigidHierarchy(this.compartment, {
+      skip: (m) => m.isDescendantOf(this.panel) || m.isDescendantOf(this.key),
+    });
+    mergeRigidHierarchy(this.journal);
+    mergeRigidHierarchy(this.drawer, { skip: (m) => m.isDescendantOf(this.journal) });
+    mergeRigidHierarchy(this.desk, { skip: (m) => m.isDescendantOf(this.drawer) });
+    const lidSet = new Set<Mesh>(this.lids);
+    mergeRigidHierarchy(this.portrait, {
+      skip: (m) => lidSet.has(m) || this.eyes.some((e) => m.isDescendantOf(e)),
+    });
+    for (const end of this.frays) mergeRigidHierarchy(end);
+    const live = new Set<Mesh>(this.meshes.filter((m) => !m.isDisposed()));
+    for (const root of [this.compartment, this.desk, this.portrait]) {
+      for (const m of root.getChildMeshes(false)) {
+        if (m instanceof Mesh && !m.isDisposed()) live.add(m);
+      }
+    }
+    this.meshes.length = 0;
+    this.meshes.push(...live);
   }
 
   get drawerReady(): boolean {

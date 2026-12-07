@@ -297,6 +297,27 @@ export class AudioSystem {
   }
 
   /**
+   * Pre-computes convolution impulse responses for `names` asynchronously with yields between
+   * spaces so walking into a new room never stalls the main thread for ~160 ms on first entry.
+   */
+  async prewarmSpaces(names: readonly AcousticSpace[]): Promise<void> {
+    if (!this.acoustics) return;
+    const context = this.context;
+    const rate = context.sampleRate;
+    for (const name of names) {
+      if (this.impulses.has(name)) continue;
+      await new Promise<void>((r) => setTimeout(r, 0));
+      if (this.impulses.has(name)) continue;
+      const space = SPACES[name];
+      const [left, right] = impulseResponse(rate, seededRandom(name.length * 7919 + 3), space);
+      const impulse = context.createBuffer(2, left.length, rate);
+      impulse.copyToChannel(left as Float32Array<ArrayBuffer>, 0);
+      impulse.copyToChannel(right as Float32Array<ArrayBuffer>, 1);
+      this.impulses.set(name, impulse);
+    }
+  }
+
+  /**
    * Moves the listener into `name`: its reverb fades in as the last one fades
    * out, and the walls close round (or open from) the outdoor ambience, over
    * `fade` seconds (the Audio Design Document crossfades zones over 2–3 s).

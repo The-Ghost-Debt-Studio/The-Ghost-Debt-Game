@@ -141,6 +141,9 @@ export class Objectives {
   private expanded =
     typeof window !== "undefined" && window.innerWidth > 820 && window.innerHeight > 520;
   private lastSignature = "";
+  private lastProgressHidden = true;
+  private lastProgressWidth = "";
+  private isShown = false;
 
   constructor() {
     this.node.setAttribute("role", "status");
@@ -194,13 +197,23 @@ export class Objectives {
       );
     }
     if (typeof options?.progress === "number" && Number.isFinite(options.progress)) {
-      const pct = Math.max(0, Math.min(1, options.progress)) * 100;
-      this.progressTrack.hidden = false;
-      this.progressFill.style.width = `${pct.toFixed(1)}%`;
-    } else {
+      const width = `${(Math.max(0, Math.min(1, options.progress)) * 100).toFixed(1)}%`;
+      if (this.lastProgressHidden) {
+        this.lastProgressHidden = false;
+        this.progressTrack.hidden = false;
+      }
+      if (width !== this.lastProgressWidth) {
+        this.lastProgressWidth = width;
+        this.progressFill.style.width = width;
+      }
+    } else if (!this.lastProgressHidden) {
+      this.lastProgressHidden = true;
       this.progressTrack.hidden = true;
     }
-    this.node.classList.add("shown");
+    if (!this.isShown) {
+      this.isShown = true;
+      this.node.classList.add("shown");
+    }
   }
 
   hide(): void {
@@ -211,7 +224,10 @@ export class Objectives {
       this.node.classList.remove("expanded");
       this.toggle.setAttribute("aria-expanded", "false");
     }
-    this.node.classList.remove("shown");
+    if (this.isShown) {
+      this.isShown = false;
+      this.node.classList.remove("shown");
+    }
   }
 
   dispose(): void {

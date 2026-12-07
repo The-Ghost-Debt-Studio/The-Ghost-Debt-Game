@@ -82,6 +82,8 @@ interface DoorState {
   closedHalfWidth: number;
   colliderNode: TransformNode | null;
   colliderBody: PhysicsBody | null;
+  /** Keep Havok pre-step active for one frame after settling so final angle syncs cleanly. */
+  settlePhysics: boolean;
 }
 
 interface ActiveFlash {
@@ -166,6 +168,7 @@ export class StudioScares {
         closedHalfWidth: 0.45,
         colliderNode: null,
         colliderBody: null,
+        settlePhysics: false,
       };
       this.setupDoorCollider(state);
       this.doors.set(id, state);
@@ -295,7 +298,7 @@ export class StudioScares {
         1,
         { minDistance: 6, volume: 1.55 },
       ],
-      ["powerDown", [], sounds.powerDown, "threat", 1, { minDistance: 8, volume: 0.95 }],
+      ["powerDown", [], sounds.powerDown, "sfx", 1, { minDistance: 6, volume: 0.72 }],
     ];
 
     // Full-volume non-spatial horror layers on the threat bus (master limiter keeps peaks clean).
@@ -373,6 +376,12 @@ export class StudioScares {
         },
       );
     if (this.faucetRunning) this.bathFaucet?.play();
+  }
+
+  /** Rebuilds the bathroom mirror RTT render list and flame micro-light lists after rigid-hierarchy batching. */
+  refreshMirrorRenderList(): void {
+    this.bathVisuals?.refreshMirrorRenderList();
+    this.flames?.refreshLightLists();
   }
 
   /**
@@ -486,8 +495,9 @@ export class StudioScares {
     this.flames?.pulseDraught(1, -1, 0.25);
     this.flames?.extinguish("altar", true);
     this.lights.brownout();
-    this.play("powerDown", this.game.camera.globalPosition, 0.95);
-    this.play("bulbFlicker", this.marker("airwell_bulb", runtime(1.95, 8.0, 2.02)), 0.9);
+    const breakerAt = this.marker("airwell_bulb", runtime(1.95, 8.0, 2.02));
+    this.play("powerDown", breakerAt, 0.85);
+    this.play("bulbFlicker", breakerAt, 0.72);
     this.score().pressure(0.34);
 
     this.after(HAUNT_TIMING.satchelDone, () => {
@@ -852,7 +862,7 @@ export class StudioScares {
     shape.material = { friction: 0.4, restitution: 0 };
     const body = new PhysicsBody(colNode, PhysicsMotionType.STATIC, false, this.scene);
     body.shape = shape;
-    body.disablePreStep = false;
+    body.disablePreStep = true;
     state.colliderNode = colNode;
     state.colliderBody = body;
   }
@@ -869,15 +879,24 @@ export class StudioScares {
   private stepDoors(dt: number): void {
     for (const d of this.doors.values()) {
       const diff = d.target - d.angle;
-      if (Math.abs(diff) < 0.002) continue;
+      if (Math.abs(diff) < 0.002) {
+        if (d.settlePhysics) {
+          d.settlePhysics = false;
+          if (d.colliderBody) d.colliderBody.disablePreStep = true;
+        }
+        continue;
+      }
       const closing = Math.abs(d.target - d.closedRad) < Math.abs(d.angle - d.closedRad);
       if (closing && Math.abs(d.angle - d.closedRad) < 0.72 && this.playerInDoorway(d)) continue;
+      if (d.colliderBody) d.colliderBody.disablePreStep = false;
+      d.settlePhysics = false;
       const step = Math.sign(diff) * Math.min(Math.abs(diff), dt * d.speed);
       d.angle += step;
       this.applyDoorAngle(d);
       if (Math.abs(d.target - d.angle) < 0.002) {
         d.angle = d.target;
         this.applyDoorAngle(d);
+        d.settlePhysics = true;
         if (Math.abs(d.angle - d.closedRad) < 0.005 && d.closingLatch !== "none") {
           const at = d.node.getAbsolutePosition();
           if (d.closingLatch === "slam") this.play("doorSlam", at, 1.0);

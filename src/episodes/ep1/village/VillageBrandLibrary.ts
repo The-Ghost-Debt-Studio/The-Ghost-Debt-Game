@@ -213,7 +213,7 @@ export class Ep1BrandLibrary {
   }
 
   solid(name: string, hex: string, roughness: number, metallic = 0, alpha = 1): PBRMaterial {
-    const key = `${name}_${hex}_${roughness}_${metallic}_${alpha}`;
+    const key = `${hex.toLowerCase()}_${roughness}_${metallic}_${alpha}`;
     const cached = this.plainMaterials.get(key);
     if (cached) return cached;
     const mat = new PBRMaterial(`${this.prefix}_solid_${name}`, this.scene);

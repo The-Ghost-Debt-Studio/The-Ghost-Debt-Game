@@ -6,6 +6,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { MorphTargetManager } from "@babylonjs/core/Morph/morphTargetManager";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Plane } from "@babylonjs/core/Maths/math.plane";
 import { BoundingBox } from "@babylonjs/core/Culling/boundingBox";
 import { Frustum } from "@babylonjs/core/Maths/math.frustum";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -25,6 +26,7 @@ export class CorpseModels {
   // Covers every baked pose, including the raised head and lifted lotus.
   // Conservative visibility prevents a change even at the edge of the screen.
   private readonly bounds: Vector3[] = [];
+  private readonly frustumPlanes: Plane[] = Array.from({ length: 6 }, () => new Plane(0, 0, 0, 0));
   /** Sok's head in the coffin, under the krama end of the lid. */
   private readonly head: Vector3;
 
@@ -156,7 +158,10 @@ export class CorpseModels {
       mesh.isPickable = false;
       mesh.receiveShadows = true;
       const manager = mesh.morphTargetManager;
-      if (manager && !body.managers.includes(manager)) body.managers.push(manager);
+      if (manager && !body.managers.includes(manager)) {
+        manager.numMaxInfluencers = Math.max(manager.numMaxInfluencers, manager.numTargets);
+        body.managers.push(manager);
+      }
     }
     if (!body.managers.some((manager) => manager.numTargets === 4)) {
       asset.dispose();
@@ -175,7 +180,18 @@ export class CorpseModels {
   }
 
   setLid(open: number): void {
-    this.lid.rotation.x = -1.75 * Math.max(0, Math.min(1, open));
+    const clamped = Math.max(0, Math.min(1, open));
+    this.lid.rotation.x = -1.75 * clamped;
+    this.root.setEnabled(clamped > 0.005);
+  }
+
+  /** Enables Sok's morphed body during scene warmup so opening the lid never hitches. */
+  prepareWarm(): () => void {
+    const was = this.root.isEnabled();
+    if (!was) this.root.setEnabled(true);
+    return () => {
+      if (!was) this.root.setEnabled(false);
+    };
   }
 
   headCovered(camera: Camera): boolean {
@@ -188,10 +204,8 @@ export class CorpseModels {
   }
 
   observed(camera: Camera): boolean {
-    return BoundingBox.IsInFrustum(
-      this.bounds,
-      Frustum.GetPlanes(camera.getTransformationMatrix()),
-    );
+    Frustum.GetPlanesToRef(camera.getTransformationMatrix(), this.frustumPlanes);
+    return BoundingBox.IsInFrustum(this.bounds, this.frustumPlanes);
   }
 
   pose(index: number): void {

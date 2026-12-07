@@ -30,7 +30,9 @@ function ep1AudioUrls(name: string): string[] {
 export class TaxiRide {
   elapsed = 0;
   private running = false;
+  private warming = false;
   private ending = false;
+  private lastObjKey = "";
   private dialogueIndex = -1;
   private savedBucket = -1;
   private persisting: Promise<void> = Promise.resolve();
@@ -59,6 +61,9 @@ export class TaxiRide {
   private lookOriginPitch = Number.NaN;
   private speechDuck = 1;
   private loopsStarted = false;
+  private backgroundAudioStarted = false;
+  private cabinAudioReady: Promise<void> | null = null;
+  private backgroundAudioReady: Promise<void> | null = null;
   private activeVoiceIndex = -1;
   private activeVoiceStartedAt = -1;
 
@@ -79,6 +84,15 @@ export class TaxiRide {
     g.wind.sway = 0.08;
     g.scene.onDisposeObservable.addOnce(() => (g.wind.sway = 1));
     this.windAudio = new WindAudio(g, g.wind, { vehicle: true });
+    // Begin synthesizing cabin & dread audio buffers immediately while visuals warm up
+    // (nothing plays until Enter), eliminating the 150-200 ms DSP spikes on first load.
+    this.cabinAudioReady = this.prepareCabinAudio();
+    this.backgroundAudioReady = this.cabinAudioReady.then(() =>
+      Promise.all([
+        g.audio?.prewarmSpaces(["cabin"]) ?? Promise.resolve(),
+        this.ending ? Promise.resolve() : this.loadBackgroundAudio(),
+      ]).then(() => undefined),
+    );
     if (import.meta.env.DEV) (window as unknown as { taxi: TaxiRide }).taxi = this;
     g.scene.onBeforeRenderObservable.add(() => this.update(g.deltaSeconds));
   }
@@ -86,6 +100,10 @@ export class TaxiRide {
   /** Pre-compile all cabin, roadside, ghost, mirror-RTT & glass shaders behind the loading screen (like Studio). */
   async warmup(): Promise<void> {
     const g = this.game;
+    this.warming = true;
+    const taa = g.pipeline.taa;
+    const prevTaa = taa?.isEnabled ?? false;
+    if (taa) taa.isEnabled = false;
     this.visuals.configure();
     this.visuals.setWarmupVisibility(true);
     const eye = g.camera.position.clone();
@@ -96,14 +114,22 @@ export class TaxiRide {
         { eye, target: eye.add(new Vector3(-0.65, -0.04, 0.15)) },
         { eye, target: eye.add(new Vector3(0.85, -0.04, 0.15)) },
       ]);
-      // Also compile dark forest tunnel chunks before the drive begins.
-      this.visuals.update(0, 28, 0.3);
-      await warmSceneViews(g.scene, g.camera, [
-        { eye, target: eye.add(new Vector3(0, -0.02, 10)) },
-      ]);
+      // Pre-compile starting-town shops/posters, mid-paddy palms, and dark forest tunnel chunks
+      // so the first 10 seconds of the drive hit zero WebGPU shader-compile stalls.
+      for (const sampleT of [4.5, 16, 28]) {
+        this.visuals.update(0, sampleT, sampleT === 28 ? 0.3 : 0);
+        await warmSceneViews(g.scene, g.camera, [
+          { eye, target: eye.add(new Vector3(0, -0.02, 10)) },
+        ]);
+      }
+      // Wait for procedural DSP buffers started in load() to finish behind the loading screen
+      // so the very first frames of the drive run at a flat 60+ fps.
+      await this.backgroundAudioReady?.catch(() => undefined);
     } finally {
+      this.warming = false;
       this.visuals.setWarmupVisibility(false);
       this.visuals.update(0, this.elapsed, 0);
+      if (taa) taa.isEnabled = prevTaa;
     }
   }
 
@@ -112,9 +138,13 @@ export class TaxiRide {
     this.visuals.configure();
     this.visuals.update(0, this.elapsed, 0);
     await g.fade.to(1, 0);
-    // Start preparing cabin audio while the entry gate is displayed (nothing plays until Enter),
-    // so pressing Enter fades straight into the rainy drive with zero black-screen stall.
-    const cabinAudioReady = this.prepareCabinAudio();
+    const cabinAudioReady =
+      this.cabinAudioReady ?? (this.cabinAudioReady = this.prepareCabinAudio());
+    if (!this.backgroundAudioReady) {
+      this.backgroundAudioReady = cabinAudioReady.then(() =>
+        this.ending ? Promise.resolve() : this.loadBackgroundAudio(),
+      );
+    }
     await g.fade.waitForEnter(
       () => {
         void g.input.lockPointer();
@@ -124,14 +154,21 @@ export class TaxiRide {
     );
     this.clock = new EpisodeClockUi(g.flags, () => this.running && !this.ending && !g.paused);
     g.scene.onDisposeObservable.addOnce(() => {
+      this.skipAbort?.abort();
+      this.skipAbort = null;
+      this.skip?.remove();
+      this.skip = null;
       this.clock?.dispose();
       this.objectives.dispose();
     });
+    this.savedBucket = Math.floor(this.elapsed / 12);
     this.running = true;
     void g.fade.to(0, 0.9);
     this.clock.announce("22:45", "Road Out of Town", false);
     this.refreshObjectives();
-    void cabinAudioReady.then(() => this.startAudio());
+    void cabinAudioReady
+      .then(() => this.startAudio())
+      .catch((error) => console.warn("[TaxiRide] cabin audio failed", error));
     try {
       if (localStorage.getItem("boon-sop.taxi.seen") === "1") {
         this.skip = document.createElement("button");
@@ -165,6 +202,7 @@ export class TaxiRide {
   }
 
   private update(dt: number): void {
+    if (this.warming) return;
     if (!this.running) {
       if (!this.ending) this.visuals.update(dt, this.elapsed, 0);
       return;
@@ -317,6 +355,10 @@ export class TaxiRide {
   }
 
   private refreshObjectives(): void {
+    const step = Math.round((this.elapsed / TAXI_SECONDS) * 200);
+    const key = `${step}|${this.lookedAround ? 1 : 0}`;
+    if (key === this.lastObjKey) return;
+    this.lastObjKey = key;
     const { lines, progress } = taxiObjectives({
       elapsed: this.elapsed,
       duration: TAXI_SECONDS,
@@ -437,7 +479,7 @@ export class TaxiRide {
     this.roofLoop = { sound: roofSound, base: recordedRain ? 0.28 : 0.48 };
   }
 
-  /** Starts cabin loops as the visual fades in, then loads voices & horror cues in the background. */
+  /** Starts cabin loops as the visual fades in, then kicks off dread beds once Enter is pressed. */
   private startAudio(): void {
     const audio = this.game.audio;
     if (!audio || this.ending || this.loopsStarted) return;
@@ -445,13 +487,15 @@ export class TaxiRide {
     // Tight 1933 steel-and-upholstery sedan cabin acoustics.
     audio.setSpace("cabin", 0.3);
     for (const loop of this.allLoops()) loop.sound.play();
+    this.dread?.begin(this.elapsed);
     void this.loadBackgroundAudio();
   }
 
   /** Wave 2: decodes dialogue clips, dread score, storm wind, and horror soundscape asynchronously. */
   private async loadBackgroundAudio(): Promise<void> {
     const audio = this.game.audio;
-    if (!audio || this.ending) return;
+    if (!audio || this.ending || this.backgroundAudioStarted) return;
+    this.backgroundAudioStarted = true;
     const driverHeadPos = new Vector3(-0.32, 1.04, 0.0);
 
     const loadVoices = Promise.allSettled(
@@ -475,6 +519,7 @@ export class TaxiRide {
         this.dialogueVoice.set(index, sound);
         // If this line just opened while its clip finished decoding, start it seamlessly.
         if (
+          this.loopsStarted &&
           this.activeVoiceIndex === index &&
           this.speaking !== sound &&
           this.elapsed - this.activeVoiceStartedAt < 0.65
@@ -492,7 +537,7 @@ export class TaxiRide {
 
     const dread = new TaxiSoundscape(audio, score, this.visuals.meterPosition());
     this.dread = dread;
-    dread.begin(this.elapsed);
+    if (this.loopsStarted) dread.begin(this.elapsed);
 
     await Promise.allSettled([
       loadVoices,

@@ -44,7 +44,7 @@ export function dressVillageRoad(materials: readonly Material[]): number {
 }
 
 /** Past this distance (m) the road's shops and its jungle are not drawn. */
-export const ROAD_DRAW_DISTANCE = 40;
+export const ROAD_DRAW_DISTANCE = 56;
 /**
  * Past this distance (m) the shops' goods are not drawn: thousands of bottles, tins and tools
  * a few pixels across cost the GPU far more than they show. From the gate the noodle shop

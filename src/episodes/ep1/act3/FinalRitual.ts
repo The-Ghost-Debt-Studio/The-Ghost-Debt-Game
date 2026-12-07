@@ -1,4 +1,5 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { language } from "@/data/strings";
@@ -31,9 +32,11 @@ export class FinalRitual {
   private readonly sounds = new Map<string, StaticSound>();
   private finishing = -1;
   private midpoint = false;
+  private relitFull = false;
+  private readonly relightMeshes: AbstractMesh[];
   constructor(
     private readonly game: Game,
-    private readonly area: Area,
+    area: Area,
     private readonly lights: VillageLights,
     private readonly save: () => Promise<unknown>,
     private readonly voice: VillageVoice | null = null,
@@ -109,8 +112,15 @@ export class FinalRitual {
         game.hints.show(this.progress.placed ? "hint.ritualLight" : "hint.ritualPlace", 4);
       if (id === "interact_ritual_spare") game.hints.show("hint.ritualSpare", 4);
     });
+    this.relightMeshes = area.container.meshes.filter(
+      (mesh) =>
+        TENT_FLAME_MESH.test(mesh.name) || FAILING_LAMPS.some((lamp) => lamp.mesh.test(mesh.name)),
+    );
     this.apply();
-    if (this.progress.broken) this.relight(1);
+    if (this.progress.broken) {
+      this.relight(1);
+      this.relitFull = true;
+    }
   }
   private get handsFree(): boolean {
     const g = this.game;
@@ -223,10 +233,14 @@ export class FinalRitual {
       this.relight(Math.min(1, this.finishing / 8));
       if (this.finishing >= 8) {
         this.finishing = -1;
+        this.relitFull = true;
         g.hints.show("note.sealBroken", 10);
         g.bus.emit("sequence:end", { id: "A3-08" });
       }
-    } else if (p.broken) this.relight(1);
+    } else if (p.broken && !this.relitFull) {
+      this.relight(1);
+      this.relitFull = true;
+    }
     this.apply();
   }
   private apply(): void {
@@ -249,39 +263,46 @@ export class FinalRitual {
         Math.max(0, Math.min(1, amount * all.length - i)),
       );
     });
-    for (const mesh of this.area.container.meshes) {
-      if (
-        TENT_FLAME_MESH.test(mesh.name) ||
-        FAILING_LAMPS.some((lamp) => lamp.mesh.test(mesh.name))
-      ) {
-        mesh.setEnabled(true);
-        mesh.visibility = amount;
-      }
+    for (const mesh of this.relightMeshes) {
+      mesh.setEnabled(true);
+      mesh.visibility = amount;
     }
   }
   async makeSounds(): Promise<void> {
     const a = this.game.audio;
     if (!a) return;
     const rate = a.context.sampleRate;
+    const yieldSlice = () => new Promise<void>((r) => setTimeout(r, 0));
     // Wordless timing stand-in: no invented ceremonial text. Episode 1 plays no chant.
-    const mantra = ritualDrone(rate, seededRandom(1913));
-    const screech = spiritShriek(rate, seededRandom(1914));
-    const breath = rattlingBreath(rate, seededRandom(1910));
-    for (const [id, data, at, loop] of [
-      ["match", matchStrike(rate, seededRandom(1912)), RITUAL_BURNER, false],
-      ["mantra", mantra, RITUAL_BURNER, true],
-      ["breath", breath, CP6_FEET.add(new Vector3(0, 1.55, 0.6)), true],
-      ["screech", screech, CP6_FEET.add(new Vector3(0, 1.55, 1)), false],
-      ["wind", coldGust(rate, seededRandom(1911)), RITUAL_BURNER, false],
-    ] as const)
+    const specs: readonly [string, () => Float32Array, Vector3, boolean][] = [
+      ["match", () => matchStrike(rate, seededRandom(1912)), RITUAL_BURNER, false],
+      ["mantra", () => ritualDrone(rate, seededRandom(1913)), RITUAL_BURNER, true],
+      [
+        "breath",
+        () => rattlingBreath(rate, seededRandom(1910)),
+        CP6_FEET.add(new Vector3(0, 1.55, 0.6)),
+        true,
+      ],
+      [
+        "screech",
+        () => spiritShriek(rate, seededRandom(1914)),
+        CP6_FEET.add(new Vector3(0, 1.55, 1)),
+        false,
+      ],
+      ["wind", () => coldGust(rate, seededRandom(1911)), RITUAL_BURNER, false],
+    ];
+    for (const [id, make, at, loop] of specs) {
+      await yieldSlice();
+      if (this.game.scene.isDisposed) return;
       this.sounds.set(
         id,
-        await a.spatialSound(`ritual_${id}`, a.buffer(data, rate), "threat", at, {
+        await a.spatialSound(`ritual_${id}`, a.buffer(make(), rate), "threat", at, {
           loop,
           minDistance: 1,
           volume: 0.65,
         }),
       );
+    }
   }
 
   private say(id: VillageLineId, position?: Vector3): void {

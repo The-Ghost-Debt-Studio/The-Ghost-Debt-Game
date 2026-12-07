@@ -2,6 +2,8 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { Area } from "@/core/areaLoader";
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { RelicCraft } from "@/shared/RelicCraft";
 import { CHEST_ITEMS, type ChestItem } from "./ChestProgress";
 
@@ -195,6 +197,29 @@ export class ChestModels {
     );
     this.slip.rotation.y = 0.18;
     this.pickups = { bronze_token: this.token, seal_map: this.map, folded_slip: this.slip };
+    for (const child of this.planks.getChildTransformNodes(true)) {
+      mergeRigidHierarchy(child);
+    }
+    mergeRigidHierarchy(this.lid);
+    mergeRigidHierarchy(this.token);
+    mergeRigidHierarchy(this.map);
+    mergeRigidHierarchy(this.slip);
+    mergeRigidHierarchy(this.chest, {
+      skip: (m) =>
+        m.isDescendantOf(this.lid) ||
+        m.isDescendantOf(this.token) ||
+        m.isDescendantOf(this.map) ||
+        m.isDescendantOf(this.slip),
+    });
+    mergeRigidHierarchy(this.root, { skip: (m) => m.isDescendantOf(this.chest) });
+    const live = new Set<Mesh>(b.meshes.filter((m) => !m.isDisposed()));
+    for (const container of [this.root, this.planks]) {
+      for (const m of container.getChildMeshes(false)) {
+        if (m instanceof Mesh && !m.isDisposed()) live.add(m);
+      }
+    }
+    b.meshes.length = 0;
+    b.meshes.push(...live);
     area.container.meshes.push(...b.meshes);
   }
   get planksReady(): boolean {
