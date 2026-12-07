@@ -121,6 +121,23 @@ export class PagodaCinematics {
   begin(): void {
     this.game.addFlameLights(this.fireLight);
   }
+  /**
+   * The scripture house shares this set only for Chea's memory (east of `fromX`);
+   * its dawn props are made in code. The pagoda's sala, naga guardians, painted
+   * watchers and Sophal stand at pagoda coordinates, which in the scripture house
+   * fall in its forest and stupa yard (some 860k triangles drawn in the wrong place).
+   */
+  keepOnlyEastOf(fromX: number): number {
+    const { transformNodes, meshes } = this.area.container;
+    for (const node of [...transformNodes, ...meshes]) node.computeWorldMatrix(true);
+    let hidden = 0;
+    for (const mesh of meshes) {
+      if (mesh.getBoundingInfo().boundingSphere.centerWorld.x >= fromX) continue;
+      mesh.setEnabled(false);
+      hidden++;
+    }
+    return hidden;
+  }
   private makeFire(): void {
     const s = this.game.scene,
       texture = new DynamicTexture("harvest_fire_particle", 64, s, false);

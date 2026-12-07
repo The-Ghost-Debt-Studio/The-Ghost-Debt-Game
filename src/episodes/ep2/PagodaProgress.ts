@@ -11,8 +11,14 @@ import {
   type Offering,
 } from "./data/pagoda";
 
+/**
+ * "road" is Scene 1 (the forest road and the caretaker's shophouse); "arrival" and
+ * "garden" are Scene 2 (the pagoda grounds); "library" onwards is Scene 3 (the scripture
+ * house, Chea's memory and the cremation ground). "escape" is kept for older saves only:
+ * the chase is retired, and the memory now leads straight to dawn (data/scenes.ts).
+ */
 export type PagodaStage =
-  "arrival" | "garden" | "library" | "memory" | "escape" | "dawn" | "complete";
+  "road" | "arrival" | "garden" | "library" | "memory" | "escape" | "dawn" | "complete";
 
 /** Durable episode state. Rewards are idempotent and every gate is derived from saved flags. */
 export class PagodaProgress {
@@ -26,7 +32,8 @@ export class PagodaProgress {
     if (this.flags.has("ep2.memory.choice")) return "escape";
     if (this.flags.get("ep2.archive.open", false)) return "memory";
     if (this.flags.get("ep2.bridge.open", false)) return "library";
-    return this.flags.get("ep2.monk.met", false) ? "garden" : "arrival";
+    if (this.flags.get("ep2.monk.met", false)) return "garden";
+    return this.flags.get("ep2.road.done", false) ? "arrival" : "road";
   }
   get offerings(): number {
     return ANCESTORS.filter((a) => this.offered(a.id)).length;
@@ -46,11 +53,17 @@ export class PagodaProgress {
   offered(id: AncestorId): boolean {
     return this.flags.get(`ep2.offering.${id}`, false);
   }
+  /** Scene 1's way in: the caretaker's key has opened the pagoda's back gate. */
+  finishRoad(): boolean {
+    if (this.stage !== "road") return false;
+    this.flags.set("ep2.road.done", true);
+    return true;
+  }
   meetMonk(): void {
     if (this.flags.get("ep2.monk.met", false)) return;
+    this.flags.set("ep2.road.done", true);
     this.flags.set("ep2.monk.met", true);
     this.inventory.add("blessed_thread");
-    this.inventory.add("clay_bowl", 4);
   }
   collect(item: Offering | "bowls"): boolean {
     if (this.stage !== "garden" || this.flags.get(`ep2.pickup.${item}`, false)) return false;
@@ -153,11 +166,11 @@ export function enterPagoda(previous: SaveData): SaveData {
   const save = structuredClone(previous);
   save.episode = 2;
   save.checkpoint = "CP0";
-  save.clock = "23:45";
+  save.clock = "23:20";
   for (const key of Object.keys(save.flags))
     if (key.startsWith("checkpoint.")) delete save.flags[key];
   save.flags["ep2.checkpoint"] = "CP0";
-  save.flags["ep2.clock"] = "23:45";
+  save.flags["ep2.clock"] = "23:20";
   save.flags["checkpoint.location"] = "Pagoda · Temple gate";
   save.flags["series.nextEpisode"] = 2;
   // New night: Sophal supplies kerosene and matches; retained quest items stay in the satchel.

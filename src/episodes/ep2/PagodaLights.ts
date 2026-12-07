@@ -16,6 +16,7 @@ import { applyFoliageWind, type FoliageWind } from "@/render/FoliageWind";
 import { DAWN_LOOK } from "@/render/nightLook";
 import { NIGHT_GRADE } from "@/render/nightGrade";
 import { LowGroundMist } from "@/render/LowGroundMist";
+import type { MistPocket } from "@/render/mist";
 import { PAGODA_FOG, PAGODA_GRADE, PAGODA_LOOK, PAGODA_MIST } from "./pagodaLook";
 import { PagodaSky } from "./PagodaSky";
 
@@ -39,6 +40,8 @@ export class PagodaLights {
   constructor(
     private readonly game: Game,
     area: Area,
+    /** Ground mist pockets for this scene (at most eight); the pagoda's by default. */
+    private readonly mistPockets: MistPocket[] = PAGODA_MIST,
   ) {
     const scene = game.scene;
     scene.clearColor = new Color4(...PAGODA_LOOK.clearColor, 1);
@@ -99,7 +102,7 @@ export class PagodaLights {
         mesh.receiveShadows = true;
         if (
           mesh instanceof Mesh &&
-          /M_ep2_(stone|moss|teak|boards|plaster|chalk|soot|ochre|red|carved|column|tiles|bark|gate_)|M_forest_leaf/.test(
+          /M_ep2_(stone|moss|teak|boards|plaster|chalk|soot|ochre|red|carved|column|tiles|bark|gate_|wall|roof|timber|brick)|M_forest_leaf|M_flora_/.test(
             mesh.material?.name ?? "",
           )
         ) {
@@ -145,13 +148,13 @@ export class PagodaLights {
       g.pipeline.fog.heightFalloff = PAGODA_FOG.heightFalloff;
       g.pipeline.fog.maxDistance = PAGODA_FOG.maxDistance;
       g.pipeline.fog.ambient.set(...PAGODA_LOOK.fogAmbient);
-      g.pipeline.fog.setMistPockets(PAGODA_MIST);
+      g.pipeline.fog.setMistPockets(this.mistPockets);
     } else {
       g.scene.fogDensity = PAGODA_LOOK.fogDensity;
       g.scene.fogColor.set(...PAGODA_LOOK.fogAmbient);
     }
     // Wisps drifting low over the mist, on every preset: one draw.
-    this.mist = new LowGroundMist(g.scene, PAGODA_MIST);
+    this.mist = new LowGroundMist(g.scene, this.mistPockets);
   }
   update(dt: number, flame: number): void {
     this.time += dt;
