@@ -69,7 +69,10 @@ async function rig() {
       stabilizeCamera: vi.fn(),
     },
     input: { pointerLocked: true },
-    flags: { get: (k: string, d = false) => flagValues.get(k) ?? d },
+    flags: {
+      get: (k: string, d = false) => flagValues.get(k) ?? d,
+      set: (k: string, v: boolean) => flagValues.set(k, v),
+    },
     atmosphere: { scare: vi.fn() },
     subtitles: { say: vi.fn(() => Promise.resolve()) },
     scene: { onDisposeObservable: { addOnce: vi.fn() } },
@@ -207,6 +210,51 @@ describe("Rice-Field KrasueEncounter integration", () => {
     expect(r.encounter.brain.position.y).toBeGreaterThan(
       atticRoofSurfaceY(r.encounter.brain.position.z),
     );
+    r.encounter.stop();
+  });
+
+  it("activates the path blockade in the west crossing and repels cleanly with thorny bamboo", async () => {
+    const r = await rig();
+    r.game.player.feet.set(-14.0, 0, -14.2);
+    r.game.camera.globalPosition.set(-14.0, 1.58, -14.2);
+    r.game.player.stance = "stand";
+    r.lamp.state = "open";
+
+    r.tick(0.2);
+    expect(r.encounter.brain.obstacleMode).toBe("pathBlockade");
+    expect(r.encounter.brain.state).toBe("drifting");
+    expect(r.encounter.banner).toContain("KRASUE BLOCKING THE PATH");
+    expect(r.encounter.banner).toContain("THORNY BAMBOO");
+
+    // Repelling with thorny bamboo plays recoil attack audio and shifts to retreating
+    expect(r.encounter.repelWithThorns()).toBe(true);
+    expect(r.encounter.brain.state).toBe("retreating");
+    expect(r.villageAudio.playScare).toHaveBeenCalledWith("krasueAttack", expect.any(Vector3));
+    r.encounter.stop();
+  });
+
+  it("holds the West Barn doorway ambush even while UnderHouseHunt sets threatActive, and marks barnCleared on dark crouch escape", async () => {
+    const r = await rig();
+    r.game.threatActive = true;
+    r.game.player.feet.set(-24.0, 1.2, -22.5);
+    r.game.camera.globalPosition.set(-24.0, 2.75, -22.5);
+    r.game.player.stance = "stand";
+    r.lamp.state = "open";
+
+    r.encounter.summonBarnAmbush();
+    r.tick(0.2);
+    expect(r.encounter.brain.obstacleMode).toBe("barnAmbush");
+    expect(r.encounter.brain.hidden).toBe(false);
+    expect(r.encounter.banner).toContain("KRASUE AT THE BARN DOOR");
+
+    // Douse lamp and crouch in shadow -> Krasue loses Sora, retreats, and marks barnCleared
+    r.lamp.state = "out";
+    r.lamp.burning = false;
+    r.game.player.stance = "crouch";
+    expect(r.encounter.banner).toContain("HOLD STILL IN THE DARK");
+    r.tick(2.8);
+    expect(r.encounter.brain.state).toBe("retreating");
+    expect(r.flagValues.get("ep1.krasue.barnCleared")).toBe(true);
     r.encounter.stop();
   });
 });

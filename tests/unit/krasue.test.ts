@@ -6,9 +6,13 @@ import {
   KrasueBrain,
 } from "@/episodes/ep1/entities/KrasueBrain";
 import {
+  KRASUE_BARN_AMBUSH,
   KRASUE_PADDY_PATHS,
+  KRASUE_PATH_BLOCKADE,
   exposedToPaddies,
+  inBarnAmbushZone,
   inKrasueTerritory,
+  inPathBlockadeZone,
 } from "@/episodes/ep1/data/krasue";
 import { krasueLament, krasueShriek, krasueSting } from "@/audio/sounds/krasueSounds";
 import { rms, seededRandom } from "@/audio/synth";
@@ -20,9 +24,10 @@ function tick(
   looking = false,
   lampOpen = false,
   exposed = true,
+  hiddenInDark = false,
 ): void {
   for (let i = 0; i < Math.ceil(seconds * 60); i++) {
-    brain.update(1 / 60, eye, looking, lampOpen, exposed);
+    brain.update(1 / 60, eye, looking, lampOpen, exposed, hiddenInDark);
   }
 }
 
@@ -119,6 +124,59 @@ describe("Rice-Field Krasue brain", () => {
     expect(brain.hidden).toBe(true);
     expect(brain.agitation).toBe(0);
     expect(brain.redness).toBe(0);
+  });
+
+  it("blocks the narrow west crossing low to the ground, lets crouched dark players slip past, and recoils from thorny bamboo", () => {
+    const brain = new KrasueBrain();
+    expect(inPathBlockadeZone({ x: -14.2, y: 0, z: -15.0 })).toBe(true);
+    expect(inPathBlockadeZone({ x: 0, y: 0, z: 32 })).toBe(false);
+
+    brain.summonPathBlockade();
+    expect(brain.obstacleMode).toBe("pathBlockade");
+    expect(brain.state).toBe("drifting");
+    expect(brain.position.y).toBeLessThan(2.6);
+
+    // Creeping past crouched with lamp closed keeps her calm emerald-green (no alert/attack)
+    const crossingEye = new Vector3(-14.0, 1.0, -14.5);
+    tick(brain, 3.0, crossingEye, true, false, true, true);
+    expect(brain.state).toBe("drifting");
+    expect(brain.redness).toBeLessThan(0.15);
+
+    // Standing with an open lamp right on the crossing turns her blood-red & triggers alert
+    tick(brain, 1.8, crossingEye, true, true, true, false);
+    expect(brain.state).toBe("alert");
+    expect(brain.redness).toBeGreaterThan(0.6);
+
+    // Planting thorny bamboo immediately repels her in a crimson recoil retreat
+    expect(brain.repelWithThorns()).toBe(true);
+    expect(brain.repels).toBe(1);
+    expect(brain.state).toBe("retreating");
+    tick(brain, 6.8, crossingEye, false, false, true, true);
+    expect(brain.state).toBe("dormant");
+    expect(brain.obstacleMode).toBe("none");
+    expect(KRASUE_PATH_BLOCKADE.retreatExit.y).toBeGreaterThan(8);
+  });
+
+  it("ambushes the West Barn doorway and drifts away once Sora douses her lamp and crouches in barn shadow", () => {
+    const brain = new KrasueBrain();
+    expect(inBarnAmbushZone({ x: -24.0, y: 1.2, z: -22.5 })).toBe(true);
+    expect(inBarnAmbushZone({ x: 0, y: 0, z: -15 })).toBe(false);
+
+    brain.summonBarnAmbush();
+    expect(brain.obstacleMode).toBe("barnAmbush");
+    expect(brain.state).toBe("drifting");
+    expect(Vector3.Distance(brain.position, KRASUE_BARN_AMBUSH.doorAnchor)).toBeLessThan(0.1);
+
+    const barnEye = new Vector3(-24.2, 2.75, -22.5);
+    // Keeping lamp open inside the barn agitates her at the doorway into alert
+    tick(brain, 1.4, barnEye, true, true, true, false);
+    expect(brain.state).toBe("alert");
+    expect(brain.redness).toBeGreaterThan(0.6);
+
+    // Dousing lamp and crouching in shadow calms her and makes her drift away cleanly
+    tick(brain, 2.4, barnEye, false, false, true, true);
+    expect(brain.escapes).toBe(1);
+    expect(brain.state).toBe("retreating");
   });
 });
 

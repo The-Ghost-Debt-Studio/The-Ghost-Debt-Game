@@ -7,9 +7,11 @@ import {
   HUT_SPOT,
   MONKS,
   POWER,
+  bowlClatterDue,
   bulbSag,
   clothDue,
   cushionRise,
+  doorKnockDue,
   facing,
   fieldSpot,
   hauntFlag,
@@ -19,9 +21,12 @@ import {
   hutDue,
   monksDue,
   onTrack,
+  overheadStepsDue,
+  photoDropDue,
   threadDue,
   threadPull,
   walkwayDue,
+  wardrobeKnockDue,
   wellHeardDue,
 } from "@/episodes/ep1/data/villageHaunts";
 import { CURSED_CLOCK_TIME, EpisodeClockState } from "@/episodes/ep1/clock/EpisodeClock";
@@ -142,6 +147,33 @@ describe("the village's night", () => {
     // Studio-style doorway apparition triggers when looking down the upstairs corridor.
     expect(houseDoorwayDue(at(0, HOUSE_FLOOR, -24.5), north)).toBe(true);
     expect(houseDoorwayDue(at(0, HOUSE_FLOOR, -24.5), { x: 0, z: 1 })).toBe(false);
+  });
+
+  it("triggers unseen physical house poltergeist scares only in their proper upstairs or vigil zones", () => {
+    expect(hauntFlag("doorKnock")).toBe("ep1.haunt.doorKnock");
+    expect(hauntFlag("photoDrop")).toBe("ep1.haunt.photoDrop");
+    expect(hauntFlag("bowlClatter")).toBe("ep1.haunt.bowlClatter");
+    expect(hauntFlag("wardrobeKnock")).toBe("ep1.haunt.wardrobeKnock");
+    expect(hauntFlag("overheadSteps")).toBe("ep1.haunt.overheadSteps");
+
+    // Door knock & bowl clatter fire upstairs in the front hall, never down on the ground.
+    expect(doorKnockDue(at(0.5, HOUSE_FLOOR, -14.8))).toBe(true);
+    expect(doorKnockDue(at(0.5, 0, -14.8))).toBe(false);
+    expect(bowlClatterDue(at(-0.2, HOUSE_FLOOR, -13.6))).toBe(true);
+    expect(bowlClatterDue(at(-0.2, 0, -13.6))).toBe(false);
+
+    // Corridor framed photo drops behind Sora as she walks north past it.
+    expect(photoDropDue(at(0, HOUSE_FLOOR, -27.4), { x: 0, z: -1 })).toBe(true);
+    expect(photoDropDue(at(0, HOUSE_FLOOR, -27.4), { x: 0, z: 1 })).toBe(false);
+    expect(photoDropDue(at(0, 0, -27.4), { x: 0, z: -1 })).toBe(false);
+
+    // Wardrobe double-tap triggers in the dark north corridor.
+    expect(wardrobeKnockDue(at(0, HOUSE_FLOOR, -28.6))).toBe(true);
+    expect(wardrobeKnockDue(at(0, 0, -28.6))).toBe(false);
+
+    // Overhead wet bare footsteps fire only while standing on the ground under the funeral vigil.
+    expect(overheadStepsDue(at(-1.0, 0, -15.5))).toBe(true);
+    expect(overheadStepsDue(at(-1.0, HOUSE_FLOOR, -15.5))).toBe(false);
   });
 });
 

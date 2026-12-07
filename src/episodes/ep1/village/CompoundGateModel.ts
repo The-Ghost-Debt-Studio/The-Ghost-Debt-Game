@@ -443,12 +443,6 @@ export function buildCompoundGate(
     tintHex: "#8d7e64",
     bumpLevel: 1.0,
   });
-  const brass = loadPhotoPbr("brass_lock", "aged_brass_patina_bc", "aged_brass_patina_n", {
-    roughness: 0.46,
-    metallic: 0.78,
-    tintHex: "#c4ae80",
-    bumpLevel: 0.85,
-  });
   const mourningCloth = findScenePbr(
     "mourning_cloth",
     ["M_fu_rag_cloth", "M_funeral_linen", "M_rv_rag_white"],
@@ -1734,70 +1728,204 @@ export function buildCompoundGate(
   const lx = 0;
   const ly = 1.09;
   const lz = 0.145;
+  const padlockBrass = loadPhotoPbr(
+    "yale_brass_body",
+    "prop_antique_brass_bc",
+    "prop_antique_brass_n",
+    {
+      roughness: 0.42,
+      metallic: 0.82,
+      tintHex: "#d6be86",
+      bumpLevel: 0.95,
+    },
+  );
+  const yaleFace = new PBRMaterial(`M_gate_yale_face_${serial++}`, scene);
+  const yaleBc = new Texture(
+    villageBrandTextureUrl("padlock_yale_face_bc"),
+    scene,
+    false,
+    true,
+    Texture.TRILINEAR_SAMPLINGMODE,
+  );
+  yaleBc.uScale = -1;
+  yaleBc.uOffset = 1;
+  yaleBc.vScale = -1;
+  yaleBc.vOffset = 1;
+  yaleBc.anisotropicFilteringLevel = 4;
+  const yaleN = new Texture(
+    villageBrandTextureUrl("padlock_yale_face_n"),
+    scene,
+    false,
+    true,
+    Texture.TRILINEAR_SAMPLINGMODE,
+  );
+  yaleN.uScale = -1;
+  yaleN.uOffset = 1;
+  yaleN.vScale = -1;
+  yaleN.vOffset = 1;
+  yaleN.level = 1.25;
+  externalTextures?.push(yaleBc, yaleN);
+  yaleFace.albedoTexture = yaleBc;
+  yaleFace.bumpTexture = yaleN;
+  yaleFace.albedoColor = new Color3(0.95, 0.92, 0.86);
+  yaleFace.roughness = 0.44;
+  yaleFace.metallic = 0.82;
+  yaleFace.maxSimultaneousLights = 8;
+
+  const shackleSteel = loadPhotoPbr(
+    "padlock_shackle_steel",
+    "prop_dark_iron_bc",
+    "prop_dark_iron_n",
+    {
+      roughness: 0.46,
+      metallic: 0.86,
+      tintHex: "#a29d96",
+      bumpLevel: 1.05,
+    },
+  );
+
   lockMeshes.push(
     tube(
       tmpLock,
       "padlock_shackle",
       [
         [lx - 0.05, ly + 0.082, lz],
-        [lx - 0.05, ly + 0.17, lz],
-        [lx - 0.03, ly + 0.21, lz],
-        [lx, ly + 0.224, lz],
-        [lx + 0.03, ly + 0.21, lz],
-        [lx + 0.05, ly + 0.17, lz],
+        [lx - 0.05, ly + 0.172, lz],
+        [lx - 0.032, ly + 0.212, lz],
+        [lx, ly + 0.226, lz],
+        [lx + 0.032, ly + 0.212, lz],
+        [lx + 0.05, ly + 0.172, lz],
         [lx + 0.05, ly + 0.082, lz],
       ],
-      0.014,
-      agedIron,
-      10,
+      0.0145,
+      shackleSteel,
+      12,
     ),
-    box(tmpLock, "padlock_body", [0.165, 0.195, 0.07], [lx, ly - 0.01, lz], brass),
-    box(tmpLock, "padlock_cap_top", [0.18, 0.024, 0.082], [lx, ly + 0.088, lz], brass),
-    box(tmpLock, "padlock_cap_bot", [0.18, 0.024, 0.082], [lx, ly - 0.106, lz], brass),
-    box(tmpLock, "padlock_slot", [0.124, 0.128, 0.018], [lx, ly - 0.01, lz + 0.032], agedIron),
+    // Machined steel shackle collar bushings where the shackle enters the brass body
+    cyl(
+      tmpLock,
+      "padlock_collar_l",
+      0.038,
+      0.016,
+      [lx - 0.05, ly + 0.098, lz],
+      shackleSteel,
+      undefined,
+      14,
+    ),
+    cyl(
+      tmpLock,
+      "padlock_collar_r",
+      0.038,
+      0.016,
+      [lx + 0.05, ly + 0.098, lz],
+      shackleSteel,
+      undefined,
+      14,
+    ),
+    // Chamfered solid brass YALE padlock chassis with upper/lower beveled shoulders
+    uvBox(
+      tmpLock,
+      "padlock_body",
+      [0.168, 0.2, 0.072],
+      [lx, ly - 0.01, lz],
+      padlockBrass,
+      undefined,
+      0.35,
+    ),
+    uvBox(
+      tmpLock,
+      "padlock_cap_top",
+      [0.178, 0.02, 0.08],
+      [lx, ly + 0.088, lz],
+      padlockBrass,
+      undefined,
+      0.35,
+    ),
+    uvBox(
+      tmpLock,
+      "padlock_cap_bot",
+      [0.178, 0.02, 0.08],
+      [lx, ly - 0.106, lz],
+      padlockBrass,
+      undefined,
+      0.35,
+    ),
+    // Embossed YALE brass front faceplate (normal-mapped!)
+    box(
+      tmpLock,
+      "padlock_yale_plate",
+      [0.164, 0.186, 0.004],
+      [lx, ly - 0.01, lz + 0.036],
+      yaleFace,
+    ),
+    // Deep recessed dark window slot behind the 3 combination wheels
+    box(tmpLock, "padlock_slot", [0.118, 0.122, 0.014], [lx, ly - 0.014, lz + 0.036], agedIron),
+    // Forged alignment index studs flanking the active dial row
     box(
       tmpLock,
       "padlock_ptr_l",
-      [0.015, 0.013, 0.012],
-      [lx - 0.072, ly - 0.01, lz + 0.037],
-      agedIron,
+      [0.014, 0.01, 0.012],
+      [lx - 0.068, ly - 0.014, lz + 0.042],
+      shackleSteel,
     ),
     box(
       tmpLock,
       "padlock_ptr_r",
-      [0.015, 0.013, 0.012],
-      [lx + 0.072, ly - 0.01, lz + 0.037],
-      agedIron,
+      [0.014, 0.01, 0.012],
+      [lx + 0.068, ly - 0.014, lz + 0.042],
+      shackleSteel,
     ),
   );
-  const dialTex = paintedMat("padlock_wheel", 128, 128, 0.44, 0.76, (ctx, w, h) => {
-    ctx.fillStyle = "#886b38";
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "rgba(18,10,5,0.52)";
-    for (let d = 0; d < 10; d++) {
-      ctx.fillRect(d * (w / 10), 0, 2, h);
-    }
-    ctx.fillStyle = "#180f08";
-    ctx.font = "bold 20px Georgia, serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    for (let d = 0; d < 10; d++) {
-      ctx.fillText(String(d), (d + 0.5) * (w / 10), h / 2);
-    }
-  });
+  const dialMat = new PBRMaterial(`M_gate_padlock_wheel_${serial++}`, scene);
+  const dialBc = new Texture(
+    villageBrandTextureUrl("padlock_wheel_brass_bc"),
+    scene,
+    false,
+    true,
+    Texture.TRILINEAR_SAMPLINGMODE,
+  );
+  dialBc.anisotropicFilteringLevel = 4;
+  const dialN = new Texture(
+    villageBrandTextureUrl("padlock_wheel_brass_n"),
+    scene,
+    false,
+    true,
+    Texture.TRILINEAR_SAMPLINGMODE,
+  );
+  dialN.level = 1.3;
+  externalTextures?.push(dialBc, dialN);
+  dialMat.albedoTexture = dialBc;
+  dialMat.bumpTexture = dialN;
+  dialMat.albedoColor = new Color3(0.95, 0.92, 0.85);
+  dialMat.roughness = 0.4;
+  dialMat.metallic = 0.84;
+  dialMat.maxSimultaneousLights = 8;
+
   for (let i = 0; i < 3; i++) {
-    const wy = ly + 0.033 - i * 0.042;
+    const wy = ly + 0.028 - i * 0.041;
     lockMeshes.push(
       cyl(
         tmpLock,
         `padlock_wheel_${i}`,
-        0.044,
+        0.042,
         0.102,
-        [lx, wy, lz + 0.035],
-        dialTex,
+        [lx, wy, lz + 0.041],
+        dialMat,
         [0, 0, Math.PI / 2],
-        16,
+        20,
       ),
+      // Thin blackened spacer washer separating adjacent combination wheels
+      ...(i < 2
+        ? [
+            box(
+              tmpLock,
+              `padlock_sep_${i}`,
+              [0.114, 0.005, 0.018],
+              [lx, wy - 0.0205, lz + 0.044],
+              agedIron,
+            ),
+          ]
+        : []),
     );
   }
   mergeLocal(lockMeshes, "gate_lock_merged", lockGroup);
