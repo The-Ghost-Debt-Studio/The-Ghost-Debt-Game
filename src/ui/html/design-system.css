@@ -114,6 +114,7 @@
   --ui-z-caught: 30;
   --ui-z-fade: 35;
   --ui-z-menu: 40;
+  --ui-z-loading: 45;
   --ui-z-entry: 50;
   --ui-z-resolution: 1500;
   --ui-z-book-controls: 1700;
@@ -149,6 +150,7 @@ textarea {
 :where(
   .welcome,
   .welcome-dialog,
+  .loading-screen,
   .story-card,
   .story-hint,
   .road-stealth-status,
@@ -176,6 +178,7 @@ textarea {
 
 :where(
   .welcome,
+  .loading-screen,
   .story-card,
   .story-hint,
   .road-stealth-status,
@@ -191,6 +194,7 @@ textarea {
 )::selection,
 :where(
     .welcome,
+    .loading-screen,
     .story-card,
     .story-hint,
     .road-stealth-status,
@@ -273,6 +277,7 @@ textarea {
 
 :where(
     .welcome,
+    .loading-screen,
     .story-card,
     .story-satchel,
     .resolution,
@@ -302,6 +307,7 @@ textarea {
 
 :where(
     .welcome,
+    .loading-screen,
     .story-card,
     .story-satchel,
     .resolution,

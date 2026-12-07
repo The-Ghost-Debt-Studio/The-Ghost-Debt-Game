@@ -1,4 +1,5 @@
 import type { Scene } from "@babylonjs/core/scene";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
@@ -6,17 +7,18 @@ import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
+import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import type { Area } from "@/core/areaLoader";
-import { seededRandom } from "@/audio/synth";
-import { GOVERNOR } from "../data/investigation";
+import { mergeRigidHierarchy } from "@/render/staticBatcher";
+import { villageBrandTextureUrl, type VillageBrandId } from "../village/VillageBrandLibrary";
 
-/** Close-up props: hand-made period silhouettes and restrained, aged materials. Metres, Y up. */
+/** Close-up Study Props: 1928 His Master's Voice acoustic gramophone & Sok's hidden wall journal. */
 export class SokRoomModels {
   readonly gramophone: TransformNode;
   readonly journal: TransformNode;
@@ -29,8 +31,11 @@ export class SokRoomModels {
   readonly gramophoneMeshes: Mesh[] = [];
   private readonly wood: PBRMaterial;
   private readonly edge: PBRMaterial;
+  private readonly plankWood: PBRMaterial;
   private readonly brass: PBRMaterial;
   private readonly dark: PBRMaterial;
+  private readonly steel: PBRMaterial;
+  private readonly felt: PBRMaterial;
   private readonly paper: PBRMaterial;
   private readonly ink: PBRMaterial;
   private open = 0;
@@ -39,13 +44,69 @@ export class SokRoomModels {
     private readonly scene: Scene,
     area: Area,
   ) {
-    this.wood = this.material("teak", "#ffffff", 0.65);
-    this.edge = this.material("teak_edge", "#4c2b1b", 0.56);
-    this.brass = this.material("brass", "#a68a51", 0.47, 0.78);
-    this.dark = this.material("iron", "#181b19", 0.58, 0.55);
-    this.paper = this.material("paper", "#d5c098", 0.96);
-    this.ink = this.material("cord", "#68513a", 0.95);
-    this.paintWood();
+    this.wood = this.pbrTex("rosewood", "prop_rosewood_lacquer_bc", "prop_rosewood_lacquer_n", {
+      albedoHex: "#d6c0aa",
+      roughness: 0.44,
+      metallic: 0.02,
+      clearCoat: 0.34,
+      bumpLevel: 1.15,
+    });
+    this.edge = this.pbrTex("teak_trim", "prop_teak_aged_bc", "prop_teak_aged_n", {
+      albedoHex: "#8c6e54",
+      roughness: 0.56,
+      metallic: 0.02,
+      clearCoat: 0.18,
+      bumpLevel: 1.25,
+    });
+    this.plankWood = this.pbrTex("wall_plank", "gate_aged_hardwood_bc", "gate_aged_hardwood_n", {
+      albedoHex: "#a29280",
+      roughness: 0.88,
+      metallic: 0.0,
+      bumpLevel: 1.35,
+    });
+    this.brass = this.pbrTex("brass", "prop_antique_brass_bc", "prop_antique_brass_n", {
+      albedoHex: "#dec68c",
+      roughness: 0.38,
+      metallic: 0.84,
+      bumpLevel: 1.0,
+      scale: 1.6,
+    });
+    this.dark = this.pbrTex("iron", "prop_dark_iron_bc", "prop_dark_iron_n", {
+      albedoHex: "#54504c",
+      roughness: 0.56,
+      metallic: 0.78,
+      bumpLevel: 1.15,
+      scale: 1.8,
+    });
+    this.steel = this.pbrTex("steel", "brushed_steel_bc", "brushed_steel_n", {
+      albedoHex: "#c2c6ca",
+      roughness: 0.28,
+      metallic: 0.9,
+      bumpLevel: 0.7,
+      scale: 2.0,
+    });
+    this.felt = this.pbrTex("baize_felt", "aged_cotton_linen_bc", "aged_cotton_linen_n", {
+      albedoHex: "#1d422a",
+      roughness: 0.96,
+      metallic: 0.0,
+      bumpLevel: 1.1,
+      scale: 3.0,
+    });
+    this.paper = this.pbrTex("paper", "aged_cotton_linen_bc", "paper_fiber_n", {
+      albedoHex: "#bfa87e",
+      roughness: 0.94,
+      metallic: 0.0,
+      bumpLevel: 0.8,
+      scale: 1.4,
+    });
+    this.ink = this.pbrTex("cord", "hemp_rope_bc", "hemp_rope_n", {
+      albedoHex: "#7e684e",
+      roughness: 0.95,
+      metallic: 0.0,
+      bumpLevel: 1.15,
+      scale: 3.0,
+    });
+
     const marker = area.level.interactables.find((m) => m.name === "interact_gramophone");
     if (!marker) throw new Error("[Sok room] missing gramophone anchor");
     for (const mesh of marker.node.getChildMeshes(false)) mesh.setEnabled(false);
@@ -54,10 +115,12 @@ export class SokRoomModels {
     this.gramophone.position.y -= 0.9;
     this.gramophone.rotation.y = 0.35;
     this.buildCabinet();
+
     this.record = new TransformNode("sok_record_spinning", scene);
     this.record.parent = this.gramophone;
     this.record.position.set(0, 0.818, 0.015);
     this.buildRecord();
+
     this.tonearm = new TransformNode("sok_tonearm", scene);
     this.tonearm.parent = this.gramophone;
     this.tonearm.position.set(0.158, 0.84, -0.12);
@@ -66,43 +129,63 @@ export class SokRoomModels {
       "tonearm_tube",
       [
         [0, 0, 0],
-        [0.008, 0.07, 0.025],
-        [-0.02, 0.078, 0.09],
+        [0.008, 0.072, 0.025],
+        [-0.018, 0.08, 0.09],
         [-0.07, 0.06, 0.16],
       ],
-      0.008,
+      0.0085,
       this.brass,
     );
+    // Detailed HMV Exhibition reproducer soundbox with machined steel bezel, mica diaphragm & needle chuck
     const head = this.cylinder(
       this.tonearm,
       "soundbox",
-      0.036,
-      0.018,
+      0.044,
+      0.016,
       [-0.07, 0.05, 0.16],
-      this.dark,
+      this.steel,
     );
     head.rotation.x = Math.PI / 2;
+    const mica = this.cylinder(
+      this.tonearm,
+      "soundbox_mica",
+      0.036,
+      0.003,
+      [-0.07, 0.05, 0.169],
+      this.material("mica_diaphragm", "#b8aa8e", 0.24, 0.12),
+    );
+    mica.rotation.x = Math.PI / 2;
+    this.cylinder(this.tonearm, "soundbox_chuck", 0.012, 0.014, [-0.07, 0.026, 0.165], this.brass);
     this.tube(
       this.tonearm,
       "needle",
       [
-        [-0.07, 0.035, 0.16],
-        [-0.07, -0.015, 0.16],
+        [-0.07, 0.026, 0.16],
+        [-0.07, -0.014, 0.16],
       ],
-      0.0015,
-      this.brass,
+      0.0014,
+      this.steel,
     );
+
     this.buildHorn();
     this.governor = new TransformNode("sok_speed_pointer", scene);
     this.governor.parent = this.gramophone;
     this.governor.position.set(0, 0.705, 0.247);
     this.buildDial();
-    this.gramophoneMeshes.push(...this.meshes);
+    mergeRigidHierarchy(this.record);
+    mergeRigidHierarchy(this.tonearm);
+    mergeRigidHierarchy(this.governor);
+    mergeRigidHierarchy(this.gramophone, {
+      skip: (m) =>
+        m.isDescendantOf(this.record) ||
+        m.isDescendantOf(this.tonearm) ||
+        m.isDescendantOf(this.governor),
+    });
+    this.gramophoneMeshes.push(
+      ...this.gramophone.getChildMeshes(false).filter((m): m is Mesh => m instanceof Mesh),
+    );
 
-    // A wall hiding place beside the desk, separate from the later chest's floor planks.
-    // The re-planned house (Nov 2026) marks its board on the study wall by the desk
-    // (`marker_sok_wall_plank`); offsets from the gramophone, laid out for the old house,
-    // stood it in the middle of the bedroom next door.
+    // Wall hiding place beside the study desk holding Sok's Journal A
     this.journal = new TransformNode("interact_sok_wall_plank", scene);
     const plankSpot = area.level.markers.get("sok_wall_plank");
     if (plankSpot) this.journal.position.copyFrom(plankSpot.position);
@@ -115,9 +198,10 @@ export class SokRoomModels {
     this.journal.rotation.y = Math.PI / 2;
     this.box(this.journal, "recess", [0.29, 0.62, 0.012], [0, 0, -0.025], this.dark);
     for (const x of [-0.153, 0.153])
-      this.box(this.journal, "rebate", [0.018, 0.65, 0.035], [x, 0, -0.005], this.edge);
+      this.uvBox(this.journal, "rebate", [0.018, 0.65, 0.035], [x, 0, -0.005], this.edge, 0.4);
     for (const y of [-0.325, 0.325])
-      this.box(this.journal, "rebate", [0.324, 0.018, 0.035], [0, y, -0.005], this.edge);
+      this.uvBox(this.journal, "rebate", [0.324, 0.018, 0.035], [0, y, -0.005], this.edge, 0.4);
+
     this.papers = new TransformNode("interact_sok_journal", scene);
     this.papers.parent = this.journal;
     for (let k = 0; k < 7; k++) {
@@ -125,7 +209,13 @@ export class SokRoomModels {
       sheet.parent = this.papers;
       sheet.position.set(((k % 3) - 1) * 0.002, -0.05, -0.006 + k * 0.0012);
     }
-    const script = this.paperScript();
+    const script = this.pbrTex("journal_ink", "sok_journal_a_bc", "paper_fiber_n", {
+      albedoHex: "#cfc4ae",
+      roughness: 0.94,
+      metallic: 0.0,
+      bumpLevel: 0.85,
+      clamp: true,
+    });
     const face = CreatePlane("sok_journal_handwriting", { width: 0.214, height: 0.327 }, scene);
     face.parent = this.papers;
     face.position.set(0, -0.05, 0.008);
@@ -140,22 +230,40 @@ export class SokRoomModels {
         [0, -0.16, 0.018],
         [0.112, -0.15, 0.015],
       ],
-      0.002,
+      0.0024,
       this.ink,
     );
+
     this.plank = new TransformNode("sok_plank_moving", scene);
     this.plank.parent = this.journal;
-    this.box(this.plank, "loose_wall_board", [0.296, 0.64, 0.024], [0, 0, 0.032], this.wood);
+    this.uvBox(
+      this.plank,
+      "loose_wall_board",
+      [0.296, 0.64, 0.024],
+      [0, 0, 0.032],
+      this.plankWood,
+      0.55,
+      true,
+    );
     for (const y of [-0.27, 0.27]) {
-      const nail = CreateSphere("sok_plank_nail", { diameter: 0.009, segments: 8 }, scene);
+      const nail = CreateSphere("sok_plank_nail", { diameter: 0.011, segments: 8 }, scene);
       nail.parent = this.plank;
       nail.position.set(0.09, y, 0.046);
-      nail.scaling.z = 0.25;
+      nail.scaling.z = 0.28;
       nail.material = this.dark;
       this.meshes.push(nail);
     }
-    // A small split and an exposed nail give the player an authored visual clue.
-    this.box(this.plank, "plank_split", [0.0015, 0.19, 0.001], [-0.055, -0.16, 0.045], this.dark);
+    this.box(this.plank, "plank_split", [0.0018, 0.19, 0.0015], [-0.055, -0.16, 0.045], this.dark);
+    mergeRigidHierarchy(this.plank);
+    mergeRigidHierarchy(this.papers);
+    mergeRigidHierarchy(this.journal, {
+      skip: (m) => m.isDescendantOf(this.plank) || m.isDescendantOf(this.papers),
+    });
+    this.meshes.length = 0;
+    this.meshes.push(
+      ...this.gramophoneMeshes,
+      ...this.journal.getChildMeshes(false).filter((m): m is Mesh => m instanceof Mesh),
+    );
     area.container.meshes.push(...this.meshes);
     area.container.transformNodes.push(
       this.gramophone,
@@ -187,6 +295,64 @@ export class SokRoomModels {
     return m;
   }
 
+  private pbrTex(
+    name: string,
+    bcId: VillageBrandId,
+    nId: VillageBrandId | null,
+    opts: {
+      albedoHex: string;
+      roughness: number;
+      metallic: number;
+      bumpLevel?: number;
+      clearCoat?: number;
+      scale?: number;
+      clamp?: boolean;
+      doubleSided?: boolean;
+    },
+  ): PBRMaterial {
+    const m = this.material(name, opts.albedoHex, opts.roughness, opts.metallic);
+    const wrap = opts.clamp ? Texture.CLAMP_ADDRESSMODE : Texture.WRAP_ADDRESSMODE;
+    const sc = opts.scale ?? 1;
+    const bc = new Texture(
+      villageBrandTextureUrl(bcId),
+      this.scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    bc.wrapU = wrap;
+    bc.wrapV = wrap;
+    bc.uScale = sc;
+    bc.vScale = sc;
+    bc.anisotropicFilteringLevel = 4;
+    m.albedoTexture = bc;
+    if (nId) {
+      const nt = new Texture(
+        villageBrandTextureUrl(nId),
+        this.scene,
+        false,
+        true,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      nt.wrapU = wrap;
+      nt.wrapV = wrap;
+      nt.uScale = sc;
+      nt.vScale = sc;
+      nt.level = opts.bumpLevel ?? 1.0;
+      m.bumpTexture = nt;
+    }
+    if (opts.clearCoat && opts.clearCoat > 0) {
+      m.clearCoat.isEnabled = true;
+      m.clearCoat.intensity = opts.clearCoat;
+      m.clearCoat.roughness = 0.28;
+    }
+    if (opts.doubleSided) {
+      m.backFaceCulling = false;
+      m.twoSidedLighting = true;
+    }
+    return m;
+  }
+
   private box(
     root: TransformNode,
     name: string,
@@ -206,6 +372,47 @@ export class SokRoomModels {
     return m;
   }
 
+  private uvBox(
+    root: TransformNode,
+    name: string,
+    size: number[],
+    at: number[],
+    material: PBRMaterial,
+    tile = 0.45,
+    rotateGrain = false,
+  ): Mesh {
+    const m = this.box(root, name, size, at, material);
+    const uvs = m.getVerticesData(VertexBuffer.UVKind);
+    if (uvs && uvs.length >= 48) {
+      const [w, h, d] = size;
+      const scales: [number, number][] = [
+        [w / tile, h / tile],
+        [w / tile, h / tile],
+        [d / tile, h / tile],
+        [d / tile, h / tile],
+        [w / tile, d / tile],
+        [w / tile, d / tile],
+      ];
+      for (let f = 0; f < 6; f++) {
+        const [su, sv] = scales[f];
+        for (let v = 0; v < 4; v++) {
+          const idx = (f * 4 + v) * 2;
+          const u = uvs[idx];
+          const vv = uvs[idx + 1];
+          if (rotateGrain) {
+            uvs[idx] = vv * sv;
+            uvs[idx + 1] = u * su;
+          } else {
+            uvs[idx] = u * su;
+            uvs[idx + 1] = vv * sv;
+          }
+        }
+      }
+      m.setVerticesData(VertexBuffer.UVKind, uvs);
+    }
+    return m;
+  }
+
   private cylinder(
     root: TransformNode,
     name: string,
@@ -214,7 +421,7 @@ export class SokRoomModels {
     at: number[],
     material: PBRMaterial,
   ): Mesh {
-    const m = CreateCylinder(`sok_${name}`, { diameter, height, tessellation: 64 }, this.scene);
+    const m = CreateCylinder(`sok_${name}`, { diameter, height, tessellation: 24 }, this.scene);
     m.parent = root;
     m.position.copyFromFloats(at[0], at[1], at[2]);
     m.material = material;
@@ -244,23 +451,71 @@ export class SokRoomModels {
     const root = this.gramophone;
     for (const x of [-0.24, 0.24])
       for (const z of [-0.24, 0.24]) {
-        this.cylinder(root, "stand_foot", 0.065, 0.045, [x, 0.0225, z], this.edge);
-        this.box(root, "stand_leg", [0.046, 0.58, 0.046], [x, 0.32, z], this.wood);
+        this.cylinder(root, "stand_foot", 0.064, 0.044, [x, 0.022, z], this.edge);
+        this.cylinder(root, "stand_brass_cap", 0.052, 0.016, [x, 0.048, z], this.brass);
+        this.uvBox(root, "stand_leg", [0.046, 0.56, 0.046], [x, 0.33, z], this.wood, 0.45, true);
       }
-    this.box(root, "stand_lower_shelf", [0.55, 0.025, 0.55], [0, 0.22, 0], this.wood);
-    this.box(root, "stand_top", [0.61, 0.035, 0.61], [0, 0.61, 0], this.edge);
-    this.box(root, "cabinet", [0.405, 0.148, 0.405], [0, 0.714, 0], this.wood);
+    this.uvBox(root, "stand_lower_shelf", [0.55, 0.026, 0.55], [0, 0.22, 0], this.wood, 0.5);
+    this.uvBox(root, "stand_top", [0.61, 0.036, 0.61], [0, 0.61, 0], this.edge, 0.5);
+    // Main French-polished rosewood gramophone cabinet with stepped antique moldings
+    this.uvBox(root, "cabinet", [0.405, 0.148, 0.405], [0, 0.714, 0], this.wood, 0.42);
     for (const [y, w, h] of [
-      [0.64, 0.45, 0.025],
+      [0.64, 0.452, 0.025],
       [0.666, 0.426, 0.014],
-      [0.79, 0.44, 0.025],
-      [0.807, 0.461, 0.012],
+      [0.79, 0.442, 0.025],
+      [0.807, 0.462, 0.012],
     ])
-      this.box(root, "cabinet_moulding", [w, h, w], [0, y, 0], this.edge);
-    for (const x of [-0.192, 0.192])
-      for (const z of [-0.192, 0.192])
-        this.cylinder(root, "cabinet_corner", 0.022, 0.12, [x, 0.719, z], this.brass);
-    this.box(root, "front_inset", [0.31, 0.087, 0.004], [0, 0.722, 0.205], this.edge);
+      this.uvBox(root, "cabinet_moulding", [w, h, w], [0, y, 0], this.edge, 0.42);
+
+    // Turned antique brass corner pilasters with capitals & plinth rings
+    for (const x of [-0.194, 0.194])
+      for (const z of [-0.194, 0.194]) {
+        this.cylinder(root, "cabinet_corner", 0.022, 0.122, [x, 0.719, z], this.brass);
+        this.cylinder(root, "cabinet_corner_cap", 0.03, 0.012, [x, 0.778, z], this.brass);
+        this.cylinder(root, "cabinet_corner_base", 0.03, 0.012, [x, 0.66, z], this.brass);
+      }
+    this.uvBox(root, "front_inset", [0.31, 0.088, 0.005], [0, 0.722, 0.205], this.edge, 0.35);
+
+    // Authentic riveted brass manufacturer's nameplate: "THE GRAMOPHONE CO. LTD. · His Master's Voice"
+    const plaqueMat = this.pbrTex(
+      "hmv_plaque",
+      "gramophone_hmv_plaque_bc",
+      "prop_antique_brass_n",
+      {
+        albedoHex: "#e6d8b4",
+        roughness: 0.38,
+        metallic: 0.76,
+        bumpLevel: 0.55,
+        clamp: true,
+      },
+    );
+    const plaque = CreatePlane("sok_hmv_plaque", { width: 0.128, height: 0.064 }, this.scene);
+    plaque.parent = root;
+    plaque.position.set(0, 0.722, -0.206);
+    plaque.material = plaqueMat;
+    this.meshes.push(plaque);
+    // Also mount a matching brass nameplate on the right (+X) visible side panel above the crank
+    const plaqueSide = CreatePlane(
+      "sok_hmv_plaque_side",
+      { width: 0.128, height: 0.064 },
+      this.scene,
+    );
+    plaqueSide.parent = root;
+    plaqueSide.position.set(0.205, 0.722, 0.05);
+    plaqueSide.rotation.y = -Math.PI / 2;
+    plaqueSide.material = plaqueMat;
+    this.meshes.push(plaqueSide);
+
+    // Brass winding escutcheon collar + bent winding crank + turned rosewood hand grip
+    const esc = this.cylinder(
+      root,
+      "crank_escutcheon",
+      0.034,
+      0.008,
+      [0.205, 0.722, -0.08],
+      this.brass,
+    );
+    esc.rotation.z = Math.PI / 2;
     this.tube(
       root,
       "winding_crank",
@@ -270,65 +525,47 @@ export class SokRoomModels {
         [0.3, 0.665, -0.08],
         [0.35, 0.665, -0.08],
       ],
-      0.006,
+      0.0062,
       this.brass,
     );
     const handle = this.cylinder(
       root,
       "crank_wood_grip",
       0.022,
-      0.062,
+      0.064,
       [0.365, 0.665, -0.08],
-      this.edge,
+      this.wood,
     );
     handle.rotation.z = Math.PI / 2;
-    this.cylinder(root, "tonearm_base", 0.047, 0.016, [0.158, 0.825, -0.12], this.brass);
+    this.cylinder(root, "tonearm_base", 0.05, 0.018, [0.158, 0.825, -0.12], this.brass);
   }
 
   private buildRecord(): void {
-    this.cylinder(this.record, "turntable", 0.342, 0.013, [0, 0, 0], this.brass);
-    this.cylinder(this.record, "shellac", 0.314, 0.004, [0, 0.008, 0], this.dark);
-    const mat = this.material("record_grooves", "#ffffff", 0.35, 0.08);
-    const texture = new DynamicTexture("T_sok_record", 1024, this.scene, true);
-    const c = texture.getContext() as CanvasRenderingContext2D;
-    c.fillStyle = "#161a18";
-    c.fillRect(0, 0, 1024, 1024);
-    for (let r = 155; r < 506; r += 3) {
-      c.strokeStyle = r % 2 ? "#343a33" : "#202620";
-      c.lineWidth = 0.7;
-      c.beginPath();
-      c.arc(512, 512, r, 0, Math.PI * 2);
-      c.stroke();
-    }
-    c.fillStyle = "#6f342b";
-    c.beginPath();
-    c.arc(512, 512, 145, 0, Math.PI * 2);
-    c.fill();
-    c.strokeStyle = "#c8ac74";
-    c.lineWidth = 3;
-    c.beginPath();
-    c.arc(512, 512, 135, 0, Math.PI * 2);
-    c.stroke();
-    c.fillStyle = "#dbc495";
-    c.textAlign = "center";
-    c.font = "32px serif";
-    c.fillText("SOK", 512, 465);
-    c.font = "17px serif";
-    c.fillText("PRIVATE RECORD", 512, 499);
-    c.fillText("1932", 512, 555);
-    texture.update();
-    mat.albedoTexture = texture;
+    // Stepped spun-brass turntable platter + dark green wool baize mat + 78 RPM shellac disc
+    this.cylinder(this.record, "turntable", 0.344, 0.014, [0, 0, 0], this.brass);
+    this.cylinder(this.record, "turntable_baize", 0.332, 0.003, [0, 0.0075, 0], this.felt);
+    this.cylinder(this.record, "shellac", 0.314, 0.004, [0, 0.01, 0], this.dark);
+
+    const mat = this.pbrTex("record_grooves", "gramophone_record_bc", "gramophone_record_n", {
+      albedoHex: "#e6e2da",
+      roughness: 0.24,
+      metallic: 0.06,
+      clearCoat: 0.45,
+      bumpLevel: 0.95,
+      clamp: true,
+      doubleSided: true,
+    });
     const face = CreateDisc(
       "sok_record_face",
-      { radius: 0.157, tessellation: 96, sideOrientation: Mesh.DOUBLESIDE },
+      { radius: 0.157, tessellation: 44, sideOrientation: Mesh.DOUBLESIDE },
       this.scene,
     );
     face.rotation.x = Math.PI / 2;
-    face.position.y = 0.0105;
+    face.position.y = 0.0125;
     face.parent = this.record;
     face.material = mat;
     this.meshes.push(face);
-    this.cylinder(this.record, "spindle", 0.007, 0.021, [0, 0.018, 0], this.brass);
+    this.cylinder(this.record, "spindle", 0.007, 0.022, [0, 0.02, 0], this.brass);
   }
 
   private buildHorn(): void {
@@ -344,22 +581,33 @@ export class SokRoomModels {
       0.023,
       this.brass,
     );
-    const positions: number[] = [],
-      indices: number[] = [],
-      uvs: number[] = [];
-    const rings = 28,
-      sides = 96;
+    // Ornamental cast-iron & brass elbow collar flange
+    const flange = CreateTorus(
+      "sok_horn_collar",
+      { diameter: 0.064, thickness: 0.012, tessellation: 20 },
+      this.scene,
+    );
+    flange.position.set(-0.145, 0.822, -0.13);
+    flange.material = this.dark;
+    flange.parent = root;
+    this.meshes.push(flange);
+
+    const positions: number[] = [];
+    const indices: number[] = [];
+    const uvs: number[] = [];
+    const rings = 18;
+    const sides = 44;
     for (let i = 0; i <= rings; i++) {
       const t = i / rings;
       for (let j = 0; j <= sides; j++) {
         const a = (j / sides) * Math.PI * 2;
-        const r = (0.023 + 0.225 * t ** 2.2) * (1 + 0.026 * Math.cos(a * 12) * t);
+        const r = (0.023 + 0.228 * t ** 2.2) * (1 + 0.028 * Math.cos(a * 12) * t);
         positions.push(
           -0.145 + Math.cos(a) * r,
           1.04 + 0.22 * t + Math.sin(a) * r * 0.88,
           -0.14 + 0.39 * t - Math.sin(a) * r * 0.48,
         );
-        uvs.push(j / sides, t);
+        uvs.push((j / sides) * 2.5, t * 1.8);
         if (i < rings && j < sides) {
           const k = i * (sides + 1) + j;
           indices.push(k, k + 1, k + sides + 1, k + 1, k + sides + 2, k + sides + 1);
@@ -375,103 +623,91 @@ export class SokRoomModels {
     data.uvs = uvs;
     const horn = new Mesh("sok_fluted_horn", this.scene);
     data.applyToMesh(horn);
-    const brass = this.brass.clone("M_sok_horn");
-    brass.backFaceCulling = false;
-    brass.twoSidedLighting = true;
-    horn.material = brass;
+    const hornMat = this.brass.clone("M_sok_horn");
+    hornMat.backFaceCulling = false;
+    hornMat.twoSidedLighting = true;
+    horn.material = hornMat;
     horn.parent = root;
     this.meshes.push(horn);
+
     const lip: number[][] = [];
     for (let j = 0; j <= sides; j++) {
-      const a = (j / sides) * Math.PI * 2,
-        r = 0.248 * (1 + 0.026 * Math.cos(a * 12));
+      const a = (j / sides) * Math.PI * 2;
+      const r = 0.251 * (1 + 0.028 * Math.cos(a * 12));
       lip.push([
         -0.145 + Math.cos(a) * r,
         1.26 + Math.sin(a) * r * 0.88,
         0.25 - Math.sin(a) * r * 0.48,
       ]);
     }
-    this.tube(root, "rolled_horn_lip", lip, 0.0045, this.brass);
-    this.cylinder(root, "horn_support", 0.016, 0.24, [-0.145, 0.94, -0.14], this.dark);
+    this.tube(root, "rolled_horn_lip", lip, 0.005, this.brass);
+    // Decorative black-enamel cast-iron swan-neck support arm bracing the horn
+    this.tube(
+      root,
+      "horn_cast_bracket",
+      [
+        [-0.145, 0.82, -0.195],
+        [-0.145, 0.91, -0.225],
+        [-0.145, 1.0, -0.185],
+        [-0.145, 1.035, -0.14],
+      ],
+      0.011,
+      this.dark,
+    );
   }
 
   private buildDial(): void {
-    const mat = this.material("dial", "#ffffff", 0.58, 0.35);
-    const tex = new DynamicTexture("T_sok_governor", 512, this.scene, true),
-      c = tex.getContext() as CanvasRenderingContext2D;
-    c.fillStyle = "#bba370";
-    c.fillRect(0, 0, 512, 512);
-    c.strokeStyle = "#3a3121";
-    c.fillStyle = "#342c1e";
-    c.textAlign = "center";
-    for (let rpm = GOVERNOR.min; rpm <= GOVERNOR.max; rpm++) {
-      const a = ((rpm - 75) / 15) * 0.95 - Math.PI / 2;
-      const major = rpm % 5 === 0;
-      c.lineWidth = major ? 3 : 1;
-      c.beginPath();
-      c.moveTo(256 + Math.cos(a) * 174, 265 + Math.sin(a) * 174);
-      c.lineTo(256 + Math.cos(a) * (major ? 147 : 160), 265 + Math.sin(a) * (major ? 147 : 160));
-      c.stroke();
-      if (major) {
-        c.font = "24px serif";
-        c.fillText(String(rpm), 256 + Math.cos(a) * 126, 273 + Math.sin(a) * 126);
-      }
-    }
-    c.font = "19px serif";
-    c.fillText("GOVERNOR", 256, 348);
-    c.font = "14px serif";
-    c.fillText("SLOW   ·   FAST", 256, 380);
-    tex.update();
-    mat.albedoTexture = tex;
+    const mat = this.pbrTex("dial", "gramophone_governor_bc", "gramophone_governor_n", {
+      albedoHex: "#e6d9bc",
+      roughness: 0.42,
+      metallic: 0.72,
+      bumpLevel: 1.0,
+      clamp: true,
+    });
     const plate = CreatePlane("sok_governor_plate", { width: 0.144, height: 0.144 }, this.scene);
     plate.parent = this.gramophone;
     plate.rotation.y = Math.PI;
     plate.position.set(0, 0.705, 0.245);
     plate.material = mat;
     this.meshes.push(plate);
-    this.box(this.governor, "governor_needle", [0.003, 0.049, 0.003], [0, 0.024, 0.002], this.dark);
+    // Backing brass mounting block so the dial plate has physical depth
+    this.box(
+      this.gramophone,
+      "governor_plate_back",
+      [0.148, 0.148, 0.006],
+      [0, 0.705, 0.241],
+      this.brass,
+    );
+    this.box(
+      this.governor,
+      "governor_needle",
+      [0.0032, 0.052, 0.003],
+      [0, 0.025, 0.003],
+      this.dark,
+    );
     const knob = this.cylinder(
       this.governor,
       "governor_knob",
-      0.022,
-      0.012,
-      [0, 0, 0.008],
+      0.024,
+      0.013,
+      [0, 0, 0.009],
       this.brass,
     );
     knob.rotation.x = Math.PI / 2;
   }
 
-  private paintWood(): void {
-    const tex = new DynamicTexture("T_sok_teak", 512, this.scene, true),
-      c = tex.getContext() as CanvasRenderingContext2D,
-      rand = seededRandom(723);
-    c.fillStyle = "#533722";
-    c.fillRect(0, 0, 512, 512);
-    for (let k = 0; k < 1300; k++) {
-      c.strokeStyle = `rgba(${rand() > 0.5 ? "160,113,64" : "24,18,12"},${0.03 + rand() * 0.12})`;
-      const x = rand() * 512;
-      c.lineWidth = 0.4 + rand() * 1.2;
-      c.beginPath();
-      c.moveTo(x, 0);
-      c.bezierCurveTo(x + rand() * 14, 180, x - rand() * 14, 330, x, 512);
-      c.stroke();
-    }
-    tex.update();
-    this.wood.albedoTexture = tex;
-  }
-
   private sheet(layer: number): Mesh {
-    const p: number[] = [],
-      ix: number[] = [],
-      uv: number[] = [],
-      normals: number[] = [];
-    const nx = 12,
-      ny = 16;
+    const p: number[] = [];
+    const ix: number[] = [];
+    const uv: number[] = [];
+    const normals: number[] = [];
+    const nx = 12;
+    const ny = 16;
     for (let y = 0; y <= ny; y++)
       for (let x = 0; x <= nx; x++) {
-        const u = x / nx,
-          v = y / ny,
-          edge = Math.abs(u - 0.5) * 2;
+        const u = x / nx;
+        const v = y / ny;
+        const edge = Math.abs(u - 0.5) * 2;
         p.push(
           (u - 0.5) * 0.22,
           (v - 0.5) * 0.34,
@@ -494,60 +730,5 @@ export class SokRoomModels {
     sheet.material = this.paper;
     this.meshes.push(sheet);
     return sheet;
-  }
-
-  private paperScript(): PBRMaterial {
-    const mat = this.material("journal_ink", "#ffffff", 0.97);
-    const tex = new DynamicTexture("T_sok_journal", { width: 768, height: 1152 }, this.scene, true),
-      c = tex.getContext() as CanvasRenderingContext2D,
-      rand = seededRandom(724);
-    c.fillStyle = "#d7c39a";
-    c.fillRect(0, 0, 768, 1152);
-    for (let k = 0; k < 13000; k++) {
-      c.fillStyle = `rgba(89,57,29,${rand() * 0.09})`;
-      c.fillRect(rand() * 768, rand() * 1152, 1 + rand() * 3, 1);
-    }
-    c.fillStyle = "#4e402c";
-    c.font = "32px 'Preah Vihear'";
-    const lines = [
-      "សៀវភៅកំណត់ហេតុ",
-      "សុខ",
-      "ឆ្នាំ ១៩១០",
-      "ជីតា — ជា",
-      "ឆ្នាំ ១៩២០ — កញ្ញា",
-      "អ្នកតា",
-      "ជីវិតបួន",
-      "ត្រាប្រាំ",
-    ];
-    lines.forEach((line, k) => c.fillText(line, 65 + rand() * 8, 110 + k * 99));
-    // Sok's own diagrams: four payments and five seals; the fourth name stays unknown.
-    c.strokeStyle = "#625035";
-    c.lineWidth = 2;
-    for (let k = 0; k < 4; k++) {
-      const x = 180 + k * 130;
-      c.beginPath();
-      c.arc(x, 974, 24, 0, Math.PI * 2);
-      c.stroke();
-      if (k < 3) {
-        c.beginPath();
-        c.moveTo(x - 17, 958);
-        c.lineTo(x + 17, 990);
-        c.stroke();
-      }
-    }
-    for (let k = 0; k < 5; k++) {
-      c.beginPath();
-      c.arc(155 + k * 115, 1055, 14 + (k % 2) * 3, 0, Math.PI * 2);
-      c.stroke();
-    }
-    c.strokeStyle = "#665132";
-    c.lineWidth = 2;
-    c.beginPath();
-    c.moveTo(65, 900);
-    c.bezierCurveTo(240, 940, 330, 890, 590, 935);
-    c.stroke();
-    tex.update();
-    mat.albedoTexture = tex;
-    return mat;
   }
 }

@@ -35,12 +35,12 @@ export function spaceAt(feet: Vector3): SpaceName {
   return "outdoors";
 }
 
-/** [Roof rain, shutter wind, drips, canopy wind]. Restrained indoor beds so silence carries tension. */
+/** [Roof rain, shutter wind, drips, canopy wind]. Calm indoor beds so quietness carries tension. */
 const LAYERS: Record<SpaceName, [number, number, number, number]> = {
-  house: [0.22, 0.05, 0, 0],
-  wardrobe: [0.1, 0.02, 0, 0],
-  underHouse: [0.08, 0, 0.18, 0],
-  tent: [0.12, 0.03, 0, 0],
+  house: [0.13, 0.032, 0, 0],
+  wardrobe: [0.06, 0.015, 0, 0],
+  underHouse: [0.055, 0, 0.1, 0],
+  tent: [0.08, 0.02, 0, 0],
   outdoors: [0, 0, 0, 0],
   studio: [0, 0, 0, 0],
 };
@@ -57,7 +57,7 @@ export class Soundscape {
   private canopy: StaticSound | null = null;
   private readonly settles: StaticSound[] = [];
   private readonly levels = [0, 0, 0, 0];
-  private nextSettle = 11;
+  private nextSettle = 18;
   private stopped = false;
   private readonly rand = seededRandom(2501);
 
@@ -70,6 +70,7 @@ export class Soundscape {
     const audio = this.game.audio;
     if (!audio || this.stopped) return;
     const rate = audio.context.sampleRate;
+    const yieldSlice = () => new Promise<void>((r) => setTimeout(r, 0));
 
     const loadOrSynth = async (
       name: string,
@@ -77,6 +78,8 @@ export class Soundscape {
       fallback: () => Float32Array | Float32Array[],
     ) => {
       const recorded = await audio.load(urls);
+      if (this.stopped || this.game.scene.isDisposed) return null;
+      if (!recorded) await yieldSlice();
       if (this.stopped || this.game.scene.isDisposed) return null;
       const sound = await audio.sound(name, recorded ?? audio.buffer(fallback(), rate), "room", 0);
       if (this.stopped || this.game.scene.isDisposed) return null;
@@ -112,7 +115,7 @@ export class Soundscape {
             rec ?? audio.buffer(houseSettle(rate, seededRandom(2520 + k)), rate),
             "sfx",
             Vector3.Zero(),
-            { minDistance: 2, maxDistance: 18, volume: 0.26 },
+            { minDistance: 2, maxDistance: 18, volume: 0.18 },
           );
         }),
       ),
@@ -149,7 +152,7 @@ export class Soundscape {
     const quiet =
       this.silence() > 0 || g.threatActive || !!g.hiding || g.cutscene || space === "outdoors";
     if (this.nextSettle <= 0) {
-      this.nextSettle = 12 + this.rand() * 24;
+      this.nextSettle = 24 + this.rand() * 38;
       const sound = this.settles[Math.floor(this.rand() * this.settles.length)];
       if (sound && !quiet && (space === "house" || space === "underHouse")) {
         const a = this.rand() * Math.PI * 2;

@@ -51,7 +51,6 @@ interface Flame {
 }
 
 interface Column {
-  ps: ParticleSystem;
   at: Vector3;
   gust: number;
 }
@@ -80,7 +79,12 @@ export class FuneralRoom {
   private sourceWorld = Matrix.Identity();
   private sourceInverse = Matrix.Identity();
   private readonly columns: Column[] = [];
+  private readonly activeColumns: Column[] = [];
+  private readonly columnPs: ParticleSystem | null;
+  private readonly columnBaseRate: number;
   private readonly haze: ParticleSystem;
+  private readonly hazeBaseRate: number;
+  private readonly hallCentre: Vector3;
   private readonly texture: DynamicTexture;
   private time = 0;
 
@@ -124,18 +128,40 @@ export class FuneralRoom {
     // the Neak Ta's (their markers stand where the smoke leaves the sticks).
     for (const [id, m] of area.level.markers)
       if (SMOKE_MARKER.test(id)) sources.push(m.position.clone());
-    for (const [i, at] of sources.entries())
-      this.columns.push({ ps: this.column(scene, `hall_incense_${i}`, at, low), at, gust: 0 });
+    for (const at of sources) this.columns.push({ at, gust: 0 });
+    this.columnBaseRate = low ? 6 : 11;
+    this.columnPs = this.columns.length > 0 ? this.unifiedColumns(scene, low) : null;
+    this.hallCentre = new Vector3(
+      (HALL.minX + HALL.maxX) / 2,
+      HALL.floor + 1.2,
+      (HALL.minZ + HALL.maxZ) / 2,
+    );
+    this.hazeBaseRate = low ? 1.2 : 2.5;
     this.haze = this.ceilingHaze(scene, low);
   }
 
-  /** A thin column of incense smoke rising from `at`. */
-  private column(scene: Scene, name: string, at: Vector3, low: boolean): ParticleSystem {
-    const ps = new ParticleSystem(name, low ? 50 : 110, scene);
+  /**
+   * All funeral-hall incense sticks rendered in one shared ParticleSystem (1 draw call +
+   * 1 dynamic vertex upload instead of 7) emitting from whichever burners are within range.
+   */
+  private unifiedColumns(scene: Scene, low: boolean): ParticleSystem {
+    const capacity = low ? 110 : 240;
+    const ps = new ParticleSystem("hall_incense_columns", capacity, scene);
     ps.particleTexture = this.texture;
-    ps.emitter = at;
-    ps.minEmitBox.set(-0.015, 0, -0.015);
-    ps.maxEmitBox.set(0.015, 0.02, 0.015);
+    ps.emitter = Vector3.Zero();
+    ps.startPositionFunction = (_matrix, position) => {
+      const pool = this.activeColumns.length > 0 ? this.activeColumns : this.columns;
+      if (!pool.length) {
+        position.set(0, -100, 0);
+        return;
+      }
+      const c = pool[Math.floor(Math.random() * pool.length)];
+      position.set(
+        c.at.x + (Math.random() - 0.5) * 0.03,
+        c.at.y + Math.random() * 0.02,
+        c.at.z + (Math.random() - 0.5) * 0.03,
+      );
+    };
     ps.direction1 = new Vector3(-0.07, 1, -0.07);
     ps.direction2 = new Vector3(0.07, 1, 0.07);
     ps.minEmitPower = 0.14;
@@ -144,12 +170,12 @@ export class FuneralRoom {
     ps.addVelocityGradient(0, 1);
     ps.addVelocityGradient(0.4, 0.45);
     ps.addVelocityGradient(1, 0.15);
-    ps.minLifeTime = 6;
-    ps.maxLifeTime = 9;
+    ps.minLifeTime = 5.5;
+    ps.maxLifeTime = 8.5;
     // A thread of smoke off the sticks, only opening out well above the altar.
-    ps.addSizeGradient(0, 0.012);
-    ps.addSizeGradient(0.35, 0.05);
-    ps.addSizeGradient(1, 0.45);
+    ps.addSizeGradient(0, 0.014);
+    ps.addSizeGradient(0.35, 0.055);
+    ps.addSizeGradient(1, 0.46);
     ps.minAngularSpeed = -0.5;
     ps.maxAngularSpeed = 0.5;
     ps.minInitialRotation = 0;
@@ -159,14 +185,18 @@ export class FuneralRoom {
     ps.addColorGradient(0, new Color4(0.3, 0.24, 0.18, 0), new Color4(0.26, 0.21, 0.16, 0));
     ps.addColorGradient(
       0.08,
-      new Color4(0.3, 0.24, 0.18, 0.11),
-      new Color4(0.26, 0.21, 0.16, 0.08),
+      new Color4(0.3, 0.24, 0.18, 0.12),
+      new Color4(0.26, 0.21, 0.16, 0.09),
     );
-    ps.addColorGradient(0.6, new Color4(0.24, 0.2, 0.16, 0.05), new Color4(0.22, 0.18, 0.15, 0.04));
+    ps.addColorGradient(
+      0.6,
+      new Color4(0.24, 0.2, 0.16, 0.055),
+      new Color4(0.22, 0.18, 0.15, 0.04),
+    );
     ps.addColorGradient(1, new Color4(0.22, 0.19, 0.16, 0), new Color4(0.2, 0.17, 0.14, 0));
     ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
-    ps.emitRate = low ? 8 : 16;
-    ps.preWarmCycles = 200;
+    ps.emitRate = this.columnBaseRate * this.columns.length;
+    ps.preWarmCycles = 120;
     ps.preWarmStepOffset = 4;
     ps.start();
     return ps;
@@ -174,7 +204,7 @@ export class FuneralRoom {
 
   /** The smoke that has risen and spread under the ceiling, turning over slowly. */
   private ceilingHaze(scene: Scene, low: boolean): ParticleSystem {
-    const ps = new ParticleSystem("hall_incense_haze", low ? 24 : 60, scene);
+    const ps = new ParticleSystem("hall_incense_haze", low ? 20 : 36, scene);
     ps.particleTexture = this.texture;
     // Under the floor joists (2.32 m up), thickest just below them, as the previews'
     // haze was (rising from the ground to 2.3 m).
@@ -300,12 +330,15 @@ export class FuneralRoom {
    * `draught` the air Sora stirs: flames near her lean away and gutter, smoke near her is
    * pushed aside.
    */
-  update(dt: number, level: number, draught: Draught | null = null): void {
+  update(dt: number, level: number, draught: Draught | null = null, eye?: Vector3): void {
     this.time += dt;
     const t = this.time;
-    this.updateCandles(t, dt, draught);
+    const hallDistSq = eye ? Vector3.DistanceSquared(eye, this.hallCentre) : 0;
+    const nearHall = !eye || (hallDistSq < 28 * 28 && eye.y <= 3.2);
+    if (nearHall) this.updateCandles(t, dt, draught);
     for (const f of this.flames) {
       if (!f.mesh.isEnabled()) continue;
+      if (eye && Vector3.DistanceSquared(eye, f.foot) > 26 * 26) continue;
       const p = f.phase,
         r = f.rate;
       f.gust = ease(f.gust, draught ? draught.at(f.foot.x, f.foot.y, f.foot.z) : 0, dt);
@@ -326,34 +359,60 @@ export class FuneralRoom {
       f.turn.multiplyToRef(this.leanTurn, f.mesh.rotationQuaternion!);
     }
     const smoke = Math.max(0.25, level);
-    for (const c of this.columns) {
-      const ps = c.ps;
-      ps.emitRate = (ps.getCapacity() > 60 ? 16 : 8) * smoke;
-      // Pushed aside and torn when she passes; it climbs straight again once she has gone.
-      c.gust = ease(c.gust, draught ? draught.at(c.at.x, c.at.y - 0.3, c.at.z) : 0, dt);
-      if (draught && c.gust > 0.01) {
-        const push = draught.push(c.at.x, c.at.z);
-        ps.gravity.set(push.x * 0.9 * c.gust, 0, push.z * 0.9 * c.gust);
-        ps.direction1.set(
-          -0.07 + push.x * 0.6 * c.gust,
-          1 - 0.5 * c.gust,
-          -0.07 + push.z * 0.6 * c.gust,
-        );
-        ps.direction2.set(
-          0.07 + push.x * 0.6 * c.gust,
-          1 - 0.3 * c.gust,
-          0.07 + push.z * 0.6 * c.gust,
-        );
+    const hazeNear = !eye || (hallDistSq < 24 * 24 && eye.y <= 3.2);
+    this.haze.emitRate = hazeNear ? this.hazeBaseRate : 0;
+    if (!hazeNear && this.haze.isStarted() && this.haze.getActiveCount() === 0) {
+      this.haze.stop();
+    } else if (hazeNear && !this.haze.isStarted()) {
+      this.haze.start();
+    }
+    if (this.columnPs) {
+      const active = this.activeColumns;
+      active.length = 0;
+      let peakGust = 0;
+      let peakCol: Column | null = null;
+      for (let i = 0; i < this.columns.length; i++) {
+        const c = this.columns[i];
+        if (!eye || Vector3.DistanceSquared(eye, c.at) <= 20 * 20) {
+          active.push(c);
+          c.gust = ease(c.gust, draught ? draught.at(c.at.x, c.at.y - 0.3, c.at.z) : 0, dt);
+          if (c.gust > peakGust) {
+            peakGust = c.gust;
+            peakCol = c;
+          }
+        }
+      }
+      const ps = this.columnPs;
+      if (active.length === 0) {
+        ps.emitRate = 0;
+        if (ps.isStarted() && ps.getActiveCount() === 0) ps.stop();
       } else {
-        ps.gravity.set(0, 0, 0);
-        ps.direction1.set(-0.07, 1, -0.07);
-        ps.direction2.set(0.07, 1, 0.07);
+        if (!ps.isStarted()) ps.start();
+        ps.emitRate = this.columnBaseRate * active.length * smoke;
+        if (draught && peakCol && peakGust > 0.01) {
+          const push = draught.push(peakCol.at.x, peakCol.at.z);
+          ps.gravity.set(push.x * 0.9 * peakGust, 0, push.z * 0.9 * peakGust);
+          ps.direction1.set(
+            -0.07 + push.x * 0.6 * peakGust,
+            1 - 0.5 * peakGust,
+            -0.07 + push.z * 0.6 * peakGust,
+          );
+          ps.direction2.set(
+            0.07 + push.x * 0.6 * peakGust,
+            1 - 0.3 * peakGust,
+            0.07 + push.z * 0.6 * peakGust,
+          );
+        } else {
+          ps.gravity.set(0, 0, 0);
+          ps.direction1.set(-0.07, 1, -0.07);
+          ps.direction2.set(0.07, 1, 0.07);
+        }
       }
     }
   }
 
   dispose(): void {
-    for (const c of this.columns) c.ps.dispose();
+    this.columnPs?.dispose();
     this.haze.dispose();
     this.texture.dispose();
   }

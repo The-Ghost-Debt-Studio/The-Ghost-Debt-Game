@@ -98,7 +98,7 @@ export class ChestInvestigation {
       !!g.sketchbook?.isOpen ||
       !!g.sketchbook?.isBusy ||
       this.coffin.progress.phase !== "open";
-    const changed = this.corpse.update(dt, this.body.observed(g.camera), paused);
+    const changed = this.corpse.update(dt, paused ? false : this.body.observed(g.camera), paused);
     if (this.coffin.progress.phase === "open") this.body.pose(this.corpse.pose);
     if (changed) void this.saveProgress();
     this.entryDelay = Math.max(0, this.entryDelay - dt);

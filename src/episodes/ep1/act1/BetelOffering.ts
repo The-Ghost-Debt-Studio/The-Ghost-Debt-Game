@@ -62,6 +62,8 @@ export class BetelOffering {
   private leavesBlack = false;
   private leavesNoticed = false;
   private time = 0;
+  private readonly reducedMotion =
+    typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   constructor(
     private readonly game: Game,
@@ -82,7 +84,43 @@ export class BetelOffering {
     ctx.stroke();
     this.ring.hasAlpha = true;
     this.ring.update();
-    this.trayAt = level.markers.get("betel_tray")?.position.clone() ?? null;
+    const markerPos = level.markers.get("betel_tray")?.position.clone() ?? null;
+    if (markerPos) {
+      // Seat the lacquer tray cleanly on the front open surface of `offering_stand` so it
+      // and all 5 offerings clear the ancestral altar cabinet and key recess behind it.
+      const standMeshes = area.container.meshes.filter((m) =>
+        /^offering_stand(_primitive\d+)?$/.test(m.name),
+      );
+      const cabinetMeshes = area.container.meshes.filter((m) =>
+        /^(hall_altar_cabinet|altar_key_recess)(_primitive\d+)?$/.test(m.name),
+      );
+      if (standMeshes.length > 0) {
+        let minX = Infinity;
+        let maxX = -Infinity;
+        let minZ = Infinity;
+        let maxZ = -Infinity;
+        let maxY = -Infinity;
+        for (const m of standMeshes) {
+          m.computeWorldMatrix(true);
+          const b = m.getBoundingInfo().boundingBox;
+          minX = Math.min(minX, b.minimumWorld.x);
+          maxX = Math.max(maxX, b.maximumWorld.x);
+          minZ = Math.min(minZ, b.minimumWorld.z);
+          maxZ = Math.max(maxZ, b.maximumWorld.z);
+          maxY = Math.max(maxY, b.maximumWorld.y);
+        }
+        let cabinetFrontZ = -Infinity;
+        for (const m of cabinetMeshes) {
+          m.computeWorldMatrix(true);
+          cabinetFrontZ = Math.max(cabinetFrontZ, m.getBoundingInfo().boundingBox.maximumWorld.z);
+        }
+        markerPos.x = (minX + maxX) * 0.5;
+        markerPos.y = maxY + 0.002;
+        const standFrontSeatZ = maxZ - 0.2;
+        markerPos.z = Math.max((minZ + maxZ) * 0.5 + 0.04, standFrontSeatZ, cabinetFrontZ + 0.215);
+      }
+    }
+    this.trayAt = markerPos;
     for (const m of level.interactables) {
       const item = m.extras.item as Offering | "betel_tray" | undefined;
       if (
@@ -151,9 +189,10 @@ export class BetelOffering {
     for (const [slot, disc] of this.slotDiscs) {
       if (!disc.material) continue;
       const target = game.interaction.focus === slotId(slot) ? 0.85 : 0;
-      const snap =
-        typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-      disc.material.alpha += (target - disc.material.alpha) * (snap ? 1 : 1 - Math.exp(-dt / 0.06));
+      const next =
+        disc.material.alpha +
+        (target - disc.material.alpha) * (this.reducedMotion ? 1 : 1 - Math.exp(-dt / 0.06));
+      if (Math.abs(next - disc.material.alpha) > 1e-4) disc.material.alpha = next;
     }
     // One entry at a time: the book turns to each and Sora's hand writes it in.
     const book = game.sketchbook;
@@ -285,7 +324,7 @@ export class BetelOffering {
       // New tray contents need to join the nearby lights, too.
       for (const id of this.area.level.flames.keys()) {
         const light = game.scene.getLightByName(id);
-        if (!(light instanceof PointLight)) continue;
+        if (!(light instanceof PointLight) || !light.includedOnlyMeshes.length) continue;
         const list = light.includedOnlyMeshes.filter((m) => !m.isDisposed());
         if (Vector3.Distance(light.getAbsolutePosition(), model.position) < light.range + 0.1)
           list.push(...model.getChildMeshes<Mesh>(false));

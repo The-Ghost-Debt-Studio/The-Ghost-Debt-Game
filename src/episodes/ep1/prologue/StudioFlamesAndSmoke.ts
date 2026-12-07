@@ -2,12 +2,14 @@ import { Constants } from "@babylonjs/core/Engines/constants";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
-import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
+import "@babylonjs/core/Particles/particleSystemComponent";
 import type { Scene } from "@babylonjs/core/scene";
 import { seededRandom } from "@/audio/synth";
 import { FLAME_COLOR } from "@/render/renderSetup";
@@ -39,11 +41,16 @@ interface IncenseEmitter {
 }
 
 interface SmokeWisp {
-  mesh: Mesh;
   active: boolean;
   age: number;
   life: number;
   origin: Vector3;
+  x: number;
+  y: number;
+  z: number;
+  size: number;
+  scaleY: number;
+  alpha: number;
   driftX: number;
   driftZ: number;
   curlFreq: number;
@@ -72,7 +79,7 @@ export class StudioFlamesAndSmoke {
   private readonly flameMat: PBRMaterial;
   private readonly haloMat: PBRMaterial;
   private readonly emberMat: PBRMaterial;
-  private readonly smokeMat: PBRMaterial;
+  private readonly smokeSystem: ParticleSystem;
   private readonly smokeTex: DynamicTexture;
   private readonly altarCandleLight: PointLight | null = null;
   private readonly altarIncenseLight: PointLight | null = null;
@@ -164,12 +171,13 @@ export class StudioFlamesAndSmoke {
       addCandle(`altar_${k}`, "altar", mk, p, 0.84, 3.2 + k * 1.9);
     }
 
-    // Limit tiny local candle/incense micro-lights strictly to nearby meshes so they don't add
-    // extra fragment-shader lighting passes across every wall and prop in the shophouse.
-    const excludeFar = (light: PointLight, at: Vector3, reach: number) => {
-      light.excludedMeshes = scene.meshes.filter((m) => {
+    // Limit tiny local candle/incense micro-lights strictly to nearby meshes via includedOnlyMeshes
+    // so newly added scene meshes never inherit them and fragment shaders stay lean.
+    const scopeNear = (light: PointLight, at: Vector3, reach: number) => {
+      light.includedOnlyMeshes = scene.meshes.filter((m) => {
+        if (!m.isVisible || m.getTotalVertices() === 0) return false;
         const s = m.getBoundingInfo().boundingSphere;
-        return Vector3.Distance(s.centerWorld, at) >= reach + s.radiusWorld;
+        return Vector3.Distance(s.centerWorld, at) < reach + s.radiusWorld;
       });
     };
 
@@ -184,7 +192,7 @@ export class StudioFlamesAndSmoke {
       light.intensity = this.altarCandleBase;
       light.range = 2.6;
       light.shadowEnabled = false;
-      excludeFar(light, at, light.range);
+      scopeNear(light, at, light.range);
       this.altarCandleLight = light;
     }
 
@@ -226,7 +234,7 @@ export class StudioFlamesAndSmoke {
       glow.intensity = this.studioIncenseBase;
       glow.range = 0.65;
       glow.shadowEnabled = false;
-      excludeFar(glow, at, glow.range);
+      scopeNear(glow, at, glow.range);
       this.studioIncenseLight = glow;
     }
     const altarIncensePositions: Vector3[] = [];
@@ -249,36 +257,24 @@ export class StudioFlamesAndSmoke {
       glow.intensity = this.altarIncenseBase;
       glow.range = 0.85;
       glow.shadowEnabled = false;
-      excludeFar(glow, at, glow.range);
+      scopeNear(glow, at, glow.range);
       this.altarIncenseLight = glow;
     }
 
-    // 3. Lightweight pooled curling smoke wisps sharing ONE single WebGPU material (mesh.visibility fades each wisp!)
-    this.smokeMat = new PBRMaterial("M_studio_smoke", scene);
-    this.smokeMat.albedoTexture = this.smokeTex;
-    this.smokeMat.opacityTexture = this.smokeTex;
-    this.smokeMat.emissiveTexture = this.smokeTex;
-    this.smokeMat.emissiveColor = new Color3(0.32, 0.33, 0.35);
-    this.smokeMat.disableLighting = true;
-    this.smokeMat.alpha = 1;
-    this.smokeMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-    this.smokeMat.disableDepthWrite = true;
-    this.smokeMat.zOffset = -1;
-
+    // 3. Single-draw-call ParticleSystem rendering all 36 curling smoke wisps (replaces 36 alpha meshes).
     const poolSize = 36;
     for (let i = 0; i < poolSize; i++) {
-      const mesh = CreatePlane(`vfx_smoke_${i}`, { size: 1 }, scene);
-      mesh.billboardMode = Mesh.BILLBOARDMODE_ALL;
-      mesh.material = this.smokeMat;
-      mesh.isPickable = false;
-      mesh.isVisible = false;
-      mesh.visibility = 0;
       this.wisps.push({
-        mesh,
         active: false,
         age: 0,
         life: 3,
         origin: Vector3.Zero(),
+        x: 0,
+        y: -50,
+        z: 0,
+        size: 0.02,
+        scaleY: 1,
+        alpha: 0,
         driftX: 0,
         driftZ: 0,
         curlFreq: 2,
@@ -291,6 +287,44 @@ export class StudioFlamesAndSmoke {
         spin: 0,
       });
     }
+    const ps = new ParticleSystem("studio_smoke_wisps", poolSize, scene);
+    ps.particleTexture = this.smokeTex;
+    ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    ps.emitter = Vector3.Zero();
+    ps.minLifeTime = 1e6;
+    ps.maxLifeTime = 1e6;
+    ps.emitRate = 0;
+    ps.manualEmitCount = poolSize;
+    ps.minEmitPower = 0;
+    ps.maxEmitPower = 0;
+    ps.color1 = new Color4(0.65, 0.67, 0.7, 0);
+    ps.color2 = new Color4(0.65, 0.67, 0.7, 0);
+    ps.colorDead = new Color4(0.65, 0.67, 0.7, 0);
+    ps.updateFunction = (particles) => {
+      const wisps = this.wisps;
+      const n = Math.min(particles.length, wisps.length);
+      for (let i = 0; i < n; i++) {
+        const p = particles[i];
+        const w = wisps[i];
+        p.age = 0;
+        if (!w.active || w.alpha <= 0.001) {
+          p.position.set(0, -50, 0);
+          p.size = 0;
+          p.color.a = 0;
+        } else {
+          p.position.set(w.x, w.y, w.z);
+          p.size = w.size;
+          p.scale.set(1, w.scaleY);
+          p.color.set(0.65, 0.67, 0.7, w.alpha);
+        }
+      }
+    };
+    ps.start();
+    this.smokeSystem = ps;
+    scene.onDisposeObservable.addOnce(() => {
+      ps.dispose();
+      this.smokeTex.dispose();
+    });
 
     // Pre-seed gentle rising smoke plumes above every lit incense stick so frame 1 already looks alive!
     for (const inc of this.incenses) {
@@ -311,12 +345,28 @@ export class StudioFlamesAndSmoke {
     }
   }
 
+  /** Rebuilds the tiny local flame/incense micro-light lists after late rigid-hierarchy merging. */
+  refreshLightLists(): void {
+    const scopeNear = (light: PointLight | null) => {
+      if (!light) return;
+      const at = light.position;
+      const reach = light.range;
+      light.includedOnlyMeshes = this.scene.meshes.filter((m) => {
+        if (m.isDisposed() || !m.isVisible || m.getTotalVertices() === 0) return false;
+        const s = m.getBoundingInfo().boundingSphere;
+        return Vector3.Distance(s.centerWorld, at) < reach + s.radiusWorld;
+      });
+    };
+    scopeNear(this.altarCandleLight);
+    scopeNear(this.altarIncenseLight);
+    scopeNear(this.studioIncenseLight);
+  }
+
   /** Meshes to reveal briefly during warmup so smoke/flame shaders never compile mid-scare. */
   warmupMeshes(): AbstractMesh[] {
     return [
       ...this.candles.flatMap((c) => [c.flame, c.halo]),
       ...this.incenses.map((inc) => inc.emberHalo),
-      ...this.wisps.slice(0, 2).map((w) => w.mesh),
     ];
   }
 
@@ -527,14 +577,14 @@ export class StudioFlamesAndSmoke {
     }
 
     // 4. Advance all pooled smoke wisps in sinuous helical upward curls
-    for (const w of this.wisps) {
+    for (let i = 0; i < this.wisps.length; i++) {
+      const w = this.wisps[i];
       if (!w.active) continue;
       w.age += dt;
       const p = w.age / w.life;
       if (p >= 1) {
         w.active = false;
-        w.mesh.isVisible = false;
-        w.mesh.visibility = 0;
+        w.alpha = 0;
         continue;
       }
       const y = w.origin.y + w.age * w.riseSpeed;
@@ -545,14 +595,17 @@ export class StudioFlamesAndSmoke {
       const sz =
         Math.cos(w.age * w.curlFreq * 0.85 + w.phase * 1.3) * curl +
         (w.driftZ + wind * this.draughtZ * 0.22) * w.age;
-      w.mesh.position.set(w.origin.x + sx, y, w.origin.z + sz);
-      const szNow = w.baseSize + (w.endSize - w.baseSize) * Math.pow(p, 0.85);
-      w.mesh.scaling.set(szNow, szNow * (1.1 + 0.35 * p), 1);
+      w.x = w.origin.x + sx;
+      w.y = y;
+      w.z = w.origin.z + sz;
+      w.size = w.baseSize + (w.endSize - w.baseSize) * Math.pow(p, 0.85);
+      w.scaleY = 1.1 + 0.35 * p;
       // Smooth bell fade-in and gossamer fade-out
       const fadeIn = Math.min(1, p / 0.16);
       const fadeOut = Math.pow(1 - p, 1.35);
-      w.mesh.visibility = w.peakAlpha * fadeIn * fadeOut;
+      w.alpha = w.peakAlpha * fadeIn * fadeOut;
     }
+    void this.smokeSystem;
   }
 
   private spawnWisp(
@@ -585,10 +638,12 @@ export class StudioFlamesAndSmoke {
     slot.driftX = opts.driftX ?? (Math.random() - 0.5) * 0.022;
     slot.driftZ = opts.driftZ ?? (Math.random() - 0.5) * 0.022;
     slot.spin = (Math.random() - 0.5) * 0.6;
-    slot.mesh.position.copyFrom(at);
-    slot.mesh.scaling.set(opts.baseSize, opts.baseSize, 1);
-    slot.mesh.isVisible = true;
-    slot.mesh.visibility = 0;
+    slot.x = at.x;
+    slot.y = at.y;
+    slot.z = at.z;
+    slot.size = opts.baseSize;
+    slot.scaleY = 1;
+    slot.alpha = 0;
   }
 
   // ------------------------------------------------ procedural photorealistic textures

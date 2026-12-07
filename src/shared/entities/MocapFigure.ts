@@ -11,13 +11,29 @@ import { realiseInstances } from "@/core/areaLoader";
 
 const scratchL = new Matrix();
 const scratchP = new Matrix();
+const scratchPInv = new Matrix();
 const scratchRot = new Matrix();
+const scratchTmp1 = new Matrix();
+const scratchTmp2 = new Matrix();
+const scratchRes = new Matrix();
+const scratchChain: TransformNode[] = [];
+const scratchFace = new Vector3();
+const scratchTo3D = new Vector3();
+const scratchFaceHoriz = new Vector3();
+const scratchToHoriz = new Vector3();
+const scratchPitchAxis = new Vector3();
+const scratchForward = new Vector3();
+const scratchRight = new Vector3();
 
-/** Recomputes a node's world matrix from the top of its hierarchy down. */
+/** Recomputes a node's world matrix from the top of its hierarchy down (zero allocation). */
 function refresh(node: TransformNode): void {
-  const chain: TransformNode[] = [];
-  for (let n: Node | null = node; n; n = n.parent) if (n instanceof TransformNode) chain.unshift(n);
-  for (const n of chain) n.computeWorldMatrix(true);
+  scratchChain.length = 0;
+  for (let n: Node | null = node; n; n = n.parent) {
+    if (n instanceof TransformNode) scratchChain.push(n);
+  }
+  for (let i = scratchChain.length - 1; i >= 0; i--) {
+    scratchChain[i].computeWorldMatrix(true);
+  }
 }
 
 /** Rotates `node` around a world-space axis (right-handed axis) after its own rotation. */
@@ -29,12 +45,12 @@ function turnAboutWorldAxis(node: TransformNode, axis: Vector3, angle: number): 
   Matrix.FromQuaternionToRef(node.rotationQuaternion, scratchL);
   scratchP.copyFrom(parent ? parent.getWorldMatrix() : Matrix.IdentityReadOnly);
   scratchP.setTranslationFromFloats(0, 0, 0);
+  scratchP.invertToRef(scratchPInv);
   Matrix.RotationAxisToRef(axis, angle, scratchRot);
-  const result = scratchL
-    .multiply(scratchP)
-    .multiply(scratchRot)
-    .multiply(scratchP.clone().invert());
-  Quaternion.FromRotationMatrixToRef(result, node.rotationQuaternion);
+  scratchL.multiplyToRef(scratchP, scratchTmp1);
+  scratchTmp1.multiplyToRef(scratchRot, scratchTmp2);
+  scratchTmp2.multiplyToRef(scratchPInv, scratchRes);
+  Quaternion.FromRotationMatrixToRef(scratchRes, node.rotationQuaternion);
   node.rotationQuaternion.normalize();
 }
 
@@ -246,13 +262,13 @@ export class MocapFigure {
     const head = this.head;
     if (amount <= 0 || !head || !this.faceAxis) return;
     refresh(head);
-    const face = Vector3.TransformNormal(this.faceAxis, head.getWorldMatrix());
-    const to3D = target.subtract(head.getAbsolutePosition());
-    const horizLen = Math.hypot(to3D.x, to3D.z);
-    const faceHoriz = new Vector3(face.x, 0, face.z);
-    if (horizLen < 1e-4 || faceHoriz.lengthSquared() < 1e-6) return;
-    faceHoriz.normalize();
-    const toHoriz = new Vector3(to3D.x / horizLen, 0, to3D.z / horizLen);
+    Vector3.TransformNormalToRef(this.faceAxis, head.getWorldMatrix(), scratchFace);
+    target.subtractToRef(head.getAbsolutePosition(), scratchTo3D);
+    const horizLen = Math.hypot(scratchTo3D.x, scratchTo3D.z);
+    scratchFaceHoriz.set(scratchFace.x, 0, scratchFace.z);
+    if (horizLen < 1e-4 || scratchFaceHoriz.lengthSquared() < 1e-6) return;
+    scratchFaceHoriz.normalize();
+    scratchToHoriz.set(scratchTo3D.x / horizLen, 0, scratchTo3D.z / horizLen);
 
     const yawAngle =
       Math.max(
@@ -260,39 +276,29 @@ export class MocapFigure {
         Math.min(
           maxAngle,
           Math.atan2(
-            faceHoriz.z * toHoriz.x - faceHoriz.x * toHoriz.z,
-            Vector3.Dot(faceHoriz, toHoriz),
+            scratchFaceHoriz.z * scratchToHoriz.x - scratchFaceHoriz.x * scratchToHoriz.z,
+            Vector3.Dot(scratchFaceHoriz, scratchToHoriz),
           ),
         ),
       ) * amount;
 
     // Distribute yaw smoothly through upper spine -> 3 neck joints -> head for natural S-curve turns
-    for (const [node, share] of [
-      [this.spineUpper, 0.1],
-      [this.neckLow, 0.15],
-      [this.neckMid, 0.2],
-      [this.neck, 0.23],
-      [head, 0.32],
-    ] as const) {
-      if (!node) continue;
-      turnAboutWorldUp(node, yawAngle * share);
-    }
+    if (this.spineUpper) turnAboutWorldUp(this.spineUpper, yawAngle * 0.1);
+    if (this.neckLow) turnAboutWorldUp(this.neckLow, yawAngle * 0.15);
+    if (this.neckMid) turnAboutWorldUp(this.neckMid, yawAngle * 0.2);
+    if (this.neck) turnAboutWorldUp(this.neck, yawAngle * 0.23);
+    turnAboutWorldUp(head, yawAngle * 0.32);
 
     // Subtle vertical eye-line tracking (downward when towering over Sora, upward on stairs)
-    const targetPitch = Math.atan2(-to3D.y, horizLen);
+    const targetPitch = Math.atan2(-scratchTo3D.y, horizLen);
     const clampedPitch = Math.max(-0.34, Math.min(0.38, targetPitch)) * amount * 0.72;
     if (Math.abs(clampedPitch) > 0.01) {
-      const pitchAxis = Vector3.Cross(Vector3.UpReadOnly, toHoriz);
-      if (pitchAxis.lengthSquared() > 1e-5) {
-        pitchAxis.normalize();
-        for (const [node, share] of [
-          [this.neckMid, 0.22],
-          [this.neck, 0.3],
-          [head, 0.48],
-        ] as const) {
-          if (!node) continue;
-          turnAboutWorldAxis(node, pitchAxis, clampedPitch * share);
-        }
+      Vector3.CrossToRef(Vector3.UpReadOnly, scratchToHoriz, scratchPitchAxis);
+      if (scratchPitchAxis.lengthSquared() > 1e-5) {
+        scratchPitchAxis.normalize();
+        if (this.neckMid) turnAboutWorldAxis(this.neckMid, scratchPitchAxis, clampedPitch * 0.22);
+        if (this.neck) turnAboutWorldAxis(this.neck, scratchPitchAxis, clampedPitch * 0.3);
+        turnAboutWorldAxis(head, scratchPitchAxis, clampedPitch * 0.48);
       }
     }
   }
@@ -305,8 +311,8 @@ export class MocapFigure {
    */
   distortHorror(d: HorrorDistortion): void {
     const yaw = this.root.rotation.y;
-    const forward = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-    const right = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const forward = scratchForward.set(Math.sin(yaw), 0, Math.cos(yaw));
+    const right = scratchRight.set(Math.cos(yaw), 0, -Math.sin(yaw));
     const t = d.time ?? 0;
     const twitch = Math.max(0, Math.min(1, d.twitch ?? 0));
     const hunch = Math.max(0, Math.min(1, d.hunch ?? 0));

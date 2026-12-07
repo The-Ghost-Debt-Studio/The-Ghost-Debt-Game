@@ -2,8 +2,8 @@ import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSo
 import type { AudioSystem } from "./AudioSystem";
 import { STING_HIT, pressureBed, ringingEars, sting, type Sting } from "./sounds/dreadSounds";
 
-/** The pressure bed at full dread: quiet, haunting undertone under voices and footsteps. */
-const BED_MAX = 0.22;
+/** The pressure bed at full dread: subtle, brooding undertone under voices and footsteps. */
+const BED_MAX = 0.14;
 
 /**
  * The title screen's dread carried into the game: a pressure bed whose level
@@ -29,7 +29,10 @@ export class DreadScore {
     const audio = this.audio;
     if (!audio) return;
     const rate = audio.context.sampleRate;
+    const yieldSlice = () => new Promise<void>((r) => setTimeout(r, 0));
     const recordedBed = bedUrls?.length ? await audio.load(bedUrls) : null;
+    if (this.stopped) return;
+    if (!recordedBed) await yieldSlice();
     this.bed = await audio.sound(
       "dread_pressure",
       recordedBed ?? audio.buffer(pressureBed(rate), rate),
@@ -37,17 +40,22 @@ export class DreadScore {
       0,
     );
     this.bed.loop = true;
+    await yieldSlice();
+    if (this.stopped) return;
     this.ringing = await audio.sound(
       "dread_ringing",
       audio.buffer(ringingEars(rate), rate),
       "threat",
       1,
     );
-    for (const kind of ["rise", "shock", "drop", "swell"] as const)
+    for (const kind of ["rise", "shock", "drop", "swell"] as const) {
+      await yieldSlice();
+      if (this.stopped) return;
       this.stings.set(
         kind,
         await audio.sound(`dread_${kind}`, audio.buffer(sting(rate, kind), rate), "threat", 1),
       );
+    }
   }
 
   /** 0–1: how close the dark has come. The bed eases towards it over a few seconds. */

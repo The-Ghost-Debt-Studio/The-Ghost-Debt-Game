@@ -164,16 +164,16 @@ export class SurvivalAudio {
       holdingBreath ? 0.65 : 0,
     );
 
-    // 1. Dynamic cardiac heartbeat (inaudible below 0.22 drive so quiet exploration stays pure)
-    if (drive > 0.22 && this.beat) {
-      const norm = (drive - 0.22) / 0.78;
+    // 1. Dynamic cardiac heartbeat (silent during casual walking; swells strongly in real danger)
+    if (drive > 0.3 && this.beat) {
+      const norm = (drive - 0.3) / 0.7;
       const bpm = 64 + norm * 88;
       const interval = 60 / bpm;
       this.beatTimer -= dt;
       if (this.beatTimer <= 0) {
         this.beatTimer = interval;
         this.currentPulse = 0.35 + norm * 0.65;
-        this.beat.volume = Math.min(0.95, 0.16 + norm * 0.72);
+        this.beat.volume = Math.min(0.95, 0.14 + norm * 0.68);
         this.beat.playbackRate = 0.94 + norm * 0.16;
         this.beat.stop();
         this.beat.play();
@@ -182,18 +182,18 @@ export class SurvivalAudio {
       this.beatTimer = Math.min(this.beatTimer, 0.18);
     }
 
-    // 2. Heavy breathing / panting when winded or below 50% stamina (suppressed while holding breath)
-    if (!holdingBreath && (exhausted || stamina < 0.5)) {
-      const strain = exhausted ? 1 : Math.min(1, (0.5 - stamina) / 0.5);
-      const pace = 0.72 - strain * 0.28;
+    // 2. Heavy breathing / panting only when genuinely winded (exhausted or <28% stamina; suppressed while holding breath)
+    if (!holdingBreath && (exhausted || stamina < 0.28)) {
+      const strain = exhausted ? 1 : Math.min(1, (0.28 - stamina) / 0.28);
+      const pace = 0.88 - strain * 0.26;
       this.pantTimer -= dt;
       if (this.pantTimer <= 0) {
         this.pantTimer = pace;
         const sound = this.pantPhase % 2 === 0 ? this.pantIn : this.pantOut;
         this.pantPhase++;
         if (sound) {
-          sound.volume = (0.14 + strain * 0.34) * (exhausted ? 1.15 : 1);
-          sound.playbackRate = 0.94 + strain * 0.14 + (Math.random() - 0.5) * 0.06;
+          sound.volume = (0.09 + strain * 0.22) * (exhausted ? 1.15 : 1);
+          sound.playbackRate = 0.94 + strain * 0.12 + (Math.random() - 0.5) * 0.05;
           sound.stop();
           sound.play();
         }

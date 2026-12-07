@@ -99,59 +99,59 @@ def materials(m):
     if lab is None:
         lab = image_material("M_vroad_goods_labels", SHEET, rough=0.62)
     G["label"] = lab
-    for key, colour, alpha in (("glass", (0.1, 0.12, 0.12), 0.2), ("glass_amber", (0.3, 0.13, 0.02), 0.6),
-                               ("glass_green", (0.05, 0.2, 0.08), 0.55), ("glass_blue", (0.08, 0.13, 0.3), 0.5)):
+    for key, colour, alpha in (("glass", (0.1, 0.12, 0.12), 0.2), ("glass_amber", (0.20, 0.08, 0.012), 0.38),
+                               ("glass_green", (0.04, 0.16, 0.06), 0.45), ("glass_blue", (0.06, 0.10, 0.24), 0.45)):
         mt = p(key, colour, rough=0.03, alpha=alpha)
         mt.surface_render_method = "BLENDED"
         mt.use_backface_culling = False
-    for key, colour, rough in (("fish_sauce", (0.3, 0.1, 0.03), 0.08), ("soy", (0.04, 0.02, 0.01), 0.08),
-                               ("oil", (0.72, 0.5, 0.06), 0.06), ("petrol", (0.86, 0.42, 0.12), 0.05),
-                               ("orange", (0.9, 0.42, 0.06), 0.1), ("beer", (0.36, 0.16, 0.03), 0.08),
-                               ("chili", (0.55, 0.05, 0.02), 0.2), ("syrup", (0.25, 0.04, 0.03), 0.1),
-                               ("coffee", (0.09, 0.04, 0.02), 0.1), ("iced_coffee", (0.42, 0.24, 0.12), 0.15),
-                               ("tea", (0.5, 0.2, 0.05), 0.1), ("water", (0.55, 0.6, 0.58), 0.05)):
+    for key, colour, rough in (("fish_sauce", (0.16, 0.045, 0.012), 0.08), ("soy", (0.025, 0.012, 0.008), 0.08),
+                               ("oil", (0.36, 0.20, 0.025), 0.08), ("petrol", (0.24, 0.10, 0.016), 0.08),
+                               ("orange", (0.45, 0.14, 0.015), 0.1), ("beer", (0.20, 0.08, 0.014), 0.08),
+                               ("chili", (0.28, 0.028, 0.012), 0.22), ("syrup", (0.14, 0.022, 0.015), 0.12),
+                               ("coffee", (0.045, 0.02, 0.01), 0.1), ("iced_coffee", (0.20, 0.10, 0.045), 0.16),
+                               ("tea", (0.18, 0.065, 0.014), 0.12), ("water", (0.14, 0.17, 0.16), 0.06)):
         p(key, colour, rough=rough)
-    p("tinplate", (0.72, 0.72, 0.7), rough=0.32, metal=0.92)
-    p("chrome", (0.86, 0.86, 0.86), rough=0.12, metal=1.0)
-    p("brass", (0.72, 0.52, 0.22), rough=0.3, metal=1.0)
-    p("steel", (0.5, 0.5, 0.52), rough=0.38, metal=0.9)
-    p("cast_iron", (0.07, 0.07, 0.07), rough=0.55, metal=0.6)
-    p("black_paint", (0.025, 0.025, 0.028), rough=0.35, metal=0.1)
-    p("gold_paint", (0.62, 0.44, 0.12), rough=0.35, metal=0.7)
-    for key, colour in (("red", (0.5, 0.05, 0.04)), ("blue", (0.05, 0.14, 0.42)), ("green", (0.05, 0.3, 0.12)),
-                        ("yellow", (0.75, 0.55, 0.05)), ("white", (0.78, 0.77, 0.72)), ("pink", (0.82, 0.4, 0.5)),
-                        ("black", (0.02, 0.02, 0.022)), ("orange_plastic", (0.85, 0.32, 0.04)), ("cream", (0.8, 0.72, 0.55))):
-        p(f"plastic_{key}", colour, rough=0.42)
-    p("porcelain", (0.86, 0.85, 0.8), rough=0.18)
-    p("enamel_blue", (0.1, 0.22, 0.48), rough=0.2, metal=0.05)
-    p("cork", (0.5, 0.36, 0.2), rough=0.85)
-    p("rubber", (0.03, 0.03, 0.03), rough=0.75)
-    p("tyre", (0.035, 0.034, 0.032), rough=0.82)
-    p("inner_tube", (0.25, 0.05, 0.04), rough=0.6)
-    p("leather_black", (0.035, 0.03, 0.028), rough=0.42)
-    p("leather_red", (0.3, 0.04, 0.03), rough=0.45)
-    p("vinyl_cream", (0.62, 0.56, 0.44), rough=0.4)
-    p("noodles", (0.82, 0.62, 0.25), rough=0.55)
-    p("rice_noodles", (0.86, 0.84, 0.76), rough=0.5)
-    p("meat", (0.42, 0.08, 0.04), rough=0.3)
-    p("herbs", (0.08, 0.3, 0.06), rough=0.6)
-    p("lime", (0.22, 0.45, 0.08), rough=0.45)
-    p("chili_fresh", (0.62, 0.04, 0.02), rough=0.35)
-    p("egg", (0.8, 0.68, 0.52), rough=0.5)
-    p("candy", (0.7, 0.2, 0.25), rough=0.2)
-    p("candy_b", (0.9, 0.75, 0.2), rough=0.2)
-    p("candy_c", (0.2, 0.55, 0.3), rough=0.2)
-    p("bristle", (0.25, 0.2, 0.14), rough=0.8)
-    p("hair", (0.03, 0.025, 0.02), rough=0.6)
-    p("wax", (0.92, 0.88, 0.76), rough=0.4)
-    p("wax_red", (0.6, 0.06, 0.05), rough=0.4)
-    p("incense", (0.42, 0.12, 0.06), rough=0.8)
-    p("paper", (0.82, 0.78, 0.66), rough=0.85)
-    p("cardboard", (0.5, 0.38, 0.24), rough=0.9)
-    p("thread_red", (0.6, 0.05, 0.06), rough=0.7)
-    p("thread_blue", (0.06, 0.12, 0.45), rough=0.7)
-    p("thread_white", (0.82, 0.8, 0.74), rough=0.7)
-    p("thread_yellow", (0.8, 0.6, 0.1), rough=0.7)
+    p("tinplate", (0.36, 0.35, 0.33), rough=0.44, metal=0.85)
+    p("chrome", (0.44, 0.43, 0.40), rough=0.34, metal=0.88)
+    p("brass", (0.46, 0.32, 0.12), rough=0.38, metal=0.9)
+    p("steel", (0.24, 0.24, 0.25), rough=0.48, metal=0.82)
+    p("cast_iron", (0.055, 0.055, 0.058), rough=0.62, metal=0.6)
+    p("black_paint", (0.025, 0.025, 0.028), rough=0.38, metal=0.1)
+    p("gold_paint", (0.42, 0.28, 0.07), rough=0.38, metal=0.7)
+    for key, colour in (("red", (0.24, 0.028, 0.024)), ("blue", (0.035, 0.085, 0.18)), ("green", (0.035, 0.16, 0.065)),
+                        ("yellow", (0.36, 0.24, 0.025)), ("white", (0.48, 0.46, 0.41)), ("pink", (0.32, 0.16, 0.19)),
+                        ("black", (0.02, 0.02, 0.022)), ("orange_plastic", (0.38, 0.11, 0.018)), ("cream", (0.44, 0.38, 0.28))):
+        p(f"plastic_{key}", colour, rough=0.58)
+    p("porcelain", (0.44, 0.41, 0.36), rough=0.28)
+    p("enamel_blue", (0.045, 0.095, 0.20), rough=0.32, metal=0.05)
+    p("cork", (0.28, 0.19, 0.10), rough=0.88)
+    p("rubber", (0.03, 0.03, 0.03), rough=0.78)
+    p("tyre", (0.035, 0.034, 0.032), rough=0.84)
+    p("inner_tube", (0.18, 0.038, 0.03), rough=0.65)
+    p("leather_black", (0.035, 0.03, 0.028), rough=0.46)
+    p("leather_red", (0.12, 0.018, 0.016), rough=0.52)
+    p("vinyl_cream", (0.26, 0.21, 0.14), rough=0.70)
+    p("noodles", (0.42, 0.30, 0.11), rough=0.62)
+    p("rice_noodles", (0.48, 0.46, 0.40), rough=0.56)
+    p("meat", (0.11, 0.028, 0.014), rough=0.36)
+    p("herbs", (0.045, 0.15, 0.03), rough=0.68)
+    p("lime", (0.11, 0.22, 0.04), rough=0.52)
+    p("chili_fresh", (0.28, 0.022, 0.012), rough=0.40)
+    p("egg", (0.44, 0.35, 0.23), rough=0.58)
+    p("candy", (0.18, 0.042, 0.045), rough=0.32)
+    p("candy_b", (0.28, 0.16, 0.035), rough=0.32)
+    p("candy_c", (0.06, 0.13, 0.055), rough=0.32)
+    p("bristle", (0.20, 0.15, 0.10), rough=0.84)
+    p("hair", (0.03, 0.025, 0.02), rough=0.62)
+    p("wax", (0.56, 0.50, 0.38), rough=0.46)
+    p("wax_red", (0.32, 0.032, 0.028), rough=0.46)
+    p("incense", (0.26, 0.08, 0.04), rough=0.84)
+    p("paper", (0.46, 0.42, 0.34), rough=0.88)
+    p("cardboard", (0.32, 0.23, 0.14), rough=0.92)
+    p("thread_red", (0.22, 0.025, 0.028), rough=0.76)
+    p("thread_blue", (0.04, 0.08, 0.26), rough=0.76)
+    p("thread_white", (0.50, 0.48, 0.42), rough=0.76)
+    p("thread_yellow", (0.38, 0.28, 0.05), rough=0.76)
     p("felt_green", (0.04, 0.16, 0.08), rough=0.95)
     p("velvet_red", (0.3, 0.02, 0.03), rough=0.95)
     p("gum_pink", (0.75, 0.32, 0.35), rough=0.3)
@@ -174,7 +174,7 @@ def materials(m):
     p("orange_fruit", (0.72, 0.26, 0.03), rough=0.46)
     p("ash_grey", (0.46, 0.43, 0.39), rough=0.95)
     p("steel_dark", (0.15, 0.16, 0.17), rough=0.44, metal=0.82)
-    p("machinery_blue", (0.065, 0.13, 0.22), rough=0.48, metal=0.22)
+    p("machinery_blue", (0.042, 0.075, 0.12), rough=0.54, metal=0.22)
     p("toolbox_red", (0.30, 0.036, 0.032), rough=0.42, metal=0.16)
     p("jerry_yellow", (0.58, 0.41, 0.045), rough=0.48)
     p("aluminum_cast", (0.46, 0.47, 0.49), rough=0.34, metal=0.88)
@@ -494,9 +494,9 @@ BOTTLES = {
     # A litre of cooking oil in square-shouldered glass.
     "oil": ([(0.0, 0.0), (0.036, 0.0), (0.04, 0.008), (0.04, 0.2), (0.036, 0.225), (0.018, 0.25), (0.014, 0.275),
              (0.014, 0.29)], "oil", "glass", "screw"),
-    # Petrol sold by the litre in old spirit bottles, plugged with a twist of plastic.
+    # Petrol sold by the litre in old spirit/amber bottles, plugged with a weathered cork & tin collar.
     "petrol": ([(0.0, 0.0), (0.034, 0.0), (0.038, 0.008), (0.038, 0.19), (0.033, 0.215), (0.016, 0.24),
-                (0.0125, 0.275), (0.0135, 0.285)], "petrol", "glass", "cork"),
+                (0.0125, 0.275), (0.0135, 0.285)], "petrol", "glass_amber", "cork"),
     # Rice spirit in a flat-shouldered clear flask.
     "spirit": ([(0.0, 0.0), (0.03, 0.0), (0.033, 0.006), (0.033, 0.16), (0.022, 0.185), (0.012, 0.2), (0.011, 0.23),
                 (0.012, 0.235)], "water", "glass", "screw"),
@@ -535,8 +535,11 @@ def bottle(K, M, kind="beer", liquid=None, glass=None, label=None, fill=0.82, se
         lathe(K[key], [(rn + 0.0015, top - 0.016), (rn + 0.0025, top - 0.015), (rn + 0.0025, top + 0.002),
                        (rn + 0.001, top + 0.004), (0.0, top + 0.004)], M, segs=16, cap_bottom=True)
     elif cap_kind == "cork":
-        lathe(K["plastic_red"], [(rn * 0.9, top - 0.012), (rn * 1.08, top + 0.004), (rn * 0.9, top + 0.016),
-                                 (rn * 0.4, top + 0.026), (0.0, top + 0.028)], M, segs=10, cap_bottom=True)
+        # Realistic weathered cork stopper + rolled dark tinplate neck seal (NOT a neon-red plastic nipple!)
+        lathe(K["cork"], [(rn * 0.82, top - 0.014), (rn * 0.86, top + 0.001), (rn * 0.94, top + 0.004),
+                          (rn * 0.92, top + 0.013), (rn * 0.75, top + 0.015), (0.0, top + 0.015)], M, segs=12, cap_bottom=True)
+        lathe(K["tinplate"], [(rn + 0.0008, top - 0.016), (rn + 0.0014, top - 0.015),
+                              (rn + 0.0014, top + 0.002), (rn * 0.94, top + 0.003)], M, segs=12, cap_bottom=False)
     if label:
         r = prof[3][0] + 0.0008
         z0 = body * 0.3
@@ -562,24 +565,47 @@ def tin(K, M, r, h, label=None, lid="tinplate", seams=True, segs=18, open_top=Fa
         band(K["label"], r + 0.0006, 0.012, h - 0.012, M, wrap_rect(label), segs=segs + 2)
 
 
-def jar(K, M, r, h, label=None, contents=None, lid="plastic_red", segs=16):
-    """A glass jar with a screw lid, filled with `contents` (sweets, pickles, sugar)."""
-    prof = [(0.0, 0.0), (r - 0.006, 0.0), (r, 0.006), (r, h - 0.02), (r - 0.008, h - 0.01), (r - 0.008, h)]
+def jar(K, M, r, h, label=None, contents=None, lid="tinplate", segs=16):
+    """A glass jar with a rolled metal screw lid, filled with discrete layered culinary goods
+    (tamarind sweets, pickled chilies, palm sugar chunks — never solid neon cartoon cylinders!)."""
+    prof = [(0.0, 0.0), (r - 0.006, 0.0), (r, 0.006), (r, h - 0.022), (r - 0.008, h - 0.010), (r - 0.008, h)]
     lathe(K["glass"], prof, M, segs=segs)
-    lathe(K[lid], [(r - 0.006, h - 0.012), (r - 0.003, h - 0.011), (r - 0.003, h + 0.012), (r - 0.006, h + 0.016),
-                   (0.0, h + 0.017)], M, segs=segs)
-    if contents == "sweets":
-        rng = np.random.default_rng(int(abs(M.translation.x * 1000 + M.translation.y * 77)) % 9999)
+    # Rolled beaded screw lid
+    lathe(K[lid], [(r - 0.006, h - 0.012), (r - 0.002, h - 0.011), (r - 0.002, h + 0.012), (r - 0.005, h + 0.015),
+                   (0.0, h + 0.016)], M, segs=segs)
+    rng = np.random.default_rng(int(abs(M.translation.x * 1000 + M.translation.y * 77 + r * 500)) % 9999)
+    if contents in ("sweets", "candy_b", "candy_c"):
+        # Discrete layered artisanal tamarind / palm-sugar / dried-fruit chunks packed organically inside jar
         fill = h * 0.72
-        lathe(K["candy"], [(0.0, 0.004), (r * 0.9, 0.004), (r * 0.9, fill * 0.9), (0.0, fill * 0.9)], M, segs=segs - 4)
-        for _ in range(14):
-            a, d = rng.uniform(0, math.tau), r * 0.78 * math.sqrt(rng.random())
-            sphere(K[("candy", "candy_b", "candy_c")[int(rng.integers(3))]], M,
-                   (math.cos(a) * d, math.sin(a) * d, fill * 0.9 + rng.uniform(-0.004, 0.006)), 0.008, 8, 5)
+        palette = ("cork", "candy_b", "candy") if contents == "sweets" else (
+            ("candy_b", "cork", "cardboard") if contents == "candy_b" else ("cork", "candy_c", "herbs")
+        )
+        # Recessed dark inner shadow core so no empty gaps show through the middle
+        lathe(K[palette[0]], [(0.0, 0.005), (r * 0.68, 0.005), (r * 0.66, fill * 0.82), (0.0, fill * 0.84)], M, segs=10)
+        # 26 discrete sculpted pieces pressing visibly against the clear glass wall & heaped at top
+        for layer in range(4):
+            zl = 0.016 + layer * ((fill - 0.024) / 3.4)
+            n_ring = 6 if layer < 3 else 5
+            for j in range(n_ring):
+                a = j * (math.tau / n_ring) + layer * 0.55 + rng.uniform(-0.18, 0.18)
+                d = r * (0.64 if layer < 3 else rng.uniform(0.18, 0.54))
+                ck = palette[(layer + j) % len(palette)]
+                sphere(K[ck], M, (math.cos(a) * d, math.sin(a) * d, zl + rng.uniform(-0.003, 0.004)),
+                       r * rng.uniform(0.18, 0.24), 7, 5, scale=(1.15, 0.88, 0.78))
+    elif contents == "chili":
+        # Dark amber-red chili pickle brine + visible whole pickled red chilies & garlic cloves
+        fill = h * 0.72
+        lathe(K["fish_sauce"], [(0.0, 0.005), (r * 0.86, 0.005), (r * 0.86, fill), (0.0, fill + 0.002)], M, segs=12)
+        for j in range(10):
+            a = j * 0.65 + rng.uniform(-0.15, 0.15)
+            d = r * rng.uniform(0.55, 0.76)
+            zc = rng.uniform(0.02, fill - 0.015)
+            ck = "chili_fresh" if j % 3 != 0 else "egg"
+            sphere(K[ck], M, (math.cos(a) * d, math.sin(a) * d, zc), r * 0.17, 7, 5, scale=(0.65, 0.65, 1.8))
     elif contents:
-        lathe(K[contents], [(0.0, 0.004), (r * 0.9, 0.004), (r * 0.9, h * 0.75), (0.0, h * 0.76)], M, segs=segs - 4)
+        lathe(K[contents], [(0.0, 0.005), (r * 0.86, 0.005), (r * 0.86, h * 0.72), (0.0, h * 0.73)], M, segs=segs - 4)
     if label:
-        band(K["label"], r + 0.0006, h * 0.25, h * 0.62, M, wrap_rect(label), segs=segs + 2)
+        band(K["label"], r + 0.0008, h * 0.22, h * 0.58, M, wrap_rect(label), segs=segs + 2)
 
 
 def carton(K, M, sx, sy, sz, face, front_axis="y"):
@@ -606,7 +632,21 @@ def bowl(K, M, r, h, key="porcelain", rim=None, inner=None, segs=18):
     if rim:
         lathe(K[rim], [(r * 0.995, h - 0.006), (r * 1.002, h - 0.005), (r * 1.002, h - 0.001), (r * 0.995, h)], M,
               segs=segs, cap_bottom=False)
-    if inner:
+    if inner == "rice_noodles":
+        # Savory Cambodian kuy teav broth + tangled rice-noodle mound + chopped herbs & sliced chili (not a flat white disc!)
+        lathe(K["tea"], [(0.0, h * 0.56), (r * 0.84, h * 0.56), (0.0, h * 0.57)], M, segs=segs - 4, cap_bottom=False)
+        noodle_nest(K, M @ T(0.0, 0.0, h * 0.54), r=r * 0.58, key="rice_noodles", seed=73)
+        rng_b = np.random.default_rng(79)
+        for _ in range(9):
+            a_h = rng_b.uniform(0, math.tau)
+            d_h = r * 0.52 * math.sqrt(rng_b.random())
+            boxm(K["herbs"], M @ T(math.cos(a_h) * d_h, math.sin(a_h) * d_h, h * 0.68, yaw=rng_b.uniform(0, 6)),
+                 (0, 0, 0), (0.010, 0.005, 0.003), bevel=0.001)
+        for _ in range(3):
+            a_c = rng_b.uniform(0, math.tau)
+            d_c = r * 0.44 * math.sqrt(rng_b.random())
+            sphere(K["chili_fresh"], M, (math.cos(a_c) * d_c, math.sin(a_c) * d_c, h * 0.69), 0.0045, 6, 4, scale=(1.4, 0.7, 0.4))
+    elif inner:
         lathe(K[inner], [(0.0, h * 0.55), (r * 0.86, h * 0.55), (r * 0.82, h * 0.62), (0.0, h * 0.66)], M, segs=segs - 4,
               cap_bottom=False)
 
@@ -617,15 +657,17 @@ def bowl_stack(K, M, n, r=0.075, h=0.05, key="porcelain", rim="enamel_blue"):
 
 
 def tumbler(K, M, r=0.032, h=0.11, liquid=None, ice=False):
-    """A ribbed drinking glass, its drink and the ice in it."""
-    prof = [(0.0, 0.0), (r * 0.86, 0.0), (r * 0.9, 0.006), (r, h), (r - 0.002, h)]
-    lathe(K["glass"], prof, M, segs=16, cap_bottom=True)
+    """A faceted Cambodian café drinking glass with thick base, clearly recessed dark drink & floating ice."""
+    prof = [(0.0, 0.0), (r * 0.80, 0.0), (r * 0.84, 0.012), (r * 0.92, h * 0.55), (r, h),
+            (r - 0.003, h), (r * 0.84, h * 0.52), (r * 0.76, 0.014), (0.0, 0.014)]
+    lathe(K["glass"], prof, M, segs=12, cap_bottom=True)
     if liquid:
-        lathe(K[liquid], [(0.0, 0.006), (r * 0.84, 0.006), (r * 0.93, h * 0.72), (0.0, h * 0.72)], M, segs=12, cap_bottom=False)
+        lathe(K[liquid], [(0.0, 0.015), (r * 0.74, 0.015), (r * 0.84, h * 0.68), (0.0, h * 0.68)], M, segs=12, cap_bottom=False)
     if ice:
-        for k in range(3):
-            boxm(K["glass"], M @ T(0, 0, 0, yaw=k * 1.9), (r * 0.35 * math.cos(k * 2.1), r * 0.35 * math.sin(k * 2.1),
-                                                           h * 0.66 + k * 0.004), (0.016, 0.016, 0.014), bevel=0.003)
+        for k in range(4):
+            boxm(K["glass"], M @ T(0, 0, 0, yaw=k * 1.55, tilt=(0.2 * (k % 2), -0.18)),
+                 (r * 0.34 * math.cos(k * 1.7), r * 0.34 * math.sin(k * 1.7), h * 0.66 + (k % 2) * 0.007),
+                 (0.015, 0.015, 0.014), bevel=0.003)
 
 
 def spoon(K, M, key="porcelain"):
@@ -696,11 +738,14 @@ def clippers(K, M):
 
 
 def spray_bottle(K, M):
-    lathe(K["plastic_white"], [(0.0, 0.0), (0.03, 0.0), (0.032, 0.006), (0.032, 0.13), (0.02, 0.15), (0.012, 0.155),
-                               (0.012, 0.16)], M, segs=16)
-    lathe(K["water"], [(0.0, 0.004), (0.029, 0.004), (0.029, 0.08), (0.0, 0.08)], M, segs=12, cap_bottom=False)
-    boxm(K["plastic_red"], M, (0.004, 0, 0.18), (0.05, 0.022, 0.04), bevel=0.005)
-    boxm(K["plastic_red"], M, (0.012, 0, 0.152), (0.012, 0.012, 0.04), bevel=0.003)
+    """Vintage amber-glass barber/salon mist atomizer with brass collar, curved nozzle & dark rubber bulb."""
+    lathe(K["glass_amber"], [(0.0, 0.0), (0.028, 0.0), (0.032, 0.008), (0.033, 0.085), (0.024, 0.115),
+                             (0.012, 0.130), (0.012, 0.142)], M, segs=16)
+    lathe(K["tea"], [(0.0, 0.005), (0.028, 0.005), (0.029, 0.075), (0.0, 0.076)], M, segs=12, cap_bottom=False)
+    lathe(K["brass"], [(0.0, 0.136), (0.014, 0.136), (0.014, 0.156), (0.008, 0.162), (0.0, 0.162)], M, segs=14)
+    cylm(K["brass"], M, (0.0, 0.0, 0.154), (0.032, 0.0, 0.160), 0.0035, 0.0022, segs=6)
+    tube(K["cork"], M, [(0.0, 0.0, 0.154), (-0.022, 0.0, 0.152), (-0.038, 0.0, 0.136)], 0.003, segs=5)
+    sphere(K["leather_red"], M, (-0.052, 0.0, 0.120), 0.019, 10, 7, scale=(1.2, 0.9, 0.9))
 
 
 def spanner(K, M, length=0.18, key="chrome"):

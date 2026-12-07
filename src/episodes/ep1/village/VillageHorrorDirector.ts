@@ -17,19 +17,23 @@ import {
   MISTAKE,
   PACE,
   POWER,
+  bowlClatterDue,
   clothDue,
+  doorKnockDue,
   fieldSpots,
   hauntFlag,
-  houseDoorwayDue,
-  housePassRoute,
   hutDue,
   monksDue,
   onTrack,
+  overheadStepsDue,
+  photoDropDue,
   threadDue,
   walkwayDue,
+  wardrobeKnockDue,
   wellHeardDue,
   type VillageHauntId,
 } from "../data/villageHaunts";
+import { HousePoltergeist } from "./HousePoltergeist";
 import { PreaySightings } from "./PreaySightings";
 import { RoadLife } from "./RoadLife";
 import { VigilWrongness } from "./VigilWrongness";
@@ -57,6 +61,7 @@ export type VillageMistake = "ward" | "cord" | "clock";
 export class VillageHorrorDirector {
   readonly road: RoadLife;
   readonly sightings: PreaySightings;
+  readonly poltergeist: HousePoltergeist;
   readonly vigilWrong: VigilWrongness;
   readonly jar: JarFace;
   private time = 0;
@@ -65,6 +70,8 @@ export class VillageHorrorDirector {
   private vigilTime = 0;
   private nextLook = 0;
   private readonly forward = new Vector3();
+  private readonly sightDir = new Vector3();
+  private readonly sightRay = new Ray(Vector3.Zero(), Vector3.Forward(), 1);
   private readonly groundAt: (x: number, z: number) => number;
 
   constructor(
@@ -82,6 +89,7 @@ export class VillageHorrorDirector {
     this.road = new RoadLife(game);
     this.sightings = new PreaySightings(game, lights, villageAudio, preayAsset, groundAt);
     this.sightings.onSeenInField = () => this.night.hushDogs();
+    this.poltergeist = new HousePoltergeist(game, villageAudio);
     this.vigilWrong = new VigilWrongness(game, lights);
     this.jar = new JarFace(game);
     if (game.flags.get(hauntFlag("field"), false)) night.hushDogs();
@@ -95,6 +103,17 @@ export class VillageHorrorDirector {
       this.vigilWrong.load(),
       this.jar.load(),
     ]);
+    this.poltergeist.bindScene();
+  }
+
+  /** Enables dormant apparition and jar-face meshes during scene warmup so first scares never hitch. */
+  prepareWarm(): () => void {
+    const restoreSightings = this.sightings.prepareWarm();
+    const restoreJar = this.jar.prepareWarm();
+    return () => {
+      restoreSightings();
+      restoreJar();
+    };
   }
 
   /** True while a sighting or the jar's face is playing (the Krasue keeps away). */
@@ -136,6 +155,7 @@ export class VillageHorrorDirector {
     const feet = g.player.feet;
     g.camera.getDirectionToRef(Vector3.Forward(), this.forward);
     this.road.update(dt);
+    this.poltergeist.update(dt);
     this.vigilWrong.update(dt, feet);
     this.jar.update(dt);
     if (g.cutscene) {
@@ -173,16 +193,17 @@ export class VillageHorrorDirector {
         return;
       }
     }
-    // 4. Water poured at the well, heard from the track.
-    if (sightingReady && !done("well") && gateOpen && wellHeardDue(feet)) {
+    // 4. Unseen physical outdoor chores (well water pours + wet footprints; servants' hut falling comb)
+    // and Act I's second (and final) distant Preay sighting across the high covered walkway.
+    if (detailReady && !done("well") && gateOpen && wellHeardDue(feet)) {
       mark("well");
-      this.lastSighting = this.time;
+      this.lastDetail = this.time;
       this.sightings.well();
       return;
     }
-    if (sightingReady && !done("hut") && hutDue(feet, this.forward)) {
+    if (detailReady && !done("hut") && hutDue(feet, this.forward)) {
       mark("hut");
-      this.lastSighting = this.time;
+      this.lastDetail = this.time;
       this.sightings.hut();
       return;
     }
@@ -193,26 +214,41 @@ export class VillageHorrorDirector {
       return;
     }
 
-    // 5. Inside the stilt house: fast supernatural float right past Sora down the corridor,
-    // plus a Studio-style frozen apparition in the far doorway.
-    if (sightingReady && !done("housePass")) {
-      const route = housePassRoute(feet, this.forward);
-      if (route) {
-        mark("housePass");
-        this.lastSighting = this.time;
-        this.sightings.housePass(route);
-        return;
-      }
+    // 5. Inside the stilt house: unseen physical poltergeist haunts replace Act I indoor Preay spawns
+    // (direct Preay stalks/chases are saved for Act II HallwayWalker & Act III UnderHouseHunt/Escape).
+    if (detailReady && !done("doorKnock") && doorKnockDue(feet)) {
+      mark("doorKnock");
+      this.lastDetail = this.time;
+      this.poltergeist.triggerDoorKnock();
+      return;
     }
-    if (sightingReady && !done("houseDoorway") && houseDoorwayDue(feet, this.forward)) {
-      mark("houseDoorway");
-      this.lastSighting = this.time;
-      this.sightings.houseDoorway(HOUSE_DOORWAY_SPOT);
+    if (detailReady && !done("bowlClatter") && bowlClatterDue(feet)) {
+      mark("bowlClatter");
+      this.lastDetail = this.time;
+      this.poltergeist.triggerBowlClatter();
+      return;
+    }
+    if (detailReady && !done("photoDrop") && photoDropDue(feet, this.forward)) {
+      mark("photoDrop");
+      this.lastDetail = this.time;
+      this.poltergeist.triggerPhotoDrop();
+      return;
+    }
+    if (detailReady && !done("wardrobeKnock") && wardrobeKnockDue(feet)) {
+      mark("wardrobeKnock");
+      this.lastDetail = this.time;
+      this.poltergeist.triggerWardrobeKnock();
       return;
     }
 
     // 3. The vigil, at the funeral.
     if (!this.vigilRunning) return;
+    if (detailReady && !done("overheadSteps") && this.vigilTime > 30 && overheadStepsDue(feet)) {
+      mark("overheadSteps");
+      this.lastDetail = this.time;
+      this.poltergeist.triggerOverheadSteps();
+      return;
+    }
     if (detailReady && !done("thread") && this.vigilTime > 60 && threadDue(feet, this.forward)) {
       mark("thread");
       this.lastDetail = this.time;
@@ -255,10 +291,17 @@ export class VillageHorrorDirector {
       !/preay|^col_/.test(m.name);
     let clear = 0;
     for (const h of [1.7, 1.3, 0.95]) {
-      const target = new Vector3(spot.x, ground + h, spot.z);
-      const dir = target.subtract(eye);
+      const dir = this.sightDir.set(spot.x - eye.x, ground + h - eye.y, spot.z - eye.z);
       const length = dir.length();
-      const hit = scene.pickWithRay(new Ray(eye, dir.normalize(), length - 0.4), blocks, true);
+      if (length < 0.45) {
+        clear++;
+        continue;
+      }
+      dir.scaleInPlace(1 / length);
+      this.sightRay.origin.copyFrom(eye);
+      this.sightRay.direction.copyFrom(dir);
+      this.sightRay.length = length - 0.4;
+      const hit = scene.pickWithRay(this.sightRay, blocks, true);
       if (!hit?.hit) clear++;
     }
     return clear >= 2;
@@ -284,10 +327,17 @@ export class VillageHorrorDirector {
     beat:
       | "field"
       | "well"
+      | "wellAftermath"
       | "hut"
+      | "hutAftermath"
       | "walkway"
       | "housePass"
       | "houseDoorway"
+      | "doorKnock"
+      | "wardrobeKnock"
+      | "photoDrop"
+      | "bowlClatter"
+      | "overheadSteps"
       | "thread"
       | "monks"
       | "cloth"
@@ -300,8 +350,14 @@ export class VillageHorrorDirector {
       case "well":
         this.sightings.well();
         break;
+      case "wellAftermath":
+        this.sightings.stageAftermath("well");
+        break;
       case "hut":
         this.sightings.hut();
+        break;
+      case "hutAftermath":
+        this.sightings.stageAftermath("hut");
         break;
       case "walkway":
         this.sightings.walkway();
@@ -315,6 +371,13 @@ export class VillageHorrorDirector {
         break;
       case "houseDoorway":
         this.sightings.houseDoorway(HOUSE_DOORWAY_SPOT);
+        break;
+      case "doorKnock":
+      case "wardrobeKnock":
+      case "photoDrop":
+      case "bowlClatter":
+      case "overheadSteps":
+        this.poltergeist.stage(beat);
         break;
       case "thread":
         this.vigilWrong.pullThread();

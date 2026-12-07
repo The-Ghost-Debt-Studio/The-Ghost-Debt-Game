@@ -4,11 +4,13 @@ import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { RelicCraft } from "@/shared/RelicCraft";
+import { mergeRigidHierarchy } from "@/render/staticBatcher";
+import { studioBrandTextureUrl } from "../prologue/StudioKhmerLabels";
 import { villageBrandTextureUrl } from "../village/VillageBrandLibrary";
 import { WallTelephone } from "./WallTelephone";
 import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 
-/** The family have left: their note, a hall telephone and a prepared matchbox. */
+/** The family have left: their note, a hall telephone and a real-branded blessed safety matchbox. */
 export class ArrivalModels {
   readonly note;
   readonly phone;
@@ -17,8 +19,47 @@ export class ArrivalModels {
   private readonly telephone: WallTelephone;
   constructor(scene: Scene) {
     const c = new RelicCraft(scene);
-    const wood = c.surface("arrival_table", "#493021", "wood");
-    const paper = c.surface("arrival_note", "#d5c7a1", "paper");
+
+    const makeWebpPbr = (
+      name: string,
+      bcUrl: string,
+      nUrl: string | null,
+      hex: string,
+      roughness: number,
+      metallic = 0,
+      bumpLevel = 1.0,
+      clamp = false,
+    ): PBRMaterial => {
+      const m = new PBRMaterial(name, scene);
+      const wrap = clamp ? Texture.CLAMP_ADDRESSMODE : Texture.WRAP_ADDRESSMODE;
+      const bc = new Texture(bcUrl, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
+      bc.wrapU = wrap;
+      bc.wrapV = wrap;
+      bc.anisotropicFilteringLevel = 4;
+      m.albedoTexture = bc;
+      if (nUrl) {
+        const nt = new Texture(nUrl, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
+        nt.wrapU = wrap;
+        nt.wrapV = wrap;
+        nt.level = bumpLevel;
+        m.bumpTexture = nt;
+      }
+      m.albedoColor = Color3.FromHexString(hex).toLinearSpace();
+      m.roughness = roughness;
+      m.metallic = metallic;
+      m.maxSimultaneousLights = 8;
+      return m;
+    };
+
+    const wood = makeWebpPbr(
+      "M_arrival_table_teak",
+      villageBrandTextureUrl("prop_teak_aged_bc"),
+      villageBrandTextureUrl("prop_teak_aged_n"),
+      "#b8a894",
+      0.8,
+      0,
+      1.2,
+    );
     const table = c.root("arrival_note_table", [2.7, 0, -2.6]);
     c.box(table, "arrival_table_top", [0.65, 0.06, 0.5], [0, 0.75, 0], wood);
     for (const x of [-0.25, 0.25])
@@ -62,58 +103,138 @@ export class ArrivalModels {
     const telephone = (this.telephone = new WallTelephone(scene));
     this.phone = telephone.root;
     this.receiver = telephone.receiver;
-    // On the hall altar's step before Sok's photograph (Blender (0.05, 16.97), its top at
-    // 3.6 m): the old house's altar stood where the washing room is now, and the box hung
-    // in the air there (the user's "floating white box", Nov 24, 2026).
+
+    // Real-branded vintage Jönköpings Westra / Elephant Safety Matches (Straits & F.M.S.)
+    // on the hall altar step before Sok's photograph, tied in twisted crimson sacred thread!
     this.matches = c.root("arrival_blessed_matches", [-0.05, 3.6125, -16.97]);
-    c.box(this.matches, "arrival_matchbox", [0.095, 0.025, 0.065], [0, 0, 0], paper);
-    const striker = c.mat("arrival_matchbox_striker", "#563529", 0.97);
-    c.box(this.matches, "arrival_matchbox_drawer", [0.094, 0.021, 0.062], [0.0017, 0, 0], wood);
+    const sleeveBodyMat = makeWebpPbr(
+      "M_arrival_match_sleeve_body",
+      villageBrandTextureUrl("aged_cotton_linen_bc"),
+      villageBrandTextureUrl("paper_fiber_n"),
+      "#b8aa8a",
+      0.9,
+      0,
+      0.7,
+    );
+    const matchLabelMat = makeWebpPbr(
+      "M_arrival_match_label_real",
+      studioBrandTextureUrl("matchbox_label"),
+      villageBrandTextureUrl("paper_fiber_n"),
+      "#786e5c",
+      0.9,
+      0,
+      0.65,
+      true,
+    );
+    const strikerMat = makeWebpPbr(
+      "M_arrival_match_striker",
+      villageBrandTextureUrl("prop_dark_iron_bc"),
+      villageBrandTextureUrl("prop_dark_iron_n"),
+      "#6e3c2c",
+      0.96,
+      0,
+      1.35,
+    );
+    const trayWoodMat = makeWebpPbr(
+      "M_arrival_match_tray",
+      villageBrandTextureUrl("bamboo_culm_bc"),
+      villageBrandTextureUrl("bamboo_culm_n"),
+      "#c8b48c",
+      0.88,
+      0,
+      0.85,
+    );
+    const matchHeadMat = c.mat("arrival_match_head", "#6e1812", 0.78, 0);
+    const threadMat = makeWebpPbr(
+      "M_arrival_blessed_thread",
+      villageBrandTextureUrl("aged_cotton_linen_bc"),
+      villageBrandTextureUrl("aged_cotton_linen_n"),
+      "#480806",
+      0.96,
+      0,
+      1.15,
+    );
+
+    // Outer cardboard sleeve + real photographic Elephant Safety Matches top/bottom label panels
+    c.box(this.matches, "arrival_matchbox", [0.095, 0.025, 0.065], [0, 0, 0], sleeveBodyMat);
+    c.box(
+      this.matches,
+      "arrival_matchbox_art_top",
+      [0.091, 0.0012, 0.061],
+      [0, 0.0128, 0],
+      matchLabelMat,
+    );
+    // Gritty dark-brown phosphorus striker strips along both long sides
     for (const z of [-0.0328, 0.0328]) {
-      c.box(this.matches, "arrival_matchbox_striker", [0.08, 0.014, 0.001], [0, 0, z], striker);
-      for (let i = 0; i < 18; i++)
-        c.box(
-          this.matches,
-          "arrival_matchbox_striker_grain",
-          [0.001, 0.012, 0.0005],
-          [-0.036 + i * 0.004, 0, z * 1.02],
-          paper,
-        );
+      c.box(
+        this.matches,
+        "arrival_matchbox_striker",
+        [0.088, 0.018, 0.0012],
+        [0, 0, z],
+        strikerMat,
+      );
     }
-    const thread = c.surface("arrival_thread", "#8c352b", "cloth");
-    for (const x of [-0.002, 0, 0.002])
+    // Slightly pulled-out veneer inner match tray revealing real wooden matchsticks + red tips
+    c.box(
+      this.matches,
+      "arrival_matchbox_drawer",
+      [0.096, 0.021, 0.06],
+      [0.014, 0, 0],
+      trayWoodMat,
+    );
+    for (let k = -2; k <= 2; k++) {
+      const mz = k * 0.0085;
+      c.box(
+        this.matches,
+        `arrival_match_stick_${k}`,
+        [0.022, 0.003, 0.003],
+        [0.052, 0.002, mz],
+        trayWoodMat,
+      );
+      c.sphere(
+        this.matches,
+        `arrival_match_tip_${k}`,
+        [0.0055, 0.0042, 0.0042],
+        [0.062, 0.002, mz],
+        matchHeadMat,
+      );
+    }
+    // Multi-loop crimson sacred blessing cord wrapped tightly around the matchbox + knot
+    for (const x of [-0.003, 0, 0.003])
       c.tube(
         this.matches,
         "arrival_matchbox_red_thread",
         [
-          [x, -0.0128, -0.033],
-          [x, 0.0135, -0.033],
-          [x, 0.0135, 0.033],
-          [x, -0.0128, 0.033],
-          [x, -0.0128, -0.033],
+          [x, -0.013, -0.0335],
+          [x, 0.0138, -0.0335],
+          [x, 0.0138, 0.0335],
+          [x, -0.013, 0.0335],
+          [x, -0.013, -0.0335],
         ],
-        0.00055,
-        thread,
+        0.0007,
+        threadMat,
       );
     c.sphere(
       this.matches,
       "arrival_matchbox_knot",
-      [0.007, 0.003, 0.004],
-      [0, 0.014, 0.009],
-      thread,
+      [0.008, 0.0035, 0.0045],
+      [0, 0.0145, 0.009],
+      threadMat,
     );
     for (const side of [-1, 1])
       c.tube(
         this.matches,
         "arrival_matchbox_thread_end",
         [
-          [0, 0.014, 0.009],
-          [side * 0.009, 0.014, 0.014],
-          [side * 0.013, 0.0136, 0.012],
+          [0, 0.0145, 0.009],
+          [side * 0.01, 0.0145, 0.015],
+          [side * 0.015, 0.0138, 0.012],
         ],
-        0.0005,
-        thread,
+        0.0006,
+        threadMat,
       );
+    mergeRigidHierarchy(table);
+    mergeRigidHierarchy(this.matches);
   }
 
   updateTelephoneCord(heldEnd: Vector3 | null): void {

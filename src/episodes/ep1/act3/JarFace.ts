@@ -1,10 +1,13 @@
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
+import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { Scene } from "@babylonjs/core/scene";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Game } from "@/core/Game";
 import { applySkyShelter } from "@/render/skyShelter";
@@ -26,7 +29,10 @@ const WATER = new Color3(0.008, 0.009, 0.008);
 export class JarFace {
   private face: TransformNode | null = null;
   private water: Mesh | null = null;
+  private rippleRing: Mesh | null = null;
   private waterMaterial: PBRMaterial | null = null;
+  private rippleMaterial: PBRMaterial | null = null;
+  private waterBump: DynamicTexture | null = null;
   private slosh: StaticSound | null = null;
   private gasp: StaticSound | null = null;
   private run: ((t: number) => boolean) | null = null;
@@ -55,20 +61,50 @@ export class JarFace {
       // Only his body (his face) and his clouded eyes.
       const keep = /^sok_anatomical_(body|eye_[LR])/;
       const anchor = new TransformNode("jar_face_sok", scene);
+      const bodyMeshes: Mesh[] = [];
+      const eyeCenters: Vector3[] = [];
       for (const m of corpse.meshes) {
         m.isPickable = false;
         if (keep.test(m.name)) {
           m.setParent(anchor, true);
-          // Drowned: the skin greyed and wet, the water still running off it.
-          if (m.material instanceof PBRMaterial && /body/.test(m.name)) {
-            const wet = m.material.clone(`${m.material.name}_drowned`);
-            wet.albedoColor = new Color3(0.62, 0.66, 0.68);
-            wet.roughness = 0.22;
-            wet.metallic = 0;
-            wet.environmentIntensity = 1.2;
-            m.material = wet;
+          m.computeWorldMatrix(true);
+          if (/body/.test(m.name) && m instanceof Mesh) {
+            bodyMeshes.push(m);
+            if (m.material instanceof PBRMaterial) {
+              const wet = m.material.clone(`${m.material.name}_drowned`);
+              wet.albedoColor = new Color3(0.46, 0.5, 0.52);
+              wet.roughness = 0.16;
+              wet.metallic = 0;
+              wet.clearCoat.isEnabled = true;
+              wet.clearCoat.intensity = 0.74;
+              wet.clearCoat.roughness = 0.08;
+              wet.environmentIntensity = 1.25;
+              m.material = wet;
+            }
+          } else if (/eye_[LR]/.test(m.name)) {
+            eyeCenters.push(m.getBoundingInfo().boundingBox.centerWorld.clone());
+            if (m.material instanceof PBRMaterial) {
+              // Milky drowned cataract eyes that catch Sora's warm kerosene lantern light
+              const eyeMat = m.material.clone(`${m.material.name}_drowned_eye`);
+              eyeMat.albedoColor = new Color3(0.76, 0.8, 0.78);
+              eyeMat.emissiveColor = new Color3(0.05, 0.06, 0.055);
+              eyeMat.roughness = 0.04;
+              eyeMat.metallic = 0;
+              eyeMat.clearCoat.isEnabled = true;
+              eyeMat.clearCoat.intensity = 0.96;
+              eyeMat.clearCoat.roughness = 0.04;
+              m.material = eyeMat;
+            }
           }
         } else if (m.getTotalVertices() > 0) m.setEnabled(false);
+      }
+      // Trim all triangles outside a tight head-and-neck sphere around Sok's eyes in world space
+      // so his chest & shoulders can NEVER poke through the ceramic Martaban jar regardless of glTF axis!
+      if (eyeCenters.length > 0) {
+        const eyeMid = eyeCenters
+          .reduce((a, b) => a.addInPlace(b), Vector3.Zero())
+          .scaleInPlace(1 / eyeCenters.length);
+        for (const body of bodyMeshes) trimCorpseToHeadAndNeck(body, eyeMid);
       }
       anchor.setEnabled(false);
       this.face = anchor;
@@ -84,13 +120,40 @@ export class JarFace {
     this.water.isPickable = false;
     const water = new PBRMaterial("M_jar_face_water", scene);
     water.albedoColor = WATER;
-    water.metallic = 0;
-    water.roughness = 0.04;
-    water.environmentIntensity = 1.4;
+    water.metallic = 0.05;
+    water.roughness = 0.035;
+    water.clearCoat.isEnabled = true;
+    water.clearCoat.intensity = 0.9;
+    water.clearCoat.roughness = 0.04;
+    water.environmentIntensity = 1.5;
     water.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
     water.maxSimultaneousLights = 8;
+    if (typeof document !== "undefined") {
+      const rippleTex = makeWaterRippleNormal(scene);
+      water.bumpTexture = rippleTex;
+      this.waterBump = rippleTex;
+    }
     this.water.material = this.waterMaterial = water;
     this.water.setEnabled(false);
+
+    // Expanding translucent surface ripple ring when Sok's drowned face breaks the black water
+    const ringMat = new PBRMaterial("M_jar_face_ripple_ring", scene);
+    ringMat.albedoColor = new Color3(0.28, 0.3, 0.28);
+    ringMat.emissiveColor = new Color3(0.04, 0.045, 0.042);
+    ringMat.roughness = 0.06;
+    ringMat.metallic = 0;
+    ringMat.alpha = 0;
+    ringMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    ringMat.maxSimultaneousLights = 8;
+    this.rippleMaterial = ringMat;
+    this.rippleRing = CreateTorus(
+      "jar_face_water_ripple",
+      { diameter: JAR_WATER.radius * 1.15, thickness: 0.008, tessellation: 36 },
+      scene,
+    );
+    this.rippleRing.isPickable = false;
+    this.rippleRing.material = ringMat;
+    this.rippleRing.setEnabled(false);
     const audio = this.game.audio;
     if (!audio) return;
     const [slosh, gasp] = await Promise.all([
@@ -106,6 +169,18 @@ export class JarFace {
     if (gasp) this.gasp = await audio.sound("jar_face_gasp", gasp, "voice", 0.6);
   }
 
+  /** Enables dormant face and water meshes during scene warmup so the jar scare never hitches. */
+  prepareWarm(): () => void {
+    const faceWas = this.face?.isEnabled() ?? false;
+    const waterWas = this.water?.isEnabled() ?? false;
+    this.face?.setEnabled(true);
+    this.water?.setEnabled(true);
+    return () => {
+      this.face?.setEnabled(faceWas);
+      this.water?.setEnabled(waterWas);
+    };
+  }
+
   /** The hunt lifted a jar's lid: the first key piece's jar holds the face, once. */
   jarOpened(id: string, root: TransformNode, contents: TransformNode): void {
     if (id !== SCARE_JAR || this.run || this.game.flags.get(hauntFlag("jar"), false)) return;
@@ -119,7 +194,8 @@ export class JarFace {
     const eye = this.game.camera.globalPosition;
     const toward = eye.subtract(mouth);
     toward.y = 0;
-    toward.normalize();
+    if (toward.lengthSquared() < 1e-4) toward.set(0, 0, 1);
+    else toward.normalize();
     toward.scaleInPlace(JarFace.facing);
     // Lying, his head is to +x and his face up (+y). Tipped 40 degrees from upright: the
     // crown leans away from her and the face looks up into her eyes.
@@ -142,13 +218,19 @@ export class JarFace {
     const at = eyes.length
       ? eyes.reduce((a, b) => a.addInPlace(b), Vector3.Zero()).scaleInPlace(1 / eyes.length)
       : Vector3.Zero();
-    // The eyes just under the surface, the face in the middle of the jar's mouth.
+    // The eyes & drowned face break just through the dark rippling water in the jar's mouth.
     const top = mouth.subtract(at).add(toward.scale(-0.04));
-    top.y = mouth.y - 0.004 - at.y;
+    top.y = mouth.y + 0.028 - at.y;
     const low = top.add(new Vector3(0, -0.32, 0));
     water.position.copyFrom(mouth);
-    material.alpha = 1;
+    material.alpha = 0.78;
     water.setEnabled(true);
+    if (this.rippleRing) {
+      this.rippleRing.position.copyFrom(mouth);
+      this.rippleRing.position.y += 0.004;
+      this.rippleRing.scaling.set(0.35, 1, 0.35);
+      this.rippleRing.setEnabled(true);
+    }
     contents.setEnabled(false);
     face.position.copyFrom(low);
     const { lift, rise, stay, sink, clear } = JAR;
@@ -157,6 +239,18 @@ export class JarFace {
     this.run = (time) => {
       const t = time - start;
       face.setEnabled(t > lift && t < lift + rise + stay + sink);
+      if (this.waterBump) {
+        this.waterBump.uOffset = Math.sin(t * 2.2) * 0.04;
+        this.waterBump.vOffset = Math.cos(t * 1.9) * 0.04;
+      }
+      if (this.rippleRing && this.rippleMaterial) {
+        const waveAge = Math.max(0, t - lift);
+        const pulse = (waveAge * 1.1) % 1;
+        const activeRipple = t > lift && t < lift + rise + stay + sink;
+        this.rippleRing.setEnabled(activeRipple);
+        this.rippleRing.scaling.set(0.32 + pulse * 1.25, 1, 0.32 + pulse * 1.25);
+        this.rippleMaterial.alpha = activeRipple ? Math.sin(pulse * Math.PI) * 0.42 : 0;
+      }
       if (!broke && t > lift) {
         broke = true;
         if (this.slosh) {
@@ -171,9 +265,10 @@ export class JarFace {
       const eased = 1 - (1 - up) * (1 - up);
       Vector3.LerpToRef(low, top, eased * (1 - down * down), face.position);
       const k = Math.max(0, Math.min(1, (t - lift - rise - stay - sink) / clear));
-      material.alpha = 1 - k;
+      material.alpha = 0.78 * (1 - k);
       if (k < 1) return false;
       water.setEnabled(false);
+      this.rippleRing?.setEnabled(false);
       contents.setEnabled(true);
       return true;
     };
@@ -183,4 +278,70 @@ export class JarFace {
     this.time += dt;
     if (this.run && this.run(this.time)) this.run = null;
   }
+}
+
+/**
+ * Keeps only triangles belonging to Sok's head, face, and upper neck (within a 0.215 m sphere
+ * centered on his eyes in world space), guaranteeing zero torso/shoulder geometry can ever
+ * poke through the ceramic Martaban jar regardless of glTF axis orientation.
+ */
+function trimCorpseToHeadAndNeck(mesh: Mesh, eyeMidWorld: Vector3): void {
+  const pos = mesh.getVerticesData("position");
+  const idx = mesh.getIndices();
+  if (!pos || !idx || idx.length === 0) return;
+  mesh.computeWorldMatrix(true);
+  const world = mesh.getWorldMatrix();
+  const radiusSq = 0.215 * 0.215;
+  const v = new Vector3();
+  const inHead = new Uint8Array(pos.length / 3);
+  for (let vi = 0; vi < inHead.length; vi++) {
+    v.set(pos[vi * 3], pos[vi * 3 + 1], pos[vi * 3 + 2]);
+    Vector3.TransformCoordinatesToRef(v, world, v);
+    if (Vector3.DistanceSquared(v, eyeMidWorld) <= radiusSq) {
+      inHead[vi] = 1;
+    }
+  }
+  const kept: number[] = [];
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i],
+      b = idx[i + 1],
+      c = idx[i + 2];
+    if (inHead[a] && inHead[b] && inHead[c]) {
+      kept.push(a, b, c);
+    }
+  }
+  if (kept.length > 0 && kept.length < idx.length) {
+    mesh.setIndices(kept);
+    mesh.refreshBoundingInfo();
+  }
+}
+
+/** Procedural concentric dark water ripple normal map for the Martaban jar's black water surface. */
+function makeWaterRippleNormal(scene: Scene): DynamicTexture {
+  const S = 128;
+  const tex = new DynamicTexture("T_jar_water_ripple_n", S, scene, true);
+  const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
+  const img = ctx.createImageData(S, S);
+  const d = img.data;
+  const half = S * 0.5;
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const dx = (x - half) / half;
+      const dy = (y - half) / half;
+      const r = Math.hypot(dx, dy) + 1e-4;
+      const wave = Math.cos(r * 26) * Math.exp(-r * 1.4) * 0.55;
+      const nx = (dx / r) * wave;
+      const ny = (dy / r) * wave;
+      const nz = Math.sqrt(Math.max(0.1, 1 - nx * nx - ny * ny));
+      const i = (y * S + x) * 4;
+      d[i] = Math.round((nx * 0.5 + 0.5) * 255);
+      d[i + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      d[i + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      d[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  tex.update();
+  tex.level = 0.9;
+  return tex;
 }

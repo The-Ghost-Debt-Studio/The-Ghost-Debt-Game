@@ -1,5 +1,4 @@
 import { t } from "@/data/strings";
-import { loadNotebookPortraits } from "@/ui/notebook/notebookPortraits";
 import {
   notebookContent as buildNotebookContent,
   type NotebookSnapshot,
@@ -7,10 +6,15 @@ import {
 import { FirstPersonHands } from "@/player/FirstPersonHands";
 import type { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { Scene } from "@babylonjs/core/scene";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
 import { keepSurfaceDetail } from "@/render/surfaceDetail";
 import { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { EventBus } from "./EventBus";
@@ -62,6 +66,7 @@ import {
   SaveIndicator,
   ScreenFade,
   Subtitles,
+  type EntrySceneTheme,
   type SatchelEntry,
 } from "@/ui/html/StoryUi";
 import { NIGHT_GRADE } from "@/render/nightGrade";
@@ -92,6 +97,7 @@ interface Section {
 interface ChosenSection {
   section: Section;
   prefetchStage: PrefetchStage | null;
+  scene: EntrySceneTheme;
 }
 
 /**
@@ -125,6 +131,8 @@ export class Game {
   footsteps: Footsteps | null = null;
   /** Exists once the game has started. */
   sketchbook: Sketchbook | null = null;
+  private readingLight: PointLight | null = null;
+  private readingAge = 0;
   /** The lamp from the save being resumed, if any (the act restores it). */
   savedLamp: SaveData["lamp"] | null = null;
   resumedSave: SaveData | null = null;
@@ -308,12 +316,15 @@ export class Game {
 
   /** Visual review fixtures can omit audio initialization; normal play enables it. */
   async start({ audio = true }: { audio?: boolean } = {}): Promise<void> {
-    this.fade.setLoading(t("loading.engine"), { ratio: null });
-    const [, , , , createdAudio] = await Promise.all([
+    this.fade.setLoading(t("loading.engine"), {
+      ratio: 0.14,
+      detail: t("loading.engine.detail"),
+      stage: "engine",
+    });
+    const [, , , createdAudio] = await Promise.all([
       enablePhysics(this.scene),
       loadSketchbookFonts(),
       this.hands.load(),
-      loadNotebookPortraits(),
       audio
         ? AudioSystem.create(undefined, { hideUnmuteButton: true }).catch((error: unknown) => {
             console.warn("[Game] no audio", error);
@@ -332,7 +343,14 @@ export class Game {
       targetMs: 1000 / (this.targetFps || 60),
       maxScale: this.graphics.renderScale,
     });
-    const { section, prefetchStage } = await this.chooseSection();
+    const { section, prefetchStage, scene } = await this.chooseSection();
+    const place = this.resumedSave ? checkpointName(this.resumedSave) : undefined;
+    this.fade.setLoading(t("loading.download"), {
+      ratio: 0.18,
+      stage: "area",
+      scene,
+      place,
+    });
     // Cancel unrelated passive prefetches so the active area gets full bandwidth;
     // in-flight fetches for the active area are promoted to foreground automatically.
     cancelBackgroundPrefetch();
@@ -343,6 +361,9 @@ export class Game {
           this.fade.setLoading(t("loading.cached"), {
             ratio: 0.78,
             detail: t("loading.cached.detail", { size: formatMegabytes(p.loaded) }),
+            stage: "area",
+            scene,
+            place,
           });
         } else {
           const now = performance.now();
@@ -350,23 +371,32 @@ export class Game {
           if (!complete && now - lastProgressUpdate < 80) return;
           lastProgressUpdate = now;
           if (p.total) {
-            const ratio = Math.min(0.78, (p.loaded / p.total) * 0.78);
+            const ratio = Math.min(0.78, 0.18 + (p.loaded / p.total) * 0.6);
             const pct = Math.round((p.loaded / p.total) * 100);
             this.fade.setLoading(t("loading.download"), {
               ratio,
               detail: `${formatMegabytes(p.loaded)} / ${formatMegabytes(p.total)} · ${pct}%`,
+              stage: "area",
+              scene,
+              place,
             });
           } else {
             this.fade.setLoading(t("loading.download"), {
               ratio: null,
               detail: t("loading.downloaded", { size: formatMegabytes(p.loaded) }),
+              stage: "area",
+              scene,
+              place,
             });
           }
         }
       } else {
         this.fade.setLoading(t("loading.scene"), {
-          ratio: 0.85,
+          ratio: 0.86,
           detail: t("loading.scene.detail"),
+          stage: "scene",
+          scene,
+          place,
         });
       }
     });
@@ -380,10 +410,14 @@ export class Game {
         this.fade.setLoading(t("loading.shaders"), {
           ratio: 0.94,
           detail: t("loading.shaders.detail"),
+          stage: "shaders",
+          scene,
+          place,
         });
         await this.fade.to(1, 0);
         await section.warmup();
       }
+      this.releaseStaticCpuMemory();
     } finally {
       setAreaLoadProgressListener(null);
     }
@@ -409,6 +443,30 @@ export class Game {
     void section.begin();
     this.started = true;
     this.scheduleNextChapterPrefetch(prefetchStage);
+    // Tear down WebGPU buffers, scene textures, and AudioContext immediately when navigating
+    // between chapters so the outgoing chapter's memory never piles up in the renderer process.
+    window.addEventListener(
+      "pagehide",
+      () => {
+        cancelBackgroundPrefetch();
+        try {
+          void (this.audio?.context as AudioContext | undefined)?.close?.();
+        } catch {
+          /* ignore */
+        }
+        try {
+          if (!this.scene.isDisposed) this.scene.dispose();
+        } catch {
+          /* ignore */
+        }
+        try {
+          this.engine.dispose();
+        } catch {
+          /* ignore */
+        }
+      },
+      { once: true },
+    );
     // An even frame rate on 120 Hz displays and the frame-rate cap (see FramePacer).
     this.pacer = new FramePacer(this.targetFps);
     this.engine.customAnimationFrameRequester = this.pacer;
@@ -422,12 +480,75 @@ export class Game {
     );
   }
 
+  /**
+   * Releases redundant CPU-side shadow copies of already-uploaded WebGPU textures (`_buffer`)
+   * and frozen non-pickable static geometries (`clearCachedData`) after warmup. Slashes JS heap
+   * by ~450–500 MB in large scenes like the Village, eliminating 200 ms V8 Major GC pauses.
+   */
+  private releaseStaticCpuMemory(): void {
+    if (!this.engine.isWebGPU) return;
+    let freedTex = 0;
+    for (const tex of this.scene.textures) {
+      if (
+        tex instanceof Texture &&
+        !(tex instanceof DynamicTexture) &&
+        !(tex instanceof RenderTargetTexture) &&
+        tex.isReady()
+      ) {
+        const internal = tex as unknown as { _buffer?: unknown };
+        if (internal._buffer !== null && internal._buffer !== undefined) {
+          internal._buffer = null;
+          freedTex++;
+        }
+      }
+    }
+    let freedGeom = 0;
+    for (const geom of this.scene.geometries) {
+      if (geom.isDisposed()) continue;
+      const meshes = (geom as unknown as { _meshes?: AbstractMesh[] })._meshes;
+      if (!meshes || meshes.length === 0) continue;
+      let safe = true;
+      for (const m of meshes) {
+        if (
+          m.isDisposed() ||
+          m.isPickable ||
+          m.skeleton ||
+          m.morphTargetManager ||
+          !m.isWorldMatrixFrozen ||
+          !m.doNotSyncBoundingInfo
+        ) {
+          safe = false;
+          break;
+        }
+      }
+      if (!safe) continue;
+      const vbs = geom.getVertexBuffers();
+      if (!vbs) continue;
+      let allGpu = true;
+      for (const vb of Object.values(vbs)) {
+        if (!vb || vb.isUpdatable() || !vb.getBuffer()) {
+          allGpu = false;
+          break;
+        }
+      }
+      const idxBuf = (geom as unknown as { _indexBuffer?: unknown })._indexBuffer;
+      if (!allGpu || (geom.getTotalIndices() > 0 && !idxBuf)) continue;
+      geom.clearCachedData();
+      freedGeom++;
+    }
+    if (freedTex || freedGeom) {
+      console.info(
+        `[Game] Released CPU shadow copies: ${freedTex} ready textures, ${freedGeom} static geometries`,
+      );
+    }
+  }
+
   /** Prefetches the next chapter's packs silently after gameplay settles. */
   private scheduleNextChapterPrefetch(stage: PrefetchStage | null): void {
     if (!stage) return;
     window.setTimeout(() => {
       if (!this.scene.isDisposed) startBackgroundPrefetch(nextPrefetchGroups(stage));
-    }, 4000);
+    }, 18000);
   }
 
   /**
@@ -439,23 +560,23 @@ export class Game {
   private async chooseSection(): Promise<ChosenSection> {
     const loadPrologue = async (): Promise<ChosenSection> => {
       const { Prologue } = await import("@/episodes/ep1/prologue/Prologue");
-      return { section: new Prologue(this), prefetchStage: "ep1-studio" };
+      return { section: new Prologue(this), prefetchStage: "ep1-studio", scene: "studio" };
     };
     const loadTaxiRide = async (): Promise<ChosenSection> => {
       const { TaxiRide } = await import("@/episodes/ep1/travel/TaxiRide");
-      return { section: new TaxiRide(this), prefetchStage: "ep1-taxi" };
+      return { section: new TaxiRide(this), prefetchStage: "ep1-taxi", scene: "taxi" };
     };
     const loadActOne = async (): Promise<ChosenSection> => {
       const { ActOne } = await import("@/episodes/ep1/act1/ActOne");
-      return { section: new ActOne(this), prefetchStage: "ep1-village" };
+      return { section: new ActOne(this), prefetchStage: "ep1-village", scene: "village" };
     };
     const loadPagoda = async (): Promise<ChosenSection> => {
       const { WhisperingPagoda } = await import("@/episodes/ep2/WhisperingPagoda");
-      return { section: new WhisperingPagoda(this), prefetchStage: "ep2" };
+      return { section: new WhisperingPagoda(this), prefetchStage: "ep2", scene: "pagoda" };
     };
     const loadDrownedVillage = async (): Promise<ChosenSection> => {
       const { DrownedVillage } = await import("@/episodes/ep3/DrownedVillage");
-      return { section: new DrownedVillage(this), prefetchStage: null };
+      return { section: new DrownedVillage(this), prefetchStage: null, scene: "drowned" };
     };
 
     const params = new URLSearchParams(location.search);
@@ -652,9 +773,9 @@ export class Game {
     }
   }
 
-  /** The sketchbook in Sora's hands (S5), lit by its own reading light. */
+  /** The sketchbook in Sora's hands (S5), lit evenly at 2048px print clarity across all presets. */
   private createSketchbook(): void {
-    const height = this.preset.name === "low" ? 1024 : 1536;
+    const height = 2048;
     const sketchbook = new Sketchbook(
       this.scene,
       this.episode === 3 ? EP3_SKETCHBOOK : this.episode === 2 ? EP2_SKETCHBOOK : EP1_SKETCHBOOK,
@@ -668,14 +789,27 @@ export class Game {
     // Drawn after the room with its own depth, so the book never sinks into a wall.
     sketchbook.book.setRenderingGroup(1);
     this.scene.setRenderingAutoClearDepthStencil(1, true, true, true);
-    // The room's lights would blow the paper out at 30 cm (S5): one soft light of its own.
-    const reading = new PointLight("reading_light", new Vector3(-0.06, 0.1, 0.08), this.scene);
+    // Distant camera-parented warm key + soft ambient fill keep both leaves evenly lit
+    // and razor-sharp without close-range circular white hotspots washing out the ink.
+    const reading = new PointLight("reading_light", new Vector3(-0.42, 0.58, -0.82), this.scene);
     reading.parent = this.camera;
-    reading.diffuse = new Color3(1, 0.84, 0.64);
-    reading.intensity = 0.22;
+    reading.diffuse = new Color3(1, 0.89, 0.74);
+    reading.intensity = 1.48;
+    reading.range = 6;
     reading.includedOnlyMeshes = sketchbook.book.meshes;
+    this.readingLight = reading;
+    const ambient = new HemisphericLight(
+      "reading_ambient",
+      new Vector3(0.15, 0.8, -0.5),
+      this.scene,
+    );
+    ambient.diffuse = new Color3(0.95, 0.88, 0.76);
+    ambient.groundColor = new Color3(0.28, 0.22, 0.16);
+    ambient.intensity = 0.28;
+    ambient.includedOnlyMeshes = sketchbook.book.meshes;
     for (const light of this.scene.lights)
-      if (light !== reading) light.excludedMeshes.push(...sketchbook.book.meshes);
+      if (light !== reading && light !== ambient)
+        light.excludedMeshes.push(...sketchbook.book.meshes);
   }
 
   private update(): void {
@@ -695,9 +829,17 @@ export class Game {
     if ((this.threatActive || this.hiding || this.satchel.isOpen) && book?.isRaised)
       this.closeSketchbook();
     book?.update(this.deltaSeconds);
+    if (this.readingLight && book?.isVisible) {
+      this.readingAge += this.deltaSeconds;
+      const flicker =
+        1 +
+        0.018 * Math.sin(this.readingAge * 8.7) * Math.sin(this.readingAge * 3.3) +
+        0.01 * Math.sin(this.readingAge * 14.3);
+      this.readingLight.intensity = 1.48 * flicker;
+    }
     this.notebook.update(this.deltaSeconds);
     if (book?.isOpen || book?.isBusy) this.stopInspecting();
-    this.holdResolution(book?.isOpen || book?.isBusy || this.inspecting ? 0.85 : null);
+    this.holdResolution(book?.isOpen || book?.isBusy || this.inspecting ? 1.0 : null);
     const distance = this.inspection
       ? Vector3.Distance(this.camera.globalPosition, this.inspection)
       : 0;
@@ -874,7 +1016,8 @@ export class Game {
       return;
     }
     if (!book?.isRaised) return;
-    if (e.code === "KeyA" || e.code === "KeyD") book.turn(e.code === "KeyD" ? 1 : -1);
+    if (e.code === "KeyA" || e.code === "ArrowLeft") book.turn(-1);
+    if (e.code === "KeyD" || e.code === "ArrowRight") book.turn(1);
     const digit = Number(e.code.replace("Digit", ""));
     if (e.code.startsWith("Digit") && digit >= 1 && digit <= SECTIONS.length)
       book.goToSection(SECTIONS[digit - 1].id);

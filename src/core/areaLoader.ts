@@ -80,6 +80,8 @@ export interface AreaOptions {
   cellSizeFor?: (mesh: Mesh) => number | undefined;
   /** Keeps meshes apart while batching, so a script can show or hide a whole group. */
   group?: (mesh: Mesh) => string;
+  /** Batch in 2D (x, z) columns instead of 3D cubes. */
+  planar?: boolean;
   /** Reads the loaded meshes before batching merges them (e.g. to copy plants as templates). */
   beforeBatch?: (container: AssetContainer) => void;
 }
@@ -105,6 +107,7 @@ export async function loadArea(
     options.coarse,
     options.group,
     options.cellSizeFor,
+    options.planar,
   );
   return {
     id,
@@ -185,6 +188,7 @@ function batchStatics(
   coarse?: { pattern: RegExp; cellSize: number },
   group?: (mesh: Mesh) => string,
   cellSizeFor?: (mesh: Mesh) => number | undefined,
+  planar?: boolean,
 ): void {
   const statics = container.meshes.filter(
     (m): m is Mesh =>
@@ -197,6 +201,7 @@ function batchStatics(
         ? coarse.cellSize
         : cellSizeFor?.(mesh),
     group,
+    planar,
   });
   const merged = new Set(statics.filter((m) => m.isDisposed()));
   container.meshes = [

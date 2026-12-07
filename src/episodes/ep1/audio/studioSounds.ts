@@ -116,14 +116,16 @@ export function powerDown(rate: number, rand: () => number): Float32Array {
     0.9,
     () => 1,
   );
-  const sub = new Float32Array(n(1.1, rate));
+  const sub = new Float32Array(n(1.0, rate));
   let ph = 0;
   for (let i = 0; i < sub.length; i++) {
     const t = i / rate;
-    ph += (2 * Math.PI * (32 + 40 * Math.exp(-t / 0.06))) / rate;
+    // Keep the drop audible above 50 Hz rather than an infrasonic 32 Hz thump that trips
+    // the master limiter and ducks the rain ambience on laptop speakers.
+    ph += (2 * Math.PI * (52 + 48 * Math.exp(-t / 0.06))) / rate;
     sub[i] = Math.sin(ph);
   }
-  mix(out, sub, rate, 0, 1.2, decay(0.5));
+  mix(out, sub, rate, 0, 0.52, decay(0.35));
   const air = sweep(
     noise(n(0.7, rate), rand),
     rate,
@@ -131,13 +133,13 @@ export function powerDown(rate: number, rand: () => number): Float32Array {
     (t) => 3200 * Math.exp(-t / 0.18) + 150,
     0.9,
   );
-  mix(out, air, rate, 0.01, 0.5, decay(0.25));
-  mix(out, whisper(rate, rand), rate, 0.35, 0.5, () => 1);
+  mix(out, air, rate, 0.01, 0.45, decay(0.25));
+  mix(out, whisper(rate, rand), rate, 0.35, 0.48, () => 1);
   const groan = creak(rate, rand);
   const slow = new Float32Array(groan.length * 2);
   for (let i = 0; i < slow.length; i++) slow[i] = groan[Math.floor(i / 2)];
-  mix(out, biquad(slow, rate, "lowpass", 900, 0.7), rate, 0.9, 0.7, () => 1);
-  return normalise(out, 0.92);
+  mix(out, biquad(slow, rate, "lowpass", 900, 0.7), rate, 0.9, 0.65, () => 1);
+  return normalise(biquad(out, rate, "highpass", 45, 0.7), 0.58);
 }
 
 /**

@@ -21,6 +21,11 @@ export type VillageHauntId =
   | "walkway"
   | "housePass"
   | "houseDoorway"
+  | "doorKnock"
+  | "wardrobeKnock"
+  | "photoDrop"
+  | "bowlClatter"
+  | "overheadSteps"
   | "thread"
   | "monks"
   | "cloth"
@@ -66,10 +71,10 @@ export const onGround = (feet: { y: number }): boolean => feet.y < 1.3;
  * open and lit to the rain with nobody inside, everything left mid-task — a steaming noodle
  * pot, a cigarette burning down in its tin ashtray, and a cooling motorbike engine ticking.
  */
-/** The noodle stall left mid-meal: the pot on its stove, the ashtray on the table by the lamp. */
+/** The noodle stall left mid-meal: the pot on its stove, the ashtray at the far corner beside the bottles. */
 export const NOODLE = {
   pot: new Vector3(1.196, 1.204, 58.576),
-  ashtray: new Vector3(-2.068, 1.456, 57.395),
+  ashtray: new Vector3(-2.62, 1.456, 57.38),
 } as const;
 /** The moto shop's bench: an engine on it, just run and stopped, ticking as it cools. */
 export const MOTO_ENGINE = new Vector3(12.6, 1.0, 61.0);
@@ -289,6 +294,55 @@ export function houseDoorwayDue(feet: { x: number; y: number; z: number }, forwa
   if (feet.z < -27.5 || feet.z > -23.5) return false;
   const d = flatDistance(feet, HOUSE_DOORWAY_SPOT);
   return d > 4.2 && d < 9.5 && facing(forward, feet, HOUSE_DOORWAY_SPOT) > 0.85;
+}
+
+// ------------------------------------------------------------------ 5b. unseen physical house haunts
+/** Yay Mey's shut door on the west side of the front hall: 3-knock cadence + shuddering door leaf. */
+export const DOOR_KNOCK_SPOT = new Vector3(2.94, HOUSE_FLOOR + 1.28, -15.05);
+
+export function doorKnockDue(feet: { x: number; y: number; z: number }): boolean {
+  if (!onHouseFloor(feet)) return false;
+  const d = flatDistance(feet, DOOR_KNOCK_SPOT);
+  return d > 1.4 && d < 5.6 && feet.z >= -17.4 && feet.z <= -11.8;
+}
+
+/** Framed family photo on the west wall of the north corridor (`wall_lc_w` at x = 0.7): snaps off its nail behind Sora. */
+export const PHOTO_DROP_SPOT = new Vector3(0.675, HOUSE_FLOOR + 1.54, -26.8);
+
+export function photoDropDue(feet: { x: number; y: number; z: number }, forward: Flat): boolean {
+  if (!onHouseFloor(feet) || Math.abs(feet.x) > 0.65) return false;
+  // Triggers right as Sora walks past the hung photo so it snaps & crashes directly behind her shoulder
+  const near = feet.z < -26.9 && feet.z > -29.8;
+  return near && forward.z < -0.45;
+}
+
+/** Brass offering bowl on the east front-hall wall shelf (`wall_parlour_hall` at x = -2.97): slides off and rolls across the planks. */
+export const BOWL_CLATTER_SPOT = new Vector3(-2.82, HOUSE_FLOOR + 0.82, -13.3);
+
+export function bowlClatterDue(feet: { x: number; y: number; z: number }): boolean {
+  if (!onHouseFloor(feet)) return false;
+  const d = flatDistance(feet, BOWL_CLATTER_SPOT);
+  return d > 1.6 && d < 5.2 && feet.z >= -16.8 && feet.z <= -11.7;
+}
+
+/** Bedroom wardrobe knock in the dark north corridor: two dry raps from inside the wooden closet. */
+export const WARDROBE_KNOCK_SPOT = new Vector3(1.15, HOUSE_FLOOR + 1.15, -28.8);
+
+export function wardrobeKnockDue(feet: { x: number; y: number; z: number }): boolean {
+  if (!onHouseFloor(feet)) return false;
+  const d = flatDistance(feet, WARDROBE_KNOCK_SPOT);
+  return d > 0.6 && d < 4.5 && feet.z <= -25.2 && feet.z >= -32.0;
+}
+
+/** Slow wet bare footsteps pacing across the upstairs hall floor directly above the funeral vigil. */
+export const OVERHEAD_STEPS_ROUTE = {
+  from: new Vector3(-0.6, HOUSE_FLOOR + 0.06, -13.2),
+  to: new Vector3(-1.35, HOUSE_FLOOR + 0.06, -17.8),
+  steps: 7,
+} as const;
+
+export function overheadStepsDue(feet: { x: number; y: number; z: number }): boolean {
+  return onGround(feet) && feet.x > -4.8 && feet.x < 4.8 && feet.z > -19.5 && feet.z < -12.0;
 }
 
 // ------------------------------------------------------------------ 3. the vigil

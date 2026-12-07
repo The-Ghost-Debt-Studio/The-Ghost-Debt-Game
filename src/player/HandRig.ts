@@ -140,9 +140,9 @@ export class HandRig {
     this.manager = manager;
     this.skin = mesh;
     this.meshes.push(mesh);
-    this.makeSleeve(shaped[0].positions);
+    this.makeSleeve(shaped.map((s) => s.positions));
   }
-  private makeSleeve(reference: Float32Array): void {
+  private makeSleeve(allPoses: readonly Float32Array[]): void {
     const p: number[] = [],
       uvs: number[] = [],
       indices: number[] = [],
@@ -152,21 +152,23 @@ export class HandRig {
         maxX = -Infinity,
         minZ = Infinity,
         maxZ = -Infinity;
-      for (let i = 0; i < reference.length; i += 3)
-        if (Math.abs(reference[i + 1] - y) < 0.012) {
-          const x = reference[i],
-            z = reference[i + 2];
-          minX = Math.min(minX, x);
-          maxX = Math.max(maxX, x);
-          minZ = Math.min(minZ, z);
-          maxZ = Math.max(maxZ, z);
-        }
-      if (!Number.isFinite(minX)) return [0, -0.04, 0.035, 0.03];
+      for (const reference of allPoses) {
+        for (let i = 0; i < reference.length; i += 3)
+          if (Math.abs(reference[i + 1] - y) < 0.014) {
+            const x = reference[i],
+              z = reference[i + 2];
+            minX = Math.min(minX, x);
+            maxX = Math.max(maxX, x);
+            minZ = Math.min(minZ, z);
+            maxZ = Math.max(maxZ, z);
+          }
+      }
+      if (!Number.isFinite(minX)) return [0, -0.04, 0.038, 0.034];
       return [
         (minX + maxX) / 2,
         (minZ + maxZ) / 2,
-        (maxX - minX) / 2 + 0.005,
-        (maxZ - minZ) / 2 + 0.005,
+        (maxX - minX) / 2 + 0.0095,
+        (maxZ - minZ) / 2 + 0.0095,
       ];
     };
     // Slim tailored 1932 cotton-linen blouse sleeve ending cleanly at the wrist bone
