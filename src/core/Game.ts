@@ -80,6 +80,7 @@ import { NotebookReader } from "@/ui/html/NotebookReader";
 import { PauseMenu } from "@/ui/html/PauseMenu";
 import { storyClock } from "@/ui/html/StoryUi";
 import { PagodaProgress, enterPagoda } from "@/episodes/ep2/PagodaProgress";
+import { sceneForStage, seedEp2Scene } from "@/episodes/ep2/data/scenes";
 import { EP2_SKETCHBOOK, pagodaNotebook } from "@/episodes/ep2/data/notebook";
 import { EP2_ITEMS } from "@/episodes/ep2/data/pagoda";
 import { VillageProgress, enterVillage } from "@/episodes/ep3/VillageProgress";
@@ -570,7 +571,17 @@ export class Game {
       const { ActOne } = await import("@/episodes/ep1/act1/ActOne");
       return { section: new ActOne(this), prefetchStage: "ep1-village", scene: "village" };
     };
+    // Episode 2 is three scenes; the saved stage says which one this load is.
     const loadPagoda = async (): Promise<ChosenSection> => {
+      const scene = sceneForStage(new PagodaProgress(this.flags, this.inventory).stage);
+      if (scene === "road") {
+        const { TempleRoad } = await import("@/episodes/ep2/road/TempleRoad");
+        return { section: new TempleRoad(this), prefetchStage: "ep2", scene: "pagoda" };
+      }
+      if (scene === "vault") {
+        const { ScriptureHouse } = await import("@/episodes/ep2/vault/ScriptureHouse");
+        return { section: new ScriptureHouse(this), prefetchStage: "ep2", scene: "pagoda" };
+      }
       const { WhisperingPagoda } = await import("@/episodes/ep2/WhisperingPagoda");
       return { section: new WhisperingPagoda(this), prefetchStage: "ep2", scene: "pagoda" };
     };
@@ -615,7 +626,9 @@ export class Game {
     // Production handoff requires a real completed Episode 1 save.
     if (params.get("start") === "ep2" || params.get("episode") === "2") {
       const current = (await this.saves.load("autosave")).save;
-      if (current?.episode === 2) {
+      // Development: an explicit `&scene=` jump wins over the autosave.
+      const jump = import.meta.env.DEV && params.has("scene");
+      if (current?.episode === 2 && !jump) {
         this.restore(current);
         await this.checkpoints.load(current);
         return loadPagoda();
@@ -624,7 +637,7 @@ export class Game {
         current?.episode === 1 && current.flags["ep1.complete"] === true
           ? current
           : (await this.saves.load("episode1")).save;
-      if (previous?.episode === 1 && previous.flags["ep1.complete"] === true) {
+      if (previous?.episode === 1 && previous.flags["ep1.complete"] === true && !jump) {
         // Archive the completion before the pagoda writes its own first checkpoint.
         await this.saves.save("episode1", previous);
         this.restore(enterPagoda(previous));
@@ -642,6 +655,8 @@ export class Game {
           oil: 2,
         }))
           this.inventory.add(item, n);
+        // Development: `&scene=pagoda` or `&scene=vault` jumps to a later Episode 2 scene.
+        seedEp2Scene(this.flags, this.inventory, params.get("scene"));
         return loadPagoda();
       }
       throw new Error("Complete Episode 1 before entering The Whispering Pagoda.");

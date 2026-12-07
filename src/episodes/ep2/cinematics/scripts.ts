@@ -20,11 +20,11 @@ export const SOPHAL_SCENE = dialogueScript("ep2-sophal", "Sophal’s kuti", [
   ],
   [
     "Venerable Sophal",
-    "The hungry have no sight. They listen to the leaves under your feet, and to your breath.",
+    "The pagoda keeps no lights after the evening chant. Let your eyes rest. The dark opens to the patient.",
   ],
   [
     "Venerable Sophal",
-    "Crouch on the moss. Hold your breath only a little while. The shutter closes without a match.",
+    "Close the shutter when you can. One look into a flame and the night closes again for a long while.",
   ],
   [
     "Venerable Sophal",
@@ -32,7 +32,7 @@ export const SOPHAL_SCENE = dialogueScript("ep2-sophal", "Sophal’s kuti", [
   ],
   [
     "Venerable Sophal",
-    "The empty bowls can draw the hungry away. There is oil at my table. Rest here when you need to.",
+    "When the four are fed, the bronze lock at the pond opens the bridge to the scripture house. There is oil at my table.",
   ],
   ["Venerable Sophal", "Take this thread. Keep it. You will need it when the last night comes."],
 ]);

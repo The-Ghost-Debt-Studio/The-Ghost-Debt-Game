@@ -48,7 +48,7 @@ describe("Episode 2 state and series continuity", () => {
     expect(next).toMatchObject({
       episode: 2,
       checkpoint: "CP0",
-      clock: "23:45",
+      clock: "23:20",
       inventory: { matches: 10, oil: 2, seal_map: 1, sok_journal: 1 },
     });
     expect(next.flags).toMatchObject({
@@ -66,7 +66,7 @@ describe("Episode 2 state and series continuity", () => {
     p.meetMonk();
     p.meetMonk();
     expect(p.inventory.count("blessed_thread")).toBe(1);
-    expect(p.inventory.count("clay_bowl")).toBe(4);
+    expect(p.inventory.count("clay_bowl")).toBe(0);
     p.collect("rice");
     p.collect("lotus");
     expect(p.collect("rice")).toBe(false);
@@ -83,6 +83,17 @@ describe("Episode 2 state and series continuity", () => {
     restored.inventory.load(p.inventory.toJSON());
     expect(restored.offered("chea")).toBe(true);
     expect(restored.offer("chea", "rice")).toBe("done");
+  });
+  it("starts on the road and reaches the pagoda only through the back gate", () => {
+    const p = state();
+    expect(p.stage).toBe("road");
+    p.finishRoad();
+    expect(p.stage).toBe("arrival");
+    expect(p.flags.get("ep2.road.done", false)).toBe(true);
+    const skipped = state();
+    skipped.meetMonk();
+    expect(skipped.stage).toBe("garden");
+    expect(skipped.flags.get("ep2.road.done", false)).toBe(true);
   });
   it("guards the optional hall and cabinet and recovers after wrong bell sequences", () => {
     const p = state();

@@ -100,6 +100,10 @@ export const NOTES = {
 export type NoteId = keyof typeof NOTES;
 
 export const EP2_ITEMS = {
+  caretaker_key: {
+    name: "Ta Saing’s brass key",
+    note: "On a red thread, tagged ‘back gate’. For the pagoda’s rear wall.",
+  },
   blessed_thread: {
     name: "Blessed white thread",
     note: "From Venerable Sophal. Keep it for the last night.",
@@ -109,7 +113,7 @@ export const EP2_ITEMS = {
   water: { name: "Sanctified water", note: "For Chhun." },
   clay_bowl: {
     name: "Empty clay bowls",
-    note: "{n} distractions · G to throw. Keep the rice for the dead.",
+    note: "{n} bowls from Sophal’s table.",
   },
   family_record: { name: "Family record", note: "Chea’s plea and the cost of the land." },
   silver_betel_box: {
