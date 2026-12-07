@@ -21,6 +21,7 @@ export type VillageHauntId =
   | "walkway"
   | "housePass"
   | "houseDoorway"
+  | "houseFlash"
   | "doorKnock"
   | "wardrobeKnock"
   | "photoDrop"
@@ -38,9 +39,16 @@ export const hauntFlag = (id: VillageHauntId): string => `ep1.haunt.${id}`;
 
 /**
  * Pacing (seconds). A sighting waits `sighting` after the last one; small environmental
- * details wait `detail`. Keeps real horror tension without spamming every few seconds.
+ * details wait `detail`; indoor main-house scares use a responsive cadence so exploring
+ * upstairs delivers real haunted tension without long dead stretches.
  */
-export const PACE = { opening: 25, sighting: 75, detail: 38 } as const;
+export const PACE = {
+  opening: 25,
+  sighting: 75,
+  detail: 38,
+  indoorScare: 22,
+  indoorDetail: 18,
+} as const;
 
 /** The house's floor; the funeral's ground under its front block. */
 export const HOUSE_FLOOR = 2.5;
@@ -294,6 +302,59 @@ export function houseDoorwayDue(feet: { x: number; y: number; z: number }, forwa
   if (feet.z < -27.5 || feet.z > -23.5) return false;
   const d = flatDistance(feet, HOUSE_DOORWAY_SPOT);
   return d > 4.2 && d < 9.5 && facing(forward, feet, HOUSE_DOORWAY_SPOT) > 0.85;
+}
+
+/**
+ * Computes a clean wall-free close-up jumpscare spawn spot directly ahead of Sora inside
+ * the upstairs main house (front hall, kitchen doorway, or north corridor) ~2.3 m in front
+ * of her gaze so Preay can abruptly lunge out of the flickering darkness.
+ */
+export function houseFlashSpot(
+  feet: { x: number; y: number; z: number },
+  forward: Flat,
+): Vector3 | null {
+  if (!onHouseFloor(feet)) return null;
+  const fl = Math.hypot(forward.x, forward.z);
+  if (fl < 1e-4) return null;
+  const fx = forward.x / fl;
+  const fz = forward.z / fl;
+  const dist = 2.15;
+  const sx = feet.x + fx * dist;
+  const sz = feet.z + fz * dist;
+
+  // Front hall interior bounds (clear of outer walls & ancestral altar at z = -17.5)
+  const inFrontHall =
+    Math.abs(feet.x) <= 2.45 &&
+    feet.z >= -16.9 &&
+    feet.z <= -11.9 &&
+    Math.abs(sx) <= 2.45 &&
+    sz >= -16.9 &&
+    sz <= -11.9;
+  if (inFrontHall) return new Vector3(sx, HOUSE_FLOOR, sz);
+
+  // North corridor interior bounds
+  const inCorridor =
+    Math.abs(feet.x) <= 0.55 &&
+    feet.z >= -32.2 &&
+    feet.z <= -23.8 &&
+    Math.abs(sx) <= 0.55 &&
+    sz >= -32.2 &&
+    sz <= -23.8;
+  if (inCorridor) return new Vector3(sx, HOUSE_FLOOR, sz);
+
+  // Upstairs kitchen threshold looking west/east across the kitchen floor (`x in [3.1, 5.8], z in [-14.2, -11.8]`)
+  const inKitchen =
+    feet.x >= 3.2 &&
+    feet.x <= 5.7 &&
+    feet.z >= -14.1 &&
+    feet.z <= -11.8 &&
+    sx >= 3.1 &&
+    sx <= 5.8 &&
+    sz >= -14.1 &&
+    sz <= -11.8;
+  if (inKitchen) return new Vector3(sx, HOUSE_FLOOR, sz);
+
+  return null;
 }
 
 // ------------------------------------------------------------------ 5b. unseen physical house haunts

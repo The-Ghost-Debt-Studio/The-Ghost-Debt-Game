@@ -8,6 +8,7 @@ import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { Material } from "@babylonjs/core/Materials/material";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { t } from "@/data/strings";
 import type { Game } from "@/core/Game";
 import type { Area } from "@/core/areaLoader";
 import type { LevelMarker } from "@/core/levelBuilder";
@@ -75,6 +76,7 @@ export class Vigil {
   private warming = false;
   private time = 0;
   private readonly abort = new AbortController();
+  private readonly satchelCleanups: (() => void)[] = [];
 
   constructor(
     private readonly game: Game,
@@ -115,6 +117,39 @@ export class Vigil {
         if (game.input.pointerLocked) e.preventDefault();
       },
       { signal },
+    );
+
+    // Wire live hurricane lamp & kerosene refill actions directly inside Sora's Satchel
+    this.satchelCleanups.push(
+      game.registerSatchelItemNote("lamp", () => {
+        const pct = Math.round(this.lamp.oil * 100);
+        const state = this.lamp.burning ? "Lit" : this.lamp.oil <= 0 ? "Dry" : "Out";
+        return `Kerosene tank: ${pct}% · ${state}. Raise with right mouse to read the gauge.`;
+      }),
+      game.registerSatchelItemAction("lamp", () => ({
+        label: t("satchel.action.toggleLamp"),
+        enabled:
+          !this.striking &&
+          (this.lamp.burning || (this.lamp.oil > 0 && game.inventory.has("matches"))),
+        perform: () => {
+          if (this.lamp.burning) {
+            this.lamp.putOut();
+            this.raising = false;
+            this.play("wick");
+          } else {
+            this.lightLamp();
+          }
+          game.refreshSatchel();
+        },
+      })),
+      game.registerSatchelItemAction("oil", () => ({
+        label: this.lamp.oil > 0.9 ? t("satchel.action.lampFull") : t("satchel.action.refill"),
+        enabled: this.lamp.oil <= 0.9 && game.inventory.has("oil"),
+        perform: () => {
+          this.pour();
+          game.refreshSatchel();
+        },
+      })),
     );
   }
 
@@ -380,7 +415,19 @@ export class Vigil {
       this.play("pickup");
       game.hints.show("note.incense", 3);
     } else if (action === "open" && item === "matches") {
-      if (game.flags.get("ep1.drawer.matches", false)) return;
+      const alreadyTaken = game.flags.get("ep1.drawer.matches", false);
+      if (alreadyTaken) {
+        // Zero-softlock safeguard: if Sora runs completely out of ordinary matches, a spare
+        // emergency stub box is always found in the back of the kitchen drawer.
+        if (game.inventory.count("matches") > 0) {
+          game.hints.show("note.drawerEmpty", 3);
+          return;
+        }
+        game.inventory.add("matches", 5);
+        this.play("drawer");
+        game.hints.show("note.spareMatches", 4);
+        return;
+      }
       game.flags.set("ep1.drawer.matches", true);
       game.inventory.add("matches", DRAWER_MATCHES);
       this.play("drawer");
@@ -491,6 +538,8 @@ export class Vigil {
   }
 
   dispose(): void {
+    for (const cleanup of this.satchelCleanups) cleanup();
+    this.satchelCleanups.length = 0;
     this.abort.abort();
     this.held?.dispose();
     for (const b of this.burners) b.smoke.dispose(false);

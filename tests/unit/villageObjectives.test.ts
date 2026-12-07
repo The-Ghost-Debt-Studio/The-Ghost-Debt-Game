@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Flags } from "@/core/Flags";
 import { Inventory } from "@/systems/inventory/Inventory";
 import { villageObjectives } from "@/episodes/ep1/act1/villageObjectives";
+import { resolveVillageHint } from "@/episodes/ep1/act1/VillageHintGuide";
 
 function makeState() {
   return { flags: new Flags(), inventory: new Inventory() };
@@ -133,5 +134,47 @@ describe("villageObjectives", () => {
     });
     expect(lowOil.at(-1)?.urgent).toBe(true);
     expect(lowOil.at(-1)?.text.toLowerCase()).toContain("oil");
+  });
+
+  it("resolves specific actionable hints for every stage including missing betel items and urgent upkeep", () => {
+    const { flags, inventory } = makeState();
+    flags.set("ep1.village.puzzlesActive", true);
+
+    // Unlit lamp with matches -> prompts F
+    inventory.add("matches", 5);
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: false, lampOil: 1, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.lightLamp");
+
+    // Zero matches after reaching the farmstead -> points to upstairs kitchen drawer
+    flags.set("ep1.puzzle.gate.open", true);
+    flags.set("ep1.arrival.road", true);
+    inventory.remove("matches", 5);
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: false, lampOil: 1, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.urgentMatches");
+
+    // Betel offering stage -> names exact missing items & rooms
+    inventory.add("matches", 5);
+    flags.set("ep1.arrival.callComplete", true);
+    flags.set("ep1.arrival.matchesTaken", true);
+    flags.set("ep1.betel.drawingSeen", true);
+    inventory.add("betel_tray");
+    const betelHint = resolveVillageHint(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.9,
+      incenseWarning: 0,
+    });
+    expect(betelHint.key).toBe("guide.ep1.betelMissing");
+    expect(String(betelHint.params?.items)).toContain("kitchen");
+
+    // Urgent dying corner incense overrides normal stage hint
+    flags.set("ep1.vigil.started", true);
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.9, incenseWarning: 2 })
+        .key,
+    ).toBe("guide.ep1.urgentIncense");
   });
 });

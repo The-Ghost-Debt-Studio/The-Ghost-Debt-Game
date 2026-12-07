@@ -84,7 +84,7 @@ const HOW_TO_PLAY: [string, StringKey][] = [
   ["G", "control.throw"],
   ["R", "control.refill"],
   ["Q", "control.notebook"],
-  ["Tab", "control.satchel"],
+  ["Tab / I", "control.satchel"],
 ];
 
 /** English or ខ្មែរ, each named in its own language; only where Khmer may be chosen. */
