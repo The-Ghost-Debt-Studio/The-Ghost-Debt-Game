@@ -87,4 +87,8 @@ export const ITEMS: Record<string, ItemInfo> = {
     name: "Torn half of Mother’s drawing",
     note: "Recovered from the servants’ hut: Right — areca nuts. Front — incense.",
   },
+  thorny_bamboo: {
+    name: "Thorny bamboo branches",
+    note: "Spiny bamboo (បន្លាឫស្សី). Hang across a path or doorway to ward off the Krasue.",
+  },
 };

@@ -74,6 +74,7 @@ import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { VillageAudio, ep1AudioUrls } from "../audio/VillageAudio";
 import { VillageVoice } from "../audio/VillageVoice";
 import { VillageHorrorDirector } from "../village/VillageHorrorDirector";
+import { KrasueObstacles } from "../village/KrasueObstacles";
 import { VillagePuzzles } from "../village/VillagePuzzles";
 import { openWalkableShopInteriors } from "../village/openShopInteriors";
 import { buildVillageKhmerProps } from "../village/VillageKhmerProps";
@@ -140,6 +141,7 @@ export class ActOne {
   voice!: VillageVoice;
   survivalAudio!: SurvivalAudio;
   horror!: VillageHorrorDirector;
+  krasueObstacles!: KrasueObstacles;
   puzzles!: VillagePuzzles;
   clock!: EpisodeClockUi;
 
@@ -210,6 +212,7 @@ export class ActOne {
         BARN_GATE_MESH,
         TRAPDOOR_MESH,
         /^door_back_(leaf|nail)/,
+        /^door_yaymey/,
         /^sok_desk(?:$|_|\.)/,
         "portrait_sok",
         /^floor_board_(10|11|12|13)(\.|$)/,
@@ -611,7 +614,19 @@ export class ActOne {
       this.voice,
     );
     this.krasue = new KrasueEncounter(game, this.vigil, this.villageAudio, this.voice);
-    this.hunt.onJarOpened = (jar) => this.horror.jarOpened(jar.id, jar.root, jar.contents);
+    this.krasueObstacles = new KrasueObstacles(game, this.krasue, this.villageAudio, (x, z) =>
+      this.border.groundAt(x, z),
+    );
+    this.hunt.onJarOpened = (jar) => {
+      this.horror.jarOpened(jar.id, jar.root, jar.contents);
+      // Obstacle #2: opening a jar inside the West Rice Barn triggers the Krasue doorway ambush!
+      if (
+        (jar.id === "J5" || jar.id === "J6") &&
+        !game.flags.get("ep1.krasue.barnCleared", false)
+      ) {
+        this.krasue.summonBarnAmbush();
+      }
+    };
 
     this.saveShrine = new PhraPhum(game, SAVE_SHRINE_POSITION);
     new SavePoint(
@@ -683,6 +698,10 @@ export class ActOne {
       interact_kanha_drawing: "hint.village.kanhaDrawing",
       interact_altar: "hint.village.altar",
       interact_trapdoor: "hint.village.trapdoor",
+      interact_thorny_bamboo_yard: "hint.village.thornyBamboo",
+      interact_thorny_bamboo_barn: "hint.village.thornyBamboo",
+      interact_krasue_thorn_post: "hint.village.thornPost",
+      interact_barn_thorn_post: "hint.village.thornPost",
     };
     if (direct[id]) {
       game.hints.show(direct[id], 4);
@@ -876,11 +895,11 @@ export class ActOne {
     const smallDetail =
       /(vroad_goods|Lantern_01|wreath|petal|bottle|book|brand|khmer|prop|cloth|krama|mat|bowl|mug|pot|tin|soap|candle|incense|sew|basket|broom|jar|cup|stool|cushion|bucket|plate|tray|dish|pillow)/i;
     const dynamicAncestor =
-      /^(interact_|krasue|bat_|village_white_ghost|hallway_walker|under_house_roamer|ep1_escape_pursuer|jar_face_sok|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cushion|funeral_side_cloth|barn_gate|trapdoor|arrival_receiver|hut_comb|phra_phum_)/i;
+      /^(interact_|krasue|bat_|village_white_ghost|hallway_walker|under_house_roamer|ep1_escape_pursuer|jar_face_sok|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cushion|funeral_side_cloth|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_)/i;
     const dynamicMesh =
-      /(flame|incense|ember|_cord|well_bowl|well_wet_bricks|fu_bulb|hanging_lamp|lantern|sway|pendulum|lid|door|gate|cloth|cushion|thread|padlock|wing)/i;
+      /(flame|incense|ember|_cord|well_bowl|well_wet_bricks|well_wet_footprint|fu_bulb|hanging_lamp|lantern|sway|pendulum|lid|door|gate|cloth|cushion|thread|padlock|wing)/i;
     const zoneSkipAncestor =
-      /^(krasue|bat_|village_white_ghost|hallway_walker|under_house_roamer|ep1_escape_pursuer|jar_face_sok|sok_funeral_body|coffin_close_grip|sok_desk_key|sok_journal_b|broken_thread|thread_frayed|ritual_|ward_solved_|bronze_token|sok_folded_map|sok_sealed_slip)/i;
+      /^(krasue|bat_|village_white_ghost|hallway_walker|under_house_roamer|ep1_escape_pursuer|jar_face_sok|sok_funeral_body|coffin_close_grip|sok_desk_key|sok_journal_b|broken_thread|thread_frayed|ritual_|ward_solved_|bronze_token|sok_folded_map|sok_sealed_slip|interact_thorny_bamboo|interact_krasue_thorn_post|interact_barn_thorn_post|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|well_wet_footprints|hut_wet_hair_tangle)/i;
     const zoneSkipName =
       /(flame|fu_bulb|coffin_lid|coffin_close|sok_funeral_body|wall|roof|floor|ceiling|beam|joist|rafter|stilt|post|stair|window|shutter|veranda|balcony|porch|eave|gable|truss|gutter|facade|frame|curtain)/i;
     let frozen = 0;

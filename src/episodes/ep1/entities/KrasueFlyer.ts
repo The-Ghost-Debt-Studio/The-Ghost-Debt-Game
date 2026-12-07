@@ -6,12 +6,13 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Constants } from "@babylonjs/core/Engines/constants";
-import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import { loadCachedGlb, realiseInstances } from "@/core/areaLoader";
 import { krasueScreamMouth } from "@/shared/entities/krasueExpression";
 import { KrasueGlide, STRAND_STEP, Strand, type StrandSpec } from "./krasueMotion";
@@ -77,6 +78,7 @@ export class KrasueFlyer {
   private readonly glowHalo: Mesh;
   private readonly glowCoreMat: StandardMaterial;
   private readonly glowHaloMat: StandardMaterial;
+  private readonly visceraMist: ParticleSystem | null = null;
   private readonly glide = new KrasueGlide();
   private readonly chains: Chain[] = [];
   private readonly head: TransformNode;
@@ -140,6 +142,10 @@ export class KrasueFlyer {
       material.transparencyMode = PBRMaterial.PBRMATERIAL_OPAQUE;
       material.enableSpecularAntiAliasing = true;
       material.emissiveIntensity = 0.3;
+      // Wet rain-slicked sheen on hanging viscera and damp hair in monsoon night air
+      material.clearCoat.isEnabled = true;
+      material.clearCoat.intensity = 0.62;
+      material.clearCoat.roughness = 0.14;
       this.materials.push(material);
     }
     const byName = new Map(asset.transformNodes.map((n) => [n.name, n]));
@@ -272,8 +278,36 @@ export class KrasueFlyer {
     this.glowHalo.material = haloMat;
     this.glowHalo.isPickable = false;
 
+    // Subtle bioluminescent mist & wet droplets trailing downward from her hanging viscera
+    if (typeof document !== "undefined") {
+      const drip = new ParticleSystem("krasue_viscera_drip", 45, scene);
+      drip.particleTexture = haloTex;
+      drip.emitter = this.glowCore;
+      drip.minEmitBox.set(-0.14, -0.25, -0.14);
+      drip.maxEmitBox.set(0.14, 0.05, 0.14);
+      drip.direction1 = new Vector3(-0.12, -0.7, -0.12);
+      drip.direction2 = new Vector3(0.12, -1.25, 0.12);
+      drip.gravity = new Vector3(0, -1.8, 0);
+      drip.minEmitPower = 0.15;
+      drip.maxEmitPower = 0.42;
+      drip.minLifeTime = 0.45;
+      drip.maxLifeTime = 1.05;
+      drip.minSize = 0.035;
+      drip.maxSize = 0.11;
+      drip.color1 = new Color4(0.14, 0.96, 0.42, 0.32);
+      drip.color2 = new Color4(0.08, 0.65, 0.25, 0.2);
+      drip.colorDead = new Color4(0.02, 0.15, 0.06, 0);
+      drip.blendMode = ParticleSystem.BLENDMODE_ADD;
+      drip.emitRate = 0;
+      drip.start();
+      this.visceraMist = drip;
+    }
+
     scene.onBeforeRenderObservable.add(() => {
-      if (!this.root.isEnabled()) this.glow.intensity = 0;
+      if (!this.root.isEnabled()) {
+        this.glow.intensity = 0;
+        if (this.visceraMist) this.visceraMist.emitRate = 0;
+      }
     });
     this.root.setEnabled(false);
   }
@@ -412,6 +446,11 @@ export class KrasueFlyer {
       material.emissiveColor.set(cr, cg, cb);
       material.emissiveIntensity = this.visible * (0.62 + 0.68 * rs) * flicker;
     }
+    if (this.visceraMist) {
+      this.visceraMist.emitRate = this.visible > 0.1 ? 14 + rs * 22 : 0;
+      this.visceraMist.color1.set(cr, cg, cb, 0.28 + rs * 0.22);
+      this.visceraMist.color2.set(cr * 0.65, cg * 0.55, cb * 0.45, 0.16 + rs * 0.16);
+    }
   }
 
   /** Where it is and how it holds itself in the air. */
@@ -514,11 +553,14 @@ export class KrasueFlyer {
   }
 
   private workJaw(time: number): void {
-    // It breathes through the open mouth; watching, the jaw trembles; shrieking, it gapes.
-    const open =
-      0.035 * (0.5 + 0.5 * Math.sin(time * 1.9)) +
-      this.watch * 0.022 * Math.sin(time * 23) * (0.6 + 0.4 * Math.sin(time * 3.1)) +
-      this.mouthOpen * 0.2;
+    // Calm emerald-green patrol: eerie barely-parted quiet mouth (human & unsettling).
+    // Alert / blood-red hunt / shriek: jaw trembles violently and gapes wide!
+    const r = Math.max(0, Math.min(1, this.redness));
+    const calmBreath = 0.012 * (0.5 + 0.5 * Math.sin(time * 1.7));
+    const redSnarl = r * (0.095 + 0.032 * Math.sin(time * 21));
+    const watchTremble =
+      this.watch * r * 0.025 * Math.sin(time * 26) * (0.6 + 0.4 * Math.sin(time * 3.1));
+    const open = calmBreath + redSnarl + watchTremble + this.mouthOpen * 0.22;
     inFrame(
       this.jawFrame,
       Quaternion.RotationAxis(Vector3.RightReadOnly, open),

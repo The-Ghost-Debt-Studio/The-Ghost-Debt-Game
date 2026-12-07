@@ -10,10 +10,13 @@ import { Plane } from "@babylonjs/core/Maths/math.plane";
 import { BoundingBox } from "@babylonjs/core/Culling/boundingBox";
 import { Frustum } from "@babylonjs/core/Maths/math.frustum";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { extrasOf } from "@/core/levelBuilder";
 import { RelicCraft } from "@/shared/RelicCraft";
 import { hallAt, inHall } from "../data/funeral";
+import { villageBrandTextureUrl } from "../village/VillageBrandLibrary";
 
 /** Anatomical, textured funeral body with five baked, instantaneous offscreen poses. */
 export class CorpseModels {
@@ -92,7 +95,29 @@ export class CorpseModels {
       for (const x of [-1, 1])
         b.box(shell, "coffin_end_rail", [0.035, 0.025, 0.7], [x, 1.115, 0], gilt);
     }
-    const underside = b.surface("coffin_lid_inner", "#352319", "wood");
+    const underside = b.surface("coffin_lid_inner", "#3b261c", "wood");
+    const lidWoodBc = new Texture(
+      villageBrandTextureUrl("prop_rosewood_lacquer_bc"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    lidWoodBc.uScale = 2.2;
+    lidWoodBc.vScale = 1.2;
+    const lidWoodN = new Texture(
+      villageBrandTextureUrl("prop_rosewood_lacquer_n"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    lidWoodN.uScale = 2.2;
+    lidWoodN.vScale = 1.2;
+    lidWoodN.level = 1.2;
+    underside.albedoTexture = lidWoodBc;
+    underside.bumpTexture = lidWoodN;
+    underside.roughness = 0.68;
     const length = coffin ? coffin.max.x - coffin.min.x : 2.0;
     const width = coffin ? coffin.max.z - coffin.min.z : 0.7;
     b.box(
@@ -127,12 +152,71 @@ export class CorpseModels {
     const authoredLining = area.container.materials.find(
       (material) => material.name === "M_funeral_lining",
     );
+    const liningBc = new Texture(
+      villageBrandTextureUrl("aged_cotton_linen_bc"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    liningBc.uScale = 3.2;
+    liningBc.vScale = 2.2;
+    const liningN = new Texture(
+      villageBrandTextureUrl("aged_cotton_linen_n"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    liningN.uScale = 3.2;
+    liningN.vScale = 2.2;
+    liningN.level = 1.35;
+    // Upgrade the flat untextured grey coffin interior lining to woven off-white funeral cotton!
+    if (authoredLining instanceof PBRMaterial) {
+      authoredLining.albedoTexture = liningBc;
+      authoredLining.bumpTexture = liningN;
+      authoredLining.albedoColor = Color3.FromHexString("#b8b0a0").toLinearSpace();
+      authoredLining.roughness = 0.94;
+      authoredLining.metallic = 0.0;
+    }
     const dark =
-      authoredLining instanceof PBRMaterial ? authoredLining : b.mat("coffin_lining", "#211b15", 1);
+      authoredLining instanceof PBRMaterial
+        ? authoredLining
+        : b.mat("coffin_lining", "#b8b0a0", 0.94);
+    if (!(authoredLining instanceof PBRMaterial)) {
+      dark.albedoTexture = liningBc;
+      dark.bumpTexture = liningN;
+    }
     if (!authoredShell) {
       b.box(this.root, "coffin_inner_padding", [1.88, 0.018, 0.61], [0, 0, 0], dark);
       for (const z of [-0.305, 0.305])
         b.box(this.root, "coffin_inner_rim", [1.96, 0.035, 0.017], [0, 0.015, z], dark);
+    }
+    // Folded white funeral cotton headrest pillow & scattered dried pale lotus petals inside coffin
+    const pillow = b.box(
+      this.root,
+      "coffin_head_pillow",
+      [0.24, 0.055, 0.38],
+      [0.64, 0.025, 0],
+      dark,
+    );
+    pillow.rotation.z = 0.05;
+    const petalMat = b.mat("coffin_dried_petal", "#c4b698", 0.9);
+    for (const [px, pz, ry] of [
+      [0.32, 0.21, 0.4],
+      [0.14, -0.22, 1.2],
+      [-0.18, 0.2, 2.1],
+      [-0.45, -0.19, 0.8],
+      [0.48, -0.18, 1.7],
+    ]) {
+      const petal = b.sphere(
+        this.root,
+        "coffin_dried_lotus_petal",
+        [0.028, 0.005, 0.016],
+        [px, 0.014, pz],
+        petalMat,
+      );
+      petal.rotation.y = ry;
     }
     // Everything a pose can reach: the cavity and what rises out of it, up to the lifted lotus.
     const lo = coffin ? coffin.min : inHall(-1.04, 0.69, -0.5);
