@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import {
   KRASUE_FIRST_WAIT,
+  KRASUE_HUNT_HIDE_SECONDS,
   KRASUE_PASS_RANGE,
   KrasueBrain,
 } from "@/episodes/ep1/entities/KrasueBrain";
@@ -176,6 +177,45 @@ describe("Rice-Field Krasue brain", () => {
     // Dousing lamp and crouching in shadow calms her and makes her drift away cleanly
     tick(brain, 2.4, barnEye, false, false, true, true);
     expect(brain.escapes).toBe(1);
+    expect(brain.state).toBe("retreating");
+  });
+
+  it("chases a fleeing outdoor player relentlessly until they stay hidden dark long enough or hold shelter", () => {
+    const brain = new KrasueBrain();
+    brain.summon(0);
+    const runner = brain.position.add(new Vector3(0, -1, 14));
+    // Provoke into alert -> approaching
+    tick(brain, 4.1, runner, true, true, true);
+    expect(brain.state).toBe("approaching");
+
+    // Start sprinting away outdoors -> locks straight into a sustained blood-red hunt!
+    for (let i = 0; i < 60 * 3 && brain.state !== "hunting"; i++) {
+      runner.z += 4.2 / 60;
+      brain.update(1 / 60, runner, false, false, true, false);
+    }
+    expect(brain.state).toBe("hunting");
+    expect(brain.hunts).toBe(1);
+
+    // Keeps actively chasing for 12+ seconds while Sora runs away outdoors
+    for (let i = 0; i < 60 * 12; i++) {
+      runner.z += 4.1 / 60;
+      brain.update(1 / 60, runner, false, false, true, false);
+    }
+    expect(brain.state).toBe("hunting");
+
+    // Stopping dark for only 2.5s is NOT enough anymore (needs KRASUE_HUNT_HIDE_SECONDS)
+    const hideEye = runner.clone();
+    tick(brain, 2.5, hideEye, false, false, true, true);
+    expect(brain.state).toBe("hunting");
+
+    // Reaching indoor shelter immediately breaks the outdoor hunt
+    tick(brain, 0.1, hideEye, false, false, false, true);
+    expect(brain.state).toBe("retreating");
+    expect(brain.escapes).toBe(1);
+
+    // And a fresh hunt breaks after hiding dark & still for full KRASUE_HUNT_HIDE_SECONDS
+    brain.startHunt(hideEye.add(new Vector3(0, 1.5, -18)));
+    tick(brain, KRASUE_HUNT_HIDE_SECONDS + 0.3, hideEye, false, false, true, true);
     expect(brain.state).toBe("retreating");
   });
 });

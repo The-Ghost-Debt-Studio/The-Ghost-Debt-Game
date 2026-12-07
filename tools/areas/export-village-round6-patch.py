@@ -3004,15 +3004,16 @@ def _build_hero_noodle_cart(coll, lib, mats, M_shop, K, G, floor_z):
     )
 
     # 7. Stacked glazed stoneware noodle bowls (`mats["stoneware_bowl"]`) + steel & bamboo chopstick cup!
-    for sx_b, sy_b, n_stk in ((0.18, 0.06, 6), (0.18, 0.22, 5)):
+    #    Positioned cleanly beside the display case with generous clearance from the soup stockpot (`bx=-0.02, by=0.38`)!
+    for sx_b, sy_b, n_stk in ((0.238, 0.096, 5), (0.056, 0.092, 4)):
         for bk in range(n_stk):
-            r_b, h_b = 0.076, 0.052
+            r_b, h_b = 0.062, 0.048
             prof_b = [
                 (0.0, 0.004), (r_b * 0.38, 0.004), (r_b * 0.38, 0.0), (r_b * 0.44, 0.0),
                 (r_b * 0.74, h_b * 0.32), (r_b * 0.95, h_b * 0.76), (r_b, h_b),
                 (r_b - 0.004, h_b + 0.001), (r_b * 0.91, h_b * 0.72), (r_b * 0.68, h_b * 0.28), (0.0, 0.008),
             ]
-            lathe_vessel(b, mats["stoneware_bowl"], prof_b, xf=NC @ place(sx_b, sy_b, z0 + bk * h_b * 0.42), segments=18, u_wrap=1.2, v_span=0.8)
+            lathe_vessel(b, mats["stoneware_bowl"], prof_b, xf=NC @ place(sx_b, sy_b, z0 + bk * h_b * 0.42), segments=28, u_wrap=1.2, v_span=0.8)
     # Steel chopstick cup + 20 slender bamboo chopsticks
     CC = NC @ place(0.24, -0.71, z0)
     b.lathe(mats["honed_steel"], [(0.0, 0.0), (0.032, 0.0), (0.032, 0.112), (0.029, 0.112), (0.029, 0.006), (0.0, 0.006)],

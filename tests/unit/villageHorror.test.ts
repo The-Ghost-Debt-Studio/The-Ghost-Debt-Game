@@ -16,6 +16,7 @@ import {
   fieldSpot,
   hauntFlag,
   houseDoorwayDue,
+  houseFlashSpot,
   housePassDue,
   housePassRoute,
   hutDue,
@@ -147,6 +148,11 @@ describe("the village's night", () => {
     // Studio-style doorway apparition triggers when looking down the upstairs corridor.
     expect(houseDoorwayDue(at(0, HOUSE_FLOOR, -24.5), north)).toBe(true);
     expect(houseDoorwayDue(at(0, HOUSE_FLOOR, -24.5), { x: 0, z: 1 })).toBe(false);
+    // Close-up indoor jumpscare spot triggers cleanly inside upstairs front hall, corridor & kitchen.
+    expect(houseFlashSpot(at(0, HOUSE_FLOOR, -13.0), north)).not.toBeNull();
+    expect(houseFlashSpot(at(0, HOUSE_FLOOR, -25.0), north)).not.toBeNull();
+    expect(houseFlashSpot(at(3.5, HOUSE_FLOOR, -13.0), { x: 1, z: 0 })).not.toBeNull();
+    expect(houseFlashSpot(at(0, 0, -13.0), north)).toBeNull();
   });
 
   it("triggers unseen physical house poltergeist scares only in their proper upstairs or vigil zones", () => {

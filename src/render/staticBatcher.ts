@@ -196,7 +196,9 @@ export function mergeRigidHierarchy(root: TransformNode, options: RigidMergeOpti
       !(node instanceof Mesh) &&
       !(node instanceof TransformNode && node.physicsBody) &&
       !/^(interact|col|ladder|trigger|hide|spawn|marker)_/.test(node.name) &&
-      !/(hinge|pivot|lid|handle|drawer|needle|pendulum|flame|lamp|light)/i.test(node.name)
+      !/(hinge|pivot|lid|handle|drawer|needle|pendulum|flame|lamp|light|cord|terminal|rest|anchor|socket)/i.test(
+        node.name,
+      )
     ) {
       node.dispose();
       return true;

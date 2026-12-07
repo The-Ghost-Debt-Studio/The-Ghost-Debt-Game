@@ -5,6 +5,8 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { TelephoneCord } from "@/player/TelephoneCord";
 
 const engines: NullEngine[] = [];
@@ -69,4 +71,35 @@ it("refreshes both endpoints when the telephone moves even if the held receiver 
   cord.update(hand);
   expectConnected(scene.getMeshByName("cord")!, terminal.getAbsolutePosition());
   expectConnected(scene.getMeshByName("cord")!, hand);
+});
+
+it("preserves cord terminal and rest anchors across mergeRigidHierarchy", () => {
+  const { scene, phone, terminal, receiver, rest, cord } = setup();
+  const mat = new PBRMaterial("case", scene);
+  const a = CreateBox("case_a", { size: 0.1 }, scene);
+  const b = CreateBox("case_b", { size: 0.1 }, scene);
+  a.parent = phone;
+  b.parent = phone;
+  a.material = mat;
+  b.material = mat;
+  terminal.name = "arrival_phone_cord_terminal";
+  rest.name = "arrival_phone_cord_rest";
+
+  mergeRigidHierarchy(receiver);
+  mergeRigidHierarchy(phone, {
+    skip: (m) => m.isDescendantOf(receiver) || /_cord/.test(m.name),
+  });
+
+  expect(terminal.isDisposed()).toBe(false);
+  expect(rest.isDisposed()).toBe(false);
+  expect(terminal.parent).toBe(phone);
+  expect(rest.parent).toBe(receiver);
+
+  const hand = new Vector3(2.1, 3.85, -17.1);
+  cord.update(hand);
+  const mesh = scene.getMeshByName("cord")!;
+  expectConnected(mesh, terminal.getAbsolutePosition());
+  expectConnected(mesh, hand);
+  // Terminal must remain mounted on the wall phone (never collapsed to world origin).
+  expect(Vector3.Distance(terminal.getAbsolutePosition(), phone.position)).toBeLessThan(0.3);
 });

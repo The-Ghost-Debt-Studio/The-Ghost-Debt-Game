@@ -537,6 +537,7 @@ export class PreaySightings {
     let gasped = false;
 
     // Brief eerie pre-scare bulb flicker + ambient vacuum
+    this.lights.flickerBurst(0.65);
     this.villageAudio?.triggerVacuum(1.65, 0.05);
     this.villageAudio?.play("bulbFlicker", route.from.add(new Vector3(0, 2.2, 0)), 1.0);
 
@@ -579,6 +580,7 @@ export class PreaySightings {
           this.preay.setEnabled(false);
           this.preay.ground = this.groundAt;
           this.unlightGhost();
+          this.lights.blackout(0.2);
           this.game.atmosphere.dim = 0.06;
         }
         return false;
@@ -592,26 +594,34 @@ export class PreaySightings {
     };
   }
 
-  // ------------------------------------------------------------------ 6. inside the house: Studio-style doorway apparition
+  // ------------------------------------------------------------------ 6. inside the house: haunted doorway lunge jumpscare
   houseDoorway(spot: Vector3): void {
     const floorY = spot.y;
     const feet = this.game.player.feet;
     this.preay.ground = () => floorY;
     this.preay.place(spot, Math.atan2(feet.x - spot.x, feet.z - spot.z));
-    this.preay.setHorror({ neckTilt: -0.22, overShoulder: 0, hunch: 0.05, twitch: 0 });
+    this.preay.setHorror({ neckTilt: -0.32, overShoulder: 0, hunch: 0.12, twitch: 0.72 });
     this.preay.watch(this.eye);
     this.preay.setEnabled(true);
 
     const start = this.time;
+    let lunged = false;
     let cutAt = -1;
+    const toward = new Vector3(feet.x - spot.x, 0, feet.z - spot.z);
+    const dist = toward.length();
+    const lungeGoal =
+      dist > 1.4 ? spot.add(toward.scale(Math.min(2.1, dist - 1.15) / dist)) : spot.clone();
+    lungeGoal.y = floorY;
+
+    this.lights.flickerBurst(0.7);
     this.villageAudio?.play("bulbFlicker", spot.add(new Vector3(0, 2.2, 0)), 1.0);
     this.villageAudio?.playScare("apparition", spot, this.eye, this.forward);
     this.game.atmosphere.scare();
 
     this.run = (t, dt) => {
       if (cutAt >= 0) {
-        this.game.atmosphere.dim = 0.06;
-        if (t - cutAt >= 0.09) {
+        this.game.atmosphere.dim = 0.05;
+        if (t - cutAt >= 0.12) {
           this.game.atmosphere.dim = 1;
           return true;
         }
@@ -619,15 +629,95 @@ export class PreaySightings {
       }
       const elapsed = t - start;
       this.preay.watch(this.eye);
-      this.preay.standStill(dt);
-      this.lightGhost(3.6, 1.2, elapsed, false);
-      this.game.atmosphere.dim = 0.88;
-      if (elapsed >= 0.84) {
+      if (elapsed < 0.28) {
+        this.preay.standStill(dt);
+        this.lightGhost(3.8, 1.35, elapsed, false);
+        this.game.atmosphere.dim = 0.84 + 0.14 * Math.sin(elapsed * 64);
+        return false;
+      }
+      if (!lunged) {
+        lunged = true;
+        this.villageAudio?.playScare("jumpscare", this.preay.position, this.eye, this.forward);
+        this.villageAudio?.play("preayNeck", this.preay.position, 1.0);
+        this.game.atmosphere.scare();
+      }
+      const arrived = this.preay.glideTowards(dt, lungeGoal, 8.2, this.eye);
+      this.lightGhost(5.0, 1.8, elapsed, true);
+      this.game.atmosphere.dim = 0.78 + 0.2 * Math.sin(elapsed * 82);
+      if (arrived || elapsed >= 0.92) {
         cutAt = t;
         this.preay.setEnabled(false);
         this.preay.ground = this.groundAt;
         this.unlightGhost();
-        this.game.atmosphere.dim = 0.06;
+        this.lights.blackout(0.24);
+        this.villageAudio?.play("doorSlam", spot, 0.95);
+        this.villageAudio?.play("soraGasp", this.eye, 0.92);
+        this.game.atmosphere.dim = 0.05;
+      }
+      return false;
+    };
+  }
+
+  // ------------------------------------------------------------------ 7. inside the house: close-up flash-lunge jumpscare
+  houseJumpscare(spot: Vector3): void {
+    const floorY = spot.y;
+    const feet = this.game.player.feet;
+    this.preay.ground = () => floorY;
+    this.preay.place(spot, Math.atan2(feet.x - spot.x, feet.z - spot.z));
+    this.preay.setHorror({ neckTilt: 0.34, overShoulder: 0, hunch: 0.14, twitch: 0.85 });
+    this.preay.watch(this.eye);
+    this.preay.setEnabled(false);
+
+    const start = this.time;
+    let phase: "tease" | "lunge" | "cut" = "tease";
+    let phaseAt = start;
+    const toward = new Vector3(feet.x - spot.x, 0, feet.z - spot.z);
+    const dist = toward.length();
+    const lungeTo = dist > 1.25 ? spot.add(toward.scale((dist - 1.05) / dist)) : spot.clone();
+    lungeTo.y = floorY;
+
+    // Split-second eerie cold whisper right behind Sora's ear + bulb stutter right before Preay lunges
+    this.lights.flickerBurst(0.6);
+    this.villageAudio?.triggerVacuum(1.7, 0.04);
+    this.villageAudio?.playNearEar("ghostWhisper", this.eye, this.forward, 1, 0.6, 0.98, 0.96);
+    this.villageAudio?.play("bulbFlicker", this.eye, 1.0);
+
+    this.run = (t, dt) => {
+      const elapsed = t - phaseAt;
+      if (phase === "tease") {
+        this.game.atmosphere.dim = 0.68 + 0.28 * Math.sin(elapsed * 72);
+        if (elapsed >= 0.18) {
+          phase = "lunge";
+          phaseAt = t;
+          this.preay.setEnabled(true);
+          this.villageAudio?.playScare("jumpscare", this.preay.position, this.eye, this.forward);
+          this.villageAudio?.play("preayNeck", this.preay.position, 1.05);
+          this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, -1, 0.55, 1.05);
+          this.game.atmosphere.scare();
+        }
+        return false;
+      }
+      if (phase === "lunge") {
+        const arrived = this.preay.glideTowards(dt, lungeTo, 6.8, this.eye);
+        this.lightGhost(5.4, 1.95, elapsed, true);
+        this.game.atmosphere.dim = 0.8 + 0.18 * Math.sin(elapsed * 88);
+        if (arrived || elapsed >= 0.54) {
+          phase = "cut";
+          phaseAt = t;
+          this.preay.setEnabled(false);
+          this.preay.ground = this.groundAt;
+          this.unlightGhost();
+          this.lights.blackout(0.28);
+          this.villageAudio?.play("doorSlam", spot, 1.0);
+          this.villageAudio?.play("soraGasp", this.eye, 0.96);
+          this.game.atmosphere.dim = 0.04;
+        }
+        return false;
+      }
+      this.game.atmosphere.dim = 0.04;
+      if (elapsed >= 0.14) {
+        this.game.atmosphere.dim = 1;
+        return true;
       }
       return false;
     };
