@@ -43,7 +43,14 @@ export type VillageSfxKind =
   | "glassBreak";
 
 export type VillageScareIntensity =
-  "apparition" | "flyby" | "jumpscare" | "krasueAlert" | "krasueAttack" | "krasueCaught" | "chase";
+  | "apparition"
+  | "flyby"
+  | "jumpscare"
+  | "krasueAlert"
+  | "krasueAttack"
+  | "krasueChase"
+  | "krasueCaught"
+  | "chase";
 
 type ScareLayer = "impact" | "shock" | "shriek" | "erhu" | "subDrop";
 
@@ -562,6 +569,15 @@ export class VillageAudio {
         this.playLayer("shock", 0.85);
         this.playLayer("subDrop", 0.88);
         this.play("krasueShriek", at, 0.96, 1.02);
+        break;
+      case "krasueChase":
+        this.triggerVacuum(1.35, 0.08);
+        this.playLayer("shriek", 0.98);
+        this.playLayer("erhu", 0.9);
+        this.playLayer("shock", 0.86);
+        this.playLayer("subDrop", 0.92);
+        this.play("krasueShriek", at, 1.08, 1.04);
+        this.play("ghostRattle", at, 0.96, 0.96);
         break;
       case "krasueCaught":
         this.triggerVacuum(1.9, 0.04);

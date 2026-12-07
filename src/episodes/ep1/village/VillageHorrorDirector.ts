@@ -22,8 +22,12 @@ import {
   doorKnockDue,
   fieldSpots,
   hauntFlag,
+  houseDoorwayDue,
+  houseFlashSpot,
+  housePassRoute,
   hutDue,
   monksDue,
+  onHouseFloor,
   onTrack,
   overheadStepsDue,
   photoDropDue,
@@ -67,6 +71,9 @@ export class VillageHorrorDirector {
   private time = 0;
   private lastSighting = -Infinity;
   private lastDetail = -Infinity;
+  private lastIndoorScare = -Infinity;
+  private lastIndoorDetail = -Infinity;
+  private houseTime = 0;
   private vigilTime = 0;
   private nextLook = 0;
   private readonly forward = new Vector3();
@@ -89,7 +96,7 @@ export class VillageHorrorDirector {
     this.road = new RoadLife(game);
     this.sightings = new PreaySightings(game, lights, villageAudio, preayAsset, groundAt);
     this.sightings.onSeenInField = () => this.night.hushDogs();
-    this.poltergeist = new HousePoltergeist(game, villageAudio);
+    this.poltergeist = new HousePoltergeist(game, villageAudio, lights);
     this.vigilWrong = new VigilWrongness(game, lights);
     this.jar = new JarFace(game);
     if (game.flags.get(hauntFlag("field"), false)) night.hushDogs();
@@ -163,6 +170,7 @@ export class VillageHorrorDirector {
       return;
     }
     this.sightings.update(dt);
+    if (onHouseFloor(feet)) this.houseTime += dt;
     if (this.vigilRunning) this.vigilTime += dt;
     if (suppressed || g.threatActive || g.hiding || this.time < PACE.opening) return;
 
@@ -172,6 +180,8 @@ export class VillageHorrorDirector {
     const busy = this.active;
     const sightingReady = !busy && this.time - this.lastSighting >= PACE.sighting;
     const detailReady = !busy && this.time - this.lastDetail >= PACE.detail;
+    const indoorScareReady = !busy && this.time - this.lastIndoorScare >= PACE.indoorScare;
+    const indoorDetailReady = !busy && this.time - this.lastIndoorDetail >= PACE.indoorDetail;
     const gateOpen = flags.get("ep1.puzzle.gate.open", false);
     const nearer = Math.min(MISTAKE.most, flags.get("ep1.haunt.mistakes", 0) * MISTAKE.nearer);
 
@@ -214,28 +224,63 @@ export class VillageHorrorDirector {
       return;
     }
 
-    // 5. Inside the stilt house: unseen physical poltergeist haunts replace Act I indoor Preay spawns
-    // (direct Preay stalks/chases are saved for Act II HallwayWalker & Act III UnderHouseHunt/Escape).
-    if (detailReady && !done("doorKnock") && doorKnockDue(feet)) {
+    // 5. Inside the stilt house: genuine haunted jumpscares + physical poltergeist disturbances!
+    //    - `houseDoorway`: corridor doorway lunge jumpscare with blackout + door slam
+    //    - `housePass`: fast supernatural streak across the front hall or north corridor
+    //    - `houseFlash`: close-up face-to-face lunge jumpscare after exploring upstairs
+    //    - Unseen poltergeist knocks, clattering bowl, fallen shattered family photo
+    if (indoorScareReady && !done("houseDoorway") && houseDoorwayDue(feet, this.forward)) {
+      mark("houseDoorway");
+      this.lastIndoorScare = this.time;
+      this.sightings.houseDoorway(HOUSE_DOORWAY_SPOT);
+      return;
+    }
+    if (indoorScareReady && !done("housePass") && this.houseTime >= 4) {
+      const route = housePassRoute(feet, this.forward);
+      if (route) {
+        mark("housePass");
+        this.lastIndoorScare = this.time;
+        this.sightings.housePass(route);
+        return;
+      }
+    }
+    if (
+      indoorScareReady &&
+      !done("houseFlash") &&
+      (this.houseTime >= 16 || flags.get("ep1.arrival.callComplete", false))
+    ) {
+      const flashSpot = houseFlashSpot(feet, this.forward);
+      if (flashSpot && this.inSightAtY(flashSpot, HOUSE_FLOOR)) {
+        mark("houseFlash");
+        this.lastIndoorScare = this.time;
+        this.sightings.houseJumpscare(flashSpot);
+        return;
+      }
+    }
+    if (indoorDetailReady && !done("doorKnock") && doorKnockDue(feet)) {
       mark("doorKnock");
+      this.lastIndoorDetail = this.time;
       this.lastDetail = this.time;
       this.poltergeist.triggerDoorKnock();
       return;
     }
-    if (detailReady && !done("bowlClatter") && bowlClatterDue(feet)) {
+    if (indoorDetailReady && !done("bowlClatter") && bowlClatterDue(feet)) {
       mark("bowlClatter");
+      this.lastIndoorDetail = this.time;
       this.lastDetail = this.time;
       this.poltergeist.triggerBowlClatter();
       return;
     }
-    if (detailReady && !done("photoDrop") && photoDropDue(feet, this.forward)) {
+    if (indoorDetailReady && !done("photoDrop") && photoDropDue(feet, this.forward)) {
       mark("photoDrop");
+      this.lastIndoorDetail = this.time;
       this.lastDetail = this.time;
       this.poltergeist.triggerPhotoDrop();
       return;
     }
-    if (detailReady && !done("wardrobeKnock") && wardrobeKnockDue(feet)) {
+    if (indoorDetailReady && !done("wardrobeKnock") && wardrobeKnockDue(feet)) {
       mark("wardrobeKnock");
+      this.lastIndoorDetail = this.time;
       this.lastDetail = this.time;
       this.poltergeist.triggerWardrobeKnock();
       return;
@@ -280,9 +325,12 @@ export class VillageHorrorDirector {
    * chest and hips, each clear of the leaves, trunks and buildings in between.
    */
   private inSight(spot: { x: number; z: number }): boolean {
+    return this.inSightAtY(spot, this.groundAt(spot.x, spot.z));
+  }
+
+  private inSightAtY(spot: { x: number; z: number }, floorY: number): boolean {
     const scene = this.game.scene;
     const eye = this.game.camera.globalPosition;
-    const ground = this.groundAt(spot.x, spot.z);
     const blocks = (m: AbstractMesh) =>
       m.isEnabled() &&
       m.isVisible &&
@@ -291,7 +339,7 @@ export class VillageHorrorDirector {
       !/preay|^col_/.test(m.name);
     let clear = 0;
     for (const h of [1.7, 1.3, 0.95]) {
-      const dir = this.sightDir.set(spot.x - eye.x, ground + h - eye.y, spot.z - eye.z);
+      const dir = this.sightDir.set(spot.x - eye.x, floorY + h - eye.y, spot.z - eye.z);
       const length = dir.length();
       if (length < 0.45) {
         clear++;
@@ -333,6 +381,7 @@ export class VillageHorrorDirector {
       | "walkway"
       | "housePass"
       | "houseDoorway"
+      | "houseFlash"
       | "doorKnock"
       | "wardrobeKnock"
       | "photoDrop"
@@ -371,6 +420,11 @@ export class VillageHorrorDirector {
         break;
       case "houseDoorway":
         this.sightings.houseDoorway(HOUSE_DOORWAY_SPOT);
+        break;
+      case "houseFlash":
+        this.sightings.houseJumpscare(
+          houseFlashSpot(this.game.player.feet, this.forward) ?? new Vector3(0, HOUSE_FLOOR, -14.6),
+        );
         break;
       case "doorKnock":
       case "wardrobeKnock":

@@ -15,6 +15,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Game } from "@/core/Game";
 import { wisp } from "../act1/FuneralRoom";
+import type { VillageLights } from "../act1/VillageLights";
 import type { VillageAudio } from "../audio/VillageAudio";
 import {
   BOWL_CLATTER_SPOT,
@@ -62,6 +63,7 @@ export class HousePoltergeist {
   constructor(
     private readonly game: Game,
     private readonly villageAudio: VillageAudio | null,
+    private readonly lights: VillageLights | null = null,
   ) {
     const scene = game.scene;
     const { root: photoRoot, crack, shards } = this.buildCorridorPhoto(scene);
@@ -128,6 +130,10 @@ export class HousePoltergeist {
       while (fired < hits.length && elapsed >= hits[fired]) {
         const heavy = fired === 2;
         this.villageAudio?.play(heavy ? "doorPound" : "knock", DOOR_KNOCK_SPOT, heavy ? 0.95 : 0.8);
+        if (heavy) {
+          this.lights?.flickerBurst(0.5);
+          this.villageAudio?.play("bulbFlicker", DOOR_KNOCK_SPOT, 0.85);
+        }
         this.emitDust(
           new Vector3(DOOR_KNOCK_SPOT.x - 0.08, DOOR_KNOCK_SPOT.y + 0.72, DOOR_KNOCK_SPOT.z),
           14,
@@ -216,8 +222,10 @@ export class HousePoltergeist {
       if (!landed) {
         landed = true;
         const hitAt = new Vector3(dropFrom.x - 0.24, floorY, dropFrom.z - 0.06);
-        this.villageAudio?.play("glassBreak", hitAt, 0.75);
-        this.villageAudio?.play("doorPound", hitAt, 0.45);
+        this.villageAudio?.play("glassBreak", hitAt, 0.85);
+        this.villageAudio?.play("doorPound", hitAt, 0.58);
+        this.lights?.flickerBurst(0.55);
+        this.game.atmosphere.scare();
         this.photoCrackOverlay.setEnabled(true);
         this.photoGlassShards.setEnabled(true);
         this.emitDust(hitAt, 18);
@@ -281,8 +289,9 @@ export class HousePoltergeist {
       if (!bounced1) {
         bounced1 = true;
         const hitAt = new Vector3(shelfPos.x + 0.34, restY, shelfPos.z + 0.1);
-        this.villageAudio?.play("shrinePlace", hitAt, 0.92);
-        this.villageAudio?.play("lockClick", hitAt, 0.72);
+        this.villageAudio?.play("shrinePlace", hitAt, 0.95);
+        this.villageAudio?.play("lockClick", hitAt, 0.78);
+        this.lights?.flickerBurst(0.42);
         this.bowlSpillAftermath.setEnabled(true);
         this.emitDust(hitAt, 12);
       }
