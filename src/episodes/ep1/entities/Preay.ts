@@ -2,12 +2,14 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { loadCachedGlb, realiseInstances } from "@/core/areaLoader";
 import { MocapFigure } from "@/shared/entities/MocapFigure";
 import { PREAY_CLIPS } from "../data/preayClips";
+import { villageBrandTextureUrl } from "../village/VillageBrandLibrary";
 
 /** Her unhurried gliding pace (m/s), kept aligned with the corridor & hunt brains. */
 export const PREAY_WALK_SPEED = PREAY_CLIPS.walk.speed;
@@ -117,23 +119,41 @@ export class Preay {
   }
 
   private setupHorrorLook(name: string): void {
-    // Damp weathered ivory cloth & wet dark hair tuned identically to StudioGhost & TaxiVisuals:
-    // blends naturally into monsoon shadows until lantern, lightning, or cold horror strobe hits.
+    // Damp weathered grave-stained ivory shroud & wet dark hair: blends naturally into
+    // monsoon darkness (never glowing like a bright cyan sticker) and catches warm lantern
+    // specular & rain sheen organically.
+    const scene = this.figure.root.getScene();
+    const clothBump =
+      typeof document !== "undefined"
+        ? new Texture(
+            villageBrandTextureUrl("aged_cotton_linen_n"),
+            scene,
+            false,
+            true,
+            Texture.TRILINEAR_SAMPLINGMODE,
+          )
+        : null;
+    if (clothBump) {
+      clothBump.uScale = 3.5;
+      clothBump.vScale = 3.5;
+      clothBump.level = 0.72;
+    }
     for (const mesh of this.figure.meshes) {
       if (!(mesh.material instanceof PBRMaterial)) continue;
       const mat = mesh.material.clone(`${name}_${mesh.material.name}_village`);
-      mat.albedoColor = new Color3(0.64, 0.66, 0.63);
+      mat.albedoColor = new Color3(0.47, 0.46, 0.42);
       mat.emissiveColor = Color3.Black();
-      mat.metallic = 0.02;
-      mat.roughness = 0.9;
-      mat.environmentIntensity = 0.24;
+      mat.metallic = 0.01;
+      mat.roughness = 0.92;
+      mat.environmentIntensity = 0.14;
       mat.enableSpecularAntiAliasing = true;
       mat.maxSimultaneousLights = 8;
       mat.backFaceCulling = true;
-      // Subtle monsoon dampness catches lantern & lightning highlights on hair and dress folds.
+      if (clothBump && !mat.bumpTexture) mat.bumpTexture = clothBump;
+      // Subtle monsoon dampness catches lantern & lightning highlights on wet hair and dress folds.
       mat.clearCoat.isEnabled = true;
-      mat.clearCoat.intensity = 0.16;
-      mat.clearCoat.roughness = 0.42;
+      mat.clearCoat.intensity = 0.18;
+      mat.clearCoat.roughness = 0.38;
       mesh.material = mat;
     }
   }
