@@ -65,6 +65,7 @@ import { KrasueEncounter } from "../entities/KrasueEncounter";
 import { KrasueFlyer } from "../entities/KrasueFlyer";
 import { DEV_SPOTS } from "../data/devSpots";
 import { FuneralRoom } from "./FuneralRoom";
+import { VillageHintGuide } from "./VillageHintGuide";
 import { applySkyShelter } from "@/render/skyShelter";
 import { HOUSE_SHELTER } from "../data/shelter";
 import { BarnGate, BARN_GATE_MESH } from "../act3/BarnGate";
@@ -117,6 +118,7 @@ export class ActOne {
   private sky!: StormSky;
   border!: ForestBorder;
   funeralRoom!: FuneralRoom;
+  private firePotBase: Vector3 | null = null;
   grass: TallGrass | null = null;
   readonly draught = new Draught();
   omens: TreeOmens | null = null;
@@ -142,6 +144,7 @@ export class ActOne {
   survivalAudio!: SurvivalAudio;
   horror!: VillageHorrorDirector;
   krasueObstacles!: KrasueObstacles;
+  hintGuide!: VillageHintGuide;
   puzzles!: VillagePuzzles;
   clock!: EpisodeClockUi;
 
@@ -276,6 +279,7 @@ export class ActOne {
             ? 6
             : 8,
         );
+        this.firePotBase = realisticUpgrades.firePotBase;
         game.scene.onDisposeObservable.addOnce(() => realisticUpgrades.dispose());
       },
     });
@@ -336,7 +340,12 @@ export class ActOne {
     const corpseModels = await CorpseModels.load(game.scene, this.area);
     const arrivalModels = new ArrivalModels(game.scene);
     this.sky = new StormSky(game.scene);
-    this.funeralRoom = new FuneralRoom(game.scene, this.area, game.preset.name === "low");
+    this.funeralRoom = new FuneralRoom(
+      game.scene,
+      this.area,
+      game.preset.name === "low",
+      this.firePotBase,
+    );
     game.scene.onDisposeObservable.addOnce(() => this.funeralRoom.dispose());
     const isPhone = game.device.formFactor === "phone";
     const isTablet = game.device.formFactor === "tablet";
@@ -617,6 +626,28 @@ export class ActOne {
     this.krasueObstacles = new KrasueObstacles(game, this.krasue, this.villageAudio, (x, z) =>
       this.border.groundAt(x, z),
     );
+    this.hintGuide = new VillageHintGuide(
+      game,
+      this.lights,
+      this.villageAudio,
+      () => ({
+        lampBurning: this.vigil.lamp.burning,
+        lampOil: this.vigil.lamp.oil,
+        incenseWarning: this.vigil.incense.alive ? this.vigil.incense.warning : 3,
+      }),
+      () =>
+        this.running &&
+        !this.resolution.active &&
+        !game.cutscene &&
+        !game.paused &&
+        !this.puzzles.uiOpen &&
+        !game.satchel.isOpen &&
+        !(game.sketchbook?.isOpen ?? false) &&
+        !game.notebook.isOpen &&
+        !game.threatActive &&
+        !game.hiding,
+    );
+    game.scene.onDisposeObservable.addOnce(() => this.hintGuide.dispose());
     this.hunt.onJarOpened = (jar) => {
       this.horror.jarOpened(jar.id, jar.root, jar.contents);
       // Obstacle #2: opening a jar inside the West Rice Barn triggers the Krasue doorway ambush!
@@ -716,12 +747,15 @@ export class ActOne {
       game.hints.show("hint.village.incensePickup", 4);
     else if (action === "open" && item === "matches")
       game.hints.show("hint.village.drawerMatches", 4);
-    else if (
-      action === "pickup" &&
-      typeof item === "string" &&
-      ["betel_tray", "betel", "areca", "lime", "candle"].includes(item)
-    ) {
-      game.hints.show("hint.village.betelPickup", 4);
+    else if (action === "pickup" && typeof item === "string") {
+      const betelHints: Record<string, StringKey> = {
+        betel_tray: "hint.village.betelTray",
+        betel: "hint.village.betelLeaves",
+        areca: "hint.village.arecaNut",
+        lime: "hint.village.limePot",
+        candle: "hint.village.altarCandle",
+      };
+      if (betelHints[item]) game.hints.show(betelHints[item], 4);
     }
   }
 
@@ -895,7 +929,7 @@ export class ActOne {
     const smallDetail =
       /(vroad_goods|Lantern_01|wreath|petal|bottle|book|brand|khmer|prop|cloth|krama|mat|bowl|mug|pot|tin|soap|candle|incense|sew|basket|broom|jar|cup|stool|cushion|bucket|plate|tray|dish|pillow)/i;
     const dynamicAncestor =
-      /^(interact_|krasue|bat_|village_white_ghost|hallway_walker|under_house_roamer|ep1_escape_pursuer|jar_face_sok|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cushion|funeral_side_cloth|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_)/i;
+      /^(interact_|krasue|bat_|village_white_ghost|hallway_walker|under_house_roamer|ep1_escape_pursuer|jar_face_sok|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cushion|funeral_side_cloth|funeral_fire_pot_realistic|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_)/i;
     const dynamicMesh =
       /(flame|incense|ember|_cord|well_bowl|well_wet_bricks|well_wet_footprint|fu_bulb|hanging_lamp|lantern|sway|pendulum|lid|door|gate|cloth|cushion|thread|padlock|wing)/i;
     const zoneSkipAncestor =
@@ -1324,7 +1358,7 @@ export class ActOne {
     this.villageAudio.update(dt);
     this.clock.update(dt);
     this.draught.update(dt, game.player.feet);
-    this.funeralRoom.update(dt, this.lights.tentLevel, this.draught, eye);
+    this.funeralRoom.update(dt, this.lights.tentLevel, this.draught, eye, this.lights.hangingLevel);
     this.candlelitSight(dt);
     this.grass?.update(dt, eye);
 
@@ -1358,6 +1392,7 @@ export class ActOne {
 
     this.horror.update(dt, this.puzzles.uiOpen || this.escape.active);
     this.krasue.update(dt, this.horror.active || this.puzzles.uiOpen || this.escape.active);
+    this.hintGuide.update(dt, !this.horror.active && !this.krasue.brain.hunting);
     this.soundscape.update(dt);
 
     // Cold lamp-choking aura when Preay (village haunt, hallway walker, roamer, or escape pursuer) draws near

@@ -192,6 +192,21 @@ export class ActOneBeats {
     this.sok.update(dt);
     this.shed.update(dt);
     this.progress.update(dt);
+    // If Sora has already finished every Act I task and returned beneath the funeral pavilion,
+    // let the remaining vigil hour pass briskly so she is never stuck waiting in empty silence.
+    if (
+      this.game.flags.get("ep1.vigil.started", false) &&
+      !this.game.flags.get("ep1.act2.started", false) &&
+      !this.game.flags.get("ep1.incense.cyclePassed", false) &&
+      this.game.flags.get("ep1.betel.done", false) &&
+      (!this.game.flags.get("ep1.village.puzzlesActive", false) ||
+        this.game.flags.get("ep1.puzzle.clock.solved", false)) &&
+      (!this.game.flags.get("ep1.arrival.phoneFlow", false) ||
+        this.game.flags.get("ep1.arrival.matchesTaken", false)) &&
+      this.underTent()
+    ) {
+      this.progress.update(dt * 12);
+    }
     this.bell.update(dt);
     this.lateCall.update(dt);
     if (this.lateCallIn > 0) {

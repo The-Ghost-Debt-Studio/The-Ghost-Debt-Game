@@ -10,6 +10,7 @@ import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
@@ -35,6 +36,8 @@ export interface VillageRealisticUpgradesResult {
   bottlesReplaced: number;
   booksCreated: number;
   lotusesCreated: number;
+  /** World-space base position of the funeral fire pot (replaced by animated FuneralFirePot). */
+  firePotBase: Vector3 | null;
   dispose: () => void;
 }
 
@@ -1933,6 +1936,649 @@ export function applyVillageRealisticUpgrades(
     hideMesh(atticLedgers);
   }
 
+  // =========================================================================
+  // 7. NOODLE SHOP FIXES (Images 3 & 4):
+  //    - Rebuild the noodle cart's stoneware bowl stacks with clean glazed ceramic
+  //      geometry & generous space away from the big soup stockpot (fixes the bowl
+  //      stack that clipped into the pot and looked like a broken/chipped plate!).
+  //    - Give clean breathing space between Shop 0's big rain jar, medium handled
+  //      jar, wicker basket, and wooden crate on the left veranda.
+  // =========================================================================
+  const shiftWorld = (mesh: Mesh, dx: number, dy: number, dz: number): void => {
+    mesh.computeWorldMatrix(true);
+    const cur = mesh.getAbsolutePosition().clone();
+    mesh.setAbsolutePosition(new Vector3(cur.x + dx, cur.y + dy, cur.z + dz));
+    mesh.computeWorldMatrix(true);
+  };
+
+  const noodleBowlsMesh = findMesh("r6_noodle_cart_M_r7_stoneware_bowl");
+  if (noodleBowlsMesh) {
+    hideMesh(noodleBowlsMesh);
+    const bowlMat = new PBRMaterial("M_vreal_noodle_stoneware_bowl", scene);
+    const bowlBc = new Texture(
+      villageBrandTextureUrl("stoneware_bowl_bc"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    bowlBc.wrapU = Texture.WRAP_ADDRESSMODE;
+    bowlBc.wrapV = Texture.WRAP_ADDRESSMODE;
+    bowlBc.anisotropicFilteringLevel = 4;
+    const bowlN = new Texture(
+      villageBrandTextureUrl("stoneware_bowl_n"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    bowlN.wrapU = Texture.WRAP_ADDRESSMODE;
+    bowlN.wrapV = Texture.WRAP_ADDRESSMODE;
+    bowlN.level = 0.7;
+    bowlMat.albedoTexture = bowlBc;
+    bowlMat.bumpTexture = bowlN;
+    bowlMat.albedoColor = Color3.FromHexString("#f2eee4").toLinearSpace();
+    bowlMat.roughness = 0.24;
+    bowlMat.metallic = 0.02;
+    bowlMat.clearCoat.isEnabled = true;
+    bowlMat.clearCoat.intensity = 0.62;
+    bowlMat.clearCoat.roughness = 0.14;
+    bowlMat.maxSimultaneousLights = maxLights;
+    swappedTextures.push(bowlBc, bowlN);
+    customMats.push(bowlMat);
+
+    // Preserve the shallow stoneware dish holding the 4 limes inside the display case
+    const limeDish = CreateLathe(
+      "vreal_noodle_lime_dish",
+      {
+        shape: [
+          new Vector3(0.0, 0.0, 0),
+          new Vector3(0.052, 0.0, 0),
+          new Vector3(0.072, 0.022, 0),
+          new Vector3(0.066, 0.024, 0),
+          new Vector3(0.046, 0.006, 0),
+          new Vector3(0.0, 0.006, 0),
+        ],
+        tessellation: 28,
+        sideOrientation: Mesh.DOUBLESIDE,
+      },
+      scene,
+    );
+    limeDish.parent = root;
+    limeDish.position.set(-0.475, 1.592, 57.872);
+    limeDish.material = bowlMat;
+    limeDish.isPickable = false;
+    createdMeshes.push(limeDish);
+
+    // Two crisp, smoothly turned glazed ceramic noodle bowl stacks seated cleanly on the
+    // brushed-steel counter (`y = 1.578`) with generous visible separation from the soup pot!
+    const rB = 0.062;
+    const hB = 0.048;
+    const bowlProfile = [
+      new Vector3(0.0, 0.004, 0),
+      new Vector3(rB * 0.4, 0.004, 0),
+      new Vector3(rB * 0.4, 0.0, 0),
+      new Vector3(rB * 0.46, 0.0, 0),
+      new Vector3(rB * 0.76, hB * 0.34, 0),
+      new Vector3(rB * 0.96, hB * 0.78, 0),
+      new Vector3(rB, hB, 0),
+      new Vector3(rB - 0.004, hB + 0.001, 0),
+      new Vector3(rB * 0.91, hB * 0.74, 0),
+      new Vector3(rB * 0.68, hB * 0.28, 0),
+      new Vector3(0.0, 0.008, 0),
+    ];
+    const stackSpecs: readonly [string, number, number, number][] = [
+      ["front", 0.115, 57.59, 5],
+      ["rear", 0.095, 57.775, 4],
+    ];
+    for (const [tag, sx, sz, count] of stackSpecs) {
+      for (let bk = 0; bk < count; bk++) {
+        const bowl = CreateLathe(
+          `vreal_noodle_bowl_${tag}_${bk}`,
+          {
+            shape: bowlProfile,
+            tessellation: 32,
+            sideOrientation: Mesh.DOUBLESIDE,
+          },
+          scene,
+        );
+        bowl.parent = root;
+        bowl.position.set(sx, 1.578 + bk * hB * 0.42, sz);
+        bowl.material = bowlMat;
+        bowl.isPickable = false;
+        createdMeshes.push(bowl);
+      }
+    }
+  }
+
+  // Shop 0 left veranda jars & baskets spacing (Image 4): pull big rain jar slightly forward-inward
+  // away from the railing and medium jar, nudge medium handled jar back, and pull the rectangular
+  // wicker basket + wooden crate cleanly clear of the big water jar belly!
+  for (const m of container.meshes) {
+    if (!(m instanceof Mesh) || !m.isVisible) continue;
+    if (/^r6_shop_0_rain_(jar|lid_)/.test(m.name)) {
+      shiftWorld(m, -0.08, 0, -0.14);
+    } else if (/^vroad_shop_0_jar_handles/.test(m.name)) {
+      shiftWorld(m, 0.04, 0, 0.11);
+    } else if (/^vroad_shop_0_ph_wooden_crate_01/.test(m.name)) {
+      shiftWorld(m, -0.08, 0, -0.12);
+    } else if (/^vroad_shop_0_ph_wicker_basket_01/.test(m.name)) {
+      const bb = worldBox(m);
+      const oldBaseY = bb.minimumWorld.y;
+      m.scaling.scaleInPlace(0.78);
+      m.computeWorldMatrix(true);
+      const afterScale = worldBox(m);
+      shiftWorld(
+        m,
+        1.54 - afterScale.centerWorld.x,
+        oldBaseY - afterScale.minimumWorld.y,
+        58.08 - afterScale.centerWorld.z,
+      );
+    }
+  }
+
+  // =========================================================================
+  // 8. CEREMONIAL FUNERAL OFFERING TABLE REBUILD (Image 6):
+  //    Replaces the jagged, torn blue-grey cloth-sim `fu_table_cloth` & crude
+  //    white leg boxes with a handcrafted dark-teak altar frame, smoothly
+  //    tailored ivory Khmer linen tablecloth (zero tearing/clipping), antique
+  //    gold hem border trim, and ceremonial Khmer Hol silk center runner!
+  // =========================================================================
+  const fuTableTop = findMesh("fu_table_top");
+  if (fuTableTop) {
+    const tb = worldBox(fuTableTop);
+    const cx = tb.centerWorld.x;
+    const cz = tb.centerWorld.z;
+    const topY = tb.maximumWorld.y;
+    const halfW = (tb.maximumWorld.x - tb.minimumWorld.x) * 0.5;
+    const halfD = (tb.maximumWorld.z - tb.minimumWorld.z) * 0.5;
+    let floorY = 0.02;
+    for (const m of container.meshes) {
+      if (!(m instanceof Mesh)) continue;
+      if (/^fu_table_(cloth|top|leg_)/.test(m.name)) {
+        if (/^fu_table_leg_/.test(m.name)) {
+          floorY = Math.min(floorY, worldBox(m).minimumWorld.y);
+        }
+        hideMesh(m);
+      }
+    }
+    const matFloorY = Math.max(0.015, floorY + 0.025);
+    const hemY = matFloorY + 0.07;
+
+    const makeTablePbr = (
+      name: string,
+      bcId: Parameters<typeof villageBrandTextureUrl>[0],
+      nId: Parameters<typeof villageBrandTextureUrl>[0],
+      hex: string,
+      roughness: number,
+      metallic: number,
+      uScale: number,
+      vScale: number,
+      bumpLevel = 0.9,
+      doubleSided = false,
+    ): PBRMaterial => {
+      const mat = new PBRMaterial(name, scene);
+      const bc = new Texture(
+        villageBrandTextureUrl(bcId),
+        scene,
+        false,
+        true,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      bc.wrapU = Texture.WRAP_ADDRESSMODE;
+      bc.wrapV = Texture.WRAP_ADDRESSMODE;
+      bc.uScale = uScale;
+      bc.vScale = vScale;
+      bc.anisotropicFilteringLevel = 4;
+      const nt = new Texture(
+        villageBrandTextureUrl(nId),
+        scene,
+        false,
+        true,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      nt.wrapU = Texture.WRAP_ADDRESSMODE;
+      nt.wrapV = Texture.WRAP_ADDRESSMODE;
+      nt.uScale = uScale;
+      nt.vScale = vScale;
+      nt.level = bumpLevel;
+      mat.albedoTexture = bc;
+      mat.bumpTexture = nt;
+      mat.albedoColor = Color3.FromHexString(hex).toLinearSpace();
+      mat.roughness = roughness;
+      mat.metallic = metallic;
+      mat.maxSimultaneousLights = maxLights;
+      if (doubleSided) {
+        mat.backFaceCulling = false;
+        mat.twoSidedLighting = true;
+      }
+      swappedTextures.push(bc, nt);
+      customMats.push(mat);
+      return mat;
+    };
+
+    const teakMat = makeTablePbr(
+      "M_vreal_fu_table_teak",
+      "prop_teak_aged_bc",
+      "prop_teak_aged_n",
+      "#4d3322",
+      0.64,
+      0.02,
+      2,
+      2,
+      1.1,
+    );
+    const brassFootMat = makeTablePbr(
+      "M_vreal_fu_table_brass",
+      "aged_brass_patina_bc",
+      "aged_brass_patina_n",
+      "#b6924a",
+      0.38,
+      0.78,
+      1,
+      1,
+      0.7,
+    );
+    const linenMat = makeTablePbr(
+      "M_vreal_fu_table_linen",
+      "aged_cotton_linen_bc",
+      "aged_cotton_linen_n",
+      "#eae2d0",
+      0.88,
+      0.0,
+      3.5,
+      2.2,
+      0.85,
+      true,
+    );
+    const goldTrimMat = makeTablePbr(
+      "M_vreal_fu_table_gold_trim",
+      "aged_cotton_linen_bc",
+      "aged_cotton_linen_n",
+      "#c89d46",
+      0.62,
+      0.24,
+      8.0,
+      1.0,
+      0.9,
+      true,
+    );
+    const silkRunnerMat = makeTablePbr(
+      "M_vreal_fu_table_silk_runner",
+      "khmer_hol_silk_bc",
+      "khmer_hol_silk_n",
+      "#8b2c22",
+      0.66,
+      0.08,
+      1.6,
+      3.6,
+      0.95,
+      true,
+    );
+
+    // A. Solid dark-teak wooden altar frame (legs, brass ferrules, and lower stretchers)
+    const legH = topY - matFloorY - 0.02;
+    const legX = halfW - 0.065;
+    const legZ = halfD - 0.055;
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const leg = CreateBox(
+          `vreal_fu_table_leg_${sx}_${sz}`,
+          { width: 0.05, height: legH, depth: 0.05 },
+          scene,
+        );
+        leg.parent = root;
+        leg.position.set(cx + sx * legX, matFloorY + legH * 0.5, cz + sz * legZ);
+        leg.material = teakMat;
+        leg.isPickable = false;
+        createdMeshes.push(leg);
+
+        const ferrule = CreateBox(
+          `vreal_fu_table_ferrule_${sx}_${sz}`,
+          { width: 0.054, height: 0.042, depth: 0.054 },
+          scene,
+        );
+        ferrule.parent = root;
+        ferrule.position.set(cx + sx * legX, matFloorY + 0.021, cz + sz * legZ);
+        ferrule.material = brassFootMat;
+        ferrule.isPickable = false;
+        createdMeshes.push(ferrule);
+      }
+    }
+    // Perimeter lower wood stretchers peeking cleanly just below the linen hem
+    const stretcherY = matFloorY + 0.055;
+    for (const sz of [-1, 1]) {
+      const rail = CreateBox(
+        `vreal_fu_table_stretcher_x_${sz}`,
+        { width: legX * 2, height: 0.028, depth: 0.028 },
+        scene,
+      );
+      rail.parent = root;
+      rail.position.set(cx, stretcherY, cz + sz * legZ);
+      rail.material = teakMat;
+      rail.isPickable = false;
+      createdMeshes.push(rail);
+    }
+    for (const sx of [-1, 1]) {
+      const rail = CreateBox(
+        `vreal_fu_table_stretcher_z_${sx}`,
+        { width: 0.028, height: 0.028, depth: legZ * 2 },
+        scene,
+      );
+      rail.parent = root;
+      rail.position.set(cx + sx * legX, stretcherY, cz);
+      rail.material = teakMat;
+      rail.isPickable = false;
+      createdMeshes.push(rail);
+    }
+
+    // B. Sculpted continuous ceremonial ivory linen tablecloth (flat top + rounded edge bevel +
+    //    smooth tailored pleated skirt hanging cleanly to `hemY` — ZERO torn cloth-sim corners!)
+    const nPerim = 96;
+    const rc = 0.038;
+    const flatHX = halfW - rc;
+    const flatHZ = halfD - rc;
+    // Sample a rounded-rectangle perimeter cleanly with outward normals & corner weight
+    interface PerimPt {
+      px: number;
+      pz: number;
+      nx: number;
+      nz: number;
+      u: number;
+      cornerWeight: number;
+    }
+    const perim: PerimPt[] = [];
+    const segLens = [flatHX * 2, Math.PI * 0.5 * rc, flatHZ * 2, Math.PI * 0.5 * rc];
+    const totalPerim = (segLens[0] + segLens[1] + segLens[2] + segLens[3]) * 2;
+    for (let i = 0; i < nPerim; i++) {
+      let s = (i / nPerim) * totalPerim;
+      let px = 0;
+      let pz = 0;
+      let nx = 0;
+      let nz = 0;
+      let cornerWeight = 0;
+      // Walk 4 edges + 4 quarter-circle corners clockwise around +Y
+      const segs: readonly [number, (t: number) => void][] = [
+        [
+          flatHX * 2,
+          (t) => {
+            px = -flatHX + t * flatHX * 2;
+            pz = halfD;
+            nx = 0;
+            nz = 1;
+          },
+        ],
+        [
+          Math.PI * 0.5 * rc,
+          (t) => {
+            const a = t * Math.PI * 0.5;
+            nx = Math.sin(a);
+            nz = Math.cos(a);
+            px = flatHX + nx * rc;
+            pz = flatHZ + nz * rc;
+            cornerWeight = Math.sin(t * Math.PI);
+          },
+        ],
+        [
+          flatHZ * 2,
+          (t) => {
+            px = halfW;
+            pz = flatHZ - t * flatHZ * 2;
+            nx = 1;
+            nz = 0;
+          },
+        ],
+        [
+          Math.PI * 0.5 * rc,
+          (t) => {
+            const a = t * Math.PI * 0.5;
+            nx = Math.cos(a);
+            nz = -Math.sin(a);
+            px = flatHX + nx * rc;
+            pz = -flatHZ + nz * rc;
+            cornerWeight = Math.sin(t * Math.PI);
+          },
+        ],
+        [
+          flatHX * 2,
+          (t) => {
+            px = flatHX - t * flatHX * 2;
+            pz = -halfD;
+            nx = 0;
+            nz = -1;
+          },
+        ],
+        [
+          Math.PI * 0.5 * rc,
+          (t) => {
+            const a = t * Math.PI * 0.5;
+            nx = -Math.sin(a);
+            nz = -Math.cos(a);
+            px = -flatHX + nx * rc;
+            pz = -flatHZ + nz * rc;
+            cornerWeight = Math.sin(t * Math.PI);
+          },
+        ],
+        [
+          flatHZ * 2,
+          (t) => {
+            px = -halfW;
+            pz = -flatHZ + t * flatHZ * 2;
+            nx = -1;
+            nz = 0;
+          },
+        ],
+        [
+          Math.PI * 0.5 * rc,
+          (t) => {
+            const a = t * Math.PI * 0.5;
+            nx = -Math.cos(a);
+            nz = Math.sin(a);
+            px = -flatHX + nx * rc;
+            pz = flatHZ + nz * rc;
+            cornerWeight = Math.sin(t * Math.PI);
+          },
+        ],
+      ];
+      for (let k = 0; k < segs.length; k++) {
+        const [len, fn] = segs[k];
+        if (s <= len || k === segs.length - 1) {
+          fn(Math.max(0, Math.min(1, s / Math.max(1e-5, len))));
+          break;
+        }
+        s -= len;
+      }
+      perim.push({ px, pz, nx, nz, u: i / nPerim, cornerWeight });
+    }
+
+    const bevelR = 0.017;
+    const clothTopY = topY - 0.0008;
+    const skirtTopY = clothTopY - bevelR;
+    const skirtH = skirtTopY - hemY;
+    // Rings: 0 = top inner edge, 1..4 = smooth rounded overhang bevel, 5..16 = draped vertical skirt
+    const skirtSteps = 12;
+    const ringCount = 5 + skirtSteps;
+    const clothPos: number[] = [];
+    const clothUvs: number[] = [];
+    const clothIdx: number[] = [];
+
+    // Vertex 0: center of flat tabletop
+    clothPos.push(cx, clothTopY, cz);
+    clothUvs.push(0.5, 0.5);
+
+    const evalRingPt = (
+      p: PerimPt,
+      rIdx: number,
+      radialBias = 0,
+    ): [number, number, number, number] => {
+      if (rIdx <= 4) {
+        const ang = (rIdx / 4) * Math.PI * 0.5;
+        const out = Math.sin(ang) * bevelR + radialBias;
+        const y = clothTopY - (1 - Math.cos(ang)) * bevelR;
+        const vCoord = (rIdx / 4) * 0.08;
+        return [cx + p.px + p.nx * out, y, cz + p.pz + p.nz * out, vCoord];
+      }
+      const v = (rIdx - 4) / skirtSteps;
+      const y = skirtTopY - v * skirtH;
+      // Smooth tailored linen ripples + gentle gravity flare (dampened cleanly at mitered corners)
+      const wave =
+        (Math.sin(p.u * Math.PI * 2 * 14) * 0.0055 + Math.cos(p.u * Math.PI * 2 * 22) * 0.0024) *
+        (1 - p.cornerWeight * 0.55);
+      const flare = 0.008 * v * v + p.cornerWeight * 0.014 * v * v;
+      const out = bevelR + (wave * Math.pow(v, 1.25) + flare) + radialBias;
+      return [cx + p.px + p.nx * out, y, cz + p.pz + p.nz * out, 0.08 + v * 0.92];
+    };
+
+    for (let r = 0; r < ringCount; r++) {
+      for (let i = 0; i <= nPerim; i++) {
+        const p = perim[i % nPerim];
+        const [x, y, z, vCoord] = evalRingPt(p, r, 0);
+        clothPos.push(x, y, z);
+        clothUvs.push(i / nPerim, vCoord);
+      }
+    }
+    const stride = nPerim + 1;
+    // Fan triangles for flat tabletop (ring 0) — outward +Y normal in Babylon left-handed coords
+    for (let i = 0; i < nPerim; i++) {
+      clothIdx.push(0, 1 + i + 1, 1 + i);
+    }
+    // Quad strips down bevel and skirt — outward radial normals
+    for (let r = 0; r < ringCount - 1; r++) {
+      const rowA = 1 + r * stride;
+      const rowB = 1 + (r + 1) * stride;
+      for (let i = 0; i < nPerim; i++) {
+        const a = rowA + i;
+        const b = rowA + i + 1;
+        const c = rowB + i;
+        const d = rowB + i + 1;
+        clothIdx.push(a, b, c, b, d, c);
+      }
+    }
+    const clothNorms: number[] = [];
+    VertexData.ComputeNormals(clothPos, clothIdx, clothNorms);
+    const clothVd = new VertexData();
+    clothVd.positions = clothPos;
+    clothVd.indices = clothIdx;
+    clothVd.normals = clothNorms;
+    clothVd.uvs = clothUvs;
+    const clothMesh = new Mesh("vreal_fu_table_cloth", scene);
+    clothVd.applyToMesh(clothMesh);
+    clothMesh.parent = root;
+    clothMesh.material = linenMat;
+    clothMesh.isPickable = false;
+    createdMeshes.push(clothMesh);
+
+    // C. Woven antique-gold brocade hem trim band hugging the lower skirt border (rings 14..16)
+    const trimPos: number[] = [];
+    const trimUvs: number[] = [];
+    const trimIdx: number[] = [];
+    const trimStart = ringCount - 3;
+    for (let r = trimStart; r < ringCount; r++) {
+      for (let i = 0; i <= nPerim; i++) {
+        const p = perim[i % nPerim];
+        const [x, y, z] = evalRingPt(p, r, 0.0022);
+        trimPos.push(x, y, z);
+        trimUvs.push(i / nPerim, (r - trimStart) / 2);
+      }
+    }
+    for (let r = 0; r < 2; r++) {
+      const rowA = r * stride;
+      const rowB = (r + 1) * stride;
+      for (let i = 0; i < nPerim; i++) {
+        const a = rowA + i;
+        const b = rowA + i + 1;
+        const c = rowB + i;
+        const d = rowB + i + 1;
+        trimIdx.push(a, b, c, b, d, c);
+      }
+    }
+    const trimNorms: number[] = [];
+    VertexData.ComputeNormals(trimPos, trimIdx, trimNorms);
+    const trimVd = new VertexData();
+    trimVd.positions = trimPos;
+    trimVd.indices = trimIdx;
+    trimVd.normals = trimNorms;
+    trimVd.uvs = trimUvs;
+    const trimMesh = new Mesh("vreal_fu_table_gold_trim", scene);
+    trimVd.applyToMesh(trimMesh);
+    trimMesh.parent = root;
+    trimMesh.material = goldTrimMat;
+    trimMesh.isPickable = false;
+    createdMeshes.push(trimMesh);
+
+    // D. Ceremonial Khmer Hol silk center runner draped cleanly over the front & back edges
+    //    (kept narrow and crisp so it frames the offerings without overlapping Act II blood handprints)
+    const runnerHalfW = 0.135;
+    const runnerDropY = Math.max(hemY + 0.16, skirtTopY - 0.19);
+    const runnerOut = bevelR + 0.011;
+    const runnerPts: readonly [number, number][] = [
+      [-(halfD + runnerOut + 0.004), runnerDropY],
+      [-(halfD + runnerOut + 0.001), (skirtTopY + runnerDropY) * 0.5],
+      [-(halfD + bevelR + 0.006), skirtTopY],
+      [-(halfD + bevelR * 0.72 + 0.003), clothTopY - bevelR * 0.25 + 0.002],
+      [-halfD + 0.005, clothTopY + 0.0018],
+      [0, clothTopY + 0.0018],
+      [halfD - 0.005, clothTopY + 0.0018],
+      [halfD + bevelR * 0.72 + 0.003, clothTopY - bevelR * 0.25 + 0.002],
+      [halfD + bevelR + 0.006, skirtTopY],
+      [halfD + runnerOut + 0.001, (skirtTopY + runnerDropY) * 0.5],
+      [halfD + runnerOut + 0.004, runnerDropY],
+    ];
+    const runPos: number[] = [];
+    const runUvs: number[] = [];
+    const runIdx: number[] = [];
+    for (let j = 0; j < runnerPts.length; j++) {
+      const [dz, py] = runnerPts[j];
+      const v = j / (runnerPts.length - 1);
+      for (let ix = 0; ix <= 6; ix++) {
+        const u = ix / 6;
+        const px = cx - runnerHalfW + u * runnerHalfW * 2;
+        runPos.push(px, py, cz + dz);
+        runUvs.push(u, v);
+      }
+    }
+    for (let j = 0; j < runnerPts.length - 1; j++) {
+      for (let ix = 0; ix < 6; ix++) {
+        const a = j * 7 + ix;
+        const b = a + 1;
+        const c = (j + 1) * 7 + ix;
+        const d = c + 1;
+        runIdx.push(a, b, c, b, d, c);
+      }
+    }
+    const runNorms: number[] = [];
+    VertexData.ComputeNormals(runPos, runIdx, runNorms);
+    const runVd = new VertexData();
+    runVd.positions = runPos;
+    runVd.indices = runIdx;
+    runVd.normals = runNorms;
+    runVd.uvs = runUvs;
+    const runnerMesh = new Mesh("vreal_fu_table_silk_runner", scene);
+    runVd.applyToMesh(runnerMesh);
+    runnerMesh.parent = root;
+    runnerMesh.material = silkRunnerMat;
+    runnerMesh.isPickable = false;
+    createdMeshes.push(runnerMesh);
+  }
+
+  // =========================================================================
+  // 9. CAPTURE & HIDE STATIC CARTOON FUNERAL FIRE POT (`fu_fire_pot_*`, `fu_fire_flames`)
+  //    Replaced at runtime by our detailed, animated `FuneralFirePot` inside `FuneralRoom`.
+  // =========================================================================
+  let firePotBase: Vector3 | null = null;
+  for (const m of container.meshes) {
+    if (!(m instanceof Mesh)) continue;
+    if (/^fu_fire_pot/.test(m.name)) {
+      const fb = worldBox(m);
+      if (!firePotBase) {
+        firePotBase = new Vector3(fb.centerWorld.x, fb.minimumWorld.y, fb.centerWorld.z);
+      }
+      hideMesh(m);
+    } else if (/^fu_fire_flames/.test(m.name)) {
+      hideMesh(m);
+    }
+  }
+
   // Push all newly created static meshes into `container.meshes` so `loadArea`'s `batchStatics`
   // automatically merges them into optimal spatial batches by material!
   for (const m of createdMeshes) {
@@ -1951,6 +2597,7 @@ export function applyVillageRealisticUpgrades(
     bottlesReplaced,
     booksCreated,
     lotusesCreated,
+    firePotBase,
     dispose: () => {
       root.dispose();
       for (const m of customMats) m.dispose(false, false);

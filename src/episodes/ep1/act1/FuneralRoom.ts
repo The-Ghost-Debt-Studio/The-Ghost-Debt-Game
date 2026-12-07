@@ -12,6 +12,7 @@ import { seededRandom } from "@/audio/synth";
 import { TENT_FLAME_MESH } from "../data/arrival";
 import { HALL, WREATH_INCENSE } from "../data/funeral";
 import type { Draught } from "../data/draught";
+import { FuneralFirePot } from "./FuneralFirePot";
 
 /**
  * The candle and lamp flames that waver: the funeral's (under the house; its many
@@ -86,9 +87,10 @@ export class FuneralRoom {
   private readonly hazeBaseRate: number;
   private readonly hallCentre: Vector3;
   private readonly texture: DynamicTexture;
+  private readonly firePot: FuneralFirePot;
   private time = 0;
 
-  constructor(scene: Scene, area: Area, low: boolean) {
+  constructor(scene: Scene, area: Area, low: boolean, firePotBase?: Vector3 | null) {
     const random = seededRandom(6242801);
     this.instanceCandles(area, random);
     for (const mesh of area.container.meshes) {
@@ -138,6 +140,7 @@ export class FuneralRoom {
     );
     this.hazeBaseRate = low ? 1.2 : 2.5;
     this.haze = this.ceilingHaze(scene, low);
+    this.firePot = new FuneralFirePot(scene, this.texture, firePotBase, low);
   }
 
   /**
@@ -330,9 +333,16 @@ export class FuneralRoom {
    * `draught` the air Sora stirs: flames near her lean away and gutter, smoke near her is
    * pushed aside.
    */
-  update(dt: number, level: number, draught: Draught | null = null, eye?: Vector3): void {
+  update(
+    dt: number,
+    level: number,
+    draught: Draught | null = null,
+    eye?: Vector3,
+    hangingLevel = 1,
+  ): void {
     this.time += dt;
     const t = this.time;
+    this.firePot.update(dt, level, hangingLevel, draught, eye);
     const hallDistSq = eye ? Vector3.DistanceSquared(eye, this.hallCentre) : 0;
     const nearHall = !eye || (hallDistSq < 28 * 28 && eye.y <= 3.2);
     if (nearHall) this.updateCandles(t, dt, draught);
@@ -412,6 +422,7 @@ export class FuneralRoom {
   }
 
   dispose(): void {
+    this.firePot.dispose();
     this.columnPs?.dispose();
     this.haze.dispose();
     this.texture.dispose();
