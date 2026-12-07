@@ -6,7 +6,9 @@ import type { Vigil } from "../act1/Vigil";
 import {
   exposedToPaddies,
   inAtticRoom,
+  inBarnAmbushZone,
   inKrasueTerritory,
+  inPathBlockadeZone,
   rooftopSideFor,
   type RooftopSide,
 } from "../data/krasue";
@@ -62,6 +64,9 @@ export class KrasueEncounter {
   /** Quiet cooldown (s) after a rooftop pass finishes before another can occur in the attic. */
   private rooftopCooldown = 0;
   private wasRooftopMode = false;
+  /** Cooldown (s) before the crossing blockade respawns if Sora slipped past without thorns. */
+  private pathBlockadeCooldown = 0;
+  private wasPathBlockade = false;
   private readonly abort = new AbortController();
 
   constructor(
@@ -139,6 +144,40 @@ export class KrasueEncounter {
       }
       return "STAY HIDDEN IN THE DARK UNTIL THE KRASUE PASSES…";
     }
+    if (
+      this.brain.obstacleMode === "pathBlockade" &&
+      (this.brain.state === "drifting" ||
+        this.brain.state === "alert" ||
+        this.brain.state === "approaching")
+    ) {
+      if (lampOpen && !crouched) {
+        return "KRASUE BLOCKING THE PATH — CLOSE LAMP (F) & CROUCH (C), OR PLANT THORNY BAMBOO";
+      }
+      if (lampOpen) {
+        return "KRASUE SPOTS YOUR LIGHT — CLOSE LAMP (F) TO SLIP PAST";
+      }
+      if (!crouched) {
+        return "KRASUE ON THE PATH — CROUCH (C) TO CREEP PAST, OR PLANT THORNY BAMBOO";
+      }
+      return "CREEP PAST LOW IN SHADOW — OR LASH THORNY BAMBOO TO THE WARD POST";
+    }
+    if (
+      this.brain.obstacleMode === "barnAmbush" &&
+      (this.brain.state === "drifting" ||
+        this.brain.state === "alert" ||
+        this.brain.state === "approaching")
+    ) {
+      if (lampOpen && !crouched) {
+        return "KRASUE AT THE BARN DOOR — DOUSE LAMP (F) & CROUCH (C) IN SHADOW";
+      }
+      if (lampOpen) {
+        return "KRASUE SEES YOUR LANTERN — DOUSE LAMP (F) AT ONCE";
+      }
+      if (!crouched) {
+        return "KRASUE AT THE THRESHOLD — CROUCH (C) IN SHADOW UNTIL IT DRIFTS AWAY";
+      }
+      return "HOLD STILL IN THE DARK UNTIL THE KRASUE DRIFTS PAST…";
+    }
     if (this.brain.state !== "hunting") return undefined;
     return lampOpen
       ? "BLOOD-RED KRASUE — DOUSE LAMP (F) OR RUN FOR SHELTER"
@@ -161,6 +200,34 @@ export class KrasueEncounter {
   summonHunt(from?: Vector3): void {
     if (this.stopped || this.recovering) return;
     this.brain.startHunt(from);
+  }
+
+  /** Obstacle #1: Low-hovering Krasue blocking the narrow west crossing path. */
+  summonPathBlockade(): void {
+    if (this.stopped || this.recovering) return;
+    this.wasPathBlockade = true;
+    this.brain.summonPathBlockade();
+    this.villageAudio?.play("krasueLaugh", this.brain.position, 0.78);
+    this.laughIn = 8 + Math.random() * 5;
+  }
+
+  /** Obstacle #2: Krasue drops directly outside the West Barn doorway after Sora opens a jar inside. */
+  summonBarnAmbush(): void {
+    if (this.stopped || this.recovering) return;
+    this.brain.summonBarnAmbush();
+    this.villageAudio?.playScare("krasueAlert", this.brain.position);
+    this.laughIn = 6 + Math.random() * 4;
+  }
+
+  /** Folklore counter: planting thorny bamboo (`បន្លាឫស្សី`) shrieks and drives the Krasue back into the palms. */
+  repelWithThorns(): boolean {
+    if (this.stopped || this.recovering) return false;
+    if (!this.brain.repelWithThorns()) return false;
+    this.screamAt = this.brain.elapsed;
+    this.villageAudio?.playScare("krasueAttack", this.brain.position);
+    this.game.atmosphere.scare();
+    this.game.player?.stabilizeCamera?.();
+    return true;
   }
 
   async makeSounds(): Promise<void> {
@@ -186,7 +253,13 @@ export class KrasueEncounter {
       this.silence();
       return;
     }
-    if (g.cutscene || protectedMoment || g.threatActive || g.flags.get("ep1.seal1.broken", false)) {
+    const blockedByThreat = g.threatActive && this.brain.obstacleMode !== "barnAmbush";
+    if (
+      g.cutscene ||
+      protectedMoment ||
+      blockedByThreat ||
+      g.flags.get("ep1.seal1.broken", false)
+    ) {
       if (!this.brain.hidden) this.reset();
       return;
     }
@@ -204,6 +277,7 @@ export class KrasueEncounter {
     const gateOpen = g.flags.get("ep1.puzzle.gate.open", false);
     const inAttic = inAtticRoom(feet);
     this.rooftopCooldown = Math.max(0, this.rooftopCooldown - dt);
+    this.pathBlockadeCooldown = Math.max(0, this.pathBlockadeCooldown - dt);
 
     // Rooftop Room sighting: shortly after Sora climbs into the attic, the Krasue glides right
     // outside the sloped wooden roof rafters in front of her so she spots her and must close the
@@ -217,24 +291,43 @@ export class KrasueEncounter {
       this.rooftopWait = 0;
     }
 
+    // Obstacle #1: Low-hovering Krasue blocking the narrow west muddy crossing until cleared with thorny bamboo
+    if (
+      gateOpen &&
+      !inAttic &&
+      this.brain.hidden &&
+      this.pathBlockadeCooldown <= 0 &&
+      !g.flags.get("ep1.krasue.pathCleared", false) &&
+      inPathBlockadeZone(feet)
+    ) {
+      this.summonPathBlockade();
+    }
+
     const lampOpen = this.vigil.lamp.state === "open";
     const crouched = g.player.stance === "crouch";
+    const obstacle = this.brain.obstacleMode;
     // While dormant, only allow autonomous outdoor spawns once Sora enters the flooded paddies/yard past the gate.
-    // While in rooftop mode, exposure tracks staying in the attic and hiding requires lamp closed + crouched!
+    // While in rooftop or haunted-obstacle modes, hiding strictly requires lamp closed + crouched!
     const exposed = this.brain.rooftopMode
       ? inAttic
-      : this.brain.hidden
-        ? inKrasueTerritory(feet, gateOpen)
-        : exposedToPaddies(feet);
-    const hiddenInDark = this.brain.rooftopMode
-      ? !lampOpen && crouched
-      : crouched || (typeof g.player.speed === "number" && g.player.speed < 0.35);
+      : obstacle === "pathBlockade"
+        ? inPathBlockadeZone(feet) || exposedToPaddies(feet)
+        : obstacle === "barnAmbush"
+          ? inBarnAmbushZone(feet)
+          : this.brain.hidden
+            ? inKrasueTerritory(feet, gateOpen)
+            : exposedToPaddies(feet);
+    const hiddenInDark =
+      this.brain.rooftopMode || obstacle !== "none"
+        ? !lampOpen && crouched
+        : crouched || (typeof g.player.speed === "number" && g.player.speed < 0.35);
 
     const prevState = this.brain.state;
+    const prevObstacle = this.brain.obstacleMode;
     this.brain.update(dt, eye, looking, lampOpen, exposed, hiddenInDark);
 
     // The moment the Krasue retreats or vanishes across ANY encounter (attic rooftop, paddies,
-    // yard), clear any transient camera shake/roll so player mouse rotation stays rock-steady.
+    // yard, obstacles), clear any transient camera shake/roll so player mouse rotation stays rock-steady.
     if (
       prevState !== this.brain.state &&
       (this.brain.state === "retreating" || this.brain.state === "dormant")
@@ -245,6 +338,10 @@ export class KrasueEncounter {
     if (this.wasRooftopMode && !this.brain.rooftopMode) {
       this.wasRooftopMode = false;
       this.rooftopCooldown = 22;
+    }
+    if (this.wasPathBlockade && this.brain.obstacleMode !== "pathBlockade") {
+      this.wasPathBlockade = false;
+      this.pathBlockadeCooldown = 28;
     }
 
     // Green -> Blood-Red Alert: scary horror sting + Krasue warning cry
@@ -278,6 +375,9 @@ export class KrasueEncounter {
     // Clean evasion feedback when Sora slips under a roof or hides still in the dark
     if (this.brain.escapes !== this.lastEscape) {
       this.lastEscape = this.brain.escapes;
+      if (prevObstacle === "barnAmbush") {
+        g.flags.set?.("ep1.krasue.barnCleared", true);
+      }
       // She laughs as she loses her: not over, only for now.
       this.villageAudio?.play("krasueLaugh", this.brain.position, 0.85, 0.94);
       this.laughIn = 9 + Math.random() * 6;

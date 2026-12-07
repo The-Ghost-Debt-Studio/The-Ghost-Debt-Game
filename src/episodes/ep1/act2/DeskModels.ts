@@ -1,5 +1,6 @@
 import type { Scene } from "@babylonjs/core/scene";
 import type { Area } from "@/core/areaLoader";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
@@ -10,7 +11,6 @@ import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -18,11 +18,11 @@ import { Ray } from "@babylonjs/core/Culling/ray";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { seededRandom } from "@/audio/synth";
 import { HALL, inHall } from "../data/funeral";
+import { villageBrandTextureUrl, type VillageBrandId } from "../village/VillageBrandLibrary";
 
 /** The house's floor over the funeral (tools/areas/stilt_house.py FLOOR). */
 const HOUSE_FLOOR = 2.5;
 
-/** The middle of `meshes` in plan, at the house's floor. */
 /** The protective thread's corners round the coffin (Blender x, y), just outside the four
  * corner incense sticks (interact_incense_0..3) and clear of the stilts at (0, 18), (3, 18). */
 const RING: readonly (readonly [number, number])[] = [
@@ -35,8 +35,8 @@ const RING: readonly (readonly [number, number])[] = [
 const THREAD_HEIGHT = 0.8;
 
 function centreOnFloor(meshes: readonly AbstractMesh[]): Vector3 {
-  const min = new Vector3(Infinity, Infinity, Infinity),
-    max = new Vector3(-Infinity, -Infinity, -Infinity);
+  const min = new Vector3(Infinity, Infinity, Infinity);
+  const max = new Vector3(-Infinity, -Infinity, -Infinity);
   for (const mesh of meshes) {
     mesh.computeWorldMatrix(true);
     const box = mesh.getBoundingInfo().boundingBox;
@@ -46,7 +46,7 @@ function centreOnFloor(meshes: readonly AbstractMesh[]): Vector3 {
   return new Vector3((min.x + max.x) / 2, HOUSE_FLOOR, (min.z + max.z) / 2);
 }
 
-/** Period props at real scale, with separate moving parts and hollow drawer geometry. */
+/** Period props at real scale with Poly Haven PBR maps, Hero 202 ink bottle & aged Khmer Journal B. */
 export class DeskModels {
   readonly compartment: TransformNode;
   readonly panel: TransformNode;
@@ -60,12 +60,12 @@ export class DeskModels {
   readonly intactThreadMeshes: Mesh[] = [];
   private readonly wood: PBRMaterial;
   private readonly edge: PBRMaterial;
+  private readonly leather: PBRMaterial;
   private readonly brass: PBRMaterial;
   private readonly iron: PBRMaterial;
   private readonly eyes: TransformNode[] = [];
   private readonly lids: Mesh[] = [];
   private readonly northThread: AbstractMesh[] = [];
-  /** The north side's two tied ends (north-west, north-east) and the mats' height. */
   private threadEnds: [Vector3, Vector3] = [inHall(-1, 0.8, -6), inHall(1, 0.8, -6)];
   private threadFloor = HALL.floor + 0.03;
   private readonly cords: Mesh[] = [];
@@ -80,13 +80,47 @@ export class DeskModels {
     private readonly scene: Scene,
     area: Area,
   ) {
-    this.wood = this.mat("teak", "#ffffff", 0.66);
-    this.edge = this.mat("endgrain", "#3c2417", 0.6);
-    this.brass = this.mat("aged_brass", "#9b7840", 0.52, 0.75);
-    this.iron = this.mat("lock_iron", "#242420", 0.68, 0.6);
-    this.woodGrain();
-    // The key recess in the hall altar's base, at the altar's front (interact_altar): the
-    // altar stands against the hall's north wall in the farmstead house (Nov 22, 2026).
+    this.wood = this.pbrTex("teak", "prop_teak_aged_bc", "prop_teak_aged_n", {
+      albedoHex: "#b8a690",
+      roughness: 0.62,
+      metallic: 0.02,
+      clearCoat: 0.16,
+      bumpLevel: 1.25,
+    });
+    this.edge = this.pbrTex(
+      "rosewood_trim",
+      "prop_rosewood_lacquer_bc",
+      "prop_rosewood_lacquer_n",
+      {
+        albedoHex: "#a28a78",
+        roughness: 0.52,
+        metallic: 0.02,
+        clearCoat: 0.24,
+        bumpLevel: 1.2,
+      },
+    );
+    this.leather = this.pbrTex("desk_blotter", "prop_leather_ledger_bc", "prop_leather_ledger_n", {
+      albedoHex: "#6e4e44",
+      roughness: 0.72,
+      metallic: 0.03,
+      bumpLevel: 1.25,
+      scale: 2.0,
+    });
+    this.brass = this.pbrTex("aged_brass", "prop_antique_brass_bc", "prop_antique_brass_n", {
+      albedoHex: "#d6be86",
+      roughness: 0.42,
+      metallic: 0.82,
+      bumpLevel: 1.0,
+      scale: 1.8,
+    });
+    this.iron = this.pbrTex("lock_iron", "prop_dark_iron_bc", "prop_dark_iron_n", {
+      albedoHex: "#6a645e",
+      roughness: 0.64,
+      metallic: 0.74,
+      bumpLevel: 1.15,
+      scale: 1.8,
+    });
+
     const altar = area.level.interactables.find((m) => m.name === "interact_altar");
     this.compartment = this.root(
       "altar_key_recess",
@@ -102,9 +136,6 @@ export class DeskModels {
     this.key = this.root("sok_desk_key", new Vector3(0, 0.26, 0.031), this.compartment);
     this.buildCompartment();
 
-    // The existing collider is retained; only the visible placeholder desk is replaced,
-    // where the rebuild set it: in Sok's study at the back, the room turned a quarter
-    // (-90 degrees in Blender, +90 about y here), so its drawer opens to the west.
     const placeholder = area.container.meshes.filter((mesh) =>
       /^sok_desk(?:$|_|\.)/.test(mesh.name),
     );
@@ -116,12 +147,9 @@ export class DeskModels {
     this.journal = this.root("sok_journal_b", new Vector3(0.01, 0.608, 0.285), this.drawer);
     this.buildDesk();
     this.buildJournal();
-    // Sok left his chair pulled aside to the free end of the desk; its carved back
-    // must not occlude the drawer or the papers when Sora leans over them from the
-    // room, and it must stay clear of the gramophone stand at (-5.4, -15.6).
+
     const chair = scene.getTransformNodeByName("prop_chinese_armchair");
     if (chair) {
-      // 1.25 m along the desk from its middle, a little out: (1.25, 0.1) in the desk's frame.
       const at = chair.getAbsolutePosition();
       this.desk.computeWorldMatrix(true);
       const to = Vector3.TransformCoordinates(
@@ -138,21 +166,35 @@ export class DeskModels {
     const authoredFrame = !!old
       ?.getDescendants()
       .some((node) => node.name.startsWith("portrait_floral_surround"));
-    // Keep the crafted frame and flowers; only the photograph needs animated eyes.
-    if (authoredFrame) photo.node.setEnabled(false);
-    else if (old) old.setEnabled(false);
+    if (authoredFrame) {
+      photo.node.setEnabled(false);
+      // Upgrade the flat salmon-orange authored portrait border (`portrait_floral_surround_wreath`)
+      // to carved dark lacquered Cambodian rosewood with subtle sheen!
+      for (const m of old?.getChildMeshes(false) ?? []) {
+        if (m.name.startsWith("portrait_floral_surround") && m.name.includes("wreath")) {
+          m.material = this.edge;
+        }
+      }
+    } else if (old) old.setEnabled(false);
     else photo.node.setEnabled(false);
     this.buildPortrait(authoredFrame);
 
-    const cotton = this.mat("cotton", "#d4cdb7", 1);
-    // The exported village combines the old hall's thread into one thread_mesh: hidden.
+    const cotton = this.pbrTex("cotton", "prop_cotton_skein_bc", "prop_cotton_skein_n", {
+      albedoHex: "#cfc6b0",
+      roughness: 0.96,
+      metallic: 0.0,
+      bumpLevel: 1.0,
+      scale: 2.5,
+    });
     const importedThread = area.level.interactables.find((m) => m.name === "interact_thread");
     importedThread?.node.getChildMeshes().forEach((mesh) => mesh.setEnabled(false));
-    // The protective thread: a ring round the coffin, knee high, tied to four slim stakes
-    // just outside the four corner incense sticks, sagging between them (it hung under the
-    // floor joists, round the whole funeral). The monks' thread from their table to the
-    // coffin is the village file's own. Its north side is the one that snaps (A3-01).
-    const stake = this.mat("stake", "#5c4a33", 0.9);
+    const stake = this.pbrTex("stake", "bamboo_culm_bc", "bamboo_culm_n", {
+      albedoHex: "#8c7a5c",
+      roughness: 0.86,
+      metallic: 0.0,
+      bumpLevel: 1.15,
+      scale: 1.4,
+    });
     const floorAt = (x: number, z: number): number => {
       const ray = new Ray(new Vector3(x, HALL.floor + 0.3, z), Vector3.Down(), 1);
       const hit = scene.pickWithRay(
@@ -161,11 +203,10 @@ export class DeskModels {
       );
       return hit?.pickedPoint?.y ?? HALL.floor;
     };
-    // Blender (x, y) of the corners, south-west round to north-west.
     const ring = RING.map(([bx, by]) => {
-      const x = -bx,
-        z = -by,
-        y = floorAt(x, z);
+      const x = -bx;
+      const z = -by;
+      const y = floorAt(x, z);
       const post = CreateCylinder(
         `protective_thread_stake_${bx}_${by}`,
         { height: THREAD_HEIGHT + 0.1, diameterTop: 0.016, diameterBottom: 0.024, tessellation: 8 },
@@ -179,11 +220,11 @@ export class DeskModels {
     });
     this.threadFloor = Math.min(...ring.map((p) => p.y)) - THREAD_HEIGHT + 0.012;
     for (let i = 0; i < 4; i++) {
-      const a = ring[i],
-        b = ring[(i + 1) % 4];
+      const a = ring[i];
+      const b = ring[(i + 1) % 4];
       const path = Array.from({ length: 33 }, (_, k) => {
-        const t = k / 32,
-          point = Vector3.Lerp(a, b, t);
+        const t = k / 32;
+        const point = Vector3.Lerp(a, b, t);
         point.y -= Vector3.Distance(a, b) * 0.03 * Math.sin(t * Math.PI);
         return point;
       });
@@ -301,11 +342,6 @@ export class DeskModels {
     }
   }
 
-  /**
-   * Each snapped half of the monks' thread: from its tied end (the monks' table, -1, or
-   * the coffin, +1) towards the break near the middle, sagging and, as `drop` runs to 1,
-   * falling to lie on the mats.
-   */
   private cordPath(side: number, drop: number): Vector3[] {
     const [a, b] = this.threadEnds;
     const from = side < 0 ? a : b;
@@ -327,6 +363,7 @@ export class DeskModels {
     if (parent) root.parent = parent;
     return root;
   }
+
   private mat(name: string, hex: string, roughness: number, metallic = 0): PBRMaterial {
     const mat = new PBRMaterial(`M_desk_${name}`, this.scene);
     mat.albedoColor = Color3.FromHexString(hex).toLinearSpace();
@@ -335,6 +372,60 @@ export class DeskModels {
     mat.maxSimultaneousLights = 8;
     return mat;
   }
+
+  private pbrTex(
+    name: string,
+    bcId: VillageBrandId,
+    nId: VillageBrandId | null,
+    opts: {
+      albedoHex: string;
+      roughness: number;
+      metallic: number;
+      bumpLevel?: number;
+      clearCoat?: number;
+      scale?: number;
+      clamp?: boolean;
+    },
+  ): PBRMaterial {
+    const m = this.mat(name, opts.albedoHex, opts.roughness, opts.metallic);
+    const wrap = opts.clamp ? Texture.CLAMP_ADDRESSMODE : Texture.WRAP_ADDRESSMODE;
+    const sc = opts.scale ?? 1;
+    const bc = new Texture(
+      villageBrandTextureUrl(bcId),
+      this.scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    bc.wrapU = wrap;
+    bc.wrapV = wrap;
+    bc.uScale = sc;
+    bc.vScale = sc;
+    bc.anisotropicFilteringLevel = 4;
+    m.albedoTexture = bc;
+    if (nId) {
+      const nt = new Texture(
+        villageBrandTextureUrl(nId),
+        this.scene,
+        false,
+        true,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      nt.wrapU = wrap;
+      nt.wrapV = wrap;
+      nt.uScale = sc;
+      nt.vScale = sc;
+      nt.level = opts.bumpLevel ?? 1.0;
+      m.bumpTexture = nt;
+    }
+    if (opts.clearCoat && opts.clearCoat > 0) {
+      m.clearCoat.isEnabled = true;
+      m.clearCoat.intensity = opts.clearCoat;
+      m.clearCoat.roughness = 0.28;
+    }
+    return m;
+  }
+
   private finish(mesh: Mesh, root: TransformNode, at: number[], mat: PBRMaterial): Mesh {
     mesh.parent = root;
     mesh.position.set(at[0], at[1], at[2]);
@@ -342,6 +433,7 @@ export class DeskModels {
     this.meshes.push(mesh);
     return mesh;
   }
+
   private box(
     root: TransformNode,
     name: string,
@@ -356,6 +448,48 @@ export class DeskModels {
       mat,
     );
   }
+
+  private uvBox(
+    root: TransformNode,
+    name: string,
+    size: number[],
+    at: number[],
+    mat = this.wood,
+    tile = 0.55,
+    rotateGrain = false,
+  ): Mesh {
+    const m = this.box(root, name, size, at, mat);
+    const uvs = m.getVerticesData(VertexBuffer.UVKind);
+    if (uvs && uvs.length >= 48) {
+      const [w, h, d] = size;
+      const scales: [number, number][] = [
+        [w / tile, h / tile],
+        [w / tile, h / tile],
+        [d / tile, h / tile],
+        [d / tile, h / tile],
+        [w / tile, d / tile],
+        [w / tile, d / tile],
+      ];
+      for (let f = 0; f < 6; f++) {
+        const [su, sv] = scales[f];
+        for (let v = 0; v < 4; v++) {
+          const idx = (f * 4 + v) * 2;
+          const u = uvs[idx];
+          const vv = uvs[idx + 1];
+          if (rotateGrain) {
+            uvs[idx] = vv * sv;
+            uvs[idx + 1] = u * su;
+          } else {
+            uvs[idx] = u * su;
+            uvs[idx + 1] = vv * sv;
+          }
+        }
+      }
+      m.setVerticesData(VertexBuffer.UVKind, uvs);
+    }
+    return m;
+  }
+
   private cylinder(
     root: TransformNode,
     name: string,
@@ -371,9 +505,10 @@ export class DeskModels {
       mat,
     );
   }
+
   private ring(root: TransformNode, name: string, diameter: number, at: number[]): Mesh {
     const ring = this.finish(
-      CreateTorus(name, { diameter, thickness: 0.004, tessellation: 32 }, this.scene),
+      CreateTorus(name, { diameter, thickness: 0.0042, tessellation: 32 }, this.scene),
       root,
       at,
       this.brass,
@@ -381,6 +516,7 @@ export class DeskModels {
     ring.rotation.x = Math.PI / 2;
     return ring;
   }
+
   private screw(root: TransformNode, at: number[]): void {
     const head = this.cylinder(root, "slotted_screw", 0.007, 0.002, at);
     head.rotation.x = Math.PI / 2;
@@ -402,23 +538,40 @@ export class DeskModels {
       this.iron,
     );
     for (const x of [-0.245, 0.245])
-      this.box(
+      this.uvBox(
         this.compartment,
         "altar_recess_stile",
         [0.024, 0.23, 0.055],
         [x, 0.26, 0.012],
         this.edge,
+        0.35,
+        true,
       );
     for (const y of [0.15, 0.37])
-      this.box(
+      this.uvBox(
         this.compartment,
         "altar_recess_rail",
         [0.51, 0.024, 0.055],
         [0, y, 0.012],
         this.edge,
+        0.35,
       );
-    this.box(this.panel, "altar_sliding_inset", [0.463, 0.184, 0.025], [0.235, 0, 0]);
-    this.box(this.panel, "altar_raised_panel", [0.39, 0.12, 0.012], [0.235, 0, 0.017], this.edge);
+    this.uvBox(
+      this.panel,
+      "altar_sliding_inset",
+      [0.463, 0.184, 0.025],
+      [0.235, 0, 0],
+      this.wood,
+      0.4,
+    );
+    this.uvBox(
+      this.panel,
+      "altar_raised_panel",
+      [0.39, 0.12, 0.012],
+      [0.235, 0, 0.017],
+      this.edge,
+      0.4,
+    );
     for (const y of [-0.059, 0.059]) {
       this.box(this.panel, "panel_hinge", [0.033, 0.028, 0.004], [0.012, y, 0.016], this.brass);
       this.screw(this.panel, [0.012, y, 0.019]);
@@ -444,34 +597,109 @@ export class DeskModels {
   }
 
   private buildDesk(): void {
-    this.box(this.desk, "desk_top_edge", [1.26, 0.044, 1.05], [0, 0.725, 0], this.edge);
-    this.box(this.desk, "desk_top_inset", [1.2, 0.018, 0.99], [0, 0.756, 0]);
+    this.uvBox(this.desk, "desk_top_edge", [1.26, 0.044, 1.05], [0, 0.725, 0], this.edge, 0.55);
+    this.uvBox(this.desk, "desk_top_inset", [1.2, 0.018, 0.99], [0, 0.756, 0], this.wood, 0.55);
+    // Inlaid weathered oxblood leather writing blotter pad with subtle antique brass corner clips
+    this.uvBox(
+      this.desk,
+      "desk_leather_blotter",
+      [0.64, 0.004, 0.44],
+      [-0.04, 0.766, 0.16],
+      this.leather,
+      0.35,
+    );
+    for (const bx of [-0.35, 0.27]) {
+      for (const bz of [-0.05, 0.37]) {
+        this.box(
+          this.desk,
+          "desk_blotter_corner",
+          [0.024, 0.0055, 0.024],
+          [bx, 0.7665, bz],
+          this.brass,
+        );
+      }
+    }
+
+    // Classic rosewood & brass dip pen resting cleanly on the front teak edge in front of the blotter
+    // (100% clear of the silk-wrapped palm-leaf scroll, Brylcreem jar, and Hero 202 ink bottle)
+    const pen = this.root("desk_dip_pen", new Vector3(0.14, 0.77, 0.34), this.desk);
+    pen.rotation.y = 0.08;
+    const penBarrel = this.cylinder(pen, "dip_pen_barrel", 0.0085, 0.145, [0, 0, 0], this.edge);
+    penBarrel.rotation.z = Math.PI / 2;
+    const penNib = this.cylinder(pen, "dip_pen_nib", 0.007, 0.026, [-0.084, 0, 0], this.brass);
+    penNib.rotation.z = Math.PI / 2;
+
     for (const x of [-0.545, 0.545]) {
       for (const z of [-0.43, 0.43]) {
-        this.box(this.desk, "desk_tapered_leg", [0.06, 0.61, 0.06], [x, 0.33, z]);
-        this.box(this.desk, "desk_leg_collar", [0.075, 0.04, 0.075], [x, 0.57, z], this.edge);
-        this.box(this.desk, "desk_foot", [0.068, 0.055, 0.068], [x, 0.0275, z], this.edge);
+        this.uvBox(
+          this.desk,
+          "desk_tapered_leg",
+          [0.06, 0.61, 0.06],
+          [x, 0.33, z],
+          this.wood,
+          0.45,
+          true,
+        );
+        this.uvBox(
+          this.desk,
+          "desk_leg_collar",
+          [0.075, 0.04, 0.075],
+          [x, 0.57, z],
+          this.edge,
+          0.35,
+        );
+        this.uvBox(this.desk, "desk_foot", [0.068, 0.055, 0.068], [x, 0.0275, z], this.edge, 0.35);
       }
-      this.box(this.desk, "desk_side_apron", [0.04, 0.16, 0.9], [x, 0.63, 0]);
-      this.box(this.desk, "desk_side_stretcher", [0.035, 0.04, 0.85], [x, 0.23, 0]);
+      this.uvBox(this.desk, "desk_side_apron", [0.04, 0.16, 0.9], [x, 0.63, 0], this.wood, 0.5);
+      this.uvBox(
+        this.desk,
+        "desk_side_stretcher",
+        [0.035, 0.04, 0.85],
+        [x, 0.23, 0],
+        this.wood,
+        0.5,
+      );
     }
-    this.box(this.desk, "desk_back_apron", [1.06, 0.16, 0.028], [0, 0.63, -0.44]);
+    this.uvBox(
+      this.desk,
+      "desk_back_apron",
+      [1.06, 0.16, 0.028],
+      [0, 0.63, -0.44],
+      this.wood,
+      0.55,
+    );
     for (const x of [-0.435, 0.435])
-      this.box(this.desk, "drawer_face_surround", [0.18, 0.15, 0.03], [x, 0.63, 0.49], this.edge);
+      this.uvBox(
+        this.desk,
+        "drawer_face_surround",
+        [0.18, 0.15, 0.03],
+        [x, 0.63, 0.49],
+        this.edge,
+        0.4,
+      );
     for (const x of [-0.335, 0.335])
-      this.box(this.desk, "drawer_runner", [0.025, 0.025, 0.87], [x, 0.543, 0]);
-    this.box(this.drawer, "drawer_base", [0.64, 0.012, 0.66], [0, 0.565, 0.17]);
+      this.uvBox(this.desk, "drawer_runner", [0.025, 0.025, 0.87], [x, 0.543, 0], this.wood, 0.5);
+
+    this.uvBox(this.drawer, "drawer_base", [0.64, 0.012, 0.66], [0, 0.565, 0.17], this.wood, 0.5);
     for (const x of [-0.315, 0.315])
-      this.box(this.drawer, "drawer_side", [0.018, 0.13, 0.66], [x, 0.623, 0.17]);
-    this.box(this.drawer, "drawer_back", [0.62, 0.13, 0.018], [0, 0.623, -0.15]);
-    this.box(
+      this.uvBox(this.drawer, "drawer_side", [0.018, 0.13, 0.66], [x, 0.623, 0.17], this.wood, 0.5);
+    this.uvBox(this.drawer, "drawer_back", [0.62, 0.13, 0.018], [0, 0.623, -0.15], this.wood, 0.5);
+    this.uvBox(
       this.drawer,
       "drawer_front_moulding",
       [0.68, 0.15, 0.035],
       [0, 0.633, 0.51],
       this.edge,
+      0.45,
     );
-    this.box(this.drawer, "drawer_front_inset", [0.614, 0.104, 0.016], [0, 0.633, 0.535]);
+    this.uvBox(
+      this.drawer,
+      "drawer_front_inset",
+      [0.614, 0.104, 0.016],
+      [0, 0.633, 0.535],
+      this.wood,
+      0.45,
+    );
     for (const x of [-0.3, 0.3])
       for (let k = 0; k < 4; k++)
         this.box(
@@ -500,7 +728,13 @@ export class DeskModels {
   }
 
   private buildJournal(): void {
-    const paper = this.mat("journal_paper", "#cbbb95", 0.98);
+    const paper = this.pbrTex("journal_paper", "aged_cotton_linen_bc", "paper_fiber_n", {
+      albedoHex: "#ae9972",
+      roughness: 0.95,
+      metallic: 0.0,
+      bumpLevel: 0.75,
+      scale: 1.4,
+    });
     const rand = seededRandom(1030);
     for (let k = 0; k < 9; k++) {
       const sheet = this.box(
@@ -512,46 +746,13 @@ export class DeskModels {
       );
       sheet.rotation.y = (rand() - 0.5) * 0.06;
     }
-    const ink = this.mat("journal_b_ink", "#ffffff", 0.98);
-    const tex = new DynamicTexture(
-      "journal_b_diagrams",
-      { width: 768, height: 1024 },
-      this.scene,
-      true,
-    );
-    const c = tex.getContext() as CanvasRenderingContext2D;
-    c.fillStyle = "#cbbb95";
-    c.fillRect(0, 0, 768, 1024);
-    for (let k = 0; k < 7000; k++) {
-      c.fillStyle = `rgba(65,43,25,${rand() * 0.09})`;
-      c.fillRect(rand() * 768, rand() * 1024, 1 + rand() * 2, 1);
-    }
-    c.fillStyle = "#493a27";
-    c.font = "38px 'Preah Vihear'";
-    c.fillText("ត្រាទីមួយ", 70, 100);
-    c.font = "24px 'Preah Vihear'";
-    ["ហិបដែក — កូនសោបីបំណែក", "ពាងទឹកក្រោមផ្ទះ", "មុនម៉ោងបី", "កុំងាកក្រោយ"].forEach((s, i) =>
-      c.fillText(s, 65, 180 + i * 75),
-    );
-    c.strokeStyle = "#58442e";
-    c.lineWidth = 3;
-    for (let i = 0; i < 3; i++) {
-      const x = 160 + i * 215;
-      c.beginPath();
-      c.ellipse(x, 590, 65, 80, 0, 0, Math.PI * 2);
-      c.stroke();
-      c.beginPath();
-      c.ellipse(x, 515, 45, 13, 0, 0, Math.PI * 2);
-      c.stroke();
-      c.strokeRect(x - 15, 568, 30, 10);
-    }
-    c.strokeRect(185, 760, 390, 150);
-    c.beginPath();
-    c.arc(380, 830, 36, 0, Math.PI * 2);
-    c.stroke();
-    c.fillText("សុខ", 575, 970);
-    tex.update();
-    ink.albedoTexture = tex;
+    const ink = this.pbrTex("journal_b_ink", "sok_journal_b_bc", "paper_fiber_n", {
+      albedoHex: "#c8bca6",
+      roughness: 0.94,
+      metallic: 0.0,
+      bumpLevel: 0.85,
+      clamp: true,
+    });
     const page = CreatePlane(
       "journal_b_written_page",
       { width: 0.226, height: 0.296, sideOrientation: Mesh.DOUBLESIDE },
@@ -559,20 +760,25 @@ export class DeskModels {
     );
     this.finish(page, this.journal, [0, 0.0105, 0], ink);
     page.rotation.x = Math.PI / 2;
+    const cordMat = this.pbrTex("journal_bind_cord", "hemp_rope_bc", "hemp_rope_n", {
+      albedoHex: "#7c654a",
+      roughness: 0.94,
+      metallic: 0.0,
+      bumpLevel: 1.1,
+      scale: 2.5,
+    });
     const cord = this.box(
       this.journal,
       "paper_binding",
-      [0.003, 0.014, 0.25],
+      [0.0038, 0.014, 0.255],
       [-0.095, 0.007, 0],
-      this.edge,
+      cordMat,
     );
     cord.rotation.y = 0.05;
   }
 
   private buildPortrait(authoredFrame: boolean): void {
-    // The imported photo uses baked UVs. The new frame uses the original image
-    // with plain portrait UVs, independent of the village's texture atlas.
-    const photoMat = this.mat("framed_photograph", authoredFrame ? "#c9c5ba" : "#ffffff", 0.86);
+    const photoMat = this.mat("framed_photograph", authoredFrame ? "#b2a996" : "#c8c0ae", 0.72);
     photoMat.albedoTexture = new Texture(
       `${import.meta.env.BASE_URL}assets/ep1/T_ep1_photo_sok_BC.webp`,
       this.scene,
@@ -585,6 +791,67 @@ export class DeskModels {
     const faceDepth = authoredFrame ? 0.002 : 0.015;
     this.finish(photo, this.portrait, [0, 0, faceDepth], photoMat);
     photo.rotation.y = Math.PI;
+
+    // Carved dark rosewood & tarnished gold inner mourning frame + black silk corner ribbon
+    const giltTrim = this.brass;
+    for (const [w, h, thickness, depth, offset, mat] of [
+      [0.365, 0.465, 0.032, 0.022, faceDepth + 0.004, this.edge],
+      [0.312, 0.412, 0.009, 0.012, faceDepth + 0.011, giltTrim],
+    ] as const) {
+      for (const x of [-w / 2, w / 2])
+        this.box(
+          this.portrait,
+          "portrait_carved_stile",
+          [thickness, h + thickness, depth],
+          [x, 0, offset],
+          mat,
+        );
+      for (const y of [-h / 2, h / 2])
+        this.box(
+          this.portrait,
+          "portrait_carved_rail",
+          [w + thickness, thickness, depth],
+          [0, y, offset],
+          mat,
+        );
+    }
+    // Traditional Cambodian black mourning ribbon draped diagonally across the upper-left corner
+    const ribbonMat = this.pbrTex(
+      "portrait_mourning_ribbon",
+      "aged_cotton_linen_bc",
+      "aged_cotton_linen_n",
+      {
+        albedoHex: "#1c1a18",
+        roughness: 0.86,
+        metallic: 0.0,
+        bumpLevel: 0.9,
+        scale: 3,
+      },
+    );
+    const ribbon = this.box(
+      this.portrait,
+      "portrait_black_ribbon",
+      [0.145, 0.024, 0.004],
+      [-0.125, 0.178, faceDepth + 0.017],
+      ribbonMat,
+    );
+    ribbon.rotation.z = 0.78;
+
+    // Protective glass pane with realistic clearcoat reflections over the portrait & recessed eyes
+    const glassMat = this.mat("portrait_cover_glass", "#cfd6d8", 0.06, 0.04);
+    glassMat.alpha = 0.1;
+    glassMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    glassMat.clearCoat.isEnabled = true;
+    glassMat.clearCoat.intensity = 0.96;
+    glassMat.clearCoat.roughness = 0.04;
+    const glass = CreatePlane(
+      "sok_portrait_glass",
+      { width: 0.304, height: 0.404, sideOrientation: Mesh.DOUBLESIDE },
+      this.scene,
+    );
+    this.finish(glass, this.portrait, [0, 0, faceDepth + 0.014], glassMat);
+    glass.rotation.y = Math.PI;
+
     if (!authoredFrame) {
       this.box(
         this.portrait,
@@ -593,28 +860,6 @@ export class DeskModels {
         [0, 0, -0.009],
         this.edge,
       );
-      for (const [w, h, depth, offset] of [
-        [0.38, 0.48, 0.035, 0],
-        [0.35, 0.45, 0.018, 0.013],
-        [0.32, 0.42, 0.009, 0.021],
-      ]) {
-        for (const x of [-w / 2, w / 2])
-          this.box(
-            this.portrait,
-            "portrait_moulded_stile",
-            [0.018, h, depth],
-            [x, 0, offset],
-            this.edge,
-          );
-        for (const y of [-h / 2, h / 2])
-          this.box(
-            this.portrait,
-            "portrait_moulded_rail",
-            [w + 0.018, 0.018, depth],
-            [0, y, offset],
-            this.edge,
-          );
-      }
       for (const x of [-0.18, 0.18])
         for (const y of [-0.23, 0.23]) {
           this.box(
@@ -651,52 +896,38 @@ export class DeskModels {
         this.meshes.push(merged);
       }
     }
-    const sclera = this.mat("portrait_eyes", "#b2a280", 0.94);
-    const iris = this.mat("portrait_iris", "#302a20", 0.94);
-    const skin = this.mat("portrait_eyelid", "#8e795a", 1);
+    // Uncanny sepia-matched sunken photographic eyes behind glass (never bright cartoon ovals!)
+    const socket = this.mat("portrait_eye_socket", "#32271e", 0.96);
+    const sclera = this.mat("portrait_eyes", "#6d604c", 0.78);
+    const iris = this.mat("portrait_iris", "#16110d", 0.14);
+    iris.clearCoat.isEnabled = true;
+    iris.clearCoat.intensity = 0.85;
+    iris.clearCoat.roughness = 0.06;
+    const skin = this.mat("portrait_eyelid", "#705d46", 0.96);
     for (const u of [0.451, 0.583]) {
       const eye = this.root(
         "sok_portrait_eye",
-        new Vector3((0.5 - u) * 0.3, 0.061, faceDepth + 0.0018),
+        new Vector3((0.5 - u) * 0.3, 0.061, faceDepth + 0.0012),
         this.portrait,
       );
       this.eyes.push(eye);
+      const recess = CreateSphere("portrait_eye_shadow", { diameter: 1, segments: 12 }, this.scene);
+      this.finish(recess, eye, [0, 0.0006, -0.0003], socket);
+      recess.scaling.set(0.0165, 0.0068, 0.0008);
       const white = CreateSphere("portrait_eye_inset", { diameter: 1, segments: 16 }, this.scene);
-      this.finish(white, eye, [0, 0, 0], sclera);
-      white.scaling.set(0.017, 0.006, 0.0016);
+      this.finish(white, eye, [0, 0, 0.0002], sclera);
+      white.scaling.set(0.0138, 0.0048, 0.0011);
       const pupil = CreateSphere("portrait_dark_pupil", { diameter: 1, segments: 12 }, this.scene);
-      this.finish(pupil, eye, [0, 0, 0.0013], iris);
-      pupil.scaling.set(0.005, 0.0055, 0.0008);
+      this.finish(pupil, eye, [0, 0, 0.0012], iris);
+      pupil.scaling.set(0.0052, 0.0052, 0.0009);
       const lid = CreateSphere("portrait_closed_lid", { diameter: 1, segments: 16 }, this.scene);
-      this.finish(lid, eye, [0, 0, 0.0022], skin);
-      lid.scaling.set(0.018, 0.007, 0.001);
-      // Lid scaling is on a second node so the photographed eye can unfold beneath it.
+      this.finish(lid, eye, [0, 0, 0.0021], skin);
+      lid.scaling.set(0.0156, 0.0062, 0.0009);
       const lidRoot = this.root("portrait_upper_lid", Vector3.Zero(), this.portrait);
       lidRoot.position.copyFrom(eye.position);
       lid.parent = lidRoot;
       this.lids.push(lid);
     }
-    // The wreath's photograph under the house stands upright, 0.3 by 0.4 m, in its red
-    // frame (funeral_under.wreath_portrait): the animated one lies exactly over it.
     this.portrait.rotation.x = authoredFrame ? 0 : -0.12;
-  }
-
-  private woodGrain(): void {
-    const tex = new DynamicTexture("desk_teak_grain", 512, this.scene, true);
-    const c = tex.getContext() as CanvasRenderingContext2D,
-      rand = seededRandom(1029);
-    c.fillStyle = "#61432d";
-    c.fillRect(0, 0, 512, 512);
-    for (let k = 0; k < 950; k++) {
-      const x = rand() * 512;
-      c.strokeStyle = `rgba(${rand() > 0.45 ? "169,119,65" : "24,15,9"},${0.03 + rand() * 0.12})`;
-      c.lineWidth = 0.5 + rand();
-      c.beginPath();
-      c.moveTo(x, 0);
-      c.bezierCurveTo(x + rand() * 14, 190, x - rand() * 11, 345, x, 512);
-      c.stroke();
-    }
-    tex.update();
-    this.wood.albedoTexture = tex;
   }
 }

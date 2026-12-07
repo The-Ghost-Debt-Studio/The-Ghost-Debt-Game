@@ -11,6 +11,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
+import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
@@ -116,7 +117,43 @@ export class VigilWrongness {
   async load(): Promise<void> {
     const scene = this.game.scene;
     // The bulb's own glowing glass, dimmed with its light.
-    for (const mesh of scene.meshes)
+    // Upgrade the monks' flat red table cloth meshes (`fu_monks_table`, `fu_monks_cloth_*`) to
+    // real Poly Haven woven Khmer crimson silk brocade so `h12` reads richly instead of flat red plastic.
+    const monkClothMat = new PBRMaterial("M_monks_table_silk_pbr", scene);
+    const clothBc = new Texture(
+      villageBrandTextureUrl("khmer_hol_silk_bc"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    clothBc.uScale = 2.6;
+    clothBc.vScale = 2.6;
+    const clothN = new Texture(
+      villageBrandTextureUrl("khmer_hol_silk_n"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    clothN.uScale = 2.6;
+    clothN.vScale = 2.6;
+    clothN.level = 1.15;
+    monkClothMat.albedoTexture = clothBc;
+    monkClothMat.bumpTexture = clothN;
+    monkClothMat.albedoColor = Color3.FromHexString("#7e221b").toLinearSpace();
+    monkClothMat.roughness = 0.88;
+    monkClothMat.sheen.isEnabled = true;
+    monkClothMat.sheen.intensity = 0.3;
+    monkClothMat.sheen.roughness = 0.72;
+    monkClothMat.backFaceCulling = false;
+    monkClothMat.twoSidedLighting = true;
+    monkClothMat.maxSimultaneousLights = 8;
+
+    for (const mesh of scene.meshes) {
+      if (/^fu_monks_(table|cloth_\d+)/.test(mesh.name)) {
+        mesh.material = monkClothMat;
+      }
       if (/^fu_bulb/.test(mesh.name) && mesh.material instanceof PBRMaterial) {
         const own = mesh.material.clone(`${mesh.material.name}_${mesh.name}_sag`);
         mesh.material = own;
@@ -126,6 +163,7 @@ export class VigilWrongness {
           intensity: own.emissiveIntensity,
         });
       }
+    }
     try {
       const container = await LoadAssetContainerAsync(
         `${import.meta.env.BASE_URL}assets/shared/shared_lamp.glb`,
@@ -241,46 +279,124 @@ export class VigilWrongness {
   }
 
   private cup(scene: Scene): void {
+    // Glazed off-white Khmer porcelain teacup & saucer with dark indigo hand-painted rim & glossy dark tea
+    const glazeBc = new Texture(
+      villageBrandTextureUrl("stoneware_bowl_bc"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    const glazeN = new Texture(
+      villageBrandTextureUrl("stoneware_bowl_n"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    glazeN.level = 0.55;
     const enamel = new PBRMaterial("M_monks_cup_enamel", scene);
-    enamel.albedoColor = new Color3(0.86, 0.86, 0.82);
-    enamel.roughness = 0.22;
+    enamel.albedoTexture = glazeBc;
+    enamel.bumpTexture = glazeN;
+    enamel.albedoColor = Color3.FromHexString("#d8d3c6").toLinearSpace();
+    enamel.roughness = 0.24;
+    enamel.clearCoat.isEnabled = true;
+    enamel.clearCoat.intensity = 0.65;
+    enamel.clearCoat.roughness = 0.12;
     enamel.maxSimultaneousLights = 8;
     const rim = new PBRMaterial("M_monks_cup_rim", scene);
-    rim.albedoColor = new Color3(0.05, 0.12, 0.3);
-    rim.roughness = 0.25;
+    rim.albedoColor = Color3.FromHexString("#16284c").toLinearSpace();
+    rim.roughness = 0.22;
+    rim.clearCoat.isEnabled = true;
+    rim.clearCoat.intensity = 0.6;
     rim.maxSimultaneousLights = 8;
     const tea = new PBRMaterial("M_monks_cup_tea", scene);
-    tea.albedoColor = new Color3(0.16, 0.07, 0.02);
-    tea.roughness = 0.05;
+    tea.albedoColor = Color3.FromHexString("#3a1b08").toLinearSpace();
+    tea.roughness = 0.04;
+    tea.clearCoat.isEnabled = true;
+    tea.clearCoat.intensity = 0.92;
+    tea.clearCoat.roughness = 0.04;
     tea.maxSimultaneousLights = 8;
     const at = MONKS.cup;
-    const body = CreateCylinder(
-      "monks_cup",
-      { height: 0.075, diameterTop: 0.078, diameterBottom: 0.068, tessellation: 28 },
+    // Gracefully turned Khmer glazed porcelain saucer dish with sunken cup recess
+    const saucer = CreateLathe(
+      "monks_cup_saucer",
+      {
+        shape: [
+          new Vector3(0, 0.002, 0),
+          new Vector3(0.036, 0.002, 0),
+          new Vector3(0.039, 0.0, 0),
+          new Vector3(0.044, 0.004, 0),
+          new Vector3(0.068, 0.015, 0),
+          new Vector3(0.072, 0.018, 0),
+          new Vector3(0.066, 0.019, 0),
+          new Vector3(0.038, 0.007, 0),
+          new Vector3(0, 0.007, 0),
+        ],
+        tessellation: 36,
+        sideOrientation: Mesh.DOUBLESIDE,
+      },
       scene,
     );
-    body.position.set(at.x, at.y + 0.0375, at.z);
+    saucer.position.set(at.x, at.y, at.z);
+    saucer.material = enamel;
+
+    // Gracefully turned glazed porcelain teacup with recessed foot ring, curved belly & flared lip
+    const body = CreateLathe(
+      "monks_cup",
+      {
+        shape: [
+          new Vector3(0, 0.008, 0),
+          new Vector3(0.022, 0.008, 0),
+          new Vector3(0.025, 0.005, 0),
+          new Vector3(0.028, 0.012, 0),
+          new Vector3(0.037, 0.036, 0),
+          new Vector3(0.04, 0.064, 0),
+          new Vector3(0.043, 0.077, 0),
+          new Vector3(0.04, 0.078, 0),
+          new Vector3(0.036, 0.062, 0),
+          new Vector3(0.032, 0.032, 0),
+          new Vector3(0.022, 0.014, 0),
+          new Vector3(0, 0.014, 0),
+        ],
+        tessellation: 36,
+        sideOrientation: Mesh.DOUBLESIDE,
+      },
+      scene,
+    );
+    body.position.set(at.x, at.y, at.z);
     body.material = enamel;
+
+    // Fine hand-painted cobalt hairline band along the flared porcelain lip
     const lip = CreateTorus(
       "monks_cup_rim",
-      { diameter: 0.078, thickness: 0.004, tessellation: 28 },
+      { diameter: 0.083, thickness: 0.0032, tessellation: 36 },
       scene,
     );
-    lip.position.set(at.x, at.y + 0.075, at.z);
+    lip.position.set(at.x, at.y + 0.077, at.z);
     lip.material = rim;
-    const handle = CreateTorus(
+
+    // Sculpted curved ergonomic porcelain ear handle (`CreateTube`)
+    const handlePts = [
+      new Vector3(at.x + 0.038, at.y + 0.062, at.z),
+      new Vector3(at.x + 0.056, at.y + 0.064, at.z),
+      new Vector3(at.x + 0.064, at.y + 0.052, at.z),
+      new Vector3(at.x + 0.058, at.y + 0.036, at.z),
+      new Vector3(at.x + 0.045, at.y + 0.026, at.z),
+      new Vector3(at.x + 0.034, at.y + 0.024, at.z),
+    ];
+    const handle = CreateTube(
       "monks_cup_handle",
-      { diameter: 0.04, thickness: 0.006, tessellation: 16 },
+      { path: handlePts, radius: 0.0042, tessellation: 10 },
       scene,
     );
-    handle.rotation.x = Math.PI / 2;
-    handle.position.set(at.x + 0.045, at.y + 0.04, at.z);
     handle.material = enamel;
-    const surface = CreateDisc("monks_cup_tea", { radius: 0.036, tessellation: 24 }, scene);
+
+    const surface = CreateDisc("monks_cup_tea", { radius: 0.037, tessellation: 28 }, scene);
     surface.rotation.x = Math.PI / 2;
-    surface.position.set(at.x, at.y + 0.062, at.z);
+    surface.position.set(at.x, at.y + 0.065, at.z);
     surface.material = tea;
-    for (const m of [body, lip, handle, surface]) m.isPickable = false;
+    for (const m of [saucer, body, lip, handle, surface]) m.isPickable = false;
   }
 
   private cupSteam(scene: Scene): ParticleSystem {
@@ -308,19 +424,43 @@ export class VigilWrongness {
     return ps;
   }
 
-  /** A square kapok cushion in faded maroon cotton, plump, on the mat behind the table. */
+  /** A tufted kapok monk's seat cushion in woven Khmer maroon-saffron silk brocade on the woven mat. */
   private makeCushion(scene: Scene): Mesh {
     const cotton = new PBRMaterial("M_monks_cushion", scene);
-    cotton.albedoColor = new Color3(0.2, 0.035, 0.03);
-    cotton.roughness = 0.92;
+    const silkBc = new Texture(
+      villageBrandTextureUrl("khmer_hol_silk_bc"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    silkBc.uScale = 2.0;
+    silkBc.vScale = 2.0;
+    const silkN = new Texture(
+      villageBrandTextureUrl("khmer_hol_silk_n"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    silkN.uScale = 2.0;
+    silkN.vScale = 2.0;
+    silkN.level = 1.25;
+    cotton.albedoTexture = silkBc;
+    cotton.bumpTexture = silkN;
+    cotton.albedoColor = Color3.FromHexString("#d8c2a6").toLinearSpace();
+    cotton.roughness = 0.84;
+    cotton.sheen.isEnabled = true;
+    cotton.sheen.intensity = 0.38;
+    cotton.sheen.roughness = 0.68;
     cotton.maxSimultaneousLights = 8;
-    cotton.albedoTexture = weave(scene);
-    const c = CreateSphere("monks_cushion", { segments: 20, diameter: 1, updatable: true }, scene);
-    c.scaling.set(0.52, 0.1, 0.5);
-    c.position.set(MONKS.cushion.x, MONKS.cushion.y + 0.05, MONKS.cushion.z);
-    // Squared off: a cushion, not a ball.
+    const c = CreateSphere("monks_cushion", { segments: 24, diameter: 1, updatable: true }, scene);
+    c.scaling.set(0.54, 0.115, 0.52);
+    c.position.set(MONKS.cushion.x, MONKS.cushion.y + 0.055, MONKS.cushion.z);
+    // Squared off with soft quilted edge piping + planar top-down UVs so Khmer hol silk never pinches at the pole
     const pos = c.getVerticesData("position")!;
-    for (let i = 0; i < pos.length; i += 3) {
+    const uv = c.getVerticesData("uv");
+    for (let i = 0, vi = 0; i < pos.length; i += 3, vi++) {
       const x = pos[i],
         z = pos[i + 2];
       const r = Math.hypot(x, z);
@@ -331,11 +471,70 @@ export class VigilWrongness {
         pos[i] = x * k;
         pos[i + 2] = z * k;
       }
+      if (uv) {
+        uv[vi * 2] = pos[i] * 0.95 + 0.5;
+        uv[vi * 2 + 1] = pos[i + 2] * 0.95 + 0.5;
+      }
     }
     c.updateVerticesData("position", pos);
+    if (uv) c.updateVerticesData("uv", uv);
     c.material = cotton;
     c.isPickable = false;
     c.rotation.y = 0.08;
+
+    // Sewn antique saffron-gold piped welt seam & 4 silk corner tassels around the monk's cushion
+    const pipingMat = new PBRMaterial("M_monks_cushion_piping", scene);
+    pipingMat.albedoColor = Color3.FromHexString("#b88934").toLinearSpace();
+    pipingMat.roughness = 0.62;
+    pipingMat.sheen.isEnabled = true;
+    pipingMat.sheen.intensity = 0.45;
+    pipingMat.maxSimultaneousLights = 8;
+    const seamPts: Vector3[] = [];
+    for (let i = 0; i <= 40; i++) {
+      const a = (i / 40) * Math.PI * 2;
+      const sq = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+      const rad = 0.5 * Math.min(sq, 1.3);
+      seamPts.push(new Vector3(Math.cos(a) * rad * 0.54, 0.0, Math.sin(a) * rad * 0.52));
+    }
+    const piping = CreateTube(
+      "monks_cushion_piping",
+      { path: seamPts, radius: 0.007, tessellation: 8 },
+      scene,
+    );
+    piping.position.copyFrom(c.position);
+    piping.rotation.y = c.rotation.y;
+    piping.material = pipingMat;
+    piping.isPickable = false;
+
+    for (const [ci, [sx, sz]] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].entries()) {
+      const ca = Math.cos(c.rotation.y);
+      const sa = Math.sin(c.rotation.y);
+      const lx = sx * 0.246;
+      const lz = sz * 0.238;
+      const wx = c.position.x + lx * ca + lz * sa;
+      const wz = c.position.z - lx * sa + lz * ca;
+      const tassel = CreateTube(
+        `monks_cushion_tassel_${ci}`,
+        {
+          path: [
+            new Vector3(wx, c.position.y + 0.002, wz),
+            new Vector3(wx + sx * 0.018, c.position.y - 0.014, wz + sz * 0.018),
+            new Vector3(wx + sx * 0.032, c.position.y - 0.032, wz + sz * 0.032),
+          ],
+          tessellation: 6,
+          radiusFunction: (k) => (k === 0 ? 0.005 : k === 1 ? 0.0095 : 0.013),
+        },
+        scene,
+      );
+      tassel.material = pipingMat;
+      tassel.isPickable = false;
+    }
+
     return c;
   }
 
@@ -428,10 +627,10 @@ export class VigilWrongness {
     mat.metallic = 0;
     mat.backFaceCulling = false;
     mat.twoSidedLighting = true;
-    // Physically calibrated warm lantern backlight through the cotton (zero blown-out white sheet!)
+    // Physically calibrated warm lantern backlight through the cotton with crisp silhouette contrast
     mat.emissiveTexture = clothGlow(scene);
     mat.emissiveColor = Color3.White();
-    mat.emissiveIntensity = 0.24;
+    mat.emissiveIntensity = 0.36;
     mat.maxSimultaneousLights = 8;
     mesh.material = mat;
     mesh.isPickable = false;
@@ -776,16 +975,16 @@ export class VigilWrongness {
     const standX = CLOTH.x + x;
     const f = (lamp.x - CLOTH.x) / Math.max(0.05, lamp.x - standX);
     const sway = 0.012 * Math.sin(t * 0.7) + 0.006 * Math.sin(t * 1.9);
-    // Faint and spread out far from the cloth, dark and sharp against it.
+    // Faint and spread out far from the cloth, dark and sharp against it as her face & hands press in.
     const dark = Math.max(0, Math.min(1, (1.15 - x) / 1.0));
     this.paintCloth({
       feetY: lamp.y + (0 - lamp.y) * f,
       z: lamp.z + (CLOTH.stand.z - lamp.z) * f + sway * f,
       f,
       lift: 1 + 0.006 * Math.sin(t * 1.6) * breath,
-      alpha: 0.18 + 0.74 * dark ** 1.3,
+      alpha: 0.26 + 0.7 * dark ** 1.15,
     });
-    // The cloth bellies out towards Sora where her face is, breathing.
+    // The cloth bellies out towards Sora where her face and both palms press in, breathing.
     this.bellyCloth(breath, t, f);
     void dt;
   }
@@ -804,13 +1003,26 @@ export class VigilWrongness {
     const cx = u * w,
       cy = (1 - v) * h;
     const g = c.createRadialGradient(cx, cy, 0, cx, cy, w * 0.72);
-    g.addColorStop(0, "rgb(185,124,62)");
-    g.addColorStop(0.28, "rgb(112,72,34)");
-    g.addColorStop(0.62, "rgb(36,22,10)");
+    g.addColorStop(0, "rgb(198,136,70)");
+    g.addColorStop(0.28, "rgb(118,76,36)");
+    g.addColorStop(0.62, "rgb(38,24,11)");
     g.addColorStop(1, "rgb(6,4,2)");
     c.globalAlpha = 1;
     c.fillStyle = g;
     c.fillRect(0, 0, w, h);
+
+    // Subtle vertical woven cotton drapery folds & fabric shading across the hanging sheet
+    for (let k = 0; k < 14; k++) {
+      const fx = ((k + 0.5) / 14) * w;
+      const fw = w / 16;
+      const fg = c.createLinearGradient(fx - fw, 0, fx + fw, 0);
+      fg.addColorStop(0, "rgba(0,0,0,0)");
+      fg.addColorStop(0.5, k % 2 === 0 ? "rgba(0,0,0,0.16)" : "rgba(255,220,175,0.06)");
+      fg.addColorStop(1, "rgba(0,0,0,0)");
+      c.fillStyle = fg;
+      c.fillRect(fx - fw, 0, fw * 2, h);
+    }
+
     if (shadow) {
       const clothW = CLOTH.z0 - CLOTH.z1,
         clothH = CLOTH.top - CLOTH.bottom;
@@ -840,13 +1052,17 @@ export class VigilWrongness {
     const out = Float32Array.from(base);
     if (amount > 0.001) {
       const lamp = CLOTH.lamp;
-      // Her face on the cloth: the lamp's line through her face (1.62 m up, at her z).
-      const fy = lamp.y + (1.62 - lamp.y) * f;
+      // Her tilted leaning face and single outstretched right palm pressing physically into the backlit linen
+      const fy = lamp.y + (1.53 - lamp.y) * f;
       const fz = lamp.z + (CLOTH.stand.z - lamp.z) * f;
-      const press = amount * (0.05 + 0.012 * Math.sin(t * 1.6));
+      const press = amount * (0.075 + 0.015 * Math.sin(t * 1.6));
+      const palmPress = amount * (0.056 + 0.009 * Math.sin(t * 1.6 + 0.7));
       for (let i = 0; i < out.length; i += 3) {
-        const d2 = ((out[i + 1] - fy) / 0.13) ** 2 + ((out[i + 2] - fz) / 0.11) ** 2;
-        out[i] -= press * Math.exp(-d2);
+        const py = out[i + 1];
+        const pz = out[i + 2];
+        const faceD2 = ((py - fy) / 0.115) ** 2 + ((pz - fz) / 0.095) ** 2;
+        const handD2 = ((py - (fy - 0.15)) / 0.088) ** 2 + ((pz - (fz - 0.23)) / 0.078) ** 2;
+        out[i] -= press * Math.exp(-faceD2) + palmPress * Math.exp(-handD2);
       }
     }
     this.cloth.updateVerticesData("position", out);
@@ -894,52 +1110,29 @@ export class VigilWrongness {
   }
 }
 
-/** Unbleached cotton weave: an off-white with the threads' faint grid and slubs. */
-function weave(scene: Scene, light = false): DynamicTexture {
-  const size = 256;
+/** The lamp's glow through the cotton, as seen from inside (painted by VigilWrongness). */
+function clothGlow(scene: Scene): DynamicTexture {
   const tex = new DynamicTexture(
-    light ? "T_cotton_weave_white" : "T_cotton_weave",
-    { width: size, height: size },
+    "T_funeral_cloth_glow",
+    { width: 1024, height: 1024 },
     scene,
     true,
   );
-  const c = tex.getContext() as unknown as CanvasRenderingContext2D;
-  const rand = seededRandom(light ? 1933_06 : 1933_07);
-  c.fillStyle = light ? "rgb(236,232,222)" : "rgb(200,190,182)";
-  c.fillRect(0, 0, size, size);
-  for (let i = 0; i < size; i += 2) {
-    c.fillStyle = `rgba(0,0,0,${0.03 + rand() * 0.04})`;
-    c.fillRect(0, i, size, 1);
-    c.fillStyle = `rgba(0,0,0,${0.02 + rand() * 0.03})`;
-    c.fillRect(i, 0, 1, size);
-  }
-  for (let i = 0; i < 90; i++) {
-    c.fillStyle = `rgba(${light ? "120,110,95" : "60,40,35"},${0.05 + rand() * 0.08})`;
-    c.fillRect(rand() * size, rand() * size, 2 + rand() * 18, 1);
-  }
-  tex.update();
-  tex.wrapU = tex.wrapV = 1;
-  tex.uScale = 6;
-  tex.vScale = 6;
-  return tex;
-}
-
-/** The lamp's glow through the cotton, as seen from inside (painted by VigilWrongness). */
-function clothGlow(scene: Scene): DynamicTexture {
-  const tex = new DynamicTexture("T_funeral_cloth_glow", { width: 512, height: 512 }, scene, true);
   tex.level = 1.0;
   return tex;
 }
 
 /**
- * The shadow a lamp behind her throws through the cloth, drawn: a woman standing with
- * her head bowed and her long hair down over her face and breast, her right hand at her
- * breast, her left arm hanging, her dress to mid-shin and her bare feet a little apart.
- * Soft at the edges, as cotton softens a shadow; feet at the bottom of the texture.
+ * Photorealistic optical-penumbra shadow of a mourning Cambodian woman standing close behind the
+ * backlit funeral linen:
+ * - Farther body/shoulders/draped sarong/hanging left arm diffuse into broad, soft optical penumbra.
+ * - Her eerily tilted bowed head & wispy stray hair locks lean close toward the cotton.
+ * - ONLY her outstretched right palm & five slender, naturally jointed fingers physically pressing
+ *   against the cloth sharpen into a chilling high-contrast dark contact silhouette!
  */
 function shadowOfAWoman(): HTMLCanvasElement {
-  const w = 256,
-    h = 512;
+  const w = 512,
+    h = 1024;
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -948,63 +1141,168 @@ function shadowOfAWoman(): HTMLCanvasElement {
   const k = h / SHADOW_SIZE.height;
   const X = (m: number) => w / 2 + m * k;
   const Y = (m: number) => h - m * k;
-  const body = () => {
-    c.fillStyle = "black";
+
+  // --- Layer 1: Distant figure behind cloth (soft broad optical penumbra, natural asymmetrical stance) ---
+  c.save();
+  c.filter = "blur(24px)";
+  c.fillStyle = "rgba(0,0,0,0.72)";
+  c.beginPath();
+  // Natural sloping human shoulders, slender waist, long draped funeral sarong/shroud to mid-calf
+  c.moveTo(X(-0.19), Y(1.34));
+  c.bezierCurveTo(X(-0.08), Y(1.39), X(0.08), Y(1.38), X(0.18), Y(1.3));
+  c.bezierCurveTo(X(0.2), Y(1.16), X(0.15), Y(1.04), X(0.16), Y(0.92));
+  c.bezierCurveTo(X(0.19), Y(0.68), X(0.24), Y(0.42), X(0.26), Y(0.26));
+  c.quadraticCurveTo(X(0.02), Y(0.22), X(-0.25), Y(0.28));
+  c.bezierCurveTo(X(-0.22), Y(0.52), X(-0.17), Y(0.78), X(-0.16), Y(0.95));
+  c.bezierCurveTo(X(-0.17), Y(1.08), X(-0.22), Y(1.2), X(-0.19), Y(1.34));
+  c.closePath();
+  c.fill();
+
+  // Bare slender ankles & feet slightly apart beneath the hanging hem
+  c.beginPath();
+  c.moveTo(X(-0.1), Y(0.29));
+  c.lineTo(X(-0.045), Y(0.29));
+  c.lineTo(X(-0.06), Y(0.03));
+  c.lineTo(X(-0.115), Y(0.03));
+  c.closePath();
+  c.fill();
+  c.beginPath();
+  c.moveTo(X(0.035), Y(0.29));
+  c.lineTo(X(0.095), Y(0.29));
+  c.lineTo(X(0.11), Y(0.02));
+  c.lineTo(X(0.05), Y(0.02));
+  c.closePath();
+  c.fill();
+
+  // Left arm hanging slack & limp down by her side (asymmetrical — NO cartoonish two-hands-up pose!)
+  c.beginPath();
+  c.moveTo(X(-0.18), Y(1.31));
+  c.quadraticCurveTo(X(-0.26), Y(1.12), X(-0.23), Y(0.84));
+  c.lineTo(X(-0.17), Y(0.83));
+  c.quadraticCurveTo(X(-0.19), Y(1.08), X(-0.14), Y(1.24));
+  c.closePath();
+  c.fill();
+
+  // Right upper arm reaching organically forward & slightly out toward the cloth
+  c.beginPath();
+  c.moveTo(X(0.16), Y(1.29));
+  c.quadraticCurveTo(X(0.26), Y(1.19), X(0.25), Y(1.32));
+  c.lineTo(X(0.18), Y(1.35));
+  c.quadraticCurveTo(X(0.18), Y(1.23), X(0.12), Y(1.2));
+  c.closePath();
+  c.fill();
+  c.restore();
+
+  // --- Layer 2: Leaning head, slender neck & heavy wet cascading hair locks (medium penumbra) ---
+  c.save();
+  c.filter = "blur(9px)";
+  c.fillStyle = "rgba(0,0,0,0.85)";
+  // Slender neck leaning forward
+  c.beginPath();
+  c.moveTo(X(-0.04), Y(1.35));
+  c.lineTo(X(0.045), Y(1.35));
+  c.lineTo(X(0.03), Y(1.47));
+  c.lineTo(X(-0.045), Y(1.47));
+  c.closePath();
+  c.fill();
+
+  // Bowed head tilted eerily 16° to the side
+  c.save();
+  c.translate(X(-0.015), Y(1.53));
+  c.rotate(-0.26);
+  c.beginPath();
+  c.ellipse(0, 0, 0.078 * k, 0.106 * k, 0, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+
+  // Long cascading wet hair falling past her face & shoulders in organic uneven locks
+  c.beginPath();
+  c.moveTo(X(-0.095), Y(1.61));
+  c.bezierCurveTo(X(-0.165), Y(1.48), X(-0.155), Y(1.24), X(-0.14), Y(0.96));
+  const strandEnds = [
+    [-0.14, 0.96],
+    [-0.11, 1.03],
+    [-0.08, 0.92],
+    [-0.04, 1.01],
+    [0.01, 0.9],
+    [0.05, 0.99],
+    [0.09, 0.93],
+    [0.13, 1.02],
+  ];
+  for (const [sx, sy] of strandEnds) c.lineTo(X(sx), Y(sy));
+  c.bezierCurveTo(X(0.145), Y(1.22), X(0.135), Y(1.48), X(0.065), Y(1.61));
+  c.quadraticCurveTo(X(-0.015), Y(1.66), X(-0.095), Y(1.61));
+  c.fill();
+
+  // Forearm approaching contact point on the cloth (soft taper into crisp wrist)
+  c.beginPath();
+  c.moveTo(X(0.21), Y(1.23));
+  c.quadraticCurveTo(X(0.24), Y(1.3), X(0.225), Y(1.35));
+  c.lineTo(X(0.265), Y(1.345));
+  c.quadraticCurveTo(X(0.285), Y(1.26), X(0.255), Y(1.2));
+  c.closePath();
+  c.fill();
+  c.restore();
+
+  // --- Layer 3: High-contrast physical contact against the cloth (crisp palm, 5 anatomical splayed fingers & stray hair wisps!) ---
+  c.save();
+  c.filter = "blur(2.4px)";
+  c.fillStyle = "rgba(0,0,0,0.96)";
+  c.strokeStyle = "rgba(0,0,0,0.96)";
+
+  // Leaning face contact patch pressing slightly into the illuminated linen
+  c.save();
+  c.translate(X(-0.015), Y(1.525));
+  c.rotate(-0.24);
+  c.beginPath();
+  c.ellipse(0, 0, 0.052 * k, 0.072 * k, 0, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+
+  // Stray fine hair wisps clinging right against the backlit cotton
+  c.lineCap = "round";
+  for (const [x0, y0, cx1, cy1, x1, y1, lw] of [
+    [-0.08, 1.56, -0.14, 1.44, -0.17, 1.32, 2.2],
+    [-0.06, 1.59, -0.11, 1.4, -0.125, 1.22, 1.8],
+    [0.055, 1.56, 0.115, 1.46, 0.14, 1.34, 2.0],
+    [0.04, 1.6, 0.09, 1.42, 0.105, 1.25, 1.6],
+  ]) {
+    c.lineWidth = lw;
     c.beginPath();
-    // The dress: shoulders down to the hem, the right shoulder a little lower.
-    c.moveTo(X(-0.2), Y(1.33));
-    c.quadraticCurveTo(X(0.0), Y(1.37), X(0.19), Y(1.31));
-    c.lineTo(X(0.17), Y(1.02));
-    c.lineTo(X(0.25), Y(0.36));
-    c.quadraticCurveTo(X(0.02), Y(0.33), X(-0.24), Y(0.37));
-    c.lineTo(X(-0.17), Y(1.02));
-    c.closePath();
-    c.fill();
-    // Her legs below the hem, bare, a little apart.
-    c.fillRect(X(-0.1), Y(0.37), 0.06 * k, 0.33 * k);
-    c.fillRect(X(0.045), Y(0.37), 0.06 * k, 0.33 * k);
-    // Her left arm hanging (to the right on the cloth), the hand by her thigh.
+    c.moveTo(X(x0), Y(y0));
+    c.quadraticCurveTo(X(cx1), Y(cy1), X(x1), Y(y1));
+    c.stroke();
+  }
+
+  // Anatomically proportioned outstretched right palm pressed flat against the backlit cotton!
+  const px = 0.235;
+  const py = 1.385;
+  c.beginPath();
+  c.moveTo(X(px - 0.02), Y(py - 0.045));
+  c.quadraticCurveTo(X(px - 0.036), Y(py - 0.005), X(px - 0.03), Y(py + 0.034));
+  c.quadraticCurveTo(X(px + 0.002), Y(py + 0.048), X(px + 0.034), Y(py + 0.028));
+  c.quadraticCurveTo(X(px + 0.038), Y(py - 0.015), X(px + 0.02), Y(py - 0.045));
+  c.closePath();
+  c.fill();
+
+  // Five distinct, realistic, slender slightly crooked human fingers (thumb + index/middle/ring/pinky)
+  const fingers: readonly [number, number, number, number, number, number, number][] = [
+    // [baseOffX, baseOffY, midOffX, midOffY, tipOffX, tipOffY, widthM]
+    [-0.032, -0.008, -0.062, 0.012, -0.084, 0.042, 0.013], // thumb angled inward
+    [-0.024, 0.034, -0.036, 0.072, -0.045, 0.108, 0.0115], // index finger
+    [-0.004, 0.04, -0.005, 0.084, -0.006, 0.122, 0.0115], // middle finger (longest)
+    [0.016, 0.036, 0.025, 0.078, 0.032, 0.112, 0.0108], // ring finger
+    [0.032, 0.024, 0.048, 0.056, 0.062, 0.084, 0.0095], // pinky splayed outward
+  ];
+  for (const [bx, by, mx, my, tx, ty, wm] of fingers) {
+    c.lineWidth = Math.max(2.5, wm * k);
     c.beginPath();
-    c.moveTo(X(0.17), Y(1.3));
-    c.quadraticCurveTo(X(0.27), Y(1.05), X(0.25), Y(0.74));
-    c.lineTo(X(0.2), Y(0.73));
-    c.quadraticCurveTo(X(0.2), Y(1.0), X(0.14), Y(1.2));
-    c.fill();
-    // Her right arm bent, the hand at her breast.
-    c.beginPath();
-    c.moveTo(X(-0.19), Y(1.3));
-    c.quadraticCurveTo(X(-0.27), Y(1.1), X(-0.2), Y(1.02));
-    c.quadraticCurveTo(X(-0.08), Y(1.08), X(-0.02), Y(1.17));
-    c.lineTo(X(-0.05), Y(1.22));
-    c.quadraticCurveTo(X(-0.12), Y(1.14), X(-0.16), Y(1.16));
-    c.fill();
-    // Neck, and the head bowed forward and a little to her right.
-    c.fillRect(X(-0.035), Y(1.42), 0.07 * k, 0.1 * k);
-    c.save();
-    c.translate(X(-0.015), Y(1.47));
-    c.rotate(-0.12);
-    c.beginPath();
-    c.ellipse(0, 0, 0.088 * k, 0.11 * k, 0, 0, Math.PI * 2);
-    c.fill();
-    c.restore();
-    // Long hair, down over her face and breast and her shoulders, ragged at the ends.
-    c.beginPath();
-    c.moveTo(X(-0.1), Y(1.56));
-    c.bezierCurveTo(X(-0.16), Y(1.45), X(-0.15), Y(1.22), X(-0.13), Y(0.98));
-    for (let i = 0; i <= 10; i++) {
-      const xm = -0.13 + (0.25 * i) / 10;
-      const yEnd = 0.95 + 0.06 * Math.sin(i * 2.3) + 0.03 * Math.sin(i * 5.1);
-      c.lineTo(X(xm), Y(yEnd));
-    }
-    c.bezierCurveTo(X(0.14), Y(1.2), X(0.13), Y(1.44), X(0.08), Y(1.57));
-    c.quadraticCurveTo(X(-0.01), Y(1.62), X(-0.1), Y(1.56));
-    c.fill();
-  };
-  // Cotton scatters the lamp's light: the shadow's edge softened, its middle full.
-  c.filter = "blur(5px)";
-  body();
-  c.filter = "blur(1.5px)";
-  body();
+    c.moveTo(X(px + bx), Y(py + by));
+    c.quadraticCurveTo(X(px + mx), Y(py + my), X(px + tx), Y(py + ty));
+    c.stroke();
+  }
+  c.restore();
+
   c.filter = "none";
   return canvas;
 }

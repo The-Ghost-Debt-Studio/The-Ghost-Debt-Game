@@ -68,6 +68,7 @@ export const KRASUE_PADDY_PATHS: readonly PaddyFlightPath[] = [
 ];
 
 export type RooftopSide = "south" | "north";
+export type KrasueObstacleMode = "none" | "pathBlockade" | "barnAmbush";
 
 /**
  * Exact height (Babylon Y) of the main house's sloped attic roof ridge & tile planes at `z`.
@@ -188,4 +189,68 @@ export function inKrasueTerritory(
   gateOpen: boolean,
 ): boolean {
   return gateOpen && feet.z < 39.5 && exposedToPaddies(feet);
+}
+
+/**
+ * Obstacle #1 — Path-Blocking Krasue (`បន្លាឫស្សី` folklore counter):
+ * Low-hovering Krasue blocking the narrow muddy crossing between the stilt house yard fence
+ * (`x = -12.5`) and the West Barn fence (`x = -16.5`, along `FARM_PATHS[2]`).
+ * Sora can slip past by dousing her lamp (`F`) and crouching (`C`), OR pick up a bundle of
+ * thorny bamboo branches (`បន្លាឫស្សី`) and lash them onto the roadside ward stake to permanently
+ * repel the Krasue from the crossing.
+ */
+export const KRASUE_PATH_BLOCKADE = {
+  path: {
+    id: "west_crossing_blockade",
+    baseRedness: 0.0,
+    waypoints: [
+      new Vector3(-13.8, 2.15, -13.6),
+      new Vector3(-14.6, 2.0, -15.4),
+      new Vector3(-15.3, 2.08, -17.4),
+      new Vector3(-14.2, 2.2, -16.2),
+      new Vector3(-13.5, 2.12, -14.2),
+      new Vector3(-14.9, 2.05, -15.8),
+      new Vector3(-14.2, 2.15, -13.8),
+    ],
+  } as PaddyFlightPath,
+  pickupSpot: new Vector3(-10.8, 0, -9.8),
+  wardPostSpot: new Vector3(-13.25, 0, -13.15),
+  retreatExit: new Vector3(-22.0, 9.5, -6.0),
+} as const;
+
+/** True when Sora is approaching or crossing the narrow west muddy track toward the rice barn. */
+export function inPathBlockadeZone(feet: { x: number; y: number; z: number }): boolean {
+  return feet.y < 1.3 && feet.x >= -19.5 && feet.x <= -9.5 && feet.z >= -21.5 && feet.z <= -8.5;
+}
+
+/**
+ * Obstacle #2 — West Barn Doorway Ambush (Act III):
+ * When Sora opens a jar (`J5`/`J6`) inside the elevated West Rice Barn (`BARN_FLOOR = 1.2 m`),
+ * the Krasue drops directly outside the sole east-facing doorway (`x = -20.8, z = -22.5`),
+ * bleeding pulsing green/crimson light through the doorway and timber gaps until Sora either
+ * douses her lamp (`F`) & crouches (`C`) in the barn shadows or lashes thorny bamboo to the
+ * doorway stake.
+ */
+export const KRASUE_BARN_AMBUSH = {
+  doorAnchor: new Vector3(-19.55, 2.55, -22.5),
+  lungeAnchor: new Vector3(-20.25, 2.55, -22.5),
+  path: {
+    id: "west_barn_doorway_ambush",
+    baseRedness: 0.0,
+    waypoints: [
+      new Vector3(-19.4, 2.6, -21.75),
+      new Vector3(-19.65, 2.48, -22.5),
+      new Vector3(-19.45, 2.62, -23.25),
+      new Vector3(-19.7, 2.52, -22.45),
+      new Vector3(-19.4, 2.58, -21.85),
+    ],
+  } as PaddyFlightPath,
+  pickupSpot: new Vector3(-18.25, 0, -24.7),
+  wardPostSpot: new Vector3(-20.55, 1.2, -21.55),
+  retreatExit: new Vector3(-14.5, 10.2, -28.0),
+} as const;
+
+/** True when Sora is inside the elevated West Rice Barn or stepping out onto its threshold. */
+export function inBarnAmbushZone(feet: { x: number; y: number; z: number }): boolean {
+  return feet.x >= -29.4 && feet.x <= -17.5 && feet.z >= -26.0 && feet.z <= -19.0;
 }

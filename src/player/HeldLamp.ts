@@ -8,14 +8,16 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
+import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 
 /** The glow the flame gives its glass chimney, brass cage, and kerosene oil, at full flame. */
-const GLASS_GLOW = new Color3(1.0, 0.56, 0.22).scale(0.68);
-const BRASS_GLOW = new Color3(1.0, 0.58, 0.22).scale(0.11);
-const OIL_GLOW = new Color3(0.95, 0.5, 0.14).scale(0.2);
+const GLASS_GLOW = new Color3(1.0, 0.56, 0.22).scale(0.64);
+const BRASS_GLOW = new Color3(1.0, 0.54, 0.18).scale(0.035);
+const OIL_GLOW = new Color3(0.95, 0.5, 0.14).scale(0.22);
 
 /** Where the lamp sits in Sora's two-handed carry, and where she lifts it to read the gauge (camera space, m). */
 // Framed cleanly on the lower-left so the glowing globe and both hands read clearly while leaving the centre open.
@@ -41,6 +43,9 @@ export class HeldLamp {
   private readonly glass: PBRMaterial[] = [];
   private readonly brass: PBRMaterial[] = [];
   private readonly oilMat: PBRMaterial[] = [];
+  /** Scoped self-lighting so the brass hurricane cage & glass chimney gleam in 3D instead of reading flat. */
+  private readonly selfKeyLight: PointLight;
+  private readonly selfRimLight: PointLight;
   private raise = 0;
   private time = 0;
   private constructor(
@@ -64,42 +69,102 @@ export class HeldLamp {
     this.flamePoint = find("marker_flame") ?? this.root;
     this.oilLevel = this.oil ? new BottomScaler(this.oil as AbstractMesh) : null;
     if (this.flame) this.flameScale.copyFrom(this.flame.scaling);
+    const brassBump =
+      typeof document !== "undefined"
+        ? new Texture(
+            `${import.meta.env.BASE_URL}assets/ep1/village-brands/prop_antique_brass_n.webp`,
+            scene,
+            false,
+            true,
+            Texture.TRILINEAR_SAMPLINGMODE,
+          )
+        : null;
+    if (brassBump) {
+      brassBump.uScale = 2.4;
+      brassBump.vScale = 2.4;
+      brassBump.level = 0.85;
+    }
     for (const material of container.materials) {
       if (!(material instanceof PBRMaterial)) continue;
       material.enableSpecularAntiAliasing = true;
-      // The library lantern's glass is glTF transmission: refraction re-renders the
-      // whole scene every frame, and blended at full opacity it hid the flame.
+      material.maxSimultaneousLights = 8;
+      // The library lantern's glass (and erroneously its brass!) exported with KHR_materials_transmission: 1,
+      // which zeros out PBR diffuse lighting if refractionIntensity stays 1. Clear both cleanly.
       material.subSurface.isRefractionEnabled = false;
+      material.subSurface.refractionIntensity = 0;
       if (/glass/i.test(material.name) && material.name !== "M_gauge_glass") {
-        material.alpha = 0.22;
+        material.alpha = 0.24;
         material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
         material.metallic = 0;
-        material.roughness = 0.12;
+        material.roughness = 0.1;
         material.clearCoat.isEnabled = true;
-        material.clearCoat.intensity = 0.85;
-        material.clearCoat.roughness = 0.06;
-        material.albedoColor.set(0.92, 0.86, 0.74);
+        material.clearCoat.intensity = 0.92;
+        material.clearCoat.roughness = 0.05;
+        material.albedoColor.set(0.9, 0.84, 0.72);
         this.glass.push(material);
       } else if (material.name === "M_gauge_glass") {
         material.clearCoat.isEnabled = true;
         material.clearCoat.intensity = 0.9;
         material.clearCoat.roughness = 0.05;
       } else if (/brass/i.test(material.name) || material.name === "M_gauge_rim") {
-        // Burnished antique brass with soft clearcoat sheen so it gleams richly under its own wick.
-        material.metallic = 0.68;
-        material.roughness = Math.min(material.roughness ?? 0.42, 0.38);
+        // Keep warm burnished brass diffuse + specular alive in dim interiors (metallic = 0.52
+        // prevents pure-metal black crush when scene night IBL is near-zero).
+        if (!material.albedoTexture) {
+          material.albedoColor = new Color3(0.48, 0.34, 0.16);
+        } else {
+          material.albedoColor = new Color3(1.18, 0.96, 0.68);
+        }
+        material.metallic = 0.52;
+        material.roughness = 0.4;
+        if (brassBump && !material.bumpTexture) material.bumpTexture = brassBump;
         material.clearCoat.isEnabled = true;
-        material.clearCoat.intensity = 0.24;
-        material.clearCoat.roughness = 0.32;
-        material.environmentIntensity = 0.68;
+        material.clearCoat.intensity = 0.34;
+        material.clearCoat.roughness = 0.24;
+        material.environmentIntensity = 1.2;
+        material.directIntensity = 1.5;
         this.brass.push(material);
       } else if (material.name === "M_gauge_oil") {
         material.roughness = 0.14;
         material.clearCoat.isEnabled = true;
         material.clearCoat.intensity = 0.7;
         this.oilMat.push(material);
+      } else if (!material.bumpTexture && brassBump) {
+        // Darkened weathered tin/iron fittings on the hurricane lamp frame
+        material.metallic = Math.max(material.metallic ?? 0, 0.52);
+        material.roughness = Math.min(material.roughness ?? 0.52, 0.44);
+        material.bumpTexture = brassBump;
+        this.brass.push(material);
       }
     }
+    // Parent viewmodel self-lights directly to `camera` (matching FirstPersonHands.ts) so toggling
+    // `this.root.setEnabled(...)` or rotating `this.root` never disconnects or flips them!
+    this.selfKeyLight = new PointLight(
+      "held_lamp_self_key",
+      new Vector3(-0.04, -0.06, 0.24),
+      scene,
+    );
+    this.selfKeyLight.parent = camera;
+    this.selfKeyLight.diffuse.set(1.0, 0.76, 0.42);
+    this.selfKeyLight.specular.set(1.0, 0.86, 0.56);
+    this.selfKeyLight.range = 1.5;
+    this.selfKeyLight.intensity = 1.45;
+    this.selfKeyLight.renderPriority = 22;
+    this.selfKeyLight.shadowEnabled = false;
+    this.selfKeyLight.includedOnlyMeshes = [...container.meshes];
+
+    this.selfRimLight = new PointLight(
+      "held_lamp_self_rim",
+      new Vector3(-0.42, -0.02, 0.46),
+      scene,
+    );
+    this.selfRimLight.parent = camera;
+    this.selfRimLight.diffuse.set(0.68, 0.78, 0.94);
+    this.selfRimLight.specular.set(0.82, 0.9, 1.0);
+    this.selfRimLight.range = 1.5;
+    this.selfRimLight.intensity = 0.55;
+    this.selfRimLight.renderPriority = 23;
+    this.selfRimLight.shadowEnabled = false;
+    this.selfRimLight.includedOnlyMeshes = [...container.meshes];
     // Drawn after the flame & soft inner halo, so the flame radiates cleanly through the glass.
     for (const mesh of container.meshes) if (/glass/i.test(mesh.name)) mesh.alphaIndex = 1;
     if (typeof document !== "undefined") {
@@ -184,9 +249,13 @@ export class HeldLamp {
     for (const m of this.glass) GLASS_GLOW.scaleToRef(glow, m.emissiveColor);
     for (const m of this.brass) BRASS_GLOW.scaleToRef(glow, m.emissiveColor);
     for (const m of this.oilMat) OIL_GLOW.scaleToRef(glow, m.emissiveColor);
+    this.selfKeyLight.intensity = 0.22 + glow * 1.55;
+    this.selfRimLight.intensity = 0.36 + glow * 0.28;
   }
 
   dispose(): void {
+    this.selfKeyLight.dispose();
+    this.selfRimLight.dispose();
     this.halo?.material?.dispose();
     this.halo?.dispose();
     this.container.dispose();
