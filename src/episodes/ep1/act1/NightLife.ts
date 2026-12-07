@@ -75,6 +75,8 @@ export class NightLife {
   private lastDog = -1;
   private dogAnswer: { at: number; spot: Vector3 } | null = null;
   private readonly bats: Bat[] = [];
+  private readonly swarms: { ps: ParticleSystem; at: Vector3; baseRate: number }[] = [];
+  private batsVisible = true;
   private time = 0;
   private nextCall = 18;
   private nextOmen = 26;
@@ -114,6 +116,21 @@ export class NightLife {
     for (const l of this.loops) l.sound.stop();
     for (const dog of this.dogs) dog.stop();
     this.dogAnswer = null;
+    for (const s of this.swarms) s.ps.emitRate = 0;
+    if (this.batsVisible) {
+      this.batsVisible = false;
+      for (const bat of this.bats) bat.node.setEnabled(false);
+    }
+  }
+
+  dispose(): void {
+    this.stopForDawn();
+    for (const s of this.swarms) s.ps.dispose(false);
+    this.swarms.length = 0;
+    this.mothTexture?.dispose();
+    this.mothTexture = null;
+    this.flyTexture?.dispose();
+    this.flyTexture = null;
   }
 
   async makeSounds(): Promise<void> {
@@ -278,17 +295,33 @@ export class NightLife {
     const keep = Math.max(0, 1 - Math.max(this.threatSilence, this.presenceQuiet));
     for (const l of this.loops) l.sound.volume = l.base * keep;
 
-    for (const bat of this.bats) {
-      const a = t * bat.speed + bat.phase;
-      bat.node.position.set(
-        bat.centre.x + Math.cos(a) * bat.radius + Math.sin(a * 2.7) * 1.5,
-        bat.centre.y + Math.sin(a * 1.9) * 1.2,
-        bat.centre.z + Math.sin(a) * bat.radius * 0.7 + Math.cos(a * 3.1) * 1.2,
-      );
-      bat.node.rotation.y = -a + Math.PI / 2;
-      const flap = Math.sin(t * 22 + bat.phase) * 0.9;
-      bat.wings[0].rotation.z = flap;
-      bat.wings[1].rotation.z = -flap;
+    const eye = this.game.camera.globalPosition;
+    for (let i = 0; i < this.swarms.length; i++) {
+      const s = this.swarms[i];
+      const active = !this.stopped && Vector3.DistanceSquared(eye, s.at) < 20 * 20;
+      s.ps.emitRate = active ? s.baseRate : 0;
+      if (!active && s.ps.isStarted() && s.ps.getActiveCount() === 0) s.ps.stop();
+      else if (active && !s.ps.isStarted()) s.ps.start();
+    }
+
+    const showBats = !this.stopped && eye.y < 3.6;
+    if (showBats !== this.batsVisible) {
+      this.batsVisible = showBats;
+      for (const bat of this.bats) bat.node.setEnabled(showBats);
+    }
+    if (showBats) {
+      for (const bat of this.bats) {
+        const a = t * bat.speed + bat.phase;
+        bat.node.position.set(
+          bat.centre.x + Math.cos(a) * bat.radius + Math.sin(a * 2.7) * 1.5,
+          bat.centre.y + Math.sin(a * 1.9) * 1.2,
+          bat.centre.z + Math.sin(a) * bat.radius * 0.7 + Math.cos(a * 3.1) * 1.2,
+        );
+        bat.node.rotation.y = -a + Math.PI / 2;
+        const flap = Math.sin(t * 22 + bat.phase) * 0.9;
+        bat.wings[0].rotation.z = flap;
+        bat.wings[1].rotation.z = -flap;
+      }
     }
 
     if (
@@ -440,7 +473,8 @@ export class NightLife {
     const ps = new ParticleSystem("moths", low ? 8 : 12, scene);
     this.mothTexture ??= speck(scene, "T_moth", "rgba(230,215,190,1)");
     ps.particleTexture = this.mothTexture;
-    ps.emitter = at.clone();
+    const emitter = at.clone();
+    ps.emitter = emitter;
     ps.minEmitBox.set(-0.3, -0.2, -0.3);
     ps.maxEmitBox.set(0.3, 0.3, 0.3);
     ps.direction1 = new Vector3(-0.6, -0.3, -0.6);
@@ -451,13 +485,15 @@ export class NightLife {
     ps.maxLifeTime = 3;
     ps.minSize = 0.015;
     ps.maxSize = 0.025;
-    ps.emitRate = low ? 3 : 5;
+    const baseRate = low ? 3 : 5;
+    ps.emitRate = baseRate;
     ps.color1 = new Color4(1, 0.95, 0.85, 1);
     ps.color2 = new Color4(0.9, 0.85, 0.75, 1);
     ps.colorDead = new Color4(0.9, 0.85, 0.75, 0);
     ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
     ps.preWarmCycles = 40;
     ps.start();
+    this.swarms.push({ ps, at: emitter, baseRate });
   }
 
   private flies(scene: Scene, at: Vector3): void {
@@ -465,7 +501,8 @@ export class NightLife {
     const ps = new ParticleSystem("flies", low ? 18 : 30, scene);
     this.flyTexture ??= speck(scene, "T_fly", "rgba(20,18,16,1)");
     ps.particleTexture = this.flyTexture;
-    ps.emitter = at.clone();
+    const emitter = at.clone();
+    ps.emitter = emitter;
     ps.minEmitBox.set(-0.2, 0, -0.2);
     ps.maxEmitBox.set(0.2, 0.25, 0.2);
     ps.direction1 = new Vector3(-1, -0.5, -1);
@@ -476,12 +513,14 @@ export class NightLife {
     ps.maxLifeTime = 0.9;
     ps.minSize = 0.008;
     ps.maxSize = 0.012;
-    ps.emitRate = low ? 20 : 35;
+    const baseRate = low ? 20 : 35;
+    ps.emitRate = baseRate;
     ps.color1 = new Color4(0.1, 0.09, 0.08, 1);
     ps.color2 = new Color4(0.05, 0.05, 0.04, 1);
     ps.colorDead = new Color4(0.05, 0.05, 0.04, 0);
     ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
     ps.start();
+    this.swarms.push({ ps, at: emitter, baseRate });
   }
 }
 

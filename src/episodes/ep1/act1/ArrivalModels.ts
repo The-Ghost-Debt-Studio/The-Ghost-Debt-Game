@@ -4,6 +4,7 @@ import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { RelicCraft } from "@/shared/RelicCraft";
+import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { villageBrandTextureUrl } from "../village/VillageBrandLibrary";
 import { WallTelephone } from "./WallTelephone";
 import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -71,14 +72,6 @@ export class ArrivalModels {
     c.box(this.matches, "arrival_matchbox_drawer", [0.094, 0.021, 0.062], [0.0017, 0, 0], wood);
     for (const z of [-0.0328, 0.0328]) {
       c.box(this.matches, "arrival_matchbox_striker", [0.08, 0.014, 0.001], [0, 0, z], striker);
-      for (let i = 0; i < 18; i++)
-        c.box(
-          this.matches,
-          "arrival_matchbox_striker_grain",
-          [0.001, 0.012, 0.0005],
-          [-0.036 + i * 0.004, 0, z * 1.02],
-          paper,
-        );
     }
     const thread = c.surface("arrival_thread", "#8c352b", "cloth");
     for (const x of [-0.002, 0, 0.002])
@@ -114,6 +107,8 @@ export class ArrivalModels {
         0.0005,
         thread,
       );
+    mergeRigidHierarchy(table);
+    mergeRigidHierarchy(this.matches);
   }
 
   updateTelephoneCord(heldEnd: Vector3 | null): void {

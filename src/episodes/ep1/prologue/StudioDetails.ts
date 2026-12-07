@@ -1,4 +1,3 @@
-import { Constants } from "@babylonjs/core/Engines/constants";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { TelephoneCord } from "@/player/TelephoneCord";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
@@ -11,8 +10,10 @@ import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
-import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
+import "@babylonjs/core/Particles/particleSystemComponent";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Area } from "@/core/areaLoader";
 import { mergeStaticMeshes } from "@/render/staticBatcher";
@@ -36,15 +37,21 @@ export class StudioDetails {
   private readonly staticMeshes: Mesh[] = [];
   private batching = false;
   private cord!: TelephoneCord;
+  private braidedTex: DynamicTexture | null = null;
+  private braidedBump: DynamicTexture | null = null;
   private readonly dustMotes: {
-    mesh: Mesh;
     base: Vector3;
+    size: number;
     phase: number;
     speed: number;
     ampX: number;
     ampY: number;
     ampZ: number;
     peak: number;
+    x: number;
+    y: number;
+    z: number;
+    alpha: number;
   }[] = [];
   private dustTime = 0;
   private stairBulbLight: PointLight | null = null;
@@ -87,7 +94,7 @@ export class StudioDetails {
     this.buildDownstairsView();
     this.buildDustMotes();
     this.batching = true;
-    mergeStaticMeshes(this.staticMeshes, { cellSize: 3 });
+    mergeStaticMeshes(this.staticMeshes, { cellSize: 12, planar: true });
   }
 
   private anchor(area: Area, name: string): TransformNode {
@@ -115,8 +122,8 @@ export class StudioDetails {
   private enhanceStudioMaterials(): void {
     const eboniteBump = this.makeMicroGrainBump("T_studio_ebonite_bump", 128, 9101, 14);
     const leatherBump = this.makeMicroGrainBump("T_studio_leather_bump", 128, 9102, 22);
-    const braidedTex = this.makeBraidedCordTexture("T_studio_braided_cord");
-    const braidedBump = this.makeBraidedCordBump("T_studio_braided_cord_bump");
+    const braidedTex = (this.braidedTex = this.makeBraidedCordTexture("T_studio_braided_cord"));
+    const braidedBump = (this.braidedBump = this.makeBraidedCordBump("T_studio_braided_cord_bump"));
 
     for (const mat of this.scene.materials) {
       if (!(mat instanceof PBRMaterial)) continue;
@@ -307,7 +314,7 @@ export class StudioDetails {
 
   /**
    * Subtle golden dust motes drifting slowly through the warm banker's lamp, writing sconce,
-   * and back-room light pools (18 pooled planes sharing 1 lightweight additive material).
+   * and back-room light pools (1 single-draw-call ParticleSystem replacing 18 billboard meshes).
    */
   private buildDustMotes(): void {
     const tex = new DynamicTexture("T_studio_dust_mote", 64, this.scene, true);
@@ -321,16 +328,6 @@ export class StudioDetails {
     tex.hasAlpha = true;
     tex.update();
 
-    const mat = new PBRMaterial("M_studio_dust_motes", this.scene);
-    mat.albedoTexture = tex;
-    mat.opacityTexture = tex;
-    mat.emissiveTexture = tex;
-    mat.emissiveColor = new Color3(1.0, 0.85, 0.62);
-    mat.disableLighting = true;
-    mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-    mat.alphaMode = Constants.ALPHA_ADD;
-    mat.disableDepthWrite = true;
-
     const rand = seededRandom(193277);
     const anchors: [number, number, number, number][] = [
       // Around banker's lamp & drafting desk (front studio)
@@ -341,7 +338,8 @@ export class StudioDetails {
       [-1.85, 1.85, -7.8, 0.85],
       [-1.55, 1.75, -12.8, 0.95],
     ];
-    for (let i = 0; i < 18; i++) {
+    const count = 18;
+    for (let i = 0; i < count; i++) {
       const [ax, ay, az, spread] = anchors[i % anchors.length];
       const base = new Vector3(
         ax + (rand() - 0.5) * spread * 2,
@@ -349,23 +347,51 @@ export class StudioDetails {
         az + (rand() - 0.5) * spread * 2,
       );
       const size = 0.007 + rand() * 0.008;
-      const mesh = CreatePlane(`studio_dust_${i}`, { size }, this.scene);
-      mesh.billboardMode = Mesh.BILLBOARDMODE_ALL;
-      mesh.position.copyFrom(base);
-      mesh.material = mat;
-      mesh.isPickable = false;
-      mesh.visibility = 0.16;
       this.dustMotes.push({
-        mesh,
         base,
+        size,
         phase: rand() * Math.PI * 2,
         speed: 0.35 + rand() * 0.45,
         ampX: 0.04 + rand() * 0.07,
         ampY: 0.03 + rand() * 0.05,
         ampZ: 0.04 + rand() * 0.07,
         peak: 0.14 + rand() * 0.16,
+        x: base.x,
+        y: base.y,
+        z: base.z,
+        alpha: 0.16,
       });
     }
+    const ps = new ParticleSystem("studio_dust_motes", count, this.scene);
+    ps.particleTexture = tex;
+    ps.blendMode = ParticleSystem.BLENDMODE_ADD;
+    ps.emitter = Vector3.Zero();
+    ps.minLifeTime = 1e6;
+    ps.maxLifeTime = 1e6;
+    ps.emitRate = 0;
+    ps.manualEmitCount = count;
+    ps.minEmitPower = 0;
+    ps.maxEmitPower = 0;
+    ps.color1 = new Color4(1.0, 0.85, 0.62, 0.16);
+    ps.color2 = new Color4(1.0, 0.85, 0.62, 0.16);
+    ps.colorDead = new Color4(1.0, 0.85, 0.62, 0);
+    ps.updateFunction = (particles) => {
+      const motes = this.dustMotes;
+      const n = Math.min(particles.length, motes.length);
+      for (let i = 0; i < n; i++) {
+        const p = particles[i];
+        const m = motes[i];
+        p.age = 0;
+        p.position.set(m.x, m.y, m.z);
+        p.size = m.size;
+        p.color.set(1.0, 0.85, 0.62, m.alpha);
+      }
+    };
+    ps.start();
+    this.scene.onDisposeObservable.addOnce(() => {
+      ps.dispose();
+      tex.dispose();
+    });
   }
 
   /** Animates subtle golden dust motes & keeps the downstairs stairwell pendant synced to house power. */
@@ -373,15 +399,14 @@ export class StudioDetails {
     this.dustTime += dt;
     const t = this.dustTime;
     const gain = Math.max(0.08, Math.min(1, lightLevel));
-    for (const m of this.dustMotes) {
+    for (let i = 0; i < this.dustMotes.length; i++) {
+      const m = this.dustMotes[i];
       const p = t * m.speed + m.phase;
-      m.mesh.position.set(
-        m.base.x + Math.sin(p) * m.ampX,
-        m.base.y + Math.sin(p * 0.72 + 1.1) * m.ampY,
-        m.base.z + Math.cos(p * 0.86 + 0.5) * m.ampZ,
-      );
+      m.x = m.base.x + Math.sin(p) * m.ampX;
+      m.y = m.base.y + Math.sin(p * 0.72 + 1.1) * m.ampY;
+      m.z = m.base.z + Math.cos(p * 0.86 + 0.5) * m.ampZ;
       const shimmer = 0.55 + 0.45 * Math.sin(p * 1.9 + m.phase);
-      m.mesh.visibility = m.peak * shimmer * gain;
+      m.alpha = m.peak * shimmer * gain;
     }
     // Downstairs pendant & console table lamp flicker softly and dim with the shophouse supply,
     // while the rainy Phnom Penh streetlamp glow behind the distant French foyer doors stays alive.
@@ -1375,17 +1400,29 @@ export class StudioDetails {
       0.04,
     );
 
-    this.batchParts(root, chair);
+    this.batchParts(root);
+    for (const m of root.getChildMeshes(false)) {
+      m.isPickable = false;
+      m.computeWorldMatrix(true);
+      m.freezeWorldMatrix();
+      m.doNotSyncBoundingInfo = true;
+    }
 
+    const downstairsMeshes = root.getChildMeshes(false);
     const scopeToDownstairs = (light: PointLight) => {
       light.shadowEnabled = false;
-      light.excludedMeshes = this.scene.meshes.filter((m) => {
-        if (m.name.startsWith("studio_downstairs") || m.name.startsWith("stair_")) return false;
+      // Scope strictly to downstairs & stairwell geometry via includedOnlyMeshes so upstairs
+      // props (created now or later) never waste light slots on downstairs fixtures.
+      const stairNearby = this.scene.meshes.filter((m) => {
+        if (!m.isVisible || m.getTotalVertices() === 0) return false;
+        if (m.name.startsWith("stair_")) return true;
         const b = m.getBoundingInfo().boundingBox;
-        if (b.minimumWorld.y > 0.25 || b.minimumWorld.z > -6.6) return true;
+        if (b.minimumWorld.y > 0.25 || b.minimumWorld.z > -6.6) return false;
         const s = m.getBoundingInfo().boundingSphere;
-        return Vector3.Distance(s.centerWorld, light.position) >= light.range + s.radiusWorld;
+        return Vector3.Distance(s.centerWorld, light.position) < light.range + s.radiusWorld;
       });
+      const set = new Set([...downstairsMeshes, ...stairNearby]);
+      light.includedOnlyMeshes = [...set];
     };
 
     const stairLight = new PointLight(
@@ -1509,7 +1546,7 @@ export class StudioDetails {
     return this.attach(
       CreateCylinder(
         `studio_${name}`,
-        { diameterBottom: diameter, diameterTop: top, height, tessellation: 40 },
+        { diameterBottom: diameter, diameterTop: top, height, tessellation: 18 },
         this.scene,
       ),
       parent,
@@ -1649,8 +1686,9 @@ export class StudioDetails {
     const rest = this.scene.getTransformNodeByName("telephone_cord_rest");
     if (!terminal || !rest) throw new Error("[Studio] telephone cord anchors missing");
     const cord = this.mat("telephone_cloth_cord", "#ffffff", 0.84, 0.02);
-    cord.albedoTexture = this.makeBraidedCordTexture("T_studio_phone_cord_braid");
-    cord.bumpTexture = this.makeBraidedCordBump("T_studio_phone_cord_bump");
+    cord.albedoTexture =
+      this.braidedTex ?? this.makeBraidedCordTexture("T_studio_phone_cord_braid");
+    cord.bumpTexture = this.braidedBump ?? this.makeBraidedCordBump("T_studio_phone_cord_bump");
     cord.bumpTexture.level = 0.5;
     this.cord = new TelephoneCord(this.scene, "studio_phone_cord", terminal, rest, cord, 0.0038);
     anchor.computeWorldMatrix(true);

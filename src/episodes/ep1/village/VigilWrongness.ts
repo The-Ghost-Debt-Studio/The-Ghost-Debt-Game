@@ -6,7 +6,7 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
@@ -63,10 +63,15 @@ export class VigilWrongness {
   private powerAt = -1;
   private threadMesh: Mesh | null = null;
   private threadBase: Float32Array | null = null;
+  private threadOut: Float32Array | null = null;
   private threadWorld: Vector3[] = [];
   private threadAt = -1;
+  private readonly threadInv = new Matrix();
+  private readonly threadP = new Vector3();
+  private readonly threadL = new Vector3();
   private readonly cushion: Mesh;
   private readonly cushionBase: Float32Array;
+  private readonly cushionOut: Float32Array;
   private cushionAt = -1;
   private readonly steam: ParticleSystem;
   private readonly cloth: Mesh;
@@ -93,6 +98,7 @@ export class VigilWrongness {
     this.steam = this.cupSteam(scene);
     this.cushion = this.makeCushion(scene);
     this.cushionBase = Float32Array.from(this.cushion.getVerticesData("position") ?? []);
+    this.cushionOut = new Float32Array(this.cushionBase.length);
     this.dentCushion(game.flags.get("ep1.haunt.monks", false) ? 1 : 0);
 
     // The white cotton funeral curtain between the west stilts, and the shadow that comes onto it.
@@ -153,8 +159,14 @@ export class VigilWrongness {
     const t = this.time;
     const near = Math.hypot(sora.x - COFFIN.x, sora.z - COFFIN.z) < 22;
     this.steam.emitRate = near ? 5 : 0;
+    if (!near && this.steam.isStarted() && this.steam.getActiveCount() === 0) this.steam.stop();
+    else if (near && !this.steam.isStarted()) this.steam.start();
     this.stepThread(t);
-    if (this.cushionAt >= 0) this.dentCushion(1 - cushionRise(t - this.cushionAt));
+    if (this.cushionAt >= 0) {
+      const risen = cushionRise(t - this.cushionAt);
+      this.dentCushion(1 - risen);
+      if (risen >= 1) this.cushionAt = -1;
+    }
     this.stepShadow(t, dt, sora);
     this.stepPower(t);
     // The yard lamp's flame, alive.
@@ -179,6 +191,7 @@ export class VigilWrongness {
     mesh.setVerticesData("position", local, true);
     this.threadMesh = mesh;
     this.threadBase = Float32Array.from(local);
+    this.threadOut = new Float32Array(this.threadBase.length);
     mesh.computeWorldMatrix(true);
     const world = mesh.getWorldMatrix();
     for (let i = 0; i < local.length; i += 3) {
@@ -190,15 +203,17 @@ export class VigilWrongness {
 
   private stepThread(t: number): void {
     const mesh = this.threadMesh,
-      base = this.threadBase;
-    if (!mesh || !base || this.threadAt < 0) return;
+      base = this.threadBase,
+      out = this.threadOut;
+    if (!mesh || !base || !out || this.threadAt < 0) return;
     const since = t - this.threadAt;
     const pull = threadPull(since);
-    const inv = mesh.getWorldMatrix().clone().invert();
-    const out = new Float32Array(base.length);
+    mesh.getWorldMatrix().invertToRef(this.threadInv);
+    const inv = this.threadInv;
     const x0 = COFFIN.x - 1.28,
       x1 = COFFIN.x + 1.28;
-    const p = new Vector3();
+    const p = this.threadP;
+    const l = this.threadL;
     for (let i = 0, k = 0; i < base.length; i += 3, k++) {
       const w = this.threadWorld[k];
       const u = Math.max(0, Math.min(1, (w.x - x0) / (x1 - x0)));
@@ -207,7 +222,7 @@ export class VigilWrongness {
       const kink = u < 0.58 ? u / 0.58 : (1 - u) / 0.42;
       const tremble = pull > 0 ? 0.0045 * Math.sin(since * 47 + u * 7) * kink : 0;
       p.set(w.x, w.y - 0.07 * pull * kink + tremble, w.z - 0.1 * pull * kink);
-      const l = Vector3.TransformCoordinates(p, inv);
+      Vector3.TransformCoordinatesToRef(p, inv, l);
       out[i] = l.x;
       out[i + 1] = l.y;
       out[i + 2] = l.z;
@@ -290,7 +305,6 @@ export class VigilWrongness {
     ps.addColorGradient(1, new Color4(0.75, 0.74, 0.72, 0));
     ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
     ps.emitRate = 0;
-    ps.start();
     return ps;
   }
 
@@ -329,7 +343,8 @@ export class VigilWrongness {
   private dentCushion(dent: number): void {
     const base = this.cushionBase;
     if (!base.length) return;
-    const out = Float32Array.from(base);
+    const out = this.cushionOut;
+    out.set(base);
     for (let i = 0; i < out.length; i += 3) {
       if (out[i + 1] <= 0) continue;
       const r = Math.hypot(out[i], out[i + 2]);

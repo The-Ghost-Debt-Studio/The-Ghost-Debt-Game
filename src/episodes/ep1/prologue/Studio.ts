@@ -16,7 +16,7 @@ import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTa
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import "@babylonjs/core/Materials/Textures/Loaders/ktxTextureLoader";
 import type { QualityPreset } from "@/render/qualityPresets";
-import { createShadowedPointLight, FLAME_COLOR } from "@/render/renderSetup";
+import { cacheShadowReadiness, createShadowedPointLight, FLAME_COLOR } from "@/render/renderSetup";
 import type { Area } from "@/core/areaLoader";
 import { Lightning } from "@/render/weather/Lightning";
 import { useSoftFalloff } from "@/render/softLampFalloff";
@@ -55,14 +55,17 @@ export async function loadStudioLightmap(
       invertY: false,
       samplingMode: Texture.TRILINEAR_SAMPLINGMODE,
     });
-    texture.onLoadObservable.addOnce(() => resolve(texture));
     // A missing lightmap leaves the room lit by its runtime lights only, not black.
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       if (!texture.isReady()) {
         console.warn(`[Studio] lightmap ${file} did not load`);
         resolve(null);
       }
     }, 20000);
+    texture.onLoadObservable.addOnce(() => {
+      clearTimeout(timer);
+      resolve(texture);
+    });
   });
 }
 
@@ -157,6 +160,15 @@ export class StudioLights {
   private wasLightningLit = false;
   private readonly flashShadows: ShadowGenerator;
   private readonly candleShadows: ShadowGenerator | null = null;
+  private readonly skyLight: HemisphericLight;
+  private readonly highlightLight: PointLight;
+  private readonly outsidePos: Vector3;
+  private readonly scopedLights: {
+    light: Light;
+    pos: Vector3;
+    reach: number;
+    alsoBaked: boolean;
+  }[] = [];
 
   constructor(scene: Scene, area: Area, preset: QualityPreset, lightmap: Texture | null) {
     const { markers, flames } = area.level;
@@ -208,6 +220,7 @@ export class StudioLights {
      * sheet, Sora's hands, what she carries) are not listed, so they are lit.
      */
     const exclude = (light: Light, p: Vector3, reach: number, alsoBaked = false) => {
+      this.scopedLights.push({ light, pos: p.clone(), reach, alsoBaked });
       light.excludedMeshes = scene.meshes.filter((m) => {
         if (!alsoBaked && bakedSet.has(m)) return true;
         const s = m.getBoundingInfo().boundingSphere;
@@ -218,7 +231,7 @@ export class StudioLights {
 
     // -------------------------------------------------- runtime lights
     // Dim night sky for what is not baked, so props are never pure black.
-    const sky = new HemisphericLight("night_sky", new Vector3(0, 1, -0.4), scene);
+    const sky = (this.skyLight = new HemisphericLight("night_sky", new Vector3(0, 1, -0.4), scene));
     sky.diffuse = new Color3(0.35, 0.42, 0.6);
     sky.groundColor = new Color3(0.04, 0.035, 0.03);
     sky.intensity = 0.1;
@@ -236,7 +249,7 @@ export class StudioLights {
     exclude(this.deskLamp, lampAt, 7);
     // On baked surfaces: the lightmap's diffuse plus this lamp's highlight. It reaches
     // every baked mesh (each must have exactly one such light) and outranks the rest.
-    const highlight = new PointLight("desk_lamp_highlight", lampAt, scene);
+    const highlight = (this.highlightLight = new PointLight("desk_lamp_highlight", lampAt, scene));
     highlight.diffuse = new Color3(1, 0.86, 0.62);
     highlight.intensity = 0.6;
     highlight.range = 30;
@@ -410,7 +423,7 @@ export class StudioLights {
 
     // Lightning through the two balcony doors: the bars, the drafting table and
     // everything in the front room thrown across the floor and up the walls.
-    const outside = at("lightning", new Vector3(-2.6, 3.8, 4.0));
+    const outside = (this.outsidePos = at("lightning", new Vector3(-2.6, 3.8, 4.0)));
     this.lightning = new SpotLight("lightning", outside, new Vector3(0, -0.35, -1), 1.35, 2, scene);
     this.lightning.diffuse = new Color3(0.75, 0.82, 1);
     this.lightning.intensity = 0;
@@ -437,6 +450,7 @@ export class StudioLights {
       );
       flashMap.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
     }
+    cacheShadowReadiness(this.flashShadows, scene);
     for (const mesh of scene.meshes) if (receivesShadow(mesh)) mesh.receiveShadows = true;
     for (const light of [this.deskLamp, highlight, this.writingLight, this.airwellBulb])
       this.lamps.push([light, light.intensity]);
@@ -480,6 +494,57 @@ export class StudioLights {
   /** A flash now, for a scripted scare; the 20–40 s rhythm carries on after it. */
   strike(): void {
     this.storm.strike();
+  }
+
+  /** Prunes disposed meshes from light/shadow lists and scopes newly merged rigid batches. */
+  refreshMeshLists(added: AbstractMesh[]): void {
+    const prune = (list: AbstractMesh[] | null | undefined) => {
+      if (!list) return;
+      let write = 0;
+      for (let i = 0; i < list.length; i++) {
+        const m = list[i];
+        if (m && !m.isDisposed()) list[write++] = m;
+      }
+      list.length = write;
+    };
+    prune(this.baked);
+    prune(this.skyLight.excludedMeshes);
+    prune(this.highlightLight.includedOnlyMeshes);
+    for (const entry of this.scopedLights) prune(entry.light.excludedMeshes);
+    const flashList = this.flashShadows.getShadowMap()?.renderList;
+    prune(flashList);
+
+    for (const m of added) {
+      if (m.isDisposed()) continue;
+      m.computeWorldMatrix(true);
+      if (receivesShadow(m)) m.receiveShadows = true;
+      const mat = m.material;
+      const isBaked =
+        mat instanceof PBRMaterial &&
+        mat.name.endsWith("_LM") &&
+        m.isVerticesDataPresent(VertexBuffer.UV2Kind);
+      if (isBaked) {
+        this.baked.push(m);
+        this.skyLight.excludedMeshes.push(m);
+        if (this.highlightLight.isEnabled()) this.highlightLight.includedOnlyMeshes.push(m);
+      }
+      const s = m.getBoundingInfo().boundingSphere;
+      for (const { light, pos, reach, alsoBaked } of this.scopedLights) {
+        if (!alsoBaked && isBaked) {
+          light.excludedMeshes.push(m);
+          continue;
+        }
+        const d = Vector3.Distance(s.centerWorld, pos);
+        if (d >= reach + s.radiusWorld || (d < 0.25 && s.radiusWorld < 0.2)) {
+          light.excludedMeshes.push(m);
+        }
+      }
+      if (flashList && castsShadow(m) && Vector3.Distance(s.centerWorld, this.outsidePos) < 16) {
+        flashList.push(m);
+      }
+    }
+    this.flashShadows.getShadowMap()?.resetRefreshCounter();
+    this.refreshShadows();
   }
 
   /** Redraws shadow maps only for lights that are currently lit and near `at`. */
@@ -658,22 +723,23 @@ export class StudioLights {
     this.candleFlame.isVisible = false;
   }
 
+  private lightContribution(eye: Vector3, l: PointLight, weight: number): number {
+    if (!l.isEnabled() || l.intensity <= 0.001) return 0;
+    const d = Math.max(0.5, Vector3.Distance(eye, l.getAbsolutePosition()));
+    return (l.intensity * weight) / (d * d) / 14;
+  }
+
   /** Light reaching Sora's eyes for eye adaptation (1 = her lamp at arm's length). */
   lightAtEye(eye: Vector3): number {
-    let light = 0;
-    const add = (l: PointLight, weight: number) => {
-      if (!l.isEnabled() || l.intensity <= 0.001) return;
-      const d = Math.max(0.5, Vector3.Distance(eye, l.getAbsolutePosition()));
-      light += (l.intensity * weight) / (d * d) / 14;
-    };
-    add(this.deskLamp, 0.2);
-    add(this.writingLight, 0.3);
-    add(this.candle, 1);
-    add(this.airwellBulb, 0.3);
-    add(this.altarLamp, 1);
-    add(this.bathBulb, 0.7);
-    for (const { light: flame } of this.flames) {
-      const d = Math.max(0.5, Vector3.Distance(eye, flame.getAbsolutePosition()));
+    let light =
+      this.lightContribution(eye, this.deskLamp, 0.2) +
+      this.lightContribution(eye, this.writingLight, 0.3) +
+      this.lightContribution(eye, this.candle, 1) +
+      this.lightContribution(eye, this.airwellBulb, 0.3) +
+      this.lightContribution(eye, this.altarLamp, 1) +
+      this.lightContribution(eye, this.bathBulb, 0.7);
+    for (let i = 0; i < this.flames.length; i++) {
+      const d = Math.max(0.5, Vector3.Distance(eye, this.flames[i].light.getAbsolutePosition()));
       light += 0.6 / (d * d) / 14;
     }
     return light + 0.15 + this.lightning.intensity * 0.05;

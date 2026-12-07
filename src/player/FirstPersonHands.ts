@@ -55,8 +55,10 @@ export class FirstPersonHands {
   private duration = 0;
   private time = 0;
   private readonly inverse = Matrix.Identity();
+  private readonly rotMatTmp = Matrix.Identity();
   private readonly grip = new Vector3();
   private readonly offsetTmp = new Vector3();
+  private readonly bookAnchorTmp = new Vector3();
 
   constructor(
     private readonly scene: Scene,
@@ -264,12 +266,19 @@ export class FirstPersonHands {
     const reading = book?.isEnabled() ?? false;
     const show = !hidden || this.phone;
     const carrying = !!this.lamp && this.lampVisible() && !this.phone;
-    this.left.setEnabled(show && (carrying || reading));
-    this.right.setEnabled(show && (active || this.phone || reading));
-    if (this.lamp) this.lamp.setEnabled(show && carrying && !reading);
-    this.match.setEnabled(active && this.action === "strike" && !this.phone && !reading);
-    this.flame.setEnabled(this.match.isEnabled() && this.elapsed >= 0.22 && this.elapsed < 0.72);
-    this.receiver.setEnabled(this.phone);
+    const leftOn = show && (carrying || reading);
+    const rightOn = show && (active || this.phone || reading);
+    if (this.left.isEnabled() !== leftOn) this.left.setEnabled(leftOn);
+    if (this.right.isEnabled() !== rightOn) this.right.setEnabled(rightOn);
+    if (this.lamp) {
+      const lampOn = show && carrying && !reading;
+      if (this.lamp.isEnabled() !== lampOn) this.lamp.setEnabled(lampOn);
+    }
+    const matchOn = active && this.action === "strike" && !this.phone && !reading;
+    if (this.match.isEnabled() !== matchOn) this.match.setEnabled(matchOn);
+    const flameOn = matchOn && this.elapsed >= 0.22 && this.elapsed < 0.72;
+    if (this.flame.isEnabled() !== flameOn) this.flame.setEnabled(flameOn);
+    if (this.receiver.isEnabled() !== this.phone) this.receiver.setEnabled(this.phone);
 
     // Dynamic hand accent light: warm flickering wick firelight while carrying the lamp or
     // lighting a match, and a crisp cool-warm rim highlight during the telephone call.
@@ -338,7 +347,7 @@ export class FirstPersonHands {
         const restRy = -side * 1.58;
         const restRz = -side * 0.72;
         hand.rotation.set(restRx, restRy, restRz);
-        const anchor = new Vector3(side * 0.207, -0.004, -0.1);
+        const anchor = this.bookAnchorTmp.set(side * 0.207, -0.004, -0.1);
         if (turn) {
           const motion = bookTurnFrame(turn);
           if (side === turn.direction) {
@@ -406,12 +415,13 @@ export class FirstPersonHands {
         this.grip,
       );
       Vector3.TransformCoordinatesToRef(this.grip, this.inverse, this.left.position);
-      const leftRotMat = Matrix.RotationYawPitchRoll(
+      Matrix.RotationYawPitchRollToRef(
         this.left.rotation.y,
         this.left.rotation.x,
         this.left.rotation.z,
+        this.rotMatTmp,
       );
-      Vector3.TransformNormalToRef(LEFT_LAMP_GRIP_POCKET, leftRotMat, this.offsetTmp);
+      Vector3.TransformNormalToRef(LEFT_LAMP_GRIP_POCKET, this.rotMatTmp, this.offsetTmp);
       this.left.position.subtractInPlace(this.offsetTmp);
     }
     if (this.phone) {

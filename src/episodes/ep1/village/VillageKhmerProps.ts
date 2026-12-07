@@ -1534,10 +1534,15 @@ export function buildVillageKhmerProps(
     m.setParent(null);
   }
   const beforeCount = worldMeshes.length;
-  const batchedWorld = mergeStaticMeshes(worldMeshes, { cellSize: 4 });
+  const batchedWorld = mergeStaticMeshes(worldMeshes, { cellSize: 16, planar: true });
   const liveMeshes: Mesh[] = [...batchedWorld.filter((m) => !m.isDisposed()), ...deskMeshes];
   for (const m of batchedWorld) {
-    if (!m.isDisposed()) m.setParent(root);
+    if (!m.isDisposed()) {
+      m.setParent(root);
+      m.computeWorldMatrix(true);
+      m.freezeWorldMatrix();
+      m.doNotSyncBoundingInfo = true;
+    }
   }
   for (const m of liveMeshes) {
     m.isPickable = false;

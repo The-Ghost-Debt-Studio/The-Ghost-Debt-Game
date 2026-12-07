@@ -56,6 +56,24 @@ export class SurvivalOverlay {
   private readonly matchFill = document.createElement("div");
   private lastMatchesUsed = -1;
   private matchPulseTimer: ReturnType<typeof setTimeout> | null = null;
+  // Dirty-checking cache so steady frames perform zero DOM writes or style invalidations.
+  private lastHidden: boolean | null = null;
+  private lastVigOpacity = "";
+  private lastBreathHold = false;
+  private lastMeterVisible = false;
+  private lastFillTransform = "";
+  private lastFillClass = "";
+  private lastLabelText = "";
+  private lastLabelClass = "";
+  private lastBannerText = "";
+  private lastBannerHidden = true;
+  private lastGearHidden = true;
+  private lastLampText = "";
+  private lastLampTransform = "";
+  private lastLampClass = "";
+  private lastMatchText = "";
+  private lastMatchTransform = "";
+  private lastMatchClass = "";
 
   constructor() {
     this.vignette.className = "survival-vignette";
@@ -107,13 +125,30 @@ export class SurvivalOverlay {
   }
 
   update(s: SurvivalHudState): void {
-    if (s.hidden) {
-      this.vignette.style.opacity = "0";
-      this.meter.classList.remove("visible");
-      this.banner.hidden = true;
-      this.gear.hidden = true;
+    const hidden = Boolean(s.hidden);
+    if (hidden) {
+      if (this.lastHidden !== true) {
+        this.lastHidden = true;
+        if (this.lastVigOpacity !== "0") {
+          this.lastVigOpacity = "0";
+          this.vignette.style.opacity = "0";
+        }
+        if (this.lastMeterVisible) {
+          this.lastMeterVisible = false;
+          this.meter.classList.remove("visible");
+        }
+        if (!this.lastBannerHidden) {
+          this.lastBannerHidden = true;
+          this.banner.hidden = true;
+        }
+        if (!this.lastGearHidden) {
+          this.lastGearHidden = true;
+          this.gear.hidden = true;
+        }
+      }
       return;
     }
+    this.lastHidden = false;
 
     // 1. Subtle peripheral heartbeat / tunnel-vision vignette
     const pulseBoost = s.reducedMotion ? 0 : s.pulse * 0.28;
@@ -121,63 +156,146 @@ export class SurvivalOverlay {
     const breathTint = s.holdingBreath ? 0.3 + (1 - s.breath) * 0.45 : 0;
     const dangerTint = s.danger * 0.55;
     const vigOpacity = Math.min(0.88, Math.max(dangerTint + pulseBoost, fatigueTint, breathTint));
-    this.vignette.style.opacity = vigOpacity > 0.02 ? vigOpacity.toFixed(3) : "0";
-    this.vignette.classList.toggle("breath-hold", s.holdingBreath && s.danger < 0.7);
+    const vigStr = vigOpacity > 0.02 ? vigOpacity.toFixed(2) : "0";
+    if (vigStr !== this.lastVigOpacity) {
+      this.lastVigOpacity = vigStr;
+      this.vignette.style.opacity = vigStr;
+    }
+    const breathHold = s.holdingBreath && s.danger < 0.7;
+    if (breathHold !== this.lastBreathHold) {
+      this.lastBreathHold = breathHold;
+      this.vignette.classList.toggle("breath-hold", breathHold);
+    }
 
     // 2. Whisper-thin stamina OR wardrobe breath meter (hidden when full & calm)
     if (s.inWardrobe && (s.wardrobeDanger || s.holdingBreath || s.breath < 0.98)) {
-      this.meter.classList.add("visible");
+      if (!this.lastMeterVisible) {
+        this.lastMeterVisible = true;
+        this.meter.classList.add("visible");
+      }
       const low = s.breath < 0.28;
-      this.fill.style.transform = `scaleX(${Math.max(0, Math.min(1, s.breath)).toFixed(3)})`;
-      this.fill.className = `survival-fill ${low ? "breath-low" : "breath"}`;
+      const fillTransform = `scaleX(${Math.max(0, Math.min(1, s.breath)).toFixed(3)})`;
+      if (fillTransform !== this.lastFillTransform) {
+        this.lastFillTransform = fillTransform;
+        this.fill.style.transform = fillTransform;
+      }
+      const fillClass = `survival-fill ${low ? "breath-low" : "breath"}`;
+      if (fillClass !== this.lastFillClass) {
+        this.lastFillClass = fillClass;
+        this.fill.className = fillClass;
+      }
       const prompt = s.touchEnabled ? "Hold Breath" : "Hold Space — Hold Breath";
+      let labelText: string;
+      let labelClass: string;
       if (s.holdingBreath) {
-        this.label.textContent = low ? "Almost out of air…" : "Holding breath…";
-        this.label.className = `survival-label ${low ? "urgent" : ""}`;
+        labelText = low ? "Almost out of air…" : "Holding breath…";
+        labelClass = `survival-label ${low ? "urgent" : ""}`;
       } else if (s.wardrobeDanger) {
-        this.label.textContent = `She’s at the door — ${prompt}`;
-        this.label.className = "survival-label urgent";
+        labelText = `She’s at the door — ${prompt}`;
+        labelClass = "survival-label urgent";
       } else {
-        this.label.textContent = "Catching breath";
-        this.label.className = "survival-label";
+        labelText = "Catching breath";
+        labelClass = "survival-label";
+      }
+      if (labelText !== this.lastLabelText) {
+        this.lastLabelText = labelText;
+        this.label.textContent = labelText;
+      }
+      if (labelClass !== this.lastLabelClass) {
+        this.lastLabelClass = labelClass;
+        this.label.className = labelClass;
       }
     } else if (s.sprinting || s.exhausted || s.stamina < 0.97) {
-      this.meter.classList.add("visible");
-      this.fill.style.transform = `scaleX(${Math.max(0, Math.min(1, s.stamina)).toFixed(3)})`;
-      this.fill.className = `survival-fill ${s.exhausted ? "exhausted" : ""}`;
-      this.label.textContent = s.exhausted ? "Out of breath" : "";
-      this.label.className = `survival-label ${s.exhausted ? "urgent" : ""}`;
-    } else {
+      if (!this.lastMeterVisible) {
+        this.lastMeterVisible = true;
+        this.meter.classList.add("visible");
+      }
+      const fillTransform = `scaleX(${Math.max(0, Math.min(1, s.stamina)).toFixed(3)})`;
+      if (fillTransform !== this.lastFillTransform) {
+        this.lastFillTransform = fillTransform;
+        this.fill.style.transform = fillTransform;
+      }
+      const fillClass = `survival-fill ${s.exhausted ? "exhausted" : ""}`;
+      if (fillClass !== this.lastFillClass) {
+        this.lastFillClass = fillClass;
+        this.fill.className = fillClass;
+      }
+      const labelText = s.exhausted ? "Out of breath" : "";
+      if (labelText !== this.lastLabelText) {
+        this.lastLabelText = labelText;
+        this.label.textContent = labelText;
+      }
+      const labelClass = `survival-label ${s.exhausted ? "urgent" : ""}`;
+      if (labelClass !== this.lastLabelClass) {
+        this.lastLabelClass = labelClass;
+        this.label.className = labelClass;
+      }
+    } else if (this.lastMeterVisible) {
+      this.lastMeterVisible = false;
       this.meter.classList.remove("visible");
     }
 
     // 3. Urgent escape banner (Act III Escape Run or Krasue Red Lock-On)
     if (s.banner) {
-      this.banner.textContent = s.banner;
-      this.banner.hidden = false;
-    } else {
+      if (s.banner !== this.lastBannerText) {
+        this.lastBannerText = s.banner;
+        this.banner.textContent = s.banner;
+      }
+      if (this.lastBannerHidden) {
+        this.lastBannerHidden = false;
+        this.banner.hidden = false;
+      }
+    } else if (!this.lastBannerHidden) {
+      this.lastBannerHidden = true;
       this.banner.hidden = true;
     }
 
     // 4. Diegetic Lamp Oil & Matches % readout (shows % used when lighting the lamp)
     if (s.lampOil !== undefined && s.matchesLeft !== undefined) {
-      this.gear.hidden = false;
+      if (this.lastGearHidden) {
+        this.lastGearHidden = false;
+        this.gear.hidden = false;
+      }
       const oil = Math.max(0, Math.min(1, s.lampOil));
       const oilPct = Math.round(oil * 100);
       const stateTag =
         s.lampState === "open" ? "LIT" : s.lampState === "shuttered" ? "SHUTTERED" : "OUT";
-      this.lampValue.textContent = `${oilPct}% · ${stateTag}`;
-      this.lampFill.style.transform = `scaleX(${oil.toFixed(3)})`;
-      this.lampFill.className = `survival-gear-fill lamp ${oil < 0.25 ? "low" : s.lampState === "out" ? "out" : ""}`;
+      const lampText = `${oilPct}% · ${stateTag}`;
+      if (lampText !== this.lastLampText) {
+        this.lastLampText = lampText;
+        this.lampValue.textContent = lampText;
+      }
+      const lampTransform = `scaleX(${oil.toFixed(3)})`;
+      if (lampTransform !== this.lastLampTransform) {
+        this.lastLampTransform = lampTransform;
+        this.lampFill.style.transform = lampTransform;
+      }
+      const lampClass = `survival-gear-fill lamp ${oil < 0.25 ? "low" : s.lampState === "out" ? "out" : ""}`;
+      if (lampClass !== this.lastLampClass) {
+        this.lastLampClass = lampClass;
+        this.lampFill.className = lampClass;
+      }
 
       const left = Math.max(0, Math.round(s.matchesLeft));
       const used = Math.max(0, Math.round(s.matchesUsed ?? 0));
       const total = Math.max(1, left + used);
       const usedPct = Math.round((used / total) * 100);
       const remainFrac = Math.max(0, Math.min(1, left / total));
-      this.matchValue.textContent = `${usedPct}% USED · ${left}/${total}`;
-      this.matchFill.style.transform = `scaleX(${remainFrac.toFixed(3)})`;
-      this.matchFill.className = `survival-gear-fill matches ${left <= 2 ? "low" : ""}`;
+      const matchText = `${usedPct}% USED · ${left}/${total}`;
+      if (matchText !== this.lastMatchText) {
+        this.lastMatchText = matchText;
+        this.matchValue.textContent = matchText;
+      }
+      const matchTransform = `scaleX(${remainFrac.toFixed(3)})`;
+      if (matchTransform !== this.lastMatchTransform) {
+        this.lastMatchTransform = matchTransform;
+        this.matchFill.style.transform = matchTransform;
+      }
+      const matchClass = `survival-gear-fill matches ${left <= 2 ? "low" : ""}`;
+      if (matchClass !== this.lastMatchClass) {
+        this.lastMatchClass = matchClass;
+        this.matchFill.className = matchClass;
+      }
 
       if (this.lastMatchesUsed >= 0 && used > this.lastMatchesUsed) {
         this.gear.classList.add("match-struck");
@@ -187,7 +305,8 @@ export class SurvivalOverlay {
         }, 1200);
       }
       this.lastMatchesUsed = used;
-    } else {
+    } else if (!this.lastGearHidden) {
+      this.lastGearHidden = true;
       this.gear.hidden = true;
     }
   }

@@ -131,8 +131,11 @@ export class WindAudio {
     const audio = this.game.audio;
     if (!audio || this.stopped) return;
     const rate = audio.context.sampleRate;
+    const yieldSlice = () => new Promise<void>((r) => setTimeout(r, 0));
     const loadBed = async (name: string, clip: string, fallback: () => Float32Array[]) => {
       const rec = await audio.load(ep2AudioUrls(clip));
+      if (this.stopped) return null;
+      if (!rec) await yieldSlice();
       if (this.stopped) return null;
       const sound = await audio.sound(name, rec ?? audio.buffer(fallback(), rate), "ambience", 0);
       if (this.stopped) return null;
@@ -159,6 +162,8 @@ export class WindAudio {
         [0, 1].map(async (k) => {
           const recGust = await audio.load(ep2AudioUrls(`sfx_ep2_gust_${k + 1}`));
           if (this.stopped) return null;
+          if (!recGust) await yieldSlice();
+          if (this.stopped) return null;
           const sound = await audio.spatialSound(
             `wind_gust_${k}`,
             recGust ?? audio.buffer(gustSwell(rate, seededRandom(7405 + k)), rate),
@@ -170,11 +175,15 @@ export class WindAudio {
         }),
       ),
       this.options.vehicle
-        ? audio.sound(
-            "wind_buffet",
-            audio.buffer(carBuffet(rate, seededRandom(7409)), rate),
-            "sfx",
-            0,
+        ? yieldSlice().then(() =>
+            this.stopped
+              ? null
+              : audio.sound(
+                  "wind_buffet",
+                  audio.buffer(carBuffet(rate, seededRandom(7409)), rate),
+                  "sfx",
+                  0,
+                ),
           )
         : Promise.resolve(null),
       this.options.sites?.length

@@ -166,7 +166,8 @@ export function resolveTaxiPerfBudget(
     };
   }
 
-  // Desktop (low integrated GPU vs mid/high discrete GPU)
+  // Desktop (low integrated GPU vs medium/high discrete GPU)
+  const isHigh = preset === "high" && !lowTier;
   return {
     tier: "desktop",
     rainWidth: lowTier ? 768 : 1024,
@@ -174,11 +175,11 @@ export function resolveTaxiPerfBudget(
     rainDrops: lowTier ? 480 : 720,
     rainSideDrops: lowTier ? 240 : 360,
     rainHz: lowTier ? 18 : 24,
-    rainAlternate: lowTier,
-    weatherNearCount: lowTier ? 3000 : 5400,
-    weatherNearRate: lowTier ? 4000 : 7000,
-    weatherFarCount: lowTier ? 1700 : 2900,
-    weatherFarRate: lowTier ? 2200 : 3700,
+    rainAlternate: !isHigh,
+    weatherNearCount: lowTier ? 3000 : isHigh ? 5400 : 3200,
+    weatherNearRate: lowTier ? 4000 : isHigh ? 7000 : 4200,
+    weatherFarCount: lowTier ? 1700 : isHigh ? 2900 : 1600,
+    weatherFarRate: lowTier ? 2200 : isHigh ? 3700 : 2100,
     grassBlades: lowTier ? 12 : 16,
     grassSegments: lowTier ? 3 : 4,
     grassStepZ: lowTier ? 1.05 : 0.78,
@@ -191,12 +192,12 @@ export function resolveTaxiPerfBudget(
     mirrorRateScare: 2,
     roadReflectionSize: lowTier ? 128 : 256,
     roadReflectionBlur: lowTier ? 2 : 4,
-    roadReflectionRate: 5,
+    roadReflectionRate: isHigh ? 5 : 6,
     paddyReflectionSize: lowTier ? 128 : 256,
     paddyReflectionBlur: lowTier ? 3 : 5,
-    paddyReflectionRate: 7,
+    paddyReflectionRate: isHigh ? 7 : 9,
     shadowSize: lowTier ? 512 : 1024,
-    shadowRate: lowTier ? 2 : 1,
+    shadowRate: isHigh ? 1 : 2,
     shadowLowQuality: lowTier,
     maxLightsCabin: 8,
     maxLightsRoad: 7,
@@ -204,8 +205,8 @@ export function resolveTaxiPerfBudget(
     consolidateCabinFill: false,
     skipUnderstoreyClones: false,
     cameraMaxZ: 138,
-    paddyCullAhead: 170,
-    forestCullAhead: 80,
+    paddyCullAhead: isHigh ? 170 : 138,
+    forestCullAhead: isHigh ? 80 : 72,
     dialWidth: lowTier ? 512 : 1024,
     dialHeight: lowTier ? 128 : 256,
   };

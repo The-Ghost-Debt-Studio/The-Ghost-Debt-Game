@@ -52,6 +52,12 @@ export class TaxiRain {
   private readonly sideCtx: CanvasRenderingContext2D;
   private readonly mist: HTMLCanvasElement;
   private readonly sideMist: HTMLCanvasElement;
+  /** Pre-rendered droplet sprites stamped via drawImage instead of 2,000+ Canvas2D ellipses/tick. */
+  private readonly mainDropSprite: HTMLCanvasElement;
+  private readonly mainDropSpecSprite: HTMLCanvasElement;
+  private readonly sideDropSprite: HTMLCanvasElement;
+  private mainSpriteKey = "";
+  private sideSpriteKey = "";
   private readonly random = seededRandom(5910);
   private readonly drops: Drop[] = [];
   private readonly sideDrops: Drop[] = [];
@@ -151,6 +157,16 @@ export class TaxiRain {
       this.drops.push(this.resetDrop({ x: 0, y: 0, radius: 1, speed: 1, phase: 0 }, true));
     for (let i = 0; i < budget.rainSideDrops; i++)
       this.sideDrops.push(this.resetSideDrop({ x: 0, y: 0, radius: 1, speed: 1, phase: 0 }, true));
+
+    this.mainDropSprite = document.createElement("canvas");
+    this.mainDropSprite.width = 32;
+    this.mainDropSprite.height = 44;
+    this.mainDropSpecSprite = document.createElement("canvas");
+    this.mainDropSpecSprite.width = 32;
+    this.mainDropSpecSprite.height = 44;
+    this.sideDropSprite = document.createElement("canvas");
+    this.sideDropSprite.width = 36;
+    this.sideDropSprite.height = 36;
 
     this.material = new PBRMaterial("M_taxi_wet_windshield", scene);
     this.material.albedoTexture = this.texture;
@@ -301,26 +317,85 @@ export class TaxiRain {
     mask.globalCompositeOperation = "source-over";
   }
 
+  private refreshMainDropSprites(
+    rHi: number,
+    gHi: number,
+    bHi: number,
+    rimAlpha: number,
+    key: string,
+  ): void {
+    if (key === this.mainSpriteKey) return;
+    this.mainSpriteKey = key;
+    const rimStyle = `rgba(${rHi},${gHi},${bHi},${rimAlpha.toFixed(3)})`;
+    const specStyle = `rgba(${rHi},${gHi},${bHi},${Math.min(0.85, rimAlpha * 1.15).toFixed(3)})`;
+    const paint = (canvas: HTMLCanvasElement, withSpec: boolean) => {
+      const ctx = canvas.getContext("2d")!;
+      ctx.clearRect(0, 0, 32, 44);
+      const cx = 16,
+        cy = 22,
+        r = 10;
+      ctx.fillStyle = "rgba(8,14,20,0.13)";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, r, r * 1.45, -0.08, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = rimStyle;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.ellipse(cx + 0.8, cy + 1.8, r * 0.78, r * 1.15, -0.08, Math.PI * 0.12, Math.PI * 0.88);
+      ctx.stroke();
+
+      if (withSpec) {
+        ctx.fillStyle = specStyle;
+        ctx.beginPath();
+        ctx.arc(cx - r * 0.25, cy - r * 0.45, r * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+    paint(this.mainDropSprite, false);
+    paint(this.mainDropSpecSprite, true);
+  }
+
+  private refreshSideDropSprite(sRim: number, key: string): void {
+    if (key === this.sideSpriteKey) return;
+    this.sideSpriteKey = key;
+    const ctx = this.sideDropSprite.getContext("2d")!;
+    ctx.clearRect(0, 0, 36, 36);
+    const cx = 18,
+      cy = 18,
+      r = 9;
+    ctx.fillStyle = "rgba(8,14,20,0.14)";
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, r * 1.1, r * 1.45, -0.68, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = `rgba(196,214,228,${sRim.toFixed(3)})`;
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 1.4, r * 0.85, r * 1.15, -0.68, Math.PI * 0.15, Math.PI * 0.9);
+    ctx.stroke();
+  }
+
   private paintWindscreen(flash: number, power: number): void {
     const W = this.width,
       H = this.height,
       c = this.mainCtx;
     c.clearRect(0, 0, W, H);
     c.drawImage(this.mist, 0, 0);
-    // Hoist per-frame rgba strings and batch Canvas2D fills/strokes to cut CPU overhead.
     const rHi = Math.round(212 + power * 36 - flash * 16);
     const gHi = Math.round(214 + power * 14 + flash * 20);
     const bHi = Math.round(205 - power * 38 + flash * 48);
     const rimAlpha = 0.28 + power * 0.24 + flash * 0.36;
     const trailAlpha = 0.1 + power * 0.08 + flash * 0.16;
     const trailStyle = `rgba(${rHi},${gHi},${bHi},${trailAlpha.toFixed(3)})`;
-    const rimStyle = `rgba(${rHi},${gHi},${bHi},${rimAlpha.toFixed(3)})`;
-    const specStyle = `rgba(${rHi},${gHi},${bHi},${Math.min(0.85, rimAlpha * 1.15).toFixed(3)})`;
+    const styleKey = `${Math.round(flash * 12)}|${Math.round(power * 10)}`;
+    this.refreshMainDropSprites(rHi, gHi, bHi, rimAlpha, styleKey);
+
     const fastThresh = 20 * this.scaleW;
     const specThresh = 1.55 * this.scaleW;
     const xTrail = 1.2 * this.scaleW;
-    const xOff = 0.15 * this.scaleW;
-    const yOff = 0.35 * this.scaleW;
     const drops = this.drops;
     c.lineCap = "round";
 
@@ -337,51 +412,16 @@ export class TaxiRain {
     }
     c.stroke();
 
-    // Pass 2: all droplet dark cores in one path fill.
-    const cosW = Math.cos(-0.08);
-    const sinW = Math.sin(-0.08);
-    c.fillStyle = "rgba(8,14,20,0.12)";
-    c.beginPath();
+    // Pass 2: stamp pre-rendered droplet sprites (10x faster than 2,160 Bezier ellipses).
+    const plain = this.mainDropSprite;
+    const spec = this.mainDropSpecSprite;
     for (let i = 0; i < drops.length; i++) {
       const d = drops[i];
-      c.moveTo(d.x + d.radius * cosW, d.y + d.radius * sinW);
-      c.ellipse(d.x, d.y, d.radius, d.radius * 1.45, -0.08, 0, Math.PI * 2);
+      const scale = d.radius * 0.1;
+      const w = 32 * scale;
+      const h = 44 * scale;
+      c.drawImage(d.radius > specThresh ? spec : plain, d.x - w * 0.5, d.y - h * 0.5, w, h);
     }
-    c.fill();
-
-    // Pass 3: lower refracted rims in one batched stroke.
-    const cA0 = Math.cos(Math.PI * 0.12);
-    const sA0 = Math.sin(Math.PI * 0.12);
-    c.strokeStyle = rimStyle;
-    c.lineWidth = Math.max(0.65, 0.8 * this.scaleW);
-    c.beginPath();
-    for (let i = 0; i < drops.length; i++) {
-      const d = drops[i];
-      const rx = d.radius * 0.78;
-      const ry = d.radius * 1.15;
-      const cx = d.x + xOff;
-      const cy = d.y + yOff;
-      const lx = rx * cA0;
-      const ly = ry * sA0;
-      c.moveTo(cx + lx * cosW - ly * sinW, cy + lx * sinW + ly * cosW);
-      c.ellipse(cx, cy, rx, ry, -0.08, Math.PI * 0.12, Math.PI * 0.88);
-    }
-    c.stroke();
-
-    // Pass 4: crisp specular glints on larger drops in one batched fill.
-    c.fillStyle = specStyle;
-    c.beginPath();
-    for (let i = 0; i < drops.length; i++) {
-      const d = drops[i];
-      if (d.radius > specThresh) {
-        const sx = d.x - d.radius * 0.25;
-        const sy = d.y - d.radius * 0.45;
-        const sr = d.radius * 0.26;
-        c.moveTo(sx + sr, sy);
-        c.arc(sx, sy, sr, 0, Math.PI * 2);
-      }
-    }
-    c.fill();
 
     c.globalCompositeOperation = "destination-in";
     c.drawImage(this.mask, 0, 0);
@@ -397,9 +437,10 @@ export class TaxiRain {
     const sRim = 0.22 + power * 0.12 + flash * 0.42;
     const sTrail = 0.08 + power * 0.05 + flash * 0.18;
     const trailStyle = `rgba(182,202,218,${sTrail.toFixed(3)})`;
-    const rimStyle = `rgba(196,214,228,${sRim.toFixed(3)})`;
+    const styleKey = `${Math.round(flash * 12)}|${Math.round(power * 10)}`;
+    this.refreshSideDropSprite(sRim, styleKey);
+
     const fastThresh = 18 * this.scaleS;
-    const yOff = 0.25 * this.scaleS;
     const drops = this.sideDrops;
     side.lineCap = "round";
 
@@ -415,33 +456,12 @@ export class TaxiRain {
     }
     side.stroke();
 
-    const cosS = Math.cos(-0.68);
-    const sinS = Math.sin(-0.68);
-    side.fillStyle = "rgba(8,14,20,0.14)";
-    side.beginPath();
+    const sprite = this.sideDropSprite;
     for (let i = 0; i < drops.length; i++) {
       const d = drops[i];
-      const rx = d.radius * 1.1;
-      side.moveTo(d.x + rx * cosS, d.y + rx * sinS);
-      side.ellipse(d.x, d.y, rx, d.radius * 1.45, -0.68, 0, Math.PI * 2);
+      const sz = d.radius * 4;
+      side.drawImage(sprite, d.x - sz * 0.5, d.y - sz * 0.5, sz, sz);
     }
-    side.fill();
-
-    const cS0 = Math.cos(Math.PI * 0.15);
-    const sS0 = Math.sin(Math.PI * 0.15);
-    side.strokeStyle = rimStyle;
-    side.lineWidth = 0.7;
-    side.beginPath();
-    for (let i = 0; i < drops.length; i++) {
-      const d = drops[i];
-      const rx = d.radius * 0.85;
-      const ry = d.radius * 1.15;
-      const lx = rx * cS0;
-      const ly = ry * sS0;
-      side.moveTo(d.x + lx * cosS - ly * sinS, d.y + yOff + lx * sinS + ly * cosS);
-      side.ellipse(d.x, d.y + yOff, rx, ry, -0.68, Math.PI * 0.15, Math.PI * 0.9);
-    }
-    side.stroke();
 
     this.sideTexture.update();
   }

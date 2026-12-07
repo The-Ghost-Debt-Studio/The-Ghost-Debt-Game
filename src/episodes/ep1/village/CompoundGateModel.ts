@@ -53,6 +53,28 @@ export function buildCompoundGate(
 ): GateRigHandles {
   let serial = 0;
 
+  const photoTexCache = new Map<string, Texture>();
+  const getPhotoTex = (id: VillageBrandId, label: string, bumpLevel?: number): Texture => {
+    const key = `${id}|${bumpLevel ?? ""}`;
+    const cached = photoTexCache.get(key);
+    if (cached) return cached;
+    const tex = new Texture(
+      villageBrandTextureUrl(id),
+      scene,
+      false,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    tex.name = label;
+    tex.wrapU = Texture.WRAP_ADDRESSMODE;
+    tex.wrapV = Texture.WRAP_ADDRESSMODE;
+    tex.anisotropicFilteringLevel = 4;
+    if (bumpLevel !== undefined) tex.level = bumpLevel;
+    photoTexCache.set(key, tex);
+    externalTextures?.push(tex);
+    return tex;
+  };
+
   const loadPhotoPbr = (
     name: string,
     bcId: VillageBrandId,
@@ -65,32 +87,8 @@ export function buildCompoundGate(
       doubleSided?: boolean;
     },
   ): PBRMaterial => {
-    const bc = new Texture(
-      villageBrandTextureUrl(bcId),
-      scene,
-      false,
-      false,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    bc.name = `T_gate_${name}_bc`;
-    bc.wrapU = Texture.WRAP_ADDRESSMODE;
-    bc.wrapV = Texture.WRAP_ADDRESSMODE;
-    bc.anisotropicFilteringLevel = 4;
-
-    const nm = new Texture(
-      villageBrandTextureUrl(nId),
-      scene,
-      false,
-      false,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    nm.name = `T_gate_${name}_n`;
-    nm.wrapU = Texture.WRAP_ADDRESSMODE;
-    nm.wrapV = Texture.WRAP_ADDRESSMODE;
-    nm.anisotropicFilteringLevel = 4;
-    nm.level = opts.bumpLevel ?? 1.15;
-
-    externalTextures?.push(bc, nm);
+    const bc = getPhotoTex(bcId, `T_gate_${name}_bc`);
+    const nm = getPhotoTex(nId, `T_gate_${name}_n`, opts.bumpLevel ?? 1.15);
 
     const mat = new PBRMaterial(`M_gate_${name}`, scene);
     mat.albedoTexture = bc;

@@ -8,9 +8,11 @@ import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder"
 import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
+import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { seededRandom } from "@/audio/synth";
 import {
   RealisticPropLibrary,
@@ -431,6 +433,78 @@ export function applyVillageRealisticUpgrades(
     return t;
   };
 
+  /**
+   * Generates triplanar box-projected UV coordinates for any container mesh bound to `mat`
+   * whose GLB primitive had `TEXCOORD_0` stripped (because its original GLB material had no
+   * texture). Without UVs, WebGPU samples UV (0, 0) everywhere and renders a flat solid color.
+   */
+  const ensureBoxProjectedUVs = (mat: PBRMaterial, metersPerTile = 0.8): void => {
+    const invScale = 1 / Math.max(0.05, metersPerTile);
+    const wp = new Vector3();
+    const wn = new Vector3();
+    for (const raw of container.meshes) {
+      if (!(raw instanceof Mesh) || raw.material !== mat) continue;
+      if (raw.isVerticesDataPresent(VertexBuffer.UVKind)) continue;
+      const positions = raw.getVerticesData(VertexBuffer.PositionKind);
+      if (!positions || positions.length < 3) continue;
+      const normals = raw.getVerticesData(VertexBuffer.NormalKind);
+      raw.computeWorldMatrix(true);
+      const world = raw.getWorldMatrix();
+      const sharedGeom = (raw.geometry?.meshes?.length ?? 0) > 1;
+      const sx = sharedGeom ? Math.abs(raw.scaling.x || 1) : 1;
+      const sy = sharedGeom ? Math.abs(raw.scaling.y || 1) : 1;
+      const sz = sharedGeom ? Math.abs(raw.scaling.z || 1) : 1;
+      const count = positions.length / 3;
+      const uvs = new Float32Array(count * 2);
+      for (let i = 0; i < count; i++) {
+        const i3 = i * 3;
+        if (sharedGeom) {
+          wp.set(positions[i3] * sx, positions[i3 + 1] * sy, positions[i3 + 2] * sz);
+        } else {
+          Vector3.TransformCoordinatesFromFloatsToRef(
+            positions[i3],
+            positions[i3 + 1],
+            positions[i3 + 2],
+            world,
+            wp,
+          );
+        }
+        let ax = 0;
+        let ay = 1;
+        let az = 0;
+        if (normals && normals.length >= i3 + 3) {
+          if (sharedGeom) {
+            ax = Math.abs(normals[i3]);
+            ay = Math.abs(normals[i3 + 1]);
+            az = Math.abs(normals[i3 + 2]);
+          } else {
+            Vector3.TransformNormalFromFloatsToRef(
+              normals[i3],
+              normals[i3 + 1],
+              normals[i3 + 2],
+              world,
+              wn,
+            );
+            ax = Math.abs(wn.x);
+            ay = Math.abs(wn.y);
+            az = Math.abs(wn.z);
+          }
+        }
+        if (ay >= ax && ay >= az) {
+          uvs[i * 2] = wp.x * invScale;
+          uvs[i * 2 + 1] = wp.z * invScale;
+        } else if (ax >= az) {
+          uvs[i * 2] = wp.z * invScale;
+          uvs[i * 2 + 1] = wp.y * invScale;
+        } else {
+          uvs[i * 2] = wp.x * invScale;
+          uvs[i * 2 + 1] = wp.y * invScale;
+        }
+      }
+      raw.setVerticesData(VertexBuffer.UVKind, uvs, false);
+    }
+  };
+
   const upgradeMat = (
     name: string,
     opts: {
@@ -459,6 +533,9 @@ export function applyVillageRealisticUpgrades(
       const nt = loadTiledTex(opts.n, us, vs, true);
       if (opts.bumpLevel !== undefined) nt.level = opts.bumpLevel;
       mat.bumpTexture = nt;
+    }
+    if (opts.bc || opts.n) {
+      ensureBoxProjectedUVs(mat, 0.8);
     }
     // Clear any leftover ORM metallicTexture that forced metallic=1 blue-grey highlights
     mat.metallicTexture = null;
@@ -554,16 +631,18 @@ export function applyVillageRealisticUpgrades(
       bumpLevel: 1.35,
     });
   }
-  upgradeMat("M_hr_cast_iron", {
-    bc: "forged_iron_bc",
-    n: "forged_iron_n",
-    uScale: 1.8,
-    vScale: 1.8,
-    albedoHex: "#a2a4a8",
-    roughness: 0.56,
-    metallic: 0.78,
-    bumpLevel: 1.15,
-  });
+  for (const ironName of ["M_hr_cast_iron", "M_rk_iron"]) {
+    upgradeMat(ironName, {
+      bc: "forged_iron_bc",
+      n: "forged_iron_n",
+      uScale: 1.8,
+      vScale: 1.8,
+      albedoHex: ironName === "M_rk_iron" ? "#6e6862" : "#a2a4a8",
+      roughness: 0.56,
+      metallic: 0.78,
+      bumpLevel: 1.15,
+    });
+  }
   upgradeMat("M_r6_granite", {
     bc: "carved_granite_bc",
     n: "carved_granite_n",
@@ -643,6 +722,7 @@ export function applyVillageRealisticUpgrades(
     if (om && !om.bumpTexture) {
       om.bumpTexture = loadTiledTex("hearth_ash_n", 2.0, 2.0, true);
       om.bumpTexture.level = 0.75;
+      ensureBoxProjectedUVs(om, 0.4);
     }
   }
   // Hammered tarnished antique Khmer brass (never black mirror-chrome balls!)
@@ -682,6 +762,112 @@ export function applyVillageRealisticUpgrades(
     clearCoatRough: 0.45,
     bumpLevel: 0.9,
   });
+
+  // Replace the two broken-bevel boxy placeholder sacks inside the downstairs yard ox cart
+  // (`yard_cart_real_rattan` + their two flat rope end-cap discs in `yard_cart_real_rope`) with
+  // real photo-scanned burlap rice sacks (`lambert1.001`) matching `fs_ox_cart_real`.
+  const yardCartRattan = findMesh("yard_cart_real_rattan");
+  const sackDonor =
+    findMesh("r6_ox_cart_sack_0") ?? findMesh("wash_room_sack_2") ?? findMesh("rice_sack.004");
+  if (yardCartRattan && sackDonor) {
+    yardCartRattan.computeWorldMatrix(true);
+    const rb = yardCartRattan.getBoundingInfo().boundingBox;
+    const rMin = rb.minimumWorld.clone();
+    const rMax = rb.maximumWorld.clone();
+    const deckTop = rMin.y;
+
+    // Hide the broken-bevel boxy placeholder sacks (`yard_cart_real_rattan` holds only these 2 blocks).
+    yardCartRattan.isVisible = false;
+    yardCartRattan.isPickable = false;
+    yardCartRattan.setEnabled(false);
+
+    // Strip only the two flat rope tie-end discs that sat on the faces of those two placeholder blocks
+    // (preserving the coiled rope at y <= deckTop + 0.045, rail lashings at outer X, and yoke lashing).
+    const yardCartRope = findMesh("yard_cart_real_rope");
+    if (yardCartRope) {
+      const positions = yardCartRope.getVerticesData(VertexBuffer.PositionKind);
+      const indices = yardCartRope.getIndices();
+      if (positions && indices && indices.length >= 3) {
+        yardCartRope.computeWorldMatrix(true);
+        const rw = yardCartRope.getWorldMatrix();
+        const wp = new Vector3();
+        const kept: number[] = [];
+        for (let i = 0; i < indices.length; i += 3) {
+          const i0 = indices[i] * 3;
+          const i1 = indices[i + 1] * 3;
+          const i2 = indices[i + 2] * 3;
+          const cx = (positions[i0] + positions[i1] + positions[i2]) / 3;
+          const cy = (positions[i0 + 1] + positions[i1 + 1] + positions[i2 + 1]) / 3;
+          const cz = (positions[i0 + 2] + positions[i1 + 2] + positions[i2 + 2]) / 3;
+          Vector3.TransformCoordinatesFromFloatsToRef(cx, cy, cz, rw, wp);
+          const isSackEndDisc =
+            wp.x >= rMin.x - 0.05 &&
+            wp.x <= rMax.x + 0.05 &&
+            wp.y >= deckTop + 0.055 &&
+            wp.y <= rMax.y + 0.02 &&
+            wp.z >= rMin.z - 0.05 &&
+            wp.z <= rMax.z + 0.05;
+          if (!isSackEndDisc) {
+            kept.push(indices[i], indices[i + 1], indices[i + 2]);
+          }
+        }
+        if (kept.length !== indices.length) {
+          yardCartRope.setIndices(kept);
+        }
+      }
+    }
+
+    // Place two photorealistic photo-scanned burlap rice sacks lying naturally on their broad
+    // bellies on the cart planks (r6_ox_cart_sack_0's thinnest axis is X, so rotZ = PI/2 lays
+    // the sack flat on its broad face with zero upright corner perch).
+    const midX = (rMin.x + rMax.x) * 0.5;
+    const midZ = (rMin.z + rMax.z) * 0.5;
+    const sackSpecs = [
+      {
+        name: "yard_cart_real_sack_0",
+        x: midX - 0.24,
+        z: midZ + 0.06,
+        rotX: 0.08,
+        rotY: Math.PI * 0.5 + 0.18,
+        rotZ: Math.PI * 0.5,
+        scaleMul: 1.12,
+      },
+      {
+        name: "yard_cart_real_sack_1",
+        x: midX + 0.23,
+        z: midZ - 0.04,
+        rotX: -0.06,
+        rotY: Math.PI * 0.5 - 0.24,
+        rotZ: -Math.PI * 0.5,
+        scaleMul: 1.08,
+      },
+    ];
+    sackDonor.computeWorldMatrix(true);
+    const donorWorldScale = new Vector3();
+    sackDonor.getWorldMatrix().decompose(donorWorldScale);
+    const negZ = sackDonor.getWorldMatrix().determinant() < 0 ? -1 : 1;
+    for (const spec of sackSpecs) {
+      const clone = sackDonor.clone(spec.name, null);
+      if (!clone) continue;
+      clone.parent = null;
+      clone.rotationQuaternion = null;
+      clone.rotation.set(spec.rotX, spec.rotY, spec.rotZ);
+      clone.scaling.set(
+        Math.abs(donorWorldScale.x || 1) * spec.scaleMul * 0.9,
+        Math.abs(donorWorldScale.y || 1) * spec.scaleMul * 1.12,
+        Math.abs(donorWorldScale.z || 1) * spec.scaleMul * 1.05 * negZ,
+      );
+      clone.position.set(spec.x, deckTop + 0.3, spec.z);
+      clone.computeWorldMatrix(true);
+      const minY = clone.getBoundingInfo().boundingBox.minimumWorld.y;
+      clone.position.y += deckTop - minY - 0.012;
+      clone.computeWorldMatrix(true);
+      clone.isVisible = true;
+      clone.isPickable = false;
+      clone.setEnabled(true);
+      container.meshes.push(clone);
+    }
+  }
 
   // Image 8 (round 3): Photorealistic weathered Cambodian stoneware/cement texture + normal map
   // on the 3 giant outdoor shower jars (`back_shower_jars_body`) at the back of the house!
@@ -1044,7 +1230,8 @@ export function applyVillageRealisticUpgrades(
       );
     }
 
-    for (const sp of sewParts) container.meshes.push(sp);
+    const mergedSew = mergeRigidHierarchy(sewRoot, { pickable: true });
+    for (const sp of mergedSew) container.meshes.push(sp);
   }
 
   // =========================================================================

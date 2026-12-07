@@ -74,15 +74,44 @@ export class Interaction {
   private readonly hintStrength = new Map<AbstractMesh, number>();
   private readonly hintedMaterials = new WeakSet<Material>();
   private readonly viewPosition = Vector3.Zero();
+  private readonly scratchTo = Vector3.Zero();
   private readonly reducedMotion =
     typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   private readonly ray = new Ray(Vector3.Zero(), Vector3.Forward(), REACH);
   private readonly sight = new Ray(Vector3.Zero(), Vector3.Forward(), REACH);
+  private cssHeight = 0;
+  private resizeObserver: ResizeObserver | null = null;
+  private readonly pickPredicate = (m: AbstractMesh) => {
+    if (!m.isPickable || !m.isVisible || m.renderingGroupId !== 0 || !m.isEnabled()) return false;
+    const s = m.getBoundingInfo().boundingSphere;
+    const o = this.ray.origin;
+    const dx = s.centerWorld.x - o.x;
+    const dy = s.centerWorld.y - o.y;
+    const dz = s.centerWorld.z - o.z;
+    const maxR = this.ray.length + s.radiusWorld;
+    return dx * dx + dy * dy + dz * dz <= maxR * maxR;
+  };
   constructor(
     private readonly scene: Scene,
     private readonly camera: Camera,
     private readonly bus: EventBus<GameEvents>,
-  ) {}
+  ) {
+    const canvas = scene.getEngine().getRenderingCanvas();
+    if (canvas) {
+      this.cssHeight = canvas.clientHeight;
+      if (typeof ResizeObserver !== "undefined") {
+        this.resizeObserver = new ResizeObserver((entries) => {
+          const box = entries[entries.length - 1]?.contentRect;
+          this.cssHeight = box ? box.height : canvas.clientHeight;
+        });
+        this.resizeObserver.observe(canvas);
+        scene.onDisposeObservable.addOnce(() => {
+          this.resizeObserver?.disconnect();
+          this.resizeObserver = null;
+        });
+      }
+    }
+  }
 
   get focus(): string | null {
     return this.focused?.id ?? null;
@@ -132,14 +161,11 @@ export class Interaction {
     }
     this.camera.getForwardRayToRef(this.ray, REACH);
     // Pick everything solid, so a wall between Sora and an object hides it.
-    const hit = this.scene.pickWithRay(
-      this.ray,
-      (m) => m.isEnabled() && m.isVisible && m.isPickable && m.renderingGroupId === 0,
-    );
+    const hit = this.scene.pickWithRay(this.ray, this.pickPredicate);
     this.distance = hit?.pickedMesh ? hit.distance : Infinity;
     const target = hit?.pickedMesh ? this.byMesh.get(hit.pickedMesh.uniqueId) : undefined;
     this.setFocus(target && this.allow(target.id) ? target : this.nearMiss(this.distance));
-    this.updateHints();
+    if (this.hintStrength.size > 0) this.updateHints();
   }
 
   /**
@@ -150,6 +176,8 @@ export class Interaction {
   private nearMiss(blocked: number, cone = AIM_ASSIST): Target | null {
     const eye = this.ray.origin,
       forward = this.ray.direction;
+    const to = this.scratchTo;
+    const reachSq = REACH * REACH;
     let best: Target | null = null,
       bestCos = cone;
     for (const target of this.targets.values()) {
@@ -157,18 +185,22 @@ export class Interaction {
       for (const mesh of target.meshes) {
         if (!mesh.isEnabled() || mesh.isDisposed()) continue;
         const sphere = mesh.getBoundingInfo().boundingSphere;
-        const to = sphere.centerWorld.subtract(eye);
-        const distance = to.length();
-        if (distance > REACH || distance - sphere.radiusWorld > blocked + 0.05) continue;
-        const cos = Vector3.Dot(to.scaleInPlace(1 / distance), forward);
+        const c = sphere.centerWorld;
+        const dx = c.x - eye.x;
+        const dy = c.y - eye.y;
+        const dz = c.z - eye.z;
+        const distSq = dx * dx + dy * dy + dz * dz;
+        if (distSq > reachSq || distSq < 1e-8) continue;
+        const distance = Math.sqrt(distSq);
+        if (distance - sphere.radiusWorld > blocked + 0.05) continue;
+        const invDist = 1 / distance;
+        const cos = (dx * forward.x + dy * forward.y + dz * forward.z) * invDist;
         if (cos <= bestCos) continue;
+        to.set(dx * invDist, dy * invDist, dz * invDist);
         this.sight.origin.copyFrom(eye);
         this.sight.direction.copyFrom(to);
         this.sight.length = distance;
-        const seen = this.scene.pickWithRay(
-          this.sight,
-          (m) => m.isEnabled() && m.isVisible && m.isPickable && m.renderingGroupId === 0,
-        );
+        const seen = this.scene.pickWithRay(this.sight, this.pickPredicate);
         const first = seen?.pickedMesh ? this.byMesh.get(seen.pickedMesh.uniqueId) : undefined;
         if (seen?.pickedMesh && first !== target && seen.distance < distance - sphere.radiusWorld)
           continue;
@@ -216,13 +248,20 @@ export class Interaction {
   private setFocus(target: Target | null): void {
     if (target === this.focused) return;
     this.focused = target;
+    let edgeCount = 0;
     for (const mesh of target?.hintMeshes ?? []) {
       if (!isHintableMesh(mesh)) continue;
       this.prepareMaterial(mesh.material);
-      if (!mesh.edgesRenderer) mesh.enableEdgesRendering(EDGE_EPSILON);
-      mesh.edgesColor = OUTLINE.clone();
+      // Cap edge-graph construction on heavily subdivided/multi-part props so first-hover never hitches.
+      if (!mesh.edgesRenderer && edgeCount < 16 && mesh.getTotalVertices() <= 12000) {
+        mesh.enableEdgesRendering(EDGE_EPSILON);
+      }
+      if (mesh.edgesRenderer) {
+        edgeCount++;
+        mesh.edgesColor = OUTLINE.clone();
+        mesh.edgesRenderer.isEnabled = true;
+      }
       this.hintStrength.set(mesh, this.hintStrength.get(mesh) ?? 0);
-      if (mesh.edgesRenderer) mesh.edgesRenderer.isEnabled = true;
     }
     if (target) this.bus.emit("interact:focus", { id: target.id });
   }
@@ -232,7 +271,7 @@ export class Interaction {
     const step = this.reducedMotion?.matches
       ? 1
       : Math.min(engine.getDeltaTime() / 1000, 0.05) / FADE_SECONDS;
-    const height = engine.getRenderingCanvas()?.clientHeight || engine.getRenderHeight();
+    const height = this.cssHeight || engine.getRenderHeight();
     for (const [mesh, strength] of this.hintStrength) {
       const visible =
         !mesh.isDisposed() && mesh.isEnabled() && mesh.isVisible && mesh.visibility > 0;
