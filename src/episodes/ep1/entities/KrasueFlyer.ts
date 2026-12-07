@@ -6,12 +6,13 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Constants } from "@babylonjs/core/Engines/constants";
-import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import { loadCachedGlb, realiseInstances } from "@/core/areaLoader";
 import { krasueScreamMouth } from "@/shared/entities/krasueExpression";
 import { KrasueGlide, STRAND_STEP, Strand, type StrandSpec } from "./krasueMotion";
@@ -77,6 +78,7 @@ export class KrasueFlyer {
   private readonly glowHalo: Mesh;
   private readonly glowCoreMat: StandardMaterial;
   private readonly glowHaloMat: StandardMaterial;
+  private readonly visceraMist: ParticleSystem | null = null;
   private readonly glide = new KrasueGlide();
   private readonly chains: Chain[] = [];
   private readonly head: TransformNode;
@@ -103,6 +105,8 @@ export class KrasueFlyer {
   private watch = 0;
   /** The wall it hovers at: its body never drifts nearer than the brain's point. */
   private readonly wall = { centre: new Vector3(), normal: new Vector3(), set: false };
+  private readonly refreshCache = new Map<TransformNode, TransformNode[]>();
+  private readonly simYaw = new Quaternion();
 
   static async prepare(scene: Scene): Promise<void> {
     if (assets.has(scene)) return;
@@ -138,6 +142,10 @@ export class KrasueFlyer {
       material.transparencyMode = PBRMaterial.PBRMATERIAL_OPAQUE;
       material.enableSpecularAntiAliasing = true;
       material.emissiveIntensity = 0.3;
+      // Wet rain-slicked sheen on hanging viscera and damp hair in monsoon night air
+      material.clearCoat.isEnabled = true;
+      material.clearCoat.intensity = 0.62;
+      material.clearCoat.roughness = 0.14;
       this.materials.push(material);
     }
     const byName = new Map(asset.transformNodes.map((n) => [n.name, n]));
@@ -222,8 +230,8 @@ export class KrasueFlyer {
     this.glow.diffuse.set(0.16, 0.96, 0.42);
     this.glow.specular.set(0.14, 0.72, 0.32);
     this.glow.intensity = 0;
-    this.glow.range = 16;
-    this.glow.renderPriority = 4;
+    this.glow.range = 18;
+    this.glow.renderPriority = 8;
     this.glow.shadowEnabled = false;
 
     // Subtle internal organ core tucked inside the heart cluster (no artificial floating ball)
@@ -270,8 +278,36 @@ export class KrasueFlyer {
     this.glowHalo.material = haloMat;
     this.glowHalo.isPickable = false;
 
+    // Subtle bioluminescent mist & wet droplets trailing downward from her hanging viscera
+    if (typeof document !== "undefined") {
+      const drip = new ParticleSystem("krasue_viscera_drip", 45, scene);
+      drip.particleTexture = haloTex;
+      drip.emitter = this.glowCore;
+      drip.minEmitBox.set(-0.14, -0.25, -0.14);
+      drip.maxEmitBox.set(0.14, 0.05, 0.14);
+      drip.direction1 = new Vector3(-0.12, -0.7, -0.12);
+      drip.direction2 = new Vector3(0.12, -1.25, 0.12);
+      drip.gravity = new Vector3(0, -1.8, 0);
+      drip.minEmitPower = 0.15;
+      drip.maxEmitPower = 0.42;
+      drip.minLifeTime = 0.45;
+      drip.maxLifeTime = 1.05;
+      drip.minSize = 0.035;
+      drip.maxSize = 0.11;
+      drip.color1 = new Color4(0.14, 0.96, 0.42, 0.32);
+      drip.color2 = new Color4(0.08, 0.65, 0.25, 0.2);
+      drip.colorDead = new Color4(0.02, 0.15, 0.06, 0);
+      drip.blendMode = ParticleSystem.BLENDMODE_ADD;
+      drip.emitRate = 0;
+      drip.start();
+      this.visceraMist = drip;
+    }
+
     scene.onBeforeRenderObservable.add(() => {
-      if (!this.root.isEnabled()) this.glow.intensity = 0;
+      if (!this.root.isEnabled()) {
+        this.glow.intensity = 0;
+        if (this.visceraMist) this.visceraMist.emitRate = 0;
+      }
     });
     this.root.setEnabled(false);
   }
@@ -384,19 +420,19 @@ export class KrasueFlyer {
 
     this.glow.diffuse.set(cr, cg, cb);
     this.glow.specular.set(cr * 0.55, cg * 0.55, cb * 0.55);
-    this.glow.intensity = this.visible * (2.6 + 2.4 * rs + (attack ? 0.8 : 0)) * flicker;
+    this.glow.intensity = this.visible * (3.2 + 2.8 * rs + (attack ? 1.0 : 0)) * flicker;
 
     this.glowCoreMat.emissiveColor.set(cr * flicker, cg * flicker, cb * flicker);
-    this.glowCoreMat.alpha = this.visible * (0.22 + 0.14 * rs);
+    this.glowCoreMat.alpha = this.visible * (0.28 + 0.16 * rs);
 
     this.glowHaloMat.emissiveColor.set(
-      cr * 0.72 * flicker,
-      cg * 0.72 * flicker,
-      cb * 0.72 * flicker,
+      cr * 0.84 * flicker,
+      cg * 0.84 * flicker,
+      cb * 0.84 * flicker,
     );
-    this.glowHaloMat.alpha = this.visible * (0.15 + 0.12 * rs) * Math.min(1.15, flicker);
-    this.glowHalo.scaling.setAll(0.95 + 0.25 * rs + 0.12 * heartbeat);
-    this.glowCore.scaling.setAll(0.82 + 0.18 * rs + 0.12 * heartbeat);
+    this.glowHaloMat.alpha = this.visible * (0.22 + 0.16 * rs) * Math.min(1.18, flicker);
+    this.glowHalo.scaling.setAll(1.05 + 0.28 * rs + 0.12 * heartbeat);
+    this.glowCore.scaling.setAll(0.88 + 0.18 * rs + 0.12 * heartbeat);
 
     Vector3.TransformCoordinatesFromFloatsToRef(
       0,
@@ -409,6 +445,11 @@ export class KrasueFlyer {
     for (const material of this.materials) {
       material.emissiveColor.set(cr, cg, cb);
       material.emissiveIntensity = this.visible * (0.62 + 0.68 * rs) * flicker;
+    }
+    if (this.visceraMist) {
+      this.visceraMist.emitRate = this.visible > 0.1 ? 14 + rs * 22 : 0;
+      this.visceraMist.color1.set(cr, cg, cb, 0.28 + rs * 0.22);
+      this.visceraMist.color2.set(cr * 0.65, cg * 0.55, cb * 0.45, 0.16 + rs * 0.16);
     }
   }
 
@@ -495,7 +536,7 @@ export class KrasueFlyer {
       pitch = Math.atan2(local.y, Math.hypot(local.x, local.z));
     const reach = 0.35 + 0.35 * this.watch;
     yaw = Math.max(-reach, Math.min(reach, yaw * (0.4 + 0.6 * this.watch)));
-    pitch = Math.max(-0.4, Math.min(0.35, pitch * (0.4 + 0.6 * this.watch)));
+    pitch = Math.max(-0.58, Math.min(0.35, pitch * (0.4 + 0.6 * this.watch)));
     // Idle, it looks about; watching, it holds still and cocks its head.
     yaw += (1 - this.watch) * 0.12 * Math.sin(time * 0.37 + 0.8);
     pitch += (1 - this.watch) * 0.05 * Math.sin(time * 0.29);
@@ -512,11 +553,14 @@ export class KrasueFlyer {
   }
 
   private workJaw(time: number): void {
-    // It breathes through the open mouth; watching, the jaw trembles; shrieking, it gapes.
-    const open =
-      0.035 * (0.5 + 0.5 * Math.sin(time * 1.9)) +
-      this.watch * 0.022 * Math.sin(time * 23) * (0.6 + 0.4 * Math.sin(time * 3.1)) +
-      this.mouthOpen * 0.2;
+    // Calm emerald-green patrol: eerie barely-parted quiet mouth (human & unsettling).
+    // Alert / blood-red hunt / shriek: jaw trembles violently and gapes wide!
+    const r = Math.max(0, Math.min(1, this.redness));
+    const calmBreath = 0.012 * (0.5 + 0.5 * Math.sin(time * 1.7));
+    const redSnarl = r * (0.095 + 0.032 * Math.sin(time * 21));
+    const watchTremble =
+      this.watch * r * 0.025 * Math.sin(time * 26) * (0.6 + 0.4 * Math.sin(time * 3.1));
+    const open = calmBreath + redSnarl + watchTremble + this.mouthOpen * 0.22;
     inFrame(
       this.jawFrame,
       Quaternion.RotationAxis(Vector3.RightReadOnly, open),
@@ -526,10 +570,10 @@ export class KrasueFlyer {
   }
 
   private simulate(dt: number, time: number, fresh: boolean): void {
-    const yaw = Quaternion.RotationAxis(Vector3.UpReadOnly, this.yaw);
+    Quaternion.RotationAxisToRef(Vector3.UpReadOnly, this.yaw, this.simYaw);
     const top = this.throat.getAbsolutePosition();
     for (const c of this.chains) {
-      if (c.gut) gutTargets(c, this.gutOffsets, top, yaw);
+      if (c.gut) gutTargets(c, this.gutOffsets, top, this.simYaw);
       else
         for (let i = 0; i < c.nodes.length; i++)
           Vector3.TransformCoordinatesToRef(
@@ -565,8 +609,19 @@ export class KrasueFlyer {
 
   /** World matrices from `node` down (the glTF bones read their nodes'). */
   private refresh(node: TransformNode): void {
-    node.computeWorldMatrix(true);
-    for (const child of node.getChildTransformNodes(true)) this.refresh(child);
+    let list = this.refreshCache.get(node);
+    if (!list) {
+      list = [node];
+      const collect = (n: TransformNode) => {
+        for (const child of n.getChildTransformNodes(true)) {
+          list!.push(child);
+          collect(child);
+        }
+      };
+      collect(node);
+      this.refreshCache.set(node, list);
+    }
+    for (let i = 0; i < list.length; i++) list[i].computeWorldMatrix(true);
   }
 }
 
@@ -577,27 +632,33 @@ function gutTargets(c: Chain, offsets: readonly Vector3[], top: Vector3, yaw: Qu
 }
 
 const MAX_SWING = (22 * Math.PI) / 180;
+const AIM_TO_CHILD = new Vector3();
+const AIM_REST_DIR = new Vector3();
+const AIM_HEAD = new Vector3();
+const AIM_DELTA = new Vector3();
+const AIM_INV = new Matrix();
+const AIM_SWING = new Quaternion();
+const AIM_IDENTITY = Quaternion.Identity();
 
 /** Turns each joint of a chain so it points at the next simulated point. */
 function aim(c: Chain): void {
   const pts = c.strand.points;
-  const toChild = new Vector3(),
-    restDir = new Vector3(),
-    swing = new Quaternion();
   for (let i = 0; i < c.nodes.length - 1; i++) {
     const n = c.nodes[i];
     const parent = n.parent as TransformNode;
-    const inverse = Matrix.Invert(parent.getWorldMatrix());
-    const head = Vector3.TransformCoordinates(n.position, parent.getWorldMatrix());
-    Vector3.TransformNormalToRef(pts[i + 1].subtract(head), inverse, toChild);
-    c.child[i].rotateByQuaternionToRef(c.rest[i], restDir);
-    if (toChild.lengthSquared() < 1e-10 || restDir.lengthSquared() < 1e-10) continue;
-    Quaternion.FromUnitVectorsToRef(restDir.normalize(), toChild.normalize(), swing);
+    const parentWorld = parent.getWorldMatrix();
+    parentWorld.invertToRef(AIM_INV);
+    Vector3.TransformCoordinatesToRef(n.position, parentWorld, AIM_HEAD);
+    pts[i + 1].subtractToRef(AIM_HEAD, AIM_DELTA);
+    Vector3.TransformNormalToRef(AIM_DELTA, AIM_INV, AIM_TO_CHILD);
+    c.child[i].rotateByQuaternionToRef(c.rest[i], AIM_REST_DIR);
+    if (AIM_TO_CHILD.lengthSquared() < 1e-10 || AIM_REST_DIR.lengthSquared() < 1e-10) continue;
+    Quaternion.FromUnitVectorsToRef(AIM_REST_DIR.normalize(), AIM_TO_CHILD.normalize(), AIM_SWING);
     // However hard the air pulls, a joint turns at most MAX_SWING from its rest.
-    const angle = 2 * Math.acos(Math.min(1, Math.abs(swing.w)));
+    const angle = 2 * Math.acos(Math.min(1, Math.abs(AIM_SWING.w)));
     if (angle > MAX_SWING)
-      Quaternion.SlerpToRef(Quaternion.Identity(), swing, MAX_SWING / angle, swing);
-    swing.multiplyToRef(c.rest[i], n.rotationQuaternion!);
+      Quaternion.SlerpToRef(AIM_IDENTITY, AIM_SWING, MAX_SWING / angle, AIM_SWING);
+    AIM_SWING.multiplyToRef(c.rest[i], n.rotationQuaternion!);
     n.computeWorldMatrix(true);
   }
   const last = c.nodes[c.nodes.length - 1];

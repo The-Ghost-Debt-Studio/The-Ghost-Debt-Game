@@ -491,6 +491,78 @@
   "metal_jug": {
    "resolution": "1k",
    "format": "gltf"
+  },
+  "brass_pan_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "painted_wooden_nightstand": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "round_wooden_table_02": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "wooden_crate_02": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "wooden_axe": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "stone_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "brass_goblets": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "fish_knife": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "gallinera_table": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "wooden_barrels_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "wooden_broom": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "wooden_hammer_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "handsaw_wood": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "hand_plane_no4": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "trowel_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "wooden_axe_02": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "watering_can_metal_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "small_oil_can_01": {
+   "resolution": "1k",
+   "format": "gltf"
   }
  },
  "materials": {
@@ -807,6 +879,94 @@
    }
   },
   "forest_leaves_03": {
+   "resolution": "2k",
+   "maps": {
+    "BC": "Diffuse",
+    "N": "nor_gl",
+    "ORM": "arm"
+   }
+  },
+  "burned_ground_01": {
+   "resolution": "2k",
+   "maps": {
+    "BC": "Diffuse",
+    "N": "nor_gl",
+    "ORM": "arm"
+   }
+  },
+  "mossy_sandstone": {
+   "resolution": "2k",
+   "maps": {
+    "BC": "Diffuse",
+    "N": "nor_gl",
+    "ORM": "arm"
+   }
+  },
+  "dark_rock": {
+   "resolution": "2k",
+   "maps": {
+    "BC": "Diffuse",
+    "N": "nor_gl",
+    "ORM": "arm"
+   }
+  },
+  "metal_plate_02": {
+   "resolution": "2k",
+   "maps": {
+    "BC": "Diffuse",
+    "N": "nor_gl",
+    "ORM": "arm"
+   }
+  },
+  "hessian_230": {
+   "resolution": "2k",
+   "maps": {
+    "BC": "Diffuse",
+    "N": "nor_gl",
+    "ORM": "arm"
+   }
+  },
+  "tatami_mat_borderless": {
+   "resolution": "2k",
+   "maps": {
+    "BC": "Diffuse",
+    "N": "nor_gl",
+    "ORM": "arm"
+   }
+  },
+  "fabric_pattern_05": {
+   "resolution": "2k",
+   "maps": {
+    "BC": "col_01",
+    "N": "nor_gl",
+    "ORM": "arm"
+   }
+  },
+  "rough_plaster_broken": {
+   "resolution": "2k",
+   "maps": {
+    "BC": "Diffuse",
+    "N": "nor_gl",
+    "ORM": "arm"
+   }
+  },
+  "rust_coarse_01": {
+   "resolution": "2k",
+   "maps": {
+    "BC": "Diffuse",
+    "N": "nor_gl",
+    "ORM": "arm"
+   }
+  },
+  "coast_sand_01": {
+   "resolution": "2k",
+   "maps": {
+    "BC": "Diffuse",
+    "N": "nor_gl",
+    "ORM": "arm"
+   }
+  },
+  "rock_face_03": {
    "resolution": "2k",
    "maps": {
     "BC": "Diffuse",

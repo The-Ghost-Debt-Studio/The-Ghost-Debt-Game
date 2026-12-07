@@ -156,7 +156,9 @@ export class StudioKhmerProps {
     clearCoat = 0,
     alpha = 1,
   ): PBRMaterial {
-    const existing = this.solidMats.get(key);
+    // Share identical visual materials across props so mergeStaticMeshes collapses draw calls cleanly.
+    const cacheKey = `${hex.toLowerCase()}|${roughness.toFixed(2)}|${metallic.toFixed(2)}|${clearCoat.toFixed(2)}|${alpha.toFixed(2)}`;
+    const existing = this.solidMats.get(cacheKey);
     if (existing) return existing;
     const mat = new PBRMaterial(`M_khprop_${key}`, this.scene);
     mat.albedoColor = Color3.FromHexString(hex).toLinearSpace();
@@ -174,7 +176,7 @@ export class StudioKhmerProps {
       mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
       mat.needDepthPrePass = true;
     }
-    this.solidMats.set(key, mat);
+    this.solidMats.set(cacheKey, mat);
     return mat;
   }
 

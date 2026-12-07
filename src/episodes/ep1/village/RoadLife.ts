@@ -53,9 +53,13 @@ export class RoadLife {
   update(dt: number): void {
     this.time += dt;
     const feet = this.game.player.feet;
-    const near = feet.z > 30;
+    const near = feet.z > 34;
     this.steam.emitRate = near ? 11 : 0;
     this.smoke.emitRate = near ? 7 : 0;
+    for (const ps of [this.steam, this.smoke]) {
+      if (!near && ps.isStarted() && ps.getActiveCount() === 0) ps.stop();
+      else if (near && !ps.isStarted()) ps.start();
+    }
     // The ember breathes as a cigarette does left alone: a slow glow, now and then brighter.
     const breath = 0.72 + 0.18 * Math.sin(this.time * 1.7) + 0.1 * Math.sin(this.time * 4.3);
     this.ember.emissiveColor.set(breath, 0.24 * breath, 0.05 * breath);
@@ -150,7 +154,6 @@ export class RoadLife {
     ps.addVelocityGradient(1, 0.2);
     ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
     ps.emitRate = 0;
-    ps.start();
     return ps;
   }
 }

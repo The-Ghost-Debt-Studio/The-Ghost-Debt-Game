@@ -135,7 +135,7 @@ export class VillagePuzzles {
         "amb_ep1_village_radio",
         this.barberRadioPos,
         "sfx",
-        { distanceModel: "linear", minDistance: 1.5, maxDistance: 12, volume: 0.22 },
+        { distanceModel: "linear", minDistance: 1.4, maxDistance: 9.5, volume: 0.13 },
       );
       this.barberRadioSound?.play();
     }
@@ -146,7 +146,7 @@ export class VillagePuzzles {
       "amb_ep1_village_shop_buzz",
       new Vector3(nx, ny, nz),
       "sfx",
-      { distanceModel: "linear", minDistance: 1.2, maxDistance: 7.5, volume: 0.09 },
+      { distanceModel: "linear", minDistance: 1.0, maxDistance: 6.0, volume: 0.05 },
     );
     this.shopBuzzSound?.play();
   }
@@ -305,8 +305,8 @@ export class VillagePuzzles {
         this.clockTickTimer += dt;
         if (this.clockTickTimer >= 1.0) {
           this.clockTickTimer %= 1.0;
-          if (Vector3.Distance(g.camera.globalPosition, this.clockPos) < 12) {
-            this.villageAudio?.play("clockTick", this.clockPos, 0.52);
+          if (Vector3.Distance(g.camera.globalPosition, this.clockPos) < 7.5) {
+            this.villageAudio?.play("clockTick", this.clockPos, 0.26);
           }
         }
       }
@@ -400,8 +400,9 @@ export class VillagePuzzles {
     }
 
     // Roadside Shop Clue 1: Noodle Stall 1990s Khmer Calendar on real wooden veranda table (Y = 1.456)
+    // Rotated to face +X/-Z toward the player approaching from the veranda steps, never showing the dark back!
     const [nx, nz] = PUZZLE_SPOTS.noodleClue;
-    addPropAt("interact_shop_noodle_clue", nx, 1.456, nz, Math.PI + 0.45, (root) =>
+    addPropAt("interact_shop_noodle_clue", nx, 1.456, nz, Math.PI * 0.62, (root) =>
       this.models.buildNoodleCalendar(root),
     );
 
@@ -487,12 +488,12 @@ export class VillagePuzzles {
       !flags.get("ep1.pickup.interact_torn_drawing", false),
     );
 
-    // Kitchen house wooden plank floor verified via Blender raycast at Y = 2.505
+    // Kitchen house wooden plank floor (`Y = 2.491..2.509`; seat tray at 2.496 so it kisses every board)
     const [stx, stz] = PUZZLE_SPOTS.sacredThread;
     addPropAt(
       "interact_sacred_thread_pickup",
       stx,
-      2.505,
+      2.496,
       stz,
       0.2,
       (root) => this.models.buildSacredThread(root),
@@ -503,7 +504,7 @@ export class VillagePuzzles {
     addPropAt(
       "interact_ward_marigold_pickup",
       mgx,
-      this.groundAt(mgx, mgz) + 0.01,
+      this.groundAt(mgx, mgz) - 0.004,
       mgz,
       0,
       (root) => this.models.buildMarigoldDish(root),
@@ -512,8 +513,9 @@ export class VillagePuzzles {
 
     for (const st of WARD_STATIONS) {
       const [sx, sz] = st.position;
-      // Stupas terrace apron is elevated masonry at Y = 0.50; Neak Ta & Ruin sit on compound ground
-      const sy = st.id === "stupas" ? 0.5 : this.groundAt(sx, sz);
+      // All three ward stations (Neak Ta, Stupas, Ruin) sit directly on the compound ground;
+      // the stupas' 0.50 m height belongs only to the surrounding perimeter brick wall, not the inner dirt yard.
+      const sy = this.groundAt(sx, sz);
       addPropAt(`interact_ward_${st.id}`, sx, sy, sz, 0, (root) => {
         const handles = this.models.buildWardStation(root, st.id, new Vector3(sx, sy, sz));
         const lit = flags.get(`ep1.puzzle.ward.${st.id}`, false);
@@ -865,7 +867,7 @@ export class VillagePuzzles {
       ).filter((item) => g.inventory.has(item));
       const stPos = new Vector3(
         spec.position[0],
-        spec.id === "stupas" ? 0.5 : this.groundAt(spec.position[0], spec.position[1]),
+        this.groundAt(spec.position[0], spec.position[1]),
         spec.position[1],
       );
 

@@ -11,14 +11,17 @@ const TOUCH_LABELS: Partial<Record<string, StringKey>> = {
 
 /** Render control names consistently while preserving the original localized text. */
 export function setControlText(node: HTMLElement, text: string, touch = false): void {
-  const pattern = /\b(W A S D|C \/ Ctrl|Enter|Shift|Ctrl|Tab|Esc|[EFQCR])\b/g;
+  const pattern = /(·\s+)([AD])\b|\b(W A S D|C \/ Ctrl|Enter|Shift|Ctrl|Tab|Esc|[EFQCR])\b/g;
   const parts: (string | HTMLElement)[] = [];
   let from = 0;
   for (const match of text.matchAll(pattern)) {
     parts.push(text.slice(from, match.index));
+    const prefix = match[1];
+    const token = match[2] ?? match[3];
+    if (prefix) parts.push(prefix);
     const key = document.createElement("kbd");
-    const touchKey = touch ? TOUCH_LABELS[match[0]] : undefined;
-    key.textContent = touchKey ? t(touchKey) : match[0];
+    const touchKey = touch ? TOUCH_LABELS[token] : undefined;
+    key.textContent = touchKey ? t(touchKey) : token;
     parts.push(key);
     from = match.index + match[0].length;
   }

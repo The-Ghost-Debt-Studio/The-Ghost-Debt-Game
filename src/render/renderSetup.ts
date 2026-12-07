@@ -14,6 +14,7 @@ import type { Camera } from "@babylonjs/core/Cameras/camera";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { SubMesh } from "@babylonjs/core/Meshes/subMesh";
 import type { Material } from "@babylonjs/core/Materials/material";
+import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
 import type { QualityPreset } from "./qualityPresets";
 import { VolumetricFog } from "./VolumetricFog";
 import { LOOK } from "./look";
@@ -94,17 +95,28 @@ export function createShadowedPointLight(
  */
 export function cacheShadowReadiness(shadows: ShadowGenerator, scene: Scene): void {
   const original = shadows.isReady.bind(shadows);
-  const readyAt = new Map<number, WeakMap<SubMesh, number>>();
+  const internal = shadows as unknown as { _opacityTexture: BaseTexture | null };
+  const readyAt = new Map<
+    number,
+    WeakMap<SubMesh, { frame: number; opacity: BaseTexture | null }>
+  >();
   const engine = scene.getEngine();
   shadows.isReady = (subMesh, useInstances, isTransparent) => {
     const pass = engine.currentRenderPassId;
     let perPass = readyAt.get(pass);
     if (!perPass) readyAt.set(pass, (perPass = new WeakMap()));
     const frame = scene.getFrameId();
-    const last = perPass.get(subMesh);
-    if (last !== undefined && frame - last < 60) return true;
+    const cached = perPass.get(subMesh);
+    if (cached !== undefined && frame - cached.frame < 60) {
+      // ShadowGenerator._renderSubMeshForShadowMap reads `_opacityTexture` set by isReady()
+      // to bind `diffuseSampler` on alpha-tested shadow casters and skips it when null.
+      if (!cached.opacity || cached.opacity.isReady()) {
+        internal._opacityTexture = cached.opacity;
+        return true;
+      }
+    }
     const ready = original(subMesh, useInstances, isTransparent);
-    if (ready) perPass.set(subMesh, frame);
+    if (ready) perPass.set(subMesh, { frame, opacity: internal._opacityTexture ?? null });
     return ready;
   };
 }
@@ -191,7 +203,7 @@ export function createPostPipeline(
     ssao = new SSAO2RenderingPipeline(
       "ssao",
       scene,
-      { ssaoRatio: preset.ssaoRatio, blurRatio: 1 },
+      { ssaoRatio: preset.ssaoRatio, blurRatio: preset.ssaoRatio },
       [camera],
       false,
       Constants.TEXTURETYPE_HALF_FLOAT,
@@ -244,8 +256,8 @@ export function createPostPipeline(
   main.bloomEnabled = true;
   main.bloomThreshold = 1.2;
   main.bloomWeight = 0.16;
-  main.bloomKernel = preset.name === "low" ? 16 : 32;
-  main.bloomScale = preset.name === "low" ? 0.25 : 0.5;
+  main.bloomKernel = preset.name === "low" || preset.name === "medium" ? 20 : 32;
+  main.bloomScale = preset.name === "low" || preset.name === "medium" ? 0.25 : 0.5;
   main.chromaticAberrationEnabled = true;
   main.chromaticAberration.aberrationAmount = LOOK.aberration;
   main.chromaticAberration.radialIntensity = 1;
@@ -254,6 +266,13 @@ export function createPostPipeline(
   main.grain.animated = false;
 
   const ip = main.imageProcessing;
+  // Isolate the post-process from `scene.imageProcessingConfiguration` so per-frame
+  // exposure/vignette updates in Atmosphere never fire `onUpdateParameters` on scene or
+  // detached AssetContainer materials (which otherwise scan all 3,000+ meshes every tick).
+  scene.imageProcessingConfiguration.applyByPostProcess = true;
+  const postConfig = new ImageProcessingConfiguration();
+  postConfig.applyByPostProcess = true;
+  ip.imageProcessingConfiguration = postConfig;
   ip.toneMappingEnabled = true;
   ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
   ip.exposure = 1.5;
@@ -289,10 +308,16 @@ export function createPostPipeline(
 /**
  * The atmosphere moves exposure, vignette and grain every frame (Art Bible 4),
  * and materials listen to the scene's image-processing settings: each change
- * re-checked every material's shader, though the post-process applies the
- * grade (the village: 2,500 re-checks a second, 27 fps instead of 75). When the
- * post-process does apply it, materials get a fixed configuration of their own,
- * now and as they are created.
+ * re-checked every material's shader (and `_markAllSubMeshesAsDirty` scanned
+ * the entire `scene.meshes` array per attached material — 11 leaked Sketchbook
+ * materials × 3,903 Village meshes = 14 ms/frame). When the post-process applies
+ * the grade, materials get a fixed configuration of their own.
+ *
+ * `onNewMaterialAddedObservable` fires inside `Material`'s base constructor before
+ * `PBRBaseMaterial` / `StandardMaterial` calls `_attachImageProcessingConfiguration(null)`,
+ * so detaching synchronously there gets immediately overwritten by the subclass
+ * constructor. Queue newly added materials and flush them first on `onBeforeRender`
+ * (and sweep any detached-container observers) so zero material observers remain.
  */
 function detachMaterialsFromGrade(scene: Scene): void {
   if (!scene.imageProcessingConfiguration.applyByPostProcess) return;
@@ -302,8 +327,23 @@ function detachMaterialsFromGrade(scene: Scene): void {
     const graded = material as Material & {
       imageProcessingConfiguration?: ImageProcessingConfiguration;
     };
-    if (graded.imageProcessingConfiguration) graded.imageProcessingConfiguration = fixed;
+    if (graded.imageProcessingConfiguration && graded.imageProcessingConfiguration !== fixed) {
+      graded.imageProcessingConfiguration = fixed;
+    }
   };
   scene.materials.forEach(detach);
-  scene.onNewMaterialAddedObservable.add(detach);
+  const pending = new Set<Material>();
+  scene.onNewMaterialAddedObservable.add((material) => pending.add(material));
+  scene.onMaterialRemovedObservable.add((material) => pending.delete(material));
+  // Run BEFORE Atmosphere.update() so materials constructed since last frame (e.g. Sketchbook)
+  // are detached before ip.exposure triggers scene.imageProcessingConfiguration.onUpdateParameters.
+  scene.onBeforeRenderObservable.add(
+    () => {
+      if (pending.size === 0) return;
+      for (const material of pending) detach(material);
+      pending.clear();
+    },
+    undefined,
+    true,
+  );
 }

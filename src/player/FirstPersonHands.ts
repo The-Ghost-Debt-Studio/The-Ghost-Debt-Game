@@ -55,8 +55,10 @@ export class FirstPersonHands {
   private duration = 0;
   private time = 0;
   private readonly inverse = Matrix.Identity();
+  private readonly rotMatTmp = Matrix.Identity();
   private readonly grip = new Vector3();
   private readonly offsetTmp = new Vector3();
+  private readonly bookAnchorTmp = new Vector3();
 
   constructor(
     private readonly scene: Scene,
@@ -218,14 +220,27 @@ export class FirstPersonHands {
     this.time += dt;
     const t = this.time;
     const activePre = this.elapsed < this.duration;
+    const readingPre = book?.isEnabled() ?? false;
     const carryingPre = !!this.lamp && this.lampVisible() && !this.phone;
-    const targetFill = this.drawing ? 0.85 : this.phone ? 0.36 : carryingPre ? 0.3 : 0.34;
+    const targetFill = this.drawing
+      ? 0.85
+      : this.phone
+        ? 0.36
+        : readingPre
+          ? 0.28
+          : carryingPre
+            ? 0.3
+            : 0.34;
     const smoothLight = 1 - Math.exp(-dt * 8);
     this.fill.intensity += (targetFill - this.fill.intensity) * smoothLight;
     if (this.phone) {
       // Sculptural warm key from above-left so knuckles & Bakelite show depth (never flat/washed out).
       this.fill.position.set(-0.28, 0.34, 0.12);
       this.fill.diffuse.set(1.0, 0.8, 0.6);
+    } else if (readingPre) {
+      // Centered warm overhead reading key so both thumbs & wrists receive even, lifelike skin light.
+      this.fill.position.set(-0.08, 0.38, -0.34);
+      this.fill.diffuse.set(1.0, 0.88, 0.74);
     } else {
       this.fill.position.set(-0.34, 0.28, 0.14);
       this.fill.diffuse.set(1, 0.84, 0.68);
@@ -251,12 +266,19 @@ export class FirstPersonHands {
     const reading = book?.isEnabled() ?? false;
     const show = !hidden || this.phone;
     const carrying = !!this.lamp && this.lampVisible() && !this.phone;
-    this.left.setEnabled(show && (carrying || reading));
-    this.right.setEnabled(show && (active || this.phone || reading));
-    if (this.lamp) this.lamp.setEnabled(show && carrying && !reading);
-    this.match.setEnabled(active && this.action === "strike" && !this.phone && !reading);
-    this.flame.setEnabled(this.match.isEnabled() && this.elapsed >= 0.22 && this.elapsed < 0.72);
-    this.receiver.setEnabled(this.phone);
+    const leftOn = show && (carrying || reading);
+    const rightOn = show && (active || this.phone || reading);
+    if (this.left.isEnabled() !== leftOn) this.left.setEnabled(leftOn);
+    if (this.right.isEnabled() !== rightOn) this.right.setEnabled(rightOn);
+    if (this.lamp) {
+      const lampOn = show && carrying && !reading;
+      if (this.lamp.isEnabled() !== lampOn) this.lamp.setEnabled(lampOn);
+    }
+    const matchOn = active && this.action === "strike" && !this.phone && !reading;
+    if (this.match.isEnabled() !== matchOn) this.match.setEnabled(matchOn);
+    const flameOn = matchOn && this.elapsed >= 0.22 && this.elapsed < 0.72;
+    if (this.flame.isEnabled() !== flameOn) this.flame.setEnabled(flameOn);
+    if (this.receiver.isEnabled() !== this.phone) this.receiver.setEnabled(this.phone);
 
     // Dynamic hand accent light: warm flickering wick firelight while carrying the lamp or
     // lighting a match, and a crisp cool-warm rim highlight during the telephone call.
@@ -268,22 +290,28 @@ export class FirstPersonHands {
         this.right.position.z - 0.02,
       );
       this.accentLight.diffuse.set(1, 0.58, 0.2);
-      this.accentLight.intensity = 1.05 * matchFlicker;
+      this.accentLight.intensity = 0.58 * matchFlicker;
     } else if (show && carrying && !reading && this.lamp) {
       const wickFlicker =
-        0.86 + 0.09 * Math.sin(t * 17) * Math.sin(t * 5.3) + 0.05 * Math.sin(t * 11.4);
+        0.88 + 0.08 * Math.sin(t * 17) * Math.sin(t * 5.3) + 0.04 * Math.sin(t * 11.4);
+      // Warm gentle firelight positioned near the hurricane glass so skin & sleeve stay rich without blowing out
       this.accentLight.position.set(
-        this.lamp.position.x + 0.03,
-        this.lamp.position.y + 0.14,
-        this.lamp.position.z - 0.05,
+        this.lamp.position.x + 0.04,
+        this.lamp.position.y + 0.08,
+        this.lamp.position.z + 0.02,
       );
-      this.accentLight.diffuse.set(1, 0.64, 0.28);
-      const targetAccent = (activePre && this.action === "strike" ? 0.35 : 0.96) * wickFlicker;
+      this.accentLight.diffuse.set(1, 0.62, 0.28);
+      const targetAccent = (activePre && this.action === "strike" ? 0.2 : 0.36) * wickFlicker;
       this.accentLight.intensity += (targetAccent - this.accentLight.intensity) * smoothLight;
     } else if (this.phone) {
       this.accentLight.position.set(0.32, 0.24, 0.2);
       this.accentLight.diffuse.set(0.76, 0.82, 0.94);
       this.accentLight.intensity += (0.24 - this.accentLight.intensity) * smoothLight;
+    } else if (reading) {
+      // Soft right-front warm fill while reading so neither thumb nor outer hand falls into pitch-black shadow.
+      this.accentLight.position.set(0.32, 0.18, -0.22);
+      this.accentLight.diffuse.set(1.0, 0.86, 0.72);
+      this.accentLight.intensity += (0.28 - this.accentLight.intensity) * smoothLight;
     } else {
       this.accentLight.intensity += (0 - this.accentLight.intensity) * smoothLight;
     }
@@ -308,20 +336,28 @@ export class FirstPersonHands {
     this.camera.getWorldMatrix().invertToRef(this.inverse);
     if (reading && book) {
       book.computeWorldMatrix(true);
-      for (const [hand, x] of [
-        [this.left, -0.178],
-        [this.right, 0.178],
+      for (const [hand, side] of [
+        [this.left, -1],
+        [this.right, 1],
       ] as const) {
-        const side = hand === this.left ? -1 : 1;
-        hand.rotation.y = -side * 1.05;
-        hand.rotation.z = side * 0.28;
-        const anchor = new Vector3(x, 0.004, -0.128);
+        // Zero-clipping anatomical side-edge book hold: the thumb-to-index web hugs outside the
+        // leather board (|x| >= 0.153), the entire thumb arches cleanly over the outer edge onto
+        // the lower margin, and all four fingers support firmly behind the leather cover.
+        const restRx = 0.58;
+        const restRy = -side * 1.58;
+        const restRz = -side * 0.72;
+        hand.rotation.set(restRx, restRy, restRz);
+        const anchor = this.bookAnchorTmp.set(side * 0.207, -0.004, -0.1);
         if (turn) {
           const motion = bookTurnFrame(turn);
           if (side === turn.direction) {
-            hand.rotation.y += side * motion.curl * motion.carry * 0.65;
-            hand.rotation.x -= motion.curl * motion.carry * 0.45;
-            hand.rotation.z -= side * motion.carry * 0.35;
+            // Smooth wrist pronation from cradling the cover edge to pinching the moving corner.
+            const pinchRx = -0.32;
+            const pinchRy = -side * 1.12;
+            const pinchRz = side * 0.22;
+            hand.rotation.x = restRx + (pinchRx - restRx) * motion.carry;
+            hand.rotation.y = restRy + (pinchRy - restRy) * motion.carry;
+            hand.rotation.z = restRz + (pinchRz - restRz) * motion.carry;
             const rig = side < 0 ? this.leftRig : this.rightRig;
             rig.blend(dt, {
               journal: 1 - motion.carry,
@@ -330,7 +366,7 @@ export class FirstPersonHands {
             });
           } else {
             anchor.y -= motion.settle * 0.002;
-            hand.rotation.z += side * motion.settle * 0.035;
+            hand.rotation.z += side * motion.settle * 0.03;
           }
         }
         Vector3.TransformCoordinatesToRef(anchor, book.getWorldMatrix(), this.grip);
@@ -379,12 +415,13 @@ export class FirstPersonHands {
         this.grip,
       );
       Vector3.TransformCoordinatesToRef(this.grip, this.inverse, this.left.position);
-      const leftRotMat = Matrix.RotationYawPitchRoll(
+      Matrix.RotationYawPitchRollToRef(
         this.left.rotation.y,
         this.left.rotation.x,
         this.left.rotation.z,
+        this.rotMatTmp,
       );
-      Vector3.TransformNormalToRef(LEFT_LAMP_GRIP_POCKET, leftRotMat, this.offsetTmp);
+      Vector3.TransformNormalToRef(LEFT_LAMP_GRIP_POCKET, this.rotMatTmp, this.offsetTmp);
       this.left.position.subtractInPlace(this.offsetTmp);
     }
     if (this.phone) {

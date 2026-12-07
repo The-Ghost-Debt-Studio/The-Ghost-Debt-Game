@@ -5,6 +5,7 @@ import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { RelicCraft } from "@/shared/RelicCraft";
+import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { seededRandom } from "@/audio/synth";
 import { TelephoneCord } from "@/player/TelephoneCord";
 import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -226,6 +227,10 @@ export class WallTelephone {
       0.0025,
       cord,
     );
+    mergeRigidHierarchy(this.receiver);
+    mergeRigidHierarchy(this.root, {
+      skip: (m) => m.isDescendantOf(this.receiver) || /_cord/.test(m.name),
+    });
   }
 
   updateTelephoneCord(heldEnd: Vector3 | null = null): void {

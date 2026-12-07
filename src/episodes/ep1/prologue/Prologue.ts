@@ -38,6 +38,7 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { SaveData } from "@/systems/saves/SaveData";
 import { SavePoint } from "@/systems/saves/SavePoint";
 import { warmSceneViews } from "@/render/warmSceneViews";
+import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { EpisodeClockUi } from "../clock/EpisodeClock";
 
 const ILLUSTRATION = "interact_illustration";
@@ -160,6 +161,7 @@ export class Prologue {
   private gateAngle = 0;
   private gateHinge: StairGateHinge | null = null;
   private wasFlashing = false;
+  private readonly thunderTimers = new Set<ReturnType<typeof setTimeout>>();
   private readonly taking = new Set<string>();
   private readonly objectives = new Objectives();
   private clock: EpisodeClockUi | null = null;
@@ -179,6 +181,8 @@ export class Prologue {
   async load(): Promise<void> {
     const game = this.game;
     this.area = await loadArea(game.scene, "ep1", "ep1_area_studio", {
+      cellSize: 10,
+      planar: true,
       keep: [
         "window_glass",
         "drawer_knob",
@@ -273,7 +277,6 @@ export class Prologue {
     const stairGate = this.node(DOOR);
     let stairGateVisible: AbstractMesh[] | undefined;
     if (stairGate) {
-      stairGateVisible = meshesOf(stairGate);
       this.gateHinge = attachStairGateHinge(game.scene, stairGate);
       const gatePickup = CreateBox(
         "studio_stair_gate_pickup",
@@ -284,6 +287,20 @@ export class Prologue {
       gatePickup.position.y = 0.95;
       gatePickup.visibility = 0;
       gatePickup.setParent(stairGate);
+    }
+
+    // Collapse multi-part rigid studio props, doors & quest items into 1 draw call per material
+    // (preserving pickable hardware, moving earpieces, contact shadows, and invisible pickup volumes).
+    const mergedRigid = this.mergeStudioRigidProps();
+    if (mergedRigid.length) {
+      this.lights.refreshMeshLists(mergedRigid);
+      this.scares.refreshMirrorRenderList();
+    }
+    this.freezeStaticStudioDecor();
+    if (stairGate) {
+      stairGateVisible = meshesOf(stairGate).filter(
+        (m) => m.visibility > 0 && m.name !== "studio_stair_gate_pickup",
+      );
     }
 
     // P01: fade in at the drafting table, looking down at the illustration.
@@ -419,6 +436,7 @@ export class Prologue {
     // looked at them: a second's stall turning to the airwell's doorway (November 24, 2026).
     if (game.pipeline.taa) game.pipeline.taa.isEnabled = false;
     const hide = this.scares.prepareWarm();
+    const hideQuests = this.quests.prepareWarm();
     const warmedInk: AbstractMesh[] = [];
     for (const mesh of this.ink.warmupMeshes()) {
       if (!mesh.isVisible) {
@@ -427,20 +445,24 @@ export class Prologue {
       }
     }
     try {
-      await warmSceneViews(game.scene, game.camera, [
-        view([-2.3, -0.6], [-2.3, 1.3, -5.5]),
-        view([-2.5, -3.0], [-0.3, 1.0, -2.7]),
-        view([-1.2, -6.5], [-3.2, 1.0, -8.5]),
-        view([-0.9, -10.3], [-1.9, 1.0, -13.5]),
-        view([-2.5, -11.5], [-1.2, 1.4, -13.8]),
-        view([-3.0, -11.5], [-3.8, 0.7, -12.32]),
-        // Rear 1932 tiled bathroom annex (mirror, cistern, toilet, towels & dynamic haunt decals).
-        view([-1.7, -14.7], [-1.7, 1.4, -16.6]),
-        // Downstairs 1932 Phnom Penh shophouse foyer & stairwell descent.
-        view([-3.85, -6.48], [-3.95, -1.6, -11.5]),
+      await Promise.all([
+        warmSceneViews(game.scene, game.camera, [
+          view([-2.3, -0.6], [-2.3, 1.3, -5.5]),
+          view([-2.5, -3.0], [-0.3, 1.0, -2.7]),
+          view([-1.2, -6.5], [-3.2, 1.0, -8.5]),
+          view([-0.9, -10.3], [-1.9, 1.0, -13.5]),
+          view([-2.5, -11.5], [-1.2, 1.4, -13.8]),
+          view([-3.0, -11.5], [-3.8, 0.7, -12.32]),
+          // Rear 1932 tiled bathroom annex (mirror, cistern, toilet, towels & dynamic haunt decals).
+          view([-1.7, -14.7], [-1.7, 1.4, -16.6]),
+          // Downstairs 1932 Phnom Penh shophouse foyer & stairwell descent.
+          view([-3.85, -6.48], [-3.95, -1.6, -11.5]),
+        ]),
+        game.audio?.prewarmSpaces(["studio", "studioBack", "bathroom"]) ?? Promise.resolve(),
       ]);
     } finally {
       for (const mesh of warmedInk) mesh.isVisible = false;
+      hideQuests();
       hide();
     }
   }
@@ -462,6 +484,10 @@ export class Prologue {
       () => !game.paused && !game.cutscene && !game.satchel.isOpen && !game.sketchbook?.isOpen,
     );
     game.scene.onDisposeObservable.addOnce(() => {
+      for (const id of this.thunderTimers) clearTimeout(id);
+      this.thunderTimers.clear();
+      for (const rain of this.rain) rain.dispose();
+      this.quests?.dispose();
       this.clock?.dispose();
       this.objectives.dispose();
     });
@@ -476,7 +502,9 @@ export class Prologue {
     this.lights.update(dt);
     this.details.updateTelephoneCord(game.hands.phoneCordPoint);
     this.details.updateAtmosphere(dt, this.lights.power * (0.35 + 0.65 * this.lights.mains));
-    for (const rain of this.rain) rain.update(dt, this.lights.lightning.intensity / 60);
+    const frontRainVisible = game.camera.globalPosition.z > -7.5;
+    for (const rain of this.rain)
+      rain.update(dt, this.lights.lightning.intensity / 60, frontRainVisible);
     this.ink.update(dt);
     this.score.update(dt);
     this.bell.update(dt);
@@ -495,7 +523,14 @@ export class Prologue {
     if (flashing && !this.wasFlashing) {
       const stormAt =
         this.area.level.markers.get("lightning")?.position ?? new Vector3(-2.6, 3.8, 4.0);
-      setTimeout(() => this.scares.playStormThunder(stormAt), 1500 + Math.random() * 2500);
+      const timer = setTimeout(
+        () => {
+          this.thunderTimers.delete(timer);
+          this.scares.playStormThunder(stormAt);
+        },
+        1500 + Math.random() * 2500,
+      );
+      this.thunderTimers.add(timer);
     }
     this.wasFlashing = flashing;
   }
@@ -911,6 +946,92 @@ export class Prologue {
 
   // ------------------------------------------------------------ plumbing
 
+  /**
+   * Merges static multi-mesh children inside studio doors, pickups, altar props and quest
+   * items into one draw call per material while preserving animated parts and focus groups.
+   */
+  private mergeStudioRigidProps(): AbstractMesh[] {
+    const added: AbstractMesh[] = [];
+    const skipSpecial = (m: AbstractMesh) =>
+      /_contact_shadow|_pickup_volume|_shadow$|pickup$|^vfx_/i.test(m.name) ||
+      m.visibility <= 0 ||
+      !m.isVisible;
+
+    for (const doorId of Object.keys(STUDIO_DOORS) as StudioDoorId[]) {
+      const doorNode = this.node(doorId);
+      if (!doorNode) continue;
+      added.push(
+        ...mergeRigidHierarchy(doorNode, {
+          skip: skipSpecial,
+          group: (m) =>
+            /(knob|handle|lockplate|lockcase|_plate_)/i.test(m.name) ? "handle" : "leaf",
+        }),
+      );
+    }
+
+    const stairGate = this.node(DOOR);
+    if (stairGate) {
+      added.push(
+        ...mergeRigidHierarchy(stairGate, {
+          skip: (m) => skipSpecial(m) || /hinge_pin/i.test(m.name),
+        }),
+      );
+    }
+
+    const phone = this.node(PHONE);
+    if (phone) {
+      const earpiece = this.node("telephone_earpiece");
+      added.push(
+        ...mergeRigidHierarchy(phone, {
+          skip: (m) =>
+            skipSpecial(m) ||
+            /earpiece/i.test(m.name) ||
+            m === earpiece ||
+            (earpiece !== null && m.isDescendantOf(earpiece)),
+        }),
+      );
+    }
+
+    const rigidNames = [
+      "interact_satchel",
+      "interact_lamp",
+      "interact_sketchbook",
+      "fall_altar_vase",
+      "fall_altar_bowl",
+      "fall_altar_print",
+      "fall_altar_lamp",
+      "fall_altar_candle_0",
+      "fall_altar_candle_1",
+      "fall_altar_candle_2",
+      "haunt_drop_book",
+      "haunt_slide_book",
+      "quest_kerosene_tin",
+      "quest_savings_tin",
+      "quest_letter_0",
+      "quest_letter_1",
+      "quest_letter_2",
+    ];
+    for (const name of rigidNames) {
+      const node = this.node(name);
+      if (!node) continue;
+      added.push(...mergeRigidHierarchy(node, { skip: skipSpecial }));
+    }
+    return added;
+  }
+
+  /** Freezes non-moving kept GLB fixtures and disables picking on purely decorative meshes. */
+  private freezeStaticStudioDecor(): void {
+    const staticDecor =
+      /^(bath_win_louvre_|bath_lamp_|poster90_|sconce_|airwell_bulb|back_room_pendant|desk_lamp_|window_glass)/;
+    for (const mesh of this.game.scene.meshes) {
+      if (mesh.isDisposed() || !staticDecor.test(mesh.name)) continue;
+      mesh.computeWorldMatrix(true);
+      mesh.freezeWorldMatrix();
+      mesh.doNotSyncBoundingInfo = true;
+      mesh.isPickable = false;
+    }
+  }
+
   private node(name: string): TransformNode | null {
     const scene = this.game.scene;
     return scene.getMeshByName(name) ?? scene.getTransformNodeByName(name);
@@ -1064,7 +1185,10 @@ export class Prologue {
     ];
     // Start in the front plastered studio; update() smoothly crossfades into back bedroom & bathroom.
     audio.setSpace("studio", 0);
+    const yieldSlice = () => new Promise<void>((r) => setTimeout(r, 0));
     const sampleRate = audio.context.sampleRate;
+    await yieldSlice();
+    if (this.game.scene.isDisposed) return;
     // The room's own air, and Phnom Penh beyond the rain: it joins with the phone.
     const room = (this.room = await audio.sound(
       "studio_room",
@@ -1076,21 +1200,24 @@ export class Prologue {
     if (this.game.flags.get("ep1.phone.answered", false)) room.play();
     this.loops.push(room);
     this.score = new DreadScore(audio);
-    await Promise.all([
-      this.score.load([
-        `${base}amb_ep1_studio_dread_bed.ogg`,
-        `${base}amb_ep1_studio_dread_bed.m4a`,
-      ]),
-      this.scares.makeSounds(),
+    await yieldSlice();
+    if (this.game.scene.isDisposed) return;
+    await this.score.load([
+      `${base}amb_ep1_studio_dread_bed.ogg`,
+      `${base}amb_ep1_studio_dread_bed.m4a`,
     ]);
-    const made = await Promise.all(
-      list.map(async ([name, clip, make, bus, position, options], i) => {
-        const buffer =
-          (clip ? await loadClip(clip) : null) ??
-          audio.buffer(make(sampleRate, seededRandom(1932 + i)), sampleRate);
-        return audio.spatialSound(name, buffer, bus, position, options);
-      }),
-    );
+    await yieldSlice();
+    if (this.game.scene.isDisposed) return;
+    await this.scares.makeSounds();
+    const made: StaticSound[] = [];
+    for (let i = 0; i < list.length; i++) {
+      const [name, clip, make, bus, position, options] = list[i];
+      const loaded = clip ? await loadClip(clip) : null;
+      if (!loaded) await yieldSlice();
+      if (this.game.scene.isDisposed) return;
+      const buffer = loaded ?? audio.buffer(make(sampleRate, seededRandom(1932 + i)), sampleRate);
+      made.push(await audio.spatialSound(name, buffer, bus, position, options));
+    }
     list.forEach(([name, , , , , options], i) => {
       this.sfx.set(name, made[i]);
       if (options.loop && name === "rain") {

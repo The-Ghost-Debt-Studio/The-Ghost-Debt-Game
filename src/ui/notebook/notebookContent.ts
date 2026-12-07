@@ -58,37 +58,50 @@ export function notebookContent(
       text: clues.get(entry.id) ?? entry.text,
     });
   }
-  const people: [string, string, string][] = [
-    ["P-SORA", "Sora", "An illustrator returning to her family’s village."],
+  const people: [string, string, string, string, string][] = [
+    [
+      "P-SORA",
+      "Sora",
+      "Illustrator · Phnom Penh · 1932",
+      "An illustrator returning to her family’s village after the call at 20:12.",
+      "emblem:sora",
+    ],
     [
       "P-YAYMEY",
       "Yay Mey / Mak Yey",
+      "Grandmother · Family elder",
       flags.get("ep1.phone.answered", false)
-        ? "My grandmother. She called from home; she knows the funeral duties."
+        ? "My grandmother. She called from home; she knows the funeral duties and blessed the red-tied matches."
         : "My grandmother, back in our family’s village.",
+      "emblem:yaymey",
     ],
     [
       "P-SOK",
       "Uncle Sok",
-      "His death brought me home. His house is the centre of tonight’s vigil.",
+      "Deceased · Seventh night vigil",
+      "His death brought me home. His stilt house and locked room lie at the centre of tonight’s vigil.",
+      "emblem:sok",
     ],
   ];
   if (flags.get("ep1.arrival.callComplete", false) || written.has("P-VUTHY"))
     people.push([
       "P-VUTHY",
       "Vuthy",
+      "Cousin · Village kin",
       "My cousin. He has taken Grandmother somewhere she can rest and promises to return at dawn.",
+      "emblem:vuthy",
     ]);
-  for (const [id, name, description] of people) {
+  for (const [id, name, role, description, emblem] of people) {
     const source = EP1_SKETCHBOOK.entries.find((e) => e.id === id);
     entries.push({
       id,
       beat: "live",
       section: "people",
       heading: name,
+      subtitle: role,
       text: description,
       khmer: source?.khmer,
-      drawing: { id: "portrait", height: 102 },
+      drawing: { id: emblem, height: 50 },
       pageBreakBefore: true,
     });
   }

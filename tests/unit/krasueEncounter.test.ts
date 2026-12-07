@@ -14,6 +14,7 @@ vi.mock("@/episodes/ep1/entities/KrasueFlyer", () => ({
   },
 }));
 import { KrasueEncounter } from "@/episodes/ep1/entities/KrasueEncounter";
+import { atticRoofSurfaceY } from "@/episodes/ep1/data/krasue";
 
 async function rig() {
   const doc = Object.assign(new EventTarget(), {
@@ -60,9 +61,18 @@ async function rig() {
       // Look east (+X) directly toward waypoint 0 (38, 3.6, 36)
       getDirectionToRef: (_axis: Vector3, to: Vector3) => to.set(1, 0.1, 0).normalize(),
     },
-    player: { feet: new Vector3(28, 0, 36) },
+    player: {
+      feet: new Vector3(28, 0, 36),
+      stance: "stand" as "stand" | "crouch",
+      speed: 0,
+      jolt: vi.fn(),
+      stabilizeCamera: vi.fn(),
+    },
     input: { pointerLocked: true },
-    flags: { get: (k: string, d = false) => flagValues.get(k) ?? d },
+    flags: {
+      get: (k: string, d = false) => flagValues.get(k) ?? d,
+      set: (k: string, v: boolean) => flagValues.set(k, v),
+    },
     atmosphere: { scare: vi.fn() },
     subtitles: { say: vi.fn(() => Promise.resolve()) },
     scene: { onDisposeObservable: { addOnce: vi.fn() } },
@@ -106,6 +116,12 @@ describe("Rice-Field KrasueEncounter integration", () => {
     expect(r.lamp.putOut).toHaveBeenCalled();
     expect(r.villageAudio.playScare).toHaveBeenCalledWith("krasueAttack", expect.any(Vector3));
     expect(r.game.atmosphere.scare).toHaveBeenCalled();
+    expect(r.game.player.jolt).not.toHaveBeenCalled();
+    // Once retreating or dormant, danger drops to 0 and camera is stabilized cleanly.
+    r.tick(2.4);
+    expect(["retreating", "dormant"]).toContain(r.encounter.brain.state);
+    expect(r.encounter.danger).toBe(0);
+    expect(r.game.player.stabilizeCamera).toHaveBeenCalled();
     r.encounter.stop();
   });
 
@@ -128,6 +144,117 @@ describe("Rice-Field KrasueEncounter integration", () => {
     r.doc.hidden = true;
     r.doc.dispatchEvent(new Event("visibilitychange"));
     expect(r.humSound.stop).toHaveBeenCalled();
+    r.encounter.stop();
+  });
+
+  it("summons the Krasue overhead above the attic roof rafters and lets Sora escape by closing the lamp and crouching", async () => {
+    const r = await rig();
+    r.game.player.feet.set(1.2, 5.27, -17.5);
+    r.game.camera.globalPosition.set(1.2, 6.87, -17.5);
+    r.game.player.stance = "stand";
+    r.lamp.state = "open";
+
+    // Entering the rooftop room quickly summons the Krasue gliding ALREADY INSIDE the visible
+    // sloped-rafter span (|x| < 5, never hidden behind the solid end gables at |x| = 6).
+    r.tick(1.0);
+    expect(r.encounter.brain.rooftopMode).toBe(true);
+    expect(r.encounter.brain.state).toBe("drifting");
+    expect(Math.abs(r.encounter.brain.position.x)).toBeLessThan(5.0);
+    expect(r.encounter.brain.position.y).toBeGreaterThan(
+      atticRoofSurfaceY(r.encounter.brain.position.z),
+    );
+    expect(r.encounter.banner).toContain("KRASUE OVER THE ROOF");
+    expect(r.encounter.banner).toContain("CLOSE LAMP (F)");
+    expect(r.encounter.banner).toContain("CROUCH");
+
+    // Leaving the lamp open alerts her to blood-red hovering right outside the sloped rafters in
+    // front of Sora at a natural 20°-48° upward angle (never 90° straight above Sora's scalp!).
+    r.tick(2.4);
+    expect(r.encounter.brain.state).toBe("alert");
+    expect(r.encounter.model.redness).toBeGreaterThan(0.5);
+    const toK = r.encounter.brain.position.subtract(r.game.camera.globalPosition);
+    const elevDeg = (Math.atan2(toK.y, Math.hypot(toK.x, toK.z)) * 180) / Math.PI;
+    expect(elevDeg).toBeGreaterThan(20);
+    expect(elevDeg).toBeLessThan(48);
+
+    // Closing the lamp alone still prompts Sora to crouch.
+    r.lamp.state = "out";
+    r.lamp.burning = false;
+    expect(r.encounter.banner).toContain("CROUCH TO HIDE (C)");
+
+    // Crouching with the lamp closed switches banner to hold still and causes her to lose Sora & retreat!
+    r.game.player.stance = "crouch";
+    expect(r.encounter.banner).toContain("STAY HIDDEN");
+    r.tick(2.4);
+    expect(r.encounter.brain.escapes).toBe(1);
+    expect(r.encounter.brain.state).toBe("retreating");
+    expect(r.encounter.danger).toBe(0);
+    expect(r.game.player.jolt).not.toHaveBeenCalled();
+    expect(r.game.player.stabilizeCamera).toHaveBeenCalled();
+    r.encounter.stop();
+  });
+
+  it("swoops down against the outer roof rafters and blows out Sora's lamp if she stays lit and standing", async () => {
+    const r = await rig();
+    r.game.player.feet.set(1.2, 5.27, -17.5);
+    r.game.camera.globalPosition.set(1.2, 6.87, -17.5);
+    r.game.player.stance = "stand";
+    r.lamp.state = "open";
+
+    r.encounter.summonRooftop("south");
+    r.tick(8.5);
+    expect(r.encounter.brain.passes).toBe(1);
+    expect(r.lamp.putOut).toHaveBeenCalled();
+    expect(r.villageAudio.playScare).toHaveBeenCalledWith("krasueAttack", expect.any(Vector3));
+    // Always stays strictly outside above the sloped roof rafters (never clips inside attic!)
+    expect(r.encounter.brain.position.y).toBeGreaterThan(
+      atticRoofSurfaceY(r.encounter.brain.position.z),
+    );
+    r.encounter.stop();
+  });
+
+  it("activates the path blockade in the west crossing and repels cleanly with thorny bamboo", async () => {
+    const r = await rig();
+    r.game.player.feet.set(-14.0, 0, -14.2);
+    r.game.camera.globalPosition.set(-14.0, 1.58, -14.2);
+    r.game.player.stance = "stand";
+    r.lamp.state = "open";
+
+    r.tick(0.2);
+    expect(r.encounter.brain.obstacleMode).toBe("pathBlockade");
+    expect(r.encounter.brain.state).toBe("drifting");
+    expect(r.encounter.banner).toContain("KRASUE BLOCKING THE PATH");
+    expect(r.encounter.banner).toContain("THORNY BAMBOO");
+
+    // Repelling with thorny bamboo plays recoil attack audio and shifts to retreating
+    expect(r.encounter.repelWithThorns()).toBe(true);
+    expect(r.encounter.brain.state).toBe("retreating");
+    expect(r.villageAudio.playScare).toHaveBeenCalledWith("krasueAttack", expect.any(Vector3));
+    r.encounter.stop();
+  });
+
+  it("holds the West Barn doorway ambush even while UnderHouseHunt sets threatActive, and marks barnCleared on dark crouch escape", async () => {
+    const r = await rig();
+    r.game.threatActive = true;
+    r.game.player.feet.set(-24.0, 1.2, -22.5);
+    r.game.camera.globalPosition.set(-24.0, 2.75, -22.5);
+    r.game.player.stance = "stand";
+    r.lamp.state = "open";
+
+    r.encounter.summonBarnAmbush();
+    r.tick(0.2);
+    expect(r.encounter.brain.obstacleMode).toBe("barnAmbush");
+    expect(r.encounter.brain.hidden).toBe(false);
+    expect(r.encounter.banner).toContain("KRASUE AT THE BARN DOOR");
+
+    // Douse lamp and crouch in shadow -> Krasue loses Sora, retreats, and marks barnCleared
+    r.lamp.state = "out";
+    r.lamp.burning = false;
+    r.game.player.stance = "crouch";
+    expect(r.encounter.banner).toContain("HOLD STILL IN THE DARK");
+    r.tick(2.8);
+    expect(r.encounter.brain.state).toBe("retreating");
+    expect(r.flagValues.get("ep1.krasue.barnCleared")).toBe(true);
     r.encounter.stop();
   });
 });

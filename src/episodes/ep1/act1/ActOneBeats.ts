@@ -119,7 +119,14 @@ export class ActOneBeats {
       audio.load(ep1AudioUrls("sfx_ep1_preay_step_2")),
     ]);
     if (this.game.scene.isDisposed) return;
+    const yieldSlice = () => new Promise<void>((r) => setTimeout(r, 0));
     const stepClips = [recStep1, recStep2, recStep1];
+    const lineBuf = audio.buffer(lineStatic(rate, seededRandom(97)), rate);
+    await yieldSlice();
+    if (this.game.scene.isDisposed) return;
+    const gustBuf = audio.buffer(coldGust(rate, seededRandom(91)), rate);
+    await yieldSlice();
+    if (this.game.scene.isDisposed) return;
     const [ring, line, gust, creak, ...steps] = await Promise.all([
       audio.spatialSound(
         "arrival_phone_ring",
@@ -128,20 +135,17 @@ export class ActOneBeats {
         this.arrivalModels.phone.position,
         { distanceModel: "linear", minDistance: 4, maxDistance: 28, volume: 0.62, loop: true },
       ),
-      audio.spatialSound(
-        "arrival_phone_line",
-        audio.buffer(lineStatic(rate, seededRandom(97)), rate),
-        "sfx",
-        this.arrivalModels.phone.position,
-        { distanceModel: "linear", minDistance: 1.5, maxDistance: 8, volume: 0.14, loop: true },
-      ),
-      audio.spatialSound(
-        "cold_gust",
-        audio.buffer(coldGust(rate, seededRandom(91)), rate),
-        "threat",
-        CP2_FEET.add(new Vector3(0, 1.5, -2)),
-        { minDistance: 5, volume: 0.8 },
-      ),
+      audio.spatialSound("arrival_phone_line", lineBuf, "sfx", this.arrivalModels.phone.position, {
+        distanceModel: "linear",
+        minDistance: 1.5,
+        maxDistance: 8,
+        volume: 0.14,
+        loop: true,
+      }),
+      audio.spatialSound("cold_gust", gustBuf, "threat", CP2_FEET.add(new Vector3(0, 1.5, -2)), {
+        minDistance: 5,
+        volume: 0.8,
+      }),
       audio.spatialSound(
         "upstairs_creak",
         recCreak ?? audio.buffer(boardCreak(rate, seededRandom(92)), rate),

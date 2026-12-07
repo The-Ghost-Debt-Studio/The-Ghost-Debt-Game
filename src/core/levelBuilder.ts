@@ -131,6 +131,7 @@ export function buildLevel(scene: Scene, nodes: readonly Node[]): Level {
 function hide(mesh: AbstractMesh): void {
   mesh.isVisible = false;
   mesh.isPickable = false;
+  mesh.setEnabled(false);
 }
 
 function marker(node: TransformNode, extras: Extras): LevelMarker {

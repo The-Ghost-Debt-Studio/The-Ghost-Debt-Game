@@ -4,6 +4,7 @@ import "./entry.css";
 import { LOGO, t, type StringKey } from "@/data/strings";
 import { WelcomeAmbience } from "@/audio/WelcomeAmbience";
 import { readWelcomeSettings } from "./welcomeScreen";
+import { sharedLoadingScreen, type LoadingStage } from "./LoadingScreen";
 
 export type { StringKey };
 
@@ -140,6 +141,9 @@ export class Objectives {
   private expanded =
     typeof window !== "undefined" && window.innerWidth > 820 && window.innerHeight > 520;
   private lastSignature = "";
+  private lastProgressHidden = true;
+  private lastProgressWidth = "";
+  private isShown = false;
 
   constructor() {
     this.node.setAttribute("role", "status");
@@ -193,13 +197,23 @@ export class Objectives {
       );
     }
     if (typeof options?.progress === "number" && Number.isFinite(options.progress)) {
-      const pct = Math.max(0, Math.min(1, options.progress)) * 100;
-      this.progressTrack.hidden = false;
-      this.progressFill.style.width = `${pct.toFixed(1)}%`;
-    } else {
+      const width = `${(Math.max(0, Math.min(1, options.progress)) * 100).toFixed(1)}%`;
+      if (this.lastProgressHidden) {
+        this.lastProgressHidden = false;
+        this.progressTrack.hidden = false;
+      }
+      if (width !== this.lastProgressWidth) {
+        this.lastProgressWidth = width;
+        this.progressFill.style.width = width;
+      }
+    } else if (!this.lastProgressHidden) {
+      this.lastProgressHidden = true;
       this.progressTrack.hidden = true;
     }
-    this.node.classList.add("shown");
+    if (!this.isShown) {
+      this.isShown = true;
+      this.node.classList.add("shown");
+    }
   }
 
   hide(): void {
@@ -210,7 +224,10 @@ export class Objectives {
       this.node.classList.remove("expanded");
       this.toggle.setAttribute("aria-expanded", "false");
     }
-    this.node.classList.remove("shown");
+    if (this.isShown) {
+      this.isShown = false;
+      this.node.classList.remove("shown");
+    }
   }
 
   dispose(): void {
@@ -376,16 +393,15 @@ export class Subtitles {
 export interface LoadingProgress {
   ratio: number | null;
   detail?: string;
+  stage?: LoadingStage;
+  scene?: EntrySceneTheme;
+  place?: string;
 }
 
 /** Black fades, the keyboard entry screen, and title cards. */
 export class ScreenFade {
   private readonly node = element("div", "story-fade");
   private readonly card = document.createElement("div");
-  private loadingLabel: HTMLElement | null = null;
-  private loadingTrack: HTMLElement | null = null;
-  private loadingFill: HTMLElement | null = null;
-  private loadingDetail: HTMLElement | null = null;
 
   constructor() {
     this.card.className = "story-card";
@@ -406,7 +422,7 @@ export class ScreenFade {
     body?: string;
     button?: string;
   }): Promise<void> {
-    this.clearLoadingRefs();
+    sharedLoadingScreen.hide(true);
     this.card.innerHTML = "";
     const title = document.createElement("h1");
     title.textContent = parts.title;
@@ -434,77 +450,28 @@ export class ScreenFade {
   }
 
   hideCard(): void {
-    this.clearLoadingRefs();
+    sharedLoadingScreen.hide();
     this.card.classList.remove("shown");
   }
 
-  private clearLoadingRefs(): void {
-    this.loadingLabel = null;
-    this.loadingTrack = null;
-    this.loadingFill = null;
-    this.loadingDetail = null;
-  }
-
-  /** Shows or clears a quiet loading notice (with optional progress bar) on the black fade. */
+  /** Shows or clears the atmospheric loading experience over the black fade. */
   setLoading(message: string | null, progress?: LoadingProgress): void {
     if (!message) {
-      this.clearLoadingRefs();
+      sharedLoadingScreen.hide();
       this.card.classList.remove("shown");
       this.card.replaceChildren();
       return;
     }
     this.node.style.transitionDuration = "0s";
     this.node.style.opacity = "1";
-    this.card.classList.remove("story-entry");
-    if (!this.loadingLabel) {
-      this.card.replaceChildren();
-      const wrap = document.createElement("div");
-      wrap.className = "story-loading";
-      const label = document.createElement("p");
-      label.className = "story-loading-label";
-      const track = document.createElement("div");
-      track.className = "story-progress";
-      track.setAttribute("role", "progressbar");
-      track.setAttribute("aria-valuemin", "0");
-      track.setAttribute("aria-valuemax", "100");
-      const fill = document.createElement("div");
-      fill.className = "story-progress-fill";
-      track.appendChild(fill);
-      const detail = document.createElement("p");
-      detail.className = "story-loading-detail";
-      wrap.append(label, track, detail);
-      this.card.appendChild(wrap);
-      this.loadingLabel = label;
-      this.loadingTrack = track;
-      this.loadingFill = fill;
-      this.loadingDetail = detail;
-    }
-    this.loadingLabel.textContent = message;
-    if (progress) {
-      this.loadingTrack!.hidden = false;
-      if (progress.ratio !== null) {
-        const clamped = Math.max(0, Math.min(1, progress.ratio));
-        const pct = Math.round(clamped * 100);
-        this.loadingTrack!.setAttribute("aria-valuenow", String(pct));
-        this.loadingFill!.classList.remove("indeterminate");
-        this.loadingFill!.style.width = `${(clamped * 100).toFixed(1)}%`;
-      } else {
-        this.loadingTrack!.removeAttribute("aria-valuenow");
-        this.loadingFill!.classList.add("indeterminate");
-        this.loadingFill!.style.width = "";
-      }
-      this.loadingDetail!.textContent = progress.detail ?? "";
-      this.loadingDetail!.hidden = !progress.detail;
-    } else {
-      this.loadingTrack!.hidden = true;
-      this.loadingDetail!.hidden = true;
-    }
-    this.card.classList.add("shown");
+    this.card.classList.remove("story-entry", "shown");
+    this.card.replaceChildren();
+    sharedLoadingScreen.update(message, progress);
   }
 
   /** Keep audio unlock and pointer capture in the player's activation gesture. */
   async waitForEnter(onEnter: () => void, options: EntryScreenOptions = {}): Promise<void> {
-    this.clearLoadingRefs();
+    sharedLoadingScreen.hide();
     const previousFocus = document.activeElement as HTMLElement | null;
     this.card.replaceChildren();
     this.card.classList.add("story-entry");

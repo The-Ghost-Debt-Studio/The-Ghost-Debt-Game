@@ -1,4 +1,5 @@
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { inHall } from "../data/funeral";
 import { Axis } from "@babylonjs/core/Maths/math.axis";
@@ -28,10 +29,12 @@ export class DeskInvestigation {
   private savingIn = 10;
   private entryDelay = 0;
   private readonly forward = new Vector3();
+  private readonly failingLampMeshes: AbstractMesh[][];
+  private lampsDone = false;
 
   constructor(
     private readonly game: Game,
-    private readonly area: Area,
+    area: Area,
     readonly models: DeskModels,
     private readonly vigil: Vigil,
     private readonly lights: VillageLights,
@@ -54,6 +57,9 @@ export class DeskInvestigation {
         ...models.intactThreadMeshes,
         ...models.threadMeshes,
       ]);
+    this.failingLampMeshes = FAILING_LAMPS.map(({ mesh }) =>
+      area.container.meshes.filter((flame) => mesh.test(flame.name)),
+    );
     this.updateLamps();
     game.bus.on("interact:use", ({ id }) => this.use(id));
     game.bus.on("interact:focus", ({ id }) => {
@@ -263,13 +269,15 @@ export class DeskInvestigation {
   }
 
   private updateLamps(): void {
-    if (!this.progress.actThree) return;
+    if (!this.progress.actThree || this.lampsDone) return;
     const elapsed = this.game.flags.get("ep1.act3.seconds", 0);
-    FAILING_LAMPS.forEach(({ light, mesh }, i) => {
+    let allOut = true;
+    FAILING_LAMPS.forEach(({ light }, i) => {
       const level = Math.max(0, Math.min(1, ((i + 1) * 30 - elapsed) / 1.2));
+      if (level > 0) allOut = false;
       this.lights.practicalLevels.set(light, level);
-      for (const flame of this.area.container.meshes)
-        if (mesh.test(flame.name)) flame.visibility = level;
+      for (const flame of this.failingLampMeshes[i]) flame.visibility = level;
     });
+    if (allOut) this.lampsDone = true;
   }
 }

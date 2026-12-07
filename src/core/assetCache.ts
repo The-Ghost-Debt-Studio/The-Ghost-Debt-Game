@@ -135,6 +135,7 @@ interface InflightEntry {
 
 const inflight = new Map<string, InflightEntry>();
 let backgroundController: AbortController | null = null;
+let prefetchWorker: Worker | null = null;
 
 /** Normalizes a relative asset path against `base` (defaults to Vite's `BASE_URL`). */
 export function resolveAssetUrl(path: string, base = import.meta.env.BASE_URL): string {
@@ -455,6 +456,10 @@ export async function fetchCachedAsset(
  * in-flight requests without interrupting active foreground loads.
  */
 export function cancelBackgroundPrefetch(): void {
+  if (prefetchWorker) {
+    prefetchWorker.terminate();
+    prefetchWorker = null;
+  }
   if (backgroundController) {
     backgroundController.abort();
     backgroundController = null;
@@ -477,7 +482,43 @@ function shouldSkipBackgroundPrefetch(): boolean {
   return Boolean(conn.saveData || conn.effectiveType === "slow-2g" || conn.effectiveType === "2g");
 }
 
-const PREFETCH_CONCURRENCY = 2;
+const PREFETCH_CONCURRENCY = 1;
+
+/**
+ * Streams an asset straight from `fetch()` into Cache Storage without buffering
+ * 100+ MB GLBs into a JS `Uint8Array` on the main thread (eliminates GC stalls
+ * during gameplay background prefetch).
+ */
+async function prefetchToCache(url: string, signal: AbortSignal): Promise<void> {
+  if (inflight.has(url)) return;
+  const cache = await openAssetCache();
+  if (!cache || signal.aborted) return;
+  const response = await fetch(url, { cache: "no-cache", signal });
+  if (!response.ok || signal.aborted) {
+    void response.body?.cancel();
+    return;
+  }
+  const contentType = response.headers.get("Content-Type") ?? "application/octet-stream";
+  const validator = validatorOf(response.headers);
+  if (!response.body) {
+    const bytes = toArrayBufferBytes(await response.arrayBuffer());
+    await storeCachedBytes(url, bytes, contentType, validator);
+    revalidated.add(url);
+    return;
+  }
+  const headers: Record<string, string> = {
+    "Content-Type": contentType || "application/octet-stream",
+  };
+  const len = contentLengthOf(response.headers);
+  if (len !== null) headers["Content-Length"] = String(len);
+  if (validator) headers[VALIDATOR_HEADER] = validator;
+  try {
+    await cache.put(url, new Response(response.body, { status: 200, headers }));
+    revalidated.add(url);
+  } catch {
+    /* Ignore quota exceeded, abort, or private-mode Cache Storage errors. */
+  }
+}
 
 /**
  * Prefetches asset groups in the background (with bounded concurrency) so
@@ -490,14 +531,55 @@ export function startBackgroundPrefetch(
 ): void {
   if (!isAssetCacheSupported() || groups.length === 0 || shouldSkipBackgroundPrefetch()) return;
   cancelBackgroundPrefetch();
-  const controller = new AbortController();
-  backgroundController = controller;
-
   const entries: AssetEntry[] = [];
   for (const id of groups) {
     const group = ASSET_GROUPS.find((g) => g.id === id);
     if (group) entries.push(...group.assets);
   }
+
+  // Run large chapter GLB prefetching on a dedicated Web Worker thread so Chrome's
+  // Cache Storage Mojo IPC never blocks the main WebGPU render loop.
+  if (typeof Worker !== "undefined" && typeof location !== "undefined" && entries.length > 0) {
+    const urls = entries
+      .map((asset) => resolveAssetUrl(asset.path, base))
+      .filter((url) => !revalidated.has(url) && !inflight.has(url))
+      .map((url) => new URL(url, location.href).href);
+    if (urls.length === 0) return;
+    try {
+      const worker = new Worker(new URL("./prefetchWorker.ts", import.meta.url), {
+        type: "module",
+      });
+      prefetchWorker = worker;
+      const cleanup = () => {
+        worker.terminate();
+        if (prefetchWorker === worker) prefetchWorker = null;
+      };
+      worker.addEventListener("message", (ev: MessageEvent<{ revalidated?: string[] }>) => {
+        for (const u of ev.data?.revalidated ?? []) {
+          revalidated.add(u);
+          try {
+            revalidated.add(new URL(u).pathname);
+          } catch {
+            /* ignore */
+          }
+        }
+        cleanup();
+      });
+      worker.addEventListener("error", cleanup);
+      worker.postMessage({
+        cacheName: ASSET_CACHE_NAME,
+        validatorHeader: VALIDATOR_HEADER,
+        revalidateTimeoutMs: REVALIDATE_TIMEOUT_MS,
+        urls,
+      });
+      return;
+    } catch {
+      /* Fall back to main-thread streaming prefetch when module workers are unavailable. */
+    }
+  }
+
+  const controller = new AbortController();
+  backgroundController = controller;
 
   let cursor = 0;
   const worker = async () => {
@@ -510,11 +592,7 @@ export function startBackgroundPrefetch(
         // Avoid reading 100+ MB cached assets into RAM just to discard them during prefetch.
         const cached = await matchCachedResponse(url);
         if (cached && !(await cachedCopyIsStale(url, cached))) continue;
-        await fetchCachedAsset(url, undefined, {
-          signal: controller.signal,
-          foreground: false,
-          estimatedBytes: asset.bytes,
-        });
+        await prefetchToCache(url, controller.signal);
       } catch {
         if (controller.signal.aborted) return;
       }
