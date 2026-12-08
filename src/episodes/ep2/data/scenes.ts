@@ -34,7 +34,7 @@ export const SCENE_TITLES: Record<Ep2Scene, { title: string; place: string }> = 
 
 /**
  * Scene 1, runtime X east / Z south (Blender x = X, y = -Z). tools/areas/ep2_area_road.py
- * builds to these: the laterite road runs north along x 0; Ta Saing's grocery shop stands on its
+ * builds to these: the laterite road runs north along x 0; Ta Saing's shophouse stands on its
  * west side with the family's stilt house behind it (x -15.8..-11.2); the footpath behind the
  * house winds north-west through the forest to the pagoda's back gate in its rear wall (z -36.2).
  */

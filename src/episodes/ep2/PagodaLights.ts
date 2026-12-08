@@ -56,7 +56,7 @@ export class PagodaLights {
     this.lamp = new PointLight("player_lamp", new Vector3(-0.06, -0.14, 0.1), scene);
     this.lamp.parent = game.camera;
     this.lamp.diffuse = Color3.FromHexString("#FFD4A0");
-    this.lamp.range = 11.5;
+    this.lamp.range = 14;
     useSoftFalloff(this.lamp);
     this.lamp.intensity = 0;
     for (const mesh of scene.meshes) mesh.computeWorldMatrix(true);
@@ -163,7 +163,7 @@ export class PagodaLights {
     // An apparition makes the flame gutter and nearly die.
     const gutter = this.scare > 0 ? 1 - this.scare * (0.55 + 0.45 * Math.random()) : 1;
     this.lamp.intensity =
-      (22 / (16 * softFalloff(4, 11.5))) *
+      (27 / (16 * softFalloff(4, 14))) *
       flame *
       gutter *
       this.shade *

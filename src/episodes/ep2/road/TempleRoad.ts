@@ -14,7 +14,13 @@ import { Ep2Story } from "../Ep2Story";
 import { EP2_SIGHT } from "../ep2Sight";
 import { ROAD } from "../data/scenes";
 import { ROAD_NOTES, type RoadNoteId } from "./roadNotes";
-import { addRoadBrandedProps, applyRealBrands, paintRoadSign } from "../props/ep2Brands";
+import {
+  addRoadBrandedProps,
+  applyRealBrands,
+  paintRoadSign,
+  paintShopCalendar,
+  paintShopSign,
+} from "../props/ep2Brands";
 
 /** The road's indoor and open spaces for night vision; the forest either side is canopy. */
 const SIGHT_ZONES: SightZone[] = [
@@ -25,7 +31,12 @@ const SIGHT_ZONES: SightZone[] = [
 
 function indoors(x: number, y: number, z: number): boolean {
   return ROAD.rooms.some(
-    (r) => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ && y > ((r as { minY?: number }).minY ?? -1),
+    (r) =>
+      x > r.minX &&
+      x < r.maxX &&
+      z > r.minZ &&
+      z < r.maxZ &&
+      y > ((r as { minY?: number }).minY ?? -1),
   );
 }
 
@@ -78,7 +89,7 @@ export class TempleRoad {
     const g = this.game;
     this.area = await loadArea(g.scene, "ep2", "ep2_area_road", {
       cellSize: 16,
-      keep: [/^interact_/, "road_sign_face"],
+      keep: [/^interact_/, "road_sign_face", "shop_sign_face"],
       beforeBatch: (container) => {
         bakePlantHeights(container, ROAD_PLANTS);
       },
@@ -86,7 +97,7 @@ export class TempleRoad {
     });
     applyRealBrands(g.scene, g.scene.materials);
     addRoadBrandedProps(g.scene);
-    await paintRoadSign(g.scene);
+    await Promise.all([paintRoadSign(g.scene), paintShopSign(g.scene), paintShopCalendar(g.scene)]);
     g.fallGuard.bounds = ROAD.bounds;
     g.camera.maxZ = 110;
     this.lights = new PagodaLights(g, this.area, MIST);
@@ -171,7 +182,7 @@ export class TempleRoad {
         ? "The key to the back gate. The footpath behind the shop."
         : "The moto wouldn't go past the bridge. One kilometre, Sok's map says. Up this road.",
     );
-    g.hints.show("ep2.hint.controls", 12);
+    this.equipment.introduce("ep2.hint.controls");
   }
 
   private allowed(id: string): boolean {
@@ -188,7 +199,10 @@ export class TempleRoad {
       g.flags.set("ep2.road.key", true);
       g.inventory.add("caretaker_key");
       this.sync();
-      story.message("Sora", "An old brass key on a red thread. Its tag says ទ្វារក្រោយ: the back gate.");
+      story.message(
+        "Sora",
+        "An old brass key on a red thread. Its tag says ទ្វារក្រោយ: the back gate.",
+      );
       await story.saveProgress("Road · Ta Saing’s shophouse");
       return;
     }
@@ -221,9 +235,11 @@ export class TempleRoad {
     const entry: { title: string; text: readonly string[]; button?: string } = ROAD_NOTES[note];
     await story.dialog(async () => {
       g.flags.set("lore.ep2.road." + note, true);
-      await story.view.show(entry.title, [...entry.text], [
-        entry.button ?? "Copy into the sketchbook",
-      ]);
+      await story.view.show(
+        entry.title,
+        [...entry.text],
+        [entry.button ?? "Copy into the sketchbook"],
+      );
       await story.persist();
     });
   }

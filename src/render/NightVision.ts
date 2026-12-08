@@ -164,7 +164,7 @@ export class NightVision {
     sight.range = blend((l) => l.range) * (1 + (p.adaptedRange - 1) * a);
     atmosphere.nightSightIntensity = blend((l) => l.intensity) * (1 + (p.adaptedIntensity - 1) * a);
     // Peripheral sight never quite goes out while the eyes are adjusted.
-    atmosphere.nightSightFloor = 0.18 + 0.62 * a;
+    atmosphere.nightSightFloor = 0.28 + 0.6 * a;
     const base = blend((l) => l.baseExposure);
     const max = blend((l) => l.maxExposure);
     atmosphere.baseExposure = base + 0.2 * a;

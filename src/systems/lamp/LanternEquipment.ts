@@ -3,6 +3,7 @@ import { Lamp } from "./Lamp";
 import { HeldLamp } from "@/player/HeldLamp";
 import type { Game } from "@/core/Game";
 import type { PointLight } from "@babylonjs/core/Lights/pointLight";
+import type { StringKey } from "@/data/strings";
 
 export interface ExpeditionLights {
   readonly lamp: PointLight;
@@ -19,12 +20,14 @@ export class LanternEquipment {
   private raised = false;
   private readonly abort = new AbortController();
   private shutter: ReturnType<typeof CreateCylinder> | null = null;
+  private afterLit: (() => void) | null = null;
   constructor(
     private readonly game: Game,
     private readonly lights: ExpeditionLights,
     private readonly matchHint = "No matches. Sophal keeps spares at his table.",
   ) {
-    this.lamp = new Lamp(game.bus, game.savedLamp?.oil ?? 1, game.savedLamp?.state ?? "open");
+    // Out until Sora strikes a match, as in Episode 1 (no hands show until it burns).
+    this.lamp = new Lamp(game.bus, game.savedLamp?.oil ?? 1, game.savedLamp?.state ?? "out");
     this.lamp.restoreAtLeast(0.5);
   }
   get visibleFlame(): number {
@@ -85,6 +88,19 @@ export class LanternEquipment {
       { signal: this.abort.signal },
     );
   }
+  /**
+   * A scene's first hints: with the lamp out, Episode 1's "F to light the lamp" first,
+   * and the scene's controls once it burns; with it lit, the controls straight away.
+   */
+  introduce(controls: StringKey): void {
+    const g = this.game;
+    if (this.lamp.burning) {
+      g.hints.show(controls, 12);
+      return;
+    }
+    g.hints.show("hint.lamp", 20);
+    this.afterLit = () => g.hints.show(controls, 12);
+  }
   update(dt: number): void {
     const g = this.game;
     this.time += dt;
@@ -133,8 +149,11 @@ export class LanternEquipment {
       this.striking = true;
       g.hands.animate("strike");
       await new Promise((r) => setTimeout(r, 550));
-      this.lamp.light();
       this.striking = false;
+      if (!this.lamp.light()) return;
+      g.hints.performed("hint.lamp");
+      this.afterLit?.();
+      this.afterLit = null;
     }
     if (code === "KeyR" && this.lamp.oil < 0.9 && g.inventory.remove("oil")) {
       this.lamp.refill();
