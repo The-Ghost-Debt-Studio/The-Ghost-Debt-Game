@@ -2,6 +2,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
@@ -122,6 +123,16 @@ export class OfferingModels {
       candle: -0.02,
       incense: -0.0202,
     };
+    // Invisible pickup volumes keep small life-size props effortless to target with E
+    // without drawing box outlines (Interaction excludes visibility === 0 from hints).
+    const hitVolumes: Record<Prop, [number, number, number]> = {
+      betel_tray: [0.44, 0.14, 0.44],
+      betel: [0.24, 0.16, 0.24],
+      areca: [0.22, 0.16, 0.22],
+      lime: [0.2, 0.18, 0.2],
+      candle: [0.18, 0.2, 0.18],
+      incense: [0.22, 0.16, 0.22],
+    };
     for (const marker of area.level.interactables) {
       const prop = marker.extras.item as Prop | undefined;
       if (!prop || !(prop === "betel_tray" || OFFERINGS.includes(prop))) continue;
@@ -130,6 +141,16 @@ export class OfferingModels {
       const model = this.make(prop);
       model.parent = marker.node;
       model.position.y = offsets[prop];
+      const [w, h, d] = hitVolumes[prop];
+      const hit = CreateBox(
+        `${marker.name}_pickup_hit`,
+        { width: w, height: h, depth: d },
+        this.scene,
+      );
+      hit.position.y = h / 2;
+      hit.visibility = 0;
+      hit.isPickable = true;
+      hit.parent = model;
       area.container.meshes.push(...model.getChildMeshes<Mesh>());
       area.container.transformNodes.push(model);
     }

@@ -19,14 +19,12 @@ import { thunder } from "../audio/prologueSounds";
 import * as sounds from "../audio/studioSounds";
 import {
   HAUNT_TIMING,
-  JUMPSCARE_TRIGGER,
-  MAINS_RETURN,
   STUDIO_DOORS,
-  STUDIO_HAUNT_SPOTS,
+  along,
   apparitionInFront,
+  inBackRoom,
   inBathroom,
   isDoorWalkablyOpen,
-  jumpscareActionTriggered,
   runtime,
   studioScareFlag,
   type StudioDoorId,
@@ -51,6 +49,8 @@ type Kind =
   | "doorClose"
   | "doorLatch"
   | "doorSlam"
+  | "doorKnock"
+  | "doorPound"
   | "bulbFlicker"
   | "whisper"
   | "rattle"
@@ -90,7 +90,6 @@ interface ActiveFlash {
   elapsed: number;
   hold: number;
   cut: number;
-  jumpscare: boolean;
   keyPeak: number;
   rimPeak: number;
   vanished: boolean;
@@ -104,13 +103,10 @@ interface DelayedCue {
 /**
  * Action-synced haunting controller for Sora's studio (Episode 1 prologue).
  *
- * Three focused, user-action-synced ghost encounters (no idle timers):
- * 1. Opening the rear bathroom door -> still ghost inside the bathroom under a sputtering Edison bulb
- * 2. Lighting the hurricane lamp (F) or taking the savings tin -> still ghost 2.35 m ahead in the flare
- * 3. Turning or stepping away after hanging up the telephone -> close-up jumpscare
- *
- * Each appearance pairs the shadowed, motionless white-dress ghost with restrained
- * horror lighting and loud, multi-layered scary audio, then snaps her gone on a dark cut.
+ * Two focused haunts (zero idle timers):
+ * 1. Lighting the hurricane lamp (F) -> very fast white-dress ghost 2.35 m ahead in the flare.
+ * 2. Bathroom door knocking -> hollow wooden knocks on the closed `haunt_bath_door` as Sora
+ *    approaches it from the back bedroom, right before she opens it and steps inside.
  */
 export class StudioScares {
   private readonly scene: Scene;
@@ -119,14 +115,16 @@ export class StudioScares {
   /** Non-spatial full-impact horror layers on the threat bus (never distance-attenuated). */
   private readonly scareLayers = new Map<ScareLayer, StaticSound>();
   private readonly cues: DelayedCue[] = [];
+  private readonly bathDoorPos = runtime(2.42, 14.12, 1.25);
+  private readonly rattleQuat = new Quaternion();
   private bathDrip: StaticSound | null = null;
   private bathFaucet: StaticSound | null = null;
   private ghost: StudioGhost | null = null;
   private ghostKey: SpotLight | null = null;
   private ghostRim: PointLight | null = null;
   private activeFlash: ActiveFlash | null = null;
-  private jumpscareArmed: { yaw: number; pos: Vector3 } | null = null;
-  private altar: "waiting" | "falling" | "fallen" = "waiting";
+  private bathKnockRattle = 0;
+  private altar: "waiting" | "fallen" = "waiting";
   private readonly altarWaiting: (() => void)[] = [];
   private bathVisuals: StudioBathVisuals | null = null;
   private flames: StudioFlamesAndSmoke | null = null;
@@ -175,6 +173,12 @@ export class StudioScares {
       this.applyDoorAngle(state);
     }
 
+    const bathDoor = this.doors.get("haunt_bath_door");
+    if (bathDoor) {
+      this.bathDoorPos.copyFrom(bathDoor.node.getAbsolutePosition());
+      this.bathDoorPos.y = 1.25;
+    }
+
     const marker = (name: string, fallback: Vector3) =>
       this.scene.getTransformNodeByName(`marker_${name}`)?.getAbsolutePosition().clone() ??
       fallback;
@@ -206,13 +210,9 @@ export class StudioScares {
       console.warn("[StudioScares] white-dress ghost failed to load", error);
     }
 
-    // Restore checkpoint lighting/candles if resuming mid-studio.
-    const called = flags.get("ep1.phone.answered", false);
-    if (flags.get("ep1.clock.stopped", "")) this.flames.extinguish("shelf", false);
-    if (this.done("satchel") || called) {
+    // Restore telephone readiness if resuming after satchel/call (no blackout or candle snuff).
+    if (flags.get("ep1.phone.answered", false) || this.game.inventory.has("satchel")) {
       this.altar = "fallen";
-      this.flames.extinguish("altar", false);
-      this.lights.setMains(called ? MAINS_RETURN.level : 0, called);
     }
   }
 
@@ -273,6 +273,22 @@ export class StudioScares {
         "sfx",
         1,
         { minDistance: 2.8, volume: 0.9 },
+      ],
+      [
+        "doorKnock",
+        ["sfx_ep1_studio_knock_1", "sfx_ep1_studio_knock_2", "sfx_ep1_studio_knock_3"],
+        sounds.doorLatch,
+        "threat",
+        1,
+        { minDistance: 3.5, volume: 1.55 },
+      ],
+      [
+        "doorPound",
+        ["sfx_ep1_door_pound_1", "sfx_ep1_door_pound_2"],
+        sounds.doorClose,
+        "threat",
+        1,
+        { minDistance: 3.5, volume: 1.65 },
       ],
       [
         "bulbFlicker",
@@ -399,20 +415,14 @@ export class StudioScares {
         shown.push(mesh);
       }
     }
-    let unwarm: () => void = () => undefined;
     if (this.ghost) {
-      this.ghost.place(
-        runtime(STUDIO_HAUNT_SPOTS.bathDoor.x, STUDIO_HAUNT_SPOTS.bathDoor.y, FLOOR),
-        0,
-      );
+      this.ghost.place(runtime(2.0, 3.0, FLOOR), 0);
       this.ghost.show();
       if (this.ghostKey) this.ghostKey.intensity = 5;
       if (this.ghostRim) this.ghostRim.intensity = 1;
-      unwarm = this.lights.warmFlash(this.ghost.meshes);
     }
     return () => {
       for (const mesh of shown) mesh.isVisible = false;
-      unwarm();
       this.unlightGhost();
       this.ghost?.hide();
     };
@@ -421,94 +431,63 @@ export class StudioScares {
   // ---------------------------------------------------------------- user-action haunt hooks
 
   /**
-   * Handles kit item pickups: taking the satchel snuffs the altar candles and triggers
-   * the brownout that arms the telephone (no ghost appearance).
+   * Taking the satchel arms the studio telephone cleanly (no blackout or candle omen).
    */
   onItemTaken(item: string): void {
     if (item === "satchel" && this.altar === "waiting") {
-      this.triggerSatchelBrownout();
+      this.altar = "fallen";
+      for (const done of this.altarWaiting.splice(0)) done();
     }
   }
 
   /**
-   * Scene 2 (`lampFlare`): Lighting the hurricane lamp (F) or taking the savings tin
-   * catches the shadowed motionless white-dress ghost standing directly ahead in the flare.
+   * Quest-action haunt:
+   * - `lampLit` (pressing F to light the hurricane lamp): very fast ghost directly ahead in the flare.
    */
   onQuestAction(action: StudioQuestAction): void {
-    if (
-      (action === "lampLit" || action === "fare") &&
-      !this.done("lampFlare") &&
-      !this.activeFlash
-    ) {
+    if (action === "lampLit" && !this.done("lampFlare") && !this.activeFlash) {
       const eye = this.game.camera.globalPosition;
       const forward = this.game.camera.getDirection(Vector3.Forward());
       const spot = apparitionInFront(eye, forward, 2.35);
       this.triggerApparition("lampFlare", spot, {
         hold: HAUNT_TIMING.apparitionHold,
         sound: "whisper",
-        dipRoom: 0.55,
-        lightningFrom: eye.add(new Vector3(0, 0.9, 0)),
+        dipRoom: 0.68,
       });
     }
   }
 
   /**
-   * Scene 3 (`jumpscare`, arming): Player finishes Yay Mey's phone call. Weak lights return
-   * and the close-up jumpscare is armed — waiting strictly for the player to turn or step away.
+   * Plays a chilling 3-knock wooden door haunting spatialized directly at the closed
+   * `haunt_bath_door` as Sora approaches before stepping inside (no ghost spawn).
+   * Cancels any remaining knocks immediately if Sora opens the door or enters first.
    */
-  onPhoneAnswered(): void {
-    this.lights.mainsBack();
+  private triggerBathDoorKnocks(): void {
+    this.game.flags.set(studioScareFlag("bathKnock"), true);
     this.score().pressure(0.28);
-    if (!this.done("jumpscare")) {
-      this.jumpscareArmed = {
-        yaw: this.game.player.yaw,
-        pos: this.game.player.feet.clone(),
-      };
-    }
+    this.lights.flickerBathBulb(0.55);
+
+    const strike = (kind: Kind, rattle: number, stingFirst: boolean) => {
+      if (this.isDoorOpen("haunt_bath_door") || inBathroom(this.game.camera.globalPosition)) return;
+      this.play(kind, this.bathDoorPos, 1.0);
+      this.bathKnockRattle = rattle;
+      if (stingFirst) this.score().sting("drop", 0.52);
+    };
+
+    // Immediate first knock on approach so it always lands cleanly before opening the door.
+    strike("doorKnock", 0.22, true);
+    this.after(0.34, () => strike("doorKnock", 0.22, false));
+    this.after(0.7, () => strike("doorPound", 0.26, false));
   }
 
-  /** Scene 1 (`bathDoor`): Opening the bathroom door reveals the shadowed still ghost inside. */
-  private onDoorOpened(id: StudioDoorId): void {
-    if (id === "haunt_bath_door" && !this.done("bathDoor") && !this.activeFlash) {
-      const spot = runtime(STUDIO_HAUNT_SPOTS.bathDoor.x, STUDIO_HAUNT_SPOTS.bathDoor.y, FLOOR);
-      this.lights.flickerBathBulb(0.85);
-      this.play("bulbFlicker", spot.add(new Vector3(0, 2.35, 0)), 1.0);
-      this.after(0.24, () => {
-        if (this.done("bathDoor") || this.activeFlash) return;
-        this.triggerApparition("bathDoor", spot, {
-          hold: HAUNT_TIMING.apparitionHold,
-          sound: "whisper",
-          dipRoom: 0.45,
-          lightningFrom: runtime(1.72, 14.35, 2.6),
-        });
-      });
-    }
+  /** Post-call hook: studio lights remain steady and no post-call jumpscare fires. */
+  onPhoneAnswered(): void {
+    this.score().pressure(0.18);
   }
 
   /**
-   * Taking the satchel snuffs the altar candles, plunges the studio into a brownout,
-   * and resolves `altarFallen()` so the telephone rings (no ghost appearance).
-   */
-  private triggerSatchelBrownout(): void {
-    this.altar = "falling";
-    this.game.flags.set(studioScareFlag("satchel"), true);
-    this.flames?.pulseDraught(1, -1, 0.25);
-    this.flames?.extinguish("altar", true);
-    this.lights.brownout();
-    const breakerAt = this.marker("airwell_bulb", runtime(1.95, 8.0, 2.02));
-    this.play("powerDown", breakerAt, 0.85);
-    this.play("bulbFlicker", breakerAt, 0.72);
-    this.score().pressure(0.34);
-
-    this.after(HAUNT_TIMING.satchelDone, () => {
-      this.altar = "fallen";
-      for (const done of this.altarWaiting.splice(0)) done();
-    });
-  }
-
-  /**
-   * Triggers a dark, shadow-toned motionless apparition at `spot`, paired with loud
-   * multi-layered horror audio and a dark blackout cut disappearance.
+   * Triggers a fast, shadow-toned motionless apparition at `spot`, paired with loud
+   * multi-layered horror audio and a snappy blackout cut disappearance.
    */
   private triggerApparition(
     id: StudioScareId,
@@ -517,7 +496,6 @@ export class StudioScares {
       hold: number;
       sound: Kind;
       dipRoom?: number;
-      lightningFrom?: Vector3;
     },
   ): void {
     const ghost = this.ghost;
@@ -537,23 +515,13 @@ export class StudioScares {
     this.aimGhostLights(keyPos, chest, rimPos);
 
     if (opts.dipRoom && opts.dipRoom > 0) this.lights.mainsDip(opts.dipRoom);
-    if (opts.lightningFrom) {
-      this.lights.strikeFrom(
-        opts.lightningFrom,
-        chest,
-        ghost.meshes,
-        { pulses: [0, 0.24], decay: 0.13 },
-        0.42,
-        new Color3(0.55, 0.64, 0.8),
-      );
-    }
 
-    // Duck rain/room ambience momentarily so the layered horror impact hits hard and loud.
-    this.game.audio?.duckAmbience(0.16, 0.06);
-    this.playLayer("impact", 1.7);
-    this.playLayer("shock", 1.45);
-    this.playLayer("subDrop", 1.5);
-    this.playLayer("erhu", 1.3);
+    // Duck rain/room ambience momentarily so the layered horror impact hits hard and fast.
+    this.game.audio?.duckAmbience(0.14, 0.03);
+    this.playLayer("impact", 1.75);
+    this.playLayer("shock", 1.55);
+    this.playLayer("subDrop", 1.55);
+    this.playLayer("erhu", 1.35);
     this.play(opts.sound, chest, 1.0);
     this.score().sting("shock", 1.0);
     this.game.atmosphere.scare();
@@ -562,67 +530,8 @@ export class StudioScares {
       elapsed: 0,
       hold: opts.hold,
       cut: HAUNT_TIMING.apparitionCut,
-      jumpscare: false,
-      keyPeak: 5.5,
-      rimPeak: 1.1,
-      vanished: false,
-    };
-  }
-
-  /**
-   * Scene 3 (firing): Close-up frozen jumpscare right in front of Sora's face, dimly lit
-   * in cold eerie strobe light with a loud layered horror shriek + shock barrage, then
-   * snapping into pitch black and vanishing instantaneously.
-   */
-  private triggerJumpscare(): void {
-    const ghost = this.ghost;
-    this.jumpscareArmed = null;
-    this.game.flags.set(studioScareFlag("jumpscare"), true);
-    if (!ghost) return;
-
-    const eye = this.game.camera.globalPosition;
-    const forward = this.game.camera.getDirection(Vector3.Forward());
-    const spot = apparitionInFront(eye, forward, JUMPSCARE_TRIGGER.distance);
-    ghost.placeFacing(spot, eye);
-    ghost.show();
-
-    const face = new Vector3(spot.x, FLOOR + 1.48, spot.z);
-    const toEye = new Vector3(eye.x - spot.x, 0, eye.z - spot.z);
-    if (toEye.lengthSquared() < 1e-4) toEye.set(0, 0, 1);
-    else toEye.normalize();
-    const keyPos = spot.add(toEye.scale(0.85)).add(new Vector3(0, 1.95, 0));
-    const rimPos = spot.subtract(toEye.scale(0.8)).add(new Vector3(0, 1.8, 0));
-    this.aimGhostLights(keyPos, face, rimPos);
-
-    this.lights.mainsDip(0.85);
-    this.lights.strikeFrom(
-      keyPos.add(new Vector3(0, 0.55, 0)),
-      face,
-      ghost.meshes,
-      { pulses: [0, 0.14, 0.28], decay: 0.1 },
-      0.55,
-      new Color3(0.58, 0.68, 0.84),
-    );
-
-    this.game.audio?.duckAmbience(0.08, 0.04);
-    this.playLayer("shriek", 1.95);
-    this.playLayer("shock", 1.85);
-    this.playLayer("impact", 1.85);
-    this.playLayer("subDrop", 1.75);
-    this.play("rattle", face, 1.0);
-    this.play("bulbFlicker", eye, 1.0);
-    this.score().sting("shock", 1.0);
-    this.score().ring();
-    this.score().pressure(0.45);
-    this.game.atmosphere.scare();
-
-    this.activeFlash = {
-      elapsed: 0,
-      hold: HAUNT_TIMING.jumpscareHold,
-      cut: HAUNT_TIMING.jumpscareCut,
-      jumpscare: true,
-      keyPeak: 8.5,
-      rimPeak: 1.6,
+      keyPeak: 7.0,
+      rimPeak: 1.35,
       vanished: false,
     };
   }
@@ -664,9 +573,9 @@ export class StudioScares {
     d.speed = id === "haunt_balcony_door" ? 1.85 : 2.45;
     if (opening) {
       d.closingLatch = "none";
+      if (id === "haunt_bath_door") this.bathKnockRattle = 0;
       this.play("doorLatch", at, id === "haunt_balcony_door" ? 0.82 : 0.7);
       this.play("doorOpen", at, 0.82);
-      this.onDoorOpened(id);
     } else {
       d.closingLatch = "normal";
       this.play("doorCreak", at, 0.48);
@@ -732,6 +641,17 @@ export class StudioScares {
     this.flames?.setPower(this.lights.power);
     this.flames?.update(dt, balconyOpen);
 
+    // Hollow knocking from behind the closed bathroom door as Sora approaches before stepping in.
+    if (
+      !this.done("bathKnock") &&
+      inBackRoom(eye) &&
+      !inBathroom(eye) &&
+      !this.isDoorOpen("haunt_bath_door") &&
+      along(eye, this.bathDoorPos) <= HAUNT_TIMING.bathKnockRadius
+    ) {
+      this.triggerBathDoorKnocks();
+    }
+
     for (let i = this.cues.length - 1; i >= 0; i--) {
       const cue = this.cues[i];
       cue.left -= dt;
@@ -741,19 +661,31 @@ export class StudioScares {
       }
     }
 
-    this.stepActiveFlash(dt);
-
-    if (game.cutscene) return;
-
-    if (this.jumpscareArmed && !this.activeFlash) {
-      const { yaw, pos } = this.jumpscareArmed;
-      if (jumpscareActionTriggered(yaw, game.player.yaw, pos, game.player.feet)) {
-        this.triggerJumpscare();
+    if (this.bathKnockRattle > 0) {
+      this.bathKnockRattle = Math.max(0, this.bathKnockRattle - dt);
+      const bathDoor = this.doors.get("haunt_bath_door");
+      if (bathDoor) {
+        const shake =
+          this.bathKnockRattle > 0
+            ? Math.sin(this.bathKnockRattle * 72) * (this.bathKnockRattle / 0.26) * 0.028
+            : 0;
+        Quaternion.RotationAxisToRef(Vector3.UpReadOnly, bathDoor.angle + shake, this.rattleQuat);
+        if (bathDoor.node.rotationQuaternion) {
+          bathDoor.node.rotationQuaternion.copyFrom(this.rattleQuat);
+        } else {
+          bathDoor.node.rotationQuaternion = this.rattleQuat.clone();
+        }
       }
     }
+
+    this.stepActiveFlash(dt);
   }
 
-  /** Drives restrained flickering light on the frozen ghost, then snaps her out in the dark cut. */
+  private after(seconds: number, run: () => void): void {
+    this.cues.push({ left: seconds, run });
+  }
+
+  /** Drives crisp flickering light on the frozen ghost, then snaps her out in a quick dark cut. */
   private stepActiveFlash(dt: number): void {
     const flash = this.activeFlash;
     if (!flash) return;
@@ -761,14 +693,12 @@ export class StudioScares {
     const t = flash.elapsed;
 
     if (t < flash.hold) {
-      const strobe = flash.jumpscare
-        ? 0.65 + 0.35 * Math.sin(t * 74)
-        : 0.58 + 0.38 * Math.sin(t * 46) * Math.cos(t * 19);
-      const pulse = Math.max(0.15, strobe);
+      const strobe = 0.62 + 0.36 * Math.sin(t * 78) * Math.cos(t * 34);
+      const pulse = Math.max(0.22, strobe);
       if (this.ghostKey) this.ghostKey.intensity = flash.keyPeak * pulse;
       if (this.ghostRim) this.ghostRim.intensity = flash.rimPeak * pulse;
       // Keep exposure dark and moody so the white dress never blows out bright.
-      this.game.atmosphere.dim = flash.jumpscare ? 0.85 : 0.92;
+      this.game.atmosphere.dim = 0.88;
       return;
     }
 
@@ -776,7 +706,7 @@ export class StudioScares {
       flash.vanished = true;
       this.ghost?.hide();
       this.unlightGhost();
-      this.game.audio?.duckAmbience(1, 1.35);
+      this.game.audio?.duckAmbience(1, 0.65);
     }
     if (t < flash.hold + flash.cut) {
       this.game.atmosphere.dim = 0.06;
@@ -785,10 +715,6 @@ export class StudioScares {
 
     this.game.atmosphere.dim = 1;
     this.activeFlash = null;
-  }
-
-  private after(seconds: number, run: () => void): void {
-    this.cues.push({ left: seconds, run });
   }
 
   private setFaucetRunning(on: boolean): void {
@@ -954,12 +880,6 @@ export class StudioScares {
   private unlightGhost(): void {
     if (this.ghostKey) this.ghostKey.intensity = 0;
     if (this.ghostRim) this.ghostRim.intensity = 0;
-  }
-
-  private marker(name: string, fallback: Vector3): Vector3 {
-    return (
-      this.scene.getTransformNodeByName(`marker_${name}`)?.getAbsolutePosition().clone() ?? fallback
-    );
   }
 
   private group(name: string): TransformNode | null {

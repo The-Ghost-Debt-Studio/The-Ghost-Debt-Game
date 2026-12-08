@@ -35,6 +35,7 @@ export type StudioBrandId =
   | "three_crabs_sauce"
   | "maggi_seasoning"
   | "ayam_sardines"
+  | "ayam_sardines_side"
   | "longevity_milk"
   | "haohao_noodles"
   | "ajinomoto_msg"
@@ -68,6 +69,7 @@ export const STUDIO_BRAND_IDS: readonly StudioBrandId[] = [
   "three_crabs_sauce",
   "maggi_seasoning",
   "ayam_sardines",
+  "ayam_sardines_side",
   "longevity_milk",
   "haohao_noodles",
   "ajinomoto_msg",
