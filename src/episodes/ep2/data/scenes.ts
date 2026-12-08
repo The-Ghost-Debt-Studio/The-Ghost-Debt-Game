@@ -50,13 +50,16 @@ export const ROAD = {
   /** The shop and the house behind it, for the notebook map. */
   house: { minX: -15.8, maxX: -7.12, minZ: -3.9, maxZ: 3.1, upper: 2.83 },
   /**
-   * The roofed rooms Sora can stand in: the shop floor, the family's room up the stair, and
-   * the coffin shop behind its half-raised shutter.
+   * The roofed rooms Sora can stand in: the shop floor, the family's room up the stair, the
+   * coffin shop behind its half-raised shutter, and the hamlet's noodle shop and grocery with
+   * their folding doors open (tools/areas/ep2_road_shops.py).
    */
   rooms: [
     { minX: -10.42, maxX: -7.12, minZ: -3.35, maxZ: 2.55 },
     { minX: -15.8, maxX: -11.2, minZ: -3.9, maxZ: 3.1, minY: 2.3 },
     { minX: -13.2, maxX: -7.0, minZ: 66.6, maxZ: 72.4 },
+    { minX: -10.4, maxX: -7.1, minZ: 55.3, maxZ: 60.5 },
+    { minX: 7.1, maxX: 10.4, minZ: 88.45, maxZ: 93.95 },
   ],
   gate: { x: -20, z: -36.2 },
   /**

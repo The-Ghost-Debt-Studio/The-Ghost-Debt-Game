@@ -53,6 +53,7 @@ from kit import (ROOT, LIB, box, cloth, collider, cylinder, empty, image_materia
                  library_material, mesh_object, plain, tube, world_uvs)
 import village_nature as VN  # noqa: E402
 import ep2_world as W  # noqa: E402
+import ep2_road_shops as RS  # noqa: E402
 
 # The glTF importer reuses an existing "glTF Material Output" group and expects all of its
 # sockets; kit.gltf_output_group() makes one with only Occlusion, which breaks importing scans
@@ -78,6 +79,7 @@ STAIR = (-10.9, -15.0, -4.0, -4.9)  # bottom x, top x, z0, z1 (along the north w
 GATE = (-20.0, -36.2)
 WALL_Z = -36.2
 TREE_Z = -8.0         # the fallen tamarind across the road
+CRATER = (-8.7, TREE_Z)  # where its roots came out of the ground
 SPIRIT = (6.3, 9.8)
 SIGN = (3.4, -2.6)
 BRIDGE = (38.6, 41.8)
@@ -93,10 +95,10 @@ SOUTH_Z = 104.0                        # the walkable road's south end; the far 
 FAR_N, FAR_S = -72.0, 134.0            # the road and the forest seen beyond either end
 HAMLET = (-16.0, 16.0, 43.6, SOUTH_Z)  # where Sora can walk south of the bridge
 COFFIN = (-13.4, -7.0, 66.4, 72.6)     # Heng's coffin shop: concrete, open front, tin lean-to
-STALL = (-11.4, -6.9, 55.4, 60.4)      # a drinks and noodle stall, shut for the night
+STALL = RS.footprint(RS.SHOPS[0])      # a noodle shop, Episode 1's own (ep2_road_shops.py)
 HOME_W = (-15.4, -10.2, 83.6, 89.6)    # a stilt house, a lamp still lit upstairs
 HOME_E = (9.8, 15.0, 74.6, 80.2)       # a stilt house left to the forest
-SHOP_E = (8.6, 13.4, 88.4, 94.0)       # a grocery house, its front boards up
+SHOP_E = RS.footprint(RS.SHOPS[1])     # a grocery, Episode 1's own (ep2_road_shops.py)
 SHRINE_TREE = (14.2, 62.0)             # the Neak Ta's banyan
 MINES = (8.4, 48.6)
 MILESTONE = (-4.2, 92.0)
@@ -158,19 +160,136 @@ def forest_h(x, z):
             + 0.04 * math.sin(x * 0.97 - z * 0.83) - 0.05)
 
 
+# The ground has no ruled lines (the user, Dec 2026: "Make all of the ground realistic don't make
+# it have straight line like that"): yards spread out from the buildings in ragged, rounded
+# shapes, the laterite frays into the verge, leaf litter drifts over everything's edges. The
+# surfaces are mixed in the game by a mask (road / ditch mud / trodden earth, the rest forest
+# floor) baked here from the same noise, as Episode 1's village mixes its mud and litter
+# (src/episodes/ep2/road/roadGround.ts reads it).
+GROUND_MASK = os.path.join(ROOT, "public", "assets", "ep2", "ep2_road_ground.png")
+MASK_BOUNDS = (-96.0, -156.0, 176.0, 372.0)   # minX, minZ, width, depth: roadFarForest.ts OUTER
+MASK_RES = 0.25                                # metres a texel
+GROUND_TILE = 2.2                              # every ground mesh is UV'd at the forest floor's tile
+
+
+def _hash2(ix, iz, seed):
+    return np.mod(np.sin(ix * 127.1 + iz * 311.7 + seed * 74.7) * 43758.5453, 1.0)
+
+
+def vnoise(x, z, seed):
+    """Smooth value noise in [0, 1] (numpy arrays or floats)."""
+    ix, iz = np.floor(x), np.floor(z)
+    fx, fz = x - ix, z - iz
+    ux, uz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
+    a, b = _hash2(ix, iz, seed), _hash2(ix + 1, iz, seed)
+    c, d = _hash2(ix, iz + 1, seed), _hash2(ix + 1, iz + 1, seed)
+    return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz
+
+
+def fbm2(x, z, seed, scale):
+    """Three octaves of value noise, features about `scale` metres across."""
+    x, z = x / scale, z / scale
+    return (vnoise(x, z, seed) * 0.55 + vnoise(x * 2.07 + 17.3, z * 2.07 - 9.1, seed + 1) * 0.3
+            + vnoise(x * 4.3 - 5.7, z * 4.3 + 31.9, seed + 2) * 0.15)
+
+
+def sstep(a, b, v):
+    t = np.clip((v - a) / (b - a), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def pad_reach(x, z):
+    """How far a yard's trodden earth frays past its outline here (0..1.1 m)."""
+    return 1.1 * fbm2(x, z, 11, 2.8)
+
+
+PAD_GROW = 1.2   # how far a yard's outline lies past its pad, on average (m)
+PAD_ROUND = 1.5  # and how much more its corners are rounded off (m)
+
+
+def pad_field(x, z):
+    """Distance (m) outside the yards' outlines (numpy arrays or floats): each pad grown by
+    PAD_GROW with its corners rounded off well beyond that (still clear of the pad's own corner),
+    and its sides bent by a slow warp no larger than the growth (a building never ends up off its
+    pad). Toward the road they keep the pads' own line, so the ditches in front of the buildings
+    stay open."""
+    raw = np.min([_rect_dist_np(x, z, r) for r in PADS], axis=0)
+    wx = x + (fbm2(x, z, 31, 5.0) - 0.5) * 2.2
+    wz = z + (fbm2(x, z, 37, 5.0) - 0.5) * 2.2
+    k = PAD_ROUND
+    inset = [(r[0] + k, r[1] - k, r[2] + k, r[3] - k) for r in PADS]
+    warped = np.min([_rect_dist_np(wx, wz, r) for r in inset], axis=0) - (k + PAD_GROW)
+    return raw + (warped - raw) * sstep(5.0, 7.0, np.abs(x))
+
+
+def ditch_calm(x, z):
+    """0 where a shop's footbridge spans the ditch (its ends rest on the banks as built), 1 away
+    from them (numpy arrays or floats)."""
+    calm = 1.0
+    for sp in RS.SHOPS:
+        zb = sp["z"] + 0.35 * sp["side"]          # ep2_road_shops.colliders: the steps at local y -0.35
+        near = (1 - sstep(1.0, 3.0, np.abs(z - zb))) * (np.asarray(x) * sp["side"] > 0)
+        calm = calm * (1 - near)
+    return calm
+
+
+def ditch_shift(x, z):
+    """How far (m) the road's shoulder and ditch lie out from their straight line here, each side
+    wandering on its own along the road, slow bends and shorter kinks (numpy arrays or floats);
+    none at the authored ground's ends, where the game's far ground carries on straight, nor
+    under the shops' footbridges."""
+    side = np.where(x < 0, -50.0, 50.0)
+    ends = sstep(FAR_N, FAR_N + 10.0, z) * (1 - sstep(FAR_S - 10.0, FAR_S, z))
+    return ((fbm2(side, z, 41, 16.0) - 0.5) * 1.2 + (fbm2(side, z, 42, 6.0) - 0.5) * 0.5) * ends * ditch_calm(x, z)
+
+
+# Rain standing in the road's ruts and potholes: x, z, half-widths.
+PUDDLES = [(-1.2, 30.2, 0.9, 1.6), (0.9, 24.6, 0.6, 1.1), (-0.8, 17.5, 1.1, 0.8), (1.4, 9.6, 0.8, 1.4),
+           (-1.6, 2.2, 1.2, 0.9), (0.4, -3.9, 1.5, 1.2), (-0.6, TREE_Z + 2.2, 1.8, 1.0),
+           # the hamlet's: ruts churned by motos and ox carts
+           (1.1, 49.0, 0.8, 1.5), (-1.3, 57.4, 1.2, 0.9), (0.6, 66.0, 1.4, 1.1), (-0.9, 74.8, 0.7, 1.6),
+           (1.6, 83.2, 1.0, 0.8), (-1.4, 91.0, 1.3, 1.2), (0.3, 99.6, 0.9, 1.4), (-0.4, 110.0, 1.6, 1.0),
+           (1.0, 121.0, 1.1, 1.3)]
+
+STREAM_Z = (BRIDGE[0] + BRIDGE[1]) / 2
+
+
+def gully_z(x):
+    """The stream's line under the bridge: straight beneath the deck, wandering a metre or so
+    either way out in the forest (numpy arrays or floats)."""
+    return STREAM_Z + (fbm2(x, 0.0, 51, 14.0) - 0.5) * 4.4 * sstep(4.5, 11.0, np.abs(x))
+
+
+def gully_width(x):
+    """The gully's half-width scale along its length (1 under the bridge)."""
+    return 1.0 + (fbm2(x, 0.0, 53, 9.0) - 0.5) * 0.7 * sstep(4.5, 11.0, np.abs(x))
+
+
 def H(x, z):
     """The ground's height at runtime (x, z)."""
     d = abs(x)
-    road = float(np.interp(d, _PL, _PZ))
-    h = road + (forest_h(x, z) - road) * smooth(6.6, 9.5, d)
+    # The shoulder and ditch follow their own wandering line, the trough deeper in places and
+    # silted up shallow in others; the crown keeps to the middle.
+    dd = d - float(ditch_shift(x, z)) * smooth(2.0, 3.2, d)
+    road = float(np.interp(dd, _PL, _PZ))
+    trough = math.exp(-((dd - 4.05) / 0.45) ** 2)
+    road -= 0.07 * trough * (2.0 * float(fbm2(-50.0 if x < 0 else 50.0, z, 47, 8.0)) - 1.0) * float(ditch_calm(x, z))
+    h = road + (forest_h(x, z) - road) * smooth(6.6, 9.5, dd)
+    # Two wheel ruts worn into the laterite, and the crown between them a little scuffed (faded
+    # out toward the authored ground's ends, where the game's far ground carries on without them).
+    ends = smooth(FAR_N, FAR_N + 10.0, z) * (1 - smooth(FAR_S - 10.0, FAR_S, z))
+    rut = math.exp(-((d - 0.95) / 0.28) ** 2) + 0.6 * math.exp(-((d - 1.9) / 0.3) ** 2)
+    h -= ends * (0.022 * rut * (0.6 + 0.8 * float(fbm2(x, z, 21, 3.0))) + 0.012 * float(fbm2(x, z, 23, 0.9)) * (1 - smooth(2.4, 3.0, d)))
     # The gully under the bridge: the stream runs east-west below the road's deck.
-    gully = math.exp(-((z - (BRIDGE[0] + BRIDGE[1]) / 2) / 1.25) ** 2)
+    gully = math.exp(-((z - float(gully_z(x))) / (1.25 * float(gully_width(x)))) ** 2)
     h -= 1.25 * gully * smooth(3.0, 4.2, d)
-    # The pad under the shop and the house, eased into the forest floor.
-    p = 1 - smooth(0.0, 1.6, pad_dist(x, z))
+    # The pads under the buildings, eased into the forest floor along ragged, rounded edges.
+    p = 1 - smooth(0.0, 1.6, max(0.0, float(pad_field(x, z)) - 0.6 * float(pad_reach(x, z))))
     h += (FILL - h) * p
     # The footpath is trodden a few centimetres into the litter.
     h -= 0.035 * (1 - smooth(0.4, 1.1, path_dist(x, z)))
+    # The crater the fallen tamarind's roots tore out of the verge.
+    h -= 0.22 * math.exp(-(((x - CRATER[0]) / 1.0) ** 2 + ((z - CRATER[1]) / 1.35) ** 2))
     # Beyond the wall: the pagoda's level, swept ground.
     h += (0.06 - h) * smooth(WALL_Z + 0.6, WALL_Z - 1.4, z) * (1 - smooth(3.0, 5.0, d)) if z < WALL_Z else 0
     return h
@@ -180,21 +299,95 @@ def ground(x, y):
     return H(x, y)
 
 
-def kind_at(x, z):
-    d = abs(x)
-    gully = abs(z - (BRIDGE[0] + BRIDGE[1]) / 2) < 2.2 and d > 3.3
-    if d < 2.95:
-        return "road"
-    if gully:
-        return "bank"
-    if d < 5.4:
-        return "ditch"
-    # A yard's beaten earth gives way to leaf litter raggedly, not along a ruled line.
-    if pad_dist(x, z) < 0.1 + 0.55 * (0.5 + 0.5 * math.sin(x * 1.7 + z * 0.9) * math.cos(z * 1.3 - x * 0.6)):
-        return "yard"
-    if path_dist(x, z) < 0.75:
-        return "path"
-    return "floor"
+def _rect_dist_np(x, z, r):
+    x0, x1, z0, z1 = r
+    return np.hypot(np.maximum(np.maximum(x0 - x, 0), x - x1), np.maximum(np.maximum(z0 - z, 0), z - z1))
+
+
+def _seg_dist_np(x, z, a, b):
+    (ax, az), (bx, bz) = a, b
+    dx, dz = bx - ax, bz - az
+    t = np.clip(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0.0, 1.0)
+    return np.hypot(x - ax - t * dx, z - az - t * dz)
+
+
+def ground_weights(x, z):
+    """How much of each surface lies at runtime (x, z) (numpy arrays): road (laterite), ditch
+    (wet mud), yard (trodden earth), the rest forest floor. They sum to at most 1."""
+    d = np.abs(x)
+    pad = pad_field(x, z)
+    path = np.min([_seg_dist_np(x, z, PATH[i], PATH[i + 1]) for i in range(len(PATH) - 1)], axis=0)
+    side = np.where(x < 0, -50.0, 50.0)        # each side of the road wanders on its own
+    shift = ditch_shift(x, z)                   # as the ground's own shoulder and trough do (H)
+    # The laterite's edge wanders along the road with its shoulder and frays out into the verge;
+    # leaf litter has drifted in over it, and lies in drifts here and there across the crown.
+    edge = 2.9 + (fbm2(x, z, 1, 2.4) - 0.5) * 0.9 + shift
+    road = 1 - sstep(edge - 0.45, edge + 0.4, d)
+    road *= 1 - 0.75 * sstep(0.56, 0.78, fbm2(x, z, 4, 1.7)) * sstep(1.4, 2.7, d)
+    road *= 1 - 0.35 * sstep(0.66, 0.8, fbm2(x, z, 9, 2.2)) * (1 - sstep(0.5, 1.4, np.abs(d - 1.45)))
+    # The ditches: wet mud from the road's shoulder to a ragged outer bank that comes and goes,
+    # silted up under leaves along some stretches; the gully's banks.
+    outer = 5.15 + shift + (fbm2(x, z, 2, 1.6) - 0.5) * 1.1 + (fbm2(side, z, 43, 12.0) - 0.5) * 0.9
+    ditch = sstep(edge - 0.2, edge + 0.55, d) * (1 - sstep(outer - 0.55, outer + 0.55, d))
+    # Wettest down in the trough; up its banks the mud gives way to litter and washed earth.
+    ditch *= 0.45 + 0.55 * np.exp(-((d - 4.05 - shift) / (0.5 + 0.3 * fbm2(side, z, 48, 5.0))) ** 2)
+    ditch *= 1 - 0.6 * sstep(0.6, 0.8, fbm2(x, z, 6, 1.1))
+    ditch *= 1 - 0.6 * sstep(0.5, 0.68, fbm2(side, z, 45, 7.0)) * sstep(edge + 0.5, edge + 1.3, d)
+    # Each puddle lies in a ragged collar of wet, churned mud.
+    wet = np.zeros_like(d)
+    for px, pz, rx, rz in PUDDLES:
+        near = (np.abs(x - px) < rx * 1.8 + 1.0) & (np.abs(z - pz) < rz * 1.8 + 1.0)
+        if not near.any():
+            continue
+        r = np.hypot((x[near] - px) / (rx * 1.25 + 0.45), (z[near] - pz) / (rz * 1.25 + 0.45))
+        r = r + (fbm2(x[near], z[near], 63, 0.6) - 0.5) * 0.45
+        wet[near] = np.maximum(wet[near], 1 - sstep(0.7, 1.15, r))
+    road = road * (1 - 0.8 * wet)
+    ditch = np.maximum(ditch, 0.8 * wet)
+    gz = np.abs(z - gully_z(x)) / gully_width(x)
+    gully = (1 - sstep(1.5, 2.9, gz + (fbm2(x, z, 3, 1.5) - 0.5) * 1.0)) * sstep(3.0, 3.7, d)
+    ditch = np.maximum(ditch, gully)
+    crater = np.hypot((x - CRATER[0]) / 1.15, (z - CRATER[1]) / 1.5) + (fbm2(x, z, 8, 0.8) - 0.5) * 0.5
+    ditch = np.maximum(ditch, 1 - sstep(0.7, 1.1, crater))
+    # Trodden earth round the buildings, spreading out unevenly, leaves blown in over it; the
+    # footpath through the forest worn to the same earth.
+    yard = 1 - sstep(-0.5, 1.0, pad - pad_reach(x, z))
+    yard *= 1 - 0.55 * sstep(0.6, 0.82, fbm2(x, z, 5, 1.3))
+    yard = np.maximum(yard, (1 - sstep(0.3, 1.05, path + (fbm2(x, z, 7, 1.2) - 0.5) * 0.6)) * 0.85)
+    road = np.clip(road, 0, 1)
+    ditch = np.clip(ditch, 0, 1) * (1 - road)
+    yard = np.clip(yard, 0, 1) * (1 - road - ditch)
+    return road, ditch, yard
+
+
+def bake_ground_mask():
+    """The game's ground mask (R road, G ditch, B yard) over everything the road's world
+    reaches, at MASK_RES; its first row is the north edge (minZ)."""
+    x0, z0, w, d = MASK_BOUNDS
+    nx, nz = int(round(w / MASK_RES)), int(round(d / MASK_RES))
+    xs = x0 + (np.arange(nx) + 0.5) * MASK_RES
+    zs = z0 + (np.arange(nz) + 0.5) * MASK_RES
+    X, Z = np.meshgrid(xs, zs[::-1])            # Blender stores the bottom row first
+    r, g, b = ground_weights(X, Z)
+    px = np.stack([r, g, b, np.ones_like(r)], axis=-1).astype(np.float32)
+    img = bpy.data.images.new("ep2_road_ground_mask", nx, nz, alpha=False, float_buffer=False)
+    img.colorspace_settings.name = "Non-Color"
+    img.pixels.foreach_set(px.ravel())
+    img.filepath_raw = GROUND_MASK
+    img.file_format = "PNG"
+    os.makedirs(os.path.dirname(GROUND_MASK), exist_ok=True)
+    img.save()
+    bpy.data.images.remove(img)
+    print(f"[ep2_area_road] ground mask {nx}x{nz} -> {GROUND_MASK}", flush=True)
+
+
+KINDS = ("floor", "road", "ditch", "yard")
+
+
+def kinds_at(x, z):
+    """The surface most present at each point (for the authored meshes' materials)."""
+    r, g, b = ground_weights(np.asarray(x, dtype=float), np.asarray(z, dtype=float))
+    return np.argmax(np.stack([1 - r - g - b, r, g, b]), axis=0)
 
 
 def materials():
@@ -257,6 +450,28 @@ def materials():
     m["sign_face"] = plain("M_ep2_road_sign_face", (0.06, 0.14, 0.3), rough=0.6)
     photo = os.path.join(ROOT, "art-source", "textures", "ep1", "T_ep1_family_prints_BC.png")
     m["photo"] = image_material("M_ep2_road_photo", photo, rough=0.7)
+    # Episode 1's own surfaces (the user, Dec 2026: "the whole environment, color, must be
+    # match in episode 1 Village Scene"). The village road's shop timber, rusted tin, brick,
+    # plaster and concrete (village_road.materials(): the same library sets at the same tints)
+    # replace this scene's brighter ones, so every building on the road, the hamlet's, Ta
+    # Saing's and the family's, is cut from the same stuff as Episode 1's; its small brass,
+    # steel, porcelain, paper and lacquer are the shop goods' own darker, truer values.
+    import shop_goods as G
+    import village_road as VR
+
+    sm = VR.materials()
+    W.SM = sm
+    for key, ep1 in (("boards", "planks"), ("teak", "dark_wood"), ("rust", "tin"), ("planks", "deck"),
+                     ("floorboards", "deck"), ("brick", "brick"), ("concrete", "concrete"), ("iron", "iron"),
+                     ("plaster", "plaster"), ("thatch", "thatch")):
+        m[key] = sm[ep1]
+    m["shutter"] = sm["shutter"]
+    g = G.materials(sm)
+    for key, ep1 in (("brass", "brass"), ("steel", "steel"), ("porcelain", "porcelain"), ("paper", "paper"),
+                     ("wax", "wax"), ("thread_red", "thread_red"), ("gilt", "shrine_gold"), ("lacquer", "shrine_lacquer"),
+                     ("lacquer_black", "black_paint"), ("incense", "incense"), ("beeswax", "wax")):
+        m[key] = g[ep1]
+    m["goods"] = g
     return m
 
 
@@ -272,12 +487,13 @@ def terrain():
     zs = np.concatenate([np.arange(FAR_N, -44.0, 1.0), np.arange(-44.0, 108.0, 0.5), np.arange(108.0, FAR_S + 0.01, 1.0)])
     nx, nz = len(xs), len(zs)
     verts = [(float(x), float(z), H(float(x), float(z))) for z in zs for x in xs]
+    CX, CZ = np.meshgrid((xs[:-1] + xs[1:]) / 2, (zs[:-1] + zs[1:]) / 2)
+    kind_of = kinds_at(CX, CZ)
     by_kind = {}
     for j in range(nz - 1):
         for i in range(nx - 1):
             a = j * nx + i
-            cx, cz = (xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2
-            by_kind.setdefault(kind_at(cx, cz), []).append((a, a + 1, a + nx + 1, a + nx))
+            by_kind.setdefault(KINDS[kind_of[j, i]], []).append((a, a + 1, a + nx + 1, a + nx))
     for kind, faces in by_kind.items():
         used = sorted({v for f in faces for v in f})
         remap = {v: k for k, v in enumerate(used)}
@@ -285,10 +501,15 @@ def terrain():
         me.from_pydata([verts[v] for v in used], [], [tuple(remap[v] for v in f) for f in faces])
         for p in me.polygons:
             p.use_smooth = True
-        me.materials.append(m[kind if kind != "bank" else "bank"])
+        me.materials.append(m[kind])
         o = bpy.data.objects.new("ground_" + kind, me)
         AREA.objects.link(o)
-        world_uvs(o)
+        # One UV scale on every surface (the game mixes them in one material by the mask).
+        uv = me.uv_layers.new(name="UVMap")
+        for li, loop in enumerate(me.loops):
+            c = me.vertices[loop.vertex_index].co
+            uv.data[li].uv = (c.x / GROUND_TILE, c.y / GROUND_TILE)
+    bake_ground_mask()
     # What Sora walks on: a coarser copy where she can go.
     cx = np.arange(-36.0, 17.01, 1.0)
     cz = np.arange(-44.0, SOUTH_Z + 2.01, 1.0)
@@ -305,7 +526,7 @@ def terrain():
     o["surface"] = "leaves"
     o.hide_render = True
     # The stream under the bridge.
-    W.quad("stream_water", (-46, BRIDGE[0] - 1.2, -0.55), (30, BRIDGE[1] + 1.2, -0.55), m["water"])
+    W.quad("stream_water", (-46, BRIDGE[0] - 2.4, -0.55), (30, BRIDGE[1] + 2.4, -0.55), m["water"])
 
 
 terrain()
@@ -411,8 +632,8 @@ def keep_clear(x, z, r):
         return False
     if abs(z - WALL_Z) < 1.8 + r and x < -4:
         return False
-    if abs(z - (BRIDGE[0] + BRIDGE[1]) / 2) < 3.2 + r and abs(x) < 9:
-        return False
+    if abs(z - float(gully_z(x))) < (3.2 if abs(x) < 9 else 1.8) + r:
+        return False                        # the stream, in its gully
     if abs(z - TREE_Z) < 3.0 and -10 < x < 13:
         return False                        # the fallen tamarind lies here
     return True
@@ -543,7 +764,8 @@ def understory():
             break
         x, z = rng.uniform(-8, 8), rng.uniform(-9.5, 130.0)
         d = abs(x)
-        if not (3.05 < d < 6.4) or (3.6 < d < 4.5) or abs(z - (BRIDGE[0] + BRIDGE[1]) / 2) < 2.4:
+        dd = d - float(ditch_shift(x, z))
+        if not (3.05 < dd < 6.4) or (3.6 < dd < 4.5) or abs(z - (BRIDGE[0] + BRIDGE[1]) / 2) < 2.4:
             continue
         if pad_dist(x, z) < 0.6 or math.hypot(x - SPIRIT[0], z - SPIRIT[1]) < 1.1:
             continue
@@ -566,11 +788,9 @@ def fallen_tree():
     o = VN.place(AREA, src, "fallen_tamarind", -6.8, TREE_Z, 0.62, 0.08, 1.05, tilt=(0.0, math.radians(83)))
     o["foot"] = [-6.8, 0.62, TREE_Z]
     # The root plate torn out of the ground: an earth disc on edge, roots through it.
-    plate = W.disc("fallen_root_plate", (-7.55, TREE_Z, 1.1), 1.45, 0.38, m["ditch"], axis="x")
+    plate = W.disc("fallen_root_plate", (-7.55, TREE_Z, 1.1), 1.45, 0.38, m["bank"], axis="x")
     W.jitter(plate, 0.12, rng)
-    # The crater it left, wet and dark.
-    W.quad("fallen_crater", (-9.6, TREE_Z - 1.4, H(-8.6, TREE_Z) + 0.015), (-7.8, TREE_Z + 1.4, H(-8.6, TREE_Z) + 0.015),
-           m["ditch"])
+    # The crater it left is in the ground itself (H, ground_weights): wet and dark.
     # Broken branches and leaves strewn on the road under the crown.
     branch = VN.poly_haven("dry_branches_medium_01")
     for k in range(9):
@@ -578,25 +798,84 @@ def fallen_tree():
         VN.put(AREA, branch[k % len(branch)], x, z, ground, rng.uniform(0, math.tau), rng.uniform(0.9, 1.4))
 
 
+POLE_PINS = []       # each pole's middle insulator, for the service drops
+POLES = [(4.9, 130.8), (4.9, 117.4), (4.9, 104.0), (4.9, 86.4), (4.9, 74.6), (4.9, 63.8), (4.9, 50.4),
+         (4.9, 37.0), (4.9, 23.6), (4.9, 10.2), (4.9, -3.0)]
+TRANSFORMER_POLE = 5        # the pole by the Neak Ta's banyan carries the hamlet's transformer
+LAMP_POLE = 3               # and the one by the grocery a bulb under a tin shade, out tonight
+
+
 def power_line():
-    """Creosoted wooden poles down the east verge, three wires; the last one snapped by the tree."""
-    poles = [(4.9, 130.8), (4.9, 117.4), (4.9, 104.0), (4.9, 90.6), (4.9, 77.2), (4.9, 63.8), (4.9, 50.4),
-             (4.9, 37.0), (4.9, 23.6), (4.9, 10.2), (4.9, -3.0)]
+    """Creosoted wooden poles down the east verge as Episode 1's village road has them (its
+    village_road.poles): each tapered and leaning a little, a crossarm braced with iron, three
+    porcelain insulators, climbing spikes; a transformer drum on its platform, a lamp bracket
+    over the road; three sagging lines. The last pole snapped by the tree."""
+    import taxi_roadside_details as TRD
+
+    sm = W.SM
+    wood, iron, porc, tin, bulb, wires, tank = (bmesh.new() for _ in range(7))
+    prng = np.random.default_rng(77)
     tops = []
-    for k, (x, z) in enumerate(poles):
+    for k, (x, z) in enumerate(POLES):
         g = H(x, z) - 0.6
-        cylinder(f"power_pole_{k}", AREA, x, z, g, g + 7.8, 0.12, m["pole"], verts=12, radius_top=0.09)
-        box(f"power_arm_{k}", AREA, x - 0.9, x + 0.9, z - 0.05, z + 0.05, g + 7.2, g + 7.3, m["pole"], edge=0.01)
-        pts = []
-        for dx in (-0.75, 0.0, 0.75):
-            cylinder(f"power_insulator_{k}", AREA, x + dx, z, g + 7.3, g + 7.42, 0.035, m["porcelain"], verts=10,
-                     radius_top=0.025)
-            pts.append((x + dx, z, g + 7.4))
-        tops.append(pts)
+        h = 7.8 + float(prng.uniform(-0.25, 0.25))
+        lean = Vector((float(prng.uniform(-0.05, 0.02)), float(prng.uniform(-0.03, 0.03)), 1.0)).normalized()
+        foot = Vector((x, z, g))
+        top = foot + lean * h
+        TRD._cyl_bm(wood, foot, top, 0.15, 0.11, segs=10)
+        arm_z = top.z - 0.45
+        arm_c = Vector((top.x, top.y, arm_z))
+        TRD._box_bm(wood, arm_c, (1.9, 0.1, 0.11))
+        across = Vector((1.0, 0.0, 0.0))
+        for s in (-1, 1):
+            TRD._cyl_bm(iron, arm_c + across * (s * 0.62) + Vector((0, 0, -0.04)), Vector((top.x, top.y, arm_z - 0.6)),
+                        0.016, 0.016, segs=5)
+        pins = []
+        for s in (-0.8, 0.0, 0.8):
+            p = arm_c + across * s + Vector((0, 0, 0.06))
+            TRD._cyl_bm(porc, p, p + Vector((0, 0, 0.13)), 0.045, 0.03, segs=10)
+            TRD._torus_bm(porc, p + Vector((0, 0, 0.05)), Vector((0, 0, 1)), 0.05, 0.012, n_maj=12, n_min=5)
+            pins.append(p + Vector((0, 0, 0.12)))
+        tops.append(pins)
+        for j in range(9):
+            q = foot + lean * (2.2 + j * 0.48)
+            d = Vector((math.cos(j * 2.4), math.sin(j * 2.4), 0.0))
+            TRD._cyl_bm(iron, q, q + d * 0.2, 0.011, 0.011, segs=5)
+        if k == TRANSFORMER_POLE:
+            pc = foot + lean * 5.2 + Vector((0.35, 0.0, 0.0))
+            TRD._box_bm(wood, pc + Vector((0, 0, -0.42)), (0.7, 0.9, 0.08))
+            TRD._cyl_bm(tank, pc + Vector((0, 0, -0.38)), pc + Vector((0, 0, 0.42)), 0.28, 0.28, segs=18)
+            for f in range(6):
+                TRD._torus_bm(tank, pc + Vector((0, 0, -0.3 + f * 0.13)), Vector((0, 0, 1)), 0.285, 0.012, n_maj=18, n_min=4)
+            for s in (-0.12, 0.0, 0.12):
+                b0 = pc + Vector((0, s, 0.42))
+                TRD._cyl_bm(porc, b0, b0 + Vector((0, 0, 0.16)), 0.028, 0.02, segs=8)
+        if k == LAMP_POLE:
+            out = Vector((-1.0, 0.0, 0.0))
+            b0 = foot + lean * 5.0
+            b1 = b0 + out * 1.35 + Vector((0, 0, 0.35))
+            TRD._cyl_bm(iron, b0, b1, 0.022, 0.022, segs=6)
+            TRD._cyl_bm(iron, b0 + Vector((0, 0, -0.5)), b0 + out * 0.8 + Vector((0, 0, 0.18)), 0.014, 0.014, segs=5)
+            shade_top = b1 + Vector((0, 0, -0.05))
+            TRD._cyl_bm(tin, shade_top, shade_top + Vector((0, 0, -0.2)), 0.04, 0.24, segs=16, cap=False)
+            TRD._cyl_bm(iron, b1, b1 + Vector((0, 0, -0.12)), 0.018, 0.018, segs=6)
+            bz = b1 + Vector((0, 0, -0.2))
+            TRD._cyl_bm(iron, b1 + Vector((0, 0, -0.1)), bz + Vector((0, 0, 0.005)), 0.016, 0.016, segs=8)
+            TRD._cyl_bm(bulb, bz, bz + Vector((0, 0, -0.08)), 0.03, 0.026, segs=10)
         collider(f"power_pole_{k}", AREA, x - 0.15, x + 0.15, z - 0.15, z + 0.15, g, g + 3.0, "teak")
-    for k in range(len(tops) - 1):
-        for a, b in zip(tops[k], tops[k + 1]):
-            W.sag_wire(f"power_wire_{k}", a, b, 0.55, m["wire"])
+    for a, c in zip(tops, tops[1:]):
+        for pa, pc in zip(a, c):
+            sag = 0.012 * (pc - pa).length + 0.25
+            pts = [pa.lerp(pc, f / 10) - Vector((0, 0, sag * math.sin(math.pi * f / 10))) for f in range(11)]
+            TRD._tube_bm(wires, pts, 0.008, segs=4)
+    for name, bm, mat, smooth_ in (("power_poles", wood, sm["pole"], False), ("power_pole_iron", iron, sm["iron"], True),
+                                   ("power_insulators", porc, sm["porcelain"], True),
+                                   ("power_lamp_shade", tin, sm["enamel_green"], True),
+                                   ("power_lamp_bulb", bulb, sm["bulb"], True),
+                                   ("power_transformer", tank, sm["transformer"], True),
+                                   ("power_lines", wires, sm["wire"], True)):
+        TRD._bm_obj(name, bm, mat, AREA, world_uvs_fn=world_uvs, smooth=smooth_)
+    POLE_PINS[:] = [pins[1] for pins in tops]
     # The snapped pole by the fallen tree: a splintered stump, the rest lying in the ditch.
     x, z = 4.9, TREE_Z - 1.2
     g = H(x, z) - 0.5
@@ -612,7 +891,7 @@ def power_line():
     for k, a in enumerate(tops[-1]):
         mid = Vector((a[0] - 1.4 + 0.6 * k, (a[1] + TREE_Z) / 2, 1.2 - 0.3 * k))
         end = Vector((top.x - 1.2 + 0.9 * k, top.y + 0.6, H(top.x - 1.2 + 0.9 * k, top.y + 0.6) + 0.01))
-        tube(f"power_wire_down_{k}", AREA, [a, tuple(mid), tuple(end)], 0.006, m["wire"], sides=5)
+        tube(f"power_wire_down_{k}", AREA, [tuple(a), tuple(mid), tuple(end)], 0.006, sm["wire"], sides=5)
     collider("power_pole_snapped", AREA, x - 0.15, x + 0.15, z - 0.15, z + 0.15, g, g + 2.3, "teak")
 
 
@@ -621,15 +900,20 @@ power_line()
 
 
 def puddles():
-    """Rain standing in the road's ruts and potholes."""
-    for k, (x, z, rx, rz) in enumerate([(-1.2, 30.2, 0.9, 1.6), (0.9, 24.6, 0.6, 1.1), (-0.8, 17.5, 1.1, 0.8),
-                                        (1.4, 9.6, 0.8, 1.4), (-1.6, 2.2, 1.2, 0.9), (0.4, -3.9, 1.5, 1.2),
-                                        (-0.6, TREE_Z + 2.2, 1.8, 1.0),
-                                        # the hamlet's: ruts churned by motos and ox carts
-                                        (1.1, 49.0, 0.8, 1.5), (-1.3, 57.4, 1.2, 0.9), (0.6, 66.0, 1.4, 1.1),
-                                        (-0.9, 74.8, 0.7, 1.6), (1.6, 83.2, 1.0, 0.8), (-1.4, 91.0, 1.3, 1.2),
-                                        (0.3, 99.6, 0.9, 1.4), (-0.4, 110.0, 1.6, 1.0), (1.0, 121.0, 1.1, 1.3)]):
-        W.puddle(f"road_puddle_{k}", x, z, rx, rz, H(x, z) + 0.006, m["water"], rng)
+    """Rain standing in the road's ruts and potholes, each shore a few slow lobes (not a jitter
+    at every corner), in its collar of wet mud (ground_weights)."""
+    for k, (x, z, rx, rz) in enumerate(PUDDLES):
+        for _ in range(18):                 # the random draws the shared puddle once made, so
+            rng.uniform(0, 6)               # everything placed after keeps its place
+            rng.normal(0, 0.05)
+        ph = np.random.default_rng(6100 + k).uniform(0, math.tau, 3)
+        segs, y = 36, H(x, z) + 0.006
+        verts = [(x, z, y)]
+        for j in range(segs):
+            a = j * math.tau / segs
+            w = 0.9 + 0.14 * math.sin(2 * a + ph[0]) + 0.08 * math.sin(3 * a + ph[1]) + 0.04 * math.sin(5 * a + ph[2])
+            verts.append((x + rx * w * math.cos(a), z + rz * w * math.sin(a), y))
+        mesh_object(f"road_puddle_{k}", AREA, verts, [(0, 1 + j, 1 + (j + 1) % segs) for j in range(segs)], m["water"])
 
 
 puddles()
@@ -1187,10 +1471,7 @@ def shop_sign():
 
 
 def shop():
-    import village_road as VR
-
-    # Episode 1's shop materials, for the family's motorbike and radio under and in the house.
-    W.SM = VR.materials()
+    # (Episode 1's shop materials, W.SM, are made with the scene's own: materials().)
     shop_frame()
     shop_walls()
     shop_veranda()
@@ -1293,5 +1574,11 @@ HAM.build(globals())
 
 empty("spawn_road", AREA, (0.6, SPAWN_Z, H(0.6, SPAWN_Z) + 0.05))
 empty("spawn_shop", AREA, (SHOP_X - 1.1, SHOP_Z + 1.6, FILL + 0.45))
+
+# Episode 1's shop materials go by the village's names (M_vroad_*), so the game dresses them
+# as it dresses the village road's (ep2Brands.applyRealBrands -> dressVillageRoad).
+for _mt in bpy.data.materials:
+    if _mt.name.startswith("M_taxi_") and _mt.users:
+        _mt.name = "M_vroad_" + _mt.name[len("M_taxi_"):]
 
 W.finish("ep2_area_road", {"trees": trees, **cover})

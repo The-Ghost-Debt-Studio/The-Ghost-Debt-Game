@@ -16,6 +16,9 @@ import { EP2_SIGHT } from "../ep2Sight";
 import { ROAD } from "../data/scenes";
 import { ROAD_NOTES, type RoadNoteId } from "./roadNotes";
 import { buildRoadFarForest } from "./roadFarForest";
+import { blendRoadGround } from "./roadGround";
+import { weldGroundSeams } from "./roadGroundSeams";
+import { dressRoadPuddles } from "./roadPuddles";
 import {
   addRoadBrandedProps,
   applyRealBrands,
@@ -106,6 +109,10 @@ export class TempleRoad {
       keep: [/^interact_/, "road_sign_face", "shop_sign_face"],
       beforeBatch: (container) => {
         bakePlantHeights(container, ROAD_PLANTS);
+        // The rain in the ruts as water, its shore fading into the mud (roadPuddles.ts).
+        dressRoadPuddles(g.scene, container);
+        // The ground's material seams, cracked apart by the packer's quantizing, closed again.
+        weldGroundSeams(container);
       },
       coarse: { pattern: /leaf|leaves|fern|bark|bamboo|flora/, cellSize: 24 },
     });
@@ -120,7 +127,8 @@ export class TempleRoad {
     await Promise.all([paintRoadSign(g.scene), paintShopSign(g.scene), paintShopCalendar(g.scene)]);
     // Past the walls the road, its ditches and the forest go on into the haze (Episode 1's
     // village does the same), so neither end of the road is a wall.
-    buildRoadFarForest(g.scene, g.wind);
+    // One ground, its road, ditches, yards and forest floor fraying into each other (roadGround.ts).
+    buildRoadFarForest(g.scene, g.wind, blendRoadGround(g.scene));
     g.fallGuard.bounds = ROAD.bounds;
     g.camera.maxZ = 110;
     this.lights = new PagodaLights(g, this.area, MIST);
