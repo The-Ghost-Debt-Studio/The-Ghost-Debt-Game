@@ -4,28 +4,49 @@ import { DreadScore } from "@/audio/DreadScore";
 import { PhoneBell } from "@/episodes/ep1/audio/PhoneBell";
 import { Flags } from "@/core/Flags";
 
-it.each([
-  ["satchel", "hint.packSatchel"],
-  ["sketchbook", "hint.packSketchbook"],
-  ["matches", "hint.packMatches"],
-  ["lamp", "hint.packLamp"],
-])("explains the missing %s when the phone is used before the call is armed", (missing, hint) => {
+it("blocks non-desk pickups before answering the phone (desk items first, then answer call)", () => {
+  const owned = new Set<string>();
+  const take = vi.fn();
   const state = {
     game: {
       flags: new Flags(),
-      inventory: { has: (item: string) => item !== missing },
+      inventory: { has: (item: string) => owned.has(item) },
       hints: { show: vi.fn() },
     },
     ringing: false,
     waiting: new Map(),
+    deskDone: Reflect.get(Prologue.prototype, "deskDone") as () => boolean,
+    preCallBlockHint: Reflect.get(Prologue.prototype, "preCallBlockHint") as () => string | null,
+    take,
+    node: () => null,
   };
   const use = Reflect.get(Prologue.prototype, "onUse") as (this: typeof state, id: string) => void;
+
+  // Before collecting desk & drawer items, satchel/lamp cannot be picked up.
+  use.call(state, "interact_satchel");
+  expect(state.game.hints.show).toHaveBeenLastCalledWith("hint.finishDeskFirst", 6);
+  expect(take).not.toHaveBeenCalled();
+
   use.call(state, "interact_telephone");
-  expect(state.game.hints.show).toHaveBeenCalledWith(hint, 8);
-  expect(state.game.flags.get("ep1.phone.answered", false)).toBe(false);
+  expect(state.game.hints.show).toHaveBeenLastCalledWith("hint.finishDeskFirst", 8);
+
+  // Once desk & drawer items are collected and the phone is ringing, still block satchel/lamp.
+  owned.add("sketchbook");
+  owned.add("matches");
+  owned.add("letters");
+  state.ringing = true;
+  use.call(state, "interact_lamp");
+  expect(state.game.hints.show).toHaveBeenLastCalledWith("hint.answerPhoneFirst", 6);
+  expect(take).not.toHaveBeenCalled();
+
+  // After answering the phone, satchel/lamp are unlocked and collectible.
+  state.ringing = false;
+  state.game.flags.set("ep1.phone.answered", true);
+  use.call(state, "interact_lamp");
+  expect(take).toHaveBeenCalledWith("interact_lamp", "lamp", undefined);
 });
 
-it("rings the phone once the altar has fallen and the lights are back, without opening the notebook", async () => {
+it("rings the phone immediately once desk & drawer items are collected, then unlocks packing & gate key", async () => {
   let bookOpen = false;
   let satchelOpen = true;
   const order: string[] = [];
@@ -69,33 +90,38 @@ it("rings the phone once the altar has fallen and the lights are back, without o
     ringing: false,
     objectives: { show: vi.fn(), hide: vi.fn() },
     packingList: () => [],
+    quests: { complete: () => true, hasGateKey: () => false, objectives: () => [] },
+    deskDone: Reflect.get(Prologue.prototype, "deskDone") as () => boolean,
+    preCallBlockHint: Reflect.get(Prologue.prototype, "preCallBlockHint") as () => string | null,
     showObjectives: Reflect.get(Prologue.prototype, "showObjectives") as () => void,
-    // The altar torn down in the back room is what sets the telephone ringing.
-    scares: {
-      altarFallen: vi.fn(() => {
-        order.push("altar");
-        return Promise.resolve();
-      }),
-    },
+    stairGateHint: Reflect.get(Prologue.prototype, "stairGateHint") as () => string,
+    scares: {},
     makeSounds: vi.fn(),
     idleHints: vi.fn(),
     play: vi.fn(),
     wait: vi.fn(),
-    until: vi.fn(),
+    until: vi.fn(() => {
+      order.push("desk");
+      return Promise.resolve();
+    }),
     drawIllustration: vi.fn(),
-    phoneCall: vi.fn(),
+    phoneCall: vi.fn(() => {
+      state.ringing = false;
+      state.game.flags.set("ep1.phone.answered", true);
+    }),
     leave: vi.fn(),
     saveProgress: vi.fn(),
     used: vi.fn((id: string) => {
       if (id === "interact_telephone") {
         expect(state.ringing).toBe(true);
-        // Only rain and thunder are heard before the phone: no clock, candle or dread sting.
+        // Immediate ring after desk & drawer collection (no artificial wait delay).
+        expect(state.wait).not.toHaveBeenCalled();
+        // Before answering the phone, the stair gate tells Sora to answer the phone first.
+        expect(state.stairGateHint()).toBe("hint.answerPhoneFirst");
         expect(state.play).not.toHaveBeenCalled();
         expect(sting).not.toHaveBeenCalled();
         expect(bookOpen).toBe(false);
         expect(satchelOpen).toBe(false);
-        // The lights are back from the power cut (altarFallen): a breath, then the bell.
-        expect(state.wait).toHaveBeenNthCalledWith(1, 0.65);
         expect(state.game.hints.show).toHaveBeenCalledWith("hint.phone", 12);
         order.push("phone");
       }
@@ -107,9 +133,11 @@ it("rings the phone once the altar has fallen and the lights are back, without o
   try {
     const run = Reflect.get(Prologue.prototype, "run") as (this: typeof state) => Promise<void>;
     await run.call(state);
-    expect(order).toEqual(["altar", "restore", "close", "phone"]);
+    expect(order).toEqual(["desk", "restore", "close", "phone", "desk"]);
     expect(state.game.sketchbook.written.has("SB-01")).toBe(true);
     expect(state.phoneCall).toHaveBeenCalledOnce();
+    // After answering the phone without the key, the stair gate asks for the gate key.
+    expect(state.stairGateHint()).toBe("hint.needGateKey");
     expect(state.leave).toHaveBeenCalledOnce();
   } finally {
     vi.clearAllTimers();

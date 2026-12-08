@@ -12,13 +12,13 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { EventBus } from "@/core/EventBus";
 import type { GameEvents } from "@/core/events";
 
-/** How far Sora can reach to use something, in metres. */
-const REACH = 1.8;
+/** How far Sora can reach to use something, in metres (covers floor & low-table pickups while standing). */
+const REACH = 2.2;
 /**
  * Small things need not sit exactly under the centre of the view: anything within
  * this angle of it, in reach and in plain sight, is focused when the ray hits nothing usable.
  */
-const AIM_ASSIST = Math.cos((7 * Math.PI) / 180);
+const AIM_ASSIST = Math.cos((9 * Math.PI) / 180);
 
 /** Warm ivory complements the lamp and remains legible on dark wood. */
 const OUTLINE = new Color4(0.82, 0.74, 0.57, 0);
@@ -163,8 +163,23 @@ export class Interaction {
     // Pick everything solid, so a wall between Sora and an object hides it.
     const hit = this.scene.pickWithRay(this.ray, this.pickPredicate);
     this.distance = hit?.pickedMesh ? hit.distance : Infinity;
-    const target = hit?.pickedMesh ? this.byMesh.get(hit.pickedMesh.uniqueId) : undefined;
-    this.setFocus(target && this.allow(target.id) ? target : this.nearMiss(this.distance));
+    const hitMesh = hit?.pickedMesh ?? null;
+    const target = hitMesh ? this.byMesh.get(hitMesh.uniqueId) : undefined;
+    let resolved: Target | null;
+    if (target && this.allow(target.id)) {
+      // If a small foreground pickup sits on or directly in front of a large target
+      // (such as the candle/incense on the ancestral altar cabinet), let aim-assist
+      // prefer the closer small item instead of letting the cabinet steal focus.
+      const hitRadius = hitMesh ? hitMesh.getBoundingInfo().boundingSphere.radiusWorld : 0;
+      const foreground =
+        hitRadius > 0.35
+          ? this.nearMiss(this.distance, AIM_ASSIST, target, hitRadius * 0.65)
+          : null;
+      resolved = foreground ?? target;
+    } else {
+      resolved = this.nearMiss(this.distance);
+    }
+    this.setFocus(resolved);
     if (this.hintStrength.size > 0) this.updateHints();
   }
 
@@ -173,7 +188,12 @@ export class Interaction {
    * in reach, not behind whatever the ray hit (`blocked` metres away) and not hidden
    * behind anything else.
    */
-  private nearMiss(blocked: number, cone = AIM_ASSIST): Target | null {
+  private nearMiss(
+    blocked: number,
+    cone = AIM_ASSIST,
+    exclude: Target | null = null,
+    maxRadius = Infinity,
+  ): Target | null {
     const eye = this.ray.origin,
       forward = this.ray.direction;
     const to = this.scratchTo;
@@ -181,10 +201,11 @@ export class Interaction {
     let best: Target | null = null,
       bestCos = cone;
     for (const target of this.targets.values()) {
-      if (!this.allow(target.id)) continue;
+      if (target === exclude || !this.allow(target.id)) continue;
       for (const mesh of target.meshes) {
         if (!mesh.isEnabled() || mesh.isDisposed()) continue;
         const sphere = mesh.getBoundingInfo().boundingSphere;
+        if (sphere.radiusWorld > maxRadius) continue;
         const c = sphere.centerWorld;
         const dx = c.x - eye.x;
         const dy = c.y - eye.y;
@@ -202,7 +223,12 @@ export class Interaction {
         this.sight.length = distance;
         const seen = this.scene.pickWithRay(this.sight, this.pickPredicate);
         const first = seen?.pickedMesh ? this.byMesh.get(seen.pickedMesh.uniqueId) : undefined;
-        if (seen?.pickedMesh && first !== target && seen.distance < distance - sphere.radiusWorld)
+        if (
+          seen?.pickedMesh &&
+          first !== target &&
+          first !== exclude &&
+          seen.distance < distance - sphere.radiusWorld
+        )
           continue;
         best = target;
         bestCos = cos;

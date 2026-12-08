@@ -101,3 +101,66 @@
   font-size: var(--ui-caption);
   font-variant-numeric: tabular-nums;
 }
+
+/* Diegetic 3D held-letter mode: keep the 3D handwritten letter & Sora's hands center stage,
+   with only a soft peripheral vignette and a sleek floating action bar at the bottom edge. */
+.document-reader-overlay.is-diegetic {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 var(--ui-safe-x) max(14px, var(--ui-safe-bottom));
+  background: radial-gradient(
+    ellipse 64% 72% at 50% 47%,
+    rgba(6, 5, 4, 0) 48%,
+    rgba(6, 5, 4, 0.54) 100%
+  );
+  pointer-events: none;
+}
+.document-reader.is-diegetic {
+  width: auto;
+  max-width: min(32rem, 100%);
+  max-height: none;
+  overflow: visible;
+  border: 1px solid rgba(214, 188, 146, 0.28);
+  border-radius: 6px;
+  background: rgba(16, 13, 11, 0.84);
+  color: #efe5d3;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+.document-reader.is-diegetic .document-reader-content {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.document-reader.is-diegetic footer {
+  margin-inline: 0;
+  padding: 8px 12px;
+  border-top: 0;
+  gap: 10px;
+}
+.document-reader.is-diegetic footer span {
+  color: rgba(232, 217, 192, 0.78);
+}
+.document-reader.is-diegetic footer button {
+  color: #f4ead8;
+}
+.document-reader.is-diegetic .document-reader-next {
+  margin-left: 0;
+}
+
+/* Keep transient HUD prompts & chapter clock cards from overlapping the held handwritten letter. */
+body:has(.document-reader-overlay.is-diegetic:not([hidden])) .story-hint,
+body:has(.document-reader-overlay.is-diegetic:not([hidden])) .ep1-clock-card,
+body:has(.document-reader-overlay.is-diegetic:not([hidden])) .ep1-watch-glance {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
