@@ -12,7 +12,10 @@ each loose part that rests on nothing and touches nothing, then moves that part
 Parts that would have to move further than a short reach are left and listed.
 
     blender -b --factory-startup art-source/blender/ep1/ep1_area_village.blend \\
-        -P tools/areas/settle_floating.py -- [report.json] [--box x0 y0 x1 y1] [--dry]
+        -P tools/areas/settle_floating.py -- [report.json] [--box x0 y0 x1 y1] [--dry] [--keep=REGEX]
+
+--keep=REGEX leaves alone every object whose name matches: assemblies the audit misreads, such
+as planks laid across two stringers (it looks down from the planks' overhanging corners).
 """
 import math
 import os
@@ -28,6 +31,7 @@ AUDIT_AS_MODULE = True
 import ground_audit  # noqa: E402
 
 DRY = "--dry" in sys.argv
+KEEP = next((re.compile(a.split("=", 1)[1]) for a in sys.argv if a.startswith("--keep=")), None)
 HANGS = re.compile(r"(streamer|flag|cloth|rope|cord|thread|web|lantern|tieback|curtain|valance|banner|net|hung|tassel|tie|"
                    r"string|garland|rag|sarong|krama)", re.I)
 BARK = re.compile(r"^M_wet_bark|bark", re.I)
@@ -153,6 +157,15 @@ def apply(moves, deletes):
         bm.free()
 
 
+def _kept(failures):
+    if KEEP is None:
+        return failures
+    kept = [f for f in failures if KEEP.search(f["object"])]
+    for f in kept:
+        print(f"[settle]     keep  {f['object']} [{f['material']}] at {f['min']}")
+    return [f for f in failures if not KEEP.search(f["object"])]
+
+
 def main():
     # Objects with modifiers must have them applied for the audit's vertex indices to match.
     failures, ctx = ground_audit.audit()
@@ -163,6 +176,7 @@ def main():
             if obj and obj.type == "MESH" and obj.modifiers:
                 _single_user_mesh(obj)
         failures, ctx = ground_audit.audit()
+    failures = _kept(failures)
     moves, deletes, left = plan_moves(failures, ctx)
     for name, _v, delta, label, f in moves:
         print(f"[settle] {label:>8} {np.linalg.norm(delta):.3f} m  {name} [{f['material']}] at {f['min']}")
@@ -176,7 +190,8 @@ def main():
     apply(moves, deletes)
     bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
     after, _ = ground_audit.audit()
-    print(f"[settle] after: {len(after)} floating parts")
+    rest = [f for f in after if KEEP is None or not KEEP.search(f["object"])]
+    print(f"[settle] after: {len(rest)} floating parts ({len(after) - len(rest)} kept by --keep)")
 
 
 main()

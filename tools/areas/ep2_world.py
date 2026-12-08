@@ -17,7 +17,8 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-from kit import ROOT, box, collider, cylinder, empty, import_model, lathe, mesh_object, plain, tube, world_uvs
+from kit import (ROOT, box, collider, cylinder, empty, import_model, lathe, library_material, mesh_object,  # noqa: E501
+                 plain, tube, world_uvs)
 import village_nature as VN
 
 AREA = None     # the scene's collection, set by the scene file
@@ -347,20 +348,47 @@ def open_book(name, at, width, m):
 # ------------------------------------------------------------------ the family house's rooms
 
 
+def hearth_patch(name, x, z, rx, rz, g, seed):
+    """A low, lobed patch of trodden, sooty earth: flat round the middle (pots stand on it at
+    g + 0.03), sloping out to a ragged rim sunk under the ground, so it has no edge of its own."""
+    if "hearth" not in M:
+        M["hearth"] = library_material("burned_ground_01", "M_ep2_road_hearth", tint=(0.42, 0.4, 0.37), tile=1.4)
+    ph = np.random.default_rng(seed).uniform(0, math.tau, 4)
+    segs = 40
+    rings = [(0.45, 0.03), (0.8, 0.028), (0.92, 0.0), (1.0, -0.06)]
+    verts = [(x, z, g + 0.03)]
+    for frac, dy in rings:
+        for j in range(segs):
+            a = j * math.tau / segs
+            w = 1.0 + 0.12 * math.sin(2 * a + ph[0]) + 0.07 * math.sin(3 * a + ph[1]) + 0.04 * math.sin(7 * a + ph[2])
+            # the rim frays more than the trodden middle
+            w += (frac - 0.45) * 0.12 * math.sin(11 * a + ph[3])
+            verts.append((x + rx * w * frac * math.cos(a), z + rz * w * frac * math.sin(a), g + dy))
+    faces = [(0, 1 + j, 1 + (j + 1) % segs) for j in range(segs)]
+    for r in range(len(rings) - 1):
+        a0, b0 = 1 + r * segs, 1 + (r + 1) * segs
+        faces += [(a0 + j, b0 + j, b0 + (j + 1) % segs, a0 + (j + 1) % segs) for j in range(segs)]
+    return mesh_object(name, AREA, verts, faces, M["hearth"])
+
+
 def under_house(x0, x1, z0, z1, g, rng):
     """The open ground floor: a clay stove and its pots by the back posts, water jars at the
     stair foot, a bamboo platform to sit on, firewood, rice sacks, the family's motorbike."""
     m = M
-    # The kitchen corner (south-west), on a beaten-earth hearth.
-    box("kitchen_hearth", AREA, -15.6, -14.2, 1.7, 2.9, g - 0.02, g + 0.03, m["ash"], edge=0.01)
+    # The kitchen corner (south-west), on a hearth of beaten earth black with years of soot and
+    # ash: worn into the ground round the stove, not laid on it as a slab.
+    hearth_patch("kitchen_hearth", -14.9, 2.3, 0.85, 0.72, g, 5101)
     put_scan("clay_stove", -15.1, 2.3, g + 0.03, 0.4, 0.32, "kitchen_clay_stove")
     put_scan("cooking_pot", -14.6, 2.6, g + 0.03, 1.2, 0.2, "kitchen_pot")
     put_scan("kettle", -14.45, 1.95, g + 0.03, 2.1, 0.2, "kitchen_kettle")
     collider("kitchen_stove", AREA, -15.5, -14.7, 1.95, 2.7, g, g + 0.4, "stone")
+    # A woodpile: four split logs on the earth and three nested in the grooves between them.
     for k in range(7):
         a = rng.uniform(-0.2, 0.2)
-        tube("kitchen_firewood", AREA, [(-15.65, 0.4 + k * 0.11, g + 0.05 + (k % 3) * 0.07),
-                                        (-14.75, 0.42 + k * 0.11 + a * 0.2, g + 0.05 + (k % 3) * 0.07)], 0.045,
+        row, j = (0, k) if k < 4 else (1, k - 4)
+        zc = 0.5 + j * 0.092 + row * 0.046
+        yc = g + 0.044 + row * 0.076
+        tube("kitchen_firewood", AREA, [(-15.65, zc, yc), (-14.75, zc + a * 0.04, yc)], 0.045,
              m["bark"], sides=7)
     collider("kitchen_firewood", AREA, -15.7, -14.7, 0.3, 1.2, g, g + 0.3, "teak")
     # Water jars at the foot of the stair, a dipper on one lid.

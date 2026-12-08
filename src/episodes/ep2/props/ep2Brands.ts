@@ -377,18 +377,18 @@ export async function paintShopCalendar(scene: Scene): Promise<void> {
  * tin under the house by the stove and the motorbike, the Rasmei on the bamboo platform, Tiger
  * Balm and Nin Jiom by the pillows upstairs; and his shop's stock, on the shelves the area
  * builds (tools/areas/ep2_area_road.py: board tops at floor 0.78 + 0.12, 0.56, 1.0, 1.44), on
- * the counter and in its glass case. In the hamlet, the shut drinks stall's last customers
- * left their Angkor empties and a Coca-Cola on the tables (tops at 1.03, the stools turned up
- * on them), and two more cans stand in the noodle cart's glass case (its floor at 1.28).
+ * the counter and in its glass case. In the hamlet, the noodle shop's last customers left
+ * their Angkor empties, a Coca-Cola and a bottle of Vital on the dining table on its veranda
+ * (its top at 1.50, the condiments on its far half: tools/areas/shop_interiors.py dress_noodle).
  * Runtime X east / Z south.
  */
 const ROAD_PROPS: { from: number; list: Placement[] }[] = [
   {
-    from: 1.5,
+    from: 1.9,
     list: [
-      angkor("stall_angkor_0", -9.27, 56.2, 0.4),
-      angkor("stall_angkor_1", -9.19, 56.3, 2.1),
-      cocaCola("stall_coca_cola_0", -9.73, 58.33, 1.3),
+      angkor("stall_angkor_0", -6.26, 56.14, 0.4),
+      angkor("stall_angkor_1", -6.14, 56.25, 2.1),
+      cocaCola("stall_coca_cola_0", -5.92, 56.1, 1.3),
       {
         kind: "bottle",
         name: "stall_vital_0",
@@ -399,16 +399,9 @@ const ROAD_PROPS: { from: number; list: Placement[] }[] = [
         height: 0.27,
         neck: 0.05,
         alpha: 0.45,
-        at: [-9.6, 58.4],
+        at: [-6.38, 56.36],
         rotY: 0.7,
       },
-    ],
-  },
-  {
-    from: 1.7,
-    list: [
-      cocaCola("stall_cart_coca_cola_0", -8.02, 59.5, 0.2),
-      cocaCola("stall_cart_coca_cola_1", -7.8, 59.47, 2.4),
     ],
   },
   {

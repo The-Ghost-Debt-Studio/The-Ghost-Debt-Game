@@ -6,6 +6,7 @@ import { seededRandom } from "@/audio/synth";
 import { buildFarTreeCards, type FarTreeCard } from "@/render/farTreeCards";
 import { CARD_COLUMNS, CARD_ROWS } from "@/render/forestCards";
 import type { WindState } from "@/render/wind";
+import { GROUND_TILE } from "./roadGround";
 
 /**
  * The road's world past its walls, as Episode 1's village carries its ground and forest on
@@ -129,9 +130,14 @@ function rows(): number[] {
 /**
  * The ground past TERRAIN, one mesh per surface (road, ditch, forest floor) under the
  * area's own materials, UVs as the area's (x / tile, 1 - z / tile) so the textures run on
- * across the seam.
+ * across the seam. With the blended ground (roadGround.ts) every surface takes its one material
+ * and the area's one UV scale (`uvTile`), and the mask decides what lies where.
  */
-export function buildFarGround(scene: Scene, materials: Record<Kind, Material | null>): Mesh[] {
+export function buildFarGround(
+  scene: Scene,
+  materials: Record<Kind, Material | null>,
+  uvTile?: number,
+): Mesh[] {
   const xs = columns(),
     zs = rows();
   const parts = new Map<Kind, { positions: number[]; uvs: number[]; indices: number[] }>();
@@ -155,7 +161,8 @@ export function buildFarGround(scene: Scene, materials: Record<Kind, Material | 
         [x0, z1],
       ]) {
         part.positions.push(x, farGroundHeight(x, z), z);
-        part.uvs.push(x / TILE[kind], 1 - z / TILE[kind]);
+        const tile = uvTile ?? TILE[kind];
+        part.uvs.push(x / tile, 1 - z / tile);
       }
       // Wound to face up in Babylon's left-handed space.
       part.indices.push(v, v + 1, v + 2, v, v + 2, v + 3);
@@ -252,12 +259,18 @@ export function layoutRoadFarForest(seed = 6242271): FarTreeCard[] {
 }
 
 /** The road's far world: its ground past TERRAIN and the far trees on it. */
-export function buildRoadFarForest(scene: Scene, wind: WindState): Mesh[] {
-  const ground = buildFarGround(scene, {
-    road: scene.getMaterialByName("M_ep2_road_road"),
-    ditch: scene.getMaterialByName("M_ep2_road_ditch"),
-    floor: scene.getMaterialByName("M_ep2_road_floor"),
-  });
+export function buildRoadFarForest(
+  scene: Scene,
+  wind: WindState,
+  blended: Material | null = null,
+): Mesh[] {
+  const ground = blended
+    ? buildFarGround(scene, { road: blended, ditch: blended, floor: blended }, GROUND_TILE)
+    : buildFarGround(scene, {
+        road: scene.getMaterialByName("M_ep2_road_road"),
+        ditch: scene.getMaterialByName("M_ep2_road_ditch"),
+        floor: scene.getMaterialByName("M_ep2_road_floor"),
+      });
   return [
     ...ground,
     ...buildFarTreeCards(scene, "ep2_road_far_forest", layoutRoadFarForest(), wind),

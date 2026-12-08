@@ -1,0 +1,10 @@
+file	commons title	author	licence	page
+coffin_sign_hk_newstreet_a.jpg	HK 上環新街 Sheung Wan New Street coffin shop Sept 2017 IX1.jpg	Rose Tim Wing Mxuiek	CC BY-SA 4.0	https://commons.wikimedia.org/wiki/File%3AHK_%E4%B8%8A%E7%92%B0%E6%96%B0%E8%A1%97_Sheung_Wan_New_Street_coffin_shop_Sept_2017_IX1.jpg
+coffin_sign_hk_newstreet_b.jpg	HK SYP New Street Chinese Coffin Shop.JPG	Merlimlinsn	CC BY-SA 3.0	https://commons.wikimedia.org/wiki/File%3AHK_SYP_New_Street_Chinese_Coffin_Shop.JPG
+coffin_shop_canton_photo.jpg	Canton Interior of a Coffin shop.jpg	Unknown authorUnknown author	Public domain	https://commons.wikimedia.org/wiki/File%3ACanton_Interior_of_a_Coffin_shop.jpg
+sign_danger_mines.jpg	Sign DangerMines.JPG	(WT-en) Jpatokal at English Wikivoyage	CC BY-SA 3.0	https://commons.wikimedia.org/wiki/File%3ASign_DangerMines.JPG
+milestone_sihanoukville.jpg	Mile stone Sihanoukville.jpg	Wikirictor	CC BY-SA 3.0	https://commons.wikimedia.org/wiki/File%3AMile_stone_Sihanoukville.jpg
+sign_drink_beer.jpg	Drink Beer.jpg	Photogoddle	CC BY-SA 4.0	https://commons.wikimedia.org/wiki/File%3ADrink_Beer.jpg
+sign_money_changer.jpg	Campuchia - Tiệm Đối Tiền.jpg	Trinhhoa	Public domain	https://commons.wikimedia.org/wiki/File%3ACampuchia_-_Ti%E1%BB%87m_%C4%90%E1%BB%91i_Ti%E1%BB%81n.jpg
+sign_price_board.jpg	Campuchia - Gía Hàng Hóa.jpg	Trinhhoa	Public domain	https://commons.wikimedia.org/wiki/File%3ACampuchia_-_G%C3%ADa_H%C3%A0ng_H%C3%B3a.jpg
+sign_land_for_sale.jpg	Biển Bán Đất.jpg	Trinhhoa	Public domain	https://commons.wikimedia.org/wiki/File%3ABi%E1%BB%83n_B%C3%A1n_%C4%90%E1%BA%A5t.jpg
