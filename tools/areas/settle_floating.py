@@ -67,8 +67,9 @@ def plan_moves(failures, ctx):
         up = _rays(bvh, tri_part, p_i, _extreme(pts, 2, 1), (0, 0, 1), REACH["up"])
         if up < math.inf:
             options["up"] = (up, (0, 0, 1))
-        # Buried: the ground lies above the whole part.
-        bury = _rays(bvh, tri_part, p_i, _extreme(pts, 2, -1), (0, 0, 1), 3.0)
+        # Buried: the ground lies just above the whole part (further up is a floor or a roof,
+        # not the ground: a loose piece inside a stove is not lifted to the storey above).
+        bury = _rays(bvh, tri_part, p_i, _extreme(pts, 2, -1), (0, 0, 1), 0.6)
         for axis, label in ((0, "x"), (1, "y")):
             for sign in (1, -1):
                 g = _rays(bvh, tri_part, p_i, _extreme(pts, axis, sign), tuple(sign if i == axis else 0 for i in range(3)),
