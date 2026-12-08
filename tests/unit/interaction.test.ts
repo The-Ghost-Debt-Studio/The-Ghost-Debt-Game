@@ -214,3 +214,42 @@ it("never outlines or highlights contact shadow quads attached to pickups", () =
   expect(shadow.edgesRenderer).toBeNull();
   expect(shadowMat.pluginManager?.getPlugin("InteractionHint")).toBeNull();
 });
+
+it("prefers a small foreground pickup over a large background interactable when aiming near it", () => {
+  const { scene, interaction, settle } = setup();
+  const cabinet = CreateBox("hall_altar_cabinet", { width: 1.8, height: 1.4, depth: 0.6 }, scene);
+  cabinet.position.set(0, 0, 1.5);
+  cabinet.computeWorldMatrix(true);
+  const candle = CreateBox("interact_altar_candle_pickup_hit", { size: 0.14 }, scene);
+  // Slightly off the centre ray (about 5 degrees right) directly in front of the cabinet
+  candle.position.set(0.11, 0, 1.15);
+  candle.computeWorldMatrix(true);
+
+  interaction.add("interact_altar", cabinet);
+  interaction.add("interact_altar_candle", candle);
+  settle();
+
+  expect(interaction.focus).toBe("interact_altar_candle");
+  expect(interaction.use()).toBe("interact_altar_candle");
+});
+
+it("reaches floor-level pickups while standing (~2.0 m diagonal) but rejects 3 m away", () => {
+  const { scene, camera, interaction, settle } = setup();
+  camera.position.set(0, 1.65, 0);
+  const tray = CreateBox("tray", { width: 0.44, height: 0.14, depth: 0.44 }, scene);
+  tray.position.set(0, 0.07, 1.1);
+  tray.computeWorldMatrix(true);
+  camera.setTarget(tray.position);
+  camera.computeWorldMatrix();
+
+  interaction.add("interact_betel_tray", tray);
+  settle();
+  expect(interaction.focus).toBe("interact_betel_tray");
+
+  tray.position.set(0, 0.07, 3.0);
+  tray.computeWorldMatrix(true);
+  camera.setTarget(tray.position);
+  camera.computeWorldMatrix();
+  settle();
+  expect(interaction.focus).toBeNull();
+});
