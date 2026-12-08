@@ -58,6 +58,7 @@ import { Inventory } from "@/systems/inventory/Inventory";
 import { Interaction } from "@/systems/interaction/Interaction";
 import { SaveStore } from "@/systems/saves/SaveStore";
 import { Sketchbook } from "@/ui/diegetic/Sketchbook";
+import { HeldLetter } from "@/ui/diegetic/HeldLetter";
 import { loadSketchbookFonts } from "@/ui/diegetic/fonts";
 import { SECTIONS } from "@/ui/diegetic/sketchbookContent";
 import {
@@ -138,6 +139,7 @@ export class Game {
   footsteps: Footsteps | null = null;
   /** Exists once the game has started. */
   sketchbook: Sketchbook | null = null;
+  heldLetter: HeldLetter | null = null;
   private readingLight: PointLight | null = null;
   private readingAge = 0;
   /** The lamp from the save being resumed, if any (the act restores it). */
@@ -825,7 +827,15 @@ export class Game {
     this.sketchbook = sketchbook;
     const written = this.flags.get<string>("sketchbook.written", "");
     if (written) sketchbook.restore(written.split(","));
-    // Drawn after the room with its own depth, so the book never sinks into a wall.
+    const heldLetter = new HeldLetter(this.scene, this.camera);
+    this.heldLetter = heldLetter;
+    DocumentReader.setPresenter(heldLetter);
+    this.scene.onDisposeObservable.addOnce(() => {
+      DocumentReader.setPresenter(null);
+      heldLetter.dispose();
+    });
+    const diegeticMeshes = [...sketchbook.book.meshes, ...heldLetter.meshes];
+    // Drawn after the room with its own depth, so the book and held letter never sink into a wall.
     sketchbook.book.setRenderingGroup(1);
     this.scene.setRenderingAutoClearDepthStencil(1, true, true, true);
     // Distant camera-parented warm key + soft ambient fill keep both leaves evenly lit
@@ -835,7 +845,7 @@ export class Game {
     reading.diffuse = new Color3(1, 0.89, 0.74);
     reading.intensity = 1.48;
     reading.range = 6;
-    reading.includedOnlyMeshes = sketchbook.book.meshes;
+    reading.includedOnlyMeshes = diegeticMeshes;
     this.readingLight = reading;
     const ambient = new HemisphericLight(
       "reading_ambient",
@@ -845,10 +855,9 @@ export class Game {
     ambient.diffuse = new Color3(0.95, 0.88, 0.76);
     ambient.groundColor = new Color3(0.28, 0.22, 0.16);
     ambient.intensity = 0.28;
-    ambient.includedOnlyMeshes = sketchbook.book.meshes;
+    ambient.includedOnlyMeshes = diegeticMeshes;
     for (const light of this.scene.lights)
-      if (light !== reading && light !== ambient)
-        light.excludedMeshes.push(...sketchbook.book.meshes);
+      if (light !== reading && light !== ambient) light.excludedMeshes.push(...diegeticMeshes);
   }
 
   private update(): void {
@@ -868,7 +877,8 @@ export class Game {
     if ((this.threatActive || this.hiding || this.satchel.isOpen) && book?.isRaised)
       this.closeSketchbook();
     book?.update(this.deltaSeconds);
-    if (this.readingLight && book?.isVisible) {
+    this.heldLetter?.update(this.deltaSeconds);
+    if (this.readingLight && (book?.isVisible || this.heldLetter?.isVisible)) {
       this.readingAge += this.deltaSeconds;
       const flicker =
         1 +
@@ -905,17 +915,19 @@ export class Game {
       !this.cutscene && !this.hiding && !this.gated.reading && !this.satchel.isOpen;
     this.interaction.update();
     const documentOpen = DocumentReader.anyOpen;
+    const letterRoot = this.heldLetter?.isVisible ? this.heldLetter.root : null;
     this.hands.update(
       this.deltaSeconds,
       this.cutscene ||
         this.handsHidden ||
         this.hiding ||
         this.satchel.isOpen ||
-        documentOpen ||
+        (documentOpen && !letterRoot) ||
         this.notebook.isOpen,
       book?.book.root ?? null,
       this.player?.speed ?? 0,
       book?.turnState ?? null,
+      letterRoot,
     );
     this.touch?.update({
       playing: !this.cutscene && !this.paused,
