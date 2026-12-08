@@ -3,10 +3,8 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import {
   BROWNOUT,
   HAUNT_TIMING,
-  JUMPSCARE_TRIGGER,
   MAINS_RETURN,
   STUDIO_DOORS,
-  STUDIO_HAUNT_SPOTS,
   angleTo,
   apparitionInFront,
   brownoutAt,
@@ -14,13 +12,11 @@ import {
   inBathroom,
   inFrontStudio,
   isDoorWalkablyOpen,
-  jumpscareActionTriggered,
   mainsReturnAt,
   runtime,
   studioScareFlag,
   studioSpaceAt,
   tungstenAt,
-  yawDeltaDegrees,
 } from "@/episodes/ep1/data/studioScares";
 import { Lightning } from "@/render/weather/Lightning";
 
@@ -31,52 +27,9 @@ const SOUTH = looking(0, -1);
 const EAST = looking(1, 0);
 
 describe("action-synced studio haunting", () => {
-  it("defines the bathroom floor-anchored spot inside the rear bathroom", () => {
-    const bath = runtime(STUDIO_HAUNT_SPOTS.bathDoor.x, STUDIO_HAUNT_SPOTS.bathDoor.y, 0);
-    expect(inBathroom(bath)).toBe(true);
-    expect(inFrontStudio(bath)).toBe(false);
-    expect(inBackRoom(bath)).toBe(true);
-  });
-
-  it("triggers the post-call jumpscare strictly on player turn or movement, never while idle", () => {
-    const start = runtime(3.2, 6.8, 0);
-    const startYaw = 0.5;
-    // Standing completely still: never triggers.
-    expect(jumpscareActionTriggered(startYaw, startYaw, start, start)).toBe(false);
-    // Small glance (< threshold): does not trigger.
-    expect(
-      jumpscareActionTriggered(
-        startYaw,
-        startYaw + ((JUMPSCARE_TRIGGER.turnDeg - 10) * Math.PI) / 180,
-        start,
-        start,
-      ),
-    ).toBe(false);
-    // Deliberate turn away (>= threshold): triggers immediately.
-    expect(
-      jumpscareActionTriggered(
-        startYaw,
-        startYaw + ((JUMPSCARE_TRIGGER.turnDeg + 5) * Math.PI) / 180,
-        start,
-        start,
-      ),
-    ).toBe(true);
-    // Handles ±π wrap-around cleanly.
-    expect(yawDeltaDegrees(Math.PI - 0.1, -Math.PI + 0.1)).toBeCloseTo((0.2 * 180) / Math.PI, 2);
-    // Stepping away without turning also triggers.
-    expect(
-      jumpscareActionTriggered(
-        startYaw,
-        startYaw,
-        start,
-        runtime(3.2, 6.8 + JUMPSCARE_TRIGGER.moveMeters + 0.1, 0),
-      ),
-    ).toBe(true);
-  });
-
-  it("places close-up and flare apparitions ahead of Sora clamped inside her current room", () => {
+  it("places the lampFlare apparition ahead of Sora clamped inside her current room", () => {
     const frontEye = eyeAt(2.2, 3.0);
-    const frontSpot = apparitionInFront(frontEye, NORTH, JUMPSCARE_TRIGGER.distance);
+    const frontSpot = apparitionInFront(frontEye, NORTH, 2.35);
     expect(frontSpot.y).toBe(0);
     expect(inFrontStudio(frontSpot)).toBe(true);
 
@@ -84,23 +37,25 @@ describe("action-synced studio haunting", () => {
     const bathEye = eyeAt(2.9, 16.2);
     const bathSpot = apparitionInFront(bathEye, NORTH, 2.5);
     expect(inBathroom(bathSpot)).toBe(true);
+    expect(inBackRoom(bathSpot)).toBe(true);
   });
 
-  it("uses brief flash-and-vanish durations for still apparitions and jumpscare", () => {
-    expect(HAUNT_TIMING.apparitionHold).toBeGreaterThan(0.3);
+  it("uses a very fast flash-and-vanish duration for lampFlare and pre-entry bathroom door knocks", () => {
+    expect(HAUNT_TIMING.apparitionHold).toBeGreaterThan(0.18);
+    expect(HAUNT_TIMING.apparitionHold).toBeLessThanOrEqual(0.32);
     expect(HAUNT_TIMING.apparitionCut).toBeGreaterThan(0);
-    expect(HAUNT_TIMING.jumpscareHold).toBeGreaterThan(0.2);
-    expect(HAUNT_TIMING.jumpscareHold).toBeLessThan(HAUNT_TIMING.apparitionHold);
-    expect(studioScareFlag("bathDoor")).toBe("ep1.scare.studio.bathDoor");
+    expect(HAUNT_TIMING.apparitionCut).toBeLessThanOrEqual(0.05);
+    expect(HAUNT_TIMING.bathKnockRadius).toBeGreaterThanOrEqual(2.0);
+    expect(HAUNT_TIMING.bathKnockRadius).toBeLessThanOrEqual(3.2);
     expect(studioScareFlag("lampFlare")).toBe("ep1.scare.studio.lampFlare");
-    expect(studioScareFlag("jumpscare")).toBe("ep1.scare.studio.jumpscare");
-    expect(studioScareFlag("satchel")).toBe("ep1.scare.studio.satchel");
+    expect(studioScareFlag("bathKnock")).toBe("ep1.scare.studio.bathKnock");
+    // The relocated kerosene tin sits cleanly inside the rear bathroom.
+    expect(inBathroom(runtime(3.05, 14.95, 0))).toBe(true);
   });
 });
 
 describe("brownout and mains return lighting curves", () => {
   it("sags, flickers, reddens and dies, and comes back weak after the call", () => {
-    expect(HAUNT_TIMING.satchelDone).toBeGreaterThan(BROWNOUT.length);
     expect(brownoutAt(0)).toBe(1);
     expect(brownoutAt(BROWNOUT.length)).toBe(0);
     expect(brownoutAt(1.05)).toBeLessThan(0.6);

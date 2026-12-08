@@ -285,7 +285,7 @@ export class StudioLights {
         "bath_bulb",
         bathAt,
         BATH_BULB.range,
-        Math.min(1024, preset.lampShadowMapSize),
+        Math.min(512, preset.lampShadowMapSize),
         (m) =>
           (castsShadow(m) && !bathLampMesh(m)) || (this.bathExtraCasters.has(m) && m.isEnabled()),
       );

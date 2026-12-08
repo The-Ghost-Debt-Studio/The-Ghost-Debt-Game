@@ -116,6 +116,9 @@ const PICKUPS: Record<string, { item: string; count?: number }> = {
   matchbox: { item: "matches", count: STARTING_MATCHES },
   letters: { item: "letters" },
 };
+/** Items on the writing desk & inside its drawer: collected first before the phone rings. */
+const DESK_PICKUPS = new Set(["interact_sketchbook", "matchbox", "letters"]);
+const DESK_ITEMS = ["sketchbook", "matches", "letters"] as const;
 const KIT_HINTS: Record<(typeof KIT)[number], StringKey> = {
   satchel: "hint.packSatchel",
   sketchbook: "hint.packSketchbook",
@@ -167,7 +170,7 @@ export class Prologue {
   private clock: EpisodeClockUi | null = null;
   details!: StudioDetails;
   scares!: StudioScares;
-  /** The lamp's kerosene, the fare, Yay Mey's letters and the fuse. */
+  /** The lamp's kerosene, the stair-gate key, and Yay Mey's letters. */
   quests!: StudioQuests;
 
   constructor(private readonly game: Game) {}
@@ -217,6 +220,9 @@ export class Prologue {
         "drafting_pencil",
         /^newspaper_\d+$/,
         "tea_cup_tea",
+        "mattress",
+        "pillow",
+        "krama_folded",
         /^bath_(soap_dish|soap_bar|tumbler|toothbrush|amber_|green_|comb|razor|spare_soap|tin_powder|tp_roll|scrub_)/,
       ],
     });
@@ -296,6 +302,7 @@ export class Prologue {
       this.lights.refreshMeshLists(mergedRigid);
       this.scares.refreshMirrorRenderList();
     }
+    this.quests.refreshInteractions();
     this.freezeStaticStudioDecor();
     if (stairGate) {
       stairGateVisible = meshesOf(stairGate).filter(
@@ -383,8 +390,14 @@ export class Prologue {
       if (id === DRAWER && !this.drawerOpen) game.hints.show("hint.drawer", 8);
       if (id === "matchbox") game.hints.show("hint.takeMatches", 8);
       if (id === "interact_sketchbook") game.hints.show("hint.takeSketchbook", 6);
-      if (id === "interact_satchel") game.hints.show("hint.takeSatchel", 6);
-      if (id === "interact_lamp") game.hints.show("hint.takeLamp", 6);
+      if (id === "interact_satchel") {
+        const locked = this.preCallBlockHint();
+        game.hints.show(locked ?? "hint.takeSatchel", 6);
+      }
+      if (id === "interact_lamp") {
+        const locked = this.preCallBlockHint();
+        game.hints.show(locked ?? "hint.takeLamp", 6);
+      }
       if (id === "letters") game.hints.show("hint.takeLetters", 6);
       if (id === PHONE) {
         game.hints.hide();
@@ -565,44 +578,31 @@ export class Prologue {
     if (!game.flags.has("game.run")) game.flags.set("game.run", crypto.randomUUID());
     if (!game.resumedSave) await this.saveProgress("Studio · Drafting table");
 
-    // P03–P04: the drawer, the letters and the kit, in any order (see onUse). The
-    // satchel is on the bed in the back room, under the family altar: once Sora has it
-    // the altar's candles die one by one and the light fails all through the house
-    // (StudioScares), and in the dark the telephone rings, packed or not; whatever is
-    // still unpacked is packed after the call.
+    // P02–P06: first collect the writing desk & drawer items (sketchbook, matches, letter bundle).
+    // The instant all three are taken, the telephone rings immediately; no other items in the
+    // studio can be collected until Sora answers the call and learns she must rush home.
     this.showObjectives();
     if (!game.flags.get("ep1.phone.answered", false)) {
-      await this.scares.altarFallen();
-      // P05: lightning, the candle dies, the ink spills across the drawing, the clock stops.
+      await this.until(() => DESK_ITEMS.every((item) => game.inventory.has(item)));
       game.satchel.close();
       if (!game.flags.has("ep1.clock.stopped")) {
-        this.lights.strike();
-        void this.ink.spill(2.4);
         game.flags.set("ep1.clock.stopped", "20:12");
-        this.clock?.announce("20:12", "The Clock Stopped", false);
-        this.clock?.glitch(12);
-        // Written into the book quietly: it must not open over the ringing phone.
         const book = game.sketchbook;
         if (book && !book.written.has(INK_BLOT_ENTRY))
           book.restore([...book.written, INK_BLOT_ENTRY]);
         void this.saveProgress("Studio · The telephone call");
-      } else void this.ink.spill(0.01);
-      this.lights.snuffCandle();
-      this.scares?.onShelfCandleSnuffed?.();
-      // P06: a breath of silence, then the telephone, ringing until Sora answers.
-      await this.wait(0.65);
+      }
       game.sketchbook?.close();
       this.ringing = true;
       this.room?.play();
-      this.score.pressure(0.3);
+      this.score.pressure(0.24);
       this.bell.start();
       this.showObjectives();
       game.hints.show("hint.phone", 12);
       await this.used(PHONE);
       await this.phoneCall();
       await this.saveProgress("Studio · After the phone call");
-    } else void this.ink.spill(0.01);
-    if (game.flags.has("ep1.clock.stopped")) this.lights.snuffCandle();
+    }
     this.showObjectives();
     await this.until(() => KIT.every((item) => game.inventory.has(item)) && this.quests.complete());
     game.flags.set("ep1.kit.collected", true);
@@ -744,6 +744,13 @@ export class Prologue {
 
     const pickup = PICKUPS[id];
     if (pickup) {
+      if (!DESK_PICKUPS.has(id)) {
+        const blocked = this.preCallBlockHint();
+        if (blocked) {
+          game.hints.show(blocked, 6);
+          return;
+        }
+      }
       const pos = this.node(id)?.getAbsolutePosition().clone();
       void this.take(id, pickup.item, pickup.count);
       if (pos) setTimeout(() => this.lights.refreshShadows(pos), 600);
@@ -793,19 +800,30 @@ export class Prologue {
       return;
     }
     if (id === PHONE && !this.ringing) {
-      const missing = KIT.find((item) => !game.inventory.has(item));
-      if (!game.flags.get("ep1.phone.answered", false))
-        game.hints.show(missing ? KIT_HINTS[missing] : "hint.phoneQuiet", 8);
+      if (!game.flags.get("ep1.phone.answered", false)) {
+        game.hints.show(this.deskDone() ? "hint.phoneQuiet" : "hint.finishDeskFirst", 8);
+      }
     }
+  }
+
+  private deskDone(): boolean {
+    return DESK_ITEMS.every((item) => this.game.inventory.has(item));
+  }
+
+  /** Returns the lock hint when post-call items are still gated before the phone call, else null. */
+  private preCallBlockHint(): StringKey | null {
+    if (this.game.flags.get("ep1.phone.answered", false)) return null;
+    return this.ringing || this.deskDone() ? "hint.answerPhoneFirst" : "hint.finishDeskFirst";
   }
 
   /** Context-aware prompt for the stair gate so going downstairs is always clear. */
   private stairGateHint(): StringKey {
-    if (this.ringing) return "hint.answerPhoneFirst";
+    const preCall = this.preCallBlockHint();
+    if (preCall) return preCall;
+    if (!this.quests.hasGateKey()) return "hint.needGateKey";
     const missing = KIT.find((item) => !this.game.inventory.has(item));
     if (missing) return KIT_HINTS[missing];
-    const called = this.game.flags.get("ep1.phone.answered", false);
-    if (!called || !this.quests.complete()) return "hint.notReadyToLeave";
+    if (!this.quests.complete()) return "hint.notReadyToLeave";
     return "hint.leaveDownstairs";
   }
 
@@ -879,28 +897,39 @@ export class Prologue {
     if (!game.flags.get("ep1.kit.collected", false)) this.showObjectives();
     if (!this.ringing && !game.flags.get("ep1.phone.answered", false))
       this.score.pressure(0.04 + 0.03 * KIT.filter((k) => game.inventory.has(k)).length);
-    // Satchel triggers the brownout and saves right after altarFallen() (~1.45 s later);
-    // skip the duplicate immediate save here to avoid a storage hitch during pickup.
-    if (item !== "satchel" || game.flags.get("ep1.phone.answered", false)) {
-      await this.saveProgress();
-    }
+    await this.saveProgress();
   }
 
-  /** The checklist: heading followed by consistent checkbox rows for every active task. */
+  /** The checklist: desk & drawer first -> phone call -> "Pack for home" (including stair-gate key). */
   private showObjectives(): void {
     const game = this.game;
     const called = game.flags.get("ep1.phone.answered", false);
+    if (!called) {
+      if (this.ringing) {
+        this.objectives.show([
+          { text: t("objective.phoneTitle") },
+          { text: t("objective.phone"), done: false, sub: true },
+        ]);
+      } else {
+        const inv = game.inventory;
+        this.objectives.show([
+          { text: t("objective.deskTitle") },
+          { text: t("objective.sketchbook"), done: inv.has("sketchbook"), sub: true },
+          { text: t("objective.matches"), done: inv.has("matches"), sub: true },
+          { text: t("objective.deskLetters"), done: inv.has("letters"), sub: true },
+        ]);
+      }
+      return;
+    }
     const allKit = KIT.every((item) => game.inventory.has(item));
     const questsDone = this.quests?.complete() ?? true;
     const tasks: Objective[] = [];
-    if (this.ringing) tasks.push({ text: t("objective.phone"), done: false, sub: true });
     if (!allKit || !questsDone) {
       tasks.push(...this.packingList());
       tasks.push(...(this.quests?.objectives() ?? []));
     }
-    if (!tasks.length && called) tasks.push({ text: t("objective.leave"), done: false, sub: true });
-    if (tasks.length) this.objectives.show([{ text: t("objective.pack") }, ...tasks]);
-    else this.objectives.hide();
+    if (!tasks.length) tasks.push({ text: t("objective.leave"), done: false, sub: true });
+    this.objectives.show([{ text: t("objective.pack") }, ...tasks]);
   }
 
   /** P04: what Sora still has to pack, and where each thing is, ticked off as she takes it. */
@@ -1006,7 +1035,7 @@ export class Prologue {
       "haunt_drop_book",
       "haunt_slide_book",
       "quest_kerosene_tin",
-      "quest_savings_tin",
+      "quest_gate_key",
       "quest_letter_0",
       "quest_letter_1",
       "quest_letter_2",
@@ -1083,13 +1112,7 @@ export class Prologue {
   private onQuestSpeech(action: StudioQuestAction): void {
     if (this.game.cutscene || this.ringing) return;
     const line =
-      action === "lampLit"
-        ? LINES.lampLit
-        : action === "fare"
-          ? LINES.fareFound
-          : action === "letterRead"
-            ? LINES.letterRead
-            : null;
+      action === "lampLit" ? LINES.lampLit : action === "letterRead" ? LINES.letterRead : null;
     if (!line || this.spokenOnce.has(line.id)) return;
     this.spokenOnce.add(line.id);
     void this.say(line);

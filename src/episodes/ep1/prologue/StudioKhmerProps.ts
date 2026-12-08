@@ -7,6 +7,7 @@ import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
 import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
+import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
@@ -14,6 +15,7 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
 import { StudioBrandLibrary, type StudioBrandId } from "./StudioKhmerLabels";
+import { buildRealisticStudioBedding, type BoxBounds } from "./StudioRealisticBedding";
 import { swapMaterialAlbedoTexture, villageBrandTextureUrl } from "../village/VillageBrandLibrary";
 
 /**
@@ -29,6 +31,7 @@ const REPLACED_PROP_PATTERNS: readonly RegExp[] = [
   /^newspaper_\d+$/,
   /^tea_cup_tea$/,
   /^bath_(soap_dish|soap_bar|tumbler|toothbrush|amber_|green_|comb|razor|spare_soap|tin_powder|tp_roll|scrub_)/,
+  /^(mattress|pillow|krama_folded)$/,
 ];
 
 /**
@@ -98,6 +101,7 @@ export class StudioKhmerProps {
   ) {
     this.brands = brands ?? new StudioBrandLibrary(scene);
     this.root = new TransformNode("studio_khmer_props_root", scene);
+    const beddingBounds = this.captureBeddingBounds();
     this.replacedCount = this.hideOriginalPlaceholders();
 
     // Zone 1: Front Studio — Writing Desk & Corner
@@ -119,6 +123,7 @@ export class StudioKhmerProps {
     // Zone 4: Hall / Kitchen & Back Bedroom
     this.buildHallAndKitchenProps();
     this.buildBedroomWashstandProps();
+    this.staticMeshes.push(...buildRealisticStudioBedding(scene, this.root, beddingBounds));
 
     // Ensure Studio's books atlas A carries 100% authentic Khmer/French/classic covers (zero Thai)
     for (const matName of ["M_studio_book_books_a", "M_studio_book_books_a_LM"]) {
@@ -130,6 +135,31 @@ export class StudioKhmerProps {
       );
       if (tex) scene.onDisposeObservable.addOnce(() => tex.dispose());
     }
+  }
+
+  private captureBeddingBounds(): { mattress: BoxBounds; pillow: BoxBounds; krama: BoxBounds } {
+    const readBox = (name: string, fallbackMin: Vector3, fallbackMax: Vector3): BoxBounds => {
+      const m = this.scene.getMeshByName(name);
+      if (m) {
+        m.computeWorldMatrix(true);
+        const bb = m.getBoundingInfo().boundingBox;
+        return { min: bb.minimumWorld.clone(), max: bb.maximumWorld.clone() };
+      }
+      return { min: fallbackMin, max: fallbackMax };
+    };
+    return {
+      mattress: readBox(
+        "mattress",
+        new Vector3(-4.28, 0.42, -13.96),
+        new Vector3(-3.42, 0.56, -12.1),
+      ),
+      pillow: readBox("pillow", new Vector3(-4.2, 0.56, -13.92), new Vector3(-3.5, 0.66, -13.53)),
+      krama: readBox(
+        "krama_folded",
+        new Vector3(-4.25, 0.56, -12.63),
+        new Vector3(-3.45, 0.58, -12.18),
+      ),
+    };
   }
 
   private hideOriginalPlaceholders(): number {
@@ -1919,52 +1949,112 @@ export class StudioKhmerProps {
     );
 
     // === C. Food Safe Top (y = 1.590, clear east half x = -1.74..-1.48, facing +Z) ===
-    // 1. Stacked Ayam Brand Sardines oval tins at (-1.58, 1.590, -8.83)
-    const tinRim = this.solid("sardine_rim", "#a6a9ab", 0.28, 0.86);
-    const tinRedSide = this.solid("sardine_red_side", "#ad241c", 0.34, 0.32, 0.32);
+    // 1. Stacked real-branded Ayam Brand™ Sardines in Tomato Sauce oval tins at (-1.58, 1.590, -8.83)
+    const tinPlate = this.solid("sardine_rim", "#b2b6ba", 0.24, 0.9);
+    const tinPullTab = this.solid("sardine_pull_tab", "#c6cacd", 0.22, 0.92);
+    const ayamSide = this.brandMat("ayam_sardines_side", {
+      roughness: 0.34,
+      metallic: 0.26,
+      clearCoat: 0.36,
+    });
     const ayamTop = this.brandMat("ayam_sardines", {
-      roughness: 0.32,
-      metallic: 0.34,
+      roughness: 0.34,
+      metallic: 0.28,
       clearCoat: 0.34,
     });
     for (let s = 0; s < 2; s++) {
       const sNode = this.group(
         `khprop_foodsafe_ayam_${s}`,
-        [-1.58 + s * 0.006, 1.59 + s * 0.036, -8.83],
-        0.12 - s * 0.26,
+        [-1.58 + s * 0.005, 1.59 + s * 0.04, -8.83 + s * 0.004],
+        0.1 - s * 0.24,
       );
+      // Inner steel tinplate body + wrap-around lithographed Ayam Brand Sardines side label
       this.add(
         CreateCylinder(
           `ayam_body_${s}`,
-          { diameter: 0.072, height: 0.034, tessellation: 28 },
+          { diameter: 0.072, height: 0.039, tessellation: 32 },
           this.scene,
         ),
         sNode,
-        [0, 0.017, 0],
-        tinRedSide,
+        [0, 0.0195, 0],
+        tinPlate,
         undefined,
-        [1.56, 1.0, 1.0],
+        [1.58, 1.0, 1.0],
       );
+      this.sleeve(
+        `ayam_side_label_${s}`,
+        0.0364,
+        0.0364,
+        0.0348,
+        0.0196,
+        sNode,
+        ayamSide,
+        32,
+        0,
+        [1.58, 1.0, 1.0],
+      );
+      // Rolled steel double-seam rims at both bottom and top edges
+      for (const [rIdx, ry] of [0.002, 0.0382].entries()) {
+        this.add(
+          CreateCylinder(
+            `ayam_rim_${s}_${rIdx}`,
+            { diameter: 0.0752, height: 0.0038, tessellation: 32 },
+            this.scene,
+          ),
+          sNode,
+          [0, ry, 0],
+          tinPlate,
+          undefined,
+          [1.58, 1.0, 1.0],
+        );
+      }
+      // Subtle pressed expansion bead near mid-height for authentic canned-tin silhouette
       this.add(
         CreateCylinder(
-          `ayam_rim_${s}`,
-          { diameter: 0.074, height: 0.0035, tessellation: 28 },
+          `ayam_seam_bead_${s}`,
+          { diameter: 0.0734, height: 0.0018, tessellation: 32 },
           this.scene,
         ),
         sNode,
-        [0, 0.034, 0],
-        tinRim,
+        [0, 0.0056, 0],
+        tinPlate,
         undefined,
-        [1.56, 1.0, 1.0],
+        [1.58, 1.0, 1.0],
       );
+      // Recessed lithographed Ayam Brand top lid
       this.add(
-        CreateDisc(`ayam_lid_${s}`, { radius: 0.035, tessellation: 28 }, this.scene),
+        CreateDisc(`ayam_lid_${s}`, { radius: 0.0354, tessellation: 32 }, this.scene),
         sNode,
-        [0, 0.0362, 0],
+        [0, 0.0392, 0],
         ayamTop,
         [Math.PI / 2, 0, 0],
-        [1.54, 0.98, 1.0],
+        [1.55, 0.98, 1.0],
       );
+      // Authentic stamped aluminum easy-open pull-tab ring + rivet on the top tin
+      if (s === 1) {
+        this.add(
+          CreateTorus(
+            "ayam_pull_ring",
+            { diameter: 0.018, thickness: 0.0024, tessellation: 16 },
+            this.scene,
+          ),
+          sNode,
+          [0.031, 0.0406, 0.002],
+          tinPullTab,
+          undefined,
+          [1.18, 0.45, 0.88],
+        );
+        this.add(
+          CreateCylinder(
+            "ayam_pull_rivet",
+            { diameter: 0.0046, height: 0.0016, tessellation: 12 },
+            this.scene,
+          ),
+          sNode,
+          [0.042, 0.0402, 0.002],
+          tinPlate,
+        );
+      }
     }
 
     // 2. Stacked Acecook Hao Hao Instant Noodle pillow packets at (-1.75, 1.590, -8.84)
@@ -2085,10 +2175,10 @@ export class StudioKhmerProps {
     }
   }
 
-  /** Back bedroom washstand cabinet (painted_wooden_cabinet, top y = 0.886, clear north end z = -12.96..-12.84). */
+  /** Back bedroom washstand cabinet (painted_wooden_cabinet, top y = 0.886). Toiletries tucked along the back-right edge so the front-right corner stays clear for the stair-gate key. */
   private buildBedroomWashstandProps(): void {
-    // 1. Axe Brand Universal Oil (Singapore — iconic green/white bottle) at (-0.28, 0.886, -12.88)
-    const axeRoot = this.group("khprop_bed_axe_oil", [-0.28, 0.886, -12.88], -Math.PI * 0.54);
+    // 1. Axe Brand Universal Oil (Singapore — iconic green/white bottle) at (-0.18, 0.886, -12.92)
+    const axeRoot = this.group("khprop_bed_axe_oil", [-0.18, 0.886, -12.92], -Math.PI * 0.54);
     const axeGlass = this.solid("axe_clear_glass", "#cfd6cc", 0.1, 0.04, 0.92, 0.55);
     const axeCap = this.solid("axe_white_cap", "#d4d2c8", 0.34, 0.02, 0.36);
     const axeLabel = this.brandMat("axe_oil_label", { roughness: 0.56 });
@@ -2132,8 +2222,8 @@ export class StudioKhmerProps {
       axeCap,
     );
 
-    // 2. Vintage Johnson's Baby Powder Bottle at (-0.37, 0.886, -12.94)
-    const jbpRoot = this.group("khprop_bed_johnsons", [-0.37, 0.886, -12.94], -Math.PI * 0.44);
+    // 2. Vintage Johnson's Baby Powder Bottle at (-0.24, 0.886, -12.97)
+    const jbpRoot = this.group("khprop_bed_johnsons", [-0.24, 0.886, -12.97], -Math.PI * 0.44);
     const jbpWhite = this.solid("jbp_white_plastic", "#c8c5bc", 0.36, 0.02, 0.28);
     const jbpLabel = this.brandMat("johnsons_powder", { roughness: 0.42, clearCoat: 0.2 });
     this.lathe(
@@ -2176,7 +2266,7 @@ export class StudioKhmerProps {
       jbpWhite,
     );
 
-    // 3. Tiger Balm Red Ointment jar prominently in front-left of washstand at (-0.34, 0.886, -12.82)
-    this.buildTigerBalmJar("khprop_bed_tiger_balm", [-0.34, 0.886, -12.82], -Math.PI * 0.48);
+    // 3. Tiger Balm Red Ointment jar tucked behind the right corner at (-0.24, 0.886, -12.81)
+    this.buildTigerBalmJar("khprop_bed_tiger_balm", [-0.24, 0.886, -12.81], -Math.PI * 0.48);
   }
 }

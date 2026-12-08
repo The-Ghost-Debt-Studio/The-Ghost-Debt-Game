@@ -216,18 +216,21 @@ export class FirstPersonHands {
     book: TransformNode | null,
     speed: number,
     turn: BookTurnState | null = null,
+    letter: TransformNode | null = null,
   ): void {
     this.time += dt;
     const t = this.time;
     const activePre = this.elapsed < this.duration;
     const readingPre = book?.isEnabled() ?? false;
+    const letterPre = !readingPre && (letter?.isEnabled() ?? false);
+    const readingAnyPre = readingPre || letterPre;
     const carryingPre = !!this.lamp && this.lampVisible() && !this.phone;
     const targetFill = this.drawing
       ? 0.85
       : this.phone
         ? 0.36
-        : readingPre
-          ? 0.28
+        : readingAnyPre
+          ? 0.3
           : carryingPre
             ? 0.3
             : 0.34;
@@ -237,7 +240,7 @@ export class FirstPersonHands {
       // Sculptural warm key from above-left so knuckles & Bakelite show depth (never flat/washed out).
       this.fill.position.set(-0.28, 0.34, 0.12);
       this.fill.diffuse.set(1.0, 0.8, 0.6);
-    } else if (readingPre) {
+    } else if (readingAnyPre) {
       // Centered warm overhead reading key so both thumbs & wrists receive even, lifelike skin light.
       this.fill.position.set(-0.08, 0.38, -0.34);
       this.fill.diffuse.set(1.0, 0.88, 0.74);
@@ -264,17 +267,19 @@ export class FirstPersonHands {
     this.elapsed = Math.min(this.duration, this.elapsed + dt);
     const active = this.elapsed < this.duration;
     const reading = book?.isEnabled() ?? false;
-    const show = !hidden || this.phone;
+    const holdingLetter = !reading && (letter?.isEnabled() ?? false);
+    const readingAny = reading || holdingLetter;
+    const show = !hidden || this.phone || holdingLetter;
     const carrying = !!this.lamp && this.lampVisible() && !this.phone;
-    const leftOn = show && (carrying || reading);
-    const rightOn = show && (active || this.phone || reading);
+    const leftOn = show && (carrying || readingAny);
+    const rightOn = show && (active || this.phone || readingAny);
     if (this.left.isEnabled() !== leftOn) this.left.setEnabled(leftOn);
     if (this.right.isEnabled() !== rightOn) this.right.setEnabled(rightOn);
     if (this.lamp) {
-      const lampOn = show && carrying && !reading;
+      const lampOn = show && carrying && !readingAny;
       if (this.lamp.isEnabled() !== lampOn) this.lamp.setEnabled(lampOn);
     }
-    const matchOn = active && this.action === "strike" && !this.phone && !reading;
+    const matchOn = active && this.action === "strike" && !this.phone && !readingAny;
     if (this.match.isEnabled() !== matchOn) this.match.setEnabled(matchOn);
     const flameOn = matchOn && this.elapsed >= 0.22 && this.elapsed < 0.72;
     if (this.flame.isEnabled() !== flameOn) this.flame.setEnabled(flameOn);
@@ -291,7 +296,7 @@ export class FirstPersonHands {
       );
       this.accentLight.diffuse.set(1, 0.58, 0.2);
       this.accentLight.intensity = 0.58 * matchFlicker;
-    } else if (show && carrying && !reading && this.lamp) {
+    } else if (show && carrying && !readingAny && this.lamp) {
       const wickFlicker =
         0.88 + 0.08 * Math.sin(t * 17) * Math.sin(t * 5.3) + 0.04 * Math.sin(t * 11.4);
       // Warm gentle firelight positioned near the hurricane glass so skin & sleeve stay rich without blowing out
@@ -307,19 +312,19 @@ export class FirstPersonHands {
       this.accentLight.position.set(0.32, 0.24, 0.2);
       this.accentLight.diffuse.set(0.76, 0.82, 0.94);
       this.accentLight.intensity += (0.24 - this.accentLight.intensity) * smoothLight;
-    } else if (reading) {
+    } else if (readingAny) {
       // Soft right-front warm fill while reading so neither thumb nor outer hand falls into pitch-black shadow.
       this.accentLight.position.set(0.32, 0.18, -0.22);
       this.accentLight.diffuse.set(1.0, 0.86, 0.72);
-      this.accentLight.intensity += (0.28 - this.accentLight.intensity) * smoothLight;
+      this.accentLight.intensity += (0.3 - this.accentLight.intensity) * smoothLight;
     } else {
       this.accentLight.intensity += (0 - this.accentLight.intensity) * smoothLight;
     }
 
-    const leftGrip: HandGrip = reading ? "journal" : "lamp";
+    const leftGrip: HandGrip = readingAny ? "journal" : "lamp";
     const rightGrip: HandGrip = this.phone
       ? "phone"
-      : reading
+      : readingAny
         ? "journal"
         : active && this.action === "strike"
           ? "pinch"
@@ -334,6 +339,21 @@ export class FirstPersonHands {
     this.right.rotation.set(0, 0, 0.1);
     this.camera.computeWorldMatrix();
     this.camera.getWorldMatrix().invertToRef(this.inverse);
+    if (holdingLetter && letter) {
+      letter.computeWorldMatrix(true);
+      for (const [hand, side] of [
+        [this.left, -1],
+        [this.right, 1],
+      ] as const) {
+        // Gentle two-handed letter hold: thumbs rest cleanly along the lower-side parchment margins
+        // with all four fingers cradling behind the aged paper sheet and zero overlap over the text.
+        hand.rotation.set(0.54, -side * 1.56, -side * 0.74);
+        const anchor = this.bookAnchorTmp.set(side * 0.166, -0.004, -0.068);
+        Vector3.TransformCoordinatesToRef(anchor, letter.getWorldMatrix(), this.grip);
+        Vector3.TransformCoordinatesToRef(this.grip, this.inverse, hand.position);
+      }
+      return;
+    }
     if (reading && book) {
       book.computeWorldMatrix(true);
       for (const [hand, side] of [
