@@ -15,6 +15,7 @@ import { Ep2Story } from "../Ep2Story";
 import { EP2_SIGHT } from "../ep2Sight";
 import { ROAD } from "../data/scenes";
 import { ROAD_NOTES, type RoadNoteId } from "./roadNotes";
+import { buildRoadFarForest } from "./roadFarForest";
 import {
   addRoadBrandedProps,
   applyRealBrands,
@@ -117,6 +118,9 @@ export class TempleRoad {
       mesh.addLODLevel(30 + mesh.getBoundingInfo().boundingSphere.radiusWorld, null);
     }
     await Promise.all([paintRoadSign(g.scene), paintShopSign(g.scene), paintShopCalendar(g.scene)]);
+    // Past the walls the road, its ditches and the forest go on into the haze (Episode 1's
+    // village does the same), so neither end of the road is a wall.
+    buildRoadFarForest(g.scene, g.wind);
     g.fallGuard.bounds = ROAD.bounds;
     g.camera.maxZ = 110;
     this.lights = new PagodaLights(g, this.area, MIST);
