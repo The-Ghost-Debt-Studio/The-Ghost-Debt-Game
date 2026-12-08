@@ -1,4 +1,5 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Game } from "@/core/Game";
 import { loadArea, type Area } from "@/core/areaLoader";
 import { warmSceneViews } from "@/render/warmSceneViews";
@@ -22,10 +23,14 @@ import {
   paintShopSign,
 } from "../props/ep2Brands";
 
-/** The road's indoor and open spaces for night vision; the forest either side is canopy. */
+/**
+ * The road's indoor and open spaces for night vision; the forest either side is canopy. The
+ * hamlet's yards south of the bridge lie open to the sky.
+ */
 const SIGHT_ZONES: SightZone[] = [
-  { minX: -4.5, maxX: 4.5, minZ: -44, maxZ: 42, space: "open" },
+  { minX: -4.5, maxX: 4.5, minZ: -44, maxZ: 104, space: "open" },
   { minX: -6, maxX: 6, minZ: 6, maxZ: 16, space: "open" },
+  { minX: -9, maxX: 9, minZ: 44, maxZ: 104, space: "open" },
   ...ROAD.rooms.map((r) => ({ ...r, space: "indoor" as const })),
 ];
 
@@ -40,15 +45,18 @@ function indoors(x: number, y: number, z: number): boolean {
   );
 }
 
-/** Ground mist: along the road's low ruts, round the fallen tree and in the forest hollow. */
+/**
+ * Ground mist: along the road's low ruts, round the fallen tree, in the forest hollow, and
+ * lying in the hamlet's road and down the stream (at most eight).
+ */
 const MIST: MistPocket[] = [
-  { x: 0, z: 24, radiusX: 5, radiusZ: 16, baseY: 0.02, height: 0.7, density: 0.42 },
+  { x: 0, z: 78, radiusX: 9, radiusZ: 26, baseY: 0.02, height: 0.8, density: 0.4 },
+  { x: 0, z: 30, radiusX: 6, radiusZ: 20, baseY: 0.02, height: 0.7, density: 0.42 },
   { x: 0, z: -8, radiusX: 7, radiusZ: 7, baseY: 0.02, height: 0.9, density: 0.4 },
   { x: 0, z: -30, radiusX: 5, radiusZ: 12, baseY: 0.02, height: 0.8, density: 0.45 },
   { x: -24, z: -16, radiusX: 9, radiusZ: 12, baseY: -0.1, height: 1.1, density: 0.5 },
   { x: -20, z: -33, radiusX: 10, radiusZ: 5, baseY: 0.02, height: 0.9, density: 0.42 },
   { x: 14, z: 6, radiusX: 10, radiusZ: 14, baseY: 0.02, height: 0.8, density: 0.34 },
-  { x: -30, z: 14, radiusX: 12, radiusZ: 14, baseY: 0.02, height: 0.8, density: 0.34 },
 ];
 
 /** Plants whose crowns move in the wind: the scanned trees, palms, bananas and undergrowth. */
@@ -57,9 +65,14 @@ const ROAD_PLANTS: PlantRules = {
   loose: looseMotion,
 };
 
+/** A moonlit haze for the long road: the near-black pagoda fog made the far road a wall. */
+const ROAD_FOG_AMBIENT: [number, number, number] = [0.03, 0.042, 0.05];
+
 /**
- * Scene 1 · The Road to Wat Prey Sre. The moto-dop would not go past the bridge; Sora walks
- * the last kilometre up the laterite road in the dark. A tamarind has come down across it.
+ * Scene 1 · The Road to Wat Prey Sre. The moto-dop sets Sora down among the last houses of a
+ * roadside hamlet (a coffin shop, a shut stall, two stilt houses, the Neak Ta's banyan) and
+ * will go no further; she walks the last kilometre over the bridge and up the laterite road
+ * in the dark. A tamarind has come down across it.
  * Beside it stands the shophouse of Ta Saing, the pagoda's achar, shut since he died: the
  * shop below, the family's rooms above. His ledger says Sok came asking for the back gate's
  * key; the key still hangs at the family altar upstairs. The footpath behind the house leads
@@ -97,10 +110,26 @@ export class TempleRoad {
     });
     applyRealBrands(g.scene, g.scene.materials);
     addRoadBrandedProps(g.scene);
+    // The labelled bottles and tins are a hand's size: past 30 m (the road runs 150 m) they
+    // are a few pixels each, so they drop out instead of costing a draw each.
+    for (const mesh of g.scene.meshes) {
+      if (!(mesh instanceof Mesh) || !mesh.material?.name.startsWith("ep2_road_brand_")) continue;
+      mesh.addLODLevel(30 + mesh.getBoundingInfo().boundingSphere.radiusWorld, null);
+    }
     await Promise.all([paintRoadSign(g.scene), paintShopSign(g.scene), paintShopCalendar(g.scene)]);
     g.fallGuard.bounds = ROAD.bounds;
     g.camera.maxZ = 110;
     this.lights = new PagodaLights(g, this.area, MIST);
+    // The road runs 180 m north to south: one moon shadow map over all of it.
+    const moon = this.lights.moon;
+    if (moon.shadowEnabled) {
+      moon.position.set(9.8, 34.6, 5.3);
+      moon.orthoLeft = -80;
+      moon.orthoRight = 80;
+      moon.orthoTop = 80;
+      moon.orthoBottom = -80;
+      moon.shadowMaxZ = 140;
+    }
     const resume = this.game.flags.get("ep2.road.key", false);
     const at = resume ? ROAD.shop : ROAD.spawn;
     g.spawnPlayer(new Vector3(at.x, at.y, at.z), at.yaw);
@@ -136,12 +165,17 @@ export class TempleRoad {
       { eye: new Vector3(-8.5, 1.7, -0.5), target: new Vector3(-10.4, 1.2, -0.4) },
       { eye: new Vector3(-13.5, 4.5, 0), target: new Vector3(-15.6, 3.5, 0.5) },
       { eye: new Vector3(-22, 1.6, -26), target: new Vector3(ROAD.gate.x, 1.5, ROAD.gate.z) },
+      { eye: new Vector3(-6.2, 1.7, 69.6), target: new Vector3(-11.5, 1.1, 69.5) },
+      { eye: new Vector3(2, 1.7, 84), target: new Vector3(12, 2, 72) },
+      { eye: new Vector3(0, 1.7, 50), target: new Vector3(0, 1.5, 100) },
     ]);
   }
 
   async begin(): Promise<void> {
     const g = this.game;
     this.lights.begin();
+    if (g.pipeline.fog) g.pipeline.fog.ambient.set(...ROAD_FOG_AMBIENT);
+    else g.scene.fogColor.set(...ROAD_FOG_AMBIENT);
     this.sight = new NightVision(() => g.atmosphere, EP2_SIGHT, SIGHT_ZONES, "canopy");
     const feet = g.player.feet;
     this.sight.reset(feet.x, feet.y, feet.z);
@@ -180,7 +214,7 @@ export class TempleRoad {
       "Sora",
       g.flags.get("ep2.road.key", false)
         ? "The key to the back gate. The footpath behind the shop."
-        : "The moto wouldn't go past the bridge. One kilometre, Sok's map says. Up this road.",
+        : "The moto wouldn't go past the last houses. One kilometre, Sok's map says. Over the bridge, up this road.",
     );
     this.equipment.introduce("ep2.hint.controls");
   }

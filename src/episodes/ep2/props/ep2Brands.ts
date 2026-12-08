@@ -377,9 +377,40 @@ export async function paintShopCalendar(scene: Scene): Promise<void> {
  * tin under the house by the stove and the motorbike, the Rasmei on the bamboo platform, Tiger
  * Balm and Nin Jiom by the pillows upstairs; and his shop's stock, on the shelves the area
  * builds (tools/areas/ep2_area_road.py: board tops at floor 0.78 + 0.12, 0.56, 1.0, 1.44), on
- * the counter and in its glass case. Runtime X east / Z south.
+ * the counter and in its glass case. In the hamlet, the shut drinks stall's last customers
+ * left their Angkor empties and a Coca-Cola on the tables (tops at 1.03, the stools turned up
+ * on them), and two more cans stand in the noodle cart's glass case (its floor at 1.28).
+ * Runtime X east / Z south.
  */
 const ROAD_PROPS: { from: number; list: Placement[] }[] = [
+  {
+    from: 1.5,
+    list: [
+      angkor("stall_angkor_0", -9.27, 56.2, 0.4),
+      angkor("stall_angkor_1", -9.19, 56.3, 2.1),
+      cocaCola("stall_coca_cola_0", -9.73, 58.33, 1.3),
+      {
+        kind: "bottle",
+        name: "stall_vital_0",
+        brand: "vital_water_label",
+        bodyHex: "#b9d4dc",
+        capHex: "#2a5fb0",
+        radius: 0.045,
+        height: 0.27,
+        neck: 0.05,
+        alpha: 0.45,
+        at: [-9.6, 58.4],
+        rotY: 0.7,
+      },
+    ],
+  },
+  {
+    from: 1.7,
+    list: [
+      cocaCola("stall_cart_coca_cola_0", -8.02, 59.5, 0.2),
+      cocaCola("stall_cart_coca_cola_1", -7.8, 59.47, 2.4),
+    ],
+  },
   {
     from: 1.5,
     list: [
@@ -1132,6 +1163,37 @@ const ROAD_PROPS: { from: number; list: Placement[] }[] = [
     ],
   },
 ];
+
+function angkor(name: string, x: number, z: number, rotY: number): Placement {
+  return {
+    kind: "bottle",
+    name,
+    brand: "angkor_beer_label",
+    bodyHex: "#4a2a10",
+    capHex: "#c8b070",
+    radius: 0.032,
+    height: 0.23,
+    neck: 0.034,
+    alpha: 0.88,
+    at: [x, z],
+    rotY,
+  };
+}
+
+function cocaCola(name: string, x: number, z: number, rotY: number): Placement {
+  return {
+    kind: "bottle",
+    name,
+    brand: "coca_cola_label",
+    bodyHex: "#b3121a",
+    capHex: "#c9c9c4",
+    radius: 0.033,
+    height: 0.122,
+    metal: 0.7,
+    at: [x, z],
+    rotY,
+  };
+}
 
 export function addRoadBrandedProps(scene: Scene): BrandedPropsResult[] {
   return ROAD_PROPS.map((group, i) =>

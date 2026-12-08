@@ -39,19 +39,43 @@ export const SCENE_TITLES: Record<Ep2Scene, { title: string; place: string }> = 
  * house winds north-west through the forest to the pagoda's back gate in its rear wall (z -36.2).
  */
 export const ROAD = {
-  /** Where the moto-dop left her, past the bridge, facing up the road (north, -Z). */
-  spawn: { x: 0.6, y: 0.5, z: 34, yaw: Math.PI },
+  /**
+   * Where the moto-dop left her: on the road among the hamlet's last houses, south of the
+   * bridge, facing up the road (north, -Z) past the coffin shop.
+   */
+  spawn: { x: 0.6, y: 0.5, z: 97.5, yaw: Math.PI },
   /** Inside the shop, for resumes. */
   shop: { x: -8.0, y: 0.95, z: -0.9, yaw: -Math.PI / 2 },
-  bounds: { minX: -46, maxX: 30, minZ: -44, maxZ: 42 },
+  bounds: { minX: -46, maxX: 30, minZ: -44, maxZ: 106 },
   /** The shop and the house behind it, for the notebook map. */
   house: { minX: -15.8, maxX: -7.12, minZ: -3.9, maxZ: 3.1, upper: 2.83 },
-  /** The roofed rooms Sora can stand in: the shop floor, and the family's room up the stair. */
+  /**
+   * The roofed rooms Sora can stand in: the shop floor, the family's room up the stair, and
+   * the coffin shop behind its half-raised shutter.
+   */
   rooms: [
     { minX: -10.42, maxX: -7.12, minZ: -3.35, maxZ: 2.55 },
     { minX: -15.8, maxX: -11.2, minZ: -3.9, maxZ: 3.1, minY: 2.3 },
+    { minX: -13.2, maxX: -7.0, minZ: 66.6, maxZ: 72.4 },
   ],
   gate: { x: -20, z: -36.2 },
+  /**
+   * Places set up for the later horror pass (no ghosts yet), each a `haunt_*` empty in the
+   * area (tools/areas/ep2_road_hamlet.py): x, z on the ground plan, y the height to stage at.
+   */
+  haunts: {
+    open_coffin: { x: -10.5, y: 1.59, z: 69.75 },
+    coffin_doorway: { x: -6.4, y: 1.33, z: 69.5 },
+    lit_window: { x: -10.0, y: 3.88, z: 87.6 },
+    dark_doorway: { x: 10.1, y: 3.43, z: 77.3 },
+    under_house: { x: 12.4, y: 1.13, z: 77.4 },
+    neakta_banyan: { x: 11.6, y: 1.33, z: 62.4 },
+    minefield: { x: 10.8, y: 1.0, z: 47.1 },
+    under_bridge: { x: 0, y: -0.4, z: 40.2 },
+    road_south: { x: 0, y: 1.2, z: 120 },
+    road_north: { x: 0, y: 1.2, z: -40 },
+    banyan_behind_coffins: { x: -21.5, y: 2.0, z: 69.8 },
+  },
 };
 
 /** Scene 3. The library keeps the pagoda's coordinates so Sophal's moonbeam lines still fit. */
