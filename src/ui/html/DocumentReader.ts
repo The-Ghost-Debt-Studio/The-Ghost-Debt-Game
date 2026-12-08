@@ -1,11 +1,23 @@
 import { t } from "@/data/strings";
+import type { LetterPageData } from "@/ui/diegetic/HeldLetter";
 import "./document.css";
 import { setControlText } from "./controlText";
+
+export interface LetterPresenter {
+  show(data: LetterPageData): void;
+  hide(): void;
+  setPointerTilt?(nx: number, ny: number): void;
+}
 
 /** A readable translation alongside the physical journal, with keyboard and button controls. */
 export class DocumentReader {
   private static nextId = 0;
   private static openCount = 0;
+  private static presenter: LetterPresenter | null = null;
+  /** Installs the active 3D handheld letter presenter so letters render in Sora's hands. */
+  static setPresenter(presenter: LetterPresenter | null): void {
+    DocumentReader.presenter = presenter;
+  }
   /** True while any DocumentReader dialog is open (avoids per-frame DOM queries). */
   static get anyOpen(): boolean {
     return DocumentReader.openCount > 0;
@@ -19,6 +31,7 @@ export class DocumentReader {
   private readonly next = document.createElement("button");
   private readonly previous = document.createElement("button");
   private page = 0;
+  private readonly label: string;
   private closeAction: (() => void) | null = null;
   private pageAction: ((page: number) => void) | null = null;
   private previousFocus: HTMLElement | null = null;
@@ -27,6 +40,7 @@ export class DocumentReader {
     private readonly pages: readonly { title: string; text: string }[],
     label = t("reader.journal"),
   ) {
+    this.label = label;
     this.overlay.className = "document-reader-overlay";
     this.overlay.hidden = true;
     this.panel.className = "document-reader";
@@ -94,6 +108,15 @@ export class DocumentReader {
       },
       { capture: true },
     );
+    window.addEventListener("pointermove", (event) => {
+      if (!this.open || !DocumentReader.presenter?.setPointerTilt) return;
+      const w = window.innerWidth || 1;
+      const h = window.innerHeight || 1;
+      DocumentReader.presenter.setPointerTilt(
+        (event.clientX / w) * 2 - 1,
+        (event.clientY / h) * 2 - 1,
+      );
+    });
   }
 
   get open(): boolean {
@@ -111,6 +134,9 @@ export class DocumentReader {
     this.pageAction = onPage ?? null;
     this.previousFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const diegetic = DocumentReader.presenter !== null;
+    this.overlay.classList.toggle("is-diegetic", diegetic);
+    this.panel.classList.toggle("is-diegetic", diegetic);
     this.panel.hidden = false;
     this.overlay.hidden = false;
     if (!wasOpen) DocumentReader.openCount++;
@@ -123,6 +149,7 @@ export class DocumentReader {
     this.panel.hidden = true;
     this.overlay.hidden = true;
     DocumentReader.openCount = Math.max(0, DocumentReader.openCount - 1);
+    if (DocumentReader.openCount === 0) DocumentReader.presenter?.hide();
     this.previousFocus?.focus({ preventScroll: true });
     this.closeAction?.();
     this.closeAction = null;
@@ -136,8 +163,9 @@ export class DocumentReader {
   }
 
   private paint(): void {
-    this.title.textContent = this.pages[this.page].title;
-    this.body.textContent = this.pages[this.page].text;
+    const current = this.pages[this.page];
+    this.title.textContent = current.title;
+    this.body.textContent = current.text;
     this.count.textContent = `${this.page + 1} / ${this.pages.length}`;
     this.previous.disabled = this.page === 0;
     if (this.previous.disabled && document.activeElement === this.previous)
@@ -147,6 +175,13 @@ export class DocumentReader {
       this.next,
       t(this.page === this.pages.length - 1 ? "reader.finish" : "reader.next"),
     );
+    DocumentReader.presenter?.show({
+      label: this.label,
+      title: current.title,
+      text: current.text,
+      page: this.page,
+      total: this.pages.length,
+    });
     this.pageAction?.(this.page);
   }
 }

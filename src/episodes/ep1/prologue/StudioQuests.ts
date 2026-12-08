@@ -9,7 +9,6 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
-import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -26,21 +25,23 @@ import type { Objective } from "@/ui/html/StoryUi";
 import { pickUp } from "../audio/prologueSounds";
 import { lampWick, matchStrike, pourOil } from "../audio/vigilSounds";
 import { runtime } from "../data/studioScares";
+import { buildRealisticGateKeyring } from "./StudioGateKey";
 import { studioBrandTextureUrl } from "./StudioKhmerLabels";
 
 /** Interaction ids of the quest's things. */
 export const QUEST_IDS = {
   kerosene: "quest_kerosene_tin",
-  fare: "quest_savings_tin",
+  gateKey: "quest_gate_key",
   letters: ["quest_letter_0", "quest_letter_1", "quest_letter_2"],
 } as const;
 
-export type StudioQuestAction = "lampFilled" | "lampLit" | "fare" | "letter" | "letterRead";
+export type StudioQuestAction = "lampFilled" | "lampLit" | "gateKey" | "letter" | "letterRead";
 
 const FLAG = {
   filled: "ep1.studio.lampFilled",
   lit: "ep1.studio.lampLit",
-  fare: "ep1.studio.fare",
+  gateKey: "ep1.studio.gateKey",
+  legacyFare: "ep1.studio.fare",
   letter: (k: number) => `ep1.studio.letter${k}`,
   read: "ep1.studio.letterRead",
 };
@@ -61,10 +62,10 @@ const LAMP_LIGHT_AT = new Vector3(-0.06, -0.14, 0.1);
 /**
  * The longer night in the studio (December 1, 2026). Besides packing:
  *
- * - The hurricane lamp is dry. The kerosene is in its square tin in the back room;
- *   filled, Sora lights it with a match (F) and carries it, its light hers in the dark
- *   after the supply fails.
- * - The taxi fare: her savings, in a biscuit tin pushed back on top of the wardrobe.
+ * - The hurricane lamp is dry. The kerosene is in its square tin inside the rear bathroom;
+ *   filled, Sora lights it with a match (F) and carries it, its light hers in the dark.
+ * - The shophouse stair-gate key: a heavy brass padlock key on a crimson cord tassel left
+ *   on the back-room washstand; Sora needs it to unlock the stair gate and head downstairs.
  * - Yay Mey's letters: the bundle in the drawer, and three pages the draught has
  *   scattered through the house. With all four she reads the last one.
  * - After the call the lights do not come back by themselves: the middle fuse at the
@@ -105,9 +106,14 @@ export class StudioQuests {
     return loose + (this.game.inventory.has("letters") ? 1 : 0);
   }
 
+  /** Whether Sora has picked up the brass key for the downstairs stair gate. */
+  hasGateKey(): boolean {
+    return this.flag(FLAG.gateKey) || this.flag(FLAG.legacyFare);
+  }
+
   /** Everything here is done. */
   complete(): boolean {
-    return this.flag(FLAG.lit) && this.flag(FLAG.fare) && this.flag(FLAG.read);
+    return this.flag(FLAG.lit) && this.hasGateKey() && this.flag(FLAG.read);
   }
 
   /** The lines for the checklist: every task shown consistently as a checkbox row. */
@@ -115,11 +121,11 @@ export class StudioQuests {
     const list: Objective[] = [];
     const filled = this.flag(FLAG.filled);
     const lit = this.flag(FLAG.lit);
-    const fare = this.flag(FLAG.fare);
+    const hasKey = this.hasGateKey();
     const read = this.flag(FLAG.read);
     if (!filled) list.push({ text: t("objective.fillLamp"), done: false, sub: true });
     else list.push({ text: t("objective.lightLamp"), done: lit, sub: true });
-    list.push({ text: t("objective.fare"), done: fare, sub: true });
+    list.push({ text: t("objective.gateKey"), done: hasKey, sub: true });
     if (this.lettersFound < 4)
       list.push({
         text: t("objective.letters", { n: this.lettersFound }),
@@ -135,11 +141,11 @@ export class StudioQuests {
   async load(): Promise<void> {
     const game = this.game;
     this.buildKeroseneTin();
-    this.buildSavingsTin();
+    this.buildGateKey();
     this.buildLooseLetters();
-    for (const [id, node] of this.nodes) game.interaction.add(id, node);
+    for (const [id, node] of this.nodes) this.registerInteraction(id, node);
     // Taken already (a checkpoint): gone from where they were.
-    if (this.flag(FLAG.fare)) this.take(QUEST_IDS.fare);
+    if (this.hasGateKey()) this.take(QUEST_IDS.gateKey);
     LOOSE_LETTERS.forEach((_, k) => {
       if (this.flag(FLAG.letter(k))) this.take(QUEST_IDS.letters[k]);
     });
@@ -235,9 +241,27 @@ export class StudioQuests {
 
   // ------------------------------------------------------------------ using things
 
+  /** Returns the pre-call lock hint if Sora has not answered the telephone yet, else null. */
+  private preCallBlockHint(): "hint.finishDeskFirst" | "hint.answerPhoneFirst" | null {
+    if (this.game.flags.get("ep1.phone.answered", false)) return null;
+    const inv = this.game.inventory;
+    const deskDone = inv.has("sketchbook") && inv.has("matches") && inv.has("letters");
+    return deskDone ? "hint.answerPhoneFirst" : "hint.finishDeskFirst";
+  }
+
   /** Focus hints for the quest's things. */
   onFocus(id: string): void {
     const hints = this.game.hints;
+    const isQuest =
+      id === QUEST_IDS.kerosene ||
+      id === QUEST_IDS.gateKey ||
+      (QUEST_IDS.letters as readonly string[]).includes(id);
+    if (!isQuest) return;
+    const blocked = this.preCallBlockHint();
+    if (blocked) {
+      hints.show(blocked, 5);
+      return;
+    }
     if (id === QUEST_IDS.kerosene)
       hints.show(
         !this.game.inventory.has("lamp")
@@ -247,7 +271,7 @@ export class StudioQuests {
             : "hint.fillLamp",
         5,
       );
-    if (id === QUEST_IDS.fare) hints.show("hint.takeFare", 5);
+    if (id === QUEST_IDS.gateKey) hints.show("hint.takeGateKey", 5);
     if ((QUEST_IDS.letters as readonly string[]).includes(id)) hints.show("hint.takeLetter", 5);
   }
 
@@ -255,6 +279,16 @@ export class StudioQuests {
   onUse(id: string): boolean {
     const game = this.game;
     const flags = game.flags;
+    const isQuest =
+      id === QUEST_IDS.kerosene ||
+      id === QUEST_IDS.gateKey ||
+      (QUEST_IDS.letters as readonly string[]).includes(id);
+    if (!isQuest) return false;
+    const blocked = this.preCallBlockHint();
+    if (blocked) {
+      game.hints.show(blocked, 5);
+      return true;
+    }
     const at = this.nodes.get(id)?.getAbsolutePosition();
     if (id === QUEST_IDS.kerosene) {
       if (!game.inventory.has("lamp")) game.hints.show("hint.needLampForOil", 4);
@@ -270,14 +304,14 @@ export class StudioQuests {
       }
       return true;
     }
-    if (id === QUEST_IDS.fare) {
-      flags.set(FLAG.fare, true);
+    if (id === QUEST_IDS.gateKey) {
+      flags.set(FLAG.gateKey, true);
       game.hands.animate("reach");
       this.play("pickup", at);
       this.take(id);
-      game.hints.show("hint.fareTaken", 4);
+      game.hints.show("hint.gateKeyTaken", 4);
       this.onProgress();
-      this.onAction("fare");
+      this.onAction("gateKey");
       return true;
     }
     const letter = (QUEST_IDS.letters as readonly string[]).indexOf(id);
@@ -317,6 +351,24 @@ export class StudioQuests {
   private take(id: string): void {
     this.nodes.get(id)?.setEnabled(false);
     this.game.interaction.remove(id);
+  }
+
+  /**
+   * Re-registers active quest nodes after rigid-hierarchy merging so ray-picking and the
+   * E-focus outline/highlight cover every merged visible mesh cleanly (never stale disposed parts).
+   */
+  refreshInteractions(): void {
+    for (const [id, node] of this.nodes) {
+      if (!node.isEnabled()) continue;
+      this.registerInteraction(id, node);
+    }
+  }
+
+  private registerInteraction(id: string, node: TransformNode): void {
+    const visible = node
+      .getChildMeshes(false)
+      .filter((m) => m.visibility > 0 && !m.name.endsWith("_contact_shadow"));
+    this.game.interaction.add(id, node, visible.length ? visible : undefined);
   }
 
   /** Briefly reveals the held hurricane lamp during loading-screen warmup so its shaders compile upfront. */
@@ -432,7 +484,8 @@ export class StudioQuests {
    * west wall, south of the wardrobe.
    */
   private buildKeroseneTin(): void {
-    const node = this.root(QUEST_IDS.kerosene, runtime(0.24, 10.58, 0), 0.25);
+    // Stored safely on the tiled bathroom floor beneath the east towel bar, clear of door & toilet.
+    const node = this.root(QUEST_IDS.kerosene, runtime(3.05, 14.95, 0), -0.42);
     const tex = new Texture(
       studioBrandTextureUrl("caltex_kerosene"),
       this.scene,
@@ -566,100 +619,25 @@ export class StudioQuests {
   }
 
   /**
-   * Sora's savings: an iconic round blue Danisa Premium Butter Cookies tin pushed back on top
-   * of the wardrobe, its rim overhanging the cornice's edge, just seen from below.
-   * (Wardrobe: x 0..0.62, y 10.87..12.02, its cornice's top 2.14 m up.)
+   * Shophouse stair-gate keyring on the open front-right corner of the back-room washstand
+   * (facing west toward the mirror, right = north: Blender x = 0.44, y = 12.86, z = 0.8866).
    */
-  private buildSavingsTin(): void {
-    const node = this.root(QUEST_IDS.fare, runtime(0.63, 11.3, 2.142), 0.3);
-    const rand = seededRandom(1932_42);
-    const lidTex = new Texture(
-      studioBrandTextureUrl("danisa_tin_lid"),
+  private buildGateKey(): void {
+    const node = this.root(QUEST_IDS.gateKey, runtime(0.44, 12.86, 0.8866), -0.58);
+    node.scaling.setAll(1.22);
+    buildRealisticGateKeyring(this.scene, node, (mesh, parent, mat, pos) =>
+      this.part(mesh, parent, mat, pos),
+    );
+    this.addContactShadow(node, 0.19, 0.15, 0.48);
+
+    // Generous unseen pickup volume so pressing E while looking at the right of the washstand is effortless.
+    const reach = CreateBox(
+      "gate_key_reach",
+      { width: 0.3, depth: 0.28, height: 0.16 },
       this.scene,
-      false,
-      true,
-      Texture.TRILINEAR_SAMPLINGMODE,
     );
-    lidTex.name = "T_quest_danisa_lid";
-    lidTex.anisotropicFilteringLevel = 8;
-    const sideTex = this.paint("T_quest_biscuit_side", 512, 128, (c) => {
-      c.fillStyle = "#172a57";
-      c.fillRect(0, 0, 512, 128);
-      c.fillStyle = "#cfa54a";
-      c.fillRect(0, 12, 512, 6);
-      c.fillRect(0, 110, 512, 6);
-      c.fillStyle = "#a52422";
-      c.fillRect(0, 26, 512, 10);
-      c.strokeStyle = "rgba(218,178,86,0.65)";
-      c.lineWidth = 2;
-      c.strokeRect(10, 42, 492, 62);
-      for (let k = 0; k < 280; k++) {
-        c.fillStyle = `rgba(190,192,184,${0.14 + rand() * 0.25})`;
-        c.fillRect(rand() * 512, rand() * 128, 1 + rand() * 5, 1);
-      }
-    });
-    const lid = this.material("M_quest_biscuit_lid", Color3.White(), 0.32, 0.45, lidTex);
-    lid.clearCoat.isEnabled = true;
-    lid.clearCoat.intensity = 0.42;
-    lid.clearCoat.roughness = 0.22;
-    const side = this.material("M_quest_biscuit_side", Color3.White(), 0.36, 0.54, sideTex);
-    side.clearCoat.isEnabled = true;
-    side.clearCoat.intensity = 0.28;
-    const rimMat = this.material("M_quest_biscuit_rim", new Color3(0.76, 0.62, 0.3), 0.3, 0.84);
-    // Round Danisa butter cookie tin body + stepped overhanging slip lid + gold rolled bead
-    this.part(
-      CreateCylinder(
-        "biscuit_body",
-        { diameter: 0.202, height: 0.056, tessellation: 32 },
-        this.scene,
-      ),
-      node,
-      side,
-      new Vector3(0, 0.028, 0),
-    );
-    this.part(
-      CreateCylinder(
-        "biscuit_lid",
-        { diameter: 0.208, height: 0.014, tessellation: 32 },
-        this.scene,
-      ),
-      node,
-      side,
-      new Vector3(0, 0.059, 0),
-    );
-    this.part(
-      CreateCylinder(
-        "biscuit_rim_bead",
-        { diameter: 0.21, height: 0.004, tessellation: 32 },
-        this.scene,
-      ),
-      node,
-      rimMat,
-      new Vector3(0, 0.065, 0),
-    );
-    const lidDisc = this.part(
-      CreateDisc("biscuit_danisa_top", { radius: 0.103, tessellation: 32 }, this.scene),
-      node,
-      lid,
-      new Vector3(0, 0.0672, 0),
-    );
-    lidDisc.rotation.x = Math.PI / 2;
-    // Dust on the lid where no one looks: a soft grey film.
-    const dust = this.material("M_quest_dust", new Color3(0.55, 0.52, 0.47), 1);
-    dust.alpha = 0.22;
-    dust.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-    const dustDisc = this.part(
-      CreateDisc("biscuit_dust", { radius: 0.098, tessellation: 24 }, this.scene),
-      node,
-      dust,
-      new Vector3(0, 0.068, 0),
-    );
-    dustDisc.rotation.x = Math.PI / 2;
-    this.addContactShadow(node, 0.25, 0.25, 0.65);
-    // A larger, unseen reach target, so it can be taken from the floor.
-    const reach = CreateBox("biscuit_reach", { width: 0.4, depth: 0.32, height: 0.3 }, this.scene);
     reach.parent = node;
-    reach.position.y = 0.05;
+    reach.position.set(-0.02, 0.05, -0.02);
     reach.visibility = 0;
     reach.isPickable = true;
   }

@@ -3,17 +3,16 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 /**
  * Action-synced studio haunting definitions (Episode 1 prologue).
  *
- * Every haunted apparition in Sora's studio is triggered strictly by a player action
- * (never by idle wall-clock timers):
- * - `bathDoor`: opening the rear bathroom door -> still ghost inside the bathroom with sputtering Edison bulb
- * - `satchel`: picking up the satchel -> altar candles snuff out and mains brownout (arms the telephone; no ghost)
- * - `lampFlare`: lighting the hurricane lamp (F) or taking the savings tin -> still ghost directly ahead in the sudden flare
- * - `jumpscare`: turning or stepping away after hanging up the telephone -> sudden close-up still apparition right in front of Sora with cold strobe and loud horror shock
+ * Two focused haunts in Sora's studio (never idle timers):
+ * - `lampFlare`: lighting the hurricane lamp (F) -> very fast white-dress ghost directly
+ *   ahead in the sudden flare, snapping gone instantaneously.
+ * - `bathKnock`: haunted hollow wooden knocking on the closed bathroom door as Sora
+ *   approaches it from the back bedroom, before she opens the door and steps inside.
  *
  * Positions are Blender's (tools/areas/ep1_area_studio.py: x east, y north, z up);
  * `runtime` turns them into the game's (x = -x, y = z, z = -y).
  */
-export type StudioScareId = "bathDoor" | "satchel" | "lampFlare" | "jumpscare";
+export type StudioScareId = "lampFlare" | "bathKnock";
 
 export type StudioDoorId =
   "haunt_partition_door" | "haunt_bedroom_door" | "haunt_bath_door" | "haunt_balcony_door";
@@ -107,57 +106,14 @@ export function studioSpaceAt(eye: Vector3): StudioSpaceName {
 
 // ------------------------------------------------------------------ haunt anchors & rules
 
-/** Fixed clear floor spots (Blender x, y) for room-anchored still apparitions. */
-export const STUDIO_HAUNT_SPOTS = {
-  /** Inside the tiled rear bathroom facing the doorway as Sora swings it open. */
-  bathDoor: { x: 1.72, y: 15.65 },
-} as const;
-
-/** Flash-and-vanish window (seconds) for an already-triggered apparition (never a trigger delay). */
+/** Very fast flash-and-vanish window (seconds) for the `lampFlare` apparition (never a trigger delay). */
 export const HAUNT_TIMING = {
-  /** Standard frozen apparition: appears, holds still, then snaps gone on the blackout pulse. */
-  apparitionHold: 0.78,
-  apparitionCut: 0.08,
-  /** Close-up jumpscare: intense frozen heartbeat, then abrupt pitch-black vanish. */
-  jumpscareHold: 0.48,
-  jumpscareCut: 0.09,
-  /** Brownout completion window after taking the satchel (arms the telephone). */
-  satchelDone: 1.45,
+  /** Blink-and-gone frozen apparition in the sudden lamp flare. */
+  apparitionHold: 0.28,
+  apparitionCut: 0.04,
+  /** Floor distance (m) from the closed bathroom door at which knocking begins before entry. */
+  bathKnockRadius: 2.75,
 } as const;
-
-/** Player-action thresholds that unleash the armed post-call jumpscare (zero timers). */
-export const JUMPSCARE_TRIGGER = {
-  /** Degrees Sora must actively turn away from the telephone to trigger the jumpscare. */
-  turnDeg: 48,
-  /** Metres Sora must walk from the telephone if she backs away without turning. */
-  moveMeters: 0.65,
-  /** Distance (m) in front of Sora's face where the frozen ghost appears. */
-  distance: 1.08,
-} as const;
-
-/** Shortest angular difference in degrees between two yaws (radians). */
-export function yawDeltaDegrees(a: number, b: number): number {
-  let diff = a - b;
-  while (diff > Math.PI) diff -= Math.PI * 2;
-  while (diff < -Math.PI) diff += Math.PI * 2;
-  return (Math.abs(diff) * 180) / Math.PI;
-}
-
-/**
- * Pure user-action trigger for the post-call jumpscare: fires ONLY when the player
- * actively turns or walks away from the telephone (never on idle elapsed time).
- */
-export function jumpscareActionTriggered(
-  startYaw: number,
-  currentYaw: number,
-  startPos: Vector3,
-  currentPos: Vector3,
-): boolean {
-  return (
-    yawDeltaDegrees(startYaw, currentYaw) >= JUMPSCARE_TRIGGER.turnDeg ||
-    along(startPos, currentPos) >= JUMPSCARE_TRIGGER.moveMeters
-  );
-}
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 

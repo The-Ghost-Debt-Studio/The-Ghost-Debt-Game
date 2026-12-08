@@ -440,6 +440,18 @@ export class ActOne {
       if (game.flags.get(`ep1.pickup.${name}`, false)) node.setEnabled(false);
       else game.interaction.add(name, node);
     }
+    // Forgiving E-press assist for small offerings/props (matches studio packing UX)
+    // and prevent the parlour-side wall clock hitbox from piercing the solid X = -2.97
+    // partition wall into the Main Hall and stealing focus from the brass lime pot.
+    game.interaction.pressAssistDegrees = 12;
+    game.interaction.allow = (id) => {
+      if (id === "interact_hall_clock" && game.camera.globalPosition.x > -2.97) return false;
+      return true;
+    };
+    game.scene.onDisposeObservable.addOnce(() => {
+      game.interaction.pressAssistDegrees = 0;
+      game.interaction.allow = () => true;
+    });
 
     this.villageAudio = new VillageAudio(game.audio);
     this.voice = new VillageVoice(game, this.villageAudio);

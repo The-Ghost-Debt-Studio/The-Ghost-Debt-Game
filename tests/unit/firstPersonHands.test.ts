@@ -283,3 +283,31 @@ it("keeps one hand supporting the cover while the other carries a page in either
   hands.update(0.1, true, book, 0, { progress: 0.48, direction: 1 });
   expect(hands.left.isEnabled() || hands.right.isEnabled()).toBe(false);
 });
+
+it("carries a handheld letter in both hands even during a reading cutscene and stows the lamp", () => {
+  const { hands, scene, camera } = setup();
+  const lamp = new TransformNode("lamp", scene);
+  lamp.parent = camera;
+  hands.attachLamp(lamp, () => true);
+
+  const letter = new TransformNode("held_letter", scene);
+  letter.parent = camera;
+  letter.position.set(0, 0.012, 0.34);
+  letter.rotation.x = -Math.PI / 2 + 0.11;
+
+  // Even when `hidden = true` (cutscene during Yay Mey's letter), both hands hold the letter symmetrically.
+  hands.update(0.1, true, null, 0, null, letter);
+  expect(hands.left.isEnabled()).toBe(true);
+  expect(hands.right.isEnabled()).toBe(true);
+  expect(lamp.isEnabled()).toBe(false);
+  expect(hands.left.position.x).toBeLessThan(-0.14);
+  expect(hands.right.position.x).toBeGreaterThan(0.14);
+  expect(hands.leftRig.grip).toBe("journal");
+  expect(hands.rightRig.grip).toBe("journal");
+
+  // Once the letter closes, normal cutscene hiding resumes.
+  letter.setEnabled(false);
+  hands.update(0.1, true, null, 0, null, letter);
+  expect(hands.left.isEnabled()).toBe(false);
+  expect(hands.right.isEnabled()).toBe(false);
+});

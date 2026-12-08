@@ -59,7 +59,7 @@ export class StudioBathVisuals {
 
       const rtt = new RenderTargetTexture(
         "bath_mirror_rtt",
-        { width: 256, height: 320 },
+        { width: 192, height: 240 },
         scene,
         false,
       );
@@ -174,8 +174,8 @@ export class StudioBathVisuals {
       }
       return;
     }
-    if (this.mirrorTex.refreshRate !== 2) {
-      this.mirrorTex.refreshRate = 2;
+    if (this.mirrorTex.refreshRate !== 4) {
+      this.mirrorTex.refreshRate = 4;
     }
     this.mirrorLightGain = Math.max(0.04, Math.min(1.25, power));
     if (this.mirrorMat) {
@@ -237,7 +237,7 @@ export class StudioBathVisuals {
       if (/^bath_mirror_|pickup_volume|_contact_shadow|^vfx_|^studio_phone_cord/.test(m.name))
         continue;
       const b = m.getBoundingInfo().boundingBox;
-      if (b.minimumWorld.z <= -11.5 && b.maximumWorld.z >= this.mirrorAt.z + 0.02) {
+      if (b.minimumWorld.z <= -13.6 && b.maximumWorld.z >= this.mirrorAt.z + 0.02) {
         list.push(m);
       }
     }

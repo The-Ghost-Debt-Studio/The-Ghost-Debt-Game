@@ -260,6 +260,14 @@ export class BetelOffering {
     if (!node || !this.trayAt) return;
     if (!restoring) game.inventory.remove("betel_tray");
     node.setEnabled(true);
+    // Disable the pickup-only hitbox before seating the tray on the stand so it never
+    // inflates bounds or blocks targeting the five tray slots above it.
+    for (const m of node.getChildMeshes(false)) {
+      if (m.name.endsWith("_pickup_hit")) {
+        m.isPickable = false;
+        m.setEnabled(false);
+      }
+    }
     sitOn(node, this.trayAt);
     this.placed = true;
     game.flags.set("ep1.betel.trayPlaced", true);
