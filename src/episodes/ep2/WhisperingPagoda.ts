@@ -247,7 +247,7 @@ export class WhisperingPagoda {
         ? "The pagoda. A lamp is still burning in the kuti, to the left."
         : "The silver flowers. Four family stupas, four offerings.",
     );
-    g.hints.show("ep2.hint.controls", 12);
+    this.equipment.introduce("ep2.hint.controls");
   }
   private allowed(id: string): boolean {
     const s = this.progress.stage;

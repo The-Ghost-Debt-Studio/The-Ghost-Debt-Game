@@ -176,7 +176,8 @@ export function enterPagoda(previous: SaveData): SaveData {
   // New night: Sophal supplies kerosene and matches; retained quest items stay in the satchel.
   save.inventory.matches = Math.max(10, save.inventory.matches ?? 0);
   save.inventory.oil = Math.max(2, save.inventory.oil ?? 0);
-  save.lamp = { oil: 1, state: "open" };
+  // A full tank, but the wick is out: as in Episode 1, Sora strikes a match to light it.
+  save.lamp = { oil: 1, state: "out" };
   save.savedAt = new Date().toISOString();
   return save;
 }

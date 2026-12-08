@@ -63,7 +63,7 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
     id: "ep2",
     label: t("episode.2"),
     assets: [
-      { path: "assets/ep2/ep2_area_road.glb", bytes: 73_167_000 },
+      { path: "assets/ep2/ep2_area_road.glb", bytes: 71_115_000 },
       { path: "assets/ep2/ep2_area_pagoda.glb", bytes: 91_835_000 },
       { path: "assets/ep2/ep2_area_vault.glb", bytes: 66_104_000 },
       { path: "assets/ep2/ep2_cinematics.glb", bytes: 13_235_000 },

@@ -4,19 +4,22 @@ import { NIGHT_GRADE } from "@/render/nightGrade";
 import { NIGHT_LOOK, type Look } from "@/render/nightLook";
 
 /**
- * The pagoda's night: darker than the village, the air thick with mist under the canopy.
- * Light falls off into grey-green haze, so the forest goes on until it is only shapes,
- * and nothing past the lamp and the few flames is ever quite clear.
+ * Episode 2's night, as readable as Episode 1's village (exposure about 1.5 to 2.4 there):
+ * a clear Pchum Ben moon over the clearings, mist under the canopy, the forest going on
+ * into grey-green haze. December 2026: brought up from a darker grade (exposure 1.25,
+ * sky 0.18) that left whole scenes near black.
  */
 export const PAGODA_LOOK: Look = {
   ...NIGHT_LOOK,
-  baseExposure: 1.25,
-  maxExposure: 1.8,
-  fogDensity: 0.03,
+  baseExposure: 1.6,
+  maxExposure: 2.35,
+  nightSightIntensity: 1.8,
+  nightSightRange: 5,
+  fogDensity: 0.021,
   // A shade lighter than the trees, so trunks and crowns stand dark against the haze.
-  fogAmbient: [0.0062, 0.0102, 0.0122],
-  skyIntensity: 0.18,
-  moonIntensity: 0.22,
+  fogAmbient: [0.0095, 0.0145, 0.018],
+  skyIntensity: 0.36,
+  moonIntensity: 0.34,
 };
 
 /** How the haze sits: it thins only slowly with height, and is marched far out. */

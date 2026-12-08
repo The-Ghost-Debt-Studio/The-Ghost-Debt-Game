@@ -210,7 +210,7 @@ export class ScriptureHouse {
         "Sora",
         "The scripture house. Moonlight through the broken roof, and three bronze mirrors.",
       );
-    g.hints.show("ep2.hint.controls", 12);
+    this.equipment.introduce("ep2.hint.controls");
   }
 
   private allowed(id: string): boolean {

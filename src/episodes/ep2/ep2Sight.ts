@@ -9,22 +9,22 @@ import { PAGODA_GRADE, PAGODA_LOOK } from "./pagodaLook";
  */
 export const EP2_SIGHT: NightVisionProfile = {
   open: {
-    range: 4.2,
-    intensity: 2.0,
+    range: 8,
+    intensity: 2.3,
     baseExposure: PAGODA_LOOK.baseExposure,
     maxExposure: PAGODA_LOOK.maxExposure + 0.35,
     tint: [0.62, 0.68, 0.8],
   },
   canopy: {
-    range: 3.0,
-    intensity: 1.7,
+    range: 6.2,
+    intensity: 2.1,
     baseExposure: PAGODA_LOOK.baseExposure,
     maxExposure: PAGODA_LOOK.maxExposure + 0.15,
     tint: [0.56, 0.64, 0.72],
   },
   indoor: {
-    range: 2.2,
-    intensity: 1.45,
+    range: 4.6,
+    intensity: 1.9,
     baseExposure: PAGODA_LOOK.baseExposure + 0.1,
     maxExposure: PAGODA_LOOK.maxExposure + 0.45,
     tint: [0.7, 0.66, 0.6],
@@ -34,8 +34,8 @@ export const EP2_SIGHT: NightVisionProfile = {
   coneSeconds: 4,
   rodSeconds: 22,
   bleachSeconds: 1.4,
-  adaptedRange: 2.6,
-  adaptedIntensity: 1.9,
+  adaptedRange: 1.9,
+  adaptedIntensity: 1.6,
 };
 
 export const PAGODA_SIGHT = EP2_SIGHT;
