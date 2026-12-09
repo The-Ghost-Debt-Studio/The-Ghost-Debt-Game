@@ -1,5 +1,6 @@
 import "./loading.css";
-import { t } from "@/data/strings";
+import { WELCOME_SETTINGS_KEY, t, type StringKey } from "@/data/strings";
+import { LoadingAmbience } from "@/audio/LoadingAmbience";
 import {
   LAMP_RING_CIRCUMFERENCE,
   LOADING_SCENES,
@@ -9,6 +10,8 @@ import {
   type LoadingSceneTheme,
   type LoadingStage,
 } from "./loadingContent";
+import { ATMOSPHERE_HEIGHT, ATMOSPHERE_WIDTH, LoadingAtmosphere } from "./loadingAtmosphere";
+import type { AtmosphereMessage } from "./loadingCanvas.worker";
 
 export type { LoadingSceneTheme, LoadingStage };
 
@@ -29,7 +32,9 @@ export interface LoadingScreenProgress {
 
 const STAGE_ORDER: readonly LoadingStage[] = ["engine", "area", "scene", "shaders"];
 const NOTE_INTERVAL_MS = 7200;
-const CANVAS_FRAME_MS = 40; // ~25 fps: silky atmosphere without competing with GLB/WebGPU loading.
+const CANVAS_FRAME_MS = 40; // Main-thread fallback only: ~25 fps of soft light and smoke.
+/** Seconds without any sign of progress before the screen says it is still working. */
+const STALL_HINT_AFTER = 5;
 
 /** Computes a monotonic 0..1 visual progress value so multi-file loads never snap backward. */
 export function resolveMonotonicRatio(
@@ -50,6 +55,42 @@ export function resolveMonotonicRatio(
   return stage ? Math.max(current, floorByStage[stage]) : current;
 }
 
+/**
+ * How far the shown percentage may drift ahead of the last real report during a long, silent
+ * stage. Each ceiling stays under the next stage's first report, so the number never has to
+ * wait for reality to catch up, and a known-size download only ever leads its bytes slightly.
+ */
+export function creepCeiling(stage: LoadingStage, target: number, indeterminate: boolean): number {
+  const ceiling: Record<LoadingStage, number> = {
+    engine: 0.17,
+    area: indeterminate ? 0.6 : Math.min(0.78, target + 0.03),
+    scene: 0.925,
+    shaders: 0.985,
+  };
+  return Math.max(target, ceiling[stage]);
+}
+
+/**
+ * Moves the shown percentage one frame: it glides quickly up to each real report, then keeps
+ * inching, ever more slowly, towards `ceiling`, so a stage that reports nothing for twenty
+ * seconds still visibly moves. It never goes backwards.
+ */
+export function stepDisplayedRatio(
+  display: number,
+  target: number,
+  ceiling: number,
+  dt: number,
+): number {
+  let next = display;
+  if (next < target) {
+    next += (target - next) * (1 - Math.exp(-dt * 7));
+    if (target - next < 0.0005) next = target;
+  } else if (next < ceiling) {
+    next += (ceiling - next) * (1 - Math.exp(-dt / 14));
+  }
+  return Math.max(display, Math.min(1, next));
+}
+
 /** Formats seconds into a 90s VHS camcorder counter (e.g. "SP 0:00:08"). */
 export function formatTapeCounter(elapsedSeconds: number): string {
   const s = Math.max(0, Math.floor(elapsedSeconds));
@@ -59,55 +100,52 @@ export function formatTapeCounter(elapsedSeconds: number): string {
   return `SP ${hours}:${mins}:${secs}`;
 }
 
-interface DustMote {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  r: number;
-  phase: number;
-  warm: boolean;
+/** The reassurance shown when a stage has gone quiet for a while. */
+export function stallHintKey(stage: LoadingStage): StringKey {
+  if (stage === "shaders") return "loading.stall.shaders";
+  if (stage === "area") return "loading.stall.download";
+  if (stage === "scene") return "loading.stall.scene";
+  return "loading.stall.generic";
 }
 
-interface RainStreak {
-  x: number;
-  y: number;
-  len: number;
-  speed: number;
-  alpha: number;
+function soundWanted(): boolean {
+  try {
+    const saved = JSON.parse(localStorage.getItem(WELCOME_SETTINGS_KEY) ?? "null") as {
+      sound?: unknown;
+    } | null;
+    return saved?.sound !== false;
+  } catch {
+    return true;
+  }
 }
 
-interface SmokePuff {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  radius: number;
-  alpha: number;
-  phase: number;
-}
-
-interface SparkEmber {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  maxLife: number;
-  r: number;
+/** The backdrop's controls, whether it is drawn by the worker or on this thread. */
+interface Backdrop {
+  send(message: AtmosphereMessage): void;
+  /** Main-thread fallback only: draws a frame when due. */
+  tick?(now: number): void;
+  stop(): void;
 }
 
 /**
  * Clean, minimalist atmospheric loading screen tailored to The Ghost Debt's 1932 Cambodian
  * survival horror and 90s VHS aesthetic. Zero Babylon.js imports so it mounts instantaneously
  * before engine chunks finish downloading.
+ *
+ * It is built never to look frozen: the smoke, rain and lamplight are drawn on a worker
+ * thread that keeps moving while the main thread is blocked; fog, the progress shimmer and
+ * the tape blink are compositor-only CSS animations; the percentage glides between reports
+ * and inches on through silent stages; and after a few quiet seconds it says it is still
+ * working. A slow dread bed ("The Long Wait") plays under it.
  */
 export class LoadingScreen {
   private root: HTMLElement | null = null;
   private canvas: HTMLCanvasElement | null = null;
   private chapterEl: HTMLElement | null = null;
+  private counterEl: HTMLElement | null = null;
   private labelEl: HTMLElement | null = null;
   private detailEl: HTMLElement | null = null;
+  private stallEl: HTMLElement | null = null;
   private pctEl: HTMLElement | null = null;
   private trackEl: HTMLElement | null = null;
   private fillEl: HTMLElement | null = null;
@@ -123,7 +161,10 @@ export class LoadingScreen {
   private scene: LoadingSceneTheme = "studio";
   private customPlace: string | undefined;
   private stage: LoadingStage = "engine";
+  /** The latest real progress (monotonic). */
   private ratio = 0;
+  /** What the bar and percentage show: eased towards `ratio`, creeping during silences. */
+  private displayRatio = 0;
   private indeterminate = true;
   private notes: LoadingFieldNote[] = selectLoadingNotes("studio");
   private noteIndex = 0;
@@ -131,27 +172,18 @@ export class LoadingScreen {
   private reducedMotion = false;
   private visible = false;
 
-  // Pointer-tracked warm kerosene lamplight halo coordinates (0..1 normalized).
-  private pointerActive = false;
-  private targetLampX = 0.5;
-  private targetLampY = 0.4;
-  private lampX = 0.5;
-  private lampY = 0.4;
-  private sparkBoost = 0;
-  private lightningFlash = 0;
+  private shownAt = 0;
+  private lastActivityAt = 0;
+  private lastSignature = "";
+  private lastFrameAt = 0;
+  private shownPct = -1;
+  private shownSecond = -1;
+  private stallShown: StringKey | null = null;
 
-  // Procedural canvas particle pools & pre-rendered soft glow sprites.
-  private motes: DustMote[] = [];
-  private rain: RainStreak[] = [];
-  private smoke: SmokePuff[] = [];
-  private sparks: SparkEmber[] = [];
-  private warmSprite: HTMLCanvasElement | null = null;
-  private coolSprite: HTMLCanvasElement | null = null;
-  private sparkSprite: HTMLCanvasElement | null = null;
-
+  private backdrop: Backdrop | null = null;
+  private ambience: LoadingAmbience | null = null;
   private abort: AbortController | null = null;
   private raf = 0;
-  private lastFrameAt = 0;
   private noteTimer: ReturnType<typeof setTimeout> | undefined;
   private hideTimer: ReturnType<typeof setTimeout> | undefined;
   private sparkTimer: ReturnType<typeof setTimeout> | undefined;
@@ -175,24 +207,23 @@ export class LoadingScreen {
   /** Mounts and displays the loading screen (reusing the existing instance if already shown). */
   show(context: LoadingScreenContext = {}): void {
     clearTimeout(this.hideTimer);
-    this.reducedMotion =
-      typeof window !== "undefined" &&
-      Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+    this.reducedMotion = prefersReducedMotion();
 
     if (!this.root) {
       this.scene = context.scene ?? "studio";
       this.customPlace = context.place;
       this.stage = context.stage ?? "engine";
       this.ratio = 0;
+      this.displayRatio = 0;
       this.indeterminate = true;
       this.notes = selectLoadingNotes(this.scene);
       this.noteIndex = 0;
+      this.visible = true;
       this.mount();
     } else {
-      this.root.classList.remove("loading-leaving");
+      this.revive();
       this.setContext(context);
     }
-    this.visible = true;
     this.renderSceneMeta();
     this.renderProgress();
   }
@@ -217,7 +248,7 @@ export class LoadingScreen {
       this.notes = selectLoadingNotes(this.scene);
       const preserved = previousId ? this.notes.findIndex((n) => n.id === previousId) : -1;
       this.noteIndex = preserved >= 0 ? preserved : 0;
-      this.seedParticles();
+      this.backdrop?.send({ type: "scene", scene: this.scene });
       this.renderNote(false);
     }
     this.renderSceneMeta();
@@ -235,18 +266,15 @@ export class LoadingScreen {
       this.stage = incomingStage ?? "engine";
       this.indeterminate = !hasProgress || rawRatio === null;
       this.ratio = resolveMonotonicRatio(0, rawRatio, this.stage);
-      this.reducedMotion =
-        typeof window !== "undefined" &&
-        Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+      this.displayRatio = 0;
+      this.reducedMotion = prefersReducedMotion();
       this.notes = selectLoadingNotes(this.scene);
       this.noteIndex = 0;
       this.visible = true;
       clearTimeout(this.hideTimer);
       this.mount();
     } else {
-      clearTimeout(this.hideTimer);
-      this.root.classList.remove("loading-leaving");
-      this.visible = true;
+      this.revive();
       if (progress?.scene || progress?.place !== undefined || incomingStage) {
         this.setContext({
           scene: progress?.scene,
@@ -261,12 +289,18 @@ export class LoadingScreen {
 
     if (this.labelEl) this.labelEl.textContent = message;
 
+    // Strip redundant trailing "· XX%" from detail text since the dedicated percentage sits prominently on the right.
+    const cleanDetail = (progress?.detail ?? "").replace(/\s*·\s*\d+%$/, "").trim();
     if (this.detailEl) {
-      // Strip redundant trailing "· XX%" from detail text since the dedicated percentage sits prominently on the right.
-      const rawDetail = progress?.detail ?? "";
-      const cleanDetail = rawDetail.replace(/\s*·\s*\d+%$/, "").trim();
       this.detailEl.textContent = cleanDetail;
       this.detailEl.hidden = !cleanDetail;
+    }
+
+    // Any change at all (a new step, more megabytes, a higher ratio) counts as a sign of life.
+    const signature = `${message}|${cleanDetail}|${this.ratio.toFixed(3)}|${this.stage}`;
+    if (signature !== this.lastSignature) {
+      this.lastSignature = signature;
+      this.lastActivityAt = performance.now();
     }
 
     this.renderSceneMeta();
@@ -293,7 +327,6 @@ export class LoadingScreen {
 
   /** Triggers a subtle match-strike spark burst on the centerpiece hurricane lamp. */
   sparkLamp(): void {
-    this.sparkBoost = 1;
     if (this.lampBtn) {
       this.lampBtn.classList.remove("sparking");
       void this.lampBtn.offsetWidth;
@@ -301,28 +334,19 @@ export class LoadingScreen {
       clearTimeout(this.sparkTimer);
       this.sparkTimer = setTimeout(() => this.lampBtn?.classList.remove("sparking"), 580);
     }
-    if (this.canvas && !this.reducedMotion) {
-      const origin = this.lampCanvasPoint();
-      for (let i = 0; i < 12; i++) {
-        const angle = -Math.PI * 0.5 + (Math.random() - 0.5) * 2.2;
-        const speed = 40 + Math.random() * 95;
-        this.sparks.push({
-          x: origin.x + (Math.random() - 0.5) * 12,
-          y: origin.y + (Math.random() - 0.5) * 12,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 22,
-          life: 0,
-          maxLife: 0.45 + Math.random() * 0.4,
-          r: 1.1 + Math.random() * 1.8,
-        });
-      }
+    if (!this.reducedMotion) {
+      const origin = this.lampScreenPoint();
+      this.backdrop?.send({ type: "spark", x: origin.x, y: origin.y });
     }
+    this.ambience?.strike();
   }
 
   /** Smoothly fades out and removes the loading screen, cleaning up all timers and listeners. */
   hide(immediate = false): void {
     if (!this.root) return;
     this.visible = false;
+    this.ambience?.dispose(immediate ? 0.35 : undefined);
+    this.ambience = null;
     this.stopEffects();
     const node = this.root;
     node.classList.add("loading-leaving");
@@ -333,6 +357,17 @@ export class LoadingScreen {
     } else {
       this.hideTimer = setTimeout(() => this.teardown(), delay);
     }
+  }
+
+  /** Brings back a screen that was asked to hide but has not finished fading out. */
+  private revive(): void {
+    clearTimeout(this.hideTimer);
+    this.root?.classList.remove("loading-leaving");
+    if (this.visible) return;
+    this.visible = true;
+    this.bindInteractions();
+    this.startAudio();
+    this.startEffects();
   }
 
   private advanceStage(next: LoadingStage): void {
@@ -353,15 +388,17 @@ export class LoadingScreen {
       <div class="loading-stage-bg" aria-hidden="true">
         <div class="loading-backdrop"></div>
         <div class="loading-scene-tint"></div>
-        <div class="loading-lamp-beam"></div>
-        <canvas class="loading-canvas" width="768" height="432"></canvas>
+        <div class="loading-fog loading-fog-far"></div>
+        <canvas class="loading-canvas" width="${ATMOSPHERE_WIDTH}" height="${ATMOSPHERE_HEIGHT}"></canvas>
+        <div class="loading-fog loading-fog-near"></div>
+        <div class="loading-vignette"></div>
         <div class="ui-tape"></div>
       </div>
 
       <div class="loading-shell">
         <header class="loading-header">
           <p class="loading-chapter"></p>
-          <p class="loading-osd" aria-hidden="true"><span class="loading-osd-dot">●</span> ${t("osd.loading")}</p>
+          <p class="loading-osd" aria-hidden="true"><span class="loading-osd-dot">●</span> ${t("osd.loading")} <span class="loading-osd-counter">${formatTapeCounter(0)}</span></p>
         </header>
 
         <main class="loading-center">
@@ -396,6 +433,7 @@ export class LoadingScreen {
               <span class="loading-progress-head" aria-hidden="true"></span>
             </div>
           </div>
+          <p class="loading-stall" aria-live="off"></p>
         </footer>
       </div>`;
 
@@ -403,8 +441,10 @@ export class LoadingScreen {
     this.root = root;
     this.canvas = root.querySelector<HTMLCanvasElement>(".loading-canvas");
     this.chapterEl = root.querySelector<HTMLElement>(".loading-chapter");
+    this.counterEl = root.querySelector<HTMLElement>(".loading-osd-counter");
     this.labelEl = root.querySelector<HTMLElement>(".loading-label");
     this.detailEl = root.querySelector<HTMLElement>(".loading-detail");
+    this.stallEl = root.querySelector<HTMLElement>(".loading-stall");
     this.pctEl = root.querySelector<HTMLElement>(".loading-pct");
     this.trackEl = root.querySelector<HTMLElement>(".loading-progress");
     this.fillEl = root.querySelector<HTMLElement>(".loading-progress-fill");
@@ -417,12 +457,109 @@ export class LoadingScreen {
     this.noteBodyEl = root.querySelector<HTMLElement>(".loading-note-text");
     this.noteCountEl = root.querySelector<HTMLElement>(".loading-note-count");
 
+    const now = performance.now();
+    this.shownAt = now;
+    this.lastActivityAt = now;
+    this.lastSignature = "";
+    this.shownPct = -1;
+    this.shownSecond = -1;
+    this.stallShown = null;
+
     this.bindInteractions();
     this.renderSceneMeta();
     this.renderProgress();
     this.renderNote(false);
-    this.seedParticles();
+    this.startBackdrop();
+    this.startAudio();
     this.startEffects();
+  }
+
+  /** Starts the dread bed; mount usually runs inside the Start click, which lets it play. */
+  private startAudio(): void {
+    this.ambience?.dispose(0.2);
+    const ambience = new LoadingAmbience(soundWanted());
+    this.ambience = ambience;
+    ambience.setVisible(!document.hidden);
+    void ambience.unlock();
+  }
+
+  /** Hands the canvas to a worker so it keeps animating through main-thread stalls. */
+  private startBackdrop(): void {
+    const canvas = this.canvas;
+    if (!canvas) return;
+    if (
+      !this.reducedMotion &&
+      typeof Worker !== "undefined" &&
+      typeof canvas.transferControlToOffscreen === "function"
+    ) {
+      try {
+        const offscreen = canvas.transferControlToOffscreen();
+        const worker = new Worker(new URL("./loadingCanvas.worker.ts", import.meta.url), {
+          type: "module",
+        });
+        const init: AtmosphereMessage = { type: "init", canvas: offscreen, scene: this.scene };
+        worker.postMessage(init, [offscreen]);
+        const stop = () => {
+          worker.postMessage({ type: "stop" } satisfies AtmosphereMessage);
+          setTimeout(() => worker.terminate(), 100);
+        };
+        worker.addEventListener("error", () => {
+          // The worker could not start (blocked or failed to load): draw here instead, on a
+          // fresh canvas, since the old one now belongs to the dead worker.
+          if (this.backdrop?.stop !== stop) return;
+          worker.terminate();
+          const fresh = canvas.cloneNode() as HTMLCanvasElement;
+          canvas.replaceWith(fresh);
+          this.canvas = fresh;
+          this.backdrop = this.mainThreadBackdrop(fresh);
+        });
+        this.backdrop = { send: (message) => worker.postMessage(message), stop };
+        return;
+      } catch {
+        // Fall through to drawing on this thread.
+      }
+    }
+    this.backdrop = this.mainThreadBackdrop(canvas);
+  }
+
+  private mainThreadBackdrop(canvas: HTMLCanvasElement): Backdrop {
+    const atmosphere = new LoadingAtmosphere();
+    atmosphere.setScene(this.scene);
+    const ctx = canvas.getContext("2d");
+    let visible = true;
+    let last = performance.now();
+    if (ctx && this.reducedMotion) atmosphere.frame(ctx, 0.016);
+    return {
+      send: (message) => {
+        switch (message.type) {
+          case "scene":
+            atmosphere.setScene(message.scene);
+            break;
+          case "pointer":
+            atmosphere.setPointer(message.x, message.y);
+            break;
+          case "spark":
+            atmosphere.spark(message.x, message.y);
+            break;
+          case "progress":
+            atmosphere.setProgress(message.ratio);
+            break;
+          case "visible":
+            visible = message.visible;
+            last = performance.now();
+            break;
+          default:
+            break;
+        }
+      },
+      tick: (now) => {
+        if (!ctx || !visible || this.reducedMotion || now - last < CANVAS_FRAME_MS) return;
+        const dt = Math.min(0.08, (now - last) / 1000);
+        last = now;
+        atmosphere.frame(ctx, dt);
+      },
+      stop: () => undefined,
+    };
   }
 
   private bindInteractions(): void {
@@ -485,16 +622,37 @@ export class LoadingScreen {
       listen,
     );
 
+    // Browsers that held the music back get another try at each press.
+    const retryAudio = () => {
+      if (this.visible && this.ambience && !this.ambience.started) void this.ambience.unlock();
+    };
+    window.addEventListener("pointerdown", retryAudio, listen);
+    window.addEventListener("keydown", retryAudio, listen);
+
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        const shown = !document.hidden;
+        this.backdrop?.send({ type: "visible", visible: shown });
+        this.ambience?.setVisible(shown);
+        if (shown) retryAudio();
+      },
+      listen,
+    );
+
     if (!this.reducedMotion) {
       const trackPointer = (event: PointerEvent) => {
         const w = window.innerWidth || 1;
         const h = window.innerHeight || 1;
-        this.pointerActive = true;
-        this.targetLampX = Math.max(0.05, Math.min(0.95, event.clientX / w));
-        this.targetLampY = Math.max(0.06, Math.min(0.94, event.clientY / h));
+        this.backdrop?.send({ type: "pointer", x: event.clientX / w, y: event.clientY / h });
       };
       this.root.addEventListener("pointermove", trackPointer, { passive: true, ...listen });
       this.root.addEventListener("pointerdown", trackPointer, { passive: true, ...listen });
+      this.root.addEventListener(
+        "pointerleave",
+        () => this.backdrop?.send({ type: "pointer", x: null, y: 0 }),
+        listen,
+      );
     }
   }
 
@@ -505,37 +663,41 @@ export class LoadingScreen {
   }
 
   private renderProgress(): void {
-    const clamped = Math.max(0, Math.min(1, this.ratio));
-    const pct = Math.round(clamped * 100);
+    if (this.reducedMotion) this.displayRatio = Math.max(this.displayRatio, this.ratio);
+    const shown = Math.max(0, Math.min(1, this.displayRatio));
+    const pct = Math.round(shown * 100);
+    const waiting = this.indeterminate && shown <= 0.08;
 
     if (this.trackEl && this.fillEl) {
-      if (this.indeterminate && clamped <= 0.08) {
+      if (waiting) {
         this.trackEl.removeAttribute("aria-valuenow");
         this.fillEl.classList.add("indeterminate");
-        this.fillEl.style.width = "";
+        this.fillEl.style.transform = "";
       } else {
-        this.trackEl.setAttribute("aria-valuenow", String(pct));
+        this.trackEl.setAttribute("aria-valuenow", String(Math.round(this.ratio * 100)));
         this.fillEl.classList.remove("indeterminate");
-        this.fillEl.style.width = `${(clamped * 100).toFixed(1)}%`;
+        this.fillEl.style.transform = `translate3d(${(shown * 100 - 100).toFixed(2)}%, 0, 0)`;
       }
     }
 
-    if (this.pctEl) {
-      this.pctEl.textContent = this.indeterminate && clamped <= 0.08 ? "…" : `${pct}%`;
+    const pctKey = waiting ? -2 : pct;
+    if (this.pctEl && pctKey !== this.shownPct) {
+      this.shownPct = pctKey;
+      this.pctEl.textContent = waiting ? "…" : `${pct}%`;
     }
 
     if (this.lampArcEl) {
-      const visualArc = this.indeterminate ? Math.max(0.08, clamped) : clamped;
+      const visualArc = this.indeterminate ? Math.max(0.08, shown) : shown;
       const offset = LAMP_RING_CIRCUMFERENCE * (1 - visualArc);
       this.lampArcEl.setAttribute("stroke-dashoffset", offset.toFixed(2));
     }
 
     if (this.flameGroupEl) {
-      const scale = 0.58 + clamped * 0.48;
+      const scale = 0.58 + shown * 0.48;
       this.flameGroupEl.style.setProperty("--flame-scale", scale.toFixed(3));
     }
     if (this.lampGlowEl) {
-      const opacity = 0.34 + clamped * 0.56;
+      const opacity = 0.34 + shown * 0.56;
       this.lampGlowEl.style.opacity = opacity.toFixed(2);
     }
   }
@@ -571,249 +733,60 @@ export class LoadingScreen {
     }, NOTE_INTERVAL_MS);
   }
 
+  /** The main-thread heartbeat: eases the percentage, ticks the tape counter, spots stalls. */
   private startEffects(): void {
     this.restartNoteAutoAdvance();
-
-    if (this.reducedMotion) {
-      this.drawCanvasFrame(0.016, performance.now() / 1000);
-      return;
-    }
-
     this.lastFrameAt = performance.now();
     const tick = (now: number) => {
       if (!this.visible) return;
-      if (!document.hidden && now - this.lastFrameAt >= CANVAS_FRAME_MS) {
-        const dt = Math.min(0.08, (now - this.lastFrameAt) / 1000);
-        this.lastFrameAt = now;
-        this.stepLampHalo(dt, now / 1000);
-        this.drawCanvasFrame(dt, now / 1000);
-      }
+      const dt = Math.min(0.25, (now - this.lastFrameAt) / 1000);
+      this.lastFrameAt = now;
+      this.stepFrame(now, dt);
+      this.backdrop?.tick?.(now);
       this.raf = requestAnimationFrame(tick);
     };
     this.raf = requestAnimationFrame(tick);
   }
 
-  private stepLampHalo(dt: number, seconds: number): void {
-    if (!this.pointerActive) {
-      this.targetLampX = 0.5 + Math.sin(seconds * 0.36) * 0.03;
-      this.targetLampY = 0.38 + Math.cos(seconds * 0.3) * 0.025;
+  private stepFrame(now: number, dt: number): void {
+    const before = this.displayRatio;
+    const ceiling = creepCeiling(this.stage, this.ratio, this.indeterminate);
+    this.displayRatio = this.reducedMotion
+      ? Math.max(this.displayRatio, this.ratio)
+      : stepDisplayedRatio(this.displayRatio, this.ratio, ceiling, dt);
+    if (this.displayRatio !== before) {
+      this.renderProgress();
+      if (Math.abs(this.displayRatio - before) > 0.002 || this.displayRatio === this.ratio) {
+        this.backdrop?.send({ type: "progress", ratio: this.displayRatio });
+      }
     }
-    const ease = 1 - Math.exp(-dt * 4.2);
-    this.lampX += (this.targetLampX - this.lampX) * ease;
-    this.lampY += (this.targetLampY - this.lampY) * ease;
-    this.sparkBoost = Math.max(0, this.sparkBoost - dt * 2);
 
-    if (this.root) {
-      const flicker =
-        1 +
-        0.035 * Math.sin(seconds * 7.1) * Math.sin(seconds * 2.7) +
-        0.02 * Math.sin(seconds * 13.3) +
-        this.sparkBoost * 0.42;
-      this.root.style.setProperty("--lamp-x", `${(this.lampX * 100).toFixed(2)}%`);
-      this.root.style.setProperty("--lamp-y", `${(this.lampY * 100).toFixed(2)}%`);
-      this.root.style.setProperty("--lamp-flicker", flicker.toFixed(3));
+    const second = Math.floor((now - this.shownAt) / 1000);
+    if (second !== this.shownSecond && this.counterEl) {
+      this.shownSecond = second;
+      this.counterEl.textContent = formatTapeCounter(second);
+    }
+
+    const quiet = (now - this.lastActivityAt) / 1000;
+    const hint = quiet >= STALL_HINT_AFTER ? stallHintKey(this.stage) : null;
+    if (hint !== this.stallShown && this.stallEl) {
+      this.stallShown = hint;
+      if (hint) this.stallEl.textContent = t(hint);
+      this.stallEl.classList.toggle("shown", hint !== null);
     }
   }
 
-  private seedParticles(): void {
-    const w = this.canvas?.width ?? 768;
-    const h = this.canvas?.height ?? 432;
-
-    const moteCount = this.scene === "taxi" ? 20 : 32;
-    this.motes = Array.from({ length: moteCount }, () => ({
-      x: Math.random() * w,
-      y: Math.random() * h,
-      vx: (Math.random() - 0.5) * 7,
-      vy: -(3.5 + Math.random() * 11),
-      r: 0.8 + Math.random() * 1.9,
-      phase: Math.random() * Math.PI * 2,
-      warm:
-        this.scene !== "pagoda" && this.scene !== "drowned"
-          ? Math.random() < 0.78
-          : Math.random() < 0.3,
-    }));
-
-    const hasRain = this.scene === "taxi" || this.scene === "village" || this.scene === "drowned";
-    const rainCount = this.scene === "taxi" ? 42 : hasRain ? 26 : 0;
-    this.rain = Array.from({ length: rainCount }, () => ({
-      x: Math.random() * (w + 140) - 70,
-      y: Math.random() * h,
-      len: 14 + Math.random() * 24,
-      speed: 230 + Math.random() * 190,
-      alpha: 0.06 + Math.random() * 0.11,
-    }));
-
-    this.smoke = Array.from({ length: 6 }, (_, i) => ({
-      x: (w / 6) * (i + 0.5) + (Math.random() - 0.5) * 55,
-      y: h * (0.55 + Math.random() * 0.65),
-      vx: (Math.random() - 0.5) * 7,
-      vy: -(9 + Math.random() * 12),
-      radius: 75 + Math.random() * 90,
-      alpha: 0.03 + Math.random() * 0.04,
-      phase: Math.random() * Math.PI * 2,
-    }));
-  }
-
-  private lampCanvasPoint(): { x: number; y: number } {
-    const canvas = this.canvas;
-    if (!canvas) return { x: 384, y: 170 };
+  private lampScreenPoint(): { x: number; y: number } {
     if (this.lampBtn) {
       const rect = this.lampBtn.getBoundingClientRect();
       const vw = window.innerWidth || 1;
       const vh = window.innerHeight || 1;
       return {
-        x: ((rect.left + rect.width * 0.5) / vw) * canvas.width,
-        y: ((rect.top + rect.height * 0.48) / vh) * canvas.height,
+        x: (rect.left + rect.width * 0.5) / vw,
+        y: (rect.top + rect.height * 0.48) / vh,
       };
     }
-    return { x: canvas.width * 0.5, y: canvas.height * 0.4 };
-  }
-
-  private ensureGlowSprites(): void {
-    if (this.warmSprite || typeof document === "undefined") return;
-    const makeSprite = (inner: string, mid: string, outer: string): HTMLCanvasElement => {
-      const c = document.createElement("canvas");
-      c.width = 24;
-      c.height = 24;
-      const sctx = c.getContext("2d");
-      if (sctx) {
-        const g = sctx.createRadialGradient(12, 12, 0, 12, 12, 12);
-        g.addColorStop(0, inner);
-        g.addColorStop(0.4, mid);
-        g.addColorStop(1, outer);
-        sctx.fillStyle = g;
-        sctx.fillRect(0, 0, 24, 24);
-      }
-      return c;
-    };
-    this.warmSprite = makeSprite(
-      "rgba(255, 226, 168, 1)",
-      "rgba(255, 174, 88, 0.42)",
-      "rgba(255, 150, 60, 0)",
-    );
-    this.coolSprite = makeSprite(
-      "rgba(220, 236, 248, 0.9)",
-      "rgba(176, 206, 228, 0.32)",
-      "rgba(150, 188, 212, 0)",
-    );
-    this.sparkSprite = makeSprite(
-      "rgba(255, 248, 216, 1)",
-      "rgba(255, 188, 82, 0.62)",
-      "rgba(216, 60, 28, 0)",
-    );
-  }
-
-  private drawCanvasFrame(dt: number, seconds: number): void {
-    const canvas = this.canvas;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    this.ensureGlowSprites();
-
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-
-    if (this.scene === "taxi" || this.scene === "village" || this.scene === "drowned") {
-      if (this.lightningFlash <= 0 && Math.random() < dt * 0.12) {
-        this.lightningFlash = 0.18 + Math.random() * 0.16;
-      }
-      if (this.lightningFlash > 0.005) {
-        ctx.fillStyle = `rgba(180, 205, 228, ${(this.lightningFlash * 0.2).toFixed(3)})`;
-        ctx.fillRect(0, 0, w, h);
-        this.lightningFlash = Math.max(0, this.lightningFlash - dt * 1.6);
-      }
-    }
-
-    const smokeRgb =
-      this.scene === "pagoda"
-        ? "186, 198, 214"
-        : this.scene === "drowned"
-          ? "130, 178, 190"
-          : this.scene === "taxi"
-            ? "156, 174, 186"
-            : "224, 196, 164";
-
-    for (const puff of this.smoke) {
-      puff.phase += dt * 0.5;
-      puff.x += (puff.vx + Math.sin(puff.phase) * 8) * dt;
-      puff.y += puff.vy * dt;
-      if (puff.y < -puff.radius) {
-        puff.y = h + puff.radius * 0.8;
-        puff.x = Math.random() * w;
-      }
-      const grad = ctx.createRadialGradient(puff.x, puff.y, 4, puff.x, puff.y, puff.radius);
-      grad.addColorStop(0, `rgba(${smokeRgb}, ${puff.alpha.toFixed(3)})`);
-      grad.addColorStop(1, `rgba(${smokeRgb}, 0)`);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(puff.x, puff.y, puff.radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    if (this.rain.length) {
-      const slant = this.scene === "taxi" ? -0.32 : -0.16;
-      ctx.lineWidth = 1;
-      for (const drop of this.rain) {
-        drop.x += drop.speed * slant * dt;
-        drop.y += drop.speed * dt;
-        if (drop.y > h + 30) {
-          drop.y = -30 - Math.random() * 40;
-          drop.x = Math.random() * (w + 180) - 60;
-        }
-        ctx.strokeStyle = `rgba(210, 224, 232, ${drop.alpha.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.moveTo(drop.x, drop.y);
-        ctx.lineTo(drop.x + drop.len * slant, drop.y + drop.len);
-        ctx.stroke();
-      }
-    }
-
-    const lx = this.lampX * w;
-    const ly = this.lampY * h;
-    const lampRadius = Math.min(w, h) * 0.52;
-
-    for (const mote of this.motes) {
-      mote.phase += dt * 1.3;
-      mote.x += (mote.vx + Math.sin(mote.phase) * 6) * dt;
-      mote.y += mote.vy * dt;
-      if (mote.y < -12) {
-        mote.y = h + 12;
-        mote.x = Math.random() * w;
-      }
-      if (mote.x < -12) mote.x = w + 12;
-      if (mote.x > w + 12) mote.x = -12;
-
-      const dist = Math.hypot(mote.x - lx, mote.y - ly);
-      const proximity = Math.max(0, 1 - dist / lampRadius);
-      const shimmer = 0.55 + 0.45 * Math.sin(mote.phase * 1.7 + seconds);
-      const alpha = (0.12 + proximity * 0.58) * shimmer;
-      const radius = mote.r * (1.7 + proximity * 1.0);
-      const sprite = mote.warm ? this.warmSprite : this.coolSprite;
-      if (sprite) {
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(sprite, mote.x - radius, mote.y - radius, radius * 2, radius * 2);
-      }
-    }
-
-    for (let i = this.sparks.length - 1; i >= 0; i--) {
-      const sp = this.sparks[i];
-      sp.life += dt;
-      if (sp.life >= sp.maxLife) {
-        this.sparks.splice(i, 1);
-        continue;
-      }
-      sp.vy += 110 * dt;
-      sp.x += sp.vx * dt;
-      sp.y += sp.vy * dt;
-      const tLeft = 1 - sp.life / sp.maxLife;
-      const radius = sp.r * 2.2 * tLeft;
-      if (this.sparkSprite) {
-        ctx.globalAlpha = tLeft * 0.92;
-        ctx.drawImage(this.sparkSprite, sp.x - radius, sp.y - radius, radius * 2, radius * 2);
-      }
-    }
-    ctx.globalAlpha = 1;
+    return { x: 0.5, y: 0.4 };
   }
 
   private stopEffects(): void {
@@ -827,12 +800,16 @@ export class LoadingScreen {
 
   private teardown(): void {
     this.stopEffects();
+    this.backdrop?.stop();
+    this.backdrop = null;
     this.root?.remove();
     this.root = null;
     this.canvas = null;
     this.chapterEl = null;
+    this.counterEl = null;
     this.labelEl = null;
     this.detailEl = null;
+    this.stallEl = null;
     this.pctEl = null;
     this.trackEl = null;
     this.fillEl = null;
@@ -844,8 +821,14 @@ export class LoadingScreen {
     this.noteTitleEl = null;
     this.noteBodyEl = null;
     this.noteCountEl = null;
-    this.sparks = [];
   }
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
+  );
 }
 
 /** Shared loading screen instance coordinated across boot (`main.ts`) and `ScreenFade`. */
