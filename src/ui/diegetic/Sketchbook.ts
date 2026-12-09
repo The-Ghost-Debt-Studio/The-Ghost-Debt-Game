@@ -1,3 +1,4 @@
+import type { PaperCue } from "@/audio/PaperSounds";
 import { bookTurnFrame, readingFrame, type BookTurnState } from "./bookMotion";
 import type { NotebookSnapshot } from "../notebook/notebookContent";
 import type { Scene } from "@babylonjs/core/scene";
@@ -6,10 +7,14 @@ import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { BookModel, type PageSlot } from "./BookModel";
 import { PagePainter } from "./PagePainter";
 import type { SectionId, SketchbookData } from "./sketchbookContent";
+import { BOOK } from "./bookGeometry";
+import { fitTextureHeight, projectedHeightPx } from "./textureFit";
 
 export type BookHit = { kind: "tab"; section: SectionId } | { kind: "turn"; direction: -1 | 1 };
 
 const OPEN_SECONDS = 0.6;
+/** Frames the book waits below the frame before rising (see update). */
+const RAISE_DELAY_FRAMES = 4;
 const FLIP_SECONDS = 1.05;
 const WRITE_SECONDS = 1.6;
 
@@ -50,17 +55,31 @@ export class Sketchbook {
   private insets = { top: 64, bottom: 80 };
   private wantOpen = false;
   private flip: Flip | null = null;
+  /** Heard when the board opens or shuts and each time a leaf turns (PaperSounds). */
+  onPaper: ((cue: PaperCue) => void) | null = null;
+  /** Frames left before the book starts to rise (see update). */
+  private raiseDelay = 0;
+  /** The render height while reading; pages are painted for it (see DynamicResolution). */
+  readingHeight: (() => number) | null = null;
   private readonly queue: number[] = [];
   private writing: { entryId: string; t: number } | null = null;
   private newest: string | null = null;
   private snapshot: NotebookSnapshot | null = null;
   private presentationHidden = false;
   private spreadDirty = false;
+  /**
+   * Turning-leaf textures not painted since they were (re)allocated. The first paint
+   * into a fresh canvas and GPU texture is slow, so each is warmed on a quiet frame
+   * after opening rather than on the first page turn, which paints three at once.
+   */
+  private coldLeaves: PageSlot[] = ["leafFront", "leafBack"];
   private pointerTarget = { x: 0, y: 0 };
   private pointerTilt = { x: 0, y: 0 };
   private cssHeight = 0;
   private resizeObserver: ResizeObserver | null = null;
   private writePaintTimer = 0;
+  /** Eye-to-book distance of the reading pose (sizes the page textures). */
+  private readingDistance: number = POSE.open.position.z;
 
   constructor(
     scene: Scene,
@@ -226,10 +245,14 @@ export class Sketchbook {
       return;
     }
     this.wantOpen = true;
+    this.onPaper?.("bookOpen");
     this.spread = section
       ? this.painter.sectionSpread(section)
       : this.painter.spreadOf(this.newest);
-    this.paintSpread();
+    this.applyPose();
+    // Painted in update(), once fitted to the reading resolution (painting here would
+    // paint the spread twice when the size changes).
+    this.spreadDirty = true;
   }
 
   /** Standalone fixtures retain newest-entry opening; gameplay opens the objective. */
@@ -240,7 +263,9 @@ export class Sketchbook {
 
   /** Closing during a turn or discovery never leaves an invisible input gate. */
   close(immediate = false): void {
+    if (this.wantOpen && !immediate) this.onPaper?.("bookClose");
     this.wantOpen = false;
+    this.raiseDelay = 0;
     this.presentationHidden = false;
     this.pointerTarget.x = 0;
     this.pointerTarget.y = 0;
@@ -318,6 +343,7 @@ export class Sketchbook {
     this.queue.length = 0;
     this.book.setFlip(null);
     this.relayout();
+    if (!this.wantOpen) this.onPaper?.("bookOpen");
     this.wantOpen = true;
     const to = this.painter.spreadOf(entryId);
     if (to !== this.spread) this.queue.push(to);
@@ -344,6 +370,20 @@ export class Sketchbook {
       if (this.book.root.isEnabled()) this.book.root.setEnabled(false);
       return;
     }
+    // The spread is painted (and its first frames reach the GPU) before the book rises:
+    // after a quiet spell that costs Chrome a frame or two, and it must not land mid-raise.
+    if (this.wantOpen && this.opening <= 0 && !this.flip) {
+      if (this.spreadDirty) {
+        this.applyPose();
+        if (!this.presentationHidden) this.fitPageTextures(false);
+        this.paintSpread();
+        this.raiseDelay = RAISE_DELAY_FRAMES;
+      }
+      if (this.raiseDelay > 0) {
+        this.raiseDelay--;
+        return;
+      }
+    }
     this.age += dt;
     this.opening = Math.min(
       1,
@@ -357,6 +397,11 @@ export class Sketchbook {
     this.book.setActiveSection(this.section);
     this.book.updateTabs(dt);
     this.applyPose();
+    if (this.wantOpen && !this.flip && !this.writing && !this.presentationHidden)
+      this.fitPageTextures(true);
+    if (this.spreadDirty && this.wantOpen && !this.flip) this.paintSpread();
+    else if (this.coldLeaves.length > 0 && this.isOpen && !this.flip && !this.writing)
+      this.warmLeaf();
 
     if (!this.flip && this.queue.length > 0 && this.opening >= 1)
       this.startFlip(this.queue.shift() as number);
@@ -380,7 +425,7 @@ export class Sketchbook {
       }
       this.writing.t = Math.min(1, this.writing.t + dt / WRITE_SECONDS);
       this.writePaintTimer += dt;
-      // Throttle 2048px page canvas uploads to ~18 Hz during writing reveals (always paint start & finish).
+      // Throttle page canvas uploads to ~18 Hz during writing reveals (always paint start & finish).
       if (firstFrame || this.writing.t >= 1 || this.writePaintTimer >= 1 / 18) {
         this.writePaintTimer = 0;
         const page = this.painter.pages.findIndex((p) =>
@@ -419,6 +464,41 @@ export class Sketchbook {
     this.lastTurnMs = performance.now() - started;
     this.flip = { from, to, t: 0 };
     this.book.setFlip(to > from ? 0 : 1);
+    this.onPaper?.("pageTurn");
+  }
+
+  /**
+   * Paints the pages at about the size they cover on screen (see textureFit):
+   * on opening, and again when the window or render resolution changes.
+   */
+  private fitPageTextures(repaint: boolean): void {
+    const scene = this.book.root.getScene();
+    const engine = scene.getEngine();
+    const aspect = engine.getRenderWidth() / Math.max(1, engine.getRenderHeight());
+    const renderHeight = this.readingHeight?.() || engine.getRenderHeight();
+    const camera = scene.activeCamera;
+    const fov = camera?.fov ?? 1.309;
+    const tanHalfFovY = camera?.fovMode === 1 ? Math.tan(fov / 2) / aspect : Math.tan(fov / 2);
+    const projected = projectedHeightPx(
+      BOOK.height,
+      this.readingDistance,
+      POSE.open.tilt,
+      tanHalfFovY,
+      renderHeight,
+    );
+    const height = fitTextureHeight(projected, this.painter.textureHeight);
+    if (height === this.painter.textureHeight) return;
+    this.painter.resize(height);
+    this.book.resizePageTextures(this.painter.textureWidth, height);
+    this.coldLeaves = ["leafFront", "leafBack"];
+    if (repaint) this.paintSpread();
+    else this.spreadDirty = true;
+  }
+
+  /** Paints one cold leaf with the page a forward turn would show on it. */
+  private warmLeaf(): void {
+    const slot = this.coldLeaves.shift();
+    if (slot) this.paint(slot, slot === "leafFront" ? this.spread * 2 + 1 : this.spread * 2 + 2);
   }
 
   private paintSpread(): void {
@@ -466,6 +546,7 @@ export class Sketchbook {
       root.position.y = POSE.closed.position.y + (frame.y - POSE.closed.position.y) * raise;
       root.position.y += Math.sin(this.age * 1.4) * 0.0004 * raise;
     }
+    this.readingDistance = readingZ;
     root.position.z = POSE.closed.position.z + (readingZ - POSE.closed.position.z) * raise;
     const tilt = POSE.closed.tilt + (POSE.open.tilt - POSE.closed.tilt) * raise;
     const inspectPitch = this.pointerTilt.y * 0.022 * raise;

@@ -306,6 +306,14 @@ export class BookModel {
     }
   }
 
+  /** Re-sizes the four page textures (their pixels are repainted by the caller). */
+  resizePageTextures(width: number, height: number): void {
+    for (const texture of Object.values(this.textures)) {
+      const size = texture.getSize();
+      if (size.width !== width || size.height !== height) texture.scaleTo(width, height);
+    }
+  }
+
   setPaperGlow(amount: number): void {
     for (const m of this.paperMaterials) m.emissiveColor.set(amount, amount * 0.95, amount * 0.85);
   }

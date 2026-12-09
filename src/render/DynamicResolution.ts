@@ -3,6 +3,14 @@ import type { Observer } from "@babylonjs/core/Misc/observable";
 import type { QualityPreset } from "./qualityPresets";
 import { ResolutionGovernor } from "./ResolutionGovernor";
 
+/** Highest render height while reading (see `readingBoost`). */
+const READING_MAX_HEIGHT = 2160;
+/** The boost's own resize settles within this long; frames are judged after it (ms). */
+const BOOST_SETTLE_MS = 700;
+/** Frames judged at a time while boosted, and how many of them may miss the budget. */
+const BOOST_WINDOW = 60;
+const BOOST_SLOW_LIMIT = 3;
+
 export interface DynamicResolutionOptions {
   /** Scale the resolution to hold the frame rate (otherwise it stays at `maxScale`). */
   enabled?: boolean;
@@ -33,6 +41,12 @@ export class DynamicResolution {
   private readonly resizeObserver: ResizeObserver | null = null;
   private cssHeight = 0;
   private level = 0;
+  private boost = false;
+  /** False once boosted reading missed the frame budget: it stays off this session. */
+  private boostFits = true;
+  private boostAge = 0;
+  private boostFrames = 0;
+  private boostSlow = 0;
 
   constructor(
     private readonly engine: AbstractEngine,
@@ -49,6 +63,7 @@ export class DynamicResolution {
     const gpuMs = options.gpuMs ?? (() => null);
     this.observer = engine.onEndFrameObservable.add(() => {
       if (this._enabled) this.governor.update(engine.getDeltaTime(), gpuMs());
+      if (this.boost && this.boostFits) this.judgeBoost(engine.getDeltaTime());
       this.apply();
     });
 
@@ -65,6 +80,41 @@ export class DynamicResolution {
       }
     }
     this.apply();
+  }
+
+  /**
+   * While a letter or the sketchbook is read, lift the preset's height cap up
+   * to the display's own (at most 2160p): a Medium preset on a Retina screen
+   * otherwise upscales handwriting 2x. Reading is a calm moment, so the world
+   * behind the page may cost a little more, but only while the frame rate holds:
+   * a GPU that misses its budget at the boosted size reads at the preset's
+   * (see judgeBoost).
+   */
+  set readingBoost(on: boolean) {
+    if (on === this.boost) return;
+    this.boost = on;
+    this.boostAge = 0;
+    this.boostFrames = 0;
+    this.boostSlow = 0;
+    this.apply();
+  }
+
+  /**
+   * The render size while reading: the boosted cap at full scale (see `readingBoost`
+   * and `holdAtLeast`). Page and letter textures and the reading layer are sized for
+   * it from the start, so the boost itself never makes them repaint or reallocate.
+   */
+  get readingSize(): { width: number; height: number } {
+    const engine = this.engine;
+    const aspect = engine.getRenderWidth() / Math.max(1, engine.getRenderHeight());
+    if (this.cssHeight === 0)
+      return { width: engine.getRenderWidth(), height: engine.getRenderHeight() };
+    const native = this.cssHeight * window.devicePixelRatio;
+    const cap = this.boostFits
+      ? Math.max(this.preset.maxRenderHeight, READING_MAX_HEIGHT)
+      : this.preset.maxRenderHeight;
+    const height = Math.round(Math.min(native, cap));
+    return { width: Math.round(height * aspect), height };
   }
 
   /** Current render scale relative to the preset's capped height (1 = full). */
@@ -90,6 +140,8 @@ export class DynamicResolution {
   set maxScale(scale: number) {
     this.fixedScale = clampScale(scale);
     this.governor.setMaxScale(this.fixedScale);
+    // New settings get a new chance at sharp reading.
+    this.boostFits = true;
     this.apply();
   }
 
@@ -116,11 +168,33 @@ export class DynamicResolution {
     this.resizeObserver?.disconnect();
   }
 
+  /**
+   * Counts frames that miss the budget while boosted; past a few in a second, the
+   * boost doesn't fit this GPU and is dropped for the session (one resize down on a
+   * still page, rather than reading at a stuttering frame rate).
+   */
+  private judgeBoost(frameMs: number): void {
+    // A hidden tab or a debugger pause, not rendering load.
+    if (frameMs > 250) return;
+    this.boostAge += frameMs;
+    if (this.boostAge < BOOST_SETTLE_MS) return;
+    this.boostFrames++;
+    if (frameMs > this.governor.targetMs * 1.5) this.boostSlow++;
+    if (this.boostFrames < BOOST_WINDOW) return;
+    if (this.boostSlow > BOOST_SLOW_LIMIT) this.boostFits = false;
+    this.boostFrames = 0;
+    this.boostSlow = 0;
+  }
+
   private apply(): void {
     const cssHeight = this.cssHeight;
     if (cssHeight === 0) return;
     const nativeHeight = cssHeight * window.devicePixelRatio;
-    const renderHeight = Math.min(nativeHeight, this.preset.maxRenderHeight) * this.scale;
+    const cap =
+      this.boost && this.boostFits
+        ? Math.max(this.preset.maxRenderHeight, READING_MAX_HEIGHT)
+        : this.preset.maxRenderHeight;
+    const renderHeight = Math.min(nativeHeight, cap) * this.scale;
     // Hardware scaling level = CSS pixels per rendered pixel.
     const level = cssHeight / renderHeight;
     if (Math.abs(level - this.level) > 0.001) {

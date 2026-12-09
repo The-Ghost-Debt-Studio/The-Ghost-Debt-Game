@@ -38,6 +38,7 @@ import {
   type GraphicsSettings,
 } from "@/render/graphicsSettings";
 import { createPostPipeline, type PostPipeline } from "@/render/renderSetup";
+import { ReadingOverlay } from "@/render/ReadingOverlay";
 import { DynamicResolution, gpuFrameTimer } from "@/render/DynamicResolution";
 import { FramePacer, runRenderLoop } from "@/render/renderLoop";
 import { TouchControls } from "@/ui/html/TouchControls";
@@ -54,6 +55,7 @@ import { PlayerController } from "@/player/PlayerController";
 import { FallGuard } from "@/player/FallGuard";
 import { AudioSystem } from "@/audio/AudioSystem";
 import { Footsteps } from "@/audio/Footsteps";
+import { PaperSounds, type PaperCue } from "@/audio/PaperSounds";
 import { Inventory } from "@/systems/inventory/Inventory";
 import { Interaction } from "@/systems/interaction/Interaction";
 import { SaveStore } from "@/systems/saves/SaveStore";
@@ -137,10 +139,16 @@ export class Game {
   audio: AudioSystem | null = null;
   /** Sora's footsteps; null without audio. */
   footsteps: Footsteps | null = null;
+  /** The letter's and the sketchbook's paper; null without audio. */
+  paperSounds: PaperSounds | null = null;
   /** Exists once the game has started. */
   sketchbook: Sketchbook | null = null;
   heldLetter: HeldLetter | null = null;
+  /** Draws whatever is being read outside the world's post-processing (crisp text). */
+  private readingOverlay: ReadingOverlay | null = null;
   private readingLight: PointLight | null = null;
+  /** Rendering at the reading resolution (see update). */
+  private readingSharp = false;
   private readingAge = 0;
   /** The lamp from the save being resumed, if any (the act restores it). */
   savedLamp: SaveData["lamp"] | null = null;
@@ -378,6 +386,10 @@ export class Game {
     const footstepsPromise = this.audio
       ? Footsteps.load(this.audio, this.bus)
       : Promise.resolve(null);
+    if (this.audio)
+      void PaperSounds.load(this.audio).then((paper) => {
+        this.paperSounds = paper;
+      });
     this.resolution = new DynamicResolution(this.engine, this.preset, {
       enabled: this.graphics.dynamicResolution,
       gpuMs: gpuFrameTimer(this.engine),
@@ -462,6 +474,7 @@ export class Game {
     } finally {
       setAreaLoadProgressListener(null);
     }
+    this.warmReading();
     // Shader compiles during loading and warm-up are not the scene's real cost.
     this.resolution.restart();
     this.fade.setLoading(null);
@@ -814,9 +827,66 @@ export class Game {
     }
   }
 
-  /** The sketchbook in Sora's hands (S5), lit evenly at 2048px print clarity across all presets. */
+  /**
+   * Raises the letter and opens the sketchbook for a few frames behind the loading
+   * screen, at the reading resolution. The first time each is read otherwise builds
+   * the reading layer's GPU pipelines (~60 ms) and paints into fresh page canvases and
+   * textures (~35 ms) in the middle of play. Unheard, and put away at once after.
+   */
+  private warmReading(): void {
+    const overlay = this.readingOverlay;
+    const letter = this.heldLetter;
+    const book = this.sketchbook;
+    if (!overlay || !letter || !book) return;
+    const sound = [letter.onPaper, book.onPaper] as const;
+    letter.onPaper = book.onPaper = null;
+    this.resolution.holdAtLeast(1);
+    this.resolution.readingBoost = true;
+    overlay.setActive(true);
+    const frames = (count: number, update: () => void) => {
+      for (let i = 0; i < count; i++) {
+        update();
+        overlay.update();
+        this.scene.render();
+      }
+    };
+    try {
+      letter.show({
+        label: t("letter.label"),
+        title: t("letter.title"),
+        text: t("letter.text"),
+        page: 0,
+        total: 1,
+        continued: false,
+        more: false,
+      });
+      // Sora's hands hold both, and are drawn into the reading layer with them.
+      frames(6, () => {
+        letter.update(1);
+        this.hands.update(0.25, false, null, 0, null, letter.root);
+      });
+      letter.hide(true);
+      book.open();
+      frames(6, () => {
+        book.update(1);
+        this.hands.update(0.25, false, book.book.root, 0, null, null);
+      });
+      book.close(true);
+      frames(4, () => this.hands.update(0.25, false, null, 0, null, null));
+    } finally {
+      overlay.setActive(false);
+      this.resolution.readingBoost = false;
+      this.resolution.holdAtLeast(null);
+      [letter.onPaper, book.onPaper] = sound;
+    }
+  }
+
+  /**
+   * The sketchbook in Sora's hands (S5), lit evenly. Its pages start at 1024px and are
+   * re-fitted to their size on screen when the book opens (see textureFit).
+   */
   private createSketchbook(): void {
-    const height = 2048;
+    const height = 1024;
     const sketchbook = new Sketchbook(
       this.scene,
       this.episode === 3 ? EP3_SKETCHBOOK : this.episode === 2 ? EP2_SKETCHBOOK : EP1_SKETCHBOOK,
@@ -829,12 +899,32 @@ export class Game {
     if (written) sketchbook.restore(written.split(","));
     const heldLetter = new HeldLetter(this.scene, this.camera);
     this.heldLetter = heldLetter;
+    const paper = (cue: PaperCue) => this.paperSounds?.play(cue);
+    sketchbook.onPaper = paper;
+    heldLetter.onPaper = paper;
+    const readingHeight = () => this.resolution.readingSize.height;
+    sketchbook.readingHeight = readingHeight;
+    heldLetter.readingHeight = readingHeight;
     DocumentReader.setPresenter(heldLetter);
     this.scene.onDisposeObservable.addOnce(() => {
       DocumentReader.setPresenter(null);
       heldLetter.dispose();
     });
     const diegeticMeshes = [...sketchbook.book.meshes, ...heldLetter.meshes];
+    const overlay = new ReadingOverlay(this.scene, this.camera, this.pipeline.main);
+    overlay.readingSize = () => this.resolution.readingSize;
+    overlay.own([
+      ...new Set([
+        ...diegeticMeshes,
+        ...sketchbook.book.root.getChildMeshes(false),
+        ...heldLetter.root.getChildMeshes(false),
+      ]),
+    ]);
+    this.readingOverlay = overlay;
+    this.scene.onDisposeObservable.addOnce(() => {
+      overlay.dispose();
+      if (this.readingOverlay === overlay) this.readingOverlay = null;
+    });
     // Drawn after the room with its own depth, so the book and held letter never sink into a wall.
     sketchbook.book.setRenderingGroup(1);
     this.scene.setRenderingAutoClearDepthStencil(1, true, true, true);
@@ -876,6 +966,16 @@ export class Game {
     const book = this.sketchbook;
     if ((this.threatActive || this.hiding || this.satchel.isOpen) && book?.isRaised)
       this.closeSketchbook();
+    // Reading resolution, from the moment the page has settled in Sora's hands until it
+    // is put away. Changing the render size reallocates every full-screen target and the
+    // canvas (~100-150 ms once the GPU has let go of the old ones), so it happens on a
+    // still frame, never while the page is still rising. The pages are already painted
+    // for it (readingHeight), so it costs no repaint.
+    const settled = (book?.isOpen ?? false) || (this.heldLetter?.isSettled ?? false);
+    const visible = (book?.isVisible ?? false) || (this.heldLetter?.isVisible ?? false);
+    this.readingSharp = visible && (settled || this.readingSharp);
+    this.holdResolution(this.readingSharp || this.inspecting ? 1.0 : null);
+    this.resolution.readingBoost = this.readingSharp;
     book?.update(this.deltaSeconds);
     this.heldLetter?.update(this.deltaSeconds);
     if (this.readingLight && (book?.isVisible || this.heldLetter?.isVisible)) {
@@ -888,7 +988,9 @@ export class Game {
     }
     this.notebook.update(this.deltaSeconds);
     if (book?.isOpen || book?.isBusy) this.stopInspecting();
-    this.holdResolution(book?.isOpen || book?.isBusy || this.inspecting ? 1.0 : null);
+    const reading = (book?.isVisible ?? false) || (this.heldLetter?.isVisible ?? false);
+    this.readingOverlay?.setActive(reading);
+    this.readingOverlay?.update();
     const distance = this.inspection
       ? Vector3.Distance(this.camera.globalPosition, this.inspection)
       : 0;

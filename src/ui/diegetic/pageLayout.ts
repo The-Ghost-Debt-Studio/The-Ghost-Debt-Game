@@ -49,7 +49,15 @@ export interface PageLayout {
 function segments(text: string, granularity: "word" | "grapheme"): string[] {
   // Khmer has no spaces between words; the word segmenter finds the breaks.
   const segmenter = new Intl.Segmenter("km", { granularity });
-  return Array.from(segmenter.segment(text), (s) => s.segment);
+  if (granularity === "grapheme") return Array.from(segmenter.segment(text), (s) => s.segment);
+  // Punctuation (a comma, a full stop, the Khmer khan) stays with the word before it:
+  // a line never starts with one.
+  const out: string[] = [];
+  for (const { segment, isWordLike } of segmenter.segment(text)) {
+    if (!isWordLike && out.length > 0 && !/^\s/.test(segment)) out[out.length - 1] += segment;
+    else out.push(segment);
+  }
+  return out;
 }
 
 /**
