@@ -270,6 +270,51 @@ export class Interaction {
     this.hintStrength.delete(mesh);
   }
 
+  /**
+   * Builds the contour of every target registered so far and draws it, fully transparent,
+   * through the loading warm-up: the first look at a prop then neither compiles the "line"
+   * shader and its pipeline (~90 ms) nor builds an edge graph mid-play. Call
+   * `endOutlineWarmup` once the warm-up views have drawn. The village's ~460 contours take
+   * ~0.4 s to build, so the work yields every few milliseconds to keep the loading screen alive.
+   */
+  async beginOutlineWarmup(): Promise<void> {
+    let sliceStart = performance.now();
+    for (const target of [...this.targets.values()]) {
+      let edgeCount = 0;
+      for (const mesh of target.hintMeshes) {
+        if (performance.now() - sliceStart > 8) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
+          sliceStart = performance.now();
+          if (this.scene.isDisposed) return;
+        }
+        if (mesh.isDisposed() || mesh.name.endsWith("_contact_shadow")) continue;
+        const edges = this.ensureEdges(mesh, edgeCount);
+        if (!edges) continue;
+        edgeCount++;
+        if (this.hintStrength.has(mesh)) continue;
+        mesh.edgesColor = OUTLINE.clone();
+        mesh.edgesColor.a = 0;
+        edges.isEnabled = true;
+      }
+    }
+  }
+
+  /** Hides the contours `beginOutlineWarmup` drew; a focused target keeps its own. */
+  endOutlineWarmup(): void {
+    for (const target of this.targets.values())
+      for (const mesh of target.hintMeshes)
+        if (mesh.edgesRenderer && !this.hintStrength.has(mesh))
+          mesh.edgesRenderer.isEnabled = false;
+  }
+
+  /** Cap edge-graph construction on heavily subdivided/multi-part props so first-hover never hitches. */
+  private ensureEdges(mesh: AbstractMesh, edgeCount: number): AbstractMesh["edgesRenderer"] {
+    if (!mesh.edgesRenderer && edgeCount < 16 && mesh.getTotalVertices() <= 12000) {
+      mesh.enableEdgesRendering(EDGE_EPSILON);
+    }
+    return mesh.edgesRenderer;
+  }
+
   /** All registered targets share the hint; invisible pickup volumes and shadow pads never draw. */
   private setFocus(target: Target | null): void {
     if (target === this.focused) return;
@@ -278,14 +323,11 @@ export class Interaction {
     for (const mesh of target?.hintMeshes ?? []) {
       if (!isHintableMesh(mesh)) continue;
       this.prepareMaterial(mesh.material);
-      // Cap edge-graph construction on heavily subdivided/multi-part props so first-hover never hitches.
-      if (!mesh.edgesRenderer && edgeCount < 16 && mesh.getTotalVertices() <= 12000) {
-        mesh.enableEdgesRendering(EDGE_EPSILON);
-      }
-      if (mesh.edgesRenderer) {
+      const edges = this.ensureEdges(mesh, edgeCount);
+      if (edges) {
         edgeCount++;
         mesh.edgesColor = OUTLINE.clone();
-        mesh.edgesRenderer.isEnabled = true;
+        edges.isEnabled = true;
       }
       this.hintStrength.set(mesh, this.hintStrength.get(mesh) ?? 0);
     }

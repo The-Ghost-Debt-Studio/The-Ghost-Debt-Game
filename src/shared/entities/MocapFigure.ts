@@ -7,7 +7,7 @@ import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Node } from "@babylonjs/core/node";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import { realiseInstances } from "@/core/areaLoader";
+import { NO_AUTO_ANIMATION, realiseInstances } from "@/core/areaLoader";
 
 const scratchL = new Matrix();
 const scratchP = new Matrix();
@@ -110,7 +110,9 @@ export class MocapFigure {
 
   /** Loads a figure's asset; give the result to `new MocapFigure` for each figure. */
   static async load(scene: Scene, url: string): Promise<AssetContainer> {
-    const asset = await LoadAssetContainerAsync(url, scene);
+    const asset = await LoadAssetContainerAsync(url, scene, {
+      pluginOptions: NO_AUTO_ANIMATION,
+    });
     realiseInstances(asset);
     asset.removeAllFromScene();
     for (const material of asset.materials)

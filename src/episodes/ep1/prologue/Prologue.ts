@@ -150,6 +150,11 @@ export class Prologue {
   private readonly loops: StaticSound[] = [];
   private sfx = new Map<string, StaticSound>();
   private dialogueReady = Promise.resolve();
+  /** The studio's sounds, built behind the loading screen (warmup) and joined at Enter. */
+  private soundsReady: Promise<void> | null = null;
+  private markEntered = () => {};
+  /** Resolves when the player presses Enter: the rain and the room start only then. */
+  private readonly entered = new Promise<void>((resolve) => (this.markEntered = resolve));
   private speaking: StaticSound | null = null;
   private speechDepth = 0;
   private phoneHorrorDuck = false;
@@ -472,6 +477,9 @@ export class Prologue {
           view([-3.85, -6.48], [-3.95, -1.6, -11.5]),
         ]),
         game.audio?.prewarmSpaces(["studio", "studioBack", "bathroom"]) ?? Promise.resolve(),
+        // Synthesising the stand-ins and the dread score on the main thread froze the first
+        // second after Enter (frames of 250-530 ms, December 2026): build them here instead.
+        (this.soundsReady ??= this.makeSounds()).catch(() => undefined),
       ]);
     } finally {
       for (const mesh of warmedInk) mesh.isVisible = false;
@@ -561,9 +569,9 @@ export class Prologue {
       },
       { scene: "studio" },
     );
-    // Decode audio in the background while fading straight into the studio so pressing Enter
-    // never stalls on a blank black screen!
-    void this.makeSounds();
+    // The sounds were built behind the loading screen (warmup); the loops start now.
+    this.markEntered();
+    this.soundsReady ??= this.makeSounds();
 
     // P01: rain, the storm and the desk lamp; Sora at her drafting table, the Wat
     // Phnom illustration inked to the middle. Look and move hints if she sits still.
@@ -1220,7 +1228,10 @@ export class Prologue {
       0.5,
     ));
     room.loop = true;
-    if (this.game.flags.get("ep1.phone.answered", false)) room.play();
+    if (this.game.flags.get("ep1.phone.answered", false))
+      void this.entered.then(() => {
+        if (!this.game.scene.isDisposed) room.play();
+      });
     this.loops.push(room);
     this.score = new DreadScore(audio);
     await yieldSlice();
@@ -1244,7 +1255,9 @@ export class Prologue {
     list.forEach(([name, , , , , options], i) => {
       this.sfx.set(name, made[i]);
       if (options.loop && name === "rain") {
-        made[i].play();
+        void this.entered.then(() => {
+          if (!this.game.scene.isDisposed) made[i].play();
+        });
         this.loops.push(made[i]);
       }
     });

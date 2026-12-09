@@ -97,6 +97,7 @@ it("rings the phone immediately once desk & drawer items are collected, then unl
     stairGateHint: Reflect.get(Prologue.prototype, "stairGateHint") as () => string,
     scares: {},
     makeSounds: vi.fn(),
+    markEntered: vi.fn(),
     idleHints: vi.fn(),
     play: vi.fn(),
     wait: vi.fn(),
