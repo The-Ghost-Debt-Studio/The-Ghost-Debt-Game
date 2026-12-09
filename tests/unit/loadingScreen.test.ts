@@ -11,7 +11,13 @@ import {
   selectLoadingNotes,
   type LoadingSceneTheme,
 } from "@/ui/html/loadingContent";
-import { formatTapeCounter, resolveMonotonicRatio } from "@/ui/html/LoadingScreen";
+import {
+  creepCeiling,
+  formatTapeCounter,
+  resolveMonotonicRatio,
+  stallHintKey,
+  stepDisplayedRatio,
+} from "@/ui/html/LoadingScreen";
 
 const ALL_SCENES: readonly LoadingSceneTheme[] = ["studio", "taxi", "village", "pagoda", "drowned"];
 
@@ -90,5 +96,37 @@ describe("loading screen content & progress logic", () => {
     expect(formatTapeCounter(75)).toBe("SP 0:01:15");
     expect(formatTapeCounter(3661)).toBe("SP 1:01:01");
     expect(formatTapeCounter(-5)).toBe("SP 0:00:00");
+  });
+
+  it("glides the shown percentage up to each report and never backwards", () => {
+    let shown = 0.2;
+    for (let i = 0; i < 60; i++) shown = stepDisplayedRatio(shown, 0.6, 0.6, 1 / 60);
+    // About a second later it has nearly arrived, without overshooting.
+    expect(shown).toBeGreaterThan(0.59);
+    expect(shown).toBeLessThanOrEqual(0.6);
+    // A lower report never pulls it back.
+    expect(stepDisplayedRatio(0.7, 0.4, 0.4, 0.5)).toBe(0.7);
+  });
+
+  it("keeps inching through a silent stage but stays under the next real report", () => {
+    let shown = 0.86;
+    const ceiling = creepCeiling("scene", 0.86, false);
+    expect(ceiling).toBeLessThan(0.94); // the shaders stage reports 0.94
+    for (let i = 0; i < 20 * 30; i++) shown = stepDisplayedRatio(shown, 0.86, ceiling, 1 / 30);
+    expect(shown).toBeGreaterThan(0.89); // visibly moved after twenty quiet seconds
+    expect(shown).toBeLessThan(ceiling);
+    // Known-size downloads only lead their bytes slightly; unknown ones may wander further.
+    expect(creepCeiling("area", 0.4, false)).toBeCloseTo(0.43);
+    expect(creepCeiling("area", 0.4, true)).toBe(0.6);
+    expect(creepCeiling("engine", 0.14, false)).toBeLessThan(0.18);
+    expect(creepCeiling("shaders", 0.94, false)).toBeLessThan(1);
+  });
+
+  it("explains a quiet stage in both languages", () => {
+    for (const stage of ["engine", "area", "scene", "shaders"] as const) {
+      const key = stallHintKey(stage);
+      expect(en[key]).toBeTruthy();
+      expect(km[key]).toBeTruthy();
+    }
   });
 });
