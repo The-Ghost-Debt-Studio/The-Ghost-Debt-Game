@@ -468,7 +468,12 @@ export class Game {
           place,
         });
         await this.fade.to(1, 0);
-        await section.warmup();
+        try {
+          await this.interaction.beginOutlineWarmup();
+          await section.warmup();
+        } finally {
+          this.interaction.endOutlineWarmup();
+        }
       }
       this.releaseStaticCpuMemory();
     } finally {

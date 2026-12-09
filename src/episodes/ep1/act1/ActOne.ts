@@ -189,6 +189,7 @@ export class ActOne {
     survival: Promise<void>;
     score: Promise<void>;
     wind: Promise<void>;
+    quiet: Promise<void>;
   } | null = null;
 
   constructor(private readonly game: Game) {}
@@ -1265,9 +1266,37 @@ export class ActOne {
       survival: this.survivalAudio.load().catch(() => undefined),
       score: this.score.load(ep1AudioUrls("amb_ep1_village_dread")).catch(() => undefined),
       wind: this.windAudio.makeSounds().catch(() => undefined),
+      quiet: this.makeQuietSounds().catch(() => undefined),
     };
     this.warmupAudio = pre;
     return pre;
+  }
+
+  /**
+   * The act's sounds that play nothing when made (stand-ins synthesised on the main thread:
+   * the Krasue's cries, the Phra Phum, the walkers, the ritual). Built behind the loading
+   * screen: made after Enter, they stalled the village's first seconds by up to ~100 ms a
+   * frame (December 2026). Each one is made in its own task.
+   */
+  private async makeQuietSounds(): Promise<void> {
+    if (!this.game.audio) return;
+    const tasks: (() => Promise<unknown>)[] = [
+      () => this.beats.makeSounds(),
+      () => this.betel.makeSounds(),
+      () => this.saveShrine.makeSounds(),
+      () => this.krasue.makeSounds(),
+      () => this.investigation.makeSounds(),
+      () => this.walker.makeSounds(),
+      () => this.desk.makeSounds(),
+      () => this.hunt.makeSounds(),
+      () => this.chest.makeSounds(),
+      () => this.ritual.makeSounds(),
+    ];
+    for (const task of tasks) {
+      await new Promise<void>((done) => setTimeout(done, 0));
+      if (this.game.scene.isDisposed) return;
+      await task().catch(() => undefined);
+    }
   }
 
   async warmup(): Promise<void> {
@@ -1329,6 +1358,7 @@ export class ActOne {
         pre.survival,
         pre.score,
         pre.wind,
+        pre.quiet,
       ]);
     } finally {
       restoreLamp();
@@ -1665,20 +1695,11 @@ export class ActOne {
       () => this.soundscape.makeSounds(),
       () => pre?.wind ?? this.windAudio.makeSounds(),
       () => this.puzzles.makeSounds(),
-      () => this.beats.makeSounds(),
       () => this.voice.preload("act1"),
     ];
 
     const wave2Tasks: (() => Promise<unknown>)[] = [
-      () => this.betel.makeSounds(),
-      () => this.saveShrine.makeSounds(),
-      () => this.krasue.makeSounds(),
-      () => this.investigation.makeSounds(),
-      () => this.walker.makeSounds(),
-      () => this.desk.makeSounds(),
-      () => this.hunt.makeSounds(),
-      () => this.chest.makeSounds(),
-      () => this.ritual.makeSounds(),
+      () => pre?.quiet ?? this.makeQuietSounds(),
       () => this.voice.preload("act2"),
       () => this.voice.preload("act3"),
       () => this.voice.preload("dawn"),

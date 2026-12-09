@@ -7,10 +7,20 @@ import { mergeStaticMeshes } from "@/render/staticBatcher";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Scene } from "@babylonjs/core/scene";
 import { registerBuiltInLoaders } from "@babylonjs/loaders/dynamic";
+import type { GLTFLoaderAnimationStartMode } from "@babylonjs/loaders/glTF/glTFFileLoader.pure";
 import { fetchCachedAsset } from "./assetCache";
 import { buildLevel, type Level } from "./levelBuilder";
 
 let loadersRegistered = false;
+
+/**
+ * glTF loader options that start no animation on load (GLTFLoaderAnimationStartMode.NONE,
+ * typed only so the loader stays out of the main bundle). A figure clones the clips it
+ * plays; a clip left running on a container's detached nodes ticks every frame for nothing.
+ */
+export const NO_AUTO_ANIMATION = {
+  gltf: { animationStartMode: 0 as GLTFLoaderAnimationStartMode.NONE },
+};
 
 export interface AreaLoadProgress {
   areaId: string;
@@ -54,6 +64,7 @@ export async function loadCachedGlb(
   return LoadAssetContainerAsync(bytes, scene, {
     pluginExtension: ".glb",
     name: `${areaId}.glb`,
+    pluginOptions: NO_AUTO_ANIMATION,
   });
 }
 

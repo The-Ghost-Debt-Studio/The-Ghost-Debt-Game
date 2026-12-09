@@ -256,36 +256,40 @@ export class KrasueEncounter {
     const audio = this.game.audio;
     if (!audio) return;
     const rate = audio.context.sampleRate;
-    const [lament, shriek, sting] = await Promise.all([
-      audio.spatialSound(
-        "krasue_chase_lament",
-        audio.buffer(krasueLament(rate, seededRandom(42)), rate),
-        "threat",
-        this.brain.position,
-        {
-          loop: true,
-          panning: "HRTF",
-          minDistance: 5,
-          maxDistance: 48,
-          rolloffFactor: 0.85,
-          volume: 0,
-        },
-      ),
-      audio.spatialSound(
-        "krasue_chase_shriek",
-        audio.buffer(krasueShriek(rate, seededRandom(77)), rate),
-        "threat",
-        this.brain.position,
-        { panning: "HRTF", minDistance: 7, maxDistance: 62, rolloffFactor: 0.82, volume: 0.96 },
-      ),
-      audio.spatialSound(
-        "krasue_chase_sting",
-        audio.buffer(krasueSting(rate, seededRandom(91)), rate),
-        "threat",
-        this.brain.position,
-        { panning: "HRTF", minDistance: 8, maxDistance: 64, rolloffFactor: 0.8, volume: 0.95 },
-      ),
-    ]);
+    // One cry per task: the three stand-ins together held the main thread ~100 ms.
+    const yieldSlice = () => new Promise<void>((r) => setTimeout(r, 0));
+    const lament = await audio.spatialSound(
+      "krasue_chase_lament",
+      audio.buffer(krasueLament(rate, seededRandom(42)), rate),
+      "threat",
+      this.brain.position,
+      {
+        loop: true,
+        panning: "HRTF",
+        minDistance: 5,
+        maxDistance: 48,
+        rolloffFactor: 0.85,
+        volume: 0,
+      },
+    );
+    await yieldSlice();
+    if (this.game.scene.isDisposed) return;
+    const shriek = await audio.spatialSound(
+      "krasue_chase_shriek",
+      audio.buffer(krasueShriek(rate, seededRandom(77)), rate),
+      "threat",
+      this.brain.position,
+      { panning: "HRTF", minDistance: 7, maxDistance: 62, rolloffFactor: 0.82, volume: 0.96 },
+    );
+    await yieldSlice();
+    if (this.game.scene.isDisposed) return;
+    const sting = await audio.spatialSound(
+      "krasue_chase_sting",
+      audio.buffer(krasueSting(rate, seededRandom(91)), rate),
+      "threat",
+      this.brain.position,
+      { panning: "HRTF", minDistance: 8, maxDistance: 64, rolloffFactor: 0.8, volume: 0.95 },
+    );
     this.chaseLament = lament;
     this.chaseShriekSound = shriek;
     this.chaseStingSound = sting;
