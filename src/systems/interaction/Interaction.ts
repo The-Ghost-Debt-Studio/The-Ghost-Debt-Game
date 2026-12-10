@@ -312,7 +312,12 @@ export class Interaction {
     if (!mesh.edgesRenderer && edgeCount < 16 && mesh.getTotalVertices() <= 12000) {
       mesh.enableEdgesRendering(EDGE_EPSILON);
     }
-    return mesh.edgesRenderer;
+    const edges = mesh.edgesRenderer;
+    if (!edges || edges.linesIndices.length) return edges;
+    // No hard edges, no contour: a new renderer starts enabled, and WebGPU warns of the
+    // empty draw every frame.
+    edges.isEnabled = false;
+    return null;
   }
 
   /** All registered targets share the hint; invisible pickup volumes and shadow pads never draw. */

@@ -7,6 +7,7 @@ import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { limitLightToRange } from "@/render/renderSetup";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { language } from "@/data/strings";
 import type { Game } from "@/core/Game";
@@ -558,6 +559,20 @@ export class FinalRitual {
         }),
       );
     }
+  }
+
+  /**
+   * The fire lights only what the burner's 3 m reaches: lit everywhere, the dark fire took a
+   * light slot from every mesh in the village and the candles and shop lights lost theirs
+   * (December 2026). Call once the village's meshes are built and batched (ActOne.load);
+   * the ritual's own props move, so they join by name.
+   */
+  scopeLight(): void {
+    limitLightToRange(this.fire, this.game.scene.meshes, [
+      ...this.burner.getChildMeshes(),
+      ...this.spare.getChildMeshes(),
+      ...this.shadow.getChildMeshes(),
+    ]);
   }
 
   private say(id: VillageLineId, position?: Vector3): void {

@@ -351,9 +351,16 @@ export class ActOne {
     const isPhone = game.device.formFactor === "phone";
     const isTablet = game.device.formFactor === "tablet";
     const isLow = game.preset.name === "low";
-    // ClusteredLightContainer packs all practical flames into 1 slot (+ lamp, flash, moon, sky = 5 slots);
-    // capping Village shaders at 6 simultaneous lights cuts fragment ALU ~25% with zero lighting loss.
-    const maxLights = 6;
+    // Every village mesh is lit by six lights: the lamp, night sight, the lightning, the moon,
+    // the sky and the practicals (all the candles and shop lights in one clustered slot).
+    // The ritual fire and the props' small lights (yard lamp, radio, ward altars, shrine)
+    // reach only their own few metres (VillageLights.scopeLocalLights) and the Krasue's glow
+    // only her body, so a seventh or eighth slot is used only near one of them. A shader
+    // holds only the lights its mesh has: the cap costs nothing where there are fewer. Low
+    // and phones keep six, as before: the small lights go there. With six for all and the
+    // dark fire and glow lighting everything, the sky and every candle lost their slot on
+    // most of the village (December 2026).
+    const maxLights = isLow || isPhone ? 6 : 8;
     this.lights = new VillageLights(
       game.scene,
       this.area,
@@ -726,6 +733,10 @@ export class ActOne {
     for (const material of game.scene.materials)
       if (/^M_paddy_rice_/.test(material.name) && "alphaCutOff" in material)
         (material as { alphaCutOff: number }).alphaCutOff = 0.34;
+    // Last, with every prop built and batched: which meshes each small light reaches.
+    const scoped = this.lights.scopeLocalLights(game.scene);
+    this.ritual.scopeLight();
+    console.info(`[ActOne] ${scoped} small lights limited to the meshes they reach`);
   }
 
   private showFocusHint(id: string): void {
