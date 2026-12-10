@@ -137,6 +137,8 @@ export class KrasueFlyer {
     }
     for (const material of asset.materials) {
       if (!(material instanceof PBRMaterial)) continue;
+      // As many as WebGPU allows. In flight nine lights reach it; the faint rim, switched
+      // on last, is the one left out (Babylon appends a light enabled later to the list).
       material.maxSimultaneousLights = 8;
       material.useAlphaFromAlbedoTexture = false;
       material.transparencyMode = PBRMaterial.PBRMATERIAL_OPAQUE;
@@ -226,12 +228,16 @@ export class KrasueFlyer {
     // The bioluminescent organ light that travels with it: casts eerie emerald-green across
     // her wet organs and the flooded paddies when calm, shifting to blood-red when attacking.
     // Never disabled (only dimmed to 0 when away so shaders never recompile).
+    // It lights her own body only (and what `lightAround` adds): lit everywhere, this
+    // light, dark nearly all night, took a slot from every mesh in the village and the
+    // sky and the candles lost theirs (December 2026).
     this.glow = new PointLight("krasue_glow", Vector3.Zero(), scene);
     this.glow.diffuse.set(0.16, 0.96, 0.42);
     this.glow.specular.set(0.14, 0.72, 0.32);
     this.glow.intensity = 0;
     this.glow.range = 18;
     this.glow.renderPriority = 8;
+    this.glow.includedOnlyMeshes = [...this.meshes];
     this.glow.shadowEnabled = false;
 
     // Subtle internal organ core tucked inside the heart cluster (no artificial floating ball)

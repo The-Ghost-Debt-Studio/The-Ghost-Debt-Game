@@ -18,7 +18,11 @@ export const VILLAGE_NIGHT: Look = {
   // Cool moonlit indigo-slate mist so silhouettes, stupas, stilt houses and trails read clearly at night.
   fogAmbient: [0.024, 0.032, 0.048],
   clearColor: [0.012, 0.017, 0.026],
-  skyIntensity: 0.42,
+  // Barely there: the sky's light casts no shadows, so any more turns the leaves daylight
+  // green and washes out the blue night vision. The night was judged while most meshes had
+  // no light slot left for the sky; at the 0.42 set then, now that it reaches them all, the
+  // paths were 1.5 to 2.5 times as bright (December 2026).
+  skyIntensity: 0.04,
   moonIntensity: 0.29,
   nightSightRange: 7.2,
   nightSightIntensity: 2.15,

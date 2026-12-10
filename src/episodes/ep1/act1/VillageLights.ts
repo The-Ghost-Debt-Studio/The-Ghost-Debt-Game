@@ -55,6 +55,8 @@ export const FOG_SCATTER = 0.3;
 const FOG_FLAMES = 4;
 /** Lights of a kind (candle by candle) are merged no further apart than this (m): never through a wall. */
 const MERGE_REACH = 2.0;
+/** Props' small lights: after the practicals (2), so they never take a village light's slot. */
+const LOCAL_LIGHT_PRIORITY = 1.5;
 
 function flameColour(extra: unknown): Color3 {
   if (Array.isArray(extra) && extra.length === 3 && extra.every((c) => Number.isFinite(Number(c))))
@@ -216,9 +218,9 @@ export class VillageLights {
     this.lamp.diffuse = Color3.FromHexString("#FFD4A0");
     this.lamp.intensity = 6;
 
-    // Materials take 4 lights by default. Sora's lamp always comes first, then the
-    // lightning, the moon, the sky and night sight, leaving three for the flames
-    // in reach of each mesh.
+    // A mesh's light slots go by priority: Sora's lamp first, then night sight (6,
+    // Atmosphere), the lightning, the moon, the sky and the practicals (2). Anything
+    // ranked below them (the props' small lights) must not be counted on (ActOne's cap).
     this.lamp.renderPriority = 10;
     this.flash.renderPriority = 5;
     this.moon.renderPriority = 4;
@@ -234,6 +236,30 @@ export class VillageLights {
         material.maxSimultaneousLights = this.maxSimultaneousLights;
         applyRainWetness(material);
       }
+  }
+
+  /**
+   * The props' own small lights (the yard lamp, the barber's radio, the ward altars, the
+   * shrine's candles) light only what they reach and rank just below the practicals.
+   * Left everywhere at priority 0, they came after the village's seven in every mesh's
+   * slots and lit nothing at all (December 2026). Call once every prop is built and
+   * batched, before any shader compiles. Returns how many lights it limited.
+   */
+  scopeLocalLights(scene: Scene): number {
+    for (const mesh of scene.meshes) mesh.computeWorldMatrix(true);
+    let limited = 0;
+    for (const light of scene.lights) {
+      if (!(light instanceof PointLight) || light.renderPriority !== 0) continue;
+      if (!light.includedOnlyMeshes.length) {
+        limitLightToRange(light, scene.meshes);
+        limited++;
+      }
+      light.renderPriority = LOCAL_LIGHT_PRIORITY;
+    }
+    // A mesh keeps its lights in the order they were when it last gathered them: gather
+    // again now the priorities have changed.
+    for (const mesh of scene.meshes) mesh._resyncLightSources();
+    return limited;
   }
 
   /** Keeps camera-space viewmodel meshes (hands, held lamp) out of world clustered practicals. */
