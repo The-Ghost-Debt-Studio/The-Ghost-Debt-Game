@@ -92,7 +92,9 @@ export class ActOneBeats {
       const marker = area.level.interactables.find((m) => m.name === id);
       if (!marker) throw new Error(`[Act I] missing ${id}`);
       // Sok's study lies west of its door; the tool shed north of its own.
-      return new VillageDoor(game.scene, marker, collider, lock, -1);
+      // Both hang off the far jamb: the other way round the study's door would cover the loose
+      // plank beside the desk, and the shed's would stand in front of Kanha's photograph.
+      return new VillageDoor(game.scene, marker, collider, lock, 1, true);
     };
     this.sok = door("interact_door_sok", "col_door_sok", "door_sok_padlock");
     this.shed = door("interact_shed_door", "col_shed_door", "shed_padlock");
@@ -271,11 +273,17 @@ export class ActOneBeats {
     return inFuneralRoom(this.game.player.feet);
   }
 
+  /** The family's call has been taken: the telephone has nothing more to say. */
+  get phoneAnswered(): boolean {
+    return this.arrival.called;
+  }
+
   /** Both relatives speak through the hall telephone; an interrupted call can be replayed. */
   private async call(): Promise<void> {
     if (this.busy || this.arrival.called) return;
     this.busy = true;
     this.wantBell = false;
+    this.game.hints.hide();
     this.bell.stop();
     this.line?.play();
     this.arrivalModels.receiver.setEnabled(false);

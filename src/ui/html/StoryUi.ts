@@ -63,8 +63,12 @@ const TOUCH_HINTS: Partial<Record<StringKey, StringKey>> = {
   "hint.raise": "touch.hint.raise",
   "hint.underHouse": "touch.hint.underHouse",
   "hint.wardrobeLamp": "touch.hint.wardrobeLamp",
+  "hint.wardrobeExit": "touch.hint.wardrobeExit",
   "hint.walkerHide": "touch.hint.walkerHide",
 };
+
+/** Seconds a note or H hint keeps the screen before an "E · …" prompt may replace it. */
+const NOTE_HOLD_SECONDS = 4;
 
 export class Hints {
   /** Playing with the touch controls: hints about the mouse and keys read for touch. */
@@ -73,15 +77,51 @@ export class Hints {
   private readonly performedKeys = new Set<string>();
   private current: StringKey | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** Until when (ms) the note on screen may not be replaced by a focus prompt. */
+  private noteUntil = 0;
+  private waiting: ReturnType<typeof setTimeout> | undefined;
+  /** While a thing comes into focus: is it still what Sora looks at? */
+  private prompting: (() => boolean) | null = null;
+
+  /**
+   * What `show` is given during `announce` is only a prompt for the thing that came into
+   * focus. After a pickup the empty jar is at once in focus, and its prompt used to wipe
+   * the note saying what was found; now it waits for the note, and is dropped if she has
+   * looked away.
+   */
+  prompts(stillFocused: () => boolean, announce: () => void): void {
+    this.prompting = stillFocused;
+    try {
+      announce();
+    } finally {
+      this.prompting = null;
+    }
+  }
 
   show(key: StringKey, seconds = 7, params?: Record<string, string | number>): void {
     if (this.performedKeys.has(key)) return;
+    clearTimeout(this.waiting);
+    const now = performance.now();
+    const focused = this.prompting;
+    if (focused) {
+      const wait = this.noteUntil - now;
+      if (wait > 0) {
+        this.waiting = setTimeout(() => {
+          if (focused()) this.show(key, seconds, params);
+        }, wait);
+        return;
+      }
+    }
+    this.noteUntil =
+      !focused && /^(note|guide)\./.test(key)
+        ? now + Math.min(seconds, NOTE_HOLD_SECONDS) * 1000
+        : 0;
     this.current = key;
     const mapped = this.touch ? TOUCH_HINTS[key] : undefined;
     setControlText(this.node, t(mapped ?? key, params), this.touch && !mapped);
     this.node.classList.add("shown");
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.hide(), seconds * 1000);
+    this.timer = setTimeout(() => this.fade(), seconds * 1000);
   }
 
   /** The player has done it: hide the hint and never show it again. */
@@ -91,7 +131,14 @@ export class Hints {
   }
 
   hide(): void {
+    clearTimeout(this.waiting);
+    this.fade();
+  }
+
+  /** Off the screen, its time up: a prompt that waits for it still comes. */
+  private fade(): void {
     this.current = null;
+    this.noteUntil = 0;
     this.node.classList.remove("shown");
   }
 }

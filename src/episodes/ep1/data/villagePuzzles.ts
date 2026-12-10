@@ -24,15 +24,14 @@ export type IncenseCount = 1 | 2 | 3;
 
 export interface WardStationSpec {
   readonly id: WardStationId;
-  readonly name: string;
-  readonly hint: string;
   readonly expectedOffering: WardOfferingId;
   readonly expectedIncense: IncenseCount;
   readonly position: readonly [number, number];
 }
 
 /**
- * Puzzle 3: Three folklore ward stations around the compound.
+ * Puzzle 3: Three folklore ward stations around the compound. Their names and inscriptions
+ * are `puzzle.ward.<id>.name` and `.hint` in the string tables.
  * Real Khmer cultural grounding:
  * - 3 incense sticks honour sacred guardians (Neak Ta) and family ancestors (Stupas).
  * - 1 incense stick is offered only to unquiet wandering dead (the burnt hearth of the ruin).
@@ -41,24 +40,18 @@ export interface WardStationSpec {
 export const WARD_STATIONS: readonly WardStationSpec[] = [
   {
     id: "neakta",
-    name: "Neak Ta Wayside Shrine",
-    hint: "Stone inscription weathered by rain: “Cool water from the family well, three sticks for the land guardian.”",
     expectedOffering: "well_water",
     expectedIncense: 3,
     position: [2.55, 34.9],
   },
   {
     id: "stupas",
-    name: "North Garden Ancestral Stupas",
-    hint: "Faded lacquer tablet: “White cotton thread binds the bloodline; three sticks for the elders.”",
     expectedOffering: "sacred_thread",
     expectedIncense: 3,
     position: [25.0, -46.85],
   },
   {
     id: "ruin",
-    name: "Ruined First House Hearth",
-    hint: "Charred scratch on the fallen beam: “Marigolds for the nameless one left outside—never three sticks, only one.”",
     expectedOffering: "ward_marigold",
     expectedIncense: 1,
     position: [6.6, -45.8],

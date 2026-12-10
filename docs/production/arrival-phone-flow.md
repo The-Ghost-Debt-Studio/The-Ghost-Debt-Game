@@ -19,8 +19,9 @@ An interrupted call can restart. Pending sketchbook notes and partial offering
 slots are included in captures, so collecting matches during the offering does
 not lose ingredients after reload. Mistakes survive reload too.
 
-Vuthy returns physically at dawn for the existing share/keep journal choice.
-Afterward he returns to Mak Yey. The closing reveals, summary, credits and
+Vuthy does not come back at dawn as he promised. Sora waits alone, then chooses
+to leave him a page of the journal or keep it (the same `ep1.journal.shared`
+flag, which Episode 3 reads). The closing reveals, summary, credits and
 Episode 2 completion archive retain their existing progression.
 
 The hall telephone uses the same moving cloth-lead implementation as the Phnom

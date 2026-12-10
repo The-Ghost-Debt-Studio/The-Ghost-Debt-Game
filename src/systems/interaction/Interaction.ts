@@ -59,6 +59,13 @@ export class Interaction {
   active = true;
   /** Which targets can be focused right now (P02: only the illustration). */
   allow: (id: string) => boolean = () => true;
+  /**
+   * Is something the ray cannot pick between the eye and this point? The village's house
+   * walls are drawn in merged batches, which rays pass through.
+   */
+  obstructed: (from: Vector3, to: Vector3) => boolean = () => false;
+  /** Wraps the announcement of a new focus, so the prompts it brings up are known as such. */
+  announce: (id: string, emit: () => void) => void = (_id, emit) => emit();
   /** How far the nearest solid thing straight ahead is (m), or Infinity beyond reach. */
   distance = Infinity;
   /**
@@ -164,7 +171,8 @@ export class Interaction {
     const hit = this.scene.pickWithRay(this.ray, this.pickPredicate);
     this.distance = hit?.pickedMesh ? hit.distance : Infinity;
     const hitMesh = hit?.pickedMesh ?? null;
-    const target = hitMesh ? this.byMesh.get(hitMesh.uniqueId) : undefined;
+    const behindWall = !!hit?.pickedPoint && this.obstructed(this.ray.origin, hit.pickedPoint);
+    const target = hitMesh && !behindWall ? this.byMesh.get(hitMesh.uniqueId) : undefined;
     let resolved: Target | null;
     if (target && this.allow(target.id)) {
       // If a small foreground pickup sits on or directly in front of a large target
@@ -216,7 +224,7 @@ export class Interaction {
         if (distance - sphere.radiusWorld > blocked + 0.05) continue;
         const invDist = 1 / distance;
         const cos = (dx * forward.x + dy * forward.y + dz * forward.z) * invDist;
-        if (cos <= bestCos) continue;
+        if (cos <= bestCos || this.obstructed(eye, c)) continue;
         to.set(dx * invDist, dy * invDist, dz * invDist);
         this.sight.origin.copyFrom(eye);
         this.sight.direction.copyFrom(to);
@@ -336,7 +344,7 @@ export class Interaction {
       }
       this.hintStrength.set(mesh, this.hintStrength.get(mesh) ?? 0);
     }
-    if (target) this.bus.emit("interact:focus", { id: target.id });
+    if (target) this.announce(target.id, () => this.bus.emit("interact:focus", { id: target.id }));
   }
 
   private updateHints(): void {

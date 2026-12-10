@@ -142,7 +142,7 @@ async function verify() {
     game.inspectObject(at, radius);
     await pause();
   }
-  const viewChest = () => aim(new Vector3(-4.5, 2.5, -11.82), new Vector3(-4.5, 2.49, -12.4), 0.55);
+  const viewChest = () => aim(new Vector3(6.3, 2.5, -24.66), new Vector3(6.3, 2.49, -25.24), 0.55);
   const viewBody = () => aim(new Vector3(1.43, 0.56, -5.04), new Vector3(0.15, 1.02, -5.9), 1.05);
   function crouch(on: boolean) {
     window.dispatchEvent(
@@ -201,7 +201,7 @@ async function verify() {
     await viewChest();
     crouch(true);
     await pause(600);
-    game.inspectObject(new Vector3(-4.5, 2.27, -12.52), 0.5);
+    game.inspectObject(new Vector3(6.3, 2.27, -25.36), 0.5);
     await pause(700);
     await saveShot(engine, game.camera, "sok_chest_final");
     report(

@@ -270,8 +270,8 @@ export class VillagePuzzleUi {
       "vp-eyebrow",
       t("puzzle.ward.eyebrow", { solved: opts.solvedCount, total: WARD_STATIONS.length }),
     );
-    const title = el("h2", "vp-title", spec.name);
-    const inscription = el("blockquote", "vp-inscription", spec.hint);
+    const title = el("h2", "vp-title", t(`puzzle.ward.${spec.id}.name`));
+    const inscription = el("blockquote", "vp-inscription", t(`puzzle.ward.${spec.id}.hint`));
     const status = el("p", "vp-status", "");
 
     const offGroup = el("div", "vp-group");

@@ -1,4 +1,5 @@
 import type { Scene } from "@babylonjs/core/scene";
+import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Area } from "@/core/areaLoader";
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
@@ -8,11 +9,18 @@ import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
+import { sawOut } from "@/render/sawOut";
 import { RelicCraft } from "@/shared/RelicCraft";
 import { villageBrandTextureUrl, type VillageBrandId } from "../village/VillageBrandLibrary";
 import { CHEST_ITEMS, type ChestItem } from "./ChestProgress";
 
-const CHEST_AT = [-4.5, 2.16, -12.52] as const;
+/**
+ * Under four boards of Sok's study floor, between the window and the desk: where the story,
+ * the journal and the hints put it. The recess takes one joist's middle out.
+ */
+const CHEST_AT = [6.3, 2.16, -25.36] as const;
+/** What is sawn out of the floor for it (m): four whole boards wide. */
+const RECESS = { minX: 5.82, maxX: 6.77, minZ: -25.78, maxZ: -24.94 } as const;
 
 /**
  * A shallow iron-strapped hardwood coffer between the joists holding Sok's sculpted
@@ -164,7 +172,6 @@ export class ChestModels {
     area.level.interactables
       .find((m) => m.name === "interact_loose_planks")
       ?.node.setEnabled(false);
-    this.cutFloor(area, wood);
 
     b.box(this.root, "recess_bottom", [0.96, 0.025, 0.84], [0, -0.055, 0], dark);
     for (const x of [-0.47, 0.47])
@@ -174,7 +181,7 @@ export class ChestModels {
     for (let k = 0; k < 4; k++) {
       const plank = b.root(
         `chest_loose_board_${k}`,
-        [-4.5, 2.505, -12.205 - k * 0.21],
+        [CHEST_AT[0], 2.505, CHEST_AT[2] + 0.315 - k * 0.21],
         this.planks,
       );
       b.box(plank, "split_floor_plank", [0.94, 0.045, 0.199], [0, 0, 0], plankWood);
@@ -407,58 +414,23 @@ export class ChestModels {
     this.opening += (Number(unlocked) - this.opening) * ease;
     this.planks.getChildren().forEach((node, i) => {
       const board = node as TransformNode;
-      board.position.x = -4.5 - this.boards * 0.98;
+      board.position.x = CHEST_AT[0] - this.boards * 0.98;
       board.position.y = 2.505 + this.boards * (0.045 + i * 0.048);
       board.rotation.z = this.boards * 0.07;
     });
     this.lid.rotation.x = -this.opening * 1.82;
     for (const item of CHEST_ITEMS) this.pickups[item].setEnabled(unlocked && !taken(item));
   }
+}
 
-  private cutFloor(area: Area, wood: PBRMaterial): void {
-    const b = this.craft;
-    for (const mesh of area.container.meshes) {
-      if (!/^floor_board_(10|11|12|13)(\.|$)/.test(mesh.name) && !/^joist_13(\.|$)/.test(mesh.name))
-        continue;
-      mesh.computeWorldMatrix(true);
-      const bounds = mesh.getBoundingInfo().boundingBox;
-      const min = bounds.minimumWorld;
-      const max = bounds.maximumWorld;
-      if (/^floor_board_/.test(mesh.name)) {
-        const material = mesh.material as PBRMaterial | null;
-        for (const [a, z] of [
-          [min.x, -4.98],
-          [-4.03, max.x],
-        ])
-          b.box(
-            this.root,
-            "floor_board_trim",
-            [z - a, max.y - min.y, max.z - min.z],
-            [
-              (a + z) / 2 - CHEST_AT[0],
-              (min.y + max.y) / 2 - CHEST_AT[1],
-              (min.z + max.z) / 2 - CHEST_AT[2],
-            ],
-            material ?? wood,
-          );
-      } else {
-        for (const [a, z] of [
-          [min.z, -12.94],
-          [-12.1, max.z],
-        ])
-          b.box(
-            this.root,
-            "joist_trim",
-            [max.x - min.x, max.y - min.y, z - a],
-            [
-              (min.x + max.x) / 2 - CHEST_AT[0],
-              (min.y + max.y) / 2 - CHEST_AT[1],
-              (a + z) / 2 - CHEST_AT[2],
-            ],
-            wood,
-          );
-      }
-      mesh.setEnabled(false);
-    }
+/**
+ * Saws the recess out of the study's floor. The boards and joists are one mesh each and
+ * are about to be merged with the rest of the house, so this runs before the batching.
+ */
+export function cutChestRecess(container: AssetContainer): void {
+  for (const mesh of container.meshes) {
+    if (!(mesh instanceof Mesh)) continue;
+    if (mesh.name === "back_floor_boards") sawOut(mesh, "x", RECESS);
+    else if (mesh.name === "back_floor_joists") sawOut(mesh, "z", RECESS);
   }
 }

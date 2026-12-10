@@ -27,7 +27,8 @@ it("does not confuse placed tray with collected ingredients and transcribes the 
   const o = currentObjective(flags, items);
   expect(o.tasks[0].done).toBe(true);
   expect(o.tasks.slice(1).every((t) => !t.done)).toBe(true);
-  expect(o.detail).toContain("lime in the centre");
+  for (const id of ["betel", "areca", "lime", "candle", "incense"]) items.add(id);
+  expect(currentObjective(flags, items).detail).toContain("all 6 items");
   const notes = notebookClues(new Set(["SB-03b"]));
   expect(notes[0].text).toContain("back: candle");
 });
@@ -36,7 +37,7 @@ it("tracks the new village puzzle chain from sealed gate through well, wards, an
   flags.load({ "ep1.checkpoint": "CP1", "ep1.village.puzzlesActive": true });
   expect(currentObjective(flags, items).title).toBe("Open the chained farm gate");
   flags.set("ep1.puzzle.gate.open", true);
-  expect(currentObjective(flags, items).title).toBe("Find Mak Yey’s instructions");
+  expect(currentObjective(flags, items).title).toBe("Follow Mak Yey’s instructions");
   flags.set("ep1.vigil.started", true);
   flags.set("ep1.betel.done", true);
   expect(currentObjective(flags, items).title).toBe("Haul the brick village well");
@@ -45,7 +46,7 @@ it("tracks the new village puzzle chain from sealed gate through well, wards, an
   flags.set("ep1.puzzle.ward.neakta", true);
   flags.set("ep1.puzzle.ward.stupas", true);
   flags.set("ep1.puzzle.ward.ruin", true);
-  expect(currentObjective(flags, items).title).toBe("Set the stopped hall clock");
+  expect(currentObjective(flags, items).title).toBe("Set the stopped clock");
   flags.set("ep1.puzzle.clock.solved", true);
-  expect(currentObjective(flags, items).title).toBe("Keep the vigil");
+  expect(currentObjective(flags, items).title).toBe("Keep the midnight vigil");
 });

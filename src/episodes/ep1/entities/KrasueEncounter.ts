@@ -9,10 +9,11 @@ import {
   inBarnAmbushZone,
   inKrasueTerritory,
   inPathBlockadeZone,
+  nearBarn,
   rooftopSideFor,
   type RooftopSide,
 } from "../data/krasue";
-import { language } from "@/data/strings";
+import { language, t } from "@/data/strings";
 import { krasueLament, krasueShriek, krasueSting } from "@/audio/sounds/krasueSounds";
 import { seededRandom } from "@/audio/synth";
 import type { VillageAudio } from "../audio/VillageAudio";
@@ -92,7 +93,7 @@ export class KrasueEncounter {
     this.caught.className = "walker-caught";
     this.caught.hidden = true;
     const text = document.createElement("p");
-    text.textContent = "THE KRASUE FOUND YOU\nIN THE DARK";
+    text.textContent = t("caught.page.krasue");
     this.caught.append?.(text);
     document.body.append(this.warning);
     document.body.append(this.caught);
@@ -147,15 +148,15 @@ export class KrasueEncounter {
         this.brain.state === "approaching")
     ) {
       if (lampOpen && !crouched) {
-        return "KRASUE OVER THE ROOF — CLOSE LAMP (F) AND CROUCH TO HIDE (C)";
+        return t("krasue.roof.lampStand");
       }
       if (lampOpen) {
-        return "KRASUE SPOTS YOUR LIGHT — CLOSE LAMP (F) TO HIDE";
+        return t("krasue.roof.lamp");
       }
       if (!crouched) {
-        return "KRASUE OVER THE ROOF — CROUCH TO HIDE (C)";
+        return t("krasue.roof.stand");
       }
-      return "STAY HIDDEN IN THE DARK UNTIL THE KRASUE PASSES…";
+      return t("krasue.roof.hidden");
     }
     if (
       this.brain.obstacleMode === "pathBlockade" &&
@@ -164,15 +165,15 @@ export class KrasueEncounter {
         this.brain.state === "approaching")
     ) {
       if (lampOpen && !crouched) {
-        return "KRASUE BLOCKING THE PATH — CLOSE LAMP (F) & CROUCH (C), OR PLANT THORNY BAMBOO";
+        return t("krasue.path.lampStand");
       }
       if (lampOpen) {
-        return "KRASUE SPOTS YOUR LIGHT — CLOSE LAMP (F) TO SLIP PAST";
+        return t("krasue.path.lamp");
       }
       if (!crouched) {
-        return "KRASUE ON THE PATH — CROUCH (C) TO CREEP PAST, OR PLANT THORNY BAMBOO";
+        return t("krasue.path.stand");
       }
-      return "CREEP PAST LOW IN SHADOW — OR LASH THORNY BAMBOO TO THE WARD POST";
+      return t("krasue.path.hidden");
     }
     if (
       this.brain.obstacleMode === "barnAmbush" &&
@@ -181,20 +182,18 @@ export class KrasueEncounter {
         this.brain.state === "approaching")
     ) {
       if (lampOpen && !crouched) {
-        return "KRASUE AT THE BARN DOOR — DOUSE LAMP (F) & CROUCH (C) IN SHADOW";
+        return t("krasue.barn.lampStand");
       }
       if (lampOpen) {
-        return "KRASUE SEES YOUR LANTERN — DOUSE LAMP (F) AT ONCE";
+        return t("krasue.barn.lamp");
       }
       if (!crouched) {
-        return "KRASUE AT THE THRESHOLD — CROUCH (C) IN SHADOW UNTIL IT DRIFTS AWAY";
+        return t("krasue.barn.stand");
       }
-      return "HOLD STILL IN THE DARK UNTIL THE KRASUE DRIFTS PAST…";
+      return t("krasue.barn.hidden");
     }
     if (this.brain.state !== "hunting") return undefined;
-    return lampOpen
-      ? "KRASUE CHASING YOU — DOUSE LAMP (F) AND SPRINT FOR INDOOR SHELTER!"
-      : "KRASUE CHASING YOU — RUN INSIDE A HOUSE, OR CROUCH STILL IN THE DARK";
+    return lampOpen ? t("krasue.hunt.lamp") : t("krasue.hunt.dark");
   }
 
   /** Forces an immediate attic roof-rafter flyby (story trigger or live QA). */
@@ -357,6 +356,14 @@ export class KrasueEncounter {
       this.summonPathBlockade();
     }
 
+    // The ambush belongs to the barn: once Sora has run from it she has got away, and the
+    // Krasue must not hang at the empty doorway with its warning up in the house.
+    if (this.brain.obstacleMode === "barnAmbush" && !nearBarn(feet)) {
+      g.flags.set?.("ep1.krasue.barnCleared", true);
+      this.reset();
+      return;
+    }
+
     const lampOpen = this.vigil.lamp.state === "open";
     const crouched = g.player.stance === "crouch";
     const obstacle = this.brain.obstacleMode;
@@ -415,7 +422,8 @@ export class KrasueEncounter {
       this.villageAudio?.playScare("krasueAttack", this.brain.position);
       g.atmosphere.scare();
       if (this.vigil.lamp.burning) this.vigil.lamp.putOut();
-      this.say("E1-K02-PASS");
+      // The line blames the lamp and sends her under a roof: only when it burned out in the open.
+      if (exposed && lampOpen) this.say("E1-K02-PASS");
     }
 
     // Blood-Red Lethal Pursuit Lock-On: relentless outdoor chase with terrifying horror shriek & sting

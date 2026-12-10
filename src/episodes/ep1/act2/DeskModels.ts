@@ -46,6 +46,13 @@ function centreOnFloor(meshes: readonly AbstractMesh[]): Vector3 {
   return new Vector3((min.x + max.x) / 2, HOUSE_FLOOR, (min.z + max.z) / 2);
 }
 
+/**
+ * The key panel sits in the front of the altar cabinet, on the plain board above the
+ * offering stand. At the cabinet's foot the tray the player had placed covered it, and
+ * it took a dozen tries to aim at.
+ */
+const KEY_PANEL_RAISE = 0.34;
+
 /** Period props at real scale with Poly Haven PBR maps, Hero 202 ink bottle & aged Khmer Journal B. */
 export class DeskModels {
   readonly compartment: TransformNode;
@@ -125,7 +132,7 @@ export class DeskModels {
     this.compartment = this.root(
       "altar_key_recess",
       altar
-        ? new Vector3(altar.position.x, HOUSE_FLOOR, altar.position.z)
+        ? new Vector3(altar.position.x, HOUSE_FLOOR + KEY_PANEL_RAISE, altar.position.z)
         : new Vector3(0, 2.5, -21.365),
     );
     this.panel = this.root(

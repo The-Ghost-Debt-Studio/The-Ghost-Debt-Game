@@ -6,7 +6,7 @@ import { SLOTS } from "../data/betel";
 import { WARD_STATIONS, solvedWardCount } from "../data/villagePuzzles";
 import type { VillageAudio } from "../audio/VillageAudio";
 import type { VillageLights } from "./VillageLights";
-import type { VillageUpkeepSnapshot } from "./villageObjectives";
+import { chestStage, chestUnfinished, type VillageUpkeepSnapshot } from "./villageObjectives";
 
 export interface ResolvedVillageHint {
   key: StringKey;
@@ -43,6 +43,9 @@ export function resolveVillageHint(
 ): ResolvedVillageHint {
   const yes = (key: string) => f.get(key, false);
 
+  // She is in the house: nothing else matters now.
+  if (upkeep.walkerActive) return { key: "guide.ep1.walker" };
+
   // Urgent survival upkeep overrides first
   if (
     yes("ep1.vigil.started") &&
@@ -50,7 +53,9 @@ export function resolveVillageHint(
     !yes("ep1.seal1.broken") &&
     upkeep.incenseWarning >= 2
   ) {
-    return { key: "guide.ep1.urgentIncense" };
+    return {
+      key: items.has("incense") ? "guide.ep1.urgentIncenseHeld" : "guide.ep1.urgentIncense",
+    };
   }
   if (!yes("ep1.seal1.broken") && upkeep.lampOil <= 0.15) {
     return { key: "guide.ep1.urgentOil" };
@@ -81,41 +86,47 @@ export function resolveVillageHint(
   }
 
   // Stage 9: Final ritual with Bronze Token
+  if (chestUnfinished(f, items)) return { key: "guide.ep1.chestRest" };
   if (items.has("bronze_token") || yes("ep1.ritual.tokenPlaced")) {
     if (!yes("ep1.ritual.tokenPlaced")) return { key: "guide.ep1.ritualPlace" };
+    if (!items.has("blessed_matches")) return { key: "guide.ep1.ritualSpare" };
     return { key: "guide.ep1.ritualLight" };
   }
 
   // Stage 8: Sok's hidden chest
-  if (items.has("brass_key")) {
-    return { key: "guide.ep1.chest" };
+  if (chestStage(f, items)) {
+    return { key: yes("ep1.chest.unlocked") ? "guide.ep1.chestOpen" : "guide.ep1.chest" };
   }
 
   // Stage 7: Act III water jars
   if (yes("ep1.thread.broken") || yes("ep1.hunt.started")) {
-    const pieces = ["brass_key_bow", "brass_key_shaft", "brass_key_bit"].filter((id) =>
-      items.has(id),
-    ).length;
-    if (pieces >= 3) return { key: "guide.ep1.assembleKey" };
-    return { key: "guide.ep1.jars", params: { n: 3 - pieces } };
+    // Two pieces lie under the house and the bit in the barn, whose gate key is under the house.
+    const n = ["brass_key_bow", "brass_key_shaft"].filter((id) => !items.has(id)).length;
+    const barnLeft = !items.has("brass_key_bit");
+    const needsGateKey = barnLeft && !items.has("barn_gate_key") && !yes("ep1.barnGate.open");
+    if (n && needsGateKey) return { key: "guide.ep1.jars", params: { n } };
+    if (n) return { key: "guide.ep1.jarsHouse", params: { n } };
+    if (needsGateKey) return { key: "guide.ep1.jarsGateKey" };
+    return { key: barnLeft ? "guide.ep1.jarsBarn" : "guide.ep1.assembleKey" };
   }
 
-  // Stage 6: Sok's locked desk
-  if (yes("ep1.walker.complete")) {
+  // Stage 6b: his notes send her back to the coffin
+  if (yes("ep1.journalB.read")) return { key: "guide.ep1.coffin" };
+
+  // Stage 5-6: Sok's locked desk. The hallway walker comes on the way to the altar key.
+  if (yes("ep1.gramophone.heard")) {
     if (!items.has("drawer_key") && !yes("ep1.desk.keyTaken") && !yes("ep1.desk.open")) {
       return { key: "guide.ep1.deskKey" };
     }
     return { key: "guide.ep1.deskRead" };
   }
 
-  // Stage 5: Hallway walker
-  if (yes("ep1.gramophone.heard")) {
-    return { key: "guide.ep1.walker" };
-  }
-
   // Stage 4: Act II Sok's room
   if (yes("ep1.act2.started")) {
-    if (!yes("ep1.journal.found")) return { key: "guide.ep1.sokJournal" };
+    if (!yes("ep1.journal.found"))
+      return {
+        key: yes("ep1.journal.plankOpen") ? "guide.ep1.sokJournalOpen" : "guide.ep1.sokJournal",
+      };
     return { key: "guide.ep1.gramophone" };
   }
 
@@ -163,8 +174,11 @@ export function resolveVillageHint(
     }
     if (solvedWardCount(f) < WARD_STATIONS.length) {
       if (!yes("ep1.puzzle.ward.neakta")) return { key: "guide.ep1.wardNeakta" };
-      if (!yes("ep1.puzzle.ward.stupas")) return { key: "guide.ep1.wardStupas" };
-      return { key: "guide.ep1.wardRuin" };
+      if (!yes("ep1.puzzle.ward.stupas"))
+        return {
+          key: items.has("sacred_thread") ? "guide.ep1.wardStupasReady" : "guide.ep1.wardStupas",
+        };
+      return { key: items.has("ward_marigold") ? "guide.ep1.wardRuinReady" : "guide.ep1.wardRuin" };
     }
     return { key: "guide.ep1.clock" };
   }
@@ -192,12 +206,13 @@ export class VillageHintGuide {
     private readonly lights: VillageLights,
     private readonly villageAudio: VillageAudio | null,
     private readonly getUpkeep: () => VillageUpkeepSnapshot,
-    private readonly canTrigger: () => boolean,
+    /** May a hint be shown: when she asks with H, or (`idle`) unasked. */
+    private readonly canTrigger: (idle: boolean) => boolean,
   ) {
     window.addEventListener(
       "keydown",
       (e) => {
-        if (e.repeat || e.code !== "KeyH" || !this.canTrigger()) return;
+        if (e.repeat || e.code !== "KeyH" || !this.canTrigger(false)) return;
         this.showCurrentHint(9);
       },
       { signal: this.abort.signal },
@@ -210,7 +225,7 @@ export class VillageHintGuide {
   }
 
   update(dt: number, active: boolean): void {
-    if (!active || !this.canTrigger()) return;
+    if (!active || !this.canTrigger(true)) return;
 
     const upkeep = this.getUpkeep();
     const resolved = resolveVillageHint(this.game.flags, this.game.inventory, upkeep);
@@ -242,7 +257,10 @@ export class VillageHintGuide {
         this.neglectSurgeTimer = NEGLECT_SURGE_INTERVAL;
         this.lights.flickerBurst(0.85);
         this.villageAudio?.play("ghostWhisper", this.game.camera.globalPosition, 0.82);
-        this.game.hints.show("note.vigilNeglectSurge", 8);
+        this.game.hints.show(
+          this.game.inventory.has("incense") ? "note.vigilNeglectHeld" : "note.vigilNeglectSurge",
+          8,
+        );
       }
     } else {
       this.neglectSurgeTimer = 20;

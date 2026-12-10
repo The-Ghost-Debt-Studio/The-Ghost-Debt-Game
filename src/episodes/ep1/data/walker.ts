@@ -65,7 +65,7 @@ export const hearingRadius = (loudness: number): number =>
 const onFloor = (p: Vector3): boolean => Math.abs(p.y - F) < 1;
 
 /** Where the segment a-b crosses the wall's line, as a distance along the wall, or null. */
-function crossing(wall: HouseWall, a: Vector3, b: Vector3): number | null {
+export function crossing(wall: HouseWall, a: Vector3, b: Vector3): number | null {
   const [pa, pb] = wall.along === "x" ? [a.z, b.z] : [a.x, b.x];
   if ((pa - wall.at) * (pb - wall.at) >= 0) return null;
   const t = (wall.at - pa) / (pb - pa);

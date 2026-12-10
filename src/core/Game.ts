@@ -270,6 +270,8 @@ export class Game {
     }
     this.gated = new GatedInput(this.input);
     this.interaction = new Interaction(this.scene, this.camera, this.bus);
+    this.interaction.announce = (id, emit) =>
+      this.hints.prompts(() => this.interaction.focus === id, emit);
     this.notebook = new NotebookReader(this);
     // Ahead of every other key handler: while paused nothing else hears the keyboard,
     // and Escape is weighed before a reader or the wardrobe can take it.
@@ -1300,11 +1302,11 @@ export class Game {
           this.openSatchelDocument(
             [
               {
-                title: "Torn half of Mother’s drawing",
-                text: "Recovered from the servants’ hut.\n\nRight — areca nuts.\nFront — incense.\n\nMatch it beside the other half on the upstairs ancestral altar.",
+                title: t("satchel.tornDrawing.title"),
+                text: t("satchel.tornDrawing.text"),
               },
             ],
-            "Mother’s torn drawing",
+            t("satchel.tornDrawing.title"),
           ),
       };
     }

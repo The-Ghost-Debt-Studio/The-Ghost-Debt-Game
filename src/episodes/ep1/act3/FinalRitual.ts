@@ -393,7 +393,12 @@ export class FinalRitual {
   private use(id: string): void {
     const g = this.game,
       p = this.progress;
-    if (!this.handsFree || !p.ready || p.broken) return;
+    if (!this.handsFree || p.broken) return;
+    if (!p.ready) {
+      if (id === "interact_ritual_burner" && g.inventory.has("bronze_token"))
+        g.hints.show("note.ritualNeedsRest", 6);
+      return;
+    }
     if (id === "interact_ritual_spare") {
       if (p.spare()) {
         this.apply();
@@ -466,7 +471,7 @@ export class FinalRitual {
       if (result) {
         this.sounds.get("breath")?.stop();
         this.sounds.get("mantra")?.stop();
-        this.voice?.stop(false);
+        this.voice?.stop(result === "failed");
         g.gated.holdStill = false;
         g.threatActive = false;
         g.bus.emit("sequence:end", { id: "A3-07" });

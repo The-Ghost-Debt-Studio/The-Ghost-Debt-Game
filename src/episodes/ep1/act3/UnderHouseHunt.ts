@@ -304,6 +304,7 @@ export class UnderHouseHunt {
     );
     if (!jar || !inHunt(g.player.feet)) return;
     if (this.progress.open(jar.id)) {
+      this.models.slideLidFrom(jar.id, this.game.player.feet);
       this.models.jarState(jar.id, true, false);
       g.bus.emit("noise:made", { source: "jar", loudness: 0.6, position: jar.root.position });
       if (this.lidSound) {

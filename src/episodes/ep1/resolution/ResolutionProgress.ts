@@ -32,10 +32,7 @@ export class ResolutionProgress {
     if (index === RESOLUTION_STAGES.length - 1) return false;
     const next = RESOLUTION_STAGES[index + 1];
     this.flags.set("ep1.resolution.stage", next);
-    if (next === "choice") {
-      this.flags.set("ep1.clock", "05:35");
-      this.flags.set("ep1.vuthy.left", false);
-    }
+    if (next === "choice") this.flags.set("ep1.clock", "05:35");
     if (next === "slip") {
       this.flags.set("ep1.vuthy.left", true);
       this.flags.set("ep1.clock", "05:40");

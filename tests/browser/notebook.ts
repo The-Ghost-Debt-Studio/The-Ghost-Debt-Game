@@ -92,8 +92,9 @@ async function review() {
   });
   for (const [name, map] of [
     ["Studio map", null],
-    ["Village map", notebookMap(false, { x: 2, y: 0, z: -15 }, true)],
-    ["Approach map", notebookMap(false, { x: 0, y: 0, z: 35 }, false)],
+    ["Farm map", notebookMap(false, { x: 2, y: 0, z: -5 }, true)],
+    ["House map", notebookMap(false, { x: 2, y: 2.5, z: -15 }, true)],
+    ["Approach map", notebookMap(false, { x: 0, y: 0, z: 46 }, false)],
   ] as const)
     button(name, () => {
       previewMap = map;

@@ -54,7 +54,8 @@ export class BetelOffering {
   private readonly trayAt: Vector3 | null;
   private asked = false;
   private placed = false;
-  private done = false;
+  /** The tray matches Kanha’s drawing: nothing is left to arrange. */
+  done = false;
   private mistakes = 0;
   private judgeAt = -1;
   private completedAt = -1;
@@ -156,6 +157,7 @@ export class BetelOffering {
       this.finishTray();
       this.completedAt = 0;
       if (game.flags.get("ep1.betel.blackened", false)) this.blackenLeaves();
+      this.leavesNoticed = game.flags.get("ep1.betel.blackSeen", false);
     }
   }
 
@@ -365,7 +367,9 @@ export class BetelOffering {
     this.finishTray();
     game.flags.set("ep1.betel.firstTry", this.mistakes === 0);
     await this.say(BETEL_LINES.right);
-    await this.say(BETEL_LINES.preparedMatches);
+    // Her reminder to fetch the blessed matches, unless she already has them.
+    if (!game.flags.get("ep1.arrival.matchesTaken", false))
+      await this.say(BETEL_LINES.preparedMatches);
     game.flags.set("ep1.betel.done", true);
     game.stopInspecting();
 
@@ -390,6 +394,7 @@ export class BetelOffering {
       this.game.flags.set("ep1.betel.blackened", true);
     } else if (!this.leavesNoticed && inView && Vector3.Distance(eye, this.trayAt) < 3) {
       this.leavesNoticed = true;
+      this.game.flags.set("ep1.betel.blackSeen", true);
       this.game.hints.show("note.leavesBlack", 4);
     }
   }

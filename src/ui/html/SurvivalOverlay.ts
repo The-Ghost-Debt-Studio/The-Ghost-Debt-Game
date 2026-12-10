@@ -1,3 +1,4 @@
+import { t } from "@/data/strings";
 import "./survival.css";
 
 export interface SurvivalHudState {
@@ -96,7 +97,7 @@ export class SurvivalOverlay {
     lampMeta.className = "survival-gear-meta";
     const lampTitle = document.createElement("span");
     lampTitle.className = "survival-gear-name";
-    lampTitle.textContent = "LAMP";
+    lampTitle.textContent = t("survival.lamp");
     this.lampValue.className = "survival-gear-val";
     lampMeta.append(lampTitle, this.lampValue);
     const lampTrack = document.createElement("div");
@@ -111,7 +112,7 @@ export class SurvivalOverlay {
     matchMeta.className = "survival-gear-meta";
     const matchTitle = document.createElement("span");
     matchTitle.className = "survival-gear-name";
-    matchTitle.textContent = "MATCHES";
+    matchTitle.textContent = t("survival.matches");
     this.matchValue.className = "survival-gear-val";
     matchMeta.append(matchTitle, this.matchValue);
     const matchTrack = document.createElement("div");
@@ -184,17 +185,16 @@ export class SurvivalOverlay {
         this.lastFillClass = fillClass;
         this.fill.className = fillClass;
       }
-      const prompt = s.touchEnabled ? "Hold Breath" : "Hold Space — Hold Breath";
       let labelText: string;
       let labelClass: string;
       if (s.holdingBreath) {
-        labelText = low ? "Almost out of air…" : "Holding breath…";
+        labelText = t(low ? "survival.almostOut" : "survival.holding");
         labelClass = `survival-label ${low ? "urgent" : ""}`;
       } else if (s.wardrobeDanger) {
-        labelText = `She’s at the door — ${prompt}`;
+        labelText = t(s.touchEnabled ? "survival.atDoorTouch" : "survival.atDoor");
         labelClass = "survival-label urgent";
       } else {
-        labelText = "Catching breath";
+        labelText = t("survival.catching");
         labelClass = "survival-label";
       }
       if (labelText !== this.lastLabelText) {
@@ -220,7 +220,7 @@ export class SurvivalOverlay {
         this.lastFillClass = fillClass;
         this.fill.className = fillClass;
       }
-      const labelText = s.exhausted ? "Out of breath" : "";
+      const labelText = s.exhausted ? t("survival.outOfBreath") : "";
       if (labelText !== this.lastLabelText) {
         this.lastLabelText = labelText;
         this.label.textContent = labelText;
@@ -259,7 +259,11 @@ export class SurvivalOverlay {
       const oil = Math.max(0, Math.min(1, s.lampOil));
       const oilPct = Math.round(oil * 100);
       const stateTag =
-        s.lampState === "open" ? "LIT" : s.lampState === "shuttered" ? "SHUTTERED" : "OUT";
+        s.lampState === "open"
+          ? t("survival.lit")
+          : s.lampState === "shuttered"
+            ? t("survival.shuttered")
+            : t("survival.out");
       const lampText = `${oilPct}% · ${stateTag}`;
       if (lampText !== this.lastLampText) {
         this.lastLampText = lampText;
@@ -281,7 +285,7 @@ export class SurvivalOverlay {
       const total = Math.max(1, left + used);
       const usedPct = Math.round((used / total) * 100);
       const remainFrac = Math.max(0, Math.min(1, left / total));
-      const matchText = `${usedPct}% USED · ${left}/${total}`;
+      const matchText = t("survival.matchesUsed", { used: usedPct, left, total });
       if (matchText !== this.lastMatchText) {
         this.lastMatchText = matchText;
         this.matchValue.textContent = matchText;

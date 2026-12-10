@@ -76,7 +76,7 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       id: "SB-A2-05",
       beat: "A2-05",
       section: "now",
-      text: "Sok’s desk key: ‘where the ancestors keep watch.’ Look at the base of the hall altar.",
+      text: "Sok’s desk key: ‘where the ancestors keep watch.’ The front of the hall altar, above the offering tray.",
     },
     {
       id: "SB-06",
@@ -89,19 +89,19 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       id: "SB-A2-06",
       beat: "A2-06",
       section: "notes",
-      text: "It passed. Quiet, a closed wardrobe, and the lamp put out. Now, Sok’s desk key: the base of the hall altar.",
+      text: "It passed. Quiet, a closed wardrobe, and the lamp put out. Now, Sok’s desk key: the front of the hall altar, above the offering tray.",
     },
     {
       id: "SB-A2-07",
       beat: "A2-07",
       section: "notes",
-      text: "The bronze token is in the iron chest behind Sok’s floor planks. Its key is broken into three pieces, hidden in the water jars below. Burn the token at the coffin with the blessed matches before three. Do not turn around.",
+      text: "The bronze token is in the iron chest beneath Sok’s floor planks. Its key is broken into three pieces: two in the water jars below the house, one in the rice barn. Burn the token at the coffin with the blessed matches before three. Do not turn around.",
     },
     {
       id: "SB-A3-01",
       beat: "A3-01",
       section: "now",
-      text: "The thread snapped. The lamps are dying. Find the three key pieces in the jars beneath the house and in the rice barn.",
+      text: "The thread snapped. The lamps are dying. Two key pieces are in the jars under the house, the third is in the rice barn, to the east.",
       drawing: { id: "jars", height: 36 },
     },
     {
@@ -180,5 +180,6 @@ export const EP1_SKETCHBOOK: SketchbookData = {
     { text: "House", khmer: "ផ្ទះរោងដឿង", x: 30, y: 74 },
     { text: "Under the house", khmer: "ក្រោមផ្ទះ", x: 22, y: 118 },
   ],
-  loreCount: 4,
+  // The barn jar’s pages, the land deed and the photograph: what there is to find.
+  loreCount: 3,
 };

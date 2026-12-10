@@ -2,7 +2,7 @@ import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { language } from "@/data/strings";
+import { language, t } from "@/data/strings";
 import type { Game } from "@/core/Game";
 import type { VillageLights } from "../act1/VillageLights";
 import type { Vigil } from "../act1/Vigil";
@@ -72,7 +72,7 @@ export class ActThreeEscape {
     this.caught.className = "walker-caught";
     this.caught.hidden = true;
     const p = document.createElement("p");
-    p.textContent = "SHE CAUGHT YOU\nBEFORE THE ALTAR";
+    p.textContent = t("caught.page.escape");
     this.caught.append(p);
     document.body.append(this.caught);
 
@@ -97,8 +97,8 @@ export class ActThreeEscape {
   get banner(): string | undefined {
     if (!this.brain.active || this.recovering) return undefined;
     return this.game.player.feet.y > 1.3
-      ? "RUN — GET DOWNSTAIRS TO THE FUNERAL ALTAR!"
-      : "DON’T LOOK BACK — REACH THE BURNER UNDER THE HOUSE!";
+      ? t("escape.banner.upstairs")
+      : t("escape.banner.downstairs");
   }
 
   /** Stages the escape immediately for QA / live visual capture. */
@@ -111,12 +111,13 @@ export class ActThreeEscape {
     const g = this.game;
     if (this.recovering) return;
 
-    // Trigger automatically the moment Sora leaves Sok's study carrying Grandfather's bronze token
+    // Trigger automatically the moment Sora leaves Sok's study with everything from the chest.
+    // With only the token the burner would refuse it, so she may still go back for the rest.
     if (
       !this.brain.active &&
       !g.cutscene &&
       !g.threatActive &&
-      g.flags.get("ep1.chest.bronze_token.taken", false) &&
+      g.flags.get("ep1.ritual.ready", false) &&
       !g.flags.get("ep1.escape.complete", false) &&
       !g.flags.get("ep1.ritual.tokenPlaced", false) &&
       !g.flags.get("ep1.seal1.broken", false) &&

@@ -91,6 +91,10 @@ export class HallwayWalker {
   get armed(): boolean {
     return !!this.checkpoint && this.game.flags.get("ep1.walker.armed", false);
   }
+  /** She is in the house now, walking her round. */
+  get active(): boolean {
+    return this.brain.active && !this.recovering;
+  }
   get inspectingWardrobe(): boolean {
     return this.brain.inspectingWardrobe && !!this.hiding.wardrobe;
   }
