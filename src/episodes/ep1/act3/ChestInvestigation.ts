@@ -38,6 +38,10 @@ export class ChestInvestigation {
     game.interaction.add("interact_loose_planks", models.planks);
     game.interaction.add("interact_hidden_chest", models.chest);
     for (const id of CHEST_ITEMS) game.interaction.add(`interact_chest_${id}`, models.pickups[id]);
+    // The chest is under the boards: until they are up, the aim must find the boards.
+    const previousAllow = game.interaction.allow;
+    game.interaction.allow = (id) =>
+      previousAllow(id) && (id !== "interact_hidden_chest" || this.progress.planksOpen);
     game.bus.on("interact:use", ({ id }) => this.use(id));
     game.bus.on("interact:focus", ({ id }) => {
       if (!this.progress.available || !this.handsFree) return;

@@ -1,6 +1,5 @@
-import { SAVE_SHRINE_POSITION, SAVE_SHRINE_ROUTE } from "@/episodes/ep1/data/saveShrine";
-import { PATH } from "@/episodes/ep1/data/forestBorder";
 import { seeded } from "../diegetic/drawings";
+import { villageMap } from "./villageMaps";
 
 export type MapLegendItem = "you" | "window" | "door" | "shrine" | "path" | "stairs" | "tent";
 
@@ -58,8 +57,9 @@ export function notebookMap(
   at: { x: number; y: number; z: number },
   sokOpen: boolean,
 ): NotebookMap {
+  if (!studio) return villageMap(at, sokOpen);
+
   const shapes: MapShape[] = [];
-  let bindingOffset: number;
   const rect = (
     x: number,
     y: number,
@@ -80,459 +80,115 @@ export function notebookMap(
     style?: "path" | "window" | "detail" | "door" | "fence" | "eave" | "stairs" | "wall",
   ) => shapes.push({ kind: "path", points, style });
 
-  let bounds: NotebookMap["bounds"],
-    labelSize: number,
-    title: string,
-    description: string,
-    northAngle: number,
-    spreadMode: "panoramic" | "leftPanel",
-    legend: readonly MapLegendItem[],
-    locationNote: string;
+  // Sora's floor of the shophouse (tools/areas/ep1_area_studio.py), street at the top.
+  const bounds: NotebookMap["bounds"] = [-5.0, -14.4, 5.4, 15.2];
+  const bindingOffset = 0;
+  const labelSize = 0.4;
+  const title = "Studio · Phnom Penh";
+  const spreadMode = "leftPanel";
+  const northAngle = 0;
+  const legend: readonly MapLegendItem[] = ["you", "window", "door", "stairs"];
+  const locationNote = "Rue de la Poste · Upper floor";
 
-  if (studio) {
-    // Sora's floor of the shophouse (tools/areas/ep1_area_studio.py), street at the top.
-    bounds = [-5.0, -14.4, 5.4, 15.2];
-    bindingOffset = 0;
-    labelSize = 0.4;
-    title = "Studio · Phnom Penh";
-    spreadMode = "leftPanel";
-    northAngle = 0;
-    legend = ["you", "window", "door", "stairs"];
-    locationNote = "Rue de la Poste · Upper floor";
+  rect(-4.6, -6, 4.6, 6, true, "house");
+  rect(-4.6, -9.12, 4.6, 3.12, true, "house");
+  rect(-4.6, -14, 4.6, 4.88, true, "house");
 
-    rect(-4.6, -6, 4.6, 6, true, "house");
-    rect(-4.6, -9.12, 4.6, 3.12, true, "house");
-    rect(-4.6, -14, 4.6, 4.88, true, "house");
+  // Shuttered balcony doors onto the street (blue architectural glazing).
+  path(
+    [
+      [-1.65, 0],
+      [-0.75, 0],
+    ],
+    "window",
+  );
+  path(
+    [
+      [-3.85, 0],
+      [-2.95, 0],
+    ],
+    "window",
+  );
+  label(-2.3, 0.52, "BALCONY · STREET", "major");
 
-    // Shuttered balcony doors onto the street (blue architectural glazing).
+  // Drawing table & pinned illustration sheet.
+  rect(-3.65, -1.1, 1.3, 0.76, false, "furniture");
+  label(-3.0, -1.52, "Drawing table", "room");
+  shapes.push({ kind: "rect", x: -3.3, y: -0.95, w: 0.6, h: 0.45, detail: true });
+
+  // Writing desk & drawer.
+  rect(-0.68, -3.25, 0.66, 1.5, false, "furniture");
+  label(-1.35, -2.65, "Desk", "room");
+  label(-1.35, -2.25, "& drawer", "minor");
+
+  // Tea table, plan chest, shelf / satchel.
+  rect(-4.17, -3.17, 0.84, 0.84, false, "furniture");
+  label(-3.75, -3.62, "Tea table", "room");
+  rect(-0.72, -4.8, 0.72, 1.25, false, "furniture");
+  label(-1.48, -4.2, "Plan chest", "room");
+  rect(-3.55, -6.0, 1.5, 0.32, false, "furniture");
+  label(-2.8, -5.3, "Shelf / satchel", "room");
+
+  // Studio to airwell hall doorway + architectural swing arc.
+  path(
+    [
+      [-1.15, -6],
+      [-0.15, -6],
+    ],
+    "door",
+  );
+  shapes.push({ kind: "doorArc", x: -1.15, y: -6, r: 0.85, start: 0, end: -Math.PI / 2 });
+
+  label(-1.55, -7.1, "HALL", "major");
+  rect(-2.4, -8.4, 0.9, 0.8, false, "furniture");
+  label(-1.95, -8.78, "Table", "minor");
+  rect(-0.34, -8.55, 0.34, 1.3, false, "furniture");
+  label(-0.95, -7.85, "Kitchen", "room");
+  rect(-3.15, -6.38, 0.36, 0.26, false, "furniture");
+  label(-2.95, -6.75, "Phone", "minor");
+  label(-2.05, -6.75, "Lamp", "minor");
+
+  // Stairwell down to street exit.
+  rect(-4.5, -9.05, 1.05, 2.05, false, "furniture");
+  for (let i = 1; i < 8; i++)
     path(
       [
-        [-1.65, 0],
-        [-0.75, 0],
+        [-4.5, -7 - i * 0.25],
+        [-3.45, -7 - i * 0.25],
       ],
-      "window",
+      "stairs",
     );
-    path(
-      [
-        [-3.85, 0],
-        [-2.95, 0],
-      ],
-      "window",
-    );
-    label(-2.3, 0.52, "BALCONY · STREET", "major");
+  shapes.push({ kind: "arrow", x1: -3.97, y1: -7.25, x2: -3.97, y2: -8.8 });
+  path(
+    [
+      [-4.5, -7],
+      [-3.45, -7],
+    ],
+    "door",
+  );
+  label(-3.97, -9.52, "Stairs · Exit", "room");
 
-    // Drawing table & pinned illustration sheet.
-    rect(-3.65, -1.1, 1.3, 0.76, false, "furniture");
-    label(-3.0, -1.52, "Drawing table", "room");
-    shapes.push({ kind: "rect", x: -3.3, y: -0.95, w: 0.6, h: 0.45, detail: true });
+  // Hall to bedroom doorway.
+  path(
+    [
+      [-1.05, -9.12],
+      [-0.15, -9.12],
+    ],
+    "door",
+  );
+  shapes.push({ kind: "doorArc", x: -1.05, y: -9.12, r: 0.8, start: 0, end: -Math.PI / 2 });
 
-    // Writing desk & drawer.
-    rect(-0.68, -3.25, 0.66, 1.5, false, "furniture");
-    label(-1.35, -2.65, "Desk", "room");
-    label(-1.35, -2.25, "& drawer", "minor");
+  // Bedroom: bed, family altar, wardrobe.
+  rect(-4.3, -13.95, 0.95, 2.0, false, "furniture");
+  label(-3.82, -11.55, "Bed", "room");
+  rect(-1.8, -14.0, 1.3, 0.38, false, "altar");
+  label(-1.15, -13.2, "Family altar", "room");
+  rect(-0.62, -12.02, 0.62, 1.15, false, "furniture");
+  label(-1.35, -11.45, "Wardrobe", "room");
 
-    // Tea table, plan chest, shelf / satchel.
-    rect(-4.17, -3.17, 0.84, 0.84, false, "furniture");
-    label(-3.75, -3.62, "Tea table", "room");
-    rect(-0.72, -4.8, 0.72, 1.25, false, "furniture");
-    label(-1.48, -4.2, "Plan chest", "room");
-    rect(-3.55, -6.0, 1.5, 0.32, false, "furniture");
-    label(-2.8, -5.3, "Shelf / satchel", "room");
-
-    // Studio to airwell hall doorway + architectural swing arc.
-    path(
-      [
-        [-1.15, -6],
-        [-0.15, -6],
-      ],
-      "door",
-    );
-    shapes.push({ kind: "doorArc", x: -1.15, y: -6, r: 0.85, start: 0, end: -Math.PI / 2 });
-
-    label(-1.55, -7.1, "HALL", "major");
-    rect(-2.4, -8.4, 0.9, 0.8, false, "furniture");
-    label(-1.95, -8.78, "Table", "minor");
-    rect(-0.34, -8.55, 0.34, 1.3, false, "furniture");
-    label(-0.95, -7.85, "Kitchen", "room");
-    rect(-3.15, -6.38, 0.36, 0.26, false, "furniture");
-    label(-2.95, -6.75, "Phone", "minor");
-    label(-2.05, -6.75, "Lamp", "minor");
-
-    // Stairwell down to street exit.
-    rect(-4.5, -9.05, 1.05, 2.05, false, "furniture");
-    for (let i = 1; i < 8; i++)
-      path(
-        [
-          [-4.5, -7 - i * 0.25],
-          [-3.45, -7 - i * 0.25],
-        ],
-        "stairs",
-      );
-    shapes.push({ kind: "arrow", x1: -3.97, y1: -7.25, x2: -3.97, y2: -8.8 });
-    path(
-      [
-        [-4.5, -7],
-        [-3.45, -7],
-      ],
-      "door",
-    );
-    label(-3.97, -9.52, "Stairs · Exit", "room");
-
-    // Hall to bedroom doorway.
-    path(
-      [
-        [-1.05, -9.12],
-        [-0.15, -9.12],
-      ],
-      "door",
-    );
-    shapes.push({ kind: "doorArc", x: -1.05, y: -9.12, r: 0.8, start: 0, end: -Math.PI / 2 });
-
-    // Bedroom: bed, family altar, wardrobe.
-    rect(-4.3, -13.95, 0.95, 2.0, false, "furniture");
-    label(-3.82, -11.55, "Bed", "room");
-    rect(-1.8, -14.0, 1.3, 0.38, false, "altar");
-    label(-1.15, -13.2, "Family altar", "room");
-    rect(-0.62, -12.02, 0.62, 1.15, false, "furniture");
-    label(-1.35, -11.45, "Wardrobe", "room");
-
-    shapes.push({ kind: "you", x: at.x, y: at.z, r: 0.16 });
-    description =
-      "Sora's floor of the shophouse: the studio on the street with the drawing table under the balcony doors and the writing desk and its drawer on the west wall; the hall with the kitchen corner, the telephone, the lamp on its hook and the stairs down, the way out; her bedroom and the family altar at the back. A red dot marks your position.";
-  } else if (at.z > 15) {
-    bounds = [-9, -11, 80, 24];
-    bindingOffset = -8;
-    labelSize = 1.95;
-    title = "Approach · Funeral courtyard";
-    northAngle = -Math.PI / 2;
-    spreadMode = "panoramic";
-    legend = ["you", "shrine", "path"];
-    locationNote = "Flooded track · Night arrival";
-
-    // Flanking monsoon tree line along the approach track.
-    for (const [tx, ty, tr, v] of [
-      [14, -8.5, 2.2, "canopy"],
-      [22, 8.2, 2.5, "palm"],
-      [30, -8.8, 2.0, "palm"],
-      [44, 8.5, 2.4, "canopy"],
-      [51, -8.2, 2.3, "canopy"],
-      [65, -8.5, 2.2, "palm"],
-      [12, 8.5, 2.1, "canopy"],
-    ] as const) {
-      shapes.push({ kind: "tree", x: tx, y: ty, r: tr, variant: v });
-    }
-
-    path(
-      PATH.map(([x, z]) => [z, -x]),
-      "path",
-    );
-    rect(-1, -4, 7, 8, true, "house");
-    shapes.push({ kind: "shrine", x: 37, y: -1.8, r: 1.35 });
-    shapes.push({ kind: "arrow", x1: 56, y1: 0.5, x2: 47, y2: 0.5 });
-
-    label(2.5, -7.8, "COURTYARD", "major");
-    label(2.5, 7.8, "House & save shrine", "room");
-    label(37, -6.2, "Wayside shrine", "room");
-    label(60, -5.8, "TAXI", "major");
-    label(58, 7.8, "Flooded road", "minor");
-    shapes.push({ kind: "you", x: at.z, y: -at.x || 0, r: 0.72 });
-    description =
-      "Follow the path past the wayside shrine toward the lit funeral courtyard. The red dot marks your position; the phra phum beyond the front-right corner of the compound fence lets you save progress.";
-  } else {
-    // Village · House of mourning: landscape orientation across left (courtyard + tent) and right (house).
-    bounds = [-14.2, -16.8, 42.2, 30.8];
-    bindingOffset = -8.5;
-    labelSize = 1.12;
-    title = "Village · House of mourning";
-    northAngle = Math.PI / 2;
-    spreadMode = "panoramic";
-    legend = ["you", "window", "shrine", "path", "stairs"];
-    locationNote = "Battambang · Seventh night";
-
-    // Compound timber fence (open at front gate x = -1.8..1.8, z = 3).
-    for (const points of [
-      [
-        [-13, 3],
-        [-1.8, 3],
-      ],
-      [
-        [1.8, 3],
-        [13, 3],
-      ],
-      [
-        [-13, 3],
-        [-13, -27],
-        [13, -27],
-        [13, 3],
-      ],
-    ])
-      path(points, "fence");
-
-    // Footpath from gate out to Spirit House save shrine and down to the taxi track.
-    path([[0, 3], ...SAVE_SHRINE_ROUTE.map((p) => [p.x, p.z])], "path");
-    path(
-      [
-        [0, 3.2],
-        [0, 15.2],
-      ],
-      "path",
-    );
-    // Yard path from gate past funeral tent to house stairs.
-    path(
-      [
-        [0, 3],
-        [0, -1],
-      ],
-      "path",
-    );
-    path(
-      [
-        [0, -7],
-        [0, -9.2],
-      ],
-      "path",
-    );
-
-    // FIRST `walls: true` rect MUST be the main stilt house -> rotates to { x: 11, y: -6, w: 12, h: 12 }.
-    rect(-6, -23, 12, 12, true, "house");
-    // Roof eave dashed overhang around the stilt house.
-    path(
-      [
-        [-6.7, -23.7],
-        [6.7, -23.7],
-        [6.7, -10.3],
-        [-6.7, -10.3],
-        [-6.7, -23.7],
-      ],
-      "eave",
-    );
-
-    // Interior walls of the upper floor (with clean doorway openings).
-    // Central partition (x = -1) with doorway gaps into Sok's room and Vuthy's room.
-    path(
-      [
-        [-1, -23],
-        [-1, -20.8],
-      ],
-      "wall",
-    );
-    path(
-      [
-        [-1, -19.4],
-        [-1, -16.6],
-      ],
-      "wall",
-    );
-    path(
-      [
-        [-1, -15.2],
-        [-1, -11],
-      ],
-      "wall",
-    );
-    // Front veranda wall (z = -13.5) with central hall doorway.
-    path(
-      [
-        [-6, -13.5],
-        [-0.8, -13.5],
-      ],
-      "wall",
-    );
-    path(
-      [
-        [0.8, -13.5],
-        [6, -13.5],
-      ],
-      "wall",
-    );
-    // Rear room divider (z = -18) separating Sok/Vuthy and Hall/Yay Mey.
-    path(
-      [
-        [-6, -18],
-        [-1, -18],
-      ],
-      "wall",
-    );
-    path(
-      [
-        [-1, -18],
-        [1.8, -18],
-      ],
-      "wall",
-    );
-    path(
-      [
-        [3.2, -18],
-        [6, -18],
-      ],
-      "wall",
-    );
-
-    // Architectural blue shuttered windows along exterior stilt-house walls.
-    for (const seg of [
-      [
-        [-4.6, -11],
-        [-2.4, -11],
-      ],
-      [
-        [2.4, -11],
-        [4.6, -11],
-      ],
-      [
-        [-6, -16.8],
-        [-6, -14.7],
-      ],
-      [
-        [-6, -21.6],
-        [-6, -19.5],
-      ],
-      [
-        [6, -16.8],
-        [6, -14.7],
-      ],
-      [
-        [6, -21.6],
-        [6, -19.5],
-      ],
-      [
-        [-4.5, -23],
-        [-2.5, -23],
-      ],
-      [
-        [2.5, -23],
-        [4.5, -23],
-      ],
-    ])
-      path(seg, "window");
-
-    // Interior furnishings: Sok's desk, hall altar, Yay Mey's bed, Vuthy's bed, phone shelf.
-    rect(-5.4, -17.6, 2.2, 1.3, false, "furniture");
-    rect(0.4, -17.85, 2.3, 0.7, false, "altar");
-    rect(-5.4, -22.4, 2.1, 1.3, false, "furniture");
-    rect(3.4, -22.4, 2.0, 1.4, false, "furniture");
-    rect(5.1, -15.3, 0.65, 1.0, false, "furniture");
-
-    // Funeral Tent / Pavilion & Coffin + 4 corner incense braziers.
-    rect(-4, -7, 8, 6, true, "tent");
-    path(
-      [
-        [-4.55, -7.55],
-        [4.55, -7.55],
-        [4.55, -0.45],
-        [-4.55, -0.45],
-        [-4.55, -7.55],
-      ],
-      "eave",
-    );
-    rect(-0.85, -5.0, 1.7, 2.6, false, "coffin");
-    rect(-1.95, -2.2, 0.7, 0.6, false, "altar");
-    for (const [bx, bz] of [
-      [-1.35, -5.4],
-      [1.35, -5.4],
-      [-1.35, -2.0],
-      [1.35, -2.0],
-    ])
-      shapes.push({ kind: "brazier", x: bx, y: bz, r: 0.24 });
-
-    // Front timber stairs rising from courtyard to upper veranda.
-    for (let z = -11; z <= -9.15; z += 0.36)
-      path(
-        [
-          [-1.15, z],
-          [1.15, z],
-        ],
-        "stairs",
-      );
-    // Stair stringers + ascent arrow.
-    path(
-      [
-        [-1.15, -11],
-        [-1.15, -9.1],
-      ],
-      "wall",
-    );
-    path(
-      [
-        [1.15, -11],
-        [1.15, -9.1],
-      ],
-      "wall",
-    );
-    shapes.push({ kind: "arrow", x1: 0, y1: -9.1, x2: 0, y2: -10.85 });
-
-    // Spirit House (Phra Phum save shrine) beyond front-right fence corner.
-    shapes.push({
-      kind: "shrine",
-      x: SAVE_SHRINE_POSITION.x,
-      y: SAVE_SHRINE_POSITION.z,
-      r: 0.82,
-    });
-
-    // Subtle edge-of-compound woodland clusters tucked outside the fence corners (no floating circles).
-    for (const [tx, tz, tr, variant] of [
-      [-14.6, -26.5, 1.35, "canopy"],
-      [-14.8, -24.5, 1.05, "canopy"],
-      [14.4, -26.5, 1.35, "canopy"],
-      [14.6, -24.6, 1.0, "palm"],
-      [-14.5, 2.6, 1.2, "palm"],
-      [14.4, 2.8, 1.25, "canopy"],
-      [11.6, 8.2, 1.25, "palm"],
-      [-8.5, -28.4, 1.15, "canopy"],
-      [7.2, -28.4, 1.2, "palm"],
-    ] as const) {
-      shapes.push({ kind: "tree", x: tx, y: tz, r: tr, variant });
-    }
-
-    if (at.z >= -28) shapes.push({ kind: "you", x: at.x, y: at.z, r: 0.44 });
-
-    // Turn the long village axis across the spread, preserving world positions and proportions.
-    for (const shape of shapes) {
-      if (shape.kind === "path") {
-        shape.points = shape.points.map(([x, y]) => [-y, x]);
-      } else if (shape.kind === "rect") {
-        const { x, y, w, h } = shape;
-        Object.assign(shape, { x: -y - h, y: x, w: h, h: w });
-      } else if (shape.kind === "arrow") {
-        const { x1, y1, x2, y2 } = shape;
-        Object.assign(shape, { x1: -y1, y1: x1, x2: -y2, y2: x2 });
-      } else if (shape.kind === "doorArc") {
-        const { x, y, start, end } = shape;
-        Object.assign(shape, {
-          x: -y,
-          y: x,
-          start: start + Math.PI / 2,
-          end: end + Math.PI / 2,
-        });
-      } else {
-        const { x, y } = shape;
-        Object.assign(shape, { x: -y, y: x });
-      }
-    }
-
-    // Horizontal architectural labels placed with generous spacing and zero overlap, clear of spine gutter.
-    label(17.0, -7.8, "HOUSE · UPPER FLOOR", "major");
-    label(15.75, -3.5, sokOpen ? "Sok’s\nroom" : "Locked\nroom", "room");
-    label(20.5, -3.5, "Vuthy’s\nroom", "room");
-    label(15.3, 1.4, "Hall", "room");
-    label(20.6, 2.5, "Yay Mey’s\nroom", "room");
-    label(14.9, 5.0, "Phone", "minor");
-    label(10.5, 3.2, "Stairs", "minor", "left");
-
-    label(4.0, -5.6, "FUNERAL TENT", "major");
-    label(4.0, 5.5, "Coffin / burner", "minor");
-    label(
-      -SAVE_SHRINE_POSITION.z + 1.4,
-      SAVE_SHRINE_POSITION.x + 0.1,
-      "Spirit house",
-      "room",
-      "left",
-    );
-    label(-6.2, -2.6, "Courtyard", "room");
-    label(-8.9, 2.8, "← Path to taxi", "minor");
-
-    description =
-      "The house is on the right; the path to the taxi is on the left. The red dot is you; a star marks the save shrine beyond the front-right corner of the compound fence. Leave through the front gate and follow the fence outside to the right. The house plan shows the upper floor. Stairs face the courtyard; storage and water jars are beneath the house.";
-  }
+  shapes.push({ kind: "you", x: at.x, y: at.z, r: 0.16 });
+  const description =
+    "Sora's floor of the shophouse: the studio on the street with the drawing table under the balcony doors and the writing desk and its drawer on the west wall; the hall with the kitchen corner, the telephone, the lamp on its hook and the stairs down, the way out; her bedroom and the family altar at the back. A red dot marks your position.";
 
   return {
     title,

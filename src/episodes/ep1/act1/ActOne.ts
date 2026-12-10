@@ -56,7 +56,7 @@ import { CP5_FEET, CP5_YAW } from "../data/hunt";
 import { DawnResolution } from "../resolution/DawnResolution";
 import { FinalRitual } from "../act3/FinalRitual";
 import { CP6_FEET, CP6_YAW } from "../data/ritual";
-import { ChestModels } from "../act3/ChestModels";
+import { ChestModels, cutChestRecess } from "../act3/ChestModels";
 import { CorpseModels } from "../act3/CorpseModels";
 import { ChestInvestigation } from "../act3/ChestInvestigation";
 import { SavePoint } from "@/systems/saves/SavePoint";
@@ -70,6 +70,9 @@ import { applySkyShelter } from "@/render/skyShelter";
 import { HOUSE_SHELTER } from "../data/shelter";
 import { BarnGate, BARN_GATE_MESH } from "../act3/BarnGate";
 import { Trapdoor, TRAPDOOR_MESH } from "./Trapdoor";
+import { buildIncenseBurners } from "./incenseBurners";
+import { addKitchenMatches, clearGalleryDoorway } from "./houseAccess";
+import { houseBetween } from "../data/houseSight";
 import { cullVillageRoad, dressVillageRoad, ROAD_NORTH_EDGE } from "./villageRoadLook";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { VillageAudio, ep1AudioUrls } from "../audio/VillageAudio";
@@ -169,6 +172,7 @@ export class ActOne {
   private readonly objectives = new Objectives();
   private objectivesVisible = false;
   private objectivesDirty = true;
+  private lastWalkerActive = false;
   private lastLowOilBucket = -1;
   private readonly thunderTimers = new Set<ReturnType<typeof setTimeout>>();
   private readonly upstairsInterior: Mesh[] = [];
@@ -219,8 +223,6 @@ export class ActOne {
         /^door_yaymey/,
         /^sok_desk(?:$|_|\.)/,
         "portrait_sok",
-        /^floor_board_(10|11|12|13)(\.|$)/,
-        "joist_13",
         /^coffin_(body|band|lid|ridge|finial|cloth|garland|lamp)/,
         /^main_burner/,
         "prop_chinese_armchair",
@@ -256,6 +258,8 @@ export class ActOne {
         return /^M_vroad_(goods_|shop_ph_)/.test(mesh.material?.name ?? "") ? 18 : 42;
       },
       beforeBatch: (container) => {
+        cutChestRecess(container);
+        clearGalleryDoorway(game.scene);
         this.border.capture(container);
         const grounded = snapToGround(container, (x, z) => this.border.terrainAt(x, z));
         if (grounded.length)
@@ -444,6 +448,8 @@ export class ActOne {
         game.fallGuard.reset(game.player.feet);
       }
     }
+    buildIncenseBurners(game.scene, this.area, (x, z) => this.border.groundAt(x, z));
+    addKitchenMatches(game.scene, this.area);
     for (const { name, node } of this.area.level.interactables) {
       if (game.flags.get(`ep1.pickup.${name}`, false)) node.setEnabled(false);
       else game.interaction.add(name, node);
@@ -456,9 +462,11 @@ export class ActOne {
       if (id === "interact_hall_clock" && game.camera.globalPosition.x > -2.97) return false;
       return true;
     };
+    game.interaction.obstructed = houseBetween;
     game.scene.onDisposeObservable.addOnce(() => {
       game.interaction.pressAssistDegrees = 0;
       game.interaction.allow = () => true;
+      game.interaction.obstructed = () => false;
     });
 
     this.villageAudio = new VillageAudio(game.audio);
@@ -654,8 +662,9 @@ export class ActOne {
         lampBurning: this.vigil.lamp.burning,
         lampOil: this.vigil.lamp.oil,
         incenseWarning: this.vigil.incense.alive ? this.vigil.incense.warning : 3,
+        walkerActive: this.walker.active,
       }),
-      () =>
+      (idle) =>
         this.running &&
         !this.resolution.active &&
         !game.cutscene &&
@@ -664,7 +673,10 @@ export class ActOne {
         !game.satchel.isOpen &&
         !(game.sketchbook?.isOpen ?? false) &&
         !game.notebook.isOpen &&
-        !game.threatActive &&
+        // Under threat nothing pops up by itself, but H still answers: that is when the
+        // player most needs to know what hides her or which jars are left.
+        // Nor while she works at something close up, such as Sok’s gramophone.
+        !(idle && (game.threatActive || game.inspecting)) &&
         !game.hiding,
     );
     game.scene.onDisposeObservable.addOnce(() => this.hintGuide.dispose());
@@ -758,6 +770,13 @@ export class ActOne {
       interact_krasue_thorn_post: "hint.village.thornPost",
       interact_barn_thorn_post: "hint.village.thornPost",
     };
+    // Arranged already: E only looks at it now.
+    if (id === "interact_altar" && this.betel.done) {
+      game.hints.show("hint.village.altarDone", 4);
+      return;
+    }
+    // Answered already: nothing left to pick up.
+    if (id === "interact_arrival_phone" && this.beats.phoneAnswered) return;
     if (direct[id]) {
       game.hints.show(direct[id], 4);
       return;
@@ -804,6 +823,11 @@ export class ActOne {
     const lowOil = this.vigil.lamp.oil > 0 && this.vigil.lamp.oil < 0.25;
     const lowOilBucket = lowOil ? Math.round(this.vigil.lamp.oil * 40) : -1;
     const lowOilChanged = lowOilBucket !== this.lastLowOilBucket;
+    const walkerActive = this.walker.active;
+    if (walkerActive !== this.lastWalkerActive) {
+      this.lastWalkerActive = walkerActive;
+      this.objectivesDirty = true;
+    }
     if (!this.objectivesVisible || this.objectivesDirty || lowOilChanged) {
       this.objectivesDirty = false;
       this.objectivesVisible = true;
@@ -814,6 +838,7 @@ export class ActOne {
           lampBurning: this.vigil.lamp.burning,
           lampOil: this.vigil.lamp.oil,
           incenseWarning,
+          walkerActive,
         }),
       );
     }
@@ -1417,7 +1442,6 @@ export class ActOne {
 
     if (this.resolution.active) {
       this.syncObjectives();
-      this.resolution.update(dt);
       return;
     }
     if (game.flags.get("ep1.seal1.broken", false)) {
@@ -1490,7 +1514,8 @@ export class ActOne {
       banner: this.escape.banner ?? this.krasue.banner,
       touchEnabled: game.input.touchEnabled,
       hidden: uiPaused,
-      lampOil: this.vigil.lamp.oil,
+      // The open satchel shows both, and its button sits under this panel on a narrow window.
+      lampOil: game.satchel.isOpen ? undefined : this.vigil.lamp.oil,
       lampState: this.vigil.lamp.state,
       matchesLeft: game.inventory.count("matches"),
       matchesUsed: this.vigil.matchesUsed,

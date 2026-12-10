@@ -69,7 +69,7 @@ export const ITEMS: Record<string, ItemInfo> = {
   },
   clock_pendulum: {
     name: "Sok’s brass clock pendulum",
-    note: "Hauled from the brick well tangled in wet black hair. Fits the stopped 20:12 hall clock.",
+    note: "Hauled from the brick well tangled in wet black hair. Fits the clock stopped at 20:12 in the parlour.",
   },
   well_water: {
     name: "Bowl of cold well water",

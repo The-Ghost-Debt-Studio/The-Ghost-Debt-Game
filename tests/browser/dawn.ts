@@ -133,7 +133,7 @@ async function verify() {
   const flags = game.flags;
   if (which === "entry") {
     await click("Wait for Vuthy");
-    await click(shared ? "Show him the journal" : "Keep the journal");
+    await click(shared ? "Leave him a page" : "Keep the journal");
     await wait(() => flags.has("ep1.journal.shared") && !saves.saving);
     assert(flags.get("ep1.journal.shared", !shared) === shared, "journal choice committed");
     assert(!flags.get("ep1.slip.read", false), "slip reveal has not happened early");
@@ -150,7 +150,7 @@ async function verify() {
     "saved choice restored without asking again",
   );
   if (which !== "complete") {
-    await click("Let him return to Grandmother");
+    await click("Sit down by the coffin");
     await click("Unfold the map");
     assert(flags.get("ep1.slip.read", false), "fourth name revealed");
     await click("Close the map");

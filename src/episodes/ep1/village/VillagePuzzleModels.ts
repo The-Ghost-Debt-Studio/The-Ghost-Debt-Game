@@ -1334,7 +1334,8 @@ export class VillagePuzzleModels {
       8,
     );
 
-    const hit = this.box(root, "moto_ledger_hit", [0.76, 0.45, 0.56], [0, 0.92, 0], teak);
+    // Over the open book only: as wide as the bench it swallowed the crowbar leaning beside it.
+    const hit = this.box(root, "moto_ledger_hit", [0.5, 0.3, 0.42], [-0.04, 0.88, 0.02], teak);
     hit.visibility = 0;
     mergeRigidHierarchy(root);
   }

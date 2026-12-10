@@ -4,7 +4,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
-import { language, type StringKey } from "@/data/strings";
+import { language, t, type StringKey } from "@/data/strings";
 import type { Game } from "@/core/Game";
 import type { Vigil } from "../act1/Vigil";
 import type { VillageAudio } from "../audio/VillageAudio";
@@ -119,7 +119,9 @@ export class VillagePuzzles {
       interact_ward_marigold_pickup: "hint.village.wardMarigold",
       interact_hall_clock: "hint.village.hallClock",
     };
-    const key = id.startsWith("interact_ward_") ? "hint.village.wardStation" : FOCUS_HINTS[id];
+    // The marigold dish is an `interact_ward_` too, so the exact names come first.
+    const key =
+      FOCUS_HINTS[id] ?? (id.startsWith("interact_ward_") ? "hint.village.wardStation" : undefined);
     if (key) this.game.hints.show(key, 4);
   }
 
@@ -230,11 +232,11 @@ export class VillagePuzzles {
       );
       const warning = lampOpen
         ? g.input.touchEnabled
-          ? "Tap Lamp to douse the flame — it sees the light!"
-          : "Douse the oil lamp (F) — it sees the flame!"
+          ? t("puzzle.well.douseTouch")
+          : t("puzzle.well.douse")
         : movingFast
-          ? "Hold still — the rope is straining!"
-          : "Keep dark and still — wait for the grip below to release…";
+          ? t("puzzle.well.stillTouch")
+          : t("puzzle.well.still");
       this.ui.setWellTension(true, progress, warning, lampOpen || movingFast);
 
       this.wellShaftBreathTimer -= dt;
@@ -686,19 +688,19 @@ export class VillagePuzzles {
     if (id === "interact_village_gate_lock") {
       const clueItems = [
         {
-          shop: "Noodle Stall",
+          shop: t("puzzle.gate.noodle"),
           found: g.flags.get("ep1.clue.noodleCalendar", false),
-          text: "Calendar circled: 7",
+          text: t("puzzle.gate.noodleClue"),
         },
         {
-          shop: "Barber Shop",
+          shop: t("puzzle.gate.barber"),
           found: g.flags.get("ep1.clue.barberKnocks", false),
-          text: "Behind shutter: 4 knocks",
+          text: t("puzzle.gate.barberClue"),
         },
         {
-          shop: "Moto Shop",
+          shop: t("puzzle.gate.moto"),
           found: g.flags.get("ep1.clue.motoLedger", false),
-          text: "Lot 2 (Calendar · Knocks · Lot)",
+          text: t("puzzle.gate.motoClue"),
         },
       ];
       this.enterModal((done) => {
@@ -715,8 +717,8 @@ export class VillagePuzzles {
                 ok: false,
                 message:
                   res.matchedCount > 0
-                    ? `The shackle jams—${res.matchedCount} of 3 tumblers caught cleanly.`
-                    : "The rusted brass shackle refuses to budge.",
+                    ? t("puzzle.gate.jams", { n: res.matchedCount })
+                    : t("puzzle.gate.refuses"),
               };
             }
             g.flags.set("ep1.puzzle.gate.open", true);
@@ -829,7 +831,9 @@ export class VillagePuzzles {
       g.inventory.add("torn_drawing_half");
       this.hidePickup(id);
       this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.6);
-      this.say("E1-V21-TORN-DRAWING");
+      // Her line is about learning the layout, which a finished tray no longer needs.
+      if (g.flags.get("ep1.betel.done", false)) g.hints.show("note.tornDrawingLate", 5);
+      else this.say("E1-V21-TORN-DRAWING");
       void this.saveProgress();
       return;
     }
@@ -886,7 +890,11 @@ export class VillagePuzzles {
                   ? "E1-V25-WARD-WRONG-INCENSE"
                   : "E1-V26-WARD-WRONG-OFFERING";
               this.say(lineId);
-              return { ok: false, closeAfter: true, message: VILLAGE_DIALOGUE[lineId].text };
+              return {
+                ok: false,
+                closeAfter: true,
+                message: VILLAGE_DIALOGUE[lineId][language === "km" ? "km" : "text"],
+              };
             }
             g.inventory.remove(offering);
             g.flags.set(`ep1.puzzle.ward.${stationId}`, true);
@@ -901,7 +909,7 @@ export class VillagePuzzles {
               this.say(total === 1 ? "E1-V27-WARD-1" : "E1-V28-WARD-2");
             }
             void this.saveProgress();
-            return { ok: true, message: "The offering holds." };
+            return { ok: true, message: t("puzzle.ward.holds") };
           },
           onClose: done,
         });
@@ -930,13 +938,9 @@ export class VillagePuzzles {
       }
 
       const clues = [
-        g.flags.get("ep1.clue.motoLedger", false)
-          ? "Moto ledger: “Vigil begins one hour past midnight.”"
-          : null,
-        g.flags.get("ep1.clue.stupaTime", false)
-          ? "Stupa ward carving: “One past midnight, twelve beats after the bell.”"
-          : null,
-        "Studio & taxi clocks both stopped at twelve minutes past the hour (20:12).",
+        g.flags.get("ep1.clue.motoLedger", false) ? t("puzzle.clock.ledgerClue") : null,
+        g.flags.get("ep1.clue.stupaTime", false) ? t("puzzle.clock.stupaClue") : null,
+        t("puzzle.clock.stoppedClue"),
       ].filter((v): v is string => v !== null);
 
       this.enterModal((done) => {
@@ -958,14 +962,14 @@ export class VillagePuzzles {
               return {
                 ok: false,
                 closeAfter: true,
-                message: "Thirteen chimes echo through the dark.",
+                message: t("puzzle.clock.cursed"),
               };
             }
             if (verdict === "wrong") {
               this.villageAudio?.play("woodCreak", this.clockPos, 0.75);
               return {
                 ok: false,
-                message: "The gears rattle and slip. That is not the vigil hour.",
+                message: t("puzzle.clock.slips"),
               };
             }
             g.flags.set("ep1.puzzle.clock.solved", true);
@@ -974,7 +978,7 @@ export class VillagePuzzles {
             this.callbacks.onMilestoneClock?.("01:00", "The First Watch");
             this.say("E1-V34-CLOCK-OPEN");
             void this.saveProgress();
-            return { ok: true, message: "The brass latch clicks open." };
+            return { ok: true, message: t("puzzle.clock.opens") };
           },
           onClose: done,
         });

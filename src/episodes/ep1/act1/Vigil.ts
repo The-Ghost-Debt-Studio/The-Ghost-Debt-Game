@@ -28,7 +28,9 @@ export const INCENSE_SECONDS = 11 * 60;
 const INCENSE_WARNINGS: [number, number] = [0.25, 0.1];
 /** Out this long through neglect costs the respect point (Beat Sheet, section 7). */
 const NEGLECT_SECONDS = 60;
-/** A second box of matches in the kitchen drawer (Beat Sheet, section 5: "10 + 10"). */
+/** Between two reminders to read or fill the lamp: held up, they hid every other prompt. */
+const NUDGE_SECONDS = 120;
+/** A second box of matches on the kitchen table (Beat Sheet, section 5: "10 + 10"). */
 const DRAWER_MATCHES = 10;
 /** A match takes this long to strike and catch before the wick lights. */
 const STRIKE_SECONDS = 0.55;
@@ -75,6 +77,8 @@ export class Vigil {
   private striking = false;
   private warming = false;
   private time = 0;
+  /** Until the lamp's next reminder (s). */
+  private nudgeIn = 0;
   private readonly abort = new AbortController();
   private readonly satchelCleanups: (() => void)[] = [];
 
@@ -104,7 +108,9 @@ export class Vigil {
       if (marker.extras.action === "tend") this.burners.push(this.makeBurner(marker));
     game.bus.on("interact:use", ({ id }) => this.use(id));
     game.bus.on("upkeep:warning", ({ id, stage }) => {
-      if (id === "incense" && stage === 1 && !game.inventory.has("incense"))
+      // Hiding or hunted, she has other worries than where the incense is kept.
+      const calm = !game.hiding && !game.threatActive;
+      if (id === "incense" && stage === 1 && calm && !game.inventory.has("incense"))
         game.hints.show("note.needIncense", 6);
     });
     const signal = this.abort.signal;
@@ -212,8 +218,7 @@ export class Vigil {
     this.lights.lampFlame = flame;
     this.held?.update(dt, flame, this.lamp.oil, this.raising, game.player.speed);
 
-    if (this.lamp.burning && this.lamp.oil < 0.5) game.hints.show("hint.raise", 6);
-    if (this.lamp.oil < 0.3 && game.inventory.has("oil")) game.hints.show("hint.refill", 6);
+    this.nudge(dt);
 
     // The incense: sticks shorten, smoke thins, the tent dims. The darkest corner's stick
     // burns down twice as fast as the others; a corner can go out by itself.
@@ -250,6 +255,17 @@ export class Vigil {
       !game.flags.get("ep1.incense.neglected", false)
     )
       game.flags.set("ep1.incense.neglected", true);
+  }
+
+  /** Now and then, with nothing else to read: how to check the lamp, or fill it. */
+  private nudge(dt: number): void {
+    const game = this.game;
+    this.nudgeIn = Math.max(0, this.nudgeIn - dt);
+    if (this.nudgeIn > 0 || game.interaction.focus || !this.handsFree) return;
+    const refill = this.lamp.oil < 0.3 && game.inventory.has("oil");
+    if (!refill && !(this.lamp.burning && this.lamp.oil < 0.5)) return;
+    this.nudgeIn = NUDGE_SECONDS;
+    game.hints.show(refill ? "hint.refill" : "hint.raise", 6);
   }
 
   /**
@@ -418,7 +434,7 @@ export class Vigil {
       const alreadyTaken = game.flags.get("ep1.drawer.matches", false);
       if (alreadyTaken) {
         // Zero-softlock safeguard: if Sora runs completely out of ordinary matches, a spare
-        // emergency stub box is always found in the back of the kitchen drawer.
+        // emergency stub box is always found beside the first on the kitchen table.
         if (game.inventory.count("matches") > 0) {
           game.hints.show("note.drawerEmpty", 3);
           return;

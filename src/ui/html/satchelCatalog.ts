@@ -102,12 +102,12 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   barn_gate_key: {
     category: "keys",
     icon: ICONS.key,
-    usage: "Unlocks the iron padlock on the rice barn gate outside.",
+    usage: "Unlocks the iron padlock on the rice barn gate, in the east yard.",
   },
   drawer_key: {
     category: "keys",
     icon: ICONS.key,
-    usage: "Unlocks Uncle Sok’s top desk drawer inside his upstairs bedroom.",
+    usage: "Unlocks the desk drawer in Uncle Sok’s upstairs study.",
   },
   brass_key_bow: {
     category: "keys",
@@ -179,12 +179,12 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   well_water: {
     category: "offerings",
     icon: ICONS.bowl,
-    usage: "Offer at the Neak Ta land-guardian spirit shrine along the farmstead yard.",
+    usage: "Offer at the Neak Ta shrine just inside the south gate, near the well.",
   },
   sacred_thread: {
     category: "offerings",
     icon: ICONS.thread,
-    usage: "Bind around the ancestral stupas along the western orchard.",
+    usage: "Offer at the ancestral stupas, north-west, behind the house.",
   },
   ward_marigold: {
     category: "offerings",
@@ -194,7 +194,7 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   bronze_token: {
     category: "offerings",
     icon: ICONS.token,
-    usage: "Place into the brass funeral burner beneath the pavilion and strike a blessed match.",
+    usage: "Place in the main burner by the coffin, under the house, and strike a blessed match.",
   },
 
   // Episode 1 — Papers & Keepsakes
@@ -216,7 +216,7 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   torn_drawing_half: {
     category: "notes",
     icon: ICONS.pages,
-    usage: "Completes Mother’s betel tray sketch: Right — areca nuts · Front — incense.",
+    usage: "Part of Mother’s betel tray sketch: Right — areca nuts · Front — incense.",
   },
   seal_map: {
     category: "notes",

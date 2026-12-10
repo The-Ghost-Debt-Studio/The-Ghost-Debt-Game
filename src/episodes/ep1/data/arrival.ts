@@ -43,6 +43,6 @@ export const TENT_FLAME_MESH =
 export const ARRIVAL_NOTE = [
   {
     title: "Sora — from Mak Yey",
-    text: "Vuthy has taken me to our relatives’ house to rest. We left before you arrived. Answer the telephone in the upstairs hall; I will call until you pick up. Vuthy will return at dawn.\n\nI blessed three matches and tied the box with red thread. It is beside the upstairs altar. Keep them for when you need them most. Arrange the ancestors’ offering as your mother did; her drawing is beside the tray. Keep your lamp burning, tend the four corner incense sticks, and keep the thread around the tent whole. Whatever you hear, do not break it.",
+    text: "Vuthy has taken me to our relatives’ house to rest. We left before you arrived. Answer the telephone in the upstairs hall; I will call until you pick up. Vuthy will return at dawn.\n\nI blessed three matches and tied the box with red thread. It is beside the upstairs altar. Keep them for when you need them most. Arrange the ancestors’ offering as your mother did; her drawing is beside the tray. Keep your lamp burning, tend the four corner incense sticks, and keep the thread around the coffin whole. Whatever you hear, do not break it.",
   },
 ];

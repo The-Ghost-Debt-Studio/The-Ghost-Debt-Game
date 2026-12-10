@@ -632,8 +632,8 @@ async function run() {
     assert(!game.inventory.has("bronze_token"), "seal consumes token");
     await wait(() => act.resolution.active, "dawn begins");
     await button("Wait for Vuthy");
-    await button("Show him the journal");
-    await button("Let him return to Grandmother");
+    await button("Leave him a page");
+    await button("Sit down by the coffin");
     await button("Unfold the map");
     await button("Close the map");
     await button("Open the sketchbook");

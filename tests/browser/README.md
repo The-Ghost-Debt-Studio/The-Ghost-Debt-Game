@@ -209,7 +209,7 @@ The completion payload remains `episode: 1`, `CP6`; `ep1.complete` and
 `ep1.journal.shared`, `series.respect`, all lore flags, inventory and sketchbook
 entries survive. The `episode1` archive is independent of the next autosave.
 Episode 2 itself is not loaded by this ending. Credits offer a portable completion
-save download. Vuthy's returning figure and dawn birds use procedural stand-ins.
+save download. Vuthy does not appear; dawn birds use a procedural stand-in.
 
 ## Fresh prologue-to-credits journey
 

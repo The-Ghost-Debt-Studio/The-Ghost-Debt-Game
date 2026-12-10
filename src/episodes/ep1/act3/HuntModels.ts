@@ -12,7 +12,7 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { JARS } from "../data/hunt";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
@@ -26,6 +26,8 @@ export interface SearchJar {
   lid: TransformNode;
   contents: TransformNode;
   opening: number;
+  /** Level direction the lid slides off in. */
+  away: Vector3;
 }
 
 /** Photorealistic glazed Cambodian Martaban stoneware jars, damp lids, brass key pieces & real-branded oil bottle. */
@@ -334,7 +336,7 @@ export class HuntModels {
       mergeRigidHierarchy(root, {
         skip: (m) => m.isDescendantOf(lid) || m.isDescendantOf(contents),
       });
-      this.jars.push({ id: spec.id, root, lid, contents, opening: 0 });
+      this.jars.push({ id: spec.id, root, lid, contents, opening: 0, away: new Vector3(1, 0, 0) });
     }
     const jarLive = new Set<Mesh>(this.meshes.filter((m) => !m.isDisposed()));
     for (const j of this.jars) {
@@ -357,16 +359,26 @@ export class HuntModels {
     jar.lid.metadata = { opened };
   }
 
+  /** The lid comes off on the far side of the jar, never between her and what is inside. */
+  slideLidFrom(id: string, feet: Vector3): void {
+    const jar = this.jars.find((j) => j.id === id)!;
+    const away = new Vector3(jar.root.position.x - feet.x, 0, jar.root.position.z - feet.z);
+    if (away.lengthSquared() > 0.01) jar.away = away.normalize();
+  }
+
   updateJars(dt: number): void {
     for (const jar of this.jars) {
       const target = Number((jar.lid.metadata as { opened: boolean } | null)?.opened ?? false);
       jar.opening += (target - jar.opening) * (1 - Math.exp(-dt * 6));
       jar.lid.position.set(
-        jar.opening * 0.34,
+        jar.opening * 0.35 * jar.away.x,
         0.87 + Math.sin((jar.opening * Math.PI) / 2) * 0.15,
-        jar.opening * 0.1,
+        jar.opening * 0.35 * jar.away.z,
       );
-      jar.lid.rotation.z = -jar.opening * 0.85;
+      jar.lid.rotationQuaternion = Quaternion.RotationAxis(
+        Vector3.Cross(Vector3.UpReadOnly, jar.away),
+        jar.opening * 0.85,
+      );
     }
   }
 

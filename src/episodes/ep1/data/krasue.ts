@@ -254,3 +254,8 @@ export const KRASUE_BARN_AMBUSH = {
 export function inBarnAmbushZone(feet: { x: number; y: number; z: number }): boolean {
   return feet.x >= -29.4 && feet.x <= -17.5 && feet.z >= -26.0 && feet.z <= -19.0;
 }
+
+/** The barn and the yard around it, as far as the doorway ambush can still reach Sora. */
+export function nearBarn(feet: { x: number; y: number; z: number }): boolean {
+  return feet.x >= -33 && feet.x <= -13.5 && feet.z >= -30 && feet.z <= -15;
+}
