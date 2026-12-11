@@ -201,7 +201,7 @@ export class StudioScares {
       mirrorAt,
       faucetAt: this.bathFaucetAt,
     });
-    this.flames = new StudioFlamesAndSmoke(this.scene);
+    this.flames = new StudioFlamesAndSmoke(this.scene, this.game.preset.name === "low");
 
     try {
       this.ghost = await StudioGhost.load(this.scene);
@@ -530,7 +530,7 @@ export class StudioScares {
       elapsed: 0,
       hold: opts.hold,
       cut: HAUNT_TIMING.apparitionCut,
-      keyPeak: 7.0,
+      keyPeak: 13,
       rimPeak: 1.35,
       vanished: false,
     };
@@ -600,6 +600,12 @@ export class StudioScares {
   toggleFaucet(): void {
     this.setFaucetRunning(!this.faucetRunning);
     this.play("doorLatch", this.bathFaucetAt ?? this.game.camera.globalPosition, 0.3);
+  }
+
+  /** The bedroom wardrobe's doors: lighter than a room's, and shut with a click. */
+  playCupboard(at: Vector3, opening: boolean): void {
+    this.play("doorCreak", at, opening ? 0.4 : 0.26);
+    this.play("doorLatch", at, opening ? 0.3 : 0.5);
   }
 
   onShelfCandleSnuffed(): void {
@@ -857,7 +863,8 @@ export class StudioScares {
       2.2,
       this.scene,
     ));
-    key.diffuse = new Color3(0.55, 0.64, 0.78);
+    // Warm against the night grade: a bluer light dyed her dress navy, and hid the cloth and her face.
+    key.diffuse = new Color3(1, 0.95, 0.88);
     key.specular = new Color3(0.25, 0.3, 0.4);
     key.range = 6.5;
     key.intensity = 0;

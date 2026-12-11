@@ -21,8 +21,10 @@ import type { DreadScore } from "@/audio/DreadScore";
 import { spiritRattle } from "../audio/presenceSounds";
 import { ShrineResponse } from "./ShrineResponse";
 import type { SavePointAppearance } from "@/systems/saves/SavePoint";
+import { refineVillageIncense, type BurningTip } from "../village/VillageIncense";
 
 const templates = new WeakMap<Scene, AssetContainer>();
+const tips = new WeakMap<Scene, BurningTip[]>();
 
 /** The three wicks marked in the asset (tools/areas/build-phra-phum.py). */
 const WICKS = ["left", "right", "inner"] as const;
@@ -54,6 +56,9 @@ export class PhraPhum implements SavePointAppearance {
   private time = 0;
   private readonly shadows: ShadowGenerator | null;
 
+  /** Where the sticks in its sand burn, in the world. */
+  readonly burning: BurningTip[];
+
   static async prepare(scene: Scene): Promise<void> {
     if (templates.has(scene)) return;
     const asset = await LoadAssetContainerAsync(
@@ -61,6 +66,7 @@ export class PhraPhum implements SavePointAppearance {
       scene,
     );
     realiseInstances(asset);
+    tips.set(scene, refineVillageIncense(scene, asset));
     asset.removeAllFromScene();
     for (const material of asset.materials)
       if (material instanceof PBRMaterial) material.maxSimultaneousLights = 8;
@@ -77,6 +83,7 @@ export class PhraPhum implements SavePointAppearance {
     if (!template) throw new Error("Prepare the spirit house before building it");
     this.root = new TransformNode("house_front_right_phra_phum", scene);
     this.root.position.copyFrom(position);
+    this.burning = (tips.get(scene) ?? []).map(({ at }) => ({ at: at.add(position) }));
     const copy = template.instantiateModelsToScene((name) => name, false, {
       doNotInstantiate: true,
     });

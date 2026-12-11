@@ -1,3 +1,4 @@
+import { TurnedWork } from "@/shared/TurnedWork";
 import type { Scene } from "@babylonjs/core/scene";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -16,6 +17,7 @@ import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTextur
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { Area } from "@/core/areaLoader";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
+import { JossBundle, jossMaterial } from "@/shared/JossSticks";
 import { seededRandom } from "@/audio/synth";
 import { OFFERINGS, type Offering } from "../data/betel";
 import { villageBrandTextureUrl, type VillageBrandId } from "../village/VillageBrandLibrary";
@@ -34,19 +36,16 @@ export class OfferingModels {
   private readonly lime: PBRMaterial;
   private readonly wax: PBRMaterial;
   private readonly wick: PBRMaterial;
-  private readonly incense: PBRMaterial;
-  private readonly stem: PBRMaterial;
   private readonly collar: PBRMaterial;
   private serial = 0;
 
   constructor(private readonly scene: Scene) {
-    this.wood = this.pbrTex("lacquer", "khmer_lacquer_bc", "khmer_lacquer_n", {
-      albedoHex: "#ba9488",
-      roughness: 0.42,
+    this.wood = this.pbrTex("lacquer", "al_tray_bc", "al_tray_n", {
+      albedoHex: "#e6dcd6",
+      roughness: 0.46,
       metallic: 0.02,
-      clearCoat: 0.32,
-      bumpLevel: 0.9,
-      scale: 1.6,
+      clearCoat: 0.3,
+      bumpLevel: 0.7,
     });
     this.rim = this.pbrTex("gilt_lacquer_rim", "prop_antique_brass_bc", "prop_antique_brass_n", {
       albedoHex: "#cfb67c",
@@ -95,14 +94,6 @@ export class OfferingModels {
       scale: 2.0,
     });
     this.wick = this.material("unlit_wick", "#221a14", 0.96);
-    this.incense = this.pbrTex("incense_powder", "hearth_ash_bc", "hearth_ash_n", {
-      albedoHex: "#765436",
-      roughness: 0.96,
-      metallic: 0.0,
-      bumpLevel: 1.1,
-      scale: 3.5,
-    });
-    this.stem = this.material("incense_stem", "#7c221a", 0.86);
     this.collar = this.pbrTex("incense_collar", "incense_collar_khmer_bc", "paper_fiber_n", {
       albedoHex: "#d4c8b2",
       roughness: 0.86,
@@ -121,7 +112,7 @@ export class OfferingModels {
       areca: -0.05,
       lime: -0.06,
       candle: -0.02,
-      incense: -0.0202,
+      incense: -0.018,
     };
     // Invisible pickup volumes keep small life-size props effortless to target with E
     // without drawing box outlines (Interaction excludes visibility === 0 from hints).
@@ -141,6 +132,11 @@ export class OfferingModels {
       const model = this.make(prop);
       model.parent = marker.node;
       model.position.y = offsets[prop];
+      // The marker stands where the altar's rice bowl is: the bundle lies before it.
+      if (prop === "incense") {
+        model.position.z = 0.092;
+        model.rotation.y = 0.12;
+      }
       const [w, h, d] = hitVolumes[prop];
       const hit = CreateBox(
         `${marker.name}_pickup_hit`,
@@ -258,9 +254,7 @@ export class OfferingModels {
 
   private tray(root: TransformNode): void {
     // Traditional Cambodian turned dark-vermilion & black tree-sap lacquer offering tray (`ជើងពាន`)
-    this.lathe(
-      root,
-      "turned_tray",
+    const tray = new TurnedWork(true).lathe(
       [
         [0, 0],
         [0.132, 0],
@@ -276,9 +270,12 @@ export class OfferingModels {
         [0.15, 0.019],
         [0, 0.018],
       ],
-      this.wood,
-      40,
+      Vector3.Zero(),
+      { segments: 72, flat: 0.42 },
     );
+    const turned = tray.build(`${root.name}_turned_tray`, this.scene);
+    turned.material = this.wood;
+    turned.parent = root;
     // Tarnished antique gold-brass inlaid rim fillets catching warm altar candle light
     for (const [r, y, thick] of [
       [0.199, 0.0365, 0.0032],
@@ -287,7 +284,7 @@ export class OfferingModels {
     ]) {
       const fillet = CreateTorus(
         `${root.name}_rim_${r}`,
-        { diameter: r * 2, thickness: thick, tessellation: 40 },
+        { diameter: r * 2, thickness: thick, tessellation: 72 },
         this.scene,
       );
       fillet.position.y = y;
@@ -537,27 +534,25 @@ export class OfferingModels {
   }
 
   private sticks(root: TransformNode): void {
-    // 3 sandalwood Khmer incense sticks bound with a tiny traditional red-and-gold Khmer paper collar
-    for (let k = -1; k <= 1; k++) {
-      const stick = CreateCylinder(
-        `${root.name}_stick_${k}`,
-        { height: 0.108, diameter: 0.0026, tessellation: 10 },
-        this.scene,
-      );
-      stick.rotation.z = Math.PI / 2;
-      stick.position.set(0.004 * k, 0.0015, k * 0.0045);
-      stick.material = this.incense;
-      stick.parent = root;
-      const red = CreateCylinder(
-        `${root.name}_red_stem_${k}`,
-        { height: 0.028, diameter: 0.0019, tessellation: 8 },
-        this.scene,
-      );
-      red.rotation.z = Math.PI / 2;
-      red.position.set(-0.061 + k * 0.004, 0.0015, k * 0.0045);
-      red.material = this.stem;
-      red.parent = root;
-    }
+    // A bundle of sandalwood Khmer incense sticks bound with a tiny traditional red-and-gold Khmer paper collar
+    const bundle = new JossBundle(77);
+    const random = seededRandom(78);
+    // Five side by side and four lying in the hollows between them.
+    for (const [row, count] of [5, 4].entries())
+      for (let k = 0; k < count; k++)
+        bundle.add({
+          foot: new Vector3(
+            -0.075 + (random() - 0.5) * 0.006,
+            0.0015 + row * 0.0026,
+            (k - (count - 1) / 2) * 0.003,
+          ),
+          way: new Vector3(1, 0, (random() - 0.5) * 0.02).normalize(),
+          stem: 0.03,
+          coat: 0.108,
+          state: "fresh",
+          radius: 0.0015,
+        });
+    bundle.mesh(`${root.name}_sticks`, this.scene, jossMaterial(this.scene)).parent = root;
     // Red-and-gold printed `ធូបក្រអូប · PHNOM PENH` paper collar wrap around the bundle
     const wrap = CreateCylinder(
       `${root.name}_incense_collar`,
@@ -565,8 +560,8 @@ export class OfferingModels {
       this.scene,
     );
     wrap.rotation.z = Math.PI / 2;
-    wrap.scaling.set(0.32, 1.0, 1.25);
-    wrap.position.set(-0.012, 0.002, 0);
+    wrap.scaling.set(0.62, 1.0, 1.45);
+    wrap.position.set(-0.012, 0.0029, 0);
     wrap.material = this.collar;
     wrap.parent = root;
   }

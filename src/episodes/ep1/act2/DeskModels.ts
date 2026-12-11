@@ -13,6 +13,7 @@ import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Axis, Space } from "@babylonjs/core/Maths/math.axis";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
@@ -22,6 +23,11 @@ import { villageBrandTextureUrl, type VillageBrandId } from "../village/VillageB
 
 /** The house's floor over the funeral (tools/areas/stilt_house.py FLOOR). */
 const HOUSE_FLOOR = 2.5;
+
+/** Beside the gramophone, clear of both the study's doorways (Babylon x, z). */
+const LISTENING_SEAT = { x: 3.05, z: -26.75 };
+/** West of the wardrobe, under the dancer's print. */
+const STUDY_SHELVES = { x: 5.3, z: -23.46, books: -0.08 };
 
 /** The protective thread's corners round the coffin (Blender x, y), just outside the four
  * corner incense sticks (interact_incense_0..3) and clear of the stilts at (0, 18), (3, 18). */
@@ -54,6 +60,28 @@ function centreOnFloor(meshes: readonly AbstractMesh[]): Vector3 {
 const KEY_PANEL_RAISE = 0.34;
 
 /** Period props at real scale with Poly Haven PBR maps, Hero 202 ink bottle & aged Khmer Journal B. */
+/**
+ * The painted shelves make room for Sok's wardrobe beside the desk (WARDROBES, H1). They
+ * stood with their back to the room: turned round, his books come with them. Before the
+ * village's upgrades, which put real books where the plain ones stand.
+ */
+export function moveStudyShelves(scene: Scene, meshes: readonly AbstractMesh[]): void {
+  const shelves = scene.getTransformNodeByName("study_shelves");
+  if (!shelves) return;
+  const at = shelves.getAbsolutePosition().clone();
+  shelves.rotate(Axis.Y, Math.PI, Space.WORLD);
+  shelves.setAbsolutePosition(new Vector3(STUDY_SHELVES.x, at.y, STUDY_SHELVES.z));
+  shelves.computeWorldMatrix(true);
+  for (const mesh of meshes)
+    if (mesh.name.startsWith("study_books")) {
+      const books = mesh.getAbsolutePosition();
+      mesh.setAbsolutePosition(
+        books.add(new Vector3(STUDY_SHELVES.x - at.x, 0, STUDY_SHELVES.books)),
+      );
+      mesh.computeWorldMatrix(true);
+    }
+}
+
 export class DeskModels {
   readonly compartment: TransformNode;
   readonly panel: TransformNode;
@@ -155,15 +183,12 @@ export class DeskModels {
     this.buildDesk();
     this.buildJournal();
 
+    // His armchair is the gramophone's listening seat, across the room from the desk: by
+    // the desk it stood in the study's doorway (December 2026).
     const chair = scene.getTransformNodeByName("prop_chinese_armchair");
     if (chair) {
       const at = chair.getAbsolutePosition();
-      this.desk.computeWorldMatrix(true);
-      const to = Vector3.TransformCoordinates(
-        new Vector3(1.25, 0, 0.1),
-        this.desk.getWorldMatrix(),
-      );
-      chair.setAbsolutePosition(new Vector3(to.x, at.y, to.z));
+      chair.setAbsolutePosition(new Vector3(LISTENING_SEAT.x, at.y, LISTENING_SEAT.z));
     }
 
     const photo = area.level.interactables.find((m) => m.name === "interact_portrait");
@@ -537,6 +562,19 @@ export class DeskModels {
   }
 
   private buildCompartment(): void {
+    // Cut into the altar, so it is the altar's own teak and rosewood (village/HallAltar.ts).
+    const wood = this.pbrTex("altar_teak", "al_teak_bc", "al_teak_n", {
+      albedoHex: "#dcd2c6",
+      roughness: 0.6,
+      metallic: 0,
+      bumpLevel: 0.2,
+    });
+    const edge = this.pbrTex("altar_rosewood", "al_rosewood_bc", "al_rosewood_n", {
+      albedoHex: "#e6dcd4",
+      roughness: 0.5,
+      metallic: 0,
+      bumpLevel: 0.14,
+    });
     this.box(
       this.compartment,
       "key_recess_shadow",
@@ -550,7 +588,7 @@ export class DeskModels {
         "altar_recess_stile",
         [0.024, 0.23, 0.055],
         [x, 0.26, 0.012],
-        this.edge,
+        edge,
         0.35,
         true,
       );
@@ -560,25 +598,11 @@ export class DeskModels {
         "altar_recess_rail",
         [0.51, 0.024, 0.055],
         [0, y, 0.012],
-        this.edge,
+        edge,
         0.35,
       );
-    this.uvBox(
-      this.panel,
-      "altar_sliding_inset",
-      [0.463, 0.184, 0.025],
-      [0.235, 0, 0],
-      this.wood,
-      0.4,
-    );
-    this.uvBox(
-      this.panel,
-      "altar_raised_panel",
-      [0.39, 0.12, 0.012],
-      [0.235, 0, 0.017],
-      this.edge,
-      0.4,
-    );
+    this.uvBox(this.panel, "altar_sliding_inset", [0.463, 0.184, 0.025], [0.235, 0, 0], wood, 0.4);
+    this.uvBox(this.panel, "altar_raised_panel", [0.39, 0.12, 0.012], [0.235, 0, 0.017], edge, 0.4);
     for (const y of [-0.059, 0.059]) {
       this.box(this.panel, "panel_hinge", [0.033, 0.028, 0.004], [0.012, y, 0.016], this.brass);
       this.screw(this.panel, [0.012, y, 0.019]);

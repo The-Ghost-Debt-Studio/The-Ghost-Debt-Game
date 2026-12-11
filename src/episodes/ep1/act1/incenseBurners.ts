@@ -1,11 +1,17 @@
 import type { Scene } from "@babylonjs/core/scene";
-import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Area } from "@/core/areaLoader";
+import { JossBundle, jossMaterial } from "@/shared/JossSticks";
 import { RelicCraft } from "@/shared/RelicCraft";
+import { villageBrandTextureUrl, type VillageBrandId } from "../village/VillageBrandLibrary";
+
+const tips = new WeakMap<TransformNode, Vector3[]>();
+/** Where each of a pot's sticks burns, in the world. */
+export const burnerTips = (marker: TransformNode): readonly Vector3[] => tips.get(marker) ?? [];
 
 /** A glazed clay pot's profile, base to rim and down inside to the sand: radius, height (m). */
 const POT: [number, number][] = [
@@ -23,6 +29,14 @@ const POT: [number, number][] = [
 ];
 const SAND_AT = 0.168;
 const STICK = 0.27;
+/** The bare bamboo below the paste. */
+const STEM = 0.06;
+/** The parts of a pot's sticks, by mesh name (Vigil.makeBurner). */
+export const BURNER_PARTS = {
+  stem: "incense_stems",
+  coat: "incense_sticks",
+  tip: "incense_embers",
+} as const;
 /** Three sticks to a pot, as they are offered to the dead: lean along x and z. */
 const STICKS: [number, number, number, number][] = [
   [0, 0.016, 0, 0.05],
@@ -34,7 +48,6 @@ const STICKS: [number, number, number, number][] = [
  * The four corner burners round the coffin. The level holds only their markers
  * (`interact_incense_0…3`), so nothing showed where to renew the vigil's incense and there
  * was nothing to use: each marker gets a clay pot of sand with three burning sticks.
- * `Vigil.makeBurner` finds the parts by their materials' names.
  */
 export function buildIncenseBurners(
   scene: Scene,
@@ -48,14 +61,31 @@ export function buildIncenseBurners(
     material.name = name;
     return material;
   };
-  const clay = craft.mat("incense_pot", "#5b3527", 0.5);
+  const textured = (
+    material: PBRMaterial,
+    map: "weathered_terracotta" | "fu_ash",
+    around: number,
+    up: number,
+  ): PBRMaterial => {
+    const load = (id: VillageBrandId): Texture => {
+      const texture = new Texture(villageBrandTextureUrl(id), scene);
+      texture.uScale = around;
+      texture.vScale = up;
+      texture.anisotropicFilteringLevel = 4;
+      return texture;
+    };
+    material.albedoTexture = load(`${map}_bc`);
+    material.bumpTexture = load(`${map}_n`);
+    return material;
+  };
+  const clay = textured(craft.mat("incense_pot", "#b58a74", 0.78), "weathered_terracotta", 3, 1);
   clay.backFaceCulling = false;
-  const sand = named(craft.mat("incense_sand", "#8d8472", 1), "M_incense_sand");
-  const stick = named(craft.mat("incense_stick", "#7a3a22", 0.95), "M_incense");
-  const ember = named(craft.mat("incense_ember", "#ff5a1c", 1), "M_ember");
-  ember.emissiveColor = new Color3(1, 0.22, 0.04);
-  ember.emissiveIntensity = 2.5;
-
+  const sand = textured(
+    named(craft.mat("incense_sand", "#d8cdb8", 1), "M_incense_sand"),
+    "fu_ash",
+    1,
+    1,
+  );
   for (const { node, position } of markers) {
     // Already modelled in the level: leave it.
     if (node.getChildMeshes(false).length) continue;
@@ -68,31 +98,33 @@ export function buildIncenseBurners(
     craft.finish(pot, root, [0, 0, 0], clay);
     craft.cylinder(root, "incense_sand", 0.205, 0.012, [0, SAND_AT - 0.006, 0], sand);
 
-    const sticks: Mesh[] = [];
-    const tips: Mesh[] = [];
-    for (const [x, z, leanX, leanZ] of STICKS) {
-      const s = craft.cylinder(root, "incense_stick", 0.0055, STICK, [0, 0, 0], stick);
-      s.setPivotPoint(new Vector3(0, -STICK / 2, 0));
-      s.position.set(x, SAND_AT + STICK / 2 - 0.01, z);
-      s.rotation.set(leanZ, 0, -leanX);
-      sticks.push(s);
-      const tip = Vector3.TransformCoordinates(
-        new Vector3(0, STICK / 2, 0),
-        s.computeWorldMatrix(true),
-      );
-      tips.push(
-        craft.sphere(root, "incense_ember", [0.009, 0.014, 0.009], [tip.x, tip.y, tip.z], ember),
-      );
-    }
-    // One mesh each: the vigil shortens the sticks, and lowers the embers, together.
-    for (const parts of [sticks, tips]) {
-      const merged = Mesh.MergeMeshes(parts, true, true);
-      if (!merged) continue;
-      merged.name = parts === sticks ? "incense_sticks" : "incense_embers";
-      merged.parent = root;
+    // A mesh each: the vigil burns the paste down, and lowers the embers with it.
+    const ends: Vector3[] = [];
+    for (const part of ["stem", "coat", "tip"] as const) {
+      const bundle = new JossBundle(Math.round(position.x * 31 + position.z * 17));
+      for (const [x, z, leanX, leanZ] of STICKS) {
+        const end = bundle.add(
+          {
+            foot: new Vector3(x, SAND_AT - 0.01, z),
+            way: new Vector3(leanX, 1, leanZ).normalize(),
+            stem: STEM,
+            coat: STICK - STEM,
+            state: "lit",
+            ash: 0.013,
+            radius: 0.0024,
+          },
+          [part],
+        );
+        if (part === "tip") ends.push(end);
+      }
+      bundle.mesh(BURNER_PARTS[part], scene, jossMaterial(scene)).parent = root;
     }
     // The marker's own frame mirrors (glTF): set the pot down in the world, then hang it there.
     root.position.set(position.x, groundAt(position.x, position.z), position.z);
+    tips.set(
+      node,
+      ends.map((end) => end.add(root.position)),
+    );
     root.setParent(node, true);
   }
 }

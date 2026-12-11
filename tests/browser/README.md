@@ -134,9 +134,10 @@ Open `/tests/browser/walker.html?start=act1`. The page uses the isolated databas
 the caught path and H1 hiding. It checks the stored checkpoint, room spawn,
 inventory and respect restoration, minimum lamp oil, movement/menu gates, the
 actual wardrobe interaction ray and Havok stability inside the cabinet. The
-walker traverses the real stairs and hall at its production speed, including the
-four-second pause at Sok’s door. A second link checks completed CP3 restoration;
-its H2 link runs a fresh encounter with the hall wardrobe.
+walker makes her whole round at its production speed (three to four minutes: Sok’s desk,
+Kanha’s bed, the washing room, the hall), and the page holds Sora’s breath while she
+listens at the slats. A second link checks completed CP3 restoration; its H2 link runs a
+fresh encounter with the wardrobe in Kanha’s room. H1 stands in Sok’s study, by the desk.
 
 The encounter starts after the recording is heard, with the notebook closed, as
 Sora approaches the hall. E enters a wardrobe, F puts out the lamp, and E or Escape

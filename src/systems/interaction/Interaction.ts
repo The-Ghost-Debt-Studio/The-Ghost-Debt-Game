@@ -31,6 +31,8 @@ interface Target {
   id: string;
   meshes: AbstractMesh[];
   hintMeshes: AbstractMesh[];
+  /** How much of the warm light its faces take (0–1); the contour is always whole. */
+  glow: number;
 }
 
 /** Every mesh under `node`, and the node itself if it is one. */
@@ -125,17 +127,24 @@ export class Interaction {
   }
 
   /** Makes the whole node usable. Large props may limit the visual cue to a
-   * small detail without narrowing their reach or interaction ray. */
-  add(id: string, node: Node | AbstractMesh[], hintMeshes?: readonly AbstractMesh[]): void {
+   * small detail without narrowing their reach or interaction ray, or take less of its
+   * light (`glow`): in a dark room it would bleach a whole cabinet white. */
+  add(
+    id: string,
+    node: Node | AbstractMesh[],
+    hintMeshes?: readonly AbstractMesh[],
+    glow = 1,
+  ): void {
     this.remove(id);
     const meshes = Array.isArray(node) ? node : meshesOf(node);
     const visualMeshes = meshes.filter(
       (m) =>
         !m.name.endsWith("_contact_shadow") && !(m.material?.disableDepthWrite && !m.isPickable),
     );
-    const target = {
+    const target: Target = {
       id,
       meshes,
+      glow,
       hintMeshes: hintMeshes ? visualMeshes.filter((m) => hintMeshes.includes(m)) : visualMeshes,
     };
     this.targets.set(id, target);
@@ -268,7 +277,10 @@ export class Interaction {
       material.getClassName().startsWith("PBR") ||
       material.getClassName() === "StandardMaterial"
     ) {
-      new InteractionHint(material, (mesh) => this.hintStrength.get(mesh) ?? 0);
+      new InteractionHint(material, (mesh) => {
+        const strength = this.hintStrength.get(mesh);
+        return strength ? strength * (this.byMesh.get(mesh.uniqueId)?.glow ?? 1) : 0;
+      });
       material.markAsDirty(Material.MiscDirtyFlag);
     }
   }

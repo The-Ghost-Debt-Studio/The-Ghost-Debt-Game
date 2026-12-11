@@ -119,11 +119,21 @@ describe("Episode 1 village visual fixes & hint guide", () => {
     expect(norms).not.toBeNull();
     // Center tabletop vertex 0 normal must point straight UP (+Y)
     expect(norms![1]).toBeGreaterThan(0.95);
-    // Mid-skirt vertex on front (+Z) edge must point outward (+Z)
-    const nPerim = 96;
-    const stride = nPerim + 1;
-    const frontSkirtIdx = 1 + 10 * stride + Math.floor(nPerim * 0.12);
-    expect(norms![frontSkirtIdx * 3 + 2]).toBeGreaterThan(0.8);
+    // Every mid-skirt vertex near the middle of the front (+Z) edge must point outward (+Z)
+    const spots = newCloth!.getVerticesData(VertexBuffer.PositionKind)!;
+    const local = newCloth!.getWorldMatrix().clone().invert();
+    const middle = Vector3.TransformCoordinates(new Vector3(-1.5, cb.centerWorld.y, 0), local);
+    const front = Math.max(...spots.filter((_, n) => n % 3 === 2));
+    const outward: number[] = [];
+    for (let i = 0; i < spots.length; i += 3)
+      if (
+        Math.abs(spots[i] - middle.x) < 0.4 &&
+        Math.abs(spots[i + 1] - middle.y) < 0.1 &&
+        front - spots[i + 2] < 0.04
+      )
+        outward.push(norms![i + 2]);
+    expect(outward.length).toBeGreaterThan(5);
+    expect(Math.min(...outward)).toBeGreaterThan(0.8);
     // Silk runner center tabletop vertex must point straight UP (+Y)
     const runner = container.meshes.find(
       (m): m is Mesh => m instanceof Mesh && m.name === "vreal_fu_table_silk_runner",

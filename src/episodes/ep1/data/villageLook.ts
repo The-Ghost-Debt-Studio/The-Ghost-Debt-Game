@@ -28,6 +28,24 @@ export const VILLAGE_NIGHT: Look = {
   nightSightIntensity: 2.15,
 };
 
+/** Shut in a wardrobe, looking out between its slats: the room before her, dim but whole. */
+export const SLATS = { sightRange: 7.5, sight: 2.6, exposure: 1.35 } as const;
+
+/**
+ * With her lamp out (the user, December 2026: "user can even play without lamp"). Her eyes
+ * used to open as the lamp went out, until the dark was easier to see in than the lamplight.
+ * Now they find only what is close enough to touch: enough to hide, to creep along a wall
+ * and to reach for the matches, never enough to search a room or cross the yard by.
+ */
+export const LAMP_OUT = {
+  /** How far (m) shapes still show about her. */
+  sightRange: 3.4,
+  /** Of the night sight's strength, the share left. */
+  sight: 0.5,
+  /** The eye's exposure against the lamplit one. */
+  exposure: 0.86,
+} as const;
+
 /**
  * The night grade with warm shadows: candlelit browns where the night has blue-teal.
  * Under the house the approved previews are all candle orange and black.

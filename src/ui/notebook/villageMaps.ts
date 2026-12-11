@@ -278,7 +278,7 @@ function housePlan(at: Spot, sokOpen: boolean): NotebookMap {
       "stairs",
     );
   plan.rect(-0.95, 0.95, -17.4, -16.7, "altar");
-  plan.rect(7.25, 7.85, -29.7, -28.3, "furniture");
+  plan.rect(3.54, 4.5, -24.3, -23.5, "furniture");
   plan.rect(-7.85, -7.25, -26.9, -25.5, "furniture");
 
   plan.label(0, -8.2, "VERANDA", "major");
@@ -305,7 +305,7 @@ function housePlan(at: Spot, sokOpen: boolean): NotebookMap {
     bindingOffset: 0,
     shapes: plan.shapes,
     description:
-      "North is up. This is the upper floor. The hall and its altar are in the middle; the long corridor to the back rooms starts behind the altar. The kitchen house is west, across the walkway. Wardrobes stand in Sok’s bedroom and Kanha’s room. The coffin and the water jars are below, under the house: take the front stairs, the rear stairs or the hall trapdoor. The red dot is you.",
+      "North is up. This is the upper floor. The hall and its altar are in the middle; the long corridor to the back rooms starts behind the altar. The kitchen house is west, across the walkway. Wardrobes stand beside the desk in Sok’s study and in Kanha’s room. The coffin and the water jars are below, under the house: take the front stairs, the rear stairs or the hall trapdoor. The red dot is you.",
     northAngle: 0,
     spreadMode: "panoramic",
     legend: ["you", "stairs"],

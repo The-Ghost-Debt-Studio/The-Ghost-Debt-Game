@@ -6,6 +6,7 @@ import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import type { Game } from "@/core/Game";
 import { loadArea, type Area } from "@/core/areaLoader";
+import { refineStudioIncense } from "./StudioIncense";
 import { meshesOf } from "@/systems/interaction/Interaction";
 import type { BusName, SpatialOptions } from "@/audio/AudioSystem";
 import { seededRandom } from "@/audio/synth";
@@ -30,6 +31,7 @@ import { InkMarks } from "./InkMarks";
 import { language, t, type StringKey } from "@/data/strings";
 import { Objectives, type Objective } from "@/ui/html/StoryUi";
 import { StudioDetails } from "./StudioDetails";
+import { CarvedWardrobe } from "../entities/CarvedWardrobe";
 import { StudioScares } from "./StudioScares";
 import { StudioQuests, type StudioQuestAction } from "./StudioQuests";
 import { STUDIO_DOORS, studioSpaceAt, type StudioDoorId } from "../data/studioScares";
@@ -44,6 +46,9 @@ import { EpisodeClockUi } from "../clock/EpisodeClock";
 const ILLUSTRATION = "interact_illustration";
 const DRAWER = "interact_drawer";
 const DOOR = "interact_door";
+/** Sora's wardrobe in the bedroom: its floor centre, where the old box stood. */
+const WARDROBE = "interact_wardrobe_sora";
+const WARDROBE_AT = new Vector3(-0.315, 0, -11.445);
 /** The stair gate swung wide open over the stairs on its east post hinges (rad, ~77°). */
 export const GATE_OPEN = 1.35;
 
@@ -168,6 +173,7 @@ export class Prologue {
   /** The stair gate's swing (rad, 0 shut and latched). */
   private gateAngle = 0;
   private gateHinge: StairGateHinge | null = null;
+  private wardrobe: CarvedWardrobe | null = null;
   private wasFlashing = false;
   private readonly thunderTimers = new Set<ReturnType<typeof setTimeout>>();
   private readonly taking = new Set<string>();
@@ -189,6 +195,7 @@ export class Prologue {
   async load(): Promise<void> {
     const game = this.game;
     this.area = await loadArea(game.scene, "ep1", "ep1_area_studio", {
+      beforeBatch: (container) => refineStudioIncense(game.scene, container),
       cellSize: 10,
       planar: true,
       keep: [
@@ -228,9 +235,12 @@ export class Prologue {
         "mattress",
         "pillow",
         "krama_folded",
+        // The plain box in the bedroom gives way to Sora's carved one (placeWardrobe).
+        /^wardrobe_/,
         /^bath_(soap_dish|soap_bar|tumbler|toothbrush|amber_|green_|comb|razor|spare_soap|tin_powder|tp_roll|scrub_)/,
       ],
     });
+    await this.placeWardrobe();
     this.details = new StudioDetails(game.scene, this.area);
     // Contact shadows and generous targets for what Sora takes (nothing is baked under them).
     this.details.groundPickups();
@@ -417,6 +427,7 @@ export class Prologue {
       if (id === DOOR) {
         game.hints.show(this.stairGateHint(), 6);
       }
+      if (id === WARDROBE) game.hints.show(this.wardrobeHint(), 5);
       if (isStudioDoor(id)) {
         if (this.scares?.isDoorLocked?.(id)) {
           game.hints.show("hint.doorStuck", 3);
@@ -531,6 +542,11 @@ export class Prologue {
     this.bell.update(dt);
     this.scares.update(dt, this.ringing);
     this.quests.update(dt);
+    if (this.wardrobe) {
+      this.wardrobe.update(dt);
+      const clear = this.wardrobe.pushBack(game.player.feet, dt);
+      if (clear && !game.cutscene) game.player.teleport(clear);
+    }
     this.clock?.update(dt);
     // Smoothly shift room reverb & street-rain occlusion between front studio, back room & tiled bathroom.
     game.audio?.setSpace(studioSpaceAt(game.camera.globalPosition), 1.6);
@@ -775,6 +791,13 @@ export class Prologue {
         this.scares?.faucetIsRunning ? "hint.bathFaucetTurnOff" : "hint.bathFaucetTurnOn",
         4,
       );
+      return;
+    }
+    if (id === WARDROBE && this.wardrobe) {
+      const opening = !this.wardrobe.isOpen;
+      this.wardrobe.target = opening ? 1 : 0;
+      this.scares?.playCupboard(this.wardrobe.root.position, opening);
+      game.hints.show(this.wardrobeHint(), 4);
       return;
     }
     if (isStudioDoor(id)) {
@@ -1057,6 +1080,20 @@ export class Prologue {
   }
 
   /** Freezes non-moving kept GLB fixtures and disables picking on purely decorative meshes. */
+  /** Sora's own wardrobe, where the area's plain teak box stood; its collider stays. */
+  private async placeWardrobe(): Promise<void> {
+    const scene = this.game.scene;
+    const asset = await CarvedWardrobe.load(scene, "sora");
+    const old = scene.meshes.filter((m) => m.name.startsWith("wardrobe_"));
+    for (const mesh of old) mesh.dispose();
+    this.wardrobe = new CarvedWardrobe(scene, asset, "sora", WARDROBE, WARDROBE_AT, -Math.PI / 2);
+    this.game.interaction.add(WARDROBE, this.wardrobe.root, this.wardrobe.handles);
+  }
+
+  private wardrobeHint(): StringKey {
+    return this.wardrobe?.isOpen ? "hint.wardrobeShut" : "hint.wardrobeOpen";
+  }
+
   private freezeStaticStudioDecor(): void {
     const staticDecor =
       /^(bath_win_louvre_|bath_lamp_|poster90_|sconce_|airwell_bulb|back_room_pendant|desk_lamp_|window_glass)/;

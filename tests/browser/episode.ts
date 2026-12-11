@@ -427,7 +427,15 @@ async function run() {
       game.toggleSatchel();
       game.toggleSketchbook();
       assert(!game.satchel.isOpen && !game.sketchbook?.isOpen, "threat gates menus");
-      await wait(() => game.flags.get("ep1.walker.complete", false), "walker full patrol", 90000);
+      const breath = setInterval(
+        () =>
+          window.dispatchEvent(
+            new KeyboardEvent(w.inspectingWardrobe ? "keydown" : "keyup", { code: "Space" }),
+          ),
+        50,
+      );
+      await wait(() => game.flags.get("ep1.walker.complete", false), "walker full patrol", 280000);
+      clearInterval(breath);
       key("KeyE");
       await free();
       assert(!game.hiding && !game.threatActive, "survival releases hiding and threat gates");

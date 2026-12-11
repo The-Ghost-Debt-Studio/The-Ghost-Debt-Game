@@ -20,7 +20,7 @@ import { blendPathGround } from "./pathGround";
 import { GROW_FOREST, PLAY } from "../data/forestBorder";
 import { ROOFS } from "../data/farmLayout";
 import { DAWN_LOOK } from "@/render/nightLook";
-import { FUNERAL_LOOK, HOUSE_LOOK, VILLAGE_NIGHT } from "../data/villageLook";
+import { FUNERAL_LOOK, HOUSE_LOOK, LAMP_OUT, SLATS, VILLAGE_NIGHT } from "../data/villageLook";
 import { NIGHT_GRADE } from "@/render/nightGrade";
 import { GROUND_MIST } from "../data/forestAtmosphere";
 import { forestMistField, spawnForestWisp } from "./forestMist";
@@ -47,7 +47,7 @@ import { SokInvestigation } from "../act2/SokInvestigation";
 import { WalkerModels } from "../act2/WalkerModels";
 import { HallwayWalker } from "../act2/HallwayWalker";
 import { CP3_FEET, CP3_YAW } from "../data/walker";
-import { DeskModels } from "../act2/DeskModels";
+import { DeskModels, moveStudyShelves } from "../act2/DeskModels";
 import { DeskInvestigation } from "../act2/DeskInvestigation";
 import { CP4_FEET, CP4_YAW, FAILING_LAMPS } from "../data/desk";
 import { HuntModels } from "../act3/HuntModels";
@@ -82,11 +82,17 @@ import { KrasueObstacles } from "../village/KrasueObstacles";
 import { VillagePuzzles } from "../village/VillagePuzzles";
 import { openWalkableShopInteriors } from "../village/openShopInteriors";
 import { buildVillageKhmerProps } from "../village/VillageKhmerProps";
+import { buildFuneralCanopy } from "../village/FuneralCanopy";
+import { refineVillageIncense, VillageIncense, type BurningTip } from "../village/VillageIncense";
+import { applyFuneralTextures } from "../village/FuneralTextures";
+import { ALTAR_GLOW, refineHallAltar } from "../village/HallAltar";
+import { refineShrines } from "../village/ShrineOfferings";
 import { applyVillageRealisticUpgrades } from "../village/VillageRealisticUpgrades";
 import { EpisodeClockUi } from "../clock/EpisodeClock";
 import { Objectives } from "@/ui/html/StoryUi";
 import type { StringKey } from "@/data/strings";
 import { villageObjectives } from "./villageObjectives";
+import { ChaseMusic } from "../audio/ChaseMusic";
 import { SurvivalAudio } from "../audio/SurvivalAudio";
 import { ActThreeEscape } from "../act3/ActThreeEscape";
 import { SurvivalOverlay } from "@/ui/html/SurvivalOverlay";
@@ -121,6 +127,7 @@ export class ActOne {
   private sky!: StormSky;
   border!: ForestBorder;
   funeralRoom!: FuneralRoom;
+  private incense!: VillageIncense;
   private firePotBase: Vector3 | null = null;
   grass: TallGrass | null = null;
   readonly draught = new Draught();
@@ -145,6 +152,7 @@ export class ActOne {
   villageAudio!: VillageAudio;
   voice!: VillageVoice;
   survivalAudio!: SurvivalAudio;
+  chaseMusic!: ChaseMusic;
   horror!: VillageHorrorDirector;
   krasueObstacles!: KrasueObstacles;
   hintGuide!: VillageHintGuide;
@@ -169,6 +177,7 @@ export class ActOne {
   private candlelit = 0;
   private housebound = 0;
   private lampOffAdapt = 0;
+  private slats = 0;
   private readonly objectives = new Objectives();
   private objectivesVisible = false;
   private objectivesDirty = true;
@@ -200,6 +209,7 @@ export class ActOne {
 
   async load(): Promise<void> {
     const game = this.game;
+    const burning: BurningTip[] = [];
     this.border = new ForestBorder(game.scene, game.preset);
     const structGuard =
       /(wall|roof|floor|ceiling|beam|joist|rafter|stilt|post|stair|window|shutter|veranda|balcony|porch|eave|gable|truss|gutter|facade|frame|curtain|cloth|ground|track|water|paddy)/i;
@@ -276,6 +286,9 @@ export class ActOne {
           mesh.isPickable = false;
           mesh.setEnabled(false);
         }
+        moveStudyShelves(game.scene, container.meshes);
+        buildFuneralCanopy(game.scene, container);
+        applyFuneralTextures(game.scene, container);
         const realisticUpgrades = applyVillageRealisticUpgrades(
           game.scene,
           container,
@@ -285,6 +298,9 @@ export class ActOne {
             : 8,
         );
         this.firePotBase = realisticUpgrades.firePotBase;
+        burning.push(...refineVillageIncense(game.scene, container));
+        refineHallAltar(game.scene, container);
+        refineShrines(game.scene, container);
         game.scene.onDisposeObservable.addOnce(() => realisticUpgrades.dispose());
       },
     });
@@ -326,17 +342,18 @@ export class ActOne {
     }
     game.fallGuard.bounds = PLAY;
 
-    const [, , , preay] = await Promise.all([
+    const [, , , preay, wardrobes] = await Promise.all([
       ShadowFigure.prepare(game.scene),
       PhraPhum.prepare(game.scene),
       KrasueFlyer.prepare(game.scene),
       Preay.load(game.scene),
+      WalkerModels.loadWardrobes(game.scene),
     ]);
 
     const offeringModels = new OfferingModels(game.scene);
     offeringModels.replacePickups(this.area);
     const sokModels = new SokRoomModels(game.scene, this.area);
-    const walkerModels = new WalkerModels(game.scene, this.area, preay);
+    const walkerModels = new WalkerModels(game.scene, this.area, preay, wardrobes);
     const deskModels = new DeskModels(game.scene, this.area);
     const huntModels = new HuntModels(game.scene, this.area, preay, (x, z) =>
       this.border.groundAt(x, z),
@@ -352,6 +369,13 @@ export class ActOne {
       this.firePotBase,
     );
     game.scene.onDisposeObservable.addOnce(() => this.funeralRoom.dispose());
+    this.incense = new VillageIncense(
+      game.scene,
+      this.area,
+      burning,
+      game.preset.name === "low" || game.device.formFactor === "phone",
+    );
+    game.scene.onDisposeObservable.addOnce(() => this.incense.dispose());
     const isPhone = game.device.formFactor === "phone";
     const isTablet = game.device.formFactor === "tablet";
     const isLow = game.preset.name === "low";
@@ -452,6 +476,7 @@ export class ActOne {
     addKitchenMatches(game.scene, this.area);
     for (const { name, node } of this.area.level.interactables) {
       if (game.flags.get(`ep1.pickup.${name}`, false)) node.setEnabled(false);
+      else if (name === "interact_altar") game.interaction.add(name, node, undefined, ALTAR_GLOW);
       else game.interaction.add(name, node);
     }
     // Forgiving E-press assist for small offerings/props (matches studio packing UX)
@@ -473,7 +498,7 @@ export class ActOne {
     this.voice = new VillageVoice(game, this.villageAudio);
     this.barnGate = new BarnGate(game, this.area);
     this.trapdoor = new Trapdoor(game, this.area);
-    this.vigil = new Vigil(game, this.area, this.lights);
+    this.vigil = new Vigil(game, this.area, this.lights, this.incense.smoke);
     await this.vigil.load();
 
     this.night = new NightLife(game, this.area, () =>
@@ -508,6 +533,7 @@ export class ActOne {
       this.objectives.dispose();
       this.survivalUi.dispose();
       this.survivalAudio?.dispose();
+      this.chaseMusic?.dispose();
       this.voice?.dispose();
       this.vigil?.dispose();
       this.drips?.dispose();
@@ -536,6 +562,7 @@ export class ActOne {
     });
 
     this.survivalAudio = new SurvivalAudio(game.audio);
+    this.chaseMusic = new ChaseMusic(game.audio);
     game.player.staminaEnabled = true;
     game.player.resetStamina();
     game.player.onExhausted = () => this.survivalAudio.playGasp(0.82);
@@ -598,6 +625,7 @@ export class ActOne {
       this.villageAudio,
       this.survivalAudio,
     );
+    this.walker.trapdoorOpen = () => this.trapdoor.isOpen;
     this.desk = new DeskInvestigation(
       game,
       this.area,
@@ -637,6 +665,7 @@ export class ActOne {
       () => this.beats.saveProgress(),
       this.voice,
     );
+    this.escape.trapdoorOpen = () => this.trapdoor.isOpen;
     this.resolution = new DawnResolution(
       game,
       () => this.beats.captureProgress(),
@@ -692,6 +721,7 @@ export class ActOne {
     };
 
     this.saveShrine = new PhraPhum(game, SAVE_SHRINE_POSITION);
+    for (const { at } of this.saveShrine.burning) this.incense.add(at);
     new SavePoint(
       game,
       "interact_save_courtyard",
@@ -872,31 +902,33 @@ export class ActOne {
       night + (funeral - night) * k + (house - night) * h;
     this.lights.indoors = indoors;
 
-    // Continuous peripheral moonlit night vision across the whole village (outdoors, small houses,
-    // main house & attic), smoothly expanding whenever Sora's lamp is dim or extinguished.
+    // Her night eyes: a cool rim about the lamp's pool, shrinking to arm's reach (LAMP_OUT)
+    // when the lamp goes out. Without it the village is as black as it ought to be.
     sight.diffuse.set(
       0.58 + 0.2 * k * (1 - lampOff * 0.72) + 0.05 * lampOff,
       0.67 + 0.02 * k + 0.06 * lampOff,
       0.83 - 0.26 * k * (1 - lampOff * 0.72) + 0.07 * lampOff,
     );
-    const baseSight =
-      VILLAGE_NIGHT.nightSightIntensity * mix(1, FUNERAL_LOOK.nightSight, HOUSE_LOOK.nightSight);
-    atmosphere.nightSightFloor = 0.26 + 0.74 * lampOff;
-    atmosphere.nightSightIntensity = Math.max(
-      baseSight,
-      VILLAGE_NIGHT.nightSightIntensity * (0.62 + 1.05 * lampOff),
-    );
-    sight.range = VILLAGE_NIGHT.nightSightRange + 5.5 * lampOff;
+    const out = (lit: number, dark: number) => lit + (dark - lit) * lampOff;
+    atmosphere.nightSightFloor = out(0.26, 1);
+    atmosphere.nightSightIntensity =
+      VILLAGE_NIGHT.nightSightIntensity *
+      out(mix(1, FUNERAL_LOOK.nightSight, HOUSE_LOOK.nightSight), LAMP_OUT.sight);
+    sight.range = out(VILLAGE_NIGHT.nightSightRange, LAMP_OUT.sightRange);
 
-    const baseExp = mix(
-      VILLAGE_NIGHT.baseExposure,
-      FUNERAL_LOOK.baseExposure,
-      HOUSE_LOOK.baseExposure,
-    );
-    const maxExp = mix(VILLAGE_NIGHT.maxExposure, FUNERAL_LOOK.maxExposure, HOUSE_LOOK.maxExposure);
-    const darkFloorMax = indoors > 0.3 ? 2.45 : 2.95;
-    atmosphere.baseExposure = baseExp + 0.22 * lampOff;
-    atmosphere.maxExposure = Math.max(maxExp, maxExp + (darkFloorMax - maxExp) * lampOff);
+    // In a wardrobe her eyes settle on what shows between the slats (its own boards stay black).
+    const peering = this.walker?.hiding.inside ? 1 : 0;
+    this.slats += (peering - this.slats) * Math.min(1, dt * 1.6);
+    if (this.slats > 0.001) {
+      sight.range += (SLATS.sightRange - sight.range) * this.slats;
+      atmosphere.nightSightIntensity *= 1 + (SLATS.sight - 1) * this.slats;
+    }
+
+    const eye = out(1, LAMP_OUT.exposure) * (1 + (SLATS.exposure - 1) * this.slats);
+    atmosphere.baseExposure =
+      eye * mix(VILLAGE_NIGHT.baseExposure, FUNERAL_LOOK.baseExposure, HOUSE_LOOK.baseExposure);
+    atmosphere.maxExposure =
+      eye * mix(VILLAGE_NIGHT.maxExposure, FUNERAL_LOOK.maxExposure, HOUSE_LOOK.maxExposure);
     if (h > k) atmosphere.blendGrade(NIGHT_GRADE, HOUSE_LOOK.grade, h);
     else atmosphere.blendGrade(NIGHT_GRADE, FUNERAL_LOOK.grade, k);
   }
@@ -1288,6 +1320,24 @@ export class ActOne {
     await this.beats.begin();
   }
 
+  /** Whoever is after Sora now, the nearest of them. */
+  private hunter(eye: Vector3): { from: Vector3 | null; distance: number } {
+    let from: Vector3 | null = null;
+    let distance = Infinity;
+    const after = (hunting: boolean, at: Vector3) => {
+      const d = Vector3.Distance(eye, at);
+      if (hunting && d < distance) [from, distance] = [at, d];
+    };
+    after(this.walker.brain.hunting, this.walker.brain.position);
+    after(this.hunt.brain.state === "chasing", this.hunt.brain.position);
+    after(this.escape.brain.active, this.escape.brain.position);
+    after(
+      this.krasue.brain.hunting || this.krasue.brain.state === "approaching",
+      this.krasue.brain.position,
+    );
+    return { from, distance };
+  }
+
   private startPrewarmAudio(): NonNullable<ActOne["warmupAudio"]> {
     const audio = this.game.audio;
     this.score = new DreadScore(audio);
@@ -1437,6 +1487,14 @@ export class ActOne {
     this.clock.update(dt);
     this.draught.update(dt, game.player.feet);
     this.funeralRoom.update(dt, this.lights.tentLevel, this.draught, eye, this.lights.hangingLevel);
+    this.incense.update(
+      dt,
+      this.lights.tentLevel,
+      this.draught,
+      eye,
+      this.vigil.lamp.burning,
+      (ward) => game.flags.get(`ep1.puzzle.ward.${ward}`, false),
+    );
     this.candlelitSight(dt);
     this.grass?.update(dt, eye);
 
@@ -1492,6 +1550,8 @@ export class ActOne {
     );
     const uiPaused = game.paused || game.cutscene || this.puzzles.uiOpen || this.resolution.active;
     game.player.chaseAdrenaline = activeDanger;
+    const hunter = this.hunter(eye);
+    this.chaseMusic.update(dt, { ...hunter, paused: uiPaused });
     this.survivalAudio.update(
       dt,
       activeDanger,
@@ -1623,6 +1683,7 @@ export class ActOne {
     this.krasue.stop();
     this.escape.stop();
     this.survivalAudio.stop();
+    this.chaseMusic.stop();
     this.survivalUi.update({
       stamina: 1,
       exhausted: false,
@@ -1727,6 +1788,7 @@ export class ActOne {
       () => pre?.score ?? this.score.load(ep1AudioUrls("amb_ep1_village_dread")),
       () => pre?.village ?? this.villageAudio.load(),
       () => pre?.survival ?? this.survivalAudio.load(),
+      () => this.chaseMusic.load(),
       () => this.night.makeSounds(),
       () => this.soundscape.makeSounds(),
       () => pre?.wind ?? this.windAudio.makeSounds(),

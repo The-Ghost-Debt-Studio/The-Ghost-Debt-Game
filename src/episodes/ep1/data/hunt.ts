@@ -30,8 +30,11 @@ export const FRAGMENT_IDS = ["brass_key_bow", "brass_key_shaft", "brass_key_bit"
  * - Burst-float surge: brief supernatural lunge (`3.2 m/s`) right when she spots an open lamp
  */
 export const ROAMER_PATROL_SPEED = 1.15;
-export const ROAMER_CHASE_SPEED = 2.65;
-export const ROAMER_SURGE_SPEED = 3.2;
+/** Going to a sound, or looking round the last place she knew of. */
+export const ROAMER_SEARCH_SPEED = 1.95;
+/** Faster than a walk (2.45): only running, and every step of it heard, gets Sora clear. */
+export const ROAMER_CHASE_SPEED = 2.9;
+export const ROAMER_SURGE_SPEED = 3.7;
 
 /** The ground under the back block, between its outer stilts. */
 export const HUNT_AREA = { minX: -8.3, maxX: 8.3, minZ: -34.3, maxZ: -22.0 } as const;

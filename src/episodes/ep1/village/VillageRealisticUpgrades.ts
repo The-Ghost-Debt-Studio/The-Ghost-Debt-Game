@@ -1,3 +1,4 @@
+import { ALTAR_VASES } from "./HallAltar";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
@@ -14,7 +15,10 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
+import { jarWareMaterial } from "@/shared/KhmerJars";
 import { seededRandom } from "@/audio/synth";
+import { boxUvs } from "./FuneralTextures";
+import { frameStandingPhoto, layPictureOn } from "./paperPictures";
 import {
   RealisticPropLibrary,
   buildRealisticBottle,
@@ -361,7 +365,7 @@ export function applyVillageRealisticUpgrades(
     ) {
       m.material = kanhaDrawingMat;
     } else if (mn === "kanha_photo") {
-      m.material = kanhaPhotoMat;
+      customMats.push(...frameStandingPhoto(scene, m, kanhaPhotoMat));
     } else if (
       mn === "hall_tax_receipt" ||
       mn === "vuthy_letter" ||
@@ -369,6 +373,7 @@ export function applyVillageRealisticUpgrades(
       mn === "vuthy_ledger_page_1" ||
       mn === "land_deed"
     ) {
+      layPictureOn(m);
       m.material = oldDocMat;
     } else if (mn === "well_bucket" || mn === "well_iron") {
       // Hide duplicate static well bucket/hook so only VillagePuzzles' animated well rig shows
@@ -876,34 +881,8 @@ export function applyVillageRealisticUpgrades(
   // on the 3 giant outdoor shower jars (`back_shower_jars_body`) at the back of the house!
   const backShowerJars = findMesh("back_shower_jars_body");
   if (backShowerJars) {
-    const sjBc = new Texture(
-      villageBrandTextureUrl("shower_jar_real_bc"),
-      scene,
-      false,
-      false,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    const sjN = new Texture(
-      villageBrandTextureUrl("shower_jar_real_n"),
-      scene,
-      false,
-      false,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    sjN.level = 1.15;
-    swappedTextures.push(sjBc, sjN);
-    const sjMat = new PBRMaterial("M_back_shower_jars_photoreal", scene);
-    sjMat.albedoTexture = sjBc;
-    sjMat.bumpTexture = sjN;
-    sjMat.albedoColor = new Color3(0.94, 0.92, 0.89);
-    sjMat.roughness = 0.82;
-    sjMat.metallic = 0.0;
-    sjMat.clearCoat.isEnabled = true;
-    sjMat.clearCoat.intensity = 0.1;
-    sjMat.clearCoat.roughness = 0.56;
-    sjMat.maxSimultaneousLights = maxLights;
-    customMats.push(sjMat);
-    backShowerJars.material = sjMat;
+    // The same raw stoneware as the village's other unglazed jars, salt bloom and all.
+    backShowerJars.material = jarWareMaterial(scene, "stone", maxLights);
   }
 
   // Image 3 (round 3): Sculpted realistic weathered ceramic oval soap dish + ivory bath soap bar
@@ -1317,15 +1296,11 @@ export function applyVillageRealisticUpgrades(
   const altarStem = findMesh("hall_altar_review_offering_lotus_stem");
   const altarBud = findMesh("hall_altar_review_offering_lotus_bud");
   if (altarStem) {
-    const box = worldBox(altarStem);
-    const mouthY = box.minimumWorld.y + 0.03; // vase mouth rim ~4.146
-    const zMid = box.centerWorld.z;
-    const halfSpan = Math.max(0.45, box.extendSizeWorld.x - 0.025);
-    const cx = box.centerWorld.x;
+    const { x: halfSpan, z: zMid, mouth: mouthY } = ALTAR_VASES;
 
     // Each brass vase holds a balanced, graceful 3-stem Cambodian temple lotus arrangement
     for (const side of [-1, 1]) {
-      const vx = cx + side * halfSpan;
+      const vx = side * halfSpan;
       const vaseSpecs: readonly {
         dx: number;
         dz: number;
@@ -1911,7 +1886,7 @@ export function applyVillageRealisticUpgrades(
     true,
     "khmer",
   );
-  replaceBookRow(["study_books_nr_ledger", "study_books_hp_ledger_page"], true, "khmer");
+  replaceBookRow(["study_books_nr_ledger", "study_books_hp_ledger_page"], false, "khmer");
 
   // C. Attic ledger stack (`dress_attic_nr_ledger`) -> 3 detailed antique Khmer ledgers stacked neatly
   const atticLedgers = findMesh("dress_attic_nr_ledger");
@@ -2181,14 +2156,14 @@ export function applyVillageRealisticUpgrades(
     );
     const linenMat = makeTablePbr(
       "M_vreal_fu_table_linen",
-      "aged_cotton_linen_bc",
-      "aged_cotton_linen_n",
-      "#eae2d0",
-      0.88,
+      "fu_cotton_bc",
+      "fu_cotton_n",
+      "#ece2cd",
+      0.9,
       0.0,
-      3.5,
-      2.2,
-      0.85,
+      1,
+      1,
+      1,
       true,
     );
     const goldTrimMat = makeTablePbr(
@@ -2463,6 +2438,8 @@ export function applyVillageRealisticUpgrades(
     clothVd.uvs = clothUvs;
     const clothMesh = new Mesh("vreal_fu_table_cloth", scene);
     clothVd.applyToMesh(clothMesh);
+    // The rings' own coordinates fan out across the top: lay the weave straight instead.
+    boxUvs(clothMesh, 0.8);
     clothMesh.parent = root;
     clothMesh.material = linenMat;
     clothMesh.isPickable = false;

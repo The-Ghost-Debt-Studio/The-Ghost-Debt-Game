@@ -43,10 +43,35 @@ const CONCURRENCY = 6;
 const SHOWCASE_FILES = new Set([
   "ep1/dancer_ghost.glb",
   "ep1/white_ghost.glb",
-  "ep1/white_dress_ghost.glb",
   "ep1/krasue.glb",
+  "ep1/sok_shrouded.glb",
   "ep1/ep1_taxi_cabin.glb",
   "shared/krasue/krasue-creature.glb",
+  "ep1/old_coffin.glb",
+  "ep1/wardrobe_sok.glb",
+  "ep1/wardrobe_kanha.glb",
+  "ep1/wardrobe_sora.glb",
+]);
+
+/** Carving, hair and weave seen at arm's length: how large their normal maps stay. */
+const FINE_NORMALS = new Map([
+  ["ep1/white_ghost.glb", 2048],
+  // Two sets, one for the lid.
+  ["ep1/old_coffin.glb", 1536],
+  ["ep1/wardrobe_sok.glb", 1536],
+  ["ep1/wardrobe_kanha.glb", 1536],
+]);
+
+/**
+ * Furniture baked by Blender with JPEG maps. A JPEG downloads smaller than its KTX2, but the
+ * card then holds it uncompressed (21 MB a 2K map, not 5) and it is decoded while she walks:
+ * these are always converted.
+ */
+const BAKED_FURNITURE = new Set([
+  "ep1/old_coffin.glb",
+  "ep1/wardrobe_sok.glb",
+  "ep1/wardrobe_kanha.glb",
+  "ep1/wardrobe_sora.glb",
 ]);
 
 /** Assets whose unit tests read raw uncompressed glTF vertex buffers directly. */
@@ -64,7 +89,7 @@ const HERO_LINE_ART = /^T_studio_(illustration|journal)_BC$/i;
 
 /** Printed line art, carved stone kits, and showcase characters stay UASTC (no ETC1S block artifacts). */
 const UASTC_COLOR_PATTERN =
-  /^(T_.*_(illustration|print|study|journal|funeral_tribute_banner|funeral_photos).*|T_ep2_(stupa|image|guardian)_.*_BC|T_(dancer|white)_ghost_BC)$/i;
+  /^(T_.*_(illustration|print|study|journal|funeral_tribute_banner|funeral_photos).*|T_ep2_(stupa|image|guardian)_.*_BC|T_(dancer|white)_ghost(_body|_hair)?_BC)$/i;
 
 /** Nodes/meshes that must never be geometrically simplified. */
 const PROTECTED_GEO =
@@ -142,13 +167,24 @@ function texturePolicy(tex, slotSet, relPath) {
   if (isNormal) {
     return {
       codec: "uastc",
-      maxDim: isShowcase ? 1024 : 512,
+      maxDim: FINE_NORMALS.get(relPath) ?? (isShowcase ? 1024 : 512),
       srgb: false,
-      rdoLambda: 1.5,
+      rdoLambda: BAKED_FURNITURE.has(relPath) ? 3 : 1.5,
       kind: "normal",
+      always: BAKED_FURNITURE.has(relPath),
     };
   }
   if (isColor) {
+    if (BAKED_FURNITURE.has(relPath)) {
+      return {
+        codec: "etc1s",
+        maxDim: 2048,
+        srgb: true,
+        qlevel: 255,
+        kind: "furniture",
+        always: true,
+      };
+    }
     if (HERO_LINE_ART.test(name)) {
       return {
         codec: "uastc",
@@ -320,7 +356,7 @@ async function optimizeTexture(tex, policy, scratchDir, id) {
     await execFileAsync("ktx", ktxArgs);
     const newBytes = readFileSync(outKtx);
     if (newBytes.byteLength < origBytes.byteLength || needsCodecChange || needsResize) {
-      if (newBytes.byteLength < origBytes.byteLength) {
+      if (newBytes.byteLength < origBytes.byteLength || (policy.always && origCodec === "raw")) {
         tex.setImage(new Uint8Array(newBytes));
         tex.setMimeType("image/ktx2");
         return { saved: origBytes.byteLength - newBytes.byteLength, skipped: false };
@@ -501,7 +537,8 @@ async function optimizeGlb(filePath, io) {
   const outBytes = await io.writeBinary(doc);
   const after = outBytes.byteLength;
 
-  if (after < before) {
+  // `texSaved` below 0: furniture whose maps grew by being made ready for the graphics card.
+  if (after < before || texSaved < 0) {
     writeFileSync(filePath, outBytes);
     const elapsed = ((performance.now() - started) / 1000).toFixed(1);
     console.log(

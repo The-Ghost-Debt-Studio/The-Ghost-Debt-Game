@@ -542,7 +542,9 @@ describe("authored taxi assets", () => {
   });
   it("ships the studio's white-dress woman rigged for the ride and village, standing and grieving", () => {
     const root = ghost.getRoot();
-    expect(root.listSkins().length).toBe(1);
+    // Her body and her hair hang on one and the same skeleton.
+    const skeletons = root.listSkins().map((skin) => skin.listJoints().map((j) => j.getName()));
+    expect(new Set(skeletons.map(String)).size).toBe(1);
     // She never walks or runs: the game carries her, still.
     expect(
       root
@@ -570,9 +572,11 @@ describe("authored taxi assets", () => {
       .listMeshes()
       .flatMap((m) => m.listPrimitives())
       .reduce((n, p) => n + (p.getIndices()?.getCount() ?? 0) / 3, 0);
-    expect(tris).toBeGreaterThan(40_000);
-    expect(tris).toBeLessThan(60_000);
-    expect(statSync("public/assets/ep1/white_ghost.glb").size).toBeLessThan(6 * 1024 * 1024);
+    // Her sculpt thinned to 84k, and 40k of loose strands over it: one person, seen close.
+    expect(tris).toBeGreaterThan(90_000);
+    expect(tris).toBeLessThan(130_000);
+    expect(root.listMaterials().map((m) => m.getName())).toContain("M_white_ghost_hair");
+    expect(statSync("public/assets/ep1/white_ghost.glb").size).toBeLessThan(12 * 1024 * 1024);
   });
   it("keeps download and geometry costs bounded for the transition scene", () => {
     // The photoscanned people keep 2K colour and relief (the face in UASTC): about half the cabin.

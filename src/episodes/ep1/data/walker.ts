@@ -11,10 +11,13 @@ import { HOUSE_FLOOR, HOUSE_WALLS, type HouseWall } from "./houseWalls";
 /** Clear floor inside Sok's study, facing its door onto the long corridor. */
 export const CP3_FEET = new Vector3(1.7, HOUSE_FLOOR, -25.05);
 export const CP3_YAW = -Math.PI / 2;
-/** The wardrobes Sora can hide in: Sok's in his bedroom (west wall), Kanha's (east wall). */
+/**
+ * The wardrobes Sora can hide in: Sok's, beside the desk in his study (the corridor's side
+ * wall; it stood in his bedroom until December 2026), and Kanha's, against her east wall.
+ */
 export const WARDROBES = [
-  { id: "H1", at: new Vector3(7.57, HOUSE_FLOOR, -29.0), yaw: -Math.PI / 2 },
-  { id: "H2", at: new Vector3(-7.57, HOUSE_FLOOR, -26.2), yaw: Math.PI / 2 },
+  { id: "H1", at: new Vector3(4.02, HOUSE_FLOOR, -23.9), yaw: Math.PI },
+  { id: "H2", at: new Vector3(-7.5, HOUSE_FLOOR, -26.2), yaw: Math.PI / 2 },
 ] as const;
 
 const F = HOUSE_FLOOR;
@@ -22,9 +25,10 @@ const F = HOUSE_FLOOR;
 /**
  * What she does where she stops (the user, Nov 29, 2026: her round as a woman who lived
  * here keeps it): in Kanha's room she stands at the foot of the bed, head bowed, and lets
- * out a long breath; in the washing room, where Sok was washed, she pours water.
+ * out a long breath; in the washing room, where Sok was washed, she pours water. Before
+ * them she goes in to Sok's desk, beside his wardrobe, and stands over it (December 2026).
  */
-export type WalkerAct = "kanha" | "washing";
+export type WalkerAct = "desk" | "kanha" | "washing";
 
 /** The house's real stairs and doorways (tools/areas/stilt_house.py). */
 export const WALKER_ROUTE: readonly { at: Vector3; pause?: number; act?: WalkerAct }[] = [
@@ -37,6 +41,11 @@ export const WALKER_ROUTE: readonly { at: Vector3; pause?: number; act?: WalkerA
   { at: new Vector3(0, F, -32.25) },
   // Down the long corridor; it stands at Sok's study door.
   { at: new Vector3(0, F, -25.05), pause: 4 },
+  // In to his desk, the wardrobe at her shoulder; and back.
+  { at: new Vector3(1.2, F, -25.05) },
+  { at: new Vector3(2.75, F, -25.15), pause: 3.5, act: "desk" },
+  { at: new Vector3(1.2, F, -25.05) },
+  { at: new Vector3(0, F, -25.05) },
   // Across into Kanha's room, kept as it was in 1920, to the foot of her bed; and back.
   { at: new Vector3(-1.45, F, -25.05) },
   { at: new Vector3(-5.3, F, -25.15), pause: 6.5, act: "kanha" },
@@ -57,8 +66,28 @@ export const WALKER_ROUTE: readonly { at: Vector3; pause?: number; act?: WalkerA
   { at: new Vector3(-11.5, 0, -8.5) },
 ];
 
-export const WALKER_SPEED = 1;
-export const WALKER_CATCH_DISTANCE = 1.5;
+/** The front door's node: the last part of her round, out of the house. */
+export const WALKER_LEAVING = WALKER_ROUTE.findIndex(({ at }) => at.z === -12.4);
+
+/** Her paces (m/s). Sora walks at 2.45 and runs at 4.25 for about twelve seconds. */
+export const WALKER_SPEED = 1.15;
+/** To a sound, or to where she last saw Sora. */
+export const WALKER_INVESTIGATE_SPEED = 1.9;
+/** After Sora: faster than a walk, slower than a run. */
+export const WALKER_CHASE_SPEED = 3.15;
+/** When Sora is well ahead she hurries, so that running alone does not shake her off. */
+export const WALKER_HURRY_SPEED = 3.7;
+export const WALKER_CATCH_DISTANCE = 1.15;
+
+/**
+ * How far off she sees Sora (m), before her and behind. An open lamp shows across the
+ * house; in the dark she must be close, closer still to a crouched girl.
+ */
+export function sightRange(lampOpen: boolean, crouched: boolean, ahead: boolean): number {
+  if (lampOpen) return ahead ? 9.5 : 4.5;
+  if (!ahead) return crouched ? 1.2 : 1.7;
+  return crouched ? 2.1 : 3.6;
+}
 export const hearingRadius = (loudness: number): number =>
   loudness <= 0.13 ? 2 : loudness <= 0.4 ? 6 : 10;
 

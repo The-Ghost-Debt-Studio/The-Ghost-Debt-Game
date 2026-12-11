@@ -1,4 +1,5 @@
 import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Curve3 } from "@babylonjs/core/Maths/math.path";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
@@ -12,10 +13,12 @@ import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import type { Scene } from "@babylonjs/core/scene";
+import { buildKhmerJar, JAR_WARES } from "./KhmerJars";
 import {
   resolveEp1BrandUrl,
   villageBrandTextureUrl,
   type Ep1BrandKey,
+  type VillageBrandId,
 } from "@/episodes/ep1/village/VillageBrandLibrary";
 
 export type BookAtlasKind = "khmer" | "classicA" | "classicB";
@@ -38,14 +41,16 @@ export class RealisticPropLibrary {
     private readonly maxLights = 8,
   ) {}
 
-  tex(url: string, invertY = true, wrapClamp = true): Texture {
-    const key = `${url}|${invertY ? 1 : 0}|${wrapClamp ? 1 : 0}`;
+  tex(url: string, invertY = true, wrapClamp = true, uScale = 1, vScale = 1): Texture {
+    const key = `${url}|${invertY ? 1 : 0}|${wrapClamp ? 1 : 0}|${uScale}|${vScale}`;
     const existing = this.textures.get(key);
     if (existing) return existing;
     const t = new Texture(url, this.scene, false, invertY, Texture.TRILINEAR_SAMPLINGMODE);
     t.name = `${this.prefix}_tex_${url.split("/").pop() ?? "img"}`;
     t.wrapU = wrapClamp ? Texture.CLAMP_ADDRESSMODE : Texture.WRAP_ADDRESSMODE;
     t.wrapV = wrapClamp ? Texture.CLAMP_ADDRESSMODE : Texture.WRAP_ADDRESSMODE;
+    t.uScale = uScale;
+    t.vScale = vScale;
     t.anisotropicFilteringLevel = 4;
     this.textures.set(key, t);
     return t;
@@ -91,12 +96,14 @@ export class RealisticPropLibrary {
     const existing = this.materials.get(id);
     if (existing) return existing;
     const m = new PBRMaterial(`${this.prefix}_lotus_petal`, this.scene);
-    m.albedoTexture = this.tex(villageBrandTextureUrl("lotus_petal_bc"), true, true);
-    m.bumpTexture = this.tex(villageBrandTextureUrl("lotus_petal_n"), true, true);
-    m.bumpTexture.level = 0.65;
-    m.albedoColor = new Color3(0.68, 0.6, 0.63);
-    m.roughness = 0.62;
+    m.albedoTexture = this.tex(villageBrandTextureUrl("al_petal_bc"), true, true);
+    m.bumpTexture = this.tex(villageBrandTextureUrl("al_petal_n"), true, true);
+    m.albedoColor = new Color3(0.7, 0.62, 0.63);
+    this.rough(m, "al_petal_r", true);
     m.metallic = 0;
+    // A petal held against a flame glows through.
+    m.subSurface.isTranslucencyEnabled = true;
+    m.subSurface.translucencyIntensity = 0.3;
     m.clearCoat.isEnabled = true;
     m.clearCoat.intensity = 0.08;
     m.clearCoat.roughness = 0.48;
@@ -107,36 +114,41 @@ export class RealisticPropLibrary {
     return m;
   }
 
+  private rough(m: PBRMaterial, map: VillageBrandId, clamp: boolean): void {
+    m.roughness = 1;
+    m.metallicTexture = this.tex(villageBrandTextureUrl(map), true, clamp);
+    m.useRoughnessFromMetallicTextureAlpha = false;
+    m.useRoughnessFromMetallicTextureGreen = true;
+    m.useMetallnessFromMetallicTextureBlue = false;
+  }
+
+  /** The green of a lotus: its stalk is ribbed and prickly, its sepals the same skin. */
+  private lotusGreen(key: string, hex: string, across: number, along: number): PBRMaterial {
+    const existing = this.materials.get(key);
+    if (existing) return existing;
+    const m = new PBRMaterial(`${this.prefix}_${key}`, this.scene);
+    m.albedoTexture = this.tex(villageBrandTextureUrl("al_stalk_bc"), true, false, across, along);
+    m.bumpTexture = this.tex(villageBrandTextureUrl("al_stalk_n"), true, false, across, along);
+    m.albedoColor = Color3.FromHexString(hex).toLinearSpace();
+    m.roughness = 0.64;
+    m.metallic = 0;
+    m.backFaceCulling = false;
+    m.twoSidedLighting = true;
+    m.maxSimultaneousLights = this.maxLights;
+    this.materials.set(key, m);
+    return m;
+  }
+
   lotusCalyxMat(): PBRMaterial {
-    return this.solid("lotus_calyx", "#4c6334", 0.56, 0, 0.16, 1, true);
+    return this.lotusGreen("lotus_calyx", "#e8e6d0", 1, 1);
   }
 
   lotusStemMat(): PBRMaterial {
-    return this.solid("lotus_stem", "#3a5027", 0.62, 0, 0.14);
+    return this.lotusGreen("lotus_stem", "#d8dcc0", 8, 1);
   }
 
   lotusPodMat(): PBRMaterial {
     return this.solid("lotus_pod", "#d4b44a", 0.72, 0, 0.1);
-  }
-
-  peangGlazeMat(): PBRMaterial {
-    const id = "peang_glaze";
-    const existing = this.materials.get(id);
-    if (existing) return existing;
-    const m = new PBRMaterial(`${this.prefix}_peang_glaze`, this.scene);
-    m.albedoTexture = this.tex(villageBrandTextureUrl("peang_glaze_bc"), true, false);
-    m.bumpTexture = this.tex(villageBrandTextureUrl("peang_glaze_n"), true, false);
-    m.bumpTexture.level = 0.95;
-    m.albedoColor = new Color3(0.84, 0.79, 0.74);
-    m.roughness = 0.58;
-    m.metallic = 0.02;
-    m.clearCoat.isEnabled = true;
-    m.clearCoat.intensity = 0.18;
-    m.clearCoat.roughness = 0.46;
-    m.enableSpecularAntiAliasing = true;
-    m.maxSimultaneousLights = this.maxLights;
-    this.materials.set(id, m);
-    return m;
   }
 
   peangWaterMat(): PBRMaterial {
@@ -496,7 +508,7 @@ export function buildRealisticLotus(
     const stem = CreateTube(
       `${opts.name}_stem`,
       {
-        path: [a, mid1, mid2, b],
+        path: Curve3.CreateCatmullRomSpline([a, mid1, mid2, b], 7, false).getPoints(),
         radius: opts.stemRadius ?? 0.0032 * s,
         tessellation: 8,
         cap: Mesh.CAP_ALL,
@@ -526,10 +538,8 @@ export interface PeangJarOptions {
 }
 
 /**
- * Builds a clean, sculptural, museum-grade glazed Cambodian stoneware `peang` water jar
- * (smooth 36-segment turned silhouette, thick rolled rim lip flush at `maxY`, raised shoulder
- * molding bands, 4 dark-glazed shoulder lug handles, hollow dark interior & rainwater surface).
- * Completely replaces the broken 30k-triangle crusty photogrammetry scan `MAHS-IDN-COL-028-O-0002`.
+ * Builds a Cambodian `peang` water jar (src/shared/KhmerJars.ts) with rainwater standing in it,
+ * its lip flush at `maxY`. Replaces the broken 30k-triangle crusty photogrammetry scan `MAHS-IDN-COL-028-O-0002`.
  */
 export function buildRealisticPeangJar(
   scene: Scene,
@@ -545,84 +555,15 @@ export function buildRealisticPeangJar(
 
   const h = Math.max(0.28, opts.maxY - opts.minY);
   const r = Math.max(0.14, opts.maxRadius);
-  const glaze = lib.peangGlazeMat();
-
-  // Classic Khmer Martaban `peang` profile (normalized to height h and belly radius r):
-  // - Sturdy flat stoneware base foot (r*0.56)
-  // - Graceful swelling belly peaking at 56% height (r*1.00)
-  // - Raised decorative stoneware shoulder rings at 68% and 78% height
-  // - Curved inward neck collar (r*0.54) flaring into a thick rolled rim lip right at y = h!
-  // - Hollow interior descending into the jar so looking inside never shows solid caps!
-  const profile: [number, number][] = [
-    [0.0, 0.0],
-    [r * 0.56, 0.0],
-    [r * 0.58, h * 0.03],
-    [r * 0.67, h * 0.12],
-    [r * 0.82, h * 0.25],
-    [r * 0.94, h * 0.4],
-    [r * 1.0, h * 0.55],
-    [r * 0.97, h * 0.65],
-    [r * 0.96, h * 0.68],
-    [r * 0.93, h * 0.7],
-    [r * 0.84, h * 0.77],
-    [r * 0.845, h * 0.79],
-    [r * 0.74, h * 0.85],
-    [r * 0.61, h * 0.9],
-    [r * 0.56, h * 0.935],
-    [r * 0.62, h * 0.962],
-    [r * 0.645, h * 0.985],
-    [r * 0.625, h * 1.0],
-    [r * 0.57, h * 1.0],
-    [r * 0.535, h * 0.975],
-    [r * 0.515, h * 0.92],
-    [r * 0.55, h * 0.82],
-    [r * 0.62, h * 0.72],
-  ];
-
-  const body = CreateLathe(
-    `${opts.name}_body`,
-    {
-      shape: profile.map(([pr, py]) => new Vector3(pr, py, 0)),
-      tessellation: 36,
-      closed: true,
-    },
-    scene,
-  );
-  prep(body, root, glaze, out);
-
-  // 4 authentic Martaban horizontal shoulder lug handles around the upper shoulder
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
-    const lugR = r * 0.77;
-    const lug = CreateTube(
-      `${opts.name}_lug_${i}`,
-      {
-        path: [
-          new Vector3(Math.cos(a) * (lugR - r * 0.03), h * 0.79, Math.sin(a) * (lugR - r * 0.03)),
-          new Vector3(
-            Math.cos(a) * (lugR + r * 0.065),
-            h * 0.825,
-            Math.sin(a) * (lugR + r * 0.065),
-          ),
-          new Vector3(Math.cos(a) * (lugR + r * 0.05), h * 0.86, Math.sin(a) * (lugR + r * 0.05)),
-          new Vector3(Math.cos(a) * (lugR - r * 0.06), h * 0.875, Math.sin(a) * (lugR - r * 0.06)),
-        ],
-        radius: Math.max(0.011, r * 0.044),
-        tessellation: 8,
-        cap: Mesh.CAP_ALL,
-      },
-      scene,
-    );
-    prep(lug, root, glaze, out);
-  }
+  // Which ware it is, and how it was thrown, follow from where it stands.
+  const seed = Math.abs(Math.round(opts.x * 31 + opts.z * 17));
+  const ware = JAR_WARES[seed % JAR_WARES.length];
+  const body = buildKhmerJar(scene, `${opts.name}_body`, { height: h, radius: r, ware, seed });
+  prep(body, root, body.material as PBRMaterial, out);
 
   // Dark inner backing + calm dark rainwater meniscus inside jar mouth
-  const waterY = h * 0.83;
-  const waterDisc = CreateDisc(
-    `${opts.name}_water`,
-    { radius: r * 0.555, tessellation: 24 },
-    scene,
-  );
+  const waterY = h * 0.8;
+  const waterDisc = CreateDisc(`${opts.name}_water`, { radius: r * 0.74, tessellation: 24 }, scene);
   waterDisc.position.y = waterY;
   waterDisc.rotation.x = Math.PI / 2;
   prep(
