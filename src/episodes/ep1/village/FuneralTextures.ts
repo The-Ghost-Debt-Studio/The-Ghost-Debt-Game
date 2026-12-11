@@ -73,9 +73,9 @@ export const FUNERAL_SURFACES: Readonly<Record<string, Surface>> = {
   M_fu_gilt_tray: {
     map: "aged_brass_patina",
     metres: 0.3,
-    tint: "#c99a4e",
-    roughness: 0.42,
-    metallic: 0.85,
+    tint: "#ecc278",
+    roughness: 0.48,
+    metallic: 0.45,
   },
   "M_funeral_gilt.001": {
     map: "aged_brass_patina",

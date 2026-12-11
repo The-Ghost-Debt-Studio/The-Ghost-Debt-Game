@@ -22,6 +22,7 @@ import { spiritRattle } from "../audio/presenceSounds";
 import { ShrineResponse } from "./ShrineResponse";
 import type { SavePointAppearance } from "@/systems/saves/SavePoint";
 import { refineVillageIncense, type BurningTip } from "../village/VillageIncense";
+import { dressPhraPhum } from "../village/PhraPhumDress";
 
 const templates = new WeakMap<Scene, AssetContainer>();
 const tips = new WeakMap<Scene, BurningTip[]>();
@@ -67,6 +68,7 @@ export class PhraPhum implements SavePointAppearance {
     );
     realiseInstances(asset);
     tips.set(scene, refineVillageIncense(scene, asset));
+    dressPhraPhum(scene, asset);
     asset.removeAllFromScene();
     for (const material of asset.materials)
       if (material instanceof PBRMaterial) material.maxSimultaneousLights = 8;

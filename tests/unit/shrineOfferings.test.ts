@@ -67,7 +67,7 @@ describe("the two shrines by the road", () => {
       .getVerticesData("position")!;
     for (const [x, z, low, high] of [
       [3.45, 34.9, 0.37, 0.4],
-      [3.4, 34.4, 0.41, 0.45],
+      [3.54, 34.37, 0.41, 0.45],
       [3.98, 34.9, 0.57, 0.59],
       [3.76, 36.48, 1.27, 1.29],
     ]) {
