@@ -12,6 +12,11 @@ import {
   lidPose,
 } from "@/episodes/ep1/act3/jarLid";
 import { HUNT_AREA, HUNT_OBSTACLES, JARS } from "@/episodes/ep1/data/hunt";
+import { isLfsPointer } from "./lfsAsset";
+
+const MODELS = ["old_coffin", "wardrobe_sok", "wardrobe_kanha", "wardrobe_sora"].map(
+  (name) => `public/assets/ep1/${name}.glb`,
+);
 
 describe("a hunt jar's lid", () => {
   it("starts on the lip and ends with its edge on the ground, never in the air", () => {
@@ -48,7 +53,7 @@ describe("a hunt jar's lid", () => {
   });
 });
 
-describe("the coffin and the wardrobes", () => {
+describe.skipIf(MODELS.some(isLfsPointer))("the coffin and the wardrobes", () => {
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
   beforeAll(async () => {
     await MeshoptDecoder.ready;
