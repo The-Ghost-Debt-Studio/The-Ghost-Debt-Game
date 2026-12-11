@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop Edition Plan — The Ghost Debt</title>
+<meta name="pdf-name" content="16-Desktop-Edition-Plan">
+<link rel="stylesheet" href="style.css">
+<style>
+@page { @bottom-left { content: "The Ghost Debt · Desktop Edition Plan"; } }
+.act { break-inside: avoid; }
+.check { list-style: none; padding-left: 0; }
+.check li { padding-left: 20px; position: relative; margin: 4px 0; }
+.check li::before { content: ""; position: absolute; left: 0; top: 4px; width: 10px; height: 10px; border: 1.3px solid var(--accent); border-radius: 2px; }
+td.n, th.n { text-align: right; white-space: nowrap; }
+</style>
+</head>
+<body class="plan">
+
+<section class="cover">
+  <div class="series">The Ghost Debt · <span class="km">បំណុលខ្មោច</span></div>
+  <div class="rule"></div>
+  <div class="eyebrow">Production document</div>
+  <h1>Desktop Edition Plan</h1>
+  <div class="subtitle">How to turn the current web game into a smooth, good-looking, fully offline game for Mac and Windows, with the web version as a free demo.</div>
+  <div class="spacer"></div>
+  <dl class="meta">
+    <dt>Platforms</dt><dd>macOS and Windows · no consoles, no mobile</dd>
+    <dt>Technology</dt><dd>Electron around the existing Babylon.js and WebGPU game</dd>
+    <dt>Length</dt><dd>About 16 weeks at 25 hours per week</dd>
+    <dt>Version</dt><dd>1.0 · December 2026</dd>
+    <dt>Author</dt><dd>Rithy Bondeth</dd>
+  </dl>
+</section>
+
+<nav class="toc">
+  <h2>Contents</h2>
+  <ol>
+    <li><span class="n">01</span><a href="#summary">The Plan on One Page</a></li>
+    <li><span class="n">02</span><a href="#today">Where the Game Is Today</a></li>
+    <li><span class="n">03</span><a href="#product">What We Are Making</a>
+      <ol><li>Two editions from one project</li><li>What the first release contains</li><li>Minimum and recommended computers</li></ol></li>
+    <li><span class="n">04</span><a href="#tech">How the Desktop App Works</a>
+      <ol><li>The parts</li><li>New files</li><li>Changes to the existing game</li><li>Offline and safety rules</li></ol></li>
+    <li><span class="n">05</span><a href="#phases">Work Plan, Phase by Phase</a></li>
+    <li><span class="n">06</span><a href="#smooth">Making It Smooth</a></li>
+    <li><span class="n">07</span><a href="#graphics">Making It Look Better</a></li>
+    <li><span class="n">08</span><a href="#demo">The Web Demo</a></li>
+    <li><span class="n">09</span><a href="#rights">Rights to Clear Before Release</a></li>
+    <li><span class="n">10</span><a href="#testing">Testing</a></li>
+    <li><span class="n">11</span><a href="#release">Signing, Stores and Costs</a></li>
+    <li><span class="n">12</span><a href="#schedule">Schedule</a></li>
+    <li><span class="n">13</span><a href="#risks">Risks</a></li>
+    <li><span class="n">14</span><a href="#decisions">Decisions and First Steps</a></li>
+    <li><span class="n">15</span><a href="#sources">Sources</a></li>
+  </ol>
+</nav>
+
+<h2 id="summary"><span class="num">01</span>The Plan on One Page</h2>
+<p class="lead">Keep the game you have. Put it inside an Electron app so it runs offline on Mac and Windows, then spend most of the time making it smoother, sharper and legally safe to release.</p>
+
+<div class="cards">
+  <div class="card"><div class="k">Desktop app</div><div class="v">About 4 weeks</div><div class="d">Mac prototype, desktop features, Windows and installers</div></div>
+  <div class="card"><div class="k">Smoothness and graphics</div><div class="v">About 6 weeks</div><div class="d">The part players will notice most</div></div>
+  <div class="card"><div class="k">Demo, testing, release</div><div class="v">About 6 weeks</div><div class="d">Includes getting ready at the start</div></div>
+</div>
+
+<h3>Why Electron</h3>
+<ul>
+  <li><strong>It keeps your work.</strong> The game is about 124,000 lines of TypeScript. Nearly all of it runs unchanged.</li>
+  <li><strong>Every player gets the same WebGPU.</strong> Electron includes its own Chromium, so the game runs on the version you tested.</li>
+  <li><strong>It works offline.</strong> All models, textures, sounds, fonts and decoders already ship with the game.</li>
+</ul>
+<p>Electron does not make the game faster or prettier by itself. Sections 6 and 7 cover the work that does.</p>
+
+<h3>Four things to know first</h3>
+<table>
+  <thead><tr><th style="width:32%">Finding</th><th>Why it matters</th></tr></thead>
+  <tbody>
+    <tr><td><strong>The GitHub repository is public</strong></td><td>Anyone can already download the full game and all its art. Make it private before you sell anything (section 9).</td></tr>
+    <tr><td><strong>Some assets can't be sold yet</strong></td><td>Uncle Sok's body is licensed for non-commercial use only, and the title music and several scare sounds have no known licence (section 9).</td></tr>
+    <tr><td><strong>The texture size setting does nothing</strong></td><td>The quality presets list 1K to 4K textures, but the game never reads that value. High and Ultra load the same model textures as Low (section 7).</td></tr>
+    <tr><td><strong>The village is limited by the processor</strong></td><td>A stronger graphics card alone won't fix its slow frames (section 6).</td></tr>
+  </tbody>
+</table>
+
+<h2 id="today"><span class="num">02</span>Where the Game Is Today</h2>
+<p>These facts come from the project itself, checked on 11 December 2026.</p>
+<table class="kv">
+  <tbody>
+    <tr><td>Engine</td><td>Babylon.js 9.31, WebGPU only, Havok physics, Vite 8, TypeScript 6</td></tr>
+    <tr><td>Episodes in the build</td><td>1, 2 and 3. Episodes 4 and 5 are designed but not built.</td></tr>
+    <tr><td>Episode 2</td><td>Its haunted scenes were taken out in December for a later horror pass, so it is not finished.</td></tr>
+    <tr><td>Game files</td><td>About 560 MB: Episode 1 is 347 MB, Episode 2 is 130 MB, Episode 3 is 60 MB, shared and menu files are 22 MB</td></tr>
+    <tr><td>Largest file</td><td>The Episode 1 village and house, 146 MB</td></tr>
+    <tr><td>Saves</td><td>In the browser's database (IndexedDB), through one file: <code>SaveStore.ts</code></td></tr>
+    <tr><td>Graphics settings</td><td>Already good: four presets, resolution, frame rate limit, effects on or off, frame rate display</td></tr>
+    <tr><td>Uncommitted work</td><td>About 290 changed files on the current branch</td></tr>
+  </tbody>
+</table>
+
+<h3>Already working in your favour</h3>
+<ul>
+  <li>The decoders load from the game's own folder, not from Babylon's servers (<code>decoders.ts</code>).</li>
+  <li>No online service or account is needed to play.</li>
+  <li>Static objects are already merged into batches, and views are drawn once during loading to prepare shaders.</li>
+  <li>Automatic checks (types, lint, tests, build) already run on every push.</li>
+</ul>
+
+<h3>Last measured performance</h3>
+<p>Episode 1 village, looking down the road, on the M1 Pro MacBook (25 October 2026). Lower is better. <strong>The village has grown since then, so measure again before changing anything.</strong></p>
+<figure class="map">
+<svg viewBox="0 0 640 178" role="img" aria-label="Bar chart of frame times: Low average 10.2, Low slow frames 11.2, Medium average 15.8, Medium slow frames 20.9 milliseconds, against a 16.7 millisecond limit">
+  <g font-size="11" fill="#3a332d">
+    <text x="0" y="31">Low, average</text><text x="0" y="66">Low, slow frames</text><text x="0" y="101">Medium, average</text><text x="0" y="136">Medium, slow frames</text>
+  </g>
+  <g fill="#8f8bbd"><rect x="140" y="16" width="204" height="22" rx="2"/><rect x="140" y="51" width="224" height="22" rx="2"/><rect x="140" y="86" width="316" height="22" rx="2"/></g>
+  <rect x="140" y="121" width="418" height="22" rx="2" fill="#9b2a1a"/>
+  <g font-size="11" font-weight="500" fill="#1f1b18"><text x="350" y="31">10.2 ms</text><text x="370" y="66">11.2 ms</text><text x="402" y="101" fill="#fff">15.8 ms</text><text x="564" y="136">20.9 ms</text></g>
+  <line x1="474" y1="8" x2="474" y2="150" stroke="#1f1b18" stroke-width="1.3" stroke-dasharray="4 3"/>
+  <text x="474" y="166" font-size="10.5" text-anchor="middle" fill="#1f1b18">16.7 ms: the limit for 60 frames per second</text>
+</svg>
+<figcaption>"Slow frames" is the 95th percentile: 1 frame in 20 is slower than this. The test window was smaller than a full 1080p screen, so real graphics cost is higher. High and Ultra were not measured.</figcaption>
+</figure>
+
+<h2 id="product"><span class="num">03</span>What We Are Making</h2>
+<h3><span class="num">3.1</span>Two editions from one project</h3>
+<table>
+  <thead><tr><th style="width:24%"></th><th>Web demo</th><th>Desktop game</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Purpose</strong></td><td>Let people try it in seconds</td><td>The real product</td></tr>
+    <tr><td><strong>Content</strong></td><td>The first part of Episode 1</td><td>All of Episode 1, then later episodes as updates</td></tr>
+    <tr><td><strong>Internet</strong></td><td>Needed</td><td>Never needed to play</td></tr>
+    <tr><td><strong>Graphics</strong></td><td>Current textures</td><td>Sharper textures on High and Ultra</td></tr>
+    <tr><td><strong>Saves</strong></td><td>In the browser</td><td>In the app's own folder, with a backup file</td></tr>
+    <tr><td><strong>Price</strong></td><td>Free</td><td>Your decision (section 14)</td></tr>
+  </tbody>
+</table>
+<p>Both editions share the same code. A build setting called the <strong>edition</strong> decides which files and features go in. A fix made once reaches both.</p>
+
+<h3><span class="num">3.2</span>What the first release contains</h3>
+<p><strong>Recommendation: release Episode 1 alone as Desktop 1.0.</strong> Add Episode 2, then Episode 3, as updates when each is finished. This matches the Development Plan (document 06), which releases Episode 1 first.</p>
+<ul>
+  <li>Episode 1 is the most complete.</li>
+  <li>Episode 2 still needs its horror pass. Players would judge the whole game by it.</li>
+  <li>A shorter first release means fewer rights to clear and fewer hours to test on each computer.</li>
+</ul>
+
+<h3><span class="num">3.3</span>Minimum and recommended computers</h3>
+<table>
+  <thead><tr><th>Preset</th><th>Computer</th><th>Goal</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Low</strong></td><td>Intel Iris Xe, base Apple M1, Snapdragon X · 8 GB memory</td><td>Steady 60 fps, up to 900p</td></tr>
+    <tr><td><strong>Medium</strong></td><td>RTX 2060, Apple M1 Pro</td><td>Steady 60 fps at 1080p</td></tr>
+    <tr><td><strong>High</strong></td><td>RTX 3060 Ti</td><td>Steady 60 fps at 1440p</td></tr>
+    <tr><td><strong>Ultra</strong></td><td>RTX 3070 or better</td><td>Best picture, 1440p to 4K</td></tr>
+  </tbody>
+</table>
+<p class="small">"Steady" means the 95th-percentile frame takes 16.7 ms or less in the heaviest scene, not just on average. These are targets, not results.</p>
+
+<h2 id="tech"><span class="num">04</span>How the Desktop App Works</h2>
+<h3><span class="num">4.1</span>The parts</h3>
+<div class="flow">
+  <div class="node start"><b>Electron main process (new, small)</b><span>Opens the window, serves game files, writes save backups, blocks the internet</span></div>
+  <div class="arrow"></div>
+  <div class="node"><b>Preload bridge (new, very small)</b><span>The only door between the game and the computer: quit, fullscreen, save backup</span></div>
+  <div class="arrow"></div>
+  <div class="node"><b>The Ghost Debt (existing game)</b><span>TypeScript, Babylon.js, Havok, HTML menus</span></div>
+  <div class="arrow"></div>
+  <div class="node"><b>WebGPU inside Electron's Chromium</b><span>Metal on Mac · Direct3D 12 on Windows</span></div>
+  <div class="arrow"></div>
+  <div class="node goal"><b>The player's graphics card</b><span>The same hardware the web version uses</span></div>
+</div>
+
+<h3><span class="num">4.2</span>New files</h3>
+<pre>desktop/
+  main.ts          opens the window, app:// address, network block, quit
+  preload.ts       the safe bridge to the game
+  saves.ts         writes and restores save backup files
+  builder.yml      installer settings for Mac and Windows
+  icons/           app icons
+src/platform/
+  edition.ts       "web", "demo" or "desktop"
+  desktop.ts       what the game may ask the app to do</pre>
+<p>The game only talks to <code>src/platform/</code>. It never uses Electron directly, so Electron can be replaced later without touching the game.</p>
+<p><strong>Versions to start with:</strong> Electron 45.7 (Chromium 156) and electron-builder 26, both current on 11 December 2026. Pin exact versions, as the project already does.</p>
+
+<h3 class="page-break"><span class="num">4.3</span>Changes to the existing game</h3>
+<table>
+  <thead><tr><th style="width:27%">Part</th><th>Today</th><th>On desktop</th></tr></thead>
+  <tbody>
+    <tr><td><strong>File address</strong></td><td>Some paths start with <code>/assets/</code></td><td>Serve the game from <code>app://game/</code>, registered as secure. WebGPU needs a secure page.</td></tr>
+    <tr><td><strong>Download system</strong><br><code>assetCache.ts</code></td><td>Copies files into the browser cache and checks the server for new versions</td><td>Turn off. Files are already on disk, and a second copy wastes hundreds of MB.</td></tr>
+    <tr><td><strong>Downloads menu</strong><br><code>offlineMenu.ts</code></td><td>"Downloads and cache" in Settings</td><td>Hide</td></tr>
+    <tr><td><strong>Closing the game</strong><br><code>SaveStore.ts</code></td><td>Asks the browser to show "Leave site?" while saving</td><td>Electron shows no message and the window just refuses to close. Handle it: finish the save, then close.</td></tr>
+    <tr><td><strong>Saves</strong></td><td>Browser database only</td><td>Keep it, and also write a backup file after each save. Steam Cloud needs real files.</td></tr>
+    <tr><td><strong>Fullscreen</strong></td><td>Browser fullscreen; <kbd>Esc</kbd> leaves it</td><td>Use the window's own fullscreen so <kbd>Esc</kbd> only opens the pause menu</td></tr>
+    <tr><td><strong>Quit</strong></td><td>None</td><td>Add to the title screen and pause menu, in English and Khmer</td></tr>
+    <tr><td><strong>Changing episode</strong></td><td>Reloads the page with <code>?episode=3</code></td><td>Should work with <code>app://</code>; test it</td></tr>
+    <tr><td><strong>Credits links</strong></td><td>Open a new tab</td><td>Open in the player's normal browser</td></tr>
+    <tr><td><strong>Touch controls, rotate screen</strong></td><td>For phones</td><td>Leave out</td></tr>
+    <tr><td><strong>Sound files</strong></td><td>Each sound ships as .ogg and .m4a</td><td>Ship .ogg only where both exist; saves up to 30 MB</td></tr>
+  </tbody>
+</table>
+
+<h3><span class="num">4.4</span>Offline and safety rules</h3>
+<ul>
+  <li><strong>Block all internet requests</strong> inside the game window. If something tries to go online, we see it in testing.</li>
+  <li><strong>Watch Babylon's fallback files.</strong> It can fetch a shader converter and some lighting textures from its servers. The custom effects support the newer WGSL format, so this may never happen. If it does, ship the file with the game.</li>
+  <li><strong>Keep Electron's protections on:</strong> context isolation, sandbox, and no Node.js access from the game page.</li>
+  <li><strong>Allow one copy at a time,</strong> so two windows can't write the same save.</li>
+  <li><strong>Ask for the stronger graphics card</strong> on laptops with two, using Chromium's <code>force_high_performance_gpu</code> switch.</li>
+  <li><strong>Keep game files outside Electron's single archive,</strong> so a small update doesn't replace 560 MB.</li>
+</ul>
+
+<h2 id="phases"><span class="num">05</span>Work Plan, Phase by Phase</h2>
+<p>Each phase ends with a test it must pass. Don't start the next phase until it does, unless you accept the gap on purpose.</p>
+
+<div class="act"><div class="act-head"><h3>Phase 0 · Get ready</h3><span class="time">Week 1</span></div><div class="act-body">
+<ul class="check">
+  <li>Finish and commit the current Episode 1 work in sensible groups, and merge it</li>
+  <li>Decide whether the repository becomes private (section 9)</li>
+  <li>Update the README and document 06, which still say phones are unsupported</li>
+  <li>Measure performance again on the Mac in a full 1920 × 1080 window, every preset</li>
+  <li>Write to the author of Uncle Sok's model now, because replies can take weeks</li>
+</ul>
+<p><strong>Exit:</strong> a clean main branch, all checks passing, and a table of fresh measurements.</p></div></div>
+
+<div class="act"><div class="act-head"><h3>Phase 1 · Playable Mac prototype</h3><span class="time">Week 2</span></div><div class="act-body">
+<ul class="check">
+  <li>Create <code>desktop/</code> and open the built game from <code>app://game/</code></li>
+  <li>Turn off the download system and block the internet</li>
+  <li>Play all of Episode 1 with Wi-Fi off</li>
+  <li>Compare frame rate with Chrome in the same scenes</li>
+  <li>Try an unsigned test build on one Windows PC, as early as possible</li>
+</ul>
+<p><strong>Exit:</strong> Episode 1 plays from start to credits with no internet, at about Chrome's speed. <strong>If it doesn't, stop and rethink here,</strong> while little has been spent.</p></div></div>
+
+<div class="act"><div class="act-head"><h3>Phase 2 · Desktop essentials</h3><span class="time">Week 3</span></div><div class="act-body">
+<ul class="check">
+  <li>Quit button, window fullscreen, app icon and name</li>
+  <li>Safe closing while saving; save backup files and restore</li>
+  <li>External links, one copy at a time, stronger graphics card</li>
+  <li>Hide phone and download features; chapter select for finished chapters</li>
+  <li>A clear message if the computer can't run WebGPU</li>
+</ul>
+<p><strong>Exit:</strong> someone who has never seen the project can install, play, quit and continue without help.</p></div></div>
+
+<div class="act"><div class="act-head"><h3>Phase 3 · Smoothness</h3><span class="time">Weeks 4–6</span></div><div class="act-body">
+<p>Follow section 6. Change one thing at a time and measure each one.</p>
+<p><strong>Exit:</strong> Medium holds 60 fps in the village on the M1 Pro, with slow frames at 16.7 ms or less, and no visible stutter when a ghost first appears.</p></div></div>
+
+<div class="act"><div class="act-head"><h3>Phase 4 · Sharper graphics</h3><span class="time">Weeks 7–9</span></div><div class="act-body">
+<p>Follow section 7. Make presets load different textures, then improve the assets players see up close.</p>
+<p><strong>Exit:</strong> High is clearly sharper than Medium in side-by-side pictures and still meets its frame rate target.</p></div></div>
+
+<div class="act"><div class="act-head"><h3>Phase 5 · Web demo</h3><span class="time">Week 10</span></div><div class="act-body">
+<p>Follow section 8. Also pay the Steam fee by this week, because a 30-day wait starts then.</p>
+<p><strong>Exit:</strong> the demo ends at the chosen moment, and no later episode's files are on the website.</p></div></div>
+
+<div class="act"><div class="act-head"><h3>Phase 6 · Windows and installers</h3><span class="time">Weeks 11–12</span></div><div class="act-body">
+<ul class="check">
+  <li>Build the Windows version and test NVIDIA, AMD and Intel graphics</li>
+  <li>Make installers: a .dmg for Mac, a setup .exe for Windows, and a plain folder for Steam</li>
+  <li>Sign and notarize the Mac app; choose a Windows signing route (section 11)</li>
+  <li>Publish the store page as "Coming soon"</li>
+</ul>
+<p><strong>Exit:</strong> both versions install on a computer that has never had the project on it.</p></div></div>
+
+<div class="act"><div class="act-head"><h3>Phase 7 · Testing</h3><span class="time">Weeks 13–15</span></div><div class="act-body">
+<p>Follow section 10. Fix crashes and lost saves first, then blocked progress, then looks.</p>
+<p><strong>Exit:</strong> no known crash, save loss or dead end, and every rights blocker closed.</p></div></div>
+
+<div class="act"><div class="act-head"><h3>Phase 8 · Release</h3><span class="time">Week 16</span></div><div class="act-body">
+<ul class="check">
+  <li>Run <code>npm run check</code> and <code>npm run credits -- --strict</code>; both must pass</li>
+  <li>Tag the version, build, sign and install from the store as a player would</li>
+  <li>Release desktop and demo together, with the demo linking to the store</li>
+  <li>Keep the following two weeks free for fixes</li>
+</ul></div></div>
+
+<h2 id="smooth"><span class="num">06</span>Making It Smooth</h2>
+<p class="lead">In the heaviest village view, 12.0 of the 15.8 milliseconds per frame is processor time. The work is mostly about giving the processor less to do.</p>
+
+<h3>Where the time goes</h3>
+<table>
+  <thead><tr><th>Cause (Medium, October)</th><th class="n">Amount</th></tr></thead>
+  <tbody>
+    <tr><td>Objects checked every frame to see if they are visible</td><td class="n">1,625 · 2.8 ms</td></tr>
+    <tr><td>Objects drawn in the view</td><td class="n">428 · 7.5 ms</td></tr>
+    <tr><td>Of those, separate props not merged into batches</td><td class="n">187</td></tr>
+    <tr><td>Full-screen effect passes</td><td class="n">18</td></tr>
+  </tbody>
+</table>
+
+<h3>What to try, in order</h3>
+<table>
+  <thead><tr><th style="width:5%">#</th><th style="width:31%">Change</th><th>What it does</th><th style="width:25%">Watch out for</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td><strong>Measure again</strong></td><td>Fresh numbers for each area and preset</td><td>Use a real 1080p window</td></tr>
+    <tr><td>2</td><td><strong>Merge the 187 separate props</strong></td><td>Fewer things to draw and check. Find out why the batcher skips them.</td><td>Props that scripts move must stay separate</td></tr>
+    <tr><td>3</td><td><strong>Test Babylon's faster WebGPU mode</strong><br><code>compatibilityMode = false</code></td><td>Lets the engine reuse drawing commands. The game still uses the slower default.</td><td>Can cause visual faults; needs a full playthrough</td></tr>
+    <tr><td>4</td><td><strong>Freeze static materials and objects</strong></td><td>Skips repeated checks. Some objects are frozen already; no materials are.</td><td>Flickering lamps and wet surfaces</td></tr>
+    <tr><td>5</td><td><strong>Group static objects by area</strong> (octree)</td><td>Cuts the 2.8 ms visibility check</td><td>Moving story objects must be excluded</td></tr>
+    <tr><td>6</td><td><strong>Shorten the view distance to 45 m</strong></td><td>The last 20 m of 60 m is already mostly hidden by fog</td><td>You should judge the look</td></tr>
+    <tr><td>7</td><td><strong>Cheaper effects on Medium</strong></td><td>Fewer shading samples, or no bloom outdoors</td><td>Keep the horror mood</td></tr>
+  </tbody>
+</table>
+<div class="callout"><span class="label">Already tried</span><p>Hiding small props beyond 35 m saved only about 1.3 ms. It wasn't worth props popping in and out of view.</p></div>
+
+<h3 class="page-break">Stop stutters, not just low frame rates</h3>
+<ul>
+  <li>Record the slowest frames during each scare, door and area change. One long pause feels worse than a slightly lower frame rate.</li>
+  <li>Add any effect that stutters on first use to the existing warm-up during loading.</li>
+  <li>Let players with 120 Hz or faster screens keep using the "Unlimited" setting.</li>
+</ul>
+<h3>Budget for the village on Medium, M1 Pro</h3>
+<table>
+  <thead><tr><th>Measure</th><th class="n">October</th><th class="n">Target</th></tr></thead>
+  <tbody>
+    <tr><td>Slow frames (95th percentile)</td><td class="n">20.9 ms</td><td class="n">16.7 ms or less</td></tr>
+    <tr><td>Processor time, average</td><td class="n">12.0 ms</td><td class="n">9 ms or less</td></tr>
+    <tr><td>Objects drawn</td><td class="n">428</td><td class="n">300 or fewer</td></tr>
+  </tbody>
+</table>
+
+<h2 id="graphics"><span class="num">07</span>Making It Look Better</h2>
+<p class="lead">Sharper textures are the main advantage desktop has over web, because players download the files only once.</p>
+
+<h3>First, make the setting real</h3>
+<p>The presets list a texture size from 1024 to 4096, but nothing in the game reads it. Only the studio's baked lighting has a smaller version for Low. The asset tools also shrink most textures to 1024 or less, and showcase models to at most 2048.</p>
+<ol>
+  <li>Make the loader choose a file by preset: standard for Low and Medium, HD for High and Ultra.</li>
+  <li>Build the HD files from the originals in <code>art-source/</code>, only where the original is large enough. Enlarging a small image adds size, not detail.</li>
+  <li>Ship HD files in the desktop edition only.</li>
+</ol>
+
+<h3>Where to spend the detail</h3>
+<table>
+  <thead><tr><th style="width:9%">Order</th><th style="width:36%">What</th><th>Why</th><th style="width:18%">HD size</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Sora's hands, lamp, letters, sketchbook</td><td>On screen most of the game, very close</td><td>2048–4096</td></tr>
+    <tr><td>2</td><td>White-dress ghost, Krasue, Uncle Sok</td><td>Every scare depends on them: skin, hair, cloth</td><td>2048–4096</td></tr>
+    <tr><td>3</td><td>Puzzle props, altar, coffin, doors</td><td>Players stop and study them</td><td>2048</td></tr>
+    <tr><td>4</td><td>House walls, floors, studio surfaces</td><td>Large areas seen by lamplight</td><td>2048</td></tr>
+    <tr><td>5</td><td>Forest, distant houses, small clutter</td><td>Dark, foggy and far away</td><td>Leave as is</td></tr>
+  </tbody>
+</table>
+
+<h3>What it costs in graphics memory</h3>
+<table>
+  <thead><tr><th>One texture, compressed</th><th class="n">1024</th><th class="n">2048</th><th class="n">4096</th></tr></thead>
+  <tbody><tr><td>Memory, including smaller copies for distance</td><td class="n">1.4 MB</td><td class="n">5.6 MB</td><td class="n">22.4 MB</td></tr></tbody>
+</table>
+<p>Each step up costs four times more, and a material often uses three textures. Upgrading everything would fill the graphics card, so upgrade by the list above. <strong>Suggested limit:</strong> 3 GB of graphics memory on High, 5 GB on Ultra, and at most 1 GB of extra download.</p>
+
+<h3>Lighting and scenes</h3>
+<ul>
+  <li>Choose the <strong>ten most important moments</strong> in Episode 1 and polish the light in each one, not every setting everywhere.</li>
+  <li>Compare before and after pictures from the same spot, then check the frame rate. Keep a change only if both are good.</li>
+  <li>Follow the Art Bible (document 09). Keep props simple, with realistic surfaces.</li>
+</ul>
+
+<h2 id="demo"><span class="num">08</span>The Web Demo</h2>
+<h3>Where it should end</h3>
+<table>
+  <thead><tr><th style="width:33%">Option</th><th class="n" style="width:15%">Play time</th><th class="n" style="width:14%">Files</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td><strong>A. Every lamp in the funeral tent goes out</strong> <span class="tag low">Recommended</span></td><td class="n">About 40 min</td><td class="n">About 370 MB</td><td>Players meet the family, learn the lamp and incense, then hear wet footsteps cross the floor above. Cut to black.</td></tr>
+    <tr><td><strong>B. End of the taxi ride</strong></td><td class="n">About 10–15 min</td><td class="n">About 195 MB</td><td>Much smaller, but players never see the village or funeral.</td></tr>
+    <tr><td><strong>C. All of Episode 1</strong></td><td class="n">About 1 h 45</td><td class="n">About 370 MB</td><td>Generous, but leaves nothing to sell until Episode 2 is ready.</td></tr>
+  </tbody>
+</table>
+<p class="small">Play times are the design targets in the beat sheet (document 08), not measured sessions; option B's is an estimate. A and C are the same size because the village and house are one 146 MB file. Players don't wait for it all at once: the game already loads chapter by chapter, starting with the studio.</p>
+
+<h3>Work needed</h3>
+<ul class="check">
+  <li>Add the demo edition and build it with one command</li>
+  <li><strong>Remove later files and code from the build,</strong> not just the menu. Today the build copies everything, so anyone could open Episode 2 or 3 from the website.</li>
+  <li>Ignore links such as <code>?episode=3</code> and <code>?start=act1</code></li>
+  <li>End screen: title, one line of story, and a button to the store, in English and Khmer</li>
+  <li>Add "Demo" to the title screen and page title</li>
+  <li>Automatic test that fails if an Episode 2 or 3 file is in the demo</li>
+</ul>
+<p><strong>Progress:</strong> demo saves stay in the browser. In the desktop game, let players skip to the point where the demo ended.</p>
+
+<h2 id="rights"><span class="num">09</span>Rights to Clear Before Release</h2>
+<p class="lead">This can stop a release, and some of it depends on other people's replies. Start in week 1.</p>
+<div class="callout issue"><span class="label">Not legal advice</span><p>This list comes from your asset tracker and the licence names in it. For brands, music and contracts, ask a lawyer who knows copyright before selling.</p></div>
+
+<h3>The public repository</h3>
+<p>The GitHub repository is public. Its code has an MIT licence, which lets anyone reuse it. The art and story are "all rights reserved", but people can still download them. If you plan to sell the game, <strong>make the repository private</strong>. Copies already taken can't be recalled. If you like sharing the code, keep a separate public repository without the assets.</p>
+
+<h3>Assets that block a release</h3>
+<p>Giving the game away doesn't solve all of these. Music, sounds and posters with unknown rights are a problem in the free demo too, and on the current website.</p>
+<table class="dense">
+  <thead><tr><th style="width:15%">Tracker ID</th><th style="width:33%">Asset</th><th style="width:24%">Problem</th><th>What to do</th></tr></thead>
+  <tbody>
+    <tr><td class="id">V1-265</td><td>Uncle Sok's shrouded body</td><td>CC BY-NC: no commercial use</td><td>Get written permission or replace it. It is central to the story, so act first.</td></tr>
+    <tr><td class="id">S1-049</td><td>Title and credits music box</td><td>Composer and licence unknown</td><td>Find the source, or commission or license a new track</td></tr>
+    <tr><td class="id">S1-056 to 061</td><td>Dog howls, door knocks, Krasue's laugh, children whispering and laughing, ghost moan</td><td>Source and licence unknown</td><td>Replace with CC0 recordings or record your own</td></tr>
+    <tr><td class="id">S1-069, 070</td><td>Chase music and her cry</td><td>Made from the sounds above</td><td>Rebuild with the existing scripts after replacing them</td></tr>
+    <tr><td class="id">V1-219</td><td>Eight studio wall posters</td><td>No confirmed rights; one shows a photographer's watermark</td><td>Replace with public domain or original art</td></tr>
+    <tr><td class="id">V1-264</td><td>White-dress ghost</td><td>Made with Tripo; plan terms not confirmed</td><td>Save proof that the plan used allows commercial use</td></tr>
+    <tr><td class="id">S1-041</td><td>Sok's scratch voice</td><td>Apple system voice, test use only</td><td>Remove it; the Khmer recording is already in the game</td></tr>
+    <tr><td class="id">V1-161</td><td>1890s–1920s colour prints</td><td>Details to confirm with the cultural advisor</td><td>Confirm and record</td></tr>
+  </tbody>
+</table>
+
+<h3 class="page-break">Real brands: missing from the tracker</h3>
+<p>The game shows about 30 real brands on signs and packages, including Coca-Cola, Marlboro, Shell, Tiger, Milo, Colgate, Panadol, Indomie and HMV. They make the village believable, and you chose them for that reason. The tracker doesn't list them as a release risk, but logos and package art can be protected by trademark and copyright.</p>
+<table>
+  <thead><tr><th style="width:34%">Choice</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td><strong>1. Lookalike brands</strong> <span class="tag low">Recommended</span></td><td>Same colours, shapes and age, with invented names. Keeps the period feel and removes most of the risk.</td></tr>
+    <tr><td><strong>2. Keep some after legal advice</strong></td><td>Most authentic, but costs time and money. Start with tobacco, alcohol and medicine, which are the most sensitive.</td></tr>
+    <tr><td><strong>3. Keep all</strong></td><td>No work now. A complaint could force a quick change or removal from a store.</td></tr>
+  </tbody>
+</table>
+
+<h3>Allowed, with conditions</h3>
+<ul>
+  <li><strong>CC BY models</strong> may be sold if every author is credited. The game's credits screen lists only some of them, so include the full list.</li>
+  <li><strong>CC BY-SA funeral banners</strong> may be sold with credit, and your adapted banner images stay under the same licence.</li>
+  <li><strong>AI-made content</strong> must be declared on Steam if players see or hear it. That includes the Tripo models, the generated funeral photograph, the Khmer text-to-speech voices and the AI-drafted Khmer text.</li>
+</ul>
+
+<h2 id="testing"><span class="num">10</span>Testing</h2>
+<h3>Computers to test</h3>
+<table>
+  <thead><tr><th style="width:38%">Computer</th><th style="width:20%">Preset</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>MacBook Pro M1 Pro, 16 GB (yours)</td><td>Medium</td><td>The reference Mac</td></tr>
+    <tr><td>Base M1 or M2 MacBook Air, 8 GB</td><td>Low</td><td>Low memory, no fan</td></tr>
+    <tr><td>Windows laptop, Intel graphics</td><td>Low</td><td>The weakest supported computer</td></tr>
+    <tr><td>Windows PC, NVIDIA RTX 2060 to 3070</td><td>Medium, High, Ultra</td><td>The main audience for graphics</td></tr>
+    <tr><td>Windows PC, AMD graphics</td><td>Medium or High</td><td>A different driver can show different faults</td></tr>
+  </tbody>
+</table>
+<p>You don't need to buy these. Friends, classmates and early testers can run the build and send back a short form and the game's log file.</p>
+
+<h3>What every release must pass</h3>
+<ul class="check">
+  <li>Play Episode 1 from start to credits with Wi-Fi off</li>
+  <li>No blocked internet request appears in the log</li>
+  <li>Quit during a save, restart, and continue without losing progress</li>
+  <li>Delete the app's data, then restore from the save backup</li>
+  <li>Install a new version over an old one and keep the saves</li>
+  <li>Switch to another app and back during a chase; sound and mouse recover</li>
+  <li>Sleep and wake the computer while the game is open</li>
+  <li>Change to a second screen, then in and out of fullscreen</li>
+  <li>Play for two hours and check that memory doesn't keep rising</li>
+  <li>Check every menu, letter and subtitle in English and Khmer</li>
+  <li>Open on an unsupported computer and see a helpful message</li>
+</ul>
+
+<h3>Automatic checks to add</h3>
+<ul>
+  <li>The desktop app starts, reaches the title screen and loads the studio</li>
+  <li>The demo contains no later episode's files</li>
+  <li>No code outside <code>desktop/</code> and <code>src/platform/</code> uses Electron</li>
+  <li>The strict credits check passes before a release build</li>
+</ul>
+<p class="small">The current automatic checks fetch only a few large files, to save GitHub bandwidth. Make full release builds on your own Mac and a Windows PC at first. Use the sessions and questionnaire in document 15 for player feedback.</p>
+
+<h2 id="release"><span class="num">11</span>Signing, Stores and Costs</h2>
+<h3>Signing the app</h3>
+<table>
+  <thead><tr><th style="width:15%">System</th><th>What is needed</th><th style="width:30%">Without it</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Mac</strong></td><td>Apple Developer Program, a Developer ID certificate and Apple's automatic check (notarization)</td><td>macOS blocks the app for most players</td></tr>
+    <tr><td><strong>Windows</strong></td><td>A code signing certificate. Microsoft's low-cost service accepts individuals only in the USA and Canada; others need a traditional certificate.</td><td>Windows may show an "unknown publisher" warning on direct downloads</td></tr>
+  </tbody>
+</table>
+<p><strong>Suggestion:</strong> sign the Mac version from the start. For Windows, release through Steam first and test how an unsigned build behaves there before paying for a certificate.</p>
+
+<h3>Where to release</h3>
+<table>
+  <thead><tr><th style="width:17%">Store</th><th>Good for</th><th>Watch out for</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Steam</strong> <span class="tag low">Main</span></td><td>The largest PC audience, automatic updates, cloud saves, wishlists</td><td>The overlay is often unreliable in Electron games. Test it early and don't depend on it.</td></tr>
+    <tr><td><strong>itch.io</strong> <span class="tag low">First test</span></td><td>Quick to publish, pay-what-you-want, friendly to horror games</td><td>Smaller audience; large files may need a higher limit on request</td></tr>
+    <tr><td><strong>Your website</strong></td><td>The demo and news</td><td>Payments, updates and support would be your job</td></tr>
+  </tbody>
+</table>
+<p><strong>Suggestion:</strong> give testers a private itch.io build in phase 7, then release on Steam.</p>
+
+<h3>Steam timing</h3>
+<ul>
+  <li>Wait at least <strong>30 days</strong> after paying the fee before release.</li>
+  <li>Keep the "Coming soon" page public for at least <strong>2 weeks</strong>. Longer is better, because people can wishlist the game.</li>
+  <li>Page review usually takes 3–5 business days. Submit at least 7 business days early.</li>
+  <li>Check early that Steam can pay you in your country, and what tax and bank details it needs.</li>
+</ul>
+
+<h3 class="page-break">Costs</h3>
+<table>
+  <thead><tr><th>Item</th><th class="n">Cost (US$)</th><th style="width:43%">Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Electron, electron-builder, Babylon.js</td><td class="n">0</td><td>Free and open source</td></tr>
+    <tr><td>Apple Developer Program</td><td class="n">99 per year</td><td>Needed for a normal Mac release</td></tr>
+    <tr><td>Steam fee</td><td class="n">100 once</td><td>Credited back after $1,000 in adjusted sales</td></tr>
+    <tr><td><strong>Basic total, first year</strong></td><td class="n"><strong>199</strong></td><td>Mac and Steam, no Windows certificate</td></tr>
+    <tr><td>Windows certificate (optional)</td><td class="n">About 130–1,000 per year</td><td>Prices vary widely by seller</td></tr>
+    <tr><td>New music, sounds or body model</td><td class="n">0 and up</td><td>Free with CC0 or your own work; more if commissioned</td></tr>
+    <tr><td>Legal advice</td><td class="n">Ask locally</td><td>Most useful for brands and music</td></tr>
+  </tbody>
+</table>
+
+<h2 id="schedule"><span class="num">12</span>Schedule</h2>
+<p>If you start on Monday 14 December 2026, week 16 ends on Sunday 4 April 2027.</p>
+<figure class="map">
+<svg viewBox="0 0 640 296" role="img" aria-label="Timeline of sixteen weeks showing nine phases one after another and rights clearance running beside them from week 1 to week 12">
+  <g font-size="9" fill="#7a7068" text-anchor="middle"><text x="186" y="14">1</text><text x="215" y="14">2</text><text x="244" y="14">3</text><text x="272" y="14">4</text><text x="301" y="14">5</text><text x="329" y="14">6</text><text x="358" y="14">7</text><text x="386" y="14">8</text><text x="415" y="14">9</text><text x="444" y="14">10</text><text x="472" y="14">11</text><text x="501" y="14">12</text><text x="530" y="14">13</text><text x="558" y="14">14</text><text x="587" y="14">15</text><text x="615" y="14">16</text></g>
+  <g stroke="#e6dfd5" stroke-width="1"><line x1="172.0" y1="20" x2="172.0" y2="286"/><line x1="200.6" y1="20" x2="200.6" y2="286"/><line x1="229.2" y1="20" x2="229.2" y2="286"/><line x1="257.8" y1="20" x2="257.8" y2="286"/><line x1="286.4" y1="20" x2="286.4" y2="286"/><line x1="315.0" y1="20" x2="315.0" y2="286"/><line x1="343.6" y1="20" x2="343.6" y2="286"/><line x1="372.2" y1="20" x2="372.2" y2="286"/><line x1="400.8" y1="20" x2="400.8" y2="286"/><line x1="429.4" y1="20" x2="429.4" y2="286"/><line x1="458.0" y1="20" x2="458.0" y2="286"/><line x1="486.6" y1="20" x2="486.6" y2="286"/><line x1="515.2" y1="20" x2="515.2" y2="286"/><line x1="543.8" y1="20" x2="543.8" y2="286"/><line x1="572.4" y1="20" x2="572.4" y2="286"/><line x1="601.0" y1="20" x2="601.0" y2="286"/><line x1="629.6" y1="20" x2="629.6" y2="286"/></g>
+  <text x="0" y="39" font-size="11" fill="#1f1b18">Get ready</text><rect x="173.5" y="26" width="25.6" height="18" rx="3" fill="#3d3a6b"/><text x="0" y="65" font-size="11" fill="#1f1b18">Mac prototype</text><rect x="202.1" y="52" width="25.6" height="18" rx="3" fill="#3d3a6b"/><text x="0" y="91" font-size="11" fill="#1f1b18">Desktop essentials</text><rect x="230.7" y="78" width="25.6" height="18" rx="3" fill="#3d3a6b"/><text x="0" y="117" font-size="11" fill="#1f1b18">Smoothness</text><rect x="259.3" y="104" width="82.8" height="18" rx="3" fill="#3d3a6b"/><text x="0" y="143" font-size="11" fill="#1f1b18">Sharper graphics</text><rect x="345.1" y="130" width="82.8" height="18" rx="3" fill="#3d3a6b"/><text x="0" y="169" font-size="11" fill="#1f1b18">Web demo</text><rect x="430.9" y="156" width="25.6" height="18" rx="3" fill="#3d3a6b"/><text x="0" y="195" font-size="11" fill="#1f1b18">Windows and installers</text><rect x="459.5" y="182" width="54.2" height="18" rx="3" fill="#3d3a6b"/><text x="0" y="221" font-size="11" fill="#1f1b18">Testing</text><rect x="516.7" y="208" width="82.8" height="18" rx="3" fill="#3d3a6b"/><text x="0" y="247" font-size="11" fill="#1f1b18">Release</text><rect x="602.5" y="234" width="25.6" height="18" rx="3" fill="#3d3a6b"/><text x="0" y="273" font-size="11" fill="#1f1b18">Rights clearance</text><rect x="173.5" y="260" width="340.2" height="18" rx="3" fill="#c98a1b"/>
+</svg>
+<figcaption>Weeks from the start. Rights work runs beside everything else because it waits for other people.</figcaption>
+</figure>
+<h3>How sure are these estimates?</h3>
+<table>
+  <thead><tr><th style="width:34%">Part</th><th style="width:17%">Confidence</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Mac prototype and essentials</td><td><span class="tag low">High</span></td><td>Small, well-understood work</td></tr>
+    <tr><td>Web demo</td><td><span class="tag low">High</span></td><td>Mostly build settings and one new screen</td></tr>
+    <tr><td>Windows and installers</td><td><span class="tag med">Medium</span></td><td>No Windows test results exist in the project documents</td></tr>
+    <tr><td>Smoothness</td><td><span class="tag high">Low</span></td><td>Gains are unknown until each change is measured</td></tr>
+    <tr><td>Sharper graphics</td><td><span class="tag high">Low</span></td><td>Easy to keep polishing; needs a fixed list and a stop date</td></tr>
+    <tr><td>Rights</td><td><span class="tag high">Low</span></td><td>Depends on other people</td></tr>
+  </tbody>
+</table>
+<p><strong>If time runs short, cut in this order:</strong> HD textures for items 3 and 4 in section 7, then Ultra tuning, then Windows direct download. Don't cut testing, rights or save safety.</p>
+
+<h2 id="risks"><span class="num">13</span>Risks</h2>
+<table>
+  <thead><tr><th style="width:27%">Risk</th><th style="width:12%">Level</th><th>What to do</th></tr></thead>
+  <tbody>
+    <tr><td>Uncle Sok's model can't be licensed</td><td><span class="tag crit">Critical</span></td><td>Ask in week 1. If there is no yes by week 4, start a replacement.</td></tr>
+    <tr><td>Someone copies the public game files</td><td><span class="tag crit">Critical</span></td><td>Make the repository private before announcing a price</td></tr>
+    <tr><td>Black screen or faults on Windows graphics</td><td><span class="tag high">High</span></td><td>Test a rough build in week 2. The engine already needs two WebGPU repairs.</td></tr>
+    <tr><td>Village still slow after the work</td><td><span class="tag high">High</span></td><td>Shorten the view, use fewer props on Medium, or raise the recommended computer</td></tr>
+    <tr><td>Brand owner complains</td><td><span class="tag high">High</span></td><td>Use lookalike brands in the released versions</td></tr>
+    <tr><td>Player loses a save</td><td><span class="tag high">High</span></td><td>Backup files, safe closing and upgrade tests</td></tr>
+    <tr><td>HD textures fill graphics memory</td><td><span class="tag med">Medium</span></td><td>Keep to the list and limits in section 7</td></tr>
+    <tr><td>An Electron update changes WebGPU</td><td><span class="tag med">Medium</span></td><td>Pin the version, update on purpose, replay Episode 1</td></tr>
+    <tr><td>Steam overlay doesn't work</td><td><span class="tag low">Low</span></td><td>The game doesn't need it</td></tr>
+    <tr><td>Work grows beyond 16 weeks</td><td><span class="tag high">High</span></td><td>Episode 1 only; use the cut order in section 12</td></tr>
+  </tbody>
+</table>
+
+<h3>After release</h3>
+<ul>
+  <li><strong>Weeks 1–2:</strong> fix crashes and save problems only.</li>
+  <li><strong>Electron updates:</strong> its team supports only the three newest major versions, with a new one about every eight weeks. Plan to update at least twice a year.</li>
+  <li><strong>Episodes 2 and 3:</strong> add each as a free update or paid extra once it passes the same tests as Episode 1.</li>
+</ul>
+
+<h2 id="decisions"><span class="num">14</span>Decisions and First Steps</h2>
+<h3>Decisions only you can make</h3>
+<table>
+  <thead><tr><th style="width:5%">#</th><th style="width:36%">Question</th><th>Recommendation</th><th style="width:15%">Needed by</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Will the desktop game be free, paid or pay-what-you-want?</td><td>Decide first, because it changes the rights work. A low price for Episode 1 fits its length.</td><td>Week 1</td></tr>
+    <tr><td>2</td><td>Should the repository become private?</td><td>Yes, if you will charge money</td><td>Week 1</td></tr>
+    <tr><td>3</td><td>What is in the first release?</td><td>Episode 1 only</td><td>Week 1</td></tr>
+    <tr><td>4</td><td>What happens to the real brands?</td><td>Lookalikes in released versions</td><td>Week 4</td></tr>
+    <tr><td>5</td><td>Where does the demo end?</td><td>When every lamp in the tent goes out</td><td>Week 9</td></tr>
+    <tr><td>6</td><td>Which stores?</td><td>itch.io for testers, Steam for release</td><td>Week 10</td></tr>
+  </tbody>
+</table>
+
+<h3>Your first two weeks</h3>
+<div class="cols">
+  <div><h4>Week 1 · Get ready</h4>
+  <ul class="check">
+    <li>Commit and merge the Episode 1 work</li>
+    <li>Make decisions 1, 2 and 3</li>
+    <li>Message the author of Uncle Sok's model</li>
+    <li>Find where the title music came from</li>
+    <li>Save proof of the Tripo plan's terms</li>
+    <li>Measure all four presets at 1080p</li>
+  </ul></div>
+  <div><h4>Week 2 · Mac prototype</h4>
+  <ul class="check">
+    <li>Create a <code>desktop</code> branch</li>
+    <li>Open the game in an Electron window</li>
+    <li>Block the internet and turn off downloads</li>
+    <li>Play Episode 1 with Wi-Fi off</li>
+    <li>Compare speed with Chrome</li>
+    <li>Find one Windows PC and try a build</li>
+  </ul></div>
+</div>
+<div class="callout"><span class="label">The most important checkpoint</span><p>At the end of week 2 you will know whether the game runs well as an offline Mac app and, if you found a Windows PC, whether it starts there too. That is the moment to decide whether to continue.</p></div>
+
+<h2 id="sources"><span class="num">15</span>Sources</h2>
+<h3>From this project</h3>
+<ul>
+  <li>Performance: <code>docs/production/performance-pass-2026-10-25.md</code></li>
+  <li>Settings and steady picture: <code>docs/production/stability-and-mobile-2026-11-28.md</code></li>
+  <li>Rights: <code>docs/production/asset-tracker.csv</code> and <code>credits.md</code></li>
+  <li>Code: <code>createEngine.ts</code>, <code>decoders.ts</code>, <code>qualityPresets.ts</code>, <code>staticBatcher.ts</code>, <code>assetCache.ts</code>, <code>SaveStore.ts</code></li>
+  <li>Design: documents 06 (Development Plan), 08 (Beat Sheet), 09 (Art Bible), 15 (Playtest Plan)</li>
+</ul>
+<h3>From the web, checked 11 December 2026</h3>
+<table class="dense">
+  <thead><tr><th style="width:42%">Topic</th><th>Source</th></tr></thead>
+  <tbody>
+    <tr><td>Electron versions and support period</td><td><a href="https://releases.electronjs.org/">releases.electronjs.org</a></td></tr>
+    <tr><td>Secure app addresses</td><td><a href="https://www.electronjs.org/docs/latest/api/protocol">electronjs.org: protocol</a></td></tr>
+    <tr><td>Closing a window while saving</td><td><a href="https://www.electronjs.org/docs/latest/api/web-contents">electronjs.org: webContents</a></td></tr>
+    <tr><td>Graphics card switch</td><td><a href="https://www.electronjs.org/docs/latest/api/command-line-switches">electronjs.org: command line switches</a></td></tr>
+    <tr><td>Mac signing</td><td><a href="https://developer.apple.com/developer-id">developer.apple.com: Developer ID</a> · <a href="https://packages.electronjs.org/notarize">Electron notarize</a></td></tr>
+    <tr><td>Windows signing</td><td><a href="https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options">learn.microsoft.com: code signing options</a></td></tr>
+    <tr><td>Windows certificate prices (seller comparison)</td><td><a href="https://compyhra.com/blog/windows-code-signing-certificate-cost">compyhra.com</a></td></tr>
+    <tr><td>Steam fee and 30-day wait</td><td><a href="https://partner.steamgames.com/doc/gettingstarted/appfee">Steamworks: app fee</a> · <a href="https://partner.steamgames.com/steamdirect">Steam Direct</a></td></tr>
+    <tr><td>Steam release steps and review</td><td><a href="https://partner.steamgames.com/doc/store/releasing">Steamworks: releasing</a> · <a href="https://partner.steamgames.com/doc/store/review_process">review process</a></td></tr>
+    <tr><td>Steam rules for AI-made content</td><td><a href="https://partner.steamgames.com/doc/gettingstarted/contentsurvey">Steamworks: content survey</a></td></tr>
+    <tr><td>Steam overlay in Electron</td><td><a href="https://www.github.com/ceifa/steamworks.js/issues/102">steamworks.js issue 102</a></td></tr>
+    <tr><td>itch.io file limits</td><td><a href="https://itch.io/docs/creators/faq">itch.io creator FAQ</a></td></tr>
+  </tbody>
+</table>
+<p class="small">Prices, versions and store rules change. Check them again before you pay or publish.</p>
+
+</body>
+</html>
