@@ -1,5 +1,7 @@
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { TurnedWork } from "@/shared/TurnedWork";
@@ -55,4 +57,30 @@ export class LevelParts {
     this.container.meshes.push(mesh);
     return mesh;
   };
+}
+
+/**
+ * Keeps only the faces of `mesh` whose middles (in the world) pass `keep`: for taking one piece
+ * out of a mesh the level shares among many. False when nothing is left.
+ */
+export function keepFaces(mesh: Mesh, keep: (centre: Vector3) => boolean): boolean {
+  const indices = mesh.getIndices();
+  const points = mesh.getVerticesData(VertexBuffer.PositionKind);
+  if (!indices || !points) return false;
+  const world = mesh.computeWorldMatrix(true);
+  const at = (i: number) => Vector3.TransformCoordinates(Vector3.FromArray(points, i * 3), world);
+  const kept: number[] = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const centre = at(indices[i])
+      .addInPlace(at(indices[i + 1]))
+      .addInPlace(at(indices[i + 2]))
+      .scaleInPlace(1 / 3);
+    if (keep(centre)) kept.push(indices[i], indices[i + 1], indices[i + 2]);
+  }
+  if (!kept.length) return false;
+  if (kept.length === indices.length) return true;
+  if (mesh.geometry && mesh.geometry.meshes.length > 1) mesh.makeGeometryUnique();
+  mesh.setIndices(kept);
+  mesh.refreshBoundingInfo();
+  return true;
 }

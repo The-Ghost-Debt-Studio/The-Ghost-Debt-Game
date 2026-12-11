@@ -622,7 +622,9 @@ export function refineShrines(scene: Scene, container: AssetContainer): void {
   censer(at(SHRINE.x + 0.08, SHRINE.step, SHRINE.z), 0.05, 0.045);
   burn(at(SHRINE.x + 0.1, SHRINE.step + 0.036, SHRINE.z), 0.066, 0.0092);
   censer(on(SHRINE.x - 0.45, SHRINE.z), 0.06, 0.05);
-  censer(on(SHRINE.x - 0.5, SHRINE.z - 0.5), 0.075, 0.1);
+  // Clear of the banana-trunk candle beside it; its sticks and ash moved with it
+  // (VillageDetailPass.ts, NEAKTA_CENSER_SHIFT).
+  censer(on(SHRINE.x - 0.36, SHRINE.z - 0.53), 0.075, 0.1);
 
   // A stub on the step, and one on the stone beside him.
   for (const [x, z, height] of [
@@ -955,21 +957,8 @@ export function refineShrines(scene: Scene, container: AssetContainer): void {
     mark(SHADE, foot, 0.05);
   }
 
-  // A hand of small bananas on a leaf, on a clay plate.
-  const dish = on(SHRINE.x - 0.3, SHRINE.z - 0.71);
-  works.clay.lathe(plate(0.125, 0.02), dish, {
-    segments: 72,
-    metres: 0.16,
-    swell: (t, y) =>
-      0.0012 * Math.sin(t * Math.PI * 4) + 0.0006 * Math.sin(t * Math.PI * 14 + y * 90),
-  });
-  mark(SHADE, dish, 0.34);
-  works.withered.sheet(14, 8, (u, v) => {
-    const x = (v - 0.5) * 0.135;
-    const z = (u - 0.5) * 0.2;
-    const rim = Math.max(0, Math.hypot(x, z) / 0.1 - 0.62);
-    return dish.add(at(x, 0.0094 + rim ** 2 * 0.045 + 0.0012 * Math.sin(u * 19 + v * 6), z));
-  });
+  // No bananas at the Neak Ta (nor the rice-wine bottle: VillageRealisticUpgrades.ts no longer
+  // stands one there). The spirit house's are laid from the hall table's hand, below.
   const hand = live().find((m) => m.name === "hall_table_bananas");
   const lay = (name: string, where: Vector3, long: number, way: number): Mesh | null => {
     if (!hand) return null;
@@ -994,7 +983,6 @@ export function refineShrines(scene: Scene, container: AssetContainer): void {
     container.meshes.push(copy);
     return copy;
   };
-  lay("neakta_bananas", dish.add(at(0, 0.0105, 0)), 0.185, 0.5);
 
   // A green coconut, its stalk still on it.
   {

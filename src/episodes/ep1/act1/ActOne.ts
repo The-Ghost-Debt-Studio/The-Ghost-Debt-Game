@@ -83,6 +83,7 @@ import { VillagePuzzles } from "../village/VillagePuzzles";
 import { openWalkableShopInteriors } from "../village/openShopInteriors";
 import { buildVillageKhmerProps } from "../village/VillageKhmerProps";
 import { buildFuneralCanopy } from "../village/FuneralCanopy";
+import { applyVillageDetailPass, uprightLadders } from "../village/VillageDetailPass";
 import { refineVillageIncense, VillageIncense, type BurningTip } from "../village/VillageIncense";
 import { applyFuneralTextures } from "../village/FuneralTextures";
 import { ALTAR_GLOW, refineHallAltar } from "../village/HallAltar";
@@ -212,7 +213,7 @@ export class ActOne {
     const burning: BurningTip[] = [];
     this.border = new ForestBorder(game.scene, game.preset);
     const structGuard =
-      /(wall|roof|floor|ceiling|beam|joist|rafter|stilt|post|stair|window|shutter|veranda|balcony|porch|eave|gable|truss|gutter|facade|frame|curtain|cloth|ground|track|water|paddy)/i;
+      /(wall|roof|floor|ceiling|beam|joist|rafter|stilt|post|pillar|column|plinth|stair|window|shutter|veranda|balcony|porch|eave|gable|truss|gutter|facade|frame|curtain|cloth|ground|track|water|paddy)/i;
     this.area = await loadArea(game.scene, "ep1", "ep1_area_village", {
       cellSize: 48,
       planar: true,
@@ -271,6 +272,7 @@ export class ActOne {
         cutChestRecess(container);
         clearGalleryDoorway(game.scene);
         this.border.capture(container);
+        uprightLadders(container);
         const grounded = snapToGround(container, (x, z) => this.border.terrainAt(x, z));
         if (grounded.length)
           console.info(`[ActOne] ${grounded.length} objects set down on the ground`);
@@ -298,6 +300,7 @@ export class ActOne {
             : 8,
         );
         this.firePotBase = realisticUpgrades.firePotBase;
+        applyVillageDetailPass(game.scene, container);
         burning.push(...refineVillageIncense(game.scene, container));
         refineHallAltar(game.scene, container);
         refineShrines(game.scene, container);
