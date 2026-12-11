@@ -22,6 +22,7 @@ All design documents for the game. **Read the PDFs** in [`pdf/`](pdf/). Edit the
 | 13 | [Audio Design Document](pdf/13-Audio-Design-Document.pdf) | Mix, ambience, footsteps, spirits, music brief, voice, Episode 1 sound list |
 | 14 | [Cultural Guide and Glossary](pdf/14-Cultural-Guide-and-Glossary.pdf) | Advisor process, topic briefings, master glossary, sensitive content register, review log |
 | 15 | [Playtest Plan](pdf/15-Playtest-Plan.pdf) | Test rounds, recruiting, session protocol, metrics, questionnaire, acting on feedback |
+| 16 | [Desktop Edition Plan](pdf/16-Desktop-Edition-Plan.pdf) | Offline Mac and Windows app, smoothness, graphics, web demo, rights, testing, release, schedule |
 | — | [Asset tracker](production/asset-tracker.csv) | Spreadsheet of every Episode 1 asset, status and licence (see [production/README.md](production/README.md)) |
 
 Documents 08–12 are the **Phase 0 production documents** used to build Episode 1; 13–15 and the asset tracker are used **during production**. Every episode document follows the same structure: overview, characters, locations, acts, mechanics, puzzles, entities, items, audio/visual, glossary, and revision notes with open issues.

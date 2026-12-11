@@ -1,6 +1,7 @@
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
@@ -12,6 +13,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { JossBundle, jossMaterial } from "@/shared/JossSticks";
+import { Surfacer } from "./FuneralTextures";
 
 export interface SideFenceWardRig {
   swayNodes: { node: TransformNode; phase: number; amp: number }[];
@@ -19,10 +21,10 @@ export interface SideFenceWardRig {
 
 /**
  * Builds an aged, photorealistic 1932 rural Cambodian folk-horror warded fence breach:
- * - Reuses the village GLB's real scanned Poly Haven PBR materials (`M_fs_fence_wood`,
- *   `M_wet_old_planks`, `M_rk_hewn`, `M_rk_bark`, `M_ep1_house_iron.001`, `M_fu_rag_cloth`,
- *   `M_well_moss`) with metric world-scaled box UVs so the patch boards blend seamlessly
- *   with the mossy fence behind them
+ * - Patch boards in clean, silvered sawn wood and three-ply red cotton cord, painted by
+ *   tools/build-village-detail-textures.mjs (`vd_plank`, `vd_cord`); the cleats, twigs, iron
+ *   and rag reuse the village GLB's own materials (`M_rk_hewn`, `M_rk_bark`,
+ *   `M_ep1_house_iron.001`, `M_fu_rag_cloth`). No moss or creeper: the ward reads clean.
  * - Three mismatched, crooked, rain-rotted patch planks nailed hastily across the loose gap
  *   with half-pulled bent rusted iron spikes, splinters, and a rusted mending strap
  * - Gnarled bundle of dried thorny twigs (`បន្លា` — traditional rural Khmer ward against
@@ -260,20 +262,6 @@ export function buildSideFenceWard(
   };
 
   // ---- Real scanned Poly Haven PBR materials matching the weathered mossy fence
-  const fenceWood = findScenePbr(
-    "fence",
-    ["M_fs_fence_wood", "M_wet_old_planks", "M_rk_boards"],
-    "#2b231a",
-    0.92,
-  );
-  const rottedPlank = findScenePbr(
-    "rotted",
-    ["M_wet_old_planks", "M_rk_boards", "M_worn_wood"],
-    "#231a13",
-    0.94,
-    0,
-    { tintHex: "#8c8476", roughnessMin: 0.92 },
-  );
   const hewnWood = findScenePbr(
     "hewn",
     ["M_rk_hewn", "M_fu_post_wood", "M_worn_wood"],
@@ -296,52 +284,37 @@ export function buildSideFenceWard(
     0,
     { doubleSided: true, tintHex: "#a89f90", roughnessMin: 0.95 },
   );
-  const vineMat = findScenePbr("vine", ["M_well_moss", "M_rk_bark"], "#1c2415", 0.95);
 
-  // Twisted, damp, dried-blood crimson sacred cotton cord (normal-mapped, matte fiber!)
-  const crimsonCord = paintedMat("crimson_cord", 256, 256, 0.94, 0.0, (ctx, w, h) => {
-    ctx.fillStyle = "#56130f";
-    ctx.fillRect(0, 0, w, h);
-    // Diagonal twisted cotton yarn strands + damp dark grime variation
-    for (let i = -h; i < w + h; i += 9) {
-      ctx.strokeStyle = "rgba(22,4,3,0.68)";
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i + h, h);
-      ctx.stroke();
-
-      ctx.strokeStyle = "rgba(132,38,28,0.42)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(i + 4, 0);
-      ctx.lineTo(i + 4 + h, h);
-      ctx.stroke();
-    }
-    for (let i = 0; i < 160; i++) {
-      ctx.fillStyle = i % 2 === 0 ? "rgba(18,12,8,0.32)" : "rgba(116,44,32,0.18)";
-      ctx.fillRect((i * 41) % w, (i * 67) % h, 5 + (i % 9), 3 + (i % 7));
-    }
+  // Clean, painted map sets (tools/build-village-detail-textures.mjs): three-ply red cotton cord,
+  // and sawn boards left out for years, silvered and split but with no moss on them.
+  const surfacer = new Surfacer(scene);
+  const crimsonCord = new PBRMaterial(`M_ward_cord_${serial++}`, scene);
+  surfacer.dress(crimsonCord, {
+    map: "vd_cord",
+    metres: 0,
+    tint: "#ffffff",
+    roughness: 0.95,
+    relief: 0.9,
   });
-  crimsonCord.bumpTexture = normalFromHeight("crimson_cord_n", 128, 3.8, (ctx, w, h) => {
-    ctx.fillStyle = "#707070";
-    ctx.fillRect(0, 0, w, h);
-    for (let i = -h; i < w + h; i += 8) {
-      ctx.strokeStyle = "#d8d8d8";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i + h, h);
-      ctx.stroke();
-      ctx.strokeStyle = "#242424";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(i + 4, 0);
-      ctx.lineTo(i + 4 + h, h);
-      ctx.stroke();
+  for (const t of [crimsonCord.albedoTexture, crimsonCord.bumpTexture])
+    if (t instanceof Texture) {
+      t.uScale = 1;
+      t.vScale = 34;
     }
-  });
-  crimsonCord.bumpTexture.level = 0.85;
+  const boardMat = (name: string, tint: string): PBRMaterial => {
+    const m = new PBRMaterial(`M_ward_${name}_${serial++}`, scene);
+    surfacer.dress(m, {
+      map: "vd_plank",
+      worn: true,
+      metres: 0,
+      tint,
+      roughness: 1,
+      relief: 0.9,
+    });
+    return m;
+  };
+  const greyBoard = boardMat("grey_board", "#d6d0c6");
+  const brownBoard = boardMat("brown_board", "#c4ad94");
 
   // Authentic aged Khmer Yantra protective cloth (`កន្សែងយ័ន្ត`) — yellowed, rain-stained, soot-marked linen
   const yantraMat = paintedMat(
@@ -559,30 +532,30 @@ export function buildSideFenceWard(
     uvOff: [number, number];
     rotateGrain: boolean;
   }[] = [
-    // Lower damp rotted cross-board (`M_wet_old_planks` grain is vertical -> rotate to horizontal)
+    // Lower cross-board (`vd_plank` grain runs along u: horizontal boards keep it)
     {
       size: [1.46, 0.19, 0.038],
       pos: [-0.03, 0.68, 0.155],
       rot: [0.02, -0.015, 0.034],
-      mat: rottedPlank,
+      mat: brownBoard,
       uvOff: [0.14, 0.22],
-      rotateGrain: true,
+      rotateGrain: false,
     },
     // Heavy middle breach plank — noticeably bowed & slightly pried loose at the right end!
     {
       size: [1.56, 0.23, 0.042],
       pos: [0.02, 1.07, 0.172],
       rot: [-0.025, 0.03, -0.018],
-      mat: fenceWood,
+      mat: greyBoard,
       uvOff: [0.41, 0.09],
-      rotateGrain: true,
+      rotateGrain: false,
     },
     // Upper crooked salvage board (`M_rk_hewn` grain runs horizontally along U -> keep unrotated)
     {
       size: [1.4, 0.185, 0.036],
       pos: [-0.05, 1.44, 0.158],
       rot: [0.018, -0.02, -0.042],
-      mat: hewnWood,
+      mat: brownBoard,
       uvOff: [0.68, 0.37],
       rotateGrain: false,
     },
@@ -591,7 +564,7 @@ export function buildSideFenceWard(
       size: [0.095, 1.08, 0.055],
       pos: [-0.62, 1.06, 0.118],
       rot: [0, 0, -0.02],
-      mat: hewnWood,
+      mat: greyBoard,
       uvOff: [0.22, 0.51],
       rotateGrain: true,
     },
@@ -599,18 +572,18 @@ export function buildSideFenceWard(
       size: [0.09, 1.02, 0.055],
       pos: [0.6, 1.05, 0.118],
       rot: [0, 0, 0.025],
-      mat: rottedPlank,
+      mat: brownBoard,
       uvOff: [0.73, 0.15],
-      rotateGrain: false,
+      rotateGrain: true,
     },
     // Jagged splintered wooden wedge / broken slat poking out of the middle pry gap
     {
       size: [0.34, 0.055, 0.022],
       pos: [0.46, 0.94, 0.154],
       rot: [0.04, 0.14, 0.24],
-      mat: rottedPlank,
+      mat: greyBoard,
       uvOff: [0.05, 0.64],
-      rotateGrain: true,
+      rotateGrain: false,
     },
   ];
   for (let i = 0; i < planks.length; i++) {
@@ -908,23 +881,6 @@ export function buildSideFenceWard(
   const stubMesh = stubs.mesh(`ward_incense_stubs_${serial++}`, scene, jossMaterial(scene));
   stubMesh.parent = tmp;
   meshes.push(stubMesh);
-
-  // Creeping dark damp jungle moss/vine curling across the lower-left plank edge
-  meshes.push(
-    tube(
-      tmp,
-      "ward_lower_vine",
-      [
-        [-0.72, 0.28, 0.145],
-        [-0.68, 0.56, 0.178],
-        [-0.56, 0.79, 0.185],
-        [-0.44, 0.72, 0.176],
-      ],
-      0.012,
-      vineMat,
-      6,
-    ),
-  );
 
   mergeLocal(meshes, "side_ward_static_merged", staticNode);
   tmp.dispose();

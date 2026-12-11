@@ -1580,42 +1580,69 @@ export class VillagePuzzleModels {
     mergeRigidHierarchy(root);
   }
 
-  /** Sculpted craggy porous Cambodian laterite boulder bound in braided hemp rope + iron lifting ring. */
+  /**
+   * A block of laterite the size of a pumpkin, rust-red and pitted, bound in a cross sling and a
+   * belly band of three-strand hemp that lie on its skin wherever they go (no rope floats off it
+   * or sinks into it), knotted on the crown under an iron lifting ring.
+   */
   private buildLateriteBoulder(parent: TransformNode, scale: number): void {
-    const stone = this.lateriteMat();
-    const rope = this.ropeMat();
+    const stone = this.pbrWebpMat("laterite_block", "sh_laterite_bc", "sh_laterite_n", {
+      uScale: 1,
+      vScale: 1,
+      albedoHex: "#d8c4b4",
+      roughness: 0.95,
+      metallic: 0.0,
+      bumpLevel: 1.1,
+    });
+    const rope = this.pbrWebpMat("hemp_three_strand", "vd_rope_bc", "vd_rope_n", {
+      uScale: 1,
+      vScale: 30,
+      albedoHex: "#a8977c",
+      roughness: 0.96,
+      metallic: 0.0,
+      bumpLevel: 1.2,
+    });
     const iron = this.ironForgedMat();
 
-    // Procedurally displaced multi-facet organic rock mesh (ZERO smooth Easter-egg spheres!)
-    const latSegs = 16;
-    const lonSegs = 22;
+    // The block's skin, as a radius in any direction from its heart: broad facets, chisel
+    // hollows and pits, a flat seat where it rests on the ground.
+    const heart = 0.135 * scale;
+    const crag = (nx: number, ny: number, nz: number): number =>
+      1.0 +
+      0.12 * Math.sin(nx * 3.7 + ny * 2.1 + 0.6) * Math.cos(nz * 3.4 - 0.5) +
+      0.06 * Math.sin(nx * 7.2 - nz * 6.5 + ny * 4.3) +
+      0.03 * Math.cos(ny * 11.4 + Math.atan2(nz, nx) * 5.0);
+    const seat = 0.008 * scale;
+    const skin = (nx: number, ny: number, nz: number): Vector3 => {
+      const c = crag(nx, ny, nz);
+      const p = new Vector3(
+        nx * 0.21 * c * scale,
+        ny * 0.145 * c * scale + heart,
+        nz * 0.185 * c * scale,
+      );
+      if (p.y < seat) p.y = seat + (p.y - seat) * 0.15;
+      return p;
+    };
+
+    const latSegs = 20;
+    const lonSegs = 28;
     const positions: number[] = [];
     const indices: number[] = [];
     const uvs: number[] = [];
     for (let i = 0; i <= latSegs; i++) {
       const v = i / latSegs;
       const phi = v * Math.PI;
-      const sinP = Math.sin(phi);
-      const cosP = Math.cos(phi);
       for (let j = 0; j <= lonSegs; j++) {
         const u = j / lonSegs;
         const theta = u * Math.PI * 2;
-        const nx = sinP * Math.cos(theta);
-        const ny = cosP;
-        const nz = sinP * Math.sin(theta);
-        // Deterministic multi-octave rock facets & chisel hollows
-        const crag =
-          1.0 +
-          0.14 * Math.sin(nx * 3.7 + ny * 2.1 + 0.6) * Math.cos(nz * 3.4 - 0.5) +
-          0.08 * Math.sin(nx * 7.2 - nz * 6.5 + ny * 4.3) +
-          0.045 * Math.cos(ny * 11.4 + theta * 5.0);
-        const px = nx * 0.21 * crag * scale;
-        let py = (ny * 0.145 * crag + 0.135) * scale;
-        const pz = nz * 0.185 * crag * scale;
-        // Flat weathered bottom seating so boulder rests heavily on the damp dirt
-        if (py < 0.008 * scale) py = 0.008 * scale + (py - 0.008 * scale) * 0.15;
-        positions.push(px, py, pz);
-        uvs.push(u * 2.0, v * 1.4);
+        const p = skin(
+          Math.sin(phi) * Math.cos(theta),
+          Math.cos(phi),
+          Math.sin(phi) * Math.sin(theta),
+        );
+        positions.push(p.x, p.y, p.z);
+        // About a 0.3 m repeat round the waist; the pinch at the crown is under the knot.
+        uvs.push(u * 4.0 * scale, v * 2.0 * scale);
         if (i < latSegs && j < lonSegs) {
           const a = i * (lonSegs + 1) + j;
           const b = a + lonSegs + 1;
@@ -1635,53 +1662,54 @@ export class VillagePuzzleModels {
     rock.material = stone;
     rock.parent = parent;
 
-    // Hand-lashed hemp rope sling wrapping tightly around the boulder's waist & cross-ribs
-    const slingY = 0.14 * scale;
-    const addRopeSling = (rotY: number) => {
+    // A rope round the block along a great circle through `a` and `b` (unit directions),
+    // laid on its skin: each point is the skin under it pushed out by the rope's own radius.
+    const ropeR = 0.0105 * scale;
+    const wrap = (name: string, a: Vector3, b: Vector3, radius: number, steps = 40): void => {
       const pts: [number, number, number][] = [];
-      for (let k = 0; k <= 20; k++) {
-        const a = (k / 20) * Math.PI * 2;
-        const rx = Math.cos(a) * 0.215 * scale;
-        const ry = slingY + Math.sin(a) * 0.152 * scale;
-        const rz = Math.sin(a * 2) * 0.012 * scale;
-        pts.push([
-          rx * Math.cos(rotY) - rz * Math.sin(rotY),
-          Math.max(0.012 * scale, ry),
-          rx * Math.sin(rotY) + rz * Math.cos(rotY),
-        ]);
+      for (let k = 0; k <= steps; k++) {
+        const t = (k / steps) * Math.PI * 2;
+        const n = a
+          .scale(Math.cos(t))
+          .addInPlace(b.scale(Math.sin(t)))
+          .normalize();
+        const p = skin(n.x, n.y, n.z);
+        const out = p.subtract(new Vector3(0, heart, 0));
+        const len = out.length();
+        const at = len > 1e-4 ? p.add(out.scale((radius * 0.92) / len)) : p;
+        pts.push([at.x, Math.max(radius * 0.6, at.y), at.z]);
       }
-      this.tube(parent, "weight_rope_sling", pts, 0.014 * scale, rope, 8);
+      this.tube(parent, name, pts, radius, rope, 8);
     };
-    addRopeSling(0.12);
-    addRopeSling(Math.PI / 2 + 0.15);
-    // Horizontal belly cinch collar
-    const waist = CreateTorus(
-      `weight_rope_waist_${this.serial++}`,
-      { diameter: 0.4 * scale, thickness: 0.022 * scale, tessellation: 22 },
-      this.scene,
-    );
-    waist.position.set(0, 0.135 * scale, 0);
-    waist.scaling.set(1.06, 1.0, 0.94);
-    waist.material = rope;
-    waist.parent = parent;
+    // The sling: two loops crossing under the block and over its crown, a quarter turn apart.
+    for (const yaw of [0.12, Math.PI / 2 + 0.15])
+      wrap(
+        "weight_rope_sling",
+        new Vector3(Math.cos(yaw), 0, Math.sin(yaw)),
+        new Vector3(0, 1, 0),
+        ropeR,
+      );
+    // The belly band holds the sling's loops where they cross the waist.
+    wrap("weight_rope_waist", new Vector3(1, 0, 0), new Vector3(0, 0, 1), ropeR * 1.15, 48);
 
-    // Crown lashing knot + forged rusted iron hoisting ring on top
+    // The knot on the crown, sitting on the skin, and the iron ring tied into it.
+    const crown = skin(0, 1, 0);
     const knot = CreateSphere(
       `weight_knot_${this.serial++}`,
-      { diameter: 0.068 * scale, segments: 10 },
+      { diameter: 0.064 * scale, segments: 10 },
       this.scene,
     );
-    knot.scaling.set(1.1, 0.72, 1.05);
-    knot.position.set(0, 0.285 * scale, 0);
+    knot.scaling.set(1.15, 0.7, 1.05);
+    knot.position.set(crown.x, crown.y + 0.012 * scale, crown.z);
     knot.material = rope;
     knot.parent = parent;
 
     const ring = CreateTorus(
       `weight_iron_ring_${this.serial++}`,
-      { diameter: 0.11 * scale, thickness: 0.017 * scale, tessellation: 16 },
+      { diameter: 0.11 * scale, thickness: 0.016 * scale, tessellation: 18 },
       this.scene,
     );
-    ring.position.set(0, 0.34 * scale, 0);
+    ring.position.set(crown.x, crown.y + 0.012 * scale + 0.055 * scale, crown.z);
     ring.rotation.set(Math.PI / 2, 0.3, 0);
     ring.material = iron;
     ring.parent = parent;
