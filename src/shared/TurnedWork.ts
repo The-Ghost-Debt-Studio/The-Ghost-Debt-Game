@@ -338,6 +338,18 @@ export class TurnedWork {
     return this;
   }
 
+  /**
+   * Moves every point made so far with `point`, and turns every normal with `normal` (a turn
+   * alone, no stretch: the faces keep their winding).
+   */
+  reshape(point: (at: Vector3) => Vector3, normal: (n: Vector3) => Vector3 = (n) => n): this {
+    for (let i = 0; i < this.positions.length; i += 3) {
+      point(Vector3.FromArray(this.positions, i)).toArray(this.positions, i);
+      normal(Vector3.FromArray(this.normals, i)).normalize().toArray(this.normals, i);
+    }
+    return this;
+  }
+
   /** Takes in all of another piece of work. */
   append(other: TurnedWork): this {
     const from = this.positions.length / 3;

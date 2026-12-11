@@ -1540,11 +1540,19 @@ export function applyVillageRealisticUpgrades(
     const rightX = fuBox.maximumWorld.x - 0.032;
     const zMin = fuBox.minimumWorld.z;
     const zMax = fuBox.maximumWorld.z;
-    const positions = [
-      new Vector3(leftX, fuY, zMax - 0.032),
-      new Vector3(rightX - 0.08, fuY, (zMin + zMax) * 0.5),
-      new Vector3(rightX, fuY, zMin + 0.032),
-    ];
+    // One at each back corner of the table, either side of the incense (VillageDetailPass.ts).
+    const tableTop = findMesh("fu_table_top");
+    const tableBox = tableTop ? worldBox(tableTop) : null;
+    const positions = tableBox
+      ? [
+          new Vector3(tableBox.minimumWorld.x + 0.085, fuY, tableBox.minimumWorld.z + 0.09),
+          new Vector3(tableBox.maximumWorld.x - 0.085, fuY, tableBox.minimumWorld.z + 0.09),
+        ]
+      : [
+          new Vector3(leftX, fuY, zMax - 0.032),
+          new Vector3(rightX - 0.08, fuY, (zMin + zMax) * 0.5),
+          new Vector3(rightX, fuY, zMin + 0.032),
+        ];
     positions.forEach((pos, k) => {
       buildRealisticBottle(scene, lib, root, createdMeshes, {
         name: `vreal_fu_vital_water_${k}`,
@@ -1561,7 +1569,7 @@ export function applyVillageRealisticUpgrades(
         height: 0.218,
         radius: 0.031,
         pos,
-        rotY: -0.18 + k * 0.24,
+        rotY: -0.18 + k * 0.36,
       });
       bottlesReplaced++;
     });
@@ -1576,8 +1584,12 @@ export function applyVillageRealisticUpgrades(
     }
   }
 
-  // F. Neak Ta roadside shrine bottles -> Erguotou Rice Spirit + Angkor Beer
-  replaceBottleRow("neakta_review_rv_rice_wine_bottle", 1, [4], [0.255], 0.032, Math.PI * 0.5);
+  // F. Neak Ta roadside shrine: its rice-wine bottle is gone (bananas lie there now,
+  //    ShrineOfferings.ts); the beer bottle at its far end stays, branded.
+  for (const part of ["neakta_review_rv_rice_wine_bottle", "neakta_review_rv_rice_wine"]) {
+    const pm = findMesh(part);
+    if (pm) hideMesh(pm);
+  }
   replaceBottleRow("neakta_shrine_neakta_bottle_glass", 1, [0], [0.248], 0.033, -Math.PI * 0.4);
 
   // G. Oil pickup bottles (`oil_*_mesh` — multi-primitive glTF meshes split into `_primitive0/1`!
