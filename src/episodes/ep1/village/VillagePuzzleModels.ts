@@ -2347,38 +2347,6 @@ export class VillagePuzzleModels {
         sm.setParent(solvedGroup);
       }
 
-      const stickCount = stationId === "ruin" ? 1 : 3;
-      const incenseMesh = glbSolvedMeshes.find((m) => m.name.includes("_incense"));
-      let emberBaseY = 0.54;
-      let emberBaseX = 0;
-      let emberBaseZ = -0.02;
-      if (incenseMesh) {
-        incenseMesh.computeWorldMatrix(true);
-        const ib = incenseMesh.getBoundingInfo().boundingBox;
-        emberBaseY = ib.maximumWorld.y - root.position.y;
-        emberBaseX = ib.centerWorld.x - root.position.x;
-        emberBaseZ = ib.centerWorld.z - root.position.z;
-      }
-      const emberOffsets =
-        stickCount === 1
-          ? [[0, 0]]
-          : [
-              [-0.048, -0.008],
-              [0, 0.018],
-              [0.048, -0.008],
-            ];
-      for (const [ex, ez] of emberOffsets) {
-        const tip = CreateSphere(
-          `inc_ember_${this.serial++}`,
-          { diameter: 0.011, segments: 8 },
-          this.scene,
-        );
-        tip.position.set(emberBaseX + ex, emberBaseY, emberBaseZ + ez);
-        tip.material = emberMat;
-        tip.isPickable = false;
-        tip.parent = solvedGroup;
-      }
-
       const light = new PointLight(
         `ward_light_${stationId}`,
         new Vector3(

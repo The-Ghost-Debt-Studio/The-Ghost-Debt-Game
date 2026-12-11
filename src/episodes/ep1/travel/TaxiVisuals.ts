@@ -71,6 +71,7 @@ import {
   taxiSpiritAt,
   taxiSwerve,
 } from "./taxiApparitions";
+import { wearWhiteGhostLook } from "../entities/whiteGhostLook";
 import { taxiAnxietyLevel } from "./TaxiSoundscape";
 import { TaxiMist } from "./TaxiMist";
 import { buildTaxiFarForest, thickenTaxiUnderstorey } from "./taxiForestDepth";
@@ -1438,14 +1439,7 @@ export class TaxiVisuals {
     spiritAsset.removeAllFromScene();
     scene.onDisposeObservable.addOnce(() => spiritAsset.dispose());
     for (const material of spiritAsset.materials)
-      if (material instanceof PBRMaterial) {
-        material.maxSimultaneousLights = 8;
-        // The studio's damp ivory (StudioGhost.ts): white cloth that never glows.
-        material.albedoColor.set(0.74, 0.75, 0.72);
-        material.emissiveColor = Color3.Black();
-        material.metallic = 0.02;
-        material.enableSpecularAntiAliasing = true;
-      }
+      if (material instanceof PBRMaterial) wearWhiteGhostLook(material);
     const clothWeaveCache = new Map<string, RawTexture>();
     const clothWeave = (repeat: number, plain = false): RawTexture => {
       const key = `${repeat}|${plain ? 1 : 0}`;
@@ -2065,8 +2059,8 @@ export class TaxiVisuals {
     // Sculpted cold-moonlight raking horror key & rim so her eyes, nose, lips & wet black hair
     // pop unmistakably within the 1.0 s flash without white-out glare!
     faceKey.diffuse.set(0.86, 0.92, 1);
-    faceKey.intensity = p * 1.45;
-    rim.intensity = p * 0.72;
+    faceKey.intensity = p * 2;
+    rim.intensity = p * 1.05;
     dash.intensity = p * 0.24;
     this.mirrorFillTarget += p * 0.35;
     if (livePlay) {

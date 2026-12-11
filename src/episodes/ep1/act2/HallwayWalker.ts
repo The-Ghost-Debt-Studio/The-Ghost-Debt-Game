@@ -5,7 +5,7 @@ import type { Game } from "@/core/Game";
 import type { SaveData } from "@/systems/saves/SaveData";
 import type { Vigil } from "../act1/Vigil";
 import type { SokInvestigation } from "./SokInvestigation";
-import { WalkerBrain } from "./WalkerBrain";
+import { WalkerBrain, type WalkerState } from "./WalkerBrain";
 import type { WalkerModels } from "./WalkerModels";
 import { WardrobeHiding } from "./WardrobeHiding";
 import { CP3_FEET, CP3_YAW } from "../data/walker";
@@ -19,7 +19,7 @@ const copySave = (save: SaveData): SaveData => structuredClone(save);
 const after = (seconds: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, seconds * 1000));
 
-/** A2-06: durable CP3, a blind hallway traversal, hiding and a local checkpoint restart. */
+/** A2-06: durable CP3, the Preay's round of the house, hiding, and a local checkpoint restart. */
 export class HallwayWalker {
   readonly brain = new WalkerBrain();
   readonly hiding: WardrobeHiding;
@@ -42,6 +42,18 @@ export class HallwayWalker {
   private inspectSfxCount = 0;
   private readonly caught = document.createElement("div");
   restarts = 0;
+  private lastState: WalkerState = "idle";
+  private readonly target = {
+    feet: new Vector3(),
+    concealed: false,
+    wardrobe: null as { front: Vector3; at: Vector3 } | null,
+    quiet: true,
+    lampOpen: false,
+    crouched: false,
+    trapdoorOpen: false,
+  };
+  /** Is the hall's trapdoor up (ActOne)? She uses it if it is. */
+  trapdoorOpen: () => boolean = () => false;
 
   constructor(
     private readonly game: Game,
@@ -52,7 +64,12 @@ export class HallwayWalker {
     private readonly villageAudio: VillageAudio | null = null,
     private readonly survivalAudio: SurvivalAudio | null = null,
   ) {
-    this.hiding = new WardrobeHiding(game, models, vigil.lamp);
+    this.hiding = new WardrobeHiding(
+      game,
+      models,
+      vigil.lamp,
+      () => (this.armed || this.brain.active) && !game.flags.get("ep1.walker.complete", false),
+    );
     this.hiding.onDoorSound = (at, opening) => {
       this.villageAudio?.play(opening ? "doorCreak" : "doorLatch", at, 0.88);
     };
@@ -104,9 +121,8 @@ export class HallwayWalker {
     if (this.inspectingWardrobe) return 0.95;
     const dist = Vector3.Distance(this.game.camera.globalPosition, this.brain.position);
     const near = Math.max(0, Math.min(1, (10 - dist) / 8.5));
-    return this.brain.state === "investigating" || this.brain.state === "checking"
-      ? Math.max(0.45, near)
-      : near * 0.72;
+    if (this.brain.hunting) return Math.max(0.8, near);
+    return this.brain.state === "walking" ? near * 0.72 : Math.max(0.45, near);
   }
 
   /** The sounds of what she does where she stops: once each, at its moment. */
@@ -129,6 +145,8 @@ export class HallwayWalker {
     if (act === "kanha") {
       cue("bed", 1.6, at.add(new Vector3(-0.7, -0.4, 0)));
       cue("sigh", 3.4, at.add(new Vector3(0, 0.7, 0)));
+    } else if (act === "desk") {
+      cue("sigh", 1.2, at.add(new Vector3(0, 0.6, 0)));
     } else {
       cue("pour0", 0.9, at.add(new Vector3(0, -0.5, 0.3)));
       cue("pour1", 3.8, at.add(new Vector3(0, -0.5, 0.3)));
@@ -243,18 +261,21 @@ export class HallwayWalker {
       return;
     }
     this.hissIn -= dt;
-    if (this.hissIn <= 0 && this.hiding.wardrobe && this.vigil.lamp.state === "open") {
-      // This walker has no sight. An exposed wick is only a close, audible cue.
+    if (this.hissIn <= 0 && this.hiding.inside && this.vigil.lamp.state === "open") {
+      // Through the slats, and by its hiss, a burning wick gives the wardrobe away.
       this.hissIn = 1;
-      this.brain.hear(this.hiding.wardrobe.front, 0.12, false);
+      this.brain.hear(this.hiding.wardrobe!.front, 0.12, false);
     }
-    this.brain.update(
-      dt,
-      p,
-      this.hiding.concealed,
-      this.hiding.wardrobe?.front ?? null,
-      this.hiding.quiet,
-    );
+    const spot = this.hiding.wardrobe;
+    this.target.concealed = this.hiding.concealed;
+    this.target.wardrobe = spot ? { front: spot.front, at: spot.root.position } : null;
+    this.target.quiet = this.hiding.quiet;
+    this.target.lampOpen = this.vigil.lamp.state === "open";
+    this.target.crouched = game.player.stance === "crouch";
+    this.target.trapdoorOpen = this.trapdoorOpen();
+    this.target.feet.copyFrom(p);
+    this.brain.update(dt, this.target);
+    if (this.brain.state !== this.lastState) this.reacts(this.brain.state);
 
     const peering = this.brain.inspectingWardrobe && this.hiding.wardrobe;
     if (peering) {
@@ -290,7 +311,8 @@ export class HallwayWalker {
       this.brain.position,
       this.brain.direction,
       this.brain.elapsed,
-      peering ? game.camera.globalPosition : null,
+      peering || this.brain.hunting ? game.camera.globalPosition : null,
+      peering ? "peer" : this.brain.hunting ? "hunt" : "walk",
     );
     if (this.brain.state === "caught") {
       void this.restart();
@@ -301,12 +323,30 @@ export class HallwayWalker {
       return;
     }
     // Its breath goes with it, heavier while it stands listening at a door.
-    this.voice.breathe(this.brain.position, this.brain.waiting ? 0.45 : 0);
+    this.voice.breathe(this.brain.position, this.brain.hunting ? 1 : this.brain.waiting ? 0.45 : 0);
     if (!this.hinted && this.brain.elapsed > 4 && !game.hiding) {
       this.hinted = true;
       game.hints.show("hint.walkerHide", 10);
     }
     this.stepRoutine();
+  }
+
+  /** The moment she notices Sora, starts after her, or loses her. */
+  private reacts(state: WalkerState): void {
+    const at = this.brain.position.add(new Vector3(0, 1.5, 0));
+    if (state === "alerted") {
+      this.villageAudio?.play("preayNeck", at, 1.2, 1.05);
+      this.game.player.jolt?.(0.35);
+    } else if (state === "chasing" && this.lastState !== "ripping") {
+      this.villageAudio?.playScare("chase", at);
+      this.game.player.jolt?.(0.7);
+      this.game.hints.show("hint.walkerChase", 6);
+    } else if (state === "searching") {
+      this.voice.sniffAt(this.brain.position);
+    } else if (state === "ripping") {
+      this.villageAudio?.play("preayBreath", at, 1.2, 1.1);
+    }
+    this.lastState = state;
   }
 
   /** One of her steps on the boards; every third one, a board gives under it. */
@@ -389,6 +429,7 @@ export class HallwayWalker {
       this.villageAudio?.play("doorSlam", caughtInWardrobe.front, 1.25);
     }
     this.hiding.exit(false);
+    this.lastState = "idle";
     this.voice.breathe(null);
     this.breath?.play();
     game.player.jolt?.(1.1);
@@ -418,6 +459,7 @@ export class HallwayWalker {
     game.player.pitch = 0;
     game.player.resetStamina?.();
     this.brain.reset();
+    this.hiding.shutAll();
     this.models.unlight();
     this.models.walker.setEnabled(false);
     this.caught.hidden = true;

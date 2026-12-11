@@ -72,7 +72,9 @@ export class UnderHouseHunt {
     this.restoreModels();
     for (const jar of models.jars) {
       game.interaction.add(`interact_jar_${jar.id}`, jar.root);
-      game.interaction.add(`interact_jar_contents_${jar.id}`, jar.contents);
+      // What lies on the cloth lights up, not the cloth: its edge is behind the jar's wall.
+      const found = jar.contents.getChildMeshes(false).filter((m) => m.material !== models.krama);
+      game.interaction.add(`interact_jar_contents_${jar.id}`, jar.contents, found);
     }
     game.bus.on("interact:use", ({ id }) => this.use(id));
     game.bus.on("interact:focus", ({ id }) => {

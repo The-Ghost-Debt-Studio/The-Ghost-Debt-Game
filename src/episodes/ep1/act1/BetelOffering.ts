@@ -1,3 +1,4 @@
+import { ALTAR_GLOW } from "../village/HallAltar";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -408,7 +409,12 @@ export class BetelOffering {
     const altar = this.marker("interact_altar")?.node.getChildMeshes<Mesh>(false) ?? [];
     const tray = this.sources.get("betel_tray")?.getChildMeshes<Mesh>(false) ?? [];
     const offerings = [...this.shown.values()].flatMap((node) => node.getChildMeshes<Mesh>(false));
-    this.game.interaction.add("interact_altar", [...altar, ...tray, ...offerings]);
+    this.game.interaction.add(
+      "interact_altar",
+      [...altar, ...tray, ...offerings],
+      undefined,
+      ALTAR_GLOW,
+    );
   }
 
   private blackenLeaves(): void {

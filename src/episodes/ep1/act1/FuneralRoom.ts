@@ -4,14 +4,15 @@ import { Color4 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import "@babylonjs/core/Meshes/thinInstanceMesh";
-import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import "@babylonjs/core/Particles/particleSystemComponent";
 import type { Area } from "@/core/areaLoader";
 import { seededRandom } from "@/audio/synth";
 import { TENT_FLAME_MESH } from "../data/arrival";
-import { HALL, WREATH_INCENSE } from "../data/funeral";
+import { HALL } from "../data/funeral";
 import type { Draught } from "../data/draught";
+import { villageBrandTextureUrl } from "../village/VillageBrandLibrary";
 import { FuneralFirePot } from "./FuneralFirePot";
 
 /**
@@ -21,8 +22,6 @@ import { FuneralFirePot } from "./FuneralFirePot";
 const FLAMES = new RegExp(
   `${TENT_FLAME_MESH.source}|^hall_altar_lamp_flame$|^house_flame_[\\d_]+$|^(neakta|spirit)_flame_\\d+$`,
 );
-/** Incense the house and the shrine burn (tools/areas/house_review.py, village_review.py). */
-const SMOKE_MARKER = /^incense_smoke_/;
 /** The funeral's candle flames under the house: about seventy, drawn in one call. */
 const FUNERAL_CANDLE = /^fu_flame_\d+$/;
 
@@ -51,24 +50,17 @@ interface Flame {
   inv: Quaternion;
 }
 
-interface Column {
-  at: Vector3;
-  gust: number;
-}
-
 /**
  * The hall Sok lies in, alive in its small way (the user, Nov 19, 2026: "make the house
  * feel scary and pressure the smoke of incense and light of candle should be animate").
  *
  * - Every flame wavers on its wick: it stretches and shrinks, narrows as it rises and
  *   leans with the draught, never two in step.
- * - Incense smoke climbs from the altar's pot and the main burner in thin columns that
- *   slow, widen and curl as they rise.
  * - Under the ceiling the smoke has nowhere to go: it gathers in a slow, low haze that
  *   turns over above Sora's head, thickest in the corners the lamps don't reach.
  *
- * The four corner sticks smoke from the vigil (Vigil.ts); their burning down dims all of
- * this with the room's lights (`level`, VillageLights.tentLevel).
+ * The sticks' own smoke is VillageIncense's; the four corner pots burning down (Vigil.ts) dims
+ * all of this with the room's lights (`level`, VillageLights.tentLevel).
  */
 export class FuneralRoom {
   private readonly flames: Flame[] = [];
@@ -79,14 +71,10 @@ export class FuneralRoom {
   private prevWickMatrices: Float32Array | null = null;
   private sourceWorld = Matrix.Identity();
   private sourceInverse = Matrix.Identity();
-  private readonly columns: Column[] = [];
-  private readonly activeColumns: Column[] = [];
-  private readonly columnPs: ParticleSystem | null;
-  private readonly columnBaseRate: number;
   private readonly haze: ParticleSystem;
   private readonly hazeBaseRate: number;
   private readonly hallCentre: Vector3;
-  private readonly texture: DynamicTexture;
+  private readonly texture: Texture;
   private readonly firePot: FuneralFirePot;
   private time = 0;
 
@@ -96,7 +84,9 @@ export class FuneralRoom {
     for (const mesh of area.container.meshes) {
       if (!FLAMES.test(mesh.name) || mesh === this.candles) continue;
       // Waver from the wick: the pivot at the bottom of the flame, not its middle.
+      mesh.computeWorldMatrix(true);
       const box = mesh.getBoundingInfo().boundingBox;
+      const middle = box.centerWorld.clone();
       mesh.setPivotPoint(
         new Vector3(
           (box.minimum.x + box.maximum.x) / 2,
@@ -106,6 +96,15 @@ export class FuneralRoom {
       );
       const turn = mesh.rotationQuaternion?.clone() ?? Quaternion.FromEulerVector(mesh.rotation);
       mesh.rotationQuaternion = turn.clone();
+      mesh.computeWorldMatrix(true);
+      // A pivot isn't scaled with its mesh, and these flames are scaled down to a fiftieth:
+      // unless it is put back, the flame drops a metre below its wick.
+      middle.subtractInPlace(mesh.getBoundingInfo().boundingBox.centerWorld);
+      if (mesh.parent) {
+        const into = mesh.parent.getWorldMatrix().clone().invert();
+        Vector3.TransformNormalToRef(middle, into, middle);
+      }
+      mesh.position.addInPlace(middle);
       mesh.computeWorldMatrix(true);
       const world = mesh.getBoundingInfo().boundingBox;
       this.flames.push({
@@ -121,18 +120,6 @@ export class FuneralRoom {
     }
 
     this.texture = wisp(scene);
-    // Smoke from the burner on the offering table and the two pots before the wreath.
-    const sources: Vector3[] = [];
-    const burner = area.level.markers.get("main_burner");
-    if (burner) sources.push(burner.position.add(new Vector3(0, 0.12, 0)));
-    sources.push(...WREATH_INCENSE.map((p) => p.clone()));
-    // The altar's sticks before Sok's photograph, the side table's, the washing room's and
-    // the Neak Ta's (their markers stand where the smoke leaves the sticks).
-    for (const [id, m] of area.level.markers)
-      if (SMOKE_MARKER.test(id)) sources.push(m.position.clone());
-    for (const at of sources) this.columns.push({ at, gust: 0 });
-    this.columnBaseRate = low ? 6 : 11;
-    this.columnPs = this.columns.length > 0 ? this.unifiedColumns(scene, low) : null;
     this.hallCentre = new Vector3(
       (HALL.minX + HALL.maxX) / 2,
       HALL.floor + 1.2,
@@ -141,68 +128,6 @@ export class FuneralRoom {
     this.hazeBaseRate = low ? 1.2 : 2.5;
     this.haze = this.ceilingHaze(scene, low);
     this.firePot = new FuneralFirePot(scene, this.texture, firePotBase, low);
-  }
-
-  /**
-   * All funeral-hall incense sticks rendered in one shared ParticleSystem (1 draw call +
-   * 1 dynamic vertex upload instead of 7) emitting from whichever burners are within range.
-   */
-  private unifiedColumns(scene: Scene, low: boolean): ParticleSystem {
-    const capacity = low ? 110 : 240;
-    const ps = new ParticleSystem("hall_incense_columns", capacity, scene);
-    ps.particleTexture = this.texture;
-    ps.emitter = Vector3.Zero();
-    ps.startPositionFunction = (_matrix, position) => {
-      const pool = this.activeColumns.length > 0 ? this.activeColumns : this.columns;
-      if (!pool.length) {
-        position.set(0, -100, 0);
-        return;
-      }
-      const c = pool[Math.floor(Math.random() * pool.length)];
-      position.set(
-        c.at.x + (Math.random() - 0.5) * 0.03,
-        c.at.y + Math.random() * 0.02,
-        c.at.z + (Math.random() - 0.5) * 0.03,
-      );
-    };
-    ps.direction1 = new Vector3(-0.07, 1, -0.07);
-    ps.direction2 = new Vector3(0.07, 1, 0.07);
-    ps.minEmitPower = 0.14;
-    ps.maxEmitPower = 0.24;
-    // Quick off the stick, then slowing and spreading as the heat goes out of it.
-    ps.addVelocityGradient(0, 1);
-    ps.addVelocityGradient(0.4, 0.45);
-    ps.addVelocityGradient(1, 0.15);
-    ps.minLifeTime = 5.5;
-    ps.maxLifeTime = 8.5;
-    // A thread of smoke off the sticks, only opening out well above the altar.
-    ps.addSizeGradient(0, 0.014);
-    ps.addSizeGradient(0.35, 0.055);
-    ps.addSizeGradient(1, 0.46);
-    ps.minAngularSpeed = -0.5;
-    ps.maxAngularSpeed = 0.5;
-    ps.minInitialRotation = 0;
-    ps.maxInitialRotation = Math.PI * 2;
-    // Particles take no light: the smoke is coloured as the candles light it in the dark
-    // under the house (the approved previews' threads are faint and warm), not white.
-    ps.addColorGradient(0, new Color4(0.3, 0.24, 0.18, 0), new Color4(0.26, 0.21, 0.16, 0));
-    ps.addColorGradient(
-      0.08,
-      new Color4(0.3, 0.24, 0.18, 0.12),
-      new Color4(0.26, 0.21, 0.16, 0.09),
-    );
-    ps.addColorGradient(
-      0.6,
-      new Color4(0.24, 0.2, 0.16, 0.055),
-      new Color4(0.22, 0.18, 0.15, 0.04),
-    );
-    ps.addColorGradient(1, new Color4(0.22, 0.19, 0.16, 0), new Color4(0.2, 0.17, 0.14, 0));
-    ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
-    ps.emitRate = this.columnBaseRate * this.columns.length;
-    ps.preWarmCycles = 120;
-    ps.preWarmStepOffset = 4;
-    ps.start();
-    return ps;
   }
 
   /** The smoke that has risen and spread under the ceiling, turning over slowly. */
@@ -368,7 +293,6 @@ export class FuneralRoom {
       lean(t, r, p, gutter, g, draught, f.foot, f.inv, this.leanTurn);
       f.turn.multiplyToRef(this.leanTurn, f.mesh.rotationQuaternion!);
     }
-    const smoke = Math.max(0.25, level);
     const hazeNear = !eye || (hallDistSq < 24 * 24 && eye.y <= 3.2);
     this.haze.emitRate = hazeNear ? this.hazeBaseRate : 0;
     if (!hazeNear && this.haze.isStarted() && this.haze.getActiveCount() === 0) {
@@ -376,54 +300,10 @@ export class FuneralRoom {
     } else if (hazeNear && !this.haze.isStarted()) {
       this.haze.start();
     }
-    if (this.columnPs) {
-      const active = this.activeColumns;
-      active.length = 0;
-      let peakGust = 0;
-      let peakCol: Column | null = null;
-      for (let i = 0; i < this.columns.length; i++) {
-        const c = this.columns[i];
-        if (!eye || Vector3.DistanceSquared(eye, c.at) <= 20 * 20) {
-          active.push(c);
-          c.gust = ease(c.gust, draught ? draught.at(c.at.x, c.at.y - 0.3, c.at.z) : 0, dt);
-          if (c.gust > peakGust) {
-            peakGust = c.gust;
-            peakCol = c;
-          }
-        }
-      }
-      const ps = this.columnPs;
-      if (active.length === 0) {
-        ps.emitRate = 0;
-        if (ps.isStarted() && ps.getActiveCount() === 0) ps.stop();
-      } else {
-        if (!ps.isStarted()) ps.start();
-        ps.emitRate = this.columnBaseRate * active.length * smoke;
-        if (draught && peakCol && peakGust > 0.01) {
-          const push = draught.push(peakCol.at.x, peakCol.at.z);
-          ps.gravity.set(push.x * 0.9 * peakGust, 0, push.z * 0.9 * peakGust);
-          ps.direction1.set(
-            -0.07 + push.x * 0.6 * peakGust,
-            1 - 0.5 * peakGust,
-            -0.07 + push.z * 0.6 * peakGust,
-          );
-          ps.direction2.set(
-            0.07 + push.x * 0.6 * peakGust,
-            1 - 0.3 * peakGust,
-            0.07 + push.z * 0.6 * peakGust,
-          );
-        } else {
-          ps.gravity.set(0, 0, 0);
-          ps.direction1.set(-0.07, 1, -0.07);
-          ps.direction2.set(0.07, 1, 0.07);
-        }
-      }
-    }
   }
 
   dispose(): void {
     this.firePot.dispose();
-    this.columnPs?.dispose();
     this.haze.dispose();
     this.texture.dispose();
   }
@@ -469,30 +349,9 @@ function lean(
 const AXIS = new Vector3();
 const GUST = new Quaternion();
 
-/** A soft, ragged wisp: smoke, not a ball. */
-export function wisp(scene: Scene): DynamicTexture {
-  const size = 128;
-  const texture = new DynamicTexture(
-    "T_hall_incense_wisp",
-    { width: size, height: size },
-    scene,
-    false,
-  );
-  const ctx = texture.getContext();
-  ctx.clearRect(0, 0, size, size);
-  const random = seededRandom(6242802);
-  for (let i = 0; i < 14; i++) {
-    const x = size / 2 + (random() - 0.5) * size * 0.45;
-    const y = size / 2 + (random() - 0.5) * size * 0.45;
-    const r = size * (0.14 + random() * 0.22);
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    const a = 0.1 + random() * 0.14;
-    g.addColorStop(0, `rgba(255,255,255,${a})`);
-    g.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, size, size);
-  }
+/** A torn, curdled puff of smoke (tools/build-funeral-textures.mjs). */
+export function wisp(scene: Scene): Texture {
+  const texture = new Texture(villageBrandTextureUrl("fu_puff_bc"), scene);
   texture.hasAlpha = true;
-  texture.update();
   return texture;
 }

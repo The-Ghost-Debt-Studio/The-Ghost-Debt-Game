@@ -37,7 +37,7 @@ type ActiveRun = (t: number, dt: number) => boolean;
  * Unseen physical house disturbances replacing excess direct ghost spawns in Act I:
  * - `doorKnock`: deliberate 3-knock cadence from inside Yay Mey's shut door, physically
  *   shuddering the wooden door panel with a puff of ceiling dust falling from the lintel.
- * - `wardrobeKnock`: two sharp hollow knuckle raps from inside the upstairs bedroom wardrobe.
+ * - `wardrobeKnock`: two sharp hollow knuckle raps from inside the wardrobe in Sok's study.
  * - `photoDrop`: framed corridor family photograph tilts, snaps off its brass nail behind Sora
  *   with a sharp wood crack + glass crunch, drops onto the teak planks, and stays fallen.
  * - `bowlClatter`: antique brass bowl perched on a hall wall shelf slides off, bounces onto
@@ -163,7 +163,7 @@ export class HousePoltergeist {
     });
   }
 
-  /** Two sharp dry knuckle taps from inside the wooden bedroom wardrobe. */
+  /** Two sharp dry knuckle taps from inside the wardrobe in Sok's study. */
   triggerWardrobeKnock(): void {
     const start = this.time;
     const hits = [0.0, 0.34];

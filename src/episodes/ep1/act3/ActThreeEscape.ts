@@ -13,6 +13,7 @@ import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../dat
 import { Preay, PREAY_EYE_HEIGHT } from "../entities/Preay";
 import {
   ESCAPE_GHOST_SPAWN,
+  ESCAPE_HALL_SPAWN,
   ESCAPE_RETRY_FEET,
   ESCAPE_RETRY_YAW,
   EscapeBrain,
@@ -20,6 +21,7 @@ import {
 } from "./EscapeBrain";
 import "@/ui/html/walker.css";
 
+const CLEAR_START = 5.5;
 const after = (seconds: number) => new Promise<void>((done) => setTimeout(done, seconds * 1000));
 
 /**
@@ -33,6 +35,7 @@ const after = (seconds: number) => new Promise<void>((done) => setTimeout(done, 
 export class ActThreeEscape {
   readonly brain = new EscapeBrain();
   readonly root: TransformNode;
+  trapdoorOpen: () => boolean = () => false;
   private readonly form: Preay;
   private readonly ghostLight: PointLight;
   private readonly caught = document.createElement("div");
@@ -133,6 +136,7 @@ export class ActThreeEscape {
     const eye = g.camera.globalPosition;
     this.strobeClock += dt;
 
+    this.brain.trapdoorOpen = this.trapdoorOpen();
     this.brain.update(dt, feet);
 
     // Mid-chase environmental escalation beat 1: Front Hall blackout + slamming door + shattering glass
@@ -157,7 +161,7 @@ export class ActThreeEscape {
 
     // Continuous scary pursuing foley: fast wet heels & rattling breath right behind Sora
     this.stepCueTimer -= dt;
-    if (this.stepCueTimer <= 0) {
+    if (this.stepCueTimer <= 0 && !this.brain.rising) {
       this.stepCueTimer = 0.34;
       this.villageAudio.play("wetHeel", this.brain.position, 0.95, 1.12);
     }
@@ -196,8 +200,13 @@ export class ActThreeEscape {
     g.atmosphere.dim = 0.82 + 0.16 * Math.sin(this.strobeClock * 38);
   }
 
-  private beginChase(spawn = ESCAPE_GHOST_SPAWN): void {
+  private beginChase(spawn?: Vector3): void {
     const g = this.game;
+    // Behind her in the dark of the passage; never on top of her, wherever she came out.
+    spawn ??=
+      Vector3.Distance(g.player.feet, ESCAPE_GHOST_SPAWN) > CLEAR_START
+        ? ESCAPE_GHOST_SPAWN
+        : ESCAPE_HALL_SPAWN;
     g.stopInspecting();
     g.satchel.close();
     g.sketchbook?.close();

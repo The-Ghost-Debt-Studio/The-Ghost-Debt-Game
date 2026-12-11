@@ -1,12 +1,12 @@
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
-import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import { Color3 } from "@babylonjs/core/Maths/math.color";
 import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
-import { realiseInstances } from "@/core/areaLoader";
+import { MocapFigure } from "@/shared/entities/MocapFigure";
+import { Preay } from "../entities/Preay";
+import { wearWhiteGhostLook } from "../entities/whiteGhostLook";
 
 /** Visible to the main camera. */
 export const GHOST_SEEN_LAYER = 0x0fffffff;
@@ -17,11 +17,11 @@ export const GHOST_HIDDEN_LAYER = 0x10000000;
 const STUDIO_GHOST_HEIGHT = 1.72;
 
 /**
- * The motionless white-dress apparition of Sora's studio (`white_dress_ghost.glb`).
+ * The motionless white-dress apparition of Sora's studio (`white_ghost.glb`, the same
+ * woman Sora meets in the taxi and the village).
  *
- * Preloaded once, tuned to match the damp 1932 monsoon studio lighting (matte weathered
- * cloth, low IBL so she blends into darkness until struck by light), and toggled purely
- * via `show()` / `hide()` with zero runtime animation or shader recompiles.
+ * Preloaded once, held on one frame of her standing clip, and toggled purely via `show()` /
+ * `hide()` with zero runtime animation or shader recompiles.
  */
 export class StudioGhost {
   readonly root: TransformNode;
@@ -34,10 +34,9 @@ export class StudioGhost {
     const holder = new TransformNode("studio_white_dress_ghost_model", scene);
     holder.parent = this.root;
 
-    const copy = asset.instantiateModelsToScene((source) => `studio_ghost_${source}`, false, {
-      doNotInstantiate: true,
-    });
-    for (const node of copy.rootNodes) node.parent = holder;
+    const figure = new MocapFigure(asset, "studio_ghost");
+    figure.root.parent = holder;
+    figure.pose("stand", 0);
 
     for (const mesh of holder.getChildMeshes(false)) {
       mesh.isPickable = false;
@@ -65,11 +64,7 @@ export class StudioGhost {
   }
 
   static async load(scene: Scene): Promise<StudioGhost> {
-    const url = `${import.meta.env.BASE_URL}assets/ep1/white_dress_ghost.glb`;
-    const asset = await LoadAssetContainerAsync(url, scene);
-    realiseInstances(asset);
-    asset.removeAllFromScene();
-    scene.onDisposeObservable.addOnce(() => asset.dispose());
+    const asset = await Preay.load(scene);
     return new StudioGhost(scene, asset);
   }
 
@@ -77,15 +72,7 @@ export class StudioGhost {
     const mat = mesh.material;
     if (!(mat instanceof PBRMaterial)) return;
     const tuned = mat.clone(`studio_ghost_${mat.name}_env`);
-    // Deeply shadowed, damp weathered ivory so she blends eerily into the dark studio and never glows.
-    tuned.albedoColor = new Color3(0.42, 0.44, 0.43);
-    tuned.emissiveColor = Color3.Black();
-    tuned.metallic = 0.02;
-    tuned.roughness = 0.96;
-    tuned.environmentIntensity = 0.14;
-    tuned.enableSpecularAntiAliasing = true;
-    tuned.maxSimultaneousLights = 8;
-    tuned.backFaceCulling = true;
+    wearWhiteGhostLook(tuned, 0.18);
     mesh.material = tuned;
   }
 

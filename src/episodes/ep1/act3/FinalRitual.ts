@@ -128,8 +128,30 @@ export class FinalRitual {
     tokenFace.clearCoat.intensity = 0.16;
     tokenFace.clearCoat.roughness = 0.24;
 
-    // Hammered antique cast-bronze rim over the existing main burner
-    craft.ring(this.burner, "ritual_burner_rim", 0.41, 0.025, [0, 0.575, -3.55], brass);
+    // A cast-bronze dish for the seal, seated in the mouth of the incense bowl. (It was a hoop
+    // made for the old tent's wide burner, and hung in the air round this small one.)
+    const dish = CreateLathe(
+      "ritual_burner_dish",
+      {
+        shape: [
+          [0, -0.03],
+          [0.036, -0.03],
+          [0.04, -0.016],
+          [0.074, -0.006],
+          [0.083, 0.004],
+          [0.0865, 0.006],
+          [0.0855, 0.0095],
+          [0.08, 0.0085],
+          [0.07, -0.001],
+          [0.058, -0.0045],
+          [0, -0.0045],
+        ].map(([r, y]) => new Vector3(r, y, 0)),
+        tessellation: 40,
+        closed: true,
+      },
+      game.scene,
+    );
+    craft.finish(dish, this.burner, [0, 0.587, -3.55], brass);
 
     // Sculpted Angkorian cast-bronze Khmer seal token seated inside the ritual burner
     this.token = craft.root("ritual_token", [0, 0.587, -3.55], this.burner);

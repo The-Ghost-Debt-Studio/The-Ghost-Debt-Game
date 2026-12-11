@@ -11,6 +11,7 @@ import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
+import { JossBundle, jossMaterial } from "@/shared/JossSticks";
 
 export interface SideFenceWardRig {
   swayNodes: { node: TransformNode; phase: number; amp: number }[];
@@ -543,11 +544,6 @@ export function buildSideFenceWard(
   waxMat.metallic = 0.0;
   waxMat.maxSimultaneousLights = 8;
 
-  const incenseAshMat = new PBRMaterial(`M_ward_incense_ash_${serial++}`, scene);
-  incenseAshMat.albedoColor = Color3.FromHexString("#524d45").toLinearSpace();
-  incenseAshMat.roughness = 0.98;
-  incenseAshMat.maxSimultaneousLights = 8;
-
   const staticNode = new TransformNode(`side_ward_static_${serial++}`, scene);
   staticNode.parent = root;
   const tmp = new TransformNode(`side_ward_tmp_${serial++}`, scene);
@@ -899,21 +895,19 @@ export function buildSideFenceWard(
     [0.0, 0.12, -0.04],
     [0.022, 0.075, -0.22],
   ];
-  for (let i = 0; i < stubAngles.length; i++) {
-    const [dx, len, rz] = stubAngles[i];
-    meshes.push(
-      cyl(
-        tmp,
-        `ward_incense_stub_${i}`,
-        0.005,
-        len,
-        [-0.34 + dx, 0.77 + len * 0.45, 0.182],
-        incenseAshMat,
-        [0.24, 0, rz],
-        6,
-      ),
-    );
-  }
+  const stubs = new JossBundle(serial);
+  for (const [dx, len, rz] of stubAngles)
+    stubs.add({
+      foot: new Vector3(-0.34 + dx, 0.775, 0.182),
+      way: new Vector3(-Math.sin(rz), Math.cos(rz), 0.24).normalize(),
+      stem: len * 0.6,
+      coat: len * 0.4,
+      state: "out",
+      radius: 0.0024,
+    });
+  const stubMesh = stubs.mesh(`ward_incense_stubs_${serial++}`, scene, jossMaterial(scene));
+  stubMesh.parent = tmp;
+  meshes.push(stubMesh);
 
   // Creeping dark damp jungle moss/vine curling across the lower-left plank edge
   meshes.push(

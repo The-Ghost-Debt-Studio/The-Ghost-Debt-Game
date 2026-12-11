@@ -3,6 +3,7 @@ import type { Camera } from "@babylonjs/core/Cameras/camera";
 import type { Area } from "@/core/areaLoader";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
@@ -14,7 +15,9 @@ import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
-import { JARS } from "../data/hunt";
+import { buildKhmerJar, JAR_WARES } from "@/shared/KhmerJars";
+import { BARN_ARENA, HOUSE_ARENA, JARS } from "../data/hunt";
+import { LID_REST_OUT, LID_SEATED, LID_SECONDS, lidDirection, lidPose } from "./jarLid";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { Preay, PREAY_EYE_HEIGHT } from "../entities/Preay";
 import { createLabelSleeve } from "../prologue/StudioKhmerProps";
@@ -26,8 +29,55 @@ export interface SearchJar {
   lid: TransformNode;
   contents: TransformNode;
   opening: number;
-  /** Level direction the lid slides off in. */
+  /** Level direction the lid comes off in. */
   away: Vector3;
+  /** The ground under the resting lid, over the jar's foot. */
+  ground: number;
+}
+
+/**
+ * An old krama pushed down into a jar: flat in the middle, where things lie on it, gathered
+ * in folds to the wall and tucked down out of sight there. 0.25 m to the wall at that height.
+ */
+function rumpledCloth(name: string, radius: number, seed: number, scene: Scene): Mesh {
+  const rings = 26;
+  const spokes = 120;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  // A fold is a sharp crest between soft hollows.
+  const crest = (x: number) => 1 - Math.abs(Math.sin(x)) ** 0.7;
+  for (let i = 0; i <= rings; i++)
+    for (let k = 0; k <= spokes; k++) {
+      const t = i / rings;
+      const a = (k / spokes) * Math.PI * 2;
+      const gather = Math.max(0, Math.min(1, (t - 0.34) / 0.5));
+      const swirl = a + Math.sin(a * 2 + seed) * 0.3 + t * 0.35;
+      const fold =
+        crest(swirl * 4.5 + seed * 1.7) * 0.62 + crest(swirl * 7 - seed * 2.3 + t) * 0.38;
+      const tuck = Math.max(0, (t - 0.9) / 0.1);
+      const y = gather ** 1.6 * 0.02 + fold * gather * 0.026 - tuck * tuck * 0.06;
+      positions.push(Math.cos(a) * t * radius, y, Math.sin(a) * t * radius);
+      // The folds take up cloth, so the checks run closer together towards the wall.
+      const pull = t * (1 + gather * 0.14);
+      uvs.push(0.5 + Math.cos(a) * pull * 0.5, 0.5 + Math.sin(a) * pull * 0.5);
+      const light = (1 - gather * 0.62 * (1 - fold)) * (1 - 0.35 * t * t) * (1 - tuck * 0.7);
+      colors.push(light, light, light, 1);
+    }
+  const row = spokes + 1;
+  for (let i = 0; i < rings; i++)
+    for (let k = 0; k < spokes; k++) {
+      const a = i * row + k;
+      indices.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
+    }
+  const normals: number[] = [];
+  VertexData.ComputeNormals(positions, indices, normals);
+  const data = new VertexData();
+  Object.assign(data, { positions, indices, normals, uvs, colors });
+  const mesh = new Mesh(name, scene);
+  data.applyToMesh(mesh);
+  return mesh;
 }
 
 /** Photorealistic glazed Cambodian Martaban stoneware jars, damp lids, brass key pieces & real-branded oil bottle. */
@@ -45,6 +95,8 @@ export class HuntModels {
   private readonly wood: PBRMaterial;
   private readonly rattan: PBRMaterial;
   private readonly cloth: PBRMaterial;
+  /** The krama stuffed into each jar, under what is hidden there. */
+  readonly krama: PBRMaterial;
   private readonly rope: PBRMaterial;
   private preview: TransformNode | null = null;
   private previewPieces: TransformNode[] = [];
@@ -93,6 +145,13 @@ export class HuntModels {
       bumpLevel: 1.1,
       scale: 2.2,
     });
+    this.krama = this.pbrTex("jar_krama", "krama_check_red", "aged_cotton_linen_n", {
+      albedoHex: "#a3988a",
+      roughness: 0.97,
+      metallic: 0.0,
+      bumpLevel: 1.2,
+      scale: 1.7,
+    });
     this.rope = this.pbrTex("jar_cord", "hemp_rope_bc", "hemp_rope_n", {
       albedoHex: "#8a765a",
       roughness: 0.95,
@@ -100,27 +159,6 @@ export class HuntModels {
       bumpLevel: 1.2,
       scale: 2.5,
     });
-    const ceramic = this.pbrTex("jar_glaze", "peang_glaze_bc", "peang_glaze_n", {
-      albedoHex: "#b8a898",
-      roughness: 0.44,
-      metallic: 0.02,
-      clearCoat: 0.22,
-      bumpLevel: 1.25,
-      scale: 1.0,
-      doubleSided: true,
-    });
-    const foot = this.pbrTex(
-      "jar_unglazed_foot",
-      "weathered_terracotta_bc",
-      "weathered_terracotta_n",
-      {
-        albedoHex: "#9c7c62",
-        roughness: 0.94,
-        metallic: 0.0,
-        bumpLevel: 1.25,
-        scale: 1.6,
-      },
-    );
     const oilGlass = this.mat("caltex_oil_glass", "#361c08", 0.14, 0.04);
     oilGlass.alpha = 0.72;
     oilGlass.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
@@ -154,66 +192,17 @@ export class HuntModels {
       const at = spec.at.clone();
       if (at.y < 0.5) at.y = groundAt(at.x, at.z) - 0.01;
       const root = this.root(`hunt_jar_${spec.id}`, at);
-      const profile = [
-        [0, 0.025],
-        [0.22, 0.025],
-        [0.29, 0.1],
-        [0.35, 0.32],
-        [0.34, 0.56],
-        [0.26, 0.74],
-        [0.208, 0.82],
-        [0.208, 0.855],
-        [0.23, 0.86],
-        [0.239, 0.842],
-        [0.225, 0.812],
-        [0.226, 0.78],
-        [0.314, 0.55],
-        [0.324, 0.32],
-        [0.265, 0.12],
-        [0.17, 0.085],
-        [0, 0.085],
-      ];
-      const body = CreateLathe(
-        `${spec.id}_hollow_jar`,
-        {
-          shape: profile.map(([r, y]) => new Vector3(r, y, 0)),
-          tessellation: 32,
-          sideOrientation: Mesh.DOUBLESIDE,
-        },
-        scene,
-      );
-      this.finish(body, root, [0, 0, 0], ceramic);
-      this.cylinder(root, `${spec.id}_foot_ring`, 0.45, 0.028, [0, 0.025, 0], foot);
-      for (const y of [0.72, 0.75, 0.805]) {
-        const band = CreateTorus(
-          `${spec.id}_thrown_ridge`,
-          { diameter: y < 0.8 ? 0.53 : 0.438, thickness: 0.0055, tessellation: 32 },
-          scene,
-        );
-        this.finish(band, root, [0, y, 0], ceramic);
-      }
-      // Four small sculpted stoneware lug ears on the Martaban jar shoulder
-      for (let k = 0; k < 4; k++) {
-        const a = (k * Math.PI) / 2 + 0.4;
-        const lug = CreateTorus(
-          `${spec.id}_shoulder_lug_${k}`,
-          { diameter: 0.042, thickness: 0.011, tessellation: 12 },
-          scene,
-        );
-        this.finish(lug, root, [Math.cos(a) * 0.275, 0.71, Math.sin(a) * 0.275], ceramic);
-        lug.rotation.set(0, -a, Math.PI / 2);
-      }
-      for (let k = 0; k < 3; k++)
-        this.box(
-          root,
-          `${spec.id}_potters_stamp`,
-          [0.018, 0.005, 0.003],
-          [-0.023 + k * 0.022, 0.5, 0.341],
-          foot,
-        );
+      const body = buildKhmerJar(scene, `${spec.id}_hollow_jar`, {
+        height: 0.86,
+        radius: 0.35,
+        ware: JAR_WARES[index % JAR_WARES.length],
+        seed: index + 1,
+        segments: 56,
+      });
+      this.finish(body, root, [0, 0, 0], body.material as PBRMaterial);
 
       // Damp aged hardwood jar lid with forged iron batten nails & braided rattan lift loop
-      const lid = this.root(`${spec.id}_removable_lid`, new Vector3(0, 0.87, 0), root);
+      const lid = this.root(`${spec.id}_removable_lid`, new Vector3(0, LID_SEATED, 0), root);
       this.cylinder(lid, `${spec.id}_lid_disc`, 0.445, 0.025, [0, 0, 0], this.wood);
       this.cylinder(lid, `${spec.id}_lid_lip`, 0.395, 0.014, [0, -0.018, 0], this.wood);
       for (const x of [-0.095, 0.095]) {
@@ -237,14 +226,19 @@ export class HuntModels {
       );
 
       const contents = this.root(`${spec.id}_contents`, new Vector3(0, 0.665, 0), root);
-      this.cylinder(contents, `${spec.id}_cloth_pad`, 0.34, 0.012, [0, -0.013, 0], this.cloth);
+      this.finish(
+        rumpledCloth(`${spec.id}_cloth_pad`, 0.243, index + 1, scene),
+        contents,
+        [0, -0.007, 0],
+        this.krama,
+      );
       if (spec.contents === "key") {
         const piece = this.keyPiece(contents, spec.piece);
         piece.rotation.x = Math.PI / 2;
         piece.rotation.z = index * 0.13;
       } else if (spec.contents === "gate") {
         // Forged blackened iron warded barn gate key on a braided hemp cord loop
-        const key = this.root(`${spec.id}_barn_key`, new Vector3(0, 0.006, 0), contents);
+        const key = this.root(`${spec.id}_barn_key`, new Vector3(0.05, 0.006, -0.027), contents);
         key.rotation.y = 0.5;
         const bow = CreateTorus(
           `${spec.id}_barn_key_bow`,
@@ -268,14 +262,14 @@ export class HuntModels {
         this.tube(
           key,
           "barn_key_cord",
-          [
-            [-0.1, 0.002, 0],
-            [-0.13, 0.004, 0.032],
-            [-0.162, 0.002, 0.0],
-            [-0.13, 0.004, -0.032],
-            [-0.1, 0.002, 0],
-          ],
-          0.0036,
+          Array.from({ length: 21 }, (_, k): [number, number, number] => {
+            const a = (k / 20) * Math.PI * 2;
+            const slack = 1 + Math.sin(a * 2 + 0.6) * 0.14;
+            const x = -0.136 + Math.cos(a) * 0.036;
+            // Up over the folds, which begin about there.
+            return [x, 0.004 + Math.max(0, -0.1 - x) * 0.55, Math.sin(a) * 0.027 * slack];
+          }),
+          0.0032,
           this.rope,
         );
       } else if (spec.contents === "oil") {
@@ -336,7 +330,17 @@ export class HuntModels {
       mergeRigidHierarchy(root, {
         skip: (m) => m.isDescendantOf(lid) || m.isDescendantOf(contents),
       });
-      this.jars.push({ id: spec.id, root, lid, contents, opening: 0, away: new Vector3(1, 0, 0) });
+      const jar: SearchJar = {
+        id: spec.id,
+        root,
+        lid,
+        contents,
+        opening: 0,
+        away: new Vector3(1, 0, 0),
+        ground: 0,
+      };
+      this.jars.push(jar);
+      this.aimLid(jar, null);
     }
     const jarLive = new Set<Mesh>(this.meshes.filter((m) => !m.isDisposed()));
     for (const j of this.jars) {
@@ -361,23 +365,33 @@ export class HuntModels {
 
   /** The lid comes off on the far side of the jar, never between her and what is inside. */
   slideLidFrom(id: string, feet: Vector3): void {
-    const jar = this.jars.find((j) => j.id === id)!;
-    const away = new Vector3(jar.root.position.x - feet.x, 0, jar.root.position.z - feet.z);
-    if (away.lengthSquared() > 0.01) jar.away = away.normalize();
+    this.aimLid(
+      this.jars.find((j) => j.id === id)!,
+      feet,
+    );
+  }
+
+  private aimLid(jar: SearchJar, feet: Vector3 | null): void {
+    const at = jar.root.position;
+    const arena = at.y > 0.7 ? BARN_ARENA : HOUSE_ARENA;
+    const way = lidDirection(at, feet, arena.obstacles, arena.area);
+    jar.away.set(way.x, 0, way.z);
+    jar.ground =
+      arena === BARN_ARENA
+        ? 0
+        : this.groundAt(at.x + way.x * LID_REST_OUT, at.z + way.z * LID_REST_OUT) - at.y;
   }
 
   updateJars(dt: number): void {
     for (const jar of this.jars) {
       const target = Number((jar.lid.metadata as { opened: boolean } | null)?.opened ?? false);
-      jar.opening += (target - jar.opening) * (1 - Math.exp(-dt * 6));
-      jar.lid.position.set(
-        jar.opening * 0.35 * jar.away.x,
-        0.87 + Math.sin((jar.opening * Math.PI) / 2) * 0.15,
-        jar.opening * 0.35 * jar.away.z,
-      );
+      const step = dt / LID_SECONDS;
+      jar.opening += Math.max(-step, Math.min(step, target - jar.opening));
+      const { out, up, lean } = lidPose(jar.opening, jar.ground);
+      jar.lid.position.set(out * jar.away.x, up, out * jar.away.z);
       jar.lid.rotationQuaternion = Quaternion.RotationAxis(
         Vector3.Cross(Vector3.UpReadOnly, jar.away),
-        jar.opening * 0.85,
+        lean,
       );
     }
   }

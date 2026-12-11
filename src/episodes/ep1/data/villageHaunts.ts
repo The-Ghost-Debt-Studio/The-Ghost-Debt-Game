@@ -386,13 +386,13 @@ export function bowlClatterDue(feet: { x: number; y: number; z: number }): boole
   return d > 1.6 && d < 5.2 && feet.z >= -16.8 && feet.z <= -11.7;
 }
 
-/** Bedroom wardrobe knock in the dark north corridor: two dry raps from inside the wooden closet. */
-export const WARDROBE_KNOCK_SPOT = new Vector3(1.15, HOUSE_FLOOR + 1.15, -28.8);
+/** A knock heard from the dark north corridor: two dry raps inside the wardrobe beside Sok's desk. */
+export const WARDROBE_KNOCK_SPOT = new Vector3(2.9, HOUSE_FLOOR + 1.15, -24.2);
 
 export function wardrobeKnockDue(feet: { x: number; y: number; z: number }): boolean {
   if (!onHouseFloor(feet)) return false;
   const d = flatDistance(feet, WARDROBE_KNOCK_SPOT);
-  return d > 0.6 && d < 4.5 && feet.z <= -25.2 && feet.z >= -32.0;
+  return d > 0.6 && d < 5.6 && feet.z <= -25.2 && feet.z >= -32.0;
 }
 
 /** Slow wet bare footsteps pacing across the upstairs hall floor directly above the funeral vigil. */

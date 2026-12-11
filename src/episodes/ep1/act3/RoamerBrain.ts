@@ -6,6 +6,7 @@ import {
   ROAMER_FOLLOWS_AFTER,
   ROAMER_PATROL_SPEED,
   ROAMER_ROUTE,
+  ROAMER_SEARCH_SPEED,
   ROAMER_SURGE_SPEED,
   arenaAt,
   huntHearing,
@@ -14,6 +15,15 @@ import {
 import { HuntNavigation } from "./HuntNavigation";
 
 export type RoamerState = "idle" | "patrol" | "investigating" | "chasing" | "caught";
+
+/** She keeps knowing where Sora is this long after losing sight of her (s)... */
+const SENSES = 1.1;
+/** ...and hurries on to the last place she knew of for this long. */
+const MEMORY = 2.8;
+/** Places she looks round a sound, or round where she lost Sora. */
+const PLACES = 3;
+const LISTEN = 1.25;
+const ROUND = 2.5;
 
 /**
  * The roamer of the Act III hunt. She keeps to one arena at a time (the ground under the
@@ -33,7 +43,10 @@ export class RoamerBrain {
   private points: Vector3[] = [];
   private target: Vector3 | null = null;
   private repath = 0;
-  private search = 0;
+  /** Places still to look at round `heard`, and how long she has left to listen at this one. */
+  private places = 0;
+  private listen = 0;
+  private readonly heard = new Vector3();
   private destination: Vector3 | null = null;
   private memory = 0;
   private surgeRemaining = 0;
@@ -82,7 +95,8 @@ export class RoamerBrain {
     this.target = null;
     this.destination = null;
     this.repath = 0;
-    this.search = 0;
+    this.places = 0;
+    this.listen = 0;
     this.memory = 0;
     this.away = 0;
     if (this.active) this.state = "patrol";
@@ -99,7 +113,7 @@ export class RoamerBrain {
     this.target = new Vector3(at.x, this.arena.floor, at.z);
     this.points = [];
     this.repath = 0;
-    this.search = 4;
+    this.lookRound(at);
     return true;
   }
   /** Sight is supplied by the rendered level's occlusion ray, never through walls or upstairs. */
@@ -132,10 +146,14 @@ export class RoamerBrain {
         }
         this.state = "chasing";
         this.target = new Vector3(sora.x, this.arena.floor, sora.z);
-        this.memory = 2.5;
-        this.search = 4;
+        this.memory = MEMORY;
+        this.lookRound(sora);
       } else if (this.state === "chasing") {
         this.memory -= step;
+        if (here && this.memory > MEMORY - SENSES) {
+          this.target = new Vector3(sora.x, this.arena.floor, sora.z);
+          this.lookRound(sora);
+        }
         if (this.memory <= 0) {
           this.state = "investigating";
           this.surgeRemaining = 0;
@@ -157,12 +175,24 @@ export class RoamerBrain {
         (!!this.destination && Vector3.Distance(this.position, this.destination) < 0.05);
       if (arrived) {
         if (this.target) {
-          this.search -= step;
-          if (this.search <= 0) {
-            this.target = null;
-            this.state = "patrol";
+          // At the place: she turns, listening, then looks at the next one round it.
+          this.turn(step);
+          this.listen -= step;
+          if (this.listen <= 0 && this.memory <= 0) {
             this.points = [];
             this.repath = 0;
+            this.listen = LISTEN;
+            if (this.places-- > 0) {
+              const a = this.places * 2.4 + this.chases;
+              this.target = new Vector3(
+                this.heard.x + Math.cos(a) * ROUND,
+                this.arena.floor,
+                this.heard.z + Math.sin(a) * ROUND,
+              );
+            } else {
+              this.target = null;
+              this.state = "patrol";
+            }
           }
         } else {
           this.route = (this.route + 1) % route.length;
@@ -177,7 +207,9 @@ export class RoamerBrain {
             ? this.surgeRemaining > 0
               ? ROAMER_SURGE_SPEED
               : ROAMER_CHASE_SPEED
-            : ROAMER_PATROL_SPEED;
+            : this.state === "investigating"
+              ? ROAMER_SEARCH_SPEED
+              : ROAMER_PATROL_SPEED;
         const travel = step * speed;
         if (length > 0.001) {
           this.direction.copyFrom(to).normalize();
@@ -192,6 +224,18 @@ export class RoamerBrain {
         return;
       }
     }
+  }
+  private lookRound(at: Vector3): void {
+    this.heard.copyFrom(at);
+    this.places = PLACES;
+    this.listen = LISTEN;
+  }
+  private turn(step: number): void {
+    const angle = step * 1.7 * (this.listen > LISTEN * 0.55 ? 1 : -1.4);
+    const { x, z } = this.direction;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    this.direction.set(x * cos + z * sin, 0, z * cos - x * sin);
   }
   private contact(sora: Vector3): boolean {
     return (

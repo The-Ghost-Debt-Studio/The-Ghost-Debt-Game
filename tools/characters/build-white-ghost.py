@@ -6,9 +6,10 @@ stillness from the CMU Motion Capture Database (retargeted with tools/ep2/mocap.
     blender -b --factory-startup --python-exit-code 1 -P tools/characters/build-white-ghost.py
     npm run assets -- ep1/white_ghost
 
-The studio keeps its own static copy (public/assets/ep1/white_dress_ghost.glb, StudioGhost.ts).
-This one moves. She is a single surface: her long sleeves hang fused to the sides of the
-dress, so her arms never lift (that would tear the cloth between them); she stands, breathes,
+`--quick` bakes small; `--hair` keeps the last bake and only grows the hair and exports again.
+
+The studio (StudioGhost.ts), the taxi and the village all use this one file. She
+is a single surface: her long sleeves hang fused to the sides of the dress, so her arms never lift (that would tear the cloth between them); she stands, breathes,
 shifts her weight and turns her head, and the game floats her (December 2026, the user:
 "just let it stay still and floating across the road very fast").
 
@@ -21,6 +22,14 @@ Weights come from bone heat on a closed voxel copy (build-preay.bone_heat), then
 - each sleeve follows only its own arm (upper arm, forearm, the cuff with the hidden hand),
   and the dress beside it takes nothing from the arms, so a drifting elbow never drags the
   body of the dress with it.
+
+She keeps her own face and colours (December 2026, the user: "same woman, original look"), but
+her 4.8 M triangles were only ever thinned, and the face, the locks of hair and the folds went
+with them ("the ghost model is lost so much detail"). `dress_her` unwraps the light body again,
+with a third of the sheet for her head, and bakes the full sculpt on to it: colour, roughness,
+and normals from both its carving and its own normal map. Her hair was carved as smooth locks
+in one flat black, so `ghost_hair.py` combs single strands into them and lays loose ones over
+them (the user: "detailed, realistic, especially hair").
 
 Clips (30 fps, root in place; the game moves and turns her):
 - stand: 79_73 standing still, the arms hanging limp, a slow deep breath over the chest.
@@ -48,13 +57,16 @@ NAME = 'white_ghost'
 SRC = ROOT / 'art-source/library/scans/white_dress_ghost.glb'
 OUT = ROOT / f'art-export/ep1/{NAME}.glb'
 BLEND = ROOT / 'art-source/characters/white-ghost/white_ghost.blend'
+BARE = BLEND.with_name('white_ghost_bare.blend')
 
 # A slight woman, a little taller than Sora's 1.58 m eye line once the hair is on top.
 HEIGHT = 1.62
 # Triangles kept from the 4.8 M-triangle source: the Preay's budget, which holds a face at
 # the glass and the folds of the dress at headlamp distance.
-TRIS = 52000
+TRIS = 84000
 K = HEIGHT / 1.58           # the Preay's landmarks were measured on a 1.58 m scan
+SIZE = 2048 if '--quick' in sys.argv else 4096
+QUICK = '--quick' in sys.argv
 HIP = .80 * K
 KNEE = .445 * K
 ANKLE = .075
@@ -74,11 +86,13 @@ def coords(obj):
 
 
 def import_source():
+    there = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=str(SRC))
-    body = next(o for o in bpy.context.scene.objects if o.type == 'MESH')
+    came = [o for o in bpy.context.scene.objects if o not in there]
+    body = next(o for o in came if o.type == 'MESH')
     bpy.context.view_layer.update()
     world = body.matrix_world.copy()
-    for o in [o for o in bpy.context.scene.objects if o is not body]:
+    for o in [o for o in came if o is not body]:
         bpy.data.objects.remove(o)
     body.parent = None
     body.data.transform(world)
@@ -262,6 +276,7 @@ def reshape_weights(body, rig, marks):
     # The long black hair: the scalp with the head, the locks lower down more with the neck
     # and chest (the hair over her face goes with her head).
     hair = (lum < .07) & (z > 1.05) & (sleeve_share < .5)
+    body.data.attributes.new('hair', 'FLOAT', 'POINT').data.foreach_set('value', hair.astype(np.float32))
     head = ss(1.2, 1.45, z)
     neck = (1 - head) * ss(1.06, 1.24, z) * .6
     chest = 1 - head - neck
@@ -310,6 +325,128 @@ def smooth_weights(body):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
+def own_materials(high):
+    """The sculpt's own colours, roughness and normals, as she was made: nothing is repainted."""
+    sys.path.insert(0, str(ROOT / 'tools/areas'))
+    from aged_bake import Nodes, SURFACES
+    images = {n.image.name.split('.')[0]: n.image for n in high.data.materials[0].node_tree.nodes if n.type == 'TEX_IMAGE'}
+    mat = bpy.data.materials.new('ghost_sculpt')
+    mat.use_nodes = True
+    g = Nodes(mat)
+    uv = g.new('ShaderNodeTexCoord').outputs['UV']
+
+    def sheet(name):
+        tex = g.new('ShaderNodeTexImage', interpolation='Cubic')
+        tex.image = images[f'T_white_ghost_{name}']
+        g.link(uv, tex.inputs[0])
+        return tex.outputs[0]
+
+    colour = sheet('BC')
+    channels = g.new('ShaderNodeSeparateColor')
+    g.link(sheet('RM'), channels.inputs[0])
+    rough = channels.outputs[1]
+    fine = g.new('ShaderNodeNormalMap')
+    g.link(sheet('N'), fine.inputs['Color'])
+    emit = g.new('ShaderNodeEmission')
+    bsdf = g.new('ShaderNodeBsdfPrincipled')
+    g.link(colour, bsdf.inputs['Base Color'])
+    g.link(rough, bsdf.inputs['Roughness'])
+    g.link(fine.outputs[0], bsdf.inputs['Normal'])
+    out = g.new('ShaderNodeOutputMaterial')
+    g.link(bsdf.outputs[0], out.inputs[0])
+    SURFACES.clear()
+    SURFACES[mat] = dict(nodes=g, emit=emit, bsdf=bsdf, out=out, colour=colour, rough=rough, metal=0.0)
+    high.data.materials.clear()
+    high.data.materials.append(mat)
+
+
+def hair_vertices(body):
+    """The mask kept by reshape_weights (the colour map it was read from has been replaced)."""
+    values = np.empty(len(body.data.vertices), np.float32)
+    body.data.attributes['hair'].data.foreach_get('value', values)
+    body.data.attributes.remove(body.data.attributes['hair'])
+    return values > .5
+
+
+def unwrap(body):
+    """Islands laid out again: her face and the hair round it get the room they need."""
+    import aged_bake
+    me = body.data
+    while me.uv_layers:
+        me.uv_layers.remove(me.uv_layers[0])
+    me.uv_layers.new(name='UVMap')
+    bpy.ops.object.select_all(action='DESELECT')
+    body.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.0015, area_weight=.4, correct_aspect=True)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    aged_bake.part_overlaps(me)
+    # Scale each island by where it is on her before they are packed.
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    layer = bm.loops.layers.uv.active
+    seen = set()
+    for start in bm.faces:
+        if start.index in seen:
+            continue
+        island, stack = [], [start]
+        seen.add(start.index)
+        while stack:
+            f = stack.pop()
+            island.append(f)
+            for loop in f.loops:
+                other = loop.link_loop_radial_next
+                if other.face.index in seen:
+                    continue
+                if ((loop[layer].uv - other.link_loop_next[layer].uv).length < 1e-5
+                        and (loop.link_loop_next[layer].uv - other[layer].uv).length < 1e-5):
+                    seen.add(other.face.index)
+                    stack.append(other.face)
+        c = sum((f.calc_center_median() for f in island), Vector()) / len(island)
+        face = abs(c.x) < .075 and 1.29 < c.z < 1.54 and c.y < -.02
+        k = 2.6 if face else 1.45 if c.z > 1.12 and abs(c.x) < .2 else 1.0
+        for f in island:
+            for loop in f.loops:
+                loop[layer].uv *= k
+    bm.to_mesh(me)
+    bm.free()
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.pack_islands(rotate=True, margin=.0015)
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def dress_her(body):
+    """The full sculpt, in its own materials, baked on to the light body."""
+    sys.path[:0] = [str(ROOT / 'tools/areas'), str(ROOT / 'tools/characters')]
+    import aged_bake
+    scene = bpy.context.scene
+    scene.render.engine = 'CYCLES'
+    if scene.world is None:
+        scene.world = bpy.data.worlds.new('w')
+    aged_bake.gpu(scene)
+    unwrap(body)
+    high = import_source()
+    high.name = 'sculpt'
+    own_materials(high)
+    images = aged_bake.maps(high, body, SIZE, QUICK, cage=.006, reach=.018, near=(.0025, .006))
+    bpy.data.objects.remove(high, do_unlink=True)
+    body.data.materials[0].name = 'M_white_ghost'
+    return images
+
+
+def grow_hair(body, rig):
+    """Strands combed into the baked maps, and the loose ones over them."""
+    sys.path.insert(0, str(ROOT / 'tools/characters'))
+    import ghost_hair
+    images = {k: next(i for i in bpy.data.images if i.name.startswith(f'T_{NAME}_body') and i.name.endswith(end))
+              for k, end in (('colour', '_BC'), ('normal', '_N'), ('orm', '_ORM'))}
+    return ghost_hair.dress(body, rig, hair_vertices(body), images)
+
+
 def clips(rig):
     hips = rig.data.bones['upperleg01.L'].head_local.z
     mapping = {'root': 'Hips', 'spine05': ('Hips', 'LowerBack', .5), 'spine04': 'LowerBack',
@@ -338,12 +475,11 @@ def clips(rig):
         print('CLIP', name, f'{(last - first) / 30:.2f}s', flush=True)
 
 
-def build():
+def bare():
+    """Her body, skeleton and baked maps, before the hair: the slow half, kept in BARE."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.fps = 30
     coll = bpy.data.collections.new(NAME)
-    scene.collection.children.link(coll)
+    bpy.context.scene.collection.children.link(coll)
     body = import_source()
     retopologise(body)
     rig, marks = build_rig(body)
@@ -351,11 +487,37 @@ def build():
     P.bone_heat(body, rig)
     reshape_weights(body, rig, marks)
     smooth_weights(body)
-    deform = body.modifiers.get('Armature') or body.modifiers.new('Armature', 'ARMATURE')
-    deform.object = rig
-    deform.use_deform_preserve_volume = True
-    body.parent = rig
-    for o in (rig, body):
+    dress_her(body)
+    for m in list(bpy.data.materials):
+        if not m.users:
+            bpy.data.materials.remove(m)
+    for img in list(bpy.data.images):
+        if not img.users:
+            bpy.data.images.remove(img)
+    BARE.parent.mkdir(parents=True, exist_ok=True)
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=str(BARE))
+
+
+def build():
+    if '--hair' not in sys.argv:
+        bare()
+    bpy.ops.wm.open_mainfile(filepath=str(BARE))
+    scene = bpy.context.scene
+    scene.render.fps = 30
+    coll = bpy.data.collections[NAME]
+    body = bpy.data.objects[f'{NAME}_body']
+    rig = next(o for o in scene.objects if o.type == 'ARMATURE')
+    sys.path.insert(0, str(ROOT / 'tools/areas'))
+    import aged_bake
+    aged_bake.gpu(scene)
+    hair = grow_hair(body, rig)
+    for o in (body, hair):
+        deform = o.modifiers.get('Armature') or o.modifiers.new('Armature', 'ARMATURE')
+        deform.object = rig
+        deform.use_deform_preserve_volume = True
+        o.parent = rig
+    for o in (rig, body, hair):
         for c in list(o.users_collection):
             c.objects.unlink(o)
         coll.objects.link(o)
@@ -368,7 +530,6 @@ def build():
     for img in bpy.data.images:
         if img.source == 'FILE':
             img.pack()
-    BLEND.parent.mkdir(parents=True, exist_ok=True)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(BLEND))
     bpy.ops.object.select_all(action='DESELECT')
@@ -378,7 +539,7 @@ def build():
     bpy.ops.export_scene.gltf(filepath=str(OUT), export_format='GLB', use_selection=True, export_yup=True,
                               export_apply=False, export_skins=True, export_animations=True,
                               export_animation_mode='ACTIONS', export_force_sampling=True, export_morph=False,
-                              export_extras=False, export_cameras=False, export_lights=False)
+                              export_extras=False, export_image_format='AUTO', export_cameras=False, export_lights=False)
     print('GHOST_EXPORTED', OUT, flush=True)
 
 
