@@ -7,6 +7,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { loadCachedGlb, realiseInstances } from "@/core/areaLoader";
 import { MocapFigure } from "@/shared/entities/MocapFigure";
+import { approach, easeBetween, Spring } from "@/shared/motion/spring";
 import { PREAY_CLIPS } from "../data/preayClips";
 import { wearWhiteGhostLook } from "./whiteGhostLook";
 
@@ -19,13 +20,34 @@ export const PREAY_EYE_HEIGHT = 1.62;
 
 const GHOST_SCALE = 1.06; // 1.62 m authored height * 1.06 ≈ 1.72 m (same as StudioGhost)
 const GAIT_EASE = 0.42;
-const TURN_MOVING = 3.6;
-const TURN_STANDING = 1.65;
+/** The fastest she turns round (radians/s), carried along or standing. */
+const TURN_MOVING = 7;
+const TURN_STANDING = 2;
+/** Seconds she takes to gather speed. */
+const LAUNCH = 0.16;
+/** Metres over which she slows to a stop. */
+const BRAKE = 1.4;
+/** How near she passes a place she does not stop at (m). */
+const PASSED = 0.7;
+/** How far her body may swing wide of the brain that leads her, rounding a corner (m). */
+const CORNER = 0.22;
+/** When a lasting shudder takes hold of her (s), over and over: it comes in fits. */
+const FITS = [0, 2.3, 5.6, 7.4];
+const FITS_ROUND = 10.1;
 const MAX_RATE = 1.65;
 export const PREAY_TOP_SPEED = PREAY_HURRY_SPEED * MAX_RATE;
 
 /** Range (m) within which her cold aura chills & flickers Sora's kerosene lamp. */
 export const PREAY_AURA_RANGE = 8.5;
+
+const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
+
+/** 0–1: how hard she shudders `t` seconds after she appears; never a constant buzz. */
+export function shudderAt(t: number): number {
+  const at = t % FITS_ROUND;
+  const since = at - FITS.reduce((last, fit) => (fit <= at ? fit : last), 0);
+  return 0.08 + 0.92 * easeBetween(0, 0.07, since) * (1 - easeBetween(0.3, 0.8, since));
+}
 
 const wrap = (a: number) => {
   while (a > Math.PI) a -= 2 * Math.PI;
@@ -40,7 +62,7 @@ export interface PreayHorrorState {
   overShoulder?: number;
   /** 0–1 forward lean / hunch. */
   hunch?: number;
-  /** 0–1 brief shudder burst. */
+  /** 0–1: how hard she shudders, in fits that come and go. */
   twitch?: number;
   /** Unused legacy field kept for type compatibility. */
   eyeGlint?: number;
@@ -48,12 +70,13 @@ export interface PreayHorrorState {
 
 /**
  * The Village's White-Dress Apparition — the exact same woman from Sora's studio and the
- * monsoon taxi ride (`white_ghost.glb`, 84k tris rigged with CMU stillness & grief clips).
+ * monsoon taxi ride (`white_ghost.glb`, 205k tris with her hair, rigged with CMU stillness & grief clips).
  *
  * She never breaks her silhouette with stiff leg cycling: standing still she breathes and
- * turns her pale head naturally toward Sora; moving, she smoothly levitates a hand's breadth
- * off the floor and glides with physical inertia (leaning subtly forward into fast sweeps
- * and banking smoothly through turns), matching the Studio & Driving horror aesthetic.
+ * turns her pale head naturally toward Sora; moving, she levitates a hand's breadth off the
+ * floor and glides. Nothing about her starts or stops at once: she turns, leans, rises and
+ * looks round on springs, and her dress and limp arms hang back from the way she is carried,
+ * then swing past and settle when she stops.
  */
 export class Preay {
   readonly figure: MocapFigure;
@@ -64,7 +87,7 @@ export class Preay {
   /** Legacy clip selector kept for call-site compatibility (mapped onto `stand` / `grieve`). */
   gaitClip: "walk" | "carry" = "walk";
 
-  private yaw = 0;
+  private readonly turn = new Spring(8);
   private wantYaw = 0;
   private gait = 0;
   private speed = 0;
@@ -72,28 +95,48 @@ export class Preay {
   private hurryTime = 0;
   private hurry = 0;
   private standTime = 0;
-  private look = 0;
+  private poseTime = 0;
   private lookAt: Vector3 | null = null;
-  private lastLook: Vector3 | null = null;
+  private readonly look = new Spring(5);
+  private readonly gazeYaw = new Spring(8);
+  private readonly gazePitch = new Spring(8);
+  private readonly gazePoint = new Vector3();
+  /** Her head going round ahead of her body when she has nobody to watch. */
+  private readonly lead = new Spring(6);
   private readonly last = new Vector3();
   private placed = false;
+  /** Just placed: she takes up her pose at once, rather than being seen to move into it. */
+  private fresh = true;
   private override: { clip: "stand" | "grieve"; time: number; loop: boolean } | null = null;
+  private held = { clip: "stand" as "stand" | "grieve", time: 0, loop: true };
+  private readonly hold = new Spring(5);
 
-  // Smooth levitation & inertia state
-  private hoverLift = 0;
-  private leanPitch = 0;
-  private leanRoll = 0;
+  // How she is carried: her own velocity (m/s, world), and all that hangs back from it
+  private readonly drift = new Vector3();
+  private readonly carried = new Vector3();
+  private launch = 0;
+  private flying = false;
   private floatBoost = 0;
+  private readonly hover = new Spring(6);
+  private readonly leanPitch = new Spring(6, 0.8);
+  private readonly leanRoll = new Spring(6, 0.8);
+  private readonly dressBack = new Spring(6.5, 0.42);
+  private readonly dressRight = new Spring(6.5, 0.42);
+  private readonly armsBack = new Spring(5, 0.38);
+  private readonly armsRight = new Spring(5, 0.38);
+  private readonly hairBack = new Spring(7.5, 0.3);
+  private readonly hairRight = new Spring(7.5, 0.3);
 
   // Organic posture & horror distortion targets
-  private neckTilt = 0;
+  private readonly neckTilt = new Spring(5);
   private neckTiltTarget = 0;
-  private overShoulder = 0;
+  private readonly overShoulder = new Spring(5);
   private overShoulderTarget = 0;
-  private hunch = 0;
+  private readonly hunch = new Spring(5);
   private hunchTarget = 0;
   private twitch = 0;
-  private twitchTimer = 0;
+  private shudder = 0;
+  private shudderTime = 0;
   private isSilhouette = false;
 
   /** Loads the unified white-dress ghost asset once for a scene (shared with Studio & Driving). */
@@ -112,7 +155,7 @@ export class Preay {
   constructor(asset: AssetContainer, name: string, standOffset = 0) {
     this.figure = new MocapFigure(asset, name);
     this.figure.root.scaling.setAll(GHOST_SCALE);
-    this.standTime = standOffset;
+    this.standTime = this.poseTime = standOffset;
     this.figure.pose("stand", standOffset);
     this.setupHorrorLook(name);
   }
@@ -135,7 +178,7 @@ export class Preay {
   }
 
   get heading(): number {
-    return this.yaw;
+    return this.turn.value;
   }
 
   /** Sets procedural posture targets (subtle eerie neck tilt, over-shoulder glance, hunch, shudder). */
@@ -146,17 +189,11 @@ export class Preay {
     if (state.twitch !== undefined) this.twitch = Math.max(0, Math.min(1, state.twitch));
   }
 
-  /** Fires a brief violent head/shoulder shudder lasting `seconds`. */
-  triggerTwitch(strength = 1, seconds = 0.3): void {
-    this.twitch = Math.max(this.twitch, Math.min(1, strength));
-    this.twitchTimer = Math.max(this.twitchTimer, seconds);
-  }
-
   /** Places her instantaneously in a still apparition posture (Studio/Driving style). */
   strobePose(at: Vector3, yaw: number, neckTilt: number, clip?: string, clipTime = 0): void {
     this.place(at, yaw);
-    this.neckTilt = this.neckTiltTarget = neckTilt;
-    this.overShoulder = this.overShoulderTarget = 0;
+    this.neckTiltTarget = neckTilt;
+    this.overShoulderTarget = 0;
     if (clip) this.perform(clip, clipTime, true);
     this.setEnabled(true);
     this.standStill(0);
@@ -192,13 +229,29 @@ export class Preay {
   place(at: Vector3, yaw: number): void {
     this.figure.root.position.copyFrom(at);
     this.last.copyFrom(at);
-    this.yaw = this.wantYaw = yaw;
+    this.turn.set(yaw);
+    this.wantYaw = yaw;
     this.gait = 0;
     this.speed = 0;
-    this.hoverLift = 0;
-    this.leanPitch = 0;
-    this.leanRoll = 0;
+    this.launch = 0;
+    this.flying = false;
     this.floatBoost = 0;
+    this.shudderTime = 0;
+    this.drift.setAll(0);
+    for (const spring of [
+      this.hover,
+      this.leanPitch,
+      this.leanRoll,
+      this.dressBack,
+      this.dressRight,
+      this.armsBack,
+      this.armsRight,
+      this.hairBack,
+      this.hairRight,
+      this.lead,
+    ])
+      spring.set(0);
+    this.fresh = true;
     this.placed = true;
     this.override = null;
   }
@@ -232,31 +285,52 @@ export class Preay {
   follow(dt: number, at: Vector3, direction?: Vector3, move = true): void {
     const p = this.figure.root.position;
     if (!this.placed || Math.hypot(at.x - this.last.x, at.z - this.last.z) > 1.8) {
-      const yaw = !this.placed && direction ? Math.atan2(direction.x, direction.z) : this.yaw;
-      this.place(move ? at : Vector3.Zero(), yaw);
+      this.place(move ? at : Vector3.Zero(), this.turn.value);
       this.last.copyFrom(at);
     }
     const dx = at.x - this.last.x;
     const dz = at.z - this.last.z;
     const moved = Math.hypot(dx, dz);
-    const pace = dt > 0 ? Math.min(moved / dt, 14) : 0;
-    this.speed += (pace - this.speed) * (1 - Math.exp(-dt * 9));
-    if (move) p.copyFrom(at);
+    if (dt > 0) {
+      const pace = Math.min(moved / dt, 14) / Math.max(moved, 1e-6);
+      this.carry(dx * pace, dz * pace, approach(9, dt));
+    }
     this.last.copyFrom(at);
     if (direction && Math.hypot(direction.x, direction.z) > 1e-4)
       this.wantYaw = Math.atan2(direction.x, direction.z);
     else if (moved > 1e-4) this.wantYaw = Math.atan2(dx, dz);
+    if (this.fresh) {
+      this.turn.set(this.wantYaw);
+      this.carried.copyFrom(at);
+    }
+    if (move) p.copyFrom(at);
+    else {
+      // The brain turns corners on the spot; she is swept round them.
+      const c = this.carried;
+      if (dt > 0) Vector3.LerpToRef(c, at, approach(16, dt), c);
+      p.set(
+        clamp(c.x - at.x, -CORNER, CORNER),
+        clamp(c.y - at.y, -CORNER, CORNER),
+        clamp(c.z - at.z, -CORNER, CORNER),
+      );
+    }
 
     if (this.speed > PREAY_WALK_SPEED * 1.15) this.hunchTarget = Math.max(this.hunchTarget, 0.05);
     this.step(dt, this.speed > 0.12, !move);
   }
 
   /**
-   * Glides smoothly and rapidly toward `target` at `speed` m/s (hovering above the ground/floor
-   * like Driving's white-dress apparition, with smooth ease-in/out acceleration & natural lean).
-   * Returns true once she reaches `target`.
+   * Glides toward `target` at `speed` m/s (hovering above the ground/floor like Driving's
+   * white-dress apparition), gathering speed and slowing to a stop there; with `through` she
+   * sweeps on past it at full speed instead. Returns true once she reaches `target`.
    */
-  glideTowards(dt: number, target: Vector3, speed: number, faceAt?: Vector3): boolean {
+  glideTowards(
+    dt: number,
+    target: Vector3,
+    speed: number,
+    faceAt?: Vector3,
+    through = false,
+  ): boolean {
     const p = this.figure.root.position;
     const dx = target.x - p.x;
     const dz = target.z - p.z;
@@ -265,27 +339,29 @@ export class Preay {
       this.standStill(dt);
       return true;
     }
-    const moveYaw = Math.atan2(dx, dz);
     if (faceAt) {
-      this.wantYaw = Math.atan2(faceAt.x - p.x, faceAt.z - p.z);
+      this.face(faceAt);
       this.watch(faceAt);
     } else {
-      this.wantYaw = moveYaw;
+      this.wantYaw = Math.atan2(dx, dz);
     }
-    // Smooth acceleration up to cruising float speed and gentle deceleration near destination
-    const brake = Math.min(1, left / 1.4);
-    const goal = speed * Math.max(0.22, brake);
-    this.speed += (goal - this.speed) * (1 - Math.exp(-dt * 11));
+    this.launch = Math.min(1, this.launch + dt / LAUNCH);
+    const brake = through ? 1 : Math.max(0.12, Math.min(1, left / BRAKE));
+    const goal = (speed * brake * easeBetween(0, 1, this.launch)) / left;
+    if (dt > 0) this.carry(dx * goal, dz * goal, approach(16, dt));
     this.floatBoost = Math.min(1, this.speed / 4.5);
-    const step = Math.min(left, this.speed * dt);
-    p.x += (dx / left) * step;
-    p.z += (dz / left) * step;
-    const floor = this.ground ? this.ground(p.x, p.z) : target.y;
-    const targetY = floor + this.computeHoverOffset();
-    p.y += (targetY - p.y) * (1 - Math.exp(-dt * 12));
+    this.flying = true;
+    if (!through && this.speed * dt >= left) {
+      p.x = target.x;
+      p.z = target.z;
+    } else {
+      p.x += this.drift.x * dt;
+      p.z += this.drift.z * dt;
+    }
+    this.settleHeight(dt, target.y);
     this.last.copyFrom(p);
     this.step(dt, true, false);
-    return false;
+    return through && Math.hypot(target.x - p.x, target.z - p.z) < PASSED;
   }
 
   /** Glides toward `target` at a scaled pace (keeps compatibility with legacy callers). */
@@ -295,10 +371,20 @@ export class Preay {
 
   /** Stands in place breathing naturally, smoothly tracking Sora when watched. */
   standStill(dt: number): void {
-    this.speed += (0 - this.speed) * (1 - Math.exp(-dt * 7));
-    this.floatBoost += (0 - this.floatBoost) * (1 - Math.exp(-dt * 6));
-    this.last.copyFrom(this.figure.root.position);
-    this.step(dt, false, false);
+    const p = this.figure.root.position;
+    if (dt > 0) {
+      this.carry(0, 0, approach(18, dt));
+      // Out of a glide, she drifts the last hand's breadth and comes down to the floor.
+      if (this.flying) {
+        p.x += this.drift.x * dt;
+        p.z += this.drift.z * dt;
+        if (this.ground) this.settleHeight(dt, p.y);
+      }
+      this.floatBoost += (0 - this.floatBoost) * approach(6, dt);
+      if (this.speed < 0.3) this.launch = 0;
+    }
+    this.last.copyFrom(p);
+    this.step(dt, false, false, dt <= 0);
   }
 
   setPresence(value: number): void {
@@ -319,33 +405,101 @@ export class Preay {
     this.figure.dispose();
   }
 
+  /** Eases her velocity towards `(vx, vz)`. */
+  private carry(vx: number, vz: number, share: number): void {
+    this.drift.x += (vx - this.drift.x) * share;
+    this.drift.z += (vz - this.drift.z) * share;
+    this.speed = Math.hypot(this.drift.x, this.drift.z);
+  }
+
+  private settleHeight(dt: number, fallback: number): void {
+    const p = this.figure.root.position;
+    const floor = this.ground ? this.ground(p.x, p.z) : fallback;
+    if (dt > 0) p.y += (floor + this.computeHoverOffset() - p.y) * approach(12, dt);
+  }
+
   private computeHoverOffset(): number {
     const bob =
       0.022 * Math.sin(this.standTime * 1.85) + 0.01 * Math.sin(this.standTime * 3.1 + 0.9);
-    return this.hoverLift + (this.hoverLift > 0.02 ? bob * (this.hoverLift / 0.15) : 0);
+    return Math.max(0, this.hover.value) * (1 + bob / 0.15);
   }
 
-  private step(dt: number, movingNow = false, relativeRoot = false): void {
-    const turn = wrap(this.wantYaw - this.yaw);
+  /**
+   * Turns her gaze to `lookAt`, as a bearing from her own body: her head swings round, and when
+   * what she watches passes behind her it does not flick from one shoulder to the other.
+   */
+  private aimGaze(dt: number, settle: boolean): void {
+    const head = this.figure.headNode?.getAbsolutePosition();
+    if (!head) return;
+    const target = this.lookAt;
+    if (target) {
+      const dx = target.x - head.x;
+      const dz = target.z - head.z;
+      const flat = Math.hypot(dx, dz);
+      if (flat > 0.05) {
+        let yaw = wrap(Math.atan2(dx, dz) - this.turn.value);
+        if (!settle && Math.abs(yaw) > 2.2 && yaw * this.gazeYaw.value < 0)
+          yaw = Math.sign(this.gazeYaw.value) * Math.abs(yaw);
+        yaw = clamp(yaw, -1.35, 1.35);
+        const pitch = clamp(Math.atan2(target.y - head.y, flat), -0.6, 0.6);
+        if (settle) {
+          this.gazeYaw.set(yaw);
+          this.gazePitch.set(pitch);
+        } else {
+          this.gazeYaw.step(yaw, dt);
+          this.gazePitch.step(pitch, dt);
+        }
+      }
+    }
+    if (settle) this.look.set(target ? 1 : 0);
+    else this.look.step(target ? 1 : 0, dt);
+    const weight = clamp(this.look.value, 0, 1);
+    if (weight < 0.01) return;
+    const yaw = this.turn.value + this.gazeYaw.value;
+    this.gazePoint.set(
+      head.x + Math.sin(yaw) * 4,
+      head.y + Math.tan(this.gazePitch.value) * 4,
+      head.z + Math.cos(yaw) * 4,
+    );
+    this.figure.lookAt(this.gazePoint, weight * 0.96, 1.45);
+  }
+
+  private step(dt: number, movingNow = false, relativeRoot = false, settle = false): void {
+    settle ||= this.fresh;
+    this.fresh = false;
     const moving = this.speed > 0.08 || movingNow;
     const gaitGoal = moving ? 1 : 0;
     this.gait +=
       Math.sign(gaitGoal - this.gait) * Math.min(Math.abs(gaitGoal - this.gait), dt / GAIT_EASE);
-    const rate = moving ? TURN_MOVING + Math.min(4, this.speed * 0.45) : TURN_STANDING;
-    const yawDelta = Math.sign(turn) * Math.min(Math.abs(turn), rate * dt);
-    this.yaw = wrap(this.yaw + yawDelta);
 
-    // Smooth levitation height: hovers 0.13–0.18 m off the floor when gliding
-    const wantLift = moving ? 0.13 + Math.min(0.06, this.speed * 0.008) : 0;
-    const ease = dt > 0 ? 1 - Math.exp(-dt * 7.5) : 1;
-    this.hoverLift += (wantLift - this.hoverLift) * ease;
+    const left = wrap(this.wantYaw - this.turn.value);
+    this.turn.step(
+      this.turn.value + left,
+      dt,
+      moving ? 8 : 3.6,
+      moving ? TURN_MOVING : TURN_STANDING,
+    );
+    const yaw = this.turn.value;
 
-    // Subtle physical inertia pitch (leans gently into speed) and roll (banks softly into turns)
-    const wantPitch = moving ? Math.min(0.06, this.speed * 0.007) : 0;
-    const yawRate = dt > 1e-4 ? yawDelta / dt : 0;
-    const wantRoll = moving ? Math.max(-0.05, Math.min(0.05, -yawRate * 0.02)) : 0;
-    this.leanPitch += (wantPitch - this.leanPitch) * ease;
-    this.leanRoll += (wantRoll - this.leanRoll) * ease;
+    // Off the floor when carried: 0.13–0.18 m
+    this.hover.step(moving ? 0.13 + Math.min(0.06, this.speed * 0.008) : 0, dt);
+
+    // The way she is carried, against the way she faces: she leans into it, and all that is
+    // loose on her hangs back from it.
+    const ahead = this.drift.x * Math.sin(yaw) + this.drift.z * Math.cos(yaw);
+    const aside = this.drift.x * Math.cos(yaw) - this.drift.z * Math.sin(yaw);
+    const bank = moving ? this.turn.velocity * 0.012 : 0;
+    this.leanPitch.step(clamp(ahead * 0.014, -0.06, 0.1), dt);
+    this.leanRoll.step(clamp(-aside * 0.012 - bank, -0.1, 0.1), dt);
+    this.dressBack.step(clamp(ahead * 0.045, -0.16, 0.34), dt);
+    this.dressRight.step(clamp(-aside * 0.04, -0.3, 0.3), dt);
+    this.armsBack.step(clamp(ahead * 0.035, -0.14, 0.26), dt);
+    this.armsRight.step(clamp(-aside * 0.025, -0.2, 0.2), dt);
+    // Her hair lags her head as it comes round, too; it has her chest behind it, so it swings
+    // freely only from side to side.
+    const swing = this.turn.velocity + this.gazeYaw.velocity;
+    this.hairBack.step(clamp(ahead * 0.01, -0.06, 0.05), dt);
+    this.hairRight.step(clamp(-aside * 0.03 - swing * 0.05, -0.17, 0.17), dt);
 
     const low = PREAY_WALK_SPEED * 1.25;
     const high = PREAY_HURRY_SPEED * 1.25;
@@ -360,48 +514,53 @@ export class Preay {
     this.walkTime += dt * cadence;
     this.hurryTime += dt * Math.max(0.5, Math.min(MAX_RATE, this.speed / PREAY_HURRY_SPEED));
     this.standTime += dt;
+    // Carried fast she is all but still; her own movement slows down and picks up again.
+    this.poseTime += dt * (1 - 0.75 * Math.min(1, this.speed / 4.5));
 
-    // Ease organic horror posture targets cleanly
-    this.neckTilt += (this.neckTiltTarget - this.neckTilt) * ease;
-    this.overShoulder += (this.overShoulderTarget - this.overShoulder) * ease;
-    this.hunch += (this.hunchTarget - this.hunch) * ease;
-    if (this.twitchTimer > 0) {
-      this.twitchTimer -= dt;
-      if (this.twitchTimer <= 0) this.twitch = 0;
+    for (const [spring, goal] of [
+      [this.neckTilt, this.neckTiltTarget],
+      [this.overShoulder, this.overShoulderTarget],
+      [this.hunch, this.hunchTarget],
+      [this.hold, this.override ? 1 : 0],
+    ] as const) {
+      if (settle) spring.set(goal);
+      else spring.step(goal, dt);
     }
+    this.lead.step(this.lookAt ? 0 : clamp(left * 0.45, -0.5, 0.5), dt);
+    this.shudderTime += dt;
+    this.shudder += (this.twitch * shudderAt(this.shudderTime) - this.shudder) * approach(30, dt);
 
     const root = this.figure.root;
     // When parented to a brain-driven wrapper (`WalkerModels`/`HuntModels`), apply smooth vertical hover locally
-    if (relativeRoot) {
-      root.position.y = this.computeHoverOffset();
-    }
+    if (relativeRoot) root.position.y += this.computeHoverOffset();
     root.rotationQuaternion = null;
-    root.rotation.set(this.leanPitch, this.yaw, this.leanRoll);
+    root.rotation.set(this.leanPitch.value, yaw, this.leanRoll.value);
 
-    // Drive real CMU stillness/grief mocap (white_ghost.glb ships `stand` and `grieve`)
-    if (this.override) {
-      this.figure.pose(this.override.clip, this.override.time, this.override.loop);
-    } else if (this.floatBoost > 0.35) {
-      // Fast supernatural float: dead-still upright white-dress silhouette (like Driving's crossing)
-      this.figure.pose("stand", 1.2 + Math.sin(this.standTime * 0.8) * 0.15, true);
-    } else {
-      this.figure.pose("stand", this.standTime, true);
-    }
+    // Standing (CMU mocap), and into whatever she has been told to hold and back out of it
+    if (this.override) Object.assign(this.held, this.override);
+    else this.held.time += dt;
+    const { clip, time, loop } = this.held;
+    this.figure.blend("stand", this.poseTime, clip, time, this.hold.value, true, loop);
+    this.figure.trail({
+      dressBack: this.dressBack.value,
+      dressRight: this.dressRight.value,
+      armsBack: this.armsBack.value,
+      armsRight: this.armsRight.value,
+      hairBack: this.hairBack.value,
+      hairRight: this.hairRight.value + 0.014 * Math.sin(this.standTime * 1.3 + 0.5),
+      aloft: clamp(this.hover.value / 0.15, 0, 1),
+      ripple: 0.035 * Math.min(1, this.speed / 5),
+      time: this.standTime,
+    });
     root.computeWorldMatrix(true);
 
-    // Smooth human head tracking (cervical chain turns naturally to follow Sora's eyes)
-    const target = this.lookAt;
-    this.look += ((target ? 1 : 0) - this.look) * (dt > 0 ? 1 - Math.exp(-dt * 3.4) : 1);
-    if (target && this.look > 0.01) this.figure.lookAt(target, this.look * 0.96, 1.45);
-    else if (!target && this.look > 0.01 && this.lastLook)
-      this.figure.lookAt(this.lastLook, this.look * 0.96, 1.45);
-    if (target) (this.lastLook ??= new Vector3()).copyFrom(target);
+    this.aimGaze(dt, settle);
 
     this.figure.distortHorror({
-      neckRoll: this.neckTilt,
-      neckYaw: this.overShoulder,
-      hunch: this.hunch,
-      twitch: this.twitch,
+      neckRoll: this.neckTilt.value,
+      neckYaw: this.overShoulder.value + this.lead.value,
+      hunch: clamp(this.hunch.value, 0, 1),
+      twitch: this.shudder,
       walkBlend: this.floatBoost * 0.5,
       time: this.standTime,
     });

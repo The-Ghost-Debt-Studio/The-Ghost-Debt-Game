@@ -10,7 +10,9 @@ import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlug
 import { WARDROBES } from "../data/walker";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { CarvedWardrobe } from "../entities/CarvedWardrobe";
-import { Preay, PREAY_EYE_HEIGHT } from "../entities/Preay";
+import { gutter } from "@/shared/motion/flicker";
+import { Preay } from "../entities/Preay";
+import { seize } from "../entities/seize";
 
 export interface HidingWardrobe {
   id: string;
@@ -34,6 +36,7 @@ export class WalkerModels {
   readonly meshes: Mesh[] = [];
   private form!: Preay;
   private peerLight!: PointLight;
+  private letGo: (() => void) | null = null;
   private lastTime = 0;
   /** Her heel strikes, for the walker's footsteps. */
   onStep: ((at: Vector3) => void) | null = null;
@@ -128,41 +131,40 @@ export class WalkerModels {
       this.form.setHorror({ neckTilt: 0.16, hunch: 0.16, twitch: 0.3 });
       this.form.watch(watching);
       this.peerLight.position.set(at.x + direction.x * 0.8, at.y + 1.7, at.z + direction.z * 0.8);
-      this.peerLight.intensity = 0.85;
+      this.lit(0.85, dt);
     } else if (watching) {
       this.form.setHorror({ neckTilt: 0.22, hunch: 0.12, twitch: 0.18 });
       this.form.watch(watching);
-      const pulse = 0.72 + 0.28 * Math.sin(time * 24);
       this.peerLight.position.set(
         at.x + direction.x * 0.55,
         at.y + 1.55,
         at.z + direction.z * 0.55,
       );
-      this.peerLight.intensity = 2.4 * pulse;
+      this.lit(1.9 * (0.75 + 0.25 * gutter(time, 2)), dt);
     } else {
       this.form.setHorror({ neckTilt: 0, hunch: 0.03, twitch: 0 });
       this.form.watch(null);
-      this.peerLight.intensity = 0;
+      this.lit(0, dt);
     }
     this.form.follow(dt, at, direction, false);
   }
 
-  /** Face to face with Sora (caught): her eyes level with hers, `forward` from Sora's eyes. */
+  /** She has Sora (entities/seize.ts), until `unlight`. */
   confront(eye: Vector3, forward: Vector3, distance: number): void {
-    const flat = new Vector3(forward.x, 0, forward.z).normalize();
-    this.walker.position.copyFrom(eye.add(flat.scale(distance)));
-    this.walker.position.y = eye.y - PREAY_EYE_HEIGHT;
-    this.walker.rotation.y = 0;
-    this.peerLight.position.set(eye.x - flat.x * 0.2, eye.y + 0.1, eye.z - flat.z * 0.2);
-    this.peerLight.intensity = 4.0;
-    this.form.place(Vector3.Zero(), Math.atan2(-flat.x, -flat.z));
-    this.form.setHorror({ neckTilt: 0.24, hunch: 0.08, twitch: 0.45 });
-    this.form.watch(eye);
-    this.form.standStill(0);
+    this.letGo?.();
+    const seizer = { root: this.walker, form: this.form, light: this.peerLight };
+    this.letGo = seize(this.scene, seizer, eye, forward, distance);
   }
 
   unlight(): void {
+    this.letGo?.();
+    this.letGo = null;
     if (this.peerLight) this.peerLight.intensity = 0;
+  }
+
+  /** The cold light on her comes and goes; it is never switched. */
+  private lit(goal: number, dt: number): void {
+    this.peerLight.intensity += (goal - this.peerLight.intensity) * (1 - Math.exp(-5 * dt));
   }
 
   private solid(root: TransformNode, name: string, size: number[], at: number[]): void {

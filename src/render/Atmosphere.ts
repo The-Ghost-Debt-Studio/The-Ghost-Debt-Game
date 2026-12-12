@@ -11,6 +11,7 @@ import type { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/Ren
 import { buildLut, lerpGrade, type GradeParams } from "./grade";
 import {
   decayScare,
+  easeDim,
   EyeAdaptation,
   lookValues,
   targetExposure,
@@ -35,8 +36,12 @@ export class Atmosphere {
   mood: Mood = { fear: 0, scare: 0, memory: false };
   /** Exposure with Sora's lamp open at arm's length, and the most the eye ever reaches. */
   baseExposure = 1.5;
-  /** A momentary darkening on top of the eye's own exposure (1: none), for a scare. */
+  /**
+   * A darkening on top of the eye's own exposure (1: none), for a scare. The dark falls at once
+   * and lifts slowly, as it does to the eye, however suddenly this is set.
+   */
   dim = 1;
+  private dimmed = 1;
   maxExposure = 4.5;
   private lut: RawTexture3D;
   private readonly curves: ColorCurves | null;
@@ -122,7 +127,8 @@ export class Atmosphere {
       targetExposure(light, this.baseExposure, this.maxExposure),
     );
     const ip = this.main.imageProcessing;
-    const nextExposure = exposure * Math.pow(2, this.settings.brightness) * this.dim;
+    this.dimmed = easeDim(this.dimmed, this.dim, dt);
+    const nextExposure = exposure * Math.pow(2, this.settings.brightness) * this.dimmed;
     // ImageProcessingConfiguration setters fire onUpdateParameters on every distinct float;
     // skip sub-perceptual jitter so steady frames don't re-evaluate post-process defines.
     if (Math.abs(ip.exposure - nextExposure) > 5e-4) {

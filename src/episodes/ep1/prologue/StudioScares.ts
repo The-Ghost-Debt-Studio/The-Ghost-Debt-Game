@@ -14,6 +14,7 @@ import type { BusName, SpatialOptions } from "@/audio/AudioSystem";
 import type { DreadScore } from "@/audio/DreadScore";
 import { seededRandom } from "@/audio/synth";
 import type { Game } from "@/core/Game";
+import { swell } from "@/shared/motion/flicker";
 import { orientedBox } from "@/core/levelBuilder";
 import { thunder } from "../audio/prologueSounds";
 import * as sounds from "../audio/studioSounds";
@@ -691,7 +692,7 @@ export class StudioScares {
     this.cues.push({ left: seconds, run });
   }
 
-  /** Drives crisp flickering light on the frozen ghost, then snaps her out in a quick dark cut. */
+  /** The lamp's flare rises and sinks on the frozen ghost; she is gone in the dark after it. */
   private stepActiveFlash(dt: number): void {
     const flash = this.activeFlash;
     if (!flash) return;
@@ -699,8 +700,8 @@ export class StudioScares {
     const t = flash.elapsed;
 
     if (t < flash.hold) {
-      const strobe = 0.62 + 0.36 * Math.sin(t * 78) * Math.cos(t * 34);
-      const pulse = Math.max(0.22, strobe);
+      // The wick flares as it catches, and she is in the flare; it sinks, and takes her with it.
+      const pulse = swell(t, 0, 0.06, flash.hold * 0.8, flash.hold * 1.1);
       if (this.ghostKey) this.ghostKey.intensity = flash.keyPeak * pulse;
       if (this.ghostRim) this.ghostRim.intensity = flash.rimPeak * pulse;
       // Keep exposure dark and moody so the white dress never blows out bright.

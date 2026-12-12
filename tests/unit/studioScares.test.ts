@@ -40,11 +40,11 @@ describe("action-synced studio haunting", () => {
     expect(inBackRoom(bathSpot)).toBe(true);
   });
 
-  it("uses a very fast flash-and-vanish duration for lampFlare and pre-entry bathroom door knocks", () => {
-    expect(HAUNT_TIMING.apparitionHold).toBeGreaterThan(0.18);
-    expect(HAUNT_TIMING.apparitionHold).toBeLessThanOrEqual(0.32);
+  it("shows the lampFlare ghost long enough to be noticed, and pre-entry bathroom door knocks", () => {
+    expect(HAUNT_TIMING.apparitionHold).toBeGreaterThanOrEqual(0.6);
+    expect(HAUNT_TIMING.apparitionHold).toBeLessThanOrEqual(1);
     expect(HAUNT_TIMING.apparitionCut).toBeGreaterThan(0);
-    expect(HAUNT_TIMING.apparitionCut).toBeLessThanOrEqual(0.05);
+    expect(HAUNT_TIMING.apparitionCut).toBeLessThanOrEqual(0.25);
     expect(HAUNT_TIMING.bathKnockRadius).toBeGreaterThanOrEqual(2.0);
     expect(HAUNT_TIMING.bathKnockRadius).toBeLessThanOrEqual(3.2);
     expect(studioScareFlag("lampFlare")).toBe("ep1.scare.studio.lampFlare");

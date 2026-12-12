@@ -91,3 +91,12 @@ export function lookValues(mood: Mood, settings: LookSettings): LookValues {
 export function decayScare(scare: number, dt: number): number {
   return scare * Math.exp(-dt / 0.25);
 }
+
+/** How fast a scene's dark falls, and how fast it lifts again (shares a second). */
+const DARK = { falls: 24, lifts: 4.5 } as const;
+
+/** The scene's darkening on its way to `goal`: quick into the dark, slow out of it. */
+export function easeDim(now: number, goal: number, dt: number): number {
+  const next = now + (goal - now) * (1 - Math.exp(-dt * (goal < now ? DARK.falls : DARK.lifts)));
+  return Math.abs(goal - next) < 0.002 ? goal : next;
+}

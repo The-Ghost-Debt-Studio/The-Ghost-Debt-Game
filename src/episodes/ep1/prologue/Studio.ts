@@ -1,3 +1,5 @@
+import { gutter } from "@/shared/motion/flicker";
+import { easeBetween } from "@/shared/motion/spring";
 import type { Scene } from "@babylonjs/core/scene";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { Light } from "@babylonjs/core/Lights/light";
@@ -141,6 +143,7 @@ export class StudioLights {
   private mainsSteady = 1;
   private mainsWaver = false;
   private mainsDipLeft = 0;
+  private mainsDipped = 0;
   /** Each bulb's light and its colour at full voltage (it reddens as the supply sags). */
   private readonly bulbColours: [Light, Color3][] = [];
   /** What glows by electricity (bulbs, lit shades): [material, colour at full]. */
@@ -764,8 +767,8 @@ export class StudioLights {
     let bathGain = this.bathLevel;
     if (this.bathFlickerLeft > 0) {
       this.bathFlickerLeft = Math.max(0, this.bathFlickerLeft - dt);
-      const pulse = Math.sin(t * 53) * Math.sin(t * 29 + 1.3) + 0.5 * Math.sin(t * 89);
-      bathGain *= pulse > 0.18 ? 1.15 : pulse > -0.35 ? 0.14 : 0.02;
+      const ending = easeBetween(0, 0.2, this.bathFlickerLeft);
+      bathGain *= 1 - ending * Math.min(1, 1.15 * (1 - gutter(t, 1)));
     } else if (bathGain > 0) {
       bathGain *= 0.96 + 0.03 * Math.sin(t * 11.3) + 0.015 * Math.sin(t * 27.1);
     }
@@ -787,8 +790,12 @@ export class StudioLights {
       }
       if (this.mainsDipLeft > 0) {
         this.mainsDipLeft = Math.max(0, this.mainsDipLeft - dt);
-        level *= 0.05 + 0.04 * Math.abs(Math.sin(t * 41));
       }
+      // A filament cools in a blink and takes a moment longer to come up.
+      const dips = this.mainsDipLeft > 0;
+      this.mainsDipped +=
+        ((dips ? 1 : 0) - this.mainsDipped) * (1 - Math.exp(-dt * (dips ? 30 : 9)));
+      level *= 1 - 0.93 * this.mainsDipped;
       this.mains = level;
     }
     const mains = this.mains;
@@ -809,7 +816,7 @@ export class StudioLights {
     let hallGain = this.hallLevel;
     if (this.hallFlickerLeft > 0) {
       this.hallFlickerLeft = Math.max(0, this.hallFlickerLeft - dt);
-      hallGain *= Math.sin(t * 47) * Math.sin(t * 19 + 0.6) > -0.15 ? 1 : 0.12;
+      hallGain *= 1 - easeBetween(0, 0.2, this.hallFlickerLeft) * (1 - gutter(t, 2));
     }
     // The power cut, over everything above.
     if (this.cutAt !== null) {

@@ -67,12 +67,34 @@ export interface HorrorDistortion {
   neckPitch?: number;
   /** 0–1 predatory hunched spine/shoulder lean forward. */
   hunch?: number;
-  /** 0–1 high-frequency Jacob's-Ladder / P.T. convulsive shudder. */
+  /** 0–1 shudder running through her neck, shoulders and hands. */
   twitch?: number;
   /** 0–1 blend toward active locomotion (fades idle arm/weight sway so walk mocap leads cleanly). */
   walkBlend?: number;
   /** Running clock in seconds for organic breathing, sway, and convulsion oscillation. */
   time?: number;
+}
+
+/** How a figure's clothes and limp limbs hang back as it is carried along (`MocapFigure.trail`). */
+export interface Trailing {
+  /** Radians its dress is drawn back behind its facing (negative: thrown forward). */
+  dressBack: number;
+  /** Radians its dress is drawn towards its own right. */
+  dressRight: number;
+  /** Radians its limp arms are drawn back. */
+  armsBack: number;
+  /** Radians its limp arms are drawn towards its own right. */
+  armsRight: number;
+  /** Radians the loose ends of its hair swing back. */
+  hairBack: number;
+  /** Radians the loose ends of its hair swing towards its own right. */
+  hairRight: number;
+  /** 0–1: off the ground, its toes hanging. */
+  aloft: number;
+  /** Radians of ripple in the dress. */
+  ripple: number;
+  /** Running clock in seconds, for the ripple. */
+  time: number;
 }
 
 /**
@@ -106,6 +128,14 @@ export class MocapFigure {
   private readonly lowerArmR: TransformNode | null;
   private readonly wristL: TransformNode | null;
   private readonly wristR: TransformNode | null;
+  private readonly legs: {
+    thigh: TransformNode | null;
+    shin: TransformNode | null;
+    foot: TransformNode | null;
+  }[];
+  private readonly locks: TransformNode | null;
+  /** No clip moves her loose hair, so nothing else puts it back each frame. */
+  private readonly locksRest = new Quaternion();
   private faceAxis: Vector3 | null = null;
 
   /** Loads a figure's asset; give the result to `new MocapFigure` for each figure. */
@@ -172,6 +202,16 @@ export class MocapFigure {
     this.lowerArmR = bone("lowerarm01.R");
     this.wristL = bone("wrist.L");
     this.wristR = bone("wrist.R");
+    this.locks = bone("locks01");
+    if (this.locks)
+      this.locksRest.copyFrom(
+        this.locks.rotationQuaternion ?? Quaternion.FromEulerVector(this.locks.rotation),
+      );
+    this.legs = ["L", "R"].map((side) => ({
+      thigh: bone(`upperleg01.${side}`),
+      shin: bone(`lowerleg01.${side}`),
+      foot: bone(`foot.${side}`),
+    }));
 
     if (this.head) {
       refresh(this.head);
@@ -308,8 +348,8 @@ export class MocapFigure {
   /**
    * Layers organic living secondary motion (asymmetric ragged breathing, subtle weight sway,
    * relaxed drooping elbows/wrists, listening head micro-drift) together with Asian-horror
-   * bone distortions (broken-neck roll, over-shoulder yaw twist, predatory hunch, and sharp
-   * convulsion shudders). Call after `pose`/`blend` and `lookAt`.
+   * bone distortions (broken-neck roll, over-shoulder yaw twist, predatory hunch, and
+   * shudders). Call after `pose`/`blend` and `lookAt`.
    */
   distortHorror(d: HorrorDistortion): void {
     const yaw = this.root.rotation.y;
@@ -328,14 +368,11 @@ export class MocapFigure {
     const swaySide = still * (Math.sin(t * 0.61) * 0.026 + Math.sin(t * 1.37 + 1.1) * 0.011);
     const swayFore = still * (Math.cos(t * 0.47 + 0.4) * 0.02 + Math.sin(t * 0.94) * 0.009);
 
-    // Irregular jagged burst oscillation for violent shuddering (never smooth sine bobbing)
+    // A shudder a body could make (3–7 Hz), its beats never falling into step
     const burst =
-      twitch > 0.01
-        ? twitch *
-          (Math.sin(t * 47.3) * 0.55 + Math.sin(t * 73.1 + 1.7) * 0.35 + Math.cos(t * 111.0) * 0.25)
-        : 0;
-    const burst2 =
-      twitch > 0.01 ? twitch * (Math.cos(t * 59.7 + 0.9) * 0.6 + Math.sin(t * 89.2) * 0.4) : 0;
+      twitch *
+      (Math.sin(t * 19.3) * 0.5 + Math.sin(t * 31.1 + 1.7) * 0.3 + Math.sin(t * 43.7) * 0.14);
+    const burst2 = twitch * (Math.cos(t * 23.7 + 0.9) * 0.5 + Math.sin(t * 37.2) * 0.3);
 
     // Spine cascade: organic weight sway + ragged chest heave + predatory hunch
     if (this.spineLower) {
@@ -432,6 +469,48 @@ export class MocapFigure {
       if (this.neckMid) turnAboutWorldUp(this.neckMid, extraYaw * 0.24);
       if (this.neck) turnAboutWorldUp(this.neck, extraYaw * 0.26);
       if (this.head) turnAboutWorldUp(this.head, extraYaw * 0.35);
+    }
+  }
+
+  /**
+   * Lets a long dress and limp arms hang back from the way the figure is carried. Her skirt is
+   * skinned to the thighs and half to the pelvis, so the shins turn back under it and the bare
+   * feet stay below the hem. Call after `pose`/`blend` and before `lookAt`.
+   */
+  trail(t: Trailing): void {
+    const yaw = this.root.rotation.y;
+    const forward = scratchForward.set(Math.sin(yaw), 0, Math.cos(yaw));
+    const right = scratchRight.set(Math.cos(yaw), 0, -Math.sin(yaw));
+    for (const [i, { thigh, shin, foot }] of this.legs.entries()) {
+      // Each side of the skirt ripples in its own time.
+      const back = t.dressBack + t.ripple * Math.sin(t.time * 6.1 + i * 2.2);
+      const side = t.dressRight + t.ripple * 0.5 * Math.sin(t.time * 4.7 + i * 1.6);
+      if (thigh) {
+        turnAboutWorldAxis(thigh, right, back);
+        turnAboutWorldAxis(thigh, forward, side);
+      }
+      if (shin) {
+        turnAboutWorldAxis(shin, right, back * -0.9);
+        turnAboutWorldAxis(shin, forward, side * -0.9);
+      }
+      if (foot) turnAboutWorldAxis(foot, right, t.aloft * 0.55);
+    }
+    if (this.locks) {
+      (this.locks.rotationQuaternion ??= new Quaternion()).copyFrom(this.locksRest);
+      turnAboutWorldAxis(this.locks, right, t.hairBack);
+      turnAboutWorldAxis(this.locks, forward, t.hairRight);
+    }
+    for (const [upper, lower, inward] of [
+      [this.upperArmL, this.lowerArmL, 1],
+      [this.upperArmR, this.lowerArmR, -1],
+    ] as const) {
+      // An arm drawn in against her side stops there.
+      const side = t.armsRight * (t.armsRight * inward > 0 ? 0.25 : 1);
+      if (upper) {
+        turnAboutWorldAxis(upper, right, t.armsBack);
+        turnAboutWorldAxis(upper, forward, side);
+      }
+      if (lower) turnAboutWorldAxis(lower, right, t.armsBack * 0.45);
     }
   }
 

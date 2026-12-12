@@ -2006,6 +2006,19 @@ export class TaxiVisuals {
     form.root.position.set(pose.x, pose.y, pose.z);
     form.root.rotation.set(0, pose.heading, 0);
     form.pose(pose.clip, pose.clipTime, true);
+    // Carried to her own left: she is still, and only her dress and limp arms stream behind.
+    if (pose.kind === "crossing")
+      form.trail({
+        dressBack: 0,
+        dressRight: 0.3,
+        armsBack: 0,
+        armsRight: 0.2,
+        hairBack: 0,
+        hairRight: 0.15,
+        aloft: 1,
+        ripple: 0.04,
+        time: t,
+      });
     form.root.computeWorldMatrix(true);
     form.lookAt(this.game.camera.globalPosition, pose.look);
     // Held dead still (a fixed clock), or breathing and swaying where she stands.

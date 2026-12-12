@@ -44,7 +44,7 @@ const SHOWCASE = new Set([
 ]);
 // Seen at arm's length (Sora's window, the mirror lunge): free of ETC1S blocks.
 const SHOWCASE_COLOUR =
-  "@(T_dancer_ghost_BC|T_white_ghost_body_BC|T_white_ghost_hair_BC|T_neakta_standing_body_BC|T_ep1_krasue_BC)";
+  "@(T_dancer_ghost_BC|T_white_ghost_body_BC|T_white_ghost_face_BC|T_white_ghost_hair_BC|T_neakta_standing_body_BC|T_ep1_krasue_BC)";
 
 // Hero assets and player items get 2K textures; general environment stays 1K for fast loads & low VRAM.
 function maxTextureSize(file) {

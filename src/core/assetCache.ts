@@ -37,7 +37,7 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
     assets: [
       { path: "assets/ep1/ep1_area_studio.glb", bytes: 44_860_000 },
       { path: "assets/ep1/studio_lightmap.ktx2", bytes: 5_480_000 },
-      { path: "assets/ep1/white_ghost.glb", bytes: 11_370_000 },
+      { path: "assets/ep1/white_ghost.glb", bytes: 21_990_000 },
       { path: "assets/ep1/wardrobe_sora.glb", bytes: 2_240_000 },
     ],
   },
@@ -47,7 +47,7 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
     assets: [
       { path: "assets/ep1/ep1_taxi_cabin.glb", bytes: 19_370_000 },
       { path: "assets/ep1/ep1_taxi_roadside.glb", bytes: 16_655_000 },
-      { path: "assets/ep1/white_ghost.glb", bytes: 11_370_000 },
+      { path: "assets/ep1/white_ghost.glb", bytes: 21_990_000 },
     ],
   },
   {
@@ -56,7 +56,7 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
     assets: [
       { path: "assets/ep1/ep1_area_village.glb", bytes: 114_130_000 },
       { path: "assets/ep1/phra_phum.glb", bytes: 5_605_000 },
-      { path: "assets/ep1/white_ghost.glb", bytes: 11_370_000 },
+      { path: "assets/ep1/white_ghost.glb", bytes: 21_990_000 },
       { path: "assets/ep1/old_coffin.glb", bytes: 4_616_000 },
       { path: "assets/ep1/sok_shrouded.glb", bytes: 4_486_000 },
       { path: "assets/ep1/wardrobe_sok.glb", bytes: 3_842_000 },

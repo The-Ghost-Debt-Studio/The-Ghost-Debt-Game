@@ -11,7 +11,10 @@ import type { SurvivalAudio } from "../audio/SurvivalAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
 import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 import type { NeakTa } from "../entities/NeakTa";
-import { Preay, PREAY_EYE_HEIGHT } from "../entities/Preay";
+import { gutter } from "@/shared/motion/flicker";
+import { easeBetween } from "@/shared/motion/spring";
+import { Preay } from "../entities/Preay";
+import { seize } from "../entities/seize";
 import {
   ESCAPE_GHOST_SPAWN,
   ESCAPE_HALL_SPAWN,
@@ -48,9 +51,13 @@ export class ActThreeEscape {
   private hallAmbushDone = false;
   private stairsAmbushDone = false;
   private chaseCueTimer = 0;
-  private stepCueTimer = 0;
-  private strobeClock = 0;
+  /** Metres until her next heel comes down. */
+  private stepIn = 0;
   private savedHangingLevel = 0;
+  /** Where the hanging lamps are going: they sink and come up, they are not switched. */
+  private hanging: number | null = null;
+  private letGo: (() => void) | null = null;
+  private readonly before = new Vector3();
 
   constructor(
     private readonly game: Game,
@@ -69,7 +76,7 @@ export class ActThreeEscape {
     this.form.root.parent = this.root;
     this.root.setEnabled(false);
 
-    // Cold spectral rim/key strobe illuminating only the pursuing white-dress ghost
+    // Cold light on the pursuing white-dress ghost alone
     this.ghostLight = new PointLight("escape_ghost_key", Vector3.Zero(), game.scene);
     this.ghostLight.diffuse.set(0.7, 0.82, 0.98);
     this.ghostLight.specular.set(0.55, 0.65, 0.8);
@@ -135,6 +142,14 @@ export class ActThreeEscape {
     const g = this.game;
     if (this.recovering) return;
     this.standoff.update(dt);
+    if (this.hanging !== null) {
+      const left = this.hanging - this.lights.hangingLevel;
+      this.lights.hangingLevel += left * (1 - Math.exp(-dt * 3.5));
+      if (Math.abs(left) < 0.005) {
+        this.lights.hangingLevel = this.hanging;
+        this.hanging = null;
+      }
+    }
 
     // Trigger automatically the moment Sora leaves Sok's study with everything from the chest.
     // With only the token the burner would refuse it, so she may still go back for the rest.
@@ -156,8 +171,8 @@ export class ActThreeEscape {
 
     const feet = g.player.feet;
     const eye = g.camera.globalPosition;
-    this.strobeClock += dt;
 
+    this.before.copyFrom(this.brain.position);
     this.brain.trapdoorOpen = this.trapdoorOpen();
     this.brain.update(dt, feet);
 
@@ -182,9 +197,9 @@ export class ActThreeEscape {
     }
 
     // Continuous scary pursuing foley: fast wet heels & rattling breath right behind Sora
-    this.stepCueTimer -= dt;
-    if (this.stepCueTimer <= 0 && !this.brain.rising) {
-      this.stepCueTimer = 0.34;
+    this.stepIn -= Vector3.Distance(this.before, this.brain.position);
+    if (this.stepIn <= 0 && !this.brain.rising) {
+      this.stepIn = 1.4;
       this.villageAudio.play("wetHeel", this.brain.position, 0.95, 1.12);
     }
     this.chaseCueTimer -= dt;
@@ -204,7 +219,7 @@ export class ActThreeEscape {
       return;
     }
 
-    // Pose the pursuing white-dress ghost smoothly with strobe key light & eerie tilted gaze
+    // Pose the pursuing white-dress ghost smoothly in her own cold light, her head on one side
     const pos = this.brain.position.clone();
     if (pos.y < 0.45) pos.y = this.groundAt(pos.x, pos.z);
     this.root.position.copyFrom(pos);
@@ -212,14 +227,17 @@ export class ActThreeEscape {
     this.form.watch(eye);
     this.form.follow(dt, pos, this.brain.direction, false);
 
-    const strobe = 0.55 + 0.45 * Math.sin(this.strobeClock * 46);
+    const { elapsed } = this.brain;
+    const near = Math.max(0, Math.min(1, (9 - Vector3.Distance(eye, pos)) / 7));
     this.ghostLight.position.set(
       pos.x + this.brain.direction.x * 1.15,
       pos.y + 1.6,
       pos.z + this.brain.direction.z * 1.15,
     );
-    this.ghostLight.intensity = 3.6 * Math.max(0.25, strobe);
-    g.atmosphere.dim = 0.82 + 0.16 * Math.sin(this.strobeClock * 38);
+    this.ghostLight.intensity =
+      3 * easeBetween(0, 0.45, elapsed) * (0.8 + 0.2 * gutter(elapsed, 4));
+    // It grows darker round Sora the nearer she is.
+    g.atmosphere.dim = 1 - 0.22 * near;
   }
 
   private beginChase(spawn?: Vector3): void {
@@ -236,10 +254,9 @@ export class ActThreeEscape {
     this.hallAmbushDone = false;
     this.stairsAmbushDone = false;
     this.chaseCueTimer = 1.6;
-    this.stepCueTimer = 0.2;
-    this.strobeClock = 0;
-    this.savedHangingLevel = this.lights.hangingLevel;
-    this.lights.hangingLevel = 0.06;
+    this.stepIn = 0;
+    this.savedHangingLevel = this.hanging ?? this.lights.hangingLevel;
+    this.hanging = 0.06;
 
     this.brain.start(spawn);
     this.root.position.copyFrom(spawn);
@@ -261,7 +278,7 @@ export class ActThreeEscape {
   private finishEscape(): void {
     const g = this.game;
     g.atmosphere.dim = 1;
-    this.lights.hangingLevel = Math.max(this.savedHangingLevel, 0.32);
+    this.hanging = Math.max(this.savedHangingLevel, 0.32);
     g.threatActive = false;
     g.flags.set("ep1.escape.complete", true);
     this.standoff.begin(this.brain.position, this.trapdoorOpen());
@@ -285,16 +302,8 @@ export class ActThreeEscape {
 
     const eye = g.camera.globalPosition;
     const forward = g.camera.getForwardRay().direction;
-    const flat = new Vector3(forward.x, 0, forward.z).normalize();
-    this.root.position.copyFrom(eye.add(flat.scale(0.58)));
-    this.root.position.y = eye.y - PREAY_EYE_HEIGHT;
-    this.root.setEnabled(true);
-    this.ghostLight.position.set(eye.x - flat.x * 0.22, eye.y + 0.1, eye.z - flat.z * 0.22);
-    this.ghostLight.intensity = 4.6;
-    this.form.place(Vector3.Zero(), Math.atan2(-flat.x, -flat.z));
-    this.form.setHorror({ neckTilt: 0.28, hunch: 0.12, twitch: 0.55 });
-    this.form.watch(eye);
-    this.form.standStill(0);
+    const seizer = { root: this.root, form: this.form, light: this.ghostLight };
+    this.letGo = seize(g.scene, seizer, eye, forward, 0.58);
     g.player.jolt?.(1.2);
 
     await after(0.75);
@@ -302,10 +311,13 @@ export class ActThreeEscape {
     await after(0.75);
     await g.fade.to(1, 0.45);
 
+    this.letGo?.();
+    this.letGo = null;
     this.brain.reset();
     this.root.setEnabled(false);
     this.ghostLight.intensity = 0;
     this.lights.hangingLevel = this.savedHangingLevel;
+    this.hanging = null;
     g.player.teleport(ESCAPE_RETRY_FEET, ESCAPE_RETRY_YAW);
     g.player.pitch = 0;
     g.player.resetStamina?.();
@@ -336,6 +348,9 @@ export class ActThreeEscape {
 
   stop(): void {
     this.standoff.cancel();
+    this.letGo?.();
+    this.letGo = null;
+    this.hanging = null;
     this.brain.reset();
     this.root.setEnabled(false);
     this.ghostLight.intensity = 0;

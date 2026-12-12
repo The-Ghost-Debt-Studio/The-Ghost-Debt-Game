@@ -118,6 +118,13 @@ export class KrasueBrain {
     return this.state === "dormant";
   }
 
+  /** Taken up with Sora, or still on her way from her: no one else shows herself meanwhile. */
+  get engaged(): boolean {
+    return (
+      this.active || this.obstacleMode !== "none" || this.rooftopMode || this.state === "retreating"
+    );
+  }
+
   get active(): boolean {
     return (
       this.state === "alert" ||
@@ -725,6 +732,11 @@ export class KrasueBrain {
     this.chaseAge = 0;
     this.hasPrevEye = false;
     this.goDormant(KRASUE_DORMANT_MIN * 0.8);
+  }
+
+  /** Something else is about to happen to Sora: she flies off, rather than being suddenly not there. */
+  leave(): void {
+    if (!this.hidden && this.state !== "retreating" && this.state !== "caught") this.beginRetreat();
   }
 
   private beginRetreat(): void {

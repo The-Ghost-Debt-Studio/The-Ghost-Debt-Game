@@ -392,8 +392,17 @@ export class HallwayWalker {
 
   private complete(): void {
     const game = this.game;
-    this.models.unlight();
-    this.models.walker.setEnabled(false);
+    // Out in the yard by now. If Sora has come out after her, it is the dark that takes her.
+    const eye = game.camera.globalPosition;
+    const to = this.brain.position.subtract(eye);
+    const watched =
+      to.length() < 18 && Vector3.Dot(to.normalize(), game.camera.getForwardRay().direction) > 0.5;
+    if (watched) game.atmosphere.dim = 0.06;
+    void after(watched ? 0.22 : 0).then(() => {
+      this.models.unlight();
+      this.models.walker.setEnabled(false);
+      if (watched) game.atmosphere.dim = 1;
+    });
     this.voice.stop();
     game.threatActive = false;
     game.flags.set("ep1.walker.complete", true);

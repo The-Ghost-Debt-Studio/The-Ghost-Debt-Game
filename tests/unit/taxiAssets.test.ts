@@ -556,8 +556,11 @@ describe("authored taxi assets", () => {
       .listSkins()[0]
       .listJoints()
       .map((j) => j.getName());
-    // The bones MocapFigure turns for her head, hunch and hanging arms.
+    // The bones MocapFigure turns for her head, hunch and hanging arms, skirt and loose hair.
     for (const bone of [
+      "upperleg01.L",
+      "foot.R",
+      "locks01",
       "root",
       "spine01",
       "neck01",
@@ -572,11 +575,19 @@ describe("authored taxi assets", () => {
       .listMeshes()
       .flatMap((m) => m.listPrimitives())
       .reduce((n, p) => n + (p.getIndices()?.getCount() ?? 0) / 3, 0);
-    // Her sculpt thinned to 84k, and 40k of loose strands over it: one person, seen close.
-    expect(tris).toBeGreaterThan(90_000);
-    expect(tris).toBeLessThan(130_000);
-    expect(root.listMaterials().map((m) => m.getName())).toContain("M_white_ghost_hair");
-    expect(statSync("public/assets/ep1/white_ghost.glb").size).toBeLessThan(12 * 1024 * 1024);
+    // Her sculpt thinned to 150k (a quarter of it her face), and the loose strands over it:
+    // one person, seen close.
+    expect(tris).toBeGreaterThan(170_000);
+    expect(tris).toBeLessThan(215_000);
+    const materials = root.listMaterials().map((m) => m.getName());
+    // Each takes the light its own way (whiteGhostLook.ts): the packing must not merge them.
+    for (const part of ["hair", "face", "dress", "locks"])
+      expect(materials).toContain(`M_white_ghost_${part}`);
+    // Her face has a 2K sheet of its own: a hand's breadth, not a corner of the body's.
+    const face = root.listMaterials().find((m) => m.getName() === "M_white_ghost_face")!;
+    expect(face.getBaseColorTexture()!.getSize()).toEqual([2048, 2048]);
+    expect(face.getNormalTexture()!.getSize()).toEqual([2048, 2048]);
+    expect(statSync("public/assets/ep1/white_ghost.glb").size).toBeLessThan(26 * 1024 * 1024);
   });
   it("keeps download and geometry costs bounded for the transition scene", () => {
     // The photoscanned people keep 2K colour and relief (the face in UASTC): about half the cabin.

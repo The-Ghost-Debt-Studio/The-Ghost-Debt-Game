@@ -307,14 +307,13 @@ export class KrasueEncounter {
       return;
     }
     const blockedByThreat = g.threatActive && this.brain.obstacleMode !== "barnAmbush";
-    if (
-      g.cutscene ||
-      protectedMoment ||
-      blockedByThreat ||
-      g.flags.get("ep1.seal1.broken", false)
-    ) {
+    if (g.cutscene || blockedByThreat || g.flags.get("ep1.seal1.broken", false)) {
       if (!this.brain.hidden) this.reset();
       return;
+    }
+    if (protectedMoment) {
+      if (this.brain.hidden) return;
+      this.brain.leave();
     }
 
     const eye = g.camera.globalPosition;

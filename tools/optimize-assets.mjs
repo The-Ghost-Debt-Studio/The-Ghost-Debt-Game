@@ -103,7 +103,7 @@ const HERO_LINE_ART = /^T_studio_(illustration|journal)_BC$/i;
 
 /** Printed line art, carved stone kits, and showcase characters stay UASTC (no ETC1S block artifacts). */
 const UASTC_COLOR_PATTERN =
-  /^(T_.*_(illustration|print|study|journal|funeral_tribute_banner|funeral_photos).*|T_ep2_(stupa|image|guardian)_.*_BC|T_(dancer|white)_ghost(_body|_hair)?_BC)$/i;
+  /^(T_.*_(illustration|print|study|journal|funeral_tribute_banner|funeral_photos).*|T_ep2_(stupa|image|guardian)_.*_BC|T_(dancer|white)_ghost(_body|_face|_hair)?_BC)$/i;
 
 /** Nodes/meshes that must never be geometrically simplified. */
 const PROTECTED_GEO =

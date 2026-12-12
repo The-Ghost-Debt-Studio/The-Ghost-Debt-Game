@@ -244,3 +244,27 @@ describe("Krasue audio", () => {
     });
   }
 });
+
+describe("Krasue giving way to another haunting", () => {
+  it("flies off from where she is, and is gone only once she is away", () => {
+    const brain = new KrasueBrain();
+    const eye = new Vector3(8, 1.6, 30);
+    brain.summon(0);
+    tick(brain, 0.5, eye);
+    const from = brain.position.clone();
+    brain.leave();
+    expect(brain.state).toBe("retreating");
+    expect(brain.engaged).toBe(true);
+    const last = brain.position.clone();
+    let seconds = 0;
+    while (!brain.hidden && seconds < 60) {
+      tick(brain, 1 / 60, eye);
+      seconds += 1 / 60;
+      if (!brain.hidden) expect(Vector3.Distance(brain.position, last)).toBeLessThan(0.4);
+      last.copyFrom(brain.position);
+    }
+    expect(brain.hidden).toBe(true);
+    expect(brain.engaged).toBe(false);
+    expect(Vector3.Distance(last, from)).toBeGreaterThan(3);
+  });
+});

@@ -11,6 +11,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Game } from "@/core/Game";
 import { applySkyShelter } from "@/render/skyShelter";
+import { easeBetween } from "@/shared/motion/spring";
 import { ep1AudioUrls } from "../audio/VillageAudio";
 import { HOUSE_SHELTER } from "../data/shelter";
 import { JAR, JAR_WATER, SCARE_JAR, hauntFlag } from "../data/villageHaunts";
@@ -260,11 +261,16 @@ export class JarFace {
         }
         this.gasp?.play();
       }
-      const up = Math.max(0, Math.min(1, (t - lift) / rise));
-      const down = Math.max(0, Math.min(1, (t - lift - rise - stay) / sink));
-      const eased = 1 - (1 - up) * (1 - up);
-      Vector3.LerpToRef(low, top, eased * (1 - down * down), face.position);
-      const k = Math.max(0, Math.min(1, (t - lift - rise - stay - sink) / clear));
+      // Up fast, bobbing past the surface and back as a floating thing does; then it goes under.
+      const up = Math.max(0, t - lift) / rise;
+      const floats = 1 - (1 - Math.min(1, up)) ** 3;
+      const down = easeBetween(lift + rise + stay, lift + rise + stay + sink, t);
+      Vector3.LerpToRef(low, top, floats * (1 - down), face.position);
+      const since = Math.max(0, t - lift - rise * 0.6);
+      face.position.y +=
+        (0.014 * Math.exp(-since * 2.6) * Math.sin(since * 9) + 0.003 * Math.sin(since * 2.3)) *
+        (1 - down);
+      const k = easeBetween(0, clear, t - lift - rise - stay - sink);
       material.alpha = 0.78 * (1 - k);
       if (k < 1) return false;
       water.setEnabled(false);

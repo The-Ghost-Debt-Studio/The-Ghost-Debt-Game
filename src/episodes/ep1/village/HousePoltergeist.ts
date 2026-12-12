@@ -14,6 +14,9 @@ import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Game } from "@/core/Game";
+import { easeBetween } from "@/shared/motion/spring";
+import { Notice } from "@/shared/notice";
+import { Tumble } from "@/shared/motion/tumble";
 import { wisp } from "../act1/FuneralRoom";
 import type { VillageLights } from "../act1/VillageLights";
 import type { VillageAudio } from "../audio/VillageAudio";
@@ -25,6 +28,7 @@ import {
   PHOTO_DROP_SPOT,
   WARDROBE_KNOCK_SPOT,
   hauntFlag,
+  type VillageHauntId,
 } from "../data/villageHaunts";
 import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibrary";
 
@@ -65,7 +69,14 @@ export class HousePoltergeist {
   private chairPhase = 0;
   private chairSwing = 0.03;
   private chairLastSign = 0;
+  /** How long Sora has been looking at it. */
+  private chairWatched = 0;
+  private photoSlipped = false;
   private readonly toChair = new Vector3();
+  /** Is this point in Sora's view, with nothing in front of it? (VillageHorrorDirector.) */
+  sees: (point: Vector3) => boolean = () => true;
+  /** It called her and she never looked: it may happen again. */
+  onMissed: (id: VillageHauntId) => void = () => {};
   private readonly gaze = new Vector3();
 
   constructor(
@@ -117,9 +128,10 @@ export class HousePoltergeist {
   }
 
   /**
-   * Nobody sits in Kanha's chair, yet it never quite stops. Watched, it settles to a slow sway;
-   * with Sora's back to it (or her lamp turned away) it rocks harder, the runners creaking at
-   * each end of the swing, and it is still rocking hard when she turns round.
+   * Nobody sits in Kanha's chair, yet it rocks, the runners creaking at each end of the swing.
+   * It is rocking hard when Sora turns to it and goes on long enough for her to be sure of it;
+   * then it slows and stops, as if whoever sat there had put a foot down. Her back turned, it
+   * starts again.
    */
   private rockChair(dt: number): void {
     const chair = this.chair;
@@ -131,10 +143,12 @@ export class HousePoltergeist {
     if (distance > 14) return;
     cam.getDirectionToRef(Vector3.Forward(), this.gaze);
     const watched = Vector3.Dot(this.gaze, this.toChair) / Math.max(distance, 1e-3) > 0.55;
-    // Unwatched, the swing builds within a couple of seconds; watched, it dies away slowly.
-    const target = watched ? 0.028 : distance < 7 ? 0.085 : 0.05;
-    const rate = target > this.chairSwing ? 0.9 : 0.12;
-    this.chairSwing += (target - this.chairSwing) * Math.min(1, dt * rate);
+    this.chairWatched = watched
+      ? this.chairWatched + dt
+      : Math.max(0, this.chairWatched - dt * 0.6);
+    const stopped = this.chairWatched > 2.6;
+    const target = stopped ? 0 : distance < 8 ? 0.11 : 0.06;
+    this.chairSwing += (target - this.chairSwing) * (1 - Math.exp(-dt * (stopped ? 1.5 : 0.9)));
     this.chairPhase += (dt * (Math.PI * 2)) / 1.9;
     const tilt = Math.sin(this.chairPhase) * this.chairSwing;
     // The rockers run along the chair's own z: it pitches about its own x.
@@ -147,7 +161,7 @@ export class HousePoltergeist {
         this.villageAudio?.play(
           "woodCreak",
           chair.getAbsolutePosition(),
-          0.35 + this.chairSwing * 4,
+          0.5 + this.chairSwing * 5,
           0.82,
         );
     }
@@ -168,206 +182,247 @@ export class HousePoltergeist {
     this.runs = remaining;
   }
 
-  /** Deliberate 3-knock cadence from inside the shut upstairs room + physical door shudder & dust. */
+  /**
+   * Two knocks from inside the shut room, again and again until Sora turns to the door. Then three
+   * blows that shake it in its frame.
+   */
   triggerDoorKnock(): void {
     if (!this.knockDoorMesh) this.bindScene();
-    const start = this.time;
-    const hits = [0.0, 0.62, 1.24];
-    let fired = 0;
     const door = this.knockDoorMesh;
     const restPos = this.knockDoorRestPos?.clone() ?? null;
     const restRotY = this.knockDoorRestRotY;
+    const start = this.time;
+    const notice = new Notice(0.3, 7.5);
+    const hits: { at: number; heavy: boolean }[] = [];
+    let calls = 0;
+    let ends = -1;
+    const hit = (t: number, heavy: boolean) => {
+      hits.push({ at: t, heavy });
+      this.villageAudio?.play(heavy ? "doorPound" : "knock", DOOR_KNOCK_SPOT, heavy ? 1.35 : 1.15);
+      this.emitDust(
+        new Vector3(DOOR_KNOCK_SPOT.x - 0.08, DOOR_KNOCK_SPOT.y + 0.72, DOOR_KNOCK_SPOT.z),
+        heavy ? 30 : 12,
+      );
+      if (!heavy) return;
+      this.villageAudio?.play("doorLatch", DOOR_KNOCK_SPOT, 1.1);
+      this.lights?.flickerBurst(0.5);
+    };
+    const blows = [0.45, 0.95, 1.4];
+    let struck = 0;
 
-    this.runs.push((t) => {
+    this.runs.push((t, dt) => {
       const elapsed = t - start;
-      while (fired < hits.length && elapsed >= hits[fired]) {
-        const heavy = fired === 2;
-        this.villageAudio?.play(heavy ? "doorPound" : "knock", DOOR_KNOCK_SPOT, heavy ? 0.95 : 0.8);
-        if (heavy) {
-          this.lights?.flickerBurst(0.5);
-          this.villageAudio?.play("bulbFlicker", DOOR_KNOCK_SPOT, 0.85);
+      if (ends < 0) {
+        // Two raps every 2.5 s.
+        while (elapsed >= Math.floor(calls / 2) * 2.5 + (calls % 2) * 0.5) {
+          hit(t, false);
+          calls++;
         }
-        this.emitDust(
-          new Vector3(DOOR_KNOCK_SPOT.x - 0.08, DOOR_KNOCK_SPOT.y + 0.72, DOOR_KNOCK_SPOT.z),
-          14,
-        );
-        fired++;
-      }
-      // Subtle physical vibration of the wooden door leaf on each knock
+        if (notice.step(dt, this.sees(DOOR_KNOCK_SPOT)) && elapsed > 0.8) {
+          ends = t;
+          this.game.atmosphere.scare();
+        }
+      } else
+        while (struck < blows.length && t - ends >= blows[struck]) {
+          hit(t, true);
+          struck++;
+        }
       if (door && restPos) {
         let shake = 0;
         for (const h of hits) {
-          const dtHit = elapsed - h;
-          if (dtHit >= 0 && dtHit < 0.24) {
-            shake += Math.sin(dtHit * 68) * Math.exp(-dtHit * 14);
-          }
+          const after = t - h.at;
+          if (after < 0.5)
+            shake += (h.heavy ? 3.4 : 1.2) * Math.sin(after * 68) * Math.exp(-after * 11);
         }
         door.position.x = restPos.x - shake * 0.0055;
         door.rotation.y = restRotY + shake * 0.012;
       }
-      if (elapsed >= 2.2) {
-        if (door && restPos) {
-          door.position.copyFrom(restPos);
-          door.rotation.y = restRotY;
-        }
-        return true;
+      const over = ends >= 0 ? t - ends > 2.2 : notice.missed;
+      if (!over) return false;
+      if (door && restPos) {
+        door.position.copyFrom(restPos);
+        door.rotation.y = restRotY;
       }
-      return false;
+      if (ends < 0) this.onMissed("doorKnock");
+      return true;
     });
   }
 
-  /** Two sharp dry knuckle taps from inside the wardrobe in Sok's study. */
+  /** Two dry knuckle taps from inside the wardrobe in Sok's study, then its door struck from within. */
   triggerWardrobeKnock(): void {
     const start = this.time;
-    const hits = [0.0, 0.34];
+    const hits = [0, 0.34, 1.7];
     let fired = 0;
     this.runs.push((t) => {
       const elapsed = t - start;
       while (fired < hits.length && elapsed >= hits[fired]) {
-        this.villageAudio?.play("panelTap", WARDROBE_KNOCK_SPOT, 0.88);
-        if (fired === 1) {
-          this.villageAudio?.play("doorCreak", WARDROBE_KNOCK_SPOT, 0.32);
+        if (fired < 2) this.villageAudio?.play("panelTap", WARDROBE_KNOCK_SPOT, 1.3);
+        else {
+          this.villageAudio?.play("doorPound", WARDROBE_KNOCK_SPOT, 1.25);
+          this.villageAudio?.play("doorCreak", WARDROBE_KNOCK_SPOT, 0.9);
+          this.lights?.flickerBurst(0.5);
         }
         fired++;
       }
-      return elapsed >= 1.2;
+      return elapsed >= 3;
     });
   }
 
-  /** Corridor wall photo tilts, snaps off its nail behind Sora, crashes onto the teak floor, and stays fallen. */
+  /**
+   * The corridor photo slips on its nail with a crack and hangs there swinging until Sora looks at
+   * it; then it drops on its corner, slaps flat, and stays there.
+   */
   triggerPhotoDrop(): void {
     const start = this.time;
-    const dropFrom = PHOTO_DROP_SPOT.clone();
+    const hung = PHOTO_DROP_SPOT;
     const floorY = HOUSE_FLOOR + 0.014;
-    let snapped = false;
-    let landed = false;
+    const facing = -Math.PI / 2;
+    const flat = Quaternion.FromEulerAngles(-Math.PI * 0.5, facing + 0.34, 0);
+    // On its lower corner first (the frame is 35 cm high), then over on to its back.
+    const onCorner = {
+      at: new Vector3(hung.x - 0.12, floorY + 0.17, hung.z - 0.04),
+      turn: Quaternion.FromEulerAngles(-0.28, facing + 0.12, 0.2),
+    };
+    const down = new Vector3(hung.x - 0.29, floorY, hung.z - 0.08);
+    const fall = new Tumble(hung, Quaternion.FromEulerAngles(0, facing, 0.36), [
+      onCorner,
+      { at: down, turn: flat, hop: 0.015 },
+      { at: down, turn: flat, hop: 0.012 },
+    ]);
+    let creaked = false;
+    let struck = false;
+    let broke = false;
 
-    // Reset hung pose before animating (useful for QA staging)
-    this.photoRoot.position.copyFrom(dropFrom);
-    this.photoRoot.rotation.set(0, -Math.PI / 2, 0.04);
     this.photoCrackOverlay.setEnabled(false);
     this.photoGlassShards.setEnabled(false);
 
-    this.runs.push((t) => {
+    const notice = new Notice(0.35, 6);
+    const again = this.photoSlipped;
+    this.photoSlipped = true;
+    let swings = 0;
+    let dropAt = -1;
+    this.runs.push((t, dt) => {
       const elapsed = t - start;
-      // Phase 1 (0..0.38s): eerie crooked tilt & dry nail creak
-      if (elapsed < 0.38) {
-        const k = elapsed / 0.38;
-        this.photoRoot.rotation.z = 0.04 + 0.32 * k * k;
-        if (!snapped && elapsed > 0.05) {
-          snapped = true;
-          this.villageAudio?.play("woodCreak", dropFrom, 0.72);
+      if (!creaked) {
+        creaked = true;
+        this.villageAudio?.play("lockClick", hung, 1.3);
+        this.villageAudio?.play("woodCreak", hung, 1.2);
+      }
+      if (dropAt < 0) {
+        // Off one side of its nail, swinging on the other: the frame taps the boards.
+        const settled = again ? 0.36 : 0.36 * easeBetween(0, 0.18, elapsed);
+        // Set swinging afresh every other time it comes through the middle.
+        const since = elapsed % ((Math.PI * 4) / 6.2);
+        const swing = Math.exp(-since * 0.9) * Math.sin(since * 6.2);
+        const roll = settled - 0.15 * swing * easeBetween(0.1, 0.4, elapsed);
+        this.photoRoot.position.copyFrom(hung);
+        this.photoRoot.rotationQuaternion = Quaternion.FromEulerAngles(0, facing, roll);
+        if (elapsed > 0.5 + swings * 1.1) {
+          swings++;
+          this.villageAudio?.play("panelTap", hung, 0.9);
         }
-        return false;
+        if (notice.missed) {
+          this.onMissed("photoDrop");
+          return true;
+        }
+        if (!notice.step(dt, this.sees(hung)) || elapsed < 0.9 || Math.abs(roll - 0.36) > 0.01)
+          return false;
+        dropAt = t;
       }
-      // Phase 2 (0.38..0.92s): accelerates downward under gravity, pitching flat onto the floor
-      const fallT = elapsed - 0.38;
-      const fallDur = 0.48;
-      if (fallT < fallDur) {
-        const u = fallT / fallDur;
-        const y = dropFrom.y - (dropFrom.y - floorY) * u * u;
-        const x = dropFrom.x - 0.24 * u;
-        this.photoRoot.position.set(x, y, dropFrom.z - 0.06 * u);
-        this.photoRoot.rotation.set(-Math.PI * 0.5 * u, -Math.PI / 2 + 0.28 * u, 0.36 * (1 - u));
-        return false;
+      const falling = t - dropAt;
+      fall.pose(falling, this.photoRoot);
+      if (!struck && falling >= fall.lands(0)) {
+        struck = true;
+        this.villageAudio?.play("doorPound", onCorner.at, 0.95);
       }
-      // Phase 3: Impact bounce + cracked glass crunch + permanent resting pose
-      if (!landed) {
-        landed = true;
-        const hitAt = new Vector3(dropFrom.x - 0.24, floorY, dropFrom.z - 0.06);
-        this.villageAudio?.play("glassBreak", hitAt, 0.85);
-        this.villageAudio?.play("doorPound", hitAt, 0.58);
+      if (!broke && falling >= fall.lands(1)) {
+        broke = true;
+        this.villageAudio?.play("glassBreak", down, 1.3);
         this.lights?.flickerBurst(0.55);
         this.game.atmosphere.scare();
         this.photoCrackOverlay.setEnabled(true);
         this.photoGlassShards.setEnabled(true);
-        this.emitDust(hitAt, 18);
+        this.emitDust(down, 18);
       }
-      const bounceT = fallT - fallDur;
-      if (bounceT < 0.22) {
-        const b = Math.sin((bounceT / 0.22) * Math.PI) * 0.045;
-        this.photoRoot.position.set(
-          dropFrom.x - 0.26 - bounceT * 0.14,
-          floorY + b,
-          dropFrom.z - 0.08,
-        );
-        this.photoRoot.rotation.set(-Math.PI * 0.5 + b * 2.2, -Math.PI / 2 + 0.34, 0);
-        return false;
-      }
+      if (falling < fall.seconds) return false;
       this.seatPhotoFallen();
       return true;
     });
   }
 
-  /** Antique brass bowl slides off the front hall shelf, tumbles to the teak planks, rolls, and stays overturned. */
+  /** The brass bowl scrapes to the edge of its shelf and teeters there until Sora looks; then it falls, rings on the teak planks, rolls, and stays overturned. */
   triggerBowlClatter(): void {
     const start = this.time;
-    const shelfPos = BOWL_CLATTER_SPOT.clone();
-    const restY = HOUSE_FLOOR + 0.058;
-    let slid = false;
-    let bounced1 = false;
-    let bounced2 = false;
+    const shelf = BOWL_CLATTER_SPOT;
+    const from = this.bowlRoot.position.clone();
+    const creeps = 0.9;
+    const notice = new Notice(0.35, 6.5);
+    const again = Vector3.Distance(from, shelf) > 0.05;
+    let dropAt = -1;
+    let rattles = 0;
+    const restY = HOUSE_FLOOR + 0.059;
+    const lying = (spin: number) =>
+      Quaternion.FromEulerAngles(Math.PI * 0.5 - 0.44, 0.75 + spin, 0);
+    const on = (x: number, z: number) => new Vector3(shelf.x + x, restY, shelf.z + z);
+    const edge = new Vector3(shelf.x + 0.1, shelf.y, shelf.z + 0.02);
+    const tipped = -0.5;
+    const fallFrom = (turn: Quaternion) =>
+      new Tumble(edge, turn, [
+        { at: on(0.3, 0.1), turn: lying(2.9) },
+        { at: on(0.43, 0.16), turn: lying(1.9), hop: 0.07 },
+        { at: on(0.5, 0.19), turn: lying(1.3), hop: 0.018 },
+        { at: on(0.68, 0.28), turn: lying(0), roll: 1.1 },
+      ]);
+    let fall = fallFrom(Quaternion.Identity());
+    let landed = 0;
 
-    this.bowlRoot.position.copyFrom(shelfPos);
-    this.bowlRoot.rotation.set(0, 0, 0);
     this.bowlSpillAftermath.setEnabled(false);
 
-    this.runs.push((t) => {
+    this.runs.push((t, dt) => {
       const elapsed = t - start;
-      // Phase 1 (0..0.32s): slow eerie slide toward shelf edge
-      if (elapsed < 0.32) {
-        const u = elapsed / 0.32;
-        if (!slid) {
-          slid = true;
-          this.villageAudio?.play("woodCreak", shelfPos, 0.48);
+      if (dropAt < 0) {
+        if (elapsed >= rattles * 1.3) {
+          rattles++;
+          this.villageAudio?.play("woodCreak", shelf, 1.1);
+          this.villageAudio?.play("shrinePlace", shelf, 0.6, 1.3);
         }
-        this.bowlRoot.position.set(shelfPos.x + 0.1 * u, shelfPos.y, shelfPos.z + 0.02 * u);
-        this.bowlRoot.rotation.z = -0.35 * u * u;
-        return false;
+        // Dragged to the edge; there it rocks, half over, by itself.
+        Vector3.LerpToRef(from, edge, easeBetween(0, creeps, elapsed), this.bowlRoot.position);
+        const over = again ? 1 : easeBetween(creeps * 0.7, creeps + 0.5, elapsed);
+        const rock = 0.16 * over * Math.sin(elapsed * 5.2);
+        const tilt = tipped * 0.45 * over + rock;
+        this.bowlRoot.rotationQuaternion = Quaternion.FromEulerAngles(0, 0, tilt);
+        if (notice.missed && Math.abs(rock) < 0.02) {
+          this.onMissed("bowlClatter");
+          return true;
+        }
+        if (!notice.step(dt, this.sees(shelf)) || over < 1 || tilt > tipped * 0.45 - 0.14)
+          return false;
+        dropAt = t;
+        fall = fallFrom(this.bowlRoot.rotationQuaternion);
       }
-      // Phase 2 (0.32..0.72s): drops off shelf to floor
-      const fT = elapsed - 0.32;
-      if (fT < 0.4) {
-        const u = fT / 0.4;
-        this.bowlRoot.position.set(
-          shelfPos.x + 0.1 + 0.24 * u,
-          shelfPos.y - (shelfPos.y - restY) * u * u,
-          shelfPos.z + 0.02 + 0.08 * u,
+      const falling = t - dropAt;
+      fall.pose(falling, this.bowlRoot);
+      // It rings on the boards each time it comes down, less each time.
+      while (landed < 3 && falling >= fall.lands(landed)) {
+        const at = this.bowlRoot.position.clone();
+        this.villageAudio?.play("shrinePlace", at, [1.35, 0.9, 0.5][landed]);
+        if (landed === 0) {
+          this.villageAudio?.play("lockClick", at, 0.78);
+          this.lights?.flickerBurst(0.42);
+          this.bowlSpillAftermath.setEnabled(true);
+          this.emitDust(at, 12);
+        }
+        landed++;
+      }
+      // Coming to rest it rocks on its rim.
+      const rocking = falling - fall.lands(2);
+      if (rocking > 0)
+        this.bowlRoot.rotate(
+          Vector3.RightReadOnly,
+          0.07 * easeBetween(0, 0.3, rocking) * Math.exp(-rocking * 2.4) * Math.sin(rocking * 17),
         );
-        this.bowlRoot.rotation.set(0.5 * u, 0.4 * u, -0.35 - 1.1 * u);
-        return false;
-      }
-      // Phase 3 (0.72..1.55s): bounces & rolls noisily across the dark floorboards
-      const rT = fT - 0.4;
-      if (!bounced1) {
-        bounced1 = true;
-        const hitAt = new Vector3(shelfPos.x + 0.34, restY, shelfPos.z + 0.1);
-        this.villageAudio?.play("shrinePlace", hitAt, 0.95);
-        this.villageAudio?.play("lockClick", hitAt, 0.78);
-        this.lights?.flickerBurst(0.42);
-        this.bowlSpillAftermath.setEnabled(true);
-        this.emitDust(hitAt, 12);
-      }
-      if (!bounced2 && rT > 0.34) {
-        bounced2 = true;
-        this.villageAudio?.play(
-          "shrinePlace",
-          new Vector3(shelfPos.x + 0.52, restY, shelfPos.z + 0.16),
-          0.55,
-        );
-      }
-      if (rT < 0.85) {
-        const u = rT / 0.85;
-        const easeOut = 1 - (1 - u) * (1 - u);
-        const hop = Math.abs(Math.sin(u * Math.PI * 2.5)) * 0.055 * (1 - u);
-        this.bowlRoot.position.set(
-          shelfPos.x + 0.34 + 0.34 * easeOut,
-          restY + hop,
-          shelfPos.z + 0.1 + 0.18 * easeOut,
-        );
-        this.bowlRoot.rotation.set(Math.PI * 0.5 - 0.44, 0.75 + 2.8 * (1 - easeOut), 0);
-        return false;
-      }
+      if (falling < fall.seconds + 0.9) return false;
       this.seatBowlFallen();
       return true;
     });
@@ -386,13 +441,18 @@ export class HousePoltergeist {
         const f = nextStep / Math.max(1, count - 1);
         const at = Vector3.Lerp(OVERHEAD_STEPS_ROUTE.from, OVERHEAD_STEPS_ROUTE.to, f);
         at.x += (nextStep % 2 === 0 ? -1 : 1) * 0.14;
-        this.villageAudio?.play("wetHeel", at, 0.88);
+        this.villageAudio?.play("wetHeel", at, 1.3);
         if (nextStep % 2 === 1) {
-          this.villageAudio?.play("woodCreak", at, 0.65);
+          this.villageAudio?.play("woodCreak", at, 1.1);
         }
         // Fine ceiling dust sifting down from the rafters overhead
-        this.emitDust(new Vector3(at.x, HOUSE_FLOOR - 0.18, at.z), 8);
+        this.emitDust(new Vector3(at.x, HOUSE_FLOOR - 0.18, at.z), 26);
         nextStep++;
+        // The last one stops right over the coffin, and comes down hard.
+        if (nextStep === count) {
+          this.villageAudio?.play("doorPound", at, 1);
+          this.lights?.flickerBurst(0.5);
+        }
       }
       return elapsed >= count * stepGap + 0.8;
     });
@@ -419,6 +479,7 @@ export class HousePoltergeist {
       HOUSE_FLOOR + 0.014,
       PHOTO_DROP_SPOT.z - 0.08,
     );
+    this.photoRoot.rotationQuaternion = null;
     this.photoRoot.rotation.set(-Math.PI * 0.5, -Math.PI / 2 + 0.34, 0);
     this.photoCrackOverlay.setEnabled(true);
     this.photoGlassShards.setEnabled(true);
@@ -432,6 +493,7 @@ export class HousePoltergeist {
       HOUSE_FLOOR + 0.059,
       BOWL_CLATTER_SPOT.z + 0.28,
     );
+    this.bowlRoot.rotationQuaternion = null;
     this.bowlRoot.rotation.set(Math.PI * 0.5 - 0.44, 0.75, 0);
     this.bowlSpillAftermath.setEnabled(true);
   }
