@@ -61,6 +61,7 @@ import { CorpseModels } from "../act3/CorpseModels";
 import { ChestInvestigation } from "../act3/ChestInvestigation";
 import { SavePoint } from "@/systems/saves/SavePoint";
 import { PhraPhum } from "./PhraPhum";
+import { placeMotoCub } from "../village/MotoCub";
 import { KrasueEncounter } from "../entities/KrasueEncounter";
 import { KrasueFlyer } from "../entities/KrasueFlyer";
 import { DEV_SPOTS } from "../data/devSpots";
@@ -84,6 +85,9 @@ import { openWalkableShopInteriors } from "../village/openShopInteriors";
 import { buildVillageKhmerProps } from "../village/VillageKhmerProps";
 import { buildFuneralCanopy } from "../village/FuneralCanopy";
 import { applyVillageDetailPass, uprightLadders } from "../village/VillageDetailPass";
+import { applyVillagePropsPass, placeMovedFlames } from "../village/VillagePropsPass";
+import { applyShopDetailPass } from "../village/ShopDetailPass";
+import { addYardGateSolids } from "../village/YardGate";
 import { refineVillageIncense, VillageIncense, type BurningTip } from "../village/VillageIncense";
 import { applyFuneralTextures } from "../village/FuneralTextures";
 import { ALTAR_GLOW, refineHallAltar } from "../village/HallAltar";
@@ -211,6 +215,7 @@ export class ActOne {
   async load(): Promise<void> {
     const game = this.game;
     const burning: BurningTip[] = [];
+    let movedFlames = new Map<string, Vector3>();
     this.border = new ForestBorder(game.scene, game.preset);
     const structGuard =
       /(wall|roof|floor|ceiling|beam|joist|rafter|stilt|post|pillar|column|plinth|stair|window|shutter|veranda|balcony|porch|eave|gable|truss|gutter|facade|frame|curtain|cloth|ground|track|water|paddy)/i;
@@ -221,6 +226,7 @@ export class ActOne {
         /^tingmong_\d+$/,
         "neakta_stone_watch",
         "door_sok_padlock",
+        "kanha_rocking_chair",
         "shed_padlock",
         TENT_FLAME_MESH,
         /^house_flame_[\d_]+$/,
@@ -301,12 +307,17 @@ export class ActOne {
         );
         this.firePotBase = realisticUpgrades.firePotBase;
         applyVillageDetailPass(game.scene, container);
+        movedFlames = applyVillagePropsPass(game.scene, container);
+        const shopDetail = applyShopDetailPass(game.scene, container);
+        console.info(`[ActOne] ${shopDetail} shop materials given their detail`);
         burning.push(...refineVillageIncense(game.scene, container));
         refineHallAltar(game.scene, container);
         refineShrines(game.scene, container);
         game.scene.onDisposeObservable.addOnce(() => realisticUpgrades.dispose());
       },
     });
+    placeMovedFlames(this.area.level.flames.values(), movedFlames);
+    addYardGateSolids(game.scene);
     const openedShops = openWalkableShopInteriors(game.scene);
     game.scene.onDisposeObservable.addOnce(() => openedShops.dispose());
     console.info(
@@ -351,6 +362,7 @@ export class ActOne {
       KrasueFlyer.prepare(game.scene),
       Preay.load(game.scene),
       WalkerModels.loadWardrobes(game.scene),
+      placeMotoCub(game.scene),
     ]);
 
     const offeringModels = new OfferingModels(game.scene);

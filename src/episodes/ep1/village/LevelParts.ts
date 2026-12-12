@@ -84,3 +84,80 @@ export function keepFaces(mesh: Mesh, keep: (centre: Vector3) => boolean): boole
   mesh.refreshBoundingInfo();
   return true;
 }
+
+/** One separate piece of a mesh (a run of faces that share corners): its world bounds. */
+export interface Piece {
+  lo: Vector3;
+  hi: Vector3;
+  centre: Vector3;
+}
+
+/**
+ * The separate pieces of `mesh`, and which piece each of its faces is part of. Corners at one
+ * place are one corner, whatever their normals or UVs say.
+ */
+export function pieces(mesh: Mesh): { pieces: Piece[]; ofFace: number[] } {
+  const indices = mesh.getIndices();
+  const points = mesh.getVerticesData(VertexBuffer.PositionKind);
+  if (!indices || !points) return { pieces: [], ofFace: [] };
+  const world = mesh.computeWorldMatrix(true);
+  const count = points.length / 3;
+  const key = (i: number): string =>
+    `${Math.round(points[i * 3] * 2e4)},${Math.round(points[i * 3 + 1] * 2e4)},${Math.round(points[i * 3 + 2] * 2e4)}`;
+  const root = Array.from({ length: count }, (_, i) => i);
+  const find = (i: number): number => {
+    while (root[i] !== i) i = root[i] = root[root[i]];
+    return i;
+  };
+  const join = (a: number, b: number): void => {
+    root[find(b)] = find(a);
+  };
+  const first = new Map<string, number>();
+  for (let i = 0; i < count; i++) {
+    const k = key(i);
+    const seen = first.get(k);
+    if (seen === undefined) first.set(k, i);
+    else join(seen, i);
+  }
+  for (let t = 0; t < indices.length; t += 3) {
+    join(indices[t], indices[t + 1]);
+    join(indices[t], indices[t + 2]);
+  }
+  const number = new Map<number, number>();
+  const found: Piece[] = [];
+  for (let i = 0; i < count; i++) {
+    const at = Vector3.TransformCoordinates(Vector3.FromArray(points, i * 3), world);
+    const r = find(i);
+    let n = number.get(r);
+    if (n === undefined) {
+      n = found.length;
+      number.set(r, n);
+      found.push({ lo: at.clone(), hi: at.clone(), centre: Vector3.Zero() });
+    } else {
+      found[n].lo.minimizeInPlace(at);
+      found[n].hi.maximizeInPlace(at);
+    }
+  }
+  for (const piece of found) piece.centre = piece.lo.add(piece.hi).scaleInPlace(0.5);
+  const ofFace: number[] = [];
+  for (let t = 0; t < indices.length; t += 3) ofFace.push(number.get(find(indices[t]))!);
+  return { pieces: found, ofFace };
+}
+
+/** Drops the pieces of `mesh` that `drop` picks. False when nothing is left. */
+export function dropPieces(mesh: Mesh, drop: (piece: Piece) => boolean): boolean {
+  const indices = mesh.getIndices();
+  if (!indices) return true;
+  const { pieces: found, ofFace } = pieces(mesh);
+  const kept: number[] = [];
+  ofFace.forEach((n, f) => {
+    if (!drop(found[n])) kept.push(indices[f * 3], indices[f * 3 + 1], indices[f * 3 + 2]);
+  });
+  if (!kept.length) return false;
+  if (kept.length < indices.length) {
+    if (mesh.geometry && mesh.geometry.meshes.length > 1) mesh.makeGeometryUnique();
+    mesh.setIndices(kept);
+    mesh.refreshBoundingInfo();
+  }
+  return true;
+}

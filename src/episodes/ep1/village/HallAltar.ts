@@ -785,7 +785,8 @@ export function refineHallAltar(scene: Scene, container: AssetContainer): void {
   const frond = container.materials.find((m) => m.name === "M_shrine_folded_banana_leaf");
   for (const [name, x, y, z, w, d, turn] of [
     ["hall_altar_review", -0.62, STEP, -17, 0.21, 0.13, 0.1],
-    ["hall_table_offerings", 1.27, 0, -17.13, 0.43, 0.22, 0],
+    // Under the bananas and the fruit tray, along the back of the bigger table (VillagePropsPass).
+    ["hall_table_offerings", 1.14, 0, -17.3, 0.5, 0.22, 0],
   ] as const) {
     const old = named("M_shrine_folded_banana_leaf", new RegExp(`^${name}`));
     if (!old.length || !(frond instanceof PBRMaterial)) continue;
