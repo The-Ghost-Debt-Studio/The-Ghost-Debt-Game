@@ -389,8 +389,8 @@ function teacup(bench: Bench, china: PBRMaterial, tea: PBRMaterial, at: Vector3,
  * 0.6): its middle, and the way its nose looks (toward the road).
  */
 export const MOTO = { x: 13.275, z: 58.47, heading: v3(0.6437, 0, -0.7653) };
-/** The old bike's room, in its own frame: along it, across it, and how high. */
-const OLD_BIKE = { along: 1.02, across: 0.44, high: 1.35 };
+/** The old bike's room, in its own frame: along it, across it, and how high (its mirrors, 1.48). */
+const OLD_BIKE = { along: 1.02, across: 0.44, high: 1.6 };
 /** The wooden bucket by the bike, replaced where it stood. */
 const OLD_BUCKET = "vroad_shop_2_ph_wooden_bucket_01";
 

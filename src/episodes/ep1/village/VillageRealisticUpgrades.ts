@@ -187,6 +187,135 @@ function worldBox(mesh: Mesh) {
 }
 
 /**
+ * Sok's painted shelves in the study, measured (m) from the model's box: its boards' tops above
+ * its foot, the inside of its sides, and the front of its back panel. It stands with its back to
+ * the wall at its greatest z, its front to -z; the lowest board is the floor of the bin.
+ */
+const SOK_SHELVES = { bin: 0.006, lower: 0.462, upper: 0.739, side: 0.036, back: 0.02 };
+/** His books on the lower board, from its left: thickness and height (m), atlas and cell. */
+const SOK_LOWER_ROW: readonly [number, number, BookAtlasKind, number][] = [
+  [0.036, 0.205, "classicA", 2],
+  [0.028, 0.196, "khmer", 7],
+  [0.041, 0.212, "khmer", 12],
+  [0.026, 0.188, "classicB", 1],
+  [0.033, 0.201, "classicA", 6],
+  [0.038, 0.209, "khmer", 11],
+  [0.027, 0.182, "khmer", 0],
+  [0.035, 0.204, "classicB", 5],
+  [0.03, 0.193, "khmer", 10],
+  [0.039, 0.21, "classicA", 15],
+];
+const SOK_UPPER_ROW: readonly [number, number, BookAtlasKind, number][] = [
+  [0.034, 0.214, "khmer", 4],
+  [0.029, 0.2, "classicB", 9],
+  [0.04, 0.222, "khmer", 14],
+  [0.031, 0.206, "classicA", 3],
+];
+/** Lying flat, from the bottom of the stack: thickness, length and depth (m), atlas and cell. */
+const SOK_UPPER_STACK: readonly [number, number, number, BookAtlasKind, number][] = [
+  [0.038, 0.2, 0.15, "classicA", 8],
+  [0.03, 0.185, 0.14, "khmer", 13],
+];
+const SOK_BIN_STACK: readonly [number, number, number, BookAtlasKind, number][] = [
+  [0.046, 0.29, 0.21, "khmer", 7],
+  [0.042, 0.28, 0.2, "khmer", 8],
+  [0.036, 0.26, 0.19, "classicB", 12],
+];
+
+/**
+ * Stands Sok's books on the boards of his shelves. The level's two rows of blocks were at heights
+ * the shelves have no board at, and real books in their place hung in the air in front of it (the
+ * user, December 12, 2026). Returns how many were made.
+ */
+function fillSokShelves(
+  scene: Scene,
+  lib: RealisticPropLibrary,
+  root: TransformNode,
+  out: Mesh[],
+  shelves: Mesh,
+): number {
+  shelves.computeWorldMatrix(true);
+  const { minimumWorld: lo, maximumWorld: hi } = shelves.getBoundingInfo().boundingBox;
+  const left = lo.x + SOK_SHELVES.side + 0.003;
+  const right = hi.x - SOK_SHELVES.side - 0.003;
+  const back = hi.z - SOK_SHELVES.back;
+  let made = 0;
+  const book = (
+    size: readonly [thickness: number, height: number, depth: number],
+    atlas: BookAtlasKind,
+    cellIndex: number,
+    pos: Vector3,
+    rot: Vector3,
+  ): void => {
+    const [thickness, height, depth] = size;
+    const name = `vreal_sok_book_${made++}`;
+    buildRealisticBook(scene, lib, root, out, {
+      name,
+      thickness,
+      height,
+      depth,
+      atlas,
+      cellIndex,
+      pos,
+      rot,
+    });
+  };
+  const DEPTH = 0.15;
+  const STAND = new Vector3(0, Math.PI, 0);
+  /** A row from the left, spines out, the last book leaning on it. */
+  const row = (books: typeof SOK_LOWER_ROW, board: number, end: number): void => {
+    let x = left;
+    let last = 0;
+    books.forEach(([thick, high, atlas, cell], i) => {
+      // Pushed back by hand, never quite in line.
+      const z = back - 0.008 - DEPTH / 2 - 0.006 * ((i * 3) % 4 === 1 ? 1 : 0);
+      const leaning = i === books.length - 1;
+      if (!leaning) {
+        if (x + thick > end) return;
+        book([thick, high, DEPTH], atlas, cell, new Vector3(x + thick / 2, lo.y + board, z), STAND);
+        x += thick + 0.0015;
+        last = high;
+        return;
+      }
+      const tip = 0.2;
+      const lift = (thick / 2) * Math.sin(tip);
+      const reach = Math.min(last, high * Math.cos(tip));
+      const foot = x + thick / 2 / Math.cos(tip) + (reach - lift) * Math.tan(tip) + 0.001;
+      if (foot + thick / 2 > end) return;
+      book(
+        [thick, high, DEPTH],
+        atlas,
+        cell,
+        new Vector3(foot, lo.y + board + lift, z),
+        new Vector3(0, Math.PI, -tip),
+      );
+    });
+  };
+  /** A stack lying flat, spines out, its middle at x. */
+  const stack = (books: typeof SOK_BIN_STACK, board: number, x: number, rear: number): void => {
+    let y = lo.y + board;
+    books.forEach(([thick, long, deep, atlas, cell], i) => {
+      const turn = [0.02, -0.05, 0.06][i % 3];
+      const way = new Vector3(Math.cos(turn), 0, -Math.sin(turn));
+      const at = new Vector3(x, y + thick / 2, rear - SOK_BIN_STACK[0][2] / 2);
+      book(
+        [thick, long, deep],
+        atlas,
+        cell,
+        at.subtractInPlace(way.scale(long / 2)),
+        new Vector3(0, Math.PI + turn, Math.PI / 2),
+      );
+      y += thick + 0.001;
+    });
+  };
+  row(SOK_LOWER_ROW, SOK_SHELVES.lower, right);
+  row(SOK_UPPER_ROW, SOK_SHELVES.upper, right);
+  stack(SOK_UPPER_STACK, SOK_SHELVES.upper, right - 0.108, back + 0.02);
+  stack(SOK_BIN_STACK, SOK_SHELVES.bin, (left + right) / 2, back - 0.03);
+  return made;
+}
+
+/**
  * Runs inside `ActOne.ts` `beforeBatch` BEFORE `loadArea` merges static meshes:
  *
  * 1. **Water Jars (`MAHS-IDN-COL-028-O-0002*`)**: Replaces all 11 broken crusty photogrammetry
@@ -1659,7 +1788,14 @@ export function applyVillageRealisticUpgrades(
     true,
     "khmer",
   );
-  replaceBookRow(["study_books_nr_ledger", "study_books_hp_ledger_page"], false, "khmer");
+
+  // Sok's painted shelves: his books stand on its boards, between its sides.
+  for (const name of ["study_books_nr_ledger", "study_books_hp_ledger_page"]) {
+    const blocks = findMesh(name);
+    if (blocks) hideMesh(blocks);
+  }
+  const sokShelves = findMesh("painted_wooden_shelves");
+  if (sokShelves) booksCreated += fillSokShelves(scene, lib, root, createdMeshes, sokShelves);
 
   // C. Attic ledger stack (`dress_attic_nr_ledger`) -> 3 detailed antique Khmer ledgers stacked neatly
   const atticLedgers = findMesh("dress_attic_nr_ledger");
