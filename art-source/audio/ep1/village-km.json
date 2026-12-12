@@ -36,22 +36,6 @@
   },
   "takes": [
     {
-      "id": "E1-V01-SHOP",
-      "asset": "vo_village_km_E1-V01-SHOP",
-      "role": "sora",
-      "speaker": "Sora",
-      "wave": "act1",
-      "acoustic": "close",
-      "seed": 1103,
-      "segments": [
-        {
-          "en": "Wait… did someone just pull that gate shut?",
-          "km": "អេ… មិញដូចមានគេទាញទ្វារដែកបិទ?",
-          "tts": "អេ មិញដូចមានគេទាញទ្វារដែកបិទ?"
-        }
-      ]
-    },
-    {
       "id": "E1-V02-NOODLE",
       "asset": "vo_village_km_E1-V02-NOODLE",
       "role": "sora",
@@ -186,6 +170,98 @@
           "en": "It's open… the house is just ahead.",
           "km": "បើកបានហើយ… ផ្ទះនៅខាងមុខនេះឯង។",
           "tts": "បើកបានហើយ ផ្ទះនៅខាងមុខនេះឯង។"
+        }
+      ]
+    },
+    {
+      "id": "E1-V08-NEAKTA",
+      "asset": "vo_village_km_E1-V08-NEAKTA",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "seed": 1384,
+      "segments": [
+        {
+          "en": "Pay him back… for what?",
+          "km": "សងគាត់វិញ… សងអីទៅ?",
+          "tts": "សងគាត់វិញ? សងអីទៅ?"
+        },
+        {
+          "en": "I've never seen him before.",
+          "km": "ខ្ញុំមិនដែលឃើញគាត់ផង…",
+          "tts": "ខ្ញុំមិនដែលឃើញគាត់ផង។"
+        }
+      ]
+    },
+    {
+      "id": "E1-V09-COMB",
+      "asset": "vo_village_km_E1-V09-COMB",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "seed": 1385,
+      "voiced": false,
+      "segments": [
+        {
+          "en": "A woman's comb… someone scratched a name on it.",
+          "km": "ស្និតរបស់អ្នកណាគេ… មានឆ្កូតឈ្មោះនៅលើនេះទៀត។",
+          "tts": "ស្និតរបស់អ្នកណាគេ មានឆ្កូតឈ្មោះនៅលើនេះទៀត។"
+        },
+        {
+          "en": "Only one letter is left… “Ch”.",
+          "km": "នៅសល់តែអក្សរ «ច» មួយតួទេ។",
+          "tts": "នៅសល់តែអក្សរ ច មួយតួទេ។"
+        }
+      ]
+    },
+    {
+      "id": "E1-V10-PHOTO",
+      "asset": "vo_village_km_E1-V10-PHOTO",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act2",
+      "acoustic": "close",
+      "seed": 1386,
+      "voiced": false,
+      "segments": [
+        {
+          "en": "Mother… and someone standing in the doorway behind her.",
+          "km": "ម៉ាក់… ហើយមានម្នាក់ទៀតឈរនៅមាត់ទ្វារខាងក្រោយគាត់។",
+          "tts": "ម៉ាក់ ហើយមានម្នាក់ទៀតឈរនៅមាត់ទ្វារខាងក្រោយគាត់។"
+        },
+        {
+          "en": "Uncle Sok circled her, and wrote one letter: “Ch”.",
+          "km": "ពូសុខគូសរង្វង់លើនាង… ហើយសរសេរអក្សរ «ច» មួយតួ។",
+          "tts": "ពូសុខគូសរង្វង់លើនាង ហើយសរសេរអក្សរ ច មួយតួ។"
+        },
+        {
+          "en": "Our servant girl… they told me she went home to her village.",
+          "km": "អ្នកបម្រើស្រីនៅផ្ទះយើង… គេប្រាប់ខ្ញុំថា នាងទៅស្រុកកំណើតវិញហើយ។",
+          "tts": "អ្នកបម្រើស្រីនៅផ្ទះយើង គេប្រាប់ខ្ញុំថា នាងទៅស្រុកកំណើតវិញហើយ។"
+        }
+      ]
+    },
+    {
+      "id": "E1-V11-HANGER",
+      "asset": "vo_village_km_E1-V11-HANGER",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act2",
+      "acoustic": "close",
+      "seed": 1387,
+      "voiced": false,
+      "segments": [
+        {
+          "en": "Mother's clothes… still hanging here.",
+          "km": "ខោអាវម៉ាក់… នៅព្យួរដដែល។",
+          "tts": "ខោអាវម៉ាក់ នៅព្យួរដដែល។"
+        },
+        {
+          "en": "One hanger is empty. Where did her white dress go?",
+          "km": "មានកន្លែងព្យួរមួយទទេ… រ៉ូបសរបស់គាត់បាត់ទៅណា?",
+          "tts": "មានកន្លែងព្យួរមួយទទេ រ៉ូបសរបស់គាត់បាត់ទៅណា?"
         }
       ]
     },
@@ -1257,11 +1333,12 @@
       "wave": "act3",
       "acoustic": "close",
       "seed": 1172,
+      "voiced": false,
       "segments": [
         {
-          "en": "The fire held her back… put the token in the burner now!",
-          "km": "ភ្លើងជួយទប់វាបានហើយ… ប្រញាប់ដាក់បន្តោងចូលជើងធូបឥឡូវទៅ!",
-          "tts": "ភ្លើងជួយទប់វាបានហើយ ប្រញាប់ដាក់បន្តោងចូលជើងធូបឥឡូវទៅ!"
+          "en": "She was afraid of him… put the token in the burner now!",
+          "km": "វាខ្លាចគាត់… ប្រញាប់ដាក់បន្តោងចូលជើងធូបឥឡូវទៅ!",
+          "tts": "វាខ្លាចគាត់ ប្រញាប់ដាក់បន្តោងចូលជើងធូបឥឡូវទៅ!"
         }
       ]
     },

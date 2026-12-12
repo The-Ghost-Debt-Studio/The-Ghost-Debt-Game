@@ -274,6 +274,14 @@ export class JarFace {
     };
   }
 
+  /** Broken off: nothing in the jar but its water. */
+  cancel(): void {
+    this.run = null;
+    this.face?.setEnabled(false);
+    this.water?.setEnabled(false);
+    this.rippleRing?.setEnabled(false);
+  }
+
   update(dt: number): void {
     this.time += dt;
     if (this.run && this.run(this.time)) this.run = null;

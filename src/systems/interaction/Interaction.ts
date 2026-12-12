@@ -395,6 +395,8 @@ export class Interaction {
 
   /** Cap edge-graph construction on heavily subdivided/multi-part props so first-hover never hitches. */
   private ensureEdges(mesh: AbstractMesh, edgeCount: number): AbstractMesh["edgesRenderer"] {
+    // Fine work (a comb's teeth) would be all contour: the warm light alone marks it.
+    if ((mesh.metadata as { glowOnly?: boolean } | null)?.glowOnly) return null;
     if (!mesh.edgesRenderer && edgeCount < 16 && mesh.getTotalVertices() <= 12000) {
       mesh.enableEdgesRendering(EDGE_EPSILON);
     }

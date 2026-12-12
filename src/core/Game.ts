@@ -182,6 +182,7 @@ export class Game {
   private readonly targetFps: number;
   private inspection: Vector3 | null = null;
   private inspectionRadius = 0.31;
+  private inspectionNarrowest = 0.4;
   private readonly normalFov = (75 * Math.PI) / 180;
   private debugKey = "none";
   private debugHandledKey = "none";
@@ -191,10 +192,11 @@ export class Game {
     return this.inspection !== null;
   }
 
-  /** Lean in optically to a small object; mouse look and E still work. */
-  inspectObject(at: Vector3, radius = 0.31): void {
+  /** Lean in optically to a small object (no narrower a view than `narrowest`, rad); mouse look and E still work. */
+  inspectObject(at: Vector3, radius = 0.31, narrowest = 0.4): void {
     this.inspection = at.clone();
     this.inspectionRadius = radius;
+    this.inspectionNarrowest = narrowest;
     this.gated.inspecting = true;
     const from = this.camera.globalPosition;
     const dx = at.x - from.x,
@@ -1003,7 +1005,7 @@ export class Game {
       : 0;
     const fov = this.inspection
       ? Math.max(
-          0.4,
+          this.inspectionNarrowest,
           Math.min(
             1.2,
             2 *

@@ -1103,8 +1103,14 @@ export class VigilWrongness {
       }
   }
 
+  /** Her shadow is gone from the cloth at once, wherever she had got to. */
+  dropShadow(): void {
+    if (this.shadowShowing) this.endShadow();
+  }
+
   /** Away from the funeral for good (dawn). */
   stop(): void {
+    this.dropShadow();
     this.hum?.stop();
     this.steam.stop();
   }

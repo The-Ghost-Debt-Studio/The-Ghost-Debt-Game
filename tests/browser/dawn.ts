@@ -133,6 +133,16 @@ async function verify() {
   const flags = game.flags;
   if (which === "entry") {
     await click("Wait for Vuthy");
+    const ghosts = [
+      "village_white_ghost",
+      "hallway_walker",
+      "under_house_roamer",
+      "ep1_escape_pursuer",
+      "jar_face_sok",
+      "krasue",
+      "neak_ta",
+    ].filter((name) => game.scene.getTransformNodeByName(name)?.isEnabled());
+    assert(!ghosts.length, `no ghost is about in the morning ${ghosts.join(" ")}`);
     await click(shared ? "Leave him a page" : "Keep the journal");
     await wait(() => flags.has("ep1.journal.shared") && !saves.saving);
     assert(flags.get("ep1.journal.shared", !shared) === shared, "journal choice committed");

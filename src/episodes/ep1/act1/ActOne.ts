@@ -34,7 +34,7 @@ import { snapToGround } from "@/render/groundSnap";
 import { WindAudio, stingGust } from "../audio/WindAudio";
 import { Vigil } from "./Vigil";
 import { NightLife } from "./NightLife";
-import { ShadowFigure } from "@/shared/entities/ShadowFigure";
+import { NeakTa } from "../entities/NeakTa";
 import { Preay } from "../entities/Preay";
 import { BetelOffering } from "./BetelOffering";
 import { ArrivalModels } from "./ArrivalModels";
@@ -71,6 +71,8 @@ import { applySkyShelter } from "@/render/skyShelter";
 import { HOUSE_SHELTER } from "../data/shelter";
 import { BarnGate, BARN_GATE_MESH } from "../act3/BarnGate";
 import { Trapdoor, TRAPDOOR_MESH } from "./Trapdoor";
+import { loadHutComb } from "../village/hutComb";
+import { ChanthouClues } from "../village/ChanthouClues";
 import { buildIncenseBurners } from "./incenseBurners";
 import { addKitchenMatches, clearGalleryDoorway } from "./houseAccess";
 import { houseBetween } from "../data/houseSight";
@@ -145,6 +147,7 @@ export class ActOne {
   investigation!: SokInvestigation;
   walker!: HallwayWalker;
   desk!: DeskInvestigation;
+  clues!: ChanthouClues;
   hunt!: UnderHouseHunt;
   chest!: ChestInvestigation;
   escape!: ActThreeEscape;
@@ -158,6 +161,7 @@ export class ActOne {
   voice!: VillageVoice;
   survivalAudio!: SurvivalAudio;
   chaseMusic!: ChaseMusic;
+  neakTa!: NeakTa;
   horror!: VillageHorrorDirector;
   krasueObstacles!: KrasueObstacles;
   hintGuide!: VillageHintGuide;
@@ -167,6 +171,7 @@ export class ActOne {
   private readonly survivalUi = new SurvivalOverlay();
 
   private resolutionDelay = 0;
+  private ghostsLaid = false;
   private running = false;
   private lowMist: LowGroundMist | null = null;
   private readonly rainAt = new Vector3();
@@ -356,13 +361,14 @@ export class ActOne {
     }
     game.fallGuard.bounds = PLAY;
 
-    const [, , , preay, wardrobes] = await Promise.all([
-      ShadowFigure.prepare(game.scene),
+    const [neakTaAsset, , , preay, wardrobes, , hutComb] = await Promise.all([
+      NeakTa.load(game.scene),
       PhraPhum.prepare(game.scene),
       KrasueFlyer.prepare(game.scene),
       Preay.load(game.scene),
       WalkerModels.loadWardrobes(game.scene),
       placeMotoCub(game.scene),
+      loadHutComb(game.scene),
     ]);
 
     const offeringModels = new OfferingModels(game.scene);
@@ -582,11 +588,14 @@ export class ActOne {
     game.player.resetStamina();
     game.player.onExhausted = () => this.survivalAudio.playGasp(0.82);
 
+    this.neakTa = new NeakTa(neakTaAsset);
     this.horror = new VillageHorrorDirector(
       game,
       this.lights,
       this.villageAudio,
       preay,
+      hutComb,
+      this.neakTa,
       (x, z) => this.border.groundAt(x, z),
       this.night,
       this.vigil,
@@ -618,7 +627,7 @@ export class ActOne {
       {
         // A mistake no longer sets her on Sora: the night gets worse, and stays worse.
         onFenceWardSnapped: () => this.horror.mistake("cord"),
-        onWardMistake: () => this.horror.mistake("ward"),
+        onWardMistake: (_at, station) => this.horror.mistake("ward", station),
         onClockCursed: () => this.horror.mistake("clock"),
         onMilestoneClock: (time, label) => this.clock.announce(time, label, true),
       },
@@ -650,6 +659,14 @@ export class ActOne {
       () => this.beats.saveProgress(),
       this.voice,
     );
+    this.clues = new ChanthouClues(
+      game,
+      this.horror.sightings,
+      deskModels,
+      walkerModels,
+      () => this.beats.saveProgress(),
+      this.voice,
+    );
     this.hunt = new UnderHouseHunt(
       game,
       huntModels,
@@ -672,6 +689,7 @@ export class ActOne {
     this.escape = new ActThreeEscape(
       game,
       preay,
+      this.neakTa,
       this.lights,
       this.vigil,
       this.villageAudio,
@@ -692,6 +710,7 @@ export class ActOne {
       this.area,
       this.lights,
       () => this.beats.saveProgress(),
+      this.neakTa,
       this.voice,
     );
     this.krasue = new KrasueEncounter(game, this.vigil, this.villageAudio, this.voice);
@@ -1025,11 +1044,11 @@ export class ActOne {
     const smallDetail =
       /(vroad_goods|Lantern_01|wreath|petal|bottle|book|brand|khmer|prop|cloth|krama|mat|bowl|mug|pot|tin|soap|candle|incense|sew|basket|broom|jar|cup|stool|cushion|bucket|plate|tray|dish|pillow)/i;
     const dynamicAncestor =
-      /^(interact_|krasue|bat_|village_white_ghost|hallway_walker|under_house_roamer|ep1_escape_pursuer|jar_face_sok|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cushion|funeral_side_cloth|funeral_fire_pot_realistic|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_)/i;
+      /^(interact_|krasue|bat_|village_white_ghost|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|jar_face_sok|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cushion|funeral_side_cloth|funeral_fire_pot_realistic|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_)/i;
     const dynamicMesh =
       /(flame|incense|ember|_cord|well_bowl|well_wet_bricks|well_wet_footprint|fu_bulb|hanging_lamp|lantern|sway|pendulum|lid|door|gate|cloth|cushion|thread|padlock|wing)/i;
     const zoneSkipAncestor =
-      /^(krasue|bat_|village_white_ghost|hallway_walker|under_house_roamer|ep1_escape_pursuer|jar_face_sok|sok_funeral_body|coffin_close_grip|sok_desk_key|sok_journal_b|broken_thread|thread_frayed|ritual_|ward_solved_|bronze_token|sok_folded_map|sok_sealed_slip|interact_thorny_bamboo|interact_krasue_thorn_post|interact_barn_thorn_post|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|well_wet_footprints|hut_wet_hair_tangle)/i;
+      /^(krasue|bat_|village_white_ghost|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|jar_face_sok|sok_funeral_body|coffin_close_grip|sok_desk_key|sok_journal_b|broken_thread|thread_frayed|ritual_|ward_solved_|bronze_token|sok_folded_map|sok_sealed_slip|interact_thorny_bamboo|interact_krasue_thorn_post|interact_barn_thorn_post|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|well_wet_footprints|hut_wet_hair_tangle)/i;
     const zoneSkipName =
       /(flame|fu_bulb|coffin_lid|coffin_close|sok_funeral_body|wall|roof|floor|ceiling|beam|joist|rafter|stilt|post|stair|window|shutter|veranda|balcony|porch|eave|gable|truss|gutter|facade|frame|curtain)/i;
     let frozen = 0;
@@ -1405,7 +1424,6 @@ export class ActOne {
     const spacesWarm =
       this.game.audio?.prewarmSpaces(["outdoors", "tent", "house", "underHouse", "wardrobe"]) ??
       Promise.resolve();
-    await ShadowFigure.warmup(this.game.scene);
     const actors = [this.walker.models.walker, this.hunt.models.roamer, this.escape.root].map(
       (node) => ({
         node,
@@ -1420,6 +1438,10 @@ export class ActOne {
     this.escape.root.position.set(0, 2.5, -18);
     this.escape.root.setEnabled(true);
     const restoreHorror = this.horror.prepareWarm();
+    const restoreNeakTa = this.neakTa.prepareWarm(new Vector3(-1.6, 0, -13.2), {
+      x: -2.4,
+      z: -11.4,
+    });
     const restoreCorpse = this.chest.body.prepareWarm();
     const restoreLamp = this.vigil.prepareWarm();
     const krasueWas = this.krasue.model.root.isEnabled();
@@ -1464,6 +1486,7 @@ export class ActOne {
     } finally {
       restoreLamp();
       restoreHorror();
+      restoreNeakTa();
       restoreCorpse();
       this.krasue.model.root.setEnabled(krasueWas);
       for (const actor of actors) {
@@ -1518,6 +1541,7 @@ export class ActOne {
       return;
     }
     if (game.flags.get("ep1.seal1.broken", false)) {
+      this.layGhosts();
       this.resolutionDelay += dt;
       if (game.flags.get("ep1.resolution.started", false) || this.resolutionDelay >= 12) {
         void this.resolution.begin();
@@ -1535,6 +1559,7 @@ export class ActOne {
     this.investigation.update(dt);
     this.walker.update(dt);
     this.desk.update(dt);
+    this.clues.update();
     if (!this.escape.active) this.hunt.update(dt);
     this.chest.update(dt);
     this.escape.update(dt);
@@ -1681,8 +1706,24 @@ export class ActOne {
     this.wasFlashing = flashing;
   }
 
+  /**
+   * The first seal is broken and the night is over: every ghost is gone at once, and none is seen
+   * again in the morning (the user, December 2026).
+   */
+  private layGhosts(): void {
+    if (this.ghostsLaid) return;
+    this.ghostsLaid = true;
+    this.krasue.stop();
+    this.escape.stop();
+    this.walker.layToRest();
+    this.hunt.layToRest();
+    this.horror.layToRest();
+    this.neakTa.setEnabled(false);
+  }
+
   private dawn(): void {
     const g = this.game;
+    this.layGhosts();
     this.rain.system.stop();
     this.drips.stop();
     this.rainSound?.stop();
@@ -1695,8 +1736,6 @@ export class ActOne {
     g.wind.tension = 0;
     this.night.stopForDawn();
     this.soundscape.stop();
-    this.krasue.stop();
-    this.escape.stop();
     this.survivalAudio.stop();
     this.chaseMusic.stop();
     this.survivalUi.update({

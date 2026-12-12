@@ -11,16 +11,13 @@ import { JarFace } from "../act3/JarFace";
 import type { VillageAudio } from "../audio/VillageAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
 import {
-  FIELD_SPOTS,
   HOUSE_DOORWAY_SPOT,
   HOUSE_FLOOR,
-  MISTAKE,
   PACE,
   POWER,
   bowlClatterDue,
   clothDue,
   doorKnockDue,
-  fieldSpots,
   hauntFlag,
   houseDoorwayDue,
   houseFlashSpot,
@@ -28,7 +25,6 @@ import {
   hutDue,
   monksDue,
   onHouseFloor,
-  onTrack,
   overheadStepsDue,
   photoDropDue,
   threadDue,
@@ -37,10 +33,18 @@ import {
   wellHeardDue,
   type VillageHauntId,
 } from "../data/villageHaunts";
+import { SEAT_TIMES, shoutDue } from "../data/neakTa";
+import type { NeakTa } from "../entities/NeakTa";
+import { NeakTaSeat } from "./NeakTaSeat";
+import { NeakTaShout } from "./NeakTaShout";
+import type { WardStationId } from "../data/villagePuzzles";
 import { HousePoltergeist } from "./HousePoltergeist";
 import { PreaySightings } from "./PreaySightings";
 import { RoadLife } from "./RoadLife";
 import { VigilWrongness } from "./VigilWrongness";
+
+/** He has stood by his shrine and claimed his debt (NeakTaShout). */
+const NEAK_TA_SHOUTS = "ep1.haunt.neaktaShouts";
 
 /** The puzzle choices the village answers (VillagePuzzles' callbacks). */
 export type VillageMistake = "ward" | "cord" | "clock";
@@ -52,13 +56,16 @@ export type VillageMistake = "ward" | "cord" | "clock";
  * rush, the lamp cut, a hit, a gasp, a jolt), every 24 seconds, the ghost spawned wherever
  * Sora looked. Now:
  * 1. the road: the shops' keepers close up ahead of her, never seen (RoadLife);
- * 2. out in the paddies: one far sighting in a lightning flash, and the dogs fall silent;
+ * 2. the shrine inside the gate: the first time she looks at it the Neak Ta is standing beside it
+ *    in slow lightning, once, and wants to be paid back (NeakTaShout);
  * 3. the vigil: the thread, the monks' cup and cushion, her shadow on the cloth, the
  *    loudspeakers losing their power (VigilWrongness);
  * 4. her chores: water poured at the well, her hair combed at the hut's ladder, a lamp
  *    carried across the walkway (PreaySightings);
  * 5. Act II's routine is the walker's own (HallwayWalker); 6. Act III's one jump scare is
- *    the face in the jar (JarFace).
+ *    the face in the jar (JarFace);
+ * 7. a wrong offering at the Neak Ta's own shrine: in the dark he gets up and goes, and his seat
+ *    is empty (NeakTaSeat). He is the guardian, not her: he judges, and does not chase.
  * Long quiet between events (data/villageHaunts PACE); nothing resets; no screen jolts,
  * stingers, gasps or clock glitches.
  */
@@ -68,6 +75,10 @@ export class VillageHorrorDirector {
   readonly poltergeist: HousePoltergeist;
   readonly vigilWrong: VigilWrongness;
   readonly jar: JarFace;
+  readonly neakTaSeat: NeakTaSeat;
+  readonly neakTaShout: NeakTaShout;
+  /** Seconds until the Neak Ta leaves his seat, after the wrong offering; 0 when he will not. */
+  private neakTaDue = 0;
   private time = 0;
   private lastSighting = -Infinity;
   private lastDetail = -Infinity;
@@ -75,31 +86,39 @@ export class VillageHorrorDirector {
   private lastIndoorDetail = -Infinity;
   private houseTime = 0;
   private vigilTime = 0;
-  private nextLook = 0;
+  /** The first seal is broken: no more ghosts tonight, nor in the morning. */
+  private over = false;
   private readonly forward = new Vector3();
   private readonly sightDir = new Vector3();
   private readonly sightRay = new Ray(Vector3.Zero(), Vector3.Forward(), 1);
-  private readonly groundAt: (x: number, z: number) => number;
 
   constructor(
     private readonly game: Game,
     lights: VillageLights,
     villageAudio: VillageAudio | null,
     preayAsset: AssetContainer,
+    combAsset: AssetContainer,
+    neakTa: NeakTa,
     groundAt: (x: number, z: number) => number,
     private readonly night: NightLife,
     private readonly vigil: Vigil,
-    _voice: VillageVoice | null = null,
+    voice: VillageVoice | null = null,
   ) {
-    void _voice;
-    this.groundAt = groundAt;
     this.road = new RoadLife(game);
-    this.sightings = new PreaySightings(game, lights, villageAudio, preayAsset, groundAt);
-    this.sightings.onSeenInField = () => this.night.hushDogs();
+    this.sightings = new PreaySightings(
+      game,
+      lights,
+      villageAudio,
+      preayAsset,
+      combAsset,
+      groundAt,
+    );
     this.poltergeist = new HousePoltergeist(game, villageAudio, lights);
     this.vigilWrong = new VigilWrongness(game, lights);
     this.jar = new JarFace(game);
-    if (game.flags.get(hauntFlag("field"), false)) night.hushDogs();
+    this.neakTaSeat = new NeakTaSeat(game, lights, groundAt, villageAudio);
+    this.neakTaShout = new NeakTaShout(game, lights, neakTa, groundAt, villageAudio, voice);
+    if (game.flags.get(NEAK_TA_SHOUTS, false)) night.hushDogs();
     if (import.meta.env.DEV) (window as unknown as { haunts: VillageHorrorDirector }).haunts = this;
   }
 
@@ -111,21 +130,30 @@ export class VillageHorrorDirector {
       this.jar.load(),
     ]);
     this.poltergeist.bindScene();
+    this.neakTaSeat.bind();
   }
 
   /** Enables dormant apparition and jar-face meshes during scene warmup so first scares never hitch. */
   prepareWarm(): () => void {
     const restoreSightings = this.sightings.prepareWarm();
     const restoreJar = this.jar.prepareWarm();
+    const restoreSeat = this.neakTaSeat.prepareWarm();
     return () => {
       restoreSightings();
       restoreJar();
+      restoreSeat();
     };
   }
 
   /** True while a sighting or the jar's face is playing (the Krasue keeps away). */
   get active(): boolean {
-    return this.sightings.active || this.jar.active || this.vigilWrong.shadowShowing;
+    return (
+      this.sightings.active ||
+      this.jar.active ||
+      this.vigilWrong.shadowShowing ||
+      this.neakTaSeat.active ||
+      this.neakTaShout.active
+    );
   }
 
   /** 0-1 for the score's pressure: a little while she is about, nothing otherwise. */
@@ -146,14 +174,15 @@ export class VillageHorrorDirector {
   /**
    * A wrong choice at a ward, the snapped red cord, a cursed hour on the clock: the night
    * gets worse and stays worse. A corner's incense goes out by itself, the dogs stop for
-   * good, and her next sighting comes nearer.
+   * good.
    */
-  mistake(kind: VillageMistake): void {
+  mistake(kind: VillageMistake, station?: WardStationId): void {
     const flags = this.game.flags;
     flags.increment("ep1.haunt.mistakes");
     flags.set(`ep1.haunt.mistake.${kind}`, true);
     this.night.hushDogs();
     if (this.vigilRunning) this.vigil.snuffCorner();
+    if (station === "neakta" && !this.neakTaSeat.spent) this.neakTaDue = SEAT_TIMES.wait;
   }
 
   update(dt: number, suppressed: boolean): void {
@@ -165,14 +194,43 @@ export class VillageHorrorDirector {
     this.poltergeist.update(dt);
     this.vigilWrong.update(dt, feet);
     this.jar.update(dt);
+    if (this.over) return;
     if (g.cutscene) {
       if (this.sightings.active) this.sightings.cancel();
+      this.neakTaSeat.cancel();
+      this.neakTaShout.cancel();
       return;
     }
+    this.neakTaSeat.update(dt);
+    this.neakTaShout.update(dt);
     this.sightings.update(dt);
     if (onHouseFloor(feet)) this.houseTime += dt;
     if (this.vigilRunning) this.vigilTime += dt;
     if (suppressed || g.threatActive || g.hiding || this.time < PACE.opening) return;
+
+    if (this.neakTaDue > 0 && !this.active) {
+      // Once the offering's panel is closed, and only while she is still before the shrine.
+      this.neakTaDue = this.neakTaSeat.near ? this.neakTaDue - dt : 0;
+      if (this.neakTaDue <= 0 && this.neakTaSeat.near) {
+        this.neakTaDue = 0;
+        this.neakTaSeat.begin();
+        return;
+      }
+    }
+
+    if (
+      !this.active &&
+      g.flags.get("ep1.puzzle.gate.open", false) &&
+      !g.flags.get(NEAK_TA_SHOUTS, false) &&
+      shoutDue(feet, Math.atan2(this.forward.x, this.forward.z))
+    ) {
+      g.flags.set(NEAK_TA_SHOUTS, true);
+      this.lastSighting = this.time;
+      this.lastDetail = this.time;
+      this.night.hushDogs();
+      this.neakTaShout.begin();
+      return;
+    }
 
     const flags = g.flags;
     const done = (id: VillageHauntId) => flags.get(hauntFlag(id), false);
@@ -183,29 +241,12 @@ export class VillageHorrorDirector {
     const indoorScareReady = !busy && this.time - this.lastIndoorScare >= PACE.indoorScare;
     const indoorDetailReady = !busy && this.time - this.lastIndoorDetail >= PACE.indoorDetail;
     const gateOpen = flags.get("ep1.puzzle.gate.open", false);
-    const nearer = Math.min(MISTAKE.most, flags.get("ep1.haunt.mistakes", 0) * MISTAKE.nearer);
 
-    // 2. Out in the paddies, beside the track.
-    if (
-      sightingReady &&
-      !done("field") &&
-      gateOpen &&
-      onTrack(feet) &&
-      this.time >= this.nextLook
-    ) {
-      // Twice a second at most: a place in the rice she can be seen in, past the groves.
-      this.nextLook = this.time + 0.5;
-      const spot = fieldSpots(feet, this.forward, nearer).find((s) => this.inSight(s));
-      if (spot) {
-        mark("field");
-        this.lastSighting = this.time;
-        this.sightings.field(spot);
-        return;
-      }
-    }
     // 4. Unseen physical outdoor chores (well water pours + wet footprints; servants' hut falling comb)
     // and Act I's second (and final) distant Preay sighting across the high covered walkway.
-    if (detailReady && !done("well") && gateOpen && wellHeardDue(feet)) {
+    // The Neak Ta's shrine comes first: the pours would hold him back.
+    const shrineDone = flags.get(NEAK_TA_SHOUTS, false) || feet.z < 27;
+    if (detailReady && !done("well") && gateOpen && shrineDone && wellHeardDue(feet)) {
       mark("well");
       this.lastDetail = this.time;
       this.sightings.well();
@@ -324,10 +365,6 @@ export class VillageHorrorDirector {
    * Can Sora see a woman standing at `spot`? Lines from her eyes to the woman's head,
    * chest and hips, each clear of the leaves, trunks and buildings in between.
    */
-  private inSight(spot: { x: number; z: number }): boolean {
-    return this.inSightAtY(spot, this.groundAt(spot.x, spot.z));
-  }
-
   private inSightAtY(spot: { x: number; z: number }, floorY: number): boolean {
     const scene = this.game.scene;
     const eye = this.game.camera.globalPosition;
@@ -361,9 +398,20 @@ export class VillageHorrorDirector {
     return flags.get("ep1.vigil.started", false) && !flags.get("ep1.act2.started", false);
   }
 
+  /** The seal is broken: whoever is out is gone at once, and no one comes again. */
+  layToRest(): void {
+    this.over = true;
+    this.neakTaSeat.cancel();
+    this.neakTaSeat.giveBack();
+    this.neakTaShout.cancel();
+    this.sightings.cancel();
+    this.jar.cancel();
+    this.vigilWrong.dropShadow();
+  }
+
   /** Dawn: nothing more tonight. */
   stop(): void {
-    this.sightings.cancel();
+    this.layToRest();
     this.vigilWrong.stop();
   }
 
@@ -373,7 +421,7 @@ export class VillageHorrorDirector {
    */
   stage(
     beat:
-      | "field"
+      | "shout"
       | "well"
       | "wellAftermath"
       | "hut"
@@ -393,8 +441,8 @@ export class VillageHorrorDirector {
       | "power",
   ): void {
     switch (beat) {
-      case "field":
-        this.sightings.field(FIELD_SPOTS[0]);
+      case "shout":
+        this.neakTaShout.begin();
         break;
       case "well":
         this.sightings.well();

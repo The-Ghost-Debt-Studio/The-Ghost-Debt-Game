@@ -75,7 +75,10 @@ export class VillageVoice {
   async preload(wave: VillageVoiceWave): Promise<void> {
     if (!this.game.audio || this.disposed) return;
     const assets = Object.values(VILLAGE_DIALOGUE)
-      .filter((line) => line.wave === wave && line.acoustic !== "gramophone")
+      .filter(
+        (line: VillageLine) =>
+          line.wave === wave && line.acoustic !== "gramophone" && line.voiced !== false,
+      )
       .map((line) => line.asset);
     let cursor = 0;
     const worker = async () => {
@@ -107,7 +110,8 @@ export class VillageVoice {
 
     const audio = this.game.audio;
     let sound: StaticSound | null = null;
-    if (audio) {
+    // A line not recorded yet has its subtitle only.
+    if (audio && line.voiced !== false) {
       const buffer = await this.loadBufferWithTimeout(line.asset, FETCH_TIMEOUT_MS);
       if (token !== this.playToken || this.disposed || this.game.scene.isDisposed) return;
       if (buffer) {

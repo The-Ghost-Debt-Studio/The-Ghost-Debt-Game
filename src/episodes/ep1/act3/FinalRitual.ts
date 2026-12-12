@@ -16,6 +16,7 @@ import type { VillageLights } from "../act1/VillageLights";
 import type { VillageVoice } from "../audio/VillageVoice";
 import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 import { RitualProgress, RITUAL_SECONDS } from "./RitualProgress";
+import { RitualShadow } from "./RitualShadow";
 import { RelicCraft } from "@/shared/RelicCraft";
 import { CP6_FEET, RITUAL_BURNER } from "../data/ritual";
 import { TENT_FLAME_MESH } from "../data/arrival";
@@ -26,6 +27,7 @@ import { ritualDrone } from "../audio/actThreeSounds";
 import { spiritShriek } from "@/audio/sounds/spiritSounds";
 import { rattlingBreath, seededRandom } from "@/audio/synth";
 import { hallAt } from "../data/funeral";
+import type { NeakTa } from "../entities/NeakTa";
 import { studioBrandTextureUrl } from "../prologue/StudioKhmerLabels";
 import { villageBrandTextureUrl, type VillageBrandId } from "../village/VillageBrandLibrary";
 
@@ -48,6 +50,7 @@ export class FinalRitual {
     area: Area,
     private readonly lights: VillageLights,
     private readonly save: () => Promise<unknown>,
+    neakTa: NeakTa,
     private readonly voice: VillageVoice | null = null,
   ) {
     this.progress = new RitualProgress(game.flags, game.inventory);
@@ -288,86 +291,7 @@ export class FinalRitual {
         cordRed,
       );
     }
-    // Towering shrouded Cambodian spirit apparition behind the coffin (replaces 2 flat spheres!)
-    const shade = pbrTex(
-      "ritual_apparition_cloth",
-      villageBrandTextureUrl("aged_cotton_linen_bc"),
-      "aged_cotton_linen_n",
-      "#121316",
-      0.94,
-      0.0,
-      1.3,
-      false,
-      true,
-    );
-    shade.alpha = 0.84;
-    shade.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-    const hairShade = craft.mat("ritual_apparition_hair", "#060608", 0.92);
-    hairShade.alpha = 0.9;
-    hairShade.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-
-    this.shadow = craft.root("ritual_shadow_on_tent", hallAt([0, 0, -6.32]));
-    const shroud = CreateLathe(
-      "ritual_shadow_robe",
-      {
-        shape: [
-          new Vector3(0.42, 0.0, 0),
-          new Vector3(0.36, 0.38, 0),
-          new Vector3(0.28, 0.85, 0),
-          new Vector3(0.24, 1.32, 0),
-          new Vector3(0.27, 1.56, 0),
-          new Vector3(0.16, 1.66, 0),
-          new Vector3(0.07, 1.72, 0),
-        ],
-        tessellation: 24,
-        sideOrientation: Mesh.DOUBLESIDE,
-      },
-      game.scene,
-    );
-    shroud.scaling.set(1.0, 1.0, 0.42);
-    craft.finish(shroud, this.shadow, [0, 0.04, 0], shade);
-    // Bowed shrouded head & neck
-    const head = craft.sphere(
-      this.shadow,
-      "ritual_shadow_head",
-      [0.21, 0.28, 0.22],
-      [0, 1.88, 0.05],
-      shade,
-    );
-    head.rotation.x = 0.22;
-    // Streaming dark hair locks cascading over shoulders & face
-    for (let i = 0; i < 9; i++) {
-      const a = -1.2 + (i / 8) * 2.4;
-      const sx = Math.sin(a) * 0.13;
-      const sz = Math.cos(a) * 0.08 + 0.03;
-      craft.tube(
-        this.shadow,
-        `ritual_shadow_hair_${i}`,
-        [
-          [sx * 0.65, 2.0, sz],
-          [sx * 1.15, 1.74, sz + 0.04],
-          [sx * 1.35 + Math.sin(i * 1.7) * 0.04, 1.36, sz + 0.02],
-          [sx * 1.45, 0.98 + (i % 3) * 0.09, sz - 0.02],
-        ],
-        0.022,
-        hairShade,
-      );
-    }
-    // Draped skeletal arms reaching slowly upward behind the burning seal
-    for (const side of [-1, 1]) {
-      craft.tube(
-        this.shadow,
-        `ritual_shadow_arm_${side}`,
-        [
-          [side * 0.24, 1.52, 0.0],
-          [side * 0.36, 1.24, 0.12],
-          [side * 0.3, 1.44, 0.34],
-          [side * 0.22, 1.62, 0.48],
-        ],
-        0.042,
-        shade,
-      );
-    }
+    this.shadow = new RitualShadow(game.scene, neakTa);
     this.fire = new PointLight(
       "ritual_fire",
       burner ? burner.position.add(new Vector3(0, 0.05, 0)) : RITUAL_BURNER.clone(),
@@ -376,7 +300,6 @@ export class FinalRitual {
     this.fire.diffuse.set(1, 0.35, 0.06);
     this.fire.range = 3;
     this.fire.renderPriority = 9;
-    for (const mesh of this.shadow.getChildMeshes()) mesh.isPickable = false;
     this.fire.intensity = 0;
     game.interaction.add("interact_ritual_burner", [
       ...this.burner.getChildMeshes(),
@@ -488,7 +411,7 @@ export class FinalRitual {
         );
         this.say("E1-A3-07-2", behind);
       }
-      this.shadow.scaling.setAll(0.65 + (p.elapsed / RITUAL_SECONDS) * 0.8);
+      this.shadow.update(p.elapsed / RITUAL_SECONDS, p.elapsed);
       g.hints.show("hint.ritualHold", 1);
       if (result) {
         this.sounds.get("breath")?.stop();
@@ -598,7 +521,6 @@ export class FinalRitual {
     limitLightToRange(this.fire, this.game.scene.meshes, [
       ...this.burner.getChildMeshes(),
       ...this.spare.getChildMeshes(),
-      ...this.shadow.getChildMeshes(),
     ]);
   }
 

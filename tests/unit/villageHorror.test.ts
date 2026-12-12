@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { Flags } from "@/core/Flags";
 import {
   CLOTH,
-  FIELD_SPOTS,
   HOUSE_FLOOR,
   HUT_SPOT,
   MONKS,
@@ -13,7 +12,6 @@ import {
   cushionRise,
   doorKnockDue,
   facing,
-  fieldSpot,
   hauntFlag,
   houseDoorwayDue,
   houseFlashSpot,
@@ -21,7 +19,6 @@ import {
   housePassRoute,
   hutDue,
   monksDue,
-  onTrack,
   overheadStepsDue,
   photoDropDue,
   threadDue,
@@ -40,7 +37,7 @@ const towards = (from: { x: number; z: number }, to: { x: number; z: number }) =
 
 describe("the village's night", () => {
   it("saves every beat under its own flag", () => {
-    expect(hauntFlag("field")).toBe("ep1.haunt.field");
+    expect(hauntFlag("well")).toBe("ep1.haunt.well");
     expect(hauntFlag("jar")).toBe("ep1.haunt.jar");
   });
 
@@ -48,33 +45,6 @@ describe("the village's night", () => {
     expect(facing({ x: 0, z: 1 }, { x: 0, z: 0 }, { x: 0, z: 5 })).toBeCloseTo(1);
     expect(facing({ x: 0, z: 1 }, { x: 0, z: 0 }, { x: 0, z: -5 })).toBeCloseTo(-1);
     expect(facing({ x: 0, z: 1 }, { x: 0, z: 0 }, { x: 5, z: 0 })).toBeCloseTo(0);
-  });
-
-  it("puts the woman in the paddies at the edge of Sora's sight, not dead ahead", () => {
-    const feet = at(-2.6, 0, 29);
-    const north = { x: 0, z: -1 };
-    const spot = fieldSpot(feet, north);
-    expect(spot).not.toBeNull();
-    const c = facing(north, feet, spot!);
-    expect(c).toBeGreaterThan(0.47);
-    expect(c).toBeLessThan(0.98);
-    // Looking straight at a spot, or straight away from both, puts no one there.
-    expect(fieldSpot(feet, towards(feet, FIELD_SPOTS[0]))).not.toEqual(FIELD_SPOTS[0]);
-    expect(fieldSpot(feet, { x: 0, z: 1 })).toBeNull();
-    expect(onTrack(feet)).toBe(true);
-    expect(onTrack(at(20, 0, 24))).toBe(false);
-    // Facing back down the track to the gate: nobody.
-    expect(fieldSpot(feet, { x: 0, z: 1 })).toBeNull();
-  });
-
-  it("brings her nearer after a mistake, never at Sora", () => {
-    const feet = at(-2.6, 0, 29);
-    const north = { x: 0, z: -1 };
-    const far = fieldSpot(feet, north)!;
-    const near = fieldSpot(feet, north, 8)!;
-    const d = (p: { x: number; z: number }) => Math.hypot(p.x - feet.x, p.z - feet.z);
-    expect(d(near)).toBeLessThan(d(far));
-    expect(d(near)).toBeGreaterThan(4.9);
   });
 
   it("lets the well be heard from the track, before it is reached", () => {

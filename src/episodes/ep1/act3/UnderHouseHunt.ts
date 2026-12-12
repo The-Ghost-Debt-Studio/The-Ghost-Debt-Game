@@ -396,6 +396,15 @@ export class UnderHouseHunt {
     this.models.updateJars(0);
   }
 
+  /** The seal is broken: the one under the house is gone. */
+  layToRest(): void {
+    this.brain.reset();
+    this.models.unlight();
+    this.models.roamer.setEnabled(false);
+    for (const step of this.steps) step.stop();
+    this.voice.stop();
+  }
+
   private async restart(): Promise<void> {
     if (this.recovering || !this.checkpoint) return;
     this.recovering = true;
