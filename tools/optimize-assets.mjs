@@ -51,6 +51,7 @@ const SHOWCASE_FILES = new Set([
   "ep1/wardrobe_sok.glb",
   "ep1/wardrobe_kanha.glb",
   "ep1/wardrobe_sora.glb",
+  "ep1/moto_cub.glb",
 ]);
 
 /** Carving, hair and weave seen at arm's length: how large their normal maps stay. */
@@ -60,6 +61,17 @@ const FINE_NORMALS = new Map([
   ["ep1/old_coffin.glb", 1536],
   ["ep1/wardrobe_sok.glb", 1536],
   ["ep1/wardrobe_kanha.glb", 1536],
+  ["ep1/moto_cub.glb", 2048],
+]);
+
+/**
+ * Generated scans whose colour atlas is cut into thousands of small islands: halved, or packed as
+ * ETC1S, each island smears into its neighbours. Their colour stays at full size in UASTC, and
+ * their roughness/metal (remade by their build script) at 2048 in UASTC.
+ */
+const SCANNED_ATLAS = new Map([
+  // tools/build-moto-model.mjs
+  ["ep1/moto_cub.glb", { color: 4096, orm: 2048 }],
 ]);
 
 /**
@@ -172,6 +184,17 @@ function texturePolicy(tex, slotSet, relPath) {
       rdoLambda: BAKED_FURNITURE.has(relPath) ? 3 : 1.5,
       kind: "normal",
       always: BAKED_FURNITURE.has(relPath),
+    };
+  }
+  const scanned = SCANNED_ATLAS.get(relPath);
+  if (scanned && (isColor || isOrm)) {
+    return {
+      codec: "uastc",
+      maxDim: isColor ? scanned.color : scanned.orm,
+      srgb: isColor,
+      rdoLambda: isColor ? 3 : 1.5,
+      kind: "scanned-atlas",
+      always: true,
     };
   }
   if (isColor) {

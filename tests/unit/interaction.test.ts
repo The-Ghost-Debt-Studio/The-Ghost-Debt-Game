@@ -253,3 +253,47 @@ it("reaches floor-level pickups while standing (~2.0 m diagonal) but rejects 3 m
   settle();
   expect(interaction.focus).toBeNull();
 });
+
+it("picks the small item the aim is nearest the middle of, not a neighbour's bigger outline", () => {
+  const { scene, interaction, settle } = setup();
+  // Two small things side by side on a table, the aim a little right of the left one.
+  const spool = CreateBox("spool", { size: 0.04 }, scene);
+  spool.position.set(-0.03, 0, 1.0);
+  spool.computeWorldMatrix(true);
+  const tin = CreateBox("tin", { size: 0.09 }, scene);
+  tin.position.set(0.1, 0, 1.0);
+  tin.computeWorldMatrix(true);
+  interaction.add("spool", spool);
+  interaction.add("tin", tin);
+  settle();
+  expect(interaction.focus).toBe("spool");
+});
+
+it("does not let an invisible pickup volume take the aim from a visible item in front of it", () => {
+  const { scene, interaction, settle } = setup();
+  const page = CreateBox("page", { width: 0.2, height: 0.01, depth: 0.2 }, scene);
+  page.position.set(0.4, -0.3, 1.6);
+  page.computeWorldMatrix(true);
+  const volume = CreateBox("page_hit", { size: 1.2 }, scene);
+  volume.position.set(0.4, -0.3, 1.6);
+  volume.visibility = 0;
+  volume.computeWorldMatrix(true);
+  const jar = CreateBox("jar", { size: 0.2 }, scene);
+  jar.position.set(0, 0, 1.0);
+  jar.computeWorldMatrix(true);
+  interaction.add("page", [page, volume]);
+  interaction.add("jar", jar);
+  settle();
+  expect(interaction.focus).toBe("jar");
+});
+
+it("keeps a tiny pickup in focus when the aim drifts just off its edge", () => {
+  const { scene, interaction, settle } = setup();
+  const pin = CreateBox("pin", { size: 0.02 }, scene);
+  // About 4 degrees right of the aim at 1.2 m: off it, but within reach of the slack.
+  pin.position.set(0.085, 0, 1.2);
+  pin.computeWorldMatrix(true);
+  interaction.add("pin", pin);
+  settle();
+  expect(interaction.focus).toBe("pin");
+});

@@ -5,10 +5,8 @@ import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
-import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
-import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
@@ -18,6 +16,7 @@ import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { jarWareMaterial } from "@/shared/KhmerJars";
 import { seededRandom } from "@/audio/synth";
 import { boxUvs } from "./FuneralTextures";
+import { buildSewingBox } from "./SewingBox";
 import { frameStandingPhoto, layPictureOn } from "./paperPictures";
 import {
   RealisticPropLibrary,
@@ -945,9 +944,8 @@ export function applyVillageRealisticUpgrades(
     createdMeshes.push(soap);
   }
 
-  // Image 7 (round 3): Rebuild Mak Yey's cartoon red/white sewing box (`interact_sewing_box`)
-  // into a detailed weathered dark-teak & antique-crimson lacquer Cambodian sewing box with
-  // brass corner brackets, keyhole clasp, realistic steel shears, wooden spools, thimble & pincushion!
+  // Mak Yey's sewing box (`interact_sewing_box`): its plain level model makes way for the
+  // lacquered box and its things on the lid (SewingBox.ts).
   const sewMeshes = container.meshes.filter(
     (m): m is Mesh =>
       m instanceof Mesh &&
@@ -968,249 +966,12 @@ export function applyVillageRealisticUpgrades(
     const cz = (min.z + max.z) * 0.5;
     const baseY = min.y;
 
-    const makeMat = (name: string, hex: string, rough: number, metal = 0, cc = 0): PBRMaterial => {
-      const m = new PBRMaterial(name, scene);
-      m.albedoColor = Color3.FromHexString(hex).toLinearSpace();
-      m.roughness = rough;
-      m.metallic = metal;
-      if (cc > 0) {
-        m.clearCoat.isEnabled = true;
-        m.clearCoat.intensity = cc;
-        m.clearCoat.roughness = 0.32;
-      }
-      m.maxSimultaneousLights = maxLights;
-      customMats.push(m);
-      return m;
-    };
-
-    const teakDark = makeMat("M_sew_teak_dark", "#2f1c11", 0.72, 0.02, 0.14);
-    const teakTrim = makeMat("M_sew_teak_trim", "#442818", 0.64, 0.02, 0.18);
-    const lacquerDeep = makeMat("M_sew_lacquer_deep", "#5e1814", 0.44, 0.04, 0.36);
-    const brassAged = makeMat("M_sew_brass_aged", "#9e7c3e", 0.36, 0.86);
-    const steelDark = makeMat("M_sew_steel_dark", "#7c8086", 0.32, 0.9);
-    const threadRed = makeMat("M_sew_thread_red", "#7c1a16", 0.9, 0.0);
-    const threadIndigo = makeMat("M_sew_thread_indigo", "#1f2e4c", 0.9, 0.0);
-    const cushionMat = makeMat("M_sew_cushion_velvet", "#68191b", 0.94, 0.0);
-
     const sewRoot = new TransformNode("vreal_sewing_box_root", scene);
     sewRoot.parent = sewParent;
     sewRoot.setAbsolutePosition(new Vector3(cx, baseY, cz));
     container.transformNodes.push(sewRoot);
 
-    const sewParts: Mesh[] = [];
-    const addPart = (
-      mesh: Mesh,
-      mat: PBRMaterial,
-      pos: [number, number, number],
-      rot?: [number, number, number],
-    ) => {
-      mesh.material = mat;
-      mesh.position.set(pos[0], pos[1], pos[2]);
-      if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
-      mesh.parent = sewRoot;
-      mesh.isPickable = true;
-      sewParts.push(mesh);
-      return mesh;
-    };
-
-    // Main weathered dark-teak sewing chest body + recessed plinth base + stepped molding lid
-    const W = 0.38;
-    const D = 0.36;
-    const H = 0.21;
-    addPart(
-      CreateBox("vreal_sew_plinth", { width: W + 0.016, height: 0.024, depth: D + 0.016 }, scene),
-      teakDark,
-      [0, 0.012, 0],
-    );
-    addPart(
-      CreateBox("vreal_sew_body", { width: W, height: H - 0.044, depth: D }, scene),
-      teakDark,
-      [0, 0.024 + (H - 0.044) * 0.5, 0],
-    );
-    // Raised bevelled wooden lid frame + recessed antique deep-crimson Khmer lacquer inlay panel
-    addPart(
-      CreateBox("vreal_sew_lid_rim", { width: W + 0.014, height: 0.026, depth: D + 0.014 }, scene),
-      teakTrim,
-      [0, H - 0.013, 0],
-    );
-    addPart(
-      CreateBox("vreal_sew_lid_inlay", { width: W - 0.042, height: 0.01, depth: D - 0.042 }, scene),
-      lacquerDeep,
-      [0, H + 0.002, 0],
-    );
-
-    // 8 tarnished brass corner reinforcement brackets (top & bottom corners)
-    for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        addPart(
-          CreateBox(
-            `vreal_sew_br_t_${sx}_${sz}`,
-            { width: 0.044, height: 0.032, depth: 0.044 },
-            scene,
-          ),
-          brassAged,
-          [sx * (W * 0.5 - 0.012), H - 0.012, sz * (D * 0.5 - 0.012)],
-        );
-        addPart(
-          CreateBox(
-            `vreal_sew_br_b_${sx}_${sz}`,
-            { width: 0.042, height: 0.028, depth: 0.042 },
-            scene,
-          ),
-          brassAged,
-          [sx * (W * 0.5 - 0.01), 0.016, sz * (D * 0.5 - 0.01)],
-        );
-      }
-    }
-    // Front brass keyhole escutcheon & lock hasp + 2 rear brass hinges
-    addPart(
-      CreateBox("vreal_sew_clasp", { width: 0.044, height: 0.052, depth: 0.01 }, scene),
-      brassAged,
-      [0, H - 0.032, D * 0.5 + 0.006],
-    );
-    for (const hx of [-0.11, 0.11]) {
-      addPart(
-        CreateBox(`vreal_sew_hinge_${hx}`, { width: 0.036, height: 0.024, depth: 0.01 }, scene),
-        brassAged,
-        [hx, H - 0.022, -D * 0.5 - 0.006],
-      );
-    }
-
-    const topY = H + 0.007;
-    // Realistic sculpted dark-steel tailor's shears resting on lid
-    addPart(
-      CreateBox("vreal_sew_shear_b1", { width: 0.011, height: 0.003, depth: 0.125 }, scene),
-      steelDark,
-      [-0.048, topY + 0.002, 0.02],
-      [0, 0.24, 0],
-    );
-    addPart(
-      CreateBox("vreal_sew_shear_b2", { width: 0.011, height: 0.003, depth: 0.125 }, scene),
-      steelDark,
-      [-0.042, topY + 0.005, 0.02],
-      [0, 0.06, 0],
-    );
-    addPart(
-      CreateCylinder(
-        "vreal_sew_shear_pivot",
-        { diameter: 0.008, height: 0.008, tessellation: 10 },
-        scene,
-      ),
-      brassAged,
-      [-0.045, topY + 0.004, 0.025],
-    );
-    addPart(
-      CreateTorus(
-        "vreal_sew_shear_loop1",
-        { diameter: 0.034, thickness: 0.005, tessellation: 16 },
-        scene,
-      ),
-      steelDark,
-      [-0.068, topY + 0.003, -0.046],
-    );
-    addPart(
-      CreateTorus(
-        "vreal_sew_shear_loop2",
-        { diameter: 0.034, thickness: 0.005, tessellation: 16 },
-        scene,
-      ),
-      steelDark,
-      [-0.034, topY + 0.003, -0.052],
-    );
-
-    // 2 turned wooden thread spools (deep crimson upright + dark indigo lying on its side)
-    const addSpool = (
-      tag: string,
-      pos: [number, number, number],
-      rot: [number, number, number],
-      threadMat: PBRMaterial,
-    ) => {
-      const spNode = new TransformNode(`vreal_sew_spool_${tag}`, scene);
-      spNode.parent = sewRoot;
-      spNode.position.set(pos[0], pos[1], pos[2]);
-      spNode.rotation.set(rot[0], rot[1], rot[2]);
-      container.transformNodes.push(spNode);
-      const flangeB = CreateCylinder(
-        `vreal_sp_fb_${tag}`,
-        { diameter: 0.034, height: 0.006, tessellation: 16 },
-        scene,
-      );
-      const flangeT = CreateCylinder(
-        `vreal_sp_ft_${tag}`,
-        { diameter: 0.034, height: 0.006, tessellation: 16 },
-        scene,
-      );
-      const thread = CreateCylinder(
-        `vreal_sp_th_${tag}`,
-        { diameter: 0.028, height: 0.034, tessellation: 16 },
-        scene,
-      );
-      flangeB.position.y = 0.003;
-      thread.position.y = 0.023;
-      flangeT.position.y = 0.043;
-      flangeB.material = teakTrim;
-      flangeT.material = teakTrim;
-      thread.material = threadMat;
-      for (const p of [flangeB, flangeT, thread]) {
-        p.parent = spNode;
-        p.isPickable = true;
-        sewParts.push(p);
-      }
-    };
-    addSpool("red", [-0.095, topY, 0.085], [0, 0.3, 0], threadRed);
-    addSpool("indigo", [-0.04, topY + 0.017, 0.105], [Math.PI / 2, 0.65, 0], threadIndigo);
-
-    // Tarnished brass thimble
-    addPart(
-      CreateCylinder(
-        "vreal_sew_thimble",
-        { diameterTop: 0.015, diameterBottom: 0.02, height: 0.024, tessellation: 14 },
-        scene,
-      ),
-      brassAged,
-      [0.042, topY + 0.012, -0.055],
-    );
-
-    // Velvet burgundy pincushion in brass cup with fine steel needle pins
-    addPart(
-      CreateCylinder(
-        "vreal_sew_pin_cup",
-        { diameterTop: 0.056, diameterBottom: 0.046, height: 0.018, tessellation: 18 },
-        scene,
-      ),
-      brassAged,
-      [0.088, topY + 0.009, 0.068],
-    );
-    addPart(
-      CreateSphere(
-        "vreal_sew_pin_velvet",
-        { diameterX: 0.058, diameterY: 0.036, diameterZ: 0.058, segments: 14 },
-        scene,
-      ),
-      cushionMat,
-      [0.088, topY + 0.024, 0.068],
-    );
-    for (const [pi, dx, dz, rx, rz] of [
-      [0, -0.01, 0.008, 0.35, 0.25],
-      [1, 0.012, -0.006, -0.28, -0.32],
-      [2, 0.003, 0.012, 0.4, -0.18],
-    ] as const) {
-      addPart(
-        CreateCylinder(
-          `vreal_sew_pin_${pi}`,
-          { diameter: 0.0018, height: 0.034, tessellation: 6 },
-          scene,
-        ),
-        steelDark,
-        [0.088 + dx, topY + 0.044, 0.068 + dz],
-        [rx, 0, rz],
-      );
-      addPart(
-        CreateSphere(`vreal_sew_pinhead_${pi}`, { diameter: 0.006, segments: 8 }, scene),
-        brassAged,
-        [0.088 + dx * 1.45, topY + 0.059, 0.068 + dz * 1.45],
-      );
-    }
+    buildSewingBox(scene, sewRoot, maxLights);
 
     const mergedSew = mergeRigidHierarchy(sewRoot, { pickable: true });
     for (const sp of mergedSew) container.meshes.push(sp);
@@ -1997,8 +1758,9 @@ export function applyVillageRealisticUpgrades(
     limeDish.isPickable = false;
     createdMeshes.push(limeDish);
 
-    // Two crisp, smoothly turned glazed ceramic noodle bowl stacks seated cleanly on the
-    // brushed-steel counter (`y = 1.578`) with generous visible separation from the soup pot!
+    // Two crisp, smoothly turned glazed ceramic noodle bowl stacks seated on the brushed-steel
+    // counter (`y = 1.578`), along its front edge: clear of the display case's corner post
+    // (x 0.08), of the soup pot, and of each other.
     const rB = 0.062;
     const hB = 0.048;
     const bowlProfile = [
@@ -2015,8 +1777,8 @@ export function applyVillageRealisticUpgrades(
       new Vector3(0.0, 0.008, 0),
     ];
     const stackSpecs: readonly [string, number, number, number][] = [
-      ["front", 0.115, 57.59, 5],
-      ["rear", 0.095, 57.775, 4],
+      ["front", 0.175, 57.565, 5],
+      ["rear", 0.345, 57.56, 4],
     ];
     for (const [tag, sx, sz, count] of stackSpecs) {
       for (let bk = 0; bk < count; bk++) {

@@ -1,7 +1,7 @@
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
@@ -59,6 +59,14 @@ export class HousePoltergeist {
   private knockDoorMesh: AbstractMesh | null = null;
   private knockDoorRestPos: Vector3 | null = null;
   private knockDoorRestRotY = 0;
+  /** Kanha's rocking chair, rocking by itself: harder whenever Sora is not looking at it. */
+  private chair: TransformNode | null = null;
+  private chairRest: Quaternion | null = null;
+  private chairPhase = 0;
+  private chairSwing = 0.03;
+  private chairLastSign = 0;
+  private readonly toChair = new Vector3();
+  private readonly gaze = new Vector3();
 
   constructor(
     private readonly game: Game,
@@ -99,6 +107,50 @@ export class HousePoltergeist {
       this.knockDoorRestPos = door.position.clone();
       this.knockDoorRestRotY = door.rotation.y;
     }
+    const chair = scene.getTransformNodeByName("kanha_rocking_chair");
+    if (chair) {
+      this.chair = chair;
+      this.chairRest = (
+        chair.rotationQuaternion ?? Quaternion.FromEulerVector(chair.rotation)
+      ).clone();
+    }
+  }
+
+  /**
+   * Nobody sits in Kanha's chair, yet it never quite stops. Watched, it settles to a slow sway;
+   * with Sora's back to it (or her lamp turned away) it rocks harder, the runners creaking at
+   * each end of the swing, and it is still rocking hard when she turns round.
+   */
+  private rockChair(dt: number): void {
+    const chair = this.chair;
+    const rest = this.chairRest;
+    if (!chair || !rest) return;
+    const cam = this.game.camera;
+    chair.getAbsolutePosition().subtractToRef(cam.globalPosition, this.toChair);
+    const distance = this.toChair.length();
+    if (distance > 14) return;
+    cam.getDirectionToRef(Vector3.Forward(), this.gaze);
+    const watched = Vector3.Dot(this.gaze, this.toChair) / Math.max(distance, 1e-3) > 0.55;
+    // Unwatched, the swing builds within a couple of seconds; watched, it dies away slowly.
+    const target = watched ? 0.028 : distance < 7 ? 0.085 : 0.05;
+    const rate = target > this.chairSwing ? 0.9 : 0.12;
+    this.chairSwing += (target - this.chairSwing) * Math.min(1, dt * rate);
+    this.chairPhase += (dt * (Math.PI * 2)) / 1.9;
+    const tilt = Math.sin(this.chairPhase) * this.chairSwing;
+    // The rockers run along the chair's own z: it pitches about its own x.
+    const pitch = Quaternion.RotationAxis(Vector3.RightReadOnly, tilt);
+    chair.rotationQuaternion = rest.multiply(pitch);
+    const sign = Math.sign(Math.cos(this.chairPhase));
+    if (sign !== this.chairLastSign) {
+      this.chairLastSign = sign;
+      if (this.chairSwing > 0.045 && distance < 9)
+        this.villageAudio?.play(
+          "woodCreak",
+          chair.getAbsolutePosition(),
+          0.35 + this.chairSwing * 4,
+          0.82,
+        );
+    }
   }
 
   get active(): boolean {
@@ -107,6 +159,7 @@ export class HousePoltergeist {
 
   update(dt: number): void {
     this.time += dt;
+    this.rockChair(dt);
     if (this.runs.length === 0) return;
     const remaining: ActiveRun[] = [];
     for (const run of this.runs) {
