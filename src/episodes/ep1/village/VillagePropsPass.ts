@@ -8,6 +8,7 @@ import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { TurnedWork, type Turn } from "@/shared/TurnedWork";
 import { dropPieces, keepFaces, LevelParts, pieces } from "./LevelParts";
+import { HUT_LAMP, HUT_LAMP_FLAME } from "../data/villageHaunts";
 import { applyShopPropsPass } from "./ShopPropsPass";
 import { buildYardGate } from "./YardGate";
 
@@ -24,7 +25,8 @@ import { buildYardGate } from "./YardGate";
  * - the hall's little offering table is a size bigger, and what is on it stands apart;
  * - no hurricane lantern hangs from nothing or sits in a wall: Vuthy's is hung on a proper
  *   wall hook, and any other that neither hangs from something nor stands on something is
- *   given a chain up to the beam above it.
+ *   given a chain up to the beam above it;
+ * - an oil lamp stands in the servants' hut's doorway.
  */
 export function applyVillagePropsPass(
   scene: Scene,
@@ -37,6 +39,7 @@ export function applyVillagePropsPass(
   redoWaterBowls(kit);
   spreadOfferingTable(kit);
   hangLanterns(kit);
+  lampInHutDoorway(kit);
   buildYardGate(scene, container, parts);
   // The floor under a point, looking past the shops' merged goods.
   const goods = new Set<AbstractMesh>(kit.meshes(/^vroad_goods_/));
@@ -46,6 +49,22 @@ export function applyVillagePropsPass(
   });
   parts.surfacer.sweep(container);
   return kit.movedFlames;
+}
+
+/** The oil lamp in the servants' hut's doorway: lit only while she combs her hair (PreaySightings). */
+function lampInHutDoorway(kit: Kit): void {
+  const body = kit.mesh("vintage_oil_lamp.003");
+  if (!body) return;
+  const b = kit.box(body);
+  const move = HUT_LAMP.subtract(new Vector3(b.centre.x, b.lo.y, b.centre.z));
+  for (const [part, name] of [
+    ["vintage_oil_lamp.003", "hut_lamp_body"],
+    ["vintage_oil_lamp_glass.003", "hut_lamp_glass"],
+    ["vintage_oil_lamp_flame.003", HUT_LAMP_FLAME],
+  ]) {
+    const mesh = kit.mesh(part);
+    if (mesh) kit.carry(mesh, name, Matrix.Translation(move.x, move.y, move.z));
+  }
 }
 
 /**

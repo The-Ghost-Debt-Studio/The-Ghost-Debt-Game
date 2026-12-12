@@ -15,6 +15,7 @@ import { softFalloff, useSoftFalloff } from "@/render/softLampFalloff";
 import { applyRainWetness } from "@/render/surfaceDetail";
 import { FARM_STORM_GAP, Lightning } from "@/render/weather/Lightning";
 import { DAWN_LOOK } from "@/render/nightLook";
+import { gutter } from "@/shared/motion/flicker";
 import { VILLAGE_NIGHT } from "../data/villageLook";
 
 /**
@@ -298,23 +299,24 @@ export class VillageLights {
    */
   wick = 1;
   private blackoutRemaining = 0;
-  private blackoutDuration = 0.45;
   private flickerBurstRemaining = 0;
+  /** 0–1: how far the flames near Sora are out, and how badly they gutter. */
+  private snuffed = 0;
+  private guttering = 0;
   private fogPickTimer = 0;
   private readonly gusts: number[] = [];
   private readonly warmLamp = Color3.FromHexString("#FFD4A0");
 
   /**
-   * Brief pitch-black lamp & nearby-bulb blackout cut for Asian horror vanishes/lunges:
-   * drops Sora's flame to near-zero embers for `seconds`, then sputters back alive.
+   * Puts out Sora's flame and those near her for `seconds`; then they catch again, guttering,
+   * over the better part of a second.
    */
   blackout(seconds = 0.44): void {
-    this.blackoutDuration = Math.max(0.2, seconds);
-    this.blackoutRemaining = Math.max(this.blackoutRemaining, this.blackoutDuration);
-    this.flickerBurstRemaining = Math.max(this.flickerBurstRemaining, this.blackoutDuration + 0.55);
+    this.blackoutRemaining = Math.max(this.blackoutRemaining, seconds, 0.2);
+    this.flickerBurstRemaining = Math.max(this.flickerBurstRemaining, this.blackoutRemaining + 0.7);
   }
 
-  /** Violent electrical/wick stutter burst without full blackout (doorway crossings, whispers). */
+  /** The flames near her gutter for a while, without going out (shared/motion/flicker.ts). */
   flickerBurst(seconds = 0.9): void {
     this.flickerBurstRemaining = Math.max(this.flickerBurstRemaining, seconds);
   }
@@ -327,8 +329,12 @@ export class VillageLights {
       this.blackoutRemaining = Math.max(0, this.blackoutRemaining - dt);
     if (this.flickerBurstRemaining > 0)
       this.flickerBurstRemaining = Math.max(0, this.flickerBurstRemaining - dt);
-    const inBlackout = this.blackoutRemaining > 0;
-    const burst = this.flickerBurstRemaining > 0;
+    const out = this.blackoutRemaining > 0;
+    this.snuffed += ((out ? 1 : 0) - this.snuffed) * (1 - Math.exp(-dt * (out ? 26 : 5)));
+    const unsteady = this.flickerBurstRemaining > 0;
+    this.guttering +=
+      ((unsteady ? 1 : 0) - this.guttering) * (1 - Math.exp(-dt * (unsteady ? 14 : 4)));
+    const troubled = this.snuffed > 0.004 || this.guttering > 0.004;
     const eyePos = this.camera.globalPosition;
     // Flames are never steady (Art Bible); each one out of step with the others. The
     // funeral's (under the house now: fu_) dim as the corner incense burns down and go
@@ -339,7 +345,7 @@ export class VillageLights {
       const meta = this.flameMeta[i];
       const d2 = Vector3.DistanceSquared(eyePos, light.position);
       // Skip per-frame flicker trig on distant flames deep in the fog (> 36 m away)
-      if (d2 > 1296 && !inBlackout && !burst && !meta.funeral) continue;
+      if (d2 > 1296 && !meta.funeral) continue;
       const p = this.phases[i];
       const hanging = !meta.funeral
         ? 1
@@ -358,13 +364,8 @@ export class VillageLights {
         flicker *= 1 - g * (0.4 + 0.2 * Math.sin(t * 31 + p * 3));
       }
       if (this.wick < 1 && d2 < 225) flicker *= this.wick;
-      if ((inBlackout || burst) && d2 < 225) {
-        flicker *= inBlackout
-          ? 0.04
-          : Math.sin(t * 58 + p) > -0.15
-            ? 0.22 + 0.78 * Math.abs(Math.sin(t * 31 + p))
-            : 0.06;
-      }
+      if (troubled && d2 < 225)
+        flicker *= (1 - 0.97 * this.snuffed) * (1 - this.guttering * (1 - gutter(t, p)));
       light.intensity =
         meta.base *
         (this.practicalLevels.get(light.name) ?? 1) *
@@ -386,12 +387,8 @@ export class VillageLights {
     this.lamp.diffuse.copyFrom(this.warmLamp);
     let sputter =
       chill > 0.05 ? 1 - chill * (0.1 + 0.14 * Math.abs(Math.sin(t * 9.3) * Math.cos(t * 4.7))) : 1;
-    if (inBlackout) {
-      sputter = 0.02;
-    } else if (burst) {
-      const stutter = Math.sin(t * 64) * Math.cos(t * 29);
-      sputter *= stutter > -0.25 ? 0.55 + 0.45 * Math.abs(stutter) : 0.12;
-    }
+    if (troubled)
+      sputter *= (1 - 0.98 * this.snuffed) * (1 - 0.8 * this.guttering * (1 - gutter(t)));
     this.lamp.intensity =
       LAMP_INTENSITY *
       this.lampFlame *

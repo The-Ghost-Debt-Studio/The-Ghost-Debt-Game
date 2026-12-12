@@ -20,6 +20,8 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import type { Scene } from "@babylonjs/core/scene";
+import { Lean } from "@/shared/motion/lean";
+import { approach, easeBetween } from "@/shared/motion/spring";
 import type { Game } from "@/core/Game";
 import { seededRandom } from "@/audio/synth";
 import type { VillageLights } from "../act1/VillageLights";
@@ -42,6 +44,23 @@ import {
 const CLOTH_GRID = { u: 34, v: 30 } as const;
 /** The drawn shadow's size at 1:1 (m): a woman 1.62 m tall, with room round her. */
 const SHADOW_SIZE = { width: 1.1, height: 2.2 } as const;
+
+/** The nail Sok's picture hangs from, over the wreath (funeral_under.py: WREATH). */
+const PORTRAIT_TOP = new Vector3(-1.5, 1.72, -16.07);
+/** How strongly the lamp outside shows through the side cloth. */
+const CLOTH_GLOW = 0.36;
+/** The two vases on the monks' table: their feet, and how they tip (s, radians). */
+const VASES = {
+  y: 0.61,
+  z: -15.95,
+  foot: 0.06,
+  lean: 0.34,
+  out: 0.7,
+  hangs: 0.9,
+  falls: 0.2,
+} as const;
+/** The monks' cup (s): it rattles, slides `reach` m across the table; then the cushion rises. */
+const CUP = { rattles: 0.9, slides: 1.1, rises: 2.3, reach: 0.2 } as const;
 
 /**
  * Beat 3: the vigil's small wrong things, at the funeral under the house.
@@ -67,6 +86,23 @@ export class VigilWrongness {
   private threadOut: Float32Array | null = null;
   private threadWorld: Vector3[] = [];
   private threadAt = -1;
+  private threadLoose = false;
+  private cupNode!: TransformNode;
+  private cupAt = -1;
+  private cupTicks = 0;
+  private leaning: {
+    lean: Lean;
+    start: number;
+    seconds: number;
+    angle: (since: number) => number;
+    step: (since: number) => void;
+  } | null = null;
+  /** A sound of the vigil's own (VillageHorrorDirector). */
+  sound: (
+    kind: "woodCreak" | "panelTap" | "lockClick" | "ghostWhisper" | "doorPound",
+    at: Vector3,
+    volume: number,
+  ) => void = () => {};
   private readonly threadInv = new Matrix();
   private readonly threadP = new Vector3();
   private readonly threadL = new Vector3();
@@ -81,7 +117,13 @@ export class VigilWrongness {
   private readonly shadowShape: HTMLCanvasElement;
   private readonly clothLight: DynamicTexture;
   private shadowAt = -1;
+  /** 0–1: how far the light through the cloth has taken over from the light on it. */
+  private backlit = 0;
+  private clothAlbedo: Color3 | null = null;
   private shadowRetreat = -1;
+  /** How far out she was, and how far into the cloth, when she began to draw back. */
+  private shadowFrom = 0.32;
+  private shadowBreath = 0;
   private outsideLamp: PointLight | null = null;
   private bulbMeshes: { mesh: AbstractMesh; base: Color3; intensity: number }[] = [];
 
@@ -200,6 +242,8 @@ export class VigilWrongness {
     if (!near && this.steam.isStarted() && this.steam.getActiveCount() === 0) this.steam.stop();
     else if (near && !this.steam.isStarted()) this.steam.start();
     this.stepThread(t);
+    this.stepCup(t);
+    this.stepLeaning(t);
     if (this.cushionAt >= 0) {
       const risen = cushionRise(t - this.cushionAt);
       this.dentCushion(1 - risen);
@@ -208,9 +252,10 @@ export class VigilWrongness {
     this.stepShadow(t, dt, sora);
     this.stepPower(t);
     // The yard lamp's flame, alive.
+    this.lightCloth(dt);
     if (this.outsideLamp) {
       const flicker = 0.9 + 0.06 * Math.sin(t * 7.9) + 0.04 * Math.sin(t * 17.3);
-      this.outsideLamp.intensity = 1.25 * flicker;
+      this.outsideLamp.intensity = 1.25 * flicker * (1 + 0.9 * this.backlit);
       const glow = this.clothMaterial.emissiveTexture;
       if (glow) glow.level = 0.85 + 0.08 * Math.sin(t * 7.9) + 0.04 * Math.sin(t * 17.3);
     }
@@ -220,6 +265,8 @@ export class VigilWrongness {
   /** The thread is drawn in towards the coffin and trembles. */
   pullThread(): void {
     this.threadAt = this.time;
+    this.threadLoose = false;
+    this.sound("woodCreak", COFFIN, 1.3);
   }
 
   private prepareThread(mesh: Mesh): void {
@@ -246,6 +293,12 @@ export class VigilWrongness {
     if (!mesh || !base || !out || this.threadAt < 0) return;
     const since = t - this.threadAt;
     const pull = threadPull(since);
+    if (since > 2.3 && !this.threadLoose) {
+      this.threadLoose = true;
+      this.sound("doorPound", COFFIN, 1.35);
+      this.swingPortrait(t);
+      this.lights.flickerBurst(0.4);
+    }
     mesh.getWorldMatrix().invertToRef(this.threadInv);
     const inv = this.threadInv;
     const x0 = COFFIN.x - 1.28,
@@ -259,23 +312,136 @@ export class VigilWrongness {
       // the coffin) and down, the thread straight from there to each stake.
       const kink = u < 0.58 ? u / 0.58 : (1 - u) / 0.42;
       const tremble = pull > 0 ? 0.0045 * Math.sin(since * 47 + u * 7) * kink : 0;
-      p.set(w.x, w.y - 0.07 * pull * kink + tremble, w.z - 0.1 * pull * kink);
+      // Let go, it sings like a plucked string until it is still.
+      const loose = since - 2.5;
+      const twang =
+        loose > 0
+          ? 0.026 * Math.exp(-loose * 3.2) * Math.sin(loose * 38) * Math.sin(Math.PI * u)
+          : 0;
+      p.set(w.x, w.y - 0.13 * pull * kink + tremble + twang, w.z - 0.26 * pull * kink);
       Vector3.TransformCoordinatesToRef(p, inv, l);
       out[i] = l.x;
       out[i + 1] = l.y;
       out[i + 2] = l.z;
     }
     mesh.updateVerticesData("position", out);
-    if (since > 3.2) {
+    if (since > 4.4) {
       mesh.updateVerticesData("position", base);
       this.threadAt = -1;
     }
   }
 
   // ------------------------------------------------------------------ the monks' place
-  /** The cushion begins to rise out of its dent. */
+  /** Whoever sits there pushes the cup away across the table, and gets up off the cushion. */
   riseCushion(): void {
-    if (this.cushionAt < 0) this.cushionAt = this.time;
+    if (this.cupAt >= 0) return;
+    this.cupAt = this.time;
+    this.cupTicks = 0;
+  }
+
+  /** Let go, the thread's stakes jolt the wreath: Sok's picture swings on its stand till it is still. */
+  private swingPortrait(t: number): void {
+    const scene = this.game.scene;
+    const nodes = [
+      "sok_animated_portrait",
+      "portrait_sok",
+      "fu_wreath_flowers",
+      "fu_wreath_bow_l",
+      "fu_wreath_bow_r",
+      "fu_wreath_bow",
+    ]
+      .map((name) => scene.getTransformNodeByName(name) ?? scene.getMeshByName(name))
+      .filter((node) => !!node);
+    const own = nodes.filter(
+      (node) => !nodes.some((other) => other !== node && node.isDescendantOf(other)),
+    );
+    this.leaning?.lean.rest();
+    const taps = [0.63, 1.26, 1.89, 2.51];
+    this.leaning = {
+      lean: new Lean(own, PORTRAIT_TOP, Vector3.Forward()),
+      start: t,
+      seconds: 5,
+      angle: (s) => 0.3 * Math.sin(s * 5) * Math.exp(-s * 0.75) * easeBetween(5, 3.6, s),
+      step: (s) => {
+        while (taps.length && s >= taps[0]) {
+          taps.shift();
+          this.sound("panelTap", PORTRAIT_TOP, 0.5 + taps.length * 0.22);
+        }
+      },
+    };
+  }
+
+  /** Both vases lean out over the table's edge towards Sora, hang there, and drop back with a thud. */
+  private tipVases(t: number): void {
+    const scene = this.game.scene;
+    const nodes = [...scene.meshes, ...scene.transformNodes].filter((node) =>
+      /^fu_monks_(flowers_[-.\d]+|things_fu_lacquer_vase)$/.test(node.name),
+    );
+    const side = this.game.player.feet.z > VASES.z ? 1 : -1;
+    const { out, hangs, falls } = VASES;
+    const back = out + hangs + falls;
+    let thuds = 0;
+    this.leaning?.lean.rest();
+    this.leaning = {
+      lean: new Lean(
+        nodes,
+        new Vector3(1.5, VASES.y, VASES.z + side * VASES.foot),
+        Vector3.Right(),
+      ),
+      start: t,
+      seconds: back + 0.9,
+      angle: (s) => {
+        if (s < out + hangs)
+          return (
+            side *
+            (VASES.lean * easeBetween(0, out, s) +
+              0.018 * Math.sin(s * 11) * easeBetween(0, out, s))
+          );
+        if (s < back) return side * VASES.lean * (1 - ((s - out - hangs) / falls) ** 2);
+        // It rocks on its foot: only ever tipping the same way, for the table is under it.
+        const after = s - back;
+        return side * 0.07 * Math.exp(-after * 5) * Math.abs(Math.sin(after * 11));
+      },
+      step: (s) => {
+        if (s < back + thuds * 0.286 || thuds > 1) return;
+        this.sound(thuds ? "panelTap" : "doorPound", MONKS.cup, thuds ? 0.9 : 1.2);
+        if (!thuds) this.lights.flickerBurst(0.45);
+        thuds++;
+      },
+    };
+  }
+
+  private stepLeaning(t: number): void {
+    const run = this.leaning;
+    if (!run) return;
+    const since = t - run.start;
+    run.step(since);
+    if (since < run.seconds) return run.lean.turn(run.angle(since));
+    run.lean.rest();
+    this.leaning = null;
+  }
+
+  private stepCup(t: number): void {
+    if (this.cupAt < 0) return;
+    const { rattles, slides, rises } = CUP;
+    const since = t - this.cupAt;
+    // It chatters in its saucer, then both go across the cloth and stop dead.
+    const shiver =
+      easeBetween(0, 0.25, since) *
+      (1 - easeBetween(rattles + slides, rattles + slides + 0.2, since));
+    this.cupNode.position.x = -CUP.reach * easeBetween(rattles, rattles + slides, since);
+    this.cupNode.position.y = 0.0022 * shiver * Math.abs(Math.sin(since * 31));
+    this.cupNode.position.z = 0.0016 * shiver * Math.sin(since * 47);
+    (this.steam.emitter as Vector3).x = MONKS.cup.x + this.cupNode.position.x;
+    if (since < rattles + slides && since >= this.cupTicks * 0.16) {
+      this.cupTicks++;
+      this.sound("lockClick", MONKS.cup, 0.55 + 0.4 * shiver);
+    }
+    if (since < rises) return;
+    this.cupAt = -1;
+    this.cushionAt = t;
+    this.sound("woodCreak", MONKS.cushion, 1.35);
+    this.tipVases(t);
   }
 
   private cup(scene: Scene): void {
@@ -396,7 +562,12 @@ export class VigilWrongness {
     surface.rotation.x = Math.PI / 2;
     surface.position.set(at.x, at.y + 0.065, at.z);
     surface.material = tea;
-    for (const m of [saucer, body, lip, handle, surface]) m.isPickable = false;
+    this.cupNode = new TransformNode("monks_cup_set", scene);
+    for (const m of [saucer, body, lip, handle, surface]) {
+      m.isPickable = false;
+      m.parent = this.cupNode;
+    }
+    if (this.game.flags.get("ep1.haunt.monks", false)) this.cupNode.position.x = -CUP.reach;
   }
 
   private cupSteam(scene: Scene): ParticleSystem {
@@ -559,6 +730,12 @@ export class VigilWrongness {
     if (this.shadowAt >= 0) return;
     this.shadowAt = this.time;
     this.shadowRetreat = -1;
+    this.sound("ghostWhisper", new Vector3(CLOTH.x, 1.5, (CLOTH.z0 + CLOTH.z1) / 2), 1.3);
+  }
+
+  /** One of the vigil's smaller things is going on. */
+  get stirring(): boolean {
+    return !!this.leaning || this.threadAt >= 0 || this.cupAt >= 0;
   }
 
   get shadowShowing(): boolean {
@@ -630,7 +807,7 @@ export class VigilWrongness {
     // Physically calibrated warm lantern backlight through the cotton with crisp silhouette contrast
     mat.emissiveTexture = clothGlow(scene);
     mat.emissiveColor = Color3.White();
-    mat.emissiveIntensity = 0.36;
+    mat.emissiveIntensity = CLOTH_GLOW;
     mat.maxSimultaneousLights = 8;
     mesh.material = mat;
     mesh.isPickable = false;
@@ -940,6 +1117,21 @@ export class VigilWrongness {
     this.outsideLamp = light;
   }
 
+  /**
+   * As she comes, the lamp outside flares up and the cloth is lit from behind: by Sora's lantern
+   * alone, held in front of it, her shadow would hardly show.
+   */
+  private lightCloth(dt: number): void {
+    const goal = this.shadowAt >= 0 ? 1 : 0;
+    if (this.backlit === goal) return;
+    this.backlit += (goal - this.backlit) * approach(goal ? 1.6 : 1.1, dt);
+    if (Math.abs(goal - this.backlit) < 0.004) this.backlit = goal;
+    const mat = this.clothMaterial;
+    this.clothAlbedo ??= mat.albedoColor.clone();
+    this.clothAlbedo.scaleToRef(1 - 0.84 * this.backlit, mat.albedoColor);
+    mat.emissiveIntensity = CLOTH_GLOW * (1 + 2.4 * this.backlit);
+  }
+
   private stepShadow(t: number, dt: number, sora: Vector3): void {
     if (this.shadowAt < 0) return;
     const since = t - this.shadowAt;
@@ -951,11 +1143,12 @@ export class VigilWrongness {
     let breath = 0;
     if (this.shadowRetreat >= 0) {
       const k = Math.min(1, (t - this.shadowRetreat) / withdraw);
-      x = 0.32 + (1.05 - 0.32) * k * k;
+      breath = this.shadowBreath * (1 - easeBetween(0, 0.35, k));
+      x = this.shadowFrom + (1.05 - this.shadowFrom) * easeBetween(0, 1, k);
       if (k >= 1) return this.endShadow();
     } else if (since < comeIn) {
       const k = since / comeIn;
-      x = 1.05 - 0.73 * (1 - (1 - k) * (1 - k));
+      x = 1.05 - 0.73 * easeBetween(0, 1, k);
     } else if (since < comeIn + lean) {
       const k = (since - comeIn) / lean;
       x = 0.32 - 0.2 * k * k * (3 - 2 * k);
@@ -965,9 +1158,13 @@ export class VigilWrongness {
       breath = 1;
     } else {
       const k = Math.min(1, (since - comeIn - lean - stay) / goOut);
-      x = 0.12 + 0.93 * k * k;
+      x = 0.12 + 0.93 * easeBetween(0, 1, k);
       breath = 1 - k;
       if (k >= 1) return this.endShadow();
+    }
+    if (this.shadowRetreat < 0) {
+      this.shadowFrom = x;
+      this.shadowBreath = breath;
     }
     // Where she stands: on the line from the lamp through the cloth's middle. The lamp
     // throws her shadow onto the cloth grown by `f`, from the lamp's own height.
@@ -977,12 +1174,14 @@ export class VigilWrongness {
     const sway = 0.012 * Math.sin(t * 0.7) + 0.006 * Math.sin(t * 1.9);
     // Faint and spread out far from the cloth, dark and sharp against it as her face & hands press in.
     const dark = Math.max(0, Math.min(1, (1.15 - x) / 1.0));
+    // Nothing of her at the furthest: she comes up out of the lamplight and goes back into it.
+    const drawn = easeBetween(1.05, 0.8, x);
     this.paintCloth({
       feetY: lamp.y + (0 - lamp.y) * f,
       z: lamp.z + (CLOTH.stand.z - lamp.z) * f + sway * f,
       f,
       lift: 1 + 0.006 * Math.sin(t * 1.6) * breath,
-      alpha: 0.26 + 0.7 * dark ** 1.15,
+      alpha: drawn * (0.26 + 0.7 * dark ** 1.15),
     });
     // The cloth bellies out towards Sora where her face and both palms press in, breathing.
     this.bellyCloth(breath, t, f);

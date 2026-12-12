@@ -1,7 +1,8 @@
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
-import { Ray } from "@babylonjs/core/Culling/ray";
+import type { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
+import { PhysicsRaycastResult } from "@babylonjs/core/Physics/physicsRaycastResult";
+import { behindLeaves, type LeafScreen } from "@/shared/sight";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Game } from "@/core/Game";
 import type { NightLife } from "../act1/NightLife";
@@ -13,7 +14,10 @@ import type { VillageVoice } from "../audio/VillageVoice";
 import {
   HOUSE_DOORWAY_SPOT,
   HOUSE_FLOOR,
+  COFFIN,
+  MONKS,
   PACE,
+  THREAD_NEAR_Z,
   POWER,
   bowlClatterDue,
   clothDue,
@@ -29,6 +33,7 @@ import {
   photoDropDue,
   threadDue,
   walkwayDue,
+  walkwayStands,
   wardrobeKnockDue,
   wellHeardDue,
   type VillageHauntId,
@@ -84,13 +89,22 @@ export class VillageHorrorDirector {
   private lastDetail = -Infinity;
   private lastIndoorScare = -Infinity;
   private lastIndoorDetail = -Infinity;
+  /** When something was last going on, and how long Sora has been free to see anything. */
+  private lastStir = -Infinity;
+  private free = 0;
+  /** The sighting that is playing, until it is over. */
+  private showing: VillageHauntId | null = null;
+  /** When Sora's view of each place was last tried: a few rays, not every frame. */
+  private readonly tried = new Map<VillageHauntId, number>();
   private houseTime = 0;
   private vigilTime = 0;
   /** The first seal is broken: no more ghosts tonight, nor in the morning. */
   private over = false;
   private readonly forward = new Vector3();
-  private readonly sightDir = new Vector3();
-  private readonly sightRay = new Ray(Vector3.Zero(), Vector3.Forward(), 1);
+  private readonly misses = new Map<VillageHauntId, number>();
+  private readonly sightTo = new Vector3();
+  private readonly threadAt = new Vector3(COFFIN.x, 0.6, THREAD_NEAR_Z);
+  private readonly sightHit = new PhysicsRaycastResult();
 
   constructor(
     private readonly game: Game,
@@ -103,6 +117,7 @@ export class VillageHorrorDirector {
     private readonly night: NightLife,
     private readonly vigil: Vigil,
     voice: VillageVoice | null = null,
+    private readonly screens: readonly LeafScreen[] = [],
   ) {
     this.road = new RoadLife(game);
     this.sightings = new PreaySightings(
@@ -119,6 +134,9 @@ export class VillageHorrorDirector {
     this.neakTaSeat = new NeakTaSeat(game, lights, groundAt, villageAudio);
     this.neakTaShout = new NeakTaShout(game, lights, neakTa, groundAt, villageAudio, voice);
     if (game.flags.get(NEAK_TA_SHOUTS, false)) night.hushDogs();
+    this.sightings.sees = this.poltergeist.sees = (point) => this.sees(point);
+    this.poltergeist.onMissed = (id) => this.missed(id);
+    this.vigilWrong.sound = (kind, at, volume) => villageAudio?.play(kind, at, volume);
     if (import.meta.env.DEV) (window as unknown as { haunts: VillageHorrorDirector }).haunts = this;
   }
 
@@ -196,7 +214,13 @@ export class VillageHorrorDirector {
     this.jar.update(dt);
     if (this.over) return;
     if (g.cutscene) {
-      if (this.sightings.active) this.sightings.cancel();
+      if (this.sightings.active) {
+        // Broken off before she was seen: it has not happened, and may still.
+        if (this.showing && !this.sightings.seen) g.flags.set(hauntFlag(this.showing), false);
+        this.sightings.cancel();
+      }
+      this.showing = null;
+      this.lastStir = this.time;
       this.neakTaSeat.cancel();
       this.neakTaShout.cancel();
       return;
@@ -206,6 +230,20 @@ export class VillageHorrorDirector {
     this.sightings.update(dt);
     if (onHouseFloor(feet)) this.houseTime += dt;
     if (this.vigilRunning) this.vigilTime += dt;
+    if (!this.sightings.active) {
+      // Given up in the dark, with nowhere clear to stand.
+      if (this.showing && !this.sightings.seen) this.missed(this.showing);
+      this.showing = null;
+    }
+    if (this.active || this.poltergeist.active || this.vigilWrong.stirring)
+      this.lastStir = this.time;
+    const occupied =
+      suppressed ||
+      g.satchel.isOpen ||
+      !!g.sketchbook?.isOpen ||
+      !!g.sketchbook?.isBusy ||
+      !!g.inspecting;
+    this.free = occupied ? 0 : this.free + dt;
     if (suppressed || g.threatActive || g.hiding || this.time < PACE.opening) return;
 
     if (this.neakTaDue > 0 && !this.active) {
@@ -217,6 +255,9 @@ export class VillageHorrorDirector {
         return;
       }
     }
+
+    // Never behind an open book, nor the moment it shuts.
+    if (this.free < PACE.free) return;
 
     if (
       !this.active &&
@@ -235,7 +276,13 @@ export class VillageHorrorDirector {
     const flags = g.flags;
     const done = (id: VillageHauntId) => flags.get(hauntFlag(id), false);
     const mark = (id: VillageHauntId) => flags.set(hauntFlag(id), true);
-    const busy = this.active;
+    const show = (id: VillageHauntId, play: () => void) => {
+      mark(id);
+      play();
+      this.showing = id;
+    };
+    // One thing at a time, and a silence after each.
+    const busy = this.active || this.poltergeist.active || this.time - this.lastStir < PACE.breath;
     const sightingReady = !busy && this.time - this.lastSighting >= PACE.sighting;
     const detailReady = !busy && this.time - this.lastDetail >= PACE.detail;
     const indoorScareReady = !busy && this.time - this.lastIndoorScare >= PACE.indoorScare;
@@ -258,11 +305,19 @@ export class VillageHorrorDirector {
       this.sightings.hut();
       return;
     }
-    if (sightingReady && !done("walkway") && walkwayDue(feet, this.forward)) {
-      mark("walkway");
-      this.lastSighting = this.time;
-      this.sightings.walkway();
-      return;
+    if (
+      sightingReady &&
+      !done("walkway") &&
+      walkwayDue(feet, this.forward) &&
+      this.time - (this.tried.get("walkway") ?? -Infinity) > 0.2
+    ) {
+      this.tried.set("walkway", this.time);
+      const stand = walkwayStands(feet, this.forward).find((at) => this.clearTo(at));
+      if (stand) {
+        this.lastSighting = this.time;
+        show("walkway", () => this.sightings.walkway(stand));
+        return;
+      }
     }
 
     // 5. Inside the stilt house: genuine haunted jumpscares + physical poltergeist disturbances!
@@ -270,18 +325,21 @@ export class VillageHorrorDirector {
     //    - `housePass`: fast supernatural streak across the front hall or north corridor
     //    - `houseFlash`: close-up face-to-face lunge jumpscare after exploring upstairs
     //    - Unseen poltergeist knocks, clattering bowl, fallen shattered family photo
-    if (indoorScareReady && !done("houseDoorway") && houseDoorwayDue(feet, this.forward)) {
-      mark("houseDoorway");
+    if (
+      indoorScareReady &&
+      !done("houseDoorway") &&
+      houseDoorwayDue(feet, this.forward) &&
+      this.inSight("houseDoorway", HOUSE_DOORWAY_SPOT)
+    ) {
       this.lastIndoorScare = this.time;
-      this.sightings.houseDoorway(HOUSE_DOORWAY_SPOT);
+      show("houseDoorway", () => this.sightings.houseDoorway(HOUSE_DOORWAY_SPOT));
       return;
     }
     if (indoorScareReady && !done("housePass") && this.houseTime >= 4) {
       const route = housePassRoute(feet, this.forward);
-      if (route) {
-        mark("housePass");
+      if (route && this.inSight("housePass", route.from)) {
         this.lastIndoorScare = this.time;
-        this.sightings.housePass(route);
+        show("housePass", () => this.sightings.housePass(route));
         return;
       }
     }
@@ -291,10 +349,9 @@ export class VillageHorrorDirector {
       (this.houseTime >= 16 || flags.get("ep1.arrival.callComplete", false))
     ) {
       const flashSpot = houseFlashSpot(feet, this.forward);
-      if (flashSpot && this.inSightAtY(flashSpot, HOUSE_FLOOR)) {
-        mark("houseFlash");
+      if (flashSpot && this.inSight("houseFlash", flashSpot)) {
         this.lastIndoorScare = this.time;
-        this.sightings.houseJumpscare(flashSpot);
+        show("houseFlash", () => this.sightings.houseJumpscare(flashSpot));
         return;
       }
     }
@@ -335,13 +392,19 @@ export class VillageHorrorDirector {
       this.poltergeist.triggerOverheadSteps();
       return;
     }
-    if (detailReady && !done("thread") && this.vigilTime > 60 && threadDue(feet, this.forward)) {
+    if (
+      detailReady &&
+      !done("thread") &&
+      this.vigilTime > 60 &&
+      threadDue(feet, this.forward) &&
+      this.sees(this.threadAt)
+    ) {
       mark("thread");
       this.lastDetail = this.time;
       this.vigilWrong.pullThread();
       return;
     }
-    if (detailReady && !done("monks") && monksDue(feet, this.forward)) {
+    if (detailReady && !done("monks") && monksDue(feet, this.forward) && this.sees(MONKS.cup)) {
       mark("monks");
       this.lastDetail = this.time;
       this.vigilWrong.riseCushion();
@@ -362,34 +425,54 @@ export class VillageHorrorDirector {
   }
 
   /**
-   * Can Sora see a woman standing at `spot`? Lines from her eyes to the woman's head,
-   * chest and hips, each clear of the leaves, trunks and buildings in between.
+   * Can Sora see a woman standing at `spot`, asked a few times a second at most? Lines from her
+   * eyes to the woman's head, chest and hips, clear of the walls (their colliders) and the big
+   * plants (`screens`): the drawn meshes themselves are on the graphics card and stop no ray.
    */
-  private inSightAtY(spot: { x: number; z: number }, floorY: number): boolean {
-    const scene = this.game.scene;
+  private inSight(id: VillageHauntId, spot: Vector3): boolean {
+    if (this.time - (this.tried.get(id) ?? -Infinity) < 0.2) return false;
+    this.tried.set(id, this.time);
+    return this.clearTo(spot);
+  }
+
+  private clearTo(spot: Vector3): boolean {
     const eye = this.game.camera.globalPosition;
-    const blocks = (m: AbstractMesh) =>
-      m.isEnabled() &&
-      m.isVisible &&
-      m.visibility > 0.5 &&
-      m.getTotalVertices() > 0 &&
-      !/preay|^col_/.test(m.name);
     let clear = 0;
     for (const h of [1.7, 1.3, 0.95]) {
-      const dir = this.sightDir.set(spot.x - eye.x, floorY + h - eye.y, spot.z - eye.z);
-      const length = dir.length();
-      if (length < 0.45) {
+      this.sightTo.set(spot.x, spot.y + h, spot.z);
+      if (!behindLeaves(eye, this.sightTo, this.screens) && this.unwalled(eye, this.sightTo))
         clear++;
-        continue;
-      }
-      dir.scaleInPlace(1 / length);
-      this.sightRay.origin.copyFrom(eye);
-      this.sightRay.direction.copyFrom(dir);
-      this.sightRay.length = length - 0.4;
-      const hit = scene.pickWithRay(this.sightRay, blocks, true);
-      if (!hit?.hit) clear++;
     }
     return clear >= 2;
+  }
+
+  /** Is this point well inside Sora's view (not its edge), with nothing in front of it? */
+  private sees(point: Vector3): boolean {
+    const eye = this.game.camera.globalPosition;
+    point.subtractToRef(eye, this.sightTo);
+    const distance = this.sightTo.length();
+    if (Vector3.Dot(this.sightTo, this.forward) < 0.84 * distance) return false;
+    return !behindLeaves(eye, point, this.screens) && this.unwalled(eye, point);
+  }
+
+  /** Sora never looked: it has not happened, and will be tried again (three times at the most). */
+  private missed(id: VillageHauntId): void {
+    const times = (this.misses.get(id) ?? 0) + 1;
+    this.misses.set(id, times);
+    if (times < 3) this.game.flags.set(hauntFlag(id), false);
+  }
+
+  private unwalled(from: Vector3, to: Vector3): boolean {
+    const physics = this.game.scene.getPhysicsEngine() as PhysicsEngine | null;
+    if (!physics) return true;
+    physics.raycastToRef(from, to, this.sightHit);
+    const player = this.game.player.collisionShape;
+    return (
+      !this.sightHit.hasHit ||
+      this.sightHit.shape === player ||
+      this.sightHit.body?.shape === player ||
+      this.sightHit.hitDistance >= Vector3.Distance(from, to) - 0.4
+    );
   }
 
   /** The vigil is kept (after Mak Yey's call, before the footsteps upstairs). */
@@ -457,7 +540,9 @@ export class VillageHorrorDirector {
         this.sightings.stageAftermath("hut");
         break;
       case "walkway":
-        this.sightings.walkway();
+        this.sightings.walkway(
+          walkwayStands(this.game.player.feet, this.forward).find((at) => this.clearTo(at)),
+        );
         break;
       case "housePass":
         this.sightings.housePass({

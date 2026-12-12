@@ -1,3 +1,5 @@
+import { swell } from "@/shared/motion/flicker";
+import { easeBetween } from "@/shared/motion/spring";
 import { TAXI_GROUND_DROP, taxiDistance, taxiRoadHeading, taxiRoadPoint } from "./taxiMotion";
 
 export type TaxiPassKind = "crossing";
@@ -220,9 +222,12 @@ export function taxiVacuumDuck(t: number): number {
  * They sputter and plunge into pitch darkness right before the crossing so only lightning reveals her!
  */
 export function taxiElectrics(t: number): number {
-  const stutter = (s: number) => (Math.sin(s * 67) * Math.sin(s * 27.3 + 1) > -0.15 ? 1 : 0.08);
   const cross = taxiPassBeat(taxiPass("crossing"));
-  if (t > cross - 1.05 && t < cross - 0.03) return t < cross - 0.52 ? stutter(t) : 0;
+  // They sag, all but catch, and die: no strobing.
+  if (t > cross - 1.05 && t < cross - 0.03) {
+    const s = t - cross + 1.05;
+    return (1 - 0.85 * swell(s, 0, 0.12, 0.2, 0.32)) * (1 - easeBetween(0.38, 0.53, s));
+  }
   // Brief blackout right after swerve; when lamps come back the road is dead empty.
   if (t > cross + 0.34 && t < cross + 0.6) return 0;
   return 1;

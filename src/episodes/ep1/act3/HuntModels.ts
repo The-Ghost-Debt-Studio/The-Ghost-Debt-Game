@@ -19,7 +19,9 @@ import { buildKhmerJar, JAR_WARES } from "@/shared/KhmerJars";
 import { BARN_ARENA, HOUSE_ARENA, JARS } from "../data/hunt";
 import { LID_REST_OUT, LID_SEATED, LID_SECONDS, lidDirection, lidPose } from "./jarLid";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
-import { Preay, PREAY_EYE_HEIGHT } from "../entities/Preay";
+import { gutter } from "@/shared/motion/flicker";
+import { Preay } from "../entities/Preay";
+import { seize } from "../entities/seize";
 import { createLabelSleeve } from "../prologue/StudioKhmerProps";
 import { villageBrandTextureUrl, type VillageBrandId } from "../village/VillageBrandLibrary";
 
@@ -102,6 +104,7 @@ export class HuntModels {
   private previewPieces: TransformNode[] = [];
   private previewLight: PointLight | null = null;
   private chaseLight!: PointLight;
+  private letGo: (() => void) | null = null;
 
   constructor(
     private readonly scene: Scene,
@@ -418,38 +421,31 @@ export class HuntModels {
         twitch: surging ? 0.42 : 0.16,
       });
       if (eye) this.form.watch(eye);
-      const strobe = surging
-        ? 0.65 + 0.35 * Math.sin(seconds * 58)
-        : 0.45 + 0.28 * Math.sin(seconds * 28);
       this.chaseLight.position.set(
         feet.x + direction.x * 1.15,
         feet.y + 1.55,
         feet.z + direction.z * 1.15,
       );
-      this.chaseLight.intensity = visibility * (surging ? 3.2 : 1.75) * Math.max(0.2, strobe);
+      const goal = visibility * (surging ? 2.6 : 1.2) * (0.75 + 0.25 * gutter(seconds, 5));
+      this.chaseLight.intensity += (goal - this.chaseLight.intensity) * (1 - Math.exp(-7 * dt));
     } else {
       this.form.setHorror({ neckTilt: 0, hunch: 0.04, twitch: 0 });
       this.form.watch(null);
-      this.chaseLight.intensity = 0;
+      this.chaseLight.intensity *= Math.exp(-4 * dt);
     }
     this.form.follow(dt, feet, direction, false);
   }
 
+  /** She has Sora (entities/seize.ts), until `unlight`. */
   confront(eye: Vector3, forward: Vector3, distance: number): void {
-    const flat = new Vector3(forward.x, 0, forward.z).normalize();
-    this.roamer.position.copyFrom(eye.add(flat.scale(distance)));
-    this.roamer.position.y = eye.y - PREAY_EYE_HEIGHT;
-    this.roamer.rotation.y = 0;
-    this.roamer.setEnabled(true);
-    this.chaseLight.position.set(eye.x - flat.x * 0.25, eye.y + 0.1, eye.z - flat.z * 0.25);
-    this.chaseLight.intensity = 4.2;
-    this.form.place(Vector3.Zero(), Math.atan2(-flat.x, -flat.z));
-    this.form.setHorror({ neckTilt: -0.26, hunch: 0.1, twitch: 0.5 });
-    this.form.watch(eye);
-    this.form.standStill(0);
+    this.letGo?.();
+    const seizer = { root: this.roamer, form: this.form, light: this.chaseLight };
+    this.letGo = seize(this.scene, seizer, eye, forward, distance);
   }
 
   unlight(): void {
+    this.letGo?.();
+    this.letGo = null;
     if (this.chaseLight) this.chaseLight.intensity = 0;
   }
 

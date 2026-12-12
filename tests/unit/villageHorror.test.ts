@@ -138,10 +138,11 @@ describe("the village's night", () => {
     expect(bowlClatterDue(at(-0.2, HOUSE_FLOOR, -13.6))).toBe(true);
     expect(bowlClatterDue(at(-0.2, 0, -13.6))).toBe(false);
 
-    // Corridor framed photo drops behind Sora as she walks north past it.
-    expect(photoDropDue(at(0, HOUSE_FLOOR, -27.4), { x: 0, z: -1 })).toBe(true);
-    expect(photoDropDue(at(0, HOUSE_FLOOR, -27.4), { x: 0, z: 1 })).toBe(false);
-    expect(photoDropDue(at(0, 0, -27.4), { x: 0, z: -1 })).toBe(false);
+    // The corridor photo falls in front of Sora, coming up to it from either end.
+    expect(photoDropDue(at(0, HOUSE_FLOOR, -24.2), { x: 0, z: -1 })).toBe(true);
+    expect(photoDropDue(at(0, HOUSE_FLOOR, -29.5), { x: 0, z: 1 })).toBe(true);
+    expect(photoDropDue(at(0, HOUSE_FLOOR, -28.5), { x: 0, z: -1 })).toBe(false);
+    expect(photoDropDue(at(0, 0, -24), { x: 0, z: -1 })).toBe(false);
 
     // Wardrobe double-tap triggers in the dark north corridor.
     expect(wardrobeKnockDue(at(0, HOUSE_FLOOR, -28.6))).toBe(true);

@@ -19,9 +19,25 @@ from mathutils.kdtree import KDTree
 
 STEP = .0125                # metres between a ribbon's rings
 COLUMNS = 8                 # lock styles across the strand sheet, the last two sparse
-SHEET = 1024
+SHEET = 2048
 # Wet black hair, sRGB: the sculpt's flat black lifted just enough for strands to read by a lamp.
 TONE = (.074, .069, .07)
+
+
+# The bone the loose ends of her hair swing on (MocapFigure.trail).
+SWING = 'locks01'
+
+
+def swing_bone(rig):
+    """Hangs `SWING` from the foot of her neck, pointing down through her hair."""
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    bones = rig.data.edit_bones
+    if SWING not in bones:
+        b = bones.new(SWING)
+        b.head, b.tail, b.roll = (0, .01, 1.43), (0, .01, 1.15), 0
+        b.parent = bones['neck01']
+    bpy.ops.object.mode_set(mode='OBJECT')
 
 
 def unit(v):
@@ -110,8 +126,8 @@ def combed(p, d, cell, reach, steps, seed):
     return np.clip((total - lo) / (hi - lo), 0, 1)
 
 
-def texel_map(body, size, name, build):
-    """A per-vertex quantity baked to float texels of the body's own unwrap."""
+def texel_map(body, slot, size, name, build):
+    """A per-vertex quantity baked to float texels of one of the body's sheets."""
     scene = bpy.context.scene
     img = bpy.data.images.new(f'hair_{name}', size, size, float_buffer=True, alpha=True)
     img.colorspace_settings.name = 'Non-Color'
@@ -125,8 +141,16 @@ def texel_map(body, size, name, build):
     nodes.active = tex
     links.new(build(nodes), emit.inputs[0])
     links.new(emit.outputs[0], out.inputs[0])
-    kept = body.data.materials[0]
-    body.data.materials[0] = mat
+    # The other sheets lie over this one in the unwrap: they bake into a scrap.
+    scrap = bpy.data.images.new('hair_scrap', 8, 8)
+    other = bpy.data.materials.new('hair_scrap')
+    other.use_nodes = True
+    spare = other.node_tree.nodes.new('ShaderNodeTexImage')
+    spare.image = scrap
+    other.node_tree.nodes.active = spare
+    kept = list(body.data.materials)
+    for k in range(len(kept)):
+        body.data.materials[k] = mat if k == slot else other
     bpy.ops.object.select_all(action='DESELECT')
     body.select_set(True)
     bpy.context.view_layer.objects.active = body
@@ -134,24 +158,28 @@ def texel_map(body, size, name, build):
     scene.render.bake.margin = 0
     scene.cycles.samples = 1
     bpy.ops.object.bake(type='EMIT')
-    body.data.materials[0] = kept
+    for k, own in enumerate(kept):
+        body.data.materials[k] = own
     px = np.empty(size * size * 4, np.float32)
     img.pixels.foreach_get(px)
-    bpy.data.images.remove(img)
-    bpy.data.materials.remove(mat)
+    for block in (img, scrap):
+        bpy.data.images.remove(block)
+    for block in (mat, other):
+        bpy.data.materials.remove(block)
     return px.reshape(size, size, 4)[..., :3]
 
 
-def grain(place, colour, share, hair):
+def grain(place, colour, share, hair, neck=None):
     """What the sculpt is too smooth for at arm's length: pores, fine dry creases and thin veins
     in the white of her face and feet, the thread of the cotton dress. Heights for both, and how
     much each darkens the colour (1 = as it was)."""
     size = len(place)
     z, y, x = place[..., 2], place[..., 1], place[..., 0]
     filled = (abs(place).sum(-1) > 1e-6) & (hair < .05)
-    face = filled & (z > 1.315) & (y < .03) & (abs(x) < .085)
+    collar = 1.349 if neck is None else neck(x)
+    face = filled & (z > collar) & (y < .03) & (abs(x) < .085)
     feet = filled & (z < .058)
-    cloth = filled & (z < 1.31) & ~feet & (share < .5)
+    cloth = filled & (z < collar) & ~feet & (share < .5)
     skin_h, cloth_h = np.zeros((size, size), np.float32), np.zeros((size, size), np.float32)
     worn = np.ones((size, size), np.float32)
 
@@ -168,16 +196,81 @@ def grain(place, colour, share, hair):
 
     ys, xs = np.nonzero(cloth)
     p = place[ys, xs].astype(np.float64)
+    # Its thread is finer than this sheet can hold (the game lays it on, whiteGhostLook.ts);
+    # here only the thicker yarns, a little uneven, and old damp.
     down = np.tile((0, 0, 1.0), (len(p), 1))
-    round_ = unit(np.stack((-p[:, 1], p[:, 0], np.zeros(len(p))), 1))
-    weave = np.maximum(combed(p, down, .00095, .009, 12, 61), combed(p, round_, .00095, .009, 12, 67))
-    slub = combed(p, down, .0026, .05, 20, 71)
-    cloth_h[ys, xs] = weave * .3 + slub * .16
-    worn[ys, xs] = .9 + .12 * weave - .05 * (1 - slub)
+    slub = combed(p, down, .0019, .07, 44, 71)
+    damp = value_noise(p, .05, 73) * .6 + value_noise(p, .019, 75) * .4
+    cloth_h[ys, xs] = slub * .07
+    worn[ys, xs] = 1 - .035 * (1 - slub) - .1 * np.clip((damp - .5) / .3, 0, 1)
+    if neck is not None:
+        # Her face's sheet is fine enough for the thread itself, and for the sewn hem of her collar.
+        below = (neck(x[ys, xs]) - z[ys, xs]) / .89
+        across, up = np.sin(x[ys, xs] * 2 * np.pi / .001), np.sin(below * 2 * np.pi / .001)
+        weave = np.where(across * up > 0, abs(across), abs(up))
+        seam = np.exp(-((below - .0062) / .00045) ** 2)
+        stitch = np.exp(-((below - .0048) / .00035) ** 2) * (np.sin(x[ys, xs] * 2 * np.pi / .0026) > -.2)
+        roll = np.clip(below / .0012, 0, 1) ** .5
+        cloth_h[ys, xs] += weave * .05 + roll * .5 - seam * .3 + stitch * .16
+        worn[ys, xs] *= (.93 + .07 * weave) * (1 - .3 * seam) * (1 - .12 * stitch) * (.72 + .28 * roll)
     return skin_h, cloth_h, worn
 
 
-def comb(body, mask, tangents, images):
+def undyed(colour, cloth):
+    """The sculpt's shadows in the white cotton were painted navy: grey, and the white as it was."""
+    c = colour[cloth, :3]
+    luma = c @ np.array((.2126, .7152, .0722), np.float32)
+    dark = np.clip((.5 - luma) / .3, 0, 1)[:, None]
+    colour[cloth, :3] = c + (luma[:, None] * np.array((1.02, 1, .955), np.float32) - c) * (.2 + .7 * dark)
+
+
+def spread(filled, *sheets, reach=14):
+    """Carries what was drawn past the edge of every island, over the old colours the bake left
+    there: a step back from her the smaller mips take them in, and pale lines show on her skin."""
+    size = len(filled)
+    source = np.where(filled, np.arange(size * size).reshape(size, size), -1)
+    for _ in range(reach):
+        for shift, axis in ((1, 0), (-1, 0), (1, 1), (-1, 1)):
+            source = np.where(source < 0, np.roll(source, shift, axis), source)
+    out = np.nonzero((source >= 0) & ~filled)
+    for sheet in sheets:
+        sheet[out] = sheet.reshape(size * size, -1)[source[out]]
+
+
+def whole(mask, body, least=900):
+    """The hair without the specks in it read as skin, and her skin without the dark specks (an
+    eyelid, a blotch) read as hair: only a patch of some size is either."""
+    edges = arrays(body)[2]
+    mask = mask.copy()
+    for kind in (False, True):
+        inner = edges[(mask[edges] == kind).all(1)]
+        label = np.arange(len(mask))
+        while True:
+            low = label.copy()
+            np.minimum.at(low, inner[:, 0], label[inner[:, 1]])
+            np.minimum.at(low, inner[:, 1], label[inner[:, 0]])
+            low = low[low]
+            if (low == label).all():
+                break
+            label = low
+        mask[(mask == kind) & (np.bincount(label, minlength=len(mask))[label] < least)] = not kind
+    # No skin shows over the fringe.
+    return mask | (arrays(body)[0][:, 2] > 1.545)
+
+
+def without_tufts(mask, co, edges):
+    """The hair as her face's sheet takes it: one clean line down her cheek. The sculpt's dark
+    blotches there were read as hair, and strands drawn on them look like fur."""
+    links = np.maximum(np.bincount(edges.ravel(), minlength=len(mask)), 1)
+    share = mask.astype(np.float32)
+    for _ in range(14):
+        around = np.bincount(edges[:, 0], share[edges[:, 1]], len(mask)) + np.bincount(edges[:, 1], share[edges[:, 0]], len(mask))
+        share = (share + around / links) * .5
+    # The tips of the fringe are finer than this: they stay as they were.
+    return np.where((co[:, 2] > 1.492) | ((co[:, 0] > .036) & (co[:, 2] > 1.465)), mask, np.clip((share - .42) / .2, 0, 1))
+
+
+def comb(body, slot, mask, tangents, images, face=False):
     size = images['colour'].size[0]
     me = body.data
     for name, values in (('hair_flow', tangents * .5 + .5), ('hair_share', np.repeat(mask[:, None] * 1.0, 3, 1))):
@@ -192,9 +285,9 @@ def comb(body, mask, tangents, images):
             return node.outputs['Vector']
         return build
 
-    share = texel_map(body, size, 'share', attribute('hair_share'))[..., 0]
-    place = texel_map(body, size, 'place', lambda nodes: nodes.new('ShaderNodeNewGeometry').outputs['Position'])
-    along = texel_map(body, size, 'along', attribute('hair_flow')) * 2 - 1
+    share = texel_map(body, slot, size, 'share', attribute('hair_share'))[..., 0]
+    place = texel_map(body, slot, size, 'place', lambda nodes: nodes.new('ShaderNodeNewGeometry').outputs['Position'])
+    along = texel_map(body, slot, size, 'along', attribute('hair_flow')) * 2 - 1
     for name in ('hair_flow', 'hair_share'):
         me.attributes.remove(me.attributes[name])
 
@@ -203,7 +296,7 @@ def comb(body, mask, tangents, images):
     colour = colour.reshape(size, size, 4)
     # Hair by its vertices and by its own colour: the line round the face stays sharp.
     luma = colour[..., :3] @ np.array((.2126, .7152, .0722), np.float32)
-    here = np.clip((share - .35) / .3, 0, 1) * np.clip((.16 - luma) / .06, 0, 1)
+    here = np.clip((share - .35) / .3, 0, 1) * np.maximum(np.clip((.16 - luma) / .06, 0, 1), np.clip((share - .85) / .14, 0, 1))
     ys, xs = np.nonzero(here > .01)
     p, d = place[ys, xs].astype(np.float64), unit(along[ys, xs]).astype(np.float64)
     fine = combed(p, d, .0009, .022, 33, 11)
@@ -211,8 +304,32 @@ def comb(body, mask, tangents, images):
     lock = combed(p, d, .0065, .07, 15, 37)
     rise = .5 * fine + .33 * mid + .17 * lock
 
-    skin_h, cloth_h, worn = grain(place, colour, share, here)
-    colour[..., :3] *= worn[..., None]
+    normal = np.empty(size * size * 4, np.float32)
+    images['normal'].pixels.foreach_get(normal)
+    normal = normal.reshape(size, size, 4)
+    orm = np.empty(size * size * 4, np.float32)
+    images['orm'].pixels.foreach_get(orm)
+    orm = orm.reshape(size, size, 4)
+    if face:
+        import ghost_face
+        # Where her face was set right (ghost_face.shape) the sculpt's fine relief is of what was there.
+        moved = texel_map(body, slot, size, 'moved', attribute('moved'))[..., :1]
+        normal[..., :3] += (np.array((.5, .5, 1), np.float32) - normal[..., :3]) * moved
+        # Her collar first: `paint` leaves it alone.
+        undyed(colour, (abs(place).sum(-1) > 1e-6) & (place[..., 2] < 1.36))
+        _, cloth_h, worn = grain(place, colour, share, here, ghost_face.collar)
+        collar = place[..., 2] < ghost_face.collar(place[..., 0])
+        colour[collar, :3] *= worn[collar, None]
+        # Dry cloth: in its dark folds the night sky shone blue.
+        orm[collar, 1] = np.maximum(orm[collar, 1], .88)
+        orm[collar, 2] = 0
+        ghost_face.paint(place, colour, normal, orm, here)
+        skin_h = np.zeros((size, size), np.float32)
+        cloth_h = cloth_h * collar
+    else:
+        skin_h, cloth_h, worn = grain(place, colour, share, here)
+        undyed(colour, place[..., 2] > .058)
+        colour[..., :3] *= worn[..., None]
     strength = here[ys, xs]
     tone = np.array(TONE, np.float32)
     # Dark roots between the strands, a few paler ones catching the lamp.
@@ -220,7 +337,6 @@ def comb(body, mask, tangents, images):
     strand = tone[None] * level[:, None] * (1 + (lock[:, None] - .5) * np.array((.22, .04, -.16)))
     old = colour[ys, xs, :3]
     colour[ys, xs, :3] = old + (strand - old) * strength[:, None]
-    images['colour'].pixels.foreach_set(colour.ravel())
 
     height = np.zeros((size, size), np.float32)
     height[ys, xs] = rise
@@ -234,23 +350,18 @@ def comb(body, mask, tangents, images):
         return np.where(both, (ahead - back) * .5, 0)
 
     k = 2.1 * size / 4096
-    normal = np.empty(size * size * 4, np.float32)
-    images['normal'].pixels.foreach_get(normal)
-    normal = normal.reshape(size, size, 4)
     n = normal[..., :3] * 2 - 1
     n[..., 0] -= slope(1) * k * here * max(n.shape[0] / 2048, 1)
     n[..., 1] -= slope(0) * k * here * max(n.shape[0] / 2048, 1)
     for axis, channel in ((1, 0), (0, 1)):
         n[..., channel] -= slope(axis, skin_h + cloth_h, rest) * k * max(size / 2048, 1)
     normal[..., :3] = unit(n) * .5 + .5
-    images['normal'].pixels.foreach_set(normal.ravel())
 
-    orm = np.empty(size * size * 4, np.float32)
-    images['orm'].pixels.foreach_get(orm)
-    orm = orm.reshape(size, size, 4)
     orm[ys, xs, 0] *= 1 - strength * (1 - rise) * .45
     orm[ys, xs, 1] += ((.62 - .2 * rise) - orm[ys, xs, 1]) * strength
-    images['orm'].pixels.foreach_set(orm.ravel())
+    spread(abs(place).sum(-1) > 1e-6, colour, normal, orm)
+    for kind, sheet in (('colour', colour), ('normal', normal), ('orm', orm)):
+        images[kind].pixels.foreach_set(sheet.ravel())
     for img in images.values():
         img.pack()
     print('HAIR_COMBED', len(ys), 'texels', 'tone', [round(float(c), 4) for c in tone], flush=True)
@@ -260,36 +371,46 @@ def comb(body, mask, tangents, images):
 # --- the strand sheet ----------------------------------------------------------------------------
 
 def strand_sheet(tone):
-    """Locks of single strands, roots at the top. Colour with alpha, normal, roughness."""
+    """Locks of single strands, roots at the top. Colour with alpha, normal, roughness.
+
+    Strands alone average to one flat grey a step away from her, so they lie in clumps that each
+    have a depth, a shade and a shine of their own: those still read when the strands do not."""
     rng = np.random.default_rng(1932)
     h, w = SHEET, SHEET // COLUMNS
     rgb = np.zeros((h, SHEET, 3), np.float32)
     alpha = np.zeros((h, SHEET), np.float32)
     across = np.zeros((h, SHEET), np.float32)
+    gloss = np.full((h, SHEET), .7, np.float32)
     x = np.arange(w)[None] + .5
     v = (np.arange(h)[:, None] + .5) / h                 # 0 root, 1 tip
     for c in range(COLUMNS):
-        count = (74, 66, 58, 50, 40, 30, 13, 7)[c]
-        clumps = np.sort(rng.uniform(.14, .86, max(2, count // 11)))
+        count = (120, 108, 96, 84, 66, 48, 20, 10)[c]
+        clumps = np.sort(rng.uniform(.1, .9, max(2, count // 11)))
+        deep = rng.permutation(np.linspace(0, 1, len(clumps)))       # 0 lies under the others
+        sheen = rng.uniform(.36, .86, len(clumps))
         cols = slice(c * w, (c + 1) * w)
         for depth in np.linspace(0, 1, count):
             at = rng.uniform(.06, .94)
-            goal = clumps[np.argmin(abs(clumps - at + rng.normal(0, .12)))]
-            pull = rng.uniform(.45, .95)
-            bend = pull * np.clip(v, 0, 1) ** rng.uniform(1.1, 2.2)
-            line = at + (goal + rng.normal(0, .035) - at) * bend
+            mine = np.argmin(abs(clumps - at + rng.normal(0, .03)))
+            goal = clumps[mine]
+            pull = rng.uniform(.6, .97)
+            bend = pull * np.clip(v, 0, 1) ** rng.uniform(.45, 1.1)
+            line = at + (goal + rng.normal(0, .02) - at) * bend
             line = line + .012 * np.sin(v * rng.uniform(5, 15) + rng.uniform(0, 6.3)) * (.3 + v)
             end = rng.uniform(.62, 1.0) if c < 6 else rng.uniform(.75, 1.0)
             start = rng.uniform(0, .05)
-            thick = rng.uniform(.75, 1.25) * np.clip((end - v) / .22, .35, 1)
+            thick = rng.uniform(1.0, 1.9) * np.clip((end - v) / .22, .35, 1)
             off = (x - np.clip(line, .03, .97) * w) / thick
             cover = np.clip(1.35 - abs(off) * .95, 0, 1) * np.clip((end - v) / .015, 0, 1) * np.clip((v - start) / .02, 0, 1)
-            shade = (.42 + .75 * depth) * rng.uniform(.65, 1.4) * (1.9 if rng.random() < .05 else 1)
+            shade = (.3 + .4 * depth + .75 * deep[mine]) * rng.uniform(.6, 1.45) * (1.45 if rng.random() < .04 else 1)
             warm = 1 + rng.normal(0, .07) * np.array((1, 0, -1))
             lit = shade * (1 - .3 * np.clip(abs(off), 0, 1))
             m = cover[..., None]
             rgb[:, cols] = rgb[:, cols] * (1 - m) + lit[..., None] * tone * warm * 1.35 * m
-            across[:, cols] = across[:, cols] * (1 - cover) + np.clip(off, -1, 1) * cover
+            # Round as a strand, and round as the clump it lies in.
+            turn = np.clip(off, -1, 1) * .55 + np.clip((line - goal) / .05, -1, 1) * .6
+            across[:, cols] = across[:, cols] * (1 - cover) + turn * cover
+            gloss[:, cols] = gloss[:, cols] * (1 - cover) + np.clip(sheen[mine] + rng.normal(0, .08), .3, .95) * cover
             alpha[:, cols] = np.maximum(alpha[:, cols], cover)
     # Colour under the transparent texels, so the small mips do not turn grey at the edges.
     known = alpha > .2
@@ -315,7 +436,7 @@ def strand_sheet(tone):
 
     one = np.ones((h, SHEET, 1), np.float32)
     n = unit(np.dstack((across * .75, np.zeros_like(across), np.ones_like(across)))) * .5 + .5
-    orm = np.dstack((np.clip(.55 + .45 * alpha, 0, 1), np.full_like(alpha, .5), np.zeros_like(alpha)))
+    orm = np.dstack((np.clip(.55 + .45 * alpha, 0, 1), gloss, np.zeros_like(alpha)))
     # `tone` was read from pixels, which are stored as sRGB values for an 8-bit image.
     return (image('T_white_ghost_hair_BC', np.concatenate((np.clip(fill, 0, 1), alpha[..., None]), 2), True),
             image('T_white_ghost_hair_N', np.concatenate((n, one), 2)),
@@ -354,20 +475,20 @@ def strand_material(tone):
 
 # --- the ribbons -----------------------------------------------------------------------------------
 
-def on_face(p):
-    """Her face, and the air just in front of it."""
-    return abs(p[0] - .005) < .062 and p[1] < -.045 and 1.315 < p[2] < 1.535
+def on_face(p, fringe=1.511):
+    """Her face, and the air just in front of it, up to where the fringe ends on her brow."""
+    return abs(p[0] - .005) < .062 and p[1] < -.045 and 1.315 < p[2] < fringe
 
 
 def in_mouth(co):
     """The dark inside of her scream, and her throat between the locks: the hair's colour, not hair."""
     x, y, z = co[..., 0], co[..., 1], co[..., 2]
-    mouth = (abs(x) < .037) & (y < -.05) & (z > 1.335) & (z < 1.475)
-    throat = (abs(x) < .05) & (y < .01) & (y > -.078) & (z < 1.37)
+    mouth = (np.hypot((x + .001) / .0235, (z - 1.4185) / .0285) < 1.3) & (y < -.05)
+    throat = (x > -.05) & (x < .0385) & (y < .01) & (y > -.066) & (z < 1.385)
     return mouth | throat
 
 
-def ribbons(body, rig, mask, tangents, tone, spacing=.0092):
+def ribbons(body, rig, mask, tangents, tone, spacing=.0081):
     rng = np.random.default_rng(79)
     co, no, _ = arrays(body)
     me = body.data
@@ -407,10 +528,12 @@ def ribbons(body, rig, mask, tangents, tone, spacing=.0092):
 
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new('UVMap')
-    normals, follow = [], []
+    normals, follow, lengths = [], [], []
     cards = 0
     for i in chosen:
         wild = rng.random() < .13
+        # No two locks of the fringe end at one height.
+        fringe = rng.uniform(1.494, 1.53)
         length = rng.uniform(.12, .3) * (1.1 if wild else 1)
         lift = rng.uniform(.006, .014) if wild else rng.uniform(.0012, .0042)
         free = rng.uniform(.015, .055)
@@ -427,7 +550,7 @@ def ribbons(body, rig, mask, tangents, tone, spacing=.0092):
             if beyond or gone:
                 # Past the lock's end: it hangs.
                 gone += STEP
-                if gone > free or on_face(q):
+                if gone > free or on_face(q, fringe):
                     break
                 d = unit(d * .75 + np.array((0, 0, -1.0)) * .35 + n * .05)
                 q = p + d * STEP
@@ -442,33 +565,35 @@ def ribbons(body, rig, mask, tangents, tone, spacing=.0092):
                 grown = min(1, travelled / .05)
                 p = q * .35 + hit * .65
                 n, d, vert = unit(n * .5 + n2 * .5), unit(d * .35 + d2 * .65), v2
-                if on_face(p):
+                if on_face(p, fringe):
                     break
                 rings.append((p + n * lift * grown, n, d, vert))
         if len(rings) < 4:
             continue
         # A lock bends; it has no corners.
         line = np.array([r[0] for r in rings])
-        for _ in range(3):
+        for _ in range(8):
             line[1:-1] = line[1:-1] * .4 + (line[:-2] + line[2:]) * .3
         ahead = unit(np.gradient(line, axis=0))
         rings = [(line[k], n, unit(ahead[k] - n * (ahead[k] @ n) * .5), v) for k, (_, n, _, v) in enumerate(rings)]
         column = int(rng.integers(6, 8)) if wild else int(rng.integers(0, 6))
-        wide = rng.uniform(.012, .02) if wild else rng.uniform(.011, .019)
+        wide = rng.uniform(.008, .015) if wild else rng.uniform(.0075, .0145)
         flip = rng.random() < .5
         roll = rng.normal(0, .22)
         last = len(rings) - 1
+        lengths.append(len(rings))
         row = []
         for k, (p, n, d, vert) in enumerate(rings):
             u = k / last
             side = unit(np.cross(n, d))
             side = unit(side * math.cos(roll) + n * math.sin(roll))
             half = wide * .5 * (.62 + .5 * math.sin(math.pi * min(1, u * 1.15 + .1)))
+            half *= 1 - .6 * max(0, (u - .6) / .4) ** 1.5
             pair = []
             for s in (-1, 1):
                 q = p + side * half * s
                 pair.append(bm.verts.new(q))
-                normals.append(unit(n + side * s * .55))
+                normals.append(unit(n + side * s * .32))
                 follow.append(vert)
             row.append((pair, u))
         l, r = column / COLUMNS, (column + 1) / COLUMNS
@@ -489,22 +614,43 @@ def ribbons(body, rig, mask, tangents, tone, spacing=.0092):
         f.use_smooth = True
     mesh.normals_split_custom_set_from_vertices(normals)
 
-    # Each ribbon moves with the lock it grows from.
+    # Each ribbon moves with the locks it lies on, its share of each bone eased along its length.
     names = {g.index: g.name for g in body.vertex_groups}
-    groups = {}
+    w = np.zeros((len(follow), max(names) + 1), np.float32)
     for k, vert in enumerate(follow):
         for g in me.vertices[vert].groups:
-            name = names[g.group]
-            if name not in groups:
-                groups[name] = obj.vertex_groups.new(name=name)
-            groups[name].add([k], g.weight, 'REPLACE')
+            w[k, g.group] = g.weight
+    start = 0
+    for count in lengths:
+        rows = w[start:start + count * 2:2]
+        for _ in range(12):
+            padded = np.concatenate((rows[:1], rows, rows[-1:]))
+            rows = padded[:-2] * .25 + rows * .5 + padded[2:] * .25
+        w[start:start + count * 2] = np.repeat(rows, 2, 0)
+        start += count * 2
+    np.put_along_axis(w, np.argsort(-w, axis=1)[:, 3:], 0, axis=1)
+    w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+    # Below her jaw the free end of each swings on a bone of its own (`SWING`), its root held.
+    along = np.concatenate([np.repeat(np.arange(n) / (n - 1), 2) for n in lengths])
+    height = np.array([v.co.z for v in mesh.vertices])
+    low = np.clip((1.43 - height) / .2, 0, 1)
+    swing = (.85 * along * low * low * (3 - 2 * low)).astype(np.float32)
+    w = np.column_stack((w * (1 - swing[:, None]), swing))
+    names[w.shape[1] - 1] = SWING
+    for j in np.nonzero(w.max(0) > 1e-3)[0]:
+        group = obj.vertex_groups.new(name=names[int(j)])
+        for k in np.nonzero(w[:, j] > 1e-3)[0]:
+            group.add([int(k)], float(w[k, j]), 'REPLACE')
     print('HAIR_RIBBONS', cards, 'tris', sum(len(f.vertices) - 2 for f in mesh.polygons), flush=True)
     return obj
 
 
 def dress(body, rig, mask, images):
+    swing_bone(rig)
     co, no, edges = arrays(body)
     mask = mask & ~in_mouth(co)
     tangents = flow(co, no, edges, mask)
-    tone = comb(body, mask, tangents, images)
+    for slot, sheets in enumerate(images):
+        share = without_tufts(mask, co, edges) if slot == 1 else mask
+        tone = comb(body, slot, share, tangents, sheets, face=slot == 1)
     return ribbons(body, rig, mask, tangents, tone)

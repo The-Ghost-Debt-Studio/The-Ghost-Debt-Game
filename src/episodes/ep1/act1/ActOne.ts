@@ -1,3 +1,4 @@
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -78,6 +79,7 @@ import { addKitchenMatches, clearGalleryDoorway } from "./houseAccess";
 import { houseBetween } from "../data/houseSight";
 import { cullVillageRoad, dressVillageRoad, ROAD_NORTH_EDGE } from "./villageRoadLook";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
+import { leafScreens, type LeafScreen } from "@/shared/sight";
 import { VillageAudio, ep1AudioUrls } from "../audio/VillageAudio";
 import { VillageVoice } from "../audio/VillageVoice";
 import { VillageHorrorDirector } from "../village/VillageHorrorDirector";
@@ -87,6 +89,7 @@ import { openWalkableShopInteriors } from "../village/openShopInteriors";
 import { buildVillageKhmerProps } from "../village/VillageKhmerProps";
 import { buildFuneralCanopy } from "../village/FuneralCanopy";
 import { applyVillageDetailPass, uprightLadders } from "../village/VillageDetailPass";
+import { HUT_LAMP, HUT_LAMP_FLAME, HUT_LAMP_LIGHT } from "../data/villageHaunts";
 import { applyVillagePropsPass, placeMovedFlames } from "../village/VillagePropsPass";
 import { applyShopDetailPass } from "../village/ShopDetailPass";
 import { addYardGateSolids } from "../village/YardGate";
@@ -183,6 +186,7 @@ export class ActOne {
   private soundscape!: Soundscape;
   private windAudio!: WindAudio;
   private plantSites: PlantSite[] = [];
+  private leafScreens: LeafScreen[] = [];
   private wasFlashing = false;
   private candlelit = 0;
   private housebound = 0;
@@ -236,7 +240,10 @@ export class ActOne {
         TENT_FLAME_MESH,
         /^house_flame_[\d_]+$/,
         /^fu_bulb/,
+        // The vigil tips the monks' vases (VigilWrongness).
+        /^fu_monks_(flowers_|things_fu_lacquer_vase)/,
         "well_bowl",
+        HUT_LAMP_FLAME,
         "well_cloth",
         "well_apron",
         BARN_GATE_MESH,
@@ -299,6 +306,10 @@ export class ActOne {
           mesh.isPickable = false;
           mesh.setEnabled(false);
         }
+        this.leafScreens = leafScreens(
+          container.meshes,
+          /^M_(flora_banana_clump_Leaf|banana_leaf)/,
+        );
         moveStudyShelves(game.scene, container.meshes);
         buildFuneralCanopy(game.scene, container);
         applyFuneralTextures(game.scene, container);
@@ -322,6 +333,15 @@ export class ActOne {
       },
     });
     placeMovedFlames(this.area.level.flames.values(), movedFlames);
+    const hutLamp = new TransformNode(`light_flame_${HUT_LAMP_LIGHT}`, game.scene);
+    hutLamp.position.copyFrom(HUT_LAMP).addInPlaceFromFloats(-0.02, 0.5, 0.06);
+    this.area.level.flames.set(HUT_LAMP_LIGHT, {
+      name: hutLamp.name,
+      position: hutLamp.position.clone(),
+      yaw: 0,
+      extras: { watts: 20, radius: 9 },
+      node: hutLamp,
+    });
     addYardGateSolids(game.scene);
     const openedShops = openWalkableShopInteriors(game.scene);
     game.scene.onDisposeObservable.addOnce(() => openedShops.dispose());
@@ -600,6 +620,7 @@ export class ActOne {
       this.night,
       this.vigil,
       this.voice,
+      this.leafScreens,
     );
     await this.horror.load();
 
@@ -1565,7 +1586,7 @@ export class ActOne {
     this.escape.update(dt);
     this.ritual.update(dt);
 
-    this.horror.update(dt, this.puzzles.uiOpen || this.escape.active);
+    this.horror.update(dt, this.puzzles.uiOpen || this.escape.active || this.krasue.brain.engaged);
     this.krasue.update(dt, this.horror.active || this.puzzles.uiOpen || this.escape.active);
     this.hintGuide.update(dt, !this.horror.active && !this.krasue.brain.hunting);
     this.soundscape.update(dt);
