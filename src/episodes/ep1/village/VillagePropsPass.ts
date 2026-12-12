@@ -7,7 +7,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { TurnedWork, type Turn } from "@/shared/TurnedWork";
-import { dropPieces, keepFaces, LevelParts } from "./LevelParts";
+import { dropPieces, keepFaces, LevelParts, pieces } from "./LevelParts";
 import { applyShopPropsPass } from "./ShopPropsPass";
 import { buildYardGate } from "./YardGate";
 
@@ -19,7 +19,8 @@ import { buildYardGate } from "./YardGate";
  *   one in the corridor (its light moves with it);
  * - every water bowl is the same handleless beaten-metal bowl (ផ្តិល): the dipper in the
  *   servants' hut jar is gone, the wooden bowls jammed in the mouths of two jars float on the
- *   water inside them, and the back shower's dipper is a bowl set on the jars' lid;
+ *   water inside them, the back shower's dipper is a bowl set on the jars' lid, and so are the
+ *   bathroom's dipper, the store room's coconut shells and the wooden bowl at the well;
  * - the hall's little offering table is a size bigger, and what is on it stands apart;
  * - no hurricane lantern hangs from nothing or sits in a wall: Vuthy's is hung on a proper
  *   wall hook, and any other that neither hangs from something nor stands on something is
@@ -490,6 +491,45 @@ function redoWaterBowls(kit: Kit): void {
     const at = kit.box(shell);
     kit.parts.spent([shell]);
     bowl(new Vector3(at.centre.x, at.lo.y, at.centre.z), 0.062);
+  }
+
+  // The bathroom's big jar: the same dipper and its handle on the plank lid. (Its shell is one
+  // mesh with the soap's dish on the shelf, which stays.)
+  const bathShell = kit.mesh("bath_things_offering_coconut_skin");
+  const bathHandle = kit.mesh("bath_things_offering_bamboo_pin");
+  const bathLid = kit.mesh("bath_things_rv_lid_wood");
+  if (bathShell && bathHandle && bathLid) {
+    const lid = kit.box(bathLid);
+    const over = (c: Vector3): boolean =>
+      c.x > lid.lo.x && c.x < lid.hi.x && c.z > lid.lo.z && c.z < lid.hi.z;
+    const cupPiece = pieces(bathShell).pieces.find((p) => over(p.centre));
+    kit.parts.spent([bathHandle]);
+    if (!dropPieces(bathShell, (p) => over(p.centre))) kit.parts.spent([bathShell]);
+    if (cupPiece) seatBowl(cupPiece.centre, 0.074, lid.hi.y + 0.05);
+  }
+
+  // The store room's stack of three coconut-shell bowls.
+  const stacked = kit.mesh("store_shelf_things_offering_coconut_skin");
+  if (stacked) {
+    const at = kit.box(stacked);
+    kit.parts.spent([stacked]);
+    for (let k = 0; k < 3; k++)
+      bowl(new Vector3(at.centre.x, at.lo.y + k * 0.021, at.centre.z), 0.074);
+  }
+
+  // The well's wooden bowl rocks when something stirs it (PreaySightings finds it by name), so
+  // its stand-in is a mesh of its own, turning about its foot.
+  const well = kit.mesh("well_bowl");
+  if (well) {
+    const at = kit.box(well);
+    kit.parts.spent([well]);
+    const piece = new TurnedWork(true).lathe(waterBowl(0.08), Vector3.Zero(), {
+      segments: 64,
+      repeats: 1,
+    });
+    const stood = kit.add(piece, "well_bowl", metal);
+    stood.position.set(at.centre.x, at.lo.y, at.centre.z);
+    stood.computeWorldMatrix(true);
   }
 
   kit.add(work, "vp_water_bowls", metal);
