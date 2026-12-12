@@ -9,6 +9,9 @@ export type VillageSfxKind =
   | "thunder"
   | "preayBreath"
   | "preayStep"
+  | "neakTaDread"
+  | "neakTaStone"
+  | "neakTaStep"
   | "ghostWhisper"
   | "ghostRattle"
   | "ghostSob"
@@ -121,6 +124,50 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       maxDistance: 24,
       rolloffFactor: 0.95,
       volume: 0.92,
+    },
+  },
+  // The blow as the lightning finds him at his shrine (NeakTaShout; made by
+  // tools/audio/make-ep1-neakta-audio.mjs). Not from a place: the whole night does it. On "ui", the
+  // one bus with neither reverb nor ducking, so it lands dry and at its full weight.
+  neakTaDread: {
+    clips: ["sfx_ep1_neakta_dread"],
+    bus: "ui",
+    copies: 1,
+    options: {
+      panning: "equalpower",
+      minDistance: 14,
+      maxDistance: 60,
+      rolloffFactor: 0.5,
+      volume: 1.9,
+    },
+  },
+  neakTaStone: {
+    clips: ["sfx_ep1_neakta_stone"],
+    bus: "threat",
+    copies: 1,
+    options: {
+      panning: "HRTF",
+      minDistance: 4,
+      maxDistance: 30,
+      rolloffFactor: 0.8,
+      volume: 1.5,
+    },
+  },
+  neakTaStep: {
+    clips: [
+      "sfx_ep1_neakta_step_1",
+      "sfx_ep1_neakta_step_2",
+      "sfx_ep1_neakta_step_3",
+      "sfx_ep1_neakta_step_4",
+    ],
+    bus: "threat",
+    copies: 1,
+    options: {
+      panning: "HRTF",
+      minDistance: 4,
+      maxDistance: 40,
+      rolloffFactor: 0.8,
+      volume: 1.5,
     },
   },
   ghostWhisper: {

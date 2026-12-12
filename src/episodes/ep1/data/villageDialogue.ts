@@ -23,6 +23,8 @@ export interface VillageLine {
   readonly speaker: VillageSpeaker;
   readonly wave: VillageVoiceWave;
   readonly acoustic: VillageAcoustic;
+  /** False while a line is written but not recorded: its subtitle plays in silence. */
+  readonly voiced?: false;
   /** Natural conversational English subtitle. */
   readonly text: string;
   /** Natural conversational Khmer subtitle matching the spoken voice take. */
@@ -211,6 +213,90 @@ export const VILLAGE_DIALOGUE = {
     seconds: 3.3,
     chunks: [
       { en: "It's open… the house is just ahead.", km: "បើកបានហើយ… ផ្ទះនៅខាងមុខនេះឯង។", at: 0 },
+    ],
+  },
+  "E1-V08-NEAKTA": {
+    id: "E1-V08-NEAKTA",
+    asset: "vo_village_km_E1-V08-NEAKTA",
+    speaker: "Sora",
+    wave: "act1",
+    acoustic: "close",
+    text: "Pay him back… for what? I've never seen him before.",
+    km: "សងគាត់វិញ… សងអីទៅ? ខ្ញុំមិនដែលឃើញគាត់ផង…",
+    clip: 3.36,
+    seconds: 4.47,
+    chunks: [
+      { en: "Pay him back… for what?", km: "សងគាត់វិញ… សងអីទៅ?", at: 0 },
+      { en: "I've never seen him before.", km: "ខ្ញុំមិនដែលឃើញគាត់ផង…", at: 2.05 },
+    ],
+  },
+  "E1-V09-COMB": {
+    id: "E1-V09-COMB",
+    asset: "vo_village_km_E1-V09-COMB",
+    speaker: "Sora",
+    wave: "act1",
+    acoustic: "close",
+    voiced: false,
+    text: "A woman's comb… someone scratched a name on it. Only one letter is left… “Ch”.",
+    km: "ស្និតរបស់អ្នកណាគេ… មានឆ្កូតឈ្មោះនៅលើនេះទៀត។ នៅសល់តែអក្សរ «ច» មួយតួទេ។",
+    clip: 6.03,
+    seconds: 6.43,
+    chunks: [
+      {
+        en: "A woman's comb… someone scratched a name on it.",
+        km: "ស្និតរបស់អ្នកណាគេ… មានឆ្កូតឈ្មោះនៅលើនេះទៀត។",
+        at: 0,
+      },
+      { en: "Only one letter is left… “Ch”.", km: "នៅសល់តែអក្សរ «ច» មួយតួទេ។", at: 3.72 },
+    ],
+  },
+  "E1-V10-PHOTO": {
+    id: "E1-V10-PHOTO",
+    asset: "vo_village_km_E1-V10-PHOTO",
+    speaker: "Sora",
+    wave: "act2",
+    acoustic: "close",
+    voiced: false,
+    text: "Mother… and someone standing in the doorway behind her. Uncle Sok circled her, and wrote one letter: “Ch”. Our servant girl… they told me she went home to her village.",
+    km: "ម៉ាក់… ហើយមានម្នាក់ទៀតឈរនៅមាត់ទ្វារខាងក្រោយគាត់។ ពូសុខគូសរង្វង់លើនាង… ហើយសរសេរអក្សរ «ច» មួយតួ។ អ្នកបម្រើស្រីនៅផ្ទះយើង… គេប្រាប់ខ្ញុំថា នាងទៅស្រុកកំណើតវិញហើយ។",
+    clip: 12.06,
+    seconds: 12.36,
+    chunks: [
+      {
+        en: "Mother… and someone standing in the doorway behind her.",
+        km: "ម៉ាក់… ហើយមានម្នាក់ទៀតឈរនៅមាត់ទ្វារខាងក្រោយគាត់។",
+        at: 0,
+      },
+      {
+        en: "Uncle Sok circled her, and wrote one letter: “Ch”.",
+        km: "ពូសុខគូសរង្វង់លើនាង… ហើយសរសេរអក្សរ «ច» មួយតួ។",
+        at: 3.72,
+      },
+      {
+        en: "Our servant girl… they told me she went home to her village.",
+        km: "អ្នកបម្រើស្រីនៅផ្ទះយើង… គេប្រាប់ខ្ញុំថា នាងទៅស្រុកកំណើតវិញហើយ។",
+        at: 7.44,
+      },
+    ],
+  },
+  "E1-V11-HANGER": {
+    id: "E1-V11-HANGER",
+    asset: "vo_village_km_E1-V11-HANGER",
+    speaker: "Sora",
+    wave: "act2",
+    acoustic: "close",
+    voiced: false,
+    text: "Mother's clothes… still hanging here. One hanger is empty. Where did her white dress go?",
+    km: "ខោអាវម៉ាក់… នៅព្យួរដដែល។ មានកន្លែងព្យួរមួយទទេ… រ៉ូបសរបស់គាត់បាត់ទៅណា?",
+    clip: 6.03,
+    seconds: 6.43,
+    chunks: [
+      { en: "Mother's clothes… still hanging here.", km: "ខោអាវម៉ាក់… នៅព្យួរដដែល។", at: 0 },
+      {
+        en: "One hanger is empty. Where did her white dress go?",
+        km: "មានកន្លែងព្យួរមួយទទេ… រ៉ូបសរបស់គាត់បាត់ទៅណា?",
+        at: 2.18,
+      },
     ],
   },
   "E1-A1-03-1": {
@@ -1317,14 +1403,15 @@ export const VILLAGE_DIALOGUE = {
     speaker: "Sora",
     wave: "act3",
     acoustic: "close",
-    text: "The fire held her back… put the token in the burner now!",
-    km: "ភ្លើងជួយទប់វាបានហើយ… ប្រញាប់ដាក់បន្តោងចូលជើងធូបឥឡូវទៅ!",
-    clip: 3.25,
+    voiced: false,
+    text: "She was afraid of him… put the token in the burner now!",
+    km: "វាខ្លាចគាត់… ប្រញាប់ដាក់បន្តោងចូលជើងធូបឥឡូវទៅ!",
+    clip: 4.62,
     seconds: 5.26,
     chunks: [
       {
-        en: "The fire held her back… put the token in the burner now!",
-        km: "ភ្លើងជួយទប់វាបានហើយ… ប្រញាប់ដាក់បន្តោងចូលជើងធូបឥឡូវទៅ!",
+        en: "She was afraid of him… put the token in the burner now!",
+        km: "វាខ្លាចគាត់… ប្រញាប់ដាក់បន្តោងចូលជើងធូបឥឡូវទៅ!",
         at: 0,
       },
     ],

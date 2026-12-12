@@ -36,15 +36,15 @@ const SHOTS: readonly ShotSpec[] = [
     },
   },
   {
-    id: "haunt-02-field",
-    label: "2. Paddies: a woman standing in the rice",
-    feet: [1.5, 0.0, 25.0],
-    lookAt: [-21.5, 1.2, 21.0],
+    id: "haunt-02-shout",
+    label: "2. Shrine: the Neak Ta claims his debt",
+    feet: [-1.2, 0.0, 36.2],
+    lookAt: [3.0, 1.7, 33.6],
     lamp: false,
     flash: true,
     setup: (act) => {
       act.krasue.model.root.setEnabled(false);
-      act.horror.stage("field");
+      act.horror.stage("shout");
     },
   },
   {

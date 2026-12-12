@@ -10,6 +10,7 @@ import {
   VILLAGE_DIALOGUE,
   villageSpeakerName,
   villageVoiceUrls,
+  type VillageLine,
   type VillageSpeaker,
 } from "@/episodes/ep1/data/villageDialogue";
 import type { VillageAudio } from "@/episodes/ep1/audio/VillageAudio";
@@ -77,7 +78,9 @@ function makeVoiceRig(options: { silence?: boolean; audio?: boolean } = {}) {
               return audioTime;
             },
           },
-          load: vi.fn(() => Promise.resolve({ duration: 2.5 } as unknown as AudioBuffer)),
+          load: vi.fn((_urls: string[]) =>
+            Promise.resolve({ duration: 2.5 } as unknown as AudioBuffer),
+          ),
           sound: vi.fn((name: string, _buf: AudioBuffer, _bus: string, volume: number) => {
             const s = {
               name,
@@ -153,11 +156,13 @@ function makeVoiceRig(options: { silence?: boolean; audio?: boolean } = {}) {
   };
 }
 
+const isVoiced = (line: VillageLine) => line.voiced !== false;
+
 describe("Episode 1 Village dialogue catalog", () => {
   const lines = Object.values(VILLAGE_DIALOGUE);
 
   it("ships complete bilingual copy with synced audio assets for every village line", () => {
-    expect(lines.length).toBe(80);
+    expect(lines.length).toBe(84);
     for (const line of lines) {
       expect(line.text.trim().length).toBeGreaterThan(0);
       expect(line.km.trim().length).toBeGreaterThan(0);
@@ -178,6 +183,8 @@ describe("Episode 1 Village dialogue catalog", () => {
         if (i > 0) expect(chunk.at).toBeGreaterThan(line.chunks[i - 1].at);
       }
 
+      // Written, but waiting to be recorded: subtitles only.
+      if (!isVoiced(line)) continue;
       for (const rel of villageVoiceUrls(line.asset)) {
         const full = resolve(AUDIO_DIR, rel);
         expect(existsSync(full), `Missing audio asset ${rel}`).toBe(true);
@@ -187,6 +194,15 @@ describe("Episode 1 Village dialogue catalog", () => {
         expect(bytes, `Empty audio asset ${rel}`).toBeGreaterThan(1000);
       }
     }
+  });
+
+  it("marks only the lines still waiting for a recording as silent", () => {
+    expect(lines.filter((line) => !isVoiced(line)).map((line) => line.id)).toEqual([
+      "E1-V09-COMB",
+      "E1-V10-PHOTO",
+      "E1-V11-HANGER",
+      "E1-A3-ESC-2",
+    ]);
   });
 
   it("keeps Sok's gramophone English chunks aligned with SOK_RECORDING", () => {
@@ -274,6 +290,20 @@ describe("VillageVoice runtime player", () => {
     // Immediate repeat inside cooldown window is suppressed.
     await r.voice.say("E1-V03-BARBER-1", { cooldownSeconds: 10 });
     expect(r.sayCalls.length).toBe(2);
+  });
+
+  it("shows a line that is not recorded yet in silence, and asks for no audio", async () => {
+    const r = makeVoiceRig();
+    await r.voice.preload("act3");
+    const asked = () => r.audio!.load.mock.calls.flat(2).map(String);
+    expect(asked().length).toBeGreaterThan(0);
+    const p = r.voice.say("E1-A3-ESC-2");
+    await vi.waitFor(() => expect(r.sayCalls.length).toBe(1));
+    expect(r.sayCalls[0].text).toContain("She was afraid of him");
+    expect(asked().some((url) => url.includes("E1-A3-ESC-2"))).toBe(false);
+    expect(r.createdSounds).toHaveLength(0);
+    r.sayCalls[0].resolve();
+    await p;
   });
 
   it("falls back cleanly to timed subtitles when audio is unavailable and stops cleanly", async () => {

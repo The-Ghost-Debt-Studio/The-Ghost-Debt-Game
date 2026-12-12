@@ -26,6 +26,7 @@ export class HallwayWalker {
   private checkpoint: SaveData | null = null;
   private preparing = false;
   private recovering = false;
+  private over = false;
   private stepCount = 0;
   private hissIn = 0;
   private hinted = false;
@@ -219,7 +220,7 @@ export class HallwayWalker {
   update(dt: number): void {
     const inspectingNow = this.brain.inspectingWardrobe && !!this.hiding.wardrobe;
     this.hiding.update(dt, inspectingNow);
-    if (this.recovering) return;
+    if (this.recovering || this.over) return;
     const game = this.game,
       p = game.player.feet;
     if (this.pendingEntry && !game.hiding && !game.cutscene && !game.sketchbook?.isBusy) {
@@ -409,6 +410,16 @@ export class HallwayWalker {
     game.hints.show("note.walkerPassed", 8);
     game.bus.emit("sequence:end", { id: "A2-06" });
     void this.saveProgress();
+  }
+
+  /** The seal is broken: she is gone from the house, and does not come again. */
+  layToRest(): void {
+    this.over = true;
+    this.brain.reset();
+    this.models.unlight();
+    this.models.walker.setEnabled(false);
+    for (const sound of [...this.steps, this.creak]) sound?.stop();
+    this.voice.stop();
   }
 
   private async restart(): Promise<void> {

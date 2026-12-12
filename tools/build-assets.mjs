@@ -37,10 +37,14 @@ const LINE_ART =
  * maps not halved, colour in UASTC (the user, November 19: the dancer ghost "in a high
  * quality"; December 10: the white-dress woman "detail, realistic, especially hair").
  */
-const SHOWCASE = new Set(["ep1/dancer_ghost.glb", "ep1/white_ghost.glb"]);
+const SHOWCASE = new Set([
+  "ep1/dancer_ghost.glb",
+  "ep1/white_ghost.glb",
+  "ep1/neakta_standing.glb",
+]);
 // Seen at arm's length (Sora's window, the mirror lunge): free of ETC1S blocks.
 const SHOWCASE_COLOUR =
-  "@(T_dancer_ghost_BC|T_white_ghost_body_BC|T_white_ghost_hair_BC|T_ep1_krasue_BC)";
+  "@(T_dancer_ghost_BC|T_white_ghost_body_BC|T_white_ghost_hair_BC|T_neakta_standing_body_BC|T_ep1_krasue_BC)";
 
 // Hero assets and player items get 2K textures; general environment stays 1K for fast loads & low VRAM.
 function maxTextureSize(file) {

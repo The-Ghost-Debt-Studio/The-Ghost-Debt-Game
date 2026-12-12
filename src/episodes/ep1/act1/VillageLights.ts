@@ -292,6 +292,11 @@ export class VillageLights {
   draught: Draught | null = null;
   /** 0–1: how near the Preay is; Sora's flame gutters a little (never changes colour). */
   coldAura = 0;
+  /**
+   * How high the flames near Sora stand, her lantern's too (Vigil), 0-1: a scene lowers it and
+   * raises it again smoothly, where `blackout` cuts.
+   */
+  wick = 1;
   private blackoutRemaining = 0;
   private blackoutDuration = 0.45;
   private flickerBurstRemaining = 0;
@@ -352,6 +357,7 @@ export class VillageLights {
         this.gusts[i] = g;
         flicker *= 1 - g * (0.4 + 0.2 * Math.sin(t * 31 + p * 3));
       }
+      if (this.wick < 1 && d2 < 225) flicker *= this.wick;
       if ((inBlackout || burst) && d2 < 225) {
         flicker *= inBlackout
           ? 0.04

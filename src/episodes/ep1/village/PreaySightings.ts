@@ -3,20 +3,15 @@ import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
-import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
-import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
-import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
-import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Game } from "@/core/Game";
 import { seededRandom } from "@/audio/synth";
-import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import type { VillageLights } from "../act1/VillageLights";
 import type { VillageAudio } from "../audio/VillageAudio";
 import { ep1AudioUrls } from "../audio/VillageAudio";
@@ -35,17 +30,17 @@ import {
   type HousePassRoute,
 } from "../data/villageHaunts";
 import { Preay } from "../entities/Preay";
-import { villageBrandTextureUrl } from "./VillageBrandLibrary";
+import { makeHutComb, makeShedHair } from "./hutComb";
+import { wetFootprintMaterial, wetPatch } from "./wetMarks";
 
 type Run = (t: number, dt: number) => boolean;
 
 /**
  * Village apparitions & unseen physical chores in Episode 1 Act I:
  *
- * Direct Preay sightings in Act I are intentionally kept rare and distant (2 total) so the
- * ghost remains uncanny and dread-inducing before her Act II–III stalks and chases:
- * - `field`: lightning catches her motionless far out in the rice paddies, then she floats
- *   sideways across the stalks watching Sora before vanishing in a dark cut.
+ * Direct Preay sightings outdoors in Act I are intentionally kept rare and distant (one; the
+ * gate's scare is the Neak Ta's, NeakTaShout) so the ghost remains uncanny and dread-inducing
+ * before her Act II–III stalks and chases:
  * - `walkway`: floats fast across the high upper covered walkway watching Sora below, vanishing
  *   into the house's west doorway.
  *
@@ -54,7 +49,7 @@ type Run = (t: number, dt: number) => boolean;
  *   leaving the brass bowl still rocking, a soaked cloth, glossy dark wet bricks, and fresh wet
  *   bare footprints leading off the apron into the dark grass.
  * - `hut`: slow hair-combing heard from the dark upper porch of the servants' hut; when Sora's
- *   lamp hits the ladder, the combing stops and a horn comb tumbles down the wooden rungs onto
+ *   lamp hits the ladder, the combing stops and a wooden comb tumbles down the wooden rungs onto
  *   a tangle of wet dark hair at the foot of the ladder.
  *
  * `housePass` & `houseDoorway` remain available for QA staging; in live Act I play they are
@@ -71,6 +66,7 @@ export class PreaySightings {
   private pours: StaticSound[] = [];
   private comb: StaticSound | null = null;
   private readonly combProp: TransformNode;
+  private combAtRest = false;
   private readonly hutHairTangle: TransformNode;
   private readonly wet: Mesh;
   private readonly wetMaterial: PBRMaterial;
@@ -85,14 +81,13 @@ export class PreaySightings {
   /** Dedicated cold moonlight horror lights sculpting only the ghost during flickers (zero shader toggles). */
   private readonly ghostKey: PointLight;
   private readonly ghostRim: PointLight;
-  /** Fired once the field sighting has shown her (the dogs fall quiet). */
-  onSeenInField: (() => void) | null = null;
 
   constructor(
     private readonly game: Game,
     private readonly lights: VillageLights,
     private readonly villageAudio: VillageAudio | null,
     preayAsset: AssetContainer,
+    combAsset: AssetContainer,
     private readonly groundAt: (x: number, z: number) => number,
   ) {
     const scene = game.scene;
@@ -117,10 +112,10 @@ export class PreaySightings {
     this.ghostRim.renderPriority = 10;
     this.ghostRim.includedOnlyMeshes = [...this.preay.figure.meshes];
 
-    this.combProp = this.makeComb();
+    this.combProp = makeHutComb(combAsset, this.rand);
     const hutDone = game.flags.get("ep1.haunt.hut", false);
     this.combProp.setEnabled(hutDone);
-    this.hutHairTangle = this.makeHutHairTangle(scene);
+    this.hutHairTangle = makeShedHair(scene, this.rand);
     this.hutHairTangle.setEnabled(hutDone);
     if (hutDone) {
       const at = new Vector3(HUT_SPOT.x, groundAt(HUT_SPOT.x, HUT_SPOT.z), HUT_SPOT.z);
@@ -265,71 +260,6 @@ export class PreaySightings {
     this.ghostRim.intensity = 0;
   }
 
-  // ------------------------------------------------------------------ 1. paddies: stand -> fast float -> vanish
-  field(spot: { x: number; z: number }): void {
-    const at = new Vector3(spot.x, this.groundAt(spot.x, spot.z), spot.z);
-    const feet = this.game.player.feet;
-    this.preay.ground = this.groundAt;
-    this.preay.place(at, Math.atan2(feet.x - at.x, feet.z - at.z));
-    this.preay.setHorror({ neckTilt: -0.18, overShoulder: 0, hunch: 0.06, twitch: 0 });
-    this.preay.watch(this.eye);
-    this.preay.setEnabled(true);
-
-    // Sideways fast-float destination perpendicular to the sightline (Driving crossing style)
-    const toPlayer = new Vector3(feet.x - at.x, 0, feet.z - at.z);
-    if (toPlayer.lengthSquared() < 1e-4) toPlayer.set(0, 0, 1);
-    toPlayer.normalize();
-    const sideDir = new Vector3(toPlayer.z, 0, -toPlayer.x);
-    const glideEnd = at.add(sideDir.scale(spot.x >= 0 ? 9.5 : -9.5));
-    glideEnd.y = this.groundAt(glideEnd.x, glideEnd.z);
-
-    const start = this.time;
-    let phase: "wait" | "hold" | "glide" | "cut" = "wait";
-    let phaseAt = start;
-    this.lights.storm.strike({ pulses: [0, 0.14], decay: 0.09 });
-    this.villageAudio?.playScare("apparition", at, this.eye, this.forward);
-    this.onSeenInField?.();
-    phase = "hold";
-    phaseAt = start;
-
-    this.run = (t, dt) => {
-      const elapsed = t - phaseAt;
-      if (phase === "hold") {
-        this.preay.watch(this.eye);
-        this.preay.standStill(dt);
-        this.lightGhost(2.1, 0.72, elapsed, false);
-        if (elapsed >= 1.35) {
-          phase = "glide";
-          phaseAt = t;
-          this.lights.storm.strike({ pulses: [0, 0.12, 0.28], decay: 0.08 });
-          this.villageAudio?.playScare("flyby", this.preay.position, this.eye, this.forward, 1);
-          this.game.atmosphere.scare();
-        }
-        return false;
-      }
-      if (phase === "glide") {
-        const done = this.preay.glideTowards(dt, glideEnd, 9.6, this.eye);
-        this.lightGhost(2.5, 0.9, elapsed, true);
-        if (done || elapsed >= 1.15) {
-          phase = "cut";
-          phaseAt = t;
-          this.preay.setEnabled(false);
-          this.unlightGhost();
-          this.game.atmosphere.dim = 0.08;
-        }
-        return false;
-      }
-      if (phase === "cut") {
-        this.game.atmosphere.dim = 0.08;
-        if (elapsed >= 0.09) {
-          this.game.atmosphere.dim = 1;
-          return true;
-        }
-      }
-      return false;
-    };
-  }
-
   // ------------------------------------------------------------------ 2. the well: 100% unseen water pours + wet bare footprints
   well(): void {
     const start = this.time;
@@ -371,7 +301,7 @@ export class PreaySightings {
     };
   }
 
-  // ------------------------------------------------------------------ 3. servants' hut: 100% unseen porch combing -> falling horn comb
+  // ------------------------------------------------------------------ 3. servants' hut: 100% unseen porch combing -> falling comb
   hut(): void {
     const at = new Vector3(HUT_SPOT.x, this.groundAt(HUT_SPOT.x, HUT_SPOT.z), HUT_SPOT.z);
     const comb = PREAY_CLIPS.comb;
@@ -450,6 +380,11 @@ export class PreaySightings {
   }
 
   /** QA helper: immediately reveals the unseen aftermath props at the well or servants' hut. */
+  /** The comb, once it lies at the foot of the hut's ladder. */
+  get restingComb(): TransformNode | null {
+    return this.combAtRest ? this.combProp : null;
+  }
+
   stageAftermath(which: "well" | "hut"): void {
     if (which === "well") {
       this.wet.setEnabled(true);
@@ -472,11 +407,12 @@ export class PreaySightings {
       (m) => m.isEnabled() && m.isVisible && !/hut_comb|hut_wet_hair|preay/i.test(m.name),
     );
     const groundY = Math.max(this.groundAt(cx, cz), hit?.pickedPoint?.y ?? -Infinity);
-    this.combProp.position.set(cx, groundY + 0.022, cz);
-    // Lay the carved buffalo-horn crescent comb cleanly flat on top of the wet leaves
-    this.combProp.rotation.set(Math.PI * 0.5, 0.52, 0.06);
+    this.combProp.position.set(cx, groundY + 0.011, cz);
+    // Flat on the wet leaves, its letter up and the right way round from the path.
+    this.combProp.rotation.set(Math.PI * 0.5, Math.PI + 0.3, 0.03);
     this.combProp.setEnabled(true);
-    this.hutHairTangle.position.set(cx - 0.06, groundY + 0.01, cz + 0.04);
+    this.combAtRest = true;
+    this.hutHairTangle.position.set(cx, groundY + 0.004, cz + 0.1);
     this.hutHairTangle.setEnabled(true);
   }
 
@@ -756,140 +692,13 @@ export class PreaySightings {
     cloth.material = wet;
   }
 
-  /** Sculpted antique Cambodian carved buffalo-horn crescent comb (`ស្និតសក់`) tangled with wet black hair. */
-  private makeComb(): TransformNode {
-    const scene = this.game.scene;
-    const root = new TransformNode("hut_comb", scene);
-    const horn = new PBRMaterial("M_hut_comb_horn", scene);
-    const hornBc = new Texture(
-      villageBrandTextureUrl("haunt_horn_comb_bc"),
-      scene,
-      false,
-      true,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    const hornN = new Texture(
-      villageBrandTextureUrl("haunt_horn_comb_n"),
-      scene,
-      false,
-      true,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    hornN.level = 1.1;
-    horn.albedoTexture = hornBc;
-    horn.bumpTexture = hornN;
-    horn.albedoColor = Color3.FromHexString("#ccb284").toLinearSpace();
-    horn.roughness = 0.24;
-    horn.clearCoat.isEnabled = true;
-    horn.clearCoat.intensity = 0.65;
-    horn.clearCoat.roughness = 0.16;
-    horn.maxSimultaneousLights = 8;
-
-    // Gracefully arched crescent horn back spine (`CreateTube` tapered toward both ends)
-    const archPts: Vector3[] = [];
-    for (let k = 0; k <= 12; k++) {
-      const u = k / 12 - 0.5;
-      archPts.push(new Vector3(u * 0.185, 0.016 * (1 - 4 * u * u), 0));
-    }
-    const spine = CreateTube(
-      "hut_comb_spine",
-      {
-        path: archPts,
-        tessellation: 10,
-        cap: Mesh.CAP_ALL,
-        radiusFunction: (i) => {
-          const u = i / 12 - 0.5;
-          return 0.0082 * (1 - 1.2 * u * u);
-        },
-      },
-      scene,
-    );
-    spine.scaling.z = 0.45;
-    spine.material = horn;
-    spine.parent = root;
-
-    // 24 finely tapered graduated horn teeth (2 organically snapped mid-comb for lived-in authenticity)
-    for (let i = 0; i < 24; i++) {
-      if (i === 9 || i === 16) continue;
-      const u = i / 23 - 0.5;
-      const x = u * 0.166;
-      const topY = 0.012 * (1 - 4 * u * u);
-      const len = 0.044 * (1 - 0.45 * u * u);
-      const tooth = CreateCylinder(
-        `hut_comb_tooth_${i}`,
-        {
-          diameterTop: 0.0046,
-          diameterBottom: 0.0014,
-          height: len,
-          tessellation: 6,
-        },
-        scene,
-      );
-      tooth.parent = root;
-      tooth.material = horn;
-      tooth.position.set(x, topY - len * 0.5, 0);
-    }
-
-    const hair = new PBRMaterial("M_hut_comb_hair", scene);
-    hair.albedoColor = new Color3(0.012, 0.01, 0.009);
-    hair.roughness = 0.18;
-    hair.clearCoat.isEnabled = true;
-    hair.clearCoat.intensity = 0.55;
-    hair.clearCoat.roughness = 0.14;
-    hair.maxSimultaneousLights = 8;
-    const strands: Mesh[] = [];
-    for (let i = 0; i < 36; i++) {
-      const x0 = -0.07 + this.rand() * 0.14;
-      const path: Vector3[] = [];
-      const len = 0.24 + this.rand() * 0.46;
-      for (let k = 0; k <= 10; k++) {
-        const s = k / 10;
-        path.push(
-          new Vector3(
-            x0 + Math.sin(s * 3.4 + i) * 0.036 * s,
-            -0.025 - s * len * 0.72,
-            (this.rand() - 0.5) * 0.022 + s * len * 0.42,
-          ),
-        );
-      }
-      strands.push(
-        CreateTube(`hut_comb_hair_${i}`, { path, radius: 0.00075, tessellation: 4 }, scene),
-      );
-    }
-    const merged = Mesh.MergeMeshes(strands, true);
-    if (merged) {
-      merged.name = "hut_comb_hairs";
-      merged.material = hair;
-      merged.parent = root;
-    }
-    root.rotation.set(0.2, 0.9, 1.25);
-    mergeRigidHierarchy(root, { pickable: false });
-    for (const m of root.getChildMeshes()) m.isPickable = false;
-    return root;
-  }
-
   /** Glossy wet bare footprints leading off the brick well apron into the dark grass. */
   private makeWellFootprints(
     scene: Scene,
     groundAt: (x: number, z: number) => number,
   ): TransformNode {
     const root = new TransformNode("well_wet_footprints", scene);
-    const mat = new PBRMaterial("M_well_wet_footprint", scene);
-    // Dark glistening water-soaked mud print (catches lantern specular, never pale grey!)
-    mat.albedoColor = new Color3(0.013, 0.012, 0.011);
-    mat.emissiveColor = new Color3(0.0025, 0.0032, 0.0038);
-    mat.roughness = 0.03;
-    mat.metallic = 0.14;
-    mat.clearCoat.isEnabled = true;
-    mat.clearCoat.intensity = 1.0;
-    mat.clearCoat.roughness = 0.03;
-    mat.environmentIntensity = 2.2;
-    if (typeof document !== "undefined") {
-      mat.opacityTexture = wetFootprintAlpha(scene);
-    }
-    mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-    mat.alpha = 0.8;
-    mat.maxSimultaneousLights = 8;
+    const mat = wetFootprintMaterial(scene, "M_well_wet_footprint");
 
     // 5 alternating left/right glistening wet bare footprints stepping away from the well stool
     const steps: readonly [number, number, number, number][] = [
@@ -914,127 +723,4 @@ export class PreaySightings {
     }
     return root;
   }
-
-  /** Dark damp clump of long shed black hair pooled at the foot of the servants' hut ladder. */
-  private makeHutHairTangle(scene: Scene): TransformNode {
-    const root = new TransformNode("hut_wet_hair_tangle", scene);
-    const hair = new PBRMaterial("M_hut_wet_hair_tangle", scene);
-    hair.albedoColor = new Color3(0.01, 0.009, 0.009);
-    hair.roughness = 0.16;
-    hair.clearCoat.isEnabled = true;
-    hair.clearCoat.intensity = 0.55;
-    hair.clearCoat.roughness = 0.14;
-    hair.maxSimultaneousLights = 8;
-    const strands: Mesh[] = [];
-    for (let i = 0; i < 22; i++) {
-      const ang = (i / 22) * Math.PI * 2 + this.rand() * 0.4;
-      const len = 0.18 + this.rand() * 0.32;
-      const path: Vector3[] = [];
-      for (let k = 0; k <= 8; k++) {
-        const s = k / 8;
-        const sway = Math.sin(s * 5.2 + i * 1.1) * 0.035 * s;
-        path.push(
-          new Vector3(
-            Math.cos(ang) * len * s + sway,
-            0.005 + Math.sin(s * Math.PI) * 0.008,
-            Math.sin(ang) * len * s - sway * 0.6,
-          ),
-        );
-      }
-      strands.push(
-        CreateTube(`hut_tangle_strand_${i}`, { path, radius: 0.0014, tessellation: 4 }, scene),
-      );
-    }
-    const merged = Mesh.MergeMeshes(strands, true);
-    if (merged) {
-      merged.name = "hut_wet_hair_mesh";
-      merged.material = hair;
-      merged.parent = root;
-      merged.isPickable = false;
-    }
-    return root;
-  }
-}
-
-/** Anatomically sculpted wet bare human footprint alpha mask (plantar Bézier curve, toes & wet droplets). */
-function wetFootprintAlpha(scene: Scene): DynamicTexture {
-  const w = 128;
-  const h = 256;
-  const tex = new DynamicTexture("T_well_wet_footprint", { width: w, height: h }, scene, true);
-  const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
-  ctx.clearRect(0, 0, w, h);
-
-  // Soft wet halo edge for natural water soak into brick/earth
-  ctx.save();
-  ctx.shadowColor = "rgba(255,255,255,0.55)";
-  ctx.shadowBlur = 7;
-  ctx.fillStyle = "rgba(255,255,255,0.92)";
-
-  // Continuous anatomical sole silhouette: heel -> hollow medial arch -> flared ball of foot
-  ctx.beginPath();
-  ctx.moveTo(64, 232);
-  ctx.bezierCurveTo(44, 232, 42, 206, 48, 186); // medial heel
-  ctx.bezierCurveTo(54, 166, 62, 152, 54, 128); // concave inner arch
-  ctx.bezierCurveTo(46, 108, 30, 96, 36, 76); // big-toe ball
-  ctx.bezierCurveTo(44, 62, 74, 66, 94, 86); // outer ball sweep
-  ctx.bezierCurveTo(100, 108, 92, 146, 86, 178); // lateral outer edge
-  ctx.bezierCurveTo(84, 204, 84, 232, 64, 232); // lateral heel
-  ctx.closePath();
-  ctx.fill();
-
-  // Five anatomically proportioned & naturally splayed toes
-  const toes: readonly [number, number, number, number, number][] = [
-    [39, 44, 11.5, 15.5, 0.12],
-    [59, 42, 7.2, 11.5, 0.08],
-    [74, 48, 6.2, 10.0, 0.14],
-    [87, 57, 5.4, 8.6, 0.22],
-    [97, 70, 4.6, 7.2, 0.3],
-  ];
-  for (const [tx, ty, rx, ry, rot] of toes) {
-    ctx.beginPath();
-    ctx.ellipse(tx, ty, rx, ry, rot, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-
-  // Tiny scattered water droplets splashed around the stepping edge
-  const rand = seededRandom(4409);
-  for (let i = 0; i < 18; i++) {
-    const dx = 22 + rand() * 84;
-    const dy = 24 + rand() * 212;
-    const dr = 1.6 + rand() * 3.2;
-    ctx.fillStyle = `rgba(255,255,255,${0.25 + rand() * 0.45})`;
-    ctx.beginPath();
-    ctx.arc(dx, dy, dr, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  tex.hasAlpha = true;
-  tex.getAlphaFromRGB = true;
-  tex.update();
-  return tex;
-}
-
-/** The ragged edge of water soaked into brick and laterite: dark in, broken at the edge. */
-function wetPatch(scene: Scene): DynamicTexture {
-  const size = 256;
-  const tex = new DynamicTexture("T_well_wet_patch", { width: size, height: size }, scene, true);
-  const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
-  ctx.clearRect(0, 0, size, size);
-  const rand = seededRandom(19331);
-  for (let i = 0; i < 70; i++) {
-    const r = size * (0.05 + rand() * 0.14);
-    const a = rand() * Math.PI * 2;
-    const dist = rand() ** 0.7 * size * 0.32;
-    const x = size / 2 + Math.cos(a) * dist * 1.2;
-    const y = size / 2 + Math.sin(a) * dist * 0.85;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(255,255,255,${0.35 + rand() * 0.4})`);
-    g.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, size, size);
-  }
-  tex.hasAlpha = true;
-  tex.getAlphaFromRGB = true;
-  tex.update();
-  return tex;
 }

@@ -43,6 +43,7 @@ const CONCURRENCY = 6;
 const SHOWCASE_FILES = new Set([
   "ep1/dancer_ghost.glb",
   "ep1/white_ghost.glb",
+  "ep1/neakta_standing.glb",
   "ep1/krasue.glb",
   "ep1/sok_shrouded.glb",
   "ep1/ep1_taxi_cabin.glb",
@@ -57,6 +58,7 @@ const SHOWCASE_FILES = new Set([
 /** Carving, hair and weave seen at arm's length: how large their normal maps stay. */
 const FINE_NORMALS = new Map([
   ["ep1/white_ghost.glb", 2048],
+  ["ep1/neakta_standing.glb", 2048],
   // Two sets, one for the lid.
   ["ep1/old_coffin.glb", 1536],
   ["ep1/wardrobe_sok.glb", 1536],

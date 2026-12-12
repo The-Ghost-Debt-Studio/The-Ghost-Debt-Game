@@ -373,6 +373,15 @@ See `docs/production/taxi-realism.md` for asset sources and rebuild commands.
 
 Open `/tests/browser/entry.html` for an isolated preview of the headphone recommendation and Enter prompt. It uses the real entry screen, audio activation and pointer-capture code without loading the game or touching saves. Press Enter; the result verifies single activation, focus restoration and listener cleanup, then shows a normal story card. Use **Preview again** to repeat.
 
+## The Neak Ta's four scenes
+
+Open `/tests/browser/neakta.html` (add `?audio` for the sound). The toolbar plays **Pay me back!** (he
+stands by his shrine in slow lightning; his words are only a subtitle), **Wrong offering: his empty
+seat** (he gets up in the dark; the prints lead off into the village), **The end of the last chase**
+(turn round: the white-dress ghost backs away from him) and **The ritual** (his shadow climbs the
+wreath and Sok's portrait). The first also starts by itself when Sora looks at the shrine. The
+page's `window.neaktaReview.shot(name)` writes `debug-shots/<name>.png`.
+
 ## Phra phum save point
 
 For the shrine outside the front-right compound fence, open `/tests/browser/save-shrine.html?start=act1`.

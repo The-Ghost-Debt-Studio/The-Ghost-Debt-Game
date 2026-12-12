@@ -15,7 +15,6 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 
 export type VillageHauntId =
   | "road"
-  | "field"
   | "well"
   | "hut"
   | "walkway"
@@ -88,55 +87,6 @@ export const NOODLE = {
 export const MOTO_ENGINE = new Vector3(12.6, 1.0, 61.0);
 /** The funeral's loudspeakers, four horns up their pole in the yard (funeral_under.SPEAKER_POLE). */
 export const SPEAKERS = new Vector3(-4.24, 8.3, -3.62);
-
-// ------------------------------------------------------------------ 2. out in the paddies
-/**
- * A woman in white standing at the edge of the paddies beside the track, turned towards
- * it, her head bowed: a mourner who would not come in. The track winds between banana
- * groves; these are the open places along its outer bends where she can be seen from it
- * (checked in the game, Nov 29, 2026), 2-4 m off the ruts.
- */
-export const FIELD_SPOTS: readonly Flat[] = [
-  { x: 5.2, z: 15.5 },
-  { x: -6.2, z: 29.5 },
-  { x: 6.0, z: 8.8 },
-];
-
-/** Sora walking the track between the gate and the yard. */
-export function onTrack(feet: { x: number; y: number; z: number }): boolean {
-  return Math.abs(feet.x) < 5 && feet.z > 6 && feet.z < 38 && onGround(feet);
-}
-
-/**
- * The places she could be, best first: 8-28 m off, 12-62 degrees from where Sora is
- * looking (caught at the edge of seeing, not dead ahead). `nearer` brings them closer.
- */
-export function fieldSpots(feet: Flat, forward: Flat, nearer = 0): Flat[] {
-  const found: { spot: Flat; score: number }[] = [];
-  for (const spot of FIELD_SPOTS) {
-    const s = nearer > 0 ? pullTowards(spot, feet, nearer) : spot;
-    const d = flatDistance(feet, s);
-    const c = facing(forward, feet, s);
-    if (d < 8 - Math.min(nearer, 3) || d > 28 || c < 0.47 || c > 0.98) continue;
-    found.push({ spot: s, score: -Math.abs(c - 0.8) - Math.abs(d - 14) * 0.01 });
-  }
-  return found.sort((a, b) => b.score - a.score).map((f) => f.spot);
-}
-
-/** The best place, or null. */
-export function fieldSpot(feet: Flat, forward: Flat, nearer = 0): Flat | null {
-  return fieldSpots(feet, forward, nearer)[0] ?? null;
-}
-
-const pullTowards = (spot: Flat, to: Flat, metres: number): Flat => {
-  const d = flatDistance(spot, to);
-  if (d < 1e-3) return spot;
-  const k = Math.max(0, Math.min(metres, d - 5)) / d;
-  return { x: spot.x + (to.x - spot.x) * k, z: spot.z + (to.z - spot.z) * k };
-};
-
-/** She is there for one flash and a little after; the next flash shows an empty field. */
-export const FIELD = { waitFlash: 14, after: 3.2, emptyFlash: 5.5 } as const;
 
 // ------------------------------------------------------------------ 4. her chores
 /** The brick well inside the south gate (village_well.py), its stool and bowl. */
@@ -515,11 +465,3 @@ export const SCARE_JAR = "J2";
 export const JAR_WATER = { height: 0.7, radius: 0.255 } as const;
 /** The face: under, rising, held, sinking, the water clearing (s). */
 export const JAR = { lift: 0.55, rise: 0.32, stay: 1.15, sink: 0.7, clear: 0.9 } as const;
-
-// ------------------------------------------------------------------ mistakes
-/**
- * A wrong choice at a ward, the snapped red cord, or the clock set to a cursed hour no
- * longer sets her on Sora: the night gets worse and stays worse. Each mistake brings her
- * next sighting `nearer` metres closer (up to `most`).
- */
-export const MISTAKE = { nearer: 4, most: 8 } as const;

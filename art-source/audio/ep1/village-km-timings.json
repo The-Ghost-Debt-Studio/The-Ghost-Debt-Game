@@ -2,25 +2,6 @@
   "language": "km-KH",
   "takes": [
     {
-      "id": "E1-V01-SHOP",
-      "asset": "vo_village_km_E1-V01-SHOP",
-      "role": "sora",
-      "speaker": "Sora",
-      "wave": "act1",
-      "acoustic": "close",
-      "en": "Wait… did someone just pull that gate shut?",
-      "km": "អេ… មិញដូចមានគេទាញទ្វារដែកបិទ?",
-      "clip": 1.78,
-      "seconds": 3.69,
-      "chunks": [
-        {
-          "en": "Wait… did someone just pull that gate shut?",
-          "km": "អេ… មិញដូចមានគេទាញទ្វារដែកបិទ?",
-          "at": 0.0
-        }
-      ]
-    },
-    {
       "id": "E1-V02-NOODLE",
       "asset": "vo_village_km_E1-V02-NOODLE",
       "role": "sora",
@@ -179,6 +160,30 @@
           "en": "It's open… the house is just ahead.",
           "km": "បើកបានហើយ… ផ្ទះនៅខាងមុខនេះឯង។",
           "at": 0.0
+        }
+      ]
+    },
+    {
+      "id": "E1-V08-NEAKTA",
+      "asset": "vo_village_km_E1-V08-NEAKTA",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "en": "Pay him back… for what? I've never seen him before.",
+      "km": "សងគាត់វិញ… សងអីទៅ? ខ្ញុំមិនដែលឃើញគាត់ផង…",
+      "clip": 3.36,
+      "seconds": 4.47,
+      "chunks": [
+        {
+          "en": "Pay him back… for what?",
+          "km": "សងគាត់វិញ… សងអីទៅ?",
+          "at": 0.0
+        },
+        {
+          "en": "I've never seen him before.",
+          "km": "ខ្ញុំមិនដែលឃើញគាត់ផង…",
+          "at": 2.05
         }
       ]
     },
@@ -1408,25 +1413,6 @@
         {
           "en": "She knows I took it—run downstairs to the altar!",
           "km": "វាដឹងថាខ្ញុំយកហើយ—រត់ចុះទៅអាសនៈខាងក្រោមភ្លាម!",
-          "at": 0.0
-        }
-      ]
-    },
-    {
-      "id": "E1-A3-ESC-2",
-      "asset": "vo_village_km_E1-A3-ESC-2",
-      "role": "sora",
-      "speaker": "Sora",
-      "wave": "act3",
-      "acoustic": "close",
-      "en": "The fire held her back… put the token in the burner now!",
-      "km": "ភ្លើងជួយទប់វាបានហើយ… ប្រញាប់ដាក់បន្តោងចូលជើងធូបឥឡូវទៅ!",
-      "clip": 3.25,
-      "seconds": 5.26,
-      "chunks": [
-        {
-          "en": "The fire held her back… put the token in the burner now!",
-          "km": "ភ្លើងជួយទប់វាបានហើយ… ប្រញាប់ដាក់បន្តោងចូលជើងធូបឥឡូវទៅ!",
           "at": 0.0
         }
       ]

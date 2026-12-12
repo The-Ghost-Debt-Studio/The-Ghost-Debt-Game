@@ -10,6 +10,7 @@ import type { VillageAudio } from "../audio/VillageAudio";
 import type { SurvivalAudio } from "../audio/SurvivalAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
 import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
+import type { NeakTa } from "../entities/NeakTa";
 import { Preay, PREAY_EYE_HEIGHT } from "../entities/Preay";
 import {
   ESCAPE_GHOST_SPAWN,
@@ -19,6 +20,7 @@ import {
   EscapeBrain,
   shouldStartEscape,
 } from "./EscapeBrain";
+import { LastStandoff } from "./LastStandoff";
 import "@/ui/html/walker.css";
 
 const CLEAR_START = 5.5;
@@ -31,6 +33,7 @@ const after = (seconds: number) => new Promise<void>((done) => setTimeout(done, 
  * back into the dark corridor, the stilt house turns violent — hanging lights blow out,
  * doors slam down the hall, and the white-dress ghost erupts from the dark north passage
  * in a relentless high-speed pursuit downstairs to the blessed firelight of the funeral altar.
+ * There the Neak Ta is waiting, for her (LastStandoff).
  */
 export class ActThreeEscape {
   readonly brain = new EscapeBrain();
@@ -38,6 +41,7 @@ export class ActThreeEscape {
   trapdoorOpen: () => boolean = () => false;
   private readonly form: Preay;
   private readonly ghostLight: PointLight;
+  readonly standoff: LastStandoff;
   private readonly caught = document.createElement("div");
 
   private recovering = false;
@@ -51,6 +55,7 @@ export class ActThreeEscape {
   constructor(
     private readonly game: Game,
     preayAsset: AssetContainer,
+    neakTa: NeakTa,
     private readonly lights: VillageLights,
     private readonly vigil: Vigil,
     private readonly villageAudio: VillageAudio,
@@ -72,6 +77,21 @@ export class ActThreeEscape {
     this.ghostLight.intensity = 0;
     this.ghostLight.includedOnlyMeshes = this.form.figure.meshes;
 
+    this.standoff = new LastStandoff(
+      game,
+      lights,
+      { root: this.root, form: this.form, light: this.ghostLight },
+      neakTa,
+      groundAt,
+      villageAudio,
+      () => {
+        this.survivalAudio?.playRelievedExhale(1.1);
+        // The ritual has words of its own, if she has already gone on to it.
+        if (!game.cutscene && !game.flags.get("ep1.ritual.tokenPlaced", false))
+          this.say("E1-A3-ESC-2");
+      },
+    );
+
     this.caught.className = "walker-caught";
     this.caught.hidden = true;
     const p = document.createElement("p");
@@ -86,7 +106,7 @@ export class ActThreeEscape {
   }
 
   get active(): boolean {
-    return this.brain.active || this.recovering;
+    return this.brain.active || this.recovering || this.standoff.active;
   }
 
   /** 0–1 horror panic intensity for heartbeat, stamina adrenaline, and vignette. */
@@ -107,12 +127,14 @@ export class ActThreeEscape {
   /** Stages the escape immediately for QA / live visual capture. */
   stage(spawn = ESCAPE_GHOST_SPAWN): void {
     if (this.recovering) return;
+    this.standoff.cancel();
     this.beginChase(spawn);
   }
 
   update(dt: number): void {
     const g = this.game;
     if (this.recovering) return;
+    this.standoff.update(dt);
 
     // Trigger automatically the moment Sora leaves Sok's study with everything from the chest.
     // With only the token the burner would refuse it, so she may still go back for the rest.
@@ -238,16 +260,11 @@ export class ActThreeEscape {
 
   private finishEscape(): void {
     const g = this.game;
-    this.root.setEnabled(false);
-    this.ghostLight.intensity = 0;
     g.atmosphere.dim = 1;
     this.lights.hangingLevel = Math.max(this.savedHangingLevel, 0.32);
     g.threatActive = false;
     g.flags.set("ep1.escape.complete", true);
-    this.villageAudio.playScare("apparition", this.brain.position);
-    this.survivalAudio?.playRelievedExhale(1.1);
-    g.player.jolt?.(0.45);
-    this.say("E1-A3-ESC-2");
+    this.standoff.begin(this.brain.position, this.trapdoorOpen());
     void this.saveProgress();
   }
 
@@ -318,6 +335,7 @@ export class ActThreeEscape {
   }
 
   stop(): void {
+    this.standoff.cancel();
     this.brain.reset();
     this.root.setEnabled(false);
     this.ghostLight.intensity = 0;

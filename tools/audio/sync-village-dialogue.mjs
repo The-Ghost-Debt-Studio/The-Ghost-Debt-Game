@@ -3,6 +3,10 @@
  * Generates src/episodes/ep1/data/villageDialogue.ts from
  * art-source/audio/ep1/village-km.json + art-source/audio/ep1/village-km-timings.json.
  * Falls back to clean estimated timings if village-km-timings.json is partial or absent.
+ *
+ * A take with `"voiced": false` is written but not recorded yet: the game shows its subtitle
+ * in silence. Once its .ogg and .m4a are in public/assets/ep1/audio, take the flag out and run
+ * this again.
  */
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
@@ -38,7 +42,7 @@ function estimateTiming(take) {
 }
 
 const entries = manifest.takes.map((take) => {
-  const timed = timings[take.id];
+  const timed = take.voiced === false ? undefined : timings[take.id];
   const fallback = estimateTiming(take);
   const enFull = take.segments.map((s) => s.en).join(" ");
   const kmFull = take.segments.map((s) => s.km).join(" ");
@@ -51,6 +55,7 @@ const entries = manifest.takes.map((take) => {
     speaker: take.speaker,
     wave: take.wave,
     acoustic: take.acoustic,
+    voiced: take.voiced !== false,
     text: enFull,
     km: kmFull,
     clip,
@@ -91,6 +96,8 @@ const lines = [
   "  readonly speaker: VillageSpeaker;",
   "  readonly wave: VillageVoiceWave;",
   "  readonly acoustic: VillageAcoustic;",
+  "  /** False while a line is written but not recorded: its subtitle plays in silence. */",
+  "  readonly voiced?: false;",
   "  /** Natural conversational English subtitle. */",
   "  readonly text: string;",
   "  /** Natural conversational Khmer subtitle matching the spoken voice take. */",
@@ -140,6 +147,7 @@ for (const e of entries) {
   lines.push(`    speaker: ${JSON.stringify(e.speaker)},`);
   lines.push(`    wave: ${JSON.stringify(e.wave)},`);
   lines.push(`    acoustic: ${JSON.stringify(e.acoustic)},`);
+  if (!e.voiced) lines.push(`    voiced: false,`);
   lines.push(`    text: ${JSON.stringify(e.text)},`);
   lines.push(`    km: ${JSON.stringify(e.km)},`);
   lines.push(`    clip: ${e.clip},`);

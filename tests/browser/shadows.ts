@@ -34,16 +34,11 @@ async function review(): Promise<void> {
   game.flags.set("ep1.arrival.courtyard", true);
   game.flags.set("ep1.act2.started", true);
   game.fade.waitForEnter = async () => {};
-  const warmup = ShadowFigure.warmup.bind(ShadowFigure);
-  ShadowFigure.warmup = async (scene) => {
-    status.textContent = "Preparing spirit materials…";
-    await warmup(scene);
-    status.textContent = "Preparing village views…";
-  };
   await game.start({ audio: false });
   const act = (window as unknown as { act: ActOne }).act;
   while (game.cutscene) await new Promise((resolve) => setTimeout(resolve, 100));
-  // Same constructor, height and posture used by the production forest apparition.
+  // Episode 1 no longer loads this figure (the Neak Ta has his own): prepare it here.
+  await ShadowFigure.prepare(game.scene);
   const forest = new ShadowFigure(game.scene, "forest_review", 2.5);
   forest.root.position.set(5, 0, 37.2);
   forest.root.rotation.y = -0.58;

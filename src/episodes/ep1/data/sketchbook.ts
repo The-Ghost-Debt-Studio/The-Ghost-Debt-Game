@@ -59,6 +59,26 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       text: "Mother, at the village house. Her hands are stained with ink. She drew too. I had forgotten her hands.",
     },
     {
+      id: "SB-C1",
+      beat: "A1-11",
+      section: "notes",
+      text: "A woman's comb, at the foot of the servants' ladder. A name was cut into it. One letter is left.",
+      khmer: "ច",
+    },
+    {
+      id: "SB-C2",
+      beat: "A2-06",
+      section: "notes",
+      text: "A photograph on Sok's desk. Mother sits in front. Behind her, in the doorway, our servant girl. Nobody told her to come closer. Sok has circled her and written one letter.",
+      khmer: "ច",
+    },
+    {
+      id: "SB-C3",
+      beat: "A2-06",
+      section: "notes",
+      text: "Mother's wardrobe. Everything of hers still hangs there, except the white dress.",
+    },
+    {
       id: "SB-04",
       beat: "A2-03",
       section: "notes",

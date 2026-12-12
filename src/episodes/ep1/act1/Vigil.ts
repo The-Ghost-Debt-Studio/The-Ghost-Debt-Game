@@ -217,7 +217,7 @@ export class Vigil {
       !game.flags.get("ep1.ritual.tokenPlaced", false)
     )
       this.incense.update(dt);
-    const flame = this.lamp.flame(this.time);
+    const flame = this.lamp.flame(this.time) * this.lights.wick;
     this.lights.lampFlame = flame;
     this.held?.update(dt, flame, this.lamp.oil, this.raising, game.player.speed);
 
