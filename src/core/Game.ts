@@ -155,6 +155,8 @@ export class Game {
   resumedSave: SaveData | null = null;
   /** Escape has frozen the game under the pause menu. */
   paused = false;
+  /** See showCloseUp. */
+  private closeUp: Scene | null = null;
   private readonly pauseMenu = new PauseMenu();
   private started = false;
   /** A scripted moment has Sora's hands: nothing can be used, opened or read. */
@@ -537,7 +539,7 @@ export class Game {
     runRenderLoop(
       this.engine,
       () => {
-        if (!this.paused) this.scene.render();
+        if (!this.paused) (this.closeUp ?? this.scene).render();
       },
       renderStallNotice,
     );
@@ -1072,7 +1074,7 @@ export class Game {
       !this.notebook.isOpen &&
       !this.satchel.isOpen &&
       !document.querySelector(
-        ".document-reader:not([hidden]), .story-fade.waiting, .story-card.shown, .resolution:not([hidden])",
+        ".document-reader:not([hidden]), .story-fade.waiting, .story-card.shown, .resolution:not([hidden]), .vp-overlay:not([hidden]), .gl-screen",
       )
     );
   }
@@ -1400,6 +1402,16 @@ export class Game {
   /** Lights the volumetric fog should glow around. */
   addFlameLights(...lights: PointLight[]): void {
     this.pipeline.fog?.lights.push(...lights);
+  }
+
+  /**
+   * Draws something held close to the eyes (the gate's lock) in place of the world, as sharp as
+   * the display allows. The world waits, as it does under the pause menu; null brings it back.
+   */
+  showCloseUp(scene: Scene | null): void {
+    this.closeUp = scene;
+    this.holdResolution(scene ? 1 : null);
+    this.resolution.readingBoost = scene !== null;
   }
 
   /** While text must stay sharp (the sketchbook), hold the render scale up (S5). */
