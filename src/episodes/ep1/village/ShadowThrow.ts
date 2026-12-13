@@ -51,7 +51,7 @@ export interface ThrowOptions {
   mirrored?: boolean;
 }
 
-const SIZE = 1024;
+const SIZE = 2048;
 const FLIPPED = false;
 
 /**
@@ -64,6 +64,9 @@ export class ShadowThrow {
   readonly light: SpotLight;
   private readonly picture: RenderTargetTexture;
   private readonly camera: FreeCamera;
+  private readonly baseLightAt: Vector3;
+  private readonly baseEyeAt: Vector3;
+  private readonly baseTarget: Vector3;
   private moving = false;
 
   constructor(
@@ -72,6 +75,9 @@ export class ShadowThrow {
     options: ThrowOptions,
   ) {
     const { lamp, eye = lamp } = options;
+    this.baseLightAt = lamp.at.clone();
+    this.baseEyeAt = eye.at.clone();
+    this.baseTarget = eye.towards.clone();
     const active = scene.activeCamera;
     this.camera = new FreeCamera(`${name}_eye`, eye.at.clone(), scene, false);
     scene.activeCamera = active;
@@ -143,6 +149,15 @@ export class ShadowThrow {
     light.includedOnlyMeshes = [...options.onto];
     this.light = light;
     this.still();
+  }
+
+  /** Moves the lamp and shadow camera slightly (e.g. a real kerosene flame trembling in a draft). */
+  sway(offset: Vector3): void {
+    this.baseLightAt.addToRef(offset, this.light.position);
+    this.baseEyeAt.addToRef(offset, this.camera.position);
+    this.camera.setTarget(this.baseTarget);
+    this.baseTarget.subtractToRef(this.light.position, this.light.direction);
+    this.light.direction.normalize();
   }
 
   /** Someone moves in the light: it is drawn anew every frame. */

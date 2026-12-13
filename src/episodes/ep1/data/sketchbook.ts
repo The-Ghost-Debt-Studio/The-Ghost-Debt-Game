@@ -23,7 +23,7 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       id: "SB-02",
       beat: "A1-05",
       section: "now",
-      text: "Mak Yey called from our relatives’ house. I’m alone until Vuthy returns at dawn. Keep the lamp burning, the incense alight, and the thread whole.",
+      text: "Vuthy called from our relatives’ house—Mak Yey is too worn out to speak, so he passed on her instructions. I’m alone until he returns at dawn. Keep the lamp burning, the incense alight, and the thread whole.",
       drawing: { id: "duties", height: 40 },
     },
     {
@@ -77,6 +77,13 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       beat: "A2-06",
       section: "notes",
       text: "Mother's wardrobe. Everything of hers still hangs there, except the white dress.",
+    },
+    {
+      id: "SB-C4",
+      beat: "A2-06",
+      section: "notes",
+      text: "The comb by the servants' ladder. The girl circled in the doorway. Mother's missing white dress. The spirit in the house isn't Mother—she was our servant girl, wearing Kanha's white silk. Her name starts with one letter… I still don't know the rest of it.",
+      khmer: "ច",
     },
     {
       id: "SB-04",

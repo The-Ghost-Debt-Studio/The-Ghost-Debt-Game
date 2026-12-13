@@ -119,6 +119,7 @@ export class ChanthouClues {
 
   private async find(id: ClueId): Promise<void> {
     const flags = this.game.flags;
+    let synthesized = false;
     if (!flags.get(clueFlag(id), false)) {
       flags.set(clueFlag(id), true);
       const entry = CLUES[id].entry;
@@ -128,10 +129,18 @@ export class ChanthouClues {
         ...flags.get("sketchbook.written", "").split(",").filter(Boolean),
         entry,
       ]);
+      const allFound = (Object.keys(CLUES) as ClueId[]).every((k) => flags.get(clueFlag(k), false));
+      if (allFound && !flags.get("ep1.clue.synthesis", false)) {
+        flags.set("ep1.clue.synthesis", true);
+        this.entries.push("SB-C4");
+        written.add("SB-C4");
+        synthesized = true;
+      }
       flags.set("sketchbook.written", [...written].join(","));
       void this.saveProgress();
     }
     await this.voice?.say(CLUES[id].line);
+    if (synthesized) await this.voice?.say("E1-V12-SERVANT");
   }
 
   private offerPhoto(): void {

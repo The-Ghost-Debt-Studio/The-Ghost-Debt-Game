@@ -8,6 +8,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Game } from "@/core/Game";
 import type { VillageLights } from "../act1/VillageLights";
 import type { VillageAudio } from "../audio/VillageAudio";
+import type { VillageVoice } from "../audio/VillageVoice";
 import {
   PRINT,
   SEAT,
@@ -51,6 +52,7 @@ export class NeakTaSeat {
   private stepped = -9;
   /** When she saw that the seat was empty, or -1. */
   private struck = -1;
+  private reacted = false;
   /** When he walks on, once that is settled, or -1. */
   private walksOn = -1;
   private stone: AbstractMesh | null = null;
@@ -68,6 +70,7 @@ export class NeakTaSeat {
     private readonly lights: VillageLights,
     groundAt: (x: number, z: number) => number,
     private readonly audio: VillageAudio | null = null,
+    private readonly voice: VillageVoice | null = null,
   ) {
     const scene = game.scene;
     this.root = new TransformNode("neak_ta_left_seat", scene);
@@ -148,6 +151,7 @@ export class NeakTaSeat {
     this.made.length = 0;
     this.stepped = -9;
     this.struck = -1;
+    this.reacted = false;
     this.walksOn = -1;
     const feet = this.game.player.feet;
     // He sits facing down the shrine, -X. Never further round than his seat has room for.
@@ -201,6 +205,10 @@ export class NeakTaSeat {
         this.audio?.play("neakTaEmpty", new Vector3(SEAT.x, SEAT.y + 0.4, SEAT.z));
         this.game.player.jolt(0.45);
       }
+    }
+    if (!this.reacted && this.struck >= 0 && t >= this.struck + 0.55) {
+      this.reacted = true;
+      void this.voice?.say("E1-V08-SEAT-EMPTY");
     }
     if (this.walksOn < 0 && this.struck >= 0) this.walksOn = t + at.on;
     else if (this.walksOn < 0 && t >= at.anyway) this.walksOn = t;

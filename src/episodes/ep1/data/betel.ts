@@ -71,7 +71,7 @@ export const BLESSED_MATCHES = 3;
  */
 export const JUDGE_DELAY = 2.5;
 
-/** Script lines, by their id in the Episode 1 Script. Phone request and Sora’s responses to the drawing. */
+/** Script lines, by their id in the Episode 1 Script. Phone request and Vuthy's guidance. */
 export const BETEL_LINES = {
   request: VILLAGE_DIALOGUE["E1-A1-06-1"],
   wrong: VILLAGE_DIALOGUE["E1-A1-09-1"],

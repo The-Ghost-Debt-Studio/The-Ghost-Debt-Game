@@ -74,11 +74,22 @@ export class DawnResolution {
         await new Promise((done) => setTimeout(done, 2000));
       } else if (stage === "choice") {
         if (!g.flags.has("ep1.journal.shared")) {
+          if (this.voice) {
+            void this.voice.say("E1-R01-WAIT");
+          } else {
+            const line = VILLAGE_DIALOGUE["E1-R01-WAIT"];
+            void g.subtitles.say(
+              villageSpeakerName(line.speaker, language),
+              language === "km" ? line.km : line.text,
+              line.seconds,
+            );
+          }
           const choice = await this.view.show(
             t("resolution.alone.title"),
             [t("resolution.alone.waiting"), t("resolution.alone.question")],
             [t("resolution.alone.leavePage"), t("resolution.alone.keep")],
           );
+          this.voice?.stop(true);
           p.choose(choice === 0);
           await this.persist();
           g.bus.emit("choice:made", {
@@ -114,7 +125,18 @@ export class DawnResolution {
         this.voice?.stop(true);
       } else if (stage === "map") {
         g.sketchbook?.restore(["SB-08"]);
+        if (this.voice) {
+          void this.voice.say("E1-R04-MAP");
+        } else {
+          const line = VILLAGE_DIALOGUE["E1-R04-MAP"];
+          void g.subtitles.say(
+            villageSpeakerName(line.speaker, language),
+            language === "km" ? line.km : line.text,
+            line.seconds,
+          );
+        }
         await this.view.map();
+        this.voice?.stop(true);
       } else if (stage === "title") {
         this.view.hide();
         await g.fade.to(1, 2);

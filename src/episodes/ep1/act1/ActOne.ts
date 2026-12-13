@@ -666,6 +666,10 @@ export class ActOne {
       () => this.beats.saveProgress(),
       this.voice,
     );
+    // Never allow ambient/triggered speech or Sora gasps to overlap Uncle Sok's gramophone or active voice lines.
+    this.voice.isBlocked = () => this.investigation.playingMessage;
+    this.villageAudio.suppressVoiceSfx = () =>
+      this.voice.speaking || this.investigation.playingMessage;
     this.walker = new HallwayWalker(
       game,
       walkerModels,
@@ -674,6 +678,7 @@ export class ActOne {
       () => this.beats.saveProgress(),
       this.villageAudio,
       this.survivalAudio,
+      this.voice,
     );
     this.walker.trapdoorOpen = () => this.trapdoor.isOpen;
     this.desk = new DeskInvestigation(
@@ -1357,6 +1362,8 @@ export class ActOne {
 
     // Reuse audio buffers already pre-warmed behind the loading screen (or kick off if warmup was skipped).
     const pre = this.warmupAudio ?? this.startPrewarmAudio();
+    void this.voice.preloadIds(["E1-V08-NEAKTA-SHOUT", "E1-V08-NEAKTA", "E1-S5-BARBER-SHADOW"]);
+    void this.voice.preload("arrival");
     void this.voice.preload("act1");
 
     game.cutscene = true;

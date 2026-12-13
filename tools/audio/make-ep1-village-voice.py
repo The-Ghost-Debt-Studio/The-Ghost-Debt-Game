@@ -41,7 +41,7 @@ MODEL_SNAPSHOT = (
     / "7c4390ed1813b56a5b4c36d5ec29ee6d12eccbcb"
 )
 
-SEGMENT_GAP_S = 0.26
+SEGMENT_GAP_S = 0.36
 
 
 def khmer_len(text: str) -> int:
@@ -153,46 +153,71 @@ def measure_lufs(wav_path: Path) -> float:
 
 def master_and_encode(raw_wav: Path, asset_name: str, acoustic: str) -> float:
     """Apply context-appropriate acoustic EQ/dynamics, exact LUFS normalization, and Opus+AAC encode."""
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    ogg_path = OUT_DIR / f"{asset_name}.ogg"
+    m4a_path = OUT_DIR / f"{asset_name}.m4a"
+    if acoustic == "supernatural":
+        # Cinema pre-mastered WAV (FFT convolution reverb + exact horror mastering already baked in).
+        subprocess.run(
+            [
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(raw_wav),
+                "-af", "aresample=48000,aformat=channel_layouts=mono",
+                "-c:a", "libopus", "-b:a", "96k", "-application", "audio",
+                str(ogg_path),
+            ],
+            check=True,
+        )
+        subprocess.run(
+            [
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(raw_wav),
+                "-af", "aresample=48000,aformat=channel_layouts=mono",
+                "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
+                str(m4a_path),
+            ],
+            check=True,
+        )
+        return ffprobe_duration(ogg_path)
+
     profiles = {
         "close": (
-            "highpass=f=85,lowpass=f=12500,"
-            "equalizer=f=240:t=q:w=1.2:g=1.2,"
-            "equalizer=f=3200:t=q:w=1.4:g=1.2,"
-            "acompressor=threshold=-20dB:ratio=2.4:attack=8:release=110:makeup=1.5,"
-            "aecho=0.92:0.9:11:0.06",
+            "highpass=f=85,lowpass=f=14500,"
+            "equalizer=f=220:t=q:w=1.0:g=1.3,"
+            "equalizer=f=3200:t=q:w=1.3:g=1.0,"
+            "acompressor=threshold=-18dB:ratio=2.2:attack=9:release=110:makeup=1.2",
             -15.5,
         ),
         "outdoor": (
-            "highpass=f=90,lowpass=f=9800,"
-            "equalizer=f=220:t=q:w=1.2:g=1.0,"
-            "equalizer=f=2800:t=q:w=1.4:g=1.0,"
-            "acompressor=threshold=-20dB:ratio=2.5:attack=8:release=110:makeup=1.5",
+            "highpass=f=90,lowpass=f=10500,"
+            "equalizer=f=230:t=q:w=1.2:g=1.0,"
+            "equalizer=f=2800:t=q:w=1.4:g=0.9,"
+            "acompressor=threshold=-20dB:ratio=2.2:attack=9:release=115:makeup=1.3",
             -15.5,
         ),
         "phone": (
-            "highpass=f=320,lowpass=f=3350,"
-            "equalizer=f=1150:t=q:w=1.3:g=2.8,"
-            "equalizer=f=2400:t=q:w=1.5:g=1.5,"
-            "acompressor=threshold=-22dB:ratio=3.2:attack=5:release=90:makeup=2.0",
-            -17.8,
+            "highpass=f=290,lowpass=f=3400,"
+            "equalizer=f=1350:t=q:w=1.2:g=3.0,"
+            "equalizer=f=2450:t=q:w=1.7:g=1.2,"
+            "acompressor=threshold=-20dB:ratio=3.0:attack=6:release=85:makeup=2.0",
+            -16.0,
         ),
         "gramophone": (
-            "highpass=f=280,lowpass=f=3200,"
-            "equalizer=f=920:t=q:w=1.2:g=2.4,"
-            "equalizer=f=2100:t=q:w=1.4:g=1.2,"
-            "acompressor=threshold=-22dB:ratio=3.2:attack=5:release=95:makeup=2.2",
+            "highpass=f=260,lowpass=f=3400,"
+            "equalizer=f=920:t=q:w=1.2:g=2.0,"
+            "equalizer=f=2100:t=q:w=1.4:g=1.0,"
+            "acompressor=threshold=-22dB:ratio=3.0:attack=6:release=95:makeup=2.0",
             -16.5,
         ),
         "whisper": (
-            "highpass=f=130,lowpass=f=9500,"
-            "equalizer=f=3400:t=q:w=1.2:g=2.5,"
-            "acompressor=threshold=-26dB:ratio=2.8:attack=6:release=120:makeup=2.0,"
-            "aecho=0.85:0.8:28|58:0.22|0.12",
-            -17.5,
+            "highpass=f=130,lowpass=f=9800,"
+            "equalizer=f=3400:t=q:w=1.2:g=2.2,"
+            "acompressor=threshold=-26dB:ratio=2.6:attack=6:release=120:makeup=1.8,"
+            "aecho=0.85:0.8:28|58:0.18|0.10",
+            -17.2,
         ),
     }
     fx, target_lufs = profiles[acoustic]
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="ep1-vo-") as td:
         shaped = Path(td) / "shaped.wav"
         subprocess.run(
@@ -214,10 +239,8 @@ def master_and_encode(raw_wav: Path, asset_name: str, acoustic: str) -> float:
         )
         cur_lufs = measure_lufs(shaped)
         gain_db = max(-14.0, min(18.0, target_lufs - cur_lufs))
-        final_chain = f"volume={gain_db:.2f}dB,alimiter=limit=0.84:attack=3:release=50:level=0"
+        final_chain = f"volume={gain_db:.2f}dB,alimiter=limit=0.88:attack=4:release=70:level=0"
 
-        ogg_path = OUT_DIR / f"{asset_name}.ogg"
-        m4a_path = OUT_DIR / f"{asset_name}.m4a"
         subprocess.run(
             [
                 "ffmpeg",
@@ -253,7 +276,7 @@ def master_and_encode(raw_wav: Path, asset_name: str, acoustic: str) -> float:
                 "-c:a",
                 "aac",
                 "-b:a",
-                "112k",
+                "128k",
                 "-movflags",
                 "+faststart",
                 str(m4a_path),
@@ -271,14 +294,19 @@ def generate_segment(
     direction: str | None,
     style: str | None,
     base_seed: int,
+    cfg_value: float = 1.50,
+    prefer_slow: bool = False,
 ) -> np.ndarray:
-    """Synthesize one clean segment with automatic glitch/duration retry."""
+    """Synthesize one clean segment with smooth 22-step conversational diffusion.
+
+    NEVER prepends English (style) tags into generate_with_prompt_cache, because VoxPocket
+    can pronounce English style tags as Khmer syllables ('សា'/'សាត់'). Instead, when
+    prefer_slow=True, samples 2 clean pure-Khmer candidates and picks the calmer, slower take.
+    """
     tts_text = clean_tts_text(text)
     prefix = ""
     if prompt_cache is None and direction:
         prefix = f"({direction})"
-    elif style:
-        prefix = f"({style})"
     full_text = f"{prefix}{tts_text}"
     is_whisper = bool(
         (style and "whisper" in style.lower()) or (direction and "whisper" in direction.lower())
@@ -286,6 +314,9 @@ def generate_segment(
     lo, hi = expected_bounds(tts_text, is_whisper=is_whisper)
     best_wav: np.ndarray | None = None
     best_err = float("inf")
+    slow_picks: list[tuple[float, np.ndarray]] = []
+    # Ideal unhurried Khmer reading pace (~10.5 - 12.8 Khmer chars/sec)
+    target_slow = max(lo + 0.2, khmer_len(tts_text) / 11.8)
 
     for attempt in range(5):
         seed = base_seed + attempt * 97
@@ -298,8 +329,8 @@ def generate_segment(
                 prompt_cache=prompt_cache,
                 min_len=2,
                 max_len=2048,
-                inference_timesteps=10,
-                cfg_value=2.0,
+                inference_timesteps=22,
+                cfg_value=cfg_value,
                 retry_badcase=True,
                 retry_badcase_max_times=3,
                 retry_badcase_ratio_threshold=6.0,
@@ -308,8 +339,8 @@ def generate_segment(
         else:
             wav = model.generate(
                 text=full_text,
-                cfg_value=2.0,
-                inference_timesteps=10,
+                cfg_value=cfg_value,
+                inference_timesteps=22,
                 min_len=2,
                 max_len=2048,
                 retry_badcase=True,
@@ -322,7 +353,14 @@ def generate_segment(
         if rms < 0.004:
             continue
         if lo <= dur <= hi:
-            return wav
+            if not prefer_slow:
+                return wav
+            slow_picks.append((dur, wav))
+            # If already nicely unhurried (>= target_slow) or we have 2 clean takes, pick the calmer one
+            if dur >= target_slow or len(slow_picks) >= 2:
+                slow_picks.sort(key=lambda pair: abs(pair[0] - target_slow))
+                return slow_picks[0][1]
+            continue
         err = (lo - dur) if dur < lo else (dur - hi)
         if err < best_err:
             best_err = err
@@ -332,6 +370,9 @@ def generate_segment(
             flush=True,
         )
 
+    if slow_picks:
+        slow_picks.sort(key=lambda pair: abs(pair[0] - target_slow))
+        return slow_picks[0][1]
     if best_wav is None:
         raise RuntimeError(f"Failed to synthesize audio for: {tts_text}")
     return best_wav
@@ -436,6 +477,9 @@ def main() -> None:
         if only_ids is not None and tid not in only_ids:
             continue
 
+        if take.get("voiced") is False:
+            continue
+
         already_done = (
             not args.force
             and not args.remaster_only
@@ -446,6 +490,37 @@ def main() -> None:
         )
         if already_done:
             print(f"[{idx:02d}/{total}] {tid} (cached, {existing_timings[tid]['clip']:.2f}s)", flush=True)
+            continue
+
+        if take.get("premastered") and raw_wav.exists():
+            clip_s = master_and_encode(raw_wav, asset, acoustic)
+            en_full = " ".join(s["en"] for s in segments)
+            km_full = " ".join(s["km"] for s in segments)
+            sec = readable_seconds(en_full, clip_s)
+            cues = [round(float(s.get("at", 0.0)), 2) for s in segments]
+            existing_timings[tid] = {
+                "id": tid,
+                "asset": asset,
+                "role": role,
+                "speaker": take["speaker"],
+                "wave": take["wave"],
+                "acoustic": acoustic,
+                "en": en_full,
+                "km": km_full,
+                "clip": round(clip_s, 2),
+                "seconds": sec,
+                "chunks": [
+                    {"en": seg["en"], "km": seg["km"], "at": cues[i]}
+                    for i, seg in enumerate(segments)
+                ],
+            }
+            ordered = [existing_timings[t["id"]] for t in takes if t["id"] in existing_timings]
+            TIMINGS_PATH.write_text(
+                json.dumps({"language": manifest["language"], "takes": ordered}, ensure_ascii=False, indent=2)
+                + "\n",
+                encoding="utf-8",
+            )
+            print(f"[{idx:02d}/{total}] {tid:<26} role={role:<8} clip={clip_s:5.2f}s (premastered cinema)", flush=True)
             continue
 
         if args.remaster_only and raw_wav.exists() and tid in existing_timings:
@@ -461,6 +536,9 @@ def main() -> None:
         p_cache = prompt_caches.get(role)
         direction = role_cfg.get("direction") if p_cache is None else None
         base_seed = int(take.get("seed", 1000 + idx))
+        cfg_val = float(take.get("cfg", 1.46 if role == "mey" else 1.50))
+        seg_gap = float(take.get("pause", SEGMENT_GAP_S))
+        prefer_slow = bool(take.get("preferSlow") or (style and ("slow" in style.lower() or "gentle" in style.lower())))
 
         seg_wavs: list[np.ndarray] = []
         cues: list[float] = []
@@ -476,13 +554,15 @@ def main() -> None:
                 direction=direction,
                 style=style,
                 base_seed=base_seed + s_idx * 17,
+                cfg_value=cfg_val,
+                prefer_slow=prefer_slow,
             )
             seg_wavs.append(w)
             cursor_s += len(w) / sample_rate
-            if s_idx < len(segments) - 1:
-                gap = np.zeros(int(SEGMENT_GAP_S * sample_rate), dtype=np.float32)
+            if s_idx < len(segments) - 1 and seg_gap > 0:
+                gap = np.zeros(int(seg_gap * sample_rate), dtype=np.float32)
                 seg_wavs.append(gap)
-                cursor_s += SEGMENT_GAP_S
+                cursor_s += seg_gap
 
         joined = np.concatenate(seg_wavs) if len(seg_wavs) > 1 else seg_wavs[0]
         sf.write(str(raw_wav), joined, sample_rate)

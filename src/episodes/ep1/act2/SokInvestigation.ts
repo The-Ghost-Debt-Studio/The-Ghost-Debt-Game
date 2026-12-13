@@ -130,6 +130,7 @@ export class SokInvestigation {
         game.flags.set("ep1.gramophone.started", true);
         game.flags.set("ep1.clock", "01:10");
         this.audio.start();
+        void this.voice?.say("E1-A2-04-GRAMO");
         game.hints.show("note.gramophoneAwake", 6);
         void this.saveProgress();
       }

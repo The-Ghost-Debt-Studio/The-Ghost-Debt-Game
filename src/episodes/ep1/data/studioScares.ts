@@ -108,10 +108,10 @@ export function studioSpaceAt(eye: Vector3): StudioSpaceName {
 
 /** How long the `lampFlare` apparition is there (s): long enough to be sure of, too short to study. */
 export const HAUNT_TIMING = {
-  /** Frozen in the lamp's flare (0.28 s was over before players had looked up). */
-  apparitionHold: 0.75,
-  /** The dark that takes her. */
-  apparitionCut: 0.18,
+  /** Reveal + broken-neck lunge window before the blackout cut (s). */
+  apparitionHold: 0.96,
+  /** Pitch-dark blackout cut that takes her away (s). */
+  apparitionCut: 0.2,
   /** Floor distance (m) from the closed bathroom door at which knocking begins before entry. */
   bathKnockRadius: 2.75,
 } as const;

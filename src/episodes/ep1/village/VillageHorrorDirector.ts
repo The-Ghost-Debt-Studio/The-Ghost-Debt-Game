@@ -122,8 +122,8 @@ export class VillageHorrorDirector {
     voice: VillageVoice | null = null,
     private readonly screens: readonly LeafScreen[] = [],
   ) {
-    this.road = new RoadLife(game);
-    this.shops = new ShopHaunts(game, lights, villageAudio);
+    this.road = new RoadLife(game, voice);
+    this.shops = new ShopHaunts(game, lights, villageAudio, voice);
     this.shops.sees = (point, open, cone) => this.sees(point, open, cone);
     this.shops.onScare = () => (this.lastStir = this.lastDetail = this.time);
     this.sightings = new PreaySightings(
@@ -133,11 +133,12 @@ export class VillageHorrorDirector {
       preayAsset,
       combAsset,
       groundAt,
+      voice,
     );
     this.poltergeist = new HousePoltergeist(game, villageAudio, lights);
     this.vigilWrong = new VigilWrongness(game, lights);
-    this.jar = new JarFace(game);
-    this.neakTaSeat = new NeakTaSeat(game, lights, groundAt, villageAudio);
+    this.jar = new JarFace(game, voice);
+    this.neakTaSeat = new NeakTaSeat(game, lights, groundAt, villageAudio, voice);
     this.neakTaShout = new NeakTaShout(game, lights, neakTa, groundAt, villageAudio, voice);
     if (game.flags.get(NEAK_TA_SHOUTS, false)) night.hushDogs();
     this.sightings.sees = this.poltergeist.sees = (point) => this.sees(point);

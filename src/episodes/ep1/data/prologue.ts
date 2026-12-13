@@ -1,6 +1,6 @@
 /**
  * Prologue content (Episode 1 Beat Sheet, section 3.1; Script, section 3.1):
- * the items Sora packs, her lines and Yay Mey's call, and the timing of the
+ * the items Sora packs, her lines and Vuthy's call, and the timing of the
  * scripted beats. English is the master text; Khmer voice and subtitles follow.
  */
 
@@ -23,7 +23,7 @@ export interface Line {
 }
 
 export interface StudioLine extends Line {
-  speaker: "Sora" | "Yay Mey";
+  speaker: "Sora" | "Vuthy";
   km: string;
   clip: number;
 }
@@ -31,7 +31,7 @@ export interface StudioLine extends Line {
 /** Localizes Studio speaker labels for English and Khmer subtitle modes. */
 export function studioSpeakerName(speaker: StudioLine["speaker"], lang: string): string {
   if (lang !== "km") return speaker;
-  return speaker === "Yay Mey" ? "យាយម៉ី" : "សូរ៉ា";
+  return speaker === "Vuthy" ? "បងវុទ្ធី" : "សូរ៉ា";
 }
 
 /** Recorded Khmer voice URLs for a Studio dialogue line (Opus first, AAC for iOS/Safari). */
@@ -40,79 +40,103 @@ export function studioVoiceUrls(id: string): string[] {
   return [`${base}.ogg`, `${base}.m4a`];
 }
 
-/** Natural, conversational Studio lines (core beats + non-blocking exploration reactions). */
+/** Natural, conversational Studio lines (core beats + non-blocking exploration & scare reactions). */
 export const LINES = {
   letters: {
     id: "E1-P03-1",
     speaker: "Sora",
-    text: "More letters from Yay… I just can't bring myself to open them tonight.",
-    km: "សំបុត្រយាយទៀតហើយ… យប់នេះ ខ្ញុំអត់ទាន់ហ៊ានបើកអានទេ។",
-    clip: 3.33,
-    seconds: 4.73,
+    text: "More letters from Grandma… I can't bring myself to open them tonight.",
+    km: "សំបុត្រយាយទៀតហើយ… យប់នេះខ្ញុំអត់ទាន់ហ៊ានបើកអានទេ។",
+    clip: 3.63,
+    seconds: 4.8,
   },
   call1: {
     id: "E1-P06-1",
-    speaker: "Yay Mey",
-    text: "Hello… Sora… is that you? Sweetheart, can you hear me?",
-    km: "អាឡូ… សូរ៉ា… សូរ៉ាចៅមែនទេ? ឮយាយនិយាយអត់ចៅអើយ?",
-    clip: 5.02,
-    seconds: 5.27,
+    speaker: "Vuthy",
+    text: "Hello, Sora! Is that you? Can you hear me?",
+    km: "អាឡូ សូរ៉ា! សូរ៉ាមែនទេ? អូនឮបងអត់?",
+    clip: 3.0,
+    seconds: 3.8,
   },
   call2: {
     id: "E1-P06-2",
     speaker: "Sora",
-    text: "Yes, Yay, I hear you… what's wrong? It's so late—why is your voice shaking?",
-    km: "ចាសយាយ! ឮតើ… មានរឿងអីហ្នឹងយាយ? យប់ស្មើនេះហើយ ម៉េចសំឡេងយាយញ័រអ៊ីចឹង?",
-    clip: 4.72,
-    seconds: 5.09,
+    text: "Yeah, Vuthy! It's late—what happened?",
+    km: "ចាសបងវុទ្ធី! យប់ស្មើនេះហើយ មានរឿងអីបង?",
+    clip: 2.77,
+    seconds: 3.4,
   },
   call3: {
     id: "E1-P06-3",
-    speaker: "Yay Mey",
-    text: "Child… come home right now! Uncle Sok broke it… it's inside the house—",
-    km: "ចៅអើយ… មកផ្ទះវិញភ្លាមមកចៅ! ពូសុខធ្វើឱ្យវាបែកហើយ… វាចូលមកដល់ក្នុងផ្ទះហើយ—",
-    clip: 6.47,
-    seconds: 6.61,
+    speaker: "Vuthy",
+    text: "Uncle Sok died two days ago, Sora! Tonight's the third night—everyone in the village ran!",
+    km: "ពូសុខស្លាប់ពីរថ្ងៃហើយសូរ៉ា! យប់នេះយប់ទីបី អ្នកភូមិរត់អស់ហើយ!",
+    clip: 4.43,
+    seconds: 5.6,
   },
   call4: {
     id: "E1-P06-4",
     speaker: "Sora",
-    text: "Hello, Yay?! Can you hear me? Yay… answer me!",
-    km: "អាឡូយាយ! យាយឮចៅអត់?! យាយ… ឆ្លើយចៅផងយាយ!",
-    clip: 3.54,
-    seconds: 3.79,
+    text: "Wait, what?! Uncle Sok died?! Hold on—what's that banging at the house?!",
+    km: "ហ្អាស?! ពូសុខស្លាប់ហើយ?! ឈប់សិន សំឡេងអីគោះនៅផ្ទះហ្នឹងបង?!",
+    clip: 4.34,
+    seconds: 5.2,
+  },
+  call5: {
+    id: "E1-P06-4b",
+    speaker: "Vuthy",
+    text: "He messed with the forest shrine… something's banging on the door outside! Hurry home right now, Sora!",
+    km: "គាត់ទៅប៉ះអាសនៈក្នុងព្រៃ… មានអីមិនដឹងនៅគោះទ្វារផ្ទះ! អូនប្រញាប់មកផ្ទះវិញភ្លាមសូរ៉ា!",
+    clip: 4.55,
+    seconds: 6.2,
+  },
+  call6: {
+    id: "E1-P06-4c",
+    speaker: "Sora",
+    text: "Vuthy! Can you hear me?! Hello?! Vuthy, answer me!",
+    km: "បងវុទ្ធី! បងឮអូនអត់?! អាឡូ?! បងវុទ្ធី ឆ្លើយអូនផង!",
+    clip: 3.89,
+    seconds: 4.6,
   },
   afterCall: {
     id: "E1-P06-5",
     speaker: "Sora",
-    text: "No… I have to get back to the village tonight.",
-    km: "អត់កើតទេ… ខ្ញុំត្រូវប្រញាប់ទៅផ្ទះយប់នេះតែម្ដង។",
-    clip: 3.24,
-    seconds: 3.64,
+    text: "No way, something's terribly wrong at home… I have to get to the village right now.",
+    km: "អត់កើតទេ ផ្ទះមានរឿងធំហើយ… ខ្ញុំត្រូវប្រញាប់ទៅភូមិឥឡូវនេះ។",
+    clip: 4.17,
+    seconds: 6.0,
   },
   lampLit: {
     id: "E1-P07-1",
     speaker: "Sora",
-    text: "Okay… at least I can see my way now.",
-    km: "អឺ… បានហើយ យ៉ាងណាក៏ភ្លឺគ្រាន់មើលផ្លូវដែរ។",
-    clip: 2.26,
-    seconds: 3.27,
+    text: "Whoa—! What was that?! …Maybe my eyes are just playing tricks on me.",
+    km: "អូយ! មិញស្អីគេហ្នឹង?! …ប្រហែលភ្នែកខ្ញុំស្រវាំងទេដឹង។",
+    clip: 3.0,
+    seconds: 4.6,
   },
   fareFound: {
     id: "E1-P07-2",
     speaker: "Sora",
-    text: "Good, my savings are still here… enough for a taxi out to the village.",
+    text: "Good, my savings are still here… enough for a taxi back to the village.",
     km: "ល្អណាស់ លុយនៅហ្នឹងតើ… ល្មមថ្លៃតាក់ស៊ីទៅភូមិហើយ។",
-    clip: 3.19,
-    seconds: 5.09,
+    clip: 2.79,
+    seconds: 5.0,
   },
   letterRead: {
     id: "E1-P07-3",
     speaker: "Sora",
     text: "Don't answer if someone calls my name in the dark… Uncle Sok, what did you do?",
     km: "បើមានគេហៅឈ្មោះក្នុងទីងងឹត កុំឆ្លើយ… ពូសុខទៅធ្វើស្អីហ្នឹង?",
-    clip: 3.73,
-    seconds: 5.82,
+    clip: 4.01,
+    seconds: 5.8,
+  },
+  bathKnock: {
+    id: "E1-P07-4",
+    speaker: "Sora",
+    text: "Hold on… who's knocking inside the bathroom? I live alone…",
+    km: "ឈប់សិន… អ្នកណាគោះទ្វារបន្ទប់ទឹក? ខ្ញុំនៅតែម្នាក់ឯងតើ…",
+    clip: 3.39,
+    seconds: 4.6,
   },
 } satisfies Record<string, StudioLine>;
 

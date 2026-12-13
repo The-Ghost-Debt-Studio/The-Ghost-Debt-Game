@@ -259,9 +259,20 @@ export class Prologue {
     this.lights = new StudioLights(game.scene, this.area, game.preset, lightmap);
     // The picture off the wall, the shadow in the lightning, the altar torn down.
     this.scares = new StudioScares(game, this.lights, () => this.score);
+    this.scares.onLampGhost = () => {
+      if (this.game.cutscene || this.ringing || this.spokenOnce.has(LINES.lampLit.id)) return;
+      this.spokenOnce.add(LINES.lampLit.id);
+      void this.say(LINES.lampLit);
+    };
+    this.scares.onBathKnock = () => {
+      if (this.game.cutscene || this.ringing || this.spokenOnce.has(LINES.bathKnock.id)) return;
+      this.spokenOnce.add(LINES.bathKnock.id);
+      void this.say(LINES.bathKnock);
+    };
     await this.scares.load();
     this.quests = new StudioQuests(game);
     await this.quests.load();
+    this.scares.onLampFlare = (scale) => this.quests.setLampFlare(scale);
     this.quests.onProgress = () => this.showObjectives();
     this.quests.onAction = (action) => {
       this.scares.onQuestAction(action);
@@ -649,24 +660,37 @@ export class Prologue {
     this.node("telephone_earpiece")?.setEnabled(false);
     game.hands.holdPhone(true);
     this.play("static");
-    await this.say(LINES.call1);
-    await this.wait(0.24);
-    await this.say(LINES.call2);
-    await this.wait(0.22);
-    const cutOff = this.say(LINES.call3);
-    await this.wait(Math.max(0.2, LINES.call3.clip - 0.14));
+    // Tight movie pacing: advance each turn right after its audio clip ends (no awkward dead air).
+    const sayPhoneTurn = async (line: StudioLine, tailGap: number): Promise<void> => {
+      const done = this.say(line, true);
+      await this.dialogueReady;
+      await Promise.race([done, this.wait(line.clip + tailGap)]);
+    };
+    await sayPhoneTurn(LINES.call1, 0.16);
+    await sayPhoneTurn(LINES.call2, 0.16);
+    await sayPhoneTurn(LINES.call3, 0.18);
+    await sayPhoneTurn(LINES.call4, 0.16);
+    const cutOff = this.say(LINES.call5, true);
+    await this.dialogueReady;
+    await this.wait(Math.max(0.2, LINES.call5.clip - 0.06));
+    // Cut Vuthy's voice and subtitle cleanly the instant the smash/scream hits so there's zero overlap or dead air.
+    this.speaking?.stop();
+    this.speaking = null;
+    this.cancelSpeech?.();
+    this.cancelSpeech = null;
+    game.subtitles.hide();
+    await cutOff;
     this.phoneHorrorDuck = true;
     game.audio?.duckAmbience(0.24, 0.25);
     this.play("scream");
-    await cutOff;
-    await this.wait(0.5);
-    // The line dies; the rain comes back into the silence.
+    await this.wait(2.85);
+    // The line dies; the rain comes back into the sudden silence.
     this.sfx.get("static")?.stop();
     this.score.pressure(0);
     this.phoneHorrorDuck = false;
     game.audio?.duckAmbience(1, 2.0);
-    await this.wait(0.75);
-    await this.say(LINES.call4);
+    await this.wait(0.45);
+    await sayPhoneTurn(LINES.call6, 0.35);
     this.node("telephone_earpiece")?.setEnabled(true);
     game.hands.holdPhone(false);
     game.gated.holdStill = false;
@@ -1156,26 +1180,104 @@ export class Prologue {
 
   private onQuestSpeech(action: StudioQuestAction): void {
     if (this.game.cutscene || this.ringing) return;
-    const line =
-      action === "lampLit" ? LINES.lampLit : action === "letterRead" ? LINES.letterRead : null;
+    const line = action === "letterRead" ? LINES.letterRead : null;
     if (!line || this.spokenOnce.has(line.id)) return;
     this.spokenOnce.add(line.id);
     void this.say(line);
   }
 
-  private async say(line: StudioLine): Promise<void> {
-    await this.dialogueReady;
+  private speechToken = 0;
+  private speechDraining = false;
+  private activeSpeechId: string | null = null;
+  private cancelSpeech: (() => void) | null = null;
+  private readonly speechQueue: Array<{
+    line: StudioLine;
+    interrupt: boolean;
+    resolve: () => void;
+  }> = [];
+
+  private say(line: StudioLine, interrupt = false): Promise<void> {
+    if (this.game.scene.isDisposed) return Promise.resolve();
+    if (interrupt) {
+      while (this.speechQueue.length > 0) this.speechQueue.shift()?.resolve();
+      this.speechToken++;
+      this.speaking?.stop();
+      this.speaking = null;
+      this.cancelSpeech?.();
+      this.cancelSpeech = null;
+      this.activeSpeechId = null;
+    } else if (
+      this.activeSpeechId === line.id ||
+      this.speechQueue.some((q) => q.line.id === line.id)
+    ) {
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      this.speechQueue.push({ line, interrupt, resolve });
+      if (!this.speechDraining) void this.drainSpeechQueue();
+    });
+  }
+
+  private async drainSpeechQueue(): Promise<void> {
+    if (this.speechDraining) return;
+    this.speechDraining = true;
+    try {
+      let playedAny = false;
+      while (this.speechQueue.length > 0 && !this.game.scene.isDisposed) {
+        const entry = this.speechQueue.shift()!;
+        if (playedAny && !entry.interrupt) {
+          await this.wait(0.22);
+          if (this.game.scene.isDisposed) {
+            entry.resolve();
+            continue;
+          }
+        }
+        try {
+          await this.playOneLine(entry.line);
+          playedAny = true;
+        } finally {
+          entry.resolve();
+        }
+      }
+    } finally {
+      this.speechDraining = false;
+      if (this.speechQueue.length > 0 && !this.game.scene.isDisposed) {
+        void this.drainSpeechQueue();
+      }
+    }
+  }
+
+  private async playOneLine(line: StudioLine): Promise<void> {
+    const token = ++this.speechToken;
+    this.activeSpeechId = line.id;
     this.speaking?.stop();
+    this.speaking = null;
+    await this.dialogueReady;
+    if (token !== this.speechToken || this.game.scene.isDisposed) {
+      if (token === this.speechToken) this.activeSpeechId = null;
+      return;
+    }
     const voice = this.sfx.get(line.id) ?? null;
     this.speaking = voice;
     voice?.play();
     this.speechDepth++;
     if (!this.phoneHorrorDuck) this.game.audio?.duckAmbience(0.68, 0.18);
+    const cancelled = new Promise<void>((resolve) => {
+      this.cancelSpeech = resolve;
+    });
     try {
       const speaker = studioSpeakerName(line.speaker, language);
       const text = language === "km" ? line.km : line.text;
-      await this.game.subtitles.say(speaker, text, line.seconds);
+      await Promise.race([this.game.subtitles.say(speaker, text, line.seconds), cancelled]);
     } finally {
+      if (token === this.speechToken) {
+        this.cancelSpeech = null;
+        if (this.speaking === voice) {
+          this.speaking?.stop();
+          this.speaking = null;
+        }
+        this.activeSpeechId = null;
+      }
       this.speechDepth = Math.max(0, this.speechDepth - 1);
       if (this.speechDepth === 0 && !this.phoneHorrorDuck) {
         this.game.audio?.duckAmbience(1, 0.45);

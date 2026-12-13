@@ -13,6 +13,7 @@ import type { Game } from "@/core/Game";
 import { applySkyShelter } from "@/render/skyShelter";
 import { easeBetween } from "@/shared/motion/spring";
 import { ep1AudioUrls } from "../audio/VillageAudio";
+import type { VillageVoice } from "../audio/VillageVoice";
 import { HOUSE_SHELTER } from "../data/shelter";
 import { JAR, JAR_WATER, SCARE_JAR, hauntFlag } from "../data/villageHaunts";
 
@@ -42,7 +43,10 @@ export class JarFace {
   /** Which way the scan's face turns to her (+1, or -1 for a mirrored import). */
   static facing = 1;
 
-  constructor(private readonly game: Game) {}
+  constructor(
+    private readonly game: Game,
+    private readonly voice: VillageVoice | null = null,
+  ) {}
 
   /** True while the face is in the jar: other scripts leave the screen to it. */
   get active(): boolean {
@@ -190,6 +194,7 @@ export class JarFace {
       material = this.waterMaterial;
     if (!face || !water || !material) return;
     this.game.flags.set(hauntFlag("jar"), true);
+    void this.voice?.say("E1-G07-JARFACE");
     root.computeWorldMatrix(true);
     const mouth = root.getAbsolutePosition().add(new Vector3(0, JAR_WATER.height, 0));
     const eye = this.game.camera.globalPosition;

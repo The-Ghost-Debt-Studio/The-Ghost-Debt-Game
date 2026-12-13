@@ -123,6 +123,7 @@ export class DeskInvestigation {
       this.vigil.scriptedAsh();
       this.sounds.get("portrait")?.play();
       g.bus.emit("sequence:start", { id: "A2-09" });
+      this.say("E1-A2-08-ASH");
       g.hints.show("note.portraitAsh", 7);
       void this.saveProgress();
     } else if (event === "snap") {
@@ -226,6 +227,7 @@ export class DeskInvestigation {
         if (this.reader.pageIndex === JOURNAL_B.length - 1 && this.progress.readJournal()) {
           this.remember("SB-06");
           this.remember("SB-A2-07");
+          this.say("E1-A2-07-PLAN");
           g.hints.show("note.journalBRead", 7);
         }
         void this.saveProgress();

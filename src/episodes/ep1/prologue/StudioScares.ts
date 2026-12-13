@@ -1,4 +1,5 @@
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
+import { Ray } from "@babylonjs/core/Culling/ray";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { SpotLight } from "@babylonjs/core/Lights/spotLight";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -6,23 +7,24 @@ import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { PhysicsRaycastResult } from "@babylonjs/core/Physics/physicsRaycastResult";
 import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
+import type { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
 import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
 import type { Scene } from "@babylonjs/core/scene";
 import type { BusName, SpatialOptions } from "@/audio/AudioSystem";
 import type { DreadScore } from "@/audio/DreadScore";
 import { seededRandom } from "@/audio/synth";
 import type { Game } from "@/core/Game";
-import { swell } from "@/shared/motion/flicker";
 import { orientedBox } from "@/core/levelBuilder";
+import { easeBetween } from "@/shared/motion/spring";
 import { thunder } from "../audio/prologueSounds";
 import * as sounds from "../audio/studioSounds";
 import {
   HAUNT_TIMING,
   STUDIO_DOORS,
   along,
-  apparitionInFront,
   inBackRoom,
   inBathroom,
   isDoorWalkablyOpen,
@@ -54,10 +56,12 @@ type Kind =
   | "doorPound"
   | "bulbFlicker"
   | "whisper"
+  | "ghostBreath"
+  | "neckCrack"
   | "rattle"
   | "powerDown";
 
-type ScareLayer = "impact" | "shock" | "shriek" | "erhu" | "subDrop";
+type ScareLayer = "impact" | "shock" | "tro" | "subDrop";
 
 export type DoorToggleResult = "opened" | "closed" | "locked";
 
@@ -90,10 +94,21 @@ interface DoorState {
 interface ActiveFlash {
   elapsed: number;
   hold: number;
+  lungeAt: number;
   cut: number;
+  recover: number;
   keyPeak: number;
   rimPeak: number;
+  startSpot: Vector3;
+  lungeSpot: Vector3;
+  currentPos: Vector3;
+  lunged: boolean;
   vanished: boolean;
+}
+
+interface ClearSpotPair {
+  spot: Vector3;
+  lungeSpot: Vector3;
 }
 
 interface DelayedCue {
@@ -118,12 +133,19 @@ export class StudioScares {
   private readonly cues: DelayedCue[] = [];
   private readonly bathDoorPos = runtime(2.42, 14.12, 1.25);
   private readonly rattleQuat = new Quaternion();
+  private readonly rayHit = new PhysicsRaycastResult();
+  private readonly prevLampDir = new Vector3();
+  private hasPrevLampDir = false;
+  private lampProbeTimer = 0;
+  private ghostMeshSet = new Set<AbstractMesh>();
   private bathDrip: StaticSound | null = null;
   private bathFaucet: StaticSound | null = null;
   private ghost: StudioGhost | null = null;
   private ghostKey: SpotLight | null = null;
   private ghostRim: PointLight | null = null;
   private activeFlash: ActiveFlash | null = null;
+  private pendingLampGhost = false;
+  private lampGhostDelay = 0;
   private bathKnockRattle = 0;
   private altar: "waiting" | "fallen" = "waiting";
   private readonly altarWaiting: (() => void)[] = [];
@@ -131,6 +153,12 @@ export class StudioScares {
   private flames: StudioFlamesAndSmoke | null = null;
   private faucetRunning = false;
   private bathFaucetAt: Vector3 | null = null;
+  /** Optional callback fired right after the lamp-lit ghost appears and vanishes. */
+  onLampGhost?: () => void;
+  /** Optional callback to flare/gutter Sora's held hurricane lamp during the lamp scare. */
+  onLampFlare?: (scale: number) => void;
+  /** Optional callback fired right after the 3rd haunted bathroom door knock lands. */
+  onBathKnock?: () => void;
 
   constructor(
     private readonly game: Game,
@@ -206,6 +234,7 @@ export class StudioScares {
 
     try {
       this.ghost = await StudioGhost.load(this.scene);
+      this.ghostMeshSet = new Set(this.ghost.meshes);
       this.makeGhostLights();
     } catch (error) {
       console.warn("[StudioScares] white-dress ghost failed to load", error);
@@ -308,12 +337,28 @@ export class StudioScares {
         { minDistance: 6, volume: 1.45 },
       ],
       [
+        "ghostBreath",
+        ["sfx_ep1_studio_breath", "sfx_ep1_preay_breath_1"],
+        sounds.whisper,
+        "threat",
+        1,
+        { minDistance: 5.5, volume: 1.35 },
+      ],
+      [
+        "neckCrack",
+        ["sfx_ep1_preay_neck_1", "sfx_ep1_preay_neck_2"],
+        null,
+        "threat",
+        1,
+        { minDistance: 6, volume: 1.75 },
+      ],
+      [
         "rattle",
         ["sfx_ep1_preay_rattle"],
         sounds.throatRattle,
         "threat",
         1,
-        { minDistance: 6, volume: 1.55 },
+        { minDistance: 6, volume: 1.5 },
       ],
       ["powerDown", [], sounds.powerDown, "sfx", 1, { minDistance: 6, volume: 0.72 }],
     ];
@@ -325,11 +370,10 @@ export class StudioScares {
       (rate: number, rand: () => number) => Float32Array,
       number,
     ][] = [
-      ["impact", "sfx_ep1_village_stinger_low", sounds.deadAirDrop, 1.7],
-      ["shock", "sfx_ep1_village_shock", sounds.erhuDread, 1.75],
-      ["shriek", "sfx_ep1_studio_call_terror", sounds.erhuDread, 1.95],
-      ["erhu", null, sounds.erhuDread, 1.45],
-      ["subDrop", null, sounds.deadAirDrop, 1.65],
+      ["impact", "sfx_ep1_village_stinger_low", sounds.deadAirDrop, 1.85],
+      ["shock", "sfx_ep1_village_shock", sounds.erhuDread, 1.85],
+      ["tro", "sfx_ep1_village_tro_scare", sounds.erhuDread, 0.95],
+      ["subDrop", null, sounds.deadAirDrop, 1.25],
     ];
 
     await Promise.all([
@@ -447,14 +491,12 @@ export class StudioScares {
    */
   onQuestAction(action: StudioQuestAction): void {
     if (action === "lampLit" && !this.done("lampFlare") && !this.activeFlash) {
-      const eye = this.game.camera.globalPosition;
-      const forward = this.game.camera.getDirection(Vector3.Forward());
-      const spot = apparitionInFront(eye, forward, 2.35);
-      this.triggerApparition("lampFlare", spot, {
-        hold: HAUNT_TIMING.apparitionHold,
-        sound: "whisper",
-        dipRoom: 0.68,
-      });
+      // Let the match catch the wick first, then trigger the instant Sora has a verified
+      // wall-free, furniture-free sightline ahead (never spawning behind or inside a wall).
+      this.pendingLampGhost = true;
+      this.lampGhostDelay = 0.24;
+      this.lampProbeTimer = 0;
+      this.hasPrevLampDir = false;
     }
   }
 
@@ -479,6 +521,7 @@ export class StudioScares {
     strike("doorKnock", 0.22, true);
     this.after(0.34, () => strike("doorKnock", 0.22, false));
     this.after(0.7, () => strike("doorPound", 0.26, false));
+    this.after(1.05, () => this.onBathKnock?.());
   }
 
   /** Post-call hook: studio lights remain steady and no post-call jumpscare fires. */
@@ -487,54 +530,61 @@ export class StudioScares {
   }
 
   /**
-   * Triggers a fast, shadow-toned motionless apparition at `spot`, paired with loud
-   * multi-layered horror audio and a snappy blackout cut disappearance.
+   * Triggers the 3-beat cinematic Studio lamp apparition at a physics-verified clear spot:
+   * 1. Reveal (`0.00–0.44s`): dead-air vacuum + `sfx_ep1_village_stinger_low` dread boom,
+   *    cold ghost breath, hurricane lamp surges bright on her pale staring face (head tilted).
+   * 2. Broken-neck lunge (`0.44–0.96s`): bone-dry neck crack + `sfx_ep1_village_shock` + Ju-On
+   *    rattle + Khmer tro sting as her neck snaps to the opposite side and she floats swiftly
+   *    closer with trailing hair & dress under a strobing lamp flare.
+   * 3. Blackout cut (`0.96–1.16s`) & recovery (`1.16–1.58s`): pitch-dark snap takes her away;
+   *    the lamp sputters back up and Sora gasps.
    */
-  private triggerApparition(
-    id: StudioScareId,
-    spot: Vector3,
-    opts: {
-      hold: number;
-      sound: Kind;
-      dipRoom?: number;
-    },
-  ): void {
+  private triggerLampApparition(pair: ClearSpotPair): void {
     const ghost = this.ghost;
-    this.game.flags.set(studioScareFlag(id), true);
+    this.game.flags.set(studioScareFlag("lampFlare"), true);
     if (!ghost) return;
 
     const eye = this.game.camera.globalPosition;
+    const { spot, lungeSpot } = pair;
     ghost.placeFacing(spot, eye);
+    ghost.animate({
+      eye,
+      time: 0,
+      neckRoll: 0.3,
+      hunch: 0.16,
+      twitch: 0.12,
+      lungeTrail: 0,
+    });
+    ghost.setEmissiveBoost(0.28);
     ghost.show();
 
-    const chest = new Vector3(spot.x, FLOOR + 1.28, spot.z);
-    const toEye = new Vector3(eye.x - spot.x, 0, eye.z - spot.z);
-    if (toEye.lengthSquared() < 1e-4) toEye.set(0, 0, 1);
-    else toEye.normalize();
-    const keyPos = spot.add(toEye.scale(1.35)).add(new Vector3(0, 2.35, 0));
-    const rimPos = spot.subtract(toEye.scale(0.95)).add(new Vector3(0, 1.85, 0));
-    this.aimGhostLights(keyPos, chest, rimPos);
+    this.aimGhostLightsFor(spot, eye);
+    this.lights.mainsDip(0.88);
+    this.onLampFlare?.(1.62);
 
-    if (opts.dipRoom && opts.dipRoom > 0) this.lights.mainsDip(opts.dipRoom);
-
-    // Duck rain/room ambience momentarily so the layered horror impact hits hard and fast.
-    this.game.audio?.duckAmbience(0.14, 0.03);
-    this.playLayer("impact", 1.75);
-    this.playLayer("shock", 1.55);
-    this.playLayer("subDrop", 1.55);
-    this.playLayer("erhu", 1.35);
-    this.play(opts.sound, chest, 1.0);
-    this.score().sting("shock", 1.0);
-    this.game.atmosphere.scare();
+    // Beat 1 Audio: instant dead-air vacuum + deep cinema dread stinger + icy close breath.
+    this.game.audio?.duckAmbience(0.05, 0.02);
+    this.playLayer("impact", 1.85);
+    this.play("ghostBreath", eye.add(spot).scale(0.5), 1.0);
+    this.play("bulbFlicker", spot, 0.85);
+    this.score().pressure(0.75);
 
     this.activeFlash = {
       elapsed: 0,
-      hold: opts.hold,
+      hold: HAUNT_TIMING.apparitionHold,
+      lungeAt: 0.44,
       cut: HAUNT_TIMING.apparitionCut,
-      keyPeak: 13,
-      rimPeak: 1.35,
+      recover: 0.42,
+      keyPeak: 25,
+      rimPeak: 4.5,
+      startSpot: spot.clone(),
+      lungeSpot: lungeSpot.clone(),
+      currentPos: spot.clone(),
+      lunged: false,
       vanished: false,
     };
+    if (this.ghostKey) this.ghostKey.intensity = 25 * 0.92;
+    if (this.ghostRim) this.ghostRim.intensity = 4.5 * 0.92;
   }
 
   // ---------------------------------------------------------------- public hooks
@@ -618,6 +668,7 @@ export class StudioScares {
     this.bathFaucet?.stop();
     this.bathVisuals?.setMirrorActive(false);
     this.game.atmosphere.dim = 1;
+    this.onLampFlare?.(1);
     this.unlightGhost();
     this.ghost?.hide();
     this.game.audio?.duckAmbience(1, 0.2);
@@ -647,6 +698,43 @@ export class StudioScares {
       : 0;
     this.flames?.setPower(this.lights.power);
     this.flames?.update(dt, balconyOpen);
+
+    // Lamp-lit apparition: fires only when Sora has a real, physics+mesh-verified clear sightline
+    // with generous 360° body clearance and solid floor beneath her (NEVER behind or inside a wall).
+    if (
+      this.pendingLampGhost &&
+      !this.done("lampFlare") &&
+      !this.activeFlash &&
+      !game.cutscene &&
+      game.flags.get("ep1.studio.lampLit", false)
+    ) {
+      this.lampGhostDelay = Math.max(0, this.lampGhostDelay - dt);
+      this.lampProbeTimer = Math.max(0, this.lampProbeTimer - dt);
+      if (this.lampGhostDelay <= 0 && this.lampProbeTimer <= 0) {
+        this.lampProbeTimer = 0.045;
+        const forward = game.camera.getDirection(Vector3.Forward());
+        const flat = new Vector3(forward.x, 0, forward.z);
+        const flatLen = flat.length();
+        if (flatLen > 1e-4) {
+          flat.scaleInPlace(1 / flatLen);
+          // Avoid triggering mid-whip while the player is rapidly spinning 180° away from a wall;
+          // once their turn settles into open room space, she appears dead-center in frame.
+          const steady = !this.hasPrevLampDir || Vector3.Dot(this.prevLampDir, flat) > 0.965;
+          this.prevLampDir.copyFrom(flat);
+          this.hasPrevLampDir = true;
+          if (steady) {
+            const pair = this.findClearLampGhostSpot(eye, forward, flat);
+            if (pair) {
+              this.pendingLampGhost = false;
+              this.triggerLampApparition(pair);
+              this.after(HAUNT_TIMING.apparitionHold + HAUNT_TIMING.apparitionCut + 0.08, () =>
+                this.onLampGhost?.(),
+              );
+            }
+          }
+        }
+      }
+    }
 
     // Hollow knocking from behind the closed bathroom door as Sora approaches before stepping in.
     if (
@@ -692,35 +780,139 @@ export class StudioScares {
     this.cues.push({ left: seconds, run });
   }
 
-  /** The lamp's flare rises and sinks on the frozen ghost; she is gone in the dark after it. */
+  /**
+   * 3-beat cinema choreography:
+   * - `0..lungeAt`: intense staring reveal in the bright hurricane-lamp flare.
+   * - `lungeAt..hold`: dry neck-snap + shock slam + swift floating lunge closer under flickering strobe.
+   * - `hold..hold+cut`: hard blackout cut — she vanishes instantaneously.
+   * - `hold+cut..hold+cut+recover`: hurricane lamp sputters back to normal warmth.
+   */
   private stepActiveFlash(dt: number): void {
     const flash = this.activeFlash;
     if (!flash) return;
     flash.elapsed += dt;
     const t = flash.elapsed;
+    const eye = this.game.camera.globalPosition;
 
     if (t < flash.hold) {
-      // The wick flares as it catches, and she is in the flare; it sinks, and takes her with it.
-      const pulse = swell(t, 0, 0.06, flash.hold * 0.8, flash.hold * 1.1);
-      if (this.ghostKey) this.ghostKey.intensity = flash.keyPeak * pulse;
-      if (this.ghostRim) this.ghostRim.intensity = flash.rimPeak * pulse;
-      // Keep exposure dark and moody so the white dress never blows out bright.
-      this.game.atmosphere.dim = 0.88;
+      const ghost = this.ghost;
+      let neckRoll: number;
+      let hunch: number;
+      let twitch: number;
+      let lungeTrail = 0;
+      let keyMult: number;
+      let rimMult: number;
+      let lampMult: number;
+      let emissive: number;
+
+      if (t < flash.lungeAt) {
+        // Beat 1: cold tense eye-lock; lamp surges up, then shivers as her gaze bores into Sora.
+        const k = t / Math.max(0.01, flash.lungeAt);
+        const shiver = Math.sin(t * 38) * 0.08 + Math.sin(t * 67) * 0.04;
+        flash.currentPos.copyFrom(flash.startSpot);
+        neckRoll = 0.28 + 0.08 * k;
+        hunch = 0.14 + 0.08 * k;
+        twitch = 0.1 + 0.15 * k;
+        keyMult = 0.95 + 0.18 * (1 - k) + shiver;
+        rimMult = 0.95 + shiver;
+        lampMult = 1.62 - 0.55 * k + shiver * 1.4;
+        emissive = 0.34 + 0.14 * k;
+        this.game.atmosphere.dim = 0.86;
+      } else {
+        // Beat 2: violent broken-neck snap + shock slam + swift floating lunge toward Sora!
+        if (!flash.lunged) {
+          flash.lunged = true;
+          const headPos = new Vector3(
+            flash.currentPos.x,
+            flash.currentPos.y + 1.56,
+            flash.currentPos.z,
+          );
+          this.play("neckCrack", headPos, 1.0);
+          this.playLayer("shock", 1.85);
+          this.play("rattle", headPos, 0.98);
+          this.playLayer("tro", 0.9);
+          this.score().sting("shock", 0.95);
+          this.game.atmosphere.scare();
+          this.game.player.jolt(0.65);
+        }
+
+        const lt = t - flash.lungeAt;
+        const lSpan = Math.max(0.01, flash.hold - flash.lungeAt);
+        const progress = easeBetween(0, lSpan * 0.82, lt);
+        // Interpolate along the pre-verified wall-free lunge path, never closer than 0.95 m to camera.
+        Vector3.LerpToRef(flash.startSpot, flash.lungeSpot, progress, flash.currentPos);
+        const horizDist = along(eye, flash.currentPos);
+        if (horizDist < 0.95) {
+          const dx = flash.currentPos.x - eye.x;
+          const dz = flash.currentPos.z - eye.z;
+          const inv = horizDist > 1e-4 ? 0.95 / horizDist : 1;
+          flash.currentPos.x = eye.x + dx * inv;
+          flash.currentPos.z = eye.z + dz * inv;
+        }
+        // Subtle unnatural levitation as she glides forward.
+        flash.currentPos.y = flash.startSpot.y + 0.06 * Math.sin(progress * Math.PI);
+
+        const snap = easeBetween(0, 0.085, lt);
+        neckRoll = 0.36 + (-0.58 - 0.36) * snap;
+        hunch = 0.22 + 0.3 * snap;
+        twitch = 0.92;
+        lungeTrail = Math.sin(Math.min(1, progress) * Math.PI);
+
+        // Cinema horror strobe: bright white-pale surge, brief dark stutter, final hot flash before cut.
+        const strobe =
+          lt < 0.1 ? 1.32 : lt < 0.17 ? 0.34 : lt < 0.31 ? 1.24 : lt < 0.37 ? 0.42 : 1.38;
+        keyMult = strobe;
+        rimMult = strobe * 1.15;
+        lampMult = 0.55 + 0.92 * strobe;
+        emissive = strobe > 0.8 ? 0.92 : 0.25;
+        this.game.atmosphere.dim = strobe > 0.8 ? 0.92 : 0.42;
+      }
+
+      if (ghost) {
+        ghost.placeFacing(flash.currentPos, eye);
+        ghost.animate({
+          eye,
+          time: t,
+          neckRoll,
+          hunch,
+          twitch,
+          lungeTrail,
+        });
+        ghost.setEmissiveBoost(emissive);
+      }
+      this.aimGhostLightsFor(flash.currentPos, eye);
+      if (this.ghostKey) this.ghostKey.intensity = flash.keyPeak * keyMult;
+      if (this.ghostRim) this.ghostRim.intensity = flash.rimPeak * rimMult;
+      this.onLampFlare?.(lampMult);
       return;
     }
 
+    // Beat 3: hard blackout cut — she snaps out of existence instantaneously.
     if (!flash.vanished) {
       flash.vanished = true;
       this.ghost?.hide();
       this.unlightGhost();
-      this.game.audio?.duckAmbience(1, 0.65);
+      this.playLayer("subDrop", 0.72);
+      this.onLampFlare?.(0.05);
+      this.game.audio?.duckAmbience(1, 0.55);
     }
     if (t < flash.hold + flash.cut) {
-      this.game.atmosphere.dim = 0.06;
+      this.game.atmosphere.dim = 0.04;
+      this.onLampFlare?.(0.05);
       return;
     }
 
+    // Beat 4: room exposure lifts and the hurricane lamp sputters organically back to life.
     this.game.atmosphere.dim = 1;
+    const rt = t - (flash.hold + flash.cut);
+    if (rt < flash.recover) {
+      const k = easeBetween(0, flash.recover, rt);
+      const sputter = 1 + Math.sin(rt * 42) * 0.18 * (1 - k);
+      this.onLampFlare?.(Math.min(1, (0.08 + 0.92 * k) * sputter));
+      return;
+    }
+
+    this.onLampFlare?.(1);
     this.activeFlash = null;
   }
 
@@ -852,6 +1044,213 @@ export class StudioScares {
     }
   }
 
+  // ---------------------------------------------------------------- wall-proof 3D placement
+
+  /** True when a scene mesh is solid architectural/furniture geometry that can obstruct or clip the ghost. */
+  private isSolidWorldMesh(mesh: AbstractMesh): boolean {
+    if (!mesh.isEnabled() || !mesh.isVisible || mesh.visibility <= 0.05) return false;
+    if (mesh.getTotalVertices() === 0) return false;
+    if (this.ghostMeshSet.has(mesh)) return false;
+    // Exclude all first-person rig geometry (Sora's hands, held hurricane lamp, flame, match, receiver).
+    if (mesh.isDescendantOf(this.game.camera)) return false;
+    const name = mesh.name;
+    if (
+      /^(studio_ghost|rain_|cobweb|bath_cobweb|crack|bath_crack|quest_letter)/i.test(name) ||
+      /(pickup|reach|_shadow$|_contact_shadow$|_halo$|flame|smoke)/i.test(name)
+    ) {
+      return false;
+    }
+    for (const h of this.game.hands.meshes) if (mesh === h) return false;
+    return true;
+  }
+
+  /**
+   * Returns the true distance to the nearest solid wall, door, or furniture along `unitDir`
+   * from `origin` (up to `maxDist`), combining both visible geometry raycasts (catches walls
+   * even 5 cm from Sora's face) and Havok physics raycasts (catches invisible colliders/railings).
+   */
+  private probeClearDistance(
+    origin: Vector3,
+    unitDir: Vector3,
+    maxDist: number,
+    skipPlayerRadius = false,
+  ): number {
+    let best = maxDist;
+
+    const visual = this.scene.pickWithRay(new Ray(origin, unitDir, maxDist), (m) =>
+      this.isSolidWorldMesh(m),
+    );
+    if (visual?.hit && visual.distance < best) best = visual.distance;
+
+    const physics = this.scene.getPhysicsEngine() as PhysicsEngine | null;
+    if (physics) {
+      // Player capsule radius is 0.25 m; step slightly past it when casting from Sora's eye line
+      // so the ray never terminates on her own capsule before reaching a nearby wall.
+      const offset = skipPlayerRadius ? 0.32 : 0.02;
+      if (offset < best) {
+        const from = origin.add(unitDir.scale(offset));
+        const to = origin.add(unitDir.scale(best));
+        physics.raycastToRef(from, to, this.rayHit);
+        const playerShape = this.game.player.collisionShape;
+        if (
+          this.rayHit.hasHit &&
+          this.rayHit.shape !== playerShape &&
+          this.rayHit.body?.shape !== playerShape
+        ) {
+          const hitDist = offset + this.rayHit.hitDistance;
+          if (hitDist < best) best = hitDist;
+        }
+      }
+    }
+
+    return best;
+  }
+
+  /** Returns the solid floor height directly under `(x, z)`, or null over gaps (stairs / sunken basin). */
+  private probeFloorY(x: number, z: number): number | null {
+    const origin = new Vector3(x, 0.72, z);
+    const down = Vector3.Down();
+    let hitY: number | null = null;
+
+    const physics = this.scene.getPhysicsEngine() as PhysicsEngine | null;
+    if (physics) {
+      physics.raycastToRef(origin, new Vector3(x, -0.22, z), this.rayHit);
+      const playerShape = this.game.player.collisionShape;
+      if (
+        this.rayHit.hasHit &&
+        this.rayHit.shape !== playerShape &&
+        this.rayHit.body?.shape !== playerShape
+      ) {
+        hitY = this.rayHit.hitPointWorld.y;
+      }
+    }
+
+    const visual = this.scene.pickWithRay(new Ray(origin, down, 0.95), (m) =>
+      this.isSolidWorldMesh(m),
+    );
+    if (visual?.hit && visual.pickedPoint) {
+      const vy = visual.pickedPoint.y;
+      hitY = hitY === null ? vy : Math.max(hitY, vy);
+    }
+
+    if (hitY === null || hitY < -0.06 || hitY > 0.08) return null;
+    return hitY;
+  }
+
+  /** Verifies 360° horizontal clearance around `(x, floorY, z)` so no limb/dress ever clips walls or furniture. */
+  private hasBodyClearance(
+    x: number,
+    floorY: number,
+    z: number,
+    dir: Vector3,
+    right: Vector3,
+    radius = 0.42,
+  ): boolean {
+    const dirs = [
+      dir,
+      dir.scale(-1),
+      right,
+      right.scale(-1),
+      dir.add(right).normalize(),
+      dir.subtract(right).normalize(),
+    ];
+    for (const h of [0.44, 1.18]) {
+      const center = new Vector3(x, floorY + h, z);
+      for (const d of dirs) {
+        if (this.probeClearDistance(center, d, radius, false) < radius - 0.02) return false;
+      }
+    }
+    return true;
+  }
+
+  /** Verifies completely unobstructed sightlines from `eye` to head, left/right shoulders, and skirt of `cand`. */
+  private hasFullSightline(eye: Vector3, cand: Vector3, right: Vector3): boolean {
+    const targets = [
+      new Vector3(cand.x, cand.y + 1.54, cand.z),
+      new Vector3(cand.x + right.x * 0.24, cand.y + 1.12, cand.z + right.z * 0.24),
+      new Vector3(cand.x - right.x * 0.24, cand.y + 1.12, cand.z - right.z * 0.24),
+      new Vector3(cand.x, cand.y + 0.42, cand.z),
+    ];
+    for (const pt of targets) {
+      const delta = pt.subtract(eye);
+      const len = delta.length();
+      if (len < 0.8) return false;
+      const unit = delta.scale(1 / len);
+      // Must remain completely unobstructed all the way to the ghost's surface.
+      if (this.probeClearDistance(eye, unit, len - 0.14, true) < len - 0.18) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Finds a 100% wall-proof, door-proof, furniture-proof spawn spot directly ahead of Sora,
+   * plus a verified lunge destination closer to her. Returns null while facing a wall, closed
+   * door, corner, or furniture so the scare waits cleanly until she turns into open space.
+   */
+  private findClearLampGhostSpot(
+    eye: Vector3,
+    forward: Vector3,
+    flatDir: Vector3,
+  ): ClearSpotPair | null {
+    if (forward.y < -0.32 || forward.y > 0.36) return null;
+
+    const right = new Vector3(-flatDir.z, 0, flatDir.x);
+    const maxProbe = 3.1;
+    // Sweep at head, chest, and knee heights so walls, doors, desks, beds, cisterns, and railings all block cleanly.
+    const clearHead = this.probeClearDistance(
+      new Vector3(eye.x, 1.48, eye.z),
+      flatDir,
+      maxProbe,
+      true,
+    );
+    const clearChest = this.probeClearDistance(
+      new Vector3(eye.x, 1.05, eye.z),
+      flatDir,
+      maxProbe,
+      true,
+    );
+    const clearKnee = this.probeClearDistance(
+      new Vector3(eye.x, 0.44, eye.z),
+      flatDir,
+      maxProbe,
+      true,
+    );
+    const clearDist = Math.min(clearHead, clearChest, clearKnee);
+
+    // Leave >= 0.58 m behind the ghost so her dress, shoulders, and hair never clip the wall behind her.
+    const maxUsable = clearDist - 0.58;
+    if (maxUsable < 1.38) return null;
+
+    // Try ideal dramatic distance first (2.15–2.25 m in open rooms, tighter in the bathroom), stepping closer if needed.
+    const preferred = Math.min(2.25, Math.max(1.48, maxUsable * 0.92));
+    const distances = [preferred, preferred - 0.25, preferred - 0.5];
+
+    for (const dist of distances) {
+      if (dist < 1.36 || dist > maxUsable) continue;
+      const cx = eye.x + flatDir.x * dist;
+      const cz = eye.z + flatDir.z * dist;
+      const floorY = this.probeFloorY(cx, cz);
+      if (floorY === null) continue;
+      const cand = new Vector3(cx, floorY, cz);
+      if (!this.hasBodyClearance(cx, floorY, cz, flatDir, right, 0.42)) continue;
+      if (!this.hasFullSightline(eye, cand, right)) continue;
+
+      // Verify a clean forward lunge endpoint (0.48–0.62 m closer, never closer than 1.02 m to camera).
+      const lungeDist = Math.max(1.02, dist - 0.56);
+      const lx = eye.x + flatDir.x * lungeDist;
+      const lz = eye.z + flatDir.z * lungeDist;
+      const lungeFloorY = this.probeFloorY(lx, lz);
+      const lungeSpot =
+        lungeFloorY !== null && this.hasBodyClearance(lx, lungeFloorY, lz, flatDir, right, 0.34)
+          ? new Vector3(lx, lungeFloorY, lz)
+          : cand.clone();
+
+      return { spot: cand, lungeSpot };
+    }
+
+    return null;
+  }
+
   // ---------------------------------------------------------------- ghost lights & helpers
 
   private makeGhostLights(): void {
@@ -860,22 +1259,34 @@ export class StudioScares {
       "studio_ghost_key",
       Vector3.Zero(),
       Vector3.Down(),
-      1.0,
-      2.2,
+      1.18,
+      1.8,
       this.scene,
     ));
     // Warm against the night grade: a bluer light dyed her dress navy, and hid the cloth and her face.
     key.diffuse = new Color3(1, 0.95, 0.88);
     key.specular = new Color3(0.25, 0.3, 0.4);
-    key.range = 6.5;
+    key.range = 7.5;
     key.intensity = 0;
+    key.renderPriority = 10;
     key.includedOnlyMeshes = meshes;
 
     const rim = (this.ghostRim = new PointLight("studio_ghost_rim", Vector3.Zero(), this.scene));
-    rim.diffuse = new Color3(0.38, 0.48, 0.68);
-    rim.range = 3.5;
+    rim.diffuse = new Color3(0.55, 0.68, 0.9);
+    rim.range = 4.5;
     rim.intensity = 0;
+    rim.renderPriority = 10;
     rim.includedOnlyMeshes = meshes;
+  }
+
+  private aimGhostLightsFor(spot: Vector3, eye: Vector3): void {
+    const chest = new Vector3(spot.x, spot.y + 1.32, spot.z);
+    const toEye = new Vector3(eye.x - spot.x, 0, eye.z - spot.z);
+    if (toEye.lengthSquared() < 1e-4) toEye.set(0, 0, 1);
+    else toEye.normalize();
+    const keyPos = spot.add(toEye.scale(1.35)).add(new Vector3(0, 2.28, 0));
+    const rimPos = spot.subtract(toEye.scale(0.88)).add(new Vector3(0, 1.85, 0));
+    this.aimGhostLights(keyPos, chest, rimPos);
   }
 
   private aimGhostLights(from: Vector3, target: Vector3, behind: Vector3): void {

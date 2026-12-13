@@ -13,6 +13,7 @@ import { boardCreak, seededRandom, wetStep } from "@/audio/synth";
 import { breathOut } from "@/audio/sounds/nightSounds";
 import { ep1AudioUrls, type VillageAudio } from "../audio/VillageAudio";
 import type { SurvivalAudio } from "../audio/SurvivalAudio";
+import type { VillageVoice } from "../audio/VillageVoice";
 import { StalkerVoice } from "../audio/StalkerVoice";
 
 const copySave = (save: SaveData): SaveData => structuredClone(save);
@@ -39,6 +40,7 @@ export class HallwayWalker {
   private readonly voice = new StalkerVoice(0.5);
   private pendingEntry = false;
   private wasInspecting = false;
+  private whisperedInWardrobe = false;
   private inspectSfxTimer = 0;
   private inspectSfxCount = 0;
   private readonly caught = document.createElement("div");
@@ -64,6 +66,7 @@ export class HallwayWalker {
     private readonly saveProgress: () => Promise<SaveData>,
     private readonly villageAudio: VillageAudio | null = null,
     private readonly survivalAudio: SurvivalAudio | null = null,
+    private readonly villageVoice: VillageVoice | null = null,
   ) {
     this.hiding = new WardrobeHiding(
       game,
@@ -287,6 +290,14 @@ export class HallwayWalker {
         const slats = this.hiding.wardrobe.front.add(new Vector3(0, 1.45, 0));
         this.villageAudio?.play("preayNeck", slats, 1.05, 0.92);
         this.villageAudio?.play("preayBreath", slats, 1.12, 0.88);
+        if (!this.whisperedInWardrobe) {
+          this.whisperedInWardrobe = true;
+          void this.villageVoice?.say("E1-A2-06-WHISPER", {
+            position: slats,
+            volume: 1.12,
+            interrupt: true,
+          });
+        }
         game.player.jolt?.(0.42);
       }
       this.inspectSfxTimer -= dt;
@@ -385,9 +396,11 @@ export class HallwayWalker {
     this.brain.start();
     this.models.walker.setEnabled(true);
     this.hinted = false;
+    this.whisperedInWardrobe = false;
     this.stepCount = 0;
     this.game.bus.emit("sequence:start", { id: "A2-06" });
     this.game.hints.show("note.walkerApproach", 4);
+    void this.villageVoice?.say("E1-A2-06-HIDE");
   }
 
   private complete(): void {
@@ -417,6 +430,7 @@ export class HallwayWalker {
     if (!game.hiding) game.sketchbook?.write("SB-A2-06");
     else this.pendingEntry = true;
     game.hints.show("note.walkerPassed", 8);
+    void this.villageVoice?.say("E1-A2-06-SAFE");
     game.bus.emit("sequence:end", { id: "A2-06" });
     void this.saveProgress();
   }
@@ -429,11 +443,13 @@ export class HallwayWalker {
     this.models.walker.setEnabled(false);
     for (const sound of [...this.steps, this.creak]) sound?.stop();
     this.voice.stop();
+    this.villageVoice?.stop(false);
   }
 
   private async restart(): Promise<void> {
     if (this.recovering || !this.checkpoint) return;
     this.recovering = true;
+    this.villageVoice?.stop(true);
     const game = this.game;
     const saved = copySave(this.checkpoint);
     game.bus.emit("player:caught", { by: "hallway_walker" });

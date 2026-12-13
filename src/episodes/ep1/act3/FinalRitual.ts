@@ -441,6 +441,7 @@ export class FinalRitual {
         this.finishing = -1;
         this.relitFull = true;
         g.hints.show("note.sealBroken", 10);
+        this.say("E1-A3-08-BROKEN");
         g.bus.emit("sequence:end", { id: "A3-08" });
       }
     } else if (p.broken && !this.relitFull) {

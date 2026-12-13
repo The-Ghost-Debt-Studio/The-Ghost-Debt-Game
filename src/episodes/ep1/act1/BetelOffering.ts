@@ -212,13 +212,13 @@ export class BetelOffering {
 
   // ------------------------------------------------------------ the beats
 
-  /** A1-05 and A1-06: the duties and the offering, as Yay Mey gives them. */
-  async ask(repeat = false): Promise<void> {
+  /** A1-05 and A1-06: the duties and the offering, as Vuthy relays them from Grandma. */
+  async ask(repeat = false, tight = false): Promise<void> {
     if (this.asked && !repeat) return;
     this.asked = true;
     this.game.flags.set("ep1.betel.asked", true);
     this.toWrite.push(BETEL_ENTRIES.duties, BETEL_ENTRIES.request);
-    await this.say(BETEL_LINES.request);
+    await this.say(BETEL_LINES.request, tight);
   }
 
   private use(id: string): void {
@@ -368,7 +368,7 @@ export class BetelOffering {
     this.finishTray();
     game.flags.set("ep1.betel.firstTry", this.mistakes === 0);
     await this.say(BETEL_LINES.right);
-    // Her reminder to fetch the blessed matches, unless she already has them.
+    // Reminder to fetch the blessed matches, unless she already has them.
     if (!game.flags.get("ep1.arrival.matchesTaken", false))
       await this.say(BETEL_LINES.preparedMatches);
     game.flags.set("ep1.betel.done", true);
@@ -440,8 +440,8 @@ export class BetelOffering {
     return (this.trayAt ?? Vector3.Zero()).add(new Vector3(-dx, top + lift, -dy));
   }
 
-  private say(line: VillageLine): Promise<void> {
-    if (this.voice) return this.voice.say(line.id as VillageLineId);
+  private say(line: VillageLine, tight = false): Promise<void> {
+    if (this.voice) return this.voice.say(line.id as VillageLineId, tight ? { tight: true } : {});
     const speaker = villageSpeakerName(line.speaker, language);
     const text = language === "km" ? line.km : line.text;
     return this.game.subtitles.say(speaker, text, line.seconds);

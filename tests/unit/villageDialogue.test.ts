@@ -161,8 +161,8 @@ const isVoiced = (line: VillageLine) => line.voiced !== false;
 describe("Episode 1 Village dialogue catalog", () => {
   const lines = Object.values(VILLAGE_DIALOGUE);
 
-  it("ships complete bilingual copy with synced audio assets for every village line", () => {
-    expect(lines.length).toBe(84);
+  it("ships complete bilingual copy with synced audio assets for every voiced village line", () => {
+    expect(lines.length).toBe(118);
     for (const line of lines) {
       expect(line.text.trim().length).toBeGreaterThan(0);
       expect(line.km.trim().length).toBeGreaterThan(0);
@@ -196,13 +196,12 @@ describe("Episode 1 Village dialogue catalog", () => {
     }
   });
 
-  it("marks only the lines still waiting for a recording as silent", () => {
-    expect(lines.filter((line) => !isVoiced(line)).map((line) => line.id)).toEqual([
-      "E1-V09-COMB",
-      "E1-V10-PHOTO",
-      "E1-V11-HANGER",
-      "E1-A3-ESC-2",
-    ]);
+  it("voices every village line with Vuthy reporting on the phone (zero Mak Yey voice lines)", () => {
+    expect(lines.filter((line) => !isVoiced(line))).toEqual([]);
+    expect(lines.filter((line) => (line.speaker as string) === "Yay Mey · Phone")).toEqual([]);
+    expect(lines.filter((line) => line.speaker === "Vuthy · Phone").length).toBeGreaterThanOrEqual(
+      13,
+    );
   });
 
   it("keeps Sok's gramophone English chunks aligned with SOK_RECORDING", () => {
@@ -225,6 +224,8 @@ describe("Episode 1 Village dialogue catalog", () => {
       "Vuthy",
       "Sok",
       "Presence",
+      "White Ghost",
+      "Neak Ta",
     ];
     for (const speaker of speakers) {
       expect(villageSpeakerName(speaker, "en")).toBe(speaker);
@@ -246,7 +247,7 @@ describe("VillageVoice runtime player", () => {
     expect(r.duckAmbience).toHaveBeenCalledWith(0.7, 0.18);
 
     const call = r.sayCalls[0];
-    expect(call.speaker).toBe("Yay Mey · Phone");
+    expect(call.speaker).toBe("Vuthy · Phone");
     expect(call.sync?.chunks?.length).toBe(VILLAGE_DIALOGUE["E1-A1-03-1"].chunks.length);
     expect(call.sync?.elapsed?.()).toBe(0);
     r.setAudioTime(12.25);
@@ -267,43 +268,87 @@ describe("VillageVoice runtime player", () => {
     expect(r.duckAmbience).not.toHaveBeenCalled();
   });
 
-  it("stops overlapping speech cleanly, respects yieldIfActive and cooldowns, and handles HRTF whispers", async () => {
+  it("queues overlapping lines sequentially so two voices never play at once, and supports urgent interrupt", async () => {
     const r = makeVoiceRig();
     const first = r.voice.say("E1-A3-07-2", { position: new Vector3(1, 1.5, 2) });
     await vi.waitFor(() => expect(r.sayCalls.length).toBe(1));
     expect(r.createdSounds[0].spatial).toBe(true);
 
     // Yielding call skips while a line is active.
-    await r.voice.say("E1-V02-NOODLE", { yieldIfActive: true });
+    await r.voice.say("E1-V08-NEAKTA", { yieldIfActive: true });
     expect(r.sayCalls.length).toBe(1);
 
-    // Non-yielding call cuts and disposes the previous spatial whisper.
-    const second = r.voice.say("E1-V03-BARBER-1", { cooldownSeconds: 10 });
-    await vi.waitFor(() => expect(r.sayCalls.length).toBe(2));
-    expect(r.createdSounds[0].stop).toHaveBeenCalledTimes(1);
-    expect(r.createdSounds[0].dispose).toHaveBeenCalledTimes(1);
+    // Normal second call queues cleanly without stopping or overlapping the active line.
+    const queued = r.voice.say("E1-V02-NOODLE", { cooldownSeconds: 10 });
+    await Promise.resolve();
+    expect(r.sayCalls.length).toBe(1);
+    expect(r.createdSounds).toHaveLength(1);
+    expect(r.createdSounds[0].stop).not.toHaveBeenCalled();
 
+    // Once the first line finishes, the queued line starts cleanly after the breath gap.
     r.sayCalls[0].resolve();
+    await first;
+    await vi.waitFor(() => expect(r.sayCalls.length).toBe(2), { timeout: 1000 });
+    expect(r.sayCalls[1].text).toBe(VILLAGE_DIALOGUE["E1-V02-NOODLE"].text);
+
+    // Urgent interrupt cuts the active line cleanly and starts immediately.
+    const urgent = r.voice.say("E1-V09-COMB", { interrupt: true, cooldownSeconds: 10 });
+    await vi.waitFor(() => expect(r.sayCalls.length).toBe(3));
+    expect(r.createdSounds[1].stop).toHaveBeenCalled();
+
     r.sayCalls[1].resolve();
-    await Promise.all([first, second]);
+    r.sayCalls[2].resolve();
+    await Promise.all([queued, urgent]);
 
     // Immediate repeat inside cooldown window is suppressed.
-    await r.voice.say("E1-V03-BARBER-1", { cooldownSeconds: 10 });
-    expect(r.sayCalls.length).toBe(2);
+    await r.voice.say("E1-V09-COMB", { cooldownSeconds: 10 });
+    expect(r.sayCalls.length).toBe(3);
   });
 
-  it("shows a line that is not recorded yet in silence, and asks for no audio", async () => {
+  it("blocks speech cleanly while isBlocked() is true and exposes speaking state", async () => {
+    const r = makeVoiceRig();
+    expect(r.voice.speaking).toBe(false);
+    r.voice.isBlocked = () => true;
+    await r.voice.say("E1-A1-03-1");
+    expect(r.sayCalls.length).toBe(0);
+    expect(r.createdSounds.length).toBe(0);
+
+    r.voice.isBlocked = () => false;
+    const p = r.voice.say("E1-A1-03-1");
+    await vi.waitFor(() => expect(r.sayCalls.length).toBe(1));
+    expect(r.voice.speaking).toBe(true);
+    r.sayCalls[0].resolve();
+    await p;
+    expect(r.voice.speaking).toBe(false);
+  });
+
+  it("plays newly voiced post-standoff escape line with audio and preserves key copy", async () => {
     const r = makeVoiceRig();
     await r.voice.preload("act3");
     const asked = () => r.audio!.load.mock.calls.flat(2).map(String);
-    expect(asked().length).toBeGreaterThan(0);
+    expect(asked().some((url) => url.includes("E1-A3-ESC-2"))).toBe(true);
     const p = r.voice.say("E1-A3-ESC-2");
     await vi.waitFor(() => expect(r.sayCalls.length).toBe(1));
     expect(r.sayCalls[0].text).toContain("She was afraid of him");
-    expect(asked().some((url) => url.includes("E1-A3-ESC-2"))).toBe(false);
-    expect(r.createdSounds).toHaveLength(0);
+    expect(r.createdSounds).toHaveLength(1);
     r.sayCalls[0].resolve();
     await p;
+  });
+
+  it("shows a line marked voiced:false in silence without requesting audio", async () => {
+    const r = makeVoiceRig();
+    const target = VILLAGE_DIALOGUE["E1-V02-NOODLE"] as unknown as { voiced?: false };
+    target.voiced = false;
+    try {
+      const p = r.voice.say("E1-V02-NOODLE");
+      await vi.waitFor(() => expect(r.sayCalls.length).toBe(1));
+      expect(r.audio!.load).not.toHaveBeenCalled();
+      expect(r.createdSounds).toHaveLength(0);
+      r.sayCalls[0].resolve();
+      await p;
+    } finally {
+      delete target.voiced;
+    }
   });
 
   it("falls back cleanly to timed subtitles when audio is unavailable and stops cleanly", async () => {

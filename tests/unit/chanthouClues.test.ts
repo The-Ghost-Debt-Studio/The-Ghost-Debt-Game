@@ -29,6 +29,16 @@ describe("the clues to the white-dress ghost", () => {
       expect(VILLAGE_DIALOGUE[CLUES[id].line].km).toContain("ច»");
   });
 
+  it("synthesizes all three clues into SB-C4 and E1-V12-SERVANT without revealing her name", () => {
+    const synth = EP1_SKETCHBOOK.entries.find((e) => e.id === "SB-C4");
+    expect(synth?.section).toBe("notes");
+    expect(synth?.khmer).toBe("ច");
+    const line = VILLAGE_DIALOGUE["E1-V12-SERVANT"];
+    expect(line.speaker).toBe("Sora");
+    expect(line.text).toMatch(/servant girl/i);
+    expect(line.km).toMatch(/[ក-៿]/);
+  });
+
   it("ships the photograph and the comb's letter", () => {
     for (const id of ["doorway_photo_bc", "comb_wood_bc"] as const)
       expect(existsSync(`public/${villageBrandTextureUrl(id)}`)).toBe(true);

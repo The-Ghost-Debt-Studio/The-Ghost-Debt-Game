@@ -21,6 +21,7 @@ import { Tumble } from "@/shared/motion/tumble";
 import type { VillageLights } from "../act1/VillageLights";
 import type { VillageAudio } from "../audio/VillageAudio";
 import { ep1AudioUrls } from "../audio/VillageAudio";
+import type { VillageVoice } from "../audio/VillageVoice";
 import { PREAY_CLIPS } from "../data/preayClips";
 import {
   DOORWAY_TIMES,
@@ -147,6 +148,7 @@ export class PreaySightings {
     preayAsset: AssetContainer,
     combAsset: AssetContainer,
     private readonly groundAt: (x: number, z: number) => number,
+    private readonly voice: VillageVoice | null = null,
   ) {
     const scene = game.scene;
     this.preay = new Preay(preayAsset, "village_white_ghost", 0.9);
@@ -395,6 +397,7 @@ export class PreaySightings {
         this.wellFootprints.setEnabled(true);
         this.rollBowl();
         this.villageAudio?.play("wellSplash", WELL_STOOL, 1.3);
+        void this.voice?.say("E1-G01-WELL");
         return true;
       }
 
@@ -501,6 +504,7 @@ export class PreaySightings {
       // Its fall is seen by the lamp's light; then, with a breath, that goes out too.
       this.villageAudio?.play("ghostWhisper", held, 1.1);
       this.seatHutAftermath(at);
+      void this.voice?.say("E1-G02-HUT");
       return true;
     };
   }
@@ -642,6 +646,7 @@ export class PreaySightings {
         this.swept = true;
         this.villageAudio?.playScare("flyby", p, this.eye, this.forward, -1);
         this.game.atmosphere.scare();
+        void this.voice?.say("E1-G03-WALKWAY");
       }
       if (this.preay.glideTowards(dt, legs[0], speed, this.eye, true)) legs.shift();
       if (legs.length && p.x > WALKWAY.inside.x + 0.6 && t - leaves < 5) return false;
@@ -680,6 +685,7 @@ export class PreaySightings {
           route.side,
         );
         this.game.atmosphere.scare();
+        void this.voice?.say("E1-G04-PASS");
       }
       if (gone < 0) {
         const done = this.preay.glideTowards(dt, route.to, HOUSE_PASS.speed, this.eye, true);
@@ -735,6 +741,7 @@ export class PreaySightings {
       if (!this.preay.isEnabled()) {
         this.appear();
         this.villageAudio?.playScare("apparition", spot, this.eye, this.forward);
+        void this.voice?.say("E1-G05-DOORWAY");
       }
       this.preay.watch(this.eye);
       this.preay.standStill(dt);
@@ -793,6 +800,7 @@ export class PreaySightings {
       if (there < strikes) return false;
       this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, -1, 0.55, 1.05);
       this.strike(7.5);
+      void this.voice?.say("E1-G06-FLASH");
       return false;
     };
   }

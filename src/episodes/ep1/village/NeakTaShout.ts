@@ -85,7 +85,16 @@ export class NeakTaShout {
     }
     if (!this.spoke && t >= SHOUT_TIMES.voice) {
       this.spoke = true;
-      void this.game.subtitles.say("???", SHOUT_LINE[language === "km" ? "km" : "en"], 2.6);
+      if (this.voice) {
+        // Non-spatial booming supernatural voice across the whole night sky (just like neakTaDread),
+        // never attenuated away by distance from the shrine.
+        void this.voice.say("E1-V08-NEAKTA-SHOUT", {
+          volume: 1.45,
+          interrupt: true,
+        });
+      } else {
+        void this.game.subtitles.say("???", SHOUT_LINE[language === "km" ? "km" : "en"], 2.6);
+      }
     }
     if (!this.narrated && t >= SHOUT_TIMES.narrate) {
       this.narrated = true;

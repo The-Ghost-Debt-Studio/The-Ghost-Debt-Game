@@ -27,6 +27,7 @@ export type VillageSfxKind =
   | "childLaugh"
   | "lockClick"
   | "lockOpen"
+  | "lockJam"
   | "gateOpen"
   | "wellCreak"
   | "wellSplash"
@@ -141,7 +142,7 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       minDistance: 14,
       maxDistance: 60,
       rolloffFactor: 0.5,
-      volume: 1.9,
+      volume: 1.15,
     },
   },
   // Strings drawn tight as his stone turns, cut off as it stops: nowhere in particular.
@@ -352,6 +353,14 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 1,
     options: { minDistance: 2.5, maxDistance: 20, volume: 0.9 },
   },
+  /** Wrong numbers: the shackle knocks against the barrel. */
+  lockJam: {
+    clips: ["sfx_ep1_studio_brass_2"],
+    bus: "sfx",
+    copies: 1,
+    minGapMs: 180,
+    options: { minDistance: 2.0, maxDistance: 12, volume: 0.8 },
+  },
   gateOpen: {
     clips: ["sfx_ep1_village_gate_open"],
     bus: "sfx",
@@ -530,6 +539,8 @@ export class VillageAudio {
   private readonly scareLayers = new Map<ScareLayer, StaticSound>();
   private vacuumTimer = 0;
   private vacuumActive = false;
+  /** Optional guard returning true while character speech/gramophone is playing so soraGasp never overlaps voices. */
+  suppressVoiceSfx?: () => boolean;
 
   constructor(private readonly audio: AudioSystem | null) {}
 
@@ -715,6 +726,7 @@ export class VillageAudio {
     volumeScale = 1,
     rateScale = 1,
   ): StaticSound | null {
+    if (kind === "soraGasp" && this.suppressVoiceSfx?.()) return null;
     const pool = this.pools.get(kind);
     if (!pool || !pool.voices.length) return null;
     const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();

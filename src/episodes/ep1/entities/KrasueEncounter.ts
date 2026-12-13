@@ -103,6 +103,8 @@ export class KrasueEncounter {
   private chaseCryIn = 1.6;
   private stopped = false;
   private recovering = false;
+  /** Sora has reacted once to first seeing the green light drifting over the paddies. */
+  private sighted = false;
   /** Sora has warned herself once when it turns blood-red toward her lamp. */
   private warned = false;
   /** Time spent in the attic / rooftop room waiting for a gable window Krasue pass. */
@@ -543,6 +545,19 @@ export class KrasueEncounter {
     if (this.wasPathBlockade && this.brain.obstacleMode !== "pathBlockade") {
       this.wasPathBlockade = false;
       this.pathBlockadeCooldown = 28;
+    }
+
+    // First visual sighting of the drifting green light over the dark paddies.
+    if (
+      !this.sighted &&
+      !this.brain.hidden &&
+      !this.brain.unseen &&
+      looking &&
+      this.brain.state === "drifting" &&
+      Vector3.Distance(eye, this.brain.position) < 34
+    ) {
+      this.sighted = true;
+      this.say("E1-K00-SIGHT");
     }
 
     // Green -> Blood-Red Alert: scary horror sting + Krasue warning cry

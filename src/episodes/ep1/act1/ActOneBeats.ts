@@ -9,6 +9,7 @@ import {
   ACT_TWO_OPENING,
   ARRIVAL,
   ARRIVAL_CLOSING,
+  ARRIVAL_CLOSING_REPLY,
   ARRIVAL_NOTE,
   TENT_FLAME_MESH,
 } from "../data/arrival";
@@ -177,10 +178,11 @@ export class ActOneBeats {
 
   async begin(): Promise<void> {
     this.started = true;
-    // The driver has already left at the end of TaxiRide; mark arrival road done without re-playing a drop-off exchange.
+    // The driver has already left at the end of TaxiRide; let Sora take in the lit, empty roadside shops.
     if (!this.game.flags.get("ep1.arrival.road", false)) {
       if (ARRIVAL.road.length) await this.dialogue(ARRIVAL.road);
       this.game.flags.set("ep1.arrival.road", true);
+      void this.voice?.say("E1-A1-01-ROAD");
     }
     if (!this.arrival.called) {
       this.wantBell = true;
@@ -222,7 +224,7 @@ export class ActOneBeats {
     const game = this.game;
     const feet = game.player.feet;
     this.arrivalModels.updateTelephoneCord(game.hands.phoneCordPoint);
-    // A1-02: let the first view of the house breathe without taking movement or look.
+    // A1-02: first view of the family house and funeral tent.
     if (
       !game.cutscene &&
       !game.flags.get("ep1.arrival.courtyard", false) &&
@@ -232,6 +234,7 @@ export class ActOneBeats {
       game.flags.set("ep1.arrival.courtyard", true);
       game.bus.emit("sequence:start", { id: "A1-02" });
       this.courtyardBeatRemaining = 3;
+      void this.voice?.say("E1-A1-02-HOME");
     }
     if (this.courtyardBeatRemaining > 0) {
       this.courtyardBeatRemaining -= dt;
@@ -285,20 +288,27 @@ export class ActOneBeats {
     this.wantBell = false;
     this.game.hints.hide();
     this.bell.stop();
+    this.voice?.stop(true);
     this.line?.play();
     this.arrivalModels.receiver.setEnabled(false);
     this.game.hands.holdPhone(true);
     try {
-      await this.dialogue(ARRIVAL.greeting, async () => {
-        await this.pauseBeat(0.5);
-        await this.speakLines(ARRIVAL.vuthy);
-        await this.pauseBeat(0.5);
-        await this.speakLines(ARRIVAL.duties);
-        await this.pauseBeat(0.32);
-        await this.betel.ask(true);
-        await this.pauseBeat(0.32);
-        await this.sayLine(ARRIVAL_CLOSING);
-      });
+      await this.dialogue(
+        ARRIVAL.greeting,
+        async () => {
+          await this.pauseBeat(0.16);
+          await this.speakLines(ARRIVAL.vuthy, true);
+          await this.pauseBeat(0.16);
+          await this.speakLines(ARRIVAL.duties, true);
+          await this.pauseBeat(0.14);
+          await this.betel.ask(true, true);
+          await this.pauseBeat(0.14);
+          await this.sayLine(ARRIVAL_CLOSING_REPLY, true);
+          await this.pauseBeat(0.14);
+          await this.sayLine(ARRIVAL_CLOSING, true);
+        },
+        true,
+      );
       this.arrival.finishCall();
       this.game.hints.show("note.arrivalMatches", 8);
       await this.saveProgress();
@@ -328,14 +338,18 @@ export class ActOneBeats {
     });
   }
 
-  private async dialogue(lines: VillageLine[], extra?: () => Promise<void>): Promise<void> {
+  private async dialogue(
+    lines: VillageLine[],
+    extra?: () => Promise<void>,
+    tight = false,
+  ): Promise<void> {
     const game = this.game;
     game.cutscene = true;
     game.gated.holdStill = true;
     game.satchel.close();
     if (game.sketchbook?.isOpen) game.sketchbook.toggle();
     try {
-      await this.speakLines(lines);
+      await this.speakLines(lines, tight);
       await extra?.();
     } finally {
       game.gated.holdStill = false;
@@ -343,15 +357,15 @@ export class ActOneBeats {
     }
   }
 
-  private async speakLines(lines: readonly VillageLine[]): Promise<void> {
+  private async speakLines(lines: readonly VillageLine[], tight = false): Promise<void> {
     for (let i = 0; i < lines.length; i++) {
-      await this.sayLine(lines[i]);
-      if (i < lines.length - 1) await this.pauseBeat(0.28);
+      await this.sayLine(lines[i], tight);
+      if (i < lines.length - 1) await this.pauseBeat(tight ? 0.14 : 0.28);
     }
   }
 
-  private sayLine(line: VillageLine): Promise<void> {
-    if (this.voice) return this.voice.say(line.id as VillageLineId);
+  private sayLine(line: VillageLine, tight = false): Promise<void> {
+    if (this.voice) return this.voice.say(line.id as VillageLineId, tight ? { tight: true } : {});
     const speaker = villageSpeakerName(line.speaker, language);
     const text = language === "km" ? line.km : line.text;
     return this.game.subtitles.say(speaker, text, line.seconds);

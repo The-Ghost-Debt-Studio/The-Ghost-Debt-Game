@@ -50,6 +50,7 @@ export class ActThreeEscape {
   private recovering = false;
   private hallAmbushDone = false;
   private stairsAmbushDone = false;
+  private escapeVoiceToken = 0;
   private chaseCueTimer = 0;
   /** Metres until her next heel comes down. */
   private stepIn = 0;
@@ -272,11 +273,22 @@ export class ActThreeEscape {
     g.player.jolt?.(0.8);
     g.flags.set("ep1.escape.started", true);
 
+    this.escapeVoiceToken++;
+    // White-Dress Ghost chase scream cuts in immediately, then Sora's panic queues cleanly right after!
+    if (this.voice) {
+      void this.voice.say("E1-A3-ESC-0", {
+        position: spawn.clone(),
+        volume: 1.15,
+        interrupt: true,
+      });
+    }
     this.say("E1-A3-ESC-1");
   }
 
   private finishEscape(): void {
     const g = this.game;
+    this.escapeVoiceToken++;
+    this.voice?.stop(true);
     g.atmosphere.dim = 1;
     this.hanging = Math.max(this.savedHangingLevel, 0.32);
     g.threatActive = false;
@@ -289,6 +301,7 @@ export class ActThreeEscape {
     if (this.recovering) return;
     this.recovering = true;
     const g = this.game;
+    this.escapeVoiceToken++;
     this.voice?.stop(true);
     g.bus.emit("player:caught", { by: "act3_escape" });
     g.cutscene = true;
