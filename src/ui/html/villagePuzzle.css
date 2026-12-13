@@ -430,8 +430,8 @@
 
 .vp-tension-label {
   margin: 0 0 8px;
-  font-size: 0.82rem;
-  letter-spacing: 0.06em;
+  font-size: var(--ui-hint);
+  letter-spacing: 0.01em;
   text-align: center;
   color: #f0dec0;
 }

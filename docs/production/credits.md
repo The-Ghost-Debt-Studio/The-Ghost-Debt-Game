@@ -32,7 +32,7 @@ Only assets in use (status other than Not started or Retired) by someone other t
 | craigsmith | CC0 1.0 | [Old timber splitting in the escape (2 takes)](https://freesound.org/people/craigsmith/sounds/483354/) (S2-021) |
 | Dakta.Grower.Nzl | CC BY 4.0 | [Taxi driver's hands (Hand Scan Rigged And Animated) (adapted: rigged from its own geometry, mirrored for the left hand, posed round the steering-wheel rim with centre-of-rotation skinning and a coupled power-grip curl, baked steer, clench and finger-tap shapes, skin re-toned)](https://sketchfab.com/3d-models/hand-scan-rigged-and-animated-2ceff81e5d8c48849ad86e7330c54344) (V1-241) |
 | Dalton Maag for Canonical | Ubuntu Font Licence 1.0 | [Interface font (menus, subtitles)](https://design.ubuntu.com/font) (V1-152) |
-| Danh Hong | SIL OFL 1.1 | [Sora's Khmer handwriting (sketchbook)](https://fonts.google.com/specimen/Freehand) (V1-053) |
+| Danh Hong | SIL OFL 1.1 | [Sora's Khmer handwriting (sketchbook)](https://fonts.google.com/specimen/Freehand) (V1-053), [Khmer interface font](https://fonts.google.com/specimen/Chenla) (V1-277) |
 | Daniel Yang | CC BY-NC 4.0 | [Uncle Sok in his coffin: the shrouded corpse (5 poses)](https://sketchfab.com/3d-models/corpse-888d5d1be192446394c1ce5cb38d153e) (V1-265) |
 | Dario Barresi & Dimitrios Savva | CC0 1.0 | [Weathered Planks](https://polyhaven.com/a/weathered_planks) (V1-108) |
 | Dario Barresi & Dimitrios Savva & Rico Cilliers | CC0 1.0 | [Dark Wood](https://polyhaven.com/a/dark_wood) (V1-084) |
@@ -138,7 +138,7 @@ Only assets in use (status other than Not started or Retired) by someone other t
 | TechArtBGN | CC BY 4.0 | [Tree GN (the village's broadleaf giants and the forest past the walls; adapted: materials rebuilt with alpha clip, bark greyed, leaves toned to the jungle palette, trunk foot at the origin, LOD1 at a third of the triangles)](https://sketchfab.com/3d-models/tree-gn-40da979cb23f492583ec89c4196cff4e) (V1-224) |
 | teilorandersen | CC BY 4.0 | [Burlap rice sack (Old burlap bag photo scan) (adapted: scaled, reduced)](https://sketchfab.com/3d-models/d52b9c947f994d528e872f71a1cabba1) (V1-183) |
 | The Big Shoulders Project Authors; The Koulen Project Authors (Danh Hong) | SIL OFL 1.1 | [Logo and title menu fonts, and the Khmer interface headings](https://github.com/xotypeco/big_shoulders; https://github.com/danhhong/Koulen) (V1-244) |
-| The Preahvihear Project Authors (Danh Hong) | SIL OFL 1.1 | [Khmer interface font](https://github.com/danhhong/Preahvihear) (V1-153) |
+| The Preahvihear Project Authors (Danh Hong) | SIL OFL 1.1 | [Khmer lettering painted on props (the interface font until Dec 2026)](https://github.com/danhhong/Preahvihear) (V1-153) |
 | Tina | CC0 1.0 | [Brass Candleholders](https://polyhaven.com/a/brass_candleholders) (V1-070) |
 | Ulan Cabanilla | CC0 1.0 | [Machete](https://polyhaven.com/a/machete) (V1-122) |
 | Unknown | Unknown: placeholder until cleared | Title music: a sad, creepy music box (Melancholia) under the welcome screen, pause menu and credits (S1-049), Khmer village dog howling at night: the village's background dogs (3 takes) (S1-056), Knocks on a wooden door (3 single knocks, a sharp tap) and a fist pounding (2 takes) (S1-057), The Krasue's laugh: a woman laughing (alert, 4 laughs in flight, an attack cackle) (S1-058), Children whispering (5 takes): studio, taxi and village whispers (S1-059), Ghostly children laughing far off (5 takes) (S1-060), A ghost's low moan: the impact layer under village and studio scares (S1-061) |

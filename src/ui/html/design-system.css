@@ -32,18 +32,21 @@
   font-display: swap;
   unicode-range: U+1780-17FF, U+19E0-19FF, U+200B-200D, U+25CC;
 }
+/* Khmer reading text, named for its job: to change the face, change only this block. Chenla is
+   drawn thin: scaled up a little to sit level with Ubuntu in a mixed line. */
 @font-face {
-  font-family: "Preah Vihear";
-  src: url("/fonts/Preahvihear-Regular.woff2") format("woff2");
+  font-family: "Khmer Text";
+  src: url("/fonts/Chenla-Regular.woff2") format("woff2");
+  size-adjust: 104%;
   font-display: swap;
-  unicode-range: U+1780-17FF, U+19E0-19FF;
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200C-200D, U+25CC;
 }
 
 :root {
-  --ui-font-body: "Ubuntu", "Preah Vihear", sans-serif;
-  --ui-font-display: Georgia, "Preah Vihear", serif;
+  --ui-font-body: "Ubuntu", "Khmer Text", sans-serif;
+  --ui-font-display: Georgia, "Khmer Text", serif;
   /* The title screen's tape lettering: headings, menus, buttons, labels. */
-  --ui-font-tape: "Big Shoulders Display", "Koulen", "Ubuntu", "Preah Vihear", sans-serif;
+  --ui-font-tape: "Big Shoulders Display", "Koulen", "Ubuntu", "Khmer Text", sans-serif;
   /* VHS colour bleed: red one way, cyan the other. */
   --ui-tape-fringe: 1.5px 0 rgb(255 30 50 / 0.4), -1.5px 0 rgb(0 210 255 / 0.3);
   /* Screen UI shares the title screen: near black, bone text, the logo's red. */
@@ -81,7 +84,8 @@
   --ui-small: 0.875rem;
   --ui-body: 1rem;
   --ui-reading: 1.125rem;
-  --ui-subtitle: clamp(1.125rem, 1.6vw, 1.375rem);
+  --ui-subtitle: clamp(1rem, 1.35vw, 1.1875rem);
+  --ui-hint: 0.875rem;
   --ui-section: clamp(1.375rem, 2.2vw, 1.75rem);
   --ui-heading: clamp(1.75rem, 3vw, 2.5rem);
   --ui-display: clamp(2.4rem, 5vw, 3.9rem);
@@ -121,17 +125,57 @@
   --ui-z-reader: 1800;
 }
 /* Khmer: Koulen for headings, menus and buttons (Big Shoulders has no Khmer, so the tape
-   stack falls through to it), Preah Vihear for reading text. Vowels sit above and subscripts
+   stack falls through to it), Chenla for reading text. Vowels sit above and subscripts
    below the line, so lines need more room. */
 :root:lang(km) {
   --ui-title-tracking: 0;
   --ui-label-tracking: 0;
   --ui-tape-tracking: 0;
   --ui-font-display: "Koulen", Georgia, serif;
-  --ui-leading: 1.85;
+  --ui-leading: 1.9;
   --ui-heading-leading: 1.45;
+  /* Chenla is thin: hints are a touch larger than in English. */
+  --ui-hint: 0.9375rem;
 }
-/* Letter spacing pulls Khmer clusters apart, wherever a screen sets it. Koulen and Preah Vihear
+/* Wherever Khmer runs to several lines. Screens space their lines for English, so this outranks
+   them; a new block of running text belongs in the list. */
+:root:lang(km)
+  :is(
+    .story-hint,
+    .road-stealth-status,
+    .story-subtitles,
+    .krasue-warning,
+    .escape-banner,
+    .story-card p,
+    .entry-recommendation,
+    .entry-detail,
+    .loading-note-text,
+    .satchel-inspector-note,
+    .satchel-usage p,
+    .settings-note,
+    .settings-reload,
+    .pause-whisper,
+    .pause-confirm p,
+    .pause-controls dd,
+    .resolution p,
+    .gl-status,
+    .gl-how,
+    .gl-clue,
+    .hc-clues,
+    .vp-copy,
+    .vp-inscription
+  ) {
+  line-height: var(--ui-leading);
+}
+/* A list: its lines stay closer than its entries. */
+:root:lang(km) .story-objectives li.sub {
+  margin-top: 8px;
+  line-height: 1.7;
+}
+:root:lang(km) .story-objectives li.sub::before {
+  top: 0.68em;
+}
+/* Letter spacing pulls Khmer clusters apart, wherever a screen sets it. Koulen and Chenla
    have one weight each: no synthetic bold, so every Khmer heading matches the logo's Koulen. */
 :lang(km) {
   letter-spacing: 0 !important;

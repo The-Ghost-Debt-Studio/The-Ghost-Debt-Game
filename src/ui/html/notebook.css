@@ -363,7 +363,7 @@
 .notebook-person-khmer {
   display: inline-block;
   margin-top: 2px;
-  font-family: "Preah Vihear", serif;
+  font-family: "Khmer Text", serif;
   font-size: var(--ui-body);
   color: var(--ui-paper-accent);
 }

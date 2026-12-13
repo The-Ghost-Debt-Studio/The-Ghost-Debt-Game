@@ -14,10 +14,11 @@ The implementation lives in `src/ui/html/design-system.css`, imported by `base.c
 | Reading  | `--ui-reading`  | Documents and supporting story text             |
 | Body     | `--ui-body`     | Gameplay instructions, settings, objectives     |
 | Subtitle | `--ui-subtitle` | Spoken dialogue; speaker name uses caption size |
+| Hint     | `--ui-hint`     | Hints, warnings and meters during play          |
 | Small    | `--ui-small`    | Buttons and secondary notes                     |
 | Caption  | `--ui-caption`  | Page counts, save status, metadata              |
 
-`--ui-font-display` uses the approved Georgia serif with a Preah Vihear fallback for Khmer. `--ui-font-body` uses locally bundled Ubuntu and Preah Vihear. Regular, medium and bold Ubuntu fonts use swap loading. No additional fonts or network requests are needed. Use balanced headings and roughly 60–65-character reading measures. Reading panels use 1.65 line height; dialogue uses 1.5. Keep Khmer title lines spacious.
+`--ui-font-display` uses the approved Georgia serif with a Chenla fallback for Khmer. `--ui-font-body` uses locally bundled Ubuntu and Chenla (Khmer; the family is named "Khmer Text" in CSS, and has one weight). Regular, medium and bold Ubuntu fonts use swap loading. No additional fonts or network requests are needed. Use balanced headings and roughly 60–65-character reading measures. Reading panels use 1.65 line height; dialogue uses 1.5. Keep Khmer title lines spacious. Khmer running text uses 1.9 line height (`--ui-leading`), set for every multi-line block by one list in `design-system.css`.
 
 Patrick Hand and Freehand are reserved for Sora’s physical, canvas-rendered sketchbook. The optional “Read clearly” panel uses the screen system.
 
