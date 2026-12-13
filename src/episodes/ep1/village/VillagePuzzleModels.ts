@@ -1,7 +1,6 @@
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
 import type { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -9,6 +8,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
+import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
@@ -21,8 +21,6 @@ import type { WardStationId } from "../data/villagePuzzles";
 import { createLabelSleeve } from "../prologue/StudioKhmerProps";
 import { buildCompoundGate, type GateRigHandles } from "./CompoundGateModel";
 import { buildSideFenceWard, type SideFenceWardRig } from "./SideFenceWardModel";
-import { buildHallClock, createClockMaterials, type HallClock } from "./HallClock";
-import { createLampReflection, softenReflection } from "./lampReflection";
 import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibrary";
 
 export type { GateRigHandles, SideFenceWardRig };
@@ -46,10 +44,11 @@ export interface WardStationHandles {
   solvedGroup: TransformNode;
 }
 
-/** Metres to one unit of the clock's model: a dial 40 cm across. */
-const CLOCK_SCALE = 0.2;
-/** How much of the lamp it mirrors when nobody holds a lamp to it. */
-const CLOCK_GLINT = 0.3;
+export interface HallClockHandles {
+  hourHand: TransformNode;
+  minuteHand: TransformNode;
+  pendulumPivot: TransformNode;
+}
 
 /**
  * Photorealistic PBR 3D puzzle props & real 1930s–1998 non-Thai Cambodian/regional branded
@@ -59,7 +58,7 @@ const CLOCK_GLINT = 0.3;
 export class VillagePuzzleModels {
   private readonly mats = new Map<string, PBRMaterial>();
   private readonly textures: DynamicTexture[] = [];
-  private readonly externalTextures: BaseTexture[] = [];
+  private readonly externalTextures: Texture[] = [];
   private serial = 0;
 
   constructor(private readonly scene: Scene) {}
@@ -2819,37 +2818,352 @@ export class VillagePuzzleModels {
   }
 
   // ------------------------------------------------------------------ 4. 1932 SEIKOSHA · TOKYO Colonial Regulator Wall Clock
-  buildHallPendulumClock(root: TransformNode): HallClock {
-    // The clock Sora sets in her hands, at its real size, its back against the wall.
-    const reflection = createLampReflection(this.scene);
-    reflection.rotationY = Math.PI;
-    void softenReflection(this.scene, reflection);
-    const materials = createClockMaterials(this.scene, "world", reflection);
-    for (const material of materials.all) material.environmentIntensity = CLOCK_GLINT;
-    // The hall's light is whiter and comes straight on: deeper wood and less glare look the same.
-    const { wood, brass, glass, dial } = materials;
-    wood.albedoColor = Color3.FromHexString("#ff9a62").toLinearSpace();
-    wood.roughness = 0.62;
-    wood.metallicF0Factor = 0.45;
-    brass.albedoColor = Color3.FromHexString("#f0bd62").toLinearSpace();
-    brass.roughness = 0.38;
-    glass.roughness = 0.22;
-    glass.metallicF0Factor = 0.35;
-    dial.albedoColor = Color3.FromHexString("#b59a6c").toLinearSpace();
-    this.externalTextures.push(...materials.textures);
-    const hanger = new TransformNode(`hall_clock_hanger_${this.serial++}`, this.scene);
-    hanger.parent = root;
-    hanger.position.set(0, 0.2, -0.085);
-    hanger.rotation.y = Math.PI;
-    hanger.scaling.setAll(CLOCK_SCALE);
-    const clock = buildHallClock(this.scene, hanger, materials, "world");
-    // Mouldings and figures would be all contour when Sora looks at it: the warm light marks it.
-    for (const mesh of clock.meshes) mesh.metadata = { glowOnly: true };
-    clock.glass.isPickable = false;
+  buildHallPendulumClock(root: TransformNode): HallClockHandles {
+    const rosewood = this.mahoganyMat();
+    const darkWood = this.darkHardwoodMat();
+    const brass = this.brassAgedMat();
+    const feltBack = this.pbrWebpMat(
+      "clock_felt_back",
+      "aged_cotton_linen_bc",
+      "aged_cotton_linen_n",
+      {
+        uScale: 2,
+        vScale: 2,
+        albedoHex: "#1b1612",
+        roughness: 0.96,
+        metallic: 0.0,
+        bumpLevel: 0.65,
+      },
+    );
+    const bluedSteel = this.mat("clock_hand_blued_steel", "#131924", 0.28, 0.88);
+    const dialMat = this.pbrWebpMat(
+      "hall_clock_seikosha_dial",
+      "clock_seikosha_dial_bc",
+      "clock_seikosha_dial_n",
+      {
+        albedoHex: "#d6cab4",
+        roughness: 0.38,
+        metallic: 0.02,
+        clearCoat: 0.28,
+        clearCoatRough: 0.22,
+        bumpLevel: 0.85,
+        boxFrontFlip: true,
+      },
+    );
+    const pendulumGlassMat = this.pbrWebpMat("clock_pend_glass", "clock_pendulum_glass_bc", null, {
+      albedoHex: "#e6dbc2",
+      roughness: 0.12,
+      metallic: 0.06,
+      clearCoat: 0.8,
+      clearCoatRough: 0.08,
+      hasAlpha: true,
+      clamp: true,
+    });
 
-    const hit = this.box(root, "hall_clock_hit", [0.65, 1.25, 0.4], [0, 0.05, 0.1], materials.wood);
+    // Deep French-polished rosewood regulator body (proper metric UVs — ZERO cartoon red stripes!)
+    this.uvBox(root, "clock_body_main", [0.45, 0.94, 0.16], [0, 0, 0], rosewood, undefined, 0.45);
+    // Stepped pediment crown & cornice moldings
+    this.uvBox(
+      root,
+      "clock_crown_neck",
+      [0.49, 0.028, 0.185],
+      [0, 0.465, 0.01],
+      darkWood,
+      undefined,
+      0.42,
+    );
+    this.uvBox(
+      root,
+      "clock_crown_cornice",
+      [0.545, 0.058, 0.215],
+      [0, 0.502, 0.018],
+      rosewood,
+      undefined,
+      0.45,
+    );
+    this.uvBox(
+      root,
+      "clock_crown_crest",
+      [0.35, 0.082, 0.165],
+      [0, 0.562, 0.008],
+      rosewood,
+      undefined,
+      0.42,
+    );
+    // Carved arched pediment crest cap
+    this.cyl(
+      root,
+      "clock_crest_arch",
+      0.165,
+      0.155,
+      [0, 0.585, 0.008],
+      rosewood,
+      [Math.PI / 2, 0, 0],
+      18,
+    );
+    // Stepped base plinth & lower apron drop
+    this.uvBox(
+      root,
+      "clock_base_neck",
+      [0.49, 0.028, 0.185],
+      [0, -0.465, 0.01],
+      darkWood,
+      undefined,
+      0.42,
+    );
+    this.uvBox(
+      root,
+      "clock_base_mould",
+      [0.535, 0.058, 0.208],
+      [0, -0.502, 0.015],
+      rosewood,
+      undefined,
+      0.45,
+    );
+
+    // Turned rosewood finials with brass collar ferrules (top center, twin sides, bottom drop)
+    const finialProfile: [number, number][] = [
+      [0.0, 0.0],
+      [0.024, 0.0],
+      [0.014, 0.024],
+      [0.028, 0.056],
+      [0.013, 0.09],
+      [0.004, 0.128],
+      [0.0, 0.134],
+    ];
+    this.lathe(root, "clock_finial_top", finialProfile, [0, 0.655, 0.01], rosewood, 18);
+    this.cyl(root, "clock_finial_ring_t", 0.044, 0.012, [0, 0.658, 0.01], brass, undefined, 14);
+    for (const sx of [-0.215, 0.215]) {
+      this.lathe(root, "clock_finial_side", finialProfile, [sx, 0.53, 0.024], rosewood, 16);
+      this.cyl(root, "clock_finial_ring_s", 0.04, 0.01, [sx, 0.534, 0.024], brass, undefined, 14);
+    }
+    const dropFinial = this.lathe(
+      root,
+      "clock_finial_drop",
+      finialProfile,
+      [0, -0.53, 0.014],
+      rosewood,
+      14,
+    );
+    dropFinial.rotation.z = Math.PI;
+    dropFinial.scaling.set(0.82, 0.72, 0.82);
+
+    // Turned side half-columns with antique brass capitals & plinth bases
+    for (const px of [-0.205, 0.205]) {
+      this.cyl(root, "clock_pilaster", 0.036, 0.82, [px, 0, 0.086], rosewood, undefined, 16);
+      this.cyl(root, "clock_pilaster_cap", 0.046, 0.032, [px, 0.422, 0.086], brass, undefined, 16);
+      this.cyl(
+        root,
+        "clock_pilaster_base",
+        0.046,
+        0.032,
+        [px, -0.422, 0.086],
+        brass,
+        undefined,
+        16,
+      );
+    }
+
+    // Recessed dark-felt pendulum chamber + molded rosewood & brass hinged door frame
+    this.box(root, "clock_pendulum_recess", [0.285, 0.425, 0.022], [0, -0.21, 0.072], feltBack);
+    this.uvBox(
+      root,
+      "clock_door_l",
+      [0.024, 0.452, 0.028],
+      [-0.152, -0.21, 0.09],
+      rosewood,
+      undefined,
+      0.3,
+    );
+    this.uvBox(
+      root,
+      "clock_door_r",
+      [0.024, 0.452, 0.028],
+      [0.152, -0.21, 0.09],
+      rosewood,
+      undefined,
+      0.3,
+    );
+    this.uvBox(
+      root,
+      "clock_door_t",
+      [0.328, 0.024, 0.028],
+      [0, 0.004, 0.09],
+      rosewood,
+      undefined,
+      0.3,
+    );
+    this.uvBox(
+      root,
+      "clock_door_b",
+      [0.328, 0.024, 0.028],
+      [0, -0.424, 0.09],
+      rosewood,
+      undefined,
+      0.3,
+    );
+    // Inner antique brass glass fillet trim + tiny brass door hinges & right latch knob
+    this.box(root, "clock_fillet_l", [0.008, 0.415, 0.012], [-0.136, -0.21, 0.096], brass);
+    this.box(root, "clock_fillet_r", [0.008, 0.415, 0.012], [0.136, -0.21, 0.096], brass);
+    this.box(root, "clock_fillet_t", [0.28, 0.008, 0.012], [0, -0.009, 0.096], brass);
+    this.box(root, "clock_fillet_b", [0.28, 0.008, 0.012], [0, -0.41, 0.096], brass);
+    for (const hy of [-0.08, -0.34]) {
+      this.cyl(root, "clock_door_hinge", 0.009, 0.028, [-0.165, hy, 0.096], brass, undefined, 10);
+    }
+    this.cyl(
+      root,
+      "clock_door_latch",
+      0.014,
+      0.016,
+      [0.156, -0.21, 0.108],
+      brass,
+      [Math.PI / 2, 0, 0],
+      12,
+    );
+
+    // Translucent reverse-painted gold-filigree REGULATOR pendulum door glass pane!
+    const pendGlass = CreatePlane(
+      `clock_pendulum_glass_${this.serial++}`,
+      { width: 0.272, height: 0.402 },
+      this.scene,
+    );
+    pendGlass.position.set(0, -0.21, 0.104);
+    pendGlass.rotation.y = Math.PI;
+    pendGlass.material = pendulumGlassMat;
+    pendGlass.isPickable = false;
+    pendGlass.parent = root;
+
+    // Spun antique-brass round dial bezel + hinge + latch + 1024px crazed SEIKOSHA porcelain dial
+    const bezel = CreateTorus(
+      `clock_bezel_${this.serial++}`,
+      { diameter: 0.354, thickness: 0.026, tessellation: 36 },
+      this.scene,
+    );
+    bezel.position.set(0, 0.24, 0.095);
+    bezel.rotation.x = Math.PI / 2;
+    bezel.material = brass;
+    bezel.parent = root;
+    const innerBezel = CreateTorus(
+      `clock_bezel_inner_${this.serial++}`,
+      { diameter: 0.33, thickness: 0.01, tessellation: 32 },
+      this.scene,
+    );
+    innerBezel.position.set(0, 0.24, 0.104);
+    innerBezel.rotation.x = Math.PI / 2;
+    innerBezel.material = brass;
+    innerBezel.parent = root;
+    this.cyl(root, "clock_bezel_hinge", 0.011, 0.032, [-0.186, 0.24, 0.098], brass, undefined, 10);
+    this.cyl(
+      root,
+      "clock_bezel_latch",
+      0.012,
+      0.016,
+      [0.186, 0.24, 0.102],
+      brass,
+      [0, 0, Math.PI / 2],
+      10,
+    );
+
+    this.cyl(root, "clock_face", 0.34, 0.014, [0, 0.24, 0.088], dialMat, [Math.PI / 2, 0, 0], 36);
+    // Subtle convex glass crystal over dial
+    const dialCrystal = CreateCylinder(
+      `clock_crystal_${this.serial++}`,
+      { diameter: 0.336, height: 0.003, tessellation: 32 },
+      this.scene,
+    );
+    dialCrystal.position.set(0, 0.24, 0.12);
+    dialCrystal.rotation.x = Math.PI / 2;
+    dialCrystal.material = this.glassClearMat("clock_dial_glass", 0.16);
+    dialCrystal.isPickable = false;
+    dialCrystal.parent = root;
+
+    // Pierced blued-steel Breguet spade hour hand & lance minute hand
+    const hourHand = new TransformNode(`clock_hour_pivot_${this.serial++}`, this.scene);
+    hourHand.parent = root;
+    hourHand.position.set(0, 0.24, 0.103);
+    this.box(hourHand, "clock_hour_stem", [0.011, 0.104, 0.005], [0, 0.034, 0], bluedSteel);
+    this.box(hourHand, "clock_hour_spade", [0.024, 0.024, 0.006], [0, 0.068, 0], bluedSteel, [
+      0,
+      0,
+      Math.PI / 4,
+    ]);
+    this.box(hourHand, "clock_hour_counter", [0.014, 0.022, 0.005], [0, -0.024, 0], bluedSteel);
+
+    const minuteHand = new TransformNode(`clock_min_pivot_${this.serial++}`, this.scene);
+    minuteHand.parent = root;
+    minuteHand.position.set(0, 0.24, 0.111);
+    this.box(minuteHand, "clock_min_stem", [0.0085, 0.152, 0.005], [0, 0.056, 0], bluedSteel);
+    this.box(minuteHand, "clock_min_tip", [0.013, 0.013, 0.005], [0, 0.108, 0], bluedSteel, [
+      0,
+      0,
+      Math.PI / 4,
+    ]);
+    this.box(minuteHand, "clock_min_counter", [0.012, 0.026, 0.005], [0, -0.026, 0], bluedSteel);
+    this.cyl(
+      root,
+      "clock_center_boss",
+      0.024,
+      0.022,
+      [0, 0.24, 0.113],
+      brass,
+      [Math.PI / 2, 0, 0],
+      16,
+    );
+
+    // Classic gridiron/lyre antique-brass pendulum with engraved lenticular bob & rating nut
+    const pendulumPivot = new TransformNode(`clock_pendulum_pivot_${this.serial++}`, this.scene);
+    pendulumPivot.parent = root;
+    pendulumPivot.position.set(0, -0.014, 0.088);
+    for (const rx of [-0.018, 0, 0.018]) {
+      this.cyl(pendulumPivot, "pend_rod", 0.0065, 0.305, [rx, -0.155, 0], brass, undefined, 8);
+    }
+    this.box(pendulumPivot, "pend_bar_t", [0.048, 0.01, 0.01], [0, -0.05, 0], brass);
+    this.box(pendulumPivot, "pend_bar_b", [0.048, 0.01, 0.01], [0, -0.24, 0], brass);
+    const bob = CreateSphere(
+      `pend_bob_${this.serial++}`,
+      { diameter: 0.118, segments: 24 },
+      this.scene,
+    );
+    bob.scaling.set(1.0, 1.0, 0.32);
+    bob.position.set(0, -0.315, 0.004);
+    bob.material = brass;
+    bob.parent = pendulumPivot;
+    const bobRim = CreateTorus(
+      `pend_bob_rim_${this.serial++}`,
+      { diameter: 0.116, thickness: 0.008, tessellation: 24 },
+      this.scene,
+    );
+    bobRim.position.set(0, -0.315, 0.004);
+    bobRim.rotation.x = Math.PI / 2;
+    bobRim.material = brass;
+    bobRim.parent = pendulumPivot;
+    // Bottom threaded brass rating adjustment nut
+    this.cyl(
+      pendulumPivot,
+      "pend_rating_nut",
+      0.014,
+      0.022,
+      [0, -0.382, 0.004],
+      brass,
+      undefined,
+      8,
+    );
+
+    const hit = this.box(root, "hall_clock_hit", [0.65, 1.25, 0.4], [0, 0.05, 0.1], rosewood);
     hit.visibility = 0;
-    return clock;
+    mergeRigidHierarchy(hourHand);
+    mergeRigidHierarchy(minuteHand);
+    mergeRigidHierarchy(pendulumPivot);
+    mergeRigidHierarchy(root, {
+      skip: (m) =>
+        m.isDescendantOf(hourHand) ||
+        m.isDescendantOf(minuteHand) ||
+        m.isDescendantOf(pendulumPivot) ||
+        m === pendGlass ||
+        m === dialCrystal,
+    });
+
+    return { hourHand, minuteHand, pendulumPivot };
   }
 
   dispose(): void {

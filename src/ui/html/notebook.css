@@ -422,7 +422,8 @@
 }
 
 /* --------------------------------------------------------------------------
- * The sketchbook's two HUD strips (sections above, page actions below): words over Lamp Smoke.
+ * Floating Diegetic Sketchbook HUD Bars (Top Section Strip & Bottom Action Bar)
+ * Sleek translucent archival charcoal glass, hairline dividers, crisp keycaps.
  * -------------------------------------------------------------------------- */
 .notebook-controls {
   position: fixed;
@@ -449,19 +450,27 @@
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   padding: 4px;
+  border: 1px solid rgb(230 223 207 / 0.16);
+  border-radius: var(--ui-radius);
+  background: linear-gradient(180deg, rgb(14 12 11 / 0.88), rgb(8 7 6 / 0.92));
+  backdrop-filter: blur(10px);
+  box-shadow:
+    0 10px 32px rgb(0 0 0 / 0.58),
+    inset 0 1px 0 rgb(255 245 230 / 0.06);
   pointer-events: auto;
-  --smoke-x: 90px;
-  --smoke-y: 16px;
 }
 
 .notebook-section-controls {
   top: max(12px, env(safe-area-inset-top));
+  border-top: 2px solid rgb(179 35 26 / 0.72);
 }
 
 .notebook-page-controls {
   bottom: max(12px, env(safe-area-inset-bottom));
+  border-bottom: 2px solid rgb(179 35 26 / 0.55);
+  gap: 4px;
 }
 
 .notebook-controls button {
@@ -472,9 +481,14 @@
   gap: 7px;
   min-height: 44px;
   padding: 7px 13px;
-  font: 500 0.9375rem/1.3 var(--ui-font-body);
-  letter-spacing: 0;
-  text-transform: none;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius);
+  color: rgb(230 223 207 / 0.88);
+  background: transparent;
+  font: 700 0.96rem / 1.15 var(--ui-font-tape);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.75);
   cursor: pointer;
   pointer-events: auto;
   transition:
@@ -482,27 +496,42 @@
     border-color 150ms ease,
     color 150ms ease,
     opacity 150ms ease;
-  outline-offset: 2px;
-  text-decoration: none;
+}
+
+.notebook-controls .notebook-tab-btn::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  background: transparent;
+  transition: background-color 160ms ease;
 }
 
 .notebook-controls button:enabled:hover {
-  background: none;
-  color: #fffaf0;
+  background: rgb(230 223 207 / 0.09);
+  border-color: rgb(230 223 207 / 0.16);
+  color: #f8f2e6;
 }
 
 .notebook-controls button:enabled:focus-visible {
-  background: var(--ui-ember);
-  color: #fffaf0;
+  background: rgb(179 35 26 / 0.34);
+  border-color: var(--ui-accent-bright);
+  color: #fff;
   outline: none;
 }
 
 .notebook-controls button[aria-pressed="true"],
 .notebook-controls button[aria-pressed="true"]:enabled:hover,
 .notebook-controls button[aria-pressed="true"]:enabled:focus-visible {
-  padding-inline: 2.6em;
-  background: var(--ui-ember);
-  color: #fbf3e4;
+  background: linear-gradient(180deg, rgb(186 38 28 / 0.94), rgb(146 26 19 / 0.96));
+  border-color: rgb(238 118 96 / 0.62);
+  color: #fdf6ea;
+  box-shadow: inset 0 1px 0 rgb(255 224 204 / 0.28);
+}
+.notebook-controls button[aria-pressed="true"]::after {
+  background: rgb(252 222 184 / 0.78);
 }
 
 /* Keep the open sketchbook completely unobstructed by the top-left gameplay objective HUD. */
@@ -516,19 +545,36 @@ html[data-reading-book] .story-objectives {
   cursor: default;
 }
 
-.notebook-controls .notebook-key {
-  display: inline-block;
-  box-sizing: border-box;
-  min-width: 1.75em;
-  padding: 0 0.4em;
-  border: 1px solid rgb(230 223 207 / 0.7);
-  border-radius: 3px;
-  background: rgb(4 4 4 / 0.35);
-  color: var(--ui-text);
-  font: 700 0.84em / 1.5 var(--ui-font-body);
-  letter-spacing: 0;
-  text-align: center;
+.notebook-controls .notebook-key,
+.notebook-controls kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.45em;
+  padding: 0.08em 0.42em;
+  border: 1px solid rgb(230 223 207 / 0.28);
+  border-bottom: 2px solid rgb(210 176 132 / 0.55);
+  background: rgb(255 250 240 / 0.07);
+  color: #f4ead6;
+  font: 700 0.82em / 1.25 var(--ui-font-tape);
+  letter-spacing: 0.06em;
   text-shadow: none;
+}
+
+.notebook-controls button[aria-pressed="true"] .notebook-key {
+  border-color: rgb(255 232 212 / 0.45);
+  border-bottom-color: rgb(255 232 212 / 0.8);
+  background: rgb(0 0 0 / 0.22);
+  color: #fff;
+}
+
+.notebook-controls .notebook-clarity-btn {
+  border-color: rgb(224 196 156 / 0.22);
+  background: rgb(224 196 156 / 0.06);
+}
+.notebook-controls .notebook-clarity-btn:enabled:hover {
+  border-color: rgb(224 196 156 / 0.48);
+  background: rgb(224 196 156 / 0.14);
 }
 
 .notebook-controls-divider {
@@ -536,7 +582,6 @@ html[data-reading-book] .story-objectives {
   height: 24px;
   margin-inline: 4px;
   background: rgb(230 223 207 / 0.16);
-  opacity: 0;
 }
 
 .notebook-page-status {
@@ -548,20 +593,15 @@ html[data-reading-book] .story-objectives {
   min-width: 7.2rem;
   padding: 4px 12px;
   background: transparent;
-  font: 500 0.9375rem/1.3 var(--ui-font-body);
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--ui-quiet);
-  text-shadow: var(--ui-smoke-shadow);
 }
 
 .notebook-page-status-text {
-  font: 500 0.9375rem/1.3 var(--ui-font-body);
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--ui-quiet);
+  font: 700 0.84rem / 1.1 var(--ui-font-tape);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgb(238 228 210 / 0.92);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  text-shadow: var(--ui-smoke-shadow);
 }
 
 .notebook-page-pips {

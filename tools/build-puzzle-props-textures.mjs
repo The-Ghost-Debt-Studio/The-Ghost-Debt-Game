@@ -79,6 +79,15 @@ async function saveRgbWebp(filename, rgb, w, h = w, quality = 88) {
   console.log(`  wrote ${filename} (${kb} KB)`);
 }
 
+async function saveRgbaWebp(filename, rgba, w, h = w, quality = 88) {
+  const outPath = path.join(OUT_DIR, filename);
+  await sharp(rgba, { raw: { width: w, height: h, channels: 4 } })
+    .webp({ quality, effort: 5 })
+    .toFile(outPath);
+  const kb = (fs.statSync(outPath).size / 1024).toFixed(1);
+  console.log(`  wrote ${filename} (${kb} KB)`);
+}
+
 async function exportNormalFromPhoto(srcPath, outFilename, w = 1024, h = w, strength = 1.0) {
   const raw = await loadRawRgb(srcPath, w, h);
   if (Math.abs(strength - 1.0) > 0.01) {
@@ -426,6 +435,123 @@ async function buildBotanicalTextures() {
       86,
     );
   }
+}
+
+/**
+ * 3. Compound Gate Padlock — Real Vintage YALE Solid Brass Combination Padlock (`P02`)
+ */
+async function buildYalePadlockTextures() {
+  const S = 512;
+  const plate = await loadSeamlessMetal("BC", S);
+  const rust = await loadRawRgb(matPath("rust_coarse_01", "BC"), S);
+
+  // Embossed YALE solid brass padlock front face
+  const faceSvg = Buffer.from(`<svg width="${S}" height="${S}" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="br" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#c29c52"/>
+        <stop offset="48%" stop-color="#9c7836"/>
+        <stop offset="100%" stop-color="#6c5020"/>
+      </linearGradient>
+    </defs>
+    <rect width="${S}" height="${S}" fill="url(#br)"/>
+    <!-- Chamfered outer brass frame -->
+    <rect x="14" y="14" width="${S - 28}" height="${S - 28}" rx="12" fill="none" stroke="#473314" stroke-width="6"/>
+    <rect x="22" y="22" width="${S - 44}" height="${S - 44}" rx="8" fill="none" stroke="#dec07c" stroke-opacity="0.45" stroke-width="2.5"/>
+    <!-- Authentic stamped YALE trefoil / oval crest at top -->
+    <ellipse cx="256" cy="76" rx="108" ry="42" fill="#7c5d26" stroke="#36240c" stroke-width="4.5"/>
+    <ellipse cx="256" cy="76" rx="98" ry="34" fill="none" stroke="#d8b66c" stroke-opacity="0.5" stroke-width="2"/>
+    <text x="256" y="92" text-anchor="middle" font-family="Georgia, serif" font-size="52" font-weight="bold" letter-spacing="6" fill="#261908">YALE</text>
+    <!-- Recessed vertical combination dial housing border (center) -->
+    <rect x="74" y="138" width="364" height="256" rx="8" fill="#2b2012" stroke="#463216" stroke-width="5"/>
+    <!-- Alignment pointer arrows etched left & right -->
+    <polygon points="40,252 68,266 40,280" fill="#241708"/>
+    <polygon points="472,252 444,266 472,280" fill="#241708"/>
+    <!-- Bottom stamped provenance & serial -->
+    <text x="256" y="432" text-anchor="middle" font-family="Georgia, serif" font-size="22" font-weight="bold" letter-spacing="3" fill="#2c1d0a">SOLID BRASS · ENGLAND</text>
+    <text x="256" y="466" text-anchor="middle" font-family="Courier New, monospace" font-size="20" font-weight="bold" letter-spacing="4" fill="#3a2810">NO. 193-B</text>
+    <!-- Corner brass pin rivets -->
+    <circle cx="48" cy="48" r="10" fill="#5e461d" stroke="#2c1d0a" stroke-width="3"/>
+    <circle cx="464" cy="48" r="10" fill="#5e461d" stroke="#2c1d0a" stroke-width="3"/>
+    <circle cx="48" cy="464" r="10" fill="#5e461d" stroke="#2c1d0a" stroke-width="3"/>
+    <circle cx="464" cy="464" r="10" fill="#5e461d" stroke="#2c1d0a" stroke-width="3"/>
+  </svg>`);
+
+  const baseRaw = await sharp(faceSvg).removeAlpha().raw().toBuffer();
+  const out = Buffer.alloc(S * S * 3);
+  const hgt = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const i = (y * S + x) * 3;
+      const pL = luma(plate, i);
+      const rL = luma(rust, i);
+      const bL = luma(baseRaw, i);
+      const patina = Math.max(0, Math.min(0.45, (0.4 - rL) * 1.4));
+      const grain = 0.8 + 0.34 * pL;
+      out[i] = clampByte(baseRaw[i] * grain * (1 - patina) + 52 * patina);
+      out[i + 1] = clampByte(baseRaw[i + 1] * grain * (1 - patina) + 48 * patina);
+      out[i + 2] = clampByte(baseRaw[i + 2] * grain * (1 - patina) + 28 * patina);
+      hgt[y * S + x] = bL * 0.72 + pL * 0.28;
+    }
+  }
+  await saveRgbWebp("padlock_yale_face_bc.webp", out, S, S, 88);
+  const metalN = await loadSeamlessMetal("N", S);
+  await saveRgbWebp(
+    "padlock_yale_face_n.webp",
+    blendNormals(metalN, normalFromHeight(hgt, S, S, 3.0, false), 0.78),
+    S,
+    S,
+    86,
+  );
+
+  // Knurled solid brass combination number wheel (512×128)
+  // Cylinder is mounted horizontally (rotation.z = PI/2), so +U wraps upward along the front
+  // face and V spans the wheel width — rotate each digit +90° with aspect correction so 0–9 stand
+  // crisp, classically proportioned, and 100% upright facing the player!
+  const W = 512;
+  const H = 128;
+  let ticks = "";
+  for (let d = 0; d < 10; d++) {
+    const cx = (d + 0.5) * (W / 10);
+    const x0 = d * (W / 10);
+    ticks += `<rect x="${x0.toFixed(1)}" y="0" width="2.5" height="${H}" fill="#2b1e0a" fill-opacity="0.72"/>`;
+    ticks += `<g transform="translate(${cx.toFixed(1)} 64) rotate(90) scale(-0.68 1.38)"><text x="0" y="10" text-anchor="middle" font-family="Georgia, serif" font-size="28" font-weight="bold" fill="#181006">${d}</text></g>`;
+  }
+  // Diamond knurl bands along top & bottom edges of the wheel
+  let knurl = "";
+  for (let x = 0; x < W; x += 6) {
+    knurl += `<line x1="${x}" y1="0" x2="${x + 14}" y2="24" stroke="#2c1f0c" stroke-opacity="0.55" stroke-width="2"/>`;
+    knurl += `<line x1="${x + 14}" y1="0" x2="${x}" y2="24" stroke="#e4c67c" stroke-opacity="0.35" stroke-width="1.5"/>`;
+    knurl += `<line x1="${x}" y1="${H - 24}" x2="${x + 14}" y2="${H}" stroke="#2c1f0c" stroke-opacity="0.55" stroke-width="2"/>`;
+    knurl += `<line x1="${x + 14}" y1="${H - 24}" x2="${x}" y2="${H}" stroke="#e4c67c" stroke-opacity="0.35" stroke-width="1.5"/>`;
+  }
+  const wheelSvg = Buffer.from(`<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="wg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#6b5020"/>
+        <stop offset="22%" stop-color="#b89248"/>
+        <stop offset="50%" stop-color="#cca85c"/>
+        <stop offset="78%" stop-color="#a8843e"/>
+        <stop offset="100%" stop-color="#5e441a"/>
+      </linearGradient>
+    </defs>
+    <rect width="${W}" height="${H}" fill="url(#wg)"/>
+    ${knurl}
+    <line x1="0" y1="25" x2="${W}" y2="25" stroke="#3a2810" stroke-width="2.5"/>
+    <line x1="0" y1="${H - 25}" x2="${W}" y2="${H - 25}" stroke="#3a2810" stroke-width="2.5"/>
+    ${ticks}
+  </svg>`);
+  const wRaw = await sharp(wheelSvg).removeAlpha().raw().toBuffer();
+  const wHgt = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) wHgt[i] = luma(wRaw, i * 3);
+  await saveRgbWebp("padlock_wheel_brass_bc.webp", wRaw, W, H, 88);
+  await saveRgbWebp(
+    "padlock_wheel_brass_n.webp",
+    normalFromHeight(wHgt, W, H, 3.2, true),
+    W,
+    H,
+    86,
+  );
 }
 
 /**
@@ -891,6 +1017,109 @@ async function buildMotoBenchTextures() {
     }
     await saveRgbWebp("ledger_kerosene_spread_bc.webp", out, S, S, 90);
   }
+}
+
+/**
+ * 7. 1932 Colonial Regulator Wall Clock — Real SEIKOSHA · TOKYO Porcelain Dial & Gold Etched Glass (`P16`)
+ */
+async function buildSeikoshaClockTextures() {
+  const S = 1024;
+  const cx = S / 2;
+  const cy = S / 2;
+  let ticks = "";
+  for (let m = 0; m < 60; m++) {
+    const a = (m / 60) * Math.PI * 2 - Math.PI / 2;
+    const major = m % 5 === 0;
+    const r0 = major ? 414 : 434;
+    const r1 = 460;
+    ticks += `<line x1="${(cx + Math.cos(a) * r0).toFixed(1)}" y1="${(cy + Math.sin(a) * r0).toFixed(1)}" x2="${(cx + Math.cos(a) * r1).toFixed(1)}" y2="${(cy + Math.sin(a) * r1).toFixed(1)}" stroke="#1a140f" stroke-width="${major ? 8 : 3}"/>`;
+  }
+  const romans = ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
+  let numSvg = "";
+  romans.forEach((rn, idx) => {
+    const a = (idx / 12) * Math.PI * 2 - Math.PI / 2;
+    const tx = cx + Math.cos(a) * 342;
+    const ty = cy + Math.sin(a) * 342;
+    numSvg += `<text x="${tx.toFixed(1)}" y="${(ty + 22).toFixed(1)}" text-anchor="middle" font-family="Georgia, serif" font-size="72" font-weight="bold" fill="#18120c">${rn}</text>`;
+  });
+
+  const dialSvg = Buffer.from(`<svg width="${S}" height="${S}" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="enamel" cx="48%" cy="46%" r="54%">
+        <stop offset="0%" stop-color="#d2c3a4"/>
+        <stop offset="68%" stop-color="#bca984"/>
+        <stop offset="92%" stop-color="#96815c"/>
+        <stop offset="100%" stop-color="#705d3f"/>
+      </radialGradient>
+    </defs>
+    <rect width="${S}" height="${S}" fill="url(#enamel)"/>
+    <!-- Outer & inner railroad chapter rings -->
+    <circle cx="${cx}" cy="${cy}" r="462" fill="none" stroke="#18120c" stroke-width="8"/>
+    <circle cx="${cx}" cy="${cy}" r="428" fill="none" stroke="#18120c" stroke-width="3.5"/>
+    <circle cx="${cx}" cy="${cy}" r="254" fill="none" stroke="#2c2116" stroke-opacity="0.45" stroke-width="2.5"/>
+    ${ticks}
+    ${numSvg}
+    <!-- Authentic 1930s SEIKOSHA · TOKYO heritage emblem above center -->
+    <polygon points="${cx},288 ${cx + 22},310 ${cx},332 ${cx - 22},310" fill="none" stroke="#1e160e" stroke-width="3.5"/>
+    <text x="${cx}" y="318" text-anchor="middle" font-family="Georgia, serif" font-size="22" font-weight="bold" fill="#1e160e">S</text>
+    <text x="${cx}" y="366" text-anchor="middle" font-family="Georgia, serif" font-size="36" font-weight="bold" letter-spacing="6" fill="#1a130c">SEIKOSHA</text>
+    <text x="${cx}" y="394" text-anchor="middle" font-family="Georgia, serif" font-size="16" letter-spacing="4" fill="#3a2c1e">TOKYO · REGULATOR</text>
+    <!-- Dual antique brass-rimmed winding arbor keyholes (at 4 & 8 o'clock) -->
+    <circle cx="${cx - 145}" cy="${cy + 115}" r="24" fill="#9a7a3e" stroke="#2a1e10" stroke-width="4"/>
+    <circle cx="${cx - 145}" cy="${cy + 115}" r="14" fill="#120e0a"/>
+    <circle cx="${cx + 145}" cy="${cy + 115}" r="24" fill="#9a7a3e" stroke="#2a1e10" stroke-width="4"/>
+    <circle cx="${cx + 145}" cy="${cy + 115}" r="14" fill="#120e0a"/>
+    <!-- Horologist Phnom Penh 1932 signature -->
+    <text x="${cx}" y="${cy + 206}" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="24" fill="#36281a">PHNOM PENH · 1932</text>
+    <!-- Hairline porcelain enamel age cracks & oil halo around center -->
+    <circle cx="${cx}" cy="${cy}" r="42" fill="rgba(54,38,20,0.16)"/>
+    <path d="M 740 165 L 650 280 L 605 368 L 542 440" fill="none" stroke="rgba(42,28,16,0.55)" stroke-width="2.6"/>
+    <path d="M 650 280 L 705 322 L 732 374" fill="none" stroke="rgba(42,28,16,0.4)" stroke-width="1.8"/>
+    <path d="M 245 780 L 348 660 L 392 595" fill="none" stroke="rgba(42,28,16,0.42)" stroke-width="2"/>
+  </svg>`);
+
+  const rawDial = await sharp(dialSvg).removeAlpha().raw().toBuffer();
+  const plaster = await loadRawRgb(matPath("white_plaster_rough_01", "BC"), S);
+  const out = Buffer.alloc(S * S * 3);
+  const hgt = new Float32Array(S * S);
+  for (let i = 0; i < rawDial.length; i += 3) {
+    const pL = luma(plaster, i);
+    const mod = 0.88 + 0.16 * pL;
+    out[i] = clampByte(rawDial[i] * mod);
+    out[i + 1] = clampByte(rawDial[i + 1] * mod);
+    out[i + 2] = clampByte(rawDial[i + 2] * mod);
+    hgt[i / 3] = luma(rawDial, i) * 0.65 + pL * 0.35;
+  }
+  await saveRgbWebp("clock_seikosha_dial_bc.webp", out, S, S, 90);
+  await saveRgbWebp(
+    "clock_seikosha_dial_n.webp",
+    normalFromHeight(hgt, S, S, 1.8, false),
+    S,
+    S,
+    86,
+  );
+
+  // Reverse-painted antique gold scrollwork glass decal for lower pendulum door (512×768 RGBA)
+  const GW = 512;
+  const GH = 768;
+  const glassSvg =
+    Buffer.from(`<svg width="${GW}" height="${GH}" xmlns="http://www.w3.org/2000/svg">
+    <rect width="${GW}" height="${GH}" fill="rgba(22,26,24,0.22)"/>
+    <!-- Delicate double gold colonial pinstripe border -->
+    <rect x="28" y="28" width="${GW - 56}" height="${GH - 56}" fill="none" stroke="#c8a252" stroke-opacity="0.72" stroke-width="4"/>
+    <rect x="40" y="40" width="${GW - 80}" height="${GH - 80}" fill="none" stroke="#c8a252" stroke-opacity="0.48" stroke-width="2"/>
+    <!-- Arched top scrollwork filigree -->
+    <path d="M 72 96 Q 256 36 440 96" fill="none" stroke="#cfa854" stroke-opacity="0.76" stroke-width="3.5"/>
+    <path d="M 96 112 Q 256 64 416 112" fill="none" stroke="#cfa854" stroke-opacity="0.48" stroke-width="2"/>
+    <!-- Bottom floral medallion crest -->
+    <path d="M 72 ${GH - 96} Q 256 ${GH - 34} 440 ${GH - 96}" fill="none" stroke="#cfa854" stroke-opacity="0.76" stroke-width="3.5"/>
+    <text x="${GW / 2}" y="${GH - 60}" text-anchor="middle" font-family="Georgia, serif" font-size="22" font-weight="bold" letter-spacing="5" fill="#d4af5c" fill-opacity="0.78">REGULATOR</text>
+    <!-- Subtle diagonal specular dust sheen on glass -->
+    <polygon points="0,0 190,0 0,320" fill="rgba(220,224,210,0.06)"/>
+    <polygon points="${GW},${GH} ${GW - 170},${GH} ${GW},${GH - 280}" fill="rgba(220,224,210,0.05)"/>
+  </svg>`);
+  const gRgba = await sharp(glassSvg).ensureAlpha().raw().toBuffer();
+  await saveRgbaWebp("clock_pendulum_glass_bc.webp", gRgba, GW, GH, 88);
 }
 
 /**
@@ -1492,9 +1721,11 @@ async function main() {
   console.log("Building Episode 1 photorealistic puzzle prop PBR & real-brand textures...");
   await buildCorePbrPairs();
   await buildBotanicalTextures();
+  await buildYalePadlockTextures();
   await buildAngkorNoodleCalendar();
   await buildNationalRadioTextures();
   await buildMotoBenchTextures();
+  await buildSeikoshaClockTextures();
   await buildGramophoneTextures();
   await buildRelicAndDocumentTextures();
   console.log("Done! All Episode 1 puzzle prop textures generated.");

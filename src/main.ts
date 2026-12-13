@@ -5,7 +5,6 @@ import { isQualityName } from "./render/qualityPresets";
 import { hasSpike, runSpike } from "./spikes";
 import { showRequirementsPage } from "./ui/html/requirementsPage";
 import { installDiagnostics } from "./ui/html/diagnostics";
-import { applyTextSettings, readTextSettings } from "./ui/html/textSettings";
 import { showGpuLoss } from "./ui/html/renderStallNotice";
 import { t } from "./data/strings";
 import {
@@ -40,9 +39,6 @@ function loadGameModules(): ReturnType<typeof importGameModules> {
   }
   return gameModulesPromise;
 }
-
-// The player's text size and smoke, before the first screen shows.
-applyTextSettings(readTextSettings());
 
 // ?debug: errors and GPU warnings on screen, for phones and tablets that have no console.
 const diagnostics = new URLSearchParams(location.search).has("debug") ? installDiagnostics() : null;

@@ -32,8 +32,8 @@ export const DEV_SPOTS: Readonly<
   well: { feet: [-7.9, 0, 33.4], yaw: -Math.PI / 2 },
   /** Track overlook facing west across the flooded rice paddies (Krasue flight path). */
   paddies: { feet: [4.0, 0, 30.0], yaw: 1.2 },
-  /** Upstairs parlour directly facing the stopped 20:12 wall pendulum clock. */
-  clock: { feet: [-4.55, 2.5, -13.5], yaw: Math.PI / 2 },
+  /** Upstairs hall directly facing the stopped 20:12 wall pendulum clock. */
+  clock: { feet: [-2.4, 2.5, -13.5], yaw: -Math.PI / 2 },
   /** North garden ancestral stupas facing the grounded stone offering station. */
   stupas: { feet: [23.3, 0, -45.1], yaw: 2.37, pitch: 0.28 },
   /** Servants' hut interior facing the draped krama towel and timber tableware shelf. */

@@ -18,7 +18,6 @@ import { playTape } from "./welcomeTape";
 import "./welcome.css";
 import { setControlText } from "./controlText";
 import { mountGraphicsMenu } from "./graphicsMenu";
-import { mountTextMenu } from "./textSettings";
 import { mountOfflineMenu, type OfflineMenu } from "./offlineMenu";
 import {
   cancelBackgroundPrefetch,
@@ -435,7 +434,6 @@ export async function showWelcomeScreen(
             );
             {
               const content = dialog.querySelector<HTMLElement>(".welcome-dialog-content")!;
-              mountTextMenu(content);
               const menu = mountGraphicsMenu(content, {
                 settings: readGraphicsSettings(),
                 device,

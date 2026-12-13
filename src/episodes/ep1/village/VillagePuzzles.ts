@@ -1,5 +1,4 @@
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
-import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
@@ -15,7 +14,6 @@ import {
   PUZZLE_SPOTS,
   WARD_STATIONS,
   WellMechanism,
-  CLOCK_TARGET,
   checkClockDial,
   checkGateCode,
   checkWardStation,
@@ -31,11 +29,6 @@ import {
   type WardStationHandles,
   type WellRigHandles,
 } from "./VillagePuzzleModels";
-import { showCode } from "./BarrelLock";
-import { clockAngles } from "./clockTrain";
-import { poseClock, type HallClock } from "./HallClock";
-import { HallClockScreen } from "./HallClockScreen";
-import { GateLockScreen } from "./GateLockScreen";
 import { VillagePuzzleUi } from "./VillagePuzzleUi";
 
 export interface PuzzleHorrorCallbacks {
@@ -48,9 +41,6 @@ export interface PuzzleHorrorCallbacks {
   onMilestoneClock?: (time: string, label: string) => void;
 }
 
-/** The painted boards behind the hall clock, as the house model names them. */
-const HALL_BOARDS = "M_ep1_colonial_room_boards.001";
-
 /**
  * Physical obstacles & 4 interconnected complex puzzles across Episode 1's village:
  *
@@ -62,7 +52,6 @@ const HALL_BOARDS = "M_ep1_colonial_room_boards.001";
 export class VillagePuzzles {
   readonly well = new WellMechanism();
   private readonly ui = new VillagePuzzleUi();
-  private lockScreen: GateLockScreen | null = null;
   private readonly models: VillagePuzzleModels;
   private readonly nodes: TransformNode[] = [];
   private readonly colliders: { node: TransformNode; body: PhysicsBody }[] = [];
@@ -75,10 +64,9 @@ export class VillagePuzzles {
   private barberRadioSound: StaticSound | null = null;
   private shopBuzzSound: StaticSound | null = null;
   private barberRadioRig: BarberRadioRig | null = null;
-  private hallClock: HallClock | null = null;
-  private clockScreen: HallClockScreen | null = null;
-  /** Where Sora left the hands: stopped at 20:12 until she takes hold of them. */
-  private clockTime = { hour: 20, minute: 12 };
+  private clockPendulumPivot: TransformNode | null = null;
+  private clockHourHand: TransformNode | null = null;
+  private clockMinuteHand: TransformNode | null = null;
   private clockTickTimer = 0;
   /** The barber's radio is knocking out its number. */
   get knocking(): boolean {
@@ -119,7 +107,7 @@ export class VillagePuzzles {
   }
 
   private onFocus(id: string): void {
-    if (this.game.cutscene || this.uiOpen) return;
+    if (this.game.cutscene || this.ui.isOpen) return;
     const FOCUS_HINTS: Record<string, StringKey> = {
       interact_village_gate_lock: "hint.village.gateLock",
       interact_side_fence_ward: "hint.village.sideFence",
@@ -142,7 +130,7 @@ export class VillagePuzzles {
   }
 
   get uiOpen(): boolean {
-    return this.ui.isOpen || this.lockScreen !== null || this.clockScreen !== null;
+    return this.ui.isOpen;
   }
 
   async makeSounds(): Promise<void> {
@@ -316,10 +304,10 @@ export class VillagePuzzles {
 
     // Animate hall wall clock brass lyre pendulum once fitted
     const fitted = g.flags.get("ep1.puzzle.clock.pendulumFitted", false);
-    if (this.hallClock) {
-      this.hallClock.pendulum.setEnabled(fitted);
+    if (this.clockPendulumPivot) {
+      this.clockPendulumPivot.setEnabled(fitted);
       if (fitted) {
-        this.hallClock.pendulum.rotation.z = Math.sin(this.time * Math.PI) * 0.15;
+        this.clockPendulumPivot.rotation.z = Math.sin(this.time * Math.PI) * 0.16;
         this.clockTickTimer += dt;
         if (this.clockTickTimer >= 1.0) {
           this.clockTickTimer %= 1.0;
@@ -548,16 +536,22 @@ export class VillagePuzzles {
     const [cx, cz] = PUZZLE_SPOTS.hallClock;
     this.clockPos = new Vector3(cx, 4.12, cz);
     addPropAt("interact_hall_clock", cx, 4.12, cz, -Math.PI / 2, (root) => {
-      this.hallClock = this.models.buildHallPendulumClock(root);
-      if (flags.get("ep1.puzzle.clock.solved", false)) this.clockTime = { ...CLOCK_TARGET };
-      this.poseHallClock();
-      this.hallClock.pendulum.setEnabled(flags.get("ep1.puzzle.clock.pendulumFitted", false));
+      const handles = this.models.buildHallPendulumClock(root);
+      this.clockHourHand = handles.hourHand;
+      this.clockMinuteHand = handles.minuteHand;
+      this.clockPendulumPivot = handles.pendulumPivot;
+      const solvedClock = flags.get("ep1.puzzle.clock.solved", false);
+      this.setClockHandPose(solvedClock ? 1 : 20, 12);
+      this.clockPendulumPivot.setEnabled(flags.get("ep1.puzzle.clock.pendulumFitted", false));
     });
   }
 
-  private poseHallClock(): void {
-    const { hour, minute } = this.clockTime;
-    if (this.hallClock) poseClock(this.hallClock, clockAngles(hour, minute));
+  private setClockHandPose(hour: number, minute: number): void {
+    // Facing the +Z clock front in Babylon's left-handed frame, positive Z rotation sweeps clockwise
+    const hAngle = (((hour % 12) + minute / 60) / 12) * Math.PI * 2;
+    const mAngle = (minute / 60) * Math.PI * 2;
+    if (this.clockHourHand) this.clockHourHand.rotation.z = hAngle;
+    if (this.clockMinuteHand) this.clockMinuteHand.rotation.z = mAngle;
   }
 
   private addStaticCollider(
@@ -596,24 +590,9 @@ export class VillagePuzzles {
     });
   }
 
-  /** The lock is off: the chain goes, and the leaves swing in (see update). */
-  private openGate(): void {
-    const g = this.game;
-    this.removeCollider(this.gateCollider);
-    this.gateCollider = null;
-    this.gateRig?.lockGroup.setEnabled(false);
-    this.gateRig?.pickup.setEnabled(false);
-    g.interaction.remove("interact_village_gate_lock");
-    const at = new Vector3(PUZZLE_SPOTS.gate[0], g.player.feet.y + 1, PUZZLE_SPOTS.gate[1]);
-    this.villageAudio?.play("gateOpen", at, 0.95);
-    this.callbacks.onMilestoneClock?.("23:45", "The Farmstead");
-    this.say("E1-V08-GATE-OPEN");
-    void this.saveProgress();
-  }
-
   private use(id: string): void {
     const g = this.game;
-    if (g.cutscene || g.threatActive || g.hiding || this.uiOpen) return;
+    if (g.cutscene || g.threatActive || g.hiding || this.ui.isOpen) return;
 
     // ---- Puzzle 1: Roadside Shops & Sealed Compound Gate
     if (id === "interact_shop_noodle_clue") {
@@ -715,7 +694,7 @@ export class VillagePuzzles {
         g.flags.set("ep1.arrival.gateTried", true);
         this.say("E1-A1-01-GATE");
       }
-      const clues = [
+      const clueItems = [
         {
           shop: t("puzzle.gate.noodle"),
           found: g.flags.get("ep1.clue.noodleCalendar", false),
@@ -733,17 +712,15 @@ export class VillagePuzzles {
         },
       ];
       this.enterModal((done) => {
-        let solved = false;
-        this.lockScreen = new GateLockScreen(g.scene.getEngine(), {
-          digits: this.gateDigits,
-          clues,
-          show: (scene) => g.showCloseUp(scene),
-          onClick: () => this.villageAudio?.play("lockClick", g.camera.globalPosition, 0.8),
+        this.ui.openGatePadlock({
+          initial: this.gateDigits,
+          clueItems,
+          onTick: () => this.villageAudio?.play("lockClick", g.camera.globalPosition, 0.8),
           onTry: (digits) => {
+            this.gateDigits = [...digits] as [number, number, number];
             const res = checkGateCode(digits);
-            solved = res.solved;
-            if (!solved) {
-              this.villageAudio?.play("lockJam", g.camera.globalPosition, 0.9);
+            if (!res.solved) {
+              this.villageAudio?.play("woodCreak", g.camera.globalPosition, 0.65);
               return {
                 ok: false,
                 message:
@@ -753,18 +730,20 @@ export class VillagePuzzles {
               };
             }
             g.flags.set("ep1.puzzle.gate.open", true);
-            this.villageAudio?.play("lockOpen", g.camera.globalPosition, 1.0);
+            this.removeCollider(this.gateCollider);
+            this.gateCollider = null;
+            this.gateRig?.lockGroup.setEnabled(false);
+            this.gateRig?.pickup.setEnabled(false);
+            g.interaction.remove("interact_village_gate_lock");
+            const at = new Vector3(PUZZLE_SPOTS.gate[0], g.player.feet.y + 1, PUZZLE_SPOTS.gate[1]);
+            this.villageAudio?.play("lockOpen", at, 1.0);
+            this.villageAudio?.play("gateOpen", at, 0.95);
+            this.callbacks.onMilestoneClock?.("23:45", "The Farmstead");
+            this.say("E1-V08-GATE-OPEN");
             void this.saveProgress();
-            return { ok: true, message: "" };
+            return { ok: true, message: "Unlocked." };
           },
-          onClose: (digits) => {
-            this.lockScreen = null;
-            this.gateDigits = digits;
-            // The gate's own lock keeps the numbers Sora left on it.
-            if (this.gateRig) showCode(this.gateRig.lock, digits);
-            done();
-            if (solved) this.openGate();
-          },
+          onClose: done,
         });
       });
       return;
@@ -973,24 +952,33 @@ export class VillagePuzzles {
       ].filter((v): v is string => v !== null);
 
       this.enterModal((done) => {
-        const near = () => g.camera.globalPosition;
-        this.clockScreen = new HallClockScreen(g.scene.getEngine(), {
-          ...this.clockTime,
+        this.ui.openHallClock({
+          initialHour: 20,
+          initialMinute: 12,
           clues,
-          wall: g.scene.getMaterialByName(HALL_BOARDS) as PBRMaterial | null,
-          show: (scene) => g.showCloseUp(scene),
-          onTick: () => this.villageAudio?.play("clockTick", near(), 0.75),
-          onStrike: (hour, minute) => {
+          onTick: (h, m) => {
+            this.setClockHandPose(h, m);
+            this.villageAudio?.play("clockTick", this.clockPos, 0.75);
+          },
+          onConfirm: (hour, minute) => {
+            this.setClockHandPose(hour, minute);
             const verdict = checkClockDial(hour, minute);
             if (verdict === "cursed") {
               this.villageAudio?.play("clockChimeLow", this.clockPos, 1.0);
               this.callbacks.onClockCursed?.(this.clockPos);
               this.say("E1-V33-CLOCK-CURSED");
-              return { then: "dark", message: t("puzzle.clock.cursed") };
+              return {
+                ok: false,
+                closeAfter: true,
+                message: t("puzzle.clock.cursed"),
+              };
             }
             if (verdict === "wrong") {
               this.villageAudio?.play("woodCreak", this.clockPos, 0.75);
-              return { then: "stay", message: t("puzzle.clock.slips") };
+              return {
+                ok: false,
+                message: t("puzzle.clock.slips"),
+              };
             }
             g.flags.set("ep1.puzzle.clock.solved", true);
             this.villageAudio?.play("clockChime", this.clockPos, 0.9);
@@ -998,15 +986,9 @@ export class VillagePuzzles {
             this.callbacks.onMilestoneClock?.("01:00", "The First Watch");
             this.say("E1-V34-CLOCK-OPEN");
             void this.saveProgress();
-            return { then: "done", message: t("puzzle.clock.opens") };
+            return { ok: true, message: t("puzzle.clock.opens") };
           },
-          onClose: (hour, minute) => {
-            this.clockScreen = null;
-            // The clock on the wall keeps the time she left it at.
-            this.clockTime = { hour, minute };
-            this.poseHallClock();
-            done();
-          },
+          onClose: done,
         });
       });
     }
@@ -1031,8 +1013,6 @@ export class VillagePuzzles {
 
   dispose(): void {
     this.ui.dispose();
-    this.lockScreen?.close();
-    this.clockScreen?.close();
     this.barberRadioSound?.stop();
     this.shopBuzzSound?.stop();
     this.barberRadioRig?.dialLight.dispose();

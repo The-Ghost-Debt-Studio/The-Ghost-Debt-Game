@@ -21,35 +21,25 @@ The implementation lives in `src/ui/html/design-system.css`, imported by `base.c
 
 Patrick Hand and Freehand are reserved for Sora’s physical, canvas-rendered sketchbook. The optional “Read clearly” panel uses the screen system.
 
-## Lamp Smoke
+## Color and surfaces
 
-The in-game interface is called Lamp Smoke: words lie straight on the night, over a soft dark patch with no box, border or straight edge. The room stays visible behind everything.
+Bone `--ui-text` sits on warm near-black `--ui-bg` (`rgb(11 10 9)`) or warm charcoal `--ui-surface` (`#181613`). Hover states use `--ui-surface-hover` (`#28241f`); borders, secondary copy and focus rings use warm ash tones. Secondary copy uses `--ui-muted` or `--ui-subtle`; it should remain readable instead of being faded with opacity. Muted rust `--ui-accent` marks selection and small rules. Use `--ui-accent-bright` for readable text accents on dark surfaces.
 
-Bone `--ui-text` is for words, `--ui-quiet` for what matters less, ochre `--ui-ochre` for names, keys and places. `--ui-warning` words over dark red smoke mean danger. The chosen thing glows like an ember: a red gradient that fades out on both sides. Every piece of text over the world carries `--ui-smoke-shadow`. Secondary copy must stay readable instead of being faded with opacity.
+Welcome, entry, dialogs, inventory and error panels share this palette. Welcome artwork, lamplight and entry decoration retain their atmosphere, while text, controls and focus states consume the shared tokens. Use `--ui-hud-bg` for hints and save status, `--ui-overlay-bg` for subtitles, stealth guidance and caught screens, and `--ui-backdrop` for modal dimming. These translucent surfaces derive from `--ui-bg-rgb`, so they remain in the same charcoal family. Avoid hardcoded green or cool-black panel backgrounds.
 
-One shared rule in `design-system.css` draws the smoke behind a surface with a `::before`. Set `--smoke-x` and `--smoke-y` for how far it reaches, `--smoke` for its strength and `--smoke-rgb` for its colour; do not add another background. Two player settings act on all of it (`textSettings.ts`): text size (Small, Medium, Large) scales the root font size, so use `rem` and `em`, and smoke behind words (Off, Soft, Solid) scales `--smoke`. Check new screens at Large with Solid, and at Small with Off.
-
-Titles use Big Shoulders in capitals, with Koulen and no letter-spacing for Khmer. The welcome and loading screens keep their own artwork and share the tokens. Avoid hardcoded green or cool-black backgrounds.
-
-Paper stays paper. Transcripts, the notebook reader and ending documents use `--ui-paper` with `--ui-ink`, `--ui-paper-muted` and `--ui-paper-accent`; the shared rules remap control tokens locally so the same button pattern works on it.
-
-## Things worked by hand
-
-A puzzle object is an object, not a form. The gate's barrel lock and the hall's pendulum clock are held close in a small scene of their own that the game draws in place of the world (`Game.showCloseUp`, `CloseUpStage.ts`): one lamp low on the left, a little moonlight, teak behind. One builder makes both the thing in its place and the thing held close (`BarrelLock.ts`, `HallClock.ts`), so they are always the same; their engraving and dials are baked by `tools/bake-barrel-lock.mjs` and `tools/bake-hall-clock.mjs`.
-
-Each has a screen for the words, the pointer and the keys (`GateLockScreen.ts`, `HallClockScreen.ts`). Everything that can be dragged can also be done with the keyboard and with buttons. The view never shakes or tilts, Escape always steps back, reduced motion stills the swing and the flicker, and the object keeps the state Sora left it in.
+Transcripts, the notebook reader and ending documents use `--ui-paper` with `--ui-ink`, `--ui-paper-muted` and `--ui-paper-accent`. The shared rules remap control tokens locally so the same button pattern works on paper. Warm paper remains a meaningful document surface; it is not another UI theme.
 
 ## Controls and placement
 
-All standard actions share a 44px minimum height, visible keyboard focus and restrained hover/pressed feedback. In play they have no border; on paper and on the welcome screen they keep a fine one. `setControlText()` renders control names as `<kbd>` elements while preserving the localized label and accessible text. Use it for hints and action labels, not prose quotations.
+All standard actions share a 44px minimum height, a fine border, a 3px radius, medium Ubuntu text, visible keyboard focus and restrained hover/pressed feedback. `setControlText()` renders control names as `<kbd>` elements while preserving the localized label and accessible text. Use it for hints and action labels, not prose quotations.
 
-Dialogue is bottom centre over smoke, with the speaker’s name in the line in its own colour. It never hides words with a line clamp. Existing timed subtitle chunking and cancellation remain unchanged. Control hints sit above dialogue. Stealth guidance sits near the top to avoid colliding with either. Save status sits at the top right. Layouts respect viewport gutters and safe-area insets, and panels scroll when content exceeds available height.
+Dialogue is bottom centre with a separate speaker label and a dark backing. It never hides words with a line clamp. Existing timed subtitle chunking and cancellation remain unchanged. Control hints sit above dialogue. Stealth guidance sits near the top to avoid colliding with either. Save status sits at the top right. Layouts respect viewport gutters and safe-area insets, and panels scroll when content exceeds available height.
 
 Use `--ui-space-*` for repeated spacing, `--ui-safe-*` for screen edges and named `--ui-z-*` layers. Do not place a permanent dashboard over gameplay. Developer performance and verification overlays are outside this system.
 
 Document dialogs use a centred paper panel over `--ui-backdrop`. The reading area scrolls independently so the footer stays visible. Preserve paragraph breaks, use the paper accent for Next/Finish, and keep supporting actions quiet. Hide pagination for single-page notes; disable Previous on the first page of longer documents. Keyboard focus skips unavailable actions and includes the reading area when it overflows.
 
-The notebook and ending panels use the same paper treatment as document dialogs. All use `--ui-panel-padding` and `--ui-backdrop` for modal dimming. Their content scrolls independently of the action row, including at short landscape heights. Use `ui-button ui-button-primary` for the main action; its colors automatically follow the enclosing dark or paper surface. Notebook section selection uses that same accent treatment. Supporting actions use standard buttons. Keep focus within dialogs and allow keyboard scrolling of overflowing content; Escape closes dismissible readers and menu dialogs, while ending choices retain their required story actions.
+Settings, How to play, Credits and the new-game confirmation use the shared dark surface. The notebook and ending panels use the same paper treatment as document dialogs. All use `--ui-panel-padding`, the shared border/radius/shadow, and `--ui-backdrop` for modal dimming. Their content scrolls independently of the action row, including at short landscape heights. Use `ui-button ui-button-primary` for the main action; its colors automatically follow the enclosing dark or paper surface. Notebook section selection uses that same accent treatment. Supporting actions use standard buttons. Keep focus within dialogs and allow keyboard scrolling of overflowing content; Escape closes dismissible readers and menu dialogs, while ending choices retain their required story actions.
 
 Requirements, loading errors and rendering warnings share the dark panel styling and readable overflow. The satchel and ordinary story cards use the shared primary action. The listening threshold and title menu retain their authored presentation; they are not standard dialog variants. Maps and physical sketchbook illustrations retain their own drawing colors.
 

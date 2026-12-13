@@ -1,6 +1,5 @@
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -8,29 +7,21 @@ import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
 import { CreateRibbon } from "@babylonjs/core/Meshes/Builders/ribbonBuilder";
+import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
-import { buildBarrelLock, createLockMaterials, type BarrelLock } from "./BarrelLock";
-import { createLampReflection, softenReflection } from "./lampReflection";
 import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibrary";
 
 export interface GateRigHandles {
   leftLeaf: TransformNode;
   rightLeaf: TransformNode;
-  /** The chain, its hasps and the lock together: gone once the gate is open. */
   lockGroup: TransformNode;
-  lock: BarrelLock;
   pickup: Mesh;
   swayStrips: { node: TransformNode; phase: number; amp: number }[];
   lanternPivot: TransformNode;
 }
-
-/** Metres to one unit of the lock's model: a hand-filling 28 cm barrel. */
-const LOCK_SCALE = 0.062;
-/** How much lamp the old brass gives back on its own, so it reads in the dark without glowing. */
-const LOCK_GLINT = 0.3;
 
 /**
  * Builds the rural Cambodian family compound gateway (`ខ្លោងទ្វារផ្ទះជនបទចាស់`): two square
@@ -39,14 +30,13 @@ const LOCK_GLINT = 0.3;
  * leaves are wood (the user, Dec 11, 2026: "I want wooden gate instead of iron gate"): pegged
  * stiles and rails, sawn boards braced in the lower half, square slats above, hand-forged strap
  * hinges and a rear drop bolt. For the funeral, two white mourning strips under the beam and a
- * dead kerosene lantern; and the iron chain with the
- * three-wheel barrel lock (BarrelLock.ts). No signboard and no
+ * dead kerosene lantern; and the rusted chain and the 3-dial brass padlock. No signboard and no
  * note (the same day: "remove both paper and label from the gate").
  */
 export function buildCompoundGate(
   scene: Scene,
   root: TransformNode,
-  externalTextures?: BaseTexture[],
+  externalTextures?: Texture[],
 ): GateRigHandles {
   let serial = 0;
 
@@ -972,82 +962,308 @@ export function buildCompoundGate(
   const rightLeaf = buildLeaf(-1);
 
   // =========================================================================
-  // 5. IRON CHAIN & THE THREE-WHEEL BARREL LOCK
+  // 5. HEAVY FORGED RUSTED CHAIN & TARNISHED 3-DIAL BRASS PADLOCK
   // =========================================================================
   const lockGroup = new TransformNode(`gate_lock_group_${serial++}`, scene);
   lockGroup.parent = root;
   const tmpLock = new TransformNode(`gate_lock_tmp_${serial++}`, scene);
-  const haspMeshes: Mesh[] = [];
+  const lockMeshes: Mesh[] = [];
+
   for (const hx of [-0.135, 0.135]) {
-    haspMeshes.push(
+    lockMeshes.push(
       uvBox(
         tmpLock,
         "hasp_plate",
         [0.092, 0.148, 0.016],
-        [hx, 1.2, 0.048],
+        [hx, 1.15, 0.048],
         agedIron,
         undefined,
         0.35,
       ),
-      cyl(
-        tmpLock,
-        "hasp_bolt_t",
-        0.015,
-        0.024,
-        [hx, 1.25, 0.054],
-        agedIron,
-        [Math.PI / 2, 0, 0],
-        6,
-      ),
-      cyl(
-        tmpLock,
-        "hasp_bolt_b",
-        0.015,
-        0.024,
-        [hx, 1.15, 0.054],
-        agedIron,
-        [Math.PI / 2, 0, 0],
-        6,
-      ),
+      cyl(tmpLock, "hasp_bolt_t", 0.015, 0.024, [hx, 1.2, 0.054], agedIron, [Math.PI / 2, 0, 0], 6),
+      cyl(tmpLock, "hasp_bolt_b", 0.015, 0.024, [hx, 1.1, 0.054], agedIron, [Math.PI / 2, 0, 0], 6),
       tube(
         tmpLock,
         "hasp_staple",
         [
-          [hx, 1.205, 0.05],
-          [hx, 1.205, 0.125],
-          [hx, 1.24, 0.125],
-          [hx, 1.24, 0.05],
+          [hx - 0.02, 1.175, 0.05],
+          [hx - 0.02, 1.175, 0.105],
+          [hx + 0.02, 1.175, 0.105],
+          [hx + 0.02, 1.175, 0.05],
         ],
-        0.0075,
+        0.0095,
         agedIron,
         8,
       ),
     );
   }
-  mergeLocal(haspMeshes, "gate_hasps_merged", lockGroup);
-  tmpLock.dispose();
 
-  // The lock Sora turns in her hands, hung at its real size and facing the road.
-  const reflection = createLampReflection(scene);
-  reflection.rotationY = Math.PI;
-  void softenReflection(scene, reflection);
-  const lockMaterials = createLockMaterials(scene, "world", reflection);
-  for (const material of lockMaterials.all) material.environmentIntensity = LOCK_GLINT;
-  externalTextures?.push(...lockMaterials.textures);
-  const lockHanger = new TransformNode(`gate_lock_hanger_${serial++}`, scene);
-  lockHanger.parent = lockGroup;
-  lockHanger.position.set(0, 1.052, 0.128);
-  lockHanger.rotation.y = Math.PI;
-  lockHanger.scaling.setAll(LOCK_SCALE);
-  const lock = buildBarrelLock(scene, lockHanger, lockMaterials, {
-    detail: "world",
-    linksEachSide: 4,
-  });
-  // Knurling and beads would be all contour when Sora looks at it: the warm light marks it.
-  for (const mesh of lock.meshes) mesh.metadata = { glowOnly: true };
+  const addChainArc = (pts: [number, number, number][], linkCount: number) => {
+    for (let i = 0; i < linkCount; i++) {
+      const f = i / Math.max(1, linkCount - 1);
+      const seg = Math.min(pts.length - 2, Math.floor(f * (pts.length - 1)));
+      const local = f * (pts.length - 1) - seg;
+      const a = pts[seg];
+      const b = pts[seg + 1];
+      const px = a[0] + (b[0] - a[0]) * local;
+      const py = a[1] + (b[1] - a[1]) * local;
+      const pz = a[2] + (b[2] - a[2]) * local;
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const link = CreateTorus(
+        `gate_chain_link_${serial++}`,
+        { diameter: 0.068, thickness: 0.0145, tessellation: 12 },
+        scene,
+      );
+      link.position.set(px, py, pz);
+      link.scaling.set(0.66, 1.16, 0.88);
+      link.rotation.set(
+        i % 2 === 0 ? 0.14 : 0,
+        i % 2 === 0 ? 0.08 : Math.PI / 2,
+        Math.atan2(dy, dx),
+      );
+      link.material = agedIron;
+      link.parent = tmpLock;
+      lockMeshes.push(link);
+    }
+  };
+  addChainArc(
+    [
+      [-0.24, 1.26, 0.048],
+      [-0.125, 1.28, 0.098],
+      [0.0, 1.245, 0.118],
+      [0.125, 1.275, 0.098],
+      [0.24, 1.25, 0.048],
+    ],
+    11,
+  );
+  addChainArc(
+    [
+      [-0.23, 1.04, 0.046],
+      [-0.12, 1.13, 0.102],
+      [0.0, 1.215, 0.124],
+      [0.12, 1.135, 0.102],
+      [0.23, 1.045, 0.046],
+    ],
+    12,
+  );
+  addChainArc(
+    [
+      [-0.11, 1.09, 0.102],
+      [-0.135, 0.9, 0.092],
+      [-0.12, 0.74, 0.084],
+    ],
+    6,
+  );
+
+  const lx = 0;
+  const ly = 1.09;
+  const lz = 0.145;
+  const padlockBrass = loadPhotoPbr(
+    "yale_brass_body",
+    "prop_antique_brass_bc",
+    "prop_antique_brass_n",
+    {
+      roughness: 0.42,
+      metallic: 0.82,
+      tintHex: "#d6be86",
+      bumpLevel: 0.95,
+    },
+  );
+  const yaleFace = new PBRMaterial(`M_gate_yale_face_${serial++}`, scene);
+  const yaleBc = new Texture(
+    villageBrandTextureUrl("padlock_yale_face_bc"),
+    scene,
+    false,
+    true,
+    Texture.TRILINEAR_SAMPLINGMODE,
+  );
+  yaleBc.uScale = -1;
+  yaleBc.uOffset = 1;
+  yaleBc.vScale = -1;
+  yaleBc.vOffset = 1;
+  yaleBc.anisotropicFilteringLevel = 4;
+  const yaleN = new Texture(
+    villageBrandTextureUrl("padlock_yale_face_n"),
+    scene,
+    false,
+    true,
+    Texture.TRILINEAR_SAMPLINGMODE,
+  );
+  yaleN.uScale = -1;
+  yaleN.uOffset = 1;
+  yaleN.vScale = -1;
+  yaleN.vOffset = 1;
+  yaleN.level = 1.25;
+  externalTextures?.push(yaleBc, yaleN);
+  yaleFace.albedoTexture = yaleBc;
+  yaleFace.bumpTexture = yaleN;
+  yaleFace.albedoColor = new Color3(0.95, 0.92, 0.86);
+  yaleFace.roughness = 0.44;
+  yaleFace.metallic = 0.82;
+  yaleFace.maxSimultaneousLights = 8;
+
+  const shackleSteel = loadPhotoPbr(
+    "padlock_shackle_steel",
+    "prop_dark_iron_bc",
+    "prop_dark_iron_n",
+    {
+      roughness: 0.46,
+      metallic: 0.86,
+      tintHex: "#a29d96",
+      bumpLevel: 1.05,
+    },
+  );
+
+  lockMeshes.push(
+    tube(
+      tmpLock,
+      "padlock_shackle",
+      [
+        [lx - 0.05, ly + 0.082, lz],
+        [lx - 0.05, ly + 0.172, lz],
+        [lx - 0.032, ly + 0.212, lz],
+        [lx, ly + 0.226, lz],
+        [lx + 0.032, ly + 0.212, lz],
+        [lx + 0.05, ly + 0.172, lz],
+        [lx + 0.05, ly + 0.082, lz],
+      ],
+      0.0145,
+      shackleSteel,
+      12,
+    ),
+    // Machined steel shackle collar bushings where the shackle enters the brass body
+    cyl(
+      tmpLock,
+      "padlock_collar_l",
+      0.038,
+      0.016,
+      [lx - 0.05, ly + 0.098, lz],
+      shackleSteel,
+      undefined,
+      14,
+    ),
+    cyl(
+      tmpLock,
+      "padlock_collar_r",
+      0.038,
+      0.016,
+      [lx + 0.05, ly + 0.098, lz],
+      shackleSteel,
+      undefined,
+      14,
+    ),
+    // Chamfered solid brass YALE padlock chassis with upper/lower beveled shoulders
+    uvBox(
+      tmpLock,
+      "padlock_body",
+      [0.168, 0.2, 0.072],
+      [lx, ly - 0.01, lz],
+      padlockBrass,
+      undefined,
+      0.35,
+    ),
+    uvBox(
+      tmpLock,
+      "padlock_cap_top",
+      [0.178, 0.02, 0.08],
+      [lx, ly + 0.088, lz],
+      padlockBrass,
+      undefined,
+      0.35,
+    ),
+    uvBox(
+      tmpLock,
+      "padlock_cap_bot",
+      [0.178, 0.02, 0.08],
+      [lx, ly - 0.106, lz],
+      padlockBrass,
+      undefined,
+      0.35,
+    ),
+    // Embossed YALE brass front faceplate (normal-mapped!)
+    box(
+      tmpLock,
+      "padlock_yale_plate",
+      [0.164, 0.186, 0.004],
+      [lx, ly - 0.01, lz + 0.036],
+      yaleFace,
+    ),
+    // Deep recessed dark window slot behind the 3 combination wheels
+    box(tmpLock, "padlock_slot", [0.118, 0.122, 0.014], [lx, ly - 0.014, lz + 0.036], agedIron),
+    // Forged alignment index studs flanking the active dial row
+    box(
+      tmpLock,
+      "padlock_ptr_l",
+      [0.014, 0.01, 0.012],
+      [lx - 0.068, ly - 0.014, lz + 0.042],
+      shackleSteel,
+    ),
+    box(
+      tmpLock,
+      "padlock_ptr_r",
+      [0.014, 0.01, 0.012],
+      [lx + 0.068, ly - 0.014, lz + 0.042],
+      shackleSteel,
+    ),
+  );
+  const dialMat = new PBRMaterial(`M_gate_padlock_wheel_${serial++}`, scene);
+  const dialBc = new Texture(
+    villageBrandTextureUrl("padlock_wheel_brass_bc"),
+    scene,
+    false,
+    true,
+    Texture.TRILINEAR_SAMPLINGMODE,
+  );
+  dialBc.anisotropicFilteringLevel = 4;
+  const dialN = new Texture(
+    villageBrandTextureUrl("padlock_wheel_brass_n"),
+    scene,
+    false,
+    true,
+    Texture.TRILINEAR_SAMPLINGMODE,
+  );
+  dialN.level = 1.3;
+  externalTextures?.push(dialBc, dialN);
+  dialMat.albedoTexture = dialBc;
+  dialMat.bumpTexture = dialN;
+  dialMat.albedoColor = new Color3(0.95, 0.92, 0.85);
+  dialMat.roughness = 0.4;
+  dialMat.metallic = 0.84;
+  dialMat.maxSimultaneousLights = 8;
+
+  for (let i = 0; i < 3; i++) {
+    const wy = ly + 0.028 - i * 0.041;
+    lockMeshes.push(
+      cyl(
+        tmpLock,
+        `padlock_wheel_${i}`,
+        0.042,
+        0.102,
+        [lx, wy, lz + 0.041],
+        dialMat,
+        [0, 0, Math.PI / 2],
+        20,
+      ),
+      // Thin blackened spacer washer separating adjacent combination wheels
+      ...(i < 2
+        ? [
+            box(
+              tmpLock,
+              `padlock_sep_${i}`,
+              [0.114, 0.005, 0.018],
+              [lx, wy - 0.0205, lz + 0.044],
+              agedIron,
+            ),
+          ]
+        : []),
+    );
+  }
+  mergeLocal(lockMeshes, "gate_lock_merged", lockGroup);
+  tmpLock.dispose();
 
   const pickup = box(root, "gate_lock_pickup", [3.5, 2.0, 0.55], [0, 1.15, 0.14], gateTimber);
   pickup.visibility = 0;
 
-  return { leftLeaf, rightLeaf, lockGroup, lock, pickup, swayStrips, lanternPivot };
+  return { leftLeaf, rightLeaf, lockGroup, pickup, swayStrips, lanternPivot };
 }

@@ -13,10 +13,18 @@ const OFFERING_META: Record<WardOfferingId, { label: StringKey; sub: StringKey; 
   ward_marigold: { label: "puzzle.ward.marigold", sub: "puzzle.ward.marigold.sub", icon: "❀" },
 };
 
+export interface PadlockClueItem {
+  shop: string;
+  found: boolean;
+  text: string;
+}
+
 /**
  * Tactile, museum-grade diegetic puzzle modals & well-tension HUD for Episode 1 Village:
+ * - Puzzle 1: Mechanical 3-Dial Brushed Brass Gate Padlock (roller drums + clue strip + keyboard support)
  * - Puzzle 2: Diegetic Brick Well Rope-Strain HUD during `tug_danger`
  * - Puzzle 3: Khmer Ancestral Ward Altar Rite (offering cards + visual incense stick selector)
+ * - Puzzle 4: Interactive 1930s Enamel Roman-Numeral Analog Pendulum Clock Dial
  */
 export class VillagePuzzleUi {
   private readonly root = document.createElement("div");
@@ -88,6 +96,153 @@ export class VillagePuzzleUi {
     this.abort.abort();
     this.root.remove();
     this.tensionRoot.remove();
+  }
+
+  /** Puzzle 1: Mechanical 3-Dial Brushed Brass Gate Padlock. */
+  openGatePadlock(opts: {
+    initial: [number, number, number];
+    clueItems: PadlockClueItem[];
+    onTick: () => void;
+    onTry: (digits: [number, number, number]) => { ok: boolean; message: string };
+    onClose: () => void;
+  }): void {
+    const digits: [number, number, number] = [...opts.initial];
+    let activeWheel = 0;
+    this.panel.replaceChildren();
+    this.panel.className = "vp-panel vp-panel-padlock";
+
+    const eyebrow = el("p", "vp-eyebrow", t("puzzle.padlock.eyebrow"));
+    const title = el("h2", "vp-title", t("puzzle.padlock.title"));
+
+    // Clue ledger strip showing investigated vs unvisited roadside shops
+    const clueList = el("div", "vp-clue-strip");
+    for (const c of opts.clueItems) {
+      const chip = el("div", `vp-clue-chip ${c.found ? "vp-clue-found" : "vp-clue-missing"}`);
+      chip.append(
+        el("span", "vp-clue-shop", `${c.found ? "✓" : "○"} ${c.shop}`),
+        el("span", "vp-clue-note", c.found ? c.text : t("puzzle.padlock.notInspected")),
+      );
+      clueList.append(chip);
+    }
+
+    // Physical brass padlock body + steel U-shackle + 3 knurled roller drums
+    const lockFrame = el("div", "vp-padlock-body");
+    const shackle = el("div", "vp-padlock-shackle");
+    const dialsRow = el("div", "vp-dials");
+    const labels = [
+      t("puzzle.padlock.wheel1"),
+      t("puzzle.padlock.wheel2"),
+      t("puzzle.padlock.wheel3"),
+    ];
+    const wheelBoxes: HTMLElement[] = [];
+    const renderers: (() => void)[] = [];
+
+    const updateSelection = () => {
+      wheelBoxes.forEach((b, idx) => b.classList.toggle("vp-dial-active", idx === activeWheel));
+    };
+
+    for (let i = 0; i < 3; i++) {
+      const box = el("div", "vp-dial vp-dial-brass");
+      box.addEventListener("click", () => {
+        activeWheel = i;
+        updateSelection();
+      });
+      box.append(el("span", "vp-dial-label", labels[i]));
+
+      const drum = el("div", "vp-drum");
+      const prevEl = el("span", "vp-drum-ghost");
+      const curEl = el("span", "vp-drum-current");
+      const nextEl = el("span", "vp-drum-ghost");
+      drum.append(prevEl, curEl, nextEl);
+
+      const renderWheel = () => {
+        const d = digits[i];
+        prevEl.textContent = String((d + 9) % 10);
+        curEl.textContent = String(d);
+        nextEl.textContent = String((d + 1) % 10);
+      };
+      renderWheel();
+      renderers.push(renderWheel);
+
+      const stepUp = () => {
+        activeWheel = i;
+        updateSelection();
+        digits[i] = (digits[i] + 1) % 10;
+        renderWheel();
+        opts.onTick();
+      };
+      const stepDown = () => {
+        activeWheel = i;
+        updateSelection();
+        digits[i] = (digits[i] + 9) % 10;
+        renderWheel();
+        opts.onTick();
+      };
+
+      const btns = el("div", "vp-step-row");
+      btns.append(btn("vp-step", "−", stepDown), btn("vp-step", "+", stepUp));
+      box.append(drum, btns);
+      wheelBoxes.push(box);
+      dialsRow.append(box);
+    }
+    updateSelection();
+    lockFrame.append(dialsRow);
+
+    const status = el("p", "vp-status", "");
+    const hintKey = el("p", "vp-kbd-hint", t("puzzle.padlock.tip"));
+
+    const tryUnlock = () => {
+      const res = opts.onTry([...digits] as [number, number, number]);
+      status.textContent = res.message;
+      if (res.ok) {
+        this.close();
+      } else {
+        lockFrame.classList.remove("vp-shake");
+        void lockFrame.offsetWidth;
+        lockFrame.classList.add("vp-shake");
+      }
+    };
+
+    const actions = el("div", "vp-actions");
+    const cancel = btn("ui-button", t("puzzle.stepBack"), () => this.close());
+    const confirm = btn("ui-button ui-button-primary", t("puzzle.padlock.pull"), tryUnlock);
+    actions.append(cancel, confirm);
+
+    this.modalKeyHandler = (e) => {
+      if (e.code === "ArrowLeft") {
+        e.preventDefault();
+        activeWheel = (activeWheel + 2) % 3;
+        updateSelection();
+      } else if (e.code === "ArrowRight") {
+        e.preventDefault();
+        activeWheel = (activeWheel + 1) % 3;
+        updateSelection();
+      } else if (e.code === "ArrowUp") {
+        e.preventDefault();
+        digits[activeWheel] = (digits[activeWheel] + 1) % 10;
+        renderers[activeWheel]();
+        opts.onTick();
+      } else if (e.code === "ArrowDown") {
+        e.preventDefault();
+        digits[activeWheel] = (digits[activeWheel] + 9) % 10;
+        renderers[activeWheel]();
+        opts.onTick();
+      } else if (e.key >= "0" && e.key <= "9") {
+        e.preventDefault();
+        digits[activeWheel] = Number(e.key);
+        renderers[activeWheel]();
+        opts.onTick();
+        activeWheel = Math.min(2, activeWheel + 1);
+        updateSelection();
+      } else if (e.code === "Enter") {
+        e.preventDefault();
+        tryUnlock();
+      }
+    };
+
+    this.panel.append(eyebrow, title, clueList, shackle, lockFrame, status, hintKey, actions);
+    this.show(opts.onClose);
+    confirm.focus();
   }
 
   /** Puzzle 3: Four-Direction Ancestral Ward Station Offering & Incense Count. */
@@ -191,6 +346,210 @@ export class VillagePuzzleUi {
     actions.append(cancel, confirm);
 
     this.panel.append(eyebrow, title, inscription, offGroup, incGroup, status, actions);
+    this.show(opts.onClose);
+    confirm.focus();
+  }
+
+  /** Puzzle 4: Interactive 1930s Colonial Wall Pendulum Clock (`20:12` Motif). */
+  openHallClock(opts: {
+    initialHour: number;
+    initialMinute: number;
+    clues: string[];
+    onTick: (hour: number, minute: number) => void;
+    onConfirm: (
+      hour: number,
+      minute: number,
+    ) => {
+      ok: boolean;
+      closeAfter?: boolean;
+      message: string;
+    };
+    onClose: () => void;
+  }): void {
+    let hour = ((opts.initialHour % 24) + 24) % 24;
+    let minute = ((opts.initialMinute % 60) + 60) % 60;
+    const fmt = (n: number) => String(n).padStart(2, "0");
+
+    this.panel.replaceChildren();
+    this.panel.className = "vp-panel vp-panel-clock";
+
+    const eyebrow = el("p", "vp-eyebrow", t("puzzle.clock.eyebrow"));
+    const title = el("h2", "vp-title", t("puzzle.clock.title"));
+
+    // Live interactive antique enamel Roman-numeral analog clock face
+    const clockWrap = el("div", "vp-clock-stage");
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("viewBox", "0 0 200 200");
+    svg.setAttribute("class", "vp-clock-svg");
+    svg.setAttribute("aria-hidden", "true");
+
+    const addSvg = (tag: string, attrs: Record<string, string>) => {
+      const node = document.createElementNS(svgNS, tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+      svg.append(node);
+      return node;
+    };
+    addSvg("circle", {
+      cx: "100",
+      cy: "100",
+      r: "94",
+      fill: "#1f1912",
+      stroke: "#b7914a",
+      "stroke-width": "6",
+    });
+    addSvg("circle", {
+      cx: "100",
+      cy: "100",
+      r: "86",
+      fill: "#dfd1b0",
+      stroke: "#3a2a1b",
+      "stroke-width": "1.5",
+    });
+    addSvg("circle", {
+      cx: "100",
+      cy: "100",
+      r: "78",
+      fill: "none",
+      stroke: "#3a2a1b",
+      "stroke-width": "0.8",
+    });
+
+    for (let m = 0; m < 60; m++) {
+      const a = (m / 60) * Math.PI * 2 - Math.PI / 2;
+      const r0 = m % 5 === 0 ? 74 : 79;
+      const r1 = 84;
+      addSvg("line", {
+        x1: String(100 + Math.cos(a) * r0),
+        y1: String(100 + Math.sin(a) * r0),
+        x2: String(100 + Math.cos(a) * r1),
+        y2: String(100 + Math.sin(a) * r1),
+        stroke: "#231a12",
+        "stroke-width": m % 5 === 0 ? "2.2" : "0.9",
+      });
+    }
+    const romans = ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
+    romans.forEach((rn, idx) => {
+      const a = (idx / 12) * Math.PI * 2 - Math.PI / 2;
+      const txt = addSvg("text", {
+        x: String(100 + Math.cos(a) * 61),
+        y: String(100 + Math.sin(a) * 61 + 4),
+        "text-anchor": "middle",
+        fill: "#231910",
+        "font-family": "Georgia, serif",
+        "font-size": "12",
+        "font-weight": "bold",
+      });
+      txt.textContent = rn;
+    });
+
+    const hourLine = addSvg("line", {
+      x1: "100",
+      y1: "108",
+      x2: "100",
+      y2: "56",
+      stroke: "#1c1510",
+      "stroke-width": "4.5",
+      "stroke-linecap": "round",
+    });
+    const minLine = addSvg("line", {
+      x1: "100",
+      y1: "112",
+      x2: "100",
+      y2: "36",
+      stroke: "#2d1a10",
+      "stroke-width": "2.6",
+      "stroke-linecap": "round",
+    });
+    addSvg("circle", {
+      cx: "100",
+      cy: "100",
+      r: "5",
+      fill: "#b7914a",
+      stroke: "#231910",
+      "stroke-width": "1.5",
+    });
+    clockWrap.append(svg);
+
+    const periodTag = el("span", "vp-clock-period", "");
+    const hVal = el("div", "vp-dial-value", fmt(hour));
+    const mVal = el("div", "vp-dial-value", fmt(minute));
+
+    const renderClock = () => {
+      hVal.textContent = fmt(hour);
+      mVal.textContent = fmt(minute);
+      periodTag.textContent = t(
+        hour === 0
+          ? "puzzle.clock.midnight"
+          : hour < 5
+            ? "puzzle.clock.night"
+            : hour < 12
+              ? "puzzle.clock.morning"
+              : hour < 18
+                ? "puzzle.clock.afternoon"
+                : "puzzle.clock.evening",
+      );
+      const hDeg = ((hour % 12) + minute / 60) * 30;
+      const mDeg = minute * 6;
+      hourLine.setAttribute("transform", `rotate(${hDeg} 100 100)`);
+      minLine.setAttribute("transform", `rotate(${mDeg} 100 100)`);
+    };
+    renderClock();
+
+    const stepClock = (dh: number, dm: number) => {
+      hour = (hour + dh + 24) % 24;
+      minute = (minute + dm + 60) % 60;
+      renderClock();
+      opts.onTick(hour, minute);
+    };
+
+    const row = el("div", "vp-dials vp-dials-clock");
+    const hBox = el("div", "vp-dial");
+    hBox.append(el("span", "vp-dial-label", t("puzzle.clock.hour")), hVal);
+    const hBtns = el("div", "vp-step-row");
+    hBtns.append(
+      btn("vp-step", "−1", () => stepClock(-1, 0)),
+      btn("vp-step", "+1", () => stepClock(1, 0)),
+    );
+    hBox.append(hBtns);
+
+    const colon = el("div", "vp-colon", ":");
+
+    const mBox = el("div", "vp-dial");
+    mBox.append(el("span", "vp-dial-label", t("puzzle.clock.minute")), mVal);
+    const mBtns = el("div", "vp-step-row");
+    mBtns.append(
+      btn("vp-step", "−6", () => stepClock(0, -6)),
+      btn("vp-step", "−1", () => stepClock(0, -1)),
+      btn("vp-step", "+1", () => stepClock(0, 1)),
+      btn("vp-step", "+6", () => stepClock(0, 6)),
+    );
+    mBox.append(mBtns);
+    row.append(hBox, colon, mBox);
+
+    const clueBox = el("ul", "vp-clock-clues");
+    for (const line of opts.clues) {
+      clueBox.append(el("li", "", line));
+    }
+
+    const status = el("p", "vp-status", "");
+    const actions = el("div", "vp-actions");
+    const cancel = btn("ui-button", t("puzzle.stepBack"), () => this.close());
+    const confirm = btn("ui-button ui-button-primary", t("puzzle.clock.strike"), () => {
+      const res = opts.onConfirm(hour, minute);
+      status.textContent = res.message;
+      if (res.ok || res.closeAfter) this.close();
+    });
+    actions.append(cancel, confirm);
+
+    const clockBody = el("div", "vp-clock-body");
+    const clockFaceCol = el("div", "vp-clock-face-col");
+    clockFaceCol.append(clockWrap, periodTag);
+    const clockCtrlCol = el("div", "vp-clock-ctrl-col");
+    clockCtrlCol.append(row, clueBox);
+    clockBody.append(clockFaceCol, clockCtrlCol);
+
+    this.panel.append(eyebrow, title, clockBody, status, actions);
     this.show(opts.onClose);
     confirm.focus();
   }

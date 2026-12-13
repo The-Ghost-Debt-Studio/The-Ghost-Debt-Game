@@ -109,7 +109,11 @@
   align-items: flex-end;
   justify-content: center;
   padding: 0 var(--ui-safe-x) max(14px, var(--ui-safe-bottom));
-  background: none;
+  background: radial-gradient(
+    ellipse 64% 72% at 50% 47%,
+    rgba(6, 5, 4, 0) 48%,
+    rgba(6, 5, 4, 0.54) 100%
+  );
   pointer-events: none;
 }
 .document-reader.is-diegetic {
@@ -117,16 +121,14 @@
   max-width: min(32rem, 100%);
   max-height: none;
   overflow: visible;
-  border: 0;
+  border: 1px solid rgba(214, 188, 146, 0.28);
   border-radius: 6px;
-  background: none;
+  background: rgba(16, 13, 11, 0.84);
   color: #efe5d3;
-  box-shadow: none;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   pointer-events: auto;
-  position: relative;
-  isolation: isolate;
-  --smoke-x: 90px;
-  --smoke-y: 16px;
 }
 .document-reader.is-diegetic .document-reader-content {
   position: absolute;
@@ -150,9 +152,6 @@
 }
 .document-reader.is-diegetic footer button {
   color: #f4ead8;
-  font: 500 1rem/1.3 var(--ui-font-body);
-  letter-spacing: 0;
-  text-transform: none;
 }
 .document-reader.is-diegetic .document-reader-next {
   margin-left: 0;

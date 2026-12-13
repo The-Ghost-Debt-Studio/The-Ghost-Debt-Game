@@ -27,7 +27,6 @@ export type VillageSfxKind =
   | "childLaugh"
   | "lockClick"
   | "lockOpen"
-  | "lockJam"
   | "gateOpen"
   | "wellCreak"
   | "wellSplash"
@@ -352,14 +351,6 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     bus: "sfx",
     copies: 1,
     options: { minDistance: 2.5, maxDistance: 20, volume: 0.9 },
-  },
-  /** Wrong numbers: the shackle knocks against the barrel. */
-  lockJam: {
-    clips: ["sfx_ep1_studio_brass_2"],
-    bus: "sfx",
-    copies: 1,
-    minGapMs: 180,
-    options: { minDistance: 2.0, maxDistance: 12, volume: 0.8 },
   },
   gateOpen: {
     clips: ["sfx_ep1_village_gate_open"],
