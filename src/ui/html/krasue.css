@@ -7,12 +7,12 @@
   color: var(--ui-warning);
   text-align: center;
   text-shadow: var(--ui-smoke-shadow);
-  font: 400 1rem / 1.6 var(--ui-font-body);
+  font-family: var(--ui-font-body);
   white-space: pre-line;
   pointer-events: none;
   z-index: var(--ui-z-caught);
   font-weight: 500;
-  font-size: 1.0625rem;
+  font-size: var(--ui-hint);
   line-height: 1.55;
   max-width: 40rem;
   text-wrap: balance;

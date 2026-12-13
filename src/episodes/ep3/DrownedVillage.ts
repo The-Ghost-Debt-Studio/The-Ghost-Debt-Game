@@ -170,7 +170,7 @@ export class DrownedVillage {
     this.guardian = new ShadowFigure(g.scene, "clinic_guardian", 7);
     this.guardian.root.position.set(10, -0.5, -8);
     this.guardian.root.setEnabled(false);
-    await document.fonts.load('76px "Preah Vihear"');
+    await document.fonts.load('76px "Khmer Text"');
     this.safeDials = new VillageSafe(g);
     this.doors = new ClinicDoors(g.scene);
     this.node("safe_numerals")?.setEnabled(false);

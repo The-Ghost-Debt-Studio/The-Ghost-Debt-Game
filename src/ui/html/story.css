@@ -12,7 +12,7 @@
   border-radius: var(--ui-radius);
   background: none;
   color: var(--ui-text);
-  font-size: var(--ui-body);
+  font-size: var(--ui-hint);
   line-height: 1.6;
   text-align: center;
   text-wrap: pretty;
@@ -35,7 +35,7 @@
   width: max-content;
   max-width: min(40rem, calc(100vw - 2 * var(--ui-safe-x)));
   color: var(--ui-text);
-  font-size: var(--ui-body);
+  font-size: var(--ui-hint);
   font-weight: 500;
   text-align: center;
   text-shadow: var(--ui-smoke-shadow);
@@ -144,7 +144,7 @@
 }
 .story-card .khmer {
   color: var(--ui-accent-bright);
-  font-family: "Preah Vihear", sans-serif;
+  font-family: "Khmer Text", sans-serif;
   font-size: var(--ui-reading);
   line-height: 1.9;
 }
@@ -1051,9 +1051,6 @@ html[data-touch="true"][data-touch-look-only="true"] .story-hint {
   font: 500 0.7rem / 1.4 var(--ui-font-body);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
-}
-.story-subtitles:lang(km) {
-  line-height: 1.75;
 }
 .story-objectives li.sub.done {
   color: var(--ui-quiet);
