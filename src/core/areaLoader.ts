@@ -2,6 +2,7 @@ import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { InstancedMesh } from "@babylonjs/core/Meshes/instancedMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
 import type { Node } from "@babylonjs/core/node";
 import { mergeStaticMeshes } from "@/render/staticBatcher";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
@@ -160,8 +161,12 @@ export function realiseInstances(container: AssetContainer): void {
  * a texture each frame for the refraction: in the village 600 extra draws a
  * frame, 18 ms of CPU instead of 8. By lamplight, glass and brass look the same
  * without it, so refraction is turned off and the helper that rendered it goes.
+ *
+ * Call it after every load of such a model, at once: the helper also takes up any
+ * translucent cloth in sight. Sora's own lamp brought it back unseen, and the house,
+ * with the funeral canopy before it, ran at 22 fps instead of 45 (December 2026).
  */
-function dropTransmission(scene: Scene, container: AssetContainer): void {
+export function dropTransmission(scene: Scene, container: AssetContainer): void {
   let found = false;
   for (const material of container.materials) {
     if (material instanceof PBRMaterial && material.subSurface.isRefractionEnabled) {
@@ -169,11 +174,23 @@ function dropTransmission(scene: Scene, container: AssetContainer): void {
       found = true;
     }
   }
-  const internals = scene as unknown as { _transmissionHelper?: { dispose(): void } };
-  if (found && internals._transmissionHelper) {
-    internals._transmissionHelper.dispose();
-    internals._transmissionHelper = undefined;
+  const internals = scene as unknown as {
+    _transmissionHelper?: { dispose(): void; getOpaqueTarget(): BaseTexture | null };
+  };
+  const helper = internals._transmissionHelper;
+  if (!found || !helper) return;
+  // A material still holding the picture would go on having it rendered.
+  const picture = helper.getOpaqueTarget();
+  for (const material of scene.materials) {
+    if (
+      material instanceof PBRMaterial &&
+      picture &&
+      material.subSurface.refractionTexture === picture
+    )
+      material.subSurface.refractionTexture = null;
   }
+  helper.dispose();
+  internals._transmissionHelper = undefined;
 }
 
 /** Is this node, or one of its parents, something the game moves or uses? */

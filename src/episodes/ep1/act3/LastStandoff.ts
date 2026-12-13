@@ -34,8 +34,6 @@ const SOLID = 0.999;
 const FAINTEST = 0.17;
 /** Sora sees her within this of the middle of her view (rad). */
 const IN_VIEW = 0.5;
-/** Turned to look, she stops with both their places this near the middle (rad). */
-const TURNED = 0.06;
 
 /** The ghost of the chase, as ActThreeEscape drives her: `form` stands at `root`. */
 export interface Pursuer {
@@ -48,7 +46,7 @@ export interface Pursuer {
  * The end of the last chase. The white-dress ghost comes as far as the altar's light and stands
  * there. Then the Neak Ta is beside her, and she, who has feared nothing, backs away from him into
  * the dark. He looks at Sora a moment and walks off (data/neakTa.ts). Sora may move all the while;
- * only if she has not looked round is she turned to see it, once.
+ * the rattle behind her is what makes her look round, and nothing turns her view for her.
  */
 export class LastStandoff {
   /** Seconds since Sora saw her; -1 until then. */
@@ -156,13 +154,9 @@ export class LastStandoff {
     const off = bearing(her);
     const middle = off + wrap(bearing(him) - off) / 2;
     const busy = g.satchel.isOpen || !!g.sketchbook?.isOpen || g.inspecting;
-    const made = this.waited > STANDOFF.unseen && !busy;
-    if (made) {
-      const ease = 1 - Math.exp((-dt * 5) / STANDOFF.turn);
-      g.player.yaw += middle * ease;
-      g.player.pitch += (-0.02 - g.player.pitch) * ease;
-    }
-    if (made ? Math.abs(middle) > TURNED : Math.abs(middle) > IN_VIEW || this.waited < 0.35) return;
+    // Her eyes are her own: nothing turns them. With her back to it for long enough, it goes on.
+    const anyway = this.waited > STANDOFF.unseen && !busy;
+    if (!anyway && (Math.abs(middle) > IN_VIEW || this.waited < 0.35)) return;
     this.since = 0;
     this.him.set(him.x, this.groundAt(him.x, him.z), him.z);
     this.figure.place(this.him, her, STANDOFF_SCALE);

@@ -318,7 +318,7 @@
   "gfx.taa.note": "Smooth, stable edges while still. Off: FXAA, sharper and cheaper.",
   "gfx.camera": "Camera",
   "gfx.headBob": "Head bob while walking",
-  "gfx.cameraShake": "Camera shake (fear tremor, scare jolts)",
+  "gfx.scareShake": "Camera shake (fear tremor, scare jolts)",
   "gfx.showFps": "Show frame rate",
   "gfx.reload": "Quality and effect changes apply the next time the game loads, from your last checkpoint.",
   "cache.title": "Downloads & cache",

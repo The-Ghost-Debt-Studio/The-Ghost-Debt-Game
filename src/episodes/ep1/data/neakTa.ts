@@ -257,9 +257,9 @@ export function standoffFor(feet: Flat): Standoff {
 }
 /** 2.5 m tall, out from under the house. */
 export const STANDOFF_SCALE = 1.25;
-/** The ghost's pace round the light, and how long Sora may keep her back to her before she is made
- * to look (s); how close she may come to him (m). */
-export const STANDOFF = { speed: 6, unseen: 1.6, turn: 0.9, nearest: 2 } as const;
+/** The ghost's pace round the light, and how long Sora may keep her back to her before it goes on
+ * without her (s); how close she may come to him (m). */
+export const STANDOFF = { speed: 6, unseen: 9, nearest: 2 } as const;
 /**
  * Seconds from when Sora sees her: the sound rises, lightning finds him (`hit`), she turns to him
  * (`sees`), backs away (`backs`) and is gone (`lost`); his head turns to Sora (`looks`) and away

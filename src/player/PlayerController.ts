@@ -25,8 +25,20 @@ import {
   type Vec2,
 } from "./movement";
 import { advanceStride, bobOffsetX, bobOffsetY, type StrideState } from "./headBob";
-import { approachExactly, followWithin, REST_DEADBAND, settleEye } from "./cameraRest";
+import {
+  approachExactly,
+  followWithin,
+  REST_DEADBAND,
+  REST_PUSH,
+  REST_SURFACE,
+  settleEye,
+  stopResting,
+} from "./cameraRest";
 import { Stamina } from "./Stamina";
+
+/** The longest frame and the longest single step of her body (s). Game.ts caps its own at the same. */
+const LONGEST_FRAME = 0.1;
+const LONGEST_STEP = 1 / 30;
 
 /**
  * A ladder the player can climb. In levels this will come from a `ladder_`
@@ -64,10 +76,14 @@ export class PlayerController {
   /** Fired once whenever sprint stamina hits zero so audio can play an exhausted gasp. */
   onExhausted: (() => void) | null = null;
   /**
-   * Reduced camera motion (a graphics setting): no dread tremor, and scare
-   * jolts at a third of their strength. Head-bob has its own switch.
+   * Whether scares and dread may shake the view (a graphics setting, off by default). Off, only
+   * the player turns the camera. Head-bob has its own switch.
    */
-  reducedMotion = false;
+  scareShake = false;
+  /** The system asks for less movement: gentler pulses and attacks on screen. */
+  reducedMotion =
+    typeof window !== "undefined" &&
+    !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
   yaw = 0;
   pitch = 0;
@@ -108,6 +124,7 @@ export class PlayerController {
   private readonly desired = new Vector3();
   private readonly velocity = new Vector3();
   private readonly lastPosition = new Vector3();
+  private readonly held = new Vector3();
   private readonly rayFrom = new Vector3();
   private readonly rayTo = new Vector3();
   private readonly ray = new PhysicsRaycastResult();
@@ -221,9 +238,10 @@ export class PlayerController {
 
   /**
    * Brief, visceral first-person flinch & damped handheld tremor on a close scare or blackout cut.
-   * Additive on camera rotation only — never steals player look input.
+   * Additive on camera rotation only, and only where the player has asked for it (`scareShake`).
    */
   jolt(strength = 0.8, rollDir?: -1 | 1): void {
+    if (!this.scareShake) return;
     this.joltStrength = Math.max(this.joltStrength, Math.min(1.2, Math.max(0.15, strength)));
     this.joltTime = 0.44;
     this.joltRollDir = rollDir ?? (Math.random() < 0.5 ? -1 : 1);
@@ -267,14 +285,19 @@ export class PlayerController {
   }
 
   private update(): void {
-    // Clamp long frames (tab switches, hitches) so nothing tunnels through floors.
-    const dt = Math.min(this.scene.getEngine().getDeltaTime() / 1000, 1 / 30);
-    if (!(dt > 0)) return;
-    const c = this.config;
-
+    // Long frames (tab switches, hitches) are cut short, like the rest of the game's clock.
+    const frame = Math.min(this.scene.getEngine().getDeltaTime() / 1000, LONGEST_FRAME);
+    if (!(frame > 0)) return;
     this.readInput();
     this.updateStance();
+    // In steps too short to tunnel through a floor. They add up to the whole frame: cut to one
+    // step, Sora ran slower than what chased her wherever the game ran under 30 fps.
+    const steps = Math.ceil(frame / LONGEST_STEP - 1e-6);
+    for (let i = 0; i < steps; i++) this.advance(frame / steps);
+  }
 
+  private advance(dt: number): void {
+    const c = this.config;
     const support = this.controller.checkSupport(dt, DOWN);
     this._support = support;
 
@@ -407,13 +430,35 @@ export class PlayerController {
       const side = support.averageSurfaceNormal.cross(out);
       side.cross(UP).scaleToRef(horizontalLength, out);
     }
-    out.addInPlace(support.averageSurfaceVelocity);
+    const still = this.standsStill(support);
+    if (still) stopResting(out, dt);
+    else out.addInPlace(support.averageSurfaceVelocity);
 
+    this.held.copyFrom(this.controller.getPosition());
     this.controller.setVelocity(out);
     this.controller.integrate(dt, support, GRAVITY);
     this.horizontal.x = out.x;
     this.horizontal.z = out.z;
+    // At rest the solver still creeps, up a slope's normal or out of a post's edge, for as long
+    // as she stands there. A bigger move than that is a real one, and stays.
+    if (
+      still &&
+      out.lengthSquared() === 0 &&
+      Vector3.Distance(this.held, this.controller.getPosition()) < REST_PUSH * dt
+    )
+      this.controller.setPosition(this.held);
     this.snapToGround(support);
+  }
+
+  /** No key held, on still ground she can stand on. */
+  private standsStill(support: CharacterSurfaceInfo): boolean {
+    return (
+      this.smoothWish.x === 0 &&
+      this.smoothWish.z === 0 &&
+      // Not a moving floor: Havok eases a capsule out of a slope and calls that the slope's speed.
+      support.averageSurfaceVelocity.length() < REST_SURFACE &&
+      support.averageSurfaceNormal.y > Math.cos((this.config.maxSlopeDeg * Math.PI) / 180)
+    );
   }
 
   /**
@@ -583,14 +628,13 @@ export class PlayerController {
       if (this.joltTime <= 0) {
         this.joltStrength = 0;
       } else {
-        const env =
-          (this.joltTime / 0.44) ** 1.6 * this.joltStrength * (this.reducedMotion ? 0.33 : 1);
+        const env = (this.joltTime / 0.44) ** 1.6 * this.joltStrength;
         kickPitch = -0.042 * env + Math.sin(this.tremorClock * 58) * 0.014 * env;
         kickYaw = Math.cos(this.tremorClock * 47) * 0.016 * env;
         kickRoll = 0.048 * env * this.joltRollDir + Math.sin(this.tremorClock * 41) * 0.012 * env;
       }
     }
-    if (this.dreadTremor > 0.05 && !this.reducedMotion) {
+    if (this.dreadTremor > 0.05 && this.scareShake) {
       const tr = Math.min(1, this.dreadTremor) * 0.0045;
       kickPitch += Math.sin(this.tremorClock * 11.3) * tr;
       kickRoll += Math.cos(this.tremorClock * 8.7) * tr * 1.1;

@@ -22,6 +22,7 @@ import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import type { Scene } from "@babylonjs/core/scene";
 import { Lean } from "@/shared/motion/lean";
 import { approach, easeBetween } from "@/shared/motion/spring";
+import { dropTransmission } from "@/core/areaLoader";
 import type { Game } from "@/core/Game";
 import { seededRandom } from "@/audio/synth";
 import type { VillageLights } from "../act1/VillageLights";
@@ -211,6 +212,7 @@ export class VigilWrongness {
         `${import.meta.env.BASE_URL}assets/shared/shared_lamp.glb`,
         scene,
       );
+      dropTransmission(scene, container);
       this.hangOutsideLamp(container);
     } catch (err) {
       console.warn("[VigilWrongness] the yard lamp is unavailable", err);

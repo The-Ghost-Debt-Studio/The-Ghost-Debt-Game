@@ -1332,7 +1332,6 @@ export class ActOne {
     game.atmosphere.maxExposure = VILLAGE_NIGHT.maxExposure;
     game.atmosphere.nightSightIntensity = VILLAGE_NIGHT.nightSightIntensity;
     game.atmosphere.nightSight.range = VILLAGE_NIGHT.nightSightRange;
-    game.atmosphere.nightSight.excludedMeshes.push(...this.vigil.heldMeshes, ...game.hands.meshes);
 
     const fog = game.pipeline.fog;
     if (fog) {
@@ -1456,6 +1455,11 @@ export class ActOne {
 
   async warmup(): Promise<void> {
     const pre = this.startPrewarmAudio();
+    // Before anything is drawn: which lights reach a mesh is part of its shader.
+    this.game.atmosphere.nightSight.excludedMeshes.push(
+      ...this.vigil.heldMeshes,
+      ...this.game.hands.meshes,
+    );
     const spacesWarm =
       this.game.audio?.prewarmSpaces(["outdoors", "tent", "house", "underHouse", "wardrobe"]) ??
       Promise.resolve();
@@ -1485,14 +1489,14 @@ export class ActOne {
     const compact = this.game.preset.name === "low" || this.game.device.formFactor !== "desktop";
     const views = compact
       ? [
-          { eye: new Vector3(0, 1.58, 46), target: new Vector3(-1, 1.3, 30) },
+          { eye: new Vector3(0, 1.58, 46), target: new Vector3(-1, 1.3, 30), everything: true },
           { eye: new Vector3(0, 1.58, 0), target: new Vector3(0, 1.8, -12) },
           { eye: new Vector3(-2.4, 1.58, -11.4), target: new Vector3(-1.2, 1.0, -19) },
           { eye: new Vector3(-2.2, 4.12, -12.1), target: new Vector3(0.6, 3.4, -17.4) },
           { eye: new Vector3(14.5, 1.7, -6.5), target: new Vector3(24, 3.2, -19) },
         ]
       : [
-          { eye: new Vector3(0, 1.58, 46), target: new Vector3(-1, 1.3, 30) },
+          { eye: new Vector3(0, 1.58, 46), target: new Vector3(-1, 1.3, 30), everything: true },
           { eye: new Vector3(0, 1.58, 28), target: new Vector3(5, 1.4, 20) },
           { eye: new Vector3(1, 1.58, 18), target: new Vector3(0.5, 1.3, 2) },
           { eye: new Vector3(0, 1.58, 0), target: new Vector3(0, 1.8, -12) },
@@ -1503,7 +1507,11 @@ export class ActOne {
             target: SAVE_SHRINE_POSITION.add(new Vector3(0, 1.6, 0)),
           },
           { eye: new Vector3(-2.2, 4.12, -12.1), target: new Vector3(0.6, 3.4, -17.4) },
-          { eye: new Vector3(3.5, 4.08, -13.2), target: new Vector3(-4, 3.3, -14.5) },
+          {
+            eye: new Vector3(3.5, 4.08, -13.2),
+            target: new Vector3(-4, 3.3, -14.5),
+            everything: true,
+          },
           { eye: new Vector3(-0.15, 4.1, -22.55), target: new Vector3(0, 3.6, -34) },
           { eye: new Vector3(0, 1.58, -22), target: new Vector3(0, 1.6, -34) },
         ];

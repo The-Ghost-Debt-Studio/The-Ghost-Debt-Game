@@ -129,6 +129,8 @@ export class HandRig {
     manager.areUpdatesFrozen = true;
     manager.useTextureToStoreTargets = true;
     manager.enableUVMorphing = false;
+    // Counting only the grips in use made a new shader, and a hitch, each time one joined in.
+    manager.optimizeInfluencers = false;
     for (const [i, name] of HAND_GRIPS.entries()) {
       const target = new MorphTarget(name, this.weights[i], this.scene);
       target.setPositions(shaped[i].positions);

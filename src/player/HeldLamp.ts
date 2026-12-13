@@ -13,6 +13,7 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { dropTransmission } from "@/core/areaLoader";
 
 /** The glow the flame gives its glass chimney, brass cage, and kerosene oil, at full flame. */
 const GLASS_GLOW = new Color3(1.0, 0.56, 0.22).scale(0.64);
@@ -207,6 +208,7 @@ export class HeldLamp {
   static async load(scene: Scene, camera: Camera): Promise<HeldLamp> {
     const url = `${import.meta.env.BASE_URL}assets/shared/shared_lamp.glb`;
     const container = await LoadAssetContainerAsync(url, scene);
+    dropTransmission(scene, container);
     return new HeldLamp(scene, camera, container);
   }
 

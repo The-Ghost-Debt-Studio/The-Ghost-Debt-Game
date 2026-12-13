@@ -804,7 +804,7 @@ export class Game {
     this.player = new PlayerController(this.scene, this.camera, this.gated, feet, this.bus);
     this.player.yaw = yaw;
     this.player.headBobEnabled = this.graphics.headBob;
-    this.player.reducedMotion = !this.graphics.cameraShake;
+    this.player.scareShake = this.graphics.scareShake;
     this.fallGuard.reset(feet);
   }
 
@@ -827,7 +827,7 @@ export class Game {
     if (this.pacer) this.pacer.targetFps = fps;
     if (this.player) {
       this.player.headBobEnabled = this.graphics.headBob;
-      this.player.reducedMotion = !this.graphics.cameraShake;
+      this.player.scareShake = this.graphics.scareShake;
     }
     if (this.graphics.showFps && !this.fps) this.fps = new FpsCounter(this.engine);
     if (!this.graphics.showFps && this.fps) {
