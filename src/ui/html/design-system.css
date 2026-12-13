@@ -73,6 +73,39 @@
   --ui-tape-panel:
     repeating-linear-gradient(0deg, rgb(0 0 0 / 0.32) 0 1px, transparent 1px 3px),
     linear-gradient(rgb(12 11 10 / 0.97), rgb(6 6 6 / 0.97));
+  /* Lamp Smoke (the user's choice, Dec 2026): words in play sit on the world itself, over a
+     soft patch of smoke, never in a box. */
+  --ui-text-scale: 1;
+  --ui-quiet: #c4bcab;
+  --ui-ochre: #dfa858;
+  /* What is after Sora: a meter running out, a word spoken by the dead. */
+  --ui-spirit: #ee7a68;
+  --ui-warning: #f3d5cc;
+  --ui-smoke-strength: 1;
+  /* The smoke behind a warning has blood in it. */
+  --ui-smoke-danger-rgb: 22 4 3;
+  --ui-smoke-shadow: 0 0 2px #000, 0 1px 3px rgb(0 0 0 / 0.95), 0 0 14px rgb(0 0 0 / 0.85);
+  /* The chosen button glows like an ember; the others are only words. */
+  --ui-ember: linear-gradient(
+    90deg,
+    transparent,
+    rgb(179 35 26 / 0.82) 22%,
+    rgb(179 35 26 / 0.82) 78%,
+    transparent
+  );
+  --ui-ember-hot: linear-gradient(
+    90deg,
+    transparent,
+    rgb(216 48 31 / 0.88) 22%,
+    rgb(216 48 31 / 0.88) 78%,
+    transparent
+  );
+  --ui-ember-left: linear-gradient(
+    90deg,
+    rgb(179 35 26 / 0.9),
+    rgb(179 35 26 / 0.55) 55%,
+    transparent
+  );
   --ui-paper: #e8dfcb;
   --ui-ink: #30291f;
   --ui-paper-muted: #685a45;
@@ -123,6 +156,10 @@
   --ui-z-resolution: 1500;
   --ui-z-book-controls: 1700;
   --ui-z-reader: 1800;
+}
+/* Every screen is set in rem, so the player's Text size (textSettings.ts) scales them all. */
+:root {
+  font-size: calc(100% * var(--ui-text-scale));
 }
 /* Khmer: Koulen for headings, menus and buttons (Big Shoulders has no Khmer, so the tape
    stack falls through to it), Chenla for reading text. Vowels sit above and subscripts
@@ -365,7 +402,7 @@ textarea {
   cursor: default;
 }
 
-:where(.document-reader, .notebook-reader, .resolution-paper) {
+:where(.document-reader, .notebook-reader) {
   --ui-focus: var(--ui-paper-accent);
   --ui-border: var(--ui-paper-border);
   --ui-surface: #ded3ba;
@@ -385,6 +422,108 @@ textarea {
   scrollbar-color: var(--ui-paper-border) transparent;
 }
 
+/* Lamp Smoke: words stand on the world itself over one soft patch of dark, its edges faded
+   outside them. A surface tunes its own patch with --smoke-x and --smoke-y (how far the fade
+   reaches past the words), --smoke (how dark) and --smoke-rgb. */
+:is(
+  .story-hint,
+  .road-stealth-status,
+  .story-subtitles,
+  .story-objectives,
+  .satchel-hud-badge,
+  .story-satchel,
+  .krasue-warning,
+  .survival-meter,
+  .survival-gear,
+  .escape-banner,
+  .ep1-clock-card,
+  .ep1-watch-glance,
+  .vp-tension,
+  .vp-panel,
+  .notebook-section-controls,
+  .notebook-page-controls,
+  .document-reader.is-diegetic,
+  .resolution-paper,
+  .walker-caught p
+)::before,
+.story-saving::after {
+  --smoke-fade:
+    linear-gradient(
+      90deg,
+      transparent,
+      #000 var(--smoke-x, 60px),
+      #000 calc(100% - var(--smoke-x, 60px)),
+      transparent
+    ),
+    linear-gradient(
+      transparent,
+      #000 var(--smoke-y, 18px),
+      #000 calc(100% - var(--smoke-y, 18px)),
+      transparent
+    );
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--smoke-y, 18px)) calc(-1 * var(--smoke-x, 60px));
+  pointer-events: none;
+  background: rgb(var(--smoke-rgb, 4 4 4) / calc(var(--smoke, 0.7) * var(--ui-smoke-strength)));
+  -webkit-mask: var(--smoke-fade);
+  -webkit-mask-composite: source-in;
+  mask: var(--smoke-fade);
+  mask-composite: intersect;
+}
+/* On these surfaces the chosen button glows like an ember and the rest are only words. */
+:where(
+  .story-card,
+  .story-satchel,
+  .resolution-paper,
+  .document-reader.is-diegetic,
+  .notebook-controls,
+  .vp-panel,
+  .gl-screen,
+  .pause,
+  .taxi-skip
+) {
+  --ui-tape-fringe: var(--ui-smoke-shadow);
+  --ui-control-bg: transparent;
+  --ui-select-bg: var(--ui-ember);
+  --ui-select-text: #fbf3e4;
+  --ui-primary-bg: var(--ui-ember);
+  --ui-primary-text: #fbf3e4;
+  --ui-primary-hover: var(--ui-ember-hot);
+  --ui-primary-hover-text: #fffaf0;
+  --ui-text: #e6dfcf;
+  --ui-muted: var(--ui-quiet);
+  --ui-focus: var(--ui-ochre);
+}
+:where(
+    .story-card,
+    .story-satchel,
+    .resolution-paper,
+    .document-reader.is-diegetic,
+    .vp-panel,
+    .gl-screen
+  )
+  .ui-button-primary {
+  padding-inline: 2.6em;
+}
+/* Keys, outlined the way they are printed on a keyboard. */
+kbd {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 1.75em;
+  margin-inline: 0.14em;
+  padding: 0 0.4em;
+  border: 1px solid rgb(230 223 207 / 0.7);
+  border-radius: 3px;
+  background: rgb(4 4 4 / 0.35);
+  color: #e6dfcf;
+  font: 700 0.84em / 1.5 var(--ui-font-body);
+  letter-spacing: 0;
+  text-align: center;
+  text-shadow: none;
+}
+
 /* One primary action treatment, remapped by the paper surface above. */
 .ui-button.ui-button-primary {
   border-color: var(--ui-primary-border);
@@ -400,7 +539,6 @@ textarea {
 /* Screen headings: the title's heavy tape capitals over a short red bar. */
 .welcome-dialog h2,
 .welcome-error h1,
-.story-satchel h2,
 .requirements h1,
 .render-stall h1 {
   margin: 0 0 var(--ui-space-6);
@@ -412,7 +550,6 @@ textarea {
 }
 .welcome-dialog h2::after,
 .welcome-error h1::after,
-.story-satchel h2::after,
 .requirements h1::after,
 .render-stall h1::after {
   content: "";
@@ -504,33 +641,6 @@ textarea {
   }
 }
 
-:where(
-    .welcome,
-    .story-hint,
-    .road-stealth-status,
-    .story-card,
-    .story-satchel,
-    .notebook-controls,
-    .document-reader,
-    .notebook-reader,
-    .resolution,
-    .taxi-skip
-  )
-  kbd {
-  display: inline-block;
-  min-width: 1.2em;
-  padding: 0.12em 0.45em;
-  border: 1px solid var(--ui-border);
-  border-bottom: 2px solid var(--ui-accent);
-  border-radius: var(--ui-radius);
-  color: inherit;
-  font: 700 0.9em / 1.35 var(--ui-font-tape);
-  letter-spacing: 0.06em;
-  text-align: center;
-  vertical-align: 0.04em;
-  white-space: nowrap;
-}
-
 @media (prefers-reduced-motion: reduce) {
   :root {
     --ui-motion-fast: 0ms;
@@ -541,4 +651,19 @@ textarea {
   .ui-osd span {
     animation: none;
   }
+}
+
+/* Nothing else is on Sora's mind while the lock is in her hands, or while the game is paused. */
+body:has(:is(.gl-screen, .pause.shown))
+  :is(
+    .story-objectives,
+    .story-hint,
+    .story-saving,
+    .satchel-hud-badge,
+    .survival-gear,
+    .survival-meter,
+    .ep1-clock-card,
+    .ep1-watch-glance
+  ) {
+  visibility: hidden;
 }

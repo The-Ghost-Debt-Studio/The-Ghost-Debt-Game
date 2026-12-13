@@ -14,7 +14,7 @@
   z-index: var(--ui-z-caught);
   display: grid;
   place-items: center;
-  background: var(--ui-overlay-bg);
+  background: radial-gradient(ellipse at 50% 50%, rgb(20 3 2/0.9), rgb(4 4 4/0.5));
   color: var(--ui-text);
   pointer-events: none;
 }
@@ -26,10 +26,13 @@
   font: 800 clamp(1.75rem, 1.2rem + 2vw, 2.75rem) / 1.15 var(--ui-font-tape);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  text-shadow:
-    2.5px 0 rgb(255 30 50 / 0.5),
-    -2.5px 0 rgb(0 210 255 / 0.4);
+  text-shadow: var(--ui-smoke-shadow);
   text-align: center;
   white-space: pre-line;
   text-wrap: balance;
+  position: relative;
+  isolation: isolate;
+  color: var(--ui-warning);
+  --smoke-x: 200px;
+  --smoke-y: 90px;
 }
