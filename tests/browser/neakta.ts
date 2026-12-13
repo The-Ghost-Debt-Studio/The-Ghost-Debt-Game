@@ -43,6 +43,9 @@ async function run(): Promise<void> {
       await new Promise<void>((done) => game.scene.onAfterRenderObservable.addOnce(() => done()));
   };
   const look = async (feet: Vector3, at: Vector3, lamp = true) => {
+    // The ritual plays on into the dawn, and nothing haunts after that.
+    if (game.flags.get("ep1.seal1.broken", false))
+      status.textContent = "The ritual has ended this night: reload the page to play the others.";
     game.stopInspecting();
     feet.y = act.border.groundAt(feet.x, feet.z);
     const d = at.subtract(feet.add(new Vector3(0, 1.58, 0)));

@@ -83,4 +83,21 @@ describe("chase music", () => {
     run(chase, 10, 4, true);
     expect(cries.reduce((n, cry) => n + cry.plays, 0)).toBe(cried);
   });
+
+  it("is cut dead while the Krasue is out of sight or feeling for her, and comes back at once", async () => {
+    const { chase, drums, strings, cries } = await music();
+    run(chase, 4, 4);
+    const before = cries.reduce((n, c) => n + c.plays, 0);
+    expect(drums.volume).toBeGreaterThan(0.3);
+    const stops = drums.stops;
+    for (let t = 0; t < 3; t += 0.05)
+      chase.update(0.05, { from, distance: 4, paused: false, hush: true });
+    // In the first moment of it, not faded, and not asked for again.
+    expect(drums.stops).toBe(stops + 1);
+    expect(cries.reduce((n, c) => n + c.plays, 0)).toBe(before);
+    const plays = strings.plays;
+    run(chase, 0.5, 4);
+    expect(strings.plays).toBe(plays + 1);
+    expect(drums.volume).toBeGreaterThan(0.3);
+  });
 });

@@ -27,7 +27,8 @@ const smooth = (a: number, b: number, v: number): number => {
 /**
  * The first time Sora looks at his shrine by the south gate (the user, December 2026: "just show
  * him stand next to the shrine for 1 or 2s"): the night falls silent, her flame sinks, and
- * slow lightning finds him standing beside it, huge and quite still, looking at her. His words come
+ * one pulse of lightning behind him finds him standing beside it, huge and quite still: an outline,
+ * hardly a face, gone before she is sure of it ("too clear and too long to see"). His words come
  * once in the whole game and only as a subtitle ("remove the voice, just use scary sound effect"):
  * what is heard is one sound that rises through the dark and breaks as she sees him. The dark takes
  * him back, her flame returns, and she asks herself what he meant. What he is owed she only learns
@@ -48,14 +49,14 @@ export const SHOUT_TIMES = {
   forming: 0.95,
   rise: 1.35,
   hit: 1.5,
-  lit: 1.85,
-  voice: 1.8,
-  ebb: 3.5,
-  dim: 4.5,
-  gone: 4.8,
-  relight: 4.9,
-  narrate: 6.2,
-  end: 6.7,
+  lit: 1.8,
+  voice: 1.75,
+  ebb: 2,
+  dim: 2.6,
+  gone: 2.9,
+  relight: 3,
+  narrate: 4.6,
+  end: 5,
 } as const;
 /** How far into its sound the dread breaks (make-ep1-neakta-audio.mjs: BREAK): on his `hit`. */
 export const DREAD_BREAK = 1.3;
@@ -70,7 +71,7 @@ export function shoutMoment(t: number): { storm: number; there: number; wick: nu
   const waver = 0.9 + 0.07 * Math.sin(t * 9.1) + 0.03 * Math.sin(t * 23.7);
   return {
     storm: ramp(at.rise, at.lit) * (1 - ramp(at.ebb, at.dim)) * waver,
-    there: ramp(at.forming, at.rise + 0.15) * (1 - ramp(at.dim - 0.35, at.gone)),
+    there: ramp(at.forming, at.rise + 0.15) * (1 - ramp(at.dim - 0.15, at.gone)),
     wick: 1 - (1 - EMBER_FLAME) * ramp(0, at.dark) * (1 - ramp(at.relight, at.end)),
   };
 }
@@ -96,25 +97,80 @@ export const SEAT = { x: 4.27, y: 0.735, z: 34.9 } as const;
 /** How near she must be for it to begin (m), and how far off before he may be back on it. */
 export const SEAT_REACH = { near: 5.5, away: 15 } as const;
 /**
- * After a wrong offering (s): her flame sinks (`dark`), stone drags on stone (`stone`), and bare feet
- * go past her in the dark, one every `every` from `step`. Her flame climbs back (`relight`) while
- * he is still walking: the seat is empty and the wet prints go off the way the steps did.
+ * After a wrong offering (s). Nothing in it is switched on or off (the user, December 2026: "not good
+ * and smooth at all"):
+ *
+ * - her flame sinks to half (`low`), and in front of her the stone figure turns on its seat, slowly,
+ *   grinding, until it faces her (`turn` to `turned`). It stops, and so does every other sound;
+ * - the flame goes down to an ember (`sinks` to `dark`) and takes him with it (`fades` to `gone`);
+ * - bare feet come out past her in the dark, one every `every` from `step`, and stop (`STOPS`); he lets out
+ *   one slow breath over her (`breath`);
+ * - her flame climbs back (`relight` to `full`). The blow falls when she sees the seat is empty, not
+ *   before; `on` seconds after it, or at `anyway` if she never looks, he walks on into the village.
  */
 export const SEAT_TIMES = {
   wait: 2.4,
-  dark: 1.1,
-  stone: 1,
-  empty: 1.5,
-  step: 2.7,
-  every: 0.7,
-  relight: 5,
-  end: 6.6,
+  low: 1.1,
+  turn: 0.7,
+  turned: 2.9,
+  sinks: 3.3,
+  dark: 3.9,
+  fades: 3.5,
+  gone: 4.1,
+  step: 4.5,
+  every: 0.72,
+  breath: 7.95,
+  relight: 8.9,
+  full: 9.9,
+  on: 2.6,
+  anyway: 12.5,
+  end: 24,
 } as const;
+/** How many steps he takes before he stops beside her. */
+export const STOPS = 5;
+/** Her flame while he turns: enough to see him by. */
+const HALF_FLAME = 0.5;
+/** How far round he can turn on his seat (rad). */
+export const SEAT_TURN = 0.62;
 
-/** Her flame, 0-1, `t` seconds in. */
-export function seatWick(t: number): number {
+/**
+ * How far he has turned, 0-1: heavy stone is slow to start, hesitates, and comes on again, but never
+ * stops dead or jumps. make-ep1-neakta-audio.mjs grinds at the rate this moves.
+ */
+export function seatTurned(t: number): number {
   const at = SEAT_TIMES;
-  return 1 - (1 - EMBER_FLAME) * smooth(0, at.dark, t) * (1 - smooth(at.relight, at.end, t));
+  const k = (t - at.turn) / (at.turned - at.turn);
+  return 0.38 * smooth(0, 0.52, k) + 0.62 * smooth(0.36, 1, k);
+}
+
+/** At `t`: her flame, and how much of him is there, both 0-1. */
+export function seatMoment(t: number): { wick: number; there: number } {
+  const at = SEAT_TIMES;
+  const down =
+    (1 - HALF_FLAME) * smooth(0, at.low, t) +
+    (HALF_FLAME - EMBER_FLAME) * smooth(at.sinks, at.dark, t);
+  return {
+    wick: 1 - down * (1 - smooth(at.relight, at.full, t)),
+    there: 1 - smooth(at.fades, at.gone, t),
+  };
+}
+
+/** What a step of his does to her flame `since` seconds after it: a shiver, 0-1, and gone. */
+export function stepShiver(since: number): number {
+  if (since < 0 || since > 0.6) return 0;
+  return smooth(0, 0.06, since) * (1 - smooth(0.06, 0.6, since));
+}
+
+/** When step `i` falls, if he walks on at `on`. */
+export function stepAt(i: number, on: number): number {
+  const at = SEAT_TIMES;
+  return i < STOPS ? at.step + i * at.every : on + (i - STOPS) * at.every;
+}
+
+/** Whether the seat is in plain sight: `heading` as Math.atan2(x, z). */
+export function seesSeat(feet: Flat, heading: number): boolean {
+  const off = wrap(Math.atan2(SEAT.x - feet.x, SEAT.z - feet.z) - heading);
+  return Math.abs(off) < 0.5;
 }
 
 /** Out of the shrine's front, close by where she kneels, and on into the village. */

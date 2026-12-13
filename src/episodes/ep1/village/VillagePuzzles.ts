@@ -68,6 +68,10 @@ export class VillagePuzzles {
   private clockHourHand: TransformNode | null = null;
   private clockMinuteHand: TransformNode | null = null;
   private clockTickTimer = 0;
+  /** The barber's radio is knocking out its number. */
+  get knocking(): boolean {
+    return this.radioKnockTimer >= 0;
+  }
   private radioKnockTimer = -1;
   private radioKnocksLeft = 0;
   private radioKnocksPaused = 0;

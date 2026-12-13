@@ -316,6 +316,11 @@ export class VillageLights {
     this.flickerBurstRemaining = Math.max(this.flickerBurstRemaining, this.blackoutRemaining + 0.7);
   }
 
+  /** How brightly one of the village's own lamps burns, 0-1, near or far. */
+  setPractical(name: string, level: number): void {
+    this.practicalLevels.set(name, level);
+  }
+
   /** The flames near her gutter for a while, without going out (shared/motion/flicker.ts). */
   flickerBurst(seconds = 0.9): void {
     this.flickerBurstRemaining = Math.max(this.flickerBurstRemaining, seconds);
@@ -345,7 +350,11 @@ export class VillageLights {
       const meta = this.flameMeta[i];
       const d2 = Vector3.DistanceSquared(eyePos, light.position);
       // Skip per-frame flicker trig on distant flames deep in the fog (> 36 m away)
-      if (d2 > 1296 && !meta.funeral) continue;
+      if (d2 > 1296 && !meta.funeral) {
+        const level = this.practicalLevels.get(light.name);
+        if (level !== undefined) light.intensity = meta.base * level * 0.9;
+        continue;
+      }
       const p = this.phases[i];
       const hanging = !meta.funeral
         ? 1

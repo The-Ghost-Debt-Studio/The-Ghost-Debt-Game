@@ -11,6 +11,9 @@ export type VillageSfxKind =
   | "preayStep"
   | "neakTaDread"
   | "neakTaStone"
+  | "neakTaWatch"
+  | "neakTaBreath"
+  | "neakTaEmpty"
   | "neakTaStep"
   | "ghostWhisper"
   | "ghostRattle"
@@ -139,6 +142,44 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       maxDistance: 60,
       rolloffFactor: 0.5,
       volume: 1.9,
+    },
+  },
+  // Strings drawn tight as his stone turns, cut off as it stops: nowhere in particular.
+  neakTaWatch: {
+    clips: ["sfx_ep1_neakta_watch"],
+    bus: "ui",
+    copies: 1,
+    options: {
+      panning: "equalpower",
+      minDistance: 14,
+      maxDistance: 60,
+      rolloffFactor: 0.5,
+      volume: 0.8,
+    },
+  },
+  neakTaBreath: {
+    clips: ["sfx_ep1_neakta_breath"],
+    bus: "threat",
+    copies: 1,
+    options: {
+      panning: "HRTF",
+      minDistance: 2.5,
+      maxDistance: 20,
+      rolloffFactor: 0.8,
+      volume: 1.2,
+    },
+  },
+  // She sees his seat is empty: dry and at full weight, as the dread is.
+  neakTaEmpty: {
+    clips: ["sfx_ep1_neakta_empty"],
+    bus: "ui",
+    copies: 1,
+    options: {
+      panning: "equalpower",
+      minDistance: 14,
+      maxDistance: 60,
+      rolloffFactor: 0.5,
+      volume: 1.7,
     },
   },
   neakTaStone: {

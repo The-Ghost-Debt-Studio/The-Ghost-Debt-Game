@@ -15,8 +15,11 @@ import {
 import type { NeakTa } from "../entities/NeakTa";
 
 /** His own lights at the height of the lightning. */
-const EMBER = 30;
-const RIM = 22;
+const EMBER = 5;
+const RIM = 20;
+/** He is a shape against the lightning, and it is a weak one: never a face to be sure of. */
+const SHADE = 0.2;
+const STORM = 0.62;
 /** Just enough of him to draw: the GPU gets him ready in the first dark second, not in the flash. */
 const UNSEEN = 0.004;
 /** And never quite solid, so that he is drawn the same way from first to last. */
@@ -55,6 +58,7 @@ export class NeakTaShout {
     this.eye.copyFrom(this.game.camera.globalPosition);
     this.figure.place(this.at, this.eye, SHOUT_SCALE);
     this.figure.fade(UNSEEN);
+    this.figure.shade(SHADE);
     this.figure.setEnabled(true);
     this.audio?.triggerVacuum(SHOUT_TIMES.relight, 0.04);
   }
@@ -65,7 +69,7 @@ export class NeakTaShout {
     const t = this.since;
     const { storm, there, wick } = shoutMoment(t);
     this.lights.wick = wick;
-    this.lights.storm.hold = storm;
+    this.lights.storm.hold = storm * STORM;
     if (t < SHOUT_TIMES.gone) {
       this.eye.copyFrom(this.game.camera.globalPosition);
       // Until he can be seen he keeps facing her; after that only his eyes are on her.
@@ -97,5 +101,6 @@ export class NeakTaShout {
     this.lights.storm.hold = null;
     this.figure.setEnabled(false);
     this.figure.fade(1);
+    this.figure.shade(1);
   }
 }

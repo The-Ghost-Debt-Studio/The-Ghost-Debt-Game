@@ -15,6 +15,10 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 
 export type VillageHauntId =
   | "road"
+  | "shopSteps"
+  | "barberShadow"
+  | "tailorShadow"
+  | "shopLamps"
   | "well"
   | "hut"
   | "walkway"
@@ -110,6 +114,8 @@ export const POURS = [0, 3.4, 7.6, 11.2, 15.9] as const;
 
 /** Her lamp reaching the well: nobody, and the bowl going over the edge; the cloth wet. */
 export const WELL_FOUND = 5.2;
+/** Sora this far from it (m): the pouring stops. */
+export const WELL_LEFT = 30;
 
 /** The servants' hut's ladder (farmstead.servants_hut): she stands at its foot, facing it. */
 export const HUT_SPOT = new Vector3(39.55, 0, -34.45);
@@ -132,9 +138,9 @@ export const HUT_LAMP_LIGHT = "hut_lamp";
 export const HUT_COMB = { x: 39.93, z: -35.82, top: 2.08, bottom: 1.66 } as const;
 /**
  * The combing goes on until Sora, within `watch` m, has looked at it for `seen` s, or is nearer
- * than `near`: the comb drops, and the lamp goes out. With her back to it, it ends at `giveUp` s.
+ * than `near`: the comb drops, and the lamp goes out. Gone off past `left` m, it has not happened. With her back to it, it ends at `giveUp` s.
  */
-export const HUT = { watch: 5.2, seen: 1.3, near: 2.2, giveUp: 45 } as const;
+export const HUT = { watch: 5.2, seen: 1.3, near: 2.2, left: 22, giveUp: 45 } as const;
 
 /** The covered walkway from the kitchen house to the house's west gallery (farmstead.WALKWAY). */
 export const WALKWAY = {

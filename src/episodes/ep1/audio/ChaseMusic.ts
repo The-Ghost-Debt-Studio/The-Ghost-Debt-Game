@@ -11,6 +11,8 @@ export interface ChaseState {
   distance: number;
   /** Stills everything: a menu, a cutscene, the fade after a catch. */
   paused: boolean;
+  /** Not a note while this holds: cut dead, not faded (the Krasue gone dark, or over Sora's head). */
+  hush?: boolean;
 }
 
 /** Loudness of the two loops, 0–1, for a hunter `distance` metres away. */
@@ -73,7 +75,12 @@ export class ChaseMusic {
     }
   }
 
-  update(dt: number, { from, distance, paused }: ChaseState): void {
+  update(dt: number, { from, distance, paused, hush = false }: ChaseState): void {
+    if (hush) {
+      if (this.playing) this.stop();
+      this.nextCry = Math.max(this.nextCry, 2);
+      return;
+    }
     const on = !!from && !paused;
     const want = chaseMix(on ? distance : null);
     for (const part of ["drums", "strings"] as const) {

@@ -15,7 +15,18 @@ import {
   inKrasueTerritory,
   inPathBlockadeZone,
 } from "@/episodes/ep1/data/krasue";
-import { krasueLament, krasueShriek, krasueSting } from "@/audio/sounds/krasueSounds";
+import {
+  MAW,
+  krasueBurst,
+  krasueDriven,
+  krasueFeeding,
+  krasueLament,
+  krasueMaw,
+  krasueShriek,
+  krasueSnarl,
+  krasueSniff,
+  krasueSting,
+} from "@/audio/sounds/krasueSounds";
 import { rms, seededRandom } from "@/audio/synth";
 
 function tick(
@@ -243,6 +254,46 @@ describe("Krasue audio", () => {
       }
     });
   }
+});
+
+describe("the sounds of her chase", () => {
+  const rate = 16000;
+  const part = (s: Float32Array, from: number, to: number) => rms(s, from * rate, to * rate);
+
+  for (const make of [krasueFeeding, krasueSniff, krasueSnarl, krasueBurst, krasueDriven])
+    it(`${make.name} is audible, finite, the same each time, and under its peak`, () => {
+      const s = make(rate, seededRandom(25));
+      expect(s.every(Number.isFinite)).toBe(true);
+      expect(s.every((x) => Math.abs(x) <= 0.95)).toBe(true);
+      expect(rms(s)).toBeGreaterThan(0.02);
+      expect(s).toEqual(make(rate, seededRandom(25)));
+    });
+
+  it("bursts at once, and is loudest as she passes", () => {
+    const s = krasueBurst(rate, seededRandom(3));
+    expect(part(s, 0, 0.1)).toBeGreaterThan(0.03);
+    expect(part(s, 0.85, 1)).toBeGreaterThan(part(s, 0.1, 0.3));
+    expect(part(s, 2, 2.5)).toBeLessThan(0.25 * part(s, 0.85, 1));
+  });
+
+  it("surges from a growl to a shriek", () => {
+    const s = krasueSnarl(rate, seededRandom(3));
+    expect(part(s, 0.8, 1.1)).toBeGreaterThan(1.3 * part(s, 0.05, 0.3));
+  });
+
+  it("catches Sora with one blow, cut off with the picture", () => {
+    for (const side of krasueMaw(rate, seededRandom(5))) {
+      expect(side.every(Number.isFinite)).toBe(true);
+      const blow = part(side, MAW.strikes, MAW.strikes + 0.2);
+      expect(blow).toBeGreaterThan(0.15);
+      expect(part(side, 0, MAW.strikes * 0.8)).toBeLessThan(0.3 * blow);
+      // Only something low goes on: next to nothing changes from one sample to the next.
+      let step = 0;
+      for (let i = Math.round((MAW.cut + 0.1) * rate); i < side.length; i++)
+        step = Math.max(step, Math.abs(side[i] - side[i - 1]));
+      expect(step).toBeLessThan(0.03);
+    }
+  });
 });
 
 describe("Krasue giving way to another haunting", () => {

@@ -46,6 +46,7 @@ import type { WardStationId } from "../data/villagePuzzles";
 import { HousePoltergeist } from "./HousePoltergeist";
 import { PreaySightings } from "./PreaySightings";
 import { RoadLife } from "./RoadLife";
+import { ShopHaunts } from "./ShopHaunts";
 import { VigilWrongness } from "./VigilWrongness";
 
 /** He has stood by his shrine and claimed his debt (NeakTaShout). */
@@ -60,7 +61,8 @@ export type VillageMistake = "ward" | "cord" | "clock";
  * "like a cartoon": the same recipe each time (a hush, the ghost up close, a neck crack, a
  * rush, the lamp cut, a hit, a gasp, a jolt), every 24 seconds, the ghost spawned wherever
  * Sora looked. Now:
- * 1. the road: the shops' keepers close up ahead of her, never seen (RoadLife);
+ * 1. the road: the shops stand open and lit with nobody in them (RoadLife), and somebody's
+ *    shadow, footsteps and scissors (ShopHaunts);
  * 2. the shrine inside the gate: the first time she looks at it the Neak Ta is standing beside it
  *    in slow lightning, once, and wants to be paid back (NeakTaShout);
  * 3. the vigil: the thread, the monks' cup and cushion, her shadow on the cloth, the
@@ -76,6 +78,7 @@ export type VillageMistake = "ward" | "cord" | "clock";
  */
 export class VillageHorrorDirector {
   readonly road: RoadLife;
+  readonly shops: ShopHaunts;
   readonly sightings: PreaySightings;
   readonly poltergeist: HousePoltergeist;
   readonly vigilWrong: VigilWrongness;
@@ -120,6 +123,9 @@ export class VillageHorrorDirector {
     private readonly screens: readonly LeafScreen[] = [],
   ) {
     this.road = new RoadLife(game);
+    this.shops = new ShopHaunts(game, lights, villageAudio);
+    this.shops.sees = (point, open, cone) => this.sees(point, open, cone);
+    this.shops.onScare = () => (this.lastStir = this.lastDetail = this.time);
     this.sightings = new PreaySightings(
       game,
       lights,
@@ -143,6 +149,7 @@ export class VillageHorrorDirector {
   async load(): Promise<void> {
     await Promise.all([
       this.road.load(),
+      this.shops.load(),
       this.sightings.load(),
       this.vigilWrong.load(),
       this.jar.load(),
@@ -156,10 +163,12 @@ export class VillageHorrorDirector {
     const restoreSightings = this.sightings.prepareWarm();
     const restoreJar = this.jar.prepareWarm();
     const restoreSeat = this.neakTaSeat.prepareWarm();
+    const restoreShops = this.shops.prepareWarm();
     return () => {
       restoreSightings();
       restoreJar();
       restoreSeat();
+      restoreShops();
     };
   }
 
@@ -167,6 +176,7 @@ export class VillageHorrorDirector {
   get active(): boolean {
     return (
       this.sightings.active ||
+      this.shops.active ||
       this.jar.active ||
       this.vigilWrong.shadowShowing ||
       this.neakTaSeat.active ||
@@ -209,6 +219,9 @@ export class VillageHorrorDirector {
     const feet = g.player.feet;
     g.camera.getDirectionToRef(Vector3.Forward(), this.forward);
     this.road.update(dt);
+    const occupied =
+      g.satchel.isOpen || !!g.sketchbook?.isOpen || !!g.sketchbook?.isBusy || !!g.inspecting;
+    this.shops.update(dt, occupied);
     this.poltergeist.update(dt);
     this.vigilWrong.update(dt, feet);
     this.jar.update(dt);
@@ -223,6 +236,7 @@ export class VillageHorrorDirector {
       this.lastStir = this.time;
       this.neakTaSeat.cancel();
       this.neakTaShout.cancel();
+      this.shops.cancel();
       return;
     }
     this.neakTaSeat.update(dt);
@@ -237,14 +251,12 @@ export class VillageHorrorDirector {
     }
     if (this.active || this.poltergeist.active || this.vigilWrong.stirring)
       this.lastStir = this.time;
-    const occupied =
-      suppressed ||
-      g.satchel.isOpen ||
-      !!g.sketchbook?.isOpen ||
-      !!g.sketchbook?.isBusy ||
-      !!g.inspecting;
-    this.free = occupied ? 0 : this.free + dt;
-    if (suppressed || g.threatActive || g.hiding || this.time < PACE.opening) return;
+    this.free = suppressed || occupied ? 0 : this.free + dt;
+    if (suppressed || g.threatActive || g.hiding) return;
+
+    // 1. The road's empty shops answer what she does there, not the night's clock (ShopHaunts).
+    if (!occupied) this.shops.begin(dt);
+    if (this.time < PACE.opening) return;
 
     if (this.neakTaDue > 0 && !this.active) {
       // Once the offering's panel is closed, and only while she is still before the shrine.
@@ -446,13 +458,13 @@ export class VillageHorrorDirector {
     return clear >= 2;
   }
 
-  /** Is this point well inside Sora's view (not its edge), with nothing in front of it? */
-  private sees(point: Vector3): boolean {
+  /** Is this point well inside Sora's view (not its edge: `cone`), with nothing in front of it? */
+  private sees(point: Vector3, open = false, cone = 0.84): boolean {
     const eye = this.game.camera.globalPosition;
     point.subtractToRef(eye, this.sightTo);
     const distance = this.sightTo.length();
-    if (Vector3.Dot(this.sightTo, this.forward) < 0.84 * distance) return false;
-    return !behindLeaves(eye, point, this.screens) && this.unwalled(eye, point);
+    if (Vector3.Dot(this.sightTo, this.forward) < cone * distance) return false;
+    return !behindLeaves(eye, point, this.screens) && (open || this.unwalled(eye, point));
   }
 
   /** Sora never looked: it has not happened, and will be tried again (three times at the most). */
@@ -484,6 +496,7 @@ export class VillageHorrorDirector {
   /** The seal is broken: whoever is out is gone at once, and no one comes again. */
   layToRest(): void {
     this.over = true;
+    this.shops.cancel();
     this.neakTaSeat.cancel();
     this.neakTaSeat.giveBack();
     this.neakTaShout.cancel();
@@ -496,6 +509,7 @@ export class VillageHorrorDirector {
   stop(): void {
     this.layToRest();
     this.vigilWrong.stop();
+    this.shops.stop();
   }
 
   /**
@@ -505,6 +519,9 @@ export class VillageHorrorDirector {
   stage(
     beat:
       | "shout"
+      | "barberShadow"
+      | "tailorShadow"
+      | "shopLamps"
       | "well"
       | "wellAftermath"
       | "hut"
@@ -524,6 +541,11 @@ export class VillageHorrorDirector {
       | "power",
   ): void {
     switch (beat) {
+      case "barberShadow":
+      case "tailorShadow":
+      case "shopLamps":
+        this.shops.stage(beat);
+        break;
       case "shout":
         this.neakTaShout.begin();
         break;

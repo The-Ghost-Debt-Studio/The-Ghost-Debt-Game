@@ -28,6 +28,7 @@ import {
   PHOTO_DROP_SPOT,
   WARDROBE_KNOCK_SPOT,
   hauntFlag,
+  onHouseFloor,
   type VillageHauntId,
 } from "../data/villageHaunts";
 import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibrary";
@@ -171,6 +172,12 @@ export class HousePoltergeist {
     return this.runs.length > 0;
   }
 
+  /** Sora has gone off, out of the room or down the stairs: it does not go on without her. */
+  private leftBehind(at: Vector3, metres: number): boolean {
+    const feet = this.game.player.feet;
+    return !onHouseFloor(feet) || Math.hypot(feet.x - at.x, feet.z - at.z) > metres;
+  }
+
   update(dt: number): void {
     this.time += dt;
     this.rockChair(dt);
@@ -237,7 +244,8 @@ export class HousePoltergeist {
         door.position.x = restPos.x - shake * 0.0055;
         door.rotation.y = restRotY + shake * 0.012;
       }
-      const over = ends >= 0 ? t - ends > 2.2 : notice.missed;
+      const over =
+        ends >= 0 ? t - ends > 2.2 : notice.missed || this.leftBehind(DOOR_KNOCK_SPOT, 6.5);
       if (!over) return false;
       if (door && restPos) {
         door.position.copyFrom(restPos);
@@ -321,7 +329,7 @@ export class HousePoltergeist {
           swings++;
           this.villageAudio?.play("panelTap", hung, 0.9);
         }
-        if (notice.missed) {
+        if (notice.missed || this.leftBehind(hung, 4.5)) {
           this.onMissed("photoDrop");
           return true;
         }
@@ -392,7 +400,7 @@ export class HousePoltergeist {
         const rock = 0.16 * over * Math.sin(elapsed * 5.2);
         const tilt = tipped * 0.45 * over + rock;
         this.bowlRoot.rotationQuaternion = Quaternion.FromEulerAngles(0, 0, tilt);
-        if (notice.missed && Math.abs(rock) < 0.02) {
+        if ((notice.missed || this.leftBehind(shelf, 6)) && Math.abs(rock) < 0.02) {
           this.onMissed("bowlClatter");
           return true;
         }

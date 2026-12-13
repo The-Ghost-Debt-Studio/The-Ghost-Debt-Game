@@ -130,6 +130,73 @@ function footPressure(u: number, v: number): number {
   );
 }
 
+/** Smooth noise (0-1) over a print twice as long as it is wide, `cells` across. */
+function valueNoise(cells: number, rand: () => number): (u: number, v: number) => number {
+  const values = Array.from({ length: (cells + 1) * (2 * cells + 1) }, () => rand());
+  const at = (a: number, b: number) => values[b * (cells + 1) + a];
+  return (u, v) => {
+    const x = u * cells;
+    const y = v * 2 * cells;
+    const i = Math.min(cells - 1, Math.floor(x));
+    const j = Math.min(2 * cells - 1, Math.floor(y));
+    const fx = smooth(0, 1, x - i);
+    const fy = smooth(0, 1, y - j);
+    const top = at(i, j) + (at(i + 1, j) - at(i, j)) * fx;
+    const low = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * fx;
+    return top + (low - top) * fy;
+  };
+}
+
+/**
+ * A light, wet, bare foot's print on dry boards: the wood darkened where it drank the water, the
+ * planks still showing through, and a film left shining where her weight was (ShopHaunts).
+ */
+export function boardPrintMaterial(scene: Scene, name: string): PBRMaterial {
+  const mat = new PBRMaterial(name, scene);
+  mat.albedoColor = new Color3(0.016, 0.011, 0.008);
+  mat.metallic = 0;
+  mat.roughness = 0.12;
+  mat.environmentIntensity = 0.8;
+  // No shine where there is no water.
+  mat.useRadianceOverAlpha = false;
+  mat.useSpecularOverAlpha = false;
+  mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+  mat.maxSimultaneousLights = 8;
+  if (typeof document === "undefined") return mat;
+  const w = 192;
+  const h = 384;
+  const rand = seededRandom(27103);
+  const coarse = valueNoise(9, rand);
+  const fine = valueNoise(48, rand);
+  const drops = Array.from({ length: 22 }, () => [
+    rand(),
+    0.04 + rand() * 0.92,
+    0.006 + rand() ** 2 * 0.016,
+  ]);
+  const tex = new DynamicTexture(`T_${name}`, { width: w, height: h }, scene, true);
+  const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
+  const image = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const u = (x + 0.5) / w;
+      const v = (y + 0.5) / h;
+      const k = footPressure(u, v) + 0.18 * (coarse(u, v) - 0.5) + 0.18 * (fine(u, v) - 0.5);
+      // It runs a little way along the grain before it dries.
+      const grain = 0.86 + 0.28 * fine(u, v * 0.12);
+      let wet = (0.52 * smooth(0.2, 0.4, k) + 0.38 * smooth(0.45, 0.95, k)) * grain;
+      for (const [du, dv, r] of drops)
+        wet = Math.max(wet, 0.5 * (1 - smooth(r * 0.6, r, Math.hypot(u - du, (v - dv) * 2))));
+      const edge = Math.min(1, Math.min(x, w - 1 - x, y, h - 1 - y) / 8);
+      image.data.set([255, 255, 255, 255 * wet * edge], (y * w + x) * 4);
+    }
+  ctx.putImageData(image, 0, 0);
+  tex.update();
+  tex.hasAlpha = true;
+  mat.albedoTexture = tex;
+  mat.useAlphaFromAlbedoTexture = true;
+  return mat;
+}
+
 /**
  * A heavy foot's print in wet laterite clay: pressed in and wet where his weight was, its edge broken by the leaves it fell on (NeakTaSeat).
  */
@@ -148,23 +215,8 @@ export function mudPrintMaterial(scene: Scene, name: string): PBRMaterial {
   const h = 384;
   const rand = seededRandom(60119);
   // Two sizes of value noise: the broken edge, and the grain of the clay.
-  const grid = (cells: number) => {
-    const values = Array.from({ length: (cells + 1) * (2 * cells + 1) }, () => rand());
-    return (u: number, v: number) => {
-      const x = u * cells;
-      const y = v * 2 * cells;
-      const i = Math.min(cells - 1, Math.floor(x));
-      const j = Math.min(2 * cells - 1, Math.floor(y));
-      const fx = smooth(0, 1, x - i);
-      const fy = smooth(0, 1, y - j);
-      const at = (a: number, b: number) => values[b * (cells + 1) + a];
-      const top = at(i, j) + (at(i + 1, j) - at(i, j)) * fx;
-      const low = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * fx;
-      return top + (low - top) * fy;
-    };
-  };
-  const coarse = grid(11);
-  const fine = grid(42);
+  const coarse = valueNoise(11, rand);
+  const fine = valueNoise(42, rand);
   const pressure = new Float32Array(w * h);
   const height = new Float32Array(w * h);
   for (let y = 0; y < h; y++)

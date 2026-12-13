@@ -4,11 +4,20 @@ import {
   KRASUE_PADDY_PATHS,
   KRASUE_PATH_BLOCKADE,
   KRASUE_ROOFTOP_PATHS,
+  exposedToPaddies,
   rooftopOverheadAnchor,
   type KrasueObstacleMode,
   type PaddyFlightPath,
   type RooftopSide,
 } from "../data/krasue";
+import { KrasueFeast, STUPA_FEAST, type FeastSense } from "./KrasueFeast";
+import { KrasueHunt } from "./KrasueHunt";
+
+export {
+  KRASUE_CATCH_RANGE,
+  KRASUE_HUNT_HIDE_SECONDS,
+  KRASUE_HUNT_MAX_SECONDS,
+} from "./KrasueHunt";
 
 export type KrasueState =
   "dormant" | "drifting" | "alert" | "approaching" | "pass" | "hunting" | "caught" | "retreating";
@@ -22,12 +31,16 @@ export const KRASUE_FIRST_WAIT = 14;
 export const KRASUE_DISTURB_RANGE = 34;
 /** Distance (m) at which an unchecked red-glowing Krasue sweeps past and snuffs Sora's lamp. */
 export const KRASUE_PASS_RANGE = 4.4;
-/** Distance (m) at which a hunting blood-red Krasue catches an exposed player. */
-export const KRASUE_CATCH_RANGE = 1.45;
-/** Seconds Sora must stay crouched motionless in the dark to break a blood-red hunt. */
-export const KRASUE_HUNT_HIDE_SECONDS = 5.5;
-/** Max sustained outdoor chase duration (s) before a hunting Krasue finally rises back into the clouds. */
-export const KRASUE_HUNT_MAX_SECONDS = 34;
+
+/** Somewhere she can fly: not through a house. */
+const openSky = (x: number, z: number) => exposedToPaddies({ x, y: 0, z });
+
+/** Away from the stupas, over the trees behind the garden. */
+const STUPA_PATH: PaddyFlightPath = {
+  id: "stupa_feast",
+  baseRedness: 0,
+  waypoints: [STUPA_FEAST.feeds, STUPA_FEAST.peers, STUPA_FEAST.exit],
+};
 
 /** Evaluates a smooth Catmull-Rom curve across `pts` at segment `seg` and fraction `u` (0..1). */
 function catmullRom(pts: readonly Vector3[], seg: number, u: number, out: Vector3): void {
@@ -100,8 +113,14 @@ export class KrasueBrain {
   /** Active haunted obstacle mode (`"none"` for standard paddy/rooftop patrols). */
   obstacleMode: KrasueObstacleMode = "none";
 
+  /** The chase, while `hunting`. */
+  readonly hunt = new KrasueHunt();
+  /** What she does at the stupas, while `feasting`. */
+  readonly feast = new KrasueFeast();
+  /** The way Sora faces; the encounter keeps it. She comes at her from in front of it. */
+  readonly facing = new Vector3(0, 0, 1);
+
   private stateAge = 0;
-  private chaseAge = 0;
   private waitRemaining = KRASUE_FIRST_WAIT;
   private pathIndex = 0;
   private splineSeg = 0;
@@ -109,6 +128,8 @@ export class KrasueBrain {
   private speed = 2.4;
   private hideProgress = 0;
   private hasPrevEye = false;
+  /** Sora's, evened out over a few frames (m/s). */
+  private playerSpeed = 0;
   private readonly prevEye = new Vector3();
   private readonly passTarget = new Vector3();
   private readonly curveGoal = new Vector3();
@@ -138,6 +159,16 @@ export class KrasueBrain {
     return this.state === "hunting";
   }
 
+  /** At the dead's food, behind the stupas. */
+  get feasting(): boolean {
+    return this.obstacleMode === "stupaFeast" && this.state === "drifting";
+  }
+
+  /** Gone into the dark in the middle of a hunt: not to be drawn, nor heard. */
+  get unseen(): boolean {
+    return this.hunting && this.hunt.unseen;
+  }
+
   /** Starts an immediate blood-red outdoor pursuit from `from` (or current position). */
   startHunt(from?: Vector3): void {
     if (from) this.position.copyFrom(from);
@@ -146,8 +177,7 @@ export class KrasueBrain {
     this.redness = 1;
     this.agitation = 1;
     this.hideProgress = 0;
-    this.chaseAge = 0;
-    this.speed = 3.45;
+    this.hunt.begin();
     this.hunts++;
     this.setState("hunting");
   }
@@ -242,6 +272,46 @@ export class KrasueBrain {
     this.setState("drifting");
   }
 
+  /** Behind the stupas, at what was left there for the dead. */
+  summonFeast(): void {
+    this.rooftopMode = false;
+    this.obstacleMode = "stupaFeast";
+    this.path = STUPA_PATH;
+    this.feast.begin(this.position, this.direction);
+    this.redness = 0;
+    this.agitation = 0;
+    this.hideProgress = 0;
+    this.speed = 1.2;
+    this.sightings++;
+    this.setState("drifting");
+  }
+
+  /** The night at the stupas, frame by frame: what it comes to, she becomes. */
+  private feed(dt: number, sense: FeastSense): void {
+    this.redness += (0 - this.redness) * Math.min(1, dt * 3);
+    const end = this.feast.step(dt, sense, this.position, this.direction);
+    if (end === "on") return;
+    if (end === "left") {
+      // Nobody was there to see it: it was only a light.
+      if (this.feast.secret) this.goDormant();
+      else this.beginRetreat();
+      return;
+    }
+    if (end === "passed") {
+      this.escapes++;
+      this.beginRetreat();
+      return;
+    }
+    this.obstacleMode = "none";
+    if (end === "chased") {
+      this.startHunt();
+      return;
+    }
+    this.agitation = 1;
+    this.alerts++;
+    this.setState("alert");
+  }
+
   /** Folklore counter: thorny bamboo (`បន្លាឫស្សី`) planted across a path or threshold forces an immediate crimson recoil & retreat. */
   repelWithThorns(): boolean {
     if (this.hidden || this.state === "caught") return false;
@@ -262,7 +332,9 @@ export class KrasueBrain {
     playerExposed: boolean,
     playerHiddenInDark = false,
   ): void {
-    dt = Math.max(0, Math.min(dt, 0.05));
+    // The same longest frame as Sora's own steps (PlayerController): with a longer one she gained on
+    // Sora whenever the frame rate fell below 30.
+    dt = Math.max(0, Math.min(dt, 1 / 30));
     this.elapsed += dt;
     this.stateAge += dt;
 
@@ -271,7 +343,8 @@ export class KrasueBrain {
       const horizSpeed =
         Math.hypot(playerEye.x - this.prevEye.x, playerEye.z - this.prevEye.z) / dt;
       playerMoving = horizSpeed > 0.55;
-    }
+      this.playerSpeed += (horizSpeed - this.playerSpeed) * Math.min(1, dt * 14);
+    } else this.playerSpeed = 0;
     this.prevEye.copyFrom(playerEye);
     this.hasPrevEye = true;
 
@@ -281,6 +354,17 @@ export class KrasueBrain {
       // Only build toward a sighting when Sora is actually outdoors in Krasue territory
       if (playerExposed) this.waitRemaining -= dt;
       if (this.waitRemaining <= 0) this.summon();
+      return;
+    }
+
+    if (this.feasting) {
+      this.feed(dt, {
+        eye: playerEye,
+        speed: this.playerSpeed,
+        looking: playerLookingAtKrasue,
+        lampOpen,
+        crouched: playerHiddenInDark,
+      });
       return;
     }
 
@@ -640,53 +724,30 @@ export class KrasueBrain {
     }
 
     if (this.state === "hunting") {
-      // Relentless, sustained blood-red aerial pursuit across open paddies & yard!
-      // Keeps chasing Sora for a long, tense run until she reaches solid indoor shelter,
-      // plants thorny bamboo, or hides crouched & motionless in pitch darkness long enough.
-      this.redness = 1;
-      this.chaseAge += dt;
-      if (this.chaseAge >= KRASUE_HUNT_MAX_SECONDS) {
-        this.escapes++;
-        this.beginRetreat();
-        return;
-      }
       if (!playerExposed) {
         this.escapes++;
         this.beginRetreat();
         return;
       }
-
-      if (!lampOpen && !playerLookingAtKrasue && playerHiddenInDark && !playerMoving) {
-        this.hideProgress += dt;
-        if (this.hideProgress >= KRASUE_HUNT_HIDE_SECONDS) {
-          this.escapes++;
-          this.beginRetreat();
-          return;
-        }
-      } else {
-        this.hideProgress = Math.max(0, this.hideProgress - dt * 1.1);
-      }
-
-      // Predatory chase speed: fast enough to stay right behind a sprinting player & catch walkers,
-      // rubber-banding slightly if she falls far behind so the chase stays thrilling all the way!
-      const farSurge = dist > 11 ? 0.45 : 0;
-      const topSpeed = lampOpen
-        ? 3.95 + farSurge * 0.5
-        : playerHiddenInDark && !playerMoving
-          ? 1.85
-          : 3.38 + farSurge;
-      this.speed += (topSpeed - this.speed) * Math.min(1, dt * 2.4);
-      const sway = Math.sin(this.elapsed * 3.3) * Math.min(0.65, dist * 0.075);
-      const rightX = -this.direction.z;
-      const rightZ = this.direction.x;
-      const goal = new Vector3(
-        playerEye.x + rightX * sway,
-        playerEye.y + 0.14 + Math.sin(this.elapsed * 2.6) * 0.15,
-        playerEye.z + rightZ * sway,
+      const end = this.hunt.step(
+        dt,
+        {
+          eye: playerEye,
+          speed: this.playerSpeed,
+          facing: this.facing,
+          looking: playerLookingAtKrasue,
+          lampOpen,
+          low: playerHiddenInDark,
+          clear: openSky,
+        },
+        this.position,
+        this.direction,
       );
-      this.flyTo(goal, dt * this.speed);
-
-      if (Vector3.Distance(this.position, playerEye) <= KRASUE_CATCH_RANGE) {
+      this.redness += (this.hunt.redness - this.redness) * Math.min(1, dt * 5);
+      if (end === "lost") {
+        this.escapes++;
+        this.beginRetreat();
+      } else if (end === "caught") {
         this.catches++;
         this.setState("caught");
       }
@@ -699,7 +760,9 @@ export class KrasueBrain {
           ? KRASUE_PATH_BLOCKADE.retreatExit
           : this.obstacleMode === "barnAmbush"
             ? KRASUE_BARN_AMBUSH.retreatExit
-            : this.path.waypoints[this.path.waypoints.length - 1].add(new Vector3(0, 4.8, 0));
+            : this.obstacleMode === "stupaFeast"
+              ? STUPA_FEAST.exit
+              : this.path.waypoints[this.path.waypoints.length - 1].add(new Vector3(0, 4.8, 0));
       // If Sora provocatively flashes an open lamp while the Krasue is still glowing red nearby,
       // she snaps back into a deadly pursuit (paddy patrols only, never after a thorn ward repel).
       if (
@@ -729,7 +792,6 @@ export class KrasueBrain {
     this.agitation = 0;
     this.redness = 0;
     this.hideProgress = 0;
-    this.chaseAge = 0;
     this.hasPrevEye = false;
     this.goDormant(KRASUE_DORMANT_MIN * 0.8);
   }
@@ -742,7 +804,6 @@ export class KrasueBrain {
   private beginRetreat(): void {
     this.agitation = 0;
     this.hideProgress = 0;
-    this.chaseAge = 0;
     this.speed = 4.0;
     this.setState("retreating");
   }

@@ -83,6 +83,7 @@ import { leafScreens, type LeafScreen } from "@/shared/sight";
 import { VillageAudio, ep1AudioUrls } from "../audio/VillageAudio";
 import { VillageVoice } from "../audio/VillageVoice";
 import { VillageHorrorDirector } from "../village/VillageHorrorDirector";
+import { partTailorBlind, SHOP_KEPT, wireShopLamps } from "../village/ShopHaunts";
 import { KrasueObstacles } from "../village/KrasueObstacles";
 import { VillagePuzzles } from "../village/VillagePuzzles";
 import { openWalkableShopInteriors } from "../village/openShopInteriors";
@@ -259,6 +260,7 @@ export class ActOne {
         /^ward_solved_/,
         "r6_servants_torn_crate",
         ...FAILING_LAMPS.map((lamp) => lamp.mesh),
+        ...SHOP_KEPT,
       ],
       coarse: { pattern: PLANTS, cellSize: 30 },
       group: (mesh) => {
@@ -326,6 +328,8 @@ export class ActOne {
         movedFlames = applyVillagePropsPass(game.scene, container);
         const shopDetail = applyShopDetailPass(game.scene, container);
         console.info(`[ActOne] ${shopDetail} shop materials given their detail`);
+        partTailorBlind(container);
+        wireShopLamps(container);
         burning.push(...refineVillageIncense(game.scene, container));
         refineHallAltar(game.scene, container);
         refineShrines(game.scene, container);
@@ -639,6 +643,7 @@ export class ActOne {
     if (!actTwo && !game.flags.has("ep1.village.puzzlesActive")) {
       game.flags.set("ep1.village.puzzlesActive", true);
     }
+    this.horror.shops.knocking = () => this.puzzles.knocking;
     this.puzzles = new VillagePuzzles(
       game,
       this.vigil,
@@ -735,6 +740,9 @@ export class ActOne {
       this.voice,
     );
     this.krasue = new KrasueEncounter(game, this.vigil, this.villageAudio, this.voice);
+    // Her light on the stupas, when she is behind them (KrasueFeast.ts). They are meshes of their
+    // own, and have just the one slot to spare.
+    this.krasue.model.lightAround(game.scene.meshes.filter((m) => /^ng_chedei/.test(m.name)));
     this.krasueObstacles = new KrasueObstacles(game, this.krasue, this.villageAudio, (x, z) =>
       this.border.groundAt(x, z),
     );
@@ -1067,7 +1075,7 @@ export class ActOne {
     const dynamicAncestor =
       /^(interact_|krasue|bat_|village_white_ghost|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|jar_face_sok|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cushion|funeral_side_cloth|funeral_fire_pot_realistic|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_)/i;
     const dynamicMesh =
-      /(flame|incense|ember|_cord|well_bowl|well_wet_bricks|well_wet_footprint|fu_bulb|hanging_lamp|lantern|sway|pendulum|lid|door|gate|cloth|cushion|thread|padlock|wing)/i;
+      /(flame|incense|ember|_cord|well_bowl|well_wet_bricks|wet_footprint|fu_bulb|hanging_lamp|lantern|sway|pendulum|lid|door|gate|cloth|cushion|thread|padlock|wing)/i;
     const zoneSkipAncestor =
       /^(krasue|bat_|village_white_ghost|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|jar_face_sok|sok_funeral_body|coffin_close_grip|sok_desk_key|sok_journal_b|broken_thread|thread_frayed|ritual_|ward_solved_|bronze_token|sok_folded_map|sok_sealed_slip|interact_thorny_bamboo|interact_krasue_thorn_post|interact_barn_thorn_post|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|well_wet_footprints|hut_wet_hair_tangle)/i;
     const zoneSkipName =
@@ -1376,7 +1384,7 @@ export class ActOne {
   }
 
   /** Whoever is after Sora now, the nearest of them. */
-  private hunter(eye: Vector3): { from: Vector3 | null; distance: number } {
+  private hunter(eye: Vector3): { from: Vector3 | null; distance: number; hush: boolean } {
     let from: Vector3 | null = null;
     let distance = Infinity;
     const after = (hunting: boolean, at: Vector3) => {
@@ -1390,7 +1398,13 @@ export class ActOne {
       this.krasue.brain.hunting || this.krasue.brain.state === "approaching",
       this.krasue.brain.position,
     );
-    return { from, distance };
+    // Gone into the dark, or feeling for Sora in it: the music holds its breath too.
+    const krasue = this.krasue.brain;
+    const hush =
+      from === krasue.position &&
+      (krasue.unseen || krasue.hunt.phase === "search") &&
+      krasue.hunting;
+    return { from, distance, hush };
   }
 
   private startPrewarmAudio(): NonNullable<ActOne["warmupAudio"]> {
@@ -1587,7 +1601,11 @@ export class ActOne {
     this.ritual.update(dt);
 
     this.horror.update(dt, this.puzzles.uiOpen || this.escape.active || this.krasue.brain.engaged);
-    this.krasue.update(dt, this.horror.active || this.puzzles.uiOpen || this.escape.active);
+    this.krasue.update(
+      dt,
+      this.horror.active || this.puzzles.uiOpen || this.escape.active,
+      this.puzzles.uiOpen,
+    );
     this.hintGuide.update(dt, !this.horror.active && !this.krasue.brain.hunting);
     this.soundscape.update(dt);
 

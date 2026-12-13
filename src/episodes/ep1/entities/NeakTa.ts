@@ -166,6 +166,17 @@ export class NeakTa {
     }
   }
 
+  /** How much light his skin and cloths give back: 1 as he is, near 0 only his outline. */
+  shade(amount: number): void {
+    for (const mesh of this.figure.meshes) {
+      const skin = mesh.material;
+      if (!(skin instanceof PBRMaterial)) continue;
+      IN_THE_DARK.scaleToRef(amount, skin.albedoColor);
+      skin.environmentIntensity = 0.3 * amount;
+      skin.specularIntensity = amount;
+    }
+  }
+
   setEnabled(on: boolean): void {
     this.figure.setEnabled(on);
     if (on) return;

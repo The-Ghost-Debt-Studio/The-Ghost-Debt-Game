@@ -17,7 +17,12 @@ import {
   footprints,
   ritualShadow,
   routeLength,
-  seatWick,
+  seatMoment,
+  seatTurned,
+  seesSeat,
+  stepAt,
+  stepShiver,
+  STOPS,
   shoutDue,
   shoutMoment,
   standoffFor,
@@ -40,13 +45,13 @@ describe("the Neak Ta claiming his debt", () => {
   const toHim = (from: { x: number; z: number }) => heading(from, SHOUT_SPOT);
   const frames = Array.from({ length: Math.ceil(SHOUT_TIMES.end * 60) + 1 }, (_, i) => i / 60);
 
-  it("shows him in full light for about two seconds, his words with him", () => {
+  it("is a glimpse of him: under a second, his words with it", () => {
     const seen = frames.filter((t) => shoutMoment(t).storm > 0.5);
     const seconds = seen[seen.length - 1] - seen[0];
-    expect(seconds).toBeGreaterThan(1.5);
-    expect(seconds).toBeLessThan(2.6);
+    expect(seconds).toBeGreaterThan(0.5);
+    expect(seconds).toBeLessThan(1);
     expect(SHOUT_TIMES.voice).toBeGreaterThan(seen[0]);
-    expect(SHOUT_TIMES.voice).toBeLessThan(SHOUT_TIMES.ebb - 1);
+    expect(SHOUT_TIMES.voice).toBeLessThan(SHOUT_TIMES.ebb);
   });
 
   it("lets its sound rise in the dark and break as he is seen", () => {
@@ -106,16 +111,41 @@ describe("the Neak Ta claiming his debt", () => {
 describe("the Neak Ta's empty seat", () => {
   const ward = { x: 1.3, z: 33.7 };
   const prints = footprints();
-  const end = SEAT_TIMES.step + (prints.length - 1) * SEAT_TIMES.every;
 
-  it("is left only once her flame is down, and found when it comes back", () => {
-    expect(seatWick(0)).toBe(1);
-    expect(SEAT_TIMES.empty).toBeGreaterThan(SEAT_TIMES.dark);
-    expect(seatWick(SEAT_TIMES.empty)).toBeLessThan(0.12);
-    expect(seatWick(SEAT_TIMES.empty)).toBeGreaterThan(0.08);
-    expect(seatWick(SEAT_TIMES.end)).toBe(1);
-    // He is still walking away as the light comes back.
-    expect(end).toBeGreaterThan(SEAT_TIMES.end);
+  it("is left only in the dark, after he has turned to her, and found when the light is back", () => {
+    const at = SEAT_TIMES;
+    expect(seatMoment(0)).toEqual({ wick: 1, there: 1 });
+    // She can see him turn.
+    expect(seatMoment(at.turned).wick).toBeCloseTo(0.5, 2);
+    expect(seatMoment(at.turned).there).toBe(1);
+    expect(seatTurned(at.turned)).toBe(1);
+    expect(seatMoment(at.gone).there).toBe(0);
+    expect(seatMoment(at.gone).wick).toBeLessThan(0.12);
+    expect(seatMoment(at.gone).wick).toBeGreaterThan(0.08);
+    expect(seatMoment(at.full).wick).toBe(1);
+    // He has stopped, and breathed, before she can see.
+    expect(stepAt(STOPS - 1, -1)).toBeLessThan(at.breath);
+    expect(at.breath).toBeLessThan(at.relight);
+  });
+
+  it("has nothing in it that jumps from one frame to the next", () => {
+    const step = 1 / 60;
+    for (let t = 0; t < SEAT_TIMES.end; t += step) {
+      const [now, then] = [seatMoment(t), seatMoment(t + step)];
+      expect(Math.abs(then.wick - now.wick)).toBeLessThan(0.03);
+      expect(Math.abs(then.there - now.there)).toBeLessThan(0.05);
+      expect(seatTurned(t + step) - seatTurned(t)).toBeGreaterThanOrEqual(0);
+      expect(seatTurned(t + step) - seatTurned(t)).toBeLessThan(0.02);
+      expect(Math.abs(stepShiver(t + step) - stepShiver(t))).toBeLessThan(0.45);
+    }
+  });
+
+  it("strikes only when she looks at it", () => {
+    const heading = Math.atan2(SEAT.x - ward.x, SEAT.z - ward.z);
+    expect(seesSeat(ward, heading)).toBe(true);
+    expect(seesSeat(ward, heading + 0.3)).toBe(true);
+    expect(seesSeat(ward, heading + 1)).toBe(false);
+    expect(seesSeat(ward, heading + Math.PI)).toBe(false);
   });
 
   it("leads out of the shrine, close by her, and on into the village", () => {

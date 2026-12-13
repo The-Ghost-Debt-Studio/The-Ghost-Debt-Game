@@ -74,6 +74,8 @@ export class KrasueFlyer {
   /** 0 = sickly emerald-green (drifting/feeding over rice paddies), 1 = deep blood-red (alerted). */
   redness = 0;
   mouthOpen = 0;
+  /** Her light on what is round her, over its usual 1: more when only the light is to be seen. */
+  spill = 1;
   private readonly glowCore: Mesh;
   private readonly glowHalo: Mesh;
   private readonly glowCoreMat: StandardMaterial;
@@ -103,6 +105,7 @@ export class KrasueFlyer {
   private accumulator = 0;
   private visible = 0;
   private watch = 0;
+  private mauled = 0;
   /** The wall it hovers at: its body never drifts nearer than the brain's point. */
   private readonly wall = { centre: new Vector3(), normal: new Vector3(), set: false };
   private readonly refreshCache = new Map<TransformNode, TransformNode[]>();
@@ -270,7 +273,7 @@ export class KrasueFlyer {
     haloMat.disableLighting = true;
     haloMat.diffuseColor = Color3.Black();
     haloMat.opacityTexture = haloTex;
-    haloMat.emissiveTexture = haloTex;
+    // No emissive texture: it is added to the colour, not multiplied, and turned the halo grey.
     haloMat.emissiveColor = new Color3(0.14, 0.96, 0.4);
     haloMat.alpha = 0.24;
     haloMat.alphaMode = Constants.ALPHA_ADD;
@@ -357,6 +360,7 @@ export class KrasueFlyer {
     const at = new Vector3(eye.x + flat.x * distance, eye.y + 0.08, eye.z + flat.z * distance);
     const back = flat.scale(-1);
     this.redness = 1;
+    this.mauled = 0;
     this.root.setEnabled(true);
     this.wasEnabled = false;
     this.glide.reset(at);
@@ -364,6 +368,37 @@ export class KrasueFlyer {
     this.pose(at, eye, Math.max(0.2, this.lastTime + 0.05), true, back, true, 0.28);
     this.visible = 1;
     this.glow.intensity = 6.5;
+  }
+
+  /**
+   * The catch, `t` seconds in: her face comes out of the dark in front of Sora's, strains there
+   * with its jaw wide, and at the very end closes over everything. Frame by frame after `confront`.
+   */
+  maul(eye: Vector3, forward: Vector3, t: number, steady: boolean): void {
+    const flat = new Vector3(forward.x, 0, forward.z);
+    if (flat.lengthSquared() < 1e-4) flat.set(0, 0, 1);
+    else flat.normalize();
+    const come = smoothstep(0, 0.14, t);
+    const over = smoothstep(0.6, 0.8, t);
+    const distance = 2.3 + (0.6 - 2.3) * come - 0.26 * over;
+    const shake = steady ? 0 : come * 0.016;
+    const at = new Vector3(
+      eye.x + flat.x * distance + flat.z * shake * Math.sin(t * 91),
+      eye.y + 0.02 + shake * Math.sin(t * 73 + 1),
+      eye.z + flat.z * distance - flat.x * shake * Math.sin(t * 91),
+    );
+    this.glide.reset(at);
+    this.pose(
+      at,
+      eye,
+      this.lastTime + Math.max(1e-3, t - this.mauled),
+      true,
+      flat.scale(-1),
+      true,
+      0.2 + t,
+    );
+    this.mauled = t;
+    this.visible = 1;
   }
 
   /** Flight heading reveals cheeks and profile; an alerted head turns toward Sora. */
@@ -426,7 +461,8 @@ export class KrasueFlyer {
 
     this.glow.diffuse.set(cr, cg, cb);
     this.glow.specular.set(cr * 0.55, cg * 0.55, cb * 0.55);
-    this.glow.intensity = this.visible * (3.2 + 2.8 * rs + (attack ? 1.0 : 0)) * flicker;
+    this.glow.intensity =
+      this.visible * (3.2 + 2.8 * rs + (attack ? 1.0 : 0)) * flicker * this.spill;
 
     this.glowCoreMat.emissiveColor.set(cr * flicker, cg * flicker, cb * flicker);
     this.glowCoreMat.alpha = this.visible * (0.28 + 0.16 * rs);
@@ -437,7 +473,7 @@ export class KrasueFlyer {
       cb * 0.84 * flicker,
     );
     this.glowHaloMat.alpha = this.visible * (0.22 + 0.16 * rs) * Math.min(1.18, flicker);
-    this.glowHalo.scaling.setAll(1.05 + 0.28 * rs + 0.12 * heartbeat);
+    this.glowHalo.scaling.setAll((1.05 + 0.28 * rs + 0.12 * heartbeat) * Math.sqrt(this.spill));
     this.glowCore.scaling.setAll(0.88 + 0.18 * rs + 0.12 * heartbeat);
 
     Vector3.TransformCoordinatesFromFloatsToRef(

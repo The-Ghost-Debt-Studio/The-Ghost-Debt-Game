@@ -39,10 +39,12 @@ import {
   WALKWAY_TIMES,
   WELL,
   WELL_FOUND,
+  WELL_LEFT,
   WELL_STOOL,
   WELL_WET,
   facing,
   flatDistance,
+  hauntFlag,
   houseFlashSpot,
   type HousePassRoute,
 } from "../data/villageHaunts";
@@ -396,6 +398,13 @@ export class PreaySightings {
         return true;
       }
 
+      if (d > WELL_LEFT) {
+        // Out of hearing: not heard, and it may be another time.
+        if (playing) playing.setVolume(0, { duration: 0.3 });
+        this.game.flags.set(hauntFlag("well"), false);
+        return true;
+      }
+
       // Scoop after scoop, twice over: time enough to wonder, and to go and look.
       while (next < pours.length && since >= pours[next]) {
         playing = this.pours.length ? this.pours[next % this.pours.length] : null;
@@ -467,6 +476,11 @@ export class PreaySightings {
           this.shown = true;
           this.comb?.stop();
           fall = this.combFall(floorY, rest);
+        } else if (d > HUT.left) {
+          // She went another way: it has not happened, and may when she comes back.
+          this.comb?.stop();
+          this.game.flags.set(hauntFlag("hut"), false);
+          return true;
         } else if (t - start > HUT.giveUp && facing(this.forward, this.eye, at) < 0.3) {
           this.shown = true;
           this.hutLampGoal = 0;

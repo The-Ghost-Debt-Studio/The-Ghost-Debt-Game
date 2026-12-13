@@ -68,7 +68,7 @@ export const KRASUE_PADDY_PATHS: readonly PaddyFlightPath[] = [
 ];
 
 export type RooftopSide = "south" | "north";
-export type KrasueObstacleMode = "none" | "pathBlockade" | "barnAmbush";
+export type KrasueObstacleMode = "none" | "pathBlockade" | "barnAmbush" | "stupaFeast";
 
 /**
  * Exact height (Babylon Y) of the main house's sloped attic roof ridge & tile planes at `z`.
