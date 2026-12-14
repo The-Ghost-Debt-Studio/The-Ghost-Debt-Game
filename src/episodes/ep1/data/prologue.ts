@@ -106,22 +106,6 @@ export const LINES = {
     clip: 4.17,
     seconds: 6.0,
   },
-  lampLit: {
-    id: "E1-P07-1",
-    speaker: "Sora",
-    text: "Whoa—! What was that?! …Maybe my eyes are just playing tricks on me.",
-    km: "អូយ! មិញស្អីគេហ្នឹង?! …ប្រហែលភ្នែកខ្ញុំស្រវាំងទេដឹង។",
-    clip: 3.0,
-    seconds: 4.6,
-  },
-  fareFound: {
-    id: "E1-P07-2",
-    speaker: "Sora",
-    text: "Good, my savings are still here… enough for a taxi back to the village.",
-    km: "ល្អណាស់ លុយនៅហ្នឹងតើ… ល្មមថ្លៃតាក់ស៊ីទៅភូមិហើយ។",
-    clip: 2.79,
-    seconds: 5.0,
-  },
   letterRead: {
     id: "E1-P07-3",
     speaker: "Sora",
@@ -129,14 +113,6 @@ export const LINES = {
     km: "បើមានគេហៅឈ្មោះក្នុងទីងងឹត កុំឆ្លើយ… ពូសុខទៅធ្វើស្អីហ្នឹង?",
     clip: 4.01,
     seconds: 5.8,
-  },
-  bathKnock: {
-    id: "E1-P07-4",
-    speaker: "Sora",
-    text: "Hold on… who's knocking inside the bathroom? I live alone…",
-    km: "ឈប់សិន… អ្នកណាគោះទ្វារបន្ទប់ទឹក? ខ្ញុំនៅតែម្នាក់ឯងតើ…",
-    clip: 3.39,
-    seconds: 4.6,
   },
 } satisfies Record<string, StudioLine>;
 

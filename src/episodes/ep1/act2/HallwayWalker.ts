@@ -430,7 +430,6 @@ export class HallwayWalker {
     if (!game.hiding) game.sketchbook?.write("SB-A2-06");
     else this.pendingEntry = true;
     game.hints.show("note.walkerPassed", 8);
-    void this.villageVoice?.say("E1-A2-06-SAFE");
     game.bus.emit("sequence:end", { id: "A2-06" });
     void this.saveProgress();
   }

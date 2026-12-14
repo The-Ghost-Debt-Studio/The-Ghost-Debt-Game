@@ -162,7 +162,18 @@ describe("Episode 1 Village dialogue catalog", () => {
   const lines = Object.values(VILLAGE_DIALOGUE);
 
   it("ships complete bilingual copy with synced audio assets for every voiced village line", () => {
-    expect(lines.length).toBe(118);
+    expect(lines.length).toBe(54);
+    for (const id of [
+      "E1-V08-NEAKTA-SHOUT",
+      "E1-A2-06-WHISPER",
+      "E1-A3-ESC-0",
+      "E1-A3-07-2",
+    ] as const) {
+      expect(VILLAGE_DIALOGUE[id]).toBeDefined();
+      expect(isVoiced(VILLAGE_DIALOGUE[id])).toBe(true);
+    }
+    expect(VILLAGE_DIALOGUE["E1-V08-NEAKTA"].km).toBe("អូយ… មិញស្អីគេហ្នឹង?! សងគាត់វិញ… សងអីទៅ?");
+    expect(VILLAGE_DIALOGUE["E1-V08-NEAKTA"].km).not.toContain("ខ្ញុំអត់ដែលឃើញគាត់ផង");
     for (const line of lines) {
       expect(line.text.trim().length).toBeGreaterThan(0);
       expect(line.km.trim().length).toBeGreaterThan(0);
@@ -199,9 +210,7 @@ describe("Episode 1 Village dialogue catalog", () => {
   it("voices every village line with Vuthy reporting on the phone (zero Mak Yey voice lines)", () => {
     expect(lines.filter((line) => !isVoiced(line))).toEqual([]);
     expect(lines.filter((line) => (line.speaker as string) === "Yay Mey · Phone")).toEqual([]);
-    expect(lines.filter((line) => line.speaker === "Vuthy · Phone").length).toBeGreaterThanOrEqual(
-      13,
-    );
+    expect(lines.filter((line) => line.speaker === "Vuthy · Phone").length).toBe(10);
   });
 
   it("keeps Sok's gramophone English chunks aligned with SOK_RECORDING", () => {
@@ -279,7 +288,7 @@ describe("VillageVoice runtime player", () => {
     expect(r.sayCalls.length).toBe(1);
 
     // Normal second call queues cleanly without stopping or overlapping the active line.
-    const queued = r.voice.say("E1-V02-NOODLE", { cooldownSeconds: 10 });
+    const queued = r.voice.say("E1-A1-01-GATE", { cooldownSeconds: 10 });
     await Promise.resolve();
     expect(r.sayCalls.length).toBe(1);
     expect(r.createdSounds).toHaveLength(1);
@@ -289,7 +298,7 @@ describe("VillageVoice runtime player", () => {
     r.sayCalls[0].resolve();
     await first;
     await vi.waitFor(() => expect(r.sayCalls.length).toBe(2), { timeout: 1000 });
-    expect(r.sayCalls[1].text).toBe(VILLAGE_DIALOGUE["E1-V02-NOODLE"].text);
+    expect(r.sayCalls[1].text).toBe(VILLAGE_DIALOGUE["E1-A1-01-GATE"].text);
 
     // Urgent interrupt cuts the active line cleanly and starts immediately.
     const urgent = r.voice.say("E1-V09-COMB", { interrupt: true, cooldownSeconds: 10 });
@@ -322,14 +331,14 @@ describe("VillageVoice runtime player", () => {
     expect(r.voice.speaking).toBe(false);
   });
 
-  it("plays newly voiced post-standoff escape line with audio and preserves key copy", async () => {
+  it("plays voiced White Ghost chase scream with audio and preserves key copy", async () => {
     const r = makeVoiceRig();
     await r.voice.preload("act3");
     const asked = () => r.audio!.load.mock.calls.flat(2).map(String);
-    expect(asked().some((url) => url.includes("E1-A3-ESC-2"))).toBe(true);
-    const p = r.voice.say("E1-A3-ESC-2");
+    expect(asked().some((url) => url.includes("E1-A3-ESC-0"))).toBe(true);
+    const p = r.voice.say("E1-A3-ESC-0");
     await vi.waitFor(() => expect(r.sayCalls.length).toBe(1));
-    expect(r.sayCalls[0].text).toContain("She was afraid of him");
+    expect(r.sayCalls[0].text).toContain("WHY DID YOU KILL ME");
     expect(r.createdSounds).toHaveLength(1);
     r.sayCalls[0].resolve();
     await p;
@@ -337,10 +346,10 @@ describe("VillageVoice runtime player", () => {
 
   it("shows a line marked voiced:false in silence without requesting audio", async () => {
     const r = makeVoiceRig();
-    const target = VILLAGE_DIALOGUE["E1-V02-NOODLE"] as unknown as { voiced?: false };
+    const target = VILLAGE_DIALOGUE["E1-A1-01-GATE"] as unknown as { voiced?: false };
     target.voiced = false;
     try {
-      const p = r.voice.say("E1-V02-NOODLE");
+      const p = r.voice.say("E1-A1-01-GATE");
       await vi.waitFor(() => expect(r.sayCalls.length).toBe(1));
       expect(r.audio!.load).not.toHaveBeenCalled();
       expect(r.createdSounds).toHaveLength(0);
@@ -353,9 +362,9 @@ describe("VillageVoice runtime player", () => {
 
   it("falls back cleanly to timed subtitles when audio is unavailable and stops cleanly", async () => {
     const r = makeVoiceRig({ audio: false });
-    const p = r.voice.say("E1-V02-NOODLE");
+    const p = r.voice.say("E1-A1-01-GATE");
     await vi.waitFor(() => expect(r.sayCalls.length).toBe(1));
-    expect(r.sayCalls[0].text).toBe(VILLAGE_DIALOGUE["E1-V02-NOODLE"].text);
+    expect(r.sayCalls[0].text).toBe(VILLAGE_DIALOGUE["E1-A1-01-GATE"].text);
     r.voice.stop(true);
     expect(r.hide).toHaveBeenCalledTimes(1);
     r.sayCalls[0].resolve();

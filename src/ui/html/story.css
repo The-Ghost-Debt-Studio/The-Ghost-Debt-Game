@@ -530,6 +530,32 @@
   width: 4.2rem;
   height: 4.2rem;
   filter: drop-shadow(0 1px 3px #000);
+  transition: transform var(--ui-motion-fast) ease;
+}
+.satchel-preview.can-inspect {
+  cursor: pointer;
+}
+.satchel-preview.can-inspect:hover svg,
+.satchel-preview.can-inspect:focus-visible svg {
+  transform: scale(1.08);
+}
+.satchel-preview.can-inspect:focus-visible {
+  outline: 2px solid var(--ui-ochre);
+  outline-offset: 2px;
+}
+.satchel-preview-badge {
+  position: absolute;
+  right: 0.45rem;
+  bottom: 0.25rem;
+  font: 700 0.75rem/1 var(--ui-font-tape);
+  letter-spacing: 0.08em;
+  color: var(--ui-ochre);
+  opacity: 0.85;
+  text-shadow: var(--ui-smoke-shadow);
+}
+.satchel-preview.can-inspect:hover .satchel-preview-badge {
+  opacity: 1;
+  color: #ffd89c;
 }
 
 .satchel-inspector-cat {
@@ -573,8 +599,14 @@
   color: var(--ui-quiet);
 }
 
-.satchel-item-action {
+.satchel-inspector-actions {
   margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.satchel-item-action {
+  margin-top: 0;
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;

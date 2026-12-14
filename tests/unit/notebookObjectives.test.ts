@@ -37,7 +37,7 @@ it("tracks the new village puzzle chain from sealed gate through well, wards, an
   flags.load({ "ep1.checkpoint": "CP1", "ep1.village.puzzlesActive": true });
   expect(currentObjective(flags, items).title).toBe("Open the chained farm gate");
   flags.set("ep1.puzzle.gate.open", true);
-  expect(currentObjective(flags, items).title).toBe("Follow Mak Yey’s instructions");
+  expect(currentObjective(flags, items).title).toBe("Follow Yay Mey’s instructions");
   flags.set("ep1.vigil.started", true);
   flags.set("ep1.betel.done", true);
   expect(currentObjective(flags, items).title).toBe("Haul the brick village well");

@@ -23,14 +23,14 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       id: "SB-02",
       beat: "A1-05",
       section: "now",
-      text: "Vuthy called from our relatives’ house—Mak Yey is too worn out to speak, so he passed on her instructions. I’m alone until he returns at dawn. Keep the lamp burning, the incense alight, and the thread whole.",
+      text: "Vuthy called from our relatives’ house—Yay Mey is too worn out to speak, so he passed on her instructions. I’m alone until he returns at dawn. Keep the lamp burning, the incense alight, and the thread whole.",
       drawing: { id: "duties", height: 40 },
     },
     {
       id: "SB-03",
       beat: "A1-06",
       section: "notes",
-      text: "“As your mother used to.” Her drawing is by the altar, beside the three matches Mak Yey blessed before leaving.",
+      text: "“As your mother used to.” Her drawing is by the altar, beside the three matches Yay Mey blessed before leaving.",
       drawing: { id: "altar", height: 42 },
     },
     {

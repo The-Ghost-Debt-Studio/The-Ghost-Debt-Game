@@ -641,6 +641,7 @@ export interface SatchelEntry {
   count?: number;
   usage?: string;
   action?: SatchelAction;
+  inspect3d?: () => void;
 }
 
 export interface SatchelAction {
@@ -771,10 +772,10 @@ export class SatchelPanel {
     return !this.node.hidden;
   }
 
-  open(entries: SatchelEntry[]): void {
+  open(entries: SatchelEntry[], preserveState = false): void {
     const wasOpen = this.isOpen;
     this.entries = entries;
-    if (!wasOpen) {
+    if (!wasOpen && !preserveState) {
       this.category = "all";
     }
     this.ensureValidSelection();
@@ -959,6 +960,24 @@ export class SatchelPanel {
       const preview = document.createElement("div");
       preview.className = "satchel-preview";
       preview.innerHTML = renderItemSvg(meta.icon);
+      if (selected.inspect3d) {
+        const open3d = selected.inspect3d;
+        preview.classList.add("can-inspect");
+        preview.setAttribute("role", "button");
+        preview.setAttribute("aria-label", t("satchel.action.examine3d"));
+        preview.tabIndex = 0;
+        const tag = document.createElement("span");
+        tag.className = "satchel-preview-badge";
+        tag.textContent = "3D";
+        preview.append(tag);
+        preview.onclick = open3d;
+        preview.onkeydown = (ev) => {
+          if (ev.code === "Enter" || ev.code === "Space") {
+            ev.preventDefault();
+            open3d();
+          }
+        };
+      }
 
       const catTag = document.createElement("div");
       catTag.className = "satchel-inspector-cat";
@@ -998,26 +1017,47 @@ export class SatchelPanel {
         inspector.append(usageBox);
       }
 
-      if (selected.action) {
-        const act = selected.action;
-        const btn = document.createElement("div");
-        btn.className = "ui-button ui-button-secondary satchel-item-action";
-        if (!act.enabled) btn.classList.add("disabled");
-        btn.setAttribute("role", "button");
-        btn.setAttribute("aria-disabled", String(!act.enabled));
-        btn.tabIndex = act.enabled ? 0 : -1;
-        setControlText(btn, act.label);
-        const runAction = () => {
-          if (act.enabled) act.perform();
-        };
-        btn.onclick = runAction;
-        btn.onkeydown = (ev) => {
-          if (ev.code === "Enter" || ev.code === "Space") {
-            ev.preventDefault();
-            runAction();
-          }
-        };
-        inspector.append(btn);
+      if (selected.action || selected.inspect3d) {
+        const actionsWrap = document.createElement("div");
+        actionsWrap.className = "satchel-inspector-actions";
+        if (selected.action) {
+          const act = selected.action;
+          const btn = document.createElement("div");
+          btn.className = "ui-button ui-button-secondary satchel-item-action";
+          if (!act.enabled) btn.classList.add("disabled");
+          btn.setAttribute("role", "button");
+          btn.setAttribute("aria-disabled", String(!act.enabled));
+          btn.tabIndex = act.enabled ? 0 : -1;
+          setControlText(btn, act.label);
+          const runAction = () => {
+            if (act.enabled) act.perform();
+          };
+          btn.onclick = runAction;
+          btn.onkeydown = (ev) => {
+            if (ev.code === "Enter" || ev.code === "Space") {
+              ev.preventDefault();
+              runAction();
+            }
+          };
+          actionsWrap.append(btn);
+        }
+        if (selected.inspect3d) {
+          const open3d = selected.inspect3d;
+          const btn3d = document.createElement("div");
+          btn3d.className = "ui-button ui-button-secondary satchel-item-action satchel-inspect-3d";
+          btn3d.setAttribute("role", "button");
+          btn3d.tabIndex = 0;
+          setControlText(btn3d, t("satchel.action.examine3d"));
+          btn3d.onclick = open3d;
+          btn3d.onkeydown = (ev) => {
+            if (ev.code === "Enter" || ev.code === "Space") {
+              ev.preventDefault();
+              open3d();
+            }
+          };
+          actionsWrap.append(btn3d);
+        }
+        inspector.append(actionsWrap);
       }
     } else {
       const emptyNote = document.createElement("p");

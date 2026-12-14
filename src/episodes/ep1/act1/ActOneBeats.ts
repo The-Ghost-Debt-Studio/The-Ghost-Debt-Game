@@ -47,7 +47,7 @@ export const CP2_FEET = inHall(0, 0, -2);
 export class ActOneBeats {
   readonly progress: VigilProgress;
   readonly arrival: ArrivalProgress;
-  private readonly note = new DocumentReader(ARRIVAL_NOTE, "Mak Yey’s instructions");
+  private readonly note = new DocumentReader(ARRIVAL_NOTE, "Yay Mey’s instructions");
   private bell = new PhoneBell(null);
   /**
    * After the footsteps cross the floor above the funeral (A2-01), the telephone up in the
@@ -234,7 +234,6 @@ export class ActOneBeats {
       game.flags.set("ep1.arrival.courtyard", true);
       game.bus.emit("sequence:start", { id: "A1-02" });
       this.courtyardBeatRemaining = 3;
-      void this.voice?.say("E1-A1-02-HOME");
     }
     if (this.courtyardBeatRemaining > 0) {
       this.courtyardBeatRemaining -= dt;

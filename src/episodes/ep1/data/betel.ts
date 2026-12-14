@@ -71,12 +71,9 @@ export const BLESSED_MATCHES = 3;
  */
 export const JUDGE_DELAY = 2.5;
 
-/** Script lines, by their id in the Episode 1 Script. Phone request and Vuthy's guidance. */
+/** Script line for the betel offering request, relayed on the upstairs phone call. */
 export const BETEL_LINES = {
   request: VILLAGE_DIALOGUE["E1-A1-06-1"],
-  wrong: VILLAGE_DIALOGUE["E1-A1-09-1"],
-  right: VILLAGE_DIALOGUE["E1-A1-09-2"],
-  preparedMatches: VILLAGE_DIALOGUE["E1-A1-09-3"],
 } satisfies Record<string, VillageLine>;
 
 /** Sketchbook entries: the request (A1-06) and Sora's copy of the drawing (A1-08). */

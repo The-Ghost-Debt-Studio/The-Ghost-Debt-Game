@@ -201,7 +201,7 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   letters: {
     category: "notes",
     icon: ICONS.letter,
-    usage: "Mak Yey’s packet from Battambang calling Sora home for the seventh-day vigil.",
+    usage: "Yay Mey’s packet from Battambang calling Sora home for the seventh-day vigil.",
   },
   sok_journal: {
     category: "notes",

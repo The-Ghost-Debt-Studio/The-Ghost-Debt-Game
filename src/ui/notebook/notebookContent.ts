@@ -68,10 +68,10 @@ export function notebookContent(
     ],
     [
       "P-YAYMEY",
-      "Yay Mey / Mak Yey",
+      "Yay Mey",
       "Grandmother · Family elder",
-      flags.get("ep1.phone.answered", false)
-        ? "My grandmother. She called from home; she knows the funeral duties and blessed the red-tied matches."
+      flags.get("ep1.arrival.callComplete", false)
+        ? "My grandmother. Vuthy took her to rest at our relatives’ house; she left her funeral instructions and three blessed red-tied matches."
         : "My grandmother, back in our family’s village.",
       "emblem:yaymey",
     ],
@@ -83,12 +83,18 @@ export function notebookContent(
       "emblem:sok",
     ],
   ];
-  if (flags.get("ep1.arrival.callComplete", false) || written.has("P-VUTHY"))
+  if (
+    flags.get("ep1.phone.answered", false) ||
+    flags.get("ep1.arrival.callComplete", false) ||
+    written.has("P-VUTHY")
+  )
     people.push([
       "P-VUTHY",
       "Vuthy",
       "Cousin · Village kin",
-      "My cousin. He has taken Grandmother somewhere she can rest and promises to return at dawn.",
+      flags.get("ep1.arrival.callComplete", false)
+        ? "My cousin. He took Yay Mey to our relatives’ house to rest and promised to return at dawn."
+        : "My cousin. He called from the village in a panic when something began banging on the door.",
       "emblem:vuthy",
     ]);
   for (const [id, name, role, description, emblem] of people) {

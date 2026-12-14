@@ -49,28 +49,10 @@
       "clip": 4.17
     },
     {
-      "key": "studio_lamp_lit",
-      "asset": "vo_studio_km_E1-P07-1",
-      "role": "sora",
-      "clip": 3.0
-    },
-    {
-      "key": "studio_fare",
-      "asset": "vo_studio_km_E1-P07-2",
-      "role": "sora",
-      "clip": 2.79
-    },
-    {
       "key": "studio_letter_read",
       "asset": "vo_studio_km_E1-P07-3",
       "role": "sora",
       "clip": 4.01
-    },
-    {
-      "key": "studio_bath_knock",
-      "asset": "vo_studio_km_E1-P07-4",
-      "role": "sora",
-      "clip": 3.39
     },
     {
       "key": "taxi_driver_1",

@@ -142,34 +142,6 @@
       "asset": "vo_studio_km_E1-P06-5"
     },
     {
-      "key": "studio_lamp_lit",
-      "id": "E1-P07-1",
-      "role": "sora",
-      "acoustic": "studio",
-      "seed": 8161,
-      "cfg": 2.2,
-      "en": "Whoa—! What was that?! …Maybe my eyes are just playing tricks on me.",
-      "text": "អូយ! មិញស្អីគេហ្នឹង?! …ប្រហែលភ្នែកខ្ញុំស្រវាំងទេដឹង។",
-      "tts": "អូយ! មិញស្អីគេហ្នឹង?! ប្រហែលភ្នែកខ្ញុំស្រវាំងទេដឹង។",
-      "segments": [
-        "អូយ! មិញស្អីគេហ្នឹង?!",
-        "ប្រហែលភ្នែកខ្ញុំស្រវាំងទេដឹង។"
-      ],
-      "pause": 0.16,
-      "asset": "vo_studio_km_E1-P07-1"
-    },
-    {
-      "key": "studio_fare",
-      "id": "E1-P07-2",
-      "role": "sora",
-      "acoustic": "studio",
-      "seed": 2171,
-      "en": "Good, my savings are still here… enough for a taxi back to the village.",
-      "text": "ល្អណាស់ លុយនៅហ្នឹងតើ… ល្មមថ្លៃតាក់ស៊ីទៅភូមិហើយ។",
-      "tts": "ល្អណាស់ លុយនៅហ្នឹងតើ ល្មមថ្លៃតាក់ស៊ីទៅភូមិហើយ។",
-      "asset": "vo_studio_km_E1-P07-2"
-    },
-    {
       "key": "studio_letter_read",
       "id": "E1-P07-3",
       "role": "sora",
@@ -187,18 +159,6 @@
       "asset": "vo_studio_km_E1-P07-3"
     },
     {
-      "key": "studio_bath_knock",
-      "id": "E1-P07-4",
-      "role": "sora",
-      "acoustic": "studio",
-      "seed": 2191,
-      "en": "Hold on… who's knocking inside the bathroom? I live alone…",
-      "text": "ឈប់សិន… អ្នកណាគោះទ្វារបន្ទប់ទឹក? ខ្ញុំនៅតែម្នាក់ឯងតើ…",
-      "tts": "ឈប់សិន អ្នកណាគោះទ្វារបន្ទប់ទឹក? ខ្ញុំនៅតែម្នាក់ឯងតើ។",
-      "style": "soft and gentle tone",
-      "asset": "vo_studio_km_E1-P07-4"
-    },
-    {
       "key": "taxi_driver_1",
       "role": "driver",
       "acoustic": "cabin",
@@ -212,7 +172,7 @@
         "អូយ ភ្លៀងលិចផ្លូវអស់ហើយក្មួយ!",
         "យប់ស្មើនេះ មានអ្នកចាំនៅផ្ទះអត់ហ្នឹង?"
       ],
-      "pause": 0.30,
+      "pause": 0.3,
       "asset": "vo_taxi_driver_km_1"
     },
     {
@@ -231,7 +191,7 @@
       "role": "driver",
       "acoustic": "cabin",
       "seed": 2221,
-      "maxSeconds": 4.10,
+      "maxSeconds": 4.1,
       "en": "Wait, Uncle Sok's place? I just drove mourners to his funeral this morning.",
       "text": "ហ្អា ផ្ទះពូសុខមែនទេក្មួយ? ព្រឹកមិញពូទើបដឹកគេទៅបុណ្យសពនៅហ្នឹងតើ។",
       "tts": "ហ្អា ផ្ទះពូសុខមែនទេក្មួយ? ព្រឹកមិញពូទើបដឹកគេទៅបុណ្យសពនៅហ្នឹងតើ។",
@@ -242,7 +202,7 @@
       "role": "sora",
       "acoustic": "cabin",
       "seed": 2231,
-      "maxSeconds": 4.20,
+      "maxSeconds": 4.2,
       "en": "Every shop along the road is shut… I've been away so long, it feels strange.",
       "text": "តូបតាមផ្លូវបិទស្ងាត់អស់ហើយ… ខានមកភូមិយូរ មើលទៅប្លែកភ្នែកណាស់ពូ។",
       "tts": "តូបតាមផ្លូវបិទស្ងាត់អស់ហើយ ខានមកភូមិយូរ មើលទៅប្លែកភ្នែកណាស់ពូ។",
@@ -271,7 +231,7 @@
       "acoustic": "cabin",
       "seed": 2251,
       "cfg": 2.1,
-      "maxSeconds": 3.30,
+      "maxSeconds": 3.3,
       "en": "Wait, Uncle… why do you keep glancing into the trees?",
       "text": "អេ ពូ… ម៉េចពូចេះតែងាកមើលចូលក្នុងព្រៃម្ល៉េះ?",
       "tts": "អេ ពូ ម៉េចពូចេះតែងាកមើលចូលក្នុងព្រៃម្ល៉េះ?",
@@ -282,7 +242,7 @@
       "role": "driver",
       "acoustic": "cabin",
       "seed": 2261,
-      "maxSeconds": 4.80,
+      "maxSeconds": 4.8,
       "preferSlow": true,
       "en": "Nobody waits by these trees in this weather. Not anyone living.",
       "text": "ភ្លៀងផ្គរស្មើនេះហើយ… អត់មានមនុស្សរស់ណាមកឈរក្បែរផ្លូវនេះទេក្មួយ។",
@@ -311,7 +271,7 @@
       "role": "sora",
       "acoustic": "cabin",
       "seed": 2281,
-      "maxSeconds": 4.10,
+      "maxSeconds": 4.1,
       "en": "Whoa, Uncle! Did you see that?! A woman in white just ran across the road!",
       "text": "អូយពូ! មិញពូឃើញអត់?! មនុស្សស្រីស្លៀកសឆ្លងកាត់មុខឡានមិញហ្នឹង!",
       "tts": "អូយពូ! មិញពូឃើញអត់?! មនុស្សស្រីស្លៀកសឆ្លងកាត់មុខឡានមិញហ្នឹង!",
@@ -322,7 +282,7 @@
       "role": "driver",
       "acoustic": "cabin",
       "seed": 2291,
-      "maxSeconds": 3.90,
+      "maxSeconds": 3.9,
       "en": "That's the old stupas! Keep your eyes forward—don't say a word to it!",
       "text": "ដល់ចេតិយចាស់ហើយក្មួយ! មើលតែទៅមុខទៅ កុំមាត់ កុំហៅវាឱ្យសោះ!",
       "tts": "ដល់ចេតិយចាស់ហើយក្មួយ! មើលតែទៅមុខទៅ កុំមាត់ កុំហៅវាឱ្យសោះ!",
@@ -345,7 +305,7 @@
       "role": "driver",
       "acoustic": "cabin",
       "seed": 2311,
-      "maxSeconds": 3.70,
+      "maxSeconds": 3.7,
       "en": "Don't look back again! Keep your lamp covered till you get inside the house.",
       "text": "កុំងាកមើលទៀតក្មួយ! គ្របចង្កៀងទុកសិនទៅ ទាល់តែចូលដល់ក្នុងផ្ទះ។",
       "tts": "កុំងាកមើលទៀតក្មួយ! គ្របចង្កៀងទុកសិនទៅ ទាល់តែចូលដល់ក្នុងផ្ទះ។",

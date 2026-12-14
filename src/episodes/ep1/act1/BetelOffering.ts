@@ -355,23 +355,20 @@ export class BetelOffering {
       // Each offering out of place is a small mark against respect (section 6.1).
       this.mistakes += wrong.length;
       game.flags.set("ep1.betel.mistakes", this.mistakes);
-      void this.say(BETEL_LINES.wrong);
+      game.hints.show("note.trayWrong", 4);
       return;
     }
-    void this.completeOffering();
+    this.completeOffering();
   }
 
   /** A1-09: offering completed. Flags ep1.betel.done and ep1.betel.firstTry (respect +1). */
-  private async completeOffering(): Promise<void> {
+  private completeOffering(): void {
     const game = this.game;
     this.done = true;
     this.finishTray();
     game.flags.set("ep1.betel.firstTry", this.mistakes === 0);
-    await this.say(BETEL_LINES.right);
-    // Reminder to fetch the blessed matches, unless she already has them.
-    if (!game.flags.get("ep1.arrival.matchesTaken", false))
-      await this.say(BETEL_LINES.preparedMatches);
     game.flags.set("ep1.betel.done", true);
+    game.hints.show("note.trayDone", 4);
     game.stopInspecting();
 
     this.completedAt = this.time;

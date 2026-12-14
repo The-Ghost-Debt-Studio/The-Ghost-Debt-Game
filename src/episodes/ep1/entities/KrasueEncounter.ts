@@ -577,8 +577,6 @@ export class KrasueEncounter {
       this.villageAudio?.playScare("krasueAttack", this.brain.position);
       g.atmosphere.scare();
       if (this.vigil.lamp.burning) this.vigil.lamp.putOut();
-      // The line blames the lamp and sends her under a roof: only when it burned out in the open.
-      if (exposed && lampOpen) this.say("E1-K02-PASS");
     }
 
     // Blood-Red Lethal Pursuit Lock-On: relentless outdoor chase with terrifying horror shriek & sting
@@ -590,7 +588,6 @@ export class KrasueEncounter {
       this.villageAudio?.playScare("krasueChase", this.brain.position);
       this.cry("sting", 0.98);
       g.atmosphere.scare();
-      this.say("E1-K03-HUNT");
     }
 
     // Clean evasion feedback when Sora slips under a roof or hides still in the dark
@@ -602,7 +599,6 @@ export class KrasueEncounter {
       // She laughs as she loses her: not over, only for now.
       this.villageAudio?.play("krasueLaugh", this.brain.position, 0.85, 0.94);
       this.laughIn = 9 + Math.random() * 6;
-      this.say(exposed ? "E1-K04-ESCAPE-DARK" : "E1-K05-ESCAPE-ROOF");
     }
 
     // Caught in the open paddies by the blood-red Krasue -> cinematic jumpscare & shelter recovery
@@ -850,7 +846,6 @@ export class KrasueEncounter {
       }
       this.recovering = false;
     }
-    this.say("E1-K06-RECOVER");
   }
 
   private say(id: VillageLineId): void {

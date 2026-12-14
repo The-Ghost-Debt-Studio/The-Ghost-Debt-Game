@@ -122,8 +122,8 @@ export class VillageHorrorDirector {
     voice: VillageVoice | null = null,
     private readonly screens: readonly LeafScreen[] = [],
   ) {
-    this.road = new RoadLife(game, voice);
-    this.shops = new ShopHaunts(game, lights, villageAudio, voice);
+    this.road = new RoadLife(game);
+    this.shops = new ShopHaunts(game, lights, villageAudio);
     this.shops.sees = (point, open, cone) => this.sees(point, open, cone);
     this.shops.onScare = () => (this.lastStir = this.lastDetail = this.time);
     this.sightings = new PreaySightings(

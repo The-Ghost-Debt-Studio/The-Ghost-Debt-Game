@@ -531,13 +531,13 @@ export class StudioScares {
 
   /**
    * Triggers the 3-beat cinematic Studio lamp apparition at a physics-verified clear spot:
-   * 1. Reveal (`0.00–0.44s`): dead-air vacuum + `sfx_ep1_village_stinger_low` dread boom,
+   * 1. Reveal (`0.00–0.22s`): dead-air vacuum + `sfx_ep1_village_stinger_low` dread boom,
    *    cold ghost breath, hurricane lamp surges bright on her pale staring face (head tilted).
-   * 2. Broken-neck lunge (`0.44–0.96s`): bone-dry neck crack + `sfx_ep1_village_shock` + Ju-On
-   *    rattle + Khmer tro sting as her neck snaps to the opposite side and she floats swiftly
-   *    closer with trailing hair & dress under a strobing lamp flare.
-   * 3. Blackout cut (`0.96–1.16s`) & recovery (`1.16–1.58s`): pitch-dark snap takes her away;
-   *    the lamp sputters back up and Sora gasps.
+   * 2. Broken-neck lunge (`0.22–0.48s`): bone-dry neck crack + `sfx_ep1_village_shock` + Ju-On
+   *    rattle + Khmer tro sting as her neck snaps to the opposite side and she lunges forward
+   *    under a razor-short horror strobe.
+   * 3. Blackout cut (`0.48–0.64s`) & recovery (`0.64–0.98s`): pitch-dark snap takes her away
+   *    instantaneously; the lamp sputters back up.
    */
   private triggerLampApparition(pair: ClearSpotPair): void {
     const ghost = this.ghost;
@@ -572,9 +572,9 @@ export class StudioScares {
     this.activeFlash = {
       elapsed: 0,
       hold: HAUNT_TIMING.apparitionHold,
-      lungeAt: 0.44,
+      lungeAt: 0.22,
       cut: HAUNT_TIMING.apparitionCut,
-      recover: 0.42,
+      recover: 0.34,
       keyPeak: 25,
       rimPeak: 4.5,
       startSpot: spot.clone(),
@@ -852,15 +852,14 @@ export class StudioScares {
         // Subtle unnatural levitation as she glides forward.
         flash.currentPos.y = flash.startSpot.y + 0.06 * Math.sin(progress * Math.PI);
 
-        const snap = easeBetween(0, 0.085, lt);
+        const snap = easeBetween(0, 0.055, lt);
         neckRoll = 0.36 + (-0.58 - 0.36) * snap;
         hunch = 0.22 + 0.3 * snap;
         twitch = 0.92;
         lungeTrail = Math.sin(Math.min(1, progress) * Math.PI);
 
-        // Cinema horror strobe: bright white-pale surge, brief dark stutter, final hot flash before cut.
-        const strobe =
-          lt < 0.1 ? 1.32 : lt < 0.17 ? 0.34 : lt < 0.31 ? 1.24 : lt < 0.37 ? 0.42 : 1.38;
+        // Cinema horror strobe: bright white-pale surge, razor-short dark blink, final hot flash before cut.
+        const strobe = lt < 0.09 ? 1.35 : lt < 0.14 ? 0.32 : 1.42;
         keyMult = strobe;
         rimMult = strobe * 1.15;
         lampMult = 0.55 + 0.92 * strobe;

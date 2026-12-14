@@ -18,7 +18,6 @@ import { easeBetween } from "@/shared/motion/spring";
 import { Notice } from "@/shared/notice";
 import type { VillageLights } from "../act1/VillageLights";
 import type { VillageAudio } from "../audio/VillageAudio";
-import type { VillageVoice } from "../audio/VillageVoice";
 import {
   BARBER,
   BARBER_TIMES,
@@ -43,12 +42,12 @@ import { LAMP_ONLY, ShadowThrow, inkOf } from "./ShadowThrow";
 
 /** What gives off light in a shop, by its material: each shop's own copy ends in `_shopN`. */
 const SHOP_GLOW = /^M_vroad_(shop_(bulb|fluoro|window_glow)|goods_(dial_glow|led_red|crt_static))/;
-/** Rich warm kerosene amber so the ink-black silhouette pops with sharp chiaroscuro contrast. */
-const FLAME = new Color3(1, 0.54, 0.18);
-/** The barber's kerosene oil lamp on the opposite chair, bright enough to dominate the bare wall. */
-const OIL_LAMP = 112;
-/** Warm ambient oil-lamp bounce on the chairs, counter, and wooden floor around it. */
-const OIL_GLOW = 2.0;
+/** Natural warm kerosene-wick amber (avoids flat neon-orange cartoon blowout on wood planks). */
+const FLAME = new Color3(1, 0.64, 0.3);
+/** Photographic kerosene oil-lamp brightness: reveals wood grain and hair strands naturally. */
+const OIL_LAMP = 58;
+/** Warm ambient oil-lamp bounce on the chairs, counter, mirror, and wooden floor around it. */
+const OIL_GLOW = 2.4;
 /** Enough for strings, and half the work of making them. */
 const SCORE_RATE = 32000;
 /** Slight uncanny lean closer to the flame while her backwards head locks onto Sora. */
@@ -148,6 +147,7 @@ export class ShopHaunts {
 
   private oilLamp = 1;
   private flamePanic = 0;
+  private penumbraScale = 1;
 
   private readonly snips: StaticSound[] = [];
   private readonly dying: StaticSound[] = [];
@@ -158,7 +158,6 @@ export class ShopHaunts {
     private readonly game: Game,
     private readonly lights: VillageLights,
     private readonly sound: VillageAudio | null,
-    private readonly voice: VillageVoice | null = null,
   ) {}
 
   async load(): Promise<void> {
@@ -209,6 +208,7 @@ export class ShopHaunts {
     if (this.playing?.id !== "barberShadow") {
       this.sunk[5] = Math.min(1, this.sunk[5] + dt / 1.2);
       this.flamePanic = Math.max(0, this.flamePanic - dt * 2.5);
+      this.penumbraScale = 1;
     }
     this.applyLamps();
     if (this.barberThrow) {
@@ -224,7 +224,8 @@ export class ShopHaunts {
         0.16 * Math.sin(this.time * 29.3) * Math.cos(this.time * 17.1) +
         0.1 * Math.sin(this.time * 43.7);
       const flame = calmFlicker * (1 - panic) + dreadFlicker * panic;
-      // Living kerosene-flame micro-dance: hair strands & scissors tremble organically on the wooden planks.
+      // Living kerosene-flame micro-dance + convective heat shimmer & dynamic penumbra softness.
+      this.barberThrow.setOptical(this.time, this.penumbraScale + panic * 0.14);
       if (here && oil > 0.02) {
         const amp = 0.011 + panic * 0.022;
         this.swayVec.set(
@@ -277,13 +278,10 @@ export class ShopHaunts {
     over?.drop();
   }
 
-  /** It has struck: it has happened, and will not again. */
+  /** It has struck: it has happened, and will not again (pure SFX horror, zero voice/subtitle). */
   private scared(id: VillageHauntId): void {
-    const first = !this.game.flags.get(hauntFlag(id), false);
     this.game.flags.set(hauntFlag(id), true);
     this.onScare();
-    if (!first || !this.voice) return;
-    if (id === "barberShadow") void this.voice.say("E1-S5-BARBER-SHADOW");
   }
 
   // ------------------------------------------------------------------ the barber
@@ -335,16 +333,18 @@ export class ShopHaunts {
         const looking = barberWatched(feet) && this.sees(BARBER.wall, false, 0.68);
         if (barberInside(feet)) within += dt;
         if (gone < 0) {
-          // Sputter the fluorescent tube down deeply (to ~6%) so the amber oil lamp rules the wall.
+          // Sputter the fluorescent tube down to ~10% so the warm oil lamp dominates while preserving wood grain.
           const low = easeBetween(0, 1.65, (since += dt));
-          this.sunk[5] = Math.max(0.05, 1 - low * (0.91 + 0.08 * (1 - gutter(since, 4.2))));
+          this.sunk[5] = Math.max(0.1, 1 - low * (0.86 + 0.08 * (1 - gutter(since, 4.2))));
         }
         if (heed < 0) {
           this.flamePanic = 0.08;
+          this.penumbraScale = 1.0;
           const before = cut;
           cut += dt;
           if (snipsBetween(before, cut) && !this.knocking()) this.snip(hand);
           figure.pose("cut", cut);
+          figure.distortHorror({ time: this.time, hunch: 0.03, twitch: 0.04 });
           if (
             notice.step(dt, looking) ||
             (barberInside(feet) && (this.knocking() || within > T.lingers))
@@ -370,7 +370,16 @@ export class ShopHaunts {
             // Flame trembles nervously while her shadow subtly leans closer toward the lamp during the stare.
             const leanK = easeBetween(T.turned * 0.72, T.turned + T.stare, heed);
             this.flamePanic = 0.28 + leanK * 0.45;
+            this.penumbraScale = 1.0 + leanK * 0.38;
             Vector3.LerpToRef(BARBER.seat, BARBER_LEANS, leanK, figure.root.position);
+            // Organic neck-crack shudder + subtle creeping spine lean make the shadow feel alive.
+            const crackTwitch =
+              heed >= 1.15 && heed < 1.55 ? 0.42 * (1 - (heed - 1.15) / 0.4) : 0.14;
+            figure.distortHorror({
+              time: this.time,
+              hunch: 0.04 + leanK * 0.14,
+              twitch: Math.max(0.12, crackTwitch),
+            });
             const does = stalk.step(dt, {
               looking,
               inside: barberInside(feet),
@@ -397,11 +406,17 @@ export class ShopHaunts {
           }
           loom += dt;
           this.flamePanic = 1;
-          // Surge straight up to the kerosene lamp: hair strands & scissors explode across the whole wall.
+          // Surge straight up to the kerosene lamp: shadow swells & softens optically across the whole wall.
           const surge = easeBetween(0, 0.24, loom);
+          this.penumbraScale = 1.38 + surge * 1.12;
           Vector3.LerpToRef(BARBER_LEANS, BARBER_LOOMS, surge, figure.root.position);
+          figure.distortHorror({
+            time: this.time,
+            hunch: 0.2 + surge * 0.22,
+            twitch: 0.85,
+          });
           // Subtle frantic shudder right before the flame slams out.
-          this.oilLamp = 1 + 0.22 * Math.sin(loom * 55);
+          this.oilLamp = 1 + 0.18 * Math.sin(loom * 55);
           if (loom > T.looms + 0.04) out();
           return false;
         }
@@ -435,6 +450,7 @@ export class ShopHaunts {
         this.creep(false);
         this.oilLamp = 1;
         this.flamePanic = 0;
+        this.penumbraScale = 1;
         if (figure.root.isEnabled()) {
           figure.setEnabled(false);
           thrown.still();
@@ -488,17 +504,19 @@ export class ShopHaunts {
       lamp: {
         at: this.lampAt,
         towards: BARBER.wall,
-        angle: 1.48,
+        angle: 1.52,
         range: 9,
         colour: FLAME,
+        exponent: 2.2,
       },
       onto: [...(wall ? [wall] : []), ...this.piecesAt(scene, BARBER.wall, /^M_vroad_shop_posts/)],
       casts: things,
       // Past the lamp's chair edge while never clipping her face/hands/scissors during the loom surge.
       nearest: 0.46,
       farthest: 3.3,
-      // Tight kerosene-wick penumbra on 2048px RTT: individual hair strands, fingers & scissor rings stay crisp.
-      soft: 2.0,
+      // Realistic kerosene-flame optical penumbra (soft outer halo + detailed 2048px umbra core + wood bounce).
+      soft: 5.5,
+      ambientFloor: 0.11,
     });
     for (const mesh of figure.meshes) this.barberThrow.admit(mesh);
 

@@ -10,19 +10,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { Game } from "@/core/Game";
 import { wisp } from "../act1/FuneralRoom";
 import { ep1AudioUrls } from "../audio/VillageAudio";
-import type { VillageVoice } from "../audio/VillageVoice";
-import { SHOPS } from "../data/shopHaunts";
 import { MOTO_ENGINE, NOODLE } from "../data/villageHaunts";
-import type { VillageLineId } from "../data/villageDialogue";
-
-const SHOP_REMARKS: readonly (readonly [number, VillageLineId, string])[] = [
-  [0, "E1-S0-NOODLE", "ep1.remark.shop0"],
-  [1, "E1-S1-COFFEE", "ep1.remark.shop1"],
-  [2, "E1-S2-MOTO", "ep1.remark.shop2"],
-  [3, "E1-S3-GROCERY", "ep1.remark.shop3"],
-  [4, "E1-S4-OUTPOST", "ep1.remark.shop4"],
-  [6, "E1-S6-DENTIST", "ep1.remark.shop6"],
-];
 
 /**
  * Beat 1: the road. Every shop open and lit and nobody in any of them, everything left
@@ -38,10 +26,7 @@ export class RoadLife {
   private readonly steam: ParticleSystem;
   private readonly smoke: ParticleSystem;
 
-  constructor(
-    private readonly game: Game,
-    private readonly voice: VillageVoice | null = null,
-  ) {
+  constructor(private readonly game: Game) {
     const scene = game.scene;
     const texture = wisp(scene);
     this.steam = this.vapour(scene, "road_noodle_steam", texture, NOODLE.pot, false);
@@ -82,19 +67,6 @@ export class RoadLife {
     if (!this.engineHeard && Vector3.Distance(feet, MOTO_ENGINE) < 13) {
       this.engineHeard = true;
       this.engine?.play();
-    }
-
-    if (this.voice && near && !this.game.cutscene && !this.game.threatActive) {
-      for (const [shopIdx, lineId, flag] of SHOP_REMARKS) {
-        if (this.game.flags.get(flag, false)) continue;
-        const s = SHOPS[shopIdx];
-        if (!s) continue;
-        if (Math.hypot(feet.x - s.x, feet.z - s.z) < 6.8) {
-          this.game.flags.set(flag, true);
-          void this.voice.say(lineId);
-          break;
-        }
-      }
     }
   }
 

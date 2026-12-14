@@ -94,9 +94,6 @@ export class ActThreeEscape {
       villageAudio,
       () => {
         this.survivalAudio?.playRelievedExhale(1.1);
-        // The ritual has words of its own, if she has already gone on to it.
-        if (!game.cutscene && !game.flags.get("ep1.ritual.tokenPlaced", false))
-          this.say("E1-A3-ESC-2");
       },
     );
 
@@ -345,7 +342,6 @@ export class ActThreeEscape {
     g.gated.holdStill = false;
     g.gated.holdLook = false;
     this.recovering = false;
-    this.say("E1-A3-ESC-3");
   }
 
   private say(id: VillageLineId): void {

@@ -1,4 +1,5 @@
-import { t } from "@/data/strings";
+import { t, type StringKey } from "@/data/strings";
+import { itemMeta, type ItemCategory } from "@/ui/html/satchelCatalog";
 import {
   notebookContent as buildNotebookContent,
   type NotebookSnapshot,
@@ -157,6 +158,8 @@ export class Game {
   paused = false;
   /** See showCloseUp. */
   private closeUp: Scene | null = null;
+  private itemInspect: { close(returnToSatchel?: boolean): void } | null = null;
+  private itemInspectOpening = false;
   private readonly pauseMenu = new PauseMenu();
   private started = false;
   /** A scripted moment has Sora's hands: nothing can be used, opened or read. */
@@ -213,6 +216,7 @@ export class Game {
     this.gated.holdStill = true;
     this.input.clear();
     this.stopInspecting();
+    this.itemInspect?.close(false);
     this.closeSketchbook();
     this.satchel.close();
     this.hints.hide();
@@ -1073,6 +1077,8 @@ export class Game {
       !(book?.isVisible || book?.isBusy) &&
       !this.notebook.isOpen &&
       !this.satchel.isOpen &&
+      !this.itemInspect &&
+      !this.itemInspectOpening &&
       !document.querySelector(
         ".document-reader:not([hidden]), .story-fade.waiting, .story-card.shown, .resolution:not([hidden]), .vp-overlay:not([hidden]), .gl-screen",
       )
@@ -1163,6 +1169,7 @@ export class Game {
       this.stopInspecting();
     const book = this.sketchbook;
     if (e.code === "KeyE" && this.interaction.use()) this.hints.performed("hint.use");
+    if (this.itemInspect || this.itemInspectOpening) return;
     if (e.code === "Tab" || e.code === "KeyI") {
       if (e.code === "KeyI" && (this.cutscene || this.gated.reading || DocumentReader.anyOpen))
         return;
@@ -1203,6 +1210,8 @@ export class Game {
       this.cutscene ||
       this.threatActive ||
       this.hiding ||
+      this.itemInspect ||
+      this.itemInspectOpening ||
       DocumentReader.anyOpen ||
       !this.inventory.has("satchel")
     )
@@ -1318,7 +1327,7 @@ export class Game {
       return {
         label: t("satchel.action.read"),
         enabled: true,
-        perform: () => this.openSatchelDocument(ARRIVAL_NOTE, "Mak Yey’s instructions"),
+        perform: () => this.openSatchelDocument(ARRIVAL_NOTE, "Yay Mey’s instructions"),
       };
     }
     return undefined;
@@ -1385,6 +1394,61 @@ export class Game {
     );
   }
 
+  private async openSatchelItem3d(id: string): Promise<void> {
+    if (
+      this.cutscene ||
+      this.threatActive ||
+      this.hiding ||
+      this.itemInspect ||
+      this.itemInspectOpening
+    )
+      return;
+    const items: Record<string, ItemInfo> = { ...ITEMS, ...EP2_ITEMS, ...EP3_ITEMS };
+    const info = items[id];
+    if (!info) return;
+    const count = this.inventory.count(id);
+    const meta = itemMeta(id);
+    const categoryKeys: Record<ItemCategory, StringKey> = {
+      supplies: "satchel.cat.supplies",
+      keys: "satchel.cat.keys",
+      offerings: "satchel.cat.offerings",
+      notes: "satchel.cat.notes",
+    };
+    this.itemInspectOpening = true;
+    this.satchel.close();
+    this.input.clear();
+    document.exitPointerLock();
+    try {
+      const { ItemInspectScreen } = await import("@/ui/inspect/ItemInspectScreen");
+      if (this.cutscene || this.threatActive || this.hiding || this.scene.isDisposed) return;
+      this.itemInspect = new ItemInspectScreen(this.engine, {
+        itemId: id,
+        name: info.name,
+        categoryLabel: t(categoryKeys[meta.category]),
+        count,
+        note: this.satchelItemNotes.get(id)?.() ?? info.note?.replace("{n}", String(count)),
+        usage: meta.usage,
+        show: (scene) => this.showCloseUp(scene),
+        onClose: (returnToSatchel) => {
+          this.itemInspect = null;
+          if (
+            returnToSatchel &&
+            !this.cutscene &&
+            !this.threatActive &&
+            !this.hiding &&
+            this.inventory.has("satchel")
+          ) {
+            this.satchel.open(this.satchelEntries(), true);
+          } else {
+            this.finishSatchelClose(true);
+          }
+        },
+      });
+    } finally {
+      this.itemInspectOpening = false;
+    }
+  }
+
   private satchelEntries(): SatchelEntry[] {
     const items: Record<string, ItemInfo> = { ...ITEMS, ...EP2_ITEMS, ...EP3_ITEMS };
     return this.inventory
@@ -1396,6 +1460,7 @@ export class Game {
         count: n,
         note: this.satchelItemNotes.get(id)?.() ?? items[id].note?.replace("{n}", String(n)),
         action: this.resolveSatchelItemAction(id),
+        inspect3d: () => void this.openSatchelItem3d(id),
       }));
   }
 

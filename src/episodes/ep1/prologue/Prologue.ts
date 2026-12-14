@@ -259,16 +259,6 @@ export class Prologue {
     this.lights = new StudioLights(game.scene, this.area, game.preset, lightmap);
     // The picture off the wall, the shadow in the lightning, the altar torn down.
     this.scares = new StudioScares(game, this.lights, () => this.score);
-    this.scares.onLampGhost = () => {
-      if (this.game.cutscene || this.ringing || this.spokenOnce.has(LINES.lampLit.id)) return;
-      this.spokenOnce.add(LINES.lampLit.id);
-      void this.say(LINES.lampLit);
-    };
-    this.scares.onBathKnock = () => {
-      if (this.game.cutscene || this.ringing || this.spokenOnce.has(LINES.bathKnock.id)) return;
-      this.spokenOnce.add(LINES.bathKnock.id);
-      void this.say(LINES.bathKnock);
-    };
     await this.scares.load();
     this.quests = new StudioQuests(game);
     await this.quests.load();
@@ -659,7 +649,11 @@ export class Prologue {
     game.gated.holdStill = true;
     this.node("telephone_earpiece")?.setEnabled(false);
     game.hands.holdPhone(true);
+    this.play("pickup");
+    // Let Sora lift the handset to her ear (0.65 s) and hear the rainy line connect before Vuthy speaks.
+    await this.wait(0.38);
     this.play("static");
+    await this.wait(0.82);
     // Tight movie pacing: advance each turn right after its audio clip ends (no awkward dead air).
     const sayPhoneTurn = async (line: StudioLine, tailGap: number): Promise<void> => {
       const done = this.say(line, true);

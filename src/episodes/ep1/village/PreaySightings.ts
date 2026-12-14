@@ -504,7 +504,6 @@ export class PreaySightings {
       // Its fall is seen by the lamp's light; then, with a breath, that goes out too.
       this.villageAudio?.play("ghostWhisper", held, 1.1);
       this.seatHutAftermath(at);
-      void this.voice?.say("E1-G02-HUT");
       return true;
     };
   }
@@ -685,7 +684,6 @@ export class PreaySightings {
           route.side,
         );
         this.game.atmosphere.scare();
-        void this.voice?.say("E1-G04-PASS");
       }
       if (gone < 0) {
         const done = this.preay.glideTowards(dt, route.to, HOUSE_PASS.speed, this.eye, true);
@@ -741,7 +739,6 @@ export class PreaySightings {
       if (!this.preay.isEnabled()) {
         this.appear();
         this.villageAudio?.playScare("apparition", spot, this.eye, this.forward);
-        void this.voice?.say("E1-G05-DOORWAY");
       }
       this.preay.watch(this.eye);
       this.preay.standStill(dt);

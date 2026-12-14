@@ -1362,7 +1362,7 @@ export class ActOne {
 
     // Reuse audio buffers already pre-warmed behind the loading screen (or kick off if warmup was skipped).
     const pre = this.warmupAudio ?? this.startPrewarmAudio();
-    void this.voice.preloadIds(["E1-V08-NEAKTA-SHOUT", "E1-V08-NEAKTA", "E1-S5-BARBER-SHADOW"]);
+    void this.voice.preloadIds(["E1-V08-NEAKTA-SHOUT", "E1-V08-NEAKTA"]);
     void this.voice.preload("arrival");
     void this.voice.preload("act1");
 

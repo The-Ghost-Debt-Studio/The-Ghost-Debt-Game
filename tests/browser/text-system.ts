@@ -217,7 +217,7 @@ async function preview(): Promise<void> {
                 text: t("resolution.map.body1"),
               },
             ],
-        arrival ? "Mak Yey’s instructions" : undefined,
+        arrival ? "Yay Mey’s instructions" : undefined,
       );
       reader.show(0, () => {});
       break;
