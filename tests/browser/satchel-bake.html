@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <base href="/" />
+    <title>Satchel 3D Portrait Baker</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: transparent;
+      }
+      #bake-canvas {
+        width: 512px;
+        height: 512px;
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="bake-canvas" width="512" height="512"></canvas>
+    <pre id="status">Starting...</pre>
+    <script type="module" src="/tests/browser/satchel-bake.ts"></script>
+  </body>
+</html>

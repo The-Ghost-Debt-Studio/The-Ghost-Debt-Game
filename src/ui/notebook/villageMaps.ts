@@ -191,7 +191,7 @@ function farmPlan(at: Spot): NotebookMap {
     northAngle: 0,
     spreadMode: "leftPanel",
     legend: ["you", "shrine", "path"],
-    locationNote: "Battambang · Seventh night",
+    locationNote: "Kampong Speu · Seventh night",
   };
 }
 
@@ -309,6 +309,6 @@ function housePlan(at: Spot, sokOpen: boolean): NotebookMap {
     northAngle: 0,
     spreadMode: "panoramic",
     legend: ["you", "stairs"],
-    locationNote: "Battambang · Seventh night",
+    locationNote: "Kampong Speu · Seventh night",
   };
 }

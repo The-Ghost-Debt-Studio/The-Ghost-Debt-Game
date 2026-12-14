@@ -24,7 +24,7 @@ const RECESS = { minX: 5.82, maxX: 6.77, minZ: -25.78, maxZ: -24.94 } as const;
 
 /**
  * A shallow iron-strapped hardwood coffer between the joists holding Sok's sculpted
- * Angkorian Khmer cast-bronze seal token, 1931 Service Géographique de l'Indochine Battambang
+ * Angkorian Khmer cast-bronze seal token, 1931 Service Géographique de l'Indochine Kampong Speu
  * seal map, and wax-sealed slip.
  */
 export class ChestModels {
@@ -317,13 +317,13 @@ export class ChestModels {
       cordMat,
     );
 
-    // 1931 Service Géographique de l'Indochine — Battambang folded topographical seal map
+    // 1931 Service Géographique de l'Indochine — Kampong Speu folded topographical seal map
     this.map = b.root("sok_folded_map", [0.08, 0.047, -0.03], this.chest);
-    const mapMat = pbrTex("hand_drawn_map", "sok_seal_map_bc", "paper_fiber_n", {
-      albedoHex: "#cdc2ac",
-      roughness: 0.94,
+    const mapMat = pbrTex("hand_drawn_map", "sok_seal_map_bc", "sok_seal_map_n", {
+      albedoHex: "#e6dece",
+      roughness: 0.92,
       metallic: 0.0,
-      bumpLevel: 0.85,
+      bumpLevel: 1.05,
       clamp: true,
     });
     for (let k = 0; k < 3; k++)

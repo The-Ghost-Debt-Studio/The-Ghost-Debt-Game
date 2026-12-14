@@ -507,7 +507,11 @@ export class VillagePuzzles {
     if (wellCap) {
       wellCap.computeWorldMatrix(true);
       const capMaxY = wellCap.getBoundingInfo().boundingBox.maximumWorld.y;
-      if (Number.isFinite(capMaxY) && capMaxY > this.wellPos.y + 0.35 && capMaxY < this.wellPos.y + 1.2) {
+      if (
+        Number.isFinite(capMaxY) &&
+        capMaxY > this.wellPos.y + 0.35 &&
+        capMaxY < this.wellPos.y + 1.2
+      ) {
         curbTopY = capMaxY;
       }
     }
@@ -598,13 +602,14 @@ export class VillagePuzzles {
       // All three ward stations (Neak Ta, Stupas, Ruin) sit directly on the compound ground;
       // the stupas' 0.50 m height belongs only to the surrounding perimeter brick wall, not the inner dirt yard.
       const sy = this.groundAt(sx, sz);
+      const solved = flags.get(`ep1.puzzle.ward.${st.id}`, false);
       addPropAt(`interact_ward_${st.id}`, sx, sy, sz, 0, (root) => {
         const handles = this.models.buildWardStation(root, st.id, new Vector3(sx, sy, sz));
-        const lit = flags.get(`ep1.puzzle.ward.${st.id}`, false);
-        handles.flameMesh.setEnabled(lit);
-        handles.solvedGroup.setEnabled(lit);
+        handles.flameMesh.setEnabled(solved);
+        handles.solvedGroup.setEnabled(solved);
         this.stationVisuals.set(st.id, handles);
       });
+      if (solved) g.interaction.remove(`interact_ward_${st.id}`);
     }
 
     // -------------------------------------------------------- 4. Stopped 20:12 Hall Pendulum Clock
@@ -929,10 +934,7 @@ export class VillagePuzzles {
           this.wellPendulumNode.setEnabled(true);
           g.interaction.add("interact_well_pendulum", this.wellPendulumNode);
         }
-        if (
-          this.wellWaterBowlNode &&
-          !g.flags.get("ep1.pickup.interact_well_water_bowl", false)
-        ) {
+        if (this.wellWaterBowlNode && !g.flags.get("ep1.pickup.interact_well_water_bowl", false)) {
           this.wellWaterBowlNode.setEnabled(true);
           g.interaction.add("interact_well_water_bowl", this.wellWaterBowlNode);
         }
@@ -1044,6 +1046,7 @@ export class VillagePuzzles {
             }
             g.inventory.remove(offering);
             g.flags.set(`ep1.puzzle.ward.${stationId}`, true);
+            g.interaction.remove(`interact_ward_${stationId}`);
             const total = solvedWardCount(g.flags);
             if (total >= WARD_STATIONS.length) {
               g.flags.set("ep1.clue.stupaTime", true);

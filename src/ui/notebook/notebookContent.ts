@@ -107,7 +107,7 @@ export function notebookContent(
       subtitle: role,
       text: description,
       khmer: source?.khmer,
-      drawing: { id: emblem, height: 50 },
+      drawing: { id: emblem, height: 56 },
       pageBreakBefore: true,
     });
   }

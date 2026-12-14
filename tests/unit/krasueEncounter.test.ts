@@ -142,7 +142,9 @@ describe("Rice-Field KrasueEncounter integration", () => {
     r.game.camera.globalPosition.set(0, 4.08, -14);
     r.encounter.summon(3); // yard_edge_flyby passes ~12–15 m away outside the house
     r.tick(2.5);
-    const spoken = r.game.subtitles.say.mock.calls.map((c: unknown[]) => String(c[1] ?? ""));
+    const spoken = r.game.subtitles.say.mock.calls.map((c: unknown[]) =>
+      typeof c[1] === "string" ? c[1] : "",
+    );
     expect(spoken.some((text) => /green light/i.test(text))).toBe(false);
     r.encounter.stop();
   });

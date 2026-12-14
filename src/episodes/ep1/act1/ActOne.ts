@@ -74,6 +74,7 @@ import { BarnGate, BARN_GATE_MESH } from "../act3/BarnGate";
 import { Trapdoor, TRAPDOOR_MESH } from "./Trapdoor";
 import { loadHutComb } from "../village/hutComb";
 import { ChanthouClues } from "../village/ChanthouClues";
+import { ChanthouPuzzle } from "../village/ChanthouPuzzle";
 import { buildIncenseBurners } from "./incenseBurners";
 import { addKitchenMatches, clearGalleryDoorway } from "./houseAccess";
 import { houseBetween } from "../data/houseSight";
@@ -152,6 +153,7 @@ export class ActOne {
   walker!: HallwayWalker;
   desk!: DeskInvestigation;
   clues!: ChanthouClues;
+  chanthouPuzzle!: ChanthouPuzzle;
   hunt!: UnderHouseHunt;
   chest!: ChestInvestigation;
   escape!: ActThreeEscape;
@@ -699,6 +701,16 @@ export class ActOne {
       () => this.beats.saveProgress(),
       this.voice,
     );
+    this.chanthouPuzzle = new ChanthouPuzzle(
+      game,
+      this.vigil,
+      (x, z) => this.border.groundAt(x, z),
+      () => this.beats.saveProgress(),
+      this.villageAudio,
+      this.lights,
+      preay,
+    );
+    game.scene.onDisposeObservable.addOnce(() => this.chanthouPuzzle.dispose());
     this.hunt = new UnderHouseHunt(
       game,
       huntModels,
@@ -1635,18 +1647,15 @@ export class ActOne {
     this.walker.update(dt);
     this.desk.update(dt);
     this.clues.update();
+    this.chanthouPuzzle.update(dt);
     if (!this.escape.active) this.hunt.update(dt);
     this.chest.update(dt);
     this.escape.update(dt);
     this.ritual.update(dt);
 
-    const modalOpen = this.puzzles.uiOpen || this.betel.uiOpen;
+    const modalOpen = this.puzzles.uiOpen || this.betel.uiOpen || this.chanthouPuzzle.modalOpen;
     this.horror.update(dt, modalOpen || this.escape.active || this.krasue.brain.engaged);
-    this.krasue.update(
-      dt,
-      this.horror.active || modalOpen || this.escape.active,
-      modalOpen,
-    );
+    this.krasue.update(dt, this.horror.active || modalOpen || this.escape.active, modalOpen);
     this.hintGuide.update(dt, !this.horror.active && !this.krasue.brain.hunting);
     this.soundscape.update(dt);
 

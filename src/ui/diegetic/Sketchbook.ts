@@ -5,6 +5,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { Node } from "@babylonjs/core/node";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { BookModel, type PageSlot } from "./BookModel";
+import { onSketchPlateLoaded, preloadSketchPlates } from "./drawings";
 import { PagePainter } from "./PagePainter";
 import type { SectionId, SketchbookData } from "./sketchbookContent";
 import { BOOK } from "./bookGeometry";
@@ -91,6 +92,11 @@ export class Sketchbook {
     this.painter = new PagePainter(data, textureHeight);
     this.book = new BookModel(scene, this.painter.textureWidth, textureHeight);
     this.book.root.parent = holder;
+    preloadSketchPlates();
+    const unsubPlates = onSketchPlateLoaded(() => {
+      this.spreadDirty = true;
+    });
+    scene.onDisposeObservable.addOnce(() => unsubPlates());
     const canvas = scene.getEngine().getRenderingCanvas();
     if (canvas) {
       this.cssHeight = canvas.clientHeight;

@@ -1,6 +1,6 @@
 import "./story.css";
 import { setControlText } from "./controlText";
-import { itemMeta, renderItemSvg, type SatchelCategory } from "./satchelCatalog";
+import { itemMeta, renderItemSvg, renderItemVisual, type SatchelCategory } from "./satchelCatalog";
 import "./entry.css";
 import { LOGO, t, type StringKey } from "@/data/strings";
 import { WelcomeAmbience } from "@/audio/WelcomeAmbience";
@@ -124,9 +124,7 @@ export class Hints {
     this.current = key;
     const mapped = this.touch ? TOUCH_HINTS[key] : undefined;
     const raw = t(mapped ?? key, params);
-    const display = key.startsWith("guide.")
-      ? raw.replace(/^(?:Hint:\s*|ជំនួយ៖\s*)/i, "")
-      : raw;
+    const display = key.startsWith("guide.") ? raw.replace(/^(?:Hint:\s*|ជំនួយ៖\s*)/i, "") : raw;
     if (key.startsWith("guide.")) this.node.classList.add("is-guide");
     else this.node.classList.remove("is-guide");
     setControlText(this.node, display, this.touch && !mapped);
@@ -954,7 +952,13 @@ export class SatchelPanel {
 
         const iconBox = document.createElement("div");
         iconBox.className = "satchel-icon";
-        iconBox.innerHTML = renderItemSvg(meta.icon);
+        iconBox.innerHTML = renderItemVisual(entry.id);
+        const iconImg = iconBox.querySelector("img");
+        if (iconImg) {
+          iconImg.onerror = () => {
+            iconBox.innerHTML = renderItemSvg(meta.icon);
+          };
+        }
 
         const nameEl = document.createElement("div");
         nameEl.className = "satchel-card-name";
@@ -998,7 +1002,15 @@ export class SatchelPanel {
       const meta = itemMeta(selected.id);
       const preview = document.createElement("div");
       preview.className = "satchel-preview";
-      preview.innerHTML = renderItemSvg(meta.icon);
+      preview.innerHTML = renderItemVisual(selected.id);
+      const previewImg = preview.querySelector("img");
+      if (previewImg) {
+        previewImg.onerror = () => {
+          previewImg.replaceWith(
+            document.createRange().createContextualFragment(renderItemSvg(meta.icon)),
+          );
+        };
+      }
       if (selected.inspect3d) {
         const open3d = selected.inspect3d;
         preview.classList.add("can-inspect");

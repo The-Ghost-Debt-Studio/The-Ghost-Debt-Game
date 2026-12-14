@@ -227,13 +227,17 @@ export class PagePainter {
       const pen: Pen = { ctx: ink, mm, rand: seeded(`${page.section}${index}`) };
       if (page.kind === "map" && this.notebook) {
         this.paintMapSpread(pen, right);
+        soakInk(ctx, inkCanvas, mm, SKETCH_INK);
       } else {
         this.paintPageChrome(ink, page, index!, right);
         if (page.kind === "map") this.paintMap(pen);
         if (page.kind === "lore") this.paintLore(pen);
-        this.paintPageBlocks(ink, pen, page, reveal);
+        this.paintPageBlocks(ink, page, reveal);
+        soakInk(ctx, inkCanvas, mm, SKETCH_INK);
+        // Paint high-detail ink-and-wash illustration plates directly onto the rag sheet
+        // after text soak so fine cross-hatching stays razor-sharp beneath paperTooth().
+        this.paintPagePlates(ctx, page, index!, reveal);
       }
-      soakInk(ctx, inkCanvas, mm, SKETCH_INK);
     }
     paperTooth(ctx, this.textureWidth, this.textureHeight, mm, 0.9);
 
@@ -344,7 +348,6 @@ export class PagePainter {
 
   private paintPageBlocks(
     ctx: CanvasRenderingContext2D,
-    pen: Pen,
     page: BookPage,
     reveal: RevealState | null,
   ): void {
@@ -403,18 +406,8 @@ export class PagePainter {
       }
 
       if (placed.block.kind === "drawing") {
-        ctx.save();
-        ctx.globalAlpha = amount;
-        const pageWidth = PAGE_MM.width - 30;
-        drawSketch(
-          { ...pen, rand: seeded(placed.entryId) },
-          placed.block.id,
-          placed.x,
-          placed.y,
-          pageWidth,
-          placed.height,
-        );
-        ctx.restore();
+        // Rendered crisply in `paintPagePlates` directly on the paper sheet (skip blur/mottle).
+        continue;
       } else {
         const isSubtitle =
           placed.block.font === "small" &&
@@ -453,6 +446,38 @@ export class PagePainter {
           );
         }
       }
+    }
+  }
+
+  /** Draws illustration plates crisply onto the rag paper without handwriting ink-feather blur. */
+  private paintPagePlates(
+    ctx: CanvasRenderingContext2D,
+    page: BookPage,
+    index: number,
+    reveal: RevealState | null,
+  ): void {
+    const mm = this.mm;
+    const allEntries = this.notebook?.entries ?? this.data.entries;
+    const pageWidth = PAGE_MM.width - 30;
+    for (const placed of page.layout.blocks) {
+      if (placed.block.kind !== "drawing") continue;
+      const entry = allEntries.find((e) => e.id === placed.entryId);
+      const amount =
+        reveal && reveal.entryId === placed.entryId
+          ? this.revealFor(entry, placed, reveal.progress)
+          : 1;
+      if (amount <= 0) continue;
+      ctx.save();
+      ctx.globalAlpha = amount * 0.96;
+      drawSketch(
+        { ctx, mm, rand: seeded(`${placed.entryId}:${index}`) },
+        placed.block.id,
+        placed.x,
+        placed.y,
+        pageWidth,
+        placed.height,
+      );
+      ctx.restore();
     }
   }
 

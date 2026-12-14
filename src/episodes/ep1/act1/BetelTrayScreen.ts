@@ -223,7 +223,11 @@ export class BetelTrayScreen {
         ? `${t(SLOT_LABELS[active.slot])} · ${t(OFFERING_LABELS[placed])}`
         : t(SLOT_LABELS[active.slot]);
     }
-    place(this.hoverTag, Math.max(64, Math.min(w - 64, pos[0])), Math.max(70, Math.min(h - 90, pos[1])));
+    place(
+      this.hoverTag,
+      Math.max(64, Math.min(w - 64, pos[0])),
+      Math.max(70, Math.min(h - 90, pos[1])),
+    );
     this.hoverTag.hidden = false;
   }
 

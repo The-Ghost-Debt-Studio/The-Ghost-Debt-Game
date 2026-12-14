@@ -182,7 +182,7 @@ export function pagodaNotebook(
     heading: "Venerable Sophal",
     subtitle: "Head monk · The Whispering Pagoda",
     text: "The blind head monk. Yay Mey entrusted Chea’s box to him in 1912. Only the named may break a seal; the guardian weighs the truth above everything.",
-    drawing: { id: "emblem:sophal", height: 48 },
+    drawing: { id: "emblem:sophal", height: 56 },
     pageBreakBefore: true,
   });
   entries.push({
@@ -193,7 +193,7 @@ export function pagodaNotebook(
     subtitle: "Illustrator · Phnom Penh · 1932",
     text: "An illustrator from Phnom Penh. My name was the fourth on Sok’s list. I kept the first seal’s map and his journal.",
     khmer: "សូរ៉ា",
-    drawing: { id: "emblem:sora", height: 48 },
+    drawing: { id: "emblem:sora", height: 56 },
     pageBreakBefore: true,
   });
   for (const id of p.lore)

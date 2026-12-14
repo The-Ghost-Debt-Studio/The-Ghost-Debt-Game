@@ -122,7 +122,7 @@ export function villageNotebook(
       heading: name,
       subtitle: role,
       text: description,
-      drawing: { id: emblem, height: 48 },
+      drawing: { id: emblem, height: 56 },
       pageBreakBefore: true,
     });
   for (const id of p.lore)

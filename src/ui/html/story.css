@@ -456,29 +456,42 @@
 .satchel-card:focus-visible {
   outline: none;
   opacity: 1;
-  background: radial-gradient(ellipse 46% 46% at 50% 2.2rem, rgb(223 168 88 / 0.24), transparent);
+  background: radial-gradient(ellipse 52% 52% at 50% 2.65rem, rgb(223 168 88 / 0.24), transparent);
 }
 .satchel-card.selected {
   border-color: var(--ui-accent-bright);
-  background: radial-gradient(ellipse 46% 46% at 50% 2.2rem, rgb(179 35 26/0.66), #0000);
+  background: radial-gradient(ellipse 52% 52% at 50% 2.65rem, rgb(179 35 26/0.62), #0000);
   box-shadow: none;
   opacity: 1;
 }
 
 .satchel-icon {
-  width: 2.7rem;
-  height: 2.7rem;
+  width: 3.6rem;
+  height: 3.6rem;
   color: #dfd4be;
-  transition: color var(--ui-motion-fast) ease;
+  display: grid;
+  place-items: center;
+  transition:
+    color var(--ui-motion-fast) ease,
+    transform var(--ui-motion-fast) ease;
 }
+.satchel-card:hover .satchel-icon,
 .satchel-card.selected .satchel-icon {
   color: #f9efe0;
+  transform: scale(1.04);
 }
 .satchel-icon svg {
-  width: 100%;
-  height: 100%;
+  width: 2.7rem;
+  height: 2.7rem;
   display: block;
   filter: drop-shadow(0 1px 3px #000);
+}
+.satchel-icon .satchel-item-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 3px 8px rgb(0 0 0 / 0.85));
 }
 
 .satchel-card-name {
@@ -495,12 +508,13 @@
 .satchel-qty-badge {
   position: absolute;
   top: 0.45rem;
-  right: calc(50% - 2.35rem);
+  right: calc(50% - 2.65rem);
   padding: 0;
   font: 700 0.875rem/1 var(--ui-font-body);
   letter-spacing: 0;
   color: var(--ui-ochre);
   background: none;
+  text-shadow: 0 1px 3px #000;
 }
 
 .satchel-inspector {
@@ -525,12 +539,12 @@
   position: relative;
   display: grid;
   place-items: center;
-  height: 6.4rem;
+  height: 8.4rem;
   border: 0;
   background: radial-gradient(
-    ellipse 34% 62% at 50% 50%,
-    rgb(223 168 88/0.3),
-    rgb(223 168 88/0.1) 55%,
+    ellipse 42% 68% at 50% 50%,
+    rgb(223 168 88/0.32),
+    rgb(223 168 88/0.1) 58%,
     #0000
   );
   color: #f6e7cb;
@@ -541,11 +555,21 @@
   filter: drop-shadow(0 1px 3px #000);
   transition: transform var(--ui-motion-fast) ease;
 }
+.satchel-preview .satchel-item-img {
+  width: 7.4rem;
+  height: 7.4rem;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 8px 16px rgb(0 0 0 / 0.88));
+  transition: transform var(--ui-motion-fast) ease;
+}
 .satchel-preview.can-inspect {
   cursor: pointer;
 }
 .satchel-preview.can-inspect:hover svg,
-.satchel-preview.can-inspect:focus-visible svg {
+.satchel-preview.can-inspect:focus-visible svg,
+.satchel-preview.can-inspect:hover .satchel-item-img,
+.satchel-preview.can-inspect:focus-visible .satchel-item-img {
   transform: scale(1.08);
 }
 .satchel-preview.can-inspect:focus-visible {

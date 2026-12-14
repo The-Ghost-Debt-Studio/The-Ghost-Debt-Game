@@ -69,8 +69,9 @@ export type VillageMistake = "ward" | "cord" | "clock";
  *    carried across the walkway (PreaySightings);
  * 5. Act II's routine is the walker's own (HallwayWalker); 6. Act III's one jump scare is
  *    the face in the jar (JarFace);
- * 7. a wrong offering at the Neak Ta's own shrine: in the dark he gets up and goes, and his seat
- *    is empty (NeakTaSeat). He is the guardian, not her: he judges, and does not chase.
+ * 7. a wrong offering at the Neak Ta's own shrine: a scary supernatural sound strikes and the
+ *    stone statue dissolves smoothly out of sight (NeakTaSeat). He is the guardian, not her: he
+ *    judges, and does not chase.
  * Long quiet between events (data/villageHaunts PACE); nothing resets; no screen jolts,
  * stingers, gasps or clock glitches.
  */
@@ -148,7 +149,7 @@ export class VillageHorrorDirector {
     this.poltergeist = new HousePoltergeist(game, villageAudio, lights);
     this.vigilWrong = new VigilWrongness(game, lights);
     this.jar = new JarFace(game, voice);
-    this.neakTaSeat = new NeakTaSeat(game, lights, groundAt, villageAudio, voice);
+    this.neakTaSeat = new NeakTaSeat(game, villageAudio);
     this.neakTaShout = new NeakTaShout(game, lights, neakTa, groundAt, villageAudio, voice);
     if (game.flags.get(NEAK_TA_SHOUTS, false)) night.hushDogs();
     this.sightings.sees = this.poltergeist.sees = (point) => this.sees(point);
@@ -292,8 +293,6 @@ export class VillageHorrorDirector {
       return;
     }
 
-    if (this.time < PACE.opening) return;
-
     if (this.neakTaDue > 0 && !this.active) {
       // Once the offering's panel is closed, and only while she is still before the shrine.
       this.neakTaDue = this.neakTaSeat.near ? this.neakTaDue - dt : 0;
@@ -303,6 +302,8 @@ export class VillageHorrorDirector {
         return;
       }
     }
+
+    if (this.time < PACE.opening) return;
 
     // Never behind an open book, nor the moment it shuts.
     if (this.free < PACE.free) return;

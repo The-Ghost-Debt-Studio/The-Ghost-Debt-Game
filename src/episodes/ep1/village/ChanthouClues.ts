@@ -122,6 +122,13 @@ export class ChanthouClues {
     let synthesized = false;
     if (!flags.get(clueFlag(id), false)) {
       flags.set(clueFlag(id), true);
+      if (
+        id === "comb" &&
+        !flags.get("ep1.chanthou.appeased", false) &&
+        !this.game.inventory.has("wooden_comb")
+      ) {
+        this.game.inventory.add("wooden_comb");
+      }
       const entry = CLUES[id].entry;
       this.entries.push(entry);
       const written = new Set([

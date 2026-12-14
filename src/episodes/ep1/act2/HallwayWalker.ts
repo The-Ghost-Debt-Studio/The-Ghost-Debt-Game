@@ -291,6 +291,7 @@ export class HallwayWalker {
     this.target.crouched = game.player.stance === "crouch";
     this.target.trapdoorOpen = this.trapdoorOpen();
     this.target.feet.copyFrom(p);
+    this.brain.appeased = game.flags.get("ep1.chanthou.appeased", false);
     this.brain.update(dt, this.target);
     if (this.brain.state !== this.lastState) this.reacts(this.brain.state);
 

@@ -141,7 +141,10 @@ export class WellMechanism {
   restore(flags: Flags): void {
     this.hasWeight = flags.get("ep1.puzzle.well.weightAttached", false);
     this.hasHook = flags.get("ep1.puzzle.well.hookAttached", false);
-    if (flags.get("ep1.puzzle.well.complete", false) || flags.get("ep1.puzzle.well.hauled", false)) {
+    if (
+      flags.get("ep1.puzzle.well.complete", false) ||
+      flags.get("ep1.puzzle.well.hauled", false)
+    ) {
       this.phase = "complete";
     } else if (this.hasWeight && this.hasHook) {
       this.phase = "rigged";

@@ -17,6 +17,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
+import { TurnedWork, type Turn } from "@/shared/TurnedWork";
 import type { WardStationId } from "../data/villagePuzzles";
 import { createLabelSleeve } from "../prologue/StudioKhmerProps";
 import { buildCompoundGate, type GateRigHandles } from "./CompoundGateModel";
@@ -1620,7 +1621,7 @@ export class VillagePuzzleModels {
       skip: (m) =>
         m.isDescendantOf(attachedHookNode) ||
         m.isDescendantOf(wetHairNode) ||
-        dripDrops.includes(m as Mesh),
+        dripDrops.includes(m),
     });
 
     return {
@@ -1747,7 +1748,13 @@ export class VillagePuzzleModels {
     }
 
     // Forged steel upper suspension spring bar + crisp mounting eyelet loop
-    this.box(prop, "well_pendulum_spring_tab", [0.008, 0.003, 0.028], [0, 0.001, -0.165], forgedSteel);
+    this.box(
+      prop,
+      "well_pendulum_spring_tab",
+      [0.008, 0.003, 0.028],
+      [0, 0.001, -0.165],
+      forgedSteel,
+    );
     const eyelet = CreateTorus(
       `well_pendulum_eyelet_${this.serial++}`,
       { diameter: 0.022, thickness: 0.0042, tessellation: 20 },
@@ -1830,13 +1837,7 @@ export class VillagePuzzleModels {
       14,
     );
 
-    const hit = this.box(
-      root,
-      "well_pendulum_hit",
-      [0.42, 0.32, 0.44],
-      [0, 0.12, 0],
-      brass,
-    );
+    const hit = this.box(root, "well_pendulum_hit", [0.42, 0.32, 0.44], [0, 0.12, 0], brass);
     hit.visibility = 0;
     mergeRigidHierarchy(prop);
   }
@@ -1996,24 +1997,9 @@ export class VillagePuzzleModels {
     rim.parent = prop;
 
     // Still, mirror-dark well water disc tucked flush against the wet interior wall
-    this.cyl(
-      prop,
-      "well_water_bowl_liquid",
-      0.191,
-      0.004,
-      [0, 0.087, 0],
-      darkWater,
-      undefined,
-      40,
-    );
+    this.cyl(prop, "well_water_bowl_liquid", 0.191, 0.004, [0, 0.087, 0], darkWater, undefined, 40);
 
-    const hit = this.box(
-      root,
-      "well_water_bowl_hit",
-      [0.42, 0.34, 0.42],
-      [0, 0.14, 0],
-      bowlBrass,
-    );
+    const hit = this.box(root, "well_water_bowl_hit", [0.42, 0.34, 0.42], [0, 0.14, 0], bowlBrass);
     hit.visibility = 0;
     mergeRigidHierarchy(prop);
   }
@@ -2761,6 +2747,543 @@ export class VillagePuzzleModels {
     mergeRigidHierarchy(root);
   }
 
+  /**
+   * High-detail photorealistic Cambodian offering dish for the Ruin ward station:
+   * - Turned chased antique Khmer brass pedestal dish (`phan`) using `al_brass` & `al_chased`
+   * - Organic split banana-leaf liner (`al_leaf`) draping subtly inside & over the rim
+   * - Neatly laid 6-finger curved hand of ripe golden Khmer bananas (`chek nam va`) with
+   *   pentagonal ribs, fibrous crown stalk (`al_stalk`) & realistic spotted peel (`ruin_banana_peel`)
+   * - Lush clustered multi-tier saffron/golden marigold blossoms (`pka sbai roeung`), green
+   *   leaves, and creamy-white jasmine buds (`pka mleah`) calibrated to never wash out under lamps.
+   */
+  private buildRuinOfferingDish(parent: TransformNode, anchor: Vector3): void {
+    const dishRoot = new TransformNode(`ruin_offering_dish_${this.serial++}`, this.scene);
+    dishRoot.parent = parent;
+    dishRoot.position.copyFrom(anchor);
+
+    const pbrSet = (
+      key: string,
+      bcId: VillageBrandId,
+      nId: VillageBrandId,
+      rId: VillageBrandId,
+      opts: {
+        hex: string;
+        metallic: number;
+        roughness: number;
+        bump: number;
+        directIntensity?: number;
+        alphaTest?: boolean;
+        doubleSided?: boolean;
+      },
+    ): PBRMaterial => {
+      const existing = this.mats.get(key);
+      if (existing) return existing;
+      const m = new PBRMaterial(`M_vp_${key}`, this.scene);
+      const bc = new Texture(
+        villageBrandTextureUrl(bcId),
+        this.scene,
+        false,
+        true,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      bc.anisotropicFilteringLevel = 8;
+      if (opts.alphaTest) bc.hasAlpha = true;
+      const nt = new Texture(
+        villageBrandTextureUrl(nId),
+        this.scene,
+        false,
+        true,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      nt.level = opts.bump;
+      const rt = new Texture(
+        villageBrandTextureUrl(rId),
+        this.scene,
+        false,
+        true,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      this.externalTextures.push(bc, nt, rt);
+      m.albedoTexture = bc;
+      m.bumpTexture = nt;
+      m.metallicTexture = rt;
+      m.useRoughnessFromMetallicTextureAlpha = false;
+      m.useRoughnessFromMetallicTextureGreen = true;
+      m.useMetallnessFromMetallicTextureBlue = false;
+      m.useAmbientOcclusionFromMetallicTextureRed = false;
+      m.albedoColor = Color3.FromHexString(opts.hex).toLinearSpace();
+      m.metallic = opts.metallic;
+      m.roughness = opts.roughness;
+      m.metallicF0Factor = opts.metallic > 0.2 ? 0.85 : 0.22;
+      m.environmentIntensity = 0.65;
+      m.directIntensity = opts.directIntensity ?? 0.82;
+      if (opts.alphaTest) {
+        m.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+        m.alphaCutOff = 0.45;
+      }
+      if (opts.doubleSided) {
+        m.backFaceCulling = false;
+        m.twoSidedLighting = true;
+      }
+      m.maxSimultaneousLights = 8;
+      this.mats.set(key, m);
+      return m;
+    };
+
+    const plainBrass = pbrSet("ruin_dish_brass", "al_brass_bc", "al_brass_n", "al_brass_r", {
+      hex: "#a88b59",
+      metallic: 0.86,
+      roughness: 0.92,
+      bump: 0.65,
+      directIntensity: 0.8,
+    });
+    const chasedBrass = pbrSet("ruin_dish_chased", "al_chased_bc", "al_chased_n", "al_chased_r", {
+      hex: "#b59660",
+      metallic: 0.86,
+      roughness: 0.92,
+      bump: 0.78,
+      directIntensity: 0.82,
+    });
+    const leafLiner = pbrSet("ruin_dish_leaf", "al_leaf_bc", "al_leaf_n", "al_leaf_r", {
+      hex: "#8ea072",
+      metallic: 0,
+      roughness: 0.95,
+      bump: 0.7,
+      directIntensity: 0.72,
+      alphaTest: true,
+      doubleSided: true,
+    });
+    const bananaPeel = pbrSet(
+      "ruin_banana_peel",
+      "ruin_banana_peel_bc",
+      "ruin_banana_peel_n",
+      "ruin_banana_peel_r",
+      {
+        hex: "#e0d0a0",
+        metallic: 0,
+        roughness: 0.95,
+        bump: 0.9,
+        directIntensity: 0.78,
+      },
+    );
+    const bananaStalk = pbrSet("ruin_banana_stalk", "al_stalk_bc", "al_stalk_n", "al_stalk_r", {
+      hex: "#6e683e",
+      metallic: 0,
+      roughness: 0.96,
+      bump: 0.9,
+      directIntensity: 0.76,
+    });
+    const marigoldDeep = this.pbrWebpMat(
+      "ruin_mg_deep",
+      "prop_marigold_petal_bc",
+      "prop_marigold_petal_n",
+      {
+        albedoHex: "#f2a92c",
+        roughness: 0.76,
+        metallic: 0,
+        bumpLevel: 1.1,
+        doubleSided: true,
+      },
+    );
+    marigoldDeep.directIntensity = 0.72;
+    const marigoldGold = this.pbrWebpMat(
+      "ruin_mg_gold",
+      "prop_marigold_petal_bc",
+      "prop_marigold_petal_n",
+      {
+        albedoHex: "#ffe05a",
+        roughness: 0.72,
+        metallic: 0,
+        bumpLevel: 1.1,
+        doubleSided: true,
+      },
+    );
+    marigoldGold.directIntensity = 0.74;
+    const stemGreen = this.mat("ruin_mg_stem", "#223b16", 0.84, 0);
+    const jasmineBud = this.mat("ruin_jasmine_bud", "#e8e0cc", 0.64, 0);
+    jasmineBud.directIntensity = 0.76;
+
+    // 1. Turned antique Khmer hammered & chased brass offering dish (`phan`, ~22.4 cm diameter)
+    const plainProfileFoot: readonly Turn[] = [
+      [0.0, 0.0],
+      [0.068, 0.0],
+      [0.072, 0.004],
+      [0.066, 0.009],
+      [0.052, 0.014],
+      [0.056, 0.017],
+    ];
+    const chasedBand: readonly Turn[] = [
+      [0.056, 0.017, 0.0],
+      [0.074, 0.022, 0.28],
+      [0.094, 0.029, 0.62],
+      [0.108, 0.037, 1.0],
+    ];
+    const plainProfileRim: readonly Turn[] = [
+      [0.108, 0.037],
+      [0.114, 0.041],
+      [0.111, 0.044],
+      [0.102, 0.041],
+      [0.088, 0.027],
+      [0.056, 0.019],
+      [0.0, 0.018],
+    ];
+    const plainWork = new TurnedWork(false);
+    plainWork.lathe(plainProfileFoot, Vector3.Zero(), { segments: 48, metres: 0.14, grime: 0.55 });
+    plainWork.lathe(plainProfileRim, Vector3.Zero(), { segments: 48, metres: 0.14, grime: 0.55 });
+    const plainMesh = plainWork.build(`ruin_phan_brass_${this.serial++}`, this.scene);
+    plainMesh.material = plainBrass;
+    plainMesh.parent = dishRoot;
+
+    const chasedWork = new TurnedWork(false);
+    chasedWork.lathe(chasedBand, Vector3.Zero(), { segments: 48, repeats: 2, grime: 0.45 });
+    const chasedMesh = chasedWork.build(`ruin_phan_chased_${this.serial++}`, this.scene);
+    chasedMesh.material = chasedBrass;
+    chasedMesh.parent = dishRoot;
+
+    // 2. Fresh banana-leaf liner resting naturally inside the dish with slight organic curl
+    const linerWork = new TurnedWork(true).sheet(22, 16, (u, v) => {
+      const lx = (u - 0.5) * 0.21;
+      const lz = (v - 0.5) * 0.185;
+      const r = Math.hypot(lx, lz);
+      const cup = Math.min(0.026, (r / 0.104) ** 2 * 0.024);
+      const wave = 0.0028 * Math.sin(u * Math.PI * 3 + v * 2.2) * Math.min(1, r / 0.07);
+      return new Vector3(lx, 0.021 + cup + wave, lz);
+    });
+    const linerMesh = linerWork.build(`ruin_dish_liner_${this.serial++}`, this.scene);
+    linerMesh.material = leafLiner;
+    linerMesh.rotation.y = 0.28;
+    linerMesh.parent = dishRoot;
+
+    // 3. Sculpted 6-finger hand of ripe golden Cambodian lady-finger bananas (`chek nam va`)
+    //    laid horizontally & naturally across the rear-left side of the brass dish!
+    const bananaGroup = new TransformNode(`ruin_bananas_${this.serial++}`, this.scene);
+    bananaGroup.parent = dishRoot;
+    bananaGroup.position.set(-0.016, 0.027, -0.024);
+    bananaGroup.rotation.set(0.04, 0.42, 0.02);
+
+    const bananaWork = new TurnedWork(true);
+    const stalkWork = new TurnedWork(true);
+
+    // Helper: builds one botanically ribbed curved Cambodian lady-finger banana finger
+    const addBananaFinger = (
+      base: Vector3,
+      dirYaw: number,
+      liftPitch: number,
+      length: number,
+      maxRad: number,
+      bowUp: number,
+      sideBend: number,
+      rollOffset: number,
+    ): void => {
+      const slices = 16;
+      const sides = 15; // multiple of 5 for clean 5-ribbed pentagonal banana cross-section
+      const cy = Math.cos(dirYaw);
+      const sy = Math.sin(dirYaw);
+      const fwd = new Vector3(sy, 0, cy);
+      const right = new Vector3(cy, 0, -sy);
+      const spine: Vector3[] = [];
+      for (let i = 0; i <= slices; i++) {
+        const t = i / slices;
+        const along = t * length;
+        // Graceful upward-and-inward banana curve resting belly-down on the dish
+        const y =
+          Math.sin(t * Math.PI) * bowUp + t * length * liftPitch + (t * t - 0.5 * t) * 0.014;
+        const sw = Math.sin(t * Math.PI) * sideBend;
+        spine.push(
+          base
+            .add(fwd.scale(along))
+            .addInPlace(right.scale(sw))
+            .addInPlace(new Vector3(0, y, 0)),
+        );
+      }
+
+      const rings: number[][] = [];
+      for (let i = 0; i <= slices; i++) {
+        const t = i / slices;
+        const p = spine[i];
+        const prev = spine[Math.max(0, i - 1)];
+        const next = spine[Math.min(slices, i + 1)];
+        const tangent = next.subtract(prev).normalize();
+        const refUp = Math.abs(tangent.y) < 0.92 ? Vector3.UpReadOnly : Vector3.RightReadOnly;
+        const binorm = Vector3.Cross(refUp, tangent).normalize();
+        const up = Vector3.Cross(tangent, binorm).normalize();
+
+        // Botanical banana profile: thin green neck -> plump belly -> tapered dark blossom tip
+        let rad: number;
+        if (t < 0.14) {
+          const u = t / 0.14;
+          rad = maxRad * (0.28 + 0.44 * (u * u * (3 - 2 * u)));
+        } else if (t < 0.84) {
+          const u = (t - 0.14) / 0.7;
+          rad = maxRad * (0.72 + 0.28 * Math.sin(u * Math.PI * 0.88 + 0.16));
+        } else {
+          const u = (t - 0.84) / 0.16;
+          rad = maxRad * Math.max(0.05, 0.76 * (1 - u * u));
+        }
+        const ribStrength = 0.068 * Math.sin(Math.min(1, t / 0.88) * Math.PI);
+
+        const ring: number[] = [];
+        for (let k = 0; k <= sides; k++) {
+          const u = k / sides;
+          const a = u * Math.PI * 2 + rollOffset;
+          const rib = 1 + ribStrength * Math.cos(a * 5);
+          const rr = rad * rib;
+          const out = binorm.scale(Math.cos(a)).addInPlace(up.scale(Math.sin(a)));
+          const vPos = p.add(out.scale(rr));
+          ring.push(bananaWork.vertex(vPos, out, u, t));
+        }
+        rings.push(ring);
+      }
+      for (let i = 1; i < rings.length; i++) {
+        for (let k = 1; k < rings[i].length; k++) {
+          const [a, b] = [rings[i - 1][k - 1], rings[i - 1][k]];
+          const [c, d] = [rings[i][k - 1], rings[i][k]];
+          bananaWork.face(a, b, c);
+          bananaWork.face(b, d, c);
+        }
+      }
+      // Close stem and blossom tips cleanly so there are zero open pinholes
+      const tipStart = bananaWork.vertex(spine[0], spine[0].subtract(spine[1]).normalize(), 0.5, 0);
+      const tipEnd = bananaWork.vertex(
+        spine[slices],
+        spine[slices].subtract(spine[slices - 1]).normalize(),
+        0.5,
+        1,
+      );
+      for (let k = 1; k < rings[0].length; k++) {
+        bananaWork.face(tipStart, rings[0][k], rings[0][k - 1]);
+        bananaWork.face(tipEnd, rings[slices][k - 1], rings[slices][k]);
+      }
+    };
+
+    // Lower tier: 4 plump lady-finger bananas fanned out naturally from the shared crown stalk
+    const crownPoints: Vector3[] = [];
+    const lowerSpecs: readonly [number, number, number, number, number, number, number, number][] =
+      [
+        [-0.038, 0.015, -0.022, -0.34, 0.05, 0.106, 0.0142, 0.015],
+        [-0.013, 0.016, -0.028, -0.11, 0.06, 0.114, 0.015, 0.017],
+        [0.014, 0.016, -0.027, 0.13, 0.06, 0.112, 0.0148, 0.016],
+        [0.038, 0.015, -0.02, 0.36, 0.05, 0.104, 0.014, 0.014],
+      ];
+    lowerSpecs.forEach(([bx, by, bz, yaw, pitch, len, rad, bow], idx) => {
+      const base = new Vector3(bx, by, bz);
+      crownPoints.push(base.add(new Vector3(0, 0.002, -0.004)));
+      addBananaFinger(base, yaw, pitch, len, rad, bow, (idx - 1.5) * 0.004, idx * 0.35);
+    });
+    // Upper tier: 2 snug top-row bananas nestled cleanly into the saddle above the lower row
+    addBananaFinger(
+      new Vector3(-0.022, 0.032, -0.024),
+      -0.18,
+      0.12,
+      0.102,
+      0.0142,
+      0.02,
+      -0.003,
+      0.5,
+    );
+    addBananaFinger(new Vector3(0.016, 0.032, -0.023), 0.18, 0.12, 0.104, 0.0144, 0.02, 0.003, 0.9);
+
+    // Fibrous arched woody banana crown stalk binding all 6 necks together
+    stalkWork.rod(crownPoints, (t) => 0.0115 * (0.76 + 0.24 * Math.sin(t * Math.PI)), 0.045, 10);
+    stalkWork.rod(
+      [
+        new Vector3(0.0, 0.019, -0.028),
+        new Vector3(0.0, 0.023, -0.044),
+        new Vector3(0.002, 0.027, -0.056),
+      ],
+      (t) => 0.0095 * (1 - 0.18 * t),
+      0.04,
+      10,
+    );
+
+    const bananaMesh = bananaWork.build(`ruin_banana_fingers_${this.serial++}`, this.scene);
+    bananaMesh.material = bananaPeel;
+    bananaMesh.parent = bananaGroup;
+
+    const stalkMesh = stalkWork.build(`ruin_banana_crown_${this.serial++}`, this.scene);
+    stalkMesh.material = bananaStalk;
+    stalkMesh.parent = bananaGroup;
+
+    // 4. Lush vibrant cluster of 7 sculpted multi-tier Cambodian marigold blossoms (`pka sbai roeung`)
+    //    cradled along the front & right of the dish beside the golden bananas!
+    const buildRichMarigold = (
+      pos: [number, number, number],
+      scale: number,
+      rot: [number, number, number],
+      deepPrimary: boolean,
+    ): void => {
+      const head = new TransformNode(`ruin_mg_${this.serial++}`, this.scene);
+      head.parent = dishRoot;
+      head.position.set(pos[0], pos[1], pos[2]);
+      head.rotation.set(rot[0], rot[1], rot[2]);
+
+      const outerMat = deepPrimary ? marigoldDeep : marigoldGold;
+      const innerMat = deepPrimary ? marigoldGold : marigoldDeep;
+      const coreMat = this.mat("ruin_mg_core", "#6b2104", 0.88, 0);
+
+      const calyx = CreateCylinder(
+        `ruin_mg_calyx_${this.serial++}`,
+        {
+          diameterTop: 0.022 * scale,
+          diameterBottom: 0.009 * scale,
+          height: 0.014 * scale,
+          tessellation: 8,
+        },
+        this.scene,
+      );
+      calyx.position.y = -0.005 * scale;
+      calyx.material = stemGreen;
+      calyx.isPickable = false;
+      calyx.parent = head;
+
+      const tiers: readonly {
+        count: number;
+        rad: number;
+        y: number;
+        tilt: number;
+        pw: number;
+        ph: number;
+        mat: PBRMaterial;
+        phase: number;
+      }[] = [
+        {
+          count: 11,
+          rad: 0.023 * scale,
+          y: 0.005 * scale,
+          tilt: 1.18,
+          pw: 0.015 * scale,
+          ph: 0.021 * scale,
+          mat: outerMat,
+          phase: 0.0,
+        },
+        {
+          count: 9,
+          rad: 0.017 * scale,
+          y: 0.012 * scale,
+          tilt: 0.78,
+          pw: 0.0135 * scale,
+          ph: 0.019 * scale,
+          mat: innerMat,
+          phase: 0.32,
+        },
+        {
+          count: 7,
+          rad: 0.011 * scale,
+          y: 0.018 * scale,
+          tilt: 0.44,
+          pw: 0.011 * scale,
+          ph: 0.016 * scale,
+          mat: outerMat,
+          phase: 0.65,
+        },
+        {
+          count: 5,
+          rad: 0.005 * scale,
+          y: 0.022 * scale,
+          tilt: 0.22,
+          pw: 0.0085 * scale,
+          ph: 0.012 * scale,
+          mat: innerMat,
+          phase: 0.95,
+        },
+      ];
+      for (const tier of tiers) {
+        for (let i = 0; i < tier.count; i++) {
+          const a = (i / tier.count) * Math.PI * 2 + tier.phase;
+          const jitter = (((i * 7) % 5) - 2) * 0.05;
+          const piv = new TransformNode(`ruin_mg_p_${this.serial++}`, this.scene);
+          piv.parent = head;
+          piv.position.set(
+            Math.cos(a) * tier.rad,
+            tier.y + Math.abs(jitter) * 0.003 * scale,
+            Math.sin(a) * tier.rad,
+          );
+          piv.rotation.set(0, -a + Math.PI * 0.5, 0);
+          const petal = CreateSphere(
+            `ruin_mg_pet_${this.serial++}`,
+            { diameter: 1, segments: 6 },
+            this.scene,
+          );
+          petal.scaling.set(tier.pw * 1.15, tier.ph * 1.04, 0.004 * scale);
+          petal.position.set(0, tier.ph * 0.34, 0);
+          petal.rotation.set(tier.tilt + jitter, ((i % 3) - 1) * 0.16, ((i % 2) * 2 - 1) * 0.12);
+          petal.material = tier.mat;
+          petal.isPickable = false;
+          petal.parent = piv;
+        }
+      }
+      this.cyl(
+        head,
+        "ruin_mg_core",
+        0.012 * scale,
+        0.01 * scale,
+        [0, 0.021 * scale, 0],
+        coreMat,
+        undefined,
+        8,
+      );
+    };
+
+    const blossomSpecs: readonly [
+      [number, number, number],
+      number,
+      [number, number, number],
+      boolean,
+    ][] = [
+      [[0.044, 0.036, 0.044], 1.14, [0.16, 0.3, -0.18], false],
+      [[0.068, 0.038, 0.004], 1.06, [0.06, 1.2, -0.24], true],
+      [[0.004, 0.035, 0.064], 1.08, [0.22, 2.1, -0.04], true],
+      [[-0.042, 0.036, 0.054], 1.02, [0.2, 3.0, 0.18], false],
+      [[0.048, 0.039, -0.042], 0.98, [-0.14, 4.0, -0.22], false],
+      [[0.026, 0.048, 0.018], 1.18, [0.08, 0.9, -0.1], true],
+      [[-0.014, 0.043, 0.032], 0.96, [0.14, 2.6, 0.08], false],
+    ];
+    for (const [pos, sc, rot, deep] of blossomSpecs) {
+      buildRichMarigold(pos, sc, rot, deep);
+    }
+
+    // 5. Dark-green leafy sprigs & creamy-ivory Cambodian jasmine buds (`pka mleah`)
+    const foliageSpecs: readonly [number, number, number][] = [
+      [0.072, 0.036, 0.4],
+      [0.026, 0.078, 1.25],
+      [-0.028, 0.074, 2.0],
+      [0.078, -0.022, -0.35],
+      [0.062, -0.056, -0.85],
+      [-0.068, 0.044, 2.65],
+    ];
+    for (const [fx, fz, fyaw] of foliageSpecs) {
+      this.box(dishRoot, "ruin_mg_leaf", [0.038, 0.003, 0.018], [fx, 0.034, fz], stemGreen, [
+        0.14,
+        fyaw,
+        -0.1,
+      ]);
+    }
+    const jasmineSpots: readonly [number, number, number, number][] = [
+      [0.066, 0.042, 0.036, 0.4],
+      [0.028, 0.04, 0.076, 1.3],
+      [-0.022, 0.04, 0.074, 2.1],
+      [-0.062, 0.042, 0.038, 2.7],
+      [0.074, 0.044, -0.022, -0.3],
+      [0.052, 0.044, -0.06, -1.0],
+      [0.012, 0.056, 0.044, 0.9],
+      [0.048, 0.054, -0.008, -0.5],
+    ];
+    for (const [jx, jy, jz, jyaw] of jasmineSpots) {
+      this.cyl(
+        dishRoot,
+        "ruin_jasmine",
+        0.011,
+        0.022,
+        [jx, jy + 0.006, jz],
+        jasmineBud,
+        [0.48, jyaw, 0.16],
+        8,
+      );
+    }
+
+    mergeRigidHierarchy(dishRoot);
+  }
+
   /** Sculpted teardrop beeswax candle flame mesh (replaces crude smooth ellipsoid). */
   private buildTeardropFlame(parent: TransformNode, name: string, pos: Vector3): Mesh {
     const flameMat = this.mat("ward_candle_flame", "#ffb84d", 0.15, 0, "#ff9922");
@@ -2821,9 +3344,32 @@ export class VillagePuzzleModels {
       solvedGroup.parent = root;
 
       const glbSolvedMeshes = this.scene.meshes.filter((m) => m.name.startsWith(solvedPrefix));
+      let ruinPlateAnchor: Vector3 | null = null;
+      if (stationId === "ruin") {
+        const oldPlate = glbSolvedMeshes.find((m) => m.name === "ward_solved_ruin_offering_plate");
+        if (oldPlate) {
+          oldPlate.computeWorldMatrix(true);
+          const pb = oldPlate.getBoundingInfo().boundingBox;
+          ruinPlateAnchor = new Vector3(
+            pb.centerWorld.x - root.position.x,
+            pb.minimumWorld.y - root.position.y,
+            pb.centerWorld.z - root.position.z,
+          );
+        }
+      }
       for (const sm of glbSolvedMeshes) {
         sm.isPickable = false;
+        if (stationId === "ruin" && sm.name.includes("_offering_")) {
+          // Replace the legacy washed-out wooden plate & grey upright banana scan with our
+          // chased-brass Khmer offering dish holding ripe golden bananas, marigolds & jasmine.
+          sm.setEnabled(false);
+          sm.isVisible = false;
+          continue;
+        }
         sm.setParent(solvedGroup);
+      }
+      if (stationId === "ruin") {
+        this.buildRuinOfferingDish(solvedGroup, ruinPlateAnchor ?? new Vector3(0.2, 0.22, 0.08));
       }
 
       const light = new PointLight(
@@ -3218,34 +3764,7 @@ export class VillagePuzzleModels {
         s.parent = offAnchor;
       }
     } else {
-      const repBrass = this.repousseBrassMat();
-      this.lathe(
-        offAnchor,
-        "placed_m_dish",
-        [
-          [0, 0],
-          [0.065, 0],
-          [0.095, 0.022],
-          [0.102, 0.028],
-          [0.092, 0.03],
-          [0.062, 0.006],
-          [0, 0.006],
-        ],
-        [0, 0, 0],
-        repBrass,
-        22,
-      );
-      this.cyl(offAnchor, "placed_m_leaf", 0.155, 0.005, [0, 0.018, 0], leafMat, undefined, 16);
-      const placedSpecs: readonly [number, number, "deep" | "golden"][] = [
-        [-0.032, 0.022, "golden"],
-        [0.036, -0.014, "deep"],
-        [0.0, 0.036, "golden"],
-        [-0.012, -0.034, "deep"],
-        [0.022, 0.024, "golden"],
-      ];
-      for (const [mx, mz, variant] of placedSpecs) {
-        this.buildMarigoldBlossom(offAnchor, [mx, 0.026, mz], 0.85, [0.1, mx * 8, -0.1], variant);
-      }
+      this.buildRuinOfferingDish(solvedGroup, new Vector3(0.2, altarTop + 0.006, 0.08));
     }
 
     const light = new PointLight(

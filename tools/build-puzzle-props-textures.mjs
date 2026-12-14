@@ -1041,7 +1041,7 @@ async function buildGramophoneTextures() {
 
 /**
  * 9. Sok's Investigation Journals A & B, Engraved Khmer Bronze Seal Token,
- *    1930s Service Géographique de l'Indochine Battambang Seal Map,
+ *    1930s Service Géographique de l'Indochine Kampong Speu Seal Map,
  *    Incense Bundle Collar & Caltex Lamp Oil Bottle Label (`P17`, `P19`, `P20`, `P21`, `P22`)
  */
 async function buildRelicAndDocumentTextures() {
@@ -1384,67 +1384,92 @@ async function buildRelicAndDocumentTextures() {
     await saveRgbWebp("khmer_bronze_token_n.webp", blendNormals(reliefN, plateN, 0.32), S, S, 88);
   }
 
-  // D. Authentic 1930s Service Géographique de l'Indochine — Battambang Seal Map (1024×1024)
+  // D. Authentic 1930s Service Géographique de l'Indochine — Kampong Speu Seal Map (1024×1024)
   {
     const S = 1024;
     let contours = "";
-    for (let i = 0; i < 8; i++) {
-      const y = 120 + i * 110;
-      contours += `<path d="M 36 ${y} C 260 ${y - 68} 640 ${y + 82} ${S - 36} ${y - 24}" fill="none" stroke="#6c593c" stroke-opacity="0.42" stroke-width="2"/>`;
+    for (let i = 0; i < 12; i++) {
+      const y = 78 + i * 82;
+      const w = i % 3 === 0 ? 1.8 : 1.05;
+      const op = i % 3 === 0 ? 0.44 : 0.28;
+      contours += `<path d="M 34 ${y} C 220 ${y - 54} 480 ${y + 62} 710 ${y - 26} S 920 ${y + 38} ${S - 34} ${y - 14}" fill="none" stroke="#685438" stroke-opacity="${op}" stroke-width="${w}"/>`;
     }
     const svg = Buffer.from(`<svg width="${S}" height="${S}" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <linearGradient id="mp" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#bca880"/>
-          <stop offset="50%" stop-color="#ae976c"/>
-          <stop offset="100%" stop-color="#8f7952"/>
+          <stop offset="0%" stop-color="#c3b088"/>
+          <stop offset="48%" stop-color="#b49e72"/>
+          <stop offset="100%" stop-color="#947c54"/>
         </linearGradient>
+        <radialGradient id="mpVig" cx="50%" cy="50%" r="68%">
+          <stop offset="68%" stop-color="rgba(54,36,16,0)"/>
+          <stop offset="100%" stop-color="rgba(42,26,10,0.44)"/>
+        </radialGradient>
+        <filter id="inkWear">
+          <feTurbulence type="fractalNoise" baseFrequency="0.065" numOctaves="3" seed="17"/>
+          <feDisplacementMap in="SourceGraphic" scale="1.9"/>
+        </filter>
       </defs>
       <rect width="${S}" height="${S}" fill="url(#mp)"/>
-      <!-- Double cartographic border & grid -->
-      <rect x="24" y="24" width="${S - 48}" height="${S - 48}" fill="none" stroke="#2c2216" stroke-width="5"/>
-      <rect x="34" y="34" width="${S - 68}" height="${S - 68}" fill="none" stroke="#2c2216" stroke-width="1.8"/>
-      <line x1="256" y1="34" x2="256" y2="${S - 34}" stroke="#4e3e28" stroke-opacity="0.25" stroke-width="1.5"/>
-      <line x1="512" y1="34" x2="512" y2="${S - 34}" stroke="#4e3e28" stroke-opacity="0.25" stroke-width="1.5"/>
-      <line x1="768" y1="34" x2="768" y2="${S - 34}" stroke="#4e3e28" stroke-opacity="0.25" stroke-width="1.5"/>
-      <line x1="34" y1="340" x2="${S - 34}" y2="340" stroke="#4e3e28" stroke-opacity="0.25" stroke-width="1.5"/>
-      <line x1="34" y1="680" x2="${S - 34}" y2="680" stroke="#4e3e28" stroke-opacity="0.25" stroke-width="1.5"/>
+      <!-- Double cartographic border & graduated tick grid -->
+      <rect x="24" y="24" width="${S - 48}" height="${S - 48}" fill="none" stroke="#2a1f14" stroke-width="4.5" filter="url(#inkWear)"/>
+      <rect x="34" y="34" width="${S - 68}" height="${S - 68}" fill="none" stroke="#2a1f14" stroke-width="1.6"/>
+      <line x1="256" y1="34" x2="256" y2="${S - 34}" stroke="#4e3e28" stroke-opacity="0.22" stroke-width="1.3"/>
+      <line x1="512" y1="34" x2="512" y2="${S - 34}" stroke="#4e3e28" stroke-opacity="0.22" stroke-width="1.3"/>
+      <line x1="768" y1="34" x2="768" y2="${S - 34}" stroke="#4e3e28" stroke-opacity="0.22" stroke-width="1.3"/>
+      <line x1="34" y1="340" x2="${S - 34}" y2="340" stroke="#4e3e28" stroke-opacity="0.22" stroke-width="1.3"/>
+      <line x1="34" y1="680" x2="${S - 34}" y2="680" stroke="#4e3e28" stroke-opacity="0.22" stroke-width="1.3"/>
       ${contours}
-      <!-- Sangkae River winding blue-grey channel -->
-      <path d="M 684 34 C 460 265 820 400 548 654 C 330 848 560 924 415 990" fill="none" stroke="#495f66" stroke-width="12" stroke-opacity="0.72"/>
-      <path d="M 684 34 C 460 265 820 400 548 654 C 330 848 560 924 415 990" fill="none" stroke="#2c3a40" stroke-width="2" stroke-opacity="0.6"/>
+      <!-- Prek Thnot River winding blue-grey channel -->
+      <path d="M 684 34 C 460 265 820 400 548 654 C 330 848 560 924 415 990" fill="none" stroke="#485d63" stroke-width="13" stroke-opacity="0.62" filter="url(#inkWear)"/>
+      <path d="M 684 34 C 460 265 820 400 548 654 C 330 848 560 924 415 990" fill="none" stroke="#2c3a40" stroke-width="1.8" stroke-opacity="0.52"/>
+      <text x="588" y="542" transform="rotate(-42 588 542)" font-family="Georgia, serif" font-style="italic" font-size="16" letter-spacing="2" fill="#2c3d42" opacity="0.72">Prêk Thnot</text>
       <!-- Official French Indochina Cartouche -->
-      <rect x="52" y="52" width="440" height="106" fill="rgba(196,178,140,0.82)" stroke="#2c2216" stroke-width="2.5"/>
-      <text x="272" y="84" text-anchor="middle" font-family="Georgia, serif" font-size="16" font-weight="bold" letter-spacing="1.5" fill="#261c12">SERVICE GÉOGRAPHIQUE DE L’INDOCHINE</text>
-      <text x="272" y="118" text-anchor="middle" font-family="Georgia, serif" font-size="26" font-weight="bold" letter-spacing="3" fill="#1e150c">BATTAMBANG</text>
-      <text x="272" y="144" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="15" fill="#463622">ÉCHELLE 1 : 100 000 · FEUILLE N° 14 (1931)</text>
+      <rect x="52" y="52" width="446" height="108" fill="rgba(198,180,142,0.82)" stroke="#2c2216" stroke-width="2.4" filter="url(#inkWear)"/>
+      <rect x="58" y="58" width="434" height="96" fill="none" stroke="#2c2216" stroke-width="0.9" opacity="0.65"/>
+      <text x="275" y="84" text-anchor="middle" font-family="Georgia, serif" font-size="15.5" font-weight="bold" letter-spacing="1.4" fill="#261c12">SERVICE GÉOGRAPHIQUE DE L’INDOCHINE</text>
+      <text x="275" y="118" text-anchor="middle" font-family="Georgia, serif" font-size="25" font-weight="bold" letter-spacing="2.6" fill="#1e150c">KAMPONG SPEU</text>
+      <text x="275" y="144" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="14.5" fill="#463622">ÉCHELLE 1 : 100 000 · FEUILLE N° 14 (1931)</text>
       <!-- Compass rose -->
-      <g transform="translate(888,136)" stroke="#261c12" stroke-width="2.2" fill="none">
+      <g transform="translate(888,136)" stroke="#261c12" stroke-width="2.1" fill="none" filter="url(#inkWear)">
         <circle r="46"/>
+        <circle r="39" stroke-width="0.9" opacity="0.55"/>
         <polygon points="0,-42 9,0 0,42 -9,0" fill="#261c12" fill-opacity="0.65"/>
         <line x1="-42" y1="0" x2="42" y2="0"/>
         <text x="0" y="-54" text-anchor="middle" font-family="Georgia, serif" font-size="20" font-weight="bold" fill="#261c12">N</text>
       </g>
       <!-- Sok's red-ink hand-drawn seal route & 5 circled seal locations -->
-      <path d="M 278 680 L 438 522 L 744 412 L 818 206" fill="none" stroke="#7c1610" stroke-width="5" stroke-dasharray="14 10"/>
-      <g stroke="#7c1610" stroke-width="4.5" fill="rgba(124,22,16,0.14)">
-        <circle cx="278" cy="680" r="22"/><circle cx="438" cy="522" r="22"/>
-        <circle cx="744" cy="412" r="22"/><circle cx="818" cy="206" r="22"/>
-        <circle cx="240" cy="222" r="22"/>
+      <g filter="url(#inkWear)">
+        <path d="M 278 680 L 438 522 L 744 412 L 818 206" fill="none" stroke="#6e1610" stroke-width="4.5" stroke-dasharray="14 10" opacity="0.86"/>
+        <g stroke="#6e1610" stroke-width="4.2" fill="rgba(116,22,16,0.12)" opacity="0.88">
+          <circle cx="278" cy="680" r="22"/><circle cx="438" cy="522" r="22"/>
+          <circle cx="744" cy="412" r="22"/><circle cx="818" cy="206" r="22"/>
+          <circle cx="240" cy="222" r="22"/>
+        </g>
+        <text x="114" y="756" font-family="Georgia, serif" font-style="italic" font-size="27" font-weight="bold" fill="#63150f" opacity="0.88">The Village (Seal I)</text>
+        <text x="720" y="468" font-family="Khmer MN, Khmer Sangam MN" font-size="24" font-weight="bold" fill="#63150f" opacity="0.88">វត្តចាស់</text>
       </g>
-      <text x="114" y="756" font-family="Georgia, serif" font-style="italic" font-size="28" font-weight="bold" fill="#6b1610">The Village (Seal I)</text>
-      <text x="720" y="468" font-family="Khmer Sangam MN, Khmer MN" font-size="24" font-weight="bold" fill="#6b1610">វត្តចាស់</text>
-      <!-- Vertical & horizontal map fold wear creases -->
-      <rect x="336" y="0" width="12" height="${S}" fill="rgba(48,32,14,0.22)"/>
-      <rect x="678" y="0" width="12" height="${S}" fill="rgba(48,32,14,0.22)"/>
-      <rect x="0" y="506" width="${S}" height="12" fill="rgba(48,32,14,0.2)"/>
+      <!-- Vertical & horizontal map fold wear creases + vignette -->
+      <rect x="334" y="0" width="14" height="${S}" fill="rgba(48,32,14,0.24)"/>
+      <rect x="348" y="0" width="4" height="${S}" fill="rgba(246,232,198,0.18)"/>
+      <rect x="676" y="0" width="14" height="${S}" fill="rgba(48,32,14,0.24)"/>
+      <rect x="690" y="0" width="4" height="${S}" fill="rgba(246,232,198,0.18)"/>
+      <rect x="0" y="504" width="${S}" height="14" fill="rgba(48,32,14,0.22)"/>
+      <rect x="0" y="518" width="${S}" height="4" fill="rgba(246,232,198,0.16)"/>
+      <rect width="${S}" height="${S}" fill="url(#mpVig)"/>
     </svg>`);
     const raw = await sharp(svg).removeAlpha().raw().toBuffer();
     const lin = await loadRawRgb(matPath("rough_linen", "BC"), S);
+    const paperPath = path.join(
+      ROOT,
+      "art-source/textures/ep1/chanthou-papers/blank_tailor_slip.jpg",
+    );
+    const pap = fs.existsSync(paperPath) ? await loadRawRgb(paperPath, S) : null;
     const out = Buffer.alloc(S * S * 3);
     for (let i = 0; i < raw.length; i += 3) {
       const lL = luma(lin, i);
-      const m = 0.84 + 0.22 * lL;
+      const lP = pap ? luma(pap, i) : 0.78;
+      const m = 0.72 + 0.16 * lL + 0.24 * lP;
       out[i] = clampByte(raw[i] * m);
       out[i + 1] = clampByte(raw[i + 1] * m);
       out[i + 2] = clampByte(raw[i + 2] * m);
@@ -1489,6 +1514,12 @@ async function buildRelicAndDocumentTextures() {
 }
 
 async function main() {
+  if (process.argv.includes("--only-relics")) {
+    console.log("Rebuilding Episode 1 relic & document textures...");
+    await buildRelicAndDocumentTextures();
+    console.log("Done!");
+    return;
+  }
   console.log("Building Episode 1 photorealistic puzzle prop PBR & real-brand textures...");
   await buildCorePbrPairs();
   await buildBotanicalTextures();

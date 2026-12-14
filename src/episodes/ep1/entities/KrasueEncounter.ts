@@ -789,7 +789,8 @@ export class KrasueEncounter {
       this.chaseCryIn = 3.2 + Math.random() * 1.4;
     } else if (dist > 5.5) {
       this.screamAt = this.brain.elapsed;
-      if (Math.random() < 0.5) this.cry("shriek", hunting ? 0.92 : 0.74, 0.95 + Math.random() * 0.12);
+      if (Math.random() < 0.5)
+        this.cry("shriek", hunting ? 0.92 : 0.74, 0.95 + Math.random() * 0.12);
       else this.villageAudio?.play("krasueShriek", pos, hunting ? 0.95 : 0.84, 1.04);
       this.chaseCryIn = 2.5 + Math.random() * 1.2;
     } else {
@@ -905,10 +906,12 @@ export class KrasueEncounter {
     const delta = target.subtract(eye);
     const dist = delta.length();
     if (dist < 1.2) return true;
-    const pickWithRay = this.game.scene?.pickWithRay;
-    if (typeof pickWithRay !== "function") return true;
+    const scene = this.game.scene;
+    if (!scene || typeof (scene as { pickWithRay?: unknown }).pickWithRay !== "function") {
+      return true;
+    }
     const ray = new Ray(eye, delta.scale(1 / dist), dist - 0.9);
-    const hit = pickWithRay.call(this.game.scene, ray, (m) => {
+    const hit = scene.pickWithRay(ray, (m) => {
       if (!m.isEnabled() || !m.isVisible || m.visibility <= 0.1) return false;
       return !/krasue|hand|lamp|lantern|rain|mist|fog|sky|leaf|leaves|palm|banana|grass|paddy|flora|pickup_hit/i.test(
         m.name,

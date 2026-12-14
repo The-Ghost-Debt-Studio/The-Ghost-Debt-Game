@@ -188,6 +188,7 @@ export class UnderHouseHunt {
           this.losTimer = 0.1;
           this.losCached = this.canSeeSora();
         }
+        this.brain.appeased = g.flags.get("ep1.chanthou.appeased", false);
         this.brain.update(dt, g.player.feet, this.vigil.lamp.state === "open", this.losCached);
       }
       const state = this.brain.state;

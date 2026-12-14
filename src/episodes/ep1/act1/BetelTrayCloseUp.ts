@@ -43,10 +43,7 @@ const MAT_X: Record<Offering, number> = {
 };
 
 export type BetelPickTarget =
-  | { kind: "offering"; offering: Offering }
-  | { kind: "slot"; slot: Slot }
-  | { kind: "mat" }
-  | null;
+  { kind: "offering"; offering: Offering } | { kind: "slot"; slot: Slot } | { kind: "mat" } | null;
 
 interface Vec3Like {
   x: number;
@@ -183,7 +180,11 @@ export class BetelTrayCloseUp {
     table.isPickable = false;
 
     // Subtle dark woven resting runner in front of the lacquer tray for unplaced offerings
-    const matRunner = CreateBox("betel_mat_return", { width: 7.4, height: 0.04, depth: 1.55 }, scene);
+    const matRunner = CreateBox(
+      "betel_mat_return",
+      { width: 7.4, height: 0.04, depth: 1.55 },
+      scene,
+    );
     matRunner.position.set(0, 0.01, MAT_Z);
     const runnerMat = new PBRMaterial("M_betel_cu_runner", scene);
     runnerMat.albedoColor = Color3.FromHexString("#2b1c15").toLinearSpace();
@@ -228,11 +229,7 @@ export class BetelTrayCloseUp {
       const cy = traySurfaceY(Math.hypot(dx, dy));
       this.slotCenters.set(slot, new Vector3(cx, cy, cz));
 
-      const ring = CreateDisc(
-        `betel_slot_${slot}`,
-        { radius: 0.52, tessellation: 28 },
-        scene,
-      );
+      const ring = CreateDisc(`betel_slot_${slot}`, { radius: 0.52, tessellation: 28 }, scene);
       ring.rotation.x = Math.PI / 2;
       ring.position.set(cx, cy + 0.015, cz);
       const mat = new StandardMaterial(`M_betel_slot_${slot}`, scene);
@@ -388,13 +385,11 @@ export class BetelTrayCloseUp {
       if (!this.itemVisible.get(offering)) continue;
       const node = this.items.get(offering)!;
       const goal = this.itemGoals.get(offering)!;
-      const isHoveredMat =
-        this.hovered?.kind === "offering" && this.hovered.offering === offering;
+      const isHoveredMat = this.hovered?.kind === "offering" && this.hovered.offering === offering;
       const isHoveredTray =
         this.hovered?.kind === "slot" && this.traySnapshot[this.hovered.slot] === offering;
       const hoverLift = (isHoveredMat || isHoveredTray) && this.held !== offering ? 0.1 : 0;
-      const bob =
-        !this.still && this.held === offering ? Math.sin(this.time * 3.6) * 0.035 : 0;
+      const bob = !this.still && this.held === offering ? Math.sin(this.time * 3.6) * 0.035 : 0;
       node.position.x += (goal.x - node.position.x) * lerpRate;
       node.position.y += (goal.y + hoverLift + bob - node.position.y) * lerpRate;
       node.position.z += (goal.z - node.position.z) * lerpRate;

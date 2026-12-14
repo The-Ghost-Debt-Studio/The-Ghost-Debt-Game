@@ -210,13 +210,13 @@
       "acoustic": "close",
       "en": "A woman's comb… someone carved a name into the wood. Only one letter is left… “Ch”.",
       "km": "ស្និតរបស់អ្នកណាគេ… មានឆ្លាក់ឈ្មោះលើឈើនេះទៀត។ នៅសល់តែអក្សរ «ច» មួយតួទេ។",
-      "clip": 4.26,
+      "clip": 4.93,
       "seconds": 6.06,
       "chunks": [
         {
           "en": "A woman's comb… someone carved a name into the wood.",
           "km": "ស្និតរបស់អ្នកណាគេ… មានឆ្លាក់ឈ្មោះលើឈើនេះទៀត។",
-          "at": 0
+          "at": 0.0
         },
         {
           "en": "Only one letter is left… “Ch”.",
@@ -234,13 +234,13 @@
       "acoustic": "close",
       "en": "Mom… and someone standing in the doorway right behind her. Uncle Sok circled her and wrote one letter: “Ch”. Our servant girl… they told me she went back to her village.",
       "km": "ម៉ាក់… ហើយមានម្នាក់ទៀតឈរនៅមាត់ទ្វារខាងក្រោយគាត់។ ពូសុខគូសវង់លើនាង… ហើយសរសេរអក្សរ «ច» មួយតួ។ អ្នកបម្រើស្រីនៅផ្ទះយើងតើ… គេប្រាប់ខ្ញុំថា នាងទៅស្រុកកំណើតវិញហើយ។",
-      "clip": 9.6,
+      "clip": 9.41,
       "seconds": 11.42,
       "chunks": [
         {
           "en": "Mom… and someone standing in the doorway right behind her.",
           "km": "ម៉ាក់… ហើយមានម្នាក់ទៀតឈរនៅមាត់ទ្វារខាងក្រោយគាត់។",
-          "at": 0
+          "at": 0.0
         },
         {
           "en": "Uncle Sok circled her and wrote one letter: “Ch”.",
@@ -250,7 +250,7 @@
         {
           "en": "Our servant girl… they told me she went back to her village.",
           "km": "អ្នកបម្រើស្រីនៅផ្ទះយើងតើ… គេប្រាប់ខ្ញុំថា នាងទៅស្រុកកំណើតវិញហើយ។",
-          "at": 5.61
+          "at": 5.42
         }
       ]
     },
@@ -333,20 +333,20 @@
       "speaker": "Sora",
       "wave": "arrival",
       "acoustic": "close",
-      "en": "Vuthy! I heard something smash and the line went dead… Where are you and Grandma? Nobody's here!",
-      "km": "បងវុទ្ធី! មិញអូនឮសំឡេងបែកហើយដាច់ទូរស័ព្ទបាត់… បងនិងយាយនៅណា? ផ្ទះស្ងាត់ឈឹងអត់មានអ្នកណាសោះ!",
-      "clip": 6.22,
-      "seconds": 6.47,
+      "en": "Vuthy! I heard a bowl smash and the line went dead… Where are you and Grandma? The house is dead quiet—nobody's here!",
+      "km": "បងវុទ្ធី! មិញអូនឮសំឡេងបែកចាន ហើយដាច់ទូរស័ព្ទបាត់… បងនិងយាយនៅឯណា? នៅផ្ទះស្ងាត់ឈឹងអត់មានអ្នកណាសោះ!",
+      "clip": 6.82,
+      "seconds": 8.21,
       "chunks": [
         {
-          "en": "Vuthy! I heard something smash and the line went dead…",
-          "km": "បងវុទ្ធី! មិញអូនឮសំឡេងបែកហើយដាច់ទូរស័ព្ទបាត់…",
-          "at": 0
+          "en": "Vuthy! I heard a bowl smash and the line went dead…",
+          "km": "បងវុទ្ធី! មិញអូនឮសំឡេងបែកចាន ហើយដាច់ទូរស័ព្ទបាត់…",
+          "at": 0.0
         },
         {
-          "en": "Where are you and Grandma? Nobody's here!",
-          "km": "បងនិងយាយនៅណា? ផ្ទះស្ងាត់ឈឹងអត់មានអ្នកណាសោះ!",
-          "at": 3.26
+          "en": "Where are you and Grandma? The house is dead quiet—nobody's here!",
+          "km": "បងនិងយាយនៅឯណា? នៅផ្ទះស្ងាត់ឈឹងអត់មានអ្នកណាសោះ!",
+          "at": 3.56
         }
       ]
     },
@@ -357,20 +357,20 @@
       "speaker": "Vuthy · Phone",
       "wave": "arrival",
       "acoustic": "phone",
-      "en": "We're okay! The altar bowl fell and smashed by itself—Grandma fainted, so I carried her to Aunt's place. She's asleep now.",
-      "km": "អត់អីទេអូន! មិញចានលើអាសនៈធ្លាក់បែកឯង យាយភ័យឡើងសន្លប់ បងក៏បីគាត់ទៅផ្ទះមីងសិន។ ឥឡូវគាត់គេងលក់ហើយ។",
-      "clip": 6.84,
-      "seconds": 7.85,
+      "en": "We're okay! The altar bowl fell and broke, and Grandma fainted from the fright, so I carried her to Aunt's place to rest. She's asleep now.",
+      "km": "អត់អីទេអូន! មិញចានលើអាសនៈធ្លាក់បែក ឯយាយគាត់ភ័យឡើងសន្លប់ បងក៏បីគាត់ទៅសម្រាកផ្ទះមីងសិន។ ឥឡូវគាត់គេងលក់ហើយ។",
+      "clip": 8.24,
+      "seconds": 9.64,
       "chunks": [
         {
-          "en": "We're okay! The altar bowl fell and smashed by itself—Grandma fainted,",
-          "km": "អត់អីទេអូន! មិញចានលើអាសនៈធ្លាក់បែកឯង យាយភ័យឡើងសន្លប់",
-          "at": 0
+          "en": "We're okay! The altar bowl fell and broke, and Grandma fainted from the fright,",
+          "km": "អត់អីទេអូន! មិញចានលើអាសនៈធ្លាក់បែក ឯយាយគាត់ភ័យឡើងសន្លប់",
+          "at": 0.0
         },
         {
-          "en": "so I carried her to Aunt's place. She's asleep now.",
-          "km": "បងក៏បីគាត់ទៅផ្ទះមីងសិន។ ឥឡូវគាត់គេងលក់ហើយ។",
-          "at": 3.6
+          "en": "so I carried her to Aunt's place to rest. She's asleep now.",
+          "km": "បងក៏បីគាត់ទៅសម្រាកផ្ទះមីងសិន។ ឥឡូវគាត់គេងលក់ហើយ។",
+          "at": 4.38
         }
       ]
     },
@@ -429,20 +429,15 @@
       "speaker": "Sora",
       "wave": "arrival",
       "acoustic": "close",
-      "en": "No wonder the chanting speakers are playing to an empty yard… Sorry, Vuthy… three years since Mom passed and I never came home.",
-      "km": "បានជាមេក្រូស្មូតគេបើកចោលតែឯង… អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីម៉ាក់ទៅ អូនអត់ដែលមកផ្ទះសោះ។",
-      "clip": 5.53,
-      "seconds": 8.56,
+      "en": "Sorry, Vuthy… three years since Mom passed and I've never been home.",
+      "km": "អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីម៉ាក់ទៅ អូនមិនដែលបានមកផ្ទះសោះ។",
+      "clip": 4.87,
+      "seconds": 5.12,
       "chunks": [
         {
-          "en": "No wonder the chanting speakers are playing to an empty yard…",
-          "km": "បានជាមេក្រូស្មូតគេបើកចោលតែឯង…",
-          "at": 0
-        },
-        {
-          "en": "Sorry, Vuthy… three years since Mom passed and I never came home.",
-          "km": "អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីម៉ាក់ទៅ អូនអត់ដែលមកផ្ទះសោះ។",
-          "at": 2.15
+          "en": "Sorry, Vuthy… three years since Mom passed and I've never been home.",
+          "km": "អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីម៉ាក់ទៅ អូនមិនដែលបានមកផ្ទះសោះ។",
+          "at": 0.0
         }
       ]
     },
@@ -520,20 +515,20 @@
       "speaker": "Vuthy · Phone",
       "wave": "arrival",
       "acoustic": "phone",
-      "en": "First, don't ever let your lamp go out! In a mourning house, once it's dark, it comes straight after you.",
-      "km": "ទីមួយ ចង្កៀងក្នុងដៃកុំឱ្យរលត់ឱ្យសោះ! ផ្ទះមានសព បើងងឹត វាចូលមករករឿងភ្លាម។",
-      "clip": 4.84,
-      "seconds": 7.49,
+      "en": "First, don't ever let your lamp go out! In a mourning house, once it's dark, evil spirits will come to torment you.",
+      "km": "ទីមួយ ចង្កៀងក្នុងដៃកុំឱ្យរលត់ឱ្យសោះ! ផ្ទះមានសព បើងងឹត អមនុស្សនឹងចូលមកយាយី។",
+      "clip": 6.12,
+      "seconds": 8.21,
       "chunks": [
         {
           "en": "First, don't ever let your lamp go out!",
           "km": "ទីមួយ ចង្កៀងក្នុងដៃកុំឱ្យរលត់ឱ្យសោះ!",
-          "at": 0
+          "at": 0.0
         },
         {
-          "en": "In a mourning house, once it's dark, it comes straight after you.",
-          "km": "ផ្ទះមានសព បើងងឹត វាចូលមករករឿងភ្លាម។",
-          "at": 2.29
+          "en": "In a mourning house, once it's dark, evil spirits will come to torment you.",
+          "km": "ផ្ទះមានសព បើងងឹត អមនុស្សនឹងចូលមកយាយី។",
+          "at": 2.59
         }
       ]
     },
@@ -568,20 +563,20 @@
       "speaker": "Vuthy · Phone",
       "wave": "arrival",
       "acoustic": "phone",
-      "en": "And don't let the white thread around the coffin break! If someone calls your name outside, don't answer or open the door—that's not a person!",
-      "km": "ហើយកុំឱ្យអំបោះសជុំវិញមឈូសដាច់! បើឮអ្នកណាហៅឈ្មោះពីក្រៅ កុំឆ្លើយ កុំបើកទ្វារឱ្យសោះ យប់នេះមិនមែនមនុស្សទេណាអូន!",
-      "clip": 6.46,
+      "en": "And don't let the white thread around the coffin break! If someone calls your name outside, don't answer or open the door tonight—they're not human!",
+      "km": "ហើយកុំឱ្យអំបោះសជុំវិញមឈូសដាច់! បើឮអ្នកណាហៅឈ្មោះពីក្រៅ កុំឆ្លើយ កុំបើកទ្វារឱ្យសោះយប់នេះ ព្រោះពួកគេមិនមែនមនុស្សទេ!",
+      "clip": 7.53,
       "seconds": 9.28,
       "chunks": [
         {
           "en": "And don't let the white thread around the coffin break!",
           "km": "ហើយកុំឱ្យអំបោះសជុំវិញមឈូសដាច់!",
-          "at": 0
+          "at": 0.0
         },
         {
-          "en": "If someone calls your name outside, don't answer or open the door—that's not a person!",
-          "km": "បើឮអ្នកណាហៅឈ្មោះពីក្រៅ កុំឆ្លើយ កុំបើកទ្វារឱ្យសោះ យប់នេះមិនមែនមនុស្សទេណាអូន!",
-          "at": 1.92
+          "en": "If someone calls your name outside, don't answer or open the door tonight—they're not human!",
+          "km": "បើឮអ្នកណាហៅឈ្មោះពីក្រៅ កុំឆ្លើយ កុំបើកទ្វារឱ្យសោះយប់នេះ ព្រោះពួកគេមិនមែនមនុស្សទេ!",
+          "at": 1.89
         }
       ]
     },
@@ -616,15 +611,15 @@
       "speaker": "Sora",
       "wave": "arrival",
       "acoustic": "close",
-      "en": "Okay, I remember! Take care of Grandma, and hurry back at dawn.",
-      "km": "ចាសបង អូនចាំបាន! បងមើលថែយាយផង ព្រឹកឡើងប្រញាប់មកណា។",
-      "clip": 3.47,
-      "seconds": 4.64,
+      "en": "Okay, Vuthy! Take care of Grandma, and hurry home at dawn.",
+      "km": "ចាសបង! បងមើលថែយាយផងបង ព្រឹកឡើងប្រញាប់មកផ្ទះ។",
+      "clip": 3.55,
+      "seconds": 4.28,
       "chunks": [
         {
-          "en": "Okay, I remember! Take care of Grandma, and hurry back at dawn.",
-          "km": "ចាសបង អូនចាំបាន! បងមើលថែយាយផង ព្រឹកឡើងប្រញាប់មកណា។",
-          "at": 0
+          "en": "Okay, Vuthy! Take care of Grandma, and hurry home at dawn.",
+          "km": "ចាសបង! បងមើលថែយាយផងបង ព្រឹកឡើងប្រញាប់មកផ្ទះ។",
+          "at": 0.0
         }
       ]
     },

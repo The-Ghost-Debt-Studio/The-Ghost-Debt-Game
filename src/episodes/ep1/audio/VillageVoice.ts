@@ -198,7 +198,8 @@ export class VillageVoice {
           entry.resolve();
           continue;
         }
-        const remainingDelay = entry.readyAtMs > 0 ? (entry.readyAtMs - performance.now()) / 1000 : 0;
+        const remainingDelay =
+          entry.readyAtMs > 0 ? (entry.readyAtMs - performance.now()) / 1000 : 0;
         if (remainingDelay > 0) {
           const waitToken = this.playToken;
           await waitStory(

@@ -81,6 +81,8 @@ export class WalkerBrain {
   elapsed = 0;
   /** Counts each time she starts after Sora (for the shriek). */
   chases = 0;
+  /** True once Sora has left an offering for the unnamed girl beside the brick well. */
+  appeased = false;
   private routeIndex = 1;
   private pause = 0;
   private path: Vector3[] = [];
@@ -196,7 +198,7 @@ export class WalkerBrain {
     }
     if (seen && !this.hunting) {
       this.state = "alerted";
-      this.timer = ALERT_SECONDS;
+      this.timer = this.appeased ? ALERT_SECONDS * 1.45 : ALERT_SECONDS;
       this.pause = 0;
       this.path = [];
     }
@@ -255,7 +257,11 @@ export class WalkerBrain {
     this.repath -= step;
     if (this.repath <= 0) this.route(this.lastKnown);
     const ahead = Vector3.Distance(this.position, sora.feet);
-    const arrived = this.follow(step, ahead > 8 ? WALKER_HURRY_SPEED : WALKER_CHASE_SPEED);
+    const scale = this.appeased ? 0.82 : 1;
+    const arrived = this.follow(
+      step,
+      (ahead > 8 ? WALKER_HURRY_SPEED : WALKER_CHASE_SPEED) * scale,
+    );
     if (arrived && this.memory <= 0) {
       this.state = "searching";
       this.timer = SEARCH_SECONDS;
@@ -293,8 +299,10 @@ export class WalkerBrain {
       }
       return;
     }
-    if (this.follow(step, WALKER_INVESTIGATE_SPEED))
-      this.timer = CHECK_SECONDS[Math.min(this.checks, CHECK_SECONDS.length) - 1];
+    if (this.follow(step, WALKER_INVESTIGATE_SPEED)) {
+      const base = CHECK_SECONDS[Math.min(this.checks, CHECK_SECONDS.length) - 1];
+      this.timer = this.appeased ? base * 0.65 : base;
+    }
   }
 
   private search(step: number, sora: WalkerTarget): void {

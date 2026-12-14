@@ -91,4 +91,29 @@ export const ITEMS: Record<string, ItemInfo> = {
     name: "Thorny bamboo branches",
     note: "Spiny bamboo (បន្លាឫស្សី). Hang across a path or doorway to ward off the Krasue.",
   },
+  // Expanded Episode 1 servant-girl mystery & wellside memorial items (never named in Ep 1)
+  tailor_slip: {
+    name: "1920 tailor’s alteration slip",
+    note: "1920 receipt pinned to cut white silk. Marked «ច».",
+  },
+  white_silk_sash: {
+    name: "Damp white silk sash",
+    note: "Pulled from the dark bucket behind the altar. Mud-stained hem stitched «ច».",
+  },
+  yaymey_cabinet_key: {
+    name: "Small brass cabinet key",
+    note: "Tiny brass key knotted inside the damp silk sash. Fits Yay Mey’s lacquer box.",
+  },
+  household_tally: {
+    name: "1920 household account book",
+    note: "Yay Mey’s 1920 ledger. One line blotted past «ច»; margin note reads 01:12.",
+  },
+  servant_hairpin: {
+    name: "Tarnished silver lotus hairpin",
+    note: "Tarnished silver lotus pin from the attic dress form.",
+  },
+  wooden_comb: {
+    name: "Carved teak hair comb",
+    note: "Dark with wet hair from the servants’ hut. Cut with «ច» along the spine.",
+  },
 };

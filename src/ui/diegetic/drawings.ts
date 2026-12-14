@@ -1,12 +1,97 @@
 /**
  * Sora's hand-drawn fountain-pen & sepia ink-wash illustrations, vigil lunar
- * marks, and character keepsake medallions (1932 Phnom Penh / Battambang).
+ * marks, and character keepsake medallions (1932 Phnom Penh / Kampong Speu).
  * Deterministic per seed so pages never shimmer between repaints.
  */
 
 export const INK = "#130d08";
 export const SEPIA = "#403121";
 export const VERMILION = "#9c261a";
+
+/** Maps every sketchbook drawing ID to its realistic 1932 ink-and-wash WebP plate(s). */
+const PLATE_FILES: Readonly<Record<string, string>> = {
+  duty_lamp: "duty_lamp.webp",
+  duty_incense: "duty_incense.webp",
+  duty_thread: "duty_thread.webp",
+  altar: "altar.webp",
+  betelTray: "betelTray.webp",
+  names: "names.webp",
+  jars: "jars.webp",
+  burner: "burner.webp",
+  inkBlot: "inkBlot.webp",
+  wellMemorial: "well_memorial.webp",
+  "emblem:sora": "emblem_sora.webp",
+  "emblem:yaymey": "emblem_yaymey.webp",
+  "emblem:sok": "emblem_sok.webp",
+  "emblem:vuthy": "emblem_vuthy.webp",
+  "emblem:sophal": "emblem_sophal.webp",
+  "emblem:palok": "emblem_palok.webp",
+  "emblem:pich": "emblem_pich.webp",
+};
+
+const plateCache = new Map<string, HTMLImageElement>();
+const plateListeners = new Set<() => void>();
+
+export function sketchPlateUrl(id: string): string | null {
+  const file = PLATE_FILES[id] ?? (id.startsWith("emblem:") ? PLATE_FILES["emblem:pich"] : null);
+  if (!file) return null;
+  return `${import.meta.env.BASE_URL}assets/ui/sketchbook/${file}`;
+}
+
+/** Registers a callback fired whenever a realistic sketchbook plate finishes decoding. */
+export function onSketchPlateLoaded(listener: () => void): () => void {
+  plateListeners.add(listener);
+  return () => plateListeners.delete(listener);
+}
+
+function loadPlate(id: string): HTMLImageElement | null {
+  if (typeof Image === "undefined") return null;
+  const url = sketchPlateUrl(id);
+  if (!url) return null;
+  let img = plateCache.get(url);
+  if (!img) {
+    img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      for (const listener of plateListeners) listener();
+    };
+    img.src = url;
+    plateCache.set(url, img);
+  }
+  return img.complete && img.naturalWidth > 0 ? img : null;
+}
+
+/** Eagerly preloads all 16 realistic sketchbook illustrations so spreads paint immediately. */
+export function preloadSketchPlates(): void {
+  if (typeof Image === "undefined") return;
+  for (const id of Object.keys(PLATE_FILES)) loadPlate(id);
+}
+
+/** Draws a transparent watercolor/ink plate fitted cleanly inside a millimetre rectangle. */
+function drawFittedPlate(
+  pen: Pen,
+  img: HTMLImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): void {
+  const { ctx, mm } = pen;
+  const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+  let drawW = w;
+  let drawH = drawW / aspect;
+  if (drawH > h) {
+    drawH = h;
+    drawW = drawH * aspect;
+  }
+  const dx = (x + (w - drawW) * 0.5) * mm;
+  const dy = (y + (h - drawH) * 0.5) * mm;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, dx, dy, drawW * mm, drawH * mm);
+  ctx.restore();
+}
 
 export interface Pen {
   ctx: CanvasRenderingContext2D;
@@ -543,6 +628,66 @@ function drawEmblemMedallion(
 export function drawSketch(pen: Pen, id: string, x: number, y: number, w: number, h: number): void {
   const { ctx } = pen;
   ctx.save();
+
+  // Prefer Sora's high-detail 1932 realistic ink-and-wash plates whenever decoded in the browser.
+  if (id === "duties") {
+    const lampImg = loadPlate("duty_lamp");
+    const incenseImg = loadPlate("duty_incense");
+    const threadImg = loadPlate("duty_thread");
+    if (lampImg || incenseImg || threadImg) {
+      const labelBand = 7.2;
+      const artH = Math.max(12, h - labelBand);
+      const colW = w / 3;
+      // Subtle archival triptych hairline dividers matching Sora's notebook ruling.
+      stroke(
+        pen,
+        [
+          [x + colW, y + 3],
+          [x + colW, y + artH - 1.5],
+        ],
+        0.14,
+        false,
+        "rgba(96, 76, 50, 0.34)",
+        0.08,
+      );
+      stroke(
+        pen,
+        [
+          [x + colW * 2, y + 3],
+          [x + colW * 2, y + artH - 1.5],
+        ],
+        0.14,
+        false,
+        "rgba(96, 76, 50, 0.34)",
+        0.08,
+      );
+      if (lampImg) drawFittedPlate(pen, lampImg, x + 1.5, y + 0.5, colW - 3, artH - 1);
+      else lamp(pen, x + w * 0.08, y + 3, artH - 5);
+      if (incenseImg) drawFittedPlate(pen, incenseImg, x + colW + 1.5, y + 0.5, colW - 3, artH - 1);
+      else incense(pen, x + w * 0.41, y + 3, artH - 5);
+      if (threadImg)
+        drawFittedPlate(pen, threadImg, x + colW * 2 + 1.5, y + 0.5, colW - 3, artH - 1);
+      else thread(pen, x + w * 0.72, y + 3, artH - 5);
+
+      ctx.font = `${4.3 * pen.mm}px "Patrick Hand", Georgia, serif`;
+      ctx.fillStyle = SEPIA;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText("Lamp", (x + colW * 0.5) * pen.mm, (y + h - 1.2) * pen.mm);
+      ctx.fillText("Incense", (x + colW * 1.5) * pen.mm, (y + h - 1.2) * pen.mm);
+      ctx.fillText("Thread", (x + colW * 2.5) * pen.mm, (y + h - 1.2) * pen.mm);
+      ctx.restore();
+      return;
+    }
+  } else {
+    const plate = loadPlate(id);
+    if (plate) {
+      drawFittedPlate(pen, plate, x, y, w, h);
+      ctx.restore();
+      return;
+    }
+  }
+
   if (id.startsWith("emblem:")) {
     drawEmblemMedallion(pen, id, x, y, w, h);
     ctx.restore();

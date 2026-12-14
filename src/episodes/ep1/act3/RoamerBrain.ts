@@ -39,6 +39,8 @@ export class RoamerBrain {
   arena: HuntArena = HOUSE_ARENA;
   /** Incremented each time she spots Sora and bursts into an active chase. */
   chases = 0;
+  /** True once Sora has left an offering for the unnamed girl beside the brick well. */
+  appeased = false;
   private route = 1;
   private points: Vector3[] = [];
   private target: Vector3 | null = null;
@@ -135,18 +137,19 @@ export class RoamerBrain {
       this.surgeCooldown = Math.max(0, this.surgeCooldown - step);
       const here = where === this.arena;
       const distance = Vector3.Distance(this.position, sora);
-      const seen = here && visible && distance <= (openLamp ? 10.5 : 1.7);
+      const lampSight = this.appeased ? 8.8 : 10.5;
+      const seen = here && visible && distance <= (openLamp ? lampSight : 1.7);
       if (seen) {
         if (this.state !== "chasing") {
           this.chases++;
           if (this.surgeCooldown <= 0) {
-            this.surgeRemaining = 1.6;
+            this.surgeRemaining = this.appeased ? 1.15 : 1.6;
             this.surgeCooldown = 5.5;
           }
         }
         this.state = "chasing";
         this.target = new Vector3(sora.x, this.arena.floor, sora.z);
-        this.memory = MEMORY;
+        this.memory = this.appeased ? MEMORY * 0.72 : MEMORY;
         this.lookRound(sora);
       } else if (this.state === "chasing") {
         this.memory -= step;
@@ -202,14 +205,15 @@ export class RoamerBrain {
       } else {
         const to = this.points[0].subtract(this.position),
           length = to.length();
+        const speedScale = this.appeased ? 0.82 : 1;
         const speed =
-          this.state === "chasing"
+          (this.state === "chasing"
             ? this.surgeRemaining > 0
               ? ROAMER_SURGE_SPEED
               : ROAMER_CHASE_SPEED
             : this.state === "investigating"
               ? ROAMER_SEARCH_SPEED
-              : ROAMER_PATROL_SPEED;
+              : ROAMER_PATROL_SPEED) * speedScale;
         const travel = step * speed;
         if (length > 0.001) {
           this.direction.copyFrom(to).normalize();

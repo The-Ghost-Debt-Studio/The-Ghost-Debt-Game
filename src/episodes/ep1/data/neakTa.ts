@@ -97,121 +97,24 @@ export const SEAT = { x: 4.27, y: 0.735, z: 34.9 } as const;
 /** How near she must be for it to begin (m), and how far off before he may be back on it. */
 export const SEAT_REACH = { near: 5.5, away: 15 } as const;
 /**
- * After a wrong offering (s). Nothing in it is switched on or off (the user, December 2026: "not good
- * and smooth at all"):
- *
- * - her flame sinks to half (`low`), and in front of her the stone figure turns on its seat, slowly,
- *   grinding, until it faces her (`turn` to `turned`). It stops, and so does every other sound;
- * - the flame goes down to an ember (`sinks` to `dark`) and takes him with it (`fades` to `gone`);
- * - bare feet come out past her in the dark, one every `every` from `step`, and stop (`STOPS`); he lets out
- *   one slow breath over her (`breath`);
- * - her flame climbs back (`relight` to `full`). The blow falls when she sees the seat is empty, not
- *   before; `on` seconds after it, or at `anyway` if she never looks, he walks on into the village.
+ * After a wrong offering at the Neak Ta's shrine (s): no blackout, turning, footsteps, or jolt.
+ * After a brief beat (`wait`) a scary sound breaks and the stone figure dissolves smoothly out of
+ * sight (`fades` to `gone`) while her lamp stays steady.
  */
 export const SEAT_TIMES = {
-  wait: 2.4,
-  low: 1.1,
-  turn: 0.7,
-  turned: 2.9,
-  sinks: 3.3,
-  dark: 3.9,
-  fades: 3.5,
-  gone: 4.1,
-  step: 4.5,
-  every: 0.72,
-  breath: 7.95,
-  relight: 8.9,
-  full: 9.9,
-  on: 2.6,
-  anyway: 12.5,
-  end: 24,
+  wait: 0.65,
+  fades: 0.15,
+  gone: 2.35,
+  end: 2.65,
 } as const;
-/** How many steps he takes before he stops beside her. */
-export const STOPS = 5;
-/** Her flame while he turns: enough to see him by. */
-const HALF_FLAME = 0.5;
-/** How far round he can turn on his seat (rad). */
-export const SEAT_TURN = 0.62;
 
-/**
- * How far he has turned, 0-1: heavy stone is slow to start, hesitates, and comes on again, but never
- * stops dead or jumps. make-ep1-neakta-audio.mjs grinds at the rate this moves.
- */
-export function seatTurned(t: number): number {
-  const at = SEAT_TIMES;
-  const k = (t - at.turn) / (at.turned - at.turn);
-  return 0.38 * smooth(0, 0.52, k) + 0.62 * smooth(0.36, 1, k);
-}
-
-/** At `t`: her flame, and how much of him is there, both 0-1. */
+/** At `t`: her flame (steady at 1), and how much of the stone statue remains (1 -> 0 smoothly). */
 export function seatMoment(t: number): { wick: number; there: number } {
   const at = SEAT_TIMES;
-  const down =
-    (1 - HALF_FLAME) * smooth(0, at.low, t) +
-    (HALF_FLAME - EMBER_FLAME) * smooth(at.sinks, at.dark, t);
-  return {
-    wick: 1 - down * (1 - smooth(at.relight, at.full, t)),
-    there: 1 - smooth(at.fades, at.gone, t),
-  };
-}
-
-/** What a step of his does to her flame `since` seconds after it: a shiver, 0-1, and gone. */
-export function stepShiver(since: number): number {
-  if (since < 0 || since > 0.6) return 0;
-  return smooth(0, 0.06, since) * (1 - smooth(0.06, 0.6, since));
-}
-
-/** When step `i` falls, if he walks on at `on`. */
-export function stepAt(i: number, on: number): number {
-  const at = SEAT_TIMES;
-  return i < STOPS ? at.step + i * at.every : on + (i - STOPS) * at.every;
-}
-
-/** Whether the seat is in plain sight: `heading` as Math.atan2(x, z). */
-export function seesSeat(feet: Flat, heading: number): boolean {
-  const off = wrap(Math.atan2(SEAT.x - feet.x, SEAT.z - feet.z) - heading);
-  return Math.abs(off) < 0.5;
-}
-
-/** Out of the shrine's front, close by where she kneels, and on into the village. */
-export const SEAT_ROUTE: readonly Flat[] = [
-  { x: 3.36, z: 34.3 },
-  { x: 2.75, z: 33.75 },
-  { x: 2.5, z: 32.6 },
-  { x: 2.45, z: 30.9 },
-  { x: 1.6, z: 28.6 },
-  { x: 0.7, z: 26 },
-];
-/** A giant's foot and stride (m): the first print is still on the shrine's floor. */
-export const PRINT = {
-  width: 0.24,
-  length: 0.46,
-  stride: 0.92,
-  apart: 0.15,
-  floor: 0.372,
-} as const;
-
-export interface Footprint extends Flat {
-  readonly heading: number;
-  readonly left: boolean;
-  /** On the shrine's brick floor, not the ground. */
-  readonly inside: boolean;
-}
-export function footprints(): Footprint[] {
-  const prints: Footprint[] = [];
-  for (let m = 0; m <= routeLength(SEAT_ROUTE); m += PRINT.stride) {
-    const on = alongRoute(SEAT_ROUTE, m);
-    const left = prints.length % 2 === 0;
-    const side = left ? -PRINT.apart : PRINT.apart;
-    prints.push({
-      x: on.x + Math.cos(on.heading) * side,
-      z: on.z - Math.sin(on.heading) * side,
-      heading: on.heading,
-      left,
-      inside: prints.length === 0,
-    });
-  }
-  return prints;
+  const k = 1 - smooth(at.fades, at.gone, t);
+  // Smooth cubic-in-cubic tail so the stone melts cleanly into the dark shrine with zero pop.
+  const there = k * k * (3 - 2 * k);
+  return { wick: 1, there };
 }
 
 // ------------------------------------------------------------------ 3. the end of the last chase

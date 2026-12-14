@@ -248,7 +248,7 @@
         {
           "en": "Only one letter is left… “Ch”.",
           "km": "នៅសល់តែអក្សរ «ច» មួយតួទេ។",
-          "tts": "នៅសល់តែអក្សរ ច មួយតួទេ។"
+          "tts": "នៅសល់តែអក្សរ «ចរ» មួយតួទេ។"
         }
       ],
       "cfg": 2.12,
@@ -271,7 +271,7 @@
         {
           "en": "Uncle Sok circled her and wrote one letter: “Ch”.",
           "km": "ពូសុខគូសវង់លើនាង… ហើយសរសេរអក្សរ «ច» មួយតួ។",
-          "tts": "ពូសុខគូសវង់លើនាង ហើយសរសេរអក្សរ ច មួយតួ។"
+          "tts": "ពូសុខគូសវង់លើនាង ហើយសរសេរអក្សរ «ចរ» មួយតួ។"
         },
         {
           "en": "Our servant girl… they told me she went back to her village.",
@@ -360,18 +360,18 @@
       "wave": "arrival",
       "acoustic": "close",
       "seed": 8322,
-      "cfg": 2.2,
-      "pause": 0.14,
+      "cfg": 1.55,
+      "pause": 0.15,
       "segments": [
         {
-          "en": "Vuthy! I heard something smash and the line went dead…",
-          "km": "បងវុទ្ធី! មិញអូនឮសំឡេងបែកហើយដាច់ទូរស័ព្ទបាត់…",
-          "tts": "បងវុទ្ធី! មិញអូនឮសំឡេងបែកហើយដាច់ទូរស័ព្ទបាត់"
+          "en": "Vuthy! I heard a bowl smash and the line went dead…",
+          "km": "បងវុទ្ធី! មិញអូនឮសំឡេងបែកចាន ហើយដាច់ទូរស័ព្ទបាត់…",
+          "tts": "បងវុទ្ធី! មិញអូនឮសំឡេងបែកចាន, ហើយដាច់ទូរស័ព្ទបាត់..."
         },
         {
-          "en": "Where are you and Grandma? Nobody's here!",
-          "km": "បងនិងយាយនៅណា? ផ្ទះស្ងាត់ឈឹងអត់មានអ្នកណាសោះ!",
-          "tts": "បងនិងយាយនៅណា? ផ្ទះស្ងាត់ឈឹងអត់មានអ្នកណាសោះ!"
+          "en": "Where are you and Grandma? The house is dead quiet—nobody's here!",
+          "km": "បងនិងយាយនៅឯណា? នៅផ្ទះស្ងាត់ឈឹងអត់មានអ្នកណាសោះ!",
+          "tts": "បងនិងយាយនៅឯណា? នៅផ្ទះស្ងាត់ឈឹង, អត់មានអ្នកណាសោះ!"
         }
       ]
     },
@@ -382,19 +382,19 @@
       "speaker": "Vuthy · Phone",
       "wave": "arrival",
       "acoustic": "phone",
-      "seed": 7303,
-      "cfg": 2.2,
-      "pause": 0.14,
+      "seed": 7340,
+      "cfg": 1.6,
+      "pause": 0.15,
       "segments": [
         {
-          "en": "We're okay! The altar bowl fell and smashed by itself—Grandma fainted,",
-          "km": "អត់អីទេអូន! មិញចានលើអាសនៈធ្លាក់បែកឯង យាយភ័យឡើងសន្លប់",
-          "tts": "អត់អីទេអូន! មិញចានលើអាសនៈធ្លាក់បែកឯង យាយភ័យឡើងសន្លប់"
+          "en": "We're okay! The altar bowl fell and broke, and Grandma fainted from the fright,",
+          "km": "អត់អីទេអូន! មិញចានលើអាសនៈធ្លាក់បែក ឯយាយគាត់ភ័យឡើងសន្លប់",
+          "tts": "អត់អីទេអូន! មិញចានលើអាសនៈធ្លាក់បែក, «ឯ» យាយគាត់ភ័យឡើងសន្លប់,"
         },
         {
-          "en": "so I carried her to Aunt's place. She's asleep now.",
-          "km": "បងក៏បីគាត់ទៅផ្ទះមីងសិន។ ឥឡូវគាត់គេងលក់ហើយ។",
-          "tts": "បងក៏បីគាត់ទៅផ្ទះមីងសិន។ ឥឡូវគាត់គេងលក់ហើយ។"
+          "en": "so I carried her to Aunt's place to rest. She's asleep now.",
+          "km": "បងក៏បីគាត់ទៅសម្រាកផ្ទះមីងសិន។ ឥឡូវគាត់គេងលក់ហើយ។",
+          "tts": "បងក៏បីគាត់ទៅសម្រាកផ្ទះមីងសិន។ ឥឡូវគាត់គេងលក់ហើយ។"
         }
       ]
     },
@@ -452,18 +452,14 @@
       "acoustic": "close",
       "wave": "arrival",
       "seed": 8306,
-      "cfg": 2.15,
-      "pause": 0.16,
+      "style": "soft and gentle tone",
+      "cfg": 1.52,
+      "pause": 0.18,
       "segments": [
         {
-          "en": "No wonder the chanting speakers are playing to an empty yard…",
-          "km": "បានជាមេក្រូស្មូតគេបើកចោលតែឯង…",
-          "tts": "បានជាមេក្រូស្មូតគេបើកចោលតែឯង"
-        },
-        {
-          "en": "Sorry, Vuthy… three years since Mom passed and I never came home.",
-          "km": "អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីម៉ាក់ទៅ អូនអត់ដែលមកផ្ទះសោះ។",
-          "tts": "អូនសុំទោសបង បីឆ្នាំហើយតាំងពីម៉ាក់ទៅ អូនអត់ដែលមកផ្ទះសោះ។"
+          "en": "Sorry, Vuthy… three years since Mom passed and I've never been home.",
+          "km": "អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីម៉ាក់ទៅ អូនមិនដែលបានមកផ្ទះសោះ។",
+          "tts": "អូនសុំទោសបង... បីឆ្នាំហើយតាំងពីម៉ាក់ទៅ, អូនមិនដែលបានមកផ្ទះសោះ។"
         }
       ]
     },
@@ -539,18 +535,18 @@
       "wave": "arrival",
       "acoustic": "phone",
       "seed": 7310,
-      "cfg": 2.2,
-      "pause": 0.14,
+      "cfg": 1.55,
+      "pause": 0.15,
       "segments": [
         {
           "en": "First, don't ever let your lamp go out!",
           "km": "ទីមួយ ចង្កៀងក្នុងដៃកុំឱ្យរលត់ឱ្យសោះ!",
-          "tts": "ទីមួយ ចង្កៀងក្នុងដៃកុំឱ្យរលត់ឱ្យសោះ!"
+          "tts": "ទីមួយ, ចង្កៀងក្នុងដៃកុំឱ្យរលត់ឱ្យសោះ!"
         },
         {
-          "en": "In a mourning house, once it's dark, it comes straight after you.",
-          "km": "ផ្ទះមានសព បើងងឹត វាចូលមករករឿងភ្លាម។",
-          "tts": "ផ្ទះមានសព បើងងឹត វាចូលមករករឿងភ្លាម។"
+          "en": "In a mourning house, once it's dark, evil spirits will come to torment you.",
+          "km": "ផ្ទះមានសព បើងងឹត អមនុស្សនឹងចូលមកយាយី។",
+          "tts": "ផ្ទះមានសព, បើងងឹត, អមនុស្សនឹងចូលមកយាយី។"
         }
       ]
     },
@@ -585,8 +581,8 @@
       "wave": "arrival",
       "acoustic": "phone",
       "seed": 7312,
-      "cfg": 2.2,
-      "pause": 0.14,
+      "cfg": 1.55,
+      "pause": 0.15,
       "segments": [
         {
           "en": "And don't let the white thread around the coffin break!",
@@ -594,9 +590,9 @@
           "tts": "ហើយកុំឱ្យអំបោះសជុំវិញមឈូសដាច់!"
         },
         {
-          "en": "If someone calls your name outside, don't answer or open the door—that's not a person!",
-          "km": "បើឮអ្នកណាហៅឈ្មោះពីក្រៅ កុំឆ្លើយ កុំបើកទ្វារឱ្យសោះ យប់នេះមិនមែនមនុស្សទេណាអូន!",
-          "tts": "បើឮអ្នកណាហៅឈ្មោះពីក្រៅ កុំឆ្លើយ កុំបើកទ្វារឱ្យសោះ យប់នេះមិនមែនមនុស្សទេណាអូន!"
+          "en": "If someone calls your name outside, don't answer or open the door tonight—they're not human!",
+          "km": "បើឮអ្នកណាហៅឈ្មោះពីក្រៅ កុំឆ្លើយ កុំបើកទ្វារឱ្យសោះយប់នេះ ព្រោះពួកគេមិនមែនមនុស្សទេ!",
+          "tts": "បើឮអ្នកណាហៅឈ្មោះពីក្រៅ, កុំឆ្លើយ, កុំបើកទ្វារឱ្យសោះយប់នេះ, ព្រោះពួកគេមិនមែនមនុស្សទេ!"
         }
       ]
     },
@@ -631,13 +627,13 @@
       "acoustic": "close",
       "wave": "arrival",
       "seed": 8314,
-      "cfg": 2.2,
+      "cfg": 1.55,
       "pause": 0.14,
       "segments": [
         {
-          "en": "Okay, I remember! Take care of Grandma, and hurry back at dawn.",
-          "km": "ចាសបង អូនចាំបាន! បងមើលថែយាយផង ព្រឹកឡើងប្រញាប់មកណា។",
-          "tts": "ចាសបង អូនចាំបាន! បងមើលថែយាយផង ព្រឹកឡើងប្រញាប់មកណា។"
+          "en": "Okay, Vuthy! Take care of Grandma, and hurry home at dawn.",
+          "km": "ចាសបង! បងមើលថែយាយផងបង ព្រឹកឡើងប្រញាប់មកផ្ទះ។",
+          "tts": "ចាសបង! បងមើលថែយាយផងបង, ព្រឹកឡើងប្រញាប់មកផ្ទះ។"
         }
       ]
     },

@@ -10,6 +10,7 @@ import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
@@ -93,6 +94,12 @@ export const INSPECT_PRESETS: Readonly<Record<string, InspectPreset>> = {
   shrine_soil: { yaw: 0.28, pitch: 0.24, targetSize: 2.1 },
   clinic_supplies: { yaw: 0.36, pitch: 0.24, targetSize: 2.2 },
   burnt_rubber: { yaw: 0.34, pitch: 0.26, targetSize: 2.05 },
+  tailor_slip: { yaw: -0.1, pitch: 0.14, targetSize: 2.25 },
+  white_silk_sash: { yaw: 0.24, pitch: 0.38, targetSize: 2.2 },
+  yaymey_cabinet_key: { yaw: 0.22, pitch: 0.22, targetSize: 2.05 },
+  household_tally: { yaw: -0.1, pitch: 0.16, targetSize: 2.3 },
+  servant_hairpin: { yaw: 0.24, pitch: 0.18, targetSize: 2.25 },
+  wooden_comb: { yaw: 0.18, pitch: 0.28, targetSize: 2.2 },
 };
 
 const DEFAULT_PRESET: InspectPreset = { yaw: 0.32, pitch: 0.22, targetSize: 2.1 };
@@ -220,7 +227,7 @@ class PropBuilder {
       case "torn_drawing_half":
         return this.buildFlatPaper("kanha_torn_half_real", 0.21, 0.16, true);
       case "seal_map":
-        return this.buildFlatPaper("sok_seal_map_bc", 0.28, 0.2, false);
+        return this.buildFlatPaper("sok_seal_map_bc", 0.25, 0.25, false, false, "sok_seal_map_n");
       case "folded_slip":
         return this.buildFoldedSlip();
       case "shed_key":
@@ -269,7 +276,7 @@ class PropBuilder {
       case "silver_inlay":
         return this.buildSilverInlay();
       case "clinic_photo":
-        return this.buildFlatPaper("doorway_photo_bc", 0.22, 0.16, false, true);
+        return this.buildClinicPhoto();
       case "brass_compass":
         return this.buildCompass();
       case "brass_fuse":
@@ -282,6 +289,18 @@ class PropBuilder {
         return this.buildPlanksBundle();
       case "burnt_rubber":
         return this.buildParcel("#2c241d");
+      case "tailor_slip":
+        return this.buildTailorSlip();
+      case "white_silk_sash":
+        return this.buildWhiteSilkSash();
+      case "yaymey_cabinet_key":
+        return this.buildCabinetKey();
+      case "household_tally":
+        return this.buildHouseholdTally();
+      case "servant_hairpin":
+        return this.buildServantHairpin();
+      case "wooden_comb":
+        return this.buildWoodenComb();
       default:
         return this.buildParcel("#6b5642");
     }
@@ -535,17 +554,17 @@ class PropBuilder {
     );
   }
 
-  /** Vintage brass & tin hurricane lantern with bulbous clear glass globe and bail handle. */
+  /** Vintage golden-brass hurricane lantern matching Sora's handheld lamp (`shared_lamp.glb`). */
   private buildHurricaneLamp(): void {
-    const body = this.villageMat("lamp_body", "prop_dark_iron_bc", "prop_dark_iron_n", {
-      hex: "#4c5c52",
-      roughness: 0.44,
-      metallic: 0.72,
-      bump: 0.8,
-      clearCoat: 0.25,
+    const body = this.villageMat("lamp_body", "al_brass_bc", "al_brass_n", {
+      hex: "#d2ad68",
+      roughness: 0.36,
+      metallic: 0.86,
+      bump: 0.85,
+      clearCoat: 0.22,
     });
     const brass = this.brassMat();
-    const glass = this.plainMat("lamp_glass", "#c8d6d0", 0.06, 0.04, 0.26);
+    const glass = this.plainMat("lamp_glass", "#d8e0d8", 0.06, 0.04, 0.28);
     const wick = this.plainMat("lamp_wick", "#d8c8a2", 0.94, 0);
 
     // Oil fount base
@@ -772,6 +791,10 @@ class PropBuilder {
       bump: 0.5,
       clamp: true,
     });
+    if (label.albedoTexture instanceof Texture) {
+      label.albedoTexture.uScale = -1;
+      label.albedoTexture.uOffset = 1;
+    }
 
     this.lathe(
       [
@@ -986,14 +1009,20 @@ class PropBuilder {
     height: number,
     torn: boolean,
     photo = false,
+    normalId?: VillageBrandId,
   ): void {
-    const front = this.villageMat("paper_front", texId, photo ? null : "paper_fiber_n", {
-      hex: photo ? "#e8e2d4" : "#e6dac0",
-      roughness: photo ? 0.38 : 0.92,
-      bump: 0.6,
-      clearCoat: photo ? 0.35 : 0,
-      clamp: true,
-    });
+    const front = this.villageMat(
+      "paper_front",
+      texId,
+      photo ? null : (normalId ?? "paper_fiber_n"),
+      {
+        hex: photo ? "#e8e2d4" : "#f0e8d8",
+        roughness: photo ? 0.38 : 0.92,
+        bump: normalId ? 1.05 : 0.6,
+        clearCoat: photo ? 0.35 : 0,
+        clamp: true,
+      },
+    );
     const back = this.villageMat("paper_back", "aged_cotton_linen_bc", "paper_fiber_n", {
       hex: "#c8ba9e",
       roughness: 0.94,
@@ -1511,28 +1540,34 @@ class PropBuilder {
     this.add(
       CreateTorus(
         "insp_st_tie",
-        { diameter: 0.056, thickness: 0.008, tessellation: 22 },
+        { diameter: 0.058, thickness: 0.0085, tessellation: 22 },
         this.scene,
       ),
       [0.062, 0, 0],
-      cotton,
+      this.redCordMat(),
       [Math.PI / 2, 0, 0],
     );
   }
 
-  /** Brass phan saucer heaped with fresh golden Khmer marigold blossoms. */
+  /** Brass phan saucer lined with banana leaf and heaped with ruffled golden Khmer marigolds. */
   private buildWardMarigold(): void {
     const brass = this.brassMat();
+    const leaf = this.villageMat("mg_leaf_pad", "al_leaf_bc", "al_leaf_n", {
+      hex: "#78945e",
+      roughness: 0.62,
+      bump: 1.0,
+    });
     const gold = this.villageMat("mg_gold", "prop_marigold_petal_bc", "prop_marigold_petal_n", {
-      hex: "#f0a82e",
+      hex: "#ffe06a",
       roughness: 0.68,
-      bump: 1.3,
+      bump: 1.35,
     });
     const deep = this.villageMat("mg_deep", "prop_marigold_petal_bc", "prop_marigold_petal_n", {
-      hex: "#d67422",
+      hex: "#f2ae32",
       roughness: 0.72,
-      bump: 1.3,
+      bump: 1.35,
     });
+    const jasmine = this.plainMat("mg_jasmine", "#ece4d0", 0.62, 0);
     this.lathe(
       [
         [0, 0],
@@ -1550,20 +1585,80 @@ class PropBuilder {
       brass,
       40,
     );
+    const pad = CreateCylinder(
+      "insp_mg_leaf_pad",
+      { diameter: 0.168, height: 0.004, tessellation: 24 },
+      this.scene,
+    );
+    this.add(pad, [0, 0.058, 0], leaf);
     const spots: [number, number, number, number][] = [
-      [0, 0.088, 0, 0.052],
-      [0.042, 0.074, 0.024, 0.044],
-      [-0.042, 0.074, 0.022, 0.044],
-      [0.026, 0.074, -0.04, 0.044],
-      [-0.034, 0.074, -0.034, 0.042],
-      [0.052, 0.07, -0.012, 0.038],
-      [-0.012, 0.076, 0.048, 0.04],
+      [0, 0.086, 0, 1.08],
+      [0.044, 0.073, 0.024, 0.94],
+      [-0.044, 0.073, 0.022, 0.94],
+      [0.028, 0.073, -0.04, 0.94],
+      [-0.036, 0.073, -0.034, 0.9],
+      [0.052, 0.069, -0.012, 0.84],
+      [-0.012, 0.075, 0.048, 0.88],
     ];
-    spots.forEach(([x, y, z, d], idx) => {
-      const m = CreateSphere(`insp_mg_${idx}`, { diameter: d, segments: 12 }, this.scene);
-      m.scaling.set(1.06, 0.78, 1.06);
-      this.add(m, [x, y, z], idx % 2 === 0 ? gold : deep);
+    spots.forEach(([x, y, z, sc], idx) => {
+      const mOuter = idx % 2 === 0 ? gold : deep;
+      const mInner = idx % 2 === 0 ? deep : gold;
+      for (let tier = 0; tier < 3; tier++) {
+        const count = 8 - tier * 2;
+        const rad = (0.014 - tier * 0.004) * sc;
+        const ty = y + (tier - 0.5) * 0.007 * sc;
+        for (let k = 0; k < count; k++) {
+          const a = (k / count) * Math.PI * 2 + tier * 0.45 + idx;
+          const p = CreateSphere(
+            `insp_mg_p_${idx}_${tier}_${k}`,
+            { diameter: 1, segments: 6 },
+            this.scene,
+          );
+          p.scaling.set(0.014 * sc, 0.018 * sc, 0.005 * sc);
+          this.add(
+            p,
+            [x + Math.cos(a) * rad, ty, z + Math.sin(a) * rad],
+            tier === 1 ? mInner : mOuter,
+            [0.95 - tier * 0.3, -a + Math.PI / 2, 0],
+          );
+        }
+      }
     });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      const bud = CreateCylinder(
+        `insp_mg_jas_${i}`,
+        { diameter: 0.009, height: 0.018, tessellation: 8 },
+        this.scene,
+      );
+      this.add(bud, [Math.cos(a) * 0.072, 0.069, Math.sin(a) * 0.072], jasmine, [0.45, a, 0.2]);
+    }
+  }
+
+  /** Authentic 1920 sepia photograph outside the Tonle Sap floating clinic (`clinic_photo.webp`). */
+  private buildClinicPhoto(): void {
+    const face = this.texMat(
+      "clinic_photo_face",
+      `${import.meta.env.BASE_URL}assets/ep2/clinic_photo.webp`,
+      villageBrandTextureUrl("paper_fiber_n"),
+      { hex: "#f2ece0", roughness: 0.72, bump: 0.45, clamp: true },
+    );
+    const back = this.villageMat("clinic_photo_back", "aged_cotton_linen_bc", "paper_fiber_n", {
+      hex: "#c4b496",
+      roughness: 0.9,
+      bump: 0.65,
+    });
+    const border = this.add(
+      CreateBox("insp_clinic_frame", { width: 0.228, height: 0.168, depth: 0.003 }, this.scene),
+      [0, 0, 0],
+      back,
+    );
+    void border;
+    this.add(
+      CreatePlane("insp_clinic_front", { width: 0.212, height: 0.152 }, this.scene),
+      [0, 0, -0.002],
+      face,
+    );
   }
 
   /** Bundled thorny Khmer bamboo branches (បន្លាឫស្សី) for warding off the Krasue. */
@@ -1930,6 +2025,360 @@ class PropBuilder {
         CreateBox(`insp_pl_tie_${sx}`, { width: 0.01, height: 0.066, depth: 0.074 }, this.scene),
         [sx, 0, 0],
         rope,
+      );
+    }
+  }
+
+  /** 1920 Kampong Speu tailor's alteration slip pinned to a folded white raw-silk hem swatch. */
+  private buildTailorSlip(): void {
+    const slip = this.villageMat("ts_paper", "chanthou_tailor_slip_bc", "chanthou_tailor_slip_n", {
+      hex: "#eee4cf",
+      roughness: 0.88,
+      bump: 0.85,
+      clamp: true,
+      doubleSided: true,
+    });
+    const silk = this.villageMat("ts_silk", "chanthou_silk_sash_bc", "chanthou_silk_sash_n", {
+      hex: "#eae2d0",
+      roughness: 0.64,
+      bump: 1.15,
+      clamp: true,
+      doubleSided: true,
+    });
+    const steel = this.plainMat("ts_steel", "#b8bcc2", 0.24, 0.92);
+    const bead = this.plainMat("ts_bead", "#7e1914", 0.14, 0.05);
+
+    this.add(
+      CreateBox("insp_ts_base", { width: 0.17, height: 0.17, depth: 0.0028 }, this.scene),
+      [0.012, 0, 0.002],
+      slip,
+    );
+    this.add(
+      CreatePlane("insp_ts_front", { width: 0.17, height: 0.17 }, this.scene),
+      [0.012, 0, -0.0005],
+      slip,
+    );
+    this.add(
+      CreateBox("insp_ts_swatch", { width: 0.088, height: 0.105, depth: 0.008 }, this.scene),
+      [-0.068, -0.025, -0.004],
+      silk,
+      [0, 0, 0.14],
+    );
+    this.add(
+      CreateCylinder(
+        "insp_ts_pin",
+        { diameter: 0.0024, height: 0.055, tessellation: 10 },
+        this.scene,
+      ),
+      [-0.052, 0.054, -0.009],
+      steel,
+      [0.2, 0.25, 1.15],
+    );
+    this.add(
+      CreateSphere("insp_ts_bead", { diameter: 0.009, segments: 12 }, this.scene),
+      [-0.078, 0.064, -0.011],
+      bead,
+    );
+  }
+
+  /** Softly folded & draped damp raw-ivory Khmer silk sash with mud/rust hem & stitched ច. */
+  private buildWhiteSilkSash(): void {
+    const silk = this.villageMat("ws_silk", "chanthou_silk_sash_bc", "chanthou_silk_sash_n", {
+      hex: "#ede6d6",
+      roughness: 0.56,
+      bump: 1.35,
+      clearCoat: 0.22,
+      clamp: true,
+      doubleSided: true,
+    });
+    // One continuous parametric S-folded supple cloth ribbon (zero rigid box edges or open cylinder caps!)
+    const segU = 72;
+    const segV = 16;
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+    for (let j = 0; j <= segV; j++) {
+      const v = j / segV; // 0..1 across sash width
+      const vc = (v - 0.5) * 2; // -1..1
+      for (let i = 0; i <= segU; i++) {
+        const u = i / segU; // 0..1 along sash length (3 smooth folds + loosely draped tail)
+        let x: number;
+        let y: number;
+        let zOffset = 0;
+        if (u < 0.3) {
+          const t = u / 0.3;
+          x = -0.085 + t * 0.165;
+          y = 0.004 + 0.004 * Math.sin(t * Math.PI);
+        } else if (u < 0.36) {
+          const a = ((u - 0.3) / 0.06) * Math.PI;
+          x = 0.08 + Math.sin(a) * 0.011;
+          y = 0.015 - Math.cos(a) * 0.011;
+        } else if (u < 0.66) {
+          const t = (u - 0.36) / 0.3;
+          x = 0.08 - t * 0.155;
+          y = 0.026 + 0.006 * Math.sin(t * Math.PI);
+          zOffset = 0.004 * Math.sin(t * Math.PI);
+        } else if (u < 0.72) {
+          const a = ((u - 0.66) / 0.06) * Math.PI;
+          x = -0.075 - Math.sin(a) * 0.011;
+          y = 0.037 - Math.cos(a) * 0.011;
+        } else {
+          const t = (u - 0.72) / 0.28;
+          x = -0.075 + t * 0.185;
+          y = 0.048 + 0.008 * Math.sin(t * Math.PI) - Math.max(0, t - 0.72) * 0.055;
+          zOffset = -0.005 + t * 0.018;
+        }
+        const wave = 0.0035 * Math.sin(vc * 4.2 + u * 16.0);
+        const halfWidth = 0.052 * (1 - 0.06 * Math.abs(Math.sin(u * 9.0)));
+        const z = vc * halfWidth + zOffset;
+        positions.push(x, y + wave, z);
+        uvs.push(u * 1.15, v);
+      }
+    }
+    const stride = segU + 1;
+    for (let j = 0; j < segV; j++) {
+      for (let i = 0; i < segU; i++) {
+        const a = j * stride + i;
+        const b = a + 1;
+        const c = (j + 1) * stride + i;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+    const normals: number[] = [];
+    VertexData.ComputeNormals(positions, indices, normals);
+    const sashMesh = new Mesh("insp_ws_sash_ribbon", this.scene);
+    const vd = new VertexData();
+    vd.positions = positions;
+    vd.indices = indices;
+    vd.normals = normals;
+    vd.uvs = uvs;
+    vd.applyToMesh(sashMesh);
+    this.add(sashMesh, [0, -0.02, 0], silk);
+  }
+
+  /** Miniature ornate antique chased-brass Khmer dowry-cabinet key with coplanar lotus trefoil bow & crimson cord. */
+  private buildCabinetKey(): void {
+    const brass = this.brassMat();
+    const cord = this.redCordMat();
+    // All bow rings strictly coplanar in the XZ plane so the ornate trefoil bow welds cleanly
+    this.add(
+      CreateTorus(
+        "insp_ck_bow_main",
+        { diameter: 0.042, thickness: 0.0075, tessellation: 24 },
+        this.scene,
+      ),
+      [-0.058, 0, 0],
+      brass,
+    );
+    for (const [ox, oz] of [
+      [-0.082, 0],
+      [-0.066, 0.02],
+      [-0.066, -0.02],
+    ]) {
+      this.add(
+        CreateTorus(
+          `insp_ck_lobe_${ox}_${oz}`,
+          { diameter: 0.02, thickness: 0.006, tessellation: 18 },
+          this.scene,
+        ),
+        [ox, 0, oz],
+        brass,
+      );
+    }
+    this.add(
+      CreateCylinder(
+        "insp_ck_collar",
+        { diameter: 0.015, height: 0.013, tessellation: 16 },
+        this.scene,
+      ),
+      [-0.032, 0, 0],
+      brass,
+      [0, 0, Math.PI / 2],
+    );
+    this.add(
+      CreateCylinder(
+        "insp_ck_stem",
+        { diameter: 0.0085, height: 0.105, tessellation: 16 },
+        this.scene,
+      ),
+      [0.022, 0, 0],
+      brass,
+      [0, 0, Math.PI / 2],
+    );
+    // Warded notches on the brass bit
+    this.add(
+      CreateBox("insp_ck_bit_a", { width: 0.01, height: 0.024, depth: 0.006 }, this.scene),
+      [0.052, -0.013, 0],
+      brass,
+    );
+    this.add(
+      CreateBox("insp_ck_bit_b", { width: 0.009, height: 0.018, depth: 0.006 }, this.scene),
+      [0.065, -0.01, 0],
+      brass,
+    );
+    this.add(
+      CreateTorus(
+        "insp_ck_cord",
+        { diameter: 0.03, thickness: 0.0045, tessellation: 18 },
+        this.scene,
+      ),
+      [-0.094, 0, 0],
+      cord,
+      [0.7, 0.25, 0],
+    );
+  }
+
+  /** Open 1920 household account book from Yay Mey's lacquered keepsake box. */
+  private buildHouseholdTally(): void {
+    const pages = this.villageMat(
+      "ht_pages",
+      "chanthou_tally_ledger_bc",
+      "chanthou_tally_ledger_n",
+      {
+        hex: "#e8ddc4",
+        roughness: 0.88,
+        bump: 0.85,
+        clamp: true,
+        doubleSided: true,
+      },
+    );
+    const cover = this.villageMat("ht_cover", "chanthou_lacquer_box_bc", "chanthou_lacquer_box_n", {
+      hex: "#8a4236",
+      roughness: 0.62,
+      bump: 1.1,
+    });
+    this.add(
+      CreateBox("insp_ht_cov", { width: 0.236, height: 0.172, depth: 0.007 }, this.scene),
+      [0, 0, 0.005],
+      cover,
+    );
+    this.add(
+      CreateBox("insp_ht_blk", { width: 0.222, height: 0.16, depth: 0.008 }, this.scene),
+      [0, 0, 0],
+      pages,
+    );
+    this.add(
+      CreatePlane("insp_ht_face", { width: 0.222, height: 0.16 }, this.scene),
+      [0, 0, -0.0046],
+      pages,
+    );
+  }
+
+  /** Tarnished antique chased-silver Khmer lotus-bud hairpin (`ស្នៀតសក់`). */
+  private buildServantHairpin(): void {
+    const silver = this.villageMat("sh_silver", "brushed_steel_bc", "haunt_brass_chased_n", {
+      hex: "#e2e6ea",
+      roughness: 0.24,
+      metallic: 0.92,
+      bump: 1.35,
+      clearCoat: 0.22,
+    });
+    this.add(
+      CreateCylinder(
+        "insp_hp_shaft",
+        { diameterTop: 0.0105, diameterBottom: 0.0026, height: 0.21, tessellation: 18 },
+        this.scene,
+      ),
+      [0, -0.025, 0],
+      silver,
+    );
+    // Double chased Khmer collar rings beneath the lotus bud
+    for (const [ry, diam] of [
+      [0.072, 0.015],
+      [0.08, 0.02],
+    ]) {
+      this.add(
+        CreateTorus(
+          `insp_hp_ring_${ry}`,
+          { diameter: diam, thickness: 0.0042, tessellation: 24 },
+          this.scene,
+        ),
+        [0, ry, 0],
+        silver,
+      );
+    }
+    // Smoothly sculpted organic Khmer lotus-bud finial (12 profile rings)
+    this.lathe(
+      [
+        [0, 0.078],
+        [0.011, 0.082],
+        [0.017, 0.089],
+        [0.022, 0.098],
+        [0.023, 0.108],
+        [0.021, 0.118],
+        [0.017, 0.128],
+        [0.012, 0.138],
+        [0.007, 0.147],
+        [0.003, 0.155],
+        [0, 0.161],
+      ],
+      [0, 0, 0],
+      silver,
+      36,
+    );
+  }
+
+  /** Hand-carved smoothly arched dark-teak toothed Khmer wooden comb scratched with ច. */
+  private buildWoodenComb(): void {
+    const wood = this.villageMat("wc_wood", "comb_wood_bc", "comb_wood_n", {
+      hex: "#d2b08a",
+      roughness: 0.54,
+      bump: 1.35,
+      clamp: true,
+    });
+    // Single continuous curved hand-carved wooden comb spine (smooth arch, continuous UV grain + ច!)
+    const segs = 24;
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+    const halfD = 0.0062;
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs; // 0..1 left to right
+      const x = (u - 0.5) * 0.168;
+      const arch = 0.022 * Math.sin(u * Math.PI);
+      const yBot = 0.012;
+      const yTop = 0.034 + arch;
+      const dTop = halfD * 0.72;
+      // 4 ring vertices around cross-section: front-bot, front-top, back-top, back-bot
+      positions.push(x, yBot, -halfD, x, yTop, -dTop, x, yTop, dTop, x, yBot, halfD);
+      uvs.push(u, 0.15, u, 0.88, u, 0.88, u, 0.15);
+    }
+    for (let i = 0; i < segs; i++) {
+      const a = i * 4;
+      const b = (i + 1) * 4;
+      // Front face (0,1), Top face (1,2), Back face (2,3), Bottom face (3,0)
+      for (let k = 0; k < 4; k++) {
+        const kn = (k + 1) % 4;
+        indices.push(a + k, b + k, b + kn, a + k, b + kn, a + kn);
+      }
+    }
+    // End caps
+    indices.push(0, 3, 2, 0, 2, 1);
+    const last = segs * 4;
+    indices.push(last, last + 1, last + 2, last, last + 2, last + 3);
+    const normals: number[] = [];
+    VertexData.ComputeNormals(positions, indices, normals);
+    const spine = new Mesh("insp_wc_spine_smooth", this.scene);
+    const vd = new VertexData();
+    vd.positions = positions;
+    vd.indices = indices;
+    vd.normals = normals;
+    vd.uvs = uvs;
+    vd.applyToMesh(spine);
+    this.add(spine, [0, 0, 0], wood);
+
+    // 15 finely tapered carved teak comb teeth
+    for (let i = 0; i < 15; i++) {
+      const tx = -0.074 + (i / 14) * 0.148;
+      this.add(
+        CreateCylinder(
+          `insp_wc_tooth_${i}`,
+          { diameterTop: 0.0062, diameterBottom: 0.0028, height: 0.054, tessellation: 8 },
+          this.scene,
+        ),
+        [tx, -0.014, 0],
+        wood,
       );
     }
   }

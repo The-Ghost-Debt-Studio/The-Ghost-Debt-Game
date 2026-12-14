@@ -549,7 +549,10 @@ export class PreaySightings {
     const baseY = this.groundAt(cx, cz);
     const hit = this.game.scene.pickWithRay(
       new Ray(new Vector3(cx, baseY + 1.2, cz), Vector3.Down(), 2.2),
-      (m) => m.isEnabled() && m.isVisible && !/hut_comb|hut_wet_hair|preay|well_rim_pickup/i.test(m.name),
+      (m) =>
+        m.isEnabled() &&
+        m.isVisible &&
+        !/hut_comb|hut_wet_hair|preay|well_rim_pickup/i.test(m.name),
     );
     const groundY = Math.max(baseY, hit?.pickedPoint?.y ?? -Infinity);
     const rest = new Vector3(cx, groundY + 0.012, cz);

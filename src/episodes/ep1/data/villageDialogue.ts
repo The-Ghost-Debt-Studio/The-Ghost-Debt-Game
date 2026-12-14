@@ -16,7 +16,8 @@ export type VillageSpeaker =
   | "Neak Ta";
 
 export type VillageVoiceWave = "arrival" | "act1" | "act2" | "act3" | "dawn";
-export type VillageAcoustic = "close" | "outdoor" | "phone" | "gramophone" | "whisper" | "supernatural";
+export type VillageAcoustic =
+  "close" | "outdoor" | "phone" | "gramophone" | "whisper" | "supernatural";
 
 export interface VillageChunk {
   readonly en: string;
@@ -88,7 +89,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.93,
     seconds: 4.64,
     chunks: [
-      { en: "Wait… every shop along the road is lit, and nobody's out here.", km: "អេ… តូបតាមផ្លូវសុទ្ធតែបើកភ្លើងចោល… តែអត់ឃើញមនុស្សម្នាក់សោះ។", at: 0 },
+      {
+        en: "Wait… every shop along the road is lit, and nobody's out here.",
+        km: "អេ… តូបតាមផ្លូវសុទ្ធតែបើកភ្លើងចោល… តែអត់ឃើញមនុស្សម្នាក់សោះ។",
+        at: 0,
+      },
     ],
   },
   "E1-A1-01-GATE": {
@@ -102,7 +107,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 3.35,
     seconds: 3.92,
     chunks: [
-      { en: "Locked—three-digit padlock. Maybe one of the shops has the code.", km: "ចាក់សោលេខបីខ្ទង់ជាប់បាត់… ប្រហែលមានលេខនៅតាមតូបក្បែរនេះទេដឹង។", at: 0 },
+      {
+        en: "Locked—three-digit padlock. Maybe one of the shops has the code.",
+        km: "ចាក់សោលេខបីខ្ទង់ជាប់បាត់… ប្រហែលមានលេខនៅតាមតូបក្បែរនេះទេដឹង។",
+        at: 0,
+      },
     ],
   },
   "E1-V02-NOODLE": {
@@ -116,7 +125,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 3.15,
     seconds: 3.4,
     chunks: [
-      { en: "Huh… someone circled the seventh night in red.", km: "អេ… លើប្រតិទិននេះ មានគេគូសវង់ក្រហមត្រង់ថ្ងៃទីប្រាំពីរ។", at: 0 },
+      {
+        en: "Huh… someone circled the seventh night in red.",
+        km: "អេ… លើប្រតិទិននេះ មានគេគូសវង់ក្រហមត្រង់ថ្ងៃទីប្រាំពីរ។",
+        at: 0,
+      },
     ],
   },
   "E1-V03-BARBER-1": {
@@ -130,7 +143,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.55,
     seconds: 2.85,
     chunks: [
-      { en: "Hold on… four knocks, right from inside.", km: "ឈប់សិន… មិញមានគេគោះពីខាងក្នុង… បួនដង។", at: 0 },
+      {
+        en: "Hold on… four knocks, right from inside.",
+        km: "ឈប់សិន… មិញមានគេគោះពីខាងក្នុង… បួនដង។",
+        at: 0,
+      },
     ],
   },
   "E1-V04-MOTO": {
@@ -144,8 +161,16 @@ export const VILLAGE_DIALOGUE = {
     clip: 5.94,
     seconds: 6.19,
     chunks: [
-      { en: "Uncle Sok's account—Lot two. Calendar, knocks, lot…", km: "បញ្ជីប្រេងពូសុខ ឡូត៍លេខពីរ។ ប្រតិទិន សំឡេងគោះ ឡូត៍…", at: 0 },
-      { en: "And a note: the vigil starts one past midnight.", km: "ហើយមានសរសេរថា យាមសពចាប់ផ្ដើមម៉ោងមួយយប់។", at: 3.74 },
+      {
+        en: "Uncle Sok's account—Lot two. Calendar, knocks, lot…",
+        km: "បញ្ជីប្រេងពូសុខ ឡូត៍លេខពីរ។ ប្រតិទិន សំឡេងគោះ ឡូត៍…",
+        at: 0,
+      },
+      {
+        en: "And a note: the vigil starts one past midnight.",
+        km: "ហើយមានសរសេរថា យាមសពចាប់ផ្ដើមម៉ោងមួយយប់។",
+        at: 3.74,
+      },
     ],
   },
   "E1-V07-FENCE-SNAP": {
@@ -159,7 +184,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 3.31,
     seconds: 3.92,
     chunks: [
-      { en: "Ah—the red cord snapped! The air just went ice cold…", km: "អូយ ខ្សែក្រហមដាច់បាត់ហើយ! ខ្យល់ស្រាប់តែត្រជាក់ស្រេប…", at: 0 },
+      {
+        en: "Ah—the red cord snapped! The air just went ice cold…",
+        km: "អូយ ខ្សែក្រហមដាច់បាត់ហើយ! ខ្យល់ស្រាប់តែត្រជាក់ស្រេប…",
+        at: 0,
+      },
     ],
   },
   "E1-V08-GATE-OPEN": {
@@ -186,9 +215,7 @@ export const VILLAGE_DIALOGUE = {
     km: "សងអញវិញ!",
     clip: 2.92,
     seconds: 3.17,
-    chunks: [
-      { en: "Pay me back!", km: "សងអញវិញ!", at: 0 },
-    ],
+    chunks: [{ en: "Pay me back!", km: "សងអញវិញ!", at: 0 }],
   },
   "E1-V08-NEAKTA": {
     id: "E1-V08-NEAKTA",
@@ -201,7 +228,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.45,
     seconds: 3.21,
     chunks: [
-      { en: "W-what was that?! Pay him back… for what?", km: "អូយ… មិញស្អីគេហ្នឹង?! សងគាត់វិញ… សងអីទៅ?", at: 0 },
+      {
+        en: "W-what was that?! Pay him back… for what?",
+        km: "អូយ… មិញស្អីគេហ្នឹង?! សងគាត់វិញ… សងអីទៅ?",
+        at: 0,
+      },
     ],
   },
   "E1-V08-SEAT-EMPTY": {
@@ -215,8 +246,16 @@ export const VILLAGE_DIALOGUE = {
     clip: 5.01,
     seconds: 6.06,
     chunks: [
-      { en: "Hold on… where did the stone statue go?!", km: "ឈប់សិន… រូបថ្មអ្នកតាបាត់ទៅណាហើយ?!", at: 0 },
-      { en: "These wet footprints—he just walked right past me!", km: "ស្នាមជើងភក់នេះ… គាត់ទើបតែដើរកាត់មុខខ្ញុំមិញហ្នឹង!", at: 2.15 },
+      {
+        en: "Hold on… where did the stone statue go?!",
+        km: "ឈប់សិន… រូបថ្មអ្នកតាបាត់ទៅណាហើយ?!",
+        at: 0,
+      },
+      {
+        en: "These wet footprints—he just walked right past me!",
+        km: "ស្នាមជើងភក់នេះ… គាត់ទើបតែដើរកាត់មុខខ្ញុំមិញហ្នឹង!",
+        at: 2.15,
+      },
     ],
   },
   "E1-V09-COMB": {
@@ -227,10 +266,14 @@ export const VILLAGE_DIALOGUE = {
     acoustic: "close",
     text: "A woman's comb… someone carved a name into the wood. Only one letter is left… “Ch”.",
     km: "ស្និតរបស់អ្នកណាគេ… មានឆ្លាក់ឈ្មោះលើឈើនេះទៀត។ នៅសល់តែអក្សរ «ច» មួយតួទេ។",
-    clip: 4.26,
+    clip: 4.93,
     seconds: 6.06,
     chunks: [
-      { en: "A woman's comb… someone carved a name into the wood.", km: "ស្និតរបស់អ្នកណាគេ… មានឆ្លាក់ឈ្មោះលើឈើនេះទៀត។", at: 0 },
+      {
+        en: "A woman's comb… someone carved a name into the wood.",
+        km: "ស្និតរបស់អ្នកណាគេ… មានឆ្លាក់ឈ្មោះលើឈើនេះទៀត។",
+        at: 0,
+      },
       { en: "Only one letter is left… “Ch”.", km: "នៅសល់តែអក្សរ «ច» មួយតួទេ។", at: 2.57 },
     ],
   },
@@ -242,12 +285,24 @@ export const VILLAGE_DIALOGUE = {
     acoustic: "close",
     text: "Mom… and someone standing in the doorway right behind her. Uncle Sok circled her and wrote one letter: “Ch”. Our servant girl… they told me she went back to her village.",
     km: "ម៉ាក់… ហើយមានម្នាក់ទៀតឈរនៅមាត់ទ្វារខាងក្រោយគាត់។ ពូសុខគូសវង់លើនាង… ហើយសរសេរអក្សរ «ច» មួយតួ។ អ្នកបម្រើស្រីនៅផ្ទះយើងតើ… គេប្រាប់ខ្ញុំថា នាងទៅស្រុកកំណើតវិញហើយ។",
-    clip: 9.6,
+    clip: 9.41,
     seconds: 11.42,
     chunks: [
-      { en: "Mom… and someone standing in the doorway right behind her.", km: "ម៉ាក់… ហើយមានម្នាក់ទៀតឈរនៅមាត់ទ្វារខាងក្រោយគាត់។", at: 0 },
-      { en: "Uncle Sok circled her and wrote one letter: “Ch”.", km: "ពូសុខគូសវង់លើនាង… ហើយសរសេរអក្សរ «ច» មួយតួ។", at: 2.5 },
-      { en: "Our servant girl… they told me she went back to her village.", km: "អ្នកបម្រើស្រីនៅផ្ទះយើងតើ… គេប្រាប់ខ្ញុំថា នាងទៅស្រុកកំណើតវិញហើយ។", at: 5.61 },
+      {
+        en: "Mom… and someone standing in the doorway right behind her.",
+        km: "ម៉ាក់… ហើយមានម្នាក់ទៀតឈរនៅមាត់ទ្វារខាងក្រោយគាត់។",
+        at: 0,
+      },
+      {
+        en: "Uncle Sok circled her and wrote one letter: “Ch”.",
+        km: "ពូសុខគូសវង់លើនាង… ហើយសរសេរអក្សរ «ច» មួយតួ។",
+        at: 2.5,
+      },
+      {
+        en: "Our servant girl… they told me she went back to her village.",
+        km: "អ្នកបម្រើស្រីនៅផ្ទះយើងតើ… គេប្រាប់ខ្ញុំថា នាងទៅស្រុកកំណើតវិញហើយ។",
+        at: 5.42,
+      },
     ],
   },
   "E1-V11-HANGER": {
@@ -262,7 +317,11 @@ export const VILLAGE_DIALOGUE = {
     seconds: 5.35,
     chunks: [
       { en: "Mom's clothes are still hanging here…", km: "ខោអាវម៉ាក់នៅព្យួរដដែលតើ…", at: 0 },
-      { en: "Wait, one hanger's empty. Where's her white dress?", km: "តែកន្លែងព្យួរមួយទទេ… រ៉ូបសរបស់គាត់បាត់ទៅណា?", at: 1.97 },
+      {
+        en: "Wait, one hanger's empty. Where's her white dress?",
+        km: "តែកន្លែងព្យួរមួយទទេ… រ៉ូបសរបស់គាត់បាត់ទៅណា?",
+        at: 1.97,
+      },
     ],
   },
   "E1-V12-SERVANT": {
@@ -276,8 +335,16 @@ export const VILLAGE_DIALOGUE = {
     clip: 6.17,
     seconds: 6.42,
     chunks: [
-      { en: "Wait… the comb, the photo, Mom's white dress…", km: "ឈប់សិន… ស្និត រូបថត ហើយរ៉ូបសរបស់ម៉ាក់…", at: 0 },
-      { en: "That's not Mom. That's our servant girl…", km: "នាងមិនមែនម៉ាក់ខ្ញុំទេ។ នាងជាអ្នកបម្រើស្រីនៅផ្ទះយើងតើ…", at: 2.27 },
+      {
+        en: "Wait… the comb, the photo, Mom's white dress…",
+        km: "ឈប់សិន… ស្និត រូបថត ហើយរ៉ូបសរបស់ម៉ាក់…",
+        at: 0,
+      },
+      {
+        en: "That's not Mom. That's our servant girl…",
+        km: "នាងមិនមែនម៉ាក់ខ្ញុំទេ។ នាងជាអ្នកបម្រើស្រីនៅផ្ទះយើងតើ…",
+        at: 2.27,
+      },
     ],
   },
   "E1-A1-03-1": {
@@ -292,7 +359,11 @@ export const VILLAGE_DIALOGUE = {
     seconds: 6.42,
     chunks: [
       { en: "Hello, Sora! You made it home?", km: "អាឡូ សូរ៉ា! មកដល់ផ្ទះហើយមែនទេ?", at: 0 },
-      { en: "What a relief—I kept calling, worried something happened on the road!", km: "ធូរចិត្តណាស់ បងខលមករហូត ខ្លាចអូនមានរឿងតាមផ្លូវ!", at: 2.05 },
+      {
+        en: "What a relief—I kept calling, worried something happened on the road!",
+        km: "ធូរចិត្តណាស់ បងខលមករហូត ខ្លាចអូនមានរឿងតាមផ្លូវ!",
+        at: 2.05,
+      },
     ],
   },
   "E1-A1-03-1b": {
@@ -301,13 +372,21 @@ export const VILLAGE_DIALOGUE = {
     speaker: "Sora",
     wave: "arrival",
     acoustic: "close",
-    text: "Vuthy! I heard something smash and the line went dead… Where are you and Grandma? Nobody's here!",
-    km: "បងវុទ្ធី! មិញអូនឮសំឡេងបែកហើយដាច់ទូរស័ព្ទបាត់… បងនិងយាយនៅណា? ផ្ទះស្ងាត់ឈឹងអត់មានអ្នកណាសោះ!",
-    clip: 6.22,
-    seconds: 6.47,
+    text: "Vuthy! I heard a bowl smash and the line went dead… Where are you and Grandma? The house is dead quiet—nobody's here!",
+    km: "បងវុទ្ធី! មិញអូនឮសំឡេងបែកចាន ហើយដាច់ទូរស័ព្ទបាត់… បងនិងយាយនៅឯណា? នៅផ្ទះស្ងាត់ឈឹងអត់មានអ្នកណាសោះ!",
+    clip: 6.82,
+    seconds: 8.21,
     chunks: [
-      { en: "Vuthy! I heard something smash and the line went dead…", km: "បងវុទ្ធី! មិញអូនឮសំឡេងបែកហើយដាច់ទូរស័ព្ទបាត់…", at: 0 },
-      { en: "Where are you and Grandma? Nobody's here!", km: "បងនិងយាយនៅណា? ផ្ទះស្ងាត់ឈឹងអត់មានអ្នកណាសោះ!", at: 3.26 },
+      {
+        en: "Vuthy! I heard a bowl smash and the line went dead…",
+        km: "បងវុទ្ធី! មិញអូនឮសំឡេងបែកចាន ហើយដាច់ទូរស័ព្ទបាត់…",
+        at: 0,
+      },
+      {
+        en: "Where are you and Grandma? The house is dead quiet—nobody's here!",
+        km: "បងនិងយាយនៅឯណា? នៅផ្ទះស្ងាត់ឈឹងអត់មានអ្នកណាសោះ!",
+        at: 3.56,
+      },
     ],
   },
   "E1-A1-03-2": {
@@ -316,13 +395,21 @@ export const VILLAGE_DIALOGUE = {
     speaker: "Vuthy · Phone",
     wave: "arrival",
     acoustic: "phone",
-    text: "We're okay! The altar bowl fell and smashed by itself—Grandma fainted, so I carried her to Aunt's place. She's asleep now.",
-    km: "អត់អីទេអូន! មិញចានលើអាសនៈធ្លាក់បែកឯង យាយភ័យឡើងសន្លប់ បងក៏បីគាត់ទៅផ្ទះមីងសិន។ ឥឡូវគាត់គេងលក់ហើយ។",
-    clip: 6.84,
-    seconds: 7.85,
+    text: "We're okay! The altar bowl fell and broke, and Grandma fainted from the fright, so I carried her to Aunt's place to rest. She's asleep now.",
+    km: "អត់អីទេអូន! មិញចានលើអាសនៈធ្លាក់បែក ឯយាយគាត់ភ័យឡើងសន្លប់ បងក៏បីគាត់ទៅសម្រាកផ្ទះមីងសិន។ ឥឡូវគាត់គេងលក់ហើយ។",
+    clip: 8.24,
+    seconds: 9.64,
     chunks: [
-      { en: "We're okay! The altar bowl fell and smashed by itself—Grandma fainted,", km: "អត់អីទេអូន! មិញចានលើអាសនៈធ្លាក់បែកឯង យាយភ័យឡើងសន្លប់", at: 0 },
-      { en: "so I carried her to Aunt's place. She's asleep now.", km: "បងក៏បីគាត់ទៅផ្ទះមីងសិន។ ឥឡូវគាត់គេងលក់ហើយ។", at: 3.6 },
+      {
+        en: "We're okay! The altar bowl fell and broke, and Grandma fainted from the fright,",
+        km: "អត់អីទេអូន! មិញចានលើអាសនៈធ្លាក់បែក ឯយាយគាត់ភ័យឡើងសន្លប់",
+        at: 0,
+      },
+      {
+        en: "so I carried her to Aunt's place to rest. She's asleep now.",
+        km: "បងក៏បីគាត់ទៅសម្រាកផ្ទះមីងសិន។ ឥឡូវគាត់គេងលក់ហើយ។",
+        at: 4.38,
+      },
     ],
   },
   "E1-A1-03-3": {
@@ -336,8 +423,16 @@ export const VILLAGE_DIALOGUE = {
     clip: 4.83,
     seconds: 8.92,
     chunks: [
-      { en: "Vuthy… every shop on the road is lit up and empty!", km: "បង… តូបតាមផ្លូវបើកភ្លើងចោលអត់មានមនុស្សសោះ!", at: 0 },
-      { en: "And a woman in white floated right across in front of my taxi!", km: "ហើយមិញមានស្រីស្លៀកសម្នាក់អណ្តែតកាត់មុខឡានអូនទៀត!", at: 2.3 },
+      {
+        en: "Vuthy… every shop on the road is lit up and empty!",
+        km: "បង… តូបតាមផ្លូវបើកភ្លើងចោលអត់មានមនុស្សសោះ!",
+        at: 0,
+      },
+      {
+        en: "And a woman in white floated right across in front of my taxi!",
+        km: "ហើយមិញមានស្រីស្លៀកសម្នាក់អណ្តែតកាត់មុខឡានអូនទៀត!",
+        at: 2.3,
+      },
     ],
   },
   "E1-A1-04-1": {
@@ -351,7 +446,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 6.85,
     seconds: 9.64,
     chunks: [
-      { en: "Wait… you saw her too? When I carried Grandma downstairs, I saw a woman in white watching from upstairs…", km: "ឈប់សិន… អូនក៏ឃើញដែរមែនទេ? មិញពេលបងបីយាយចុះជណ្ដើរ បងឃើញស្រីស្លៀកសឈរមើលពីលើផ្ទះ…", at: 0 },
+      {
+        en: "Wait… you saw her too? When I carried Grandma downstairs, I saw a woman in white watching from upstairs…",
+        km: "ឈប់សិន… អូនក៏ឃើញដែរមែនទេ? មិញពេលបងបីយាយចុះជណ្ដើរ បងឃើញស្រីស្លៀកសឈរមើលពីលើផ្ទះ…",
+        at: 0,
+      },
       { en: "The whole village was terrified and fled!", km: "អ្នកភូមិខ្លាចរត់អស់ហើយ!", at: 5.37 },
     ],
   },
@@ -361,13 +460,16 @@ export const VILLAGE_DIALOGUE = {
     speaker: "Sora",
     wave: "arrival",
     acoustic: "close",
-    text: "No wonder the chanting speakers are playing to an empty yard… Sorry, Vuthy… three years since Mom passed and I never came home.",
-    km: "បានជាមេក្រូស្មូតគេបើកចោលតែឯង… អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីម៉ាក់ទៅ អូនអត់ដែលមកផ្ទះសោះ។",
-    clip: 5.53,
-    seconds: 8.56,
+    text: "Sorry, Vuthy… three years since Mom passed and I've never been home.",
+    km: "អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីម៉ាក់ទៅ អូនមិនដែលបានមកផ្ទះសោះ។",
+    clip: 4.87,
+    seconds: 5.12,
     chunks: [
-      { en: "No wonder the chanting speakers are playing to an empty yard…", km: "បានជាមេក្រូស្មូតគេបើកចោលតែឯង…", at: 0 },
-      { en: "Sorry, Vuthy… three years since Mom passed and I never came home.", km: "អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីម៉ាក់ទៅ អូនអត់ដែលមកផ្ទះសោះ។", at: 2.15 },
+      {
+        en: "Sorry, Vuthy… three years since Mom passed and I've never been home.",
+        km: "អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីម៉ាក់ទៅ អូនមិនដែលបានមកផ្ទះសោះ។",
+        at: 0,
+      },
     ],
   },
   "E1-A1-04-2": {
@@ -381,8 +483,16 @@ export const VILLAGE_DIALOGUE = {
     clip: 7.09,
     seconds: 8.92,
     chunks: [
-      { en: "Don't worry about it, you're here now. Grandma hasn't slept in two days so I can't leave her…", km: "កុំគិតច្រើនអូន មកដល់ឥឡូវល្អហើយ។ យាយអត់បានគេងពីរថ្ងៃហើយ បងអត់ហ៊ានចោលគាត់ទេ…", at: 0 },
-      { en: "First light, I'm coming straight over!", km: "ព្រឹកឡើងភ្លឺភ្លាមបងជិះទៅរកអូន!", at: 5.21 },
+      {
+        en: "Don't worry about it, you're here now. Grandma hasn't slept in two days so I can't leave her…",
+        km: "កុំគិតច្រើនអូន មកដល់ឥឡូវល្អហើយ។ យាយអត់បានគេងពីរថ្ងៃហើយ បងអត់ហ៊ានចោលគាត់ទេ…",
+        at: 0,
+      },
+      {
+        en: "First light, I'm coming straight over!",
+        km: "ព្រឹកឡើងភ្លឺភ្លាមបងជិះទៅរកអូន!",
+        at: 5.21,
+      },
     ],
   },
   "E1-A1-04-3": {
@@ -396,8 +506,16 @@ export const VILLAGE_DIALOGUE = {
     clip: 6.69,
     seconds: 7.14,
     chunks: [
-      { en: "Watch my dad's vigil for Grandma tonight, okay?", km: "យប់នេះអូនជួយយាមសពប៉ាបងជំនួសយាយសិនណា!", at: 0 },
-      { en: "She left three blessed matches by the altar—save them for emergencies.", km: "យាយទុកឈើគូសប្រសិទ្ធីបីដើមក្បែរអាសនៈ ទុកប្រើតែពេលអាសន្ន។", at: 3.19 },
+      {
+        en: "Watch my dad's vigil for Grandma tonight, okay?",
+        km: "យប់នេះអូនជួយយាមសពប៉ាបងជំនួសយាយសិនណា!",
+        at: 0,
+      },
+      {
+        en: "She left three blessed matches by the altar—save them for emergencies.",
+        km: "យាយទុកឈើគូសប្រសិទ្ធីបីដើមក្បែរអាសនៈ ទុកប្រើតែពេលអាសន្ន។",
+        at: 3.19,
+      },
     ],
   },
   "E1-A1-05-1": {
@@ -411,7 +529,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.89,
     seconds: 4.64,
     chunks: [
-      { en: "Got it… tell me, what do I need to watch out for?", km: "ចាសបង អូនចាំហើយ… ប្រាប់មក អូនត្រូវប្រយ័ត្នអីខ្លះ?", at: 0 },
+      {
+        en: "Got it… tell me, what do I need to watch out for?",
+        km: "ចាសបង អូនចាំហើយ… ប្រាប់មក អូនត្រូវប្រយ័ត្នអីខ្លះ?",
+        at: 0,
+      },
     ],
   },
   "E1-A1-05-2": {
@@ -420,13 +542,21 @@ export const VILLAGE_DIALOGUE = {
     speaker: "Vuthy · Phone",
     wave: "arrival",
     acoustic: "phone",
-    text: "First, don't ever let your lamp go out! In a mourning house, once it's dark, it comes straight after you.",
-    km: "ទីមួយ ចង្កៀងក្នុងដៃកុំឱ្យរលត់ឱ្យសោះ! ផ្ទះមានសព បើងងឹត វាចូលមករករឿងភ្លាម។",
-    clip: 4.84,
-    seconds: 7.49,
+    text: "First, don't ever let your lamp go out! In a mourning house, once it's dark, evil spirits will come to torment you.",
+    km: "ទីមួយ ចង្កៀងក្នុងដៃកុំឱ្យរលត់ឱ្យសោះ! ផ្ទះមានសព បើងងឹត អមនុស្សនឹងចូលមកយាយី។",
+    clip: 6.12,
+    seconds: 8.21,
     chunks: [
-      { en: "First, don't ever let your lamp go out!", km: "ទីមួយ ចង្កៀងក្នុងដៃកុំឱ្យរលត់ឱ្យសោះ!", at: 0 },
-      { en: "In a mourning house, once it's dark, it comes straight after you.", km: "ផ្ទះមានសព បើងងឹត វាចូលមករករឿងភ្លាម។", at: 2.29 },
+      {
+        en: "First, don't ever let your lamp go out!",
+        km: "ទីមួយ ចង្កៀងក្នុងដៃកុំឱ្យរលត់ឱ្យសោះ!",
+        at: 0,
+      },
+      {
+        en: "In a mourning house, once it's dark, evil spirits will come to torment you.",
+        km: "ផ្ទះមានសព បើងងឹត អមនុស្សនឹងចូលមកយាយី។",
+        at: 2.59,
+      },
     ],
   },
   "E1-A1-05-3": {
@@ -440,8 +570,16 @@ export const VILLAGE_DIALOGUE = {
     clip: 3.93,
     seconds: 6.06,
     chunks: [
-      { en: "Second, watch the four incense sticks by the coffin—", km: "ទីពីរ មើលធូបបួនជ្រុងក្បែរមឈូស", at: 0 },
-      { en: "light fresh ones before they burn out.", km: "ជិតអស់ដោតថែមភ្លាម កុំឱ្យដាច់ផ្សែង។", at: 1.98 },
+      {
+        en: "Second, watch the four incense sticks by the coffin—",
+        km: "ទីពីរ មើលធូបបួនជ្រុងក្បែរមឈូស",
+        at: 0,
+      },
+      {
+        en: "light fresh ones before they burn out.",
+        km: "ជិតអស់ដោតថែមភ្លាម កុំឱ្យដាច់ផ្សែង។",
+        at: 1.98,
+      },
     ],
   },
   "E1-A1-05-4": {
@@ -450,13 +588,21 @@ export const VILLAGE_DIALOGUE = {
     speaker: "Vuthy · Phone",
     wave: "arrival",
     acoustic: "phone",
-    text: "And don't let the white thread around the coffin break! If someone calls your name outside, don't answer or open the door—that's not a person!",
-    km: "ហើយកុំឱ្យអំបោះសជុំវិញមឈូសដាច់! បើឮអ្នកណាហៅឈ្មោះពីក្រៅ កុំឆ្លើយ កុំបើកទ្វារឱ្យសោះ យប់នេះមិនមែនមនុស្សទេណាអូន!",
-    clip: 6.46,
+    text: "And don't let the white thread around the coffin break! If someone calls your name outside, don't answer or open the door tonight—they're not human!",
+    km: "ហើយកុំឱ្យអំបោះសជុំវិញមឈូសដាច់! បើឮអ្នកណាហៅឈ្មោះពីក្រៅ កុំឆ្លើយ កុំបើកទ្វារឱ្យសោះយប់នេះ ព្រោះពួកគេមិនមែនមនុស្សទេ!",
+    clip: 7.53,
     seconds: 9.28,
     chunks: [
-      { en: "And don't let the white thread around the coffin break!", km: "ហើយកុំឱ្យអំបោះសជុំវិញមឈូសដាច់!", at: 0 },
-      { en: "If someone calls your name outside, don't answer or open the door—that's not a person!", km: "បើឮអ្នកណាហៅឈ្មោះពីក្រៅ កុំឆ្លើយ កុំបើកទ្វារឱ្យសោះ យប់នេះមិនមែនមនុស្សទេណាអូន!", at: 1.92 },
+      {
+        en: "And don't let the white thread around the coffin break!",
+        km: "ហើយកុំឱ្យអំបោះសជុំវិញមឈូសដាច់!",
+        at: 0,
+      },
+      {
+        en: "If someone calls your name outside, don't answer or open the door tonight—they're not human!",
+        km: "បើឮអ្នកណាហៅឈ្មោះពីក្រៅ កុំឆ្លើយ កុំបើកទ្វារឱ្យសោះយប់នេះ ព្រោះពួកគេមិនមែនមនុស្សទេ!",
+        at: 1.89,
+      },
     ],
   },
   "E1-A1-06-1": {
@@ -470,8 +616,16 @@ export const VILLAGE_DIALOGUE = {
     clip: 6.64,
     seconds: 8.92,
     chunks: [
-      { en: "Oh, one more thing—set out the betel tray for the ancestors so they protect the house tonight.", km: "អូ មួយទៀត យាយផ្ដាំឱ្យរៀបថាសស្លាម្លូថ្វាយដូនតា ឱ្យគាត់ជួយការពារផ្ទះយប់នេះ។", at: 0 },
-      { en: "Mom's drawing is right by the altar.", km: "គំនូរម៉ាក់នៅក្បែរអាសនៈហ្នឹងហើយ។", at: 4.89 },
+      {
+        en: "Oh, one more thing—set out the betel tray for the ancestors so they protect the house tonight.",
+        km: "អូ មួយទៀត យាយផ្ដាំឱ្យរៀបថាសស្លាម្លូថ្វាយដូនតា ឱ្យគាត់ជួយការពារផ្ទះយប់នេះ។",
+        at: 0,
+      },
+      {
+        en: "Mom's drawing is right by the altar.",
+        km: "គំនូរម៉ាក់នៅក្បែរអាសនៈហ្នឹងហើយ។",
+        at: 4.89,
+      },
     ],
   },
   "E1-A1-06-1b": {
@@ -480,12 +634,16 @@ export const VILLAGE_DIALOGUE = {
     speaker: "Sora",
     wave: "arrival",
     acoustic: "close",
-    text: "Okay, I remember! Take care of Grandma, and hurry back at dawn.",
-    km: "ចាសបង អូនចាំបាន! បងមើលថែយាយផង ព្រឹកឡើងប្រញាប់មកណា។",
-    clip: 3.47,
-    seconds: 4.64,
+    text: "Okay, Vuthy! Take care of Grandma, and hurry home at dawn.",
+    km: "ចាសបង! បងមើលថែយាយផងបង ព្រឹកឡើងប្រញាប់មកផ្ទះ។",
+    clip: 3.55,
+    seconds: 4.28,
     chunks: [
-      { en: "Okay, I remember! Take care of Grandma, and hurry back at dawn.", km: "ចាសបង អូនចាំបាន! បងមើលថែយាយផង ព្រឹកឡើងប្រញាប់មកណា។", at: 0 },
+      {
+        en: "Okay, Vuthy! Take care of Grandma, and hurry home at dawn.",
+        km: "ចាសបង! បងមើលថែយាយផងបង ព្រឹកឡើងប្រញាប់មកផ្ទះ។",
+        at: 0,
+      },
     ],
   },
   "E1-A1-06-2": {
@@ -499,8 +657,16 @@ export const VILLAGE_DIALOGUE = {
     clip: 4.37,
     seconds: 5.71,
     chunks: [
-      { en: "I will—first light I'm heading straight over!", km: "បងដឹងហើយ ភ្លឺភ្លាមបងជិះទៅភ្លាម!", at: 0 },
-      { en: "Lock the doors tight and stay safe, Sora!", km: "ចាក់សោទ្វារឱ្យជិត ប្រយ័ត្នខ្លួនផងណាសូរ៉ា!", at: 2.11 },
+      {
+        en: "I will—first light I'm heading straight over!",
+        km: "បងដឹងហើយ ភ្លឺភ្លាមបងជិះទៅភ្លាម!",
+        at: 0,
+      },
+      {
+        en: "Lock the doors tight and stay safe, Sora!",
+        km: "ចាក់សោទ្វារឱ្យជិត ប្រយ័ត្នខ្លួនផងណាសូរ៉ា!",
+        at: 2.11,
+      },
     ],
   },
   "E1-A1-09-1": {
@@ -514,7 +680,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.29,
     seconds: 3.92,
     chunks: [
-      { en: "Wait, that's not right… let me check Mom's drawing again.", km: "អេ អត់ត្រូវទេ… មើលគំនូរម៉ាក់ម្ដងទៀតសិន។", at: 0 },
+      {
+        en: "Wait, that's not right… let me check Mom's drawing again.",
+        km: "អេ អត់ត្រូវទេ… មើលគំនូរម៉ាក់ម្ដងទៀតសិន។",
+        at: 0,
+      },
     ],
   },
   "E1-A1-09-2": {
@@ -528,7 +698,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.06,
     seconds: 3.56,
     chunks: [
-      { en: "There… every piece is right where Mom drew it.", km: "បានហើយ… រៀបត្រូវតាមគំនូរម៉ាក់អស់ហើយ។", at: 0 },
+      {
+        en: "There… every piece is right where Mom drew it.",
+        km: "បានហើយ… រៀបត្រូវតាមគំនូរម៉ាក់អស់ហើយ។",
+        at: 0,
+      },
     ],
   },
   "E1-V09-WELL-WEIGHT": {
@@ -541,9 +715,7 @@ export const VILLAGE_DIALOGUE = {
     km: "ដុំថ្មធ្ងន់… ល្មមចងដងអណ្ដូង។",
     clip: 1.78,
     seconds: 2.49,
-    chunks: [
-      { en: "Heavy stone… for the well pole.", km: "ដុំថ្មធ្ងន់… ល្មមចងដងអណ្ដូង។", at: 0 },
-    ],
+    chunks: [{ en: "Heavy stone… for the well pole.", km: "ដុំថ្មធ្ងន់… ល្មមចងដងអណ្ដូង។", at: 0 }],
   },
   "E1-V10-WELL-HOOK": {
     id: "E1-V10-WELL-HOOK",
@@ -569,9 +741,7 @@ export const VILLAGE_DIALOGUE = {
     km: "ចងជាប់ហើយ… សាកទាញមើល។",
     clip: 1.4,
     seconds: 2.49,
-    chunks: [
-      { en: "Rigged tight… let's pull it up.", km: "ចងជាប់ហើយ… សាកទាញមើល។", at: 0 },
-    ],
+    chunks: [{ en: "Rigged tight… let's pull it up.", km: "ចងជាប់ហើយ… សាកទាញមើល។", at: 0 }],
   },
   "E1-V16-WELL-RISING": {
     id: "E1-V16-WELL-RISING",
@@ -584,7 +754,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.1,
     seconds: 2.49,
     chunks: [
-      { en: "Heavy… heard brass clink. Pull again.", km: "ធ្ងន់ណាស់… ឮសូរលង្ហិន។ ទាញម្ដងទៀត។", at: 0 },
+      {
+        en: "Heavy… heard brass clink. Pull again.",
+        km: "ធ្ងន់ណាស់… ឮសូរលង្ហិន។ ទាញម្ដងទៀត។",
+        at: 0,
+      },
     ],
   },
   "E1-V17-WELL-TUG": {
@@ -598,7 +772,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.46,
     seconds: 2.71,
     chunks: [
-      { en: "Something grabbed it! Lamp off—freeze!", km: "មានអីទាញខ្សែ! ពន្លត់ចង្កៀង នៅស្ងៀម!", at: 0 },
+      {
+        en: "Something grabbed it! Lamp off—freeze!",
+        km: "មានអីទាញខ្សែ! ពន្លត់ចង្កៀង នៅស្ងៀម!",
+        at: 0,
+      },
     ],
   },
   "E1-V18-WELL-YANKED": {
@@ -612,7 +790,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.81,
     seconds: 3.21,
     chunks: [
-      { en: "Yanked back down! Lamp off and hold still!", km: "វាទាញធ្លាក់វិញ! ពន្លត់ចង្កៀង កុំកម្រើក!", at: 0 },
+      {
+        en: "Yanked back down! Lamp off and hold still!",
+        km: "វាទាញធ្លាក់វិញ! ពន្លត់ចង្កៀង កុំកម្រើក!",
+        at: 0,
+      },
     ],
   },
   "E1-V19-WELL-RELEASED": {
@@ -625,9 +807,7 @@ export const VILLAGE_DIALOGUE = {
     km: "វាលែងហើយ! ប្រញាប់ទាញឡើង!",
     clip: 1.97,
     seconds: 2.49,
-    chunks: [
-      { en: "It let go—pull it up now!", km: "វាលែងហើយ! ប្រញាប់ទាញឡើង!", at: 0 },
-    ],
+    chunks: [{ en: "It let go—pull it up now!", km: "វាលែងហើយ! ប្រញាប់ទាញឡើង!", at: 0 }],
   },
   "E1-V20-WELL-HAULED": {
     id: "E1-V20-WELL-HAULED",
@@ -640,7 +820,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.03,
     seconds: 3.92,
     chunks: [
-      { en: "Uncle Sok's clock pendulum… and a bowl of well water.", km: "ប៉ោលនាឡិកាពូសុខ… និងចានទឹកអណ្ដូង។", at: 0 },
+      {
+        en: "Uncle Sok's clock pendulum… and a bowl of well water.",
+        km: "ប៉ោលនាឡិកាពូសុខ… និងចានទឹកអណ្ដូង។",
+        at: 0,
+      },
     ],
   },
   "E1-V21-TORN-DRAWING": {
@@ -654,7 +838,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.24,
     seconds: 4.64,
     chunks: [
-      { en: "The other half of Mom's drawing… now I have the whole tray.", km: "គំនូរម៉ាក់មួយចំហៀងទៀត… ឥឡូវគ្រប់អស់ហើយ។", at: 0 },
+      {
+        en: "The other half of Mom's drawing… now I have the whole tray.",
+        km: "គំនូរម៉ាក់មួយចំហៀងទៀត… ឥឡូវគ្រប់អស់ហើយ។",
+        at: 0,
+      },
     ],
   },
   "E1-V22-THREAD": {
@@ -667,9 +855,7 @@ export const VILLAGE_DIALOGUE = {
     km: "អំបោះស… សម្រាប់ចេតិយ។",
     clip: 1.38,
     seconds: 2.14,
-    chunks: [
-      { en: "White thread… for the stupas.", km: "អំបោះស… សម្រាប់ចេតិយ។", at: 0 },
-    ],
+    chunks: [{ en: "White thread… for the stupas.", km: "អំបោះស… សម្រាប់ចេតិយ។", at: 0 }],
   },
   "E1-V23-MARIGOLD": {
     id: "E1-V23-MARIGOLD",
@@ -681,9 +867,7 @@ export const VILLAGE_DIALOGUE = {
     km: "ផ្កាស្បៃរឿងស្រស់។",
     clip: 0.97,
     seconds: 1.6,
-    chunks: [
-      { en: "Fresh marigolds.", km: "ផ្កាស្បៃរឿងស្រស់។", at: 0 },
-    ],
+    chunks: [{ en: "Fresh marigolds.", km: "ផ្កាស្បៃរឿងស្រស់។", at: 0 }],
   },
   "E1-V25-WARD-WRONG-INCENSE": {
     id: "E1-V25-WARD-WRONG-INCENSE",
@@ -709,9 +893,7 @@ export const VILLAGE_DIALOGUE = {
     km: "ដាក់ខុសរបស់ហើយ។",
     clip: 1.03,
     seconds: 2.14,
-    chunks: [
-      { en: "Wrong offering for this spot.", km: "ដាក់ខុសរបស់ហើយ។", at: 0 },
-    ],
+    chunks: [{ en: "Wrong offering for this spot.", km: "ដាក់ខុសរបស់ហើយ។", at: 0 }],
   },
   "E1-V27-WARD-1": {
     id: "E1-V27-WARD-1",
@@ -723,9 +905,7 @@ export const VILLAGE_DIALOGUE = {
     km: "ផ្សែងហុយត្រង់ហើយ… បានមួយ។",
     clip: 1.57,
     seconds: 2.14,
-    chunks: [
-      { en: "Smoke's rising straight… one done.", km: "ផ្សែងហុយត្រង់ហើយ… បានមួយ។", at: 0 },
-    ],
+    chunks: [{ en: "Smoke's rising straight… one done.", km: "ផ្សែងហុយត្រង់ហើយ… បានមួយ។", at: 0 }],
   },
   "E1-V28-WARD-2": {
     id: "E1-V28-WARD-2",
@@ -737,9 +917,7 @@ export const VILLAGE_DIALOGUE = {
     km: "បានពីរហើយ… សល់មួយទៀត។",
     clip: 1.36,
     seconds: 1.78,
-    chunks: [
-      { en: "Two done… one left.", km: "បានពីរហើយ… សល់មួយទៀត។", at: 0 },
-    ],
+    chunks: [{ en: "Two done… one left.", km: "បានពីរហើយ… សល់មួយទៀត។", at: 0 }],
   },
   "E1-V29-WARD-ALL": {
     id: "E1-V29-WARD-ALL",
@@ -752,7 +930,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.19,
     seconds: 3.21,
     chunks: [
-      { en: "All three hold… carved under the ash: one-twelve.", km: "បានទាំងបីហើយ… ក្រោមផេះឆ្លាក់ម៉ោងមួយដប់ពីរ។", at: 0 },
+      {
+        en: "All three hold… carved under the ash: one-twelve.",
+        km: "បានទាំងបីហើយ… ក្រោមផេះឆ្លាក់ម៉ោងមួយដប់ពីរ។",
+        at: 0,
+      },
     ],
   },
   "E1-V31-CLOCK-NO-PENDULUM": {
@@ -766,8 +948,16 @@ export const VILLAGE_DIALOGUE = {
     clip: 5.49,
     seconds: 7.85,
     chunks: [
-      { en: "Stopped at eight-twelve, just like my studio clock in Phnom Penh…", km: "គាំងត្រង់ម៉ោងប្រាំបីដប់ពីរដូចនៅភ្នំពេញដែរ…", at: 0 },
-      { en: "And its pendulum's missing. Maybe it's down in the well.", km: "ហើយបាត់ប៉ោលទៀត។ ប្រហែលធ្លាក់ក្នុងអណ្ដូងហើយ។", at: 2.64 },
+      {
+        en: "Stopped at eight-twelve, just like my studio clock in Phnom Penh…",
+        km: "គាំងត្រង់ម៉ោងប្រាំបីដប់ពីរដូចនៅភ្នំពេញដែរ…",
+        at: 0,
+      },
+      {
+        en: "And its pendulum's missing. Maybe it's down in the well.",
+        km: "ហើយបាត់ប៉ោលទៀត។ ប្រហែលធ្លាក់ក្នុងអណ្ដូងហើយ។",
+        at: 2.64,
+      },
     ],
   },
   "E1-V32-CLOCK-FITTED": {
@@ -781,7 +971,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 3.98,
     seconds: 4.64,
     chunks: [
-      { en: "Nice, it caught—it's swinging again. Now set it to the vigil hour.", km: "ប៉ោលជាប់ហើយ ដើរវិញហើយ។ ឥឡូវបង្វិលទ្រនិចឱ្យត្រូវម៉ោងយាមសព។", at: 0 },
+      {
+        en: "Nice, it caught—it's swinging again. Now set it to the vigil hour.",
+        km: "ប៉ោលជាប់ហើយ ដើរវិញហើយ។ ឥឡូវបង្វិលទ្រនិចឱ្យត្រូវម៉ោងយាមសព។",
+        at: 0,
+      },
     ],
   },
   "E1-V33-CLOCK-CURSED": {
@@ -795,7 +989,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 3.19,
     seconds: 3.92,
     chunks: [
-      { en: "Wait… that chime sounded dead wrong—the whole room just froze!", km: "អេ… សំឡេងនាឡិកាមិញប្លែកណាស់—ពេញបន្ទប់ស្រាប់តែត្រជាក់ស្រេប!", at: 0 },
+      {
+        en: "Wait… that chime sounded dead wrong—the whole room just froze!",
+        km: "អេ… សំឡេងនាឡិកាមិញប្លែកណាស់—ពេញបន្ទប់ស្រាប់តែត្រជាក់ស្រេប!",
+        at: 0,
+      },
     ],
   },
   "E1-V34-CLOCK-OPEN": {
@@ -809,7 +1007,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 4.55,
     seconds: 6.78,
     chunks: [
-      { en: "The latch popped open… wait, the air downstairs just turned weird.", km: "ទ្វារក្រោមនាឡិកាបើកហើយ… តែខ្យល់ខាងក្រោមដូចប្លែកណាស់។", at: 0 },
+      {
+        en: "The latch popped open… wait, the air downstairs just turned weird.",
+        km: "ទ្វារក្រោមនាឡិកាបើកហើយ… តែខ្យល់ខាងក្រោមដូចប្លែកណាស់។",
+        at: 0,
+      },
       { en: "I'd better go check on the coffin.", km: "ខ្ញុំគួរចុះទៅមើលមឈូសសិន។", at: 2.9 },
     ],
   },
@@ -823,9 +1025,7 @@ export const VILLAGE_DIALOGUE = {
     km: "ស្និតហ្នឹងសិតខ្លួនឯងមែន…?!",
     clip: 1.39,
     seconds: 2.14,
-    chunks: [
-      { en: "That comb moved by itself…", km: "ស្និតហ្នឹងសិតខ្លួនឯងមែន…?!", at: 0 },
-    ],
+    chunks: [{ en: "That comb moved by itself…", km: "ស្និតហ្នឹងសិតខ្លួនឯងមែន…?!", at: 0 }],
   },
   "E1-G03-WALKWAY": {
     id: "E1-G03-WALKWAY",
@@ -837,9 +1037,7 @@ export const VILLAGE_DIALOGUE = {
     km: "លើស្ពាន! នាងចូលផ្ទះហើយ!",
     clip: 1.82,
     seconds: 2.49,
-    chunks: [
-      { en: "Up on the walkway—she went inside!", km: "លើស្ពាន! នាងចូលផ្ទះហើយ!", at: 0 },
-    ],
+    chunks: [{ en: "Up on the walkway—she went inside!", km: "លើស្ពាន! នាងចូលផ្ទះហើយ!", at: 0 }],
   },
   "E1-G04-PASS": {
     id: "E1-G04-PASS",
@@ -851,9 +1049,7 @@ export const VILLAGE_DIALOGUE = {
     km: "នាងនៅក្នុងនេះ… កុំកម្រើក។",
     clip: 1.47,
     seconds: 2.14,
-    chunks: [
-      { en: "She's in here… don't move.", km: "នាងនៅក្នុងនេះ… កុំកម្រើក។", at: 0 },
-    ],
+    chunks: [{ en: "She's in here… don't move.", km: "នាងនៅក្នុងនេះ… កុំកម្រើក។", at: 0 }],
   },
   "E1-G05-DOORWAY": {
     id: "E1-G05-DOORWAY",
@@ -865,9 +1061,7 @@ export const VILLAGE_DIALOGUE = {
     km: "នៅមាត់ទ្វារ…!",
     clip: 0.92,
     seconds: 1.78,
-    chunks: [
-      { en: "Right in the doorway…!", km: "នៅមាត់ទ្វារ…!", at: 0 },
-    ],
+    chunks: [{ en: "Right in the doorway…!", km: "នៅមាត់ទ្វារ…!", at: 0 }],
   },
   "E1-G06-FLASH": {
     id: "E1-G06-FLASH",
@@ -879,9 +1073,7 @@ export const VILLAGE_DIALOGUE = {
     km: "ថយទៅ!!",
     clip: 0.59,
     seconds: 1.6,
-    chunks: [
-      { en: "Stay back!!", km: "ថយទៅ!!", at: 0 },
-    ],
+    chunks: [{ en: "Stay back!!", km: "ថយទៅ!!", at: 0 }],
   },
   "E1-G07-JARFACE": {
     id: "E1-G07-JARFACE",
@@ -893,9 +1085,7 @@ export const VILLAGE_DIALOGUE = {
     km: "ពូសុខ?! គ្រាន់តែក្នុងទឹក…",
     clip: 1.96,
     seconds: 2.21,
-    chunks: [
-      { en: "Uncle Sok—?! Just the water…", km: "ពូសុខ?! គ្រាន់តែក្នុងទឹក…", at: 0 },
-    ],
+    chunks: [{ en: "Uncle Sok—?! Just the water…", km: "ពូសុខ?! គ្រាន់តែក្នុងទឹក…", at: 0 }],
   },
   "E1-K00-SIGHT": {
     id: "E1-K00-SIGHT",
@@ -921,9 +1111,7 @@ export const VILLAGE_DIALOGUE = {
     km: "វាក្រហមហើយ! ពន្លត់ចង្កៀង!",
     clip: 2.19,
     seconds: 2.44,
-    chunks: [
-      { en: "It turned red—kill the lamp!", km: "វាក្រហមហើយ! ពន្លត់ចង្កៀង!", at: 0 },
-    ],
+    chunks: [{ en: "It turned red—kill the lamp!", km: "វាក្រហមហើយ! ពន្លត់ចង្កៀង!", at: 0 }],
   },
   "E1-K02-PASS": {
     id: "E1-K02-PASS",
@@ -935,9 +1123,7 @@ export const VILLAGE_DIALOGUE = {
     km: "រត់ចូលក្រោមដំបូល!",
     clip: 1.27,
     seconds: 1.78,
-    chunks: [
-      { en: "Get under a roof!", km: "រត់ចូលក្រោមដំបូល!", at: 0 },
-    ],
+    chunks: [{ en: "Get under a roof!", km: "រត់ចូលក្រោមដំបូល!", at: 0 }],
   },
   "E1-K03-HUNT": {
     id: "E1-K03-HUNT",
@@ -949,9 +1135,7 @@ export const VILLAGE_DIALOGUE = {
     km: "ពន្លត់ចង្កៀង! រត់ក្រោមផ្ទះ!",
     clip: 1.9,
     seconds: 2.15,
-    chunks: [
-      { en: "Lamp off—get under the house!", km: "ពន្លត់ចង្កៀង! រត់ក្រោមផ្ទះ!", at: 0 },
-    ],
+    chunks: [{ en: "Lamp off—get under the house!", km: "ពន្លត់ចង្កៀង! រត់ក្រោមផ្ទះ!", at: 0 }],
   },
   "E1-K04-ESCAPE-DARK": {
     id: "E1-K04-ESCAPE-DARK",
@@ -963,9 +1147,7 @@ export const VILLAGE_DIALOGUE = {
     km: "ហ៊ឺ… ងងឹតអ៊ីចឹងវាមើលអត់ឃើញទេ។",
     clip: 2.36,
     seconds: 2.85,
-    chunks: [
-      { en: "Phew… can't see me in the dark.", km: "ហ៊ឺ… ងងឹតអ៊ីចឹងវាមើលអត់ឃើញទេ។", at: 0 },
-    ],
+    chunks: [{ en: "Phew… can't see me in the dark.", km: "ហ៊ឺ… ងងឹតអ៊ីចឹងវាមើលអត់ឃើញទេ។", at: 0 }],
   },
   "E1-K05-ESCAPE-ROOF": {
     id: "E1-K05-ESCAPE-ROOF",
@@ -977,9 +1159,7 @@ export const VILLAGE_DIALOGUE = {
     km: "ក្រោមដំបូល… វាអត់ហ៊ានចូលទេ។",
     clip: 1.64,
     seconds: 1.89,
-    chunks: [
-      { en: "Safe under the roof…", km: "ក្រោមដំបូល… វាអត់ហ៊ានចូលទេ។", at: 0 },
-    ],
+    chunks: [{ en: "Safe under the roof…", km: "ក្រោមដំបូល… វាអត់ហ៊ានចូលទេ។", at: 0 }],
   },
   "E1-K06-RECOVER": {
     id: "E1-K06-RECOVER",
@@ -992,7 +1172,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 1.79,
     seconds: 3.21,
     chunks: [
-      { en: "Kill the lamp the second it turns red…", km: "ឃើញក្រហម ត្រូវពន្លត់ចង្កៀងភ្លាម…", at: 0 },
+      {
+        en: "Kill the lamp the second it turns red…",
+        km: "ឃើញក្រហម ត្រូវពន្លត់ចង្កៀងភ្លាម…",
+        at: 0,
+      },
     ],
   },
   "E1-A2-01-1": {
@@ -1005,9 +1189,7 @@ export const VILLAGE_DIALOGUE = {
     km: "អេ… សំឡេងជើងខាងលើ?",
     clip: 1.19,
     seconds: 1.6,
-    chunks: [
-      { en: "Wait… footsteps upstairs?", km: "អេ… សំឡេងជើងខាងលើ?", at: 0 },
-    ],
+    chunks: [{ en: "Wait… footsteps upstairs?", km: "អេ… សំឡេងជើងខាងលើ?", at: 0 }],
   },
   "E1-A2-04-GRAMO": {
     id: "E1-A2-04-GRAMO",
@@ -1020,7 +1202,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.96,
     seconds: 4.64,
     chunks: [
-      { en: "That old gramophone started spinning by itself… wait, that's Uncle Sok's voice!", km: "ម៉ាស៊ីនចាក់ថាសចាស់ហ្នឹងវិលខ្លួនឯង… អេ សំឡេងពូសុខតើ!", at: 0 },
+      {
+        en: "That old gramophone started spinning by itself… wait, that's Uncle Sok's voice!",
+        km: "ម៉ាស៊ីនចាក់ថាសចាស់ហ្នឹងវិលខ្លួនឯង… អេ សំឡេងពូសុខតើ!",
+        at: 0,
+      },
     ],
   },
   "E1-A2-05-1": {
@@ -1034,7 +1220,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 5.91,
     seconds: 7.14,
     chunks: [
-      { en: "If this is playing, then I am dead, and you are the one keeping my vigil.", km: "បើចៅកំពុងស្ដាប់ថាសនេះ មានន័យថាពូស្លាប់បាត់ហើយ ហើយចៅជាអ្នកយាមសពពូ។", at: 0 },
+      {
+        en: "If this is playing, then I am dead, and you are the one keeping my vigil.",
+        km: "បើចៅកំពុងស្ដាប់ថាសនេះ មានន័យថាពូស្លាប់បាត់ហើយ ហើយចៅជាអ្នកយាមសពពូ។",
+        at: 0,
+      },
       { en: "Listen to me.", km: "ស្ដាប់ពូឱ្យច្បាស់ណា។", at: 4.8 },
     ],
   },
@@ -1049,9 +1239,21 @@ export const VILLAGE_DIALOGUE = {
     clip: 10.59,
     seconds: 13.92,
     chunks: [
-      { en: "In 1910 my grandfather, Chea, made a bargain with the guardian of the land.", km: "កាលឆ្នាំ១៩១០ តាទួតជាបានធ្វើកិច្ចសន្យាជាមួយអ្នកតាម្ចាស់ដីនេះ។", at: 0 },
-      { en: "Our lives, and a fortune, for a price: one of us from each generation.", km: "ដូរយកជីវិត និងទ្រព្យសម្បត្តិ… តែត្រូវសងវិញមួយជំនាន់ម្នាក់។", at: 4.45 },
-      { en: "Four lives. Three have been paid. My father. My sister.", km: "បួននាក់។ បីនាក់សងរួចហើយ… ប៉ាពូ ហើយនិងបងស្រីពូ។", at: 7.66 },
+      {
+        en: "In 1910 my grandfather, Chea, made a bargain with the guardian of the land.",
+        km: "កាលឆ្នាំ១៩១០ តាទួតជាបានធ្វើកិច្ចសន្យាជាមួយអ្នកតាម្ចាស់ដីនេះ។",
+        at: 0,
+      },
+      {
+        en: "Our lives, and a fortune, for a price: one of us from each generation.",
+        km: "ដូរយកជីវិត និងទ្រព្យសម្បត្តិ… តែត្រូវសងវិញមួយជំនាន់ម្នាក់។",
+        at: 4.45,
+      },
+      {
+        en: "Four lives. Three have been paid. My father. My sister.",
+        km: "បួននាក់។ បីនាក់សងរួចហើយ… ប៉ាពូ ហើយនិងបងស្រីពូ។",
+        at: 7.66,
+      },
     ],
   },
   "E1-A2-05-3": {
@@ -1065,10 +1267,26 @@ export const VILLAGE_DIALOGUE = {
     clip: 12.94,
     seconds: 18.56,
     chunks: [
-      { en: "On the seventh night after my death, it will come to collect what is owed.", km: "ដល់យប់ទីប្រាំពីរក្រោយពូស្លាប់ គាត់នឹងមកទារបំណុលចុងក្រោយ។", at: 0 },
-      { en: "Break the seals before then. There are five.", km: "ត្រូវបំបែកត្រាទាំងអស់មុនថ្ងៃហ្នឹងមកដល់។ មានត្រាប្រាំ។", at: 3.52 },
-      { en: "The first is in my chest. Its key I gave to the water jars below the house.", km: "ត្រាទីមួយនៅក្នុងហិបពូ។ កូនសោហិប ពូលាក់ក្នុងពាងទឹកក្រោមផ្ទះ។", at: 7.15 },
-      { en: "The key to my desk is where the ancestors keep watch.", km: "ឯកូនសោតុ នៅកន្លែងដូនតាចាំយាម។", at: 10.88 },
+      {
+        en: "On the seventh night after my death, it will come to collect what is owed.",
+        km: "ដល់យប់ទីប្រាំពីរក្រោយពូស្លាប់ គាត់នឹងមកទារបំណុលចុងក្រោយ។",
+        at: 0,
+      },
+      {
+        en: "Break the seals before then. There are five.",
+        km: "ត្រូវបំបែកត្រាទាំងអស់មុនថ្ងៃហ្នឹងមកដល់។ មានត្រាប្រាំ។",
+        at: 3.52,
+      },
+      {
+        en: "The first is in my chest. Its key I gave to the water jars below the house.",
+        km: "ត្រាទីមួយនៅក្នុងហិបពូ។ កូនសោហិប ពូលាក់ក្នុងពាងទឹកក្រោមផ្ទះ។",
+        at: 7.15,
+      },
+      {
+        en: "The key to my desk is where the ancestors keep watch.",
+        km: "ឯកូនសោតុ នៅកន្លែងដូនតាចាំយាម។",
+        at: 10.88,
+      },
     ],
   },
   "E1-A2-05-4": {
@@ -1082,7 +1300,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 5.74,
     seconds: 7.14,
     chunks: [
-      { en: "I tried to begin. If you are hearing this, I failed.", km: "ពូប្រឹងចាប់ផ្ដើមហើយ… បើឮសំឡេងនេះ មានន័យថាពូធ្វើអត់ទាន់ទេ។", at: 0 },
+      {
+        en: "I tried to begin. If you are hearing this, I failed.",
+        km: "ពូប្រឹងចាប់ផ្ដើមហើយ… បើឮសំឡេងនេះ មានន័យថាពូធ្វើអត់ទាន់ទេ។",
+        at: 0,
+      },
       { en: "Forgive me. Forgive me for all of it.", km: "សុំទោសផង… ពូសុំទោសគ្រប់យ៉ាង។", at: 3.94 },
     ],
   },
@@ -1097,7 +1319,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.61,
     seconds: 2.86,
     chunks: [
-      { en: "Footsteps outside—hide in a wardrobe!", km: "សំឡេងជើងក្រៅទ្វារ! ពួនក្នុងទូភ្លាម!", at: 0 },
+      {
+        en: "Footsteps outside—hide in a wardrobe!",
+        km: "សំឡេងជើងក្រៅទ្វារ! ពួនក្នុងទូភ្លាម!",
+        at: 0,
+      },
     ],
   },
   "E1-A2-06-WHISPER": {
@@ -1111,7 +1337,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 4.92,
     seconds: 5.17,
     chunks: [
-      { en: "…Is someone in there? Do you remember my name?", km: "…មានអ្នកណានៅខាងក្នុង? ឯងចាំឈ្មោះខ្ញុំទេ?", at: 0 },
+      {
+        en: "…Is someone in there? Do you remember my name?",
+        km: "…មានអ្នកណានៅខាងក្នុង? ឯងចាំឈ្មោះខ្ញុំទេ?",
+        at: 0,
+      },
     ],
   },
   "E1-G08-WHY-KILL": {
@@ -1125,7 +1355,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.31,
     seconds: 3.21,
     chunks: [
-      { en: "Why did your family kill me — why…", km: "ហេតុអីគ្រួសារឯងសម្លាប់យើង — ហេតុអី…", at: 0 },
+      {
+        en: "Why did your family kill me — why…",
+        km: "ហេតុអីគ្រួសារឯងសម្លាប់យើង — ហេតុអី…",
+        at: 0,
+      },
     ],
   },
   "E1-G09-ROAD-BLACKOUT": {
@@ -1139,7 +1373,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 5.89,
     seconds: 6.14,
     chunks: [
-      { en: "At last, the fourth generation has arrived…", km: "ទីបំផុត ជំនាន់ទីបួនមកដល់ហើយ…", at: 0 },
+      {
+        en: "At last, the fourth generation has arrived…",
+        km: "ទីបំផុត ជំនាន់ទីបួនមកដល់ហើយ…",
+        at: 0,
+      },
       { en: "You will die!", km: "ឯងនឹងស្លាប់!", at: 2.93 },
     ],
   },
@@ -1154,7 +1392,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 3.93,
     seconds: 4.28,
     chunks: [
-      { en: "W-who's there?! What 'fourth generation'…", km: "អូយ… អ្នកណាហ្នឹង?! ជំនាន់ទីបួនស្អីគេ…", at: 0 },
+      {
+        en: "W-who's there?! What 'fourth generation'…",
+        km: "អូយ… អ្នកណាហ្នឹង?! ជំនាន់ទីបួនស្អីគេ…",
+        at: 0,
+      },
       { en: "I need to get inside now!", km: "ខ្ញុំត្រូវប្រញាប់ចូលផ្ទះសិន!", at: 2.45 },
     ],
   },
@@ -1169,7 +1411,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 4.96,
     seconds: 5.35,
     chunks: [
-      { en: "Okay… she's gone. Now let's grab Uncle Sok's desk key by the hall altar.", km: "បានហើយ… នាងទៅផុតហើយ។ ឥឡូវទៅយកកូនសោតុពូសុខនៅអាសនៈខាងក្រៅសិន។", at: 0 },
+      {
+        en: "Okay… she's gone. Now let's grab Uncle Sok's desk key by the hall altar.",
+        km: "បានហើយ… នាងទៅផុតហើយ។ ឥឡូវទៅយកកូនសោតុពូសុខនៅអាសនៈខាងក្រៅសិន។",
+        at: 0,
+      },
     ],
   },
   "E1-A2-07-PLAN": {
@@ -1183,7 +1429,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 4.46,
     seconds: 6.42,
     chunks: [
-      { en: "Okay, got it—three broken key pieces in the jars and barn, then burn the token before three.", km: "អូខេ យល់ហើយ—កូនសោបែកបីកំណាត់នៅក្នុងពាង និងជង្រុក រួចដុតបន្តោងលង្ហិនមុនម៉ោងបី។", at: 0 },
+      {
+        en: "Okay, got it—three broken key pieces in the jars and barn, then burn the token before three.",
+        km: "អូខេ យល់ហើយ—កូនសោបែកបីកំណាត់នៅក្នុងពាង និងជង្រុក រួចដុតបន្តោងលង្ហិនមុនម៉ោងបី។",
+        at: 0,
+      },
     ],
   },
   "E1-A2-08-ASH": {
@@ -1197,7 +1447,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 3.86,
     seconds: 6.42,
     chunks: [
-      { en: "Wait… why did all the incense ash drop at once? And the funeral portrait—did it just move?!", km: "អេ… ម៉េចផេះធូបជ្រុះព្រមគ្នាម្ល៉េះ? ហើយរូបថតសពពូសុខ—មិញដូចងាកមែន?!", at: 0 },
+      {
+        en: "Wait… why did all the incense ash drop at once? And the funeral portrait—did it just move?!",
+        km: "អេ… ម៉េចផេះធូបជ្រុះព្រមគ្នាម្ល៉េះ? ហើយរូបថតសពពូសុខ—មិញដូចងាកមែន?!",
+        at: 0,
+      },
     ],
   },
   "E1-A2-09-1": {
@@ -1210,9 +1464,7 @@ export const VILLAGE_DIALOGUE = {
     km: "អត់ទេ… អត់ទេ អត់ទេ…",
     clip: 1.31,
     seconds: 1.78,
-    chunks: [
-      { en: "No… no, no, no…", km: "អត់ទេ… អត់ទេ អត់ទេ…", at: 0 },
-    ],
+    chunks: [{ en: "No… no, no, no…", km: "អត់ទេ… អត់ទេ អត់ទេ…", at: 0 }],
   },
   "E1-A3-01-1": {
     id: "E1-A3-01-1",
@@ -1224,9 +1476,7 @@ export const VILLAGE_DIALOGUE = {
     km: "អូយ! អំបោះដាច់ហើយ!",
     clip: 1.58,
     seconds: 1.83,
-    chunks: [
-      { en: "Oh no—the thread snapped!", km: "អូយ! អំបោះដាច់ហើយ!", at: 0 },
-    ],
+    chunks: [{ en: "Oh no—the thread snapped!", km: "អូយ! អំបោះដាច់ហើយ!", at: 0 }],
   },
   "E1-A3-03-1": {
     id: "E1-A3-03-1",
@@ -1239,7 +1489,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.76,
     seconds: 4.64,
     chunks: [
-      { en: "Something's dragging through the mud… keep the lamp off and stay quiet.", km: "មានអីអូសក្នុងភក់… ពន្លត់ចង្កៀង ហើយដើរឱ្យស្ងាត់។", at: 0 },
+      {
+        en: "Something's dragging through the mud… keep the lamp off and stay quiet.",
+        km: "មានអីអូសក្នុងភក់… ពន្លត់ចង្កៀង ហើយដើរឱ្យស្ងាត់។",
+        at: 0,
+      },
     ],
   },
   "E1-A3-04-1": {
@@ -1253,7 +1507,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 3.11,
     seconds: 4.64,
     chunks: [
-      { en: "Yes, it fits! Now back to the chest under Uncle Sok's floorboards.", km: "ត្រូវគ្នាហើយ! ឥឡូវត្រឡប់ទៅហិបក្រោមក្ដារបន្ទប់ពូសុខ។", at: 0 },
+      {
+        en: "Yes, it fits! Now back to the chest under Uncle Sok's floorboards.",
+        km: "ត្រូវគ្នាហើយ! ឥឡូវត្រឡប់ទៅហិបក្រោមក្ដារបន្ទប់ពូសុខ។",
+        at: 0,
+      },
     ],
   },
   "E1-A3-05-1": {
@@ -1282,7 +1540,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 3.69,
     seconds: 4.28,
     chunks: [
-      { en: "Before three… the burner, the blessed matches, and don't turn around.", km: "មុនម៉ោងបី… ជើងធូប ឈើគូសប្រសិទ្ធី ហើយកុំងាកក្រោយឱ្យសោះ។", at: 0 },
+      {
+        en: "Before three… the burner, the blessed matches, and don't turn around.",
+        km: "មុនម៉ោងបី… ជើងធូប ឈើគូសប្រសិទ្ធី ហើយកុំងាកក្រោយឱ្យសោះ។",
+        at: 0,
+      },
     ],
   },
   "E1-A3-06-2": {
@@ -1310,7 +1572,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 4.94,
     seconds: 5.19,
     chunks: [
-      { en: "WHY DID YOU KILL ME?! SAY MY NAME!!", km: "ហេតុអ្វីពួកឯងសម្លាប់ខ្ញុំ?! ហៅឈ្មោះខ្ញុំមក!!", at: 0 },
+      {
+        en: "WHY DID YOU KILL ME?! SAY MY NAME!!",
+        km: "ហេតុអ្វីពួកឯងសម្លាប់ខ្ញុំ?! ហៅឈ្មោះខ្ញុំមក!!",
+        at: 0,
+      },
     ],
   },
   "E1-A3-ESC-1": {
@@ -1323,9 +1589,7 @@ export const VILLAGE_DIALOGUE = {
     km: "រត់ចុះទៅអាសនៈភ្លាម!",
     clip: 1.44,
     seconds: 1.78,
-    chunks: [
-      { en: "Run—down to the altar!", km: "រត់ចុះទៅអាសនៈភ្លាម!", at: 0 },
-    ],
+    chunks: [{ en: "Run—down to the altar!", km: "រត់ចុះទៅអាសនៈភ្លាម!", at: 0 }],
   },
   "E1-A3-ESC-2": {
     id: "E1-A3-ESC-2",
@@ -1338,7 +1602,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.75,
     seconds: 4.99,
     chunks: [
-      { en: "She was afraid of him… put the token in the burner right now!", km: "នាងខ្លាចគាត់… ប្រញាប់ដាក់បន្តោងចូលជើងធូបឥឡូវទៅ!", at: 0 },
+      {
+        en: "She was afraid of him… put the token in the burner right now!",
+        km: "នាងខ្លាចគាត់… ប្រញាប់ដាក់បន្តោងចូលជើងធូបឥឡូវទៅ!",
+        at: 0,
+      },
     ],
   },
   "E1-A3-ESC-3": {
@@ -1352,7 +1620,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 2.93,
     seconds: 3.92,
     chunks: [
-      { en: "Still got the token… run straight for the front stairs!", km: "បន្តោងនៅក្នុងដៃនៅឡើយ… រត់ត្រង់ទៅជណ្ដើរមុខតែម្ដង!", at: 0 },
+      {
+        en: "Still got the token… run straight for the front stairs!",
+        km: "បន្តោងនៅក្នុងដៃនៅឡើយ… រត់ត្រង់ទៅជណ្ដើរមុខតែម្ដង!",
+        at: 0,
+      },
     ],
   },
   "E1-A3-07-1": {
@@ -1367,7 +1639,11 @@ export const VILLAGE_DIALOGUE = {
     seconds: 4.64,
     chunks: [
       { en: "I give it back…", km: "ខ្ញុំសងវិញហើយ…", at: 0 },
-      { en: "Everything Uncle Sok took, I return it all.", km: "អ្វីដែលពូសុខយក ខ្ញុំសងវិញទាំងអស់។", at: 1.29 },
+      {
+        en: "Everything Uncle Sok took, I return it all.",
+        km: "អ្វីដែលពូសុខយក ខ្ញុំសងវិញទាំងអស់។",
+        at: 1.29,
+      },
     ],
   },
   "E1-A3-07-2": {
@@ -1380,9 +1656,7 @@ export const VILLAGE_DIALOGUE = {
     km: "…សូរ៉ា…",
     clip: 0.73,
     seconds: 1.6,
-    chunks: [
-      { en: "…Sora.", km: "…សូរ៉ា…", at: 0 },
-    ],
+    chunks: [{ en: "…Sora.", km: "…សូរ៉ា…", at: 0 }],
   },
   "E1-A3-08-BROKEN": {
     id: "E1-A3-08-BROKEN",
@@ -1395,7 +1669,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 3.83,
     seconds: 4.99,
     chunks: [
-      { en: "It cracked… the first seal is broken.", km: "វាប្រេះបែកហើយ… ត្រាទីមួយបែកបាត់ហើយ។", at: 0 },
+      {
+        en: "It cracked… the first seal is broken.",
+        km: "វាប្រេះបែកហើយ… ត្រាទីមួយបែកបាត់ហើយ។",
+        at: 0,
+      },
       { en: "I made it through the night…", km: "ខ្ញុំឆ្លងផុតយប់នេះហើយ…", at: 2.45 },
     ],
   },
@@ -1410,7 +1688,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 3.54,
     seconds: 3.92,
     chunks: [
-      { en: "Still no sign of Vuthy… I don't think he's coming.", km: "ចាំឡើងយូរហើយ អត់ឃើញបងវុទ្ធីមកសោះ… ប្រហែលបងអត់មកទេដឹង។", at: 0 },
+      {
+        en: "Still no sign of Vuthy… I don't think he's coming.",
+        km: "ចាំឡើងយូរហើយ អត់ឃើញបងវុទ្ធីមកសោះ… ប្រហែលបងអត់មកទេដឹង។",
+        at: 0,
+      },
     ],
   },
   "E1-R03-1": {
@@ -1423,9 +1705,7 @@ export const VILLAGE_DIALOGUE = {
     km: "…ខ្ញុំ…",
     clip: 0.42,
     seconds: 1.6,
-    chunks: [
-      { en: "…Me.", km: "…ខ្ញុំ…", at: 0 },
-    ],
+    chunks: [{ en: "…Me.", km: "…ខ្ញុំ…", at: 0 }],
   },
   "E1-R04-MAP": {
     id: "E1-R04-MAP",
@@ -1438,7 +1718,11 @@ export const VILLAGE_DIALOGUE = {
     clip: 4.21,
     seconds: 6.78,
     chunks: [
-      { en: "Five seals along the river… one broken here at home.", km: "ត្រាប្រាំតាមដងទន្លេ… បែកមួយនៅផ្ទះនេះហើយ។", at: 0 },
+      {
+        en: "Five seals along the river… one broken here at home.",
+        km: "ត្រាប្រាំតាមដងទន្លេ… បែកមួយនៅផ្ទះនេះហើយ។",
+        at: 0,
+      },
       { en: "The next one is at the village pagoda.", km: "កន្លែងបន្ទាប់គឺវត្តភូមិ។", at: 2.63 },
     ],
   },

@@ -6,7 +6,6 @@ import { MeshoptDecoder } from "meshoptimizer";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import {
   DREAD_BREAK,
-  SEAT,
   SEAT_TIMES,
   SHOUT_SPOT,
   SHOUT_TIMES,
@@ -14,15 +13,9 @@ import {
   STANDOFF_SCALE,
   STANDOFF_TIMES,
   WALK_CLIP,
-  footprints,
   ritualShadow,
   routeLength,
   seatMoment,
-  seatTurned,
-  seesSeat,
-  stepAt,
-  stepShiver,
-  STOPS,
   shoutDue,
   shoutMoment,
   standoffFor,
@@ -37,7 +30,6 @@ import { isLfsPointer } from "./lfsAsset";
 
 const heading = (from: { x: number; z: number }, to: { x: number; z: number }) =>
   Math.atan2(to.x - from.x, to.z - from.z);
-const apart = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 const distance = (a: { x: number; z: number }, b: { x: number; z: number }) =>
   Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -109,62 +101,25 @@ describe("the Neak Ta claiming his debt", () => {
 });
 
 describe("the Neak Ta's empty seat", () => {
-  const ward = { x: 1.3, z: 33.7 };
-  const prints = footprints();
-
-  it("is left only in the dark, after he has turned to her, and found when the light is back", () => {
+  it("dissolves the stone statue smoothly without dimming her lamp", () => {
     const at = SEAT_TIMES;
     expect(seatMoment(0)).toEqual({ wick: 1, there: 1 });
-    // She can see him turn.
-    expect(seatMoment(at.turned).wick).toBeCloseTo(0.5, 2);
-    expect(seatMoment(at.turned).there).toBe(1);
-    expect(seatTurned(at.turned)).toBe(1);
-    expect(seatMoment(at.gone).there).toBe(0);
-    expect(seatMoment(at.gone).wick).toBeLessThan(0.12);
-    expect(seatMoment(at.gone).wick).toBeGreaterThan(0.08);
-    expect(seatMoment(at.full).wick).toBe(1);
-    // He has stopped, and breathed, before she can see.
-    expect(stepAt(STOPS - 1, -1)).toBeLessThan(at.breath);
-    expect(at.breath).toBeLessThan(at.relight);
+    expect(seatMoment(at.fades)).toEqual({ wick: 1, there: 1 });
+    const mid = seatMoment((at.fades + at.gone) / 2);
+    expect(mid.wick).toBe(1);
+    expect(mid.there).toBeGreaterThan(0.35);
+    expect(mid.there).toBeLessThan(0.65);
+    expect(seatMoment(at.gone)).toEqual({ wick: 1, there: 0 });
+    expect(seatMoment(at.end)).toEqual({ wick: 1, there: 0 });
   });
 
   it("has nothing in it that jumps from one frame to the next", () => {
     const step = 1 / 60;
     for (let t = 0; t < SEAT_TIMES.end; t += step) {
       const [now, then] = [seatMoment(t), seatMoment(t + step)];
-      expect(Math.abs(then.wick - now.wick)).toBeLessThan(0.03);
-      expect(Math.abs(then.there - now.there)).toBeLessThan(0.05);
-      expect(seatTurned(t + step) - seatTurned(t)).toBeGreaterThanOrEqual(0);
-      expect(seatTurned(t + step) - seatTurned(t)).toBeLessThan(0.02);
-      expect(Math.abs(stepShiver(t + step) - stepShiver(t))).toBeLessThan(0.45);
-    }
-  });
-
-  it("strikes only when she looks at it", () => {
-    const heading = Math.atan2(SEAT.x - ward.x, SEAT.z - ward.z);
-    expect(seesSeat(ward, heading)).toBe(true);
-    expect(seesSeat(ward, heading + 0.3)).toBe(true);
-    expect(seesSeat(ward, heading + 1)).toBe(false);
-    expect(seesSeat(ward, heading + Math.PI)).toBe(false);
-  });
-
-  it("leads out of the shrine, close by her, and on into the village", () => {
-    expect(prints.length).toBeGreaterThan(8);
-    expect(distance(prints[0], SEAT)).toBeLessThan(1.2);
-    const nearest = Math.min(...prints.map((p) => distance(p, ward)));
-    expect(nearest).toBeGreaterThan(0.75);
-    expect(nearest).toBeLessThan(1.5);
-    const last = prints[prints.length - 1];
-    expect(last.z).toBeLessThan(ward.z - 6);
-    expect(last.x).toBeLessThan(prints[0].x);
-  });
-
-  it("steps left and right, each foot the way he is going", () => {
-    for (let i = 1; i < prints.length; i++) {
-      expect(prints[i].left).toBe(!prints[i - 1].left);
-      expect(distance(prints[i], prints[i - 1])).toBeGreaterThan(0.6);
-      expect(distance(prints[i], prints[i - 1])).toBeLessThan(1.25);
-      expect(apart(prints[i].heading, prints[i - 1].heading)).toBeLessThan(0.75);
+      expect(now.wick).toBe(1);
+      expect(then.there).toBeLessThanOrEqual(now.there + 1e-9);
+      expect(Math.abs(then.there - now.there)).toBeLessThan(0.025);
     }
   });
 });

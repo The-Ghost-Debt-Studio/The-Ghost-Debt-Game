@@ -15,11 +15,7 @@ import {
 } from "../data/arrival";
 import { language } from "@/data/strings";
 import { storyClock } from "@/ui/html/StoryUi";
-import {
-  villageSpeakerName,
-  type VillageLine,
-  type VillageLineId,
-} from "../data/villageDialogue";
+import { villageSpeakerName, type VillageLine, type VillageLineId } from "../data/villageDialogue";
 import type { VillageVoice } from "../audio/VillageVoice";
 import { coldGust } from "../audio/actTwoSounds";
 import type { BetelOffering } from "./BetelOffering";
@@ -147,12 +143,18 @@ export class ActOneBeats {
         volume: 0.14,
         loop: true,
       }),
-      audio.spatialSound("arrival_phone_pickup", clickBuf, "sfx", this.arrivalModels.phone.position, {
-        distanceModel: "linear",
-        minDistance: 1.5,
-        maxDistance: 8,
-        volume: 0.72,
-      }),
+      audio.spatialSound(
+        "arrival_phone_pickup",
+        clickBuf,
+        "sfx",
+        this.arrivalModels.phone.position,
+        {
+          distanceModel: "linear",
+          minDistance: 1.5,
+          maxDistance: 8,
+          volume: 0.72,
+        },
+      ),
       audio.spatialSound("cold_gust", gustBuf, "threat", CP2_FEET.add(new Vector3(0, 1.5, -2)), {
         minDistance: 5,
         volume: 0.8,
@@ -238,7 +240,13 @@ export class ActOneBeats {
     ) {
       this.progress.update(dt * 12);
     }
-    if (this.wantBell && !this.bell.active && !this.arrival.called && !this.busy && this.shouldRingNow()) {
+    if (
+      this.wantBell &&
+      !this.bell.active &&
+      !this.arrival.called &&
+      !this.busy &&
+      this.shouldRingNow()
+    ) {
       this.bell.start();
     }
     this.bell.update(dt);

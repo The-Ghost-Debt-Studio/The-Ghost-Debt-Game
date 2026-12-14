@@ -160,11 +160,7 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     },
   },
   ghostStepMud: {
-    clips: [
-      "sfx_ep1_ghost_step_mud_1",
-      "sfx_ep1_ghost_step_mud_2",
-      "sfx_ep1_ghost_step_mud_3",
-    ],
+    clips: ["sfx_ep1_ghost_step_mud_1", "sfx_ep1_ghost_step_mud_2", "sfx_ep1_ghost_step_mud_3"],
     bus: "threat",
     copies: 2,
     options: {

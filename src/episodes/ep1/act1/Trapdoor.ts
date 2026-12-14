@@ -362,11 +362,7 @@ export class Trapdoor {
   }
 
   /** Beveled 4-plank teak swinging lid with underside cross-battens, iron strap hinges, and attached pull ring. */
-  private buildDetailedLid(
-    scene: Scene,
-    hinge: TransformNode,
-    mats: TrapdoorMaterials,
-  ): void {
+  private buildDetailedLid(scene: Scene, hinge: TransformNode, mats: TrapdoorMaterials): void {
     const innerW = HOLE_W - 0.016;
     const innerD = HOLE_D - 0.016;
     const plankCount = 4;
@@ -402,14 +398,7 @@ export class Trapdoor {
       );
       for (let k = 0; k < plankCount; k++) {
         const nx = -innerW * 0.5 + (k + 0.5) * plankW;
-        box(
-          scene,
-          hinge,
-          "trapdoor_nail",
-          [0.012, 0.005, 0.012],
-          [nx, 0.0025, lz],
-          mats.iron,
-        );
+        box(scene, hinge, "trapdoor_nail", [0.012, 0.005, 0.012], [nx, 0.0025, lz], mats.iron);
       }
     }
 
