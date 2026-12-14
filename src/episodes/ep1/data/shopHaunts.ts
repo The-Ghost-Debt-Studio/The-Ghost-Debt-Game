@@ -345,6 +345,51 @@ export function junctionLamp(t: number): number {
   return easeBetween(LAMPS.holds + LAMPS.black, LAMPS.junction, t);
 }
 
+/** Initial grid voltage brownout stutter warning across all shops before the cascade begins (s). */
+export const BROWNOUT_DURATION = 0.48;
+
+/**
+ * 0–1.2: whole-street mains brownout stutter during `[0, BROWNOUT_DURATION]`, warning Sora
+ * immediately that the village road's electricity is failing.
+ */
+export function brownoutLevel(t: number): number {
+  if (t <= 0 || t >= BROWNOUT_DURATION) return 1;
+  const u = t / BROWNOUT_DURATION;
+  if (u < 0.24) return 1 - 0.72 * easeBetween(0, 0.24, u);
+  if (u < 0.46) return 0.28 + 0.9 * easeBetween(0.24, 0.46, u);
+  if (u < 0.72) return 1.18 - 0.86 * easeBetween(0.46, 0.72, u);
+  return 0.32 + 0.68 * easeBetween(0.72, 1, u);
+}
+
+/**
+ * When the `i`th shop's breaker trips during the rolling road blackout (s from blackout start):
+ * starts right after the brownout warning and accelerates down the street toward Sora.
+ */
+export function blackoutShopAt(i: number): number {
+  const n = SHOPS.length - 1;
+  let t = BROWNOUT_DURATION;
+  for (let k = 0; k < i; k++) t += 0.76 + ((0.38 - 0.76) * k) / (n - 1);
+  return t;
+}
+
+/** How long a single shop takes to arc-surge and snap pitch black (s). */
+export const SURGE_DIES = 0.32;
+
+/**
+ * 0–1.6: sharp electrical short-circuit surge flare (`1.55x`) followed by a breaker snap to `0`,
+ * making every shop power failure unmistakably noticeable down the village road.
+ */
+export function surgingLamp(t: number): number {
+  if (t <= 0) return 1;
+  if (t >= SURGE_DIES) return 0;
+  const u = t / SURGE_DIES;
+  if (u < 0.22) return 1 - 0.62 * easeBetween(0, 0.22, u);
+  if (u < 0.46) return 0.38 + 1.17 * easeBetween(0.22, 0.46, u);
+  if (u < 0.68) return 1.55 - 1.05 * easeBetween(0.46, 0.68, u);
+  if (u < 0.8) return 0.5 + 0.75 * easeBetween(0.68, 0.8, u);
+  return 1.25 * (1 - easeBetween(0.8, 1, u));
+}
+
 // -------------------------------------------------------------------- the scares
 
 /** The strings creep for this long, and stop dead (s). */

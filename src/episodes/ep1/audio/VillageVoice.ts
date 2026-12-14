@@ -22,15 +22,18 @@ export interface VillageSayOptions {
   interrupt?: boolean;
   /** Minimum seconds before the same line ID may repeat (prevents rapid click spam). */
   cooldownSeconds?: number;
-  /** Override playback volume (default 0.98, or 1.05 for intimate whispers). */
+  /** Override playback volume (default 0.78, or 0.92 for intimate whispers). */
   volume?: number;
   /** Advance tightly right after the spoken clip ends (for natural back-and-forth phone calls). */
   tight?: boolean;
+  /** Optional story-clock delay (s) before speaking so ghost voice/SFX finishes cleanly first. */
+  delaySeconds?: number;
 }
 
 interface QueuedSpeech {
   id: VillageLineId;
   options: VillageSayOptions;
+  readyAtMs: number;
   resolve: () => void;
 }
 
@@ -172,8 +175,14 @@ export class VillageVoice {
       }
     }
 
+    const delayMs =
+      options.delaySeconds && options.delaySeconds > 0 && this.game.audio
+        ? options.delaySeconds * 1000
+        : 0;
+    const readyAtMs = delayMs > 0 ? performance.now() + delayMs : 0;
+
     return new Promise<void>((resolve) => {
-      this.queue.push({ id, options, resolve });
+      this.queue.push({ id, options, readyAtMs, resolve });
       if (!this.draining) void this.drainQueue();
     });
   }
@@ -189,7 +198,27 @@ export class VillageVoice {
           entry.resolve();
           continue;
         }
-        if (playedAny && !entry.options.interrupt && !entry.options.tight) {
+        const remainingDelay = entry.readyAtMs > 0 ? (entry.readyAtMs - performance.now()) / 1000 : 0;
+        if (remainingDelay > 0) {
+          const waitToken = this.playToken;
+          await waitStory(
+            remainingDelay,
+            () =>
+              this.disposed ||
+              this.game.scene.isDisposed ||
+              this.isBlocked() ||
+              this.playToken !== waitToken,
+          );
+          if (
+            this.disposed ||
+            this.game.scene.isDisposed ||
+            this.isBlocked() ||
+            this.playToken !== waitToken
+          ) {
+            entry.resolve();
+            continue;
+          }
+        } else if (playedAny && !entry.options.interrupt && !entry.options.tight) {
           const gapToken = this.playToken;
           await waitStory(
             QUEUE_GAP_S,
@@ -199,7 +228,12 @@ export class VillageVoice {
               this.isBlocked() ||
               this.playToken !== gapToken,
           );
-          if (this.disposed || this.game.scene.isDisposed || this.isBlocked()) {
+          if (
+            this.disposed ||
+            this.game.scene.isDisposed ||
+            this.isBlocked() ||
+            this.playToken !== gapToken
+          ) {
             entry.resolve();
             continue;
           }
@@ -286,10 +320,11 @@ export class VillageVoice {
         ? () => (audio.context.state === "running" ? audio.context.currentTime - startedAt : null)
         : undefined;
 
-    const holdSeconds =
-      options.tight && sound
+    const holdSeconds = sound
+      ? options.tight
         ? Math.min(line.seconds, Math.max(0.8, line.clip + 0.16))
-        : line.seconds;
+        : Math.min(line.seconds, Math.max(1.4, line.clip + 0.32))
+      : line.seconds;
     const cancelled = new Promise<void>((resolve) => {
       this.cancelActive = resolve;
     });
@@ -391,12 +426,12 @@ export class VillageVoice {
     const volume =
       options.volume ??
       (line.acoustic === "supernatural"
-        ? 1.12
+        ? 1.0
         : line.acoustic === "whisper"
-          ? 1.05
+          ? 0.92
           : line.acoustic === "phone"
-            ? 0.96
-            : 0.98);
+            ? 0.86
+            : 0.78);
     if (options.position) {
       const isSupernatural = line.acoustic === "supernatural";
       const sound = await audio.spatialSound(

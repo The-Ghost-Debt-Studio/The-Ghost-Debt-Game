@@ -268,7 +268,7 @@ export class VigilWrongness {
   pullThread(): void {
     this.threadAt = this.time;
     this.threadLoose = false;
-    this.sound("woodCreak", COFFIN, 1.3);
+    this.sound("woodCreak", COFFIN, 0.88);
   }
 
   private prepareThread(mesh: Mesh): void {
@@ -297,7 +297,7 @@ export class VigilWrongness {
     const pull = threadPull(since);
     if (since > 2.3 && !this.threadLoose) {
       this.threadLoose = true;
-      this.sound("doorPound", COFFIN, 1.35);
+      this.sound("doorPound", COFFIN, 0.9);
       this.swingPortrait(t);
       this.lights.flickerBurst(0.4);
     }
@@ -406,7 +406,7 @@ export class VigilWrongness {
       },
       step: (s) => {
         if (s < back + thuds * 0.286 || thuds > 1) return;
-        this.sound(thuds ? "panelTap" : "doorPound", MONKS.cup, thuds ? 0.9 : 1.2);
+        this.sound(thuds ? "panelTap" : "doorPound", MONKS.cup, thuds ? 0.78 : 0.88);
         if (!thuds) this.lights.flickerBurst(0.45);
         thuds++;
       },
@@ -442,7 +442,7 @@ export class VigilWrongness {
     if (since < rises) return;
     this.cupAt = -1;
     this.cushionAt = t;
-    this.sound("woodCreak", MONKS.cushion, 1.35);
+    this.sound("woodCreak", MONKS.cushion, 0.88);
     this.tipVases(t);
   }
 
@@ -732,7 +732,7 @@ export class VigilWrongness {
     if (this.shadowAt >= 0) return;
     this.shadowAt = this.time;
     this.shadowRetreat = -1;
-    this.sound("ghostWhisper", new Vector3(CLOTH.x, 1.5, (CLOTH.z0 + CLOTH.z1) / 2), 1.3);
+    this.sound("ghostWhisper", new Vector3(CLOTH.x, 1.5, (CLOTH.z0 + CLOTH.z1) / 2), 0.9);
   }
 
   /** One of the vigil's smaller things is going on. */

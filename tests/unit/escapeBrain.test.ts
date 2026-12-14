@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import {
+  ESCAPE_INSPECT_SECONDS,
   ESCAPE_RISE,
   EscapeBrain,
   escapePace,
@@ -8,7 +9,7 @@ import {
 } from "@/episodes/ep1/act3/EscapeBrain";
 import { RoamerBrain } from "@/episodes/ep1/act3/RoamerBrain";
 import { groundClear, housePath, levelOf, stairAt } from "@/episodes/ep1/data/houseNavigation";
-import { throughDoorways } from "@/episodes/ep1/data/walker";
+import { throughDoorways, WARDROBES } from "@/episodes/ep1/data/walker";
 
 const DT = 1 / 60;
 const RUN = 4.25;
@@ -111,6 +112,74 @@ describe("the run from the study to the altar", () => {
     expect(escapePace(1)).toBeLessThan(RUN);
     expect(escapePace(12)).toBeGreaterThan(RUN);
     expect(escapePace(5)).toBeGreaterThan(escapePace(3));
+  });
+
+  it("lets a quiet concealed Sora survive wardrobe inspection and retreat so she can escape", () => {
+    const brain = new EscapeBrain();
+    brain.start();
+    const h1 = WARDROBES[0];
+    const front = h1.at.add(new Vector3(Math.sin(h1.yaw) * 1.1, 0, Math.cos(h1.yaw) * 1.1));
+    const hiding = {
+      concealed: true,
+      wardrobe: { front, at: h1.at.clone() },
+      entering: false,
+      quiet: true,
+      lampOpen: false,
+    };
+    let sawInspect = false;
+    let sawRetreat = false;
+    for (let t = 0; t < 20 && brain.active; t += DT) {
+      brain.update(DT, h1.at, hiding);
+      if (brain.inspectingWardrobe) sawInspect = true;
+      if (brain.retreatingFromWardrobe) {
+        sawRetreat = true;
+        break;
+      }
+    }
+    expect(brain.state).toBe("chasing");
+    expect(sawInspect).toBe(true);
+    expect(sawRetreat).toBe(true);
+    // Ghost backs away north so Sora can step out and sprint downstairs
+    const distAtRetreat = Vector3.Distance(brain.position, front);
+    for (let t = 0; t < 2.0 && brain.active; t += DT) {
+      brain.update(DT, h1.at, hiding);
+    }
+    expect(Vector3.Distance(brain.position, front)).toBeGreaterThan(distAtRetreat + 2.5);
+  });
+
+  it("catches Sora inside the wardrobe if her lamp is open or she gasps while inspected", () => {
+    const h1 = WARDROBES[0];
+    const front = h1.at.add(new Vector3(Math.sin(h1.yaw) * 1.1, 0, Math.cos(h1.yaw) * 1.1));
+    // Open lamp case
+    const lampBrain = new EscapeBrain();
+    lampBrain.start();
+    for (let t = 0; t < 15 && lampBrain.active; t += DT) {
+      lampBrain.update(DT, h1.at, {
+        concealed: false,
+        wardrobe: { front, at: h1.at.clone() },
+        entering: false,
+        quiet: true,
+        lampOpen: true,
+      });
+    }
+    expect(lampBrain.state).toBe("caught");
+
+    // Failed breath-hold (gasp) during inspection
+    const gaspBrain = new EscapeBrain();
+    gaspBrain.start();
+    let inspectedFor = 0;
+    for (let t = 0; t < 15 && gaspBrain.active; t += DT) {
+      if (gaspBrain.inspectingWardrobe) inspectedFor += DT;
+      const quiet = inspectedFor < ESCAPE_INSPECT_SECONDS * 0.4;
+      gaspBrain.update(DT, h1.at, {
+        concealed: quiet,
+        wardrobe: { front, at: h1.at.clone() },
+        entering: false,
+        quiet,
+        lampOpen: false,
+      });
+    }
+    expect(gaspBrain.state).toBe("caught");
   });
 });
 

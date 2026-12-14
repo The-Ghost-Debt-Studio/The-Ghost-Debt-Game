@@ -22,26 +22,34 @@ import {
   BARBER,
   BARBER_TIMES,
   BARBER_TOO_NEAR,
+  BROWNOUT_DURATION,
   CREEP,
+  GATE_CLUES,
   JUNCTION_LAMP,
   LAMPS,
   ROAD_FROM_Z,
   SHOPS,
+  SURGE_DIES,
   Stalk,
   TAILOR,
   barberInside,
   barberNear,
   barberWatched,
+  blackoutShopAt,
+  brownoutLevel,
+  darkOrder,
   dyingLamp,
   shopAt,
   snipsBetween,
+  surgingLamp,
 } from "../data/shopHaunts";
 import { HUT_LAMP, HUT_LAMP_FLAME, hauntFlag, type VillageHauntId } from "../data/villageHaunts";
 import { keepFaces } from "./LevelParts";
 import { LAMP_ONLY, ShadowThrow, inkOf } from "./ShadowThrow";
 
 /** What gives off light in a shop, by its material: each shop's own copy ends in `_shopN`. */
-const SHOP_GLOW = /^M_vroad_(shop_(bulb|fluoro|window_glow)|goods_(dial_glow|led_red|crt_static))/;
+const SHOP_GLOW =
+  /^M_vroad_(shop_(bulb|fluoro|window_glow|win_glow|noodle_glow|crt)|goods_(dial_glow|led_red|crt_static))/;
 /** Natural warm kerosene-wick amber (avoids flat neon-orange cartoon blowout on wood planks). */
 const FLAME = new Color3(1, 0.64, 0.3);
 /** Photographic kerosene oil-lamp brightness: reveals wood grain and hair strands naturally. */
@@ -127,6 +135,10 @@ export class ShopHaunts {
   sees: (point: Vector3, open?: boolean, cone?: number) => boolean = () => true;
   /** Something has just struck. */
   onScare: () => void = () => {};
+  /** The rolling roadside electricity failure has just started (hush dogs, clear ambience). */
+  onRoadBlackoutStart: () => void = () => {};
+  /** Total road pitch-darkness reached: fire the unseen horror scream & curse SFX. */
+  onRoadBlackoutScream: () => void = () => {};
   /** The barber's radio is knocking out its number: nothing may be laid over that. */
   knocking: () => boolean = () => false;
 
@@ -136,13 +148,18 @@ export class ShopHaunts {
   private barberFlame: AbstractMesh | null = null;
   private playing: Scenelet | null = null;
   private time = 0;
+  private roadWalkDist = 0;
+  private readonly lastRoadFeet = new Vector3(NaN, NaN, NaN);
   private readonly forward = new Vector3();
   private readonly swayVec = new Vector3();
 
-  /** 0–1 for each shop's electric lamps: kept lit except Shop 5's sputtering fluorescent tube. */
+  /** 0–1 for each shop's electric lamps, plus the lane junction lamp by the gate. */
   private readonly sunk = SHOPS.map(() => 1);
+  private junctionLevel = 1;
+  private junctionPos = new Vector3(4.3, 3.6, 46.5);
   private readonly lamps: { name: string; shop: number }[] = [];
   private readonly glows: { material: PBRMaterial; shop: number; base: Color3 }[] = [];
+  private readonly junctionGlows: { material: PBRMaterial; base: Color3 }[] = [];
   private lampsKey = "";
 
   private oilLamp = 1;
@@ -176,6 +193,10 @@ export class ShopHaunts {
     figure.setEnabled(false);
     this.figure = figure;
     this.bindLamps(scene);
+    if (this.done("shopLamps")) {
+      this.sunk.fill(0);
+      this.applyLamps();
+    }
     this.lightBarber(scene, figure);
     this.loadSounds();
   }
@@ -203,10 +224,19 @@ export class ShopHaunts {
     const feet = this.game.player.feet;
     this.game.camera.getDirectionToRef(Vector3.Forward(), this.forward);
     const here = feet.z > ROAD_FROM_Z - 14;
+    if (!paused && feet.z >= ROAD_FROM_Z && !this.game.flags.get("ep1.puzzle.gate.open", false)) {
+      if (Number.isFinite(this.lastRoadFeet.x)) {
+        const step = Math.hypot(feet.x - this.lastRoadFeet.x, feet.z - this.lastRoadFeet.z);
+        if (step < 4) this.roadWalkDist += step;
+      }
+      this.lastRoadFeet.copyFrom(feet);
+    }
     if (this.playing && !paused && this.playing.run(dt)) this.leave();
-    // The barber shop's overhead fluorescent recovers smoothly once the haunt is over.
+    // The barber shop's overhead fluorescent recovers smoothly only if the road still has power.
     if (this.playing?.id !== "barberShadow") {
-      this.sunk[5] = Math.min(1, this.sunk[5] + dt / 1.2);
+      if (!this.done("shopLamps") && this.playing?.id !== "shopLamps") {
+        this.sunk[5] = Math.min(1, this.sunk[5] + dt / 1.2);
+      }
       this.flamePanic = Math.max(0, this.flamePanic - dt * 2.5);
       this.penumbraScale = 1;
     }
@@ -242,11 +272,26 @@ export class ShopHaunts {
     }
   }
 
-  /** Only the Barber Shop shadow haunts the road; all other shops stay quiet and eerie. */
+  /** Runs the Barber Shop shadow and the pre-gate rolling road electricity blackout haunt. */
   begin(_dt: number): void {
     const feet = this.game.player.feet;
     if (!this.figure || this.playing?.awake() || feet.z < ROAD_FROM_Z) return;
     if (this.active) return;
+
+    const gateOpen = this.game.flags.get("ep1.puzzle.gate.open", false);
+    const onOpenRoad = feet.z >= 46.5 && feet.z <= 57.5 && Math.abs(feet.x) <= 22;
+    const cluesFound = GATE_CLUES.filter((k) => this.game.flags.get(k, false)).length;
+    if (
+      !gateOpen &&
+      !this.done("shopLamps") &&
+      !this.knocking() &&
+      onOpenRoad &&
+      (this.roadWalkDist >= 12 || (cluesFound >= 1 && this.roadWalkDist >= 5))
+    ) {
+      if (this.playing?.id !== "shopLamps") this.play(this.roadBlackout());
+      return;
+    }
+
     if (!this.done("barberShadow") && barberNear(feet)) {
       if (this.playing?.id !== "barberShadow") this.play(this.barber());
     }
@@ -257,10 +302,11 @@ export class ShopHaunts {
     this.leave();
   }
 
-  /** Development review: stages the Barber shadow haunt now. */
+  /** Development review: stages the Barber shadow or rolling road blackout haunt now. */
   stage(id: Place): void {
     this.cancel();
     if (id === "barberShadow") this.play(this.barber());
+    else if (id === "shopLamps") this.play(this.roadBlackout());
   }
 
   private done(id: VillageHauntId): boolean {
@@ -278,7 +324,7 @@ export class ShopHaunts {
     over?.drop();
   }
 
-  /** It has struck: it has happened, and will not again (pure SFX horror, zero voice/subtitle). */
+  /** It has struck: it has happened, and will not again (pure SFX horror, zero shop voice/subtitle). */
   private scared(id: VillageHauntId): void {
     this.game.flags.set(hauntFlag(id), true);
     this.onScare();
@@ -442,7 +488,9 @@ export class ShopHaunts {
         const back = now - T.dark;
         if (back > 0) {
           this.oilLamp = easeBetween(0, T.back, back);
-          this.sunk[5] = Math.max(this.sunk[5], easeBetween(0.3, T.back, back));
+          if (!this.done("shopLamps")) {
+            this.sunk[5] = Math.max(this.sunk[5], easeBetween(0.3, T.back, back));
+          }
         }
         return back >= T.back;
       },
@@ -458,28 +506,172 @@ export class ShopHaunts {
       },
     };
   }
+  // ------------------------------------------------------------------ the road blackout
+
+  /**
+   * Pre-gate roadside electricity failure (pure unseen psychological horror — ZERO visible ghost):
+   * 1. Sudden village-wide voltage brownout stutter across all shops + junction streetlamp.
+   * 2. All 8 roadside shops surge and snap dark one by one from farthest toward Sora with loud
+   *    spatial electrical breaker/ballast power-cut SFX and escalating near-shop tension jolts.
+   * 3. The overhead junction pole transformer arcs and collapses into total pitch darkness
+   *    (even snuffing Sora's handheld lamp into dead silent vacuum).
+   * 4. Out of the empty pitch dark comes the unseen cinema horror scream & curse
+   *    ("ទីបំផុត ជំនាន់ទីបួនមកដល់ហើយ… ឯងនឹងស្លាប់!").
+   * 5. Once the scream fades, only the gate streetlamp weakly sputters back on while the shops stay dark.
+   */
+  private roadBlackout(): Scenelet {
+    const order = darkOrder(this.game.player.feet);
+    const struck = new Array<boolean>(order.length).fill(false);
+    const jolted = new Array<boolean>(order.length).fill(false);
+    const lastShopOut = blackoutShopAt(order.length - 1) + SURGE_DIES + 0.1;
+    const lampSnuffAt = lastShopOut + 0.32;
+    // Let the 1.89s pole-transformer cutout settle into dead silent darkness before the voice speaks!
+    const screamAt = lastShopOut + 2.05;
+    const junctionBackStart = screamAt + 6.15;
+    const junctionRecover = 2.2;
+    const totalEnd = junctionBackStart + junctionRecover;
+    let t = 0;
+    let brownoutSound = false;
+    let transformerBlown = false;
+    let lampSnuffed = false;
+    let screamTriggered = false;
+    let junctionRecoverSound = false;
+    this.scared("shopLamps");
+    this.onRoadBlackoutStart();
+
+    return {
+      id: "shopLamps",
+      awake: () => true,
+      run: (dt) => {
+        t += dt;
+
+        // Beat 0: Immediate village-wide voltage brownout stutter so Sora notices the grid failing.
+        if (t < BROWNOUT_DURATION) {
+          if (!brownoutSound) {
+            brownoutSound = true;
+            this.sound?.play("powerCut", this.junctionPos, 0.45, 0.86);
+          }
+          const dip = brownoutLevel(t);
+          for (let s = 0; s < this.sunk.length; s++) this.sunk[s] = dip;
+          this.junctionLevel = dip;
+          return false;
+        }
+
+        // Beat 1: All 8 roadside shops surge-flash and cut dead one by one from farthest to nearest.
+        for (let i = 0; i < order.length; i++) {
+          const shop = order[i];
+          const start = blackoutShopAt(i);
+          if (t < start) {
+            this.sunk[shop] = 1;
+            continue;
+          }
+          if (!struck[i]) {
+            struck[i] = true;
+            const at = SHOPS[shop];
+            // Single clean spatial breaker snap — softly distant at first, growing clearer as darkness closes in.
+            const nearProgress = i / Math.max(1, order.length - 1);
+            this.sound?.play(
+              "powerCut",
+              at,
+              0.52 + 0.34 * nearProgress,
+              0.94 + Math.random() * 0.12,
+            );
+          }
+          // Escalating subtle tension jolt as the final 3 nearest shops snap dark right beside Sora.
+          if (!jolted[i] && i >= order.length - 3 && t - start >= 0.21) {
+            jolted[i] = true;
+            const nearRank = i - (order.length - 3);
+            this.game.player.jolt?.(0.05 + nearRank * 0.035);
+          }
+          this.sunk[shop] = surgingLamp(t - start);
+        }
+
+        // Beat 2: Overhead junction pole transformer trips cleanly, plunging the whole road into silent dark.
+        if (t >= lastShopOut && !transformerBlown) {
+          transformerBlown = true;
+          this.sound?.play("transformerDown", this.junctionPos, 0.86, 1.0);
+          this.sound?.triggerVacuum(9.8, 0.02);
+        }
+
+        if (t < lastShopOut) {
+          this.junctionLevel = 1;
+        } else if (t < junctionBackStart) {
+          this.junctionLevel = surgingLamp(t - lastShopOut) * 1.18;
+        } else {
+          if (!junctionRecoverSound) {
+            junctionRecoverSound = true;
+            this.sound?.play("bulbFlicker", this.junctionPos, 0.42, 0.94);
+          }
+          const u = easeBetween(0, junctionRecover, t - junctionBackStart);
+          this.junctionLevel = u >= 1 ? 0.95 : u * 0.95 * (0.68 + 0.32 * gutter(t, 3.1));
+        }
+
+        // Snuff Sora's handheld lamp and dim exposure right as the transformer groans dead.
+        if (t >= lampSnuffAt && !screamTriggered) {
+          if (!lampSnuffed) {
+            lampSnuffed = true;
+            this.lights.blackout(0.42);
+            this.game.player.jolt?.(0.24);
+          }
+          const k = easeBetween(lampSnuffAt, screamAt, t);
+          this.lights.wick = 1 - 0.96 * k;
+          this.game.atmosphere.dim = 1 - 0.78 * k;
+        }
+
+        // Beat 3: In total silent darkness, trigger the unseen horror scream & Khmer curse (zero ghost model).
+        if (t >= screamAt && !screamTriggered) {
+          screamTriggered = true;
+          this.onRoadBlackoutScream();
+        }
+
+        return t >= totalEnd;
+      },
+      drop: () => {
+        this.sunk.fill(0);
+        this.junctionLevel = 0.95;
+        this.applyLamps();
+        if (!screamTriggered) {
+          this.lights.wick = 1;
+          this.game.atmosphere.dim = 1;
+        }
+      },
+    };
+  }
+
   private readonly lampAt = BARBER.lamp.add(new Vector3(0, BARBER.flame, 0));
 
   private bindLamps(scene: Scene): void {
     for (const light of this.lights.flames) {
-      if (light.position.z < ROAD_FROM_Z || light.name === JUNCTION_LAMP) continue;
+      if (light.position.z < ROAD_FROM_Z) continue;
+      if (light.name === JUNCTION_LAMP) {
+        this.junctionPos.copyFrom(light.position);
+        continue;
+      }
       if (!light.name.startsWith("vroad_")) continue;
       this.lamps.push({ name: light.name, shop: shopAt(light.position) });
     }
     for (const material of scene.materials) {
+      if (!(material instanceof PBRMaterial) || !SHOP_GLOW.test(material.name)) continue;
+      if (material.name.endsWith("_shopN")) {
+        this.junctionGlows.push({ material, base: material.emissiveColor.clone() });
+        continue;
+      }
       const shop = /_shop(\d)$/.exec(material.name);
-      if (!shop || !(material instanceof PBRMaterial) || !SHOP_GLOW.test(material.name)) continue;
+      if (!shop) continue;
       this.glows.push({ material, shop: Number(shop[1]), base: material.emissiveColor.clone() });
     }
   }
 
   private applyLamps(): void {
-    const key = this.sunk[5].toFixed(3);
+    const key = `${this.sunk.map((v) => v.toFixed(2)).join(",")}|${this.junctionLevel.toFixed(2)}`;
     if (key === this.lampsKey) return;
     this.lampsKey = key;
     for (const { name, shop } of this.lamps) this.lights.setPractical(name, this.sunk[shop]);
     for (const { material, shop, base } of this.glows)
       base.scaleToRef(this.sunk[shop], material.emissiveColor);
+    this.lights.setPractical(JUNCTION_LAMP, this.junctionLevel);
+    for (const { material, base } of this.junctionGlows)
+      base.scaleToRef(this.junctionLevel, material.emissiveColor);
   }
 
   // ------------------------------------------------------------- oil lamp and razor shadow
@@ -488,12 +680,19 @@ export class ShopHaunts {
     for (const name of ["hut_lamp_body", "hut_lamp_glass", HUT_LAMP_FLAME]) {
       const mesh = scene.getMeshByName(name);
       const copy = mesh?.clone(name.replace("hut", "barber"), null);
+      if (mesh) {
+        // Remove the oil lamp at the servants' hut door once cloned for the barber shop.
+        mesh.isVisible = false;
+        mesh.isPickable = false;
+        mesh.setEnabled(false);
+      }
       if (!copy) continue;
       copy.unfreezeWorldMatrix();
       copy.doNotSyncBoundingInfo = false;
       if (name === HUT_LAMP_FLAME) this.barberFlame = copy;
       copy.position.addInPlace(BARBER.lamp.subtract(HUT_LAMP));
       copy.isPickable = false;
+      copy.isVisible = true;
       copy.setEnabled(true);
       copy.computeWorldMatrix(true);
     }
@@ -576,11 +775,11 @@ export class ShopHaunts {
         maxDistance: 20,
         volume: 0.88,
       }).then((s) => this.snips.push(s));
-    for (let i = 0; i < 2; i++)
+    for (let i = 0; i < 3; i++)
       void make(`shop_lamp_dies_${i}`, lampDies(rate, seededRandom(11 + i)), this.lampAt, {
-        minDistance: 4,
-        maxDistance: 40,
-        volume: 0.9,
+        minDistance: 6,
+        maxDistance: 65,
+        volume: 0.95,
       }).then((s) => this.dying.push(s));
     void (async () => {
       const score = (name: string, sides: Float32Array[]) =>

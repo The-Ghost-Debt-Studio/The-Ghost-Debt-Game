@@ -151,10 +151,11 @@ export const WALKWAY = {
 } as const;
 
 /**
- * She stands there until Sora has looked at her for `seen` s (given up after `waits`), stays `stays`
- * s more, and is carried off along it (m/s), `floats` m off its boards so the rail hides less.
+ * She stands squarely on the walkway boards until Sora has looked at her for `seen` s (given up
+ * after `waits`), stays `stays` s more, then glides swiftly along it (`floats: 0` keeps her bare
+ * feet firmly grounded on the wooden deck so her head never clips the roof eaves).
  */
-export const WALKWAY_TIMES = { seen: 0.5, waits: 7, stays: 0.9, speed: 5.4, floats: 0.9 } as const;
+export const WALKWAY_TIMES = { seen: 0.5, waits: 7, stays: 0.9, speed: 5.4, floats: 0 } as const;
 
 /** Sora on the ground west of the house, the walkway 6-22 m off and in front of her. */
 export function walkwayDue(feet: { x: number; y: number; z: number }, forward: Flat): boolean {

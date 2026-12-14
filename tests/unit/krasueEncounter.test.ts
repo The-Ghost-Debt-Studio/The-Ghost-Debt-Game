@@ -135,6 +135,18 @@ describe("Rice-Field KrasueEncounter integration", () => {
     r.encounter.stop();
   });
 
+  it("never speaks the green-light paddy sighting line while Sora is indoors", async () => {
+    const r = await rig();
+    // Place Sora inside the upstairs main house looking toward the drifting Krasue outside.
+    r.game.player.feet.set(0, 2.5, -14);
+    r.game.camera.globalPosition.set(0, 4.08, -14);
+    r.encounter.summon(3); // yard_edge_flyby passes ~12–15 m away outside the house
+    r.tick(2.5);
+    const spoken = r.game.subtitles.say.mock.calls.map((c: unknown[]) => String(c[1] ?? ""));
+    expect(spoken.some((text) => /green light/i.test(text))).toBe(false);
+    r.encounter.stop();
+  });
+
   it("silences spatial hum immediately when tab is hidden", async () => {
     const r = await rig();
     r.encounter.summon(0);

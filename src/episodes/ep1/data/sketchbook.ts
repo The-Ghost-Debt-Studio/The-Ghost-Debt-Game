@@ -62,7 +62,7 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       id: "SB-C1",
       beat: "A1-11",
       section: "notes",
-      text: "A woman's comb, at the foot of the servants' ladder. A name was cut into it. One letter is left.",
+      text: "A woman's comb, lying in wet hair beside the village well. A name was cut into it. One letter is left.",
       khmer: "ច",
     },
     {
@@ -82,7 +82,7 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       id: "SB-C4",
       beat: "A2-06",
       section: "notes",
-      text: "The comb by the servants' ladder. The girl circled in the doorway. Mother's missing white dress. The spirit in the house isn't Mother—she was our servant girl, wearing Kanha's white silk. Her name starts with one letter… I still don't know the rest of it.",
+      text: "The comb by the village well. The girl circled in the doorway. Mother's missing white dress. The spirit in the house isn't Mother—she was our servant girl, wearing Kanha's white silk. Her name starts with one letter… I still don't know the rest of it.",
       khmer: "ច",
     },
     {

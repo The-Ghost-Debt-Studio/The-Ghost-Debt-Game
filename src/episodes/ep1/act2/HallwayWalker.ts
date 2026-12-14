@@ -57,6 +57,10 @@ export class HallwayWalker {
   };
   /** Is the hall's trapdoor up (ActOne)? She uses it if it is. */
   trapdoorOpen: () => boolean = () => false;
+  /** Additional threat window (e.g., Act III after taking the bronze token / escape) enabling wardrobe hiding. */
+  extraHunted: () => boolean = () => false;
+  /** Additional wardrobe-slats inspection state (e.g., Act III escape pursuer listening outside). */
+  extraInspecting: () => boolean = () => false;
 
   constructor(
     private readonly game: Game,
@@ -72,7 +76,9 @@ export class HallwayWalker {
       game,
       models,
       vigil.lamp,
-      () => (this.armed || this.brain.active) && !game.flags.get("ep1.walker.complete", false),
+      () =>
+        ((this.armed || this.brain.active) && !game.flags.get("ep1.walker.complete", false)) ||
+        this.extraHunted(),
     );
     this.hiding.onDoorSound = (at, opening) => {
       this.villageAudio?.play(opening ? "doorCreak" : "doorLatch", at, 0.88);
@@ -144,6 +150,7 @@ export class HallwayWalker {
       const sound = this.routine.get(key);
       if (!sound) return;
       sound.spatial.position = where.clone();
+      sound.spatial.update?.();
       sound.play();
     };
     if (act === "kanha") {
@@ -161,34 +168,39 @@ export class HallwayWalker {
     const audio = this.game.audio;
     if (!audio) return;
     const rate = audio.context.sampleRate;
+    const [recStep1, recStep2, recStep3, recCreak, recBreath, recBed, recSigh, ...recPours] =
+      await Promise.all([
+        audio.load(ep1AudioUrls("sfx_ep1_ghost_step_wood_1")),
+        audio.load(ep1AudioUrls("sfx_ep1_ghost_step_wood_2")),
+        audio.load(ep1AudioUrls("sfx_ep1_ghost_step_wood_3")),
+        audio.load(ep1AudioUrls("sfx_ep1_house_creak_2")),
+        audio.load(ep1AudioUrls("sfx_ep1_preay_breath_2")),
+        audio.load(ep1AudioUrls("sfx_ep1_village_bed_creak")),
+        audio.load(ep1AudioUrls("sfx_ep1_preay_breath_1")),
+        audio.load(ep1AudioUrls("sfx_ep1_village_pour_1")),
+        audio.load(ep1AudioUrls("sfx_ep1_village_pour_3")),
+      ]);
+    const recSteps = [recStep1, recStep2, recStep3];
     for (let k = 0; k < 3; k++) {
-      const recorded = this.game.footsteps?.buffers.get("teak")?.[k];
+      const recorded = recSteps[k] ?? this.game.footsteps?.buffers.get("teak")?.[k];
       const buffer = recorded ?? audio.buffer(wetStep(rate, seededRandom(940 + k)), rate);
       const sound = await audio.spatialSound(
         `hallway_walker_step_${k}`,
         buffer,
         "threat",
         this.brain.position,
-        { minDistance: 2, volume: 0.65 },
+        { panning: "HRTF", minDistance: 2.2, maxDistance: 22, rolloffFactor: 0.95, volume: 0.74 },
       );
-      // Bare feet, unhurried: lighter than a man's tread, still low and close.
-      sound.playbackRate = 0.84 + k * 0.035;
+      // Crisp bare heels on upstairs teak planks (zero mud splash indoors).
+      sound.playbackRate = 0.92 + k * 0.035;
       this.steps.push(sound);
     }
-    const [recCreak, recBreath, recBed, recSigh, ...recPours] = await Promise.all([
-      audio.load(ep1AudioUrls("sfx_ep1_studio_creak_2")),
-      audio.load(ep1AudioUrls("sfx_ep1_preay_breath_2")),
-      audio.load(ep1AudioUrls("sfx_ep1_village_bed_creak")),
-      audio.load(ep1AudioUrls("sfx_ep1_studio_breath")),
-      audio.load(ep1AudioUrls("sfx_ep1_village_pour_1")),
-      audio.load(ep1AudioUrls("sfx_ep1_village_pour_3")),
-    ]);
     this.creak = await audio.spatialSound(
       "hallway_walker_creak",
       recCreak ?? audio.buffer(boardCreak(rate, seededRandom(947)), rate),
       "threat",
       this.brain.position,
-      { minDistance: 3, volume: 0.6 },
+      { panning: "HRTF", minDistance: 2.6, maxDistance: 20, volume: 0.56 },
     );
     this.breath = await audio.sound(
       "hallway_caught_breath",
@@ -221,7 +233,8 @@ export class HallwayWalker {
   }
 
   update(dt: number): void {
-    const inspectingNow = this.brain.inspectingWardrobe && !!this.hiding.wardrobe;
+    const inspectingNow =
+      (this.brain.inspectingWardrobe && !!this.hiding.wardrobe) || this.extraInspecting();
     this.hiding.update(dt, inspectingNow);
     if (this.recovering || this.over) return;
     const game = this.game,
@@ -297,6 +310,16 @@ export class HallwayWalker {
             volume: 1.12,
             interrupt: true,
           });
+          void this.villageVoice?.say("E1-G08-WHY-KILL", {
+            position: slats,
+            volume: 1.18,
+          });
+        } else {
+          void this.villageVoice?.say("E1-G08-WHY-KILL", {
+            position: slats,
+            volume: 1.18,
+            interrupt: true,
+          });
         }
         game.player.jolt?.(0.42);
       }
@@ -347,7 +370,9 @@ export class HallwayWalker {
   private reacts(state: WalkerState): void {
     const at = this.brain.position.add(new Vector3(0, 1.5, 0));
     if (state === "alerted") {
-      this.villageAudio?.play("preayNeck", at, 1.2, 1.05);
+      // Unique ghost-spotted detection alert so the player immediately knows she sees Sora.
+      this.villageAudio?.playScare("detected", at);
+      this.villageAudio?.play("preayNeck", at, 0.95, 1.04);
       this.game.player.jolt?.(0.35);
     } else if (state === "chasing" && this.lastState !== "ripping") {
       this.villageAudio?.playScare("chase", at);
@@ -356,7 +381,8 @@ export class HallwayWalker {
     } else if (state === "searching") {
       this.voice.sniffAt(this.brain.position);
     } else if (state === "ripping") {
-      this.villageAudio?.play("preayBreath", at, 1.2, 1.1);
+      this.villageAudio?.playScare("detected", at);
+      this.villageAudio?.play("preayBreath", at, 0.96, 1.08);
     }
     this.lastState = state;
   }
@@ -368,11 +394,12 @@ export class HallwayWalker {
     const step = this.steps[index];
     if (step) {
       step.spatial.position = at.clone();
+      step.spatial.update?.();
       step.play();
     }
-    this.voice.step(this.brain.position);
     if (index === 0 && this.creak) {
       this.creak.spatial.position = at.clone();
+      this.creak.spatial.update?.();
       this.creak.play();
     }
   }
@@ -430,6 +457,7 @@ export class HallwayWalker {
     if (!game.hiding) game.sketchbook?.write("SB-A2-06");
     else this.pendingEntry = true;
     game.hints.show("note.walkerPassed", 8);
+    void this.villageVoice?.say("E1-A2-06-SAFE");
     game.bus.emit("sequence:end", { id: "A2-06" });
     void this.saveProgress();
   }
@@ -461,7 +489,7 @@ export class HallwayWalker {
     const caughtInWardrobe = this.hiding.wardrobe;
     if (caughtInWardrobe) {
       this.models.yankWardrobe(caughtInWardrobe.id);
-      this.villageAudio?.play("doorSlam", caughtInWardrobe.front, 1.25);
+      this.villageAudio?.play("doorSlam", caughtInWardrobe.front, 0.94);
     }
     this.hiding.exit(false);
     this.lastState = "idle";

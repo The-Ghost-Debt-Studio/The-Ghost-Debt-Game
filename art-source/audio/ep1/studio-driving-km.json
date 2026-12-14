@@ -162,165 +162,212 @@
       "key": "taxi_driver_1",
       "role": "driver",
       "acoustic": "cabin",
-      "seed": 2201,
-      "maxSeconds": 4.65,
-      "preferSlow": true,
-      "en": "Man, the rain's flooded the whole road. Someone waiting up for you tonight?",
-      "text": "អូយ… ភ្លៀងលិចផ្លូវអស់ហើយក្មួយ! យប់ស្មើនេះ មានអ្នកចាំនៅផ្ទះអត់ហ្នឹង?",
-      "tts": "អូយ ភ្លៀងលិចផ្លូវអស់ហើយក្មួយ! យប់ស្មើនេះ មានអ្នកចាំនៅផ្ទះអត់ហ្នឹង?",
+      "seed": 3201,
+      "maxSeconds": 4.45,
+      "en": "Rain's flooded the whole road… somebody still up waiting for you?",
+      "text": "អូយ… ភ្លៀងលិចផ្លូវអស់ហើយក្មួយអើយ! យប់ជ្រៅប៉ុណ្ណេះ មានអ្នកចាំនៅផ្ទះអត់ហ្នឹង?",
+      "tts": "អូយ ភ្លៀងលិចផ្លូវអស់ហើយក្មួយអើយ! យប់ជ្រៅប៉ុណ្ណេះ មានអ្នកចាំនៅផ្ទះអត់ហ្នឹង?",
+      "asset": "vo_taxi_driver_km_1",
+      "cfg": 2.05,
       "segments": [
-        "អូយ ភ្លៀងលិចផ្លូវអស់ហើយក្មួយ!",
-        "យប់ស្មើនេះ មានអ្នកចាំនៅផ្ទះអត់ហ្នឹង?"
+        "អូយ… ភ្លៀងលិចផ្លូវអស់ហើយក្មួយអើយ!",
+        "យប់ជ្រៅប៉ុណ្ណេះ មានអ្នកចាំនៅផ្ទះអត់ហ្នឹង?"
       ],
-      "pause": 0.3,
-      "asset": "vo_taxi_driver_km_1"
+      "pause": 0.24
     },
     {
       "key": "taxi_sora_1",
       "role": "sora",
       "acoustic": "cabin",
-      "seed": 4211,
-      "maxSeconds": 4.85,
-      "en": "Yeah, Uncle… my brother called sounding terrified. I have to get to Uncle Sok's tonight.",
-      "text": "ចាសពូ… មិញបងខ្ញុំខលមក សំឡេងគាត់ដូចភ័យណាស់។ ខ្ញុំត្រូវប្រញាប់ទៅផ្ទះពូសុខយប់នេះ។",
-      "tts": "ចាសពូ មិញបងខ្ញុំខលមក សំឡេងគាត់ដូចភ័យណាស់។ ខ្ញុំត្រូវប្រញាប់ទៅផ្ទះពូសុខយប់នេះ។",
-      "asset": "vo_taxi_sora_km_1"
+      "seed": 5211,
+      "maxSeconds": 4.7,
+      "en": "My brother called sounding terrified… I have to reach Uncle Sok's tonight.",
+      "text": "ចាសពូ… មិញបងវុទ្ធីខលមក ដូចភ័យណាស់។ ខ្ញុំត្រូវទៅផ្ទះពូសុខយប់ហ្នឹងហ្មង។",
+      "tts": "ចាសពូ មិញបងវុទ្ធីខលមក ដូចភ័យណាស់។ ខ្ញុំត្រូវទៅផ្ទះពូសុខយប់ហ្នឹងហ្មង។",
+      "asset": "vo_taxi_sora_km_1",
+      "cfg": 2.15,
+      "segments": [
+        "ចាសពូ… មិញបងវុទ្ធីខលមក ដូចភ័យណាស់។",
+        "ខ្ញុំត្រូវទៅផ្ទះពូសុខយប់ហ្នឹងហ្មង។"
+      ],
+      "pause": 0.22
     },
     {
       "key": "taxi_driver_2",
       "role": "driver",
       "acoustic": "cabin",
-      "seed": 2221,
-      "maxSeconds": 4.1,
-      "en": "Wait, Uncle Sok's place? I just drove mourners to his funeral this morning.",
-      "text": "ហ្អា ផ្ទះពូសុខមែនទេក្មួយ? ព្រឹកមិញពូទើបដឹកគេទៅបុណ្យសពនៅហ្នឹងតើ។",
-      "tts": "ហ្អា ផ្ទះពូសុខមែនទេក្មួយ? ព្រឹកមិញពូទើបដឹកគេទៅបុណ្យសពនៅហ្នឹងតើ។",
-      "asset": "vo_taxi_driver_km_2"
+      "seed": 3221,
+      "maxSeconds": 4.05,
+      "en": "Wait—Uncle Sok's? I drove folks to his funeral this morning…",
+      "text": "ហ្អាស? ផ្ទះពូសុខហ្នឹងហ្អេសក្មួយ? ព្រឹកមិញពូទើបដឹកគេទៅបុណ្យគាត់តើ…",
+      "tts": "ហ្អាស? ផ្ទះពូសុខហ្នឹងហ្អេសក្មួយ? ព្រឹកមិញពូទើបដឹកគេទៅបុណ្យគាត់តើ។",
+      "asset": "vo_taxi_driver_km_2",
+      "cfg": 2.15,
+      "segments": [
+        "ហ្អាស? ផ្ទះពូសុខហ្នឹងហ្អេសក្មួយ?",
+        "ព្រឹកមិញពូទើបដឹកគេទៅបុណ្យគាត់តើ…"
+      ],
+      "pause": 0.22
     },
     {
       "key": "taxi_sora_2",
       "role": "sora",
       "acoustic": "cabin",
-      "seed": 2231,
-      "maxSeconds": 4.2,
-      "en": "Every shop along the road is shut… I've been away so long, it feels strange.",
-      "text": "តូបតាមផ្លូវបិទស្ងាត់អស់ហើយ… ខានមកភូមិយូរ មើលទៅប្លែកភ្នែកណាស់ពូ។",
-      "tts": "តូបតាមផ្លូវបិទស្ងាត់អស់ហើយ ខានមកភូមិយូរ មើលទៅប្លែកភ្នែកណាស់ពូ។",
-      "asset": "vo_taxi_sora_km_2"
+      "seed": 5231,
+      "maxSeconds": 4.15,
+      "en": "Yeah… why is every single shop along here shut dead quiet?",
+      "text": "ចាសពូ… ហ្នឹងហើយបានខ្ញុំប្រញាប់មក។ តែម៉េចតូបតាមផ្លូវបិទស្ងាត់ឈឹងអ៊ីចឹង?",
+      "tts": "ចាសពូ ហ្នឹងហើយបានខ្ញុំប្រញាប់មក។ តែម៉េចតូបតាមផ្លូវបិទស្ងាត់ឈឹងអ៊ីចឹង?",
+      "asset": "vo_taxi_sora_km_2",
+      "cfg": 2.15,
+      "segments": [
+        "ចាសពូ… ហ្នឹងហើយបានខ្ញុំប្រញាប់មក។",
+        "តែម៉េចតូបតាមផ្លូវបិទស្ងាត់ឈឹងអ៊ីចឹង?"
+      ],
+      "pause": 0.22
     },
     {
       "key": "taxi_driver_3",
       "role": "driver",
       "acoustic": "cabin",
-      "seed": 2241,
-      "maxSeconds": 4.35,
-      "preferSlow": true,
-      "en": "Past the shops the trees close right in. Same old road as always, though.",
-      "text": "អឺ… ផុតពីតូបមក ព្រៃដុះគ្របផ្លូវជិតអស់ហើយក្មួយ តែផ្លូវនេះនៅដដែលហ្នឹង។",
-      "tts": "អឺ ផុតពីតូបមក ព្រៃដុះគ្របផ្លូវជិតអស់ហើយក្មួយ តែផ្លូវនេះនៅដដែលហ្នឹង។",
+      "seed": 3241,
+      "maxSeconds": 4.3,
+      "en": "Folks lock up early lately… gets pitch dark past these trees.",
+      "text": "មួយរយៈនេះ គេបិទតូបលឿនណាស់ក្មួយ… ផុតពីនេះទៅព្រៃងងឹតឈឹងហើយ។",
+      "tts": "មួយរយៈនេះ គេបិទតូបលឿនណាស់ក្មួយ ផុតពីនេះទៅព្រៃងងឹតឈឹងហើយ។",
+      "asset": "vo_taxi_driver_km_3",
+      "cfg": 2.05,
       "segments": [
-        "អឺ… ផុតពីតូបមក ព្រៃដុះគ្របផ្លូវជិតអស់ហើយក្មួយ",
-        "តែផ្លូវនេះនៅដដែលហ្នឹង។"
+        "មួយរយៈនេះ គេបិទតូបលឿនណាស់ក្មួយ…",
+        "ផុតពីនេះទៅព្រៃងងឹតឈឹងហើយ។"
       ],
-      "pause": 0.34,
-      "asset": "vo_taxi_driver_km_3"
+      "pause": 0.24
     },
     {
       "key": "taxi_sora_3",
       "role": "sora",
       "acoustic": "cabin",
-      "seed": 2251,
-      "cfg": 2.1,
-      "maxSeconds": 3.3,
-      "en": "Wait, Uncle… why do you keep glancing into the trees?",
-      "text": "អេ ពូ… ម៉េចពូចេះតែងាកមើលចូលក្នុងព្រៃម្ល៉េះ?",
-      "tts": "អេ ពូ ម៉េចពូចេះតែងាកមើលចូលក្នុងព្រៃម្ល៉េះ?",
+      "seed": 5251,
+      "cfg": 2.2,
+      "maxSeconds": 3.2,
+      "en": "Uncle… why do you keep looking into the trees?",
+      "text": "អេ ពូ… ម៉េចពូចេះតែងាកមើលចូលព្រៃអ៊ីចឹង?",
+      "tts": "អេ ពូ ម៉េចពូចេះតែងាកមើលចូលព្រៃអ៊ីចឹង?",
       "asset": "vo_taxi_sora_km_3"
     },
     {
       "key": "taxi_driver_4",
       "role": "driver",
       "acoustic": "cabin",
-      "seed": 2261,
-      "maxSeconds": 4.8,
-      "preferSlow": true,
-      "en": "Nobody waits by these trees in this weather. Not anyone living.",
-      "text": "ភ្លៀងផ្គរស្មើនេះហើយ… អត់មានមនុស្សរស់ណាមកឈរក្បែរផ្លូវនេះទេក្មួយ។",
-      "tts": "ភ្លៀងផ្គរស្មើនេះហើយ អត់មានមនុស្សរស់ណាមកឈរក្បែរផ្លូវនេះទេក្មួយ។",
+      "seed": 3261,
+      "maxSeconds": 4.5,
+      "en": "Nobody waits out in this weather… at least, nobody living.",
+      "text": "ភ្លៀងផ្គរប៉ុណ្ណេះហើយក្មួយ… អត់មានមនុស្សរស់ណាមកឈរចាំតាមផ្លូវហ្នឹងទេ។",
+      "tts": "ភ្លៀងផ្គរប៉ុណ្ណេះហើយក្មួយ អត់មានមនុស្សរស់ណាមកឈរចាំតាមផ្លូវហ្នឹងទេ។",
+      "asset": "vo_taxi_driver_km_4",
+      "cfg": 2.1,
       "segments": [
-        "ភ្លៀងផ្គរស្មើនេះហើយ…",
-        "អត់មានមនុស្សរស់ណាមកឈរក្បែរផ្លូវនេះទេក្មួយ។"
+        "ភ្លៀងផ្គរប៉ុណ្ណេះហើយក្មួយ…",
+        "អត់មានមនុស្សរស់ណាមកឈរចាំតាមផ្លូវហ្នឹងទេ។"
       ],
-      "pause": 0.36,
-      "asset": "vo_taxi_driver_km_4"
+      "pause": 0.28
     },
     {
       "key": "taxi_sora_4",
       "role": "sora",
       "acoustic": "cabin",
-      "seed": 2271,
-      "cfg": 2.1,
-      "maxSeconds": 2.15,
+      "seed": 5271,
+      "cfg": 2.2,
+      "maxSeconds": 2.2,
       "en": "Wait… what do you mean by that?",
-      "text": "ហ្អាស? ពូនិយាយហ្នឹងបានន័យថាម៉េច?",
-      "tts": "ហ្អាស? ពូនិយាយហ្នឹងបានន័យថាម៉េច?",
+      "text": "ហ្អាស? ពូនិយាយហ្នឹងម៉េចវិញ…?",
+      "tts": "ហ្អាស? ពូនិយាយហ្នឹងម៉េចវិញ?",
       "asset": "vo_taxi_sora_km_4"
     },
     {
       "key": "taxi_sora_5",
       "role": "sora",
       "acoustic": "cabin",
-      "seed": 2281,
-      "maxSeconds": 4.1,
-      "en": "Whoa, Uncle! Did you see that?! A woman in white just ran across the road!",
-      "text": "អូយពូ! មិញពូឃើញអត់?! មនុស្សស្រីស្លៀកសឆ្លងកាត់មុខឡានមិញហ្នឹង!",
-      "tts": "អូយពូ! មិញពូឃើញអត់?! មនុស្សស្រីស្លៀកសឆ្លងកាត់មុខឡានមិញហ្នឹង!",
-      "asset": "vo_taxi_sora_km_5"
+      "seed": 5281,
+      "maxSeconds": 3.95,
+      "en": "Uncle, stop! A woman in white just floated across the road!",
+      "text": "អូយពូ! ឈប់សិន!! ស្រីស្លៀកសម្នាក់អណ្តែតកាត់មុខឡានមិញហ្នឹង!",
+      "tts": "អូយពូ! ឈប់សិន!! ស្រីស្លៀកសម្នាក់អណ្តែតកាត់មុខឡានមិញហ្នឹង!",
+      "asset": "vo_taxi_sora_km_5",
+      "cfg": 2.25,
+      "segments": [
+        "អូយពូ! ឈប់សិន!!",
+        "ស្រីស្លៀកសម្នាក់អណ្តែតកាត់មុខឡានមិញហ្នឹង!"
+      ],
+      "pause": 0.14
     },
     {
       "key": "taxi_driver_5",
       "role": "driver",
       "acoustic": "cabin",
-      "seed": 2291,
-      "maxSeconds": 3.9,
-      "en": "That's the old stupas! Keep your eyes forward—don't say a word to it!",
-      "text": "ដល់ចេតិយចាស់ហើយក្មួយ! មើលតែទៅមុខទៅ កុំមាត់ កុំហៅវាឱ្យសោះ!",
-      "tts": "ដល់ចេតិយចាស់ហើយក្មួយ! មើលតែទៅមុខទៅ កុំមាត់ កុំហៅវាឱ្យសោះ!",
-      "asset": "vo_taxi_driver_km_5"
+      "seed": 3291,
+      "maxSeconds": 3.35,
+      "en": "The old stupas! Keep your eyes forward—don't say a word!",
+      "text": "កំពុងកាត់ចេតិយចាស់ហើយក្មួយ! មើលតែទៅមុខទៅ កុំមាត់ឱ្យសោះ!",
+      "tts": "កំពុងកាត់ចេតិយចាស់ហើយក្មួយ! មើលតែទៅមុខទៅ កុំមាត់ឱ្យសោះ!",
+      "asset": "vo_taxi_driver_km_5",
+      "cfg": 2.25,
+      "segments": [
+        "កំពុងកាត់ចេតិយចាស់ហើយក្មួយ!",
+        "មើលតែទៅមុខទៅ កុំមាត់ឱ្យសោះ!"
+      ],
+      "pause": 0.14
     },
     {
       "key": "taxi_sora_6",
       "role": "sora",
       "acoustic": "cabin",
-      "seed": 2301,
-      "maxSeconds": 3.65,
-      "style": "soft and gentle tone",
-      "en": "Someone was in the mirror… wait, there's nobody behind us!",
-      "text": "ពូ… ក្នុងកញ្ចក់មិញដូចមានគេអង្គុយ តែងាកទៅក្រោយអត់មានអ្នកណាសោះ!",
-      "tts": "ពូ ក្នុងកញ្ចក់មិញដូចមានគេអង្គុយ តែងាកទៅក្រោយអត់មានអ្នកណាសោះ!",
-      "asset": "vo_taxi_sora_km_6"
+      "seed": 5301,
+      "maxSeconds": 3.55,
+      "en": "Someone was in the mirror… I looked back, nobody's there!",
+      "text": "ពូ! មិញក្នុងកញ្ចក់មានគេអង្គុយខាងក្រោយ… តែងាកទៅអត់មានអ្នកណាសោះ!",
+      "tts": "ពូ! មិញក្នុងកញ្ចក់មានគេអង្គុយខាងក្រោយ តែងាកទៅអត់មានអ្នកណាសោះ!",
+      "asset": "vo_taxi_sora_km_6",
+      "cfg": 2.25,
+      "segments": [
+        "ពូ! មិញក្នុងកញ្ចក់មានគេអង្គុយខាងក្រោយ…",
+        "តែងាកទៅអត់មានអ្នកណាសោះ!"
+      ],
+      "pause": 0.16
     },
     {
       "key": "taxi_driver_6",
       "role": "driver",
       "acoustic": "cabin",
-      "seed": 2311,
-      "maxSeconds": 3.7,
-      "en": "Don't look back again! Keep your lamp covered till you get inside the house.",
-      "text": "កុំងាកមើលទៀតក្មួយ! គ្របចង្កៀងទុកសិនទៅ ទាល់តែចូលដល់ក្នុងផ្ទះ។",
-      "tts": "កុំងាកមើលទៀតក្មួយ! គ្របចង្កៀងទុកសិនទៅ ទាល់តែចូលដល់ក្នុងផ្ទះ។",
-      "asset": "vo_taxi_driver_km_6"
+      "seed": 3311,
+      "maxSeconds": 3.65,
+      "en": "Don't turn around! Cover that lamp till you're inside.",
+      "text": "កុំងាកក្រោយទៀតក្មួយ! គ្របចង្កៀងលើភ្លៅហ្នឹងឱ្យជិត ទាល់តែចូលដល់ក្នុងផ្ទះ។",
+      "tts": "កុំងាកក្រោយទៀតក្មួយ! គ្របចង្កៀងលើភ្លៅហ្នឹងឱ្យជិត ទាល់តែចូលដល់ក្នុងផ្ទះ។",
+      "asset": "vo_taxi_driver_km_6",
+      "cfg": 2.2,
+      "segments": [
+        "កុំងាកក្រោយទៀតក្មួយ!",
+        "គ្របចង្កៀងលើភ្លៅហ្នឹងឱ្យជិត ទាល់តែចូលដល់ក្នុងផ្ទះ។"
+      ],
+      "pause": 0.16
     },
     {
       "key": "taxi_driver_7",
       "role": "driver",
       "acoustic": "cabin",
-      "seed": 2321,
-      "maxSeconds": 4.55,
-      "en": "I can't drive any further. Follow the flooded path ahead—and stay quiet!",
-      "text": "ពូអត់ហ៊ានចូលទៀតទេក្មួយ… ដើរតាមផ្លូវទឹកខាងមុខនេះទៅដល់ហើយ កុំមាត់ឮៗណា!",
-      "tts": "ពូអត់ហ៊ានចូលទៀតទេក្មួយ ដើរតាមផ្លូវទឹកខាងមុខនេះទៅដល់ហើយ កុំមាត់ឮៗណា!",
-      "asset": "vo_taxi_driver_km_7"
+      "seed": 3321,
+      "maxSeconds": 4.35,
+      "en": "I can't go further. Take the flooded path ahead—stay quiet!",
+      "text": "ពូអត់ហ៊ានបើកចូលទៀតទេក្មួយ… ដើរតាមផ្លូវទឹកខាងមុខហ្នឹងទៅ កុំមាត់ឮៗណា!",
+      "tts": "ពូអត់ហ៊ានបើកចូលទៀតទេក្មួយ ដើរតាមផ្លូវទឹកខាងមុខហ្នឹងទៅ កុំមាត់ឮៗណា!",
+      "asset": "vo_taxi_driver_km_7",
+      "cfg": 2.15,
+      "segments": [
+        "ពូអត់ហ៊ានបើកចូលទៀតទេក្មួយ…",
+        "ដើរតាមផ្លូវទឹកខាងមុខហ្នឹងទៅ កុំមាត់ឮៗណា!"
+      ],
+      "pause": 0.22
     }
   ]
 }

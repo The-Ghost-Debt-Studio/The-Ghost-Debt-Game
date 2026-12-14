@@ -246,7 +246,7 @@ export class TaxiRide {
 
     const line = taxiConversationAt(t);
     const voiceActive = Boolean(line && t - line.at < line.clip + 0.15);
-    const wantSpeechDuck = voiceActive ? 0.76 : 1;
+    const wantSpeechDuck = voiceActive ? 0.64 : 1;
     this.speechDuck += (wantSpeechDuck - this.speechDuck) * (1 - Math.exp(-dt * 7));
     const bedKeep = ambientKeep * this.speechDuck;
 
@@ -310,15 +310,16 @@ export class TaxiRide {
       } else {
         this.game.subtitles.hide();
       }
-      // Spoken from its first word; a ride resumed mid-line shows only the subtitle.
-      if (line && t - line.at < 0.5) {
+      // Start from the exact ride-clock offset so even a resumed or late-decoded line stays synced.
+      const offset = line ? Math.max(0, t - line.at) : 0;
+      if (line && offset < Math.max(0.5, line.clip - 0.3)) {
         this.activeVoiceIndex = line.index;
         this.activeVoiceStartedAt = line.at;
         const voice = this.dialogueVoice.get(line.index);
         if (voice) {
           this.speaking?.stop();
           this.speaking = voice;
-          voice.play();
+          voice.play(offset > 0.08 ? { startOffset: offset } : undefined);
         }
       } else {
         this.activeVoiceIndex = -1;
@@ -431,13 +432,13 @@ export class TaxiRide {
         "taxi_motor",
         audio.buffer(taxiMotor(rate, seededRandom(210)), rate),
         "room",
-        0.54,
+        0.44,
       ),
       audio.sound(
         "taxi_road_wash",
         audio.buffer(taxiRoadWash(rate, seededRandom(215)), rate),
         "room",
-        0.42,
+        0.34,
       ),
       Promise.all(
         [216, 217].map((seed, i) =>
@@ -446,16 +447,16 @@ export class TaxiRide {
             audio.buffer(taxiWiperStroke(rate, seededRandom(seed)), rate),
             "sfx",
             wiperPos,
-            { minDistance: 0.5, maxDistance: 5, volume: 0.32 },
+            { minDistance: 0.5, maxDistance: 5, volume: 0.26 },
           ),
         ),
       ),
     ]);
     if (this.ending) return;
     motorSound.loop = true;
-    this.motorLoop = { sound: motorSound, base: 0.54 };
+    this.motorLoop = { sound: motorSound, base: 0.44 };
     roadSound.loop = true;
-    this.roadLoop = { sound: roadSound, base: 0.42 };
+    this.roadLoop = { sound: roadSound, base: 0.34 };
     this.wiperStrokes = wiperStrokes;
 
     const [rainSound, roofSound] = await Promise.all([
@@ -463,20 +464,20 @@ export class TaxiRide {
         "taxi_rain_cabin_real",
         recordedRain ?? audio.buffer(cabinStormBed(rate, seededRandom(212)), rate),
         "room",
-        recordedRain ? 0.66 : 0.54,
+        recordedRain ? 0.56 : 0.46,
       ),
       audio.sound(
         "taxi_cabin_roof_drops",
         audio.buffer(cabinStormBed(rate, seededRandom(214)), rate),
         "room",
-        recordedRain ? 0.28 : 0.48,
+        recordedRain ? 0.22 : 0.4,
       ),
     ]);
     if (this.ending) return;
     rainSound.loop = true;
-    this.rainLoop = { sound: rainSound, base: recordedRain ? 0.66 : 0.54 };
+    this.rainLoop = { sound: rainSound, base: recordedRain ? 0.56 : 0.46 };
     roofSound.loop = true;
-    this.roofLoop = { sound: roofSound, base: recordedRain ? 0.28 : 0.48 };
+    this.roofLoop = { sound: roofSound, base: recordedRain ? 0.22 : 0.4 };
   }
 
   /** Starts cabin loops as the visual fades in, then kicks off dread beds once Enter is pressed. */
@@ -512,21 +513,22 @@ export class TaxiRide {
                 buffer,
                 "voice",
                 driverHeadPos,
-                { minDistance: 0.95, maxDistance: 6, volume: 1.0 },
+                { minDistance: 0.95, maxDistance: 6, volume: 0.96 },
               )
-            : await audio.sound(`taxi_${line.speaker}_${line.voice}`, buffer, "voice", 0.98);
+            : await audio.sound(`taxi_${line.speaker}_${line.voice}`, buffer, "voice", 0.92);
         if (this.ending) return;
         this.dialogueVoice.set(index, sound);
-        // If this line just opened while its clip finished decoding, start it seamlessly.
+        // If this line just opened while its clip finished decoding, start it synced to ride time.
+        const lateOffset = Math.max(0, this.elapsed - this.activeVoiceStartedAt);
         if (
           this.loopsStarted &&
           this.activeVoiceIndex === index &&
           this.speaking !== sound &&
-          this.elapsed - this.activeVoiceStartedAt < 0.65
+          lateOffset < Math.max(0.65, line.clip - 0.3)
         ) {
           this.speaking?.stop();
           this.speaking = sound;
-          sound.play();
+          sound.play(lateOffset > 0.08 ? { startOffset: lateOffset } : undefined);
         }
       }),
     );

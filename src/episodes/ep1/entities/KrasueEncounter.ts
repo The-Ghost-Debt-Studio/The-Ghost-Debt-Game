@@ -1,3 +1,4 @@
+import { Ray } from "@babylonjs/core/Culling/ray";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Axis } from "@babylonjs/core/Maths/math.axis";
@@ -28,8 +29,8 @@ import {
 } from "@/audio/sounds/krasueSounds";
 import { scareBlow } from "@/audio/sounds/scareSounds";
 import { seededRandom } from "@/audio/synth";
-import type { VillageAudio } from "../audio/VillageAudio";
-import type { VillageVoice } from "../audio/VillageVoice";
+import { ep1AudioUrls, type VillageAudio } from "../audio/VillageAudio";
+import type { VillageSayOptions, VillageVoice } from "../audio/VillageVoice";
 import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 import { KrasueBrain } from "./KrasueBrain";
 import { STUPA_FEAST, type FeastPhase } from "./KrasueFeast";
@@ -105,6 +106,8 @@ export class KrasueEncounter {
   private recovering = false;
   /** Sora has reacted once to first seeing the green light drifting over the paddies. */
   private sighted = false;
+  /** Continuous seconds Sora has had clear unobstructed outdoor sight of the green Krasue. */
+  private sightHold = 0;
   /** Sora has warned herself once when it turns blood-red toward her lamp. */
   private warned = false;
   /** Time spent in the attic / rooftop room waiting for a gable window Krasue pass. */
@@ -328,7 +331,7 @@ export class KrasueEncounter {
     if (this.villageAudio) {
       this.hum = await this.villageAudio.createSpatialLoop(
         "krasue_paddy_hum",
-        "amb_ep1_krasue_hum",
+        "amb_ep1_krasue_flight",
         this.brain.position,
         "threat",
         { panning: "HRTF", minDistance: 6, maxDistance: 58, volume: 0 },
@@ -337,11 +340,37 @@ export class KrasueEncounter {
     const audio = this.game.audio;
     if (!audio) return;
     const rate = audio.context.sampleRate;
-    // One cry per task: the three stand-ins together held the main thread ~100 ms.
+    // Prefer mastered cinema horror recordings, falling back to procedural synths offline/in tests.
     const yieldSlice = () => new Promise<void>((r) => setTimeout(r, 0));
-    const lament = await audio.spatialSound(
+    const [
+      recFlight,
+      recCackle,
+      recAlert,
+      recHiss1,
+      recHiss2,
+      recPass,
+      recRecoil,
+      recFeed,
+      recDetected,
+      recCaught,
+    ] = await Promise.all([
+      audio.load(ep1AudioUrls("amb_ep1_krasue_flight")),
+      audio.load(ep1AudioUrls("sfx_ep1_krasue_cackle")),
+      audio.load(ep1AudioUrls("sfx_ep1_krasue_alert")),
+      audio.load(ep1AudioUrls("sfx_ep1_krasue_hiss_1")),
+      audio.load(ep1AudioUrls("sfx_ep1_krasue_hiss_2")),
+      audio.load(ep1AudioUrls("sfx_ep1_krasue_pass")),
+      audio.load(ep1AudioUrls("sfx_ep1_krasue_recoil")),
+      audio.load(ep1AudioUrls("sfx_ep1_krasue_feed")),
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_detected")),
+      audio.load(ep1AudioUrls("sfx_ep1_krasue_caught")),
+    ]);
+    if (this.game.scene.isDisposed) return;
+
+    const lamentBuf = recFlight ?? audio.buffer(krasueLament(rate, seededRandom(42)), rate);
+    this.chaseLament = await audio.spatialSound(
       "krasue_chase_lament",
-      audio.buffer(krasueLament(rate, seededRandom(42)), rate),
+      lamentBuf,
       "threat",
       this.brain.position,
       {
@@ -353,27 +382,26 @@ export class KrasueEncounter {
         volume: 0,
       },
     );
-    this.chaseLament = lament;
-    const cries: [ChaseSound, () => Float32Array, number, number, number][] = [
-      ["shriek", () => krasueShriek(rate, seededRandom(77)), rate, 7, 62],
-      ["sting", () => krasueSting(rate, seededRandom(91)), rate, 8, 64],
-      ["snarl", () => krasueSnarl(SCORE_RATE, seededRandom(113)), SCORE_RATE, 6, 50],
-      ["burst", () => krasueBurst(SCORE_RATE, seededRandom(127)), SCORE_RATE, 9, 60],
-      ["sniff0", () => krasueSniff(SCORE_RATE, seededRandom(131)), SCORE_RATE, 1.8, 20],
-      ["sniff1", () => krasueSniff(SCORE_RATE, seededRandom(137)), SCORE_RATE, 1.8, 20],
-      ["driven", () => krasueDriven(SCORE_RATE, seededRandom(139)), SCORE_RATE, 14, 120],
+    const cries: [ChaseSound, AudioBuffer | null, () => Float32Array, number, number, number][] = [
+      ["shriek", recCackle, () => krasueShriek(rate, seededRandom(77)), rate, 7, 62],
+      ["sting", recAlert, () => krasueSting(rate, seededRandom(91)), rate, 8, 64],
+      ["snarl", recHiss1, () => krasueSnarl(SCORE_RATE, seededRandom(113)), SCORE_RATE, 6, 50],
+      ["burst", recPass, () => krasueBurst(SCORE_RATE, seededRandom(127)), SCORE_RATE, 9, 60],
+      ["sniff0", recHiss1, () => krasueSniff(SCORE_RATE, seededRandom(131)), SCORE_RATE, 1.8, 22],
+      ["sniff1", recHiss2, () => krasueSniff(SCORE_RATE, seededRandom(137)), SCORE_RATE, 1.8, 22],
+      ["driven", recRecoil, () => krasueDriven(SCORE_RATE, seededRandom(139)), SCORE_RATE, 14, 120],
     ];
-    for (const [name, make, at, minDistance, maxDistance] of cries) {
+    for (const [name, recorded, make, at, minDistance, maxDistance] of cries) {
       await yieldSlice();
       if (this.game.scene.isDisposed) return;
       this.cries.set(
         name,
         await audio.spatialSound(
           `krasue_chase_${name}`,
-          audio.buffer(make(), at),
+          recorded ?? audio.buffer(make(), at),
           "threat",
           this.brain.position,
-          { panning: "HRTF", minDistance, maxDistance, rolloffFactor: 0.82, volume: 0.96 },
+          { panning: "HRTF", minDistance, maxDistance, rolloffFactor: 0.82, volume: 0.88 },
         ),
       );
     }
@@ -381,7 +409,7 @@ export class KrasueEncounter {
     if (this.game.scene.isDisposed) return;
     this.feeding = await audio.spatialSound(
       "krasue_feeding",
-      audio.buffer(krasueFeeding(SCORE_RATE, seededRandom(149)), SCORE_RATE),
+      recFeed ?? audio.buffer(krasueFeeding(SCORE_RATE, seededRandom(149)), SCORE_RATE),
       "threat",
       STUPA_FEAST.feeds,
       {
@@ -390,17 +418,25 @@ export class KrasueEncounter {
         minDistance: 4.5,
         maxDistance: 32,
         rolloffFactor: 0.9,
-        volume: 0.9,
+        volume: 0.82,
       },
     );
-    const flat = async (name: string, sides: Float32Array[]) =>
-      audio.sound(name, audio.buffer(sides, SCORE_RATE), "threat", 1);
     await yieldSlice();
     if (this.game.scene.isDisposed) return;
-    this.stab = await flat("krasue_stab", scareBlow(SCORE_RATE, seededRandom(151), "stab"));
+    this.stab = await audio.sound(
+      "krasue_stab",
+      recDetected ?? audio.buffer(scareBlow(SCORE_RATE, seededRandom(151), "stab"), SCORE_RATE),
+      "ui",
+      0.92,
+    );
     await yieldSlice();
     if (this.game.scene.isDisposed) return;
-    this.maw = await flat("krasue_maw", krasueMaw(SCORE_RATE, seededRandom(157)));
+    this.maw = await audio.sound(
+      "krasue_maw",
+      recCaught ?? audio.buffer(krasueMaw(SCORE_RATE, seededRandom(157)), SCORE_RATE),
+      "threat",
+      0.94,
+    );
   }
 
   /** Forces an immediate rice-field flight pass (for story milestones or dev QA). */
@@ -547,26 +583,35 @@ export class KrasueEncounter {
       this.pathBlockadeCooldown = 28;
     }
 
-    // First visual sighting of the drifting green light over the dark paddies.
-    if (
+    // First visual sighting of the drifting green light over the dark paddies:
+    // ONLY fires outdoors with clear unobstructed line of sight (never indoors through walls).
+    const canSeeGreenPaddyLight =
       !this.sighted &&
       !this.brain.hidden &&
       !this.brain.unseen &&
+      !inAttic &&
+      exposedToPaddies(feet) &&
       looking &&
       this.brain.state === "drifting" &&
-      Vector3.Distance(eye, this.brain.position) < 34
-    ) {
-      this.sighted = true;
-      this.say("E1-K00-SIGHT");
+      dist < 34 &&
+      this.hasClearSight(eye, this.brain.position);
+    if (canSeeGreenPaddyLight) {
+      this.sightHold += dt;
+      if (this.sightHold >= 0.45) {
+        this.sighted = true;
+        this.say("E1-K00-SIGHT");
+      }
+    } else {
+      this.sightHold = 0;
     }
 
-    // Green -> Blood-Red Alert: scary horror sting + Krasue warning cry
+    // Green -> Blood-Red Alert: scary horror sting + Krasue warning cry (let SFX finish first)
     if (this.brain.alerts !== this.lastAlert) {
       this.lastAlert = this.brain.alerts;
       this.villageAudio?.playScare("krasueAlert", this.brain.position);
-      if (!this.warned && lampOpen) {
+      if (!this.warned && lampOpen && exposed) {
         this.warned = true;
-        this.say("E1-K01-ALERT");
+        this.say("E1-K01-ALERT", { delaySeconds: 1.9 });
       }
     }
 
@@ -577,6 +622,7 @@ export class KrasueEncounter {
       this.villageAudio?.playScare("krasueAttack", this.brain.position);
       g.atmosphere.scare();
       if (this.vigil.lamp.burning) this.vigil.lamp.putOut();
+      if (exposed && lampOpen) this.say("E1-K02-PASS", { interrupt: true, delaySeconds: 1.85 });
     }
 
     // Blood-Red Lethal Pursuit Lock-On: relentless outdoor chase with terrifying horror shriek & sting
@@ -586,8 +632,9 @@ export class KrasueEncounter {
       this.chaseCryIn = 1.65;
       this.lastPhase = "press";
       this.villageAudio?.playScare("krasueChase", this.brain.position);
-      this.cry("sting", 0.98);
+      this.cry("sting", 0.88);
       g.atmosphere.scare();
+      this.say("E1-K03-HUNT", { interrupt: true, delaySeconds: 1.95 });
     }
 
     // Clean evasion feedback when Sora slips under a roof or hides still in the dark
@@ -599,6 +646,10 @@ export class KrasueEncounter {
       // She laughs as she loses her: not over, only for now.
       this.villageAudio?.play("krasueLaugh", this.brain.position, 0.85, 0.94);
       this.laughIn = 9 + Math.random() * 6;
+      this.say(exposed ? "E1-K04-ESCAPE-DARK" : "E1-K05-ESCAPE-ROOF", {
+        delaySeconds: 1.65,
+        yieldIfActive: true,
+      });
     }
 
     // Caught in the open paddies by the blood-red Krasue -> cinematic jumpscare & shelter recovery
@@ -643,12 +694,12 @@ export class KrasueEncounter {
     const { hunt, position, elapsed } = this.brain;
     const phase = this.brain.hunting ? hunt.phase : null;
     if (phase && hunt.found !== this.lastFound) {
-      // Sora stirred.
+      // Sora stirred: Krasue locks onto her immediately with the ghost-spotted detection alert.
       this.lastFound = hunt.found;
       this.screamAt = elapsed;
-      this.stab?.play();
-      this.cry("shriek", 1, 1.06);
-      this.villageAudio?.play("krasueShriek", position, 1.1, 1.05);
+      this.villageAudio?.playScare("detected", position);
+      this.cry("shriek", 0.92, 1.05);
+      this.villageAudio?.play("krasueShriek", position, 0.92, 1.04);
       this.game.atmosphere.scare();
       this.chaseCryIn = 2.2;
     }
@@ -657,7 +708,7 @@ export class KrasueEncounter {
     this.lastPhase = phase;
     if (phase === "surge") {
       this.screamAt = elapsed + 0.35;
-      this.cry("snarl", 1, 0.96 + Math.random() * 0.1);
+      this.cry("snarl", 0.9, 0.96 + Math.random() * 0.1);
       this.chaseCryIn = Math.max(this.chaseCryIn, 1.8);
     } else if (phase === "vanish") {
       // All of it, the rain too.
@@ -666,8 +717,8 @@ export class KrasueEncounter {
     } else if (phase === "burst") {
       this.screamAt = elapsed;
       this.stab?.play();
-      this.cry("burst", 1.1);
-      this.villageAudio?.play("krasueShriek", position, 1.2, 1.02);
+      this.cry("burst", 0.94);
+      this.villageAudio?.play("krasueShriek", position, 0.95, 1.02);
       this.game.atmosphere.scare();
       this.chaseCryIn = 2.6;
     } else if (phase === "search") {
@@ -734,17 +785,17 @@ export class KrasueEncounter {
 
     const pos = this.brain.position;
     if (dist > 13) {
-      this.villageAudio?.play("krasueLaugh", pos, hunting ? 1.15 : 0.85, 1.02);
+      this.villageAudio?.play("krasueLaugh", pos, hunting ? 0.95 : 0.8, 1.02);
       this.chaseCryIn = 3.2 + Math.random() * 1.4;
     } else if (dist > 5.5) {
       this.screamAt = this.brain.elapsed;
-      if (Math.random() < 0.5) this.cry("shriek", hunting ? 1 : 0.78, 0.95 + Math.random() * 0.12);
-      else this.villageAudio?.play("krasueShriek", pos, hunting ? 1.15 : 0.92, 1.04);
+      if (Math.random() < 0.5) this.cry("shriek", hunting ? 0.92 : 0.74, 0.95 + Math.random() * 0.12);
+      else this.villageAudio?.play("krasueShriek", pos, hunting ? 0.95 : 0.84, 1.04);
       this.chaseCryIn = 2.5 + Math.random() * 1.2;
     } else {
       const side: -1 | 1 = Math.random() < 0.5 ? 1 : -1;
-      this.villageAudio?.play("ghostRattle", pos, 1.1, 0.95 + Math.random() * 0.1);
-      this.villageAudio?.playNearEar?.("preayBreath", eye, this.forward, side, 0.65, 1.05, 0.96);
+      this.villageAudio?.play("krasueHiss", pos, 0.92, 0.95 + Math.random() * 0.1);
+      this.villageAudio?.playNearEar?.("preayBreath", eye, this.forward, side, 0.65, 0.9, 0.96);
       this.chaseCryIn = 1.7 + Math.random() * 0.7;
     }
   }
@@ -814,7 +865,7 @@ export class KrasueEncounter {
       if (this.maw) this.maw.play();
       else this.villageAudio?.playScare("krasueCaught", eye);
       await after(MAW.strikes);
-      this.villageAudio?.play("krasueShriek", eye, 1.2, 0.94);
+      this.villageAudio?.play("krasueShriek", eye, 0.94, 0.94);
       g.atmosphere.scare();
 
       // The picture and the sound end together, and then there is nothing at all for a moment.
@@ -846,11 +897,29 @@ export class KrasueEncounter {
       }
       this.recovering = false;
     }
+    this.say("E1-K06-RECOVER", { yieldIfActive: true });
   }
 
-  private say(id: VillageLineId): void {
+  /** Verifies no solid house wall, roof, or barn blocks Sora's view of the Krasue. */
+  private hasClearSight(eye: Vector3, target: Vector3): boolean {
+    const delta = target.subtract(eye);
+    const dist = delta.length();
+    if (dist < 1.2) return true;
+    const pickWithRay = this.game.scene?.pickWithRay;
+    if (typeof pickWithRay !== "function") return true;
+    const ray = new Ray(eye, delta.scale(1 / dist), dist - 0.9);
+    const hit = pickWithRay.call(this.game.scene, ray, (m) => {
+      if (!m.isEnabled() || !m.isVisible || m.visibility <= 0.1) return false;
+      return !/krasue|hand|lamp|lantern|rain|mist|fog|sky|leaf|leaves|palm|banana|grass|paddy|flora|pickup_hit/i.test(
+        m.name,
+      );
+    });
+    return !hit?.hit;
+  }
+
+  private say(id: VillageLineId, options?: VillageSayOptions): void {
     if (this.voice) {
-      void this.voice.say(id);
+      void this.voice.say(id, options);
       return;
     }
     const line = VILLAGE_DIALOGUE[id];
@@ -875,20 +944,20 @@ export class KrasueEncounter {
       hum.spatial.position = this.brain.position.clone();
       hum.spatial.update?.();
       const prox = Math.max(0.14, Math.min(1, (54 - dist) / 42));
-      const urgency = hunting ? 1.35 : 0.6 + this.brain.redness * 0.55;
+      const urgency = hunting ? 1.2 : 0.58 + this.brain.redness * 0.45;
       hum.playbackRate = hunting
-        ? 1.12 + Math.min(0.18, Math.max(0, (16 - dist) / 80))
-        : 0.92 + this.brain.redness * 0.24;
+        ? 1.1 + Math.min(0.16, Math.max(0, (16 - dist) / 80))
+        : 0.92 + this.brain.redness * 0.2;
       // At the stupas it is her feeding that is heard, and then nothing.
       const part = this.brain.feasting ? (this.brain.feast.secret ? 0 : 0.4) : searching ? 0.3 : 1;
-      this.fadeHum(dt, Math.min(1.12, 0.52 * prox * urgency) * part);
+      this.fadeHum(dt, Math.min(0.86, 0.48 * prox * urgency) * part);
     }
     if (lament) {
       lament.spatial.position = this.brain.position.clone();
       lament.spatial.update?.();
       const near = Math.max(0.2, Math.min(1, (36 - dist) / 28));
-      const target = hunting ? Math.min(1.05, 0.58 + near * 0.52) : approaching ? near * 0.55 : 0;
-      lament.playbackRate = hunting ? 1.02 + near * 0.22 : 0.96;
+      const target = hunting ? Math.min(0.72, 0.42 + near * 0.36) : approaching ? near * 0.42 : 0;
+      lament.playbackRate = hunting ? 1.16 + near * 0.18 : 1.06;
       this.fadeLament(dt, target);
     }
   }

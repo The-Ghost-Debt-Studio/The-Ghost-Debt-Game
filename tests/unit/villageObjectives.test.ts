@@ -75,6 +75,31 @@ describe("villageObjectives", () => {
     expect(well[1].done).toBe(true);
     expect(well[2].done).toBe(false);
 
+    // Hauled well -> physical pendulum & bowl of well water appear on the rim to collect
+    flags.set("ep1.puzzle.well.weightAttached", true);
+    flags.set("ep1.puzzle.well.hookAttached", true);
+    flags.set("ep1.puzzle.well.hauled", true);
+    const wellHauled = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(wellHauled[3].done).toBe(true); // haul done
+    expect(wellHauled[4].done).toBe(false); // pendulum not taken yet
+    expect(wellHauled[5].done).toBe(false); // water bowl not taken yet
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.wellCollect");
+    inventory.add("clock_pendulum");
+    const wellPartialCollect = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(wellPartialCollect[4].done).toBe(true);
+    expect(wellPartialCollect[5].done).toBe(false);
+
     // Three compound wards
     flags.set("ep1.puzzle.well.complete", true);
     flags.set("ep1.puzzle.ward.neakta", true);
@@ -210,10 +235,22 @@ describe("villageObjectives", () => {
       const read = { "ep1.walker.complete": true, "ep1.journalB.read": true };
       expect(at(read).hint).toBe("guide.ep1.coffin");
       expect(at(read).lines).toHaveLength(2);
-      const ash = { ...read, "ep1.portrait.awake": true };
+      const ash = { ...read, "ep1.portrait.awake": true, "ep1.incense.scripted": true };
       expect(at(ash, [], { incenseWarning: 3 }).lines).toHaveLength(3);
       expect(at(ash, [], { incenseWarning: 3 }).hint).toBe("guide.ep1.urgentIncense");
       expect(at(ash, ["incense"], { incenseWarning: 3 }).hint).toBe("guide.ep1.urgentIncenseHeld");
+
+      // Even under a CALM notebook snapshot (incenseWarning: 0), scripted ash must NOT tick done early!
+      const scriptedFlags = new Flags();
+      scriptedFlags.load({ ...act2, ...ash });
+      const scriptedTasks = villageObjectives(scriptedFlags, new Inventory(), calm);
+      expect(scriptedTasks[2].done).toBe(false);
+      expect(scriptedTasks[2].urgent).toBe(true);
+      // Clearing ep1.incense.scripted after actually relighting ticks the checkbox cleanly.
+      scriptedFlags.set("ep1.incense.scripted", false);
+      const relitTasks = villageObjectives(scriptedFlags, new Inventory(), calm);
+      expect(relitTasks[2].done).toBe(true);
+      expect(relitTasks[2].urgent).toBe(false);
     });
 
     it("stays at the chest once its key is spent, until all three things are taken", () => {

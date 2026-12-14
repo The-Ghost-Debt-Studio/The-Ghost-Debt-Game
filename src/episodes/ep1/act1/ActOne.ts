@@ -1,10 +1,10 @@
-import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Material } from "@babylonjs/core/Materials/material";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { Game } from "@/core/Game";
+import { t } from "@/data/strings";
 import { loadArea, type Area } from "@/core/areaLoader";
 import { seededRandom } from "@/audio/synth";
 import { dawnBirds, villageRain } from "@/audio/sounds/nightSounds";
@@ -90,7 +90,7 @@ import { openWalkableShopInteriors } from "../village/openShopInteriors";
 import { buildVillageKhmerProps } from "../village/VillageKhmerProps";
 import { buildFuneralCanopy } from "../village/FuneralCanopy";
 import { applyVillageDetailPass, uprightLadders } from "../village/VillageDetailPass";
-import { HUT_LAMP, HUT_LAMP_FLAME, HUT_LAMP_LIGHT } from "../data/villageHaunts";
+import { HUT_LAMP_FLAME } from "../data/villageHaunts";
 import { applyVillagePropsPass, placeMovedFlames } from "../village/VillagePropsPass";
 import { applyShopDetailPass } from "../village/ShopDetailPass";
 import { addYardGateSolids } from "../village/YardGate";
@@ -198,6 +198,8 @@ export class ActOne {
   private objectivesDirty = true;
   private lastWalkerActive = false;
   private lastLowOilBucket = -1;
+  private lastIncenseWarning = -1;
+  private lastLampBurning: boolean | null = null;
   private readonly thunderTimers = new Set<ReturnType<typeof setTimeout>>();
   private readonly upstairsInterior: Mesh[] = [];
   private readonly atticInterior: Mesh[] = [];
@@ -337,15 +339,6 @@ export class ActOne {
       },
     });
     placeMovedFlames(this.area.level.flames.values(), movedFlames);
-    const hutLamp = new TransformNode(`light_flame_${HUT_LAMP_LIGHT}`, game.scene);
-    hutLamp.position.copyFrom(HUT_LAMP).addInPlaceFromFloats(-0.02, 0.5, 0.06);
-    this.area.level.flames.set(HUT_LAMP_LIGHT, {
-      name: hutLamp.name,
-      position: hutLamp.position.clone(),
-      yaw: 0,
-      extras: { watts: 20, radius: 9 },
-      node: hutLamp,
-    });
     addYardGateSolids(game.scene);
     const openedShops = openWalkableShopInteriors(game.scene);
     game.scene.onDisposeObservable.addOnce(() => openedShops.dispose());
@@ -542,7 +535,7 @@ export class ActOne {
     this.villageAudio = new VillageAudio(game.audio);
     this.voice = new VillageVoice(game, this.villageAudio);
     this.barnGate = new BarnGate(game, this.area);
-    this.trapdoor = new Trapdoor(game, this.area);
+    this.trapdoor = new Trapdoor(game, this.area, (x, z) => this.border.groundAt(x, z));
     this.vigil = new Vigil(game, this.area, this.lights, this.incense.smoke);
     await this.vigil.load();
 
@@ -560,6 +553,7 @@ export class ActOne {
         !game.paused &&
         !game.cutscene &&
         !this.puzzles?.uiOpen &&
+        !this.betel?.uiOpen &&
         !game.satchel.isOpen &&
         !game.sketchbook?.isOpen,
       (glitched) => {
@@ -653,6 +647,13 @@ export class ActOne {
       {
         // A mistake no longer sets her on Sora: the night gets worse, and stays worse.
         onFenceWardSnapped: () => this.horror.mistake("cord"),
+        onWellTugStart: () => {
+          this.lights.flickerBurst(0.5);
+        },
+        onWellTugFailed: () => {
+          this.lights.flickerBurst(0.65);
+          game.player.jolt?.(0.22);
+        },
         onWardMistake: (_at, station) => this.horror.mistake("ward", station),
         onClockCursed: () => this.horror.mistake("clock"),
         onMilestoneClock: (time, label) => this.clock.announce(time, label, true),
@@ -730,6 +731,14 @@ export class ActOne {
       this.voice,
     );
     this.escape.trapdoorOpen = () => this.trapdoor.isOpen;
+    this.escape.hiding = this.walker.hiding;
+    this.escape.yankWardrobe = (id) => this.walker.models.yankWardrobe(id);
+    this.walker.extraHunted = () =>
+      this.escape.brain.active ||
+      ((game.flags.get("ep1.chest.bronze_token.taken", false) ||
+        game.flags.get("ep1.ritual.ready", false)) &&
+        !game.flags.get("ep1.seal1.broken", false));
+    this.walker.extraInspecting = () => this.escape.inspectingWardrobe;
     this.resolution = new DawnResolution(
       game,
       () => this.beats.captureProgress(),
@@ -767,6 +776,7 @@ export class ActOne {
         !game.cutscene &&
         !game.paused &&
         !this.puzzles.uiOpen &&
+        !this.betel.uiOpen &&
         !game.satchel.isOpen &&
         !(game.sketchbook?.isOpen ?? false) &&
         !game.notebook.isOpen &&
@@ -851,7 +861,7 @@ export class ActOne {
 
   private showFocusHint(id: string): void {
     const game = this.game;
-    if (!this.running || game.cutscene || this.puzzles?.uiOpen) return;
+    if (!this.running || game.cutscene || this.puzzles?.uiOpen || this.betel?.uiOpen) return;
     const direct: Record<string, StringKey> = {
       interact_arrival_note: "hint.village.arrivalNote",
       interact_arrival_phone: "hint.village.arrivalPhone",
@@ -908,6 +918,7 @@ export class ActOne {
       !game.cutscene &&
       !game.paused &&
       !this.puzzles.uiOpen &&
+      !this.betel.uiOpen &&
       !game.satchel.isOpen &&
       !(game.sketchbook?.isOpen ?? false) &&
       !game.notebook.isOpen;
@@ -922,22 +933,30 @@ export class ActOne {
     const lowOilBucket = lowOil ? Math.round(this.vigil.lamp.oil * 40) : -1;
     const lowOilChanged = lowOilBucket !== this.lastLowOilBucket;
     const walkerActive = this.walker.active;
-    if (walkerActive !== this.lastWalkerActive) {
+    const incenseWarning = this.vigil.incense.alive ? this.vigil.incense.warning : 3;
+    const lampBurning = this.vigil.lamp.burning;
+    if (
+      walkerActive !== this.lastWalkerActive ||
+      incenseWarning !== this.lastIncenseWarning ||
+      lampBurning !== this.lastLampBurning
+    ) {
       this.lastWalkerActive = walkerActive;
+      this.lastIncenseWarning = incenseWarning;
+      this.lastLampBurning = lampBurning;
       this.objectivesDirty = true;
     }
     if (!this.objectivesVisible || this.objectivesDirty || lowOilChanged) {
       this.objectivesDirty = false;
       this.objectivesVisible = true;
       this.lastLowOilBucket = lowOilBucket;
-      const incenseWarning = this.vigil.incense.alive ? this.vigil.incense.warning : 3;
       this.objectives.show(
         villageObjectives(game.flags, game.inventory, {
-          lampBurning: this.vigil.lamp.burning,
+          lampBurning,
           lampOil: this.vigil.lamp.oil,
           incenseWarning,
           walkerActive,
         }),
+        { minimal: true, hintCue: t("objective.hintCue") },
       );
     }
   }
@@ -1362,7 +1381,13 @@ export class ActOne {
 
     // Reuse audio buffers already pre-warmed behind the loading screen (or kick off if warmup was skipped).
     const pre = this.warmupAudio ?? this.startPrewarmAudio();
-    void this.voice.preloadIds(["E1-V08-NEAKTA-SHOUT", "E1-V08-NEAKTA"]);
+    void this.voice.preloadIds([
+      "E1-V08-NEAKTA-SHOUT",
+      "E1-V08-NEAKTA",
+      "E1-G08-WHY-KILL",
+      "E1-G09-ROAD-BLACKOUT",
+      "E1-G09-ROAD-SORA",
+    ]);
     void this.voice.preload("arrival");
     void this.voice.preload("act1");
 
@@ -1615,11 +1640,12 @@ export class ActOne {
     this.escape.update(dt);
     this.ritual.update(dt);
 
-    this.horror.update(dt, this.puzzles.uiOpen || this.escape.active || this.krasue.brain.engaged);
+    const modalOpen = this.puzzles.uiOpen || this.betel.uiOpen;
+    this.horror.update(dt, modalOpen || this.escape.active || this.krasue.brain.engaged);
     this.krasue.update(
       dt,
-      this.horror.active || this.puzzles.uiOpen || this.escape.active,
-      this.puzzles.uiOpen,
+      this.horror.active || modalOpen || this.escape.active,
+      modalOpen,
     );
     this.hintGuide.update(dt, !this.horror.active && !this.krasue.brain.hunting);
     this.soundscape.update(dt);
@@ -1642,7 +1668,7 @@ export class ActOne {
       this.hunt.danger,
       this.escape.danger,
     );
-    const uiPaused = game.paused || game.cutscene || this.puzzles.uiOpen || this.resolution.active;
+    const uiPaused = game.paused || game.cutscene || modalOpen || this.resolution.active;
     game.player.chaseAdrenaline = activeDanger;
     const hunter = this.hunter(eye);
     this.chaseMusic.update(dt, { ...hunter, paused: uiPaused });
@@ -1659,7 +1685,7 @@ export class ActOne {
       exhausted: game.player.exhausted,
       sprinting: game.player.sprinting,
       inWardrobe: !!this.walker.hiding.wardrobe,
-      wardrobeDanger: this.walker.inspectingWardrobe,
+      wardrobeDanger: this.walker.inspectingWardrobe || this.escape.inspectingWardrobe,
       holdingBreath: this.walker.hiding.holdingBreath,
       breath: this.walker.hiding.breath,
       danger: activeDanger,

@@ -2,7 +2,7 @@ import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
-import type { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -38,6 +38,9 @@ export interface WellRigHandles {
   ropeMesh: Mesh;
   attachedWeightNode: TransformNode;
   attachedHookNode: TransformNode;
+  pickup: Mesh;
+  wetHairNode: TransformNode;
+  dripDrops: Mesh[];
 }
 
 export interface WardStationHandles {
@@ -1535,6 +1538,55 @@ export class VillagePuzzleModels {
     attachedHookNode.position.set(0, 0.36, 0);
     this.buildGrappleMetal(attachedHookNode, 0.65);
 
+    // Tangled glistening wet black hair draped over the bucket rim once hauled out of the shaft
+    const wetHairNode = new TransformNode(`well_bucket_wet_hair_${this.serial++}`, this.scene);
+    wetHairNode.parent = bucketNode;
+    const wetHairMat = this.mat("well_wet_hair", "#070607", 0.14, 0.08);
+    const hairAngles = [-0.55, -0.28, -0.05, 0.18, 0.42, 0.68, 0.95];
+    for (let i = 0; i < hairAngles.length; i++) {
+      const a = hairAngles[i];
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      const drop = 0.08 + (i % 3) * 0.045;
+      this.tube(
+        wetHairNode,
+        `well_wet_hair_strand_${i}`,
+        [
+          [c * 0.11, 0.11, s * 0.11],
+          [c * 0.168, 0.185, s * 0.168],
+          [c * 0.186, 0.145, s * 0.186],
+          [c * 0.182, 0.145 - drop * 0.55, s * 0.182],
+          [c * 0.174, 0.145 - drop, s * 0.174],
+        ],
+        0.0055,
+        wetHairMat,
+        6,
+      );
+    }
+    wetHairNode.setEnabled(false);
+
+    // Glossy water droplets dripping off the raised bucket bottom back into the well shaft
+    const dropMat = this.mat("well_water_drop", "#7aa0a8", 0.05, 0.1, "#1c3035");
+    dropMat.alpha = 0.68;
+    dropMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    const dripDrops: Mesh[] = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      const r = 0.05 + (i % 2) * 0.055;
+      const drop = CreateSphere(
+        `well_drip_${this.serial++}`,
+        { diameter: 1, segments: 6 },
+        this.scene,
+      );
+      drop.scaling.set(0.011, 0.032, 0.011);
+      drop.position.set(Math.cos(a) * r, -0.22, Math.sin(a) * r);
+      drop.material = dropMat;
+      drop.isPickable = false;
+      drop.parent = bucketNode;
+      drop.setEnabled(false);
+      dripDrops.push(drop);
+    }
+
     this.cyl(root, "well_rope_lashing", 0.054, 0.082, [0, ropeTopLocal, 0], rope, undefined, 14);
 
     const initialLen = Math.max(0.25, ropeTopLocal - 0.64);
@@ -1563,9 +1615,407 @@ export class VillagePuzzleModels {
     pickup.visibility = 0;
     mergeRigidHierarchy(attachedWeightNode);
     mergeRigidHierarchy(attachedHookNode);
-    mergeRigidHierarchy(bucketNode, { skip: (m) => m.isDescendantOf(attachedHookNode) });
+    mergeRigidHierarchy(wetHairNode);
+    mergeRigidHierarchy(bucketNode, {
+      skip: (m) =>
+        m.isDescendantOf(attachedHookNode) ||
+        m.isDescendantOf(wetHairNode) ||
+        dripDrops.includes(m as Mesh),
+    });
 
-    return { sweepNode, bucketNode, ropeMesh, attachedWeightNode, attachedHookNode };
+    return {
+      sweepNode,
+      bucketNode,
+      ropeMesh,
+      attachedWeightNode,
+      attachedHookNode,
+      pickup,
+      wetHairNode,
+      dripDrops,
+    };
+  }
+
+  /**
+   * 1932 colonial rosewood & turned-brass regulator wall-clock pendulum recovered from the well:
+   * real CC0 scanned antique brass patina, rosewood central spine, forged steel suspension hook,
+   * lathe-turned double-convex brass bob with stepped bezel, and threaded bottom rating nut.
+   */
+  buildWellPendulumPickup(root: TransformNode): void {
+    const brass = this.pbrWebpMat(
+      "well_pendulum_brass_pbr",
+      "aged_brass_patina_bc",
+      "aged_brass_patina_n",
+      {
+        uScale: 2.0,
+        vScale: 2.0,
+        albedoHex: "#cfa95c",
+        roughness: 0.25,
+        metallic: 0.9,
+        bumpLevel: 1.05,
+        clearCoat: 0.28,
+        clearCoatRough: 0.22,
+      },
+    );
+    const darkBronze = this.pbrWebpMat(
+      "well_pendulum_bronze_pbr",
+      "aged_brass_patina_bc",
+      "aged_brass_patina_n",
+      {
+        uScale: 2.4,
+        vScale: 2.4,
+        albedoHex: "#7c5f32",
+        roughness: 0.42,
+        metallic: 0.84,
+        bumpLevel: 1.25,
+        clearCoat: 0.16,
+        clearCoatRough: 0.34,
+      },
+    );
+    const rosewood = this.pbrWebpMat(
+      "well_pendulum_rosewood_pbr",
+      "prop_teak_aged_bc",
+      "prop_teak_aged_n",
+      {
+        uScale: 1.5,
+        vScale: 1.5,
+        albedoHex: "#5d3b27",
+        roughness: 0.58,
+        metallic: 0.02,
+        bumpLevel: 1.15,
+        clearCoat: 0.24,
+        clearCoatRough: 0.32,
+      },
+    );
+    const forgedSteel = this.pbrWebpMat(
+      "well_pendulum_steel_pbr",
+      "forged_iron_bc",
+      "forged_iron_n",
+      {
+        uScale: 2.0,
+        vScale: 2.0,
+        albedoHex: "#52504e",
+        roughness: 0.44,
+        metallic: 0.88,
+        bumpLevel: 1.1,
+      },
+    );
+
+    const prop = new TransformNode(`well_pendulum_mesh_${this.serial++}`, this.scene);
+    prop.parent = root;
+    // Seated cleanly flush on the brick coping (lenticular bob half-thickness ~0.019 m)
+    prop.position.set(0, 0.019, 0);
+    prop.rotation.set(0.015, 0.22, -0.015);
+
+    // Central colonial rosewood shaft spine (matching the upstairs rosewood wall clock)
+    this.box(prop, "well_pendulum_spine", [0.011, 0.008, 0.255], [0, 0.001, -0.028], rosewood);
+
+    // Slender flanking turned-brass lyre rods
+    for (const sx of [-0.017, 0.017]) {
+      this.cyl(
+        prop,
+        "well_pendulum_lyre_rod",
+        0.0052,
+        0.225,
+        [sx, 0, -0.032],
+        brass,
+        [Math.PI / 2, 0, 0],
+        14,
+      );
+      // Tiny decorative end collars where each lyre rod meets the bridges
+      for (const cz of [-0.142, 0.056]) {
+        this.cyl(
+          prop,
+          "well_pendulum_rod_collar",
+          0.0085,
+          0.008,
+          [sx, 0, cz],
+          darkBronze,
+          [Math.PI / 2, 0, 0],
+          12,
+        );
+      }
+    }
+
+    // Two sculpted bronze lyre cross-bridges + upper regulation collar
+    for (const [bz, w] of [
+      [-0.142, 0.044],
+      [-0.042, 0.046],
+      [0.056, 0.048],
+    ] as const) {
+      this.box(prop, "well_pendulum_bridge", [w, 0.0095, 0.011], [0, 0.001, bz], darkBronze);
+      this.box(prop, "well_pendulum_bridge_trim", [w * 0.82, 0.0115, 0.005], [0, 0.001, bz], brass);
+    }
+
+    // Forged steel upper suspension spring bar + crisp mounting eyelet loop
+    this.box(prop, "well_pendulum_spring_tab", [0.008, 0.003, 0.028], [0, 0.001, -0.165], forgedSteel);
+    const eyelet = CreateTorus(
+      `well_pendulum_eyelet_${this.serial++}`,
+      { diameter: 0.022, thickness: 0.0042, tessellation: 20 },
+      this.scene,
+    );
+    eyelet.position.set(0, 0.001, -0.184);
+    eyelet.material = forgedSteel;
+    eyelet.parent = prop;
+
+    // Lathe-turned double-convex lenticular antique brass bob (clean 40-segment profile)
+    const bob = this.lathe(
+      prop,
+      "well_pendulum_bob",
+      [
+        [0.0, -0.018],
+        [0.026, -0.017],
+        [0.05, -0.0135],
+        [0.066, -0.0075],
+        [0.072, -0.0025],
+        [0.072, 0.0025],
+        [0.066, 0.0075],
+        [0.05, 0.0135],
+        [0.026, 0.017],
+        [0.0, 0.018],
+      ],
+      [0, 0.001, 0.116],
+      brass,
+      40,
+    );
+    bob.isPickable = true;
+
+    // Outer stepped antique bronze bezel lip + subtle concentric center medallion ring
+    const bobBezel = CreateTorus(
+      `well_pendulum_bezel_${this.serial++}`,
+      { diameter: 0.143, thickness: 0.0068, tessellation: 36 },
+      this.scene,
+    );
+    bobBezel.position.set(0, 0.001, 0.116);
+    bobBezel.material = darkBronze;
+    bobBezel.parent = prop;
+
+    const bobInnerRing = CreateTorus(
+      `well_pendulum_medallion_${this.serial++}`,
+      { diameter: 0.092, thickness: 0.0032, tessellation: 32 },
+      this.scene,
+    );
+    bobInnerRing.position.set(0, 0.0125, 0.116);
+    bobInnerRing.material = darkBronze;
+    bobInnerRing.parent = prop;
+
+    // Threaded steel rating spindle + knurled brass rating nut + turned finial tip
+    this.cyl(
+      prop,
+      "well_pendulum_spindle",
+      0.0055,
+      0.036,
+      [0, 0.001, 0.194],
+      forgedSteel,
+      [Math.PI / 2, 0, 0],
+      12,
+    );
+    this.cyl(
+      prop,
+      "well_pendulum_rating_nut",
+      0.017,
+      0.013,
+      [0, 0.001, 0.195],
+      brass,
+      [Math.PI / 2, 0, 0],
+      18,
+    );
+    this.cyl(
+      prop,
+      "well_pendulum_finial",
+      0.009,
+      0.012,
+      [0, 0.001, 0.21],
+      darkBronze,
+      [Math.PI / 2, 0, 0],
+      14,
+    );
+
+    const hit = this.box(
+      root,
+      "well_pendulum_hit",
+      [0.42, 0.32, 0.44],
+      [0, 0.12, 0],
+      brass,
+    );
+    hit.visibility = 0;
+    mergeRigidHierarchy(prop);
+  }
+
+  /**
+   * Handcrafted antique Khmer hammered bronze/brass offering bowl (`ផ្តិល`) brimming with
+   * deep, still, mirror-dark well water (real scanned aged-brass patina PBR + subtle procedural
+   * liquid depth & micro-ripple surface, zero cartoon painted rings).
+   */
+  buildWellWaterBowlPickup(root: TransformNode): void {
+    const bowlBrass = this.pbrWebpMat(
+      "well_bowl_brass_pbr",
+      "aged_brass_patina_bc",
+      "aged_brass_patina_n",
+      {
+        uScale: 2.4,
+        vScale: 2.4,
+        albedoHex: "#ba914d",
+        roughness: 0.34,
+        metallic: 0.86,
+        bumpLevel: 1.3,
+        clearCoat: 0.24,
+        clearCoatRough: 0.26,
+      },
+    );
+    const bowlTrim = this.pbrWebpMat(
+      "well_bowl_trim_pbr",
+      "aged_brass_patina_bc",
+      "aged_brass_patina_n",
+      {
+        uScale: 3.0,
+        vScale: 3.0,
+        albedoHex: "#7b5e30",
+        roughness: 0.44,
+        metallic: 0.82,
+        bumpLevel: 1.4,
+      },
+    );
+    const wetInnerBrass = this.pbrWebpMat(
+      "well_bowl_wet_inner_pbr",
+      "aged_brass_patina_bc",
+      "aged_brass_patina_n",
+      {
+        uScale: 2.2,
+        vScale: 2.2,
+        albedoHex: "#5d4624",
+        roughness: 0.16,
+        metallic: 0.84,
+        bumpLevel: 0.9,
+        clearCoat: 0.72,
+        clearCoatRough: 0.08,
+      },
+    );
+
+    // Photorealistic still dark well water with subtle radial depth gradient & fine micro-ripples
+    let darkWater = this.mats.get("well_bowl_water_real");
+    if (!darkWater) {
+      darkWater = new PBRMaterial("M_vp_well_bowl_water_real", this.scene);
+      const tex = new DynamicTexture("T_vp_well_water_bc", 256, this.scene, true);
+      const ctx = tex.getContext();
+      const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 126);
+      grad.addColorStop(0.0, "#030709");
+      grad.addColorStop(0.58, "#060e12");
+      grad.addColorStop(0.86, "#0b171b");
+      grad.addColorStop(0.96, "#16262a");
+      grad.addColorStop(1.0, "#0a1112");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+      // Very faint natural specular micro-disturbance (barely perceptible stillness, never a cartoon ring)
+      ctx.strokeStyle = "rgba(180, 210, 215, 0.045)";
+      ctx.lineWidth = 1.5;
+      for (const r of [42, 74, 102]) {
+        ctx.beginPath();
+        ctx.arc(128, 128, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      tex.update();
+      this.textures.push(tex);
+      darkWater.albedoTexture = tex;
+      darkWater.albedoColor = new Color3(0.85, 0.92, 0.96);
+      darkWater.roughness = 0.03;
+      darkWater.metallic = 0.08;
+      darkWater.clearCoat.isEnabled = true;
+      darkWater.clearCoat.intensity = 1.0;
+      darkWater.clearCoat.roughness = 0.02;
+      darkWater.maxSimultaneousLights = 8;
+      this.mats.set("well_bowl_water_real", darkWater);
+    }
+
+    const prop = new TransformNode(`well_water_bowl_mesh_${this.serial++}`, this.scene);
+    prop.parent = root;
+
+    // 40-segment authentic Khmer footed bronze `Phtel` outer profile with stepped foot & graceful belly
+    this.lathe(
+      prop,
+      "well_water_bowl_outer",
+      [
+        [0.0, 0.0],
+        [0.058, 0.0],
+        [0.062, 0.008],
+        [0.056, 0.015],
+        [0.047, 0.022],
+        [0.068, 0.035],
+        [0.094, 0.058],
+        [0.106, 0.082],
+        [0.111, 0.099],
+        [0.106, 0.105],
+        [0.099, 0.101],
+      ],
+      [0, 0, 0],
+      bowlBrass,
+      40,
+    );
+
+    // Darkened wet interior wall lining above and below the water meniscus
+    this.lathe(
+      prop,
+      "well_water_bowl_inner",
+      [
+        [0.099, 0.101],
+        [0.094, 0.086],
+        [0.084, 0.056],
+        [0.05, 0.024],
+        [0.0, 0.022],
+      ],
+      [0, 0, 0],
+      wetInnerBrass,
+      40,
+    );
+
+    // Subtle antique patinated bronze waist bead & turned rim beading
+    const footBand = CreateTorus(
+      `well_water_bowl_foot_band_${this.serial++}`,
+      { diameter: 0.096, thickness: 0.006, tessellation: 32 },
+      this.scene,
+    );
+    footBand.position.y = 0.022;
+    footBand.material = bowlTrim;
+    footBand.parent = prop;
+
+    const shoulderBand = CreateTorus(
+      `well_water_bowl_shoulder_band_${this.serial++}`,
+      { diameter: 0.21, thickness: 0.0055, tessellation: 36 },
+      this.scene,
+    );
+    shoulderBand.position.y = 0.083;
+    shoulderBand.material = bowlTrim;
+    shoulderBand.parent = prop;
+
+    const rim = CreateTorus(
+      `well_water_bowl_rim_${this.serial++}`,
+      { diameter: 0.214, thickness: 0.0085, tessellation: 40 },
+      this.scene,
+    );
+    rim.position.y = 0.102;
+    rim.material = bowlBrass;
+    rim.parent = prop;
+
+    // Still, mirror-dark well water disc tucked flush against the wet interior wall
+    this.cyl(
+      prop,
+      "well_water_bowl_liquid",
+      0.191,
+      0.004,
+      [0, 0.087, 0],
+      darkWater,
+      undefined,
+      40,
+    );
+
+    const hit = this.box(
+      root,
+      "well_water_bowl_hit",
+      [0.42, 0.34, 0.42],
+      [0, 0.14, 0],
+      bowlBrass,
+    );
+    hit.visibility = 0;
+    mergeRigidHierarchy(prop);
   }
 
   buildWellWeight(root: TransformNode): void {

@@ -124,6 +124,11 @@ export class CloseUpStage {
     return this.scene.pick(...this.pixel(u, v)).pickedMesh;
   }
 
+  /** World picking ray through a point given as shares of the screen's width and height. */
+  ray(u: number, v: number) {
+    return this.scene.createPickingRay(...this.pixel(u, v), null, this.camera);
+  }
+
   /** Where the line of sight through a point meets the plane at depth `z`. */
   onPlane(u: number, v: number, z: number): [x: number, y: number] {
     const ray = this.scene.createPickingRay(...this.pixel(u, v), null, this.camera);

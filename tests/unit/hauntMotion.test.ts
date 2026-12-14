@@ -3,7 +3,14 @@ import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
 import { describe, expect, it } from "vitest";
-import { DOORWAY_TIMES, FLASH_TIMES, PACE, walkwayStands } from "@/episodes/ep1/data/villageHaunts";
+import {
+  DOORWAY_TIMES,
+  FLASH_TIMES,
+  HOUSE_FLOOR,
+  PACE,
+  WALKWAY_TIMES,
+  walkwayStands,
+} from "@/episodes/ep1/data/villageHaunts";
 import { taxiElectrics, taxiPass, taxiPassBeat } from "@/episodes/ep1/travel/taxiApparitions";
 import { easeDim } from "@/render/look";
 import { gutter, swell } from "@/shared/motion/flicker";
@@ -134,9 +141,11 @@ describe("Sora's line of sight", () => {
     expect(behindLeaves(eye, { x: 0, y: 12, z: 10 }, [plant])).toBe(false);
   });
 
-  it("puts the woman on the walkway where Sora is looking", () => {
+  it("puts the woman grounded on the walkway boards where Sora is looking", () => {
     const [first] = walkwayStands({ x: 14, z: -8 }, { x: 0, z: -1 });
     expect(first.x).toBe(14);
+    expect(first.y).toBe(HOUSE_FLOOR);
+    expect(WALKWAY_TIMES.floats).toBe(0);
     expect(walkwayStands({ x: 14, z: -8 }, { x: 0, z: 1 })).toHaveLength(0);
   });
 });

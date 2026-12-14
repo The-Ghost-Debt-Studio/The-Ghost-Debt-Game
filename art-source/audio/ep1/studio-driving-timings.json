@@ -58,86 +58,86 @@
       "key": "taxi_driver_1",
       "asset": "vo_taxi_driver_km_1",
       "role": "driver",
-      "clip": 3.53,
-      "envelope": "594147670396924832888740000000650388676764095606793675100"
+      "clip": 3.61,
+      "envelope": "4770268670383817429779530000001704976465154618772097936520"
     },
     {
       "key": "taxi_sora_1",
       "asset": "vo_taxi_sora_km_1",
       "role": "sora",
-      "clip": 4.82
+      "clip": 4.35
     },
     {
       "key": "taxi_driver_2",
       "asset": "vo_taxi_driver_km_2",
       "role": "driver",
-      "clip": 3.47,
-      "envelope": "59008355463725127873000000421633509353294585192866055542"
+      "clip": 3.72,
+      "envelope": "383000039337062554301577620000066265053393609362841920555200"
     },
     {
       "key": "taxi_sora_2",
       "asset": "vo_taxi_sora_km_2",
       "role": "sora",
-      "clip": 3.87
+      "clip": 4.0
     },
     {
       "key": "taxi_driver_3",
       "asset": "vo_taxi_driver_km_3",
       "role": "driver",
-      "clip": 4.53,
-      "envelope": "5973000000037031079238137170460372628666007674100000049518685748597532100"
+      "clip": 3.42,
+      "envelope": "2994766436522927863167652000000701453546956730654566200"
     },
     {
       "key": "taxi_sora_3",
       "asset": "vo_taxi_sora_km_3",
       "role": "sora",
-      "clip": 2.32
+      "clip": 2.18
     },
     {
       "key": "taxi_driver_4",
       "asset": "vo_taxi_driver_km_4",
       "role": "driver",
-      "clip": 4.27,
-      "envelope": "000000038309703966443000000009059557585887406538806864078530005886100"
+      "clip": 3.44,
+      "envelope": "0493097755253156641000008546667494797165781962765187510"
     },
     {
       "key": "taxi_sora_4",
       "asset": "vo_taxi_sora_km_4",
       "role": "sora",
-      "clip": 1.75
+      "clip": 1.34
     },
     {
       "key": "taxi_sora_5",
       "asset": "vo_taxi_sora_km_5",
       "role": "sora",
-      "clip": 4.09
+      "clip": 3.87
     },
     {
       "key": "taxi_driver_5",
       "asset": "vo_taxi_driver_km_5",
       "role": "driver",
-      "clip": 3.73,
-      "envelope": "395171606361277640000001894446823605388000055905427536713930"
+      "clip": 2.91,
+      "envelope": "34491916565564427775100018907079609156754036200"
     },
     {
       "key": "taxi_sora_6",
       "asset": "vo_taxi_sora_km_6",
       "role": "sora",
-      "clip": 3.27
+      "clip": 3.6
     },
     {
       "key": "taxi_driver_6",
       "asset": "vo_taxi_driver_km_6",
       "role": "driver",
-      "clip": 3.3,
-      "envelope": "27882480770268630000196052781390263717863669435107620"
+      "clip": 3.55,
+      "envelope": "575522972501444200008905326572077648070693608794273138510"
     },
     {
       "key": "taxi_driver_7",
       "asset": "vo_taxi_driver_km_7",
       "role": "driver",
-      "clip": 4.26,
-      "envelope": "495831762781705642000017818928815532166547377951000097565927837574200"
+      "clip": 3.97,
+      "envelope": "5467276792891505149663000000991871635225623530945498196485874100"
     }
   ]
 }

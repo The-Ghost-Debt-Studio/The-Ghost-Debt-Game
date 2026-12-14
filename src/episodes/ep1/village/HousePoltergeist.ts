@@ -205,13 +205,13 @@ export class HousePoltergeist {
     let ends = -1;
     const hit = (t: number, heavy: boolean) => {
       hits.push({ at: t, heavy });
-      this.villageAudio?.play(heavy ? "doorPound" : "knock", DOOR_KNOCK_SPOT, heavy ? 1.35 : 1.15);
+      this.villageAudio?.play(heavy ? "doorPound" : "knock", DOOR_KNOCK_SPOT, heavy ? 0.92 : 0.84);
       this.emitDust(
         new Vector3(DOOR_KNOCK_SPOT.x - 0.08, DOOR_KNOCK_SPOT.y + 0.72, DOOR_KNOCK_SPOT.z),
         heavy ? 30 : 12,
       );
       if (!heavy) return;
-      this.villageAudio?.play("doorLatch", DOOR_KNOCK_SPOT, 1.1);
+      this.villageAudio?.play("doorLatch", DOOR_KNOCK_SPOT, 0.86);
       this.lights?.flickerBurst(0.5);
     };
     const blows = [0.45, 0.95, 1.4];
@@ -264,10 +264,10 @@ export class HousePoltergeist {
     this.runs.push((t) => {
       const elapsed = t - start;
       while (fired < hits.length && elapsed >= hits[fired]) {
-        if (fired < 2) this.villageAudio?.play("panelTap", WARDROBE_KNOCK_SPOT, 1.3);
+        if (fired < 2) this.villageAudio?.play("panelTap", WARDROBE_KNOCK_SPOT, 0.88);
         else {
-          this.villageAudio?.play("doorPound", WARDROBE_KNOCK_SPOT, 1.25);
-          this.villageAudio?.play("doorCreak", WARDROBE_KNOCK_SPOT, 0.9);
+          this.villageAudio?.play("doorPound", WARDROBE_KNOCK_SPOT, 0.9);
+          this.villageAudio?.play("doorCreak", WARDROBE_KNOCK_SPOT, 0.78);
           this.lights?.flickerBurst(0.5);
         }
         fired++;
@@ -313,8 +313,8 @@ export class HousePoltergeist {
       const elapsed = t - start;
       if (!creaked) {
         creaked = true;
-        this.villageAudio?.play("lockClick", hung, 1.3);
-        this.villageAudio?.play("woodCreak", hung, 1.2);
+        this.villageAudio?.play("lockClick", hung, 0.88);
+        this.villageAudio?.play("woodCreak", hung, 0.85);
       }
       if (dropAt < 0) {
         // Off one side of its nail, swinging on the other: the frame taps the boards.
@@ -341,11 +341,11 @@ export class HousePoltergeist {
       fall.pose(falling, this.photoRoot);
       if (!struck && falling >= fall.lands(0)) {
         struck = true;
-        this.villageAudio?.play("doorPound", onCorner.at, 0.95);
+        this.villageAudio?.play("doorPound", onCorner.at, 0.82);
       }
       if (!broke && falling >= fall.lands(1)) {
         broke = true;
-        this.villageAudio?.play("glassBreak", down, 1.3);
+        this.villageAudio?.play("glassBreak", down, 0.9);
         this.lights?.flickerBurst(0.55);
         this.game.atmosphere.scare();
         this.photoCrackOverlay.setEnabled(true);
@@ -391,8 +391,8 @@ export class HousePoltergeist {
       if (dropAt < 0) {
         if (elapsed >= rattles * 1.3) {
           rattles++;
-          this.villageAudio?.play("woodCreak", shelf, 1.1);
-          this.villageAudio?.play("shrinePlace", shelf, 0.6, 1.3);
+          this.villageAudio?.play("woodCreak", shelf, 0.82);
+          this.villageAudio?.play("shrinePlace", shelf, 0.56, 1.3);
         }
         // Dragged to the edge; there it rocks, half over, by itself.
         Vector3.LerpToRef(from, edge, easeBetween(0, creeps, elapsed), this.bowlRoot.position);
@@ -414,7 +414,7 @@ export class HousePoltergeist {
       // It rings on the boards each time it comes down, less each time.
       while (landed < 3 && falling >= fall.lands(landed)) {
         const at = this.bowlRoot.position.clone();
-        this.villageAudio?.play("shrinePlace", at, [1.35, 0.9, 0.5][landed]);
+        this.villageAudio?.play("shrinePlace", at, [0.92, 0.68, 0.42][landed]);
         if (landed === 0) {
           this.villageAudio?.play("lockClick", at, 0.78);
           this.lights?.flickerBurst(0.42);
@@ -449,16 +449,16 @@ export class HousePoltergeist {
         const f = nextStep / Math.max(1, count - 1);
         const at = Vector3.Lerp(OVERHEAD_STEPS_ROUTE.from, OVERHEAD_STEPS_ROUTE.to, f);
         at.x += (nextStep % 2 === 0 ? -1 : 1) * 0.14;
-        this.villageAudio?.play("wetHeel", at, 1.3);
+        this.villageAudio?.play("wetHeel", at, 0.9);
         if (nextStep % 2 === 1) {
-          this.villageAudio?.play("woodCreak", at, 1.1);
+          this.villageAudio?.play("woodCreak", at, 0.82);
         }
         // Fine ceiling dust sifting down from the rafters overhead
         this.emitDust(new Vector3(at.x, HOUSE_FLOOR - 0.18, at.z), 26);
         nextStep++;
         // The last one stops right over the coffin, and comes down hard.
         if (nextStep === count) {
-          this.villageAudio?.play("doorPound", at, 1);
+          this.villageAudio?.play("doorPound", at, 0.86);
           this.lights?.flickerBurst(0.5);
         }
       }

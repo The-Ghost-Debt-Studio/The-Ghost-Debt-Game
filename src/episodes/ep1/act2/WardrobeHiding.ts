@@ -11,7 +11,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 const ENTER = { atDoors: 0.36, stepIn: 0.42, inside: 0.92, shutFrom: 0.86 } as const;
 /** Getting out: the doors first, then a step out (s). */
 const LEAVE = { stepOut: 0.36, outside: 0.85 } as const;
-const REACH = 1.95;
+const REACH = 2.85;
 
 type Phase = "entering" | "in" | "leaving";
 
@@ -112,6 +112,10 @@ export class WardrobeHiding {
   /** Inside, the doors shut on her. */
   get inside(): boolean {
     return !!this.occupied && this.phase === "in";
+  }
+  /** Currently stepping into the wardrobe while the doors are closing. */
+  get entering(): boolean {
+    return !!this.occupied && this.phase === "entering";
   }
   get concealed(): boolean {
     return (
@@ -219,7 +223,11 @@ export class WardrobeHiding {
 
   private enter(w: HidingWardrobe): void {
     const player = this.game.player;
-    if (Vector3.Distance(player.feet, w.root.position) > REACH) return;
+    if (
+      Math.abs(player.feet.y - w.root.position.y) > 1.2 ||
+      Vector3.Distance(player.feet, w.root.position) > REACH
+    )
+      return;
     this.game.stopInspecting();
     this.game.satchel.close();
     if (this.game.sketchbook?.isOpen) this.game.sketchbook.toggle();

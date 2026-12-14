@@ -2,21 +2,26 @@ import { describe, expect, it } from "vitest";
 import {
   BARBER,
   BARBER_TIMES,
+  BROWNOUT_DURATION,
   type Doing,
   EchoWalk,
   LAMPS,
   SHOPS,
   STEPS,
+  SURGE_DIES,
   Stalk,
   TAILOR,
   barberInside,
   barberNear,
+  blackoutShopAt,
+  brownoutLevel,
   darkAt,
   darkOrder,
   dyingLamp,
   junctionLamp,
   shopAt,
   snipsBetween,
+  surgingLamp,
   tailorNear,
   turnedRound,
 } from "@/episodes/ep1/data/shopHaunts";
@@ -218,5 +223,29 @@ describe("the lamps going out", () => {
     expect(shopAt({ x: 24.56, z: 46.17 })).toBe(7);
     expect(shopAt({ x: 11.64, z: 43.7 })).toBe(5);
     expect(shopAt({ x: -18.24, z: 46.56 })).toBe(6);
+  });
+
+  it("stutters in a street-wide brownout then surges and snaps each shop dark sequentially", () => {
+    // Brownout warning dips sharply below 0.4 and returns to 1 at the boundary.
+    expect(brownoutLevel(0)).toBe(1);
+    expect(brownoutLevel(BROWNOUT_DURATION)).toBe(1);
+    let minDip = 1;
+    for (let t = 0; t <= BROWNOUT_DURATION; t += 0.01) minDip = Math.min(minDip, brownoutLevel(t));
+    expect(minDip).toBeLessThan(0.35);
+
+    // Shop blackout cascade starts at BROWNOUT_DURATION and accelerates toward Sora.
+    expect(blackoutShopAt(0)).toBeCloseTo(BROWNOUT_DURATION, 4);
+    for (let i = 1; i < SHOPS.length; i++) {
+      const gap = blackoutShopAt(i) - blackoutShopAt(i - 1);
+      expect(gap).toBeGreaterThanOrEqual(0.37);
+      if (i > 1) expect(gap).toBeLessThan(blackoutShopAt(i - 1) - blackoutShopAt(i - 2));
+    }
+
+    // Surging electrical cut flares above 1.4x before snapping completely dark at SURGE_DIES.
+    expect(surgingLamp(0)).toBe(1);
+    expect(surgingLamp(SURGE_DIES)).toBe(0);
+    let maxSurge = 0;
+    for (let t = 0; t <= SURGE_DIES; t += 0.005) maxSurge = Math.max(maxSurge, surgingLamp(t));
+    expect(maxSurge).toBeGreaterThan(1.4);
   });
 });

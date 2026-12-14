@@ -3,17 +3,17 @@
   position: fixed;
   z-index: var(--ui-z-hud);
   left: 50%;
-  bottom: 23%;
+  bottom: 19%;
   transform: translateX(-50%);
   box-sizing: border-box;
   width: max-content;
-  max-width: min(38rem, calc(100vw - 6rem));
+  max-width: min(32rem, calc(100vw - 6rem));
   padding: 0;
   border-radius: var(--ui-radius);
   background: none;
   color: var(--ui-text);
-  font-size: var(--ui-hint);
-  line-height: 1.6;
+  font-size: 0.8125rem;
+  line-height: 1.45;
   text-align: center;
   text-wrap: pretty;
   pointer-events: none;
@@ -21,6 +21,15 @@
   transition: opacity var(--ui-motion-fade) ease;
   font-weight: 500;
   text-shadow: var(--ui-smoke-shadow);
+}
+.story-hint.is-guide {
+  bottom: 16%;
+  max-width: min(26rem, calc(100vw - 5rem));
+  font-size: 0.76rem;
+  line-height: 1.4;
+  --smoke-x: 42px;
+  --smoke-y: 14px;
+  --smoke: 0.52;
 }
 .story-hint.shown {
   opacity: 1;
@@ -812,6 +821,66 @@ html[data-touch="true"] .satchel-hud-badge {
 }
 .story-objectives-progress[hidden] {
   display: none;
+}
+/* Minimal village corner checklist: small, quiet, no redundant uppercase header title. */
+.story-objectives.minimal {
+  top: 16px;
+  left: 18px;
+  max-width: 15.5rem;
+  font-size: 0.72rem;
+  line-height: 1.32;
+  --smoke-x: 26px;
+  --smoke-y: 12px;
+  --smoke: 0.42;
+}
+.story-objectives.minimal.shown {
+  opacity: 0.86;
+}
+.story-objectives.minimal li:first-child:not(.sub) {
+  font: 500 0.74rem / 1.35 var(--ui-font-body);
+  letter-spacing: 0.01em;
+  text-transform: none;
+  text-shadow: var(--ui-smoke-shadow);
+  margin-bottom: 0;
+}
+.story-objectives.minimal li.sub {
+  margin-top: 3px;
+  padding-left: 0.9em;
+  line-height: 1.32;
+}
+.story-objectives.minimal li.sub:first-child {
+  margin-top: 0;
+}
+.story-objectives.minimal li.sub::before {
+  top: 0.48em;
+  width: 4px;
+  height: 4px;
+  box-shadow: 0 0 5px rgb(223 168 88 / 0.65);
+}
+.story-objectives-hint-cue {
+  margin-top: 5px;
+  padding-left: 0.9em;
+  color: var(--ui-muted);
+  font-size: 0.65rem;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  opacity: 0.68;
+}
+.story-objectives-hint-cue kbd {
+  font-size: 0.62rem;
+  padding: 0 3px;
+  margin-right: 4px;
+}
+.story-objectives-hint-cue[hidden],
+html[data-touch="true"] .story-objectives-hint-cue {
+  display: none;
+}
+:root:lang(km) .story-objectives.minimal li.sub {
+  margin-top: 4px;
+  line-height: 1.48;
+}
+:root:lang(km) .story-objectives.minimal li.sub::before {
+  top: 0.58em;
 }
 @media (prefers-reduced-motion: reduce) {
   .story-objectives,

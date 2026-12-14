@@ -151,12 +151,12 @@ def measure_lufs(wav_path: Path) -> float:
     return 20.0 * math.log10(rms) - 3.0
 
 
-def master_and_encode(raw_wav: Path, asset_name: str, acoustic: str) -> float:
+def master_and_encode(raw_wav: Path, asset_name: str, acoustic: str, premastered: bool = False) -> float:
     """Apply context-appropriate acoustic EQ/dynamics, exact LUFS normalization, and Opus+AAC encode."""
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     ogg_path = OUT_DIR / f"{asset_name}.ogg"
     m4a_path = OUT_DIR / f"{asset_name}.m4a"
-    if acoustic == "supernatural":
+    if acoustic == "supernatural" and premastered:
         # Cinema pre-mastered WAV (FFT convolution reverb + exact horror mastering already baked in).
         subprocess.run(
             [
@@ -182,39 +182,48 @@ def master_and_encode(raw_wav: Path, asset_name: str, acoustic: str) -> float:
 
     profiles = {
         "close": (
-            "highpass=f=85,lowpass=f=14500,"
-            "equalizer=f=220:t=q:w=1.0:g=1.3,"
-            "equalizer=f=3200:t=q:w=1.3:g=1.0,"
-            "acompressor=threshold=-18dB:ratio=2.2:attack=9:release=110:makeup=1.2",
-            -15.5,
+            "highpass=f=88,lowpass=f=13800,"
+            "equalizer=f=220:t=q:w=1.0:g=1.4,"
+            "equalizer=f=3200:t=q:w=1.3:g=0.4,"
+            "acompressor=threshold=-20dB:ratio=2.0:attack=10:release=120:makeup=1.0",
+            -19.0,
         ),
         "outdoor": (
-            "highpass=f=90,lowpass=f=10500,"
+            "highpass=f=92,lowpass=f=10200,"
             "equalizer=f=230:t=q:w=1.2:g=1.0,"
-            "equalizer=f=2800:t=q:w=1.4:g=0.9,"
-            "acompressor=threshold=-20dB:ratio=2.2:attack=9:release=115:makeup=1.3",
-            -15.5,
+            "equalizer=f=2800:t=q:w=1.4:g=0.4,"
+            "acompressor=threshold=-21dB:ratio=2.0:attack=10:release=120:makeup=1.0",
+            -19.0,
         ),
         "phone": (
             "highpass=f=290,lowpass=f=3400,"
-            "equalizer=f=1350:t=q:w=1.2:g=3.0,"
-            "equalizer=f=2450:t=q:w=1.7:g=1.2,"
-            "acompressor=threshold=-20dB:ratio=3.0:attack=6:release=85:makeup=2.0",
-            -16.0,
+            "equalizer=f=1350:t=q:w=1.2:g=2.6,"
+            "equalizer=f=2450:t=q:w=1.7:g=1.0,"
+            "acompressor=threshold=-20dB:ratio=2.8:attack=6:release=85:makeup=1.8",
+            -18.0,
         ),
         "gramophone": (
             "highpass=f=260,lowpass=f=3400,"
             "equalizer=f=920:t=q:w=1.2:g=2.0,"
-            "equalizer=f=2100:t=q:w=1.4:g=1.0,"
-            "acompressor=threshold=-22dB:ratio=3.0:attack=6:release=95:makeup=2.0",
-            -16.5,
+            "equalizer=f=2100:t=q:w=1.4:g=0.8,"
+            "acompressor=threshold=-22dB:ratio=2.8:attack=6:release=95:makeup=1.8",
+            -18.0,
         ),
         "whisper": (
-            "highpass=f=130,lowpass=f=9800,"
-            "equalizer=f=3400:t=q:w=1.2:g=2.2,"
-            "acompressor=threshold=-26dB:ratio=2.6:attack=6:release=120:makeup=1.8,"
-            "aecho=0.85:0.8:28|58:0.18|0.10",
-            -17.2,
+            "highpass=f=130,lowpass=f=9600,"
+            "equalizer=f=3400:t=q:w=1.2:g=1.6,"
+            "acompressor=threshold=-26dB:ratio=2.4:attack=6:release=120:makeup=1.5,"
+            "aecho=0.85:0.8:28|58:0.16|0.08",
+            -19.0,
+        ),
+        "supernatural": (
+            "highpass=f=135,lowpass=f=8800,"
+            "equalizer=f=280:t=q:w=1.2:g=2.4,"
+            "equalizer=f=2900:t=q:w=1.3:g=2.2,"
+            "acompressor=threshold=-24dB:ratio=2.6:attack=6:release=120:makeup=1.8,"
+            "chorus=0.58:0.76:36|64:0.32|0.22:0.25|0.34:1.6|2.2,"
+            "aecho=0.84:0.78:62|148|290:0.38|0.24|0.13",
+            -16.5,
         ),
     }
     fx, target_lufs = profiles[acoustic]
@@ -238,8 +247,8 @@ def master_and_encode(raw_wav: Path, asset_name: str, acoustic: str) -> float:
             check=True,
         )
         cur_lufs = measure_lufs(shaped)
-        gain_db = max(-14.0, min(18.0, target_lufs - cur_lufs))
-        final_chain = f"volume={gain_db:.2f}dB,alimiter=limit=0.88:attack=4:release=70:level=0"
+        gain_db = max(-16.0, min(16.0, target_lufs - cur_lufs))
+        final_chain = f"volume={gain_db:.2f}dB,alimiter=limit=0.82:attack=4:release=70:level=0"
 
         subprocess.run(
             [
@@ -379,11 +388,11 @@ def generate_segment(
 
 
 def readable_seconds(en_text: str, clip_seconds: float) -> float:
-    """Compute comfortable subtitle display time (>= clip, <= ~2.7 words/s reading pace)."""
+    """Compute tight, comfortable subtitle display time synced closely to the spoken audio."""
     words = len(en_text.split())
-    reading = max(1.9, words / 2.55 + 0.55)
-    # Always hold at least 0.30s past the spoken audio end so the final word never vanishes early.
-    return round(max(clip_seconds + 0.30, reading), 2)
+    reading = max(1.6, words / 2.8 + 0.35)
+    # Hold ~0.25s past spoken audio end so subtitles disappear cleanly with the voice.
+    return round(max(clip_seconds + 0.25, reading), 2)
 
 
 def main() -> None:
@@ -493,7 +502,7 @@ def main() -> None:
             continue
 
         if take.get("premastered") and raw_wav.exists():
-            clip_s = master_and_encode(raw_wav, asset, acoustic)
+            clip_s = master_and_encode(raw_wav, asset, acoustic, premastered=True)
             en_full = " ".join(s["en"] for s in segments)
             km_full = " ".join(s["km"] for s in segments)
             sec = readable_seconds(en_full, clip_s)
@@ -526,8 +535,20 @@ def main() -> None:
         if args.remaster_only and raw_wav.exists() and tid in existing_timings:
             clip_s = master_and_encode(raw_wav, asset, acoustic)
             en_full = " ".join(s["en"] for s in segments)
+            km_full = " ".join(s["km"] for s in segments)
+            existing_timings[tid]["en"] = en_full
+            existing_timings[tid]["km"] = km_full
+            existing_timings[tid]["speaker"] = take["speaker"]
+            existing_timings[tid]["role"] = role
+            existing_timings[tid]["acoustic"] = acoustic
             existing_timings[tid]["clip"] = round(clip_s, 2)
             existing_timings[tid]["seconds"] = readable_seconds(en_full, clip_s)
+            ordered = [existing_timings[t["id"]] for t in takes if t["id"] in existing_timings]
+            TIMINGS_PATH.write_text(
+                json.dumps({"language": manifest["language"], "takes": ordered}, ensure_ascii=False, indent=2)
+                + "\n",
+                encoding="utf-8",
+            )
             print(f"[{idx:02d}/{total}] {tid} remastered ({clip_s:.2f}s)", flush=True)
             continue
 
@@ -536,7 +557,7 @@ def main() -> None:
         p_cache = prompt_caches.get(role)
         direction = role_cfg.get("direction") if p_cache is None else None
         base_seed = int(take.get("seed", 1000 + idx))
-        cfg_val = float(take.get("cfg", 1.46 if role == "mey" else 1.50))
+        cfg_val = float(take.get("cfg", 1.46 if role == "mey" else 2.12))
         seg_gap = float(take.get("pause", SEGMENT_GAP_S))
         prefer_slow = bool(take.get("preferSlow") or (style and ("slow" in style.lower() or "gentle" in style.lower())))
 

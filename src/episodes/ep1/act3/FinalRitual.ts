@@ -14,6 +14,7 @@ import type { Game } from "@/core/Game";
 import type { Area } from "@/core/areaLoader";
 import type { VillageLights } from "../act1/VillageLights";
 import type { VillageVoice } from "../audio/VillageVoice";
+import { ep1AudioUrls } from "../audio/VillageAudio";
 import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 import { RitualProgress, RITUAL_SECONDS } from "./RitualProgress";
 import { RitualShadow } from "./RitualShadow";
@@ -480,33 +481,41 @@ export class FinalRitual {
     if (!a) return;
     const rate = a.context.sampleRate;
     const yieldSlice = () => new Promise<void>((r) => setTimeout(r, 0));
+    const [recBreath, recScreech] = await Promise.all([
+      a.load(ep1AudioUrls("sfx_ep1_preay_breath_1")),
+      a.load(ep1AudioUrls("sfx_ep1_krasue_recoil")),
+    ]);
+    if (this.game.scene.isDisposed) return;
     // Wordless timing stand-in: no invented ceremonial text. Episode 1 plays no chant.
-    const specs: readonly [string, () => Float32Array, Vector3, boolean][] = [
-      ["match", () => matchStrike(rate, seededRandom(1912)), RITUAL_BURNER, false],
-      ["mantra", () => ritualDrone(rate, seededRandom(1913)), RITUAL_BURNER, true],
+    const specs: readonly [string, AudioBuffer | null, () => Float32Array, Vector3, boolean][] = [
+      ["match", null, () => matchStrike(rate, seededRandom(1912)), RITUAL_BURNER, false],
+      ["mantra", null, () => ritualDrone(rate, seededRandom(1913)), RITUAL_BURNER, true],
       [
         "breath",
+        recBreath,
         () => rattlingBreath(rate, seededRandom(1910)),
         CP6_FEET.add(new Vector3(0, 1.55, 0.6)),
         true,
       ],
       [
         "screech",
+        recScreech,
         () => spiritShriek(rate, seededRandom(1914)),
         CP6_FEET.add(new Vector3(0, 1.55, 1)),
         false,
       ],
-      ["wind", () => coldGust(rate, seededRandom(1911)), RITUAL_BURNER, false],
+      ["wind", null, () => coldGust(rate, seededRandom(1911)), RITUAL_BURNER, false],
     ];
-    for (const [id, make, at, loop] of specs) {
+    for (const [id, recorded, make, at, loop] of specs) {
       await yieldSlice();
       if (this.game.scene.isDisposed) return;
       this.sounds.set(
         id,
-        await a.spatialSound(`ritual_${id}`, a.buffer(make(), rate), "threat", at, {
+        await a.spatialSound(`ritual_${id}`, recorded ?? a.buffer(make(), rate), "threat", at, {
+          panning: "HRTF",
           loop,
-          minDistance: 1,
-          volume: 0.65,
+          minDistance: 1.2,
+          volume: 0.68,
         }),
       );
     }
@@ -527,7 +536,7 @@ export class FinalRitual {
 
   private say(id: VillageLineId, position?: Vector3): void {
     if (this.voice) {
-      void this.voice.say(id, position ? { position, volume: 1.08 } : undefined);
+      void this.voice.say(id, position ? { position, volume: 0.94 } : undefined);
       return;
     }
     const line = VILLAGE_DIALOGUE[id];

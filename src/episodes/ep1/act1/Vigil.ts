@@ -521,6 +521,7 @@ export class Vigil {
     const sound = this.sfx.get(name);
     if (!sound) return;
     sound.spatial.position = this.game.camera.globalPosition.clone();
+    sound.spatial.update?.();
     sound.play();
   }
 

@@ -41,6 +41,7 @@ import { VillagePuzzleUi } from "./VillagePuzzleUi";
 export interface PuzzleHorrorCallbacks {
   onBarberRadioSilenced?: (shopPos: Vector3) => void;
   onFenceWardSnapped?: (at: Vector3) => void;
+  onWellWeightPlaced?: (wellPos: Vector3) => void;
   onWellTugStart?: (wellPos: Vector3) => void;
   onWellTugFailed?: (wellPos: Vector3) => void;
   onWardMistake?: (stationPos: Vector3, stationId: WardStationId) => void;
@@ -87,12 +88,17 @@ export class VillagePuzzles {
   private radioKnockTimer = -1;
   private radioKnocksLeft = 0;
   private radioKnocksPaused = 0;
+  private pendingBarberSpeech: "E1-V03-BARBER-1" | null = null;
+  private barberSpeechDelay = -1;
   private barberRadioPos = Vector3.Zero();
   private wellPos = Vector3.Zero();
   private clockPos = Vector3.Zero();
   private gateDigits: [number, number, number] = [0, 0, 0];
   private wellSweepAngle = 0;
   private wellRig: WellRigHandles | null = null;
+  private wellPendulumNode: TransformNode | null = null;
+  private wellWaterBowlNode: TransformNode | null = null;
+  private wellDripTimer = 0;
   private wellTugInitial = 4.2;
   private wellShaftBreathTimer = 0;
   private readonly stationVisuals = new Map<WardStationId, WardStationHandles>();
@@ -128,6 +134,8 @@ export class VillagePuzzles {
       interact_village_well: "hint.village.well",
       interact_well_weight: "hint.village.wellWeight",
       interact_well_hook: "hint.village.wellHook",
+      interact_well_pendulum: "hint.village.wellPendulum",
+      interact_well_water_bowl: "hint.village.wellWaterBowl",
       interact_torn_drawing: "hint.village.tornDrawing",
       interact_sacred_thread_pickup: "hint.village.sacredThread",
       interact_ward_marigold_pickup: "hint.village.wardMarigold",
@@ -234,6 +242,24 @@ export class VillagePuzzles {
       const ropeLen = Math.max(0.18, ropeTop - ropeBot);
       this.wellRig.ropeMesh.scaling.y = ropeLen / 1.4;
       this.wellRig.ropeMesh.position.y = ropeBot + ropeLen * 0.5;
+
+      // Wet black hair draped over bucket rim & realistic dripping water droplets during/after haul
+      const bucketRaised = this.well.phase === "pull3" || this.well.phase === "complete";
+      this.wellRig.wetHairNode.setEnabled(bucketRaised);
+      if (this.wellDripTimer > 0) this.wellDripTimer = Math.max(0, this.wellDripTimer - dt);
+      const dripping =
+        this.well.phase === "pull1" ||
+        this.well.phase === "tug_danger" ||
+        this.well.phase === "pull3" ||
+        this.wellDripTimer > 0;
+      for (let i = 0; i < this.wellRig.dripDrops.length; i++) {
+        const drop = this.wellRig.dripDrops[i];
+        drop.setEnabled(dripping);
+        if (dripping) {
+          const cycle = (this.time * 1.45 + i * 0.17) % 1;
+          drop.position.y = -0.17 - cycle * cycle * 0.56;
+        }
+      }
     }
 
     // Tick the brick well tug tension window & update diegetic HUD bar
@@ -267,12 +293,13 @@ export class VillagePuzzles {
       if (this.well.update(dt, lampOpen, movingFast) === "released") {
         this.ui.setWellTension(false, 0, "", false);
         this.villageAudio?.play("wellSplash", this.wellPos, 0.72, 0.92);
+        this.say("E1-V19-WELL-RELEASED", { interrupt: true, delaySeconds: 0.75 });
       }
     } else {
       this.ui.setWellTension(false, 0, "", false);
     }
 
-    // Barber shop behind-shutter knock rhythm (4 sharp knocks)
+    // Barber shop behind-shutter knock rhythm (4 sharp knocks -> clue checkbox & reaction sync AFTER knock 4!)
     if (this.radioKnockTimer >= 0) {
       this.radioKnockTimer -= dt;
       if (this.radioKnockTimer <= 0) {
@@ -284,9 +311,20 @@ export class VillagePuzzles {
               this.barberRadioPos.y + 0.35,
               PUZZLE_SPOTS.barberGhost[1],
             ),
-            0.95,
+            0.9,
           );
           this.radioKnocksLeft--;
+          if (this.radioKnocksLeft === 0) {
+            const heard = Vector3.Distance(g.player.feet, this.barberRadioPos) < 20;
+            if (heard && !g.flags.get("ep1.clue.barberKnocks", false)) {
+              g.flags.set("ep1.clue.barberKnocks", true);
+              void this.saveProgress();
+            }
+            if (heard && this.pendingBarberSpeech) {
+              // Speak right after the 4th knock lands so speech & subtitle match what just happened.
+              this.barberSpeechDelay = 0.24;
+            }
+          }
           this.radioKnockTimer = 0.42;
         } else if (this.radioKnocksPaused > 0) {
           this.radioKnocksPaused--;
@@ -295,6 +333,15 @@ export class VillagePuzzles {
         } else {
           this.radioKnockTimer = -1;
         }
+      }
+    }
+    if (this.barberSpeechDelay >= 0) {
+      this.barberSpeechDelay -= dt;
+      if (this.barberSpeechDelay <= 0) {
+        this.barberSpeechDelay = -1;
+        const speech = this.pendingBarberSpeech;
+        this.pendingBarberSpeech = null;
+        if (speech) this.say(speech);
       }
     }
 
@@ -416,20 +463,10 @@ export class VillagePuzzles {
       this.barberRadioRig = this.models.buildBarberRadio(root, this.barberRadioPos, radioOn);
     });
 
-    // Roadside Shop Clue 3: Moto Shop Workbench + Open Kerosene Ledger (Digit 2) & Forged Crowbar (Y = 0.48)
+    // Roadside Shop Clue 3: Moto Shop Workbench + Open Kerosene Ledger (Digit 2) (Y = 0.48)
     const [mx, mz] = PUZZLE_SPOTS.motoLedger;
     addPropAt("interact_shop_moto_ledger", mx, 0.48, mz, Math.PI - 0.14, (root) =>
       this.models.buildMotoLedgerBench(root),
-    );
-    const [crx, crz] = PUZZLE_SPOTS.motoCrowbar;
-    addPropAt(
-      "interact_shop_crowbar",
-      crx,
-      0.48,
-      crz,
-      Math.PI - 0.14,
-      (root) => this.models.buildMotoCrowbar(root),
-      !flags.get("ep1.pickup.interact_shop_crowbar", false),
     );
 
     // -------------------------------------------------------- 2. Brick Village Well Mechanism
@@ -451,9 +488,52 @@ export class VillagePuzzles {
       1.18 - this.wellPos.y,
       33.88 - wz,
     ];
+    const wellHauled =
+      flags.get("ep1.puzzle.well.hauled", false) || flags.get("ep1.puzzle.well.complete", false);
     addPropAt("interact_village_well", wx, this.wellPos.y, wz, 0, (root) => {
       this.wellRig = this.models.buildWellRig(root, wellRopeTopLocal, wellBasketLocal);
+      if (wellHauled) {
+        this.wellRig.pickup.isPickable = false;
+        this.wellRig.pickup.setEnabled(false);
+        this.wellRig.wetHairNode.setEnabled(true);
+      }
     });
+    if (wellHauled) g.interaction.remove("interact_village_well");
+
+    // Compute exact millimeter well coping height from the GLB cap mesh so both physical well
+    // rewards sit naturally on the wet brick rim without floating or clipping.
+    const wellCap = g.scene.getMeshByName("well_cap");
+    let curbTopY = this.groundAt(-9.5, 33.0) + 0.66;
+    if (wellCap) {
+      wellCap.computeWorldMatrix(true);
+      const capMaxY = wellCap.getBoundingInfo().boundingBox.maximumWorld.y;
+      if (Number.isFinite(capMaxY) && capMaxY > this.wellPos.y + 0.35 && capMaxY < this.wellPos.y + 1.2) {
+        curbTopY = capMaxY;
+      }
+    }
+    const wellDone = flags.get("ep1.puzzle.well.complete", false);
+    const pendulumAvailable =
+      wellHauled && !wellDone && !flags.get("ep1.pickup.interact_well_pendulum", false);
+    const waterAvailable =
+      wellHauled && !wellDone && !flags.get("ep1.pickup.interact_well_water_bowl", false);
+    this.wellPendulumNode = addPropAt(
+      "interact_well_pendulum",
+      -8.84,
+      curbTopY + 0.012,
+      33.15,
+      0.42,
+      (root) => this.models.buildWellPendulumPickup(root),
+      pendulumAvailable,
+    );
+    this.wellWaterBowlNode = addPropAt(
+      "interact_well_water_bowl",
+      -8.89,
+      curbTopY + 0.004,
+      32.7,
+      -0.35,
+      (root) => this.models.buildWellWaterBowlPickup(root),
+      waterAvailable,
+    );
 
     const [wwx, wwz] = PUZZLE_SPOTS.wellWeight;
     addPropAt(
@@ -583,6 +663,7 @@ export class VillagePuzzles {
   /** The lock is off: the chain goes, and the leaves swing in (see update). */
   private openGate(): void {
     const g = this.game;
+    g.flags.set("ep1.puzzle.gate.open", true);
     this.removeCollider(this.gateCollider);
     this.gateCollider = null;
     this.gateRig?.lockGroup.setEnabled(false);
@@ -591,6 +672,7 @@ export class VillagePuzzles {
     const at = new Vector3(PUZZLE_SPOTS.gate[0], g.player.feet.y + 1, PUZZLE_SPOTS.gate[1]);
     this.villageAudio?.play("gateOpen", at, 0.95);
     this.callbacks.onMilestoneClock?.("23:45", "The Farmstead");
+    this.say("E1-V08-GATE-OPEN");
     void this.saveProgress();
   }
 
@@ -600,8 +682,11 @@ export class VillagePuzzles {
 
     // ---- Puzzle 1: Roadside Shops & Sealed Compound Gate
     if (id === "interact_shop_noodle_clue") {
+      const first = !g.flags.get("ep1.clue.noodleCalendar", false);
       g.flags.set("ep1.clue.noodleCalendar", true);
       this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.5);
+      if (first) this.say("E1-V02-NOODLE");
+      else this.say("E1-V02-NOODLE", { cooldownSeconds: 6, yieldIfActive: true });
       void this.saveProgress();
       return;
     }
@@ -610,30 +695,39 @@ export class VillagePuzzles {
       const wasOff = g.flags.get("ep1.puzzle.barberRadioOff", false);
       if (!wasOff) {
         g.flags.set("ep1.puzzle.barberRadioOff", true);
-        g.flags.set("ep1.clue.barberKnocks", true);
         this.barberRadioSound?.stop();
         if (this.barberRadioRig) {
           this.barberRadioRig.dialLight.intensity = 0;
           this.barberRadioRig.dialMat.emissiveColor.set(0.05, 0.04, 0.03);
         }
         this.villageAudio?.play("lockClick", this.barberRadioPos, 0.9);
-        this.villageAudio?.triggerVacuum(4.8, 0.14);
+        this.villageAudio?.triggerVacuum(3.6, 0.14);
         this.radioKnocksLeft = 4;
-        this.radioKnocksPaused = 1;
-        this.radioKnockTimer = 0.75;
+        // Single crisp 4-knock burst so ShopHaunts barber shadow isn't blocked for 8s afterwards.
+        this.radioKnocksPaused = 0;
+        this.radioKnockTimer = 0.65;
+        this.pendingBarberSpeech = "E1-V03-BARBER-1";
+        this.barberSpeechDelay = -1;
         this.callbacks.onBarberRadioSilenced?.(this.barberRadioPos);
         void this.saveProgress();
-      } else {
+      } else if (this.radioKnockTimer < 0) {
         this.radioKnocksLeft = 4;
         this.radioKnocksPaused = 0;
-        this.radioKnockTimer = 0.4;
+        this.radioKnockTimer = 0.35;
+        this.pendingBarberSpeech = g.flags.get("ep1.clue.barberKnocks", false)
+          ? null
+          : "E1-V03-BARBER-1";
+        this.barberSpeechDelay = -1;
       }
       return;
     }
 
     if (id === "interact_shop_moto_ledger") {
+      const first = !g.flags.get("ep1.clue.motoLedger", false);
       g.flags.set("ep1.clue.motoLedger", true);
       this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.5);
+      if (first) this.say("E1-V04-MOTO");
+      else this.say("E1-V04-MOTO", { cooldownSeconds: 6, yieldIfActive: true });
       void this.saveProgress();
       return;
     }
@@ -681,15 +775,12 @@ export class VillagePuzzles {
       );
       this.callbacks.onFenceWardSnapped?.(at);
       this.callbacks.onMilestoneClock?.("23:45", "Compound Grounds");
+      this.say("E1-V07-FENCE-SNAP", { interrupt: true, delaySeconds: 0.95 });
       void this.saveProgress();
       return;
     }
 
     if (id === "interact_village_gate_lock") {
-      if (!g.flags.get("ep1.arrival.gateTried", false)) {
-        g.flags.set("ep1.arrival.gateTried", true);
-        this.say("E1-A1-01-GATE");
-      }
       const clues = [
         {
           shop: t("puzzle.gate.noodle"),
@@ -727,9 +818,7 @@ export class VillagePuzzles {
                     : t("puzzle.gate.refuses"),
               };
             }
-            g.flags.set("ep1.puzzle.gate.open", true);
-            this.villageAudio?.play("lockOpen", g.camera.globalPosition, 1.0);
-            void this.saveProgress();
+            this.villageAudio?.play("lockOpen", g.camera.globalPosition, 0.95);
             return { ok: true, message: "" };
           },
           onClose: (digits) => {
@@ -738,7 +827,13 @@ export class VillagePuzzles {
             // The gate's own lock keeps the numbers Sora left on it.
             if (this.gateRig) showCode(this.gateRig.lock, digits);
             done();
-            if (solved) this.openGate();
+            if (solved) {
+              // Commit gate-open flag & objective transition right as the gate physically opens!
+              this.openGate();
+            } else if (!g.flags.get("ep1.arrival.gateTried", false)) {
+              g.flags.set("ep1.arrival.gateTried", true);
+              this.say("E1-A1-01-GATE");
+            }
           },
         });
       });
@@ -751,6 +846,7 @@ export class VillagePuzzles {
       g.inventory.add("well_weight");
       this.hidePickup(id);
       this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.85, 0.78);
+      this.say("E1-V09-WELL-WEIGHT");
       void this.saveProgress();
       return;
     }
@@ -760,6 +856,7 @@ export class VillagePuzzles {
       g.inventory.add("well_hook");
       this.hidePickup(id);
       this.villageAudio?.play("lockOpen", g.camera.globalPosition, 0.65);
+      this.say("E1-V10-WELL-HOOK");
       void this.saveProgress();
       return;
     }
@@ -769,21 +866,26 @@ export class VillagePuzzles {
         return;
       }
       if (this.well.phase === "broken") {
-        const res = this.well.attachParts(
-          g.inventory.has("well_weight"),
-          g.inventory.has("well_hook"),
-        );
-        if (this.well.hasWeight && g.inventory.has("well_weight")) {
+        const hadWeight = g.inventory.has("well_weight");
+        const hadHook = g.inventory.has("well_hook");
+        const res = this.well.attachParts(hadWeight, hadHook);
+        let attachedAny = false;
+        if (this.well.hasWeight && hadWeight) {
           g.inventory.remove("well_weight");
           g.flags.set("ep1.puzzle.well.weightAttached", true);
+          attachedAny = true;
         }
-        if (this.well.hasHook && g.inventory.has("well_hook")) {
+        if (this.well.hasHook && hadHook) {
           g.inventory.remove("well_hook");
           g.flags.set("ep1.puzzle.well.hookAttached", true);
+          attachedAny = true;
+        }
+        if (attachedAny) {
+          this.villageAudio?.play("wellCreak", this.wellPos, 0.85);
+          void this.saveProgress();
         }
         if (res === "rigged") {
-          this.villageAudio?.play("wellCreak", this.wellPos, 0.9);
-          void this.saveProgress();
+          this.say("E1-V12-WELL-RIGGED");
         } else if (res === "need_weight") {
           g.hints.show("note.wellNeedWeight", 4);
         } else if (res === "need_hook") {
@@ -797,28 +899,69 @@ export class VillagePuzzles {
       const lampOpen = this.vigil.lamp.state === "open";
       const pullRes = this.well.pull(lampOpen);
       if (pullRes === "rising") {
+        this.wellDripTimer = 4.5;
         this.villageAudio?.play("wellCreak", this.wellPos, 0.9);
         this.villageAudio?.play("wellSplash", this.wellPos, 0.8);
+        this.say("E1-V16-WELL-RISING");
       } else if (pullRes === "tug_started") {
         this.wellTugInitial = this.well.tugRemaining;
+        this.wellShaftBreathTimer = 1.65;
         this.villageAudio?.triggerVacuum(4.8, 0.1);
-        this.villageAudio?.play("wellTug", this.wellPos, 1.0);
+        this.villageAudio?.play("wellTug", this.wellPos, 0.95);
         this.callbacks.onWellTugStart?.(this.wellPos);
-        this.say("E1-V17-WELL-TUG");
+        this.say("E1-V17-WELL-TUG", { interrupt: true, delaySeconds: 1.15 });
       } else if (pullRes === "yanked_back") {
         this.wellTugInitial = Math.max(3.2, this.well.tugRemaining);
-        this.villageAudio?.play("wellTug", this.wellPos, 1.1, 0.86);
+        this.wellShaftBreathTimer = 1.65;
+        this.villageAudio?.play("wellTug", this.wellPos, 0.95, 0.86);
         this.callbacks.onWellTugFailed?.(this.wellPos);
+        this.say("E1-V18-WELL-YANKED", { interrupt: true, delaySeconds: 1.35 });
       } else if (pullRes === "hauled") {
-        g.flags.set("ep1.puzzle.well.complete", true);
-        g.inventory.add("clock_pendulum");
-        g.inventory.add("well_water");
-        this.villageAudio?.play("wellSplash", this.wellPos, 0.95);
-        this.villageAudio?.play("lockOpen", this.wellPos, 0.7);
-        this.callbacks.onMilestoneClock?.("00:00", "Midnight Watch");
-        this.say("E1-V20-WELL-HAULED");
+        g.flags.set("ep1.puzzle.well.hauled", true);
+        this.wellDripTimer = 14;
+        if (this.wellRig) {
+          this.wellRig.pickup.isPickable = false;
+          this.wellRig.pickup.setEnabled(false);
+          this.wellRig.wetHairNode.setEnabled(true);
+        }
+        g.interaction.remove("interact_village_well");
+        if (this.wellPendulumNode && !g.flags.get("ep1.pickup.interact_well_pendulum", false)) {
+          this.wellPendulumNode.setEnabled(true);
+          g.interaction.add("interact_well_pendulum", this.wellPendulumNode);
+        }
+        if (
+          this.wellWaterBowlNode &&
+          !g.flags.get("ep1.pickup.interact_well_water_bowl", false)
+        ) {
+          this.wellWaterBowlNode.setEnabled(true);
+          g.interaction.add("interact_well_water_bowl", this.wellWaterBowlNode);
+        }
+        this.villageAudio?.play("wellSplash", this.wellPos, 0.92);
+        this.villageAudio?.play("lockOpen", this.wellPos, 0.72);
+        this.say("E1-V20-WELL-HAULED", { delaySeconds: 0.85 });
         void this.saveProgress();
       }
+      return;
+    }
+
+    if (id === "interact_well_pendulum") {
+      g.flags.set("ep1.pickup.interact_well_pendulum", true);
+      g.inventory.add("clock_pendulum");
+      this.hidePickup(id);
+      this.villageAudio?.play("lockOpen", this.wellPos, 0.74);
+      g.hints.show("note.wellPendulumTaken", 4);
+      this.checkWellCollectionComplete();
+      return;
+    }
+
+    if (id === "interact_well_water_bowl") {
+      g.flags.set("ep1.pickup.interact_well_water_bowl", true);
+      g.inventory.add("well_water");
+      this.hidePickup(id);
+      this.villageAudio?.play("shrinePlace", this.wellPos, 0.75, 0.92);
+      this.villageAudio?.play("wellSplash", this.wellPos, 0.45, 1.32);
+      g.hints.show("note.wellWaterTaken", 4);
+      this.checkWellCollectionComplete();
       return;
     }
 
@@ -830,6 +973,7 @@ export class VillagePuzzles {
       this.hidePickup(id);
       this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.6);
       if (g.flags.get("ep1.betel.done", false)) g.hints.show("note.tornDrawingLate", 5);
+      else this.say("E1-V21-TORN-DRAWING");
       void this.saveProgress();
       return;
     }
@@ -839,6 +983,7 @@ export class VillagePuzzles {
       g.inventory.add("sacred_thread");
       this.hidePickup(id);
       this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.55);
+      this.say("E1-V22-THREAD");
       void this.saveProgress();
       return;
     }
@@ -848,6 +993,7 @@ export class VillagePuzzles {
       g.inventory.add("ward_marigold");
       this.hidePickup(id);
       this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.55);
+      this.say("E1-V23-MARIGOLD");
       void this.saveProgress();
       return;
     }
@@ -869,6 +1015,7 @@ export class VillagePuzzles {
       );
 
       this.enterModal((done) => {
+        let postClose: (() => void) | null = null;
         this.ui.openWardStation({
           stationId,
           availableOfferings: available,
@@ -877,7 +1024,14 @@ export class VillagePuzzles {
           onCommit: (offering, incense) => {
             const verdict = checkWardStation(stationId, offering, incense);
             if (verdict !== "correct") {
-              this.callbacks.onWardMistake?.(stPos, stationId);
+              const lineId: VillageLineId =
+                verdict === "wrong_incense"
+                  ? "E1-V25-WARD-WRONG-INCENSE"
+                  : "E1-V26-WARD-WRONG-OFFERING";
+              postClose = () => {
+                this.callbacks.onWardMistake?.(stPos, stationId);
+                this.say(lineId, { interrupt: true });
+              };
               return {
                 ok: false,
                 closeAfter: true,
@@ -890,17 +1044,28 @@ export class VillagePuzzles {
             }
             g.inventory.remove(offering);
             g.flags.set(`ep1.puzzle.ward.${stationId}`, true);
-            this.villageAudio?.play("shrinePlace", stPos, 0.9);
             const total = solvedWardCount(g.flags);
             if (total >= WARD_STATIONS.length) {
               g.flags.set("ep1.clue.stupaTime", true);
-              this.villageAudio?.play("clockChime", stPos, 0.72);
-              this.callbacks.onMilestoneClock?.("00:30", "The Three Wards");
             }
+            postClose = () => {
+              this.villageAudio?.play("shrinePlace", stPos, 0.88);
+              if (total >= WARD_STATIONS.length) {
+                this.villageAudio?.play("clockChime", stPos, 0.72);
+                this.callbacks.onMilestoneClock?.("00:30", "The Three Wards");
+                this.say("E1-V29-WARD-ALL");
+              } else {
+                this.say(total === 1 ? "E1-V27-WARD-1" : "E1-V28-WARD-2");
+              }
+            };
             void this.saveProgress();
             return { ok: true, message: t("puzzle.ward.holds") };
           },
-          onClose: done,
+          onClose: () => {
+            done();
+            // Fire world haunt / chime / voice the exact moment the modal closes into 3D view.
+            postClose?.();
+          },
         });
       });
       return;
@@ -914,12 +1079,14 @@ export class VillagePuzzles {
       if (!g.flags.get("ep1.puzzle.clock.pendulumFitted", false)) {
         if (!g.inventory.has("clock_pendulum")) {
           g.hints.show("note.clockNeedPendulum", 4);
+          this.say("E1-V31-CLOCK-NO-PENDULUM", { cooldownSeconds: 6, yieldIfActive: true });
           return;
         }
         g.inventory.remove("clock_pendulum");
         g.flags.set("ep1.puzzle.clock.pendulumFitted", true);
         this.villageAudio?.play("lockOpen", this.clockPos, 0.8);
         this.villageAudio?.play("clockTick", this.clockPos, 0.8);
+        this.say("E1-V32-CLOCK-FITTED");
         void this.saveProgress();
         return;
       }
@@ -932,6 +1099,7 @@ export class VillagePuzzles {
 
       this.enterModal((done) => {
         const near = () => g.camera.globalPosition;
+        let outcome: "none" | "cursed" | "solved" = "none";
         this.clockScreen = new HallClockScreen(g.scene.getEngine(), {
           ...this.clockTime,
           clues,
@@ -941,20 +1109,17 @@ export class VillagePuzzles {
           onStrike: (hour, minute) => {
             const verdict = checkClockDial(hour, minute);
             if (verdict === "cursed") {
-              this.villageAudio?.play("clockChimeLow", this.clockPos, 1.0);
-              this.callbacks.onClockCursed?.(this.clockPos);
-              this.say("E1-V33-CLOCK-CURSED");
+              outcome = "cursed";
+              this.villageAudio?.play("clockChimeLow", this.clockPos, 0.92);
               return { then: "dark", message: t("puzzle.clock.cursed") };
             }
             if (verdict === "wrong") {
-              this.villageAudio?.play("woodCreak", this.clockPos, 0.75);
+              this.villageAudio?.play("woodCreak", this.clockPos, 0.72);
               return { then: "stay", message: t("puzzle.clock.slips") };
             }
-            g.flags.set("ep1.puzzle.clock.solved", true);
-            this.villageAudio?.play("clockChime", this.clockPos, 0.9);
-            this.villageAudio?.play("lockOpen", this.clockPos, 0.85);
-            this.callbacks.onMilestoneClock?.("01:00", "The First Watch");
-            void this.saveProgress();
+            outcome = "solved";
+            this.villageAudio?.play("clockChime", this.clockPos, 0.88);
+            this.villageAudio?.play("lockOpen", this.clockPos, 0.82);
             return { then: "done", message: t("puzzle.clock.opens") };
           },
           onClose: (hour, minute) => {
@@ -963,10 +1128,33 @@ export class VillagePuzzles {
             this.clockTime = { hour, minute };
             this.poseHallClock();
             done();
+            // Fire world blackout / haunt / objective transition right as Sora steps back into the hall.
+            if (outcome === "cursed") {
+              this.callbacks.onClockCursed?.(this.clockPos);
+              this.say("E1-V33-CLOCK-CURSED", { interrupt: true, delaySeconds: 1.35 });
+            } else if (outcome === "solved") {
+              g.flags.set("ep1.puzzle.clock.solved", true);
+              this.callbacks.onMilestoneClock?.("01:00", "The First Watch");
+              this.say("E1-V34-CLOCK-OPEN");
+              void this.saveProgress();
+            }
           },
         });
       });
     }
+  }
+
+  private checkWellCollectionComplete(): void {
+    const g = this.game;
+    const gotPendulum =
+      g.flags.get("ep1.pickup.interact_well_pendulum", false) || g.inventory.has("clock_pendulum");
+    const gotWater =
+      g.flags.get("ep1.pickup.interact_well_water_bowl", false) || g.inventory.has("well_water");
+    if (gotPendulum && gotWater && !g.flags.get("ep1.puzzle.well.complete", false)) {
+      g.flags.set("ep1.puzzle.well.complete", true);
+      this.callbacks.onMilestoneClock?.("00:00", "Midnight Watch");
+    }
+    void this.saveProgress();
   }
 
   private say(id: VillageLineId, options?: VillageSayOptions): void {

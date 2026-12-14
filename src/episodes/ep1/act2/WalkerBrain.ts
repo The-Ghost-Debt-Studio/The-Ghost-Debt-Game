@@ -51,8 +51,8 @@ const ALERT_SECONDS = 0.7;
 /** She keeps knowing where Sora is this long after losing sight of her (s). */
 const MEMORY_SECONDS = 2.6;
 const SEARCH_SECONDS = 3.4;
-/** How long she listens at a wardrobe: longer the second time (Sora's breath lasts 6.5 s). */
-const CHECK_SECONDS = [4.4, 5.4] as const;
+/** How long she listens at a wardrobe: long enough for both haunted whispers (Sora's breath lasts 6.5 s). */
+const CHECK_SECONDS = [5.1, 5.4] as const;
 const CHECK_RANGE = 4.3;
 const CHECK_AGAIN_AFTER = 24;
 /** Seeing Sora this recently when the doors shut, she knows which wardrobe (s). */

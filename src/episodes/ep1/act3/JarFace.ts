@@ -194,7 +194,6 @@ export class JarFace {
       material = this.waterMaterial;
     if (!face || !water || !material) return;
     this.game.flags.set(hauntFlag("jar"), true);
-    void this.voice?.say("E1-G07-JARFACE");
     root.computeWorldMatrix(true);
     const mouth = root.getAbsolutePosition().add(new Vector3(0, JAR_WATER.height, 0));
     const eye = this.game.camera.globalPosition;
@@ -261,10 +260,13 @@ export class JarFace {
         broke = true;
         if (this.slosh) {
           this.slosh.spatial.position = mouth.clone();
+          this.slosh.spatial.update?.();
           this.slosh.playbackRate = 0.82;
           this.slosh.play();
         }
         this.gasp?.play();
+        // Let the water slosh and gasp land first before Sora's voice & subtitle appear.
+        void this.voice?.say("E1-G07-JARFACE", { interrupt: true, delaySeconds: 1.25 });
       }
       // Up fast, bobbing past the surface and back as a floating thing does; then it goes under.
       const up = Math.max(0, t - lift) / rise;

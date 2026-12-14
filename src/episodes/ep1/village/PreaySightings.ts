@@ -9,13 +9,11 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import type { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Game } from "@/core/Game";
 import { seededRandom } from "@/audio/synth";
 import { Notice } from "@/shared/notice";
 import { gutter } from "@/shared/motion/flicker";
-import { BowlRoll } from "@/shared/motion/bowlRoll";
 import { approach, easeBetween } from "@/shared/motion/spring";
 import { Tumble } from "@/shared/motion/tumble";
 import type { VillageLights } from "../act1/VillageLights";
@@ -34,13 +32,9 @@ import {
   HUT_LAMP_LIGHT,
   HUT_SPOT,
   PASS_TIMES,
-  POURS,
   STRIKE_HOLD,
   WALKWAY,
   WALKWAY_TIMES,
-  WELL,
-  WELL_FOUND,
-  WELL_LEFT,
   WELL_STOOL,
   WELL_WET,
   facing,
@@ -71,12 +65,6 @@ const COMB_KNOCKS: readonly (readonly [number, number])[] = [
   [2, 1.1],
   [3, 0.8],
 ];
-/** The curb's outer edge, from the well's middle (m). */
-const CURB = 0.93;
-/** How far the bowl rolls once it is down, at the least and the most (m). */
-const BOWL_ROLLS = [1.2, 3.2] as const;
-/** How far it may turn from straight off the curb: past the stool one way, the jar the other. */
-const BOWL_TURNS = [-1.35, 0.85] as const;
 /** As near to Sora's face as she comes (m). */
 const REACH = 0.95;
 
@@ -122,10 +110,6 @@ export class PreaySightings {
   private readonly wetMaterial: PBRMaterial;
   private readonly wellFootprints: TransformNode;
   private printMaterial!: PBRMaterial;
-  private bowl: AbstractMesh | null = null;
-  /** It still stands on the curb. */
-  private bowlStands = true;
-  private rolling: { roll: BowlRoll; at: number; struck: number } | null = null;
   private hutFlame: AbstractMesh | null = null;
   private hutLampGoal = 0;
   private hutLampLevel = 0;
@@ -134,8 +118,6 @@ export class PreaySightings {
   private wetGoal = 0;
   private printed = 0;
   private printAlpha = 1;
-  private wellCloth: AbstractMesh | null = null;
-  private soakedClothMat: PBRMaterial | null = null;
   private readonly toEyeScratch = new Vector3();
   /** Dedicated cold moonlight horror lights sculpting only the ghost during flickers (zero shader toggles). */
   private readonly ghostKey: PointLight;
@@ -176,16 +158,11 @@ export class PreaySightings {
     const hutLight = lights.flames.find((light) => light.name === HUT_LAMP_LIGHT);
     if (hutLight) hutLight.intensity = 0;
     this.combProp = makeHutComb(combAsset, this.rand);
-    const hutDone = game.flags.get("ep1.haunt.hut", false);
-    this.combProp.setEnabled(hutDone);
     this.hutHairTangle = makeShedHair(scene, this.rand);
-    this.hutHairTangle.setEnabled(hutDone);
-    if (hutDone) {
-      const at = new Vector3(HUT_SPOT.x, groundAt(HUT_SPOT.x, HUT_SPOT.z), HUT_SPOT.z);
-      this.seatHutAftermath(at);
-    }
+    // The carved comb and tangled wet hair belong beside the village well where she died.
+    this.seatWellCombAftermath();
 
-    // The wet bricks round the stool: dark, glossy, soaking in at the edges.
+    // Well footstep haunt removed per playtest feedback: keep wet bricks & footprints permanently disabled.
     this.wetMaterial = new PBRMaterial("M_well_wet_bricks", scene);
     this.wetMaterial.albedoColor = new Color3(0.012, 0.011, 0.009);
     this.wetMaterial.roughness = 0.06;
@@ -202,44 +179,24 @@ export class PreaySightings {
     this.wet.isPickable = false;
     this.wet.position.set(WELL_WET.x, groundAt(WELL_WET.x, WELL_WET.z) + 0.006, WELL_WET.z);
     this.wet.rotation.y = 0.5;
-    const wellDone = game.flags.get("ep1.haunt.well", false);
-    this.wet.setEnabled(wellDone);
+    this.wet.setEnabled(false);
     this.wellFootprints = this.makeWellFootprints(scene, groundAt);
-    this.wellFootprints.setEnabled(wellDone);
+    this.wellFootprints.setEnabled(false);
     this.wetness = this.wetGoal = this.printed = 1;
   }
 
   async load(): Promise<void> {
     const scene = this.game.scene;
-    this.bowl = scene.getMeshByName("well_bowl");
-    this.wellCloth = scene.getMeshByName("well_cloth");
     this.hutFlame = scene.getMeshByName(HUT_LAMP_FLAME);
-    this.hutFlame?.setEnabled(false);
-    if (this.wellCloth && this.wellCloth.material instanceof PBRMaterial) {
-      const wet = this.wellCloth.material.clone(`${this.wellCloth.material.name}_soaked`);
-      wet.albedoColor = wet.albedoColor.scale(0.55);
-      wet.roughness = Math.min(wet.roughness ?? 0.8, 0.28);
-      this.soakedClothMat = wet;
-    }
-    const apron = scene.getMeshByName("well_apron");
-    if (apron) {
-      apron.computeWorldMatrix(true);
-      const top = apron.getBoundingInfo().boundingBox.maximumWorld.y;
-      if (top < this.wet.position.y + 0.4) {
-        this.wet.position.y = Math.max(this.wet.position.y, top + 0.004);
-      }
-      for (const child of this.wellFootprints.getChildMeshes()) {
-        if (child.position.z > 33.1 && top < child.position.y + 0.4) {
-          child.position.y = Math.max(child.position.y, top + 0.007);
-        }
+    for (const lampName of ["hut_lamp_body", "hut_lamp_glass", HUT_LAMP_FLAME]) {
+      const m = scene.getMeshByName(lampName);
+      if (m) {
+        m.isVisible = false;
+        m.isPickable = false;
+        m.setEnabled(false);
       }
     }
-    if (this.game.flags.get("ep1.haunt.well", false)) {
-      this.soakCloth();
-      const roll = this.bowlRoll(null);
-      if (this.bowl && roll) roll.pose(roll.seconds, this.bowl);
-      this.bowlStands = false;
-    }
+    this.seatWellCombAftermath();
 
     const audio = this.game.audio;
     if (!audio) return;
@@ -285,7 +242,6 @@ export class PreaySightings {
     const g = this.game;
     this.eye.copyFrom(g.camera.globalPosition);
     g.camera.getDirectionToRef(Vector3.Forward(), this.forward);
-    this.updateBowl();
     this.updateHutLamp(dt);
     this.updateWet(dt);
     if (this.run && this.run(this.time, dt)) this.end();
@@ -369,59 +325,86 @@ export class PreaySightings {
     this.ghostRim.intensity = 0;
   }
 
-  // ------------------------------------------------------------------ 2. the well: 100% unseen water pours + wet bare footprints
+  // ------------------------------------------------------------------ 2. the well (haunting removed)
   well(): void {
+    // Rig Well haunting removed per playtest feedback.
+    this.shown = true;
+    this.run = null;
+  }
+
+  wellStoneHaunt(): void {
+    // Rig Well haunting removed per playtest feedback.
+    this.shown = true;
+    this.run = null;
+  }
+
+  /**
+   * Pre-gate road blackout unseen terror (ZERO visible ghost model):
+   * After all roadside shop lights and the overhead transformer collapse into pitch-black
+   * vacuum, lightning cracks over an eerily EMPTY rain-lashed street while a cinema-mastered
+   * unseen banshee shriek & Khmer curse erupts out of the dark:
+   * "ទីបំផុត ជំនាន់ទីបួនមកដល់ហើយ… ឯងនឹងស្លាប់!"
+   */
+  roadBlackoutTerror(): void {
+    // Keep the ghost model strictly hidden — pure unseen psychological terror in the dark road.
+    this.vanish();
+    this.shown = true;
     const start = this.time;
-    const pours = [...POURS, ...POURS.map((at) => at + POURS[POURS.length - 1] + 4)];
-    let next = 0;
-    let playing: StaticSound | null = null;
-    this.wetness = this.wetGoal = 0.45;
-    this.printed = 0;
-    this.wet.setEnabled(true);
-    this.soakCloth();
-    this.shown = false;
+    const ahead = this.eye.add(this.forward.scale(10));
+    let struckPhrase2 = false;
+    let struckClimax = false;
+
+    // 0.00s: Cold breath & reverse-reverb pre-swell -> 0.56s crystal-clear Khmer curse in dead silent air!
+    // Play at clean studio headroom (1.08, never clipping) with zero SFX masking the spoken words.
+    this.lights.wick = 0.04;
+    this.game.atmosphere.dim = 0.22;
+    this.lights.storm.strike();
+    this.game.atmosphere.scare();
+    this.game.player.jolt?.(0.32);
+    void this.voice?.say("E1-G09-ROAD-BLACKOUT", {
+      volume: 1.08,
+      interrupt: true,
+    });
 
     this.run = (t) => {
       const since = t - start;
-      const d = flatDistance(this.game.player.feet, WELL_STOOL);
-      // Found only when Sora is looking: the bowl goes over the edge as her lamp comes on it.
-      const bowl = this.bowl?.position ?? WELL_STOOL;
-      if (
-        d < WELL_FOUND &&
-        (d < 2 || this.sees(this.toEyeScratch.set(bowl.x, bowl.y + 0.1, bowl.z)))
-      ) {
-        this.shown = true;
-        if (playing) playing.setVolume(0, { duration: 0.08 });
-        // Whoever was bathing is gone: her bowl rolls to Sora's feet, and wet bare prints lead off.
-        this.wetGoal = 1;
-        this.wellFootprints.setEnabled(true);
-        this.rollBowl();
-        this.villageAudio?.play("wellSplash", WELL_STOOL, 1.3);
-        void this.voice?.say("E1-G01-WELL");
-        return true;
+
+      // Stark lightning exposure flashes over an eerily EMPTY dark street, synced to exact voice cues.
+      if (since >= 0.52 && since < 0.74) {
+        this.game.atmosphere.dim = 0.2 + 0.58 * Math.sin(((since - 0.52) / 0.22) * Math.PI);
+      } else if (since >= 2.9 && since < 3.14) {
+        this.game.atmosphere.dim = 0.16 + 0.76 * Math.sin(((since - 2.9) / 0.24) * Math.PI);
+      } else if (since >= 3.68 && since < 3.94) {
+        this.game.atmosphere.dim = 0.14 + 0.72 * Math.sin(((since - 3.68) / 0.26) * Math.PI);
+      } else if (since < 6.0) {
+        this.game.atmosphere.dim = since >= 2.9 ? 0.16 : 0.2;
       }
 
-      if (d > WELL_LEFT) {
-        // Out of hearing: not heard, and it may be another time.
-        if (playing) playing.setVolume(0, { duration: 0.3 });
-        this.game.flags.set(hauntFlag("well"), false);
-        return true;
+      // 2.93s: Visual shock flash on "ឯងនឹងស្លាប់!" ("You will die!") — zero audio masking the voice!
+      if (!struckPhrase2 && since >= 2.93) {
+        struckPhrase2 = true;
+        this.lights.storm.strike();
+        this.game.atmosphere.scare();
+        this.game.player.jolt?.(0.42);
       }
 
-      // Scoop after scoop, twice over: time enough to wonder, and to go and look.
-      while (next < pours.length && since >= pours[next]) {
-        playing = this.pours.length ? this.pours[next % this.pours.length] : null;
-        if (playing) {
-          playing.volume = 1.15 * (0.85 + this.rand() * 0.15);
-          playing.playbackRate = 0.95 + this.rand() * 0.08;
-          playing.play();
-        }
-        next++;
-        this.wetGoal = 0.45 + 0.55 * Math.min(1, next / POURS.length);
+      // 3.70s: RIGHT AFTER "ឯងនឹងស្លាប់!" finishes, blend distant thunder + soft bowed Erhu + cold breath into the wail tail.
+      if (!struckClimax && since >= 3.7) {
+        struckClimax = true;
+        this.lights.storm.strike();
+        this.game.atmosphere.scare();
+        this.game.player.jolt?.(0.28);
+        this.villageAudio?.play("thunder", ahead, 0.6, 0.92);
+        this.villageAudio?.playLayer("erhu", 0.42);
+        this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, 1, 0.58, 0.62, 0.9);
       }
-      if (next >= pours.length && since > pours[pours.length - 1] + 2.6) {
-        return true;
-      }
+
+      if (since < 6.0) return false;
+      this.lights.storm.hold = null;
+      this.lights.blackout(0.28);
+      // Let the ghost voice, wail tail, and Sora's relight gasp finish completely before Sora replies.
+      void this.voice?.say("E1-G09-ROAD-SORA", { delaySeconds: 0.95 });
+      this.run = this.relight(0.08, 1.45, true);
       return false;
     };
   }
@@ -502,8 +485,9 @@ export class PreaySightings {
       }
       if (falling < fall.seconds + HUT_LAMP_LASTS) return false;
       // Its fall is seen by the lamp's light; then, with a breath, that goes out too.
-      this.villageAudio?.play("ghostWhisper", held, 1.1);
+      this.villageAudio?.play("ghostWhisper", held, 0.86);
       this.seatHutAftermath(at);
+      void this.voice?.say("E1-G02-HUT", { delaySeconds: 1.4, yieldIfActive: true });
       return true;
     };
   }
@@ -551,15 +535,31 @@ export class PreaySightings {
 
   stageAftermath(which: "well" | "hut"): void {
     if (which === "well") {
-      this.wet.setEnabled(true);
-      this.wetness = this.wetGoal = this.printed = 1;
-      this.soakCloth();
-      this.wellFootprints.setEnabled(true);
-      this.rollBowl();
+      this.seatWellCombAftermath();
     } else {
-      const at = new Vector3(HUT_SPOT.x, this.groundAt(HUT_SPOT.x, HUT_SPOT.z), HUT_SPOT.z);
-      this.seatHutAftermath(at);
+      this.seatWellCombAftermath();
     }
+  }
+
+  /** Seats the carved comb and wet dark hair beside the Rig Well where she died. */
+  private seatWellCombAftermath(): void {
+    this.comb?.stop();
+    const cx = -8.52;
+    const cz = 33.76;
+    const baseY = this.groundAt(cx, cz);
+    const hit = this.game.scene.pickWithRay(
+      new Ray(new Vector3(cx, baseY + 1.2, cz), Vector3.Down(), 2.2),
+      (m) => m.isEnabled() && m.isVisible && !/hut_comb|hut_wet_hair|preay|well_rim_pickup/i.test(m.name),
+    );
+    const groundY = Math.max(baseY, hit?.pickedPoint?.y ?? -Infinity);
+    const rest = new Vector3(cx, groundY + 0.012, cz);
+    this.combProp.position.copyFrom(rest);
+    this.combProp.rotationQuaternion = null;
+    this.combProp.rotation.copyFrom(COMB_LIES);
+    this.combProp.setEnabled(true);
+    this.combAtRest = true;
+    this.hutHairTangle.position.set(rest.x - 0.06, rest.y - 0.006, rest.z + 0.09);
+    this.hutHairTangle.setEnabled(true);
   }
 
   /** Where the comb comes to lie at the ladder's foot. */
@@ -588,24 +588,38 @@ export class PreaySightings {
 
   // ------------------------------------------------------------------ 4. covered walkway
   /**
-   * Slow lightning finds her standing on the walkway, at `stand`, looking down at Sora.
-   * She waits to be seen. When she has been, she is carried along it, never looking away, and in at the house's door.
+   * Slow lightning finds her standing firmly on the wooden walkway planks, at `stand`, watching
+   * Sora. Once Sora sees her, her head snaps sideways with a dry crack, she holds her eerie gaze
+   * briefly, and then glides swiftly along the bridge into the house's dark west doorway.
    */
   walkway(stand: Vector3 = WALKWAY.from): void {
     const { seen, waits, stays, speed, floats } = WALKWAY_TIMES;
-    const deck = stand.y + floats;
+    // Raycast directly onto the walkway wooden boards so her bare feet rest 100% flush (never floating!)
+    const hit = this.game.scene.pickWithRay(
+      new Ray(new Vector3(stand.x, stand.y + 0.9, stand.z), Vector3.Down(), 1.8),
+      (m) =>
+        m.isEnabled() &&
+        m.isVisible &&
+        !/preay|white_ghost|rain|mist/i.test(m.name) &&
+        /walkway|board|floor|deck/i.test(m.name),
+    );
+    const boardY =
+      hit?.pickedPoint && Math.abs(hit.pickedPoint.y - stand.y) < 0.45
+        ? hit.pickedPoint.y
+        : stand.y;
+    const deck = boardY + floats;
     this.shown = this.swept = false;
     const from = new Vector3(stand.x, deck, stand.z);
-    this.setGhost(from, deck, -0.15, 0.05);
+    this.setGhost(from, deck, 0.14, 0.06);
     this.preay.setEnabled(true);
     const start = this.time;
     const { storm } = this.lights;
     storm.hold = 0;
-    const chest = from.add(new Vector3(0, 1.4, 0));
+    const chest = from.add(new Vector3(0, 1.32, 0));
     const notice = new Notice(seen, waits);
     this.villageAudio?.triggerVacuum(3, 0.12);
-    this.villageAudio?.play("woodCreak", from, 1.35);
-    this.villageAudio?.play("ghostWhisper", from, 1.2);
+    this.villageAudio?.play("woodCreak", from, 0.9);
+    this.villageAudio?.play("ghostWhisper", from, 0.88);
 
     let called = 2.2;
     let leaves = -1;
@@ -618,14 +632,17 @@ export class PreaySightings {
       const open = easeBetween(WALKWAY.inside.x + 0.4, WALKWAY.to.x, p.x);
       const missing = notice.missed ? easeBetween(waits + 0.6, waits, since) : 1;
       // The sky stays lit behind her, sinking and rising, for as long as she stands there.
-      const sky = 0.55 + 0.2 * Math.cos(since * 2.1);
+      const sky = 0.46 + 0.18 * Math.cos(since * 2.1);
       storm.hold = sky * easeBetween(0, 0.35, since) * open * missing;
-      this.lightGhost(easeBetween(0, 0.35, since) * open * missing, 3);
+      this.lightGhost(easeBetween(0, 0.35, since) * open * missing, 2.0);
       if (leaves < 0) {
         this.preay.standStill(dt);
         if (notice.step(dt, this.sees(chest))) {
           this.shown = true;
           leaves = t + stays;
+          // Uncanny sharp neck tilt + dry crack the moment she locks eyes with Sora
+          this.preay.setHorror({ neckTilt: -0.26, hunch: 0.04, twitch: 0.35 });
+          this.villageAudio?.play("preayNeck", p, 0.85, 0.9);
           this.villageAudio?.playScare("apparition", p, this.eye, this.forward);
         } else if (notice.missed) {
           if (missing > 0.01) return false;
@@ -633,7 +650,7 @@ export class PreaySightings {
           return true;
         } else if (since > called) {
           called += 2.2;
-          this.villageAudio?.play("woodCreak", from, 1.35);
+          this.villageAudio?.play("woodCreak", from, 0.9);
         }
         return false;
       }
@@ -643,9 +660,10 @@ export class PreaySightings {
       }
       if (!this.swept) {
         this.swept = true;
+        this.preay.setHorror({ neckTilt: -0.2, hunch: 0.1, twitch: 0.18 });
         this.villageAudio?.playScare("flyby", p, this.eye, this.forward, -1);
         this.game.atmosphere.scare();
-        void this.voice?.say("E1-G03-WALKWAY");
+        void this.voice?.say("E1-G03-WALKWAY", { delaySeconds: 1.85 });
       }
       if (this.preay.glideTowards(dt, legs[0], speed, this.eye, true)) legs.shift();
       if (legs.length && p.x > WALKWAY.inside.x + 0.6 && t - leaves < 5) return false;
@@ -684,6 +702,7 @@ export class PreaySightings {
           route.side,
         );
         this.game.atmosphere.scare();
+        void this.voice?.say("E1-G04-PASS", { interrupt: true, delaySeconds: 1.7 });
       }
       if (gone < 0) {
         const done = this.preay.glideTowards(dt, route.to, HOUSE_PASS.speed, this.eye, true);
@@ -739,6 +758,7 @@ export class PreaySightings {
       if (!this.preay.isEnabled()) {
         this.appear();
         this.villageAudio?.playScare("apparition", spot, this.eye, this.forward);
+        void this.voice?.say("E1-G05-DOORWAY", { interrupt: true, delaySeconds: 1.65 });
       }
       this.preay.watch(this.eye);
       this.preay.standStill(dt);
@@ -746,7 +766,8 @@ export class PreaySightings {
       if (!lifted && since >= lifts) {
         lifted = true;
         this.preay.setHorror({ neckTilt: -0.32, hunch: 0.04 });
-        this.villageAudio?.play("preayNeck", spot, 1.0);
+        this.villageAudio?.playScare("detected", spot);
+        this.villageAudio?.play("preayNeck", spot, 0.92);
       }
       const feet = this.game.player.feet;
       unseen = facing(this.forward, feet, spot) < 0.35 ? unseen + dt : 0;
@@ -795,9 +816,9 @@ export class PreaySightings {
       this.preay.standStill(dt);
       this.lightGhost(easeBetween(0, strikes, there), 0.35);
       if (there < strikes) return false;
-      this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, -1, 0.55, 1.05);
+      this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, -1, 0.55, 0.9);
       this.strike(7.5);
-      void this.voice?.say("E1-G06-FLASH");
+      void this.voice?.say("E1-G06-FLASH", { interrupt: true, delaySeconds: 1.75 });
       return false;
     };
   }
@@ -856,51 +877,6 @@ export class PreaySightings {
   }
 
   // ------------------------------------------------------------------ props
-  /** The bowl's way off the curb: towards Sora, but never back across the well. */
-  private bowlRoll(towards: Vector3 | null): BowlRoll | null {
-    if (!this.bowl) return null;
-    const from = this.bowl.position.clone();
-    const out = Math.atan2(from.x - WELL.x, from.z - WELL.z);
-    let turn = towards ? Math.atan2(towards.x - from.x, towards.z - from.z) - out : 0;
-    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-    const yaw = out + Math.max(BOWL_TURNS[0], Math.min(BOWL_TURNS[1], turn));
-    const heading = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-    const ox = from.x - WELL.x;
-    const oz = from.z - WELL.z;
-    const along = ox * heading.x + oz * heading.z;
-    const slide = -along + Math.sqrt(Math.max(0, along ** 2 - ox * ox - oz * oz + CURB ** 2));
-    const physics = this.game.scene.getPhysicsEngine() as PhysicsEngine | null;
-    const high = new Vector3();
-    const low = new Vector3();
-    const reach = towards ? Math.hypot(towards.x - from.x, towards.z - from.z) - slide - 0.8 : 0;
-    return new BowlRoll({
-      from,
-      heading,
-      radius: 0.083,
-      height: 0.065,
-      slide: Math.max(0.12, slide),
-      roll: Math.max(BOWL_ROLLS[0], Math.min(BOWL_ROLLS[1], reach)),
-      ground: (x, z) => {
-        const floor = this.groundAt(x, z);
-        const hit = physics?.raycast(high.set(x, floor + 0.5, z), low.set(x, floor - 0.2, z));
-        return Math.max(floor, hit?.hasHit ? hit.hitPointWorld.y : -Infinity);
-      },
-    });
-  }
-
-  private rollBowl(): void {
-    // Into her lamplight, before her feet and a little to the right, clear of the lantern she holds.
-    const { x, z } = this.forward;
-    const flat = Math.hypot(x, z) || 1;
-    const ahead = new Vector3(x / flat, 0, z / flat);
-    const before = this.game.player.feet
-      .add(ahead.scale(2))
-      .addInPlaceFromFloats(ahead.z * 0.35, 0, -ahead.x * 0.35);
-    const roll = this.bowlRoll(before);
-    if (roll && this.bowlStands) this.rolling = { roll, at: this.time, struck: 0 };
-    this.bowlStands = false;
-  }
-
   /** The water runs out over the bricks and her prints glisten up; neither is suddenly there. */
   private updateWet(dt: number): void {
     if (this.wetness !== this.wetGoal) {
@@ -912,34 +888,6 @@ export class PreaySightings {
       this.printed = Math.min(1, this.printed + dt / 1.6);
       this.printMaterial.alpha = this.printAlpha * easeBetween(0, 1, this.printed);
     }
-  }
-
-  private updateBowl(): void {
-    const run = this.rolling;
-    if (!run || !this.bowl) return;
-    const since = this.time - run.at;
-    run.roll.pose(since, this.bowl);
-    while (run.struck < 3 && since >= run.roll.strikes[run.struck]) {
-      const volume = [1.35, 1, 0.7][run.struck];
-      this.villageAudio?.play("shrinePlace", this.bowl.position, volume, 1.25 + run.struck * 0.1);
-      run.struck++;
-    }
-    if (since >= run.roll.seconds) this.rolling = null;
-  }
-
-  private soakCloth(): void {
-    const cloth = this.wellCloth;
-    if (!cloth || !(cloth.material instanceof PBRMaterial)) return;
-    if (cloth.material.name.endsWith("_soaked")) return;
-    if (this.soakedClothMat) {
-      cloth.material = this.soakedClothMat;
-      return;
-    }
-    const wet = cloth.material.clone(`${cloth.material.name}_soaked`);
-    wet.albedoColor = wet.albedoColor.scale(0.55);
-    wet.roughness = Math.min(wet.roughness ?? 0.8, 0.28);
-    this.soakedClothMat = wet;
-    cloth.material = wet;
   }
 
   /** Glossy wet bare footprints leading off the brick well apron into the dark grass. */

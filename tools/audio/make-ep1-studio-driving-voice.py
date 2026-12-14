@@ -187,11 +187,11 @@ def master_and_encode(raw_wav: Path, asset_name: str, acoustic: str, phone_knock
             -16.0,
         ),
         "cabin": (
-            "highpass=f=95,lowpass=f=10800,"
-            "equalizer=f=230:t=q:w=1.2:g=1.1,"
-            "equalizer=f=2800:t=q:w=1.3:g=0.8,"
-            "acompressor=threshold=-20dB:ratio=2.2:attack=9:release=115:makeup=1.3",
-            -15.5,
+            "highpass=f=90,lowpass=f=11500,"
+            "equalizer=f=190:t=q:w=1.1:g=1.4,"
+            "equalizer=f=2900:t=q:w=1.4:g=0.9,"
+            "acompressor=threshold=-20dB:ratio=2.0:attack=10:release=120:makeup=1.2",
+            -16.5,
         ),
     }
     fx, target_lufs = profiles[acoustic]

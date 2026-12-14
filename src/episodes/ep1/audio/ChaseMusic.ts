@@ -108,6 +108,7 @@ export class ChaseMusic {
     if (this.nextCry <= 0 && this.cries.length) {
       const cry = this.cries[this.cry++ % this.cries.length];
       cry.spatial.position = from.clone();
+      cry.spatial.update?.();
       cry.playbackRate = 0.94 + Math.random() * 0.12;
       cry.play();
       // Closer, more often.

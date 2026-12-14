@@ -481,7 +481,7 @@ export class Preay {
     );
     const yaw = this.turn.value;
 
-    // Off the floor when carried: 0.13–0.18 m
+    // Off the floor a hand's breadth only while actively gliding (0 when standing still)
     this.hover.step(moving ? 0.13 + Math.min(0.06, this.speed * 0.008) : 0, dt);
 
     // The way she is carried, against the way she faces: she leans into it, and all that is

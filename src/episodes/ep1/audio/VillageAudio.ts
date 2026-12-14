@@ -9,6 +9,10 @@ export type VillageSfxKind =
   | "thunder"
   | "preayBreath"
   | "preayStep"
+  | "ghostStepWood"
+  | "ghostStepMud"
+  | "ghostGlide"
+  | "ghostDetected"
   | "neakTaDread"
   | "neakTaStone"
   | "neakTaWatch"
@@ -19,10 +23,16 @@ export type VillageSfxKind =
   | "ghostRattle"
   | "ghostSob"
   | "bulbFlicker"
+  | "powerCut"
+  | "transformerDown"
   | "soraGasp"
   | "krasueAlert"
   | "krasueShriek"
   | "krasueLaugh"
+  | "krasueHiss"
+  | "krasuePass"
+  | "krasueRecoil"
+  | "krasueCaught"
   | "doorPound"
   | "childLaugh"
   | "lockClick"
@@ -50,6 +60,7 @@ export type VillageSfxKind =
   | "glassBreak";
 
 export type VillageScareIntensity =
+  | "detected"
   | "apparition"
   | "flyby"
   | "jumpscare"
@@ -59,7 +70,7 @@ export type VillageScareIntensity =
   | "krasueCaught"
   | "chase";
 
-type ScareLayer = "impact" | "shock" | "shriek" | "erhu" | "subDrop";
+type ScareLayer = "detected" | "impact" | "shock" | "shriek" | "erhu" | "subDrop";
 
 interface SoundPool {
   voices: StaticSound[];
@@ -102,7 +113,7 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     options: { minDistance: 36, maxDistance: 140, rolloffFactor: 0.7, volume: 0.58 },
   },
   preayBreath: {
-    clips: ["sfx_ep1_preay_breath_1", "sfx_ep1_preay_breath_2", "sfx_ep1_taxi_neck_breath"],
+    clips: ["sfx_ep1_preay_breath_1", "sfx_ep1_preay_breath_2"],
     bus: "threat",
     copies: 2,
     options: {
@@ -110,24 +121,84 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       minDistance: 2.2,
       maxDistance: 24,
       rolloffFactor: 0.9,
-      volume: 1.05,
+      volume: 0.88,
     },
   },
+  // Clean dry bare-heel teak floor footsteps (never car mud splashes indoors).
   preayStep: {
     clips: [
-      "sfx_ep1_preay_step_1",
-      "sfx_ep1_preay_step_2",
-      "sfx_ep1_taxi_mud_splash_1",
-      "sfx_ep1_taxi_mud_splash_2",
+      "sfx_ep1_ghost_step_wood_1",
+      "sfx_ep1_ghost_step_wood_2",
+      "sfx_ep1_ghost_step_wood_3",
+      "sfx_ep1_ghost_step_wood_4",
     ],
     bus: "threat",
     copies: 2,
     options: {
       panning: "HRTF",
-      minDistance: 2.8,
+      minDistance: 2.6,
       maxDistance: 24,
       rolloffFactor: 0.95,
-      volume: 0.92,
+      volume: 0.8,
+    },
+  },
+  ghostStepWood: {
+    clips: [
+      "sfx_ep1_ghost_step_wood_1",
+      "sfx_ep1_ghost_step_wood_2",
+      "sfx_ep1_ghost_step_wood_3",
+      "sfx_ep1_ghost_step_wood_4",
+    ],
+    bus: "threat",
+    copies: 2,
+    options: {
+      panning: "HRTF",
+      minDistance: 2.6,
+      maxDistance: 24,
+      rolloffFactor: 0.95,
+      volume: 0.8,
+    },
+  },
+  ghostStepMud: {
+    clips: [
+      "sfx_ep1_ghost_step_mud_1",
+      "sfx_ep1_ghost_step_mud_2",
+      "sfx_ep1_ghost_step_mud_3",
+    ],
+    bus: "threat",
+    copies: 2,
+    options: {
+      panning: "HRTF",
+      minDistance: 2.4,
+      maxDistance: 24,
+      rolloffFactor: 0.92,
+      volume: 0.8,
+    },
+  },
+  ghostGlide: {
+    clips: ["sfx_ep1_ghost_glide"],
+    bus: "threat",
+    copies: 1,
+    options: {
+      panning: "HRTF",
+      minDistance: 3.5,
+      maxDistance: 34,
+      rolloffFactor: 0.85,
+      volume: 0.9,
+    },
+  },
+  // Unique Home Sweet Home-style ghost-spotted detection alert (dry UI bus cuts cleanly through rain/silence).
+  ghostDetected: {
+    clips: ["sfx_ep1_ghost_detected"],
+    bus: "ui",
+    copies: 1,
+    minGapMs: 2200,
+    options: {
+      panning: "equalpower",
+      minDistance: 12,
+      maxDistance: 80,
+      rolloffFactor: 0.4,
+      volume: 0.94,
     },
   },
   // The blow as the lightning finds him at his shrine (NeakTaShout; made by
@@ -212,21 +283,17 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       volume: 1.5,
     },
   },
+  // Clean dry mono haunted whispers (zero baked double-reverb mud from studio clips).
   ghostWhisper: {
-    clips: [
-      "sfx_ep1_preay_whisper_1",
-      "sfx_ep1_preay_whisper_2",
-      "sfx_ep1_studio_whisper_1",
-      "sfx_ep1_studio_whisper_2",
-    ],
+    clips: ["sfx_ep1_preay_whisper_1", "sfx_ep1_preay_whisper_2"],
     bus: "threat",
     copies: 2,
     options: {
       panning: "HRTF",
-      minDistance: 3.5,
-      maxDistance: 28,
-      rolloffFactor: 0.85,
-      volume: 1.12,
+      minDistance: 3.2,
+      maxDistance: 26,
+      rolloffFactor: 0.88,
+      volume: 0.84,
     },
   },
   ghostRattle: {
@@ -235,10 +302,10 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 1,
     options: {
       panning: "HRTF",
-      minDistance: 3.5,
+      minDistance: 3.2,
       maxDistance: 28,
       rolloffFactor: 0.85,
-      volume: 1.15,
+      volume: 0.86,
     },
   },
   ghostSob: {
@@ -250,7 +317,7 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       minDistance: 4.5,
       maxDistance: 34,
       rolloffFactor: 0.85,
-      volume: 0.92,
+      volume: 0.8,
     },
   },
   bulbFlicker: {
@@ -260,11 +327,39 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     minGapMs: 180,
     options: { minDistance: 3.0, maxDistance: 16, volume: 0.34 },
   },
+  // Roadside shop electrical breaker/relay power-cut SFX (realistic street-length rolloff from far to near).
+  powerCut: {
+    clips: ["sfx_ep1_power_cut_1", "sfx_ep1_power_cut_2", "sfx_ep1_power_cut_3"],
+    bus: "sfx",
+    copies: 2,
+    minGapMs: 120,
+    options: {
+      panning: "HRTF",
+      minDistance: 5.5,
+      maxDistance: 55,
+      rolloffFactor: 1.05,
+      volume: 0.72,
+    },
+  },
+  // Overhead utility-pole transformer cutout & blackout hush: dry on "ui" so vacuum never ducks it.
+  transformerDown: {
+    clips: ["sfx_ep1_transformer_down"],
+    bus: "ui",
+    copies: 1,
+    minGapMs: 800,
+    options: {
+      panning: "equalpower",
+      minDistance: 18,
+      maxDistance: 100,
+      rolloffFactor: 0.35,
+      volume: 0.78,
+    },
+  },
   soraGasp: {
     clips: ["sfx_ep1_taxi_sora_gasp_1", "sfx_ep1_taxi_sora_gasp_2"],
     bus: "voice",
     copies: 1,
-    options: { minDistance: 2, maxDistance: 12, volume: 0.72 },
+    options: { minDistance: 2, maxDistance: 12, volume: 0.68 },
   },
   krasueAlert: {
     clips: ["sfx_ep1_krasue_alert"],
@@ -275,10 +370,10 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       minDistance: 10,
       maxDistance: 72,
       rolloffFactor: 0.82,
-      volume: 1.08,
+      volume: 0.9,
     },
   },
-  // Her attack: the long manic cackle or the sharp laugh, never Sora's own scream.
+  // Her attack: organic guttural horror cackle or sharp lock-on cry, never synthetic whine.
   krasueShriek: {
     clips: ["sfx_ep1_krasue_cackle", "sfx_ep1_krasue_alert"],
     bus: "threat",
@@ -288,10 +383,10 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       minDistance: 12,
       maxDistance: 78,
       rolloffFactor: 0.8,
-      volume: 1.18,
+      volume: 0.92,
     },
   },
-  // Her laugh carrying over the paddies while she flies, and when she loses Sora.
+  // Her hollow guttural laugh carrying over the paddies while she flies, and when she loses Sora.
   krasueLaugh: {
     clips: [
       "sfx_ep1_krasue_laugh_1",
@@ -306,20 +401,68 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       minDistance: 9,
       maxDistance: 80,
       rolloffFactor: 0.8,
-      volume: 0.95,
+      volume: 0.84,
     },
   },
-  // A fist pounding on wood: the weight under a jump scare.
-  doorPound: {
-    clips: ["sfx_ep1_door_pound_1", "sfx_ep1_door_pound_2"],
+  krasueHiss: {
+    clips: ["sfx_ep1_krasue_hiss_1", "sfx_ep1_krasue_hiss_2"],
+    bus: "threat",
+    copies: 2,
+    options: {
+      panning: "HRTF",
+      minDistance: 3.0,
+      maxDistance: 34,
+      rolloffFactor: 0.85,
+      volume: 0.84,
+    },
+  },
+  krasuePass: {
+    clips: ["sfx_ep1_krasue_pass"],
     bus: "threat",
     copies: 1,
     options: {
       panning: "HRTF",
-      minDistance: 3.5,
-      maxDistance: 34,
-      rolloffFactor: 0.85,
-      volume: 1.0,
+      minDistance: 8,
+      maxDistance: 64,
+      rolloffFactor: 0.8,
+      volume: 0.92,
+    },
+  },
+  krasueRecoil: {
+    clips: ["sfx_ep1_krasue_recoil"],
+    bus: "threat",
+    copies: 1,
+    options: {
+      panning: "HRTF",
+      minDistance: 10,
+      maxDistance: 78,
+      rolloffFactor: 0.8,
+      volume: 0.92,
+    },
+  },
+  krasueCaught: {
+    clips: ["sfx_ep1_krasue_caught"],
+    bus: "threat",
+    copies: 1,
+    options: {
+      panning: "equalpower",
+      minDistance: 6,
+      maxDistance: 40,
+      rolloffFactor: 0.6,
+      volume: 0.94,
+    },
+  },
+  // Crisp dry-mono fist pounding on teak wood: heavy and clean without muddy room boom.
+  doorPound: {
+    clips: ["sfx_ep1_house_pound_1", "sfx_ep1_house_pound_2"],
+    bus: "threat",
+    copies: 2,
+    options: {
+      panning: "HRTF",
+      minDistance: 3.2,
+      maxDistance: 30,
+      rolloffFactor: 0.88,
+      volume: 0.86,
     },
   },
   // Children laughing somewhere they should not be, beside an apparition.
@@ -410,30 +553,31 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 1,
     options: { minDistance: 2.0, maxDistance: 14, volume: 0.8 },
   },
+  // Crisp dry-mono teak house knocks (zero studio double-reverb mud).
   knock: {
-    clips: ["sfx_ep1_studio_knock_1", "sfx_ep1_studio_knock_2", "sfx_ep1_studio_knock_3"],
+    clips: ["sfx_ep1_house_knock_1", "sfx_ep1_house_knock_2", "sfx_ep1_house_knock_3"],
     bus: "threat",
     copies: 2,
     options: {
       panning: "HRTF",
-      minDistance: 3.8,
-      maxDistance: 28,
-      rolloffFactor: 0.85,
-      volume: 0.96,
+      minDistance: 3.2,
+      maxDistance: 24,
+      rolloffFactor: 0.9,
+      volume: 0.8,
     },
   },
   woodCreak: {
-    clips: ["sfx_ep1_studio_creak_1", "sfx_ep1_studio_creak_2", "sfx_ep1_studio_creak_3"],
+    clips: ["sfx_ep1_house_creak_1", "sfx_ep1_house_creak_2", "sfx_ep1_house_creak_3"],
     bus: "sfx",
     copies: 1,
     minGapMs: 180,
-    options: { minDistance: 2.6, maxDistance: 18, volume: 0.56 },
+    options: { panning: "HRTF", minDistance: 2.4, maxDistance: 16, volume: 0.5 },
   },
   waterStir: {
     clips: ["sfx_ep1_studio_water_stir"],
     bus: "sfx",
     copies: 1,
-    options: { minDistance: 2.4, maxDistance: 20, volume: 0.88 },
+    options: { minDistance: 2.4, maxDistance: 20, volume: 0.78 },
   },
   doorSlam: {
     clips: ["sfx_ep1_studio_door_slam", "sfx_ep1_taxi_window_slam"],
@@ -441,23 +585,23 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 2,
     options: {
       panning: "HRTF",
-      minDistance: 4.5,
-      maxDistance: 36,
-      rolloffFactor: 0.85,
-      volume: 1.15,
+      minDistance: 4.0,
+      maxDistance: 32,
+      rolloffFactor: 0.88,
+      volume: 0.88,
     },
   },
   doorCreak: {
     clips: ["sfx_ep1_studio_door_creak_1", "sfx_ep1_studio_door_creak_2"],
     bus: "sfx",
     copies: 2,
-    options: { minDistance: 2.4, maxDistance: 22, volume: 0.85 },
+    options: { minDistance: 2.4, maxDistance: 20, volume: 0.76 },
   },
   doorLatch: {
     clips: ["sfx_ep1_studio_door_latch"],
     bus: "sfx",
     copies: 2,
-    options: { minDistance: 2.0, maxDistance: 16, volume: 0.88 },
+    options: { minDistance: 2.0, maxDistance: 16, volume: 0.76 },
   },
   preayClaw: {
     clips: ["sfx_ep1_preay_claw_1", "sfx_ep1_preay_claw_2"],
@@ -466,9 +610,9 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     options: {
       panning: "HRTF",
       minDistance: 2.0,
-      maxDistance: 22,
+      maxDistance: 20,
       rolloffFactor: 0.9,
-      volume: 1.08,
+      volume: 0.86,
     },
   },
   preayNeck: {
@@ -480,7 +624,7 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       minDistance: 2.2,
       maxDistance: 22,
       rolloffFactor: 0.9,
-      volume: 1.1,
+      volume: 0.9,
     },
   },
   fastSteps: {
@@ -489,26 +633,31 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 2,
     options: {
       panning: "HRTF",
-      minDistance: 3.0,
-      maxDistance: 26,
-      rolloffFactor: 0.9,
-      volume: 0.96,
+      minDistance: 2.8,
+      maxDistance: 24,
+      rolloffFactor: 0.92,
+      volume: 0.82,
     },
   },
   wetHeel: {
-    clips: ["sfx_ep1_studio_wet_heel_1", "sfx_ep1_studio_wet_heel_2", "sfx_ep1_studio_wet_heel_3"],
+    clips: [
+      "sfx_ep1_ghost_step_wood_1",
+      "sfx_ep1_ghost_step_wood_2",
+      "sfx_ep1_ghost_step_wood_3",
+      "sfx_ep1_ghost_step_wood_4",
+    ],
     bus: "threat",
     copies: 2,
     options: {
       panning: "HRTF",
       minDistance: 2.4,
       maxDistance: 24,
-      rolloffFactor: 0.9,
-      volume: 0.95,
+      rolloffFactor: 0.92,
+      volume: 0.82,
     },
   },
   panelTap: {
-    clips: ["sfx_ep1_studio_panel_tap"],
+    clips: ["sfx_ep1_house_tap_1", "sfx_ep1_house_tap_2"],
     bus: "threat",
     copies: 2,
     options: {
@@ -516,14 +665,14 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       minDistance: 2.0,
       maxDistance: 18,
       rolloffFactor: 0.9,
-      volume: 0.92,
+      volume: 0.76,
     },
   },
   glassBreak: {
     clips: ["sfx_ep1_studio_glass"],
     bus: "threat",
     copies: 1,
-    options: { minDistance: 4.0, maxDistance: 32, volume: 1.05 },
+    options: { minDistance: 3.5, maxDistance: 28, volume: 0.82 },
   },
 };
 
@@ -539,6 +688,8 @@ export class VillageAudio {
   private readonly scareLayers = new Map<ScareLayer, StaticSound>();
   private vacuumTimer = 0;
   private vacuumActive = false;
+  /** Cooldown timestamp (ms) so alert -> immediate chase never double-fires the detection stinger. */
+  private lastDetectedMs = -Infinity;
   /** Optional guard returning true while character speech/gramophone is playing so soraGasp never overlaps voices. */
   suppressVoiceSfx?: () => boolean;
 
@@ -552,14 +703,18 @@ export class VillageAudio {
       ScareLayer,
       string | null,
       (rate: number, rand: () => number) => Float32Array,
+      BusName,
       number,
     ][] = [
-      ["impact", "sfx_ep1_village_stinger_low", deadAirDrop, 0.95],
-      ["shock", "sfx_ep1_village_shock", erhuDread, 0.95],
-      ["shriek", "sfx_ep1_studio_call_terror", erhuDread, 1.0],
-      // Use real acoustic bowed Khmer Tro / Erhu scare recording instead of harsh synthetic oscillator.
-      ["erhu", "sfx_ep1_village_tro_scare", erhuDread, 0.88],
-      ["subDrop", "sfx_ep1_village_dark_gong", deadAirDrop, 0.92],
+      // Dry UI bus (no room reverb or ambient ducking) so the unique Ghost-Spotted detection alert cuts instantly.
+      ["detected", "sfx_ep1_ghost_detected", erhuDread, "ui", 0.94],
+      ["impact", "sfx_ep1_village_stinger_low", deadAirDrop, "threat", 0.84],
+      ["shock", "sfx_ep1_village_shock", erhuDread, "threat", 0.84],
+      // Dedicated village horror scare hit (replaces Studio telephone crash).
+      ["shriek", "sfx_ep1_village_scare_hit", erhuDread, "threat", 0.9],
+      // Acoustic bowed Khmer Tro / Erhu horror scare recording.
+      ["erhu", "sfx_ep1_village_tro_scare", erhuDread, "threat", 0.82],
+      ["subDrop", "sfx_ep1_village_dark_gong", deadAirDrop, "threat", 0.84],
     ];
 
     await Promise.all([
@@ -590,24 +745,21 @@ export class VillageAudio {
           minGapMs: spec.minGapMs ?? 55,
         });
       }),
-      ...layers.map(async ([name, clip, make, volume], i) => {
+      ...layers.map(async ([name, clip, make, bus, volume], i) => {
         const buf =
           (clip ? await audio.load(ep1Urls(clip)) : null) ??
           audio.buffer(make(rate, seededRandom(2240 + i)), rate);
-        this.scareLayers.set(
-          name,
-          await audio.sound(`village_scare_${name}`, buf, "threat", volume),
-        );
+        this.scareLayers.set(name, await audio.sound(`village_scare_${name}`, buf, bus, volume));
       }),
     ]);
   }
 
-  /** Plays a non-spatial full-impact horror layer on the threat bus (matches StudioScares). */
+  /** Plays a non-spatial horror layer with clean headroom (never clips above 1.0). */
   playLayer(name: ScareLayer, volumeScale = 1): void {
     const sound = this.scareLayers.get(name);
     if (!sound) return;
     try {
-      sound.volume = Math.max(0, Math.min(1.2, volumeScale));
+      sound.volume = Math.max(0, Math.min(1.0, volumeScale));
       sound.stop();
       sound.play();
     } catch {
@@ -616,8 +768,21 @@ export class VillageAudio {
   }
 
   /**
+   * Plays the unmistakable, unique Ghost-Spotted detection stinger (Home Sweet Home-inspired
+   * bowed Saw Duang screech + bone snap + chest sub-punch) with a 2.4s cooldown so alert ->
+   * immediate chase transitions never double-trigger.
+   */
+  playDetected(volumeScale = 0.94): boolean {
+    const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (nowMs - this.lastDetectedMs < 2400) return false;
+    this.lastDetectedMs = nowMs;
+    this.playLayer("detected", volumeScale);
+    return true;
+  }
+
+  /**
    * Fires a clean, non-clipping Khmer horror scare cue combining a brief ambient sound-vacuum
-   * drop with acoustic bowed Tro / dark gong threat layers and HRTF spatial cues.
+   * drop with 2–3 complementary threat layers and HRTF spatial cues.
    */
   playScare(
     intensity: VillageScareIntensity,
@@ -627,73 +792,66 @@ export class VillageAudio {
     side: -1 | 1 = 1,
   ): void {
     switch (intensity) {
+      case "detected":
+        this.triggerVacuum(0.95, 0.08);
+        this.playDetected(0.94);
+        break;
       case "apparition":
-        this.triggerVacuum(1.35, 0.06);
-        this.playLayer("impact", 0.78);
-        this.playLayer("erhu", 0.76);
-        this.play("ghostWhisper", at, 0.88, 0.96);
-        this.play("childLaugh", at, 0.55, 0.97);
+        this.triggerVacuum(1.25, 0.06);
+        this.playLayer("impact", 0.68);
+        this.playLayer("erhu", 0.72);
+        this.play("ghostWhisper", at, 0.86, 0.96);
+        this.play("childLaugh", at, 0.48, 0.97);
         break;
       case "flyby":
-        this.triggerVacuum(1.5, 0.05);
-        this.playLayer("impact", 0.88);
-        this.playLayer("shock", 0.82);
-        this.playLayer("subDrop", 0.82);
-        this.playLayer("erhu", 0.84);
+        this.triggerVacuum(1.4, 0.05);
+        this.playLayer("shock", 0.78);
+        this.play("ghostGlide", at, 0.94, 1.0);
         if (eye && forward) {
-          this.playNearEar("preayBreath", eye, forward, side, 0.72, 0.95, 1.04);
-          this.playNearEar("ghostWhisper", eye, forward, (side * -1) as -1 | 1, 0.95, 0.86, 1.0);
+          this.playNearEar("preayBreath", eye, forward, side, 0.72, 0.88, 1.04);
+          this.playNearEar("ghostWhisper", eye, forward, (side * -1) as -1 | 1, 0.95, 0.78, 1.0);
         } else {
-          this.play("preayBreath", at, 0.92, 1.02);
+          this.play("preayBreath", at, 0.86, 1.02);
         }
         break;
       case "jumpscare":
-        this.triggerVacuum(1.6, 0.04);
-        this.playLayer("shriek", 0.96);
-        this.playLayer("shock", 0.88);
-        this.playLayer("impact", 0.86);
-        this.playLayer("subDrop", 0.9);
-        this.play("ghostRattle", at, 0.95, 1.0);
-        this.play("doorPound", at, 0.9, 0.98);
+        this.triggerVacuum(1.6, 0.03);
+        this.playLayer("shriek", 0.92);
+        this.playLayer("subDrop", 0.76);
+        this.play("ghostRattle", at, 0.88, 1.0);
+        this.play("doorPound", at, 0.82, 0.98);
         break;
       case "krasueAlert":
-        this.triggerVacuum(1.15, 0.1);
-        this.playLayer("impact", 0.74);
-        this.playLayer("erhu", 0.78);
-        this.play("krasueAlert", at, 0.92, 1.0);
+        this.triggerVacuum(1.15, 0.07);
+        this.playDetected(0.92);
+        this.play("krasueAlert", at, 0.88, 1.0);
         break;
       case "krasueAttack":
-        this.triggerVacuum(1.5, 0.05);
-        this.playLayer("shriek", 0.95);
-        this.playLayer("shock", 0.85);
-        this.playLayer("subDrop", 0.88);
-        this.play("krasueShriek", at, 0.96, 1.02);
+        this.triggerVacuum(1.45, 0.04);
+        this.playLayer("shriek", 0.88);
+        this.play("krasuePass", at, 0.92, 1.0);
+        this.play("krasueShriek", at, 0.88, 1.02);
         break;
       case "krasueChase":
-        this.triggerVacuum(1.35, 0.08);
-        this.playLayer("shriek", 0.98);
-        this.playLayer("erhu", 0.9);
-        this.playLayer("shock", 0.86);
-        this.playLayer("subDrop", 0.92);
-        this.play("krasueShriek", at, 1.08, 1.04);
-        this.play("ghostRattle", at, 0.96, 0.96);
+        this.triggerVacuum(1.3, 0.06);
+        this.playDetected(0.94);
+        this.playLayer("erhu", 0.74);
+        this.play("krasueShriek", at, 0.9, 1.04);
+        this.play("ghostRattle", at, 0.78, 0.96);
         break;
       case "krasueCaught":
-        this.triggerVacuum(1.9, 0.04);
-        this.playLayer("shriek", 1.05);
-        this.playLayer("shock", 0.92);
-        this.playLayer("impact", 0.92);
-        this.playLayer("subDrop", 0.96);
-        this.play("krasueShriek", at, 1.0, 0.94);
-        this.play("preayNeck", at, 0.95, 0.92);
+        this.triggerVacuum(1.85, 0.03);
+        this.playLayer("shriek", 0.94);
+        this.playLayer("subDrop", 0.82);
+        this.play("krasueCaught", at, 0.96, 1.0);
+        this.play("preayNeck", at, 0.84, 0.92);
         break;
       case "chase":
-        this.triggerVacuum(1.3, 0.12);
-        this.playLayer("impact", 0.85);
-        this.playLayer("shock", 0.78);
-        this.playLayer("erhu", 0.82);
-        this.play("preayNeck", at, 0.88, 0.96);
-        this.play("ghostRattle", at, 0.9, 1.02);
+        this.triggerVacuum(1.25, 0.08);
+        this.playDetected(0.94);
+        this.playLayer("erhu", 0.72);
+        this.play("preayNeck", at, 0.84, 0.96);
+        this.play("ghostRattle", at, 0.78, 1.02);
         break;
     }
   }
@@ -750,7 +908,7 @@ export class VillageAudio {
     try {
       voice.spatial.position = position.clone();
       voice.spatial.update();
-      voice.volume = Math.max(0, Math.min(1.35, pool.baseVolume * volumeScale));
+      voice.volume = Math.max(0, Math.min(1.05, pool.baseVolume * volumeScale));
       voice.playbackRate = Math.max(0.5, Math.min(1.6, rateScale * (0.97 + Math.random() * 0.06)));
       if (voice.state === SoundState.Started || voice.state === SoundState.Starting) voice.stop();
       voice.play();

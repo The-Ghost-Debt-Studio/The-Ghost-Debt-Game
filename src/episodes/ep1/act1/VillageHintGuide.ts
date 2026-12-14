@@ -164,6 +164,9 @@ export function resolveVillageHint(
   // Stage 3b: Village puzzles (Well -> 3 Wards -> Hall Clock)
   if (yes("ep1.village.puzzlesActive") && !yes("ep1.puzzle.clock.solved")) {
     if (!yes("ep1.puzzle.well.complete")) {
+      if (yes("ep1.puzzle.well.hauled")) {
+        return { key: "guide.ep1.wellCollect" };
+      }
       if (!items.has("well_weight") && !yes("ep1.puzzle.well.weightAttached")) {
         return { key: "guide.ep1.wellWeight" };
       }
@@ -187,17 +190,13 @@ export function resolveVillageHint(
 }
 
 /**
- * Interactive & automatic guidance controller for Episode 1 Village:
- * - Press `H` at any time for an immediate, crystal-clear hint naming the exact location/step.
- * - If a player stalls on the same objective without progressing, automatically offers a
- *   gentle directional hint at 42s and a clearer landmark reminder at 96s.
+ * On-demand hint guide & vigil neglect controller for Episode 1 Village:
+ * - Press `H` at any time to toggle a concise, location-specific hint for the current objective
+ *   (no unsolicited auto-popup hint spam interrupting exploration).
  * - If a player ignores the dying corner incense during the midnight vigil, drives an eerie
  *   atmospheric reminder (flickering funeral lights + whisper) so doing nothing has felt weight.
  */
 export class VillageHintGuide {
-  private lastStageKey = "";
-  private stallSeconds = 0;
-  private autoHintStage: 0 | 1 | 2 = 0;
   private neglectSurgeTimer = 20;
   private readonly abort = new AbortController();
 
@@ -213,7 +212,11 @@ export class VillageHintGuide {
       "keydown",
       (e) => {
         if (e.repeat || e.code !== "KeyH" || !this.canTrigger(false)) return;
-        this.showCurrentHint(9);
+        if (this.game.hints.showingGuide) {
+          this.game.hints.hide();
+          return;
+        }
+        this.showCurrentHint(8);
       },
       { signal: this.abort.signal },
     );
@@ -228,22 +231,6 @@ export class VillageHintGuide {
     if (!active || !this.canTrigger(true)) return;
 
     const upkeep = this.getUpkeep();
-    const resolved = resolveVillageHint(this.game.flags, this.game.inventory, upkeep);
-    const sig = `${resolved.key}|${resolved.params ? JSON.stringify(resolved.params) : ""}`;
-    if (sig !== this.lastStageKey) {
-      this.lastStageKey = sig;
-      this.stallSeconds = 0;
-      this.autoHintStage = 0;
-    } else {
-      this.stallSeconds += dt;
-      if (this.autoHintStage === 0 && this.stallSeconds >= IDLE_HINT_FIRST_SECONDS) {
-        this.autoHintStage = 1;
-        this.game.hints.show(resolved.key, 8, resolved.params);
-      } else if (this.autoHintStage === 1 && this.stallSeconds >= IDLE_HINT_SECOND_SECONDS) {
-        this.autoHintStage = 2;
-        this.game.hints.show(resolved.key, 10, resolved.params);
-      }
-    }
 
     // Atmospheric escalation if the user ignores the burnt-out corner incense during vigil
     const neglected =

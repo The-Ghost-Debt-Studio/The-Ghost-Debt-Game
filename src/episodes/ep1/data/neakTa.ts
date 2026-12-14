@@ -45,18 +45,18 @@ export const SHOUT_LINE = { km: "សងអញវិញ!", en: "Pay me back!" } a
  * (`relight`), and she speaks (`narrate`).
  */
 export const SHOUT_TIMES = {
-  dark: 1.1,
-  forming: 0.95,
+  dark: 1.0,
+  forming: 0.9,
   rise: 1.35,
   hit: 1.5,
   lit: 1.8,
-  voice: 1.75,
-  ebb: 2,
-  dim: 2.6,
-  gone: 2.9,
-  relight: 3,
-  narrate: 4.6,
-  end: 5,
+  voice: 1.72,
+  ebb: 1.95,
+  dim: 2.4,
+  gone: 2.7,
+  relight: 2.74,
+  narrate: 4.15,
+  end: 4.6,
 } as const;
 /** How far into its sound the dread breaks (make-ep1-neakta-audio.mjs: BREAK): on his `hit`. */
 export const DREAD_BREAK = 1.3;

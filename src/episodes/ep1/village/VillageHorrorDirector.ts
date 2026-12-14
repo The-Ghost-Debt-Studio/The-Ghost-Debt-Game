@@ -26,7 +26,6 @@ import {
   houseDoorwayDue,
   houseFlashSpot,
   housePassRoute,
-  hutDue,
   monksDue,
   onHouseFloor,
   overheadStepsDue,
@@ -35,7 +34,6 @@ import {
   walkwayDue,
   walkwayStands,
   wardrobeKnockDue,
-  wellHeardDue,
   type VillageHauntId,
 } from "../data/villageHaunts";
 import { SEAT_TIMES, shoutDue } from "../data/neakTa";
@@ -126,6 +124,18 @@ export class VillageHorrorDirector {
     this.shops = new ShopHaunts(game, lights, villageAudio);
     this.shops.sees = (point, open, cone) => this.sees(point, open, cone);
     this.shops.onScare = () => (this.lastStir = this.lastDetail = this.time);
+    this.shops.onRoadBlackoutStart = () => {
+      this.night.hushDogs();
+      this.lastSighting = this.time;
+      this.lastDetail = this.time;
+    };
+    this.shops.onRoadBlackoutScream = () => {
+      this.night.hushDogs();
+      this.lastSighting = this.time;
+      this.lastDetail = this.time;
+      this.sightings.cancel();
+      this.sightings.roadBlackoutTerror();
+    };
     this.sightings = new PreaySightings(
       game,
       lights,
@@ -200,6 +210,9 @@ export class VillageHorrorDirector {
     this.jar.jarOpened(id, root, contents);
   }
 
+  /** Rig Well haunting removed per playtest feedback (kept as no-op for compatibility). */
+  triggerWellStoneHaunt(): void {}
+
   /**
    * A wrong choice at a ward, the snapped red cord, a cursed hour on the clock: the night
    * gets worse and stays worse. A corner's incense goes out by itself, the dogs stop for
@@ -257,6 +270,28 @@ export class VillageHorrorDirector {
 
     // 1. The road's empty shops answer what she does there, not the night's clock (ShopHaunts).
     if (!occupied) this.shops.begin(dt);
+
+    // 2. Unmissable gate encounter: the moment Sora steps through the unlocked farm gate into the
+    //    compound (even if sprinting straight toward the stilt house), Neak Ta stops her in her
+    //    tracks beside his shrine so she never runs past his "Pay me back!" warning.
+    const heading = Math.atan2(this.forward.x, this.forward.z);
+    const steppingPastGate =
+      feet.z <= 38.4 && feet.z >= 31.2 && Math.abs(feet.x) <= 6.0 && this.forward.z < -0.1;
+    if (
+      !occupied &&
+      !this.active &&
+      g.flags.get("ep1.puzzle.gate.open", false) &&
+      !g.flags.get(NEAK_TA_SHOUTS, false) &&
+      (shoutDue(feet, heading) || steppingPastGate)
+    ) {
+      g.flags.set(NEAK_TA_SHOUTS, true);
+      this.lastSighting = this.time;
+      this.lastDetail = this.time;
+      this.night.hushDogs();
+      this.neakTaShout.begin();
+      return;
+    }
+
     if (this.time < PACE.opening) return;
 
     if (this.neakTaDue > 0 && !this.active) {
@@ -272,20 +307,6 @@ export class VillageHorrorDirector {
     // Never behind an open book, nor the moment it shuts.
     if (this.free < PACE.free) return;
 
-    if (
-      !this.active &&
-      g.flags.get("ep1.puzzle.gate.open", false) &&
-      !g.flags.get(NEAK_TA_SHOUTS, false) &&
-      shoutDue(feet, Math.atan2(this.forward.x, this.forward.z))
-    ) {
-      g.flags.set(NEAK_TA_SHOUTS, true);
-      this.lastSighting = this.time;
-      this.lastDetail = this.time;
-      this.night.hushDogs();
-      this.neakTaShout.begin();
-      return;
-    }
-
     const flags = g.flags;
     const done = (id: VillageHauntId) => flags.get(hauntFlag(id), false);
     const mark = (id: VillageHauntId) => flags.set(hauntFlag(id), true);
@@ -300,24 +321,10 @@ export class VillageHorrorDirector {
     const detailReady = !busy && this.time - this.lastDetail >= PACE.detail;
     const indoorScareReady = !busy && this.time - this.lastIndoorScare >= PACE.indoorScare;
     const indoorDetailReady = !busy && this.time - this.lastIndoorDetail >= PACE.indoorDetail;
-    const gateOpen = flags.get("ep1.puzzle.gate.open", false);
 
-    // 4. Unseen physical outdoor chores (well water pours + wet footprints; servants' hut falling comb)
-    // and Act I's second (and final) distant Preay sighting across the high covered walkway.
-    // The Neak Ta's shrine comes first: the pours would hold him back.
-    const shrineDone = flags.get(NEAK_TA_SHOUTS, false) || feet.z < 27;
-    if (detailReady && !done("well") && gateOpen && shrineDone && wellHeardDue(feet)) {
-      mark("well");
-      this.lastDetail = this.time;
-      this.sightings.well();
-      return;
-    }
-    if (detailReady && !done("hut") && hutDue(feet, this.forward)) {
-      mark("hut");
-      this.lastDetail = this.time;
-      this.sightings.hut();
-      return;
-    }
+    // 4. Outdoor Preay distant sighting across the high covered walkway.
+    //    (Well footsteps & servants' hut lamp/comb haunts removed; comb sits by the well
+    //     and well stone placement triggers `triggerWellStoneHaunt` directly.)
     if (
       sightingReady &&
       !done("walkway") &&

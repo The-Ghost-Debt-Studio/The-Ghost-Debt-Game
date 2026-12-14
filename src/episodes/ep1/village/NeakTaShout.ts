@@ -11,6 +11,7 @@ import {
   SHOUT_SPOT,
   SHOUT_TIMES,
   shoutMoment,
+  wrap,
 } from "../data/neakTa";
 import type { NeakTa } from "../entities/NeakTa";
 
@@ -35,6 +36,7 @@ export class NeakTaShout {
   private sounded = false;
   private spoke = false;
   private narrated = false;
+  private holding = false;
   private readonly at = new Vector3();
   private readonly eye = new Vector3();
 
@@ -54,6 +56,8 @@ export class NeakTaShout {
   begin(): void {
     this.since = 0;
     this.sounded = this.spoke = this.narrated = false;
+    this.holding = true;
+    this.game.gated.holdStill = true;
     this.at.set(SHOUT_SPOT.x, this.groundAt(SHOUT_SPOT.x, SHOUT_SPOT.z), SHOUT_SPOT.z);
     this.eye.copyFrom(this.game.camera.globalPosition);
     this.figure.place(this.at, this.eye, SHOUT_SCALE);
@@ -72,13 +76,41 @@ export class NeakTaShout {
     this.lights.storm.hold = storm * STORM;
     if (t < SHOUT_TIMES.gone) {
       this.eye.copyFrom(this.game.camera.globalPosition);
+      // Draw Sora's gaze smoothly toward the towering guardian beside the shrine so fast
+      // straight-ahead walkers always lock eyes with him as the lightning breaks.
+      if (t >= 0.12 && t < SHOUT_TIMES.ebb) {
+        const dx = this.at.x - this.eye.x;
+        const dz = this.at.z - this.eye.z;
+        const flat = Math.hypot(dx, dz);
+        if (flat > 0.6) {
+          const targetYaw = Math.atan2(dx, dz);
+          const dy = this.at.y + 2.2 - this.eye.y;
+          const targetPitch = Math.max(-0.48, Math.min(0.22, -Math.atan2(dy, flat)));
+          const rate = this.game.player.reducedMotion ? 3.2 : 5.4;
+          const k = 1 - Math.exp(-dt * rate);
+          this.game.player.yaw = wrap(
+            this.game.player.yaw + wrap(targetYaw - this.game.player.yaw) * k,
+          );
+          this.game.player.pitch += (targetPitch - this.game.player.pitch) * k;
+        }
+      }
+      // Release movement cleanly as the lightning dies out so Sora isn't stuck waiting in the dark.
+      if (t >= SHOUT_TIMES.dim) this.releaseHold();
       // Until he can be seen he keeps facing her; after that only his eyes are on her.
       if (t < SHOUT_TIMES.forming) this.figure.place(this.at, this.eye, SHOUT_SCALE);
       this.figure.watch(this.eye, true);
       this.figure.update(dt);
-      this.figure.fade(Math.min(SOLID, Math.max(UNSEEN, there)));
-      this.figure.light(EMBER * storm, RIM * storm, this.eye, true);
-    } else this.figure.setEnabled(false);
+      // Smooth exponential dissolve on opacity, surface reflectance, and lights so he vanishes
+      // seamlessly into the dark monsoon air with zero pop when hidden.
+      const dissolve = t > SHOUT_TIMES.ebb ? there * there : there;
+      const alpha = Math.min(SOLID, Math.max(UNSEEN, dissolve));
+      this.figure.fade(alpha);
+      this.figure.shade(SHADE * Math.max(0.05, dissolve));
+      this.figure.light(EMBER * storm * dissolve, RIM * storm * dissolve, this.eye, true);
+    } else {
+      this.releaseHold();
+      this.figure.setEnabled(false);
+    }
     if (!this.sounded && t >= SHOUT_TIMES.hit - DREAD_BREAK) {
       this.sounded = true;
       this.audio?.play("neakTaDread", this.at);
@@ -103,8 +135,15 @@ export class NeakTaShout {
     if (t >= SHOUT_TIMES.end) this.cancel();
   }
 
+  private releaseHold(): void {
+    if (!this.holding) return;
+    this.holding = false;
+    this.game.gated.holdStill = false;
+  }
+
   cancel(): void {
     if (!this.active) return;
+    this.releaseHold();
     this.since = -1;
     this.lights.wick = 1;
     this.lights.storm.hold = null;

@@ -141,6 +141,7 @@ export function villageObjectives(
   // His notes send her back to the coffin: the portrait wakes there and the incense goes to ash.
   if (yes("ep1.journalB.read")) {
     const awake = yes("ep1.portrait.awake");
+    const needsRelight = yes("ep1.incense.scripted") || upkeep.incenseWarning >= 2;
     return [
       { text: t("objective.ep1.coffin") },
       { text: t("objective.ep1.coffinGo"), sub: true, done: awake },
@@ -149,8 +150,8 @@ export function villageObjectives(
             {
               text: t("objective.ep1.coffinRelight"),
               sub: true,
-              urgent: upkeep.incenseWarning >= 2,
-              done: upkeep.incenseWarning < 2,
+              urgent: needsRelight,
+              done: !needsRelight,
             },
           ]
         : []),
@@ -226,6 +227,15 @@ export function villageObjectives(
 
   if (yes("ep1.village.puzzlesActive") && !yes("ep1.puzzle.clock.solved")) {
     if (!yes("ep1.puzzle.well.complete")) {
+      const hauled = yes("ep1.puzzle.well.hauled");
+      const gotPendulum =
+        items.has("clock_pendulum") ||
+        yes("ep1.pickup.interact_well_pendulum") ||
+        yes("ep1.puzzle.clock.pendulumFitted");
+      const gotWater =
+        items.has("well_water") ||
+        yes("ep1.pickup.interact_well_water_bowl") ||
+        yes("ep1.puzzle.ward.neakta");
       return withUpkeep([
         { text: t("objective.ep1.well") },
         {
@@ -238,7 +248,13 @@ export function villageObjectives(
           sub: true,
           done: items.has("well_hook") || yes("ep1.puzzle.well.hookAttached"),
         },
-        { text: t("objective.ep1.wellHaul"), sub: true, done: yes("ep1.puzzle.well.complete") },
+        { text: t("objective.ep1.wellHaul"), sub: true, done: hauled },
+        ...(hauled
+          ? [
+              { text: t("objective.ep1.wellPendulum"), sub: true, done: gotPendulum },
+              { text: t("objective.ep1.wellWater"), sub: true, done: gotWater },
+            ]
+          : []),
       ]);
     }
     if (solvedWardCount(f) < WARD_STATIONS.length) {

@@ -98,6 +98,11 @@ export class Hints {
     }
   }
 
+  /** True while an on-demand `H` guide hint is currently visible. */
+  get showingGuide(): boolean {
+    return !!this.current && this.current.startsWith("guide.");
+  }
+
   show(key: StringKey, seconds = 7, params?: Record<string, string | number>): void {
     if (this.performedKeys.has(key)) return;
     clearTimeout(this.waiting);
@@ -118,7 +123,13 @@ export class Hints {
         : 0;
     this.current = key;
     const mapped = this.touch ? TOUCH_HINTS[key] : undefined;
-    setControlText(this.node, t(mapped ?? key, params), this.touch && !mapped);
+    const raw = t(mapped ?? key, params);
+    const display = key.startsWith("guide.")
+      ? raw.replace(/^(?:Hint:\s*|ជំនួយ៖\s*)/i, "")
+      : raw;
+    if (key.startsWith("guide.")) this.node.classList.add("is-guide");
+    else this.node.classList.remove("is-guide");
+    setControlText(this.node, display, this.touch && !mapped);
     this.node.classList.add("shown");
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.fade(), seconds * 1000);
@@ -140,6 +151,7 @@ export class Hints {
     this.current = null;
     this.noteUntil = 0;
     this.node.classList.remove("shown");
+    this.node.classList.remove("is-guide");
   }
 }
 
@@ -172,6 +184,10 @@ export interface Objective {
 export interface ObjectivesOptions {
   /** Optional 0..1 journey/phase hairline tape bar rendered beneath the checklist. */
   progress?: number;
+  /** Compact minimal corner checklist: removes redundant group header title when sub-tasks exist. */
+  minimal?: boolean;
+  /** Optional subtle keyboard cue label (e.g. "Hint") rendered beneath with an H keycap. */
+  hintCue?: string;
 }
 
 /**
@@ -186,11 +202,13 @@ export class Objectives {
   private readonly list = document.createElement("ul");
   private readonly progressTrack = document.createElement("div");
   private readonly progressFill = document.createElement("div");
+  private readonly hintCueEl = document.createElement("div");
   private expanded =
     typeof window !== "undefined" && window.innerWidth > 820 && window.innerHeight > 520;
   private lastSignature = "";
   private lastProgressHidden = true;
   private lastProgressWidth = "";
+  private lastHintCue = "";
   private isShown = false;
 
   constructor() {
@@ -215,25 +233,33 @@ export class Objectives {
     this.progressTrack.hidden = true;
     this.progressFill.className = "story-objectives-progress-fill";
     this.progressTrack.appendChild(this.progressFill);
-    this.panel.append(this.list, this.progressTrack);
+    this.hintCueEl.className = "story-objectives-hint-cue";
+    this.hintCueEl.hidden = true;
+    this.panel.append(this.list, this.progressTrack, this.hintCueEl);
     this.node.append(this.toggle, this.panel);
   }
 
   show(lines: readonly Objective[], options?: ObjectivesOptions): void {
-    const signature = lines
-      .map((l) => `${l.text}|${l.done ? 1 : 0}|${l.sub ? 1 : 0}|${l.urgent ? 1 : 0}`)
-      .join("\n");
+    const minimal = !!options?.minimal;
+    this.node.classList.toggle("minimal", minimal);
+    const hasSubs = lines.some((l) => l.sub);
+    const visible = minimal && hasSubs ? lines.filter((l) => l.sub) : lines;
+    const signature =
+      `${minimal ? "m" : "f"}|` +
+      visible
+        .map((l) => `${l.text}|${l.done ? 1 : 0}|${l.sub ? 1 : 0}|${l.urgent ? 1 : 0}`)
+        .join("\n");
     if (signature !== this.lastSignature) {
       this.lastSignature = signature;
       const items: HTMLLIElement[] = [];
       let remaining = 0;
-      for (const line of lines) {
+      for (const line of visible) {
         const item = document.createElement("li");
         item.textContent = line.text;
         item.classList.toggle("done", !!line.done);
         item.classList.toggle("sub", !!line.sub);
         item.classList.toggle("urgent", !!line.urgent);
-        if (!line.done && (line.sub || lines.length === 1)) remaining++;
+        if (!line.done && (line.sub || visible.length === 1)) remaining++;
         items.push(item);
       }
       this.list.replaceChildren(...items);
@@ -241,8 +267,21 @@ export class Objectives {
       this.toggle.textContent = remaining > 0 ? `${label} · ${remaining}` : label;
       this.toggle.classList.toggle(
         "has-urgent",
-        lines.some((l) => l.urgent && !l.done),
+        visible.some((l) => l.urgent && !l.done),
       );
+    }
+    const hintCue = options?.hintCue ?? "";
+    if (hintCue !== this.lastHintCue) {
+      this.lastHintCue = hintCue;
+      if (hintCue) {
+        const key = document.createElement("kbd");
+        key.textContent = "H";
+        this.hintCueEl.replaceChildren(key, ` ${hintCue}`);
+        this.hintCueEl.hidden = false;
+      } else {
+        this.hintCueEl.hidden = true;
+        this.hintCueEl.replaceChildren();
+      }
     }
     if (typeof options?.progress === "number" && Number.isFinite(options.progress)) {
       const width = `${(Math.max(0, Math.min(1, options.progress)) * 100).toFixed(1)}%`;

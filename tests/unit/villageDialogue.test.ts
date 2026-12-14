@@ -162,10 +162,24 @@ describe("Episode 1 Village dialogue catalog", () => {
   const lines = Object.values(VILLAGE_DIALOGUE);
 
   it("ships complete bilingual copy with synced audio assets for every voiced village line", () => {
-    expect(lines.length).toBe(54);
+    expect(lines.length).toBe(95);
+    for (const removed of [
+      "E1-A1-02-HOME",
+      "E1-S0-NOODLE",
+      "E1-S1-COFFEE",
+      "E1-S2-MOTO",
+      "E1-S5-BARBER-SHADOW",
+      "E1-V05-CROWBAR",
+      "E1-G01-WELL",
+    ]) {
+      expect((VILLAGE_DIALOGUE as Record<string, unknown>)[removed]).toBeUndefined();
+    }
     for (const id of [
       "E1-V08-NEAKTA-SHOUT",
       "E1-A2-06-WHISPER",
+      "E1-G08-WHY-KILL",
+      "E1-G09-ROAD-BLACKOUT",
+      "E1-G09-ROAD-SORA",
       "E1-A3-ESC-0",
       "E1-A3-07-2",
     ] as const) {
@@ -253,10 +267,13 @@ describe("VillageVoice runtime player", () => {
 
     expect(r.createdSounds).toHaveLength(1);
     expect(r.createdSounds[0].play).toHaveBeenCalledTimes(1);
+    expect(r.createdSounds[0].volume).toBeLessThanOrEqual(0.9);
     expect(r.duckAmbience).toHaveBeenCalledWith(0.7, 0.18);
 
     const call = r.sayCalls[0];
     expect(call.speaker).toBe("Vuthy · Phone");
+    // Subtitle display time stays tightly locked to the spoken clip length when audio plays.
+    expect(call.seconds).toBeLessThanOrEqual(VILLAGE_DIALOGUE["E1-A1-03-1"].clip + 0.35);
     expect(call.sync?.chunks?.length).toBe(VILLAGE_DIALOGUE["E1-A1-03-1"].chunks.length);
     expect(call.sync?.elapsed?.()).toBe(0);
     r.setAudioTime(12.25);
@@ -358,6 +375,26 @@ describe("VillageVoice runtime player", () => {
     } finally {
       delete target.voiced;
     }
+  });
+
+  it("honors delaySeconds so ghost SFX finishes first and keeps follow-up lines queued in order", async () => {
+    const r = makeVoiceRig();
+    const first = r.voice.say("E1-A3-ESC-0", { interrupt: true, delaySeconds: 0.08 });
+    const second = r.voice.say("E1-A3-ESC-1");
+    // Immediately after scheduling, neither line has started speaking yet.
+    await Promise.resolve();
+    expect(r.sayCalls.length).toBe(0);
+
+    // After the delay elapses, the ghost scream starts first while Sora waits behind it.
+    await vi.waitFor(() => expect(r.sayCalls.length).toBe(1), { timeout: 600 });
+    expect(r.sayCalls[0].text).toBe(VILLAGE_DIALOGUE["E1-A3-ESC-0"].text);
+
+    r.sayCalls[0].resolve();
+    await first;
+    await vi.waitFor(() => expect(r.sayCalls.length).toBe(2), { timeout: 600 });
+    expect(r.sayCalls[1].text).toBe(VILLAGE_DIALOGUE["E1-A3-ESC-1"].text);
+    r.sayCalls[1].resolve();
+    await second;
   });
 
   it("falls back cleanly to timed subtitles when audio is unavailable and stops cleanly", async () => {

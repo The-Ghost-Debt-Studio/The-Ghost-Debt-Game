@@ -116,6 +116,7 @@ export class ChestInvestigation {
       this.readyWas = true;
       this.remember("SB-07");
       this.entryDelay = 4;
+      this.say("E1-A3-06-1");
       g.hints.show("note.ritualPrepared", 9);
       g.bus.emit("sequence:end", { id: "A3-05" });
       g.bus.emit("sequence:start", { id: "A3-06" });

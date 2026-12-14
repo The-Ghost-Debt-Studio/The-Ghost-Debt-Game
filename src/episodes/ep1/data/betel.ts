@@ -71,9 +71,11 @@ export const BLESSED_MATCHES = 3;
  */
 export const JUDGE_DELAY = 2.5;
 
-/** Script line for the betel offering request, relayed on the upstairs phone call. */
+/** Script lines for the betel offering request and Sora's own tray reactions. */
 export const BETEL_LINES = {
   request: VILLAGE_DIALOGUE["E1-A1-06-1"],
+  wrong: VILLAGE_DIALOGUE["E1-A1-09-1"],
+  right: VILLAGE_DIALOGUE["E1-A1-09-2"],
 } satisfies Record<string, VillageLine>;
 
 /** Sketchbook entries: the request (A1-06) and Sora's copy of the drawing (A1-08). */
