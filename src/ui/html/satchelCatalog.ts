@@ -266,6 +266,12 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   },
 
   // Episode 2 — Whispering Pagoda
+  caretaker_key: {
+    category: "keys",
+    icon: ICONS.key,
+    usage:
+      "Opens the chained padlock on the pagoda’s back gate, up the footpath behind Ta Saing’s shophouse.",
+  },
   blessed_thread: {
     category: "offerings",
     icon: ICONS.thread,
