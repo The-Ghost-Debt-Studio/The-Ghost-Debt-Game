@@ -138,7 +138,6 @@ async function verify() {
       "hallway_walker",
       "under_house_roamer",
       "ep1_escape_pursuer",
-      "jar_face_sok",
       "krasue",
       "neak_ta",
     ].filter((name) => game.scene.getTransformNodeByName(name)?.isEnabled());

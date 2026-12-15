@@ -34,8 +34,7 @@ export type VillageHauntId =
   | "monks"
   | "cloth"
   | "speakers"
-  | "lateCall"
-  | "jar";
+  | "lateCall";
 
 /** Saved with the other flags: a beat that has happened stays had. */
 export const hauntFlag = (id: VillageHauntId): string => `ep1.haunt.${id}`;
@@ -502,11 +501,3 @@ export function bulbSag(t: number): number {
   }
   return settle;
 }
-
-// ------------------------------------------------------------------ Act III
-/** The jar under the back block holding the first key piece (data/hunt.ts): her face's. */
-export const SCARE_JAR = "J2";
-/** The black water's height in the jar above its foot, and its radius there. */
-export const JAR_WATER = { height: 0.7, radius: 0.255 } as const;
-/** The face: under, rising, held, sinking, the water clearing (s). */
-export const JAR = { lift: 0.55, rise: 0.32, stay: 1.15, sink: 0.7, clear: 0.9 } as const;

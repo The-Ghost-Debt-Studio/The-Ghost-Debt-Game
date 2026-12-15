@@ -33,22 +33,14 @@ export class GramophoneAudio {
       { loop: true, minDistance: 1.2, volume: 0.05 },
     );
     const manifest = parseVoiceManifest(voiceManifest, SOK_RECORDING.length);
-    let buffers = manifest
+    const buffers = manifest
       ? await Promise.all(
           manifest.paragraphs.map((files) =>
             audio.load(files.map((path) => `${import.meta.env.BASE_URL}${path}`)),
           ),
         )
       : [];
-    if (!manifest || buffers.some((buffer) => !buffer)) {
-      console.warn("[Sok voice] incomplete recording; using the complete English scratch take");
-      buffers = await Promise.all(
-        SOK_RECORDING.map((_, i) => {
-          const base = `${import.meta.env.BASE_URL}assets/ep1/audio/vo_sok_scratch_${i + 1}`;
-          return audio.load([`${base}.ogg`, `${base}.m4a`]);
-        }),
-      );
-    } else this.language = manifest.language;
+    if (manifest) this.language = manifest.language;
     for (let i = 0; i < SOK_RECORDING.length; i++) {
       const buffer = buffers[i];
       this.voice.push(

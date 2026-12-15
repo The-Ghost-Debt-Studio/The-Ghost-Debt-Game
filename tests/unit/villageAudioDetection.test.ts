@@ -127,7 +127,6 @@ describe("VillageAudio horror SFX pools & unique Ghost-Spotted detection alert",
     const assets = [
       "sfx_ep1_ghost_detected",
       "amb_ep1_krasue_flight",
-      "amb_ep1_krasue_hum",
       "sfx_ep1_krasue_laugh_1",
       "sfx_ep1_krasue_laugh_4",
       "sfx_ep1_krasue_hiss_1",

@@ -162,7 +162,7 @@ describe("Episode 1 Village dialogue catalog", () => {
   const lines = Object.values(VILLAGE_DIALOGUE);
 
   it("ships complete bilingual copy with synced audio assets for every voiced village line", () => {
-    expect(lines.length).toBe(95);
+    expect(lines.length).toBe(93);
     for (const removed of [
       "E1-A1-02-HOME",
       "E1-S0-NOODLE",
@@ -170,7 +170,9 @@ describe("Episode 1 Village dialogue catalog", () => {
       "E1-S2-MOTO",
       "E1-S5-BARBER-SHADOW",
       "E1-V05-CROWBAR",
+      "E1-V08-SEAT-EMPTY",
       "E1-G01-WELL",
+      "E1-G07-JARFACE",
     ]) {
       expect((VILLAGE_DIALOGUE as Record<string, unknown>)[removed]).toBeUndefined();
     }

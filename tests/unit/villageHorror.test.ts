@@ -38,7 +38,7 @@ const towards = (from: { x: number; z: number }, to: { x: number; z: number }) =
 describe("the village's night", () => {
   it("saves every beat under its own flag", () => {
     expect(hauntFlag("well")).toBe("ep1.haunt.well");
-    expect(hauntFlag("jar")).toBe("ep1.haunt.jar");
+    expect(hauntFlag("hut")).toBe("ep1.haunt.hut");
   });
 
   it("measures facing on the ground", () => {

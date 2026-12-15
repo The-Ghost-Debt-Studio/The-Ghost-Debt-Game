@@ -235,29 +235,6 @@ export const VILLAGE_DIALOGUE = {
       },
     ],
   },
-  "E1-V08-SEAT-EMPTY": {
-    id: "E1-V08-SEAT-EMPTY",
-    asset: "vo_village_km_E1-V08-SEAT-EMPTY",
-    speaker: "Sora",
-    wave: "act1",
-    acoustic: "outdoor",
-    text: "Hold on… where did the stone statue go?! These wet footprints—he just walked right past me!",
-    km: "ឈប់សិន… រូបថ្មអ្នកតាបាត់ទៅណាហើយ?! ស្នាមជើងភក់នេះ… គាត់ទើបតែដើរកាត់មុខខ្ញុំមិញហ្នឹង!",
-    clip: 5.01,
-    seconds: 6.06,
-    chunks: [
-      {
-        en: "Hold on… where did the stone statue go?!",
-        km: "ឈប់សិន… រូបថ្មអ្នកតាបាត់ទៅណាហើយ?!",
-        at: 0,
-      },
-      {
-        en: "These wet footprints—he just walked right past me!",
-        km: "ស្នាមជើងភក់នេះ… គាត់ទើបតែដើរកាត់មុខខ្ញុំមិញហ្នឹង!",
-        at: 2.15,
-      },
-    ],
-  },
   "E1-V09-COMB": {
     id: "E1-V09-COMB",
     asset: "vo_village_km_E1-V09-COMB",
@@ -1075,18 +1052,6 @@ export const VILLAGE_DIALOGUE = {
     seconds: 1.6,
     chunks: [{ en: "Stay back!!", km: "ថយទៅ!!", at: 0 }],
   },
-  "E1-G07-JARFACE": {
-    id: "E1-G07-JARFACE",
-    asset: "vo_village_km_E1-G07-JARFACE",
-    speaker: "Sora",
-    wave: "act3",
-    acoustic: "close",
-    text: "Uncle Sok—?! Just the water…",
-    km: "ពូសុខ?! គ្រាន់តែក្នុងទឹក…",
-    clip: 1.96,
-    seconds: 2.21,
-    chunks: [{ en: "Uncle Sok—?! Just the water…", km: "ពូសុខ?! គ្រាន់តែក្នុងទឹក…", at: 0 }],
-  },
   "E1-K00-SIGHT": {
     id: "E1-K00-SIGHT",
     asset: "vo_village_km_E1-K00-SIGHT",
@@ -1211,7 +1176,7 @@ export const VILLAGE_DIALOGUE = {
   },
   "E1-A2-05-1": {
     id: "E1-A2-05-1",
-    asset: "vo_village_km_E1-A2-05-1",
+    asset: "vo_sok_km_KH_1",
     speaker: "Sok",
     wave: "act2",
     acoustic: "gramophone",
@@ -1230,7 +1195,7 @@ export const VILLAGE_DIALOGUE = {
   },
   "E1-A2-05-2": {
     id: "E1-A2-05-2",
-    asset: "vo_village_km_E1-A2-05-2",
+    asset: "vo_sok_km_KH_2",
     speaker: "Sok",
     wave: "act2",
     acoustic: "gramophone",
@@ -1258,7 +1223,7 @@ export const VILLAGE_DIALOGUE = {
   },
   "E1-A2-05-3": {
     id: "E1-A2-05-3",
-    asset: "vo_village_km_E1-A2-05-3",
+    asset: "vo_sok_km_KH_3",
     speaker: "Sok",
     wave: "act2",
     acoustic: "gramophone",
@@ -1291,7 +1256,7 @@ export const VILLAGE_DIALOGUE = {
   },
   "E1-A2-05-4": {
     id: "E1-A2-05-4",
-    asset: "vo_village_km_E1-A2-05-4",
+    asset: "vo_sok_km_KH_4",
     speaker: "Sok",
     wave: "act2",
     acoustic: "gramophone",

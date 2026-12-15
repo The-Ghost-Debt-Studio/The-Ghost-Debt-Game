@@ -8,20 +8,14 @@ import { deadAirDrop, erhuDread } from "./studioSounds";
 export type VillageSfxKind =
   | "thunder"
   | "preayBreath"
-  | "preayStep"
   | "ghostStepWood"
   | "ghostStepMud"
   | "ghostGlide"
-  | "ghostDetected"
   | "neakTaDread"
-  | "neakTaStone"
-  | "neakTaWatch"
-  | "neakTaBreath"
   | "neakTaEmpty"
   | "neakTaStep"
   | "ghostWhisper"
   | "ghostRattle"
-  | "ghostSob"
   | "bulbFlicker"
   | "powerCut"
   | "transformerDown"
@@ -31,7 +25,6 @@ export type VillageSfxKind =
   | "krasueLaugh"
   | "krasueHiss"
   | "krasuePass"
-  | "krasueRecoil"
   | "krasueCaught"
   | "doorPound"
   | "childLaugh"
@@ -54,7 +47,6 @@ export type VillageSfxKind =
   | "doorLatch"
   | "preayClaw"
   | "preayNeck"
-  | "fastSteps"
   | "wetHeel"
   | "panelTap"
   | "glassBreak";
@@ -125,23 +117,6 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     },
   },
   // Clean dry bare-heel teak floor footsteps (never car mud splashes indoors).
-  preayStep: {
-    clips: [
-      "sfx_ep1_ghost_step_wood_1",
-      "sfx_ep1_ghost_step_wood_2",
-      "sfx_ep1_ghost_step_wood_3",
-      "sfx_ep1_ghost_step_wood_4",
-    ],
-    bus: "threat",
-    copies: 2,
-    options: {
-      panning: "HRTF",
-      minDistance: 2.6,
-      maxDistance: 24,
-      rolloffFactor: 0.95,
-      volume: 0.8,
-    },
-  },
   ghostStepWood: {
     clips: [
       "sfx_ep1_ghost_step_wood_1",
@@ -183,20 +158,6 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       volume: 0.9,
     },
   },
-  // Unique Home Sweet Home-style ghost-spotted detection alert (dry UI bus cuts cleanly through rain/silence).
-  ghostDetected: {
-    clips: ["sfx_ep1_ghost_detected"],
-    bus: "ui",
-    copies: 1,
-    minGapMs: 2200,
-    options: {
-      panning: "equalpower",
-      minDistance: 12,
-      maxDistance: 80,
-      rolloffFactor: 0.4,
-      volume: 0.94,
-    },
-  },
   // The blow as the lightning finds him at his shrine (NeakTaShout; made by
   // tools/audio/make-ep1-neakta-audio.mjs). Not from a place: the whole night does it. On "ui", the
   // one bus with neither reverb nor ducking, so it lands dry and at its full weight.
@@ -212,31 +173,6 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       volume: 1.15,
     },
   },
-  // Strings drawn tight as his stone turns, cut off as it stops: nowhere in particular.
-  neakTaWatch: {
-    clips: ["sfx_ep1_neakta_watch"],
-    bus: "ui",
-    copies: 1,
-    options: {
-      panning: "equalpower",
-      minDistance: 14,
-      maxDistance: 60,
-      rolloffFactor: 0.5,
-      volume: 0.8,
-    },
-  },
-  neakTaBreath: {
-    clips: ["sfx_ep1_neakta_breath"],
-    bus: "threat",
-    copies: 1,
-    options: {
-      panning: "HRTF",
-      minDistance: 2.5,
-      maxDistance: 20,
-      rolloffFactor: 0.8,
-      volume: 1.2,
-    },
-  },
   // She sees his seat is empty: dry and at full weight, as the dread is.
   neakTaEmpty: {
     clips: ["sfx_ep1_neakta_empty"],
@@ -248,18 +184,6 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       maxDistance: 60,
       rolloffFactor: 0.5,
       volume: 1.7,
-    },
-  },
-  neakTaStone: {
-    clips: ["sfx_ep1_neakta_stone"],
-    bus: "threat",
-    copies: 1,
-    options: {
-      panning: "HRTF",
-      minDistance: 4,
-      maxDistance: 30,
-      rolloffFactor: 0.8,
-      volume: 1.5,
     },
   },
   neakTaStep: {
@@ -302,18 +226,6 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       maxDistance: 28,
       rolloffFactor: 0.85,
       volume: 0.86,
-    },
-  },
-  ghostSob: {
-    clips: ["sfx_ep1_preay_sob_1", "sfx_ep1_preay_sob_2"],
-    bus: "threat",
-    copies: 1,
-    options: {
-      panning: "HRTF",
-      minDistance: 4.5,
-      maxDistance: 34,
-      rolloffFactor: 0.85,
-      volume: 0.8,
     },
   },
   bulbFlicker: {
@@ -420,18 +332,6 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       panning: "HRTF",
       minDistance: 8,
       maxDistance: 64,
-      rolloffFactor: 0.8,
-      volume: 0.92,
-    },
-  },
-  krasueRecoil: {
-    clips: ["sfx_ep1_krasue_recoil"],
-    bus: "threat",
-    copies: 1,
-    options: {
-      panning: "HRTF",
-      minDistance: 10,
-      maxDistance: 78,
       rolloffFactor: 0.8,
       volume: 0.92,
     },
@@ -621,18 +521,6 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       maxDistance: 22,
       rolloffFactor: 0.9,
       volume: 0.9,
-    },
-  },
-  fastSteps: {
-    clips: ["sfx_ep1_studio_steps_fast"],
-    bus: "threat",
-    copies: 2,
-    options: {
-      panning: "HRTF",
-      minDistance: 2.8,
-      maxDistance: 24,
-      rolloffFactor: 0.92,
-      volume: 0.82,
     },
   },
   wetHeel: {

@@ -88,7 +88,7 @@ const BAKED_FURNITURE = new Set([
 ]);
 
 /** Assets whose unit tests read raw uncompressed glTF vertex buffers directly. */
-const SKIP_MESHOPT_FILES = new Set(["ep1/sok_corpse.glb", "shared/krasue/krasue-creature.glb"]);
+const SKIP_MESHOPT_FILES = new Set(["shared/krasue/krasue-creature.glb"]);
 
 /** Area files eligible for safe decorative/foliage geometry simplification. */
 const SIMPLIFY_FILES = new Set([

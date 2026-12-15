@@ -3,12 +3,10 @@ import type { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
 import { PhysicsRaycastResult } from "@babylonjs/core/Physics/physicsRaycastResult";
 import { behindLeaves, type LeafScreen } from "@/shared/sight";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Game } from "@/core/Game";
 import type { NightLife } from "../act1/NightLife";
 import type { Vigil } from "../act1/Vigil";
 import type { VillageLights } from "../act1/VillageLights";
-import { JarFace } from "../act3/JarFace";
 import type { VillageAudio } from "../audio/VillageAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
 import {
@@ -67,9 +65,8 @@ export type VillageMistake = "ward" | "cord" | "clock";
  *    loudspeakers losing their power (VigilWrongness);
  * 4. her chores: water poured at the well, her hair combed at the hut's ladder, a lamp
  *    carried across the walkway (PreaySightings);
- * 5. Act II's routine is the walker's own (HallwayWalker); 6. Act III's one jump scare is
- *    the face in the jar (JarFace);
- * 7. a wrong offering at the Neak Ta's own shrine: a scary supernatural sound strikes and the
+ * 5. Act II's routine is the walker's own (HallwayWalker);
+ * 6. a wrong offering at the Neak Ta's own shrine: a scary supernatural sound strikes and the
  *    stone statue dissolves smoothly out of sight (NeakTaSeat). He is the guardian, not her: he
  *    judges, and does not chase.
  * Long quiet between events (data/villageHaunts PACE); nothing resets; no screen jolts,
@@ -81,7 +78,6 @@ export class VillageHorrorDirector {
   readonly sightings: PreaySightings;
   readonly poltergeist: HousePoltergeist;
   readonly vigilWrong: VigilWrongness;
-  readonly jar: JarFace;
   readonly neakTaSeat: NeakTaSeat;
   readonly neakTaShout: NeakTaShout;
   /** Seconds until the Neak Ta leaves his seat, after the wrong offering; 0 when he will not. */
@@ -148,7 +144,6 @@ export class VillageHorrorDirector {
     );
     this.poltergeist = new HousePoltergeist(game, villageAudio, lights);
     this.vigilWrong = new VigilWrongness(game, lights);
-    this.jar = new JarFace(game, voice);
     this.neakTaSeat = new NeakTaSeat(game, villageAudio);
     this.neakTaShout = new NeakTaShout(game, lights, neakTa, groundAt, villageAudio, voice);
     if (game.flags.get(NEAK_TA_SHOUTS, false)) night.hushDogs();
@@ -164,32 +159,28 @@ export class VillageHorrorDirector {
       this.shops.load(),
       this.sightings.load(),
       this.vigilWrong.load(),
-      this.jar.load(),
     ]);
     this.poltergeist.bindScene();
     this.neakTaSeat.bind();
   }
 
-  /** Enables dormant apparition and jar-face meshes during scene warmup so first scares never hitch. */
+  /** Enables dormant apparition meshes during scene warmup so first scares never hitch. */
   prepareWarm(): () => void {
     const restoreSightings = this.sightings.prepareWarm();
-    const restoreJar = this.jar.prepareWarm();
     const restoreSeat = this.neakTaSeat.prepareWarm();
     const restoreShops = this.shops.prepareWarm();
     return () => {
       restoreSightings();
-      restoreJar();
       restoreSeat();
       restoreShops();
     };
   }
 
-  /** True while a sighting or the jar's face is playing (the Krasue keeps away). */
+  /** True while a sighting is playing (the Krasue keeps away). */
   get active(): boolean {
     return (
       this.sightings.active ||
       this.shops.active ||
-      this.jar.active ||
       this.vigilWrong.shadowShowing ||
       this.neakTaSeat.active ||
       this.neakTaShout.active
@@ -204,11 +195,6 @@ export class VillageHorrorDirector {
   /** 0-1: how near she is, for the lamp's gutter. */
   get preayChill(): number {
     return this.sightings.chill;
-  }
-
-  /** The hunt opened a jar (UnderHouseHunt.onJarOpened). */
-  jarOpened(id: string, root: TransformNode, contents: TransformNode): void {
-    this.jar.jarOpened(id, root, contents);
   }
 
   /** Rig Well haunting removed per playtest feedback (kept as no-op for compatibility). */
@@ -239,7 +225,6 @@ export class VillageHorrorDirector {
     this.shops.update(dt, occupied);
     this.poltergeist.update(dt);
     this.vigilWrong.update(dt, feet);
-    this.jar.update(dt);
     if (this.over) return;
     if (g.cutscene) {
       if (this.sightings.active) {
@@ -510,7 +495,6 @@ export class VillageHorrorDirector {
     this.neakTaSeat.giveBack();
     this.neakTaShout.cancel();
     this.sightings.cancel();
-    this.jar.cancel();
     this.vigilWrong.dropShadow();
   }
 
