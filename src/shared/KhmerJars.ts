@@ -8,7 +8,7 @@ import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { seededRandom } from "@/audio/synth";
-import { villageBrandTextureUrl } from "@/episodes/ep1/village/VillageBrandLibrary";
+import { villageBrandTextureUrl } from "./brandTextures";
 
 /**
  * The clay jars (ពាង) of the villages: one thrown shape and three wares, each with a colour,

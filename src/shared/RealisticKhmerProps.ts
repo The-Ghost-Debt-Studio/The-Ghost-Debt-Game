@@ -19,7 +19,7 @@ import {
   villageBrandTextureUrl,
   type Ep1BrandKey,
   type VillageBrandId,
-} from "@/episodes/ep1/village/VillageBrandLibrary";
+} from "./brandTextures";
 
 export type BookAtlasKind = "khmer" | "classicA" | "classicB";
 export type BottleSilhouette = "longneck" | "waterPet" | "apothecary" | "tonic" | "oilFlask";

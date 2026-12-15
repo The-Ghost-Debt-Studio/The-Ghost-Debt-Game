@@ -8,10 +8,7 @@ import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { seededRandom } from "@/audio/synth";
-import {
-  villageBrandTextureUrl,
-  type VillageBrandId,
-} from "@/episodes/ep1/village/VillageBrandLibrary";
+import { villageBrandTextureUrl, type VillageBrandId } from "./brandTextures";
 
 /** Where each part of a stick lies up the fu_joss maps (tools/build-funeral-textures.mjs). */
 const MAP = { stem: 0.3, coat: 0.335, coatEnd: 0.775, scorch: 0.8, ember: 0.86, ash: 0.91 };

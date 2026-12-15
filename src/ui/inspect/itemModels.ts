@@ -20,12 +20,10 @@ import { OfferingModels } from "@/episodes/ep1/act1/OfferingModels";
 import type { Offering } from "@/episodes/ep1/data/betel";
 import {
   studioBrandTextureUrl,
-  type StudioBrandId,
-} from "@/episodes/ep1/prologue/StudioKhmerLabels";
-import {
   villageBrandTextureUrl,
+  type StudioBrandId,
   type VillageBrandId,
-} from "@/episodes/ep1/village/VillageBrandLibrary";
+} from "@/shared/brandTextures";
 
 export interface BuiltInspectItem {
   readonly root: TransformNode;

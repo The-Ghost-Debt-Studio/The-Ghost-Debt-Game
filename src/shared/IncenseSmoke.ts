@@ -7,7 +7,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { BoundingInfo } from "@babylonjs/core/Culling/boundingInfo";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
-import { villageBrandTextureUrl } from "@/episodes/ep1/village/VillageBrandLibrary";
+import { villageBrandTextureUrl } from "./brandTextures";
 
 /** Seconds the smoke lives off the stick, and how often a new stretch of it is let go. */
 const LIFE = 5;
