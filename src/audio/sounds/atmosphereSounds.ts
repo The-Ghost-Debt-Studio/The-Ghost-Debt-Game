@@ -1,4 +1,4 @@
-import { biquad, mix, noise, normalise, wrapLoop } from "../synth";
+import { biquad, mix, noise, normalise } from "../synth";
 
 /** Wet leaves being brushed twice, followed by a smaller movement; no voice or attack cue. */
 export function foliageMovement(rate: number, random: () => number): Float32Array {
@@ -21,29 +21,4 @@ export function foliageMovement(rate: number, random: () => number): Float32Arra
     );
   }
   return normalise(out, 0.6);
-}
-
-/** A low canopy wash with slow, irregular gusts; loop seam is crossfaded. */
-export function canopyWind(rate: number, random: () => number): Float32Array {
-  const out = biquad(noise(Math.round(rate * 15), random), rate, "lowpass", 850, 0.7);
-  const phase = random() * Math.PI * 2;
-  for (let i = 0; i < out.length; i++) {
-    const t = i / rate;
-    out[i] *=
-      0.28 +
-      0.42 * (0.5 + 0.5 * Math.sin(t * 0.51 + phase)) ** 2 +
-      0.15 * Math.sin(t * 1.13 + 1.8) ** 2;
-  }
-  return normalise(wrapLoop(out, rate, 1), 0.45);
-}
-
-/** Soft pavilion cloth flexing in the wind, kept underneath the recitation. */
-export function pavilionCloth(rate: number, random: () => number): Float32Array {
-  const out = biquad(noise(Math.round(rate * 13), random), rate, "bandpass", 470, 0.65);
-  for (let i = 0; i < out.length; i++) {
-    const t = i / rate;
-    const gust = Math.max(0, Math.sin(t * 0.63 + 0.8) + Math.sin(t * 1.17) * 0.35);
-    out[i] *= 0.03 + gust * gust * (0.3 + 0.2 * Math.sin(t * 12.7) ** 2);
-  }
-  return normalise(wrapLoop(out, rate, 1), 0.4);
 }
