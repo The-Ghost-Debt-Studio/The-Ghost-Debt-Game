@@ -41,6 +41,12 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       drawing: { id: "betelTray", height: 62 },
     },
     {
+      id: "SB-W1",
+      beat: "A1-10",
+      section: "lore",
+      text: "Monks’ ritual note (left on the funeral monks’ table): Neak Ta shrine — well water, 3 sticks; Ancestral stupas — white cotton thread from the kitchen, 3 sticks; Ruined hearth — golden marigolds from the front yard, 1 stick only (never 3, never 2).",
+    },
+    {
       id: "SB-A2-01",
       beat: "A2-01",
       section: "now",

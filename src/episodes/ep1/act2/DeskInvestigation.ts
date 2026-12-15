@@ -7,6 +7,7 @@ import { Ray } from "@babylonjs/core/Culling/ray";
 import { language } from "@/data/strings";
 import type { Game } from "@/core/Game";
 import type { Area } from "@/core/areaLoader";
+import { meshesOf } from "@/systems/interaction/Interaction";
 import type { Vigil } from "../act1/Vigil";
 import type { VillageLights } from "../act1/VillageLights";
 import type { VillageVoice } from "../audio/VillageVoice";
@@ -31,7 +32,7 @@ export class DeskInvestigation {
   private readonly entries: string[] = [];
   private savingIn = 10;
   private entryDelay = 0;
-  private panelOffered = false;
+  private altarState: "hidden" | "panel" | "key" | "done" = "hidden";
   private readonly forward = new Vector3();
   private readonly failingLampMeshes: AbstractMesh[][];
   private lampsDone = false;
@@ -49,8 +50,7 @@ export class DeskInvestigation {
     const p = this.progress;
     models.restore(p.compartmentOpen, p.drawerOpen, p.portraitAwake, p.actThree);
     this.syncPickups();
-    this.offerPanel();
-    game.interaction.add("interact_desk_key", models.key);
+    this.syncAltarCompartment();
     game.interaction.add("interact_sok_desk", models.drawer);
     game.interaction.add("interact_sok_journal_b", models.journal);
     game.interaction.add("interact_portrait", models.portrait);
@@ -113,7 +113,7 @@ export class DeskInvestigation {
     const g = this.game,
       p = this.progress;
     this.models.update(dt, p.compartmentOpen, p.drawerOpen, p.portraitAwake);
-    this.offerPanel();
+    this.syncAltarCompartment();
     const feet = g.player.feet;
     const underTent = inFuneralRoom(feet);
     const event = p.update(
@@ -166,12 +166,39 @@ export class DeskInvestigation {
     }
   }
 
-  /** Until it can be opened, the panel would only take the focus from the altar it sits in. */
-  private offerPanel(): void {
+  /**
+   * Keeps the altar compartment's active target (panel before opening, key once open)
+   * bound to the full recess cavity so aiming anywhere inside collects the key cleanly,
+   * while limiting the visual outline to the hinged leaf or the brass key itself.
+   */
+  private syncAltarCompartment(): void {
     const p = this.progress;
-    if (this.panelOffered || !p.available || p.compartmentOpen) return;
-    this.panelOffered = true;
-    this.game.interaction.add("interact_altar_key_panel", this.models.panel);
+    const next: "hidden" | "panel" | "key" | "done" = !p.available
+      ? "hidden"
+      : !p.compartmentOpen
+        ? "panel"
+        : !p.keyTaken
+          ? "key"
+          : "done";
+    if (next === this.altarState) return;
+    this.game.interaction.remove("interact_altar_key_panel");
+    this.game.interaction.remove("interact_desk_key");
+    if (next === "panel") {
+      const panelMeshes = meshesOf(this.models.panel);
+      this.game.interaction.add(
+        "interact_altar_key_panel",
+        [...panelMeshes, ...this.models.recessMeshes],
+        panelMeshes,
+      );
+    } else if (next === "key") {
+      const keyMeshes = meshesOf(this.models.key);
+      this.game.interaction.add(
+        "interact_desk_key",
+        [...keyMeshes, ...this.models.recessMeshes],
+        keyMeshes,
+      );
+    }
+    this.altarState = next;
   }
 
   private syncPickups(): void {
@@ -186,15 +213,15 @@ export class DeskInvestigation {
       p = this.progress;
     if (id === "interact_altar_key_panel") {
       if (!p.openCompartment()) return;
-      // The open leaf would take the focus, and its prompt, from the key behind it.
-      g.interaction.remove("interact_altar_key_panel");
       this.sounds.get("panel")?.play();
       this.syncPickups();
+      this.syncAltarCompartment();
       g.hints.show("note.altarKeyFound", 5);
     } else if (id === "interact_desk_key") {
       if (!p.takeKey()) return;
       this.sounds.get("key")?.play();
       this.syncPickups();
+      this.syncAltarCompartment();
       g.hints.show("note.deskKeyTaken", 5);
     } else if (id === "interact_sok_desk") {
       if (p.drawerOpen) return g.hints.show("hint.deskOpen", 4);
@@ -295,5 +322,32 @@ export class DeskInvestigation {
       for (const flame of this.failingLampMeshes[i]) flame.visibility = level;
     });
     if (allOut) this.lampsDone = true;
+  }
+
+  /** Re-syncs desk drawer, altar panel, portrait, sounds, and Act III lamps after checkpoint retry. */
+  resetForRetry(): void {
+    this.reader.close();
+    for (const s of this.sounds.values()) s.stop();
+    this.entries.length = 0;
+    this.savingIn = 10;
+    this.entryDelay = 0;
+    this.altarState = "hidden";
+    this.lampsDone = false;
+    this.game.interaction.remove("interact_altar_key_panel");
+    this.game.interaction.remove("interact_desk_key");
+
+    const p = this.progress;
+    this.models.restore(p.compartmentOpen, p.drawerOpen, p.portraitAwake, p.actThree);
+    this.syncPickups();
+    this.syncAltarCompartment();
+
+    if (!p.actThree) {
+      FAILING_LAMPS.forEach(({ light }, i) => {
+        this.lights.practicalLevels.set(light, 1);
+        for (const flame of this.failingLampMeshes[i]) flame.visibility = 1;
+      });
+    } else {
+      this.updateLamps();
+    }
   }
 }

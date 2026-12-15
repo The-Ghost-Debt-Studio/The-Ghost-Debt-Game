@@ -376,8 +376,8 @@ export function subTensionDrone(rate: number, random: () => number): Float32Arra
  * ragged exhale with faint wet vocal-fry clicks. Completely wordless and organic.
  */
 export function neckBreathWhisper(rate: number, random: () => number): Float32Array {
-  const n = Math.round(rate * 1.15),
-    out = new Float32Array(n);
+  const n = Math.round(rate * 0.96),
+    dry = new Float32Array(n);
   const src = noise(n, random);
   const hiss = formant(src, rate, [
     [cap(480, rate), 120, 0.85],
@@ -392,7 +392,7 @@ export function neckBreathWhisper(rate: number, random: () => number): Float32Ar
       rate,
       random,
       (t) => 38 + 16 * Math.sin(t * 9),
-      (t) => (t > 0.22 && t < 1.05 ? Math.sin(((t - 0.22) / 0.83) * Math.PI) : 0),
+      (t) => (t > 0.15 && t < 0.65 ? Math.sin(((t - 0.15) / 0.5) * Math.PI) : 0),
       0.48,
     ),
     rate,
@@ -402,23 +402,35 @@ export function neckBreathWhisper(rate: number, random: () => number): Float32Ar
     ],
   );
   // Subtle moist throat crackles right against the ear
-  const wetClicks = modal(crackles(n, rate, random, 48), rate, [
+  const wetClicks = modal(crackles(n, rate, random, 40), rate, [
     [cap(860, rate), 0.004, 0.8],
     [cap(1850, rate), 0.0025, 0.5],
   ]);
   for (let i = 0; i < n; i++) {
     const t = i / rate;
-    // Quick cold intake 0.0..0.18 s, explosive close exhale 0.18..1.12 s
-    const inEnv = t < 0.18 ? Math.sin((t / 0.18) * Math.PI) * 0.42 : 0;
+    // Quick cold intake 0.0..0.14 s, brisk close exhale 0.14..0.64 s leaving room for echo tail
+    const inEnv = t < 0.14 ? Math.sin((t / 0.14) * Math.PI) * 0.42 : 0;
     const outEnv =
-      t >= 0.18
-        ? (1 - Math.exp(-(t - 0.18) / 0.025)) *
-          Math.exp(-(t - 0.18) / 0.34) *
+      t >= 0.14
+        ? (1 - Math.exp(-(t - 0.14) / 0.02)) *
+          Math.exp(-(t - 0.14) / 0.22) *
           (0.82 + 0.18 * Math.sin(t * 28))
         : 0;
-    out[i] = hiss[i] * (inEnv + outEnv * 1.35) + fry[i] * 1.1 + wetClicks[i] * outEnv * 0.45;
+    dry[i] = hiss[i] * (inEnv + outEnv * 1.35) + fry[i] * 1.1 + wetClicks[i] * outEnv * 0.45;
   }
-  biquad(out, rate, "highpass", 180, 0.7);
+  biquad(dry, rate, "highpass", 180, 0.7);
+  const echoSrc = biquad(dry.slice(), rate, "lowpass", 2600, 0.75);
+  const out = dry.slice();
+  for (const [delaySec, gain] of [
+    [0.105, 0.46],
+    [0.22, 0.28],
+    [0.35, 0.14],
+  ] as const) {
+    const off = Math.round(delaySec * rate);
+    for (let i = off; i < n; i++) out[i] += echoSrc[i - off] * gain;
+  }
+  const fade = Math.round(rate * 0.08);
+  for (let i = 0; i < fade && i < n; i++) out[n - 1 - i] *= i / fade;
   return normalise(out, 0.9);
 }
 

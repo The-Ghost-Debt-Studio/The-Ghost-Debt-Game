@@ -10,6 +10,8 @@ export type VillageSfxKind =
   | "preayBreath"
   | "ghostStepWood"
   | "ghostStepMud"
+  | "ghostApproachHouse"
+  | "ghostApproachUnder"
   | "ghostGlide"
   | "neakTaDread"
   | "neakTaEmpty"
@@ -144,6 +146,32 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       maxDistance: 24,
       rolloffFactor: 0.92,
       volume: 0.8,
+    },
+  },
+  // Haunting deep ghost-moan + subtle teak creak (Option 3) for white-dress ghost movement on the house.
+  ghostApproachHouse: {
+    clips: ["sfx_ep1_ghost_approach_house"],
+    bus: "threat",
+    copies: 1,
+    options: {
+      panning: "HRTF",
+      minDistance: 3.6,
+      maxDistance: 30,
+      rolloffFactor: 0.84,
+      volume: 0.88,
+    },
+  },
+  // Haunting echoing ghost-moan hover (Option 1) for white-dress ghost movement under the house.
+  ghostApproachUnder: {
+    clips: ["sfx_ep1_ghost_approach_under"],
+    bus: "threat",
+    copies: 1,
+    options: {
+      panning: "HRTF",
+      minDistance: 4.0,
+      maxDistance: 32,
+      rolloffFactor: 0.82,
+      volume: 0.9,
     },
   },
   ghostGlide: {

@@ -42,7 +42,7 @@ export const DARK_CALL_PHRASES: readonly DarkCallPhrase[] = [
     zone: "funeral",
     en: "…Sora… step out of the firelight… return what your blood owes…",
     km: "…សូរ៉ា… ដើរចេញពីពន្លឺភ្លើងមក… សងអ្វីដែលឈាមឯងជំពាក់…",
-    seconds: 4.4,
+    seconds: 3.2,
   },
   {
     id: "dc_fu_ghost_1",
@@ -50,7 +50,7 @@ export const DARK_CALL_PHRASES: readonly DarkCallPhrase[] = [
     zone: "funeral",
     en: "…Sora… do not stare at the coffin… look behind you…",
     km: "…សូរ៉ា… កុំសម្លឹងតែក្ដារមឈូស… ងាកមើលក្រោយខ្នងឯងមក…",
-    seconds: 4.2,
+    seconds: 3.3,
   },
   {
     id: "dc_fu_vuthy_1",
@@ -58,7 +58,7 @@ export const DARK_CALL_PHRASES: readonly DarkCallPhrase[] = [
     zone: "funeral",
     en: "…Sora… it’s Vuthy… put out your lamp and come into the yard…",
     km: "…សូរ៉ា… បងវុទ្ធីណា… ពន្លត់ចង្កៀងហើយដើរចេញមកក្រៅបន្តិចមក…",
-    seconds: 4.4,
+    seconds: 3.7,
   },
   {
     id: "dc_fu_ghost_2",
@@ -66,7 +66,7 @@ export const DARK_CALL_PHRASES: readonly DarkCallPhrase[] = [
     zone: "funeral",
     en: "…Sora… the thread is so thin… let me step inside…",
     km: "…សូរ៉ា… ខ្សែសីមាស្ដើងណាស់… ឱ្យខ្ញុំចូលទៅជិតបន្តិចមក…",
-    seconds: 4.0,
+    seconds: 3.4,
   },
 
   // --- Inside Main House (upstairs hall, corridor, study & bedrooms) ---
@@ -76,7 +76,7 @@ export const DARK_CALL_PHRASES: readonly DarkCallPhrase[] = [
     zone: "house",
     en: "…Sora… I am standing just beneath the floorboards under your feet…",
     km: "…សូរ៉ា… អញកំពុងឈរនៅក្រោមក្ដារជាន់ ក្រោមជើងឯងនេះ…",
-    seconds: 4.5,
+    seconds: 4.6,
   },
   {
     id: "dc_ho_ghost_1",
@@ -84,7 +84,7 @@ export const DARK_CALL_PHRASES: readonly DarkCallPhrase[] = [
     zone: "house",
     en: "…Sora… why did they leave me in the dark? Come closer…",
     km: "…សូរ៉ា… ហេតុអ្វីពួកគេទុកខ្ញុំក្នុងទីងងឹត? មកជិតខ្ញុំមក…",
-    seconds: 4.2,
+    seconds: 3.3,
   },
   {
     id: "dc_ho_vuthy_1",
@@ -92,7 +92,7 @@ export const DARK_CALL_PHRASES: readonly DarkCallPhrase[] = [
     zone: "house",
     en: "…Sora? Are you in that room? Come over here… I can’t see in the dark…",
     km: "…សូរ៉ា? នៅក្នុងបន្ទប់នោះមែនទេ? មកខាងនេះមក… បងមើលក្នុងទីងងឹតអត់ឃើញទេ…",
-    seconds: 4.6,
+    seconds: 4.1,
   },
   {
     id: "dc_ho_neakta_2",
@@ -100,7 +100,7 @@ export const DARK_CALL_PHRASES: readonly DarkCallPhrase[] = [
     zone: "house",
     en: "…Sora… answer me… three paid already, only your name is left…",
     km: "…សូរ៉ា… ឆ្លើយនឹងអញមក… សងអស់បីនាក់ហើយ នៅសល់តែឈ្មោះឯងទេ…",
-    seconds: 4.6,
+    seconds: 3.5,
   },
 
   // --- Rooftop / Attic Room ---
@@ -110,7 +110,7 @@ export const DARK_CALL_PHRASES: readonly DarkCallPhrase[] = [
     zone: "rooftop",
     en: "…Sora… no high roof can hide the fourth name from me…",
     km: "…សូរ៉ា… គ្មានដំបូលខ្ពស់ណាអាចលាក់ឈ្មោះទីបួនពីអញបានឡើយ…",
-    seconds: 4.5,
+    seconds: 2.5,
   },
   {
     id: "dc_rt_ghost_1",
@@ -118,7 +118,7 @@ export const DARK_CALL_PHRASES: readonly DarkCallPhrase[] = [
     zone: "rooftop",
     en: "…Sora… I am up here in the rafters… listening to you breathe…",
     km: "…សូរ៉ា… ខ្ញុំនៅលើធ្នឹមដំបូលនេះ… កំពុងស្ដាប់ឯងដកដង្ហើម…",
-    seconds: 4.3,
+    seconds: 3.5,
   },
   {
     id: "dc_rt_vuthy_1",
@@ -126,7 +126,7 @@ export const DARK_CALL_PHRASES: readonly DarkCallPhrase[] = [
     zone: "rooftop",
     en: "…Sora… I climbed up to the attic… don’t turn away, answer me…",
     km: "…សូរ៉ា… បងឡើងមកលើពិដានហើយ… កុំងាកចេញ ឆ្លើយនឹងបងមក…",
-    seconds: 4.4,
+    seconds: 3.3,
   },
 ];
 
@@ -497,12 +497,12 @@ export function synthDarkCallVoice(
   sampleRate: number,
   rand: () => number,
 ): Float32Array {
-  const secs = persona === "neakTa" ? 3.4 : 3.0;
+  const secs = persona === "neakTa" ? 2.3 : 2.05;
   const len = Math.round(secs * sampleRate);
   const raw = new Float32Array(len);
   const breathNoise = noise(len, rand);
 
-  // Two eerie drawn-out syllable swells ("So..." at 0.35..1.15s, "...ra..." at 1.35..2.35s)
+  // Two crisp eerie syllable swells ("So..." -> "...ra...") leaving room for a ghostly echo tail
   const sylEnv = (t: number, start: number, dur: number): number => {
     if (t < start || t > start + dur) return 0;
     const u = Math.max(0, Math.min(1, (t - start) / dur));
@@ -515,8 +515,8 @@ export function synthDarkCallVoice(
     const rasp = biquad(breathNoise, sampleRate, "bandpass", 1150, 3.2);
     for (let i = 0; i < len; i++) {
       const t = i / sampleRate;
-      const e1 = sylEnv(t, 0.28, 0.95);
-      const e2 = sylEnv(t, 1.28, 1.25);
+      const e1 = sylEnv(t, 0.14, 0.58);
+      const e2 = sylEnv(t, 0.76, 0.78);
       const env = Math.max(e1, e2 * 0.92);
       const f0 = 64 - 14 * (t / secs) + 1.8 * Math.sin(t * 7.2);
       const voice =
@@ -535,9 +535,9 @@ export function synthDarkCallVoice(
     const vowel = biquad(breathNoise, sampleRate, "bandpass", 680, 4.0);
     for (let i = 0; i < len; i++) {
       const t = i / sampleRate;
-      const sibilant = sylEnv(t, 0.16, 0.38);
-      const e1 = sylEnv(t, 0.36, 0.72);
-      const e2 = sylEnv(t, 1.16, 1.15);
+      const sibilant = sylEnv(t, 0.08, 0.24);
+      const e1 = sylEnv(t, 0.22, 0.48);
+      const e2 = sylEnv(t, 0.74, 0.68);
       const shiver = 0.78 + 0.22 * Math.sin(t * 21.5);
       const ghostTone = Math.sin(2 * Math.PI * (495 - 75 * (t / secs)) * t) * 0.14;
       raw[i] =
@@ -552,8 +552,8 @@ export function synthDarkCallVoice(
     const air = biquad(breathNoise, sampleRate, "bandpass", 920, 2.6);
     for (let i = 0; i < len; i++) {
       const t = i / sampleRate;
-      const e1 = sylEnv(t, 0.22, 0.74);
-      const e2 = sylEnv(t, 1.04, 1.05);
+      const e1 = sylEnv(t, 0.12, 0.46);
+      const e2 = sylEnv(t, 0.62, 0.66);
       const env = Math.max(e1, e2 * 0.88);
       // Uncanny pitch drift & double-voice detune (like something copying a human voice poorly)
       const f0 = 132 - 24 * (t / secs) + 2.4 * Math.sin(t * 5.8);
@@ -569,17 +569,20 @@ export function synthDarkCallVoice(
     for (let i = 0; i < len; i++) raw[i] = f1[i] * 0.95 + f2[i] * 0.72 + raw[i] * 0.25;
   }
 
-  // Add subtle eerie dark-hall multi-tap echo tail so the call hangs in the shadows
-  const out = new Float32Array(len);
+  // Distinct ghostly multi-tap dark echo so the whisper lingers unnaturally in the shadows
+  const echoSrc = biquad(raw.slice(), sampleRate, "lowpass", 2500, 0.75);
+  const out = raw.slice();
   const taps: readonly [number, number][] = [
-    [0, 1.0],
-    [0.14, 0.36],
-    [0.29, 0.2],
-    [0.47, 0.11],
+    [0.12, 0.54],
+    [0.26, 0.35],
+    [0.42, 0.21],
+    [0.6, 0.11],
   ];
   for (const [delaySec, gain] of taps) {
     const off = Math.round(delaySec * sampleRate);
-    for (let i = off; i < len; i++) out[i] += raw[i - off] * gain;
+    for (let i = off; i < len; i++) out[i] += echoSrc[i - off] * gain;
   }
-  return normalise(out, 0.78);
+  const fade = Math.round(sampleRate * 0.1);
+  for (let i = 0; i < fade && i < len; i++) out[len - 1 - i] *= i / fade;
+  return normalise(out, 0.82);
 }

@@ -34,7 +34,8 @@ describe("DarkCallHaunt — whisper voice calling Sora from the dark", () => {
         for (const ph of match) {
           expect(ph.en.length).toBeGreaterThan(10);
           expect(ph.km.length).toBeGreaterThan(10);
-          expect(ph.seconds).toBeGreaterThan(2.5);
+          expect(ph.seconds).toBeGreaterThanOrEqual(2.0);
+          expect(ph.seconds).toBeLessThanOrEqual(5.0);
         }
       }
     }

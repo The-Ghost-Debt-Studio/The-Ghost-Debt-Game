@@ -29,8 +29,6 @@ import type { VillageAudio } from "../audio/VillageAudio";
 import {
   atticCollarTurn,
   loomBeaterClack,
-  sewingDeadStop,
-  sewingTreadleBurst,
   shutterWetKnock,
   silkWebSnap,
   wellAppeasementSigh,
@@ -49,14 +47,7 @@ import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibra
 import { wetFootprintMaterial, wetPatch } from "./wetMarks";
 
 type FoleyKind =
-  | "treadleBurst"
-  | "treadleStop"
-  | "bucketSlap"
-  | "loomClack"
-  | "silkSnap"
-  | "shutterKnock"
-  | "collarTurn"
-  | "wellSigh";
+  "bucketSlap" | "loomClack" | "silkSnap" | "shutterKnock" | "collarTurn" | "wellSigh";
 
 /** Bounding box of a mesh (including children) in world coordinates. */
 function worldBounds(node: AbstractMesh | TransformNode): {
@@ -285,18 +276,15 @@ export class ChanthouPuzzle {
   private ghostKey: PointLight | null = null;
   private ghostRim: PointLight | null = null;
 
-  // 1. Shop 7 Tailor prop & self-running treadle haunt
+  // 1. Shop 7 Tailor 1920 alteration slip pickup (all shop haunts removed)
   private tailorNode: TransformNode | null = null;
-  private tailorHeadPos = new Vector3(...CHANTHOU_SPOTS.tailorSlip);
-  private tailorSpoolNode: TransformNode | null = null;
-  private tailorHauntArmed = false;
-  private tailorHauntPlayed = false;
-  private tailorHauntTimer = 0;
-  private tailorBurstTimer = 0;
-  private tailorLookHold = 0;
+  private tailorInteractMeshes: AbstractMesh[] = [];
+  private tailorGlowMeshes: AbstractMesh[] = [];
 
   // 2. Store Room behind Altar: coopered wooden wash bucket + wet footprints + coffin-side glimpse
   private washSashNode: TransformNode | null = null;
+  private washInteractMeshes: AbstractMesh[] = [];
+  private washGlowMeshes: AbstractMesh[] = [];
   private washWaterDisc: Mesh | null = null;
   private washRippleRing: Mesh | null = null;
   private washFootprints: Mesh[] = [];
@@ -311,6 +299,9 @@ export class ChanthouPuzzle {
 
   // 3. Loom Room shuttle + haunted red-string attic stair barrier + real Preay top-of-stairs glimpse
   private loomWebRoot: TransformNode | null = null;
+  private loomWebInteractMeshes: AbstractMesh[] = [];
+  private loomWebGlowMeshes: AbstractMesh[] = [];
+  private loomWebColliderPos: Vector3 | null = null;
   private loomWebColliderMesh: Mesh | null = null;
   private loomWebBody: PhysicsAggregate | null = null;
   private loomWebSwayNodes: {
@@ -353,6 +344,7 @@ export class ChanthouPuzzle {
 
   // 6. Brick Well Curb Memorial + deep shaft splashes + Silent Appeasement Apparition
   private wellSolvedGroup: TransformNode | null = null;
+  private wellSlabMesh: Mesh | null = null;
   private wellSmokeRibbons: { mesh: Mesh; baseX: number; baseZ: number; phase: number }[] = [];
   private wellEmberLight: PointLight | null = null;
   private wellSmokeTime = 0;
@@ -424,21 +416,17 @@ export class ChanthouPuzzle {
     if (!audio) return null;
     const rate = audio.context.sampleRate || 44100;
     const samples =
-      kind === "treadleBurst"
-        ? sewingTreadleBurst(rate, this.rand)
-        : kind === "treadleStop"
-          ? sewingDeadStop(rate, this.rand)
-          : kind === "bucketSlap"
-            ? wetBucketSlap(rate, this.rand)
-            : kind === "loomClack"
-              ? loomBeaterClack(rate, this.rand)
-              : kind === "silkSnap"
-                ? silkWebSnap(rate, this.rand)
-                : kind === "shutterKnock"
-                  ? shutterWetKnock(rate, this.rand)
-                  : kind === "collarTurn"
-                    ? atticCollarTurn(rate, this.rand)
-                    : wellAppeasementSigh(rate, this.rand);
+      kind === "bucketSlap"
+        ? wetBucketSlap(rate, this.rand)
+        : kind === "loomClack"
+          ? loomBeaterClack(rate, this.rand)
+          : kind === "silkSnap"
+            ? silkWebSnap(rate, this.rand)
+            : kind === "shutterKnock"
+              ? shutterWetKnock(rate, this.rand)
+              : kind === "collarTurn"
+                ? atticCollarTurn(rate, this.rand)
+                : wellAppeasementSigh(rate, this.rand);
     const buf = audio.buffer(samples, rate);
     this.foleyBuffers.set(kind, buf);
     return buf;
@@ -698,17 +686,9 @@ export class ChanthouPuzzle {
           (_, j) => Math.abs(hits[i][j] - tableTop) <= 0.015 && !inMachineFootprint(xs[i], zs[j]),
         ),
       );
-      let headSumX = 0;
-      let headSumZ = 0;
-      let headCount = 0;
       let bestClearance = -1;
       for (let i = 1; i < cols - 1; i++) {
         for (let j = 1; j < rows - 1; j++) {
-          if (hits[i][j] > tableTop + 0.05 && hits[i][j] < tableTop + 0.45) {
-            headSumX += xs[i];
-            headSumZ += zs[j];
-            headCount++;
-          }
           if (!grid[i][j]) continue;
           let minDist = Infinity;
           for (let ii = 0; ii < cols; ii++) {
@@ -729,17 +709,11 @@ export class ChanthouPuzzle {
           }
         }
       }
-      if (headCount > 0) {
-        this.tailorHeadPos.set(headSumX / headCount, tableTop + 0.14, headSumZ / headCount);
-      } else {
-        this.tailorHeadPos.set(26.52, tableTop + 0.14, 44.09);
-      }
     } else {
       const snappedY = this.raySurfaceY(26.84, 44.18, 1.85, 1.25, bestY);
       bestX = 26.84;
       bestZ = 44.18;
       bestY = snappedY;
-      this.tailorHeadPos.set(26.52, bestY + 0.14, 44.09);
     }
 
     const node = new TransformNode("chp_tailor_root", scene);
@@ -890,27 +864,13 @@ export class ChanthouPuzzle {
     spoolThread.position.set(0.092, 0.017, 0.024);
     spoolThread.isPickable = false;
 
-    // Vibrating thread spool & glinting steel needle accent on the sewing head during self-running haunt
-    const treadleNode = new TransformNode("chp_tailor_treadle_anim", scene);
-    treadleNode.parent = this.root;
-    treadleNode.position.copyFrom(this.tailorHeadPos).addInPlaceFromFloats(0, 0.01, 0);
-    treadleNode.setEnabled(false);
-    this.tailorSpoolNode = treadleNode;
-
-    const needleBar = CreateCylinder(
-      "chp_tailor_needle_bar",
-      { diameterTop: 0.0028, diameterBottom: 0.0012, height: 0.085, tessellation: 8 },
-      scene,
-    );
-    needleBar.material = steel;
-    needleBar.parent = treadleNode;
-    needleBar.isPickable = false;
-
     const taken = this.progress.tailorTaken;
+    const children = node.getChildMeshes(false);
+    this.tailorInteractMeshes = children;
+    this.tailorGlowMeshes = [slip, swatch];
+    this.markGlowOnly(children);
     node.setEnabled(!taken);
     if (!taken) {
-      const children = node.getChildMeshes(false);
-      this.markGlowOnly(children);
       this.game.interaction.add("interact_tailor_slip", children, [slip, swatch], 0.45);
     }
   }
@@ -1232,11 +1192,13 @@ export class ChanthouPuzzle {
     bit.position.set(0.056, -0.007, 0);
 
     const taken = this.progress.washSashTaken;
+    const sashChildren = node.getChildMeshes(false);
+    this.washInteractMeshes = [body, ...sashChildren];
+    this.washGlowMeshes = sashChildren;
+    this.markGlowOnly(this.washInteractMeshes);
     node.setEnabled(!taken);
     if (!taken) {
-      const sashChildren = node.getChildMeshes(false);
-      this.markGlowOnly([body, ...sashChildren]);
-      this.game.interaction.add("interact_wash_sash", [body, ...sashChildren], sashChildren, 0.45);
+      this.game.interaction.add("interact_wash_sash", this.washInteractMeshes, sashChildren, 0.45);
     }
   }
 
@@ -1834,29 +1796,36 @@ export class ChanthouPuzzle {
     }
 
     const cleared = this.progress.loomWebCleared;
+    this.loomWebColliderPos = new Vector3(wx + xPlane, wy + 0.92, wz);
+    const webChildren = webRoot.getChildMeshes(false);
+    this.loomWebInteractMeshes = webChildren;
+    this.loomWebGlowMeshes = [sealSlip, ...strandMeshes.slice(0, 5)];
+    this.markGlowOnly(webChildren);
     webRoot.setEnabled(!cleared);
     if (!cleared) {
-      if (scene.getPhysicsEngine()) {
-        const colBox = CreateBox(
-          "chp_loom_web_collider",
-          { width: 0.18, height: 1.85, depth: 0.84 },
-          scene,
-        );
-        colBox.position.set(wx + xPlane, wy + 0.92, wz);
-        colBox.isVisible = false;
-        colBox.isPickable = false;
-        this.loomWebColliderMesh = colBox;
-        this.loomWebBody = addStaticBox(colBox, "teak");
-      }
-      const webChildren = webRoot.getChildMeshes(false);
-      this.markGlowOnly(webChildren);
+      this.ensureLoomWebCollider();
       this.game.interaction.add(
         "interact_loom_web",
-        webChildren,
-        [sealSlip, ...strandMeshes.slice(0, 5)],
+        this.loomWebInteractMeshes,
+        this.loomWebGlowMeshes,
         0.34,
       );
     }
+  }
+
+  private ensureLoomWebCollider(): void {
+    const scene = this.game.scene;
+    if (this.loomWebBody || !this.loomWebColliderPos || !scene.getPhysicsEngine()) return;
+    const colBox = CreateBox(
+      "chp_loom_web_collider",
+      { width: 0.18, height: 1.85, depth: 0.84 },
+      scene,
+    );
+    colBox.position.copyFrom(this.loomWebColliderPos);
+    colBox.isVisible = false;
+    colBox.isPickable = false;
+    this.loomWebColliderMesh = colBox;
+    this.loomWebBody = addStaticBox(colBox, "teak");
   }
 
   private clearLoomWebPhysical(): void {
@@ -2834,10 +2803,11 @@ export class ChanthouPuzzle {
     pinBud.position.set(0, 0.066, 0);
 
     const appeased = this.progress.appeased;
+    this.wellSlabMesh = slab;
+    this.markGlowOnly([slab]);
     solved.setEnabled(appeased);
     light.setEnabled(appeased);
     if (!appeased) {
-      this.markGlowOnly([slab]);
       this.game.interaction.add("interact_well_memorial", [slab], undefined, 0.45);
     }
   }
@@ -2865,11 +2835,18 @@ export class ChanthouPuzzle {
   private openDoc(reader: DocumentReader, onDone?: () => void): void {
     const g = this.game;
     this.activeReader = reader;
+    g.stopInspecting();
+    g.satchel.close();
+    if (g.sketchbook?.isOpen) g.sketchbook.toggle();
+    g.cutscene = true;
     g.gated.holdStill = true;
     g.gated.holdLook = true;
+    g.hints.hide();
     g.input.clear();
+    document.exitPointerLock?.();
     reader.show(0, () => {
       this.activeReader = null;
+      g.cutscene = false;
       g.gated.holdStill = false;
       g.gated.holdLook = false;
       onDone?.();
@@ -2942,11 +2919,6 @@ export class ChanthouPuzzle {
       }
       this.openDoc(this.tailorReader, () => {
         g.hints.show("note.tailorSlipTaken", 5.5);
-        if (newly && !this.tailorHauntPlayed) {
-          this.tailorHauntArmed = true;
-          this.tailorHauntTimer = 0;
-          this.tailorBurstTimer = 0;
-        }
       });
       return;
     }
@@ -3056,6 +3028,11 @@ export class ChanthouPuzzle {
     }
 
     if (id === "interact_well_memorial") {
+      if (p.appeased) return;
+      if (!p.atticDummyTaken && !p.atticNoteRead) {
+        g.hints.show("note.wellMemorialNeedAttic", 5.5);
+        return;
+      }
       const res = p.tryOfferAtWell();
       if (res === "missing_sash") {
         g.hints.show("note.wellMemorialNeedSash", 5.5);
@@ -3089,43 +3066,6 @@ export class ChanthouPuzzle {
     const g = this.game;
     const feet = g.player.feet;
     let desiredWick = 1;
-
-    // 1. Shop 7 Self-Running 1920 Singer Treadle haunt (authentic iron treadle Foley, dead-stops on gaze!)
-    if (this.tailorHauntArmed && !this.tailorHauntPlayed && !this.activeReader) {
-      this.tailorHauntTimer += dt;
-      const dist = Vector3.Distance(feet, this.tailorHeadPos);
-      if (dist > 7.5) {
-        this.tailorHauntArmed = false;
-        this.tailorSpoolNode?.setEnabled(false);
-      } else if (this.tailorHauntTimer >= 1.1) {
-        const running = this.tailorHauntTimer - 1.1;
-        desiredWick = Math.min(desiredWick, 0.56 + 0.14 * Math.sin(running * 22));
-        if (this.tailorSpoolNode) {
-          this.tailorSpoolNode.setEnabled(true);
-          this.tailorSpoolNode.position.y =
-            this.tailorHeadPos.y + 0.01 + Math.sin(running * 46) * 0.012;
-        }
-        if (this.tailorBurstTimer <= 0) {
-          this.tailorBurstTimer = 2.05;
-          this.playFoley("treadleBurst", this.tailorHeadPos, 0.78, "threat");
-        } else {
-          this.tailorBurstTimer -= dt;
-        }
-
-        const toHead = this.tailorHeadPos.subtract(g.camera.globalPosition).normalize();
-        const dot = Vector3.Dot(g.camera.getForwardRay().direction, toHead);
-        if (dot > 0.86) this.tailorLookHold += dt;
-        else this.tailorLookHold = Math.max(0, this.tailorLookHold - dt);
-
-        if (this.tailorLookHold > 0.28 || running > 5.4) {
-          this.tailorHauntPlayed = true;
-          this.tailorHauntArmed = false;
-          this.tailorSpoolNode?.setEnabled(false);
-          this.playFoley("treadleStop", this.tailorHeadPos, 0.82, "threat");
-          g.hints.show("note.tailorTreadleHaunt", 5);
-        }
-      }
-    }
 
     // 2. Funeral Store Room behind Altar: dark-water ripples, creeping footprints & coffin-side peripheral glimpse
     if (this.washSurgeTimer > 0) {
@@ -3282,9 +3222,9 @@ export class ChanthouPuzzle {
         const env = t < 0.25 ? t / 0.25 : t < 1.35 ? 1 : Math.max(0, (2.0 - t) / 0.65);
         this.apparition.setPresence(env * 0.72);
         this.updateApparitionLights(cur, env * 0.82, feet);
-        if (!this.loomStairStepped && t > 0.9) {
+        if (!this.loomStairStepped && t > 0.45) {
           this.loomStairStepped = true;
-          this.villageAudio?.play("ghostStepWood", cur, 0.56, 0.94);
+          this.villageAudio?.play("ghostApproachHouse", cur, 0.78, 1.0);
         }
       }
     }
@@ -3417,9 +3357,8 @@ export class ChanthouPuzzle {
 
         this.atticStepTimer -= dt;
         if (this.atticStepTimer <= 0 && !listeningPause) {
-          this.atticStepTimer = quietAndDark ? 0.95 : 0.55;
-          this.villageAudio?.play("ghostStepWood", curPos, 0.62, 0.92);
-          this.villageAudio?.play("wetHeel", curPos, 0.36, 0.95);
+          this.atticStepTimer = 4.6;
+          this.villageAudio?.play("ghostApproachHouse", curPos, quietAndDark ? 0.78 : 0.94, 1.0);
         }
 
         if (this.atticHauntProgress >= 1) {
@@ -3499,9 +3438,125 @@ export class ChanthouPuzzle {
     }
   }
 
+  /**
+   * Stops active Foley sounds/haunts/documents and re-syncs all 6 puzzle props, interactions,
+   * and the loom-web physics collider to `game.flags` after an in-place checkpoint rollback.
+   */
+  resetForRetry(): void {
+    const g = this.game;
+    const p = this.progress;
+
+    if (this.activeReader) {
+      this.activeReader.close();
+      this.activeReader = null;
+    }
+    for (const s of this.liveSounds) {
+      s.stop();
+      s.dispose();
+    }
+    this.liveSounds.clear();
+
+    // Halt all transient haunts, apparitions & wick chills
+    this.washSurgeTimer = 0;
+    this.washGlimpseTimer = 0;
+    this.washGlimpsePlayed = false;
+    this.washPrintShown = 0;
+    for (const fp of this.washFootprints) fp.visibility = 0;
+
+    this.loomClackPlayed = false;
+    this.loomClackTimer = 0;
+    this.loomStairGhostTimer = 0;
+    this.loomStairGhostPlaced = false;
+    this.loomStairStepped = false;
+
+    this.yaymeyHauntActive = false;
+    this.yaymeyHauntTimer = 0;
+    this.yaymeyKnockPlayed = false;
+    this.yaymeyGhostPlaced = false;
+    if (this.yaymeyDoorMesh && this.yaymeyDoorBasePos) {
+      this.yaymeyDoorMesh.position.copyFrom(this.yaymeyDoorBasePos);
+    }
+
+    this.atticHauntArmed = false;
+    this.atticHauntActive = false;
+    this.atticHauntProgress = 0;
+    this.atticExposedAccum = 0;
+    this.atticPausedListen = false;
+    this.atticDummyTurned = false;
+    if (this.atticDummyNode) this.atticDummyNode.rotation.y = 0;
+
+    this.wellApparitionActive = false;
+    this.wellApparitionTimer = 0;
+    this.apparition?.setPresence(0);
+    if (this.ghostKey) this.ghostKey.intensity = 0;
+    if (this.ghostRim) this.ghostRim.intensity = 0;
+    if (this.lights && this.wasChillingWick) {
+      this.lights.wick = 1;
+      this.wasChillingWick = false;
+    }
+    this.pendingEntries.length = 0;
+
+    // 1. Tailor slip
+    this.tailorNode?.setEnabled(!p.tailorTaken);
+    g.interaction.remove("interact_tailor_slip");
+    if (!p.tailorTaken && this.tailorInteractMeshes.length) {
+      g.interaction.add(
+        "interact_tailor_slip",
+        this.tailorInteractMeshes,
+        this.tailorGlowMeshes,
+        0.45,
+      );
+    }
+
+    // 2. Wash room damp silk sash & brass key
+    this.washSashNode?.setEnabled(!p.washSashTaken);
+    g.interaction.remove("interact_wash_sash");
+    if (!p.washSashTaken && this.washInteractMeshes.length) {
+      g.interaction.add("interact_wash_sash", this.washInteractMeshes, this.washGlowMeshes, 0.45);
+    }
+
+    // 3. Loom room red-cord attic stair barrier & physics collider
+    if (p.loomWebCleared) {
+      this.clearLoomWebPhysical();
+    } else {
+      this.loomWebRoot?.setEnabled(true);
+      this.ensureLoomWebCollider();
+      g.interaction.remove("interact_loom_web");
+      if (this.loomWebInteractMeshes.length) {
+        g.interaction.add(
+          "interact_loom_web",
+          this.loomWebInteractMeshes,
+          this.loomWebGlowMeshes,
+          0.34,
+        );
+      }
+    }
+
+    // 4. Yay Mey's oxblood lacquer box & padlock
+    this.yaymeyLidAngle = p.yaymeyBoxOpened ? 1.65 : 0;
+    if (this.yaymeyLidPivot) this.yaymeyLidPivot.rotation.x = this.yaymeyLidAngle;
+    this.yaymeyPadlock?.setEnabled(!p.yaymeyBoxOpened);
+
+    // 5. Attic hairpin on dressmaker's dummy
+    this.atticHairpinNode?.setEnabled(!p.atticDummyTaken);
+
+    // 6. Brick Village Well curb memorial
+    this.wellSolvedGroup?.setEnabled(p.appeased);
+    this.wellEmberLight?.setEnabled(p.appeased);
+    g.interaction.remove("interact_well_memorial");
+    if (!p.appeased && this.wellSlabMesh) {
+      g.interaction.add("interact_well_memorial", [this.wellSlabMesh], undefined, 0.45);
+    }
+  }
+
   dispose(): void {
-    this.activeReader?.close();
-    this.activeReader = null;
+    if (this.activeReader) {
+      this.activeReader.close();
+      this.activeReader = null;
+      this.game.cutscene = false;
+      this.game.gated.holdStill = false;
+      this.game.gated.holdLook = false;
+    }
     this.clearLoomWebPhysical();
     if (this.lights && this.wasChillingWick) {
       this.lights.wick = 1;

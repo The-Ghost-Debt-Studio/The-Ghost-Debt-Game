@@ -57,7 +57,7 @@ function centreOnFloor(meshes: readonly AbstractMesh[]): Vector3 {
  * offering stand. At the cabinet's foot the tray the player had placed covered it, and
  * it took a dozen tries to aim at.
  */
-const KEY_PANEL_RAISE = 0.34;
+const KEY_PANEL_RAISE = 0.46;
 
 /** Period props at real scale with Poly Haven PBR maps, Hero 202 ink bottle & aged Khmer Journal B. */
 /**
@@ -86,6 +86,7 @@ export class DeskModels {
   readonly compartment: TransformNode;
   readonly panel: TransformNode;
   readonly key: TransformNode;
+  readonly recessMeshes: Mesh[] = [];
   readonly desk: TransformNode;
   readonly drawer: TransformNode;
   readonly journal: TransformNode;
@@ -165,10 +166,10 @@ export class DeskModels {
     );
     this.panel = this.root(
       "altar_hinged_panel",
-      new Vector3(-0.235, 0.26, 0.025),
+      new Vector3(-0.235, 0.26, 0.028),
       this.compartment,
     );
-    this.key = this.root("sok_desk_key", new Vector3(0, 0.26, 0.031), this.compartment);
+    this.key = this.root("sok_desk_key", new Vector3(0, 0.26, 0.034), this.compartment);
     this.buildCompartment();
 
     const placeholder = area.container.meshes.filter((mesh) =>
@@ -309,6 +310,17 @@ export class DeskModels {
     mergeRigidHierarchy(this.compartment, {
       skip: (m) => m.isDescendantOf(this.panel) || m.isDescendantOf(this.key),
     });
+    for (const m of this.compartment.getChildMeshes(false)) {
+      if (
+        m instanceof Mesh &&
+        !m.isDisposed() &&
+        m.getTotalVertices() > 0 &&
+        !m.isDescendantOf(this.panel) &&
+        !m.isDescendantOf(this.key)
+      ) {
+        this.recessMeshes.push(m);
+      }
+    }
     mergeRigidHierarchy(this.journal);
     mergeRigidHierarchy(this.drawer, { skip: (m) => m.isDescendantOf(this.journal) });
     mergeRigidHierarchy(this.desk, { skip: (m) => m.isDescendantOf(this.drawer) });
@@ -344,7 +356,7 @@ export class DeskModels {
     this.panelAmount += (Number(compartment) - this.panelAmount) * ease;
     this.drawerAmount += (Number(drawer) - this.drawerAmount) * ease;
     this.eyeAmount += (Number(awake) - this.eyeAmount) * Math.min(1, dt * 1.8);
-    this.panel.rotation.y = -1.75 * this.panelAmount;
+    this.panel.rotation.y = -2.45 * this.panelAmount;
     this.drawer.position.z = this.drawerAmount * 0.43;
     for (let k = 0; k < this.eyes.length; k++) {
       this.eyes[k].scaling.y = 0.08 + this.eyeAmount * 0.92;
@@ -578,8 +590,8 @@ export class DeskModels {
     this.box(
       this.compartment,
       "key_recess_shadow",
-      [0.46, 0.18, 0.012],
-      [0, 0.26, -0.003],
+      [0.46, 0.18, 0.004],
+      [0, 0.26, 0.0115],
       this.iron,
     );
     for (const x of [-0.245, 0.245])
@@ -621,8 +633,8 @@ export class DeskModels {
       this.key,
       "key_hanging_peg",
       0.004,
-      0.011,
-      [-0.052, 0.018, 0],
+      0.022,
+      [-0.052, 0.018, -0.01],
       this.iron,
     ).rotation.x = Math.PI / 2;
   }

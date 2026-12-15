@@ -3,6 +3,7 @@ import type { Inventory } from "@/systems/inventory/Inventory";
 import { t, type StringKey } from "@/data/strings";
 import type { Objective } from "@/ui/html/StoryUi";
 import { SLOTS } from "../data/betel";
+import { CHANTHOU_FLAGS } from "../data/chanthouPuzzle";
 import { WARD_STATIONS, solvedWardCount, type WardStationId } from "../data/villagePuzzles";
 
 export interface VillageUpkeepSnapshot {
@@ -75,6 +76,7 @@ export function villageObjectives(
       { text: t("objective.ep1.clueBarber"), sub: true, done: yes("ep1.clue.barberKnocks") },
       { text: t("objective.ep1.clueMoto"), sub: true, done: yes("ep1.clue.motoLedger") },
       { text: t("objective.ep1.unlockGate"), sub: true, done: false },
+      { text: t("objective.ep1.clueTailor"), sub: true, done: yes(CHANTHOU_FLAGS.tailorTaken) },
     ]);
   }
 
@@ -260,11 +262,57 @@ export function villageObjectives(
     if (solvedWardCount(f) < WARD_STATIONS.length) {
       return withUpkeep([
         { text: t("objective.ep1.wards") },
+        {
+          text: t("objective.ep1.wardNote"),
+          sub: true,
+          done: yes("ep1.clue.wardGuideRead"),
+        },
         ...WARD_STATIONS.map((station) => ({
           text: t(WARD_KEYS[station.id]),
           sub: true,
           done: yes(`ep1.puzzle.ward.${station.id}`),
         })),
+      ]);
+    }
+    if (!yes(CHANTHOU_FLAGS.yaymeyBoxOpened)) {
+      return withUpkeep([
+        { text: t("objective.ep1.ledger") },
+        {
+          text: t("objective.ep1.washSash"),
+          sub: true,
+          done: yes(CHANTHOU_FLAGS.washSashTaken),
+        },
+        {
+          text: t("objective.ep1.yaymeyBox"),
+          sub: true,
+          done: false,
+        },
+      ]);
+    }
+    if (!yes(CHANTHOU_FLAGS.appeased)) {
+      const atticDone = yes(CHANTHOU_FLAGS.atticDummyTaken) && yes(CHANTHOU_FLAGS.atticNoteRead);
+      return withUpkeep([
+        { text: t("objective.ep1.spiritStory") },
+        {
+          text: t("objective.ep1.loomShuttle"),
+          sub: true,
+          done: yes(CHANTHOU_FLAGS.loomShuttleSeen),
+        },
+        {
+          text: t("objective.ep1.loomWeb"),
+          sub: true,
+          done: yes(CHANTHOU_FLAGS.loomWebCleared),
+        },
+        {
+          text: t("objective.ep1.atticSearch"),
+          sub: true,
+          done: atticDone,
+        },
+        {
+          text: t("objective.ep1.wellMemorial"),
+          sub: true,
+          done: false,
+        },
       ]);
     }
     return withUpkeep([

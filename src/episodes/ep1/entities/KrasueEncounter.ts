@@ -542,7 +542,7 @@ export class KrasueEncounter {
     }
 
     const lampOpen = this.vigil.lamp.state === "open";
-    const crouched = g.player.stance === "crouch";
+    const crouched = g.player.stance === "crouch" || g.hiding;
     const obstacle = this.brain.obstacleMode;
     // While dormant, only allow autonomous outdoor spawns once Sora enters the flooded paddies/yard past the gate.
     // While in rooftop or haunted-obstacle modes, hiding strictly requires lamp closed + crouched!

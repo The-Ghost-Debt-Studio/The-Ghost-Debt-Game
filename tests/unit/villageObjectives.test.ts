@@ -100,27 +100,126 @@ describe("villageObjectives", () => {
     expect(wellPartialCollect[4].done).toBe(true);
     expect(wellPartialCollect[5].done).toBe(false);
 
-    // Three compound wards
+    // Three compound wards (starts with monks' ward offering note, without spoiling H-key hints)
     flags.set("ep1.puzzle.well.complete", true);
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.wardNote");
+    flags.set("ep1.clue.wardGuideRead", true);
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.wardNeakta");
     flags.set("ep1.puzzle.ward.neakta", true);
     const wards = villageObjectives(flags, inventory, {
       lampBurning: true,
       lampOil: 0.8,
       incenseWarning: 0,
     });
-    expect(wards[1].done).toBe(true);
-    expect(wards[2].done).toBe(false);
-    expect(wards[3].done).toBe(false);
+    expect(wards[1].done).toBe(true); // monks' ward note read
+    expect(wards[2].done).toBe(true); // neak ta ward
+    expect(wards[3].done).toBe(false); // stupas ward
+    expect(wards[4].done).toBe(false); // ruin ward
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.wardStupas");
 
-    // Stopped hall clock
+    // Yay Mey's 1920 ledger (Store room wash bucket -> Yay Mey's lacquer box) before Hall Clock
     flags.set("ep1.puzzle.ward.stupas", true);
     flags.set("ep1.puzzle.ward.ruin", true);
+    const ledger = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(ledger[0].text).toContain("1920 ledger");
+    expect(ledger[1].done).toBe(false); // wash bucket
+    expect(ledger[2].done).toBe(false); // lacquer box
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.washSash");
+
+    flags.set("ep1.chanthou.washSash", true);
+    inventory.add("white_silk_sash");
+    inventory.add("yaymey_cabinet_key");
+    const ledgerHalf = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(ledgerHalf[1].done).toBe(true);
+    expect(ledgerHalf[2].done).toBe(false);
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.yaymeyBox");
+
+    // Full Chanthou white-dress spirit story (loom shuttle -> red cords -> attic -> village well) before Hall Clock
+    flags.set("ep1.chanthou.yaymeyBox", true);
+    const spirit1 = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(spirit1[0].text.toLowerCase()).toContain("white-dress spirit");
+    expect(spirit1[1].done).toBe(false); // loom shuttle
+    expect(spirit1[2].done).toBe(false); // red cords
+    expect(spirit1[3].done).toBe(false); // attic hairpin + note
+    expect(spirit1[4].done).toBe(false); // well memorial
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.loomShuttle");
+
+    flags.set("ep1.chanthou.loomShuttle", true);
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.loomWeb");
+
+    flags.set("ep1.chanthou.loomWebCleared", true);
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.atticDummy");
+
+    flags.set("ep1.chanthou.atticDummy", true);
+    inventory.add("servant_hairpin");
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.atticTrunk");
+
+    flags.set("ep1.chanthou.atticNote", true);
+    const spiritReadyWell = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(spiritReadyWell[1].done).toBe(true);
+    expect(spiritReadyWell[2].done).toBe(true);
+    expect(spiritReadyWell[3].done).toBe(true);
+    expect(spiritReadyWell[4].done).toBe(false);
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.wellMemorial");
+
+    // Stopped hall clock unlocks once the white-dress spirit is laid to rest at the well
+    flags.set("ep1.chanthou.appeased", true);
     const clock = villageObjectives(flags, inventory, {
       lampBurning: true,
       lampOil: 0.8,
       incenseWarning: 0,
     });
     expect(clock[0].text).toContain("clock");
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.clock");
 
     // Act III water jars -> assemble key
     flags.set("ep1.puzzle.clock.solved", true);

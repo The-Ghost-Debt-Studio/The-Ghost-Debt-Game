@@ -2328,6 +2328,141 @@ export class VillagePuzzleModels {
     mergeRigidHierarchy(root);
   }
 
+  /** Folded saffron-cream ritual note left by the monks on the funeral monks' table. */
+  buildWardGuideNote(root: TransformNode): void {
+    const tex = new DynamicTexture(
+      `T_vp_ward_guide_note_${this.serial++}`,
+      { width: 512, height: 640 },
+      this.scene,
+      true,
+    );
+    const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
+    // Aged saffron-cream temple paper with damp foxing edges
+    const bg = ctx.createLinearGradient(0, 0, 512, 640);
+    bg.addColorStop(0, "#e2d0a8");
+    bg.addColorStop(0.55, "#d8c293");
+    bg.addColorStop(1, "#c5ac7b");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 512, 640);
+    ctx.strokeStyle = "rgba(86, 56, 32, 0.42)";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(26, 26, 460, 588);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(36, 36, 440, 568);
+    // Horizontal fold crease
+    ctx.strokeStyle = "rgba(74, 48, 26, 0.24)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(16, 320);
+    ctx.lineTo(496, 320);
+    ctx.stroke();
+    // Faded vermilion temple seal at top
+    ctx.strokeStyle = "rgba(150, 40, 32, 0.72)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(256, 94, 30, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(150, 40, 32, 0.65)";
+    ctx.font = "bold 20px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.fillText("WAT", 256, 101);
+    // Handwritten ink entries + incense tallies (III / III / I)
+    ctx.fillStyle = "rgba(42, 28, 18, 0.84)";
+    ctx.textAlign = "left";
+    ctx.font = "bold 24px Georgia, serif";
+    ctx.fillText("COMPOUND WARDS", 66, 168);
+    ctx.font = "20px Georgia, serif";
+    const rows: [string, string, number][] = [
+      ["Neak Ta", "Well Water", 3],
+      ["Stupas", "White Thread", 3],
+      ["Ruin Hearth", "Marigolds", 1],
+    ];
+    rows.forEach(([place, offering, sticks], i) => {
+      const y = 228 + i * 110;
+      ctx.fillStyle = "rgba(38, 25, 16, 0.85)";
+      ctx.font = "bold 22px Georgia, serif";
+      ctx.fillText(`• ${place}`, 66, y);
+      ctx.font = "19px Georgia, serif";
+      ctx.fillStyle = "rgba(58, 39, 24, 0.78)";
+      ctx.fillText(offering, 88, y + 30);
+      // Draw incense stick tally marks in vermilion/charcoal on the right
+      ctx.strokeStyle = "rgba(136, 36, 28, 0.82)";
+      ctx.lineWidth = 4;
+      for (let s = 0; s < sticks; s++) {
+        const sx = 376 + s * 16;
+        ctx.beginPath();
+        ctx.moveTo(sx, y - 16);
+        ctx.lineTo(sx, y + 24);
+        ctx.stroke();
+      }
+    });
+    tex.update();
+    this.externalTextures.push(tex);
+
+    const pageMat = new PBRMaterial(`M_vp_ward_guide_note_${this.serial++}`, this.scene);
+    const bumpTex = new Texture(
+      villageBrandTextureUrl("paper_fiber_n"),
+      this.scene,
+      false,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    bumpTex.level = 0.75;
+    this.externalTextures.push(bumpTex);
+    pageMat.albedoTexture = tex;
+    pageMat.bumpTexture = bumpTex;
+    pageMat.albedoColor = new Color3(0.92, 0.88, 0.8);
+    pageMat.roughness = 0.92;
+    pageMat.metallic = 0.0;
+    pageMat.backFaceCulling = false;
+    pageMat.twoSidedLighting = true;
+    pageMat.maxSimultaneousLights = 8;
+    this.mats.set(`ward_guide_note_${this.serial}`, pageMat);
+
+    // Gently creased folded temple sheet resting cleanly on the red silk monks' table
+    const nx = 8;
+    const nz = 10;
+    const w = 0.2;
+    const d = 0.25;
+    const positions: number[] = [];
+    const indices: number[] = [];
+    const uvs: number[] = [];
+    for (let iz = 0; iz <= nz; iz++) {
+      const v = iz / nz;
+      for (let ix = 0; ix <= nx; ix++) {
+        const u = ix / nx;
+        const x = (u - 0.5) * w;
+        const z = (v - 0.5) * d;
+        const edgeX = Math.abs(u - 0.5) * 2;
+        const edgeZ = Math.abs(v - 0.5) * 2;
+        const cornerCurl = Math.pow(edgeX * edgeZ, 2.2) * 0.0045;
+        const foldCrease = Math.exp(-Math.pow((v - 0.5) / 0.07, 2)) * 0.0022;
+        positions.push(x, cornerCurl + foldCrease, z);
+        uvs.push(u, 1 - v);
+        if (ix < nx && iz < nz) {
+          const k = iz * (nx + 1) + ix;
+          indices.push(k, k + 1, k + nx + 1, k + 1, k + nx + 2, k + nx + 1);
+        }
+      }
+    }
+    const normals: number[] = [];
+    VertexData.ComputeNormals(positions, indices, normals);
+    const vd = new VertexData();
+    vd.positions = positions;
+    vd.indices = indices;
+    vd.normals = normals;
+    vd.uvs = uvs;
+    const sheet = new Mesh(`ward_guide_note_sheet_${this.serial++}`, this.scene);
+    vd.applyToMesh(sheet);
+    sheet.position.set(0, 0.002, 0);
+    sheet.material = pageMat;
+    sheet.parent = root;
+
+    const hit = this.box(root, "ward_guide_note_hit", [0.36, 0.26, 0.38], [0, 0.08, 0], pageMat);
+    hit.visibility = 0;
+    mergeRigidHierarchy(root);
+  }
+
   buildSacredThread(root: TransformNode): void {
     const lacquer = this.pbrWebpMat("thread_tray_lacquer", "khmer_lacquer_bc", "khmer_lacquer_n", {
       uScale: 1.8,

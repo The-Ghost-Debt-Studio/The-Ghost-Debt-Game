@@ -376,7 +376,7 @@ export class PreaySightings {
         this.game.atmosphere.dim = 0.16 + 0.76 * Math.sin(((since - 2.9) / 0.24) * Math.PI);
       } else if (since >= 3.68 && since < 3.94) {
         this.game.atmosphere.dim = 0.14 + 0.72 * Math.sin(((since - 3.68) / 0.26) * Math.PI);
-      } else if (since < 6.0) {
+      } else if (since < 7.0) {
         this.game.atmosphere.dim = since >= 2.9 ? 0.16 : 0.2;
       }
 
@@ -399,7 +399,7 @@ export class PreaySightings {
         this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, 1, 0.58, 0.62, 0.9);
       }
 
-      if (since < 6.0) return false;
+      if (since < 7.0) return false;
       this.lights.storm.hold = null;
       this.lights.blackout(0.28);
       // Let the ghost voice, wail tail, and Sora's relight gasp finish completely before Sora replies.

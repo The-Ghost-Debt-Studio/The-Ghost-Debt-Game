@@ -6,7 +6,7 @@ import { Ray } from "@babylonjs/core/Culling/ray";
 import type { Game } from "@/core/Game";
 import type { SaveData } from "@/systems/saves/SaveData";
 import type { Vigil } from "../act1/Vigil";
-import { wetStep, seededRandom } from "@/audio/synth";
+import { seededRandom } from "@/audio/synth";
 import { jarLid } from "../audio/actThreeSounds";
 import { StalkerVoice } from "../audio/StalkerVoice";
 import { ep1AudioUrls, type VillageAudio } from "../audio/VillageAudio";
@@ -16,6 +16,7 @@ import { CP5_FEET, CP5_YAW, FRAGMENT_IDS, HOUSE_ARENA, JARS, arenaAt, inHunt } f
 import { HuntProgress } from "./HuntProgress";
 import { RoamerBrain } from "./RoamerBrain";
 import type { HuntModels, SearchJar } from "./HuntModels";
+import type { WardrobeHiding } from "../act2/WardrobeHiding";
 import "@/ui/html/walker.css";
 
 const after = (seconds: number) => new Promise<void>((done) => setTimeout(done, seconds * 1000));
@@ -27,14 +28,18 @@ export class UnderHouseHunt {
   restarts = 0;
   /** Told when Sora lifts a jar's lid (the J4 jump scare is in one of them). */
   onJarOpened: ((jar: SearchJar) => void) | null = null;
+  /** Shared hiding locker / wardrobe controller for the Rice Barn and under-house lockers. */
+  hiding: WardrobeHiding | null = null;
+  yankWardrobe: ((id: string) => void) | null = null;
+  private wasInspecting = false;
   private checkpoint: SaveData | null = null;
   private recovering = false;
   private intro = 0;
-  private stepCount = 0;
   private assembly = -1;
   private actionState = "";
   private readonly entries: string[] = [];
-  private readonly steps: StaticSound[] = [];
+  private approach: StaticSound | null = null;
+  private approaching = false;
   private lidSound: StaticSound | null = null;
   private readonly voice = new StalkerVoice(0.55);
   private lastState = "";
@@ -59,17 +64,8 @@ export class UnderHouseHunt {
     this.progress = new HuntProgress(game.flags, game.inventory);
     if (game.resumedSave?.checkpoint === "CP5") this.checkpoint = structuredClone(game.resumedSave);
     models.createPreview(game.camera);
-    // Her bare feet in the damp mud under the house, synced strictly to heel strikes (single clean spatial voice).
-    models.onStep = (at) => {
-      if (!this.brain.active) return;
-      const step = this.steps[this.stepCount++ % Math.max(1, this.steps.length)];
-      if (step) {
-        step.spatial.position = at.clone();
-        step.spatial.update?.();
-        step.playbackRate = 0.93 + Math.random() * 0.14;
-        step.play();
-      }
-    };
+    // Option 1 continuous ghost-moan approach replaces noisy mud footsteps under the house.
+    models.onStep = null;
     this.restoreModels();
     for (const jar of models.jars) {
       game.interaction.add(`interact_jar_${jar.id}`, jar.root);
@@ -104,15 +100,22 @@ export class UnderHouseHunt {
     return this.recovering;
   }
 
+  get inspectingWardrobe(): boolean {
+    return this.brain.inspectingWardrobe && !!this.hiding?.wardrobe;
+  }
+
   /** Instant in-place checkpoint reset so retries never require a full web reload. */
   resetForRetry(saved: SaveData): void {
-    for (const step of this.steps) step.stop();
+    this.updateApproach(null);
     this.voice.stop();
     this.brain.reset();
     this.models.unlight();
     this.models.roamer.setEnabled(false);
     this.caught.hidden = true;
     this.lastState = "";
+    this.wasInspecting = false;
+    this.hiding?.exit(false);
+    this.hiding?.shutAll();
     this.entries.length = 0;
     this.intro = 0;
     this.assembly = -1;
@@ -134,25 +137,22 @@ export class UnderHouseHunt {
     const audio = this.game.audio;
     if (!audio) return;
     const rate = audio.context.sampleRate;
-    const recMuds = await Promise.all([
-      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_mud_1")),
-      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_mud_2")),
-      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_mud_3")),
-    ]);
-    for (let i = 0; i < 3; i++) {
-      const buffer =
-        recMuds[i] ??
-        this.game.footsteps?.buffers.get("mud")?.[i] ??
-        audio.buffer(wetStep(rate, seededRandom(1200 + i)), rate);
-      const sound = await audio.spatialSound(
-        `roamer_drag_${i}`,
-        buffer,
+    const recApproach = await audio.load(ep1AudioUrls("sfx_ep1_ghost_approach_under"));
+    if (recApproach) {
+      this.approach = await audio.spatialSound(
+        "roamer_approach_under",
+        recApproach,
         "threat",
         this.brain.position,
-        { panning: "HRTF", minDistance: 2.6, maxDistance: 26, rolloffFactor: 0.9, volume: 0.84 },
+        {
+          panning: "HRTF",
+          loop: true,
+          minDistance: 4.0,
+          maxDistance: 32,
+          rolloffFactor: 0.82,
+          volume: 0,
+        },
       );
-      sound.playbackRate = 0.96 + i * 0.03;
-      this.steps.push(sound);
     }
     this.lidSound = await audio.spatialSound(
       "jar_lid_scrape",
@@ -164,16 +164,34 @@ export class UnderHouseHunt {
     await this.voice.load(audio, "roamer", 1210);
   }
 
+  /** Tracks the continuous Option 1 under-house ghost-moan approach at her 3D position. */
+  private updateApproach(feet: Vector3 | null, volume = 0.78): void {
+    const sound = this.approach;
+    if (!sound) return;
+    if (!feet) {
+      if (this.approaching) sound.stop();
+      this.approaching = false;
+      return;
+    }
+    sound.spatial.position = feet.add(new Vector3(0, 1.35, 0));
+    sound.spatial.update?.();
+    sound.volume = volume;
+    if (!this.approaching) sound.play();
+    this.approaching = true;
+  }
+
   update(dt: number): void {
     this.models.updateJars(dt);
     if (this.game.flags.get("ep1.ritual.tokenPlaced", false)) {
+      this.updateApproach(null);
       this.models.unlight();
       this.models.roamer.setEnabled(false);
       return;
     }
     if (!this.progress.available || this.recovering) return;
     const g = this.game,
-      inside = inHunt(g.player.feet);
+      hidingSpot = this.hiding?.wardrobe ?? null,
+      inside = inHunt(g.player.feet) || (!!hidingSpot && inHunt(hidingSpot.front));
     if (inside && !g.cutscene && !this.progress.started) {
       g.flags.set("ep1.hunt.started", true);
       g.flags.set("ep1.checkpoint", "CP5");
@@ -187,7 +205,6 @@ export class UnderHouseHunt {
       g.sketchbook?.close();
       this.brain.start(arenaAt(g.player.feet) ?? HOUSE_ARENA);
       this.intro = 2.5;
-      this.stepCount = 0;
       g.hints.show("hint.underHouse", 12);
       this.say("E1-A3-03-1");
     }
@@ -206,7 +223,31 @@ export class UnderHouseHunt {
           this.losCached = this.canSeeSora();
         }
         this.brain.appeased = g.flags.get("ep1.chanthou.appeased", false);
-        this.brain.update(dt, g.player.feet, this.vigil.lamp.state === "open", this.losCached);
+        const hidingState = this.hiding
+          ? {
+              concealed: this.hiding.concealed,
+              wardrobe: hidingSpot
+                ? { front: hidingSpot.front, at: hidingSpot.root.position }
+                : null,
+              entering: this.hiding.entering,
+              quiet: this.hiding.quiet,
+            }
+          : undefined;
+        this.brain.update(
+          dt,
+          g.player.feet,
+          this.vigil.lamp.state === "open",
+          this.losCached,
+          hidingState,
+        );
+      }
+      const peering = this.inspectingWardrobe ? hidingSpot : null;
+      if (peering && !this.wasInspecting) {
+        this.wasInspecting = true;
+        const slats = peering.front.add(new Vector3(0, 1.45, 0));
+        this.villageAudio?.play("preayBreath", slats, 1.05, 0.9);
+      } else if (!peering) {
+        this.wasInspecting = false;
       }
       const state = this.brain.state;
       if (this.brain.chases !== this.lastChases) {
@@ -223,10 +264,16 @@ export class UnderHouseHunt {
         this.brain.surging,
         g.camera.globalPosition,
       );
-      // Wet breath on its patrol, ragged when it hunts; it stops to scent where it lost her.
+      // Continuous eerie ghost-moan hover (Option 1) warns Sora she is coming under the house.
+      this.updateApproach(
+        this.intro < 1.2 ? this.brain.position : null,
+        peering ? 0.42 : state === "chasing" ? 0.96 : state === "investigating" ? 0.84 : 0.74,
+      );
+      // Keep close breath subtle underneath the approaching moan.
       this.voice.breathe(
         this.intro < 1 ? this.brain.position : null,
         state === "chasing" ? 1 : state === "investigating" ? 0.4 : 0,
+        peering ? 0.72 : 0.35,
       );
       if (state === "investigating" && this.lastState !== "investigating")
         this.voice.sniffAt(this.brain.position);
@@ -237,6 +284,7 @@ export class UnderHouseHunt {
       }
     } else if (this.lastState) {
       this.models.unlight();
+      this.updateApproach(null);
       this.voice.breathe(null);
       this.lastState = "";
     }
@@ -427,7 +475,7 @@ export class UnderHouseHunt {
     this.brain.reset();
     this.models.unlight();
     this.models.roamer.setEnabled(false);
-    for (const step of this.steps) step.stop();
+    this.updateApproach(null);
     this.voice.stop();
   }
 
@@ -445,13 +493,18 @@ export class UnderHouseHunt {
     g.stopInspecting();
     g.satchel.close();
     g.hints.hide();
+    const caughtInWardrobe = this.hiding?.wardrobe ?? null;
+    if (caughtInWardrobe) {
+      this.yankWardrobe?.(caughtInWardrobe.id);
+      this.hiding?.exit(false);
+    }
     const forward = g.camera.getForwardRay().direction;
     this.models.confront(g.camera.globalPosition, forward, 0.6);
     await after(0.65);
     this.caught.hidden = false;
     await after(0.65);
     await g.fade.to(1, 0.4);
-    for (const step of this.steps) step.stop();
+    this.updateApproach(null);
     this.voice.stop();
     this.lastState = "";
     if (g.flags.get("ep1.opening.version", 0) >= 2 && g.checkpoints.last) {

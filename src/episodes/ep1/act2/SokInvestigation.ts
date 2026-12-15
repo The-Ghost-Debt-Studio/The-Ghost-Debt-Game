@@ -6,7 +6,7 @@ import { DocumentReader } from "@/ui/html/DocumentReader";
 import { GramophoneGovernor } from "./GramophoneGovernor";
 import { GramophonePuzzleScreen } from "./GramophonePuzzleScreen";
 import type { SokRoomModels } from "./SokRoomModels";
-import { JOURNAL_A, SOK_RECORDING } from "../data/investigation";
+import { JOURNAL_A, SOK_RECORDING, SOK_WALL_CLUES } from "../data/investigation";
 import { SOK_RECORDING_LINES, villageSpeakerName } from "../data/villageDialogue";
 import { GramophoneAudio } from "../audio/GramophoneAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
@@ -40,6 +40,9 @@ export class SokInvestigation {
     if (!game.flags.get("ep1.journal.plankOpen", false))
       game.interaction.add("interact_sok_wall_plank", models.plank);
     game.interaction.add("interact_sok_journal", models.papers);
+    for (const clue of models.wallClues) {
+      game.interaction.add(`interact_sok_wall_clue_${clue.spec.index}`, [clue.mesh]);
+    }
     // The papers are behind the plank: until it is off, the aim must find the plank.
     const previousAllow = game.interaction.allow;
     game.interaction.allow = (id) =>
@@ -59,6 +62,11 @@ export class SokInvestigation {
       if (id === "interact_sok_journal") game.hints.show("hint.sokJournal", 4);
       if (id === "interact_gramophone")
         game.hints.show(this.started ? "hint.gramophoneInspect" : "note.gramophoneQuiet", 4);
+      if (id.startsWith("interact_sok_wall_clue_")) {
+        const idx = Number(id.slice("interact_sok_wall_clue_".length));
+        const spec = SOK_WALL_CLUES.find((c) => c.index === idx);
+        if (spec) game.hints.show("hint.sokWallClue", 4, { roman: spec.roman });
+      }
     });
     window.addEventListener("keydown", (event) => {
       if (!["ArrowLeft", "ArrowRight"].includes(event.code) || !this.tuning) return;
@@ -192,6 +200,14 @@ export class SokInvestigation {
         if (!this.started) this.awakening = 2.5;
         void this.saveProgress();
       });
+    } else if (id.startsWith("interact_sok_wall_clue_")) {
+      const idx = Number(id.slice("interact_sok_wall_clue_".length));
+      const spec = SOK_WALL_CLUES.find((c) => c.index === idx);
+      if (!spec) return;
+      const first = !game.flags.get(spec.flag, false);
+      game.flags.set(spec.flag, true);
+      game.hints.show(`note.sokWallClue${spec.index}` as const, 5.5);
+      if (first) void this.saveProgress();
     } else if (id === "interact_gramophone") {
       if (!game.flags.get("ep1.journal.found", false))
         return game.hints.show("note.gramophoneQuiet", 5);
@@ -228,14 +244,18 @@ export class SokInvestigation {
 
   private openPuzzle(): void {
     if (this.puzzleScreen) return;
-    this.game.gated.holdStill = true;
-    this.game.gated.holdLook = true;
-    document.exitPointerLock?.();
-    this.game.hints.hide();
+    const g = this.game;
+    g.cutscene = true;
+    g.gated.holdStill = true;
+    g.gated.holdLook = true;
+    g.satchel.close();
+    g.sketchbook?.close();
+    g.input.clear();
+    g.hints.hide();
+    // Create the modal BEFORE releasing pointer lock so `Game.nothingOpen()` sees `.gp-screen` immediately.
     this.puzzleScreen = new GramophonePuzzleScreen({
-      getRpm: () => this.governor.rpm,
       getSolved: () => this.governor.solved,
-      onSetRpm: (rpm) => this.adjustSpeed(rpm - this.governor.rpm),
+      getFoundWallClues: () => SOK_WALL_CLUES.map((c) => g.flags.get(c.flag, false)),
       onSolve: () => {
         if (this.governor.solveNow()) {
           this.finishGramophoneSolved();
@@ -243,18 +263,46 @@ export class SokInvestigation {
       },
       onStepBack: () => {
         this.closePuzzle();
-        this.game.stopInspecting();
+        g.stopInspecting();
       },
       playClick: (kind) => this.playMechanicalClick(kind),
     });
+    document.exitPointerLock?.();
   }
 
   closePuzzle(): void {
     if (!this.puzzleScreen) return;
     this.puzzleScreen.close();
     this.puzzleScreen = null;
+    this.game.cutscene = false;
     this.game.gated.holdStill = false;
     this.game.gated.holdLook = false;
+  }
+
+  /** Re-syncs gramophone audio, cipher UI, wall board, and governor to the restored checkpoint. */
+  resetForRetry(): void {
+    this.closePuzzle();
+    this.reader.close();
+    this.audio.stop();
+    this.messagePlaying = false;
+    this.paragraph = -1;
+    this.paragraphElapsed = 0;
+    this.awakening = -1;
+    this.savingIn = -1;
+    this.entries.length = 0;
+    this.governor.resetFromFlags();
+
+    const g = this.game;
+    const plankOpen = g.flags.get("ep1.journal.plankOpen", false);
+    g.interaction.remove("interact_sok_wall_plank");
+    if (!plankOpen) g.interaction.add("interact_sok_wall_plank", this.models.plank);
+    this.models.update(0, this.governor.rpm, false, plankOpen, true);
+
+    if (this.started && !g.flags.get("ep1.gramophone.heard", false) && !this.governor.solved) {
+      this.audio.start();
+    } else if (g.flags.get("ep1.journal.found", false) && !this.started) {
+      this.awakening = 2.5;
+    }
   }
 
   /** Crisp antique brass ratchet/detent sound directly via WebAudio for tactile feedback. */

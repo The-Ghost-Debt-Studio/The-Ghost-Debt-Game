@@ -249,6 +249,100 @@
   box-shadow: 0 0 10px rgba(246, 213, 139, 0.3);
 }
 
+.gp-code-slots {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.gp-code-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(14, 10, 7, 0.9), rgba(9, 7, 5, 0.96));
+  border: 1px solid rgba(164, 126, 68, 0.34);
+}
+
+.gp-code-roman {
+  font: 700 0.74rem/1 var(--ui-font-tape);
+  letter-spacing: 0.1em;
+  color: #c8a86e;
+}
+
+.gp-code-digit {
+  width: 100%;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(170, 134, 78, 0.25);
+  font: 700 1.45rem/1 var(--ui-font-tape);
+  color: #84745b;
+  transition:
+    border-color 0.14s ease,
+    color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.gp-code-digit.gp-code-active {
+  border-color: #ecc372;
+  box-shadow: 0 0 8px rgba(236, 195, 114, 0.28);
+}
+
+.gp-code-digit.gp-code-filled {
+  background: linear-gradient(180deg, rgba(196, 146, 62, 0.28), rgba(128, 86, 28, 0.4));
+  border-color: #f4d084;
+  color: #fff5de;
+}
+
+.gp-code-found {
+  font-size: 0.72rem;
+  color: #7d6e56;
+}
+
+.gp-code-found.gp-code-found-known {
+  color: #d8c296;
+}
+
+.gp-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.gp-key-btn {
+  padding: 10px 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(182, 144, 86, 0.38);
+  background: linear-gradient(180deg, rgba(44, 31, 19, 0.92), rgba(26, 18, 11, 0.96));
+  color: #f3e4c6;
+  font: 700 1rem/1 var(--ui-font-tape);
+  cursor: pointer;
+  transition:
+    transform 0.08s ease,
+    border-color 0.14s ease,
+    background 0.14s ease;
+}
+
+.gp-key-btn:hover {
+  border-color: #f0ca7d;
+  background: linear-gradient(180deg, rgba(78, 54, 28, 0.94), rgba(46, 31, 16, 0.98));
+}
+
+.gp-key-btn:active {
+  transform: scale(0.96);
+}
+
+.gp-key-btn.gp-key-action {
+  font: 600 0.84rem/1 var(--ui-font-body);
+  color: #cbb896;
+}
+
 .gp-wave {
   display: flex;
   align-items: flex-end;

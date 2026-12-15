@@ -324,6 +324,22 @@ export class Vigil {
       Number(save.flags["ep1.incense.outFor"] ?? 0),
     );
     this.raising = false;
+    this.striking = false;
+    this.snuffed.clear();
+    this.fastCorner = -1;
+    // Re-sync world supply pickups (oil bottles, incense bundles, kitchen matchbox) to rolled-back flags.
+    for (const marker of this.area.level.interactables) {
+      const action = marker.extras.action;
+      const item = typeof marker.extras.item === "string" ? marker.extras.item : "";
+      const isSupply =
+        (action === "pickup" && (item === "oil" || item === "incense")) ||
+        (action === "open" && item === "matches");
+      if (!isSupply) continue;
+      const taken = this.game.flags.get(`ep1.pickup.${marker.name}`, false);
+      marker.node.setEnabled(!taken);
+      this.game.interaction.remove(marker.name);
+      if (!taken) this.game.interaction.add(marker.name, marker.node);
+    }
   }
 
   // ------------------------------------------------------------- the lamp

@@ -390,14 +390,65 @@ const SINGLE_SOLIDS: readonly SingleRule[] = [
   { pattern: /^(r6_servants_water_jar|jar_plain\.008)$/, surface: "stone", minHeight: 0.62 },
   // Outer gallery & back-porch structural column plinths (extend full pillar height so Sora can't walk through columns)
   { pattern: /^pillar_(gallery|porch)_.*_plinth$/, surface: "stone", minHeight: 3.6 },
-  // Yard & outbuilding exterior barrels, jars & well stool
+  // Yard & outbuilding exterior barrels, jars, barn baskets & well stool
   {
     pattern:
       /^(r5_barn_ext_barrel|r5_barn_ext_jars_jar_\d+|r5_kitchen_ext_jars_jar_\d+|jar_handles\.004|jar_plain\.007)$/,
     surface: "stone",
     minHeight: 0.65,
   },
+  { pattern: /^fs_barn_basket_(deep|round)_\d+$/, surface: "teak", minHeight: 0.62, insetXZ: 0.04 },
   { pattern: /^well_stool$/, surface: "teak", minHeight: 0.55 },
+];
+
+/**
+ * Explicit solid boxes for interior merged props whose GLB meshes share one container mesh
+ * (e.g., the three wooden grain bins & stacked rice sacks inside the Rice Barn, preventing
+ * players from walking/hiding inside solid timber bins during the Act III hunt).
+ */
+export const EXPLICIT_VILLAGE_SOLIDS: readonly ColliderBox[] = [
+  // Rice barn north-wall wooden grain bins (tools/areas/farmstead.py lines 413-418, floor Y = 1.2)
+  {
+    name: "village_barn_grain_bin_0",
+    minX: -23.25,
+    maxX: -21.55,
+    minY: 1.2,
+    maxY: 2.38,
+    minZ: -25.38,
+    maxZ: -24.2,
+    surface: "teak",
+  },
+  {
+    name: "village_barn_grain_bin_1",
+    minX: -25.15,
+    maxX: -23.45,
+    minY: 1.2,
+    maxY: 2.38,
+    minZ: -25.38,
+    maxZ: -24.2,
+    surface: "teak",
+  },
+  {
+    name: "village_barn_grain_bin_2",
+    minX: -27.05,
+    maxX: -25.35,
+    minY: 1.2,
+    maxY: 2.38,
+    minZ: -25.38,
+    maxZ: -24.2,
+    surface: "teak",
+  },
+  // Rice barn south-wall stacked burlap rice sacks (fs_barn_sack_0..15)
+  {
+    name: "village_barn_rice_sacks",
+    minX: -26.25,
+    maxX: -21.25,
+    minY: 1.2,
+    maxY: 2.02,
+    minZ: -20.82,
+    maxZ: -19.65,
+    surface: "teak",
+  },
 ];
 
 /**
@@ -549,6 +600,8 @@ export function captureVillageColliderBoxes(container: AssetContainer): Collider
       surface: rule.surface,
     });
   }
+
+  candidates.push(...EXPLICIT_VILLAGE_SOLIDS);
 
   return dedupeAndGuardColliders(candidates, existing, VILLAGE_COLLIDER_KEEPOUTS);
 }

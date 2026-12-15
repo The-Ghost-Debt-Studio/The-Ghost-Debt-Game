@@ -1,4 +1,5 @@
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
+import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -6,7 +7,7 @@ import { language, t } from "@/data/strings";
 import type { Game } from "@/core/Game";
 import type { VillageLights } from "../act1/VillageLights";
 import type { Vigil } from "../act1/Vigil";
-import type { VillageAudio } from "../audio/VillageAudio";
+import { ep1AudioUrls, type VillageAudio } from "../audio/VillageAudio";
 import type { SurvivalAudio } from "../audio/SurvivalAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
 import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
@@ -60,13 +61,14 @@ export class ActThreeEscape {
   private wasInspecting = false;
   private inspectSfxTimer = 0;
   private inspectSfxCount = 0;
-  /** Metres until her next heel comes down. */
-  private stepIn = 0;
+  /** Seamless 3D spatial ghost-moan loops: Option 3 on the house, Option 1 under the house. */
+  private approachHouse: StaticSound | null = null;
+  private approachUnder: StaticSound | null = null;
+  private activeApproach: "none" | "house" | "under" = "none";
   private savedHangingLevel = 0;
   /** Where the hanging lamps are going: they sink and come up, they are not switched. */
   private hanging: number | null = null;
   private letGo: (() => void) | null = null;
-  private readonly before = new Vector3();
 
   constructor(
     private readonly game: Game,
@@ -114,9 +116,79 @@ export class ActThreeEscape {
     document.body.append(this.caught);
 
     game.scene.onDisposeObservable.addOnce(() => {
+      this.stopApproach();
       this.caught.remove();
       this.ghostLight.dispose();
     });
+  }
+
+  /** Preloads the Option 3 (house) and Option 1 (under-house) approach moan loops. */
+  async makeSounds(): Promise<void> {
+    const audio = this.game.audio;
+    if (!audio || this.game.scene.isDisposed) return;
+    const [houseBuf, underBuf] = await Promise.all([
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_approach_house")),
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_approach_under")),
+    ]);
+    if (this.game.scene.isDisposed) return;
+    if (houseBuf) {
+      this.approachHouse = await audio.spatialSound(
+        "escape_approach_house",
+        houseBuf,
+        "threat",
+        Vector3.Zero(),
+        {
+          panning: "HRTF",
+          loop: true,
+          minDistance: 3.8,
+          maxDistance: 30,
+          rolloffFactor: 0.84,
+          volume: 0,
+        },
+      );
+    }
+    if (underBuf) {
+      this.approachUnder = await audio.spatialSound(
+        "escape_approach_under",
+        underBuf,
+        "threat",
+        Vector3.Zero(),
+        {
+          panning: "HRTF",
+          loop: true,
+          minDistance: 4.2,
+          maxDistance: 32,
+          rolloffFactor: 0.82,
+          volume: 0,
+        },
+      );
+    }
+  }
+
+  private stopApproach(): void {
+    if (this.activeApproach === "house") this.approachHouse?.stop();
+    if (this.activeApproach === "under") this.approachUnder?.stop();
+    this.activeApproach = "none";
+  }
+
+  private updateApproach(pos: Vector3, onGround: boolean, volume: number): void {
+    const mode: "house" | "under" = onGround ? "under" : "house";
+    const target = mode === "under" ? this.approachUnder : this.approachHouse;
+    if (this.activeApproach !== mode) {
+      this.stopApproach();
+      if (target) {
+        target.spatial.position = pos.add(new Vector3(0, 1.35, 0));
+        target.spatial.update?.();
+        target.volume = volume;
+        target.play();
+        this.activeApproach = mode;
+      }
+      return;
+    }
+    if (!target) return;
+    target.spatial.position = pos.add(new Vector3(0, 1.35, 0));
+    target.spatial.update?.();
+    target.volume = volume;
   }
 
   get active(): boolean {
@@ -179,13 +251,15 @@ export class ActThreeEscape {
       this.beginChase();
     }
 
-    if (!this.brain.active) return;
+    if (!this.brain.active) {
+      this.stopApproach();
+      return;
+    }
     if (g.cutscene) return;
 
     const feet = g.player.feet;
     const eye = g.camera.globalPosition;
 
-    this.before.copyFrom(this.brain.position);
     this.brain.trapdoorOpen = this.trapdoorOpen();
     const spot = this.hiding?.wardrobe ?? null;
     this.brain.update(
@@ -258,17 +332,12 @@ export class ActThreeEscape {
       this.wasInspecting = false;
     }
 
-    // Continuous scary pursuing foley: bare teak heels upstairs, damp mud bare steps under the house
-    this.stepIn -= Vector3.Distance(this.before, this.brain.position);
-    if (this.stepIn <= 0 && !this.brain.rising && !peering) {
-      this.stepIn = 1.4;
+    // Continuous 3D ghost-moan pursuit: Option 3 on the house, Option 1 under the house.
+    if (!this.brain.rising) {
       const onGround = this.brain.position.y < 1.2;
-      this.villageAudio.play(
-        onGround ? "ghostStepMud" : "wetHeel",
-        this.brain.position,
-        onGround ? 0.88 : 0.9,
-        onGround ? 0.96 + Math.random() * 0.12 : 1.08 + Math.random() * 0.08,
-      );
+      this.updateApproach(this.brain.position, onGround, peering ? 0.42 : 0.94);
+    } else {
+      this.stopApproach();
     }
     this.chaseCueTimer -= dt;
     if (this.chaseCueTimer <= 0 && !peering) {
@@ -327,7 +396,7 @@ export class ActThreeEscape {
     this.stairsAmbushDone = false;
     this.wasInspecting = false;
     this.chaseCueTimer = 1.6;
-    this.stepIn = 0;
+    this.stopApproach();
     this.savedHangingLevel = this.hanging ?? this.lights.hangingLevel;
     this.hanging = 0.06;
 
@@ -362,6 +431,7 @@ export class ActThreeEscape {
   private finishEscape(): void {
     const g = this.game;
     this.wasInspecting = false;
+    this.stopApproach();
     this.escapeVoiceToken++;
     this.voice?.stop(true);
     g.atmosphere.dim = 1;
@@ -376,6 +446,7 @@ export class ActThreeEscape {
     if (this.recovering) return;
     this.recovering = true;
     this.wasInspecting = false;
+    this.stopApproach();
     const g = this.game;
     this.escapeVoiceToken++;
     this.voice?.stop(true);
@@ -444,6 +515,7 @@ export class ActThreeEscape {
 
   stop(): void {
     this.wasInspecting = false;
+    this.stopApproach();
     this.standoff.cancel();
     this.letGo?.();
     this.letGo = null;

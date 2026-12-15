@@ -87,7 +87,7 @@ import { VillageAudio, ep1AudioUrls } from "../audio/VillageAudio";
 import { VillageVoice } from "../audio/VillageVoice";
 import { VillageHorrorDirector } from "../village/VillageHorrorDirector";
 import { DarkCallHaunt } from "../village/DarkCallHaunt";
-import { partTailorBlind, SHOP_KEPT, wireShopLamps } from "../village/ShopHaunts";
+import { wireShopLamps } from "../village/ShopHaunts";
 import { KrasueObstacles } from "../village/KrasueObstacles";
 import { VillagePuzzles } from "../village/VillagePuzzles";
 import { openWalkableShopInteriors } from "../village/openShopInteriors";
@@ -280,7 +280,6 @@ export class ActOne {
         /^ward_solved_/,
         "r6_servants_torn_crate",
         ...FAILING_LAMPS.map((lamp) => lamp.mesh),
-        ...SHOP_KEPT,
       ],
       coarse: { pattern: PLANTS, cellSize: 30 },
       group: (mesh) => {
@@ -350,7 +349,6 @@ export class ActOne {
         movedFlames = applyVillagePropsPass(game.scene, container);
         const shopDetail = applyShopDetailPass(game.scene, container);
         console.info(`[ActOne] ${shopDetail} shop materials given their detail`);
-        partTailorBlind(container);
         wireShopLamps(container);
         burning.push(...refineVillageIncense(game.scene, container));
         refineHallAltar(game.scene, container);
@@ -556,7 +554,7 @@ export class ActOne {
 
     this.villageAudio = new VillageAudio(game.audio);
     this.voice = new VillageVoice(game, this.villageAudio);
-    this.barnGate = new BarnGate(game, this.area);
+    this.barnGate = new BarnGate(game, this.area, () => this.beats.saveProgress());
     this.trapdoor = new Trapdoor(game, this.area, (x, z) => this.border.groundAt(x, z));
     this.vigil = new Vigil(game, this.area, this.lights, this.incense.smoke);
     await this.vigil.load();
@@ -607,8 +605,13 @@ export class ActOne {
     const markObjectivesDirty = () => {
       this.objectivesDirty = true;
     };
-    game.bus.on("flag:changed", ({ key }) => {
+    game.bus.on("flag:changed", ({ key, value }) => {
       if (!CONTINUOUS_TIMER_FLAGS.has(key)) this.objectivesDirty = true;
+      if (value === true && this.running && !game.threatActive && this.beats) {
+        if (key === "ep1.betel.done") this.markSafeMilestone("Hall · Mother’s offering");
+        else if (key === "ep1.chanthou.appeased")
+          this.markSafeMilestone("Village · Wellside memorial");
+      }
     });
     game.bus.on("inventory:changed", markObjectivesDirty);
     game.bus.on("lamp:state", markObjectivesDirty);
@@ -762,15 +765,20 @@ export class ActOne {
       () => this.beats.saveProgress(),
       this.voice,
     );
+    this.hunt.hiding = this.walker.hiding;
+    this.hunt.yankWardrobe = (id) => this.walker.models.yankWardrobe(id);
     this.escape.trapdoorOpen = () => this.trapdoor.isOpen;
     this.escape.hiding = this.walker.hiding;
     this.escape.yankWardrobe = (id) => this.walker.models.yankWardrobe(id);
     this.walker.extraHunted = () =>
+      this.hunt.brain.active ||
+      this.krasue.brain.obstacleMode === "barnAmbush" ||
       this.escape.brain.active ||
       ((game.flags.get("ep1.chest.bronze_token.taken", false) ||
         game.flags.get("ep1.ritual.ready", false)) &&
         !game.flags.get("ep1.seal1.broken", false));
-    this.walker.extraInspecting = () => this.escape.inspectingWardrobe;
+    this.walker.extraInspecting = () =>
+      this.hunt.inspectingWardrobe || this.escape.inspectingWardrobe;
     this.resolution = new DawnResolution(
       game,
       () => this.beats.captureProgress(),
@@ -835,6 +843,8 @@ export class ActOne {
         !game.paused &&
         !this.puzzles.uiOpen &&
         !this.betel.uiOpen &&
+        !this.chanthouPuzzle.modalOpen &&
+        !this.investigation.puzzleOpen &&
         !game.satchel.isOpen &&
         !(game.sketchbook?.isOpen ?? false) &&
         !game.notebook.isOpen &&
@@ -1555,6 +1565,7 @@ export class ActOne {
       () => this.walker.makeSounds(),
       () => this.desk.makeSounds(),
       () => this.hunt.makeSounds(),
+      () => this.escape.makeSounds(),
       () => this.chest.makeSounds(),
       () => this.ritual.makeSounds(),
     ];
@@ -1721,7 +1732,11 @@ export class ActOne {
     this.escape.update(dt);
     this.ritual.update(dt);
 
-    const modalOpen = this.puzzles.uiOpen || this.betel.uiOpen || this.chanthouPuzzle.modalOpen;
+    const modalOpen =
+      this.puzzles.uiOpen ||
+      this.betel.uiOpen ||
+      this.chanthouPuzzle.modalOpen ||
+      this.investigation.puzzleOpen;
     this.horror.update(dt, modalOpen || this.escape.active || this.krasue.brain.engaged);
     this.krasue.update(dt, this.horror.active || modalOpen || this.escape.active, modalOpen);
     this.hintGuide.update(dt, !this.horror.active && !this.krasue.brain.hunting);
@@ -1957,6 +1972,21 @@ export class ActOne {
     }
   }
 
+  /** Records an automatic safe Act I checkpoint at major story milestones without interrupting play. */
+  private markSafeMilestone(location: string): void {
+    const game = this.game;
+    const data = this.beats.captureProgress();
+    const feet = game.player.feet;
+    Object.assign(data.flags, {
+      "checkpoint.spawn.cp": data.checkpoint,
+      "checkpoint.spawn.x": feet.x,
+      "checkpoint.spawn.y": feet.y,
+      "checkpoint.spawn.z": feet.z,
+      "checkpoint.spawn.yaw": game.player.yaw,
+    });
+    void game.checkpoints.mark(data, location).catch(() => undefined);
+  }
+
   /**
    * Restores the last safe Episode 1 checkpoint in-place (< 0.6 s) without reloading the page
    * or re-downloading the village GLB/textures. Falls back cleanly to a full reload if the save
@@ -1966,20 +1996,20 @@ export class ActOne {
     if (saved.episode !== 1 || saved.checkpoint === "CP0") return false;
     const g = this.game;
 
-    // 1. Stop every active chase, haunt, puzzle, music & spatial cue immediately
+    // 1. Stop every active chase, haunt, puzzle, music, voice, subtitle & spatial cue immediately
     this.chaseMusic.stop();
     this.survivalAudio.stop();
     this.villageAudio.stopAll();
     this.voice.stop(true);
+    g.subtitles.hide();
+    g.hints.hide();
+    this.investigation.audio.stop();
     this.score.pressure(0);
     this.krasue.stop();
     this.escape.stop();
     this.horror.stop();
     this.darkCalls.reset();
     this.ritual.resetActive();
-    this.investigation.closePuzzle();
-    this.walker.resetForRetry(saved);
-    this.hunt.resetForRetry(saved);
 
     // 2. Restore durable flags, inventory, sketchbook, lamp, incense & clock from checkpoint snapshot
     g.resumedSave = structuredClone(saved);
@@ -1995,7 +2025,18 @@ export class ActOne {
     );
     this.clock.announce(saved.clock, undefined, false);
 
-    // 3. Reset lighting & atmosphere gates cleanly
+    // 3. Re-sync every live puzzle, prop, collider, door, and spatial audio controller to rolled-back flags
+    this.beats.resetForRetry();
+    this.betel.resetForRetry();
+    this.puzzles.resetForRetry();
+    this.chanthouPuzzle.resetForRetry();
+    this.investigation.resetForRetry();
+    this.desk.resetForRetry();
+    this.barnGate.resetForRetry();
+    this.walker.resetForRetry(saved);
+    this.hunt.resetForRetry(saved);
+
+    // 4. Reset lighting & atmosphere gates cleanly
     this.lights.wick = 1;
     this.lights.standoffDarkness = 0;
     this.lights.coldAura = 0;

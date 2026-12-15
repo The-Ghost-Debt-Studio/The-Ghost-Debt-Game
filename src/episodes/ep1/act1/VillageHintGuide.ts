@@ -3,6 +3,7 @@ import type { Game } from "@/core/Game";
 import { t, type StringKey } from "@/data/strings";
 import type { Inventory } from "@/systems/inventory/Inventory";
 import { SLOTS } from "../data/betel";
+import { CHANTHOU_FLAGS } from "../data/chanthouPuzzle";
 import { WARD_STATIONS, solvedWardCount } from "../data/villagePuzzles";
 import type { VillageAudio } from "../audio/VillageAudio";
 import type { VillageLights } from "./VillageLights";
@@ -176,12 +177,34 @@ export function resolveVillageHint(
       return { key: "guide.ep1.wellHaul" };
     }
     if (solvedWardCount(f) < WARD_STATIONS.length) {
+      if (!yes("ep1.clue.wardGuideRead")) return { key: "guide.ep1.wardNote" };
       if (!yes("ep1.puzzle.ward.neakta")) return { key: "guide.ep1.wardNeakta" };
       if (!yes("ep1.puzzle.ward.stupas"))
         return {
           key: items.has("sacred_thread") ? "guide.ep1.wardStupasReady" : "guide.ep1.wardStupas",
         };
       return { key: items.has("ward_marigold") ? "guide.ep1.wardRuinReady" : "guide.ep1.wardRuin" };
+    }
+    if (!yes(CHANTHOU_FLAGS.yaymeyBoxOpened)) {
+      if (!yes(CHANTHOU_FLAGS.washSashTaken)) {
+        return { key: "guide.ep1.washSash" };
+      }
+      return { key: "guide.ep1.yaymeyBox" };
+    }
+    if (!yes(CHANTHOU_FLAGS.appeased)) {
+      if (!yes(CHANTHOU_FLAGS.loomShuttleSeen)) {
+        return { key: "guide.ep1.loomShuttle" };
+      }
+      if (!yes(CHANTHOU_FLAGS.loomWebCleared)) {
+        return { key: "guide.ep1.loomWeb" };
+      }
+      if (!yes(CHANTHOU_FLAGS.atticDummyTaken)) {
+        return { key: "guide.ep1.atticDummy" };
+      }
+      if (!yes(CHANTHOU_FLAGS.atticNoteRead)) {
+        return { key: "guide.ep1.atticTrunk" };
+      }
+      return { key: "guide.ep1.wellMemorial" };
     }
     return { key: "guide.ep1.clock" };
   }

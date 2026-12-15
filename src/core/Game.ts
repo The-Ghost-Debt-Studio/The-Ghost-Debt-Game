@@ -1091,7 +1091,7 @@ export class Game {
       !this.itemInspect &&
       !this.itemInspectOpening &&
       !document.querySelector(
-        ".document-reader:not([hidden]), .story-fade.waiting, .story-card.shown, .resolution:not([hidden]), .vp-overlay:not([hidden]), .gl-screen",
+        ".document-reader:not([hidden]), .story-fade.waiting, .story-card.shown, .resolution:not([hidden]), .vp-overlay:not([hidden]), .gl-screen, .gp-screen",
       )
     );
   }

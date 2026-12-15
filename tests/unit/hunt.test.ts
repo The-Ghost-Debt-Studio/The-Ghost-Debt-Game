@@ -13,9 +13,15 @@ import {
   BARN_ARENA,
   BARN_FLOOR,
   BARN_ROUTE,
+  HUNT_HIDES,
   ROAMER_FOLLOWS_AFTER,
   arenaAt,
 } from "@/episodes/ep1/data/hunt";
+import {
+  EXPLICIT_VILLAGE_SOLIDS,
+  VILLAGE_COLLIDER_KEEPOUTS,
+  dedupeAndGuardColliders,
+} from "@/episodes/ep1/village/VillageColliders";
 
 function setup() {
   const flags = new Flags(),
@@ -200,5 +206,62 @@ describe("the rice barn's part of the hunt", () => {
     expect(b.hear(sora, 1)).toBe(true);
     for (let i = 0; i < 400 && b.state !== "caught"; i++) b.update(0.05, sora, true, true);
     expect(b.state).toBe("caught");
+  });
+
+  it("gives the barn’s wooden grain bins and rice sacks solid colliders without blocking jars or the doorway", () => {
+    const accepted = dedupeAndGuardColliders(
+      EXPLICIT_VILLAGE_SOLIDS,
+      [],
+      VILLAGE_COLLIDER_KEEPOUTS,
+    );
+    expect(accepted.map((b) => b.name)).toEqual(EXPLICIT_VILLAGE_SOLIDS.map((b) => b.name));
+    // J5 and J6 remain cleanly reachable outside all grain bins and sacks
+    for (const jar of JARS.filter((j) => j.at.y > 0.5)) {
+      for (const box of accepted) {
+        const inside =
+          jar.at.x > box.minX - 0.15 &&
+          jar.at.x < box.maxX + 0.15 &&
+          jar.at.z > box.minZ - 0.15 &&
+          jar.at.z < box.maxZ + 0.15;
+        expect(inside, `${jar.id} vs ${box.name}`).toBe(false);
+      }
+    }
+  });
+
+  it("lets Sora hide safely inside the barn locker (H3) with lamp off, and catches her if lamp is lit or she gasps", () => {
+    const h3 = HUNT_HIDES[0];
+    const front = h3.at.add(new Vector3(Math.sin(h3.yaw) * 1.1, 0, Math.cos(h3.yaw) * 1.1));
+    expect(arenaAt(front)?.id).toBe("barn");
+    expect(new HuntNavigation(BARN_ARENA).walkable(front)).toBe(true);
+
+    const b = new RoamerBrain();
+    b.start(BARN_ARENA);
+    b.position.copyFrom(front.add(new Vector3(0, 0, -1.6)));
+    // Chasing, then Sora is concealed inside H3 (lamp off, quiet): Roamer inspects outside the slats then backs off!
+    b.state = "chasing";
+    const concealed = {
+      concealed: true,
+      wardrobe: { front, at: h3.at },
+      entering: false,
+      quiet: true,
+    };
+    let sawInspect = false;
+    for (let i = 0; i < 160; i++) {
+      b.update(0.05, h3.at, false, true, concealed);
+      if (b.inspectingWardrobe) sawInspect = true;
+      expect(b.state).not.toBe("caught");
+    }
+    expect(sawInspect).toBe(true);
+    expect(b.state).toBe("patrol");
+
+    // If Sora gasps or turns her lamp on while Roamer is inspecting outside the slats -> caught!
+    const b2 = new RoamerBrain();
+    b2.start(BARN_ARENA);
+    b2.position.copyFrom(front);
+    b2.state = "chasing";
+    b2.update(0.05, h3.at, false, true, concealed);
+    expect(b2.inspectingWardrobe).toBe(true);
+    b2.update(0.05, h3.at, true, true, { ...concealed, concealed: false });
+    expect(b2.state).toBe("caught");
   });
 });

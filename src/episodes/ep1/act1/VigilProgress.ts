@@ -37,4 +37,9 @@ export class VigilProgress {
   save(): void {
     this.flags.set("ep1.vigil.seconds", this.elapsed);
   }
+
+  /** Re-reads saved vigil seconds after an in-place checkpoint rollback. */
+  restore(): void {
+    this.elapsed = this.flags.get("ep1.vigil.seconds", 0);
+  }
 }

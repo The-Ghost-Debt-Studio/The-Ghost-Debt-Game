@@ -449,8 +449,9 @@ export class HousePoltergeist {
         const f = nextStep / Math.max(1, count - 1);
         const at = Vector3.Lerp(OVERHEAD_STEPS_ROUTE.from, OVERHEAD_STEPS_ROUTE.to, f);
         at.x += (nextStep % 2 === 0 ? -1 : 1) * 0.14;
-        this.villageAudio?.play("wetHeel", at, 0.9);
-        if (nextStep % 2 === 1) {
+        if (nextStep === 0) {
+          this.villageAudio?.play("ghostApproachHouse", at, 0.88, 1.0);
+        } else if (nextStep % 2 === 1) {
           this.villageAudio?.play("woodCreak", at, 0.82);
         }
         // Fine ceiling dust sifting down from the rafters overhead

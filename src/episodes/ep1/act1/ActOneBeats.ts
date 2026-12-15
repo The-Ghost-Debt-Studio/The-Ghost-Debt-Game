@@ -2,7 +2,7 @@ import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSo
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Game } from "@/core/Game";
 import type { Area } from "@/core/areaLoader";
-import { boardCreak, seededRandom, wetStep } from "@/audio/synth";
+import { boardCreak, seededRandom } from "@/audio/synth";
 import { newGameSave } from "@/systems/saves/SaveData";
 import type { SaveData } from "@/systems/saves/SaveData";
 import {
@@ -60,7 +60,7 @@ export class ActOneBeats {
   private readonly sok: VillageDoor;
   private readonly shed: VillageDoor;
   private readonly flames;
-  private readonly steps: StaticSound[] = [];
+  private upstairsApproach: StaticSound | null = null;
   private gust: StaticSound | null = null;
   private creak: StaticSound | null = null;
   private started = false;
@@ -117,16 +117,13 @@ export class ActOneBeats {
     if (!audio || this.game.scene.isDisposed) return;
     const rate = audio.context.sampleRate;
     const at = this.sok.marker.position;
-    const [recRing, recCreak, recStep1, recStep2, recStep3] = await Promise.all([
+    const [recRing, recCreak, recApproach] = await Promise.all([
       audio.load(ep1AudioUrls("sfx_ep1_studio_phone_ring")),
       audio.load(ep1AudioUrls("sfx_ep1_house_creak_1")),
-      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_wood_1")),
-      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_wood_2")),
-      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_wood_3")),
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_approach_house")),
     ]);
     if (this.game.scene.isDisposed) return;
     const yieldSlice = () => new Promise<void>((r) => setTimeout(r, 0));
-    const stepClips = [recStep1, recStep2, recStep3];
     const lineBuf = audio.buffer(lineStatic(rate, seededRandom(97)), rate);
     const clickBuf = audio.buffer(pickUp(rate, seededRandom(98)), rate);
     await yieldSlice();
@@ -134,7 +131,7 @@ export class ActOneBeats {
     const gustBuf = audio.buffer(coldGust(rate, seededRandom(91)), rate);
     await yieldSlice();
     if (this.game.scene.isDisposed) return;
-    const [ring, line, phoneClick, gust, creak, ...steps] = await Promise.all([
+    const [ring, line, phoneClick, gust, creak, approach] = await Promise.all([
       audio.spatialSound(
         "arrival_phone_ring",
         recRing ?? audio.buffer(phoneRing(rate, seededRandom(96)), rate),
@@ -172,15 +169,15 @@ export class ActOneBeats {
         at,
         { minDistance: 6, volume: 0.72 },
       ),
-      ...stepClips.map((clip, k) =>
-        audio.spatialSound(
-          `upstairs_step_${k}`,
-          clip ?? audio.buffer(wetStep(rate, seededRandom(93 + k)), rate),
-          "threat",
-          at,
-          { panning: "HRTF", minDistance: 7, volume: 0.88 },
-        ),
-      ),
+      recApproach
+        ? audio.spatialSound("upstairs_approach", recApproach, "threat", at, {
+            panning: "HRTF",
+            minDistance: 7.5,
+            maxDistance: 32,
+            rolloffFactor: 0.85,
+            volume: 0.9,
+          })
+        : Promise.resolve(null),
     ]);
     if (this.game.scene.isDisposed) return;
     this.bell.stop();
@@ -190,7 +187,7 @@ export class ActOneBeats {
     this.phoneClick = phoneClick;
     this.gust = gust;
     this.creak = creak;
-    this.steps.push(...steps);
+    this.upstairsApproach = approach;
     if (this.wantBell && !this.arrival.called && !this.busy && this.shouldRingNow()) {
       this.bell.start();
     }
@@ -537,18 +534,16 @@ export class ActOneBeats {
       for (const flame of this.flames) flame.visibility = 1 - snuff;
     }
     while (this.nextStep < timing.stepTimes.length && t >= timing.stepTimes[this.nextStep]) {
-      // Heavy steps cross the hall's floor right over the funeral (the farmstead house, Nov 22,
-      // 2026): in by the altar's east door and over the coffin towards the front, at floor height.
+      // Option 3 house-approach moan glides smoothly overhead right across the upstairs floor.
       const k = this.nextStep++;
       const at = new Vector3(-2.4 + k * 0.8, 2.55, -17.2 + k * 0.76);
-      const sound = this.steps[k % Math.max(1, this.steps.length)];
-      if (sound) {
-        sound.spatial.position = at;
-        sound.spatial.update?.();
-        sound.play();
+      if (this.upstairsApproach) {
+        this.upstairsApproach.spatial.position = at;
+        this.upstairsApproach.spatial.update?.();
+        if (k === 0) this.upstairsApproach.play();
       }
       if (k === 0) this.creak?.play();
-      // Let the upstairs footsteps finish first before Sora reacts.
+      // Let the overhead approach pass before Sora reacts.
       if (k === timing.stepTimes.length - 1) {
         void this.voice?.say("E1-A2-01-1", { delaySeconds: 0.7 });
       }
@@ -621,5 +616,58 @@ export class ActOneBeats {
       game.hints.show("note.saveFailed", 6);
     }
     return save;
+  }
+
+  /** Stops transient phone/cutscene audio and re-syncs Act I/II world state on checkpoint retry. */
+  resetForRetry(): void {
+    const game = this.game;
+    this.note.close();
+    this.bell.stop();
+    this.lateCall.stop();
+    this.line?.stop();
+    this.phoneClick?.stop();
+    this.gust?.stop();
+    this.creak?.stop();
+    this.upstairsApproach?.stop();
+
+    this.opening = -1;
+    this.busy = false;
+    this.gustPlayed = false;
+    this.nextStep = 0;
+    this.lateCallIn = -1;
+    this.wantBell = false;
+    this.entries.length = 0;
+    this.progress.restore();
+
+    // Re-sync blessed matches pickup at the altar
+    const matchesTaken = this.arrival.taken;
+    this.arrivalModels.matches.setEnabled(!matchesTaken);
+    game.interaction.remove("interact_blessed_matches");
+    if (!matchesTaken) game.interaction.add("interact_blessed_matches", this.arrivalModels.matches);
+
+    // Re-sync Act II hanging lamps, tent flames, and ambient dog hush
+    const actTwo = game.flags.get("ep1.act2.started", false);
+    this.lights.hangingLevel = actTwo ? 0 : 1;
+    for (const flame of this.flames) {
+      flame.setEnabled(!actTwo);
+      flame.visibility = actTwo ? 0 : 1;
+    }
+    this.night.threatSilence = actTwo ? 1 : 0;
+    if (actTwo) {
+      this.sok.open(true);
+      game.interaction.remove("interact_door_sok");
+    }
+    if (game.flags.get("ep1.shed.opened", false)) {
+      this.shed.open(true);
+      game.interaction.remove("interact_shed_door");
+    }
+    for (const id of ["interact_land_deed", "interact_kanha_photo"]) {
+      const marker = this.area.level.interactables.find((m) => m.name === id);
+      if (!marker) continue;
+      const taken = game.flags.get(`ep1.pickup.${id}`, false);
+      marker.node.setEnabled(!taken);
+      game.interaction.remove(id);
+      if (!taken) game.interaction.add(id, marker.node);
+    }
   }
 }

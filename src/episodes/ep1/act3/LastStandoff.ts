@@ -214,7 +214,7 @@ export class LastStandoff {
     if (!this.ghostFledSfx && t >= at.backs) {
       this.ghostFledSfx = true;
       this.audio?.play("ghostGlide", this.at, 1.05);
-      this.audio?.play("ghostStepMud", this.at, 0.95);
+      this.audio?.play("ghostApproachUnder", this.at, 0.85);
     }
 
     // Her: barely visible until flash reveals her turning to him and fleeing into the black

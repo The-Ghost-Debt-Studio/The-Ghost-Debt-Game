@@ -1299,8 +1299,8 @@ export const VILLAGE_DIALOGUE = {
     acoustic: "supernatural",
     text: "…Is someone in there? Do you remember my name?",
     km: "…មានអ្នកណានៅខាងក្នុង? ឯងចាំឈ្មោះខ្ញុំទេ?",
-    clip: 4.92,
-    seconds: 5.17,
+    clip: 3.68,
+    seconds: 3.95,
     chunks: [
       {
         en: "…Is someone in there? Do you remember my name?",
@@ -1335,8 +1335,8 @@ export const VILLAGE_DIALOGUE = {
     acoustic: "supernatural",
     text: "At last, the fourth generation has arrived… You will die!",
     km: "ទីបំផុត ជំនាន់ទីបួនមកដល់ហើយ… ឯងនឹងស្លាប់!",
-    clip: 5.89,
-    seconds: 6.14,
+    clip: 7.05,
+    seconds: 7.3,
     chunks: [
       {
         en: "At last, the fourth generation has arrived…",
@@ -1619,8 +1619,8 @@ export const VILLAGE_DIALOGUE = {
     acoustic: "whisper",
     text: "…Sora.",
     km: "…សូរ៉ា…",
-    clip: 0.73,
-    seconds: 1.6,
+    clip: 0.87,
+    seconds: 1.5,
     chunks: [{ en: "…Sora.", km: "…សូរ៉ា…", at: 0 }],
   },
   "E1-A3-08-BROKEN": {
