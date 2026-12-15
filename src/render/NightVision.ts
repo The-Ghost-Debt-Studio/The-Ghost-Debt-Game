@@ -125,14 +125,19 @@ export class NightVision {
   /** Snap to where Sora is, without easing (on spawn and after a teleport). */
   reset(x: number, y: number, z: number, lampFlame = 1): void {
     const space = spaceAt(this.zones, x, y, z, this.fallback);
-    for (const key of ["open", "canopy", "indoor"] as const) this.weight[key] = key === space ? 1 : 0;
+    for (const key of ["open", "canopy", "indoor"] as const)
+      this.weight[key] = key === space ? 1 : 0;
     this.adaptation = clamp01(1 - lampFlame * 1.35) * CONE_PLATEAU;
   }
 
   /** The space Sora is most in now. */
   get space(): SightSpace {
     const w = this.weight;
-    return w.indoor >= w.canopy && w.indoor >= w.open ? "indoor" : w.canopy >= w.open ? "canopy" : "open";
+    return w.indoor >= w.canopy && w.indoor >= w.open
+      ? "indoor"
+      : w.canopy >= w.open
+        ? "canopy"
+        : "open";
   }
 
   update(dt: number, x: number, y: number, z: number, lampFlame: number): void {
@@ -148,9 +153,7 @@ export class NightVision {
     const w = (key: SightSpace) => this.weight[key] / (total || 1);
     const blend = (pick: (l: SightSpaceLook) => number) =>
       pick(p.open) * w("open") + pick(p.canopy) * w("canopy") + pick(p.indoor) * w("indoor");
-    const tint = [0, 1, 2].map((i) =>
-      blend((l) => l.tint[i]),
-    ) as unknown as Rgb;
+    const tint = [0, 1, 2].map((i) => blend((l) => l.tint[i])) as unknown as Rgb;
 
     this.adaptation = adaptStep(this.adaptation, dt, lampFlame, p);
     const a = this.adaptation;

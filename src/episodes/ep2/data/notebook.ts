@@ -34,7 +34,8 @@ export function pagodaNotebook(
       "Guide the roof’s moonbeam across three bronze mirrors into the family cabinet. E turns a mirror one quarter turn. The silver line on its rim marks its direction.",
     memory:
       "I am walking in Chea’s memory. The forest shrine is ahead. What did he ask for, beneath that tree?",
-    escape: "Leave the scripture house for the cremation ground. Chea’s stupa stands near the old tower.",
+    escape:
+      "Leave the scripture house for the cremation ground. Chea’s stupa stands near the old tower.",
     dawn: "On the cremation ground, at Chea’s stupa: return the earth, light incense and remember the four ancestors in the order written here.",
     complete:
       "The second seal is broken. The photograph points to the floating clinic on Tonle Sap. Uncle Sok stands beside my mother. She is pregnant.",
@@ -60,8 +61,7 @@ export function pagodaNotebook(
         pageBreakBefore: i === 0,
       });
   const scene = sceneForStage(stage);
-  const map =
-    scene === "road" ? roadMap(at) : scene === "vault" ? vaultMap(at) : pagodaMap(p, at);
+  const map = scene === "road" ? roadMap(at) : scene === "vault" ? vaultMap(at) : pagodaMap(p, at);
   entries.push({
     id: "live:map",
     beat: "live",
@@ -246,12 +246,24 @@ function pagodaMap(p: PagodaProgress, at: { x: number; z: number }): NotebookMap
 function roadMap(at: { x: number; z: number }): NotebookMap {
   const h = ROAD.house;
   const shapes: MapShape[] = [
-    { kind: "path", points: [[0, 40], [0, -42]] },
+    {
+      kind: "path",
+      points: [
+        [0, 40],
+        [0, -42],
+      ],
+    },
     { kind: "rect", x: h.minX, y: h.minZ, w: h.maxX - h.minX, h: h.maxZ - h.minZ, walls: true },
     { kind: "rect", x: -5, y: -9, w: 10, h: 2 },
     {
       kind: "path",
-      points: [[-11, -6], [-14, -14], [-22, -20], [-19, -28], [ROAD.gate.x, ROAD.gate.z]],
+      points: [
+        [-11, -6],
+        [-14, -14],
+        [-22, -20],
+        [-19, -28],
+        [ROAD.gate.x, ROAD.gate.z],
+      ],
     },
     { kind: "rect", x: -34, y: ROAD.gate.z - 1.5, w: 30, h: 1.5, walls: true },
     { kind: "label", x: -17, y: 7, text: "Ta Saing’s shop" },
@@ -279,8 +291,22 @@ function vaultMap(at: { x: number; z: number }): NotebookMap {
     { kind: "rect", x: -3, y: -21, w: 6, h: 3 },
     { kind: "rect", x: 7, y: 3, w: 10, h: 10, walls: true },
     { kind: "rect", x: -14, y: 4, w: 4, h: 4 },
-    { kind: "path", points: [[0, -18], [0, -8], [-12, 0], [-12, 6]] },
-    { kind: "path", points: [[0, -8], [12, 2]] },
+    {
+      kind: "path",
+      points: [
+        [0, -18],
+        [0, -8],
+        [-12, 0],
+        [-12, 6],
+      ],
+    },
+    {
+      kind: "path",
+      points: [
+        [0, -8],
+        [12, 2],
+      ],
+    },
     { kind: "label", x: -10, y: -40, text: "Scripture house" },
     { kind: "label", x: 8, y: 15, text: "Funeral sala" },
     { kind: "label", x: -24, y: 10, text: "Chea’s stupa" },

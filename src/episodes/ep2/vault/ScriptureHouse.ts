@@ -131,7 +131,11 @@ export class ScriptureHouse {
     });
     g.bus.on("interact:focus", ({ id }) =>
       g.hints.show(
-        id.includes("mirror") ? "ep2.hint.mirror" : id.includes("stupa") ? "ep2.hint.stupa" : "hint.use",
+        id.includes("mirror")
+          ? "ep2.hint.mirror"
+          : id.includes("stupa")
+            ? "ep2.hint.stupa"
+            : "hint.use",
         4,
       ),
     );
@@ -257,7 +261,10 @@ export class ScriptureHouse {
     }
     if (id === "interact_archive") {
       if (!p.mirrorsAligned) {
-        story.message("Sora", "The cabinet stays locked. Three mirrors must carry the moonlight here.");
+        story.message(
+          "Sora",
+          "The cabinet stays locked. Three mirrors must carry the moonlight here.",
+        );
         return;
       }
       await story.dialog(async () => {

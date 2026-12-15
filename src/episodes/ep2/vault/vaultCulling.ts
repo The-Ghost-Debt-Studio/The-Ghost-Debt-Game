@@ -20,7 +20,8 @@ const HOUSE = { minX: -6.5, maxX: 6.5, minZ: -39, maxZ: -20.5, maxY: 4.3 };
 const TREES = /^M_flora_(forest_|sugar_palm|bamboo|banana_clump|dead_tree)/;
 const PLANTS = /^M_flora_/;
 /** Small pieces that are part of a building or path, which must stay at any distance. */
-const BUILT = /tile|brick|laterite|plaster|teak|floor|stone|lacquer|lime|shutter|gilt|stupa_|wall|roof/i;
+const BUILT =
+  /tile|brick|laterite|plaster|teak|floor|stone|lacquer|lime|shutter|gilt|stupa_|wall|roof/i;
 const SMALL_RADIUS = 0.35;
 /** Lamps keep their bodies at any distance: their flames are drawn apart and would float. */
 const LIT = /lantern|lamp|diya|candle|wick|wax/i;

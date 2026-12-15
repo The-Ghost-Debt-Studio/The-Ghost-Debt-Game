@@ -291,25 +291,28 @@ export class WhisperingPagoda {
       p = this.progress,
       story = this.story;
     if (id === "interact_monk") {
-      await story.dialog(async () => {
-        if (!g.flags.get("ep2.cinematic.sophal", false)) {
-          this.view.hide();
-          await this.cinematics.sophal();
-          g.flags.set("ep2.cinematic.sophal", true);
-        }
-        await this.view.show(
-          "Venerable Sophal",
-          [
-            "The white thread lies across his open palm. Four silver flowers mark the family stupas. Oil and matches wait on the table.",
-            "Nothing for the dead is kept here any more, he says. Rice is still left at the village's old spirit house in the grove, beyond the north wall. A lotus grows only in the sunken tank, past the western lanes. Sanctified water stands before the images at the end of the ruined gallery, east beyond the clearing.",
-            "When the four are fed, the bronze lock on the pond bridge will open. The scripture house is on the far side.",
-          ],
-          ["Receive the white thread"],
-        );
-        p.meetMonk();
-        g.flags.set("ep2.checkpoint", "CP1");
-        await story.persist("Pagoda · Sophal’s kuti");
-      }, () => this.sync());
+      await story.dialog(
+        async () => {
+          if (!g.flags.get("ep2.cinematic.sophal", false)) {
+            this.view.hide();
+            await this.cinematics.sophal();
+            g.flags.set("ep2.cinematic.sophal", true);
+          }
+          await this.view.show(
+            "Venerable Sophal",
+            [
+              "The white thread lies across his open palm. Four silver flowers mark the family stupas. Oil and matches wait on the table.",
+              "Nothing for the dead is kept here any more, he says. Rice is still left at the village's old spirit house in the grove, beyond the north wall. A lotus grows only in the sunken tank, past the western lanes. Sanctified water stands before the images at the end of the ruined gallery, east beyond the clearing.",
+              "When the four are fed, the bronze lock on the pond bridge will open. The scripture house is on the far side.",
+            ],
+            ["Receive the white thread"],
+          );
+          p.meetMonk();
+          g.flags.set("ep2.checkpoint", "CP1");
+          await story.persist("Pagoda · Sophal’s kuti");
+        },
+        () => this.sync(),
+      );
       return;
     }
     if (id === "interact_supplies") {
@@ -357,41 +360,44 @@ export class WhisperingPagoda {
     if (id.startsWith("interact_stupa_")) {
       const ancestor = ANCESTORS.find((a) => id === "interact_stupa_" + a.id);
       if (!ancestor) return;
-      await story.dialog(async () => {
-        if (p.offered(ancestor.id)) {
-          await this.view.show(
-            ancestor.name,
-            [ancestor.inscription, "The offering rests undisturbed."],
-            ["Leave it in peace"],
-          );
-          return;
-        }
-        const choice = await this.view.show(
-          ancestor.name,
-          [
-            ancestor.inscription,
-            "The silver five-petalled flower matches the emblem in Sok’s journal.",
-          ],
-          ["Offer rice balls", "Offer a lotus bud", "Offer sanctified water", "Leave the stupa"],
-        );
-        if (choice === 3) return;
-        const result = p.offer(ancestor.id, (["rice", "lotus", "water"] as const)[choice]);
-        if (result !== "placed") {
-          await this.view.show(
+      await story.dialog(
+        async () => {
+          if (p.offered(ancestor.id)) {
+            await this.view.show(
+              ancestor.name,
+              [ancestor.inscription, "The offering rests undisturbed."],
+              ["Leave it in peace"],
+            );
+            return;
+          }
+          const choice = await this.view.show(
             ancestor.name,
             [
-              result === "wrong"
-                ? "The inscription remembers a different kindness. I should keep this offering."
-                : result === "missing"
-                  ? "I have not gathered that offering yet. The trays stand along the garden’s outer paths."
-                  : "The offering is already placed.",
+              ancestor.inscription,
+              "The silver five-petalled flower matches the emblem in Sok’s journal.",
             ],
-            ["Read the inscription again"],
+            ["Offer rice balls", "Offer a lotus bud", "Offer sanctified water", "Leave the stupa"],
           );
-          return;
-        }
-        await story.persist("Pagoda · Sophal’s kuti");
-      }, () => this.sync());
+          if (choice === 3) return;
+          const result = p.offer(ancestor.id, (["rice", "lotus", "water"] as const)[choice]);
+          if (result !== "placed") {
+            await this.view.show(
+              ancestor.name,
+              [
+                result === "wrong"
+                  ? "The inscription remembers a different kindness. I should keep this offering."
+                  : result === "missing"
+                    ? "I have not gathered that offering yet. The trays stand along the garden’s outer paths."
+                    : "The offering is already placed.",
+              ],
+              ["Read the inscription again"],
+            );
+            return;
+          }
+          await story.persist("Pagoda · Sophal’s kuti");
+        },
+        () => this.sync(),
+      );
       return;
     }
     if (id === "interact_bell_verse") {
