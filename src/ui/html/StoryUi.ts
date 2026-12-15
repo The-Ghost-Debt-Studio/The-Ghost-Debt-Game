@@ -1,6 +1,6 @@
 import "./story.css";
 import { setControlText } from "./controlText";
-import { itemMeta, renderItemSvg, type SatchelCategory } from "./satchelCatalog";
+import { itemMeta, renderItemSvg, renderItemVisual, type SatchelCategory } from "./satchelCatalog";
 import "./entry.css";
 import { LOGO, t, type StringKey } from "@/data/strings";
 import { WelcomeAmbience } from "@/audio/WelcomeAmbience";
@@ -63,8 +63,12 @@ const TOUCH_HINTS: Partial<Record<StringKey, StringKey>> = {
   "hint.raise": "touch.hint.raise",
   "hint.underHouse": "touch.hint.underHouse",
   "hint.wardrobeLamp": "touch.hint.wardrobeLamp",
+  "hint.wardrobeExit": "touch.hint.wardrobeExit",
   "hint.walkerHide": "touch.hint.walkerHide",
 };
+
+/** Seconds a note or H hint keeps the screen before an "E · …" prompt may replace it. */
+const NOTE_HOLD_SECONDS = 4;
 
 export class Hints {
   /** Playing with the touch controls: hints about the mouse and keys read for touch. */
@@ -73,15 +77,60 @@ export class Hints {
   private readonly performedKeys = new Set<string>();
   private current: StringKey | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** Until when (ms) the note on screen may not be replaced by a focus prompt. */
+  private noteUntil = 0;
+  private waiting: ReturnType<typeof setTimeout> | undefined;
+  /** While a thing comes into focus: is it still what Sora looks at? */
+  private prompting: (() => boolean) | null = null;
+
+  /**
+   * What `show` is given during `announce` is only a prompt for the thing that came into
+   * focus. After a pickup the empty jar is at once in focus, and its prompt used to wipe
+   * the note saying what was found; now it waits for the note, and is dropped if she has
+   * looked away.
+   */
+  prompts(stillFocused: () => boolean, announce: () => void): void {
+    this.prompting = stillFocused;
+    try {
+      announce();
+    } finally {
+      this.prompting = null;
+    }
+  }
+
+  /** True while an on-demand `H` guide hint is currently visible. */
+  get showingGuide(): boolean {
+    return !!this.current && this.current.startsWith("guide.");
+  }
 
   show(key: StringKey, seconds = 7, params?: Record<string, string | number>): void {
     if (this.performedKeys.has(key)) return;
+    clearTimeout(this.waiting);
+    const now = performance.now();
+    const focused = this.prompting;
+    if (focused) {
+      const wait = this.noteUntil - now;
+      if (wait > 0) {
+        this.waiting = setTimeout(() => {
+          if (focused()) this.show(key, seconds, params);
+        }, wait);
+        return;
+      }
+    }
+    this.noteUntil =
+      !focused && /^(note|guide)\./.test(key)
+        ? now + Math.min(seconds, NOTE_HOLD_SECONDS) * 1000
+        : 0;
     this.current = key;
     const mapped = this.touch ? TOUCH_HINTS[key] : undefined;
-    setControlText(this.node, t(mapped ?? key, params), this.touch && !mapped);
+    const raw = t(mapped ?? key, params);
+    const display = key.startsWith("guide.") ? raw.replace(/^(?:Hint:\s*|ជំនួយ៖\s*)/i, "") : raw;
+    if (key.startsWith("guide.")) this.node.classList.add("is-guide");
+    else this.node.classList.remove("is-guide");
+    setControlText(this.node, display, this.touch && !mapped);
     this.node.classList.add("shown");
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.hide(), seconds * 1000);
+    this.timer = setTimeout(() => this.fade(), seconds * 1000);
   }
 
   /** The player has done it: hide the hint and never show it again. */
@@ -91,8 +140,16 @@ export class Hints {
   }
 
   hide(): void {
+    clearTimeout(this.waiting);
+    this.fade();
+  }
+
+  /** Off the screen, its time up: a prompt that waits for it still comes. */
+  private fade(): void {
     this.current = null;
+    this.noteUntil = 0;
     this.node.classList.remove("shown");
+    this.node.classList.remove("is-guide");
   }
 }
 
@@ -125,6 +182,10 @@ export interface Objective {
 export interface ObjectivesOptions {
   /** Optional 0..1 journey/phase hairline tape bar rendered beneath the checklist. */
   progress?: number;
+  /** Compact minimal corner checklist: removes redundant group header title when sub-tasks exist. */
+  minimal?: boolean;
+  /** Optional subtle keyboard cue label (e.g. "Hint") rendered beneath with an H keycap. */
+  hintCue?: string;
 }
 
 /**
@@ -139,11 +200,13 @@ export class Objectives {
   private readonly list = document.createElement("ul");
   private readonly progressTrack = document.createElement("div");
   private readonly progressFill = document.createElement("div");
+  private readonly hintCueEl = document.createElement("div");
   private expanded =
     typeof window !== "undefined" && window.innerWidth > 820 && window.innerHeight > 520;
   private lastSignature = "";
   private lastProgressHidden = true;
   private lastProgressWidth = "";
+  private lastHintCue = "";
   private isShown = false;
 
   constructor() {
@@ -168,25 +231,33 @@ export class Objectives {
     this.progressTrack.hidden = true;
     this.progressFill.className = "story-objectives-progress-fill";
     this.progressTrack.appendChild(this.progressFill);
-    this.panel.append(this.list, this.progressTrack);
+    this.hintCueEl.className = "story-objectives-hint-cue";
+    this.hintCueEl.hidden = true;
+    this.panel.append(this.list, this.progressTrack, this.hintCueEl);
     this.node.append(this.toggle, this.panel);
   }
 
   show(lines: readonly Objective[], options?: ObjectivesOptions): void {
-    const signature = lines
-      .map((l) => `${l.text}|${l.done ? 1 : 0}|${l.sub ? 1 : 0}|${l.urgent ? 1 : 0}`)
-      .join("\n");
+    const minimal = !!options?.minimal;
+    this.node.classList.toggle("minimal", minimal);
+    const hasSubs = lines.some((l) => l.sub);
+    const visible = minimal && hasSubs ? lines.filter((l) => l.sub) : lines;
+    const signature =
+      `${minimal ? "m" : "f"}|` +
+      visible
+        .map((l) => `${l.text}|${l.done ? 1 : 0}|${l.sub ? 1 : 0}|${l.urgent ? 1 : 0}`)
+        .join("\n");
     if (signature !== this.lastSignature) {
       this.lastSignature = signature;
       const items: HTMLLIElement[] = [];
       let remaining = 0;
-      for (const line of lines) {
+      for (const line of visible) {
         const item = document.createElement("li");
         item.textContent = line.text;
         item.classList.toggle("done", !!line.done);
         item.classList.toggle("sub", !!line.sub);
         item.classList.toggle("urgent", !!line.urgent);
-        if (!line.done && (line.sub || lines.length === 1)) remaining++;
+        if (!line.done && (line.sub || visible.length === 1)) remaining++;
         items.push(item);
       }
       this.list.replaceChildren(...items);
@@ -194,8 +265,21 @@ export class Objectives {
       this.toggle.textContent = remaining > 0 ? `${label} · ${remaining}` : label;
       this.toggle.classList.toggle(
         "has-urgent",
-        lines.some((l) => l.urgent && !l.done),
+        visible.some((l) => l.urgent && !l.done),
       );
+    }
+    const hintCue = options?.hintCue ?? "";
+    if (hintCue !== this.lastHintCue) {
+      this.lastHintCue = hintCue;
+      if (hintCue) {
+        const key = document.createElement("kbd");
+        key.textContent = "H";
+        this.hintCueEl.replaceChildren(key, ` ${hintCue}`);
+        this.hintCueEl.hidden = false;
+      } else {
+        this.hintCueEl.hidden = true;
+        this.hintCueEl.replaceChildren();
+      }
     }
     if (typeof options?.progress === "number" && Number.isFinite(options.progress)) {
       const width = `${(Math.max(0, Math.min(1, options.progress)) * 100).toFixed(1)}%`;
@@ -594,6 +678,7 @@ export interface SatchelEntry {
   count?: number;
   usage?: string;
   action?: SatchelAction;
+  inspect3d?: () => void;
 }
 
 export interface SatchelAction {
@@ -724,10 +809,10 @@ export class SatchelPanel {
     return !this.node.hidden;
   }
 
-  open(entries: SatchelEntry[]): void {
+  open(entries: SatchelEntry[], preserveState = false): void {
     const wasOpen = this.isOpen;
     this.entries = entries;
-    if (!wasOpen) {
+    if (!wasOpen && !preserveState) {
       this.category = "all";
     }
     this.ensureValidSelection();
@@ -867,7 +952,13 @@ export class SatchelPanel {
 
         const iconBox = document.createElement("div");
         iconBox.className = "satchel-icon";
-        iconBox.innerHTML = renderItemSvg(meta.icon);
+        iconBox.innerHTML = renderItemVisual(entry.id);
+        const iconImg = iconBox.querySelector("img");
+        if (iconImg) {
+          iconImg.onerror = () => {
+            iconBox.innerHTML = renderItemSvg(meta.icon);
+          };
+        }
 
         const nameEl = document.createElement("div");
         nameEl.className = "satchel-card-name";
@@ -911,7 +1002,33 @@ export class SatchelPanel {
       const meta = itemMeta(selected.id);
       const preview = document.createElement("div");
       preview.className = "satchel-preview";
-      preview.innerHTML = renderItemSvg(meta.icon);
+      preview.innerHTML = renderItemVisual(selected.id);
+      const previewImg = preview.querySelector("img");
+      if (previewImg) {
+        previewImg.onerror = () => {
+          previewImg.replaceWith(
+            document.createRange().createContextualFragment(renderItemSvg(meta.icon)),
+          );
+        };
+      }
+      if (selected.inspect3d) {
+        const open3d = selected.inspect3d;
+        preview.classList.add("can-inspect");
+        preview.setAttribute("role", "button");
+        preview.setAttribute("aria-label", t("satchel.action.examine3d"));
+        preview.tabIndex = 0;
+        const tag = document.createElement("span");
+        tag.className = "satchel-preview-badge";
+        tag.textContent = "3D";
+        preview.append(tag);
+        preview.onclick = open3d;
+        preview.onkeydown = (ev) => {
+          if (ev.code === "Enter" || ev.code === "Space") {
+            ev.preventDefault();
+            open3d();
+          }
+        };
+      }
 
       const catTag = document.createElement("div");
       catTag.className = "satchel-inspector-cat";
@@ -951,26 +1068,47 @@ export class SatchelPanel {
         inspector.append(usageBox);
       }
 
-      if (selected.action) {
-        const act = selected.action;
-        const btn = document.createElement("div");
-        btn.className = "ui-button ui-button-secondary satchel-item-action";
-        if (!act.enabled) btn.classList.add("disabled");
-        btn.setAttribute("role", "button");
-        btn.setAttribute("aria-disabled", String(!act.enabled));
-        btn.tabIndex = act.enabled ? 0 : -1;
-        setControlText(btn, act.label);
-        const runAction = () => {
-          if (act.enabled) act.perform();
-        };
-        btn.onclick = runAction;
-        btn.onkeydown = (ev) => {
-          if (ev.code === "Enter" || ev.code === "Space") {
-            ev.preventDefault();
-            runAction();
-          }
-        };
-        inspector.append(btn);
+      if (selected.action || selected.inspect3d) {
+        const actionsWrap = document.createElement("div");
+        actionsWrap.className = "satchel-inspector-actions";
+        if (selected.action) {
+          const act = selected.action;
+          const btn = document.createElement("div");
+          btn.className = "ui-button ui-button-secondary satchel-item-action";
+          if (!act.enabled) btn.classList.add("disabled");
+          btn.setAttribute("role", "button");
+          btn.setAttribute("aria-disabled", String(!act.enabled));
+          btn.tabIndex = act.enabled ? 0 : -1;
+          setControlText(btn, act.label);
+          const runAction = () => {
+            if (act.enabled) act.perform();
+          };
+          btn.onclick = runAction;
+          btn.onkeydown = (ev) => {
+            if (ev.code === "Enter" || ev.code === "Space") {
+              ev.preventDefault();
+              runAction();
+            }
+          };
+          actionsWrap.append(btn);
+        }
+        if (selected.inspect3d) {
+          const open3d = selected.inspect3d;
+          const btn3d = document.createElement("div");
+          btn3d.className = "ui-button ui-button-secondary satchel-item-action satchel-inspect-3d";
+          btn3d.setAttribute("role", "button");
+          btn3d.tabIndex = 0;
+          setControlText(btn3d, t("satchel.action.examine3d"));
+          btn3d.onclick = open3d;
+          btn3d.onkeydown = (ev) => {
+            if (ev.code === "Enter" || ev.code === "Space") {
+              ev.preventDefault();
+              open3d();
+            }
+          };
+          actionsWrap.append(btn3d);
+        }
+        inspector.append(actionsWrap);
       }
     } else {
       const emptyNote = document.createElement("p");

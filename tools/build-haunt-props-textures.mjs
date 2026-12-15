@@ -9,8 +9,6 @@
  * - `haunt_bamboo_sprig_{bc,n}.webp` (1024×1024 RGBA cutout): Botanical thorny Cambodian bamboo
  *   (`បន្លាឫស្សី` / Bambusa blumeana) foliage sprig with woody twig, hooked spines, and pointed
  *   veined lanceolate leaf clusters (alpha-cutout for organic 3D drooping foliage cards).
- * - `haunt_horn_comb_{bc,n}.webp` (512×512): Translucent mottled amber-espresso carved
- *   Cambodian water-buffalo horn texture with organic keratin striations.
  * - `haunt_shattered_glass_bc.webp` (512×512 RGBA): Spiderweb impact fracture overlay with
  *   radial stress cracks & bright specular splinters for the fallen corridor family photo.
  * - `haunt_brass_chased_{bc,n}.webp` (1024×1024): Antique hammered brass with embossed Khmer
@@ -413,35 +411,7 @@ async function buildBambooSprig() {
   await saveRgbWebp("haunt_bamboo_sprig_n", nm, W);
 }
 
-/** 4. Carved water-buffalo horn comb texture (translucent mottled amber & espresso keratin grain). */
-async function buildHornComb() {
-  const W = 512;
-  const bc = Buffer.alloc(W * W * 3);
-  const h = new Float32Array(W * W);
-  for (let y = 0; y < W; y++) {
-    const v = y / W;
-    for (let x = 0; x < W; x++) {
-      const u = x / W;
-      const swirl = fbm(u * 6.5 + Math.sin(v * 5) * 0.35, v * 12, 811, 4);
-      const streak = fbm(u * 42, v * 6, 823, 3);
-      const m = Math.max(0, Math.min(1, swirl * 0.72 + streak * 0.28));
-      // Deep espresso-brown horn blending into warm honey-amber translucent pockets
-      const r = 34 + m * 158;
-      const g = 22 + m * 116;
-      const b = 12 + m * 56;
-      const i = (y * W + x) * 3;
-      bc[i] = clampByte(r);
-      bc[i + 1] = clampByte(g);
-      bc[i + 2] = clampByte(b);
-      h[y * W + x] = streak * 0.45 + swirl * 0.3;
-    }
-  }
-  const nm = normalFromHeight(h, W, W, 1.8);
-  await saveRgbWebp("haunt_horn_comb_bc", bc, W);
-  await saveRgbWebp("haunt_horn_comb_n", nm, W);
-}
-
-/** 5. Photorealistic spiderweb shattered picture glass overlay (RGBA alpha-blended). */
+/** 4. Photorealistic spiderweb shattered picture glass overlay (RGBA alpha-blended). */
 async function buildShatteredGlass() {
   const W = 512;
   const cx = 335;
@@ -506,7 +476,7 @@ async function buildShatteredGlass() {
   await saveRgbaWebp("haunt_shattered_glass_bc", data, W);
 }
 
-/** 6. Chased Khmer antique brass with embossed kbach lotus-petal band & verdigris patina. */
+/** 5. Chased Khmer antique brass with embossed kbach lotus-petal band & verdigris patina. */
 async function buildChasedBrass() {
   const W = 1024;
   const basePath = path.join(OUT_DIR, "prop_antique_brass_bc.webp");
@@ -555,7 +525,6 @@ async function main() {
   await buildWardPostBark();
   await buildThornyBambooCulm();
   await buildBambooSprig();
-  await buildHornComb();
   await buildShatteredGlass();
   await buildChasedBrass();
   console.log("Done.");

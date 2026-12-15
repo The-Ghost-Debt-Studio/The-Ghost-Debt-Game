@@ -22,6 +22,11 @@ describe("parseGraphics", () => {
     );
   });
 
+  it("keeps scares from shaking the view, whatever an older save says", () => {
+    expect(parseGraphics({ cameraShake: true }).scareShake).toBe(false);
+    expect(parseGraphics({ scareShake: true }).scareShake).toBe(true);
+  });
+
   it("keeps valid choices and clamps the resolution", () => {
     const parsed = parseGraphics({
       preset: "high",

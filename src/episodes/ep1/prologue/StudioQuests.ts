@@ -79,6 +79,7 @@ export class StudioQuests {
   private readonly lamp: Lamp;
   private held: HeldLamp | null = null;
   private lampLight: PointLight | null = null;
+  private lampFlareScale = 1;
   private time = 0;
   private reader: DocumentReader | null = null;
   private readonly abort = new AbortController();
@@ -205,13 +206,18 @@ export class StudioQuests {
     sound.play();
   }
 
+  /** Modulates the held hurricane lamp flame/light during supernatural scares (1 = normal). */
+  setLampFlare(scale: number): void {
+    this.lampFlareScale = Math.max(0.04, Math.min(2.2, scale));
+  }
+
   // ------------------------------------------------------------------ each frame
 
   update(dt: number): void {
     this.time += dt;
     this.lamp.update(dt);
-    const flame = this.lamp.burning ? this.lamp.flame(this.time) : 0;
-    this.held?.update(dt, flame, this.lamp.oil, false, this.game.player.speed);
+    const flame = this.lamp.burning ? this.lamp.flame(this.time) * this.lampFlareScale : 0;
+    this.held?.update(dt, Math.min(1.8, flame), this.lamp.oil, false, this.game.player.speed);
     if (this.lampLight) this.lampLight.intensity = flame * 2.6;
   }
 

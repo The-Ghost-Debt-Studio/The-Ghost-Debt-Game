@@ -9,6 +9,7 @@ import { meshesOf } from "@/systems/interaction/Interaction";
  * south jamb, one in an east-west wall about its west jamb (Blender's west: Babylon's
  * larger x). `swing` is the way it turns: -1 for a room west of a north-south wall or
  * north of an east-west one (Sok's study, the tool shed), 1 for the other side.
+ * `otherJamb` hangs the leaf off its north or east jamb instead.
  */
 export class VillageDoor {
   private readonly hinge: TransformNode;
@@ -20,6 +21,7 @@ export class VillageDoor {
     private readonly collider: string,
     private readonly padlock: string,
     private readonly swing: 1 | -1 = 1,
+    otherJamb = false,
   ) {
     marker.node.computeWorldMatrix(true);
     const meshes = meshesOf(marker.node);
@@ -33,8 +35,8 @@ export class VillageDoor {
     }
     this.hinge = new TransformNode(`${marker.name}_hinge`, scene);
     const alongX = max.x - min.x > max.z - min.z;
-    if (alongX) this.hinge.position.set(max.x, min.y, (min.z + max.z) / 2);
-    else this.hinge.position.set((min.x + max.x) / 2, min.y, max.z);
+    if (alongX) this.hinge.position.set(otherJamb ? min.x : max.x, min.y, (min.z + max.z) / 2);
+    else this.hinge.position.set((min.x + max.x) / 2, min.y, otherJamb ? min.z : max.z);
     // Imported glTF nodes inherit a mirror: preserve their world pose on reparenting.
     marker.node.setParent(this.hinge, true);
   }

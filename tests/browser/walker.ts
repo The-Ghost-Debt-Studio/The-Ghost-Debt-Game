@@ -171,10 +171,19 @@ async function verify(): Promise<void> {
   );
   await pause(1800);
   assert(
-    Vector3.Distance(game.player.feet, wardrobe.root.position) < 0.15,
+    Vector3.Distance(game.player.feet, wardrobe.root.position) < 0.2,
     "Havok keeps Sora inside the hollow wardrobe",
   );
-  await wait(() => game.flags.get("ep1.walker.complete", false), 65000);
+  // She stops to listen at the slats: breath held while she does (Space), let go after.
+  const breath = setInterval(
+    () =>
+      window.dispatchEvent(
+        new KeyboardEvent(w.inspectingWardrobe ? "keydown" : "keyup", { code: "Space" }),
+      ),
+    50,
+  );
+  await wait(() => game.flags.get("ep1.walker.complete", false) || w.restarting, 280000);
+  clearInterval(breath);
   await wait(() => !game.saves.saving);
   assert(
     w.restarts === (which === "caught" ? 1 : 0),

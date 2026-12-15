@@ -42,7 +42,7 @@ describe("authored shadow encounters", () => {
     expect(scene.meshes).toHaveLength(0);
     expect(scene.meshes.every((m) => m.getClassName() !== "InstancedMesh")).toBe(true);
     expect(LoadAssetContainerAsync).toHaveBeenCalledWith(
-      expect.stringContaining("neakta_shadow.glb"),
+      expect.stringContaining("neakta_standing.glb"),
       scene,
     );
   });

@@ -1,0 +1,143 @@
+{
+  "takes": [
+    {
+      "key": "studio_letters",
+      "asset": "vo_studio_km_E1-P03-1",
+      "role": "sora",
+      "clip": 3.63
+    },
+    {
+      "key": "studio_call1",
+      "asset": "vo_studio_km_E1-P06-1",
+      "role": "vuthy",
+      "clip": 3.0
+    },
+    {
+      "key": "studio_call2",
+      "asset": "vo_studio_km_E1-P06-2",
+      "role": "sora",
+      "clip": 2.77
+    },
+    {
+      "key": "studio_call3",
+      "asset": "vo_studio_km_E1-P06-3",
+      "role": "vuthy",
+      "clip": 4.43
+    },
+    {
+      "key": "studio_call4",
+      "asset": "vo_studio_km_E1-P06-4",
+      "role": "sora",
+      "clip": 4.34
+    },
+    {
+      "key": "studio_call5",
+      "asset": "vo_studio_km_E1-P06-4b",
+      "role": "vuthy",
+      "clip": 4.55
+    },
+    {
+      "key": "studio_call6",
+      "asset": "vo_studio_km_E1-P06-4c",
+      "role": "sora",
+      "clip": 3.89
+    },
+    {
+      "key": "studio_after_call",
+      "asset": "vo_studio_km_E1-P06-5",
+      "role": "sora",
+      "clip": 4.17
+    },
+    {
+      "key": "studio_letter_read",
+      "asset": "vo_studio_km_E1-P07-3",
+      "role": "sora",
+      "clip": 4.01
+    },
+    {
+      "key": "taxi_driver_1",
+      "asset": "vo_taxi_driver_km_1",
+      "role": "driver",
+      "clip": 3.61,
+      "envelope": "4770268670383817429779530000001704976465154618772097936520"
+    },
+    {
+      "key": "taxi_sora_1",
+      "asset": "vo_taxi_sora_km_1",
+      "role": "sora",
+      "clip": 4.35
+    },
+    {
+      "key": "taxi_driver_2",
+      "asset": "vo_taxi_driver_km_2",
+      "role": "driver",
+      "clip": 3.72,
+      "envelope": "383000039337062554301577620000066265053393609362841920555200"
+    },
+    {
+      "key": "taxi_sora_2",
+      "asset": "vo_taxi_sora_km_2",
+      "role": "sora",
+      "clip": 4.0
+    },
+    {
+      "key": "taxi_driver_3",
+      "asset": "vo_taxi_driver_km_3",
+      "role": "driver",
+      "clip": 3.42,
+      "envelope": "2994766436522927863167652000000701453546956730654566200"
+    },
+    {
+      "key": "taxi_sora_3",
+      "asset": "vo_taxi_sora_km_3",
+      "role": "sora",
+      "clip": 2.18
+    },
+    {
+      "key": "taxi_driver_4",
+      "asset": "vo_taxi_driver_km_4",
+      "role": "driver",
+      "clip": 3.44,
+      "envelope": "0493097755253156641000008546667494797165781962765187510"
+    },
+    {
+      "key": "taxi_sora_4",
+      "asset": "vo_taxi_sora_km_4",
+      "role": "sora",
+      "clip": 1.34
+    },
+    {
+      "key": "taxi_sora_5",
+      "asset": "vo_taxi_sora_km_5",
+      "role": "sora",
+      "clip": 3.87
+    },
+    {
+      "key": "taxi_driver_5",
+      "asset": "vo_taxi_driver_km_5",
+      "role": "driver",
+      "clip": 2.91,
+      "envelope": "34491916565564427775100018907079609156754036200"
+    },
+    {
+      "key": "taxi_sora_6",
+      "asset": "vo_taxi_sora_km_6",
+      "role": "sora",
+      "clip": 3.6
+    },
+    {
+      "key": "taxi_driver_6",
+      "asset": "vo_taxi_driver_km_6",
+      "role": "driver",
+      "clip": 3.55,
+      "envelope": "575522972501444200008905326572077648070693608794273138510"
+    },
+    {
+      "key": "taxi_driver_7",
+      "asset": "vo_taxi_driver_km_7",
+      "role": "driver",
+      "clip": 3.97,
+      "envelope": "5467276792891505149663000000991871635225623530945498196485874100"
+    }
+  ]
+}

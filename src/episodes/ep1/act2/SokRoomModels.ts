@@ -58,11 +58,13 @@ export class SokRoomModels {
       clearCoat: 0.18,
       bumpLevel: 1.25,
     });
-    this.plankWood = this.pbrTex("wall_plank", "gate_aged_hardwood_bc", "gate_aged_hardwood_n", {
-      albedoHex: "#a29280",
-      roughness: 0.88,
+    // One whole painted board: sage paint over grey teak, peeled, nail-holed and rust-streaked.
+    this.plankWood = this.pbrTex("wall_plank", "vp_board_bc", "vp_board_n", {
+      albedoHex: "#e6e0d6",
+      roughness: 0.84,
       metallic: 0.0,
-      bumpLevel: 1.35,
+      bumpLevel: 1.1,
+      clamp: true,
     });
     this.brass = this.pbrTex("brass", "prop_antique_brass_bc", "prop_antique_brass_n", {
       albedoHex: "#dec68c",
@@ -236,24 +238,34 @@ export class SokRoomModels {
 
     this.plank = new TransformNode("sok_plank_moving", scene);
     this.plank.parent = this.journal;
-    this.uvBox(
+    const board = this.box(
       this.plank,
       "loose_wall_board",
       [0.296, 0.64, 0.024],
       [0, 0, 0.032],
       this.plankWood,
-      0.55,
-      true,
     );
+    // The faces show the whole board; its edges and ends a sliver of its bare edge, not a
+    // stretched corner of paint.
+    const uvs = board.getVerticesData(VertexBuffer.UVKind);
+    if (uvs && uvs.length >= 48) {
+      for (let f = 2; f < 6; f++)
+        for (let v = 0; v < 4; v++) {
+          const i = (f * 4 + v) * 2;
+          if (f < 4) uvs[i] = 0.012 + uvs[i] * 0.03;
+          else uvs[i + 1] = 0.004 + uvs[i + 1] * 0.02;
+        }
+      board.setVerticesData(VertexBuffer.UVKind, uvs);
+    }
     for (const y of [-0.27, 0.27]) {
       const nail = CreateSphere("sok_plank_nail", { diameter: 0.011, segments: 8 }, scene);
       nail.parent = this.plank;
-      nail.position.set(0.09, y, 0.046);
+      // In the holes the board's map has for them (u 0.32, v 0.08 and 0.92).
+      nail.position.set(-0.053, y, 0.046);
       nail.scaling.z = 0.28;
       nail.material = this.dark;
       this.meshes.push(nail);
     }
-    this.box(this.plank, "plank_split", [0.0018, 0.19, 0.0015], [-0.055, -0.16, 0.045], this.dark);
     mergeRigidHierarchy(this.plank);
     mergeRigidHierarchy(this.papers);
     mergeRigidHierarchy(this.journal, {
@@ -278,8 +290,14 @@ export class SokRoomModels {
 
   update(dt: number, rpm: number, playing: boolean, opened: boolean, instant = false): void {
     this.open += ((opened ? 1 : 0) - this.open) * (instant ? 1 : 1 - Math.exp(-dt * 7));
-    this.plank.position.set(-this.open * 0.31, this.open * -0.025, this.open * 0.09);
-    this.plank.rotation.y = -this.open * 0.3;
+    // The loose board is pried straight out of its rebate, then set down on the floor beside the
+    // hiding place, leaning back against the wall: never left hanging in the air.
+    const pull = Math.min(1, this.open / 0.35);
+    const down = Math.max(0, (this.open - 0.35) / 0.65);
+    const ease = down * down * (3 - 2 * down);
+    // Marker sits 1.15 m above the floor boards; a 0.64 m board leaning back stands 0.317 m tall at its middle.
+    this.plank.position.set(-0.44 * ease, -0.833 * ease, 0.06 * pull - 0.01 * ease);
+    this.plank.rotation.set(-0.14 * ease, 0, 0);
     if (playing) this.record.rotation.y -= (dt * rpm * Math.PI) / 30;
     this.governor.rotation.z = (-(rpm - 75) / 15) * 0.95;
     const target = playing ? 0 : -0.45;

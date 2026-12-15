@@ -28,6 +28,7 @@ export class DeskInvestigation {
   private readonly entries: string[] = [];
   private savingIn = 10;
   private entryDelay = 0;
+  private panelOffered = false;
   private readonly forward = new Vector3();
   private readonly failingLampMeshes: AbstractMesh[][];
   private lampsDone = false;
@@ -45,7 +46,7 @@ export class DeskInvestigation {
     const p = this.progress;
     models.restore(p.compartmentOpen, p.drawerOpen, p.portraitAwake, p.actThree);
     this.syncPickups();
-    game.interaction.add("interact_altar_key_panel", models.panel);
+    this.offerPanel();
     game.interaction.add("interact_desk_key", models.key);
     game.interaction.add("interact_sok_desk", models.drawer);
     game.interaction.add("interact_sok_journal_b", models.journal);
@@ -64,12 +65,12 @@ export class DeskInvestigation {
     game.bus.on("interact:use", ({ id }) => this.use(id));
     game.bus.on("interact:focus", ({ id }) => {
       if (!this.handsFree) return;
-      if (id === "interact_altar_key_panel" && p.available)
-        game.hints.show("hint.altarKeyPanel", 4);
+      if (id === "interact_altar_key_panel") game.hints.show("hint.altarKeyPanel", 4);
       if (id === "interact_desk_key") game.hints.show("hint.deskKey", 4);
       if (id === "interact_sok_desk")
         game.hints.show(p.drawerOpen ? "hint.deskOpen" : "hint.deskLocked", 4);
       if (id === "interact_sok_journal_b") game.hints.show("hint.journalB", 4);
+      if (id === "interact_portrait") game.hints.show("hint.village.portrait", 4);
     });
   }
 
@@ -109,6 +110,7 @@ export class DeskInvestigation {
     const g = this.game,
       p = this.progress;
     this.models.update(dt, p.compartmentOpen, p.drawerOpen, p.portraitAwake);
+    this.offerPanel();
     const feet = g.player.feet;
     const underTent = inFuneralRoom(feet);
     const event = p.update(
@@ -121,6 +123,7 @@ export class DeskInvestigation {
       this.vigil.scriptedAsh();
       this.sounds.get("portrait")?.play();
       g.bus.emit("sequence:start", { id: "A2-09" });
+      this.say("E1-A2-08-ASH");
       g.hints.show("note.portraitAsh", 7);
       void this.saveProgress();
     } else if (event === "snap") {
@@ -160,6 +163,14 @@ export class DeskInvestigation {
     }
   }
 
+  /** Until it can be opened, the panel would only take the focus from the altar it sits in. */
+  private offerPanel(): void {
+    const p = this.progress;
+    if (this.panelOffered || !p.available || p.compartmentOpen) return;
+    this.panelOffered = true;
+    this.game.interaction.add("interact_altar_key_panel", this.models.panel);
+  }
+
   private syncPickups(): void {
     const p = this.progress;
     this.models.key.setEnabled(p.compartmentOpen && !p.keyTaken);
@@ -171,8 +182,9 @@ export class DeskInvestigation {
     const g = this.game,
       p = this.progress;
     if (id === "interact_altar_key_panel") {
-      if (!p.available) return g.hints.show("note.altarKeyQuiet", 4);
       if (!p.openCompartment()) return;
+      // The open leaf would take the focus, and its prompt, from the key behind it.
+      g.interaction.remove("interact_altar_key_panel");
       this.sounds.get("panel")?.play();
       this.syncPickups();
       g.hints.show("note.altarKeyFound", 5);
@@ -215,6 +227,7 @@ export class DeskInvestigation {
         if (this.reader.pageIndex === JOURNAL_B.length - 1 && this.progress.readJournal()) {
           this.remember("SB-06");
           this.remember("SB-A2-07");
+          this.say("E1-A2-07-PLAN");
           g.hints.show("note.journalBRead", 7);
         }
         void this.saveProgress();

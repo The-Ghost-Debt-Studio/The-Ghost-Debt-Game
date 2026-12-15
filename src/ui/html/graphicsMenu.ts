@@ -99,7 +99,7 @@ export function mountGraphicsMenu(
       ).join("")}
       <h3 class="settings-heading">${t("gfx.camera")}</h3>
       ${checkbox("gfx-headBob", t("gfx.headBob"), settings.headBob)}
-      ${checkbox("gfx-cameraShake", t("gfx.cameraShake"), settings.cameraShake)}
+      ${checkbox("gfx-scareShake", t("gfx.scareShake"), settings.scareShake)}
       ${checkbox("gfx-showFps", t("gfx.showFps"), settings.showFps)}
       <p class="settings-reload" role="status" ${reload ? "" : "hidden"}>${t("gfx.reload")}</p>`;
   };
@@ -132,7 +132,7 @@ export function mountGraphicsMenu(
         next.frameCap = input.value as FrameCap;
         break;
       case "headBob":
-      case "cameraShake":
+      case "scareShake":
       case "showFps":
         next[name] = checked;
         break;

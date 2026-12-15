@@ -15,7 +15,6 @@ Game source code, organised as in the Technical Design Document (sections 2–3)
 | `episodes/` | One folder per episode (`ep1/`, `ep2/`, `ep3/`): scenes, entities, `data/` and episode-only `audio/`                 |
 | `data/`     | Shared definitions and `strings/` (en.json, km.json)                                                                 |
 | `debug/`    | Performance overlay (F3) and development screenshots                                                                 |
-| `spikes/`   | Phase 1 S4 spatial-audio listening test (`?spike=s4`)                                                                |
 
 Rules:
 

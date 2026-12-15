@@ -9,6 +9,22 @@ export interface VillageUpkeepSnapshot {
   lampBurning: boolean;
   lampOil: number;
   incenseWarning: number;
+  /** She is in the house now (the hallway walker). */
+  walkerActive?: boolean;
+}
+
+/** The chest key is spent on the lock, so holding it alone does not mean the jars are done. */
+export function chestStage(f: Flags, items: Inventory): boolean {
+  return items.has("brass_key") || f.get("ep1.brassKey.assembled", false);
+}
+
+/** The token is taken but not the map or the slip: the burner will not have it yet. */
+export function chestUnfinished(f: Flags, items: Inventory): boolean {
+  return (
+    items.has("bronze_token") &&
+    !f.get("ep1.ritual.ready", false) &&
+    !f.get("ep1.ritual.tokenPlaced", false)
+  );
 }
 
 const WARD_KEYS: Record<WardStationId, StringKey> = {
@@ -64,20 +80,28 @@ export function villageObjectives(
 
   if (yes("ep1.seal1.broken")) return [{ text: t("objective.ep1.dawn") }];
 
+  if (chestUnfinished(f, items))
+    return withUpkeep([
+      { text: t("objective.ep1.chest") },
+      { text: t("objective.ep1.chestToken"), sub: true, done: true },
+      { text: t("objective.ep1.chestRest"), sub: true, done: false },
+    ]);
+
   if (items.has("bronze_token") || yes("ep1.ritual.tokenPlaced")) {
     const escaping =
       yes("ep1.escape.started") && !yes("ep1.escape.complete") && !yes("ep1.ritual.tokenPlaced");
     return withUpkeep([
       { text: t("objective.ep1.ritual") },
-      ...(escaping
-        ? [{ text: "Escape downstairs to the funeral altar!", sub: true, urgent: true }]
-        : []),
+      ...(escaping ? [{ text: t("objective.ep1.escape"), sub: true, urgent: true }] : []),
       { text: t("objective.ep1.ritualPlace"), sub: true, done: yes("ep1.ritual.tokenPlaced") },
+      ...(yes("ep1.ritual.tokenPlaced") && !yes("ep1.seal1.broken") && !items.has("blessed_matches")
+        ? [{ text: t("objective.ep1.ritualSpare"), sub: true, urgent: true }]
+        : []),
       { text: t("objective.ep1.ritualLight"), sub: true, done: yes("ep1.seal1.broken") },
     ]);
   }
 
-  if (items.has("brass_key")) {
+  if (chestStage(f, items)) {
     return withUpkeep([
       { text: t("objective.ep1.chest") },
       { text: t("objective.ep1.chestPlanks"), sub: true, done: yes("ep1.chest.planksOpen") },
@@ -96,15 +120,53 @@ export function villageObjectives(
     return withUpkeep([
       { text: t(pieces === 3 ? "objective.ep1.assembleKey" : "objective.ep1.jars") },
       {
-        text: t("objective.ep1.jarPieces", { n: pieces }),
+        text: t(
+          pieces === 2 && !items.has("brass_key_bit")
+            ? "objective.ep1.jarPieceBarn"
+            : "objective.ep1.jarPieces",
+          { n: pieces },
+        ),
         sub: true,
         done: pieces === 3,
       },
-      { text: t("objective.ep1.jarAssemble"), sub: true, done: items.has("brass_key") },
+      {
+        text: t("objective.ep1.barnKey"),
+        sub: true,
+        done: items.has("barn_gate_key") || yes("ep1.barnGate.open") || pieces === 3,
+      },
+      { text: t("objective.ep1.jarAssemble"), sub: true, done: false },
     ]);
   }
 
-  if (yes("ep1.walker.complete")) {
+  // His notes send her back to the coffin: the portrait wakes there and the incense goes to ash.
+  if (yes("ep1.journalB.read")) {
+    const awake = yes("ep1.portrait.awake");
+    const needsRelight = yes("ep1.incense.scripted") || upkeep.incenseWarning >= 2;
+    return [
+      { text: t("objective.ep1.coffin") },
+      { text: t("objective.ep1.coffinGo"), sub: true, done: awake },
+      ...(awake
+        ? [
+            {
+              text: t("objective.ep1.coffinRelight"),
+              sub: true,
+              urgent: needsRelight,
+              done: !needsRelight,
+            },
+          ]
+        : []),
+    ];
+  }
+
+  if (yes("ep1.gramophone.heard") && !yes("ep1.walker.complete") && upkeep.walkerActive) {
+    return withUpkeep([
+      { text: t("objective.ep1.walker") },
+      { text: t("objective.ep1.walkerHide"), sub: true, done: false },
+    ]);
+  }
+
+  // She only comes once Sora is at the hall, on her way to the altar for the desk key.
+  if (yes("ep1.gramophone.heard")) {
     return withUpkeep([
       { text: t("objective.ep1.desk") },
       {
@@ -113,13 +175,6 @@ export function villageObjectives(
         done: items.has("drawer_key") || yes("ep1.desk.keyTaken") || yes("ep1.desk.open"),
       },
       { text: t("objective.ep1.deskRead"), sub: true, done: yes("ep1.journalB.read") },
-    ]);
-  }
-
-  if (yes("ep1.gramophone.heard")) {
-    return withUpkeep([
-      { text: t("objective.ep1.walker") },
-      { text: t("objective.ep1.walkerHide"), sub: true, done: false },
     ]);
   }
 
@@ -172,6 +227,15 @@ export function villageObjectives(
 
   if (yes("ep1.village.puzzlesActive") && !yes("ep1.puzzle.clock.solved")) {
     if (!yes("ep1.puzzle.well.complete")) {
+      const hauled = yes("ep1.puzzle.well.hauled");
+      const gotPendulum =
+        items.has("clock_pendulum") ||
+        yes("ep1.pickup.interact_well_pendulum") ||
+        yes("ep1.puzzle.clock.pendulumFitted");
+      const gotWater =
+        items.has("well_water") ||
+        yes("ep1.pickup.interact_well_water_bowl") ||
+        yes("ep1.puzzle.ward.neakta");
       return withUpkeep([
         { text: t("objective.ep1.well") },
         {
@@ -184,7 +248,13 @@ export function villageObjectives(
           sub: true,
           done: items.has("well_hook") || yes("ep1.puzzle.well.hookAttached"),
         },
-        { text: t("objective.ep1.wellHaul"), sub: true, done: yes("ep1.puzzle.well.complete") },
+        { text: t("objective.ep1.wellHaul"), sub: true, done: hauled },
+        ...(hauled
+          ? [
+              { text: t("objective.ep1.wellPendulum"), sub: true, done: gotPendulum },
+              { text: t("objective.ep1.wellWater"), sub: true, done: gotWater },
+            ]
+          : []),
       ]);
     }
     if (solvedWardCount(f) < WARD_STATIONS.length) {
@@ -206,6 +276,5 @@ export function villageObjectives(
   return withUpkeep([
     { text: t("objective.ep1.vigil") },
     { text: t("objective.ep1.vigilKeep"), sub: true, done: false },
-    { text: t("objective.ep1.vigilThread"), sub: true, done: yes("ep1.thread.inspected") },
   ]);
 }

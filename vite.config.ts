@@ -44,7 +44,7 @@ export default defineConfig({
     // Crawl lazy modules and browser reviews at startup so every Babylon import is
     // pre-bundled in one pass. A second pass would load duplicate Babylon classes
     // (for example two Scene prototypes) and break scene components such as physics.
-    entries: ["index.html", "src/spikes/**/*.ts", "tests/browser/**/*.ts"],
+    entries: ["index.html", "tests/browser/**/*.ts"],
   },
   build: {
     target: "es2022",

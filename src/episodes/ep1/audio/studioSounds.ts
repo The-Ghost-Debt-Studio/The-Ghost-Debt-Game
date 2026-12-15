@@ -219,23 +219,6 @@ export function smash(rate: number, rand: () => number, bright = 1): Float32Arra
   return normalise(out, 0.95);
 }
 
-/** About 1.6 s: brass on tiles, a clang and two smaller bounces, then a rattle settling. */
-export function clang(rate: number, rand: () => number): Float32Array {
-  const out = new Float32Array(n(1.6, rate));
-  const s = 0.95 + rand() * 0.1;
-  const ring = (gain: number) =>
-    modal(impulse(rate, 1.2), rate, [
-      [820 * s, 0.35, 1],
-      [1935 * s, 0.22, 0.7],
-      [3120 * s, 0.14, 0.45],
-      [4660 * s, 0.08, 0.3],
-    ]).map((v) => v * gain);
-  [0, 0.21, 0.34, 0.41, 0.45].forEach((at, k) =>
-    mix(out, ring(1 / (1 + k * 1.3)), rate, at, 1, () => 1),
-  );
-  return normalise(out, 0.9);
-}
-
 /** About 0.8 s: a bracket's screws tearing out of the plaster and the wood splitting. */
 export function tear(rate: number, rand: () => number): Float32Array {
   const out = new Float32Array(n(0.8, rate));
@@ -264,31 +247,6 @@ export function tear(rate: number, rand: () => number): Float32Array {
     decay(0.12),
   );
   return normalise(out, 0.95);
-}
-
-/** About 2.5 s: a bowl dropped on its rim, spinning down faster and faster to rest. */
-export function bowlSpin(rate: number, rand: () => number): Float32Array {
-  const out = new Float32Array(n(2.5, rate));
-  mix(
-    out,
-    modal(impulse(rate, 0.4), rate, [
-      [340, 0.06, 1],
-      [780, 0.04, 0.5],
-    ]),
-    rate,
-    0,
-    1,
-    () => 1,
-  );
-  let t = 0.25,
-    gap = 0.16;
-  while (t < 2.4 && gap > 0.012) {
-    const tick = modal(impulse(rate, 0.05), rate, [[1100 + rand() * 200, 0.01, 1]]);
-    mix(out, tick, rate, t, 0.35 * (1 - t / 2.6), () => 1);
-    t += gap;
-    gap *= 0.9;
-  }
-  return normalise(out, 0.85);
 }
 
 /** About 0.5 s: a small piece of wood dropped on tiles. */
@@ -433,56 +391,6 @@ export function throatRattle(rate: number, rand: () => number): Float32Array {
   ]);
   biquad(out, rate, "highpass", 140, 0.7);
   biquad(out, rate, "lowpass", 2300, 0.7);
-  return normalise(out, 0.86);
-}
-
-/**
- * About 1.85 s: four deliberate wet bare footsteps slapping across cold cement tiles,
- * growing subtly closer and stopping dead before the player.
- */
-export function wetStepsClose(rate: number, rand: () => number): Float32Array {
-  const length = n(1.85, rate);
-  const out = new Float32Array(length);
-  const times = [0.02, 0.48, 0.92, 1.34];
-  times.forEach((at, step) => {
-    const gain = 0.52 + step * 0.16;
-    const slap = biquad(noise(n(0.11, rate), rand), rate, "bandpass", 1150 + rand() * 240, 1.4);
-    const heel = modal(impulse(rate, 0.18), rate, [
-      [115 + rand() * 14, 0.032, 1.0],
-      [285 + rand() * 25, 0.018, 0.6],
-      [640 + rand() * 50, 0.01, 0.35],
-    ]);
-    mix(out, heel, rate, at, gain, () => 1);
-    mix(out, slap, rate, at + 0.012, gain * 0.85, decay(0.018));
-    // Wet peel as the damp sole lifts off the tile
-    const peel = biquad(noise(n(0.08, rate), rand), rate, "bandpass", 2200, 1.8);
-    mix(out, peel, rate, at + 0.18, gain * 0.28, decay(0.015));
-  });
-  return normalise(out, 0.9);
-}
-
-/** About 0.65 s: urgent brass doorknob & jammed mortise bolt rattling twice when locked. */
-export function lockedRattle(rate: number, rand: () => number): Float32Array {
-  const out = new Float32Array(n(0.65, rate));
-  for (const [at, g] of [
-    [0.0, 1.0],
-    [0.14, 0.78],
-    [0.32, 0.92],
-    [0.44, 0.62],
-  ] as const) {
-    const s = 0.95 + rand() * 0.1;
-    const clack = modal(impulse(rate, 0.14), rate, [
-      [520 * s, 0.018, 0.85],
-      [1380 * s, 0.014, 1.0],
-      [2740 * s, 0.009, 0.65],
-    ]);
-    const wood = modal(impulse(rate, 0.16), rate, [
-      [110 * s, 0.04, 0.75],
-      [240 * s, 0.025, 0.45],
-    ]);
-    mix(out, clack, rate, at, g, () => 1);
-    mix(out, wood, rate, at + 0.008, g * 0.6, () => 1);
-  }
   return normalise(out, 0.86);
 }
 

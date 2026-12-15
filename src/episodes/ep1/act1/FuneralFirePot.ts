@@ -56,7 +56,7 @@ export class FuneralFirePot {
   private time = 0;
   private gust = 0;
 
-  constructor(scene: Scene, smokeTex: DynamicTexture, basePos?: Vector3 | null, low = false) {
+  constructor(scene: Scene, smokeTex: Texture, basePos?: Vector3 | null, low = false) {
     this.basePos = (basePos ?? DEFAULT_FIRE_POT_BASE).clone();
     this.root = new TransformNode("funeral_fire_pot_realistic", scene);
     this.root.position.copyFrom(this.basePos);

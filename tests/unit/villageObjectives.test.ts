@@ -46,7 +46,7 @@ describe("villageObjectives", () => {
       lampOil: 0.8,
       incenseWarning: 0,
     });
-    expect(arrival[0].text).toContain("hall");
+    expect(arrival[0].text).toContain("instructions");
     expect(arrival[1].done).toBe(false);
 
     // Betel offering
@@ -74,6 +74,31 @@ describe("villageObjectives", () => {
     expect(well[0].text).toContain("well");
     expect(well[1].done).toBe(true);
     expect(well[2].done).toBe(false);
+
+    // Hauled well -> physical pendulum & bowl of well water appear on the rim to collect
+    flags.set("ep1.puzzle.well.weightAttached", true);
+    flags.set("ep1.puzzle.well.hookAttached", true);
+    flags.set("ep1.puzzle.well.hauled", true);
+    const wellHauled = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(wellHauled[3].done).toBe(true); // haul done
+    expect(wellHauled[4].done).toBe(false); // pendulum not taken yet
+    expect(wellHauled[5].done).toBe(false); // water bowl not taken yet
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.wellCollect");
+    inventory.add("clock_pendulum");
+    const wellPartialCollect = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(wellPartialCollect[4].done).toBe(true);
+    expect(wellPartialCollect[5].done).toBe(false);
 
     // Three compound wards
     flags.set("ep1.puzzle.well.complete", true);
@@ -176,5 +201,68 @@ describe("villageObjectives", () => {
       resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.9, incenseWarning: 2 })
         .key,
     ).toBe("guide.ep1.urgentIncense");
+  });
+
+  describe("steps that used to point at the wrong thing", () => {
+    const calm = { lampBurning: true, lampOil: 0.9, incenseWarning: 0 };
+    const act2 = {
+      "ep1.village.puzzlesActive": true,
+      "ep1.puzzle.gate.open": true,
+      "ep1.vigil.started": true,
+      "ep1.act2.started": true,
+      "ep1.gramophone.heard": true,
+    };
+    const at = (flagsOn: Record<string, boolean>, ids: string[] = [], upkeep = {}) => {
+      const flags = new Flags();
+      const items = new Inventory();
+      flags.load({ ...act2, ...flagsOn });
+      for (const id of ids) items.add(id);
+      const now = { ...calm, ...upkeep };
+      return {
+        lines: villageObjectives(flags, items, now).map((o) => o.text),
+        hint: resolveVillageHint(flags, items, now).key,
+      };
+    };
+
+    it("sends Sora to the altar after the recording, and to a wardrobe once she is hunted", () => {
+      expect(at({}).hint).toBe("guide.ep1.deskKey");
+      const hunted = at({}, [], { walkerActive: true, incenseWarning: 3 });
+      expect(hunted.hint).toBe("guide.ep1.walker");
+      expect(hunted.lines.join()).toContain("Space");
+    });
+
+    it("sends her back to the coffin after the final notes, then to a burner", () => {
+      const read = { "ep1.walker.complete": true, "ep1.journalB.read": true };
+      expect(at(read).hint).toBe("guide.ep1.coffin");
+      expect(at(read).lines).toHaveLength(2);
+      const ash = { ...read, "ep1.portrait.awake": true, "ep1.incense.scripted": true };
+      expect(at(ash, [], { incenseWarning: 3 }).lines).toHaveLength(3);
+      expect(at(ash, [], { incenseWarning: 3 }).hint).toBe("guide.ep1.urgentIncense");
+      expect(at(ash, ["incense"], { incenseWarning: 3 }).hint).toBe("guide.ep1.urgentIncenseHeld");
+
+      // Even under a CALM notebook snapshot (incenseWarning: 0), scripted ash must NOT tick done early!
+      const scriptedFlags = new Flags();
+      scriptedFlags.load({ ...act2, ...ash });
+      const scriptedTasks = villageObjectives(scriptedFlags, new Inventory(), calm);
+      expect(scriptedTasks[2].done).toBe(false);
+      expect(scriptedTasks[2].urgent).toBe(true);
+      // Clearing ep1.incense.scripted after actually relighting ticks the checkbox cleanly.
+      scriptedFlags.set("ep1.incense.scripted", false);
+      const relitTasks = villageObjectives(scriptedFlags, new Inventory(), calm);
+      expect(relitTasks[2].done).toBe(true);
+      expect(relitTasks[2].urgent).toBe(false);
+    });
+
+    it("stays at the chest once its key is spent, until all three things are taken", () => {
+      const open = {
+        "ep1.thread.broken": true,
+        "ep1.brassKey.assembled": true,
+      };
+      expect(at(open).hint).toBe("guide.ep1.chest");
+      expect(at(open, ["bronze_token"]).hint).toBe("guide.ep1.chestRest");
+      expect(at({ ...open, "ep1.ritual.ready": true }, ["bronze_token"]).hint).toBe(
+        "guide.ep1.ritualPlace",
+      );
+    });
   });
 });

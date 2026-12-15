@@ -1,3 +1,4 @@
+import type { PaperCue } from "@/audio/PaperSounds";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -8,6 +9,10 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Camera } from "@babylonjs/core/Cameras/camera";
 import type { Scene } from "@babylonjs/core/scene";
 import { seeded } from "./drawings";
+import { fitTextureHeight, projectedHeightPx } from "./textureFit";
+import { wrapText as wrapWords } from "./pageLayout";
+import type { HandStyle } from "./handwriting";
+import { inkLayer, paperFormation, paperTooth, soakInk, type InkSoak } from "./paperSurface";
 
 /** Physical colonial correspondence sheet dimensions (metres, portrait). */
 export const LETTER_SIZE = {
@@ -19,15 +24,53 @@ export interface LetterPageData {
   label: string;
   title: string;
   text: string;
+  /** Sheet number and count shown in the corner (0-based page). */
   page: number;
   total: number;
+  /** This sheet carries on from the one before: no heading. */
+  continued?: boolean;
+  /** The text goes on overleaf: no sign-off here. */
+  more?: boolean;
 }
 
+/** The letter is laid out in this logical canvas space, then scaled to the texture's size. */
 const TEX_W = 1024;
 const TEX_H = 1320;
 const RAISE_SECONDS = 0.44;
+/** Frames the sheet waits below the frame before rising (see update). */
+const RAISE_DELAY_FRAMES = 4;
+/** Finished faces kept: a two-sheet letter read twice, and one more. */
+const FINISHED_SHEETS = 3;
 const FLIP_DIP_SECONDS = 0.24;
 const KHMER_RE = /[\u1780-\u17FF]/;
+
+/** Letter layout, in the logical TEX_W x TEX_H canvas space. */
+const PAD_X = 112;
+const CONTENT_W = TEX_W - PAD_X * 2;
+const TITLE_TOP = 178;
+const TITLE_GAP = 44;
+/** First body baseline on a sheet that continues a letter (no heading). */
+const BODY_TOP_CONTINUED = 172;
+/** Clear space kept below the last body line. */
+const BODY_BOTTOM = 118;
+const INK_BODY = "#1b120b";
+const INK_TITLE = "#150d07";
+/**
+ * Body sizes. Below the minimum, handwriting stops reading on a 1080p screen:
+ * a letter that does not fit carries on over another sheet instead.
+ */
+/** Yay Mey's hand: a dip pen, so the ink fades over a word or two until she dips again. */
+const LETTER_HAND: HandStyle = { jitter: 1, weight: 1.25, dip: 0.24 };
+/** Iron-gall ink on cotton rag: it drinks in unevenly and feathers a little. */
+const LETTER_INK: InkSoak = { mottle: 0.24, feather: 0.1, haloColor: "rgba(56, 34, 18, 0.4)" };
+/** The ink canvas, reused between paints. */
+const letterInk: { ink?: HTMLCanvasElement } = {};
+
+const BODY_SIZE = {
+  en: { max: 43, min: 38, lineHeight: 1.36 },
+  // Khmer stacks vowels above and consonants below the line: it needs the room.
+  km: { max: 35, min: 32, lineHeight: 1.64 },
+} as const;
 
 const POSE = {
   lowered: { y: -0.44, z: 0.34, tilt: 0.92 },
@@ -75,10 +118,22 @@ export class HeldLetter {
   private opening = 0;
   private age = 0;
   private flipDip = 0;
+  /** Heard as the letter is raised, lowered, and a sheet slid behind the rest (PaperSounds). */
+  onPaper: ((cue: PaperCue) => void) | null = null;
+  /** The render height while reading; the face is painted for it (see DynamicResolution). */
+  readingHeight: (() => number) | null = null;
   private pointerTarget = { x: 0, y: 0 };
   private pointerTilt = { x: 0, y: 0 };
   private currentPage: LetterPageData | null = null;
   private pendingFontRepaint = false;
+  /** The face needs painting: done once per frame, in update(), after it is fitted. */
+  private paintPending = false;
+  /** Frames left before the sheet starts to rise (see update). */
+  private raiseDelay = 0;
+  /** The last few finished faces (per sheet and size): reading again only copies one. */
+  private readonly finished = new Map<string, HTMLCanvasElement | OffscreenCanvas>();
+  /** Pixel height of the face texture, fitted to the sheet's size on screen. */
+  private textureHeight = TEX_H;
 
   constructor(
     private readonly scene: Scene,
@@ -104,12 +159,13 @@ export class HeldLetter {
     this.frontMaterial.albedoColor = Color3.White();
     this.frontMaterial.albedoTexture = this.frontTexture;
     this.frontMaterial.bumpTexture = this.normalTexture;
-    this.frontMaterial.bumpTexture.level = 0.42;
+    // Only a whisper of paper relief: stronger, its per-pixel fibre noise speckled the ink.
+    this.frontMaterial.bumpTexture.level = 0.12;
     this.frontMaterial.metallic = 0;
     this.frontMaterial.roughness = 0.94;
     this.frontMaterial.emissiveColor.set(0.032, 0.028, 0.022);
     this.frontMaterial.sheen.isEnabled = true;
-    this.frontMaterial.sheen.intensity = 0.14;
+    this.frontMaterial.sheen.intensity = 0.06;
     this.frontMaterial.sheen.roughness = 0.84;
     this.frontMaterial.sheen.color.set(0.95, 0.9, 0.8);
     this.frontMaterial.maxSimultaneousLights = 4;
@@ -150,6 +206,11 @@ export class HeldLetter {
     return this.wantOpen;
   }
 
+  /** Raised all the way and still in Sora's hands. */
+  get isSettled(): boolean {
+    return this.wantOpen && this.opening >= 1;
+  }
+
   /** Subtle damped reading-angle parallax (-1..1 normalized viewport cursor coords). */
   setPointerTilt(nx: number, ny: number): void {
     this.pointerTarget.x = Math.max(-1, Math.min(1, nx));
@@ -162,28 +223,64 @@ export class HeldLetter {
       this.currentPage !== null &&
       (this.currentPage.page !== data.page || this.currentPage.title !== data.title);
     this.currentPage = data;
+    if (!this.wantOpen) this.onPaper?.("letterRaise");
+    else if (turningPage) this.onPaper?.("sheetTurn");
     this.wantOpen = true;
     if (turningPage) this.flipDip = 1;
-    this.paintCurrent();
-    this.applyPose();
+    // Painted in update(), once the face is fitted to the reading resolution: painting here
+    // would paint it twice when the size changes (each a fresh canvas and GPU texture).
+    this.paintPending = true;
     // If handwriting web fonts are still settling, repaint once document.fonts is ready.
-    if (typeof document !== "undefined" && document.fonts && !this.pendingFontRepaint) {
+    if (
+      typeof document !== "undefined" &&
+      document.fonts &&
+      document.fonts.status !== "loaded" &&
+      !this.pendingFontRepaint
+    ) {
       this.pendingFontRepaint = true;
       void document.fonts.ready.then(() => {
         this.pendingFontRepaint = false;
-        if (!this.scene.isDisposed && this.currentPage) this.paintCurrent();
+        if (!this.scene.isDisposed && this.currentPage) this.paintPending = true;
       });
     }
   }
 
-  hide(): void {
+  /** Sheets a page of text needs at a readable size (see splitLetterSheets). */
+  paginate(title: string, text: string): string[] {
+    return splitLetterSheets(title, text);
+  }
+
+  /** Lowers the sheet; `immediate` puts it away at once, unheard (after the loading warm-up). */
+  hide(immediate = false): void {
+    if (this.wantOpen && !immediate) this.onPaper?.("letterLower");
     this.wantOpen = false;
+    this.raiseDelay = 0;
     this.pointerTarget.x = 0;
     this.pointerTarget.y = 0;
+    if (immediate) {
+      this.opening = 0;
+      this.flipDip = 0;
+      this.applyPose();
+    }
   }
 
   update(dt: number): void {
     if (!this.wantOpen && this.opening <= 0) return;
+    // The face (painted or copied) and the reading layer's first frames reach the GPU a
+    // few frames later, and after a quiet spell that costs Chrome a frame or two (its
+    // caches are purged): the sheet waits those frames below the frame, so the stall
+    // never lands mid-raise.
+    if (this.wantOpen && this.opening <= 0) {
+      if (this.paintPending) {
+        this.applyPose();
+        this.paintCurrent();
+        this.raiseDelay = RAISE_DELAY_FRAMES;
+      }
+      if (this.raiseDelay > 0) {
+        this.raiseDelay--;
+        return;
+      }
+    }
     this.age += dt;
     const step = dt / RAISE_SECONDS;
     if (this.wantOpen) this.opening = Math.min(1, this.opening + step);
@@ -198,6 +295,7 @@ export class HeldLetter {
     this.pointerTilt.y += (this.pointerTarget.y - this.pointerTilt.y) * k;
 
     this.applyPose();
+    if (this.paintPending) this.paintCurrent();
   }
 
   dispose(): void {
@@ -208,18 +306,67 @@ export class HeldLetter {
     this.backMaterial.dispose();
   }
 
+  /** Paints the current sheet's face, or copies it if it was finished before. */
   private paintCurrent(): void {
+    this.paintPending = false;
     if (!this.currentPage) return;
     const ctx = this.frontTexture.getContext() as unknown as CanvasRenderingContext2D;
+    const key = `${this.textureHeight}:${JSON.stringify(this.currentPage)}`;
+    const done = this.finished.get(key);
+    if (done) {
+      this.finished.delete(key);
+      this.finished.set(key, done);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = "copy";
+      ctx.drawImage(done, 0, 0);
+      ctx.restore();
+      this.frontTexture.update();
+      return;
+    }
+    const scale = this.textureHeight / TEX_H;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
     paintLetterCanvas(ctx, TEX_W, TEX_H, this.currentPage);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.frontTexture.update();
+    // Kept only once the handwriting fonts are in (a fallback face is repainted, see show).
+    if (document.fonts?.status === "loaded") {
+      const copy = document.createElement("canvas");
+      copy.width = ctx.canvas.width;
+      copy.height = ctx.canvas.height;
+      copy.getContext("2d")?.drawImage(ctx.canvas, 0, 0);
+      if (this.finished.size >= FINISHED_SHEETS)
+        this.finished.delete(this.finished.keys().next().value as string);
+      this.finished.set(key, copy);
+    }
   }
 
+  /**
+   * Paints the face at about the size the raised sheet covers on screen (see
+   * textureFit): sampling then stays on the full-size image instead of a
+   * blend with its half-size mipmap.
+   */
+  private fitTexture(readingZ: number, tanHalfFovY: number, renderHeight: number): void {
+    const projected = projectedHeightPx(
+      LETTER_SIZE.height,
+      readingZ,
+      POSE.raised.tilt,
+      tanHalfFovY,
+      renderHeight,
+    );
+    const height = fitTextureHeight(projected, this.textureHeight);
+    if (height === this.textureHeight) return;
+    this.textureHeight = height;
+    this.frontTexture.scaleTo(Math.round((height * TEX_W) / TEX_H), height);
+    this.paintPending = true;
+  }
+
+  /** Places the sheet, and re-fits the face texture while it is raised. */
   private applyPose(): void {
     const raise = smooth(this.opening);
     const engine = this.scene.getEngine();
     const rw = engine.getRenderWidth() || 1280;
-    const rh = engine.getRenderHeight() || 720;
+    const rh = this.readingHeight?.() || engine.getRenderHeight() || 720;
     const aspect = rw / rh;
     const camera = this.scene.activeCamera;
     const fov = camera?.fov ?? 1.309;
@@ -231,6 +378,7 @@ export class HeldLetter {
     const zForHeight = (LETTER_SIZE.height * 0.5) / (halfTanY * 0.77);
     const zForWidth = (LETTER_SIZE.width * 0.5 + 0.085) / (halfTanX * 0.9);
     const readingZ = Math.max(0.28, Math.min(0.62, Math.max(zForHeight, zForWidth)));
+    if (this.wantOpen && this.currentPage !== null) this.fitTexture(readingZ, halfTanY, rh);
 
     const dip = Math.sin(this.flipDip * Math.PI);
     const breathY = Math.sin(this.age * 1.45) * 0.0018 * raise;
@@ -344,10 +492,10 @@ function buildPaperNormalTexture(scene: Scene): DynamicTexture {
     // Tri-fold crease slope in Y (derivative of Gaussian ridges at v = 0.34 and v = 0.67)
     const dFold1 = -((v - 0.34) / 0.018) * Math.exp(-Math.pow((v - 0.34) / 0.018, 2)) * 42;
     const dFold2 = ((v - 0.67) / 0.018) * Math.exp(-Math.pow((v - 0.67) / 0.018, 2)) * 38;
-    const laidRib = Math.sin(y * 1.15) * 6;
+    const laidRib = Math.sin(y * 1.15) * 3;
     for (let x = 0; x < w; x++) {
-      const fiberX = (rand() - 0.5) * 14 + Math.sin(x * 0.22 + y * 0.07) * 5;
-      const fiberY = (rand() - 0.5) * 14 + laidRib + dFold1 + dFold2;
+      const fiberX = (rand() - 0.5) * 6 + Math.sin(x * 0.22 + y * 0.07) * 3;
+      const fiberY = (rand() - 0.5) * 6 + laidRib + dFold1 + dFold2;
       const idx = (y * w + x) * 4;
       img.data[idx] = Math.min(255, Math.max(0, Math.round(128 + fiberX)));
       img.data[idx + 1] = Math.min(255, Math.max(0, Math.round(128 + fiberY)));
@@ -367,31 +515,94 @@ export function paintLetterCanvas(
   h: number,
   data: LetterPageData,
 ): void {
-  const rand = seeded(`letter:${data.label}:${data.title}:${data.page}`);
+  const pixelW = ctx.canvas.width;
+  const pixelH = ctx.canvas.height;
+  const pxPerMm = pixelH / (LETTER_SIZE.height * 1000);
 
+  // 1-4. The sheet itself, before anything is written on it: painted once and kept.
+  const key = `${data.label}:${data.title}:${data.page}:${pixelW}x${pixelH}`;
+  let sheet = blankSheets.get(key);
+  if (!sheet) {
+    sheet = document.createElement("canvas");
+    sheet.width = pixelW;
+    sheet.height = pixelH;
+    const sheetCtx = sheet.getContext("2d") as CanvasRenderingContext2D;
+    sheetCtx.setTransform(ctx.getTransform());
+    paintBlankSheet(
+      sheetCtx,
+      w,
+      h,
+      pxPerMm,
+      seeded(`letter:${data.label}:${data.title}:${data.page}`),
+    );
+    if (blankSheets.size >= BLANK_SHEETS)
+      blankSheets.delete(blankSheets.keys().next().value as string);
+    blankSheets.set(key, sheet);
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = "copy";
+  ctx.drawImage(sheet, 0, 0);
+  ctx.restore();
+
+  // 5. The writing, on its own layer, then soaked into the sheet and under its grain
+  const inkCanvas = inkLayer(letterInk, pixelW, pixelH, LETTER_HAND);
+  const ink = inkCanvas.getContext("2d") as CanvasRenderingContext2D;
+  ink.setTransform(ctx.getTransform());
+  writeLetter(ink, w, h, data, seeded(`ink:${data.label}:${data.title}:${data.page}`));
+  soakInk(ctx, inkCanvas, pxPerMm, LETTER_INK);
+  paperTooth(ctx, pixelW, pixelH, pxPerMm, 1.1);
+
+  // 6. Soft aged edge burnish framing the sheet perimeter
+  const edge = ctx.createLinearGradient(0, 0, 0, h);
+  edge.addColorStop(0, "rgba(82,58,34,0.22)");
+  edge.addColorStop(0.045, "rgba(82,58,34,0)");
+  edge.addColorStop(0.955, "rgba(82,58,34,0)");
+  edge.addColorStop(1, "rgba(82,58,34,0.26)");
+  ctx.fillStyle = edge;
+  ctx.fillRect(0, 0, w, h);
+
+  const sideEdge = ctx.createLinearGradient(0, 0, w, 0);
+  sideEdge.addColorStop(0, "rgba(82,58,34,0.22)");
+  sideEdge.addColorStop(0.05, "rgba(82,58,34,0)");
+  sideEdge.addColorStop(0.95, "rgba(82,58,34,0)");
+  sideEdge.addColorStop(1, "rgba(82,58,34,0.22)");
+  ctx.fillStyle = sideEdge;
+  ctx.fillRect(0, 0, w, h);
+}
+
+/** Blank sheets kept (per letter, sheet and size): a few, so paging back and forth is free. */
+const BLANK_SHEETS = 4;
+const blankSheets = new Map<string, HTMLCanvasElement>();
+
+/** The paper, its formation and fibres, foxing, stains and creases: no writing. */
+function paintBlankSheet(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  pxPerMm: number,
+  rand: () => number,
+): void {
   // 1. Aged warm cotton-rag stationery base gradient
   const base = ctx.createRadialGradient(w * 0.5, h * 0.46, w * 0.08, w * 0.5, h * 0.5, h * 0.72);
-  base.addColorStop(0, "#ede2cb");
-  base.addColorStop(0.58, "#e3d3b6");
-  base.addColorStop(0.88, "#d2be9a");
+  base.addColorStop(0, "#f2e9d5");
+  base.addColorStop(0.58, "#eadcc0");
+  base.addColorStop(0.88, "#d8c4a0");
   base.addColorStop(1, "#bea57e");
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, w, h);
 
-  // 2. Subtle horizontal laid-paper watermark ribs & cotton-rag micro-fibers
-  for (let y = 0; y < h; y += 5) {
-    ctx.fillStyle = y % 10 === 0 ? "rgba(255,248,232,0.12)" : "rgba(116,92,62,0.045)";
-    ctx.fillRect(0, y, w, 1.5);
-  }
-  for (let i = 0; i < 1600; i++) {
+  // 2. The pulp's cloudy formation, then loose cotton fibres (kept well under the ink)
+  paperFormation(ctx, ctx.canvas.width, ctx.canvas.height, pxPerMm, "letter", 0.9);
+  for (let i = 0; i < 900; i++) {
     const x = rand() * w;
     const y = rand() * h;
     const len = 3 + rand() * 14;
     const ang = (rand() - 0.5) * 0.6;
     ctx.strokeStyle =
       rand() < 0.55
-        ? `rgba(112,86,56,${(0.03 + rand() * 0.055).toFixed(3)})`
-        : `rgba(255,249,236,${(0.04 + rand() * 0.06).toFixed(3)})`;
+        ? `rgba(112,86,56,${(0.018 + rand() * 0.03).toFixed(3)})`
+        : `rgba(255,249,236,${(0.03 + rand() * 0.04).toFixed(3)})`;
     ctx.lineWidth = 0.7 + rand() * 0.8;
     ctx.beginPath();
     ctx.moveTo(x, y);
@@ -404,7 +615,7 @@ export function paintLetterCanvas(
     const fx = rand() * w;
     const fy = rand() * h;
     const fr = 1.2 + rand() * 4.5;
-    ctx.fillStyle = `rgba(128,88,48,${(0.035 + rand() * 0.075).toFixed(3)})`;
+    ctx.fillStyle = `rgba(128,88,48,${(0.025 + rand() * 0.045).toFixed(3)})`;
     ctx.beginPath();
     ctx.arc(fx, fy, fr, 0, Math.PI * 2);
     ctx.fill();
@@ -412,9 +623,9 @@ export function paintLetterCanvas(
 
   // Organic multi-lobed monsoon humidity / tea watermark near upper-right & lower-left corners
   for (const [cx, cy, r, peak] of [
-    [0.83, 0.13, 0.14, 0.075],
-    [0.77, 0.18, 0.09, 0.055],
-    [0.14, 0.87, 0.12, 0.06],
+    [0.86, 0.1, 0.13, 0.05],
+    [0.8, 0.15, 0.08, 0.035],
+    [0.12, 0.9, 0.11, 0.045],
   ]) {
     const sx = w * (cx + (rand() - 0.5) * 0.03);
     const sy = h * (cy + (rand() - 0.5) * 0.025);
@@ -439,162 +650,99 @@ export function paintLetterCanvas(
     ctx.fillRect(0, h * 0.5, w, h * 0.4);
   }
 
-  // 4. Subtle ghosted reverse-side ink bleed-through strokes
-  ctx.save();
-  ctx.globalAlpha = 0.032;
-  ctx.strokeStyle = "#3a281c";
-  ctx.lineWidth = 2.2;
-  for (let row = 0; row < 12; row++) {
-    const gy = h * (0.24 + row * 0.054);
-    const gx0 = w * (0.16 + rand() * 0.08);
-    const gx1 = w * (0.64 + rand() * 0.18);
-    ctx.beginPath();
-    ctx.moveTo(gx0, gy);
-    for (let x = gx0; x < gx1; x += 26) {
-      ctx.lineTo(x, gy + Math.sin(x * 0.14 + row) * 3.5);
-    }
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  // 5. Delicate vintage stationery frame & faint sepia correspondence rules
-  const padX = 112;
-  const contentW = w - padX * 2;
-  ctx.strokeStyle = "rgba(118,90,60,0.22)";
-  ctx.lineWidth = 1.6;
-  ctx.strokeRect(42, 42, w - 84, h - 84);
-  ctx.strokeStyle = "rgba(118,90,60,0.11)";
-  ctx.lineWidth = 1;
-  ctx.strokeRect(50, 50, w - 100, h - 100);
-
-  // Subtle hand-ruled writing lines across the letter body area
-  ctx.strokeStyle = "rgba(112,88,62,0.11)";
-  ctx.lineWidth = 1.1;
-  for (let ly = 335; ly <= h - 135; ly += 48) {
-    ctx.beginPath();
-    ctx.moveTo(padX - 16, ly);
-    ctx.lineTo(w - padX + 16, ly + (rand() - 0.5) * 1.4);
-    ctx.stroke();
-  }
-
-  // 6. Crisp tri-fold letter crease shadows & highlights (matching 3D folds at v = 0.67 and v = 0.34)
+  // 4. Soft tri-fold creases (matching the 3D folds at v = 0.67 and v = 0.34), light enough
+  // that a line of handwriting crossing one stays as dark as the rest.
   for (const fracY of [0.33, 0.66]) {
     const fy = Math.round(h * fracY);
-    const crease = ctx.createLinearGradient(0, fy - 24, 0, fy + 26);
+    const crease = ctx.createLinearGradient(0, fy - 16, 0, fy + 18);
     crease.addColorStop(0, "rgba(74,52,32,0)");
-    crease.addColorStop(0.42, "rgba(68,46,26,0.16)");
-    crease.addColorStop(0.5, "rgba(56,38,20,0.24)");
-    crease.addColorStop(0.56, "rgba(255,248,232,0.24)");
+    crease.addColorStop(0.44, "rgba(68,46,26,0.07)");
+    crease.addColorStop(0.5, "rgba(56,38,20,0.11)");
+    crease.addColorStop(0.56, "rgba(255,248,232,0.12)");
     crease.addColorStop(1, "rgba(255,248,232,0)");
     ctx.fillStyle = crease;
-    ctx.fillRect(0, fy - 24, w, 50);
+    ctx.fillRect(0, fy - 16, w, 34);
   }
+}
 
-  // 7. Handwritten Typography (Patrick Hand for English, Freehand for Khmer)
-  const isKhmer = KHMER_RE.test(data.title) || KHMER_RE.test(data.text);
-  const handFont = isKhmer ? '"Freehand", cursive' : '"Patrick Hand", cursive';
+/** Yay Mey's writing: the sheet label, heading, body, sign-off and a stray blot. */
+function writeLetter(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  data: LetterPageData,
+  rand: () => number,
+): void {
+  const layout = layoutLetter(ctx, data);
+  const { handFont } = layout;
 
   // Top margin sender/source note + page numeral
   ctx.save();
-  ctx.fillStyle = "rgba(88,62,40,0.78)";
-  ctx.font = `400 25px ${handFont}`;
+  ctx.fillStyle = "rgba(70,48,30,0.9)";
+  ctx.font = `400 27px ${handFont}`;
   ctx.textBaseline = "alphabetic";
-  ctx.fillText(data.label, padX, 102);
+  ctx.fillText(data.label, PAD_X, 102);
   if (data.total > 1) {
     const counter = `${data.page + 1} / ${data.total}`;
     const cw = ctx.measureText(counter).width;
-    ctx.fillText(counter, w - padX - cw, 102);
+    ctx.fillText(counter, w - PAD_X - cw, 102);
   }
   ctx.restore();
 
-  // Expressive hand-dated letter heading (e.g. "Kampong Speu, the 3rd of the waning moon")
-  const titleSize = isKhmer ? 44 : 54;
-  const titleLH = Math.round(titleSize * 1.18);
-  ctx.font = `400 ${titleSize}px ${handFont}`;
-  const titleLines = wrapText(ctx, data.title, contentW);
-  let cursorY = 178;
-  for (let i = 0; i < titleLines.length; i++) {
-    drawInkLine(ctx, titleLines[i], padX, cursorY, rand, {
-      color: "#22160f",
-      tilt: -0.008 + (rand() - 0.5) * 0.005,
-      italicSkew: -0.06,
-      alpha: 0.95,
-    });
-    cursorY += titleLH;
-  }
-
-  // Delicate tapered fountain-pen flourish rule under the letter date/heading
-  const ruleY = cursorY - 12;
-  ctx.save();
-  ctx.strokeStyle = "rgba(56,36,22,0.48)";
-  ctx.lineWidth = 2.1;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(padX - 4, ruleY);
-  ctx.quadraticCurveTo(padX + contentW * 0.42, ruleY - 5, padX + contentW * 0.78, ruleY + 2);
-  ctx.stroke();
-  ctx.restore();
-  cursorY += 44;
-
-  // Body paragraphs — auto-scale font cleanly so both short letters & long journals fit with zero clipping
-  const rawParagraphs = data.text
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter(Boolean);
-  const availH = h - 118 - cursorY;
-
-  let bodySize = isKhmer ? 35 : 43;
-  let wrapped: { lines: string[]; isSignoff: boolean }[] = [];
-  for (; bodySize >= 22; bodySize -= 2) {
-    ctx.font = `400 ${bodySize}px ${handFont}`;
-    const lh = Math.round(bodySize * (isKhmer ? 1.44 : 1.36));
-    const paraGap = Math.round(bodySize * 0.78);
-    let totalH = 0;
-    const trial: { lines: string[]; isSignoff: boolean }[] = [];
-    for (let pi = 0; pi < rawParagraphs.length; pi++) {
-      const p = rawParagraphs[pi];
-      const subLines = p.split("\n").flatMap((seg) => wrapText(ctx, seg.trim(), contentW));
-      const isSignoff =
-        rawParagraphs.length >= 3 &&
-        pi === rawParagraphs.length - 1 &&
-        subLines.length <= 2 &&
-        p.length <= 48;
-      trial.push({ lines: subLines, isSignoff });
-      totalH += subLines.length * lh + (pi < rawParagraphs.length - 1 ? paraGap : 0);
+  let cursorY = BODY_TOP_CONTINUED;
+  if (layout.titleLines.length > 0) {
+    // Expressive hand-dated letter heading (e.g. "Kampong Speu, the 3rd of the waning moon")
+    ctx.font = `400 ${layout.titleSize}px ${handFont}`;
+    cursorY = TITLE_TOP;
+    for (const line of layout.titleLines) {
+      drawInkLine(ctx, line, PAD_X, cursorY, {
+        color: INK_TITLE,
+        tilt: -0.008 + (rand() - 0.5) * 0.005,
+        italicSkew: -0.05,
+      });
+      cursorY += layout.titleLineHeight;
     }
-    wrapped = trial;
-    if (totalH <= availH) break;
+
+    // Delicate tapered fountain-pen flourish rule under the letter date/heading
+    const ruleY = cursorY - 12;
+    ctx.save();
+    ctx.strokeStyle = "rgba(48,30,18,0.55)";
+    ctx.lineWidth = 2.1;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(PAD_X - 4, ruleY);
+    ctx.quadraticCurveTo(PAD_X + CONTENT_W * 0.42, ruleY - 5, PAD_X + CONTENT_W * 0.78, ruleY + 2);
+    ctx.stroke();
+    ctx.restore();
+    cursorY += TITLE_GAP;
   }
 
-  const lineH = Math.round(bodySize * (isKhmer ? 1.44 : 1.36));
-  const paraGap = Math.round(bodySize * 0.78);
-
-  for (let pi = 0; pi < wrapped.length; pi++) {
-    const para = wrapped[pi];
+  // Body paragraphs at a size that stays readable: long letters continue on another sheet.
+  const { bodySize, lineHeight, paragraphGap } = layout;
+  for (const para of layout.paragraphs) {
     if (para.isSignoff) {
-      cursorY += Math.round(paraGap * 0.35);
+      cursorY += Math.round(paragraphGap * 0.35);
       ctx.font = `400 ${Math.round(bodySize * 1.12)}px ${handFont}`;
     } else {
       ctx.font = `400 ${bodySize}px ${handFont}`;
     }
     for (let li = 0; li < para.lines.length; li++) {
       const line = para.lines[li];
-      const signOffset = para.isSignoff ? Math.round(contentW * 0.08) : 0;
-      const xJitter = (rand() - 0.5) * 3.2;
-      const yJitter = (rand() - 0.5) * 1.8;
-      drawInkLine(ctx, line, padX + signOffset + xJitter, cursorY + yJitter, rand, {
-        color: para.isSignoff ? "#1f140d" : "#281c14",
-        tilt: (rand() - 0.5) * 0.0085 + (para.isSignoff ? -0.014 : 0),
-        italicSkew: para.isSignoff ? -0.09 : -0.045,
-        alpha: 0.88 + rand() * 0.09,
+      const signOffset = para.isSignoff ? Math.round(CONTENT_W * 0.08) : 0;
+      const xJitter = (rand() - 0.5) * 2.4;
+      const yJitter = (rand() - 0.5) * 1.4;
+      drawInkLine(ctx, line, PAD_X + signOffset + xJitter, cursorY + yJitter, {
+        color: para.isSignoff ? INK_TITLE : INK_BODY,
+        tilt: (rand() - 0.5) * 0.007 + (para.isSignoff ? -0.014 : 0),
+        italicSkew: para.isSignoff ? -0.09 : -0.04,
       });
       if (para.isSignoff && li === para.lines.length - 1) {
         // Gentle handwritten flourish stroke beneath grandmother's signature
         const sigW = ctx.measureText(line).width;
-        const sx = padX + signOffset + 6;
+        const sx = PAD_X + signOffset + 6;
         const sy = cursorY + 12;
         ctx.save();
-        ctx.strokeStyle = "rgba(38,24,15,0.52)";
+        ctx.strokeStyle = "rgba(30,18,10,0.6)";
         ctx.lineWidth = 2;
         ctx.lineCap = "round";
         ctx.beginPath();
@@ -603,13 +751,23 @@ export function paintLetterCanvas(
         ctx.stroke();
         ctx.restore();
       }
-      cursorY += lineH;
+      cursorY += lineHeight;
     }
-    cursorY += paraGap;
+    cursorY += paragraphGap;
   }
 
-  // 8. Tiny dried fountain-pen ink droplet near lower margin for tactile authenticity
-  const blotX = w - padX - 24 + (rand() - 0.5) * 30;
+  if (data.more) {
+    // A small turned-page mark: the letter goes on overleaf.
+    ctx.save();
+    ctx.font = `400 30px ${handFont}`;
+    ctx.fillStyle = "rgba(48,30,18,0.82)";
+    const mark = "...";
+    ctx.fillText(mark, w - PAD_X - ctx.measureText(mark).width, h - BODY_BOTTOM + 34);
+    ctx.restore();
+  }
+
+  // Tiny dried ink droplet near lower margin for tactile authenticity
+  const blotX = w - PAD_X - 24 + (rand() - 0.5) * 30;
   const blotY = h - 118 + (rand() - 0.5) * 26;
   ctx.fillStyle = "rgba(34,22,14,0.42)";
   ctx.beginPath();
@@ -618,23 +776,6 @@ export function paintLetterCanvas(
   ctx.beginPath();
   ctx.arc(blotX + 6.5, blotY - 3, 1.4, 0, Math.PI * 2);
   ctx.fill();
-
-  // 9. Soft aged edge burnish framing the sheet perimeter
-  const edge = ctx.createLinearGradient(0, 0, 0, h);
-  edge.addColorStop(0, "rgba(82,58,34,0.22)");
-  edge.addColorStop(0.045, "rgba(82,58,34,0)");
-  edge.addColorStop(0.955, "rgba(82,58,34,0)");
-  edge.addColorStop(1, "rgba(82,58,34,0.26)");
-  ctx.fillStyle = edge;
-  ctx.fillRect(0, 0, w, h);
-
-  const sideEdge = ctx.createLinearGradient(0, 0, w, 0);
-  sideEdge.addColorStop(0, "rgba(82,58,34,0.22)");
-  sideEdge.addColorStop(0.05, "rgba(82,58,34,0)");
-  sideEdge.addColorStop(0.95, "rgba(82,58,34,0)");
-  sideEdge.addColorStop(1, "rgba(82,58,34,0.22)");
-  ctx.fillStyle = sideEdge;
-  ctx.fillRect(0, 0, w, h);
 }
 
 function drawInkLine(
@@ -642,36 +783,170 @@ function drawInkLine(
   text: string,
   x: number,
   y: number,
-  rand: () => number,
-  style: { color: string; tilt: number; italicSkew: number; alpha: number },
+  style: { color: string; tilt: number; italicSkew: number },
 ): void {
   ctx.save();
   ctx.translate(x, y);
   // Subtle natural wrist angle & italic slant of fountain-pen script
   ctx.transform(1, style.tilt, style.italicSkew, 1, 0, 0);
-  ctx.globalAlpha = style.alpha;
   ctx.fillStyle = style.color;
   ctx.fillText(text, 0, 0);
-  // Faint second pass offset by 0.6 px mimics organic fountain-pen ink absorption into paper fibers
-  ctx.globalAlpha = style.alpha * (0.14 + rand() * 0.08);
-  ctx.fillText(text, 0.65, 0.45);
   ctx.restore();
 }
 
+interface LetterLayout {
+  handFont: string;
+  titleLines: string[];
+  titleSize: number;
+  titleLineHeight: number;
+  bodySize: number;
+  lineHeight: number;
+  paragraphGap: number;
+  paragraphs: { lines: string[]; isSignoff: boolean }[];
+  /** Whether the body fits on the sheet at `bodySize`. */
+  fits: boolean;
+}
+
+/**
+ * Lays out one sheet: the heading (unless the sheet continues a letter), then
+ * the body at the largest size from BODY_SIZE that fits, never below its minimum.
+ */
+function layoutLetter(
+  ctx: CanvasRenderingContext2D,
+  data: Pick<LetterPageData, "title" | "text" | "continued" | "more">,
+): LetterLayout {
+  const isKhmer = KHMER_RE.test(data.title) || KHMER_RE.test(data.text);
+  const handFont = isKhmer ? '"Freehand", cursive' : '"Patrick Hand", cursive';
+  const sizes = isKhmer ? BODY_SIZE.km : BODY_SIZE.en;
+
+  const titleSize = isKhmer ? 44 : 54;
+  const titleLineHeight = Math.round(titleSize * 1.18);
+  ctx.font = `400 ${titleSize}px ${handFont}`;
+  const titleLines = data.continued ? [] : wrapText(ctx, data.title, CONTENT_W);
+  const bodyTop = data.continued
+    ? BODY_TOP_CONTINUED
+    : TITLE_TOP + titleLines.length * titleLineHeight + TITLE_GAP;
+  const availH = TEX_H - BODY_BOTTOM - bodyTop;
+
+  const rawParagraphs = letterParagraphs(data.text);
+  let layout: LetterLayout | null = null;
+  for (let bodySize = sizes.max; bodySize >= sizes.min; bodySize -= 1) {
+    ctx.font = `400 ${bodySize}px ${handFont}`;
+    const lineHeight = Math.round(bodySize * sizes.lineHeight);
+    const paragraphGap = Math.round(bodySize * 0.78);
+    let totalH = 0;
+    const paragraphs = rawParagraphs.map((p, pi) => {
+      const lines = p.split("\n").flatMap((seg) => wrapText(ctx, seg.trim(), CONTENT_W));
+      const isSignoff =
+        !data.more &&
+        rawParagraphs.length >= 3 &&
+        pi === rawParagraphs.length - 1 &&
+        lines.length <= 2 &&
+        p.length <= 48;
+      totalH += lines.length * lineHeight + (pi < rawParagraphs.length - 1 ? paragraphGap : 0);
+      return { lines, isSignoff };
+    });
+    const fits = totalH <= availH;
+    layout = {
+      handFont,
+      titleLines,
+      titleSize,
+      titleLineHeight,
+      bodySize,
+      lineHeight,
+      paragraphGap,
+      paragraphs,
+      fits,
+    };
+    if (fits) break;
+  }
+  return layout as LetterLayout;
+}
+
+function letterParagraphs(text: string): string[] {
+  return text
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+
+let measureContext: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * Splits a letter's text over as many sheets as it needs at a readable size
+ * (BODY_SIZE minimum). Returns the text of each sheet; one entry when it fits.
+ */
+export function splitLetterSheets(
+  title: string,
+  text: string,
+  measure?: CanvasRenderingContext2D,
+): string[] {
+  if (!measure && measureContext === undefined) {
+    measureContext =
+      typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+  }
+  const ctx = measure ?? measureContext;
+  if (!ctx || typeof ctx.measureText !== "function") return [text];
+  const first = layoutLetter(ctx, { title, text });
+  if (first.fits) return [text];
+
+  // Pack the minimum-size lines greedily; a sheet break may fall inside a paragraph.
+  const { lineHeight, paragraphGap, bodySize, handFont } = first;
+  ctx.font = `400 ${bodySize}px ${handFont}`;
+  const firstTop = TITLE_TOP + first.titleLines.length * first.titleLineHeight + TITLE_GAP;
+  const room = (sheet: number) =>
+    TEX_H - BODY_BOTTOM - (sheet === 0 ? firstTop : BODY_TOP_CONTINUED);
+
+  const sheets: string[][] = [[]];
+  let used = 0;
+  let paragraph = "";
+  const closeParagraph = () => {
+    if (paragraph) sheets[sheets.length - 1].push(paragraph);
+    paragraph = "";
+  };
+  for (const p of letterParagraphs(text)) {
+    if (used > 0) used += paragraphGap;
+    p.split("\n").forEach((raw, si) => {
+      // Sheets take slices of the original text, so nothing is added at a break
+      // (Khmer has no spaces between words to put back).
+      const seg = raw.trim();
+      const lines = wrapText(ctx, seg, CONTENT_W);
+      const starts = lineStarts(seg, lines);
+      let from = 0;
+      const take = (to: number) => {
+        const part = seg.slice(from, to).trim();
+        if (part) paragraph += (paragraph && from === 0 && si > 0 ? "\n" : "") + part;
+        from = to;
+      };
+      lines.forEach((_, li) => {
+        if (used > 0 && used + lineHeight > room(sheets.length - 1)) {
+          take(starts[li]);
+          closeParagraph();
+          sheets.push([]);
+          used = 0;
+        }
+        used += lineHeight;
+      });
+      take(seg.length);
+    });
+    closeParagraph();
+  }
+  return sheets.filter((s) => s.length > 0).map((s) => s.join("\n\n"));
+}
+
+/** Where each wrapped line begins in `text`. */
+function lineStarts(text: string, lines: readonly string[]): number[] {
+  let cursor = 0;
+  return lines.map((line) => {
+    const at = text.indexOf(line, cursor);
+    const start = at < 0 ? cursor : at;
+    cursor = start + line.length;
+    return start;
+  });
+}
+
+/** Wraps one line of the letter, breaking between Khmer words too (see pageLayout). */
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   if (!text) return [];
-  const words = text.split(/\s+/);
-  const lines: string[] = [];
-  let line = "";
-  for (const word of words) {
-    const candidate = line ? `${line} ${word}` : word;
-    if (line && ctx.measureText(candidate).width > maxWidth) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = candidate;
-    }
-  }
-  if (line) lines.push(line);
-  return lines;
+  return wrapWords(text, maxWidth, "body", (s) => ctx.measureText(s).width).filter(Boolean);
 }

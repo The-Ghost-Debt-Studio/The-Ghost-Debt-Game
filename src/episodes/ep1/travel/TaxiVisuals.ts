@@ -71,6 +71,7 @@ import {
   taxiSpiritAt,
   taxiSwerve,
 } from "./taxiApparitions";
+import { wearWhiteGhostLook } from "../entities/whiteGhostLook";
 import { taxiAnxietyLevel } from "./TaxiSoundscape";
 import { TaxiMist } from "./TaxiMist";
 import { buildTaxiFarForest, thickenTaxiUnderstorey } from "./taxiForestDepth";
@@ -86,13 +87,6 @@ const TAXI_GHOST_SCALE = 1.58 / 1.62;
 const FOLIAGE_IN_THE_LAMPS =
   /^(M_forest_leaf|fern_02|shrub_02|M_bamboo_leaves|M_palm_fan|M_forest_grass|M_taxi_rice|banana_leef|M_ep1_flora_|M_flora_|M_paddy_rice_)/;
 const HEADLAMP_LEAF_TINT = new Color3(0.42, 0.5, 0.34);
-
-function wrapAngle(angle: number): number {
-  let a = angle;
-  while (a > Math.PI) a -= Math.PI * 2;
-  while (a < -Math.PI) a += Math.PI * 2;
-  return a;
-}
 
 /**
  * Whether a cabin mesh is visible behind the rear-view mirror (excludes exterior bodywork,
@@ -1438,14 +1432,7 @@ export class TaxiVisuals {
     spiritAsset.removeAllFromScene();
     scene.onDisposeObservable.addOnce(() => spiritAsset.dispose());
     for (const material of spiritAsset.materials)
-      if (material instanceof PBRMaterial) {
-        material.maxSimultaneousLights = 8;
-        // The studio's damp ivory (StudioGhost.ts): white cloth that never glows.
-        material.albedoColor.set(0.74, 0.75, 0.72);
-        material.emissiveColor = Color3.Black();
-        material.metallic = 0.02;
-        material.enableSpecularAntiAliasing = true;
-      }
+      if (material instanceof PBRMaterial) wearWhiteGhostLook(material);
     const clothWeaveCache = new Map<string, RawTexture>();
     const clothWeave = (repeat: number, plain = false): RawTexture => {
       const key = `${repeat}|${plain ? 1 : 0}`;
@@ -1918,7 +1905,7 @@ export class TaxiVisuals {
     if (this.domeGlassMat) this.domeGlassMat.emissiveIntensity = 0.08 + 1.35 * power;
     if (this.footwellBulbMat) this.footwellBulbMat.emissiveIntensity = 0.1 + 2.1 * power;
     this.updateSpirit(t, flash);
-    this.updateMirrorRider(dt, t, flash, livePlay);
+    this.updateMirrorRider(t, flash, livePlay);
     this.tallGrass.update(distance);
     this.mist.update(dt, t, distance, power, flash);
     this.updateCabinLife(dt, t, speed, flash);
@@ -1933,7 +1920,7 @@ export class TaxiVisuals {
         if (!this.firedScares.has(idx) && prevT < beat && t >= beat) {
           this.firedScares.add(idx);
           g.atmosphere.scare();
-          this.fovKick = idx === 0 ? 0.022 : 0.018;
+          if (g.player.scareShake) this.fovKick = idx === 0 ? 0.022 : 0.018;
         }
       }
     }
@@ -1942,12 +1929,13 @@ export class TaxiVisuals {
     const nextFov = this.baseFov + this.fovKick;
     if (Math.abs(g.camera.fov - nextFov) > 1e-5) g.camera.fov = nextFov;
     g.atmosphere.mood.fear = Math.min(1, anxiety * 0.78 + flinch * 0.42);
-    const tremor = flinch * Math.sin(t * 48) * 0.0055;
-    g.camera.position.y = g.player.feet.y + this.eyeHeight + bump - flinch * 0.018 + tremor;
+    const shake = g.player.scareShake ? flinch : 0;
+    const tremor = shake * Math.sin(t * 48) * 0.0055;
+    g.camera.position.y = g.player.feet.y + this.eyeHeight + bump - shake * 0.018 + tremor;
     g.camera.rotation.z =
       (Math.sin(t * 1.15) * 0.003 + Math.sin(t * 3.1) * 0.001) * (speed / 6.8) +
-      swerve * 0.3 +
-      flinch * Math.sin(t * 34) * 0.012;
+      (g.player.scareShake ? swerve * 0.3 : 0) +
+      shake * Math.sin(t * 34) * 0.012;
     this.dialIn -= dt;
     if (this.dialIn <= 0) {
       this.dialIn = 0.1;
@@ -2012,6 +2000,19 @@ export class TaxiVisuals {
     form.root.position.set(pose.x, pose.y, pose.z);
     form.root.rotation.set(0, pose.heading, 0);
     form.pose(pose.clip, pose.clipTime, true);
+    // Carried to her own left: she is still, and only her dress and limp arms stream behind.
+    if (pose.kind === "crossing")
+      form.trail({
+        dressBack: 0,
+        dressRight: 0.3,
+        armsBack: 0,
+        armsRight: 0.2,
+        hairBack: 0,
+        hairRight: 0.15,
+        aloft: 1,
+        ripple: 0.04,
+        time: t,
+      });
     form.root.computeWorldMatrix(true);
     form.lookAt(this.game.camera.globalPosition, pose.look);
     // Held dead still (a fixed clock), or breathing and swaying where she stands.
@@ -2023,9 +2024,8 @@ export class TaxiVisuals {
    * for 1.25 s, then snapping immediately back to an empty seat. Turn round and the seat is
    * empty: she is drawn only into the mirror.
    */
-  private updateMirrorRider(dt: number, t: number, flash: number, livePlay: boolean): void {
-    const g = this.game,
-      pose = taxiMirrorRiderAt(t),
+  private updateMirrorRider(t: number, flash: number, livePlay: boolean): void {
+    const pose = taxiMirrorRiderAt(t),
       form = this.rider,
       active = pose !== null;
     if (this.warming) {
@@ -2065,8 +2065,8 @@ export class TaxiVisuals {
     // Sculpted cold-moonlight raking horror key & rim so her eyes, nose, lips & wet black hair
     // pop unmistakably within the 1.0 s flash without white-out glare!
     faceKey.diffuse.set(0.86, 0.92, 1);
-    faceKey.intensity = p * 1.45;
-    rim.intensity = p * 0.72;
+    faceKey.intensity = p * 2;
+    rim.intensity = p * 1.05;
     dash.intensity = p * 0.24;
     this.mirrorFillTarget += p * 0.35;
     if (livePlay) {
@@ -2074,11 +2074,6 @@ export class TaxiVisuals {
         this.charmSwing.sideRate += 4.2;
         this.charmSwing.pitchRate -= 2.4;
         this.mirrorCharmTriggered = true;
-      }
-      if (g.player.yaw > -0.55 && g.player.yaw < 0.75) {
-        const pull = 1 - Math.exp(-dt * 4.0);
-        g.player.yaw += wrapAngle(-0.35 - g.player.yaw) * pull * 0.65;
-        g.player.pitch += (-0.07 - g.player.pitch) * pull * 0.65;
       }
     }
     for (let i = 0; i < form.meshes.length; i++) {

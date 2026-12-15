@@ -109,6 +109,9 @@ export function buildLevel(scene: Scene, nodes: readonly Node[]): Level {
         break;
       }
       case "interact":
+        // glTF splits a two-material mesh into `_primitiveN` children: parts of the target
+        // their parent already registers, not targets of their own.
+        if (/_primitive\d+$/.test(node.name)) break;
         level.interactables.push(marker(node as TransformNode, extras));
         break;
       case "marker":

@@ -40,7 +40,7 @@ export class VillageSafe {
       ctx.fillStyle = "#312c22";
       ctx.fillRect(0, 0, 128, 128);
       ctx.fillStyle = "#dfcba1";
-      ctx.font = '76px "Preah Vihear", serif';
+      ctx.font = '76px "Khmer Text", serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(KHMER_DIGITS[values[i]], 64, 68);

@@ -9,17 +9,13 @@ import {
   ACT_TWO_OPENING,
   ARRIVAL,
   ARRIVAL_CLOSING,
+  ARRIVAL_CLOSING_REPLY,
   ARRIVAL_NOTE,
   TENT_FLAME_MESH,
 } from "../data/arrival";
 import { language } from "@/data/strings";
 import { storyClock } from "@/ui/html/StoryUi";
-import {
-  VILLAGE_DIALOGUE,
-  villageSpeakerName,
-  type VillageLine,
-  type VillageLineId,
-} from "../data/villageDialogue";
+import { villageSpeakerName, type VillageLine, type VillageLineId } from "../data/villageDialogue";
 import type { VillageVoice } from "../audio/VillageVoice";
 import { coldGust } from "../audio/actTwoSounds";
 import type { BetelOffering } from "./BetelOffering";
@@ -33,7 +29,7 @@ import type { ArrivalModels } from "./ArrivalModels";
 import { ArrivalProgress } from "./ArrivalProgress";
 import { DocumentReader } from "@/ui/html/DocumentReader";
 import { BLESSED_MATCHES } from "../data/betel";
-import { phoneRing, lineStatic } from "../audio/prologueSounds";
+import { phoneRing, lineStatic, pickUp } from "../audio/prologueSounds";
 import { PhoneBell } from "../audio/PhoneBell";
 import { ep1AudioUrls } from "../audio/VillageAudio";
 import { checkpointLocation } from "@/systems/saves/Checkpoints";
@@ -46,7 +42,7 @@ export const CP2_FEET = inHall(0, 0, -2);
 export class ActOneBeats {
   readonly progress: VigilProgress;
   readonly arrival: ArrivalProgress;
-  private readonly note = new DocumentReader(ARRIVAL_NOTE, "Mak Yey’s instructions");
+  private readonly note = new DocumentReader(ARRIVAL_NOTE, "Yay Mey’s instructions");
   private bell = new PhoneBell(null);
   /**
    * After the footsteps cross the floor above the funeral (A2-01), the telephone up in the
@@ -56,6 +52,7 @@ export class ActOneBeats {
   private lateCall = new PhoneBell(null);
   private lateCallIn = -1;
   private line: StaticSound | null = null;
+  private phoneClick: StaticSound | null = null;
   private readonly sok: VillageDoor;
   private readonly shed: VillageDoor;
   private readonly flames;
@@ -92,7 +89,9 @@ export class ActOneBeats {
       const marker = area.level.interactables.find((m) => m.name === id);
       if (!marker) throw new Error(`[Act I] missing ${id}`);
       // Sok's study lies west of its door; the tool shed north of its own.
-      return new VillageDoor(game.scene, marker, collider, lock, -1);
+      // Both hang off the far jamb: the other way round the study's door would cover the loose
+      // plank beside the desk, and the shed's would stand in front of Kanha's photograph.
+      return new VillageDoor(game.scene, marker, collider, lock, 1, true);
     };
     this.sok = door("interact_door_sok", "col_door_sok", "door_sok_padlock");
     this.shed = door("interact_shed_door", "col_shed_door", "shed_padlock");
@@ -112,22 +111,24 @@ export class ActOneBeats {
     if (!audio || this.game.scene.isDisposed) return;
     const rate = audio.context.sampleRate;
     const at = this.sok.marker.position;
-    const [recRing, recCreak, recStep1, recStep2] = await Promise.all([
+    const [recRing, recCreak, recStep1, recStep2, recStep3] = await Promise.all([
       audio.load(ep1AudioUrls("sfx_ep1_studio_phone_ring")),
-      audio.load(ep1AudioUrls("sfx_ep1_studio_creak_1")),
-      audio.load(ep1AudioUrls("sfx_ep1_preay_step_1")),
-      audio.load(ep1AudioUrls("sfx_ep1_preay_step_2")),
+      audio.load(ep1AudioUrls("sfx_ep1_house_creak_1")),
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_wood_1")),
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_wood_2")),
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_wood_3")),
     ]);
     if (this.game.scene.isDisposed) return;
     const yieldSlice = () => new Promise<void>((r) => setTimeout(r, 0));
-    const stepClips = [recStep1, recStep2, recStep1];
+    const stepClips = [recStep1, recStep2, recStep3];
     const lineBuf = audio.buffer(lineStatic(rate, seededRandom(97)), rate);
+    const clickBuf = audio.buffer(pickUp(rate, seededRandom(98)), rate);
     await yieldSlice();
     if (this.game.scene.isDisposed) return;
     const gustBuf = audio.buffer(coldGust(rate, seededRandom(91)), rate);
     await yieldSlice();
     if (this.game.scene.isDisposed) return;
-    const [ring, line, gust, creak, ...steps] = await Promise.all([
+    const [ring, line, phoneClick, gust, creak, ...steps] = await Promise.all([
       audio.spatialSound(
         "arrival_phone_ring",
         recRing ?? audio.buffer(phoneRing(rate, seededRandom(96)), rate),
@@ -142,6 +143,18 @@ export class ActOneBeats {
         volume: 0.14,
         loop: true,
       }),
+      audio.spatialSound(
+        "arrival_phone_pickup",
+        clickBuf,
+        "sfx",
+        this.arrivalModels.phone.position,
+        {
+          distanceModel: "linear",
+          minDistance: 1.5,
+          maxDistance: 8,
+          volume: 0.72,
+        },
+      ),
       audio.spatialSound("cold_gust", gustBuf, "threat", CP2_FEET.add(new Vector3(0, 1.5, -2)), {
         minDistance: 5,
         volume: 0.8,
@@ -164,26 +177,46 @@ export class ActOneBeats {
       ),
     ]);
     if (this.game.scene.isDisposed) return;
+    this.bell.stop();
     this.bell = new PhoneBell(ring);
     this.lateCall = new PhoneBell(ring, 4, Number.POSITIVE_INFINITY);
     this.line = line;
+    this.phoneClick = phoneClick;
     this.gust = gust;
     this.creak = creak;
     this.steps.push(...steps);
-    if (this.wantBell && !this.arrival.called && !this.busy) this.bell.start();
+    if (this.wantBell && !this.arrival.called && !this.busy && this.shouldRingNow()) {
+      this.bell.start();
+    }
   }
 
   async begin(): Promise<void> {
     this.started = true;
-    // The driver has already left at the end of TaxiRide; mark arrival road done without re-playing a drop-off exchange.
-    if (!this.game.flags.get("ep1.arrival.road", false)) {
+    // The driver has already left at the end of TaxiRide; let Sora take in the lit, empty roadside shops.
+    // Check a dedicated `roadSpoken` flag so arriving from TaxiRide (which marks `ep1.arrival.road`
+    // for hint/checkpoint continuity) still lets Sora speak her roadside observation once.
+    const onRoad = !this.game.flags.get("ep1.puzzle.gate.open", false);
+    if (!this.game.flags.get("ep1.arrival.roadSpoken", false) && onRoad) {
       if (ARRIVAL.road.length) await this.dialogue(ARRIVAL.road);
+      this.game.flags.set("ep1.arrival.road", true);
+      this.game.flags.set("ep1.arrival.roadSpoken", true);
+      void this.voice?.say("E1-A1-01-ROAD");
+    } else if (!this.game.flags.get("ep1.arrival.road", false)) {
       this.game.flags.set("ep1.arrival.road", true);
     }
     if (!this.arrival.called) {
       this.wantBell = true;
-      this.bell.start();
+      if (this.shouldRingNow()) this.bell.start();
     }
+  }
+
+  /** Wait until Sora is inside the farmstead gate so the house phone never double-rings across arrival. */
+  private shouldRingNow(): boolean {
+    return (
+      !this.game.flags.get("ep1.village.puzzlesActive", false) ||
+      this.game.flags.get("ep1.puzzle.gate.open", false) ||
+      this.game.player.feet.z < 36
+    );
   }
 
   update(dt: number): void {
@@ -207,6 +240,15 @@ export class ActOneBeats {
     ) {
       this.progress.update(dt * 12);
     }
+    if (
+      this.wantBell &&
+      !this.bell.active &&
+      !this.arrival.called &&
+      !this.busy &&
+      this.shouldRingNow()
+    ) {
+      this.bell.start();
+    }
     this.bell.update(dt);
     this.lateCall.update(dt);
     if (this.lateCallIn > 0) {
@@ -220,7 +262,7 @@ export class ActOneBeats {
     const game = this.game;
     const feet = game.player.feet;
     this.arrivalModels.updateTelephoneCord(game.hands.phoneCordPoint);
-    // A1-02: let the first view of the house breathe without taking movement or look.
+    // A1-02: first view of the family house and funeral tent.
     if (
       !game.cutscene &&
       !game.flags.get("ep1.arrival.courtyard", false) &&
@@ -271,31 +313,51 @@ export class ActOneBeats {
     return inFuneralRoom(this.game.player.feet);
   }
 
-  /** Both relatives speak through the hall telephone; an interrupted call can be replayed. */
+  /** The family's call has been taken: the telephone has nothing more to say. */
+  get phoneAnswered(): boolean {
+    return this.arrival.called;
+  }
+
+  /** Both relatives speak through the hall telephone; paced naturally like the Studio call. */
   private async call(): Promise<void> {
     if (this.busy || this.arrival.called) return;
     this.busy = true;
     this.wantBell = false;
+    this.game.hints.hide();
     this.bell.stop();
-    this.line?.play();
+    this.voice?.stop(true);
     this.arrivalModels.receiver.setEnabled(false);
     this.game.hands.holdPhone(true);
+    this.phoneClick?.play();
     try {
-      await this.dialogue(ARRIVAL.greeting, async () => {
-        await this.pauseBeat(0.5);
-        await this.speakLines(ARRIVAL.vuthy);
-        await this.pauseBeat(0.5);
-        await this.speakLines(ARRIVAL.duties);
-        await this.pauseBeat(0.32);
-        await this.betel.ask(true);
-        await this.pauseBeat(0.32);
-        await this.sayLine(ARRIVAL_CLOSING);
-      });
+      await this.dialogue(
+        [],
+        async () => {
+          // Match Studio's natural handset lift & line-connect pause before Vuthy starts speaking.
+          await this.pauseBeat(0.42);
+          this.line?.play();
+          await this.pauseBeat(0.82);
+          await this.speakLines(ARRIVAL.greeting, true);
+          await this.pauseBeat(0.18);
+          await this.speakLines(ARRIVAL.vuthy, true);
+          await this.pauseBeat(0.18);
+          await this.speakLines(ARRIVAL.duties, true);
+          await this.pauseBeat(0.16);
+          await this.betel.ask(true, true);
+          await this.pauseBeat(0.16);
+          await this.sayLine(ARRIVAL_CLOSING_REPLY, true);
+          await this.pauseBeat(0.16);
+          await this.sayLine(ARRIVAL_CLOSING, true);
+          await this.pauseBeat(0.32);
+        },
+        true,
+      );
       this.arrival.finishCall();
       this.game.hints.show("note.arrivalMatches", 8);
       await this.saveProgress();
     } finally {
       this.line?.stop();
+      this.phoneClick?.play();
       this.arrivalModels.receiver.setEnabled(true);
       this.game.hands.holdPhone(false);
       this.busy = false;
@@ -320,14 +382,18 @@ export class ActOneBeats {
     });
   }
 
-  private async dialogue(lines: VillageLine[], extra?: () => Promise<void>): Promise<void> {
+  private async dialogue(
+    lines: VillageLine[],
+    extra?: () => Promise<void>,
+    tight = false,
+  ): Promise<void> {
     const game = this.game;
     game.cutscene = true;
     game.gated.holdStill = true;
     game.satchel.close();
     if (game.sketchbook?.isOpen) game.sketchbook.toggle();
     try {
-      await this.speakLines(lines);
+      await this.speakLines(lines, tight);
       await extra?.();
     } finally {
       game.gated.holdStill = false;
@@ -335,15 +401,15 @@ export class ActOneBeats {
     }
   }
 
-  private async speakLines(lines: readonly VillageLine[]): Promise<void> {
+  private async speakLines(lines: readonly VillageLine[], tight = false): Promise<void> {
     for (let i = 0; i < lines.length; i++) {
-      await this.sayLine(lines[i]);
-      if (i < lines.length - 1) await this.pauseBeat(0.28);
+      await this.sayLine(lines[i], tight);
+      if (i < lines.length - 1) await this.pauseBeat(tight ? 0.14 : 0.28);
     }
   }
 
-  private sayLine(line: VillageLine): Promise<void> {
-    if (this.voice) return this.voice.say(line.id as VillageLineId);
+  private sayLine(line: VillageLine, tight = false): Promise<void> {
+    if (this.voice) return this.voice.say(line.id as VillageLineId, tight ? { tight: true } : {});
     const speaker = villageSpeakerName(line.speaker, language);
     const text = language === "km" ? line.km : line.text;
     return this.game.subtitles.say(speaker, text, line.seconds);
@@ -455,9 +521,14 @@ export class ActOneBeats {
       const sound = this.steps[k % Math.max(1, this.steps.length)];
       if (sound) {
         sound.spatial.position = at;
+        sound.spatial.update?.();
         sound.play();
       }
       if (k === 0) this.creak?.play();
+      // Let the upstairs footsteps finish first before Sora reacts.
+      if (k === timing.stepTimes.length - 1) {
+        void this.voice?.say("E1-A2-01-1", { delaySeconds: 0.7 });
+      }
     }
     if (t < timing.endSeconds) return;
     this.opening = -1;
@@ -469,8 +540,6 @@ export class ActOneBeats {
     this.game.gated.holdStill = false;
     this.game.cutscene = false;
     this.game.bus.emit("sequence:end", { id: "A2-01" });
-    void this.sayLine(VILLAGE_DIALOGUE["E1-A2-01-1"]);
-    if (!this.game.flags.get("ep1.haunt.lateCall", false)) this.lateCallIn = 4.5;
     this.entries.push("SB-A2-01");
     this.game.hints.show("note.upstairs", 6);
     void this.saveProgress();

@@ -26,8 +26,8 @@ describe("studio prologue dialogue", () => {
 
   it("localizes Studio speaker names for English and Khmer subtitles", () => {
     expect(studioSpeakerName("Sora", "en")).toBe("Sora");
-    expect(studioSpeakerName("Yay Mey", "en")).toBe("Yay Mey");
+    expect(studioSpeakerName("Vuthy", "en")).toBe("Vuthy");
     expect(studioSpeakerName("Sora", "km")).toBe("សូរ៉ា");
-    expect(studioSpeakerName("Yay Mey", "km")).toBe("យាយម៉ី");
+    expect(studioSpeakerName("Vuthy", "km")).toBe("បងវុទ្ធី");
   });
 });

@@ -27,22 +27,25 @@ export class StalkerVoice {
     const rate = audio.context.sampleRate;
     const at = Vector3.Zero();
 
-    // Her breath, a breath drawn in as she stops to listen, her bare feet in the mud.
-    const [recBreath, recSniff, recSplash] = await Promise.all([
+    // Her breath, a breath drawn in as she stops to listen, and realistic soft wet mud bare-foot drags.
+    const [recBreath, recSniff, recMud1, recMud2, recMud3] = await Promise.all([
       audio.load(ep1AudioUrls("sfx_ep1_preay_breath_1")),
       audio.load(ep1AudioUrls("sfx_ep1_preay_breath_2")),
-      audio.load(ep1AudioUrls("sfx_ep1_taxi_mud_splash_1")),
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_mud_1")),
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_mud_2")),
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_mud_3")),
     ]);
+    const mudClips = [recMud1, recMud2, recMud3];
 
     for (let k = 0; k < 3; k++) {
       const drag = await audio.spatialSound(
         `${name}_drag_${k}`,
-        recSplash ?? audio.buffer(wetStep(rate, seededRandom(seed + k)), rate),
+        mudClips[k] ?? audio.buffer(wetStep(rate, seededRandom(seed + k)), rate),
         "threat",
         at,
-        { panning: "HRTF", minDistance: 2, maxDistance: 28, volume: this.volume * 0.62 },
+        { panning: "HRTF", minDistance: 2, maxDistance: 26, volume: this.volume * 0.62 },
       );
-      drag.playbackRate = 0.78 + k * 0.06;
+      drag.playbackRate = 0.88 + k * 0.05;
       this.drags.push(drag);
     }
 
@@ -67,6 +70,7 @@ export class StalkerVoice {
     const drag = this.drags[this.next++ % Math.max(1, this.drags.length)];
     if (!drag) return;
     drag.spatial.position = feet.add(new Vector3(0, 0.05, 0));
+    drag.spatial.update?.();
     drag.play();
   }
 
@@ -80,8 +84,9 @@ export class StalkerVoice {
     }
     const headPos = feet.add(new Vector3(0, HEAD, 0));
     breath.spatial.position = headPos;
-    breath.volume = this.volume * (0.55 + 0.55 * urgency) * Math.max(0, Math.min(1, presence));
-    breath.playbackRate = 0.92 + 0.36 * urgency;
+    breath.spatial.update?.();
+    breath.volume = this.volume * (0.52 + 0.45 * urgency) * Math.max(0, Math.min(1, presence));
+    breath.playbackRate = 0.92 + 0.3 * urgency;
     if (!this.breathing) breath.play();
     this.breathing = true;
     // Only her breath: no throat rattle, however hard she hurries (Nov 29, 2026).
@@ -91,6 +96,7 @@ export class StalkerVoice {
     const pos = feet.add(new Vector3(0, HEAD - 0.1, 0));
     if (this.sniffSound) {
       this.sniffSound.spatial.position = pos;
+      this.sniffSound.spatial.update?.();
       this.sniffSound.play();
     }
   }

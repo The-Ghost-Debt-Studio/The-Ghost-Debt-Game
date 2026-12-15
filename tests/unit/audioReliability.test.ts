@@ -71,4 +71,31 @@ describe("AudioSystem mix balance and reliability helpers", () => {
     expect(spam).toBeNull();
     expect(idle.play).toHaveBeenCalledTimes(1);
   });
+
+  it("suppresses soraGasp when suppressVoiceSfx signals active dialogue", () => {
+    const mockAudio = { setAmbienceDuck: vi.fn() } as unknown as AudioSystem;
+    const va = new VillageAudio(mockAudio);
+    const voice = {
+      state: SoundState.Stopped,
+      volume: 1,
+      playbackRate: 1,
+      spatial: { position: Vector3.Zero(), update: vi.fn() },
+      play: vi.fn(),
+      stop: vi.fn(),
+    };
+    (va as unknown as { pools: Map<string, unknown> }).pools.set("soraGasp", {
+      voices: [voice],
+      baseVolume: 0.72,
+      lastIndex: -1,
+      lastPlayedMs: -Infinity,
+      minGapMs: 0,
+    });
+    va.suppressVoiceSfx = () => true;
+    expect(va.play("soraGasp", new Vector3(0, 1, 0))).toBeNull();
+    expect(voice.play).not.toHaveBeenCalled();
+
+    va.suppressVoiceSfx = () => false;
+    expect(va.play("soraGasp", new Vector3(0, 1, 0))).toBe(voice);
+    expect(voice.play).toHaveBeenCalledTimes(1);
+  });
 });

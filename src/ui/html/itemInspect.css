@@ -1,0 +1,47 @@
+/* 3D Satchel item examination overlay (ItemInspectScreen.ts), extending gateLock.css's
+   borderless smoke presentation. */
+.item-inspect-screen {
+  cursor: grab;
+}
+
+.item-inspect-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.item-inspect-note {
+  max-width: 58ch;
+  font-size: 1.05em;
+  line-height: 1.45;
+  color: var(--ui-text);
+  text-wrap: balance;
+}
+
+.item-inspect-usage {
+  max-width: 62ch;
+  font-size: 0.9em;
+  line-height: 1.4;
+  color: var(--ui-quiet);
+  text-wrap: balance;
+}
+
+.item-inspect-actions {
+  margin-top: 8px;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.item-inspect-zoom {
+  min-width: 2.6rem;
+  padding-inline: 0.7rem;
+  font-size: 1.15em;
+  line-height: 1;
+}
+
+@media (max-height: 620px) {
+  .item-inspect-usage {
+    display: none;
+  }
+}

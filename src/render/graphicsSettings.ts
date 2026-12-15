@@ -25,8 +25,11 @@ export interface GraphicsSettings {
   /** The player's own choice per effect; absent keeps the preset's. Cleared when the preset changes. */
   effects: Partial<Record<EffectKey, boolean>>;
   headBob: boolean;
-  /** Dread tremor and full-strength scare jolts; off is reduced camera motion. */
-  cameraShake: boolean;
+  /**
+   * Lets scares and dread shake the view. Off unless asked for: a haunting never moves Sora's
+   * eyes (the user, Dec 13, 2026). Not the old `cameraShake`, which was saved as on for everyone.
+   */
+  scareShake: boolean;
   showFps: boolean;
 }
 
@@ -37,7 +40,7 @@ export const DEFAULT_GRAPHICS: Readonly<GraphicsSettings> = Object.freeze({
   frameCap: "auto",
   effects: {},
   headBob: true,
-  cameraShake: true,
+  scareShake: false,
   showFps: false,
 });
 
@@ -68,7 +71,7 @@ export function parseGraphics(raw: unknown): GraphicsSettings {
       : DEFAULT_GRAPHICS.frameCap,
     effects,
     headBob: bool("headBob"),
-    cameraShake: bool("cameraShake"),
+    scareShake: bool("scareShake"),
     showFps: bool("showFps"),
   };
 }

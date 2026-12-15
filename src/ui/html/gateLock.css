@@ -1,0 +1,220 @@
+/* The gate's lock held close (GateLockScreen.ts): the brass is drawn by the game behind this
+   screen; here are only the words, the arrows and the dark at the edges. */
+.gl-screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--ui-z-menu);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  color: var(--ui-text);
+  font: 500 1rem / 1.5 var(--ui-font-body);
+  text-shadow: var(--ui-smoke-shadow);
+}
+/* Black until the lock has been drawn once, then the lamp comes up on it. */
+.gl-screen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ui-bg);
+  transition: opacity 450ms;
+  pointer-events: none;
+}
+.gl-ready::before {
+  opacity: 0;
+}
+.gl-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 62% 70% at 50% 46%, transparent 45%, rgb(4 4 4 / 0.82) 100%),
+    linear-gradient(rgb(4 4 4 / 0.72), transparent 26%, transparent 60%, rgb(4 4 4 / 0.86) 88%);
+}
+.gl-screen p,
+.gl-screen h2 {
+  margin: 0;
+}
+.gl-words,
+.gl-arrow {
+  position: absolute;
+  transition: opacity 250ms;
+}
+.gl-words {
+  pointer-events: none;
+}
+.gl-words button {
+  pointer-events: auto;
+}
+
+.gl-head {
+  top: 22px;
+  left: 0;
+  right: 0;
+  text-align: center;
+}
+.gl-place {
+  color: var(--ui-ochre);
+}
+.gl-title {
+  font: 700 2.125em/1.15 var(--ui-font-tape);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.gl-title:lang(km) {
+  line-height: 1.5;
+}
+
+/* What each shop gave away, under the wheel it belongs to. */
+.gl-clue {
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 0.9375em;
+  line-height: 1.4;
+  opacity: 0.78;
+}
+.gl-clue.gl-on {
+  opacity: 1;
+}
+.gl-clue b {
+  display: block;
+  font-weight: 500;
+  color: var(--ui-ochre);
+}
+.gl-clue span {
+  display: block;
+  text-wrap: balance;
+}
+.gl-missing :is(b, span) {
+  color: var(--ui-quiet);
+}
+.gl-missing span {
+  font-style: italic;
+}
+
+.gl-arrow {
+  width: 64px;
+  height: 44px;
+  margin: -22px 0 0 -32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.gl-arrow svg {
+  width: 26px;
+  height: 14px;
+  fill: none;
+  stroke: var(--ui-ochre);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 3px #000);
+}
+.gl-arrow:focus-visible {
+  outline: 2px solid var(--ui-ochre);
+  outline-offset: -6px;
+}
+
+.gl-foot {
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  padding-inline: 16px;
+  text-align: center;
+}
+.gl-status {
+  min-height: 1.6em;
+  font-size: 1.125em;
+  color: var(--ui-warning);
+}
+.gl-opened .gl-status {
+  color: var(--ui-ochre);
+}
+.gl-actions {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin: 6px 0 10px;
+}
+.gl-screen .gl-how {
+  max-width: 74ch;
+  margin-inline: auto;
+  font-size: 0.9375em;
+}
+.gl-keys {
+  font-size: 0.875em;
+  color: var(--ui-quiet);
+}
+.gl-reading {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+/* Turned round, or open: nothing to read the numbers by. */
+.gl-turned :is(.gl-clue, .gl-arrow),
+.gl-opened :is(.gl-clue, .gl-arrow) {
+  opacity: 0;
+  pointer-events: none;
+}
+.gl-opened :is(.gl-actions, .gl-how, .gl-keys) {
+  visibility: hidden;
+}
+
+/* Small screens show the chosen wheel's clue alone. */
+.gl-one .gl-clue:not(.gl-on) {
+  display: none;
+}
+.gl-tall:has(.gl-status:not(:empty)) .gl-clue {
+  opacity: 0;
+}
+@media (hover: none) {
+  .gl-keys {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .gl-head {
+    top: 10px;
+  }
+  .gl-title {
+    font-size: 1.75em;
+  }
+  .gl-keys {
+    display: none;
+  }
+  .gl-how {
+    text-wrap: balance;
+  }
+}
+@media (max-height: 760px) {
+  .gl-keys {
+    display: none;
+  }
+}
+@media (max-height: 620px) {
+  .gl-how,
+  .gl-place {
+    display: none;
+  }
+  .gl-foot {
+    bottom: 6px;
+  }
+  .gl-head {
+    top: 6px;
+  }
+  .gl-title {
+    font-size: 1.5em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gl-screen::before,
+  .gl-words,
+  .gl-arrow {
+    transition: none;
+  }
+}

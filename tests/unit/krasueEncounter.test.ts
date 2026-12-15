@@ -135,6 +135,20 @@ describe("Rice-Field KrasueEncounter integration", () => {
     r.encounter.stop();
   });
 
+  it("never speaks the green-light paddy sighting line while Sora is indoors", async () => {
+    const r = await rig();
+    // Place Sora inside the upstairs main house looking toward the drifting Krasue outside.
+    r.game.player.feet.set(0, 2.5, -14);
+    r.game.camera.globalPosition.set(0, 4.08, -14);
+    r.encounter.summon(3); // yard_edge_flyby passes ~12–15 m away outside the house
+    r.tick(2.5);
+    const spoken = r.game.subtitles.say.mock.calls.map((c: unknown[]) =>
+      typeof c[1] === "string" ? c[1] : "",
+    );
+    expect(spoken.some((text) => /green light/i.test(text))).toBe(false);
+    r.encounter.stop();
+  });
+
   it("silences spatial hum immediately when tab is hidden", async () => {
     const r = await rig();
     r.encounter.summon(0);
@@ -276,6 +290,53 @@ describe("Rice-Field KrasueEncounter integration", () => {
     }
     expect(r.encounter.brain.state).toBe("hunting");
     expect(r.villageAudio.play).toHaveBeenCalled();
+    r.encounter.stop();
+  });
+
+  it("feeds at the stupas until Sora's offering there, and is driven off by it for good", async () => {
+    const r = await rig();
+    const stand = (z: number) => {
+      r.game.player.feet.set(25, 0, z);
+      r.game.camera.globalPosition.set(25, 1.58, z);
+    };
+    r.flagValues.set("ep1.puzzle.ward.stupas", false);
+    stand(-34);
+    r.tick(0.2);
+    expect(r.encounter.brain.feasting).toBe(true);
+    expect(r.encounter.danger).toBe(0);
+    expect(r.encounter.banner).toBeUndefined();
+
+    // Sora bends over the altar: it goes quiet, and nothing moves until she looks up.
+    stand(-45.6);
+    for (let i = 0; i < 300; i++) r.encounter.update(1 / 60, true, true);
+    expect(r.encounter.brain.feast.phase).toBe("hushed");
+
+    r.flagValues.set("ep1.puzzle.ward.stupas", true);
+    r.tick(0.1);
+    expect(r.encounter.brain.state).toBe("retreating");
+    expect(r.encounter.brain.repels).toBe(1);
+    expect(r.villageAudio.playScare).toHaveBeenCalledWith("krasueAttack", expect.any(Vector3));
+
+    stand(-10);
+    r.encounter.reset();
+    r.tick(60);
+    r.encounter.reset();
+    stand(-34);
+    r.tick(1);
+    expect(r.encounter.brain.feasting).toBe(false);
+    r.encounter.stop();
+  });
+
+  it("is not at the stupas before the gate is open, nor when Sora starts right beside them", async () => {
+    const r = await rig();
+    r.flagValues.set("ep1.puzzle.gate.open", false);
+    r.game.player.feet.set(25, 0, -34);
+    r.tick(0.5);
+    expect(r.encounter.brain.feasting).toBe(false);
+    r.flagValues.set("ep1.puzzle.gate.open", true);
+    r.game.player.feet.set(25, 0, -45.5);
+    r.tick(0.5);
+    expect(r.encounter.brain.feasting).toBe(false);
     r.encounter.stop();
   });
 });

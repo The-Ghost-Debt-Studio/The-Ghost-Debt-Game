@@ -56,10 +56,10 @@ it("renders the same current-position map in the physical and readable views", (
   expect(studio.shapes.find((s) => s.kind === "you")).toMatchObject({ x: -3, y: -0.7 });
   expect(mapSvg(studio)).toContain('cx="-3" cy="-0.7"');
   flags.set("ep1.checkpoint", "CP1");
-  const village = notebookContent(flags, inventory, new Set(), { x: 0, y: 0, z: 35 }, "").map;
+  const village = notebookContent(flags, inventory, new Set(), { x: 3, y: 0, z: 50 }, "").map;
   expect(village.title).toContain("Approach");
-  expect(village.shapes.find((s) => s.kind === "you")).toMatchObject({ x: 35, y: 0 });
-  expect(mapSvg(village)).toContain('cx="35" cy="0"');
+  expect(village.shapes.find((s) => s.kind === "you")).toMatchObject({ x: -3, y: 50 });
+  expect(mapSvg(village)).toContain('cx="-3" cy="50"');
 });
 
 it("keeps the recorded night circles available to both presentations", () => {
@@ -67,17 +67,26 @@ it("keeps the recorded night circles available to both presentations", () => {
   expect(content.nights).toEqual(["pencil", "pencil", "ink", "empty", "empty", "empty", "empty"]);
 });
 
-it("keeps the village plan and player in the same landscape coordinate system", () => {
+it("shows the farm north up with the player where the world has them, the house indoors", () => {
   const flags = new Flags();
   flags.set("ep1.checkpoint", "CP1");
-  const map = notebookContent(flags, new Inventory(), new Set(), { x: 4, y: 3, z: -16 }, "").map;
-  expect(map.bounds[2]).toBeGreaterThan(map.bounds[3]);
-  expect(map.shapes.find((s) => s.kind === "you")).toMatchObject({ x: 16, y: 4 });
-  expect(map.shapes.find((s) => s.kind === "rect" && s.walls)).toMatchObject({
-    x: 11,
-    y: -6,
-    w: 12,
-    h: 12,
-  });
-  expect(mapSvg(map)).toContain('cx="16" cy="4"');
+  const at = (x: number, y: number, z: number) =>
+    notebookContent(flags, new Inventory(), new Set(), { x, y, z }, "").map;
+  const label = (map: ReturnType<typeof at>, text: string) =>
+    map.shapes.find((s) => s.kind === "label" && s.text === text) as { x: number; y: number };
+
+  const farm = at(4, 0, -16);
+  expect(farm.title).toContain("farmstead");
+  // The world's +x is west: the kitchen house is on the left, the rice barn on the right.
+  expect(farm.shapes.find((s) => s.kind === "you")).toMatchObject({ x: -4, y: -16 });
+  expect(label(farm, "Kitchen house").x).toBeLessThan(-15);
+  expect(label(farm, "Servants’ hut").x).toBeLessThan(-30);
+  expect(label(farm, "Rice barn").x).toBeGreaterThan(15);
+  expect(label(farm, "Stupas").y).toBeLessThan(label(farm, "HOUSE").y);
+  expect(mapSvg(farm)).toContain('cx="-4" cy="-16"');
+
+  const house = at(4, 2.5, -16);
+  expect(house.title).toContain("house");
+  expect(label(house, "Parlour").x).toBeGreaterThan(0);
+  expect(house.shapes.find((s) => s.kind === "you")).toMatchObject({ x: -4, y: -16 });
 });

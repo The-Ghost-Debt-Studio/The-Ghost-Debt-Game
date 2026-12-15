@@ -18,11 +18,33 @@ export const VILLAGE_NIGHT: Look = {
   // Cool moonlit indigo-slate mist so silhouettes, stupas, stilt houses and trails read clearly at night.
   fogAmbient: [0.024, 0.032, 0.048],
   clearColor: [0.012, 0.017, 0.026],
-  skyIntensity: 0.42,
+  // Barely there: the sky's light casts no shadows, so any more turns the leaves daylight
+  // green and washes out the blue night vision. The night was judged while most meshes had
+  // no light slot left for the sky; at the 0.42 set then, now that it reaches them all, the
+  // paths were 1.5 to 2.5 times as bright (December 2026).
+  skyIntensity: 0.04,
   moonIntensity: 0.29,
   nightSightRange: 7.2,
   nightSightIntensity: 2.15,
 };
+
+/** Shut in a wardrobe, looking out between its slats: the room before her, dim but whole. */
+export const SLATS = { sightRange: 7.5, sight: 2.6, exposure: 1.35 } as const;
+
+/**
+ * With her lamp out (the user, December 2026: "user can even play without lamp"). Her eyes
+ * used to open as the lamp went out, until the dark was easier to see in than the lamplight.
+ * Now they find only what is close enough to touch: enough to hide, to creep along a wall
+ * and to reach for the matches, never enough to search a room or cross the yard by.
+ */
+export const LAMP_OUT = {
+  /** How far (m) shapes still show about her. */
+  sightRange: 3.4,
+  /** Of the night sight's strength, the share left. */
+  sight: 0.5,
+  /** The eye's exposure against the lamplit one. */
+  exposure: 0.86,
+} as const;
 
 /**
  * The night grade with warm shadows: candlelit browns where the night has blue-teal.

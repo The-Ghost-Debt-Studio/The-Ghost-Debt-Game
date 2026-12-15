@@ -5,7 +5,11 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
+import { PhysicsShapeType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
+import { PhysicsAggregate } from "@babylonjs/core/Physics/v2/physicsAggregate";
 import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import "@babylonjs/core/Physics/joinedPhysicsEngineComponent";
 import { addStaticBox, GRAVITY } from "@/core/physics";
@@ -17,11 +21,12 @@ import type { MoveIntent } from "@/player/movement";
 /** Walks forward while `walk` is set; never looks. */
 class Script implements InputSource {
   walk = false;
+  crouch = false;
   readMove(out: MoveIntent): MoveIntent {
     out.x = 0;
     out.z = this.walk ? 1 : 0;
     out.hurry = false;
-    out.crouch = false;
+    out.crouch = this.crouch;
     return out;
   }
   consumeLook(out: { yaw: number; pitch: number }): void {
@@ -36,7 +41,29 @@ afterEach(() => {
   for (const engine of engines.splice(0)) engine.dispose();
 });
 
-async function setup() {
+/** The village's ground: hollows and small bumps, with a row of house posts standing in it. */
+function unevenGround(scene: Scene): void {
+  const ground = CreateGround(
+    "ground",
+    { width: 24, height: 24, subdivisions: 40, updatable: true },
+    scene,
+  );
+  const at = ground.getVerticesData(VertexBuffer.PositionKind)!;
+  for (let i = 0; i < at.length; i += 3)
+    at[i + 1] =
+      0.05 * Math.sin(at[i] * 1.7) * Math.cos(at[i + 2] * 1.3) +
+      0.012 * Math.sin(at[i] * 5.1 + at[i + 2] * 4.3);
+  ground.updateVerticesData(VertexBuffer.PositionKind, at);
+  ground.refreshBoundingInfo();
+  new PhysicsAggregate(ground, PhysicsShapeType.MESH, { mass: 0, friction: 0.8 }, scene);
+  for (let x = -9; x <= 9; x += 3) {
+    const post = CreateBox("post", { width: 0.3, depth: 0.3, height: 3 }, scene);
+    post.position.set(x, 1.5, 6);
+    addStaticBox(post, "teak");
+  }
+}
+
+async function setup(uneven = false) {
   const engine = new NullEngine();
   engines.push(engine);
   engine.getDeltaTime = () => 1000 / 60;
@@ -45,9 +72,12 @@ async function setup() {
   const havok = await HavokPhysics({ wasmBinary: new Uint8Array(wasm).buffer });
   scene.enablePhysics(GRAVITY.clone(), new HavokPlugin(false, havok));
   scene.getPhysicsEngine()!.setTimeStep(1 / 60);
-  const floor = CreateBox("floor", { width: 20, depth: 20, height: 0.2 }, scene);
-  floor.position.y = -0.1;
-  addStaticBox(floor, "teak");
+  if (uneven) unevenGround(scene);
+  else {
+    const floor = CreateBox("floor", { width: 20, depth: 20, height: 0.2 }, scene);
+    floor.position.y = -0.1;
+    addStaticBox(floor, "teak");
+  }
   const camera = new UniversalCamera("eye", new Vector3(0, 1.6, 0), scene);
   scene.activeCamera = camera;
   const input = new Script();
@@ -81,6 +111,19 @@ describe("PlayerController on flat ground (real Havok)", () => {
     }
     for (const speed of steps) expect(speed).toBeCloseTo(DEFAULT_PLAYER_CONFIG.walkSpeed, 2);
   });
+
+  it("covers the same ground a second when the game runs slowly", async () => {
+    // Upstairs at 20 fps she ran at two thirds of her pace, and what chased her did not.
+    for (const fps of [60, 30, 20, 12]) {
+      const { scene, input, player } = await setup();
+      scene.getEngine().getDeltaTime = () => 1000 / fps;
+      input.walk = true;
+      for (let frame = 0; frame < fps; frame++) scene.render();
+      const from = player.feet.z;
+      for (let frame = 0; frame < fps; frame++) scene.render();
+      expect(player.feet.z - from).toBeCloseTo(DEFAULT_PLAYER_CONFIG.walkSpeed, 1);
+    }
+  });
 });
 
 describe("PlayerController camera at rest (TAA needs an exactly still camera)", () => {
@@ -96,6 +139,34 @@ describe("PlayerController camera at rest (TAA needs an exactly still camera)", 
     expect(moved.filter(Boolean)).toHaveLength(0);
   });
 
+  it("stays exactly still for as long as she stands or holds C, on uneven ground and by a post", async () => {
+    const { scene, camera, player, input } = await setup(true);
+    const spots = [-9, -6, -3, 0, 3, 6, 9].flatMap((x) => [
+      [x + 0.36, 6],
+      [x + 0.1, 6],
+      [x + 0.2, 6.3],
+      [x + 1, 1],
+    ]);
+    const restless: string[] = [];
+    for (const [x, z] of spots) {
+      input.crouch = false;
+      scene.render();
+      player.teleport(new Vector3(x, 0.12, z));
+      for (let frame = 0; frame < 120; frame++) scene.render();
+      for (const crouch of [false, true]) {
+        input.crouch = crouch;
+        for (let frame = 0; frame < 180; frame++) scene.render();
+        let moved = 0;
+        for (let frame = 0; frame < 300; frame++) {
+          scene.render();
+          if (camera.hasMoved) moved++;
+        }
+        if (moved) restless.push(`${x},${z} ${crouch ? "crouched" : "standing"}: ${moved}`);
+      }
+    }
+    expect(restless).toEqual([]);
+  }, 60000);
+
   it("still moves the camera smoothly while walking", async () => {
     const { scene, camera, input } = await setup();
     input.walk = true;
@@ -108,8 +179,21 @@ describe("PlayerController camera at rest (TAA needs an exactly still camera)", 
     expect(camera.position.z).toBeGreaterThan(1);
   });
 
+  it("never moves the view for a scare unless the player has asked for shake", async () => {
+    const { scene, camera, player } = await setup();
+    player.yaw = 0.7;
+    player.pitch = -0.1;
+    for (let i = 0; i < 90; i++) {
+      player.dreadTremor = 1;
+      if (i % 20 === 0) player.jolt(1.2);
+      scene.render();
+      expect(camera.rotation.asArray()).toEqual([-0.1, 0.7, 0]);
+    }
+  });
+
   it("keeps camera rotation rock-steady and bounded after jolt/tremor and stabilizeCamera()", async () => {
     const { scene, camera, player } = await setup();
+    player.scareShake = true;
     player.pitch = -DEFAULT_PLAYER_CONFIG.maxPitch;
     player.dreadTremor = 0.8;
     player.jolt(1.2);

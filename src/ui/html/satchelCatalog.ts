@@ -102,12 +102,12 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   barn_gate_key: {
     category: "keys",
     icon: ICONS.key,
-    usage: "Unlocks the iron padlock on the rice barn gate outside.",
+    usage: "Unlocks the iron padlock on the rice barn gate, in the east yard.",
   },
   drawer_key: {
     category: "keys",
     icon: ICONS.key,
-    usage: "Unlocks Uncle Sok’s top desk drawer inside his upstairs bedroom.",
+    usage: "Unlocks the desk drawer in Uncle Sok’s upstairs study.",
   },
   brass_key_bow: {
     category: "keys",
@@ -179,12 +179,12 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   well_water: {
     category: "offerings",
     icon: ICONS.bowl,
-    usage: "Offer at the Neak Ta land-guardian spirit shrine along the farmstead yard.",
+    usage: "Offer at the Neak Ta shrine just inside the south gate, near the well.",
   },
   sacred_thread: {
     category: "offerings",
     icon: ICONS.thread,
-    usage: "Bind around the ancestral stupas along the western orchard.",
+    usage: "Offer at the ancestral stupas, north-west, behind the house.",
   },
   ward_marigold: {
     category: "offerings",
@@ -194,14 +194,14 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   bronze_token: {
     category: "offerings",
     icon: ICONS.token,
-    usage: "Place into the brass funeral burner beneath the pavilion and strike a blessed match.",
+    usage: "Place in the main burner by the coffin, under the house, and strike a blessed match.",
   },
 
   // Episode 1 — Papers & Keepsakes
   letters: {
     category: "notes",
     icon: ICONS.letter,
-    usage: "Mak Yey’s packet from Battambang calling Sora home for the seventh-day vigil.",
+    usage: "Yay Mey’s packet from Kampong Speu calling Sora home for the seventh-day vigil.",
   },
   sok_journal: {
     category: "notes",
@@ -216,7 +216,7 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   torn_drawing_half: {
     category: "notes",
     icon: ICONS.pages,
-    usage: "Completes Mother’s betel tray sketch: Right — areca nuts · Front — incense.",
+    usage: "Part of Mother’s betel tray sketch: Right — areca nuts · Front — incense.",
   },
   seal_map: {
     category: "notes",
@@ -227,6 +227,42 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
     category: "notes",
     icon: ICONS.letter,
     usage: "Sealed with red thread and wax until the first seal breaks at dawn.",
+  },
+  tailor_slip: {
+    category: "notes",
+    icon: ICONS.pages,
+    usage:
+      "A 1920 tailoring receipt from the roadside salon: Kanha’s white dress was altered for a much smaller girl marked «ច».",
+  },
+  white_silk_sash: {
+    category: "offerings",
+    icon: ICONS.thread,
+    usage:
+      "Bring to the mossy paving stone beside the brick village well to leave a quiet offering for the unnamed girl.",
+  },
+  yaymey_cabinet_key: {
+    category: "keys",
+    icon: ICONS.key,
+    usage:
+      "Unlocks the antique oxblood lacquer keepsake box on the carved cabinet in Yay Mey’s upstairs room.",
+  },
+  household_tally: {
+    category: "notes",
+    icon: ICONS.pages,
+    usage:
+      "Read anytime to review Yay Mey’s 1920 household ledger, the loft dress-form note, and the 01:12 parlour clock clue.",
+  },
+  servant_hairpin: {
+    category: "offerings",
+    icon: ICONS.token,
+    usage:
+      "Bring with the damp white silk sash to the brick village well curb to remember the girl who had no funeral.",
+  },
+  wooden_comb: {
+    category: "offerings",
+    icon: ICONS.planks,
+    usage:
+      "Her carved wooden comb marked «ច». Lay it beside the brick village well with her silk sash to calm her anger.",
   },
 
   // Episode 2 — Whispering Pagoda
@@ -333,6 +369,21 @@ export function itemMeta(id?: string): SatchelItemMeta {
   return (id && SATCHEL_CATALOG[id]) || FALLBACK_META;
 }
 
+/** Local 3D-rendered portrait URL for any catalog item across Episodes 1–3. */
+export function itemImageUrl(id?: string): string | null {
+  if (!id || !(id in SATCHEL_CATALOG)) return null;
+  return `${import.meta.env.BASE_URL}assets/ui/satchel/${id}.webp`;
+}
+
 export function renderItemSvg(iconPaths: string): string {
   return `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths}</svg>`;
+}
+
+/** Renders the actual-look 3D item portrait when available, falling back to archival SVG. */
+export function renderItemVisual(id?: string): string {
+  const url = itemImageUrl(id);
+  if (url) {
+    return `<img class="satchel-item-img" src="${url}" alt="" aria-hidden="true" decoding="async" draggable="false" />`;
+  }
+  return renderItemSvg(itemMeta(id).icon);
 }

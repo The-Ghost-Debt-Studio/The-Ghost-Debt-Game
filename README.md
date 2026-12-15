@@ -106,7 +106,7 @@ npm run dev
 ├── tests/               unit/ (Vitest), browser/ (dev harness pages), fixtures/
 ├── public/              Static files served as-is
 │   ├── assets/          Optimised game assets (shared/, ep1/, ep2/, ep3/) — Git LFS
-│   └── fonts/           Ubuntu and Preah Vihear, with licences
+│   └── fonts/           Ubuntu, Chenla, Koulen and others, with licences
 ├── art-source/          Editable art: blender/, textures/, audio/ — kept out of Git (see Source art)
 ├── art-export/          Unoptimised Blender exports (not committed)
 ├── tools/               export-blends.mjs, build-assets.mjs, vendor-decoders.mjs, build-docs.sh

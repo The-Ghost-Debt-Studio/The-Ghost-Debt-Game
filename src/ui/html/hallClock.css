@@ -1,0 +1,138 @@
+/* The hall clock held close (HallClockScreen.ts), on the gate lock's screen (gateLock.css): the
+   clock stands in the middle, what Sora knows on its left, the time she is setting on its right. */
+.hc-screen::after {
+  background:
+    radial-gradient(ellipse 46% 78% at 50% 42%, transparent 50%, rgb(4 4 4 / 0.8) 100%),
+    linear-gradient(transparent 78%, rgb(4 4 4 / 0.7));
+}
+.hc-known,
+.hc-set {
+  top: 50%;
+  width: min(23rem, calc(50% - var(--hc-half) - 48px));
+  transform: translateY(-50%);
+}
+.hc-known {
+  right: calc(50% + var(--hc-half) + 24px);
+}
+.hc-set {
+  left: calc(50% + var(--hc-half) + 24px);
+  text-align: center;
+}
+.hc-clues {
+  display: grid;
+  gap: 0.75em;
+  margin: 1.1em 0 0;
+  padding: 0;
+  list-style: none;
+  text-wrap: pretty;
+}
+
+.hc-period {
+  color: var(--ui-ochre);
+}
+.hc-reading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+}
+.hc-reading .gl-arrow {
+  position: static;
+  margin: 0;
+}
+.hc-time {
+  min-width: 2.7em;
+  font: 700 3.5em/1.1 var(--ui-font-tape);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+.hc-set .gl-status {
+  min-height: 3.2em;
+  margin-top: 0.4em;
+  text-wrap: balance;
+}
+.hc-set .gl-actions {
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 18px;
+}
+.hc-set .gl-keys {
+  margin-top: 0.5em;
+}
+.hc-set :is(.gl-how, .gl-keys) {
+  text-wrap: balance;
+}
+.gl-opened .hc-reading .gl-arrow {
+  visibility: hidden;
+}
+.hc-dark .gl-status {
+  color: var(--ui-spirit, #ee7a68);
+}
+
+/* A phone or window held upright: the words go above and below. */
+.hc-tall :is(.hc-known, .hc-set) {
+  right: 0;
+  left: 0;
+  width: auto;
+  padding-inline: 18px;
+  transform: none;
+  text-align: center;
+}
+.hc-tall .hc-known {
+  top: 12px;
+}
+.hc-tall .hc-clues {
+  gap: 0.25em;
+  margin-top: 0.4em;
+  font-size: 0.9375em;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.hc-tall .hc-set {
+  top: auto;
+  bottom: 12px;
+}
+.hc-tall.hc-screen::after {
+  background: linear-gradient(
+    rgb(4 4 4 / 0.88) 14%,
+    transparent 32%,
+    transparent 60%,
+    rgb(4 4 4 / 0.9) 78%
+  );
+}
+.hc-tall .gl-status {
+  min-height: 1.6em;
+  margin-top: 0;
+}
+.hc-tall .gl-actions {
+  flex-direction: row;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 6px;
+}
+.hc-tall .hc-time {
+  font-size: 2.75em;
+}
+
+@media (max-height: 620px) {
+  .hc-screen:not(.hc-tall) {
+    font-size: 0.875rem;
+  }
+  .hc-screen:not(.hc-tall) .gl-place {
+    display: block;
+  }
+  .hc-screen:not(.hc-tall) .gl-title {
+    font-size: 1.6em;
+  }
+  .hc-screen:not(.hc-tall) .hc-time {
+    font-size: 2.5em;
+  }
+  .hc-set .gl-status {
+    min-height: 1.6em;
+    margin-top: 0;
+  }
+  .hc-set .gl-actions {
+    margin-bottom: 6px;
+  }
+}

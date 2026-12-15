@@ -1,14 +1,14 @@
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import type { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
-import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
@@ -17,10 +17,13 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
+import { TurnedWork, type Turn } from "@/shared/TurnedWork";
 import type { WardStationId } from "../data/villagePuzzles";
 import { createLabelSleeve } from "../prologue/StudioKhmerProps";
 import { buildCompoundGate, type GateRigHandles } from "./CompoundGateModel";
 import { buildSideFenceWard, type SideFenceWardRig } from "./SideFenceWardModel";
+import { buildHallClock, createClockMaterials, type HallClock } from "./HallClock";
+import { createLampReflection, softenReflection } from "./lampReflection";
 import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibrary";
 
 export type { GateRigHandles, SideFenceWardRig };
@@ -36,6 +39,9 @@ export interface WellRigHandles {
   ropeMesh: Mesh;
   attachedWeightNode: TransformNode;
   attachedHookNode: TransformNode;
+  pickup: Mesh;
+  wetHairNode: TransformNode;
+  dripDrops: Mesh[];
 }
 
 export interface WardStationHandles {
@@ -44,11 +50,10 @@ export interface WardStationHandles {
   solvedGroup: TransformNode;
 }
 
-export interface HallClockHandles {
-  hourHand: TransformNode;
-  minuteHand: TransformNode;
-  pendulumPivot: TransformNode;
-}
+/** Metres to one unit of the clock's model: a dial 40 cm across. */
+const CLOCK_SCALE = 0.2;
+/** How much of the lamp it mirrors when nobody holds a lamp to it. */
+const CLOCK_GLINT = 0.3;
 
 /**
  * Photorealistic PBR 3D puzzle props & real 1930s–1998 non-Thai Cambodian/regional branded
@@ -58,7 +63,7 @@ export interface HallClockHandles {
 export class VillagePuzzleModels {
   private readonly mats = new Map<string, PBRMaterial>();
   private readonly textures: DynamicTexture[] = [];
-  private readonly externalTextures: Texture[] = [];
+  private readonly externalTextures: BaseTexture[] = [];
   private serial = 0;
 
   constructor(private readonly scene: Scene) {}
@@ -468,7 +473,7 @@ export class VillagePuzzleModels {
 
   // ------------------------------------------------------------------ 1. Compound Gate (Photorealistic Khmer Gateway)
   buildGateLock(root: TransformNode): GateRigHandles {
-    return buildCompoundGate(this.scene, root, this.textures, this.externalTextures);
+    return buildCompoundGate(this.scene, root, this.externalTextures);
   }
 
   // ------------------------------------------------------------------ 1b. Side Fence Red-Cord Ward
@@ -1334,7 +1339,8 @@ export class VillagePuzzleModels {
       8,
     );
 
-    const hit = this.box(root, "moto_ledger_hit", [0.76, 0.45, 0.56], [0, 0.92, 0], teak);
+    // Over the open book only: as wide as the bench it swallowed the crowbar leaning beside it.
+    const hit = this.box(root, "moto_ledger_hit", [0.5, 0.3, 0.42], [-0.04, 0.88, 0.02], teak);
     hit.visibility = 0;
     mergeRigidHierarchy(root);
   }
@@ -1533,6 +1539,55 @@ export class VillagePuzzleModels {
     attachedHookNode.position.set(0, 0.36, 0);
     this.buildGrappleMetal(attachedHookNode, 0.65);
 
+    // Tangled glistening wet black hair draped over the bucket rim once hauled out of the shaft
+    const wetHairNode = new TransformNode(`well_bucket_wet_hair_${this.serial++}`, this.scene);
+    wetHairNode.parent = bucketNode;
+    const wetHairMat = this.mat("well_wet_hair", "#070607", 0.14, 0.08);
+    const hairAngles = [-0.55, -0.28, -0.05, 0.18, 0.42, 0.68, 0.95];
+    for (let i = 0; i < hairAngles.length; i++) {
+      const a = hairAngles[i];
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      const drop = 0.08 + (i % 3) * 0.045;
+      this.tube(
+        wetHairNode,
+        `well_wet_hair_strand_${i}`,
+        [
+          [c * 0.11, 0.11, s * 0.11],
+          [c * 0.168, 0.185, s * 0.168],
+          [c * 0.186, 0.145, s * 0.186],
+          [c * 0.182, 0.145 - drop * 0.55, s * 0.182],
+          [c * 0.174, 0.145 - drop, s * 0.174],
+        ],
+        0.0055,
+        wetHairMat,
+        6,
+      );
+    }
+    wetHairNode.setEnabled(false);
+
+    // Glossy water droplets dripping off the raised bucket bottom back into the well shaft
+    const dropMat = this.mat("well_water_drop", "#7aa0a8", 0.05, 0.1, "#1c3035");
+    dropMat.alpha = 0.68;
+    dropMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    const dripDrops: Mesh[] = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      const r = 0.05 + (i % 2) * 0.055;
+      const drop = CreateSphere(
+        `well_drip_${this.serial++}`,
+        { diameter: 1, segments: 6 },
+        this.scene,
+      );
+      drop.scaling.set(0.011, 0.032, 0.011);
+      drop.position.set(Math.cos(a) * r, -0.22, Math.sin(a) * r);
+      drop.material = dropMat;
+      drop.isPickable = false;
+      drop.parent = bucketNode;
+      drop.setEnabled(false);
+      dripDrops.push(drop);
+    }
+
     this.cyl(root, "well_rope_lashing", 0.054, 0.082, [0, ropeTopLocal, 0], rope, undefined, 14);
 
     const initialLen = Math.max(0.25, ropeTopLocal - 0.64);
@@ -1561,9 +1616,392 @@ export class VillagePuzzleModels {
     pickup.visibility = 0;
     mergeRigidHierarchy(attachedWeightNode);
     mergeRigidHierarchy(attachedHookNode);
-    mergeRigidHierarchy(bucketNode, { skip: (m) => m.isDescendantOf(attachedHookNode) });
+    mergeRigidHierarchy(wetHairNode);
+    mergeRigidHierarchy(bucketNode, {
+      skip: (m) =>
+        m.isDescendantOf(attachedHookNode) ||
+        m.isDescendantOf(wetHairNode) ||
+        dripDrops.includes(m),
+    });
 
-    return { sweepNode, bucketNode, ropeMesh, attachedWeightNode, attachedHookNode };
+    return {
+      sweepNode,
+      bucketNode,
+      ropeMesh,
+      attachedWeightNode,
+      attachedHookNode,
+      pickup,
+      wetHairNode,
+      dripDrops,
+    };
+  }
+
+  /**
+   * 1932 colonial rosewood & turned-brass regulator wall-clock pendulum recovered from the well:
+   * real CC0 scanned antique brass patina, rosewood central spine, forged steel suspension hook,
+   * lathe-turned double-convex brass bob with stepped bezel, and threaded bottom rating nut.
+   */
+  buildWellPendulumPickup(root: TransformNode): void {
+    const brass = this.pbrWebpMat(
+      "well_pendulum_brass_pbr",
+      "aged_brass_patina_bc",
+      "aged_brass_patina_n",
+      {
+        uScale: 2.0,
+        vScale: 2.0,
+        albedoHex: "#cfa95c",
+        roughness: 0.25,
+        metallic: 0.9,
+        bumpLevel: 1.05,
+        clearCoat: 0.28,
+        clearCoatRough: 0.22,
+      },
+    );
+    const darkBronze = this.pbrWebpMat(
+      "well_pendulum_bronze_pbr",
+      "aged_brass_patina_bc",
+      "aged_brass_patina_n",
+      {
+        uScale: 2.4,
+        vScale: 2.4,
+        albedoHex: "#7c5f32",
+        roughness: 0.42,
+        metallic: 0.84,
+        bumpLevel: 1.25,
+        clearCoat: 0.16,
+        clearCoatRough: 0.34,
+      },
+    );
+    const rosewood = this.pbrWebpMat(
+      "well_pendulum_rosewood_pbr",
+      "prop_teak_aged_bc",
+      "prop_teak_aged_n",
+      {
+        uScale: 1.5,
+        vScale: 1.5,
+        albedoHex: "#5d3b27",
+        roughness: 0.58,
+        metallic: 0.02,
+        bumpLevel: 1.15,
+        clearCoat: 0.24,
+        clearCoatRough: 0.32,
+      },
+    );
+    const forgedSteel = this.pbrWebpMat(
+      "well_pendulum_steel_pbr",
+      "forged_iron_bc",
+      "forged_iron_n",
+      {
+        uScale: 2.0,
+        vScale: 2.0,
+        albedoHex: "#52504e",
+        roughness: 0.44,
+        metallic: 0.88,
+        bumpLevel: 1.1,
+      },
+    );
+
+    const prop = new TransformNode(`well_pendulum_mesh_${this.serial++}`, this.scene);
+    prop.parent = root;
+    // Seated cleanly flush on the brick coping (lenticular bob half-thickness ~0.019 m)
+    prop.position.set(0, 0.019, 0);
+    prop.rotation.set(0.015, 0.22, -0.015);
+
+    // Central colonial rosewood shaft spine (matching the upstairs rosewood wall clock)
+    this.box(prop, "well_pendulum_spine", [0.011, 0.008, 0.255], [0, 0.001, -0.028], rosewood);
+
+    // Slender flanking turned-brass lyre rods
+    for (const sx of [-0.017, 0.017]) {
+      this.cyl(
+        prop,
+        "well_pendulum_lyre_rod",
+        0.0052,
+        0.225,
+        [sx, 0, -0.032],
+        brass,
+        [Math.PI / 2, 0, 0],
+        14,
+      );
+      // Tiny decorative end collars where each lyre rod meets the bridges
+      for (const cz of [-0.142, 0.056]) {
+        this.cyl(
+          prop,
+          "well_pendulum_rod_collar",
+          0.0085,
+          0.008,
+          [sx, 0, cz],
+          darkBronze,
+          [Math.PI / 2, 0, 0],
+          12,
+        );
+      }
+    }
+
+    // Two sculpted bronze lyre cross-bridges + upper regulation collar
+    for (const [bz, w] of [
+      [-0.142, 0.044],
+      [-0.042, 0.046],
+      [0.056, 0.048],
+    ] as const) {
+      this.box(prop, "well_pendulum_bridge", [w, 0.0095, 0.011], [0, 0.001, bz], darkBronze);
+      this.box(prop, "well_pendulum_bridge_trim", [w * 0.82, 0.0115, 0.005], [0, 0.001, bz], brass);
+    }
+
+    // Forged steel upper suspension spring bar + crisp mounting eyelet loop
+    this.box(
+      prop,
+      "well_pendulum_spring_tab",
+      [0.008, 0.003, 0.028],
+      [0, 0.001, -0.165],
+      forgedSteel,
+    );
+    const eyelet = CreateTorus(
+      `well_pendulum_eyelet_${this.serial++}`,
+      { diameter: 0.022, thickness: 0.0042, tessellation: 20 },
+      this.scene,
+    );
+    eyelet.position.set(0, 0.001, -0.184);
+    eyelet.material = forgedSteel;
+    eyelet.parent = prop;
+
+    // Lathe-turned double-convex lenticular antique brass bob (clean 40-segment profile)
+    const bob = this.lathe(
+      prop,
+      "well_pendulum_bob",
+      [
+        [0.0, -0.018],
+        [0.026, -0.017],
+        [0.05, -0.0135],
+        [0.066, -0.0075],
+        [0.072, -0.0025],
+        [0.072, 0.0025],
+        [0.066, 0.0075],
+        [0.05, 0.0135],
+        [0.026, 0.017],
+        [0.0, 0.018],
+      ],
+      [0, 0.001, 0.116],
+      brass,
+      40,
+    );
+    bob.isPickable = true;
+
+    // Outer stepped antique bronze bezel lip + subtle concentric center medallion ring
+    const bobBezel = CreateTorus(
+      `well_pendulum_bezel_${this.serial++}`,
+      { diameter: 0.143, thickness: 0.0068, tessellation: 36 },
+      this.scene,
+    );
+    bobBezel.position.set(0, 0.001, 0.116);
+    bobBezel.material = darkBronze;
+    bobBezel.parent = prop;
+
+    const bobInnerRing = CreateTorus(
+      `well_pendulum_medallion_${this.serial++}`,
+      { diameter: 0.092, thickness: 0.0032, tessellation: 32 },
+      this.scene,
+    );
+    bobInnerRing.position.set(0, 0.0125, 0.116);
+    bobInnerRing.material = darkBronze;
+    bobInnerRing.parent = prop;
+
+    // Threaded steel rating spindle + knurled brass rating nut + turned finial tip
+    this.cyl(
+      prop,
+      "well_pendulum_spindle",
+      0.0055,
+      0.036,
+      [0, 0.001, 0.194],
+      forgedSteel,
+      [Math.PI / 2, 0, 0],
+      12,
+    );
+    this.cyl(
+      prop,
+      "well_pendulum_rating_nut",
+      0.017,
+      0.013,
+      [0, 0.001, 0.195],
+      brass,
+      [Math.PI / 2, 0, 0],
+      18,
+    );
+    this.cyl(
+      prop,
+      "well_pendulum_finial",
+      0.009,
+      0.012,
+      [0, 0.001, 0.21],
+      darkBronze,
+      [Math.PI / 2, 0, 0],
+      14,
+    );
+
+    const hit = this.box(root, "well_pendulum_hit", [0.42, 0.32, 0.44], [0, 0.12, 0], brass);
+    hit.visibility = 0;
+    mergeRigidHierarchy(prop);
+  }
+
+  /**
+   * Handcrafted antique Khmer hammered bronze/brass offering bowl (`ផ្តិល`) brimming with
+   * deep, still, mirror-dark well water (real scanned aged-brass patina PBR + subtle procedural
+   * liquid depth & micro-ripple surface, zero cartoon painted rings).
+   */
+  buildWellWaterBowlPickup(root: TransformNode): void {
+    const bowlBrass = this.pbrWebpMat(
+      "well_bowl_brass_pbr",
+      "aged_brass_patina_bc",
+      "aged_brass_patina_n",
+      {
+        uScale: 2.4,
+        vScale: 2.4,
+        albedoHex: "#ba914d",
+        roughness: 0.34,
+        metallic: 0.86,
+        bumpLevel: 1.3,
+        clearCoat: 0.24,
+        clearCoatRough: 0.26,
+      },
+    );
+    const bowlTrim = this.pbrWebpMat(
+      "well_bowl_trim_pbr",
+      "aged_brass_patina_bc",
+      "aged_brass_patina_n",
+      {
+        uScale: 3.0,
+        vScale: 3.0,
+        albedoHex: "#7b5e30",
+        roughness: 0.44,
+        metallic: 0.82,
+        bumpLevel: 1.4,
+      },
+    );
+    const wetInnerBrass = this.pbrWebpMat(
+      "well_bowl_wet_inner_pbr",
+      "aged_brass_patina_bc",
+      "aged_brass_patina_n",
+      {
+        uScale: 2.2,
+        vScale: 2.2,
+        albedoHex: "#5d4624",
+        roughness: 0.16,
+        metallic: 0.84,
+        bumpLevel: 0.9,
+        clearCoat: 0.72,
+        clearCoatRough: 0.08,
+      },
+    );
+
+    // Photorealistic still dark well water with subtle radial depth gradient & fine micro-ripples
+    let darkWater = this.mats.get("well_bowl_water_real");
+    if (!darkWater) {
+      darkWater = new PBRMaterial("M_vp_well_bowl_water_real", this.scene);
+      const tex = new DynamicTexture("T_vp_well_water_bc", 256, this.scene, true);
+      const ctx = tex.getContext();
+      const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 126);
+      grad.addColorStop(0.0, "#030709");
+      grad.addColorStop(0.58, "#060e12");
+      grad.addColorStop(0.86, "#0b171b");
+      grad.addColorStop(0.96, "#16262a");
+      grad.addColorStop(1.0, "#0a1112");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+      // Very faint natural specular micro-disturbance (barely perceptible stillness, never a cartoon ring)
+      ctx.strokeStyle = "rgba(180, 210, 215, 0.045)";
+      ctx.lineWidth = 1.5;
+      for (const r of [42, 74, 102]) {
+        ctx.beginPath();
+        ctx.arc(128, 128, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      tex.update();
+      this.textures.push(tex);
+      darkWater.albedoTexture = tex;
+      darkWater.albedoColor = new Color3(0.85, 0.92, 0.96);
+      darkWater.roughness = 0.03;
+      darkWater.metallic = 0.08;
+      darkWater.clearCoat.isEnabled = true;
+      darkWater.clearCoat.intensity = 1.0;
+      darkWater.clearCoat.roughness = 0.02;
+      darkWater.maxSimultaneousLights = 8;
+      this.mats.set("well_bowl_water_real", darkWater);
+    }
+
+    const prop = new TransformNode(`well_water_bowl_mesh_${this.serial++}`, this.scene);
+    prop.parent = root;
+
+    // 40-segment authentic Khmer footed bronze `Phtel` outer profile with stepped foot & graceful belly
+    this.lathe(
+      prop,
+      "well_water_bowl_outer",
+      [
+        [0.0, 0.0],
+        [0.058, 0.0],
+        [0.062, 0.008],
+        [0.056, 0.015],
+        [0.047, 0.022],
+        [0.068, 0.035],
+        [0.094, 0.058],
+        [0.106, 0.082],
+        [0.111, 0.099],
+        [0.106, 0.105],
+        [0.099, 0.101],
+      ],
+      [0, 0, 0],
+      bowlBrass,
+      40,
+    );
+
+    // Darkened wet interior wall lining above and below the water meniscus
+    this.lathe(
+      prop,
+      "well_water_bowl_inner",
+      [
+        [0.099, 0.101],
+        [0.094, 0.086],
+        [0.084, 0.056],
+        [0.05, 0.024],
+        [0.0, 0.022],
+      ],
+      [0, 0, 0],
+      wetInnerBrass,
+      40,
+    );
+
+    // Subtle antique patinated bronze waist bead & turned rim beading
+    const footBand = CreateTorus(
+      `well_water_bowl_foot_band_${this.serial++}`,
+      { diameter: 0.096, thickness: 0.006, tessellation: 32 },
+      this.scene,
+    );
+    footBand.position.y = 0.022;
+    footBand.material = bowlTrim;
+    footBand.parent = prop;
+
+    const shoulderBand = CreateTorus(
+      `well_water_bowl_shoulder_band_${this.serial++}`,
+      { diameter: 0.21, thickness: 0.0055, tessellation: 36 },
+      this.scene,
+    );
+    shoulderBand.position.y = 0.083;
+    shoulderBand.material = bowlTrim;
+    shoulderBand.parent = prop;
+
+    const rim = CreateTorus(
+      `well_water_bowl_rim_${this.serial++}`,
+      { diameter: 0.214, thickness: 0.0085, tessellation: 40 },
+      this.scene,
+    );
+    rim.position.y = 0.102;
+    rim.material = bowlBrass;
+    rim.parent = prop;
+
+    // Still, mirror-dark well water disc tucked flush against the wet interior wall
+    this.cyl(prop, "well_water_bowl_liquid", 0.191, 0.004, [0, 0.087, 0], darkWater, undefined, 40);
+
+    const hit = this.box(root, "well_water_bowl_hit", [0.42, 0.34, 0.42], [0, 0.14, 0], bowlBrass);
+    hit.visibility = 0;
+    mergeRigidHierarchy(prop);
   }
 
   buildWellWeight(root: TransformNode): void {
@@ -1579,42 +2017,69 @@ export class VillagePuzzleModels {
     mergeRigidHierarchy(root);
   }
 
-  /** Sculpted craggy porous Cambodian laterite boulder bound in braided hemp rope + iron lifting ring. */
+  /**
+   * A block of laterite the size of a pumpkin, rust-red and pitted, bound in a cross sling and a
+   * belly band of three-strand hemp that lie on its skin wherever they go (no rope floats off it
+   * or sinks into it), knotted on the crown under an iron lifting ring.
+   */
   private buildLateriteBoulder(parent: TransformNode, scale: number): void {
-    const stone = this.lateriteMat();
-    const rope = this.ropeMat();
+    const stone = this.pbrWebpMat("laterite_block", "sh_laterite_bc", "sh_laterite_n", {
+      uScale: 1,
+      vScale: 1,
+      albedoHex: "#d8c4b4",
+      roughness: 0.95,
+      metallic: 0.0,
+      bumpLevel: 1.1,
+    });
+    const rope = this.pbrWebpMat("hemp_three_strand", "vd_rope_bc", "vd_rope_n", {
+      uScale: 1,
+      vScale: 30,
+      albedoHex: "#a8977c",
+      roughness: 0.96,
+      metallic: 0.0,
+      bumpLevel: 1.2,
+    });
     const iron = this.ironForgedMat();
 
-    // Procedurally displaced multi-facet organic rock mesh (ZERO smooth Easter-egg spheres!)
-    const latSegs = 16;
-    const lonSegs = 22;
+    // The block's skin, as a radius in any direction from its heart: broad facets, chisel
+    // hollows and pits, a flat seat where it rests on the ground.
+    const heart = 0.135 * scale;
+    const crag = (nx: number, ny: number, nz: number): number =>
+      1.0 +
+      0.12 * Math.sin(nx * 3.7 + ny * 2.1 + 0.6) * Math.cos(nz * 3.4 - 0.5) +
+      0.06 * Math.sin(nx * 7.2 - nz * 6.5 + ny * 4.3) +
+      0.03 * Math.cos(ny * 11.4 + Math.atan2(nz, nx) * 5.0);
+    const seat = 0.008 * scale;
+    const skin = (nx: number, ny: number, nz: number): Vector3 => {
+      const c = crag(nx, ny, nz);
+      const p = new Vector3(
+        nx * 0.21 * c * scale,
+        ny * 0.145 * c * scale + heart,
+        nz * 0.185 * c * scale,
+      );
+      if (p.y < seat) p.y = seat + (p.y - seat) * 0.15;
+      return p;
+    };
+
+    const latSegs = 20;
+    const lonSegs = 28;
     const positions: number[] = [];
     const indices: number[] = [];
     const uvs: number[] = [];
     for (let i = 0; i <= latSegs; i++) {
       const v = i / latSegs;
       const phi = v * Math.PI;
-      const sinP = Math.sin(phi);
-      const cosP = Math.cos(phi);
       for (let j = 0; j <= lonSegs; j++) {
         const u = j / lonSegs;
         const theta = u * Math.PI * 2;
-        const nx = sinP * Math.cos(theta);
-        const ny = cosP;
-        const nz = sinP * Math.sin(theta);
-        // Deterministic multi-octave rock facets & chisel hollows
-        const crag =
-          1.0 +
-          0.14 * Math.sin(nx * 3.7 + ny * 2.1 + 0.6) * Math.cos(nz * 3.4 - 0.5) +
-          0.08 * Math.sin(nx * 7.2 - nz * 6.5 + ny * 4.3) +
-          0.045 * Math.cos(ny * 11.4 + theta * 5.0);
-        const px = nx * 0.21 * crag * scale;
-        let py = (ny * 0.145 * crag + 0.135) * scale;
-        const pz = nz * 0.185 * crag * scale;
-        // Flat weathered bottom seating so boulder rests heavily on the damp dirt
-        if (py < 0.008 * scale) py = 0.008 * scale + (py - 0.008 * scale) * 0.15;
-        positions.push(px, py, pz);
-        uvs.push(u * 2.0, v * 1.4);
+        const p = skin(
+          Math.sin(phi) * Math.cos(theta),
+          Math.cos(phi),
+          Math.sin(phi) * Math.sin(theta),
+        );
+        positions.push(p.x, p.y, p.z);
+        // About a 0.3 m repeat round the waist; the pinch at the crown is under the knot.
+        uvs.push(u * 4.0 * scale, v * 2.0 * scale);
         if (i < latSegs && j < lonSegs) {
           const a = i * (lonSegs + 1) + j;
           const b = a + lonSegs + 1;
@@ -1634,53 +2099,54 @@ export class VillagePuzzleModels {
     rock.material = stone;
     rock.parent = parent;
 
-    // Hand-lashed hemp rope sling wrapping tightly around the boulder's waist & cross-ribs
-    const slingY = 0.14 * scale;
-    const addRopeSling = (rotY: number) => {
+    // A rope round the block along a great circle through `a` and `b` (unit directions),
+    // laid on its skin: each point is the skin under it pushed out by the rope's own radius.
+    const ropeR = 0.0105 * scale;
+    const wrap = (name: string, a: Vector3, b: Vector3, radius: number, steps = 40): void => {
       const pts: [number, number, number][] = [];
-      for (let k = 0; k <= 20; k++) {
-        const a = (k / 20) * Math.PI * 2;
-        const rx = Math.cos(a) * 0.215 * scale;
-        const ry = slingY + Math.sin(a) * 0.152 * scale;
-        const rz = Math.sin(a * 2) * 0.012 * scale;
-        pts.push([
-          rx * Math.cos(rotY) - rz * Math.sin(rotY),
-          Math.max(0.012 * scale, ry),
-          rx * Math.sin(rotY) + rz * Math.cos(rotY),
-        ]);
+      for (let k = 0; k <= steps; k++) {
+        const t = (k / steps) * Math.PI * 2;
+        const n = a
+          .scale(Math.cos(t))
+          .addInPlace(b.scale(Math.sin(t)))
+          .normalize();
+        const p = skin(n.x, n.y, n.z);
+        const out = p.subtract(new Vector3(0, heart, 0));
+        const len = out.length();
+        const at = len > 1e-4 ? p.add(out.scale((radius * 0.92) / len)) : p;
+        pts.push([at.x, Math.max(radius * 0.6, at.y), at.z]);
       }
-      this.tube(parent, "weight_rope_sling", pts, 0.014 * scale, rope, 8);
+      this.tube(parent, name, pts, radius, rope, 8);
     };
-    addRopeSling(0.12);
-    addRopeSling(Math.PI / 2 + 0.15);
-    // Horizontal belly cinch collar
-    const waist = CreateTorus(
-      `weight_rope_waist_${this.serial++}`,
-      { diameter: 0.4 * scale, thickness: 0.022 * scale, tessellation: 22 },
-      this.scene,
-    );
-    waist.position.set(0, 0.135 * scale, 0);
-    waist.scaling.set(1.06, 1.0, 0.94);
-    waist.material = rope;
-    waist.parent = parent;
+    // The sling: two loops crossing under the block and over its crown, a quarter turn apart.
+    for (const yaw of [0.12, Math.PI / 2 + 0.15])
+      wrap(
+        "weight_rope_sling",
+        new Vector3(Math.cos(yaw), 0, Math.sin(yaw)),
+        new Vector3(0, 1, 0),
+        ropeR,
+      );
+    // The belly band holds the sling's loops where they cross the waist.
+    wrap("weight_rope_waist", new Vector3(1, 0, 0), new Vector3(0, 0, 1), ropeR * 1.15, 48);
 
-    // Crown lashing knot + forged rusted iron hoisting ring on top
+    // The knot on the crown, sitting on the skin, and the iron ring tied into it.
+    const crown = skin(0, 1, 0);
     const knot = CreateSphere(
       `weight_knot_${this.serial++}`,
-      { diameter: 0.068 * scale, segments: 10 },
+      { diameter: 0.064 * scale, segments: 10 },
       this.scene,
     );
-    knot.scaling.set(1.1, 0.72, 1.05);
-    knot.position.set(0, 0.285 * scale, 0);
+    knot.scaling.set(1.15, 0.7, 1.05);
+    knot.position.set(crown.x, crown.y + 0.012 * scale, crown.z);
     knot.material = rope;
     knot.parent = parent;
 
     const ring = CreateTorus(
       `weight_iron_ring_${this.serial++}`,
-      { diameter: 0.11 * scale, thickness: 0.017 * scale, tessellation: 16 },
+      { diameter: 0.11 * scale, thickness: 0.016 * scale, tessellation: 18 },
       this.scene,
     );
-    ring.position.set(0, 0.34 * scale, 0);
+    ring.position.set(crown.x, crown.y + 0.012 * scale + 0.055 * scale, crown.z);
     ring.rotation.set(Math.PI / 2, 0.3, 0);
     ring.material = iron;
     ring.parent = parent;
@@ -2281,6 +2747,543 @@ export class VillagePuzzleModels {
     mergeRigidHierarchy(root);
   }
 
+  /**
+   * High-detail photorealistic Cambodian offering dish for the Ruin ward station:
+   * - Turned chased antique Khmer brass pedestal dish (`phan`) using `al_brass` & `al_chased`
+   * - Organic split banana-leaf liner (`al_leaf`) draping subtly inside & over the rim
+   * - Neatly laid 6-finger curved hand of ripe golden Khmer bananas (`chek nam va`) with
+   *   pentagonal ribs, fibrous crown stalk (`al_stalk`) & realistic spotted peel (`ruin_banana_peel`)
+   * - Lush clustered multi-tier saffron/golden marigold blossoms (`pka sbai roeung`), green
+   *   leaves, and creamy-white jasmine buds (`pka mleah`) calibrated to never wash out under lamps.
+   */
+  private buildRuinOfferingDish(parent: TransformNode, anchor: Vector3): void {
+    const dishRoot = new TransformNode(`ruin_offering_dish_${this.serial++}`, this.scene);
+    dishRoot.parent = parent;
+    dishRoot.position.copyFrom(anchor);
+
+    const pbrSet = (
+      key: string,
+      bcId: VillageBrandId,
+      nId: VillageBrandId,
+      rId: VillageBrandId,
+      opts: {
+        hex: string;
+        metallic: number;
+        roughness: number;
+        bump: number;
+        directIntensity?: number;
+        alphaTest?: boolean;
+        doubleSided?: boolean;
+      },
+    ): PBRMaterial => {
+      const existing = this.mats.get(key);
+      if (existing) return existing;
+      const m = new PBRMaterial(`M_vp_${key}`, this.scene);
+      const bc = new Texture(
+        villageBrandTextureUrl(bcId),
+        this.scene,
+        false,
+        true,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      bc.anisotropicFilteringLevel = 8;
+      if (opts.alphaTest) bc.hasAlpha = true;
+      const nt = new Texture(
+        villageBrandTextureUrl(nId),
+        this.scene,
+        false,
+        true,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      nt.level = opts.bump;
+      const rt = new Texture(
+        villageBrandTextureUrl(rId),
+        this.scene,
+        false,
+        true,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      this.externalTextures.push(bc, nt, rt);
+      m.albedoTexture = bc;
+      m.bumpTexture = nt;
+      m.metallicTexture = rt;
+      m.useRoughnessFromMetallicTextureAlpha = false;
+      m.useRoughnessFromMetallicTextureGreen = true;
+      m.useMetallnessFromMetallicTextureBlue = false;
+      m.useAmbientOcclusionFromMetallicTextureRed = false;
+      m.albedoColor = Color3.FromHexString(opts.hex).toLinearSpace();
+      m.metallic = opts.metallic;
+      m.roughness = opts.roughness;
+      m.metallicF0Factor = opts.metallic > 0.2 ? 0.85 : 0.22;
+      m.environmentIntensity = 0.65;
+      m.directIntensity = opts.directIntensity ?? 0.82;
+      if (opts.alphaTest) {
+        m.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+        m.alphaCutOff = 0.45;
+      }
+      if (opts.doubleSided) {
+        m.backFaceCulling = false;
+        m.twoSidedLighting = true;
+      }
+      m.maxSimultaneousLights = 8;
+      this.mats.set(key, m);
+      return m;
+    };
+
+    const plainBrass = pbrSet("ruin_dish_brass", "al_brass_bc", "al_brass_n", "al_brass_r", {
+      hex: "#a88b59",
+      metallic: 0.86,
+      roughness: 0.92,
+      bump: 0.65,
+      directIntensity: 0.8,
+    });
+    const chasedBrass = pbrSet("ruin_dish_chased", "al_chased_bc", "al_chased_n", "al_chased_r", {
+      hex: "#b59660",
+      metallic: 0.86,
+      roughness: 0.92,
+      bump: 0.78,
+      directIntensity: 0.82,
+    });
+    const leafLiner = pbrSet("ruin_dish_leaf", "al_leaf_bc", "al_leaf_n", "al_leaf_r", {
+      hex: "#8ea072",
+      metallic: 0,
+      roughness: 0.95,
+      bump: 0.7,
+      directIntensity: 0.72,
+      alphaTest: true,
+      doubleSided: true,
+    });
+    const bananaPeel = pbrSet(
+      "ruin_banana_peel",
+      "ruin_banana_peel_bc",
+      "ruin_banana_peel_n",
+      "ruin_banana_peel_r",
+      {
+        hex: "#e0d0a0",
+        metallic: 0,
+        roughness: 0.95,
+        bump: 0.9,
+        directIntensity: 0.78,
+      },
+    );
+    const bananaStalk = pbrSet("ruin_banana_stalk", "al_stalk_bc", "al_stalk_n", "al_stalk_r", {
+      hex: "#6e683e",
+      metallic: 0,
+      roughness: 0.96,
+      bump: 0.9,
+      directIntensity: 0.76,
+    });
+    const marigoldDeep = this.pbrWebpMat(
+      "ruin_mg_deep",
+      "prop_marigold_petal_bc",
+      "prop_marigold_petal_n",
+      {
+        albedoHex: "#f2a92c",
+        roughness: 0.76,
+        metallic: 0,
+        bumpLevel: 1.1,
+        doubleSided: true,
+      },
+    );
+    marigoldDeep.directIntensity = 0.72;
+    const marigoldGold = this.pbrWebpMat(
+      "ruin_mg_gold",
+      "prop_marigold_petal_bc",
+      "prop_marigold_petal_n",
+      {
+        albedoHex: "#ffe05a",
+        roughness: 0.72,
+        metallic: 0,
+        bumpLevel: 1.1,
+        doubleSided: true,
+      },
+    );
+    marigoldGold.directIntensity = 0.74;
+    const stemGreen = this.mat("ruin_mg_stem", "#223b16", 0.84, 0);
+    const jasmineBud = this.mat("ruin_jasmine_bud", "#e8e0cc", 0.64, 0);
+    jasmineBud.directIntensity = 0.76;
+
+    // 1. Turned antique Khmer hammered & chased brass offering dish (`phan`, ~22.4 cm diameter)
+    const plainProfileFoot: readonly Turn[] = [
+      [0.0, 0.0],
+      [0.068, 0.0],
+      [0.072, 0.004],
+      [0.066, 0.009],
+      [0.052, 0.014],
+      [0.056, 0.017],
+    ];
+    const chasedBand: readonly Turn[] = [
+      [0.056, 0.017, 0.0],
+      [0.074, 0.022, 0.28],
+      [0.094, 0.029, 0.62],
+      [0.108, 0.037, 1.0],
+    ];
+    const plainProfileRim: readonly Turn[] = [
+      [0.108, 0.037],
+      [0.114, 0.041],
+      [0.111, 0.044],
+      [0.102, 0.041],
+      [0.088, 0.027],
+      [0.056, 0.019],
+      [0.0, 0.018],
+    ];
+    const plainWork = new TurnedWork(false);
+    plainWork.lathe(plainProfileFoot, Vector3.Zero(), { segments: 48, metres: 0.14, grime: 0.55 });
+    plainWork.lathe(plainProfileRim, Vector3.Zero(), { segments: 48, metres: 0.14, grime: 0.55 });
+    const plainMesh = plainWork.build(`ruin_phan_brass_${this.serial++}`, this.scene);
+    plainMesh.material = plainBrass;
+    plainMesh.parent = dishRoot;
+
+    const chasedWork = new TurnedWork(false);
+    chasedWork.lathe(chasedBand, Vector3.Zero(), { segments: 48, repeats: 2, grime: 0.45 });
+    const chasedMesh = chasedWork.build(`ruin_phan_chased_${this.serial++}`, this.scene);
+    chasedMesh.material = chasedBrass;
+    chasedMesh.parent = dishRoot;
+
+    // 2. Fresh banana-leaf liner resting naturally inside the dish with slight organic curl
+    const linerWork = new TurnedWork(true).sheet(22, 16, (u, v) => {
+      const lx = (u - 0.5) * 0.21;
+      const lz = (v - 0.5) * 0.185;
+      const r = Math.hypot(lx, lz);
+      const cup = Math.min(0.026, (r / 0.104) ** 2 * 0.024);
+      const wave = 0.0028 * Math.sin(u * Math.PI * 3 + v * 2.2) * Math.min(1, r / 0.07);
+      return new Vector3(lx, 0.021 + cup + wave, lz);
+    });
+    const linerMesh = linerWork.build(`ruin_dish_liner_${this.serial++}`, this.scene);
+    linerMesh.material = leafLiner;
+    linerMesh.rotation.y = 0.28;
+    linerMesh.parent = dishRoot;
+
+    // 3. Sculpted 6-finger hand of ripe golden Cambodian lady-finger bananas (`chek nam va`)
+    //    laid horizontally & naturally across the rear-left side of the brass dish!
+    const bananaGroup = new TransformNode(`ruin_bananas_${this.serial++}`, this.scene);
+    bananaGroup.parent = dishRoot;
+    bananaGroup.position.set(-0.016, 0.027, -0.024);
+    bananaGroup.rotation.set(0.04, 0.42, 0.02);
+
+    const bananaWork = new TurnedWork(true);
+    const stalkWork = new TurnedWork(true);
+
+    // Helper: builds one botanically ribbed curved Cambodian lady-finger banana finger
+    const addBananaFinger = (
+      base: Vector3,
+      dirYaw: number,
+      liftPitch: number,
+      length: number,
+      maxRad: number,
+      bowUp: number,
+      sideBend: number,
+      rollOffset: number,
+    ): void => {
+      const slices = 16;
+      const sides = 15; // multiple of 5 for clean 5-ribbed pentagonal banana cross-section
+      const cy = Math.cos(dirYaw);
+      const sy = Math.sin(dirYaw);
+      const fwd = new Vector3(sy, 0, cy);
+      const right = new Vector3(cy, 0, -sy);
+      const spine: Vector3[] = [];
+      for (let i = 0; i <= slices; i++) {
+        const t = i / slices;
+        const along = t * length;
+        // Graceful upward-and-inward banana curve resting belly-down on the dish
+        const y =
+          Math.sin(t * Math.PI) * bowUp + t * length * liftPitch + (t * t - 0.5 * t) * 0.014;
+        const sw = Math.sin(t * Math.PI) * sideBend;
+        spine.push(
+          base
+            .add(fwd.scale(along))
+            .addInPlace(right.scale(sw))
+            .addInPlace(new Vector3(0, y, 0)),
+        );
+      }
+
+      const rings: number[][] = [];
+      for (let i = 0; i <= slices; i++) {
+        const t = i / slices;
+        const p = spine[i];
+        const prev = spine[Math.max(0, i - 1)];
+        const next = spine[Math.min(slices, i + 1)];
+        const tangent = next.subtract(prev).normalize();
+        const refUp = Math.abs(tangent.y) < 0.92 ? Vector3.UpReadOnly : Vector3.RightReadOnly;
+        const binorm = Vector3.Cross(refUp, tangent).normalize();
+        const up = Vector3.Cross(tangent, binorm).normalize();
+
+        // Botanical banana profile: thin green neck -> plump belly -> tapered dark blossom tip
+        let rad: number;
+        if (t < 0.14) {
+          const u = t / 0.14;
+          rad = maxRad * (0.28 + 0.44 * (u * u * (3 - 2 * u)));
+        } else if (t < 0.84) {
+          const u = (t - 0.14) / 0.7;
+          rad = maxRad * (0.72 + 0.28 * Math.sin(u * Math.PI * 0.88 + 0.16));
+        } else {
+          const u = (t - 0.84) / 0.16;
+          rad = maxRad * Math.max(0.05, 0.76 * (1 - u * u));
+        }
+        const ribStrength = 0.068 * Math.sin(Math.min(1, t / 0.88) * Math.PI);
+
+        const ring: number[] = [];
+        for (let k = 0; k <= sides; k++) {
+          const u = k / sides;
+          const a = u * Math.PI * 2 + rollOffset;
+          const rib = 1 + ribStrength * Math.cos(a * 5);
+          const rr = rad * rib;
+          const out = binorm.scale(Math.cos(a)).addInPlace(up.scale(Math.sin(a)));
+          const vPos = p.add(out.scale(rr));
+          ring.push(bananaWork.vertex(vPos, out, u, t));
+        }
+        rings.push(ring);
+      }
+      for (let i = 1; i < rings.length; i++) {
+        for (let k = 1; k < rings[i].length; k++) {
+          const [a, b] = [rings[i - 1][k - 1], rings[i - 1][k]];
+          const [c, d] = [rings[i][k - 1], rings[i][k]];
+          bananaWork.face(a, b, c);
+          bananaWork.face(b, d, c);
+        }
+      }
+      // Close stem and blossom tips cleanly so there are zero open pinholes
+      const tipStart = bananaWork.vertex(spine[0], spine[0].subtract(spine[1]).normalize(), 0.5, 0);
+      const tipEnd = bananaWork.vertex(
+        spine[slices],
+        spine[slices].subtract(spine[slices - 1]).normalize(),
+        0.5,
+        1,
+      );
+      for (let k = 1; k < rings[0].length; k++) {
+        bananaWork.face(tipStart, rings[0][k], rings[0][k - 1]);
+        bananaWork.face(tipEnd, rings[slices][k - 1], rings[slices][k]);
+      }
+    };
+
+    // Lower tier: 4 plump lady-finger bananas fanned out naturally from the shared crown stalk
+    const crownPoints: Vector3[] = [];
+    const lowerSpecs: readonly [number, number, number, number, number, number, number, number][] =
+      [
+        [-0.038, 0.015, -0.022, -0.34, 0.05, 0.106, 0.0142, 0.015],
+        [-0.013, 0.016, -0.028, -0.11, 0.06, 0.114, 0.015, 0.017],
+        [0.014, 0.016, -0.027, 0.13, 0.06, 0.112, 0.0148, 0.016],
+        [0.038, 0.015, -0.02, 0.36, 0.05, 0.104, 0.014, 0.014],
+      ];
+    lowerSpecs.forEach(([bx, by, bz, yaw, pitch, len, rad, bow], idx) => {
+      const base = new Vector3(bx, by, bz);
+      crownPoints.push(base.add(new Vector3(0, 0.002, -0.004)));
+      addBananaFinger(base, yaw, pitch, len, rad, bow, (idx - 1.5) * 0.004, idx * 0.35);
+    });
+    // Upper tier: 2 snug top-row bananas nestled cleanly into the saddle above the lower row
+    addBananaFinger(
+      new Vector3(-0.022, 0.032, -0.024),
+      -0.18,
+      0.12,
+      0.102,
+      0.0142,
+      0.02,
+      -0.003,
+      0.5,
+    );
+    addBananaFinger(new Vector3(0.016, 0.032, -0.023), 0.18, 0.12, 0.104, 0.0144, 0.02, 0.003, 0.9);
+
+    // Fibrous arched woody banana crown stalk binding all 6 necks together
+    stalkWork.rod(crownPoints, (t) => 0.0115 * (0.76 + 0.24 * Math.sin(t * Math.PI)), 0.045, 10);
+    stalkWork.rod(
+      [
+        new Vector3(0.0, 0.019, -0.028),
+        new Vector3(0.0, 0.023, -0.044),
+        new Vector3(0.002, 0.027, -0.056),
+      ],
+      (t) => 0.0095 * (1 - 0.18 * t),
+      0.04,
+      10,
+    );
+
+    const bananaMesh = bananaWork.build(`ruin_banana_fingers_${this.serial++}`, this.scene);
+    bananaMesh.material = bananaPeel;
+    bananaMesh.parent = bananaGroup;
+
+    const stalkMesh = stalkWork.build(`ruin_banana_crown_${this.serial++}`, this.scene);
+    stalkMesh.material = bananaStalk;
+    stalkMesh.parent = bananaGroup;
+
+    // 4. Lush vibrant cluster of 7 sculpted multi-tier Cambodian marigold blossoms (`pka sbai roeung`)
+    //    cradled along the front & right of the dish beside the golden bananas!
+    const buildRichMarigold = (
+      pos: [number, number, number],
+      scale: number,
+      rot: [number, number, number],
+      deepPrimary: boolean,
+    ): void => {
+      const head = new TransformNode(`ruin_mg_${this.serial++}`, this.scene);
+      head.parent = dishRoot;
+      head.position.set(pos[0], pos[1], pos[2]);
+      head.rotation.set(rot[0], rot[1], rot[2]);
+
+      const outerMat = deepPrimary ? marigoldDeep : marigoldGold;
+      const innerMat = deepPrimary ? marigoldGold : marigoldDeep;
+      const coreMat = this.mat("ruin_mg_core", "#6b2104", 0.88, 0);
+
+      const calyx = CreateCylinder(
+        `ruin_mg_calyx_${this.serial++}`,
+        {
+          diameterTop: 0.022 * scale,
+          diameterBottom: 0.009 * scale,
+          height: 0.014 * scale,
+          tessellation: 8,
+        },
+        this.scene,
+      );
+      calyx.position.y = -0.005 * scale;
+      calyx.material = stemGreen;
+      calyx.isPickable = false;
+      calyx.parent = head;
+
+      const tiers: readonly {
+        count: number;
+        rad: number;
+        y: number;
+        tilt: number;
+        pw: number;
+        ph: number;
+        mat: PBRMaterial;
+        phase: number;
+      }[] = [
+        {
+          count: 11,
+          rad: 0.023 * scale,
+          y: 0.005 * scale,
+          tilt: 1.18,
+          pw: 0.015 * scale,
+          ph: 0.021 * scale,
+          mat: outerMat,
+          phase: 0.0,
+        },
+        {
+          count: 9,
+          rad: 0.017 * scale,
+          y: 0.012 * scale,
+          tilt: 0.78,
+          pw: 0.0135 * scale,
+          ph: 0.019 * scale,
+          mat: innerMat,
+          phase: 0.32,
+        },
+        {
+          count: 7,
+          rad: 0.011 * scale,
+          y: 0.018 * scale,
+          tilt: 0.44,
+          pw: 0.011 * scale,
+          ph: 0.016 * scale,
+          mat: outerMat,
+          phase: 0.65,
+        },
+        {
+          count: 5,
+          rad: 0.005 * scale,
+          y: 0.022 * scale,
+          tilt: 0.22,
+          pw: 0.0085 * scale,
+          ph: 0.012 * scale,
+          mat: innerMat,
+          phase: 0.95,
+        },
+      ];
+      for (const tier of tiers) {
+        for (let i = 0; i < tier.count; i++) {
+          const a = (i / tier.count) * Math.PI * 2 + tier.phase;
+          const jitter = (((i * 7) % 5) - 2) * 0.05;
+          const piv = new TransformNode(`ruin_mg_p_${this.serial++}`, this.scene);
+          piv.parent = head;
+          piv.position.set(
+            Math.cos(a) * tier.rad,
+            tier.y + Math.abs(jitter) * 0.003 * scale,
+            Math.sin(a) * tier.rad,
+          );
+          piv.rotation.set(0, -a + Math.PI * 0.5, 0);
+          const petal = CreateSphere(
+            `ruin_mg_pet_${this.serial++}`,
+            { diameter: 1, segments: 6 },
+            this.scene,
+          );
+          petal.scaling.set(tier.pw * 1.15, tier.ph * 1.04, 0.004 * scale);
+          petal.position.set(0, tier.ph * 0.34, 0);
+          petal.rotation.set(tier.tilt + jitter, ((i % 3) - 1) * 0.16, ((i % 2) * 2 - 1) * 0.12);
+          petal.material = tier.mat;
+          petal.isPickable = false;
+          petal.parent = piv;
+        }
+      }
+      this.cyl(
+        head,
+        "ruin_mg_core",
+        0.012 * scale,
+        0.01 * scale,
+        [0, 0.021 * scale, 0],
+        coreMat,
+        undefined,
+        8,
+      );
+    };
+
+    const blossomSpecs: readonly [
+      [number, number, number],
+      number,
+      [number, number, number],
+      boolean,
+    ][] = [
+      [[0.044, 0.036, 0.044], 1.14, [0.16, 0.3, -0.18], false],
+      [[0.068, 0.038, 0.004], 1.06, [0.06, 1.2, -0.24], true],
+      [[0.004, 0.035, 0.064], 1.08, [0.22, 2.1, -0.04], true],
+      [[-0.042, 0.036, 0.054], 1.02, [0.2, 3.0, 0.18], false],
+      [[0.048, 0.039, -0.042], 0.98, [-0.14, 4.0, -0.22], false],
+      [[0.026, 0.048, 0.018], 1.18, [0.08, 0.9, -0.1], true],
+      [[-0.014, 0.043, 0.032], 0.96, [0.14, 2.6, 0.08], false],
+    ];
+    for (const [pos, sc, rot, deep] of blossomSpecs) {
+      buildRichMarigold(pos, sc, rot, deep);
+    }
+
+    // 5. Dark-green leafy sprigs & creamy-ivory Cambodian jasmine buds (`pka mleah`)
+    const foliageSpecs: readonly [number, number, number][] = [
+      [0.072, 0.036, 0.4],
+      [0.026, 0.078, 1.25],
+      [-0.028, 0.074, 2.0],
+      [0.078, -0.022, -0.35],
+      [0.062, -0.056, -0.85],
+      [-0.068, 0.044, 2.65],
+    ];
+    for (const [fx, fz, fyaw] of foliageSpecs) {
+      this.box(dishRoot, "ruin_mg_leaf", [0.038, 0.003, 0.018], [fx, 0.034, fz], stemGreen, [
+        0.14,
+        fyaw,
+        -0.1,
+      ]);
+    }
+    const jasmineSpots: readonly [number, number, number, number][] = [
+      [0.066, 0.042, 0.036, 0.4],
+      [0.028, 0.04, 0.076, 1.3],
+      [-0.022, 0.04, 0.074, 2.1],
+      [-0.062, 0.042, 0.038, 2.7],
+      [0.074, 0.044, -0.022, -0.3],
+      [0.052, 0.044, -0.06, -1.0],
+      [0.012, 0.056, 0.044, 0.9],
+      [0.048, 0.054, -0.008, -0.5],
+    ];
+    for (const [jx, jy, jz, jyaw] of jasmineSpots) {
+      this.cyl(
+        dishRoot,
+        "ruin_jasmine",
+        0.011,
+        0.022,
+        [jx, jy + 0.006, jz],
+        jasmineBud,
+        [0.48, jyaw, 0.16],
+        8,
+      );
+    }
+
+    mergeRigidHierarchy(dishRoot);
+  }
+
   /** Sculpted teardrop beeswax candle flame mesh (replaces crude smooth ellipsoid). */
   private buildTeardropFlame(parent: TransformNode, name: string, pos: Vector3): Mesh {
     const flameMat = this.mat("ward_candle_flame", "#ffb84d", 0.15, 0, "#ff9922");
@@ -2341,41 +3344,32 @@ export class VillagePuzzleModels {
       solvedGroup.parent = root;
 
       const glbSolvedMeshes = this.scene.meshes.filter((m) => m.name.startsWith(solvedPrefix));
+      let ruinPlateAnchor: Vector3 | null = null;
+      if (stationId === "ruin") {
+        const oldPlate = glbSolvedMeshes.find((m) => m.name === "ward_solved_ruin_offering_plate");
+        if (oldPlate) {
+          oldPlate.computeWorldMatrix(true);
+          const pb = oldPlate.getBoundingInfo().boundingBox;
+          ruinPlateAnchor = new Vector3(
+            pb.centerWorld.x - root.position.x,
+            pb.minimumWorld.y - root.position.y,
+            pb.centerWorld.z - root.position.z,
+          );
+        }
+      }
       for (const sm of glbSolvedMeshes) {
         sm.isPickable = false;
+        if (stationId === "ruin" && sm.name.includes("_offering_")) {
+          // Replace the legacy washed-out wooden plate & grey upright banana scan with our
+          // chased-brass Khmer offering dish holding ripe golden bananas, marigolds & jasmine.
+          sm.setEnabled(false);
+          sm.isVisible = false;
+          continue;
+        }
         sm.setParent(solvedGroup);
       }
-
-      const stickCount = stationId === "ruin" ? 1 : 3;
-      const incenseMesh = glbSolvedMeshes.find((m) => m.name.includes("_incense"));
-      let emberBaseY = 0.54;
-      let emberBaseX = 0;
-      let emberBaseZ = -0.02;
-      if (incenseMesh) {
-        incenseMesh.computeWorldMatrix(true);
-        const ib = incenseMesh.getBoundingInfo().boundingBox;
-        emberBaseY = ib.maximumWorld.y - root.position.y;
-        emberBaseX = ib.centerWorld.x - root.position.x;
-        emberBaseZ = ib.centerWorld.z - root.position.z;
-      }
-      const emberOffsets =
-        stickCount === 1
-          ? [[0, 0]]
-          : [
-              [-0.048, -0.008],
-              [0, 0.018],
-              [0.048, -0.008],
-            ];
-      for (const [ex, ez] of emberOffsets) {
-        const tip = CreateSphere(
-          `inc_ember_${this.serial++}`,
-          { diameter: 0.011, segments: 8 },
-          this.scene,
-        );
-        tip.position.set(emberBaseX + ex, emberBaseY, emberBaseZ + ez);
-        tip.material = emberMat;
-        tip.isPickable = false;
-        tip.parent = solvedGroup;
+      if (stationId === "ruin") {
+        this.buildRuinOfferingDish(solvedGroup, ruinPlateAnchor ?? new Vector3(0.2, 0.22, 0.08));
       }
 
       const light = new PointLight(
@@ -2770,34 +3764,7 @@ export class VillagePuzzleModels {
         s.parent = offAnchor;
       }
     } else {
-      const repBrass = this.repousseBrassMat();
-      this.lathe(
-        offAnchor,
-        "placed_m_dish",
-        [
-          [0, 0],
-          [0.065, 0],
-          [0.095, 0.022],
-          [0.102, 0.028],
-          [0.092, 0.03],
-          [0.062, 0.006],
-          [0, 0.006],
-        ],
-        [0, 0, 0],
-        repBrass,
-        22,
-      );
-      this.cyl(offAnchor, "placed_m_leaf", 0.155, 0.005, [0, 0.018, 0], leafMat, undefined, 16);
-      const placedSpecs: readonly [number, number, "deep" | "golden"][] = [
-        [-0.032, 0.022, "golden"],
-        [0.036, -0.014, "deep"],
-        [0.0, 0.036, "golden"],
-        [-0.012, -0.034, "deep"],
-        [0.022, 0.024, "golden"],
-      ];
-      for (const [mx, mz, variant] of placedSpecs) {
-        this.buildMarigoldBlossom(offAnchor, [mx, 0.026, mz], 0.85, [0.1, mx * 8, -0.1], variant);
-      }
+      this.buildRuinOfferingDish(solvedGroup, new Vector3(0.2, altarTop + 0.006, 0.08));
     }
 
     const light = new PointLight(
@@ -2821,352 +3788,37 @@ export class VillagePuzzleModels {
   }
 
   // ------------------------------------------------------------------ 4. 1932 SEIKOSHA · TOKYO Colonial Regulator Wall Clock
-  buildHallPendulumClock(root: TransformNode): HallClockHandles {
-    const rosewood = this.mahoganyMat();
-    const darkWood = this.darkHardwoodMat();
-    const brass = this.brassAgedMat();
-    const feltBack = this.pbrWebpMat(
-      "clock_felt_back",
-      "aged_cotton_linen_bc",
-      "aged_cotton_linen_n",
-      {
-        uScale: 2,
-        vScale: 2,
-        albedoHex: "#1b1612",
-        roughness: 0.96,
-        metallic: 0.0,
-        bumpLevel: 0.65,
-      },
-    );
-    const bluedSteel = this.mat("clock_hand_blued_steel", "#131924", 0.28, 0.88);
-    const dialMat = this.pbrWebpMat(
-      "hall_clock_seikosha_dial",
-      "clock_seikosha_dial_bc",
-      "clock_seikosha_dial_n",
-      {
-        albedoHex: "#d6cab4",
-        roughness: 0.38,
-        metallic: 0.02,
-        clearCoat: 0.28,
-        clearCoatRough: 0.22,
-        bumpLevel: 0.85,
-        boxFrontFlip: true,
-      },
-    );
-    const pendulumGlassMat = this.pbrWebpMat("clock_pend_glass", "clock_pendulum_glass_bc", null, {
-      albedoHex: "#e6dbc2",
-      roughness: 0.12,
-      metallic: 0.06,
-      clearCoat: 0.8,
-      clearCoatRough: 0.08,
-      hasAlpha: true,
-      clamp: true,
-    });
+  buildHallPendulumClock(root: TransformNode): HallClock {
+    // The clock Sora sets in her hands, at its real size, its back against the wall.
+    const reflection = createLampReflection(this.scene);
+    reflection.rotationY = Math.PI;
+    void softenReflection(this.scene, reflection);
+    const materials = createClockMaterials(this.scene, "world", reflection);
+    for (const material of materials.all) material.environmentIntensity = CLOCK_GLINT;
+    // The hall's light is whiter and comes straight on: deeper wood and less glare look the same.
+    const { wood, brass, glass, dial } = materials;
+    wood.albedoColor = Color3.FromHexString("#ff9a62").toLinearSpace();
+    wood.roughness = 0.62;
+    wood.metallicF0Factor = 0.45;
+    brass.albedoColor = Color3.FromHexString("#f0bd62").toLinearSpace();
+    brass.roughness = 0.38;
+    glass.roughness = 0.22;
+    glass.metallicF0Factor = 0.35;
+    dial.albedoColor = Color3.FromHexString("#b59a6c").toLinearSpace();
+    this.externalTextures.push(...materials.textures);
+    const hanger = new TransformNode(`hall_clock_hanger_${this.serial++}`, this.scene);
+    hanger.parent = root;
+    hanger.position.set(0, 0.2, -0.085);
+    hanger.rotation.y = Math.PI;
+    hanger.scaling.setAll(CLOCK_SCALE);
+    const clock = buildHallClock(this.scene, hanger, materials, "world");
+    // Mouldings and figures would be all contour when Sora looks at it: the warm light marks it.
+    for (const mesh of clock.meshes) mesh.metadata = { glowOnly: true };
+    clock.glass.isPickable = false;
 
-    // Deep French-polished rosewood regulator body (proper metric UVs — ZERO cartoon red stripes!)
-    this.uvBox(root, "clock_body_main", [0.45, 0.94, 0.16], [0, 0, 0], rosewood, undefined, 0.45);
-    // Stepped pediment crown & cornice moldings
-    this.uvBox(
-      root,
-      "clock_crown_neck",
-      [0.49, 0.028, 0.185],
-      [0, 0.465, 0.01],
-      darkWood,
-      undefined,
-      0.42,
-    );
-    this.uvBox(
-      root,
-      "clock_crown_cornice",
-      [0.545, 0.058, 0.215],
-      [0, 0.502, 0.018],
-      rosewood,
-      undefined,
-      0.45,
-    );
-    this.uvBox(
-      root,
-      "clock_crown_crest",
-      [0.35, 0.082, 0.165],
-      [0, 0.562, 0.008],
-      rosewood,
-      undefined,
-      0.42,
-    );
-    // Carved arched pediment crest cap
-    this.cyl(
-      root,
-      "clock_crest_arch",
-      0.165,
-      0.155,
-      [0, 0.585, 0.008],
-      rosewood,
-      [Math.PI / 2, 0, 0],
-      18,
-    );
-    // Stepped base plinth & lower apron drop
-    this.uvBox(
-      root,
-      "clock_base_neck",
-      [0.49, 0.028, 0.185],
-      [0, -0.465, 0.01],
-      darkWood,
-      undefined,
-      0.42,
-    );
-    this.uvBox(
-      root,
-      "clock_base_mould",
-      [0.535, 0.058, 0.208],
-      [0, -0.502, 0.015],
-      rosewood,
-      undefined,
-      0.45,
-    );
-
-    // Turned rosewood finials with brass collar ferrules (top center, twin sides, bottom drop)
-    const finialProfile: [number, number][] = [
-      [0.0, 0.0],
-      [0.024, 0.0],
-      [0.014, 0.024],
-      [0.028, 0.056],
-      [0.013, 0.09],
-      [0.004, 0.128],
-      [0.0, 0.134],
-    ];
-    this.lathe(root, "clock_finial_top", finialProfile, [0, 0.655, 0.01], rosewood, 18);
-    this.cyl(root, "clock_finial_ring_t", 0.044, 0.012, [0, 0.658, 0.01], brass, undefined, 14);
-    for (const sx of [-0.215, 0.215]) {
-      this.lathe(root, "clock_finial_side", finialProfile, [sx, 0.53, 0.024], rosewood, 16);
-      this.cyl(root, "clock_finial_ring_s", 0.04, 0.01, [sx, 0.534, 0.024], brass, undefined, 14);
-    }
-    const dropFinial = this.lathe(
-      root,
-      "clock_finial_drop",
-      finialProfile,
-      [0, -0.53, 0.014],
-      rosewood,
-      14,
-    );
-    dropFinial.rotation.z = Math.PI;
-    dropFinial.scaling.set(0.82, 0.72, 0.82);
-
-    // Turned side half-columns with antique brass capitals & plinth bases
-    for (const px of [-0.205, 0.205]) {
-      this.cyl(root, "clock_pilaster", 0.036, 0.82, [px, 0, 0.086], rosewood, undefined, 16);
-      this.cyl(root, "clock_pilaster_cap", 0.046, 0.032, [px, 0.422, 0.086], brass, undefined, 16);
-      this.cyl(
-        root,
-        "clock_pilaster_base",
-        0.046,
-        0.032,
-        [px, -0.422, 0.086],
-        brass,
-        undefined,
-        16,
-      );
-    }
-
-    // Recessed dark-felt pendulum chamber + molded rosewood & brass hinged door frame
-    this.box(root, "clock_pendulum_recess", [0.285, 0.425, 0.022], [0, -0.21, 0.072], feltBack);
-    this.uvBox(
-      root,
-      "clock_door_l",
-      [0.024, 0.452, 0.028],
-      [-0.152, -0.21, 0.09],
-      rosewood,
-      undefined,
-      0.3,
-    );
-    this.uvBox(
-      root,
-      "clock_door_r",
-      [0.024, 0.452, 0.028],
-      [0.152, -0.21, 0.09],
-      rosewood,
-      undefined,
-      0.3,
-    );
-    this.uvBox(
-      root,
-      "clock_door_t",
-      [0.328, 0.024, 0.028],
-      [0, 0.004, 0.09],
-      rosewood,
-      undefined,
-      0.3,
-    );
-    this.uvBox(
-      root,
-      "clock_door_b",
-      [0.328, 0.024, 0.028],
-      [0, -0.424, 0.09],
-      rosewood,
-      undefined,
-      0.3,
-    );
-    // Inner antique brass glass fillet trim + tiny brass door hinges & right latch knob
-    this.box(root, "clock_fillet_l", [0.008, 0.415, 0.012], [-0.136, -0.21, 0.096], brass);
-    this.box(root, "clock_fillet_r", [0.008, 0.415, 0.012], [0.136, -0.21, 0.096], brass);
-    this.box(root, "clock_fillet_t", [0.28, 0.008, 0.012], [0, -0.009, 0.096], brass);
-    this.box(root, "clock_fillet_b", [0.28, 0.008, 0.012], [0, -0.41, 0.096], brass);
-    for (const hy of [-0.08, -0.34]) {
-      this.cyl(root, "clock_door_hinge", 0.009, 0.028, [-0.165, hy, 0.096], brass, undefined, 10);
-    }
-    this.cyl(
-      root,
-      "clock_door_latch",
-      0.014,
-      0.016,
-      [0.156, -0.21, 0.108],
-      brass,
-      [Math.PI / 2, 0, 0],
-      12,
-    );
-
-    // Translucent reverse-painted gold-filigree REGULATOR pendulum door glass pane!
-    const pendGlass = CreatePlane(
-      `clock_pendulum_glass_${this.serial++}`,
-      { width: 0.272, height: 0.402 },
-      this.scene,
-    );
-    pendGlass.position.set(0, -0.21, 0.104);
-    pendGlass.rotation.y = Math.PI;
-    pendGlass.material = pendulumGlassMat;
-    pendGlass.isPickable = false;
-    pendGlass.parent = root;
-
-    // Spun antique-brass round dial bezel + hinge + latch + 1024px crazed SEIKOSHA porcelain dial
-    const bezel = CreateTorus(
-      `clock_bezel_${this.serial++}`,
-      { diameter: 0.354, thickness: 0.026, tessellation: 36 },
-      this.scene,
-    );
-    bezel.position.set(0, 0.24, 0.095);
-    bezel.rotation.x = Math.PI / 2;
-    bezel.material = brass;
-    bezel.parent = root;
-    const innerBezel = CreateTorus(
-      `clock_bezel_inner_${this.serial++}`,
-      { diameter: 0.33, thickness: 0.01, tessellation: 32 },
-      this.scene,
-    );
-    innerBezel.position.set(0, 0.24, 0.104);
-    innerBezel.rotation.x = Math.PI / 2;
-    innerBezel.material = brass;
-    innerBezel.parent = root;
-    this.cyl(root, "clock_bezel_hinge", 0.011, 0.032, [-0.186, 0.24, 0.098], brass, undefined, 10);
-    this.cyl(
-      root,
-      "clock_bezel_latch",
-      0.012,
-      0.016,
-      [0.186, 0.24, 0.102],
-      brass,
-      [0, 0, Math.PI / 2],
-      10,
-    );
-
-    this.cyl(root, "clock_face", 0.34, 0.014, [0, 0.24, 0.088], dialMat, [Math.PI / 2, 0, 0], 36);
-    // Subtle convex glass crystal over dial
-    const dialCrystal = CreateCylinder(
-      `clock_crystal_${this.serial++}`,
-      { diameter: 0.336, height: 0.003, tessellation: 32 },
-      this.scene,
-    );
-    dialCrystal.position.set(0, 0.24, 0.12);
-    dialCrystal.rotation.x = Math.PI / 2;
-    dialCrystal.material = this.glassClearMat("clock_dial_glass", 0.16);
-    dialCrystal.isPickable = false;
-    dialCrystal.parent = root;
-
-    // Pierced blued-steel Breguet spade hour hand & lance minute hand
-    const hourHand = new TransformNode(`clock_hour_pivot_${this.serial++}`, this.scene);
-    hourHand.parent = root;
-    hourHand.position.set(0, 0.24, 0.103);
-    this.box(hourHand, "clock_hour_stem", [0.011, 0.104, 0.005], [0, 0.034, 0], bluedSteel);
-    this.box(hourHand, "clock_hour_spade", [0.024, 0.024, 0.006], [0, 0.068, 0], bluedSteel, [
-      0,
-      0,
-      Math.PI / 4,
-    ]);
-    this.box(hourHand, "clock_hour_counter", [0.014, 0.022, 0.005], [0, -0.024, 0], bluedSteel);
-
-    const minuteHand = new TransformNode(`clock_min_pivot_${this.serial++}`, this.scene);
-    minuteHand.parent = root;
-    minuteHand.position.set(0, 0.24, 0.111);
-    this.box(minuteHand, "clock_min_stem", [0.0085, 0.152, 0.005], [0, 0.056, 0], bluedSteel);
-    this.box(minuteHand, "clock_min_tip", [0.013, 0.013, 0.005], [0, 0.108, 0], bluedSteel, [
-      0,
-      0,
-      Math.PI / 4,
-    ]);
-    this.box(minuteHand, "clock_min_counter", [0.012, 0.026, 0.005], [0, -0.026, 0], bluedSteel);
-    this.cyl(
-      root,
-      "clock_center_boss",
-      0.024,
-      0.022,
-      [0, 0.24, 0.113],
-      brass,
-      [Math.PI / 2, 0, 0],
-      16,
-    );
-
-    // Classic gridiron/lyre antique-brass pendulum with engraved lenticular bob & rating nut
-    const pendulumPivot = new TransformNode(`clock_pendulum_pivot_${this.serial++}`, this.scene);
-    pendulumPivot.parent = root;
-    pendulumPivot.position.set(0, -0.014, 0.088);
-    for (const rx of [-0.018, 0, 0.018]) {
-      this.cyl(pendulumPivot, "pend_rod", 0.0065, 0.305, [rx, -0.155, 0], brass, undefined, 8);
-    }
-    this.box(pendulumPivot, "pend_bar_t", [0.048, 0.01, 0.01], [0, -0.05, 0], brass);
-    this.box(pendulumPivot, "pend_bar_b", [0.048, 0.01, 0.01], [0, -0.24, 0], brass);
-    const bob = CreateSphere(
-      `pend_bob_${this.serial++}`,
-      { diameter: 0.118, segments: 24 },
-      this.scene,
-    );
-    bob.scaling.set(1.0, 1.0, 0.32);
-    bob.position.set(0, -0.315, 0.004);
-    bob.material = brass;
-    bob.parent = pendulumPivot;
-    const bobRim = CreateTorus(
-      `pend_bob_rim_${this.serial++}`,
-      { diameter: 0.116, thickness: 0.008, tessellation: 24 },
-      this.scene,
-    );
-    bobRim.position.set(0, -0.315, 0.004);
-    bobRim.rotation.x = Math.PI / 2;
-    bobRim.material = brass;
-    bobRim.parent = pendulumPivot;
-    // Bottom threaded brass rating adjustment nut
-    this.cyl(
-      pendulumPivot,
-      "pend_rating_nut",
-      0.014,
-      0.022,
-      [0, -0.382, 0.004],
-      brass,
-      undefined,
-      8,
-    );
-
-    const hit = this.box(root, "hall_clock_hit", [0.65, 1.25, 0.4], [0, 0.05, 0.1], rosewood);
+    const hit = this.box(root, "hall_clock_hit", [0.65, 1.25, 0.4], [0, 0.05, 0.1], materials.wood);
     hit.visibility = 0;
-    mergeRigidHierarchy(hourHand);
-    mergeRigidHierarchy(minuteHand);
-    mergeRigidHierarchy(pendulumPivot);
-    mergeRigidHierarchy(root, {
-      skip: (m) =>
-        m.isDescendantOf(hourHand) ||
-        m.isDescendantOf(minuteHand) ||
-        m.isDescendantOf(pendulumPivot) ||
-        m === pendGlass ||
-        m === dialCrystal,
-    });
-
-    return { hourHand, minuteHand, pendulumPivot };
+    return clock;
   }
 
   dispose(): void {

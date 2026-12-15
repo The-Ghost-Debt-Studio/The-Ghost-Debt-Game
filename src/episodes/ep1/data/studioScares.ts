@@ -106,11 +106,12 @@ export function studioSpaceAt(eye: Vector3): StudioSpaceName {
 
 // ------------------------------------------------------------------ haunt anchors & rules
 
-/** Very fast flash-and-vanish window (seconds) for the `lampFlare` apparition (never a trigger delay). */
+/** How long the `lampFlare` apparition is there (s): razor-sharp flash, gone before you can study her. */
 export const HAUNT_TIMING = {
-  /** Blink-and-gone frozen apparition in the sudden lamp flare. */
-  apparitionHold: 0.28,
-  apparitionCut: 0.04,
+  /** Reveal + broken-neck lunge window before the blackout cut (s). */
+  apparitionHold: 0.48,
+  /** Pitch-dark blackout cut that takes her away (s). */
+  apparitionCut: 0.16,
   /** Floor distance (m) from the closed bathroom door at which knocking begins before entry. */
   bathKnockRadius: 2.75,
 } as const;

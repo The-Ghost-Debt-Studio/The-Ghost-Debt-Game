@@ -140,22 +140,28 @@ describe("Episode 1 Wardrobe Breath-Hold & Walker Door-Check", () => {
   it("inspects a nearby occupied wardrobe, resumes route when quiet, and catches when loud", () => {
     const h2 = WARDROBES[1]; // Kanha's room wardrobe
     const h2Front = h2.at.add(new Vector3(Math.sin(h2.yaw) * 1.1, 0, Math.cos(h2.yaw) * 1.1));
+    const quiet = {
+      feet: h2.at,
+      concealed: true,
+      quiet: true,
+      wardrobe: { at: h2.at, front: h2Front },
+    };
     const walker = new WalkerBrain();
     walker.start();
     // Place walker inside Kanha's room near H2
     walker.position.set(-5.3, 2.5, -25.15);
-    walker.update(0.1, h2.at, true, h2Front, true);
+    walker.update(0.1, quiet);
     expect(walker.state).toBe("checking");
 
     // Advance until she reaches the slats and inspects
     for (let i = 0; i < 80 && !walker.inspectingWardrobe; i++) {
-      walker.update(0.05, h2.at, true, h2Front, true);
+      walker.update(0.05, quiet);
     }
     expect(walker.inspectingWardrobe).toBe(true);
 
     // Quiet breath-hold -> survives and leaves inspection
     for (let i = 0; i < 120 && walker.state === "checking"; i++) {
-      walker.update(0.05, h2.at, true, h2Front, true);
+      walker.update(0.05, quiet);
     }
     expect(walker.state).not.toBe("caught");
     expect(walker.state).not.toBe("checking");
@@ -164,10 +170,10 @@ describe("Episode 1 Wardrobe Breath-Hold & Walker Door-Check", () => {
     const loudWalker = new WalkerBrain();
     loudWalker.start();
     loudWalker.position.copyFrom(h2Front);
-    loudWalker.beginWardrobeCheck(h2Front, h2.at);
-    loudWalker.update(0.1, h2.at, true, h2Front, true);
+    loudWalker.beginWardrobeCheck(h2Front);
+    loudWalker.update(0.1, quiet);
     expect(loudWalker.inspectingWardrobe).toBe(true);
-    loudWalker.update(0.05, h2.at, true, h2Front, false);
+    loudWalker.update(0.05, { ...quiet, quiet: false });
     expect(loudWalker.state).toBe("caught");
   });
 });

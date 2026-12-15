@@ -16,9 +16,10 @@ import { pathToFileURL } from "node:url";
 const [episode = "ep1", only] = process.argv.slice(2);
 const OUT = join("art-source", "textures", episode);
 
-// Khmer and English faces chosen in S5 and the Art Bible (SIL Open Font Licence).
+// Khmer and English faces chosen in S5 and the Art Bible (SIL Open Font Licence). Preah Vihear is
+// only for lettering painted on props; the interface uses Chenla.
 const FONTS = {
-  Preahvihear: "public/fonts/Preahvihear-Regular.woff2",
+  Preahvihear: "art-source/fonts/Preahvihear-Regular.woff2",
   Freehand: "public/fonts/Freehand-Regular.woff2",
   PatrickHand: "public/fonts/PatrickHand-Regular.woff2",
 };

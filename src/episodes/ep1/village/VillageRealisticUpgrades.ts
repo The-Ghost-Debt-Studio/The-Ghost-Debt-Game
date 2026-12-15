@@ -1,20 +1,23 @@
+import { ALTAR_VASES } from "./HallAltar";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
-import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
-import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
+import { jarWareMaterial } from "@/shared/KhmerJars";
 import { seededRandom } from "@/audio/synth";
+import { boxUvs } from "./FuneralTextures";
+import { buildSewingBox } from "./SewingBox";
+import { frameStandingPhoto, layPictureOn } from "./paperPictures";
 import {
   RealisticPropLibrary,
   buildRealisticBottle,
@@ -181,6 +184,135 @@ function hideMesh(mesh: Mesh): void {
 function worldBox(mesh: Mesh) {
   mesh.computeWorldMatrix(true);
   return mesh.getBoundingInfo().boundingBox;
+}
+
+/**
+ * Sok's painted shelves in the study, measured (m) from the model's box: its boards' tops above
+ * its foot, the inside of its sides, and the front of its back panel. It stands with its back to
+ * the wall at its greatest z, its front to -z; the lowest board is the floor of the bin.
+ */
+const SOK_SHELVES = { bin: 0.006, lower: 0.462, upper: 0.739, side: 0.036, back: 0.02 };
+/** His books on the lower board, from its left: thickness and height (m), atlas and cell. */
+const SOK_LOWER_ROW: readonly [number, number, BookAtlasKind, number][] = [
+  [0.036, 0.205, "classicA", 2],
+  [0.028, 0.196, "khmer", 7],
+  [0.041, 0.212, "khmer", 12],
+  [0.026, 0.188, "classicB", 1],
+  [0.033, 0.201, "classicA", 6],
+  [0.038, 0.209, "khmer", 11],
+  [0.027, 0.182, "khmer", 0],
+  [0.035, 0.204, "classicB", 5],
+  [0.03, 0.193, "khmer", 10],
+  [0.039, 0.21, "classicA", 15],
+];
+const SOK_UPPER_ROW: readonly [number, number, BookAtlasKind, number][] = [
+  [0.034, 0.214, "khmer", 4],
+  [0.029, 0.2, "classicB", 9],
+  [0.04, 0.222, "khmer", 14],
+  [0.031, 0.206, "classicA", 3],
+];
+/** Lying flat, from the bottom of the stack: thickness, length and depth (m), atlas and cell. */
+const SOK_UPPER_STACK: readonly [number, number, number, BookAtlasKind, number][] = [
+  [0.038, 0.2, 0.15, "classicA", 8],
+  [0.03, 0.185, 0.14, "khmer", 13],
+];
+const SOK_BIN_STACK: readonly [number, number, number, BookAtlasKind, number][] = [
+  [0.046, 0.29, 0.21, "khmer", 7],
+  [0.042, 0.28, 0.2, "khmer", 8],
+  [0.036, 0.26, 0.19, "classicB", 12],
+];
+
+/**
+ * Stands Sok's books on the boards of his shelves. The level's two rows of blocks were at heights
+ * the shelves have no board at, and real books in their place hung in the air in front of it (the
+ * user, December 12, 2026). Returns how many were made.
+ */
+function fillSokShelves(
+  scene: Scene,
+  lib: RealisticPropLibrary,
+  root: TransformNode,
+  out: Mesh[],
+  shelves: Mesh,
+): number {
+  shelves.computeWorldMatrix(true);
+  const { minimumWorld: lo, maximumWorld: hi } = shelves.getBoundingInfo().boundingBox;
+  const left = lo.x + SOK_SHELVES.side + 0.003;
+  const right = hi.x - SOK_SHELVES.side - 0.003;
+  const back = hi.z - SOK_SHELVES.back;
+  let made = 0;
+  const book = (
+    size: readonly [thickness: number, height: number, depth: number],
+    atlas: BookAtlasKind,
+    cellIndex: number,
+    pos: Vector3,
+    rot: Vector3,
+  ): void => {
+    const [thickness, height, depth] = size;
+    const name = `vreal_sok_book_${made++}`;
+    buildRealisticBook(scene, lib, root, out, {
+      name,
+      thickness,
+      height,
+      depth,
+      atlas,
+      cellIndex,
+      pos,
+      rot,
+    });
+  };
+  const DEPTH = 0.15;
+  const STAND = new Vector3(0, Math.PI, 0);
+  /** A row from the left, spines out, the last book leaning on it. */
+  const row = (books: typeof SOK_LOWER_ROW, board: number, end: number): void => {
+    let x = left;
+    let last = 0;
+    books.forEach(([thick, high, atlas, cell], i) => {
+      // Pushed back by hand, never quite in line.
+      const z = back - 0.008 - DEPTH / 2 - 0.006 * ((i * 3) % 4 === 1 ? 1 : 0);
+      const leaning = i === books.length - 1;
+      if (!leaning) {
+        if (x + thick > end) return;
+        book([thick, high, DEPTH], atlas, cell, new Vector3(x + thick / 2, lo.y + board, z), STAND);
+        x += thick + 0.0015;
+        last = high;
+        return;
+      }
+      const tip = 0.2;
+      const lift = (thick / 2) * Math.sin(tip);
+      const reach = Math.min(last, high * Math.cos(tip));
+      const foot = x + thick / 2 / Math.cos(tip) + (reach - lift) * Math.tan(tip) + 0.001;
+      if (foot + thick / 2 > end) return;
+      book(
+        [thick, high, DEPTH],
+        atlas,
+        cell,
+        new Vector3(foot, lo.y + board + lift, z),
+        new Vector3(0, Math.PI, -tip),
+      );
+    });
+  };
+  /** A stack lying flat, spines out, its middle at x. */
+  const stack = (books: typeof SOK_BIN_STACK, board: number, x: number, rear: number): void => {
+    let y = lo.y + board;
+    books.forEach(([thick, long, deep, atlas, cell], i) => {
+      const turn = [0.02, -0.05, 0.06][i % 3];
+      const way = new Vector3(Math.cos(turn), 0, -Math.sin(turn));
+      const at = new Vector3(x, y + thick / 2, rear - SOK_BIN_STACK[0][2] / 2);
+      book(
+        [thick, long, deep],
+        atlas,
+        cell,
+        at.subtractInPlace(way.scale(long / 2)),
+        new Vector3(0, Math.PI + turn, Math.PI / 2),
+      );
+      y += thick + 0.001;
+    });
+  };
+  row(SOK_LOWER_ROW, SOK_SHELVES.lower, right);
+  row(SOK_UPPER_ROW, SOK_SHELVES.upper, right);
+  stack(SOK_UPPER_STACK, SOK_SHELVES.upper, right - 0.108, back + 0.02);
+  stack(SOK_BIN_STACK, SOK_SHELVES.bin, (left + right) / 2, back - 0.03);
+  return made;
 }
 
 /**
@@ -361,7 +493,7 @@ export function applyVillageRealisticUpgrades(
     ) {
       m.material = kanhaDrawingMat;
     } else if (mn === "kanha_photo") {
-      m.material = kanhaPhotoMat;
+      customMats.push(...frameStandingPhoto(scene, m, kanhaPhotoMat));
     } else if (
       mn === "hall_tax_receipt" ||
       mn === "vuthy_letter" ||
@@ -369,6 +501,7 @@ export function applyVillageRealisticUpgrades(
       mn === "vuthy_ledger_page_1" ||
       mn === "land_deed"
     ) {
+      layPictureOn(m);
       m.material = oldDocMat;
     } else if (mn === "well_bucket" || mn === "well_iron") {
       // Hide duplicate static well bucket/hook so only VillagePuzzles' animated well rig shows
@@ -876,34 +1009,8 @@ export function applyVillageRealisticUpgrades(
   // on the 3 giant outdoor shower jars (`back_shower_jars_body`) at the back of the house!
   const backShowerJars = findMesh("back_shower_jars_body");
   if (backShowerJars) {
-    const sjBc = new Texture(
-      villageBrandTextureUrl("shower_jar_real_bc"),
-      scene,
-      false,
-      false,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    const sjN = new Texture(
-      villageBrandTextureUrl("shower_jar_real_n"),
-      scene,
-      false,
-      false,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    sjN.level = 1.15;
-    swappedTextures.push(sjBc, sjN);
-    const sjMat = new PBRMaterial("M_back_shower_jars_photoreal", scene);
-    sjMat.albedoTexture = sjBc;
-    sjMat.bumpTexture = sjN;
-    sjMat.albedoColor = new Color3(0.94, 0.92, 0.89);
-    sjMat.roughness = 0.82;
-    sjMat.metallic = 0.0;
-    sjMat.clearCoat.isEnabled = true;
-    sjMat.clearCoat.intensity = 0.1;
-    sjMat.clearCoat.roughness = 0.56;
-    sjMat.maxSimultaneousLights = maxLights;
-    customMats.push(sjMat);
-    backShowerJars.material = sjMat;
+    // The same raw stoneware as the village's other unglazed jars, salt bloom and all.
+    backShowerJars.material = jarWareMaterial(scene, "stone", maxLights);
   }
 
   // Image 3 (round 3): Sculpted realistic weathered ceramic oval soap dish + ivory bath soap bar
@@ -966,9 +1073,8 @@ export function applyVillageRealisticUpgrades(
     createdMeshes.push(soap);
   }
 
-  // Image 7 (round 3): Rebuild Mak Yey's cartoon red/white sewing box (`interact_sewing_box`)
-  // into a detailed weathered dark-teak & antique-crimson lacquer Cambodian sewing box with
-  // brass corner brackets, keyhole clasp, realistic steel shears, wooden spools, thimble & pincushion!
+  // Mak Yey's sewing box (`interact_sewing_box`): its plain level model makes way for the
+  // lacquered box and its things on the lid (SewingBox.ts).
   const sewMeshes = container.meshes.filter(
     (m): m is Mesh =>
       m instanceof Mesh &&
@@ -989,249 +1095,12 @@ export function applyVillageRealisticUpgrades(
     const cz = (min.z + max.z) * 0.5;
     const baseY = min.y;
 
-    const makeMat = (name: string, hex: string, rough: number, metal = 0, cc = 0): PBRMaterial => {
-      const m = new PBRMaterial(name, scene);
-      m.albedoColor = Color3.FromHexString(hex).toLinearSpace();
-      m.roughness = rough;
-      m.metallic = metal;
-      if (cc > 0) {
-        m.clearCoat.isEnabled = true;
-        m.clearCoat.intensity = cc;
-        m.clearCoat.roughness = 0.32;
-      }
-      m.maxSimultaneousLights = maxLights;
-      customMats.push(m);
-      return m;
-    };
-
-    const teakDark = makeMat("M_sew_teak_dark", "#2f1c11", 0.72, 0.02, 0.14);
-    const teakTrim = makeMat("M_sew_teak_trim", "#442818", 0.64, 0.02, 0.18);
-    const lacquerDeep = makeMat("M_sew_lacquer_deep", "#5e1814", 0.44, 0.04, 0.36);
-    const brassAged = makeMat("M_sew_brass_aged", "#9e7c3e", 0.36, 0.86);
-    const steelDark = makeMat("M_sew_steel_dark", "#7c8086", 0.32, 0.9);
-    const threadRed = makeMat("M_sew_thread_red", "#7c1a16", 0.9, 0.0);
-    const threadIndigo = makeMat("M_sew_thread_indigo", "#1f2e4c", 0.9, 0.0);
-    const cushionMat = makeMat("M_sew_cushion_velvet", "#68191b", 0.94, 0.0);
-
     const sewRoot = new TransformNode("vreal_sewing_box_root", scene);
     sewRoot.parent = sewParent;
     sewRoot.setAbsolutePosition(new Vector3(cx, baseY, cz));
     container.transformNodes.push(sewRoot);
 
-    const sewParts: Mesh[] = [];
-    const addPart = (
-      mesh: Mesh,
-      mat: PBRMaterial,
-      pos: [number, number, number],
-      rot?: [number, number, number],
-    ) => {
-      mesh.material = mat;
-      mesh.position.set(pos[0], pos[1], pos[2]);
-      if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
-      mesh.parent = sewRoot;
-      mesh.isPickable = true;
-      sewParts.push(mesh);
-      return mesh;
-    };
-
-    // Main weathered dark-teak sewing chest body + recessed plinth base + stepped molding lid
-    const W = 0.38;
-    const D = 0.36;
-    const H = 0.21;
-    addPart(
-      CreateBox("vreal_sew_plinth", { width: W + 0.016, height: 0.024, depth: D + 0.016 }, scene),
-      teakDark,
-      [0, 0.012, 0],
-    );
-    addPart(
-      CreateBox("vreal_sew_body", { width: W, height: H - 0.044, depth: D }, scene),
-      teakDark,
-      [0, 0.024 + (H - 0.044) * 0.5, 0],
-    );
-    // Raised bevelled wooden lid frame + recessed antique deep-crimson Khmer lacquer inlay panel
-    addPart(
-      CreateBox("vreal_sew_lid_rim", { width: W + 0.014, height: 0.026, depth: D + 0.014 }, scene),
-      teakTrim,
-      [0, H - 0.013, 0],
-    );
-    addPart(
-      CreateBox("vreal_sew_lid_inlay", { width: W - 0.042, height: 0.01, depth: D - 0.042 }, scene),
-      lacquerDeep,
-      [0, H + 0.002, 0],
-    );
-
-    // 8 tarnished brass corner reinforcement brackets (top & bottom corners)
-    for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        addPart(
-          CreateBox(
-            `vreal_sew_br_t_${sx}_${sz}`,
-            { width: 0.044, height: 0.032, depth: 0.044 },
-            scene,
-          ),
-          brassAged,
-          [sx * (W * 0.5 - 0.012), H - 0.012, sz * (D * 0.5 - 0.012)],
-        );
-        addPart(
-          CreateBox(
-            `vreal_sew_br_b_${sx}_${sz}`,
-            { width: 0.042, height: 0.028, depth: 0.042 },
-            scene,
-          ),
-          brassAged,
-          [sx * (W * 0.5 - 0.01), 0.016, sz * (D * 0.5 - 0.01)],
-        );
-      }
-    }
-    // Front brass keyhole escutcheon & lock hasp + 2 rear brass hinges
-    addPart(
-      CreateBox("vreal_sew_clasp", { width: 0.044, height: 0.052, depth: 0.01 }, scene),
-      brassAged,
-      [0, H - 0.032, D * 0.5 + 0.006],
-    );
-    for (const hx of [-0.11, 0.11]) {
-      addPart(
-        CreateBox(`vreal_sew_hinge_${hx}`, { width: 0.036, height: 0.024, depth: 0.01 }, scene),
-        brassAged,
-        [hx, H - 0.022, -D * 0.5 - 0.006],
-      );
-    }
-
-    const topY = H + 0.007;
-    // Realistic sculpted dark-steel tailor's shears resting on lid
-    addPart(
-      CreateBox("vreal_sew_shear_b1", { width: 0.011, height: 0.003, depth: 0.125 }, scene),
-      steelDark,
-      [-0.048, topY + 0.002, 0.02],
-      [0, 0.24, 0],
-    );
-    addPart(
-      CreateBox("vreal_sew_shear_b2", { width: 0.011, height: 0.003, depth: 0.125 }, scene),
-      steelDark,
-      [-0.042, topY + 0.005, 0.02],
-      [0, 0.06, 0],
-    );
-    addPart(
-      CreateCylinder(
-        "vreal_sew_shear_pivot",
-        { diameter: 0.008, height: 0.008, tessellation: 10 },
-        scene,
-      ),
-      brassAged,
-      [-0.045, topY + 0.004, 0.025],
-    );
-    addPart(
-      CreateTorus(
-        "vreal_sew_shear_loop1",
-        { diameter: 0.034, thickness: 0.005, tessellation: 16 },
-        scene,
-      ),
-      steelDark,
-      [-0.068, topY + 0.003, -0.046],
-    );
-    addPart(
-      CreateTorus(
-        "vreal_sew_shear_loop2",
-        { diameter: 0.034, thickness: 0.005, tessellation: 16 },
-        scene,
-      ),
-      steelDark,
-      [-0.034, topY + 0.003, -0.052],
-    );
-
-    // 2 turned wooden thread spools (deep crimson upright + dark indigo lying on its side)
-    const addSpool = (
-      tag: string,
-      pos: [number, number, number],
-      rot: [number, number, number],
-      threadMat: PBRMaterial,
-    ) => {
-      const spNode = new TransformNode(`vreal_sew_spool_${tag}`, scene);
-      spNode.parent = sewRoot;
-      spNode.position.set(pos[0], pos[1], pos[2]);
-      spNode.rotation.set(rot[0], rot[1], rot[2]);
-      container.transformNodes.push(spNode);
-      const flangeB = CreateCylinder(
-        `vreal_sp_fb_${tag}`,
-        { diameter: 0.034, height: 0.006, tessellation: 16 },
-        scene,
-      );
-      const flangeT = CreateCylinder(
-        `vreal_sp_ft_${tag}`,
-        { diameter: 0.034, height: 0.006, tessellation: 16 },
-        scene,
-      );
-      const thread = CreateCylinder(
-        `vreal_sp_th_${tag}`,
-        { diameter: 0.028, height: 0.034, tessellation: 16 },
-        scene,
-      );
-      flangeB.position.y = 0.003;
-      thread.position.y = 0.023;
-      flangeT.position.y = 0.043;
-      flangeB.material = teakTrim;
-      flangeT.material = teakTrim;
-      thread.material = threadMat;
-      for (const p of [flangeB, flangeT, thread]) {
-        p.parent = spNode;
-        p.isPickable = true;
-        sewParts.push(p);
-      }
-    };
-    addSpool("red", [-0.095, topY, 0.085], [0, 0.3, 0], threadRed);
-    addSpool("indigo", [-0.04, topY + 0.017, 0.105], [Math.PI / 2, 0.65, 0], threadIndigo);
-
-    // Tarnished brass thimble
-    addPart(
-      CreateCylinder(
-        "vreal_sew_thimble",
-        { diameterTop: 0.015, diameterBottom: 0.02, height: 0.024, tessellation: 14 },
-        scene,
-      ),
-      brassAged,
-      [0.042, topY + 0.012, -0.055],
-    );
-
-    // Velvet burgundy pincushion in brass cup with fine steel needle pins
-    addPart(
-      CreateCylinder(
-        "vreal_sew_pin_cup",
-        { diameterTop: 0.056, diameterBottom: 0.046, height: 0.018, tessellation: 18 },
-        scene,
-      ),
-      brassAged,
-      [0.088, topY + 0.009, 0.068],
-    );
-    addPart(
-      CreateSphere(
-        "vreal_sew_pin_velvet",
-        { diameterX: 0.058, diameterY: 0.036, diameterZ: 0.058, segments: 14 },
-        scene,
-      ),
-      cushionMat,
-      [0.088, topY + 0.024, 0.068],
-    );
-    for (const [pi, dx, dz, rx, rz] of [
-      [0, -0.01, 0.008, 0.35, 0.25],
-      [1, 0.012, -0.006, -0.28, -0.32],
-      [2, 0.003, 0.012, 0.4, -0.18],
-    ] as const) {
-      addPart(
-        CreateCylinder(
-          `vreal_sew_pin_${pi}`,
-          { diameter: 0.0018, height: 0.034, tessellation: 6 },
-          scene,
-        ),
-        steelDark,
-        [0.088 + dx, topY + 0.044, 0.068 + dz],
-        [rx, 0, rz],
-      );
-      addPart(
-        CreateSphere(`vreal_sew_pinhead_${pi}`, { diameter: 0.006, segments: 8 }, scene),
-        brassAged,
-        [0.088 + dx * 1.45, topY + 0.059, 0.068 + dz * 1.45],
-      );
-    }
+    buildSewingBox(scene, sewRoot, maxLights);
 
     const mergedSew = mergeRigidHierarchy(sewRoot, { pickable: true });
     for (const sp of mergedSew) container.meshes.push(sp);
@@ -1317,15 +1186,11 @@ export function applyVillageRealisticUpgrades(
   const altarStem = findMesh("hall_altar_review_offering_lotus_stem");
   const altarBud = findMesh("hall_altar_review_offering_lotus_bud");
   if (altarStem) {
-    const box = worldBox(altarStem);
-    const mouthY = box.minimumWorld.y + 0.03; // vase mouth rim ~4.146
-    const zMid = box.centerWorld.z;
-    const halfSpan = Math.max(0.45, box.extendSizeWorld.x - 0.025);
-    const cx = box.centerWorld.x;
+    const { x: halfSpan, z: zMid, mouth: mouthY } = ALTAR_VASES;
 
     // Each brass vase holds a balanced, graceful 3-stem Cambodian temple lotus arrangement
     for (const side of [-1, 1]) {
-      const vx = cx + side * halfSpan;
+      const vx = side * halfSpan;
       const vaseSpecs: readonly {
         dx: number;
         dz: number;
@@ -1565,11 +1430,19 @@ export function applyVillageRealisticUpgrades(
     const rightX = fuBox.maximumWorld.x - 0.032;
     const zMin = fuBox.minimumWorld.z;
     const zMax = fuBox.maximumWorld.z;
-    const positions = [
-      new Vector3(leftX, fuY, zMax - 0.032),
-      new Vector3(rightX - 0.08, fuY, (zMin + zMax) * 0.5),
-      new Vector3(rightX, fuY, zMin + 0.032),
-    ];
+    // One at each back corner of the table, either side of the incense (VillageDetailPass.ts).
+    const tableTop = findMesh("fu_table_top");
+    const tableBox = tableTop ? worldBox(tableTop) : null;
+    const positions = tableBox
+      ? [
+          new Vector3(tableBox.minimumWorld.x + 0.085, fuY, tableBox.minimumWorld.z + 0.09),
+          new Vector3(tableBox.maximumWorld.x - 0.085, fuY, tableBox.minimumWorld.z + 0.09),
+        ]
+      : [
+          new Vector3(leftX, fuY, zMax - 0.032),
+          new Vector3(rightX - 0.08, fuY, (zMin + zMax) * 0.5),
+          new Vector3(rightX, fuY, zMin + 0.032),
+        ];
     positions.forEach((pos, k) => {
       buildRealisticBottle(scene, lib, root, createdMeshes, {
         name: `vreal_fu_vital_water_${k}`,
@@ -1586,7 +1459,7 @@ export function applyVillageRealisticUpgrades(
         height: 0.218,
         radius: 0.031,
         pos,
-        rotY: -0.18 + k * 0.24,
+        rotY: -0.18 + k * 0.36,
       });
       bottlesReplaced++;
     });
@@ -1601,8 +1474,12 @@ export function applyVillageRealisticUpgrades(
     }
   }
 
-  // F. Neak Ta roadside shrine bottles -> Erguotou Rice Spirit + Angkor Beer
-  replaceBottleRow("neakta_review_rv_rice_wine_bottle", 1, [4], [0.255], 0.032, Math.PI * 0.5);
+  // F. Neak Ta roadside shrine: its rice-wine bottle is gone (bananas lie there now,
+  //    ShrineOfferings.ts); the beer bottle at its far end stays, branded.
+  for (const part of ["neakta_review_rv_rice_wine_bottle", "neakta_review_rv_rice_wine"]) {
+    const pm = findMesh(part);
+    if (pm) hideMesh(pm);
+  }
   replaceBottleRow("neakta_shrine_neakta_bottle_glass", 1, [0], [0.248], 0.033, -Math.PI * 0.4);
 
   // G. Oil pickup bottles (`oil_*_mesh` — multi-primitive glTF meshes split into `_primitive0/1`!
@@ -1911,7 +1788,14 @@ export function applyVillageRealisticUpgrades(
     true,
     "khmer",
   );
-  replaceBookRow(["study_books_nr_ledger", "study_books_hp_ledger_page"], true, "khmer");
+
+  // Sok's painted shelves: his books stand on its boards, between its sides.
+  for (const name of ["study_books_nr_ledger", "study_books_hp_ledger_page"]) {
+    const blocks = findMesh(name);
+    if (blocks) hideMesh(blocks);
+  }
+  const sokShelves = findMesh("painted_wooden_shelves");
+  if (sokShelves) booksCreated += fillSokShelves(scene, lib, root, createdMeshes, sokShelves);
 
   // C. Attic ledger stack (`dress_attic_nr_ledger`) -> 3 detailed antique Khmer ledgers stacked neatly
   const atticLedgers = findMesh("dress_attic_nr_ledger");
@@ -2010,8 +1894,9 @@ export function applyVillageRealisticUpgrades(
     limeDish.isPickable = false;
     createdMeshes.push(limeDish);
 
-    // Two crisp, smoothly turned glazed ceramic noodle bowl stacks seated cleanly on the
-    // brushed-steel counter (`y = 1.578`) with generous visible separation from the soup pot!
+    // Two crisp, smoothly turned glazed ceramic noodle bowl stacks seated on the brushed-steel
+    // counter (`y = 1.578`), along its front edge: clear of the display case's corner post
+    // (x 0.08), of the soup pot, and of each other.
     const rB = 0.062;
     const hB = 0.048;
     const bowlProfile = [
@@ -2028,8 +1913,8 @@ export function applyVillageRealisticUpgrades(
       new Vector3(0.0, 0.008, 0),
     ];
     const stackSpecs: readonly [string, number, number, number][] = [
-      ["front", 0.115, 57.59, 5],
-      ["rear", 0.095, 57.775, 4],
+      ["front", 0.175, 57.565, 5],
+      ["rear", 0.345, 57.56, 4],
     ];
     for (const [tag, sx, sz, count] of stackSpecs) {
       for (let bk = 0; bk < count; bk++) {
@@ -2181,14 +2066,14 @@ export function applyVillageRealisticUpgrades(
     );
     const linenMat = makeTablePbr(
       "M_vreal_fu_table_linen",
-      "aged_cotton_linen_bc",
-      "aged_cotton_linen_n",
-      "#eae2d0",
-      0.88,
+      "fu_cotton_bc",
+      "fu_cotton_n",
+      "#ece2cd",
+      0.9,
       0.0,
-      3.5,
-      2.2,
-      0.85,
+      1,
+      1,
+      1,
       true,
     );
     const goldTrimMat = makeTablePbr(
@@ -2463,6 +2348,8 @@ export function applyVillageRealisticUpgrades(
     clothVd.uvs = clothUvs;
     const clothMesh = new Mesh("vreal_fu_table_cloth", scene);
     clothVd.applyToMesh(clothMesh);
+    // The rings' own coordinates fan out across the top: lay the weave straight instead.
+    boxUvs(clothMesh, 0.8);
     clothMesh.parent = root;
     clothMesh.material = linenMat;
     clothMesh.isPickable = false;

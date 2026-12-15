@@ -1,3 +1,4 @@
+import { EP1_SKETCHBOOK } from "@/episodes/ep1/data/sketchbook";
 import type { ResolutionProgress } from "@/episodes/ep1/resolution/ResolutionProgress";
 import "./resolution.css";
 import { setControlText } from "./controlText";
@@ -131,7 +132,10 @@ export class ResolutionView {
       [
         t("resolution.summary.book"),
         t("resolution.summary.seal"),
-        `${t("resolution.summary.lore", { count: progress.lore.length })}${progress.lore.length ? ` · ${progress.lore.join(", ")}` : ""}`,
+        t("resolution.summary.lore", {
+          count: progress.lore.length,
+          total: EP1_SKETCHBOOK.loreCount,
+        }),
         t("resolution.summary.respect", {
           offering: progress.flags.get("ep1.betel.firstTry", false) ? "●" : "○",
           vigil: progress.flags.get("ep1.incense.neglected", false) ? "○" : "●",

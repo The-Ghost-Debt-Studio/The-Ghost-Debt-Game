@@ -1,10 +1,7 @@
-import type { Scene } from "@babylonjs/core/scene";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
-import { Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
-import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
-import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { Material } from "@babylonjs/core/Materials/material";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -18,8 +15,11 @@ import { lampWick, matchStrike, pourOil } from "../audio/vigilSounds";
 import { Lamp } from "@/systems/lamp/Lamp";
 import { Upkeep } from "@/systems/upkeep/Upkeep";
 import { BottomScaler, HeldLamp } from "@/player/HeldLamp";
+import type { IncenseSmoke, Plume } from "@/shared/IncenseSmoke";
+import { CANDLELIT_SMOKE } from "../village/VillageIncense";
+import { villageBrandTextureUrl } from "../village/VillageBrandLibrary";
+import { BURNER_PARTS, burnerTips } from "./incenseBurners";
 import type { VillageLights } from "./VillageLights";
-import "@babylonjs/core/Particles/particleSystemComponent";
 import type { SaveData } from "@/systems/saves/SaveData";
 
 /** Episode 1 Beat Sheet, section 5: corner sticks burn down every 10–12 minutes. */
@@ -28,7 +28,9 @@ export const INCENSE_SECONDS = 11 * 60;
 const INCENSE_WARNINGS: [number, number] = [0.25, 0.1];
 /** Out this long through neglect costs the respect point (Beat Sheet, section 7). */
 const NEGLECT_SECONDS = 60;
-/** A second box of matches in the kitchen drawer (Beat Sheet, section 5: "10 + 10"). */
+/** Between two reminders to read or fill the lamp: held up, they hid every other prompt. */
+const NUDGE_SECONDS = 120;
+/** A second box of matches on the kitchen table (Beat Sheet, section 5: "10 + 10"). */
 const DRAWER_MATCHES = 10;
 /** A match takes this long to strike and catch before the wick lights. */
 const STRIKE_SECONDS = 0.55;
@@ -37,13 +39,13 @@ const LIGHT_AT = new Vector3(-0.06, -0.14, 0.1);
 
 interface Burner {
   marker: LevelMarker;
-  sticks: AbstractMesh[];
-  materials: (Material | null)[];
+  sticks: { mesh: AbstractMesh; material: Material | null }[];
   /** Burn each stick down from its tip. */
   heights: BottomScaler[];
   /** The glowing ends ride down with the tips: rest height and the sticks' full length. */
   embers: { mesh: AbstractMesh; y: number; drop: number }[];
-  smoke: ParticleSystem;
+  /** Each stick's smoke, and how high its tip stood before it burnt down. */
+  plumes: { plume: Plume; y: number }[];
 }
 
 /**
@@ -64,7 +66,6 @@ export class Vigil {
     return this.held?.meshes ?? [];
   }
   private readonly burners: Burner[] = [];
-  private smokeTexture: DynamicTexture | null = null;
   private readonly ash: PBRMaterial;
   private readonly sfx = new Map<string, StaticSound>();
   /** The corner furthest from the bulb: its stick burns down twice as fast (the haunting). */
@@ -75,6 +76,8 @@ export class Vigil {
   private striking = false;
   private warming = false;
   private time = 0;
+  /** Until the lamp's next reminder (s). */
+  private nudgeIn = 0;
   private readonly abort = new AbortController();
   private readonly satchelCleanups: (() => void)[] = [];
 
@@ -82,9 +85,13 @@ export class Vigil {
     private readonly game: Game,
     private readonly area: Area,
     private readonly lights: VillageLights,
+    private readonly smoke: IncenseSmoke,
   ) {
     this.ash = new PBRMaterial("M_scripted_incense_ash", game.scene);
-    this.ash.albedoColor = Color3.FromHexString("#c7c0ac").toLinearSpace();
+    // Over a map of brown pot ash: what stands on a stick is pale and grey, so it is lifted.
+    this.ash.albedoColor = new Color3(3.2, 4, 5.8);
+    this.ash.albedoTexture = new Texture(villageBrandTextureUrl("fu_ash_bc"), game.scene);
+    this.ash.bumpTexture = new Texture(villageBrandTextureUrl("fu_ash_n"), game.scene);
     this.ash.roughness = 1;
     this.ash.maxSimultaneousLights = lights.maxSimultaneousLights;
     const saved = game.savedLamp;
@@ -104,7 +111,9 @@ export class Vigil {
       if (marker.extras.action === "tend") this.burners.push(this.makeBurner(marker));
     game.bus.on("interact:use", ({ id }) => this.use(id));
     game.bus.on("upkeep:warning", ({ id, stage }) => {
-      if (id === "incense" && stage === 1 && !game.inventory.has("incense"))
+      // Hiding or hunted, she has other worries than where the incense is kept.
+      const calm = !game.hiding && !game.threatActive;
+      if (id === "incense" && stage === 1 && calm && !game.inventory.has("incense"))
         game.hints.show("note.needIncense", 6);
     });
     const signal = this.abort.signal;
@@ -208,37 +217,33 @@ export class Vigil {
       !game.flags.get("ep1.ritual.tokenPlaced", false)
     )
       this.incense.update(dt);
-    const flame = this.lamp.flame(this.time);
+    const flame = this.lamp.flame(this.time) * this.lights.wick;
     this.lights.lampFlame = flame;
     this.held?.update(dt, flame, this.lamp.oil, this.raising, game.player.speed);
 
-    if (this.lamp.burning && this.lamp.oil < 0.5) game.hints.show("hint.raise", 6);
-    if (this.lamp.oil < 0.3 && game.inventory.has("oil")) game.hints.show("hint.refill", 6);
+    this.nudge(dt);
 
     // The incense: sticks shorten, smoke thins, the tent dims. The darkest corner's stick
     // burns down twice as fast as the others; a corner can go out by itself.
     const left = this.incense.alive ? this.incense.fraction : 0;
     if (this.fastCorner < 0) this.fastCorner = this.darkestCorner(new Set());
     const scripted = game.flags.get("ep1.incense.scripted", false);
-    const eye = game.camera.globalPosition;
     for (const [corner, b] of this.burners.entries()) {
       const fast = corner === this.fastCorner ? Math.max(0, 2 * left - 1) : left;
       const k = !this.incense.alive && scripted ? 0.9 : 0.15 + 0.85 * fast;
       const lit = this.incense.alive && fast > 0 && !this.snuffed.has(corner);
-      b.sticks.forEach((stick, i) => {
-        stick.isVisible = true;
-        stick.material = this.incense.alive && (fast > 0 || scripted) ? b.materials[i] : this.ash;
-        b.heights[i].set(k);
-      });
+      // Burnt through by something other than time, the paste still stands: all of it ash.
+      for (const { mesh, material } of b.sticks)
+        mesh.material = !this.incense.alive && scripted ? this.ash : material;
+      for (const height of b.heights) height.set(k);
       for (const e of b.embers) {
         e.mesh.isVisible = lit;
         e.mesh.position.y = e.y - e.drop * (1 - k);
       }
-      const nearBurner = Vector3.DistanceSquared(eye, b.marker.position) < 18 * 18;
-      const emit = lit && nearBurner;
-      b.smoke.emitRate = emit ? 4 + 5 * fast : 0;
-      if (!emit && b.smoke.isStarted() && b.smoke.getActiveCount() === 0) b.smoke.stop();
-      else if (emit && !b.smoke.isStarted()) b.smoke.start();
+      for (const { plume, y } of b.plumes) {
+        plume.at.y = y - (b.embers[0]?.drop ?? 0) * (1 - k);
+        plume.strength = lit ? 0.65 + 0.35 * fast : 0;
+      }
     }
     const warning = this.incense.alive ? this.incense.warning : 3;
     this.lights.tentLevel = [1, 0.9, 0.75, 0.55][warning];
@@ -250,6 +255,17 @@ export class Vigil {
       !game.flags.get("ep1.incense.neglected", false)
     )
       game.flags.set("ep1.incense.neglected", true);
+  }
+
+  /** Now and then, with nothing else to read: how to check the lamp, or fill it. */
+  private nudge(dt: number): void {
+    const game = this.game;
+    this.nudgeIn = Math.max(0, this.nudgeIn - dt);
+    if (this.nudgeIn > 0 || game.interaction.focus || !this.handsFree) return;
+    const refill = this.lamp.oil < 0.3 && game.inventory.has("oil");
+    if (!refill && !(this.lamp.burning && this.lamp.oil < 0.5)) return;
+    this.nudgeIn = NUDGE_SECONDS;
+    game.hints.show(refill ? "hint.refill" : "hint.raise", 6);
   }
 
   /**
@@ -418,7 +434,7 @@ export class Vigil {
       const alreadyTaken = game.flags.get("ep1.drawer.matches", false);
       if (alreadyTaken) {
         // Zero-softlock safeguard: if Sora runs completely out of ordinary matches, a spare
-        // emergency stub box is always found in the back of the kitchen drawer.
+        // emergency stub box is always found beside the first on the kitchen table.
         if (game.inventory.count("matches") > 0) {
           game.hints.show("note.drawerEmpty", 3);
           return;
@@ -460,51 +476,22 @@ export class Vigil {
   // --------------------------------------------------------- the incense
 
   private makeBurner(marker: LevelMarker): Burner {
-    const scene = this.game.scene;
     const meshes = marker.node.getChildMeshes(false);
-    const sticks = meshes.filter((m) => m.material?.name === "M_incense");
-    const embers = meshes.filter((m) => m.material?.name === "M_ember");
+    const sticks = meshes.filter((m) => m.name === BURNER_PARTS.coat);
+    const embers = meshes.filter((m) => m.name === BURNER_PARTS.tip);
     const length = sticks.reduce((most, m) => {
       const box = m.getBoundingInfo().boundingBox;
       return Math.max(most, m.scaling.y * (box.maximum.y - box.minimum.y));
     }, 0);
-    const sand = meshes.find((m) => m.material?.name === "M_incense_sand");
-    sand?.computeWorldMatrix(true);
-    const base = sand
-      ? sand.getBoundingInfo().boundingBox.maximumWorld.clone()
-      : marker.position.clone();
-    const smoke = new ParticleSystem(`incense_smoke_${marker.name}`, 36, scene);
-    smoke.particleTexture = this.smokeTexture ??= smokePuff(scene);
-    smoke.emitter = base.add(new Vector3(0, 0.3, 0));
-    smoke.minEmitBox.set(-0.02, 0, -0.02);
-    smoke.maxEmitBox.set(0.02, 0.02, 0.02);
-    smoke.direction1 = new Vector3(-0.05, 1, -0.05);
-    smoke.direction2 = new Vector3(0.05, 1, 0.05);
-    smoke.minEmitPower = 0.08;
-    smoke.maxEmitPower = 0.16;
-    smoke.minLifeTime = 2.5;
-    smoke.maxLifeTime = 4;
-    smoke.minSize = 0.03;
-    smoke.maxSize = 0.07;
-    smoke.addSizeGradient(0, 0.03);
-    smoke.addSizeGradient(1, 0.25);
-    smoke.minAngularSpeed = -0.6;
-    smoke.maxAngularSpeed = 0.6;
-    // Unlit: coloured as the candles light it in the dark under the house, not white.
-    smoke.color1 = new Color4(0.3, 0.25, 0.19, 0.16);
-    smoke.color2 = new Color4(0.26, 0.21, 0.17, 0.11);
-    smoke.colorDead = new Color4(0.6, 0.6, 0.6, 0);
-    smoke.blendMode = ParticleSystem.BLENDMODE_STANDARD;
-    smoke.emitRate = 8;
-    smoke.preWarmCycles = 120;
-    smoke.start();
     return {
       marker,
-      sticks,
-      materials: sticks.map((stick) => stick.material),
+      sticks: sticks.map((mesh) => ({ mesh, material: mesh.material })),
       heights: sticks.map((s) => new BottomScaler(s)),
       embers: embers.map((mesh) => ({ mesh, y: mesh.position.y, drop: length })),
-      smoke,
+      plumes: burnerTips(marker.node).map((at) => ({
+        plume: this.smoke.add(at, CANDLELIT_SMOKE),
+        y: at.y,
+      })),
     };
   }
 
@@ -534,6 +521,7 @@ export class Vigil {
     const sound = this.sfx.get(name);
     if (!sound) return;
     sound.spatial.position = this.game.camera.globalPosition.clone();
+    sound.spatial.update?.();
     sound.play();
   }
 
@@ -542,22 +530,5 @@ export class Vigil {
     this.satchelCleanups.length = 0;
     this.abort.abort();
     this.held?.dispose();
-    for (const b of this.burners) b.smoke.dispose(false);
-    this.smokeTexture?.dispose();
-    this.smokeTexture = null;
   }
-}
-
-/** A soft round puff for incense smoke. */
-function smokePuff(scene: Scene): DynamicTexture {
-  const texture = new DynamicTexture("T_incense_smoke", { width: 64, height: 64 }, scene, false);
-  const ctx = texture.getContext();
-  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, "rgba(255,255,255,0.8)");
-  g.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
-  texture.hasAlpha = true;
-  texture.update();
-  return texture;
 }

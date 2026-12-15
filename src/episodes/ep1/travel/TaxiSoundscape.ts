@@ -217,7 +217,7 @@ export class TaxiSoundscape {
         }),
       );
 
-    // Load real mastered CC0 Freesound clips in parallel (with seamless synth fallbacks!)
+    // Load real mastered CC0 Freesound & horror SFX clips in parallel (with seamless fallbacks!)
     const [
       th1Buf,
       th2Buf,
@@ -228,26 +228,27 @@ export class TaxiSoundscape {
       elecRecBuf,
       splash1Buf,
       splash2Buf,
+      ghostGlideBuf,
+      ghostDetectedBuf,
+      ghostBreathBuf,
     ] = await Promise.all([
       loadRecorded("sfx_ep1_taxi_thunder_1", () => thunder(rate, seededRandom(231))),
       loadRecorded("sfx_ep1_taxi_thunder_2", () => thunder(rate, seededRandom(235))),
       loadRecorded("sfx_ep1_taxi_thunder_3", () => thunderCrack(rate, seededRandom(236))),
-      loadRecorded("sfx_ep1_taxi_whisper_1", () => whispers(rate, seededRandom(233))),
+      loadRecorded("sfx_ep1_preay_whisper_1", () => whispers(rate, seededRandom(233))),
       loadRecorded("sfx_ep1_taxi_branch_snap", () => branchSnap(rate, seededRandom(242))),
       loadRecorded("sfx_ep1_taxi_seat_creak", () => seatSpringCreak(rate, seededRandom(254))),
       loadRecorded("sfx_ep1_taxi_elec_flicker", () => electricalArcZap(rate, seededRandom(243))),
       loadRecorded("sfx_ep1_taxi_mud_splash_1", () => mudSprint(rate, seededRandom(255))),
       loadRecorded("sfx_ep1_taxi_mud_splash_2", () => mudSprint(rate, seededRandom(256))),
+      loadRecorded("sfx_ep1_ghost_glide", () => ghostRush(rate, seededRandom(224), -1, 1)),
+      loadRecorded("sfx_ep1_ghost_detected", () => ghostScreechSting(rate, seededRandom(244))),
+      loadRecorded("sfx_ep1_preay_breath_2", () => breathOut(rate, seededRandom(232))),
     ]);
 
     await yieldSlice();
     if (this.stopped) return;
-    const rush = await oneShot(
-      "taxi_ghost_rush",
-      buffer(ghostRush(rate, seededRandom(224), -1, 1)),
-      "threat",
-      0.92,
-    );
+    const rush = await oneShot("taxi_ghost_rush", ghostGlideBuf, "threat", 0.92);
     await yieldSlice();
     const brake = await oneShot(
       "taxi_brake_slither",
@@ -309,7 +310,7 @@ export class TaxiSoundscape {
     await yieldSlice();
     const screechFront = await spatialShot(
       "taxi_screech_front",
-      buffer(ghostScreechSting(rate, seededRandom(244))),
+      ghostDetectedBuf,
       "threat",
       new Vector3(0.15, 1.05, 1.9),
       0.9,
@@ -318,7 +319,7 @@ export class TaxiSoundscape {
     await yieldSlice();
     const breathSeated = await spatialShot(
       "taxi_back_seat_breath",
-      buffer(breathOut(rate, seededRandom(232))),
+      ghostBreathBuf,
       "threat",
       new Vector3(0.28, 1.14, -0.82),
       0.3,
@@ -421,15 +422,12 @@ export class TaxiSoundscape {
       this.cues.push({ at: flash + 0.45, play: playThunder(idx % 2 === 0 ? 0.56 : 0.44, false) });
 
     // BEAT 2 (47.3..48.55 s): her big static staring face snaps into the rear-view mirror for 1.25 s,
-    // then immediately vanishes before Sora speaks — sharp shock sting, creak, and cold back-seat breath!
+    // then immediately vanishes before Sora speaks — sharp detection sting, creak, and cold back-seat breath!
     const { seated } = TAXI_MIRROR;
     this.cues.push({ at: seated.from - 0.05, play: playAt(seatCreak, 0.52) });
-    this.cues.push({ at: seated.from - 0.03, play: playAt(seatCreakSynth, 0.26) });
-    this.cues.push({
-      at: seated.from - this.score.lead("shock"),
-      play: () => this.score.sting("shock", 0.78),
-    });
-    this.cues.push({ at: seated.from + 0.02, play: playAt(breathSeated, 0.72) });
+    this.cues.push({ at: seated.from - 0.03, play: playAt(seatCreakSynth, 0.24) });
+    this.cues.push({ at: seated.from, play: playAt(screechFront, 0.86, 1.04) });
+    this.cues.push({ at: seated.from + 0.02, play: playAt(breathSeated, 0.78) });
     this.cues.push({ at: seated.from + 0.08, play: playAt(whisper1, 0.48, 0.96) });
 
     // Distant late-storm rumble as the taxi approaches the flooded village track
@@ -482,10 +480,10 @@ export class TaxiSoundscape {
     }
 
     // Radio swells sharply with paranormal proximity, sputtering slightly in total silence vacuum
-    if (this.radio) this.radio.volume = levels.radio * 0.56 * (1 - vacuum * 0.32);
+    if (this.radio) this.radio.volume = levels.radio * 0.42 * (1 - vacuum * 0.35);
 
     // Clockwork taximeter ticks eerily clear even when rain & engine drop into dead air
-    if (this.meter) this.meter.volume = 0.44 * (1 - vacuum * 0.38);
+    if (this.meter) this.meter.volume = 0.32 * (1 - vacuum * 0.38);
 
     // Dynamically accelerating heartbeat: 54 BPM resting → 108 BPM pounding panic in vacuums!
     if (this.heartbeat) {

@@ -1,4 +1,5 @@
-import { t } from "@/data/strings";
+import { t, type StringKey } from "@/data/strings";
+import { itemMeta, type ItemCategory } from "@/ui/html/satchelCatalog";
 import {
   notebookContent as buildNotebookContent,
   type NotebookSnapshot,
@@ -38,6 +39,7 @@ import {
   type GraphicsSettings,
 } from "@/render/graphicsSettings";
 import { createPostPipeline, type PostPipeline } from "@/render/renderSetup";
+import { ReadingOverlay } from "@/render/ReadingOverlay";
 import { DynamicResolution, gpuFrameTimer } from "@/render/DynamicResolution";
 import { FramePacer, runRenderLoop } from "@/render/renderLoop";
 import { TouchControls } from "@/ui/html/TouchControls";
@@ -54,6 +56,7 @@ import { PlayerController } from "@/player/PlayerController";
 import { FallGuard } from "@/player/FallGuard";
 import { AudioSystem } from "@/audio/AudioSystem";
 import { Footsteps } from "@/audio/Footsteps";
+import { PaperSounds, type PaperCue } from "@/audio/PaperSounds";
 import { Inventory } from "@/systems/inventory/Inventory";
 import { Interaction } from "@/systems/interaction/Interaction";
 import { SaveStore } from "@/systems/saves/SaveStore";
@@ -137,16 +140,26 @@ export class Game {
   audio: AudioSystem | null = null;
   /** Sora's footsteps; null without audio. */
   footsteps: Footsteps | null = null;
+  /** The letter's and the sketchbook's paper; null without audio. */
+  paperSounds: PaperSounds | null = null;
   /** Exists once the game has started. */
   sketchbook: Sketchbook | null = null;
   heldLetter: HeldLetter | null = null;
+  /** Draws whatever is being read outside the world's post-processing (crisp text). */
+  private readingOverlay: ReadingOverlay | null = null;
   private readingLight: PointLight | null = null;
+  /** Rendering at the reading resolution (see update). */
+  private readingSharp = false;
   private readingAge = 0;
   /** The lamp from the save being resumed, if any (the act restores it). */
   savedLamp: SaveData["lamp"] | null = null;
   resumedSave: SaveData | null = null;
   /** Escape has frozen the game under the pause menu. */
   paused = false;
+  /** See showCloseUp. */
+  private closeUp: Scene | null = null;
+  private itemInspect: { close(returnToSatchel?: boolean): void } | null = null;
+  private itemInspectOpening = false;
   private readonly pauseMenu = new PauseMenu();
   private started = false;
   /** A scripted moment has Sora's hands: nothing can be used, opened or read. */
@@ -174,6 +187,7 @@ export class Game {
   private readonly targetFps: number;
   private inspection: Vector3 | null = null;
   private inspectionRadius = 0.31;
+  private inspectionNarrowest = 0.4;
   private readonly normalFov = (75 * Math.PI) / 180;
   private debugKey = "none";
   private debugHandledKey = "none";
@@ -183,10 +197,11 @@ export class Game {
     return this.inspection !== null;
   }
 
-  /** Lean in optically to a small object; mouse look and E still work. */
-  inspectObject(at: Vector3, radius = 0.31): void {
+  /** Lean in optically to a small object (no narrower a view than `narrowest`, rad); mouse look and E still work. */
+  inspectObject(at: Vector3, radius = 0.31, narrowest = 0.4): void {
     this.inspection = at.clone();
     this.inspectionRadius = radius;
+    this.inspectionNarrowest = narrowest;
     this.gated.inspecting = true;
     const from = this.camera.globalPosition;
     const dx = at.x - from.x,
@@ -201,6 +216,7 @@ export class Game {
     this.gated.holdStill = true;
     this.input.clear();
     this.stopInspecting();
+    this.itemInspect?.close(false);
     this.closeSketchbook();
     this.satchel.close();
     this.hints.hide();
@@ -262,6 +278,8 @@ export class Game {
     }
     this.gated = new GatedInput(this.input);
     this.interaction = new Interaction(this.scene, this.camera, this.bus);
+    this.interaction.announce = (id, emit) =>
+      this.hints.prompts(() => this.interaction.focus === id, emit);
     this.notebook = new NotebookReader(this);
     // Ahead of every other key handler: while paused nothing else hears the keyboard,
     // and Escape is weighed before a reader or the wardrobe can take it.
@@ -378,6 +396,10 @@ export class Game {
     const footstepsPromise = this.audio
       ? Footsteps.load(this.audio, this.bus)
       : Promise.resolve(null);
+    if (this.audio)
+      void PaperSounds.load(this.audio).then((paper) => {
+        this.paperSounds = paper;
+      });
     this.resolution = new DynamicResolution(this.engine, this.preset, {
       enabled: this.graphics.dynamicResolution,
       gpuMs: gpuFrameTimer(this.engine),
@@ -456,12 +478,18 @@ export class Game {
           place,
         });
         await this.fade.to(1, 0);
-        await section.warmup();
+        try {
+          await this.interaction.beginOutlineWarmup();
+          await section.warmup();
+        } finally {
+          this.interaction.endOutlineWarmup();
+        }
       }
       this.releaseStaticCpuMemory();
     } finally {
       setAreaLoadProgressListener(null);
     }
+    this.warmReading();
     // Shader compiles during loading and warm-up are not the scene's real cost.
     this.resolution.restart();
     this.fade.setLoading(null);
@@ -515,7 +543,7 @@ export class Game {
     runRenderLoop(
       this.engine,
       () => {
-        if (!this.paused) this.scene.render();
+        if (!this.paused) (this.closeUp ?? this.scene).render();
       },
       renderStallNotice,
     );
@@ -782,7 +810,7 @@ export class Game {
     this.player = new PlayerController(this.scene, this.camera, this.gated, feet, this.bus);
     this.player.yaw = yaw;
     this.player.headBobEnabled = this.graphics.headBob;
-    this.player.reducedMotion = !this.graphics.cameraShake;
+    this.player.scareShake = this.graphics.scareShake;
     this.fallGuard.reset(feet);
   }
 
@@ -805,7 +833,7 @@ export class Game {
     if (this.pacer) this.pacer.targetFps = fps;
     if (this.player) {
       this.player.headBobEnabled = this.graphics.headBob;
-      this.player.reducedMotion = !this.graphics.cameraShake;
+      this.player.scareShake = this.graphics.scareShake;
     }
     if (this.graphics.showFps && !this.fps) this.fps = new FpsCounter(this.engine);
     if (!this.graphics.showFps && this.fps) {
@@ -814,9 +842,66 @@ export class Game {
     }
   }
 
-  /** The sketchbook in Sora's hands (S5), lit evenly at 2048px print clarity across all presets. */
+  /**
+   * Raises the letter and opens the sketchbook for a few frames behind the loading
+   * screen, at the reading resolution. The first time each is read otherwise builds
+   * the reading layer's GPU pipelines (~60 ms) and paints into fresh page canvases and
+   * textures (~35 ms) in the middle of play. Unheard, and put away at once after.
+   */
+  private warmReading(): void {
+    const overlay = this.readingOverlay;
+    const letter = this.heldLetter;
+    const book = this.sketchbook;
+    if (!overlay || !letter || !book) return;
+    const sound = [letter.onPaper, book.onPaper] as const;
+    letter.onPaper = book.onPaper = null;
+    this.resolution.holdAtLeast(1);
+    this.resolution.readingBoost = true;
+    overlay.setActive(true);
+    const frames = (count: number, update: () => void) => {
+      for (let i = 0; i < count; i++) {
+        update();
+        overlay.update();
+        this.scene.render();
+      }
+    };
+    try {
+      letter.show({
+        label: t("letter.label"),
+        title: t("letter.title"),
+        text: t("letter.text"),
+        page: 0,
+        total: 1,
+        continued: false,
+        more: false,
+      });
+      // Sora's hands hold both, and are drawn into the reading layer with them.
+      frames(6, () => {
+        letter.update(1);
+        this.hands.update(0.25, false, null, 0, null, letter.root);
+      });
+      letter.hide(true);
+      book.open();
+      frames(6, () => {
+        book.update(1);
+        this.hands.update(0.25, false, book.book.root, 0, null, null);
+      });
+      book.close(true);
+      frames(4, () => this.hands.update(0.25, false, null, 0, null, null));
+    } finally {
+      overlay.setActive(false);
+      this.resolution.readingBoost = false;
+      this.resolution.holdAtLeast(null);
+      [letter.onPaper, book.onPaper] = sound;
+    }
+  }
+
+  /**
+   * The sketchbook in Sora's hands (S5), lit evenly. Its pages start at 1024px and are
+   * re-fitted to their size on screen when the book opens (see textureFit).
+   */
   private createSketchbook(): void {
-    const height = 2048;
+    const height = 1024;
     const sketchbook = new Sketchbook(
       this.scene,
       this.episode === 3 ? EP3_SKETCHBOOK : this.episode === 2 ? EP2_SKETCHBOOK : EP1_SKETCHBOOK,
@@ -829,12 +914,32 @@ export class Game {
     if (written) sketchbook.restore(written.split(","));
     const heldLetter = new HeldLetter(this.scene, this.camera);
     this.heldLetter = heldLetter;
+    const paper = (cue: PaperCue) => this.paperSounds?.play(cue);
+    sketchbook.onPaper = paper;
+    heldLetter.onPaper = paper;
+    const readingHeight = () => this.resolution.readingSize.height;
+    sketchbook.readingHeight = readingHeight;
+    heldLetter.readingHeight = readingHeight;
     DocumentReader.setPresenter(heldLetter);
     this.scene.onDisposeObservable.addOnce(() => {
       DocumentReader.setPresenter(null);
       heldLetter.dispose();
     });
     const diegeticMeshes = [...sketchbook.book.meshes, ...heldLetter.meshes];
+    const overlay = new ReadingOverlay(this.scene, this.camera, this.pipeline.main);
+    overlay.readingSize = () => this.resolution.readingSize;
+    overlay.own([
+      ...new Set([
+        ...diegeticMeshes,
+        ...sketchbook.book.root.getChildMeshes(false),
+        ...heldLetter.root.getChildMeshes(false),
+      ]),
+    ]);
+    this.readingOverlay = overlay;
+    this.scene.onDisposeObservable.addOnce(() => {
+      overlay.dispose();
+      if (this.readingOverlay === overlay) this.readingOverlay = null;
+    });
     // Drawn after the room with its own depth, so the book and held letter never sink into a wall.
     sketchbook.book.setRenderingGroup(1);
     this.scene.setRenderingAutoClearDepthStencil(1, true, true, true);
@@ -876,6 +981,16 @@ export class Game {
     const book = this.sketchbook;
     if ((this.threatActive || this.hiding || this.satchel.isOpen) && book?.isRaised)
       this.closeSketchbook();
+    // Reading resolution, from the moment the page has settled in Sora's hands until it
+    // is put away. Changing the render size reallocates every full-screen target and the
+    // canvas (~100-150 ms once the GPU has let go of the old ones), so it happens on a
+    // still frame, never while the page is still rising. The pages are already painted
+    // for it (readingHeight), so it costs no repaint.
+    const settled = (book?.isOpen ?? false) || (this.heldLetter?.isSettled ?? false);
+    const visible = (book?.isVisible ?? false) || (this.heldLetter?.isVisible ?? false);
+    this.readingSharp = visible && (settled || this.readingSharp);
+    this.holdResolution(this.readingSharp || this.inspecting ? 1.0 : null);
+    this.resolution.readingBoost = this.readingSharp;
     book?.update(this.deltaSeconds);
     this.heldLetter?.update(this.deltaSeconds);
     if (this.readingLight && (book?.isVisible || this.heldLetter?.isVisible)) {
@@ -888,13 +1003,15 @@ export class Game {
     }
     this.notebook.update(this.deltaSeconds);
     if (book?.isOpen || book?.isBusy) this.stopInspecting();
-    this.holdResolution(book?.isOpen || book?.isBusy || this.inspecting ? 1.0 : null);
+    const reading = (book?.isVisible ?? false) || (this.heldLetter?.isVisible ?? false);
+    this.readingOverlay?.setActive(reading);
+    this.readingOverlay?.update();
     const distance = this.inspection
       ? Vector3.Distance(this.camera.globalPosition, this.inspection)
       : 0;
     const fov = this.inspection
       ? Math.max(
-          0.4,
+          this.inspectionNarrowest,
           Math.min(
             1.2,
             2 *
@@ -960,8 +1077,10 @@ export class Game {
       !(book?.isVisible || book?.isBusy) &&
       !this.notebook.isOpen &&
       !this.satchel.isOpen &&
+      !this.itemInspect &&
+      !this.itemInspectOpening &&
       !document.querySelector(
-        ".document-reader:not([hidden]), .story-fade.waiting, .story-card.shown, .resolution:not([hidden])",
+        ".document-reader:not([hidden]), .story-fade.waiting, .story-card.shown, .resolution:not([hidden]), .vp-overlay:not([hidden]), .gl-screen",
       )
     );
   }
@@ -1050,6 +1169,7 @@ export class Game {
       this.stopInspecting();
     const book = this.sketchbook;
     if (e.code === "KeyE" && this.interaction.use()) this.hints.performed("hint.use");
+    if (this.itemInspect || this.itemInspectOpening) return;
     if (e.code === "Tab" || e.code === "KeyI") {
       if (e.code === "KeyI" && (this.cutscene || this.gated.reading || DocumentReader.anyOpen))
         return;
@@ -1090,6 +1210,8 @@ export class Game {
       this.cutscene ||
       this.threatActive ||
       this.hiding ||
+      this.itemInspect ||
+      this.itemInspectOpening ||
       DocumentReader.anyOpen ||
       !this.inventory.has("satchel")
     )
@@ -1193,11 +1315,11 @@ export class Game {
           this.openSatchelDocument(
             [
               {
-                title: "Torn half of Mother’s drawing",
-                text: "Recovered from the servants’ hut.\n\nRight — areca nuts.\nFront — incense.\n\nMatch it beside the other half on the upstairs ancestral altar.",
+                title: t("satchel.tornDrawing.title"),
+                text: t("satchel.tornDrawing.text"),
               },
             ],
-            "Mother’s torn drawing",
+            t("satchel.tornDrawing.title"),
           ),
       };
     }
@@ -1205,7 +1327,7 @@ export class Game {
       return {
         label: t("satchel.action.read"),
         enabled: true,
-        perform: () => this.openSatchelDocument(ARRIVAL_NOTE, "Mak Yey’s instructions"),
+        perform: () => this.openSatchelDocument(ARRIVAL_NOTE, "Yay Mey’s instructions"),
       };
     }
     return undefined;
@@ -1272,6 +1394,61 @@ export class Game {
     );
   }
 
+  private async openSatchelItem3d(id: string): Promise<void> {
+    if (
+      this.cutscene ||
+      this.threatActive ||
+      this.hiding ||
+      this.itemInspect ||
+      this.itemInspectOpening
+    )
+      return;
+    const items: Record<string, ItemInfo> = { ...ITEMS, ...EP2_ITEMS, ...EP3_ITEMS };
+    const info = items[id];
+    if (!info) return;
+    const count = this.inventory.count(id);
+    const meta = itemMeta(id);
+    const categoryKeys: Record<ItemCategory, StringKey> = {
+      supplies: "satchel.cat.supplies",
+      keys: "satchel.cat.keys",
+      offerings: "satchel.cat.offerings",
+      notes: "satchel.cat.notes",
+    };
+    this.itemInspectOpening = true;
+    this.satchel.close();
+    this.input.clear();
+    document.exitPointerLock();
+    try {
+      const { ItemInspectScreen } = await import("@/ui/inspect/ItemInspectScreen");
+      if (this.cutscene || this.threatActive || this.hiding || this.scene.isDisposed) return;
+      this.itemInspect = new ItemInspectScreen(this.engine, {
+        itemId: id,
+        name: info.name,
+        categoryLabel: t(categoryKeys[meta.category]),
+        count,
+        note: this.satchelItemNotes.get(id)?.() ?? info.note?.replace("{n}", String(count)),
+        usage: meta.usage,
+        show: (scene) => this.showCloseUp(scene),
+        onClose: (returnToSatchel) => {
+          this.itemInspect = null;
+          if (
+            returnToSatchel &&
+            !this.cutscene &&
+            !this.threatActive &&
+            !this.hiding &&
+            this.inventory.has("satchel")
+          ) {
+            this.satchel.open(this.satchelEntries(), true);
+          } else {
+            this.finishSatchelClose(true);
+          }
+        },
+      });
+    } finally {
+      this.itemInspectOpening = false;
+    }
+  }
+
   private satchelEntries(): SatchelEntry[] {
     const items: Record<string, ItemInfo> = { ...ITEMS, ...EP2_ITEMS, ...EP3_ITEMS };
     return this.inventory
@@ -1283,12 +1460,23 @@ export class Game {
         count: n,
         note: this.satchelItemNotes.get(id)?.() ?? items[id].note?.replace("{n}", String(n)),
         action: this.resolveSatchelItemAction(id),
+        inspect3d: () => void this.openSatchelItem3d(id),
       }));
   }
 
   /** Lights the volumetric fog should glow around. */
   addFlameLights(...lights: PointLight[]): void {
     this.pipeline.fog?.lights.push(...lights);
+  }
+
+  /**
+   * Draws something held close to the eyes (the gate's lock) in place of the world, as sharp as
+   * the display allows. The world waits, as it does under the pause menu; null brings it back.
+   */
+  showCloseUp(scene: Scene | null): void {
+    this.closeUp = scene;
+    this.holdResolution(scene ? 1 : null);
+    this.resolution.readingBoost = scene !== null;
   }
 
   /** While text must stay sharp (the sketchbook), hold the render scale up (S5). */

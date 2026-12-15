@@ -1,3 +1,4 @@
+import { TurnedWork } from "@/shared/TurnedWork";
 import type { Scene } from "@babylonjs/core/scene";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -16,6 +17,7 @@ import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTextur
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { Area } from "@/core/areaLoader";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
+import { JossBundle, jossMaterial } from "@/shared/JossSticks";
 import { seededRandom } from "@/audio/synth";
 import { OFFERINGS, type Offering } from "../data/betel";
 import { villageBrandTextureUrl, type VillageBrandId } from "../village/VillageBrandLibrary";
@@ -34,82 +36,79 @@ export class OfferingModels {
   private readonly lime: PBRMaterial;
   private readonly wax: PBRMaterial;
   private readonly wick: PBRMaterial;
-  private readonly incense: PBRMaterial;
-  private readonly stem: PBRMaterial;
   private readonly collar: PBRMaterial;
   private serial = 0;
 
   constructor(private readonly scene: Scene) {
-    this.wood = this.pbrTex("lacquer", "khmer_lacquer_bc", "khmer_lacquer_n", {
-      albedoHex: "#ba9488",
-      roughness: 0.42,
+    this.wood = this.pbrTex("lacquer", "al_tray_bc", "al_tray_n", {
+      albedoHex: "#e6dcd6",
+      roughness: 0.46,
       metallic: 0.02,
-      clearCoat: 0.32,
-      bumpLevel: 0.9,
-      scale: 1.6,
+      clearCoat: 0.3,
+      bumpLevel: 0.7,
     });
     this.rim = this.pbrTex("gilt_lacquer_rim", "prop_antique_brass_bc", "prop_antique_brass_n", {
-      albedoHex: "#cfb67c",
-      roughness: 0.44,
-      metallic: 0.78,
+      albedoHex: "#dfc68b",
+      roughness: 0.36,
+      metallic: 0.82,
       bumpLevel: 0.85,
       scale: 2.2,
     });
+    this.rim.emissiveColor = new Color3(0.08, 0.06, 0.02);
     this.leaves = this.pbrTex("betel_leaf", "prop_betel_leaf_bc", "prop_betel_leaf_n", {
-      albedoHex: "#c8d0be",
-      roughness: 0.46,
+      albedoHex: "#d4e0c8",
+      roughness: 0.4,
       metallic: 0.01,
-      clearCoat: 0.24,
+      clearCoat: 0.3,
       bumpLevel: 1.25,
       clamp: true,
       doubleSided: true,
     });
+    this.leaves.emissiveColor = new Color3(0.045, 0.07, 0.03);
     this.husk = this.pbrTex("areca_husk", "weathered_terracotta_bc", "weathered_terracotta_n", {
-      albedoHex: "#7c5230",
-      roughness: 0.88,
+      albedoHex: "#96653d",
+      roughness: 0.8,
       metallic: 0.0,
       bumpLevel: 1.15,
       scale: 2.4,
     });
-    this.cut = this.material("areca_cut", "#ffffff", 0.88);
+    this.husk.emissiveColor = new Color3(0.05, 0.032, 0.016);
+    this.cut = this.material("areca_cut", "#ffffff", 0.82);
+    this.cut.emissiveColor = new Color3(0.08, 0.065, 0.042);
     this.brass = this.pbrTex("lime_brass", "prop_antique_brass_bc", "prop_antique_brass_n", {
-      albedoHex: "#d8c28c",
-      roughness: 0.4,
-      metallic: 0.84,
+      albedoHex: "#e5cf99",
+      roughness: 0.32,
+      metallic: 0.86,
       bumpLevel: 1.0,
       scale: 1.8,
     });
+    this.brass.emissiveColor = new Color3(0.09, 0.068, 0.022);
     this.lime = this.pbrTex("lime_paste", "hearth_ash_bc", "hearth_ash_n", {
-      albedoHex: "#d6cab4",
-      roughness: 0.95,
+      albedoHex: "#ede4d0",
+      roughness: 0.9,
       metallic: 0.0,
       bumpLevel: 0.85,
       scale: 3.0,
     });
+    this.lime.emissiveColor = new Color3(0.085, 0.078, 0.064);
     this.wax = this.pbrTex("candle_wax", "aged_cotton_linen_bc", "paper_fiber_n", {
-      albedoHex: "#c4a466",
-      roughness: 0.62,
+      albedoHex: "#e0be7c",
+      roughness: 0.56,
       metallic: 0.0,
-      clearCoat: 0.14,
+      clearCoat: 0.18,
       bumpLevel: 0.45,
       scale: 2.0,
     });
+    this.wax.emissiveColor = new Color3(0.09, 0.07, 0.03);
     this.wick = this.material("unlit_wick", "#221a14", 0.96);
-    this.incense = this.pbrTex("incense_powder", "hearth_ash_bc", "hearth_ash_n", {
-      albedoHex: "#765436",
-      roughness: 0.96,
-      metallic: 0.0,
-      bumpLevel: 1.1,
-      scale: 3.5,
-    });
-    this.stem = this.material("incense_stem", "#7c221a", 0.86);
     this.collar = this.pbrTex("incense_collar", "incense_collar_khmer_bc", "paper_fiber_n", {
-      albedoHex: "#d4c8b2",
-      roughness: 0.86,
+      albedoHex: "#e8dac0",
+      roughness: 0.8,
       metallic: 0.04,
       bumpLevel: 0.5,
       clamp: true,
     });
+    this.collar.emissiveColor = new Color3(0.08, 0.045, 0.02);
     this.paintCut();
   }
 
@@ -121,17 +120,27 @@ export class OfferingModels {
       areca: -0.05,
       lime: -0.06,
       candle: -0.02,
-      incense: -0.0202,
+      incense: -0.018,
     };
-    // Invisible pickup volumes keep small life-size props effortless to target with E
+    // Hero-prop readability scaling so small offerings stand out clearly in candlelit dark rooms
+    // while keeping the lacquer tray true to its 40 cm stand geometry.
+    const pickupScale: Record<Prop, number> = {
+      betel_tray: 1.04,
+      betel: 1.55,
+      areca: 1.72,
+      lime: 1.72,
+      candle: 1.62,
+      incense: 1.48,
+    };
+    // Generous invisible pickup volumes keep every offering effortless to target with E
     // without drawing box outlines (Interaction excludes visibility === 0 from hints).
     const hitVolumes: Record<Prop, [number, number, number]> = {
-      betel_tray: [0.44, 0.14, 0.44],
-      betel: [0.24, 0.16, 0.24],
-      areca: [0.22, 0.16, 0.22],
-      lime: [0.2, 0.18, 0.2],
-      candle: [0.18, 0.2, 0.18],
-      incense: [0.22, 0.16, 0.22],
+      betel_tray: [0.52, 0.22, 0.52],
+      betel: [0.36, 0.26, 0.36],
+      areca: [0.36, 0.26, 0.36],
+      lime: [0.34, 0.28, 0.34],
+      candle: [0.34, 0.28, 0.34],
+      incense: [0.36, 0.26, 0.36],
     };
     for (const marker of area.level.interactables) {
       const prop = marker.extras.item as Prop | undefined;
@@ -141,13 +150,20 @@ export class OfferingModels {
       const model = this.make(prop);
       model.parent = marker.node;
       model.position.y = offsets[prop];
+      const sc = pickupScale[prop];
+      model.scaling.setAll(sc);
+      // The marker stands where the altar's rice bowl is: the bundle lies before it.
+      if (prop === "incense") {
+        model.position.z = 0.092;
+        model.rotation.y = 0.12;
+      }
       const [w, h, d] = hitVolumes[prop];
       const hit = CreateBox(
         `${marker.name}_pickup_hit`,
-        { width: w, height: h, depth: d },
+        { width: w / sc, height: h / sc, depth: d / sc },
         this.scene,
       );
-      hit.position.y = h / 2;
+      hit.position.y = h / (2 * sc);
       hit.visibility = 0;
       hit.isPickable = true;
       hit.parent = model;
@@ -258,9 +274,7 @@ export class OfferingModels {
 
   private tray(root: TransformNode): void {
     // Traditional Cambodian turned dark-vermilion & black tree-sap lacquer offering tray (`ជើងពាន`)
-    this.lathe(
-      root,
-      "turned_tray",
+    const tray = new TurnedWork(true).lathe(
       [
         [0, 0],
         [0.132, 0],
@@ -276,9 +290,12 @@ export class OfferingModels {
         [0.15, 0.019],
         [0, 0.018],
       ],
-      this.wood,
-      40,
+      Vector3.Zero(),
+      { segments: 72, flat: 0.42 },
     );
+    const turned = tray.build(`${root.name}_turned_tray`, this.scene);
+    turned.material = this.wood;
+    turned.parent = root;
     // Tarnished antique gold-brass inlaid rim fillets catching warm altar candle light
     for (const [r, y, thick] of [
       [0.199, 0.0365, 0.0032],
@@ -287,7 +304,7 @@ export class OfferingModels {
     ]) {
       const fillet = CreateTorus(
         `${root.name}_rim_${r}`,
-        { diameter: r * 2, thickness: thick, tessellation: 40 },
+        { diameter: r * 2, thickness: thick, tessellation: 72 },
         this.scene,
       );
       fillet.position.y = y;
@@ -537,27 +554,25 @@ export class OfferingModels {
   }
 
   private sticks(root: TransformNode): void {
-    // 3 sandalwood Khmer incense sticks bound with a tiny traditional red-and-gold Khmer paper collar
-    for (let k = -1; k <= 1; k++) {
-      const stick = CreateCylinder(
-        `${root.name}_stick_${k}`,
-        { height: 0.108, diameter: 0.0026, tessellation: 10 },
-        this.scene,
-      );
-      stick.rotation.z = Math.PI / 2;
-      stick.position.set(0.004 * k, 0.0015, k * 0.0045);
-      stick.material = this.incense;
-      stick.parent = root;
-      const red = CreateCylinder(
-        `${root.name}_red_stem_${k}`,
-        { height: 0.028, diameter: 0.0019, tessellation: 8 },
-        this.scene,
-      );
-      red.rotation.z = Math.PI / 2;
-      red.position.set(-0.061 + k * 0.004, 0.0015, k * 0.0045);
-      red.material = this.stem;
-      red.parent = root;
-    }
+    // A bundle of sandalwood Khmer incense sticks bound with a tiny traditional red-and-gold Khmer paper collar
+    const bundle = new JossBundle(77);
+    const random = seededRandom(78);
+    // Five side by side and four lying in the hollows between them.
+    for (const [row, count] of [5, 4].entries())
+      for (let k = 0; k < count; k++)
+        bundle.add({
+          foot: new Vector3(
+            -0.075 + (random() - 0.5) * 0.006,
+            0.0015 + row * 0.0026,
+            (k - (count - 1) / 2) * 0.003,
+          ),
+          way: new Vector3(1, 0, (random() - 0.5) * 0.02).normalize(),
+          stem: 0.03,
+          coat: 0.108,
+          state: "fresh",
+          radius: 0.0015,
+        });
+    bundle.mesh(`${root.name}_sticks`, this.scene, jossMaterial(this.scene)).parent = root;
     // Red-and-gold printed `ធូបក្រអូប · PHNOM PENH` paper collar wrap around the bundle
     const wrap = CreateCylinder(
       `${root.name}_incense_collar`,
@@ -565,8 +580,8 @@ export class OfferingModels {
       this.scene,
     );
     wrap.rotation.z = Math.PI / 2;
-    wrap.scaling.set(0.32, 1.0, 1.25);
-    wrap.position.set(-0.012, 0.002, 0);
+    wrap.scaling.set(0.62, 1.0, 1.45);
+    wrap.position.set(-0.012, 0.0029, 0);
     wrap.material = this.collar;
     wrap.parent = root;
   }

@@ -15,7 +15,10 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 
 export type VillageHauntId =
   | "road"
-  | "field"
+  | "shopSteps"
+  | "barberShadow"
+  | "tailorShadow"
+  | "shopLamps"
   | "well"
   | "hut"
   | "walkway"
@@ -31,8 +34,7 @@ export type VillageHauntId =
   | "monks"
   | "cloth"
   | "speakers"
-  | "lateCall"
-  | "jar";
+  | "lateCall";
 
 /** Saved with the other flags: a beat that has happened stays had. */
 export const hauntFlag = (id: VillageHauntId): string => `ep1.haunt.${id}`;
@@ -48,6 +50,10 @@ export const PACE = {
   detail: 38,
   indoorScare: 22,
   indoorDetail: 18,
+  /** Nothing at all for this long after anything has ended: each is over before the next. */
+  breath: 8,
+  /** Sora has had her eyes on the world, not on a book or a clue, for this long. */
+  free: 1.2,
 } as const;
 
 /** The house's floor; the funeral's ground under its front block. */
@@ -89,55 +95,6 @@ export const MOTO_ENGINE = new Vector3(12.6, 1.0, 61.0);
 /** The funeral's loudspeakers, four horns up their pole in the yard (funeral_under.SPEAKER_POLE). */
 export const SPEAKERS = new Vector3(-4.24, 8.3, -3.62);
 
-// ------------------------------------------------------------------ 2. out in the paddies
-/**
- * A woman in white standing at the edge of the paddies beside the track, turned towards
- * it, her head bowed: a mourner who would not come in. The track winds between banana
- * groves; these are the open places along its outer bends where she can be seen from it
- * (checked in the game, Nov 29, 2026), 2-4 m off the ruts.
- */
-export const FIELD_SPOTS: readonly Flat[] = [
-  { x: 5.2, z: 15.5 },
-  { x: -6.2, z: 29.5 },
-  { x: 6.0, z: 8.8 },
-];
-
-/** Sora walking the track between the gate and the yard. */
-export function onTrack(feet: { x: number; y: number; z: number }): boolean {
-  return Math.abs(feet.x) < 5 && feet.z > 6 && feet.z < 38 && onGround(feet);
-}
-
-/**
- * The places she could be, best first: 8-28 m off, 12-62 degrees from where Sora is
- * looking (caught at the edge of seeing, not dead ahead). `nearer` brings them closer.
- */
-export function fieldSpots(feet: Flat, forward: Flat, nearer = 0): Flat[] {
-  const found: { spot: Flat; score: number }[] = [];
-  for (const spot of FIELD_SPOTS) {
-    const s = nearer > 0 ? pullTowards(spot, feet, nearer) : spot;
-    const d = flatDistance(feet, s);
-    const c = facing(forward, feet, s);
-    if (d < 8 - Math.min(nearer, 3) || d > 28 || c < 0.47 || c > 0.98) continue;
-    found.push({ spot: s, score: -Math.abs(c - 0.8) - Math.abs(d - 14) * 0.01 });
-  }
-  return found.sort((a, b) => b.score - a.score).map((f) => f.spot);
-}
-
-/** The best place, or null. */
-export function fieldSpot(feet: Flat, forward: Flat, nearer = 0): Flat | null {
-  return fieldSpots(feet, forward, nearer)[0] ?? null;
-}
-
-const pullTowards = (spot: Flat, to: Flat, metres: number): Flat => {
-  const d = flatDistance(spot, to);
-  if (d < 1e-3) return spot;
-  const k = Math.max(0, Math.min(metres, d - 5)) / d;
-  return { x: spot.x + (to.x - spot.x) * k, z: spot.z + (to.z - spot.z) * k };
-};
-
-/** She is there for one flash and a little after; the next flash shows an empty field. */
-export const FIELD = { waitFlash: 14, after: 3.2, emptyFlash: 5.5 } as const;
-
 // ------------------------------------------------------------------ 4. her chores
 /** The brick well inside the south gate (village_well.py), its stool and bowl. */
 export const WELL = new Vector3(-9.5, 0, 33.0);
@@ -154,8 +111,10 @@ export function wellHeardDue(feet: { x: number; y: number; z: number }): boolean
 /** The pours: scoop after scoop, with the pause of a woman lifting the next. */
 export const POURS = [0, 3.4, 7.6, 11.2, 15.9] as const;
 
-/** Her lamp reaching the well: nobody, the bowl still rocking, the cloth wet. */
-export const WELL_FOUND = 6.5;
+/** Her lamp reaching the well: nobody, and the bowl going over the edge; the cloth wet. */
+export const WELL_FOUND = 5.2;
+/** Sora this far from it (m): the pouring stops. */
+export const WELL_LEFT = 30;
 
 /** The servants' hut's ladder (farmstead.servants_hut): she stands at its foot, facing it. */
 export const HUT_SPOT = new Vector3(39.55, 0, -34.45);
@@ -169,11 +128,18 @@ export function hutDue(feet: { x: number; y: number; z: number }, forward: Flat)
   return d > 7 && d < 18 && facing(forward, feet, HUT_SPOT) > 0.72;
 }
 
+/** The oil lamp on the hut's floor, just inside the doorway over the ladder: its foot, its flame. */
+export const HUT_LAMP = new Vector3(40.19, 1.2, -35.72);
+export const HUT_LAMP_FLAME = "hut_lamp_flame";
+/** Its light's name among the village's flames (VillageLights). */
+export const HUT_LAMP_LIGHT = "hut_lamp";
+/** Where the comb goes up and down in the lamplight, with nobody holding it. */
+export const HUT_COMB = { x: 39.93, z: -35.82, top: 2.08, bottom: 1.66 } as const;
 /**
- * The combing stops when her lamp reaches the woman (within `stopAt` m, and looking at
- * her), or Sora comes nearer than `near`. A flash `flashAfter` later, and she is gone.
+ * The combing goes on until Sora, within `watch` m, has looked at it for `seen` s, or is nearer
+ * than `near`: the comb drops, and the lamp goes out. Gone off past `left` m, it has not happened. With her back to it, it ends at `giveUp` s.
  */
-export const HUT = { stopAt: 6.2, near: 3.4, flashAfter: 2.6, giveUp: 40 } as const;
+export const HUT = { watch: 5.2, seen: 1.3, near: 2.2, left: 22, giveUp: 45 } as const;
 
 /** The covered walkway from the kitchen house to the house's west gallery (farmstead.WALKWAY). */
 export const WALKWAY = {
@@ -183,12 +149,27 @@ export const WALKWAY = {
   inside: new Vector3(5.2, HOUSE_FLOOR, -19.15),
 } as const;
 
+/**
+ * She stands squarely on the walkway boards until Sora has looked at her for `seen` s (given up
+ * after `waits`), stays `stays` s more, then glides swiftly along it (`floats: 0` keeps her bare
+ * feet firmly grounded on the wooden deck so her head never clips the roof eaves).
+ */
+export const WALKWAY_TIMES = { seen: 0.5, waits: 7, stays: 0.9, speed: 5.4, floats: 0 } as const;
+
 /** Sora on the ground west of the house, the walkway 6-22 m off and in front of her. */
 export function walkwayDue(feet: { x: number; y: number; z: number }, forward: Flat): boolean {
   if (!onGround(feet) || feet.x < 8 || feet.x > 32 || feet.z < -34 || feet.z > -4) return false;
   const mid = { x: 13.9, z: -19.15 };
   const d = flatDistance(feet, mid);
-  return d > 6 && d < 22 && facing(forward, feet, mid) > 0.6;
+  return d > 6 && d < 17 && facing(forward, feet, mid) > 0.6;
+}
+
+/** Where along it she may be standing, those nearest the middle of Sora's view first. */
+export function walkwayStands(feet: Flat, forward: Flat): Vector3[] {
+  return [19.4, 17.6, 15.8, 14]
+    .map((x) => new Vector3(x, HOUSE_FLOOR, WALKWAY.from.z))
+    .filter((at) => facing(forward, feet, at) > 0.72)
+    .sort((a, b) => facing(forward, feet, b) - facing(forward, feet, a));
 }
 
 // ------------------------------------------------------------------ 5. inside the house
@@ -211,6 +192,18 @@ export const HOUSE_PASS = {
   hallMaxZ: -12.1,
   hallHalfW: 2.35,
 } as const;
+
+/** Past her shoulder: her flame sinks first, and is back this long after (s). */
+export const PASS_TIMES = { sinks: 0.45, returns: 1.3 } as const;
+/**
+ * At the corridor's end (s): her flame down by `sinks`, up again by `shows` on a bowed woman, who
+ * raises her head at `lifts` and comes at `strikes` (sooner, if Sora walks up to her).
+ */
+export const DOORWAY_TIMES = { sinks: 0.55, shows: 1.15, lifts: 1.75, strikes: 2.5 } as const;
+/** Face to face (s): the flame down, the longest she waits in the dark for a clear place to stand. */
+export const FLASH_TIMES = { sinks: 0.55, waits: 1.8, strikes: 0.3 } as const;
+/** Her face before Sora's, before the dark (s). */
+export const STRIKE_HOLD = 0.16;
 
 export interface HousePassRoute {
   readonly from: Vector3;
@@ -367,14 +360,14 @@ export function doorKnockDue(feet: { x: number; y: number; z: number }): boolean
   return d > 1.4 && d < 5.6 && feet.z >= -17.4 && feet.z <= -11.8;
 }
 
-/** Framed family photo on the west wall of the north corridor (`wall_lc_w` at x = 0.7): snaps off its nail behind Sora. */
+/** Framed family photo on the west wall of the north corridor (`wall_lc_w` at x = 0.7): slips on its nail as Sora comes up to it, and falls when she looks. */
 export const PHOTO_DROP_SPOT = new Vector3(0.675, HOUSE_FLOOR + 1.54, -26.8);
 
 export function photoDropDue(feet: { x: number; y: number; z: number }, forward: Flat): boolean {
   if (!onHouseFloor(feet) || Math.abs(feet.x) > 0.65) return false;
-  // Triggers right as Sora walks past the hung photo so it snaps & crashes directly behind her shoulder
-  const near = feet.z < -26.9 && feet.z > -29.8;
-  return near && forward.z < -0.45;
+  // Ahead of her, from either end of the corridor, near enough to see what it is.
+  const d = flatDistance(feet, PHOTO_DROP_SPOT);
+  return d > 1.3 && d < 3.3 && facing(forward, feet, PHOTO_DROP_SPOT) > 0.8;
 }
 
 /** Brass offering bowl on the east front-hall wall shelf (`wall_parlour_hall` at x = -2.97): slides off and rolls across the planks. */
@@ -386,13 +379,13 @@ export function bowlClatterDue(feet: { x: number; y: number; z: number }): boole
   return d > 1.6 && d < 5.2 && feet.z >= -16.8 && feet.z <= -11.7;
 }
 
-/** Bedroom wardrobe knock in the dark north corridor: two dry raps from inside the wooden closet. */
-export const WARDROBE_KNOCK_SPOT = new Vector3(1.15, HOUSE_FLOOR + 1.15, -28.8);
+/** A knock heard from the dark north corridor: two dry raps inside the wardrobe beside Sok's desk. */
+export const WARDROBE_KNOCK_SPOT = new Vector3(2.9, HOUSE_FLOOR + 1.15, -24.2);
 
 export function wardrobeKnockDue(feet: { x: number; y: number; z: number }): boolean {
   if (!onHouseFloor(feet)) return false;
   const d = flatDistance(feet, WARDROBE_KNOCK_SPOT);
-  return d > 0.6 && d < 4.5 && feet.z <= -25.2 && feet.z >= -32.0;
+  return d > 0.6 && d < 5.6 && feet.z <= -25.2 && feet.z >= -32.0;
 }
 
 /** Slow wet bare footsteps pacing across the upstairs hall floor directly above the funeral vigil. */
@@ -424,6 +417,7 @@ export function threadDue(feet: { x: number; y: number; z: number }, forward: Fl
     feet.x < 3.4 &&
     feet.z > -16.3 &&
     feet.z < -12.2 &&
+    flatDistance(feet, { x: COFFIN.x, z: THREAD_NEAR_Z }) < 3.8 &&
     facing(forward, feet, { x: COFFIN.x, z: THREAD_NEAR_Z }) > 0.85
   );
 }
@@ -451,7 +445,7 @@ export function monksDue(feet: { x: number; y: number; z: number }, forward: Fla
 
 /** The cushion's dent rising out (0 sat in .. 1 full), `t` s after she first sees it. */
 export const cushionRise = (t: number): number =>
-  t <= 0 ? 0 : Math.min(1, 1 - Math.exp(-t / 3.2));
+  t <= 0 ? 0 : Math.min(1, 1 - Math.exp(-t / 1.5));
 
 /**
  * The white cloth hung between the funeral's west stilts (x 6, z -14.15..-16.3), a hurricane
@@ -507,19 +501,3 @@ export function bulbSag(t: number): number {
   }
   return settle;
 }
-
-// ------------------------------------------------------------------ Act III
-/** The jar under the back block holding the first key piece (data/hunt.ts): her face's. */
-export const SCARE_JAR = "J2";
-/** The black water's height in the jar above its foot, and its radius there. */
-export const JAR_WATER = { height: 0.7, radius: 0.255 } as const;
-/** The face: under, rising, held, sinking, the water clearing (s). */
-export const JAR = { lift: 0.55, rise: 0.32, stay: 1.15, sink: 0.7, clear: 0.9 } as const;
-
-// ------------------------------------------------------------------ mistakes
-/**
- * A wrong choice at a ward, the snapped red cord, or the clock set to a cursed hour no
- * longer sets her on Sora: the night gets worse and stays worse. Each mistake brings her
- * next sighting `nearer` metres closer (up to `most`).
- */
-export const MISTAKE = { nearer: 4, most: 8 } as const;
