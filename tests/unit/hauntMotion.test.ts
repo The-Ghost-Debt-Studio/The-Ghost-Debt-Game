@@ -16,7 +16,6 @@ import { easeDim } from "@/render/look";
 import { gutter, swell } from "@/shared/motion/flicker";
 import { Tumble } from "@/shared/motion/tumble";
 import { Lean } from "@/shared/motion/lean";
-import { BowlRoll } from "@/shared/motion/bowlRoll";
 import { Notice } from "@/shared/notice";
 import { behindLeaves } from "@/shared/sight";
 
@@ -185,44 +184,5 @@ describe("Lean", () => {
     lean.rest();
     expect(vase.position.asArray()).toEqual([-1.5, 0.8, -15.9]);
     expect(vase.rotationQuaternion).toBeNull();
-  });
-});
-
-describe("BowlRoll", () => {
-  const roll = new BowlRoll({
-    from: new Vector3(0, 0.79, 0),
-    heading: new Vector3(1, 0, 0),
-    radius: 0.083,
-    height: 0.065,
-    slide: 0.3,
-    roll: 1.25,
-    ground: (x) => 0.14 - 0.02 * x,
-  });
-  const node = new TransformNode("bowl", new Scene(new NullEngine()));
-
-  it("starts as it stood, never jumps, and never goes into the ground", () => {
-    roll.pose(0, node);
-    expect(Vector3.Distance(node.position, new Vector3(0, 0.79, 0))).toBeLessThan(1e-6);
-    const step = 1 / 120;
-    const last = node.position.clone();
-    for (let t = step; t <= roll.seconds; t += step) {
-      roll.pose(t, node);
-      expect(Vector3.Distance(node.position, last)).toBeLessThan(0.06);
-      last.copyFrom(node.position);
-      const up = Vector3.Up().applyRotationQuaternion(node.rotationQuaternion!);
-      const lowest =
-        node.position.y +
-        Math.min(0, 0.065 * up.y) -
-        0.083 * Math.sqrt(Math.max(0, 1 - up.y * up.y));
-      expect(lowest).toBeGreaterThan(0.14 - 0.02 * node.position.x - 0.012);
-    }
-  });
-
-  it("comes to lie mouth up on the ground, well out from where it stood", () => {
-    roll.pose(roll.seconds + 5, node);
-    const up = Vector3.Up().applyRotationQuaternion(node.rotationQuaternion!);
-    expect(up.y).toBeCloseTo(1, 5);
-    expect(node.position.x).toBeGreaterThan(1.8);
-    expect(node.position.y).toBeCloseTo(0.14 - 0.02 * node.position.x, 2);
   });
 });

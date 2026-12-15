@@ -145,10 +145,6 @@ for (const input of files) {
     ...(LIGHTMAPPED.has(relative(SRC, input)) ? ["--keep-attributes", "true"] : []),
   );
   gltf("weld", output, output);
-  // Preserve the authored facial contours within 0.1% mesh-radius error while
-  // keeping the shared ancestral apparition inside its 60K triangle budget.
-  if (relative(SRC, input) === "ep1/neakta_shadow.glb")
-    gltf("simplify", output, output, "--ratio", "0.4", "--error", "0.001");
   gltf("resize", output, output, "--width", size, "--height", size);
   // Normal and packed occlusion-roughness-metal maps at 512px for environment assets
   // (biggest share of download size & VRAM; showcase characters keep higher detail).
