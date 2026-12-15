@@ -41,7 +41,6 @@ const CONCURRENCY = 6;
 
 /** Hero character assets keep higher texture fidelity (up to 1024px normals, 2048px color). */
 const SHOWCASE_FILES = new Set([
-  "ep1/dancer_ghost.glb",
   "ep1/white_ghost.glb",
   "ep1/neakta_standing.glb",
   "ep1/krasue.glb",
