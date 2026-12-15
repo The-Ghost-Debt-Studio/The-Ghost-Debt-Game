@@ -1291,24 +1291,6 @@ export const VILLAGE_DIALOGUE = {
       },
     ],
   },
-  "E1-A2-06-WHISPER": {
-    id: "E1-A2-06-WHISPER",
-    asset: "vo_village_km_E1-A2-06-WHISPER",
-    speaker: "White Ghost",
-    wave: "act2",
-    acoustic: "supernatural",
-    text: "…Is someone in there? Do you remember my name?",
-    km: "…មានអ្នកណានៅខាងក្នុង? ឯងចាំឈ្មោះខ្ញុំទេ?",
-    clip: 3.68,
-    seconds: 3.95,
-    chunks: [
-      {
-        en: "…Is someone in there? Do you remember my name?",
-        km: "…មានអ្នកណានៅខាងក្នុង? ឯងចាំឈ្មោះខ្ញុំទេ?",
-        at: 0,
-      },
-    ],
-  },
   "E1-G08-WHY-KILL": {
     id: "E1-G08-WHY-KILL",
     asset: "vo_village_km_E1-G08-WHY-KILL",
@@ -1610,18 +1592,6 @@ export const VILLAGE_DIALOGUE = {
         at: 1.29,
       },
     ],
-  },
-  "E1-A3-07-2": {
-    id: "E1-A3-07-2",
-    asset: "vo_village_km_E1-A3-07-2",
-    speaker: "Presence",
-    wave: "act3",
-    acoustic: "whisper",
-    text: "…Sora.",
-    km: "…សូរ៉ា…",
-    clip: 0.87,
-    seconds: 1.5,
-    chunks: [{ en: "…Sora.", km: "…សូរ៉ា…", at: 0 }],
   },
   "E1-A3-08-BROKEN": {
     id: "E1-A3-08-BROKEN",

@@ -597,16 +597,6 @@ export class FinalRitual {
       }
       if (!this.midpoint && p.elapsed >= RITUAL_SECONDS / 2) {
         this.midpoint = true;
-        // Intimate HRTF whisper directly behind Sora's ear during the ritual hold.
-        const eye = g.camera.globalPosition;
-        const forward = g.camera.getForwardRay().direction;
-        const flatLen = Math.hypot(forward.x, forward.z) || 1;
-        const behind = new Vector3(
-          eye.x - (forward.x / flatLen) * 0.72,
-          eye.y - 0.04,
-          eye.z - (forward.z / flatLen) * 0.72,
-        );
-        this.say("E1-A3-07-2", behind);
       }
       if (!this.shadowStep2 && k >= 0.68) {
         this.shadowStep2 = true;

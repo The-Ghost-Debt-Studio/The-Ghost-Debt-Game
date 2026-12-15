@@ -41,7 +41,6 @@ export class HallwayWalker {
   private readonly voice = new StalkerVoice(0.5);
   private pendingEntry = false;
   private wasInspecting = false;
-  private whisperedInWardrobe = false;
   private inspectSfxTimer = 0;
   private inspectSfxCount = 0;
   private readonly caught = document.createElement("div");
@@ -327,24 +326,11 @@ export class HallwayWalker {
         const slats = this.hiding.wardrobe.front.add(new Vector3(0, 1.45, 0));
         this.villageAudio?.play("preayNeck", slats, 1.05, 0.92);
         this.villageAudio?.play("preayBreath", slats, 1.12, 0.88);
-        if (!this.whisperedInWardrobe) {
-          this.whisperedInWardrobe = true;
-          void this.villageVoice?.say("E1-A2-06-WHISPER", {
-            position: slats,
-            volume: 1.12,
-            interrupt: true,
-          });
-          void this.villageVoice?.say("E1-G08-WHY-KILL", {
-            position: slats,
-            volume: 1.18,
-          });
-        } else {
-          void this.villageVoice?.say("E1-G08-WHY-KILL", {
-            position: slats,
-            volume: 1.18,
-            interrupt: true,
-          });
-        }
+        void this.villageVoice?.say("E1-G08-WHY-KILL", {
+          position: slats,
+          volume: 1.18,
+          interrupt: true,
+        });
         game.player.jolt?.(0.42);
       }
       this.inspectSfxTimer -= dt;
@@ -466,7 +452,6 @@ export class HallwayWalker {
     this.brain.start();
     this.models.walker.setEnabled(true);
     this.hinted = false;
-    this.whisperedInWardrobe = false;
     this.stepCount = 0;
     this.game.bus.emit("sequence:start", { id: "A2-06" });
     this.game.hints.show("note.walkerApproach", 4);

@@ -162,7 +162,7 @@ describe("Episode 1 Village dialogue catalog", () => {
   const lines = Object.values(VILLAGE_DIALOGUE);
 
   it("ships complete bilingual copy with synced audio assets for every voiced village line", () => {
-    expect(lines.length).toBe(93);
+    expect(lines.length).toBe(91);
     for (const removed of [
       "E1-A1-02-HOME",
       "E1-S0-NOODLE",
@@ -173,17 +173,17 @@ describe("Episode 1 Village dialogue catalog", () => {
       "E1-V08-SEAT-EMPTY",
       "E1-G01-WELL",
       "E1-G07-JARFACE",
+      "E1-A2-06-WHISPER",
+      "E1-A3-07-2",
     ]) {
       expect((VILLAGE_DIALOGUE as Record<string, unknown>)[removed]).toBeUndefined();
     }
     for (const id of [
       "E1-V08-NEAKTA-SHOUT",
-      "E1-A2-06-WHISPER",
       "E1-G08-WHY-KILL",
       "E1-G09-ROAD-BLACKOUT",
       "E1-G09-ROAD-SORA",
       "E1-A3-ESC-0",
-      "E1-A3-07-2",
     ] as const) {
       expect(VILLAGE_DIALOGUE[id]).toBeDefined();
       expect(isVoiced(VILLAGE_DIALOGUE[id])).toBe(true);
@@ -295,7 +295,7 @@ describe("VillageVoice runtime player", () => {
 
   it("queues overlapping lines sequentially so two voices never play at once, and supports urgent interrupt", async () => {
     const r = makeVoiceRig();
-    const first = r.voice.say("E1-A3-07-2", { position: new Vector3(1, 1.5, 2) });
+    const first = r.voice.say("E1-G08-WHY-KILL", { position: new Vector3(1, 1.5, 2) });
     await vi.waitFor(() => expect(r.sayCalls.length).toBe(1));
     expect(r.createdSounds[0].spatial).toBe(true);
 

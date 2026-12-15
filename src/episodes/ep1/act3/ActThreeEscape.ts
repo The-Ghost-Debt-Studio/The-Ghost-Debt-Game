@@ -342,8 +342,7 @@ export class ActThreeEscape {
     this.chaseCueTimer -= dt;
     if (this.chaseCueTimer <= 0 && !peering) {
       this.chaseCueTimer = 2.4;
-      const kind = Math.random() < 0.5 ? "preayBreath" : "ghostWhisper";
-      this.villageAudio.play(kind, this.brain.position, 0.92, 1.04);
+      this.villageAudio.play("preayBreath", this.brain.position, 0.92, 1.04);
     }
 
     if (this.brain.state === "escaped") {

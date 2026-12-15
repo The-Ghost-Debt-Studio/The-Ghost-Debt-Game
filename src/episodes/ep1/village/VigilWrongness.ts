@@ -96,7 +96,7 @@ export class VigilWrongness {
   } | null = null;
   /** A sound of the vigil's own (VillageHorrorDirector). */
   sound: (
-    kind: "woodCreak" | "panelTap" | "lockClick" | "ghostWhisper" | "doorPound",
+    kind: "woodCreak" | "panelTap" | "lockClick" | "doorPound",
     at: Vector3,
     volume: number,
   ) => void = () => {};
@@ -718,7 +718,6 @@ export class VigilWrongness {
     if (this.shadowAt >= 0) return;
     this.shadowAt = this.time;
     this.shadowRetreat = -1;
-    this.sound("ghostWhisper", new Vector3(CLOTH.x, 1.5, (CLOTH.z0 + CLOTH.z1) / 2), 0.9);
   }
 
   /** One of the vigil's smaller things is going on. */

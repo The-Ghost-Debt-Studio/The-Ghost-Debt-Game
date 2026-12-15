@@ -62,7 +62,6 @@ import { CorpseModels } from "../act3/CorpseModels";
 import { ChestInvestigation } from "../act3/ChestInvestigation";
 import { SavePoint } from "@/systems/saves/SavePoint";
 import type { SaveData } from "@/systems/saves/SaveData";
-import { DocumentReader } from "@/ui/html/DocumentReader";
 import { PhraPhum } from "./PhraPhum";
 import { placeMotoCub } from "../village/MotoCub";
 import { KrasueEncounter } from "../entities/KrasueEncounter";
@@ -86,7 +85,6 @@ import { leafScreens, type LeafScreen } from "@/shared/sight";
 import { VillageAudio, ep1AudioUrls } from "../audio/VillageAudio";
 import { VillageVoice } from "../audio/VillageVoice";
 import { VillageHorrorDirector } from "../village/VillageHorrorDirector";
-import { DarkCallHaunt } from "../village/DarkCallHaunt";
 import { wireShopLamps } from "../village/ShopHaunts";
 import { KrasueObstacles } from "../village/KrasueObstacles";
 import { VillagePuzzles } from "../village/VillagePuzzles";
@@ -183,7 +181,6 @@ export class ActOne {
   chaseMusic!: ChaseMusic;
   neakTa!: NeakTa;
   horror!: VillageHorrorDirector;
-  darkCalls!: DarkCallHaunt;
   krasueObstacles!: KrasueObstacles;
   hintGuide!: VillageHintGuide;
   puzzles!: VillagePuzzles;
@@ -800,36 +797,9 @@ export class ActOne {
     this.krasueObstacles = new KrasueObstacles(game, this.krasue, this.villageAudio, (x, z) =>
       this.border.groundAt(x, z),
     );
-    this.darkCalls = new DarkCallHaunt(
-      game,
-      this.lights,
-      this.villageAudio,
-      () =>
-        this.running &&
-        !this.resolution.active &&
-        !game.flags.get("ep1.seal1.broken", false) &&
-        !game.paused &&
-        !game.cutscene &&
-        !game.threatActive &&
-        !game.hiding &&
-        !game.inspecting &&
-        !game.satchel.isOpen &&
-        !(game.sketchbook?.isOpen ?? false) &&
-        !game.notebook.isOpen &&
-        !DocumentReader.anyOpen &&
-        !this.puzzles.uiOpen &&
-        !this.betel.uiOpen &&
-        !this.investigation.puzzleOpen &&
-        !this.investigation.playingMessage &&
-        !this.ritual.progress.active &&
-        !this.escape.standoff.active &&
-        !this.voice.speaking,
-      (level) => this.score.pressure(level),
-    );
     this.hintGuide = new VillageHintGuide(
       game,
       this.lights,
-      this.villageAudio,
       () => ({
         lampBurning: this.vigil.lamp.burning,
         lampOil: this.vigil.lamp.oil,
@@ -1066,7 +1036,7 @@ export class ActOne {
       0.83 - 0.26 * k * (1 - lampOff * 0.72) + 0.07 * lampOff,
     );
     const out = (lit: number, dark: number) => lit + (dark - lit) * lampOff;
-    atmosphere.nightSightFloor = out(0.26, 1);
+    atmosphere.nightSightFloor = out(0.2, 0.88);
     atmosphere.nightSightIntensity =
       VILLAGE_NIGHT.nightSightIntensity *
       out(mix(1, FUNERAL_LOOK.nightSight, HOUSE_LOOK.nightSight), LAMP_OUT.sight);
@@ -1091,7 +1061,7 @@ export class ActOne {
     if (h > k) atmosphere.blendGrade(NIGHT_GRADE, HOUSE_LOOK.grade, h);
     else atmosphere.blendGrade(NIGHT_GRADE, FUNERAL_LOOK.grade, k);
     this.game.scene.environmentIntensity =
-      (0.42 - 0.12 * indoors) * (1 - 0.35 * lampOff) * (1 - 0.88 * standoffDark);
+      (0.28 - 0.08 * indoors) * (1 - 0.35 * lampOff) * (1 - 0.88 * standoffDark);
   }
 
   private unpickDecor(): void {
@@ -1760,7 +1730,6 @@ export class ActOne {
       this.hunt.danger,
       this.escape.danger,
     );
-    this.darkCalls.update(dt);
     const uiPaused = game.paused || game.cutscene || modalOpen || this.resolution.active;
     game.player.chaseAdrenaline = activeDanger;
     const hunter = this.hunter(eye);
@@ -1931,7 +1900,6 @@ export class ActOne {
       hidden: true,
     });
     this.horror.stop();
-    this.darkCalls.stop();
     this.lowMist?.stop();
     // Rich golden-hour sunrise sky dome, warm morning PBR IBL & dawn color grade (never flat grey void!)
     this.sky.setDawn();
@@ -2008,7 +1976,6 @@ export class ActOne {
     this.krasue.stop();
     this.escape.stop();
     this.horror.stop();
-    this.darkCalls.reset();
     this.ritual.resetActive();
 
     // 2. Restore durable flags, inventory, sketchbook, lamp, incense & clock from checkpoint snapshot
@@ -2173,7 +2140,6 @@ export class ActOne {
       () => loadRain(),
       () => pre?.score ?? this.score.load(ep1AudioUrls("amb_ep1_village_dread")),
       () => pre?.village ?? this.villageAudio.load(),
-      () => this.darkCalls.makeSounds(),
       () => pre?.survival ?? this.survivalAudio.load(),
       () => this.chaseMusic.load(),
       () => this.night.makeSounds(),

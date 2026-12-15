@@ -16,7 +16,6 @@ export type VillageSfxKind =
   | "neakTaDread"
   | "neakTaEmpty"
   | "neakTaStep"
-  | "ghostWhisper"
   | "ghostRattle"
   | "bulbFlicker"
   | "powerCut"
@@ -229,19 +228,6 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       maxDistance: 40,
       rolloffFactor: 0.8,
       volume: 1.5,
-    },
-  },
-  // Clean dry mono haunted whispers (zero baked double-reverb mud from studio clips).
-  ghostWhisper: {
-    clips: ["sfx_ep1_preay_whisper_1", "sfx_ep1_preay_whisper_2"],
-    bus: "threat",
-    copies: 2,
-    options: {
-      panning: "HRTF",
-      minDistance: 3.2,
-      maxDistance: 26,
-      rolloffFactor: 0.88,
-      volume: 0.84,
     },
   },
   ghostRattle: {
@@ -712,7 +698,6 @@ export class VillageAudio {
         this.triggerVacuum(1.25, 0.06);
         this.playLayer("impact", 0.68);
         this.playLayer("erhu", 0.72);
-        this.play("ghostWhisper", at, 0.86, 0.96);
         this.play("childLaugh", at, 0.48, 0.97);
         break;
       case "flyby":
@@ -721,7 +706,6 @@ export class VillageAudio {
         this.play("ghostGlide", at, 0.94, 1.0);
         if (eye && forward) {
           this.playNearEar("preayBreath", eye, forward, side, 0.72, 0.88, 1.04);
-          this.playNearEar("ghostWhisper", eye, forward, (side * -1) as -1 | 1, 0.95, 0.78, 1.0);
         } else {
           this.play("preayBreath", at, 0.86, 1.02);
         }

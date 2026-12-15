@@ -99,6 +99,7 @@ describe("VillageAudio horror SFX pools & unique Ghost-Spotted detection alert",
     expect(rig.loadedUrls.some((u) => u.includes("sfx_ep1_taxi_mud_splash"))).toBe(false);
     expect(rig.loadedUrls.some((u) => u.includes("sfx_ep1_studio_knock"))).toBe(false);
     expect(rig.loadedUrls.some((u) => u.includes("sfx_ep1_studio_whisper"))).toBe(false);
+    expect(rig.loadedUrls.some((u) => u.includes("sfx_ep1_preay_whisper"))).toBe(false);
   });
 
   it("fires the unique ghost-spotted alert on detection/chase and enforces cooldown to prevent double-triggering", async () => {
@@ -145,13 +146,28 @@ describe("VillageAudio horror SFX pools & unique Ghost-Spotted detection alert",
       "sfx_ep1_house_pound_1",
       "sfx_ep1_house_creak_1",
       "sfx_ep1_house_tap_1",
-      "sfx_ep1_preay_whisper_1",
+      "sfx_ep1_ghost_approach_house",
+      "sfx_ep1_ghost_approach_under",
     ];
     for (const name of assets) {
       for (const ext of ["ogg", "m4a"]) {
         const full = resolve(AUDIO_DIR, `${name}.${ext}`);
         expect(existsSync(full), `Missing ${name}.${ext}`).toBe(true);
         expect(assetByteSize(full), `Empty ${name}.${ext}`).toBeGreaterThan(1000);
+      }
+    }
+    for (const removed of [
+      "sfx_ep1_preay_whisper_1",
+      "sfx_ep1_preay_whisper_2",
+      "sfx_ep1_studio_whisper_1",
+      "vo_village_km_E1-A2-06-WHISPER",
+      "vo_village_km_E1-A3-07-2",
+      "vo_dark_call_dc_fu_ghost_1",
+    ]) {
+      for (const ext of ["ogg", "m4a"]) {
+        expect(existsSync(resolve(AUDIO_DIR, `${removed}.${ext}`)), `${removed}.${ext}`).toBe(
+          false,
+        );
       }
     }
   });

@@ -2928,7 +2928,6 @@ export class ChanthouPuzzle {
       if (res === "lamp_lit_warning") {
         this.washSurgeTimer = 1.05;
         this.playFoley("bucketSlap", this.washBucketPos, 0.88, "threat");
-        this.villageAudio?.play("ghostWhisper", this.washBucketPos, 0.38, 0.92);
         g.hints.show("note.washLampOut", 5.5);
         return;
       }

@@ -484,8 +484,7 @@ export class PreaySightings {
         landed++;
       }
       if (falling < fall.seconds + HUT_LAMP_LASTS) return false;
-      // Its fall is seen by the lamp's light; then, with a breath, that goes out too.
-      this.villageAudio?.play("ghostWhisper", held, 0.86);
+      // Its fall is seen by the lamp's light; then that goes out too.
       this.seatHutAftermath(at);
       void this.voice?.say("E1-G02-HUT", { delaySeconds: 1.4, yieldIfActive: true });
       return true;
@@ -622,7 +621,6 @@ export class PreaySightings {
     const notice = new Notice(seen, waits);
     this.villageAudio?.triggerVacuum(3, 0.12);
     this.villageAudio?.play("woodCreak", from, 0.9);
-    this.villageAudio?.play("ghostWhisper", from, 0.88);
 
     let called = 2.2;
     let leaves = -1;
@@ -792,7 +790,6 @@ export class PreaySightings {
     const start = this.time;
     this.setGhost(spot, spot.y, 0.34, 0.14);
     this.villageAudio?.triggerVacuum(1.9, 0.04);
-    this.villageAudio?.playNearEar("ghostWhisper", this.eye, this.forward, 1, 0.6, 0.98, 0.96);
     this.villageAudio?.play("bulbFlicker", this.eye, 1.0);
 
     let stoodAt = -1;

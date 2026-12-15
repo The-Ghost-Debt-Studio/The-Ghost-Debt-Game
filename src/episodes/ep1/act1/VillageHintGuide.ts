@@ -5,7 +5,6 @@ import type { Inventory } from "@/systems/inventory/Inventory";
 import { SLOTS } from "../data/betel";
 import { CHANTHOU_FLAGS } from "../data/chanthouPuzzle";
 import { WARD_STATIONS, solvedWardCount } from "../data/villagePuzzles";
-import type { VillageAudio } from "../audio/VillageAudio";
 import type { VillageLights } from "./VillageLights";
 import { chestStage, chestUnfinished, type VillageUpkeepSnapshot } from "./villageObjectives";
 
@@ -217,7 +216,7 @@ export function resolveVillageHint(
  * - Press `H` at any time to toggle a concise, location-specific hint for the current objective
  *   (no unsolicited auto-popup hint spam interrupting exploration).
  * - If a player ignores the dying corner incense during the midnight vigil, drives an eerie
- *   atmospheric reminder (flickering funeral lights + whisper) so doing nothing has felt weight.
+ *   atmospheric reminder (flickering funeral lights) so doing nothing has felt weight.
  */
 export class VillageHintGuide {
   private neglectSurgeTimer = 20;
@@ -226,7 +225,6 @@ export class VillageHintGuide {
   constructor(
     private readonly game: Game,
     private readonly lights: VillageLights,
-    private readonly villageAudio: VillageAudio | null,
     private readonly getUpkeep: () => VillageUpkeepSnapshot,
     /** May a hint be shown: when she asks with H, or (`idle`) unasked. */
     private readonly canTrigger: (idle: boolean) => boolean,
@@ -266,7 +264,6 @@ export class VillageHintGuide {
       if (this.neglectSurgeTimer <= 0) {
         this.neglectSurgeTimer = NEGLECT_SURGE_INTERVAL;
         this.lights.flickerBurst(0.85);
-        this.villageAudio?.play("ghostWhisper", this.game.camera.globalPosition, 0.82);
         this.game.hints.show(
           this.game.inventory.has("incense") ? "note.vigilNeglectHeld" : "note.vigilNeglectSurge",
           8,

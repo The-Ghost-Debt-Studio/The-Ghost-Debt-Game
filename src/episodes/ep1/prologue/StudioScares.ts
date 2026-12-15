@@ -55,7 +55,6 @@ type Kind =
   | "doorKnock"
   | "doorPound"
   | "bulbFlicker"
-  | "whisper"
   | "ghostBreath"
   | "neckCrack"
   | "rattle"
@@ -329,17 +328,9 @@ export class StudioScares {
         { minDistance: 3.5, volume: 0.95 },
       ],
       [
-        "whisper",
-        ["sfx_ep1_preay_whisper_1", "sfx_ep1_preay_whisper_2", "sfx_ep1_studio_whisper_1"],
-        sounds.whisper,
-        "threat",
-        1,
-        { minDistance: 6, volume: 1.45 },
-      ],
-      [
         "ghostBreath",
         ["sfx_ep1_studio_breath", "sfx_ep1_preay_breath_1"],
-        sounds.whisper,
+        null,
         "threat",
         1,
         { minDistance: 5.5, volume: 1.35 },
