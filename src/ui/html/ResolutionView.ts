@@ -2,7 +2,8 @@ import { EP1_SKETCHBOOK } from "@/episodes/ep1/data/sketchbook";
 import type { ResolutionProgress } from "@/episodes/ep1/resolution/ResolutionProgress";
 import "./resolution.css";
 import { setControlText } from "./controlText";
-import { LOGO, t } from "@/data/strings";
+import { LOGO, language, t } from "@/data/strings";
+
 /** Accessible paper overlays: translated slip, seal map, and Sora's closing spread. */
 export class ResolutionView {
   private static nextId = 0;
@@ -81,14 +82,18 @@ export class ResolutionView {
       [t("resolution.slip.button")],
     );
     const names = document.createElement("div");
-    names.className = "resolution-names";
-    for (const name of ["Chea", "Chhun", "Kanha"]) {
+    names.className = "resolution-names resolution-slip-card";
+    const paidNames =
+      language === "km"
+        ? ["១. ជា (Chea) · ១៩១០", "២. ឈុន (Chhun) · ១៩១១", "៣. កញ្ញា (Kanha) · ១៩២០"]
+        : ["1. Chea · 1910", "2. Chhun · 1911", "3. Kanha · 1920"];
+    for (const name of paidNames) {
       const line = document.createElement("s");
       line.textContent = name;
       names.append(line);
     }
     const sora = document.createElement("strong");
-    sora.textContent = "Sora";
+    sora.textContent = language === "km" ? "៤. សូរ៉ា (Sora)" : "4. Sora";
     names.append(sora);
     this.content.append(names);
     await action;
@@ -101,11 +106,60 @@ export class ResolutionView {
     );
     const map = document.createElement("div");
     map.className = "resolution-map";
-    map.innerHTML = `<svg viewBox="0 0 400 160" role="img" aria-label="${t("resolution.map.label")}"><path d="M20 140 Q100 20 160 90 T380 20" fill="none" stroke="#697b79" stroke-width="12"/><path d="M95 55 L120 30 L145 55 M100 55 H140 V85 H100 Z" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="120" cy="65" r="32" fill="#842a27" opacity=".35"/><text x="165" y="60" fill="currentColor" font-size="18">${t("resolution.map.pagoda")}</text><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="220" cy="125" r="7"/><circle cx="270" cy="100" r="7"/><circle cx="305" cy="65" r="7"/><circle cx="360" cy="85" r="7"/></g></svg>`;
+
+    // High-resolution 1931 Kampong Speu parchment river survey map with animated seeping bloodstain
+    // blooming organically onto Seal II (Village Pagoda · វត្តភូមិ at 544, 584 of 1536×1152).
+    const frame = document.createElement("div");
+    frame.className = "resolution-map-parchment";
+
+    const img = document.createElement("img");
+    img.src = `${import.meta.env.BASE_URL}assets/ep1/village-brands/sok_seal_map_bc.webp`;
+    img.alt = t("resolution.map.label");
+    img.className = "resolution-map-img";
+    frame.append(img);
+
+    const bleedOverlay = document.createElement("div");
+    bleedOverlay.className = "resolution-map-overlay";
+    bleedOverlay.innerHTML = `<svg viewBox="0 0 1536 1152" role="img" aria-label="${t("resolution.map.label")}">
+      <defs>
+        <filter id="resBloodBleed" x="-40%" y="-40%" width="180%" height="180%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.028" numOctaves="4" seed="7" result="noise"/>
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="34" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+        <radialGradient id="resBloodCore" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#3c0503" stop-opacity="0.92"/>
+          <stop offset="46%" stop-color="#680c08" stop-opacity="0.72"/>
+          <stop offset="76%" stop-color="#7c140e" stop-opacity="0.34"/>
+          <stop offset="100%" stop-color="#7c140e" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="resBloodHalo" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#5c0b07" stop-opacity="0.56"/>
+          <stop offset="68%" stop-color="#781610" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#781610" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <!-- Seeping organic dark crimson blood bloom darkening Seal II (Village Pagoda) -->
+      <g filter="url(#resBloodBleed)">
+        <circle class="res-blood-outer" cx="544" cy="584" r="146" fill="url(#resBloodHalo)"/>
+        <circle class="res-blood-inner" cx="544" cy="584" r="96" fill="url(#resBloodCore)"/>
+        <circle class="res-blood-drop" cx="486" cy="642" r="32" fill="url(#resBloodCore)"/>
+        <circle class="res-blood-drop" cx="614" cy="542" r="24" fill="url(#resBloodCore)"/>
+      </g>
+      <!-- Subtle glowing target ring around the Village Pagoda -->
+      <circle cx="544" cy="584" r="64" fill="none" stroke="#a61e16" stroke-width="4" stroke-dasharray="14 8" opacity="0.85"/>
+    </svg>`;
+    frame.append(bleedOverlay);
+
+    const caption = document.createElement("p");
+    caption.className = "resolution-map-caption";
+    caption.textContent = `${t("resolution.map.pagoda")} · ${t("resolution.map.nights")}`;
+
     const nights = document.createElement("p");
+    nights.className = "resolution-map-nights";
     nights.setAttribute("aria-label", t("resolution.map.nights"));
     nights.textContent = "● ● ● ○ ○ ○ ○";
-    map.append(nights);
+
+    map.append(frame, caption, nights);
     this.content.append(map);
     await action;
   }

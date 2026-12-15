@@ -23,10 +23,13 @@ import {
 import type { NeakTa } from "../entities/NeakTa";
 import { PREAY_EYE_HEIGHT, type Preay } from "../entities/Preay";
 
-/** His own lights at the height of the lightning, and the cold light on her. */
-const EMBER = 24;
-const RIM = 20;
-const KEY = { dark: 3.4, storm: 15 } as const;
+/**
+ * Stark, restrained silhouette lighting so Neak Ta & the Ghost NEVER look bright or flatly lit:
+ * they remain nearly invisible in pitch darkness, then cut out briefly (~2.5s) in cold lightning rim.
+ */
+const EMBER = 7.2;
+const RIM = 10.5;
+const KEY = { dark: 0.18, storm: 5.2 } as const;
 /** Drawn from the start, unseen, and never quite solid: one shader throughout (NeakTaShout). */
 const UNSEEN = 0.004;
 const SOLID = 0.999;
@@ -43,10 +46,10 @@ export interface Pursuer {
 }
 
 /**
- * The end of the last chase. The white-dress ghost comes as far as the altar's light and stands
- * there. Then the Neak Ta is beside her, and she, who has feared nothing, backs away from him into
- * the dark. He looks at Sora a moment and walks off (data/neakTa.ts). Sora may move all the while;
- * the rattle behind her is what makes her look round, and nothing turns her view for her.
+ * The end of the last chase — pitched into oppressive darkness and driven primarily by directional
+ * horror audio (Neak Ta's dread + heavy wet steps; the Ghost's rattle, startled recoil & flight).
+ * Only a single stark ~2.5-second lightning flash reveals them in dark silhouette before total
+ * pitch darkness swallows them back and Neak Ta's footsteps recede into the yard.
  */
 export class LastStandoff {
   /** Seconds since Sora saw her; -1 until then. */
@@ -55,6 +58,9 @@ export class LastStandoff {
   private waited = 0;
   private cue = 0;
   private sounded = false;
+  private ghostRecoiled = false;
+  private ghostFledSfx = false;
+  private flashThunder = false;
   private told = false;
   private place: Standoff = STANDOFFS.west;
   private path: Vector3[] = [];
@@ -99,9 +105,15 @@ export class LastStandoff {
     this.running = true;
     this.since = -1;
     this.waited = this.cue = this.walked = this.phase = 0;
-    this.sounded = this.told = this.arrived = false;
+    this.sounded =
+      this.ghostRecoiled =
+      this.ghostFledSfx =
+      this.flashThunder =
+      this.told =
+      this.arrived =
+        false;
     this.ghost.root.setEnabled(true);
-    this.ghost.form.setPresence(1);
+    this.ghost.form.setPresence(0.35);
   }
 
   update(dt: number): void {
@@ -118,8 +130,9 @@ export class LastStandoff {
     else this.play(dt);
   }
 
-  /** She comes on as far as the light's edge. */
+  /** She comes on as far as the light's edge while darkness creeps in around the yard. */
   private come(dt: number): void {
+    this.lights.standoffDarkness = Math.min(0.75, this.lights.standoffDarkness + dt * 1.4);
     let travel = dt * STANDOFF.speed;
     while (this.path.length && travel > 0) {
       const to = this.path[0].subtract(this.at);
@@ -134,20 +147,23 @@ export class LastStandoff {
       }
     }
     this.arrived = this.path.length === 0;
-    this.pose(dt, 1, this.eye);
+    this.pose(dt, 0.4, this.eye);
   }
 
-  /** And stands there, rattling, until Sora looks round. */
+  /** Stands shrouded in the pitch dark, rattling and breathing, until Sora turns toward the sound. */
   private wait(dt: number): void {
     const g = this.game;
     this.waited += dt;
+    this.lights.standoffDarkness = Math.min(0.92, this.lights.standoffDarkness + dt * 0.9);
     this.cue -= dt;
     if (this.cue <= 0) {
-      this.cue = 2.2;
-      this.audio?.play("ghostRattle", this.at, 1.1);
+      this.cue = 1.9;
+      this.audio?.play("ghostRattle", this.at, 1.15);
+      this.audio?.play("preayBreath", this.at, 0.95);
     }
     this.towards(this.eye);
-    this.pose(dt, 1, this.eye);
+    // Keep her barely a faint dark silhouette in the gloom until the lightning flash hits
+    this.pose(dt, 0.35, this.eye);
     const { him, her } = this.place;
     const bearing = (to: { x: number; z: number }) =>
       wrap(Math.atan2(to.x - this.eye.x, to.z - this.eye.z) - g.player.yaw);
@@ -163,7 +179,9 @@ export class LastStandoff {
     this.yaw = Math.atan2(her.x - him.x, her.z - him.z);
     this.figure.fade(UNSEEN);
     this.figure.setEnabled(true);
-    this.audio?.triggerVacuum(STANDOFF_TIMES.dim, 0.1);
+    this.audio?.triggerVacuum(STANDOFF_TIMES.dim, 0.08);
+    // Immediate eerie breath + heavy step in the dark before the flash breaks
+    this.audio?.play("preayBreath", this.at, 1.05);
   }
 
   private play(dt: number): void {
@@ -172,37 +190,61 @@ export class LastStandoff {
     const at = STANDOFF_TIMES;
     const now = standoffMoment(t);
     this.lights.wick = now.wick;
+    this.lights.standoffDarkness = Math.max(now.darkness, t < at.dark - 1 ? 0.96 : now.darkness);
     this.lights.storm.hold = now.storm;
+
+    // 1. Neak Ta's dread swells out of the pitch dark right before the brief ~2.5s reveal
     if (!this.sounded && t >= at.hit - DREAD_BREAK) {
       this.sounded = true;
-      this.audio?.play("neakTaDread", this.him, 0.8);
+      this.audio?.play("neakTaDread", this.him, 1.0);
+    }
+    // 2. Sharp thunder crack + heavy bare arrival thud at the exact moment lightning silhouette-reveals them
+    if (!this.flashThunder && t >= at.hit) {
+      this.flashThunder = true;
+      this.audio?.play("neakTaStep", this.him, 1.15);
+      this.audio?.play("thunder", this.him.add(new Vector3(0, 12, 0)), 0.72, 0.92);
+    }
+    // 3. Ghost hears him beside her, snaps her head with a bone-cracking recoil gasp
+    if (!this.ghostRecoiled && t >= at.sees) {
+      this.ghostRecoiled = true;
+      this.audio?.play("preayNeck", this.at, 1.1);
+      this.audio?.play("ghostRattle", this.at, 1.05);
+    }
+    // 4. Ghost panics & flees backward into the pitch dark with an eerie rushing glide + wet mud scurry
+    if (!this.ghostFledSfx && t >= at.backs) {
+      this.ghostFledSfx = true;
+      this.audio?.play("ghostGlide", this.at, 1.05);
+      this.audio?.play("ghostStepMud", this.at, 0.95);
     }
 
-    // Her: she turns to him, and goes backwards from him.
-    if (now.her > FAINTEST) {
+    // Her: barely visible until flash reveals her turning to him and fleeing into the black
+    const herVis = now.her * (0.22 + 0.78 * Math.min(1, now.storm * 1.4));
+    if (now.her > FAINTEST && (t < at.hit || herVis > 0.08)) {
       this.face.set(this.him.x, this.him.y + 2, this.him.z);
       if (t >= at.backs) {
         const { back } = this.place;
         const dx = back.x - this.at.x;
         const dz = back.z - this.at.z;
         const left = Math.hypot(dx, dz);
-        const pace = 1.7 * Math.min(1, (t - at.backs) / 0.7) * Math.min(1, left / 0.8);
+        const pace = 2.6 * Math.min(1, (t - at.backs) / 0.45) * Math.min(1, left / 0.7);
         if (left > 0.05) {
           this.at.x += (dx / left) * pace * dt;
           this.at.z += (dz / left) * pace * dt;
         }
       }
       this.towards(t >= at.sees ? this.face : this.eye);
-      this.pose(dt, now.her, t >= at.sees ? this.face : this.eye);
-    } else this.ghost.root.setEnabled(false);
+      this.pose(dt, Math.max(0.18, herVis), t >= at.sees ? this.face : this.eye);
+    } else {
+      this.ghost.root.setEnabled(false);
+      this.ghost.light.intensity = 0;
+    }
 
-    // Him: still, then his head, then he walks.
+    // Him: revealed ONLY during the brief ~2.5s flash; once pitch darkness returns, ONLY his footsteps are heard!
     if (t >= at.looks && t < at.away) this.figure.watch(this.eye);
     else this.figure.unwatch();
     if (now.walk === 0 && t >= at.looks) {
-      // His whole body comes round to her, a slow shifting of his feet.
       const left = wrap(Math.atan2(this.eye.x - this.him.x, this.eye.z - this.him.z) - this.yaw);
-      const turn = Math.max(-1.1, Math.min(1.1, left * 1.6)) * Math.min(1, (t - at.looks) / 0.5);
+      const turn = Math.max(-1.1, Math.min(1.1, left * 1.6)) * Math.min(1, (t - at.looks) / 0.4);
       this.yaw += turn * dt;
       this.phase = stride(this.phase, dt * 0.8 * Math.abs(turn)).phase;
       this.figure.figure.root.rotation.y = this.yaw;
@@ -218,7 +260,8 @@ export class LastStandoff {
       this.figure.position.copyFrom(this.him);
       this.figure.figure.root.rotation.y = this.yaw;
       this.figure.walk(now.walk, this.phase);
-      if (strike) this.audio?.play("neakTaStep", this.him);
+      // Heavy bare footsteps receding slowly through the dark mud after visual silhouette vanishes
+      if (strike) this.audio?.play("neakTaStep", this.him, 1.05);
     }
     this.figure.update(dt);
     this.figure.fade(Math.min(SOLID, Math.max(UNSEEN, now.him)));
@@ -242,7 +285,7 @@ export class LastStandoff {
     const afraid = this.since >= STANDOFF_TIMES.sees;
     form.setHorror(
       afraid
-        ? { neckTilt: 0.08, hunch: 0.2, twitch: 0.12 }
+        ? { neckTilt: 0.12, hunch: 0.24, twitch: 0.22 }
         : { neckTilt: -0.24, hunch: 0.12, twitch: 0.3 },
     );
     form.watch(at);
@@ -265,6 +308,7 @@ export class LastStandoff {
     if (!this.running) return;
     this.running = false;
     this.lights.wick = 1;
+    this.lights.standoffDarkness = 0;
     this.lights.storm.hold = null;
     this.ghost.form.setPresence(1);
     this.ghost.root.setEnabled(false);

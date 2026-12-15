@@ -1045,110 +1045,377 @@ async function buildGramophoneTextures() {
  *    Incense Bundle Collar & Caltex Lamp Oil Bottle Label (`P17`, `P19`, `P20`, `P21`, `P22`)
  */
 async function buildRelicAndDocumentTextures() {
-  // A. Sok's Journal B (open desk drawer — warm darkened parchment so it never clips white!)
-  {
-    const W = 768;
-    const H = 1024;
-    let lines = "";
-    for (let y = 140; y < H - 64; y += 44) {
-      lines += `<line x1="48" y1="${y}" x2="${W - 48}" y2="${y}" stroke="#5a4934" stroke-opacity="0.22" stroke-width="1.5"/>`;
-    }
-    const svg = Buffer.from(`<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="jp" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#b49f78"/>
-          <stop offset="55%" stop-color="#a8926c"/>
-          <stop offset="100%" stop-color="#8c7752"/>
-        </linearGradient>
-      </defs>
-      <rect width="${W}" height="${H}" fill="url(#jp)"/>
-      <rect x="24" y="24" width="${W - 48}" height="${H - 48}" fill="none" stroke="#4e3b24" stroke-opacity="0.32" stroke-width="2"/>
-      ${lines}
-      <!-- Aged iron-gall ink Khmer headings & notes -->
-      <text x="68" y="102" font-family="Khmer Sangam MN, Khmer MN" font-size="38" font-weight="bold" fill="#2c1f14">ត្រាទីមួយ · កំណត់ត្រាសុខ</text>
-      <text x="68" y="176" font-family="Khmer Sangam MN, Khmer MN" font-size="25" fill="#322316">ហិបដែកក្រោមក្ដារ — កូនសោបីបំណែក</text>
-      <text x="68" y="242" font-family="Khmer Sangam MN, Khmer MN" font-size="25" fill="#322316">ពាងទឹកក្រោមផ្ទះ (J1 · J4 · ជង្រុក)</text>
-      <text x="68" y="308" font-family="Khmer Sangam MN, Khmer MN" font-size="25" fill="#6b1b14">មុនម៉ោងបី — កុំងាកក្រោយ</text>
-      <!-- Hand-drawn ink sketches of 3 Martaban water jars + key fragments -->
-      <g stroke="#2f2216" stroke-width="3.2" fill="none">
-        <ellipse cx="164" cy="548" rx="64" ry="80"/>
-        <ellipse cx="164" cy="472" rx="44" ry="13"/>
-        <path d="M 142 544 L 186 544 M 148 532 A 12 12 0 1 0 148 556"/>
-        <ellipse cx="384" cy="548" rx="64" ry="80"/>
-        <ellipse cx="384" cy="472" rx="44" ry="13"/>
-        <path d="M 358 548 L 410 548"/>
-        <ellipse cx="604" cy="548" rx="64" ry="80"/>
-        <ellipse cx="604" cy="472" rx="44" ry="13"/>
-        <path d="M 582 544 L 624 544 M 610 544 L 610 562 M 622 544 L 622 558"/>
-      </g>
-      <!-- Iron chest & bronze seal sketch -->
-      <rect x="172" y="704" width="424" height="168" fill="rgba(54,36,18,0.06)" stroke="#2e2014" stroke-width="3.5"/>
-      <line x1="252" y1="704" x2="252" y2="872" stroke="#2e2014" stroke-width="5"/>
-      <line x1="516" y1="704" x2="516" y2="872" stroke="#2e2014" stroke-width="5"/>
-      <circle cx="384" cy="788" r="42" fill="none" stroke="#6c1c14" stroke-width="3.5"/>
-      <circle cx="384" cy="788" r="24" fill="none" stroke="#6c1c14" stroke-width="2"/>
-      <text x="580" y="954" font-family="Khmer Sangam MN, Khmer MN" font-size="30" font-weight="bold" fill="#2a1d12">— សុខ (១៩៣២)</text>
-      <!-- Damp foxing & ink blot stains -->
-      <ellipse cx="128" cy="884" rx="92" ry="54" fill="rgba(68,46,22,0.22)"/>
-      <circle cx="662" cy="142" r="48" fill="rgba(64,42,20,0.18)"/>
-      <circle cx="520" cy="402" r="10" fill="rgba(34,22,12,0.34)"/>
-    </svg>`);
-    const raw = await sharp(svg).removeAlpha().raw().toBuffer();
-    const pap = await loadRawRgb(matPath("rough_linen", "BC"), W, H);
+  const realPaperPath = path.join(
+    ROOT,
+    "art-source/textures/ep1/chanthou-papers/blank_tailor_slip.jpg",
+  );
+
+  // Helper: composite high-res SVG ink/parchment over real scanned rag paper + fine linen tooth
+  async function compositeAgedPaper(svgBuf, W, H, outName, quality = 92) {
+    const raw = await sharp(svgBuf).removeAlpha().raw().toBuffer();
+    const lin = await loadRawRgb(matPath("rough_linen", "BC"), W, H);
+    const pap = fs.existsSync(realPaperPath) ? await loadRawRgb(realPaperPath, W, H) : null;
     const out = Buffer.alloc(W * H * 3);
     for (let i = 0; i < raw.length; i += 3) {
-      const pL = luma(pap, i);
-      const m = 0.84 + 0.22 * pL;
+      const lL = luma(lin, i);
+      const lP = pap ? luma(pap, i) : 0.78;
+      // Modulate gently so dark iron-gall ink & cross-hatching stay crisp while parchment breathes
+      const m = 0.75 + 0.14 * lL + 0.21 * lP;
       out[i] = clampByte(raw[i] * m);
       out[i + 1] = clampByte(raw[i + 1] * m);
       out[i + 2] = clampByte(raw[i + 2] * m);
     }
-    await saveRgbWebp("sok_journal_b_bc.webp", out, W, H, 90);
+    await saveRgbWebp(outName, out, W, H, quality);
   }
 
-  // B. Sok's Wall Journal A (hidden behind study wall plank)
+  // A. Sok's Journal B — Open Desk Drawer Final Instructions (1024×1365 photorealistic aged manuscript)
   {
-    const W = 768;
-    const H = 1152;
+    const W = 1024;
+    const H = 1365;
+    let rules = "";
+    for (let y = 174; y < H - 80; y += 46) {
+      rules += `<line x1="66" y1="${y}" x2="${W - 66}" y2="${y}" stroke="#5b4933" stroke-opacity="0.22" stroke-width="1.35"/>`;
+    }
+    // Cross-hatched shading helper for realistic pen-and-ink Cambodia Peang water jar
+    const peangJar = (cx, cy, labelKm, labelEn, shardSvg) => `
+      <g transform="translate(${cx},${cy})" filter="url(#inkB)">
+        <!-- Soft cast ground shadow under jar foot -->
+        <ellipse cx="6" cy="116" rx="58" ry="12" fill="rgba(42,28,14,0.2)"/>
+        <!-- Sculpted glazed Cambodian Peang belly & rolled lip -->
+        <path d="M -38 -94 C -46 -84 -42 -72 -58 -52 C -82 -22 -86 34 -68 78 C -56 104 -38 112 -32 114 L 32 114 C 38 112 56 104 68 78 C 86 34 82 -22 58 -52 C 42 -72 46 -84 38 -94 Z"
+              fill="rgba(78,56,34,0.1)" stroke="#24180e" stroke-width="2.6"/>
+        <!-- Rim & dark recessed water mouth -->
+        <ellipse cx="0" cy="-94" rx="42" ry="11" fill="#cbb78f" stroke="#24180e" stroke-width="2.4"/>
+        <ellipse cx="0" cy="-94" rx="31" ry="6.5" fill="rgba(26,20,14,0.68)" stroke="#24180e" stroke-width="1.4"/>
+        <!-- Shoulder collar ridges & lug ears -->
+        <path d="M -52 -58 Q 0 -44 52 -58" fill="none" stroke="#2a1c10" stroke-width="1.8"/>
+        <path d="M -62 -42 Q 0 -28 62 -42" fill="none" stroke="#2a1c10" stroke-width="1.2" stroke-dasharray="6 4"/>
+        <path d="M -56 -56 C -70 -54 -72 -38 -62 -36" fill="none" stroke="#24180e" stroke-width="2.2"/>
+        <path d="M 56 -56 C 70 -54 72 -38 62 -36" fill="none" stroke="#24180e" stroke-width="2.2"/>
+        <!-- Fine pen-and-ink cross-hatching along the shadowed right curve (strictly fill="none") -->
+        <g fill="none" stroke="#2c1e12" stroke-width="1.05" opacity="0.48">
+          <path d="M 32 -38 C 48 -10 52 38 38 86"/>
+          <path d="M 44 -32 C 60 -4 64 38 50 84"/>
+          <path d="M 54 -22 C 68 4 70 38 58 78"/>
+          <path d="M 30 6 L 72 -4 M 34 24 L 74 14 M 32 42 L 72 32 M 26 60 L 66 52 M 20 78 L 56 72"/>
+        </g>
+        <!-- Water ripple & key shard inset sketch -->
+        <ellipse cx="0" cy="24" rx="44" ry="26" fill="rgba(202,184,146,0.62)" stroke="#3e2c1a" stroke-width="1.2" stroke-dasharray="4 3"/>
+        ${shardSvg}
+        <!-- Handwritten Khmer + index caption beneath jar -->
+        <text x="0" y="148" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="22" font-weight="bold" fill="#2a1b10">${labelKm}</text>
+        <text x="0" y="172" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="16" fill="#4e3924">${labelEn}</text>
+      </g>`;
+
     const svg = Buffer.from(`<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <linearGradient id="ja" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#b8a27a"/>
-          <stop offset="50%" stop-color="#a89066"/>
-          <stop offset="100%" stop-color="#8a744e"/>
+        <linearGradient id="jbBg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#c3b089"/>
+          <stop offset="52%" stop-color="#b49d74"/>
+          <stop offset="100%" stop-color="#927b55"/>
         </linearGradient>
+        <radialGradient id="jbVig" cx="50%" cy="50%" r="70%">
+          <stop offset="65%" stop-color="rgba(48,30,12,0)"/>
+          <stop offset="100%" stop-color="rgba(38,22,8,0.44)"/>
+        </radialGradient>
+        <filter id="inkB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.065" numOctaves="3" seed="29"/>
+          <feDisplacementMap in="SourceGraphic" scale="1.5"/>
+        </filter>
+        <filter id="stainBlur"><feGaussianBlur stdDeviation="22"/></filter>
+        <radialGradient id="dampStain" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="rgba(78,52,22,0.22)"/>
+          <stop offset="68%" stop-color="rgba(70,46,20,0.12)"/>
+          <stop offset="100%" stop-color="rgba(64,42,18,0)"/>
+        </radialGradient>
       </defs>
-      <rect width="${W}" height="${H}" fill="url(#ja)"/>
-      <text x="64" y="106" font-family="Khmer Sangam MN, Khmer MN" font-size="38" font-weight="bold" fill="#2c1f14">សៀវភៅកំណត់ហេតុ · សុខ</text>
-      <line x1="60" y1="126" x2="${W - 60}" y2="126" stroke="#3c2a1a" stroke-width="2.5"/>
-      <text x="72" y="218" font-family="Khmer Sangam MN, Khmer MN" font-size="30" fill="#2f2216">ឆ្នាំ ១៩១០ · ជីតា — ជា</text>
-      <text x="72" y="308" font-family="Khmer Sangam MN, Khmer MN" font-size="30" fill="#2f2216">ឆ្នាំ ១៩២០ — កញ្ញា</text>
-      <text x="72" y="398" font-family="Khmer Sangam MN, Khmer MN" font-size="30" fill="#2f2216">អ្នកតា · ជីវិតបួន · ត្រាប្រាំ</text>
-      <text x="72" y="488" font-family="Khmer Sangam MN, Khmer MN" font-size="28" fill="#6b1a14">បំណុលមិនទាន់សងដាច់...</text>
-      <path d="M 65 760 C 240 800 330 750 610 795" fill="none" stroke="#3e2c1a" stroke-width="3"/>
-      <!-- 4 payments (3 crossed out) + 5 seals -->
-      <g stroke="#342416" stroke-width="3.2" fill="none">
-        <circle cx="170" cy="890" r="28"/><line x1="148" y1="868" x2="192" y2="912"/>
-        <circle cx="310" cy="890" r="28"/><line x1="288" y1="868" x2="332" y2="912"/>
-        <circle cx="450" cy="890" r="28"/><line x1="428" y1="868" x2="472" y2="912"/>
-        <circle cx="590" cy="890" r="28" stroke="#7c1812"/>
-        <circle cx="145" cy="1008" r="18"/><circle cx="265" cy="1008" r="16"/>
-        <circle cx="385" cy="1008" r="18"/><circle cx="505" cy="1008" r="16"/>
-        <circle cx="625" cy="1008" r="18"/>
+      <rect width="${W}" height="${H}" fill="url(#jbBg)"/>
+      <!-- Ledger border, vertical red margin rule & faint ruled lines -->
+      <rect x="34" y="34" width="${W - 68}" height="${H - 68}" fill="none" stroke="#3c2a18" stroke-opacity="0.45" stroke-width="2.4" filter="url(#inkB)"/>
+      <rect x="44" y="44" width="${W - 88}" height="${H - 88}" fill="none" stroke="#3c2a18" stroke-opacity="0.24" stroke-width="1"/>
+      <line x1="108" y1="44" x2="108" y2="${H - 44}" stroke="#7b2920" stroke-opacity="0.28" stroke-width="1.6"/>
+      ${rules}
+
+      <!-- Header & archival date stamp -->
+      <g filter="url(#inkB)">
+        <text x="128" y="110" font-family="Khmer Sangam MN, Khmer MN" font-size="40" font-weight="bold" fill="#21160d">ត្រាទី១ · កំណត់ត្រាចុងក្រោយរបស់សុខ</text>
+        <text x="128" y="148" font-family="Georgia, serif" font-style="italic" font-size="20" fill="#4b3722">Kampong Speu — Final Instructions · 1932 (Before 03:00)</text>
+        <line x1="124" y1="160" x2="${W - 76}" y2="160" stroke="#2c1d11" stroke-width="2"/>
+
+        <!-- Dense iron-gall Khmer instructions -->
+        <text x="128" y="212" font-family="Khmer Sangam MN, Khmer MN" font-size="24" fill="#26190f">១. ត្រាសំរឹទ្ធរបស់ជីតា លាក់ក្នុងហិបដែកក្រោមក្ដារបន្ទប់នេះ។</text>
+        <text x="128" y="258" font-family="Khmer Sangam MN, Khmer MN" font-size="24" fill="#26190f">២. កូនសោហិបបំបែកជាបីបំណែក ដាក់ក្នុងពាងទឹកក្រោមផ្ទះ និងជង្រុកស្រូវ។</text>
+        <text x="128" y="304" font-family="Khmer Sangam MN, Khmer MN" font-size="24" fill="#26190f">៣. ដុតត្រានៅចានធូបមុខក្ដារមឈូស ដោយឈើគូសប្រសិទ្ធីពីអាសនៈជាន់លើ។</text>
+        <text x="128" y="350" font-family="Khmer Sangam MN, Khmer MN" font-size="25" font-weight="bold" fill="#6f140f">ហាមងាកក្រោយដាច់ខាត! ទោះឮសំឡេងអ្វីពីក្រោយខ្នង ក៏កុំងាកមើល។</text>
+        <text x="128" y="394" font-family="Georgia, serif" font-style="italic" font-size="18.5" fill="#651a14">Burn before the third hour (03:00). Do not turn around — whatever stands behind you.</text>
       </g>
-      <ellipse cx="620" cy="640" rx="115" ry="74" fill="rgba(66,44,20,0.2)"/>
+
+      <!-- Section I: Three engraved Cambodian Peang water jars + 3 detailed key shards -->
+      <line x1="124" y1="422" x2="${W - 76}" y2="422" stroke="#533d26" stroke-width="1.2" stroke-dasharray="8 6"/>
+      ${peangJar(
+        228,
+        564,
+        "ពាងក្រោមផ្ទះ (១)",
+        "Under-house Jar · Bow",
+        `<g stroke="#1e140c" stroke-width="2.4" fill="none">
+          <circle cx="-12" cy="24" r="13"/><circle cx="-12" cy="24" r="6.5"/>
+          <path d="M 1 24 L 26 24 L 22 19 M 26 24 L 20 29"/>
+        </g>`,
+      )}
+      ${peangJar(
+        524,
+        564,
+        "ពាងក្រោយផ្ទះ (២)",
+        "Rear Stilt Jar · Shaft",
+        `<g stroke="#1e140c" stroke-width="2.5" fill="none">
+          <path d="M -28 24 L 28 24 M -22 19 L -28 24 L -22 29"/>
+          <line x1="-6" y1="18" x2="-6" y2="30"/><line x1="8" y1="18" x2="8" y2="30"/>
+        </g>`,
+      )}
+      ${peangJar(
+        820,
+        564,
+        "ពាងជង្រុកស្រូវ (៣)",
+        "Rice Barn Jar · Teeth",
+        `<g stroke="#1e140c" stroke-width="2.4" fill="none">
+          <path d="M -26 20 L 24 20 M 4 20 L 4 36 L 12 36 L 12 28 L 19 28 L 19 37 L 25 37 L 25 20"/>
+        </g>`,
+      )}
+
+      <!-- Section II: Detailed 3/4-perspective etched floor chest + Angkorian bronze seal + burning dish -->
+      <line x1="124" y1="770" x2="${W - 76}" y2="770" stroke="#533d26" stroke-width="1.2" stroke-dasharray="8 6"/>
+      <g transform="translate(154,812)" filter="url(#inkB)">
+        <!-- 3/4 Isometric iron-bound teak chest -->
+        <polygon points="10,72 260,72 308,34 62,34" fill="rgba(74,52,30,0.14)" stroke="#23160c" stroke-width="2.6"/>
+        <rect x="10" y="72" width="250" height="148" fill="rgba(64,44,24,0.12)" stroke="#23160c" stroke-width="2.8"/>
+        <polygon points="260,72 308,34 308,176 260,220" fill="rgba(46,30,16,0.26)" stroke="#23160c" stroke-width="2.6"/>
+        <!-- Teak stave joints & hammered iron straps + rivets -->
+        <line x1="10" y1="120" x2="260" y2="120" stroke="#2c1d11" stroke-width="1.4"/>
+        <line x1="10" y1="168" x2="260" y2="168" stroke="#2c1d11" stroke-width="1.4"/>
+        <rect x="46" y="72" width="22" height="148" fill="rgba(34,24,16,0.22)" stroke="#1f140b" stroke-width="2"/>
+        <rect x="202" y="72" width="22" height="148" fill="rgba(34,24,16,0.22)" stroke="#1f140b" stroke-width="2"/>
+        <polygon points="46,72 68,72 114,34 92,34" fill="rgba(34,24,16,0.2)" stroke="#1f140b" stroke-width="1.6"/>
+        <polygon points="202,72 224,72 270,34 248,34" fill="rgba(34,24,16,0.2)" stroke="#1f140b" stroke-width="1.6"/>
+        <!-- Rivet dots & warded iron keyhole plate -->
+        <g fill="#1f140b">
+          <circle cx="57" cy="92" r="3"/><circle cx="57" cy="144" r="3"/><circle cx="57" cy="196" r="3"/>
+          <circle cx="213" cy="92" r="3"/><circle cx="213" cy="144" r="3"/><circle cx="213" cy="196" r="3"/>
+        </g>
+        <rect x="114" y="106" width="42" height="58" rx="4" fill="rgba(28,18,10,0.18)" stroke="#1e130a" stroke-width="2.2"/>
+        <circle cx="135" cy="126" r="6" fill="#1e130a"/>
+        <polygon points="132,130 138,130 140,152 130,152" fill="#1e130a"/>
+        <!-- Cross-hatching on side wall -->
+        <g stroke="#24170d" stroke-width="1" opacity="0.55">
+          <line x1="266" y1="84" x2="304" y2="54"/><line x1="266" y1="108" x2="304" y2="78"/>
+          <line x1="266" y1="132" x2="304" y2="102"/><line x1="266" y1="156" x2="304" y2="126"/>
+          <line x1="266" y1="180" x2="304" y2="150"/><line x1="266" y1="202" x2="304" y2="172"/>
+        </g>
+        <text x="150" y="256" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="22" font-weight="bold" fill="#26190f">ហិបដែកក្រោមក្ដារជាន់</text>
+        <text x="150" y="280" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="16" fill="#4f3923">Iron Chest Beneath Study Floorboards</text>
+      </g>
+
+      <!-- Etched Angkorian Bronze Seal Medallion + Flame Ritual Diagram -->
+      <g transform="translate(716,928)" filter="url(#inkB)">
+        <!-- Ornate lotus bronze token illustration in crimson-brown ink -->
+        <circle cx="0" cy="-12" r="82" fill="rgba(116,32,20,0.08)" stroke="#681812" stroke-width="3.2"/>
+        <circle cx="0" cy="-12" r="71" fill="none" stroke="#681812" stroke-width="1.3" stroke-dasharray="4 4"/>
+        <circle cx="0" cy="-12" r="56" fill="none" stroke="#681812" stroke-width="1.6"/>
+        <circle cx="0" cy="-12" r="32" fill="none" stroke="#681812" stroke-width="1.8"/>
+        <!-- 8 Angkorian lotus petals radiating around seal -->
+        <g stroke="#681812" stroke-width="1.6" fill="none">
+          <path d="M 0 -68 Q 14 -50 0 -44 Q -14 -50 0 -68 Z"/>
+          <path d="M 0 44 Q 14 26 0 20 Q -14 26 0 44 Z"/>
+          <path d="M -56 -12 Q -38 -26 -32 -12 Q -38 2 -56 -12 Z"/>
+          <path d="M 56 -12 Q 38 -26 32 -12 Q 38 2 56 -12 Z"/>
+          <path d="M -40 -52 Q -22 -42 -22 -34 Q -36 -34 -40 -52 Z"/>
+          <path d="M 40 -52 Q 22 -42 22 -34 Q 36 -34 40 -52 Z"/>
+          <path d="M -40 28 Q -22 18 -22 10 Q -36 10 -40 28 Z"/>
+          <path d="M 40 28 Q 22 18 22 10 Q 36 10 40 28 Z"/>
+        </g>
+        <text x="0" y="0" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="34" font-weight="bold" fill="#681812">ត្រា</text>
+        <!-- Flames & smoke curling up from the seal -->
+        <path d="M -38 -96 C -48 -126 -20 -138 -26 -166 M 0 -100 C 12 -134 -12 -152 4 -184 M 36 -94 C 48 -122 24 -138 32 -162"
+              fill="none" stroke="#7d1f14" stroke-width="2" stroke-linecap="round" opacity="0.78"/>
+        <text x="0" y="106" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="22" font-weight="bold" fill="#681812">ដុតត្រាសំរឹទ្ធ (ត្រាទី ១)</text>
+        <text x="0" y="130" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="16" fill="#5e241b">Burn Bronze Seal · Face the Coffin</text>
+      </g>
+
+      <!-- Signature, fold crease & authentic damp foxing / ink blot stains -->
+      <g filter="url(#inkB)">
+        <text x="128" y="1226" font-family="Khmer Sangam MN, Khmer MN" font-size="24" fill="#2c1e12">បន្ទាប់ពីបំបែកត្រានេះ → យកផែនទីទៅវត្តភូមិ (នៅសល់ត្រា ៤ ទៀត)។</text>
+        <text x="640" y="1282" font-family="Khmer Sangam MN, Khmer MN" font-size="32" font-weight="bold" fill="#22160c">— សុខ · ឆ្នាំ ១៩៣២</text>
+      </g>
+      <!-- Horizontal center fold crease -->
+      <rect x="0" y="676" width="${W}" height="10" fill="rgba(46,30,14,0.2)"/>
+      <rect x="0" y="686" width="${W}" height="3" fill="rgba(246,232,202,0.22)"/>
+      <!-- Organic blurred damp water stains & subtle foxing specks -->
+      <ellipse cx="148" cy="1175" rx="145" ry="92" fill="url(#dampStain)" filter="url(#stainBlur)"/>
+      <circle cx="888" cy="164" r="68" fill="none" stroke="rgba(74,48,20,0.16)" stroke-width="5" filter="url(#inkB)"/>
+      <circle cx="888" cy="164" r="64" fill="url(#dampStain)"/>
+      <circle cx="678" cy="398" r="5" fill="rgba(34,20,10,0.38)" filter="url(#inkB)"/>
+      <circle cx="690" cy="406" r="2.5" fill="rgba(34,20,10,0.32)"/>
+      <rect width="${W}" height="${H}" fill="url(#jbVig)"/>
     </svg>`);
-    const raw = await sharp(svg).removeAlpha().raw().toBuffer();
-    const pap = await loadRawRgb(matPath("rough_linen", "BC"), W, H);
-    const out = Buffer.alloc(W * H * 3);
-    for (let i = 0; i < raw.length; i += 3) {
-      const pL = luma(pap, i);
-      const m = 0.84 + 0.22 * pL;
-      out[i] = clampByte(raw[i] * m);
-      out[i + 1] = clampByte(raw[i + 1] * m);
-      out[i + 2] = clampByte(raw[i + 2] * m);
+    await compositeAgedPaper(svg, W, H, "sok_journal_b_bc.webp", 92);
+  }
+
+  // B. Sok's Wall Journal A — Hidden Behind Study Wall Plank (1024×1536 photorealistic chronicle)
+  {
+    const W = 1024;
+    const H = 1536;
+    let rules = "";
+    for (let y = 186; y < H - 84; y += 48) {
+      rules += `<line x1="68" y1="${y}" x2="${W - 68}" y2="${y}" stroke="#594630" stroke-opacity="0.22" stroke-width="1.35"/>`;
     }
-    await saveRgbWebp("sok_journal_a_bc.webp", out, W, H, 90);
+    const svg = Buffer.from(`<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="jaBg" x1="0" y1="0" x2="0.4" y2="1">
+          <stop offset="0%" stop-color="#c4b087"/>
+          <stop offset="50%" stop-color="#b19a70"/>
+          <stop offset="100%" stop-color="#8b744f"/>
+        </linearGradient>
+        <radialGradient id="jaVig" cx="50%" cy="50%" r="70%">
+          <stop offset="62%" stop-color="rgba(46,28,12,0)"/>
+          <stop offset="100%" stop-color="rgba(34,20,8,0.48)"/>
+        </radialGradient>
+        <filter id="inkA">
+          <feTurbulence type="fractalNoise" baseFrequency="0.062" numOctaves="3" seed="41"/>
+          <feDisplacementMap in="SourceGraphic" scale="1.5"/>
+        </filter>
+        <filter id="stainBlurA"><feGaussianBlur stdDeviation="24"/></filter>
+        <radialGradient id="dampA" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="rgba(76,50,22,0.24)"/>
+          <stop offset="68%" stop-color="rgba(68,44,18,0.11)"/>
+          <stop offset="100%" stop-color="rgba(60,38,16,0)"/>
+        </radialGradient>
+      </defs>
+      <rect width="${W}" height="${H}" fill="url(#jaBg)"/>
+      <rect x="34" y="34" width="${W - 68}" height="${H - 68}" fill="none" stroke="#3c2a18" stroke-opacity="0.46" stroke-width="2.5" filter="url(#inkA)"/>
+      <rect x="44" y="44" width="${W - 88}" height="${H - 88}" fill="none" stroke="#3c2a18" stroke-opacity="0.22" stroke-width="1"/>
+      <line x1="108" y1="44" x2="108" y2="${H - 44}" stroke="#7b2920" stroke-opacity="0.3" stroke-width="1.6"/>
+      ${rules}
+
+      <!-- Title & dense authentic Khmer chronicle -->
+      <g filter="url(#inkA)">
+        <text x="128" y="114" font-family="Khmer Sangam MN, Khmer MN" font-size="42" font-weight="bold" fill="#21160d">សៀវភៅកំណត់ហេតុគ្រួសារ · សុខ</text>
+        <text x="128" y="156" font-family="Georgia, serif" font-style="italic" font-size="21" fill="#4c3721">To Whoever Keeps My Vigil — Chronicle of the 1910 Bargain</text>
+        <line x1="124" y1="168" x2="${W - 76}" y2="168" stroke="#2c1d11" stroke-width="2.2"/>
+
+        <text x="128" y="226" font-family="Khmer Sangam MN, Khmer MN" font-size="25" fill="#271a0f">ឆ្នាំ ១៩១០ · ឆ្នាំទុរ្ភិក្ស — ជីតា «ជា» យកប្រអប់ស្លាប្រាក់ទៅខ្ទមអ្នកតាក្នុងព្រៃ។</text>
+        <text x="128" y="274" font-family="Khmer Sangam MN, Khmer MN" font-size="25" fill="#271a0f">គាត់ត្រឡប់មកផ្ទះវិញ ជាមួយដីមួយប្រអប់ និងពាក្យសន្យាដូរជីវិតបួនជំនាន់។</text>
+        <text x="128" y="322" font-family="Khmer Sangam MN, Khmer MN" font-size="25" fill="#271a0f">យើងបានដី បានស្រូវ និងផ្ទះនេះ — ប៉ុន្តែអ្នកតាមកទារជីវិតម្នាក់ម្ដងៗ។</text>
+        <text x="128" y="370" font-family="Khmer Sangam MN, Khmer MN" font-size="25" fill="#271a0f">១៩១០៖ ជីតាជា · ១៩១១៖ ឪពុកឈុន · ១៩២០៖ ប្អូនស្រីកញ្ញានៅក្នុងទឹក។</text>
+        <text x="128" y="418" font-family="Khmer Sangam MN, Khmer MN" font-size="26" font-weight="bold" fill="#6f140f">កិច្ចសន្យាភ្ជាប់ដោយត្រាប្រាំតាមដងទន្លេ — បំបែកទាំងប្រាំ ទើបរួចបំណុល។</text>
+      </g>
+
+      <!-- Detailed pen-and-ink engraving of the Forest Neak Ta Shrine under Banyan Canopy -->
+      <g transform="translate(132,468)" filter="url(#inkA)">
+        <rect x="0" y="0" width="760" height="390" fill="rgba(68,48,26,0.06)" stroke="#3e2c1a" stroke-width="1.8"/>
+        <!-- Fine ink sky hatching & tangled banyan canopy (strictly fill="none"!) -->
+        <g fill="none" stroke="#342314" stroke-width="1.35" opacity="0.62">
+          <path d="M 18 76 C 110 24 230 34 318 68 C 420 18 590 26 738 72"/>
+          <path d="M 38 98 C 148 56 266 64 360 94 C 474 48 616 62 722 104"/>
+          <path d="M 24 54 C 95 36 164 44 242 60 M 498 46 C 578 32 652 38 730 58"/>
+          <path d="M 62 52 C 74 130 58 220 76 340 M 88 64 C 94 150 82 240 98 342"/>
+          <path d="M 654 58 C 642 140 658 232 644 344 M 686 68 C 676 156 690 246 672 344"/>
+          <path d="M 122 86 C 146 156 124 218 142 292 M 618 82 C 598 154 614 220 598 286"/>
+          <!-- Fine etched foliage clusters & grass tufts -->
+          <path d="M 46 352 L 52 332 M 58 352 L 66 336 M 192 350 L 188 334 M 204 352 L 212 335 M 542 352 L 538 332 M 556 352 L 566 334 M 692 350 L 700 330"/>
+        </g>
+        <!-- Carved wooden Neak Ta shrine on stilt pillars with tiered Khmer gable roof -->
+        <g stroke="#22150b" fill="none">
+          <!-- Tiered pagoda-style shrine roof & Naga finials -->
+          <polygon points="380,68 262,148 498,148" fill="rgba(52,34,18,0.16)" stroke-width="2.6"/>
+          <polygon points="380,96 292,148 468,148" fill="rgba(52,34,18,0.1)" stroke-width="1.6"/>
+          <path d="M 380 68 L 380 42 M 262 148 Q 246 142 252 128 M 498 148 Q 514 142 508 128" stroke-width="2.4"/>
+          <!-- Roof tile cross-hatching -->
+          <path d="M 332 102 L 428 102 M 308 120 L 452 120 M 284 136 L 476 136" stroke-width="1.1" opacity="0.65"/>
+          <!-- Shrine chamber & dark guardian stone silhouette inside -->
+          <rect x="292" y="148" width="176" height="106" fill="rgba(34,22,12,0.14)" stroke-width="2.4"/>
+          <path d="M 358 250 C 356 218 362 192 380 184 C 398 192 404 218 402 250 Z" fill="rgba(30,18,10,0.62)" stroke-width="1.8"/>
+          <circle cx="380" cy="176" r="11" fill="rgba(30,18,10,0.68)"/>
+          <!-- Offering ledge & incense wisps -->
+          <rect x="274" y="254" width="212" height="14" fill="rgba(56,36,18,0.22)" stroke-width="2.2"/>
+          <path d="M 318 252 L 318 232 M 325 252 L 325 228 M 436 252 L 436 232" stroke-width="1.6"/>
+          <path d="M 322 224 C 314 204 332 190 324 170 M 436 226 C 444 206 428 192 436 172" stroke-width="1.2" opacity="0.6"/>
+          <!-- Stilt posts & forest undergrowth -->
+          <rect x="306" y="268" width="14" height="86" fill="rgba(46,30,14,0.22)" stroke-width="2"/>
+          <rect x="440" y="268" width="14" height="86" fill="rgba(46,30,14,0.22)" stroke-width="2"/>
+          <path d="M 34 354 Q 190 342 380 356 T 726 350" stroke-width="2.2"/>
+        </g>
+        <!-- Engraved Silver Betel Box inset (lower left) -->
+        <g transform="translate(152,296)" stroke="#24170c" fill="none">
+          <ellipse cx="0" cy="0" rx="46" ry="18" fill="rgba(96,74,46,0.16)" stroke-width="2"/>
+          <path d="M -46 0 L -42 28 C -30 42 30 42 42 28 L 46 0" stroke-width="2"/>
+          <path d="M -30 14 Q 0 24 30 14" stroke-width="1.2"/>
+          <text x="0" y="64" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="14" fill="#3a2816">Betel Box (1910)</text>
+        </g>
+        <text x="588" y="376" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="18" fill="#3c2917">ខ្ទមអ្នកតាក្នុងព្រៃ · ១៩១០</text>
+      </g>
+
+      <!-- Bloodline Debt Ledger (4 Generations — 3 crossed out, 4th circled in urgent crimson) -->
+      <g transform="translate(128,916)" filter="url(#inkA)">
+        <text x="0" y="0" font-family="Khmer Sangam MN, Khmer MN" font-size="26" font-weight="bold" fill="#24170d">បញ្ជីជីវិតទាំងបួន (Four Blood Payments):</text>
+        <g transform="translate(0,26)" font-family="Khmer Sangam MN, Khmer MN" font-size="24">
+          <!-- Name 1: Chea -->
+          <rect x="0" y="10" width="174" height="106" fill="rgba(54,36,18,0.07)" stroke="#382616" stroke-width="1.8"/>
+          <text x="87" y="48" text-anchor="middle" fill="#2c1d10">១. ជា (Chea)</text>
+          <text x="87" y="84" text-anchor="middle" font-family="Georgia, serif" font-size="18" fill="#523b24">1910 · Paid</text>
+          <line x1="16" y1="22" x2="158" y2="104" stroke="#6f1712" stroke-width="3.2"/>
+          <line x1="158" y1="22" x2="16" y2="104" stroke="#6f1712" stroke-width="2.4" opacity="0.72"/>
+
+          <!-- Name 2: Chhun -->
+          <rect x="196" y="10" width="174" height="106" fill="rgba(54,36,18,0.07)" stroke="#382616" stroke-width="1.8"/>
+          <text x="283" y="48" text-anchor="middle" fill="#2c1d10">២. ឈុន (Chhun)</text>
+          <text x="283" y="84" text-anchor="middle" font-family="Georgia, serif" font-size="18" fill="#523b24">1911 · Paid</text>
+          <line x1="212" y1="22" x2="354" y2="104" stroke="#6f1712" stroke-width="3.2"/>
+          <line x1="354" y1="22" x2="212" y2="104" stroke="#6f1712" stroke-width="2.4" opacity="0.72"/>
+
+          <!-- Name 3: Kanha -->
+          <rect x="392" y="10" width="174" height="106" fill="rgba(54,36,18,0.07)" stroke="#382616" stroke-width="1.8"/>
+          <text x="479" y="48" text-anchor="middle" fill="#2c1d10">៣. កញ្ញា (Kanha)</text>
+          <text x="479" y="84" text-anchor="middle" font-family="Georgia, serif" font-size="18" fill="#523b24">1920 · Paid</text>
+          <line x1="408" y1="22" x2="550" y2="104" stroke="#6f1712" stroke-width="3.2"/>
+          <line x1="550" y1="22" x2="408" y2="104" stroke="#6f1712" stroke-width="2.4" opacity="0.72"/>
+
+          <!-- Name 4: Remaining (Crimson urgency) -->
+          <rect x="588" y="10" width="176" height="106" fill="rgba(126,24,18,0.1)" stroke="#7c1610" stroke-width="2.6"/>
+          <text x="676" y="54" text-anchor="middle" font-weight="bold" fill="#7c1610">៤. អ្នកបន្តវេន</text>
+          <text x="676" y="88" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="18" fill="#7c1610">7th Night · Due</text>
+        </g>
+
+        <!-- River diagram of the 5 Seals -->
+        <text x="0" y="210" font-family="Khmer Sangam MN, Khmer MN" font-size="25" font-weight="bold" fill="#24170d">ត្រាទាំងប្រាំតាមព្រែកត្នោត (Five River Seals):</text>
+        <path d="M 16 286 C 142 232 278 332 418 270 C 542 214 648 312 754 248"
+              fill="none" stroke="#3c4c50" stroke-width="10" stroke-opacity="0.52"/>
+        <path d="M 16 286 C 142 232 278 332 418 270 C 542 214 648 312 754 248"
+              fill="none" stroke="#22160c" stroke-width="1.6" stroke-dasharray="6 5"/>
+        <g stroke="#6c1812" stroke-width="2.8" fill="#c2ad84">
+          <circle cx="90" cy="264" r="18"/><text x="90" y="271" text-anchor="middle" font-family="Georgia, serif" font-size="18" font-weight="bold" fill="#6c1812" stroke="none">I</text>
+          <circle cx="242" cy="288" r="18"/><text x="242" y="295" text-anchor="middle" font-family="Georgia, serif" font-size="18" font-weight="bold" fill="#6c1812" stroke="none">II</text>
+          <circle cx="408" cy="272" r="18"/><text x="408" y="279" text-anchor="middle" font-family="Georgia, serif" font-size="18" font-weight="bold" fill="#6c1812" stroke="none">III</text>
+          <circle cx="566" cy="264" r="18"/><text x="566" y="271" text-anchor="middle" font-family="Georgia, serif" font-size="18" font-weight="bold" fill="#6c1812" stroke="none">IV</text>
+          <circle cx="708" cy="262" r="18"/><text x="708" y="269" text-anchor="middle" font-family="Georgia, serif" font-size="18" font-weight="bold" fill="#6c1812" stroke="none">V</text>
+        </g>
+        <text x="90" y="330" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="18" fill="#322114">ផ្ទះគ្រួសារ</text>
+        <text x="242" y="330" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="18" fill="#322114">វត្តភូមិ</text>
+        <text x="408" y="330" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="18" fill="#322114">គ្លីនិកទឹក</text>
+        <text x="566" y="330" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="18" fill="#322114">កំពង់ចម្លង</text>
+        <text x="708" y="330" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="18" fill="#322114">ខ្ទមព្រៃ</text>
+
+        <text x="0" y="422" font-family="Khmer Sangam MN, Khmer MN" font-size="23" fill="#2c1d11">«ស្ដាប់ថាសសំឡេងរបស់ពូ កូនសោតុនៅកន្លែងដូនតាថែរក្សា។»</text>
+        <text x="518" y="486" font-family="Khmer Sangam MN, Khmer MN" font-size="30" font-weight="bold" fill="#22160c">— សុខ · ១៩៣២</text>
+      </g>
+
+      <!-- Soft blurred damp stains & ink drops -->
+      <rect x="0" y="758" width="${W}" height="12" fill="rgba(42,26,12,0.22)"/>
+      <rect x="0" y="770" width="${W}" height="3" fill="rgba(246,232,202,0.2)"/>
+      <ellipse cx="834" cy="1096" rx="140" ry="90" fill="url(#dampA)" filter="url(#stainBlurA)"/>
+      <ellipse cx="140" cy="1410" rx="165" ry="96" fill="url(#dampA)" filter="url(#stainBlurA)"/>
+      <circle cx="842" cy="404" r="5" fill="rgba(34,20,10,0.4)" filter="url(#inkA)"/>
+      <rect width="${W}" height="${H}" fill="url(#jaVig)"/>
+    </svg>`);
+    await compositeAgedPaper(svg, W, H, "sok_journal_a_bc.webp", 92);
   }
 
   // C. Museum-grade 1024×1024 Sculpted Bas-Relief Antique Khmer Cast-Bronze Seal Token (`ត្រាសំរឹទ្ធ`)
@@ -1384,97 +1651,263 @@ async function buildRelicAndDocumentTextures() {
     await saveRgbWebp("khmer_bronze_token_n.webp", blendNormals(reliefN, plateN, 0.32), S, S, 88);
   }
 
-  // D. Authentic 1930s Service Géographique de l'Indochine — Kampong Speu Seal Map (1024×1024)
+  // D. Museum-grade 1931 Service Géographique de l'Indochine — Kampong Speu River Seal Map (1536×1152)
+  //    Used BOTH for the physical 3D folded chest/satchel map AND the full-screen Village Pagoda overlay!
   {
-    const S = 1024;
+    const W = 1536;
+    const H = 1152;
+    // Topographic hill contours, rice-paddy hachures & sugar-palm cluster glyphs
     let contours = "";
-    for (let i = 0; i < 12; i++) {
-      const y = 78 + i * 82;
-      const w = i % 3 === 0 ? 1.8 : 1.05;
-      const op = i % 3 === 0 ? 0.44 : 0.28;
-      contours += `<path d="M 34 ${y} C 220 ${y - 54} 480 ${y + 62} 710 ${y - 26} S 920 ${y + 38} ${S - 34} ${y - 14}" fill="none" stroke="#685438" stroke-opacity="${op}" stroke-width="${w}"/>`;
+    for (let i = 0; i < 15; i++) {
+      const y = 94 + i * 74;
+      const w = i % 3 === 0 ? 1.7 : 0.95;
+      const op = i % 3 === 0 ? 0.36 : 0.2;
+      contours += `<path d="M 46 ${y} C 280 ${y - 46} 610 ${y + 52} 960 ${y - 24} S 1310 ${y + 38} ${W - 46} ${y - 16}" fill="none" stroke="#624d32" stroke-opacity="${op}" stroke-width="${w}"/>`;
     }
-    const svg = Buffer.from(`<svg width="${S}" height="${S}" xmlns="http://www.w3.org/2000/svg">
+    // Hill contour rings in northwest & southeast upland woods
+    const hillRings = [
+      [255, 292, 130, 62],
+      [255, 292, 92, 42],
+      [255, 292, 54, 24],
+      [1270, 882, 150, 74],
+      [1270, 882, 108, 52],
+      [1270, 882, 64, 30],
+    ]
+      .map(
+        ([cx, cy, rx, ry]) =>
+          `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(-14 ${cx} ${cy})" fill="none" stroke="#5d482d" stroke-opacity="0.34" stroke-width="1.35"/>`,
+      )
+      .join("");
+    // Engraved rice-paddy bund grid patches + tiny ink sugar-palm tufts
+    const paddyZones = [
+      [152, 640],
+      [340, 842],
+      [662, 342],
+      [964, 728],
+    ]
+      .map(
+        ([px, py]) => `
+        <g transform="translate(${px},${py})" stroke="#644f34" stroke-opacity="0.32" stroke-width="1.1">
+          <rect x="0" y="0" width="112" height="68" fill="none"/>
+          <line x1="38" y1="0" x2="38" y2="68"/><line x1="76" y1="0" x2="76" y2="68"/>
+          <line x1="0" y1="34" x2="112" y2="34"/>
+          <path d="M 10 18 L 16 14 M 22 20 L 28 16 M 52 50 L 58 46 M 88 22 L 94 18"/>
+        </g>`,
+      )
+      .join("");
+    const palmSites = [
+      [190, 470],
+      [212, 488],
+      [430, 310],
+      [452, 326],
+      [612, 742],
+      [634, 756],
+      [898, 294],
+      [922, 308],
+      [1156, 616],
+      [1182, 632],
+      [1352, 412],
+      [1376, 428],
+    ]
+      .map(
+        ([tx, ty]) => `
+        <g transform="translate(${tx},${ty})" stroke="#3c2c1b" stroke-width="1.25" fill="none" opacity="0.56">
+          <path d="M 0 18 C -2 8 1 2 2 -6"/>
+          <path d="M 2 -6 Q -8 -12 -12 -6 M 2 -6 Q -6 -16 1 -18 M 2 -6 Q 11 -14 14 -6 M 2 -6 Q 10 -6 12 2"/>
+        </g>`,
+      )
+      .join("");
+    // Graduated colonial survey tick border
+    let ticks = "";
+    for (let x = 60; x < W - 56; x += 64) {
+      ticks += `<rect x="${x}" y="34" width="32" height="10" fill="#2c2115" fill-opacity="0.65"/>`;
+      ticks += `<rect x="${x}" y="${H - 44}" width="32" height="10" fill="#2c2115" fill-opacity="0.65"/>`;
+    }
+    for (let y = 60; y < H - 56; y += 64) {
+      ticks += `<rect x="34" y="${y}" width="10" height="32" fill="#2c2115" fill-opacity="0.65"/>`;
+      ticks += `<rect x="${W - 44}" y="${y}" width="10" height="32" fill="#2c2115" fill-opacity="0.65"/>`;
+    }
+
+    const svg = Buffer.from(`<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <linearGradient id="mp" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#c3b088"/>
-          <stop offset="48%" stop-color="#b49e72"/>
-          <stop offset="100%" stop-color="#947c54"/>
+        <linearGradient id="mpBg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#cdb991"/>
+          <stop offset="48%" stop-color="#bca479"/>
+          <stop offset="100%" stop-color="#9b835a"/>
         </linearGradient>
-        <radialGradient id="mpVig" cx="50%" cy="50%" r="68%">
-          <stop offset="68%" stop-color="rgba(54,36,16,0)"/>
-          <stop offset="100%" stop-color="rgba(42,26,10,0.44)"/>
+        <radialGradient id="mpVig" cx="50%" cy="50%" r="70%">
+          <stop offset="64%" stop-color="rgba(50,32,14,0)"/>
+          <stop offset="100%" stop-color="rgba(34,20,8,0.48)"/>
         </radialGradient>
         <filter id="inkWear">
-          <feTurbulence type="fractalNoise" baseFrequency="0.065" numOctaves="3" seed="17"/>
-          <feDisplacementMap in="SourceGraphic" scale="1.9"/>
+          <feTurbulence type="fractalNoise" baseFrequency="0.062" numOctaves="3" seed="17"/>
+          <feDisplacementMap in="SourceGraphic" scale="1.7"/>
         </filter>
+        <filter id="stainBlurM"><feGaussianBlur stdDeviation="28"/></filter>
+        <radialGradient id="dampM" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="rgba(76,50,22,0.24)"/>
+          <stop offset="66%" stop-color="rgba(68,44,18,0.11)"/>
+          <stop offset="100%" stop-color="rgba(60,38,16,0)"/>
+        </radialGradient>
       </defs>
-      <rect width="${S}" height="${S}" fill="url(#mp)"/>
-      <!-- Double cartographic border & graduated tick grid -->
-      <rect x="24" y="24" width="${S - 48}" height="${S - 48}" fill="none" stroke="#2a1f14" stroke-width="4.5" filter="url(#inkWear)"/>
-      <rect x="34" y="34" width="${S - 68}" height="${S - 68}" fill="none" stroke="#2a1f14" stroke-width="1.6"/>
-      <line x1="256" y1="34" x2="256" y2="${S - 34}" stroke="#4e3e28" stroke-opacity="0.22" stroke-width="1.3"/>
-      <line x1="512" y1="34" x2="512" y2="${S - 34}" stroke="#4e3e28" stroke-opacity="0.22" stroke-width="1.3"/>
-      <line x1="768" y1="34" x2="768" y2="${S - 34}" stroke="#4e3e28" stroke-opacity="0.22" stroke-width="1.3"/>
-      <line x1="34" y1="340" x2="${S - 34}" y2="340" stroke="#4e3e28" stroke-opacity="0.22" stroke-width="1.3"/>
-      <line x1="34" y1="680" x2="${S - 34}" y2="680" stroke="#4e3e28" stroke-opacity="0.22" stroke-width="1.3"/>
+      <rect width="${W}" height="${H}" fill="url(#mpBg)"/>
+      <!-- Double cartographic frame + alternating survey degree bars -->
+      <rect x="30" y="30" width="${W - 60}" height="${H - 60}" fill="none" stroke="#241a10" stroke-width="3.6" filter="url(#inkWear)"/>
+      <rect x="44" y="44" width="${W - 88}" height="${H - 88}" fill="none" stroke="#241a10" stroke-width="1.6"/>
+      ${ticks}
+      <!-- Fine coordinate grid lines -->
+      <g stroke="#4e3d27" stroke-opacity="0.2" stroke-width="1.15">
+        <line x1="384" y1="44" x2="384" y2="${H - 44}"/>
+        <line x1="768" y1="44" x2="768" y2="${H - 44}"/>
+        <line x1="1152" y1="44" x2="1152" y2="${H - 44}"/>
+        <line x1="44" y1="384" x2="${W - 44}" y2="384"/>
+        <line x1="44" y1="768" x2="${W - 44}" y2="768"/>
+      </g>
       ${contours}
-      <!-- Prek Thnot River winding blue-grey channel -->
-      <path d="M 684 34 C 460 265 820 400 548 654 C 330 848 560 924 415 990" fill="none" stroke="#485d63" stroke-width="13" stroke-opacity="0.62" filter="url(#inkWear)"/>
-      <path d="M 684 34 C 460 265 820 400 548 654 C 330 848 560 924 415 990" fill="none" stroke="#2c3a40" stroke-width="1.8" stroke-opacity="0.52"/>
-      <text x="588" y="542" transform="rotate(-42 588 542)" font-family="Georgia, serif" font-style="italic" font-size="16" letter-spacing="2" fill="#2c3d42" opacity="0.72">Prêk Thnot</text>
-      <!-- Official French Indochina Cartouche -->
-      <rect x="52" y="52" width="446" height="108" fill="rgba(198,180,142,0.82)" stroke="#2c2216" stroke-width="2.4" filter="url(#inkWear)"/>
-      <rect x="58" y="58" width="434" height="96" fill="none" stroke="#2c2216" stroke-width="0.9" opacity="0.65"/>
-      <text x="275" y="84" text-anchor="middle" font-family="Georgia, serif" font-size="15.5" font-weight="bold" letter-spacing="1.4" fill="#261c12">SERVICE GÉOGRAPHIQUE DE L’INDOCHINE</text>
-      <text x="275" y="118" text-anchor="middle" font-family="Georgia, serif" font-size="25" font-weight="bold" letter-spacing="2.6" fill="#1e150c">KAMPONG SPEU</text>
-      <text x="275" y="144" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="14.5" fill="#463622">ÉCHELLE 1 : 100 000 · FEUILLE N° 14 (1931)</text>
-      <!-- Compass rose -->
-      <g transform="translate(888,136)" stroke="#261c12" stroke-width="2.1" fill="none" filter="url(#inkWear)">
-        <circle r="46"/>
-        <circle r="39" stroke-width="0.9" opacity="0.55"/>
-        <polygon points="0,-42 9,0 0,42 -9,0" fill="#261c12" fill-opacity="0.65"/>
-        <line x1="-42" y1="0" x2="42" y2="0"/>
-        <text x="0" y="-54" text-anchor="middle" font-family="Georgia, serif" font-size="20" font-weight="bold" fill="#261c12">N</text>
-      </g>
-      <!-- Sok's red-ink hand-drawn seal route & 5 circled seal locations -->
+      ${hillRings}
+      ${paddyZones}
+      ${palmSites}
+
+      <!-- Winding Prêk Thnot River channel (engraved double banks, subtle blue-slate wash & ripples) -->
       <g filter="url(#inkWear)">
-        <path d="M 278 680 L 438 522 L 744 412 L 818 206" fill="none" stroke="#6e1610" stroke-width="4.5" stroke-dasharray="14 10" opacity="0.86"/>
-        <g stroke="#6e1610" stroke-width="4.2" fill="rgba(116,22,16,0.12)" opacity="0.88">
-          <circle cx="278" cy="680" r="22"/><circle cx="438" cy="522" r="22"/>
-          <circle cx="744" cy="412" r="22"/><circle cx="818" cy="206" r="22"/>
-          <circle cx="240" cy="222" r="22"/>
-        </g>
-        <text x="114" y="756" font-family="Georgia, serif" font-style="italic" font-size="27" font-weight="bold" fill="#63150f" opacity="0.88">The Village (Seal I)</text>
-        <text x="720" y="468" font-family="Khmer MN, Khmer Sangam MN" font-size="24" font-weight="bold" fill="#63150f" opacity="0.88">វត្តចាស់</text>
+        <!-- Outer floodbank contour -->
+        <path d="M 88 948 C 240 872 342 664 510 612 C 674 562 728 746 894 702 C 1072 654 1142 446 1304 342 C 1384 290 1440 248 1488 188"
+              fill="none" stroke="#364a50" stroke-opacity="0.26" stroke-width="46" stroke-linecap="round"/>
+        <!-- Main river body wash -->
+        <path d="M 88 948 C 240 872 342 664 510 612 C 674 562 728 746 894 702 C 1072 654 1142 446 1304 342 C 1384 290 1440 248 1488 188"
+              fill="none" stroke="#4d656c" stroke-opacity="0.72" stroke-width="26" stroke-linecap="round"/>
+        <!-- Crisp inked inner water current linework -->
+        <path d="M 88 948 C 240 872 342 664 510 612 C 674 562 728 746 894 702 C 1072 654 1142 446 1304 342 C 1384 290 1440 248 1488 188"
+              fill="none" stroke="#23343a" stroke-opacity="0.62" stroke-width="2.2"/>
+        <path d="M 96 955 C 248 879 348 671 514 620 C 676 571 731 754 898 710 C 1076 662 1146 454 1308 350"
+              fill="none" stroke="#cad8d8" stroke-opacity="0.34" stroke-width="1.4" stroke-dasharray="28 18"/>
+        <!-- Narrow tributary creeks branching into paddies -->
+        <path d="M 510 612 C 502 522 544 452 574 374" fill="none" stroke="#486067" stroke-opacity="0.58" stroke-width="8"/>
+        <path d="M 894 702 C 912 794 870 864 842 968" fill="none" stroke="#486067" stroke-opacity="0.52" stroke-width="7"/>
+        <text x="646" y="754" transform="rotate(10 646 754)" font-family="Georgia, serif" font-style="italic" font-size="21" letter-spacing="2.8" fill="#1e2f34" opacity="0.82">Rivière Prêk Thnot · ព្រែកត្នោត</text>
       </g>
-      <!-- Vertical & horizontal map fold wear creases + vignette -->
-      <rect x="334" y="0" width="14" height="${S}" fill="rgba(48,32,14,0.24)"/>
-      <rect x="348" y="0" width="4" height="${S}" fill="rgba(246,232,198,0.18)"/>
-      <rect x="676" y="0" width="14" height="${S}" fill="rgba(48,32,14,0.24)"/>
-      <rect x="690" y="0" width="4" height="${S}" fill="rgba(246,232,198,0.18)"/>
-      <rect x="0" y="504" width="${S}" height="14" fill="rgba(48,32,14,0.22)"/>
-      <rect x="0" y="518" width="${S}" height="4" fill="rgba(246,232,198,0.16)"/>
-      <rect width="${S}" height="${S}" fill="url(#mpVig)"/>
+
+      <!-- Official 1931 French-Indochina Cartouche (top-left) -->
+      <g filter="url(#inkWear)">
+        <rect x="68" y="68" width="530" height="142" fill="rgba(210,192,152,0.88)" stroke="#241a10" stroke-width="2.6"/>
+        <rect x="76" y="76" width="514" height="126" fill="none" stroke="#241a10" stroke-width="1" opacity="0.7"/>
+        <text x="333" y="106" text-anchor="middle" font-family="Georgia, serif" font-size="16" font-weight="bold" letter-spacing="1.6" fill="#261c12">SERVICE GÉOGRAPHIQUE DE L’INDOCHINE</text>
+        <text x="333" y="142" text-anchor="middle" font-family="Georgia, serif" font-size="30" font-weight="bold" letter-spacing="3" fill="#1b120a">KAMPONG SPEU · កំពង់ស្ពឺ</text>
+        <line x1="140" y1="156" x2="526" y2="156" stroke="#3c2b18" stroke-width="1.2"/>
+        <text x="333" y="182" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="16" fill="#463520">ÉCHELLE 1 : 50 000 · FEUILLE N° 14 (1931)</text>
+      </g>
+
+      <!-- Ornate 16-Point Engraved Compass Rose (top-right) -->
+      <g transform="translate(1390,158)" stroke="#241a10" fill="none" filter="url(#inkWear)">
+        <circle r="64" stroke-width="2.2"/>
+        <circle r="55" stroke-width="1" opacity="0.65"/>
+        <circle r="16" stroke-width="1.2"/>
+        <polygon points="0,-60 11,-11 0,0" fill="#241a10"/>
+        <polygon points="0,-60 -11,-11 0,0" fill="rgba(216,198,160,0.9)" stroke-width="1.4"/>
+        <polygon points="0,60 11,11 0,0" fill="rgba(216,198,160,0.9)" stroke-width="1.4"/>
+        <polygon points="0,60 -11,11 0,0" fill="#241a10"/>
+        <polygon points="60,0 11,11 0,0" fill="#241a10"/>
+        <polygon points="60,0 11,-11 0,0" fill="rgba(216,198,160,0.9)" stroke-width="1.4"/>
+        <polygon points="-60,0 -11,-11 0,0" fill="#241a10"/>
+        <polygon points="-60,0 -11,11 0,0" fill="rgba(216,198,160,0.9)" stroke-width="1.4"/>
+        <path d="M -38 -38 L 38 38 M 38 -38 L -38 38" stroke-width="1.2" opacity="0.72"/>
+        <text x="0" y="-74" text-anchor="middle" font-family="Georgia, serif" font-size="24" font-weight="bold" fill="#1e140b" stroke="none">N</text>
+      </g>
+
+      <!-- Uncle Sok's Hand-Drawn Crimson Ink Route Connecting the Five River Seals -->
+      <g filter="url(#inkWear)">
+        <path d="M 278 824 Q 408 666 544 584 Q 726 672 886 676 Q 1030 572 1118 476 Q 1230 398 1332 308"
+              fill="none" stroke="#6c1610" stroke-width="4.2" stroke-dasharray="14 9" opacity="0.82"/>
+
+        <!-- SEAL I: Ancestral Stilt House (ផ្ទះគ្រួសារ — Crossed out as Broken!) -->
+        <g transform="translate(278,824)">
+          <circle r="36" fill="rgba(98,26,18,0.12)" stroke="#5b1712" stroke-width="3.2"/>
+          <!-- Miniature etched Khmer stilt house -->
+          <g stroke="#22160c" stroke-width="2" fill="none">
+            <polygon points="0,-24 -22,-6 22,-6" fill="rgba(54,36,18,0.2)"/>
+            <rect x="-17" y="-6" width="34" height="15" fill="rgba(196,176,136,0.75)"/>
+            <line x1="-13" y1="9" x2="-13" y2="22"/><line x1="0" y1="9" x2="0" y2="22"/><line x1="13" y1="9" x2="13" y2="22"/>
+          </g>
+          <!-- Crossed crimson X (First seal broken) -->
+          <line x1="-26" y1="-26" x2="26" y2="26" stroke="#6d140e" stroke-width="3.6"/>
+          <line x1="26" y1="-26" x2="-26" y2="26" stroke="#6d140e" stroke-width="3.2" opacity="0.8"/>
+          <text x="0" y="64" text-anchor="middle" font-family="Georgia, serif" font-weight="bold" font-size="22" fill="#4e1611">I · Ancestral House</text>
+          <text x="0" y="90" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="20" fill="#4e1611">ផ្ទះគ្រួសារ (ត្រាទី ១)</text>
+        </g>
+
+        <!-- SEAL II: THE VILLAGE PAGODA (វត្តភូមិ — Finely Etched Tiered Khmer Vihear & Stupa Spire!) -->
+        <g transform="translate(544,584)">
+          <circle r="54" fill="rgba(128,22,16,0.14)" stroke="#7a140e" stroke-width="4.2"/>
+          <circle r="46" fill="none" stroke="#7a140e" stroke-width="1.4" stroke-dasharray="6 4"/>
+          <!-- Detailed miniature Khmer Pagoda (multi-tiered swept gable roof + tall stupa chedi spire) -->
+          <g stroke="#1e130a" stroke-width="2" fill="none">
+            <!-- Stupa Chedi spire to right -->
+            <path d="M 24 22 L 24 6 L 20 -6 L 24 -32 L 28 -6 L 24 6" fill="rgba(54,36,18,0.28)"/>
+            <rect x="16" y="16" width="16" height="8" fill="rgba(54,36,18,0.22)"/>
+            <!-- Main tiered Khmer Vihear temple -->
+            <path d="M -2 -34 L -2 -24 M -2 -24 L -24 -8 Q -30 -6 -32 -11 M -2 -24 L 20 -8 Q 26 -6 28 -11" stroke-width="2.2"/>
+            <polygon points="-2,-24 -22,-8 18,-8" fill="rgba(60,38,20,0.22)"/>
+            <polygon points="-2,-14 -26,2 22,2" fill="rgba(60,38,20,0.16)"/>
+            <rect x="-20" y="2" width="36" height="22" fill="rgba(210,192,150,0.85)"/>
+            <line x1="-11" y1="2" x2="-11" y2="24"/><line x1="-2" y1="2" x2="-2" y2="24"/><line x1="7" y1="2" x2="7" y2="24"/>
+            <line x1="-26" y1="24" x2="34" y2="24" stroke-width="2.4"/>
+          </g>
+          <text x="0" y="-68" text-anchor="middle" font-family="Georgia, serif" font-weight="bold" font-size="28" fill="#6f110c">II · VILLAGE PAGODA</text>
+          <text x="0" y="-98" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-weight="bold" font-size="26" fill="#6f110c">វត្តភូមិ (ត្រាទី ២)</text>
+        </g>
+
+        <!-- SEAL III: Floating Clinic / Water Settlement -->
+        <g transform="translate(886,676)">
+          <circle r="28" fill="rgba(116,22,16,0.08)" stroke="#681812" stroke-width="3.2"/>
+          <path d="M -14 4 L 0 -10 L 14 4 M -11 4 H 11 V 13 H -11 Z M -16 17 Q 0 13 16 17" stroke="#24170d" stroke-width="1.8" fill="none"/>
+          <text x="0" y="54" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="20" fill="#3a2318">III · River Clinic</text>
+          <text x="0" y="78" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="18" fill="#3a2318">គ្លីនិកទឹក</text>
+        </g>
+
+        <!-- SEAL IV: Old Crossing / Ferry Landing -->
+        <g transform="translate(1118,476)">
+          <circle r="26" fill="rgba(116,22,16,0.08)" stroke="#681812" stroke-width="3"/>
+          <path d="M -14 6 Q 0 14 14 6 L 10 -2 H -10 Z M 0 -2 V -12" stroke="#24170d" stroke-width="1.8" fill="none"/>
+          <text x="0" y="52" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="20" fill="#3a2318">IV · Old Crossing</text>
+          <text x="0" y="76" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="18" fill="#3a2318">កំពង់ចម្លង</text>
+        </g>
+
+        <!-- SEAL V: Deep Forest Guardian Shrine -->
+        <g transform="translate(1332,308)">
+          <circle r="28" fill="rgba(116,22,16,0.1)" stroke="#681812" stroke-width="3.2"/>
+          <polygon points="0,-16 -14,-2 14,-2" stroke="#24170d" stroke-width="1.8" fill="rgba(54,36,18,0.2)"/>
+          <rect x="-9" y="-2" width="18" height="14" stroke="#24170d" stroke-width="1.8" fill="none"/>
+          <text x="0" y="54" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="20" fill="#3a2318">V · Forest Shrine</text>
+          <text x="0" y="78" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="18" fill="#3a2318">ខ្ទមអ្នកតាក្នុងព្រៃ</text>
+        </g>
+      </g>
+
+      <!-- Bottom-right cartographic scale bar & legend -->
+      <g transform="translate(1070,1012)" filter="url(#inkWear)">
+        <rect x="0" y="0" width="380" height="72" fill="rgba(208,190,150,0.82)" stroke="#2c2115" stroke-width="1.8"/>
+        <text x="190" y="24" text-anchor="middle" font-family="Georgia, serif" font-size="14" letter-spacing="2" fill="#261c12">ÉCHELLE KILOMÉTRIQUE</text>
+        <rect x="44" y="34" width="72" height="9" fill="#261c12"/>
+        <rect x="116" y="34" width="72" height="9" fill="none" stroke="#261c12" stroke-width="1.4"/>
+        <rect x="188" y="34" width="72" height="9" fill="#261c12"/>
+        <rect x="260" y="34" width="72" height="9" fill="none" stroke="#261c12" stroke-width="1.4"/>
+        <text x="44" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="13" fill="#261c12">0</text>
+        <text x="116" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="13" fill="#261c12">1</text>
+        <text x="188" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="13" fill="#261c12">2</text>
+        <text x="332" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="13" fill="#261c12">5 km</text>
+      </g>
+
+      <!-- Authentic Tri-Fold Wear Creases, Damp Foxing & Vignette -->
+      <rect x="504" y="0" width="16" height="${H}" fill="rgba(46,30,14,0.24)"/>
+      <rect x="520" y="0" width="4" height="${H}" fill="rgba(248,236,204,0.2)"/>
+      <rect x="1016" y="0" width="16" height="${H}" fill="rgba(46,30,14,0.24)"/>
+      <rect x="1032" y="0" width="4" height="${H}" fill="rgba(248,236,204,0.2)"/>
+      <rect x="0" y="568" width="${W}" height="14" fill="rgba(46,30,14,0.2)"/>
+      <rect x="0" y="582" width="${W}" height="4" fill="rgba(248,236,204,0.18)"/>
+      <ellipse cx="192" cy="1012" rx="175" ry="96" fill="url(#dampM)" filter="url(#stainBlurM)"/>
+      <ellipse cx="1364" cy="792" rx="158" ry="88" fill="url(#dampM)" filter="url(#stainBlurM)"/>
+      <rect width="${W}" height="${H}" fill="url(#mpVig)"/>
     </svg>`);
-    const raw = await sharp(svg).removeAlpha().raw().toBuffer();
-    const lin = await loadRawRgb(matPath("rough_linen", "BC"), S);
-    const paperPath = path.join(
-      ROOT,
-      "art-source/textures/ep1/chanthou-papers/blank_tailor_slip.jpg",
-    );
-    const pap = fs.existsSync(paperPath) ? await loadRawRgb(paperPath, S) : null;
-    const out = Buffer.alloc(S * S * 3);
-    for (let i = 0; i < raw.length; i += 3) {
-      const lL = luma(lin, i);
-      const lP = pap ? luma(pap, i) : 0.78;
-      const m = 0.72 + 0.16 * lL + 0.24 * lP;
-      out[i] = clampByte(raw[i] * m);
-      out[i + 1] = clampByte(raw[i + 1] * m);
-      out[i + 2] = clampByte(raw[i + 2] * m);
-    }
-    await saveRgbWebp("sok_seal_map_bc.webp", out, S, S, 90);
+    await compositeAgedPaper(svg, W, H, "sok_seal_map_bc.webp", 92);
   }
 
   // E. Vintage Khmer/Chinese Incense Stick Bundle Paper Collar (256×256)

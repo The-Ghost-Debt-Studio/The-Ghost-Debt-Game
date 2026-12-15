@@ -26,7 +26,7 @@ const POLISHED_WOOD_MAT =
   /(dark_teak|rosewood|mahogany|walnut|teak|chinese_|coffin|altar|frame|cabinet|desk|table|chair|bench|wood_polished|lacquer_wood|sewing)/i;
 const LEATHER_MAT = /(leather|satchel|belt|strap|shoe|suitcase|vinyl|M_internal|M_door)/i;
 const FABRIC_MAT =
-  /(krama|silk|cotton|linen|cloth|towel|mat|carpet|curtain|banner|garland|sash|ribbon|skirt|blanket|pillow|headliner|trim_cloth|blouse|shirt|waistcoat|fabric|sampot|woven|net)/i;
+  /(krama|silk|cotton|linen|cloth|towel|carpet|curtain|banner|sash|ribbon|skirt|blanket|pillow|headliner|trim_cloth|blouse|shirt|waistcoat|fabric|sampot)/i;
 const MASONRY_MAT =
   /(stone|brick|concrete|terracotta|granite|sandstone|stupa|laterite|mortar|plinth|well_|rock|tile_floor|mud|gravel|road)/i;
 const MATTE_PLASTER_MAT = /(limewash|plaster|whitewash|ash|charcoal|soot)/i;
@@ -125,6 +125,95 @@ export function installMonsoonNightEnvironment(
 }
 
 /**
+ * Installs a rich warm golden-hour Cambodian sunrise IBL cubemap on `scene.environmentTexture`
+ * for Episode 1's Dawn Resolution so wet teak, brass, roof tiles, water jars and palms catch
+ * authentic golden sunlight & cool morning azure sky reflections (never flat grey!).
+ */
+export function installDawnEnvironment(scene: Scene, intensity = 0.86): RawCubeTexture | null {
+  try {
+    const size = 32;
+    const dir = new Vector3();
+    const lobe = (x: number, y: number, z: number, sharpness: number) =>
+      Math.exp(
+        sharpness * ((dir.x * x + dir.y * y + dir.z * z) / Math.sqrt(x * x + y * y + z * z) - 1),
+      );
+
+    const aim: ((u: number, v: number) => Vector3)[] = [
+      (u, v) => dir.set(1, -v, -u),
+      (u, v) => dir.set(-1, -v, u),
+      (u, v) => dir.set(u, 1, v),
+      (u, v) => dir.set(u, -1, -v),
+      (u, v) => dir.set(u, -v, 1),
+      (u, v) => dir.set(-u, -v, -1),
+    ];
+
+    const faces = aim.map((point) => {
+      const face = new Float32Array(size * size * 4);
+      for (let j = 0; j < size; j++) {
+        for (let i = 0; i < size; i++) {
+          point(((i + 0.5) / size) * 2 - 1, ((j + 0.5) / size) * 2 - 1).normalize();
+          const up = Math.max(0, dir.y);
+          const down = Math.max(0, -dir.y);
+          const horizon = Math.exp(-dir.y * dir.y * 8);
+          // Warm rising sun in east-southeast matching VillageLights.dawn()
+          const sunCore = 3.2 * lobe(0.72, 0.34, 0.6, 28) + 1.15 * lobe(0.72, 0.34, 0.6, 5);
+          // Soft opposite sky bounce
+          const coolSky = 0.55 * up + 0.35 * lobe(-0.5, 0.65, -0.5, 4);
+
+          const r = 0.16 + coolSky * 0.36 + horizon * 0.72 + sunCore * 1.05 + down * 0.24;
+          const g = 0.14 + coolSky * 0.48 + horizon * 0.52 + sunCore * 0.76 + down * 0.19;
+          const b = 0.13 + coolSky * 0.76 + horizon * 0.36 + sunCore * 0.42 + down * 0.14;
+          face.set([r, g, b, 1], (j * size + i) * 4);
+        }
+      }
+      return face;
+    });
+
+    const cube = new RawCubeTexture(
+      scene,
+      faces.map((face) => Uint16Array.from(face, ToHalfFloat)),
+      size,
+      Constants.TEXTUREFORMAT_RGBA,
+      Constants.TEXTURETYPE_HALF_FLOAT,
+      true,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    cube.name = "T_ep1_golden_dawn_ibl";
+    cube.gammaSpace = false;
+    cube.sphericalPolynomial =
+      CubeMapToSphericalPolynomialTools.ConvertCubeMapToSphericalPolynomial({
+        size,
+        right: faces[0],
+        left: faces[1],
+        up: faces[2],
+        down: faces[3],
+        front: faces[4],
+        back: faces[5],
+        format: Constants.TEXTUREFORMAT_RGBA,
+        type: Constants.TEXTURETYPE_FLOAT,
+        gammaSpace: false,
+      });
+
+    scene.environmentTexture = cube;
+    scene.environmentIntensity = intensity;
+
+    const engine = scene.getEngine();
+    if (engine.getCaps().textureHalfFloatRender || engine.getCaps().textureFloatRender) {
+      void new HDRFiltering(engine, { hdrScale: 1 }).prefilter(cube).catch(() => undefined);
+    }
+
+    scene.onDisposeObservable.addOnce(() => {
+      if (scene.environmentTexture === cube) scene.environmentTexture = null;
+      cube.dispose();
+    });
+    return cube;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Raises anisotropic filtering on loaded PBR material maps so wood grain, labels, fabric weaves,
  * mud ruts, and small tabletop details stay razor-sharp at oblique viewing angles at zero extra draw calls.
  */
@@ -190,6 +279,37 @@ function makeMicroGrainBump(
 }
 
 /**
+ * Safely enables clearcoat on a PBRMaterial without inheriting Babylon's disabled-state defaults
+ * (`clearCoat.intensity = 1`, `clearCoat.roughness = 0`), which otherwise turned wood/leather/clay
+ * props into 100% white plastic gloss when combined with `Math.max`.
+ */
+function applyClearCoat(mat: PBRMaterial, intensity: number, roughness: number): void {
+  if (!mat.clearCoat.isEnabled) {
+    mat.clearCoat.isEnabled = true;
+    mat.clearCoat.intensity = intensity;
+    mat.clearCoat.roughness = roughness;
+  } else {
+    mat.clearCoat.intensity = Math.max(mat.clearCoat.intensity, intensity);
+    mat.clearCoat.roughness = Math.min(mat.clearCoat.roughness || roughness, roughness);
+  }
+}
+
+/**
+ * Safely enables subtle albedo-linked fabric sheen without inheriting Babylon's disabled-state
+ * defaults (`sheen.intensity = 1`, `sheen.color = white`), which otherwise bleached woven mats
+ * and dark cloths solid chalk-white under lamplight.
+ */
+function applyFabricSheen(mat: PBRMaterial, intensity: number, roughness: number): void {
+  if (!mat.sheen.isEnabled) {
+    mat.sheen.isEnabled = true;
+    mat.sheen.intensity = intensity;
+    mat.sheen.roughness = roughness;
+    mat.sheen.linkSheenWithAlbedo = true;
+    mat.sheen.albedoScaling = true;
+  }
+}
+
+/**
  * Zero-draw-call Studio-grade PBR craftsmanship pass over Episode 1 Village materials:
  * crisp anisotropic texture filtering, authentic metal/glass/porcelain/lacquer clearcoat & IBL
  * wrap, grazing fabric sheen, heightened normal-map micro-relief, and sharp small-item readability.
@@ -213,10 +333,8 @@ export function enhanceVillageMaterials(scene: Scene, anisoLevel = 8): number {
     }
 
     if (GLASS_LIQUID_MAT.test(n) && !/frosted/i.test(n)) {
-      mat.clearCoat.isEnabled = true;
-      mat.clearCoat.intensity = Math.max(mat.clearCoat.intensity, 0.82);
-      mat.clearCoat.roughness = Math.min(mat.clearCoat.roughness || 0.08, 0.08);
-      mat.environmentIntensity = Math.max(mat.environmentIntensity, 1.05);
+      applyClearCoat(mat, 0.78, 0.08);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 1.0);
       enhanced++;
     } else if (METAL_MAT.test(n)) {
       if (!mat.metallicTexture) {
@@ -225,17 +343,15 @@ export function enhanceVillageMaterials(scene: Scene, anisoLevel = 8): number {
       if (mat.roughness !== null && mat.roughness !== undefined) {
         mat.roughness = Math.min(mat.roughness, /iron|cast/i.test(n) ? 0.52 : 0.38);
       }
-      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.96);
-      mat.directIntensity = Math.max(mat.directIntensity, 1.14);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.92);
+      mat.directIntensity = Math.max(mat.directIntensity, 1.12);
       enhanced++;
     } else if (GLAZED_MAT.test(n)) {
       const highGloss =
         /porcelain|celadon|glaze|enamel|china|lacquer|japanned|ebonite|bakelite/i.test(n);
-      mat.clearCoat.isEnabled = true;
-      mat.clearCoat.intensity = Math.max(mat.clearCoat.intensity, highGloss ? 0.58 : 0.34);
-      mat.clearCoat.roughness = Math.min(mat.clearCoat.roughness || 0.25, highGloss ? 0.16 : 0.28);
-      mat.environmentIntensity = Math.max(mat.environmentIntensity, highGloss ? 0.86 : 0.72);
-      mat.directIntensity = Math.max(mat.directIntensity, 1.1);
+      applyClearCoat(mat, highGloss ? 0.52 : 0.28, highGloss ? 0.16 : 0.3);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, highGloss ? 0.82 : 0.68);
+      mat.directIntensity = Math.max(mat.directIntensity, 1.08);
       if (microBump && !mat.bumpTexture && /ebonite|bakelite|japanned/i.test(n)) {
         mat.bumpTexture = microBump;
         mat.bumpTexture.level = 0.14;
@@ -243,42 +359,36 @@ export function enhanceVillageMaterials(scene: Scene, anisoLevel = 8): number {
       enhanced++;
     } else if (PRINT_LABEL_MAT.test(n)) {
       // Small printed items, labels, packages, photos & signs: keep crisp & legible under lamplight
-      mat.directIntensity = Math.max(mat.directIntensity, 1.14);
+      mat.directIntensity = Math.max(mat.directIntensity, 1.12);
       mat.specularIntensity = Math.min(mat.specularIntensity ?? 0.45, 0.38);
-      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.68);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.64);
       enhanced++;
     } else if (LEATHER_MAT.test(n)) {
-      mat.clearCoat.isEnabled = true;
-      mat.clearCoat.intensity = Math.max(mat.clearCoat.intensity, 0.2);
-      mat.clearCoat.roughness = Math.min(mat.clearCoat.roughness || 0.46, 0.42);
-      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.66);
+      applyClearCoat(mat, 0.18, 0.44);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.62);
       if (microBump && !mat.bumpTexture) {
         mat.bumpTexture = microBump;
         mat.bumpTexture.level = 0.18;
       }
       enhanced++;
     } else if (POLISHED_WOOD_MAT.test(n)) {
-      mat.clearCoat.isEnabled = true;
-      mat.clearCoat.intensity = Math.max(mat.clearCoat.intensity, 0.24);
-      mat.clearCoat.roughness = Math.min(mat.clearCoat.roughness || 0.38, 0.34);
-      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.66);
+      applyClearCoat(mat, 0.22, 0.36);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.62);
       if (mat.bumpTexture) mat.bumpTexture.level = Math.max(mat.bumpTexture.level, 0.92);
       enhanced++;
     } else if (FABRIC_MAT.test(n)) {
-      mat.sheen.isEnabled = true;
-      mat.sheen.intensity = Math.max(mat.sheen.intensity, 0.28);
-      mat.sheen.roughness = 0.68;
-      mat.directIntensity = Math.max(mat.directIntensity, 1.08);
-      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.56);
+      applyFabricSheen(mat, 0.16, 0.72);
+      mat.directIntensity = Math.max(mat.directIntensity, 1.04);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.52);
       enhanced++;
     } else if (MASONRY_MAT.test(n)) {
       if (mat.bumpTexture) mat.bumpTexture.level = Math.max(mat.bumpTexture.level, 0.96);
-      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.58);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.56);
       enhanced++;
     } else if (mat.bumpTexture) {
-      // General wood/prop surfaces with authored normal maps: preserve crisp close-range micro-relief
+      // General wood/reed/prop surfaces with authored normal maps: preserve crisp close-range micro-relief
       mat.bumpTexture.level = Math.max(mat.bumpTexture.level, 0.9);
-      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.56);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.54);
       enhanced++;
     }
   }
@@ -307,54 +417,44 @@ export function enhanceTaxiMaterials(scene: Scene, anisoLevel = 8): number {
       if (mat.roughness !== null && mat.roughness !== undefined) {
         mat.roughness = Math.min(mat.roughness, 0.34);
       }
-      mat.environmentIntensity = Math.max(mat.environmentIntensity, 1.08);
-      mat.directIntensity = Math.max(mat.directIntensity, 1.18);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 1.05);
+      mat.directIntensity = Math.max(mat.directIntensity, 1.15);
       enhanced++;
     } else if (GLASS_LIQUID_MAT.test(n)) {
-      mat.clearCoat.isEnabled = true;
-      mat.clearCoat.intensity = Math.max(mat.clearCoat.intensity, 0.85);
-      mat.clearCoat.roughness = Math.min(mat.clearCoat.roughness || 0.08, 0.08);
-      mat.environmentIntensity = Math.max(mat.environmentIntensity, 1.05);
+      applyClearCoat(mat, 0.8, 0.08);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 1.0);
       enhanced++;
     } else if (/M_taxi_dashboard_walnut|M_taxi_bakelite|M_taxi_body_lacquer/i.test(n)) {
       const lacquer = /lacquer|bakelite/i.test(n);
-      mat.clearCoat.isEnabled = true;
-      mat.clearCoat.intensity = Math.max(mat.clearCoat.intensity, lacquer ? 0.62 : 0.44);
-      mat.clearCoat.roughness = Math.min(mat.clearCoat.roughness || 0.24, lacquer ? 0.16 : 0.24);
-      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.92);
-      mat.directIntensity = Math.max(mat.directIntensity, 1.14);
+      applyClearCoat(mat, lacquer ? 0.56 : 0.38, lacquer ? 0.16 : 0.26);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.88);
+      mat.directIntensity = Math.max(mat.directIntensity, 1.12);
       enhanced++;
     } else if (PRINT_LABEL_MAT.test(n) || /M_cab_(meter|radio)/i.test(n)) {
-      mat.directIntensity = Math.max(mat.directIntensity, 1.18);
-      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.78);
+      mat.directIntensity = Math.max(mat.directIntensity, 1.14);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.74);
       enhanced++;
     } else if (LEATHER_MAT.test(n)) {
-      mat.clearCoat.isEnabled = true;
-      mat.clearCoat.intensity = Math.max(mat.clearCoat.intensity, 0.2);
-      mat.clearCoat.roughness = Math.min(mat.clearCoat.roughness || 0.44, 0.4);
-      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.72);
-      mat.directIntensity = Math.max(mat.directIntensity, 1.14);
+      applyClearCoat(mat, 0.18, 0.42);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.68);
+      mat.directIntensity = Math.max(mat.directIntensity, 1.1);
       if (microBump && !mat.bumpTexture) {
         mat.bumpTexture = microBump;
         mat.bumpTexture.level = 0.16;
       }
       enhanced++;
     } else if (FABRIC_MAT.test(n) || /M_taxi_(driver|sora)/i.test(n)) {
-      mat.sheen.isEnabled = true;
-      mat.sheen.intensity = Math.max(mat.sheen.intensity, 0.26);
-      mat.sheen.roughness = 0.7;
-      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.62);
-      mat.directIntensity = Math.max(mat.directIntensity, 1.08);
+      applyFabricSheen(mat, 0.16, 0.72);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.58);
+      mat.directIntensity = Math.max(mat.directIntensity, 1.04);
       enhanced++;
     } else if (GLAZED_MAT.test(n) || POLISHED_WOOD_MAT.test(n)) {
-      mat.clearCoat.isEnabled = true;
-      mat.clearCoat.intensity = Math.max(mat.clearCoat.intensity, 0.34);
-      mat.clearCoat.roughness = Math.min(mat.clearCoat.roughness || 0.28, 0.26);
-      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.78);
+      applyClearCoat(mat, 0.28, 0.28);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.74);
       enhanced++;
     } else if (mat.bumpTexture) {
       mat.bumpTexture.level = Math.max(mat.bumpTexture.level, 0.92);
-      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.6);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.58);
       enhanced++;
     }
   }

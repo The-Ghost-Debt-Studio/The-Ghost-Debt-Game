@@ -338,13 +338,13 @@ export class StudioQuests {
   readIfAll(): void {
     if (this.lettersFound < 4 || this.flag(FLAG.read)) return;
     const game = this.game;
-    this.reader ??= new DocumentReader(
-      [{ title: t("letter.title"), text: t("letter.text") }],
+    const reader = new DocumentReader([{ title: t("letter.title"), text: t("letter.text") }], () =>
       t("letter.label"),
     );
+    this.reader = reader;
     game.cutscene = true;
     game.gated.holdStill = true;
-    this.reader.show(0, () => {
+    reader.show(0, () => {
       game.cutscene = false;
       game.gated.holdStill = false;
       game.flags.set(FLAG.read, true);
@@ -390,6 +390,7 @@ export class StudioQuests {
 
   dispose(): void {
     this.abort.abort();
+    this.reader?.close();
     this.held?.dispose();
   }
 

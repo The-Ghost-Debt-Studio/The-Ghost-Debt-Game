@@ -23,7 +23,10 @@ import { inFuneralRoom } from "../data/funeral";
 /** Altar key → locked desk → final instructions → ash / portrait → CP4. */
 export class DeskInvestigation {
   readonly progress: DeskProgress;
-  readonly reader = new DocumentReader(JOURNAL_B);
+  readonly reader = new DocumentReader(JOURNAL_B, {
+    en: "Uncle Sok’s Final Instructions",
+    km: "កំណត់ត្រាចុងក្រោយរបស់ពូសុខ",
+  });
   private readonly sounds = new Map<string, StaticSound>();
   private readonly entries: string[] = [];
   private savingIn = 10;

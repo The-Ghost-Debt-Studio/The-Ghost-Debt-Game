@@ -15,3 +15,15 @@ export const NIGHT_GRADE: GradeParams = {
   // Keep the toe above true black: the old 2% cutoff erased bark and grass detail.
   blackPoint: 0.004,
 };
+
+/**
+ * Episode 1 post-monsoon golden-hour dawn grade: warm amber sunlight highlights,
+ * soft honey-ochre midtones, cool misty blue shadows, and natural sunrise color richness.
+ */
+export const DAWN_GRADE: GradeParams = {
+  saturation: 0.08,
+  shadows: { tint: tintFromHex("#7B97BC"), strength: 0.22 },
+  midtones: { tint: tintFromHex("#E4BE92"), strength: 0.14 },
+  highlights: { tint: tintFromHex("#FFE2AA"), strength: 0.22 },
+  blackPoint: 0.002,
+};

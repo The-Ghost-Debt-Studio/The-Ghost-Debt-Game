@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Flags } from "@/core/Flags";
 import { GramophoneGovernor } from "@/episodes/ep1/act2/GramophoneGovernor";
-import { GOVERNOR } from "@/episodes/ep1/data/investigation";
+import { GOVERNOR, GRAMOPHONE_CODE } from "@/episodes/ep1/data/investigation";
 
 describe("Sok’s gramophone governor", () => {
   it("requires sustained active listening and resets when Sora steps away", () => {
@@ -45,5 +45,18 @@ describe("Sok’s gramophone governor", () => {
     const solved = new GramophoneGovernor(restored);
     solved.adjust(-20);
     expect(solved.rpm).toBe(GOVERNOR.correct);
+  });
+
+  it("solves cleanly via 3-step calibration solveNow() and locks at 78 RPM", () => {
+    const flags = new Flags();
+    const governor = new GramophoneGovernor(flags);
+    expect(GRAMOPHONE_CODE.winds).toBe(4);
+    expect(GRAMOPHONE_CODE.rpm).toBe(GOVERNOR.correct);
+    expect(GRAMOPHONE_CODE.groove).toBe(2);
+    expect(governor.solveNow()).toBe(true);
+    expect(governor.solved).toBe(true);
+    expect(governor.rpm).toBe(GOVERNOR.correct);
+    expect(flags.get("ep1.gramophone.solved", false)).toBe(true);
+    expect(governor.solveNow()).toBe(false);
   });
 });

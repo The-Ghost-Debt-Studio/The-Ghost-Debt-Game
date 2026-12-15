@@ -3,8 +3,10 @@ import type { Inventory } from "@/systems/inventory/Inventory";
 
 export interface ChanthouDocumentPage {
   readonly title: string;
+  readonly titleKm?: string;
   readonly khmer?: string;
   readonly text: string;
+  readonly textKm?: string;
 }
 
 /** Durable flag keys for the expanded Episode 1 unnamed-servant puzzle chain (never named in Ep 1). */
@@ -49,32 +51,44 @@ export const CHANTHOU_SPOTS = {
 /** Readable archival pages for the 1920 Tailor's Alteration Slip (Shop 7). */
 export const TAILOR_SLIP_DOC: readonly ChanthouDocumentPage[] = [
   {
-    title: "Atelier de Couture · Kampong Speu · Août 1920",
+    title: "Tailor’s Receipt · Kampong Speu · August 1920",
+    titleKm: "បង្កាន់ដៃហាងកាត់ដេរ · កំពង់ស្ពឺ · សីហា ១៩២០",
     khmer: "ហាងកាត់ដេរ · កំពង់ស្ពឺ · ឆ្នាំ ១៩២០",
-    text: "Slip N° 114 — Paid.\n\nMother’s old white silk dress — shoulders and waist taken in for a very slight build, hem shortened 11 cm.\n\nBeneath in Khmer: “For the small servant girl.”\nHer name is scratched out in black ink past one letter: ច.",
+    text: "Receipt N° 114 — Paid.\n\nMother’s old white silk dress — shoulders and waist taken in for a very slight build, hem shortened by 11 cm.\n\nWritten beneath in Khmer: “For the young servant girl.”\nHer name is scratched out in thick black ink, leaving only the first letter: ច.",
+    textKm:
+      "បង្កាន់ដៃលេខ ១១៤ — បង់ប្រាក់រួច។\n\nរ៉ូបសូត្រពណ៌សចាស់របស់ម្ដាយ — កែស្មា និងចង្កេះឱ្យតូចសមនឹងរាងស្ដើង ហើយកាត់ជាយឱ្យខ្លី ១១ សង់ទីម៉ែត្រ។\n\nសរសេរបន្ថែមខាងក្រោមថា៖ «សម្រាប់ក្មេងស្រីបម្រើក្នុងផ្ទះ»។\nឈ្មោះរបស់នាងត្រូវបានគូសឈូសចោលដោយទឹកខ្មៅក្រាស់ នៅសល់តែអក្សរដំបូងមួយគត់គឺ៖ ច។",
   },
 ];
 
 /** Readable archival pages for Yay Mey's 1920 Household Account Book (Yay Mey's Room). */
 export const HOUSEHOLD_TALLY_DOC: readonly ChanthouDocumentPage[] = [
   {
-    title: "Livre de Maison · 1919–1920",
+    title: "Household Account Book · 1919–1920",
+    titleKm: "សៀវភៅបញ្ជីផ្ទះ · ១៩១៩–១៩២០",
     khmer: "បញ្ជីផ្ទះ · កំពង់ស្ពឺ",
-    text: "1919 · ០៤ — Rice: 14 piculs\n1919 · ០៩ — Raw silk: 6 bolts\n1920 · ០៣ — Lamp oil: 8 litres\n1920 · ០៦ — Candles & incense: 4 bundles\n\n1920 · ០៨ — [Scratched out past ច] — “gone”.\n1920 · ០៩ — Altar: 3 sticks.",
+    text: "1919 · Apr — Rice: 14 sacks\n1919 · Sep — Raw silk: 6 bolts\n1920 · Mar — Lamp oil: 8 litres\n1920 · Jun — Candles & incense: 4 bundles\n\n1920 · Aug — [Name scratched out past ច] — “gone”.\n1920 · Sep — Upstairs altar: 3 incense sticks.",
+    textKm:
+      "១៩១៩ · មេសា — អង្ករ៖ ១៤ បាវ\n១៩១៩ · កញ្ញា — សូត្រឆៅ៖ ៦ ដុំ\n១៩២០ · មីនា — ប្រេងកាត៖ ៨ លីត្រ\n១៩២០ · មិថុនា — ទៀន និងធូប៖ ៤ បាច់\n\n១៩២០ · សីហា — [ឈ្មោះត្រូវគូសចោលសល់តែ ច] — «បាត់ខ្លួន»។\n១៩២០ · កញ្ញា — អាសនៈជាន់លើ៖ អុជធូប ៣ ដើម។",
   },
   {
     title: "Margin Notes · Grandmother’s Hand",
+    titleKm: "កំណត់ត្រានៅគែមទំព័រ · ដៃយាយម៉ី",
     khmer: "កុំនិយាយឈ្មោះគេទៀត — ប្រាប់ក្មេងថាគេត្រឡប់ទៅស្រុកវិញហើយ។",
-    text: "“Do not open the attic trunk again. The dress form still holds the 1920 pinning.”\n\n“Never say her name — tell the child she went home.”\n\nPencilled below:\nParlour clock — 01:12 — when the well went quiet.",
+    text: "“Do not open the attic trunk again. The dress form up there still holds the 1920 pins.”\n\n“Never speak her name again — tell the child she went back to her village.”\n\nPencilled lightly below:\nHall clock — 01:12 — the hour the well finally went quiet.",
+    textKm:
+      "«កុំបើកហិបនៅលើពិដានទៀតឱ្យសោះ។ រូបប៉ាណូកាត់ដេរនៅខាងលើនៅមានម្ជុលឆ្នាំ ១៩២០ នៅឡើយ។»\n\n«កុំនិយាយឈ្មោះគេទៀត — ប្រាប់ក្មេងថាគេត្រឡប់ទៅស្រុកវិញហើយ។»\n\nសរសេរដោយខ្មៅដៃស្រាលៗខាងក្រោម៖\nនាឡិកាក្នុងសាល — ម៉ោង ០១:១២ — ជាម៉ោងដែលអណ្ដូងទឹកស្ងាត់ទៅវិញ។",
   },
 ];
 
 /** Readable folded note tucked beside the attic camphorwood trunk. */
 export const ATTIC_TRUNK_NOTE_DOC: readonly ChanthouDocumentPage[] = [
   {
-    title: "Folded Note on the Trunk",
+    title: "Folded Note Beside the Attic Trunk",
+    titleKm: "ក្រដាសបត់ក្បែរហិបលើពិដាន",
     khmer: "ធូបតែមួយដើមនៅមាត់អណ្ដូង សម្រាប់អ្នកដែលគ្មានបុណ្យសព។",
-    text: "Written in shaky charcoal:\n\n“One stick of incense beside the water, with what belongs to her — so her anger may soften.”",
+    text: "Written in shaky charcoal:\n\n“Light one stick of incense beside the village well, together with her silk sash and keepsake — for the one who never had a funeral, so her anger may rest.”",
+    textKm:
+      "សរសេរដោយធ្យូងញ័រដៃ៖\n\n«អុជធូបតែមួយដើមនៅមាត់អណ្ដូងភូមិ រួមជាមួយខ្សែក្រវាត់សូត្រ និងរបស់សំណល់របស់នាង — សម្រាប់អ្នកដែលគ្មានបុណ្យសព ដើម្បីឱ្យកំហឹងនាងស្ងប់ទៅវិញ។»",
   },
 ];
 

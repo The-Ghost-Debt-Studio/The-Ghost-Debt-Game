@@ -1,7 +1,17 @@
-import { t } from "@/data/strings";
+import { language, t } from "@/data/strings";
 import type { LetterPageData } from "@/ui/diegetic/HeldLetter";
 import "./document.css";
 import { setControlText } from "./controlText";
+
+export interface DocumentPage {
+  readonly title: string;
+  readonly text: string;
+  readonly titleKm?: string;
+  readonly textKm?: string;
+  readonly khmer?: string;
+}
+
+export type DocumentLabel = string | { readonly en: string; readonly km: string } | (() => string);
 
 export interface LetterPresenter {
   show(data: LetterPageData): void;
@@ -11,7 +21,22 @@ export interface LetterPresenter {
   setPointerTilt?(nx: number, ny: number): void;
 }
 
-/** A readable translation alongside the physical journal, with keyboard and button controls. */
+function resolvePage(page: DocumentPage): { title: string; text: string } {
+  if (language === "km") {
+    const title = page.titleKm ?? page.title;
+    const text = page.textKm ?? (page.khmer ? `${page.khmer}\n\n${page.text}` : page.text);
+    return { title, text };
+  }
+  return { title: page.title, text: page.text };
+}
+
+function resolveLabel(label: DocumentLabel): string {
+  if (typeof label === "function") return label();
+  if (typeof label === "string") return label;
+  return language === "km" ? label.km : label.en;
+}
+
+/** A readable bilingual letter/journal reader synced with the 3D handheld parchment sheet. */
 export class DocumentReader {
   private static nextId = 0;
   private static openCount = 0;
@@ -27,38 +52,40 @@ export class DocumentReader {
   private readonly overlay = document.createElement("div");
   private readonly panel = document.createElement("article");
   private readonly content = document.createElement("div");
+  private readonly byline = document.createElement("small");
   private readonly title = document.createElement("h2");
   private readonly body = document.createElement("p");
   private readonly count = document.createElement("span");
   private readonly next = document.createElement("button");
   private readonly previous = document.createElement("button");
+  private readonly closeButton = document.createElement("button");
   private page = 0;
   /** Sheet within the page, when the handheld letter carries a long page over several. */
   private sheet = 0;
   private sheets: string[][] = [];
-  private readonly label: string;
+  private readonly labelSource: DocumentLabel;
   private closeAction: (() => void) | null = null;
   private pageAction: ((page: number) => void) | null = null;
   private previousFocus: HTMLElement | null = null;
 
   constructor(
-    private readonly pages: readonly { title: string; text: string }[],
-    label = t("reader.journal"),
+    private readonly pages: readonly DocumentPage[],
+    label: DocumentLabel = () => t("reader.journal"),
   ) {
-    this.label = label;
+    this.labelSource = label;
+    const initialLabel = resolveLabel(label);
     this.overlay.className = "document-reader-overlay";
     this.overlay.hidden = true;
     this.panel.className = "document-reader";
     this.panel.hidden = true;
-    this.panel.setAttribute("aria-label", label);
+    this.panel.setAttribute("aria-label", initialLabel);
     this.panel.setAttribute("role", "dialog");
     this.panel.setAttribute("aria-modal", "true");
     this.title.id = `document-reader-title-${DocumentReader.nextId++}`;
     this.panel.setAttribute("aria-labelledby", this.title.id);
     this.content.className = "document-reader-content";
     this.content.tabIndex = 0;
-    const byline = document.createElement("small");
-    byline.textContent = label;
+    this.byline.textContent = initialLabel;
     const controls = document.createElement("footer");
     this.previous.textContent = t("reader.previous");
     this.previous.onclick = () => this.turn(-1);
@@ -66,11 +93,10 @@ export class DocumentReader {
     this.count.setAttribute("role", "status");
     this.next.className = "ui-button ui-button-primary document-reader-next";
     this.next.onclick = () => this.turn(1);
-    const close = document.createElement("button");
-    setControlText(close, t("ui.close"));
-    close.onclick = () => this.close();
-    controls.append(this.previous, this.count, this.next, close);
-    this.content.append(byline, this.title, this.body);
+    setControlText(this.closeButton, t("ui.close"));
+    this.closeButton.onclick = () => this.close();
+    controls.append(this.previous, this.count, this.next, this.closeButton);
+    this.content.append(this.byline, this.title, this.body);
     this.panel.append(this.content, controls);
     this.overlay.append(this.panel);
     document.body.append(this.overlay);
@@ -136,8 +162,16 @@ export class DocumentReader {
     const wasOpen = this.open;
     this.page = Math.max(0, Math.min(this.pages.length - 1, page));
     this.sheet = 0;
+    const activeLabel = resolveLabel(this.labelSource);
+    this.byline.textContent = activeLabel;
+    this.panel.setAttribute("aria-label", activeLabel);
+    this.previous.textContent = t("reader.previous");
+    setControlText(this.closeButton, t("ui.close"));
     const presenter = DocumentReader.presenter;
-    this.sheets = this.pages.map((p) => presenter?.paginate?.(p.title, p.text) ?? [p.text]);
+    this.sheets = this.pages.map((p) => {
+      const resolved = resolvePage(p);
+      return presenter?.paginate?.(resolved.title, resolved.text) ?? [resolved.text];
+    });
     this.closeAction = onClose;
     this.pageAction = onPage ?? null;
     this.previousFocus =
@@ -185,7 +219,8 @@ export class DocumentReader {
   }
 
   private paint(): void {
-    const current = this.pages[this.page];
+    const current = resolvePage(this.pages[this.page]);
+    const activeLabel = resolveLabel(this.labelSource);
     this.title.textContent = current.title;
     this.body.textContent = current.text;
     this.count.textContent = `${this.page + 1} / ${this.pages.length}`;
@@ -203,7 +238,7 @@ export class DocumentReader {
       t(this.page === this.pages.length - 1 && lastSheet ? "reader.finish" : "reader.next"),
     );
     DocumentReader.presenter?.show({
-      label: this.label,
+      label: activeLabel,
       title: current.title,
       text: this.sheets[this.page]?.[this.sheet] ?? current.text,
       page: sheetIndex,

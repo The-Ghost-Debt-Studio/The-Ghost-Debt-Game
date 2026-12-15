@@ -118,6 +118,27 @@ export class HallwayWalker {
   get armed(): boolean {
     return !!this.checkpoint && this.game.flags.get("ep1.walker.armed", false);
   }
+
+  /** Instant in-place checkpoint reset so retries never require a full web reload. */
+  resetForRetry(saved: SaveData): void {
+    for (const sound of [...this.steps, this.creak, this.breath]) sound?.stop();
+    for (const sound of this.routine.values()) sound.stop();
+    this.routineDone.clear();
+    this.voice.stop();
+    this.hiding.exit(false);
+    this.hiding.shutAll();
+    this.brain.reset();
+    this.models.unlight();
+    this.models.walker.setEnabled(false);
+    this.caught.hidden = true;
+    this.lastState = "idle";
+    this.wasInspecting = false;
+    this.pendingEntry = false;
+    this.over = false;
+    this.preparing = false;
+    this.recovering = false;
+    this.checkpoint = saved.checkpoint === "CP3" ? copySave(saved) : null;
+  }
   /** She is in the house now, walking her round. */
   get active(): boolean {
     return this.brain.active && !this.recovering;

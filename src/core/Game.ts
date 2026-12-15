@@ -76,6 +76,7 @@ import {
 } from "@/ui/html/StoryUi";
 import { NIGHT_GRADE } from "@/render/nightGrade";
 import { ARRIVAL_NOTE } from "@/episodes/ep1/data/arrival";
+import { HOUSEHOLD_TALLY_DOC, TAILOR_SLIP_DOC } from "@/episodes/ep1/data/chanthouPuzzle";
 import { JOURNAL_B } from "@/episodes/ep1/data/desk";
 import { JOURNAL_A } from "@/episodes/ep1/data/investigation";
 import { EP1_SKETCHBOOK } from "@/episodes/ep1/data/sketchbook";
@@ -83,7 +84,7 @@ import { ITEMS } from "@/episodes/ep1/data/items";
 import type { ItemInfo } from "@/systems/inventory/Inventory";
 import type { SaveData } from "@/systems/saves/SaveData";
 import { Checkpoints, checkpointName } from "@/systems/saves/Checkpoints";
-import { DocumentReader } from "@/ui/html/DocumentReader";
+import { DocumentReader, type DocumentLabel, type DocumentPage } from "@/ui/html/DocumentReader";
 import { NotebookReader } from "@/ui/html/NotebookReader";
 import { PauseMenu } from "@/ui/html/PauseMenu";
 import { storyClock } from "@/ui/html/StoryUi";
@@ -756,6 +757,8 @@ export class Game {
     }
   }
 
+  /** Optional scene-level instant checkpoint retry handler (avoids full page/GLB reload). */
+  retryHandler: ((saved: SaveData) => Promise<boolean>) | null = null;
   /** Puts a save's story state back (the area and position come from its checkpoint). */
   private restore(save: SaveData): void {
     this.resumedSave = save;
@@ -781,6 +784,7 @@ export class Game {
     await this.fade.to(1, 0.5);
     const last = this.checkpoints.last;
     let failed = false;
+    let restoredSave: SaveData | undefined;
     while (true) {
       await this.fade.show({
         title: t(failed ? "caught.retryFailed" : "caught.title"),
@@ -792,10 +796,17 @@ export class Game {
         button: t("caught.retry"),
       });
       try {
-        await this.checkpoints.prepareRetry();
+        restoredSave = await this.checkpoints.prepareRetry();
         break;
       } catch {
         failed = true;
+      }
+    }
+    if (this.retryHandler) {
+      try {
+        if (await this.retryHandler(restoredSave)) return;
+      } catch (err) {
+        console.warn("[Game] In-place checkpoint retry failed, falling back to reload:", err);
       }
     }
     const url = new URL(location.href);
@@ -1114,11 +1125,22 @@ export class Game {
     this.pauseMenu.open({
       resume: () => this.resume(),
       restart: last
-        ? () =>
+        ? () => {
             void this.checkpoints
               .prepareRetry()
-              .then(() => this.reload(true))
-              .catch(() => this.reload(true))
+              .then(async (saved) => {
+                if (this.retryHandler) {
+                  this.paused = false;
+                  storyClock.paused = false;
+                  this.pauseMenu.close();
+                  void (this.audio?.context as AudioContext | undefined)?.resume?.();
+                  await this.fade.to(1, 0.35);
+                  if (await this.retryHandler(saved)) return;
+                }
+                this.reload(true);
+              })
+              .catch(() => this.reload(true));
+          }
         : null,
       quit: () => this.reload(false),
       clock: ep1Clock ? t("pause.clock", { time: ep1Clock }) : undefined,
@@ -1268,14 +1290,15 @@ export class Game {
   }
 
   private openSatchelDocument(
-    pages: readonly { title: string; text: string }[],
-    title: string,
+    key: string,
+    pages: readonly DocumentPage[],
+    label: DocumentLabel,
   ): void {
     this.satchel.close();
-    let reader = this.satchelReaders.get(title);
+    let reader = this.satchelReaders.get(key);
     if (!reader) {
-      reader = new DocumentReader(pages, title);
-      this.satchelReaders.set(title, reader);
+      reader = new DocumentReader(pages, label);
+      this.satchelReaders.set(key, reader);
     }
     reader.show(0, () => this.finishSatchelClose(true));
   }
@@ -1297,14 +1320,44 @@ export class Game {
       return {
         label: t("satchel.action.read"),
         enabled: true,
-        perform: () => this.openSatchelDocument(JOURNAL_A, "Sok’s journal pages"),
+        perform: () =>
+          this.openSatchelDocument("sok_journal", JOURNAL_A, {
+            en: "Uncle Sok’s Hidden Journal",
+            km: "សៀវភៅកំណត់ហេតុពូសុខ",
+          }),
       };
     }
     if (id === "sok_journal_b") {
       return {
         label: t("satchel.action.read"),
         enabled: true,
-        perform: () => this.openSatchelDocument(JOURNAL_B, "Sok’s final instructions"),
+        perform: () =>
+          this.openSatchelDocument("sok_journal_b", JOURNAL_B, {
+            en: "Uncle Sok’s Final Instructions",
+            km: "កំណត់ត្រាចុងក្រោយរបស់ពូសុខ",
+          }),
+      };
+    }
+    if (id === "tailor_slip") {
+      return {
+        label: t("satchel.action.read"),
+        enabled: true,
+        perform: () =>
+          this.openSatchelDocument("tailor_slip", TAILOR_SLIP_DOC, {
+            en: "Tailor’s Receipt · 1920",
+            km: "បង្កាន់ដៃហាងកាត់ដេរ · ១៩២០",
+          }),
+      };
+    }
+    if (id === "household_tally") {
+      return {
+        label: t("satchel.action.read"),
+        enabled: true,
+        perform: () =>
+          this.openSatchelDocument("household_tally", HOUSEHOLD_TALLY_DOC, {
+            en: "Household Account Book · 1920",
+            km: "សៀវភៅបញ្ជីផ្ទះ · ១៩២០",
+          }),
       };
     }
     if (id === "torn_drawing_half") {
@@ -1313,13 +1366,14 @@ export class Game {
         enabled: true,
         perform: () =>
           this.openSatchelDocument(
+            "torn_drawing_half",
             [
               {
                 title: t("satchel.tornDrawing.title"),
                 text: t("satchel.tornDrawing.text"),
               },
             ],
-            t("satchel.tornDrawing.title"),
+            () => t("satchel.tornDrawing.title"),
           ),
       };
     }
@@ -1327,7 +1381,11 @@ export class Game {
       return {
         label: t("satchel.action.read"),
         enabled: true,
-        perform: () => this.openSatchelDocument(ARRIVAL_NOTE, "Yay Mey’s instructions"),
+        perform: () =>
+          this.openSatchelDocument("arrival_note", ARRIVAL_NOTE, {
+            en: "Yay Mey’s Instructions",
+            km: "ពាក្យផ្ដាំរបស់យាយម៉ី",
+          }),
       };
     }
     return undefined;

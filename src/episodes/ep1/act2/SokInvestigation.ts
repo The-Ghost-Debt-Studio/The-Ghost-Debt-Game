@@ -4,6 +4,7 @@ import { storyClock } from "@/ui/html/StoryUi";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { DocumentReader } from "@/ui/html/DocumentReader";
 import { GramophoneGovernor } from "./GramophoneGovernor";
+import { GramophonePuzzleScreen } from "./GramophonePuzzleScreen";
 import type { SokRoomModels } from "./SokRoomModels";
 import { JOURNAL_A, SOK_RECORDING } from "../data/investigation";
 import { SOK_RECORDING_LINES, villageSpeakerName } from "../data/villageDialogue";
@@ -13,7 +14,10 @@ import type { VillageVoice } from "../audio/VillageVoice";
 /** A2-03–05: journal discovery → supernatural record → sustained speed correction → key clue. */
 export class SokInvestigation {
   readonly governor: GramophoneGovernor;
-  readonly reader = new DocumentReader(JOURNAL_A);
+  readonly reader = new DocumentReader(JOURNAL_A, {
+    en: "Uncle Sok’s Hidden Journal",
+    km: "សៀវភៅកំណត់ហេតុពូសុខ",
+  });
   readonly audio = new GramophoneAudio();
   private readonly entries: string[] = [];
   private savingIn = -1;
@@ -22,6 +26,7 @@ export class SokInvestigation {
   private paragraphElapsed = 0;
   private paragraphAt = 0;
   private messagePlaying = false;
+  private puzzleScreen: GramophonePuzzleScreen | null = null;
 
   constructor(
     private readonly game: Game,
@@ -58,13 +63,9 @@ export class SokInvestigation {
     window.addEventListener("keydown", (event) => {
       if (!["ArrowLeft", "ArrowRight"].includes(event.code) || !this.tuning) return;
       event.preventDefault();
-      this.governor.adjust(event.code === "ArrowRight" ? 1 : -1);
-      this.savingIn = 0.45;
-      game.hints.show(
-        this.governor.clarity > 0.85 ? "hint.gramophoneClear" : "hint.gramophoneSpeed",
-        5,
-      );
+      this.adjustSpeed(event.code === "ArrowRight" ? 1 : -1);
     });
+    game.scene.onDisposeObservable.addOnce(() => this.closePuzzle());
   }
 
   get available(): boolean {
@@ -75,6 +76,9 @@ export class SokInvestigation {
   }
   get playingMessage(): boolean {
     return this.messagePlaying;
+  }
+  get puzzleOpen(): boolean {
+    return this.puzzleScreen !== null;
   }
   get tuning(): boolean {
     return (
@@ -139,14 +143,14 @@ export class SokInvestigation {
       const entry = this.entries.shift()!;
       if (!game.sketchbook?.written.has(entry)) game.sketchbook?.write(entry);
     }
-    this.audio.tune(this.governor.rpm, this.governor.clarity);
-    if (this.governor.update(dt, this.tuning)) {
-      game.hints.hide();
-      game.flags.set("ep1.clock", "01:15");
-      void this.saveProgress();
-      this.playMessage();
+    this.puzzleScreen?.update(dt);
+    const effectiveClarity = this.puzzleScreen ? this.puzzleScreen.clarity : this.governor.clarity;
+    this.audio.tune(this.governor.rpm, effectiveClarity);
+    // Keep keyboard/automated-test governor hold working when puzzle UI isn't open
+    if (!this.puzzleScreen && this.governor.update(dt, this.tuning)) {
+      this.finishGramophoneSolved();
     }
-    if (this.messagePlaying && !storyClock.paused) {
+    if (!this.puzzleScreen && this.messagePlaying && !storyClock.paused) {
       this.paragraphElapsed += dt;
       const elapsed =
         game.audio?.context.state === "running"
@@ -197,8 +201,113 @@ export class SokInvestigation {
         if (!this.messagePlaying) this.playMessage();
       } else {
         this.audio.start();
-        game.hints.show("hint.gramophoneSpeed", 12);
+        this.openPuzzle();
       }
+    }
+  }
+
+  private adjustSpeed(delta: number): void {
+    this.governor.adjust(delta);
+    this.savingIn = 0.45;
+    if (!this.puzzleScreen) {
+      this.game.hints.show(
+        this.governor.clarity > 0.85 ? "hint.gramophoneClear" : "hint.gramophoneSpeed",
+        5,
+      );
+    }
+  }
+
+  private finishGramophoneSolved(): void {
+    this.puzzleScreen?.notifySolved();
+    this.closePuzzle();
+    this.game.hints.hide();
+    this.game.flags.set("ep1.clock", "01:15");
+    void this.saveProgress();
+    this.playMessage();
+  }
+
+  private openPuzzle(): void {
+    if (this.puzzleScreen) return;
+    this.game.gated.holdStill = true;
+    this.game.gated.holdLook = true;
+    document.exitPointerLock?.();
+    this.game.hints.hide();
+    this.puzzleScreen = new GramophonePuzzleScreen({
+      getRpm: () => this.governor.rpm,
+      getSolved: () => this.governor.solved,
+      onSetRpm: (rpm) => this.adjustSpeed(rpm - this.governor.rpm),
+      onSolve: () => {
+        if (this.governor.solveNow()) {
+          this.finishGramophoneSolved();
+        }
+      },
+      onStepBack: () => {
+        this.closePuzzle();
+        this.game.stopInspecting();
+      },
+      playClick: (kind) => this.playMechanicalClick(kind),
+    });
+  }
+
+  closePuzzle(): void {
+    if (!this.puzzleScreen) return;
+    this.puzzleScreen.close();
+    this.puzzleScreen = null;
+    this.game.gated.holdStill = false;
+    this.game.gated.holdLook = false;
+  }
+
+  /** Crisp antique brass ratchet/detent sound directly via WebAudio for tactile feedback. */
+  private playMechanicalClick(kind: "crank" | "tick" | "needle" | "lock" | "error"): void {
+    const ctx = this.game.audio?.context;
+    if (!ctx || ctx.state !== "running") return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    if (kind === "crank") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.08);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    } else if (kind === "needle") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(280, now + 0.055);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    } else if (kind === "error") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(165, now);
+      osc.frequency.exponentialRampToValueAtTime(118, now + 0.14);
+      gain.gain.setValueAtTime(0.055, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    } else if (kind === "tick") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(620 + (this.governor.rpm - 60) * 14, now);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.04);
+    } else {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(660, now + 0.14);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.3);
     }
   }
 

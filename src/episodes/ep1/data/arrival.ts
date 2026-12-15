@@ -109,6 +109,9 @@ export const TENT_FLAME_MESH =
 export const ARRIVAL_NOTE = [
   {
     title: "Sora — from Yay Mey",
-    text: "Vuthy has taken me to our relatives’ house to rest because I am too weak to stay awake. Answer the telephone in the upstairs hall; Vuthy will call and pass along everything I told him. He will return at dawn.\n\nEven the old hall clock stopped at twelve minutes past eight the night your uncle passed. I blessed three matches and tied the box with red thread—it is beside the upstairs altar. Keep them for when you need them most. Arrange the ancestors’ offering as your mother did; her drawing is beside the tray. Keep your lamp burning, tend the four corner incense sticks, and keep the thread around the coffin whole. Whatever you hear, do not break it.",
+    titleKm: "ផ្ញើជូនសូរ៉ា — ពីយាយម៉ី",
+    text: "Vuthy took me to our relatives’ house to rest because I am too weak to stay awake tonight. Answer the telephone in the upstairs hall — Vuthy will call and tell you everything I asked him to pass on. He will come back at dawn.\n\nEven the old hall clock stopped at 8:12 the night your uncle passed away. I blessed three matches and tied the box with red thread beside the upstairs altar. Save them for when you truly need them.\n\nArrange the ancestors’ betel tray the way your mother Kanha did — her drawing is next to the tray. Keep your lamp lit, keep the four corner incense sticks burning, and never let the white thread around the coffin break. Whatever voice calls you in the dark, do not answer.",
+    textKm:
+      "វុទ្ធីបាននាំយាយទៅសម្រាកនៅផ្ទះសាច់ញាតិហើយ ព្រោះយាយខ្សោយណាស់ មិនអាចនៅចាំយាមពេញយប់បានទេ។ ទៅលើកទូរស័ព្ទនៅសាលជាន់លើណាចៅ — វុទ្ធីនឹងទូរស័ព្ទមកប្រាប់រឿងទាំងអស់ដែលយាយផ្ដាំ។ ព្រឹកឡើងគេនឹងត្រឡប់មកវិញ។\n\nសូម្បីតែនាឡិកាចាស់នៅសាល ក៏ឈប់នៅម៉ោង ៨:១២ នាយប់ដែលពូសុខស្លាប់ដែរ។ យាយបានប្រសិទ្ធីឈើគូសបីដើម រួចចងខ្សែក្រហមទុកក្បែរអាសនៈជាន់លើ។ រក្សាវាទុកប្រើពេលចាំបាច់បំផុត។\n\nរៀបថាសស្លាជូនដូនតាតាមរបៀបម្ដាយកញ្ញារបស់ចៅ — រូបគូររបស់គាត់នៅក្បែរថាសនោះ។ រក្សាភ្លើងចង្កៀងឱ្យឆេះ ថែធូបទាំងបួនជ្រុងក្ដារមឈូស និងកុំឱ្យខ្សែសីមាជុំវិញក្ដារមឈូសដាច់ឱ្យសោះ។ ទោះឮសំឡេងអ្នកណាហៅក្នុងទីងងឹត ក៏កុំឆ្លើយ។",
   },
-];
+] as const;

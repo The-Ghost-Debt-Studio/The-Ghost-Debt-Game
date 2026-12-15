@@ -1,16 +1,25 @@
-/** Episode 1 Script, A2-03–05. The English text is the translation of Sok's papers. */
+/** Episode 1 Script, A2-03–05. Sok's hidden wall journal in easy-to-understand English & Khmer. */
 export const JOURNAL_A = [
   {
-    title: "To whoever keeps my vigil",
-    text: "My grandfather Chea went to the guardian’s shrine in the forest in the famine year, with our family’s silver betel box in his hands. The village was dying. His children were dying. He came home with the box full of earth and a promise.",
+    title: "To Whoever Keeps My Vigil",
+    titleKm: "ជូនអ្នកដែលនៅចាំយាមសពរបស់ខ្ញុំ",
+    text: "In the famine year of 1910, my grandfather Chea walked into the deep forest shrine carrying our family’s silver betel box. The village was starving, and his children were dying. He came home with the box filled with forest earth — and a blood promise to the guardian spirit (Neak Ta).",
+    textKm:
+      "នៅឆ្នាំទុរ្ភិក្ស ១៩១០ ជីតា «ជា» របស់ខ្ញុំបានកាន់ប្រអប់ស្លាប្រាក់របស់គ្រួសារ ដើរចូលទៅខ្ទមអ្នកតាក្នុងព្រៃជ្រៅ។ ពេលនោះភូមិទាំងមូលកំពុងអត់ឃ្លាន ហើយកូនៗរបស់គាត់ជិតស្លាប់អស់។ គាត់ត្រឡប់មកផ្ទះវិញ ជាមួយដីព្រៃពេញប្រអប់ និងពាក្យសន្យាដូរជីវិតជាមួយអ្នកតា។",
   },
   {
-    title: "The payments",
-    text: "We were saved. We were given land, and rice, and this house. And every so often the guardian comes for one of us. Grandfather first, within days. My father the next year. My sister, Kanha, in 1920, in the water, while I held her hand and could do nothing.",
+    title: "The Four Payments",
+    titleKm: "ជីវិតទាំងបួនដែលត្រូវសង",
+    text: "We were saved. Our family received land, rice, and this house. In return, the guardian comes to claim one life from each generation — four lives in total.\n\nFirst Grandfather Chea, within days (1910). Next my father Chhun, the following year (1911). Then my sister Kanha — your mother — drowned in 1920 while I held her hand and could not pull her free. Three have been paid. One name remains.",
+    textKm:
+      "គ្រួសារយើងត្រូវបានសង្គ្រោះ ទទួលបានដីធ្លី ស្រូវអង្ករ និងផ្ទះនេះ។ ជាថ្នូរ អ្នកតានឹងមកយកជីវិតមនុស្សម្នាក់ក្នុងមួយជំនាន់ — សរុបបួនជីវិត។\n\nទីមួយគឺជីតាជា តែប៉ុន្មានថ្ងៃក្រោយមក (១៩១០)។ ទីពីរគឺឪពុកឈុន នៅឆ្នាំបន្ទាប់ (១៩១១)។ ទីបីគឺប្អូនស្រីកញ្ញា — ម្ដាយរបស់ក្មួយ — លង់ទឹកនៅឆ្នាំ ១៩២០ ទាំងខ្ញុំកាន់ដៃគាត់ជាប់តែជួយមិនបាន។ សងអស់បីនាក់ហើយ នៅសល់តែឈ្មោះចុងក្រោយមួយទៀត។",
   },
   {
-    title: "Five seals",
-    text: "The pact is bound by five seals. Break all five, and the one who is named may end it. That is what the old men told me, and the monks, and the manuscripts. I believe them. I have to.",
+    title: "Five Seals Along the River",
+    titleKm: "ត្រាទាំងប្រាំតាមដងទន្លេ",
+    text: "The elders, the monks, and the old palm-leaf manuscripts all say the same thing: the pact is bound by five seals placed along the river. If the fourth named heir breaks all five seals before the seventh night ends, the ghost debt can finally be ended.\n\nListen to my gramophone recording here in the study. The old motor slipped out of tune — wind the brass crank 4 times (one for each life in the pact), set the dial to 78 RPM, and drop the needle on Groove 2 to hear my voice clear.",
+    textKm:
+      "ចាស់ទុំ ព្រះសង្ឃ និងសាស្ត្រាស្លឹករឹតចាស់ៗ សុទ្ធតែប្រាប់ដូចគ្នាថា កិច្ចសន្យានេះត្រូវបានចងភ្ជាប់ដោយត្រាចំនួនប្រាំតាមដងទន្លេ។ បើអ្នកដែលមានឈ្មោះទីបួនអាចបំបែកត្រាទាំងប្រាំមុនផុតយប់ទីប្រាំពីរ បំណុលខ្មោចនេះនឹងត្រូវបញ្ចប់ជាស្ថាពរ។\n\nស្ដាប់ថាសម៉ាស៊ីនចាក់សំឡេងរបស់ពូនៅក្នុងបន្ទប់នេះចុះ។ ម៉ាស៊ីនចាស់នេះខុសល្បឿនហើយ — ចុចមួលដៃរ៉ឺស័រ ៤ ដង (តំណាងជីវិតទាំងបួន) កំណត់ល្បឿន 78 RPM ហើយដាក់ម្ជុលលើរង្វង់ទី ២ (Groove 2) ដើម្បីស្ដាប់សំឡេងពូឱ្យច្បាស់។",
   },
 ] as const;
 
@@ -23,3 +32,13 @@ export const SOK_RECORDING = [
 ] as const;
 
 export const GOVERNOR = { min: 60, max: 90, correct: 78, initial: 64, holdSeconds: 1.8 } as const;
+
+/** Uncle Sok's 3-step gramophone calibration code revealed in `JOURNAL_A`. */
+export const GRAMOPHONE_CODE = {
+  winds: 4,
+  rpm: 78,
+  groove: 2,
+  maxWinds: 6,
+  rpmStops: [64, 70, 78, 84, 90] as readonly number[],
+  grooves: [1, 2, 3] as readonly number[],
+} as const;

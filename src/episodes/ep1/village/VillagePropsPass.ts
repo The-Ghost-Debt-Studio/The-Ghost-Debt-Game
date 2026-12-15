@@ -12,6 +12,7 @@ import { HUT_LAMP, HUT_LAMP_FLAME } from "../data/villageHaunts";
 import { applyShopPropsPass } from "./ShopPropsPass";
 import { buildYardGate } from "./YardGate";
 import { replaceVintageOilLampsInContainer } from "../shared/KeroseneTableLamp";
+import { upgradeFuneralHangingBulb, upgradeHangingFishTrap } from "./UnderHouseUpgrades";
 
 /**
  * The village's props pass, run on the level before its statics are merged (after the detail
@@ -41,6 +42,8 @@ export function applyVillagePropsPass(
   hangKanhaTowels(kit);
   mountSokLamp(kit);
   removeServantsFirewood(kit);
+  upgradeHangingFishTrap(scene, container, parts);
+  upgradeFuneralHangingBulb(scene, container, parts);
   redoWaterBowls(kit);
   spreadOfferingTable(kit);
   hangLanterns(kit);
@@ -305,10 +308,10 @@ const SOK_LAMP_FOOT = new Vector3(3.7, 3.75, SOK_WALL_Z - 0.17);
 function mountSokLamp(kit: Kit): void {
   const lamp = kit.node("dress_bedroom_lamp");
   const stool = kit.node("dress_bedroom_stool");
-  const bracket = kit.meshes(
-    /^corridor_lamp_(bracket_hr_cast_iron|bracket_hr_tin_reflector|soot)$/,
-  );
-  if (!lamp || !stool || bracket.length < 2) return;
+  // Mount only the clean wrought-iron wall shelf bracket (skip the corridor's oversized
+  // floating reflector disc and high soot blotch that belonged to a much taller lantern).
+  const bracket = kit.meshes(/^corridor_lamp_bracket_hr_cast_iron$/);
+  if (!lamp || !stool || !bracket.length) return;
   kit.parts.spent(stool.getChildMeshes(false).filter((m): m is Mesh => m instanceof Mesh));
   // The corridor's bracket faces +z off its wall; this wall faces -z: turned half round.
   const move = Matrix.Translation(

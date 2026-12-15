@@ -255,7 +255,7 @@ function arrangeFuneralTable(container: AssetContainer): void {
           const low = cup.reduce((a, p) => a.minimizeInPlace(p.low), cup[0].low.clone());
           const high = cup.reduce((a, p) => a.maximizeInPlace(p.high), cup[0].high.clone());
           const was = low.add(high).scaleInPlace(0.5);
-          const delta = new Vector3(cx + (k ? 0.24 : -0.24) - was.x, 0, potWhere.z - was.z);
+          const delta = new Vector3(cx + (k ? 0.28 : -0.28) - was.x, 0, back + 0.15 - was.z);
           const mine = (centre: Vector3): boolean =>
             Math.hypot(centre.x - was.x, centre.z - was.z) < 0.065;
           moveIslands(glass, ({ centre }) => (mine(centre) ? delta : null));

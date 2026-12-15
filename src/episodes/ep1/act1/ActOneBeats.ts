@@ -43,7 +43,10 @@ export const CP2_FEET = inHall(0, 0, -2);
 export class ActOneBeats {
   readonly progress: VigilProgress;
   readonly arrival: ArrivalProgress;
-  private readonly note = new DocumentReader(ARRIVAL_NOTE, "Yay Mey’s instructions");
+  private readonly note = new DocumentReader(ARRIVAL_NOTE, {
+    en: "Yay Mey’s Instructions",
+    km: "ពាក្យផ្ដាំរបស់យាយម៉ី",
+  });
   private bell = new PhoneBell(null);
   /**
    * After the footsteps cross the floor above the funeral (A2-01), the telephone up in the

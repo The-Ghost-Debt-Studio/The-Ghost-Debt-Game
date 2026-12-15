@@ -266,9 +266,18 @@ export class ChanthouPuzzle {
   private readonly foleyBuffers = new Map<FoleyKind, AudioBuffer>();
   private readonly liveSounds = new Set<StaticSound>();
   private readonly rand = seededRandom(1920_0812);
-  private readonly tailorReader = new DocumentReader(TAILOR_SLIP_DOC, "Atelier de Couture · 1920");
-  private readonly tallyReader = new DocumentReader(HOUSEHOLD_TALLY_DOC, "Livre de Maison · 1920");
-  private readonly trunkReader = new DocumentReader(ATTIC_TRUNK_NOTE_DOC, "Attic Note");
+  private readonly tailorReader = new DocumentReader(TAILOR_SLIP_DOC, {
+    en: "Tailor’s Receipt · 1920",
+    km: "បង្កាន់ដៃហាងកាត់ដេរ · ១៩២០",
+  });
+  private readonly tallyReader = new DocumentReader(HOUSEHOLD_TALLY_DOC, {
+    en: "Household Account Book · 1920",
+    km: "សៀវភៅបញ្ជីផ្ទះ · ១៩២០",
+  });
+  private readonly trunkReader = new DocumentReader(ATTIC_TRUNK_NOTE_DOC, {
+    en: "Attic Trunk Note",
+    km: "ក្រដាសបត់លើពិដាន",
+  });
   private activeReader: DocumentReader | null = null;
 
   // Shared single 3D Preay apparition (reused cleanly for Store Room glimpse, Loom stair, Yay Mey window, Attic & Well)

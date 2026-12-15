@@ -97,25 +97,92 @@
   padding: var(--ui-space-4) var(--ui-space-6);
   font: 400 var(--ui-heading) / 1.5 var(--ui-font-display);
 }
+.resolution-slip-card {
+  max-width: 24rem;
+  margin: 1rem auto 0;
+  padding: 1.25rem 1.75rem;
+  border-radius: 4px;
+  background: linear-gradient(155deg, #cbb790 0%, #b7a076 55%, #9d845b 100%);
+  border: 1px solid rgba(58, 40, 22, 0.65);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.65),
+    inset 0 0 28px rgba(56, 36, 16, 0.28);
+  color: #24170c;
+  text-shadow: none;
+}
 .resolution-names s {
-  color: var(--ui-quiet);
-  text-decoration-thickness: 1px;
+  color: rgba(46, 31, 18, 0.68);
+  text-decoration-color: #701610;
+  text-decoration-thickness: 2px;
 }
 .resolution-names strong {
-  color: var(--ui-spirit);
-  font-weight: 400;
-  border-bottom: 1px dotted var(--ui-spirit);
+  color: #7c140e;
+  font-weight: 700;
+  border-bottom: 1px dashed rgba(124, 20, 14, 0.55);
+  padding-bottom: 2px;
 }
-.resolution-map svg {
+.resolution-map {
+  margin-top: var(--ui-space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+}
+.resolution-map-parchment {
+  position: relative;
+  width: min(44rem, 92vw);
+  aspect-ratio: 4 / 3;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 2px solid rgba(154, 120, 72, 0.52);
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(34, 22, 12, 0.85),
+    inset 0 0 36px rgba(24, 14, 6, 0.45);
+  background: #a99268;
+}
+.resolution-map-img {
+  display: block;
   width: 100%;
-  margin-top: var(--ui-space-6);
+  height: 100%;
+  object-fit: cover;
+  filter: contrast(1.04) saturate(0.96);
+}
+.resolution-map-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.resolution-map-overlay svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  mix-blend-mode: multiply;
 }
 .resolution-map circle[fill] {
-  animation: resolution-blood 4s ease-out both;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: resolution-blood 4.2s cubic-bezier(0.22, 0.78, 0.32, 1) both;
 }
-.resolution-map p {
-  letter-spacing: 0.3em;
+.resolution-map .res-blood-outer {
+  animation-delay: 0.25s;
+}
+.resolution-map .res-blood-drop {
+  animation-delay: 1.1s;
+}
+.resolution-map-caption {
+  margin: 0.25rem 0 0;
+  font-size: 0.92rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e2c99d;
+}
+.resolution-map-nights {
+  margin: 0;
+  letter-spacing: 0.34em;
   text-align: center;
+  color: #d98672;
 }
 .resolution-book .resolution-paper {
   width: min(56rem, 100%);
@@ -123,9 +190,11 @@
 @keyframes resolution-blood {
   from {
     opacity: 0;
+    transform: scale(0.18);
   }
   to {
-    opacity: 0.35;
+    opacity: 0.94;
+    transform: scale(1);
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -103,3 +103,43 @@ export function ritualDrone(sampleRate: number, rand: () => number): Float32Arra
   }
   return normalise(out, 0.17);
 }
+
+/**
+ * Looped ominous Neak Ta looming presence behind Sora during the burning ritual:
+ * sub-bass chest pressure, heavy timber floorboards groaning under immense bare weight,
+ * hollow cavern breath resonance, and distant bronze ring tremor.
+ */
+export function neakTaShadowLoom(sampleRate: number, rand: () => number): Float32Array {
+  const secs = 4.5;
+  const length = seconds(secs, sampleRate);
+  const out = new Float32Array(length);
+  const rawNoise = noise(length, rand);
+  const breath = biquad(rawNoise, sampleRate, "bandpass", 310, 2.2);
+  const rasp = biquad(rawNoise, sampleRate, "bandpass", 980, 3.6);
+  const creak = stickSlip(
+    seconds(1.15, sampleRate),
+    sampleRate,
+    rand,
+    (t) => 118 + 65 * Math.sin(t * 2.4),
+    (t) => Math.sin((Math.PI * t) / 1.15) * 0.72,
+    0.92,
+  );
+  const woodCreak = modal(creak, sampleRate, [
+    [94, 0.08, 1],
+    [168, 0.055, 0.75],
+    [312, 0.035, 0.45],
+  ]);
+  mix(out, woodCreak, sampleRate, 0.65, 0.42, () => 1);
+  mix(out, woodCreak, sampleRate, 2.8, 0.34, () => 1);
+  for (let i = 0; i < length; i++) {
+    const t = i / sampleRate;
+    const env = 0.55 + 0.45 * Math.sin((Math.PI * t) / secs) ** 2;
+    const sub =
+      Math.sin(2 * Math.PI * 38 * t) * 0.44 +
+      Math.sin(2 * Math.PI * 41.2 * t + 1.1) * 0.32 +
+      Math.sin(2 * Math.PI * 76 * t + 0.4) * 0.16;
+    const inhale = Math.max(0, Math.sin(2 * Math.PI * 0.36 * t)) ** 2;
+    out[i] += (sub + breath[i] * (0.28 + 0.55 * inhale) + rasp[i] * 0.14 * inhale) * env;
+  }
+  return normalise(out, 0.76);
+}

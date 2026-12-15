@@ -103,6 +103,23 @@ export class UnderHouseHunt {
   get restarting(): boolean {
     return this.recovering;
   }
+
+  /** Instant in-place checkpoint reset so retries never require a full web reload. */
+  resetForRetry(saved: SaveData): void {
+    for (const step of this.steps) step.stop();
+    this.voice.stop();
+    this.brain.reset();
+    this.models.unlight();
+    this.models.roamer.setEnabled(false);
+    this.caught.hidden = true;
+    this.lastState = "";
+    this.entries.length = 0;
+    this.intro = 0;
+    this.assembly = -1;
+    this.recovering = false;
+    this.checkpoint = saved.checkpoint === "CP5" ? structuredClone(saved) : null;
+    this.restoreModels();
+  }
   /** 0–1 horror danger level for dynamic heartbeat, stamina adrenaline, & vignette. */
   get danger(): number {
     if (!this.brain.active || this.recovering || this.intro > 0) return 0;

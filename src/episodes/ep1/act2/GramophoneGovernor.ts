@@ -38,6 +38,16 @@ export class GramophoneGovernor {
     return true;
   }
 
+  /** Immediately locks the governor to the clear speed once the 3-step calibration matches. */
+  solveNow(): boolean {
+    if (this.solved) return false;
+    this.rpm = GOVERNOR.correct;
+    this.steady = GOVERNOR.holdSeconds;
+    this.flags.set("ep1.gramophone.rpm", GOVERNOR.correct);
+    this.flags.set("ep1.gramophone.solved", true);
+    return true;
+  }
+
   private clamp(rpm: number): number {
     return Math.max(GOVERNOR.min, Math.min(GOVERNOR.max, Math.round(rpm)));
   }
