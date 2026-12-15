@@ -1,8 +1,8 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { describe, expect, it, vi } from "vitest";
-import { isLfsPointer } from "./lfsAsset";
+import { assetByteSize } from "./lfsAsset";
 import type { Game } from "@/core/Game";
 import { SOK_RECORDING } from "@/episodes/ep1/data/investigation";
 import {
@@ -215,10 +215,7 @@ describe("Episode 1 Village dialogue catalog", () => {
       for (const rel of villageVoiceUrls(line.asset)) {
         const full = resolve(AUDIO_DIR, rel);
         expect(existsSync(full), `Missing audio asset ${rel}`).toBe(true);
-        const bytes = isLfsPointer(full)
-          ? Number(readFileSync(full, "utf8").match(/^size\s+(\d+)$/m)?.[1] ?? 0)
-          : statSync(full).size;
-        expect(bytes, `Empty audio asset ${rel}`).toBeGreaterThan(1000);
+        expect(assetByteSize(full), `Empty audio asset ${rel}`).toBeGreaterThan(1000);
       }
     }
   });

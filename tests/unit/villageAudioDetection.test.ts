@@ -1,7 +1,8 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { assetByteSize } from "./lfsAsset";
 import type { AudioSystem } from "@/audio/AudioSystem";
 import { VillageAudio } from "@/episodes/ep1/audio/VillageAudio";
 
@@ -150,7 +151,7 @@ describe("VillageAudio horror SFX pools & unique Ghost-Spotted detection alert",
       for (const ext of ["ogg", "m4a"]) {
         const full = resolve(AUDIO_DIR, `${name}.${ext}`);
         expect(existsSync(full), `Missing ${name}.${ext}`).toBe(true);
-        expect(statSync(full).size, `Empty ${name}.${ext}`).toBeGreaterThan(1000);
+        expect(assetByteSize(full), `Empty ${name}.${ext}`).toBeGreaterThan(1000);
       }
     }
   });
