@@ -1539,31 +1539,9 @@ export class VillagePuzzleModels {
     attachedHookNode.position.set(0, 0.36, 0);
     this.buildGrappleMetal(attachedHookNode, 0.65);
 
-    // Tangled glistening wet black hair draped over the bucket rim once hauled out of the shaft
+    // Empty anchor kept for WellRigHandles compatibility (wet hair strands removed from inside bucket).
     const wetHairNode = new TransformNode(`well_bucket_wet_hair_${this.serial++}`, this.scene);
     wetHairNode.parent = bucketNode;
-    const wetHairMat = this.mat("well_wet_hair", "#070607", 0.14, 0.08);
-    const hairAngles = [-0.55, -0.28, -0.05, 0.18, 0.42, 0.68, 0.95];
-    for (let i = 0; i < hairAngles.length; i++) {
-      const a = hairAngles[i];
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      const drop = 0.08 + (i % 3) * 0.045;
-      this.tube(
-        wetHairNode,
-        `well_wet_hair_strand_${i}`,
-        [
-          [c * 0.11, 0.11, s * 0.11],
-          [c * 0.168, 0.185, s * 0.168],
-          [c * 0.186, 0.145, s * 0.186],
-          [c * 0.182, 0.145 - drop * 0.55, s * 0.182],
-          [c * 0.174, 0.145 - drop, s * 0.174],
-        ],
-        0.0055,
-        wetHairMat,
-        6,
-      );
-    }
     wetHairNode.setEnabled(false);
 
     // Glossy water droplets dripping off the raised bucket bottom back into the well shaft

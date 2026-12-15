@@ -11,6 +11,7 @@ import { dropPieces, keepFaces, LevelParts, pieces } from "./LevelParts";
 import { HUT_LAMP, HUT_LAMP_FLAME } from "../data/villageHaunts";
 import { applyShopPropsPass } from "./ShopPropsPass";
 import { buildYardGate } from "./YardGate";
+import { replaceVintageOilLampsInContainer } from "../shared/KeroseneTableLamp";
 
 /**
  * The village's props pass, run on the level before its statics are merged (after the detail
@@ -32,10 +33,14 @@ export function applyVillagePropsPass(
   scene: Scene,
   container: AssetContainer,
 ): Map<string, Vector3> {
+  // Replace every vintage_oil_lamp in the village with the new antique brass & fluted-glass lamp
+  // before Kit indexes container.meshes, so mountSokLamp and lampInHutDoorway inherit the new style.
+  replaceVintageOilLampsInContainer(scene, container, 8);
   const parts = new LevelParts(scene, container);
   const kit = new Kit(scene, container, parts);
   hangKanhaTowels(kit);
   mountSokLamp(kit);
+  removeServantsFirewood(kit);
   redoWaterBowls(kit);
   spreadOfferingTable(kit);
   hangLanterns(kit);
@@ -49,6 +54,12 @@ export function applyVillagePropsPass(
   });
   parts.surfacer.sweep(container);
   return kit.movedFlames;
+}
+
+/** Removes the dry kindling branches clipping out of the servants' hut hearth frame. */
+function removeServantsFirewood(kit: Kit): void {
+  const kindling = kit.meshes(/^r6_servants_kindling_/);
+  if (kindling.length) kit.parts.spent(kindling);
 }
 
 /** The oil lamp in the servants' hut's doorway: lit only while she combs her hair (PreaySightings). */

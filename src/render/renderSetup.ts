@@ -246,11 +246,12 @@ export function createPostPipeline(
   const main = new DefaultRenderingPipeline("main", true, scene, [camera]);
   // FXAA always: it is what smooths edges while TAA stands aside on camera moves.
   main.fxaaEnabled = true;
-  // TAA softens the image: a light sharpen gives back the grain of wood and thatch.
-  // Skip sharpen when TAA is off (Low / mobile) to save a full-screen pass.
-  main.sharpenEnabled = preset.taa;
-  if (preset.taa) {
-    main.sharpen.edgeAmount = 0.16;
+  // Light edge sharpen recovers fine wood grain, cloth weave, labels, and small prop detail
+  // softened by TAA/FXAA (skipped on Low/mobile to save a full-screen pass).
+  const wantSharpen = preset.taa || preset.name === "medium";
+  main.sharpenEnabled = wantSharpen;
+  if (wantSharpen) {
+    main.sharpen.edgeAmount = preset.taa ? 0.22 : 0.14;
     main.sharpen.colorAmount = 1;
   }
   main.bloomEnabled = true;

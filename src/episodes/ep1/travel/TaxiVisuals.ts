@@ -78,6 +78,7 @@ import { buildTaxiFarForest, thickenTaxiUnderstorey } from "./taxiForestDepth";
 import { TaxiTallGrass } from "./TaxiTallGrass";
 import { ageTaxiCabin } from "./taxiCabinWear";
 import { buildTaxiKhmerProps, type TaxiKhmerPropsResult } from "./TaxiKhmerProps";
+import { enhanceTaxiMaterials, installMonsoonNightEnvironment } from "../shared/NightLookCraft";
 
 /** A layer the player's camera never draws (its mask is the default 0x0FFFFFFF). */
 const MIRROR_ONLY = 0x10000000;
@@ -1316,6 +1317,8 @@ export class TaxiVisuals {
     );
     ageTaxiCabin(scene);
     this.khmerProps = buildTaxiKhmerProps(scene, budget.maxLightsCabin);
+    installMonsoonNightEnvironment(scene, 0.5);
+    enhanceTaxiMaterials(scene, budget.tier === "phone" ? 4 : 8);
     cabinMeshes.push(...this.khmerProps.allMeshes);
     cabinSolid.push(...this.khmerProps.allMeshes);
     for (const lamp of this.headlamps) lamp.light.excludedMeshes.push(...this.khmerProps.allMeshes);
@@ -1726,10 +1729,10 @@ export class TaxiVisuals {
     const g = this.game;
     g.atmosphere.baseExposure = NIGHT_LOOK.baseExposure;
     g.atmosphere.maxExposure = NIGHT_LOOK.maxExposure;
-    // Keep the cabin realistically dark and moody: instruments, road bounce & passing shop bulbs
-    // sculpt the driver and interior rather than a flat headlight-like camera wash.
-    g.atmosphere.nightSightIntensity = 0.08;
-    g.atmosphere.nightSight.range = 2.6;
+    // Keep the cabin realistically dark and moody while giving dashboard gauges, walnut trim,
+    // stitched leather, amulet charm, and small Khmer props Studio-grade close readability.
+    g.atmosphere.nightSightIntensity = 0.15;
+    g.atmosphere.nightSight.range = 3.1;
     g.atmosphere.nightSight.excludedMeshes.push(this.glass.glass);
     // Sora's eyes adjust to the cabin; outside is lit only by the lamps and the sky, so the
     // ferns at her window stay dark until the headlamps or the lightning find them.

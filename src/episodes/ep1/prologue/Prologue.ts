@@ -7,6 +7,7 @@ import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import type { Game } from "@/core/Game";
 import { loadArea, type Area } from "@/core/areaLoader";
 import { refineStudioIncense } from "./StudioIncense";
+import { replaceVintageOilLampsInContainer } from "../shared/KeroseneTableLamp";
 import { meshesOf } from "@/systems/interaction/Interaction";
 import type { BusName, SpatialOptions } from "@/audio/AudioSystem";
 import { seededRandom } from "@/audio/synth";
@@ -35,6 +36,7 @@ import { CarvedWardrobe } from "../entities/CarvedWardrobe";
 import { StudioScares } from "./StudioScares";
 import { StudioQuests, type StudioQuestAction } from "./StudioQuests";
 import { STUDIO_DOORS, studioSpaceAt, type StudioDoorId } from "../data/studioScares";
+import { studioBetween, studioTargetAllowedFrom } from "../data/studioSight";
 import { shufflePosters } from "./posterShuffle";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { SaveData } from "@/systems/saves/SaveData";
@@ -195,7 +197,10 @@ export class Prologue {
   async load(): Promise<void> {
     const game = this.game;
     this.area = await loadArea(game.scene, "ep1", "ep1_area_studio", {
-      beforeBatch: (container) => refineStudioIncense(game.scene, container),
+      beforeBatch: (container) => {
+        refineStudioIncense(game.scene, container);
+        replaceVintageOilLampsInContainer(game.scene, container, 8);
+      },
       cellSize: 10,
       planar: true,
       keep: [
@@ -208,6 +213,7 @@ export class Prologue {
         /^window_glass/,
         // Lamp fixtures stay apart so their own lights can leave them out (Studio.ts).
         /^sconce_/,
+        /^vintage_oil_lamp/,
         /^airwell_bulb/,
         /^back_room_pendant/,
         // The posters' slots keep their own UVs (posterShuffle.ts).
@@ -231,7 +237,8 @@ export class Prologue {
         /^water_jar_for_brushes/,
         "drafting_pencil",
         /^newspaper_\d+$/,
-        "tea_cup_tea",
+        /^tea_pot/,
+        /^tea_cup_/,
         "mattress",
         "pillow",
         "krama_folded",
@@ -253,8 +260,17 @@ export class Prologue {
         material.backFaceCulling = true;
       }
     // Every press of E counts here: with nothing quite under the eye, the nearest thing
-    // within 14 degrees is taken.
+    // within 14 degrees is taken — but never through the merged interior partition walls
+    // (e.g. answering the hall telephone from the front studio's bookshelf side).
     game.interaction.pressAssistDegrees = 14;
+    game.interaction.obstructed = (from, to) =>
+      studioBetween(from, to, (doorId) => this.scares?.isDoorOpen?.(doorId) ?? false);
+    game.interaction.allow = (id) => studioTargetAllowedFrom(id, game.camera.globalPosition);
+    game.scene.onDisposeObservable.addOnce(() => {
+      game.interaction.pressAssistDegrees = 0;
+      game.interaction.obstructed = () => false;
+      game.interaction.allow = () => true;
+    });
     const lightmap = await loadStudioLightmap(game.scene, game.preset);
     this.lights = new StudioLights(game.scene, this.area, game.preset, lightmap);
     // The picture off the wall, the shadow in the lightning, the altar torn down.
@@ -595,7 +611,7 @@ export class Prologue {
     void game.fade.to(0, 1.25);
     this.clock?.announce(game.flags.has("ep1.clock.stopped") ? "20:12" : "20:00", undefined, false);
     game.cutscene = false;
-    game.interaction.allow = () => true;
+    game.interaction.allow = (id) => studioTargetAllowedFrom(id, game.camera.globalPosition);
     void this.idleHints();
     void this.ink.inkLine(0.01);
 
@@ -1114,7 +1130,7 @@ export class Prologue {
 
   private freezeStaticStudioDecor(): void {
     const staticDecor =
-      /^(bath_win_louvre_|bath_lamp_|poster90_|sconce_|airwell_bulb|back_room_pendant|desk_lamp_|window_glass)/;
+      /^(bath_win_louvre_|bath_lamp_|poster90_|sconce_|airwell_bulb|back_room_pendant|desk_lamp_|window_glass|vintage_oil_lamp(?!.*\.001))/;
     for (const mesh of this.game.scene.meshes) {
       if (mesh.isDisposed() || !staticDecor.test(mesh.name)) continue;
       mesh.computeWorldMatrix(true);

@@ -12,6 +12,7 @@ import {
   ARRIVAL_CLOSING_REPLY,
   ARRIVAL_NOTE,
   TENT_FLAME_MESH,
+  seesVillageRoadOrShop,
 } from "../data/arrival";
 import { language } from "@/data/strings";
 import { storyClock } from "@/ui/html/StoryUi";
@@ -67,6 +68,8 @@ export class ActOneBeats {
   private nextStep = 0;
   private playTime = 0;
   private courtyardBeatRemaining = 0;
+  private pendingRoadVoice = false;
+  private roadVoiceStartYaw = 0;
   private readonly entries: string[] = [];
 
   constructor(
@@ -192,15 +195,15 @@ export class ActOneBeats {
 
   async begin(): Promise<void> {
     this.started = true;
-    // The driver has already left at the end of TaxiRide; let Sora take in the lit, empty roadside shops.
-    // Check a dedicated `roadSpoken` flag so arriving from TaxiRide (which marks `ep1.arrival.road`
-    // for hint/checkpoint continuity) still lets Sora speak her roadside observation once.
+    // The driver has already left at the end of TaxiRide. Sora spawns facing the locked gate;
+    // defer her roadside observation (`E1-A1-01-ROAD`) until she rotates the camera to actually
+    // see the village road or one of the lit roadside shops.
     const onRoad = !this.game.flags.get("ep1.puzzle.gate.open", false);
     if (!this.game.flags.get("ep1.arrival.roadSpoken", false) && onRoad) {
       if (ARRIVAL.road.length) await this.dialogue(ARRIVAL.road);
       this.game.flags.set("ep1.arrival.road", true);
-      this.game.flags.set("ep1.arrival.roadSpoken", true);
-      void this.voice?.say("E1-A1-01-ROAD");
+      this.pendingRoadVoice = true;
+      this.roadVoiceStartYaw = this.game.player.yaw;
     } else if (!this.game.flags.get("ep1.arrival.road", false)) {
       this.game.flags.set("ep1.arrival.road", true);
     }
@@ -261,6 +264,23 @@ export class ActOneBeats {
     if (this.lateCall.active && this.lateCall.done) this.lateCall.stop();
     const game = this.game;
     const feet = game.player.feet;
+    if (this.pendingRoadVoice) {
+      if (
+        game.flags.get("ep1.arrival.roadSpoken", false) ||
+        game.flags.get("ep1.puzzle.gate.open", false) ||
+        feet.z < 36
+      ) {
+        this.pendingRoadVoice = false;
+      } else if (
+        !game.cutscene &&
+        !this.busy &&
+        seesVillageRoadOrShop(feet, game.player.yaw, game.player.pitch, this.roadVoiceStartYaw)
+      ) {
+        this.pendingRoadVoice = false;
+        game.flags.set("ep1.arrival.roadSpoken", true);
+        void this.voice?.say("E1-A1-01-ROAD");
+      }
+    }
     this.arrivalModels.updateTelephoneCord(game.hands.phoneCordPoint);
     // A1-02: first view of the family house and funeral tent.
     if (

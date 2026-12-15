@@ -646,13 +646,15 @@ export class ChanthouPuzzle {
     let bestZ: number = fz;
     let bestY: number = fy;
 
-    // Mesh-name-agnostic 17x17 tabletop plane finder over Shop 7's Singer sewing machine table
-    const cols = 17;
-    const rows = 17;
-    const minX = 25.45;
-    const maxX = 26.65;
-    const minZ = 43.25;
-    const maxZ = 44.45;
+    // Scan Shop 7's full Singer sewing machine cabinet tabletop (X 26.04..26.99, Z 43.83..44.35)
+    // and seat the tailor's slip on the open left wing clear of the sewing head, leather belt,
+    // krama cloth, brass ring, and moved needle packet.
+    const cols = 19;
+    const rows = 15;
+    const minX = 26.06;
+    const maxX = 26.96;
+    const minZ = 43.84;
+    const maxZ = 44.34;
     const xs: number[] = [];
     const zs: number[] = [];
     const hits: number[][] = Array.from({ length: cols }, () => Array<number>(rows).fill(-999));
@@ -679,8 +681,13 @@ export class ChanthouPuzzle {
     }
     if (modeCount >= 4) {
       const tableTop = modeBin / 100;
+      const inMachineFootprint = (x: number, z: number): boolean =>
+        x >= 26.16 && x <= 26.74 && z >= 43.9 && z <= 44.24;
       const grid: boolean[][] = Array.from({ length: cols }, (_, i) =>
-        Array.from({ length: rows }, (_, j) => Math.abs(hits[i][j] - tableTop) <= 0.015),
+        Array.from(
+          { length: rows },
+          (_, j) => Math.abs(hits[i][j] - tableTop) <= 0.015 && !inMachineFootprint(xs[i], zs[j]),
+        ),
       );
       let headSumX = 0;
       let headSumZ = 0;
@@ -703,8 +710,10 @@ export class ChanthouPuzzle {
               }
             }
           }
-          if (minDist > bestClearance) {
-            bestClearance = minDist;
+          // Prefer the spacious far-left wing (x > 26.75) well away from the right-side belt & needle packet
+          const wingBonus = xs[i] > 26.76 ? 0.03 : 0;
+          if (minDist + wingBonus > bestClearance) {
+            bestClearance = minDist + wingBonus;
             bestX = xs[i];
             bestZ = zs[j];
             bestY = hits[i][j];
@@ -714,16 +723,20 @@ export class ChanthouPuzzle {
       if (headCount > 0) {
         this.tailorHeadPos.set(headSumX / headCount, tableTop + 0.14, headSumZ / headCount);
       } else {
-        this.tailorHeadPos.set(bestX, tableTop + 0.14, bestZ);
+        this.tailorHeadPos.set(26.52, tableTop + 0.14, 44.09);
       }
     } else {
-      this.tailorHeadPos.set(bestX, bestY + 0.14, bestZ);
+      const snappedY = this.raySurfaceY(26.84, 44.18, 1.85, 1.25, bestY);
+      bestX = 26.84;
+      bestZ = 44.18;
+      bestY = snappedY;
+      this.tailorHeadPos.set(26.52, bestY + 0.14, 44.09);
     }
 
     const node = new TransformNode("chp_tailor_root", scene);
     node.parent = this.root;
     node.position.set(bestX, bestY + 0.002, bestZ);
-    node.rotation.y = 0.42;
+    node.rotation.y = 0.22;
     this.tailorNode = node;
 
     // Organically curled 1920 Kampong Speu alteration slip parchment (with real fold crease!)

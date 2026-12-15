@@ -28,6 +28,7 @@ import { buildTransformerPole } from "./TransformerPole";
 export function applyVillageDetailPass(scene: Scene, container: AssetContainer): void {
   const parts = new LevelParts(scene, container);
   spaceGroceryCrates(container);
+  spaceTailorNeedlePacket(container);
   spaceNeakTaCenser(container);
   arrangeFuneralTable(container);
   clearPolesOfBananaLeaves(container);
@@ -175,6 +176,20 @@ function spaceGroceryCrates(container: AssetContainer): void {
     moveIslands(mesh, ({ centre }) =>
       inside(centre, [-27.55, 0.48, 61.12], [-27.1, 1.1, 61.7]) ? by : null,
     );
+}
+
+/**
+ * Shop 7, the tailor / salon: the flat printed needle packet on the sewing table sat right
+ * beneath the Singer's leather drive belt and bedplate edge. Slide it onto the open right
+ * side of the dark-teak tabletop so the paper and sewing machine stand cleanly apart.
+ */
+function spaceTailorNeedlePacket(container: AssetContainer): void {
+  const by = new Vector3(-0.18, 0, 0.125);
+  for (const mesh of meshNamed(container, /^vroad_goods_7_(matte|label)$/))
+    moveIslands(mesh, ({ centre, low, high }) => {
+      if (high.y - low.y > 0.04) return null;
+      return inside(centre, [26.2, 1.25, 43.86], [26.48, 1.33, 44.1]) ? by : null;
+    });
 }
 
 /** The Neak Ta's big censer stands where it no longer crowds the banana-trunk candle. */

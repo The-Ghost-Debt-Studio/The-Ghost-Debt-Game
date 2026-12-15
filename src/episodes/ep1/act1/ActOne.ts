@@ -88,6 +88,11 @@ import { partTailorBlind, SHOP_KEPT, wireShopLamps } from "../village/ShopHaunts
 import { KrasueObstacles } from "../village/KrasueObstacles";
 import { VillagePuzzles } from "../village/VillagePuzzles";
 import { openWalkableShopInteriors } from "../village/openShopInteriors";
+import {
+  buildVillageSolidColliders,
+  captureVillageColliderBoxes,
+  type ColliderBox,
+} from "../village/VillageColliders";
 import { buildVillageKhmerProps } from "../village/VillageKhmerProps";
 import { buildFuneralCanopy } from "../village/FuneralCanopy";
 import { applyVillageDetailPass, uprightLadders } from "../village/VillageDetailPass";
@@ -100,6 +105,7 @@ import { applyFuneralTextures } from "../village/FuneralTextures";
 import { ALTAR_GLOW, refineHallAltar } from "../village/HallAltar";
 import { refineShrines } from "../village/ShrineOfferings";
 import { applyVillageRealisticUpgrades } from "../village/VillageRealisticUpgrades";
+import { enhanceVillageMaterials, installMonsoonNightEnvironment } from "../shared/NightLookCraft";
 import { EpisodeClockUi } from "../clock/EpisodeClock";
 import { Objectives } from "@/ui/html/StoryUi";
 import type { StringKey } from "@/data/strings";
@@ -116,7 +122,7 @@ import {
 
 const SMALL_PROP_RADIUS = 0.35;
 const SMALL_PROP_DISTANCE = 14;
-const PLANT_DISTANCE: Record<string, number> = { low: 50, medium: 58, high: 96 };
+const PLANT_DISTANCE: Record<string, number> = { low: 40, medium: 48, high: 60 };
 const FLASH_MIST: readonly [number, number, number] = [0.15, 0.19, 0.29];
 const FARM_GRASS = false;
 const PLANTS =
@@ -230,6 +236,7 @@ export class ActOne {
     const game = this.game;
     const burning: BurningTip[] = [];
     let movedFlames = new Map<string, Vector3>();
+    let villageSolidBoxes: ColliderBox[] = [];
     this.border = new ForestBorder(game.scene, game.preset);
     const structGuard =
       /(wall|roof|floor|ceiling|beam|joist|rafter|stilt|post|pillar|column|plinth|stair|window|shutter|veranda|balcony|porch|eave|gable|truss|gutter|facade|frame|curtain|cloth|ground|track|water|paddy)/i;
@@ -300,6 +307,7 @@ export class ActOne {
         const grounded = snapToGround(container, (x, z) => this.border.terrainAt(x, z));
         if (grounded.length)
           console.info(`[ActOne] ${grounded.length} objects set down on the ground`);
+        villageSolidBoxes = captureVillageColliderBoxes(container);
         this.plantSites = bakePlantHeights(container);
         for (const mesh of container.meshes) {
           if (!/^(banana_\d+|fern_|shrub_|grass_)/.test(mesh.name)) continue;
@@ -344,8 +352,10 @@ export class ActOne {
     addYardGateSolids(game.scene);
     const openedShops = openWalkableShopInteriors(game.scene);
     game.scene.onDisposeObservable.addOnce(() => openedShops.dispose());
+    const villageSolids = buildVillageSolidColliders(game.scene, villageSolidBoxes);
+    game.scene.onDisposeObservable.addOnce(() => villageSolids.dispose());
     console.info(
-      `[ActOne] ${openedShops.openedCount} roadside shop interiors opened for exploration`,
+      `[ActOne] ${openedShops.openedCount} roadside shop interiors opened, ${villageSolids.count} physical object colliders built`,
     );
     // Dispose original GLB `col_*` placeholder meshes now that Havok bodies live on `col_*_body`
     // TransformNodes and `openWalkableShopInteriors` has read its shop bounds (~620 fewer scene meshes).
@@ -852,8 +862,10 @@ export class ActOne {
 
     const roadDressed = dressVillageRoad(game.scene.materials);
     const roadLimited = cullVillageRoad(game.scene.meshes);
+    installMonsoonNightEnvironment(game.scene, 0.42);
+    const crafted = enhanceVillageMaterials(game.scene, isPhone || isTablet ? 4 : 8);
     console.info(
-      `[ActOne] ${roadDressed} village road materials dressed, ${roadLimited} road meshes drawn only near`,
+      `[ActOne] ${roadDressed} village road materials dressed, ${roadLimited} road meshes drawn only near, ${crafted} materials crafted`,
     );
     this.cullSmallProps();
     this.cullFarPlants();
@@ -1029,6 +1041,7 @@ export class ActOne {
       eye * mix(VILLAGE_NIGHT.maxExposure, FUNERAL_LOOK.maxExposure, HOUSE_LOOK.maxExposure);
     if (h > k) atmosphere.blendGrade(NIGHT_GRADE, HOUSE_LOOK.grade, h);
     else atmosphere.blendGrade(NIGHT_GRADE, FUNERAL_LOOK.grade, k);
+    this.game.scene.environmentIntensity = (0.42 - 0.12 * indoors) * (1 - 0.35 * lampOff);
   }
 
   private unpickDecor(): void {
@@ -1057,7 +1070,7 @@ export class ActOne {
       form === "phone" ? Math.min(base, 44) : form === "tablet" ? Math.min(base, 64) : base;
     const lowFoliage =
       /^(M_(banana|grass|paddy_|flora_banana)|shrub_|fern_|pachira_|grass_medium|moss_01)/;
-    const lowDistance = Math.min(distance, this.game.preset.name === "high" ? 72 : 38);
+    const lowDistance = Math.min(distance, this.game.preset.name === "high" ? 44 : 34);
     let culled = 0;
     for (const mesh of this.game.scene.meshes) {
       if (!(mesh instanceof Mesh) || !/^batch_/.test(mesh.name) || mesh.hasLODLevels) continue;
@@ -1166,6 +1179,17 @@ export class ActOne {
         bb.minimumWorld.x > 24;
       const matName = mesh.material?.name ?? "";
       const label = `${mesh.name} ${matName}`;
+
+      // Fog-horizon LODs on unbatched distant treewall/grove meshes invisible past the fog bank.
+      if (
+        !mesh.hasLODLevels &&
+        !isBatch &&
+        /^(treewall_|fs_grove_|vroad_jungle_palm_)/.test(mesh.name)
+      ) {
+        const isBanana = /banana/i.test(mesh.name);
+        mesh.addLODLevel((isBanana ? 42 : 58) + radius, null);
+        lodCulled++;
+      }
 
       // Edge-measured fog-horizon LODs strictly for tiny/small decorative clutter — never for
       // buildings, shops, walls, fences, poles, trees, or large terrain/foliage batches.
@@ -1324,16 +1348,16 @@ export class ActOne {
       }
     }
     const insideUpper = inHouseRooms(feet);
-    // Under-house props are occluded both from inside upstairs rooms and from the distant road (> 46 m away).
-    const wantUnder = !insideUpper && feet.z < 34;
+    // Under-house props (z = -34..-12) are occluded indoors and beyond the front yard (z > 22).
+    const wantUnder = !insideUpper && feet.z < 22;
     if (wantUnder !== this.underHouseVisible) {
       this.underHouseVisible = wantUnder;
       for (let i = 0; i < this.underHouseInterior.length; i++) {
         this.underHouseInterior[i].setEnabled(wantUnder);
       }
     }
-    // Village road shops (65 m south) are occluded from enclosed upstairs rooms and past ROAD_DRAW_DISTANCE (56 m).
-    const wantRoad = !insideUpper && feet.z >= ROAD_NORTH_EDGE - 58;
+    // Village road shops (z >= 45.5) are occluded indoors and past fog/tree screen from the house yard.
+    const wantRoad = !insideUpper && feet.z >= 2;
     if (wantRoad !== this.roadVisible) {
       this.roadVisible = wantRoad;
       for (let i = 0; i < this.roadZone.length; i++) {
@@ -1347,10 +1371,10 @@ export class ActOne {
         this.outdoorGroundClutter[i].setEnabled(wantOutdoorGround);
       }
     }
-    // Non-plant structures & props completely behind the front stilt house (maxZ < -21.5) are > 61 m
-    // away and occluded from the outer village road (z > 40); low clutter is also hidden indoors.
-    // mode: 0 = outer road (all hidden), 1 = inside upper rooms (clutter hidden), 2 = all visible.
-    const behindMode = feet.z > 40 ? 0 : insideUpper ? 1 : 2;
+    // Non-plant structures & props completely behind the front stilt house (maxZ < -21.5) are
+    // > 45 m away and occluded behind the house + monsoon fog from the well/gate (z > 24).
+    // mode: 0 = outer yard/well/road (all hidden), 1 = inside upper rooms (clutter hidden), 2 = all visible.
+    const behindMode = feet.z > 24 ? 0 : insideUpper ? 1 : 2;
     if (behindMode !== this.behindHouseMode) {
       this.behindHouseMode = behindMode;
       for (let i = 0; i < this.behindHouseZone.length; i++) {
@@ -1417,6 +1441,7 @@ export class ActOne {
     void game.fade.to(0, 1.1);
     game.cutscene = false;
     this.running = true;
+    this.syncInteriorZones(game.player.feet);
     this.vigil.begin();
     this.clock.announce(this.clock.state.rawTime, undefined, false);
     this.objectivesDirty = true;
@@ -1843,6 +1868,7 @@ export class ActOne {
     this.lowMist?.stop();
     this.sky.dome.setEnabled(false);
     this.lights.dawn();
+    g.scene.environmentIntensity = 0.56;
     this.clock.announce("05:30", "Dawn", false);
     g.scene.clearColor.set(...DAWN_LOOK.clearColor, 1);
     g.atmosphere.baseExposure = DAWN_LOOK.baseExposure;

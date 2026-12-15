@@ -265,9 +265,11 @@ export class StudioLights {
     const sconceAt = at("writing_sconce", new Vector3(-0.21, 1.55, -2.15));
     this.writingLight = new PointLight("writing_sconce", sconceAt, scene);
     this.writingLight.diffuse = new Color3(1, 0.81, 0.53);
+    this.writingLight.specular = new Color3(0.45, 0.36, 0.24);
     this.writingLight.range = 3.2;
     this.writingLight.intensity = 7;
     this.writingLight.shadowEnabled = false;
+    useSoftFalloff(this.writingLight);
     exclude(this.writingLight, sconceAt, 3.2);
 
     const bulbAt = at("airwell_bulb", new Vector3(-1.95, 2.02, -8.0));

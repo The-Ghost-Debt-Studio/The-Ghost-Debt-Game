@@ -80,7 +80,6 @@ export class VillagePuzzles {
   private clockScreen: HallClockScreen | null = null;
   /** Where Sora left the hands: stopped at 20:12 until she takes hold of them. */
   private clockTime = { hour: 20, minute: 12 };
-  private clockTickTimer = 0;
   /** The barber's radio is knocking out its number. */
   get knocking(): boolean {
     return this.radioKnockTimer >= 0;
@@ -345,19 +344,13 @@ export class VillagePuzzles {
       }
     }
 
-    // Animate hall wall clock brass lyre pendulum once fitted
+    // Animate hall wall clock brass lyre pendulum once fitted (silent visually so the
+    // ticking does not bleed annoyingly through the ceiling into the funeral vigil below).
     const fitted = g.flags.get("ep1.puzzle.clock.pendulumFitted", false);
     if (this.hallClock) {
       this.hallClock.pendulum.setEnabled(fitted);
       if (fitted) {
         this.hallClock.pendulum.rotation.z = Math.sin(this.time * Math.PI) * 0.15;
-        this.clockTickTimer += dt;
-        if (this.clockTickTimer >= 1.0) {
-          this.clockTickTimer %= 1.0;
-          if (Vector3.Distance(g.camera.globalPosition, this.clockPos) < 7.5) {
-            this.villageAudio?.play("clockTick", this.clockPos, 0.26);
-          }
-        }
       }
     }
 

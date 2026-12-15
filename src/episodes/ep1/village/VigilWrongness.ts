@@ -1,4 +1,3 @@
-import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
@@ -27,7 +26,6 @@ import type { Game } from "@/core/Game";
 import { seededRandom } from "@/audio/synth";
 import type { VillageLights } from "../act1/VillageLights";
 import { wisp } from "../act1/FuneralRoom";
-import { ep1AudioUrls } from "../audio/VillageAudio";
 import { villageBrandTextureUrl } from "./VillageBrandLibrary";
 import {
   CLOTH,
@@ -35,7 +33,6 @@ import {
   MONKS,
   POWER,
   SHADOW,
-  SPEAKERS,
   bulbSag,
   cushionRise,
   threadPull,
@@ -80,7 +77,6 @@ const CUP = { rattles: 0.9, slides: 1.1, rises: 2.3, reach: 0.2 } as const;
  */
 export class VigilWrongness {
   private time = 0;
-  private hum: StaticSound | null = null;
   private powerAt = -1;
   private threadMesh: Mesh | null = null;
   private threadBase: Float32Array | null = null;
@@ -219,16 +215,6 @@ export class VigilWrongness {
     }
     const dead = this.game.flags.get("ep1.haunt.speakers", false);
     if (dead) this.setBulb(POWER.level);
-    const audio = this.game.audio;
-    if (!audio) return;
-    const hum = await audio.load(ep1AudioUrls("amb_ep1_village_shop_buzz"));
-    if (hum)
-      this.hum = await audio.spatialSound("funeral_speakers_hum", hum, "sfx", SPEAKERS, {
-        loop: true,
-        minDistance: 6,
-        maxDistance: 60,
-        volume: 0,
-      });
   }
 
   /** The loudspeakers are dead for the night with the power. */
@@ -435,9 +421,9 @@ export class VigilWrongness {
     this.cupNode.position.y = 0.0022 * shiver * Math.abs(Math.sin(since * 31));
     this.cupNode.position.z = 0.0016 * shiver * Math.sin(since * 47);
     (this.steam.emitter as Vector3).x = MONKS.cup.x + this.cupNode.position.x;
-    if (since < rattles + slides && since >= this.cupTicks * 0.16) {
+    if (since < rattles + slides && this.cupTicks < 3 && since >= this.cupTicks * 0.65) {
       this.cupTicks++;
-      this.sound("lockClick", MONKS.cup, 0.55 + 0.4 * shiver);
+      this.sound("panelTap", MONKS.cup, 0.24 + 0.12 * shiver);
     }
     if (since < rises) return;
     this.cupAt = -1;
@@ -1270,23 +1256,16 @@ export class VigilWrongness {
   }
 
   // ------------------------------------------------------------------ the power
-  /** The power sags: the horns hum, the bulb stays weak. */
+  /** The power sags: the hanging funeral bulb dims and stays weak. */
   cutPower(): void {
     if (this.powerAt >= 0) return;
     this.powerAt = this.time;
-    const hum = this.hum;
-    if (hum) {
-      hum.volume = 0.32;
-      hum.play();
-      hum.setVolume(0, { duration: POWER.hum });
-    }
   }
 
   private stepPower(t: number): void {
     if (this.powerAt < 0) return;
     const since = t - this.powerAt;
     this.setBulb(bulbSag(since));
-    if (since > POWER.hum + 0.5) this.hum?.stop();
   }
 
   /** The bulb on a failing supply: dimmer, and redder as a tungsten filament runs cooler. */
@@ -1312,7 +1291,6 @@ export class VigilWrongness {
   /** Away from the funeral for good (dawn). */
   stop(): void {
     this.dropShadow();
-    this.hum?.stop();
     this.steam.stop();
   }
 }

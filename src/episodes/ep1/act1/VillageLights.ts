@@ -39,7 +39,7 @@ const LAMP_INTENSITY = PHYSICAL_INTENSITY / (16 * softFalloff(4, LAMP_RANGE));
  * she inspects at 1 m as bright as it was, and one at 0.5 m from glaring.
  */
 const SHADE_FROM = 1.2;
-const SHADE_FLOOR = 0.58;
+const SHADE_FLOOR = 0.66;
 
 /**
  * The game's light intensity for one watt of a preview's Cycles point light, calibrated
@@ -148,14 +148,14 @@ export class VillageLights {
     this.sky.diffuse = new Color3(0.52, 0.62, 0.8);
     // Cool moonlit ground bounce keeps under-stilt spaces, mud paths, and shadowed props readable.
     this.sky.groundColor = new Color3(0.24, 0.29, 0.36);
-    this.sky.specular = new Color3(0.04, 0.05, 0.07);
+    this.sky.specular = new Color3(0.08, 0.1, 0.14);
     // Soft cloud bounce exposes leaf veins and bark between pools of lamplight.
     this.sky.intensity = VILLAGE_NIGHT.skyIntensity;
     // The moon hides low in the south, over the flooded fields: their water catches it.
     this.moon = new DirectionalLight("moonlight", new Vector3(-0.25, -0.45, -0.85), scene);
     // Crisp silver-blue monsoon moonlight rim so roofs, palms, stupas and tracks read cleanly.
     this.moon.diffuse = Color3.FromHexString("#8EB2EC");
-    this.moon.specular = new Color3(0.12, 0.15, 0.22);
+    this.moon.specular = new Color3(0.18, 0.22, 0.3);
     this.moon.intensity = VILLAGE_NIGHT.moonIntensity;
 
     this.flash = new DirectionalLight("lightning", new Vector3(0.4, -1, 0.5), scene);
