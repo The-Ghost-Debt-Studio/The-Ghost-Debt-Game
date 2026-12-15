@@ -157,59 +157,9 @@ describe("villageObjectives", () => {
         .key,
     ).toBe("guide.ep1.yaymeyBox");
 
-    // Full Chanthou white-dress spirit story (loom shuttle -> red cords -> attic -> village well) before Hall Clock
+    // Stopped hall clock unlocks directly from Yay Mey's 1920 ledger (01:12),
+    // while the wellside memorial waits for the quiet Pre-Dawn beat after breaking the First Seal!
     flags.set("ep1.chanthou.yaymeyBox", true);
-    const spirit1 = villageObjectives(flags, inventory, {
-      lampBurning: true,
-      lampOil: 0.8,
-      incenseWarning: 0,
-    });
-    expect(spirit1[0].text.toLowerCase()).toContain("white-dress spirit");
-    expect(spirit1[1].done).toBe(false); // loom shuttle
-    expect(spirit1[2].done).toBe(false); // red cords
-    expect(spirit1[3].done).toBe(false); // attic hairpin + note
-    expect(spirit1[4].done).toBe(false); // well memorial
-    expect(
-      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
-        .key,
-    ).toBe("guide.ep1.loomShuttle");
-
-    flags.set("ep1.chanthou.loomShuttle", true);
-    expect(
-      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
-        .key,
-    ).toBe("guide.ep1.loomWeb");
-
-    flags.set("ep1.chanthou.loomWebCleared", true);
-    expect(
-      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
-        .key,
-    ).toBe("guide.ep1.atticDummy");
-
-    flags.set("ep1.chanthou.atticDummy", true);
-    inventory.add("servant_hairpin");
-    expect(
-      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
-        .key,
-    ).toBe("guide.ep1.atticTrunk");
-
-    flags.set("ep1.chanthou.atticNote", true);
-    const spiritReadyWell = villageObjectives(flags, inventory, {
-      lampBurning: true,
-      lampOil: 0.8,
-      incenseWarning: 0,
-    });
-    expect(spiritReadyWell[1].done).toBe(true);
-    expect(spiritReadyWell[2].done).toBe(true);
-    expect(spiritReadyWell[3].done).toBe(true);
-    expect(spiritReadyWell[4].done).toBe(false);
-    expect(
-      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
-        .key,
-    ).toBe("guide.ep1.wellMemorial");
-
-    // Stopped hall clock unlocks once the white-dress spirit is laid to rest at the well
-    flags.set("ep1.chanthou.appeased", true);
     const clock = villageObjectives(flags, inventory, {
       lampBurning: true,
       lampOil: 0.8,
@@ -235,6 +185,68 @@ describe("villageObjectives", () => {
     });
     expect(jars[1].text).toContain("3 / 3");
     expect(jars[1].done).toBe(true);
+
+    // Pre-Dawn beat right after breaking the First Seal: guides any uncompleted Loom/Attic steps -> Well Memorial
+    flags.set("ep1.seal1.broken", true);
+    const preDawnNeedAttic = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(preDawnNeedAttic[0].text.toLowerCase()).toContain("before dawn");
+    expect(preDawnNeedAttic[1].done).toBe(false); // loom shuttle
+    expect(preDawnNeedAttic[2].done).toBe(false); // red cords
+    expect(preDawnNeedAttic[3].done).toBe(false); // attic hairpin + note
+    expect(preDawnNeedAttic[4].done).toBe(false); // well memorial
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.loomShuttle");
+
+    flags.set("ep1.chanthou.loomShuttle", true);
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.loomWeb");
+
+    flags.set("ep1.chanthou.loomWebCleared", true);
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.atticDummy");
+
+    flags.set("ep1.chanthou.atticDummy", true);
+    inventory.add("servant_hairpin");
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.atticTrunk");
+
+    flags.set("ep1.chanthou.atticNote", true);
+    const preDawnReadyWell = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(preDawnReadyWell).toHaveLength(2);
+    expect(preDawnReadyWell[1].text.toLowerCase()).toContain("well");
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.wellMemorial");
+
+    // Once honored at the well, objective advances cleanly to Dawn
+    flags.set("ep1.chanthou.appeased", true);
+    const dawnObj = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(dawnObj[0].text.toLowerCase()).toContain("dawn");
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.dawn");
   });
 
   it("appends urgent upkeep warnings when corner incense is dying or lamp oil is low", () => {

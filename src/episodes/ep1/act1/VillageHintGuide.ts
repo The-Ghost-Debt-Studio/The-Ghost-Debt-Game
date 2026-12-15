@@ -70,7 +70,27 @@ export function resolveVillageHint(
   }
 
   if (yes("ep1.complete")) return { key: "guide.ep1.dawn" };
-  if (yes("ep1.seal1.broken")) return { key: "guide.ep1.dawn" };
+  if (yes("ep1.seal1.broken")) {
+    if (
+      yes("ep1.village.puzzlesActive") &&
+      !yes(CHANTHOU_FLAGS.appeased) &&
+      !yes("ep1.resolution.started")
+    ) {
+      if (!items.has("white_silk_sash") && !yes(CHANTHOU_FLAGS.washSashTaken)) {
+        return { key: "guide.ep1.washSash" };
+      }
+      if (!items.has("servant_hairpin") && !items.has("wooden_comb")) {
+        if (!yes(CHANTHOU_FLAGS.loomShuttleSeen)) return { key: "guide.ep1.loomShuttle" };
+        if (!yes(CHANTHOU_FLAGS.loomWebCleared)) return { key: "guide.ep1.loomWeb" };
+        if (!yes(CHANTHOU_FLAGS.atticDummyTaken)) return { key: "guide.ep1.atticDummy" };
+      }
+      if (yes(CHANTHOU_FLAGS.atticDummyTaken) && !yes(CHANTHOU_FLAGS.atticNoteRead)) {
+        return { key: "guide.ep1.atticTrunk" };
+      }
+      return { key: "guide.ep1.wellMemorial" };
+    }
+    return { key: "guide.ep1.dawn" };
+  }
 
   // Stage 1: Roadside village & chained farm gate
   if (
@@ -189,21 +209,6 @@ export function resolveVillageHint(
         return { key: "guide.ep1.washSash" };
       }
       return { key: "guide.ep1.yaymeyBox" };
-    }
-    if (!yes(CHANTHOU_FLAGS.appeased)) {
-      if (!yes(CHANTHOU_FLAGS.loomShuttleSeen)) {
-        return { key: "guide.ep1.loomShuttle" };
-      }
-      if (!yes(CHANTHOU_FLAGS.loomWebCleared)) {
-        return { key: "guide.ep1.loomWeb" };
-      }
-      if (!yes(CHANTHOU_FLAGS.atticDummyTaken)) {
-        return { key: "guide.ep1.atticDummy" };
-      }
-      if (!yes(CHANTHOU_FLAGS.atticNoteRead)) {
-        return { key: "guide.ep1.atticTrunk" };
-      }
-      return { key: "guide.ep1.wellMemorial" };
     }
     return { key: "guide.ep1.clock" };
   }

@@ -1,4 +1,5 @@
 import { EP1_SKETCHBOOK } from "@/episodes/ep1/data/sketchbook";
+import { CHANTHOU_FLAGS } from "@/episodes/ep1/data/chanthouPuzzle";
 import type { ResolutionProgress } from "@/episodes/ep1/resolution/ResolutionProgress";
 import "./resolution.css";
 import { setControlText } from "./controlText";
@@ -194,6 +195,11 @@ export class ResolutionView {
           offering: progress.flags.get("ep1.betel.firstTry", false) ? "●" : "○",
           vigil: progress.flags.get("ep1.incense.neglected", false) ? "○" : "●",
         }),
+        t(
+          progress.flags.get(CHANTHOU_FLAGS.appeased, false)
+            ? "resolution.summary.chanthouHonored"
+            : "resolution.summary.chanthouUnquiet",
+        ),
         t(
           progress.flags.get("ep1.journal.shared", false)
             ? "resolution.summary.shared"

@@ -1,312 +1,386 @@
+import "@/ui/html/gateLock.css";
 import "@/ui/html/gramophonePuzzle.css";
+import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
+import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import type { Scene } from "@babylonjs/core/scene";
 import { t } from "@/data/strings";
-import {
-  GRAMOPHONE_PASSWORD,
-  SOK_WALL_CLUES,
-  checkGramophonePassword,
-} from "../data/investigation";
+import { GRAMOPHONE_PASSWORD, checkGramophonePassword } from "../data/investigation";
+import { arrow, button, el, place, shareOf } from "../village/closeUpDom";
+import { GramophoneCloseUp, type GramophonePart } from "./GramophoneCloseUp";
+import { gramWheelX } from "./GramophoneLock";
+
+export interface GramophoneWallClue {
+  roman: string;
+  found: boolean;
+  text: string;
+}
 
 export interface GramophonePuzzleOptions {
-  getSolved: () => boolean;
-  /** Which of the 4 wall marks (`1..4`) Sora has already inspected up close. */
-  getFoundWallClues?: () => readonly boolean[];
-  onSolve: () => void;
-  onStepBack: () => void;
-  playClick?: (kind: "crank" | "tick" | "needle" | "lock" | "error") => void;
+  digits: readonly [number, number, number, number];
+  clues: readonly GramophoneWallClue[];
+  /** The study wall boards behind the gramophone. */
+  wall: PBRMaterial | null;
+  /** Draws this close-up scene in place of the world until called again with null. */
+  show: (scene: Scene | null) => void;
+  onClick: () => void;
+  onTry: (digits: [number, number, number, number]) => { ok: boolean; message: string };
+  /** Once, when stepping back or finishing: the four digits the wheels were left at. */
+  onClose: (digits: [number, number, number, number]) => void;
+}
+
+/** Pixels the right-hand brass release lever is dragged downward for a full throw. */
+const PULL_PX = 76;
+/** How long the unlocked gramophone holds after the tonearm lands before stepping back (ms). */
+const OPEN_HOLD_MS = 650;
+const WHEEL_NAMES = [
+  "puzzle.gramophone.wheel1",
+  "puzzle.gramophone.wheel2",
+  "puzzle.gramophone.wheel3",
+  "puzzle.gramophone.wheel4",
+] as const;
+
+interface Grab {
+  part: GramophonePart;
+  x: number;
+  y: number;
+  yaw: number;
+  pitch: number;
+  angle: number;
+  speed: number;
+  time: number;
+  moved: boolean;
 }
 
 /**
- * Clean 4-digit brass cipher keypad for Uncle Sok's 1928 gramophone:
- * Enter the 4-digit password chalked as marks I · II · III · IV across the walls
- * of Uncle Sok's study (`4715`) to unlock clear playback of his recording.
- * Works via keyboard (`0–9`, `Backspace`, `Enter`, `Esc`) or mouse/touch keypad.
+ * Uncle Sok's 1928 gramophone cipher close-up: drag any of the four antique brass wheels
+ * (`I · II · III · IV`) to dial the code scratched into the study's wooden wall boards, then
+ * pull down the brass release lever (`LOCK` -> `PLAY`). Everything also works by mouse wheel,
+ * keyboard (`←/→`, `↑/↓`, `0–9`, `Enter`, `Esc`), and touch buttons.
  */
 export class GramophonePuzzleScreen {
-  private readonly root: HTMLDivElement;
-  private readonly slotEls: HTMLDivElement[] = [];
-  private readonly slotHintEls: HTMLSpanElement[] = [];
-  private readonly waveEl: HTMLDivElement;
-  private readonly waveBars: HTMLDivElement[] = [];
-  private readonly statusEl: HTMLParagraphElement;
-  private readonly unlockBtn: HTMLButtonElement;
+  private readonly root = el("div", "gl-screen gp-screen");
+  private readonly clues: HTMLElement[];
+  private readonly up = arrow("M3 11 13 3l10 8", t("puzzle.padlock.up"), () =>
+    this.turn(this.chosen, 1),
+  );
+  private readonly down = arrow("m3 3 10 8L23 3", t("puzzle.padlock.down"), () =>
+    this.turn(this.chosen, -1),
+  );
+  private readonly status = el("p", "gl-status");
+  private readonly reading = el("p", "gl-reading");
+  private readonly closeUp: GramophoneCloseUp;
   private readonly abort = new AbortController();
-
-  private digits = "";
-  private waveClock = 0;
-  private feedback: { text: string; tone: "neutral" | "warn" | "ok" } | null = null;
+  private readonly resize: ResizeObserver;
+  private marks: { top: [number, number]; bottom: [number, number] }[] = [];
+  private chosen = 0;
+  private grab: Grab | null = null;
+  private scrolled = 0;
   private closed = false;
+  private closeTimer: number | null = null;
 
-  constructor(private readonly options: GramophonePuzzleOptions) {
-    this.root = document.createElement("div");
-    this.root.className = "gp-screen";
+  constructor(
+    engine: AbstractEngine,
+    private readonly options: GramophonePuzzleOptions,
+  ) {
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.closeUp = new GramophoneCloseUp(
+      engine,
+      options.digits,
+      {
+        onClick: () => {
+          options.onClick();
+          this.syncClarity();
+          this.read();
+        },
+        onOpened: () => {
+          this.closeTimer = window.setTimeout(() => this.close(), OPEN_HOLD_MS);
+        },
+      },
+      still,
+      options.wall,
+    );
+
     this.root.setAttribute("role", "dialog");
     this.root.setAttribute("aria-modal", "true");
     this.root.setAttribute("aria-label", t("puzzle.gramophone.title"));
 
-    const head = document.createElement("div");
-    head.className = "gp-head";
-    const eyebrow = document.createElement("p");
-    eyebrow.className = "gp-eyebrow";
-    eyebrow.textContent = t("puzzle.gramophone.eyebrow");
-    const title = document.createElement("h2");
-    title.className = "gp-title";
-    title.textContent = t("puzzle.gramophone.title");
-    const clue = document.createElement("p");
-    clue.className = "gp-clue";
-    clue.textContent = t("puzzle.gramophone.clue");
-    head.append(eyebrow, title, clue);
+    const head = el("div", "gl-head gl-words");
+    head.append(
+      el("p", "gl-place", t("puzzle.gramophone.eyebrow")),
+      el("h2", "gl-title", t("puzzle.gramophone.title")),
+    );
 
-    const consoleBox = document.createElement("div");
-    consoleBox.className = "gp-console";
+    this.clues = options.clues.map((clue) => {
+      const node = el("div", `gl-clue gl-words${clue.found ? "" : " gl-missing"}`);
+      node.append(
+        el("b", "", clue.roman),
+        el("span", "", clue.found ? clue.text : t("puzzle.gramophone.notInspected")),
+      );
+      return node;
+    });
 
-    const noteCard = document.createElement("div");
-    noteCard.className = "gp-note";
-    noteCard.textContent = t("puzzle.gramophone.journalHint");
+    this.status.setAttribute("role", "status");
+    this.reading.setAttribute("aria-live", "polite");
 
-    // 4 engraved brass digit slots (I · II · III · IV)
-    const slotsRow = document.createElement("div");
-    slotsRow.className = "gp-code-slots";
-    const found = options.getFoundWallClues?.() ?? [];
-    for (let i = 0; i < GRAMOPHONE_PASSWORD.length; i++) {
-      const spec = SOK_WALL_CLUES[i];
-      const cell = document.createElement("div");
-      cell.className = "gp-code-cell";
-      const roman = document.createElement("span");
-      roman.className = "gp-code-roman";
-      roman.textContent = spec.roman;
-      const val = document.createElement("div");
-      val.className = "gp-code-digit";
-      val.textContent = "—";
-      const hint = document.createElement("span");
-      hint.className = "gp-code-found";
-      hint.textContent = found[i] ? `${spec.roman} = ${spec.digit}` : "?";
-      hint.classList.toggle("gp-code-found-known", !!found[i]);
-      cell.append(roman, val, hint);
-      this.slotEls.push(val);
-      this.slotHintEls.push(hint);
-      slotsRow.append(cell);
-    }
+    const back = button("ui-button", t("puzzle.stepBack"), () => this.close());
+    const pull = button("ui-button ui-button-primary", t("puzzle.gramophone.pull"), () =>
+      this.pull(),
+    );
+    const actions = el("div", "gl-actions");
+    actions.append(back, pull);
 
-    // Compact 3x4 tactile brass keypad (works on mouse, touch, or keyboard)
-    const keypad = document.createElement("div");
-    keypad.className = "gp-keypad";
-    const layout: readonly string[] = [
-      "1",
-      "2",
-      "3",
-      "4",
-      "5",
-      "6",
-      "7",
-      "8",
-      "9",
-      "clear",
-      "0",
-      "back",
-    ];
-    for (const key of layout) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = key === "clear" || key === "back" ? "gp-key-btn gp-key-action" : "gp-key-btn";
-      btn.textContent = key === "clear" ? t("puzzle.gramophone.clear") : key === "back" ? "⌫" : key;
-      btn.addEventListener("click", () => {
-        if (key === "clear") this.clearDigits();
-        else if (key === "back") this.backspace();
-        else this.pressDigit(key);
-      });
-      keypad.append(btn);
-    }
+    const foot = el("div", "gl-foot gl-words");
+    foot.append(
+      this.status,
+      actions,
+      el("p", "gl-how", t("puzzle.gramophone.how")),
+      el("p", "gl-keys", t("puzzle.gramophone.keys")),
+    );
 
-    // Live clarity waveform + status + Unlock button
-    this.waveEl = document.createElement("div");
-    this.waveEl.className = "gp-wave";
-    for (let i = 0; i < 16; i++) {
-      const bar = document.createElement("div");
-      bar.className = "gp-wave-bar";
-      bar.style.height = "5px";
-      this.waveBars.push(bar);
-      this.waveEl.append(bar);
-    }
-
-    this.statusEl = document.createElement("p");
-    this.statusEl.className = "gp-status";
-    this.statusEl.setAttribute("role", "status");
-
-    this.unlockBtn = document.createElement("button");
-    this.unlockBtn.type = "button";
-    this.unlockBtn.className = "gp-play-btn";
-    this.unlockBtn.textContent = t("puzzle.gramophone.playBtn");
-    this.unlockBtn.addEventListener("click", () => this.trySubmit());
-
-    const foot = document.createElement("div");
-    foot.className = "gp-foot";
-    const keys = document.createElement("p");
-    keys.className = "gp-keys";
-    keys.textContent = t("puzzle.gramophone.keys");
-    const backBtn = document.createElement("button");
-    backBtn.type = "button";
-    backBtn.className = "ui-button";
-    backBtn.textContent = t("puzzle.stepBack");
-    backBtn.addEventListener("click", () => this.options.onStepBack());
-    foot.append(keys, backBtn);
-
-    consoleBox.append(noteCard, slotsRow, keypad, this.waveEl, this.statusEl, this.unlockBtn, foot);
-    this.root.append(head, consoleBox);
+    this.root.append(head, ...this.clues, this.up, this.down, foot, this.reading);
     document.body.append(this.root);
 
     this.listen();
-    this.render();
+    this.resize = new ResizeObserver(() => this.layout());
+    this.resize.observe(this.root);
+    this.layout();
+    this.choose(0);
+    this.syncClarity();
+    pull.focus({ preventScroll: true });
+
+    // Hold black until every texture & shader is warm so the brass lock never pops in mid-build.
+    void this.closeUp.ready.then(() => {
+      if (this.closed) return;
+      options.show(this.closeUp.scene);
+      requestAnimationFrame(() => this.root.classList.add("gl-ready"));
+    });
   }
 
   get isOpen(): boolean {
     return !this.closed;
   }
 
-  /** Normalized audio clarity (0..1) rising as matching password digits are entered. */
+  /** Normalized audio clarity (0..1) rising live as the four brass wheels match `4715`. */
   get clarity(): number {
-    if (this.options.getSolved()) return 1;
-    const { matchedCount } = checkGramophonePassword(this.digits);
+    if (this.closeUp.isOpen) return 1;
+    const dialed = this.closeUp.wheels.map((w) => w.passing).join("");
+    const { matchedCount } = checkGramophonePassword(dialed);
     return 0.16 + (matchedCount / GRAMOPHONE_PASSWORD.length) * 0.72;
   }
 
-  pressDigit(digit: string): void {
-    if (this.closed || this.options.getSolved()) return;
-    if (!/^\d$/.test(digit) || this.digits.length >= GRAMOPHONE_PASSWORD.length) return;
-    this.digits += digit;
-    this.feedback = null;
-    this.options.playClick?.("tick");
-    this.render();
-  }
-
-  backspace(): void {
-    if (this.closed || this.options.getSolved() || !this.digits.length) return;
-    this.digits = this.digits.slice(0, -1);
-    this.feedback = null;
-    this.options.playClick?.("tick");
-    this.render();
-  }
-
-  clearDigits(): void {
-    if (this.closed || this.options.getSolved() || !this.digits.length) return;
-    this.digits = "";
-    this.feedback = null;
-    this.options.playClick?.("tick");
-    this.render();
-  }
-
-  trySubmit(): void {
-    if (this.closed || this.options.getSolved()) return;
-    if (this.digits.length < GRAMOPHONE_PASSWORD.length) {
-      this.feedback = { text: t("puzzle.gramophone.needFour"), tone: "warn" };
-      this.options.playClick?.("error");
-      this.render();
-      return;
-    }
-    const { solved, matchedCount } = checkGramophonePassword(this.digits);
-    if (solved) {
-      this.feedback = { text: t("puzzle.gramophone.locked"), tone: "ok" };
-      this.options.playClick?.("lock");
-      this.render();
-      this.options.onSolve();
-      return;
-    }
-    this.feedback = {
-      text: t("puzzle.gramophone.wrongCode", { n: matchedCount }),
-      tone: "warn",
-    };
-    this.options.playClick?.("error");
-    this.render();
-  }
-
-  notifySolved(): void {
-    this.feedback = { text: t("puzzle.gramophone.locked"), tone: "ok" };
-    this.render();
-  }
-
-  update(dt: number): void {
+  update(_dt: number): void {
     if (this.closed) return;
-    this.waveClock += dt;
-    const c = this.clarity;
-    const solved = this.options.getSolved();
-    this.waveEl.classList.toggle("gp-clear", solved || c >= 0.82);
-    this.waveEl.classList.toggle("gp-warm", !solved && c >= 0.45 && c < 0.82);
-    for (let i = 0; i < this.waveBars.length; i++) {
-      const jitter = Math.sin(this.waveClock * (11 - c * 6) + i * 1.9);
-      const harmonic = Math.sin(this.waveClock * 5.2 + i * 0.55);
-      const amp = 0.25 + 0.75 * Math.abs(harmonic * c + jitter * (1 - c));
-      this.waveBars[i].style.height = `${Math.round(4 + amp * 18)}px`;
-    }
+    this.syncClarity();
   }
 
+  /** Steps back from the gramophone cipher lock, saving the dialed wheel positions. */
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    if (this.closeTimer !== null) {
+      window.clearTimeout(this.closeTimer);
+      this.closeTimer = null;
+    }
     this.abort.abort();
+    this.resize.disconnect();
     this.root.remove();
+    this.options.show(null);
+    const digits = this.closeUp.digits;
+    this.closeUp.dispose();
+    this.options.onClose(digits);
   }
 
-  private render(): void {
-    const solved = this.options.getSolved();
-    for (let i = 0; i < this.slotEls.length; i++) {
-      const ch = this.digits[i];
-      this.slotEls[i].textContent = ch ?? "—";
-      this.slotEls[i].classList.toggle("gp-code-filled", !!ch);
-      this.slotEls[i].classList.toggle(
-        "gp-code-active",
-        !solved && i === this.digits.length && this.digits.length < GRAMOPHONE_PASSWORD.length,
-      );
-    }
+  private syncClarity(): void {
+    this.closeUp.setClarity(this.clarity);
+  }
 
-    const ready = this.digits.length === GRAMOPHONE_PASSWORD.length;
-    this.unlockBtn.classList.toggle("gp-play-ready", !solved && ready);
-
-    if (this.feedback) {
-      this.statusEl.textContent = this.feedback.text;
-      this.statusEl.className = `gp-status gp-status-${this.feedback.tone}`;
-    } else if (solved) {
-      this.statusEl.textContent = t("puzzle.gramophone.locked");
-      this.statusEl.className = "gp-status gp-status-ok";
-    } else if (ready) {
-      this.statusEl.textContent = t("puzzle.gramophone.readyToPlay");
-      this.statusEl.className = "gp-status gp-status-ok";
-    } else {
-      this.statusEl.textContent = t("puzzle.gramophone.progress", {
-        n: this.digits.length,
-      });
-      this.statusEl.className = "gp-status";
+  private choose(wheel: number): void {
+    this.chosen = wheel;
+    this.closeUp.choose(wheel);
+    this.clues.forEach((clue, i) => clue.classList.toggle("gl-on", i === wheel));
+    const mark = this.marks[wheel];
+    if (mark) {
+      place(this.up, mark.top[0], mark.top[1] - 18);
+      place(this.down, mark.bottom[0], mark.bottom[1] + 14);
     }
+    this.read();
+  }
+
+  private read(): void {
+    this.reading.textContent = `${t(WHEEL_NAMES[this.chosen])}: ${this.closeUp.wheels[this.chosen].digit}`;
+  }
+
+  private turn(wheel: number, steps: number): void {
+    if (this.closeUp.isOpen) return;
+    this.closeUp.faceFront();
+    this.closeUp.wheels[wheel].turn(steps);
+    this.say("");
+    this.choose(wheel);
+    this.syncClarity();
+  }
+
+  private say(text: string): void {
+    this.status.textContent = text;
+  }
+
+  private pull(): void {
+    if (this.closeUp.isOpen) return;
+    this.closeUp.faceFront();
+    const result = this.options.onTry(this.closeUp.digits);
+    this.say(result.ok ? t("puzzle.gramophone.locked") : result.message);
+    if (!result.ok) {
+      this.closeUp.jam();
+      return;
+    }
+    this.root.classList.add("gl-opened");
+    this.closeUp.open();
+  }
+
+  private layout(): void {
+    const w = this.root.clientWidth;
+    const h = this.root.clientHeight;
+    if (!w || !h) return;
+    const aspect = w / h;
+    const short = h < 480;
+    const narrow = w < 820 && !short;
+    this.root.classList.toggle("gl-one", narrow || short);
+    this.root.classList.toggle("gl-tall", narrow);
+    this.closeUp.frame(
+      aspect,
+      narrow
+        ? { width: 6.45, height: 7.45, aimY: 0.24 }
+        : { width: 8.65, height: 6.55, aimY: 0.22 },
+    );
+    const at = (x: number, y: number): [number, number] => {
+      const [u, v] = this.closeUp.project(x, y, aspect);
+      return [u * w, v * h];
+    };
+    const pitchPx = Math.max(96, at(gramWheelX(1), 0)[0] - at(gramWheelX(0), 0)[0]);
+    this.clues.forEach((clue, i) => {
+      const [x, y] = at(gramWheelX(i), -1.42);
+      if (short) place(clue, w * 0.16, h * 0.42);
+      else if (narrow) place(clue, w / 2, y + 36);
+      else place(clue, x, y + 18);
+      clue.style.width = short ? "26vw" : narrow ? "min(20rem, 86vw)" : `${pitchPx - 8}px`;
+    });
+    this.marks = [0, 1, 2, 3].map((i) => ({
+      top: at(gramWheelX(i), 0.78),
+      bottom: at(gramWheelX(i), -0.78),
+    }));
+    this.choose(this.chosen);
   }
 
   private listen(): void {
-    window.addEventListener(
-      "keydown",
-      (event) => {
-        if (this.closed) return;
-        if (event.code === "Escape") {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          this.options.onStepBack();
-          return;
-        }
-        if (event.code === "Enter" || event.code === "NumpadEnter") {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          this.trySubmit();
-          return;
-        }
-        if (event.code === "Backspace" || event.code === "Delete") {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          this.backspace();
-          return;
-        }
-        if (/^[0-9]$/.test(event.key)) {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          this.pressDigit(event.key);
-        }
+    const { signal } = this.abort;
+    const { root } = this;
+    root.addEventListener("pointerdown", (e) => this.take(e), { signal });
+    root.addEventListener("pointermove", (e) => this.move(e), { signal });
+    root.addEventListener("pointerup", () => this.release(), { signal });
+    root.addEventListener("pointercancel", () => this.release(), { signal });
+    root.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        const part = this.partAt(e);
+        if (part.kind !== "wheel") return;
+        this.scrolled += e.deltaY;
+        if (Math.abs(this.scrolled) <= 30) return;
+        this.turn(part.wheel, this.scrolled > 0 ? 1 : -1);
+        this.scrolled = 0;
       },
-      { capture: true, signal: this.abort.signal },
+      { signal, passive: false },
     );
+    window.addEventListener("keydown", (e) => this.key(e), { capture: true, signal });
+  }
+
+  private key(e: KeyboardEvent): void {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code === "Escape") this.close();
+    else if (e.code === "ArrowLeft") this.choose((this.chosen + 3) % 4);
+    else if (e.code === "ArrowRight") this.choose((this.chosen + 1) % 4);
+    else if (e.code === "ArrowUp") this.turn(this.chosen, 1);
+    else if (e.code === "ArrowDown") this.turn(this.chosen, -1);
+    else if (/^\d$/.test(e.key) && !this.closeUp.isOpen) {
+      this.closeUp.faceFront();
+      this.closeUp.wheels[this.chosen].setDigit(Number(e.key));
+      this.say("");
+      this.choose(Math.min(3, this.chosen + 1));
+      this.syncClarity();
+    } else if (
+      (e.code === "Enter" || e.code === "NumpadEnter") &&
+      !(e.target instanceof HTMLButtonElement)
+    ) {
+      this.pull();
+    } else return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+
+  private partAt(e: MouseEvent): GramophonePart {
+    return this.closeUp.partAt(...shareOf(this.root, e));
+  }
+
+  private take(e: PointerEvent): void {
+    if (e.button !== 0 || (e.target as Element).closest("button")) return;
+    const part = this.partAt(e);
+    if (this.closeUp.isOpen && part.kind !== "cabinet") return;
+    this.root.setPointerCapture(e.pointerId);
+    this.root.style.cursor = "grabbing";
+    if (part.kind === "wheel") this.choose(part.wheel);
+    this.grab = {
+      part,
+      x: e.clientX,
+      y: e.clientY,
+      ...this.closeUp.tilt,
+      angle: part.kind === "wheel" ? this.closeUp.wheels[part.wheel].heldAt : 0,
+      speed: 0,
+      time: e.timeStamp,
+      moved: false,
+    };
+  }
+
+  private move(e: PointerEvent): void {
+    const { grab } = this;
+    if (!grab) {
+      if (e.pointerType !== "mouse") return;
+      const part = this.partAt(e);
+      this.root.style.cursor = part.kind === "cabinet" ? "grab" : "ns-resize";
+      return;
+    }
+    const dx = e.clientX - grab.x;
+    const dy = e.clientY - grab.y;
+    if (Math.hypot(dx, dy) > 4) grab.moved = true;
+    if (grab.part.kind === "wheel") {
+      const wheel = this.closeUp.wheels[grab.part.wheel];
+      const next = grab.angle - this.closeUp.wheelTurn(dy, this.root.clientHeight);
+      grab.speed = ((next - wheel.heldAt) * 1000) / Math.max(1, e.timeStamp - grab.time);
+      grab.time = e.timeStamp;
+      wheel.hold(next);
+      if (grab.moved) this.say("");
+    } else if (grab.part.kind === "lever") {
+      // Drag down from LOCK (top) toward PLAY (bottom)
+      this.closeUp.pullLever(dy / PULL_PX);
+    } else {
+      this.closeUp.tiltCabinet(grab.yaw - dx * 0.0045, grab.pitch - dy * 0.003);
+    }
+  }
+
+  private release(): void {
+    const { grab } = this;
+    if (!grab) return;
+    this.grab = null;
+    this.root.style.cursor = "";
+    if (grab.part.kind === "wheel") {
+      const flick = performance.now() - grab.time < 60 ? grab.speed : 0;
+      this.closeUp.wheels[grab.part.wheel].release(flick);
+      this.syncClarity();
+      this.read();
+    } else if (grab.part.kind === "lever") {
+      const pulled = this.closeUp.pull > 0.5;
+      this.closeUp.pullLever(0);
+      if (pulled || !grab.moved) this.pull();
+    } else {
+      this.closeUp.releaseCabinet();
+    }
   }
 }

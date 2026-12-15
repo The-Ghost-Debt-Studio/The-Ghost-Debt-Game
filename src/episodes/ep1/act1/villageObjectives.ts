@@ -80,7 +80,42 @@ export function villageObjectives(
     ]);
   }
 
-  if (yes("ep1.seal1.broken")) return [{ text: t("objective.ep1.dawn") }];
+  if (yes("ep1.seal1.broken")) {
+    if (
+      yes("ep1.village.puzzlesActive") &&
+      !yes(CHANTHOU_FLAGS.appeased) &&
+      !yes("ep1.resolution.started")
+    ) {
+      const hasSash = items.has("white_silk_sash") || yes(CHANTHOU_FLAGS.washSashTaken);
+      const hasKeepsake = items.has("servant_hairpin") || items.has("wooden_comb");
+      const atticDone = yes(CHANTHOU_FLAGS.atticDummyTaken) && yes(CHANTHOU_FLAGS.atticNoteRead);
+      return [
+        { text: t("objective.ep1.preDawn") },
+        ...(!hasSash ? [{ text: t("objective.ep1.washSash"), sub: true, done: false }] : []),
+        ...(!hasKeepsake
+          ? [
+              {
+                text: t("objective.ep1.loomShuttle"),
+                sub: true,
+                done: yes(CHANTHOU_FLAGS.loomShuttleSeen),
+              },
+              {
+                text: t("objective.ep1.loomWeb"),
+                sub: true,
+                done: yes(CHANTHOU_FLAGS.loomWebCleared),
+              },
+              {
+                text: t("objective.ep1.atticSearch"),
+                sub: true,
+                done: atticDone,
+              },
+            ]
+          : []),
+        { text: t("objective.ep1.wellMemorial"), sub: true, done: false },
+      ];
+    }
+    return [{ text: t("objective.ep1.dawn") }];
+  }
 
   if (chestUnfinished(f, items))
     return withUpkeep([
@@ -223,6 +258,15 @@ export function villageObjectives(
         sub: true,
         done: gathered === BETEL_IDS.length,
       },
+      ...(yes("ep1.village.puzzlesActive")
+        ? [
+            {
+              text: t("objective.ep1.tornDrawing"),
+              sub: true,
+              done: yes("ep1.betel.tornHalfFound"),
+            },
+          ]
+        : []),
       { text: t("objective.ep1.arrangeTray"), sub: true, done: yes("ep1.betel.done") },
     ]);
   }
@@ -284,32 +328,6 @@ export function villageObjectives(
         },
         {
           text: t("objective.ep1.yaymeyBox"),
-          sub: true,
-          done: false,
-        },
-      ]);
-    }
-    if (!yes(CHANTHOU_FLAGS.appeased)) {
-      const atticDone = yes(CHANTHOU_FLAGS.atticDummyTaken) && yes(CHANTHOU_FLAGS.atticNoteRead);
-      return withUpkeep([
-        { text: t("objective.ep1.spiritStory") },
-        {
-          text: t("objective.ep1.loomShuttle"),
-          sub: true,
-          done: yes(CHANTHOU_FLAGS.loomShuttleSeen),
-        },
-        {
-          text: t("objective.ep1.loomWeb"),
-          sub: true,
-          done: yes(CHANTHOU_FLAGS.loomWebCleared),
-        },
-        {
-          text: t("objective.ep1.atticSearch"),
-          sub: true,
-          done: atticDone,
-        },
-        {
-          text: t("objective.ep1.wellMemorial"),
           sub: true,
           done: false,
         },

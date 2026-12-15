@@ -27,6 +27,7 @@ export interface BetelTrayScreenOptions {
   getTray: () => Readonly<Tray>;
   hasInSatchel: (offering: Offering) => boolean;
   drawingSeen: boolean;
+  tornHalfFound: boolean;
   show: (scene: Scene | null) => void;
   onPlace: (slot: Slot, offering: Offering) => void;
   onRemove: (slot: Slot) => void;
@@ -87,9 +88,24 @@ export class BetelTrayScreen {
       guideToggle.setAttribute("aria-expanded", "false");
       const guideBox = el("div", "vp-betel-guide");
       guideBox.hidden = true;
-      guideBox.textContent = SLOTS.map(
-        (slot) => `${t(SLOT_LABELS[slot])}: ${t(OFFERING_LABELS[KANHA_LAYOUT[slot]])}`,
-      ).join(" · ");
+      const intactSlots = new Set<Slot>(["back", "left", "centre"]);
+      const summary = el(
+        "p",
+        "vp-betel-guide-line",
+        SLOTS.map((slot) => {
+          const shown = options.tornHalfFound || intactSlots.has(slot);
+          const value = shown
+            ? t(OFFERING_LABELS[KANHA_LAYOUT[slot]])
+            : t("puzzle.betel.tornMissing");
+          return `${t(SLOT_LABELS[slot])}: ${value}`;
+        }).join(" · "),
+      );
+      guideBox.append(summary);
+      if (options.tornHalfFound) {
+        guideBox.append(el("p", "vp-betel-torn-hint", t("puzzle.betel.tornRestored")));
+      } else {
+        guideBox.append(el("p", "vp-betel-torn-hint", t("puzzle.betel.tornHint")));
+      }
       const guideWrap = el("div", "vp-betel-guide-wrap");
       guideWrap.append(guideToggle, guideBox);
       head.append(guideWrap);

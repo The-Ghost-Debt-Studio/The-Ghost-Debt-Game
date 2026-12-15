@@ -179,17 +179,20 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   well_water: {
     category: "offerings",
     icon: ICONS.bowl,
-    usage: "Offer at the Neak Ta shrine just inside the south gate, near the well.",
+    usage:
+      "Drawn cool from the brick well. Check the monks’ ritual note to match it to the right ward.",
   },
   sacred_thread: {
     category: "offerings",
     icon: ICONS.thread,
-    usage: "Offer at the ancestral stupas, north-west, behind the house.",
+    usage:
+      "Undyed sai sin cotton skein from the kitchen house. Check the monks’ ritual note to match it to the right ward.",
   },
   ward_marigold: {
     category: "offerings",
     icon: ICONS.flower,
-    usage: "Set down on the ruined first house hearth behind the main home.",
+    usage:
+      "Fresh golden blossoms from the front yard. Check the monks’ ritual note to match them to the right ward.",
   },
   bronze_token: {
     category: "offerings",
@@ -232,13 +235,13 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
     category: "notes",
     icon: ICONS.pages,
     usage:
-      "A 1920 tailoring receipt from the roadside salon: Kanha’s white dress was altered for a much smaller girl marked «ច».",
+      "Urgent August 1920 receipt paid by Yay Mey: Kanha’s white silk dress was shortened 11 cm for a slight servant girl marked «ច».",
   },
   white_silk_sash: {
     category: "offerings",
     icon: ICONS.thread,
     usage:
-      "Bring to the mossy paving stone beside the brick village well to leave a quiet offering for the unnamed girl.",
+      "Once the first seal breaks before dawn, lay this mud-and-blood-hemmed sash on the stone beside the brick well.",
   },
   yaymey_cabinet_key: {
     category: "keys",
@@ -250,19 +253,19 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
     category: "notes",
     icon: ICONS.pages,
     usage:
-      "Read anytime to review Yay Mey’s 1920 household ledger, the loft dress-form note, and the 01:12 parlour clock clue.",
+      "Read anytime to review Yay Mey’s 1920 ledger, her admission about the shrine & well, and the 01:12 parlour clock hour.",
   },
   servant_hairpin: {
     category: "offerings",
     icon: ICONS.token,
     usage:
-      "Bring with the damp white silk sash to the brick village well curb to remember the girl who had no funeral.",
+      "Once the first seal breaks before dawn, lay this hairpin with her damp white silk sash beside the brick village well.",
   },
   wooden_comb: {
     category: "offerings",
     icon: ICONS.planks,
     usage:
-      "Her carved wooden comb marked «ច». Lay it beside the brick village well with her silk sash to calm her anger.",
+      "Her carved wooden comb marked «ច». Lay it beside the brick village well with her silk sash before dawn.",
   },
 
   // Episode 2 — Whispering Pagoda

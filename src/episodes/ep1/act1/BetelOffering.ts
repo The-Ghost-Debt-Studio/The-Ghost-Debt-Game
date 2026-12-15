@@ -265,7 +265,8 @@ export class BetelOffering {
       this.play("pickup");
       game.hints.show(`note.${item === "betel_tray" ? "tray" : item}` as StringKey, 3);
     } else if (action === "examine" && id === "interact_kanha_drawing") {
-      game.hints.show("note.drawing", 4);
+      const hasHalf = game.flags.get("ep1.betel.tornHalfFound", false);
+      game.hints.show(hasHalf ? "note.drawing" : "note.drawingTorn", 4.5);
       game.flags.set("ep1.betel.drawingSeen", true);
       this.toWrite.push(BETEL_ENTRIES.drawing);
     } else if (action === "place" && id === "interact_altar") {
@@ -336,6 +337,7 @@ export class BetelOffering {
       getTray: () => this.tray,
       hasInSatchel: (offering) => game.inventory.has(offering),
       drawingSeen: game.flags.get("ep1.betel.drawingSeen", false),
+      tornHalfFound: game.flags.get("ep1.betel.tornHalfFound", false),
       show: (scene) => game.showCloseUp(scene),
       onPlace: (slot, offering) => this.placeOfferingInSlot(slot, offering),
       onRemove: (slot) => this.removeOfferingFromSlot(slot),

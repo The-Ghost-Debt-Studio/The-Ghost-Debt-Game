@@ -88,5 +88,37 @@ it("shows the farm north up with the player where the world has them, the house 
   const house = at(4, 2.5, -16);
   expect(house.title).toContain("house");
   expect(label(house, "Parlour").x).toBeGreaterThan(0);
+  expect(label(house, "Attic stairs")).toBeDefined();
   expect(house.shapes.find((s) => s.kind === "you")).toMatchObject({ x: -4, y: -16 });
+
+  const road = at(0, 0, 50);
+  expect(road.title).toContain("Approach");
+  expect(label(road, "Tailor shop")).toBeDefined();
+});
+
+it("projects The Woman in White · «ច» reconstruction spread and People dossier only after village discoveries", () => {
+  const studio = model(new Flags(), new Inventory());
+  expect(studio.entries.some((e) => e.id === "live:servant:head")).toBe(false);
+  expect(studio.entries.some((e) => e.id === "P-SERVANT")).toBe(false);
+
+  const flags = new Flags();
+  flags.load({
+    "ep1.checkpoint": "CP1",
+    "ep1.village.puzzlesActive": true,
+    "ep1.chanthou.tailor": true,
+    "ep1.chanthou.shrineSlip": true,
+  });
+  const content = notebookContent(flags, new Inventory(), new Set(["SB-C5", "SB-C11"]), at, "");
+  const head = content.entries.find((e) => e.id === "live:servant:head");
+  expect(head?.heading).toBe("The Woman in White · «ច»");
+  expect(head?.subtitle).toContain("2 of 5");
+  expect(content.entries.find((e) => e.id === "live:servant:dress")?.text).toMatch(/^✓/);
+  expect(content.entries.find((e) => e.id === "live:servant:deception")?.text).toMatch(/^✓/);
+  expect(content.entries.find((e) => e.id === "live:servant:fear")?.text).toMatch(/^○/);
+
+  const servant = content.entries.find((e) => e.id === "P-SERVANT");
+  expect(servant?.section).toBe("people");
+  expect(servant?.khmer).toBe("ច");
+  expect(servant?.text).toContain("1920");
+  expect(JSON.stringify(content.entries)).not.toMatch(/Chanthou|ចាន់ធូ/i);
 });

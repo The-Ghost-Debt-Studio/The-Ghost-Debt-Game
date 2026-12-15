@@ -76,7 +76,11 @@ import {
 } from "@/ui/html/StoryUi";
 import { NIGHT_GRADE } from "@/render/nightGrade";
 import { ARRIVAL_NOTE } from "@/episodes/ep1/data/arrival";
-import { HOUSEHOLD_TALLY_DOC, TAILOR_SLIP_DOC } from "@/episodes/ep1/data/chanthouPuzzle";
+import {
+  HOUSEHOLD_TALLY_DOC,
+  TAILOR_SLIP_DOC,
+  TORN_DRAWING_DOC,
+} from "@/episodes/ep1/data/chanthouPuzzle";
 import { JOURNAL_B } from "@/episodes/ep1/data/desk";
 import { JOURNAL_A } from "@/episodes/ep1/data/investigation";
 import { EP1_SKETCHBOOK } from "@/episodes/ep1/data/sketchbook";
@@ -1365,16 +1369,10 @@ export class Game {
         label: t("satchel.action.inspect"),
         enabled: true,
         perform: () =>
-          this.openSatchelDocument(
-            "torn_drawing_half",
-            [
-              {
-                title: t("satchel.tornDrawing.title"),
-                text: t("satchel.tornDrawing.text"),
-              },
-            ],
-            () => t("satchel.tornDrawing.title"),
-          ),
+          this.openSatchelDocument("torn_drawing_half", TORN_DRAWING_DOC, {
+            en: "Torn Half of Kanha’s Drawing",
+            km: "កំណាត់រូបគំនូរម្តាយដែលហែក",
+          }),
       };
     }
     if (id === "letters" && this.flags.get("ep1.arrival.noteRead", false)) {

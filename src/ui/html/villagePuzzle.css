@@ -382,6 +382,17 @@ html[data-touch="true"] .vp-tension {
   max-width: min(560px, 90vw);
 }
 
+.vp-betel-guide-line {
+  margin: 0;
+}
+
+.vp-betel-torn-hint {
+  margin: 5px 0 0;
+  font-size: 0.78rem;
+  font-style: italic;
+  color: #d8a567;
+}
+
 .vp-betel-note {
   margin: 2px 0 0;
   font-size: 0.84rem;

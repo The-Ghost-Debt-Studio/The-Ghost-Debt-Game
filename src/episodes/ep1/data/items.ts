@@ -69,23 +69,23 @@ export const ITEMS: Record<string, ItemInfo> = {
   },
   clock_pendulum: {
     name: "Sok’s brass clock pendulum",
-    note: "Hauled from the brick well tangled in wet black hair. Fits the clock stopped at 20:12 in the parlour.",
+    note: "Hauled from the brick well tangled in wet black hair and white silk thread. Fits the clock stopped at 20:12 in the parlour.",
   },
   well_water: {
     name: "Bowl of cold well water",
-    note: "Drawn from the family well. Cool water for the land guardian’s shrine.",
+    note: "Drawn cool from the brick shaft where someone drowned. Check the monks’ ritual note to judge where it belongs.",
   },
   sacred_thread: {
     name: "White cotton thread",
-    note: "Undyed sai sin cotton coil from the kitchen house for the ancestral stupas.",
+    note: "Undyed sai sin cotton coil from the kitchen house. Check the monks’ ritual note to judge where it belongs.",
   },
   ward_marigold: {
     name: "Marigold offering dish",
-    note: "Fresh blossoms in a brass saucer for the ruined first house hearth.",
+    note: "Fresh golden blossoms in a brass saucer. Check the monks’ ritual note to judge where it belongs.",
   },
   torn_drawing_half: {
     name: "Torn half of Mother’s drawing",
-    note: "Recovered from the servants’ hut: Right — areca nuts. Front — incense.",
+    note: "Recovered from the servants’ hut: Right — areca nuts. Front — incense. Pencilled «ច» on the corner.",
   },
   thorny_bamboo: {
     name: "Thorny bamboo branches",
@@ -94,11 +94,11 @@ export const ITEMS: Record<string, ItemInfo> = {
   // Expanded Episode 1 servant-girl mystery & wellside memorial items (never named in Ep 1)
   tailor_slip: {
     name: "1920 tailor’s alteration slip",
-    note: "1920 receipt pinned to cut white silk. Marked «ច».",
+    note: "Urgent August 1920 receipt from Yay Mey: Kanha’s white silk shortened 11 cm for a slight servant girl marked «ច».",
   },
   white_silk_sash: {
     name: "Damp white silk sash",
-    note: "Pulled from the dark bucket behind the altar. Mud-stained hem stitched «ច».",
+    note: "Pulled from the dark bucket behind the altar. Mud-and-blood-stained hem stitched «ច».",
   },
   yaymey_cabinet_key: {
     name: "Small brass cabinet key",
@@ -106,14 +106,14 @@ export const ITEMS: Record<string, ItemInfo> = {
   },
   household_tally: {
     name: "1920 household account book",
-    note: "Yay Mey’s 1920 ledger. One line blotted past «ច»; margin note reads 01:12.",
+    note: "Yay Mey’s 1920 ledger: «ច» gone Aug 12, weeks before Kanha died; margin confesses the well at 01:12.",
   },
   servant_hairpin: {
     name: "Tarnished silver lotus hairpin",
-    note: "Tarnished silver lotus pin from the attic dress form.",
+    note: "Tarnished silver lotus pin from the 1920 attic dress form. Lay beside the well before dawn.",
   },
   wooden_comb: {
     name: "Carved teak hair comb",
-    note: "Dark with wet hair from the servants’ hut. Cut with «ច» along the spine.",
+    note: "Dark with wet hair beside the village well. Cut with «ច» along the spine.",
   },
 };

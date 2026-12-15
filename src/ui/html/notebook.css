@@ -380,6 +380,33 @@
   margin: 0;
 }
 
+/* "The Woman in White · «ច»" 5-pillar reconstruction spread */
+.notebook-dossier-head {
+  padding: var(--ui-space-4) var(--ui-space-4) var(--ui-space-3) !important;
+  margin-bottom: var(--ui-space-2);
+  border: 1px solid rgb(156 38 26 / 0.34) !important;
+  border-left: 3px solid var(--ui-paper-accent) !important;
+  background: rgb(156 38 26 / 0.045);
+}
+.notebook-dossier-head h2 {
+  margin-top: 0;
+}
+.notebook-dossier-sub {
+  margin: -2px 0 var(--ui-space-2) !important;
+  font-size: var(--ui-caption);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ui-paper-accent);
+  font-weight: 600;
+}
+.notebook-dossier-thread {
+  padding: var(--ui-space-2) var(--ui-space-3) !important;
+  border-bottom: 1px dashed rgb(146 126 94 / 0.28) !important;
+}
+.notebook-dossier-thread p {
+  margin: 0;
+}
+
 .notebook-task-done {
   color: var(--ui-paper-success);
   font-weight: 500;

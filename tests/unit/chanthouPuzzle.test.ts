@@ -9,7 +9,11 @@ import {
   CHANTHOU_FLAGS,
   ChanthouPuzzleProgress,
   HOUSEHOLD_TALLY_DOC,
+  SHRINE_OFFERING_SLIP_DOC,
   TAILOR_SLIP_DOC,
+  TORN_DRAWING_DOC,
+  chanthouStoryThreads,
+  hasAnyChanthouDiscovery,
 } from "@/episodes/ep1/data/chanthouPuzzle";
 import { ITEMS } from "@/episodes/ep1/data/items";
 import { EP1_SKETCHBOOK } from "@/episodes/ep1/data/sketchbook";
@@ -150,9 +154,45 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
     expect(calmRoamer.state).not.toBe("chasing");
   });
 
+  it("tracks the 5-pillar reconstruction spread across all three acts without naming her past «ច»", () => {
+    const { flags, progress } = setup();
+    expect(hasAnyChanthouDiscovery(flags)).toBe(false);
+    expect(chanthouStoryThreads(flags).every((t) => !t.found)).toBe(true);
+
+    progress.takeTailorSlip();
+    expect(hasAnyChanthouDiscovery(flags)).toBe(true);
+    expect(chanthouStoryThreads(flags).find((t) => t.id === "dress")?.found).toBe(true);
+
+    expect(progress.markShrineSlipSeen()).toBe(true);
+    expect(progress.shrineSlipSeen).toBe(true);
+    expect(progress.markShrineSlipSeen()).toBe(false);
+    expect(chanthouStoryThreads(flags).find((t) => t.id === "deception")?.found).toBe(true);
+
+    flags.set("ep1.puzzle.well.hauled", true);
+    expect(chanthouStoryThreads(flags).find((t) => t.id === "well")?.found).toBe(true);
+
+    progress.readAtticTrunkNote();
+    expect(chanthouStoryThreads(flags).find((t) => t.id === "erasure")?.found).toBe(true);
+
+    expect(progress.markStandoffSeen()).toBe(true);
+    expect(progress.standoffSeen).toBe(true);
+    expect(progress.markStandoffSeen()).toBe(false);
+    expect(chanthouStoryThreads(flags).find((t) => t.id === "fear")?.found).toBe(true);
+
+    const threads = chanthouStoryThreads(flags);
+    expect(threads.every((t) => t.found)).toBe(true);
+    expect(threads.map((t) => `${t.title} ${t.text}`).join(" ")).not.toMatch(/Chanthou|ចាន់ធូ/i);
+  });
+
   it("never reveals her full name in Episode 1 documents, items, or sketchbook entries", () => {
-    const text = [...TAILOR_SLIP_DOC, ...HOUSEHOLD_TALLY_DOC, ...ATTIC_TRUNK_NOTE_DOC]
-      .flatMap((p) => [p.title ?? "", p.khmer ?? "", p.text])
+    const text = [
+      ...TAILOR_SLIP_DOC,
+      ...HOUSEHOLD_TALLY_DOC,
+      ...ATTIC_TRUNK_NOTE_DOC,
+      ...SHRINE_OFFERING_SLIP_DOC,
+      ...TORN_DRAWING_DOC,
+    ]
+      .flatMap((p) => [p.title ?? "", p.titleKm ?? "", p.khmer ?? "", p.text, p.textKm ?? ""])
       .concat(
         [
           "tailor_slip",
@@ -161,6 +201,7 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
           "household_tally",
           "servant_hairpin",
           "wooden_comb",
+          "torn_drawing_half",
         ].flatMap((id) => [ITEMS[id]?.name ?? "", ITEMS[id]?.note ?? ""]),
       )
       .concat(

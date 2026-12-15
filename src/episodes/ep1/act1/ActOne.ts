@@ -76,6 +76,7 @@ import { Trapdoor, TRAPDOOR_MESH } from "./Trapdoor";
 import { loadHutComb } from "../village/hutComb";
 import { ChanthouClues } from "../village/ChanthouClues";
 import { ChanthouPuzzle } from "../village/ChanthouPuzzle";
+import { CHANTHOU_FLAGS } from "../data/chanthouPuzzle";
 import { buildIncenseBurners } from "./incenseBurners";
 import { addKitchenMatches, clearGalleryDoorway } from "./houseAccess";
 import { houseBetween } from "../data/houseSight";
@@ -189,6 +190,8 @@ export class ActOne {
   private readonly survivalUi = new SurvivalOverlay();
 
   private resolutionDelay = 0;
+  private preDawnEntered = false;
+  private postMemorialDelay = 0;
   private ghostsLaid = false;
   private running = false;
   private lowMist: LowGroundMist | null = null;
@@ -1678,10 +1681,33 @@ export class ActOne {
     }
     if (game.flags.get("ep1.seal1.broken", false)) {
       this.layGhosts();
-      this.resolutionDelay += dt;
-      if (game.flags.get("ep1.resolution.started", false) || this.resolutionDelay >= 12) {
+      if (game.flags.get("ep1.resolution.started", false)) {
         void this.resolution.begin();
         return;
+      }
+      const wantsPreDawnWell =
+        game.flags.get("ep1.village.puzzlesActive", false) &&
+        !game.flags.get(CHANTHOU_FLAGS.appeased, false);
+      if (wantsPreDawnWell) {
+        this.resolutionDelay += dt;
+        const alreadyPreDawn = game.flags.get("ep1.predawn.active", false);
+        if (!this.preDawnEntered && (alreadyPreDawn || this.resolutionDelay >= 9.5)) {
+          this.enterPreDawn(alreadyPreDawn);
+        }
+      } else if (this.preDawnEntered) {
+        if (this.chanthouPuzzle.preDawnApparitionDone) {
+          this.postMemorialDelay += dt;
+          if (this.postMemorialDelay >= 1.8) {
+            void this.resolution.begin();
+            return;
+          }
+        }
+      } else {
+        this.resolutionDelay += dt;
+        if (this.resolutionDelay >= 12) {
+          void this.resolution.begin();
+          return;
+        }
       }
     }
 
@@ -1693,11 +1719,11 @@ export class ActOne {
     this.betel.update(dt);
     this.beats.update(dt);
     this.investigation.update(dt);
-    this.walker.update(dt);
+    if (!this.ghostsLaid) this.walker.update(dt);
     this.desk.update(dt);
     this.clues.update();
     this.chanthouPuzzle.update(dt);
-    if (!this.escape.active) this.hunt.update(dt);
+    if (!this.ghostsLaid && !this.escape.active) this.hunt.update(dt);
     this.chest.update(dt);
     this.escape.update(dt);
     this.ritual.update(dt);
@@ -1707,8 +1733,10 @@ export class ActOne {
       this.betel.uiOpen ||
       this.chanthouPuzzle.modalOpen ||
       this.investigation.puzzleOpen;
-    this.horror.update(dt, modalOpen || this.escape.active || this.krasue.brain.engaged);
-    this.krasue.update(dt, this.horror.active || modalOpen || this.escape.active, modalOpen);
+    if (!this.ghostsLaid) {
+      this.horror.update(dt, modalOpen || this.escape.active || this.krasue.brain.engaged);
+      this.krasue.update(dt, this.horror.active || modalOpen || this.escape.active, modalOpen);
+    }
     this.hintGuide.update(dt, !this.horror.active && !this.krasue.brain.hunting);
     this.soundscape.update(dt);
 
@@ -1866,12 +1894,43 @@ export class ActOne {
     this.walker.layToRest();
     this.hunt.layToRest();
     this.horror.layToRest();
+    this.chanthouPuzzle.stopHostileHaunts();
     this.neakTa.setEnabled(false);
+  }
+
+  /**
+   * Quiet Pre-Dawn interlude (~05:15 AM) right after breaking the First Seal:
+   * rain eases, thunder stops, every hostile haunt is gone, and Sora walks out in peace
+   * to lay the girl in white’s sash, keepsake, and one stick of incense beside the brick well.
+   */
+  private enterPreDawn(restoring = false): void {
+    if (this.preDawnEntered) return;
+    this.preDawnEntered = true;
+    const g = this.game;
+    g.flags.set("ep1.predawn.active", true);
+    g.flags.set("ep1.clock", "05:15");
+    this.rainBaseRate = 0;
+    this.rain.system.stop();
+    this.drips.stop();
+    this.rainSound?.stop();
+    this.score.pressure(0);
+    this.survivalAudio.stop();
+    this.chaseMusic.stop();
+    this.lights.storm.hold = 0;
+    g.wind.base = 0.14;
+    g.wind.calm = 0;
+    g.wind.tension = 0;
+    this.clock.announce("05:15", t("clock.label.predawn"), !restoring);
+    const hasKeepsake = g.inventory.has("servant_hairpin") || g.inventory.has("wooden_comb");
+    g.hints.show(hasKeepsake ? "note.preDawnWell" : "note.preDawnAttic", 8);
+    this.objectivesDirty = true;
+    if (!restoring) void this.beats.saveProgress();
   }
 
   private dawn(): void {
     const g = this.game;
     this.layGhosts();
+    this.chanthouPuzzle.stopForDawn();
     this.rain.system.stop();
     this.drips.stop();
     this.rainSound?.stop();
@@ -1977,6 +2036,10 @@ export class ActOne {
     this.escape.stop();
     this.horror.stop();
     this.ritual.resetActive();
+    this.resolutionDelay = 0;
+    this.preDawnEntered = false;
+    this.postMemorialDelay = 0;
+    this.ghostsLaid = false;
 
     // 2. Restore durable flags, inventory, sketchbook, lamp, incense & clock from checkpoint snapshot
     g.resumedSave = structuredClone(saved);

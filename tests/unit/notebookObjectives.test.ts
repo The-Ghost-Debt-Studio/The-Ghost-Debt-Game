@@ -48,9 +48,11 @@ it("tracks the new village puzzle chain from sealed gate through well, wards, an
   flags.set("ep1.puzzle.ward.ruin", true);
   expect(currentObjective(flags, items).title).toBe("Find Yay Mey’s 1920 ledger");
   flags.set("ep1.chanthou.yaymeyBox", true);
-  expect(currentObjective(flags, items).title).toBe("Uncover & quiet the white-dress spirit");
-  flags.set("ep1.chanthou.appeased", true);
   expect(currentObjective(flags, items).title).toBe("Set the stopped clock");
   flags.set("ep1.puzzle.clock.solved", true);
   expect(currentObjective(flags, items).title).toBe("Keep the midnight vigil");
+  flags.set("ep1.seal1.broken", true);
+  expect(currentObjective(flags, items).title).toBe("Before dawn · Honor the girl in white");
+  flags.set("ep1.chanthou.appeased", true);
+  expect(currentObjective(flags, items).title).toBe("Wait for dawn by the coffin");
 });

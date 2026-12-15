@@ -94,37 +94,37 @@ export const PUZZLE_SPOTS = {
   hallClock: [-3.09, -13.5] as const,
 } as const;
 
-/** Readable bilingual ritual note left on the monks' table describing the 3 compound wards & incense counts. */
+/** Readable bilingual ritual note left on the monks' table teaching Khmer folklore deduction rules for the 3 wards. */
 export const WARD_GUIDE_DOC: readonly DocumentPage[] = [
   {
-    title: "Monks’ Ritual Note · The Three Compound Wards",
-    titleKm: "កំណត់ត្រាពិធីរបស់លោកសង្ឃ · ការការពាររបងទាំងបី",
+    title: "Monks’ Ritual Note · The Three Offerings",
+    titleKm: "កំណត់ត្រាពិធីរបស់លោកសង្ឃ · អត្ថន័យនៃតង្វាយទាំងបី",
     text:
       "Left by the elder monks after the evening blessing for the Chea household:\n\n" +
-      "Before midnight deepens, three places around the farmstead must receive their proper offerings to keep the compound ward intact:\n\n" +
-      "• Neak Ta Shrine (inside the south gate, beside the well): offer cool water drawn from the family well.\n" +
-      "• Ancestral Stupas (north-west behind the house): offer undyed white cotton thread (sai sin) from the kitchen house to bind the family bloodline.\n" +
-      "• Ruined Hearth (north, straight behind the house): offer golden marigolds from the front yard to appease the nameless soul left outside.",
+      "Before midnight deepens, three places around the farmstead must each receive the offering that answers its nature:\n\n" +
+      "• Cool water drawn from the earth’s well — cools the wrath of the fierce land guardian who watches the threshold of the farmstead.\n" +
+      "• Undyed white cotton thread (sai sin) from the kitchen house — binds together the bloodline elders resting behind the home.\n" +
+      "• Golden marigolds from the front yard — bring quiet mercy to a forgotten outsider who died away from the family hearth.",
     textKm:
       "លោកសង្ឃចាស់ទុំបានទុកកំណត់ត្រានេះក្រោយសូត្រមន្តល្ងាចសម្រាប់គ្រួសារជា៖\n\n" +
-      "មុនពេលកណ្ដាលអធ្រាត្រ ទីតាំងទាំងបីជុំវិញបរិវេណផ្ទះត្រូវតែរៀបចំតង្វាយឱ្យបានត្រឹមត្រូវ ដើម្បីរក្សារបងការពារឱ្យរឹងមាំ៖\n\n" +
-      "• ខ្ទមអ្នកតា (ខាងក្នុងខ្លោងទ្វារខាងត្បូង ក្បែរអណ្ដូង)៖ ថ្វាយទឹកត្រជាក់ដែលដងពីអណ្ដូងគ្រួសារ។\n" +
-      "• ចេតិយដូនតា (ទិសពាយ័ព្យ ក្រោយផ្ទះ)៖ ដាក់អំបោះកប្បាសស (សីមា) ពីផ្ទះបាយ ដើម្បីចងខ្សែស្រឡាយគ្រួសារ។\n" +
-      "• ចង្ក្រានផ្ទះចាស់ (ទិសខាងជើង ត្រង់ក្រោយផ្ទះ)៖ ដាក់ផានផ្កាដាវរៀងពណ៌មាសពីទីធ្លាមុខផ្ទះ ជូនដល់ព្រលឹងគ្មានឈ្មោះដែលគេទុកនៅខាងក្រៅ។",
+      "មុនពេលកណ្ដាលអធ្រាត្រ ទីតាំងទាំងបីជុំវិញបរិវេណផ្ទះត្រូវទទួលតង្វាយដែលសមនឹងធម្មជាតិរបស់វា៖\n\n" +
+      "• ទឹកត្រជាក់ដងពីអណ្ដូងដី — សម្រាប់បន្សាបកំហឹងអ្នកការពារទឹកដីដែលឃ្លាំមើលច្រកចូលភូមិដ្ឋាន។\n" +
+      "• អំបោះកប្បាសស (សីមា) ពីផ្ទះបាយ — សម្រាប់ចងខ្សែស្រឡាយឈាមជ័រដូនតាដែលសម្រាកនៅក្រោយផ្ទះ។\n" +
+      "• ផ្កាស្បៃរឿងពណ៌មាសពីទីធ្លាមុខផ្ទះ — សម្រាប់ផ្ដល់មេត្តាដល់ព្រលឹងអ្នកក្រៅដែលត្រូវគេបំភ្លេចនៅក្រៅចង្ក្រានផ្ទះ។",
   },
   {
-    title: "The Rule of Incense Sticks",
-    titleKm: "ច្បាប់អំពីចំនួនធូប",
+    title: "The Law of Incense Sticks",
+    titleKm: "ច្បាប់អំពីចំនួនសរសៃធូប",
     text:
-      "Never confuse the count of incense sticks when lighting each ward:\n\n" +
-      "• Three sticks (3) honour sacred land guardians (the Neak Ta) and respected family elders (the Ancestral Stupas).\n" +
-      "• Two sticks (2) are an incomplete offering—never light two at any shrine.\n" +
-      "• One stick (1) belongs only to the unquiet wandering dead outside the house (the Ruined Hearth). Never light three sticks there—only one.",
+      "Match the stick count to whom the place belongs — never confuse the honoured dead with the unmourned:\n\n" +
+      "• Three sticks (3) honour the Triple Gem, sacred land guardians, and respected bloodline ancestors.\n" +
+      "• Two sticks (2) are an incomplete rite — never light two at any shrine.\n" +
+      "• One stick (1) belongs solely to a wandering, unquiet soul who died a bad death outside the family and never received a funeral. Never light three for the unmourned, nor one for a sacred guardian.",
     textKm:
-      "កុំច្រឡំចំនួនសរសៃធូបពេលអុជនៅតាមកន្លែងនីមួយៗឱ្យសោះ៖\n\n" +
-      "• ធូបបីសរសៃ (៣) សម្រាប់គោរពអ្នកការពារទឹកដីដ៏ពិសិដ្ឋ (ខ្ទមអ្នកតា) និងដូនតាគ្រួសារ (ចេតិយដូនតា)។\n" +
-      "• ធូបពីរសរសៃ (២) ជាតង្វាយមិនពេញលេញ — កុំអុជពីរសរសៃនៅទីណាឡើយ។\n" +
-      "• ធូបមួយសរសៃ (១) សម្រាប់តែព្រលឹងវង្វេងនៅខាងក្រៅផ្ទះប៉ុណ្ណោះ (ចង្ក្រានផ្ទះចាស់)។ កុំអុជបីសរសៃនៅទីនោះ — ត្រូវអុជតែមួយសរសៃគត់។",
+      "ត្រូវរើសចំនួនសរសៃធូបឱ្យសមនឹងម្ចាស់ទីតាំង — កុំច្រឡំអ្នកគួរគោរព និងអ្នកគ្មានបុណ្យសពឱ្យសោះ៖\n\n" +
+      "• ធូបបីសរសៃ (៣) សម្រាប់គោរពព្រះរតនត្រ័យ អ្នកការពារទឹកដីដ៏ពិសិដ្ឋ និងដូនតាក្នុងខ្សែឈាម។\n" +
+      "• ធូបពីរសរសៃ (២) ជាពិធីមិនពេញលេញ — កុំអុជពីរសរសៃនៅទីណាឡើយ។\n" +
+      "• ធូបមួយសរសៃ (១) សម្រាប់តែព្រលឹងវង្វេងដែលស្លាប់តៃហោងនៅក្រៅគ្រួសារ និងគ្មានពិធីបុណ្យសព។ កុំអុជបីសរសៃជូនព្រលឹងគ្មានបុណ្យ ហើយកុំអុជមួយសរសៃថ្វាយអ្នកតាឡើយ។",
   },
 ];
 

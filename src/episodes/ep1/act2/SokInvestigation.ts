@@ -1,15 +1,26 @@
+import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { Game } from "@/core/Game";
-import { language } from "@/data/strings";
+import { language, t } from "@/data/strings";
 import { storyClock } from "@/ui/html/StoryUi";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { DocumentReader } from "@/ui/html/DocumentReader";
 import { GramophoneGovernor } from "./GramophoneGovernor";
 import { GramophonePuzzleScreen } from "./GramophonePuzzleScreen";
 import type { SokRoomModels } from "./SokRoomModels";
-import { JOURNAL_A, SOK_RECORDING, SOK_WALL_CLUES } from "../data/investigation";
+import {
+  GRAMOPHONE_PASSWORD,
+  JOURNAL_A,
+  SOK_RECORDING,
+  SOK_WALL_CLUES,
+  checkGramophonePassword,
+} from "../data/investigation";
 import { SOK_RECORDING_LINES, villageSpeakerName } from "../data/villageDialogue";
 import { GramophoneAudio } from "../audio/GramophoneAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
+
+/** The painted wood wall boards behind Uncle Sok's gramophone, as the house model names them. */
+const STUDY_BOARDS = "M_ep1_colonial_room_boards.001";
+const SOLVED_DIGITS = [...GRAMOPHONE_PASSWORD].map(Number) as [number, number, number, number];
 
 /** A2-03–05: journal discovery → supernatural record → sustained speed correction → key clue. */
 export class SokInvestigation {
@@ -27,6 +38,7 @@ export class SokInvestigation {
   private paragraphAt = 0;
   private messagePlaying = false;
   private puzzleScreen: GramophonePuzzleScreen | null = null;
+  private cipherDigits: [number, number, number, number] = [0, 0, 0, 0];
 
   constructor(
     private readonly game: Game,
@@ -35,6 +47,8 @@ export class SokInvestigation {
     private readonly voice: VillageVoice | null = null,
   ) {
     this.governor = new GramophoneGovernor(game.flags);
+    if (this.governor.solved) this.cipherDigits = [...SOLVED_DIGITS];
+    models.setCipherState(this.cipherDigits, this.governor.solved);
     game.interaction.remove("interact_gramophone");
     game.interaction.add("interact_gramophone", models.gramophoneMeshes);
     if (!game.flags.get("ep1.journal.plankOpen", false))
@@ -212,8 +226,8 @@ export class SokInvestigation {
       if (!game.flags.get("ep1.journal.found", false))
         return game.hints.show("note.gramophoneQuiet", 5);
       if (!this.started) return;
-      game.inspectObject(this.models.gramophone.position.add(new Vector3(0, 1.05, 0.1)), 0.6);
       if (this.governor.solved) {
+        game.inspectObject(this.models.gramophone.position.add(new Vector3(0, 1.05, 0.1)), 0.6);
         if (!this.messagePlaying) this.playMessage();
       } else {
         this.audio.start();
@@ -234,7 +248,8 @@ export class SokInvestigation {
   }
 
   private finishGramophoneSolved(): void {
-    this.puzzleScreen?.notifySolved();
+    this.cipherDigits = [...SOLVED_DIGITS];
+    this.models.setCipherState(this.cipherDigits, true);
     this.closePuzzle();
     this.game.hints.hide();
     this.game.flags.set("ep1.clock", "01:15");
@@ -245,6 +260,7 @@ export class SokInvestigation {
   private openPuzzle(): void {
     if (this.puzzleScreen) return;
     const g = this.game;
+    g.stopInspecting();
     g.cutscene = true;
     g.gated.holdStill = true;
     g.gated.holdLook = true;
@@ -252,31 +268,56 @@ export class SokInvestigation {
     g.sketchbook?.close();
     g.input.clear();
     g.hints.hide();
+
+    const clues = SOK_WALL_CLUES.map((c) => ({
+      roman: c.roman,
+      found: g.flags.get(c.flag, false),
+      text: t(`puzzle.gramophone.wallClue${c.index}` as const),
+    }));
+    const wall = g.scene.getMaterialByName(STUDY_BOARDS) as PBRMaterial | null;
+    let solved = false;
+
     // Create the modal BEFORE releasing pointer lock so `Game.nothingOpen()` sees `.gp-screen` immediately.
-    this.puzzleScreen = new GramophonePuzzleScreen({
-      getSolved: () => this.governor.solved,
-      getFoundWallClues: () => SOK_WALL_CLUES.map((c) => g.flags.get(c.flag, false)),
-      onSolve: () => {
-        if (this.governor.solveNow()) {
+    this.puzzleScreen = new GramophonePuzzleScreen(g.scene.getEngine(), {
+      digits: this.cipherDigits,
+      clues,
+      wall,
+      show: (scene) => g.showCloseUp(scene),
+      onClick: () => this.playMechanicalClick("tick"),
+      onTry: (digits) => {
+        const res = checkGramophonePassword(digits.join(""));
+        if (!res.solved) {
+          this.playMechanicalClick("error");
+          return {
+            ok: false,
+            message:
+              res.matchedCount > 0
+                ? t("puzzle.gramophone.wrongCode", { n: res.matchedCount })
+                : t("puzzle.gramophone.refuses"),
+          };
+        }
+        solved = true;
+        this.playMechanicalClick("lock");
+        return { ok: true, message: "" };
+      },
+      onClose: (digits) => {
+        this.puzzleScreen = null;
+        this.cipherDigits = digits;
+        this.models.setCipherState(digits, solved || this.governor.solved);
+        g.cutscene = false;
+        g.gated.holdStill = false;
+        g.gated.holdLook = false;
+        if (solved && this.governor.solveNow()) {
+          g.inspectObject(this.models.gramophone.position.add(new Vector3(0, 1.05, 0.1)), 0.6);
           this.finishGramophoneSolved();
         }
       },
-      onStepBack: () => {
-        this.closePuzzle();
-        g.stopInspecting();
-      },
-      playClick: (kind) => this.playMechanicalClick(kind),
     });
     document.exitPointerLock?.();
   }
 
   closePuzzle(): void {
-    if (!this.puzzleScreen) return;
-    this.puzzleScreen.close();
-    this.puzzleScreen = null;
-    this.game.cutscene = false;
-    this.game.gated.holdStill = false;
-    this.game.gated.holdLook = false;
+    this.puzzleScreen?.close();
   }
 
   /** Re-syncs gramophone audio, cipher UI, wall board, and governor to the restored checkpoint. */
@@ -291,6 +332,8 @@ export class SokInvestigation {
     this.savingIn = -1;
     this.entries.length = 0;
     this.governor.resetFromFlags();
+    this.cipherDigits = this.governor.solved ? [...SOLVED_DIGITS] : [0, 0, 0, 0];
+    this.models.setCipherState(this.cipherDigits, this.governor.solved);
 
     const g = this.game;
     const plankOpen = g.flags.get("ep1.journal.plankOpen", false);

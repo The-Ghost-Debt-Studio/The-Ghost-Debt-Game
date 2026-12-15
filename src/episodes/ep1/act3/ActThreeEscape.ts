@@ -11,6 +11,7 @@ import { ep1AudioUrls, type VillageAudio } from "../audio/VillageAudio";
 import type { SurvivalAudio } from "../audio/SurvivalAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
 import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
+import { CHANTHOU_FLAGS } from "../data/chanthouPuzzle";
 import type { NeakTa } from "../entities/NeakTa";
 import { gutter } from "@/shared/motion/flicker";
 import { easeBetween } from "@/shared/motion/spring";
@@ -104,7 +105,18 @@ export class ActThreeEscape {
       villageAudio,
       () => {
         this.survivalAudio?.playRelievedExhale(1.0);
+        this.game.flags.set(CHANTHOU_FLAGS.standoffSeen, true);
+        const written = new Set([
+          ...(this.game.sketchbook?.written ?? []),
+          ...this.game.flags.get("sketchbook.written", "").split(",").filter(Boolean),
+          "SB-C12",
+        ]);
+        this.game.flags.set("sketchbook.written", [...written].join(","));
+        if (this.game.sketchbook && !this.game.sketchbook.written.has("SB-C12")) {
+          this.game.sketchbook.restore(["SB-C12"]);
+        }
         this.say("E1-A3-ESC-2");
+        void this.saveProgress();
       },
     );
 

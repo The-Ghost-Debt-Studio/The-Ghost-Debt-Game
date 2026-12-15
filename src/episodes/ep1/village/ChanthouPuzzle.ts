@@ -394,6 +394,53 @@ export class ChanthouPuzzle {
     return this.activeReader !== null;
   }
 
+  /** True once the wellside memorial has been laid and her peaceful farewell apparition has dissolved. */
+  get preDawnApparitionDone(): boolean {
+    return this.progress.appeased && !this.wellApparitionActive;
+  }
+
+  /** Ends all hostile scares immediately when the First Seal breaks, leaving the quiet Pre-Dawn memorial intact. */
+  stopHostileHaunts(): void {
+    this.washSurgeTimer = 0;
+    this.washGlimpseTimer = 0;
+    this.loomClackTimer = 0;
+    this.loomStairGhostTimer = 0;
+    this.yaymeyHauntActive = false;
+    this.atticHauntArmed = false;
+    this.atticHauntActive = false;
+    if (!this.wellApparitionActive) {
+      this.apparition?.setPresence(0);
+      if (this.ghostKey) this.ghostKey.intensity = 0;
+      if (this.ghostRim) this.ghostRim.intensity = 0;
+    }
+    if (this.lights && this.wasChillingWick) {
+      this.lights.wick = 1;
+      this.wasChillingWick = false;
+    }
+  }
+
+  /** Silences every reader, Foley sound, light, and apparition cleanly before 5:30 AM Golden Dawn. */
+  stopForDawn(): void {
+    if (this.activeReader) {
+      this.activeReader.close();
+      this.activeReader = null;
+      this.game.cutscene = false;
+      this.game.gated.holdStill = false;
+      this.game.gated.holdLook = false;
+    }
+    for (const s of this.liveSounds) {
+      s.stop();
+      s.dispose();
+    }
+    this.liveSounds.clear();
+    this.wellApparitionActive = false;
+    this.wellApparitionTimer = 0;
+    this.stopHostileHaunts();
+    this.apparition?.setPresence(0);
+    if (this.ghostKey) this.ghostKey.intensity = 0;
+    if (this.ghostRim) this.ghostRim.intensity = 0;
+  }
+
   private get handsFree(): boolean {
     const g = this.game;
     return (
@@ -2924,7 +2971,8 @@ export class ChanthouPuzzle {
     }
 
     if (id === "interact_wash_sash") {
-      const res = p.tryTakeWashSash(this.vigil.lamp.state === "open");
+      const postSeal = g.flags.get("ep1.seal1.broken", false);
+      const res = p.tryTakeWashSash(!postSeal && this.vigil.lamp.state === "open");
       if (res === "lamp_lit_warning") {
         this.washSurgeTimer = 1.05;
         this.playFoley("bucketSlap", this.washBucketPos, 0.88, "threat");
@@ -2964,10 +3012,12 @@ export class ChanthouPuzzle {
       if (res === "cleared") {
         this.clearLoomWebPhysical();
         this.playFoley("silkSnap", webPos, 0.85, "sfx");
-        // Surprise real Preay apparition standing briefly at the top of the dark attic stairs!
-        this.loomStairGhostTimer = 0.001;
-        this.loomStairGhostPlaced = false;
-        this.loomStairStepped = false;
+        if (!g.flags.get("ep1.seal1.broken", false)) {
+          // Surprise real Preay apparition standing briefly at the top of the dark attic stairs!
+          this.loomStairGhostTimer = 0.001;
+          this.loomStairGhostPlaced = false;
+          this.loomStairStepped = false;
+        }
         g.hints.show("note.loomWebCleared", 5.5);
         void this.saveProgress();
       }
@@ -2990,10 +3040,12 @@ export class ChanthouPuzzle {
       this.openDoc(this.tallyReader, () => {
         if (res === "opened") {
           g.hints.show("note.yaymeyBoxOpened", 6);
-          this.yaymeyHauntActive = true;
-          this.yaymeyHauntTimer = 0;
-          this.yaymeyKnockPlayed = false;
-          this.yaymeyGhostPlaced = false;
+          if (!g.flags.get("ep1.seal1.broken", false)) {
+            this.yaymeyHauntActive = true;
+            this.yaymeyHauntTimer = 0;
+            this.yaymeyKnockPlayed = false;
+            this.yaymeyGhostPlaced = false;
+          }
         }
       });
       return;
@@ -3005,7 +3057,9 @@ export class ChanthouPuzzle {
         this.atticHairpinNode?.setEnabled(false);
         this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.58, 1.1);
         this.queueEntry("SB-C9");
-        if (!p.atticHauntSurvived) this.atticHauntArmed = true;
+        if (!p.atticHauntSurvived && !g.flags.get("ep1.seal1.broken", false)) {
+          this.atticHauntArmed = true;
+        }
         void this.saveProgress();
       }
       g.hints.show("note.atticDummyTaken", 5.5);
@@ -3019,7 +3073,11 @@ export class ChanthouPuzzle {
       }
       this.openDoc(this.trunkReader, () => {
         g.hints.show("note.atticTrunkNote", 5.5);
-        if (this.progress.atticDummyTaken && !this.progress.atticHauntSurvived) {
+        if (
+          this.progress.atticDummyTaken &&
+          !this.progress.atticHauntSurvived &&
+          !g.flags.get("ep1.seal1.broken", false)
+        ) {
           this.beginAtticRafterHaunt();
         }
       });
@@ -3028,8 +3086,14 @@ export class ChanthouPuzzle {
 
     if (id === "interact_well_memorial") {
       if (p.appeased) return;
-      if (!p.atticDummyTaken && !p.atticNoteRead) {
-        g.hints.show("note.wellMemorialNeedAttic", 5.5);
+      const sealBroken = g.flags.get("ep1.seal1.broken", false);
+      if (!sealBroken) {
+        if (!p.atticDummyTaken && !p.atticNoteRead && !g.inventory.has("wooden_comb")) {
+          g.hints.show("note.wellMemorialNeedAttic", 5.5);
+        } else {
+          this.villageAudio?.play("wellSplash", new Vector3(-9.5, -0.4, 33.0), 0.72, 0.76);
+          g.hints.show("note.wellMemorialWaitSeal", 6.5);
+        }
         return;
       }
       const res = p.tryOfferAtWell();
@@ -3064,14 +3128,15 @@ export class ChanthouPuzzle {
   update(dt: number): void {
     const g = this.game;
     const feet = g.player.feet;
+    const postSeal = g.flags.get("ep1.seal1.broken", false);
     let desiredWick = 1;
 
     // 2. Funeral Store Room behind Altar: dark-water ripples, creeping footprints & coffin-side peripheral glimpse
     if (this.washSurgeTimer > 0) {
       this.washSurgeTimer = Math.max(0, this.washSurgeTimer - dt);
-      desiredWick = Math.min(desiredWick, 0.14);
+      if (!postSeal) desiredWick = Math.min(desiredWick, 0.14);
     }
-    if (!this.progress.washSashTaken) {
+    if (!this.progress.washSashTaken && !postSeal) {
       const inStoreRoom =
         Math.abs(feet.y - 2.5) < 0.85 &&
         feet.x > -2.95 &&
@@ -3187,7 +3252,7 @@ export class ChanthouPuzzle {
         s.node.rotation.y = s.baseRotY + Math.sin(this.loomWebTime * 0.8 + s.phase) * s.amp * 0.6;
       }
     }
-    if (inLoomRoom && !this.loomClackPlayed && !this.progress.loomWebCleared) {
+    if (!postSeal && inLoomRoom && !this.loomClackPlayed && !this.progress.loomWebCleared) {
       this.loomClackPlayed = true;
       this.loomClackTimer = 0.001;
       this.playFoley("loomClack", new Vector3(3.95, 3.25, -18.27), 0.86, "threat");
@@ -3288,7 +3353,13 @@ export class ChanthouPuzzle {
 
     // 5. Attic: turning ruffled collar/tag behind Sora's back + Rafter Stalker lamp-off freeze obstacle
     const inAttic = feet.y > 4.65;
-    if (inAttic && this.atticHauntArmed && !this.atticDummyTurned && this.atticDummyNode) {
+    if (
+      !postSeal &&
+      inAttic &&
+      this.atticHauntArmed &&
+      !this.atticDummyTurned &&
+      this.atticDummyNode
+    ) {
       const dummyPos = this.atticDummyNode.getAbsolutePosition();
       const toDummy = dummyPos.subtract(g.camera.globalPosition).normalize();
       const dot = Vector3.Dot(g.camera.getForwardRay().direction, toDummy);
@@ -3373,7 +3444,7 @@ export class ChanthouPuzzle {
     }
 
     // 6. Brick Village Well: deep shaft splashes before appeasement + Silent Appeasement Apparition
-    if (!this.progress.appeased) {
+    if (!this.progress.appeased && !postSeal) {
       const wellDist = Math.hypot(
         feet.x - CHANTHOU_SPOTS.wellMemorial[0],
         feet.z - CHANTHOU_SPOTS.wellMemorial[2],

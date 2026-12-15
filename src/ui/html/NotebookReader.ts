@@ -411,6 +411,8 @@ export class NotebookReader {
       const article = document.createElement("article");
       if (entry.section === "people") article.className = "notebook-person-card";
       if (entry.id === "live:checkpoint") article.className = "notebook-checkpoint-card";
+      if (entry.id === "live:servant:head") article.className = "notebook-dossier-head";
+      else if (entry.id.startsWith("live:servant:")) article.className = "notebook-dossier-thread";
 
       if (entry.section === "people" && entry.heading) {
         // Authentic archival character dossier header (calligraphic monogram crest — zero AI art).
@@ -419,7 +421,10 @@ export class NotebookReader {
         const crest = document.createElement("div");
         crest.className = "notebook-person-crest";
         crest.setAttribute("aria-hidden", "true");
-        crest.textContent = entry.heading.charAt(0).toUpperCase();
+        crest.textContent =
+          entry.id === "P-SERVANT" && entry.khmer
+            ? entry.khmer
+            : entry.heading.charAt(0).toUpperCase();
         const meta = document.createElement("div");
         meta.className = "notebook-person-meta";
         const h = document.createElement("h2");
@@ -443,6 +448,12 @@ export class NotebookReader {
         const h = document.createElement("h2");
         h.textContent = entry.heading;
         article.append(h);
+        if (entry.subtitle) {
+          const sub = document.createElement("p");
+          sub.className = "notebook-dossier-sub";
+          sub.textContent = entry.subtitle;
+          article.append(sub);
+        }
       }
 
       const bodyTexts =

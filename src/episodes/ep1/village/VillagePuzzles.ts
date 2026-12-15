@@ -25,7 +25,7 @@ import {
   type WardStationId,
 } from "../data/villagePuzzles";
 import { DocumentReader } from "@/ui/html/DocumentReader";
-import { CHANTHOU_FLAGS } from "../data/chanthouPuzzle";
+import { CHANTHOU_FLAGS, SHRINE_OFFERING_SLIP_DOC } from "../data/chanthouPuzzle";
 import {
   VillagePuzzleModels,
   type BarberRadioRig,
@@ -69,6 +69,10 @@ export class VillagePuzzles {
   private readonly wardGuideReader = new DocumentReader(WARD_GUIDE_DOC, {
     en: "Monks’ Ward Offering Note",
     km: "កំណត់ត្រាការពាររបងរបស់លោកសង្ឃ",
+  });
+  private readonly shrineSlipReader = new DocumentReader(SHRINE_OFFERING_SLIP_DOC, {
+    en: "Scorched Offering Slip · 1920",
+    km: "សំបុត្រថ្វាយដែលឆេះខ្លោច · ១៩២០",
   });
   private lockScreen: GateLockScreen | null = null;
   private readonly models: VillagePuzzleModels;
@@ -159,6 +163,7 @@ export class VillagePuzzles {
     return (
       this.ui.isOpen ||
       this.wardGuideReader.open ||
+      this.shrineSlipReader.open ||
       this.lockScreen !== null ||
       this.clockScreen !== null
     );
@@ -944,6 +949,7 @@ export class VillagePuzzles {
         this.say("E1-V18-WELL-YANKED", { interrupt: true, delaySeconds: 1.35 });
       } else if (pullRes === "hauled") {
         g.flags.set("ep1.puzzle.well.hauled", true);
+        this.recordSketchbookEntry("SB-C1b");
         this.wellDripTimer = 14;
         if (this.wellRig) {
           this.wellRig.pickup.isPickable = false;
@@ -1099,14 +1105,33 @@ export class VillagePuzzles {
             if (total >= WARD_STATIONS.length) {
               g.flags.set("ep1.clue.stupaTime", true);
             }
-            postClose = () => {
-              this.villageAudio?.play("shrinePlace", stPos, 0.88);
+            const revealedShrineSlip =
+              stationId === "neakta" && !g.flags.get(CHANTHOU_FLAGS.shrineSlipSeen, false);
+            if (revealedShrineSlip) {
+              g.flags.set(CHANTHOU_FLAGS.shrineSlipSeen, true);
+              this.recordSketchbookEntry("SB-C11");
+            }
+            const announceSolved = () => {
               if (total >= WARD_STATIONS.length) {
                 this.villageAudio?.play("clockChime", stPos, 0.72);
                 this.callbacks.onMilestoneClock?.("00:30", "The Three Wards");
                 this.say("E1-V29-WARD-ALL");
               } else {
                 this.say(total === 1 ? "E1-V27-WARD-1" : "E1-V28-WARD-2");
+              }
+            };
+            postClose = () => {
+              this.villageAudio?.play("shrinePlace", stPos, 0.88);
+              if (revealedShrineSlip) {
+                this.enterModal((slipDone) => {
+                  this.shrineSlipReader.show(0, () => {
+                    slipDone();
+                    g.hints.show("note.shrineSlipFound", 5.5);
+                    announceSolved();
+                  });
+                });
+              } else {
+                announceSolved();
               }
             };
             void this.saveProgress();
@@ -1145,11 +1170,6 @@ export class VillagePuzzles {
       if (!g.flags.get(CHANTHOU_FLAGS.yaymeyBoxOpened, false)) {
         this.villageAudio?.play("woodCreak", this.clockPos, 0.7);
         g.hints.show("note.clockNeedLedger", 5.5);
-        return;
-      }
-      if (!g.flags.get(CHANTHOU_FLAGS.appeased, false)) {
-        this.villageAudio?.play("woodCreak", this.clockPos, 0.7);
-        g.hints.show("note.clockNeedWell", 5.5);
         return;
       }
 
@@ -1207,6 +1227,19 @@ export class VillagePuzzles {
     }
   }
 
+  private recordSketchbookEntry(id: string): void {
+    const g = this.game;
+    const written = new Set([
+      ...g.flags.get("sketchbook.written", "").split(",").filter(Boolean),
+      ...(g.sketchbook?.written ?? []),
+      id,
+    ]);
+    g.flags.set("sketchbook.written", [...written].join(","));
+    if (g.sketchbook && !g.sketchbook.written.has(id)) {
+      g.sketchbook.restore([id]);
+    }
+  }
+
   private checkWellCollectionComplete(): void {
     const g = this.game;
     const gotPendulum =
@@ -1248,6 +1281,7 @@ export class VillagePuzzles {
     // 1. Close any open modal & clear transient timers
     this.ui.close();
     this.wardGuideReader.close();
+    this.shrineSlipReader.close();
     this.lockScreen?.close();
     this.lockScreen = null;
     this.clockScreen?.close();
@@ -1408,6 +1442,7 @@ export class VillagePuzzles {
   dispose(): void {
     this.ui.dispose();
     this.wardGuideReader.close();
+    this.shrineSlipReader.close();
     this.lockScreen?.close();
     this.clockScreen?.close();
     this.barberRadioSound?.stop();
