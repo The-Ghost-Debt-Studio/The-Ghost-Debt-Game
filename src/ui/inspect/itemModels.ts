@@ -63,6 +63,7 @@ export const INSPECT_PRESETS: Readonly<Record<string, InspectPreset>> = {
   brass_key_bow: { yaw: 0.2, pitch: 0.18, targetSize: 1.9 },
   brass_key_shaft: { yaw: 0.2, pitch: 0.18, targetSize: 1.9 },
   brass_key_bit: { yaw: 0.2, pitch: 0.18, targetSize: 1.9 },
+  caretaker_key: { yaw: 0.2, pitch: 0.18, targetSize: 2.2 },
   iron_crowbar: { yaw: 0.25, pitch: 0.14, targetSize: 2.35 },
   crowbar: { yaw: 0.25, pitch: 0.14, targetSize: 2.35 },
   well_weight: { yaw: 0.38, pitch: 0.22, targetSize: 2.0 },
@@ -236,6 +237,9 @@ class PropBuilder {
         return this.buildKey("brass", 0.075);
       case "brass_key":
         return this.buildKey("brass", 0.115);
+      case "caretaker_key":
+        // Matches the world prop in ep2_world.py: an old Chinese padlock key in brass.
+        return this.buildKey("brass", 0.11);
       case "brass_key_bow":
         return this.buildKeyFragment("bow");
       case "brass_key_shaft":
