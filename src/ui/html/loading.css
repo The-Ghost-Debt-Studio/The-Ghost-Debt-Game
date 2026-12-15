@@ -3,9 +3,6 @@
    brass hurricane lamp, quiet rotating field notes, and a prominent crisp percentage bar. */
 
 .loading-screen {
-  --lamp-x: 50%;
-  --lamp-y: 38%;
-  --lamp-flicker: 1;
   --scene-accent: #df8a42;
   --scene-glow-rgb: 232 146 68;
   --scene-veil: brightness(0.5) saturate(0.76) contrast(1.14) sepia(0.18) blur(6px);
@@ -131,26 +128,66 @@
     linear-gradient(180deg, rgb(2 9 12 / 0.72) 0%, transparent 32%, rgb(2 7 10 / 0.92) 100%);
 }
 
-/* Soft cursor-following warm lamplight glow. */
-.loading-lamp-beam {
-  position: absolute;
-  inset: 0;
-  opacity: calc(0.5 * var(--lamp-flicker));
-  mix-blend-mode: screen;
-  background: radial-gradient(
-    circle 30vmax at var(--lamp-x) var(--lamp-y),
-    rgb(var(--scene-glow-rgb) / 0.18) 0%,
-    rgb(var(--scene-glow-rgb) / 0.06) 38%,
-    transparent 70%
-  );
-}
-
+/* Smoke, rain, dust and the cursor-following lamplight: drawn by a worker thread
+   (loadingCanvas.worker.ts) so it keeps moving while the game builds the scene. */
 .loading-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+}
+
+/* Two banks of low fog drifting across the floor at different speeds. Transform-only
+   animations run on the compositor, so they never stall with the main thread. */
+.loading-fog {
+  position: absolute;
+  left: -30%;
+  width: 160%;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.loading-fog-far {
+  bottom: 4%;
+  height: 46%;
+  opacity: 0.55;
+  background:
+    radial-gradient(ellipse 22% 48% at 18% 62%, rgb(196 196 204 / 0.075), transparent 70%),
+    radial-gradient(ellipse 26% 42% at 52% 70%, rgb(196 196 204 / 0.06), transparent 72%),
+    radial-gradient(ellipse 20% 50% at 84% 58%, rgb(196 196 204 / 0.07), transparent 70%);
+  animation: loading-fog-drift 46s ease-in-out infinite alternate;
+}
+
+.loading-fog-near {
+  bottom: -10%;
+  height: 40%;
+  opacity: 0.7;
+  background:
+    radial-gradient(ellipse 28% 55% at 28% 60%, rgb(176 176 186 / 0.09), transparent 70%),
+    radial-gradient(ellipse 24% 50% at 70% 64%, rgb(176 176 186 / 0.08), transparent 70%);
+  animation: loading-fog-drift-back 31s ease-in-out infinite alternate;
+}
+
+.loading-screen:is([data-scene="pagoda"], [data-scene="drowned"], [data-scene="taxi"])
+  .loading-fog {
+  filter: hue-rotate(160deg) saturate(1.6);
+}
+
+/* The dark presses in and eases off, slowly, like breath. */
+.loading-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 78% 72% at 50% 46%,
+    transparent 46%,
+    rgb(0 0 0 / 0.55) 82%,
+    rgb(0 0 0 / 0.85) 100%
+  );
+  opacity: 0.55;
+  will-change: opacity;
+  animation: loading-breathe 9s ease-in-out infinite;
 }
 
 /* ---------- Minimalist Centered Layout ---------- */
@@ -198,6 +235,15 @@
   text-shadow:
     1.5px 1.5px 0 rgb(0 0 0 / 0.55),
     var(--ui-tape-fringe);
+}
+
+.loading-osd-counter {
+  margin-left: 0.5em;
+  font-weight: 700;
+  font-size: 0.78em;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: rgb(244 244 240 / 0.62);
 }
 
 .loading-osd-dot {
@@ -436,13 +482,27 @@
   background: rgb(230 223 207 / 0.14);
 }
 
+/* A faint breath of light travelling along the wire, forever, so the bar is never still. */
+.loading-progress::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 22%;
+  background: linear-gradient(90deg, transparent, rgb(255 240 214 / 0.32) 50%, transparent);
+  transform: translate3d(-110%, 0, 0);
+  will-change: transform;
+  animation: loading-wire-shimmer 2.8s cubic-bezier(0.45, 0, 0.3, 1) infinite;
+}
+
+/* Full width, slid into place: the JS eases it every frame (transform only, no layout). */
 .loading-progress-fill {
   position: relative;
   height: 100%;
-  width: 0%;
+  width: 100%;
   background: linear-gradient(90deg, var(--ui-accent) 0%, var(--scene-accent) 100%);
   box-shadow: 0 0 10px rgb(var(--scene-glow-rgb) / 0.5);
-  transition: width 160ms ease-out;
+  transform: translate3d(-100%, 0, 0);
+  will-change: transform;
 }
 
 .loading-progress-head {
@@ -453,11 +513,33 @@
   width: 6px;
   background: #fff4dd;
   box-shadow: 0 0 8px rgb(255 216 144 / 0.95);
+  transform-origin: right center;
+  animation: loading-head-pulse 1.6s ease-in-out infinite;
 }
 
 .loading-progress-fill.indeterminate {
   width: 28%;
   animation: loading-progress-slide 1.35s ease-in-out infinite;
+}
+
+/* "Still working": fades in under the bar once a stage has gone quiet for a few seconds. */
+.loading-stall {
+  min-height: 1.3em;
+  margin: 2px 0 0;
+  font: 600 0.78rem / 1.3 var(--ui-font-tape);
+  letter-spacing: 0.08em;
+  color: rgb(230 223 207 / 0.5);
+  opacity: 0;
+  transform: translate3d(0, 3px, 0);
+  transition:
+    opacity 0.6s ease,
+    transform 0.6s ease;
+}
+
+.loading-stall.shown {
+  opacity: 1;
+  transform: none;
+  animation: loading-stall-breathe 3.2s ease-in-out 0.6s infinite;
 }
 
 /* ---------- Animations ---------- */
@@ -537,6 +619,65 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes loading-fog-drift {
+  from {
+    transform: translate3d(-6%, 0, 0);
+  }
+  to {
+    transform: translate3d(6%, -2%, 0);
+  }
+}
+
+@keyframes loading-fog-drift-back {
+  from {
+    transform: translate3d(7%, 0, 0);
+  }
+  to {
+    transform: translate3d(-7%, 1.5%, 0);
+  }
+}
+
+@keyframes loading-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes loading-wire-shimmer {
+  0% {
+    transform: translate3d(-110%, 0, 0);
+  }
+  100% {
+    transform: translate3d(560%, 0, 0);
+  }
+}
+
+@keyframes loading-head-pulse {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scaleX(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1.8);
+  }
+}
+
+@keyframes loading-stall-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
   }
 }
 
@@ -620,16 +761,26 @@
   .loading-lamp-glow,
   .loading-sparks,
   .loading-note.note-swap .loading-note-body,
-  .loading-progress-fill.indeterminate {
+  .loading-progress-fill.indeterminate,
+  .loading-fog,
+  .loading-vignette,
+  .loading-progress::after,
+  .loading-progress-head,
+  .loading-stall.shown {
     animation: none !important;
+  }
+  .loading-progress::after {
+    display: none;
   }
   .loading-screen,
   .loading-lamp-arc,
-  .loading-progress-fill {
+  .loading-progress-fill,
+  .loading-stall {
     transition: none !important;
   }
   .loading-progress-fill.indeterminate {
     width: 100%;
     opacity: 0.45;
+    transform: none;
   }
 }

@@ -1,14 +1,23 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
+import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { limitLightToRange } from "@/render/renderSetup";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { language } from "@/data/strings";
 import type { Game } from "@/core/Game";
 import type { Area } from "@/core/areaLoader";
 import type { VillageLights } from "../act1/VillageLights";
 import type { VillageVoice } from "../audio/VillageVoice";
+import { ep1AudioUrls } from "../audio/VillageAudio";
 import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 import { RitualProgress, RITUAL_SECONDS } from "./RitualProgress";
+import { RitualShadow } from "./RitualShadow";
 import { RelicCraft } from "@/shared/RelicCraft";
 import { CP6_FEET, RITUAL_BURNER } from "../data/ritual";
 import { TENT_FLAME_MESH } from "../data/arrival";
@@ -19,6 +28,9 @@ import { ritualDrone } from "../audio/actThreeSounds";
 import { spiritShriek } from "@/audio/sounds/spiritSounds";
 import { rattlingBreath, seededRandom } from "@/audio/synth";
 import { hallAt } from "../data/funeral";
+import type { NeakTa } from "../entities/NeakTa";
+import { studioBrandTextureUrl } from "../prologue/StudioKhmerLabels";
+import { villageBrandTextureUrl, type VillageBrandId } from "../village/VillageBrandLibrary";
 
 /** A3-07–08. The player keeps mouse look while movement and other interactions are gated. */
 export class FinalRitual {
@@ -39,6 +51,7 @@ export class FinalRitual {
     area: Area,
     private readonly lights: VillageLights,
     private readonly save: () => Promise<unknown>,
+    neakTa: NeakTa,
     private readonly voice: VillageVoice | null = null,
   ) {
     this.progress = new RitualProgress(game.flags, game.inventory);
@@ -53,43 +66,233 @@ export class FinalRitual {
         ? [burner.position.x, burner.position.y - 0.575, burner.position.z + 3.55]
         : hallAt([0, 0, 0]),
     );
-    const brass = craft.mat("ritual_brass", "#93713b", 0.65, 0.7);
-    // A thin rim over the existing main burner provides a precise interaction target.
-    craft.ring(this.burner, "ritual_burner_rim", 0.41, 0.025, [0, 0.575, -3.55], brass);
-    this.token = craft.cylinder(
-      this.burner,
-      "ritual_token",
-      0.095,
-      0.009,
-      [0, 0.587, -3.55],
-      brass,
+    const pbrTex = (
+      name: string,
+      bcUrl: string,
+      nId: VillageBrandId | null,
+      albedoHex: string,
+      roughness: number,
+      metallic: number,
+      bumpLevel = 1.0,
+      clamp = false,
+      doubleSided = false,
+    ): PBRMaterial => {
+      const m = new PBRMaterial(`M_ritual_${name}`, game.scene);
+      const wrap = clamp ? Texture.CLAMP_ADDRESSMODE : Texture.WRAP_ADDRESSMODE;
+      const bc = new Texture(bcUrl, game.scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
+      bc.wrapU = wrap;
+      bc.wrapV = wrap;
+      bc.anisotropicFilteringLevel = 4;
+      m.albedoTexture = bc;
+      if (nId) {
+        const nt = new Texture(
+          villageBrandTextureUrl(nId),
+          game.scene,
+          false,
+          true,
+          Texture.TRILINEAR_SAMPLINGMODE,
+        );
+        nt.wrapU = wrap;
+        nt.wrapV = wrap;
+        nt.level = bumpLevel;
+        m.bumpTexture = nt;
+      }
+      m.albedoColor = Color3.FromHexString(albedoHex).toLinearSpace();
+      m.roughness = roughness;
+      m.metallic = metallic;
+      m.maxSimultaneousLights = 8;
+      if (doubleSided) {
+        m.backFaceCulling = false;
+        m.twoSidedLighting = true;
+      }
+      return m;
+    };
+
+    const brass = pbrTex(
+      "brass",
+      villageBrandTextureUrl("prop_antique_brass_bc"),
+      "prop_antique_brass_n",
+      "#d2b87e",
+      0.38,
+      0.84,
+      1.1,
     );
-    const ember = craft.mat("ritual_ember", "#f2a34b");
-    ember.emissiveColor.set(1, 0.25, 0.025);
-    this.flame = craft.sphere(
-      this.burner,
+    const tokenFace = pbrTex(
+      "khmer_token_face",
+      villageBrandTextureUrl("khmer_bronze_token_bc"),
+      "khmer_bronze_token_n",
+      "#e8dec4",
+      0.34,
+      0.86,
+      1.75,
+      true,
+      true,
+    );
+    tokenFace.clearCoat.isEnabled = true;
+    tokenFace.clearCoat.intensity = 0.16;
+    tokenFace.clearCoat.roughness = 0.24;
+
+    // A cast-bronze dish for the seal, seated in the mouth of the incense bowl. (It was a hoop
+    // made for the old tent's wide burner, and hung in the air round this small one.)
+    const dish = CreateLathe(
+      "ritual_burner_dish",
+      {
+        shape: [
+          [0, -0.03],
+          [0.036, -0.03],
+          [0.04, -0.016],
+          [0.074, -0.006],
+          [0.083, 0.004],
+          [0.0865, 0.006],
+          [0.0855, 0.0095],
+          [0.08, 0.0085],
+          [0.07, -0.001],
+          [0.058, -0.0045],
+          [0, -0.0045],
+        ].map(([r, y]) => new Vector3(r, y, 0)),
+        tessellation: 40,
+        closed: true,
+      },
+      game.scene,
+    );
+    craft.finish(dish, this.burner, [0, 0.587, -3.55], brass);
+
+    // Sculpted Angkorian cast-bronze Khmer seal token seated inside the ritual burner
+    this.token = craft.root("ritual_token", [0, 0.587, -3.55], this.burner);
+    const tokenRim = CreateLathe(
+      "ritual_token_cast_disc",
+      {
+        shape: [
+          new Vector3(0, -0.0045, 0),
+          new Vector3(0.052, -0.0045, 0),
+          new Vector3(0.056, -0.002, 0),
+          new Vector3(0.0565, 0.002, 0),
+          new Vector3(0.053, 0.0052, 0),
+          new Vector3(0.049, 0.0054, 0),
+          new Vector3(0.047, 0.0036, 0),
+          new Vector3(0, 0.0036, 0),
+        ],
+        tessellation: 44,
+        closed: true,
+      },
+      game.scene,
+    );
+    craft.finish(tokenRim, this.token, [0, 0, 0], brass);
+    const tokenSealDisc = CreateDisc(
+      "ritual_token_relief_face",
+      { radius: 0.052, tessellation: 44, sideOrientation: Mesh.DOUBLESIDE },
+      game.scene,
+    );
+    tokenSealDisc.rotation.x = Math.PI / 2;
+    craft.finish(tokenSealDisc, this.token, [0, 0.0052, 0], tokenFace);
+    craft.cylinder(this.token, "ritual_token_lug", 0.016, 0.008, [0, 0, -0.058], brass);
+    craft.ring(this.token, "ritual_token_eye", 0.016, 0.0032, [0, 0.002, -0.065], brass);
+
+    // Sculpted teardrop ritual flame (replaces smooth orange ellipsoid)
+    const ember = craft.mat("ritual_ember", "#f2a34b", 0.2);
+    ember.emissiveColor.set(1, 0.28, 0.03);
+    const flameMesh = CreateLathe(
       "ritual_flame",
-      [0.055, 0.15, 0.055],
-      [0, 0.67, -3.55],
-      ember,
+      {
+        shape: [
+          new Vector3(0, 0, 0),
+          new Vector3(0.024, 0.018, 0),
+          new Vector3(0.034, 0.048, 0),
+          new Vector3(0.025, 0.095, 0),
+          new Vector3(0.012, 0.14, 0),
+          new Vector3(0.003, 0.17, 0),
+          new Vector3(0, 0.185, 0),
+        ],
+        tessellation: 14,
+        closed: true,
+      },
+      game.scene,
     );
+    this.flame = craft.finish(flameMesh, this.burner, [0, 0.59, -3.55], ember);
+
+    // Real-branded spare vintage Elephant Safety Matches box wrapped in crimson ritual cord
     this.spare = craft.root("ritual_spare", [0, 0, 0]);
     const altar = area.level.interactables.find((m) => m.name === "interact_incense_bundle");
     const at = altar?.position ?? new Vector3(-0.45, 3.62, -21.55);
-    craft.box(
+    const matchBoxNode = craft.root(
+      "ritual_spare_matchbox_root",
+      [at.x + 0.15, at.y + 0.022, at.z],
       this.spare,
-      "ritual_spare_match",
-      [0.12, 0.04, 0.08],
-      [at.x + 0.15, at.y + 0.035, at.z],
-      brass,
     );
-    const shade = craft.mat("ritual_shadow", "#09090a");
-    shade.alpha = 0.78;
-    // Behind the coffin, where the tent's back cloth hung: in the hall it stands free, a
-    // flat black figure at the dais's far edge.
-    this.shadow = craft.root("ritual_shadow_on_tent", hallAt([0, 0, -6.85]));
-    craft.sphere(this.shadow, "ritual_shadow_head", [0.32, 0.45, 0.015], [0, 1.85, 0], shade);
-    craft.sphere(this.shadow, "ritual_shadow_body", [0.65, 1.6, 0.015], [0, 0.95, 0], shade);
+    const matchBody = pbrTex(
+      "spare_match_body",
+      villageBrandTextureUrl("aged_cotton_linen_bc"),
+      "paper_fiber_n",
+      "#b8aa8a",
+      0.9,
+      0,
+      0.7,
+    );
+    const matchArt = pbrTex(
+      "spare_match_art",
+      studioBrandTextureUrl("matchbox_label"),
+      "paper_fiber_n",
+      "#786e5c",
+      0.9,
+      0,
+      0.65,
+      true,
+    );
+    const striker = pbrTex(
+      "spare_match_striker",
+      villageBrandTextureUrl("prop_dark_iron_bc"),
+      "prop_dark_iron_n",
+      "#6e3c2c",
+      0.96,
+      0,
+      1.3,
+    );
+    const trayWood = pbrTex(
+      "spare_match_tray",
+      villageBrandTextureUrl("bamboo_culm_bc"),
+      "bamboo_culm_n",
+      "#c8b48c",
+      0.88,
+      0,
+      0.85,
+    );
+    const cordRed = pbrTex(
+      "spare_match_cord",
+      villageBrandTextureUrl("aged_cotton_linen_bc"),
+      "aged_cotton_linen_n",
+      "#480806",
+      0.96,
+      0,
+      1.15,
+    );
+    craft.box(matchBoxNode, "ritual_spare_match", [0.095, 0.025, 0.065], [0, 0, 0], matchBody);
+    craft.box(
+      matchBoxNode,
+      "ritual_spare_art_top",
+      [0.091, 0.0012, 0.061],
+      [0, 0.0128, 0],
+      matchArt,
+    );
+    for (const sz of [-0.0328, 0.0328]) {
+      craft.box(matchBoxNode, "ritual_spare_striker", [0.088, 0.018, 0.0012], [0, 0, sz], striker);
+    }
+    craft.box(matchBoxNode, "ritual_spare_drawer", [0.094, 0.021, 0.06], [0.01, 0, 0], trayWood);
+    for (const mx of [-0.0025, 0, 0.0025]) {
+      craft.tube(
+        matchBoxNode,
+        "ritual_spare_thread",
+        [
+          [mx, -0.013, -0.0335],
+          [mx, 0.0138, -0.0335],
+          [mx, 0.0138, 0.0335],
+          [mx, -0.013, 0.0335],
+          [mx, -0.013, -0.0335],
+        ],
+        0.0007,
+        cordRed,
+      );
+    }
+    this.shadow = new RitualShadow(game.scene, neakTa);
     this.fire = new PointLight(
       "ritual_fire",
       burner ? burner.position.add(new Vector3(0, 0.05, 0)) : RITUAL_BURNER.clone(),
@@ -98,7 +301,6 @@ export class FinalRitual {
     this.fire.diffuse.set(1, 0.35, 0.06);
     this.fire.range = 3;
     this.fire.renderPriority = 9;
-    for (const mesh of this.shadow.getChildMeshes()) mesh.isPickable = false;
     this.fire.intensity = 0;
     game.interaction.add("interact_ritual_burner", [
       ...this.burner.getChildMeshes(),
@@ -137,7 +339,12 @@ export class FinalRitual {
   private use(id: string): void {
     const g = this.game,
       p = this.progress;
-    if (!this.handsFree || !p.ready || p.broken) return;
+    if (!this.handsFree || p.broken) return;
+    if (!p.ready) {
+      if (id === "interact_ritual_burner" && g.inventory.has("bronze_token"))
+        g.hints.show("note.ritualNeedsRest", 6);
+      return;
+    }
     if (id === "interact_ritual_spare") {
       if (p.spare()) {
         this.apply();
@@ -205,12 +412,12 @@ export class FinalRitual {
         );
         this.say("E1-A3-07-2", behind);
       }
-      this.shadow.scaling.setAll(0.65 + (p.elapsed / RITUAL_SECONDS) * 0.8);
+      this.shadow.update(p.elapsed / RITUAL_SECONDS, p.elapsed);
       g.hints.show("hint.ritualHold", 1);
       if (result) {
         this.sounds.get("breath")?.stop();
         this.sounds.get("mantra")?.stop();
-        this.voice?.stop(false);
+        this.voice?.stop(result === "failed");
         g.gated.holdStill = false;
         g.threatActive = false;
         g.bus.emit("sequence:end", { id: "A3-07" });
@@ -235,6 +442,7 @@ export class FinalRitual {
         this.finishing = -1;
         this.relitFull = true;
         g.hints.show("note.sealBroken", 10);
+        this.say("E1-A3-08-BROKEN");
         g.bus.emit("sequence:end", { id: "A3-08" });
       }
     } else if (p.broken && !this.relitFull) {
@@ -273,41 +481,62 @@ export class FinalRitual {
     if (!a) return;
     const rate = a.context.sampleRate;
     const yieldSlice = () => new Promise<void>((r) => setTimeout(r, 0));
+    const [recBreath, recScreech] = await Promise.all([
+      a.load(ep1AudioUrls("sfx_ep1_preay_breath_1")),
+      a.load(ep1AudioUrls("sfx_ep1_krasue_recoil")),
+    ]);
+    if (this.game.scene.isDisposed) return;
     // Wordless timing stand-in: no invented ceremonial text. Episode 1 plays no chant.
-    const specs: readonly [string, () => Float32Array, Vector3, boolean][] = [
-      ["match", () => matchStrike(rate, seededRandom(1912)), RITUAL_BURNER, false],
-      ["mantra", () => ritualDrone(rate, seededRandom(1913)), RITUAL_BURNER, true],
+    const specs: readonly [string, AudioBuffer | null, () => Float32Array, Vector3, boolean][] = [
+      ["match", null, () => matchStrike(rate, seededRandom(1912)), RITUAL_BURNER, false],
+      ["mantra", null, () => ritualDrone(rate, seededRandom(1913)), RITUAL_BURNER, true],
       [
         "breath",
+        recBreath,
         () => rattlingBreath(rate, seededRandom(1910)),
         CP6_FEET.add(new Vector3(0, 1.55, 0.6)),
         true,
       ],
       [
         "screech",
+        recScreech,
         () => spiritShriek(rate, seededRandom(1914)),
         CP6_FEET.add(new Vector3(0, 1.55, 1)),
         false,
       ],
-      ["wind", () => coldGust(rate, seededRandom(1911)), RITUAL_BURNER, false],
+      ["wind", null, () => coldGust(rate, seededRandom(1911)), RITUAL_BURNER, false],
     ];
-    for (const [id, make, at, loop] of specs) {
+    for (const [id, recorded, make, at, loop] of specs) {
       await yieldSlice();
       if (this.game.scene.isDisposed) return;
       this.sounds.set(
         id,
-        await a.spatialSound(`ritual_${id}`, a.buffer(make(), rate), "threat", at, {
+        await a.spatialSound(`ritual_${id}`, recorded ?? a.buffer(make(), rate), "threat", at, {
+          panning: "HRTF",
           loop,
-          minDistance: 1,
-          volume: 0.65,
+          minDistance: 1.2,
+          volume: 0.68,
         }),
       );
     }
   }
 
+  /**
+   * The fire lights only what the burner's 3 m reaches: lit everywhere, the dark fire took a
+   * light slot from every mesh in the village and the candles and shop lights lost theirs
+   * (December 2026). Call once the village's meshes are built and batched (ActOne.load);
+   * the ritual's own props move, so they join by name.
+   */
+  scopeLight(): void {
+    limitLightToRange(this.fire, this.game.scene.meshes, [
+      ...this.burner.getChildMeshes(),
+      ...this.spare.getChildMeshes(),
+    ]);
+  }
+
   private say(id: VillageLineId, position?: Vector3): void {
     if (this.voice) {
-      void this.voice.say(id, position ? { position, volume: 1.08 } : undefined);
+      void this.voice.say(id, position ? { position, volume: 0.94 } : undefined);
       return;
     }
     const line = VILLAGE_DIALOGUE[id];

@@ -6,6 +6,7 @@ import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import type { Game } from "@/core/Game";
 import { loadArea, type Area } from "@/core/areaLoader";
+import { refineStudioIncense } from "./StudioIncense";
 import { meshesOf } from "@/systems/interaction/Interaction";
 import type { BusName, SpatialOptions } from "@/audio/AudioSystem";
 import { seededRandom } from "@/audio/synth";
@@ -30,6 +31,7 @@ import { InkMarks } from "./InkMarks";
 import { language, t, type StringKey } from "@/data/strings";
 import { Objectives, type Objective } from "@/ui/html/StoryUi";
 import { StudioDetails } from "./StudioDetails";
+import { CarvedWardrobe } from "../entities/CarvedWardrobe";
 import { StudioScares } from "./StudioScares";
 import { StudioQuests, type StudioQuestAction } from "./StudioQuests";
 import { STUDIO_DOORS, studioSpaceAt, type StudioDoorId } from "../data/studioScares";
@@ -44,6 +46,9 @@ import { EpisodeClockUi } from "../clock/EpisodeClock";
 const ILLUSTRATION = "interact_illustration";
 const DRAWER = "interact_drawer";
 const DOOR = "interact_door";
+/** Sora's wardrobe in the bedroom: its floor centre, where the old box stood. */
+const WARDROBE = "interact_wardrobe_sora";
+const WARDROBE_AT = new Vector3(-0.315, 0, -11.445);
 /** The stair gate swung wide open over the stairs on its east post hinges (rad, ~77°). */
 export const GATE_OPEN = 1.35;
 
@@ -116,6 +121,9 @@ const PICKUPS: Record<string, { item: string; count?: number }> = {
   matchbox: { item: "matches", count: STARTING_MATCHES },
   letters: { item: "letters" },
 };
+/** Items on the writing desk & inside its drawer: collected first before the phone rings. */
+const DESK_PICKUPS = new Set(["interact_sketchbook", "matchbox", "letters"]);
+const DESK_ITEMS = ["sketchbook", "matches", "letters"] as const;
 const KIT_HINTS: Record<(typeof KIT)[number], StringKey> = {
   satchel: "hint.packSatchel",
   sketchbook: "hint.packSketchbook",
@@ -147,6 +155,11 @@ export class Prologue {
   private readonly loops: StaticSound[] = [];
   private sfx = new Map<string, StaticSound>();
   private dialogueReady = Promise.resolve();
+  /** The studio's sounds, built behind the loading screen (warmup) and joined at Enter. */
+  private soundsReady: Promise<void> | null = null;
+  private markEntered = () => {};
+  /** Resolves when the player presses Enter: the rain and the room start only then. */
+  private readonly entered = new Promise<void>((resolve) => (this.markEntered = resolve));
   private speaking: StaticSound | null = null;
   private speechDepth = 0;
   private phoneHorrorDuck = false;
@@ -160,6 +173,7 @@ export class Prologue {
   /** The stair gate's swing (rad, 0 shut and latched). */
   private gateAngle = 0;
   private gateHinge: StairGateHinge | null = null;
+  private wardrobe: CarvedWardrobe | null = null;
   private wasFlashing = false;
   private readonly thunderTimers = new Set<ReturnType<typeof setTimeout>>();
   private readonly taking = new Set<string>();
@@ -167,7 +181,7 @@ export class Prologue {
   private clock: EpisodeClockUi | null = null;
   details!: StudioDetails;
   scares!: StudioScares;
-  /** The lamp's kerosene, the fare, Yay Mey's letters and the fuse. */
+  /** The lamp's kerosene, the stair-gate key, and Yay Mey's letters. */
   quests!: StudioQuests;
 
   constructor(private readonly game: Game) {}
@@ -181,6 +195,7 @@ export class Prologue {
   async load(): Promise<void> {
     const game = this.game;
     this.area = await loadArea(game.scene, "ep1", "ep1_area_studio", {
+      beforeBatch: (container) => refineStudioIncense(game.scene, container),
       cellSize: 10,
       planar: true,
       keep: [
@@ -217,9 +232,15 @@ export class Prologue {
         "drafting_pencil",
         /^newspaper_\d+$/,
         "tea_cup_tea",
+        "mattress",
+        "pillow",
+        "krama_folded",
+        // The plain box in the bedroom gives way to Sora's carved one (placeWardrobe).
+        /^wardrobe_/,
         /^bath_(soap_dish|soap_bar|tumbler|toothbrush|amber_|green_|comb|razor|spare_soap|tin_powder|tp_roll|scrub_)/,
       ],
     });
+    await this.placeWardrobe();
     this.details = new StudioDetails(game.scene, this.area);
     // Contact shadows and generous targets for what Sora takes (nothing is baked under them).
     this.details.groundPickups();
@@ -241,6 +262,7 @@ export class Prologue {
     await this.scares.load();
     this.quests = new StudioQuests(game);
     await this.quests.load();
+    this.scares.onLampFlare = (scale) => this.quests.setLampFlare(scale);
     this.quests.onProgress = () => this.showObjectives();
     this.quests.onAction = (action) => {
       this.scares.onQuestAction(action);
@@ -296,6 +318,7 @@ export class Prologue {
       this.lights.refreshMeshLists(mergedRigid);
       this.scares.refreshMirrorRenderList();
     }
+    this.quests.refreshInteractions();
     this.freezeStaticStudioDecor();
     if (stairGate) {
       stairGateVisible = meshesOf(stairGate).filter(
@@ -383,8 +406,14 @@ export class Prologue {
       if (id === DRAWER && !this.drawerOpen) game.hints.show("hint.drawer", 8);
       if (id === "matchbox") game.hints.show("hint.takeMatches", 8);
       if (id === "interact_sketchbook") game.hints.show("hint.takeSketchbook", 6);
-      if (id === "interact_satchel") game.hints.show("hint.takeSatchel", 6);
-      if (id === "interact_lamp") game.hints.show("hint.takeLamp", 6);
+      if (id === "interact_satchel") {
+        const locked = this.preCallBlockHint();
+        game.hints.show(locked ?? "hint.takeSatchel", 6);
+      }
+      if (id === "interact_lamp") {
+        const locked = this.preCallBlockHint();
+        game.hints.show(locked ?? "hint.takeLamp", 6);
+      }
       if (id === "letters") game.hints.show("hint.takeLetters", 6);
       if (id === PHONE) {
         game.hints.hide();
@@ -399,6 +428,7 @@ export class Prologue {
       if (id === DOOR) {
         game.hints.show(this.stairGateHint(), 6);
       }
+      if (id === WARDROBE) game.hints.show(this.wardrobeHint(), 5);
       if (isStudioDoor(id)) {
         if (this.scares?.isDoorLocked?.(id)) {
           game.hints.show("hint.doorStuck", 3);
@@ -459,6 +489,9 @@ export class Prologue {
           view([-3.85, -6.48], [-3.95, -1.6, -11.5]),
         ]),
         game.audio?.prewarmSpaces(["studio", "studioBack", "bathroom"]) ?? Promise.resolve(),
+        // Synthesising the stand-ins and the dread score on the main thread froze the first
+        // second after Enter (frames of 250-530 ms, December 2026): build them here instead.
+        (this.soundsReady ??= this.makeSounds()).catch(() => undefined),
       ]);
     } finally {
       for (const mesh of warmedInk) mesh.isVisible = false;
@@ -510,6 +543,11 @@ export class Prologue {
     this.bell.update(dt);
     this.scares.update(dt, this.ringing);
     this.quests.update(dt);
+    if (this.wardrobe) {
+      this.wardrobe.update(dt);
+      const clear = this.wardrobe.pushBack(game.player.feet, dt);
+      if (clear && !game.cutscene) game.player.teleport(clear);
+    }
     this.clock?.update(dt);
     // Smoothly shift room reverb & street-rain occlusion between front studio, back room & tiled bathroom.
     game.audio?.setSpace(studioSpaceAt(game.camera.globalPosition), 1.6);
@@ -548,9 +586,9 @@ export class Prologue {
       },
       { scene: "studio" },
     );
-    // Decode audio in the background while fading straight into the studio so pressing Enter
-    // never stalls on a blank black screen!
-    void this.makeSounds();
+    // The sounds were built behind the loading screen (warmup); the loops start now.
+    this.markEntered();
+    this.soundsReady ??= this.makeSounds();
 
     // P01: rain, the storm and the desk lamp; Sora at her drafting table, the Wat
     // Phnom illustration inked to the middle. Look and move hints if she sits still.
@@ -565,44 +603,31 @@ export class Prologue {
     if (!game.flags.has("game.run")) game.flags.set("game.run", crypto.randomUUID());
     if (!game.resumedSave) await this.saveProgress("Studio · Drafting table");
 
-    // P03–P04: the drawer, the letters and the kit, in any order (see onUse). The
-    // satchel is on the bed in the back room, under the family altar: once Sora has it
-    // the altar's candles die one by one and the light fails all through the house
-    // (StudioScares), and in the dark the telephone rings, packed or not; whatever is
-    // still unpacked is packed after the call.
+    // P02–P06: first collect the writing desk & drawer items (sketchbook, matches, letter bundle).
+    // The instant all three are taken, the telephone rings immediately; no other items in the
+    // studio can be collected until Sora answers the call and learns she must rush home.
     this.showObjectives();
     if (!game.flags.get("ep1.phone.answered", false)) {
-      await this.scares.altarFallen();
-      // P05: lightning, the candle dies, the ink spills across the drawing, the clock stops.
+      await this.until(() => DESK_ITEMS.every((item) => game.inventory.has(item)));
       game.satchel.close();
       if (!game.flags.has("ep1.clock.stopped")) {
-        this.lights.strike();
-        void this.ink.spill(2.4);
         game.flags.set("ep1.clock.stopped", "20:12");
-        this.clock?.announce("20:12", "The Clock Stopped", false);
-        this.clock?.glitch(12);
-        // Written into the book quietly: it must not open over the ringing phone.
         const book = game.sketchbook;
         if (book && !book.written.has(INK_BLOT_ENTRY))
           book.restore([...book.written, INK_BLOT_ENTRY]);
         void this.saveProgress("Studio · The telephone call");
-      } else void this.ink.spill(0.01);
-      this.lights.snuffCandle();
-      this.scares?.onShelfCandleSnuffed?.();
-      // P06: a breath of silence, then the telephone, ringing until Sora answers.
-      await this.wait(0.65);
+      }
       game.sketchbook?.close();
       this.ringing = true;
       this.room?.play();
-      this.score.pressure(0.3);
+      this.score.pressure(0.24);
       this.bell.start();
       this.showObjectives();
       game.hints.show("hint.phone", 12);
       await this.used(PHONE);
       await this.phoneCall();
       await this.saveProgress("Studio · After the phone call");
-    } else void this.ink.spill(0.01);
-    if (game.flags.has("ep1.clock.stopped")) this.lights.snuffCandle();
+    }
     this.showObjectives();
     await this.until(() => KIT.every((item) => game.inventory.has(item)) && this.quests.complete());
     game.flags.set("ep1.kit.collected", true);
@@ -624,25 +649,42 @@ export class Prologue {
     game.gated.holdStill = true;
     this.node("telephone_earpiece")?.setEnabled(false);
     game.hands.holdPhone(true);
+    this.play("pickup");
+    // Let Sora lift the handset to her ear (0.65 s) and hear the rainy line connect before Vuthy speaks.
+    await this.wait(0.38);
     this.play("static");
-    await this.say(LINES.call1);
-    await this.wait(0.24);
-    await this.say(LINES.call2);
-    await this.wait(0.22);
-    const cutOff = this.say(LINES.call3);
-    await this.wait(Math.max(0.2, LINES.call3.clip - 0.14));
+    await this.wait(0.82);
+    // Tight movie pacing: advance each turn right after its audio clip ends (no awkward dead air).
+    const sayPhoneTurn = async (line: StudioLine, tailGap: number): Promise<void> => {
+      const done = this.say(line, true);
+      await this.dialogueReady;
+      await Promise.race([done, this.wait(line.clip + tailGap)]);
+    };
+    await sayPhoneTurn(LINES.call1, 0.16);
+    await sayPhoneTurn(LINES.call2, 0.16);
+    await sayPhoneTurn(LINES.call3, 0.18);
+    await sayPhoneTurn(LINES.call4, 0.16);
+    const cutOff = this.say(LINES.call5, true);
+    await this.dialogueReady;
+    await this.wait(Math.max(0.2, LINES.call5.clip - 0.06));
+    // Cut Vuthy's voice and subtitle cleanly the instant the smash/scream hits so there's zero overlap or dead air.
+    this.speaking?.stop();
+    this.speaking = null;
+    this.cancelSpeech?.();
+    this.cancelSpeech = null;
+    game.subtitles.hide();
+    await cutOff;
     this.phoneHorrorDuck = true;
     game.audio?.duckAmbience(0.24, 0.25);
     this.play("scream");
-    await cutOff;
-    await this.wait(0.5);
-    // The line dies; the rain comes back into the silence.
+    await this.wait(2.85);
+    // The line dies; the rain comes back into the sudden silence.
     this.sfx.get("static")?.stop();
     this.score.pressure(0);
     this.phoneHorrorDuck = false;
     game.audio?.duckAmbience(1, 2.0);
-    await this.wait(0.75);
-    await this.say(LINES.call4);
+    await this.wait(0.45);
+    await sayPhoneTurn(LINES.call6, 0.35);
     this.node("telephone_earpiece")?.setEnabled(true);
     game.hands.holdPhone(false);
     game.gated.holdStill = false;
@@ -744,6 +786,13 @@ export class Prologue {
 
     const pickup = PICKUPS[id];
     if (pickup) {
+      if (!DESK_PICKUPS.has(id)) {
+        const blocked = this.preCallBlockHint();
+        if (blocked) {
+          game.hints.show(blocked, 6);
+          return;
+        }
+      }
       const pos = this.node(id)?.getAbsolutePosition().clone();
       void this.take(id, pickup.item, pickup.count);
       if (pos) setTimeout(() => this.lights.refreshShadows(pos), 600);
@@ -760,6 +809,13 @@ export class Prologue {
         this.scares?.faucetIsRunning ? "hint.bathFaucetTurnOff" : "hint.bathFaucetTurnOn",
         4,
       );
+      return;
+    }
+    if (id === WARDROBE && this.wardrobe) {
+      const opening = !this.wardrobe.isOpen;
+      this.wardrobe.target = opening ? 1 : 0;
+      this.scares?.playCupboard(this.wardrobe.root.position, opening);
+      game.hints.show(this.wardrobeHint(), 4);
       return;
     }
     if (isStudioDoor(id)) {
@@ -793,19 +849,30 @@ export class Prologue {
       return;
     }
     if (id === PHONE && !this.ringing) {
-      const missing = KIT.find((item) => !game.inventory.has(item));
-      if (!game.flags.get("ep1.phone.answered", false))
-        game.hints.show(missing ? KIT_HINTS[missing] : "hint.phoneQuiet", 8);
+      if (!game.flags.get("ep1.phone.answered", false)) {
+        game.hints.show(this.deskDone() ? "hint.phoneQuiet" : "hint.finishDeskFirst", 8);
+      }
     }
+  }
+
+  private deskDone(): boolean {
+    return DESK_ITEMS.every((item) => this.game.inventory.has(item));
+  }
+
+  /** Returns the lock hint when post-call items are still gated before the phone call, else null. */
+  private preCallBlockHint(): StringKey | null {
+    if (this.game.flags.get("ep1.phone.answered", false)) return null;
+    return this.ringing || this.deskDone() ? "hint.answerPhoneFirst" : "hint.finishDeskFirst";
   }
 
   /** Context-aware prompt for the stair gate so going downstairs is always clear. */
   private stairGateHint(): StringKey {
-    if (this.ringing) return "hint.answerPhoneFirst";
+    const preCall = this.preCallBlockHint();
+    if (preCall) return preCall;
+    if (!this.quests.hasGateKey()) return "hint.needGateKey";
     const missing = KIT.find((item) => !this.game.inventory.has(item));
     if (missing) return KIT_HINTS[missing];
-    const called = this.game.flags.get("ep1.phone.answered", false);
-    if (!called || !this.quests.complete()) return "hint.notReadyToLeave";
+    if (!this.quests.complete()) return "hint.notReadyToLeave";
     return "hint.leaveDownstairs";
   }
 
@@ -879,28 +946,39 @@ export class Prologue {
     if (!game.flags.get("ep1.kit.collected", false)) this.showObjectives();
     if (!this.ringing && !game.flags.get("ep1.phone.answered", false))
       this.score.pressure(0.04 + 0.03 * KIT.filter((k) => game.inventory.has(k)).length);
-    // Satchel triggers the brownout and saves right after altarFallen() (~1.45 s later);
-    // skip the duplicate immediate save here to avoid a storage hitch during pickup.
-    if (item !== "satchel" || game.flags.get("ep1.phone.answered", false)) {
-      await this.saveProgress();
-    }
+    await this.saveProgress();
   }
 
-  /** The checklist: heading followed by consistent checkbox rows for every active task. */
+  /** The checklist: desk & drawer first -> phone call -> "Pack for home" (including stair-gate key). */
   private showObjectives(): void {
     const game = this.game;
     const called = game.flags.get("ep1.phone.answered", false);
+    if (!called) {
+      if (this.ringing) {
+        this.objectives.show([
+          { text: t("objective.phoneTitle") },
+          { text: t("objective.phone"), done: false, sub: true },
+        ]);
+      } else {
+        const inv = game.inventory;
+        this.objectives.show([
+          { text: t("objective.deskTitle") },
+          { text: t("objective.sketchbook"), done: inv.has("sketchbook"), sub: true },
+          { text: t("objective.matches"), done: inv.has("matches"), sub: true },
+          { text: t("objective.deskLetters"), done: inv.has("letters"), sub: true },
+        ]);
+      }
+      return;
+    }
     const allKit = KIT.every((item) => game.inventory.has(item));
     const questsDone = this.quests?.complete() ?? true;
     const tasks: Objective[] = [];
-    if (this.ringing) tasks.push({ text: t("objective.phone"), done: false, sub: true });
     if (!allKit || !questsDone) {
       tasks.push(...this.packingList());
       tasks.push(...(this.quests?.objectives() ?? []));
     }
-    if (!tasks.length && called) tasks.push({ text: t("objective.leave"), done: false, sub: true });
-    if (tasks.length) this.objectives.show([{ text: t("objective.pack") }, ...tasks]);
-    else this.objectives.hide();
+    if (!tasks.length) tasks.push({ text: t("objective.leave"), done: false, sub: true });
+    this.objectives.show([{ text: t("objective.pack") }, ...tasks]);
   }
 
   /** P04: what Sora still has to pack, and where each thing is, ticked off as she takes it. */
@@ -1006,7 +1084,7 @@ export class Prologue {
       "haunt_drop_book",
       "haunt_slide_book",
       "quest_kerosene_tin",
-      "quest_savings_tin",
+      "quest_gate_key",
       "quest_letter_0",
       "quest_letter_1",
       "quest_letter_2",
@@ -1020,6 +1098,20 @@ export class Prologue {
   }
 
   /** Freezes non-moving kept GLB fixtures and disables picking on purely decorative meshes. */
+  /** Sora's own wardrobe, where the area's plain teak box stood; its collider stays. */
+  private async placeWardrobe(): Promise<void> {
+    const scene = this.game.scene;
+    const asset = await CarvedWardrobe.load(scene, "sora");
+    const old = scene.meshes.filter((m) => m.name.startsWith("wardrobe_"));
+    for (const mesh of old) mesh.dispose();
+    this.wardrobe = new CarvedWardrobe(scene, asset, "sora", WARDROBE, WARDROBE_AT, -Math.PI / 2);
+    this.game.interaction.add(WARDROBE, this.wardrobe.root, this.wardrobe.handles);
+  }
+
+  private wardrobeHint(): StringKey {
+    return this.wardrobe?.isOpen ? "hint.wardrobeShut" : "hint.wardrobeOpen";
+  }
+
   private freezeStaticStudioDecor(): void {
     const staticDecor =
       /^(bath_win_louvre_|bath_lamp_|poster90_|sconce_|airwell_bulb|back_room_pendant|desk_lamp_|window_glass)/;
@@ -1082,32 +1174,104 @@ export class Prologue {
 
   private onQuestSpeech(action: StudioQuestAction): void {
     if (this.game.cutscene || this.ringing) return;
-    const line =
-      action === "lampLit"
-        ? LINES.lampLit
-        : action === "fare"
-          ? LINES.fareFound
-          : action === "letterRead"
-            ? LINES.letterRead
-            : null;
+    const line = action === "letterRead" ? LINES.letterRead : null;
     if (!line || this.spokenOnce.has(line.id)) return;
     this.spokenOnce.add(line.id);
     void this.say(line);
   }
 
-  private async say(line: StudioLine): Promise<void> {
-    await this.dialogueReady;
+  private speechToken = 0;
+  private speechDraining = false;
+  private activeSpeechId: string | null = null;
+  private cancelSpeech: (() => void) | null = null;
+  private readonly speechQueue: Array<{
+    line: StudioLine;
+    interrupt: boolean;
+    resolve: () => void;
+  }> = [];
+
+  private say(line: StudioLine, interrupt = false): Promise<void> {
+    if (this.game.scene.isDisposed) return Promise.resolve();
+    if (interrupt) {
+      while (this.speechQueue.length > 0) this.speechQueue.shift()?.resolve();
+      this.speechToken++;
+      this.speaking?.stop();
+      this.speaking = null;
+      this.cancelSpeech?.();
+      this.cancelSpeech = null;
+      this.activeSpeechId = null;
+    } else if (
+      this.activeSpeechId === line.id ||
+      this.speechQueue.some((q) => q.line.id === line.id)
+    ) {
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      this.speechQueue.push({ line, interrupt, resolve });
+      if (!this.speechDraining) void this.drainSpeechQueue();
+    });
+  }
+
+  private async drainSpeechQueue(): Promise<void> {
+    if (this.speechDraining) return;
+    this.speechDraining = true;
+    try {
+      let playedAny = false;
+      while (this.speechQueue.length > 0 && !this.game.scene.isDisposed) {
+        const entry = this.speechQueue.shift()!;
+        if (playedAny && !entry.interrupt) {
+          await this.wait(0.22);
+          if (this.game.scene.isDisposed) {
+            entry.resolve();
+            continue;
+          }
+        }
+        try {
+          await this.playOneLine(entry.line);
+          playedAny = true;
+        } finally {
+          entry.resolve();
+        }
+      }
+    } finally {
+      this.speechDraining = false;
+      if (this.speechQueue.length > 0 && !this.game.scene.isDisposed) {
+        void this.drainSpeechQueue();
+      }
+    }
+  }
+
+  private async playOneLine(line: StudioLine): Promise<void> {
+    const token = ++this.speechToken;
+    this.activeSpeechId = line.id;
     this.speaking?.stop();
+    this.speaking = null;
+    await this.dialogueReady;
+    if (token !== this.speechToken || this.game.scene.isDisposed) {
+      if (token === this.speechToken) this.activeSpeechId = null;
+      return;
+    }
     const voice = this.sfx.get(line.id) ?? null;
     this.speaking = voice;
     voice?.play();
     this.speechDepth++;
     if (!this.phoneHorrorDuck) this.game.audio?.duckAmbience(0.68, 0.18);
+    const cancelled = new Promise<void>((resolve) => {
+      this.cancelSpeech = resolve;
+    });
     try {
       const speaker = studioSpeakerName(line.speaker, language);
       const text = language === "km" ? line.km : line.text;
-      await this.game.subtitles.say(speaker, text, line.seconds);
+      await Promise.race([this.game.subtitles.say(speaker, text, line.seconds), cancelled]);
     } finally {
+      if (token === this.speechToken) {
+        this.cancelSpeech = null;
+        if (this.speaking === voice) {
+          this.speaking?.stop();
+          this.speaking = null;
+        }
+        this.activeSpeechId = null;
+      }
       this.speechDepth = Math.max(0, this.speechDepth - 1);
       if (this.speechDepth === 0 && !this.phoneHorrorDuck) {
         this.game.audio?.duckAmbience(1, 0.45);
@@ -1197,7 +1361,10 @@ export class Prologue {
       0.5,
     ));
     room.loop = true;
-    if (this.game.flags.get("ep1.phone.answered", false)) room.play();
+    if (this.game.flags.get("ep1.phone.answered", false))
+      void this.entered.then(() => {
+        if (!this.game.scene.isDisposed) room.play();
+      });
     this.loops.push(room);
     this.score = new DreadScore(audio);
     await yieldSlice();
@@ -1221,7 +1388,9 @@ export class Prologue {
     list.forEach(([name, , , , , options], i) => {
       this.sfx.set(name, made[i]);
       if (options.loop && name === "rain") {
-        made[i].play();
+        void this.entered.then(() => {
+          if (!this.game.scene.isDisposed) made[i].play();
+        });
         this.loops.push(made[i]);
       }
     });

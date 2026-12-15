@@ -2,26 +2,29 @@ import { describe, expect, it } from "vitest";
 import { Flags } from "@/core/Flags";
 import {
   CLOTH,
-  FIELD_SPOTS,
   HOUSE_FLOOR,
   HUT_SPOT,
   MONKS,
   POWER,
+  bowlClatterDue,
   bulbSag,
   clothDue,
   cushionRise,
+  doorKnockDue,
   facing,
-  fieldSpot,
   hauntFlag,
   houseDoorwayDue,
+  houseFlashSpot,
   housePassDue,
   housePassRoute,
   hutDue,
   monksDue,
-  onTrack,
+  overheadStepsDue,
+  photoDropDue,
   threadDue,
   threadPull,
   walkwayDue,
+  wardrobeKnockDue,
   wellHeardDue,
 } from "@/episodes/ep1/data/villageHaunts";
 import { CURSED_CLOCK_TIME, EpisodeClockState } from "@/episodes/ep1/clock/EpisodeClock";
@@ -34,41 +37,14 @@ const towards = (from: { x: number; z: number }, to: { x: number; z: number }) =
 
 describe("the village's night", () => {
   it("saves every beat under its own flag", () => {
-    expect(hauntFlag("field")).toBe("ep1.haunt.field");
-    expect(hauntFlag("jar")).toBe("ep1.haunt.jar");
+    expect(hauntFlag("well")).toBe("ep1.haunt.well");
+    expect(hauntFlag("hut")).toBe("ep1.haunt.hut");
   });
 
   it("measures facing on the ground", () => {
     expect(facing({ x: 0, z: 1 }, { x: 0, z: 0 }, { x: 0, z: 5 })).toBeCloseTo(1);
     expect(facing({ x: 0, z: 1 }, { x: 0, z: 0 }, { x: 0, z: -5 })).toBeCloseTo(-1);
     expect(facing({ x: 0, z: 1 }, { x: 0, z: 0 }, { x: 5, z: 0 })).toBeCloseTo(0);
-  });
-
-  it("puts the woman in the paddies at the edge of Sora's sight, not dead ahead", () => {
-    const feet = at(-2.6, 0, 29);
-    const north = { x: 0, z: -1 };
-    const spot = fieldSpot(feet, north);
-    expect(spot).not.toBeNull();
-    const c = facing(north, feet, spot!);
-    expect(c).toBeGreaterThan(0.47);
-    expect(c).toBeLessThan(0.98);
-    // Looking straight at a spot, or straight away from both, puts no one there.
-    expect(fieldSpot(feet, towards(feet, FIELD_SPOTS[0]))).not.toEqual(FIELD_SPOTS[0]);
-    expect(fieldSpot(feet, { x: 0, z: 1 })).toBeNull();
-    expect(onTrack(feet)).toBe(true);
-    expect(onTrack(at(20, 0, 24))).toBe(false);
-    // Facing back down the track to the gate: nobody.
-    expect(fieldSpot(feet, { x: 0, z: 1 })).toBeNull();
-  });
-
-  it("brings her nearer after a mistake, never at Sora", () => {
-    const feet = at(-2.6, 0, 29);
-    const north = { x: 0, z: -1 };
-    const far = fieldSpot(feet, north)!;
-    const near = fieldSpot(feet, north, 8)!;
-    const d = (p: { x: number; z: number }) => Math.hypot(p.x - feet.x, p.z - feet.z);
-    expect(d(near)).toBeLessThan(d(far));
-    expect(d(near)).toBeGreaterThan(4.9);
   });
 
   it("lets the well be heard from the track, before it is reached", () => {
@@ -142,6 +118,39 @@ describe("the village's night", () => {
     // Studio-style doorway apparition triggers when looking down the upstairs corridor.
     expect(houseDoorwayDue(at(0, HOUSE_FLOOR, -24.5), north)).toBe(true);
     expect(houseDoorwayDue(at(0, HOUSE_FLOOR, -24.5), { x: 0, z: 1 })).toBe(false);
+    // Close-up indoor jumpscare spot triggers cleanly inside upstairs front hall, corridor & kitchen.
+    expect(houseFlashSpot(at(0, HOUSE_FLOOR, -13.0), north)).not.toBeNull();
+    expect(houseFlashSpot(at(0, HOUSE_FLOOR, -25.0), north)).not.toBeNull();
+    expect(houseFlashSpot(at(3.5, HOUSE_FLOOR, -13.0), { x: 1, z: 0 })).not.toBeNull();
+    expect(houseFlashSpot(at(0, 0, -13.0), north)).toBeNull();
+  });
+
+  it("triggers unseen physical house poltergeist scares only in their proper upstairs or vigil zones", () => {
+    expect(hauntFlag("doorKnock")).toBe("ep1.haunt.doorKnock");
+    expect(hauntFlag("photoDrop")).toBe("ep1.haunt.photoDrop");
+    expect(hauntFlag("bowlClatter")).toBe("ep1.haunt.bowlClatter");
+    expect(hauntFlag("wardrobeKnock")).toBe("ep1.haunt.wardrobeKnock");
+    expect(hauntFlag("overheadSteps")).toBe("ep1.haunt.overheadSteps");
+
+    // Door knock & bowl clatter fire upstairs in the front hall, never down on the ground.
+    expect(doorKnockDue(at(0.5, HOUSE_FLOOR, -14.8))).toBe(true);
+    expect(doorKnockDue(at(0.5, 0, -14.8))).toBe(false);
+    expect(bowlClatterDue(at(-0.2, HOUSE_FLOOR, -13.6))).toBe(true);
+    expect(bowlClatterDue(at(-0.2, 0, -13.6))).toBe(false);
+
+    // The corridor photo falls in front of Sora, coming up to it from either end.
+    expect(photoDropDue(at(0, HOUSE_FLOOR, -24.2), { x: 0, z: -1 })).toBe(true);
+    expect(photoDropDue(at(0, HOUSE_FLOOR, -29.5), { x: 0, z: 1 })).toBe(true);
+    expect(photoDropDue(at(0, HOUSE_FLOOR, -28.5), { x: 0, z: -1 })).toBe(false);
+    expect(photoDropDue(at(0, 0, -24), { x: 0, z: -1 })).toBe(false);
+
+    // Wardrobe double-tap triggers in the dark north corridor.
+    expect(wardrobeKnockDue(at(0, HOUSE_FLOOR, -28.6))).toBe(true);
+    expect(wardrobeKnockDue(at(0, 0, -28.6))).toBe(false);
+
+    // Overhead wet bare footsteps fire only while standing on the ground under the funeral vigil.
+    expect(overheadStepsDue(at(-1.0, 0, -15.5))).toBe(true);
+    expect(overheadStepsDue(at(-1.0, HOUSE_FLOOR, -15.5))).toBe(false);
   });
 });
 

@@ -41,6 +41,9 @@ export class BarnGate {
     area.container.transformNodes.push(this.hinge);
     if (game.flags.get("ep1.barnGate.open", false)) this.open(true);
     else if (leaf.length) game.interaction.add("interact_barn_gate", this.hinge);
+    game.bus.on("interact:focus", ({ id }) => {
+      if (id === "interact_barn_gate") game.hints.show("hint.village.barnGate", 4);
+    });
     game.bus.on("interact:use", ({ id }) => {
       if (id !== "interact_barn_gate" || this.opened) return;
       if (!game.inventory.has("barn_gate_key")) {

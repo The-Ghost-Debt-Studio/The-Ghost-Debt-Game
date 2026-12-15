@@ -26,6 +26,8 @@ import {
   type SketchbookData,
   type SketchEntry,
 } from "./sketchbookContent";
+import type { HandStyle } from "./handwriting";
+import { inkLayer, paperFormation, paperTooth, soakInk, type InkSoak } from "./paperSurface";
 
 /** A5 portrait page, in millimetres. */
 export const PAGE_MM = { width: 148, height: 210 };
@@ -35,6 +37,10 @@ const TEXT_INK = "#130d08";
 const MUTED_INK = "#3f3021";
 const DONE_INK = "#445138";
 const TAB_ROW = 12; // height of the footer margin, mm
+/** Sora's hand: a steady fountain pen, a little less wayward than her grandmother's. */
+const SKETCH_HAND: HandStyle = { jitter: 0.85, weight: 0.9, dip: 0.08 };
+/** Fountain-pen ink on the sketchbook's rag paper. */
+const SKETCH_INK: InkSoak = { mottle: 0.16, feather: 0.08, haloColor: "rgba(40, 26, 14, 0.38)" };
 
 const SECTION_ROMAN: Record<SectionId, string> = {
   map: "I",
@@ -87,6 +93,8 @@ export class PagePainter {
   pages: BookPage[] = [];
   nights: NightMark[] = Array<NightMark>(7).fill("empty");
   private paper: HTMLCanvasElement | null = null;
+  /** The page's writing is drawn here first, then soaked into the paper. */
+  private readonly layers: { ink?: HTMLCanvasElement } = {};
   private notebook: NotebookSnapshot | null = null;
 
   setNotebook(content: NotebookSnapshot): void {
@@ -101,7 +109,7 @@ export class PagePainter {
   constructor(
     private readonly data: SketchbookData,
     /** Texture height in pixels; width follows the page's proportions. */
-    readonly textureHeight: number,
+    private _textureHeight: number,
     public textScale = 1,
   ) {
     const scratch = document.createElement("canvas");
@@ -111,6 +119,18 @@ export class PagePainter {
       this.measureCtx.font = canvasFont(role, fontSizes(this.effectiveScale)[role].size * 10);
       return this.measureCtx.measureText(text).width / 10;
     };
+  }
+
+  /** Texture height in pixels; width follows the page's proportions. */
+  get textureHeight(): number {
+    return this._textureHeight;
+  }
+
+  /** Paints at a new size from now on (fonts and layout stay in millimetres). */
+  resize(textureHeight: number): void {
+    if (textureHeight === this._textureHeight) return;
+    this._textureHeight = textureHeight;
+    this.paper = null;
   }
 
   get textureWidth(): number {
@@ -200,17 +220,26 @@ export class PagePainter {
     ctx.drawImage(this.paperCanvas(), 0, 0);
 
     // Paint page content before binding occlusion so ink naturally deepens into the gutter crease.
+    // It is written on its own layer, then soaked into the paper (see paperSurface).
     if (page) {
-      const pen: Pen = { ctx, mm, rand: seeded(`${page.section}${index}`) };
+      const inkCanvas = inkLayer(this.layers, this.textureWidth, this.textureHeight, SKETCH_HAND);
+      const ink = inkCanvas.getContext("2d") as CanvasRenderingContext2D;
+      const pen: Pen = { ctx: ink, mm, rand: seeded(`${page.section}${index}`) };
       if (page.kind === "map" && this.notebook) {
         this.paintMapSpread(pen, right);
+        soakInk(ctx, inkCanvas, mm, SKETCH_INK);
       } else {
-        this.paintPageChrome(ctx, page, index!, right);
+        this.paintPageChrome(ink, page, index!, right);
         if (page.kind === "map") this.paintMap(pen);
         if (page.kind === "lore") this.paintLore(pen);
-        this.paintPageBlocks(ctx, pen, page, reveal);
+        this.paintPageBlocks(ink, page, reveal);
+        soakInk(ctx, inkCanvas, mm, SKETCH_INK);
+        // Paint high-detail ink-and-wash illustration plates directly onto the rag sheet
+        // after text soak so fine cross-hatching stays razor-sharp beneath paperTooth().
+        this.paintPagePlates(ctx, page, index!, reveal);
       }
     }
+    paperTooth(ctx, this.textureWidth, this.textureHeight, mm, 0.9);
 
     // Physical book depth: multi-stage spine ambient occlusion, arch highlight, sewn stitches & fore-edge lines.
     this.paintBindingDepth(ctx, right);
@@ -319,7 +348,6 @@ export class PagePainter {
 
   private paintPageBlocks(
     ctx: CanvasRenderingContext2D,
-    pen: Pen,
     page: BookPage,
     reveal: RevealState | null,
   ): void {
@@ -378,18 +406,8 @@ export class PagePainter {
       }
 
       if (placed.block.kind === "drawing") {
-        ctx.save();
-        ctx.globalAlpha = amount;
-        const pageWidth = PAGE_MM.width - 30;
-        drawSketch(
-          { ...pen, rand: seeded(placed.entryId) },
-          placed.block.id,
-          placed.x,
-          placed.y,
-          pageWidth,
-          placed.height,
-        );
-        ctx.restore();
+        // Rendered crisply in `paintPagePlates` directly on the paper sheet (skip blur/mottle).
+        continue;
       } else {
         const isSubtitle =
           placed.block.font === "small" &&
@@ -428,6 +446,38 @@ export class PagePainter {
           );
         }
       }
+    }
+  }
+
+  /** Draws illustration plates crisply onto the rag paper without handwriting ink-feather blur. */
+  private paintPagePlates(
+    ctx: CanvasRenderingContext2D,
+    page: BookPage,
+    index: number,
+    reveal: RevealState | null,
+  ): void {
+    const mm = this.mm;
+    const allEntries = this.notebook?.entries ?? this.data.entries;
+    const pageWidth = PAGE_MM.width - 30;
+    for (const placed of page.layout.blocks) {
+      if (placed.block.kind !== "drawing") continue;
+      const entry = allEntries.find((e) => e.id === placed.entryId);
+      const amount =
+        reveal && reveal.entryId === placed.entryId
+          ? this.revealFor(entry, placed, reveal.progress)
+          : 1;
+      if (amount <= 0) continue;
+      ctx.save();
+      ctx.globalAlpha = amount * 0.96;
+      drawSketch(
+        { ctx, mm, rand: seeded(`${placed.entryId}:${index}`) },
+        placed.block.id,
+        placed.x,
+        placed.y,
+        pageWidth,
+        placed.height,
+      );
+      ctx.restore();
     }
   }
 
@@ -961,16 +1011,10 @@ export class PagePainter {
     const rand = seeded("cotton-rag-paper-1932");
     for (let y = 0; y < h; y++) {
       // Smooth laid-paper horizontal wire line modulation (every ~2.1 mm).
-      const laid = Math.sin((y / mm) * ((Math.PI * 2) / 2.15)) * 1.9;
-      const ny = y / h;
+      const laid = Math.sin((y / mm) * ((Math.PI * 2) / 2.15)) * 1.4;
       for (let x = 0; x < w; x++) {
-        const nx = x / w;
-        // Smooth organic low-frequency warm parchment clouding (no harsh polka dots).
-        const cloud =
-          Math.sin(nx * 5.2 + Math.cos(ny * 4.1) * 1.4) * 3.8 +
-          Math.cos(ny * 6.8 - Math.sin(nx * 5.7) * 1.2) * 3.2;
-        const grain = (rand() - 0.5) * 6.5;
-        const delta = cloud + laid + grain;
+        const grain = (rand() - 0.5) * 5;
+        const delta = laid + grain;
         const i = (y * w + x) * 4;
         data[i] = Math.min(255, Math.max(0, data[i] + delta));
         data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + delta * 0.94));
@@ -978,6 +1022,8 @@ export class PagePainter {
       }
     }
     ctx.putImageData(image, 0, 0);
+    // The pulp's cloudy formation (the clumping of its fibres).
+    paperFormation(ctx, w, h, mm, "sketchbook-rag", 0.7);
 
     // Subtle vertical chain lines (characteristic of handmade laid rag sheets).
     ctx.strokeStyle = "rgba(130, 108, 78, 0.045)";

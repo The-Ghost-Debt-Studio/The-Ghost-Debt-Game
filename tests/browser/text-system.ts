@@ -196,9 +196,12 @@ async function preview(): Promise<void> {
         perform: () => satchel.close(),
       });
       satchel.open([
-        { name: "Hurricane lamp", note: "The lamp is out." },
-        { name: "Matches × 10", note: "Keep them dry." },
-        { name: "Letters", note: "The letters from home." },
+        { id: "lamp", name: "Hurricane lamp", note: "The lamp is out." },
+        { id: "matches", name: "Matches", count: 10, note: "Keep them dry." },
+        { id: "oil", name: "Kerosene oil", count: 2, note: "Amber bottle of lamp oil." },
+        { id: "ward_marigold", name: "Marigold offering", note: "Fresh marigolds on brass." },
+        { id: "bronze_token", name: "Bronze token", note: "Sok’s cast-bronze medallion." },
+        { id: "letters", name: "Letters", note: "The letters from home." },
       ]);
       break;
     }
@@ -217,7 +220,7 @@ async function preview(): Promise<void> {
                 text: t("resolution.map.body1"),
               },
             ],
-        arrival ? "Mak Yey’s instructions" : undefined,
+        arrival ? "Yay Mey’s instructions" : undefined,
       );
       reader.show(0, () => {});
       break;

@@ -6,9 +6,10 @@ stillness from the CMU Motion Capture Database (retargeted with tools/ep2/mocap.
     blender -b --factory-startup --python-exit-code 1 -P tools/characters/build-white-ghost.py
     npm run assets -- ep1/white_ghost
 
-The studio keeps its own static copy (public/assets/ep1/white_dress_ghost.glb, StudioGhost.ts).
-This one moves. She is a single surface: her long sleeves hang fused to the sides of the
-dress, so her arms never lift (that would tear the cloth between them); she stands, breathes,
+`--quick` bakes small; `--hair` keeps the last bake and only grows the hair and exports again.
+
+The studio (StudioGhost.ts), the taxi and the village all use this one file. She
+is a single surface: her long sleeves hang fused to the sides of the dress, so her arms never lift (that would tear the cloth between them); she stands, breathes,
 shifts her weight and turns her head, and the game floats her (December 2026, the user:
 "just let it stay still and floating across the road very fast").
 
@@ -17,14 +18,25 @@ head, spine and arms by them) and is fitted to her from landmarks measured on th
 Weights come from bone heat on a closed voxel copy (build-preay.bone_heat), then reshaped:
 - the dress below the hips is one cloth shared between the pelvis and both thighs, so it
   sways and never parts between the knees; the bare feet follow their own feet;
-- the long black hair turns with the head at the scalp, more with the neck and chest below;
+- the face turns as one piece with the head, the hair against it too, more with the neck and
+  chest below (`settle_hair`);
 - each sleeve follows only its own arm (upper arm, forearm, the cuff with the hidden hand),
   and the dress beside it takes nothing from the arms, so a drifting elbow never drags the
   body of the dress with it.
 
+She keeps her own face and colours (December 2026, the user: "same woman, original look"), but
+her 4.8 M triangles were only ever thinned, and the face, the locks of hair and the folds went
+with them ("the ghost model is lost so much detail"). `dress_her` unwraps the light body again,
+with a sheet of her face's own beside the body's, and bakes the full sculpt on to it: colour, roughness,
+and normals from both its carving and its own normal map. Her hair was carved as smooth locks
+in one flat black, so `ghost_hair.py` combs single strands into them and lays loose ones over
+them (the user: "detailed, realistic, especially hair"). The sculpt's own face is a blur at arm's
+length, so `ghost_face.py` draws the skin on it: pores, veins, cracked lips, teeth, eyes (the user:
+"higher texture on face").
+
 Clips (30 fps, root in place; the game moves and turns her):
-- stand: 79_73 standing still, the arms hanging limp, a slow deep breath over the chest.
-- grieve: 79_71 "sad", standing in grief, the weight shifting, the head low; arms limp.
+- stand (12 s): 79_73, calmed (`calm`): standing, her weight shifting slowly, the arms limp.
+- grieve (10 s): 79_71 "sad", calmed: standing in grief, the head low; arms limp.
 """
 import importlib.util
 import math
@@ -34,7 +46,7 @@ from pathlib import Path
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'tools/ep2')]
@@ -48,13 +60,17 @@ NAME = 'white_ghost'
 SRC = ROOT / 'art-source/library/scans/white_dress_ghost.glb'
 OUT = ROOT / f'art-export/ep1/{NAME}.glb'
 BLEND = ROOT / 'art-source/characters/white-ghost/white_ghost.blend'
+BARE = BLEND.with_name('white_ghost_bare.blend')
 
 # A slight woman, a little taller than Sora's 1.58 m eye line once the hair is on top.
 HEIGHT = 1.62
-# Triangles kept from the 4.8 M-triangle source: the Preay's budget, which holds a face at
-# the glass and the folds of the dress at headlamp distance.
-TRIS = 52000
+# Triangles kept from the 4.8 M-triangle source.
+TRIS = 150000
+# Her face, seen at arm's length, keeps six times what an even share would leave it.
+FACE = (1.318, 1.552)
 K = HEIGHT / 1.58           # the Preay's landmarks were measured on a 1.58 m scan
+SIZE = 2048 if '--quick' in sys.argv else 4096
+QUICK = '--quick' in sys.argv
 HIP = .80 * K
 KNEE = .445 * K
 ANKLE = .075
@@ -74,11 +90,13 @@ def coords(obj):
 
 
 def import_source():
+    there = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=str(SRC))
-    body = next(o for o in bpy.context.scene.objects if o.type == 'MESH')
+    came = [o for o in bpy.context.scene.objects if o not in there]
+    body = next(o for o in came if o.type == 'MESH')
     bpy.context.view_layer.update()
     world = body.matrix_world.copy()
-    for o in [o for o in bpy.context.scene.objects if o is not body]:
+    for o in [o for o in came if o is not body]:
         bpy.data.objects.remove(o)
     body.parent = None
     body.data.transform(world)
@@ -119,10 +137,21 @@ def retopologise(body):
     if me.has_custom_normals:
         bpy.ops.mesh.customdata_custom_splitnormals_clear()
     tris = sum(len(p.vertices) - 2 for p in me.polygons)
+    # The collapse spends its triangles where the weight is: her features first, then the locks.
+    # A little weight goes a long way: at .02 her face alone takes half of them.
+    co = coords(body)
+    head = (abs(co[:, 0]) < .07) & (co[:, 1] < -.035) & (co[:, 2] > 1.33) & (co[:, 2] < FACE[1])
+    group = body.vertex_groups.new(name='detail')
+    group.add(np.nonzero(head)[0].tolist(), .002, 'REPLACE')
+    group.add(np.nonzero(~head & (co[:, 2] > 1.1))[0].tolist(), .0003, 'REPLACE')
     dec = body.modifiers.new('decimate', 'DECIMATE')
+    dec.vertex_group = 'detail'
+    dec.invert_vertex_group = True
+    dec.vertex_group_factor = 1.0
     dec.ratio = TRIS / tris
     dec.use_collapse_triangulate = True
     bpy.ops.object.modifier_apply(modifier=dec.name)
+    body.vertex_groups.clear()
     for p in me.polygons:
         p.use_smooth = True
     print('GHOST_DECIMATED', tris, '->', len(me.polygons), 'verts', len(me.vertices), flush=True)
@@ -262,6 +291,7 @@ def reshape_weights(body, rig, marks):
     # The long black hair: the scalp with the head, the locks lower down more with the neck
     # and chest (the hair over her face goes with her head).
     hair = (lum < .07) & (z > 1.05) & (sleeve_share < .5)
+    body.data.attributes.new('hair', 'FLOAT', 'POINT').data.foreach_set('value', hair.astype(np.float32))
     head = ss(1.2, 1.45, z)
     neck = (1 - head) * ss(1.06, 1.24, z) * .6
     chest = 1 - head - neck
@@ -310,6 +340,369 @@ def smooth_weights(body):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
+def own_materials(high):
+    """The sculpt's own colours, roughness and normals, as she was made: nothing is repainted."""
+    sys.path.insert(0, str(ROOT / 'tools/areas'))
+    from aged_bake import Nodes, SURFACES
+    images = {n.image.name.split('.')[0]: n.image for n in high.data.materials[0].node_tree.nodes if n.type == 'TEX_IMAGE'}
+    mat = bpy.data.materials.new('ghost_sculpt')
+    mat.use_nodes = True
+    g = Nodes(mat)
+    uv = g.new('ShaderNodeTexCoord').outputs['UV']
+
+    def sheet(name):
+        tex = g.new('ShaderNodeTexImage', interpolation='Cubic')
+        tex.image = images[f'T_white_ghost_{name}']
+        g.link(uv, tex.inputs[0])
+        return tex.outputs[0]
+
+    colour = sheet('BC')
+    channels = g.new('ShaderNodeSeparateColor')
+    g.link(sheet('RM'), channels.inputs[0])
+    rough = channels.outputs[1]
+    fine = g.new('ShaderNodeNormalMap')
+    g.link(sheet('N'), fine.inputs['Color'])
+    emit = g.new('ShaderNodeEmission')
+    bsdf = g.new('ShaderNodeBsdfPrincipled')
+    g.link(colour, bsdf.inputs['Base Color'])
+    g.link(rough, bsdf.inputs['Roughness'])
+    g.link(fine.outputs[0], bsdf.inputs['Normal'])
+    out = g.new('ShaderNodeOutputMaterial')
+    g.link(bsdf.outputs[0], out.inputs[0])
+    SURFACES.clear()
+    SURFACES[mat] = dict(nodes=g, emit=emit, bsdf=bsdf, out=out, colour=colour, rough=rough, metal=0.0)
+    high.data.materials.clear()
+    high.data.materials.append(mat)
+
+
+def hair_vertices(body):
+    """The mask kept by reshape_weights (the colour map it was read from has been replaced)."""
+    values = np.empty(len(body.data.vertices), np.float32)
+    body.data.attributes['hair'].data.foreach_get('value', values)
+    body.data.attributes.remove(body.data.attributes['hair'])
+    return values > .5
+
+
+def settle_hair(body, hair):
+    """How the hair and the face under it move. The sculpt is one skin, cheek and hair and dress
+    joined, so whatever is said of one vertex must be nearly true of the next, or a tilt of her
+    head draws it out in smears and spikes. So: her face turns as one piece with her head; the hair
+    against it goes with it, the hair against the dress with the dress, and between them its share
+    of each changes only with distance. Four bones in all, so that none is cut off at the limit."""
+    from mathutils.kdtree import KDTree
+    ss = P.smoothstep
+    co = coords(body)
+    w, names = P.weights(body)
+    col = {n: j for j, n in enumerate(names)}
+    x, y, z = co.T
+
+    def merged(v):
+        out = np.zeros_like(v)
+        for n, j in col.items():
+            side = n[-2:]
+            to = ('head' if n == 'head' else 'neck02' if n.startswith('neck')
+                  else f'clavicle{side}' if n.startswith(('clavicle', 'upperarm', 'lowerarm', 'wrist')) else 'spine01')
+            out[:, col[to]] += v[:, j]
+        return out
+
+    def nearest(mask):
+        ids = np.nonzero(mask)[0]
+        tree = KDTree(len(ids))
+        for i in ids:
+            tree.insert(co[i], int(i))
+        tree.balance()
+        return tree
+
+    face = np.zeros_like(w)
+    face[:, col['head']] = ss(1.315, 1.365, z)
+    face[:, col['neck02']] = 1 - face[:, col['head']]
+    skin = ~hair & (abs(x) < .088) & (y < .01) & (z > 1.30)
+    cloth = ~hair & ~skin & (z > 1.0) & (z < 1.36)
+    with_face, with_dress, dress = nearest(skin & (z > 1.325)), nearest(cloth), merged(w)
+    k = ss(1.30, 1.33, z[skin])[:, None]
+    w[skin] = w[skin] * (1 - k) + face[skin] * k
+    w[hair] = dress[hair]
+    for i in np.nonzero(hair & (z > 1.0))[0]:
+        near = with_dress.find_n(co[i], 8)
+        own = w[i] * 1
+        k = float(ss(.06, .004, near[0][2]))
+        own = own * (1 - k) + dress[[n[1] for n in near]].mean(0) * k
+        k = float(ss(.1, .006, with_face.find(co[i])[2]))
+        w[i] = own * (1 - k) + face[i] * k
+    edges = np.empty(len(body.data.edges) * 2, np.int64)
+    body.data.edges.foreach_get('vertices', edges)
+    a, b = edges.reshape(-1, 2).T
+    links = np.maximum(np.bincount(edges, minlength=len(co)), 1)
+    for j in np.nonzero(w[hair].max(0) > 0)[0]:
+        for _ in range(40):
+            around = np.bincount(a, w[b, j], len(co)) + np.bincount(b, w[a, j], len(co))
+            w[hair, j] = (w[hair, j] + around[hair] / links[hair]) * .5
+    np.put_along_axis(w, np.argsort(-w, axis=1)[:, 4:], 0, axis=1)
+    w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+    for j, n in enumerate(names):
+        g = body.vertex_groups[n]
+        g.remove(range(len(co)))
+        for i in np.nonzero(w[:, j] > 1e-4)[0]:
+            g.add([int(i)], float(w[i, j]), 'REPLACE')
+
+
+def unwrap(part, face):
+    """Islands laid out again, one sheet to each part."""
+    import aged_bake
+    me = part.data
+    while me.uv_layers:
+        me.uv_layers.remove(me.uv_layers[0])
+    me.uv_layers.new(name='UVMap')
+    bpy.ops.object.select_all(action='DESELECT')
+    part.select_set(True)
+    bpy.context.view_layer.objects.active = part
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.0015, area_weight=.4, correct_aspect=True)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    aged_bake.part_overlaps(me)
+    # Scale each island by where it is on her before they are packed.
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    layer = bm.loops.layers.uv.active
+    seen = set()
+    for start in bm.faces:
+        if start.index in seen:
+            continue
+        island, stack = [], [start]
+        seen.add(start.index)
+        while stack:
+            f = stack.pop()
+            island.append(f)
+            for loop in f.loops:
+                other = loop.link_loop_radial_next
+                if other.face.index in seen:
+                    continue
+                if ((loop[layer].uv - other.link_loop_next[layer].uv).length < 1e-5
+                        and (loop.link_loop_next[layer].uv - other[layer].uv).length < 1e-5):
+                    seen.add(other.face.index)
+                    stack.append(other.face)
+        c = sum((f.calc_center_median() for f in island), Vector()) / len(island)
+        if face:
+            # Her features before the locks at the sides of them.
+            k = 1.5 if abs(c.x) < .052 and c.y < -.045 and c.z > 1.345 else 1.0
+        else:
+            k = 1.8 if c.z > 1.12 and abs(c.x) < .2 else 1.0
+        for f in island:
+            for loop in f.loops:
+                loop[layer].uv *= k
+    bm.to_mesh(me)
+    bm.free()
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.pack_islands(rotate=True, margin=.0015)
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def face_part(body):
+    """Her face, mouth and throat, and the fringe lying on them: the triangles with a sheet of
+    their own."""
+    me = body.data
+    c = np.empty(len(me.polygons) * 3)
+    n = np.empty(len(me.polygons) * 3)
+    me.polygons.foreach_get('center', c)
+    me.polygons.foreach_get('normal', n)
+    c, n = c.reshape(-1, 3), n.reshape(-1, 3)
+    mouth = (abs(c[:, 0]) < .04) & (c[:, 1] < -.03) & (c[:, 2] > 1.36) & (c[:, 2] < 1.475)
+    front = (abs(c[:, 0]) < .076) & (c[:, 1] < -.012) & (n[:, 1] < .3)
+    return (front | mouth) & (c[:, 2] > FACE[0]) & (c[:, 2] < FACE[1])
+
+
+def dress_her(body):
+    """The full sculpt, in its own materials, baked on to the light body: one set of maps for her
+    face alone, one for the rest of her."""
+    sys.path[:0] = [str(ROOT / 'tools/areas'), str(ROOT / 'tools/characters')]
+    import aged_bake
+    scene = bpy.context.scene
+    scene.render.engine = 'CYCLES'
+    if scene.world is None:
+        scene.world = bpy.data.worlds.new('w')
+    aged_bake.gpu(scene)
+    me = body.data
+    face = face_part(body)
+    print('GHOST_FACE tris', int(face.sum()), 'of', len(face), flush=True)
+    normals = np.empty(len(me.loops) * 3, np.float32)
+    me.corner_normals.foreach_get('vector', normals)
+    normals = normals.reshape(-1, 3)
+    starts = np.empty(len(me.polygons), np.int64)
+    me.polygons.foreach_get('loop_start', starts)
+    if 'whole' in me.attributes:
+        me.attributes.remove(me.attributes['whole'])
+    me.attributes.new('whole', 'INT', 'FACE').data.foreach_set('value', np.arange(len(face), dtype=np.int32))
+
+    high = import_source()
+    high.name = 'sculpt'
+    own_materials(high)
+    uvs = np.zeros((len(me.loops), 2), np.float32)
+    skins = []
+    for name, mask in ((f'{NAME}_body', ~face), (f'{NAME}_face', face)):
+        part = body.copy()
+        part.data = me.copy()
+        part.name = part.data.name = 'part'
+        bpy.context.scene.collection.objects.link(part)
+        part.parent = None
+        part.modifiers.clear()
+        bm = bmesh.new()
+        bm.from_mesh(part.data)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.nonzero(~mask)[0]], context='FACES')
+        bm.to_mesh(part.data)
+        bm.free()
+        unwrap(part, mask is face)
+        ids = np.empty(len(part.data.polygons), np.int32)
+        part.data.attributes['whole'].data.foreach_get('value', ids)
+        corners = (starts[ids][:, None] + np.arange(3)).ravel()
+        # Lit as the whole she is cut from, or the cut shows as a line round her face.
+        part.data.normals_split_custom_set(normals[corners])
+        body.name = 'whole'
+        part.name = name
+        aged_bake.maps(high, part, SIZE, QUICK, cage=.006, reach=.018, near=(.0025, .006))
+        own = np.empty(len(part.data.loops) * 2, np.float32)
+        part.data.uv_layers[0].data.foreach_get('uv', own)
+        uvs[corners] = own.reshape(-1, 2)
+        skin = part.data.materials[0]
+        skins.append(skin)
+        bpy.data.objects.remove(part, do_unlink=True)
+    body.name = f'{NAME}_body'
+    bpy.data.objects.remove(high, do_unlink=True)
+    me.attributes.remove(me.attributes['whole'])
+    while me.uv_layers:
+        me.uv_layers.remove(me.uv_layers[0])
+    me.uv_layers.new(name='UVMap').data.foreach_set('uv', uvs.ravel())
+    me.materials.clear()
+    for skin, name in zip(skins, ('M_white_ghost', 'M_white_ghost_face')):
+        skin.name = name
+        me.materials.append(skin)
+    me.polygons.foreach_set('material_index', face.astype(np.int32))
+    me.update()
+
+
+def painted(body, slot, image):
+    """How light the sheet of `slot` is at each vertex (1 where it has none)."""
+    me, size = body.data, image.size[0]
+    px = np.empty(size * size * 4, np.float32)
+    image.pixels.foreach_get(px)
+    luma = px.reshape(size, size, 4)[..., :3] @ np.array((.2126, .7152, .0722), np.float32)
+    out = np.ones(len(me.vertices), np.float32)
+    uv = me.uv_layers[0].data
+    for p in me.polygons:
+        if p.material_index == slot:
+            for v, l in zip(p.vertices, p.loop_indices):
+                u, w = uv[l].uv
+                out[v] = luma[int(w * size) % size, int(u * size) % size]
+    return out
+
+
+def grow_hair(body, rig):
+    """Strands combed into the baked maps, and the loose ones over them."""
+    sys.path.insert(0, str(ROOT / 'tools/characters'))
+    import ghost_face
+    import ghost_hair
+    me, co = body.data, coords(body)
+    shaped = ghost_face.shape(co, ghost_hair.arrays(body)[2], [tuple(p.vertices) for p in me.polygons])
+    moved = np.clip(np.linalg.norm(shaped - co, axis=1) / .0012 - .25, 0, 1)
+    me.attributes.new('moved', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', np.repeat(moved, 3).astype(np.float32))
+    me.vertices.foreach_set('co', shaped.ravel())
+    me.update()
+    print('FACE_SHAPED', int((moved > 0).sum()), 'vertices', flush=True)
+    images = [{k: next(i for i in bpy.data.images if i.name.startswith(f'T_{NAME}_{part}') and i.name.endswith(end))
+               for k, end in (('colour', '_BC'), ('normal', '_N'), ('orm', '_ORM'))} for part in ('body', 'face')]
+    hair = ghost_hair.whole(hair_vertices(body), body)
+    hair |= ghost_face.unread_hair(coords(body), painted(body, 1, images[1]['colour']))
+    _, normals, edges = ghost_hair.arrays(body)
+    ends = ghost_face.tips(coords(body), normals, edges, [tuple(p.vertices) for p in me.polygons]) & ~hair
+    print('FRINGE_TIPS', int(ends.sum()), flush=True)
+    hair |= ends
+    settle_hair(body, hair)
+    strands = ghost_hair.dress(body, rig, hair, images)
+    me.attributes.remove(me.attributes['moved'])
+    # Cloth, skin and hair take the light each in its own way (whiteGhostLook.ts), from the same
+    # two sheets: the locks and feet stay in the body's material.
+    corner = np.empty(len(me.loops), np.int64)
+    me.loops.foreach_get('vertex_index', corner)
+    tris = corner.reshape(-1, 3)
+    slot = np.empty(len(me.polygons), np.int32)
+    me.polygons.foreach_get('material_index', slot)
+    locks = (hair & ~ghost_hair.in_mouth(coords(body)))[tris].sum(1) >= 2
+    high = coords(body)[tris][:, :, 2].mean(1)
+    for part, name, faces in ((0, 'M_white_ghost_dress', (slot == 0) & ~locks & (high > .058)),
+                              (1, 'M_white_ghost_locks', (slot == 1) & locks)):
+        own = me.materials[part].copy()
+        own.name = name
+        # Unlike its twin in something besides its name, or the packing makes them one again.
+        own.use_backface_culling = not me.materials[part].use_backface_culling
+        me.materials.append(own)
+        slot[faces] = len(me.materials) - 1
+        print('GHOST_PART', name, int(faces.sum()), flush=True)
+    me.polygons.foreach_set('material_index', slot)
+    me.update()
+    return strands
+
+
+def calm(clip, seconds, gain, sigma):
+    """Takes the performer's nerves out of a looped clip. Both takes are of somebody frightened,
+    who jerks round 30-45 degrees and back within a second: here the loop is smoothed round its
+    own seam (`sigma` seconds), each turn kept to `gain` of its size about her usual pose, and
+    the whole slowed to last `seconds`, so what is left is a slow uneasy shifting of her weight."""
+    n, count = clip.count, round(seconds * clip.fps)
+    reach = np.arange(-n, n + 1)
+    kernel = np.exp(-.5 * (reach / (sigma * clip.fps)) ** 2)
+    kernel /= kernel.sum()
+    at = np.arange(count) * n / count
+
+    def smooth(v):
+        v = sum(k * np.roll(v, -r, axis=0) for k, r in zip(kernel, reach))
+        i = np.floor(at).astype(int)
+        t = (at - i)[:, None]
+        p0, p1, p2, p3 = (v[(i + d) % n] for d in (-1, 0, 1, 2))
+        return .5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t ** 2
+                     + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3)
+
+    for name, turns in clip.world.items():
+        q = np.array([tuple(t) for t in turns])
+        q *= np.where(q @ q[0] < 0, -1, 1)[:, None]
+        usual = Quaternion(q.mean(0)).normalized()
+        clip.world[name] = [usual.slerp(Quaternion(v).normalized(), gain) for v in smooth(q)]
+    usual = clip.root.mean(0)
+    clip.root = usual + (smooth(clip.root) - usual) * gain
+    clip.count = count
+
+
+def living(rig, count):
+    """An `extra` for retarget: limp arms that sway a little, and a slow breath in her chest and
+    shoulders. Everything turns a whole number of times in the clip, so it loops unseen."""
+    arm = rig.data
+    rest = {b.name: b.matrix_local.to_quaternion() for b in arm.bones}
+    hang, lag = {}, {}
+    for i, b in enumerate(f'{b}.{s}' for s in 'LR' for b in ('upperarm01', 'lowerarm01', 'wrist')):
+        bone = arm.bones[b]
+        along = (bone.tail_local - bone.head_local).normalized()
+        down = (bone.tail_local - bone.head_local + Vector((0, -.004, 0))).normalized()
+        turn = along.rotation_difference(down)
+        hang[b] = hang[bone.parent.name].inverted() @ turn if bone.parent.name in hang else turn
+        lag[b] = i % 3 * .7 + i // 3 * 2.1
+    chest = {'spine03': .25, 'spine02': .45, 'spine01': .35, 'clavicle.L': .5, 'clavicle.R': .5, 'neck01': -.4}
+    breaths = round(count / 30 / 4)
+
+    def extra(name, frame, q):
+        u = 2 * math.pi * frame / count
+        if name in hang:
+            sway = Quaternion((1, 0, 0), math.radians(1.5) * math.sin(2 * u - lag[name]))
+            return q @ rest[name].inverted() @ hang[name] @ sway @ rest[name]
+        if name in chest:
+            axis = Vector((1, 0, 0)) if name[0] != 'c' else Vector((0, -1 if name[-1] == 'L' else 1, 0))
+            lift = math.radians(1.8) * chest[name] * (.5 + .5 * math.sin(breaths * u))
+            return Quaternion(axis, lift) @ q
+        return q
+    return extra
+
+
 def clips(rig):
     hips = rig.data.bones['upperleg01.L'].head_local.z
     mapping = {'root': 'Hips', 'spine05': ('Hips', 'LowerBack', .5), 'spine04': 'LowerBack',
@@ -318,32 +711,24 @@ def clips(rig):
     for s, S in (('L', 'Left'), ('R', 'Right')):
         mapping.update({f'upperleg01.{s}': f'{S}UpLeg', f'lowerleg01.{s}': f'{S}Leg', f'foot.{s}': f'{S}Foot'})
     feet = ('foot.L', 'foot.R')
-    # The arms are left out of the mapping: they hang limp in their sleeves.
-    hang = M.limp_arms(rig, {f'{b}.{s}': (Vector(rig.data.bones[f'{b}.{s}'].tail_local)
-                                         - Vector(rig.data.bones[f'{b}.{s}'].head_local) + Vector((0, -.004, 0)))
-                             for b in ('upperarm01', 'lowerarm01', 'wrist') for s in 'LR'})
-    still = P.breath(rig)
-
-    def limp(name, frame, q):
-        return still(name, frame, hang(name, frame, q))
-
-    stand = M.Clip('79_73', 1.0, 7.3)
-    M.make_loop(M.clean_stand(stand), 5.2)
-    M.retarget(stand, rig, mapping, 'stand', 'root', hips, travel=False, feet=feet, extra=limp)
-    grieve = M.clean_stand(M.Clip('79_71', 1.0, 8.4))
-    M.make_loop(grieve, 6.0)
-    M.retarget(grieve, rig, mapping, 'grieve', 'root', hips, travel=False, feet=feet, extra=limp)
+    for name, take, seconds, gain, sigma in (('stand', ('79_73', 1.0, 7.3, 5.2), 12.0, .3, .42),
+                                             ('grieve', ('79_71', 1.0, 8.4, 6.0), 10.0, .6, .34)):
+        clip = M.clean_stand(M.Clip(*take[:3]))
+        M.make_loop(clip, take[3])
+        calm(clip, seconds, gain, sigma)
+        # The arms are left out of the mapping: they hang limp in their sleeves.
+        M.retarget(clip, rig, mapping, name, 'root', hips, travel=False, feet=feet,
+                   extra=living(rig, clip.count))
     for name in ('stand', 'grieve'):
         first, last = bpy.data.actions[name].frame_range
         print('CLIP', name, f'{(last - first) / 30:.2f}s', flush=True)
 
 
-def build():
+def bare():
+    """Her body, skeleton and baked maps, before the hair: the slow half, kept in BARE."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.fps = 30
     coll = bpy.data.collections.new(NAME)
-    scene.collection.children.link(coll)
+    bpy.context.scene.collection.children.link(coll)
     body = import_source()
     retopologise(body)
     rig, marks = build_rig(body)
@@ -351,11 +736,37 @@ def build():
     P.bone_heat(body, rig)
     reshape_weights(body, rig, marks)
     smooth_weights(body)
-    deform = body.modifiers.get('Armature') or body.modifiers.new('Armature', 'ARMATURE')
-    deform.object = rig
-    deform.use_deform_preserve_volume = True
-    body.parent = rig
-    for o in (rig, body):
+    dress_her(body)
+    for m in list(bpy.data.materials):
+        if not m.users:
+            bpy.data.materials.remove(m)
+    for img in list(bpy.data.images):
+        if not img.users:
+            bpy.data.images.remove(img)
+    BARE.parent.mkdir(parents=True, exist_ok=True)
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=str(BARE))
+
+
+def build():
+    if '--hair' not in sys.argv:
+        bare()
+    bpy.ops.wm.open_mainfile(filepath=str(BARE))
+    scene = bpy.context.scene
+    scene.render.fps = 30
+    coll = bpy.data.collections[NAME]
+    body = bpy.data.objects[f'{NAME}_body']
+    rig = next(o for o in scene.objects if o.type == 'ARMATURE')
+    sys.path.insert(0, str(ROOT / 'tools/areas'))
+    import aged_bake
+    aged_bake.gpu(scene)
+    hair = grow_hair(body, rig)
+    for o in (body, hair):
+        deform = o.modifiers.get('Armature') or o.modifiers.new('Armature', 'ARMATURE')
+        deform.object = rig
+        deform.use_deform_preserve_volume = True
+        o.parent = rig
+    for o in (rig, body, hair):
         for c in list(o.users_collection):
             c.objects.unlink(o)
         coll.objects.link(o)
@@ -368,7 +779,6 @@ def build():
     for img in bpy.data.images:
         if img.source == 'FILE':
             img.pack()
-    BLEND.parent.mkdir(parents=True, exist_ok=True)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(BLEND))
     bpy.ops.object.select_all(action='DESELECT')
@@ -378,7 +788,7 @@ def build():
     bpy.ops.export_scene.gltf(filepath=str(OUT), export_format='GLB', use_selection=True, export_yup=True,
                               export_apply=False, export_skins=True, export_animations=True,
                               export_animation_mode='ACTIONS', export_force_sampling=True, export_morph=False,
-                              export_extras=False, export_cameras=False, export_lights=False)
+                              export_extras=False, export_image_format='AUTO', export_cameras=False, export_lights=False)
     print('GHOST_EXPORTED', OUT, flush=True)
 
 

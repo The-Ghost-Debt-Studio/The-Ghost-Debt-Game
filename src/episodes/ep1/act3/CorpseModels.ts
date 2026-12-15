@@ -1,7 +1,8 @@
 import type { Scene } from "@babylonjs/core/scene";
 import type { Camera } from "@babylonjs/core/Cameras/camera";
 import type { Area } from "@/core/areaLoader";
-import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { MorphTargetManager } from "@babylonjs/core/Morph/morphTargetManager";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
@@ -10,20 +11,91 @@ import { Plane } from "@babylonjs/core/Maths/math.plane";
 import { BoundingBox } from "@babylonjs/core/Culling/boundingBox";
 import { Frustum } from "@babylonjs/core/Maths/math.frustum";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { extrasOf } from "@/core/levelBuilder";
 import { RelicCraft } from "@/shared/RelicCraft";
-import { hallAt, inHall } from "../data/funeral";
+import { COFFIN, hallAt, inHall } from "../data/funeral";
+import { villageBrandTextureUrl } from "../village/VillageBrandLibrary";
 
-/** Anatomical, textured funeral body with five baked, instantaneous offscreen poses. */
+/** How far the krama is lifted off the lid it was cut to (m). */
+const LIFT = 0.004;
+
+/**
+ * The krama was cut to the level's plain lid: it lies just clear of the rosewood one,
+ * and its drop hangs in behind the garland instead of through it.
+ *
+ * Returns what to call as the lid turns about `hinge`: the end behind the coffin goes on
+ * hanging straight down there, where the lid would swing it in through the rim.
+ */
+function layOverLid(cloth: AbstractMesh, hinge: Vector3): (angle: number) => void {
+  const points = cloth.getVerticesData(VertexBuffer.PositionKind);
+  const normals = cloth.getVerticesData(VertexBuffer.NormalKind);
+  if (!points || !normals) return () => undefined;
+  const behind: { at: number; point: Vector3; normal: Vector3; over: number }[] = [];
+  const world = cloth.computeWorldMatrix(true).clone();
+  const back = world.clone().invert();
+  const p = new Vector3();
+  for (let i = 0; i < points.length; i += 3) {
+    Vector3.TransformCoordinatesFromFloatsToRef(points[i], points[i + 1], points[i + 2], world, p);
+    const aside = p.z - COFFIN.z;
+    // 0 on the hanging ends, 1 from the lid's lip up.
+    const over = Math.max(0, Math.min(1, (p.y - 0.87) / 0.05));
+    const from = Math.hypot(aside, p.y - 0.55);
+    p.z += (aside / from) * LIFT * over - Math.sign(aside) * 0.008 * (1 - over);
+    p.y += ((p.y - 0.55) / from) * LIFT * over;
+    if (aside < 0 && over < 1)
+      behind.push({
+        at: i,
+        point: p.clone(),
+        normal: Vector3.TransformNormal(Vector3.FromArray(normals, i), world),
+        over,
+      });
+    Vector3.TransformCoordinatesToRef(p, back, p);
+    p.toArray(points, i);
+  }
+  cloth.setVerticesData(VertexBuffer.PositionKind, points, true);
+  cloth.setVerticesData(VertexBuffer.NormalKind, normals, true);
+  let last = 0;
+  return (angle) => {
+    if (angle === last) return;
+    last = angle;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    for (const { at, point, normal, over } of behind) {
+      // Undo the lid's turn, all of it at the hem and none at the lip.
+      const dy = point.y - hinge.y;
+      const dz = point.z - hinge.z;
+      p.set(point.x, hinge.y + dy * cos + dz * sin, hinge.z + dz * cos - dy * sin);
+      Vector3.LerpToRef(p, point, over, p);
+      Vector3.TransformCoordinatesToRef(p, back, p);
+      p.toArray(points, at);
+      p.set(normal.x, normal.y * cos + normal.z * sin, normal.z * cos - normal.y * sin);
+      Vector3.LerpToRef(p, normal, over, p);
+      Vector3.TransformNormalToRef(p, back, p);
+      p.normalize().toArray(normals, at);
+    }
+    cloth.updateVerticesData(VertexBuffer.PositionKind, points);
+    cloth.updateVerticesData(VertexBuffer.NormalKind, normals);
+  };
+}
+
+/**
+ * Sok in his coffin: the old rosewood coffin (tools/areas/build-old-coffin.py), and under its
+ * lid a body beneath a stained sheet (tools/characters/build-coffin-corpse.py), with five
+ * baked poses that only ever change while nobody looks.
+ */
 export class CorpseModels {
   readonly root: TransformNode;
   readonly lid: TransformNode;
   readonly closeGrip: TransformNode;
   private readonly scene: Scene;
   private current = -1;
+  /** Keeps the krama's far end hanging as the lid turns. */
+  private drape: (angle: number) => void = () => undefined;
   private readonly managers: MorphTargetManager[] = [];
-  // Covers every baked pose, including the raised head and lifted lotus.
+  // Covers every baked pose, including the last, sitting up.
   // Conservative visibility prevents a change even at the edge of the screen.
   private readonly bounds: Vector3[] = [];
   private readonly frustumPlanes: Plane[] = Array.from({ length: 6 }, () => new Plane(0, 0, 0, 0));
@@ -92,13 +164,41 @@ export class CorpseModels {
       for (const x of [-1, 1])
         b.box(shell, "coffin_end_rail", [0.035, 0.025, 0.7], [x, 1.115, 0], gilt);
     }
-    const underside = b.surface("coffin_lid_inner", "#352319", "wood");
+    // Bare sawn boards inside: only the outside was ever polished.
+    const underside = b.surface("coffin_lid_inner", "#5c4636", "wood");
+    const lidWoodBc = new Texture(
+      villageBrandTextureUrl("prop_teak_aged_bc"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    lidWoodBc.uScale = 2.2;
+    lidWoodBc.vScale = 1.2;
+    const lidWoodN = new Texture(
+      villageBrandTextureUrl("prop_teak_aged_n"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    lidWoodN.uScale = 2.2;
+    lidWoodN.vScale = 1.2;
+    lidWoodN.level = 1.2;
+    underside.albedoTexture = lidWoodBc;
+    underside.bumpTexture = lidWoodN;
+    // The boards run the lid's length.
+    lidWoodBc.wAng = lidWoodN.wAng = Math.PI / 2;
+    // The scan is warm new teak: greyed down to boards as old as the box.
+    underside.albedoColor = Color3.FromHexString("#8d7a6c").toLinearSpace();
+    underside.roughness = 0.86;
     const length = coffin ? coffin.max.x - coffin.min.x : 2.0;
     const width = coffin ? coffin.max.z - coffin.min.z : 0.7;
     b.box(
       lid,
       "coffin_lid_inner_board",
-      [length + 0.06, 0.025, width + 0.04],
+      // Sunk inside the rim, so the lid sits down on the walls and nothing shows below it.
+      coffin ? [length - 0.15, 0.025, width - 0.15] : [length + 0.06, 0.025, width + 0.04],
       [0, -0.016, width / 2],
       underside,
     );
@@ -106,7 +206,7 @@ export class CorpseModels {
       b.box(
         lid,
         "coffin_lid_inner_brace",
-        [0.045, 0.035, width],
+        [0.045, 0.035, coffin ? width - 0.16 : width],
         [x * length, -0.045, width / 2],
         underside,
       );
@@ -127,14 +227,56 @@ export class CorpseModels {
     const authoredLining = area.container.materials.find(
       (material) => material.name === "M_funeral_lining",
     );
+    const liningBc = new Texture(
+      villageBrandTextureUrl("aged_cotton_linen_bc"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    liningBc.uScale = 3.2;
+    liningBc.vScale = 2.2;
+    const liningN = new Texture(
+      villageBrandTextureUrl("aged_cotton_linen_n"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    liningN.uScale = 3.2;
+    liningN.vScale = 2.2;
+    liningN.level = 1.35;
+    // Upgrade the flat untextured grey coffin interior lining to woven off-white funeral cotton!
+    if (authoredLining instanceof PBRMaterial) {
+      authoredLining.albedoTexture = liningBc;
+      authoredLining.bumpTexture = liningN;
+      authoredLining.albedoColor = Color3.FromHexString("#b8b0a0").toLinearSpace();
+      authoredLining.roughness = 0.94;
+      authoredLining.metallic = 0.0;
+    }
     const dark =
-      authoredLining instanceof PBRMaterial ? authoredLining : b.mat("coffin_lining", "#211b15", 1);
+      authoredLining instanceof PBRMaterial
+        ? authoredLining
+        : b.mat("coffin_lining", "#b8b0a0", 0.94);
+    if (!(authoredLining instanceof PBRMaterial)) {
+      dark.albedoTexture = liningBc;
+      dark.bumpTexture = liningN;
+    }
     if (!authoredShell) {
       b.box(this.root, "coffin_inner_padding", [1.88, 0.018, 0.61], [0, 0, 0], dark);
       for (const z of [-0.305, 0.305])
         b.box(this.root, "coffin_inner_rim", [1.96, 0.035, 0.017], [0, 0.015, z], dark);
     }
-    // Everything a pose can reach: the cavity and what rises out of it, up to the lifted lotus.
+    // Folded white funeral cotton under his head.
+    const pillow = b.box(
+      this.root,
+      "coffin_head_pillow",
+      [0.24, 0.055, 0.38],
+      [0.64, 0.025, 0],
+      dark,
+    );
+    pillow.rotation.z = 0.05;
+    // Everything a pose can reach: the cavity and what rises out of it, up to the head of him sitting.
     const lo = coffin ? coffin.min : inHall(-1.04, 0.69, -0.5);
     const hi = coffin ? coffin.max.add(new Vector3(0, 0.98, 0)) : inHall(1.04, 2.1, 0.65);
     for (const x of [lo.x - 0.04, hi.x + 0.04])
@@ -147,12 +289,53 @@ export class CorpseModels {
     area.container.transformNodes.push(this.root, lid);
   }
 
+  /**
+   * The old rosewood coffin in place of the level's plain one: same size, same place, so the
+   * lining, the cloths, the garlands and the thread stay as they are.
+   */
+  private async replaceShell(area: Area): Promise<void> {
+    const shell = area.container.meshes.filter((mesh) =>
+      /^coffin_(body|lid)_fu_(brass|coffin_)/.test(mesh.name),
+    );
+    if (!shell.length) return;
+    const asset = await LoadAssetContainerAsync(
+      `${import.meta.env.BASE_URL}assets/ep1/old_coffin.glb`,
+      this.scene,
+    );
+    asset.addAllToScene();
+    const root = new TransformNode("coffin_old", this.scene);
+    root.position.set(COFFIN.x, 0, COFFIN.z);
+    for (const node of asset.rootNodes) node.parent = root;
+    for (const mesh of asset.meshes) {
+      mesh.receiveShadows = true;
+      if (mesh.material instanceof PBRMaterial) {
+        mesh.material.backFaceCulling = true;
+        for (const texture of mesh.material.getActiveTextures())
+          if (texture instanceof Texture) texture.anisotropicFilteringLevel = 8;
+      }
+      if (/coffin_lid/.test(mesh.name)) {
+        mesh.name = "coffin_lid_rosewood";
+        mesh.computeWorldMatrix(true);
+        mesh.setParent(this.lid, true);
+      } else if (/coffin_body/.test(mesh.name)) mesh.name = "coffin_body_rosewood";
+    }
+    for (const mesh of shell) mesh.setEnabled(false);
+    for (const mesh of area.container.meshes)
+      if (/^coffin_cloth_krama/.test(mesh.name))
+        this.drape = layOverLid(mesh, this.lid.getAbsolutePosition().clone());
+    area.container.meshes.push(...asset.meshes);
+    area.container.transformNodes.push(root, ...asset.transformNodes);
+    area.container.materials.push(...asset.materials);
+    area.container.textures.push(...asset.textures);
+    area.container.geometries.push(...asset.geometries);
+  }
+
   static async load(scene: Scene, area: Area): Promise<CorpseModels> {
     const body = new CorpseModels(scene, area);
-    const asset = await LoadAssetContainerAsync(
-      `${import.meta.env.BASE_URL}assets/ep1/sok_corpse.glb`,
-      scene,
-    );
+    const [asset] = await Promise.all([
+      LoadAssetContainerAsync(`${import.meta.env.BASE_URL}assets/ep1/sok_shrouded.glb`, scene),
+      body.replaceShell(area),
+    ]);
     for (const node of asset.rootNodes) node.parent = body.root;
     for (const mesh of asset.meshes) {
       mesh.isPickable = false;
@@ -165,7 +348,7 @@ export class CorpseModels {
     }
     if (!body.managers.some((manager) => manager.numTargets === 4)) {
       asset.dispose();
-      throw new Error("Sok's anatomical body is missing its four saved encounter poses");
+      throw new Error("Sok's shrouded body is missing its four saved encounter poses");
     }
     asset.addAllToScene();
     // Transfer ownership to the area so restarting / unloading releases the asset too.
@@ -182,6 +365,7 @@ export class CorpseModels {
   setLid(open: number): void {
     const clamped = Math.max(0, Math.min(1, open));
     this.lid.rotation.x = -1.75 * clamped;
+    this.drape(this.lid.rotation.x);
     this.root.setEnabled(clamped > 0.005);
   }
 
@@ -215,7 +399,7 @@ export class CorpseModels {
     for (const manager of this.managers)
       for (let i = 0; i < manager.numTargets; i++)
         manager.getTarget(i).influence = manager.getTarget(i).name === `Sok_pose_${next}` ? 1 : 0;
-    // The lifted lotus can extend beyond its resting bounds. Refresh once per
+    // He rises well beyond his resting bounds. Refresh once per
     // pose so render culling and shadows follow the actual held geometry.
     for (const mesh of this.root.getChildMeshes()) mesh.refreshBoundingInfo({ applyMorph: true });
   }

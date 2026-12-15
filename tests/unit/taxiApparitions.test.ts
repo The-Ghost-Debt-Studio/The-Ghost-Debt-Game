@@ -173,7 +173,9 @@ describe("the big static face in the rear-view mirror", () => {
     expect(duration).toBeLessThanOrEqual(1.5);
     expect(taxiMirrorRiderAt(from - 0.01)).toBeNull();
     expect(taxiMirrorRiderAt(to + 0.01)).toBeNull();
-    const nobody = TAXI_CONVERSATION.find((line) => line.text.includes("nobody behind us"))!;
+    const nobody = TAXI_CONVERSATION.find(
+      (line) => line.speaker === "Sora" && line.text.includes("mirror"),
+    )!;
     expect(to).toBeLessThan(nobody.at);
     const first = taxiMirrorRiderAt(from)!;
     expect(first).not.toBeNull();

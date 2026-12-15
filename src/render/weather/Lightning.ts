@@ -10,6 +10,11 @@ export const FARM_STORM_GAP = { min: 8, max: 20 } as const;
  */
 export class Lightning {
   level = 0;
+  /**
+   * A scene's own slow lightning (0-1), in place of the storm's rhythm while it lasts: sheet
+   * lightning that swells and ebbs. Null gives the storm back.
+   */
+  hold: number | null = null;
   private time = 0;
   private nextFlash: number;
   private flash: { start: number; pulses: number[]; decay: number } | null = null;
@@ -25,7 +30,7 @@ export class Lightning {
 
   /** True during a flash (thunder follows a few seconds later). */
   get flashing(): boolean {
-    return this.flash !== null;
+    return this.flash !== null || (this.hold ?? 0) > 0.1;
   }
 
   /**
@@ -41,6 +46,7 @@ export class Lightning {
   update(dt: number): number {
     this.time += dt;
     const r = this.random;
+    if (this.hold !== null) this.nextFlash = Math.max(this.nextFlash, this.time + this.gap.min);
     if (!this.flash && this.time >= this.nextFlash) {
       const pulses = [0, 0.09 + r() * 0.08, 0.25 + r() * 0.2].slice(0, 1 + Math.floor(r() * 3));
       this.flash = { start: this.time, ...(this.pattern ?? { pulses, decay: 0.05 }) };
@@ -55,6 +61,7 @@ export class Lightning {
         if (since >= p) level = Math.max(level, Math.exp(-(since - p) / flash.decay));
       if (since > Math.max(1, ...flash.pulses.map((p) => p + 6 * flash.decay))) this.flash = null;
     }
+    level = Math.max(level, this.hold ?? 0);
     this.level = level;
     return level;
   }

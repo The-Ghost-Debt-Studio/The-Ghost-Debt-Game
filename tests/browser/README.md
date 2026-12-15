@@ -134,9 +134,10 @@ Open `/tests/browser/walker.html?start=act1`. The page uses the isolated databas
 the caught path and H1 hiding. It checks the stored checkpoint, room spawn,
 inventory and respect restoration, minimum lamp oil, movement/menu gates, the
 actual wardrobe interaction ray and Havok stability inside the cabinet. The
-walker traverses the real stairs and hall at its production speed, including the
-four-second pause at Sok’s door. A second link checks completed CP3 restoration;
-its H2 link runs a fresh encounter with the hall wardrobe.
+walker makes her whole round at its production speed (three to four minutes: Sok’s desk,
+Kanha’s bed, the washing room, the hall), and the page holds Sora’s breath while she
+listens at the slats. A second link checks completed CP3 restoration; its H2 link runs a
+fresh encounter with the wardrobe in Kanha’s room. H1 stands in Sok’s study, by the desk.
 
 The encounter starts after the recording is heard, with the notebook closed, as
 Sora approaches the hall. E enters a wardrobe, F puts out the lamp, and E or Escape
@@ -209,7 +210,7 @@ The completion payload remains `episode: 1`, `CP6`; `ep1.complete` and
 `ep1.journal.shared`, `series.respect`, all lore flags, inventory and sketchbook
 entries survive. The `episode1` archive is independent of the next autosave.
 Episode 2 itself is not loaded by this ending. Credits offer a portable completion
-save download. Vuthy's returning figure and dawn birds use procedural stand-ins.
+save download. Vuthy does not appear; dawn birds use a procedural stand-in.
 
 ## Fresh prologue-to-credits journey
 
@@ -371,6 +372,15 @@ See `docs/production/taxi-realism.md` for asset sources and rebuild commands.
 ## Listening screen
 
 Open `/tests/browser/entry.html` for an isolated preview of the headphone recommendation and Enter prompt. It uses the real entry screen, audio activation and pointer-capture code without loading the game or touching saves. Press Enter; the result verifies single activation, focus restoration and listener cleanup, then shows a normal story card. Use **Preview again** to repeat.
+
+## The Neak Ta's four scenes
+
+Open `/tests/browser/neakta.html` (add `?audio` for the sound). The toolbar plays **Pay me back!** (he
+stands by his shrine in slow lightning; his words are only a subtitle), **Wrong offering: his empty
+seat** (he gets up in the dark; the prints lead off into the village), **The end of the last chase**
+(turn round: the white-dress ghost backs away from him) and **The ritual** (his shadow climbs the
+wreath and Sok's portrait). The first also starts by itself when Sora looks at the shrine. The
+page's `window.neaktaReview.shot(name)` writes `debug-shots/<name>.png`.
 
 ## Phra phum save point
 

@@ -1,3 +1,4 @@
+import { ALTAR_GLOW } from "../village/HallAltar";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -14,14 +15,13 @@ import type { LevelMarker } from "@/core/levelBuilder";
 import { seededRandom } from "@/audio/synth";
 import type { StringKey } from "@/ui/html/StoryUi";
 import { clockStop, pickUp } from "../audio/prologueSounds";
-import { language } from "@/data/strings";
+import { language, t } from "@/data/strings";
 import {
   BETEL_ENTRIES,
   BETEL_LINES,
   checkTray,
   JUDGE_DELAY,
   KANHA_LAYOUT,
-  nextOffering,
   OFFERINGS,
   SLOT_OFFSETS,
   SLOTS,
@@ -31,7 +31,17 @@ import {
 } from "../data/betel";
 import { villageSpeakerName, type VillageLine, type VillageLineId } from "../data/villageDialogue";
 import type { VillageVoice } from "../audio/VillageVoice";
+import { BetelTrayScreen } from "./BetelTrayScreen";
 import type { OfferingModels } from "./OfferingModels";
+
+/** Placed offering visual scale on the lacquer tray so every piece reads crisply without crowding. */
+const TRAY_ITEM_SCALE: Record<Offering, number> = {
+  betel: 1.15,
+  areca: 1.32,
+  lime: 1.32,
+  candle: 1.28,
+  incense: 1.12,
+};
 
 /** Surface of the turned lacquer tray, from OfferingModels.tray. */
 const trayTop = (r: number) => 0.018 + 0.014 * Math.min(1, r / 0.2) ** 5 + 0.001;
@@ -44,6 +54,7 @@ const BLACKEN_UNSEEN = 20;
  */
 export class BetelOffering {
   private readonly tray: Tray = {};
+  private trayScreen: BetelTrayScreen | null = null;
   /** The pickup each offering is copied from to sit on the tray. */
   private readonly sources = new Map<Offering | "betel_tray", TransformNode>();
   private readonly slotDiscs = new Map<Slot, Mesh>();
@@ -54,7 +65,8 @@ export class BetelOffering {
   private readonly trayAt: Vector3 | null;
   private asked = false;
   private placed = false;
-  private done = false;
+  /** The tray matches Kanha’s drawing: nothing is left to arrange. */
+  done = false;
   private mistakes = 0;
   private judgeAt = -1;
   private completedAt = -1;
@@ -84,7 +96,43 @@ export class BetelOffering {
     ctx.stroke();
     this.ring.hasAlpha = true;
     this.ring.update();
-    this.trayAt = level.markers.get("betel_tray")?.position.clone() ?? null;
+    const markerPos = level.markers.get("betel_tray")?.position.clone() ?? null;
+    if (markerPos) {
+      // Seat the lacquer tray cleanly on the front open surface of `offering_stand` so it
+      // and all 5 offerings clear the ancestral altar cabinet and key recess behind it.
+      const standMeshes = area.container.meshes.filter((m) =>
+        /^offering_stand(_primitive\d+)?$/.test(m.name),
+      );
+      const cabinetMeshes = area.container.meshes.filter((m) =>
+        /^(hall_altar_cabinet|altar_key_recess)(_primitive\d+)?$/.test(m.name),
+      );
+      if (standMeshes.length > 0) {
+        let minX = Infinity;
+        let maxX = -Infinity;
+        let minZ = Infinity;
+        let maxZ = -Infinity;
+        let maxY = -Infinity;
+        for (const m of standMeshes) {
+          m.computeWorldMatrix(true);
+          const b = m.getBoundingInfo().boundingBox;
+          minX = Math.min(minX, b.minimumWorld.x);
+          maxX = Math.max(maxX, b.maximumWorld.x);
+          minZ = Math.min(minZ, b.minimumWorld.z);
+          maxZ = Math.max(maxZ, b.maximumWorld.z);
+          maxY = Math.max(maxY, b.maximumWorld.y);
+        }
+        let cabinetFrontZ = -Infinity;
+        for (const m of cabinetMeshes) {
+          m.computeWorldMatrix(true);
+          cabinetFrontZ = Math.max(cabinetFrontZ, m.getBoundingInfo().boundingBox.maximumWorld.z);
+        }
+        markerPos.x = (minX + maxX) * 0.5;
+        markerPos.y = maxY + 0.002;
+        const standFrontSeatZ = maxZ - 0.2;
+        markerPos.z = Math.max((minZ + maxZ) * 0.5 + 0.04, standFrontSeatZ, cabinetFrontZ + 0.215);
+      }
+    }
+    this.trayAt = markerPos;
     for (const m of level.interactables) {
       const item = m.extras.item as Offering | "betel_tray" | undefined;
       if (
@@ -120,11 +168,16 @@ export class BetelOffering {
       this.finishTray();
       this.completedAt = 0;
       if (game.flags.get("ep1.betel.blackened", false)) this.blackenLeaves();
+      this.leavesNoticed = game.flags.get("ep1.betel.blackSeen", false);
     }
   }
 
   get pendingEntries(): readonly string[] {
     return this.toWrite;
+  }
+
+  get uiOpen(): boolean {
+    return this.trayScreen !== null;
   }
 
   saveState(): void {
@@ -173,19 +226,22 @@ export class BetelOffering {
 
   // ------------------------------------------------------------ the beats
 
-  /** A1-05 and A1-06: the duties and the offering, as Yay Mey gives them. */
-  async ask(repeat = false): Promise<void> {
+  /** A1-05 and A1-06: the duties and the offering, as Vuthy relays them from Grandma. */
+  async ask(repeat = false, tight = false): Promise<void> {
     if (this.asked && !repeat) return;
     this.asked = true;
     this.game.flags.set("ep1.betel.asked", true);
     this.toWrite.push(BETEL_ENTRIES.duties, BETEL_ENTRIES.request);
-    await this.say(BETEL_LINES.request);
+    await this.say(BETEL_LINES.request, tight);
   }
 
   private use(id: string): void {
     const game = this.game;
     const slot = SLOTS.find((s) => id === slotId(s));
-    if (slot) return this.cycle(slot);
+    if (slot) {
+      if (this.placed && !this.done) this.openArrangeUi();
+      return;
+    }
     const marker = this.marker(id);
     if (!marker) return;
     const action = marker.extras.action;
@@ -206,7 +262,8 @@ export class BetelOffering {
       game.flags.set("ep1.betel.drawingSeen", true);
       this.toWrite.push(BETEL_ENTRIES.drawing);
     } else if (action === "place" && id === "interact_altar") {
-      if (this.placed) return this.inspectTray();
+      if (this.done) return this.inspectTray();
+      if (this.placed) return this.openArrangeUi();
       if (!this.asked) return game.hints.show("note.yayWaiting", 4);
       if (game.inventory.has("betel_tray")) this.placeTray();
       else if (this.asked && !this.done) game.hints.show("note.needTray", 3);
@@ -224,6 +281,14 @@ export class BetelOffering {
     if (!node || !this.trayAt) return;
     if (!restoring) game.inventory.remove("betel_tray");
     node.setEnabled(true);
+    // Disable pickup-only hitbox and locator halo before seating the tray on the stand so they
+    // never inflate bounds or show as floating pickup rings on the altar.
+    for (const m of node.getChildMeshes(false)) {
+      if (m.name.endsWith("_pickup_hit") || m.name.endsWith("_pickup_halo")) {
+        m.isPickable = false;
+        m.setEnabled(false);
+      }
+    }
     sitOn(node, this.trayAt);
     this.placed = true;
     game.flags.set("ep1.betel.trayPlaced", true);
@@ -245,31 +310,117 @@ export class BetelOffering {
       this.slotDiscs.set(slot, disc);
       game.interaction.add(slotId(slot), [disc]);
     }
-    if (!restoring) game.hints.show("hint.tray", 8);
-    if (!restoring) this.inspectTray();
+    if (!restoring) this.openArrangeUi();
+  }
+
+  private openArrangeUi(): void {
+    const game = this.game;
+    if (this.done || this.trayScreen !== null) return;
+    this.judgeAt = -1;
+    game.stopInspecting();
+    game.satchel.close();
+    game.sketchbook?.close();
+    game.cutscene = true;
+    game.gated.holdStill = true;
+    game.gated.holdLook = true;
+    document.exitPointerLock();
+
+    this.trayScreen = new BetelTrayScreen(game.scene.getEngine(), {
+      getTray: () => this.tray,
+      hasInSatchel: (offering) => game.inventory.has(offering),
+      drawingSeen: game.flags.get("ep1.betel.drawingSeen", false),
+      show: (scene) => game.showCloseUp(scene),
+      onPlace: (slot, offering) => this.placeOfferingInSlot(slot, offering),
+      onRemove: (slot) => this.removeOfferingFromSlot(slot),
+      onClearAll: () => this.clearAllSlots(),
+      onCheck: () => this.checkAndCommitFromUi(),
+      onClose: () => {
+        this.trayScreen = null;
+        game.cutscene = false;
+        game.gated.holdStill = false;
+        game.gated.holdLook = false;
+      },
+    });
+  }
+
+  /** Moves or places an offering cleanly into `slot`, syncing satchel, 3D plate, and flags. */
+  private placeOfferingInSlot(slot: Slot, offering: Offering): void {
+    const game = this.game;
+    if (this.done) return;
+    const prevSlot = SLOTS.find((s) => this.tray[s] === offering);
+    if (prevSlot === slot) return;
+    const displaced = this.tray[slot];
+
+    if (prevSlot) {
+      if (displaced) {
+        this.tray[prevSlot] = displaced;
+        this.show(prevSlot, displaced);
+      } else {
+        delete this.tray[prevSlot];
+        this.show(prevSlot, null);
+      }
+    } else {
+      if (!game.inventory.has(offering)) return;
+      game.inventory.remove(offering);
+      if (displaced) game.inventory.add(displaced);
+    }
+    this.tray[slot] = offering;
+    this.show(slot, offering);
+    this.saveState();
+    this.play("pickup", this.slotPosition(slot));
+  }
+
+  private removeOfferingFromSlot(slot: Slot): void {
+    const game = this.game;
+    if (this.done) return;
+    const current = this.tray[slot];
+    if (!current) return;
+    delete this.tray[slot];
+    game.inventory.add(current);
+    this.show(slot, null);
+    this.saveState();
+    this.play("pickup", this.slotPosition(slot));
+  }
+
+  private clearAllSlots(): void {
+    const game = this.game;
+    if (this.done) return;
+    let cleared = false;
+    for (const slot of SLOTS) {
+      const current = this.tray[slot];
+      if (!current) continue;
+      delete this.tray[slot];
+      game.inventory.add(current);
+      this.show(slot, null);
+      cleared = true;
+    }
+    if (cleared) {
+      this.saveState();
+      this.play("pickup", this.trayAt ?? game.camera.globalPosition);
+    }
+  }
+
+  private checkAndCommitFromUi(): { ok: boolean; wrong: Slot[]; message: string } {
+    const { complete, wrong } = checkTray(this.tray);
+    if (!complete) {
+      return { ok: false, wrong: [], message: t("puzzle.betel.incomplete") };
+    }
+    if (wrong.length > 0) {
+      this.mistakes += wrong.length;
+      this.game.flags.set("ep1.betel.mistakes", this.mistakes);
+      void this.say(BETEL_LINES.wrong);
+      return {
+        ok: false,
+        wrong,
+        message: t("puzzle.betel.wrongCount", { n: wrong.length }),
+      };
+    }
+    this.completeOffering();
+    return { ok: true, wrong: [], message: "" };
   }
 
   private inspectTray(): void {
     if (this.trayAt) this.game.inspectObject(this.trayAt.add(new Vector3(0, 0.035, 0)));
-  }
-
-  /** E on a place: the next offering Sora has goes there; after the last, the place is cleared. */
-  private cycle(slot: Slot): void {
-    const game = this.game;
-    if (this.done) return;
-    const current = this.tray[slot];
-    const next = nextOffering(this.tray, slot, (o) => game.inventory.has(o));
-    if (!current && !next) return game.hints.show("note.trayEmpty", 3);
-    if (current) game.inventory.add(current);
-    if (next) {
-      game.inventory.remove(next);
-      this.tray[slot] = next;
-      game.hints.show(`note.${next}` as StringKey, 2);
-    } else delete this.tray[slot];
-    this.show(slot, next);
-    this.play("pickup", this.slotPosition(slot));
-    game.hints.performed("hint.tray");
-    this.judgeAt = this.time + JUDGE_DELAY;
   }
 
   /** Puts a copy of the offering on its place on the tray (or clears it). */
@@ -281,6 +432,7 @@ export class BetelOffering {
     const meshes: Mesh[] = disc ? [disc] : [];
     if (offering) {
       const model = this.models.make(offering);
+      model.scaling.setAll(TRAY_ITEM_SCALE[offering]);
       model.position.copyFrom(this.slotPosition(slot));
       this.shown.set(slot, model);
       meshes.push(...model.getChildMeshes<Mesh>(false));
@@ -311,18 +463,17 @@ export class BetelOffering {
       void this.say(BETEL_LINES.wrong);
       return;
     }
-    void this.completeOffering();
+    this.completeOffering();
   }
 
   /** A1-09: offering completed. Flags ep1.betel.done and ep1.betel.firstTry (respect +1). */
-  private async completeOffering(): Promise<void> {
+  private completeOffering(): void {
     const game = this.game;
     this.done = true;
     this.finishTray();
     game.flags.set("ep1.betel.firstTry", this.mistakes === 0);
-    await this.say(BETEL_LINES.right);
-    await this.say(BETEL_LINES.preparedMatches);
     game.flags.set("ep1.betel.done", true);
+    void this.say(BETEL_LINES.right);
     game.stopInspecting();
 
     this.completedAt = this.time;
@@ -346,6 +497,7 @@ export class BetelOffering {
       this.game.flags.set("ep1.betel.blackened", true);
     } else if (!this.leavesNoticed && inView && Vector3.Distance(eye, this.trayAt) < 3) {
       this.leavesNoticed = true;
+      this.game.flags.set("ep1.betel.blackSeen", true);
       this.game.hints.show("note.leavesBlack", 4);
     }
   }
@@ -359,7 +511,12 @@ export class BetelOffering {
     const altar = this.marker("interact_altar")?.node.getChildMeshes<Mesh>(false) ?? [];
     const tray = this.sources.get("betel_tray")?.getChildMeshes<Mesh>(false) ?? [];
     const offerings = [...this.shown.values()].flatMap((node) => node.getChildMeshes<Mesh>(false));
-    this.game.interaction.add("interact_altar", [...altar, ...tray, ...offerings]);
+    this.game.interaction.add(
+      "interact_altar",
+      [...altar, ...tray, ...offerings],
+      undefined,
+      ALTAR_GLOW,
+    );
   }
 
   private blackenLeaves(): void {
@@ -385,8 +542,8 @@ export class BetelOffering {
     return (this.trayAt ?? Vector3.Zero()).add(new Vector3(-dx, top + lift, -dy));
   }
 
-  private say(line: VillageLine): Promise<void> {
-    if (this.voice) return this.voice.say(line.id as VillageLineId);
+  private say(line: VillageLine, tight = false): Promise<void> {
+    if (this.voice) return this.voice.say(line.id as VillageLineId, tight ? { tight: true } : {});
     const speaker = villageSpeakerName(line.speaker, language);
     const text = language === "km" ? line.km : line.text;
     return this.game.subtitles.say(speaker, text, line.seconds);
@@ -396,10 +553,12 @@ export class BetelOffering {
     const sound = this.sfx.get(name);
     if (!sound) return;
     sound.spatial.position = at.clone();
+    sound.spatial.update?.();
     sound.play();
   }
 
   dispose(): void {
+    this.trayScreen?.close();
     for (const node of this.shown.values()) node.dispose();
     for (const disc of this.slotDiscs.values()) disc.dispose();
   }

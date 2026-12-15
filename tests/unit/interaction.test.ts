@@ -214,3 +214,86 @@ it("never outlines or highlights contact shadow quads attached to pickups", () =
   expect(shadow.edgesRenderer).toBeNull();
   expect(shadowMat.pluginManager?.getPlugin("InteractionHint")).toBeNull();
 });
+
+it("prefers a small foreground pickup over a large background interactable when aiming near it", () => {
+  const { scene, interaction, settle } = setup();
+  const cabinet = CreateBox("hall_altar_cabinet", { width: 1.8, height: 1.4, depth: 0.6 }, scene);
+  cabinet.position.set(0, 0, 1.5);
+  cabinet.computeWorldMatrix(true);
+  const candle = CreateBox("interact_altar_candle_pickup_hit", { size: 0.14 }, scene);
+  // Slightly off the centre ray (about 5 degrees right) directly in front of the cabinet
+  candle.position.set(0.11, 0, 1.15);
+  candle.computeWorldMatrix(true);
+
+  interaction.add("interact_altar", cabinet);
+  interaction.add("interact_altar_candle", candle);
+  settle();
+
+  expect(interaction.focus).toBe("interact_altar_candle");
+  expect(interaction.use()).toBe("interact_altar_candle");
+});
+
+it("reaches floor-level pickups while standing (~2.0 m diagonal) but rejects 3 m away", () => {
+  const { scene, camera, interaction, settle } = setup();
+  camera.position.set(0, 1.65, 0);
+  const tray = CreateBox("tray", { width: 0.44, height: 0.14, depth: 0.44 }, scene);
+  tray.position.set(0, 0.07, 1.1);
+  tray.computeWorldMatrix(true);
+  camera.setTarget(tray.position);
+  camera.computeWorldMatrix();
+
+  interaction.add("interact_betel_tray", tray);
+  settle();
+  expect(interaction.focus).toBe("interact_betel_tray");
+
+  tray.position.set(0, 0.07, 3.0);
+  tray.computeWorldMatrix(true);
+  camera.setTarget(tray.position);
+  camera.computeWorldMatrix();
+  settle();
+  expect(interaction.focus).toBeNull();
+});
+
+it("picks the small item the aim is nearest the middle of, not a neighbour's bigger outline", () => {
+  const { scene, interaction, settle } = setup();
+  // Two small things side by side on a table, the aim a little right of the left one.
+  const spool = CreateBox("spool", { size: 0.04 }, scene);
+  spool.position.set(-0.03, 0, 1.0);
+  spool.computeWorldMatrix(true);
+  const tin = CreateBox("tin", { size: 0.09 }, scene);
+  tin.position.set(0.1, 0, 1.0);
+  tin.computeWorldMatrix(true);
+  interaction.add("spool", spool);
+  interaction.add("tin", tin);
+  settle();
+  expect(interaction.focus).toBe("spool");
+});
+
+it("does not let an invisible pickup volume take the aim from a visible item in front of it", () => {
+  const { scene, interaction, settle } = setup();
+  const page = CreateBox("page", { width: 0.2, height: 0.01, depth: 0.2 }, scene);
+  page.position.set(0.4, -0.3, 1.6);
+  page.computeWorldMatrix(true);
+  const volume = CreateBox("page_hit", { size: 1.2 }, scene);
+  volume.position.set(0.4, -0.3, 1.6);
+  volume.visibility = 0;
+  volume.computeWorldMatrix(true);
+  const jar = CreateBox("jar", { size: 0.2 }, scene);
+  jar.position.set(0, 0, 1.0);
+  jar.computeWorldMatrix(true);
+  interaction.add("page", [page, volume]);
+  interaction.add("jar", jar);
+  settle();
+  expect(interaction.focus).toBe("jar");
+});
+
+it("keeps a tiny pickup in focus when the aim drifts just off its edge", () => {
+  const { scene, interaction, settle } = setup();
+  const pin = CreateBox("pin", { size: 0.02 }, scene);
+  // About 4 degrees right of the aim at 1.2 m: off it, but within reach of the slack.
+  pin.position.set(0.085, 0, 1.2);
+  pin.computeWorldMatrix(true);
+  interaction.add("pin", pin);
+  settle();
+  expect(interaction.focus).toBe("pin");
+});

@@ -127,11 +127,10 @@ export class CoffinEncounter {
     }
     if (event === "bang") {
       this.sounds.get("burst")?.play();
-      if (this.voice) {
-        void this.voice.say("E1-A3-06-2");
-      } else {
+      if (this.voice) void this.voice.say("E1-A3-06-2");
+      else {
         const line = VILLAGE_DIALOGUE["E1-A3-06-2"];
-        void g.subtitles.say(
+        void this.game.subtitles.say(
           villageSpeakerName(line.speaker, language),
           language === "km" ? line.km : line.text,
           line.seconds,

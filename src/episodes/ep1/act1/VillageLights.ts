@@ -15,6 +15,7 @@ import { softFalloff, useSoftFalloff } from "@/render/softLampFalloff";
 import { applyRainWetness } from "@/render/surfaceDetail";
 import { FARM_STORM_GAP, Lightning } from "@/render/weather/Lightning";
 import { DAWN_LOOK } from "@/render/nightLook";
+import { gutter } from "@/shared/motion/flicker";
 import { VILLAGE_NIGHT } from "../data/villageLook";
 
 /**
@@ -55,6 +56,8 @@ export const FOG_SCATTER = 0.3;
 const FOG_FLAMES = 4;
 /** Lights of a kind (candle by candle) are merged no further apart than this (m): never through a wall. */
 const MERGE_REACH = 2.0;
+/** Props' small lights: after the practicals (2), so they never take a village light's slot. */
+const LOCAL_LIGHT_PRIORITY = 1.5;
 
 function flameColour(extra: unknown): Color3 {
   if (Array.isArray(extra) && extra.length === 3 && extra.every((c) => Number.isFinite(Number(c))))
@@ -216,9 +219,9 @@ export class VillageLights {
     this.lamp.diffuse = Color3.FromHexString("#FFD4A0");
     this.lamp.intensity = 6;
 
-    // Materials take 4 lights by default. Sora's lamp always comes first, then the
-    // lightning, the moon, the sky and night sight, leaving three for the flames
-    // in reach of each mesh.
+    // A mesh's light slots go by priority: Sora's lamp first, then night sight (6,
+    // Atmosphere), the lightning, the moon, the sky and the practicals (2). Anything
+    // ranked below them (the props' small lights) must not be counted on (ActOne's cap).
     this.lamp.renderPriority = 10;
     this.flash.renderPriority = 5;
     this.moon.renderPriority = 4;
@@ -234,6 +237,30 @@ export class VillageLights {
         material.maxSimultaneousLights = this.maxSimultaneousLights;
         applyRainWetness(material);
       }
+  }
+
+  /**
+   * The props' own small lights (the yard lamp, the barber's radio, the ward altars, the
+   * shrine's candles) light only what they reach and rank just below the practicals.
+   * Left everywhere at priority 0, they came after the village's seven in every mesh's
+   * slots and lit nothing at all (December 2026). Call once every prop is built and
+   * batched, before any shader compiles. Returns how many lights it limited.
+   */
+  scopeLocalLights(scene: Scene): number {
+    for (const mesh of scene.meshes) mesh.computeWorldMatrix(true);
+    let limited = 0;
+    for (const light of scene.lights) {
+      if (!(light instanceof PointLight) || light.renderPriority !== 0) continue;
+      if (!light.includedOnlyMeshes.length) {
+        limitLightToRange(light, scene.meshes);
+        limited++;
+      }
+      light.renderPriority = LOCAL_LIGHT_PRIORITY;
+    }
+    // A mesh keeps its lights in the order they were when it last gathered them: gather
+    // again now the priorities have changed.
+    for (const mesh of scene.meshes) mesh._resyncLightSources();
+    return limited;
   }
 
   /** Keeps camera-space viewmodel meshes (hands, held lamp) out of world clustered practicals. */
@@ -266,24 +293,35 @@ export class VillageLights {
   draught: Draught | null = null;
   /** 0–1: how near the Preay is; Sora's flame gutters a little (never changes colour). */
   coldAura = 0;
+  /**
+   * How high the flames near Sora stand, her lantern's too (Vigil), 0-1: a scene lowers it and
+   * raises it again smoothly, where `blackout` cuts.
+   */
+  wick = 1;
   private blackoutRemaining = 0;
-  private blackoutDuration = 0.45;
   private flickerBurstRemaining = 0;
+  /** 0–1: how far the flames near Sora are out, and how badly they gutter. */
+  private snuffed = 0;
+  private guttering = 0;
   private fogPickTimer = 0;
   private readonly gusts: number[] = [];
   private readonly warmLamp = Color3.FromHexString("#FFD4A0");
 
   /**
-   * Brief pitch-black lamp & nearby-bulb blackout cut for Asian horror vanishes/lunges:
-   * drops Sora's flame to near-zero embers for `seconds`, then sputters back alive.
+   * Puts out Sora's flame and those near her for `seconds`; then they catch again, guttering,
+   * over the better part of a second.
    */
   blackout(seconds = 0.44): void {
-    this.blackoutDuration = Math.max(0.2, seconds);
-    this.blackoutRemaining = Math.max(this.blackoutRemaining, this.blackoutDuration);
-    this.flickerBurstRemaining = Math.max(this.flickerBurstRemaining, this.blackoutDuration + 0.55);
+    this.blackoutRemaining = Math.max(this.blackoutRemaining, seconds, 0.2);
+    this.flickerBurstRemaining = Math.max(this.flickerBurstRemaining, this.blackoutRemaining + 0.7);
   }
 
-  /** Violent electrical/wick stutter burst without full blackout (doorway crossings, whispers). */
+  /** How brightly one of the village's own lamps burns, 0-1, near or far. */
+  setPractical(name: string, level: number): void {
+    this.practicalLevels.set(name, level);
+  }
+
+  /** The flames near her gutter for a while, without going out (shared/motion/flicker.ts). */
   flickerBurst(seconds = 0.9): void {
     this.flickerBurstRemaining = Math.max(this.flickerBurstRemaining, seconds);
   }
@@ -296,8 +334,12 @@ export class VillageLights {
       this.blackoutRemaining = Math.max(0, this.blackoutRemaining - dt);
     if (this.flickerBurstRemaining > 0)
       this.flickerBurstRemaining = Math.max(0, this.flickerBurstRemaining - dt);
-    const inBlackout = this.blackoutRemaining > 0;
-    const burst = this.flickerBurstRemaining > 0;
+    const out = this.blackoutRemaining > 0;
+    this.snuffed += ((out ? 1 : 0) - this.snuffed) * (1 - Math.exp(-dt * (out ? 26 : 5)));
+    const unsteady = this.flickerBurstRemaining > 0;
+    this.guttering +=
+      ((unsteady ? 1 : 0) - this.guttering) * (1 - Math.exp(-dt * (unsteady ? 14 : 4)));
+    const troubled = this.snuffed > 0.004 || this.guttering > 0.004;
     const eyePos = this.camera.globalPosition;
     // Flames are never steady (Art Bible); each one out of step with the others. The
     // funeral's (under the house now: fu_) dim as the corner incense burns down and go
@@ -308,7 +350,11 @@ export class VillageLights {
       const meta = this.flameMeta[i];
       const d2 = Vector3.DistanceSquared(eyePos, light.position);
       // Skip per-frame flicker trig on distant flames deep in the fog (> 36 m away)
-      if (d2 > 1296 && !inBlackout && !burst && !meta.funeral) continue;
+      if (d2 > 1296 && !meta.funeral) {
+        const level = this.practicalLevels.get(light.name);
+        if (level !== undefined) light.intensity = meta.base * level * 0.9;
+        continue;
+      }
       const p = this.phases[i];
       const hanging = !meta.funeral
         ? 1
@@ -326,13 +372,9 @@ export class VillageLights {
         this.gusts[i] = g;
         flicker *= 1 - g * (0.4 + 0.2 * Math.sin(t * 31 + p * 3));
       }
-      if ((inBlackout || burst) && d2 < 225) {
-        flicker *= inBlackout
-          ? 0.04
-          : Math.sin(t * 58 + p) > -0.15
-            ? 0.22 + 0.78 * Math.abs(Math.sin(t * 31 + p))
-            : 0.06;
-      }
+      if (this.wick < 1 && d2 < 225) flicker *= this.wick;
+      if (troubled && d2 < 225)
+        flicker *= (1 - 0.97 * this.snuffed) * (1 - this.guttering * (1 - gutter(t, p)));
       light.intensity =
         meta.base *
         (this.practicalLevels.get(light.name) ?? 1) *
@@ -354,12 +396,8 @@ export class VillageLights {
     this.lamp.diffuse.copyFrom(this.warmLamp);
     let sputter =
       chill > 0.05 ? 1 - chill * (0.1 + 0.14 * Math.abs(Math.sin(t * 9.3) * Math.cos(t * 4.7))) : 1;
-    if (inBlackout) {
-      sputter = 0.02;
-    } else if (burst) {
-      const stutter = Math.sin(t * 64) * Math.cos(t * 29);
-      sputter *= stutter > -0.25 ? 0.55 + 0.45 * Math.abs(stutter) : 0.12;
-    }
+    if (troubled)
+      sputter *= (1 - 0.98 * this.snuffed) * (1 - 0.8 * this.guttering * (1 - gutter(t)));
     this.lamp.intensity =
       LAMP_INTENSITY *
       this.lampFlame *

@@ -19,5 +19,6 @@ Some files are owned by others and keep their own licences:
 | Material | Licence |
 |---|---|
 | Ubuntu fonts (`public/fonts/`, `docs/src/fonts/`) | Ubuntu Font Licence 1.0 (`UFL.txt`) |
-| Preah Vihear font (`public/fonts/`, `docs/src/fonts/`) | SIL Open Font License 1.1 (`OFL.txt`) |
+| Chenla font (`public/fonts/`) | SIL Open Font License 1.1 (`Chenla-OFL.txt`) |
+| Preah Vihear font (`art-source/fonts/`, `docs/src/fonts/`) | SIL Open Font License 1.1 (`Preahvihear-OFL.txt`, `OFL.txt`) |
 | Library assets, music and recordings | As recorded per asset in `docs/production/asset-tracker.csv` |

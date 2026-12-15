@@ -2,7 +2,7 @@ import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { language } from "@/data/strings";
+import { language, t } from "@/data/strings";
 import type { Game } from "@/core/Game";
 import type { VillageLights } from "../act1/VillageLights";
 import type { Vigil } from "../act1/Vigil";
@@ -10,16 +10,24 @@ import type { VillageAudio } from "../audio/VillageAudio";
 import type { SurvivalAudio } from "../audio/SurvivalAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
 import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
-import { Preay, PREAY_EYE_HEIGHT } from "../entities/Preay";
+import type { NeakTa } from "../entities/NeakTa";
+import { gutter } from "@/shared/motion/flicker";
+import { easeBetween } from "@/shared/motion/spring";
+import { Preay } from "../entities/Preay";
+import { seize } from "../entities/seize";
+import type { WardrobeHiding } from "../act2/WardrobeHiding";
 import {
   ESCAPE_GHOST_SPAWN,
+  ESCAPE_HALL_SPAWN,
   ESCAPE_RETRY_FEET,
   ESCAPE_RETRY_YAW,
   EscapeBrain,
   shouldStartEscape,
 } from "./EscapeBrain";
+import { LastStandoff } from "./LastStandoff";
 import "@/ui/html/walker.css";
 
+const CLEAR_START = 5.5;
 const after = (seconds: number) => new Promise<void>((done) => setTimeout(done, seconds * 1000));
 
 /**
@@ -29,25 +37,41 @@ const after = (seconds: number) => new Promise<void>((done) => setTimeout(done, 
  * back into the dark corridor, the stilt house turns violent — hanging lights blow out,
  * doors slam down the hall, and the white-dress ghost erupts from the dark north passage
  * in a relentless high-speed pursuit downstairs to the blessed firelight of the funeral altar.
+ * There the Neak Ta is waiting, for her (LastStandoff).
  */
 export class ActThreeEscape {
   readonly brain = new EscapeBrain();
   readonly root: TransformNode;
+  trapdoorOpen: () => boolean = () => false;
+  /** Shared upstairs wardrobes so Sora can duck inside during the Act III escape chase. */
+  hiding: WardrobeHiding | null = null;
+  /** Flings the wardrobe doors wide open if the ghost rips Sora out. */
+  yankWardrobe: ((id: string) => void) | null = null;
   private readonly form: Preay;
   private readonly ghostLight: PointLight;
+  readonly standoff: LastStandoff;
   private readonly caught = document.createElement("div");
 
   private recovering = false;
   private hallAmbushDone = false;
   private stairsAmbushDone = false;
+  private escapeVoiceToken = 0;
   private chaseCueTimer = 0;
-  private stepCueTimer = 0;
-  private strobeClock = 0;
+  private wasInspecting = false;
+  private inspectSfxTimer = 0;
+  private inspectSfxCount = 0;
+  /** Metres until her next heel comes down. */
+  private stepIn = 0;
   private savedHangingLevel = 0;
+  /** Where the hanging lamps are going: they sink and come up, they are not switched. */
+  private hanging: number | null = null;
+  private letGo: (() => void) | null = null;
+  private readonly before = new Vector3();
 
   constructor(
     private readonly game: Game,
     preayAsset: AssetContainer,
+    neakTa: NeakTa,
     private readonly lights: VillageLights,
     private readonly vigil: Vigil,
     private readonly villageAudio: VillageAudio,
@@ -61,7 +85,7 @@ export class ActThreeEscape {
     this.form.root.parent = this.root;
     this.root.setEnabled(false);
 
-    // Cold spectral rim/key strobe illuminating only the pursuing white-dress ghost
+    // Cold light on the pursuing white-dress ghost alone
     this.ghostLight = new PointLight("escape_ghost_key", Vector3.Zero(), game.scene);
     this.ghostLight.diffuse.set(0.7, 0.82, 0.98);
     this.ghostLight.specular.set(0.55, 0.65, 0.8);
@@ -69,10 +93,23 @@ export class ActThreeEscape {
     this.ghostLight.intensity = 0;
     this.ghostLight.includedOnlyMeshes = this.form.figure.meshes;
 
+    this.standoff = new LastStandoff(
+      game,
+      lights,
+      { root: this.root, form: this.form, light: this.ghostLight },
+      neakTa,
+      groundAt,
+      villageAudio,
+      () => {
+        this.survivalAudio?.playRelievedExhale(1.0);
+        this.say("E1-A3-ESC-2");
+      },
+    );
+
     this.caught.className = "walker-caught";
     this.caught.hidden = true;
     const p = document.createElement("p");
-    p.textContent = "SHE CAUGHT YOU\nBEFORE THE ALTAR";
+    p.textContent = t("caught.page.escape");
     this.caught.append(p);
     document.body.append(this.caught);
 
@@ -83,40 +120,57 @@ export class ActThreeEscape {
   }
 
   get active(): boolean {
-    return this.brain.active || this.recovering;
+    return this.brain.active || this.recovering || this.standoff.active;
+  }
+
+  /** True while the escape pursuer stands right outside an occupied wardrobe listening at the slats. */
+  get inspectingWardrobe(): boolean {
+    return this.brain.inspectingWardrobe && !!this.hiding?.wardrobe;
   }
 
   /** 0–1 horror panic intensity for heartbeat, stamina adrenaline, and vignette. */
   get danger(): number {
     if (!this.brain.active || this.recovering) return 0;
+    if (this.inspectingWardrobe) return 0.98;
     const dist = Vector3.Distance(this.game.camera.globalPosition, this.brain.position);
     return Math.max(0.78, Math.min(1, (14 - dist) / 10));
   }
 
   /** Urgent top-of-screen chase banner while escaping downstairs to the altar. */
   get banner(): string | undefined {
-    if (!this.brain.active || this.recovering) return undefined;
+    if (!this.brain.active || this.recovering || this.hiding?.wardrobe) return undefined;
     return this.game.player.feet.y > 1.3
-      ? "RUN — GET DOWNSTAIRS TO THE FUNERAL ALTAR!"
-      : "DON’T LOOK BACK — REACH THE BURNER UNDER THE HOUSE!";
+      ? t("escape.banner.upstairs")
+      : t("escape.banner.downstairs");
   }
 
   /** Stages the escape immediately for QA / live visual capture. */
   stage(spawn = ESCAPE_GHOST_SPAWN): void {
     if (this.recovering) return;
+    this.standoff.cancel();
     this.beginChase(spawn);
   }
 
   update(dt: number): void {
     const g = this.game;
     if (this.recovering) return;
+    this.standoff.update(dt);
+    if (this.hanging !== null) {
+      const left = this.hanging - this.lights.hangingLevel;
+      this.lights.hangingLevel += left * (1 - Math.exp(-dt * 3.5));
+      if (Math.abs(left) < 0.005) {
+        this.lights.hangingLevel = this.hanging;
+        this.hanging = null;
+      }
+    }
 
-    // Trigger automatically the moment Sora leaves Sok's study carrying Grandfather's bronze token
+    // Trigger automatically the moment Sora leaves Sok's study with everything from the chest.
+    // With only the token the burner would refuse it, so she may still go back for the rest.
     if (
       !this.brain.active &&
       !g.cutscene &&
       !g.threatActive &&
-      g.flags.get("ep1.chest.bronze_token.taken", false) &&
+      g.flags.get("ep1.ritual.ready", false) &&
       !g.flags.get("ep1.escape.complete", false) &&
       !g.flags.get("ep1.ritual.tokenPlaced", false) &&
       !g.flags.get("ep1.seal1.broken", false) &&
@@ -130,17 +184,31 @@ export class ActThreeEscape {
 
     const feet = g.player.feet;
     const eye = g.camera.globalPosition;
-    this.strobeClock += dt;
 
-    this.brain.update(dt, feet);
+    this.before.copyFrom(this.brain.position);
+    this.brain.trapdoorOpen = this.trapdoorOpen();
+    const spot = this.hiding?.wardrobe ?? null;
+    this.brain.update(
+      dt,
+      feet,
+      this.hiding
+        ? {
+            concealed: this.hiding.concealed,
+            wardrobe: spot ? { front: spot.front, at: spot.root.position } : null,
+            entering: this.hiding.entering,
+            quiet: this.hiding.quiet,
+            lampOpen: this.vigil.lamp.state === "open",
+          }
+        : undefined,
+    );
 
     // Mid-chase environmental escalation beat 1: Front Hall blackout + slamming door + shattering glass
     if (!this.hallAmbushDone && feet.y > 1.5 && feet.z > -18.8) {
       this.hallAmbushDone = true;
       const hallAt = new Vector3(0, 3.8, -14.2);
-      this.villageAudio.play("bulbFlicker", hallAt, 1.15);
-      this.villageAudio.play("doorSlam", new Vector3(-2.6, 3.2, -16.0), 1.2);
-      this.villageAudio.play("glassBreak", new Vector3(1.8, 3.2, -13.5), 0.95);
+      this.villageAudio.play("bulbFlicker", hallAt, 0.9);
+      this.villageAudio.play("doorSlam", new Vector3(-2.6, 3.2, -16.0), 0.92);
+      this.villageAudio.play("glassBreak", new Vector3(1.8, 3.2, -13.5), 0.88);
       this.lights.storm.strike();
       g.player.jolt?.(0.55);
     }
@@ -149,22 +217,64 @@ export class ActThreeEscape {
     if (!this.stairsAmbushDone && feet.z > -11.4) {
       this.stairsAmbushDone = true;
       this.lights.storm.strike();
-      this.villageAudio.play("thunder", new Vector3(-8, 14, -8), 1.0, 0.92);
-      this.villageAudio.play("ghostRattle", this.brain.position, 1.15, 1.04);
+      this.villageAudio.play("thunder", new Vector3(-8, 14, -8), 0.9, 0.92);
+      this.villageAudio.play("ghostRattle", this.brain.position, 0.92, 1.04);
       g.player.jolt?.(0.5);
     }
 
-    // Continuous scary pursuing foley: fast wet heels & rattling breath right behind Sora
-    this.stepCueTimer -= dt;
-    if (this.stepCueTimer <= 0) {
-      this.stepCueTimer = 0.34;
-      this.villageAudio.play("wetHeel", this.brain.position, 0.95, 1.12);
+    // Wardrobe slats inspection cues: neck crack, heavy breath, claw/taps, and whispered accusation
+    const peering = this.inspectingWardrobe ? this.hiding!.wardrobe : null;
+    if (peering) {
+      if (!this.wasInspecting) {
+        this.wasInspecting = true;
+        this.inspectSfxTimer = 0.25;
+        this.inspectSfxCount = 0;
+        const slats = peering.front.add(new Vector3(0, 1.45, 0));
+        this.villageAudio.play("preayNeck", slats, 1.05, 0.92);
+        this.villageAudio.play("preayBreath", slats, 1.12, 0.88);
+        if (this.voice) {
+          void this.voice.say("E1-G08-WHY-KILL", {
+            position: slats,
+            volume: 1.18,
+            interrupt: true,
+          });
+        }
+        g.player.jolt?.(0.42);
+      }
+      this.inspectSfxTimer -= dt;
+      if (this.inspectSfxTimer <= 0) {
+        this.inspectSfxTimer = 1.05;
+        const slats = peering.front.add(new Vector3(0, 1.35, 0));
+        const cue =
+          this.inspectSfxCount % 3 === 0
+            ? "preayClaw"
+            : this.inspectSfxCount % 3 === 1
+              ? "panelTap"
+              : "preayBreath";
+        this.inspectSfxCount++;
+        this.villageAudio.play(cue, slats, 1.05, 0.9 + Math.random() * 0.12);
+      }
+    } else {
+      this.wasInspecting = false;
+    }
+
+    // Continuous scary pursuing foley: bare teak heels upstairs, damp mud bare steps under the house
+    this.stepIn -= Vector3.Distance(this.before, this.brain.position);
+    if (this.stepIn <= 0 && !this.brain.rising && !peering) {
+      this.stepIn = 1.4;
+      const onGround = this.brain.position.y < 1.2;
+      this.villageAudio.play(
+        onGround ? "ghostStepMud" : "wetHeel",
+        this.brain.position,
+        onGround ? 0.88 : 0.9,
+        onGround ? 0.96 + Math.random() * 0.12 : 1.08 + Math.random() * 0.08,
+      );
     }
     this.chaseCueTimer -= dt;
-    if (this.chaseCueTimer <= 0) {
+    if (this.chaseCueTimer <= 0 && !peering) {
       this.chaseCueTimer = 2.4;
       const kind = Math.random() < 0.5 ? "preayBreath" : "ghostWhisper";
-      this.villageAudio.play(kind, this.brain.position, 1.12, 1.04);
+      this.villageAudio.play(kind, this.brain.position, 0.92, 1.04);
     }
 
     if (this.brain.state === "escaped") {
@@ -177,37 +287,49 @@ export class ActThreeEscape {
       return;
     }
 
-    // Pose the pursuing white-dress ghost smoothly with strobe key light & eerie tilted gaze
+    // Pose the pursuing white-dress ghost smoothly in her own cold light, her head on one side
     const pos = this.brain.position.clone();
     if (pos.y < 0.45) pos.y = this.groundAt(pos.x, pos.z);
     this.root.position.copyFrom(pos);
-    this.form.setHorror({ neckTilt: -0.24, hunch: 0.12, twitch: 0.36 });
+    this.form.setHorror(
+      peering
+        ? { neckTilt: 0.22, hunch: 0.14, twitch: 0.22 }
+        : { neckTilt: -0.24, hunch: 0.12, twitch: 0.36 },
+    );
     this.form.watch(eye);
     this.form.follow(dt, pos, this.brain.direction, false);
 
-    const strobe = 0.55 + 0.45 * Math.sin(this.strobeClock * 46);
+    const { elapsed } = this.brain;
+    const near = Math.max(0, Math.min(1, (9 - Vector3.Distance(eye, pos)) / 7));
     this.ghostLight.position.set(
-      pos.x + this.brain.direction.x * 1.15,
-      pos.y + 1.6,
-      pos.z + this.brain.direction.z * 1.15,
+      pos.x + this.brain.direction.x * (peering ? 0.55 : 1.15),
+      pos.y + (peering ? 1.55 : 1.6),
+      pos.z + this.brain.direction.z * (peering ? 0.55 : 1.15),
     );
-    this.ghostLight.intensity = 3.6 * Math.max(0.25, strobe);
-    g.atmosphere.dim = 0.82 + 0.16 * Math.sin(this.strobeClock * 38);
+    this.ghostLight.intensity =
+      (peering ? 2.2 : 3) * easeBetween(0, 0.45, elapsed) * (0.8 + 0.2 * gutter(elapsed, 4));
+    // It grows darker round Sora the nearer she is.
+    g.atmosphere.dim = 1 - 0.22 * near;
   }
 
-  private beginChase(spawn = ESCAPE_GHOST_SPAWN): void {
+  private beginChase(spawn?: Vector3): void {
     const g = this.game;
+    // Behind her in the dark of the passage; never on top of her, wherever she came out.
+    spawn ??=
+      Vector3.Distance(g.player.feet, ESCAPE_GHOST_SPAWN) > CLEAR_START
+        ? ESCAPE_GHOST_SPAWN
+        : ESCAPE_HALL_SPAWN;
     g.stopInspecting();
     g.satchel.close();
     g.sketchbook?.close();
     g.threatActive = true;
     this.hallAmbushDone = false;
     this.stairsAmbushDone = false;
+    this.wasInspecting = false;
     this.chaseCueTimer = 1.6;
-    this.stepCueTimer = 0.2;
-    this.strobeClock = 0;
-    this.savedHangingLevel = this.lights.hangingLevel;
-    this.lights.hangingLevel = 0.06;
+    this.stepIn = 0;
+    this.savedHangingLevel = this.hanging ?? this.lights.hangingLevel;
+    this.hanging = 0.06;
 
     this.brain.start(spawn);
     this.root.position.copyFrom(spawn);
@@ -215,36 +337,47 @@ export class ActThreeEscape {
     this.form.place(Vector3.Zero(), 0);
     this.form.setHorror({ neckTilt: -0.24, hunch: 0.12, twitch: 0.36 });
 
-    this.villageAudio.play("bulbFlicker", new Vector3(0, 4.1, -28.0), 1.2);
-    this.villageAudio.play("doorSlam", new Vector3(0, 3.4, -31.5), 1.25);
+    this.villageAudio.play("bulbFlicker", new Vector3(0, 4.1, -28.0), 0.92);
+    this.villageAudio.play("doorSlam", new Vector3(0, 3.4, -31.5), 0.94);
     this.villageAudio.playScare("chase", spawn);
     this.lights.storm.strike();
     g.atmosphere.scare();
     g.player.jolt?.(0.8);
     g.flags.set("ep1.escape.started", true);
 
+    this.escapeVoiceToken++;
+    // Let the door slam & chase detection stinger land, then the White-Dress Ghost screams,
+    // and Sora's short panic queues cleanly right after the ghost finishes speaking.
+    if (this.voice) {
+      void this.voice.say("E1-A3-ESC-0", {
+        position: spawn.clone(),
+        volume: 1.15,
+        interrupt: true,
+        delaySeconds: 0.55,
+      });
+    }
     this.say("E1-A3-ESC-1");
   }
 
   private finishEscape(): void {
     const g = this.game;
-    this.root.setEnabled(false);
-    this.ghostLight.intensity = 0;
+    this.wasInspecting = false;
+    this.escapeVoiceToken++;
+    this.voice?.stop(true);
     g.atmosphere.dim = 1;
-    this.lights.hangingLevel = Math.max(this.savedHangingLevel, 0.32);
+    this.hanging = Math.max(this.savedHangingLevel, 0.32);
     g.threatActive = false;
     g.flags.set("ep1.escape.complete", true);
-    this.villageAudio.playScare("apparition", this.brain.position);
-    this.survivalAudio?.playRelievedExhale(1.1);
-    g.player.jolt?.(0.45);
-    this.say("E1-A3-ESC-2");
+    this.standoff.begin(this.brain.position, this.trapdoorOpen());
     void this.saveProgress();
   }
 
   private async handleCaught(): Promise<void> {
     if (this.recovering) return;
     this.recovering = true;
+    this.wasInspecting = false;
     const g = this.game;
+    this.escapeVoiceToken++;
     this.voice?.stop(true);
     g.bus.emit("player:caught", { by: "act3_escape" });
     g.cutscene = true;
@@ -255,19 +388,17 @@ export class ActThreeEscape {
     g.satchel.close();
     g.hints.hide();
     g.atmosphere.dim = 1;
+    const caughtInWardrobe = this.hiding?.wardrobe ?? null;
+    if (caughtInWardrobe) {
+      this.yankWardrobe?.(caughtInWardrobe.id);
+      this.villageAudio.play("doorSlam", caughtInWardrobe.front, 0.94);
+    }
+    this.hiding?.exit(false);
 
     const eye = g.camera.globalPosition;
     const forward = g.camera.getForwardRay().direction;
-    const flat = new Vector3(forward.x, 0, forward.z).normalize();
-    this.root.position.copyFrom(eye.add(flat.scale(0.58)));
-    this.root.position.y = eye.y - PREAY_EYE_HEIGHT;
-    this.root.setEnabled(true);
-    this.ghostLight.position.set(eye.x - flat.x * 0.22, eye.y + 0.1, eye.z - flat.z * 0.22);
-    this.ghostLight.intensity = 4.6;
-    this.form.place(Vector3.Zero(), Math.atan2(-flat.x, -flat.z));
-    this.form.setHorror({ neckTilt: 0.28, hunch: 0.12, twitch: 0.55 });
-    this.form.watch(eye);
-    this.form.standStill(0);
+    const seizer = { root: this.root, form: this.form, light: this.ghostLight };
+    this.letGo = seize(g.scene, seizer, eye, forward, 0.58);
     g.player.jolt?.(1.2);
 
     await after(0.75);
@@ -275,10 +406,14 @@ export class ActThreeEscape {
     await after(0.75);
     await g.fade.to(1, 0.45);
 
+    this.letGo?.();
+    this.letGo = null;
     this.brain.reset();
+    this.hiding?.shutAll();
     this.root.setEnabled(false);
     this.ghostLight.intensity = 0;
     this.lights.hangingLevel = this.savedHangingLevel;
+    this.hanging = null;
     g.player.teleport(ESCAPE_RETRY_FEET, ESCAPE_RETRY_YAW);
     g.player.pitch = 0;
     g.player.resetStamina?.();
@@ -308,6 +443,11 @@ export class ActThreeEscape {
   }
 
   stop(): void {
+    this.wasInspecting = false;
+    this.standoff.cancel();
+    this.letGo?.();
+    this.letGo = null;
+    this.hanging = null;
     this.brain.reset();
     this.root.setEnabled(false);
     this.ghostLight.intensity = 0;

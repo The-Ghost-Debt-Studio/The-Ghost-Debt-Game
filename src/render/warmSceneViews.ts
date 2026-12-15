@@ -5,6 +5,12 @@ import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 export interface WarmView {
   eye: Vector3;
   target: Vector3;
+  /**
+   * Draw what is behind and beside the view too, and the small things only drawn from near by.
+   * A mesh's pipelines are only made when it is first drawn: whatever no view faced was made in
+   * play, and held the game up as Sora turned to it (up to 400 ms; December 2026).
+   */
+  everything?: boolean;
 }
 
 /** Draw upcoming views behind the loading fade, including their actual GPU pipelines.
@@ -26,7 +32,12 @@ export async function warmSceneViews(
   // A view whose meshes never all report ready (a texture that never arrives) must not
   // hold the game on a black screen: cap each view tightly (~0.25 s) so loading never stalls.
   const MAX_FRAMES = 16;
+  const culled = scene.skipFrustumClipping;
+  const lod = scene.customLODSelector;
   const place = scene.onBeforeRenderObservable.add(() => {
+    const all = !!views[index].everything;
+    scene.skipFrustumClipping = culled || all;
+    scene.customLODSelector = all ? (mesh) => mesh : lod;
     camera.position.copyFrom(views[index].eye);
     camera.setTarget(views[index].target);
   });
@@ -69,6 +80,8 @@ export async function warmSceneViews(
     });
   } finally {
     place.remove();
+    scene.skipFrustumClipping = culled;
+    scene.customLODSelector = lod;
     camera.position.copyFrom(position);
     camera.rotation.copyFrom(rotation);
     camera.rotationQuaternion = quaternion;

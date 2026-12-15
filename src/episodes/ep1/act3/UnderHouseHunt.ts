@@ -9,7 +9,7 @@ import type { Vigil } from "../act1/Vigil";
 import { wetStep, seededRandom } from "@/audio/synth";
 import { jarLid } from "../audio/actThreeSounds";
 import { StalkerVoice } from "../audio/StalkerVoice";
-import type { VillageAudio } from "../audio/VillageAudio";
+import { ep1AudioUrls, type VillageAudio } from "../audio/VillageAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
 import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 import { CP5_FEET, CP5_YAW, FRAGMENT_IDS, HOUSE_ARENA, JARS, arenaAt, inHunt } from "../data/hunt";
@@ -59,20 +59,23 @@ export class UnderHouseHunt {
     this.progress = new HuntProgress(game.flags, game.inventory);
     if (game.resumedSave?.checkpoint === "CP5") this.checkpoint = structuredClone(game.resumedSave);
     models.createPreview(game.camera);
-    // Her bare feet in the mud under the house, with her heels.
+    // Her bare feet in the damp mud under the house, synced strictly to heel strikes (single clean spatial voice).
     models.onStep = (at) => {
       if (!this.brain.active) return;
       const step = this.steps[this.stepCount++ % Math.max(1, this.steps.length)];
       if (step) {
         step.spatial.position = at.clone();
+        step.spatial.update?.();
+        step.playbackRate = 0.93 + Math.random() * 0.14;
         step.play();
       }
-      this.voice.step(this.brain.position);
     };
     this.restoreModels();
     for (const jar of models.jars) {
       game.interaction.add(`interact_jar_${jar.id}`, jar.root);
-      game.interaction.add(`interact_jar_contents_${jar.id}`, jar.contents);
+      // What lies on the cloth lights up, not the cloth: its edge is behind the jar's wall.
+      const found = jar.contents.getChildMeshes(false).filter((m) => m.material !== models.krama);
+      game.interaction.add(`interact_jar_contents_${jar.id}`, jar.contents, found);
     }
     game.bus.on("interact:use", ({ id }) => this.use(id));
     game.bus.on("interact:focus", ({ id }) => {
@@ -114,8 +117,14 @@ export class UnderHouseHunt {
     const audio = this.game.audio;
     if (!audio) return;
     const rate = audio.context.sampleRate;
+    const recMuds = await Promise.all([
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_mud_1")),
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_mud_2")),
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_mud_3")),
+    ]);
     for (let i = 0; i < 3; i++) {
       const buffer =
+        recMuds[i] ??
         this.game.footsteps?.buffers.get("mud")?.[i] ??
         audio.buffer(wetStep(rate, seededRandom(1200 + i)), rate);
       const sound = await audio.spatialSound(
@@ -123,9 +132,9 @@ export class UnderHouseHunt {
         buffer,
         "threat",
         this.brain.position,
-        { minDistance: 2.5, volume: 0.6 },
+        { panning: "HRTF", minDistance: 2.6, maxDistance: 26, rolloffFactor: 0.9, volume: 0.84 },
       );
-      sound.playbackRate = 0.8 + i * 0.04;
+      sound.playbackRate = 0.96 + i * 0.03;
       this.steps.push(sound);
     }
     this.lidSound = await audio.spatialSound(
@@ -179,6 +188,7 @@ export class UnderHouseHunt {
           this.losTimer = 0.1;
           this.losCached = this.canSeeSora();
         }
+        this.brain.appeased = g.flags.get("ep1.chanthou.appeased", false);
         this.brain.update(dt, g.player.feet, this.vigil.lamp.state === "open", this.losCached);
       }
       const state = this.brain.state;
@@ -304,10 +314,12 @@ export class UnderHouseHunt {
     );
     if (!jar || !inHunt(g.player.feet)) return;
     if (this.progress.open(jar.id)) {
+      this.models.slideLidFrom(jar.id, this.game.player.feet);
       this.models.jarState(jar.id, true, false);
       g.bus.emit("noise:made", { source: "jar", loudness: 0.6, position: jar.root.position });
       if (this.lidSound) {
         this.lidSound.spatial.position = jar.root.position.clone();
+        this.lidSound.spatial.update?.();
         this.lidSound.play();
       }
       g.hints.show("hint.jarTake", 4);
@@ -391,6 +403,15 @@ export class UnderHouseHunt {
         true,
       );
     this.models.updateJars(0);
+  }
+
+  /** The seal is broken: the one under the house is gone. */
+  layToRest(): void {
+    this.brain.reset();
+    this.models.unlight();
+    this.models.roamer.setEnabled(false);
+    for (const step of this.steps) step.stop();
+    this.voice.stop();
   }
 
   private async restart(): Promise<void> {

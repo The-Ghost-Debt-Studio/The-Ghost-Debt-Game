@@ -2,6 +2,7 @@ import { Constants } from "@babylonjs/core/Engines/constants";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
@@ -11,8 +12,12 @@ import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import "@babylonjs/core/Particles/particleSystemComponent";
 import type { Scene } from "@babylonjs/core/scene";
-import { seededRandom } from "@/audio/synth";
+import { IncenseSmoke, type Plume } from "@/shared/IncenseSmoke";
+import { villageBrandTextureUrl } from "../village/VillageBrandLibrary";
 import { FLAME_COLOR } from "@/render/renderSetup";
+
+/** Smoke as the candles beside it light it, before a dark wall. */
+const ROOM_SMOKE = new Color3(0.4, 0.37, 0.33);
 
 export type FlameGroup = "shelf" | "desk" | "altar" | "tea";
 
@@ -37,7 +42,7 @@ interface IncenseEmitter {
   emberHalo: Mesh;
   phase: number;
   lit: boolean;
-  smokeAcc: number;
+  plume: Plume;
 }
 
 interface SmokeWisp {
@@ -70,7 +75,7 @@ interface SmokeWisp {
  *   flame tongue + additive warm corona + subtle heat wisp, bending in cold
  *   ghostly draughts and releasing a thick grey smoke trail when snuffed out.
  * - Every Khmer incense stick (2 on front shelf + 5 on back altar) has a
- *   breathing glowing red-orange ember halo + sinuous rising smoke ribbons.
+ *   breathing glowing red-orange ember halo + its own thread of smoke (IncenseSmoke.ts).
  */
 export class StudioFlamesAndSmoke {
   private readonly candles: CandleEmitter[] = [];
@@ -80,7 +85,8 @@ export class StudioFlamesAndSmoke {
   private readonly haloMat: PBRMaterial;
   private readonly emberMat: PBRMaterial;
   private readonly smokeSystem: ParticleSystem;
-  private readonly smokeTex: DynamicTexture;
+  private readonly smokeTex: Texture;
+  private readonly incenseSmoke: IncenseSmoke;
   private readonly altarCandleLight: PointLight | null = null;
   private readonly altarIncenseLight: PointLight | null = null;
   private readonly studioIncenseLight: PointLight | null = null;
@@ -102,11 +108,16 @@ export class StudioFlamesAndSmoke {
   private time = 0;
   private readonly spawnAt = new Vector3();
 
-  constructor(private readonly scene: Scene) {
+  constructor(
+    private readonly scene: Scene,
+    low = false,
+  ) {
     this.flameMat = this.makeFlameMaterial();
     this.haloMat = this.makeHaloMaterial("M_studio_flame_halo", "255, 168, 66", 0.58);
     this.emberMat = this.makeHaloMaterial("M_studio_ember_halo", "255, 86, 24", 0.75);
-    this.smokeTex = this.makeSmokeTexture();
+    this.smokeTex = new Texture(villageBrandTextureUrl("fu_puff_bc"), scene);
+    this.smokeTex.hasAlpha = true;
+    this.incenseSmoke = new IncenseSmoke(scene, { low, most: low ? 4 : 7 });
 
     // 1. Discover candle markers (shelf, desk, 3 altar candles)
     const addCandle = (
@@ -212,7 +223,7 @@ export class StudioFlamesAndSmoke {
         emberHalo,
         phase,
         lit: true,
-        smokeAcc: Math.random() * 0.22,
+        plume: this.incenseSmoke.add(pos, ROOM_SMOKE),
       });
     };
 
@@ -324,25 +335,8 @@ export class StudioFlamesAndSmoke {
     scene.onDisposeObservable.addOnce(() => {
       ps.dispose();
       this.smokeTex.dispose();
+      this.incenseSmoke.dispose();
     });
-
-    // Pre-seed gentle rising smoke plumes above every lit incense stick so frame 1 already looks alive!
-    for (const inc of this.incenses) {
-      for (let step = 0; step < 5; step++) {
-        this.spawnWisp(
-          inc.anchor.add(new Vector3(0, 0.004, 0)),
-          {
-            life: 3.4,
-            rise: 0.15,
-            baseSize: 0.015,
-            endSize: 0.13,
-            alpha: 0.24,
-            curlAmp: 0.032,
-          },
-          step * 0.55,
-        );
-      }
-    }
   }
 
   /** Rebuilds the tiny local flame/incense micro-light lists after late rigid-hierarchy merging. */
@@ -405,19 +399,7 @@ export class StudioFlamesAndSmoke {
       if (inc.group !== "altar" || !inc.lit) continue;
       inc.lit = false;
       inc.emberHalo.isVisible = false;
-      for (let k = 0; k < 3; k++)
-        this.spawnWisp(
-          inc.anchor,
-          {
-            life: 3.2,
-            rise: 0.13,
-            baseSize: 0.016,
-            endSize: 0.12,
-            alpha: 0.2 - k * 0.05,
-            curlAmp: 0.03,
-          },
-          k * 0.4,
-        );
+      inc.plume.strength = 0;
     }
     if (this.altarIncenseLight) this.altarIncenseLight.intensity = 0;
   }
@@ -453,6 +435,7 @@ export class StudioFlamesAndSmoke {
       if (inc.group !== group || !inc.lit) continue;
       inc.lit = false;
       inc.emberHalo.isVisible = false;
+      inc.plume.strength = 0;
     }
     if (group === "altar") {
       this.altarLit = false;
@@ -549,32 +532,28 @@ export class StudioFlamesAndSmoke {
     for (const inc of this.incenses) {
       const active = inc.lit && this.power > 0.2;
       inc.emberHalo.isVisible = active;
-      if (!active) continue;
+      if (!active) {
+        inc.plume.strength = 0;
+        continue;
+      }
       const flare = inc.group === "altar" ? this.flare : 0;
       const breath =
         (0.78 + 0.28 * Math.sin(t * 2.8 + inc.phase) + 0.1 * Math.sin(t * 7.1 + inc.phase)) *
         (1 + flare * (0.7 + 0.25 * Math.sin(t * 13 + inc.phase)));
       inc.emberHalo.scaling.set(breath, breath, 1);
 
-      inc.smokeAcc += dt;
-      const every =
-        flare > 0.2 ? 0.09 : inc.group === "altar" && this.omenSmoke > 0.2 ? 0.16 : 0.22;
-      if (inc.smokeAcc >= every) {
-        inc.smokeAcc = 0;
-        const omen = inc.group === "altar" ? this.omenSmoke : 0;
-        this.spawnAt.set(inc.anchor.x, inc.anchor.y + 0.004, inc.anchor.z);
-        this.spawnWisp(this.spawnAt, {
-          life: omen > 0.2 ? 2.8 : 3.4,
-          rise: 0.15 * (1 - omen * 0.72),
-          baseSize: 0.015,
-          endSize: 0.135,
-          alpha: omen > 0.2 ? 0.3 : 0.24,
-          curlAmp: 0.032 * (1 - omen * 0.65),
-          driftX: omen > 0.05 ? this.omenDirX * 0.26 * omen : undefined,
-          driftZ: omen > 0.05 ? this.omenDirZ * 0.26 * omen : undefined,
-        });
-      }
+      // The omen draws the altar's smoke level across the room; a draught blows any of it.
+      const omen = inc.group === "altar" ? this.omenSmoke : 0;
+      inc.plume.strength = 1 + flare * 1.4 + omen * 0.3;
+      inc.plume.rise = 1 - omen * 0.72;
+      inc.plume.push.set(
+        this.omenDirX * 0.26 * omen + wind * this.draughtX * 0.22,
+        0,
+        this.omenDirZ * 0.26 * omen + wind * this.draughtZ * 0.22,
+      );
     }
+    if (this.scene.activeCamera)
+      this.incenseSmoke.update(dt, this.scene.activeCamera.globalPosition);
 
     // 4. Advance all pooled smoke wisps in sinuous helical upward curls
     for (let i = 0; i < this.wisps.length; i++) {
@@ -732,29 +711,5 @@ export class StudioFlamesAndSmoke {
     mat.alphaMode = Constants.ALPHA_ADD;
     mat.disableDepthWrite = true;
     return mat;
-  }
-
-  private makeSmokeTexture(): DynamicTexture {
-    const tex = new DynamicTexture("T_studio_smoke_wisp", 128, this.scene, true);
-    const c = tex.getContext() as unknown as CanvasRenderingContext2D;
-    const rand = seededRandom(5107);
-    c.clearRect(0, 0, 128, 128);
-    // Soft multi-lobe turbulent smoke cloud (never a hard circular dot!)
-    for (let i = 0; i < 14; i++) {
-      const x = 64 + (rand() - 0.5) * 44;
-      const y = 64 + (rand() - 0.5) * 48;
-      const r = 18 + rand() * 24;
-      const g = c.createRadialGradient(x, y, 2, x, y, r);
-      g.addColorStop(0, `rgba(205, 212, 214, ${0.14 + rand() * 0.12})`);
-      g.addColorStop(0.6, `rgba(182, 190, 194, ${0.06 + rand() * 0.05})`);
-      g.addColorStop(1, "rgba(170, 178, 182, 0)");
-      c.fillStyle = g;
-      c.beginPath();
-      c.arc(x, y, r, 0, Math.PI * 2);
-      c.fill();
-    }
-    tex.hasAlpha = true;
-    tex.update();
-    return tex;
   }
 }

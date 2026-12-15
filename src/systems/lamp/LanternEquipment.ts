@@ -1,4 +1,5 @@
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
+import { t } from "@/data/strings";
 import { Lamp } from "./Lamp";
 import { HeldLamp } from "@/player/HeldLamp";
 import type { Game } from "@/core/Game";
@@ -19,6 +20,7 @@ export class LanternEquipment {
   private striking = false;
   private raised = false;
   private readonly abort = new AbortController();
+  private readonly satchelCleanups: (() => void)[] = [];
   private shutter: ReturnType<typeof CreateCylinder> | null = null;
   private afterLit: (() => void) | null = null;
   constructor(
@@ -29,6 +31,31 @@ export class LanternEquipment {
     // Out until Sora strikes a match, as in Episode 1 (no hands show until it burns).
     this.lamp = new Lamp(game.bus, game.savedLamp?.oil ?? 1, game.savedLamp?.state ?? "out");
     this.lamp.restoreAtLeast(0.5);
+    this.satchelCleanups.push(
+      game.registerSatchelItemNote("lamp", () => {
+        const pct = Math.round(this.lamp.oil * 100);
+        const state =
+          this.lamp.state === "shuttered"
+            ? "Shuttered"
+            : this.lamp.burning
+              ? "Lit"
+              : this.lamp.oil <= 0
+                ? "Dry"
+                : "Out";
+        return `Kerosene tank: ${pct}% · ${state}. F to light/snuff, X to shutter.`;
+      }),
+      game.registerSatchelItemAction("oil", () => ({
+        label: this.lamp.oil >= 0.9 ? t("satchel.action.lampFull") : t("satchel.action.refill"),
+        enabled: this.lamp.oil < 0.9 && game.inventory.has("oil"),
+        perform: () => {
+          if (this.lamp.oil < 0.9 && game.inventory.remove("oil")) {
+            this.lamp.refill();
+            game.hands.animate("pour");
+            game.refreshSatchel();
+          }
+        },
+      })),
+    );
   }
   get visibleFlame(): number {
     return this.memory ? 0.32 : this.lamp.state === "open" ? this.lamp.flame(this.time) : 0;
@@ -161,6 +188,8 @@ export class LanternEquipment {
     }
   }
   dispose(): void {
+    for (const cleanup of this.satchelCleanups) cleanup();
+    this.satchelCleanups.length = 0;
     this.abort.abort();
     this.held.dispose();
     this.shutter?.dispose();

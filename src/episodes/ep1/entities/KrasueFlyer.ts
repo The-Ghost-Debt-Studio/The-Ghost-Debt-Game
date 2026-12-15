@@ -6,12 +6,13 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Constants } from "@babylonjs/core/Engines/constants";
-import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import { loadCachedGlb, realiseInstances } from "@/core/areaLoader";
 import { krasueScreamMouth } from "@/shared/entities/krasueExpression";
 import { KrasueGlide, STRAND_STEP, Strand, type StrandSpec } from "./krasueMotion";
@@ -73,10 +74,13 @@ export class KrasueFlyer {
   /** 0 = sickly emerald-green (drifting/feeding over rice paddies), 1 = deep blood-red (alerted). */
   redness = 0;
   mouthOpen = 0;
+  /** Her light on what is round her, over its usual 1: more when only the light is to be seen. */
+  spill = 1;
   private readonly glowCore: Mesh;
   private readonly glowHalo: Mesh;
   private readonly glowCoreMat: StandardMaterial;
   private readonly glowHaloMat: StandardMaterial;
+  private readonly visceraMist: ParticleSystem | null = null;
   private readonly glide = new KrasueGlide();
   private readonly chains: Chain[] = [];
   private readonly head: TransformNode;
@@ -101,6 +105,7 @@ export class KrasueFlyer {
   private accumulator = 0;
   private visible = 0;
   private watch = 0;
+  private mauled = 0;
   /** The wall it hovers at: its body never drifts nearer than the brain's point. */
   private readonly wall = { centre: new Vector3(), normal: new Vector3(), set: false };
   private readonly refreshCache = new Map<TransformNode, TransformNode[]>();
@@ -135,11 +140,17 @@ export class KrasueFlyer {
     }
     for (const material of asset.materials) {
       if (!(material instanceof PBRMaterial)) continue;
+      // As many as WebGPU allows. In flight nine lights reach it; the faint rim, switched
+      // on last, is the one left out (Babylon appends a light enabled later to the list).
       material.maxSimultaneousLights = 8;
       material.useAlphaFromAlbedoTexture = false;
       material.transparencyMode = PBRMaterial.PBRMATERIAL_OPAQUE;
       material.enableSpecularAntiAliasing = true;
       material.emissiveIntensity = 0.3;
+      // Wet rain-slicked sheen on hanging viscera and damp hair in monsoon night air
+      material.clearCoat.isEnabled = true;
+      material.clearCoat.intensity = 0.62;
+      material.clearCoat.roughness = 0.14;
       this.materials.push(material);
     }
     const byName = new Map(asset.transformNodes.map((n) => [n.name, n]));
@@ -220,12 +231,16 @@ export class KrasueFlyer {
     // The bioluminescent organ light that travels with it: casts eerie emerald-green across
     // her wet organs and the flooded paddies when calm, shifting to blood-red when attacking.
     // Never disabled (only dimmed to 0 when away so shaders never recompile).
+    // It lights her own body only (and what `lightAround` adds): lit everywhere, this
+    // light, dark nearly all night, took a slot from every mesh in the village and the
+    // sky and the candles lost theirs (December 2026).
     this.glow = new PointLight("krasue_glow", Vector3.Zero(), scene);
     this.glow.diffuse.set(0.16, 0.96, 0.42);
     this.glow.specular.set(0.14, 0.72, 0.32);
     this.glow.intensity = 0;
     this.glow.range = 18;
     this.glow.renderPriority = 8;
+    this.glow.includedOnlyMeshes = [...this.meshes];
     this.glow.shadowEnabled = false;
 
     // Subtle internal organ core tucked inside the heart cluster (no artificial floating ball)
@@ -258,7 +273,7 @@ export class KrasueFlyer {
     haloMat.disableLighting = true;
     haloMat.diffuseColor = Color3.Black();
     haloMat.opacityTexture = haloTex;
-    haloMat.emissiveTexture = haloTex;
+    // No emissive texture: it is added to the colour, not multiplied, and turned the halo grey.
     haloMat.emissiveColor = new Color3(0.14, 0.96, 0.4);
     haloMat.alpha = 0.24;
     haloMat.alphaMode = Constants.ALPHA_ADD;
@@ -272,8 +287,36 @@ export class KrasueFlyer {
     this.glowHalo.material = haloMat;
     this.glowHalo.isPickable = false;
 
+    // Subtle bioluminescent mist & wet droplets trailing downward from her hanging viscera
+    if (typeof document !== "undefined") {
+      const drip = new ParticleSystem("krasue_viscera_drip", 45, scene);
+      drip.particleTexture = haloTex;
+      drip.emitter = this.glowCore;
+      drip.minEmitBox.set(-0.14, -0.25, -0.14);
+      drip.maxEmitBox.set(0.14, 0.05, 0.14);
+      drip.direction1 = new Vector3(-0.12, -0.7, -0.12);
+      drip.direction2 = new Vector3(0.12, -1.25, 0.12);
+      drip.gravity = new Vector3(0, -1.8, 0);
+      drip.minEmitPower = 0.15;
+      drip.maxEmitPower = 0.42;
+      drip.minLifeTime = 0.45;
+      drip.maxLifeTime = 1.05;
+      drip.minSize = 0.035;
+      drip.maxSize = 0.11;
+      drip.color1 = new Color4(0.14, 0.96, 0.42, 0.32);
+      drip.color2 = new Color4(0.08, 0.65, 0.25, 0.2);
+      drip.colorDead = new Color4(0.02, 0.15, 0.06, 0);
+      drip.blendMode = ParticleSystem.BLENDMODE_ADD;
+      drip.emitRate = 0;
+      drip.start();
+      this.visceraMist = drip;
+    }
+
     scene.onBeforeRenderObservable.add(() => {
-      if (!this.root.isEnabled()) this.glow.intensity = 0;
+      if (!this.root.isEnabled()) {
+        this.glow.intensity = 0;
+        if (this.visceraMist) this.visceraMist.emitRate = 0;
+      }
     });
     this.root.setEnabled(false);
   }
@@ -317,6 +360,7 @@ export class KrasueFlyer {
     const at = new Vector3(eye.x + flat.x * distance, eye.y + 0.08, eye.z + flat.z * distance);
     const back = flat.scale(-1);
     this.redness = 1;
+    this.mauled = 0;
     this.root.setEnabled(true);
     this.wasEnabled = false;
     this.glide.reset(at);
@@ -324,6 +368,37 @@ export class KrasueFlyer {
     this.pose(at, eye, Math.max(0.2, this.lastTime + 0.05), true, back, true, 0.28);
     this.visible = 1;
     this.glow.intensity = 6.5;
+  }
+
+  /**
+   * The catch, `t` seconds in: her face comes out of the dark in front of Sora's, strains there
+   * with its jaw wide, and at the very end closes over everything. Frame by frame after `confront`.
+   */
+  maul(eye: Vector3, forward: Vector3, t: number, steady: boolean): void {
+    const flat = new Vector3(forward.x, 0, forward.z);
+    if (flat.lengthSquared() < 1e-4) flat.set(0, 0, 1);
+    else flat.normalize();
+    const come = smoothstep(0, 0.14, t);
+    const over = smoothstep(0.6, 0.8, t);
+    const distance = 2.3 + (0.6 - 2.3) * come - 0.26 * over;
+    const shake = steady ? 0 : come * 0.016;
+    const at = new Vector3(
+      eye.x + flat.x * distance + flat.z * shake * Math.sin(t * 91),
+      eye.y + 0.02 + shake * Math.sin(t * 73 + 1),
+      eye.z + flat.z * distance - flat.x * shake * Math.sin(t * 91),
+    );
+    this.glide.reset(at);
+    this.pose(
+      at,
+      eye,
+      this.lastTime + Math.max(1e-3, t - this.mauled),
+      true,
+      flat.scale(-1),
+      true,
+      0.2 + t,
+    );
+    this.mauled = t;
+    this.visible = 1;
   }
 
   /** Flight heading reveals cheeks and profile; an alerted head turns toward Sora. */
@@ -386,7 +461,8 @@ export class KrasueFlyer {
 
     this.glow.diffuse.set(cr, cg, cb);
     this.glow.specular.set(cr * 0.55, cg * 0.55, cb * 0.55);
-    this.glow.intensity = this.visible * (3.2 + 2.8 * rs + (attack ? 1.0 : 0)) * flicker;
+    this.glow.intensity =
+      this.visible * (3.2 + 2.8 * rs + (attack ? 1.0 : 0)) * flicker * this.spill;
 
     this.glowCoreMat.emissiveColor.set(cr * flicker, cg * flicker, cb * flicker);
     this.glowCoreMat.alpha = this.visible * (0.28 + 0.16 * rs);
@@ -397,7 +473,7 @@ export class KrasueFlyer {
       cb * 0.84 * flicker,
     );
     this.glowHaloMat.alpha = this.visible * (0.22 + 0.16 * rs) * Math.min(1.18, flicker);
-    this.glowHalo.scaling.setAll(1.05 + 0.28 * rs + 0.12 * heartbeat);
+    this.glowHalo.scaling.setAll((1.05 + 0.28 * rs + 0.12 * heartbeat) * Math.sqrt(this.spill));
     this.glowCore.scaling.setAll(0.88 + 0.18 * rs + 0.12 * heartbeat);
 
     Vector3.TransformCoordinatesFromFloatsToRef(
@@ -411,6 +487,11 @@ export class KrasueFlyer {
     for (const material of this.materials) {
       material.emissiveColor.set(cr, cg, cb);
       material.emissiveIntensity = this.visible * (0.62 + 0.68 * rs) * flicker;
+    }
+    if (this.visceraMist) {
+      this.visceraMist.emitRate = this.visible > 0.1 ? 14 + rs * 22 : 0;
+      this.visceraMist.color1.set(cr, cg, cb, 0.28 + rs * 0.22);
+      this.visceraMist.color2.set(cr * 0.65, cg * 0.55, cb * 0.45, 0.16 + rs * 0.16);
     }
   }
 
@@ -514,11 +595,14 @@ export class KrasueFlyer {
   }
 
   private workJaw(time: number): void {
-    // It breathes through the open mouth; watching, the jaw trembles; shrieking, it gapes.
-    const open =
-      0.035 * (0.5 + 0.5 * Math.sin(time * 1.9)) +
-      this.watch * 0.022 * Math.sin(time * 23) * (0.6 + 0.4 * Math.sin(time * 3.1)) +
-      this.mouthOpen * 0.2;
+    // Calm emerald-green patrol: eerie barely-parted quiet mouth (human & unsettling).
+    // Alert / blood-red hunt / shriek: jaw trembles violently and gapes wide!
+    const r = Math.max(0, Math.min(1, this.redness));
+    const calmBreath = 0.012 * (0.5 + 0.5 * Math.sin(time * 1.7));
+    const redSnarl = r * (0.095 + 0.032 * Math.sin(time * 21));
+    const watchTremble =
+      this.watch * r * 0.025 * Math.sin(time * 26) * (0.6 + 0.4 * Math.sin(time * 3.1));
+    const open = calmBreath + redSnarl + watchTremble + this.mouthOpen * 0.22;
     inFrame(
       this.jawFrame,
       Quaternion.RotationAxis(Vector3.RightReadOnly, open),

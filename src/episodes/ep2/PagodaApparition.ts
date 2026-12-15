@@ -699,8 +699,8 @@ export class PagodaApparition {
   }
 
   private jolt(): void {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const g = this.game;
+    if (!g.player.scareShake) return;
     g.player.pitch += 0.05;
     g.player.yaw += (Math.random() - 0.5) * 0.04;
   }

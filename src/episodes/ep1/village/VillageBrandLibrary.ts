@@ -8,8 +8,24 @@ import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector4 } from "@babylonjs/core/Maths/math.vector";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import { studioBrandTextureUrl, type StudioBrandId } from "../prologue/StudioKhmerLabels";
+import {
+  VILLAGE_BRAND_IDS,
+  resolveEp1BrandUrl,
+  swapMaterialAlbedoTexture,
+  villageBrandTextureUrl,
+  type Ep1BrandKey,
+  type VillageBrandId,
+} from "@/shared/brandTextures";
 import { createLabelSleeve } from "../prologue/StudioKhmerProps";
+
+export {
+  VILLAGE_BRAND_IDS,
+  resolveEp1BrandUrl,
+  swapMaterialAlbedoTexture,
+  villageBrandTextureUrl,
+  type Ep1BrandKey,
+  type VillageBrandId,
+};
 
 /**
  * 2048×2048 replacement shop goods atlas matching tools/areas/shop_goods.py
@@ -18,134 +34,6 @@ import { createLabelSleeve } from "../prologue/StudioKhmerProps";
  */
 export const VILLAGE_SHOP_GOODS_ATLAS_URL =
   "assets/ep1/village-brands/T_village_shop_goods_real.webp";
-
-/**
- * Individual real 1990s–2000s Cambodian & non-Thai brand textures exported by
- * tools/build-village-taxi-brands.mjs into public/assets/ep1/village-brands/.
- *
- * STRICT ZERO-THAILAND POLICY: every brand here is Cambodian or non-Thai
- * (Singapore, Malaysia, Vietnam, Indonesia, Hong Kong, China, Japan, UK, France).
- */
-export const VILLAGE_BRAND_IDS = [
-  "cambodia_1997_map",
-  "cambodia_real_calendar",
-  "cambodia_calendar_noodle",
-  "cambodia_calendar_ep3_torn",
-  "angkor_beer_label",
-  "vital_water_label",
-  "state_express_555",
-  "marlboro_red",
-  "tdk_cassette",
-  "yeos_chrysanthemum",
-  "brylcreem_label",
-  "nivea_tin_lid",
-  "nin_jiom_box",
-  "nin_jiom_bottle",
-  "panadol_box",
-  "milo_tin_label",
-  "knife_oil_label",
-  "chinsu_chili_label",
-  "coca_cola_label",
-  "fanta_orange_label",
-  "pearl_river_vinegar",
-  "erguotou_rice_wine",
-  "florida_water_label",
-  "clinic_apothecary_a",
-  "clinic_apothecary_b",
-  "indomie_pack",
-  "khong_guan_tin",
-  "eveready_battery",
-  "castrol_2t_tin",
-  "khmer_books_atlas",
-  "real_books_atlas_a",
-  "real_books_atlas_b",
-  "real_book_pages",
-  "peang_glaze_bc",
-  "peang_glaze_n",
-  "lotus_petal_bc",
-  "lotus_petal_n",
-  "enamel_pot_clean",
-  "krama_check_red",
-  "paper_fiber_n",
-  "kanha_drawing_real",
-  "kanha_torn_half_real",
-  "mak_yey_note_real",
-  "old_document_real",
-  "kanha_photo_real",
-  "shower_jar_real_bc",
-  "shower_jar_real_n",
-  "aged_cotton_linen_bc",
-  "aged_cotton_linen_n",
-  "khmer_hol_silk_bc",
-  "khmer_hol_silk_n",
-  "khmer_terracotta_bc",
-  "khmer_terracotta_n",
-  "aged_brass_patina_bc",
-  "aged_brass_patina_n",
-  "khmer_lacquer_bc",
-  "khmer_lacquer_n",
-  "woven_rattan_bc",
-  "woven_rattan_n",
-  "hearth_ash_bc",
-  "hearth_ash_n",
-  "forged_iron_bc",
-  "forged_iron_n",
-  "carved_granite_bc",
-  "carved_granite_n",
-  "hemp_rope_bc",
-  "hemp_rope_n",
-  "stoneware_bowl_bc",
-  "stoneware_bowl_n",
-  "weathered_terracotta_bc",
-  "weathered_terracotta_n",
-  "weathered_sandstone_bc",
-  "weathered_sandstone_n",
-  "gate_concrete_plaster_bc",
-  "gate_concrete_plaster_n",
-  "gate_ochre_brick_bc",
-  "gate_ochre_brick_n",
-  "gate_clay_tiles_bc",
-  "gate_clay_tiles_n",
-  "gate_aged_hardwood_bc",
-  "gate_aged_hardwood_n",
-  "gate_painted_iron_bc",
-  "gate_painted_iron_n",
-  "moto_red_metal_bc",
-  "moto_red_metal_n",
-  "moto_blue_metal_bc",
-  "moto_blue_metal_n",
-  "noodle_pack_indomie_bc",
-  "noodle_pack_haohao_bc",
-  "noodle_pack_n",
-  "indomie_carton_box",
-  "haohao_carton_box",
-  "kuyteav_broth_bc",
-  "kuyteav_broth_n",
-  "sign_angkor_beer",
-  "sign_coca_cola",
-  "sign_castrol_2t",
-  "sign_shell_ngk",
-  "sign_indomie_haohao",
-  "sign_colgate_panadol",
-  "sign_tiger_eagle",
-  "sign_milo_nescafe",
-] as const;
-
-export type VillageBrandId = (typeof VILLAGE_BRAND_IDS)[number];
-
-export type Ep1BrandKey = VillageBrandId | StudioBrandId;
-
-const VILLAGE_SET = new Set<string>(VILLAGE_BRAND_IDS);
-
-export function villageBrandTextureUrl(id: VillageBrandId): string {
-  return `assets/ep1/village-brands/${id}.webp`;
-}
-
-export function resolveEp1BrandUrl(id: Ep1BrandKey): string {
-  return VILLAGE_SET.has(id)
-    ? villageBrandTextureUrl(id as VillageBrandId)
-    : studioBrandTextureUrl(id as StudioBrandId);
-}
 
 /**
  * Shared cache of PBRMaterials & Textures for real-branded 1990s–2000s props
@@ -238,49 +126,6 @@ export class Ep1BrandLibrary {
     this.plainMaterials.clear();
     this.textures.clear();
   }
-}
-
-/**
- * Replaces an authored PBRMaterial's albedo texture with a real .webp brand image
- * while preserving the material's existing UV `invertY` convention (glTF textures
- * use `invertY = false`). Returns true if the material was found and updated.
- */
-export function swapMaterialAlbedoTexture(
-  scene: Scene,
-  materialName: string,
-  textureUrl: string,
-  opts?: {
-    albedoColor?: Color3;
-    roughness?: number;
-    clearCoat?: number;
-    anisotropy?: number;
-    defaultInvertY?: boolean;
-  },
-): Texture | null {
-  const mat = scene.getMaterialByName(materialName);
-  if (!(mat instanceof PBRMaterial)) return null;
-  const existing = mat.albedoTexture;
-  const invertY = existing instanceof Texture ? existing.invertY : (opts?.defaultInvertY ?? false);
-  const tex = new Texture(textureUrl, scene, false, invertY, Texture.TRILINEAR_SAMPLINGMODE);
-  tex.name = `${materialName}_real_brand`;
-  tex.anisotropicFilteringLevel = opts?.anisotropy ?? 4;
-  if (existing instanceof Texture) {
-    tex.wrapU = existing.wrapU;
-    tex.wrapV = existing.wrapV;
-    tex.uScale = existing.uScale;
-    tex.vScale = existing.vScale;
-    tex.uOffset = existing.uOffset;
-    tex.vOffset = existing.vOffset;
-  }
-  mat.albedoTexture = tex;
-  if (opts?.albedoColor) mat.albedoColor.copyFrom(opts.albedoColor);
-  if (opts?.roughness !== undefined) mat.roughness = opts.roughness;
-  if (opts?.clearCoat !== undefined) {
-    mat.clearCoat.isEnabled = opts.clearCoat > 0;
-    mat.clearCoat.intensity = opts.clearCoat;
-    mat.clearCoat.roughness = 0.28;
-  }
-  return tex;
 }
 
 export interface PropBuilderContext {

@@ -2,15 +2,31 @@ import { describe, expect, it } from "vitest";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import {
   KRASUE_FIRST_WAIT,
+  KRASUE_HUNT_HIDE_SECONDS,
   KRASUE_PASS_RANGE,
   KrasueBrain,
 } from "@/episodes/ep1/entities/KrasueBrain";
 import {
+  KRASUE_BARN_AMBUSH,
   KRASUE_PADDY_PATHS,
+  KRASUE_PATH_BLOCKADE,
   exposedToPaddies,
+  inBarnAmbushZone,
   inKrasueTerritory,
+  inPathBlockadeZone,
 } from "@/episodes/ep1/data/krasue";
-import { krasueLament, krasueShriek, krasueSting } from "@/audio/sounds/krasueSounds";
+import {
+  MAW,
+  krasueBurst,
+  krasueDriven,
+  krasueFeeding,
+  krasueLament,
+  krasueMaw,
+  krasueShriek,
+  krasueSnarl,
+  krasueSniff,
+  krasueSting,
+} from "@/audio/sounds/krasueSounds";
 import { rms, seededRandom } from "@/audio/synth";
 
 function tick(
@@ -20,9 +36,10 @@ function tick(
   looking = false,
   lampOpen = false,
   exposed = true,
+  hiddenInDark = false,
 ): void {
   for (let i = 0; i < Math.ceil(seconds * 60); i++) {
-    brain.update(1 / 60, eye, looking, lampOpen, exposed);
+    brain.update(1 / 60, eye, looking, lampOpen, exposed, hiddenInDark);
   }
 }
 
@@ -120,6 +137,98 @@ describe("Rice-Field Krasue brain", () => {
     expect(brain.agitation).toBe(0);
     expect(brain.redness).toBe(0);
   });
+
+  it("blocks the narrow west crossing low to the ground, lets crouched dark players slip past, and recoils from thorny bamboo", () => {
+    const brain = new KrasueBrain();
+    expect(inPathBlockadeZone({ x: -14.2, y: 0, z: -15.0 })).toBe(true);
+    expect(inPathBlockadeZone({ x: 0, y: 0, z: 32 })).toBe(false);
+
+    brain.summonPathBlockade();
+    expect(brain.obstacleMode).toBe("pathBlockade");
+    expect(brain.state).toBe("drifting");
+    expect(brain.position.y).toBeLessThan(2.6);
+
+    // Creeping past crouched with lamp closed keeps her calm emerald-green (no alert/attack)
+    const crossingEye = new Vector3(-14.0, 1.0, -14.5);
+    tick(brain, 3.0, crossingEye, true, false, true, true);
+    expect(brain.state).toBe("drifting");
+    expect(brain.redness).toBeLessThan(0.15);
+
+    // Standing with an open lamp right on the crossing turns her blood-red & triggers alert
+    tick(brain, 1.8, crossingEye, true, true, true, false);
+    expect(brain.state).toBe("alert");
+    expect(brain.redness).toBeGreaterThan(0.6);
+
+    // Planting thorny bamboo immediately repels her in a crimson recoil retreat
+    expect(brain.repelWithThorns()).toBe(true);
+    expect(brain.repels).toBe(1);
+    expect(brain.state).toBe("retreating");
+    tick(brain, 6.8, crossingEye, false, false, true, true);
+    expect(brain.state).toBe("dormant");
+    expect(brain.obstacleMode).toBe("none");
+    expect(KRASUE_PATH_BLOCKADE.retreatExit.y).toBeGreaterThan(8);
+  });
+
+  it("ambushes the West Barn doorway and drifts away once Sora douses her lamp and crouches in barn shadow", () => {
+    const brain = new KrasueBrain();
+    expect(inBarnAmbushZone({ x: -24.0, y: 1.2, z: -22.5 })).toBe(true);
+    expect(inBarnAmbushZone({ x: 0, y: 0, z: -15 })).toBe(false);
+
+    brain.summonBarnAmbush();
+    expect(brain.obstacleMode).toBe("barnAmbush");
+    expect(brain.state).toBe("drifting");
+    expect(Vector3.Distance(brain.position, KRASUE_BARN_AMBUSH.doorAnchor)).toBeLessThan(0.1);
+
+    const barnEye = new Vector3(-24.2, 2.75, -22.5);
+    // Keeping lamp open inside the barn agitates her at the doorway into alert
+    tick(brain, 1.4, barnEye, true, true, true, false);
+    expect(brain.state).toBe("alert");
+    expect(brain.redness).toBeGreaterThan(0.6);
+
+    // Dousing lamp and crouching in shadow calms her and makes her drift away cleanly
+    tick(brain, 2.4, barnEye, false, false, true, true);
+    expect(brain.escapes).toBe(1);
+    expect(brain.state).toBe("retreating");
+  });
+
+  it("chases a fleeing outdoor player relentlessly until they stay hidden dark long enough or hold shelter", () => {
+    const brain = new KrasueBrain();
+    brain.summon(0);
+    const runner = brain.position.add(new Vector3(0, -1, 14));
+    // Provoke into alert -> approaching
+    tick(brain, 4.1, runner, true, true, true);
+    expect(brain.state).toBe("approaching");
+
+    // Start sprinting away outdoors -> locks straight into a sustained blood-red hunt!
+    for (let i = 0; i < 60 * 3 && brain.state !== "hunting"; i++) {
+      runner.z += 4.2 / 60;
+      brain.update(1 / 60, runner, false, false, true, false);
+    }
+    expect(brain.state).toBe("hunting");
+    expect(brain.hunts).toBe(1);
+
+    // Keeps actively chasing for 12+ seconds while Sora runs away outdoors
+    for (let i = 0; i < 60 * 12; i++) {
+      runner.z += 4.1 / 60;
+      brain.update(1 / 60, runner, false, false, true, false);
+    }
+    expect(brain.state).toBe("hunting");
+
+    // Stopping dark for only 2.5s is NOT enough anymore (needs KRASUE_HUNT_HIDE_SECONDS)
+    const hideEye = runner.clone();
+    tick(brain, 2.5, hideEye, false, false, true, true);
+    expect(brain.state).toBe("hunting");
+
+    // Reaching indoor shelter immediately breaks the outdoor hunt
+    tick(brain, 0.1, hideEye, false, false, false, true);
+    expect(brain.state).toBe("retreating");
+    expect(brain.escapes).toBe(1);
+
+    // And a fresh hunt breaks after hiding dark & still for full KRASUE_HUNT_HIDE_SECONDS
+    brain.startHunt(hideEye.add(new Vector3(0, 1.5, -18)));
+    tick(brain, KRASUE_HUNT_HIDE_SECONDS + 0.3, hideEye, false, false, true, true);
+    expect(brain.state).toBe("retreating");
+  });
 });
 
 describe("Krasue audio", () => {
@@ -145,4 +254,68 @@ describe("Krasue audio", () => {
       }
     });
   }
+});
+
+describe("the sounds of her chase", () => {
+  const rate = 16000;
+  const part = (s: Float32Array, from: number, to: number) => rms(s, from * rate, to * rate);
+
+  for (const make of [krasueFeeding, krasueSniff, krasueSnarl, krasueBurst, krasueDriven])
+    it(`${make.name} is audible, finite, the same each time, and under its peak`, () => {
+      const s = make(rate, seededRandom(25));
+      expect(s.every(Number.isFinite)).toBe(true);
+      expect(s.every((x) => Math.abs(x) <= 0.95)).toBe(true);
+      expect(rms(s)).toBeGreaterThan(0.02);
+      expect(s).toEqual(make(rate, seededRandom(25)));
+    });
+
+  it("bursts at once, and is loudest as she passes", () => {
+    const s = krasueBurst(rate, seededRandom(3));
+    expect(part(s, 0, 0.1)).toBeGreaterThan(0.03);
+    expect(part(s, 0.85, 1)).toBeGreaterThan(part(s, 0.1, 0.3));
+    expect(part(s, 2, 2.5)).toBeLessThan(0.25 * part(s, 0.85, 1));
+  });
+
+  it("surges from a growl to a shriek", () => {
+    const s = krasueSnarl(rate, seededRandom(3));
+    expect(part(s, 0.8, 1.1)).toBeGreaterThan(1.3 * part(s, 0.05, 0.3));
+  });
+
+  it("catches Sora with one blow, cut off with the picture", () => {
+    for (const side of krasueMaw(rate, seededRandom(5))) {
+      expect(side.every(Number.isFinite)).toBe(true);
+      const blow = part(side, MAW.strikes, MAW.strikes + 0.2);
+      expect(blow).toBeGreaterThan(0.15);
+      expect(part(side, 0, MAW.strikes * 0.8)).toBeLessThan(0.3 * blow);
+      // Only something low goes on: next to nothing changes from one sample to the next.
+      let step = 0;
+      for (let i = Math.round((MAW.cut + 0.1) * rate); i < side.length; i++)
+        step = Math.max(step, Math.abs(side[i] - side[i - 1]));
+      expect(step).toBeLessThan(0.03);
+    }
+  });
+});
+
+describe("Krasue giving way to another haunting", () => {
+  it("flies off from where she is, and is gone only once she is away", () => {
+    const brain = new KrasueBrain();
+    const eye = new Vector3(8, 1.6, 30);
+    brain.summon(0);
+    tick(brain, 0.5, eye);
+    const from = brain.position.clone();
+    brain.leave();
+    expect(brain.state).toBe("retreating");
+    expect(brain.engaged).toBe(true);
+    const last = brain.position.clone();
+    let seconds = 0;
+    while (!brain.hidden && seconds < 60) {
+      tick(brain, 1 / 60, eye);
+      seconds += 1 / 60;
+      if (!brain.hidden) expect(Vector3.Distance(brain.position, last)).toBeLessThan(0.4);
+      last.copyFrom(brain.position);
+    }
+    expect(brain.hidden).toBe(true);
+    expect(brain.engaged).toBe(false);
+    expect(Vector3.Distance(last, from)).toBeGreaterThan(3);
+  });
 });

@@ -12,6 +12,7 @@ import {
 import { WelcomeAmbience } from "@/audio/WelcomeAmbience";
 import { readWelcomeSettings } from "./welcomeScreen";
 import { mountGraphicsMenu } from "./graphicsMenu";
+import { mountTextMenu } from "./textSettings";
 import type { DeviceProfile } from "@/render/DeviceProfile";
 import type { GraphicsSettings } from "@/render/graphicsSettings";
 
@@ -104,8 +105,6 @@ export class PauseMenu {
     const veil = document.createElement("div");
     veil.className = "pause-veil";
     veil.setAttribute("aria-hidden", "true");
-    // The frozen frame as a paused tape: scan lines, snow and the camcorder's PAUSE.
-    veil.innerHTML = `<div class="ui-tape"></div><p class="ui-osd"><span>❚❚</span> ${t("osd.pause")}</p>`;
     this.eyes.className = "pause-eyes";
     this.eyes.setAttribute("aria-hidden", "true");
     this.eyes.innerHTML = "<i></i><i></i>";
@@ -122,7 +121,6 @@ export class PauseMenu {
     title.id = "pause-title";
     title.className = "pause-title";
     title.textContent = t("pause.title");
-    title.dataset.text = title.textContent;
     this.whisper.className = "pause-whisper";
     this.clockLine.className = "pause-eyebrow";
     this.clockLine.style.fontVariantNumeric = "tabular-nums";
@@ -307,6 +305,7 @@ export class PauseMenu {
       settings.invertY = invertY;
       settings.onLook(sensitivity, invertY);
     });
+    mountTextMenu(panel);
     panel.append(look);
     if (KHMER_AVAILABLE) panel.append(this.languageSection());
     mountGraphicsMenu(panel, {

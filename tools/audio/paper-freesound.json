@@ -1,0 +1,49 @@
+{
+  "about": "Paper foley for the held letter and Sora's sketchbook: Freesound HQ previews of CC0 1.0 recordings (licence checked on each sound page, 2026-12-09). Cut and encoded to Ogg Opus + AAC by tools/audio/make-paper-audio.sh.",
+  "folder": "art-source/audio/library/freesound-paper",
+  "licence": "CC0 1.0",
+  "sources": [
+    {
+      "id": 840192,
+      "uid": 14540612,
+      "user": "pierreluclandry",
+      "file": "840192_pierreluclandry_page_turn.mp3",
+      "title": "Turning a page in a book"
+    },
+    {
+      "id": 811255,
+      "uid": 16272804,
+      "user": "NicolasLikesThisWebsite496",
+      "file": "811255_nicolas_notebook_page_turn.mp3",
+      "title": "PageTurn"
+    },
+    {
+      "id": 873835,
+      "uid": 71257,
+      "user": "qubodup",
+      "file": "873835_qubodup_straighten_sheet.mp3",
+      "title": "Straightening Sheet of Paper"
+    },
+    {
+      "id": 450043,
+      "uid": 612689,
+      "user": "kyles",
+      "file": "450043_kyles_sheets_handling.mp3",
+      "title": "paper sheets handling flapping grab pick up.wav"
+    },
+    {
+      "id": 698199,
+      "uid": 8455865,
+      "user": "Aurelon",
+      "file": "698199_aurelon_letter_open_close.mp3",
+      "title": "Opening and closing a letter"
+    },
+    {
+      "id": 734547,
+      "uid": 13973196,
+      "user": "Vrymaa",
+      "file": "734547_vrymaa_book_open_close.mp3",
+      "title": "Book - Open, close, flipping pages"
+    }
+  ]
+}

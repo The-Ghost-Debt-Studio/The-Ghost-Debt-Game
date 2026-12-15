@@ -33,14 +33,14 @@ const LINE_ART =
   "@(T_*_illustration_*|T_*_print_*|T_*_study_*|T_*_journal_*|T_*_funeral_tribute_banner_*|T_*_funeral_photos_*)";
 
 /**
- * Characters seen close and for themselves keep every bit of their textures: 4K, normal
+ * Characters seen close and for themselves keep every bit of their textures: 2K, normal
  * maps not halved, colour in UASTC (the user, November 19: the dancer ghost "in a high
- * quality").
+ * quality"; December 10: the white-dress woman "detail, realistic, especially hair").
  */
-const SHOWCASE = new Set(["ep1/dancer_ghost.glb"]);
-// The taxi's white-dress woman is seen at arm's length (Sora's window, the mirror lunge): her
-// colour stays free of ETC1S blocks too, at 2K.
-const SHOWCASE_COLOUR = "@(T_dancer_ghost_BC|T_white_ghost_BC|T_ep1_krasue_BC)";
+const SHOWCASE = new Set(["ep1/white_ghost.glb", "ep1/neakta_standing.glb"]);
+// Seen at arm's length (Sora's window, the mirror lunge): free of ETC1S blocks.
+const SHOWCASE_COLOUR =
+  "@(T_white_ghost_body_BC|T_white_ghost_face_BC|T_white_ghost_hair_BC|T_neakta_standing_body_BC|T_ep1_krasue_BC)";
 
 // Hero assets and player items get 2K textures; general environment stays 1K for fast loads & low VRAM.
 function maxTextureSize(file) {
@@ -145,10 +145,6 @@ for (const input of files) {
     ...(LIGHTMAPPED.has(relative(SRC, input)) ? ["--keep-attributes", "true"] : []),
   );
   gltf("weld", output, output);
-  // Preserve the authored facial contours within 0.1% mesh-radius error while
-  // keeping the shared ancestral apparition inside its 60K triangle budget.
-  if (relative(SRC, input) === "ep1/neakta_shadow.glb")
-    gltf("simplify", output, output, "--ratio", "0.4", "--error", "0.001");
   gltf("resize", output, output, "--width", size, "--height", size);
   // Normal and packed occlusion-roughness-metal maps at 512px for environment assets
   // (biggest share of download size & VRAM; showcase characters keep higher detail).

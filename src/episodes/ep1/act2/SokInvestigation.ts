@@ -35,6 +35,11 @@ export class SokInvestigation {
     if (!game.flags.get("ep1.journal.plankOpen", false))
       game.interaction.add("interact_sok_wall_plank", models.plank);
     game.interaction.add("interact_sok_journal", models.papers);
+    // The papers are behind the plank: until it is off, the aim must find the plank.
+    const previousAllow = game.interaction.allow;
+    game.interaction.allow = (id) =>
+      previousAllow(id) &&
+      (id !== "interact_sok_journal" || game.flags.get("ep1.journal.plankOpen", false));
     models.update(
       0,
       this.governor.rpm,
@@ -125,6 +130,7 @@ export class SokInvestigation {
         game.flags.set("ep1.gramophone.started", true);
         game.flags.set("ep1.clock", "01:10");
         this.audio.start();
+        void this.voice?.say("E1-A2-04-GRAMO");
         game.hints.show("note.gramophoneAwake", 6);
         void this.saveProgress();
       }

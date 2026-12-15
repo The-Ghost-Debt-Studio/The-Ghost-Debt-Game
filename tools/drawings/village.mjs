@@ -562,7 +562,7 @@ function paintHousePapers(ctx, W, H, data) {
       spacing: 2,
     });
     text(
-      "BATTAMBANG  ·  Riz  ·  Tissus  ·  Pétrole  ·  Quincaillerie",
+      "KAMPONG SPEU  ·  Riz  ·  Tissus  ·  Pétrole  ·  Quincaillerie",
       cx + cw / 2,
       cy + ch * 0.075,
       cw * 0.027,
@@ -688,8 +688,8 @@ function paintHousePapers(ctx, W, H, data) {
           color: "rgba(30,35,80,0.85)",
         });
     };
-    field("Khêt :", 0.4, "Battambang");
-    field("Srok :", 0.47, "Sangkè");
+    field("Khêt :", 0.4, "Kampong Speu");
+    field("Srok :", 0.47, "Samraong Tong");
     field("Nom :", 0.54, "Sok");
     field("Somme :", 0.61, "2 $ 50");
     field("Reçu le :", 0.68, "12 mars 1931");
@@ -723,7 +723,7 @@ function paintHousePapers(ctx, W, H, data) {
     ctx.arc(sx, sy, tw * 0.1, 0, Math.PI * 2);
     ctx.stroke();
     text("RÉSIDENCE", sx, sy - 4, tw * 0.03, { color: "rgba(150,40,40,0.8)", weight: "bold" });
-    text("BATTAMBANG", sx, sy + tw * 0.04, tw * 0.03, {
+    text("KAMPONG SPEU", sx, sy + tw * 0.04, tw * 0.025, {
       color: "rgba(150,40,40,0.8)",
       weight: "bold",
     });
@@ -783,9 +783,9 @@ function paintHousePapers(ctx, W, H, data) {
       color: "rgba(60,35,20,0.9)",
     });
     const lines = [
-      ["Le Résident de France à Battambang certifie que", null],
+      ["Le Résident de France à Kampong Speu certifie que", null],
       ["l'élève", "Sok"],
-      ["de l'école de", "Battambang"],
+      ["de l'école de", "Kampong Speu"],
       ["a subi avec succès les épreuves", null],
       ["de la session de", "juin 1907"],
     ];
@@ -800,7 +800,7 @@ function paintHousePapers(ctx, W, H, data) {
         });
       } else text(label, mid, y, ew * 0.038, { font: "Georgia, serif" });
     });
-    text("Battambang, le 30 juin 1907", ex + ew * 0.62, ey + eh * 0.86, ew * 0.032);
+    text("Kampong Speu, le 30 juin 1907", ex + ew * 0.62, ey + eh * 0.86, ew * 0.032);
     ctx.strokeStyle = "rgba(30,30,70,0.7)";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -2513,15 +2513,15 @@ function paintMilestone(ctx, W, H) {
   ctx.fillStyle = "rgba(25,22,20,0.9)";
   ctx.textAlign = "center";
   ctx.font = `bold ${Math.round(H * 0.075)}px Georgia, serif`;
-  ctx.fillText("BATTAMBANG", W * 0.25, H * 0.52);
+  ctx.fillText("KAMPONG SPEU", W * 0.25, H * 0.52);
   ctx.font = `bold ${Math.round(H * 0.16)}px Georgia, serif`;
   ctx.fillText("4", W * 0.25, H * 0.74);
   ctx.font = `${Math.round(H * 0.05)}px Georgia, serif`;
   ctx.fillText("KM", W * 0.25, H * 0.84);
   ctx.font = `bold ${Math.round(H * 0.075)}px Georgia, serif`;
-  ctx.fillText("MONGKOLBOREI", W * 0.75, H * 0.52);
+  ctx.fillText("PHNOM PENH", W * 0.75, H * 0.52);
   ctx.font = `bold ${Math.round(H * 0.16)}px Georgia, serif`;
-  ctx.fillText("31", W * 0.75, H * 0.74);
+  ctx.fillText("48", W * 0.75, H * 0.74);
   ctx.font = `${Math.round(H * 0.05)}px Georgia, serif`;
   ctx.fillText("KM", W * 0.75, H * 0.84);
   const g = ctx.createLinearGradient(0, H * 0.6, 0, H);

@@ -70,6 +70,9 @@ describe("Village Puzzle 2 — Brick Well 4-Stage Risk Haul", () => {
     const well = new WellMechanism();
     well.restore(flags);
     expect(well.phase).toBe("rigged");
+    flags.set("ep1.puzzle.well.hauled", true);
+    well.restore(flags);
+    expect(well.phase).toBe("complete");
     flags.set("ep1.puzzle.well.complete", true);
     well.restore(flags);
     expect(well.phase).toBe("complete");

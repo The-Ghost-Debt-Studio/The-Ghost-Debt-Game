@@ -734,46 +734,91 @@ function khmerLinesSvg(lines, x, y0, lineHeight, opts = {}) {
 }
 
 // ============================================================================
-// 6. KANHA'S FADED SEPIA PHOTOGRAPH (`kanha_photo_real.webp`, 512x512)
+// 6. KANHA'S FADED SEPIA PHOTOGRAPH (`kanha_photo_real.webp`, 768x1024)
+//    The eldest daughter of the hall wall's family print (Léon Busy, Archives de la Planète,
+//    1921, A36130, CC0), as a silver-gelatin print: toned, foxed and water-stained. It was a
+//    drawn silhouette before, which nobody could read (December 2026, the user).
 // ============================================================================
 {
-  const size = 512;
-  const { buf } = buildAgedPaperBase(size, 4601, {
-    baseR: 152,
-    baseG: 136,
-    baseB: 112,
-    edgeDarken: 0.4,
-    creases: [{ axis: "x", pos: 0.62, strength: 0.14, width: 0.01 }],
+  const W = 768;
+  const H = 1024;
+  const M = 44; // the print's white border
+  const { buf } = buildAgedPaperBase(1024, 4601, {
+    baseR: 196,
+    baseG: 184,
+    baseB: 158,
+    edgeDarken: 0.3,
+    creases: [{ axis: "x", pos: 0.83, strength: 0.16, width: 0.006 }],
   });
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
+  const paper = await sharp(buf, { raw: { width: 1024, height: 1024, channels: 4 } })
+    .resize(W, H, { fit: "fill" })
+    .png()
+    .toBuffer();
+  // Pixels in the 2560 x 1898 original: the girl, clear of her sister.
+  const box = { left: 1925, top: 735, width: 345, height: 474 };
+  const print = await sharp(
+    "art-source/library/archive/Un_fonctionnaire_cambodgien_et_sa_famille_A36130.jpg",
+  )
+    .extract(box)
+    .median(3)
+    .resize(W - 2 * M, H - 2 * M, { fit: "fill", kernel: "lanczos3" })
+    .blur(0.9)
+    .greyscale()
+    .normalise({ lower: 2, upper: 99 })
+    .linear(0.86, 14)
+    .png()
+    .toBuffer();
+  // The toner: warm greys, a step of its own (sharp drops a tint on a greyscale pipeline).
+  const toned = await sharp(await sharp(print).toColourspace("srgb").png().toBuffer())
+    .recomb([
+      [0.36, 0.36, 0.36],
+      [0.305, 0.305, 0.305],
+      [0.232, 0.232, 0.232],
+    ])
+    .png()
+    .toBuffer();
+  const iw = W - 2 * M;
+  const ih = H - 2 * M;
+  const ageing = `<svg xmlns="http://www.w3.org/2000/svg" width="${iw}" height="${ih}">
     <defs>
-      <radialGradient id="sepiaVig" cx="50%" cy="46%" r="58%">
-        <stop offset="0%" stop-color="#8b765b" stop-opacity="0.35"/>
-        <stop offset="72%" stop-color="#3a2c20" stop-opacity="0.72"/>
-        <stop offset="100%" stop-color="#1e1610" stop-opacity="0.92"/>
+      <radialGradient id="fade" cx="50%" cy="42%" r="72%">
+        <stop offset="45%" stop-color="#20160c" stop-opacity="0"/>
+        <stop offset="100%" stop-color="#20160c" stop-opacity="0.72"/>
       </radialGradient>
-      <filter id="photoSoft"><feGaussianBlur stdDeviation="3.5"/></filter>
+      <radialGradient id="tide" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#c9b48c" stop-opacity="0.26"/>
+        <stop offset="86%" stop-color="#c9b48c" stop-opacity="0.2"/>
+        <stop offset="94%" stop-color="#5b3f22" stop-opacity="0.5"/>
+        <stop offset="100%" stop-color="#5b3f22" stop-opacity="0"/>
+      </radialGradient>
     </defs>
-    <!-- Aged vintage photo inner print with cream silver-gelatin border -->
-    <rect x="28" y="28" width="456" height="456" fill="url(#sepiaVig)"/>
-    <!-- Soft sepia silhouette of young girl by stilt-house veranda -->
-    <g filter="url(#photoSoft)" opacity="0.78">
-      <ellipse cx="256" cy="212" rx="46" ry="56" fill="#2a1e16"/>
-      <path d="M 196 200 C 198 148, 314 148, 316 200 C 318 242, 304 268, 294 274 L 218 274 C 208 268, 194 242, 196 200 Z" fill="#1e1510"/>
-      <path d="M 154 484 C 160 350, 194 282, 256 282 C 318 282, 352 350, 358 484 Z" fill="#261b13"/>
-      <ellipse cx="256" cy="216" rx="34" ry="42" fill="#8f785c" opacity="0.58"/>
-      <ellipse cx="243" cy="210" rx="5" ry="3.5" fill="#261a12" opacity="0.7"/>
-      <ellipse cx="269" cy="210" rx="5" ry="3.5" fill="#261a12" opacity="0.7"/>
+    <rect width="${iw}" height="${ih}" fill="url(#fade)"/>
+    <ellipse cx="${iw * 0.96}" cy="${ih * 0.93}" rx="210" ry="180" fill="url(#tide)"/>
+    <g stroke="#efe2c4" fill="none">
+      <path d="M 70 30 L 62 ${ih - 60}" stroke-width="1.3" opacity="0.4"/>
+      <path d="M ${iw - 96} 120 L ${iw - 70} ${ih * 0.72}" stroke-width="0.9" opacity="0.35"/>
+      <path d="M ${iw * 0.62} ${ih * 0.8} l 90 34 l 60 -8" stroke-width="1.6" opacity="0.45"/>
     </g>
-    <!-- Photo emulsion scratches & inner frame hairline -->
-    <line x1="112" y1="42" x2="104" y2="470" stroke="#d8cbb2" stroke-width="1.2" opacity="0.32"/>
-    <line x1="364" y1="90" x2="388" y2="390" stroke="#d8cbb2" stroke-width="0.9" opacity="0.24"/>
-    <rect x="28" y="28" width="456" height="456" fill="none" stroke="#2c2016" stroke-width="2" opacity="0.55"/>
+    <g fill="#4b3218">
+      ${[
+        [0.12, 0.31, 5],
+        [0.2, 0.72, 3],
+        [0.83, 0.22, 6],
+        [0.9, 0.5, 4],
+        [0.34, 0.12, 3],
+        [0.72, 0.9, 5],
+        [0.08, 0.55, 3],
+      ]
+        .map(([x, y, r]) => `<circle cx="${x * iw}" cy="${y * ih}" r="${r}" opacity="0.42"/>`)
+        .join("")}
+    </g>
+    <rect x="1" y="1" width="${iw - 2}" height="${ih - 2}" fill="none" stroke="#2c2016" stroke-width="2" opacity="0.6"/>
   </svg>`;
-
-  await sharp(buf, { raw: { width: size, height: size, channels: 4 } })
-    .composite([{ input: Buffer.from(svg), blend: "over" }])
+  await sharp(paper)
+    .composite([
+      { input: toned, left: M, top: M },
+      { input: Buffer.from(ageing), left: M, top: M },
+    ])
     .webp({ quality: 90 })
     .toFile(path.join(OUT_DIR, "kanha_photo_real.webp"));
   console.log("Wrote kanha_photo_real.webp");

@@ -17,7 +17,7 @@ import {
   swapMaterialAlbedoTexture,
   villageBrandTextureUrl,
   type Ep1BrandKey,
-} from "@/episodes/ep1/village/VillageBrandLibrary";
+} from "@/shared/brandTextures";
 
 export interface PagodaRealisticUpgradesResult {
   root: TransformNode;

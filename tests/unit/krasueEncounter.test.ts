@@ -69,7 +69,10 @@ async function rig() {
       stabilizeCamera: vi.fn(),
     },
     input: { pointerLocked: true },
-    flags: { get: (k: string, d = false) => flagValues.get(k) ?? d },
+    flags: {
+      get: (k: string, d = false) => flagValues.get(k) ?? d,
+      set: (k: string, v: boolean) => flagValues.set(k, v),
+    },
     atmosphere: { scare: vi.fn() },
     subtitles: { say: vi.fn(() => Promise.resolve()) },
     scene: { onDisposeObservable: { addOnce: vi.fn() } },
@@ -129,6 +132,20 @@ describe("Rice-Field KrasueEncounter integration", () => {
     r.tick(20);
     expect(r.encounter.brain.state).toBe("dormant");
     expect(r.encounter.brain.sightings).toBe(0);
+    r.encounter.stop();
+  });
+
+  it("never speaks the green-light paddy sighting line while Sora is indoors", async () => {
+    const r = await rig();
+    // Place Sora inside the upstairs main house looking toward the drifting Krasue outside.
+    r.game.player.feet.set(0, 2.5, -14);
+    r.game.camera.globalPosition.set(0, 4.08, -14);
+    r.encounter.summon(3); // yard_edge_flyby passes ~12–15 m away outside the house
+    r.tick(2.5);
+    const spoken = r.game.subtitles.say.mock.calls.map((c: unknown[]) =>
+      typeof c[1] === "string" ? c[1] : "",
+    );
+    expect(spoken.some((text) => /green light/i.test(text))).toBe(false);
     r.encounter.stop();
   });
 
@@ -207,6 +224,119 @@ describe("Rice-Field KrasueEncounter integration", () => {
     expect(r.encounter.brain.position.y).toBeGreaterThan(
       atticRoofSurfaceY(r.encounter.brain.position.z),
     );
+    r.encounter.stop();
+  });
+
+  it("activates the path blockade in the west crossing and repels cleanly with thorny bamboo", async () => {
+    const r = await rig();
+    r.game.player.feet.set(-14.0, 0, -14.2);
+    r.game.camera.globalPosition.set(-14.0, 1.58, -14.2);
+    r.game.player.stance = "stand";
+    r.lamp.state = "open";
+
+    r.tick(0.2);
+    expect(r.encounter.brain.obstacleMode).toBe("pathBlockade");
+    expect(r.encounter.brain.state).toBe("drifting");
+    expect(r.encounter.banner).toContain("KRASUE BLOCKING THE PATH");
+    expect(r.encounter.banner).toContain("THORNY BAMBOO");
+
+    // Repelling with thorny bamboo plays recoil attack audio and shifts to retreating
+    expect(r.encounter.repelWithThorns()).toBe(true);
+    expect(r.encounter.brain.state).toBe("retreating");
+    expect(r.villageAudio.playScare).toHaveBeenCalledWith("krasueAttack", expect.any(Vector3));
+    r.encounter.stop();
+  });
+
+  it("holds the West Barn doorway ambush even while UnderHouseHunt sets threatActive, and marks barnCleared on dark crouch escape", async () => {
+    const r = await rig();
+    r.game.threatActive = true;
+    r.game.player.feet.set(-24.0, 1.2, -22.5);
+    r.game.camera.globalPosition.set(-24.0, 2.75, -22.5);
+    r.game.player.stance = "stand";
+    r.lamp.state = "open";
+
+    r.encounter.summonBarnAmbush();
+    r.tick(0.2);
+    expect(r.encounter.brain.obstacleMode).toBe("barnAmbush");
+    expect(r.encounter.brain.hidden).toBe(false);
+    expect(r.encounter.banner).toContain("KRASUE AT THE BARN DOOR");
+
+    // Douse lamp and crouch in shadow -> Krasue loses Sora, retreats, and marks barnCleared
+    r.lamp.state = "out";
+    r.lamp.burning = false;
+    r.game.player.stance = "crouch";
+    expect(r.encounter.banner).toContain("HOLD STILL IN THE DARK");
+    r.tick(2.8);
+    expect(r.encounter.brain.state).toBe("retreating");
+    expect(r.flagValues.get("ep1.krasue.barnCleared")).toBe(true);
+    r.encounter.stop();
+  });
+
+  it("plays terrifying chase audio and sustains high danger while hunting a fleeing player", async () => {
+    const r = await rig();
+    r.encounter.summonHunt(new Vector3(14, 2.6, 36));
+    r.tick(0.1);
+    expect(r.encounter.brain.state).toBe("hunting");
+    expect(r.encounter.danger).toBeGreaterThanOrEqual(0.8);
+    expect(r.encounter.banner).toContain("KRASUE CHASING YOU");
+    expect(r.villageAudio.playScare).toHaveBeenCalledWith("krasueChase", expect.any(Vector3));
+
+    // While Sora runs away for several seconds, the Krasue repeatedly fires scary chase cries
+    r.villageAudio.play.mockClear();
+    for (let i = 0; i < 60 * 5; i++) {
+      r.game.player.feet.x += 4.2 / 60;
+      r.game.camera.globalPosition.x += 4.2 / 60;
+      r.encounter.update(1 / 60);
+    }
+    expect(r.encounter.brain.state).toBe("hunting");
+    expect(r.villageAudio.play).toHaveBeenCalled();
+    r.encounter.stop();
+  });
+
+  it("feeds at the stupas until Sora's offering there, and is driven off by it for good", async () => {
+    const r = await rig();
+    const stand = (z: number) => {
+      r.game.player.feet.set(25, 0, z);
+      r.game.camera.globalPosition.set(25, 1.58, z);
+    };
+    r.flagValues.set("ep1.puzzle.ward.stupas", false);
+    stand(-34);
+    r.tick(0.2);
+    expect(r.encounter.brain.feasting).toBe(true);
+    expect(r.encounter.danger).toBe(0);
+    expect(r.encounter.banner).toBeUndefined();
+
+    // Sora bends over the altar: it goes quiet, and nothing moves until she looks up.
+    stand(-45.6);
+    for (let i = 0; i < 300; i++) r.encounter.update(1 / 60, true, true);
+    expect(r.encounter.brain.feast.phase).toBe("hushed");
+
+    r.flagValues.set("ep1.puzzle.ward.stupas", true);
+    r.tick(0.1);
+    expect(r.encounter.brain.state).toBe("retreating");
+    expect(r.encounter.brain.repels).toBe(1);
+    expect(r.villageAudio.playScare).toHaveBeenCalledWith("krasueAttack", expect.any(Vector3));
+
+    stand(-10);
+    r.encounter.reset();
+    r.tick(60);
+    r.encounter.reset();
+    stand(-34);
+    r.tick(1);
+    expect(r.encounter.brain.feasting).toBe(false);
+    r.encounter.stop();
+  });
+
+  it("is not at the stupas before the gate is open, nor when Sora starts right beside them", async () => {
+    const r = await rig();
+    r.flagValues.set("ep1.puzzle.gate.open", false);
+    r.game.player.feet.set(25, 0, -34);
+    r.tick(0.5);
+    expect(r.encounter.brain.feasting).toBe(false);
+    r.flagValues.set("ep1.puzzle.gate.open", true);
+    r.game.player.feet.set(25, 0, -45.5);
+    r.tick(0.5);
+    expect(r.encounter.brain.feasting).toBe(false);
     r.encounter.stop();
   });
 });

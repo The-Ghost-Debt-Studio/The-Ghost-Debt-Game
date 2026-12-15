@@ -1,11 +1,25 @@
 import { t } from "@/data/strings";
+import type { LetterPageData } from "@/ui/diegetic/HeldLetter";
 import "./document.css";
 import { setControlText } from "./controlText";
+
+export interface LetterPresenter {
+  show(data: LetterPageData): void;
+  hide(): void;
+  /** Splits one page's text over the sheets it needs at a readable size. */
+  paginate?(title: string, text: string): string[];
+  setPointerTilt?(nx: number, ny: number): void;
+}
 
 /** A readable translation alongside the physical journal, with keyboard and button controls. */
 export class DocumentReader {
   private static nextId = 0;
   private static openCount = 0;
+  private static presenter: LetterPresenter | null = null;
+  /** Installs the active 3D handheld letter presenter so letters render in Sora's hands. */
+  static setPresenter(presenter: LetterPresenter | null): void {
+    DocumentReader.presenter = presenter;
+  }
   /** True while any DocumentReader dialog is open (avoids per-frame DOM queries). */
   static get anyOpen(): boolean {
     return DocumentReader.openCount > 0;
@@ -19,6 +33,10 @@ export class DocumentReader {
   private readonly next = document.createElement("button");
   private readonly previous = document.createElement("button");
   private page = 0;
+  /** Sheet within the page, when the handheld letter carries a long page over several. */
+  private sheet = 0;
+  private sheets: string[][] = [];
+  private readonly label: string;
   private closeAction: (() => void) | null = null;
   private pageAction: ((page: number) => void) | null = null;
   private previousFocus: HTMLElement | null = null;
@@ -27,6 +45,7 @@ export class DocumentReader {
     private readonly pages: readonly { title: string; text: string }[],
     label = t("reader.journal"),
   ) {
+    this.label = label;
     this.overlay.className = "document-reader-overlay";
     this.overlay.hidden = true;
     this.panel.className = "document-reader";
@@ -43,7 +62,7 @@ export class DocumentReader {
     const controls = document.createElement("footer");
     this.previous.textContent = t("reader.previous");
     this.previous.onclick = () => this.turn(-1);
-    this.previous.hidden = this.count.hidden = this.pages.length === 1;
+    this.count.hidden = this.pages.length === 1;
     this.count.setAttribute("role", "status");
     this.next.className = "ui-button ui-button-primary document-reader-next";
     this.next.onclick = () => this.turn(1);
@@ -94,6 +113,15 @@ export class DocumentReader {
       },
       { capture: true },
     );
+    window.addEventListener("pointermove", (event) => {
+      if (!this.open || !DocumentReader.presenter?.setPointerTilt) return;
+      const w = window.innerWidth || 1;
+      const h = window.innerHeight || 1;
+      DocumentReader.presenter.setPointerTilt(
+        (event.clientX / w) * 2 - 1,
+        (event.clientY / h) * 2 - 1,
+      );
+    });
   }
 
   get open(): boolean {
@@ -107,10 +135,16 @@ export class DocumentReader {
   show(page: number, onClose: () => void, onPage?: (page: number) => void): void {
     const wasOpen = this.open;
     this.page = Math.max(0, Math.min(this.pages.length - 1, page));
+    this.sheet = 0;
+    const presenter = DocumentReader.presenter;
+    this.sheets = this.pages.map((p) => presenter?.paginate?.(p.title, p.text) ?? [p.text]);
     this.closeAction = onClose;
     this.pageAction = onPage ?? null;
     this.previousFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const diegetic = DocumentReader.presenter !== null;
+    this.overlay.classList.toggle("is-diegetic", diegetic);
+    this.panel.classList.toggle("is-diegetic", diegetic);
     this.panel.hidden = false;
     this.overlay.hidden = false;
     if (!wasOpen) DocumentReader.openCount++;
@@ -123,30 +157,60 @@ export class DocumentReader {
     this.panel.hidden = true;
     this.overlay.hidden = true;
     DocumentReader.openCount = Math.max(0, DocumentReader.openCount - 1);
+    if (DocumentReader.openCount === 0) DocumentReader.presenter?.hide();
     this.previousFocus?.focus({ preventScroll: true });
     this.closeAction?.();
     this.closeAction = null;
     this.pageAction = null;
   }
 
+  private sheetCount(page: number): number {
+    return this.sheets[page]?.length ?? 1;
+  }
+
   private turn(direction: number): void {
-    if (direction > 0 && this.page === this.pages.length - 1) return this.close();
-    this.page = Math.max(0, Math.min(this.pages.length - 1, this.page + direction));
+    if (direction > 0) {
+      if (this.sheet < this.sheetCount(this.page) - 1) this.sheet++;
+      else if (this.page === this.pages.length - 1) return this.close();
+      else {
+        this.page++;
+        this.sheet = 0;
+      }
+    } else if (this.sheet > 0) this.sheet--;
+    else if (this.page > 0) {
+      this.page--;
+      this.sheet = this.sheetCount(this.page) - 1;
+    }
     this.paint();
   }
 
   private paint(): void {
-    this.title.textContent = this.pages[this.page].title;
-    this.body.textContent = this.pages[this.page].text;
+    const current = this.pages[this.page];
+    this.title.textContent = current.title;
+    this.body.textContent = current.text;
     this.count.textContent = `${this.page + 1} / ${this.pages.length}`;
-    this.previous.disabled = this.page === 0;
+    const sheets = this.sheets.reduce((sum, list) => sum + list.length, 0) || this.pages.length;
+    const sheetIndex =
+      this.sheets.slice(0, this.page).reduce((sum, list) => sum + list.length, 0) + this.sheet;
+    const lastSheet = this.sheet >= this.sheetCount(this.page) - 1;
+    this.previous.hidden = sheets === 1;
+    this.previous.disabled = this.page === 0 && this.sheet === 0;
     if (this.previous.disabled && document.activeElement === this.previous)
       this.next.focus({ preventScroll: true });
     this.content.scrollTop = 0;
     setControlText(
       this.next,
-      t(this.page === this.pages.length - 1 ? "reader.finish" : "reader.next"),
+      t(this.page === this.pages.length - 1 && lastSheet ? "reader.finish" : "reader.next"),
     );
+    DocumentReader.presenter?.show({
+      label: this.label,
+      title: current.title,
+      text: this.sheets[this.page]?.[this.sheet] ?? current.text,
+      page: sheetIndex,
+      total: sheets,
+      continued: this.sheet > 0,
+      more: !lastSheet,
+    });
     this.pageAction?.(this.page);
   }
 }

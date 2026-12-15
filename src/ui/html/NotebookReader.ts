@@ -1,5 +1,6 @@
 import { t } from "@/data/strings";
 import type { Game } from "@/core/Game";
+import { sketchPlateUrl } from "../diegetic/drawings";
 import { SECTIONS, type NightMark, type SectionId } from "../diegetic/sketchbookContent";
 import { mapSvg, type MapLegendItem } from "../notebook/NotebookMap";
 import "./notebook.css";
@@ -456,6 +457,10 @@ export class NotebookReader {
         else if (text.startsWith("○")) p.className = "notebook-task-open";
         article.append(p);
       }
+      if (entry.drawing) {
+        const plateEl = this.renderDrawingFigure(entry.drawing.id);
+        if (plateEl) article.append(plateEl);
+      }
       this.content.append(article);
     }
 
@@ -472,5 +477,43 @@ export class NotebookReader {
     }
 
     this.body.scrollTop = scrollTop;
+  }
+
+  private renderDrawingFigure(id: string): HTMLElement | null {
+    if (id === "duties") {
+      const fig = document.createElement("figure");
+      fig.className = "notebook-plate notebook-plate-triptych";
+      for (const [plateId, label] of [
+        ["duty_lamp", "Lamp"],
+        ["duty_incense", "Incense"],
+        ["duty_thread", "Thread"],
+      ] as const) {
+        const url = sketchPlateUrl(plateId);
+        if (!url) continue;
+        const item = document.createElement("div");
+        item.className = "notebook-plate-cell";
+        const img = document.createElement("img");
+        img.src = url;
+        img.alt = label;
+        img.loading = "lazy";
+        const cap = document.createElement("figcaption");
+        cap.textContent = label;
+        item.append(img, cap);
+        fig.append(item);
+      }
+      return fig.childElementCount ? fig : null;
+    }
+    const url = sketchPlateUrl(id);
+    if (!url) return null;
+    const fig = document.createElement("figure");
+    fig.className = id.startsWith("emblem:")
+      ? "notebook-plate notebook-plate-emblem"
+      : "notebook-plate";
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = "";
+    img.loading = "lazy";
+    fig.append(img);
+    return fig;
   }
 }

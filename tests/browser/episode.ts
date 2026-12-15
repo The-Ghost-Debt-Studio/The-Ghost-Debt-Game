@@ -427,7 +427,15 @@ async function run() {
       game.toggleSatchel();
       game.toggleSketchbook();
       assert(!game.satchel.isOpen && !game.sketchbook?.isOpen, "threat gates menus");
-      await wait(() => game.flags.get("ep1.walker.complete", false), "walker full patrol", 90000);
+      const breath = setInterval(
+        () =>
+          window.dispatchEvent(
+            new KeyboardEvent(w.inspectingWardrobe ? "keydown" : "keyup", { code: "Space" }),
+          ),
+        50,
+      );
+      await wait(() => game.flags.get("ep1.walker.complete", false), "walker full patrol", 280000);
+      clearInterval(breath);
       key("KeyE");
       await free();
       assert(!game.hiding && !game.threatActive, "survival releases hiding and threat gates");
@@ -632,8 +640,8 @@ async function run() {
     assert(!game.inventory.has("bronze_token"), "seal consumes token");
     await wait(() => act.resolution.active, "dawn begins");
     await button("Wait for Vuthy");
-    await button("Show him the journal");
-    await button("Let him return to Grandmother");
+    await button("Leave him a page");
+    await button("Sit down by the coffin");
     await button("Unfold the map");
     await button("Close the map");
     await button("Open the sketchbook");

@@ -35,7 +35,7 @@ export class ShadowFigure {
     if (!pending) {
       pending = (async () => {
         const asset = await LoadAssetContainerAsync(
-          `${import.meta.env.BASE_URL}assets/ep1/neakta_shadow.glb`,
+          `${import.meta.env.BASE_URL}assets/ep1/neakta_standing.glb`,
           scene,
         );
         // glTF dedup can instance the inset eyes. Babylon's WebGPU pre-pass

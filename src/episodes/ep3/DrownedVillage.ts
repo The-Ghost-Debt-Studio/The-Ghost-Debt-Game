@@ -170,7 +170,7 @@ export class DrownedVillage {
     this.guardian = new ShadowFigure(g.scene, "clinic_guardian", 7);
     this.guardian.root.position.set(10, -0.5, -8);
     this.guardian.root.setEnabled(false);
-    await document.fonts.load('76px "Preah Vihear"');
+    await document.fonts.load('76px "Khmer Text"');
     this.safeDials = new VillageSafe(g);
     this.doors = new ClinicDoors(g.scene);
     this.node("safe_numerals")?.setEnabled(false);
@@ -390,7 +390,7 @@ export class DrownedVillage {
             : who === "vuthy"
               ? [
                   g.flags.get("ep1.journal.shared", false)
-                    ? "You showed me that journal, Sora. I know what you are trying to break. Grandmother told me whose name came first."
+                    ? "I read the page you left me, Sora. I know what you are trying to break. Grandmother told me whose name came first."
                     : "Grandmother told me something. Please, Sora, leave it alone. Let it end the way it was written.",
                   "His cuffs are dry. He keeps looking at the boats. ‘Come home with me. Please.’ I tell him I have to know what happened here.",
                 ]
@@ -409,7 +409,7 @@ export class DrownedVillage {
               : who === "vuthy"
                 ? [
                     g.flags.get("ep1.journal.shared", false)
-                      ? "You showed me the journal. Grandmother told me whose name came first. Please, Sora. Come home."
+                      ? "I read the page you left me. Grandmother told me whose name came first. Please, Sora. Come home."
                       : "Grandmother told me something. Please, Sora, leave it alone. Let it end the way it was written.",
                   ]
                 : [

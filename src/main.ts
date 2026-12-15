@@ -2,9 +2,9 @@ import type { Game } from "./core/Game";
 import { detectDevice } from "./render/detectDevice";
 import { readGraphicsSettings } from "./render/graphicsSettings";
 import { isQualityName } from "./render/qualityPresets";
-import { hasSpike, runSpike } from "./spikes";
 import { showRequirementsPage } from "./ui/html/requirementsPage";
 import { installDiagnostics } from "./ui/html/diagnostics";
+import { applyTextSettings, readTextSettings } from "./ui/html/textSettings";
 import { showGpuLoss } from "./ui/html/renderStallNotice";
 import { t } from "./data/strings";
 import {
@@ -40,6 +40,9 @@ function loadGameModules(): ReturnType<typeof importGameModules> {
   return gameModulesPromise;
 }
 
+// The player's text size and smoke, before the first screen shows.
+applyTextSettings(readTextSettings());
+
 // ?debug: errors and GPU warnings on screen, for phones and tablets that have no console.
 const diagnostics = new URLSearchParams(location.search).has("debug") ? installDiagnostics() : null;
 
@@ -69,18 +72,14 @@ async function boot(): Promise<void> {
   overlay.hidden = true;
 
   const params = new URLSearchParams(window.location.search);
-  const spike = params.get("spike");
-  const isSpike = hasSpike(spike);
   // Keep existing developer/checkpoint entry URLs direct.
-  const direct = isSpike || params.has("start") || params.has("continue") || params.has("episode");
+  const direct = params.has("start") || params.has("continue") || params.has("episode");
   if (direct) {
-    if (!isSpike) {
-      sharedLoadingScreen.update(t("loading.modules"), {
-        ratio: 0.04,
-        detail: t("loading.modules.detail"),
-        ...inferDirectLoadingContext(params),
-      });
-    }
+    sharedLoadingScreen.update(t("loading.modules"), {
+      ratio: 0.04,
+      detail: t("loading.modules.detail"),
+      ...inferDirectLoadingContext(params),
+    });
     void loadGameModules();
   } else {
     // Let the welcome plate and fonts paint first, then warm the engine chunks behind it.
@@ -122,13 +121,11 @@ async function boot(): Promise<void> {
     return;
   }
 
-  if (!isSpike) {
-    sharedLoadingScreen.update(t("loading.gpu"), {
-      ratio: 0.09,
-      detail: t("loading.gpu.detail"),
-      stage: "engine",
-    });
-  }
+  sharedLoadingScreen.update(t("loading.gpu"), {
+    ratio: 0.09,
+    detail: t("loading.gpu.detail"),
+    stage: "engine",
+  });
   const [{ Game }, { createEngine }, { useLocalDecoders }] = await loadGameModules();
   const engine = await createEngine(canvas, { handheld: device.formFactor !== "desktop" });
   if (!engine) {
@@ -140,12 +137,6 @@ async function boot(): Promise<void> {
   useLocalDecoders();
   diagnostics?.attach(engine);
   showGpuLoss(engine);
-
-  // Phase 1 spikes: ?spike=s1 (movement), ?spike=s2 (lighting), ?spike=s3 (assets), ?spike=s4 (spatial audio), ?spike=s5 (sketchbook), ?spike=s6 (saves) or ?spike=s7 (atmosphere).
-  if (hasSpike(spike)) {
-    await runSpike(spike, engine, params, device);
-    return;
-  }
 
   // The player's graphics settings. Development builds only: ?quality=low|medium|high|ultra
   // tests a preset without changing them.

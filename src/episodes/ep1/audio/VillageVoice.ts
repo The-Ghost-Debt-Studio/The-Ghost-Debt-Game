@@ -16,18 +16,35 @@ import type { VillageAudio } from "./VillageAudio";
 export interface VillageSayOptions {
   /** Spatial world position (e.g. Presence whispering directly behind Sora's ear). */
   position?: Vector3;
-  /** Yield without interrupting if another subtitle line is currently active. */
+  /** Yield without queueing if another line is currently speaking or queued. */
   yieldIfActive?: boolean;
+  /** Cut any currently playing line and clear queued chatter (only for urgent screams/cutscenes). */
+  interrupt?: boolean;
   /** Minimum seconds before the same line ID may repeat (prevents rapid click spam). */
   cooldownSeconds?: number;
-  /** Override playback volume (default 0.98, or 1.05 for intimate whispers). */
+  /** Override playback volume (default 0.78, or 0.92 for intimate whispers). */
   volume?: number;
+  /** Advance tightly right after the spoken clip ends (for natural back-and-forth phone calls). */
+  tight?: boolean;
+  /** Optional story-clock delay (s) before speaking so ghost voice/SFX finishes cleanly first. */
+  delaySeconds?: number;
+}
+
+interface QueuedSpeech {
+  id: VillageLineId;
+  options: VillageSayOptions;
+  readyAtMs: number;
+  resolve: () => void;
 }
 
 /** Max ms to wait for on-demand voice audio fetch/decode before showing subtitle silently. */
 const FETCH_TIMEOUT_MS = 2500;
 /** Bounded parallel fetches during wave preloading so mobile bandwidth stays smooth. */
 const PRELOAD_CONCURRENCY = 4;
+/** Natural pause (s) between back-to-back queued lines so speech never collides. */
+const QUEUE_GAP_S = 0.22;
+/** Cap queued exploration remarks so rapid triggers never create a long stale backlog. */
+const MAX_QUEUE_LENGTH = 3;
 
 /** Resolves after `seconds` of unpaused story time, or early if `cancelled()` becomes true. */
 function waitStory(seconds: number, cancelled: () => boolean): Promise<void> {
@@ -60,22 +77,48 @@ export class VillageVoice {
   private readonly inflight = new Map<string, Promise<AudioBuffer | null>>();
   private readonly sounds = new Map<string, StaticSound>();
   private readonly lastPlayedAt = new Map<string, number>();
+  private readonly queue: QueuedSpeech[] = [];
   private activeSound: StaticSound | null = null;
+  private activeId: VillageLineId | null = null;
+  private cancelActive: (() => void) | null = null;
   private activeSpatial = false;
   private playToken = 0;
+  private busy = false;
+  private draining = false;
   private ducked = false;
   private disposed = false;
+  /** Optional external guard (e.g. while Sok's gramophone plays) to prevent two voices overlapping. */
+  isBlocked: () => boolean = () => false;
 
   constructor(
     private readonly game: Game,
     private readonly villageAudio: VillageAudio | null = null,
   ) {}
 
+  /** True while a voice clip is loading, speaking, queued, or holding its subtitle. */
+  get speaking(): boolean {
+    return this.busy || this.queue.length > 0 || this.game.subtitles.active;
+  }
+
+  /** Preloads & decodes specific high-priority voice lines immediately (e.g. Neak Ta shout). */
+  async preloadIds(ids: readonly VillageLineId[]): Promise<void> {
+    if (!this.game.audio || this.disposed) return;
+    await Promise.allSettled(
+      ids
+        .map((id): VillageLine => VILLAGE_DIALOGUE[id])
+        .filter((line) => line && line.voiced !== false)
+        .map((line) => this.loadBuffer(line.asset)),
+    );
+  }
+
   /** Preloads & decodes all voice lines belonging to a story wave in bounded batches. */
   async preload(wave: VillageVoiceWave): Promise<void> {
     if (!this.game.audio || this.disposed) return;
     const assets = Object.values(VILLAGE_DIALOGUE)
-      .filter((line) => line.wave === wave && line.acoustic !== "gramophone")
+      .filter(
+        (line: VillageLine) =>
+          line.wave === wave && line.acoustic !== "gramophone" && line.voiced !== false,
+      )
       .map((line) => line.asset);
     let cursor = 0;
     const worker = async () => {
@@ -90,30 +133,165 @@ export class VillageVoice {
     );
   }
 
-  /** Plays a single voiced village line with audio-locked bilingual subtitles. */
-  async say(id: VillageLineId, options: VillageSayOptions = {}): Promise<void> {
-    if (this.disposed || this.game.scene.isDisposed) return;
-    const line: VillageLine = VILLAGE_DIALOGUE[id];
-    if (options.yieldIfActive && this.game.subtitles.active) return;
+  /**
+   * Plays a single voiced village line with audio-locked bilingual subtitles.
+   * By default, if another line is already playing, this line waits cleanly in a FIFO
+   * queue until the current line finishes so two voices NEVER play at the same time.
+   * Pass `{ interrupt: true }` only for urgent supernatural/cutscene interruptions.
+   */
+  say(id: VillageLineId, options: VillageSayOptions = {}): Promise<void> {
+    if (this.disposed || this.game.scene.isDisposed || this.isBlocked()) return Promise.resolve();
+    if (
+      options.yieldIfActive &&
+      (this.busy || this.queue.length > 0 || this.game.subtitles.active)
+    ) {
+      return Promise.resolve();
+    }
     const nowMs = performance.now();
     if (options.cooldownSeconds && options.cooldownSeconds > 0) {
       const prev = this.lastPlayedAt.get(id);
-      if (prev !== undefined && nowMs - prev < options.cooldownSeconds * 1000) return;
+      if (prev !== undefined && nowMs - prev < options.cooldownSeconds * 1000) {
+        return Promise.resolve();
+      }
     }
     this.lastPlayedAt.set(id, nowMs);
 
+    if (options.interrupt) {
+      this.clearQueue();
+      this.playToken++;
+      this.stopActiveSound();
+      this.cancelActive?.();
+      this.cancelActive = null;
+      this.activeId = null;
+      this.busy = false;
+    } else {
+      // Avoid duplicate queueing if the exact same line is already speaking or waiting.
+      if (this.activeId === id || this.queue.some((q) => q.id === id)) {
+        return Promise.resolve();
+      }
+      // Keep backlog bounded so rapid exploration never piles up stale chatter.
+      while (this.queue.length >= MAX_QUEUE_LENGTH) {
+        this.queue.shift()?.resolve();
+      }
+    }
+
+    const delayMs =
+      options.delaySeconds && options.delaySeconds > 0 && this.game.audio
+        ? options.delaySeconds * 1000
+        : 0;
+    const readyAtMs = delayMs > 0 ? performance.now() + delayMs : 0;
+
+    return new Promise<void>((resolve) => {
+      this.queue.push({ id, options, readyAtMs, resolve });
+      if (!this.draining) void this.drainQueue();
+    });
+  }
+
+  private async drainQueue(): Promise<void> {
+    if (this.draining) return;
+    this.draining = true;
+    try {
+      let playedAny = false;
+      while (this.queue.length > 0 && !this.disposed && !this.game.scene.isDisposed) {
+        const entry = this.queue.shift()!;
+        if (this.isBlocked()) {
+          entry.resolve();
+          continue;
+        }
+        const remainingDelay =
+          entry.readyAtMs > 0 ? (entry.readyAtMs - performance.now()) / 1000 : 0;
+        if (remainingDelay > 0) {
+          const waitToken = this.playToken;
+          await waitStory(
+            remainingDelay,
+            () =>
+              this.disposed ||
+              this.game.scene.isDisposed ||
+              this.isBlocked() ||
+              this.playToken !== waitToken,
+          );
+          if (
+            this.disposed ||
+            this.game.scene.isDisposed ||
+            this.isBlocked() ||
+            this.playToken !== waitToken
+          ) {
+            entry.resolve();
+            continue;
+          }
+        } else if (playedAny && !entry.options.interrupt && !entry.options.tight) {
+          const gapToken = this.playToken;
+          await waitStory(
+            QUEUE_GAP_S,
+            () =>
+              this.disposed ||
+              this.game.scene.isDisposed ||
+              this.isBlocked() ||
+              this.playToken !== gapToken,
+          );
+          if (
+            this.disposed ||
+            this.game.scene.isDisposed ||
+            this.isBlocked() ||
+            this.playToken !== gapToken
+          ) {
+            entry.resolve();
+            continue;
+          }
+        }
+        try {
+          await this.playOne(entry.id, entry.options);
+          playedAny = true;
+        } finally {
+          entry.resolve();
+        }
+      }
+    } finally {
+      this.draining = false;
+      if (this.queue.length > 0 && !this.disposed && !this.game.scene.isDisposed) {
+        void this.drainQueue();
+      }
+    }
+  }
+
+  private async playOne(id: VillageLineId, options: VillageSayOptions): Promise<void> {
+    if (this.disposed || this.game.scene.isDisposed || this.isBlocked()) return;
+    const line: VillageLine = VILLAGE_DIALOGUE[id];
     const token = ++this.playToken;
+    this.busy = true;
+    this.activeId = id;
     this.stopActiveSound();
 
     const audio = this.game.audio;
     let sound: StaticSound | null = null;
-    if (audio) {
+    // A line not recorded yet has its subtitle only.
+    if (audio && line.voiced !== false) {
       const buffer = await this.loadBufferWithTimeout(line.asset, FETCH_TIMEOUT_MS);
-      if (token !== this.playToken || this.disposed || this.game.scene.isDisposed) return;
+      if (
+        token !== this.playToken ||
+        this.disposed ||
+        this.game.scene.isDisposed ||
+        this.isBlocked()
+      ) {
+        if (token === this.playToken) {
+          this.busy = false;
+          this.activeId = null;
+        }
+        return;
+      }
       if (buffer) {
         sound = await this.prepareSound(line, buffer, options);
-        if (token !== this.playToken || this.disposed || this.game.scene.isDisposed) {
+        if (
+          token !== this.playToken ||
+          this.disposed ||
+          this.game.scene.isDisposed ||
+          this.isBlocked()
+        ) {
           if (options.position) sound?.dispose();
+          if (token === this.playToken) {
+            this.busy = false;
+            this.activeId = null;
+          }
           return;
         }
       }
@@ -127,6 +305,7 @@ export class VillageVoice {
         : undefined;
 
     if (sound) {
+      this.stopActiveSound();
       this.activeSound = sound;
       this.activeSpatial = Boolean(options.position);
       if (!this.villageAudio?.silence) {
@@ -142,15 +321,30 @@ export class VillageVoice {
         ? () => (audio.context.state === "running" ? audio.context.currentTime - startedAt : null)
         : undefined;
 
+    const holdSeconds = sound
+      ? options.tight
+        ? Math.min(line.seconds, Math.max(0.8, line.clip + 0.16))
+        : Math.min(line.seconds, Math.max(1.4, line.clip + 0.32))
+      : line.seconds;
+    const cancelled = new Promise<void>((resolve) => {
+      this.cancelActive = resolve;
+    });
     try {
-      await this.game.subtitles.say(
-        speaker,
-        text,
-        line.seconds,
-        chunks || elapsed ? { chunks, elapsed } : undefined,
-      );
+      await Promise.race([
+        this.game.subtitles.say(
+          speaker,
+          text,
+          holdSeconds,
+          chunks || elapsed ? { chunks, elapsed } : undefined,
+        ),
+        cancelled,
+      ]);
     } finally {
       if (token === this.playToken) {
+        this.cancelActive = null;
+        this.stopActiveSound();
+        this.busy = false;
+        this.activeId = null;
         if (this.ducked && !this.villageAudio?.silence) {
           this.game.audio?.duckAmbience(1, 0.45);
         }
@@ -161,11 +355,12 @@ export class VillageVoice {
 
   /** Plays a conversation or multi-beat exchange with natural pauses between turns. */
   async saySequence(ids: readonly VillageLineId[], gapSeconds = 0.28): Promise<void> {
-    const startToken = this.playToken + 1;
     for (let i = 0; i < ids.length; i++) {
       if (this.disposed || this.game.scene.isDisposed) return;
-      if (i > 0 && this.playToken >= startToken + i) return;
-      await this.say(ids[i]);
+      const before = this.playToken;
+      await this.say(ids[i], i === 0 ? { interrupt: true } : {});
+      if (this.disposed || this.game.scene.isDisposed) return;
+      if (this.playToken > before + 1) return;
       if (i < ids.length - 1) {
         const afterToken = this.playToken;
         await waitStory(
@@ -177,15 +372,26 @@ export class VillageVoice {
     }
   }
 
-  /** Stops any playing line and clears subtitles cleanly (e.g. on death, dawn, or dispose). */
+  /** Stops any playing line, clears queued lines, and optionally hides subtitles cleanly. */
   stop(hideSubtitle = false): void {
+    this.clearQueue();
     this.playToken++;
+    this.cancelActive?.();
+    this.cancelActive = null;
+    this.busy = false;
+    this.activeId = null;
     this.stopActiveSound();
     if (this.ducked && !this.villageAudio?.silence) {
       this.game.audio?.duckAmbience(1, 0.35);
     }
     this.ducked = false;
     if (hideSubtitle) this.game.subtitles.hide();
+  }
+
+  private clearQueue(): void {
+    while (this.queue.length > 0) {
+      this.queue.shift()?.resolve();
+    }
   }
 
   dispose(): void {
@@ -220,8 +426,15 @@ export class VillageVoice {
     if (!audio) return null;
     const volume =
       options.volume ??
-      (line.acoustic === "whisper" ? 1.05 : line.acoustic === "phone" ? 0.96 : 0.98);
+      (line.acoustic === "supernatural"
+        ? 1.0
+        : line.acoustic === "whisper"
+          ? 0.92
+          : line.acoustic === "phone"
+            ? 0.86
+            : 0.78);
     if (options.position) {
+      const isSupernatural = line.acoustic === "supernatural";
       const sound = await audio.spatialSound(
         `village_vo_spatial_${line.id}`,
         buffer,
@@ -230,8 +443,9 @@ export class VillageVoice {
         {
           panning: "HRTF",
           distanceModel: "inverse",
-          minDistance: 0.7,
-          maxDistance: 14,
+          minDistance: isSupernatural ? 4.5 : 0.7,
+          maxDistance: isSupernatural ? 28 : 14,
+          rolloffFactor: isSupernatural ? 0.7 : 1,
           volume,
         },
       );
