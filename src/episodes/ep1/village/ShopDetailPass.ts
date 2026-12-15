@@ -21,9 +21,9 @@ import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibra
  * scan stretched over a crate, or a shop wall's world-metre tiling.
  */
 
-type Kind = "wood" | "metal" | "weave" | "cloth" | "stone" | "glaze" | "paper" | "skin";
+export type Kind = "wood" | "metal" | "weave" | "cloth" | "stone" | "glaze" | "paper" | "skin";
 
-interface Look {
+export interface Look {
   /** How often the tile repeats, in metres. */
   size: number;
   /** How far the tile darkens and lightens the colour (0–1). */
@@ -34,7 +34,7 @@ interface Look {
   bump: number;
 }
 
-const LOOKS: Readonly<Record<Kind, Look>> = {
+export const LOOKS: Readonly<Record<Kind, Look>> = {
   wood: { size: 0.34, albedo: 0.85, rough: 0.8, bump: 0.9 },
   metal: { size: 0.24, albedo: 0.75, rough: 1, bump: 0.7 },
   weave: { size: 0.15, albedo: 0.75, rough: 0.6, bump: 0.9 },
@@ -249,16 +249,33 @@ function detailFor(
 
 /** Lays the detail over every shop material. Returns how many it dresses. */
 export function applyShopDetailPass(scene: Scene, container: AssetContainer): number {
+  return dressWithDetail(scene, shopMaterials(container), (material) =>
+    shopMaterialKind(material.name, material.metallic ?? 0),
+  );
+}
+
+/**
+ * Lays Episode 1's detail maps over `materials`: each takes the tile `kindOf` names for it
+ * (null leaves it as it is) at its own real size, `look` adjusting the kind's usual strength.
+ * Episode 2's scenes dress their own surfaces with the same tiles (ep2SurfacePass.ts).
+ * Returns how many materials it dresses.
+ */
+export function dressWithDetail(
+  scene: Scene,
+  materials: ReadonlyMap<PBRMaterial, readonly AbstractMesh[]>,
+  kindOf: (material: PBRMaterial) => Kind | null,
+  look: (material: PBRMaterial, kind: Kind) => Look = (_material, kind) => LOOKS[kind],
+): number {
   const made = new Map<Kind, Promise<RawTexture>>();
   const kept: Texture[] = [];
   let dressed = 0;
-  for (const [material, meshes] of shopMaterials(container)) {
-    const kind = shopMaterialKind(material.name, material.metallic ?? 0);
+  for (const [material, meshes] of materials) {
+    const kind = kindOf(material);
     if (!kind || material.detailMap.isEnabled) continue;
     const density = uvPerMetre(meshes);
     if (!density) continue;
-    const look = LOOKS[kind];
-    const repeat = 1 / (density * look.size);
+    const { size, albedo, rough, bump } = look(material, kind);
+    const repeat = 1 / (density * size);
     dressed++;
     detailFor(scene, kind, made)
       .then((shared) => {
@@ -274,9 +291,9 @@ export function applyShopDetailPass(scene: Scene, container: AssetContainer): nu
         map.uScale = map.vScale = repeat;
         kept.push(map);
         material.detailMap.texture = map;
-        material.detailMap.diffuseBlendLevel = look.albedo;
-        material.detailMap.roughnessBlendLevel = look.rough;
-        material.detailMap.bumpLevel = look.bump;
+        material.detailMap.diffuseBlendLevel = albedo;
+        material.detailMap.roughnessBlendLevel = rough;
+        material.detailMap.bumpLevel = bump;
         material.detailMap.isEnabled = true;
       })
       .catch((error: unknown) => console.warn("[ShopDetailPass]", error));

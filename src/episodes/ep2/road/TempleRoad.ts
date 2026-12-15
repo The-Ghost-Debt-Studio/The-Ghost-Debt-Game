@@ -10,6 +10,7 @@ import { looseMotion } from "../pagodaWind";
 import { LanternEquipment } from "@/systems/lamp/LanternEquipment";
 import { PagodaLights } from "../PagodaLights";
 import { PagodaSoundscape } from "../PagodaSoundscape";
+import { ROAD_NIGHT } from "../audio/nightPlans";
 import { simulationStep } from "../data/balance";
 import { Ep2Story } from "../Ep2Story";
 import { EP2_SIGHT } from "../ep2Sight";
@@ -19,6 +20,8 @@ import { buildRoadFarForest } from "./roadFarForest";
 import { blendRoadGround } from "./roadGround";
 import { weldGroundSeams } from "./roadGroundSeams";
 import { dressRoadPuddles } from "./roadPuddles";
+import { applyEp2SurfacePass } from "../ep2SurfacePass";
+import { ROAD_FLOOR, thickenUndergrowth } from "../forestUndergrowth";
 import {
   addRoadBrandedProps,
   applyRealBrands,
@@ -93,7 +96,7 @@ export class TempleRoad {
 
   constructor(private readonly game: Game) {
     this.story = new Ep2Story(game, "road");
-    this.sounds = new PagodaSoundscape(game);
+    this.sounds = new PagodaSoundscape(game, ROAD_NIGHT);
   }
   get progress() {
     return this.story.progress;
@@ -113,6 +116,10 @@ export class TempleRoad {
         dressRoadPuddles(g.scene, container);
         // The ground's material seams, cracked apart by the packer's quantizing, closed again.
         weldGroundSeams(container);
+        // Episode 1's grain, threads and pores on every solid surface (ep2SurfacePass.ts).
+        applyEp2SurfacePass(g.scene, container);
+        // Companions round each fern and aroid, so the floor grows in clumps (forestUndergrowth.ts).
+        thickenUndergrowth(g.scene, container, ROAD_FLOOR);
       },
       coarse: { pattern: /leaf|leaves|fern|bark|bamboo|flora/, cellSize: 24 },
     });

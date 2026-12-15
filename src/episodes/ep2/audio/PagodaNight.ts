@@ -3,21 +3,13 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Game } from "@/core/Game";
 import type { PagodaSpace } from "@/audio/acoustics";
 import { FRONT_SPEED, GUST_RISE, type Gust } from "@/render/wind";
-import { BEDS, PLACED_BEDS, hasRecording, soundUrls } from "./recordings";
+import { BEDS, hasRecording, soundUrls } from "./recordings";
+import { PAGODA_NIGHT, type NightPlan } from "./nightPlans";
 import type { ShotBank } from "./ShotBank";
-import {
-  DISTANCES,
-  GAPS,
-  approach,
-  around,
-  between,
-  nightDuck,
-  pagodaSpace,
-  windLevels,
-} from "./pagodaMix";
+import { DISTANCES, GAPS, approach, around, between, nightDuck, windLevels } from "./pagodaMix";
 
 /** Bed levels at full night (each file is -20 LUFS): the insects carry the night, quietly. */
-const LEVEL = { insects: 0.68, frogs: 0.5, pond: 0.3 };
+const LEVEL = { insects: 0.68 };
 /** Gusts, creaks and calls (peak-levelled takes). */
 const SHOT_LEVEL = {
   gust: 0.32,
@@ -33,16 +25,6 @@ const SHOT_LEVEL = {
 /** Seconds the night takes to come up at the start, and to drain away at dawn. */
 const FADE_IN = 4;
 const FADE_OUT = 3.5;
-
-/** The lotus pond, the hall's and the kuti's eaves (runtime X east, Z south). */
-const POND = new Vector3(5, 0.3, -23);
-const FROGS_WEST = new Vector3(-26, 0.5, 2);
-const EAVES = [
-  new Vector3(-18, 3, 8.4),
-  new Vector3(-14.4, 3, 12),
-  new Vector3(22, 4, -8.8),
-  new Vector3(17.4, 4, 0),
-];
 
 export interface NightListener {
   x: number;
@@ -91,6 +73,8 @@ export class PagodaNight {
     private readonly game: Game,
     private readonly shots: ShotBank,
     private readonly rand: () => number,
+    /** Where this scene's frogs, water and eaves are (nightPlans.ts). */
+    private readonly plan: NightPlan = PAGODA_NIGHT,
   ) {}
 
   async load(): Promise<void> {
@@ -105,9 +89,10 @@ export class PagodaNight {
     this.canopy = await stream(BEDS.canopy[0]);
     this.leaves = await stream(BEDS.leaves[0]);
     for (const sound of [this.canopy, this.leaves]) sound?.play({ startOffset: this.rand() * 40 });
-    const place = async (name: string, at: Vector3, level: number, near: number, ducks = true) => {
-      if (!(await hasRecording(soundUrls(name)))) return;
-      const sound = await audio.spatialStream("ep2_" + name, soundUrls(name), "ambience", at, {
+    for (const [k, { name, at, level, near, ducks }] of this.plan.beds.entries()) {
+      if (!(await hasRecording(soundUrls(name)))) continue;
+      const label = `ep2_bed_${k}_${name.slice(name.lastIndexOf("/") + 1)}`;
+      const sound = await audio.spatialStream(label, soundUrls(name), "ambience", at, {
         loop: true,
         minDistance: near,
         maxDistance: 90,
@@ -115,10 +100,7 @@ export class PagodaNight {
       });
       sound.play({ startOffset: this.rand() * 25 });
       this.placed.push({ sound, level, ducks });
-    };
-    await place(PLACED_BEDS.frogsPond, new Vector3(6, 0.2, -23), LEVEL.frogs, 7);
-    await place(PLACED_BEDS.frogsWest, FROGS_WEST, LEVEL.frogs * 0.8, 8);
-    await place(PLACED_BEDS.pond, POND, LEVEL.pond, 4, false);
+    }
     this.swap();
     this.loaded = true;
   }
@@ -210,16 +192,17 @@ export class PagodaNight {
     this.nextWater -= dt;
     if (this.nextWater <= 0) {
       this.nextWater = 35 + this.rand() * 60;
-      if (!quiet && Math.hypot(l.x - POND.x, l.z - POND.z) < 28) {
-        const p = around(POND.x, POND.z, 2 + this.rand() * 5, this.rand);
-        this.shots.play("water", new Vector3(p.x, 0.1, p.z), SHOT_LEVEL.water * life, {
+      const pool = this.nearestWater(l.x, l.z);
+      if (!quiet && pool && Math.hypot(l.x - pool.x, l.z - pool.z) < 28) {
+        const p = around(pool.x, pool.z, 2 + this.rand() * 5, this.rand);
+        this.shots.play("water", new Vector3(p.x, pool.y - 0.2, p.z), SHOT_LEVEL.water * life, {
           pitch: 0.08,
         });
       }
     }
 
     // The room's acoustics follow Sora.
-    const space = pagodaSpace(l.x, l.z, l);
+    const space = this.plan.space(l.x, l.z, l);
     if (audio && space !== this.space) {
       audio.setSpace(space, this.space === null ? 0.1 : 1.5);
       this.space = space;
@@ -244,10 +227,12 @@ export class PagodaNight {
       }
     }
     if (kind === this.lastCall) kind = kind === "owl" ? "gecko" : "owl";
+    // A tokay calls only from a roof.
+    if (kind === "gecko" && this.plan.eaves.length === 0) kind = "owl";
     this.lastCall = kind;
     let at: Vector3;
     if (kind === "gecko") {
-      at = EAVES[Math.floor(this.rand() * EAVES.length)].clone();
+      at = this.plan.eaves[Math.floor(this.rand() * this.plan.eaves.length)].clone();
     } else {
       const range = kind === "dog" ? DISTANCES.dog : kind === "owl" ? DISTANCES.owl : DISTANCES.far;
       const p = around(l.x, l.z, between(range, this.rand), this.rand);
@@ -257,6 +242,20 @@ export class PagodaNight {
     this.shots.play(kind as "owl", at, level * this.master, {
       pitch: kind === "dog" ? 0.06 : 0.04,
     });
+  }
+
+  /** The still water nearest (x, z), or null where the scene has none. */
+  private nearestWater(x: number, z: number): Vector3 | null {
+    let best: Vector3 | null = null;
+    let bestD = Infinity;
+    for (const pool of this.plan.water) {
+      const d = Math.hypot(x - pool.x, z - pool.z);
+      if (d < bestD) {
+        bestD = d;
+        best = pool;
+      }
+    }
+    return best;
   }
 
   /** Each gust swells through the trees as its front passes Sora (as WindAudio does). */

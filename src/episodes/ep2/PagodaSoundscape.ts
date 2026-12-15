@@ -24,6 +24,7 @@ import {
 import { ShotBank } from "./audio/ShotBank";
 import { CorpseSteps, type CorpseGait } from "./audio/corpseSteps";
 import { PagodaNight } from "./audio/PagodaNight";
+import type { NightPlan } from "./audio/nightPlans";
 import { SMOT, hasRecording, soundUrls } from "./audio/recordings";
 import {
   DISTANCES,
@@ -127,9 +128,13 @@ export class PagodaSoundscape {
   private time = 0;
   private dawned = false;
 
-  constructor(private readonly game: Game) {
+  constructor(
+    private readonly game: Game,
+    /** Where the scene's frogs, water and eaves are (audio/nightPlans.ts); the pagoda's by default. */
+    plan?: NightPlan,
+  ) {
     this.corpseSteps = new CorpseSteps(this.rand);
-    this.night = new PagodaNight(game, this.shots, this.rand);
+    this.night = new PagodaNight(game, this.shots, this.rand, plan);
     game.scene.onDisposeObservable.addOnce(() => {
       this.night.stop();
       this.shots.stop();

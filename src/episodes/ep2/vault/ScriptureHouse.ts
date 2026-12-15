@@ -6,6 +6,8 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Game } from "@/core/Game";
 import { loadArea, type Area } from "@/core/areaLoader";
+import { applyEp2SurfacePass } from "../ep2SurfacePass";
+import { VAULT_FLOOR, thickenUndergrowth } from "../forestUndergrowth";
 import { encodeSaveCode } from "@/systems/saves/saveCode";
 import { warmSceneViews } from "@/render/warmSceneViews";
 import { NightVision, type SightZone } from "@/render/NightVision";
@@ -16,6 +18,7 @@ import { CheaHands } from "@/player/CheaHands";
 import { LanternEquipment } from "@/systems/lamp/LanternEquipment";
 import { PagodaLights } from "../PagodaLights";
 import { PagodaSoundscape } from "../PagodaSoundscape";
+import { VAULT_NIGHT } from "../audio/nightPlans";
 import { PagodaCinematics } from "../cinematics/PagodaCinematics";
 import { PAGODA_GRADE } from "../pagodaLook";
 import { simulationStep } from "../data/balance";
@@ -72,7 +75,7 @@ export class ScriptureHouse {
 
   constructor(private readonly game: Game) {
     this.story = new Ep2Story(game, "vault");
-    this.sounds = new PagodaSoundscape(game);
+    this.sounds = new PagodaSoundscape(game, VAULT_NIGHT);
     this.cinematics = new PagodaCinematics(game, this.sounds);
     this.cheaHands = new CheaHands(game);
   }
@@ -91,7 +94,12 @@ export class ScriptureHouse {
     this.area = await loadArea(g.scene, "ep2", "ep2_area_vault", {
       cellSize: 16,
       keep: [/^mirror_disc_/, /^interact_/, "vault_family_cabinet_doors"],
-      beforeBatch: (container) => bakePlantHeights(container, VAULT_PLANTS),
+      beforeBatch: (container) => {
+        bakePlantHeights(container, VAULT_PLANTS);
+        applyEp2SurfacePass(g.scene, container);
+        // Companions round each fern and aroid, so the floor grows in clumps (forestUndergrowth.ts).
+        thickenUndergrowth(g.scene, container, VAULT_FLOOR);
+      },
       coarse: { pattern: /leaf|leaves|fern|bark|bamboo|flora/, cellSize: 24 },
       group: vaultGroup,
     });

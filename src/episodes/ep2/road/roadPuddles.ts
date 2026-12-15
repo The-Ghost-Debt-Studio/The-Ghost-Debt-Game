@@ -102,23 +102,76 @@ function puddleMaterial(scene: Scene): PBRMaterial {
   return mat;
 }
 
-/** What a still pool shows at a glancing angle on this night: the overcast's faint blue-grey. */
+/**
+ * What a still pool mirrors on this night, as Sora sees it walking the road (Dec 15, 2026: the
+ * pools read as milk, an even sky in every one). Down the road the mist lies low and bright and
+ * the canopy closes over it a few degrees up; across it stands the forest's dark wall; overhead,
+ * the strip of overcast the road cuts through the trees. So a far pool holds the mist and a near
+ * one the branches, as Episode 1's taxi road shows them (travel/TaxiVisuals.ts).
+ */
 function nightSky(scene: Scene): RawCubeTexture {
-  const size = 4;
-  const face = (r: number, g: number, b: number) => {
-    const data = new Uint8Array(size * size * 4);
-    for (let i = 0; i < size * size; i++) data.set([r, g, b, 255], i * 4);
-    return data;
-  };
-  const zenith = face(30, 35, 46);
-  const horizon = face(44, 49, 60);
-  const ground = face(8, 8, 8);
-  // +x, -x, +y, -y, +z, -z
-  const sky = new RawCubeTexture(scene, [horizon, horizon, zenith, ground, horizon, horizon], size);
+  const size = 32;
+  // Each face's texel (s, t in -1..1, t down the rows) to a direction: the GL cube table.
+  const faces: ((s: number, t: number) => [number, number, number])[] = [
+    (s, t) => [1, -t, -s],
+    (s, t) => [-1, -t, s],
+    (s, t) => [s, 1, t],
+    (s, t) => [s, -1, -t],
+    (s, t) => [s, -t, 1],
+    (s, t) => [-s, -t, -1],
+  ];
+  const data = faces.map((dir) => {
+    const face = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const [r, g, b] = nightRadiance(
+          ...dir((2 * (x + 0.5)) / size - 1, (2 * (y + 0.5)) / size - 1),
+        );
+        face.set([r, g, b, 255], (y * size + x) * 4);
+      }
+    return face;
+  });
+  const sky = new RawCubeTexture(scene, data, size);
   sky.name = "ep2_road_puddle_sky";
-  // As bright as the mist down the road it mirrors (checked in the game at a walker's glance).
+  // The far pools as bright as the mist down the road they mirror (checked at a walker's glance).
   sky.level = 2.6;
   return sky;
+}
+
+type Rgb = readonly [number, number, number];
+const MIST: Rgb = [44, 49, 60];
+const CANOPY: Rgb = [13, 15, 19];
+const WALL: Rgb = [10, 11, 13];
+const WALL_FOOT: Rgb = [28, 31, 38];
+const OVERCAST: Rgb = [30, 35, 46];
+const MUD: Rgb = [8, 8, 8];
+
+const mix = (a: Rgb, b: Rgb, t: number): Rgb => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
+const smooth = (from: number, to: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+
+/** The night round the road in a direction (the road runs along z). */
+export function nightRadiance(x: number, y: number, z: number): Rgb {
+  const flat = Math.hypot(x, z);
+  const up = (Math.atan2(y, flat) * 180) / Math.PI;
+  if (up < 0) return MUD;
+  // Down the road the mist lies under ~3 degrees and the canopy has closed by ~20.
+  const road = mix(MIST, CANOPY, smooth(3, 20, up));
+  // Across it, the forest's wall, a little mist at its foot.
+  const wall = mix(WALL_FOOT, WALL, smooth(0, 4, up));
+  const along = flat > 1e-6 ? (Math.abs(z) / flat) ** 6 : 0;
+  const round = mix(wall, road, along);
+  // Overhead, the overcast in the gap the road cuts (narrow across, open along).
+  const length = Math.hypot(x, y, z);
+  const gap = smooth(0.55, 0.95, y / length) * (1 - smooth(0.12, 0.35, Math.abs(x) / length));
+  const [r, g, b] = mix(round, OVERCAST, gap * 0.7);
+  return [Math.round(r), Math.round(g), Math.round(b)];
 }
 
 /** The shore's alpha: opaque water in the middle, fraying out unevenly to nothing at r = 1. */

@@ -24,6 +24,7 @@ import { buildBelt, captureBeltTemplates } from "./pagodaForestBelt";
 import type { PlantTemplate } from "@/render/plantCopies";
 import { bakePlantHeights } from "@/render/plantHeights";
 import { applyPagodaRealisticUpgrades } from "./PagodaRealisticUpgrades";
+import { applyEp2SurfacePass } from "./ep2SurfacePass";
 import { addPagodaBrandedProps } from "./props/pagodaBrandedProps";
 import { Ep2Story } from "./Ep2Story";
 import { PAGODA_SIGHT, PAGODA_SIGHT_ZONES } from "./ep2Sight";
@@ -108,6 +109,7 @@ export class WhisperingPagoda {
         beltTemplates = captureBeltTemplates(container);
         waterUvs(container);
         const realisticUpgrades = applyPagodaRealisticUpgrades(g.scene, container);
+        applyEp2SurfacePass(g.scene, container);
         g.scene.onDisposeObservable.addOnce(() => realisticUpgrades.dispose());
       },
       coarse: { pattern: /leaf|leaves|fern|bark|bamboo/, cellSize: 24 },
