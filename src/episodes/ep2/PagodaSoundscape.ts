@@ -24,7 +24,7 @@ import {
 import { ShotBank } from "./audio/ShotBank";
 import { CorpseSteps, type CorpseGait } from "./audio/corpseSteps";
 import { PagodaNight } from "./audio/PagodaNight";
-import { SMOT, hasRecording, soundUrls } from "./audio/recordings";
+import { soundUrls } from "./audio/recordings";
 import {
   DISTANCES,
   GAPS,
@@ -79,6 +79,7 @@ export class PagodaSoundscape {
   private steps: StaticSound | null = null;
   private readonly followSteps: StaticSound[] = [];
   private scream: StaticSound | null = null;
+  private catchSound: StaticSound | null = null;
   private grindSound: StaticSound | null = null;
   private laughSound: StaticSound | null = null;
   private crackSound: StaticSound | null = null;
@@ -148,6 +149,7 @@ export class PagodaSoundscape {
         this.steps,
         ...this.followSteps,
         this.scream,
+        this.catchSound,
         this.grindSound,
         this.laughSound,
         this.crackSound,
@@ -218,32 +220,32 @@ export class PagodaSoundscape {
     this.harvest.loop = true;
     this.score = new DreadScore(audio);
     await this.score.load();
-    // The monks' recitation from the hall: the recording if there, else a quiet stand-in.
-    const smot = soundUrls(SMOT);
-    const options = { loop: true, minDistance: 10, maxDistance: 120, volume: 0 };
-    if (await hasRecording(smot)) {
-      this.chant = await audio.spatialStream("ep2_smot", smot, "ambience", ALTAR, options);
-      // The answer is the same voices from where no monks are: the trees west of the
-      // kuti, across the garden from the hall, and never quite in time with it.
-      this.answer = await audio.spatialStream("ep2_smot_answer", smot, "ambience", ANSWER_AT, {
-        ...options,
-        minDistance: 6,
-      });
-      this.answer.play({ startOffset: 4 + this.rand() * 5 });
-    } else {
-      this.chant = await spatial(
-        "chant",
-        monkChant(rate, seededRandom(240)),
-        ALTAR,
-        0,
-        "ambience",
-        10,
-        120,
-      );
-      (this.chant as StaticSound).loop = true;
-      this.chantMax = 0.25;
-    }
+    // The monks' recitation from the hall and its eerie distant answer from the dark trees.
+    const chantSound = await spatial(
+      "chant",
+      monkChant(rate, seededRandom(240)),
+      ALTAR,
+      0,
+      "ambience",
+      10,
+      120,
+    );
+    chantSound.loop = true;
+    this.chant = chantSound;
+    this.chantMax = 0.25;
     this.chant.play();
+    const answerSound = await spatial(
+      "chant_answer",
+      monkChant(rate, seededRandom(241)),
+      ANSWER_AT,
+      0,
+      "ambience",
+      6,
+      120,
+    );
+    answerSound.loop = true;
+    this.answer = answerSound;
+    this.answer.play({ startOffset: 4 + this.rand() * 5 });
     this.heart = await audio.sound(
       "ep2_heartbeat",
       audio.buffer(heartbeatLoop(rate), rate),
@@ -361,6 +363,10 @@ export class PagodaSoundscape {
       "threat",
       0.5,
     );
+    const catchBuf = await audio.load(soundUrls("assets/shared/audio/sfx_ghost_catch"));
+    if (catchBuf) {
+      this.catchSound = await audio.sound("ep2_ghost_catch", catchBuf, "ui", 0.98);
+    }
   }
 
   /** A point `distance` metres from the listener, `angle` radians off straight behind. */
@@ -593,6 +599,16 @@ export class PagodaSoundscape {
       this.scream.play();
     }
     this.score.sting("shock", 0.5 * volume);
+  }
+
+  /** Universal ghost-catch hit when a Pret seizes Sora. */
+  caught(): void {
+    if (this.catchSound) {
+      this.catchSound.stop();
+      this.catchSound.play();
+    } else {
+      this.scare(0.8);
+    }
   }
 
   update(

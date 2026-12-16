@@ -40,6 +40,7 @@ export type VillageSfxKind =
   | "clockChime"
   | "clockChimeLow"
   | "shrinePlace"
+  | "barberKnock"
   | "knock"
   | "woodCreak"
   | "waterStir"
@@ -57,13 +58,14 @@ export type VillageScareIntensity =
   | "apparition"
   | "flyby"
   | "jumpscare"
+  | "caught"
   | "krasueAlert"
   | "krasueAttack"
   | "krasueChase"
   | "krasueCaught"
   | "chase";
 
-type ScareLayer = "detected" | "impact" | "shock" | "shriek" | "erhu" | "subDrop";
+type ScareLayer = "detected" | "jumpscare" | "caught" | "erhu" | "subDrop";
 
 interface SoundPool {
   voices: StaticSound[];
@@ -75,6 +77,7 @@ interface SoundPool {
 
 interface PoolSpec {
   clips: readonly string[];
+  urlFn?: (name: string) => string[];
   bus: BusName;
   copies: number;
   options: SpatialOptions;
@@ -89,6 +92,11 @@ function ep1Urls(name: string): string[] {
 
 export function ep2AudioUrls(name: string): string[] {
   const base = `${import.meta.env.BASE_URL}assets/ep2/audio/${name}`;
+  return [`${base}.ogg`, `${base}.m4a`];
+}
+
+export function sharedAudioUrls(name: string): string[] {
+  const base = `${import.meta.env.BASE_URL}assets/shared/audio/${name}`;
   return [`${base}.ogg`, `${base}.m4a`];
 }
 
@@ -117,22 +125,24 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       volume: 0.88,
     },
   },
-  // Clean dry bare-heel teak floor footsteps (never car mud splashes indoors).
+  // Creaking & knocking wood footsteps haunting the stilt house (mastered mono slices).
   ghostStepWood: {
     clips: [
-      "sfx_ep1_ghost_step_wood_1",
-      "sfx_ep1_ghost_step_wood_2",
-      "sfx_ep1_ghost_step_wood_3",
-      "sfx_ep1_ghost_step_wood_4",
+      "sfx_ep1_house_wood_haunt_1",
+      "sfx_ep1_house_wood_haunt_2",
+      "sfx_ep1_house_wood_haunt_3",
+      "sfx_ep1_house_wood_haunt_4",
+      "sfx_ep1_house_wood_haunt_5",
+      "sfx_ep1_house_wood_haunt_6",
     ],
     bus: "threat",
     copies: 2,
     options: {
       panning: "HRTF",
-      minDistance: 2.6,
-      maxDistance: 24,
-      rolloffFactor: 0.95,
-      volume: 0.8,
+      minDistance: 2.8,
+      maxDistance: 26,
+      rolloffFactor: 0.92,
+      volume: 0.84,
     },
   },
   ghostStepMud: {
@@ -351,15 +361,16 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     },
   },
   krasueCaught: {
-    clips: ["sfx_ep1_krasue_caught"],
-    bus: "threat",
+    clips: ["sfx_ghost_catch"],
+    urlFn: sharedAudioUrls,
+    bus: "ui",
     copies: 1,
     options: {
       panning: "equalpower",
       minDistance: 6,
       maxDistance: 40,
       rolloffFactor: 0.6,
-      volume: 0.94,
+      volume: 0.96,
     },
   },
   // Crisp dry-mono fist pounding on teak wood: heavy and clean without muddy room boom.
@@ -463,8 +474,8 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 1,
     options: { minDistance: 2.0, maxDistance: 14, volume: 0.8 },
   },
-  // Crisp dry-mono teak house knocks (zero studio double-reverb mud).
-  knock: {
+  // Crisp dry-mono knocks reserved exclusively for the barber shop's 4-knock shutter clue.
+  barberKnock: {
     clips: ["sfx_ep1_house_knock_1", "sfx_ep1_house_knock_2", "sfx_ep1_house_knock_3"],
     bus: "threat",
     copies: 2,
@@ -476,12 +487,33 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       volume: 0.8,
     },
   },
+  // Haunted teak house knocks & creaking timber footsteps (mastered mono slices).
+  knock: {
+    clips: [
+      "sfx_ep1_house_wood_haunt_1",
+      "sfx_ep1_house_wood_haunt_2",
+      "sfx_ep1_house_wood_haunt_3",
+    ],
+    bus: "threat",
+    copies: 2,
+    options: {
+      panning: "HRTF",
+      minDistance: 3.2,
+      maxDistance: 26,
+      rolloffFactor: 0.88,
+      volume: 0.84,
+    },
+  },
   woodCreak: {
-    clips: ["sfx_ep1_house_creak_1", "sfx_ep1_house_creak_2", "sfx_ep1_house_creak_3"],
+    clips: [
+      "sfx_ep1_house_wood_haunt_4",
+      "sfx_ep1_house_wood_haunt_5",
+      "sfx_ep1_house_wood_haunt_6",
+    ],
     bus: "sfx",
     copies: 1,
     minGapMs: 180,
-    options: { panning: "HRTF", minDistance: 2.4, maxDistance: 16, volume: 0.5 },
+    options: { panning: "HRTF", minDistance: 2.6, maxDistance: 20, volume: 0.62 },
   },
   waterStir: {
     clips: ["sfx_ep1_studio_water_stir"],
@@ -539,19 +571,21 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
   },
   wetHeel: {
     clips: [
-      "sfx_ep1_ghost_step_wood_1",
-      "sfx_ep1_ghost_step_wood_2",
-      "sfx_ep1_ghost_step_wood_3",
-      "sfx_ep1_ghost_step_wood_4",
+      "sfx_ep1_house_wood_haunt_1",
+      "sfx_ep1_house_wood_haunt_2",
+      "sfx_ep1_house_wood_haunt_3",
+      "sfx_ep1_house_wood_haunt_4",
+      "sfx_ep1_house_wood_haunt_5",
+      "sfx_ep1_house_wood_haunt_6",
     ],
     bus: "threat",
     copies: 2,
     options: {
       panning: "HRTF",
-      minDistance: 2.4,
-      maxDistance: 24,
-      rolloffFactor: 0.92,
-      volume: 0.82,
+      minDistance: 2.6,
+      maxDistance: 26,
+      rolloffFactor: 0.9,
+      volume: 0.84,
     },
   },
   panelTap: {
@@ -600,26 +634,28 @@ export class VillageAudio {
     const layers: [
       ScareLayer,
       string | null,
+      (name: string) => string[],
       (rate: number, rand: () => number) => Float32Array,
       BusName,
       number,
     ][] = [
       // Dry UI bus (no room reverb or ambient ducking) so the unique Ghost-Spotted detection alert cuts instantly.
-      ["detected", "sfx_ep1_ghost_detected", erhuDread, "ui", 0.94],
-      ["impact", "sfx_ep1_village_stinger_low", deadAirDrop, "threat", 0.84],
-      ["shock", "sfx_ep1_village_shock", erhuDread, "threat", 0.84],
-      // Dedicated village horror scare hit (replaces Studio telephone crash).
-      ["shriek", "sfx_ep1_village_scare_hit", erhuDread, "threat", 0.9],
+      ["detected", "sfx_ep1_ghost_detected", ep1Urls, erhuDread, "ui", 0.94],
+      // Unified Episode 1 ghost-appear jumpscare (used exclusively in Studio & Village scenes).
+      ["jumpscare", "sfx_ep1_ghost_jumpscare", ep1Urls, erhuDread, "threat", 0.96],
+      // Universal ghost-catch hit: dry on "ui" so pre-scare ambient vacuum never softens a catch.
+      ["caught", "sfx_ghost_catch", sharedAudioUrls, deadAirDrop, "ui", 0.98],
       // Acoustic bowed Khmer Tro / Erhu horror scare recording.
-      ["erhu", "sfx_ep1_village_tro_scare", erhuDread, "threat", 0.82],
-      ["subDrop", "sfx_ep1_village_dark_gong", deadAirDrop, "threat", 0.84],
+      ["erhu", "sfx_ep1_village_tro_scare", ep1Urls, erhuDread, "threat", 0.82],
+      ["subDrop", "sfx_ep1_village_dark_gong", ep1Urls, deadAirDrop, "threat", 0.84],
     ];
 
     await Promise.all([
       ...(Object.entries(POOLS) as [VillageSfxKind, PoolSpec][]).map(async ([kind, spec]) => {
-        const buffers = (await Promise.all(spec.clips.map((c) => audio.load(ep1Urls(c))))).filter(
-          (b): b is AudioBuffer => b !== null,
-        );
+        const resolveUrls = spec.urlFn ?? ep1Urls;
+        const buffers = (
+          await Promise.all(spec.clips.map((c) => audio.load(resolveUrls(c))))
+        ).filter((b): b is AudioBuffer => b !== null);
         if (!buffers.length) return;
         const voices: StaticSound[] = [];
         for (let b = 0; b < buffers.length; b++) {
@@ -643,9 +679,9 @@ export class VillageAudio {
           minGapMs: spec.minGapMs ?? 55,
         });
       }),
-      ...layers.map(async ([name, clip, make, bus, volume], i) => {
+      ...layers.map(async ([name, clip, resolveUrls, make, bus, volume], i) => {
         const buf =
-          (clip ? await audio.load(ep1Urls(clip)) : null) ??
+          (clip ? await audio.load(resolveUrls(clip)) : null) ??
           audio.buffer(make(rate, seededRandom(2240 + i)), rate);
         this.scareLayers.set(name, await audio.sound(`village_scare_${name}`, buf, bus, volume));
       }),
@@ -696,14 +732,14 @@ export class VillageAudio {
         break;
       case "apparition":
         this.triggerVacuum(1.25, 0.06);
-        this.playLayer("impact", 0.68);
-        this.playLayer("erhu", 0.72);
-        this.play("childLaugh", at, 0.48, 0.97);
+        this.playLayer("jumpscare", 0.82);
+        this.playLayer("erhu", 0.56);
+        this.play("childLaugh", at, 0.44, 0.97);
         break;
       case "flyby":
         this.triggerVacuum(1.4, 0.05);
-        this.playLayer("shock", 0.78);
-        this.play("ghostGlide", at, 0.94, 1.0);
+        this.playLayer("jumpscare", 0.88);
+        this.play("ghostGlide", at, 0.92, 1.0);
         if (eye && forward) {
           this.playNearEar("preayBreath", eye, forward, side, 0.72, 0.88, 1.04);
         } else {
@@ -712,10 +748,17 @@ export class VillageAudio {
         break;
       case "jumpscare":
         this.triggerVacuum(1.6, 0.03);
-        this.playLayer("shriek", 0.92);
-        this.playLayer("subDrop", 0.76);
-        this.play("ghostRattle", at, 0.88, 1.0);
-        this.play("doorPound", at, 0.82, 0.98);
+        this.playLayer("jumpscare", 0.96);
+        this.playLayer("subDrop", 0.62);
+        this.play("ghostRattle", at, 0.84, 1.0);
+        this.play("doorPound", at, 0.76, 0.98);
+        break;
+      case "caught":
+      case "krasueCaught":
+        this.triggerVacuum(2.0, 0.02);
+        this.playLayer("caught", 0.98);
+        this.playLayer("subDrop", 0.64);
+        this.play("preayNeck", at, 0.76, 0.92);
         break;
       case "krasueAlert":
         this.triggerVacuum(1.15, 0.07);
@@ -724,9 +767,9 @@ export class VillageAudio {
         break;
       case "krasueAttack":
         this.triggerVacuum(1.45, 0.04);
-        this.playLayer("shriek", 0.88);
-        this.play("krasuePass", at, 0.92, 1.0);
-        this.play("krasueShriek", at, 0.88, 1.02);
+        this.playLayer("jumpscare", 0.9);
+        this.play("krasuePass", at, 0.9, 1.0);
+        this.play("krasueShriek", at, 0.84, 1.02);
         break;
       case "krasueChase":
         this.triggerVacuum(1.3, 0.06);
@@ -734,13 +777,6 @@ export class VillageAudio {
         this.playLayer("erhu", 0.74);
         this.play("krasueShriek", at, 0.9, 1.04);
         this.play("ghostRattle", at, 0.78, 0.96);
-        break;
-      case "krasueCaught":
-        this.triggerVacuum(1.85, 0.03);
-        this.playLayer("shriek", 0.94);
-        this.playLayer("subDrop", 0.82);
-        this.play("krasueCaught", at, 0.96, 1.0);
-        this.play("preayNeck", at, 0.84, 0.92);
         break;
       case "chase":
         this.triggerVacuum(1.25, 0.08);

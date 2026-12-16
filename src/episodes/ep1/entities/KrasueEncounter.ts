@@ -29,7 +29,7 @@ import {
 } from "@/audio/sounds/krasueSounds";
 import { scareBlow } from "@/audio/sounds/scareSounds";
 import { seededRandom } from "@/audio/synth";
-import { ep1AudioUrls, type VillageAudio } from "../audio/VillageAudio";
+import { ep1AudioUrls, sharedAudioUrls, type VillageAudio } from "../audio/VillageAudio";
 import type { VillageSayOptions, VillageVoice } from "../audio/VillageVoice";
 import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 import { KrasueBrain } from "./KrasueBrain";
@@ -363,7 +363,7 @@ export class KrasueEncounter {
       audio.load(ep1AudioUrls("sfx_ep1_krasue_recoil")),
       audio.load(ep1AudioUrls("sfx_ep1_krasue_feed")),
       audio.load(ep1AudioUrls("sfx_ep1_ghost_detected")),
-      audio.load(ep1AudioUrls("sfx_ep1_krasue_caught")),
+      audio.load(sharedAudioUrls("sfx_ghost_catch")),
     ]);
     if (this.game.scene.isDisposed) return;
 
@@ -434,8 +434,8 @@ export class KrasueEncounter {
     this.maw = await audio.sound(
       "krasue_maw",
       recCaught ?? audio.buffer(krasueMaw(SCORE_RATE, seededRandom(157)), SCORE_RATE),
-      "threat",
-      0.94,
+      "ui",
+      0.98,
     );
   }
 

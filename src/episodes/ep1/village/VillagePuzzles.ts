@@ -323,7 +323,7 @@ export class VillagePuzzles {
       if (this.radioKnockTimer <= 0) {
         if (this.radioKnocksLeft > 0) {
           this.villageAudio?.play(
-            "knock",
+            "barberKnock",
             new Vector3(
               PUZZLE_SPOTS.barberGhost[0],
               this.barberRadioPos.y + 0.35,

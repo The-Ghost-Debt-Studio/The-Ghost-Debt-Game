@@ -1172,15 +1172,20 @@ export class DrownedVillage {
         );
       }
     }
+    const spiritCaught = this.spirit.catches(feet, vulnerable, warm);
     if (
       !this.catching &&
       this.grace <= 0 &&
-      (this.spirit.catches(feet, vulnerable, warm) ||
+      (spiritCaught ||
         this.survival.collapsed ||
         (["clinic", "purification"].includes(s) && !inCellar && !inPit && feet.y < -1.2) ||
         (s === "escape" && (this.escapeSeconds > 210 || feet.y < 1)))
     ) {
       this.catching = true;
+      if (spiritCaught) {
+        this.sounds.caught();
+        g.bus.emit("player:caught", { by: "drowned_spirit" });
+      }
       g.atmosphere.scare();
       void g.retryFromCheckpoint();
     }

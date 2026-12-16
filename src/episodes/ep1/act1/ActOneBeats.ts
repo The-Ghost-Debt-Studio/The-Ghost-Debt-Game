@@ -119,7 +119,7 @@ export class ActOneBeats {
     const at = this.sok.marker.position;
     const [recRing, recCreak, recApproach] = await Promise.all([
       audio.load(ep1AudioUrls("sfx_ep1_studio_phone_ring")),
-      audio.load(ep1AudioUrls("sfx_ep1_house_creak_1")),
+      audio.load(ep1AudioUrls("sfx_ep1_house_wood_haunt_4")),
       audio.load(ep1AudioUrls("sfx_ep1_ghost_approach_house")),
     ]);
     if (this.game.scene.isDisposed) return;

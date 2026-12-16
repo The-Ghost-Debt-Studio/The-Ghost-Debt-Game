@@ -10,8 +10,22 @@ export interface VillageUpkeepSnapshot {
   lampBurning: boolean;
   lampOil: number;
   incenseWarning: number;
+  /** Seconds left before the corner incense burns out (when burning). */
+  incenseSecondsLeft?: number;
+  /** Seconds left in the 60 s grace window before vigil neglect sets in (when out). */
+  incenseGraceLeft?: number;
+  /** True while the Woman in White is actively watching the unguarded darkened coffin. */
+  vigilGhostActive?: boolean;
   /** She is in the house now (the hallway walker). */
   walkerActive?: boolean;
+}
+
+/** Formats seconds into a crisp `M:SS` countdown for the HUD objective & hint list. */
+export function formatIncenseCountdown(seconds: number): string {
+  const total = Math.max(0, Math.ceil(seconds));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
 /** The chest key is spent on the lock, so holding it alone does not mean the jars are done. */
@@ -52,9 +66,46 @@ export function villageObjectives(
       yes("ep1.vigil.started") &&
       !yes("ep1.ritual.tokenPlaced") &&
       !yes("ep1.seal1.broken") &&
-      upkeep.incenseWarning >= 2
+      !yes("ep1.incense.scripted")
     ) {
-      return [...lines, { text: t("objective.ep1.warnIncense"), sub: true, urgent: true }];
+      if (upkeep.vigilGhostActive) {
+        const text =
+          upkeep.incenseGraceLeft !== undefined && upkeep.incenseGraceLeft > 0
+            ? t("objective.ep1.warnIncenseGhostTimer", {
+                time: formatIncenseCountdown(upkeep.incenseGraceLeft),
+              })
+            : t("objective.ep1.warnIncenseGhost");
+        return [...lines, { text, sub: true, urgent: true }];
+      }
+      if (upkeep.incenseWarning >= 3) {
+        const text =
+          upkeep.incenseGraceLeft !== undefined && upkeep.incenseGraceLeft > 0
+            ? t("objective.ep1.warnIncenseOutTimer", {
+                time: formatIncenseCountdown(upkeep.incenseGraceLeft),
+              })
+            : t("objective.ep1.warnIncense");
+        return [...lines, { text, sub: true, urgent: true }];
+      }
+      if (upkeep.incenseWarning >= 2) {
+        const text =
+          upkeep.incenseSecondsLeft !== undefined
+            ? t("objective.ep1.warnIncenseTimer", {
+                time: formatIncenseCountdown(upkeep.incenseSecondsLeft),
+              })
+            : t("objective.ep1.warnIncense");
+        return [...lines, { text, sub: true, urgent: true }];
+      }
+      if (upkeep.incenseWarning === 1 && upkeep.incenseSecondsLeft !== undefined) {
+        return [
+          ...lines,
+          {
+            text: t("objective.ep1.lowIncenseTimer", {
+              time: formatIncenseCountdown(upkeep.incenseSecondsLeft),
+            }),
+            sub: true,
+          },
+        ];
+      }
     }
     if (!yes("ep1.seal1.broken") && upkeep.lampOil > 0 && upkeep.lampOil < 0.25) {
       return [...lines, { text: t("objective.ep1.warnOil"), sub: true, urgent: true }];

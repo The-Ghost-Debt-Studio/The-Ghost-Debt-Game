@@ -60,7 +60,7 @@ type Kind =
   | "rattle"
   | "powerDown";
 
-type ScareLayer = "impact" | "shock" | "tro" | "subDrop";
+type ScareLayer = "jumpscare" | "tro" | "subDrop";
 
 export type DoorToggleResult = "opened" | "closed" | "locked";
 
@@ -361,10 +361,9 @@ export class StudioScares {
       (rate: number, rand: () => number) => Float32Array,
       number,
     ][] = [
-      ["impact", "sfx_ep1_village_stinger_low", sounds.deadAirDrop, 1.85],
-      ["shock", "sfx_ep1_village_shock", sounds.erhuDread, 1.85],
-      ["tro", "sfx_ep1_village_tro_scare", sounds.erhuDread, 0.95],
-      ["subDrop", null, sounds.deadAirDrop, 1.25],
+      ["jumpscare", "sfx_ep1_ghost_jumpscare", sounds.erhuDread, 0.96],
+      ["tro", "sfx_ep1_village_tro_scare", sounds.erhuDread, 0.72],
+      ["subDrop", null, sounds.deadAirDrop, 1.0],
     ];
 
     await Promise.all([
@@ -522,11 +521,11 @@ export class StudioScares {
 
   /**
    * Triggers the 3-beat cinematic Studio lamp apparition at a physics-verified clear spot:
-   * 1. Reveal (`0.00–0.22s`): dead-air vacuum + `sfx_ep1_village_stinger_low` dread boom,
+   * 1. Reveal (`0.00–0.22s`): dead-air vacuum + `sfx_ep1_ghost_jumpscare` reveal hit,
    *    cold ghost breath, hurricane lamp surges bright on her pale staring face (head tilted).
-   * 2. Broken-neck lunge (`0.22–0.48s`): bone-dry neck crack + `sfx_ep1_village_shock` + Ju-On
-   *    rattle + Khmer tro sting as her neck snaps to the opposite side and she lunges forward
-   *    under a razor-short horror strobe.
+   * 2. Broken-neck lunge (`0.22–0.48s`): bone-dry neck crack + Ju-On rattle + Khmer tro sting
+   *    riding under the jumpscare tail as her neck snaps to the opposite side and she lunges
+   *    forward under a razor-short horror strobe.
    * 3. Blackout cut (`0.48–0.64s`) & recovery (`0.64–0.98s`): pitch-dark snap takes her away
    *    instantaneously; the lamp sputters back up.
    */
@@ -553,9 +552,9 @@ export class StudioScares {
     this.lights.mainsDip(0.88);
     this.onLampFlare?.(1.62);
 
-    // Beat 1 Audio: instant dead-air vacuum + deep cinema dread stinger + icy close breath.
+    // Beat 1 Audio: instant dead-air vacuum + unified ghost-appear jumpscare + icy close breath.
     this.game.audio?.duckAmbience(0.05, 0.02);
-    this.playLayer("impact", 1.85);
+    this.playLayer("jumpscare", 0.96);
     this.play("ghostBreath", eye.add(spot).scale(0.5), 1.0);
     this.play("bulbFlicker", spot, 0.85);
     this.score().pressure(0.75);
@@ -819,10 +818,9 @@ export class StudioScares {
             flash.currentPos.z,
           );
           this.play("neckCrack", headPos, 1.0);
-          this.playLayer("shock", 1.85);
           this.play("rattle", headPos, 0.98);
-          this.playLayer("tro", 0.9);
-          this.score().sting("shock", 0.95);
+          this.playLayer("tro", 0.68);
+          this.score().sting("shock", 0.72);
           this.game.atmosphere.scare();
           this.game.player.jolt(0.65);
         }

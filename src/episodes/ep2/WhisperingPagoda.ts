@@ -1126,7 +1126,7 @@ export class WhisperingPagoda {
     b.mode = "rush";
     this.apparition.grabSting();
     this.sounds.crack(new Vector3(b.position.x, 1.5, b.position.z));
-    this.sounds.scare(0.8);
+    this.sounds.caught();
     g.atmosphere.scare();
   }
   private holdGrab(dt: number): void {

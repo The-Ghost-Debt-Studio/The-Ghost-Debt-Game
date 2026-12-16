@@ -86,6 +86,7 @@ import { leafScreens, type LeafScreen } from "@/shared/sight";
 import { VillageAudio, ep1AudioUrls } from "../audio/VillageAudio";
 import { VillageVoice } from "../audio/VillageVoice";
 import { VillageHorrorDirector } from "../village/VillageHorrorDirector";
+import { VigilGhostEncounter } from "../village/VigilGhostEncounter";
 import { wireShopLamps } from "../village/ShopHaunts";
 import { KrasueObstacles } from "../village/KrasueObstacles";
 import { VillagePuzzles } from "../village/VillagePuzzles";
@@ -182,6 +183,7 @@ export class ActOne {
   chaseMusic!: ChaseMusic;
   neakTa!: NeakTa;
   horror!: VillageHorrorDirector;
+  vigilGhost!: VigilGhostEncounter;
   krasueObstacles!: KrasueObstacles;
   hintGuide!: VillageHintGuide;
   puzzles!: VillagePuzzles;
@@ -216,6 +218,8 @@ export class ActOne {
   private lastWalkerActive = false;
   private lastLowOilBucket = -1;
   private lastIncenseWarning = -1;
+  private lastIncenseCountdown = -1;
+  private lastVigilGhostActive = false;
   private lastLampBurning: boolean | null = null;
   private readonly thunderTimers = new Set<ReturnType<typeof setTimeout>>();
   private readonly upstairsInterior: Mesh[] = [];
@@ -621,7 +625,7 @@ export class ActOne {
     game.bus.on("player:caught", ({ by }) => {
       this.voice?.stop(true);
       if (by === "krasue") return;
-      this.villageAudio.playScare("jumpscare", game.camera.globalPosition);
+      this.villageAudio.playScare("caught", game.camera.globalPosition);
       game.atmosphere.scare();
     });
 
@@ -646,6 +650,16 @@ export class ActOne {
       this.leafScreens,
     );
     await this.horror.load();
+    this.vigilGhost = new VigilGhostEncounter(
+      game,
+      this.vigil,
+      this.lights,
+      this.night,
+      this.villageAudio,
+      this.survivalAudio,
+      preay,
+      (x, z) => this.border.groundAt(x, z),
+    );
 
     this.betel = new BetelOffering(game, this.area, offeringModels, this.voice);
     this.beats = new ActOneBeats(
@@ -696,6 +710,8 @@ export class ActOne {
     this.voice.isBlocked = () => this.investigation.playingMessage;
     this.villageAudio.suppressVoiceSfx = () =>
       this.voice.speaking || this.investigation.playingMessage;
+    this.night.isVoiceActive = () => this.voice.speaking || this.investigation.playingMessage;
+    this.night.getSpeakerPower = () => this.horror.vigilWrong.speakerPower;
     this.walker = new HallwayWalker(
       game,
       walkerModels,
@@ -807,6 +823,9 @@ export class ActOne {
         lampBurning: this.vigil.lamp.burning,
         lampOil: this.vigil.lamp.oil,
         incenseWarning: this.vigil.incense.alive ? this.vigil.incense.warning : 3,
+        incenseSecondsLeft: this.vigil.incenseRemainingSeconds,
+        incenseGraceLeft: this.vigil.incenseGraceRemainingSeconds,
+        vigilGhostActive: this.vigilGhost.haunting,
         walkerActive: this.walker.active,
       }),
       (idle) =>
@@ -976,14 +995,27 @@ export class ActOne {
     const lowOilChanged = lowOilBucket !== this.lastLowOilBucket;
     const walkerActive = this.walker.active;
     const incenseWarning = this.vigil.incense.alive ? this.vigil.incense.warning : 3;
+    const incenseSecondsLeft = this.vigil.incenseRemainingSeconds;
+    const incenseGraceLeft = this.vigil.incenseGraceRemainingSeconds;
+    const vigilGhostActive = this.vigilGhost.haunting;
+    const incenseCountdown =
+      incenseWarning >= 3
+        ? Math.ceil(incenseGraceLeft)
+        : incenseWarning >= 1
+          ? Math.ceil(incenseSecondsLeft)
+          : -1;
     const lampBurning = this.vigil.lamp.burning;
     if (
       walkerActive !== this.lastWalkerActive ||
       incenseWarning !== this.lastIncenseWarning ||
+      incenseCountdown !== this.lastIncenseCountdown ||
+      vigilGhostActive !== this.lastVigilGhostActive ||
       lampBurning !== this.lastLampBurning
     ) {
       this.lastWalkerActive = walkerActive;
       this.lastIncenseWarning = incenseWarning;
+      this.lastIncenseCountdown = incenseCountdown;
+      this.lastVigilGhostActive = vigilGhostActive;
       this.lastLampBurning = lampBurning;
       this.objectivesDirty = true;
     }
@@ -996,6 +1028,9 @@ export class ActOne {
           lampBurning,
           lampOil: this.vigil.lamp.oil,
           incenseWarning,
+          incenseSecondsLeft,
+          incenseGraceLeft,
+          vigilGhostActive,
           walkerActive,
         }),
         { minimal: true, hintCue: t("objective.hintCue") },
@@ -1488,6 +1523,7 @@ export class ActOne {
     after(this.walker.brain.hunting, this.walker.brain.position);
     after(this.hunt.brain.state === "chasing", this.hunt.brain.position);
     after(this.escape.brain.active, this.escape.brain.position);
+    after(this.vigilGhost.brain.state === "advancing", this.vigilGhost.position);
     after(
       this.krasue.brain.hunting || this.krasue.brain.state === "approaching",
       this.krasue.brain.position,
@@ -1541,6 +1577,7 @@ export class ActOne {
       () => this.escape.makeSounds(),
       () => this.chest.makeSounds(),
       () => this.ritual.makeSounds(),
+      () => this.vigilGhost.load(),
     ];
     for (const task of tasks) {
       await new Promise<void>((done) => setTimeout(done, 0));
@@ -1573,6 +1610,7 @@ export class ActOne {
     this.escape.root.position.set(0, 2.5, -18);
     this.escape.root.setEnabled(true);
     const restoreHorror = this.horror.prepareWarm();
+    const restoreVigilGhost = this.vigilGhost.prepareWarm();
     const restoreNeakTa = this.neakTa.prepareWarm(new Vector3(-1.6, 0, -13.2), {
       x: -2.4,
       z: -11.4,
@@ -1625,6 +1663,7 @@ export class ActOne {
     } finally {
       restoreLamp();
       restoreHorror();
+      restoreVigilGhost();
       restoreNeakTa();
       restoreCorpse();
       this.krasue.model.root.setEnabled(krasueWas);
@@ -1734,13 +1773,32 @@ export class ActOne {
       this.chanthouPuzzle.modalOpen ||
       this.investigation.puzzleOpen;
     if (!this.ghostsLaid) {
-      this.horror.update(dt, modalOpen || this.escape.active || this.krasue.brain.engaged);
-      this.krasue.update(dt, this.horror.active || modalOpen || this.escape.active, modalOpen);
+      this.vigilGhost.update(
+        dt,
+        modalOpen ||
+          this.walker.active ||
+          this.hunt.brain.active ||
+          this.escape.active ||
+          this.krasue.brain.engaged ||
+          this.horror.active,
+      );
+      this.horror.update(
+        dt,
+        modalOpen || this.escape.active || this.krasue.brain.engaged || this.vigilGhost.active,
+      );
+      this.krasue.update(
+        dt,
+        this.horror.active || modalOpen || this.escape.active || this.vigilGhost.active,
+        modalOpen,
+      );
     }
-    this.hintGuide.update(dt, !this.horror.active && !this.krasue.brain.hunting);
+    this.hintGuide.update(
+      dt,
+      !this.horror.active && !this.krasue.brain.hunting && !this.vigilGhost.active,
+    );
     this.soundscape.update(dt);
 
-    // Cold lamp-choking aura when Preay (village haunt, hallway walker, roamer, or escape pursuer) draws near
+    // Cold lamp-choking aura when Preay (village haunt, vigil ghost, hallway walker, roamer, or escape pursuer) draws near
     const walkerChill = this.walker.brain.active
       ? Math.max(0, 1 - Vector3.Distance(eye, this.walker.brain.position) / 8.5) ** 2
       : 0;
@@ -1750,13 +1808,20 @@ export class ActOne {
     const escapeChill = this.escape.brain.active
       ? Math.max(0, 1 - Vector3.Distance(eye, this.escape.brain.position) / 9.5) ** 2
       : 0;
-    this.lights.coldAura = Math.max(this.horror.preayChill, walkerChill, huntChill, escapeChill);
+    this.lights.coldAura = Math.max(
+      this.horror.preayChill,
+      this.vigilGhost.chill,
+      walkerChill,
+      huntChill,
+      escapeChill,
+    );
 
     const activeDanger = Math.max(
       this.krasue.danger,
       this.walker.danger,
       this.hunt.danger,
       this.escape.danger,
+      this.vigilGhost.danger,
     );
     const uiPaused = game.paused || game.cutscene || modalOpen || this.resolution.active;
     game.player.chaseAdrenaline = activeDanger;
@@ -1894,6 +1959,7 @@ export class ActOne {
     this.walker.layToRest();
     this.hunt.layToRest();
     this.horror.layToRest();
+    this.vigilGhost.layToRest();
     this.chanthouPuzzle.stopHostileHaunts();
     this.neakTa.setEnabled(false);
   }
@@ -2035,6 +2101,7 @@ export class ActOne {
     this.krasue.stop();
     this.escape.stop();
     this.horror.stop();
+    this.vigilGhost.reset();
     this.ritual.resetActive();
     this.resolutionDelay = 0;
     this.preDawnEntered = false;

@@ -1,5 +1,5 @@
-/** How loud the loading bed sits (it is mastered to -24 LUFS, under the title music). */
-const LEVEL = 0.8;
+/** How loud the loading bed sits (mastered around -18 dB mean for clean atmospheric presence). */
+const LEVEL = 0.64;
 /** Time constant (seconds) of the fade in: slow, so a quick cached load barely hears it. */
 const FADE_IN = 1.6;
 /** Seconds the bed takes to fade away when loading ends. */

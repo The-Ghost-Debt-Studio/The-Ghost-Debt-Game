@@ -193,7 +193,7 @@ export class HallwayWalker {
     const rate = audio.context.sampleRate;
     const [recApproach, recCreak, recBreath, recBed, recSigh, ...recPours] = await Promise.all([
       audio.load(ep1AudioUrls("sfx_ep1_ghost_approach_house")),
-      audio.load(ep1AudioUrls("sfx_ep1_house_creak_2")),
+      audio.load(ep1AudioUrls("sfx_ep1_house_wood_haunt_5")),
       audio.load(ep1AudioUrls("sfx_ep1_preay_breath_2")),
       audio.load(ep1AudioUrls("sfx_ep1_village_bed_creak")),
       audio.load(ep1AudioUrls("sfx_ep1_preay_breath_1")),

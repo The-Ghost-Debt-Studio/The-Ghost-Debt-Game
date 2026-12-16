@@ -6,7 +6,12 @@ import { SLOTS } from "../data/betel";
 import { CHANTHOU_FLAGS } from "../data/chanthouPuzzle";
 import { WARD_STATIONS, solvedWardCount } from "../data/villagePuzzles";
 import type { VillageLights } from "./VillageLights";
-import { chestStage, chestUnfinished, type VillageUpkeepSnapshot } from "./villageObjectives";
+import {
+  chestStage,
+  chestUnfinished,
+  formatIncenseCountdown,
+  type VillageUpkeepSnapshot,
+} from "./villageObjectives";
 
 export interface ResolvedVillageHint {
   key: StringKey;
@@ -51,8 +56,26 @@ export function resolveVillageHint(
     yes("ep1.vigil.started") &&
     !yes("ep1.ritual.tokenPlaced") &&
     !yes("ep1.seal1.broken") &&
+    upkeep.vigilGhostActive
+  ) {
+    return {
+      key: items.has("incense") ? "guide.ep1.vigilGhostHeld" : "guide.ep1.vigilGhost",
+    };
+  }
+  if (
+    yes("ep1.vigil.started") &&
+    !yes("ep1.ritual.tokenPlaced") &&
+    !yes("ep1.seal1.broken") &&
     upkeep.incenseWarning >= 2
   ) {
+    if (upkeep.incenseSecondsLeft !== undefined && upkeep.incenseSecondsLeft > 0) {
+      return {
+        key: items.has("incense")
+          ? "guide.ep1.urgentIncenseHeldTimer"
+          : "guide.ep1.urgentIncenseTimer",
+        params: { time: formatIncenseCountdown(upkeep.incenseSecondsLeft) },
+      };
+    }
     return {
       key: items.has("incense") ? "guide.ep1.urgentIncenseHeld" : "guide.ep1.urgentIncense",
     };
@@ -263,6 +286,7 @@ export class VillageHintGuide {
       this.game.flags.get("ep1.vigil.started", false) &&
       !this.game.flags.get("ep1.ritual.tokenPlaced", false) &&
       !this.game.flags.get("ep1.seal1.broken", false) &&
+      !upkeep.vigilGhostActive &&
       upkeep.incenseWarning >= 3;
     if (neglected) {
       this.neglectSurgeTimer -= dt;

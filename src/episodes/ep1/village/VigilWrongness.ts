@@ -33,6 +33,7 @@ import {
   MONKS,
   POWER,
   SHADOW,
+  SPEAKERS,
   bulbSag,
   cushionRise,
   threadPull,
@@ -72,8 +73,8 @@ const CUP = { rattles: 0.9, slides: 1.1, rises: 2.3, reach: 0.2 } as const;
  *   huge and faint as she comes, sharper as she nears it; she stands there, then leans in,
  *   and the cloth bellies out towards Sora where her face is, breathing. Go near and the
  *   shadow draws back off it. Go round: nobody, the lamp, the grass.
- * - The loudspeakers lose their power with the bulb (POWER): the horns hum and fall
- *   quiet, and the bulb stays weak for the rest of the night. (No chant plays in Episode 1.)
+ * - The loudspeakers lose their power with the bulb (POWER): the funeral Smot chanting from
+ *   the courtyard horns sags and falls quiet, and the bulb stays weak for the rest of the night.
  */
 export class VigilWrongness {
   private time = 0;
@@ -96,7 +97,7 @@ export class VigilWrongness {
   } | null = null;
   /** A sound of the vigil's own (VillageHorrorDirector). */
   sound: (
-    kind: "woodCreak" | "panelTap" | "lockClick" | "doorPound",
+    kind: "woodCreak" | "panelTap" | "lockClick" | "doorPound" | "powerCut",
     at: Vector3,
     volume: number,
   ) => void = () => {};
@@ -220,6 +221,20 @@ export class VigilWrongness {
   /** The loudspeakers are dead for the night with the power. */
   get speakersDead(): boolean {
     return this.powerAt >= 0 || this.game.flags.get("ep1.haunt.speakers", false);
+  }
+
+  /**
+   * Power reaching the courtyard funeral horn loudspeakers (1 = live, fluttering down to 0
+   * over `POWER.sag` seconds as the generator fails, 0 = dead for the rest of the night).
+   */
+  get speakerPower(): number {
+    if (this.powerAt >= 0) {
+      const since = this.time - this.powerAt;
+      if (since >= POWER.sag) return 0;
+      const decay = Math.max(0, 1 - since / POWER.sag);
+      return Math.max(0, Math.min(1, decay * bulbSag(since)));
+    }
+    return this.game.flags.get("ep1.haunt.speakers", false) ? 0 : 1;
   }
 
   update(dt: number, sora: Vector3): void {
@@ -1255,10 +1270,11 @@ export class VigilWrongness {
   }
 
   // ------------------------------------------------------------------ the power
-  /** The power sags: the hanging funeral bulb dims and stays weak. */
+  /** The power sags: the hanging funeral bulb dims and the horn loudspeakers die out. */
   cutPower(): void {
     if (this.powerAt >= 0) return;
     this.powerAt = this.time;
+    this.sound("powerCut", SPEAKERS, 0.56);
   }
 
   private stepPower(t: number): void {

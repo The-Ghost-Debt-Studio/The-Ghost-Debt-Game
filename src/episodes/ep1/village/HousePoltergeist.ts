@@ -452,7 +452,9 @@ export class HousePoltergeist {
         if (nextStep === 0) {
           this.villageAudio?.play("ghostApproachHouse", at, 0.88, 1.0);
         } else if (nextStep % 2 === 1) {
-          this.villageAudio?.play("woodCreak", at, 0.82);
+          this.villageAudio?.play("ghostStepWood", at, 0.86, 0.94 + Math.random() * 0.12);
+        } else {
+          this.villageAudio?.play("woodCreak", at, 0.82, 0.92 + Math.random() * 0.14);
         }
         // Fine ceiling dust sifting down from the rafters overhead
         this.emitDust(new Vector3(at.x, HOUSE_FLOOR - 0.18, at.z), 26);

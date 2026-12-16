@@ -27,7 +27,8 @@ export const INCENSE_SECONDS = 11 * 60;
 /** Incense left at the two warnings (A1-10: "the tent dims, whispers rise"). */
 const INCENSE_WARNINGS: [number, number] = [0.25, 0.1];
 /** Out this long through neglect costs the respect point (Beat Sheet, section 7). */
-const NEGLECT_SECONDS = 60;
+export const INCENSE_NEGLECT_SECONDS = 60;
+const NEGLECT_SECONDS = INCENSE_NEGLECT_SECONDS;
 /** Between two reminders to read or fill the lamp: held up, they hid every other prompt. */
 const NUDGE_SECONDS = 120;
 /** A second box of matches on the kitchen table (Beat Sheet, section 5: "10 + 10"). */
@@ -59,6 +60,10 @@ interface Burner {
 export class Vigil {
   readonly lamp: Lamp;
   readonly incense: Upkeep;
+  /** Fired right as Sora begins striking a match to relight the corner incense. */
+  onIncenseLightingStart: (() => void) | null = null;
+  /** Fired the moment fresh corner incense catches flame and restores the vigil boundary. */
+  onIncenseRenewed: (() => void) | null = null;
   private held: HeldLamp | null = null;
 
   /** The lamp in Sora's hand, for lights that must leave it alone. */
@@ -113,8 +118,12 @@ export class Vigil {
     game.bus.on("upkeep:warning", ({ id, stage }) => {
       // Hiding or hunted, she has other worries than where the incense is kept.
       const calm = !game.hiding && !game.threatActive;
-      if (id === "incense" && stage === 1 && calm && !game.inventory.has("incense"))
-        game.hints.show("note.needIncense", 6);
+      if (id === "incense" && stage === 1 && calm) {
+        game.hints.show(
+          game.inventory.has("incense") ? "note.incenseLowHeld" : "note.needIncense",
+          6,
+        );
+      }
     });
     const signal = this.abort.signal;
     window.addEventListener("keydown", (e) => this.onKey(e), { signal });
@@ -212,9 +221,15 @@ export class Vigil {
     this.time += dt;
     this.lamp.update(dt);
     if (!this.lamp.burning) this.raising = false;
+    // Pause the vigil burn during cutscenes, close-up puzzles, reading, and active threats so
+    // players are never unfairly punished for taking time to read notes or solve a puzzle.
     if (
       game.flags.get("ep1.vigil.started", false) &&
-      !game.flags.get("ep1.ritual.tokenPlaced", false)
+      !game.flags.get("ep1.ritual.tokenPlaced", false) &&
+      !game.flags.get("ep1.seal1.broken", false) &&
+      !game.cutscene &&
+      !game.threatActive &&
+      !game.paused
     )
       this.incense.update(dt);
     const flame = this.lamp.flame(this.time) * this.lights.wick;
@@ -246,7 +261,7 @@ export class Vigil {
       }
     }
     const warning = this.incense.alive ? this.incense.warning : 3;
-    this.lights.tentLevel = [1, 0.9, 0.75, 0.55][warning];
+    this.lights.tentLevel = [1, 0.9, 0.72, 0.36][warning];
     if (
       !this.incense.alive &&
       !game.flags.get("ep1.ritual.tokenPlaced", false) &&
@@ -297,6 +312,22 @@ export class Vigil {
   /** Sora is holding the lamp up (right mouse). */
   get lampRaised(): boolean {
     return this.raising;
+  }
+
+  /** Seconds remaining before the four corner incense sticks burn out (0 when out). */
+  get incenseRemainingSeconds(): number {
+    return this.incense.remainingSeconds;
+  }
+
+  /** Seconds remaining in the 60 s neglect grace window once the corner incense burns out. */
+  get incenseGraceRemainingSeconds(): number {
+    if (
+      this.incense.alive ||
+      this.game.flags.get("ep1.incense.scripted", false) ||
+      this.game.flags.get("ep1.incense.neglected", false)
+    )
+      return 0;
+    return Math.max(0, NEGLECT_SECONDS - this.incense.outFor);
   }
 
   /** The lamp for a checkpoint save. */
@@ -474,11 +505,13 @@ export class Vigil {
     if (this.incense.alive && this.incense.fraction > 0.5)
       return game.hints.show("note.stillBurning", 3);
     if (!game.inventory.has("incense")) return game.hints.show("note.needIncense", 4);
+    this.onIncenseLightingStart?.();
     if (!(await this.strikeMatch())) return;
     game.inventory.remove("incense");
     this.incense.renew();
     this.snuffed.clear();
     game.flags.set("ep1.incense.scripted", false);
+    this.onIncenseRenewed?.();
     game.hints.performed("hint.incense");
   }
 

@@ -637,13 +637,10 @@ await weave("al_photo", 768, 1024, 0.9, async () => {
   const W = 768;
   const H = 1024;
   const M = 58;
-  // The print itself, its colour noise taken out, smaller inside the card.
-  const print = await sharp("art-source/textures/ep1/T_ep1_photo_sok_blue_BC.png")
+  // Authentic 1920s monochrome Khmer portrait of Uncle Sok mounted inside the aged studio card.
+  const print = await sharp("art-source/textures/ep1/T_ep1_photo_sok_BC.png")
     .removeAlpha()
-    .extract({ left: 46, top: 20, width: 676, height: 862 })
-    .median(3)
     .resize(W - M * 2, H - M * 2, { fit: "fill", kernel: "lanczos3" })
-    .sharpen({ sigma: 1.1 })
     .raw()
     .toBuffer();
   const grain = noise(701, 400, 520);
@@ -669,16 +666,11 @@ await weave("al_photo", 768, 1024, 0.9, async () => {
     if (inside) {
       const at = (y * (W - M * 2) + x) * 3;
       c = [print[at], print[at + 1], print[at + 2]];
-      // The cut-out stopped short of the corner: carry the dark coat down into it.
-      if (u > 0.72 && v > 0.86) c = blend(c, [52, 50, 50], smooth(18, 60, c[2] - c[0]));
-      // Only the backdrop was ever coloured; the man himself is silver gone warm.
-      const grey = lum(c);
-      c = blend(c, [grey * 1.05, grey, grey * 0.88], 0.95 - 0.72 * smooth(14, 60, c[2] - c[0]));
-      c = c.map((k) => (k - 118) * 1.05 + 100 + (grain(u, v) - 0.5) * 13);
-      c = blend(c, [150, 140, 112], smooth(0.4, 0.8, fade(u, v)) * 0.22);
+      c = c.map((k) => k + (grain(u, v) - 0.5) * 8);
+      c = blend(c, [150, 140, 112], smooth(0.4, 0.8, fade(u, v)) * 0.14);
       // Old prints silver and pale at the edge.
-      const pale = 1 - smooth(0, 46, rim + (silver(u, v) - 0.5) * 40);
-      c = blend(c, [158, 152, 132], pale * 0.5);
+      const pale = 1 - smooth(0, 40, rim + (silver(u, v) - 0.5) * 34);
+      c = blend(c, [162, 154, 134], pale * 0.42);
       z += 0.9 - creases[i] * 0.9;
     } else {
       c = blend([158, 140, 104], [136, 114, 78], smooth(0.35, 0.8, tide(u + 0.3, v)));
