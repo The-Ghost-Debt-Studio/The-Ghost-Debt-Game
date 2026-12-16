@@ -229,6 +229,7 @@ describe("the rice barn's part of the hunt", () => {
   });
 
   it("lets Sora hide safely inside the barn locker (H3) with lamp off, and catches her if lamp is lit or she gasps", () => {
+    expect(HUNT_HIDES.map((h) => h.id)).toEqual(["H3"]);
     const h3 = HUNT_HIDES[0];
     const front = h3.at.add(new Vector3(Math.sin(h3.yaw) * 1.1, 0, Math.cos(h3.yaw) * 1.1));
     expect(arenaAt(front)?.id).toBe("barn");

@@ -12,20 +12,20 @@ import { tintFromHex, type GradeParams } from "@/render/grade";
  */
 export const VILLAGE_NIGHT: Look = {
   ...NIGHT_LOOK,
-  baseExposure: 1.52,
-  maxExposure: 2.35,
+  baseExposure: 1.66,
+  maxExposure: 2.62,
   fogDensity: 0.028,
-  // Deep monsoon indigo-slate mist so silhouettes read against darkness without washing out the yard.
-  fogAmbient: [0.014, 0.02, 0.032],
-  clearColor: [0.007, 0.01, 0.016],
+  // Balanced monsoon indigo-slate mist: readable paths and silhouettes without washing out the night.
+  fogAmbient: [0.018, 0.025, 0.039],
+  clearColor: [0.009, 0.013, 0.02],
   // Barely there: the sky's light casts no shadows, so any more turns the leaves daylight
   // green and washes out the blue night vision. The night was judged while most meshes had
   // no light slot left for the sky; at the 0.42 set then, now that it reaches them all, the
   // paths were 1.5 to 2.5 times as bright (December 2026).
   skyIntensity: 0.04,
-  moonIntensity: 0.2,
-  nightSightRange: 5.4,
-  nightSightIntensity: 1.45,
+  moonIntensity: 0.24,
+  nightSightRange: 6.3,
+  nightSightIntensity: 1.75,
 };
 
 /** Shut in a wardrobe, looking out between its slats: the room before her, dim but whole. */
@@ -39,11 +39,11 @@ export const SLATS = { sightRange: 7.5, sight: 2.6, exposure: 1.35 } as const;
  */
 export const LAMP_OUT = {
   /** How far (m) shapes still show about her. */
-  sightRange: 2.9,
+  sightRange: 3.15,
   /** Of the night sight's strength, the share left. */
-  sight: 0.42,
+  sight: 0.46,
   /** The eye's exposure against the lamplit one. */
-  exposure: 0.8,
+  exposure: 0.83,
 } as const;
 
 /**

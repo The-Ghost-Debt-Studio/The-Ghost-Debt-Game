@@ -31,27 +31,27 @@ export const ANCESTORS = [
     x: -12,
     z: 6.5,
     inscription:
-      "Chea · 1840–1910. Even in the hungry season, Father kept a little rice for his children.",
+      "Chea · 1840–1910. Even when there was no food, Father saved a little rice for his children.",
   },
   {
     id: "wife",
     name: "Chea’s wife",
     item: "lotus",
-    offering: "Lotus bud",
+    offering: "Lotus flower",
     x: 12,
     z: 3,
     inscription:
-      "Beside Chea rests his wife. She tended the lotus pond; her hands always smelled of its flowers.",
+      "Next to Chea rests his wife. She cared for the lotus pond, and her hands always smelled of flowers.",
   },
   {
     id: "chhun",
     name: "Chhun",
     item: "water",
-    offering: "Sanctified water",
+    offering: "Blessed water",
     x: -12,
     z: -7.5,
     inscription:
-      "Chhun · 1867–1911. The boatman carried clean water to those too weak to reach the river.",
+      "Chhun · 1867–1911. The boatman brought clean water to people too weak to walk to the river.",
   },
   {
     id: "kanha",
@@ -61,7 +61,7 @@ export const ANCESTORS = [
     x: 12,
     z: -11,
     inscription:
-      "Kanha · 1896–1925. She fed the sick before she ate. A bowl of rice waited by every bed.",
+      "Kanha · 1896–1925. She fed the sick before she ate. A bowl of rice waited beside every bed.",
   },
 ] as const;
 export type AncestorId = (typeof ANCESTORS)[number]["id"];
@@ -78,23 +78,23 @@ export const MIRROR_CLUES = [
 export const NOTES = {
   monk: {
     title: "Sophal’s letter · 1912",
-    text: "Yay Mey brought Chea’s silver betel box today. It was filled with earth when the guardian returned it. She asked that it stay here until the one whose name is written comes to claim it. Sok came last year; I refused him. A younger man in a town suit asked about it this evening.",
+    text: "Yay Mey brought Chea’s silver betel box today. It was full of dirt when the spirit gave it back. She asked me to keep it here until the person whose name is written comes for it. Sok came last year, and I said no. A young man in a city suit asked about it tonight.",
   },
   hall_0: {
-    title: "A villager’s account",
-    text: "Chea said he wanted his children spared. But he spoke of land too, of never bowing his head before a rich man again. We heard both wishes beneath that tree. The family remembers the first. The village remembers the second.",
+    title: "A villager’s story",
+    text: "Chea said he wanted to save his children. But he also asked for land, so he would never have to bow to a rich man again. We heard both wishes under that tree. His family remembers the first wish. The village remembers the second.",
   },
   hall_1: {
-    title: "Pchum Ben mural",
-    text: "The painted figures offer food to the hungry dead. No one laughs at them or takes their share. The living keep the names of those who came before. Below the painting, a faded hand has drawn four flowers like those on the family stupas.",
+    title: "Pchum Ben wall painting",
+    text: "The painted people give food to the hungry dead. Nobody laughs at them or takes their food. The living remember the names of those who died. Under the painting, someone drew four flowers like the ones on the family stupas.",
   },
   library_0: {
     title: "Chea’s confession",
-    text: "I asked that my children live, and that our line never know poverty again. I told myself the second wish was only another way of making the first. But I knew the weight of the silver box before I offered it.",
+    text: "I asked for my children to live, and for our family never to be poor again. I told myself the second wish was just to help the first. But I knew how heavy that silver box was before I gave it.",
   },
   library_1: {
-    title: "Record of Sok’s visit",
-    text: "1931. Sok asked to remove his grandfather’s box. He knew the seal but could not open it. Only the named may break a seal. Before he left, he asked whether a physician could change a name in a birth register. The monk did not answer.",
+    title: "Note about Sok’s visit",
+    text: "1931. Sok asked to take his grandfather’s box. He knew about the seal, but he could not open it. Only the named person can break a seal. Before he left, he asked if a doctor could change a name in a birth book. The monk did not answer.",
   },
 } as const;
 export type NoteId = keyof typeof NOTES;
@@ -102,27 +102,27 @@ export type NoteId = keyof typeof NOTES;
 export const EP2_ITEMS = {
   blessed_thread: {
     name: "Blessed white thread",
-    note: "From Venerable Sophal. Keep it for the last night.",
+    note: "From Monk Sophal. Keep it safe for the last night.",
   },
   rice: { name: "Rice balls", note: "{n} portions. For the family stupas." },
-  lotus: { name: "Lotus bud", note: "For Chea’s wife." },
-  water: { name: "Sanctified water", note: "For Chhun." },
+  lotus: { name: "Lotus flower", note: "For Chea’s wife." },
+  water: { name: "Blessed water", note: "For Chhun." },
   clay_bowl: {
     name: "Empty clay bowls",
-    note: "{n} distractions · G to throw. Keep the rice for the dead.",
+    note: "{n} bowls · Press G to throw. Save the rice for the dead.",
   },
-  family_record: { name: "Family record", note: "Chea’s plea and the cost of the land." },
+  family_record: { name: "Family paper", note: "Chea’s wish and the real price of the land." },
   silver_betel_box: {
     name: "Silver Betel Box",
-    note: "The second seal. Still filled with old earth.",
+    note: "The second seal. Still full of old dirt.",
   },
   silver_inlay: {
-    name: "Silver inlay",
-    note: "The second broken seal. Keep it for the final night.",
+    name: "Silver piece",
+    note: "Left from the second broken seal. Keep it for the last night.",
   },
   clinic_photo: {
     name: "Tonle Sap clinic · 1920",
-    note: "Uncle Sok, and my mother. She is pregnant.",
+    note: "Uncle Sok and my mother. She is having a baby.",
   },
 };
 

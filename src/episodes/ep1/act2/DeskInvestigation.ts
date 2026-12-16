@@ -25,7 +25,7 @@ import { inFuneralRoom } from "../data/funeral";
 export class DeskInvestigation {
   readonly progress: DeskProgress;
   readonly reader = new DocumentReader(JOURNAL_B, {
-    en: "Uncle Sok’s Final Instructions",
+    en: "Uncle Sok’s Last Notes",
     km: "កំណត់ត្រាចុងក្រោយរបស់ពូសុខ",
   });
   private readonly sounds = new Map<string, StaticSound>();

@@ -40,6 +40,7 @@ import { poseClock, type HallClock } from "./HallClock";
 import { HallClockScreen } from "./HallClockScreen";
 import { GateLockScreen } from "./GateLockScreen";
 import { VillagePuzzleUi } from "./VillagePuzzleUi";
+import { WellAbyss } from "./WellAbyss";
 
 export interface PuzzleHorrorCallbacks {
   onBarberRadioSilenced?: (shopPos: Vector3) => void;
@@ -67,11 +68,11 @@ export class VillagePuzzles {
   readonly well = new WellMechanism();
   private readonly ui = new VillagePuzzleUi();
   private readonly wardGuideReader = new DocumentReader(WARD_GUIDE_DOC, {
-    en: "Monks’ Ward Offering Note",
+    en: "Monks’ Offering Note",
     km: "កំណត់ត្រាការពាររបងរបស់លោកសង្ឃ",
   });
   private readonly shrineSlipReader = new DocumentReader(SHRINE_OFFERING_SLIP_DOC, {
-    en: "Scorched Offering Slip · 1920",
+    en: "Burnt Offering Note · 1920",
     km: "សំបុត្រថ្វាយដែលឆេះខ្លោច · ១៩២០",
   });
   private lockScreen: GateLockScreen | null = null;
@@ -106,6 +107,7 @@ export class VillagePuzzles {
   private gateDigits: [number, number, number] = [0, 0, 0];
   private wellSweepAngle = 0;
   private wellRig: WellRigHandles | null = null;
+  private wellAbyss: WellAbyss | null = null;
   private wellPendulumNode: TransformNode | null = null;
   private wellWaterBowlNode: TransformNode | null = null;
   private wellDripTimer = 0;
@@ -251,7 +253,7 @@ export class VillagePuzzles {
                 : 0;
       this.wellSweepAngle += (targetProgress - this.wellSweepAngle) * Math.min(1, dt * 4.5);
       this.wellRig.sweepNode.position.y = 1.18 - this.wellPos.y - this.wellSweepAngle * 0.14;
-      const bucketY = 0.34 + this.wellSweepAngle * 0.78;
+      const bucketY = 0.22 + this.wellSweepAngle * 0.9;
       this.wellRig.bucketNode.position.y = bucketY;
 
       // Connect taut haul rope cleanly all the way up to the real GLB bamboo sweep tip (world Y = 3.235)
@@ -278,6 +280,14 @@ export class VillagePuzzles {
           drop.position.y = -0.17 - cycle * cycle * 0.56;
         }
       }
+    }
+
+    if (this.wellAbyss) {
+      this.wellAbyss.update(
+        g.camera.globalPosition,
+        this.vigil.lamp.state === "open",
+        g.flags.get(CHANTHOU_FLAGS.appeased, false),
+      );
     }
 
     // Tick the brick well tug tension window & update diegetic HUD bar
@@ -495,6 +505,7 @@ export class VillagePuzzles {
     const wx = -9.6;
     const wz = 32.92;
     this.wellPos = new Vector3(wx, this.groundAt(wx, wz), wz);
+    this.wellAbyss = new WellAbyss(g.scene, -9.5, this.groundAt(-9.5, 33.0), 33.0);
     const wellRopeTopLocal = 3.235 - this.wellPos.y;
     const wellBasketLocal: [number, number, number] = [
       -12.27 - wx,
@@ -702,7 +713,7 @@ export class VillagePuzzles {
     g.interaction.remove("interact_village_gate_lock");
     const at = new Vector3(PUZZLE_SPOTS.gate[0], g.player.feet.y + 1, PUZZLE_SPOTS.gate[1]);
     this.villageAudio?.play("gateOpen", at, 0.95);
-    this.callbacks.onMilestoneClock?.("23:45", "The Farmstead");
+    this.callbacks.onMilestoneClock?.("23:45", "The Farm");
     this.say("E1-V08-GATE-OPEN");
     void this.saveProgress();
   }
@@ -805,7 +816,7 @@ export class VillagePuzzles {
         Math.PI,
       );
       this.callbacks.onFenceWardSnapped?.(at);
-      this.callbacks.onMilestoneClock?.("23:45", "Compound Grounds");
+      this.callbacks.onMilestoneClock?.("23:45", "House Yard");
       this.say("E1-V07-FENCE-SNAP", { interrupt: true, delaySeconds: 0.95 });
       void this.saveProgress();
       return;
@@ -968,6 +979,10 @@ export class VillagePuzzles {
         this.villageAudio?.play("wellSplash", this.wellPos, 0.92);
         this.villageAudio?.play("lockOpen", this.wellPos, 0.72);
         this.say("E1-V20-WELL-HAULED", { delaySeconds: 0.85 });
+        this.say("E1-CH-WELL-WHISPER", {
+          position: new Vector3(-9.5, 0.25, 33.0),
+          volume: 0.88,
+        });
         void this.saveProgress();
       }
       return;
@@ -1114,7 +1129,7 @@ export class VillagePuzzles {
             const announceSolved = () => {
               if (total >= WARD_STATIONS.length) {
                 this.villageAudio?.play("clockChime", stPos, 0.72);
-                this.callbacks.onMilestoneClock?.("00:30", "The Three Wards");
+                this.callbacks.onMilestoneClock?.("00:30", "The Three Shrines");
                 this.say("E1-V29-WARD-ALL");
               } else {
                 this.say(total === 1 ? "E1-V27-WARD-1" : "E1-V28-WARD-2");
@@ -1217,7 +1232,7 @@ export class VillagePuzzles {
               this.say("E1-V33-CLOCK-CURSED", { interrupt: true, delaySeconds: 1.35 });
             } else if (outcome === "solved") {
               g.flags.set("ep1.puzzle.clock.solved", true);
-              this.callbacks.onMilestoneClock?.("01:00", "The First Watch");
+              this.callbacks.onMilestoneClock?.("01:00", "The First Night Watch");
               this.say("E1-V34-CLOCK-OPEN");
               void this.saveProgress();
             }
@@ -1248,7 +1263,7 @@ export class VillagePuzzles {
       g.flags.get("ep1.pickup.interact_well_water_bowl", false) || g.inventory.has("well_water");
     if (gotPendulum && gotWater && !g.flags.get("ep1.puzzle.well.complete", false)) {
       g.flags.set("ep1.puzzle.well.complete", true);
-      this.callbacks.onMilestoneClock?.("00:00", "Midnight Watch");
+      this.callbacks.onMilestoneClock?.("00:00", "Midnight");
     }
     void this.saveProgress();
   }
@@ -1450,6 +1465,7 @@ export class VillagePuzzles {
     this.barberRadioRig?.dialLight.dispose();
     for (const c of this.colliders) this.removeCollider(c);
     for (const entry of this.stationVisuals.values()) entry.light.dispose();
+    this.wellAbyss?.dispose();
     for (const n of this.nodes) n.dispose();
     this.models.dispose();
   }

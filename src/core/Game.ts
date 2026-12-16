@@ -1337,7 +1337,7 @@ export class Game {
         enabled: true,
         perform: () =>
           this.openSatchelDocument("sok_journal_b", JOURNAL_B, {
-            en: "Uncle Sok’s Final Instructions",
+            en: "Uncle Sok’s Last Notes",
             km: "កំណត់ត្រាចុងក្រោយរបស់ពូសុខ",
           }),
       };
@@ -1359,7 +1359,7 @@ export class Game {
         enabled: true,
         perform: () =>
           this.openSatchelDocument("household_tally", HOUSEHOLD_TALLY_DOC, {
-            en: "Household Account Book · 1920",
+            en: "House Record Book · 1920",
             km: "សៀវភៅបញ្ជីផ្ទះ · ១៩២០",
           }),
       };
@@ -1425,21 +1425,21 @@ export class Game {
   ): NotebookSnapshot {
     const last = this.checkpoints.last;
     const checkpoint = last
-      ? `Last checkpoint: ${String(last.flags["checkpoint.location"] ?? last.checkpoint)} · ${last.clock}`
+      ? `Last save: ${String(last.flags["checkpoint.location"] ?? last.checkpoint)} · ${last.clock}`
       : this.flags.get("ep1.checkpoint", "CP0") === "CP0"
-        ? "Your first checkpoint will be recorded at the writing desk."
-        : "Save at the spirit house beyond the front-right corner of the compound fence. Reach it from the front gate.";
+        ? "Your first save happens at the writing desk."
+        : "Save at the spirit house outside the front-right corner of the fence. Walk there from the front gate.";
     if (this.episode === 3)
       return villageNotebook(
         new VillageProgress(this.flags, this.inventory),
         this.player?.feet ?? Vector3.Zero(),
-        last?.episode === 3 ? checkpoint : "The next checkpoint is at Pa Lok’s raft.",
+        last?.episode === 3 ? checkpoint : "The next save spot is at Pa Lok’s raft.",
       );
     if (this.episode === 2)
       return pagodaNotebook(
         new PagodaProgress(this.flags, this.inventory),
         this.player?.feet ?? Vector3.Zero(),
-        last?.episode === 2 ? checkpoint : "The next checkpoint is at Sophal’s kuti.",
+        last?.episode === 2 ? checkpoint : "The next save spot is at Sophal’s room.",
       );
     return buildNotebookContent(
       this.flags,

@@ -112,8 +112,6 @@ export const HUNT_OBSTACLES: GroundObstacle[] = [
   ...JARS.filter(({ at }) => at.y < 0.5).map(({ at }) => post(at.x, at.z, 0.36)),
   // The rear stairs (stilt_house.STAIR_HOLE), too low to pass under.
   { minX: -3.2, maxX: -2.3, minZ: -33.8, maxZ: -30.1 },
-  // Under-house slatted hiding locker (H4) footprint.
-  { minX: 5.36, maxX: 6.44, minZ: -33.7, maxZ: -32.8 },
 ];
 
 /** The barn's floor: the grain bins along the north wall, the sacks along the south, the loft ladder, the baskets, its jars. */
@@ -131,10 +129,9 @@ export const BARN_OBSTACLES: GroundObstacle[] = [
   ...JARS.filter(({ at }) => at.y > 0.5).map(({ at }) => post(at.x, at.z, 0.36)),
 ];
 
-/** Physical slatted-teak hiding lockers for Act III (one inside the rice barn, one under the house). */
+/** Physical slatted-teak hiding locker for Act III (inside the rice barn). */
 export const HUNT_HIDES = [
   { id: "H3", at: new Vector3(-27.18, BARN_FLOOR, -20.02), yaw: Math.PI },
-  { id: "H4", at: new Vector3(5.9, 0, -33.25), yaw: 0 },
 ] as const;
 
 export const HOUSE_ARENA: HuntArena = {

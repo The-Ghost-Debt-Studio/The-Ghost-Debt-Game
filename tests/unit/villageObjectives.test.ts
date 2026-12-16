@@ -134,7 +134,7 @@ describe("villageObjectives", () => {
       lampOil: 0.8,
       incenseWarning: 0,
     });
-    expect(ledger[0].text).toContain("1920 ledger");
+    expect(ledger[0].text).toContain("1920 record book");
     expect(ledger[1].done).toBe(false); // wash bucket
     expect(ledger[2].done).toBe(false); // lacquer box
     expect(

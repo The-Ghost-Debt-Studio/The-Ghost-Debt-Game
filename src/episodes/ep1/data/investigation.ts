@@ -1,23 +1,23 @@
 /** Episode 1 Script, A2-03–05. Sok's hidden wall journal in easy-to-understand English & Khmer. */
 export const JOURNAL_A = [
   {
-    title: "To Whoever Keeps My Vigil",
+    title: "To Whoever Watches My Funeral",
     titleKm: "ជូនអ្នកដែលនៅចាំយាមសពរបស់ខ្ញុំ",
-    text: "In the famine year of 1910, my grandfather Chea walked into the deep forest shrine carrying our family’s silver betel box. The village was starving, and his children were dying. He came home with the box filled with forest earth — and a blood promise to the guardian spirit (Neak Ta).",
+    text: "In the starving year of 1910, my grandfather Chea walked into the deep forest shrine with our family’s silver betel box. The village had no food, and his children were dying. He came home with the box full of forest dirt — and a blood promise to the land spirit (Neak Ta).",
     textKm:
       "នៅឆ្នាំទុរ្ភិក្ស ១៩១០ ជីតា «ជា» របស់ខ្ញុំបានកាន់ប្រអប់ស្លាប្រាក់របស់គ្រួសារ ដើរចូលទៅខ្ទមអ្នកតាក្នុងព្រៃជ្រៅ។ ពេលនោះភូមិទាំងមូលកំពុងអត់ឃ្លាន ហើយកូនៗរបស់គាត់ជិតស្លាប់អស់។ គាត់ត្រឡប់មកផ្ទះវិញ ជាមួយដីព្រៃពេញប្រអប់ និងពាក្យសន្យាដូរជីវិតជាមួយអ្នកតា។",
   },
   {
     title: "The Four Payments",
     titleKm: "ជីវិតទាំងបួនដែលត្រូវសង",
-    text: "We were saved. Our family received land, rice, and this house. In return, the guardian comes to claim one life from each generation — four lives in total.\n\nFirst Grandfather Chea, within days (1910). Next my father Chhun, the following year (1911). Then my sister Kanha — your mother — drowned in 1920 while I held her hand and could not pull her free. Three have been paid. One name remains.",
+    text: "We were saved. Our family got land, rice, and this house. In return, the spirit comes to take one life from each generation — four lives in all.\n\nFirst Grandfather Chea, just days later (1910). Next my father Chhun, the next year (1911). Then my sister Kanha — your mother — drowned in 1920 while I held her hand and could not save her. Three have been paid. One name is left.",
     textKm:
       "គ្រួសារយើងត្រូវបានសង្គ្រោះ ទទួលបានដីធ្លី ស្រូវអង្ករ និងផ្ទះនេះ។ ជាថ្នូរ អ្នកតានឹងមកយកជីវិតមនុស្សម្នាក់ក្នុងមួយជំនាន់ — សរុបបួនជីវិត។\n\nទីមួយគឺជីតាជា តែប៉ុន្មានថ្ងៃក្រោយមក (១៩១០)។ ទីពីរគឺឪពុកឈុន នៅឆ្នាំបន្ទាប់ (១៩១១)។ ទីបីគឺប្អូនស្រីកញ្ញា — ម្ដាយរបស់ក្មួយ — លង់ទឹកនៅឆ្នាំ ១៩២០ ទាំងខ្ញុំកាន់ដៃគាត់ជាប់តែជួយមិនបាន។ សងអស់បីនាក់ហើយ នៅសល់តែឈ្មោះចុងក្រោយមួយទៀត។",
   },
   {
     title: "Five Seals Along the River",
     titleKm: "ត្រាទាំងប្រាំតាមដងទន្លេ",
-    text: "The elders, the monks, and the old palm-leaf manuscripts all say the same thing: the pact is bound by five seals placed along the river. If the fourth named heir breaks all five seals before the seventh night ends, the ghost debt can finally be ended.\n\nListen to my gramophone recording here in the study. I locked the clear playback behind a 4-digit cipher (I · II · III · IV) — I chalked all four signs across the walls of this study so no stranger would guess it. Shine your lamp around the room, read marks I to IV, and enter the code on the gramophone.",
+    text: "The elders, the monks, and the old temple books all say the same thing: this promise is held by five seals placed along the river. If the fourth family member breaks all five seals before the seventh night ends, the ghost debt will finally stop.\n\nListen to my record player here in the study. I locked the clear playback with a 4-number code (I · II · III · IV). I carved all four signs onto the walls of this room so no stranger could guess it. Shine your lamp around the room, read marks I to IV, and enter the code on the record player.",
     textKm:
       "ចាស់ទុំ ព្រះសង្ឃ និងសាស្ត្រាស្លឹករឹតចាស់ៗ សុទ្ធតែប្រាប់ដូចគ្នាថា កិច្ចសន្យានេះត្រូវបានចងភ្ជាប់ដោយត្រាចំនួនប្រាំតាមដងទន្លេ។ បើអ្នកដែលមានឈ្មោះទីបួនអាចបំបែកត្រាទាំងប្រាំមុនផុតយប់ទីប្រាំពីរ បំណុលខ្មោចនេះនឹងត្រូវបញ្ចប់ជាស្ថាពរ។\n\nស្ដាប់ថាសម៉ាស៊ីនចាក់សំឡេងរបស់ពូនៅក្នុងបន្ទប់នេះចុះ។ ពូបានចាក់សោសំឡេងច្បាស់ដោយលេខសម្ងាត់ ៤ ខ្ទង់ (I · II · III · IV) — ពូបានគូសសញ្ញាទាំងបួនដោយដីសនៅលើជញ្ជាំងបន្ទប់នេះ។ បំភ្លឺចង្កៀងមើលជុំវិញជញ្ជាំង អានសញ្ញាពី I ដល់ IV ហើយបញ្ចូលលេខសម្ងាត់នៅលើម៉ាស៊ីនចាក់ថាស។",
   },
@@ -25,10 +25,10 @@ export const JOURNAL_A = [
 
 /** English subtitles; each paragraph follows the duration of its Khmer voice recording. */
 export const SOK_RECORDING = [
-  "If this is playing, then I am dead, and you are the one keeping my vigil. Listen to me.",
-  "In 1910 my grandfather, Chea, made a bargain with the guardian of the land. Our lives, and a fortune, for a price: one of us from each generation. Four lives. Three have been paid. My father. My sister.",
-  "On the seventh night after my death, it will come to collect what is owed. Break the seals before then. There are five. The first is in my chest. Its key I gave to the water jars below the house. The key to my desk is where the ancestors keep watch.",
-  "I tried to begin. If you are hearing this, I failed. Forgive me. Forgive me for all of it.",
+  "If this is playing, then I am dead, and you are watching my funeral tonight. Listen to me.",
+  "In 1910 my grandfather, Chea, made a deal with the land spirit. Our lives and wealth, for a price: one of us from each generation. Four lives. Three have been paid. My father. My sister.",
+  "On the seventh night after my death, it will come to take what is owed. Break the seals before then. There are five. The first is in my chest. I hid its key in the water jars under the house. My desk key is where the family watches.",
+  "I tried to start. If you are hearing this, I failed. Forgive me. Forgive me for all of it.",
 ] as const;
 
 export const GOVERNOR = { min: 60, max: 90, correct: 78, initial: 64, holdSeconds: 1.8 } as const;
@@ -76,7 +76,7 @@ export const SOK_WALL_CLUES: readonly SokWallClueSpec[] = [
     roman: "III",
     digit: "1",
     motif: "heir",
-    caption: "ONE HEIR LEFT",
+    caption: "ONE LEFT",
     // North wall right of the bedroom doorway (facing +Z into the room)
     position: [6.45, 3.98, -27.32],
     yaw: Math.PI,

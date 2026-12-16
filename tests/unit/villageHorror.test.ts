@@ -165,10 +165,10 @@ describe("EpisodeClockState", () => {
 
     flags.set("ep1.clock", "01:00");
     const m = clock.pollMilestone();
-    expect(m).toEqual({ time: "01:00", label: "The First Watch" });
+    expect(m).toEqual({ time: "01:00", label: "The First Night Watch" });
     expect(clock.pollMilestone()).toBeNull();
 
-    expect(clock.advance("02:00")).toEqual({ time: "02:00", label: "Beneath the Stilts" });
+    expect(clock.advance("02:00")).toEqual({ time: "02:00", label: "Under the House" });
     expect(clock.advance("02:00")).toBeNull();
 
     clock.triggerGlitch(5);

@@ -229,7 +229,7 @@ async function journey(game: Game, act: DrownedVillage): Promise<void> {
   // Explicit test inputs, including the safe's real dial actions; no production state gate is bypassed.
   act.view.show = (title, _paragraphs, buttons) => {
     // Hold credits after the archive write; do not navigate or download during a test.
-    if (title === "The Unbroken Debt") return new Promise<number>(() => undefined);
+    if (title === "The Ghost Debt") return new Promise<number>(() => undefined);
     if (buttons.some((b) => b.startsWith("Turn dial"))) {
       const at = act.progress.dials.findIndex((v, i) => v !== SAFE_CODE[i]);
       return Promise.resolve(at < 0 ? 4 : at);

@@ -12,9 +12,7 @@ it("keeps the objective live while retaining historical instructions as notes", 
     inventory = new Inventory();
   flags.load({ "ep1.checkpoint": "CP1", "ep1.act2.started": true });
   const content = model(flags, inventory, ["SB-02"]);
-  expect(content.entries.find((e) => e.id === "live:objective")?.heading).toBe(
-    "Investigate Sok’s room",
-  );
+  expect(content.entries.find((e) => e.id === "live:objective")?.heading).toBe("Search Sok’s room");
   expect(content.entries.find((e) => e.id === "SB-02")?.section).toBe("notes");
   expect(
     content.entries.filter((e) => e.section === "now").every((e) => e.id.startsWith("live:")),
@@ -76,7 +74,7 @@ it("shows the farm north up with the player where the world has them, the house 
     map.shapes.find((s) => s.kind === "label" && s.text === text) as { x: number; y: number };
 
   const farm = at(4, 0, -16);
-  expect(farm.title).toContain("farmstead");
+  expect(farm.title).toContain("farm");
   // The world's +x is west: the kitchen house is on the left, the rice barn on the right.
   expect(farm.shapes.find((s) => s.kind === "you")).toMatchObject({ x: -4, y: -16 });
   expect(label(farm, "Kitchen house").x).toBeLessThan(-15);
@@ -87,7 +85,7 @@ it("shows the farm north up with the player where the world has them, the house 
 
   const house = at(4, 2.5, -16);
   expect(house.title).toContain("house");
-  expect(label(house, "Parlour").x).toBeGreaterThan(0);
+  expect(label(house, "Front room").x).toBeGreaterThan(0);
   expect(label(house, "Attic stairs")).toBeDefined();
   expect(house.shapes.find((s) => s.kind === "you")).toMatchObject({ x: -4, y: -16 });
 
@@ -121,4 +119,14 @@ it("projects The Woman in White · «ច» reconstruction spread and People doss
   expect(servant?.khmer).toBe("ច");
   expect(servant?.text).toContain("1920");
   expect(JSON.stringify(content.entries)).not.toMatch(/Chanthou|ចាន់ធូ/i);
+
+  // Once Sora uncovers both halves of her name, the notebook and People dossier update to Chanthou · ចាន់ធូ.
+  flags.set("ep1.chanthou.washSash", true);
+  flags.set("ep1.chanthou.atticDummy", true);
+  flags.set("ep1.chanthou.nameDiscovered", true);
+  const named = notebookContent(flags, new Inventory(), new Set(["SB-C5", "SB-C11"]), at, "");
+  expect(named.entries.find((e) => e.id === "live:servant:head")?.heading).toBe(
+    "Chanthou · ចាន់ធូ",
+  );
+  expect(named.entries.find((e) => e.id === "P-SERVANT")?.khmer).toBe("ចាន់ធូ");
 });

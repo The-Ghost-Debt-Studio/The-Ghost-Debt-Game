@@ -147,15 +147,15 @@ export class VillageLights {
     this.sky = new HemisphericLight("night_sky", new Vector3(0.2, 1, -0.3), scene);
     this.sky.diffuse = new Color3(0.52, 0.62, 0.8);
     // Cool moonlit ground bounce keeps under-stilt spaces, mud paths, and shadowed props readable.
-    this.sky.groundColor = new Color3(0.16, 0.2, 0.26);
-    this.sky.specular = new Color3(0.04, 0.05, 0.07);
+    this.sky.groundColor = new Color3(0.19, 0.24, 0.3);
+    this.sky.specular = new Color3(0.06, 0.075, 0.1);
     // Soft cloud bounce exposes leaf veins and bark between pools of lamplight.
     this.sky.intensity = VILLAGE_NIGHT.skyIntensity;
     // The moon hides low in the south, over the flooded fields: their water catches it.
     this.moon = new DirectionalLight("moonlight", new Vector3(-0.25, -0.45, -0.85), scene);
     // Crisp silver-blue monsoon moonlight rim so roofs, palms, stupas and tracks read cleanly.
     this.moon.diffuse = Color3.FromHexString("#8EB2EC");
-    this.moon.specular = new Color3(0.11, 0.14, 0.2);
+    this.moon.specular = new Color3(0.14, 0.17, 0.24);
     this.moon.intensity = VILLAGE_NIGHT.moonIntensity;
 
     this.flash = new DirectionalLight("lightning", new Vector3(0.4, -1, 0.5), scene);

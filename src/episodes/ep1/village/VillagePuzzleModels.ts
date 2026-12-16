@@ -2370,12 +2370,12 @@ export class VillagePuzzleModels {
     ctx.fillStyle = "rgba(42, 28, 18, 0.84)";
     ctx.textAlign = "left";
     ctx.font = "bold 24px Georgia, serif";
-    ctx.fillText("COMPOUND WARDS", 66, 168);
+    ctx.fillText("YARD SHRINES", 66, 168);
     ctx.font = "20px Georgia, serif";
     const rows: [string, string, number][] = [
       ["Neak Ta", "Well Water", 3],
       ["Stupas", "White Thread", 3],
-      ["Ruin Hearth", "Marigolds", 1],
+      ["Old Burnt Stove", "Marigolds", 1],
     ];
     rows.forEach(([place, offering, sticks], i) => {
       const y = 228 + i * 110;

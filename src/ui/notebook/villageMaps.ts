@@ -117,7 +117,7 @@ function roadPlan(at: Spot): NotebookMap {
     bindingOffset: 0,
     shapes: plan.shapes,
     description:
-      "North is up. The family’s farm is behind the chained gate. Four shops stand back along the road: the barber and the shuttered tailor shop beside it on the west side, the noodle stall across the road, and the moto shop south of it. The red dot is you.",
+      "North is up. The family farm is behind the chained gate. Four shops sit along the road: the barber and the closed tailor shop on the west side, the noodle stall across the road, and the moto shop south of it. The red dot is you.",
     northAngle: 0,
     spreadMode: "panoramic",
     legend: ["you", "path"],
@@ -175,9 +175,9 @@ function farmPlan(at: Spot): NotebookMap {
   plan.label(24, -12.2, "Kitchen house");
   plan.label(36, -31.6, "Servants’ hut");
   plan.label(25, -42.4, "Stupas");
-  plan.label(6.6, -50.6, "Ruined hearth");
+  plan.label(6.6, -50.6, "Old burnt stove");
   plan.label(-25, -15.8, "Rice barn");
-  plan.label(-29, 1.6, "Buffalo byre");
+  plan.label(-29, 1.6, "Cow shed");
   plan.label(-33.5, -33.8, "Tool shed");
   plan.label(-12, 37.6, "Well");
   plan.label(11.5, 37.6, "Neak Ta shrine");
@@ -185,13 +185,13 @@ function farmPlan(at: Spot): NotebookMap {
   plan.label(0, 44.2, "GATE", "major");
   plan.you(at, 1.2);
   return {
-    title: "Village · The farmstead",
+    title: "Village · The farm",
     bounds: [-48, -60, 94, 106],
     labelSize: 3.5,
     bindingOffset: 0,
     shapes: plan.shapes,
     description:
-      "North is up, the gate and the road are south. The coffin stands under the stilt house, with the water jars behind it. West: the raised kitchen house, then the servants’ hut through the gap in the fence. East: the byre, and the rice barn behind its own gate. The stupas and the ruined hearth are north, behind the house. A star marks the spirit house, where progress is saved. The red dot is you.",
+      "North is up. The gate and road are south. The coffin is under the house, with the water jars behind it. West: the kitchen house, and the servants’ hut past the fence gap. East: the cow shed, and the rice barn behind its gate. The stupas and old burnt stove are north, behind the house. A star marks the spirit house, where you can save. The red dot is you.",
     northAngle: 0,
     spreadMode: "leftPanel",
     legend: ["you", "shrine", "path"],
@@ -285,10 +285,10 @@ function housePlan(at: Spot, sokOpen: boolean): NotebookMap {
   plan.rect(3.54, 4.5, -24.3, -23.5, "furniture");
   plan.rect(-7.85, -7.25, -26.9, -25.5, "furniture");
 
-  plan.label(0, -8.2, "VERANDA", "major");
+  plan.label(0, -8.2, "PORCH", "major");
   plan.label(0, -14, "Hall");
   plan.label(0, -16, "Altar", "minor");
-  plan.label(-4.5, -13.4, "Parlour");
+  plan.label(-4.5, -13.4, "Front room");
   plan.label(-4.5, -18.8, "Vuthy’s\nroom");
   plan.label(4.5, -13.4, "Yay Mey’s\nroom");
   plan.label(4.5, -18.8, "Loom\nroom");
@@ -310,7 +310,7 @@ function housePlan(at: Spot, sokOpen: boolean): NotebookMap {
     bindingOffset: 0,
     shapes: plan.shapes,
     description:
-      "North is up. This is the upper floor. The hall and its altar are in the middle; the long corridor to the back rooms starts behind the altar. Narrow stairs at the back of the loom room climb into the attic. The kitchen house is west, across the walkway. Wardrobes stand beside the desk in Sok’s study and in Kanha’s room. The coffin and the water jars are below, under the house: take the front stairs, the rear stairs or the hall trapdoor. The red dot is you.",
+      "North is up. This is the upstairs floor. The hall and altar are in the middle, and the long hallway to the back rooms starts behind the altar. Narrow stairs at the back of the loom room go up to the attic. The kitchen house is west, across the walkway. Wardrobes stand in Sok’s study and Kanha’s room. The coffin and water jars are downstairs under the house: use the front stairs, back stairs, or the hall trapdoor. The red dot is you.",
     northAngle: 0,
     spreadMode: "panoramic",
     legend: ["you", "stairs"],

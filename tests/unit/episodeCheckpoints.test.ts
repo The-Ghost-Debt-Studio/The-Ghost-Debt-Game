@@ -62,7 +62,7 @@ it("retries the departure checkpoint before navigating into the taxi journey", a
     expect(save).toHaveBeenCalledTimes(2);
     expect(writes).toEqual(["failed", "saved", "event"]);
     expect(state.game.fade.show).toHaveBeenCalledWith(
-      expect.objectContaining({ button: "Retry save" }),
+      expect.objectContaining({ button: "Try saving again" }),
     );
     expect(save.mock.calls[1][0]).toMatchObject({
       checkpoint: "CP0",

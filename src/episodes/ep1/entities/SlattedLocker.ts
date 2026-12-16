@@ -9,7 +9,7 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { villageBrandTextureUrl, type VillageBrandId } from "../village/VillageBrandLibrary";
 
-/** Shared contract implemented by both `CarvedWardrobe` (house) and `SlattedLocker` (barn / stilts). */
+/** Shared contract implemented by both `CarvedWardrobe` (house) and `SlattedLocker` (barn). */
 export interface HidingBody {
   readonly root: TransformNode;
   readonly doors: readonly [TransformNode, TransformNode];
@@ -32,7 +32,7 @@ const CLEAR_OF_DOORS = 1.04;
 const ease = (t: number) => t * t * (3 - 2 * t);
 
 /**
- * Weathered Cambodian slatted-teak hiding locker for the Rice Barn and under the stilt house.
+ * Weathered Cambodian slatted-teak hiding locker for the Rice Barn.
  * Features double louvered doors with eye-level viewing slats (`y = 1.40..1.74 m`), iron strap
  * hinges, and pull rings so Sora can climb inside, douse her lamp, and peer out at approaching ghosts.
  */

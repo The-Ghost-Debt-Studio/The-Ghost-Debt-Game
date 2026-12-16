@@ -63,7 +63,7 @@ export class DawnResolution {
           [
             language === "km"
               ? "ភ្លៀងរាំងហើយ។ សំឡេងសត្វចាបយំរងំពេញវាលស្រែសើម។ ពូសុខដេកស្ងៀមក្រោមក្រណាត់ស។"
-              : "The rain has stopped. Birdsong carries across the wet fields. Sok lies still beneath the white cloth.",
+              : "The rain has stopped. Birds are singing across the wet fields. Uncle Sok lies still under the white cloth.",
           ],
           [language === "km" ? "រង់ចាំបងវុទ្ធី" : "Wait for Vuthy"],
         );

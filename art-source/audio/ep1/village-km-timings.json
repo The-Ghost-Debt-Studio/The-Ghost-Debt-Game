@@ -1975,6 +1975,350 @@
           "at": 2.63
         }
       ]
+    },
+    {
+      "id": "E1-CH-TAILOR",
+      "asset": "vo_village_km_E1-CH-TAILOR",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "en": "Grandmother paid to shorten Mom's white dress for a young servant girl… Her name is scratched out. Only the first letter is left.",
+      "km": "យាយឱ្យគេកាត់រ៉ូបសរបស់ម៉ាក់ឱ្យខ្លី… សម្រាប់ក្មេងស្រីបម្រើក្នុងផ្ទះ។ ឈ្មោះរបស់នាងត្រូវគូសចោលអស់ហើយ នៅសល់តែអក្សរ «ច» មួយតួទេ។",
+      "clip": 7.04,
+      "seconds": 8.56,
+      "chunks": [
+        {
+          "en": "Grandmother paid to shorten Mom's white dress for a young servant girl…",
+          "km": "យាយឱ្យគេកាត់រ៉ូបសរបស់ម៉ាក់ឱ្យខ្លី… សម្រាប់ក្មេងស្រីបម្រើក្នុងផ្ទះ។",
+          "at": 0.0
+        },
+        {
+          "en": "Her name is scratched out. Only the first letter is left.",
+          "km": "ឈ្មោះរបស់នាងត្រូវគូសចោលអស់ហើយ នៅសល់តែអក្សរ «ច» មួយតួទេ។",
+          "at": 3.63
+        }
+      ]
+    },
+    {
+      "id": "E1-CH-WELL-WHISPER",
+      "asset": "vo_village_km_E1-CH-WELL-WHISPER",
+      "role": "presence",
+      "speaker": "Presence",
+      "wave": "act1",
+      "acoustic": "whisper",
+      "en": "It's so cold down here…",
+      "km": "នៅខាងក្រោមនេះត្រជាក់ណាស់…",
+      "clip": 1.32,
+      "seconds": 2.14,
+      "chunks": [
+        {
+          "en": "It's so cold down here…",
+          "km": "នៅខាងក្រោមនេះត្រជាក់ណាស់…",
+          "at": 0.0
+        }
+      ]
+    },
+    {
+      "id": "E1-CH-WELL-EARLY",
+      "asset": "vo_village_km_E1-CH-WELL-EARLY",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "outdoor",
+      "en": "Someone burned a single stick of incense here once… I still don't know whose name belongs to this well.",
+      "km": "ធ្លាប់មានអ្នកអុជធូបតែមួយដើមនៅមាត់អណ្ដូងនេះ… ខ្ញុំនៅមិនទាន់ដឹងថាអ្នកណាស្លាប់នៅអណ្ដូងនេះទេ។",
+      "clip": 5.05,
+      "seconds": 7.14,
+      "chunks": [
+        {
+          "en": "Someone burned a single stick of incense here once…",
+          "km": "ធ្លាប់មានអ្នកអុជធូបតែមួយដើមនៅមាត់អណ្ដូងនេះ…",
+          "at": 0.0
+        },
+        {
+          "en": "I still don't know whose name belongs to this well.",
+          "km": "ខ្ញុំនៅមិនទាន់ដឹងថាអ្នកណាស្លាប់នៅអណ្ដូងនេះទេ។",
+          "at": 2.49
+        }
+      ]
+    },
+    {
+      "id": "E1-CH-WELL-WAIT",
+      "asset": "vo_village_km_E1-CH-WELL-WAIT",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "outdoor",
+      "en": "Chanthou died in this dark well… I have to break the first seal first, then come back before dawn.",
+      "km": "បងចាន់ធូស្លាប់ក្នុងអណ្ដូងងងឹតនេះ… ខ្ញុំត្រូវបំបែកត្រាទីមួយសិន ហើយត្រឡប់មកវិញមុនព្រលឹម។",
+      "clip": 5.31,
+      "seconds": 7.14,
+      "chunks": [
+        {
+          "en": "Chanthou died in this dark well…",
+          "km": "បងចាន់ធូស្លាប់ក្នុងអណ្ដូងងងឹតនេះ…",
+          "at": 0.0
+        },
+        {
+          "en": "I have to break the first seal first, then come back before dawn.",
+          "km": "ខ្ញុំត្រូវបំបែកត្រាទីមួយសិន ហើយត្រឡប់មកវិញមុនព្រលឹម។",
+          "at": 2.05
+        }
+      ]
+    },
+    {
+      "id": "E1-CH-FUNERAL-GHOST",
+      "asset": "vo_village_km_E1-CH-FUNERAL-GHOST",
+      "role": "presence",
+      "speaker": "Presence",
+      "wave": "act1",
+      "acoustic": "whisper",
+      "en": "He gets candles and prayers… what about me?",
+      "km": "គាត់មានទៀន មានធូប មានបុណ្យសព… ចុះខ្ញុំវិញ?",
+      "clip": 2.07,
+      "seconds": 3.21,
+      "chunks": [
+        {
+          "en": "He gets candles and prayers… what about me?",
+          "km": "គាត់មានទៀន មានធូប មានបុណ្យសព… ចុះខ្ញុំវិញ?",
+          "at": 0.0
+        }
+      ]
+    },
+    {
+      "id": "E1-CH-FUNERAL-SORA",
+      "asset": "vo_village_km_E1-CH-FUNERAL-SORA",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "en": "A wet white silk sash… and a half-burnt funeral paper. Only part of the name is left: 'Chan…'. Uncle Sok hid Grandmother's key inside it.",
+      "km": "ខ្សែក្រវាត់សូត្រសសើម… ហើយមានក្រដាសបុណ្យសពឆេះមួយចំហៀង។ ឈ្មោះនៅសល់តែពាក់កណ្ដាល៖ «ចាន់…»។ ពូសុខលាក់សោប្រអប់របស់យាយនៅក្នុងនេះ។",
+      "clip": 7.83,
+      "seconds": 9.28,
+      "chunks": [
+        {
+          "en": "A wet white silk sash… and a half-burnt funeral paper.",
+          "km": "ខ្សែក្រវាត់សូត្រសសើម… ហើយមានក្រដាសបុណ្យសពឆេះមួយចំហៀង។",
+          "at": 0.0
+        },
+        {
+          "en": "Only part of the name is left: 'Chan…'. Uncle Sok hid Grandmother's key inside it.",
+          "km": "ឈ្មោះនៅសល់តែពាក់កណ្ដាល៖ «ចាន់…»។ ពូសុខលាក់សោប្រអប់របស់យាយនៅក្នុងនេះ។",
+          "at": 3.34
+        }
+      ]
+    },
+    {
+      "id": "E1-CH-YAYMEY",
+      "asset": "vo_village_km_E1-CH-YAYMEY",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "en": "Grandmother dressed her in Mom's white dress to trick the spirit… She fell into the well at 1:12. And the rest of her things are locked in the attic.",
+      "km": "យាយឱ្យនាងស្លៀករ៉ូបសរបស់ម៉ាក់ ដើម្បីបន្លំអ្នកតា… នាងធ្លាក់ចូលអណ្ដូងនៅម៉ោងមួយដប់ពីរនាទី។ របស់នាងផ្សេងទៀតត្រូវលាក់ទុកលើពិដាន។",
+      "clip": 7.36,
+      "seconds": 10.71,
+      "chunks": [
+        {
+          "en": "Grandmother dressed her in Mom's white dress to trick the spirit…",
+          "km": "យាយឱ្យនាងស្លៀករ៉ូបសរបស់ម៉ាក់ ដើម្បីបន្លំអ្នកតា…",
+          "at": 0.0
+        },
+        {
+          "en": "She fell into the well at 1:12. And the rest of her things are locked in the attic.",
+          "km": "នាងធ្លាក់ចូលអណ្ដូងនៅម៉ោងមួយដប់ពីរនាទី។ របស់នាងផ្សេងទៀតត្រូវលាក់ទុកលើពិដាន។",
+          "at": 2.69
+        }
+      ]
+    },
+    {
+      "id": "E1-CH-LOOM",
+      "asset": "vo_village_km_E1-CH-LOOM",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "en": "Red silk threads tied across the stairs… someone wanted to keep the attic closed.",
+      "km": "អំបោះសូត្រក្រហមចងបិទជណ្ដើរ… មានអ្នកចង់បិទពិដាននេះកុំឱ្យអ្នកណាឡើង។",
+      "clip": 3.75,
+      "seconds": 5.35,
+      "chunks": [
+        {
+          "en": "Red silk threads tied across the stairs… someone wanted to keep the attic closed.",
+          "km": "អំបោះសូត្រក្រហមចងបិទជណ្ដើរ… មានអ្នកចង់បិទពិដាននេះកុំឱ្យអ្នកណាឡើង។",
+          "at": 0.0
+        }
+      ]
+    },
+    {
+      "id": "E1-CH-NAME-FOUND",
+      "asset": "vo_village_km_E1-CH-NAME-FOUND",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "en": "Wait… 'Chan' from the funeral slip, and 'thou' stitched inside the collar… Chanthou! I remember her now! She combed Mom's hair and looked after me. Grandmother lied and said she went home…",
+      "km": "ឈប់សិន… «ចាន់» លើក្រដាសបុណ្យសព ហើយ «ធូ» ដេរជាប់កអាវនេះ… ចាន់ធូ! ខ្ញុំចាំបងហើយ! បងធ្លាប់សិតសក់ឱ្យម៉ាក់ ហើយមើលថែខ្ញុំ។ យាយកុហកថាបងទៅស្រុកវិញហើយ…",
+      "clip": 9.04,
+      "seconds": 11.78,
+      "chunks": [
+        {
+          "en": "Wait… 'Chan' from the funeral slip, and 'thou' stitched inside the collar… Chanthou!",
+          "km": "ឈប់សិន… «ចាន់» លើក្រដាសបុណ្យសព ហើយ «ធូ» ដេរជាប់កអាវនេះ… ចាន់ធូ!",
+          "at": 0.0
+        },
+        {
+          "en": "I remember her now! She combed Mom's hair and looked after me. Grandmother lied and said she went home…",
+          "km": "ខ្ញុំចាំបងហើយ! បងធ្លាប់សិតសក់ឱ្យម៉ាក់ ហើយមើលថែខ្ញុំ។ យាយកុហកថាបងទៅស្រុកវិញហើយ…",
+          "at": 3.47
+        }
+      ]
+    },
+    {
+      "id": "E1-CH-PREDAWN-CALL",
+      "asset": "vo_village_km_E1-CH-PREDAWN-CALL",
+      "role": "presence",
+      "speaker": "Presence",
+      "wave": "dawn",
+      "acoustic": "whisper",
+      "en": "Sora… do you remember me?",
+      "km": "សូរ៉ា… អូនចាំបងទេ?",
+      "clip": 1.26,
+      "seconds": 2.14,
+      "chunks": [
+        {
+          "en": "Sora… do you remember me?",
+          "km": "សូរ៉ា… អូនចាំបងទេ?",
+          "at": 0.0
+        }
+      ]
+    },
+    {
+      "id": "E1-CH-PREDAWN-SORA",
+      "asset": "vo_village_km_E1-CH-PREDAWN-SORA",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "dawn",
+      "acoustic": "outdoor",
+      "en": "That voice is coming from the brick well… I should go to her before sunrise.",
+      "km": "សំឡេងនោះមកពីអណ្ដូងឥដ្ឋ… ខ្ញុំត្រូវទៅរកនាងមុនថ្ងៃរះ។",
+      "clip": 2.86,
+      "seconds": 5.71,
+      "chunks": [
+        {
+          "en": "That voice is coming from the brick well… I should go to her before sunrise.",
+          "km": "សំឡេងនោះមកពីអណ្ដូងឥដ្ឋ… ខ្ញុំត្រូវទៅរកនាងមុនថ្ងៃរះ។",
+          "at": 0.0
+        }
+      ]
+    },
+    {
+      "id": "E1-CH-WELL-WRONG-KANHA",
+      "asset": "vo_village_km_E1-CH-WELL-WRONG-KANHA",
+      "role": "presence",
+      "speaker": "Presence",
+      "wave": "dawn",
+      "acoustic": "whisper",
+      "en": "No… that was your mother's dress, not my name.",
+      "km": "មិនមែនទេ… នោះជារ៉ូបរបស់ម៉ាក់អូន មិនមែនឈ្មោះបងទេ។",
+      "clip": 2.53,
+      "seconds": 3.56,
+      "chunks": [
+        {
+          "en": "No… that was your mother's dress, not my name.",
+          "km": "មិនមែនទេ… នោះជារ៉ូបរបស់ម៉ាក់អូន មិនមែនឈ្មោះបងទេ។",
+          "at": 0.0
+        }
+      ]
+    },
+    {
+      "id": "E1-CH-WELL-WRONG-OTHER",
+      "asset": "vo_village_km_E1-CH-WELL-WRONG-OTHER",
+      "role": "presence",
+      "speaker": "Presence",
+      "wave": "dawn",
+      "acoustic": "whisper",
+      "en": "No… please remember the name they hid.",
+      "km": "មិនមែនទេ… សូមអូនចាំឈ្មោះដែលគេលាក់ផង។",
+      "clip": 2.15,
+      "seconds": 2.85,
+      "chunks": [
+        {
+          "en": "No… please remember the name they hid.",
+          "km": "មិនមែនទេ… សូមអូនចាំឈ្មោះដែលគេលាក់ផង។",
+          "at": 0.0
+        }
+      ]
+    },
+    {
+      "id": "E1-CH-END-SORA1",
+      "asset": "vo_village_km_E1-CH-END-SORA1",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "dawn",
+      "acoustic": "outdoor",
+      "en": "Chanthou… I remember you now. I am sorry my family hid your name and left you in the dark. Please take this, and rest.",
+      "km": "បងចាន់ធូ… ខ្ញុំចាំបងហើយ។ ខ្ញុំសុំទោសដែលគ្រួសារខ្ញុំលាក់ឈ្មោះបង ហើយទុកបងក្នុងទីងងឹត។ សូមបងទទួលយកនេះ ហើយសម្រាកឱ្យបានសុខចុះ។",
+      "clip": 7.8,
+      "seconds": 8.92,
+      "chunks": [
+        {
+          "en": "Chanthou… I remember you now.",
+          "km": "បងចាន់ធូ… ខ្ញុំចាំបងហើយ។",
+          "at": 0.0
+        },
+        {
+          "en": "I am sorry my family hid your name and left you in the dark. Please take this, and rest.",
+          "km": "ខ្ញុំសុំទោសដែលគ្រួសារខ្ញុំលាក់ឈ្មោះបង ហើយទុកបងក្នុងទីងងឹត។ សូមបងទទួលយកនេះ ហើយសម្រាកឱ្យបានសុខចុះ។",
+          "at": 1.83
+        }
+      ]
+    },
+    {
+      "id": "E1-CH-END-CHANTHOU",
+      "asset": "vo_village_km_E1-CH-END-CHANTHOU",
+      "role": "presence",
+      "speaker": "Chanthou",
+      "wave": "dawn",
+      "acoustic": "close",
+      "en": "You said my name… Twelve years, and nobody called me Chanthou. Thank you, little Sora.",
+      "km": "អូនហៅឈ្មោះបងហើយ… ដប់ពីរឆ្នាំហើយ គ្មានអ្នកណាហៅបងថា ចាន់ធូ ទេ។ អរគុណណាស់សូរ៉ា…",
+      "clip": 4.47,
+      "seconds": 5.71,
+      "chunks": [
+        {
+          "en": "You said my name… Twelve years, and nobody called me Chanthou.",
+          "km": "អូនហៅឈ្មោះបងហើយ… ដប់ពីរឆ្នាំហើយ គ្មានអ្នកណាហៅបងថា ចាន់ធូ ទេ។",
+          "at": 0.0
+        },
+        {
+          "en": "Thank you, little Sora.",
+          "km": "អរគុណណាស់សូរ៉ា…",
+          "at": 3.4
+        }
+      ]
+    },
+    {
+      "id": "E1-CH-END-SORA2",
+      "asset": "vo_village_km_E1-CH-END-SORA2",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "dawn",
+      "acoustic": "outdoor",
+      "en": "Rest well, Chanthou.",
+      "km": "សម្រាកឱ្យបានសុខណា បងចាន់ធូ…",
+      "clip": 1.84,
+      "seconds": 2.09,
+      "chunks": [
+        {
+          "en": "Rest well, Chanthou.",
+          "km": "សម្រាកឱ្យបានសុខណា បងចាន់ធូ…",
+          "at": 0.0
+        }
+      ]
     }
   ]
 }

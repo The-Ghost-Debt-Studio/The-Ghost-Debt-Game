@@ -141,8 +141,8 @@ export class Vigil {
     this.satchelCleanups.push(
       game.registerSatchelItemNote("lamp", () => {
         const pct = Math.round(this.lamp.oil * 100);
-        const state = this.lamp.burning ? "Lit" : this.lamp.oil <= 0 ? "Dry" : "Out";
-        return `Kerosene tank: ${pct}% · ${state}. Raise with right mouse to read the gauge.`;
+        const state = this.lamp.burning ? "On" : this.lamp.oil <= 0 ? "Empty" : "Off";
+        return `Lamp oil: ${pct}% · ${state}. Hold right mouse to lift the lamp and check the oil.`;
       }),
       game.registerSatchelItemAction("lamp", () => ({
         label: t("satchel.action.toggleLamp"),

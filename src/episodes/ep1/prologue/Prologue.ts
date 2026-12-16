@@ -777,7 +777,7 @@ export class Prologue {
     };
     while (true) {
       try {
-        await game.checkpoints.mark(checkpoint, "Taxi · Departing Phnom Penh");
+        await game.checkpoints.mark(checkpoint, "Taxi · Leaving Phnom Penh");
         game.bus.emit("checkpoint:reached", { id: "CP0" });
         break;
       } catch {

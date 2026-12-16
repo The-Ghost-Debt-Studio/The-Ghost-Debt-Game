@@ -97,14 +97,14 @@ export const PUZZLE_SPOTS = {
 /** Readable bilingual ritual note left on the monks' table teaching Khmer folklore deduction rules for the 3 wards. */
 export const WARD_GUIDE_DOC: readonly DocumentPage[] = [
   {
-    title: "Monks’ Ritual Note · The Three Offerings",
+    title: "Monks’ Note · The Three Offerings",
     titleKm: "កំណត់ត្រាពិធីរបស់លោកសង្ឃ · អត្ថន័យនៃតង្វាយទាំងបី",
     text:
-      "Left by the elder monks after the evening blessing for the Chea household:\n\n" +
-      "Before midnight deepens, three places around the farmstead must each receive the offering that answers its nature:\n\n" +
-      "• Cool water drawn from the earth’s well — cools the wrath of the fierce land guardian who watches the threshold of the farmstead.\n" +
-      "• Undyed white cotton thread (sai sin) from the kitchen house — binds together the bloodline elders resting behind the home.\n" +
-      "• Golden marigolds from the front yard — bring quiet mercy to a forgotten outsider who died away from the family hearth.",
+      "Left by the monks after evening prayers for the Chea family:\n\n" +
+      "Before midnight gets dark, three places around the farm each need the right offering:\n\n" +
+      "• Cool water from the well — calms the anger of the land spirit watching the gate of the farm.\n" +
+      "• Plain white cotton thread (sai sin) from the kitchen house — honors the family elders resting behind the house.\n" +
+      "• Yellow marigolds from the front yard — bring kindness to a forgotten outsider who died away from the family home.",
     textKm:
       "លោកសង្ឃចាស់ទុំបានទុកកំណត់ត្រានេះក្រោយសូត្រមន្តល្ងាចសម្រាប់គ្រួសារជា៖\n\n" +
       "មុនពេលកណ្ដាលអធ្រាត្រ ទីតាំងទាំងបីជុំវិញបរិវេណផ្ទះត្រូវទទួលតង្វាយដែលសមនឹងធម្មជាតិរបស់វា៖\n\n" +
@@ -113,13 +113,13 @@ export const WARD_GUIDE_DOC: readonly DocumentPage[] = [
       "• ផ្កាស្បៃរឿងពណ៌មាសពីទីធ្លាមុខផ្ទះ — សម្រាប់ផ្ដល់មេត្តាដល់ព្រលឹងអ្នកក្រៅដែលត្រូវគេបំភ្លេចនៅក្រៅចង្ក្រានផ្ទះ។",
   },
   {
-    title: "The Law of Incense Sticks",
+    title: "Rule of Incense Sticks",
     titleKm: "ច្បាប់អំពីចំនួនសរសៃធូប",
     text:
-      "Match the stick count to whom the place belongs — never confuse the honoured dead with the unmourned:\n\n" +
-      "• Three sticks (3) honour the Triple Gem, sacred land guardians, and respected bloodline ancestors.\n" +
-      "• Two sticks (2) are an incomplete rite — never light two at any shrine.\n" +
-      "• One stick (1) belongs solely to a wandering, unquiet soul who died a bad death outside the family and never received a funeral. Never light three for the unmourned, nor one for a sacred guardian.",
+      "Match the number of sticks to each spirit — never mix up respected spirits and forgotten souls:\n\n" +
+      "• Three sticks (3) are for sacred land guardians and respected family elders.\n" +
+      "• Two sticks (2) are never right — never light two sticks anywhere.\n" +
+      "• One stick (1) is only for a lost, angry spirit who died outside the family and got no funeral. Never light three for a forgotten soul, and never light one for a land guardian.",
     textKm:
       "ត្រូវរើសចំនួនសរសៃធូបឱ្យសមនឹងម្ចាស់ទីតាំង — កុំច្រឡំអ្នកគួរគោរព និងអ្នកគ្មានបុណ្យសពឱ្យសោះ៖\n\n" +
       "• ធូបបីសរសៃ (៣) សម្រាប់គោរពព្រះរតនត្រ័យ អ្នកការពារទឹកដីដ៏ពិសិដ្ឋ និងដូនតាក្នុងខ្សែឈាម។\n" +

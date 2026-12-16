@@ -159,8 +159,8 @@ async function verify() {
     "saved choice restored without asking again",
   );
   if (which !== "complete") {
-    await click("Sit down by the coffin");
-    await click("Unfold the map");
+    await click("Sit by the coffin");
+    await click("Open the map");
     assert(flags.get("ep1.slip.read", false), "fourth name revealed");
     await click("Close the map");
     assert(
@@ -177,9 +177,9 @@ async function verify() {
       }
       return original(slot, data);
     };
-    await click("Open the sketchbook");
-    await click("Retry save");
-    await click("View credits");
+    await click("Open the notebook");
+    await click("Try saving again");
+    await click("See credits");
     assert(failed, "completion save failure recovered through retry");
   }
   await wait(() => flags.get("ep1.complete", false) && !saves.saving);
@@ -197,7 +197,7 @@ async function verify() {
     "portable completion save keeps journal branch",
   );
   await click("Episode summary");
-  await click("View credits");
+  await click("See credits");
   assert(flags.get<number>("series.respect", 0) === 3, "revisiting summary cannot award again");
   report("DAWN → CHOICE → RELOAD → REVEALS → SAVE RETRY → SUMMARY → CREDITS PASSED");
   const a = document.createElement("a");

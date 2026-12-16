@@ -28,7 +28,7 @@ export class UnderHouseHunt {
   restarts = 0;
   /** Told when Sora lifts a jar's lid (the J4 jump scare is in one of them). */
   onJarOpened: ((jar: SearchJar) => void) | null = null;
-  /** Shared hiding locker / wardrobe controller for the Rice Barn and under-house lockers. */
+  /** Shared hiding locker / wardrobe controller for the Rice Barn locker. */
   hiding: WardrobeHiding | null = null;
   yankWardrobe: ((id: string) => void) | null = null;
   private wasInspecting = false;

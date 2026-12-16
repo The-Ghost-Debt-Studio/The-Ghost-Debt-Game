@@ -49,7 +49,7 @@ export const TAXI_CONVERSATION: readonly TaxiLine[] = [
   {
     at: 6.7,
     speaker: "Sora",
-    text: "My brother called sounding terrified… I have to reach Uncle Sok's tonight.",
+    text: "My brother sounded so scared… I have to get to Uncle Sok's tonight.",
     km: "ចាសពូ… មិញបងវុទ្ធីខលមក ដូចភ័យណាស់។ ខ្ញុំត្រូវទៅផ្ទះពូសុខយប់ហ្នឹងហ្មង។",
     seconds: 4.65,
     voice: 1,
@@ -58,7 +58,7 @@ export const TAXI_CONVERSATION: readonly TaxiLine[] = [
   {
     at: 12.0,
     speaker: "Driver",
-    text: "Wait—Uncle Sok's? I drove folks to his funeral this morning…",
+    text: "Wait—Uncle Sok's? I drove people to his funeral this morning…",
     km: "ហ្អាស? ផ្ទះពូសុខហ្នឹងហ្អេសក្មួយ? ព្រឹកមិញពូទើបដឹកគេទៅបុណ្យគាត់តើ…",
     seconds: 4.05,
     voice: 2,
@@ -68,7 +68,7 @@ export const TAXI_CONVERSATION: readonly TaxiLine[] = [
   {
     at: 16.5,
     speaker: "Sora",
-    text: "Yeah… why is every single shop along here shut dead quiet?",
+    text: "Yeah… why is every shop on this road closed and quiet?",
     km: "ចាសពូ… ហ្នឹងហើយបានខ្ញុំប្រញាប់មក។ តែម៉េចតូបតាមផ្លូវបិទស្ងាត់ឈឹងអ៊ីចឹង?",
     seconds: 4.3,
     voice: 2,
@@ -77,7 +77,7 @@ export const TAXI_CONVERSATION: readonly TaxiLine[] = [
   {
     at: 21.2,
     speaker: "Driver",
-    text: "Folks lock up early lately… gets pitch dark past these trees.",
+    text: "Everyone locks up early… it's pitch dark past these trees.",
     km: "មួយរយៈនេះ គេបិទតូបលឿនណាស់ក្មួយ… ផុតពីនេះទៅព្រៃងងឹតឈឹងហើយ។",
     seconds: 3.75,
     voice: 3,

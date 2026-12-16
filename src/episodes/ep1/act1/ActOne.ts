@@ -748,6 +748,7 @@ export class ActOne {
       this.villageAudio,
       this.lights,
       preay,
+      this.voice,
     );
     game.scene.onDisposeObservable.addOnce(() => this.chanthouPuzzle.dispose());
     this.hunt = new UnderHouseHunt(
@@ -1074,7 +1075,7 @@ export class ActOne {
       0.83 - 0.26 * k * (1 - lampOff * 0.72) + 0.07 * lampOff,
     );
     const out = (lit: number, dark: number) => lit + (dark - lit) * lampOff;
-    atmosphere.nightSightFloor = out(0.2, 0.88);
+    atmosphere.nightSightFloor = out(0.22, 0.92);
     atmosphere.nightSightIntensity =
       VILLAGE_NIGHT.nightSightIntensity *
       out(mix(1, FUNERAL_LOOK.nightSight, HOUSE_LOOK.nightSight), LAMP_OUT.sight);
@@ -1099,7 +1100,7 @@ export class ActOne {
     if (h > k) atmosphere.blendGrade(NIGHT_GRADE, HOUSE_LOOK.grade, h);
     else atmosphere.blendGrade(NIGHT_GRADE, FUNERAL_LOOK.grade, k);
     this.game.scene.environmentIntensity =
-      (0.28 - 0.08 * indoors) * (1 - 0.35 * lampOff) * (1 - 0.88 * standoffDark);
+      (0.34 - 0.12 * indoors) * (1 - 0.35 * lampOff) * (1 - 0.88 * standoffDark);
   }
 
   private unpickDecor(): void {
@@ -1989,6 +1990,15 @@ export class ActOne {
     this.clock.announce("05:15", t("clock.label.predawn"), !restoring);
     const hasKeepsake = g.inventory.has("servant_hairpin") || g.inventory.has("wooden_comb");
     g.hints.show(hasKeepsake ? "note.preDawnWell" : "note.preDawnAttic", 8);
+    if (!restoring) {
+      void this.voice
+        .say("E1-CH-PREDAWN-CALL", {
+          position: new Vector3(-9.5, 1.2, 33.0),
+          delaySeconds: 1.6,
+          volume: 0.9,
+        })
+        .then(() => this.voice.say("E1-CH-PREDAWN-SORA"));
+    }
     this.objectivesDirty = true;
     if (!restoring) void this.beats.saveProgress();
   }

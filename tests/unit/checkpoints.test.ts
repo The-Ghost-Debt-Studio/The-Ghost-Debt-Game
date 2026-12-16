@@ -69,12 +69,15 @@ describe("safe checkpoints", () => {
     expect(checkpoints.last?.flags["game.run"]).toBe("current");
   });
 
-  it("resolves localized checkpoint names for Act I milestones (Betel & Wellside memorial)", () => {
+  it("resolves localized checkpoint names for Act I milestones (Betel & Well memorial)", () => {
     const betel = newGameSave();
     betel.flags["checkpoint.location"] = "Hall · Mother’s offering";
     expect(checkpointName(betel)).toBe("Hall · Mother’s offering");
     const well = newGameSave();
-    well.flags["checkpoint.location"] = "Village · Wellside memorial";
-    expect(checkpointName(well)).toBe("Village · Wellside memorial");
+    well.flags["checkpoint.location"] = "Village · Well memorial";
+    expect(checkpointName(well)).toBe("Village · Well memorial");
+    const legacyWell = newGameSave();
+    legacyWell.flags["checkpoint.location"] = "Village · Wellside memorial";
+    expect(checkpointName(legacyWell)).toBe("Village · Well memorial");
   });
 });

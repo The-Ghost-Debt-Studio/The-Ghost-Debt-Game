@@ -326,10 +326,10 @@ export class DrownedVillage {
       this.message(
         "Sora",
         this.progress.stage === "market"
-          ? "The photograph said Tonle Sap. Someone here must remember the clinic."
+          ? "The photo said Tonle Sap. Someone here must remember the clinic."
           : this.progress.stage === "memory"
-            ? "These are not my hands. Uncle Sok. This room, before the water."
-            : "The clinic. Stay on the boards. Listen beneath them.",
+            ? "These are not my hands. Uncle Sok. This room, before the flood."
+            : "The clinic. Stay on the boards. Listen underneath.",
       );
     g.hints.show("ep3.hint.controls", 12);
   }
@@ -384,33 +384,33 @@ export class DrownedVillage {
         const text =
           who === "seller"
             ? [
-                "The noodle seller sets down her bowl. When she sees the photograph, the smile leaves her face.",
-                "Pa Lok. The old man on the raft past the south-west walkway. He rowed a woman there once. Wait until the boy in the town suit has said his piece; he has been asking after you.",
+                "The noodle seller puts down her bowl. When she sees the photo, she stops smiling.",
+                "Pa Lok. The old man on the raft past the south-west walkway. He rowed a woman there once. Wait until the young man in the city suit talks to you — he has been asking for you.",
               ]
             : who === "vuthy"
               ? [
                   g.flags.get("ep1.journal.shared", false)
-                    ? "I read the page you left me, Sora. I know what you are trying to break. Grandmother told me whose name came first."
-                    : "Grandmother told me something. Please, Sora, leave it alone. Let it end the way it was written.",
-                  "His cuffs are dry. He keeps looking at the boats. ‘Come home with me. Please.’ I tell him I have to know what happened here.",
+                    ? "I read the page you left me, Sora. I know what you are trying to break. Grandmother told me whose name was written first."
+                    : "Grandmother told me something. Please, Sora, stop doing this. Let it end the way it was written.",
+                  "His sleeves are dry. He keeps looking at the boats. ‘Come home with me. Please.’ I tell him I need to know what happened here.",
                 ]
               : [
-                  "He looks from the photograph to my face. ‘Kanha’s eyes. I rowed her there in 1920. The baby came before the flood. I did not get them home.’",
-                  "‘The water remembers. Stay dry and keep the light bright. If you hear a child walking where there is no child, follow the boards beneath him.’",
-                  "He wraps four yellow candles, sanctified water, dry planks and a tarpaulin for the crossing. ‘Say their names if you can: Kanha. Pich. The water has held you long enough.’",
+                  "He looks from the photo to my face. ‘Kanha’s eyes. I rowed her there in 1920. The baby came before the flood. I could not bring them home.’",
+                  "‘The water remembers. Stay dry and keep your light bright. If you hear a child walking where nobody is there, follow the dry boards under him.’",
+                  "He packs four yellow candles, blessed water, dry boards, and a cover cloth for the trip. ‘Say their names if you can: Kanha. Pich. The water has held you long enough.’",
                 ];
         if (!g.flags.get("ep3.cinematic." + who, false)) {
           const spoken =
             who === "lok"
               ? [
-                  "Kanha’s eyes. I rowed her here in 1920. I did not get her home.",
-                  "The water remembers. Keep to dry boards and bright lamps. Say their names: Kanha. Pich. The water has held you long enough.",
+                  "Kanha’s eyes. I rowed her here in 1920. I could not bring her home.",
+                  "The water remembers. Stay on dry boards and keep bright lamps. Say their names: Kanha. Pich. The water has held you long enough.",
                 ]
               : who === "vuthy"
                 ? [
                     g.flags.get("ep1.journal.shared", false)
-                      ? "I read the page you left me. Grandmother told me whose name came first. Please, Sora. Come home."
-                      : "Grandmother told me something. Please, Sora, leave it alone. Let it end the way it was written.",
+                      ? "I read the page you left me. Grandmother told me whose name was written first. Please, Sora. Come home."
+                      : "Grandmother told me something. Please, Sora, stop doing this. Let it end the way it was written.",
                   ]
                 : [
                     "Pa Lok. The old man on the raft past the south-west walkway. He rowed a woman there once.",
@@ -421,7 +421,13 @@ export class DrownedVillage {
         await this.view.show(
           who === "seller" ? "The noodle seller" : who === "vuthy" ? "Vuthy" : "Grandfather Pa Lok",
           text,
-          ["Remember his warning"],
+          [
+            who === "seller"
+              ? "Thank her"
+              : who === "vuthy"
+                ? "Keep going"
+                : "Remember his warning",
+          ],
         );
         p.meet(who);
         await this.persist();
@@ -434,16 +440,16 @@ export class DrownedVillage {
         if (!p.borrowBoat()) {
           await this.view.show(
             "Pa Lok’s boat",
-            ["Speak to Pa Lok on the raft and to Vuthy on the main walkway before leaving."],
+            ["Talk to Pa Lok on the raft and Vuthy on the main walkway before leaving."],
             ["Step back"],
           );
           return;
         }
         await this.view.show(
-          "11:00 PM · The crossing",
+          "11:00 PM · Crossing the lake",
           [
-            "By dusk, the stalls have closed. Beyond the last mooring, lightning shows the roof of the abandoned clinic.",
-            "Alternate A and D to pull the left and right oars. The amber lamp marks the landing.",
+            "By dark, the market stalls are closed. Out on the lake, lightning shows the roof of the empty clinic.",
+            "Press A and D back and forth to row. Follow the yellow lamp on the dock.",
           ],
           ["Take the oars"],
         );
@@ -456,7 +462,7 @@ export class DrownedVillage {
     }
     const fuse = FUSE_IDS.find((f) => id === "interact_fuse_" + f);
     if (fuse && p.collectFuse(fuse)) {
-      this.message("Sora", `The seal stayed dry. ${p.fuses} of three brass fuses.`);
+      this.message("Sora", `Still dry inside. ${p.fuses} of three brass fuses.`);
       await this.persist();
       this.sync();
       return;
@@ -464,7 +470,7 @@ export class DrownedVillage {
     const leak = LEAK_IDS.find((l) => id === "interact_seal_" + l);
     if (leak && p.seal(leak)) {
       g.hands.animate("reach");
-      this.message("Sora", "Boards across the frame. The tarpaulin is holding back the rain.");
+      this.message("Sora", "Boards are up. The cloth blocks the rain.");
       await this.persist();
       this.sync();
       return;
@@ -473,23 +479,23 @@ export class DrownedVillage {
       await this.dialog(async () => {
         if (!p.startPump()) {
           await this.view.show(
-            "The drainage pump",
+            "The water pump",
             [
               p.stage === "vault"
-                ? "The diesel is running. The cellar is draining."
-                : `Three dry fuses and both windows sealed. I have ${p.fuses} fuses and ${p.sealed} sealed windows. The pump cannot keep up with the open leaks.`,
+                ? "The engine is running. The cellar is draining."
+                : `I need three dry fuses and both broken windows covered. Right now I have ${p.fuses} fuses and ${p.sealed} windows covered.`,
             ],
-            ["Close the panel"],
+            ["Close panel"],
           );
           return;
         }
         await this.view.show(
-          "The engine catches",
+          "The engine starts",
           [
-            "Three brass fuses seat in the porcelain sockets. The crank fights my hand, then the diesel catches. Black water begins to pull through the drainage pipe.",
-            "A ramp descends beyond the north-east ward. Below it, an iron safe is coming out of the water.",
+            "All three brass fuses click into place. I turn the crank, and the engine roars to life. Dark water starts draining out through the pipe.",
+            "A ramp goes down past the north-east room. Below it, an iron safe shows above the lowering water.",
           ],
-          ["Find the vault"],
+          ["Go down to the safe"],
         );
         g.flags.set("ep3.checkpoint", "CP2");
         await this.persist("Clinic · Pump running");
@@ -504,7 +510,7 @@ export class DrownedVillage {
       if (!(note in NOTES)) return;
       await this.dialog(async () => {
         await this.view.show(NOTES[note].title, NOTES[note].text.split("\n\n"), [
-          "Copy into the sketchbook",
+          "Save to notebook",
         ]);
         p.read(note);
         await this.persist();
@@ -543,10 +549,10 @@ export class DrownedVillage {
         await this.view.show(
           "The doctor’s charcoal stove",
           [
-            "A little charcoal is still dry inside the sealed tin. Heat seeps through my fingers. Pa Lok left oil and a matchbox beside it.",
-            "The child’s footprints end beside the small medical tin. He wanted me to find the dry fuse.",
+            "A little charcoal is still dry inside the box. Warmth reaches my freezing fingers. Pa Lok left oil and matches beside it.",
+            "The child’s footprints stop beside the small metal box. He wanted me to find the dry fuse.",
           ],
-          ["Dry your clothes"],
+          ["Warm up and dry off"],
         );
         this.survival.warmth = 1;
         this.survival.wetness = 0;
@@ -566,8 +572,8 @@ export class DrownedVillage {
       if (!p.takeJar()) return;
       await this.transition(
         VILLAGE.vault,
-        "1931 · The name in the earth",
-        "The room is dry. My hands are older. Sok’s breathing catches in my throat.",
+        "1931 · The name in the dirt",
+        "The room is dry. My hands look older. I hear Uncle Sok breathing inside my own chest.",
       );
       g.flags.set("ep3.checkpoint", "CP3");
       await this.persist("Memory · The fourth name");
@@ -586,17 +592,17 @@ export class DrownedVillage {
         await this.view.show(
           "Sora",
           [
-            "The stylus stops trembling only when the last stroke is done. Vuthy’s name is gone. Mine lies in its place.",
-            "Sok whispers: ‘Forgive me, Kanha. She is yours. Let her be yours, and let my boy live.’",
-            "The water returns. A woman stands where his shadow was. Through the wet hair I know my mother’s face. Behind her, a small hand reaches for hers.",
+            "The pen stops shaking only after the last letter. Vuthy’s name is gone. My name is written in its place.",
+            "Sok whispers: ‘Forgive me, Kanha. She is yours. Let her take the debt, and let my boy live.’",
+            "The water rushes back. A woman stands where his shadow was. Through the wet hair, I see my mother’s face. Behind her, a little hand reaches for hers.",
           ],
-          ["Let go of the stylus"],
+          ["Drop the pen"],
         );
       });
       await this.transition(
         VILLAGE.vault,
-        "2:45 AM · The clinic shifts",
-        "The stilts are cracking. The upper deck, up the west stair. I have to clean the jar there.",
+        "2:45 AM · The clinic shakes",
+        "The wooden posts are cracking. Go up the west stairs to the upper deck. I have to clean the jar there.",
       );
       g.flags.set("ep3.checkpoint", "CP4");
       await this.persist("Clinic · The mother in the water");
@@ -607,9 +613,9 @@ export class DrownedVillage {
       g.hands.animate("pour");
       this.message(
         "Sora",
-        "Sanctified water, over the shrine earth. Now the three candles, under the eave.",
+        "Blessed water over the shrine dirt. Now light the three candles under the roof.",
       );
-      await this.persist("Clinic · Upper deck purification");
+      await this.persist("Clinic · Upper deck ritual");
       this.sync();
       return;
     }
@@ -619,7 +625,7 @@ export class DrownedVillage {
         "Sora",
         p.candles === 3
           ? "The third seal is breaking. Mother is still here."
-          : "Shield the wick. Keep it alight.",
+          : "Block the wind. Keep the candle lit.",
       );
       await this.persist();
       this.sync();
@@ -630,10 +636,10 @@ export class DrownedVillage {
         const choice = await this.view.show(
           "Kanha",
           [
-            "The jar is clean. The woman below the rail is still waiting. A little boy holds the hem of her wet cloth.",
+            "The jar is clean. The woman below the railing is still waiting. A little boy holds onto her wet dress.",
             "Pa Lok gave me one more candle. I remember the words: Kanha, I know your name. Pich, take your mother’s hand. The water has held you long enough.",
           ],
-          ["Stay · Call their names and free them", "Break the seal and run"],
+          ["Stay · Say their names and free them", "Break the seal and run"],
         );
         if (!p.release(choice === 0)) return;
         this.view.hide();
@@ -642,25 +648,25 @@ export class DrownedVillage {
           choice === 0 ? "The water lets go" : "The third seal",
           choice === 0
             ? [
-                "For a moment she is Kanha, warm-faced in the light. Her fingers touch my cheek. Pich takes her hand. Neither looks back as the water becomes light.",
-                "A sound like a tree splitting comes from beneath the clinic. The landing is empty. My boat’s rope has been cut.",
+                "For a second she is Kanha, smiling warmly in the light. Her fingers touch my cheek. Pich takes her hand. They fade away into soft light.",
+                "A loud crack shakes the whole clinic. The dock is empty. Someone cut my boat’s rope!",
               ]
             : [
-                "The flash tears her into mist. The small footsteps follow her into the water.",
-                "The clinic lurches. My boat is gone. On the landing, the cut rope ends in a clean white face.",
+                "A bright flash turns her into mist. The little footsteps follow her back into the water.",
+                "The clinic shakes hard. My boat is gone. On the dock, the rope has been cut clean through.",
               ],
-          ["Find the roof route"],
+          ["Escape across the roof"],
         );
         this.escapeSeconds = 0;
         g.flags.set("ep3.checkpoint", "CP5");
-        await this.persist("Clinic · Rooftop escape");
+        await this.persist("Clinic · Roof escape");
       });
       this.sync();
       return;
     }
     if (id === "interact_rescue" && p.escape()) {
       g.threatActive = false;
-      await this.persist("Tonle Sap · Last standing stilt");
+      await this.persist("Tonle Sap · Last standing post");
       this.sync();
       await this.rescue();
     }
@@ -673,30 +679,30 @@ export class DrownedVillage {
         const choice = await this.view.show(
           "The iron safe · " + dials.map((v) => KHMER_DIGITS[v]).join("  "),
           [
-            "Four brass dials. Each advances through the Khmer numerals. Sok copied the four marks into the admission register and the torn calendar key.",
-            "Numerals: " + [...KHMER_DIGITS].map((v, i) => `${v}=${i}`).join("  "),
+            "Four brass dials with Khmer numbers. Check Sok’s notes in the patient book and calendar chart.",
+            "Numbers: " + [...KHMER_DIGITS].map((v, i) => `${v}=${i}`).join("  "),
           ],
           [
             ...dials.map((v, i) => `Turn dial ${i + 1} · ${KHMER_DIGITS[v]}`),
             "Try the handle",
-            "Leave the safe",
+            "Leave",
           ],
         );
         if (choice === 5) break;
         if (choice < 4) this.progress.turnDial(choice);
         else if (!this.progress.openSafe())
           await this.view.show(
-            "The handle stops",
-            ["The bolt has not moved. Check the copied marks in the notebook."],
-            ["Try the dials again"],
+            "Still locked",
+            ["The lock did not move. Check the four numbers in your notebook."],
+            ["Try again"],
           );
       }
       if (this.game.flags.get("ep3.safe.open", false))
         await this.view.show(
           "Inside the safe",
           [
-            "A terracotta jar sealed with old earth. Beside it, letters addressed to Vuthy and never sent. The jar is warm in the cold room.",
-            "Take the jar from the open safe when you are ready.",
+            "A clay jar sealed with old dirt. Next to it are unsent letters to Vuthy. The jar feels warm in the cold room.",
+            "Take the jar from the safe when you are ready.",
           ],
           ["Open the door"],
         );
@@ -780,11 +786,11 @@ export class DrownedVillage {
       },
       async () => {
         await this.view.show(
-          "The page could not be saved",
+          "Could not save this page",
           [
-            "Your progress is still here. Free browser storage and try again. Your earlier episode archives are kept separately.",
+            "Your game is still here. Clear some browser storage and try again. Your earlier episode saves are safe.",
           ],
-          ["Retry save"],
+          ["Try saving again"],
         );
         this.view.hide();
       },
@@ -1075,7 +1081,7 @@ export class DrownedVillage {
         g.fallGuard.reset(g.player.feet);
         g.flags.set("ep3.checkpoint", "CP1");
         void this.dialog(() => this.persist("Clinic · Landing lamp"));
-        this.message("Pa Lok", "Above the water, girl. And keep that light bright.");
+        this.message("Pa Lok", "Stay above the water, girl. Keep that lamp bright.");
       }
       return;
     }
@@ -1149,14 +1155,14 @@ export class DrownedVillage {
     );
     if (this.spirit.state === "ripple" && !this.warnedWake) {
       this.warnedWake = true;
-      this.message("Sora", "No wind. Those rings are coming toward me. The raised boards.");
+      this.message(
+        "Sora",
+        "No wind… those water rings are coming right at me! Get on the raised boards!",
+      );
     }
     if (this.survival.shivering && !this.warnedCold) {
       this.warnedCold = true;
-      this.message(
-        "Sora",
-        "I cannot feel my fingers. The stove, upstairs. Or one of the wall lamps.",
-      );
+      this.message("Sora", "I cannot feel my fingers. I need the stove upstairs, or a wall lamp.");
     }
     if (s === "escape") {
       this.escapeSeconds += dt;
@@ -1168,7 +1174,7 @@ export class DrownedVillage {
         g.flags.set("ep3.escape.warned", true);
         this.message(
           "Sora",
-          "The boat is gone. North end of the upper veranda. Across the roofs to the last stilt.",
+          "The boat is gone! Go to the north end of the upper porch and cross the roofs to the last post.",
         );
       }
     }
@@ -1195,9 +1201,9 @@ export class DrownedVillage {
       await this.view.show(
         "5:00 AM · Pa Lok’s raft",
         [
-          "His lantern rises from the mist beneath the last stilt. ‘I could not sleep. Not again.’",
-          "On the raft he tells me a young man in a town suit paid him to keep me from the clinic, and asked where I would tie the boat. I know whose cuffs were dry.",
-          "He presses his old compass into my hand. ‘Where you are going, you will need to know which way is home.’",
+          "His lantern rises out of the mist under the last post. ‘I could not sleep. Not again.’",
+          "On the raft he tells me a young man in a city suit paid him to keep me away from the clinic, and asked where I would tie the boat. I know whose sleeves were dry.",
+          "He puts his old brass compass in my hand. ‘Where you are going, you will need to know which way is home.’",
         ],
         ["Take the brass compass"],
       );
@@ -1212,25 +1218,25 @@ export class DrownedVillage {
       await this.view.show(
         "The third seal",
         [
-          "Inside the jar’s seal, wrapped in oilcloth: burnt rubber. Compagnie des Caoutchoucs de Kampong Cham, 1928. Blood seeps east across Sok’s map.",
-          "I fill the fifth circle. Two nights remain.",
+          "Inside the jar, wrapped in cloth: burnt rubber. Kampong Cham Rubber Farm, 1928. Blood spreads east across Sok’s map.",
+          "I fill in the fifth circle. Two nights are left.",
           this.game.flags.get("ep3.mother.freed", false)
-            ? "Kanha and Pich are free. Her voice will remember me in the last night’s Water trial."
-            : "The seal is broken. My mother remains in the water.",
+            ? "Kanha and Pich are free. Her voice will help me on the last night."
+            : "The seal is broken. My mother is still trapped in the water.",
         ],
         ["Close the map"],
       );
       while (true) {
         const action = await this.view.show(
-          "The Unbroken Debt",
+          "The Ghost Debt",
           [
             "Episode 3 · The Drowned Village",
             "Third seal broken · Night 5 of 7",
-            `Records found: ${this.progress.lore.length} / 5 · Respect: ${this.game.flags.get("series.respect", 0)}`,
+            `Notes found: ${this.progress.lore.length} / 5 · Respect: ${this.game.flags.get("series.respect", 0)}`,
             "Next: Episode 4 · The Rubber Plantation",
-            "Created by Rithy Bondeth. Babylon.js · Havok. Full third-party credits are on the title screen.",
+            "Created by Rithy Bondeth. Babylon.js · Havok. Full credits are on the title screen.",
           ],
-          ["Return to title", "Export completion save"],
+          ["Back to title", "Export save code"],
         );
         if (action === 0) {
           location.assign(import.meta.env.BASE_URL);
