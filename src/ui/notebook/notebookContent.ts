@@ -56,6 +56,49 @@ export function notebookContent(
   );
   live("map", "map", map.title, map.description);
   const inVillage = flags.get("ep1.checkpoint", "CP0") !== "CP0";
+  let hasNotesGroup = false;
+
+  // Group 1 — Monks' Offering Note (always saved in Notes once read on the funeral monks' table)
+  const hasMonkNote = flags.get("ep1.clue.wardGuideRead", false) || written.has("SB-W1");
+  if (hasMonkNote) {
+    const wardStations = [
+      {
+        id: "neakta",
+        done: flags.get("ep1.puzzle.ward.neakta", false),
+        text: "Neak Ta Shrine — Well Water · 3 incense sticks",
+      },
+      {
+        id: "stupas",
+        done: flags.get("ep1.puzzle.ward.stupas", false),
+        text: "Family Stupas — White Thread · 3 incense sticks",
+      },
+      {
+        id: "ruin",
+        done: flags.get("ep1.puzzle.ward.ruin", false),
+        text: "Old Burnt Stove — Marigold Flowers · 1 incense stick",
+      },
+    ];
+    const doneCount = wardStations.filter((w) => w.done).length;
+    entries.push({
+      id: "live:ward:head",
+      beat: "live",
+      section: "notes",
+      heading: "Monks’ Offering Note · Yard Shrines",
+      subtitle: `${doneCount} of 3 shrines calmed`,
+      text: "Match the right offering and incense count at each yard shrine (never light 2 sticks).",
+    });
+    for (const w of wardStations) {
+      entries.push({
+        id: `live:ward:${w.id}`,
+        beat: "live",
+        section: "notes",
+        text: `${w.done ? "✓" : "○"} ${w.text}`,
+      });
+    }
+    hasNotesGroup = true;
+  }
+
+  // Group 2 — The Woman in White / Chanthou Mystery Tracker
   const showChanthouSpread =
     inVillage && (flags.get("ep1.village.puzzlesActive", false) || hasAnyChanthouDiscovery(flags));
   if (showChanthouSpread) {
@@ -85,6 +128,7 @@ export function notebookContent(
       subtitle: `${foundCount} of ${threads.length} clues found`,
       text: summaryText,
       khmer: khmerTag,
+      pageBreakBefore: hasNotesGroup,
     });
     for (const thread of threads) {
       entries.push({
@@ -94,22 +138,85 @@ export function notebookContent(
         text: `${thread.found ? "✓" : "○"} ${thread.num} · ${thread.title} — ${thread.text}`,
       });
     }
+    hasNotesGroup = true;
   }
-  let brokeAfterChanthou = false;
+
+  // Group 3..5 — Organize discovered notes cleanly by topic instead of one flat ungrouped list
+  const RITUAL_IDS = new Set([
+    "SB-A2-07",
+    "SB-A3-01",
+    "SB-A3-04",
+    "SB-A3-05",
+    "SB-CHEST-MAP",
+    "SB-CHEST-SLIP",
+    "SB-07",
+  ]);
+  const LORE_HEADINGS: Record<string, string> = {
+    L2: "Sok’s Hidden Jar Pages",
+    L4: "1911 Land Paper",
+    L5: "Mother’s Photograph",
+  };
+  const houseNotes: SketchEntry[] = [];
+  const ritualNotes: SketchEntry[] = [];
+  const witnessNotes: SketchEntry[] = [];
+  const otherEntries: SketchEntry[] = [];
+
   for (const entry of EP1_SKETCHBOOK.entries) {
     if (!written.has(entry.id) || entry.section === "people") continue;
+    // Rendered in structured form by Group 1 above once read.
+    if (entry.id === "SB-W1" && hasMonkNote) continue;
     const targetSection = entry.section === "now" ? "notes" : entry.section;
     const projected: SketchEntry = {
       ...entry,
       section: targetSection,
+      heading:
+        targetSection === "lore" ? (LORE_HEADINGS[entry.id] ?? entry.heading) : entry.heading,
       text: clues.get(entry.id) ?? entry.text,
     };
-    if (showChanthouSpread && targetSection === "notes" && !brokeAfterChanthou) {
-      projected.pageBreakBefore = true;
-      brokeAfterChanthou = true;
+    if (targetSection !== "notes") {
+      otherEntries.push(projected);
+    } else if (entry.id.startsWith("SB-C")) {
+      witnessNotes.push(projected);
+    } else if (RITUAL_IDS.has(entry.id)) {
+      ritualNotes.push(projected);
+    } else {
+      houseNotes.push(projected);
     }
-    entries.push(projected);
   }
+
+  const appendNoteGroup = (
+    groupId: string,
+    heading: string,
+    subtitle: string,
+    list: SketchEntry[],
+  ) => {
+    if (!list.length) return;
+    entries.push({
+      id: `live:group:${groupId}`,
+      beat: "live",
+      section: "notes",
+      heading,
+      subtitle,
+      pageBreakBefore: hasNotesGroup,
+    });
+    entries.push(...list);
+    hasNotesGroup = true;
+  };
+
+  appendNoteGroup(
+    "house",
+    "House & Funeral Notes",
+    "Rules, altar layout, and upstairs clues",
+    houseNotes,
+  );
+  appendNoteGroup(
+    "ritual",
+    "Keys, Chest & Final Ritual",
+    "Jar key pieces, iron chest, and burning the seal",
+    ritualNotes,
+  );
+  appendNoteGroup("witness", "Clue Details", "Full notes from each discovery", witnessNotes);
+  entries.push(...otherEntries);
   const people: [string, string, string, string, string][] = [
     [
       "P-SORA",

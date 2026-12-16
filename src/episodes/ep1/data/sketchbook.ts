@@ -43,7 +43,7 @@ export const EP1_SKETCHBOOK: SketchbookData = {
     {
       id: "SB-W1",
       beat: "A1-10",
-      section: "lore",
+      section: "notes",
       text: "Monks’ note (found on the monks’ table): Well water calms the land guardian; white cotton thread (sai sin) honors the family elders; yellow marigolds comfort the forgotten soul left outside. Light 3 sticks for land guardians and family elders, never 2, and 1 stick alone for a soul with no funeral.",
     },
     {

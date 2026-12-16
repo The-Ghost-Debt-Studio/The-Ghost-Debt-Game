@@ -208,6 +208,22 @@ describe("Rice-Field KrasueEncounter integration", () => {
     r.encounter.stop();
   });
 
+  it("triggers the rooftop arrival jumpscare and summons Krasue even if she was drifting outside over the paddies", async () => {
+    const r = await rig();
+    r.encounter.summon(0);
+    r.tick(0.2);
+    expect(r.encounter.brain.rooftopMode).toBe(false);
+
+    r.game.player.feet.set(1.2, 4.8, -17.5);
+    r.game.camera.globalPosition.set(1.2, 6.4, -17.5);
+    r.tick(1.0);
+    expect(r.flagValues.get("ep1.attic.scareSeen")).toBe(true);
+    expect(r.encounter.brain.rooftopMode).toBe(true);
+    expect(r.villageAudio.playScare).toHaveBeenCalledWith("krasueAttack", expect.any(Vector3));
+    expect(r.game.atmosphere.scare).toHaveBeenCalled();
+    r.encounter.stop();
+  });
+
   it("swoops down against the outer roof rafters and blows out Sora's lamp if she stays lit and standing", async () => {
     const r = await rig();
     r.game.player.feet.set(1.2, 5.27, -17.5);

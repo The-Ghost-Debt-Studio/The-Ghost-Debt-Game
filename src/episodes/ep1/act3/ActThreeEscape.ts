@@ -152,9 +152,9 @@ export class ActThreeEscape {
         {
           panning: "HRTF",
           loop: true,
-          minDistance: 3.8,
-          maxDistance: 30,
-          rolloffFactor: 0.84,
+          minDistance: 5.8,
+          maxDistance: 38,
+          rolloffFactor: 0.65,
           volume: 0,
         },
       );
@@ -168,9 +168,9 @@ export class ActThreeEscape {
         {
           panning: "HRTF",
           loop: true,
-          minDistance: 4.2,
-          maxDistance: 32,
-          rolloffFactor: 0.82,
+          minDistance: 6.2,
+          maxDistance: 40,
+          rolloffFactor: 0.65,
           volume: 0,
         },
       );
@@ -347,14 +347,14 @@ export class ActThreeEscape {
     // Continuous 3D ghost-moan pursuit: Option 3 on the house, Option 1 under the house.
     if (!this.brain.rising) {
       const onGround = this.brain.position.y < 1.2;
-      this.updateApproach(this.brain.position, onGround, peering ? 0.42 : 0.94);
+      this.updateApproach(this.brain.position, onGround, peering ? 0.68 : 1.24);
     } else {
       this.stopApproach();
     }
     this.chaseCueTimer -= dt;
     if (this.chaseCueTimer <= 0 && !peering) {
       this.chaseCueTimer = 2.4;
-      this.villageAudio.play("preayBreath", this.brain.position, 0.92, 1.04);
+      this.villageAudio.play("preayBreath", this.brain.position, 1.15, 1.04);
     }
 
     if (this.brain.state === "escaped") {

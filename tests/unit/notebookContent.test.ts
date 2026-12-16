@@ -130,3 +130,32 @@ it("projects The Woman in White · «ច» reconstruction spread and People doss
   );
   expect(named.entries.find((e) => e.id === "P-SERVANT")?.khmer).toBe("ចាន់ធូ");
 });
+
+it("stores the Monks’ Offering Note cleanly in Notes with live shrine progress and organizes clues into groups", () => {
+  const flags = new Flags();
+  flags.load({
+    "ep1.checkpoint": "CP1",
+    "ep1.clue.wardGuideRead": true,
+    "ep1.puzzle.ward.neakta": true,
+  });
+  const content = notebookContent(
+    flags,
+    new Inventory(),
+    new Set(["SB-W1", "SB-02", "SB-A3-01", "L4"]),
+    at,
+    "",
+  );
+  const wardHead = content.entries.find((e) => e.id === "live:ward:head");
+  expect(wardHead?.section).toBe("notes");
+  expect(wardHead?.subtitle).toContain("1 of 3");
+  expect(content.entries.find((e) => e.id === "live:ward:neakta")?.text).toMatch(/^✓/);
+  expect(content.entries.find((e) => e.id === "live:ward:stupas")?.text).toMatch(/^○/);
+  expect(content.entries.find((e) => e.id === "live:group:house")?.heading).toBe(
+    "House & Funeral Notes",
+  );
+  expect(content.entries.find((e) => e.id === "live:group:ritual")?.heading).toBe(
+    "Keys, Chest & Final Ritual",
+  );
+  // Monk note stays in Notes and never inflates optional Papers (lore) count.
+  expect(content.loreFound).toBe(1);
+});

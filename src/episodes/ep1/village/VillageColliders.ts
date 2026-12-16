@@ -486,6 +486,14 @@ export function captureVillageColliderBoxes(container: AssetContainer): Collider
       maxZ: number;
     }
   >();
+  const trunks = new Map<
+    string,
+    {
+      rule: (typeof TRUNK_SOLIDS)[number];
+      minY: number;
+      prims: { minX: number; maxX: number; minY: number; minZ: number; maxZ: number }[];
+    }
+  >();
   const candidates: ColliderBox[] = [];
 
   for (const mesh of container.meshes) {
@@ -540,23 +548,20 @@ export function captureVillageColliderBoxes(container: AssetContainer): Collider
     }
     if (matchedGroup) continue;
 
-    // 2. Tree & palm trunks (tight trunk core only)
+    // 2. Tree & palm trunks (tight trunk core only; handles multi-primitive glTF trees)
+    const baseName = name.replace(/_primitive\d+$/, "");
     let matchedTrunk = false;
     for (const rule of TRUNK_SOLIDS) {
-      if (!rule.pattern.test(name)) continue;
+      if (!rule.pattern.test(baseName)) continue;
       matchedTrunk = true;
-      candidates.push(
-        trunkBoxFromBounds(
-          `village_trunk_${name}`,
-          min.x,
-          max.x,
-          min.y,
-          min.z,
-          max.z,
-          rule.halfWidth,
-          "teak",
-        ),
-      );
+      const entry = trunks.get(baseName);
+      const prim = { minX: min.x, maxX: max.x, minY: min.y, minZ: min.z, maxZ: max.z };
+      if (entry) {
+        entry.minY = Math.min(entry.minY, min.y);
+        entry.prims.push(prim);
+      } else {
+        trunks.set(baseName, { rule, minY: min.y, prims: [prim] });
+      }
       break;
     }
     if (matchedTrunk) continue;
@@ -599,6 +604,35 @@ export function captureVillageColliderBoxes(container: AssetContainer): Collider
       maxZ: maxZ - inset,
       surface: rule.surface,
     });
+  }
+
+  for (const [baseName, { rule, minY, prims }] of trunks) {
+    // Prefer the narrowest primitive that reaches down near the trunk base (the actual trunk
+    // cylinder, never the wide upper palm fronds or leafy tree canopy).
+    const nearGround = prims.filter((p) => p.minY <= minY + 1.5);
+    const pool = nearGround.length > 0 ? nearGround : prims;
+    let trunkPrim = pool[0];
+    let bestSpan = Math.max(trunkPrim.maxX - trunkPrim.minX, trunkPrim.maxZ - trunkPrim.minZ);
+    for (let i = 1; i < pool.length; i++) {
+      const p = pool[i];
+      const span = Math.max(p.maxX - p.minX, p.maxZ - p.minZ);
+      if (span < bestSpan) {
+        trunkPrim = p;
+        bestSpan = span;
+      }
+    }
+    candidates.push(
+      trunkBoxFromBounds(
+        `village_trunk_${baseName}`,
+        trunkPrim.minX,
+        trunkPrim.maxX,
+        minY,
+        trunkPrim.minZ,
+        trunkPrim.maxZ,
+        rule.halfWidth,
+        "teak",
+      ),
+    );
   }
 
   candidates.push(...EXPLICIT_VILLAGE_SOLIDS);

@@ -112,6 +112,8 @@ export class KrasueEncounter {
   private warned = false;
   /** Time spent in the attic / rooftop room waiting for a gable window Krasue pass. */
   private rooftopWait = 0;
+  /** Short beat between the first attic arrival jumpscare and the Krasue gliding outside the roof. */
+  private rooftopScareDelay = -1;
   /** Quiet cooldown (s) after a rooftop pass finishes before another can occur in the attic. */
   private rooftopCooldown = 0;
   private wasRooftopMode = false;
@@ -471,13 +473,14 @@ export class KrasueEncounter {
       if (this.feedingOn) this.cut();
       return;
     }
-    if (protectedMoment) {
+    const eye = g.camera.globalPosition;
+    const feet = g.player.feet;
+    const inAttic = inAtticRoom(feet);
+    const firstAtticScarePending = inAttic && !g.flags.get("ep1.attic.scareSeen", false);
+    if (protectedMoment && !firstAtticScarePending) {
       if (this.brain.hidden) return;
       this.brain.leave();
     }
-
-    const eye = g.camera.globalPosition;
-    const feet = g.player.feet;
     g.camera.getDirectionToRef(Axis.Z, this.forward);
     if (Math.hypot(this.forward.x, this.forward.z) > 0.1)
       this.brain.facing.set(this.forward.x, 0, this.forward.z).normalize();
@@ -489,17 +492,38 @@ export class KrasueEncounter {
       dist > 0.5 &&
       Vector3.Dot(this.forward, toKrasue.scale(1 / dist)) > 0.72;
     const gateOpen = g.flags.get("ep1.puzzle.gate.open", false);
-    const inAttic = inAtticRoom(feet);
     this.rooftopCooldown = Math.max(0, this.rooftopCooldown - dt);
     this.pathBlockadeCooldown = Math.max(0, this.pathBlockadeCooldown - dt);
 
-    // Rooftop Room sighting: shortly after Sora climbs into the attic, the Krasue glides right
-    // outside the sloped wooden roof rafters in front of her so she spots her and must close the
-    // lamp (F) and crouch to hide (C)!
-    if (inAttic && this.brain.hidden && this.rooftopCooldown <= 0) {
-      this.rooftopWait += dt;
-      if (this.rooftopWait >= 0.8) {
-        this.summonRooftop(rooftopSideFor(feet, this.forward.z));
+    // Rooftop Room arrival jumpscare + Krasue outside the sloped wooden roof rafters:
+    // First time Sora arrives in the rooftop room, override any distant paddy drift so the
+    // jumpscare (flash + shriek + voiced Khmer subtitle) ALWAYS fires and immediately summons
+    // the glowing Krasue outside the sloped roof rafters in front of her!
+    if (this.rooftopScareDelay >= 0) {
+      this.rooftopScareDelay -= dt;
+      if (this.rooftopScareDelay <= 0) {
+        this.rooftopScareDelay = -1;
+        if (inAttic) {
+          this.summonRooftop(rooftopSideFor(feet, this.forward.z));
+        }
+      }
+    } else if (inAttic && !this.brain.rooftopMode && !this.brain.hunting) {
+      const scareSeen = g.flags.get("ep1.attic.scareSeen", false);
+      if (!scareSeen) {
+        this.rooftopWait += dt;
+        if (this.rooftopWait >= 0.35) {
+          g.flags.set?.("ep1.attic.scareSeen", true);
+          g.atmosphere.scare();
+          this.villageAudio?.playScare("krasueAttack", eye);
+          this.villageAudio?.play("krasueShriek", eye, 1.0, 0.96);
+          this.say("E1-K07-ROOF-SCARE", { interrupt: true, delaySeconds: 0.2 });
+          this.rooftopScareDelay = 0.45;
+        }
+      } else if (this.rooftopCooldown <= 0) {
+        this.rooftopWait += dt;
+        if (this.rooftopWait >= 0.8) {
+          this.summonRooftop(rooftopSideFor(feet, this.forward.z));
+        }
       }
     } else if (!inAttic) {
       this.rooftopWait = 0;
@@ -1021,6 +1045,8 @@ export class KrasueEncounter {
 
   reset(): void {
     this.brain.reset();
+    this.rooftopScareDelay = -1;
+    this.rooftopWait = 0;
     this.model.root.setEnabled(false);
     this.model.redness = 0;
     this.warning.hidden = true;

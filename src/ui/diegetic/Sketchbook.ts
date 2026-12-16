@@ -340,6 +340,15 @@ export class Sketchbook {
     this.paintSpread();
   }
 
+  /** Silently records a new entry in the notebook without forcibly raising/opening the book. */
+  record(entryId: string): void {
+    if (this.written.has(entryId)) return;
+    this.written.add(entryId);
+    this.newest = entryId;
+    this.relayout();
+    this.onPaper?.("sheetTurn");
+  }
+
   /** Writes a new entry: the book turns to it and Sora's hand writes it in. */
   write(entryId: string): void {
     if (this.written.has(entryId)) return;

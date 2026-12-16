@@ -54,6 +54,7 @@ export class PhraPhum implements SavePointAppearance {
   private sound: StaticSound | null = null;
   private creak: StaticSound | null = null;
   private breath: StaticSound | null = null;
+  private saveBell: StaticSound | null = null;
   private time = 0;
   private readonly shadows: ShadowGenerator | null;
 
@@ -198,6 +199,14 @@ export class PhraPhum implements SavePointAppearance {
       { minDistance: 1, maxDistance: 12, volume: 0.38 },
     );
     this.breath.playbackRate = 0.8;
+    // Soft warm Khmer temple bell chime so players clearly hear checkpoint saves at Phra Phum.
+    this.saveBell = await audio.spatialSound(
+      "phra_phum_save_bell",
+      audio.buffer(makeSaveBell(rate), rate),
+      "sfx",
+      this.root.position.add(new Vector3(0, 1.5, 0)),
+      { minDistance: 2.5, maxDistance: 16, volume: 0.42 },
+    );
   }
 
   /** The act's stingers, once they are made (ActOne). */
@@ -211,6 +220,7 @@ export class PhraPhum implements SavePointAppearance {
   }
   saving(): void {
     this.response.begin();
+    this.saveBell?.play();
   }
   settled(success: boolean): void {
     this.response.settle(success);
@@ -270,4 +280,33 @@ export class PhraPhum implements SavePointAppearance {
         Math.sin(this.time * 6.1 + (wick === "left" ? 0 : 1)) * 0.05 + darkness * 0.45;
     }
   }
+}
+
+/** Synthesizes a warm resonant bronze temple bell chime for saving at Phra Phum. */
+function makeSaveBell(sampleRate: number): Float32Array {
+  const seconds = 1.85;
+  const len = Math.floor(sampleRate * seconds);
+  const out = new Float32Array(len);
+  const partials: readonly [number, number, number][] = [
+    [523.25, 0.48, 2.2],
+    [1048.5, 0.22, 3.6],
+    [1574.0, 0.14, 5.2],
+    [2349.0, 0.08, 7.8],
+  ];
+  for (let i = 0; i < len; i++) {
+    const t = i / sampleRate;
+    const attack = Math.min(1, t / 0.008);
+    let sample = 0;
+    for (const [freq, amp, decay] of partials) {
+      sample += Math.sin(Math.PI * 2 * freq * t) * amp * Math.exp(-t * decay);
+    }
+    // Second gentle harmonic shimmer 140 ms later
+    if (t > 0.14) {
+      const t2 = t - 0.14;
+      const a2 = Math.min(1, t2 / 0.01);
+      sample += Math.sin(Math.PI * 2 * 659.25 * t2) * 0.28 * a2 * Math.exp(-t2 * 2.5);
+    }
+    out[i] = Math.max(-0.92, Math.min(0.92, sample * attack));
+  }
+  return out;
 }

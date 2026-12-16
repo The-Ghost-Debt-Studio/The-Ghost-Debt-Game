@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { Scene } from "@babylonjs/core/scene";
+import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import {
   boxesOverlap,
+  captureVillageColliderBoxes,
   dedupeAndGuardColliders,
   trunkBoxFromBounds,
   VILLAGE_COLLIDER_KEEPOUTS,
@@ -121,5 +126,38 @@ describe("VillageColliders", () => {
     expect(boxesOverlap(a, b)).toBe(true);
     expect(boxesOverlap(a, c)).toBe(false);
     expect(boxesOverlap(a, c, 0.2)).toBe(true);
+  });
+
+  it("extracts a single tight trunk collider from multi-primitive glTF sugar palms", () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    try {
+      // Narrow trunk primitive reaching ground at (26.2, 7.6)
+      const trunk = MeshBuilder.CreateBox(
+        "fs_grove_sugar_palm.007_primitive0",
+        { width: 0.5, height: 14, depth: 0.5 },
+        scene,
+      );
+      trunk.position.set(26.2, 7.0, 7.6);
+      // Wide leaning fronds canopy primitive high in the air
+      const canopy = MeshBuilder.CreateBox(
+        "fs_grove_sugar_palm.007_primitive6",
+        { width: 8, height: 4, depth: 8 },
+        scene,
+      );
+      canopy.position.set(27.5, 13.0, 8.8);
+
+      const boxes = captureVillageColliderBoxes({
+        meshes: [trunk, canopy],
+      } as unknown as AssetContainer);
+      const palmBoxes = boxes.filter((b) => b.name === "village_trunk_fs_grove_sugar_palm.007");
+      expect(palmBoxes).toHaveLength(1);
+      expect((palmBoxes[0].minX + palmBoxes[0].maxX) * 0.5).toBeCloseTo(26.2, 2);
+      expect((palmBoxes[0].minZ + palmBoxes[0].maxZ) * 0.5).toBeCloseTo(7.6, 2);
+      expect(palmBoxes[0].maxX - palmBoxes[0].minX).toBeCloseTo(0.54, 2);
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
   });
 });

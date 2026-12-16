@@ -31,6 +31,9 @@ export function applyVillageDetailPass(scene: Scene, container: AssetContainer):
   spaceTailorNeedlePacket(container);
   spaceNeakTaCenser(container);
   arrangeFuneralTable(container);
+  clearBarnWindowToolRack(container);
+  clearMonksTableThreadCoil(container);
+  clearWellMemorialFoliage(container);
   clearPolesOfBananaLeaves(container);
   dressRoadFurniture(parts, container);
   dressShopGoods(parts, container);
@@ -408,6 +411,95 @@ function clearPolesOfBananaLeaves(container: AssetContainer): void {
       removed++;
     }
     if (removed) mesh.setIndices(out, points.length / 3);
+  }
+}
+
+/**
+ * Strips triangles of `mesh` whose world-space vertices touch the given AABB.
+ * Used to remove static baked geometry clipping across windows or notes without re-exporting the GLB.
+ */
+function stripTrianglesInBox(
+  mesh: Mesh,
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+  minZ: number,
+  maxZ: number,
+): void {
+  const indices = mesh.getIndices();
+  const points = mesh.getVerticesData(VertexBuffer.PositionKind);
+  if (!indices || !points) return;
+  const world = mesh.computeWorldMatrix(true);
+  const p = new Vector3();
+  const hit = new Uint8Array(points.length / 3);
+  let any = false;
+  for (let v = 0; v < hit.length; v++) {
+    Vector3.TransformCoordinatesFromFloatsToRef(
+      points[v * 3],
+      points[v * 3 + 1],
+      points[v * 3 + 2],
+      world,
+      p,
+    );
+    if (p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY && p.z >= minZ && p.z <= maxZ) {
+      hit[v] = 1;
+      any = true;
+    }
+  }
+  if (!any) return;
+  if (mesh.geometry && mesh.geometry.meshes.length > 1) mesh.makeGeometryUnique();
+  const out = Array.from(indices);
+  let removed = 0;
+  for (let t = 0; t < out.length / 3; t++) {
+    const a = out[t * 3];
+    const b = out[t * 3 + 1];
+    const c = out[t * 3 + 2];
+    if (!hit[a] && !hit[b] && !hit[c]) continue;
+    out[t * 3 + 1] = a;
+    out[t * 3 + 2] = a;
+    removed++;
+  }
+  if (removed) mesh.setIndices(out, points.length / 3);
+}
+
+/** Removes the wall tool peg rack, coiled rope, and sickles clipping across the rice barn's south window. */
+function clearBarnWindowToolRack(container: AssetContainer): void {
+  for (const mesh of container.meshes) {
+    if (!(mesh instanceof Mesh)) continue;
+    if (mesh.name === "r4_barn_M_hr_dark_teak" || mesh.name === "r4_barn_M_rk_rope") {
+      mesh.isVisible = false;
+      mesh.isPickable = false;
+      mesh.setEnabled(false);
+      continue;
+    }
+    if (mesh.name === "r4_barn_M_rk_hewn" || mesh.name === "r4_barn_M_hr_cast_iron") {
+      stripTrianglesInBox(mesh, -24.8, -23.2, 2.2, 2.95, -19.85, -19.4);
+    }
+  }
+}
+
+/** Removes the spiral thread coil resting on top of the monks' offering note on the funeral table. */
+function clearMonksTableThreadCoil(container: AssetContainer): void {
+  for (const mesh of container.meshes) {
+    if (!(mesh instanceof Mesh)) continue;
+    if (mesh.name === "coffin_thread_run" || mesh.name.startsWith("coffin_thread_run")) {
+      stripTrianglesInBox(mesh, 1.12, 1.4, 0.59, 0.72, -15.88, -15.66);
+    }
+  }
+}
+
+/**
+ * Clears overhanging banana/pachira fronds intruding into the brick well farewell viewing corridor
+ * so Chanthou and the well offering stay cleanly visible during the pre-dawn farewell ritual.
+ */
+function clearWellMemorialFoliage(container: AssetContainer): void {
+  const foliage = /(banana|pachira|flora|leaf|leaves|fern|shrub|frond)/i;
+  for (const mesh of container.meshes) {
+    if (!(mesh instanceof Mesh)) continue;
+    const matName = mesh.material?.name ?? "";
+    if (!foliage.test(mesh.name) && !foliage.test(matName)) continue;
+    stripTrianglesInBox(mesh, -11.9, -6.2, 0.35, 3.6, 30.4, 35.6);
   }
 }
 

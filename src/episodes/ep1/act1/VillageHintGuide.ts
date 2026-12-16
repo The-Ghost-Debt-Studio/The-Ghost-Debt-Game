@@ -102,13 +102,16 @@ export function resolveVillageHint(
       if (!items.has("white_silk_sash") && !yes(CHANTHOU_FLAGS.washSashTaken)) {
         return { key: "guide.ep1.washSash" };
       }
-      if (!items.has("servant_hairpin") && !items.has("wooden_comb")) {
+      if (!items.has("servant_hairpin")) {
         if (!yes(CHANTHOU_FLAGS.loomShuttleSeen)) return { key: "guide.ep1.loomShuttle" };
         if (!yes(CHANTHOU_FLAGS.loomWebCleared)) return { key: "guide.ep1.loomWeb" };
         if (!yes(CHANTHOU_FLAGS.atticDummyTaken)) return { key: "guide.ep1.atticDummy" };
       }
       if (yes(CHANTHOU_FLAGS.atticDummyTaken) && !yes(CHANTHOU_FLAGS.atticNoteRead)) {
         return { key: "guide.ep1.atticTrunk" };
+      }
+      if (!items.has("wooden_comb") && !yes("ep1.clue.comb")) {
+        return { key: "guide.ep1.shrineComb" };
       }
       return { key: "guide.ep1.wellMemorial" };
     }

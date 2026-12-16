@@ -396,7 +396,7 @@ export class PreaySightings {
         this.game.player.jolt?.(0.28);
         this.villageAudio?.play("thunder", ahead, 0.6, 0.92);
         this.villageAudio?.playLayer("erhu", 0.42);
-        this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, 1, 0.58, 0.62, 0.9);
+        this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, 1, 0.58, 1.05, 0.9);
       }
 
       if (since < 7.0) return false;
@@ -540,11 +540,12 @@ export class PreaySightings {
     }
   }
 
-  /** Seats the carved comb and wet dark hair beside the Rig Well where she died. */
+  /** Seats the carved wooden comb and wet dark hair behind the Neak Ta shrine where Chanthou dropped it in 1920. */
   private seatWellCombAftermath(): void {
     this.comb?.stop();
-    const cx = -8.52;
-    const cz = 33.76;
+    // Directly behind the back brick wall of the Neak Ta shrine (x = 4.7), clear of the banyan trunk (x = 7.0)
+    const cx = 5.35;
+    const cz = 34.85;
     const baseY = this.groundAt(cx, cz);
     const hit = this.game.scene.pickWithRay(
       new Ray(new Vector3(cx, baseY + 1.2, cz), Vector3.Down(), 2.2),
@@ -554,13 +555,14 @@ export class PreaySightings {
         !/hut_comb|hut_wet_hair|preay|well_rim_pickup/i.test(m.name),
     );
     const groundY = Math.max(baseY, hit?.pickedPoint?.y ?? -Infinity);
-    const rest = new Vector3(cx, groundY + 0.012, cz);
+    const rest = new Vector3(cx, groundY + 0.018, cz);
     this.combProp.position.copyFrom(rest);
     this.combProp.rotationQuaternion = null;
     this.combProp.rotation.copyFrom(COMB_LIES);
+    this.combProp.scaling.setAll(1.22);
     this.combProp.setEnabled(true);
     this.combAtRest = true;
-    this.hutHairTangle.position.set(rest.x - 0.06, rest.y - 0.006, rest.z + 0.09);
+    this.hutHairTangle.position.set(rest.x - 0.06, rest.y - 0.008, rest.z + 0.08);
     this.hutHairTangle.setEnabled(true);
   }
 
@@ -643,7 +645,7 @@ export class PreaySightings {
           leaves = t + stays;
           // Uncanny sharp neck tilt + dry crack the moment she locks eyes with Sora
           this.preay.setHorror({ neckTilt: -0.26, hunch: 0.04, twitch: 0.35 });
-          this.villageAudio?.play("preayNeck", p, 0.85, 0.9);
+          this.villageAudio?.play("preayNeck", p, 1.15, 0.9);
           this.villageAudio?.playScare("apparition", p, this.eye, this.forward);
         } else if (notice.missed) {
           if (missing > 0.01) return false;
@@ -768,7 +770,7 @@ export class PreaySightings {
         lifted = true;
         this.preay.setHorror({ neckTilt: -0.32, hunch: 0.04 });
         this.villageAudio?.playScare("detected", spot);
-        this.villageAudio?.play("preayNeck", spot, 0.92);
+        this.villageAudio?.play("preayNeck", spot, 1.18);
       }
       const feet = this.game.player.feet;
       unseen = facing(this.forward, feet, spot) < 0.35 ? unseen + dt : 0;
@@ -816,7 +818,7 @@ export class PreaySightings {
       this.preay.standStill(dt);
       this.lightGhost(easeBetween(0, strikes, there), 0.35);
       if (there < strikes) return false;
-      this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, -1, 0.55, 0.9);
+      this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, -1, 0.55, 1.15);
       this.strike(7.5);
       void this.voice?.say("E1-G06-FLASH", { interrupt: true, delaySeconds: 1.75 });
       return false;

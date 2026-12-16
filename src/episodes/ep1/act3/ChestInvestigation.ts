@@ -110,7 +110,7 @@ export class ChestInvestigation {
       const entries = this.entries.splice(0).filter((id) => !g.sketchbook?.written.has(id));
       g.sketchbook?.restore(entries.slice(0, -1));
       const last = entries.at(-1);
-      if (last) g.sketchbook?.write(last);
+      if (last) g.sketchbook?.record(last);
     }
     if (p.ready && !this.readyWas) {
       this.readyWas = true;

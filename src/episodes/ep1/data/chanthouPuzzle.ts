@@ -185,11 +185,11 @@ export const ATTIC_TRUNK_NOTE_DOC: readonly ChanthouDocumentPage[] = [
     text:
       "Written in shaky charcoal beside the folded 1920 silk scraps:\n\n" +
       "“She slept in the servants’ hut, combed Kanha’s hair, and died in Kanha’s white dress at 01:12 with no monks and no stupa. I scratched her name from every book, yet the tailor’s stitch inside the collar hem still shows the end of it: ‘…ធូ’ (-thou).”\n\n" +
-      "“Once the family seal breaks before dawn, bring her wet silk sash and hairpin to the flat stone beside the brick well, light one incense stick — for someone who got no funeral — and call her real name so she can finally rest.”",
+      "“Once the family seal breaks before dawn, bring her wet silk sash, her silver hairpin from this attic, and her carved wooden comb dropped behind the Neak Ta shrine to the flat stone beside the brick well. Light one incense stick — for someone who got no funeral — and call her real name so she can finally rest.”",
     textKm:
       "សរសេរដោយធ្យូងញ័រដៃក្បែរកម្ទេចសូត្រឆ្នាំ ១៩២០៖\n\n" +
       "«នាងដេកនៅខ្ទមអ្នកបម្រើ សិតសក់ឱ្យកញ្ញា ហើយស្លាប់ក្នុងរ៉ូបសរបស់កញ្ញានៅម៉ោង ០១:១២ ដោយគ្មានលោកសង្ឃ និងគ្មានចេតិយ។ ខ្ញុំបានគូសឈ្មោះនាងចោលពីគ្រប់សៀវភៅ តែថ្នេរជាងកាត់ដេរនៅខាងក្នុងកអាវនៅសល់ពាក់កណ្ដាលចុងក្រោយ៖ ‹…ធូ›។»\n\n" +
-      "«ពេលត្រាគ្រួសារបែកមុនព្រលឹម សូមយកខ្សែក្រវាត់សូត្រសើម និងម្ជុលសក់របស់នាងទៅដាក់លើថ្មរាបក្បែរអណ្ដូងឥដ្ឋ អុជធូបតែមួយដើម — សម្រាប់អ្នកដែលគ្មានបុណ្យសព — រួចហៅឈ្មោះពិតរបស់នាង ដើម្បីឱ្យនាងបានសម្រាកទៅចុះ។»",
+      "«ពេលត្រាគ្រួសារបែកមុនព្រលឹម សូមយកខ្សែក្រវាត់សូត្រសើម ម្ជុលសក់ប្រាក់ពីលើពិដាននេះ និងស្និតសក់ឈើដែលនាងធ្វើធ្លាក់នៅក្រោយខ្ទមអ្នកតា ទៅដាក់លើថ្មរាបក្បែរអណ្ដូងឥដ្ឋ អុជធូបតែមួយដើម — សម្រាប់អ្នកដែលគ្មានបុណ្យសព — រួចហៅឈ្មោះពិតរបស់នាង ដើម្បីឱ្យនាងបានសម្រាកទៅចុះ។»",
   },
 ];
 
@@ -335,7 +335,7 @@ export type LoomWebResult = "already_cleared" | "need_shuttle" | "cleared";
 export type YayMeyBoxResult = "already_open" | "locked" | "opened";
 export type WellNameResult = "wrong_kanha" | "wrong_other" | "correct";
 export type WellMemorialResult =
-  "already_appeased" | "missing_sash" | "missing_keepsake" | "appeased";
+  "already_appeased" | "missing_sash" | "missing_keepsake" | "missing_comb" | "appeased";
 
 /**
  * Pure state machine governing Episode 1's Chanthou mystery across Acts I–III & Pre-Dawn:
@@ -389,12 +389,13 @@ export class ChanthouPuzzleProgress {
     return this.flags.get(CHANTHOU_FLAGS.appeased, false);
   }
 
-  /** True once Sora carries the damp silk sash plus either her silver hairpin or carved wooden comb. */
+  /** True once Sora carries Chanthou's damp silk sash, silver hairpin, and wooden comb from behind the Neak Ta shrine. */
   get canOfferAtWell(): boolean {
     return (
       !this.appeased &&
       this.inventory.has("white_silk_sash") &&
-      (this.inventory.has("servant_hairpin") || this.inventory.has("wooden_comb"))
+      this.inventory.has("servant_hairpin") &&
+      this.inventory.has("wooden_comb")
     );
   }
 
@@ -504,10 +505,11 @@ export class ChanthouPuzzleProgress {
     if (!this.inventory.has("white_silk_sash")) return "missing_sash";
     const hasHairpin = this.inventory.has("servant_hairpin");
     const hasComb = this.inventory.has("wooden_comb");
-    if (!hasHairpin && !hasComb) return "missing_keepsake";
+    if (!hasHairpin) return "missing_keepsake";
+    if (!hasComb) return "missing_comb";
     this.inventory.remove("white_silk_sash");
-    if (hasHairpin) this.inventory.remove("servant_hairpin");
-    if (hasComb) this.inventory.remove("wooden_comb");
+    this.inventory.remove("servant_hairpin");
+    this.inventory.remove("wooden_comb");
     this.flags.set(CHANTHOU_FLAGS.nameDiscovered, true);
     this.flags.set(CHANTHOU_FLAGS.appeased, true);
     return "appeased";

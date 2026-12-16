@@ -19,6 +19,7 @@ export class DawnResolution {
     private readonly capture: () => SaveData,
     private readonly dawn: () => void,
     private readonly voice: VillageVoice | null = null,
+    private readonly groundAt: (x: number, z: number) => number = () => 0,
   ) {
     this.progress = new ResolutionProgress(game.flags);
   }
@@ -33,6 +34,7 @@ export class DawnResolution {
     g.cutscene = true;
     g.threatActive = false;
     g.gated.holdStill = true;
+    g.gated.holdLook = true;
     g.stopInspecting();
     g.satchel.close();
     g.sketchbook?.close();
@@ -40,8 +42,11 @@ export class DawnResolution {
     document.exitPointerLock();
     await g.fade.to(1, 1.5);
     this.dawn();
-    g.player.teleport(new Vector3(0, 0, -1.6), 0);
-    g.player.pitch = 0;
+    // Place Sora safely above terrain in the sunlit front yard, facing Uncle Sok's stilt house & sunrise sky.
+    const dawnY = this.groundAt(0, 6.5) + 0.16;
+    g.player.teleport(new Vector3(0, dawnY, 6.5), Math.PI);
+    g.player.pitch = -0.05;
+    g.player.stabilizeCamera?.();
     await g.fade.to(0, 2);
     while (true) {
       const stage = p.stage;
@@ -109,8 +114,10 @@ export class DawnResolution {
           [t("resolution.alone.sit")],
         );
       } else if (stage === "slip") {
-        g.player.teleport(new Vector3(2.7, 0, -1.4), Math.PI);
+        const slipY = this.groundAt(2.7, -1.4) + 0.16;
+        g.player.teleport(new Vector3(2.7, slipY, -1.4), Math.PI);
         g.player.pitch = 0.25;
+        g.player.stabilizeCamera?.();
         if (this.voice) {
           void this.voice.say("E1-R03-1");
         } else {

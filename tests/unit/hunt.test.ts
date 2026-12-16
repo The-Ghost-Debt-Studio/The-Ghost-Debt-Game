@@ -13,9 +13,11 @@ import {
   BARN_ARENA,
   BARN_FLOOR,
   BARN_ROUTE,
+  HOUSE_ARENA,
   HUNT_HIDES,
   ROAMER_FOLLOWS_AFTER,
   arenaAt,
+  inBarnLoft,
 } from "@/episodes/ep1/data/hunt";
 import {
   EXPLICIT_VILLAGE_SOLIDS,
@@ -228,41 +230,30 @@ describe("the rice barn's part of the hunt", () => {
     }
   });
 
-  it("lets Sora hide safely inside the barn locker (H3) with lamp off, and catches her if lamp is lit or she gasps", () => {
-    expect(HUNT_HIDES.map((h) => h.id)).toEqual(["H3"]);
-    const h3 = HUNT_HIDES[0];
-    const front = h3.at.add(new Vector3(Math.sin(h3.yaw) * 1.1, 0, Math.cos(h3.yaw) * 1.1));
-    expect(arenaAt(front)?.id).toBe("barn");
-    expect(new HuntNavigation(BARN_ARENA).walkable(front)).toBe(true);
+  it("removes the barn hiding locker and holds barn entry until the loft grace window unlocks", () => {
+    expect(HUNT_HIDES).toEqual([]);
+    const barnFloor = new Vector3(-27.2, BARN_FLOOR, -22.5);
+    const barnLoft = new Vector3(-27.2, 3.55, -22.5);
+    expect(arenaAt(barnFloor)?.id).toBe("barn");
+    expect(arenaAt(barnLoft)).toBeNull();
+    expect(inBarnLoft(barnLoft)).toBe(true);
+    expect(inBarnLoft(barnFloor)).toBe(false);
 
     const b = new RoamerBrain();
-    b.start(BARN_ARENA);
-    b.position.copyFrom(front.add(new Vector3(0, 0, -1.6)));
-    // Chasing, then Sora is concealed inside H3 (lamp off, quiet): Roamer inspects outside the slats then backs off!
-    b.state = "chasing";
-    const concealed = {
-      concealed: true,
-      wardrobe: { front, at: h3.at },
-      entering: false,
-      quiet: true,
-    };
-    let sawInspect = false;
-    for (let i = 0; i < 160; i++) {
-      b.update(0.05, h3.at, false, true, concealed);
-      if (b.inspectingWardrobe) sawInspect = true;
+    b.start(HOUSE_ARENA);
+    b.barnEntryLocked = true;
+    // While locked during the loft-climb grace window, the roamer stays out of the rice barn.
+    b.update(ROAMER_FOLLOWS_AFTER + 2, barnFloor, true, false);
+    expect(b.arena.id).toBe("house");
+
+    // Once unlocked, she enters the rice barn and patrols below while Sora stays safe on the loft.
+    b.barnEntryLocked = false;
+    b.enter(BARN_ARENA);
+    expect(b.arena.id).toBe("barn");
+    for (let i = 0; i < 40; i++) {
+      b.update(0.05, barnLoft, true, false);
       expect(b.state).not.toBe("caught");
     }
-    expect(sawInspect).toBe(true);
     expect(b.state).toBe("patrol");
-
-    // If Sora gasps or turns her lamp on while Roamer is inspecting outside the slats -> caught!
-    const b2 = new RoamerBrain();
-    b2.start(BARN_ARENA);
-    b2.position.copyFrom(front);
-    b2.state = "chasing";
-    b2.update(0.05, h3.at, false, true, concealed);
-    expect(b2.inspectingWardrobe).toBe(true);
-    b2.update(0.05, h3.at, true, true, { ...concealed, concealed: false });
-    expect(b2.state).toBe("caught");
   });
 });

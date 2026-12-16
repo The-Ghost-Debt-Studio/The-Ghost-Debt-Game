@@ -119,10 +119,10 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 2,
     options: {
       panning: "HRTF",
-      minDistance: 2.2,
-      maxDistance: 24,
-      rolloffFactor: 0.9,
-      volume: 0.88,
+      minDistance: 4.5,
+      maxDistance: 34,
+      rolloffFactor: 0.68,
+      volume: 1.32,
     },
   },
   // Creaking & knocking wood footsteps haunting the stilt house (mastered mono slices).
@@ -139,10 +139,10 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 2,
     options: {
       panning: "HRTF",
-      minDistance: 2.8,
-      maxDistance: 26,
-      rolloffFactor: 0.92,
-      volume: 0.84,
+      minDistance: 4.4,
+      maxDistance: 34,
+      rolloffFactor: 0.72,
+      volume: 1.18,
     },
   },
   ghostStepMud: {
@@ -151,10 +151,10 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 2,
     options: {
       panning: "HRTF",
-      minDistance: 2.4,
-      maxDistance: 24,
-      rolloffFactor: 0.92,
-      volume: 0.8,
+      minDistance: 4.0,
+      maxDistance: 32,
+      rolloffFactor: 0.72,
+      volume: 1.15,
     },
   },
   // Haunting deep ghost-moan + subtle teak creak (Option 3) for white-dress ghost movement on the house.
@@ -164,10 +164,10 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 1,
     options: {
       panning: "HRTF",
-      minDistance: 3.6,
-      maxDistance: 30,
-      rolloffFactor: 0.84,
-      volume: 0.88,
+      minDistance: 5.5,
+      maxDistance: 38,
+      rolloffFactor: 0.65,
+      volume: 1.24,
     },
   },
   // Haunting echoing ghost-moan hover (Option 1) for white-dress ghost movement under the house.
@@ -177,10 +177,10 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 1,
     options: {
       panning: "HRTF",
-      minDistance: 4.0,
-      maxDistance: 32,
-      rolloffFactor: 0.82,
-      volume: 0.9,
+      minDistance: 6.0,
+      maxDistance: 40,
+      rolloffFactor: 0.65,
+      volume: 1.26,
     },
   },
   ghostGlide: {
@@ -189,10 +189,10 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 1,
     options: {
       panning: "HRTF",
-      minDistance: 3.5,
-      maxDistance: 34,
-      rolloffFactor: 0.85,
-      volume: 0.9,
+      minDistance: 5.2,
+      maxDistance: 40,
+      rolloffFactor: 0.68,
+      volume: 1.24,
     },
   },
   // The blow as the lightning finds him at his shrine (NeakTaShout; made by
@@ -246,10 +246,10 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 1,
     options: {
       panning: "HRTF",
-      minDistance: 3.2,
-      maxDistance: 28,
-      rolloffFactor: 0.85,
-      volume: 0.86,
+      minDistance: 4.8,
+      maxDistance: 34,
+      rolloffFactor: 0.7,
+      volume: 1.24,
     },
   },
   bulbFlicker: {
@@ -551,10 +551,10 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 2,
     options: {
       panning: "HRTF",
-      minDistance: 2.0,
-      maxDistance: 20,
-      rolloffFactor: 0.9,
-      volume: 0.86,
+      minDistance: 3.8,
+      maxDistance: 28,
+      rolloffFactor: 0.72,
+      volume: 1.24,
     },
   },
   preayNeck: {
@@ -563,10 +563,10 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 2,
     options: {
       panning: "HRTF",
-      minDistance: 2.2,
-      maxDistance: 22,
-      rolloffFactor: 0.9,
-      volume: 0.9,
+      minDistance: 4.2,
+      maxDistance: 30,
+      rolloffFactor: 0.72,
+      volume: 1.28,
     },
   },
   wetHeel: {

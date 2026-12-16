@@ -312,7 +312,7 @@ export class ActOneBeats {
       }
     if (this.entries.length && game.sketchbook && !game.sketchbook.isBusy && !game.cutscene) {
       const entry = this.entries.shift() as string;
-      if (!game.sketchbook.written.has(entry)) game.sketchbook.write(entry);
+      if (!game.sketchbook.written.has(entry)) game.sketchbook.record(entry);
     }
     if (this.opening >= 0) this.updateOpening(dt);
     else if (

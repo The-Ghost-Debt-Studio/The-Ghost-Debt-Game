@@ -196,7 +196,8 @@ function buildDawnPanoramaTexture(scene: Scene): DynamicTexture {
   ctx.fillStyle = horizonGlow;
   ctx.fillRect(0, H * 0.44, W, H * 0.12);
 
-  tex.update(true);
+  // Sphere V runs top (zenith) to bottom (nadir), matching canvas Y: upload without vertical flip.
+  tex.update(false);
   scene.onDisposeObservable.addOnce(() => tex.dispose());
   return tex;
 }

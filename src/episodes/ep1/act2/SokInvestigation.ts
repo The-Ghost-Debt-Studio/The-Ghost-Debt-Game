@@ -16,6 +16,7 @@ import {
 } from "../data/investigation";
 import { SOK_RECORDING_LINES, villageSpeakerName } from "../data/villageDialogue";
 import { GramophoneAudio } from "../audio/GramophoneAudio";
+import type { VillageAudio } from "../audio/VillageAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
 
 /** The painted wood wall boards behind Uncle Sok's gramophone, as the house model names them. */
@@ -45,6 +46,7 @@ export class SokInvestigation {
     readonly models: SokRoomModels,
     private readonly saveProgress: () => Promise<unknown>,
     private readonly voice: VillageVoice | null = null,
+    private readonly villageAudio: VillageAudio | null = null,
   ) {
     this.governor = new GramophoneGovernor(game.flags);
     if (this.governor.solved) this.cipherDigits = [...SOLVED_DIGITS];
@@ -163,7 +165,7 @@ export class SokInvestigation {
     }
     if (this.entries.length && !game.cutscene && !game.sketchbook?.isBusy) {
       const entry = this.entries.shift()!;
-      if (!game.sketchbook?.written.has(entry)) game.sketchbook?.write(entry);
+      if (!game.sketchbook?.written.has(entry)) game.sketchbook?.record(entry);
     }
     this.puzzleScreen?.update(dt);
     const effectiveClarity = this.puzzleScreen ? this.puzzleScreen.clarity : this.governor.clarity;
@@ -283,11 +285,21 @@ export class SokInvestigation {
       clues,
       wall,
       show: (scene) => g.showCloseUp(scene),
-      onClick: () => this.playMechanicalClick("tick"),
+      onClick: () => {
+        if (this.villageAudio) {
+          this.villageAudio.play("lockClick", g.camera.globalPosition, 0.9);
+        } else {
+          this.playMechanicalClick("tick");
+        }
+      },
       onTry: (digits) => {
         const res = checkGramophonePassword(digits.join(""));
         if (!res.solved) {
-          this.playMechanicalClick("error");
+          if (this.villageAudio) {
+            this.villageAudio.play("lockJam", g.camera.globalPosition, 0.95);
+          } else {
+            this.playMechanicalClick("error");
+          }
           return {
             ok: false,
             message:
@@ -297,7 +309,11 @@ export class SokInvestigation {
           };
         }
         solved = true;
-        this.playMechanicalClick("lock");
+        if (this.villageAudio) {
+          this.villageAudio.play("lockOpen", g.camera.globalPosition, 1.0);
+        } else {
+          this.playMechanicalClick("lock");
+        }
         return { ok: true, message: "" };
       },
       onClose: (digits) => {

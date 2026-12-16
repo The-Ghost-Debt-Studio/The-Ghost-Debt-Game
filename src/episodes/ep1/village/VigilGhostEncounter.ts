@@ -142,7 +142,7 @@ export class VigilGhostEncounter {
           buf,
           "threat",
           this.brain.position,
-          { loop: true, minDistance: 2.2, maxDistance: 22, rolloffFactor: 1.0, volume: 0.72 },
+          { loop: true, minDistance: 5.0, maxDistance: 34, rolloffFactor: 0.68, volume: 1.15 },
         );
       }
     } catch {
@@ -303,7 +303,7 @@ export class VigilGhostEncounter {
     if (state === "advancing") {
       this.preay.release();
       this.preay.follow(dt, pos, eye.subtract(pos), true);
-      this.updateApproach(pos, 0.85);
+      this.updateApproach(pos, 1.18);
     } else if (state === "vanishing") {
       this.preay.release();
       // Levitate slightly backward while keeping her face & pale eyes locked directly on Sora!
@@ -344,20 +344,20 @@ export class VigilGhostEncounter {
     if (state === "appearing") {
       this.night.hushDogs();
       this.lights.flickerBurst(0.95);
-      this.villageAudio?.play("woodCreak", COFFIN.add(new Vector3(0, 0.8, 0)), 0.92, 0.78);
-      this.villageAudio?.play("preayBreath", at, 0.65, 0.86);
+      this.villageAudio?.play("woodCreak", COFFIN.add(new Vector3(0, 0.8, 0)), 1.05, 0.78);
+      this.villageAudio?.play("preayBreath", at, 1.05, 0.86);
       this.game.hints.show("note.vigilGhostArrived", 7);
     } else if (state === "turning") {
       this.lights.flickerBurst(0.55);
-      this.villageAudio?.play("preayNeck", at, 0.92, 1.02);
-      this.villageAudio?.play("preayBreath", at, 0.86, 0.96);
+      this.villageAudio?.play("preayNeck", at, 1.12, 1.02);
+      this.villageAudio?.play("preayBreath", at, 1.1, 0.96);
       if (!this.warnedTurn) {
         this.warnedTurn = true;
         this.game.hints.show("hint.vigilGhostTurned", 6.5);
       }
     } else if (state === "drifting") {
       this.stopApproach();
-      this.villageAudio?.play("ghostGlide", at, 0.62, 0.88);
+      this.villageAudio?.play("ghostGlide", at, 0.95, 0.88);
       if (prev === "turning" || prev === "advancing") {
         this.survivalAudio?.playRelievedExhale(0.6);
       }

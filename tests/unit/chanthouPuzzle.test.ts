@@ -124,22 +124,31 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
 
     expect(progress.takeAtticHairpin()).toBe(true);
     expect(inventory.has("servant_hairpin")).toBe(true);
+    expect(progress.canOfferAtWell).toBe(false);
+    expect(progress.tryOfferAtWell()).toBe("missing_comb");
+
+    inventory.add("wooden_comb");
     expect(progress.canOfferAtWell).toBe(true);
 
     expect(progress.tryOfferAtWell()).toBe("appeased");
     expect(flags.get(CHANTHOU_FLAGS.appeased, false)).toBe(true);
     expect(inventory.has("white_silk_sash")).toBe(false);
     expect(inventory.has("servant_hairpin")).toBe(false);
+    expect(inventory.has("wooden_comb")).toBe(false);
     expect(progress.tryOfferAtWell()).toBe("already_appeased");
   });
 
-  it("also allows completing the Wellside Memorial using the carved wooden comb + damp silk sash", () => {
+  it("blocks completing the Wellside Memorial until sash, hairpin, and comb are all collected", () => {
     const { inventory, progress } = setup();
     progress.tryTakeWashSash(false);
     inventory.add("wooden_comb");
+    expect(progress.canOfferAtWell).toBe(false);
+    expect(progress.tryOfferAtWell()).toBe("missing_keepsake");
+    expect(progress.takeAtticHairpin()).toBe(true);
     expect(progress.canOfferAtWell).toBe(true);
     expect(progress.tryOfferAtWell()).toBe("appeased");
     expect(inventory.has("wooden_comb")).toBe(false);
+    expect(inventory.has("servant_hairpin")).toBe(false);
   });
 
   it("tangibly softens Act II (WalkerBrain) and Act III (RoamerBrain) chase pressure when appeased", () => {

@@ -162,7 +162,7 @@ export class DeskInvestigation {
       // A second queued write must not reopen the book over the portrait scare.
       if (pending.length > 1) g.sketchbook?.restore(pending.slice(0, -1));
       const entry = pending.at(-1);
-      if (entry) g.sketchbook?.write(entry);
+      if (entry) g.sketchbook?.record(entry);
     }
   }
 

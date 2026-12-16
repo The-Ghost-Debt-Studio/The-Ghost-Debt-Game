@@ -37,6 +37,7 @@ function texture(scene: Scene, id: VillageBrandId): Texture {
 export class ChanthouClues {
   private readonly photo: Mesh;
   private combOffered = false;
+  private combHintShown = false;
   private leaning: { feet: Vector3; line: number } | null = null;
   private line = 0;
   private readonly entries: string[] = [];
@@ -64,7 +65,7 @@ export class ChanthouClues {
       if (id === CLUES.photo.interact)
         this.examine("photo", this.photo.getAbsolutePosition(), 0.115);
       else if (id === CLUES.comb.interact && this.sightings.restingComb)
-        this.examine("comb", this.sightings.restingComb.getAbsolutePosition(), 0.075, 0.16);
+        this.examine("comb", this.sightings.restingComb.getAbsolutePosition(), 0.22, 0.48);
     });
   }
 
@@ -83,6 +84,17 @@ export class ChanthouClues {
   update(): void {
     const g = this.game;
     this.offerComb();
+    if (
+      this.combOffered &&
+      !this.combHintShown &&
+      this.sightings.restingComb &&
+      !g.flags.get(clueFlag("comb"), false) &&
+      this.handsFree &&
+      Vector3.Distance(g.player.feet, this.sightings.restingComb.getAbsolutePosition()) < 7.5
+    ) {
+      this.combHintShown = true;
+      g.hints.show("note.wellCombHint", 7);
+    }
     if (this.leaning) {
       const moved = Vector3.Distance(this.leaning.feet, g.player.feet) > STEP_AWAY;
       if (moved || !this.handsFree) this.leanBack();
@@ -90,7 +102,7 @@ export class ChanthouClues {
     if (!this.handsFree || g.inspecting || g.subtitles.active) return;
     if (this.entries.length) {
       const entry = this.entries.shift()!;
-      if (!g.sketchbook?.written.has(entry)) g.sketchbook?.write(entry);
+      if (!g.sketchbook?.written.has(entry)) g.sketchbook?.record(entry);
       return;
     }
     if (!g.flags.get(clueFlag("hanger"), false) && this.seesHanger()) void this.find("hanger");
@@ -154,14 +166,19 @@ export class ChanthouClues {
     this.game.interaction.add(CLUES.photo.interact, [this.photo]);
   }
 
-  /** The comb can be picked out once it has come down the hut's ladder and lies still. */
+  /** The wooden comb rests behind the Neak Ta shrine with a clear collectable outline. */
   private offerComb(): void {
     const comb = this.sightings.restingComb;
     if (this.combOffered || !comb) return;
     this.combOffered = true;
     const meshes = comb.getChildMeshes().filter((m) => !/hair/.test(m.name));
-    for (const mesh of meshes) mesh.isPickable = true;
-    this.game.interaction.add(CLUES.comb.interact, meshes);
+    for (const mesh of meshes) {
+      mesh.isPickable = true;
+      if (mesh.metadata && typeof mesh.metadata === "object") {
+        (mesh.metadata as { glowOnly?: boolean }).glowOnly = false;
+      }
+    }
+    this.game.interaction.add(CLUES.comb.interact, meshes, undefined, 1.0);
   }
 
   /** Kanha's doors are wide open, and Sora is looking in. */

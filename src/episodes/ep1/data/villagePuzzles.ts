@@ -88,8 +88,8 @@ export const PUZZLE_SPOTS = {
   sacredThread: [22.2, -17.5] as const,
   /** Fresh marigold offering dish beside the front yard entrance. */
   wardMarigold: [-3.4, -3.5] as const,
-  /** Monks' ward-offering ritual note left on the front-left corner of the monks' table under the house (`Y = 0.618`). */
-  wardGuideNote: [1.19, -15.73] as const,
+  /** Monks' ward-offering ritual note left on the clean open corner of the monks' table under the house (`Y = 0.618`). */
+  wardGuideNote: [1.31, -15.72] as const,
   /** 1930s colonial wall pendulum clock mounted flush on parlour wainscoting wall (`X = -3.00`). */
   hallClock: [-3.09, -13.5] as const,
 } as const;

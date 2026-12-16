@@ -131,6 +131,45 @@
   border-bottom: 0;
 }
 
+/* Grouped archival section banners & Monks' Offering Note shrine card */
+.notebook-content article.notebook-shrine-head {
+  margin-top: var(--ui-space-2);
+  padding: var(--ui-space-3) var(--ui-space-4);
+  background: rgb(255 248 232 / 0.56);
+  border: 1px solid rgb(156 122 72 / 0.42);
+  border-left: 4px solid var(--ui-paper-accent);
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+}
+.notebook-content article.notebook-shrine-head h2 {
+  margin-top: 0;
+}
+.notebook-content article.notebook-shrine-row {
+  padding: var(--ui-space-2) var(--ui-space-4);
+  background: rgb(255 248 232 / 0.42);
+  border-inline: 1px solid rgb(156 122 72 / 0.42);
+  border-left: 4px solid var(--ui-paper-accent);
+  border-bottom: 1px dashed rgb(146 120 82 / 0.35);
+}
+.notebook-content article.notebook-shrine-row p {
+  margin: 0;
+}
+.notebook-content article.notebook-group-banner {
+  margin-top: var(--ui-space-5);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  background: rgb(146 118 78 / 0.14);
+  border-left: 3px solid #6e4f2e;
+  border-bottom: 1px solid rgb(138 118 86 / 0.38);
+}
+.notebook-content article.notebook-group-banner h2 {
+  margin: 0;
+  font-size: 1.08rem;
+  letter-spacing: 0.03em;
+}
+.notebook-content article.notebook-group-banner .notebook-dossier-sub {
+  margin: 2px 0 0;
+}
+
 /* Map view inside Read Clearly */
 .notebook-map-head {
   display: flex;

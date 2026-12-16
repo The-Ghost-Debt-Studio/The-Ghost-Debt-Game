@@ -86,6 +86,13 @@ const inside = (at: Vector3, arena: HuntArena) =>
 /** The arena `at` stands in, if any. */
 export const arenaAt = (at: Vector3): HuntArena | null =>
   HUNT_ARENAS.find((arena) => inside(at, arena)) ?? null;
+/** True when Sora is climbing the rice barn's ladder or standing on its upper loft (`y >= 1.9 m`). */
+export const inBarnLoft = (at: Vector3): boolean =>
+  at.y >= BARN_FLOOR + 0.7 &&
+  at.x > BARN_AREA.minX - 0.4 &&
+  at.x < BARN_AREA.maxX + 0.4 &&
+  at.z > BARN_AREA.minZ - 0.4 &&
+  at.z < BARN_AREA.maxZ + 0.4;
 export const inHunt = (at: Vector3): boolean => arenaAt(at) !== null;
 export const huntHearing = (loudness: number, jar = false): number =>
   jar ? 7 : loudness <= 0.13 ? 3 : loudness <= 0.4 ? 8 : 10;
@@ -121,18 +128,18 @@ export const BARN_OBSTACLES: GroundObstacle[] = [
   { minX: -27.05, maxX: -25.35, minZ: -25.35, maxZ: -24.2 },
   { minX: -26.3, maxX: -21.3, minZ: -20.85, maxZ: -19.7 },
   { minX: -25.8, maxX: -25.05, minZ: -22.75, maxZ: -22.25 },
-  // Rice barn slatted hiding locker (H3) footprint against the south wall.
-  { minX: -27.72, maxX: -26.64, minZ: -20.48, maxZ: -19.56 },
   post(-27.6, -23.5, 0.28),
   post(-28.2, -23.2, 0.25),
   post(-23.2, -23.1, 0.25),
   ...JARS.filter(({ at }) => at.y > 0.5).map(({ at }) => post(at.x, at.z, 0.36)),
 ];
 
-/** Physical slatted-teak hiding locker for Act III (inside the rice barn). */
-export const HUNT_HIDES = [
-  { id: "H3", at: new Vector3(-27.18, BARN_FLOOR, -20.02), yaw: Math.PI },
-] as const;
+/** Hiding lockers in Act III (empty: the rice barn uses its loft ladder to evade the ghost). */
+export const HUNT_HIDES: readonly {
+  readonly id: string;
+  readonly at: Vector3;
+  readonly yaw: number;
+}[] = [];
 
 export const HOUSE_ARENA: HuntArena = {
   id: "house",

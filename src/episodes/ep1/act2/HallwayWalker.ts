@@ -38,7 +38,7 @@ export class HallwayWalker {
   /** Her round's sounds (bed, sigh, pour0, pour1), and which have played at this stop. */
   private readonly routine = new Map<string, StaticSound>();
   private readonly routineDone = new Set<string>();
-  private readonly voice = new StalkerVoice(0.5);
+  private readonly voice = new StalkerVoice(0.95);
   private pendingEntry = false;
   private wasInspecting = false;
   private inspectSfxTimer = 0;
@@ -209,9 +209,9 @@ export class HallwayWalker {
         {
           panning: "HRTF",
           loop: true,
-          minDistance: 3.6,
-          maxDistance: 28,
-          rolloffFactor: 0.84,
+          minDistance: 5.5,
+          maxDistance: 36,
+          rolloffFactor: 0.65,
           volume: 0,
         },
       );
@@ -221,16 +221,16 @@ export class HallwayWalker {
       recCreak ?? audio.buffer(boardCreak(rate, seededRandom(947)), rate),
       "threat",
       this.brain.position,
-      { panning: "HRTF", minDistance: 2.6, maxDistance: 20, volume: 0.56 },
+      { panning: "HRTF", minDistance: 4.0, maxDistance: 28, rolloffFactor: 0.72, volume: 0.92 },
     );
     this.breath = await audio.sound(
       "hallway_caught_breath",
       recBreath ?? audio.buffer(breathOut(rate, seededRandom(948)), rate),
       "threat",
-      0.7,
+      1.05,
     );
     // Her round: a hand on Kanha's bed, a long breath out; water poured in the washing room.
-    const near = { minDistance: 1.5, maxDistance: 18, volume: 0.6 };
+    const near = { minDistance: 3.2, maxDistance: 26, rolloffFactor: 0.72, volume: 0.92 };
     if (recBed)
       this.routine.set(
         "bed",
@@ -262,7 +262,7 @@ export class HallwayWalker {
       p = game.player.feet;
     if (this.pendingEntry && !game.hiding && !game.cutscene && !game.sketchbook?.isBusy) {
       this.pendingEntry = false;
-      game.sketchbook?.write("SB-A2-06");
+      game.sketchbook?.record("SB-A2-06");
     }
     const completed = game.flags.get("ep1.walker.complete", false);
     if (
@@ -370,13 +370,13 @@ export class HallwayWalker {
     // Continuous eerie ghost-moan approach (Option 3) warns Sora she is gliding through the house.
     this.updateApproach(
       this.brain.position,
-      peering ? 0.4 : this.brain.hunting ? 0.95 : this.brain.waiting ? 0.58 : 0.78,
+      peering ? 0.65 : this.brain.hunting ? 1.24 : this.brain.waiting ? 0.88 : 1.08,
     );
-    // Keep her close breath subtle underneath the approaching moan.
+    // Keep her close breath clearly audible underneath the approaching moan.
     this.voice.breathe(
       this.brain.position,
-      this.brain.hunting ? 1 : this.brain.waiting ? 0.45 : 0,
-      peering ? 0.75 : 0.35,
+      this.brain.hunting ? 1 : this.brain.waiting ? 0.6 : 0.35,
+      peering ? 1.05 : 0.78,
     );
     if (!this.hinted && this.brain.elapsed > 4 && !game.hiding) {
       this.hinted = true;
@@ -482,8 +482,8 @@ export class HallwayWalker {
       "SB-A2-06",
     ]);
     game.flags.set("sketchbook.written", [...written].join(","));
-    // Save before an optional notebook animation; never open the book inside a wardrobe.
-    if (!game.hiding) game.sketchbook?.write("SB-A2-06");
+    // Record quietly in the notebook without popping the book open.
+    if (!game.hiding) game.sketchbook?.record("SB-A2-06");
     else this.pendingEntry = true;
     game.hints.show("note.walkerPassed", 8);
     void this.villageVoice?.say("E1-A2-06-SAFE");

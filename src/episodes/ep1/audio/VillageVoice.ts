@@ -427,14 +427,15 @@ export class VillageVoice {
     const volume =
       options.volume ??
       (line.acoustic === "supernatural"
-        ? 1.0
+        ? 1.28
         : line.acoustic === "whisper"
-          ? 0.92
+          ? 1.14
           : line.acoustic === "phone"
-            ? 0.86
-            : 0.78);
+            ? 0.88
+            : 0.82);
     if (options.position) {
       const isSupernatural = line.acoustic === "supernatural";
+      const isWhisper = line.acoustic === "whisper";
       const sound = await audio.spatialSound(
         `village_vo_spatial_${line.id}`,
         buffer,
@@ -443,9 +444,9 @@ export class VillageVoice {
         {
           panning: "HRTF",
           distanceModel: "inverse",
-          minDistance: isSupernatural ? 4.5 : 0.7,
-          maxDistance: isSupernatural ? 28 : 14,
-          rolloffFactor: isSupernatural ? 0.7 : 1,
+          minDistance: isSupernatural ? 6.5 : isWhisper ? 4.0 : 2.2,
+          maxDistance: isSupernatural ? 34 : 22,
+          rolloffFactor: isSupernatural ? 0.55 : 0.72,
           volume,
         },
       );

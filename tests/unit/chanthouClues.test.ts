@@ -23,6 +23,7 @@ describe("the clues to the white-dress ghost", () => {
     const revealLineIds = new Set([
       "E1-CH-WELL-WAIT",
       "E1-CH-NAME-FOUND",
+      "E1-CH-PREDAWN-SORA",
       "E1-CH-END-SORA1",
       "E1-CH-END-CHANTHOU",
       "E1-CH-END-SORA2",

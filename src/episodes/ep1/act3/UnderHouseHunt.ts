@@ -12,7 +12,18 @@ import { StalkerVoice } from "../audio/StalkerVoice";
 import { ep1AudioUrls, type VillageAudio } from "../audio/VillageAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
 import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
-import { CP5_FEET, CP5_YAW, FRAGMENT_IDS, HOUSE_ARENA, JARS, arenaAt, inHunt } from "../data/hunt";
+import {
+  BARN_ARENA,
+  BARN_ROUTE,
+  CP5_FEET,
+  CP5_YAW,
+  FRAGMENT_IDS,
+  HOUSE_ARENA,
+  JARS,
+  arenaAt,
+  inBarnLoft,
+  inHunt,
+} from "../data/hunt";
 import { HuntProgress } from "./HuntProgress";
 import { RoamerBrain } from "./RoamerBrain";
 import type { HuntModels, SearchJar } from "./HuntModels";
@@ -41,7 +52,7 @@ export class UnderHouseHunt {
   private approach: StaticSound | null = null;
   private approaching = false;
   private lidSound: StaticSound | null = null;
-  private readonly voice = new StalkerVoice(0.55);
+  private readonly voice = new StalkerVoice(0.96);
   private lastState = "";
   private lastChases = 0;
   private readonly caught = document.createElement("div");
@@ -51,6 +62,9 @@ export class UnderHouseHunt {
   private readonly losRay = new Ray(Vector3.Zero(), Vector3.Forward(), 1);
   private losTimer = 0;
   private losCached = false;
+  /** Grace window after collecting the last key piece (J6) so Sora can climb to the barn loft first. */
+  private barnGrace = 0;
+  private barnLoftTriggered = false;
 
   constructor(
     private readonly game: Game,
@@ -120,6 +134,9 @@ export class UnderHouseHunt {
     this.intro = 0;
     this.assembly = -1;
     this.recovering = false;
+    this.barnGrace = 0;
+    this.barnLoftTriggered = false;
+    this.brain.barnEntryLocked = false;
     this.checkpoint = saved.checkpoint === "CP5" ? structuredClone(saved) : null;
     this.restoreModels();
   }
@@ -147,9 +164,9 @@ export class UnderHouseHunt {
         {
           panning: "HRTF",
           loop: true,
-          minDistance: 4.0,
-          maxDistance: 32,
-          rolloffFactor: 0.82,
+          minDistance: 6.0,
+          maxDistance: 40,
+          rolloffFactor: 0.65,
           volume: 0,
         },
       );
@@ -182,16 +199,54 @@ export class UnderHouseHunt {
 
   update(dt: number): void {
     this.models.updateJars(dt);
-    if (this.game.flags.get("ep1.ritual.tokenPlaced", false)) {
-      this.updateApproach(null);
-      this.models.unlight();
-      this.models.roamer.setEnabled(false);
+    if (
+      this.game.flags.get("ep1.ritual.tokenPlaced", false) ||
+      this.game.flags.get("ep1.ritual.ready", false) ||
+      this.game.flags.get("ep1.chest.bronze_token.taken", false) ||
+      this.game.inventory.has("bronze_token")
+    ) {
+      this.layToRest();
       return;
     }
     if (!this.progress.available || this.recovering) return;
     const g = this.game,
       hidingSpot = this.hiding?.wardrobe ?? null,
-      inside = inHunt(g.player.feet) || (!!hidingSpot && inHunt(hidingSpot.front));
+      currentArena = arenaAt(g.player.feet),
+      onBarnLoft = inBarnLoft(g.player.feet),
+      inside = currentArena !== null || (!!hidingSpot && inHunt(hidingSpot.front)),
+      barnKeyTaken = g.flags.get("ep1.jar.J6.taken", false);
+    // Keep the ghost out of the rice barn until Sora takes the last key piece (J6) and has time to climb the loft.
+    if (
+      currentArena?.id === "barn" &&
+      barnKeyTaken &&
+      !this.barnLoftTriggered &&
+      this.brain.arena.id !== "barn" &&
+      !g.cutscene
+    ) {
+      this.barnLoftTriggered = true;
+      this.barnGrace = 6.5;
+      g.hints.show("note.barnClimbLoft", 8);
+      this.villageAudio?.play("preayBreath", BARN_ROUTE[0], 0.95);
+    }
+    if (this.barnGrace > 0 && !g.cutscene) {
+      if (onBarnLoft && g.player.feet.y >= 3.0) {
+        this.barnGrace = Math.min(this.barnGrace, 1.0);
+      }
+      this.barnGrace = Math.max(0, this.barnGrace - dt);
+      if (this.barnGrace <= 0) {
+        this.brain.barnEntryLocked = false;
+        if (currentArena?.id === "barn" || onBarnLoft) {
+          if (this.brain.state === "idle") {
+            this.brain.start(BARN_ARENA);
+          } else if (this.brain.arena.id !== "barn") {
+            this.brain.enter(BARN_ARENA);
+          }
+          this.intro = 0.65;
+          this.villageAudio?.play("preayBreath", BARN_ROUTE[0], 1.0);
+        }
+      }
+    }
+    this.brain.barnEntryLocked = !barnKeyTaken || this.barnGrace > 0;
     if (inside && !g.cutscene && !this.progress.started) {
       g.flags.set("ep1.hunt.started", true);
       g.flags.set("ep1.checkpoint", "CP5");
@@ -203,13 +258,23 @@ export class UnderHouseHunt {
       g.stopInspecting();
       g.satchel.close();
       g.sketchbook?.close();
-      this.brain.start(arenaAt(g.player.feet) ?? HOUSE_ARENA);
-      this.intro = 2.5;
-      g.hints.show("hint.underHouse", 12);
-      this.say("E1-A3-03-1");
+      // If Sora enters the rice barn before taking J6, start the roamer under the house so she stays out until J6 is collected.
+      const startArena =
+        currentArena?.id === "barn" && this.brain.barnEntryLocked
+          ? HOUSE_ARENA
+          : (currentArena ?? HOUSE_ARENA);
+      this.brain.start(startArena);
+      this.intro = startArena.id === "house" && currentArena?.id === "barn" ? 0 : 2.5;
+      if (currentArena?.id !== "barn") {
+        g.hints.show("hint.underHouse", 12);
+        this.say("E1-A3-03-1");
+      }
     }
-    // The ground floor is the danger zone. Upstairs and the courtyard remain safe to read / assemble.
-    if (this.progress.started) g.threatActive = inside;
+    // The ground floor and active rice barn are the danger zones; upstairs and the yard remain safe.
+    if (this.progress.started) {
+      g.threatActive =
+        inside || (onBarnLoft && this.brain.active && this.brain.arena.id === "barn");
+    }
     if (inside) {
       g.satchel.close();
       g.sketchbook?.close();
@@ -267,13 +332,13 @@ export class UnderHouseHunt {
       // Continuous eerie ghost-moan hover (Option 1) warns Sora she is coming under the house.
       this.updateApproach(
         this.intro < 1.2 ? this.brain.position : null,
-        peering ? 0.42 : state === "chasing" ? 0.96 : state === "investigating" ? 0.84 : 0.74,
+        peering ? 0.65 : state === "chasing" ? 1.18 : state === "investigating" ? 1.05 : 0.94,
       );
-      // Keep close breath subtle underneath the approaching moan.
+      // Keep close breath clearly audible underneath the approaching moan.
       this.voice.breathe(
         this.intro < 1 ? this.brain.position : null,
-        state === "chasing" ? 1 : state === "investigating" ? 0.4 : 0,
-        peering ? 0.72 : 0.35,
+        state === "chasing" ? 1 : state === "investigating" ? 0.45 : 0.15,
+        peering ? 0.92 : 0.68,
       );
       if (state === "investigating" && this.lastState !== "investigating")
         this.voice.sniffAt(this.brain.position);
@@ -298,7 +363,7 @@ export class UnderHouseHunt {
     ) {
       const entries = this.entries.splice(0);
       g.sketchbook?.restore(entries.slice(0, -1));
-      g.sketchbook?.write(entries.at(-1)!);
+      g.sketchbook?.record(entries.at(-1)!);
     }
     if (this.assembly >= 0) {
       this.assembly = Math.min(1, this.assembly + dt / 1.1);
@@ -394,7 +459,18 @@ export class UnderHouseHunt {
       this.models.jarState(jar.id, true, true);
       const spec = JARS.find((j) => j.id === jar.id)!;
       if (spec.contents === "key") {
-        g.hints.show(this.progress.pieces === 3 ? "note.fragmentsReady" : "note.fragmentFound", 7);
+        if (spec.id === "J6") {
+          this.barnLoftTriggered = true;
+          this.barnGrace = 8.0;
+          this.brain.barnEntryLocked = true;
+          g.hints.show("note.barnClimbLoft", 9);
+          this.villageAudio?.play("preayBreath", BARN_ROUTE[0], 0.95);
+        } else {
+          g.hints.show(
+            this.progress.pieces === 3 ? "note.fragmentsReady" : "note.fragmentFound",
+            7,
+          );
+        }
         if (this.progress.pieces === 3) this.remember("SB-A3-04");
       } else if (spec.contents === "lore") {
         this.remember("L2");
@@ -473,6 +549,9 @@ export class UnderHouseHunt {
   /** The seal is broken: the one under the house is gone. */
   layToRest(): void {
     this.brain.reset();
+    this.brain.barnEntryLocked = false;
+    this.barnGrace = 0;
+    this.barnLoftTriggered = false;
     this.models.unlight();
     this.models.roamer.setEnabled(false);
     this.updateApproach(null);

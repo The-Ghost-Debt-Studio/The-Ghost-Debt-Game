@@ -49,6 +49,8 @@ export class RoamerBrain {
   chases = 0;
   /** True once Sora has left an offering for the unnamed girl beside the brick well. */
   appeased = false;
+  /** While true, the roamer stays out of the rice barn (e.g. during the loft-climb grace period). */
+  barnEntryLocked = false;
   private route = 1;
   private points: Vector3[] = [];
   private target: Vector3 | null = null;
@@ -154,13 +156,17 @@ export class RoamerBrain {
       this.elapsed += step;
       this.inspectBackoff = Math.max(0, this.inspectBackoff - step);
       const spot = hiding?.wardrobe ?? null;
-      // She comes after Sora into the other arena.
+      // She comes after Sora into the other arena (unless barn entry is held for the loft grace window).
       const where = (spot ? arenaAt(spot.front) : null) ?? arenaAt(sora);
       if (where && where !== this.arena) {
         this.inspecting = false;
-        this.away += step;
-        if (this.away >= ROAMER_FOLLOWS_AFTER) this.enter(where);
-        continue;
+        if (where.id === "barn" && this.barnEntryLocked) {
+          this.away = 0;
+        } else {
+          this.away += step;
+          if (this.away >= ROAMER_FOLLOWS_AFTER) this.enter(where);
+          continue;
+        }
       }
       this.away = 0;
       this.surgeRemaining = Math.max(0, this.surgeRemaining - step);

@@ -256,23 +256,35 @@ export class HousePoltergeist {
     });
   }
 
-  /** Two dry knuckle taps from inside the wardrobe in Sok's study, then its door struck from within. */
+  /** Two dry knuckle taps from inside the wardrobe in Sok's study until Sora looks, then its door is struck hard from within. */
   triggerWardrobeKnock(): void {
     const start = this.time;
-    const hits = [0, 0.34, 1.7];
-    let fired = 0;
-    this.runs.push((t) => {
+    const notice = new Notice(0.28, 8.0);
+    let taps = 0;
+    let slammedAt = -1;
+    this.runs.push((t, dt) => {
       const elapsed = t - start;
-      while (fired < hits.length && elapsed >= hits[fired]) {
-        if (fired < 2) this.villageAudio?.play("panelTap", WARDROBE_KNOCK_SPOT, 0.88);
-        else {
-          this.villageAudio?.play("doorPound", WARDROBE_KNOCK_SPOT, 0.9);
-          this.villageAudio?.play("doorCreak", WARDROBE_KNOCK_SPOT, 0.78);
-          this.lights?.flickerBurst(0.5);
+      if (slammedAt < 0) {
+        // Two gentle knuckle taps every 2.4 s to draw Sora's gaze toward Sok's wardrobe
+        while (elapsed >= Math.floor(taps / 2) * 2.4 + (taps % 2) * 0.38) {
+          this.villageAudio?.play("panelTap", WARDROBE_KNOCK_SPOT, 0.95);
+          taps++;
         }
-        fired++;
+        if (notice.missed || this.leftBehind(WARDROBE_KNOCK_SPOT, 6.5)) {
+          this.onMissed("wardrobeKnock");
+          return true;
+        }
+        if (notice.step(dt, this.sees(WARDROBE_KNOCK_SPOT)) && elapsed > 0.65) {
+          slammedAt = t;
+          this.villageAudio?.play("doorPound", WARDROBE_KNOCK_SPOT, 1.0);
+          this.villageAudio?.play("doorCreak", WARDROBE_KNOCK_SPOT, 0.92);
+          this.lights?.flickerBurst(0.55);
+          this.game.atmosphere.scare();
+          this.emitDust(WARDROBE_KNOCK_SPOT, 22);
+        }
+        return false;
       }
-      return elapsed >= 3;
+      return t - slammedAt >= 1.6;
     });
   }
 

@@ -218,11 +218,11 @@ export class BetelOffering {
         (target - disc.material.alpha) * (this.reducedMotion ? 1 : 1 - Math.exp(-dt / 0.06));
       if (Math.abs(next - disc.material.alpha) > 1e-4) disc.material.alpha = next;
     }
-    // One entry at a time: the book turns to each and Sora's hand writes it in.
+    // Record quietly in the notebook without interrupting gameplay by popping the book open.
     const book = game.sketchbook;
     if (this.toWrite.length && book && !book.isBusy && !game.cutscene) {
       const id = this.toWrite.shift() as string;
-      if (!book.written.has(id)) book.write(id);
+      if (!book.written.has(id)) book.record(id);
     }
     if (this.judgeAt >= 0 && this.time >= this.judgeAt) {
       this.judgeAt = -1;

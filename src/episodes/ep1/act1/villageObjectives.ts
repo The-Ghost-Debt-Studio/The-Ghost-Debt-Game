@@ -138,12 +138,13 @@ export function villageObjectives(
       !yes("ep1.resolution.started")
     ) {
       const hasSash = items.has("white_silk_sash") || yes(CHANTHOU_FLAGS.washSashTaken);
-      const hasKeepsake = items.has("servant_hairpin") || items.has("wooden_comb");
+      const hasHairpin = items.has("servant_hairpin");
+      const hasComb = items.has("wooden_comb") || yes("ep1.clue.comb");
       const atticDone = yes(CHANTHOU_FLAGS.atticDummyTaken) && yes(CHANTHOU_FLAGS.atticNoteRead);
       return [
         { text: t("objective.ep1.preDawn") },
         ...(!hasSash ? [{ text: t("objective.ep1.washSash"), sub: true, done: false }] : []),
-        ...(!hasKeepsake
+        ...(!hasHairpin
           ? [
               {
                 text: t("objective.ep1.loomShuttle"),
@@ -162,6 +163,7 @@ export function villageObjectives(
               },
             ]
           : []),
+        ...(!hasComb ? [{ text: t("objective.ep1.shrineComb"), sub: true, done: false }] : []),
         { text: t("objective.ep1.wellMemorial"), sub: true, done: false },
       ];
     }

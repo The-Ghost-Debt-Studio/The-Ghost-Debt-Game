@@ -570,6 +570,7 @@ export class TaxiVisuals {
           material.specularIntensity = 0.24;
           material.directIntensity = 0.92;
           material.backFaceCulling = false;
+          material.twoSidedLighting = false;
           if (material.transparencyMode === PBRMaterial.PBRMATERIAL_ALPHABLEND)
             material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
         } else {

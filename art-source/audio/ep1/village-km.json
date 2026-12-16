@@ -241,14 +241,14 @@
       "seed": 3115,
       "segments": [
         {
-          "en": "A woman's comb… someone carved a name into the wood.",
-          "km": "ស្និតរបស់អ្នកណាគេ… មានឆ្លាក់ឈ្មោះលើឈើនេះទៀត។",
-          "tts": "ស្និតរបស់អ្នកណាគេ មានឆ្លាក់ឈ្មោះលើឈើនេះទៀត។"
+          "en": "A wooden comb dropped behind the Neak Ta shrine… Only one letter is left on it: “Ch”.",
+          "km": "ស្និតឈើធ្លាក់នៅក្រោយខ្ទមអ្នកតា… នៅសល់តែអក្សរ «ច» មួយតួ។",
+          "tts": "ស្និតឈើធ្លាក់នៅក្រោយខ្ទមអ្នកតា នៅសល់តែអក្សរ ចរ មួយតួ។"
         },
         {
-          "en": "Only one letter is left… “Ch”.",
-          "km": "នៅសល់តែអក្សរ «ច» មួយតួទេ។",
-          "tts": "នៅសល់តែអក្សរ «ចរ» មួយតួទេ។"
+          "en": "I should keep this comb for her offering at the brick well.",
+          "km": "ខ្ញុំគួររក្សាទុកស្និតនេះ សម្រាប់ធ្វើតង្វាយឱ្យនាងនៅមាត់អណ្ដូងឥដ្ឋ។",
+          "tts": "ខ្ញុំគួររក្សាទុកស្និតនេះ សម្រាប់ធ្វើតង្វាយឱ្យនាងនៅមាត់អណ្ដូងឥដ្ឋ។"
         }
       ],
       "cfg": 2.12,
@@ -2048,14 +2048,14 @@
       "seed": 3306,
       "segments": [
         {
-          "en": "A wet white silk sash… and a half-burnt funeral paper.",
-          "km": "ខ្សែក្រវាត់សូត្រសសើម… ហើយមានក្រដាសបុណ្យសពឆេះមួយចំហៀង។",
-          "tts": "ខ្សែក្រវាត់សូត្រសសើម ហើយមានក្រដាសបុណ្យសពឆេះមួយចំហៀង។"
+          "en": "A wet white silk sash and a half-burnt funeral paper. It says 'Chan…', and Uncle Sok hid Grandmother's red-box key inside.",
+          "km": "ខ្សែក្រវាត់សូត្រសសើម និងក្រដាសបុណ្យសពឆេះមួយចំហៀង។ វាសរសេរថា «ចាន់…» ហើយពូសុខលាក់កូនសោប្រអប់ក្រហមរបស់យាយនៅក្នុងនេះ។",
+          "tts": "ខ្សែក្រវាត់សូត្រសសើម និងក្រដាសបុណ្យសពឆេះមួយចំហៀង។ វាសរសេរថា ចាន់ ហើយពូសុខលាក់កូនសោប្រអប់ក្រហមរបស់យាយនៅក្នុងនេះ។"
         },
         {
-          "en": "Only part of the name is left: 'Chan…'. Uncle Sok hid Grandmother's key inside it.",
-          "km": "ឈ្មោះនៅសល់តែពាក់កណ្ដាល៖ «ចាន់…»។ ពូសុខលាក់សោប្រអប់របស់យាយនៅក្នុងនេះ។",
-          "tts": "ឈ្មោះនៅសល់តែពាក់កណ្ដាល ចាន់។ ពូសុខលាក់សោប្រអប់របស់យាយនៅក្នុងនេះ។"
+          "en": "I should take this key to Grandmother's room upstairs.",
+          "km": "ខ្ញុំត្រូវយកសោនេះទៅបើកប្រអប់ក្នុងបន្ទប់យាយនៅជាន់លើ។",
+          "tts": "ខ្ញុំត្រូវយកសោនេះទៅបើកប្រអប់ក្នុងបន្ទប់យាយនៅជាន់លើ។"
         }
       ],
       "cfg": 2.12,
@@ -2071,14 +2071,14 @@
       "seed": 3307,
       "segments": [
         {
-          "en": "Grandmother dressed her in Mom's white dress to trick the spirit…",
-          "km": "យាយឱ្យនាងស្លៀករ៉ូបសរបស់ម៉ាក់ ដើម្បីបន្លំអ្នកតា…",
-          "tts": "យាយឱ្យនាងស្លៀករ៉ូបសរបស់ម៉ាក់ ដើម្បីបន្លំអ្នកតា"
+          "en": "Grandmother sent the servant girl to the Neak Ta shrine in Mom's white dress, and she fell into the well at 1:12.",
+          "km": "យាយបញ្ជូនក្មេងស្រីបម្រើក្នុងរ៉ូបសរបស់ម៉ាក់ទៅខ្ទមអ្នកតា ហើយនាងរត់ធ្លាក់ចូលអណ្ដូងនៅម៉ោងមួយដប់ពីរនាទី។",
+          "tts": "យាយបញ្ជូនក្មេងស្រីបម្រើក្នុងរ៉ូបសរបស់ម៉ាក់ទៅខ្ទមអ្នកតា ហើយនាងរត់ធ្លាក់ចូលអណ្ដូងនៅម៉ោងមួយដប់ពីរនាទី។"
         },
         {
-          "en": "She fell into the well at 1:12. And the rest of her things are locked in the attic.",
-          "km": "នាងធ្លាក់ចូលអណ្ដូងនៅម៉ោងមួយដប់ពីរនាទី។ របស់នាងផ្សេងទៀតត្រូវលាក់ទុកលើពិដាន។",
-          "tts": "នាងធ្លាក់ចូលអណ្ដូងនៅម៉ោងមួយដប់ពីរនាទី។ របស់នាងផ្សេងទៀតត្រូវលាក់ទុកលើពិដាន។"
+          "en": "Her silver hairpin and dress are locked in the attic above the loom room.",
+          "km": "ម្ជុលសក់ប្រាក់ និងរ៉ូបរបស់នាងត្រូវលាក់ទុកលើពិដាន នៅខាងលើបន្ទប់ត្បាញ។",
+          "tts": "ម្ជុលសក់ប្រាក់ និងរ៉ូបរបស់នាងត្រូវលាក់ទុកលើពិដាន នៅខាងលើបន្ទប់ត្បាញ។"
         }
       ],
       "cfg": 2.12,
@@ -2094,9 +2094,9 @@
       "seed": 3308,
       "segments": [
         {
-          "en": "Red silk threads tied across the stairs… someone wanted to keep the attic closed.",
-          "km": "អំបោះសូត្រក្រហមចងបិទជណ្ដើរ… មានអ្នកចង់បិទពិដាននេះកុំឱ្យអ្នកណាឡើង។",
-          "tts": "អំបោះសូត្រក្រហមចងបិទជណ្ដើរ មានអ្នកចង់បិទពិដាននេះកុំឱ្យអ្នកណាឡើង។"
+          "en": "Red threads are tied across the attic stairs! Let me check the wooden shuttle on the stool to untie them.",
+          "km": "អំបោះក្រហមចងបិទជណ្ដើរឡើងពិដាន! ខ្ញុំត្រូវមើលត្រល់ត្បាញលើកៅអី ដើម្បីស្រាយវាចេញ។",
+          "tts": "អំបោះក្រហមចងបិទជណ្ដើរឡើងពិដាន! ខ្ញុំត្រូវមើលត្រល់ត្បាញលើកៅអី ដើម្បីស្រាយវាចេញ។"
         }
       ],
       "cfg": 2.12,
@@ -2112,14 +2112,14 @@
       "seed": 3309,
       "segments": [
         {
-          "en": "Wait… 'Chan' from the funeral slip, and 'thou' stitched inside the collar… Chanthou!",
-          "km": "ឈប់សិន… «ចាន់» លើក្រដាសបុណ្យសព ហើយ «ធូ» ដេរជាប់កអាវនេះ… ចាន់ធូ!",
-          "tts": "ឈប់សិន ចាន់ លើក្រដាសបុណ្យសព ហើយ ធូ ដេរជាប់កអាវនេះ ចាន់ធូ!"
+          "en": "'Chan' from the funeral slip, and 'thou' stitched inside the collar… Chanthou! I remember her now!",
+          "km": "«ចាន់» ពីក្រដាសបុណ្យសព ហើយ «ធូ» ដេរជាប់កអាវនេះ… ចាន់ធូ! ខ្ញុំចាំបងហើយ!",
+          "tts": "ចាន់ ពីក្រដាសបុណ្យសព ហើយ ធូ ដេរជាប់កអាវនេះ ចាន់ធូ! ខ្ញុំចាំបងហើយ!"
         },
         {
-          "en": "I remember her now! She combed Mom's hair and looked after me. Grandmother lied and said she went home…",
-          "km": "ខ្ញុំចាំបងហើយ! បងធ្លាប់សិតសក់ឱ្យម៉ាក់ ហើយមើលថែខ្ញុំ។ យាយកុហកថាបងទៅស្រុកវិញហើយ…",
-          "tts": "ខ្ញុំចាំបងហើយ! បងធ្លាប់សិតសក់ឱ្យម៉ាក់ ហើយមើលថែខ្ញុំ។ យាយកុហកថាបងទៅស្រុកវិញហើយ"
+          "en": "After the seal breaks, I must bring her silk sash, silver hairpin, and her wooden comb from behind the Neak Ta shrine to the brick well and call her name.",
+          "km": "ពេលបំបែកត្រារួច ខ្ញុំត្រូវយកខ្សែក្រវាត់សូត្រ ម្ជុលសក់ប្រាក់ និងស្និតឈើពីក្រោយខ្ទមអ្នកតា ទៅមាត់អណ្ដូងឥដ្ឋ រួចហៅឈ្មោះបង។",
+          "tts": "ពេលបំបែកត្រារួច ខ្ញុំត្រូវយកខ្សែក្រវាត់សូត្រ ម្ជុលសក់ប្រាក់ និងស្និតឈើពីក្រោយខ្ទមអ្នកតា ទៅមាត់អណ្ដូងឥដ្ឋ រួចហៅឈ្មោះបង។"
         }
       ],
       "cfg": 2.12,
@@ -2154,9 +2154,9 @@
       "seed": 3311,
       "segments": [
         {
-          "en": "That voice is coming from the brick well… I should go to her before sunrise.",
-          "km": "សំឡេងនោះមកពីអណ្ដូងឥដ្ឋ… ខ្ញុំត្រូវទៅរកនាងមុនថ្ងៃរះ។",
-          "tts": "សំឡេងនោះមកពីអណ្ដូងឥដ្ឋ ខ្ញុំត្រូវទៅរកនាងមុនថ្ងៃរះ។"
+          "en": "That's Chanthou calling from the brick well! I must bring her silk sash, silver hairpin, and wooden comb from behind the Neak Ta shrine before sunrise.",
+          "km": "នោះជាសំឡេងបងចាន់ធូហៅពីអណ្ដូងឥដ្ឋ! ខ្ញុំត្រូវយកខ្សែក្រវាត់សូត្រ ម្ជុលសក់ប្រាក់ និងស្និតឈើពីក្រោយខ្ទមអ្នកតា ទៅជួបបងមុនថ្ងៃរះ។",
+          "tts": "នោះជាសំឡេងបងចាន់ធូហៅពីអណ្ដូងឥដ្ឋ! ខ្ញុំត្រូវយកខ្សែក្រវាត់សូត្រ ម្ជុលសក់ប្រាក់ និងស្និតឈើពីក្រោយខ្ទមអ្នកតា ទៅជួបបងមុនថ្ងៃរះ។"
         }
       ],
       "style": "soft and gentle tone",
@@ -2267,6 +2267,30 @@
       "style": "soft and gentle tone",
       "cfg": 2.08,
       "pause": 0.18
+    },
+    {
+      "id": "E1-K07-ROOF-SCARE",
+      "asset": "vo_village_km_E1-K07-ROOF-SCARE",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "seed": 3317,
+      "segments": [
+        {
+          "en": "Ah—! What was that?!",
+          "km": "អា៎—! ស្អីគេមិញ?!",
+          "tts": "អា៎! ស្អីគេមិញ?!"
+        },
+        {
+          "en": "Look outside the roof—a Krasue! Turn off the lamp and crouch!",
+          "km": "មើលក្រៅដំបូលនោះ—អាប! ពន្លត់ចង្កៀង ហើយអង្គុយចុះភ្លាម!",
+          "tts": "មើលក្រៅដំបូលនោះ អាប! ពន្លត់ចង្កៀង ហើយអង្គុយចុះភ្លាម!"
+        }
+      ],
+      "style": "scared breathless panicked whisper",
+      "cfg": 2.26,
+      "pause": 0.14
     }
   ]
 }

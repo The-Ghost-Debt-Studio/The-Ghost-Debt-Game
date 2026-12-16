@@ -221,6 +221,7 @@ export class ActOne {
   private lastIncenseCountdown = -1;
   private lastVigilGhostActive = false;
   private lastLampBurning: boolean | null = null;
+  private saveShrineNoticed = false;
   private readonly thunderTimers = new Set<ReturnType<typeof setTimeout>>();
   private readonly upstairsInterior: Mesh[] = [];
   private readonly atticInterior: Mesh[] = [];
@@ -705,6 +706,7 @@ export class ActOne {
       sokModels,
       () => this.beats.saveProgress(),
       this.voice,
+      this.villageAudio,
     );
     // Never allow ambient/triggered speech or Sora gasps to overlap Uncle Sok's gramophone or active voice lines.
     this.voice.isBlocked = () => this.investigation.playingMessage;
@@ -801,6 +803,7 @@ export class ActOne {
       () => this.beats.captureProgress(),
       () => this.dawn(),
       this.voice,
+      (x, z) => this.border.groundAt(x, z),
     );
     this.ritual = new FinalRitual(
       game,
@@ -849,11 +852,9 @@ export class ActOne {
     );
     game.scene.onDisposeObservable.addOnce(() => this.hintGuide.dispose());
     this.hunt.onJarOpened = (jar) => {
-      // Obstacle #2: opening a jar inside the West Rice Barn triggers the Krasue doorway ambush!
-      if (
-        (jar.id === "J5" || jar.id === "J6") &&
-        !game.flags.get("ep1.krasue.barnCleared", false)
-      ) {
+      // Obstacle #2: opening J5 inside the West Rice Barn triggers the Krasue doorway ambush
+      // (J6 triggers the barn floor roamer after the loft-climb grace period so the two don't clash).
+      if (jar.id === "J5" && !game.flags.get("ep1.krasue.barnCleared", false)) {
         this.krasue.summonBarnAmbush();
       }
     };
@@ -912,9 +913,17 @@ export class ActOne {
     this.unpickDecor();
     const sheltered = applySkyShelter(game.scene.materials, HOUSE_SHELTER);
     console.info(`[ActOne] ${sheltered} materials sheltered from the sky in the house`);
-    for (const material of game.scene.materials)
-      if (/^M_paddy_rice_/.test(material.name) && "alphaCutOff" in material)
-        (material as { alphaCutOff: number }).alphaCutOff = 0.34;
+    for (const material of game.scene.materials) {
+      if (/^M_paddy_rice_/.test(material.name) && material instanceof PBRMaterial) {
+        material.alphaCutOff = 0.34;
+        // Rice cards carry authored upward dome normals; twoSidedLighting flips them straight down
+        // on backfaces so half the crossed stalks catch zero lamp/moonlight and render pitch black.
+        material.backFaceCulling = false;
+        material.twoSidedLighting = false;
+        material.roughness = 0.72;
+        material.specularIntensity = 0.22;
+      }
+    }
     // Last, with every prop built and batched: which meshes each small light reaches.
     const scoped = this.lights.scopeLocalLights(game.scene);
     this.ritual.scopeLight();
@@ -1712,10 +1721,13 @@ export class ActOne {
       this.vigil.lamp.burning,
       (ward) => game.flags.get(`ep1.puzzle.ward.${ward}`, false),
     );
-    this.candlelitSight(dt);
+    if (!this.resolution.active) this.candlelitSight(dt);
     this.grass?.update(dt, eye);
 
     if (this.resolution.active) {
+      this.lights.update(dt);
+      this.sky.update(0, DAWN_LOOK.baseExposure, dt);
+      game.atmosphere.update(dt, this.lights.lightAtEye(eye));
       this.syncObjectives();
       return;
     }
@@ -1763,7 +1775,29 @@ export class ActOne {
     this.desk.update(dt);
     this.clues.update();
     this.chanthouPuzzle.update(dt);
-    if (!this.ghostsLaid && !this.escape.active) this.hunt.update(dt);
+    if (
+      this.escape.active ||
+      game.flags.get("ep1.ritual.ready", false) ||
+      game.flags.get("ep1.chest.bronze_token.taken", false) ||
+      game.inventory.has("bronze_token")
+    ) {
+      this.hunt.layToRest();
+    } else if (!this.ghostsLaid) {
+      this.hunt.update(dt);
+    }
+    // Introduce the Phra Phum save shrine clearly as soon as Sora enters the front yard past the gate
+    if (
+      !this.saveShrineNoticed &&
+      !game.flags.get("ep1.saveShrine.introduced", false) &&
+      !game.cutscene &&
+      !game.threatActive &&
+      game.flags.get("ep1.puzzle.gate.open", false) &&
+      (game.player.feet.z < 36.5 || Vector3.Distance(game.player.feet, SAVE_SHRINE_POSITION) < 9.5)
+    ) {
+      this.saveShrineNoticed = true;
+      game.flags.set("ep1.saveShrine.introduced", true);
+      game.hints.show("note.saveShrineIntro", 9);
+    }
     this.chest.update(dt);
     this.escape.update(dt);
     this.ritual.update(dt);
@@ -1988,8 +2022,11 @@ export class ActOne {
     g.wind.calm = 0;
     g.wind.tension = 0;
     this.clock.announce("05:15", t("clock.label.predawn"), !restoring);
-    const hasKeepsake = g.inventory.has("servant_hairpin") || g.inventory.has("wooden_comb");
-    g.hints.show(hasKeepsake ? "note.preDawnWell" : "note.preDawnAttic", 8);
+    const hasAllOfferings =
+      g.inventory.has("white_silk_sash") &&
+      g.inventory.has("servant_hairpin") &&
+      g.inventory.has("wooden_comb");
+    g.hints.show(hasAllOfferings ? "note.preDawnWell" : "note.preDawnAttic", 8);
     if (!restoring) {
       void this.voice
         .say("E1-CH-PREDAWN-CALL", {
@@ -2058,6 +2095,9 @@ export class ActOne {
       g.scene.fogDensity = DAWN_LOOK.fogDensity;
       g.scene.fogColor.set(...DAWN_LOOK.fogAmbient);
     }
+    this.lights.update(0);
+    this.sky.update(0, DAWN_LOOK.baseExposure, 0);
+    g.atmosphere.update(0, 1);
     this.chest.body.pose(0);
     this.chest.body.setLid(0);
     const audio = g.audio;
@@ -2108,7 +2148,8 @@ export class ActOne {
     g.hints.hide();
     this.investigation.audio.stop();
     this.score.pressure(0);
-    this.krasue.stop();
+    // Reset (not stop!) so Krasue remains active on checkpoint retry instead of permanently disabling.
+    this.krasue.reset();
     this.escape.stop();
     this.horror.stop();
     this.vigilGhost.reset();

@@ -223,6 +223,12 @@ describe("villageObjectives", () => {
     ).toBe("guide.ep1.atticTrunk");
 
     flags.set("ep1.chanthou.atticNote", true);
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.shrineComb");
+
+    inventory.add("wooden_comb");
     const preDawnReadyWell = villageObjectives(flags, inventory, {
       lampBurning: true,
       lampOil: 0.8,

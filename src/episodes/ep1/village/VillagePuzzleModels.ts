@@ -2328,74 +2328,179 @@ export class VillagePuzzleModels {
     mergeRigidHierarchy(root);
   }
 
-  /** Folded saffron-cream ritual note left by the monks on the funeral monks' table. */
+  /** Realistic aged handmade Khmer temple offering note left by the monks on the funeral table. */
   buildWardGuideNote(root: TransformNode): void {
+    const W = 1024;
+    const H = 1280;
     const tex = new DynamicTexture(
       `T_vp_ward_guide_note_${this.serial++}`,
-      { width: 512, height: 640 },
+      { width: W, height: H },
       this.scene,
       true,
     );
     const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
-    // Aged saffron-cream temple paper with damp foxing edges
-    const bg = ctx.createLinearGradient(0, 0, 512, 640);
-    bg.addColorStop(0, "#e2d0a8");
-    bg.addColorStop(0.55, "#d8c293");
-    bg.addColorStop(1, "#c5ac7b");
+
+    // 1. Aged handmade Cambodian mulberry-bark temple paper with warm organic patina
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, "#eadab4");
+    bg.addColorStop(0.45, "#dfd0a6");
+    bg.addColorStop(0.82, "#d1bc8d");
+    bg.addColorStop(1, "#bfa574");
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 512, 640);
-    ctx.strokeStyle = "rgba(86, 56, 32, 0.42)";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(26, 26, 460, 588);
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(36, 36, 440, 568);
-    // Horizontal fold crease
-    ctx.strokeStyle = "rgba(74, 48, 26, 0.24)";
+    ctx.fillRect(0, 0, W, H);
+
+    // Deterministic mulberry fibers, subtle age foxing spots, & warm incense-ash speckles
+    let seed = 884217;
+    const nextRand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < 1100; i++) {
+      const fx = nextRand() * W;
+      const fy = nextRand() * H;
+      const fl = 14 + nextRand() * 44;
+      const fa = (nextRand() - 0.5) * 0.55;
+      ctx.strokeStyle = nextRand() > 0.45 ? "rgba(128, 96, 56, 0.10)" : "rgba(255, 248, 228, 0.14)";
+      ctx.lineWidth = 1 + nextRand() * 1.4;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(fx + Math.cos(fa) * fl, fy + Math.sin(fa) * fl);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 140; i++) {
+      ctx.fillStyle = `rgba(${95 + Math.floor(nextRand() * 40)}, ${64 + Math.floor(nextRand() * 28)}, 32, ${0.05 + nextRand() * 0.12})`;
+      ctx.beginPath();
+      ctx.arc(nextRand() * W, nextRand() * H, 2 + nextRand() * 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Warm aged edge vignette & subtle beeswax stain in the bottom-left corner
+    const edgeVig = ctx.createRadialGradient(
+      W * 0.5,
+      H * 0.5,
+      W * 0.34,
+      W * 0.5,
+      H * 0.5,
+      H * 0.72,
+    );
+    edgeVig.addColorStop(0, "rgba(105, 72, 34, 0)");
+    edgeVig.addColorStop(1, "rgba(96, 62, 28, 0.28)");
+    ctx.fillStyle = edgeVig;
+    ctx.fillRect(0, 0, W, H);
+    const wax = ctx.createRadialGradient(185, 1085, 8, 185, 1085, 86);
+    wax.addColorStop(0, "rgba(164, 118, 52, 0.28)");
+    wax.addColorStop(1, "rgba(164, 118, 52, 0)");
+    ctx.fillStyle = wax;
+    ctx.fillRect(90, 990, 190, 190);
+
+    // 2. Crisp traditional Khmer double-ruled frame with subtle diamond corner ornaments (no circles)
+    ctx.strokeStyle = "rgba(86, 54, 28, 0.55)";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(48, 48, W - 96, H - 96);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(66, 66, W - 132, H - 132);
+    ctx.fillStyle = "rgba(116, 48, 30, 0.65)";
+    for (const [dx, dy] of [
+      [66, 66],
+      [W - 66, 66],
+      [66, H - 66],
+      [W - 66, H - 66],
+    ] as const) {
+      ctx.beginPath();
+      ctx.moveTo(dx, dy - 12);
+      ctx.lineTo(dx + 12, dy);
+      ctx.lineTo(dx, dy + 12);
+      ctx.lineTo(dx - 12, dy);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 3. Soft 3D-shaded horizontal fold crease across the middle of the paper
+    const fold = ctx.createLinearGradient(0, H * 0.485, 0, H * 0.515);
+    fold.addColorStop(0, "rgba(62, 38, 18, 0)");
+    fold.addColorStop(0.45, "rgba(62, 38, 18, 0.24)");
+    fold.addColorStop(0.55, "rgba(255, 246, 224, 0.28)");
+    fold.addColorStop(1, "rgba(62, 38, 18, 0)");
+    ctx.fillStyle = fold;
+    ctx.fillRect(32, H * 0.485, W - 64, H * 0.03);
+
+    // 4. Temple calligraphy header (Khmer + simple English subtitle) with ornate rule
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(128, 38, 28, 0.88)";
+    ctx.font = "bold 46px Georgia, serif";
+    ctx.fillText("កំណត់ត្រាតង្វាយ · លោកសង្ឃ", W * 0.5, 160);
+    ctx.fillStyle = "rgba(44, 28, 16, 0.9)";
+    ctx.font = "bold 42px Georgia, serif";
+    ctx.fillText("YARD SHRINE OFFERINGS", W * 0.5, 226);
+
+    ctx.strokeStyle = "rgba(92, 56, 30, 0.48)";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(16, 320);
-    ctx.lineTo(496, 320);
+    ctx.moveTo(120, 266);
+    ctx.lineTo(W - 120, 266);
     ctx.stroke();
-    // Faded vermilion temple seal at top
-    ctx.strokeStyle = "rgba(150, 40, 32, 0.72)";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(256, 94, 30, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = "rgba(150, 40, 32, 0.65)";
-    ctx.font = "bold 20px Georgia, serif";
-    ctx.textAlign = "center";
-    ctx.fillText("WAT", 256, 101);
-    // Handwritten ink entries + incense tallies (III / III / I)
-    ctx.fillStyle = "rgba(42, 28, 18, 0.84)";
+
+    // 5. Neat three-row shrine offering ledger with delicate ink dividers and vermilion incense sticks
     ctx.textAlign = "left";
-    ctx.font = "bold 24px Georgia, serif";
-    ctx.fillText("YARD SHRINES", 66, 168);
-    ctx.font = "20px Georgia, serif";
-    const rows: [string, string, number][] = [
-      ["Neak Ta", "Well Water", 3],
-      ["Stupas", "White Thread", 3],
-      ["Old Burnt Stove", "Marigolds", 1],
+    const rows: [string, string, string, number][] = [
+      ["1. Neak Ta Shrine", "Offer: Well Water", "3 incense sticks", 3],
+      ["2. Family Stupas", "Offer: White Thread", "3 incense sticks", 3],
+      ["3. Old Burnt Stove", "Offer: Marigold Flowers", "1 incense stick", 1],
     ];
-    rows.forEach(([place, offering, sticks], i) => {
-      const y = 228 + i * 110;
-      ctx.fillStyle = "rgba(38, 25, 16, 0.85)";
-      ctx.font = "bold 22px Georgia, serif";
-      ctx.fillText(`• ${place}`, 66, y);
-      ctx.font = "19px Georgia, serif";
-      ctx.fillStyle = "rgba(58, 39, 24, 0.78)";
-      ctx.fillText(offering, 88, y + 30);
-      // Draw incense stick tally marks in vermilion/charcoal on the right
-      ctx.strokeStyle = "rgba(136, 36, 28, 0.82)";
-      ctx.lineWidth = 4;
-      for (let s = 0; s < sticks; s++) {
-        const sx = 376 + s * 16;
+    rows.forEach(([place, offering, countLabel, sticks], i) => {
+      const y = 374 + i * 246;
+      if (i > 0) {
+        ctx.strokeStyle = "rgba(96, 62, 34, 0.26)";
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(sx, y - 16);
-        ctx.lineTo(sx, y + 24);
+        ctx.moveTo(116, y - 82);
+        ctx.lineTo(W - 116, y - 82);
         ctx.stroke();
       }
+      ctx.fillStyle = "rgba(34, 21, 12, 0.92)";
+      ctx.font = "bold 44px Georgia, serif";
+      ctx.fillText(place, 120, y);
+
+      ctx.fillStyle = "rgba(62, 40, 22, 0.86)";
+      ctx.font = "36px Georgia, serif";
+      ctx.fillText(offering, 152, y + 58);
+
+      ctx.fillStyle = "rgba(132, 40, 28, 0.82)";
+      ctx.font = "italic 30px Georgia, serif";
+      ctx.fillText(countLabel, 152, y + 108);
+
+      // Crisp hand-drawn incense sticks with bamboo stems & glowing tips on the right
+      for (let s = 0; s < sticks; s++) {
+        const sx = 768 + s * 34;
+        // Dark sandalwood coat
+        ctx.strokeStyle = "rgba(64, 38, 22, 0.88)";
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(sx, y - 26);
+        ctx.lineTo(sx, y + 66);
+        ctx.stroke();
+        // Vermilion bamboo lower stem
+        ctx.strokeStyle = "rgba(154, 42, 30, 0.88)";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(sx, y + 66);
+        ctx.lineTo(sx, y + 108);
+        ctx.stroke();
+        // Faint ash tip mark
+        ctx.fillStyle = "rgba(176, 64, 36, 0.9)";
+        ctx.fillRect(sx - 4, y - 34, 8, 10);
+      }
     });
+
+    // Footer monk reminder line
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(72, 46, 26, 0.74)";
+    ctx.font = "italic 30px Georgia, serif";
+    ctx.fillText(
+      "Light the right count at all three shrines to keep the yard calm.",
+      W * 0.5,
+      1152,
+    );
+
     tex.update();
     this.externalTextures.push(tex);
 
@@ -2407,12 +2512,12 @@ export class VillagePuzzleModels {
       false,
       Texture.TRILINEAR_SAMPLINGMODE,
     );
-    bumpTex.level = 0.75;
+    bumpTex.level = 1.05;
     this.externalTextures.push(bumpTex);
     pageMat.albedoTexture = tex;
     pageMat.bumpTexture = bumpTex;
-    pageMat.albedoColor = new Color3(0.92, 0.88, 0.8);
-    pageMat.roughness = 0.92;
+    pageMat.albedoColor = new Color3(0.95, 0.91, 0.84);
+    pageMat.roughness = 0.9;
     pageMat.metallic = 0.0;
     pageMat.backFaceCulling = false;
     pageMat.twoSidedLighting = true;
