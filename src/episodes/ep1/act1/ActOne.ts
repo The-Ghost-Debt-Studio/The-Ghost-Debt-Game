@@ -1084,7 +1084,7 @@ export class ActOne {
       0.83 - 0.26 * k * (1 - lampOff * 0.72) + 0.07 * lampOff,
     );
     const out = (lit: number, dark: number) => lit + (dark - lit) * lampOff;
-    atmosphere.nightSightFloor = out(0.22, 0.92);
+    atmosphere.nightSightFloor = out(0.26, 1);
     atmosphere.nightSightIntensity =
       VILLAGE_NIGHT.nightSightIntensity *
       out(mix(1, FUNERAL_LOOK.nightSight, HOUSE_LOOK.nightSight), LAMP_OUT.sight);
@@ -1109,7 +1109,7 @@ export class ActOne {
     if (h > k) atmosphere.blendGrade(NIGHT_GRADE, HOUSE_LOOK.grade, h);
     else atmosphere.blendGrade(NIGHT_GRADE, FUNERAL_LOOK.grade, k);
     this.game.scene.environmentIntensity =
-      (0.34 - 0.12 * indoors) * (1 - 0.35 * lampOff) * (1 - 0.88 * standoffDark);
+      (0.42 - 0.12 * indoors) * (1 - 0.35 * lampOff) * (1 - 0.88 * standoffDark);
   }
 
   private unpickDecor(): void {
