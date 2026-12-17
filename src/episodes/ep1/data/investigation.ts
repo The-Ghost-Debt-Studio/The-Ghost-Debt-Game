@@ -17,16 +17,16 @@ export const JOURNAL_A = [
   {
     title: "Five Seals Along the River",
     titleKm: "ត្រាទាំងប្រាំតាមដងទន្លេ",
-    text: "The elders, the monks, and the old temple books all say the same thing: this promise is held by five seals placed along the river. If the fourth family member breaks all five seals before the seventh night ends, the ghost debt will finally stop.\n\nListen to my record player here in the study. I locked the clear playback with a 4-number code (I · II · III · IV). I carved all four signs onto the walls of this room so no stranger could guess it. Shine your lamp around the room, read marks I to IV, and enter the code on the record player.",
+    text: "The elders, the monks, and the old temple books all say the same thing: this promise is held by five seals placed along the river. If the fourth family member breaks all five seals before the seventh night ends, the ghost debt will finally stop.\n\nI left my voice on the record player here. It is locked with the four marks on these walls, I to IV. Only family would read them in order.",
     textKm:
-      "ចាស់ទុំ ព្រះសង្ឃ និងសាស្ត្រាស្លឹករឹតចាស់ៗ សុទ្ធតែប្រាប់ដូចគ្នាថា កិច្ចសន្យានេះត្រូវបានចងភ្ជាប់ដោយត្រាចំនួនប្រាំតាមដងទន្លេ។ បើអ្នកដែលមានឈ្មោះទីបួនអាចបំបែកត្រាទាំងប្រាំមុនផុតយប់ទីប្រាំពីរ បំណុលខ្មោចនេះនឹងត្រូវបញ្ចប់ជាស្ថាពរ។\n\nស្ដាប់ថាសម៉ាស៊ីនចាក់សំឡេងរបស់ពូនៅក្នុងបន្ទប់នេះចុះ។ ពូបានចាក់សោសំឡេងច្បាស់ដោយលេខសម្ងាត់ ៤ ខ្ទង់ (I · II · III · IV) — ពូបានគូសសញ្ញាទាំងបួនដោយដីសនៅលើជញ្ជាំងបន្ទប់នេះ។ បំភ្លឺចង្កៀងមើលជុំវិញជញ្ជាំង អានសញ្ញាពី I ដល់ IV ហើយបញ្ចូលលេខសម្ងាត់នៅលើម៉ាស៊ីនចាក់ថាស។",
+      "ចាស់ទុំ ព្រះសង្ឃ និងសាស្ត្រាស្លឹករឹតចាស់ៗ សុទ្ធតែប្រាប់ដូចគ្នាថា កិច្ចសន្យានេះត្រូវបានចងភ្ជាប់ដោយត្រាចំនួនប្រាំតាមដងទន្លេ។ បើអ្នកដែលមានឈ្មោះទីបួនអាចបំបែកត្រាទាំងប្រាំមុនផុតយប់ទីប្រាំពីរ បំណុលខ្មោចនេះនឹងត្រូវបញ្ចប់ជាស្ថាពរ។\n\nពូទុកសំឡេងរបស់ពូនៅក្នុងម៉ាស៊ីនចាក់ថាសក្នុងបន្ទប់នេះ។ វាត្រូវបានចាក់សោដោយសញ្ញាទាំងបួនលើជញ្ជាំងនេះ ពី I ដល់ IV។ មានតែអ្នកក្នុងគ្រួសារទេ ដែលអានវាតាមលំដាប់ត្រូវ។",
   },
 ] as const;
 
 /** English subtitles; each paragraph follows the duration of its Khmer voice recording. */
 export const SOK_RECORDING = [
   "If this is playing, then I am dead, and you are watching my funeral tonight. Listen to me.",
-  "In 1910 my grandfather, Chea, made a deal with the land spirit. Our lives and wealth, for a price: one of us from each generation. Four lives. Three have been paid. My father. My sister.",
+  "In 1910 my grandfather, Chea, made a deal with the land spirit. Our lives and wealth, for a price: one of us from each generation. Four lives. Three are paid: my grandfather, my father, my sister.",
   "On the seventh night after my death, it will come to take what is owed. Break the seals before then. There are five. The first is in my chest. I hid its key in the water jars under the house. My desk key is where the family watches.",
   "I tried to start. If you are hearing this, I failed. Forgive me. Forgive me for all of it.",
 ] as const;

@@ -59,6 +59,7 @@ export const INSPECT_PRESETS: Readonly<Record<string, InspectPreset>> = {
   shed_key: { yaw: 0.2, pitch: 0.18, targetSize: 2.1 },
   barn_gate_key: { yaw: 0.2, pitch: 0.18, targetSize: 2.2 },
   drawer_key: { yaw: 0.2, pitch: 0.18, targetSize: 2.1 },
+  sok_study_key: { yaw: 0.2, pitch: 0.18, targetSize: 2.1 },
   brass_key: { yaw: 0.2, pitch: 0.18, targetSize: 2.2 },
   brass_key_bow: { yaw: 0.2, pitch: 0.18, targetSize: 1.9 },
   brass_key_shaft: { yaw: 0.2, pitch: 0.18, targetSize: 1.9 },
@@ -234,6 +235,8 @@ class PropBuilder {
         return this.buildKey("iron", 0.125);
       case "drawer_key":
         return this.buildKey("brass", 0.075);
+      case "sok_study_key":
+        return this.buildKey("iron", 0.1);
       case "brass_key":
         return this.buildKey("brass", 0.115);
       case "brass_key_bow":

@@ -169,10 +169,13 @@ describe("Roadside shops — blackout only, no barber or tailor haunts", () => {
     expect(chanthouSrc).not.toContain("sewingTreadleBurst");
   });
 
-  it("ships seamless house (Option 3) and under-house (Option 1) ghost approach moan clips", () => {
-    for (const stem of ["sfx_ep1_ghost_approach_house", "sfx_ep1_ghost_approach_under"]) {
+  it("ships seamless house (boards) and under-house (mud) ghost footstep loops, and no moans", () => {
+    for (const stem of ["sfx_ep1_ghost_steps_house", "sfx_ep1_ghost_steps_under"]) {
       expect(existsSync(`public/assets/ep1/audio/${stem}.ogg`), `${stem}.ogg`).toBe(true);
       expect(existsSync(`public/assets/ep1/audio/${stem}.m4a`), `${stem}.m4a`).toBe(true);
+    }
+    for (const stem of ["sfx_ep1_ghost_approach_house", "sfx_ep1_ghost_approach_under"]) {
+      expect(existsSync(`public/assets/ep1/audio/${stem}.ogg`), `${stem}.ogg`).toBe(false);
     }
   });
 });

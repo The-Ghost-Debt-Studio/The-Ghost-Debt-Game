@@ -43,9 +43,9 @@ describe("the clues to the white-dress ghost", () => {
     for (const id of ["comb", "photo"] as const)
       expect(VILLAGE_DIALOGUE[CLUES[id].line].km).toContain("ច»");
 
-    // Attic discovery and Pre-Dawn well farewell explicitly speak and record her real name.
-    expect(VILLAGE_DIALOGUE["E1-CH-NAME-FOUND"].text).toContain("Chanthou");
-    expect(VILLAGE_DIALOGUE["E1-CH-NAME-FOUND"].km).toContain("ចាន់ធូ");
+    // At the attic Sora holds both halves; the full name is first spoken at the well farewell.
+    expect(VILLAGE_DIALOGUE["E1-CH-NAME-FOUND"].text).toContain("Chan… and …thou");
+    expect(VILLAGE_DIALOGUE["E1-CH-NAME-FOUND"].text).not.toContain("Chanthou");
     expect(VILLAGE_DIALOGUE["E1-CH-END-SORA1"].text).toContain("Chanthou");
     expect(VILLAGE_DIALOGUE["E1-CH-END-SORA1"].km).toContain("ចាន់ធូ");
     expect(VILLAGE_DIALOGUE["E1-CH-END-CHANTHOU"].speaker).toBe("Chanthou");
@@ -57,7 +57,9 @@ describe("the clues to the white-dress ghost", () => {
     expect(synth?.khmer).toBe("ច");
     const line = VILLAGE_DIALOGUE["E1-V12-SERVANT"];
     expect(line.speaker).toBe("Sora");
-    expect(line.text).toMatch(/servant girl/i);
+    // She sees it is not Mom, and asks the question the rest of the night answers.
+    expect(line.text).toMatch(/isn't Mom/i);
+    expect(line.text).toMatch(/Who was wearing Mom's dress\?/);
     expect(line.km).toMatch(/[ក-៿]/);
   });
 

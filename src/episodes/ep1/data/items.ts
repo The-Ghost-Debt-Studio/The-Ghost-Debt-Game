@@ -14,6 +14,10 @@ export const ITEMS: Record<string, ItemInfo> = {
     note: "Rusty iron key from a jar under the house. Fits the rice barn gate.",
   },
   sok_journal: { name: "Sok’s journal pages", note: "A 1910 promise. Four lives. Five seals." },
+  sok_study_key: {
+    name: "Sok’s study key",
+    note: "From inside the hall clock. Only he knew the hour.",
+  },
   drawer_key: {
     name: "Sok’s desk key",
     note: "A small brass key from the upstairs altar.",
@@ -43,7 +47,10 @@ export const ITEMS: Record<string, ItemInfo> = {
     name: "Sok’s folded map",
     note: "A river with five faint marks. Keep it for after the ritual.",
   },
-  folded_slip: { name: "Sok’s sealed note", note: "Tied with red thread and wax. Still closed." },
+  folded_slip: {
+    name: "Sok’s sealed note",
+    note: "Tied with red thread and wax. In his hand: “Open after the first seal.”",
+  },
   // The betel offering (A1-08).
   betel_tray: { name: "Betel tray", note: "A wooden tray. It is empty." },
   betel: { name: "Betel leaves", note: "Fresh green leaves." },
@@ -98,15 +105,15 @@ export const ITEMS: Record<string, ItemInfo> = {
   },
   white_silk_sash: {
     name: "Wet white silk sash",
-    note: "Found beside Uncle Sok’s coffin with a half-burnt 1920 funeral slip showing the first half of her name: «ចាន់…» (Chan…).",
+    note: "Left on the funeral mat beside Uncle Sok’s coffin, wrapped around the funeral he wrote for her in 1920: «ចាន់…» (Chan…).",
   },
   yaymey_cabinet_key: {
     name: "Small brass box key",
-    note: "Uncle Sok hid this brass key inside the wet silk sash beside his coffin. Opens Yay Mey’s red wooden box.",
+    note: "Kept with Uncle Sok’s funeral slip so he would never forget. Opens Yay Mey’s red wooden box.",
   },
   household_tally: {
-    name: "1920 house record book",
-    note: "Yay Mey’s 1920 book: «ច» gone Aug 12, weeks before Kanha died. A side note tells what happened at the well at 01:12.",
+    name: "Yay Mey’s diary",
+    note: "Yay Mey’s diary, 1920 to 1931. She never writes the girl’s name.",
   },
   servant_hairpin: {
     name: "Old silver lotus hairpin",

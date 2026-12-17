@@ -526,7 +526,6 @@ export class PreaySightings {
     this.hutFlame?.setEnabled(this.hutLampLevel > 0.25);
   }
 
-  /** QA helper: immediately reveals the unseen aftermath props at the well or servants' hut. */
   /** The comb, once it lies at the foot of the hut's ladder. */
   get restingComb(): TransformNode | null {
     return this.combAtRest ? this.combProp : null;
@@ -540,30 +539,15 @@ export class PreaySightings {
     }
   }
 
-  /** Seats the carved wooden comb and wet dark hair behind the Neak Ta shrine where Chanthou dropped it in 1920. */
+  /**
+   * Nothing is left lying at the Neak Ta shrine any more: her comb waits in Yay Mey's camphor
+   * chest in the attic. The comb only appears in her hand while she is seen combing.
+   */
   private seatWellCombAftermath(): void {
     this.comb?.stop();
-    // Directly behind the back brick wall of the Neak Ta shrine (x = 4.7), clear of the banyan trunk (x = 7.0)
-    const cx = 5.35;
-    const cz = 34.85;
-    const baseY = this.groundAt(cx, cz);
-    const hit = this.game.scene.pickWithRay(
-      new Ray(new Vector3(cx, baseY + 1.2, cz), Vector3.Down(), 2.2),
-      (m) =>
-        m.isEnabled() &&
-        m.isVisible &&
-        !/hut_comb|hut_wet_hair|preay|well_rim_pickup/i.test(m.name),
-    );
-    const groundY = Math.max(baseY, hit?.pickedPoint?.y ?? -Infinity);
-    const rest = new Vector3(cx, groundY + 0.018, cz);
-    this.combProp.position.copyFrom(rest);
-    this.combProp.rotationQuaternion = null;
-    this.combProp.rotation.copyFrom(COMB_LIES);
-    this.combProp.scaling.setAll(1.22);
-    this.combProp.setEnabled(true);
-    this.combAtRest = true;
-    this.hutHairTangle.position.set(rest.x - 0.06, rest.y - 0.008, rest.z + 0.08);
-    this.hutHairTangle.setEnabled(true);
+    this.combProp.setEnabled(false);
+    this.combAtRest = false;
+    this.hutHairTangle.setEnabled(false);
   }
 
   /** Where the comb comes to lie at the ladder's foot. */
@@ -578,16 +562,9 @@ export class PreaySightings {
     return new Vector3(cx, groundY + 0.011, cz);
   }
 
-  private seatHutAftermath(at: Vector3): void {
-    this.comb?.stop();
-    const rest = this.hutRest(at);
-    this.combProp.position.copyFrom(rest);
-    this.combProp.rotationQuaternion = null;
-    this.combProp.rotation.copyFrom(COMB_LIES);
-    this.combProp.setEnabled(true);
-    this.combAtRest = true;
-    this.hutHairTangle.position.set(rest.x, rest.y - 0.007, rest.z + 0.1);
-    this.hutHairTangle.setEnabled(true);
+  private seatHutAftermath(_at: Vector3): void {
+    // She keeps her comb; it is found later in the attic chest, not at the hut.
+    this.seatWellCombAftermath();
   }
 
   // ------------------------------------------------------------------ 4. covered walkway

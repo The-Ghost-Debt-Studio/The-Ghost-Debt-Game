@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Flags } from "@/core/Flags";
 import { Inventory } from "@/systems/inventory/Inventory";
-import { villageObjectives } from "@/episodes/ep1/act1/villageObjectives";
+import { villageObjectives, villageQuestObjectives } from "@/episodes/ep1/act1/villageObjectives";
 import { resolveVillageHint } from "@/episodes/ep1/act1/VillageHintGuide";
 
 function makeState() {
@@ -126,46 +126,16 @@ describe("villageObjectives", () => {
         .key,
     ).toBe("guide.ep1.wardStupas");
 
-    // Yay Mey's 1920 ledger (Store room wash bucket -> Yay Mey's lacquer box) before Hall Clock
+    // After the wards comes the hall clock straight away: her diary waits for Act II.
     flags.set("ep1.puzzle.ward.stupas", true);
     flags.set("ep1.puzzle.ward.ruin", true);
-    const ledger = villageObjectives(flags, inventory, {
-      lampBurning: true,
-      lampOil: 0.8,
-      incenseWarning: 0,
-    });
-    expect(ledger[0].text).toContain("1920 record book");
-    expect(ledger[1].done).toBe(false); // wash bucket
-    expect(ledger[2].done).toBe(false); // lacquer box
-    expect(
-      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
-        .key,
-    ).toBe("guide.ep1.washSash");
-
-    flags.set("ep1.chanthou.washSash", true);
-    inventory.add("white_silk_sash");
-    inventory.add("yaymey_cabinet_key");
-    const ledgerHalf = villageObjectives(flags, inventory, {
-      lampBurning: true,
-      lampOil: 0.8,
-      incenseWarning: 0,
-    });
-    expect(ledgerHalf[1].done).toBe(true);
-    expect(ledgerHalf[2].done).toBe(false);
-    expect(
-      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
-        .key,
-    ).toBe("guide.ep1.yaymeyBox");
-
-    // Stopped hall clock unlocks directly from Yay Mey's 1920 ledger (01:12),
-    // while the wellside memorial waits for the quiet Pre-Dawn beat after breaking the First Seal!
-    flags.set("ep1.chanthou.yaymeyBox", true);
     const clock = villageObjectives(flags, inventory, {
       lampBurning: true,
       lampOil: 0.8,
       incenseWarning: 0,
     });
     expect(clock[0].text).toContain("clock");
+    expect(clock.map((o) => o.text).join(" ")).not.toContain("Yay Mey");
     expect(
       resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
         .key,
@@ -186,29 +156,30 @@ describe("villageObjectives", () => {
     expect(jars[1].text).toContain("3 / 3");
     expect(jars[1].done).toBe(true);
 
-    // Pre-Dawn beat right after breaking the First Seal: guides any uncompleted Loom/Attic steps -> Well Memorial
+    // Pre-dawn needs only the well: her sash, her comb and hairpin, one stick, her name.
     flags.set("ep1.seal1.broken", true);
-    const preDawnNeedAttic = villageObjectives(flags, inventory, {
+    const preDawn = villageObjectives(flags, inventory, {
       lampBurning: true,
       lampOil: 0.8,
       incenseWarning: 0,
     });
-    expect(preDawnNeedAttic[0].text.toLowerCase()).toContain("before dawn");
-    expect(preDawnNeedAttic[1].done).toBe(false); // loom shuttle
-    expect(preDawnNeedAttic[2].done).toBe(false); // red cords
-    expect(preDawnNeedAttic[3].done).toBe(false); // attic hairpin + note
-    expect(preDawnNeedAttic[4].done).toBe(false); // well memorial
+    expect(preDawn.map((o) => o.text)).toEqual([
+      "Before dawn · Go to the brick well",
+      "Her silk sash",
+      "Her comb and hairpin",
+      "One incense stick at the well",
+      "Say her name",
+    ]);
+    expect(preDawn.slice(1).every((o) => o.sub && !o.done)).toBe(true);
+    // A save from before the trail still points to what is missing, in order.
     expect(
       resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
         .key,
-    ).toBe("guide.ep1.loomShuttle");
+    ).toBe("guide.ep1.washSash");
 
+    flags.set("ep1.chanthou.washSash", true);
+    inventory.add("white_silk_sash");
     flags.set("ep1.chanthou.loomShuttle", true);
-    expect(
-      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
-        .key,
-    ).toBe("guide.ep1.loomWeb");
-
     flags.set("ep1.chanthou.loomWebCleared", true);
     expect(
       resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
@@ -222,20 +193,15 @@ describe("villageObjectives", () => {
         .key,
     ).toBe("guide.ep1.atticTrunk");
 
-    flags.set("ep1.chanthou.atticNote", true);
-    expect(
-      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
-        .key,
-    ).toBe("guide.ep1.shrineComb");
-
+    flags.set("ep1.clue.comb", true);
     inventory.add("wooden_comb");
-    const preDawnReadyWell = villageObjectives(flags, inventory, {
+    const preDawnReady = villageObjectives(flags, inventory, {
       lampBurning: true,
       lampOil: 0.8,
       incenseWarning: 0,
     });
-    expect(preDawnReadyWell).toHaveLength(2);
-    expect(preDawnReadyWell[1].text.toLowerCase()).toContain("well");
+    expect(preDawnReady[1].done).toBe(true);
+    expect(preDawnReady[2].done).toBe(true);
     expect(
       resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
         .key,
@@ -353,7 +319,6 @@ describe("villageObjectives", () => {
       expect(at(read).hint).toBe("guide.ep1.coffin");
       expect(at(read).lines).toHaveLength(2);
       const ash = { ...read, "ep1.portrait.awake": true, "ep1.incense.scripted": true };
-      expect(at(ash, [], { incenseWarning: 3 }).lines).toHaveLength(3);
       expect(at(ash, [], { incenseWarning: 3 }).hint).toBe("guide.ep1.urgentIncense");
       expect(at(ash, ["incense"], { incenseWarning: 3 }).hint).toBe("guide.ep1.urgentIncenseHeld");
 
@@ -361,13 +326,53 @@ describe("villageObjectives", () => {
       const scriptedFlags = new Flags();
       scriptedFlags.load({ ...act2, ...ash });
       const scriptedTasks = villageObjectives(scriptedFlags, new Inventory(), calm);
-      expect(scriptedTasks[2].done).toBe(false);
-      expect(scriptedTasks[2].urgent).toBe(true);
-      // Clearing ep1.incense.scripted after actually relighting ticks the checkbox cleanly.
-      scriptedFlags.set("ep1.incense.scripted", false);
-      const relitTasks = villageObjectives(scriptedFlags, new Inventory(), calm);
-      expect(relitTasks[2].done).toBe(true);
-      expect(relitTasks[2].urgent).toBe(false);
+      expect(scriptedTasks[0].text).toBe("Follow what she left for you");
+      expect(scriptedTasks[1].done).toBe(false);
+      expect(scriptedTasks[1].urgent).toBe(true);
+      // Outside the village the portrait beat is still just the coffin and a burner.
+      const plain = new Flags();
+      plain.load({ ...act2, ...ash, "ep1.village.puzzlesActive": false });
+      expect(villageObjectives(plain, new Inventory(), calm)).toHaveLength(3);
+    });
+
+    it("lets her lead Sora to her things at the portrait beat, one at a time", () => {
+      const beat = {
+        "ep1.walker.complete": true,
+        "ep1.journalB.read": true,
+        "ep1.portrait.awake": true,
+      };
+      expect(at(beat).lines).toEqual([
+        "Follow what she left for you",
+        "The white bundle beside Uncle Sok’s coffin",
+      ]);
+      expect(at(beat).hint).toBe("guide.ep1.washSash");
+      const sash = { ...beat, "ep1.chanthou.washSash": true };
+      expect(at(sash).lines).toHaveLength(3);
+      expect(at(sash).hint).toBe("guide.ep1.yaymeyBox");
+      const box = { ...sash, "ep1.chanthou.yaymeyBox": true };
+      expect(at(box).hint).toBe("guide.ep1.loomShuttle");
+      const stairs = {
+        ...box,
+        "ep1.chanthou.loomShuttle": true,
+        "ep1.chanthou.loomWebCleared": true,
+      };
+      expect(at(stairs).lines).toContain("Find her comb and hairpin in the attic");
+      expect(at(stairs).hint).toBe("guide.ep1.atticDummy");
+      expect(at({ ...stairs, "ep1.chanthou.atticDummy": true }).hint).toBe("guide.ep1.atticTrunk");
+      // Once Sora remembers her, the coffin waits for the thread to snap.
+      const named = {
+        ...stairs,
+        "ep1.chanthou.atticDummy": true,
+        "ep1.clue.comb": true,
+        "ep1.chanthou.nameDiscovered": true,
+      };
+      expect(at(named).hint).toBe("guide.ep1.coffin");
+      expect(at(named).lines[0]).toBe("Go back to the coffin");
+      // The walk back is still to do: the thread only snaps under the tent.
+      const flags = new Flags();
+      flags.load({ ...act2, ...named });
+      const back = villageObjectives(flags, new Inventory(), calm);
+      expect(back[1]).toMatchObject({ text: "Go back to the coffin downstairs", done: false });
     });
 
     it("stays at the chest once its key is spent, until all three things are taken", () => {
@@ -381,5 +386,67 @@ describe("villageObjectives", () => {
         "guide.ep1.ritualPlace",
       );
     });
+  });
+});
+
+describe("villageQuestObjectives", () => {
+  const upkeep = { lampBurning: true, lampOil: 0.8, incenseWarning: 0 };
+  const quests = (lines: ReturnType<typeof villageQuestObjectives>) =>
+    lines.filter((l) => l.quest).map((l) => ({ text: l.text, done: !!l.done }));
+
+  it("frames the steps with Uncle Sok's debt and the woman in white", () => {
+    const { flags, inventory } = makeState();
+    flags.set("ep1.village.puzzlesActive", true);
+    // On the road only her quest is open; the debt opens at the gate.
+    expect(quests(villageQuestObjectives(flags, inventory, upkeep))).toEqual([
+      { text: "Who is the woman in white? · 0/5", done: false },
+    ]);
+
+    flags.set("ep1.puzzle.gate.open", true);
+    flags.set("ep1.chanthou.tailor", true);
+    const gate = villageQuestObjectives(flags, inventory, upkeep);
+    expect(gate[0]).toMatchObject({ text: "Find out what Uncle Sok broke", quest: true });
+    expect(gate[gate.length - 1]).toMatchObject({ text: "Who is the woman in white? · 1/5" });
+
+    flags.set("ep1.gramophone.heard", true);
+    expect(villageQuestObjectives(flags, inventory, upkeep)[0].text).toBe(
+      "Burn the Bronze Token before 3:00",
+    );
+  });
+
+  it("puts her quest first while she leads Sora to her things", () => {
+    const { flags, inventory } = makeState();
+    flags.set("ep1.village.puzzlesActive", true);
+    flags.set("ep1.puzzle.gate.open", true);
+    flags.set("ep1.act2.started", true);
+    flags.set("ep1.gramophone.heard", true);
+    flags.set("ep1.journalB.read", true);
+    flags.set("ep1.portrait.awake", true);
+    const trail = villageQuestObjectives(flags, inventory, upkeep);
+    expect(trail[0].text).toBe("Burn the Bronze Token before 3:00");
+    expect(trail[1]).toMatchObject({ quest: true });
+    expect(trail[1].text).toMatch(/woman in white/);
+    expect(trail[2].text).toBe("Follow what she left for you");
+  });
+
+  it("puts her farewell first before dawn and closes both quests at rest", () => {
+    const { flags, inventory } = makeState();
+    flags.set("ep1.village.puzzlesActive", true);
+    flags.set("ep1.puzzle.gate.open", true);
+    flags.set("ep1.seal1.broken", true);
+    flags.set("ep1.chanthou.nameDiscovered", true);
+    const preDawn = villageQuestObjectives(flags, inventory, upkeep);
+    expect(quests(preDawn)).toEqual([
+      { text: "Burn the Bronze Token", done: true },
+      { text: "Give her back her name", done: false },
+    ]);
+    expect(preDawn[1].quest).toBe(true);
+    expect(preDawn.slice(2).some((l) => l.sub)).toBe(true);
+
+    flags.set("ep1.chanthou.appeased", true);
+    expect(quests(villageQuestObjectives(flags, inventory, upkeep))).toEqual([
+      { text: "Burn the Bronze Token", done: true },
+      { text: "Chanthou is at rest", done: true },
+    ]);
   });
 });

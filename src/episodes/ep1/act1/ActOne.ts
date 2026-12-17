@@ -117,7 +117,7 @@ import {
 import { EpisodeClockUi } from "../clock/EpisodeClock";
 import { Objectives } from "@/ui/html/StoryUi";
 import type { StringKey } from "@/data/strings";
-import { villageObjectives } from "./villageObjectives";
+import { villageQuestObjectives } from "./villageObjectives";
 import { ChaseMusic } from "../audio/ChaseMusic";
 import { SurvivalAudio } from "../audio/SurvivalAudio";
 import { ActThreeEscape } from "../act3/ActThreeEscape";
@@ -1034,7 +1034,7 @@ export class ActOne {
       this.objectivesVisible = true;
       this.lastLowOilBucket = lowOilBucket;
       this.objectives.show(
-        villageObjectives(game.flags, game.inventory, {
+        villageQuestObjectives(game.flags, game.inventory, {
           lampBurning,
           lampOil: this.vigil.lamp.oil,
           incenseWarning,
@@ -1084,7 +1084,7 @@ export class ActOne {
       0.83 - 0.26 * k * (1 - lampOff * 0.72) + 0.07 * lampOff,
     );
     const out = (lit: number, dark: number) => lit + (dark - lit) * lampOff;
-    atmosphere.nightSightFloor = out(0.26, 1);
+    atmosphere.nightSightFloor = out(0.23, 0.94);
     atmosphere.nightSightIntensity =
       VILLAGE_NIGHT.nightSightIntensity *
       out(mix(1, FUNERAL_LOOK.nightSight, HOUSE_LOOK.nightSight), LAMP_OUT.sight);
@@ -1109,7 +1109,7 @@ export class ActOne {
     if (h > k) atmosphere.blendGrade(NIGHT_GRADE, HOUSE_LOOK.grade, h);
     else atmosphere.blendGrade(NIGHT_GRADE, FUNERAL_LOOK.grade, k);
     this.game.scene.environmentIntensity =
-      (0.42 - 0.12 * indoors) * (1 - 0.35 * lampOff) * (1 - 0.88 * standoffDark);
+      (0.36 - 0.12 * indoors) * (1 - 0.35 * lampOff) * (1 - 0.88 * standoffDark);
   }
 
   private unpickDecor(): void {

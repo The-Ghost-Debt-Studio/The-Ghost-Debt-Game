@@ -107,11 +107,8 @@ export function resolveVillageHint(
         if (!yes(CHANTHOU_FLAGS.loomWebCleared)) return { key: "guide.ep1.loomWeb" };
         if (!yes(CHANTHOU_FLAGS.atticDummyTaken)) return { key: "guide.ep1.atticDummy" };
       }
-      if (yes(CHANTHOU_FLAGS.atticDummyTaken) && !yes(CHANTHOU_FLAGS.atticNoteRead)) {
+      if (!items.has("wooden_comb") && !yes(CHANTHOU_FLAGS.atticComb)) {
         return { key: "guide.ep1.atticTrunk" };
-      }
-      if (!items.has("wooden_comb") && !yes("ep1.clue.comb")) {
-        return { key: "guide.ep1.shrineComb" };
       }
       return { key: "guide.ep1.wellMemorial" };
     }
@@ -156,8 +153,23 @@ export function resolveVillageHint(
     return { key: barnLeft ? "guide.ep1.jarsBarn" : "guide.ep1.assembleKey" };
   }
 
-  // Stage 6b: his notes send her back to the coffin
-  if (yes("ep1.journalB.read")) return { key: "guide.ep1.coffin" };
+  // Stage 6b: his notes send her back to the coffin, where she leaves her bundle on the mat
+  // and leads Sora to her things.
+  if (yes("ep1.journalB.read")) {
+    if (
+      yes("ep1.portrait.awake") &&
+      yes("ep1.village.puzzlesActive") &&
+      !yes(CHANTHOU_FLAGS.nameDiscovered)
+    ) {
+      if (!yes(CHANTHOU_FLAGS.washSashTaken)) return { key: "guide.ep1.washSash" };
+      if (!yes(CHANTHOU_FLAGS.yaymeyBoxOpened)) return { key: "guide.ep1.yaymeyBox" };
+      if (!yes(CHANTHOU_FLAGS.loomShuttleSeen)) return { key: "guide.ep1.loomShuttle" };
+      if (!yes(CHANTHOU_FLAGS.loomWebCleared)) return { key: "guide.ep1.loomWeb" };
+      if (!yes(CHANTHOU_FLAGS.atticDummyTaken)) return { key: "guide.ep1.atticDummy" };
+      return { key: "guide.ep1.atticTrunk" };
+    }
+    return { key: "guide.ep1.coffin" };
+  }
 
   // Stage 5-6: Sok's locked desk. The hallway walker comes on the way to the altar key.
   if (yes("ep1.gramophone.heard")) {
@@ -229,12 +241,6 @@ export function resolveVillageHint(
           key: items.has("sacred_thread") ? "guide.ep1.wardStupasReady" : "guide.ep1.wardStupas",
         };
       return { key: items.has("ward_marigold") ? "guide.ep1.wardRuinReady" : "guide.ep1.wardRuin" };
-    }
-    if (!yes(CHANTHOU_FLAGS.yaymeyBoxOpened)) {
-      if (!yes(CHANTHOU_FLAGS.washSashTaken)) {
-        return { key: "guide.ep1.washSash" };
-      }
-      return { key: "guide.ep1.yaymeyBox" };
     }
     return { key: "guide.ep1.clock" };
   }

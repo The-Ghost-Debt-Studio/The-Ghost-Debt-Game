@@ -77,6 +77,14 @@ export class DeskProgress {
     }
     const seconds = this.flags.get("ep1.portrait.seconds", 0) + Math.max(0, dt);
     this.flags.set("ep1.portrait.seconds", seconds);
+    // In the village, the thread holds while she leads Sora to her things: the sash on the
+    // mat, Yay Mey's red box, the attic chest. It snaps once Sora remembers her.
+    if (
+      this.flags.get("ep1.village.puzzlesActive", false) &&
+      !this.flags.get("ep1.chanthou.nameDiscovered", false) &&
+      !this.flags.get("ep1.chanthou.appeased", false)
+    )
+      return null;
     // A short breath separates the scare from an immediate relight. The timeout
     // can expire away from the tent, but CP4 only begins when Sora returns to it.
     if (!underTent || seconds < 3 || (!incenseAlive && seconds < PORTRAIT_TIMEOUT)) return null;

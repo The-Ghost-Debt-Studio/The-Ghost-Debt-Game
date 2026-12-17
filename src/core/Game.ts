@@ -472,7 +472,13 @@ export class Game {
       const [, loadedFootsteps] = await Promise.all([section.load(), footstepsPromise]);
       this.footsteps = loadedFootsteps;
       this.pipeline = createPostPipeline(this.scene, this.camera, this.preset);
-      this.atmosphere = new Atmosphere(this.scene, this.pipeline.main, NIGHT_GRADE, this.camera);
+      this.atmosphere = new Atmosphere(
+        this.scene,
+        this.pipeline.main,
+        NIGHT_GRADE,
+        this.camera,
+        this.pipeline.dark,
+      );
       this.createSketchbook();
       if (section.warmup) {
         this.fade.setLoading(t("loading.shaders"), {
@@ -1359,8 +1365,8 @@ export class Game {
         enabled: true,
         perform: () =>
           this.openSatchelDocument("household_tally", HOUSEHOLD_TALLY_DOC, {
-            en: "House Record Book · 1920",
-            km: "សៀវភៅបញ្ជីផ្ទះ · ១៩២០",
+            en: "Yay Mey’s Diary · 1920–1931",
+            km: "កំណត់ហេតុយាយម៉ី · ១៩២០–១៩៣១",
           }),
       };
     }

@@ -78,7 +78,7 @@ export class UnderHouseHunt {
     this.progress = new HuntProgress(game.flags, game.inventory);
     if (game.resumedSave?.checkpoint === "CP5") this.checkpoint = structuredClone(game.resumedSave);
     models.createPreview(game.camera);
-    // Option 1 continuous ghost-moan approach replaces noisy mud footsteps under the house.
+    // A steady loop of her slow mud steps carries her approach under the house.
     models.onStep = null;
     this.restoreModels();
     for (const jar of models.jars) {
@@ -154,7 +154,7 @@ export class UnderHouseHunt {
     const audio = this.game.audio;
     if (!audio) return;
     const rate = audio.context.sampleRate;
-    const recApproach = await audio.load(ep1AudioUrls("sfx_ep1_ghost_approach_under"));
+    const recApproach = await audio.load(ep1AudioUrls("sfx_ep1_ghost_steps_under"));
     if (recApproach) {
       this.approach = await audio.spatialSound(
         "roamer_approach_under",
@@ -181,7 +181,7 @@ export class UnderHouseHunt {
     await this.voice.load(audio, "roamer", 1210);
   }
 
-  /** Tracks the continuous Option 1 under-house ghost-moan approach at her 3D position. */
+  /** Tracks her looping under-house footsteps at her 3D position. */
   private updateApproach(feet: Vector3 | null, volume = 0.78): void {
     const sound = this.approach;
     if (!sound) return;
@@ -329,12 +329,12 @@ export class UnderHouseHunt {
         this.brain.surging,
         g.camera.globalPosition,
       );
-      // Continuous eerie ghost-moan hover (Option 1) warns Sora she is coming under the house.
+      // Her slow mud steps warn Sora she is coming under the house.
       this.updateApproach(
         this.intro < 1.2 ? this.brain.position : null,
         peering ? 0.65 : state === "chasing" ? 1.18 : state === "investigating" ? 1.05 : 0.94,
       );
-      // Keep close breath clearly audible underneath the approaching moan.
+      // Keep close breath clearly audible under her approaching steps.
       this.voice.breathe(
         this.intro < 1 ? this.brain.position : null,
         state === "chasing" ? 1 : state === "investigating" ? 0.45 : 0.15,

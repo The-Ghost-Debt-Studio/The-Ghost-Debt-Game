@@ -18,7 +18,10 @@ export const CHANTHOU_FLAGS = {
   loomWebCleared: "ep1.chanthou.loomWebCleared",
   yaymeyBoxOpened: "ep1.chanthou.yaymeyBox",
   atticDummyTaken: "ep1.chanthou.atticDummy",
+  /** Older saves only: the attic note this pass removed. */
   atticNoteRead: "ep1.chanthou.atticNote",
+  /** Her comb, taken from the camphor chest in the attic. */
+  atticComb: "ep1.clue.comb",
   atticHauntSurvived: "ep1.chanthou.atticHauntSurvived",
   nameDiscovered: "ep1.chanthou.nameDiscovered",
   standoffSeen: "ep1.chanthou.standoffSeen",
@@ -98,98 +101,95 @@ export const TAILOR_SLIP_DOC: readonly ChanthouDocumentPage[] = [
   },
 ];
 
-/** Readable archival pages for the half-burnt 1920 funeral prayer slip found in the Funeral Room beside Uncle Sok's coffin. */
+/** Uncle Sok's 1920 funeral slip for her, wrapped in the wet sash on the funeral mat: the farewell rite in his hand. */
 export const FUNERAL_SLIP_DOC: readonly ChanthouDocumentPage[] = [
   {
-    title: "Half-Burnt Funeral Slip · By Uncle Sok’s Coffin · 1920",
-    titleKm: "ក្រដាសបុណ្យសពឆេះមួយចំហៀង · ក្បែរមឈូសពូសុខ · ១៩២០",
-    khmer: "ឈ្មោះអ្នកស្លាប់៖ ចាន់… · ឆ្នាំ ១៩២០",
+    title: "Funeral Slip · Uncle Sok’s Hand · 1920",
+    titleKm: "ក្រដាសបុណ្យសព · ដៃសរសេរពូសុខ · ១៩២០",
+    khmer: "ឈ្មោះនាង ហៅឱ្យឮ៖ ចាន់…",
     text:
-      "Wrapped inside the damp white silk sash on the funeral mat beside Uncle Sok’s coffin, together with a small brass key:\n\n" +
-      "A 1920 funeral prayer paper burned in half before monks could ever read it. Only the first half of her name survived the flame:\n\n" +
-      "“Name of the dead: ចាន់… (Chan…) — died by the brick well.”\n\n" +
-      "Written along the edge in Uncle Sok’s hand:\n" +
-      "“Mother stopped me from giving her a funeral. I hid Mother’s cabinet key here so I would never forget what we did.”",
+      "Wrapped in the wet white sash on the funeral mat, with a small brass key:\n\n" +
+      "For the girl who died at our well.\n" +
+      "Her white cloth. Her own comb and pin, so the spirits know it is her and not my sister.\n" +
+      "One stick of incense where she died.\n" +
+      "Her name, said aloud: ចាន់… (Chan…)\n\n" +
+      "[The rest is burnt away.]\n\n" +
+      "Along the edge: “Mother forbade it. I keep her box key with this so I never forget. Forgive me.”",
     textKm:
-      "រុំលាក់ក្នុងខ្សែក្រវាត់សូត្រសសើមលើកន្ទេលក្បែរមឈូសពូសុខ ជាមួយកូនសោស្ពាន់តូចមួយ៖\n\n" +
-      "ក្រដាសបុណ្យសពឆ្នាំ ១៩២០ ដែលត្រូវដុតឆេះពាក់កណ្ដាលមុនពេលលោកសង្ឃបានសូត្រ។ នៅសល់តែពាក់កណ្ដាលដំបូងនៃឈ្មោះនាងប៉ុណ្ណោះ៖\n\n" +
-      "«ឈ្មោះអ្នកស្លាប់៖ ចាន់… — ស្លាប់នៅមាត់អណ្ដូងឥដ្ឋ។»\n\n" +
-      "សរសេរនៅគែមក្រដាសដោយដៃពូសុខ៖\n" +
-      "«ម៉ែហាមមិនឱ្យធ្វើបុណ្យសពឱ្យនាង។ ខ្ញុំលាក់សោប្រអប់របស់ម៉ែទុកនៅទីនេះ ដើម្បីកុំឱ្យខ្ញុំភ្លេចអ្វីដែលយើងបានធ្វើ។»",
+      "រុំក្នុងខ្សែក្រវាត់សូត្រសសើមលើកន្ទេលបុណ្យ ជាមួយកូនសោស្ពាន់តូចមួយ៖\n\n" +
+      "សម្រាប់ក្មេងស្រីដែលស្លាប់នៅអណ្ដូងយើង។\n" +
+      "ក្រណាត់សរបស់នាង។ ស្និត និងម្ជុលសក់របស់នាងផ្ទាល់ ដើម្បីឱ្យវិញ្ញាណដឹងថាជានាង មិនមែនប្អូនស្រីខ្ញុំទេ។\n" +
+      "ធូបមួយសរសៃ នៅកន្លែងដែលនាងស្លាប់។\n" +
+      "ឈ្មោះនាង ហៅឱ្យឮ៖ ចាន់…\n\n" +
+      "[ផ្នែកដែលនៅសល់ឆេះបាត់អស់។]\n\n" +
+      "នៅគែមក្រដាស៖ «ម៉ែហាមមិនឱ្យធ្វើ។ ខ្ញុំទុកសោប្រអប់របស់ម៉ែជាមួយក្រដាសនេះ ដើម្បីកុំឱ្យខ្ញុំភ្លេច។ សូមអភ័យទោសឱ្យខ្ញុំផង។»",
   },
 ];
 
-/** Readable archival pages for Yay Mey's scorched 1920 offering slip found behind the Neak Ta plinth. */
+/** Yay Mey's burnt 1920 plea to the Neak Ta, kept folded inside her diary in the red box. */
 export const SHRINE_OFFERING_SLIP_DOC: readonly ChanthouDocumentPage[] = [
   {
-    title: "Burnt Offering Note · Behind the Neak Ta Shrine · 1920",
-    titleKm: "សំបុត្រថ្វាយដែលឆេះខ្លោច · ក្រោយជើងទម្រអ្នកតា · ១៩២០",
+    title: "Yay Mey’s Plea to the Neak Ta · 1920",
+    titleKm: "ពាក្យអង្វររបស់យាយម៉ីទៅអ្នកតា · ១៩២០",
     khmer: "សូមទទួលយកនាងជំនួសកញ្ញាកូនស្រីខ្ញុំ…",
     text:
-      "Hidden under a wet stone behind the spirit’s seat, half burnt and wrapped around a torn strip of white silk:\n\n" +
-      "“Guardian of the land — I already lost my husband to this debt. Please spare my daughter Kanha, who is having a baby. Take this girl in Kanha’s white dress instead. I told her to answer to Kanha’s name at your shrine tonight.”\n\n" +
-      "Written hard along the torn bottom edge in dark charcoal:\n" +
-      "“He rejected her. She is not our blood. She ran back toward the house in the dark…”",
+      "Folded inside the diary, half burnt, as if she lit it at the shrine and lost her nerve:\n\n" +
+      "“Guardian of the land — I already lost my husband to this debt. Spare my daughter Kanha, who is having a baby. Take this girl in Kanha’s white dress instead. I told her to answer to Kanha’s name at your shrine tonight.”\n\n" +
+      "Along the torn bottom edge, in charcoal:\n" +
+      "“He refused her. She is not our blood. She ran back toward the house in the dark…”",
     textKm:
-      "ញាត់លាក់ក្រោមដុំថ្មសើមក្រោយជើងទម្រអ្នកតា ឆេះខ្លោចមួយចំហៀង និងរុំជុំវិញបំណែកក្រណាត់សូត្រសដែលរហែក៖\n\n" +
-      "«អ្នកតាម្ចាស់ដីអើយ — ខ្ញុំបានកប់ប្ដីខ្ញុំសងបំណុលនេះម្ដងហើយ។ សូមអត់ឱនឱ្យកញ្ញាកូនស្រីខ្ញុំដែលកំពុងមានផ្ទៃពោះផង។ សូមទទួលយកក្មេងស្រីដែលស្លៀករ៉ូបសរបស់កញ្ញានេះជំនួសនាងចុះ។ ខ្ញុំបានប្រាប់នាងឱ្យឆ្លើយឈ្មោះកញ្ញានៅមុខខ្ទមអ្នកតាយប់នេះ។»\n\n" +
-      "មានសរសេរដិតដោយធ្យូងក្រាស់នៅគែមរហែកខាងក្រោម៖\n" +
-      "«គាត់មិនទទួលនាងទេ។ នាងមិនមែនជាឈាមជ័រគ្រួសារឡើយ។ នាងបានរត់ត្រឡប់ទៅផ្ទះវិញក្នុងទីងងឹត…»",
+      "បត់ទុកក្នុងកំណត់ហេតុ ឆេះមួយចំហៀង ដូចជាគាត់បានដុតវានៅខ្ទមអ្នកតា ហើយបាត់ចិត្តក្លាហាន៖\n\n" +
+      "«អ្នកតាម្ចាស់ដីអើយ — ខ្ញុំបានបាត់ប្ដីខ្ញុំសងបំណុលនេះម្ដងហើយ។ សូមអត់ឱនឱ្យកញ្ញាកូនស្រីខ្ញុំដែលកំពុងមានផ្ទៃពោះផង។ សូមទទួលយកក្មេងស្រីដែលស្លៀករ៉ូបសរបស់កញ្ញានេះជំនួសនាងចុះ។ ខ្ញុំបានប្រាប់នាងឱ្យឆ្លើយឈ្មោះកញ្ញានៅមុខខ្ទមអ្នកតាយប់នេះ។»\n\n" +
+      "នៅគែមរហែកខាងក្រោម សរសេរដោយធ្យូង៖\n" +
+      "«គាត់មិនទទួលនាងទេ។ នាងមិនមែនជាឈាមគ្រួសារឡើយ។ នាងបានរត់ត្រឡប់ទៅផ្ទះវិញក្នុងទីងងឹត…»",
   },
 ];
 
-/** Readable archival pages for Yay Mey's 1920 Household Account Book (Yay Mey's Room). */
+/** Yay Mey's diary, 1920–1931, in her red box: eleven years of regret over the servant girl. She never writes the name. */
 export const HOUSEHOLD_TALLY_DOC: readonly ChanthouDocumentPage[] = [
   {
-    title: "House Record Book · 1919–1920",
-    titleKm: "សៀវភៅបញ្ជីផ្ទះ · ១៩១៩–១៩២០",
-    khmer: "បញ្ជីផ្ទះ · កំពង់ស្ពឺ",
+    title: "Yay Mey’s Diary · 13 August 1920",
+    titleKm: "កំណត់ហេតុយាយម៉ី · ១៣ សីហា ១៩២០",
+    khmer: "ម៉ោង ០១:១២ ទឹកស្ងាត់ទៅវិញ។",
     text:
-      "1919 · Apr — Rice: 14 bags\n" +
-      "1919 · Sep — Raw silk: 6 rolls\n" +
-      "1920 · Mar — Lamp oil: 8 liters\n" +
-      "1920 · Jun — Candles & incense: 4 bundles\n\n" +
-      "1920 · Aug 12 — [Name scratched out past ច] — “gone”.\n" +
-      "1920 · Sep — Kanha’s funeral · Tonle Sap. (It did not save her.)",
+      "They brought her up from the well at first light. At 01:12 the water went quiet, and I did not go down.\n\n" +
+      "I told the servants, and little Sora, that she went home to her village. When Kanha asked for her girl, I lied to my own daughter.",
     textKm:
-      "១៩១៩ · មេសា — អង្ករ៖ ១៤ បាវ\n" +
-      "១៩១៩ · កញ្ញា — សូត្រឆៅ៖ ៦ ដុំ\n" +
-      "១៩២០ · មីនា — ប្រេងកាត៖ ៨ លីត្រ\n" +
-      "១៩២០ · មិថុនា — ទៀន និងធូប៖ ៤ បាច់\n\n" +
-      "១៩២០ · ១២ សីហា — [ឈ្មោះត្រូវគូសចោលសល់តែ ច] — «បាត់ខ្លួន»។\n" +
-      "១៩២០ · កញ្ញា — ពិធីបុណ្យសពកញ្ញា · ទន្លេសាប។ (វាមិនអាចជួយនាងបានទេ។)",
+      "គេលើកនាងឡើងពីអណ្ដូងនៅពេលព្រលឹម។ ម៉ោង ០១:១២ ទឹកស្ងាត់ទៅវិញ ហើយខ្ញុំមិនបានចុះទៅទេ។\n\n" +
+      "ខ្ញុំប្រាប់អ្នកបម្រើ និងសូរ៉ាតូចថា នាងទៅស្រុកកំណើតវិញហើយ។ ពេលកញ្ញាសួររកក្មេងស្រីរបស់គេ ខ្ញុំកុហកកូនស្រីខ្ញុំផ្ទាល់។",
   },
   {
-    title: "Side Notes · Grandmother’s Writing",
-    titleKm: "កំណត់ត្រានៅគែមទំព័រ · ដៃយាយម៉ី",
-    khmer: "កុំនិយាយឈ្មោះគេទៀត — ប្រាប់ក្មេងថាគេត្រឡប់ទៅស្រុកវិញហើយ។",
+    title: "Yay Mey’s Diary · September 1920",
+    titleKm: "កំណត់ហេតុយាយម៉ី · កញ្ញា ១៩២០",
+    khmer: "ខ្ញុំឮសំឡេងអណ្ដូងរៀងរាល់យប់។",
     text:
-      "“Dressing her in Kanha’s white silk did not fool the spirit. Running back from the shrine in the dark, she hit her head on the brick well edge and fell into the deep water. There was blood on the dress, and she got no funeral.”\n\n" +
-      "“I locked the attic above the loom room. Her dress collar and silver hairpin are still on the wooden stand up there. Never say her name again — tell twelve-year-old Sora she went back to her village.”\n\n" +
-      "Written lightly in pencil below:\n" +
-      "Hall clock — 01:12 — the time the well finally went quiet.",
+      "Kanha is gone anyway. The spirit never wanted the girl. I gave him a child who was not mine to give, and it bought nothing.\n\n" +
+      "I hear the well at night.",
     textKm:
-      "«ការឱ្យនាងស្លៀករ៉ូបសូត្រសរបស់កញ្ញាមិនអាចបំភ័ន្តអ្នកតាបានទេ។ ពេលរត់ត្រឡប់ពីខ្ទមវិញក្នុងទីងងឹត នាងបានដួលបោកក្បាលនឹងមាត់អណ្ដូងឥដ្ឋ ហើយធ្លាក់ចូលទឹកជ្រៅលង់ស្លាប់។ មានឈាមប្រឡាក់ជាយរ៉ូប ហើយគ្មានពិធីបុណ្យសពឡើយ។»\n\n" +
-      "«ខ្ញុំបានបិទពិដានលើបន្ទប់ត្បាញហើយ។ កអាវសូត្រ និងម្ជុលសក់ប្រាក់របស់នាងនៅជាប់រូបប៉ាណូខាងលើ។ កុំនិយាយឈ្មោះគេទៀត — ប្រាប់សូរ៉ាអាយុ ១២ ឆ្នាំថាគេត្រឡប់ទៅស្រុកវិញហើយ។»\n\n" +
-      "សរសេរដោយខ្មៅដៃស្រាលៗខាងក្រោម៖\n" +
-      "នាឡិកាក្នុងសាល — ម៉ោង ០១:១២ — ជាម៉ោងដែលអណ្ដូងទឹកស្ងាត់ទៅវិញ។",
+      "ទីបំផុតកញ្ញាក៏ស្លាប់ដដែល។ អ្នកតាមិនដែលចង់បានក្មេងស្រីនោះទេ។ ខ្ញុំយកកូនគេដែលមិនមែនជារបស់ខ្ញុំទៅថ្វាយ ហើយវាមិនបានជួយអ្វីសោះ។\n\n" +
+      "យប់ៗ ខ្ញុំឮសំឡេងអណ្ដូង។",
   },
-];
-
-/** Readable folded note tucked beside the attic camphorwood trunk. */
-export const ATTIC_TRUNK_NOTE_DOC: readonly ChanthouDocumentPage[] = [
   {
-    title: "Folded Note Beside the Attic Chest",
-    titleKm: "ក្រដាសបត់ក្បែរហិបលើពិដាន",
-    khmer: "ធូបតែមួយដើមនៅមាត់អណ្ដូង រួចហៅឈ្មោះពិតរបស់នាង។",
+    title: "Yay Mey’s Diary · 12 August 1921",
+    titleKm: "កំណត់ហេតុយាយម៉ី · ១២ សីហា ១៩២១",
+    khmer: "ធូបមួយសរសៃនៅមាត់អណ្ដូង។",
     text:
-      "Written in shaky charcoal beside the folded 1920 silk scraps:\n\n" +
-      "“She slept in the servants’ hut, combed Kanha’s hair, and died in Kanha’s white dress at 01:12 with no monks and no stupa. I scratched her name from every book, yet the tailor’s stitch inside the collar hem still shows the end of it: ‘…ធូ’ (-thou).”\n\n" +
-      "“Once the family seal breaks before dawn, bring her wet silk sash, her silver hairpin from this attic, and her carved wooden comb dropped behind the Neak Ta shrine to the flat stone beside the brick well. Light one incense stick — for someone who got no funeral — and call her real name so she can finally rest.”",
+      "One stick of incense at the well, where no one can see. It is all I dare.\n\n" +
+      "I could not burn her things. Her silver pin is still on the collar of the dress I could not wash clean, on the old stand in the attic. Her comb is in the camphor chest beside it.",
     textKm:
-      "សរសេរដោយធ្យូងញ័រដៃក្បែរកម្ទេចសូត្រឆ្នាំ ១៩២០៖\n\n" +
-      "«នាងដេកនៅខ្ទមអ្នកបម្រើ សិតសក់ឱ្យកញ្ញា ហើយស្លាប់ក្នុងរ៉ូបសរបស់កញ្ញានៅម៉ោង ០១:១២ ដោយគ្មានលោកសង្ឃ និងគ្មានចេតិយ។ ខ្ញុំបានគូសឈ្មោះនាងចោលពីគ្រប់សៀវភៅ តែថ្នេរជាងកាត់ដេរនៅខាងក្នុងកអាវនៅសល់ពាក់កណ្ដាលចុងក្រោយ៖ ‹…ធូ›។»\n\n" +
-      "«ពេលត្រាគ្រួសារបែកមុនព្រលឹម សូមយកខ្សែក្រវាត់សូត្រសើម ម្ជុលសក់ប្រាក់ពីលើពិដាននេះ និងស្និតសក់ឈើដែលនាងធ្វើធ្លាក់នៅក្រោយខ្ទមអ្នកតា ទៅដាក់លើថ្មរាបក្បែរអណ្ដូងឥដ្ឋ អុជធូបតែមួយដើម — សម្រាប់អ្នកដែលគ្មានបុណ្យសព — រួចហៅឈ្មោះពិតរបស់នាង ដើម្បីឱ្យនាងបានសម្រាកទៅចុះ។»",
+      "ធូបមួយសរសៃនៅមាត់អណ្ដូង កន្លែងដែលគ្មាននរណាឃើញ។ ខ្ញុំហ៊ានត្រឹមតែប៉ុណ្ណឹង។\n\n" +
+      "ខ្ញុំមិនហ៊ានដុតរបស់នាងទេ។ ម្ជុលសក់ប្រាក់របស់នាងនៅជាប់កអាវរ៉ូបដែលខ្ញុំលាងមិនជ្រះ លើបង្គោលព្យួរអាវចាស់លើពិដាន។ ស្និតរបស់នាងនៅក្នុងហិបឈើការបូក្បែរនោះ។",
+  },
+  {
+    title: "Yay Mey’s Diary · 1931",
+    titleKm: "កំណត់ហេតុយាយម៉ី · ១៩៣១",
+    khmer: "យាយនៅតែខ្សឹបហៅឈ្មោះនាងរៀងរាល់យប់។",
+    text:
+      "Eleven years. I scratched her out of every book, yet I still whisper her name each night so I do not lose it.\n\n" +
+      "Sora used to hold her hand on the way to the market. If Sora ever reads this, forgive me. I never found the courage to tell her.",
+    textKm:
+      "ដប់មួយឆ្នាំហើយ។ ខ្ញុំគូសឈ្មោះនាងចោលពីគ្រប់សៀវភៅ តែខ្ញុំនៅតែខ្សឹបហៅឈ្មោះនាងរៀងរាល់យប់ ដើម្បីកុំឱ្យភ្លេច។\n\n" +
+      "កាលពីមុន សូរ៉ាតែងកាន់ដៃនាងទៅផ្សារ។ បើថ្ងៃណាមួយសូរ៉ាអានឃើញនេះ សូមអភ័យទោសឱ្យយាយផង។ យាយមិនដែលហ៊ានប្រាប់ចៅសោះ។",
   },
 ];
 
@@ -220,7 +220,7 @@ export function chanthouStoryThreads(flags: Flags): ChanthouStoryThread[] {
   const yes = (k: string) => flags.get(k, false);
   const named = yes(CHANTHOU_FLAGS.nameDiscovered) || yes(CHANTHOU_FLAGS.appeased);
   const hasFirstHalf = yes(CHANTHOU_FLAGS.washSashTaken);
-  const hasSecondHalf = yes(CHANTHOU_FLAGS.atticDummyTaken) || yes(CHANTHOU_FLAGS.atticNoteRead);
+  const hasSecondHalf = yes(CHANTHOU_FLAGS.atticDummyTaken);
 
   const dressFound = yes(CHANTHOU_FLAGS.tailorTaken) || yes("ep1.clue.hanger");
   const dressFull = yes(CHANTHOU_FLAGS.tailorTaken) && yes("ep1.clue.hanger");
@@ -239,11 +239,11 @@ export function chanthouStoryThreads(flags: Flags): ChanthouStoryThread[] {
     hasFirstHalf ||
     hasSecondHalf ||
     yes("ep1.clue.photo") ||
-    (yes("ep1.clue.comb") && yes(CHANTHOU_FLAGS.yaymeyBoxOpened)) ||
+    yes(CHANTHOU_FLAGS.atticComb) ||
     (yes("ep1.puzzle.ward.ruin") && yes(CHANTHOU_FLAGS.yaymeyBoxOpened));
 
   const fearFound = yes(CHANTHOU_FLAGS.standoffSeen) || yes(CHANTHOU_FLAGS.appeased);
-  const who = named ? "Chanthou" : "the servant girl";
+  const who = yes(CHANTHOU_FLAGS.appeased) ? "Chanthou" : "the servant girl";
 
   return [
     {
@@ -254,9 +254,9 @@ export function chanthouStoryThreads(flags: Flags): ChanthouStoryThread[] {
       text: !dressFound
         ? "Why is the woman in white wearing a dress that looks like Mother’s?"
         : dressFull
-          ? `In Aug 1920, Yay Mey paid the roadside tailor in a rush to shorten Kanha’s white silk dress by 11 cm for ${named ? "Chanthou" : "a small servant girl marked «ច»"}. In Mother’s wardrobe, that hanger is still empty.`
+          ? `In Aug 1920, Yay Mey paid the roadside tailor in a rush to shorten Kanha’s white silk dress by 11 cm for ${yes(CHANTHOU_FLAGS.appeased) ? "Chanthou" : "a small servant girl marked «ច»"}. In Mother’s wardrobe, that hanger is still empty.`
           : yes(CHANTHOU_FLAGS.tailorTaken)
-            ? `In Aug 1920, Yay Mey had Kanha’s white silk dress shortened 11 cm for ${named ? "Chanthou" : "a small servant girl marked «ច»"} before the shrine night.`
+            ? `In Aug 1920, Yay Mey had Kanha’s white silk dress shortened 11 cm for ${yes(CHANTHOU_FLAGS.appeased) ? "Chanthou" : "a small servant girl marked «ច»"} before the shrine night.`
             : "Every dress in Mother’s wardrobe is still hanging there — except the white silk dress.",
     },
     {
@@ -267,8 +267,8 @@ export function chanthouStoryThreads(flags: Flags): ChanthouStoryThread[] {
       text: !deceptionFound
         ? "Why did Yay Mey shorten Kanha’s white dress before the shrine night?"
         : pactKnown
-          ? `Behind the Neak Ta shrine lay Yay Mey’s burnt 1920 note: she dressed ${who} as Kanha to save her pregnant daughter. Sok’s journal shows Chea’s 1910 promise takes family blood only — so the spirit rejected her.`
-          : `Behind the Neak Ta shrine lay Yay Mey’s burnt 1920 note: she dressed ${who} in Kanha’s white silk and sent her to the shrine in Kanha’s place. The spirit rejected her — she was not family blood.`,
+          ? `Folded in Yay Mey’s diary was her burnt 1920 plea to the Neak Ta: she dressed ${who} as Kanha to save her pregnant daughter. Chea’s 1910 promise takes family blood only, so the spirit refused her.`
+          : `Folded in Yay Mey’s diary was her burnt 1920 plea to the Neak Ta: she dressed ${who} in Kanha’s white silk and sent her to the shrine in Kanha’s place. The spirit refused her: she was not family blood.`,
     },
     {
       id: "well",
@@ -278,7 +278,7 @@ export function chanthouStoryThreads(flags: Flags): ChanthouStoryThread[] {
       text: !wellFound
         ? "What happened at the deep brick well at 01:12?"
         : wellFull
-          ? `Running from the shrine in the dark, ${who} hit her head on the brick well edge and fell into the deep water. Yay Mey wrote the time in her 1920 book: 01:12 — when the well went quiet.`
+          ? `Running from the shrine in the dark, ${who} hit her head on the brick well edge and fell into the deep water. Yay Mey wrote it in her diary: at 01:12 the water went quiet, and she told everyone the girl went home.`
           : yes(CHANTHOU_FLAGS.washSashTaken)
             ? "Long wet black hair stuck to Sok’s pendulum from the deep well. By Sok’s coffin, her wet white silk sash wrapped a half-burnt 1920 funeral slip: «ចាន់…»."
             : "Long wet black hair was tangled around the clock pendulum pulled from the bottomless well, and a cold whisper drifted up from the dark.",
@@ -286,16 +286,22 @@ export function chanthouStoryThreads(flags: Flags): ChanthouStoryThread[] {
     {
       id: "erasure",
       num: "IV",
-      title: named ? "Her Real Name · Chanthou (ចាន់ធូ)" : "Her Erased Name",
+      title: yes(CHANTHOU_FLAGS.appeased)
+        ? "Her Real Name · Chanthou (ចាន់ធូ)"
+        : named
+          ? "Her Name, in Two Halves"
+          : "Her Erased Name",
       found: erasureFound,
       text: !erasureFound
         ? "Why does nobody in the house say her name?"
         : named
-          ? "«ចាន់» (Chan) on the half-burnt funeral slip by Sok’s coffin + «ធូ» (thou) stitched inside the attic dress collar: her name is Chanthou (ចាន់ធូ). She combed Mother’s hair and looked after me when I was little — and she got no funeral."
+          ? yes(CHANTHOU_FLAGS.appeased)
+            ? "Her name was Chanthou (ចាន់ធូ). She combed Mother’s hair and held my hand on the way to the market. I said her name at the well, and she rested."
+            : "«ចាន់…» (Chan…) on Uncle Sok’s funeral slip, and «…ធូ» (…thou) stitched inside the collar in the attic: two halves of one name. Holding her comb, I remembered her. She used to comb my hair."
           : hasFirstHalf
-            ? "Beside Uncle Sok’s coffin lay an unfinished 1920 funeral slip showing the first half of her name: «ចាន់…» (Chan…). The rest of her things were locked in the attic."
+            ? "Beside Uncle Sok’s coffin lay the funeral he wrote for her in 1920 and was never allowed to hold. Only the first half of her name survived the flame: «ចាន់…» (Chan…)."
             : hasSecondHalf
-              ? "Stitched inside the 1920 dress collar in the attic is the end of her name: «…ធូ» (-thou). Check the funeral room by Uncle Sok’s coffin for the first half."
+              ? "Stitched inside the 1920 dress collar in the attic is the end of her name: «…ធូ» (-thou). Where is the rest of it?"
               : "Every book and item hides her name past «ច». She got no funeral and no stupa. Yay Mey told twelve-year-old Sora she went back to her village.",
     },
     {
@@ -306,8 +312,8 @@ export function chanthouStoryThreads(flags: Flags): ChanthouStoryThread[] {
       text: !fearFound
         ? "Why does she haunt our family — and how can she finally rest?"
         : yes(CHANTHOU_FLAGS.appeased)
-          ? "Before dawn, I laid Chanthou’s wet silk sash and silver hairpin beside the brick well, lit one incense stick, and called her true name. She thanked me and faded into the morning mist in peace."
-          : `She ran in fear when the Neak Ta stepped from the dark: he is the spirit who rejected her in 1920. ${named ? "Chanthou" : "She"} is still waiting by the well for someone to remember her name.`,
+          ? "Before dawn, I laid Chanthou’s wet silk sash, her comb and her silver hairpin beside the brick well, lit one incense stick, and called her true name. She thanked me and faded into the morning mist in peace."
+          : `She ran in fear when the Neak Ta stepped from the dark: he is the spirit who rejected her in 1920. She is still waiting by the well for someone to remember her name.`,
     },
   ];
 }
@@ -342,8 +348,8 @@ export type WellMemorialResult =
  *   1. Roadside Tailor (Shop 7): 1920 receipt & white silk hem swatch («ច»)
  *   2. Brick Well (Act I): wet black hair on pendulum + whisper from the pitch-dark shaft
  *   3. Downstairs Funeral Room (beside Uncle Sok's coffin): damp silk sash + half-burnt 1920 funeral slip («ចាន់…») + Yay Mey's brass key
- *   4. Yay Mey's Room (Act I): unlock red wooden box -> 1920 record book (01:12 drowning hour) + oil & matches
- *   5. Upstairs Loom Room & Attic: shuttle -> clear red cords -> 1920 collar stitched tag («…ធូ») + silver hairpin -> discovers "Chanthou" (ចាន់ធូ)
+ *   4. Yay Mey's Room (Act II): unlock red wooden box -> her diary (01:12) + her burnt plea to the Neak Ta + oil & matches
+ *   5. Upstairs Loom Room & Attic: shuttle -> clear red cords -> collar tag («…ធូ») + silver hairpin on the stand, comb on the camphor chest -> Sora remembers her
  *   6. Brick Village Well curb (Pre-Dawn after First Seal breaks): lay sash + hairpin/comb, light 1 incense stick, speak "Chanthou" -> farewell cutscene!
  */
 export class ChanthouPuzzleProgress {
@@ -376,6 +382,9 @@ export class ChanthouPuzzleProgress {
   get atticNoteRead(): boolean {
     return this.flags.get(CHANTHOU_FLAGS.atticNoteRead, false);
   }
+  get atticCombTaken(): boolean {
+    return this.flags.get(CHANTHOU_FLAGS.atticComb, false);
+  }
   get atticHauntSurvived(): boolean {
     return this.flags.get(CHANTHOU_FLAGS.atticHauntSurvived, false);
   }
@@ -389,7 +398,7 @@ export class ChanthouPuzzleProgress {
     return this.flags.get(CHANTHOU_FLAGS.appeased, false);
   }
 
-  /** True once Sora carries Chanthou's damp silk sash, silver hairpin, and wooden comb from behind the Neak Ta shrine. */
+  /** True once Sora carries her damp silk sash, and the silver hairpin and comb from the attic. */
   get canOfferAtWell(): boolean {
     return (
       !this.appeased &&
@@ -418,12 +427,13 @@ export class ChanthouPuzzleProgress {
     return true;
   }
 
-  /** Checks whether Sora has uncovered both halves of the erased name («ចាន់» + «ធូ») and reveals "Chanthou". */
+  /**
+   * Both halves of the name («ចាន់…» on Sok's slip, «…ធូ» in the collar) and her comb in hand:
+   * Sora remembers her. The full name is still only said at the well.
+   */
   private checkNameComplete(): boolean {
     if (this.flags.get(CHANTHOU_FLAGS.nameDiscovered, false)) return false;
-    const hasFirst = this.washSashTaken;
-    const hasSecond = this.atticDummyTaken || this.atticNoteRead;
-    if (hasFirst && hasSecond) {
+    if (this.washSashTaken && this.atticDummyTaken && this.atticCombTaken) {
       this.flags.set(CHANTHOU_FLAGS.nameDiscovered, true);
       return true;
     }
@@ -473,6 +483,8 @@ export class ChanthouPuzzleProgress {
     if (!this.inventory.has("yaymey_cabinet_key")) return "locked";
     this.inventory.remove("yaymey_cabinet_key");
     this.flags.set(CHANTHOU_FLAGS.yaymeyBoxOpened, true);
+    // Her burnt plea to the Neak Ta is folded inside the diary.
+    this.flags.set(CHANTHOU_FLAGS.shrineSlipSeen, true);
     this.inventory.add("household_tally");
     this.inventory.add("oil", 1);
     this.inventory.add("matches", 3);
@@ -487,9 +499,11 @@ export class ChanthouPuzzleProgress {
     return true;
   }
 
-  readAtticTrunkNote(): boolean {
-    if (this.atticNoteRead) return false;
-    this.flags.set(CHANTHOU_FLAGS.atticNoteRead, true);
+  /** Her comb, from the camphor chest in the attic: a plain pickup that completes the memory. */
+  takeAtticComb(): boolean {
+    if (this.atticCombTaken) return false;
+    this.flags.set(CHANTHOU_FLAGS.atticComb, true);
+    if (!this.appeased) this.inventory.add("wooden_comb");
     this.checkNameComplete();
     return true;
   }

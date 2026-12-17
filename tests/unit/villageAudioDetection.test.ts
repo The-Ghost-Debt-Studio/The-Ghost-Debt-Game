@@ -197,8 +197,8 @@ describe("VillageAudio horror SFX pools & unique Ghost-Spotted detection alert",
       "sfx_ep1_ghost_glide",
       "sfx_ep1_house_pound_1",
       "sfx_ep1_house_tap_1",
-      "sfx_ep1_ghost_approach_house",
-      "sfx_ep1_ghost_approach_under",
+      "sfx_ep1_ghost_steps_house",
+      "sfx_ep1_ghost_steps_under",
     ];
     for (const name of assets) {
       for (const ext of ["ogg", "m4a"]) {

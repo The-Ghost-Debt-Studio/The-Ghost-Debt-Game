@@ -135,7 +135,7 @@ export class VigilGhostEncounter {
     const audio = this.game.audio;
     if (!audio) return;
     try {
-      const buf = await audio.load(ep1AudioUrls("sfx_ep1_ghost_approach_under"));
+      const buf = await audio.load(ep1AudioUrls("sfx_ep1_ghost_steps_under"));
       if (buf) {
         this.approach = await audio.spatialSound(
           "vigil_ghost_approach",

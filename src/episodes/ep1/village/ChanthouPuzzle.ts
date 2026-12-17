@@ -40,15 +40,16 @@ import { Preay } from "../entities/Preay";
 import { DocumentReader } from "@/ui/html/DocumentReader";
 import { ResolutionView } from "@/ui/html/ResolutionView";
 import {
-  ATTIC_TRUNK_NOTE_DOC,
   CHANTHOU_SPOTS,
   ChanthouPuzzleProgress,
   FUNERAL_SLIP_DOC,
   HOUSEHOLD_TALLY_DOC,
+  SHRINE_OFFERING_SLIP_DOC,
   TAILOR_SLIP_DOC,
   WELL_NAME_CHOICES,
 } from "../data/chanthouPuzzle";
 import { inFuneralRoom } from "../data/funeral";
+import { loadHutComb, makeLyingComb } from "./hutComb";
 import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibrary";
 import { wetFootprintMaterial } from "./wetMarks";
@@ -250,7 +251,7 @@ function buildChippedLateriteSlab(
  *      blocking the attic stairs & Preay apparition atop the dark stair landing
  *   4. Yay Mey's Room: antique oxblood lacquer box (1920 record book + 01:12 drowning hour, oil & matches)
  *      + shuddering door, wet shutter knocks & Preay peering between the window bars
- *   5. Attic: frayed 1920 silk collar hem stitched «…ធូ» + silver lotus hairpin, folded trunk note
+ *   5. Attic: frayed 1920 silk collar hem stitched «…ធូ» + silver lotus hairpin, her comb on the camphor chest
  *      + turning collar & Rafter Stalker lamp-off freeze obstacle -> discovers "Chanthou" (ចាន់ធូ)
  *   6. Brick Village Well curb (Pre-Dawn): lay sash + hairpin/comb on banana leaf, light 1 incense stick,
  *      speak her true name "Chanthou" -> voiced farewell cutscene dissolving peacefully into morning mist!
@@ -272,14 +273,14 @@ export class ChanthouPuzzle {
     en: "Half-Burnt Funeral Slip · 1920",
     km: "ក្រដាសបុណ្យសពឆេះមួយចំហៀង · ១៩២០",
   });
-  private readonly tallyReader = new DocumentReader(HOUSEHOLD_TALLY_DOC, {
-    en: "House Record Book · 1920",
-    km: "សៀវភៅបញ្ជីផ្ទះ · ១៩២០",
-  });
-  private readonly trunkReader = new DocumentReader(ATTIC_TRUNK_NOTE_DOC, {
-    en: "Attic Chest Note",
-    km: "ក្រដាសបត់លើពិដាន",
-  });
+  /** Her red box: the diary, then the burnt plea folded inside it. */
+  private readonly tallyReader = new DocumentReader(
+    [...HOUSEHOLD_TALLY_DOC, ...SHRINE_OFFERING_SLIP_DOC],
+    {
+      en: "Yay Mey’s Red Box · 1920–1931",
+      km: "ប្រអប់ក្រហមរបស់យាយម៉ី · ១៩២០–១៩៣១",
+    },
+  );
   private readonly ritualView = new ResolutionView(t("well.ritual.label"));
   private activeReader: DocumentReader | null = null;
   private ritualModalOpen = false;
@@ -309,6 +310,7 @@ export class ChanthouPuzzle {
 
   // 2. Downstairs Funeral Room beside Uncle Sok's coffin: carved tray, wet silk sash, half-burnt slip («ចាន់…») & brass key
   private washSashNode: TransformNode | null = null;
+  private funeralBundleShown = false;
   private washInteractMeshes: AbstractMesh[] = [];
   private washGlowMeshes: AbstractMesh[] = [];
   private washFootprints: Mesh[] = [];
@@ -359,6 +361,8 @@ export class ChanthouPuzzle {
   // 5. Attic dressmaker's form + turning collar/tag + Rafter Stalker freeze obstacle
   private atticDummyNode: TransformNode | null = null;
   private atticHairpinNode: TransformNode | null = null;
+  private atticCombNode: TransformNode | null = null;
+  private atticCombMeshes: AbstractMesh[] = [];
   private atticDummyTurned = false;
   private atticHauntArmed = false;
   private atticHauntWait = 0;
@@ -1355,14 +1359,43 @@ export class ChanthouPuzzle {
     bit.parent = keyNode;
     bit.position.set(0.058, -0.007, 0);
 
-    const taken = this.progress.washSashTaken;
     const sashChildren = node.getChildMeshes(false);
     this.washInteractMeshes = [trayBase, ...sashChildren];
     this.washGlowMeshes = sashChildren;
     this.markGlowOnly(this.washInteractMeshes);
-    node.setEnabled(!taken);
-    if (!taken) {
-      this.game.interaction.add("interact_wash_sash", this.washInteractMeshes, sashChildren, 0.48);
+    node.setEnabled(false);
+    this.syncFuneralBundle();
+  }
+
+  /**
+   * In the village she leaves the bundle on the mat at the portrait beat, after Sok's notes
+   * send Sora back to the coffin; it is not there before.
+   */
+  private bundleLeft(): boolean {
+    const f = this.game.flags;
+    return (
+      !f.get("ep1.village.puzzlesActive", false) ||
+      f.get("ep1.portrait.awake", false) ||
+      f.get("ep1.act3.started", false) ||
+      f.get("ep1.seal1.broken", false)
+    );
+  }
+
+  /** Shows the sash bundle (and lets Sora take it) exactly while it is on the mat. */
+  private syncFuneralBundle(): void {
+    const show = !this.progress.washSashTaken && this.bundleLeft();
+    if (show === this.funeralBundleShown) return;
+    this.funeralBundleShown = show;
+    this.washSashNode?.setEnabled(show);
+    if (show && this.washInteractMeshes.length) {
+      this.game.interaction.add(
+        "interact_wash_sash",
+        this.washInteractMeshes,
+        this.washGlowMeshes,
+        0.48,
+      );
+    } else {
+      this.game.interaction.remove("interact_wash_sash");
     }
   }
 
@@ -2608,7 +2641,7 @@ export class ChanthouPuzzle {
     this.markGlowOnly(dummyMeshes);
     this.game.interaction.add("interact_attic_dummy", dummyMeshes, [collar, tag, budCore], 0.36);
 
-    // Camphorwood trunk: realistic charcoal-written folded rag note (`chanthou_trunk_note_*`) + ashed clay cup
+    // Camphorwood trunk: her comb on the lid, beside an ashed clay cup
     const [tx, ty, tz] = CHANTHOU_SPOTS.atticTrunk;
     const trunkY = this.raySurfaceY(tx, tz, ty + 1.1, 1.2, ty + 0.53);
     const trunkNode = new TransformNode("chp_attic_trunk_root", scene);
@@ -2616,35 +2649,12 @@ export class ChanthouPuzzle {
     trunkNode.position.set(tx, trunkY + 0.003, tz);
     trunkNode.rotation.y = 0.24;
 
-    const noteMat = this.pbr(
-      "attic_trunk_note",
-      "chanthou_trunk_note_bc",
-      "chanthou_trunk_note_n",
-      "chanthou_trunk_note_r",
-      { bump: 1.05, doubleSided: true, directIntensity: 0.86 },
-    );
-    const note = CreateGround(
-      "chp_attic_trunk_note",
-      { width: 0.16, height: 0.155, subdivisionsX: 12, subdivisionsY: 12, updatable: true },
-      scene,
-    );
-    const nv = note.getVerticesData(VertexBuffer.PositionKind)!;
-    for (let i = 0; i < nv.length; i += 3) {
-      const u = nv[i] / 0.08;
-      const v = nv[i + 2] / 0.0775;
-      // Authentic quarter-fold ridges matching the vertical & horizontal creases in `chanthou_trunk_note_bc`
-      const foldV = 0.0026 * Math.exp(-Math.pow(u / 0.14, 2));
-      const foldH = 0.0024 * Math.exp(-Math.pow(v / 0.14, 2));
-      const lift = 0.0032 * Math.pow(Math.max(0, Math.hypot(u, v) - 0.65), 2);
-      nv[i + 1] = 0.0018 + foldV + foldH + lift;
-    }
-    const nn: number[] = [];
-    VertexData.ComputeNormals(nv, note.getIndices()!, nn);
-    note.setVerticesData(VertexBuffer.PositionKind, nv);
-    note.setVerticesData(VertexBuffer.NormalKind, nn);
-    note.material = noteMat;
-    note.parent = trunkNode;
-    note.position.set(-0.045, 0, 0.006);
+    // Her carved teak comb with its ច, laid on the chest lid: the real comb model, loaded below.
+    const combNode = new TransformNode("chp_attic_comb", scene);
+    combNode.parent = trunkNode;
+    combNode.position.set(-0.04, 0.006, 0.008);
+    combNode.rotation.set(0, 0.35, 0);
+    this.atticCombNode = combNode;
 
     const clayMat = this.pbr(
       "attic_clay_cup",
@@ -2690,9 +2700,34 @@ export class ChanthouPuzzle {
     cupAsh.position.set(0.072, 0.036, -0.01);
     cupAsh.rotation.x = Math.PI / 2;
 
+    const combTaken = this.progress.atticCombTaken;
+    combNode.setEnabled(!combTaken);
     const trunkMeshes = trunkNode.getChildMeshes(false);
+    this.atticCombMeshes = combNode.getChildMeshes(false);
     this.markGlowOnly(trunkMeshes);
-    this.game.interaction.add("interact_attic_trunk", trunkMeshes, undefined, 0.45);
+    if (!combTaken) {
+      this.game.interaction.add("interact_attic_trunk", trunkMeshes, this.atticCombMeshes, 0.45);
+    }
+    void loadHutComb(scene).then((asset) => {
+      if (combNode.isDisposed()) {
+        asset.dispose();
+        return;
+      }
+      const comb = makeLyingComb(asset, "chp_attic_comb_model");
+      comb.parent = combNode;
+      // A little larger than life, so it reads on the dark lid from standing height.
+      comb.scaling.setAll(1.2);
+      this.atticCombMeshes = combNode.getChildMeshes(false);
+      if (!this.progress.atticCombTaken) {
+        this.game.interaction.remove("interact_attic_trunk");
+        this.game.interaction.add(
+          "interact_attic_trunk",
+          trunkNode.getChildMeshes(false),
+          this.atticCombMeshes,
+          0.45,
+        );
+      }
+    });
   }
 
   // ------------------------------------------------------------------ 6. Brick Well Curb Memorial
@@ -3283,7 +3318,7 @@ export class ChanthouPuzzle {
         this.openDoc(this.funeralSlipReader, () => {
           g.hints.show("note.washSashTaken", 6);
           void this.sayLine("E1-CH-FUNERAL-SORA").then(() => {
-            if (discoveredNow) void this.sayLine("E1-CH-NAME-FOUND");
+            if (discoveredNow) this.rememberHer();
           });
         });
       }
@@ -3338,6 +3373,7 @@ export class ChanthouPuzzle {
         this.yaymeyPadlock?.setEnabled(false);
         this.villageAudio?.play("lockOpen", g.camera.globalPosition, 0.72);
         this.queueEntry("SB-C8");
+        this.queueEntry("SB-C11");
         void this.saveProgress();
       }
       this.openDoc(this.tallyReader, () => {
@@ -3364,7 +3400,7 @@ export class ChanthouPuzzle {
         this.atticHairpinNode?.setEnabled(false);
         this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.58, 1.1);
         this.queueEntry("SB-C9");
-        if (discoveredNow) void this.sayLine("E1-CH-NAME-FOUND");
+        if (discoveredNow) this.rememberHer();
         if (!p.atticHauntSurvived && !g.flags.get("ep1.seal1.broken", false)) {
           this.atticHauntArmed = true;
           this.atticHauntWait = 0;
@@ -3377,21 +3413,16 @@ export class ChanthouPuzzle {
 
     if (id === "interact_attic_trunk") {
       const hadName = p.nameDiscovered;
-      if (p.readAtticTrunkNote()) {
-        this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.48);
-        void this.saveProgress();
-      }
+      if (!p.takeAtticComb()) return;
       const discoveredNow = !hadName && p.nameDiscovered;
-      this.openDoc(this.trunkReader, () => {
-        g.hints.show("note.atticTrunkNote", 5.5);
-        if (discoveredNow) void this.sayLine("E1-CH-NAME-FOUND");
-        if (
-          this.progress.atticDummyTaken &&
-          !this.progress.atticHauntSurvived &&
-          !g.flags.get("ep1.seal1.broken", false)
-        ) {
-          this.beginAtticRafterHaunt();
-        }
+      this.atticCombNode?.setEnabled(false);
+      g.interaction.remove("interact_attic_trunk");
+      this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.5, 1.05);
+      this.queueEntry("SB-C1");
+      g.hints.show("note.atticCombTaken", 5.5);
+      void this.saveProgress();
+      void this.sayLine("E1-V09-COMB").then(() => {
+        if (discoveredNow) this.rememberHer();
       });
       return;
     }
@@ -3426,6 +3457,24 @@ export class ChanthouPuzzle {
     }
   }
 
+  /**
+   * Both halves of her name and her comb in hand: Sora remembers the girl who combed her hair.
+   * The attic haunt waits until the memory has been spoken.
+   */
+  private rememberHer(): void {
+    const g = this.game;
+    void this.saveProgress();
+    void this.sayLine("E1-CH-NAME-FOUND").then(() => {
+      if (
+        this.progress.atticDummyTaken &&
+        !this.progress.atticHauntSurvived &&
+        !g.flags.get("ep1.seal1.broken", false)
+      ) {
+        this.beginAtticRafterHaunt();
+      }
+    });
+  }
+
   /** True when Sora's camera is aimed closely enough toward `target` so she clearly sees the scare. */
   private facingSpot(target: Vector3, minDot = 0.45): boolean {
     const eye = this.game.camera.globalPosition;
@@ -3444,14 +3493,13 @@ export class ChanthouPuzzle {
     const postSeal = g.flags.get("ep1.seal1.broken", false);
     let desiredWick = 1;
 
+    this.syncFuneralBundle();
     // 2. Downstairs Funeral Room beside Uncle Sok's coffin: wet footprints -> camera-gated sorrowful apparition
-    if (!this.progress.washSashTaken && !postSeal) {
+    if (!this.progress.washSashTaken && !postSeal && this.funeralBundleShown) {
       const nearBundle =
         inFuneralRoom(feet) &&
         Math.hypot(feet.x - this.funeralPos.x, feet.z - this.funeralPos.z) < 4.5;
-      const wardsStarted =
-        g.flags.get("ep1.puzzle.well.complete", false) || g.flags.get("ep1.betel.done", false);
-      const stirred = nearBundle && wardsStarted;
+      const stirred = nearBundle;
       if (stirred) {
         desiredWick = Math.min(desiredWick, 0.58);
         if (this.washPrintShown < this.washFootprints.length) {
@@ -3601,7 +3649,7 @@ export class ChanthouPuzzle {
         this.updateApparitionLights(cur, env * 0.88, feet);
         if (!this.loomStairStepped && t > 0.35) {
           this.loomStairStepped = true;
-          this.villageAudio?.play("ghostApproachHouse", cur, 1.12, 1.0);
+          this.villageAudio?.play("ghostStepsHouse", cur, 1.12, 1.0);
         }
       }
     }
@@ -3758,7 +3806,7 @@ export class ChanthouPuzzle {
         this.atticStepTimer -= dt;
         if (this.atticStepTimer <= 0 && !listeningPause) {
           this.atticStepTimer = 4.6;
-          this.villageAudio?.play("ghostApproachHouse", curPos, quietAndDark ? 1.05 : 1.18, 1.0);
+          this.villageAudio?.play("ghostStepsHouse", curPos, quietAndDark ? 1.05 : 1.18, 1.0);
         }
 
         if (this.atticHauntProgress >= 1) {
@@ -3967,10 +4015,16 @@ export class ChanthouPuzzle {
     }
 
     // 2. Wash room damp silk sash & brass key
-    this.washSashNode?.setEnabled(!p.washSashTaken);
-    g.interaction.remove("interact_wash_sash");
-    if (!p.washSashTaken && this.washInteractMeshes.length) {
-      g.interaction.add("interact_wash_sash", this.washInteractMeshes, this.washGlowMeshes, 0.45);
+    // Re-seat the bundle for the checkpoint's own story state (force one full sync).
+    this.funeralBundleShown = !(!p.washSashTaken && this.bundleLeft());
+    this.syncFuneralBundle();
+    this.atticCombNode?.setEnabled(!p.atticCombTaken);
+    g.interaction.remove("interact_attic_trunk");
+    if (!p.atticCombTaken && this.atticCombMeshes.length) {
+      const trunk = this.atticCombNode?.parent;
+      const meshes =
+        trunk instanceof TransformNode ? trunk.getChildMeshes(false) : this.atticCombMeshes;
+      g.interaction.add("interact_attic_trunk", meshes, this.atticCombMeshes, 0.45);
     }
 
     // 3. Loom room red-cord attic stair barrier & physics collider

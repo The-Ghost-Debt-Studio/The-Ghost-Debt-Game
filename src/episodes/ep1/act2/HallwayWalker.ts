@@ -192,7 +192,7 @@ export class HallwayWalker {
     if (!audio) return;
     const rate = audio.context.sampleRate;
     const [recApproach, recCreak, recBreath, recBed, recSigh, ...recPours] = await Promise.all([
-      audio.load(ep1AudioUrls("sfx_ep1_ghost_approach_house")),
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_steps_house")),
       audio.load(ep1AudioUrls("sfx_ep1_house_wood_haunt_5")),
       audio.load(ep1AudioUrls("sfx_ep1_preay_breath_2")),
       audio.load(ep1AudioUrls("sfx_ep1_village_bed_creak")),
@@ -367,12 +367,12 @@ export class HallwayWalker {
       this.complete();
       return;
     }
-    // Continuous eerie ghost-moan approach (Option 3) warns Sora she is gliding through the house.
+    // Her slow creaking steps warn Sora she is moving through the house.
     this.updateApproach(
       this.brain.position,
       peering ? 0.65 : this.brain.hunting ? 1.24 : this.brain.waiting ? 0.88 : 1.08,
     );
-    // Keep her close breath clearly audible underneath the approaching moan.
+    // Keep her close breath clearly audible under her approaching steps.
     this.voice.breathe(
       this.brain.position,
       this.brain.hunting ? 1 : this.brain.waiting ? 0.6 : 0.35,
@@ -406,7 +406,7 @@ export class HallwayWalker {
     this.lastState = state;
   }
 
-  /** Tracks the continuous Option 3 house-approach ghost moan at her 3D position. */
+  /** Tracks her looping footsteps on the boards at her 3D position. */
   private updateApproach(feet: Vector3 | null, volume = 0.78): void {
     const sound = this.approach;
     if (!sound) return;
@@ -422,7 +422,7 @@ export class HallwayWalker {
     this.approaching = true;
   }
 
-  /** Occasional teak board creak beneath her hover; Option 3 moan carries her approach. */
+  /** Occasional teak board creak beneath her; her looping steps carry her approach. */
   private footfall(at: Vector3): void {
     if (!this.brain.active) return;
     const index = this.stepCount++;

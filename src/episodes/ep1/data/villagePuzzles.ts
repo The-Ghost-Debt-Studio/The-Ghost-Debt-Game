@@ -101,13 +101,13 @@ export const WARD_GUIDE_DOC: readonly DocumentPage[] = [
     titleKm: "កំណត់ត្រាពិធីរបស់លោកសង្ឃ · អត្ថន័យនៃតង្វាយទាំងបី",
     text:
       "Left by the monks after evening prayers for the Chea family:\n\n" +
-      "Before midnight gets dark, three places around the farm each need the right offering:\n\n" +
+      "Tonight the land guardian is angry. Quiet him, and the house, before the watch begins. Three places around the farm each need the right offering:\n\n" +
       "• Cool water from the well — calms the anger of the land spirit watching the gate of the farm.\n" +
       "• Plain white cotton thread (sai sin) from the kitchen house — honors the family elders resting behind the house.\n" +
       "• Yellow marigolds from the front yard — bring kindness to a forgotten outsider who died away from the family home.",
     textKm:
       "លោកសង្ឃចាស់ទុំបានទុកកំណត់ត្រានេះក្រោយសូត្រមន្តល្ងាចសម្រាប់គ្រួសារជា៖\n\n" +
-      "មុនពេលកណ្ដាលអធ្រាត្រ ទីតាំងទាំងបីជុំវិញបរិវេណផ្ទះត្រូវទទួលតង្វាយដែលសមនឹងធម្មជាតិរបស់វា៖\n\n" +
+      "យប់នេះ អ្នកតាម្ចាស់ដីកំពុងខឹង។ សូមបន្សាបកំហឹងគាត់ និងការពារផ្ទះ មុនពេលចាប់ផ្ដើមយាមសព។ ទីតាំងទាំងបីជុំវិញបរិវេណផ្ទះត្រូវទទួលតង្វាយដែលសមនឹងធម្មជាតិរបស់វា៖\n\n" +
       "• ទឹកត្រជាក់ដងពីអណ្ដូងដី — សម្រាប់បន្សាបកំហឹងអ្នកការពារទឹកដីដែលឃ្លាំមើលច្រកចូលភូមិដ្ឋាន។\n" +
       "• អំបោះកប្បាសស (សីមា) ពីផ្ទះបាយ — សម្រាប់ចងខ្សែស្រឡាយឈាមជ័រដូនតាដែលសម្រាកនៅក្រោយផ្ទះ។\n" +
       "• ផ្កាស្បៃរឿងពណ៌មាសពីទីធ្លាមុខផ្ទះ — សម្រាប់ផ្ដល់មេត្តាដល់ព្រលឹងអ្នកក្រៅដែលត្រូវគេបំភ្លេចនៅក្រៅចង្ក្រានផ្ទះ។",

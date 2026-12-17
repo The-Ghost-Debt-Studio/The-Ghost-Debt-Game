@@ -120,7 +120,7 @@ export class ActOneBeats {
     const [recRing, recCreak, recApproach] = await Promise.all([
       audio.load(ep1AudioUrls("sfx_ep1_studio_phone_ring")),
       audio.load(ep1AudioUrls("sfx_ep1_house_wood_haunt_4")),
-      audio.load(ep1AudioUrls("sfx_ep1_ghost_approach_house")),
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_steps_house")),
     ]);
     if (this.game.scene.isDisposed) return;
     const yieldSlice = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -473,7 +473,12 @@ export class ActOneBeats {
       return;
     }
     if (id === "interact_door_sok") {
-      if (!game.flags.get("ep1.sok.unlocked", false)) game.hints.show("note.sokLocked", 4);
+      if (!game.flags.get("ep1.sok.unlocked", false)) {
+        game.hints.show(
+          game.inventory.has("sok_study_key") ? "note.sokKeyWait" : "note.sokLocked",
+          4,
+        );
+      }
       return;
     }
     if (id === "interact_thread") {
@@ -534,7 +539,7 @@ export class ActOneBeats {
       for (const flame of this.flames) flame.visibility = 1 - snuff;
     }
     while (this.nextStep < timing.stepTimes.length && t >= timing.stepTimes[this.nextStep]) {
-      // Option 3 house-approach moan glides smoothly overhead right across the upstairs floor.
+      // Her slow steps cross the upstairs floor overhead.
       const k = this.nextStep++;
       const at = new Vector3(-2.4 + k * 0.8, 2.55, -17.2 + k * 0.76);
       if (this.upstairsApproach) {
@@ -553,6 +558,8 @@ export class ActOneBeats {
     for (const flame of this.flames) flame.setEnabled(false);
     this.game.flags.set("ep1.checkpoint", "CP2");
     this.game.flags.set("ep1.sok.unlocked", true);
+    // The key from the hall clock has done its work: the study stands open.
+    this.game.inventory.remove("sok_study_key");
     this.sok.open();
     this.game.interaction.remove("interact_door_sok");
     this.game.gated.holdStill = false;

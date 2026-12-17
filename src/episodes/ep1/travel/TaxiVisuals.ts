@@ -1734,6 +1734,9 @@ export class TaxiVisuals {
     // stitched leather, amulet charm, and small Khmer props Studio-grade close readability.
     g.atmosphere.nightSightIntensity = 0.15;
     g.atmosphere.nightSight.range = 3.1;
+    // Under the cab's roof: the night sight stays at Sora's eyes, not up through the roof.
+    g.atmosphere.nightSightLift = 0.12;
+    g.atmosphere.nightSightBack = 0.05;
     g.atmosphere.nightSight.excludedMeshes.push(this.glass.glass);
     // Sora's eyes adjust to the cabin; outside is lit only by the lamps and the sky, so the
     // ferns at her window stay dark until the headlamps or the lightning find them.

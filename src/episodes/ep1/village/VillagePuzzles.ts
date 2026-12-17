@@ -25,7 +25,7 @@ import {
   type WardStationId,
 } from "../data/villagePuzzles";
 import { DocumentReader } from "@/ui/html/DocumentReader";
-import { CHANTHOU_FLAGS, SHRINE_OFFERING_SLIP_DOC } from "../data/chanthouPuzzle";
+import { CHANTHOU_FLAGS } from "../data/chanthouPuzzle";
 import {
   VillagePuzzleModels,
   type BarberRadioRig,
@@ -70,10 +70,6 @@ export class VillagePuzzles {
   private readonly wardGuideReader = new DocumentReader(WARD_GUIDE_DOC, {
     en: "Monks’ Offering Note",
     km: "កំណត់ត្រាការពាររបងរបស់លោកសង្ឃ",
-  });
-  private readonly shrineSlipReader = new DocumentReader(SHRINE_OFFERING_SLIP_DOC, {
-    en: "Burnt Offering Note · 1920",
-    km: "សំបុត្រថ្វាយដែលឆេះខ្លោច · ១៩២០",
   });
   private lockScreen: GateLockScreen | null = null;
   private readonly models: VillagePuzzleModels;
@@ -165,7 +161,6 @@ export class VillagePuzzles {
     return (
       this.ui.isOpen ||
       this.wardGuideReader.open ||
-      this.shrineSlipReader.open ||
       this.lockScreen !== null ||
       this.clockScreen !== null
     );
@@ -1120,12 +1115,6 @@ export class VillagePuzzles {
             if (total >= WARD_STATIONS.length) {
               g.flags.set("ep1.clue.stupaTime", true);
             }
-            const revealedShrineSlip =
-              stationId === "neakta" && !g.flags.get(CHANTHOU_FLAGS.shrineSlipSeen, false);
-            if (revealedShrineSlip) {
-              g.flags.set(CHANTHOU_FLAGS.shrineSlipSeen, true);
-              this.recordSketchbookEntry("SB-C11");
-            }
             const announceSolved = () => {
               if (total >= WARD_STATIONS.length) {
                 this.villageAudio?.play("clockChime", stPos, 0.72);
@@ -1137,17 +1126,7 @@ export class VillagePuzzles {
             };
             postClose = () => {
               this.villageAudio?.play("shrinePlace", stPos, 0.88);
-              if (revealedShrineSlip) {
-                this.enterModal((slipDone) => {
-                  this.shrineSlipReader.show(0, () => {
-                    slipDone();
-                    g.hints.show("note.shrineSlipFound", 5.5);
-                    announceSolved();
-                  });
-                });
-              } else {
-                announceSolved();
-              }
+              announceSolved();
             };
             void this.saveProgress();
             return { ok: true, message: t("puzzle.ward.holds") };
@@ -1179,12 +1158,6 @@ export class VillagePuzzles {
         this.villageAudio?.play("clockTick", this.clockPos, 0.8);
         this.say("E1-V32-CLOCK-FITTED");
         void this.saveProgress();
-        return;
-      }
-
-      if (!g.flags.get(CHANTHOU_FLAGS.yaymeyBoxOpened, false)) {
-        this.villageAudio?.play("woodCreak", this.clockPos, 0.7);
-        g.hints.show("note.clockNeedLedger", 5.5);
         return;
       }
 
@@ -1232,6 +1205,10 @@ export class VillagePuzzles {
               this.say("E1-V33-CLOCK-CURSED", { interrupt: true, delaySeconds: 1.35 });
             } else if (outcome === "solved") {
               g.flags.set("ep1.puzzle.clock.solved", true);
+              // Vuthy: Dad always hid his study key in the hall clock.
+              if (!g.inventory.has("sok_study_key") && !g.flags.get("ep1.sok.unlocked", false)) {
+                g.inventory.add("sok_study_key");
+              }
               this.callbacks.onMilestoneClock?.("01:00", "The First Night Watch");
               this.say("E1-V34-CLOCK-OPEN");
               void this.saveProgress();
@@ -1296,7 +1273,6 @@ export class VillagePuzzles {
     // 1. Close any open modal & clear transient timers
     this.ui.close();
     this.wardGuideReader.close();
-    this.shrineSlipReader.close();
     this.lockScreen?.close();
     this.lockScreen = null;
     this.clockScreen?.close();
@@ -1457,7 +1433,6 @@ export class VillagePuzzles {
   dispose(): void {
     this.ui.dispose();
     this.wardGuideReader.close();
-    this.shrineSlipReader.close();
     this.lockScreen?.close();
     this.clockScreen?.close();
     this.barberRadioSound?.stop();

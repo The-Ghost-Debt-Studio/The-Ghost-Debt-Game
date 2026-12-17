@@ -62,7 +62,7 @@ export class ActThreeEscape {
   private wasInspecting = false;
   private inspectSfxTimer = 0;
   private inspectSfxCount = 0;
-  /** Seamless 3D spatial ghost-moan loops: Option 3 on the house, Option 1 under the house. */
+  /** Seamless 3D footstep loops: creaking boards on the house, wet mud under it. */
   private approachHouse: StaticSound | null = null;
   private approachUnder: StaticSound | null = null;
   private activeApproach: "none" | "house" | "under" = "none";
@@ -134,13 +134,13 @@ export class ActThreeEscape {
     });
   }
 
-  /** Preloads the Option 3 (house) and Option 1 (under-house) approach moan loops. */
+  /** Preloads the house (boards) and under-house (mud) footstep loops. */
   async makeSounds(): Promise<void> {
     const audio = this.game.audio;
     if (!audio || this.game.scene.isDisposed) return;
     const [houseBuf, underBuf] = await Promise.all([
-      audio.load(ep1AudioUrls("sfx_ep1_ghost_approach_house")),
-      audio.load(ep1AudioUrls("sfx_ep1_ghost_approach_under")),
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_steps_house")),
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_steps_under")),
     ]);
     if (this.game.scene.isDisposed) return;
     if (houseBuf) {
@@ -344,7 +344,7 @@ export class ActThreeEscape {
       this.wasInspecting = false;
     }
 
-    // Continuous 3D ghost-moan pursuit: Option 3 on the house, Option 1 under the house.
+    // Continuous 3D footsteps in pursuit: boards on the house, mud under it.
     if (!this.brain.rising) {
       const onGround = this.brain.position.y < 1.2;
       this.updateApproach(this.brain.position, onGround, peering ? 0.68 : 1.24);
@@ -436,7 +436,10 @@ export class ActThreeEscape {
         delaySeconds: 0.55,
       });
     }
-    this.say("E1-A3-ESC-1");
+    // Once Sora remembers her, she starts to answer the ghost's demand and is cut off by the chase.
+    this.say(
+      g.flags.get("ep1.chanthou.nameDiscovered", false) ? "E1-A3-ESC-1-NAME" : "E1-A3-ESC-1",
+    );
   }
 
   private finishEscape(): void {

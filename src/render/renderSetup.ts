@@ -17,6 +17,7 @@ import type { Material } from "@babylonjs/core/Materials/material";
 import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
 import type { QualityPreset } from "./qualityPresets";
 import { VolumetricFog } from "./VolumetricFog";
+import { DarkVision } from "./DarkVision";
 import { LOOK } from "./look";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import "@babylonjs/core/Lights/Clustered/clusteredLightingSceneComponent";
@@ -182,13 +183,15 @@ export interface PostPipeline {
   ssao: SSAO2RenderingPipeline | null;
   fog: VolumetricFog | null;
   taa: TAARenderingPipeline | null;
+  /** The eye's dark vision: rods taking over from the cones in low light. */
+  dark: DarkVision;
   main: DefaultRenderingPipeline;
   dispose(): void;
 }
 
 /**
  * Builds the post-processing chain, in order: SSAO → volumetric fog → TAA →
- * bloom, chromatic aberration, grain, vignette, tone mapping and the 1930s grade.
+ * dark vision → bloom, chromatic aberration, grain, vignette, tone mapping and the 1930s grade.
  * Creation order is the order the effects run.
  */
 export function createPostPipeline(
@@ -243,6 +246,11 @@ export function createPostPipeline(
     taa.disableOnCameraMove = true;
   }
 
+  // After TAA (its noise must not enter the history) and before exposure and tone mapping,
+  // so it works on the light itself. The pipeline re-appends its own passes when it
+  // rebuilds, which keeps this one ahead of them.
+  const dark = new DarkVision(scene, camera);
+
   const main = new DefaultRenderingPipeline("main", true, scene, [camera]);
   // FXAA always: it is what smooths edges while TAA stands aside on camera moves.
   main.fxaaEnabled = true;
@@ -296,9 +304,11 @@ export function createPostPipeline(
     ssao,
     fog,
     taa,
+    dark,
     main,
     dispose() {
       main.dispose();
+      dark.dispose(camera);
       taa?.dispose();
       fog?.dispose();
       ssao?.dispose();

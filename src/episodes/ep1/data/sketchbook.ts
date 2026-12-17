@@ -68,7 +68,7 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       id: "SB-C1",
       beat: "A1-11",
       section: "notes",
-      text: "A woman's comb, lying in wet hair beside the village well. A name was cut into it. One letter is left.",
+      text: "Her comb, kept in Yay Mey's camphor chest in the attic all these years. A name was cut into it. One letter is left.",
       khmer: "ច",
     },
     {
@@ -94,7 +94,7 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       id: "SB-C4",
       beat: "A2-06",
       section: "notes",
-      text: "The comb by the well, the doorway photo, Mother's empty hanger… The ghost walking the house is not Mother. She was our servant girl, still doing chores in Kanha's shortened white silk dress. Her name starts with one letter… the rest was scratched out.",
+      text: "The comb, the doorway photo, Mother's empty hanger… The woman in white is not Mother. Someone else wore Mother's dress: the girl in the doorway, whose name starts with one letter.",
       khmer: "ច",
     },
     {
@@ -108,14 +108,14 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       id: "SB-C11",
       beat: "A1-10",
       section: "notes",
-      text: "Burnt 1920 note hidden behind the Neak Ta shrine: Yay Mey dressed our servant girl in Kanha's white silk and offered her at the shrine to save Mother. The spirit rejected her — not family blood — and she ran back toward the house in the dark.",
+      text: "Folded in Yay Mey's diary, her burnt 1920 plea to the Neak Ta: she dressed our servant girl in Kanha's white silk and offered her at the shrine to save Mother. The spirit refused her, not family blood, and she ran back toward the house in the dark.",
       khmer: "ច",
     },
     {
       id: "SB-C6",
       beat: "A1-11",
       section: "notes",
-      text: "Beside Uncle Sok’s coffin lay her wet white silk sash wrapped around a half-burnt 1920 funeral slip — only the first half of her name survived: «ចាន់…» (Chan…). Uncle Sok hid Yay Mey’s brass box key inside it.",
+      text: "Beside Uncle Sok’s coffin lay her wet white silk sash, wrapped around the funeral he wrote for her in 1920 and was never allowed to hold. Only the first half of her name survived: «ចាន់…» (Chan…). He kept Yay Mey’s box key with it.",
       khmer: "ចាន់…",
     },
     {
@@ -128,15 +128,15 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       id: "SB-C8",
       beat: "A1-11",
       section: "notes",
-      text: "Yay Mey's 1920 book: August 12, one name scratched out past «ច» — 'gone', weeks before Mother died anyway. Running from the shrine, she hit her head on the well stones and drowned. Side note: 'Hall clock — 01:12 — the time the well finally went quiet.'",
+      text: "Yay Mey's diary: at 01:12 the water went quiet, and she told everyone the girl went home. She told me too. Eleven years later she still whispered the name she never wrote down.",
       khmer: "ច",
     },
     {
       id: "SB-C9",
       beat: "A1-11",
       section: "notes",
-      text: "In the attic: her old silver lotus hairpin pinned to the 1920 dress collar, with «…ធូ» (-thou) still stitched inside the hem. Together with «ចាន់…» from the funeral slip, her name is Chanthou (ចាន់ធូ). Yay Mey’s note says to leave her things by the brick well with one incense stick and call her true name.",
-      khmer: "ចាន់ធូ",
+      text: "In the attic: her old silver lotus hairpin pinned to the 1920 dress collar, with «…ធូ» (-thou) still stitched inside. With «ចាន់…» from Uncle Sok’s funeral slip, I have both halves of her name. She used to comb my hair.",
+      khmer: "ចាន់… · …ធូ",
     },
     {
       id: "SB-C12",

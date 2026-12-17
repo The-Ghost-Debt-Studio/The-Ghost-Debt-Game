@@ -10,8 +10,8 @@ export type VillageSfxKind =
   | "preayBreath"
   | "ghostStepWood"
   | "ghostStepMud"
-  | "ghostApproachHouse"
-  | "ghostApproachUnder"
+  | "ghostStepsHouse"
+  | "ghostStepsUnder"
   | "ghostGlide"
   | "neakTaDread"
   | "neakTaEmpty"
@@ -157,9 +157,9 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       volume: 1.15,
     },
   },
-  // Haunting deep ghost-moan + subtle teak creak (Option 3) for white-dress ghost movement on the house.
-  ghostApproachHouse: {
-    clips: ["sfx_ep1_ghost_approach_house"],
+  // Her slow creaking steps on the teak boards: how Sora hears her moving through the house.
+  ghostStepsHouse: {
+    clips: ["sfx_ep1_ghost_steps_house"],
     bus: "threat",
     copies: 1,
     options: {
@@ -170,9 +170,9 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
       volume: 1.24,
     },
   },
-  // Haunting echoing ghost-moan hover (Option 1) for white-dress ghost movement under the house.
-  ghostApproachUnder: {
-    clips: ["sfx_ep1_ghost_approach_under"],
+  // Her slow wet steps in the mud: how Sora hears her moving under the house.
+  ghostStepsUnder: {
+    clips: ["sfx_ep1_ghost_steps_under"],
     bus: "threat",
     copies: 1,
     options: {

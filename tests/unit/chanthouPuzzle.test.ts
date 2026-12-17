@@ -7,7 +7,6 @@ import { EventBus } from "@/core/EventBus";
 import { Flags } from "@/core/Flags";
 import { Inventory } from "@/systems/inventory/Inventory";
 import {
-  ATTIC_TRUNK_NOTE_DOC,
   CHANTHOU_FLAGS,
   ChanthouPuzzleProgress,
   FUNERAL_SLIP_DOC,
@@ -62,14 +61,21 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
     expect(progress.tryTakeWashSash(false)).toBe("already_taken");
   });
 
-  it("discovers her full name Chanthou (ចាន់ធូ) once both halves («ចាន់…» and «…ធូ») are found and validates well name choices", () => {
-    const { progress } = setup();
+  it("remembers her once both halves («ចាន់…» and «…ធូ») and her comb are found, and validates well name choices", () => {
+    const { inventory, progress } = setup();
     expect(progress.nameDiscovered).toBe(false);
     progress.tryTakeWashSash(true);
     expect(progress.nameDiscovered).toBe(false);
 
     expect(progress.takeAtticHairpin()).toBe(true);
+    expect(progress.nameDiscovered).toBe(false);
+
+    // Her comb, a plain pickup from the camphor chest in the attic, brings the memory back.
+    expect(progress.takeAtticComb()).toBe(true);
+    expect(progress.atticCombTaken).toBe(true);
+    expect(inventory.has("wooden_comb")).toBe(true);
     expect(progress.nameDiscovered).toBe(true);
+    expect(progress.takeAtticComb()).toBe(false);
 
     expect(WELL_NAME_CHOICES.map((c) => c.id)).toEqual(["kanha", "channy", "chanthou"]);
     expect(progress.trySpeakWellName("kanha")).toBe("wrong_kanha");
@@ -85,6 +91,8 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
     progress.tryTakeWashSash(false);
     expect(progress.tryOpenYayMeyBox()).toBe("opened");
     expect(progress.yaymeyBoxOpened).toBe(true);
+    // Her burnt plea to the Neak Ta is folded inside the diary.
+    expect(progress.shrineSlipSeen).toBe(true);
     expect(inventory.has("yaymey_cabinet_key")).toBe(false);
     expect(inventory.has("household_tally")).toBe(true);
     expect(inventory.count("oil")).toBe(1);
@@ -127,7 +135,7 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
     expect(progress.canOfferAtWell).toBe(false);
     expect(progress.tryOfferAtWell()).toBe("missing_comb");
 
-    inventory.add("wooden_comb");
+    expect(progress.takeAtticComb()).toBe(true);
     expect(progress.canOfferAtWell).toBe(true);
 
     expect(progress.tryOfferAtWell()).toBe("appeased");
@@ -183,7 +191,7 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
     expect(calmRoamer.state).not.toBe("chasing");
   });
 
-  it("tracks the 5-pillar reconstruction and reveals Chanthou (ចាន់ធូ) only after both name halves are found", () => {
+  it("tracks the 5-pillar reconstruction and writes Chanthou (ចាន់ធូ) only once she is named at the well", () => {
     const { flags, progress } = setup();
     expect(hasAnyChanthouDiscovery(flags)).toBe(false);
     expect(chanthouStoryThreads(flags).every((t) => !t.found)).toBe(true);
@@ -200,7 +208,7 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
     flags.set("ep1.puzzle.well.hauled", true);
     expect(chanthouStoryThreads(flags).find((t) => t.id === "well")?.found).toBe(true);
 
-    progress.readAtticTrunkNote();
+    progress.takeAtticHairpin();
     expect(chanthouStoryThreads(flags).find((t) => t.id === "erasure")?.found).toBe(true);
 
     expect(progress.markStandoffSeen()).toBe(true);
@@ -215,11 +223,23 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
       /Chanthou|ចាន់ធូ/i,
     );
 
-    // Once the Funeral Room bundle is also checked, both halves lock together to reveal Chanthou (ចាន់ធូ).
+    // With the funeral room half and her comb too, the notebook shows both halves but leaves
+    // joining them to the player.
     progress.tryTakeWashSash(true);
+    progress.takeAtticComb();
     expect(progress.nameDiscovered).toBe(true);
-    const fullThreads = chanthouStoryThreads(flags);
-    const fullCopy = fullThreads.map((t) => `${t.title} ${t.text}`).join(" ");
+    const halvesCopy = chanthouStoryThreads(flags)
+      .map((t) => `${t.title} ${t.text}`)
+      .join(" ");
+    expect(halvesCopy).toContain("«ចាន់…»");
+    expect(halvesCopy).toContain("«…ធូ»");
+    expect(halvesCopy).not.toMatch(/Chanthou|ចាន់ធូ/i);
+
+    // Only once she is named at the well does the notebook write Chanthou (ចាន់ធូ) in full.
+    flags.set("ep1.chanthou.appeased", true);
+    const fullCopy = chanthouStoryThreads(flags)
+      .map((t) => `${t.title} ${t.text}`)
+      .join(" ");
     expect(fullCopy).toContain("Chanthou");
     expect(fullCopy).toContain("ចាន់ធូ");
   });
@@ -229,7 +249,6 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
       ...TAILOR_SLIP_DOC,
       ...FUNERAL_SLIP_DOC,
       ...HOUSEHOLD_TALLY_DOC,
-      ...ATTIC_TRUNK_NOTE_DOC,
       ...SHRINE_OFFERING_SLIP_DOC,
       ...TORN_DRAWING_DOC,
     ]
@@ -248,7 +267,11 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
       .join(" ");
     expect(docText).not.toMatch(/Chanthou|ចាន់ធូ/i);
     expect(FUNERAL_SLIP_DOC[0].text).toContain("ចាន់");
-    expect(ATTIC_TRUNK_NOTE_DOC[0].text).toContain("ធូ");
+    expect(ITEMS.servant_hairpin?.note).toContain("ធូ");
+    // The plea now lives in Yay Mey's red box with her diary, not behind the Neak Ta shrine.
+    expect(SHRINE_OFFERING_SLIP_DOC[0].title).toContain("Plea");
+    expect(HOUSEHOLD_TALLY_DOC.map((p) => p.text).join(" ")).toMatch(/camphor chest/);
+    expect(HOUSEHOLD_TALLY_DOC.map((p) => p.text).join(" ")).not.toMatch(/Neak Ta|guardian’s seat/);
     expect(docText).toContain("ច");
 
     // Sketchbook memorial entry (SB-C10, unlocked only upon naming her at the well) records her full name.

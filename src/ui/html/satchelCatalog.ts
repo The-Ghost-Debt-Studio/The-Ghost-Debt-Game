@@ -104,6 +104,11 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
     icon: ICONS.key,
     usage: "Unlocks the iron padlock on the rice barn gate in the east yard.",
   },
+  sok_study_key: {
+    category: "keys",
+    icon: ICONS.key,
+    usage: "Opens Uncle Sok’s study, on the left of the long back hallway.",
+  },
   drawer_key: {
     category: "keys",
     icon: ICONS.key,
@@ -253,8 +258,7 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   household_tally: {
     category: "notes",
     icon: ICONS.pages,
-    usage:
-      "Read anytime to check Yay Mey’s 1920 record book, what happened at the shrine and well, and the clock time 01:12.",
+    usage: "Read anytime: Yay Mey’s diary, eleven years of what she never told anyone.",
   },
   servant_hairpin: {
     category: "offerings",
