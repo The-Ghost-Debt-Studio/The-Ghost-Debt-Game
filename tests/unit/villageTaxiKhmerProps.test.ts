@@ -67,7 +67,6 @@ describe("TaxiKhmerProps", () => {
     try {
       const mNews = makeGltfPbrMat(scene, "M_cab_aged_newspaper");
       const mMap = makeGltfPbrMat(scene, "M_cab_aged_map");
-      const mShopNews = makeGltfPbrMat(scene, "M_taxi_shop_news");
       const oldOfferingParts = [
         "taxi_rear_offering_tray",
         "taxi_rear_banana_leaf",
@@ -80,10 +79,9 @@ describe("TaxiKhmerProps", () => {
       ].map((name) => CreateBox(name, { size: 0.1 }, scene));
 
       const res = buildTaxiKhmerProps(scene, 6);
-      expect(res.swappedMaterials).toBe(3);
+      expect(res.swappedMaterials).toBe(2);
       expect((mNews.albedoTexture as Texture).invertY).toBe(false);
       expect((mMap.albedoTexture as Texture).invertY).toBe(false);
-      expect((mShopNews.albedoTexture as Texture).invertY).toBe(false);
       expect(res.frontMeshes.length).toBeGreaterThan(8);
       expect(res.rearMeshes.length).toBeGreaterThan(8);
       expect(res.allMeshes.length).toBe(res.frontMeshes.length + res.rearMeshes.length);

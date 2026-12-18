@@ -98,9 +98,10 @@ function bakePart(mesh: Mesh, foot: Vector3): PlantPart {
 /**
  * Copies an authored plant (a node and everything under it) out of a loaded file before
  * batching merges it away. Its foot is the centre of its footprint at its lowest point,
- * so each copy stands on the ground it is planted on.
+ * so each copy stands on the ground it is planted on; a scan whose roots run on below the
+ * ground passes its recorded one (plantHeights' `footOf`).
  */
-export function capturePlant(node: Node): PlantTemplate | null {
+export function capturePlant(node: Node, scanFoot?: Vector3): PlantTemplate | null {
   const meshes = meshesOf(node).filter((m) => m.material);
   if (meshes.length === 0) return null;
   const min = new Vector3(Infinity, Infinity, Infinity);
@@ -111,8 +112,8 @@ export function capturePlant(node: Node): PlantTemplate | null {
     min.minimizeInPlace(box.minimumWorld);
     max.maximizeInPlace(box.maximumWorld);
   }
-  const foot = new Vector3((min.x + max.x) / 2, min.y, (min.z + max.z) / 2);
-  return { name: node.name, parts: meshes.map((m) => bakePart(m, foot)), height: max.y - min.y };
+  const foot = scanFoot ?? new Vector3((min.x + max.x) / 2, min.y, (min.z + max.z) / 2);
+  return { name: node.name, parts: meshes.map((m) => bakePart(m, foot)), height: max.y - foot.y };
 }
 
 interface Bucket {

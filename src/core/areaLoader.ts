@@ -10,6 +10,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import { registerBuiltInLoaders } from "@babylonjs/loaders/dynamic";
 import type { GLTFLoaderAnimationStartMode } from "@babylonjs/loaders/glTF/glTFFileLoader.pure";
 import { fetchCachedAsset } from "./assetCache";
+import { keepGltfNodes } from "./glbSubset";
 import { buildLevel, type Level } from "./levelBuilder";
 
 let loadersRegistered = false;
@@ -40,11 +41,15 @@ export function setAreaLoadProgressListener(
   progressListener = listener;
 }
 
-/** Fetches a `.glb` through browser Cache Storage and parses it into an AssetContainer. */
+/**
+ * Fetches a `.glb` through browser Cache Storage and parses it into an AssetContainer. With
+ * `keepNode`, only the nodes whose names pass it (and what hangs under them) are built.
+ */
 export async function loadCachedGlb(
   url: string,
   scene: Scene,
   areaId: string,
+  keepNode?: (name: string) => boolean,
 ): Promise<AssetContainer> {
   if (!loadersRegistered) {
     registerBuiltInLoaders();
@@ -65,7 +70,14 @@ export async function loadCachedGlb(
   return LoadAssetContainerAsync(bytes, scene, {
     pluginExtension: ".glb",
     name: `${areaId}.glb`,
-    pluginOptions: NO_AUTO_ANIMATION,
+    pluginOptions: keepNode
+      ? {
+          gltf: {
+            ...NO_AUTO_ANIMATION.gltf,
+            onParsed: (data) => void keepGltfNodes(data.json, keepNode),
+          },
+        }
+      : NO_AUTO_ANIMATION,
   });
 }
 

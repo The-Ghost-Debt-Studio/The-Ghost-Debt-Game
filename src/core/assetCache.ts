@@ -46,7 +46,10 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
     label: t("pack.taxi"),
     assets: [
       { path: "assets/ep1/ep1_taxi_cabin.glb", bytes: 19_370_000 },
-      { path: "assets/ep1/ep1_taxi_roadside.glb", bytes: 16_655_000 },
+      { path: "assets/ep1/ep1_taxi_roadside.glb", bytes: 8_394_000 },
+      // The road's forest and shops are the village's own, read from the village's file.
+      { path: "assets/ep1/ep1_area_village.glb", bytes: 152_700_000 },
+      { path: "assets/ep1/moto_cub.glb", bytes: 15_243_000 },
       { path: "assets/ep1/white_ghost.glb", bytes: 21_990_000 },
     ],
   },
@@ -54,7 +57,7 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
     id: "ep1-village",
     label: t("episode.1"),
     assets: [
-      { path: "assets/ep1/ep1_area_village.glb", bytes: 114_130_000 },
+      { path: "assets/ep1/ep1_area_village.glb", bytes: 152_700_000 },
       { path: "assets/ep1/phra_phum.glb", bytes: 5_605_000 },
       { path: "assets/ep1/white_ghost.glb", bytes: 21_990_000 },
       { path: "assets/ep1/old_coffin.glb", bytes: 4_616_000 },

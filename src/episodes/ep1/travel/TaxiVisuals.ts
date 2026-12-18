@@ -1,5 +1,5 @@
 import type { Game } from "@/core/Game";
-import { loadCachedGlb } from "@/core/areaLoader";
+import { dropTransmission, loadCachedGlb, realiseInstances } from "@/core/areaLoader";
 import type { Scene } from "@babylonjs/core/scene";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -36,10 +36,9 @@ import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { SpotLight } from "@babylonjs/core/Lights/spotLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import { cacheShadowReadiness } from "@/render/renderSetup";
-import { realiseInstances } from "@/core/areaLoader";
 import { mergeRigidHierarchy, mergeStaticMeshes } from "@/render/staticBatcher";
 import { addStaticBox } from "@/core/physics";
-import { buildTaxiRoadside } from "./taxiRoadside";
+import { buildTaxiRoadside, surveyTaxiRoadside } from "./taxiRoadside";
 import { StormSky } from "@/render/weather/StormSky";
 import { MocapFigure } from "@/shared/entities/MocapFigure";
 import { NIGHT_LOOK } from "@/render/nightLook";
@@ -74,7 +73,11 @@ import {
 import { wearWhiteGhostLook } from "../entities/whiteGhostLook";
 import { taxiAnxietyLevel } from "./TaxiSoundscape";
 import { TaxiMist } from "./TaxiMist";
-import { buildTaxiFarForest, thickenTaxiUnderstorey } from "./taxiForestDepth";
+import { foliageKind } from "@/render/FoliageWind";
+import type { PlantPart } from "@/render/plantCopies";
+import { buildTaxiForest, isVillagePlantNode, takeTaxiForest } from "./taxiForest";
+import { buildTaxiFarForest } from "./taxiForestDepth";
+import { buildTaxiVillageShops, isVillageShopNode, roadsideReach } from "./taxiVillageShops";
 import { TaxiTallGrass } from "./TaxiTallGrass";
 import { ageTaxiCabin } from "./taxiCabinWear";
 import { buildTaxiKhmerProps, type TaxiKhmerPropsResult } from "./TaxiKhmerProps";
@@ -84,6 +87,8 @@ import { enhanceTaxiMaterials, installMonsoonNightEnvironment } from "../shared/
 const MIRROR_ONLY = 0x10000000;
 /** The white-dress woman is built 1.62 m tall; the haunts are placed for a 1.58 m figure. */
 const TAXI_GHOST_SCALE = 1.58 / 1.62;
+/** Metres ahead that each kind of roadside piece is drawn, whatever the quality allows beyond. */
+const REACH_AHEAD = { goods: 40, building: 102, undergrowth: 54 } as const;
 /** Leaf materials the headlamps reach, graded to match ep1-refine's deep wet jungle palette. */
 const FOLIAGE_IN_THE_LAMPS =
   /^(M_forest_leaf|fern_02|shrub_02|M_bamboo_leaves|M_palm_fan|M_forest_grass|M_taxi_rice|banana_leef|M_ep1_flora_|M_flora_|M_paddy_rice_)/;
@@ -483,17 +488,17 @@ export class TaxiVisuals {
     route: TransformNode,
     landscape: Mesh[],
     spiritAsset: AssetContainer,
+    grassClump: PlantPart | null,
   ) {
     const scene = game.scene;
     const budget = resolveTaxiPerfBudget(game.device, game.preset.name);
     this.budget = budget;
     this.route = route;
-    // Old growth is not a row of trees: plant the understorey twice (on desktop/mid-tablet),
-    // and carry the forest on past the authored ranks with Episode 2's far tree cards.
+    // Old growth is not a row of trees: carry the forest on past the modelled ranks with far
+    // tree cards, rendered from the same scans.
     const ground = scene.getMaterialByName("M_wet_forest_floor");
     const forest: AbstractMesh[] = [
       ...landscape,
-      ...(budget.skipUnderstoreyClones ? [] : thickenTaxiUnderstorey(landscape)),
       ...buildTaxiFarForest(scene, route, game.wind, ground),
     ];
     const horizonKeep =
@@ -506,18 +511,15 @@ export class TaxiVisuals {
       const label = `${mesh.name} ${matName}`;
       const baseAhead =
         box.minimumWorld.z < TAXI_PADDY_END + 10 ? budget.paddyCullAhead : budget.forestCullAhead;
-      // Fog density 0.034 hides tiny roadside shop interiors (pots, baskets, bottles, stools)
-      // well before 45 m, while shop buildings, roofs, lights, posters & horizon trees stay far.
-      const isShopInteriorClutter =
-        matName.startsWith("M_taxi_shop_ph_") || matName.startsWith("M_taxi_shop_goods_");
-      const ahead = horizonKeep.test(label)
-        ? baseAhead
-        : isShopInteriorClutter
-          ? Math.min(baseAhead, 46)
-          : matName.startsWith("M_taxi_shop_") || matName.startsWith("M_taxi_poster")
-            ? radius < 1.35
-              ? Math.min(baseAhead, 48)
-              : Math.min(baseAhead, 102)
+      // Fog density 0.034 hides the shops' goods (pots, baskets, bottles, stools) and the
+      // forest floor well before 45 m, while buildings, roofs, posters & horizon trees stay far.
+      const reach = roadsideReach(mesh);
+      const ahead = reach
+        ? Math.min(baseAhead, REACH_AHEAD[reach])
+        : horizonKeep.test(label)
+          ? baseAhead
+          : matName.startsWith("M_taxi_poster")
+            ? Math.min(baseAhead, radius < 1.35 ? 48 : 102)
             : radius < 4.5
               ? Math.min(baseAhead, 62)
               : baseAhead;
@@ -551,7 +553,7 @@ export class TaxiVisuals {
         if (material.name.startsWith("M_flora_") || material.name.startsWith("M_ep1_flora_")) {
           // ep1-refine scanned forest_tree_gn, banana_clump, and sugar_palm materials:
           // preserve their deep wet tropical green and bark palette, never washing out in headlamps!
-          const isLeaf = /Cluster|Vines|Leaf|Material_5\d/.test(material.name);
+          const isLeaf = foliageKind(material.name) !== "bark";
           material.albedoColor.multiplyInPlace(
             isLeaf ? new Color3(0.58, 0.7, 0.5) : new Color3(0.54, 0.5, 0.46),
           );
@@ -575,7 +577,7 @@ export class TaxiVisuals {
             material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
         } else {
           material.albedoColor.multiplyInPlace(HEADLAMP_LEAF_TINT);
-          if (/^(fern_02|shrub_02|M_forest_leaf)$/.test(material.name)) {
+          if (/^(fern_02|shrub_02|M_forest_leaf)(\.\d+)?$/.test(material.name)) {
             material.directIntensity = 0.62;
             material.roughness = 0.44;
             material.specularIntensity = 0.25;
@@ -1003,8 +1005,8 @@ export class TaxiVisuals {
         // puddles, grass and pebbles to cut shadow-map triangle cost by >60%!).
         this.shadowCasters = new Set(
           landscape.filter((mesh) => {
-            if ((mesh.metadata as { batchGroup?: string } | null)?.batchGroup === "distant")
-              return false;
+            const reach = roadsideReach(mesh);
+            if (reach === "goods" || reach === "undergrowth") return false;
             const matName = mesh.material?.name ?? "";
             if (
               /^(M_wet_forest_floor|M_wet_mud|M_taxi_laterite|M_puddle|M_ditch_water|M_taxi_paddy_water|M_taxi_dike_earth|M_forest_grass|M_taxi_rice)$/.test(
@@ -1310,7 +1312,7 @@ export class TaxiVisuals {
       // Never frustum-cull the skinned ghost head out of the narrow rear-view mirror RTT!
       mesh.alwaysSelectAsActiveMesh = true;
     }
-    this.tallGrass = new TaxiTallGrass(scene, route, game.wind, budget);
+    this.tallGrass = new TaxiTallGrass(scene, route, game.wind, budget, grassClump);
     this.mist = new TaxiMist(
       game,
       route,
@@ -1427,9 +1429,16 @@ export class TaxiVisuals {
   static async load(game: Game): Promise<TaxiVisuals> {
     const scene = game.scene,
       base = `${import.meta.env.BASE_URL}assets/ep1/`;
-    const [cabin, roadside, spiritAsset] = await Promise.all([
+    const [cabin, roadside, village, spiritAsset] = await Promise.all([
       loadCachedGlb(`${base}ep1_taxi_cabin.glb`, scene, "ep1_taxi_cabin"),
       loadCachedGlb(`${base}ep1_taxi_roadside.glb`, scene, "ep1_taxi_roadside"),
+      // The village's own forest and shops, straight from the village's file.
+      loadCachedGlb(
+        `${base}ep1_area_village.glb`,
+        scene,
+        "ep1_taxi_village",
+        (name) => isVillagePlantNode(name) || isVillageShopNode(name),
+      ),
       loadCachedGlb(`${base}white_ghost.glb`, scene, "ep1_white_ghost"),
     ]);
     realiseInstances(spiritAsset);
@@ -1682,21 +1691,6 @@ export class TaxiVisuals {
           material.clearCoat.isEnabled = true;
           material.clearCoat.intensity = 0.16;
           material.clearCoat.roughness = 0.3;
-        } else if (
-          /^M_taxi_shop_(bulb|fluoro|crt|mirror|window_glow|noodle_glow|shrine_glow|foliage)$/.test(
-            material.name,
-          )
-        ) {
-          // Preserve authored emissive shop bulbs, fluorescent tubes, CRT glow, amber windows, shrines & deep wet planters.
-          material.metallic = material.name === "M_taxi_shop_mirror" ? 0.96 : material.metallic;
-        } else if (material.name.startsWith("M_taxi_shop_ph_")) {
-          // PolyHaven studio props: darken daytime albedo & add damp monsoon surface sheen
-          material.albedoColor.scaleInPlace(0.66);
-          material.roughness = Math.max(0.42, (material.roughness ?? 0.8) * 0.9);
-          material.specularIntensity = Math.min(0.45, material.specularIntensity ?? 0.35);
-        } else if (material.name.startsWith("M_taxi_shop_")) {
-          material.albedoColor.scaleInPlace(0.94);
-          material.roughness = Math.max(0.32, (material.roughness ?? 0.8) * 0.94);
         } else if (/^stupa_.*_stone/.test(material.name)) {
           // Weathered pale Khmer lime-plaster stupas: preserve silhouette contrast under moonlight & lightning.
           material.albedoColor.set(1.18, 1.15, 1.08);
@@ -1708,7 +1702,17 @@ export class TaxiVisuals {
           applyRainWetness(material);
         }
       }
+    const budget = resolveTaxiPerfBudget(game.device, game.preset.name);
+    const { obstacles, decks } = surveyTaxiRoadside(roadside);
+    realiseInstances(village);
+    dropTransmission(scene, village);
+    const forest = takeTaxiForest(village);
+    village.addAllToScene();
     const { root: route, landscape } = buildTaxiRoadside(roadside, scene);
+    landscape.push(
+      ...(await buildTaxiVillageShops(scene, village, decks, route, budget.maxLightsRoad)),
+      ...buildTaxiForest(scene, forest, obstacles, route, budget.skipUnderstoreyClones ? 0.5 : 1),
+    );
     const floor = CreateBox("taxi_seated_floor", { width: 1.7, height: 0.1, depth: 2.7 }, scene);
     floor.position.y = -0.05;
     floor.isVisible = false;
@@ -1722,7 +1726,10 @@ export class TaxiVisuals {
     game.player.pitch = 0.025;
     game.player.yaw = -0.12;
     scene.clearColor = new Color4(0.007, 0.01, 0.014, 1);
-    return new TaxiVisuals(game, cabinMeshes, route, landscape, spiritAsset);
+    // Phones and low-end machines keep the drawn blades: the scan has five times the triangles.
+    const grass =
+      game.preset.name === "low" ? null : (forest.templates.get("grass")?.parts[0] ?? null);
+    return new TaxiVisuals(game, cabinMeshes, route, landscape, spiritAsset, grass);
   }
   configure(): void {
     if (this.configured) return;

@@ -291,3 +291,15 @@ The user replaced the scanned driver with their own sculpt, `taxi-driver.glb` (m
 - **Gear knob:** the scan's old gear-lever knob, left floating at his right elbow when its rod was removed, is gone too (`_strip_scan_gear_knob`).
 
 Runtime (`TaxiVisuals`): `M_taxi_driver_skin` keeps its baked roughness map with a little translucency, `M_taxi_driver_cloth` gets sheen and a fine plain-weave detail map (no diagonal twill across the atlas), and `M_taxi_driver_leather` gets a light clear coat. The baked relief is kept faint (0.35 to 0.4): it is baked against Blender's tangents, the GLB ships none (WebGPU's vertex-buffer limit with blend shapes), and at full strength the game's derived tangents facet the cheeks and sleeves.
+
+## The village's own forest and shops, 18 Dec 2026
+
+The ride no longer has a forest or shops of its own. Both are the village's, read from `ep1_area_village.glb` at load, so a change to the village's shops or trees reaches the ride too. Earlier sections describe what they replaced.
+
+- **Loading:** `loadCachedGlb` takes a name filter (`src/core/glbSubset.ts`) and builds only the plants and shops; the bytes are cached for the village that follows. The ride therefore needs the 152.7 MB village file (and the 15.2 MB motorbike) before it starts.
+- **Shops** (`taxiVillageShops.ts`): all eight, dressed in place by the village's own passes (`VillageShopUpgrades`, `VillageShopBrands`, `VillageDetailPass`, `VillagePropsPass`), merged per shop and material, then moved onto the decks where the ride's old shops stood. Colliders, lamps, puzzles, clues and haunts are left behind. Carcass and signs draw from 102 m, goods from 40 m.
+- **Forest** (`taxiForest.ts`): the trees, banyans, sugar palms, bananas, ferns and grass of the village, laid out from a fixed seed. Nothing is rooted within 4.2 m of the centre line, and a tree whose low limbs would hang in the road is turned or stepped back. The stupas' field stays open. The far belt wears the village's rendered tree cards.
+- **Winding:** meshes rebuilt from glTF data must set `sideOrientation` to clockwise, or two-sided leaves turn their normals from the headlamps and go black.
+- **Roadside file:** its old trees and shops are taken out of the packed GLB (16.7 MB to 8.4 MB) by `tools/travel/strip-taxi-roadside.mjs`, which `optimise-taxi.mjs` runs last. What is kept is copied byte for byte. The Blender source still holds them.
+
+Tests: `taxiForest.test.ts`, `taxiVillageShops.test.ts`, `glbSubset.test.ts`.

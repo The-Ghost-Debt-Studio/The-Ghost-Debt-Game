@@ -1,24 +1,17 @@
 import type { Scene } from "@babylonjs/core/scene";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
-import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Material } from "@babylonjs/core/Materials/material";
 import { seededRandom } from "@/audio/synth";
 import { buildFarTreeCards, CARD_VARIANT, type FarTreeCard } from "@/render/farTreeCards";
 import type { WindState } from "@/render/wind";
-import {
-  TAXI_FOREST_START,
-  TAXI_GROUND_DROP,
-  TAXI_PADDY_END,
-  taxiRoadPoint,
-  taxiRoadX,
-} from "./taxiMotion";
+import { TAXI_FOREST_START, TAXI_GROUND_DROP, TAXI_PADDY_END, taxiRoadPoint } from "./taxiMotion";
 
 /** The authored route, with a little either end for what is seen beyond it. */
 const ROUTE = { from: -70, to: 610 };
 /**
- * The modelled forest (build-taxi.py) reaches about 37 m either side; the cards
+ * The modelled forest (taxiForest.ts) reaches about 37 m either side; the cards
  * begin just inside it and run out past where the haze swallows everything.
  */
 const BELT = { near: 33, far: 125 };
@@ -130,33 +123,4 @@ export function buildTaxiFarForest(
       meshes.push(floor);
     }
   return meshes;
-}
-
-/** Understorey plants cheap enough to plant twice: ferns, shrubs and fan palms (not bamboo). */
-const UNDERSTOREY = /^(fern_02|shrub_02|M_palm_fan|M_palm_fan_dead)$/;
-
-/**
- * A second planting of the understorey, sharing the first one's geometry: each
- * cell of ferns and shrubs again, a few metres further along and turned to the
- * road's new line there. It fills the gaps at trunk height without one more
- * vertex in memory, and it bends to the same wind.
- */
-export function thickenTaxiUnderstorey(landscape: readonly Mesh[]): AbstractMesh[] {
-  const copies: AbstractMesh[] = [];
-  for (const mesh of landscape) {
-    if (!UNDERSTOREY.test(mesh.material?.name ?? "")) continue;
-    const z = mesh.getBoundingInfo().boundingBox.centerWorld.z;
-    for (const shift of [9.5]) {
-      const to = z + shift;
-      // Never out past the forest's edge onto the paddies.
-      if (to < TAXI_FOREST_START + 4 || to > 540) continue;
-      const copy = mesh.clone(`${mesh.name}_again_${shift}`, mesh.parent);
-      copy.position.x += taxiRoadX(to) - taxiRoadX(z);
-      copy.position.z += shift;
-      copy.isPickable = false;
-      copy.receiveShadows = true;
-      copies.push(copy);
-    }
-  }
-  return copies;
 }

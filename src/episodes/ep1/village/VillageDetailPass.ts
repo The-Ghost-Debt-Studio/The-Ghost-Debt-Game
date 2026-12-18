@@ -27,8 +27,7 @@ import { buildTransformerPole } from "./TransformerPole";
  */
 export function applyVillageDetailPass(scene: Scene, container: AssetContainer): void {
   const parts = new LevelParts(scene, container);
-  spaceGroceryCrates(container);
-  spaceTailorNeedlePacket(container);
+  spaceShopGoods(container);
   spaceNeakTaCenser(container);
   arrangeFuneralTable(container);
   clearBarnWindowToolRack(container);
@@ -168,6 +167,12 @@ const inside = (p: Vector3, low: readonly number[], high: readonly number[]): bo
   p.x <= high[0] &&
   p.y <= high[1] &&
   p.z <= high[2];
+
+/** Goods that had been pushed into the furniture, moved clear (also the taxi ride's shops'). */
+export function spaceShopGoods(container: AssetContainer): void {
+  spaceGroceryCrates(container);
+  spaceTailorNeedlePacket(container);
+}
 
 /**
  * Shop 3, the grocery: its stack of soft-drink crates had been pushed into the end of the back
@@ -537,12 +542,17 @@ const ROAD_SURFACES: Readonly<Record<string, Surface>> = {
   },
 };
 
-function dressRoadFurniture(parts: LevelParts, container: AssetContainer): void {
-  const { surfacer, own } = parts;
+/** Gives the road's own materials (the poles', the shops' iron and enamel) their pictures. */
+export function dressRoadSurfaces(parts: LevelParts, container: AssetContainer): void {
   for (const material of container.materials) {
     const surface = ROAD_SURFACES[material.name];
-    if (surface && material instanceof PBRMaterial) surfacer.dress(material, surface, true);
+    if (surface && material instanceof PBRMaterial) parts.surfacer.dress(material, surface, true);
   }
+}
+
+function dressRoadFurniture(parts: LevelParts, container: AssetContainer): void {
+  const { own } = parts;
+  dressRoadSurfaces(parts, container);
   // The insulators were never given a picture: they get one laid round them.
   const glaze = own("M_vd_insulator", {
     map: "vd_glaze",
@@ -605,7 +615,7 @@ function dressRoadFurniture(parts: LevelParts, container: AssetContainer): void 
  * own: card and paper, moulded plastic and tinplate each get theirs, near white, so the
  * colours stay and the surfaces come alive. The printed labels get the paper's tooth.
  */
-function dressShopGoods(parts: LevelParts, container: AssetContainer): void {
+export function dressShopGoods(parts: LevelParts, container: AssetContainer): void {
   const { surfacer, stuff } = parts;
   const kinds: [string, Surface, number][] = [
     [

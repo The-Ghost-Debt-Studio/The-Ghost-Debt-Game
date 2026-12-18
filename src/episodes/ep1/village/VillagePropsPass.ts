@@ -49,14 +49,32 @@ export function applyVillagePropsPass(
   hangLanterns(kit);
   lampInHutDoorway(kit);
   buildYardGate(scene, container, parts);
+  remakeShopProps(kit);
+  parts.surfacer.sweep(container);
+  return kit.movedFlames;
+}
+
+function remakeShopProps(kit: Kit): void {
   // The floor under a point, looking past the shops' merged goods.
   const goods = new Set<AbstractMesh>(kit.meshes(/^vroad_goods_/));
-  applyShopPropsPass(parts, (x, z, top) => {
+  applyShopPropsPass(kit.parts, (x, z, top) => {
     const hit = kit.cast(new Vector3(x, top, z), Vector3.Down(), top + 2, goods);
     return hit ? hit.point.y : null;
   });
-  parts.surfacer.sweep(container);
-  return kit.movedFlames;
+}
+
+/** The road shops' share of this pass, for the taxi ride's shops, which are these same shops. */
+export function applyRoadShopProps(
+  scene: Scene,
+  container: AssetContainer,
+  parts: LevelParts,
+): void {
+  const kit = new Kit(scene, container, parts);
+  const metal = waterBowlMetal(parts);
+  const work = new TurnedWork(true);
+  coverRainJars(kit, bowlSetter(work));
+  parts.add(work, "vp_water_bowls", metal);
+  remakeShopProps(kit);
 }
 
 /** Removes the dry kindling branches clipping out of the servants' hut hearth frame. */
@@ -363,8 +381,8 @@ function waterBowl(r: number): Turn[] {
 
 const BOWL_HEIGHT = 0.0735;
 
-function redoWaterBowls(kit: Kit): void {
-  const metal = kit.parts.own("M_vp_water_bowl", {
+const waterBowlMetal = (parts: LevelParts): PBRMaterial =>
+  parts.own("M_vp_water_bowl", {
     map: "vp_bowl",
     worn: true,
     metres: 0,
@@ -373,8 +391,12 @@ function redoWaterBowls(kit: Kit): void {
     metallic: 0.85,
     relief: 0.9,
   });
-  const work = new TurnedWork(true);
-  const bowl = (at: Vector3, r: number, upside = false, tilt = 0): void => {
+
+type SetBowl = (at: Vector3, r: number, upside?: boolean, tilt?: number) => void;
+
+/** Sets beaten bowls into `work`: foot at `at`, rim radius `r`. */
+function bowlSetter(work: TurnedWork): SetBowl {
+  return (at, r, upside = false, tilt = 0) => {
     const piece = new TurnedWork(true).lathe(waterBowl(r), Vector3.Zero(), {
       segments: 64,
       repeats: 1,
@@ -390,6 +412,36 @@ function redoWaterBowls(kit: Kit): void {
     );
     work.append(piece);
   };
+}
+
+/**
+ * Every shop's rain jar: the coconut-shell dipper and its bamboo handle go, the plank lid and
+ * its cleat stay, and a bowl sits on the lid where the dipper lay.
+ */
+function coverRainJars(kit: Kit, bowl: SetBowl): void {
+  for (let shop = 0; shop < 8; shop++) {
+    const lid = kit.mesh(`r6_shop_${shop}_rain_lid_M_r7_aged_planks`);
+    const handle = kit.mesh(`r6_shop_${shop}_rain_lid_M_r7_bamboo`);
+    const teak = kit.mesh(`r6_shop_${shop}_rain_lid_M_r7_dark_teak`);
+    const collar = kit.mesh(`r6_shop_${shop}_rain_lid_M_r7_forged_iron`);
+    if (!lid || !handle) continue;
+    const board = kit.box(lid);
+    const way = kit.box(handle).centre.subtract(board.centre);
+    way.y = 0;
+    way.normalize();
+    kit.parts.spent([handle, ...(collar ? [collar] : [])]);
+    // The teak is the cleat across the lid and the cup: only the cleat lies flat.
+    if (teak && !dropPieces(teak, ({ lo, hi }) => hi.y - lo.y > 0.03)) kit.parts.spent([teak]);
+    // (The cast looks past anything named for rain, the lid among them: set it on the planks.)
+    const at = board.centre.add(way.scale(0.06));
+    bowl(new Vector3(at.x, board.hi.y + 0.001, at.z), 0.068, false, 0.02);
+  }
+}
+
+function redoWaterBowls(kit: Kit): void {
+  const metal = waterBowlMetal(kit.parts);
+  const work = new TurnedWork(true);
+  const bowl = bowlSetter(work);
 
   // The servants' hut: the dipper stuck in the jar goes (it is part of the hut's crafts).
   const hutJar = kit.mesh("r6_servants_water_jar");
@@ -481,25 +533,7 @@ function redoWaterBowls(kit: Kit): void {
     }
   }
 
-  // Every shop's rain jar: the coconut-shell dipper and its bamboo handle go, the plank lid and
-  // its cleat stay, and a bowl sits on the lid where the dipper lay.
-  for (let shop = 0; shop < 8; shop++) {
-    const lid = kit.mesh(`r6_shop_${shop}_rain_lid_M_r7_aged_planks`);
-    const handle = kit.mesh(`r6_shop_${shop}_rain_lid_M_r7_bamboo`);
-    const teak = kit.mesh(`r6_shop_${shop}_rain_lid_M_r7_dark_teak`);
-    const collar = kit.mesh(`r6_shop_${shop}_rain_lid_M_r7_forged_iron`);
-    if (!lid || !handle) continue;
-    const board = kit.box(lid);
-    const way = kit.box(handle).centre.subtract(board.centre);
-    way.y = 0;
-    way.normalize();
-    kit.parts.spent([handle, ...(collar ? [collar] : [])]);
-    // The teak is the cleat across the lid and the cup: only the cleat lies flat.
-    if (teak && !dropPieces(teak, ({ lo, hi }) => hi.y - lo.y > 0.03)) kit.parts.spent([teak]);
-    // (The cast looks past anything named for rain, the lid among them: set it on the planks.)
-    const at = board.centre.add(way.scale(0.06));
-    bowl(new Vector3(at.x, board.hi.y + 0.001, at.z), 0.068, false, 0.02);
-  }
+  coverRainJars(kit, bowl);
 
   // The kitchen's jar had the same dipper on its half lid.
   const kitchenJar = kit.mesh("r6_kitchen_water_jar");
