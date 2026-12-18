@@ -13,6 +13,11 @@ import {
   sortByShop,
   VILLAGE_SHOP_AT,
 } from "@/episodes/ep1/travel/taxiVillageShops";
+import { isLfsPointer } from "./lfsAsset";
+
+const VILLAGE = "public/assets/ep1/ep1_area_village.glb";
+/** CI fetches the roadside model but not the far larger village one. */
+const NO_VILLAGE = isLfsPointer(VILLAGE);
 
 /** The node names of a GLB, read from its JSON alone. */
 function nodeNames(path: string): string[] {
@@ -30,10 +35,10 @@ function nodeNames(path: string): string[] {
 }
 
 describe("the village's shops on the ride", () => {
-  const village = nodeNames("public/assets/ep1/ep1_area_village.glb");
+  const village = NO_VILLAGE ? [] : nodeNames(VILLAGE);
   const roadside = nodeNames("public/assets/ep1/ep1_taxi_roadside.glb");
 
-  it("finds every shop, and every plant, in the village's own file", () => {
+  it.skipIf(NO_VILLAGE)("finds every shop, and every plant, in the village's own file", () => {
     expect([...VILLAGE_SHOP_AT].sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     for (const shop of VILLAGE_SHOP_AT) {
       expect(village).toContain(`vroad_shop_${shop}_deck`);
@@ -42,7 +47,7 @@ describe("the village's shops on the ride", () => {
     expect(village.filter(isVillagePlantNode).length).toBeGreaterThanOrEqual(15);
   });
 
-  it("brings no colliders, puzzles, haunts or triggers along", () => {
+  it.skipIf(NO_VILLAGE)("brings no colliders, puzzles, haunts or triggers along", () => {
     const brought = village.filter(isVillageShopNode);
     expect(brought.length).toBeGreaterThan(100);
     expect(brought.filter((n) => /col_|hide_|trigger|puzzle|clue|spawn|ghost/i.test(n))).toEqual(
