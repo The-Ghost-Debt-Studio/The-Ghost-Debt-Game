@@ -1,4 +1,4 @@
-import { closeSync, openSync, readSync } from "node:fs";
+import { closeSync, openSync, readFileSync, readSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -16,8 +16,13 @@ import {
 import { isLfsPointer } from "./lfsAsset";
 
 const VILLAGE = "public/assets/ep1/ep1_area_village.glb";
-/** CI fetches the roadside model but not the far larger village one. */
 const NO_VILLAGE = isLfsPointer(VILLAGE);
+/**
+ * Every object name in the village's file, sorted: CI doesn't fetch that large model, so it checks
+ * this list instead. After re-exporting the village, refresh it and look over what changed:
+ * npx vitest run tests/unit/taxiVillageShops.test.ts -u
+ */
+const VILLAGE_NAMES = "tests/fixtures/ep1-village-nodes.txt";
 
 /** The node names of a GLB, read from its JSON alone. */
 function nodeNames(path: string): string[] {
@@ -35,10 +40,17 @@ function nodeNames(path: string): string[] {
 }
 
 describe("the village's shops on the ride", () => {
-  const village = NO_VILLAGE ? [] : nodeNames(VILLAGE);
+  const village = NO_VILLAGE
+    ? readFileSync(VILLAGE_NAMES, "utf8").trimEnd().split("\n")
+    : nodeNames(VILLAGE);
   const roadside = nodeNames("public/assets/ep1/ep1_taxi_roadside.glb");
 
-  it.skipIf(NO_VILLAGE)("finds every shop, and every plant, in the village's own file", () => {
+  it.skipIf(NO_VILLAGE)("lists the names the village's file really has", async () => {
+    const names = village.filter(Boolean).sort();
+    await expect(`${names.join("\n")}\n`).toMatchFileSnapshot("../fixtures/ep1-village-nodes.txt");
+  });
+
+  it("finds every shop, and every plant, in the village's own file", () => {
     expect([...VILLAGE_SHOP_AT].sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     for (const shop of VILLAGE_SHOP_AT) {
       expect(village).toContain(`vroad_shop_${shop}_deck`);
@@ -47,7 +59,7 @@ describe("the village's shops on the ride", () => {
     expect(village.filter(isVillagePlantNode).length).toBeGreaterThanOrEqual(15);
   });
 
-  it.skipIf(NO_VILLAGE)("brings no colliders, puzzles, haunts or triggers along", () => {
+  it("brings no colliders, puzzles, haunts or triggers along", () => {
     const brought = village.filter(isVillageShopNode);
     expect(brought.length).toBeGreaterThan(100);
     expect(brought.filter((n) => /col_|hide_|trigger|puzzle|clue|spawn|ghost/i.test(n))).toEqual(
