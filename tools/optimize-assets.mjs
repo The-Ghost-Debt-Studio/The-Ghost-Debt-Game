@@ -52,6 +52,9 @@ const SHOWCASE_FILES = new Set([
   "ep1/wardrobe_kanha.glb",
   "ep1/wardrobe_sora.glb",
   "ep1/moto_cub.glb",
+  "ep1/funeral_flowers.glb",
+  "ep1/funeral_food.glb",
+  "ep1/funeral_things.glb",
 ]);
 
 /** Carving, hair and weave seen at arm's length: how large their normal maps stay. */
@@ -59,20 +62,28 @@ const FINE_NORMALS = new Map([
   ["ep1/white_ghost.glb", 2048],
   ["ep1/neakta_standing.glb", 2048],
   // Two sets, one for the lid.
-  ["ep1/old_coffin.glb", 1536],
+  ["ep1/old_coffin.glb", 2048],
+  // One picture each for the whole table of props.
+  ["ep1/funeral_flowers.glb", 1024],
+  ["ep1/funeral_food.glb", 2048],
+  ["ep1/funeral_things.glb", 2048],
   ["ep1/wardrobe_sok.glb", 1536],
   ["ep1/wardrobe_kanha.glb", 1536],
   ["ep1/moto_cub.glb", 2048],
 ]);
 
 /**
- * Generated scans whose colour atlas is cut into thousands of small islands: halved, or packed as
+ * Atlases cut into many small islands (generated scans; props that share one picture): halved, or packed as
  * ETC1S, each island smears into its neighbours. Their colour stays at full size in UASTC, and
  * their roughness/metal (remade by their build script) at 2048 in UASTC.
  */
 const SCANNED_ATLAS = new Map([
   // tools/build-moto-model.mjs
   ["ep1/moto_cub.glb", { color: 4096, orm: 2048 }],
+  // tools/areas/build-funeral-flowers.py, build-funeral-offerings.py
+  ["ep1/funeral_flowers.glb", { color: 2048, orm: 1024 }],
+  ["ep1/funeral_food.glb", { color: 2048, orm: 1024 }],
+  ["ep1/funeral_things.glb", { color: 2048, orm: 1024 }],
 ]);
 
 /**
@@ -85,7 +96,13 @@ const BAKED_FURNITURE = new Set([
   "ep1/wardrobe_sok.glb",
   "ep1/wardrobe_kanha.glb",
   "ep1/wardrobe_sora.glb",
+  "ep1/funeral_flowers.glb",
+  "ep1/funeral_food.glb",
+  "ep1/funeral_things.glb",
 ]);
+
+/** Furniture seen closer than the rest: Sora kneels by the coffin, so its grain stays at 3K. */
+const FINE_COLOUR = new Map([["ep1/old_coffin.glb", 3072]]);
 
 /** Assets whose unit tests read raw uncompressed glTF vertex buffers directly. */
 const SKIP_MESHOPT_FILES = new Set(["shared/krasue/krasue-creature.glb"]);
@@ -202,7 +219,7 @@ function texturePolicy(tex, slotSet, relPath) {
     if (BAKED_FURNITURE.has(relPath)) {
       return {
         codec: "etc1s",
-        maxDim: 2048,
+        maxDim: FINE_COLOUR.get(relPath) ?? 2048,
         srgb: true,
         qlevel: 255,
         kind: "furniture",

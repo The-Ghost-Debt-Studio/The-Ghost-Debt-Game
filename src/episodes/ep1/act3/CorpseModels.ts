@@ -189,9 +189,9 @@ export class CorpseModels {
     underside.bumpTexture = lidWoodN;
     // The boards run the lid's length.
     lidWoodBc.wAng = lidWoodN.wAng = Math.PI / 2;
-    // The scan is warm new teak: greyed down to boards as old as the box.
-    underside.albedoColor = Color3.FromHexString("#8d7a6c").toLinearSpace();
-    underside.roughness = 0.86;
+    // The scan is warm new teak: greyed down to boards as old and as dry as the box.
+    underside.albedoColor = Color3.FromHexString("#6b6056").toLinearSpace();
+    underside.roughness = 0.97;
     const length = coffin ? coffin.max.x - coffin.min.x : 2.0;
     const width = coffin ? coffin.max.z - coffin.min.z : 0.7;
     b.box(

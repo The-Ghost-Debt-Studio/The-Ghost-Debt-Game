@@ -50,6 +50,11 @@ const SHADE_FLOOR = 0.62;
 export const WATT = 0.4;
 /** The funeral's lights: the old tent's and altar's, and those under the house (fu_). */
 export const FUNERAL_LIGHT = /^(tent|altar|coffin|fu_)/;
+/**
+ * The level hangs the fire pot's light a hand's breadth over its rim, where it bleaches the clay
+ * and the ash white and no log looks burnt. It belongs over the flames, this much higher (m).
+ */
+const FIRE_LIFT = 0.8;
 /** Of a practical light's strength, the share the rain mist scatters back as its halo. */
 export const FOG_SCATTER = 0.3;
 /** Flames given a halo in the fog besides Sora's lamp (VolumetricFog's five lights). */
@@ -172,6 +177,7 @@ export class VillageLights {
     for (const [id, marker] of area.level.flames) {
       const watts = Number(marker.extras.watts) || 0;
       const light = new PointLight(id, marker.position.clone(), scene);
+      if (id === "fu_fire") light.position.y += FIRE_LIFT;
       light.diffuse = flameColour(marker.extras.color);
       light.range = Number(marker.extras.radius) || 4;
       light.intensity = watts > 0 ? watts * WATT : Number(marker.extras.intensity) || 2;

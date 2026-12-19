@@ -98,6 +98,7 @@ import {
 } from "../village/VillageColliders";
 import { buildVillageKhmerProps } from "../village/VillageKhmerProps";
 import { buildFuneralCanopy } from "../village/FuneralCanopy";
+import { clearOldFuneral, FuneralProps, type FuneralStage } from "../village/FuneralProps";
 import { applyVillageDetailPass, uprightLadders } from "../village/VillageDetailPass";
 import { HUT_LAMP_FLAME } from "../data/villageHaunts";
 import { applyVillagePropsPass, placeMovedFlames } from "../village/VillagePropsPass";
@@ -155,6 +156,7 @@ export class ActOne {
   funeralRoom!: FuneralRoom;
   private incense!: VillageIncense;
   private firePotBase: Vector3 | null = null;
+  private funeralProps!: FuneralProps;
   grass: TallGrass | null = null;
   readonly draught = new Draught();
   omens: TreeOmens | null = null;
@@ -251,6 +253,7 @@ export class ActOne {
     const burning: BurningTip[] = [];
     let movedFlames = new Map<string, Vector3>();
     let villageSolidBoxes: ColliderBox[] = [];
+    let funeralStage: FuneralStage = { cups: [], rests: [] };
     this.border = new ForestBorder(game.scene, game.preset);
     const structGuard =
       /(wall|roof|floor|ceiling|beam|joist|rafter|stilt|post|pillar|column|plinth|stair|window|shutter|veranda|balcony|porch|eave|gable|truss|gutter|facade|frame|curtain|cloth|ground|track|water|paddy)/i;
@@ -358,6 +361,9 @@ export class ActOne {
         burning.push(...refineVillageIncense(game.scene, container));
         refineHallAltar(game.scene, container);
         refineShrines(game.scene, container);
+        funeralStage = clearOldFuneral(game.scene, container, (x, z) =>
+          this.border.terrainAt(x, z),
+        );
         game.scene.onDisposeObservable.addOnce(() => realisticUpgrades.dispose());
       },
     });
@@ -403,7 +409,7 @@ export class ActOne {
     }
     game.fallGuard.bounds = PLAY;
 
-    const [neakTaAsset, , , preay, wardrobes, , hutComb] = await Promise.all([
+    const [neakTaAsset, , , preay, wardrobes, , hutComb, funeralProps] = await Promise.all([
       NeakTa.load(game.scene),
       PhraPhum.prepare(game.scene),
       KrasueFlyer.prepare(game.scene),
@@ -411,7 +417,9 @@ export class ActOne {
       WalkerModels.loadWardrobes(game.scene),
       placeMotoCub(game.scene),
       loadHutComb(game.scene),
+      FuneralProps.load(game.scene, this.area, funeralStage),
     ]);
+    this.funeralProps = funeralProps;
 
     const offeringModels = new OfferingModels(game.scene);
     offeringModels.replacePickups(this.area);
@@ -430,6 +438,7 @@ export class ActOne {
       this.area,
       game.preset.name === "low",
       this.firePotBase,
+      funeralProps.firePot,
     );
     game.scene.onDisposeObservable.addOnce(() => this.funeralRoom.dispose());
     this.incense = new VillageIncense(
@@ -1190,7 +1199,7 @@ export class ActOne {
     const smallDetail =
       /(vroad_goods|Lantern_01|wreath|petal|bottle|book|brand|khmer|prop|cloth|krama|mat|bowl|mug|pot|tin|soap|candle|incense|sew|basket|broom|jar|cup|stool|cushion|bucket|plate|tray|dish|pillow)/i;
     const dynamicAncestor =
-      /^(interact_|krasue|bat_|village_white_ghost|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cushion|funeral_side_cloth|funeral_fire_pot_realistic|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_)/i;
+      /^(interact_|krasue|bat_|village_white_ghost|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cup|monks_cushion|funeral_side_cloth|funeral_fire_pot_realistic|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_)/i;
     const dynamicMesh =
       /(flame|incense|ember|_cord|well_bowl|well_wet_bricks|wet_footprint|fu_bulb|hanging_lamp|lantern|sway|pendulum|lid|door|gate|cloth|cushion|thread|padlock|wing)/i;
     const zoneSkipAncestor =
@@ -1714,6 +1723,7 @@ export class ActOne {
     this.clock.update(dt);
     this.draught.update(dt, game.player.feet);
     this.funeralRoom.update(dt, this.lights.tentLevel, this.draught, eye, this.lights.hangingLevel);
+    this.funeralProps.update(dt, eye);
     this.incense.update(
       dt,
       this.lights.tentLevel,

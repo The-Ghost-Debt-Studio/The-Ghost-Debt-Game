@@ -1413,58 +1413,16 @@ export function applyVillageRealisticUpgrades(
     0,
   );
 
-  // E. Image 8 bottom-left: 3 milky opaque funeral table water bottles -> crystal-clear Vital Premium Water PET bottles!
-  const fuPet = findMesh("fu_table_water_rv_pet_bottle");
-  if (fuPet) {
-    const fuBox = worldBox(fuPet);
-    const fuY = fuBox.minimumWorld.y;
-    // Exact relative offsets of the 3 water bottles measured inside fu_table_water_rv_pet_bottle
-    const leftX = fuBox.minimumWorld.x + 0.032;
-    const rightX = fuBox.maximumWorld.x - 0.032;
-    const zMin = fuBox.minimumWorld.z;
-    const zMax = fuBox.maximumWorld.z;
-    // One at each back corner of the table, either side of the incense (VillageDetailPass.ts).
-    const tableTop = findMesh("fu_table_top");
-    const tableBox = tableTop ? worldBox(tableTop) : null;
-    const positions = tableBox
-      ? [
-          new Vector3(tableBox.minimumWorld.x + 0.085, fuY, tableBox.minimumWorld.z + 0.09),
-          new Vector3(tableBox.maximumWorld.x - 0.085, fuY, tableBox.minimumWorld.z + 0.09),
-        ]
-      : [
-          new Vector3(leftX, fuY, zMax - 0.032),
-          new Vector3(rightX - 0.08, fuY, (zMin + zMax) * 0.5),
-          new Vector3(rightX, fuY, zMin + 0.032),
-        ];
-    positions.forEach((pos, k) => {
-      buildRealisticBottle(scene, lib, root, createdMeshes, {
-        name: `vreal_fu_vital_water_${k}`,
-        brand: "vital_water_label",
-        silhouette: "waterPet",
-        glassHex: "#a8d6ec",
-        glassAlpha: 0.2,
-        glassRoughness: 0.05,
-        liquidHex: "#5ea8cc",
-        liquidAlpha: 0.14,
-        liquidFill: 0.84,
-        capHex: "#186cb2",
-        capMetallic: 0.06,
-        height: 0.218,
-        radius: 0.031,
-        pos,
-        rotY: -0.18 + k * 0.36,
-      });
-      bottlesReplaced++;
-    });
-    for (const part of [
-      "fu_table_water_rv_pet_bottle",
-      "fu_table_water_rv_bottle_water",
-      "fu_table_water_rv_bottle_label",
-      "fu_table_water_rv_bottle_cap",
-    ]) {
-      const pm = findMesh(part);
-      if (pm) hideMesh(pm);
-    }
+  // E. The funeral table's plastic water bottles are gone: Sok's water is in a brass bowl
+  //    (FuneralProps.ts).
+  for (const part of [
+    "fu_table_water_rv_pet_bottle",
+    "fu_table_water_rv_bottle_water",
+    "fu_table_water_rv_bottle_label",
+    "fu_table_water_rv_bottle_cap",
+  ]) {
+    const pm = findMesh(part);
+    if (pm) hideMesh(pm);
   }
 
   // F. Neak Ta roadside shrine: its rice-wine bottle is gone (bananas lie there now,

@@ -51,6 +51,7 @@ Only assets in use (status other than Not started or Retired) by someone other t
 | harrisonlace | CC0 1.0 | [Timber splintering in the escape (3 takes, pitched down)](https://freesound.org/people/harrisonlace/sounds/873248/) (S2-022) |
 | High | In progress | Taxi driver (seated; fitted hair (V1-155) |
 | James Ray Cock | CC0 1.0 | [Ceramic Vase 02](https://polyhaven.com/a/ceramic_vase_02) (V1-072), [Hanging Picture Frame 02](https://polyhaven.com/a/hanging_picture_frame_02) (V1-076), [Standing Picture Frame 01](https://polyhaven.com/a/standing_picture_frame_01) (V1-077), [Wooden Bucket 01](https://polyhaven.com/a/wooden_bucket_01) (V1-098), [Wooden Crate 01](https://polyhaven.com/a/wooden_crate_01) (V1-177), [Wooden Bucket 02](https://polyhaven.com/a/wooden_bucket_02) (V1-178) |
+| James Ray Cock, Rico Cilliers & Jurita Burger | CC0 1.0 | [Tea Set 01](https://polyhaven.com/a/tea_set_01) (V1-282) |
 | James Ray Cock, Ulan Cabanilla | CC0 1.0 | [Hatchet](https://polyhaven.com/a/hatchet) (V1-176) |
 | Jan Martens | CC0 1.0 | [Carved Wooden Plate](https://polyhaven.com/a/carved_wooden_plate) (V1-169), [Sweet Potato](https://polyhaven.com/a/sweet_potato) (V1-173) |
 | JappeHallunken | CC0 1.0 | [Something moving in the pond (2 takes)](https://freesound.org/people/JappeHallunken/sounds/501323/) (S2-029) |
@@ -93,7 +94,7 @@ Only assets in use (status other than Not started or Retired) by someone other t
 | Nox_Sound | CC0 1.0 | [A wooden bed creaking under a hand laid on it (Kanha's room)](https://freesound.org/people/Nox_Sound/sounds/570599/) (S1-047) |
 | Obi.Moz | CC BY 4.0 | [Seated monk (adapted: decimated, animated)](https://sketchfab.com/3d-models/monk-c0348e63db6647e991d63f8aeb1e6cc5) (V2-001) |
 | Odin.Branigan | CC BY 4.0 | [Old Kettle with Lid (adapted: scaled, reduced)](https://sketchfab.com/3d-models/5c109d4cc69946b4add01824b9e8aed8) (V1-189) |
-| Oliver Harries | CC0 1.0 | [Wooden Bowl 01](https://polyhaven.com/a/wooden_bowl_01) (V1-093), [Food Ginger 01](https://polyhaven.com/a/food_ginger_01) (V1-170), [Food Lime 01](https://polyhaven.com/a/food_lime_01) (V1-171), [Food Lychee 01](https://polyhaven.com/a/food_lychee_01) (V1-172), [Food Pomegranate 01](https://polyhaven.com/a/food_pomegranate_01) (V1-236) |
+| Oliver Harries | CC0 1.0 | [Wooden Bowl 01](https://polyhaven.com/a/wooden_bowl_01) (V1-093), [Food Kiwi 01](https://polyhaven.com/a/food_kiwi_01) (V1-281), [Food Ginger 01](https://polyhaven.com/a/food_ginger_01) (V1-170), [Food Lime 01](https://polyhaven.com/a/food_lime_01) (V1-171), [Food Lychee 01](https://polyhaven.com/a/food_lychee_01) (V1-172), [Food Pomegranate 01](https://polyhaven.com/a/food_pomegranate_01) (V1-236) |
 | Organuz | CC0 1.0 | [Tokay gecko calling on the eaves](https://freesound.org/people/Organuz/sounds/686626/) (S2-024) |
 | PanPiper5 | CC0 1.0 | [Lonely distant low bamboo flute (Khloy) sigh at night](https://freesound.org/people/PanPiper5/sounds/659915/) (S1-054) |
 | Patrick Wagesreiter | SIL OFL 1.1 | [Sora's English handwriting (sketchbook, hints)](https://fonts.google.com/specimen/Patrick+Hand) (V1-052) |
