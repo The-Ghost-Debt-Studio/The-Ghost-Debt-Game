@@ -14,6 +14,8 @@ import { seededRandom } from "@/audio/synth";
 import * as sounds from "../audio/prologueSounds";
 import { DreadScore } from "@/audio/DreadScore";
 import { PhoneBell } from "../audio/PhoneBell";
+import { StudioRadio } from "../audio/StudioRadio";
+import { STUDIO_RADIO, StudioRadioProp } from "./StudioRadioProp";
 import { studioRoom } from "@/audio/sounds/dreadSounds";
 import { newGameSave } from "@/systems/saves/SaveData";
 import {
@@ -112,7 +114,12 @@ export function attachStairGateHinge(scene: Scene, gate: TransformNode): StairGa
   return { pivot, swingSign };
 }
 const PHONE = "interact_telephone";
+/** Sora switched the radio off herself. */
+const RADIO_OFF = "ep1.studio.radioOff";
+/** It has played again by itself. */
+const RADIO_RETURNED = "ep1.studio.radioReturned";
 const BATH_FAUCET = "interact_bath_faucet";
+const RADIO_PLACEHOLDER = "art-source/audio/local/mus_ep1_studio_radio.m4a";
 const DOOR_IDS = new Set<string>(Object.keys(STUDIO_DOORS));
 const isStudioDoor = (id: string): id is StudioDoorId => DOOR_IDS.has(id);
 /** Interactables that are items: what Sora gains by taking each one. */
@@ -170,6 +177,9 @@ export class Prologue {
   private drawerOpen = false;
   private ringing = false;
   private bell = new PhoneBell(null);
+  private radio: StudioRadio | null = null;
+  private radioProp: StudioRadioProp | null = null;
+  private onCall = false;
   private room: StaticSound | null = null;
   private playTime = 0;
   /** The stair gate's swing (rad, 0 shut and latched). */
@@ -252,6 +262,15 @@ export class Prologue {
     // Contact shadows and generous targets for what Sora takes (nothing is baked under them).
     this.details.groundPickups();
     shufflePosters(game.scene);
+    this.radioProp = new StudioRadioProp(game.scene);
+    this.radio = new StudioRadio(
+      game.flags.get("ep1.phone.answered", false)
+        ? "dead"
+        : game.flags.get(RADIO_OFF, false)
+          ? "off"
+          : "on",
+    );
+    game.interaction.add(STUDIO_RADIO, this.radioProp.root, this.radioProp.dial);
     // The plaster cracks are decals 1.5 mm off the walls: drawn over them, never into them.
     for (const material of game.scene.materials)
       if (material instanceof PBRMaterial && material.name.startsWith("M_studio_cracks")) {
@@ -445,6 +464,7 @@ export class Prologue {
         game.hints.show(this.stairGateHint(), 6);
       }
       if (id === WARDROBE) game.hints.show(this.wardrobeHint(), 5);
+      if (id === STUDIO_RADIO) game.hints.show(this.radioHint(), 5);
       if (isStudioDoor(id)) {
         if (this.scares?.isDoorLocked?.(id)) {
           game.hints.show("hint.doorStuck", 3);
@@ -557,6 +577,7 @@ export class Prologue {
     this.ink.update(dt);
     this.score.update(dt);
     this.bell.update(dt);
+    this.updateRadio(dt);
     this.scares.update(dt, this.ringing);
     this.quests.update(dt);
     if (this.wardrobe) {
@@ -659,6 +680,7 @@ export class Prologue {
   private async phoneCall(): Promise<void> {
     const game = this.game;
     this.ringing = false;
+    this.onCall = true;
     game.hints.performed("hint.phone");
     this.bell.stop();
     game.cutscene = true;
@@ -699,7 +721,9 @@ export class Prologue {
     this.score.pressure(0);
     this.phoneHorrorDuck = false;
     game.audio?.duckAmbience(1, 2.0);
-    await this.wait(0.45);
+    this.onCall = false;
+    // In the silence the song from the front room runs down after the line, and stops.
+    await this.wait(Math.max(0.45, this.radio?.die() ?? 0));
     await sayPhoneTurn(LINES.call6, 0.35);
     this.node("telephone_earpiece")?.setEnabled(true);
     game.hands.holdPhone(false);
@@ -759,6 +783,7 @@ export class Prologue {
     this.speaking?.stop();
     await game.fade.to(1, 1.25);
     for (const sound of this.loops) sound.stop();
+    this.radio?.stop();
     this.scares?.stopLoops?.();
     this.score.stop();
     game.flags.set("ep1.travel.pending", true);
@@ -832,6 +857,11 @@ export class Prologue {
       this.wardrobe.target = opening ? 1 : 0;
       this.scares?.playCupboard(this.wardrobe.root.position, opening);
       game.hints.show(this.wardrobeHint(), 4);
+      return;
+    }
+    if (id === STUDIO_RADIO && this.radio) {
+      if (this.radio.toggle()) game.flags.set(RADIO_OFF, this.radio.state === "off");
+      game.hints.show(this.radioHint(), 4);
       return;
     }
     if (isStudioDoor(id)) {
@@ -1128,6 +1158,38 @@ export class Prologue {
     return this.wardrobe?.isOpen ? "hint.wardrobeShut" : "hint.wardrobeOpen";
   }
 
+  private radioHint(): StringKey {
+    if (this.radio?.state === "on") return "hint.radioTurnOff";
+    return this.radio?.state === "off" ? "hint.radioTurnOn" : "hint.radioDead";
+  }
+
+  /** What Sora hears of the radio from where she stands, and the once it plays by itself. */
+  private updateRadio(dt: number): void {
+    const { radio, radioProp: prop, game } = this;
+    if (!radio || !prop) return;
+    const eye = game.camera.globalPosition;
+    const doorOpen = this.scares.isDoorOpen("haunt_partition_door");
+    const between = studioBetween(eye, prop.speaker, (id) => this.scares.isDoorOpen(id));
+    // With the gate key in hand, stepping out of the bedroom into the hall: from the front
+    // room, the song again.
+    if (
+      radio.state === "dead" &&
+      !game.cutscene &&
+      eye.z < -6.2 &&
+      eye.z > -9.0 &&
+      this.quests.hasGateKey() &&
+      !game.flags.get(RADIO_RETURNED, false)
+    ) {
+      game.flags.set(RADIO_RETURNED, true);
+      radio.comeBack();
+    }
+    radio.update(dt, {
+      wall: between ? (doorOpen ? 0.45 : 1) : 0,
+      duck: this.onCall ? 0.35 : this.speechDepth > 0 ? 0.55 : 1,
+    });
+    prop.setGlow(radio.glow);
+  }
+
   private freezeStaticStudioDecor(): void {
     const staticDecor =
       /^(bath_win_louvre_|bath_lamp_|poster90_|sconce_|airwell_bulb|back_room_pendant|desk_lamp_|window_glass|vintage_oil_lamp(?!.*\.001))/;
@@ -1410,6 +1472,20 @@ export class Prologue {
         this.loops.push(made[i]);
       }
     });
+    if (this.radio && this.radioProp) {
+      // The song is a local placeholder until its rights are cleared: it sits outside
+      // public/, so no build carries it and the radio there has only static
+      // (tools/audio/make-studio-radio.sh).
+      const song = import.meta.env.DEV
+        ? await audio.load([`${import.meta.env.BASE_URL}${RADIO_PLACEHOLDER}`])
+        : null;
+      const hiss = await loadClip("amb_ep1_village_radio");
+      if (this.game.scene.isDisposed) return;
+      await this.radio.load(audio, this.radioProp.speaker, song, hiss);
+      void this.entered.then(() => {
+        if (!this.game.scene.isDisposed) this.radio?.start();
+      });
+    }
     this.loops.push(made[list.findIndex(([n]) => n === "static")]);
     this.bell = new PhoneBell(this.sfx.get("ring") ?? null);
   }

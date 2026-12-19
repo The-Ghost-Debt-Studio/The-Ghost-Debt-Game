@@ -28,6 +28,12 @@ import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibra
 
 export type { GateRigHandles, SideFenceWardRig };
 
+/** What glows on a valve radio: its tuning scale and its pilot jewel. */
+export interface RadioLamps {
+  dialMat: PBRMaterial;
+  jewelMat: PBRMaterial;
+}
+
 export interface BarberRadioRig {
   dialMat: PBRMaterial;
   dialLight: PointLight;
@@ -551,8 +557,9 @@ export class VillagePuzzleModels {
     mergeRigidHierarchy(root);
   }
 
-  // ------------------------------------------------------------------ 1d. Barber Shop Vintage NATIONAL Valve Radio
-  buildBarberRadio(root: TransformNode, worldPos: Vector3, initiallyOn: boolean): BarberRadioRig {
+  // ------------------------------------------------------------------ 1d. Vintage NATIONAL Valve Radio
+  /** The set itself, facing local +Z with its feet at y = 0 (also Sora's: StudioRadioProp.ts). */
+  buildRadioSet(root: TransformNode, initiallyOn: boolean): RadioLamps {
     const rosewood = this.mahoganyMat();
     const darkTrim = this.darkHardwoodMat();
     const brass = this.brassAgedMat();
@@ -875,6 +882,13 @@ export class VillagePuzzleModels {
       8,
     );
 
+    return { dialMat, jewelMat };
+  }
+
+  /** The barber's radio on his veranda bench. */
+  buildBarberRadio(root: TransformNode, worldPos: Vector3, initiallyOn: boolean): BarberRadioRig {
+    const { dialMat } = this.buildRadioSet(root, initiallyOn);
+
     // Warm amber backlight glowing gently on the Barber Shop veranda bench
     const dialLight = new PointLight(
       `barber_radio_glow_${this.serial++}`,
@@ -886,7 +900,13 @@ export class VillagePuzzleModels {
     dialLight.intensity = initiallyOn ? 1.05 : 0;
     dialLight.shadowEnabled = false;
 
-    const hit = this.box(root, "radio_pickup_hit", [0.68, 0.58, 0.52], [0, 0.24, 0.08], bakelite);
+    const hit = this.box(
+      root,
+      "radio_pickup_hit",
+      [0.68, 0.58, 0.52],
+      [0, 0.24, 0.08],
+      this.teakMat(),
+    );
     hit.visibility = 0;
     mergeRigidHierarchy(root);
 
