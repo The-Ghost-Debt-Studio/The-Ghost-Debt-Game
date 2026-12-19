@@ -1,4 +1,5 @@
 import { language, t } from "@/data/strings";
+import type { LetterArtId, LetterPaperId } from "@/shared/letterPapers";
 import type { LetterPageData } from "@/ui/diegetic/HeldLetter";
 import "./document.css";
 import { setControlText } from "./controlText";
@@ -9,6 +10,10 @@ export interface DocumentPage {
   readonly titleKm?: string;
   readonly textKm?: string;
   readonly khmer?: string;
+  /** The sheet it is written on, in the world and in Sora's hands. */
+  readonly paper?: LetterPaperId;
+  /** A sketch the writer left under the words. */
+  readonly art?: LetterArtId;
 }
 
 export type DocumentLabel = string | { readonly en: string; readonly km: string } | (() => string);
@@ -17,7 +22,7 @@ export interface LetterPresenter {
   show(data: LetterPageData): void;
   hide(): void;
   /** Splits one page's text over the sheets it needs at a readable size. */
-  paginate?(title: string, text: string): string[];
+  paginate?(title: string, text: string, paper?: LetterPaperId): string[];
   setPointerTilt?(nx: number, ny: number): void;
 }
 
@@ -34,6 +39,32 @@ function resolveLabel(label: DocumentLabel): string {
   if (typeof label === "function") return label();
   if (typeof label === "string") return label;
   return language === "km" ? label.km : label.en;
+}
+
+type Paginate = NonNullable<LetterPresenter["paginate"]>;
+
+/** The sheet a document shows first, as the reader would show it (for the one in the world). */
+export function documentSheet(
+  pages: readonly DocumentPage[],
+  label: DocumentLabel,
+  paginate: Paginate,
+  index = 0,
+): LetterPageData {
+  const sheets = pages.flatMap((page) => {
+    const { title, text } = resolvePage(page);
+    const parts = paginate(title, text, page.paper);
+    return parts.map((part, k) => ({
+      label: resolveLabel(label),
+      title,
+      text: part,
+      continued: k > 0,
+      more: k < parts.length - 1,
+      paper: page.paper,
+      art: page.art,
+    }));
+  });
+  const page = index % sheets.length;
+  return { ...sheets[page], page, total: sheets.length };
 }
 
 /** A readable bilingual letter/journal reader synced with the 3D handheld parchment sheet. */
@@ -170,7 +201,7 @@ export class DocumentReader {
     const presenter = DocumentReader.presenter;
     this.sheets = this.pages.map((p) => {
       const resolved = resolvePage(p);
-      return presenter?.paginate?.(resolved.title, resolved.text) ?? [resolved.text];
+      return presenter?.paginate?.(resolved.title, resolved.text, p.paper) ?? [resolved.text];
     });
     this.closeAction = onClose;
     this.pageAction = onPage ?? null;
@@ -245,6 +276,8 @@ export class DocumentReader {
       total: sheets,
       continued: this.sheet > 0,
       more: !lastSheet,
+      paper: this.pages[this.page].paper,
+      art: this.pages[this.page].art,
     });
     this.pageAction?.(this.page);
   }

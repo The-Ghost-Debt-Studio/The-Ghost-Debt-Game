@@ -52,10 +52,16 @@ function segments(text: string, granularity: "word" | "grapheme"): string[] {
   if (granularity === "grapheme") return Array.from(segmenter.segment(text), (s) => s.segment);
   // Punctuation (a comma, a full stop, the Khmer khan) stays with the word before it:
   // a line never starts with one.
+  // An opening bracket or quote goes with the word after it: no line ends with one.
   const out: string[] = [];
+  let opened = false;
   for (const { segment, isWordLike } of segmenter.segment(text)) {
-    if (!isWordLike && out.length > 0 && !/^\s/.test(segment)) out[out.length - 1] += segment;
+    const opens = /^[([{«“‘]$/.test(segment);
+    if (opened) out[out.length - 1] += segment;
+    else if (opens) out.push(segment);
+    else if (!isWordLike && out.length > 0 && !/^\s/.test(segment)) out[out.length - 1] += segment;
     else out.push(segment);
+    opened = opens;
   }
   return out;
 }

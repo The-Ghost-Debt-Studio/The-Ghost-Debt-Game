@@ -101,7 +101,7 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       id: "SB-C5",
       beat: "A1-04",
       section: "notes",
-      text: "Tailor's receipt from August 1920: Yay Mey paid in a rush to shorten Mother's white silk dress by 11 cm for a small servant girl before the shrine night. Her name is scratched out past one letter.",
+      text: "Tailor's receipt from August 1920: Yay Mey paid in a rush to make Mother's white silk dress smaller, 11 cm shorter, before the shrine night. Who was it for? The name is scratched out past one letter.",
       khmer: "ច",
     },
     {
@@ -142,7 +142,7 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       id: "SB-C12",
       beat: "A3-06",
       section: "notes",
-      text: "At the altar she snapped her head back and ran the second the Neak Ta stepped out of the dark. He is the spirit who rejected her in 1920 — and he only stopped her tonight because my life is already owed to him.",
+      text: "At the altar she snapped her head back and ran the second the Neak Ta stepped out of the dark. He is the spirit who rejected her in 1920 — and tonight he drove her away from me. Why would he save me?",
       khmer: "ច",
     },
     {
@@ -166,6 +166,12 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       section: "map",
       text: "The seventh night after his death.",
       nights: night("pp....."),
+    },
+    {
+      id: "SB-A2-VUTHY",
+      beat: "A2-05",
+      section: "notes",
+      text: "Four lives. Three are paid: Chea, Chhun, Mother. Only Vuthy and I are left in our generation. It wants Vuthy. Uncle Sok died trying to save his son. I will finish it for both of them.",
     },
     {
       id: "SB-A2-05",
@@ -235,6 +241,18 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       section: "now",
       text: "Before three. The burner. The blessed matches. Don’t turn around.",
       drawing: { id: "burner", height: 60 },
+    },
+    {
+      id: "SB-R-NAME",
+      beat: "R03",
+      section: "notes",
+      text: "I was wrong. It does not want Vuthy. It wants me. Uncle Sok scraped out the fourth name and wrote mine over it. Grandma knew, and said nothing. Vuthy only learned it tonight.",
+    },
+    {
+      id: "SB-R-PLACE",
+      beat: "R02",
+      section: "notes",
+      text: "In 1920 they put a servant girl in Mother's place. Now they have put me in someone else's. This family saves its own by giving away someone else's daughter.",
     },
     { id: "SB-08", beat: "R04", section: "map", text: "Four nights.", nights: night("ppi....") },
     // Spike S5 test content for the People page: names from the glossary.

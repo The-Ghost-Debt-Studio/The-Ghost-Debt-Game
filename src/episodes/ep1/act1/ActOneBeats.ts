@@ -1,3 +1,4 @@
+import { LETTERS } from "@/episodes/ep1/data/letters";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Game } from "@/core/Game";
@@ -10,7 +11,6 @@ import {
   ARRIVAL,
   ARRIVAL_CLOSING,
   ARRIVAL_CLOSING_REPLY,
-  ARRIVAL_NOTE,
   TENT_FLAME_MESH,
   seesVillageRoadOrShop,
 } from "../data/arrival";
@@ -32,6 +32,7 @@ import { DocumentReader } from "@/ui/html/DocumentReader";
 import { BLESSED_MATCHES } from "../data/betel";
 import { phoneRing, lineStatic, pickUp } from "../audio/prologueSounds";
 import { PhoneBell } from "../audio/PhoneBell";
+import type { DawnPhone } from "../resolution/DawnResolution";
 import { ep1AudioUrls } from "../audio/VillageAudio";
 import { checkpointLocation } from "@/systems/saves/Checkpoints";
 import { inFuneralRoom, inHall } from "../data/funeral";
@@ -43,10 +44,7 @@ export const CP2_FEET = inHall(0, 0, -2);
 export class ActOneBeats {
   readonly progress: VigilProgress;
   readonly arrival: ArrivalProgress;
-  private readonly note = new DocumentReader(ARRIVAL_NOTE, {
-    en: "Yay Mey’s Instructions",
-    km: "ពាក្យផ្ដាំរបស់យាយម៉ី",
-  });
+  private readonly note = new DocumentReader(LETTERS.arrival.pages, LETTERS.arrival.label);
   private bell = new PhoneBell(null);
   /**
    * After the footsteps cross the floor above the funeral (A2-01), the telephone up in the
@@ -57,6 +55,7 @@ export class ActOneBeats {
   private lateCallIn = -1;
   private line: StaticSound | null = null;
   private phoneClick: StaticSound | null = null;
+  private ring: StaticSound | null = null;
   private readonly sok: VillageDoor;
   private readonly shed: VillageDoor;
   private readonly flames;
@@ -181,6 +180,7 @@ export class ActOneBeats {
     ]);
     if (this.game.scene.isDisposed) return;
     this.bell.stop();
+    this.ring = ring;
     this.bell = new PhoneBell(ring);
     this.lateCall = new PhoneBell(ring, 4, Number.POSITIVE_INFINITY);
     this.line = line;
@@ -382,6 +382,36 @@ export class ActOneBeats {
       this.game.hands.holdPhone(false);
       this.busy = false;
     }
+  }
+
+  /**
+   * The hall telephone at dawn, worked by the ending (DawnResolution): it rings through the
+   * empty house, Sora lifts it, and the line dies in her hand.
+   */
+  readonly dawnPhone: DawnPhone = {
+    ring: () => this.ring?.play(),
+    lift: () => {
+      this.ring?.stop();
+      this.arrivalModels.receiver.setEnabled(false);
+      this.game.hands.holdPhone(true);
+      this.phoneClick?.play();
+      this.line?.play();
+    },
+    goDead: () => {
+      this.line?.stop();
+      this.phoneClick?.play();
+    },
+    hangUp: () => {
+      this.ring?.stop();
+      this.line?.stop();
+      this.arrivalModels.receiver.setEnabled(true);
+      this.game.hands.holdPhone(false);
+    },
+  };
+
+  /** Keeps the cord on the receiver in her hand while only the ending is running. */
+  updateDawnPhone(): void {
+    this.arrivalModels.updateTelephoneCord(this.game.hands.phoneCordPoint);
   }
 
   private readNote(): void {

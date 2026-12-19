@@ -131,6 +131,8 @@ export const VILLAGE_BRAND_IDS = [
   "krama_check_red",
   "paper_fiber_n",
   "kanha_drawing_real",
+  "kanha_drawing_torn_real",
+  "kanha_flowers_real",
   "kanha_torn_half_real",
   "mak_yey_note_real",
   "old_document_real",

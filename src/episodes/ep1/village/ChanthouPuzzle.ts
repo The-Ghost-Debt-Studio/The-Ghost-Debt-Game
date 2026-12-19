@@ -1,8 +1,10 @@
+import { LETTERS } from "@/episodes/ep1/data/letters";
+import { paperFace, paperSheet, paperWidth } from "@/ui/diegetic/paperProp";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import type { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -39,15 +41,7 @@ import {
 import { Preay } from "../entities/Preay";
 import { DocumentReader } from "@/ui/html/DocumentReader";
 import { ResolutionView } from "@/ui/html/ResolutionView";
-import {
-  CHANTHOU_SPOTS,
-  ChanthouPuzzleProgress,
-  FUNERAL_SLIP_DOC,
-  HOUSEHOLD_TALLY_DOC,
-  SHRINE_OFFERING_SLIP_DOC,
-  TAILOR_SLIP_DOC,
-  WELL_NAME_CHOICES,
-} from "../data/chanthouPuzzle";
+import { CHANTHOU_SPOTS, ChanthouPuzzleProgress, WELL_NAME_CHOICES } from "../data/chanthouPuzzle";
 import { inFuneralRoom } from "../data/funeral";
 import { loadHutComb, makeLyingComb } from "./hutComb";
 import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
@@ -265,22 +259,15 @@ export class ChanthouPuzzle {
   private readonly foleyBuffers = new Map<FoleyKind, AudioBuffer>();
   private readonly liveSounds = new Set<StaticSound>();
   private readonly rand = seededRandom(1920_0812);
-  private readonly tailorReader = new DocumentReader(TAILOR_SLIP_DOC, {
-    en: "Tailor’s Receipt · 1920",
-    km: "បង្កាន់ដៃហាងកាត់ដេរ · ១៩២០",
-  });
-  private readonly funeralSlipReader = new DocumentReader(FUNERAL_SLIP_DOC, {
-    en: "Half-Burnt Funeral Slip · 1920",
-    km: "ក្រដាសបុណ្យសពឆេះមួយចំហៀង · ១៩២០",
-  });
-  /** Her red box: the diary, then the burnt plea folded inside it. */
-  private readonly tallyReader = new DocumentReader(
-    [...HOUSEHOLD_TALLY_DOC, ...SHRINE_OFFERING_SLIP_DOC],
-    {
-      en: "Yay Mey’s Red Box · 1920–1931",
-      km: "ប្រអប់ក្រហមរបស់យាយម៉ី · ១៩២០–១៩៣១",
-    },
+  private readonly tailorReader = new DocumentReader(
+    LETTERS.tailorSlip.pages,
+    LETTERS.tailorSlip.label,
   );
+  private readonly funeralSlipReader = new DocumentReader(
+    LETTERS.funeralSlip.pages,
+    LETTERS.funeralSlip.label,
+  );
+  private readonly tallyReader = new DocumentReader(LETTERS.redBox.pages, LETTERS.redBox.label);
   private readonly ritualView = new ResolutionView(t("well.ritual.label"));
   private activeReader: DocumentReader | null = null;
   private ritualModalOpen = false;
@@ -831,34 +818,12 @@ export class ChanthouPuzzle {
     node.rotation.y = 0.22;
     this.tailorNode = node;
 
-    // Organically curled 1920 Kampong Speu alteration slip parchment (with real fold crease!)
-    const slipMat = this.pbr(
-      "tailor_slip",
-      "chanthou_tailor_slip_bc",
-      "chanthou_tailor_slip_n",
-      "chanthou_tailor_slip_r",
-      { doubleSided: true, bump: 0.95, directIntensity: 0.85 },
-    );
-    const slip = CreateGround(
-      "chp_tailor_slip_sheet",
-      { width: 0.15, height: 0.15, subdivisionsX: 12, subdivisionsY: 12, updatable: true },
-      scene,
-    );
-    const verts = slip.getVerticesData(VertexBuffer.PositionKind)!;
-    for (let i = 0; i < verts.length; i += 3) {
-      const u = verts[i] / 0.075;
-      const v = verts[i + 2] / 0.075;
-      const fold = 0.0024 * Math.exp(-Math.pow(v / 0.14, 2));
-      const curl = 0.0038 * Math.pow(Math.max(0, Math.abs(u) - 0.5), 2) * (1 + 0.4 * v);
-      verts[i + 1] = fold + curl + 0.0012;
-    }
-    const norms: number[] = [];
-    VertexData.ComputeNormals(verts, slip.getIndices()!, norms);
-    slip.setVerticesData(VertexBuffer.PositionKind, verts);
-    slip.setVerticesData(VertexBuffer.NormalKind, norms);
-    slip.material = slipMat;
+    const slip = paperSheet(scene, "chp_tailor_slip_sheet", LETTERS.tailorSlip, {
+      height: 0.17,
+      relief: 1.2,
+    });
+    this.materials.push(slip.material as PBRMaterial);
     slip.parent = node;
-    slip.receiveShadows = true;
 
     // Folded white raw-silk hem swatch pinned overlapping the upper-left corner
     const silkMat = this.pbr(
@@ -870,13 +835,13 @@ export class ChanthouPuzzle {
     );
     const swatch = CreateGround(
       "chp_tailor_silk_swatch",
-      { width: 0.088, height: 0.064, subdivisionsX: 10, subdivisionsY: 8, updatable: true },
+      { width: 0.062, height: 0.05, subdivisionsX: 10, subdivisionsY: 8, updatable: true },
       scene,
     );
     const sv = swatch.getVerticesData(VertexBuffer.PositionKind)!;
     for (let i = 0; i < sv.length; i += 3) {
-      const u = sv[i] / 0.044;
-      const v = sv[i + 2] / 0.032;
+      const u = sv[i] / 0.031;
+      const v = sv[i + 2] / 0.025;
       sv[i + 1] =
         0.0048 + 0.0034 * Math.sin(u * 3.8 + 0.5) * Math.cos(v * 2.1) + 0.0018 * (1 - u * u);
     }
@@ -886,7 +851,8 @@ export class ChanthouPuzzle {
     swatch.setVerticesData(VertexBuffer.NormalKind, sn);
     swatch.material = silkMat;
     swatch.parent = node;
-    swatch.position.set(-0.042, 0.0018, 0.022);
+    // Pinned by its corner, so the writing stays clear.
+    swatch.position.set(-0.074, 0.0018, 0.07);
     swatch.rotation.y = -0.24;
 
     // Forged steel dressmaker pin + dark crimson glass bead piercing both slip & swatch
@@ -899,13 +865,13 @@ export class ChanthouPuzzle {
     );
     shaft.material = steel;
     shaft.parent = node;
-    shaft.position.set(-0.036, 0.011, 0.038);
+    shaft.position.set(-0.058, 0.011, 0.07);
     shaft.rotation.set(0.18, 0.3, 1.32);
 
     const head = CreateSphere("chp_tailor_pin_head", { diameter: 0.0072, segments: 10 }, scene);
     head.material = bead;
     head.parent = node;
-    head.position.set(-0.055, 0.016, 0.043);
+    head.position.set(-0.077, 0.016, 0.075);
 
     // Vintage tarnished brass tailor's thimble & turned wooden silk spool resting beside the slip
     const brassMat = this.pbr("tailor_thimble", "al_brass_bc", "al_brass_n", "al_brass_r", {
@@ -1185,138 +1151,11 @@ export class ChanthouPuzzle {
       sash.rotation.y = 0.08 - layer * 0.12;
     }
 
-    // High-detail aged & charred 1920 Khmer mulberry-paper funeral prayer slip («ចាន់…»)
-    const slipMat = new PBRMaterial(`M_chp_funeral_slip_${this.serial++}`, scene);
-    slipMat.roughness = 0.88;
-    slipMat.metallic = 0;
-    slipMat.backFaceCulling = false;
-    slipMat.twoSidedLighting = true;
-    slipMat.maxSimultaneousLights = 8;
-    slipMat.albedoColor = new Color3(0.96, 0.92, 0.86);
-    const slipBump = new Texture(
-      villageBrandTextureUrl("paper_fiber_n"),
-      scene,
-      false,
-      false,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    slipBump.level = 0.95;
-    slipMat.bumpTexture = slipBump;
-    this.textures.push(slipBump);
-    if (typeof document !== "undefined") {
-      const W = 1024;
-      const H = 768;
-      const dt = new DynamicTexture("T_chp_funeral_slip", { width: W, height: H }, scene, true);
-      const ctx = dt.getContext() as unknown as CanvasRenderingContext2D;
-      const bg = ctx.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0, "#eadcc0");
-      bg.addColorStop(0.55, "#ddc89e");
-      bg.addColorStop(1, "#bfa374");
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
-
-      // Deterministic handmade mulberry paper fibers, damp tide rings & foxing specks
-      let seed = 19200412;
-      const nextRand = () => {
-        seed = (seed * 1664525 + 1013904223) >>> 0;
-        return seed / 4294967296;
-      };
-      for (let i = 0; i < 650; i++) {
-        const fx = nextRand() * W;
-        const fy = nextRand() * H;
-        const fl = 10 + nextRand() * 34;
-        const fa = (nextRand() - 0.5) * 0.6;
-        ctx.strokeStyle =
-          nextRand() > 0.5 ? "rgba(124, 92, 54, 0.11)" : "rgba(255, 246, 224, 0.14)";
-        ctx.lineWidth = 1 + nextRand() * 1.4;
-        ctx.beginPath();
-        ctx.moveTo(fx, fy);
-        ctx.lineTo(fx + Math.cos(fa) * fl, fy + Math.sin(fa) * fl);
-        ctx.stroke();
-      }
-      for (let i = 0; i < 90; i++) {
-        ctx.fillStyle = `rgba(${85 + Math.floor(nextRand() * 40)}, ${55 + Math.floor(nextRand() * 25)}, 28, ${0.06 + nextRand() * 0.14})`;
-        ctx.beginPath();
-        ctx.arc(nextRand() * W, nextRand() * H, 1.5 + nextRand() * 7, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // Subtle water-damage stain from the well across upper-left corner
-      const damp = ctx.createRadialGradient(140, 120, 30, 180, 160, 340);
-      damp.addColorStop(0, "rgba(110, 82, 48, 0.24)");
-      damp.addColorStop(0.75, "rgba(130, 96, 56, 0.12)");
-      damp.addColorStop(1, "rgba(130, 96, 56, 0)");
-      ctx.fillStyle = damp;
-      ctx.fillRect(0, 0, W, H);
-
-      // Center paper fold shadow & highlight
-      const fold = ctx.createLinearGradient(0, H * 0.47, 0, H * 0.53);
-      fold.addColorStop(0, "rgba(60, 38, 18, 0)");
-      fold.addColorStop(0.45, "rgba(56, 34, 16, 0.22)");
-      fold.addColorStop(0.55, "rgba(255, 245, 222, 0.24)");
-      fold.addColorStop(1, "rgba(60, 38, 18, 0)");
-      ctx.fillStyle = fold;
-      ctx.fillRect(0, H * 0.47, W, H * 0.06);
-
-      // Ornate double funeral border with traditional Khmer corner diamond ticks
-      ctx.strokeStyle = "rgba(74, 46, 24, 0.58)";
-      ctx.lineWidth = 6;
-      ctx.strokeRect(36, 36, W - 72, H - 72);
-      ctx.lineWidth = 2;
-      ctx.strokeRect(52, 52, W - 104, H - 104);
-
-      // Crisp calligraphy & faded ink header
-      ctx.fillStyle = "#2b1a10";
-      ctx.font = "bold 72px Georgia, serif";
-      ctx.fillText("១៩២០ · បុណ្យសព", 92, 162);
-      ctx.strokeStyle = "rgba(82, 48, 24, 0.42)";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(92, 198);
-      ctx.lineTo(740, 198);
-      ctx.stroke();
-
-      ctx.fillStyle = "#1d110a";
-      ctx.font = "bold 148px Georgia, serif";
-      ctx.fillText("ចាន់…", 104, 388);
-      ctx.font = "italic 46px Georgia, serif";
-      ctx.fillStyle = "rgba(64, 38, 22, 0.88)";
-      ctx.fillText("Chan… — left by the brick well", 104, 496);
-      ctx.font = "36px Georgia, serif";
-      ctx.fillStyle = "rgba(88, 52, 28, 0.72)";
-      ctx.fillText("No stone. No monk’s prayer.", 104, 570);
-
-      // Organic multi-ring soot & charred flame scorch across bottom-right corner
-      const burn = ctx.createRadialGradient(W - 70, H - 55, 45, W - 135, H - 115, 410);
-      burn.addColorStop(0, "rgba(14, 9, 6, 0.99)");
-      burn.addColorStop(0.38, "rgba(38, 20, 11, 0.94)");
-      burn.addColorStop(0.64, "rgba(96, 52, 20, 0.68)");
-      burn.addColorStop(0.84, "rgba(154, 102, 44, 0.28)");
-      burn.addColorStop(1, "rgba(220, 198, 158, 0)");
-      ctx.fillStyle = burn;
-      ctx.fillRect(0, 0, W, H);
-
-      dt.update();
-      slipMat.albedoTexture = dt;
-      this.dynTextures.push(dt);
-    }
-    this.materials.push(slipMat);
-
-    const funeralSlip = CreateGround(
-      "chp_funeral_slip_paper",
-      { width: 0.145, height: 0.11, subdivisionsX: 8, subdivisionsY: 6, updatable: true },
-      scene,
-    );
-    const sv = funeralSlip.getVerticesData(VertexBuffer.PositionKind)!;
-    for (let i = 0; i < sv.length; i += 3) {
-      const u = sv[i] / 0.0725;
-      const v = sv[i + 2] / 0.055;
-      sv[i + 1] = 0.002 + 0.004 * Math.pow(Math.max(0, u + v - 0.5), 2);
-    }
-    const sn: number[] = [];
-    VertexData.ComputeNormals(sv, funeralSlip.getIndices()!, sn);
-    funeralSlip.setVerticesData(VertexBuffer.PositionKind, sv);
-    funeralSlip.setVerticesData(VertexBuffer.NormalKind, sn);
-    funeralSlip.material = slipMat;
+    const funeralSlip = paperSheet(scene, "chp_funeral_slip_paper", LETTERS.funeralSlip, {
+      height: 0.16,
+      relief: 1.2,
+    });
+    this.materials.push(funeralSlip.material as PBRMaterial);
     funeralSlip.parent = node;
     funeralSlip.position.set(0.065, 0.025, -0.015);
     funeralSlip.rotation.y = -0.22;
@@ -2067,13 +1906,6 @@ export class ChanthouPuzzle {
       roughness: 0.36,
       clearCoat: 0.14,
     });
-    const ledgerMat = this.pbr(
-      "yaymey_ledger",
-      "chanthou_tally_ledger_bc",
-      "chanthou_tally_ledger_n",
-      "chanthou_tally_ledger_r",
-      { doubleSided: true, bump: 0.85, directIntensity: 0.88 },
-    );
     const ribbonMat = this.plainPbr("yaymey_ribbon", "#6c1d18", 0.78, 0);
 
     const W = 0.25;
@@ -2140,21 +1972,29 @@ export class ChanthouPuzzle {
     liner.parent = node;
     liner.position.set(0, 0.026, 0);
 
-    // Open curved 1920 household account book + crimson woven silk ribbon bookmark
+    // Her diary, open at its first written page, with a woven silk ribbon bookmark
     const book = CreateGround(
       "chp_ym_ledger_pages",
-      { width: 0.195, height: 0.145, subdivisionsX: 12, subdivisionsY: 6, updatable: true },
+      {
+        width: paperWidth(0.14) * 2,
+        height: 0.14,
+        subdivisionsX: 24,
+        subdivisionsY: 6,
+        updatable: true,
+      },
       scene,
     );
     const bv = book.getVerticesData(VertexBuffer.PositionKind)!;
     for (let i = 0; i < bv.length; i += 3) {
-      const u = bv[i] / 0.0975;
+      const u = bv[i] / paperWidth(0.14);
       bv[i + 1] = 0.008 * Math.sin(Math.abs(u) * Math.PI) * (1 - 0.15 * Math.abs(u));
     }
     const bn: number[] = [];
     VertexData.ComputeNormals(bv, book.getIndices()!, bn);
     book.setVerticesData(VertexBuffer.PositionKind, bv);
     book.setVerticesData(VertexBuffer.NormalKind, bn);
+    const ledgerMat = paperFace(scene, LETTERS.diary, { spread: true });
+    this.materials.push(ledgerMat);
     book.material = ledgerMat;
     book.parent = node;
     book.position.set(0, 0.044, 0);
@@ -3379,7 +3219,11 @@ export class ChanthouPuzzle {
       this.openDoc(this.tallyReader, () => {
         if (res === "opened") {
           g.hints.show("note.yaymeyBoxOpened", 6);
-          void this.sayLine("E1-CH-YAYMEY");
+          void this.sayLine("E1-CH-YAYMEY").then(() =>
+            g.flags.get("ep1.puzzle.clock.solved", false)
+              ? this.sayLine("E1-CH-ONE-TWELVE")
+              : undefined,
+          );
           if (!g.flags.get("ep1.seal1.broken", false)) {
             this.yaymeyHauntActive = true;
             this.yaymeyHauntTimer = 0;

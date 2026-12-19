@@ -11,6 +11,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
+import {
+  SCRATCH,
+  byte,
+  clamp01,
+  fbm,
+  luminance,
+  mix,
+  noise2,
+  normalMap,
+  rgb,
+} from "./lib/paper.mjs";
 
 const OUT_DIR = path.join(process.cwd(), "public/assets/ep1/village-brands");
 fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -183,6 +194,32 @@ function buildAgedPaperBase(size, seed, opts = {}) {
   return { buf, heightMap };
 }
 
+/**
+ * A photographed blank sheet (art-source/textures/ep1/chanthou-papers) as the base to draw on,
+ * its middle tone set to `tone`, worn a little darker towards the edges.
+ */
+async function photographedBase(size, file, { flip = false, flop = false, tone }) {
+  let image = sharp(path.join("art-source/textures/ep1/chanthou-papers", file)).resize(size, size);
+  if (flip) image = image.flip();
+  if (flop) image = image.flop();
+  const pixels = await image.removeAlpha().toColourspace("srgb").raw().toBuffer();
+  const mean = [0, 0, 0];
+  for (let i = 0; i < pixels.length; i++) mean[i % 3] += pixels[i] / (size * size);
+  const buf = Buffer.alloc(size * size * 4, 255);
+  for (let p = 0; p < size * size; p++) {
+    const rim = Math.min(
+      p % size,
+      size - 1 - (p % size),
+      Math.floor(p / size),
+      size - 1 - Math.floor(p / size),
+    );
+    const worn = 1 - 0.3 * Math.exp(-rim / 26);
+    for (let c = 0; c < 3; c++)
+      buf[p * 4 + c] = Math.min(255, (pixels[p * 3 + c] / mean[c]) * tone[c] * worn);
+  }
+  return buf;
+}
+
 /** Builds a tangent-space normal map from a scalar heightMap. */
 function buildNormalMap(heightMap, size, strength = 2.6) {
   const out = Buffer.alloc(size * size * 4);
@@ -328,26 +365,16 @@ function khmerLinesSvg(lines, x, y0, lineHeight, opts = {}) {
 
 // ============================================================================
 // 2. KANHA'S RITUAL BETEL-TRAY DRAWING (`kanha_drawing_real.webp`, 1024x1024)
-//    Replaces cartoon MS-Paint circle + jagged white alpha fringe on wall!
+//    Torn in two: the wall beside the altar keeps the candle, leaves and lime
+//    (`kanha_drawing_torn_real.webp`); the servants' hut has the areca and the incense
+//    (`papers/drawing_*.webp`, a sheet of letterPapers.ts). Whole again once Sora joins them.
 // ============================================================================
 {
   const size = 1024;
-  const { buf } = buildAgedPaperBase(size, 4201, {
-    baseR: 168,
-    baseG: 145,
-    baseB: 108,
-    edgeDarken: 0.44,
-    creases: [
-      { axis: "y", pos: 0.51, strength: 0.14, width: 0.012 },
-      { axis: "x", pos: 0.49, strength: 0.11, width: 0.013 },
-      { axis: "y", pos: 0.24, strength: 0.06, width: 0.01 },
-    ],
-    waterRings: [
-      { x: 0.82, y: 0.18, r: 0.22, strength: 1.15 },
-      { x: 0.16, y: 0.84, r: 0.18, strength: 1.0 },
-      { x: 0.72, y: 0.76, r: 0.15, strength: 0.75 },
-    ],
-    pinhole: { x: 0.5, y: 0.048 },
+  const px = 1320;
+  const buf = await photographedBase(px, "blank_tailor_slip.jpg", {
+    flop: true,
+    tone: [216, 198, 160],
   });
 
   // Hand-drawn graphite / charcoal ritual tray diagram with realistic shading,
@@ -407,7 +434,7 @@ function khmerLinesSvg(lines, x, y0, lineHeight, opts = {}) {
     )
     .join("");
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${size} ${size}">
     <defs>
       ${HANDWRITTEN_FILTER_DEFS}
       <filter id="charcoalBlur" x="-10%" y="-10%" width="120%" height="120%">
@@ -489,172 +516,150 @@ function khmerLinesSvg(lines, x, y0, lineHeight, opts = {}) {
     ${khmerLinesSvg(["កំបោរ"], cx, 578, 28, { fontSize: 23, fill: "#281d14", opacity: 0.75, anchor: "middle", pencil: true, slant: -10, seed: 9104 })}
     ${khmerLinesSvg(["ផ្លែស្លា"], 702, 594, 28, { fontSize: 24, fill: "#281d14", opacity: 0.75, anchor: "middle", pencil: true, slant: -12, seed: 9105 })}
     ${khmerLinesSvg(["ធូប ៣ សរសៃ"], cx, 758, 28, { fontSize: 24, fill: "#5a1f16", opacity: 0.78, anchor: "middle", pencil: true, slant: -12, seed: 9106 })}
-    ${khmerLinesSvg(["រៀបតាមលំដាប់កុំឱ្យខុស — ឆ្នាំ ១៩៩៨"], cx, 926, 32, { fontSize: 26, fill: "#2b1f16", opacity: 0.78, anchor: "middle", pencil: true, slant: -13, seed: 9107 })}
+    ${khmerLinesSvg(["រៀបតាមលំដាប់កុំឱ្យខុស — ឆ្នាំ ១៩១៩"], cx, 926, 32, { fontSize: 26, fill: "#2b1f16", opacity: 0.78, anchor: "middle", pencil: true, slant: -13, seed: 9107 })}
+
+    <!-- A second, younger hand in the corner: leaves folded for practice, and one letter -->
+    <g transform="translate(842 872) rotate(-8)">
+      ${sketchPath("M 0 0 C -12 -24, -2 -46, 22 -54 C 24 -30, 18 -10, 0 0 Z M 4 -4 C 12 -20, 16 -34, 20 -50", { width: 1.5, opacity: 0.5, strokes: 2 })}
+      ${sketchPath("M 36 2 C 32 -22, 46 -40, 70 -44 C 68 -20, 58 -4, 36 2 Z M 38 -2 C 48 -16, 58 -28, 68 -42", { width: 1.5, opacity: 0.5, strokes: 2 })}
+    </g>
+    ${khmerLinesSvg(["ច"], 884, 914, 28, { fontSize: 27, fill: "#2a1e16", opacity: 0.6, pencil: true, slant: -9, seed: 9108 })}
   </svg>`;
 
-  await sharp(buf, { raw: { width: size, height: size, channels: 4 } })
+  const whole = await sharp(buf, { raw: { width: px, height: px, channels: 4 } })
     .composite([{ input: Buffer.from(svg), blend: "multiply" }])
+    .removeAlpha()
+    .raw()
+    .toBuffer();
+
+  // The tear: down beside the candle and the lime pot, then back under them, over the incense.
+  const route = [
+    [612, -20],
+    [596, 170],
+    [607, 340],
+    [592, 500],
+    [586, 588],
+    [548, 622],
+    [430, 640],
+    [374, 668],
+    [352, 760],
+    [362, 880],
+    [340, 1044],
+  ];
+  const n = noise2(4211);
+  const edge = [];
+  for (let k = 1; k < route.length; k++) {
+    const [x0, y0] = route[k - 1];
+    const [x1, y1] = route[k];
+    const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2.5);
+    for (let t = 0; t < steps; t++) {
+      const x = x0 + ((x1 - x0) * t) / steps;
+      const y = y0 + ((y1 - y0) * t) / steps;
+      const ragged = (fbm(n, x / 34, y / 34, 4) - 0.5) * 34;
+      const fine = (fbm(n, x / 5 + 90, y / 5, 2) - 0.5) * 6;
+      edge.push([x + ragged + fine, y + ragged * 0.4 + fine]);
+    }
+  }
+  const pieceSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${size} ${size}">
+    <rect width="${size}" height="${size}" fill="#000"/>
+    <path d="M${edge.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}L1100 1100L1100 -40Z" fill="#fff"/></svg>`;
+  const plane = (image) => image.extractChannel(0).raw().toBuffer();
+  const piece = await plane(sharp(Buffer.from(pieceSvg)));
+  const near = await plane(sharp(Buffer.from(pieceSvg)).blur(5));
+  const tearNoise = noise2(77);
+
+  /** One side of the tear, its broken edge showing the paler pulp inside the sheet. */
+  const half = (right) => {
+    const out = Buffer.alloc(px * px * 4);
+    for (let p = 0; p < px * px; p++) {
+      const inside = right ? near[p] / 255 : 1 - near[p] / 255;
+      const width = 0.72 + 0.26 * fbm(tearNoise, (p % px) / 14, Math.floor(p / px) / 14, 3);
+      const pulp = clamp01((width - inside) / 0.12) * 0.8;
+      for (let c = 0; c < 3; c++)
+        out[p * 4 + c] = byte(mix(whole[p * 3 + c], [226, 212, 180][c], pulp));
+      out[p * 4 + 3] = right ? piece[p] : 255 - piece[p];
+    }
+    return out;
+  };
+  const raw4 = { raw: { width: px, height: px, channels: 4 } };
+
+  // Whole again: the two halves held edge to edge, the join still showing.
+  const joined = Buffer.from(whole);
+  for (let p = 0; p < px * px; p++) {
+    const join = 1 - Math.abs(near[p] / 255 - 0.5) * 2;
+    const at = clamp01((join - 0.6) / 0.4);
+    const pale = clamp01((join - 0.15) / 0.4) * (1 - at) * 0.3;
+    for (let c = 0; c < 3; c++)
+      joined[p * 3 + c] = byte(mix(whole[p * 3 + c], [226, 212, 180][c], pale) * (1 - at * 0.45));
+  }
+  await sharp(joined, { raw: { width: px, height: px, channels: 3 } })
+    .resize(size, size)
     .webp({ quality: 92 })
     .toFile(path.join(OUT_DIR, "kanha_drawing_real.webp"));
-  console.log("Wrote kanha_drawing_real.webp");
-}
-
-// ============================================================================
-// 3. TORN BETEL HALF (`kanha_torn_half_real.webp`, 1024x1024)
-//    Used in VillagePuzzleModels.ts `buildTornDrawing` (servants' hut clue)
-// ============================================================================
-{
-  const size = 1024;
-  const { buf } = buildAgedPaperBase(size, 4301, {
-    baseR: 174,
-    baseG: 152,
-    baseB: 114,
-    edgeDarken: 0.4,
-    creases: [
-      { axis: "y", pos: 0.46, strength: 0.16, width: 0.015 },
-      { axis: "x", pos: 0.12, strength: 0.24, width: 0.022 },
-    ],
-    waterRings: [{ x: 0.68, y: 0.3, r: 0.25, strength: 1.0 }],
-  });
-
-  // Torn jagged left-edge deckle shading (dark paper fiber tear shadow, ZERO white edge)
-  let tearPath = "M 0 0 L 72 0";
-  const rand = mulberry32(4305);
-  for (let y = 32; y <= size; y += 32) {
-    const tx = 48 + Math.sin(y * 0.021) * 18 + (rand() - 0.5) * 26;
-    tearPath += ` L ${tx.toFixed(1)} ${y}`;
-  }
-  tearPath += ` L 0 ${size} Z`;
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
-    <defs>${HANDWRITTEN_FILTER_DEFS}<filter id="blur4"><feGaussianBlur stdDeviation="5"/></filter></defs>
-    <!-- Dark tear edge shadow (matches wooden crate beneath) -->
-    <path d="${tearPath}" fill="#2b1e14" opacity="0.72"/>
-    <path d="${tearPath}" fill="none" stroke="#523b26" stroke-width="8" opacity="0.55" filter="url(#blur4)"/>
-
-    <!-- Right-half arc of ceremonial betel tray -->
-    ${sketchPath("M 108 152 A 355 355 0 0 1 108 864", { stroke: "#1f1712", width: 5.0, opacity: 0.86, jitter: 2.2, strokes: 4 })}
-    ${sketchPath("M 118 192 A 315 315 0 0 1 118 824", { stroke: "#2b2119", width: 2.8, opacity: 0.72, jitter: 1.6, strokes: 3 })}
-
-    <!-- Three cross-hatched areca nuts on the right half -->
-    ${[
-      { x: 356, y: 422, r: 44 },
-      { x: 424, y: 488, r: 42 },
-      { x: 348, y: 544, r: 40 },
-    ]
-      .map(
-        (n, idx) => `
-        <g transform="translate(${n.x},${n.y})">
-          <ellipse cx="0" cy="4" rx="${n.r}" ry="${n.r * 0.84}" fill="#4d2616" opacity="0.28"/>
-          ${sketchPath(`M ${-n.r} 0 C ${-n.r} ${-n.r * 0.9}, ${n.r} ${-n.r * 0.9}, ${n.r} 0 C ${n.r} ${n.r * 0.9}, ${-n.r} ${n.r * 0.9}, ${-n.r} 0 Z`, { stroke: "#261a12", width: 3.0, opacity: 0.88 })}
-          ${hatchLines(5, 5, n.r * 0.74, n.r * 0.65, 14, -35, 850 + idx, "#2a1911", 0.36)}
-        </g>`,
-      )
-      .join("")}
-
-    <!-- Three red-tipped incense sticks at bottom -->
-    ${sketchPath("M 210 738 L 312 872", { stroke: "#751d15", width: 5.0, opacity: 0.82 })}
-    ${sketchPath("M 272 726 L 372 864", { stroke: "#751d15", width: 5.0, opacity: 0.84 })}
-    ${sketchPath("M 334 716 L 432 856", { stroke: "#751d15", width: 5.0, opacity: 0.82 })}
-    ${sketchPath("M 210 738 C 196 710, 218 688, 202 664 M 272 726 C 260 698, 282 676, 268 652", { stroke: "#3a2e25", width: 2.0, opacity: 0.48, strokes: 2 })}
-
-    <!-- Authentic Khmer notes on Kanha's torn half -->
-    ${khmerLinesSvg(["— ចំណែករបស់កញ្ញា", "កំណត់ត្រាពានម្លូស្លា"], 540, 175, 48, { fontSize: 30, fill: "#6b1e16", opacity: 0.84, fontWeight: "bold", seed: 9201 })}
-    ${khmerLinesSvg(["ខាងស្តាំ ៖ ផ្លែស្លា ៣ ផ្លែ", "ដាក់ជិតគ្នាក្នុងពាន", "កុំឱ្យរាយប៉ាយ"], 540, 415, 46, { fontSize: 27, fill: "#281c13", opacity: 0.82, seed: 9202 })}
-    ${khmerLinesSvg(["ខាងមុខ ៖ ធូប ៣ សរសៃ", "អុជគោរពដូនតាក្នុងផ្ទះ", "កុំអុជតែ ១ សរសៃឱ្យសោះ"], 540, 680, 46, { fontSize: 26, fill: "#661d15", opacity: 0.84, seed: 9203 })}
-  </svg>`;
-
-  await sharp(buf, { raw: { width: size, height: size, channels: 4 } })
-    .composite([{ input: Buffer.from(svg), blend: "multiply" }])
+  await sharp(half(false), raw4)
+    .resize(size, size)
     .webp({ quality: 92 })
-    .toFile(path.join(OUT_DIR, "kanha_torn_half_real.webp"));
-  console.log("Wrote kanha_torn_half_real.webp");
-}
+    .toFile(path.join(OUT_DIR, "kanha_drawing_torn_real.webp"));
 
-// ============================================================================
-// 4. MAK YEY'S COURTYARD NOTE (`mak_yey_note_real.webp`, 1024x1024)
-//    Real Khmer letter on aged lined Cambodian exercise-book paper!
-// ============================================================================
-{
-  const size = 1024;
-  const { buf } = buildAgedPaperBase(size, 4401, {
-    baseR: 188,
-    baseG: 170,
-    baseB: 134,
-    edgeDarken: 0.34,
-    creases: [
-      { axis: "y", pos: 0.5, strength: 0.15, width: 0.011 },
-      { axis: "x", pos: 0.5, strength: 0.12, width: 0.011 },
-    ],
-    waterRings: [{ x: 0.78, y: 0.82, r: 0.2, strength: 0.85 }],
-  });
+  // The piece from the hut, on a letter's sheet (1024 x 1320: its right side, full height).
+  const crop = { left: px - 1024, top: 0, width: 1024, height: px };
+  const papers = "public/assets/ep1/papers";
+  await sharp(half(true), raw4)
+    .extract(crop)
+    .webp({ quality: 88 })
+    .toFile(path.join(papers, "drawing_bc.webp"));
+  const bare = await rgb(
+    sharp(buf, { raw: { width: px, height: px, channels: 4 } })
+      .extract(crop)
+      .blur(1.2),
+  );
+  const relief = new Float32Array(1024 * px);
+  const shade = luminance(bare);
+  for (let p = 0; p < relief.length; p++) relief[p] = (shade[p] / 255) * 9;
+  const surface = normalMap(relief, 1024, px, 1);
+  await sharp(Buffer.from(surface), {
+    raw: { width: 1024, height: px, channels: surface.length / relief.length },
+  })
+    .resize(512, 660)
+    .webp({ quality: 88 })
+    .toFile(path.join(papers, "drawing_n.webp"));
+  console.log("Wrote kanha_drawing_real, kanha_drawing_torn_real and papers/drawing");
 
-  // Faint faded blue-grey notebook ruling lines + real Khmer fountain-pen letter
-  let rules = "";
-  for (let y = 148; y <= 900; y += 54) {
-    rules += `<line x1="74" y1="${y}" x2="950" y2="${y}" stroke="#5b6a7a" stroke-width="1.5" opacity="0.3"/>`;
-  }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
+  // Pinned up in her old room: a page of marigolds, never the tray (that would give it away).
+  const flowers = await sharp(path.join(papers, "art_offerings.webp"))
+    .extract({ left: 520, top: 0, width: 280, height: 194 })
+    .resize(470)
+    .toBuffer();
+  const small = await sharp(flowers).resize(230).rotate(24, { background: "#0000" }).toBuffer();
+  const signed = `<svg xmlns="http://www.w3.org/2000/svg" width="768" height="590">
     <defs>${HANDWRITTEN_FILTER_DEFS}</defs>
-    <!-- Vintage Cambodian exercise-book margin rule & ruled lines -->
-    <line x1="142" y1="64" x2="142" y2="960" stroke="#8f4a44" stroke-width="2" opacity="0.36"/>
-    ${rules}
-    <!-- Date & Salutation in slanted handwritten Khmer fountain ink -->
-    ${khmerLinesSvg(["ថ្ងៃទី ១៤ ខែឧសភា ឆ្នាំ ១៩៩៨"], 916, 134, 48, { fontSize: 26, fill: "#1e2742", opacity: 0.84, anchor: "end", slant: -14, seed: 9301 })}
-    ${khmerLinesSvg(["សូរ៉ា កូនស្រីជាទីស្រឡាញ់"], 166, 192, 54, { fontSize: 32, fill: "#1b233d", opacity: 0.88, slant: -13, seed: 9302 })}
-
-    <!-- Hurried handwritten Khmer letter body from Mak Yey (blue-black fountain pen) -->
-    ${khmerLinesSvg(
-      [
-        "ពួកយើងនាំគ្នាទៅវត្តជាមួយព្រះសង្ឃហើយ។",
-        "ពេលកូនមកដល់ផ្ទះ សូមឡើងលើផ្ទះលើកទូរស័ព្ទ",
-        "បើឮសំឡេងរោទ៍កុំខាន។",
-        "",
-        "ប្រអប់ឈើគូសប្រសិទ្ធីទុកនៅលើអាសនៈក្បែរ",
-        "រូបថតពូសុខ។ យកវាមកអុជចង្កៀងប្រេងកាត។",
-        "កុំឱ្យភ្លើងចង្កៀងរលត់ឱ្យសោះពេលយប់ងងឹត!",
-        "បើឮសំឡេងចម្លែកក្រោមផ្ទះ កុំចុះទៅម្នាក់ឯង។",
-        "យាយម៉ី និងវុទ្ធី រង់ចាំកូននៅឯវត្ត។",
-      ],
-      166,
-      248,
-      54,
-      { fontSize: 28, fill: "#1b243f", opacity: 0.84, slant: -14, seed: 9303 },
-    )}
-    <!-- Hand-drawn hurried crimson underline beneath the lamp warning -->
-    ${sketchPath("M 164 584 Q 440 589, 776 580", { stroke: "#6e2118", width: 2.6, opacity: 0.7, jitter: 2.0, strokes: 3 })}
-
-    <!-- Khmer closing & handwritten signature -->
-    ${khmerLinesSvg(["ដោយក្តីបារម្ភពីផ្ទះ", "— ម៉ាក់យាយ"], 860, 804, 54, { fontSize: 30, fill: "#182038", opacity: 0.88, anchor: "end", slant: -15, seed: 9304 })}
-  </svg>`;
-
-  await sharp(buf, { raw: { width: size, height: size, channels: 4 } })
-    .composite([{ input: Buffer.from(svg), blend: "multiply" }])
-    .webp({ quality: 92 })
-    .toFile(path.join(OUT_DIR, "mak_yey_note_real.webp"));
-  console.log("Wrote mak_yey_note_real.webp");
+    ${khmerLinesSvg(["ផ្កាស្បៃរឿង · កញ្ញា"], 60, 530, 34, { fontSize: 32, fill: "#2a1e16", opacity: 0.8, pencil: true, slant: -13, seed: 9109 })}</svg>`;
+  await sharp(await photographedBase(768, "blank_tailor_slip.jpg", { tone: [214, 196, 158] }), {
+    raw: { width: 768, height: 768, channels: 4 },
+  })
+    .extract({ left: 0, top: 0, width: 768, height: 590 })
+    .composite([
+      { input: flowers, left: 60, top: 70, blend: "multiply" },
+      { input: small, left: 490, top: 220, blend: "multiply" },
+      { input: Buffer.from(signed), blend: "multiply" },
+    ])
+    .webp({ quality: 90 })
+    .toFile(path.join(OUT_DIR, "kanha_flowers_real.webp"));
+  console.log("Wrote kanha_flowers_real.webp");
 }
 
+// (Yay Mey's note is a sheet of its own now: build-letter-papers.mjs.)
+
 // ============================================================================
-// 5. AGED KHMER DOCUMENT / LEDGER / TAX RECEIPT (`old_document_real.webp`, 1024x1024)
+// 3. AGED KHMER DOCUMENT / LEDGER / TAX RECEIPT (`old_document_real.webp`, 1024x1024)
 //    Replaces flat untextured `M_old_paper` (vuthy_letter, ledger pages, land_deed)
 //    and upgrades `hall_tax_receipt` with real Cambodian Khmer script & stamp!
 // ============================================================================
 {
   const size = 1024;
-  const { buf } = buildAgedPaperBase(size, 4501, {
-    baseR: 178,
-    baseG: 156,
-    baseB: 118,
-    edgeDarken: 0.36,
-    creases: [
-      { axis: "y", pos: 0.34, strength: 0.13, width: 0.011 },
-      { axis: "y", pos: 0.67, strength: 0.13, width: 0.011 },
-    ],
-    waterRings: [
-      { x: 0.22, y: 0.2, r: 0.18, strength: 0.82 },
-      { x: 0.8, y: 0.72, r: 0.22, strength: 0.95 },
-    ],
+  const buf = await photographedBase(size, "blank_tailor_slip.jpg", {
+    flip: true,
+    tone: [212, 193, 153],
   });
 
   let rules = "";
@@ -680,12 +685,12 @@ function khmerLinesSvg(lines, x, y0, lineHeight, opts = {}) {
         "ឈ្មោះម្ចាស់ដី ៖ លោក សុខ សម្បត្តិ (ពូសុខ)",
         "ភូមិត្រពាំងឈូក ឃុំព្រៃក្មេង ស្រុកបសេដ្ឋ",
         "ដីស្រែខាងជើងផ្ទះ ទំហំ ២ ហិកតា",
-        "បង្កាន់ដៃពន្ធដីធ្លីប្រចាំឆ្នាំ ១៩៩៧",
+        "បង្កាន់ដៃពន្ធដីធ្លីប្រចាំឆ្នាំ ១៩៣១",
         "ប្រាក់ជំពាក់បំណុលចាស់ (មិនទាន់សង)",
         "ថ្លៃចំណាយបុណ្យសព និងពិធីឧទ្ទិសកុសល",
         "កំណត់ហេតុ ៖ ម្ចាស់ដីទទួលមរណភាព",
         "សល់បំណុលគ្រួសារត្រូវដោះស្រាយឱ្យចប់",
-        "អ្នករក្សាបញ្ជី ៖ វុទ្ធី (ខែឧសភា ១៩៩៨)",
+        "អ្នករក្សាបញ្ជី ៖ វុទ្ធី (ខែឧសភា ១៩៣២)",
         "ស្ថានភាពបញ្ជី ៖ នៅជំពាក់មិនទាន់ផុត",
       ],
       108,
@@ -698,13 +703,13 @@ function khmerLinesSvg(lines, x, y0, lineHeight, opts = {}) {
     ${khmerLinesSvg(
       [
         "លេខ ០៤២",
-        "ឆ្នាំ ១៩៩៧",
+        "ឆ្នាំ ១៩៣១",
         "២.០ ហិកតា",
-        "១២០,០០០ ៛",
-        "៤៥០,០០០ ៛",
-        "១៨០,០០០ ៛",
+        "១២ រៀល",
+        "៤៥ រៀល",
+        "១៨ រៀល",
         "ថ្ងៃទី ០៧",
-        "៦៣០,០០០ ៛",
+        "៦៣ រៀល",
         "ពិនិត្យរួច",
         "មិនទាន់សង",
       ],
@@ -723,7 +728,7 @@ function khmerLinesSvg(lines, x, y0, lineHeight, opts = {}) {
     </g>
 
     <!-- Bottom handwritten signature line in real Khmer -->
-    ${khmerLinesSvg(["ហត្ថលេខាអ្នកកាន់បញ្ជី ៖ វុទ្ធី", "ថ្ងៃទី ១២ ខែឧសភា ឆ្នាំ ១៩៩៨"], 114, 848, 44, { fontSize: 25, fill: "#192038", opacity: 0.86, slant: -15, seed: 9405 })}
+    ${khmerLinesSvg(["ហត្ថលេខាអ្នកកាន់បញ្ជី ៖ វុទ្ធី", "ថ្ងៃទី ១២ ខែឧសភា ឆ្នាំ ១៩៣២"], 114, 848, 44, { fontSize: 25, fill: "#192038", opacity: 0.86, slant: -15, seed: 9405 })}
   </svg>`;
 
   await sharp(buf, { raw: { width: size, height: size, channels: 4 } })
@@ -930,3 +935,5 @@ function khmerLinesSvg(lines, x, y0, lineHeight, opts = {}) {
     .toFile(path.join(OUT_DIR, "shower_jar_real_n.webp"));
   console.log("Wrote shower_jar_real_bc.webp & shower_jar_real_n.webp");
 }
+
+fs.rmSync(SCRATCH, { recursive: true, force: true });

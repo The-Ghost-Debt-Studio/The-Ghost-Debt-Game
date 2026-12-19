@@ -452,9 +452,9 @@
       "pause": 0.18,
       "segments": [
         {
-          "en": "Sorry, Vuthy… three years since Mom passed and I've never been home.",
-          "km": "អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីម៉ាក់ទៅ អូនមិនដែលបានមកផ្ទះសោះ។",
-          "tts": "អូនសុំទោសបង... បីឆ្នាំហើយតាំងពីម៉ាក់ទៅ, អូនមិនដែលបានមកផ្ទះសោះ។"
+          "en": "Sorry, Vuthy… three years since Dad died, and I never once came home.",
+          "km": "អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីប៉ាទៅ អូនមិនដែលបានមកផ្ទះសោះ។",
+          "tts": "អូនសុំទោសបង... បីឆ្នាំហើយតាំងពីប៉ាទៅ, អូនមិនដែលបានមកផ្ទះសោះ។"
         }
       ]
     },
@@ -608,7 +608,7 @@
           "tts": "អូ មួយទៀត យាយផ្ដាំឱ្យរៀបថាសស្លាម្លូថ្វាយដូនតា ឱ្យគាត់ជួយការពារផ្ទះយប់នេះ។"
         },
         {
-          "en": "Mom's drawing is right by the altar.",
+          "en": "Your mom's drawing is right by the altar.",
           "km": "គំនូរម៉ាក់នៅក្បែរអាសនៈហ្នឹងហើយ។",
           "tts": "គំនូរម៉ាក់នៅក្បែរអាសនៈហ្នឹងហើយ។"
         },
@@ -1446,6 +1446,34 @@
       "style": "sad, low and slow tone"
     },
     {
+      "id": "E1-A2-05-VUTHY",
+      "asset": "vo_village_km_E1-A2-05-VUTHY",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act2",
+      "acoustic": "close",
+      "seed": 3401,
+      "segments": [
+        {
+          "en": "One life left to pay… only Vuthy and I are left.",
+          "km": "នៅសល់ជីវិតមួយទៀត… សល់តែបងវុទ្ធី និងខ្ញុំ។",
+          "tts": "នៅសល់ជីវិតមួយទៀត សល់តែបងវុទ្ធី និងខ្ញុំ។"
+        },
+        {
+          "en": "It wants Vuthy.",
+          "km": "វាចង់បានបងវុទ្ធី។",
+          "tts": "វាចង់បានបងវុទ្ធី។"
+        },
+        {
+          "en": "Uncle Sok was trying to save his son.",
+          "km": "ពូសុខខំសង្គ្រោះកូនគាត់។",
+          "tts": "ពូសុខខំសង្គ្រោះកូនគាត់។"
+        }
+      ],
+      "cfg": 2.1,
+      "pause": 0.3
+    },
+    {
       "id": "E1-A2-06-HIDE",
       "asset": "vo_village_km_E1-A2-06-HIDE",
       "role": "sora",
@@ -1503,26 +1531,26 @@
     {
       "id": "E1-G09-ROAD-BLACKOUT",
       "asset": "vo_village_km_E1-G09-ROAD-BLACKOUT",
-      "role": "ghost",
-      "speaker": "White Ghost",
+      "role": "presence",
+      "speaker": "Presence",
       "wave": "act1",
-      "acoustic": "supernatural",
+      "acoustic": "whisper",
       "seed": 3205,
       "segments": [
         {
-          "en": "At last, the fourth generation has arrived…",
-          "km": "ទីបំផុត ជំនាន់ទីបួនមកដល់ហើយ…",
-          "tts": "ទីបំផុត ជំនាន់ទីបួនមកដល់ហើយ!",
-          "at": 0
+          "en": "Little Sora…",
+          "km": "សូរ៉ាតូច…",
+          "tts": "សូរ៉ាតូច"
         },
         {
-          "en": "You will die!",
-          "km": "ឯងនឹងស្លាប់!",
-          "tts": "ឯងនឹងស្លាប់!",
-          "at": 2.93
+          "en": "you came home.",
+          "km": "មកផ្ទះវិញហើយ។",
+          "tts": "មកផ្ទះវិញហើយ។"
         }
       ],
-      "premastered": true
+      "style": "soft gentle warm whisper",
+      "cfg": 2.1,
+      "pause": 0.5
     },
     {
       "id": "E1-G09-ROAD-SORA",
@@ -1534,18 +1562,14 @@
       "seed": 3206,
       "segments": [
         {
-          "en": "W-who's there?!",
-          "km": "អូយ… អ្នកណាហ្នឹង?!",
-          "tts": "អូយ អ្នកណាហ្នឹង?!"
-        },
-        {
-          "en": "I need to get inside now!",
-          "km": "ខ្ញុំត្រូវប្រញាប់ចូលផ្ទះសិន!",
-          "tts": "ខ្ញុំត្រូវប្រញាប់ចូលផ្ទះសិន!"
+          "en": "…Mom?",
+          "km": "…ម៉ាក់?",
+          "tts": "ម៉ាក់?"
         }
       ],
-      "cfg": 2.22,
-      "pause": 0.16
+      "cfg": 2.1,
+      "pause": 0.16,
+      "style": "soft and gentle tone"
     },
     {
       "id": "E1-A2-06-SAFE",
@@ -1576,9 +1600,9 @@
       "seed": 3199,
       "segments": [
         {
-          "en": "Before three… I can still finish what he started.",
-          "km": "មុនម៉ោងបី… ខ្ញុំនៅអាចបញ្ចប់អ្វីដែលពូបានចាប់ផ្ដើម។",
-          "tts": "មុនម៉ោងបី ខ្ញុំនៅអាចបញ្ចប់អ្វីដែលពូបានចាប់ផ្ដើម។"
+          "en": "Before three… I can still save Vuthy.",
+          "km": "មុនម៉ោងបី… ខ្ញុំនៅអាចសង្គ្រោះបងវុទ្ធីបាន។",
+          "tts": "មុនម៉ោងបី ខ្ញុំនៅអាចសង្គ្រោះបងវុទ្ធីបាន។"
         }
       ],
       "cfg": 2.14,
@@ -1891,9 +1915,9 @@
           "tts": "វាប្រេះហើយ ត្រាទីមួយបែកហើយ។"
         },
         {
-          "en": "I made it…",
-          "km": "ខ្ញុំរួចជីវិតហើយ…",
-          "tts": "ខ្ញុំរួចជីវិតហើយ"
+          "en": "It can't take Vuthy now.",
+          "km": "វាយកបងវុទ្ធីមិនបានទៀតទេ។",
+          "tts": "វាយកបងវុទ្ធីមិនបានទៀតទេ។"
         }
       ],
       "style": "soft and gentle tone",
@@ -1939,6 +1963,97 @@
       "pause": 0.16
     },
     {
+      "id": "E1-R03-CALL",
+      "asset": "vo_village_km_E1-R03-CALL",
+      "role": "vuthy",
+      "speaker": "Vuthy · Phone",
+      "wave": "dawn",
+      "acoustic": "phone",
+      "seed": 3403,
+      "segments": [
+        {
+          "en": "Sora… Grandma told me everything.",
+          "km": "សូរ៉ា… យាយប្រាប់បងអស់ហើយ។",
+          "tts": "សូរ៉ា យាយប្រាប់បងអស់ហើយ។"
+        },
+        {
+          "en": "I can't come.",
+          "km": "បងទៅមិនបានទេ។",
+          "tts": "បងទៅមិនបានទេ។"
+        },
+        {
+          "en": "I'm sorry, Sora… I'm sorry.",
+          "km": "បងសុំទោស សូរ៉ា… បងសុំទោស។",
+          "tts": "បងសុំទោសសូរ៉ា បងសុំទោស។"
+        }
+      ],
+      "cfg": 2.1,
+      "pause": 0.3,
+      "style": "sad, low and slow tone"
+    },
+    {
+      "id": "E1-R03-KNEW",
+      "asset": "vo_village_km_E1-R03-KNEW",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "dawn",
+      "acoustic": "close",
+      "seed": 3404,
+      "segments": [
+        {
+          "en": "Vuthy?… I never told him about the note.",
+          "km": "បងវុទ្ធី?… ខ្ញុំមិនទាន់ប្រាប់គាត់ពីក្រដាសនេះផង។",
+          "tts": "បងវុទ្ធី? ខ្ញុំមិនទាន់ប្រាប់គាត់ពីក្រដាសនេះផង។"
+        },
+        {
+          "en": "Grandma knew. And she still left me here alone.",
+          "km": "យាយដឹង។ តែយាយនៅទុកខ្ញុំឱ្យនៅទីនេះម្នាក់ឯង។",
+          "tts": "យាយដឹង។ តែយាយនៅទុកខ្ញុំឱ្យនៅទីនេះម្នាក់ឯង។"
+        }
+      ],
+      "cfg": 2.1,
+      "pause": 0.3,
+      "style": "soft and gentle tone"
+    },
+    {
+      "id": "E1-R03-PLACE",
+      "asset": "vo_village_km_E1-R03-PLACE",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "dawn",
+      "acoustic": "close",
+      "seed": 3405,
+      "segments": [
+        {
+          "en": "They put me in someone else's place.",
+          "km": "គេដាក់ខ្ញុំជំនួសកន្លែងអ្នកផ្សេង។",
+          "tts": "គេដាក់ខ្ញុំជំនួសកន្លែងអ្នកផ្សេង។"
+        }
+      ],
+      "cfg": 2.1,
+      "pause": 0.3,
+      "style": "soft and gentle tone"
+    },
+    {
+      "id": "E1-R03-LIKE-HER",
+      "asset": "vo_village_km_E1-R03-LIKE-HER",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "dawn",
+      "acoustic": "close",
+      "seed": 3406,
+      "segments": [
+        {
+          "en": "Like Chanthou.",
+          "km": "ដូចបងចាន់ធូដែរ។",
+          "tts": "ដូចបងចាន់ធូដែរ។"
+        }
+      ],
+      "cfg": 2.1,
+      "pause": 0.3,
+      "style": "soft and gentle tone"
+    },
+    {
       "id": "E1-R04-MAP",
       "asset": "vo_village_km_E1-R04-MAP",
       "role": "sora",
@@ -1972,14 +2087,14 @@
       "seed": 3301,
       "segments": [
         {
-          "en": "Mom's dress, made smaller for a servant girl…",
-          "km": "រ៉ូបរបស់ម៉ាក់ កែឱ្យតូចសម្រាប់ក្មេងស្រីបម្រើ…",
-          "tts": "រ៉ូបរបស់ម៉ាក់ កែឱ្យតូចសម្រាប់ក្មេងស្រីបម្រើ"
+          "en": "Mom's dress… made smaller, in a rush.",
+          "km": "រ៉ូបរបស់ម៉ាក់… គេកែឱ្យតូចទាំងប្រញាប់។",
+          "tts": "រ៉ូបរបស់ម៉ាក់ គេកែឱ្យតូចទាំងប្រញាប់។"
         },
         {
-          "en": "Her name's scratched out. Only “Ch” is left.",
-          "km": "ឈ្មោះនាងត្រូវគូសចោល… នៅសល់តែ «ច»។",
-          "tts": "ឈ្មោះនាងត្រូវគូសចោល នៅសល់តែ ច។"
+          "en": "Why? Who was it for?",
+          "km": "ហេតុអី? ឱ្យអ្នកណាស្លៀក?",
+          "tts": "ហេតុអី? ឱ្យអ្នកណាស្លៀក?"
         }
       ],
       "cfg": 2.12,
@@ -2111,6 +2226,29 @@
       ],
       "cfg": 2.12,
       "pause": 0.18
+    },
+    {
+      "id": "E1-CH-ONE-TWELVE",
+      "asset": "vo_village_km_E1-CH-ONE-TWELVE",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "seed": 3402,
+      "segments": [
+        {
+          "en": "One-twelve… the hour on the hall clock.",
+          "km": "ម៉ោងមួយដប់ពីរ… ម៉ោងដូចនាឡិកានៅសាល។",
+          "tts": "ម៉ោងមួយដប់ពីរនាទី ម៉ោងដូចនាឡិកានៅសាល។"
+        },
+        {
+          "en": "Uncle Sok always knew.",
+          "km": "ពូសុខដឹងតាំងពីដើមមក។",
+          "tts": "ពូសុខដឹងតាំងពីដើមមក។"
+        }
+      ],
+      "cfg": 2.1,
+      "pause": 0.3
     },
     {
       "id": "E1-CH-LOOM",

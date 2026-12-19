@@ -2,6 +2,8 @@
 export const JOURNAL_A = [
   {
     title: "To Whoever Watches My Funeral",
+    paper: "journal_wall",
+    art: "shrine",
     titleKm: "ជូនអ្នកដែលនៅចាំយាមសពរបស់ខ្ញុំ",
     text: "In the starving year of 1910, my grandfather Chea walked into the deep forest shrine with our family’s silver betel box. The village had no food, and his children were dying. He came home with the box full of forest dirt — and a blood promise to the land spirit (Neak Ta).",
     textKm:
@@ -9,6 +11,8 @@ export const JOURNAL_A = [
   },
   {
     title: "The Four Payments",
+    paper: "journal_wall",
+    art: "candles",
     titleKm: "ជីវិតទាំងបួនដែលត្រូវសង",
     text: "We were saved. Our family got land, rice, and this house. In return, the spirit comes to take one life from each generation — four lives in all.\n\nFirst Grandfather Chea, just days later (1910). Next my father Chhun, the next year (1911). Then my sister Kanha — your mother — drowned in 1920 while I held her hand and could not save her. Three have been paid. One name is left.",
     textKm:
@@ -16,10 +20,12 @@ export const JOURNAL_A = [
   },
   {
     title: "Five Seals Along the River",
+    paper: "journal_wall",
+    art: "river",
     titleKm: "ត្រាទាំងប្រាំតាមដងទន្លេ",
-    text: "The elders, the monks, and the old temple books all say the same thing: this promise is held by five seals placed along the river. If the fourth family member breaks all five seals before the seventh night ends, the ghost debt will finally stop.\n\nI left my voice on the record player here. It is locked with the four marks on these walls, I to IV. Only family would read them in order.",
+    text: "The elders, the monks, and the old temple books all say the same thing: this promise is held by five seals placed along the river. Break all five before the seventh night ends, and the ghost debt will finally stop.\n\nI left my voice on the record player here. It is locked with the four marks on these walls, I to IV. Only family would read them in order.",
     textKm:
-      "ចាស់ទុំ ព្រះសង្ឃ និងសាស្ត្រាស្លឹករឹតចាស់ៗ សុទ្ធតែប្រាប់ដូចគ្នាថា កិច្ចសន្យានេះត្រូវបានចងភ្ជាប់ដោយត្រាចំនួនប្រាំតាមដងទន្លេ។ បើអ្នកដែលមានឈ្មោះទីបួនអាចបំបែកត្រាទាំងប្រាំមុនផុតយប់ទីប្រាំពីរ បំណុលខ្មោចនេះនឹងត្រូវបញ្ចប់ជាស្ថាពរ។\n\nពូទុកសំឡេងរបស់ពូនៅក្នុងម៉ាស៊ីនចាក់ថាសក្នុងបន្ទប់នេះ។ វាត្រូវបានចាក់សោដោយសញ្ញាទាំងបួនលើជញ្ជាំងនេះ ពី I ដល់ IV។ មានតែអ្នកក្នុងគ្រួសារទេ ដែលអានវាតាមលំដាប់ត្រូវ។",
+      "ចាស់ទុំ ព្រះសង្ឃ និងសាស្ត្រាស្លឹករឹតចាស់ៗ សុទ្ធតែប្រាប់ដូចគ្នាថា កិច្ចសន្យានេះត្រូវបានចងភ្ជាប់ដោយត្រាចំនួនប្រាំតាមដងទន្លេ។ បើបំបែកត្រាទាំងប្រាំមុនផុតយប់ទីប្រាំពីរ បំណុលខ្មោចនេះនឹងត្រូវបញ្ចប់ជាស្ថាពរ។\n\nពូទុកសំឡេងរបស់ពូនៅក្នុងម៉ាស៊ីនចាក់ថាសក្នុងបន្ទប់នេះ។ វាត្រូវបានចាក់សោដោយសញ្ញាទាំងបួនលើជញ្ជាំងនេះ ពី I ដល់ IV។ មានតែអ្នកក្នុងគ្រួសារទេ ដែលអានវាតាមលំដាប់ត្រូវ។",
   },
 ] as const;
 

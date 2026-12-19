@@ -312,6 +312,30 @@ function fillSokShelves(
   return made;
 }
 
+const DRAWING_TORN = "M_kanha_drawing_torn";
+const DRAWING_WHOLE = "M_kanha_drawing_photoreal";
+
+/** Spreads a picture over the whole of a mesh that was made to show only a corner of one. */
+function fillSheet(mesh: Mesh): void {
+  const uvs = mesh.getVerticesData("uv");
+  if (!uvs) return;
+  for (const axis of [0, 1]) {
+    const along = Array.from(uvs).filter((_, i) => i % 2 === axis);
+    const low = Math.min(...along);
+    const span = Math.max(...along) - low || 1;
+    for (let i = axis; i < uvs.length; i += 2) uvs[i] = (uvs[i] - low) / span;
+  }
+  mesh.setVerticesData("uv", uvs);
+}
+
+/** Kanha's drawing beside the altar: torn, or whole once Sora has put its missing half back. */
+export function showKanhaDrawing(scene: Scene, whole: boolean): void {
+  const from = whole ? DRAWING_TORN : DRAWING_WHOLE;
+  const to = scene.getMaterialByName(whole ? DRAWING_WHOLE : DRAWING_TORN);
+  if (!to) return;
+  for (const mesh of scene.meshes) if (mesh.material?.name === from) mesh.material = to;
+}
+
 /**
  * Runs inside `ActOne.ts` `beforeBatch` BEFORE `loadArea` merges static meshes:
  *
@@ -408,7 +432,12 @@ export function applyVillageRealisticUpgrades(
 
   const makeRealisticPaperMat = (
     name: string,
-    brand: "kanha_drawing_real" | "old_document_real" | "kanha_photo_real",
+    brand:
+      | "kanha_drawing_real"
+      | "kanha_drawing_torn_real"
+      | "kanha_flowers_real"
+      | "old_document_real"
+      | "kanha_photo_real",
   ): PBRMaterial => {
     const tex = new Texture(
       villageBrandTextureUrl(brand),
@@ -433,7 +462,16 @@ export function applyVillageRealisticUpgrades(
     return mat;
   };
 
-  const kanhaDrawingMat = makeRealisticPaperMat("M_kanha_drawing_photoreal", "kanha_drawing_real");
+  // Its right side is torn off and lies in the servants' hut (see showKanhaDrawing).
+  const kanhaDrawingMat = makeRealisticPaperMat(DRAWING_TORN, "kanha_drawing_torn_real");
+  kanhaDrawingMat.albedoTexture!.hasAlpha = true;
+  kanhaDrawingMat.useAlphaFromAlbedoTexture = true;
+  kanhaDrawingMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+  kanhaDrawingMat.alphaCutOff = 0.5;
+  makeRealisticPaperMat(DRAWING_WHOLE, "kanha_drawing_real");
+  // In her old room hangs another page of hers.
+  const flowersMat = makeRealisticPaperMat("M_kanha_flowers_photoreal", "kanha_flowers_real");
+  flowersMat.backFaceCulling = false;
   const oldDocMat = makeRealisticPaperMat("M_old_document_photoreal", "old_document_real");
   const kanhaPhotoMat = makeRealisticPaperMat("M_kanha_photo_photoreal", "kanha_photo_real");
 
@@ -441,12 +479,11 @@ export function applyVillageRealisticUpgrades(
     if (!(m instanceof Mesh) || m.getTotalVertices() === 0) continue;
     const mn = m.name;
     const matName = m.material?.name ?? "";
-    if (
-      mn === "kanha_drawing" ||
-      mn === "kanha_drawing_0" ||
-      matName === "M_kanha_drawing" ||
-      matName === "M_nr_kanha_drawing"
-    ) {
+    if (mn === "kanha_drawing_0" || matName === "M_nr_kanha_drawing") {
+      layPictureOn(m);
+      fillSheet(m);
+      m.material = flowersMat;
+    } else if (mn === "kanha_drawing" || matName === "M_kanha_drawing") {
       m.material = kanhaDrawingMat;
     } else if (mn === "kanha_photo") {
       customMats.push(...frameStandingPhoto(scene, m, kanhaPhotoMat));

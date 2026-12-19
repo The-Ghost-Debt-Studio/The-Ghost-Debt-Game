@@ -109,6 +109,7 @@ export const TENT_FLAME_MESH =
 export const ARRIVAL_NOTE = [
   {
     title: "Sora — from Yay Mey",
+    paper: "arrival",
     titleKm: "ផ្ញើជូនសូរ៉ា — ពីយាយម៉ី",
     text: "Vuthy took me to our relatives’ house to rest because I am too weak to stay awake tonight. Answer the phone in the upstairs hall — Vuthy will call and tell you everything I asked him to say. He will come back at dawn.\n\nEven the old hall clock stopped at 8:12 the night your uncle died. I blessed three matches and tied the box with red thread beside the upstairs altar. Save them for when you truly need them.\n\nSet up the betel tray for the family spirits the way your mother Kanha did — her drawing is next to the tray. Keep your lamp lit, keep the four corner incense sticks burning, and never let the white thread around the coffin break. If any voice calls your name in the dark, do not answer.",
     textKm:

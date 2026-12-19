@@ -63,7 +63,7 @@ td.dir { width: 22%; font-size: 8pt; color: var(--muted); font-style: italic; }
   <thead><tr><th style="width:18%">Character</th><th style="width:12%">Lines</th><th>Casting notes</th></tr></thead>
   <tbody>
     <tr><td><strong>Sora</strong></td><td>~12</td><td>Woman, mid-twenties, Phnom Penh accent. Low, controlled, a little tired; warmth only breaks through at the end.</td></tr>
-    <tr><td><strong>Yay Mey</strong></td><td>~14</td><td>Woman in her sixties, Battambang rural accent. Firm and formal, exhausted, grief under strict control.</td></tr>
+    <tr><td><strong>Yay Mey</strong></td><td>~14</td><td>Woman in her sixties, Kampong Speu rural accent. Firm and formal, exhausted, grief under strict control.</td></tr>
     <tr><td><strong>Vuthy</strong></td><td>~10</td><td>Man, late twenties, educated town voice; polite, a little stiff, nervous underneath.</td></tr>
     <tr><td><strong>Uncle Sok</strong></td><td>1 recording</td><td>Man in his late forties, hoarse, speaking fast and close to the microphone; recorded with a period gramophone filter.</td></tr>
     <tr><td><strong>Carriage driver</strong></td><td>2</td><td>Older man; frightened, refuses firmly.</td></tr>
@@ -134,16 +134,14 @@ td.dir { width: 22%; font-size: 8pt; color: var(--muted); font-style: italic; }
 <table class="dense">
   <thead><tr><th class="id">ID</th><th class="sp">Speaker</th><th>Line</th><th class="dir">Direction</th></tr></thead>
   <tbody>
-    <tr><td class="id">E1-R02-1</td><td class="sp">Vuthy</td><td>Sora? You look… What happened here?</td><td class="dir">Out of breath from the walk; sees the torn tent.</td></tr>
-    <tr><td class="id">E1-R02-2</td><td class="sp">Vuthy</td><td>Did my father leave anything? Papers, letters? Anything for me?</td><td class="dir">Trying to sound casual; isn't.</td></tr>
-    <tr><td colspan="4"><strong>Choice A · Share the journal</strong></td></tr>
-    <tr><td class="id">E1-R02-A1</td><td class="sp">Sora</td><td>He left this. You should read it.</td><td class="dir">Hands him the journal.</td></tr>
-    <tr><td class="id">E1-R02-A2</td><td class="sp">Vuthy</td><td>…He believed all of it. Every word.</td><td class="dir">After a long silence, turning pages.</td></tr>
-    <tr><td class="id">E1-R02-A3</td><td class="sp">Vuthy</td><td>I need to think. I'll see to Grandmother.</td><td class="dir">Keeps the journal a moment too long before handing it back.</td></tr>
-    <tr><td colspan="4"><strong>Choice B · Keep it</strong></td></tr>
-    <tr><td class="id">E1-R02-B1</td><td class="sp">Sora</td><td>Old papers. Manuscripts. Nothing for you.</td><td class="dir"></td></tr>
-    <tr><td class="id">E1-R02-B2</td><td class="sp">Vuthy</td><td>…Of course. Old papers. I'll see to Grandmother.</td><td class="dir">He knows she is holding something back.</td></tr>
-    <tr><td class="id">E1-R03-1</td><td class="sp">Sora</td><td>…Me.</td><td class="dir">Reading the slip. One word, almost no voice.</td></tr>
+    <tr><td class="id">E1-R01-WAIT</td><td class="sp">Sora</td><td>Still no sign of Vuthy… I don't think he's coming.</td><td class="dir">Looking down the empty road.</td></tr>
+    <tr><td class="id">E1-R03-1</td><td class="sp">Sora</td><td>…Me.</td><td class="dir">Reading the note. One word, almost no voice.</td></tr>
+    <tr><td class="id">E1-R03-CALL</td><td class="sp">Vuthy · Phone</td><td>Sora… Grandma told me everything. I can't come. I'm sorry, Sora… I'm sorry.</td><td class="dir">Crying. The line dies on him.</td></tr>
+    <tr><td class="id">E1-R03-KNEW</td><td class="sp">Sora</td><td>Vuthy?… I never told him about the note. Grandma knew. And she still left me here alone.</td><td class="dir">Working it out as she says it.</td></tr>
+    <tr><td colspan="4"><strong>Choice</strong> · leave him a page of the journal, or keep it (on screen)</td></tr>
+    <tr><td class="id">E1-R03-PLACE</td><td class="sp">Sora</td><td>They put me in someone else's place.</td><td class="dir">Facing the well. Flat, not angry yet.</td></tr>
+    <tr><td class="id">E1-R03-LIKE-HER</td><td class="sp">Sora</td><td>Like Chanthou.</td><td class="dir">Only if Chanthou was laid to rest.</td></tr>
+    <tr><td class="id">E1-R04-MAP</td><td class="sp">Sora</td><td>Five seals along the river… The next one is at the pagoda.</td><td class="dir">Over the stained map.</td></tr>
   </tbody>
 </table>
 
@@ -161,11 +159,13 @@ I tried to begin. If you are hearing this, I failed. Forgive me. Forgive me for 
 To whoever keeps my vigil.<br><br>
 My grandfather Chea went to the guardian's shrine in the forest in the famine year, with our family's silver betel box in his hands. The village was dying. His children were dying. He came home with the box full of earth and a promise.<br><br>
 We were saved. We were given land, and rice, and this house. And every so often the guardian comes for one of us. Grandfather first, within days. My father the next year. My sister, Kanha, in 1920, in the water, while I held her hand and could do nothing.<br><br>
-The pact is bound by five seals. Break all five, and the one who is named may end it. That is what the old men told me, and the monks, and the manuscripts. I believe them. I have to.</div>
+The pact is bound by five seals. Break all five before the seventh night ends, and the debt is ended. That is what the old men told me, and the monks, and the manuscripts. I believe them. I have to.</div>
 <div class="doc"><span class="src">Journal page B · Sok's desk drawer (A2-07)</span>
 The first seal is the bronze token Grandfather wore. It is in the iron chest behind the planks of this room.<br><br>
 I broke the chest key into three and gave the pieces to the water jars beneath the house, where only family would look. Burn the token in the incense at the coffin, with matches blessed at our altar, before the third hour. Do not turn around while it burns. Whatever stands behind you, do not turn around.<br><br>
-Then the map. Then the pagoda. Then the rest. I am sorry it falls to you.</div>
+Then the map. Then the pagoda. Then the rest.<br><br>
+One more thing you must know. The token will burn only for one of us —<br><br>
+<em>[The rest of the page is torn away.]</em></div>
 
 <h2 id="lore"><span class="num">06</span>Lore Notes L1–L5</h2>
 <div class="doc"><span class="src">L1 · Journal page · hall altar drawer</span>
@@ -175,12 +175,13 @@ The clinic on the lake. I still dream of it. The water came up through the floor
 <div class="doc"><span class="src">L3 · Journal page · Sok's wardrobe</span>
 Vuthy was five when his mother died. He used to sit under this house and line up stones and tell me they were soldiers guarding us. I sent him to her family in town because I could not bear to look at him and count the years. He thinks I didn't love him. He is all I love.</div>
 <div class="doc"><span class="src">L4 · Land deed · storage shed</span>
-Résidence de Battambang, March 1911. Certificate of concession: forty hectares of rice land granted to Monsieur Chhun, son of Chea, and his heirs. Stamped and signed. In the margin, in faded Khmer handwriting: <em>"From nothing, in one year."</em></div>
+Résidence de Kampong Speu, March 1911. Certificate of concession: forty hectares of rice land granted to Monsieur Chhun, son of Chea, and his heirs. Stamped and signed. In the margin, in faded Khmer handwriting: <em>"From nothing, in one year."</em></div>
 <div class="doc"><span class="src">L5 · Photograph · storage shed</span>
-A woman laughing on these same front stairs, a small girl on her lap holding a pencil. On the back, in Rith's handwriting: <em>"Kanha and Sora, Battambang, 1913. She drew the house today."</em></div>
+A woman laughing on these same front stairs, a small girl on her lap holding a pencil. On the back, in Rith's handwriting: <em>"Kanha and Sora, Kampong Speu, 1913. She drew the house today."</em></div>
 
 <h2 id="objects"><span class="num">07</span>Story Objects</h2>
 <div class="doc"><span class="src">Sok's slip of names · the iron chest (read at R03)</span>
+"The debt takes the fourth name on this list. The token would not burn for me. If you are reading this, it burned for you. Forgive me."<br><br>
 Chea — <s>crossed out</s><br>
 Chhun — <s>crossed out</s><br>
 Kanha — <s>crossed out</s><br>

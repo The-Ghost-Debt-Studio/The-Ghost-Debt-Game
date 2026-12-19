@@ -314,6 +314,24 @@ describe("villageObjectives", () => {
       expect(hunted.lines.join()).toContain("Space");
     });
 
+    it("points to the circled girl in Sok's photo, then the empty hanger, until both are seen", () => {
+      const photo = "Photo on Sok’s desk: who is circled in red?";
+      const hanger = "Look inside Mother’s wardrobe";
+      expect(at({ "ep1.gramophone.heard": false }).lines).toContain(photo);
+      expect(at({}).lines).toContain(photo);
+      expect(at({}).lines).not.toContain(hanger);
+      expect(at({ "ep1.clue.photo": true }).lines).toContain(hanger);
+      // Walked past: still listed once the story has moved on to her things.
+      const later = {
+        "ep1.walker.complete": true,
+        "ep1.journalB.read": true,
+        "ep1.portrait.awake": true,
+      };
+      expect(at(later).lines.at(-1)).toBe(photo);
+      const seen = { ...later, "ep1.clue.photo": true, "ep1.clue.hanger": true };
+      expect(at(seen).lines).not.toContain(photo);
+    });
+
     it("sends her back to the coffin after the final notes, then to a burner", () => {
       const read = { "ep1.walker.complete": true, "ep1.journalB.read": true };
       expect(at(read).hint).toBe("guide.ep1.coffin");
@@ -340,6 +358,8 @@ describe("villageObjectives", () => {
         "ep1.walker.complete": true,
         "ep1.journalB.read": true,
         "ep1.portrait.awake": true,
+        "ep1.clue.photo": true,
+        "ep1.clue.hanger": true,
       };
       expect(at(beat).lines).toEqual([
         "Follow what she left for you",

@@ -88,8 +88,8 @@ export const PUZZLE_SPOTS = {
   sacredThread: [22.2, -17.5] as const,
   /** Fresh marigold offering dish beside the front yard entrance. */
   wardMarigold: [-3.4, -3.5] as const,
-  /** Monks' ward-offering ritual note left on the clean open corner of the monks' table under the house (`Y = 0.618`). */
-  wardGuideNote: [1.31, -15.72] as const,
+  /** Monks' ward-offering ritual note on the open corner of the monks' table (`Y = 0.618`), a hand's width from the candle. */
+  wardGuideNote: [1.18, -15.735] as const,
   /** 1930s colonial wall pendulum clock mounted flush on parlour wainscoting wall (`X = -3.00`). */
   hallClock: [-3.09, -13.5] as const,
 } as const;
@@ -98,6 +98,8 @@ export const PUZZLE_SPOTS = {
 export const WARD_GUIDE_DOC: readonly DocumentPage[] = [
   {
     title: "Monks’ Note · The Three Offerings",
+    paper: "monks",
+    art: "offerings",
     titleKm: "កំណត់ត្រាពិធីរបស់លោកសង្ឃ · អត្ថន័យនៃតង្វាយទាំងបី",
     text:
       "Left by the monks after evening prayers for the Chea family:\n\n" +
@@ -114,6 +116,8 @@ export const WARD_GUIDE_DOC: readonly DocumentPage[] = [
   },
   {
     title: "Rule of Incense Sticks",
+    paper: "monks",
+    art: "incense",
     titleKm: "ច្បាប់អំពីចំនួនសរសៃធូប",
     text:
       "Match the number of sticks to each spirit — never mix up respected spirits and forgotten souls:\n\n" +

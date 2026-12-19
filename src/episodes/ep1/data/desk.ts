@@ -8,6 +8,8 @@ export const CP4_YAW = Math.PI;
 export const JOURNAL_B = [
   {
     title: "The First Seal",
+    paper: "journal_desk",
+    art: "chest",
     titleKm: "ត្រាទីមួយ",
     text: "The first seal is the bronze token Grandfather Chea brought back from the forest shrine. I locked it inside the iron chest hidden under the loose floor boards of this study.",
     textKm:
@@ -15,6 +17,8 @@ export const JOURNAL_B = [
   },
   {
     title: "The Key & The Burning Ritual",
+    paper: "journal_desk",
+    art: "jars",
     titleKm: "កូនសោហិប និងពិធីដុតបំបែកត្រា",
     text: "I broke the chest key into three pieces and hid them inside our family’s water jars — two under the house and one out in the rice barn — where only family would think to look.\n\nUnlock the iron chest, take the bronze token, and burn it in the bronze bowl on the table in front of my coffin. Use the blessed matches from our upstairs altar. Do it before 3:00 AM.\n\nKeep looking at the fire while it burns. No matter what steps behind your back, never turn around.",
     textKm:
@@ -22,10 +26,11 @@ export const JOURNAL_B = [
   },
   {
     title: "Next: The Village Pagoda",
+    paper: "journal_torn",
     titleKm: "បន្ទាប់មក៖ វត្តភូមិ",
-    text: "Inside the iron chest you will also find my river map and a folded list of names. When the first seal breaks at dawn, follow the river map to the Village Pagoda — the second seal is there.\n\nI am sorry this falls on you, Sora. Please finish what I could not.",
+    text: "Inside the iron chest you will also find my river map and a folded list of names. When the first seal breaks at dawn, follow the river map to the Village Pagoda — the second seal is there.\n\nOne more thing you must know. The token will burn only for one of us —\n\n[The rest of the page is torn away.]",
     textKm:
-      "នៅក្នុងហិបដែកនោះ ក៏មានផែនទីដងទន្លេ និងក្រដាសបត់បញ្ជីឈ្មោះផងដែរ។ ពេលត្រាទីមួយបែកនៅពេលព្រលឹម យកផែនទីទៅតាមរកត្រាទីពីរនៅ «វត្តភូមិ»។\n\nពូសុំទោសដែលបន្ទុកនេះធ្លាក់លើក្មួយណាសូរ៉ា។ សូមជួយបញ្ចប់រឿងដែលពូធ្វើមិនទាន់ចប់ផង។",
+      "នៅក្នុងហិបដែកនោះ ក៏មានផែនទីដងទន្លេ និងក្រដាសបត់បញ្ជីឈ្មោះផងដែរ។ ពេលត្រាទីមួយបែកនៅពេលព្រលឹម យកផែនទីទៅតាមរកត្រាទីពីរនៅ «វត្តភូមិ»។\n\nមានរឿងមួយទៀតដែលត្រូវដឹង។ ត្រានេះនឹងឆេះសម្រាប់តែម្នាក់ប៉ុណ្ណោះ ក្នុងចំណោមយើង —\n\n[ផ្នែកដែលនៅសល់ត្រូវគេហែកចោល។]",
   },
 ] as const;
 

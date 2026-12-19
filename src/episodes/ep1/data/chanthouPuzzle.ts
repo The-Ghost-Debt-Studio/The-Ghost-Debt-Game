@@ -1,13 +1,8 @@
+import type { DocumentPage } from "@/ui/html/DocumentReader";
 import type { Flags } from "@/core/Flags";
 import type { Inventory } from "@/systems/inventory/Inventory";
 
-export interface ChanthouDocumentPage {
-  readonly title: string;
-  readonly titleKm?: string;
-  readonly khmer?: string;
-  readonly text: string;
-  readonly textKm?: string;
-}
+export type ChanthouDocumentPage = DocumentPage;
 
 /** Durable flag keys for Episode 1's Chanthou mystery across the road, well, funeral room, house, and pre-dawn ending. */
 export const CHANTHOU_FLAGS = {
@@ -86,6 +81,7 @@ export const CHANTHOU_SPOTS = {
 export const TAILOR_SLIP_DOC: readonly ChanthouDocumentPage[] = [
   {
     title: "Tailor’s Receipt · Kampong Speu · August 1920",
+    paper: "tailor",
     titleKm: "បង្កាន់ដៃហាងកាត់ដេរ · កំពង់ស្ពឺ · សីហា ១៩២០",
     khmer: "ហាងកាត់ដេរ · កំពង់ស្ពឺ · ឆ្នាំ ១៩២០",
     text:
@@ -105,7 +101,8 @@ export const TAILOR_SLIP_DOC: readonly ChanthouDocumentPage[] = [
 export const FUNERAL_SLIP_DOC: readonly ChanthouDocumentPage[] = [
   {
     title: "Funeral Slip · Uncle Sok’s Hand · 1920",
-    titleKm: "ក្រដាសបុណ្យសព · ដៃសរសេរពូសុខ · ១៩២០",
+    paper: "funeral",
+    titleKm: "ក្រដាសបុណ្យសព · ពូសុខ · ១៩២០",
     khmer: "ឈ្មោះនាង ហៅឱ្យឮ៖ ចាន់…",
     text:
       "Wrapped in the wet white sash on the funeral mat, with a small brass key:\n\n" +
@@ -130,6 +127,7 @@ export const FUNERAL_SLIP_DOC: readonly ChanthouDocumentPage[] = [
 export const SHRINE_OFFERING_SLIP_DOC: readonly ChanthouDocumentPage[] = [
   {
     title: "Yay Mey’s Plea to the Neak Ta · 1920",
+    paper: "plea",
     titleKm: "ពាក្យអង្វររបស់យាយម៉ីទៅអ្នកតា · ១៩២០",
     khmer: "សូមទទួលយកនាងជំនួសកញ្ញាកូនស្រីខ្ញុំ…",
     text:
@@ -149,6 +147,7 @@ export const SHRINE_OFFERING_SLIP_DOC: readonly ChanthouDocumentPage[] = [
 export const HOUSEHOLD_TALLY_DOC: readonly ChanthouDocumentPage[] = [
   {
     title: "Yay Mey’s Diary · 13 August 1920",
+    paper: "diary",
     titleKm: "កំណត់ហេតុយាយម៉ី · ១៣ សីហា ១៩២០",
     khmer: "ម៉ោង ០១:១២ ទឹកស្ងាត់ទៅវិញ។",
     text:
@@ -160,6 +159,7 @@ export const HOUSEHOLD_TALLY_DOC: readonly ChanthouDocumentPage[] = [
   },
   {
     title: "Yay Mey’s Diary · September 1920",
+    paper: "diary",
     titleKm: "កំណត់ហេតុយាយម៉ី · កញ្ញា ១៩២០",
     khmer: "ខ្ញុំឮសំឡេងអណ្ដូងរៀងរាល់យប់។",
     text:
@@ -171,6 +171,8 @@ export const HOUSEHOLD_TALLY_DOC: readonly ChanthouDocumentPage[] = [
   },
   {
     title: "Yay Mey’s Diary · 12 August 1921",
+    paper: "diary",
+    art: "hairpin",
     titleKm: "កំណត់ហេតុយាយម៉ី · ១២ សីហា ១៩២១",
     khmer: "ធូបមួយសរសៃនៅមាត់អណ្ដូង។",
     text:
@@ -182,6 +184,7 @@ export const HOUSEHOLD_TALLY_DOC: readonly ChanthouDocumentPage[] = [
   },
   {
     title: "Yay Mey’s Diary · 1931",
+    paper: "diary",
     titleKm: "កំណត់ហេតុយាយម៉ី · ១៩៣១",
     khmer: "យាយនៅតែខ្សឹបហៅឈ្មោះនាងរៀងរាល់យប់។",
     text:
@@ -196,7 +199,15 @@ export const HOUSEHOLD_TALLY_DOC: readonly ChanthouDocumentPage[] = [
 /** Readable bilingual page for the torn right half of Kanha's betel drawing found in the Servants' Hut. */
 export const TORN_DRAWING_DOC: readonly ChanthouDocumentPage[] = [
   {
+    title: "Torn Half of Mother’s Drawing",
+    paper: "drawing",
+    titleKm: "គំនូរម៉ាក់មួយចំហៀងដែលរហែក",
+    text: "Half of a betel tray, drawn in pencil: three areca nuts on the right, three incense sticks at the front.",
+    textKm: "ពានម្លូស្លាមួយចំហៀងគូរដោយខ្មៅដៃ៖ ផ្លែស្លា ៣ ផ្លែនៅខាងស្ដាំ និងធូប ៣ សរសៃនៅខាងមុខ។",
+  },
+  {
     title: "Torn Half of Mother’s Drawing · Servants’ Hut",
+    paper: "sketchbook",
     titleKm: "គំនូរម៉ាក់មួយចំហៀងដែលរហែក · ខ្ទមអ្នកបម្រើ",
     khmer: "ខាងស្ដាំ — ស្លា · ខាងមុខ — ធូប",
     text:

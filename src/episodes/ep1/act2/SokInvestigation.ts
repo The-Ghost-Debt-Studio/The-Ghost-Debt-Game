@@ -1,3 +1,4 @@
+import { LETTERS } from "@/episodes/ep1/data/letters";
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { Game } from "@/core/Game";
 import { language, t } from "@/data/strings";
@@ -9,7 +10,6 @@ import { GramophonePuzzleScreen } from "./GramophonePuzzleScreen";
 import type { SokRoomModels } from "./SokRoomModels";
 import {
   GRAMOPHONE_PASSWORD,
-  JOURNAL_A,
   SOK_RECORDING,
   SOK_WALL_CLUES,
   checkGramophonePassword,
@@ -26,10 +26,7 @@ const SOLVED_DIGITS = [...GRAMOPHONE_PASSWORD].map(Number) as [number, number, n
 /** A2-03–05: journal discovery → supernatural record → sustained speed correction → key clue. */
 export class SokInvestigation {
   readonly governor: GramophoneGovernor;
-  readonly reader = new DocumentReader(JOURNAL_A, {
-    en: "Uncle Sok’s Hidden Journal",
-    km: "សៀវភៅកំណត់ហេតុពូសុខ",
-  });
+  readonly reader = new DocumentReader(LETTERS.journalWall.pages, LETTERS.journalWall.label);
   readonly audio = new GramophoneAudio();
   private readonly entries: string[] = [];
   private savingIn = -1;
@@ -448,7 +445,10 @@ export class SokInvestigation {
         game.flags.set("ep1.gramophone.heard", true);
         this.remember("SB-05");
         this.remember("SB-A2-05");
+        this.remember("SB-A2-VUTHY");
         game.stopInspecting();
+        // She says aloud what his last words mean, so the stakes of the night are plain.
+        void this.voice?.say("E1-A2-05-VUTHY", { delaySeconds: 1 });
         game.hints.show("note.deskKeyClue", 9);
         void this.saveProgress();
       }

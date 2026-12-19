@@ -195,13 +195,21 @@ export function installDawnEnvironment(scene: Scene, intensity = 0.86): RawCubeT
         gammaSpace: false,
       });
 
-    scene.environmentTexture = cube;
-    scene.environmentIntensity = intensity;
-
+    // The village is already being drawn. Prefiltering swaps the cube's GPU texture and destroys
+    // the first one, so a cube in use by then leaves every material bound to a dead texture and
+    // the whole ending black: it goes on the scene only once that swap is done.
+    const use = (): void => {
+      if (scene.isDisposed) return;
+      scene.environmentTexture = cube;
+      scene.environmentIntensity = intensity;
+    };
     const engine = scene.getEngine();
     if (engine.getCaps().textureHalfFloatRender || engine.getCaps().textureFloatRender) {
-      void new HDRFiltering(engine, { hdrScale: 1 }).prefilter(cube).catch(() => undefined);
-    }
+      void new HDRFiltering(engine, { hdrScale: 1 })
+        .prefilter(cube)
+        .catch(() => undefined)
+        .then(use);
+    } else use();
 
     scene.onDisposeObservable.addOnce(() => {
       if (scene.environmentTexture === cube) scene.environmentTexture = null;

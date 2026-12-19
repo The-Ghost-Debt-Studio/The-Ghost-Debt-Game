@@ -804,6 +804,7 @@ export class ActOne {
       () => this.dawn(),
       this.voice,
       (x, z) => this.border.groundAt(x, z),
+      this.beats.dawnPhone,
     );
     this.ritual = new FinalRitual(
       game,
@@ -1725,6 +1726,7 @@ export class ActOne {
     this.grass?.update(dt, eye);
 
     if (this.resolution.active) {
+      this.beats.updateDawnPhone();
       this.lights.update(dt);
       this.sky.update(0, DAWN_LOOK.baseExposure, dt);
       game.atmosphere.update(dt, this.lights.lightAtEye(eye));

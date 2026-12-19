@@ -1,8 +1,9 @@
+import { LETTERS } from "@/episodes/ep1/data/letters";
+import { paperSheet } from "@/ui/diegetic/paperProp";
 import type { Scene } from "@babylonjs/core/scene";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { RelicCraft } from "@/shared/RelicCraft";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { studioBrandTextureUrl } from "../prologue/StudioKhmerLabels";
@@ -66,40 +67,11 @@ export class ArrivalModels {
       for (const z of [-0.18, 0.18])
         c.box(table, "arrival_table_leg", [0.055, 0.72, 0.055], [x, 0.36, z], wood);
     this.note = c.root("arrival_note", [2.7, 0.784, -2.6]);
-    // Photorealistic aged Cambodian exercise-book paper with real Khmer handwritten note from Mak Yey
-    const noteMat = new PBRMaterial("M_arrival_mak_yey_note_real", scene);
-    const noteTex = new Texture(
-      villageBrandTextureUrl("mak_yey_note_real"),
-      scene,
-      false,
-      false,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    noteTex.wrapU = Texture.CLAMP_ADDRESSMODE;
-    noteTex.wrapV = Texture.CLAMP_ADDRESSMODE;
-    noteTex.anisotropicFilteringLevel = 4;
-    const noteBump = new Texture(
-      villageBrandTextureUrl("paper_fiber_n"),
-      scene,
-      false,
-      false,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    noteBump.level = 0.7;
-    noteMat.albedoTexture = noteTex;
-    noteMat.bumpTexture = noteBump;
-    noteMat.albedoColor = new Color3(0.92, 0.9, 0.86);
-    noteMat.roughness = 0.92;
-    noteMat.metallic = 0;
-    noteMat.maxSimultaneousLights = 8;
-    const sheet = CreateBox(
-      "arrival_note_paper",
-      { width: 0.24, height: 0.003, depth: 0.3 },
-      scene,
-    );
+    const sheet = paperSheet(scene, "arrival_note_paper", LETTERS.arrival, { height: 0.3 });
     sheet.parent = this.note;
-    sheet.rotation.y = 0.08;
-    sheet.material = noteMat;
+    sheet.position.y = -0.003;
+    // Turned to whoever comes in from the road.
+    sheet.rotation.y = Math.PI + 0.08;
     const telephone = (this.telephone = new WallTelephone(scene));
     this.phone = telephone.root;
     this.receiver = telephone.receiver;

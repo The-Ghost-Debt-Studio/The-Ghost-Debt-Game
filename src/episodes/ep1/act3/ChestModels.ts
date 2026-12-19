@@ -309,7 +309,7 @@ export class ChestModels {
     for (let k = 0; k < 3; k++)
       b.box(this.map, "map_paper_layers", [0.255, 0.002, 0.19], [0, k * 0.002, 0], paper);
     b.box(this.map, "map_ink_face", [0.252, 0.001, 0.188], [0, 0.007, 0], mapMat);
-    for (const x of [-0.042, 0.042])
+    for (const x of [-0.063, 0.063])
       b.box(this.map, "map_fold_ridge", [0.0018, 0.0018, 0.182], [x, 0.008, 0], paper);
     this.map.rotation.y = -0.16;
 

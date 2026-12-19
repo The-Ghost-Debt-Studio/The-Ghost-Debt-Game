@@ -1,3 +1,5 @@
+import { LETTERS } from "@/episodes/ep1/data/letters";
+import { paperSheet } from "@/ui/diegetic/paperProp";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Area } from "@/core/areaLoader";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
@@ -788,20 +790,11 @@ export class DeskModels {
       );
       sheet.rotation.y = (rand() - 0.5) * 0.06;
     }
-    const ink = this.pbrTex("journal_b_ink", "sok_journal_b_bc", "paper_fiber_n", {
-      albedoHex: "#c8bca6",
-      roughness: 0.94,
-      metallic: 0.0,
-      bumpLevel: 0.85,
-      clamp: true,
+    const page = paperSheet(this.scene, "journal_b_written_page", LETTERS.journalDesk, {
+      height: 0.298,
+      relief: 0.4,
     });
-    const page = CreatePlane(
-      "journal_b_written_page",
-      { width: 0.226, height: 0.296, sideOrientation: Mesh.DOUBLESIDE },
-      this.scene,
-    );
-    this.finish(page, this.journal, [0, 0.0105, 0], ink);
-    page.rotation.x = Math.PI / 2;
+    this.finish(page, this.journal, [0, 0.0095, 0], page.material as PBRMaterial);
     const cordMat = this.pbrTex("journal_bind_cord", "hemp_rope_bc", "hemp_rope_n", {
       albedoHex: "#7c654a",
       roughness: 0.94,

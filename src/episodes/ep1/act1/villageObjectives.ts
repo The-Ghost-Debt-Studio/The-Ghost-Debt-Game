@@ -4,6 +4,7 @@ import { t, type StringKey } from "@/data/strings";
 import type { Objective } from "@/ui/html/StoryUi";
 import { SLOTS } from "../data/betel";
 import { CHANTHOU_FLAGS, chanthouStoryThreads } from "../data/chanthouPuzzle";
+import { clueFlag } from "../data/chanthouClues";
 import { WARD_STATIONS, solvedWardCount, type WardStationId } from "../data/villagePuzzles";
 
 export interface VillageUpkeepSnapshot {
@@ -210,6 +211,18 @@ export function villageObjectives(
     ]);
   }
 
+  // The circled girl in Sok's photo, then the hanger her dress came from: together they tell
+  // Sora the woman in white is not Mom, so neither may be walked past unseen.
+  const photoSeen = yes(clueFlag("photo"));
+  const whoIsShe: Objective[] = yes("ep1.village.puzzlesActive")
+    ? [
+        { text: t("objective.ep1.circledPhoto"), sub: true, done: photoSeen },
+        ...(photoSeen
+          ? [{ text: t("objective.ep1.emptyHanger"), sub: true, done: yes(clueFlag("hanger")) }]
+          : []),
+      ]
+    : [];
+
   // His notes send her back to the coffin: the portrait wakes there and the incense goes to ash.
   if (yes("ep1.journalB.read")) {
     const awake = yes("ep1.portrait.awake");
@@ -249,6 +262,7 @@ export function villageObjectives(
               },
             ]
           : []),
+        ...(whoIsShe.every((step) => step.done) ? [] : whoIsShe),
       ]);
     }
     // After her trail Sora must walk back under the tent for the thread to snap.
@@ -278,6 +292,7 @@ export function villageObjectives(
         done: items.has("drawer_key") || yes("ep1.desk.keyTaken") || yes("ep1.desk.open"),
       },
       { text: t("objective.ep1.deskRead"), sub: true, done: yes("ep1.journalB.read") },
+      ...whoIsShe,
     ]);
   }
 
@@ -286,6 +301,7 @@ export function villageObjectives(
       { text: t("objective.ep1.sokRoom") },
       { text: t("objective.ep1.sokJournal"), sub: true, done: yes("ep1.journal.found") },
       { text: t("objective.ep1.gramophone"), sub: true, done: yes("ep1.gramophone.heard") },
+      ...whoIsShe,
     ]);
   }
 

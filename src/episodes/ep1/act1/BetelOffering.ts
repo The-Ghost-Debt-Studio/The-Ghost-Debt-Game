@@ -1,3 +1,4 @@
+import { showKanhaDrawing } from "../village/VillageRealisticUpgrades";
 import { ALTAR_GLOW } from "../village/HallAltar";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -86,6 +87,7 @@ export class BetelOffering {
     private readonly voice: VillageVoice | null = null,
   ) {
     const level = area.level;
+    showKanhaDrawing(game.scene, game.flags.get("ep1.betel.drawingJoined", false));
     this.ring = new DynamicTexture("T_offering_focus_ring", 128, game.scene, true);
     const ctx = this.ring.getContext();
     ctx.clearRect(0, 0, 128, 128);
@@ -266,7 +268,14 @@ export class BetelOffering {
       game.hints.show(`note.${item === "betel_tray" ? "tray" : item}` as StringKey, 3);
     } else if (action === "examine" && id === "interact_kanha_drawing") {
       const hasHalf = game.flags.get("ep1.betel.tornHalfFound", false);
-      game.hints.show(hasHalf ? "note.drawing" : "note.drawingTorn", 4.5);
+      if (hasHalf && !game.flags.get("ep1.betel.drawingJoined", false)) {
+        // Edge to edge: the half from the servants' hut goes back where it was torn from.
+        game.flags.set("ep1.betel.drawingJoined", true);
+        game.inventory.remove("torn_drawing_half");
+        showKanhaDrawing(game.scene, true);
+        this.play("pickup");
+        game.hints.show("puzzle.betel.tornRestored", 6);
+      } else game.hints.show(hasHalf ? "note.drawing" : "note.drawingTorn", 4.5);
       game.flags.set("ep1.betel.drawingSeen", true);
       this.toWrite.push(BETEL_ENTRIES.drawing);
     } else if (action === "place" && id === "interact_altar") {
@@ -624,6 +633,7 @@ export class BetelOffering {
       game.interaction.remove("interact_altar");
       game.interaction.add("interact_altar", altarMarker.node, undefined, ALTAR_GLOW);
     }
+    showKanhaDrawing(game.scene, game.flags.get("ep1.betel.drawingJoined", false));
     this.asked = game.flags.get("ep1.betel.asked", false);
     this.mistakes = game.flags.get("ep1.betel.mistakes", 0);
     this.placed = false;

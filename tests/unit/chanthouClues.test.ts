@@ -27,6 +27,8 @@ describe("the clues to the white-dress ghost", () => {
       "E1-CH-END-SORA1",
       "E1-CH-END-CHANTHOU",
       "E1-CH-END-SORA2",
+      // Spoken at dawn, and only once Sora has laid her to rest by name.
+      "E1-R03-LIKE-HER",
     ]);
     const revealEntryIds = new Set(["SB-C9", "SB-C10"]);
 

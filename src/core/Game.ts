@@ -75,20 +75,13 @@ import {
   type SatchelEntry,
 } from "@/ui/html/StoryUi";
 import { NIGHT_GRADE } from "@/render/nightGrade";
-import { ARRIVAL_NOTE } from "@/episodes/ep1/data/arrival";
-import {
-  HOUSEHOLD_TALLY_DOC,
-  TAILOR_SLIP_DOC,
-  TORN_DRAWING_DOC,
-} from "@/episodes/ep1/data/chanthouPuzzle";
-import { JOURNAL_B } from "@/episodes/ep1/data/desk";
-import { JOURNAL_A } from "@/episodes/ep1/data/investigation";
+import { LETTERS, type Letter } from "@/episodes/ep1/data/letters";
 import { EP1_SKETCHBOOK } from "@/episodes/ep1/data/sketchbook";
 import { ITEMS } from "@/episodes/ep1/data/items";
 import type { ItemInfo } from "@/systems/inventory/Inventory";
 import type { SaveData } from "@/systems/saves/SaveData";
 import { Checkpoints, checkpointName } from "@/systems/saves/Checkpoints";
-import { DocumentReader, type DocumentLabel, type DocumentPage } from "@/ui/html/DocumentReader";
+import { DocumentReader } from "@/ui/html/DocumentReader";
 import { NotebookReader } from "@/ui/html/NotebookReader";
 import { PauseMenu } from "@/ui/html/PauseMenu";
 import { storyClock } from "@/ui/html/StoryUi";
@@ -890,6 +883,7 @@ export class Game {
       letter.show({
         label: t("letter.label"),
         title: t("letter.title"),
+        paper: "letter",
         text: t("letter.text"),
         page: 0,
         total: 1,
@@ -1299,11 +1293,7 @@ export class Game {
     return this.inventory.list().filter(([id]) => Boolean(items[id])).length;
   }
 
-  private openSatchelDocument(
-    key: string,
-    pages: readonly DocumentPage[],
-    label: DocumentLabel,
-  ): void {
+  private openSatchelDocument(key: string, { pages, label }: Letter): void {
     this.satchel.close();
     let reader = this.satchelReaders.get(key);
     if (!reader) {
@@ -1330,66 +1320,42 @@ export class Game {
       return {
         label: t("satchel.action.read"),
         enabled: true,
-        perform: () =>
-          this.openSatchelDocument("sok_journal", JOURNAL_A, {
-            en: "Uncle Sok’s Hidden Journal",
-            km: "សៀវភៅកំណត់ហេតុពូសុខ",
-          }),
+        perform: () => this.openSatchelDocument("sok_journal", LETTERS.journalWall),
       };
     }
     if (id === "sok_journal_b") {
       return {
         label: t("satchel.action.read"),
         enabled: true,
-        perform: () =>
-          this.openSatchelDocument("sok_journal_b", JOURNAL_B, {
-            en: "Uncle Sok’s Last Notes",
-            km: "កំណត់ត្រាចុងក្រោយរបស់ពូសុខ",
-          }),
+        perform: () => this.openSatchelDocument("sok_journal_b", LETTERS.journalDesk),
       };
     }
     if (id === "tailor_slip") {
       return {
         label: t("satchel.action.read"),
         enabled: true,
-        perform: () =>
-          this.openSatchelDocument("tailor_slip", TAILOR_SLIP_DOC, {
-            en: "Tailor’s Receipt · 1920",
-            km: "បង្កាន់ដៃហាងកាត់ដេរ · ១៩២០",
-          }),
+        perform: () => this.openSatchelDocument("tailor_slip", LETTERS.tailorSlip),
       };
     }
     if (id === "household_tally") {
       return {
         label: t("satchel.action.read"),
         enabled: true,
-        perform: () =>
-          this.openSatchelDocument("household_tally", HOUSEHOLD_TALLY_DOC, {
-            en: "Yay Mey’s Diary · 1920–1931",
-            km: "កំណត់ហេតុយាយម៉ី · ១៩២០–១៩៣១",
-          }),
+        perform: () => this.openSatchelDocument("household_tally", LETTERS.diary),
       };
     }
     if (id === "torn_drawing_half") {
       return {
         label: t("satchel.action.inspect"),
         enabled: true,
-        perform: () =>
-          this.openSatchelDocument("torn_drawing_half", TORN_DRAWING_DOC, {
-            en: "Torn Half of Kanha’s Drawing",
-            km: "កំណាត់រូបគំនូរម្តាយដែលហែក",
-          }),
+        perform: () => this.openSatchelDocument("torn_drawing_half", LETTERS.tornDrawing),
       };
     }
     if (id === "letters" && this.flags.get("ep1.arrival.noteRead", false)) {
       return {
         label: t("satchel.action.read"),
         enabled: true,
-        perform: () =>
-          this.openSatchelDocument("arrival_note", ARRIVAL_NOTE, {
-            en: "Yay Mey’s Instructions",
-            km: "ពាក្យផ្ដាំរបស់យាយម៉ី",
-          }),
+        perform: () => this.openSatchelDocument("arrival_note", LETTERS.arrival),
       };
     }
     return undefined;

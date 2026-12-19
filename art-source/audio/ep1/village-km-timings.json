@@ -424,14 +424,14 @@
       "speaker": "Sora",
       "wave": "arrival",
       "acoustic": "close",
-      "en": "Sorry, Vuthy… three years since Mom passed and I've never been home.",
-      "km": "អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីម៉ាក់ទៅ អូនមិនដែលបានមកផ្ទះសោះ។",
-      "clip": 4.87,
-      "seconds": 5.12,
+      "en": "Sorry, Vuthy… three years since Dad died, and I never once came home.",
+      "km": "អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីប៉ាទៅ អូនមិនដែលបានមកផ្ទះសោះ។",
+      "clip": 4.53,
+      "seconds": 4.99,
       "chunks": [
         {
-          "en": "Sorry, Vuthy… three years since Mom passed and I've never been home.",
-          "km": "អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីម៉ាក់ទៅ អូនមិនដែលបានមកផ្ទះសោះ។",
+          "en": "Sorry, Vuthy… three years since Dad died, and I never once came home.",
+          "km": "អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីប៉ាទៅ អូនមិនដែលបានមកផ្ទះសោះ។",
           "at": 0.0
         }
       ]
@@ -1477,6 +1477,35 @@
       ]
     },
     {
+      "id": "E1-A2-05-VUTHY",
+      "asset": "vo_village_km_E1-A2-05-VUTHY",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act2",
+      "acoustic": "close",
+      "en": "One life left to pay… only Vuthy and I are left. It wants Vuthy. Uncle Sok was trying to save his son.",
+      "km": "នៅសល់ជីវិតមួយទៀត… សល់តែបងវុទ្ធី និងខ្ញុំ។ វាចង់បានបងវុទ្ធី។ ពូសុខខំសង្គ្រោះកូនគាត់។",
+      "clip": 5.9,
+      "seconds": 8.21,
+      "chunks": [
+        {
+          "en": "One life left to pay… only Vuthy and I are left.",
+          "km": "នៅសល់ជីវិតមួយទៀត… សល់តែបងវុទ្ធី និងខ្ញុំ។",
+          "at": 0.0
+        },
+        {
+          "en": "It wants Vuthy.",
+          "km": "វាចង់បានបងវុទ្ធី។",
+          "at": 2.77
+        },
+        {
+          "en": "Uncle Sok was trying to save his son.",
+          "km": "ពូសុខខំសង្គ្រោះកូនគាត់។",
+          "at": 4.37
+        }
+      ]
+    },
+    {
       "id": "E1-A2-06-HIDE",
       "asset": "vo_village_km_E1-A2-06-HIDE",
       "role": "sora",
@@ -1536,24 +1565,24 @@
     {
       "id": "E1-G09-ROAD-BLACKOUT",
       "asset": "vo_village_km_E1-G09-ROAD-BLACKOUT",
-      "role": "ghost",
-      "speaker": "White Ghost",
+      "role": "presence",
+      "speaker": "Presence",
       "wave": "act1",
-      "acoustic": "supernatural",
-      "en": "At last, the fourth generation has arrived… You will die!",
-      "km": "ទីបំផុត ជំនាន់ទីបួនមកដល់ហើយ… ឯងនឹងស្លាប់!",
-      "clip": 5.89,
-      "seconds": 6.14,
+      "acoustic": "whisper",
+      "en": "Little Sora… you came home.",
+      "km": "សូរ៉ាតូច… មកផ្ទះវិញហើយ។",
+      "clip": 2.18,
+      "seconds": 2.43,
       "chunks": [
         {
-          "en": "At last, the fourth generation has arrived…",
-          "km": "ទីបំផុត ជំនាន់ទីបួនមកដល់ហើយ…",
-          "at": 0
+          "en": "Little Sora…",
+          "km": "សូរ៉ាតូច…",
+          "at": 0.0
         },
         {
-          "en": "You will die!",
-          "km": "ឯងនឹងស្លាប់!",
-          "at": 2.93
+          "en": "you came home.",
+          "km": "មកផ្ទះវិញហើយ។",
+          "at": 1.19
         }
       ]
     },
@@ -1564,20 +1593,15 @@
       "speaker": "Sora",
       "wave": "act1",
       "acoustic": "outdoor",
-      "en": "W-who's there?! I need to get inside now!",
-      "km": "អូយ… អ្នកណាហ្នឹង?! ខ្ញុំត្រូវប្រញាប់ចូលផ្ទះសិន!",
-      "clip": 2.34,
-      "seconds": 3.21,
+      "en": "…Mom?",
+      "km": "…ម៉ាក់?",
+      "clip": 0.33,
+      "seconds": 1.6,
       "chunks": [
         {
-          "en": "W-who's there?!",
-          "km": "អូយ… អ្នកណាហ្នឹង?!",
+          "en": "…Mom?",
+          "km": "…ម៉ាក់?",
           "at": 0.0
-        },
-        {
-          "en": "I need to get inside now!",
-          "km": "ខ្ញុំត្រូវប្រញាប់ចូលផ្ទះសិន!",
-          "at": 0.86
         }
       ]
     },
@@ -1607,14 +1631,14 @@
       "speaker": "Sora",
       "wave": "act2",
       "acoustic": "close",
-      "en": "Before three… I can still finish what he started.",
-      "km": "មុនម៉ោងបី… ខ្ញុំនៅអាចបញ្ចប់អ្វីដែលពូបានចាប់ផ្ដើម។",
-      "clip": 2.62,
-      "seconds": 3.56,
+      "en": "Before three… I can still save Vuthy.",
+      "km": "មុនម៉ោងបី… ខ្ញុំនៅអាចសង្គ្រោះបងវុទ្ធីបាន។",
+      "clip": 2.14,
+      "seconds": 2.85,
       "chunks": [
         {
-          "en": "Before three… I can still finish what he started.",
-          "km": "មុនម៉ោងបី… ខ្ញុំនៅអាចបញ្ចប់អ្វីដែលពូបានចាប់ផ្ដើម។",
+          "en": "Before three… I can still save Vuthy.",
+          "km": "មុនម៉ោងបី… ខ្ញុំនៅអាចសង្គ្រោះបងវុទ្ធីបាន។",
           "at": 0.0
         }
       ]
@@ -1931,10 +1955,10 @@
       "speaker": "Sora",
       "wave": "act3",
       "acoustic": "close",
-      "en": "It cracked… the first seal is broken. I made it…",
-      "km": "វាប្រេះហើយ… ត្រាទីមួយបែកហើយ។ ខ្ញុំរួចជីវិតហើយ…",
-      "clip": 3.1,
-      "seconds": 3.92,
+      "en": "It cracked… the first seal is broken. It can't take Vuthy now.",
+      "km": "វាប្រេះហើយ… ត្រាទីមួយបែកហើយ។ វាយកបងវុទ្ធីមិនបានទៀតទេ។",
+      "clip": 3.64,
+      "seconds": 4.64,
       "chunks": [
         {
           "en": "It cracked… the first seal is broken.",
@@ -1942,8 +1966,8 @@
           "at": 0.0
         },
         {
-          "en": "I made it…",
-          "km": "ខ្ញុំរួចជីវិតហើយ…",
+          "en": "It can't take Vuthy now.",
+          "km": "វាយកបងវុទ្ធីមិនបានទៀតទេ។",
           "at": 1.93
         }
       ]
@@ -1987,6 +2011,97 @@
       ]
     },
     {
+      "id": "E1-R03-CALL",
+      "asset": "vo_village_km_E1-R03-CALL",
+      "role": "vuthy",
+      "speaker": "Vuthy · Phone",
+      "wave": "dawn",
+      "acoustic": "phone",
+      "en": "Sora… Grandma told me everything. I can't come. I'm sorry, Sora… I'm sorry.",
+      "km": "សូរ៉ា… យាយប្រាប់បងអស់ហើយ។ បងទៅមិនបានទេ។ បងសុំទោស សូរ៉ា… បងសុំទោស។",
+      "clip": 5.05,
+      "seconds": 5.3,
+      "chunks": [
+        {
+          "en": "Sora… Grandma told me everything.",
+          "km": "សូរ៉ា… យាយប្រាប់បងអស់ហើយ។",
+          "at": 0.0
+        },
+        {
+          "en": "I can't come.",
+          "km": "បងទៅមិនបានទេ។",
+          "at": 1.81
+        },
+        {
+          "en": "I'm sorry, Sora… I'm sorry.",
+          "km": "បងសុំទោស សូរ៉ា… បងសុំទោស។",
+          "at": 3.21
+        }
+      ]
+    },
+    {
+      "id": "E1-R03-KNEW",
+      "asset": "vo_village_km_E1-R03-KNEW",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "dawn",
+      "acoustic": "close",
+      "en": "Vuthy?… I never told him about the note. Grandma knew. And she still left me here alone.",
+      "km": "បងវុទ្ធី?… ខ្ញុំមិនទាន់ប្រាប់គាត់ពីក្រដាសនេះផង។ យាយដឹង។ តែយាយនៅទុកខ្ញុំឱ្យនៅទីនេះម្នាក់ឯង។",
+      "clip": 6.51,
+      "seconds": 6.76,
+      "chunks": [
+        {
+          "en": "Vuthy?… I never told him about the note.",
+          "km": "បងវុទ្ធី?… ខ្ញុំមិនទាន់ប្រាប់គាត់ពីក្រដាសនេះផង។",
+          "at": 0.0
+        },
+        {
+          "en": "Grandma knew. And she still left me here alone.",
+          "km": "យាយដឹង។ តែយាយនៅទុកខ្ញុំឱ្យនៅទីនេះម្នាក់ឯង។",
+          "at": 3.36
+        }
+      ]
+    },
+    {
+      "id": "E1-R03-PLACE",
+      "asset": "vo_village_km_E1-R03-PLACE",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "dawn",
+      "acoustic": "close",
+      "en": "They put me in someone else's place.",
+      "km": "គេដាក់ខ្ញុំជំនួសកន្លែងអ្នកផ្សេង។",
+      "clip": 1.7,
+      "seconds": 2.85,
+      "chunks": [
+        {
+          "en": "They put me in someone else's place.",
+          "km": "គេដាក់ខ្ញុំជំនួសកន្លែងអ្នកផ្សេង។",
+          "at": 0.0
+        }
+      ]
+    },
+    {
+      "id": "E1-R03-LIKE-HER",
+      "asset": "vo_village_km_E1-R03-LIKE-HER",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "dawn",
+      "acoustic": "close",
+      "en": "Like Chanthou.",
+      "km": "ដូចបងចាន់ធូដែរ។",
+      "clip": 1.18,
+      "seconds": 1.6,
+      "chunks": [
+        {
+          "en": "Like Chanthou.",
+          "km": "ដូចបងចាន់ធូដែរ។",
+          "at": 0.0
+        }
+      ]
+    },
+    {
       "id": "E1-R04-MAP",
       "asset": "vo_village_km_E1-R04-MAP",
       "role": "sora",
@@ -2017,20 +2132,20 @@
       "speaker": "Sora",
       "wave": "act1",
       "acoustic": "close",
-      "en": "Mom's dress, made smaller for a servant girl… Her name's scratched out. Only “Ch” is left.",
-      "km": "រ៉ូបរបស់ម៉ាក់ កែឱ្យតូចសម្រាប់ក្មេងស្រីបម្រើ… ឈ្មោះនាងត្រូវគូសចោល… នៅសល់តែ «ច»។",
-      "clip": 4.64,
-      "seconds": 6.06,
+      "en": "Mom's dress… made smaller, in a rush. Why? Who was it for?",
+      "km": "រ៉ូបរបស់ម៉ាក់… គេកែឱ្យតូចទាំងប្រញាប់។ ហេតុអី? ឱ្យអ្នកណាស្លៀក?",
+      "clip": 3.62,
+      "seconds": 4.64,
       "chunks": [
         {
-          "en": "Mom's dress, made smaller for a servant girl…",
-          "km": "រ៉ូបរបស់ម៉ាក់ កែឱ្យតូចសម្រាប់ក្មេងស្រីបម្រើ…",
+          "en": "Mom's dress… made smaller, in a rush.",
+          "km": "រ៉ូបរបស់ម៉ាក់… គេកែឱ្យតូចទាំងប្រញាប់។",
           "at": 0.0
         },
         {
-          "en": "Her name's scratched out. Only “Ch” is left.",
-          "km": "ឈ្មោះនាងត្រូវគូសចោល… នៅសល់តែ «ច»។",
-          "at": 2.73
+          "en": "Why? Who was it for?",
+          "km": "ហេតុអី? ឱ្យអ្នកណាស្លៀក?",
+          "at": 2.09
         }
       ]
     },
@@ -2160,6 +2275,30 @@
           "en": "and told me she went home.",
           "km": "ហើយប្រាប់ខ្ញុំថា បងទៅស្រុកវិញ។",
           "at": 1.54
+        }
+      ]
+    },
+    {
+      "id": "E1-CH-ONE-TWELVE",
+      "asset": "vo_village_km_E1-CH-ONE-TWELVE",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "en": "One-twelve… the hour on the hall clock. Uncle Sok always knew.",
+      "km": "ម៉ោងមួយដប់ពីរ… ម៉ោងដូចនាឡិកានៅសាល។ ពូសុខដឹងតាំងពីដើមមក។",
+      "clip": 4.15,
+      "seconds": 4.4,
+      "chunks": [
+        {
+          "en": "One-twelve… the hour on the hall clock.",
+          "km": "ម៉ោងមួយដប់ពីរ… ម៉ោងដូចនាឡិកានៅសាល។",
+          "at": 0.0
+        },
+        {
+          "en": "Uncle Sok always knew.",
+          "km": "ពូសុខដឹងតាំងពីដើមមក។",
+          "at": 2.89
         }
       ]
     },

@@ -1,3 +1,5 @@
+import { LETTERS } from "@/episodes/ep1/data/letters";
+import { paperSheet, paperWidth } from "@/ui/diegetic/paperProp";
 import type { Scene } from "@babylonjs/core/scene";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
@@ -31,6 +33,9 @@ export interface SokWallClueProp {
   readonly spec: SokWallClueSpec;
   readonly mesh: Mesh;
 }
+
+/** The hidden journal's pages, the shape of the sheet Sora then holds. */
+const JOURNAL_PAGE = { width: 0.22, height: 0.22 / paperWidth(1) };
 
 /** Close-up Study Props: 1928 His Master's Voice acoustic gramophone & Sok's hidden wall journal. */
 export class SokRoomModels {
@@ -243,18 +248,14 @@ export class SokRoomModels {
       sheet.parent = this.papers;
       sheet.position.set(((k % 3) - 1) * 0.002, -0.05, -0.006 + k * 0.0012);
     }
-    const script = this.pbrTex("journal_ink", "sok_journal_a_bc", "paper_fiber_n", {
-      albedoHex: "#cfc4ae",
-      roughness: 0.94,
-      metallic: 0.0,
-      bumpLevel: 0.85,
-      clamp: true,
+    const face = paperSheet(scene, "sok_journal_handwriting", LETTERS.journalWall, {
+      height: JOURNAL_PAGE.height * 0.98,
+      relief: 0.4,
     });
-    const face = CreatePlane("sok_journal_handwriting", { width: 0.214, height: 0.327 }, scene);
     face.parent = this.papers;
-    face.position.set(0, -0.05, 0.008);
-    face.rotation.y = Math.PI;
-    face.material = script;
+    face.position.set(0, -0.05, 0.0055);
+    // Stood up against the wall, its written side to the room.
+    face.rotation.set(-Math.PI / 2, Math.PI, 0);
     this.meshes.push(face);
     this.tube(
       this.papers,
@@ -768,8 +769,8 @@ export class SokRoomModels {
         const v = y / ny;
         const edge = Math.abs(u - 0.5) * 2;
         p.push(
-          (u - 0.5) * 0.22,
-          (v - 0.5) * 0.34,
+          (u - 0.5) * JOURNAL_PAGE.width,
+          (v - 0.5) * JOURNAL_PAGE.height,
           0.002 * edge ** 3 * Math.sin(v * 9 + layer) + 0.001 * Math.sin(u * 6),
         );
         uv.push(u, 1 - v);

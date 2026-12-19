@@ -640,8 +640,8 @@ async function run() {
     assert(!game.inventory.has("bronze_token"), "seal consumes token");
     await wait(() => act.resolution.active, "dawn begins");
     await button("Wait for Vuthy");
+    await button("Fold the note");
     await button("Leave him a page");
-    await button("Sit by the coffin");
     await button("Open the map");
     await button("Close the map");
     await button("Open the notebook");

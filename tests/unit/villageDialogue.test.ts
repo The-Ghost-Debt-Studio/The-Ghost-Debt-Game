@@ -162,7 +162,7 @@ describe("Episode 1 Village dialogue catalog", () => {
   const lines = Object.values(VILLAGE_DIALOGUE);
 
   it("ships complete bilingual copy with synced audio assets for every voiced village line", () => {
-    expect(lines.length).toBe(109);
+    expect(lines.length).toBe(115);
     for (const removed of [
       "E1-A1-02-HOME",
       "E1-S0-NOODLE",
@@ -240,7 +240,7 @@ describe("Episode 1 Village dialogue catalog", () => {
   it("voices every village line with Vuthy reporting on the phone (zero Mak Yey voice lines)", () => {
     expect(lines.filter((line) => !isVoiced(line))).toEqual([]);
     expect(lines.filter((line) => (line.speaker as string) === "Yay Mey · Phone")).toEqual([]);
-    expect(lines.filter((line) => line.speaker === "Vuthy · Phone").length).toBe(10);
+    expect(lines.filter((line) => line.speaker === "Vuthy · Phone").length).toBe(11);
   });
 
   it("keeps Sok's gramophone English chunks aligned with SOK_RECORDING", () => {

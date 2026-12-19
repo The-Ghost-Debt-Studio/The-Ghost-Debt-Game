@@ -5,6 +5,9 @@ import "./resolution.css";
 import { setControlText } from "./controlText";
 import { LOGO, language, t } from "@/data/strings";
 
+const textureUrl = (name: string) =>
+  `${import.meta.env.BASE_URL}assets/ep1/village-brands/${name}.webp`;
+
 /** Accessible paper overlays: translated slip, seal map, and Sora's closing spread. */
 export class ResolutionView {
   private static nextId = 0;
@@ -76,14 +79,24 @@ export class ResolutionView {
       }),
     );
   }
-  async slip(): Promise<void> {
+  /** Sok's note. `onNames` runs once the names are in front of her. */
+  async slip(onNames?: () => void): Promise<void> {
     const action = this.show(
       t("resolution.slip.title"),
-      [t("resolution.slip.body")],
+      [t("resolution.slip.body"), t("resolution.slip.names")],
       [t("resolution.slip.button")],
     );
+    // The sheet itself is a picture (tools/build-ending-papers.mjs); its names stay as text
+    // for screen readers.
     const names = document.createElement("div");
-    names.className = "resolution-names resolution-slip-card";
+    names.className = "resolution-note";
+    const sheet = document.createElement("img");
+    sheet.src = textureUrl(`sok_names_note_${language === "km" ? "km" : "en"}`);
+    sheet.alt = "";
+    sheet.width = 1400;
+    sheet.height = 1160;
+    const list = document.createElement("div");
+    list.className = "ui-visually-hidden";
     const paidNames =
       language === "km"
         ? ["១. ជា (Chea) · ១៩១០", "២. ឈុន (Chhun) · ១៩១១", "៣. កញ្ញា (Kanha) · ១៩២០"]
@@ -91,12 +104,16 @@ export class ResolutionView {
     for (const name of paidNames) {
       const line = document.createElement("s");
       line.textContent = name;
-      names.append(line);
+      list.append(line);
     }
+    // The fourth name: one nobody can read any more, and hers written over it.
     const sora = document.createElement("strong");
     sora.textContent = language === "km" ? "៤. សូរ៉ា (Sora)" : "4. Sora";
-    names.append(sora);
+    list.append(sora);
+    names.append(sheet, list);
+    this.panel.querySelector(".resolution-paper")!.classList.add("resolution-paper-note");
     this.content.append(names);
+    onNames?.();
     await action;
   }
   async map(): Promise<void> {
@@ -108,48 +125,26 @@ export class ResolutionView {
     const map = document.createElement("div");
     map.className = "resolution-map";
 
-    // High-resolution 1931 Kampong Speu parchment river survey map with animated seeping bloodstain
-    // blooming organically onto Seal II (Village Pagoda · វត្តភូមិ at 544, 584 of 1536×1152).
+    // The folded 1931 survey map, with blood soaking out from the village pagoda
+    // (544, 584 on its 1536 × 1152 units; both made by tools/build-ending-papers.mjs).
     const frame = document.createElement("div");
     frame.className = "resolution-map-parchment";
+    const sheet = document.createElement("div");
+    sheet.className = "resolution-map-sheet";
+    sheet.style.setProperty("--map-mask", `url("${textureUrl("sok_seal_map_mask")}")`);
 
     const img = document.createElement("img");
-    img.src = `${import.meta.env.BASE_URL}assets/ep1/village-brands/sok_seal_map_bc.webp`;
+    img.src = textureUrl("sok_seal_map_bc");
     img.alt = t("resolution.map.label");
     img.className = "resolution-map-img";
-    frame.append(img);
 
-    const bleedOverlay = document.createElement("div");
-    bleedOverlay.className = "resolution-map-overlay";
-    bleedOverlay.innerHTML = `<svg viewBox="0 0 1536 1152" role="img" aria-label="${t("resolution.map.label")}">
-      <defs>
-        <filter id="resBloodBleed" x="-40%" y="-40%" width="180%" height="180%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.028" numOctaves="4" seed="7" result="noise"/>
-          <feDisplacementMap in="SourceGraphic" in2="noise" scale="34" xChannelSelector="R" yChannelSelector="G"/>
-        </filter>
-        <radialGradient id="resBloodCore" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#3c0503" stop-opacity="0.92"/>
-          <stop offset="46%" stop-color="#680c08" stop-opacity="0.72"/>
-          <stop offset="76%" stop-color="#7c140e" stop-opacity="0.34"/>
-          <stop offset="100%" stop-color="#7c140e" stop-opacity="0"/>
-        </radialGradient>
-        <radialGradient id="resBloodHalo" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#5c0b07" stop-opacity="0.56"/>
-          <stop offset="68%" stop-color="#781610" stop-opacity="0.22"/>
-          <stop offset="100%" stop-color="#781610" stop-opacity="0"/>
-        </radialGradient>
-      </defs>
-      <!-- Seeping organic dark crimson blood bloom darkening Seal II (Village Pagoda) -->
-      <g filter="url(#resBloodBleed)">
-        <circle class="res-blood-outer" cx="544" cy="584" r="146" fill="url(#resBloodHalo)"/>
-        <circle class="res-blood-inner" cx="544" cy="584" r="96" fill="url(#resBloodCore)"/>
-        <circle class="res-blood-drop" cx="486" cy="642" r="32" fill="url(#resBloodCore)"/>
-        <circle class="res-blood-drop" cx="614" cy="542" r="24" fill="url(#resBloodCore)"/>
-      </g>
-      <!-- Subtle glowing target ring around the Village Pagoda -->
-      <circle cx="544" cy="584" r="64" fill="none" stroke="#a61e16" stroke-width="4" stroke-dasharray="14 8" opacity="0.85"/>
-    </svg>`;
-    frame.append(bleedOverlay);
+    const blood = document.createElement("img");
+    blood.src = textureUrl("sok_seal_map_blood");
+    blood.alt = "";
+    blood.className = "resolution-map-blood";
+    sheet.append(img, blood);
+    frame.append(sheet);
+    this.panel.querySelector(".resolution-paper")!.classList.add("resolution-paper-map");
 
     const caption = document.createElement("p");
     caption.className = "resolution-map-caption";

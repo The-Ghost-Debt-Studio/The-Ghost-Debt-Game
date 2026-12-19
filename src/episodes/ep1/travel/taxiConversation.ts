@@ -49,7 +49,7 @@ export const TAXI_CONVERSATION: readonly TaxiLine[] = [
   {
     at: 6.7,
     speaker: "Sora",
-    text: "My brother sounded so scared… I have to get to Uncle Sok's tonight.",
+    text: "My cousin sounded so scared… I have to get to Uncle Sok's tonight.",
     km: "ចាសពូ… មិញបងវុទ្ធីខលមក ដូចភ័យណាស់។ ខ្ញុំត្រូវទៅផ្ទះពូសុខយប់ហ្នឹងហ្មង។",
     seconds: 4.65,
     voice: 1,

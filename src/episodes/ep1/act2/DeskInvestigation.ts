@@ -1,3 +1,4 @@
+import { LETTERS } from "@/episodes/ep1/data/letters";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -15,7 +16,7 @@ import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../dat
 import { DocumentReader } from "@/ui/html/DocumentReader";
 import { DeskProgress } from "./DeskProgress";
 import type { DeskModels } from "./DeskModels";
-import { JOURNAL_B, FAILING_LAMPS } from "../data/desk";
+import { FAILING_LAMPS } from "../data/desk";
 import { drawerOpen, pickUp } from "../audio/prologueSounds";
 import { branchSnap, breathOut } from "@/audio/sounds/nightSounds";
 import { boardCreak, seededRandom } from "@/audio/synth";
@@ -24,10 +25,7 @@ import { inFuneralRoom } from "../data/funeral";
 /** Altar key → locked desk → final instructions → ash / portrait → CP4. */
 export class DeskInvestigation {
   readonly progress: DeskProgress;
-  readonly reader = new DocumentReader(JOURNAL_B, {
-    en: "Uncle Sok’s Last Notes",
-    km: "កំណត់ត្រាចុងក្រោយរបស់ពូសុខ",
-  });
+  readonly reader = new DocumentReader(LETTERS.journalDesk.pages, LETTERS.journalDesk.label);
   private readonly sounds = new Map<string, StaticSound>();
   private readonly entries: string[] = [];
   private savingIn = 10;
@@ -254,7 +252,10 @@ export class DeskInvestigation {
         g.cutscene = false;
         g.gated.holdStill = false;
         g.gated.holdLook = false;
-        if (this.reader.pageIndex === JOURNAL_B.length - 1 && this.progress.readJournal()) {
+        if (
+          this.reader.pageIndex === LETTERS.journalDesk.pages.length - 1 &&
+          this.progress.readJournal()
+        ) {
           this.remember("SB-06");
           this.remember("SB-A2-07");
           this.say("E1-A2-07-PLAN");

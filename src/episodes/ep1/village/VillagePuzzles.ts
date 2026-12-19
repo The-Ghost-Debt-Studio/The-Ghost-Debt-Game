@@ -1,3 +1,4 @@
+import { LETTERS } from "@/episodes/ep1/data/letters";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -13,7 +14,6 @@ import type { VillageSayOptions, VillageVoice } from "../audio/VillageVoice";
 import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 import {
   PUZZLE_SPOTS,
-  WARD_GUIDE_DOC,
   WARD_STATIONS,
   WellMechanism,
   CLOCK_TARGET,
@@ -67,10 +67,10 @@ const HALL_BOARDS = "M_ep1_colonial_room_boards.001";
 export class VillagePuzzles {
   readonly well = new WellMechanism();
   private readonly ui = new VillagePuzzleUi();
-  private readonly wardGuideReader = new DocumentReader(WARD_GUIDE_DOC, {
-    en: "Monks’ Offering Note",
-    km: "កំណត់ត្រាការពាររបងរបស់លោកសង្ឃ",
-  });
+  private readonly wardGuideReader = new DocumentReader(
+    LETTERS.wardGuide.pages,
+    LETTERS.wardGuide.label,
+  );
   private lockScreen: GateLockScreen | null = null;
   private readonly models: VillagePuzzleModels;
   private readonly nodes: TransformNode[] = [];
@@ -625,7 +625,7 @@ export class VillagePuzzles {
       const top = monksTable.getBoundingInfo().boundingBox.maximumWorld.y;
       if (Number.isFinite(top) && top > 0.3 && top < 1.2) monksTopY = top + 0.003;
     }
-    addPropAt("interact_ward_guide_note", wnx, monksTopY, wnz, 0.22, (root) =>
+    addPropAt("interact_ward_guide_note", wnx, monksTopY, wnz, 0.08, (root) =>
       this.models.buildWardGuideNote(root),
     );
 

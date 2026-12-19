@@ -1,3 +1,5 @@
+import { LETTERS } from "@/episodes/ep1/data/letters";
+import { paperSheet } from "@/ui/diegetic/paperProp";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -2272,75 +2274,13 @@ export class VillagePuzzleModels {
       this.uvBox(root, "torn_crate", [0.54, 0.34, 0.44], [0, 0.17, 0], teak, undefined, 0.45);
     }
 
-    const pageMat = new PBRMaterial(`M_vp_torn_betel_half_${this.serial++}`, this.scene);
-    const pageTex = new Texture(
-      villageBrandTextureUrl("kanha_torn_half_real"),
-      this.scene,
-      false,
-      false,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    pageTex.wrapU = Texture.CLAMP_ADDRESSMODE;
-    pageTex.wrapV = Texture.CLAMP_ADDRESSMODE;
-    pageTex.anisotropicFilteringLevel = 4;
-    const bumpTex = new Texture(
-      villageBrandTextureUrl("paper_fiber_n"),
-      this.scene,
-      false,
-      false,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    bumpTex.level = 0.85;
-    this.externalTextures.push(pageTex, bumpTex);
-    pageMat.albedoTexture = pageTex;
-    pageMat.bumpTexture = bumpTex;
-    pageMat.albedoColor = new Color3(0.84, 0.81, 0.76);
-    pageMat.roughness = 0.94;
-    pageMat.metallic = 0.0;
-    pageMat.backFaceCulling = false;
-    pageMat.twoSidedLighting = true;
-    pageMat.maxSimultaneousLights = 8;
-    this.mats.set(`torn_betel_half_${this.serial}`, pageMat);
-
-    // Sculpted creased paper mesh with subtly curled damp corners resting naturally on the crate
-    const nx = 10;
-    const nz = 12;
-    const w = 0.28;
-    const d = 0.34;
-    const positions: number[] = [];
-    const indices: number[] = [];
-    const uvs: number[] = [];
-    for (let iz = 0; iz <= nz; iz++) {
-      const v = iz / nz;
-      for (let ix = 0; ix <= nx; ix++) {
-        const u = ix / nx;
-        const x = (u - 0.5) * w;
-        const z = (v - 0.5) * d;
-        const edgeX = Math.abs(u - 0.5) * 2;
-        const edgeZ = Math.abs(v - 0.5) * 2;
-        const cornerCurl = Math.pow(edgeX * edgeZ, 2.2) * 0.008;
-        const foldCrease = Math.exp(-Math.pow((v - 0.52) / 0.07, 2)) * 0.0028;
-        const ripple = Math.sin(u * 9 + v * 5) * 0.0009;
-        positions.push(x, cornerCurl + foldCrease + ripple, z);
-        uvs.push(u, 1 - v);
-        if (ix < nx && iz < nz) {
-          const k = iz * (nx + 1) + ix;
-          indices.push(k, k + 1, k + nx + 1, k + 1, k + nx + 2, k + nx + 1);
-        }
-      }
-    }
-    const normals: number[] = [];
-    VertexData.ComputeNormals(positions, indices, normals);
-    const vd = new VertexData();
-    vd.positions = positions;
-    vd.indices = indices;
-    vd.normals = normals;
-    vd.uvs = uvs;
-    const sheet = new Mesh(`torn_kanha_page_${this.serial++}`, this.scene);
-    vd.applyToMesh(sheet);
+    const sheet = paperSheet(this.scene, `torn_kanha_page_${this.serial++}`, LETTERS.tornDrawing, {
+      height: 0.34,
+      relief: 1.4,
+    });
+    this.keepPaper(sheet);
     sheet.position.set(0, pageY, 0);
     sheet.rotation.y = -0.22;
-    sheet.material = pageMat;
     sheet.parent = root;
 
     const hit = this.box(root, "torn_drawing_hit", [0.6, 0.55, 0.5], [0, pageY, 0], teak);
@@ -2348,239 +2288,25 @@ export class VillagePuzzleModels {
     mergeRigidHierarchy(root);
   }
 
+  /** Frees a painted sheet's material with the rest of the village's. */
+  private keepPaper(sheet: Mesh): PBRMaterial {
+    const material = sheet.material as PBRMaterial;
+    this.mats.set(sheet.name, material);
+    return material;
+  }
+
   /** Realistic aged handmade Khmer temple offering note left by the monks on the funeral table. */
   buildWardGuideNote(root: TransformNode): void {
-    const W = 1024;
-    const H = 1280;
-    const tex = new DynamicTexture(
-      `T_vp_ward_guide_note_${this.serial++}`,
-      { width: W, height: H },
+    const sheet = paperSheet(
       this.scene,
-      true,
+      `ward_guide_note_sheet_${this.serial++}`,
+      LETTERS.wardGuide,
+      { height: 0.25, relief: 1.1 },
     );
-    const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
-
-    // 1. Aged handmade Cambodian mulberry-bark temple paper with warm organic patina
-    const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, "#eadab4");
-    bg.addColorStop(0.45, "#dfd0a6");
-    bg.addColorStop(0.82, "#d1bc8d");
-    bg.addColorStop(1, "#bfa574");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
-    // Deterministic mulberry fibers, subtle age foxing spots, & warm incense-ash speckles
-    let seed = 884217;
-    const nextRand = () => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
-    for (let i = 0; i < 1100; i++) {
-      const fx = nextRand() * W;
-      const fy = nextRand() * H;
-      const fl = 14 + nextRand() * 44;
-      const fa = (nextRand() - 0.5) * 0.55;
-      ctx.strokeStyle = nextRand() > 0.45 ? "rgba(128, 96, 56, 0.10)" : "rgba(255, 248, 228, 0.14)";
-      ctx.lineWidth = 1 + nextRand() * 1.4;
-      ctx.beginPath();
-      ctx.moveTo(fx, fy);
-      ctx.lineTo(fx + Math.cos(fa) * fl, fy + Math.sin(fa) * fl);
-      ctx.stroke();
-    }
-    for (let i = 0; i < 140; i++) {
-      ctx.fillStyle = `rgba(${95 + Math.floor(nextRand() * 40)}, ${64 + Math.floor(nextRand() * 28)}, 32, ${0.05 + nextRand() * 0.12})`;
-      ctx.beginPath();
-      ctx.arc(nextRand() * W, nextRand() * H, 2 + nextRand() * 9, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Warm aged edge vignette & subtle beeswax stain in the bottom-left corner
-    const edgeVig = ctx.createRadialGradient(
-      W * 0.5,
-      H * 0.5,
-      W * 0.34,
-      W * 0.5,
-      H * 0.5,
-      H * 0.72,
-    );
-    edgeVig.addColorStop(0, "rgba(105, 72, 34, 0)");
-    edgeVig.addColorStop(1, "rgba(96, 62, 28, 0.28)");
-    ctx.fillStyle = edgeVig;
-    ctx.fillRect(0, 0, W, H);
-    const wax = ctx.createRadialGradient(185, 1085, 8, 185, 1085, 86);
-    wax.addColorStop(0, "rgba(164, 118, 52, 0.28)");
-    wax.addColorStop(1, "rgba(164, 118, 52, 0)");
-    ctx.fillStyle = wax;
-    ctx.fillRect(90, 990, 190, 190);
-
-    // 2. Crisp traditional Khmer double-ruled frame with subtle diamond corner ornaments (no circles)
-    ctx.strokeStyle = "rgba(86, 54, 28, 0.55)";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(48, 48, W - 96, H - 96);
-    ctx.lineWidth = 2;
-    ctx.strokeRect(66, 66, W - 132, H - 132);
-    ctx.fillStyle = "rgba(116, 48, 30, 0.65)";
-    for (const [dx, dy] of [
-      [66, 66],
-      [W - 66, 66],
-      [66, H - 66],
-      [W - 66, H - 66],
-    ] as const) {
-      ctx.beginPath();
-      ctx.moveTo(dx, dy - 12);
-      ctx.lineTo(dx + 12, dy);
-      ctx.lineTo(dx, dy + 12);
-      ctx.lineTo(dx - 12, dy);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // 3. Soft 3D-shaded horizontal fold crease across the middle of the paper
-    const fold = ctx.createLinearGradient(0, H * 0.485, 0, H * 0.515);
-    fold.addColorStop(0, "rgba(62, 38, 18, 0)");
-    fold.addColorStop(0.45, "rgba(62, 38, 18, 0.24)");
-    fold.addColorStop(0.55, "rgba(255, 246, 224, 0.28)");
-    fold.addColorStop(1, "rgba(62, 38, 18, 0)");
-    ctx.fillStyle = fold;
-    ctx.fillRect(32, H * 0.485, W - 64, H * 0.03);
-
-    // 4. Temple calligraphy header (Khmer + simple English subtitle) with ornate rule
-    ctx.textAlign = "center";
-    ctx.fillStyle = "rgba(128, 38, 28, 0.88)";
-    ctx.font = "bold 46px Georgia, serif";
-    ctx.fillText("កំណត់ត្រាតង្វាយ · លោកសង្ឃ", W * 0.5, 160);
-    ctx.fillStyle = "rgba(44, 28, 16, 0.9)";
-    ctx.font = "bold 42px Georgia, serif";
-    ctx.fillText("YARD SHRINE OFFERINGS", W * 0.5, 226);
-
-    ctx.strokeStyle = "rgba(92, 56, 30, 0.48)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(120, 266);
-    ctx.lineTo(W - 120, 266);
-    ctx.stroke();
-
-    // 5. Neat three-row shrine offering ledger with delicate ink dividers and vermilion incense sticks
-    ctx.textAlign = "left";
-    const rows: [string, string, string, number][] = [
-      ["1. Neak Ta Shrine", "Offer: Well Water", "3 incense sticks", 3],
-      ["2. Family Stupas", "Offer: White Thread", "3 incense sticks", 3],
-      ["3. Old Burnt Stove", "Offer: Marigold Flowers", "1 incense stick", 1],
-    ];
-    rows.forEach(([place, offering, countLabel, sticks], i) => {
-      const y = 374 + i * 246;
-      if (i > 0) {
-        ctx.strokeStyle = "rgba(96, 62, 34, 0.26)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(116, y - 82);
-        ctx.lineTo(W - 116, y - 82);
-        ctx.stroke();
-      }
-      ctx.fillStyle = "rgba(34, 21, 12, 0.92)";
-      ctx.font = "bold 44px Georgia, serif";
-      ctx.fillText(place, 120, y);
-
-      ctx.fillStyle = "rgba(62, 40, 22, 0.86)";
-      ctx.font = "36px Georgia, serif";
-      ctx.fillText(offering, 152, y + 58);
-
-      ctx.fillStyle = "rgba(132, 40, 28, 0.82)";
-      ctx.font = "italic 30px Georgia, serif";
-      ctx.fillText(countLabel, 152, y + 108);
-
-      // Crisp hand-drawn incense sticks with bamboo stems & glowing tips on the right
-      for (let s = 0; s < sticks; s++) {
-        const sx = 768 + s * 34;
-        // Dark sandalwood coat
-        ctx.strokeStyle = "rgba(64, 38, 22, 0.88)";
-        ctx.lineWidth = 8;
-        ctx.beginPath();
-        ctx.moveTo(sx, y - 26);
-        ctx.lineTo(sx, y + 66);
-        ctx.stroke();
-        // Vermilion bamboo lower stem
-        ctx.strokeStyle = "rgba(154, 42, 30, 0.88)";
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(sx, y + 66);
-        ctx.lineTo(sx, y + 108);
-        ctx.stroke();
-        // Faint ash tip mark
-        ctx.fillStyle = "rgba(176, 64, 36, 0.9)";
-        ctx.fillRect(sx - 4, y - 34, 8, 10);
-      }
-    });
-
-    // Footer monk reminder line
-    ctx.textAlign = "center";
-    ctx.fillStyle = "rgba(72, 46, 26, 0.74)";
-    ctx.font = "italic 30px Georgia, serif";
-    ctx.fillText(
-      "Light the right count at all three shrines to keep the yard calm.",
-      W * 0.5,
-      1152,
-    );
-
-    tex.update();
-    this.externalTextures.push(tex);
-
-    const pageMat = new PBRMaterial(`M_vp_ward_guide_note_${this.serial++}`, this.scene);
-    const bumpTex = new Texture(
-      villageBrandTextureUrl("paper_fiber_n"),
-      this.scene,
-      false,
-      false,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    bumpTex.level = 1.05;
-    this.externalTextures.push(bumpTex);
-    pageMat.albedoTexture = tex;
-    pageMat.bumpTexture = bumpTex;
-    pageMat.albedoColor = new Color3(0.95, 0.91, 0.84);
-    pageMat.roughness = 0.9;
-    pageMat.metallic = 0.0;
-    pageMat.backFaceCulling = false;
-    pageMat.twoSidedLighting = true;
-    pageMat.maxSimultaneousLights = 8;
-    this.mats.set(`ward_guide_note_${this.serial}`, pageMat);
-
-    // Gently creased folded temple sheet resting cleanly on the red silk monks' table
-    const nx = 8;
-    const nz = 10;
-    const w = 0.2;
-    const d = 0.25;
-    const positions: number[] = [];
-    const indices: number[] = [];
-    const uvs: number[] = [];
-    for (let iz = 0; iz <= nz; iz++) {
-      const v = iz / nz;
-      for (let ix = 0; ix <= nx; ix++) {
-        const u = ix / nx;
-        const x = (u - 0.5) * w;
-        const z = (v - 0.5) * d;
-        const edgeX = Math.abs(u - 0.5) * 2;
-        const edgeZ = Math.abs(v - 0.5) * 2;
-        const cornerCurl = Math.pow(edgeX * edgeZ, 2.2) * 0.0045;
-        const foldCrease = Math.exp(-Math.pow((v - 0.5) / 0.07, 2)) * 0.0022;
-        positions.push(x, cornerCurl + foldCrease, z);
-        uvs.push(u, 1 - v);
-        if (ix < nx && iz < nz) {
-          const k = iz * (nx + 1) + ix;
-          indices.push(k, k + 1, k + nx + 1, k + 1, k + nx + 2, k + nx + 1);
-        }
-      }
-    }
-    const normals: number[] = [];
-    VertexData.ComputeNormals(positions, indices, normals);
-    const vd = new VertexData();
-    vd.positions = positions;
-    vd.indices = indices;
-    vd.normals = normals;
-    vd.uvs = uvs;
-    const sheet = new Mesh(`ward_guide_note_sheet_${this.serial++}`, this.scene);
-    vd.applyToMesh(sheet);
-    sheet.position.set(0, 0.002, 0);
-    sheet.material = pageMat;
+    const pageMat = this.keepPaper(sheet);
+    sheet.position.y = 0.001;
+    // Turned to the mat before the table.
+    sheet.rotation.y = Math.PI;
     sheet.parent = root;
 
     const hit = this.box(root, "ward_guide_note_hit", [0.36, 0.26, 0.38], [0, 0.08, 0], pageMat);
