@@ -63,7 +63,16 @@ const PLANTS: Record<TaxiPlantKind, { node: string; flex: number }> = {
   grass: { node: "tpl_grass_clump", flex: 1 },
 };
 const FAR_CARDS = "tpl_far_cards";
-const PLANT_NODES = new Set([FAR_CARDS, ...Object.values(PLANTS).map((p) => p.node)]);
+/** The village's rice field, taken for its materials: ripe rice, dried mud and banks (taxiPaddies.ts). */
+const PADDY_NODES = ["paddy_rice_ripe_1_-1.001", "paddy_floor_31", "paddy_bund_0"];
+/** One of the scarecrows of its fields (taxiScarecrows.ts). */
+const SCARECROW = "tingmong_5";
+const PLANT_NODES = new Set([
+  FAR_CARDS,
+  SCARECROW,
+  ...PADDY_NODES,
+  ...Object.values(PLANTS).map((p) => p.node),
+]);
 export const isVillagePlantNode = (name: string): boolean => PLANT_NODES.has(name);
 
 const UNDERGROWTH: ReadonlySet<TaxiPlantKind> = new Set<TaxiPlantKind>([
@@ -118,24 +127,47 @@ const SHOPS: readonly [number, number][] = [
   [-1, 117.6],
   [1, 136.3],
 ];
-/** Sugar palms placed by hand where the fields are seen between the shops: (lateral, along). */
-const HERO_PALMS: readonly [number, number][] = [
-  [9.2, 41],
-  [12.8, 44.5],
-  [-9.6, 26.5],
-  [10.4, 52],
-  [-10.2, 62.5],
-  [9.8, 76],
-  [-11, 96],
-  [10.5, 114],
+/**
+ * Sugar palms placed by hand on the fields' dikes, in the gaps between the shops: (lateral, along,
+ * scale). The near ones are young, so that their heads are seen from the car and not only trunks.
+ */
+const FIELD_PALMS: readonly (readonly [number, number, number])[] = [
+  // Sora's side: before the first shop, then between each pair.
+  [10.6, 4.5, 0.33],
+  [19.4, 8, 0.52],
+  [20.1, 14.5, 0.46],
+  [12.4, 46, 0.36],
+  [19.8, 36, 0.56],
+  [19.3, 43.5, 0.95],
+  [19.5, 52.5, 0.48],
+  [13.2, 73.4, 0.38],
+  [19.7, 78, 0.6],
+  [20.2, 86.5, 0.5],
+  [19.4, 90.5, 1.02],
+  [11.8, 106.8, 0.34],
+  [19.9, 112, 0.55],
+  [19.5, 121, 0.47],
+  [19.6, 126, 0.9],
+  // The driver's side.
+  [-11.2, 19.9, 0.35],
+  [-16.5, 25, 0.5],
+  [-16.1, 34, 0.42],
+  [-11.6, 53.8, 0.34],
+  [-16.4, 59, 0.52],
+  [-16.2, 70.5, 0.94],
+  [-12.8, 89.2, 0.37],
+  [-16.5, 95, 0.46],
+  [-16, 107, 0.56],
+  [-12.5, 124.2, 0.35],
+  [-16.4, 130, 0.5],
 ];
 /** The farmhouses out in the fields: their yards' middles, and the yards' reach. */
-const HOUSES: readonly [number, number][] = [
+export const TAXI_HOUSES: readonly [number, number][] = [
   [-27.1, 89.9],
   [61.9, 36.8],
   [-78.1, 124.7],
 ];
-const HOUSE_YARD = 12.5;
+export const TAXI_HOUSE_YARD = 12.5;
 
 /** Is this spot in the open ground round the stupas? */
 export function inStupaField(lateral: number, along: number): boolean {
@@ -177,18 +209,24 @@ export function layoutTaxiForest(
   const paddy = TAXI_PADDY_WATER - 0.03;
 
   // The fields.
-  for (const [lateral, along] of HERO_PALMS)
-    plant("palm", lateral, along, paddy, between(0.95, 1.3), 0.6);
-  for (const side of [-1, 1]) {
-    for (let along = -6; along < TAXI_PADDY_END; along += between(10.5, 16.5)) {
-      const lateral = side * between(14, 34);
-      plant("palmFar", lateral, along, paddy, between(0.92, 1.36), 0.8);
+  for (const [lateral, along, scale] of FIELD_PALMS)
+    plant(Math.abs(lateral) < 13 ? "palm" : "palmFar", lateral, along, paddy, scale, 0.5);
+  // Further out, where a grown palm's head is under the top of the window, they stand in loose
+  // companies along the banks, as far as the fields go.
+  for (const side of [-1, 1])
+    for (let along = -70; along < TAXI_PADDY_END + 4; along += between(8, 15)) {
+      const middle = side * (44 + random() * 56);
+      const company = 1 + Math.floor(random() * 3);
+      for (let i = 0; i < company; i++)
+        plant(
+          "palmFar",
+          middle + between(-5, 5),
+          along + between(-6, 6),
+          paddy,
+          between(0.66, 1.08),
+          0.8,
+        );
     }
-    for (let along = 2; along < TAXI_PADDY_END; along += between(16, 24)) {
-      const lateral = side * between(8.5, 15);
-      plant("bananaFar", lateral, along, paddy, between(0.62, 0.85), 1.8);
-    }
-  }
   for (const [side, along] of SHOPS)
     for (const [dz, lateral, scale] of [
       [-5.6, 9.4, 0.7],
@@ -196,9 +234,9 @@ export function layoutTaxiForest(
       [0.9, 12.9, 0.84],
     ])
       plant("banana", side * lateral, along + dz, paddy, scale * between(0.92, 1.08), 0);
-  for (const [lateral, along] of HOUSES)
+  for (const [lateral, along] of TAXI_HOUSES)
     for (const turn of [0.6, 2.4, 4.3]) {
-      const out = HOUSE_YARD + 1;
+      const out = TAXI_HOUSE_YARD + 1;
       const [dl, dz] = [Math.cos(turn) * out, Math.sin(turn) * out];
       plant("palmFar", lateral + dl, along + dz, paddy, between(0.9, 1.15), 0);
       plant("bananaFar", lateral + dl * 0.98 + 2.4, along + dz + 1.5, paddy, 0.75, 0);
@@ -296,10 +334,11 @@ export function keepRoadOpen(plant: TaxiPlant, low: ArrayLike<number>): TaxiPlan
   return { ...plant, scale: plant.scale * 0.5 };
 }
 
-/** The village's plants copied out of its file, and the atlas of its far trees. */
+/** The village's plants and scarecrow copied out of its file, and the atlas of its far trees. */
 export interface TaxiForestSource {
   templates: ReadonlyMap<TaxiPlantKind, PlantTemplate>;
   farAtlas: Texture | null;
+  scarecrow: PlantTemplate | null;
 }
 
 /** The object a mesh belongs to: its ancestor just below the file's root. */
@@ -324,6 +363,8 @@ export function takeTaxiForest(container: AssetContainer): TaxiForestSource {
     if (template) templates.set(kind, template);
     else console.warn(`[TaxiForest] the village file has no ${name}`);
   }
+  const doll = byName.get(SCARECROW);
+  const scarecrow = doll ? capturePlant(doll) : null;
   const cards = byName.get(FAR_CARDS);
   const card = container.meshes.find((m) => m.material && placed(m) === cards)?.material;
   const atlas = card instanceof PBRMaterial ? card.albedoTexture : null;
@@ -332,7 +373,7 @@ export function takeTaxiForest(container: AssetContainer): TaxiForestSource {
   container.meshes = container.meshes.filter((mesh) => !mesh.isDisposed());
   for (const node of container.transformNodes.filter(spent)) node.dispose(true, false);
   container.transformNodes = container.transformNodes.filter((node) => !node.isDisposed());
-  return { templates, farAtlas: atlas instanceof Texture ? atlas : null };
+  return { templates, farAtlas: atlas instanceof Texture ? atlas : null, scarecrow };
 }
 
 /** Route cell (m) the plants are merged in: a draw call per material per cell. */

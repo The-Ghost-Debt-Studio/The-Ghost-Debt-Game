@@ -32,7 +32,7 @@ const SHOP_NODE =
 export const isVillageShopNode = (name: string): boolean => SHOP_NODE.test(name);
 
 /** How far off a piece of the roadside is still worth drawing (read by TaxiVisuals). */
-export type RoadsideReach = "goods" | "building" | "undergrowth";
+export type RoadsideReach = "goods" | "building" | "undergrowth" | "rice";
 export function roadsideReach(mesh: AbstractMesh): RoadsideReach | undefined {
   return (mesh.metadata as { roadsideReach?: RoadsideReach } | null)?.roadsideReach;
 }

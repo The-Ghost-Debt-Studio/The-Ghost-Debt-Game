@@ -26,6 +26,8 @@ const HAZE = {
   density: 0.036,
   /** Pitch-dark storm night ambient (linear RGB): only headlamps & lightning cut through. */
   ambient: [0.0022, 0.0034, 0.0052],
+  /** Over the open fields the haze holds a little of the sky, so that land fades pale, not black. */
+  openAmbient: [0.0042, 0.0062, 0.0092],
   heightFalloff: 0.22,
   /** Marched past the modelled trees into the far storm horizon. */
   maxDistance: 72,
@@ -369,16 +371,18 @@ export class TaxiMist {
       fog = g.pipeline.fog;
     // Open paddies keep crisp visibility to roadside shops & posters; jungle tunnel thickens into oppressive mist.
     const open = Math.min(1, Math.max(0, (TAXI_FOREST_START - 8 - distance) / 24)),
-      level = taxiMistLevel(t) * (1 - 0.32 * open * open * (3 - 2 * open));
+      fields = open * open * (3 - 2 * open),
+      level = taxiMistLevel(t),
+      haze = level * (1 - 0.66 * fields);
     // Storm lightning illuminates every raindrop and drifting mist bank cold silver-blue!
     const lit = flash * 0.085 * level;
-    const [r, gr, b] = HAZE.ambient;
+    const [r, gr, b] = HAZE.ambient.map((v, i) => v + HAZE.openAmbient[i] * fields);
     if (fog) {
-      fog.density = HAZE.density * level;
+      fog.density = HAZE.density * haze;
       fog.ambient.set(r + lit * 0.78, gr + lit * 0.88, b + lit);
       fog.mistStrength = 0.92 * level;
     } else {
-      g.scene.fogDensity = HAZE.density * 0.95 * level;
+      g.scene.fogDensity = HAZE.density * 0.95 * haze;
       g.scene.fogColor.set(r + lit * 0.78, gr + lit * 0.88, b + lit);
     }
     for (let i = 0; i < this.glow.length; i++) {

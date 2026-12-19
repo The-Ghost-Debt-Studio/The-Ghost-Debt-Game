@@ -29,6 +29,8 @@ export interface TaxiPerfBudget {
   readonly grassForestRows: number;
   readonly grassCullAhead: number;
   readonly grassReceiveShadows: boolean;
+  /** How closely the paddies' rice is planted, 1 as a farmer would. */
+  readonly riceDensity: number;
   /** Rear-view mirror RTT resolution and refresh cadence (frames). */
   readonly mirrorWidth: number;
   readonly mirrorHeight: number;
@@ -94,6 +96,7 @@ export function resolveTaxiPerfBudget(
       grassForestRows: 2,
       grassCullAhead: 46,
       grassReceiveShadows: false,
+      riceDensity: lowPhone ? 0.3 : 0.4,
       mirrorWidth: 256,
       mirrorHeight: 106,
       mirrorRateIdle: 5,
@@ -140,6 +143,7 @@ export function resolveTaxiPerfBudget(
       grassForestRows: 2,
       grassCullAhead: 56,
       grassReceiveShadows: false,
+      riceDensity: lowTab ? 0.45 : 0.6,
       mirrorWidth: 384,
       mirrorHeight: 160,
       mirrorRateIdle: 4,
@@ -186,6 +190,7 @@ export function resolveTaxiPerfBudget(
     grassForestRows: lowTier ? 2 : 3,
     grassCullAhead: lowTier ? 58 : 68,
     grassReceiveShadows: !lowTier,
+    riceDensity: lowTier ? 0.6 : isHigh ? 1 : 0.85,
     mirrorWidth: lowTier ? 384 : 512,
     mirrorHeight: lowTier ? 160 : 212,
     mirrorRateIdle: lowTier ? 4 : 3,

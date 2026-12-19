@@ -74,9 +74,17 @@ import { wearWhiteGhostLook } from "../entities/whiteGhostLook";
 import { taxiAnxietyLevel } from "./TaxiSoundscape";
 import { TaxiMist } from "./TaxiMist";
 import { foliageKind } from "@/render/FoliageWind";
-import type { PlantPart } from "@/render/plantCopies";
-import { buildTaxiForest, isVillagePlantNode, takeTaxiForest } from "./taxiForest";
+import type { PlantPart, PlantTemplate } from "@/render/plantCopies";
+import {
+  buildTaxiForest,
+  isVillagePlantNode,
+  takeTaxiForest,
+  type TaxiObstacle,
+} from "./taxiForest";
 import { buildTaxiFarForest } from "./taxiForestDepth";
+import { buildTaxiPaddies } from "./taxiPaddies";
+import { TaxiHorizon } from "./taxiHorizon";
+import { TaxiScarecrows, taxiScarecrowRoom } from "./taxiScarecrows";
 import { buildTaxiVillageShops, isVillageShopNode, roadsideReach } from "./taxiVillageShops";
 import { TaxiTallGrass } from "./TaxiTallGrass";
 import { ageTaxiCabin } from "./taxiCabinWear";
@@ -88,7 +96,7 @@ const MIRROR_ONLY = 0x10000000;
 /** The white-dress woman is built 1.62 m tall; the haunts are placed for a 1.58 m figure. */
 const TAXI_GHOST_SCALE = 1.58 / 1.62;
 /** Metres ahead that each kind of roadside piece is drawn, whatever the quality allows beyond. */
-const REACH_AHEAD = { goods: 40, building: 102, undergrowth: 54 } as const;
+const REACH_AHEAD = { goods: 40, building: 102, undergrowth: 54, rice: 96 } as const;
 /** Leaf materials the headlamps reach, graded to match ep1-refine's deep wet jungle palette. */
 const FOLIAGE_IN_THE_LAMPS =
   /^(M_forest_leaf|fern_02|shrub_02|M_bamboo_leaves|M_palm_fan|M_forest_grass|M_taxi_rice|banana_leef|M_ep1_flora_|M_flora_|M_paddy_rice_)/;
@@ -429,6 +437,8 @@ export class TaxiVisuals {
   private warming = false;
   private readonly wipers: TransformNode[] = [];
   private readonly sky: StormSky;
+  private readonly horizon: TaxiHorizon;
+  private readonly scarecrows: TaxiScarecrows;
   private readonly flash: DirectionalLight;
   private readonly rain: TaxiWeather;
   private readonly glass: TaxiRain;
@@ -489,6 +499,8 @@ export class TaxiVisuals {
     landscape: Mesh[],
     spiritAsset: AssetContainer,
     grassClump: PlantPart | null,
+    obstacles: readonly TaxiObstacle[],
+    scarecrow: PlantTemplate | null,
   ) {
     const scene = game.scene;
     const budget = resolveTaxiPerfBudget(game.device, game.preset.name);
@@ -500,7 +512,16 @@ export class TaxiVisuals {
     const forest: AbstractMesh[] = [
       ...landscape,
       ...buildTaxiFarForest(scene, route, game.wind, ground),
+      ...buildTaxiPaddies(
+        scene,
+        route,
+        game.wind,
+        [...obstacles, ...taxiScarecrowRoom()],
+        budget.riceDensity,
+      ),
     ];
+    this.scarecrows = new TaxiScarecrows(scene, route, scarecrow, budget.maxLightsRoad);
+    forest.push(...this.scarecrows.meshes);
     const horizonKeep =
       /(ground|track|laterite|wet_mud|puddle|ditch|paddy|rice|dike|forest_floor|far_forest|far_tree|stupa|palm|Wash_|Wahs_|sugar_palm|forest_leaf|wet_bark|sky)/i;
     for (const mesh of forest) {
@@ -623,6 +644,10 @@ export class TaxiVisuals {
     this.flash.diffuse.set(0.68, 0.78, 1);
     this.flash.intensity = 0;
     this.sky = new StormSky(scene);
+    // The dome stands at 50 m and hides what is behind it: out here the fields run on past that.
+    const skyRadius = budget.cameraMaxZ * 0.95;
+    this.sky.dome.scaling.setAll(skyRadius / 50);
+    this.horizon = new TaxiHorizon(scene, skyRadius);
     const roadReflection = new MirrorTexture(
       "taxi_standing_water_reflection",
       budget.roadReflectionSize,
@@ -658,7 +683,7 @@ export class TaxiVisuals {
     paddyReflection.mirrorPlane = new Plane(0, 1, 0, -TAXI_PADDY_WATER);
     paddyReflection.refreshRate = budget.paddyReflectionRate;
     (paddyReflection as unknown as { _currentRefreshId: number })._currentRefreshId = 3;
-    paddyReflection.level = 0.72;
+    paddyReflection.level = 2.2;
     if (budget.paddyReflectionBlur > 0) paddyReflection.blurKernel = budget.paddyReflectionBlur;
     paddyReflection.noPrePassRenderer = true;
     paddyReflection.renderParticles = false;
@@ -677,6 +702,7 @@ export class TaxiVisuals {
         return m.getBoundingInfo().boundingBox.minimumWorld.z < TAXI_FOREST_START + 30;
       }),
       this.sky.dome,
+      ...this.horizon.meshes,
     ];
     this.paddyReflection = paddyReflection;
     this.waterRipples = makeRainRippleNormals(scene);
@@ -1708,6 +1734,12 @@ export class TaxiVisuals {
     dropTransmission(scene, village);
     const forest = takeTaxiForest(village);
     village.addAllToScene();
+    // The file's few stalks of rice and its dikes give way to the village's fields (taxiPaddies.ts).
+    for (const mesh of roadside.meshes.filter(
+      (m) => m.material?.name.startsWith("M_paddy_rice_") || m.name.startsWith("taxi_paddy_dike"),
+    ))
+      mesh.dispose(true, false);
+    roadside.meshes = roadside.meshes.filter((m) => !m.isDisposed());
     const { root: route, landscape } = buildTaxiRoadside(roadside, scene);
     landscape.push(
       ...(await buildTaxiVillageShops(scene, village, decks, route, budget.maxLightsRoad)),
@@ -1729,7 +1761,16 @@ export class TaxiVisuals {
     // Phones and low-end machines keep the drawn blades: the scan has five times the triangles.
     const grass =
       game.preset.name === "low" ? null : (forest.templates.get("grass")?.parts[0] ?? null);
-    return new TaxiVisuals(game, cabinMeshes, route, landscape, spiritAsset, grass);
+    return new TaxiVisuals(
+      game,
+      cabinMeshes,
+      route,
+      landscape,
+      spiritAsset,
+      grass,
+      obstacles,
+      forest.scarecrow,
+    );
   }
   configure(): void {
     if (this.configured) return;
@@ -1883,6 +1924,8 @@ export class TaxiVisuals {
     this.cabinShopSweep.intensity = bestSweep * 0.54;
     this.cabinShopSweep.position.set(sweepSide * 1.05, 1.05, Math.max(-0.8, Math.min(1.1, sweepZ)));
     this.sky.update(flash, g.pipeline.main.imageProcessing.exposure, dt);
+    this.horizon.update(t, distance, this.route.rotation.y, flash);
+    this.scarecrows.update(dt, g.camera);
     for (const wiper of this.wipers) wiper.rotation.z = angle;
     this.glass.update(dt, angle, flash, power);
     this.waterRipples.uOffset = t * 0.011;
@@ -2384,6 +2427,8 @@ export class TaxiVisuals {
     this.rain.dispose();
     this.tallGrass.dispose();
     this.mist.dispose();
+    this.horizon.dispose();
+    this.scarecrows.dispose();
     this.khmerProps.dispose();
     this.dialTexture.dispose();
     this.waterRipples.dispose();

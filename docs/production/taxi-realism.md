@@ -304,3 +304,28 @@ The ride no longer has a forest or shops of its own. Both are the village's, rea
 - **Roadside file:** its old trees and shops are taken out of the packed GLB (16.7 MB to 8.4 MB) by `tools/travel/strip-taxi-roadside.mjs`, which `optimise-taxi.mjs` runs last. What is kept is copied byte for byte. The Blender source still holds them.
 
 Tests: `taxiForest.test.ts`, `taxiVillageShops.test.ts`, `glbSubset.test.ts`.
+
+## The village's rice fields along the road (December 18, 2026)
+
+The user asked for rice fields and palms between every pair of shops, side views that feel endless,
+and for the rice to be exactly the village's.
+
+- **Rice** (`taxiPaddies.ts`). The ride loads the village's own rice, dried mud and bank materials
+  from `ep1_area_village.glb` and lays them out by the recipe that planted the village
+  (`village_review.py` `rice`, `village_fields.py` `floors` and `bunds`): three crossed cards a hill,
+  0.27 m apart, plots of about 6.8 × 6.2 m between low banks, a patch here and there flattened by the
+  storms. Act I's settings for the rice (cut-off 0.34, roughness 0.72, specular 0.22) are repeated
+  there: change both together. Hills run to 33 m from the road, then rows of the same picture to
+  132 m. Unlike the village's, the rice sways with the roadside's wind. The flood now shows only by
+  the road and round the shops' stilts. The roadside file's own rice and dikes are dropped at load.
+- **Palms** (`taxiForest.ts`). Sugar palms stand on the banks in every gap between the shops, the near
+  ones small enough for their heads to show under the top of the window.
+- **Beyond the fields** (`taxiHorizon.ts`). The sky dome stood at 50 m and hid everything past it; it
+  now stands just inside the far plane. Two painted ranges of country (palms and dark houses at
+  318 m, forest and a chedi at 912 m) pass at the pace of their real distance, with sheet lightning
+  far off in slow swells and no thunder. The haze thins over the open fields (`TaxiMist.ts`).
+- **Scarecrows** (`taxiScarecrows.ts`). Seven of the village's Ting Mong stand with their backs to the
+  road. One that Sora has looked at faces the car once she has looked away; none is ever seen to move.
+
+Measured on the medium preset at 1080 × 810 (Apple GPU, frames timed one at a time to the end of the
+GPU's work): fields, horizon and scarecrows together add 1–4 ms a frame.
