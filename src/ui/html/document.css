@@ -16,11 +16,17 @@
   width: min(42rem, 100%);
   max-height: calc(100dvh - 2 * var(--ui-safe-bottom));
   overflow: hidden;
-  border: 1px solid var(--ui-paper-border);
-  border-radius: var(--ui-radius);
-  background: var(--ui-paper);
-  color: var(--ui-ink);
-  box-shadow: var(--ui-shadow);
+  border: 1px solid rgba(98, 72, 42, 0.72);
+  border-radius: 4px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 244, 214, 0.25), transparent 55%),
+    linear-gradient(168deg, #d7c5a1 0%, #c8b288 52%, #b59d70 100%);
+  color: #21150b;
+  box-shadow:
+    0 22px 60px rgba(0, 0, 0, 0.75),
+    inset 0 0 0 6px rgba(255, 248, 232, 0.14),
+    inset 0 0 0 7px rgba(82, 58, 32, 0.28),
+    inset 0 0 42px rgba(68, 44, 18, 0.24);
   font-size: var(--ui-reading);
 }
 .document-reader-overlay[hidden],

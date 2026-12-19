@@ -1,6 +1,9 @@
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
+import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
+import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
 import type { Game } from "@/core/Game";
 import type { Area } from "@/core/areaLoader";
 
@@ -17,15 +20,18 @@ const HINGE = new Vector3(-16.5, 0, -23.4);
 export class BarnGate {
   private readonly hinge: TransformNode;
   private readonly lock: AbstractMesh[];
+  private readonly leafCount: number;
   private opened = false;
   private swing = 0;
 
   constructor(
     private readonly game: Game,
     area: Area,
+    private readonly saveProgress?: () => Promise<unknown>,
   ) {
     const scene = game.scene;
     const leaf = area.container.meshes.filter((m) => /^fs_barn_gate_leaf/.test(m.name));
+    this.leafCount = leaf.length;
     this.lock = area.container.meshes.filter(
       (m) => BARN_GATE_MESH.test(m.name) && !leaf.includes(m),
     );
@@ -53,6 +59,7 @@ export class BarnGate {
       this.open();
       game.flags.set("ep1.barnGate.open", true);
       game.hints.show("note.barnGateOpen", 4);
+      void this.saveProgress?.();
     });
   }
 
@@ -85,5 +92,36 @@ export class BarnGate {
   /** For a restored save: shown already open. */
   get isOpen(): boolean {
     return this.opened;
+  }
+
+  /** Re-syncs the chained barn gate leaf, lock, interaction, and collider after checkpoint retry. */
+  resetForRetry(): void {
+    const shouldBeOpen = this.game.flags.get("ep1.barnGate.open", false);
+    if (shouldBeOpen) {
+      if (!this.opened) this.open(true);
+      return;
+    }
+    if (!this.opened) return;
+    this.opened = false;
+    this.swing = 0;
+    this.hinge.rotation.y = 0;
+    for (const mesh of this.lock) mesh.setEnabled(true);
+    if (this.leafCount) {
+      this.game.interaction.remove("interact_barn_gate");
+      this.game.interaction.add("interact_barn_gate", this.hinge);
+    }
+    const scene = this.game.scene;
+    if (scene.getPhysicsEngine() && !scene.getTransformNodeByName("col_fs_barn_gate_body")) {
+      const anchor = new TransformNode("col_fs_barn_gate_body", scene);
+      anchor.position.set(-16.53, 1.08, -22.5);
+      anchor.metadata = { surface: "teak" };
+      const body = new PhysicsBody(anchor, PhysicsMotionType.STATIC, false, scene);
+      body.shape = new PhysicsShapeBox(
+        Vector3.Zero(),
+        Quaternion.Identity(),
+        new Vector3(0.35, 2.2, 2.0),
+        scene,
+      );
+    }
   }
 }

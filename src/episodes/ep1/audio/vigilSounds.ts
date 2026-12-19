@@ -1,3 +1,4 @@
+import { hall } from "@/audio/dread";
 import { biquad, bubble, formant, mix, modal, noise, normalise, stickSlip } from "@/audio/synth";
 
 /**
@@ -134,23 +135,23 @@ const VOWELS: [number, number, number][] = [
  * cannot quite catch. Loops without a click.
  */
 export function whispers(sampleRate: number, rand: () => number): Float32Array {
-  const length = seconds(6, sampleRate);
-  const out = new Float32Array(length);
-  for (let speaker = 0; speaker < 4; speaker++) {
+  const length = seconds(3.8, sampleRate);
+  const dry = new Float32Array(length);
+  for (let speaker = 0; speaker < 3; speaker++) {
     // A smaller or larger mouth; nearer or further away.
     const tract = 0.88 + rand() * 0.3;
-    const near = speaker === 0 ? 1 : 0.35 + rand() * 0.4;
+    const near = speaker === 0 ? 1 : 0.4 + rand() * 0.35;
     const voice = new Float32Array(length);
-    let at = 0.3 + rand() * 1.2;
-    while (at < 5.4) {
-      const words = 2 + Math.floor(rand() * 4);
-      for (let w = 0; w < words && at < 5.4; w++) {
-        const syllables = 1 + Math.floor(rand() * 3);
-        for (let s = 0; s < syllables && at < 5.4; s++) {
+    let at = 0.2 + rand() * 0.7;
+    while (at < 3.0) {
+      const words = 1 + Math.floor(rand() * 2);
+      for (let w = 0; w < words && at < 3.0; w++) {
+        const syllables = 1 + Math.floor(rand() * 2);
+        for (let s = 0; s < syllables && at < 3.0; s++) {
           const accent = s === 0 ? 1 : 0.7;
           // The consonant: s, sh, h, or a stop's burst.
           const kind = rand();
-          const cLength = kind < 0.6 ? 0.05 + rand() * 0.06 : 0.012;
+          const cLength = kind < 0.6 ? 0.045 + rand() * 0.045 : 0.012;
           const consonant = noise(seconds(cLength, sampleRate), rand);
           if (kind < 0.3) biquad(consonant, sampleRate, "highpass", 4800, 0.8);
           else if (kind < 0.5) biquad(consonant, sampleRate, "bandpass", 2800 * tract, 1.6);
@@ -164,10 +165,10 @@ export function whispers(sampleRate: number, rand: () => number): Float32Array {
             (kind < 0.5 ? 0.5 : 0.8) * accent,
             (t) => Math.sin((Math.PI * t) / cLength) ** 0.8,
           );
-          at += cLength * 0.8;
+          at += cLength * 0.78;
           // The vowel: breath through the formants of a mouth.
           const [f1, f2, f3] = VOWELS[Math.floor(rand() * VOWELS.length)];
-          const d = 0.08 + rand() * 0.14;
+          const d = 0.065 + rand() * 0.1;
           const vowel = formant(noise(seconds(d, sampleRate), rand), sampleRate, [
             [f1 * tract, 110, 1],
             [f2 * tract, 160, 0.7],
@@ -183,18 +184,29 @@ export function whispers(sampleRate: number, rand: () => number): Float32Array {
           );
           at += d + 0.01;
         }
-        at += 0.04 + rand() * 0.12;
+        at += 0.04 + rand() * 0.09;
       }
-      at += 0.3 + rand() * 0.9;
+      at += 0.35 + rand() * 0.65;
     }
     // Further voices lose their top.
     if (near < 1) biquad(voice, sampleRate, "lowpass", 2600 + near * 3000, 0.7);
-    for (let i = 0; i < length; i++) out[i] += voice[i] * near;
+    for (let i = 0; i < length; i++) dry[i] += voice[i] * near;
   }
-  const n = seconds(0.3, sampleRate);
+  const echoSrc = biquad(dry.slice(), sampleRate, "lowpass", 2500, 0.75);
+  const out = dry.slice();
+  for (const [delaySec, gain] of [
+    [0.125, 0.48],
+    [0.265, 0.3],
+    [0.42, 0.17],
+  ] as const) {
+    const off = seconds(delaySec, sampleRate);
+    for (let i = off; i < length; i++) out[i] += echoSrc[i - off] * gain;
+  }
+  const wet = hall(out, sampleRate, 0.32);
+  const n = seconds(0.28, sampleRate);
   for (let i = 0; i < n; i++) {
-    out[i] *= i / n;
-    out[length - 1 - i] *= i / n;
+    wet[i] *= i / n;
+    wet[length - 1 - i] *= i / n;
   }
-  return normalise(out, 0.7);
+  return normalise(wet, 0.7);
 }

@@ -1,6 +1,16 @@
 import type { Flags } from "@/core/Flags";
 
-const RESOLUTION_STAGES = ["dawn", "choice", "slip", "map", "title", "summary", "credits"] as const;
+/** Sok's note, then Vuthy's call, so that the choice about the journal is made knowing the truth. */
+const RESOLUTION_STAGES = [
+  "dawn",
+  "slip",
+  "call",
+  "choice",
+  "map",
+  "title",
+  "summary",
+  "credits",
+] as const;
 export type ResolutionStage = (typeof RESOLUTION_STAGES)[number];
 /** R01–R05: each reveal and the one-time respect award survive reloads. */
 export class ResolutionProgress {
@@ -9,14 +19,19 @@ export class ResolutionProgress {
     return this.flags.get("ep1.seal1.broken", false);
   }
   get stage(): ResolutionStage {
-    const stage = this.flags.get("ep1.resolution.stage", "dawn");
-    return RESOLUTION_STAGES.includes(stage) ? stage : "dawn";
+    const stage = this.flags.get<ResolutionStage>("ep1.resolution.stage", "dawn");
+    if (!RESOLUTION_STAGES.includes(stage)) return "dawn";
+    // Saves from when the choice came before the note: she has still to read it.
+    if (stage === "choice" && !this.flags.get("ep1.slip.read", false)) return "slip";
+    return stage;
   }
   begin(): boolean {
     if (!this.available) return false;
     this.flags.set("ep1.resolution.started", true);
     this.flags.set("ep1.checkpoint", "CP6");
-    if (this.stage === "dawn") this.flags.set("ep1.clock", "05:30");
+    const stage = this.stage;
+    if (stage === "dawn") this.flags.set("ep1.clock", "05:30");
+    if (stage === "slip") this.enter(stage);
     return true;
   }
   choose(shared: boolean): boolean {
@@ -30,22 +45,28 @@ export class ResolutionProgress {
       return false;
     const index = RESOLUTION_STAGES.indexOf(this.stage);
     if (index === RESOLUTION_STAGES.length - 1) return false;
-    const next = RESOLUTION_STAGES[index + 1];
+    this.enter(RESOLUTION_STAGES[index + 1]);
+    return true;
+  }
+  /** Moves to a reveal and records what it changes; entering the same one again changes nothing more. */
+  private enter(next: ResolutionStage): void {
     this.flags.set("ep1.resolution.stage", next);
-    if (next === "choice") this.flags.set("ep1.clock", "05:35");
     if (next === "slip") {
       this.flags.set("ep1.vuthy.left", true);
-      this.flags.set("ep1.clock", "05:40");
+      this.flags.set("ep1.clock", "05:35");
       this.flags.set("ep1.slip.unread", false);
       this.flags.set("ep1.slip.read", true);
+    }
+    if (next === "call") this.flags.set("ep1.clock", "05:38");
+    if (next === "choice") {
+      this.flags.set("ep1.clock", "05:40");
+      this.write("SB-R-NAME");
     }
     if (next === "map") {
       this.flags.set("ep1.clock", "05:42");
       this.flags.set("ep1.map.pagoda", true);
       this.flags.set("series.night", 3);
-      const written = new Set(this.flags.get("sketchbook.written", "").split(",").filter(Boolean));
-      written.add("SB-08");
-      this.flags.set("sketchbook.written", [...written].join(","));
+      this.write("SB-R-PLACE", "SB-08");
     }
     if (next === "summary" && !this.flags.get("ep1.complete", false)) {
       const respect =
@@ -56,7 +77,11 @@ export class ResolutionProgress {
       this.flags.set("ep1.complete", true);
       this.flags.set("series.nextEpisode", 2);
     }
-    return true;
+  }
+  private write(...entries: string[]): void {
+    const written = new Set(this.flags.get("sketchbook.written", "").split(",").filter(Boolean));
+    for (const entry of entries) written.add(entry);
+    this.flags.set("sketchbook.written", [...written].join(","));
   }
   get lore(): string[] {
     return [1, 2, 3, 4, 5]

@@ -1,9 +1,13 @@
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import en from "@/data/strings/en.json";
+import km from "@/data/strings/km.json";
 import { Flags } from "@/core/Flags";
 import {
   CLOCK_CURSED_TIMES,
   CLOCK_TARGET,
   GATE_CODE,
+  WARD_GUIDE_DOC,
   WARD_STATIONS,
   WellMechanism,
   checkClockDial,
@@ -76,6 +80,17 @@ describe("Village Puzzle 2 — Brick Well 4-Stage Risk Haul", () => {
     flags.set("ep1.puzzle.well.complete", true);
     well.restore(flags);
     expect(well.phase).toBe("complete");
+
+    // Rolling back to an earlier checkpoint resets phase, tug timer, and failure counter cleanly
+    flags.load({});
+    well.tugFailures = 3;
+    well.tugRemaining = 2.5;
+    well.restore(flags);
+    expect(well.phase).toBe("broken");
+    expect(well.hasWeight).toBe(false);
+    expect(well.hasHook).toBe(false);
+    expect(well.tugFailures).toBe(0);
+    expect(well.tugRemaining).toBe(0);
   });
 });
 
@@ -98,6 +113,69 @@ describe("Village Puzzle 3 — Compound Folklore Wards", () => {
     for (let i = 0; i < WARD_STATIONS.length; i++) {
       flags.set(`ep1.puzzle.ward.${WARD_STATIONS[i].id}`, true);
       expect(solvedWardCount(flags)).toBe(i + 1);
+    }
+  });
+
+  it("keeps offering and incense answers inside the monks' ward note instead of H-key or station hints", () => {
+    expect(WARD_GUIDE_DOC.length).toBeGreaterThanOrEqual(2);
+    for (const page of WARD_GUIDE_DOC) {
+      expect(page.title.length).toBeGreaterThan(3);
+      expect(page.text.length).toBeGreaterThan(30);
+      expect(page.titleKm?.length ?? 0).toBeGreaterThan(3);
+      expect(page.textKm?.length ?? 0).toBeGreaterThan(30);
+      expect(page.text).not.toMatch(/chanthou|ចាន់ធូ/i);
+      expect(page.textKm ?? "").not.toMatch(/chanthou|ចាន់ធូ/i);
+    }
+
+    const spoilerFreeHintKeys = [
+      "guide.ep1.wardNeakta",
+      "guide.ep1.wardStupas",
+      "guide.ep1.wardRuin",
+      "puzzle.ward.neakta.hint",
+      "puzzle.ward.stupas.hint",
+      "puzzle.ward.ruin.hint",
+    ] as const;
+
+    for (const key of spoilerFreeHintKeys) {
+      expect(en[key], `en.${key}`).not.toMatch(
+        /\b(1|2|3|one|two|three)\s+(incense|stick)|\bwell\s+water\b|\bcotton\s+thread\b|\bmarigold\b/i,
+      );
+      expect(km[key], `km.${key}`).not.toMatch(/ធូប\s*[១២៣123]|ទឹកអណ្តូង|អំបោះសីមា|ផ្កាស្បៃរឿង/);
+    }
+
+    const neutralStickKeys = [
+      "puzzle.ward.stick1.sub",
+      "puzzle.ward.stick2.sub",
+      "puzzle.ward.stick3.sub",
+    ] as const;
+
+    for (const key of neutralStickKeys) {
+      expect(en[key], `en.${key}`).not.toMatch(
+        /\b(avoid|unquiet|wandering|sacred|ancestor|guardian|shrine|stupa)\b/i,
+      );
+      expect(km[key], `km.${key}`).not.toMatch(/ជៀសវាង|ខ្មោច|អ្នកតា|ចេតិយ|បុព្វបុរស/);
+    }
+  });
+});
+
+describe("Roadside shops — blackout only, no barber or tailor haunts", () => {
+  it("removes shop_shadow.glb and excludes barber/tailor shadow haunts from runtime scenes", () => {
+    expect(existsSync("public/assets/ep1/shop_shadow.glb")).toBe(false);
+    const shopHauntsSrc = readFileSync("src/episodes/ep1/village/ShopHaunts.ts", "utf8");
+    expect(shopHauntsSrc).not.toContain("shop_shadow.glb");
+    expect(shopHauntsSrc).not.toContain("ShadowThrow");
+    expect(shopHauntsSrc).toContain("roadBlackout");
+    const chanthouSrc = readFileSync("src/episodes/ep1/village/ChanthouPuzzle.ts", "utf8");
+    expect(chanthouSrc).not.toContain("sewingTreadleBurst");
+  });
+
+  it("ships seamless house (boards) and under-house (mud) ghost footstep loops, and no moans", () => {
+    for (const stem of ["sfx_ep1_ghost_steps_house", "sfx_ep1_ghost_steps_under"]) {
+      expect(existsSync(`public/assets/ep1/audio/${stem}.ogg`), `${stem}.ogg`).toBe(true);
+      expect(existsSync(`public/assets/ep1/audio/${stem}.m4a`), `${stem}.m4a`).toBe(true);
+    }
+    for (const stem of ["sfx_ep1_ghost_approach_house", "sfx_ep1_ghost_approach_under"]) {
+      expect(existsSync(`public/assets/ep1/audio/${stem}.ogg`), `${stem}.ogg`).toBe(false);
     }
   });
 });

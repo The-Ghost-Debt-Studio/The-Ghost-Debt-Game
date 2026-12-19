@@ -13,9 +13,17 @@ import {
   BARN_ARENA,
   BARN_FLOOR,
   BARN_ROUTE,
+  HOUSE_ARENA,
+  HUNT_HIDES,
   ROAMER_FOLLOWS_AFTER,
   arenaAt,
+  inBarnLoft,
 } from "@/episodes/ep1/data/hunt";
+import {
+  EXPLICIT_VILLAGE_SOLIDS,
+  VILLAGE_COLLIDER_KEEPOUTS,
+  dedupeAndGuardColliders,
+} from "@/episodes/ep1/village/VillageColliders";
 
 function setup() {
   const flags = new Flags(),
@@ -200,5 +208,52 @@ describe("the rice barn's part of the hunt", () => {
     expect(b.hear(sora, 1)).toBe(true);
     for (let i = 0; i < 400 && b.state !== "caught"; i++) b.update(0.05, sora, true, true);
     expect(b.state).toBe("caught");
+  });
+
+  it("gives the barn’s wooden grain bins and rice sacks solid colliders without blocking jars or the doorway", () => {
+    const accepted = dedupeAndGuardColliders(
+      EXPLICIT_VILLAGE_SOLIDS,
+      [],
+      VILLAGE_COLLIDER_KEEPOUTS,
+    );
+    expect(accepted.map((b) => b.name)).toEqual(EXPLICIT_VILLAGE_SOLIDS.map((b) => b.name));
+    // J5 and J6 remain cleanly reachable outside all grain bins and sacks
+    for (const jar of JARS.filter((j) => j.at.y > 0.5)) {
+      for (const box of accepted) {
+        const inside =
+          jar.at.x > box.minX - 0.15 &&
+          jar.at.x < box.maxX + 0.15 &&
+          jar.at.z > box.minZ - 0.15 &&
+          jar.at.z < box.maxZ + 0.15;
+        expect(inside, `${jar.id} vs ${box.name}`).toBe(false);
+      }
+    }
+  });
+
+  it("removes the barn hiding locker and holds barn entry until the loft grace window unlocks", () => {
+    expect(HUNT_HIDES).toEqual([]);
+    const barnFloor = new Vector3(-27.2, BARN_FLOOR, -22.5);
+    const barnLoft = new Vector3(-27.2, 3.55, -22.5);
+    expect(arenaAt(barnFloor)?.id).toBe("barn");
+    expect(arenaAt(barnLoft)).toBeNull();
+    expect(inBarnLoft(barnLoft)).toBe(true);
+    expect(inBarnLoft(barnFloor)).toBe(false);
+
+    const b = new RoamerBrain();
+    b.start(HOUSE_ARENA);
+    b.barnEntryLocked = true;
+    // While locked during the loft-climb grace window, the roamer stays out of the rice barn.
+    b.update(ROAMER_FOLLOWS_AFTER + 2, barnFloor, true, false);
+    expect(b.arena.id).toBe("house");
+
+    // Once unlocked, she enters the rice barn and patrols below while Sora stays safe on the loft.
+    b.barnEntryLocked = false;
+    b.enter(BARN_ARENA);
+    expect(b.arena.id).toBe("barn");
+    for (let i = 0; i < 40; i++) {
+      b.update(0.05, barnLoft, true, false);
+      expect(b.state).not.toBe("caught");
+    }
+    expect(b.state).toBe("patrol");
   });
 });

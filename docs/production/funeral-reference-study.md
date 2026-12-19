@@ -159,3 +159,20 @@ has pruned (`M_jasmine` had blocked every run), and it leaves the house pass's s
 tent cobwebs alone. The run rebuilt 597 funeral nodes, preserved 4,361 unrelated
 Blender objects and 4,161 unrelated exported nodes, and grew the village GLB by
 2.4 MB. Captures: `debug-shots/before-tent-*` and `after-tent-*`.
+
+## The plain coffin, dead flowers and new offerings (19 December 2026)
+
+The user asked for a coffin with more detail but nothing fancy, no hair at it, better
+flowers and more offerings with realistic textures, set out tidily:
+
+- `tools/areas/build-old-coffin.py` makes the coffin: pegged and nailed boards, worn black
+  lacquer, rope handles. It stops if any face would show its back, because the game does not
+  draw those and the boards then look hollow.
+- `tools/areas/build-funeral-flowers.py` makes the wreath, garland, bouquets, leaf cups and
+  fallen petals, all dried out or rotting. `funeral_petals.py` paints the petals.
+- `tools/areas/build-funeral-offerings.py` makes the food (`food`) and the rest (`things`).
+  `--preview <folder>` renders the finished, lighter models: look at those before shipping.
+
+The village GLB was not rebuilt. `clearOldFuneral` in `FuneralProps.ts` takes the level's old
+pieces away as it loads, and `data/funeralProps.ts` says where each new one stands. The user
+had the cloth before the coffin cleared: no lamp, coins, petals or wax there.

@@ -2,6 +2,7 @@ import { BUILDINGS, FARM, FARM_PATHS } from "@/episodes/ep1/data/farmLayout";
 import { HOUSE_FLOOR, HOUSE_WALLS } from "@/episodes/ep1/data/houseWalls";
 import { SAVE_SHRINE_POSITION } from "@/episodes/ep1/data/saveShrine";
 import { PUZZLE_SPOTS } from "@/episodes/ep1/data/villagePuzzles";
+import { CHANTHOU_SPOTS } from "@/episodes/ep1/data/chanthouPuzzle";
 import { WALKWAY } from "@/episodes/ep1/data/villageHaunts";
 import type { MapShape, NotebookMap } from "./NotebookMap";
 
@@ -70,7 +71,7 @@ function roadPlan(at: Spot): NotebookMap {
   const plan = new Plan();
   const road = FARM_PATHS[FARM_PATHS.length - 1].points;
   for (const [x, z, r, variant] of [
-    [22, 41, 1.6, "palm"],
+    [30, 40, 1.6, "palm"],
     [-12, 43, 1.8, "canopy"],
     [-15, 52, 1.5, "palm"],
     [-12, 63, 1.8, "canopy"],
@@ -80,7 +81,7 @@ function roadPlan(at: Spot): NotebookMap {
   plan.path([[0, 68], ...road.filter(([, z]) => z > 34)], "path");
   plan.path(
     [
-      [26, FARM.maxZ],
+      [29, FARM.maxZ],
       [1.8, FARM.maxZ],
     ],
     "fence",
@@ -97,23 +98,26 @@ function roadPlan(at: Spot): NotebookMap {
     PUZZLE_SPOTS.barberRadio,
     PUZZLE_SPOTS.motoLedger,
   ];
+  const [tailorX, , tailorZ] = CHANTHOU_SPOTS.tailorSlip;
   plan.rect(noodle[0] - 5, noodle[0] + 0.4, noodle[1] - 2.5, noodle[1] + 2.5, "house", true);
   plan.rect(barber[0] - 4.5, barber[0] + 2, barber[1] - 4.5, barber[1] + 1.5, "house", true);
+  plan.rect(tailorX - 3.1, tailorX + 2.4, tailorZ - 2.2, tailorZ + 2.8, "house", true);
   plan.rect(moto[0] - 3.5, moto[0] + 3, moto[1] - 2.5, moto[1] + 2.5, "house", true);
   plan.label(-2.4, 38, "Chained farm gate", "major", "left");
   plan.label(noodle[0] - 2.4, noodle[1] + 4.4, "Noodle stall");
   plan.label(barber[0] - 1.2, barber[1] + 3.4, "Barber shop");
+  plan.label(tailorX - 0.3, tailorZ + 4.5, "Tailor shop");
   plan.label(moto[0] - 0.2, moto[1] + 4.4, "Moto shop");
   plan.label(0, 69.6, "Road to the taxi", "minor");
   plan.you(at, 0.6);
   return {
     title: "Approach · The farm gate",
-    bounds: [-27, 34, 46, 37.5],
+    bounds: [-32, 34, 51, 37.5],
     labelSize: 1.15,
     bindingOffset: 0,
     shapes: plan.shapes,
     description:
-      "North is up. The family’s farm is behind the chained gate. Three shops stand back along the road: the barber first, then the noodle stall on the other side, then the moto shop. The red dot is you.",
+      "North is up. The family farm is behind the chained gate. Four shops sit along the road: the barber and the closed tailor shop on the west side, the noodle stall across the road, and the moto shop south of it. The red dot is you.",
     northAngle: 0,
     spreadMode: "panoramic",
     legend: ["you", "path"],
@@ -171,9 +175,9 @@ function farmPlan(at: Spot): NotebookMap {
   plan.label(24, -12.2, "Kitchen house");
   plan.label(36, -31.6, "Servants’ hut");
   plan.label(25, -42.4, "Stupas");
-  plan.label(6.6, -50.6, "Ruined hearth");
+  plan.label(6.6, -50.6, "Old burnt stove");
   plan.label(-25, -15.8, "Rice barn");
-  plan.label(-29, 1.6, "Buffalo byre");
+  plan.label(-29, 1.6, "Cow shed");
   plan.label(-33.5, -33.8, "Tool shed");
   plan.label(-12, 37.6, "Well");
   plan.label(11.5, 37.6, "Neak Ta shrine");
@@ -181,13 +185,13 @@ function farmPlan(at: Spot): NotebookMap {
   plan.label(0, 44.2, "GATE", "major");
   plan.you(at, 1.2);
   return {
-    title: "Village · The farmstead",
+    title: "Village · The farm",
     bounds: [-48, -60, 94, 106],
     labelSize: 3.5,
     bindingOffset: 0,
     shapes: plan.shapes,
     description:
-      "North is up, the gate and the road are south. The coffin stands under the stilt house, with the water jars behind it. West: the raised kitchen house, then the servants’ hut through the gap in the fence. East: the byre, and the rice barn behind its own gate. The stupas and the ruined hearth are north, behind the house. A star marks the spirit house, where progress is saved. The red dot is you.",
+      "North is up. The gate and road are south. The coffin is under the house, with the water jars behind it. West: the kitchen house, and the servants’ hut past the fence gap. East: the cow shed, and the rice barn behind its gate. The stupas and old burnt stove are north, behind the house. A star marks the spirit house, where you can save. The red dot is you.",
     northAngle: 0,
     spreadMode: "leftPanel",
     legend: ["you", "shrine", "path"],
@@ -281,13 +285,14 @@ function housePlan(at: Spot, sokOpen: boolean): NotebookMap {
   plan.rect(3.54, 4.5, -24.3, -23.5, "furniture");
   plan.rect(-7.85, -7.25, -26.9, -25.5, "furniture");
 
-  plan.label(0, -8.2, "VERANDA", "major");
+  plan.label(0, -8.2, "PORCH", "major");
   plan.label(0, -14, "Hall");
   plan.label(0, -16, "Altar", "minor");
-  plan.label(-4.5, -13.4, "Parlour");
+  plan.label(-4.5, -13.4, "Front room");
   plan.label(-4.5, -18.8, "Vuthy’s\nroom");
   plan.label(4.5, -13.4, "Yay Mey’s\nroom");
   plan.label(4.5, -18.8, "Loom\nroom");
+  plan.label(5.2, -21.2, "Attic stairs", "minor");
   plan.label(0, -19.8, "Washing\nroom");
   plan.label(4.3, -25.2, sokOpen ? "Sok’s study" : "Locked room");
   plan.label(4.3, -28.8, "Sok’s bedroom");
@@ -305,7 +310,7 @@ function housePlan(at: Spot, sokOpen: boolean): NotebookMap {
     bindingOffset: 0,
     shapes: plan.shapes,
     description:
-      "North is up. This is the upper floor. The hall and its altar are in the middle; the long corridor to the back rooms starts behind the altar. The kitchen house is west, across the walkway. Wardrobes stand beside the desk in Sok’s study and in Kanha’s room. The coffin and the water jars are below, under the house: take the front stairs, the rear stairs or the hall trapdoor. The red dot is you.",
+      "North is up. This is the upstairs floor. The hall and altar are in the middle, and the long hallway to the back rooms starts behind the altar. Narrow stairs at the back of the loom room go up to the attic. The kitchen house is west, across the walkway. Wardrobes stand in Sok’s study and Kanha’s room. The coffin and water jars are downstairs under the house: use the front stairs, back stairs, or the hall trapdoor. The red dot is you.",
     northAngle: 0,
     spreadMode: "panoramic",
     legend: ["you", "stairs"],

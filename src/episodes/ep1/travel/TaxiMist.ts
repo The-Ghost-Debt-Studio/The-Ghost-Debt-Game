@@ -2,8 +2,10 @@ import type { Game } from "@/core/Game";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
-import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
-import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
+import { ShaderLanguage } from "@babylonjs/core/Materials/shaderLanguage";
+import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
 import { Constants } from "@babylonjs/core/Engines/constants";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import type { SpotLight } from "@babylonjs/core/Lights/spotLight";
@@ -24,6 +26,8 @@ const HAZE = {
   density: 0.036,
   /** Pitch-dark storm night ambient (linear RGB): only headlamps & lightning cut through. */
   ambient: [0.0022, 0.0034, 0.0052],
+  /** Over the open fields the haze holds a little of the sky, so that land fades pale, not black. */
+  openAmbient: [0.0042, 0.0062, 0.0092],
   heightFalloff: 0.22,
   /** Marched past the modelled trees into the far storm horizon. */
   maxDistance: 72,
@@ -46,35 +50,209 @@ interface Bank extends MistPocket {
   drift: number;
 }
 
-/** Soft longitudinal/radial gradient texture for Low-preset volumetric headlight fog cones. */
-function makeBeamConeTexture(scene: Game["scene"]): DynamicTexture {
-  const tex = new DynamicTexture("taxi_beam_cone_alpha", { width: 128, height: 256 }, scene, false);
-  const c = tex.getContext() as CanvasRenderingContext2D;
-  c.clearRect(0, 0, 128, 256);
-  const g = c.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0.0, "rgba(255,214,132,0.0)");
-  g.addColorStop(0.14, "rgba(255,214,132,0.22)");
-  g.addColorStop(0.55, "rgba(255,204,116,0.11)");
-  g.addColorStop(1.0, "rgba(255,196,104,0.0)");
-  c.fillStyle = g;
-  c.fillRect(0, 0, 128, 256);
-  tex.hasAlpha = true;
-  tex.update();
-  return tex;
+/**
+ * Analytical soft-edge volumetric headlamp beam plugin (WebGPU WGSL + WebGL GLSL) for the
+ * Low graphics preset where ray-marched volumetric fog is disabled.
+ *
+ * Uses the cone's exact world-space radial normal to feather grazing silhouettes smoothly to zero
+ * (eliminating polygonal cylinder edges and flat end caps), fades smoothly in from the lamp bowl
+ * and exponentially down the flooded road, and subtly shimmers as monsoon mist crosses the beam.
+ */
+export class TaxiHeadlightBeamPlugin extends MaterialPluginBase {
+  readonly lampPos = new Vector3();
+  readonly beamDir = new Vector3(0, 0, 1);
+  beamLength = 19;
+  coneSlope = 0.11;
+  intensity = 0;
+  flashTint = 0;
+  time = 0;
+
+  constructor(material: PBRMaterial) {
+    super(material, "TaxiHeadlightBeam", 210, {}, true, true);
+    this.doNotSerialize = true;
+  }
+
+  override isCompatible(): boolean {
+    return true;
+  }
+
+  override getClassName(): string {
+    return "TaxiHeadlightBeamPlugin";
+  }
+
+  override getUniforms() {
+    return {
+      ubo: [
+        { name: "beamLampPos", size: 3, type: "vec3" },
+        { name: "beamDir", size: 3, type: "vec3" },
+        { name: "beamLength", size: 1, type: "float" },
+        { name: "beamConeSlope", size: 1, type: "float" },
+        { name: "beamIntensity", size: 1, type: "float" },
+        { name: "beamFlashTint", size: 1, type: "float" },
+        { name: "beamTime", size: 1, type: "float" },
+      ],
+      fragment: `
+        uniform vec3 beamLampPos;
+        uniform vec3 beamDir;
+        uniform float beamLength;
+        uniform float beamConeSlope;
+        uniform float beamIntensity;
+        uniform float beamFlashTint;
+        uniform float beamTime;
+      `,
+    };
+  }
+
+  override bindForSubMesh(buffer: UniformBuffer): void {
+    buffer.updateVector3("beamLampPos", this.lampPos);
+    buffer.updateVector3("beamDir", this.beamDir);
+    buffer.updateFloat("beamLength", this.beamLength);
+    buffer.updateFloat("beamConeSlope", this.coneSlope);
+    buffer.updateFloat("beamIntensity", this.intensity);
+    buffer.updateFloat("beamFlashTint", this.flashTint);
+    buffer.updateFloat("beamTime", this.time);
+  }
+
+  override getCustomCode(type: string, language: ShaderLanguage): Record<string, string> | null {
+    if (type !== "fragment") return null;
+    if (language === ShaderLanguage.WGSL) {
+      return {
+        CUSTOM_FRAGMENT_DEFINITIONS: `
+          fn taxiBeamShade(
+            posW: vec3f,
+            eyePos: vec3f,
+            lampPos: vec3f,
+            dir: vec3f,
+            beamLen: f32,
+            slope: f32,
+            intensity: f32,
+            flashTint: f32,
+            t: f32
+          ) -> vec4f {
+            let rel = posW - lampPos;
+            let zBeam = dot(rel, dir);
+            if (zBeam <= 0.05 || zBeam >= beamLen || intensity <= 0.0005) {
+              return vec4f(0.0, 0.0, 0.0, 0.0);
+            }
+            let radial = rel - dir * zBeam;
+            let rLen = length(radial);
+            if (rLen <= 0.0001) {
+              return vec4f(0.0, 0.0, 0.0, 0.0);
+            }
+            let rHat = radial / rLen;
+            let nCone = normalize(rHat - dir * slope);
+            let viewDir = normalize(eyePos - posW);
+            let ndv = max(dot(nCone, viewDir), 0.0);
+
+            // Soft volumetric silhouette fade: vanishes cleanly to 0 at every geometric rim.
+            let edge = smoothstep(0.0, 0.19, ndv);
+            let edgeSoft = edge * edge;
+
+            // Gentle fade-in past the lamp lens and smooth exponential fade long before the open tip.
+            let nearFade = smoothstep(0.25, 2.3, zBeam);
+            let farFade = exp(-zBeam * 0.175) * (1.0 - smoothstep(beamLen * 0.48, beamLen - 0.5, zBeam));
+
+            // Subtle drifting monsoon mist variation across the warm headlamp rays.
+            let waveA = sin(posW.x * 1.45 - t * 2.1 + zBeam * 0.35);
+            let waveB = cos(posW.y * 2.1 + t * 1.4 - zBeam * 0.52);
+            let mistMod = 0.86 + 0.14 * (waveA * waveB);
+
+            let alpha = clamp(intensity * edgeSoft * nearFade * farFade * mistMod, 0.0, 0.22);
+            let col = mix(vec3f(0.95, 0.64, 0.28), vec3f(0.58, 0.74, 1.0), clamp(flashTint, 0.0, 0.65));
+            return vec4f(col, alpha);
+          }
+        `,
+        CUSTOM_FRAGMENT_BEFORE_FOG: `
+          finalColor = taxiBeamShade(
+            fragmentInputs.vPositionW,
+            scene.vEyePosition.xyz,
+            uniforms.beamLampPos,
+            uniforms.beamDir,
+            uniforms.beamLength,
+            uniforms.beamConeSlope,
+            uniforms.beamIntensity,
+            uniforms.beamFlashTint,
+            uniforms.beamTime
+          );
+        `,
+      };
+    }
+
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: `
+        vec4 taxiBeamShade(
+          vec3 posW,
+          vec3 eyePos,
+          vec3 lampPos,
+          vec3 dir,
+          float beamLen,
+          float slope,
+          float intensity,
+          float flashTint,
+          float t
+        ) {
+          vec3 rel = posW - lampPos;
+          float zBeam = dot(rel, dir);
+          if (zBeam <= 0.05 || zBeam >= beamLen || intensity <= 0.0005) {
+            return vec4(0.0);
+          }
+          vec3 radial = rel - dir * zBeam;
+          float rLen = length(radial);
+          if (rLen <= 0.0001) {
+            return vec4(0.0);
+          }
+          vec3 rHat = radial / rLen;
+          vec3 nCone = normalize(rHat - dir * slope);
+          vec3 viewDir = normalize(eyePos - posW);
+          float ndv = max(dot(nCone, viewDir), 0.0);
+
+          float edge = smoothstep(0.0, 0.19, ndv);
+          float edgeSoft = edge * edge;
+
+          float nearFade = smoothstep(0.25, 2.3, zBeam);
+          float farFade = exp(-zBeam * 0.175) * (1.0 - smoothstep(beamLen * 0.48, beamLen - 0.5, zBeam));
+
+          float waveA = sin(posW.x * 1.45 - t * 2.1 + zBeam * 0.35);
+          float waveB = cos(posW.y * 2.1 + t * 1.4 - zBeam * 0.52);
+          float mistMod = 0.86 + 0.14 * (waveA * waveB);
+
+          float alpha = clamp(intensity * edgeSoft * nearFade * farFade * mistMod, 0.0, 0.22);
+          vec3 col = mix(vec3(0.95, 0.64, 0.28), vec3(0.58, 0.74, 1.0), clamp(flashTint, 0.0, 0.65));
+          return vec4(col, alpha);
+        }
+      `,
+      CUSTOM_FRAGMENT_BEFORE_FOG: `
+        finalColor = taxiBeamShade(
+          vPositionW,
+          vEyePosition.xyz,
+          beamLampPos,
+          beamDir,
+          beamLength,
+          beamConeSlope,
+          beamIntensity,
+          beamFlashTint,
+          beamTime
+        );
+      `,
+    };
+  }
 }
 
 /**
  * Heavy monsoon storm mist on the road: low swirling banks drift across the flooded ruts
  * and jungle verge, the car's twin headlamps carve real directional volumetric fog cones
- * through the pitch-black rain (with soft additive cone meshes on Low preset), and every
+ * through the pitch-black rain (with soft Fresnel-feathered cone meshes on Low preset), and every
  * lightning strike turns the entire wet mist cold silver-blue.
  */
 export class TaxiMist {
   private readonly banks: Bank[] = [];
   private readonly glow: PointLight[] = [];
   private glowDummy: Mesh | null = null;
-  private readonly lowCones: { mesh: Mesh; mat: StandardMaterial }[] = [];
-  private coneTex: DynamicTexture | null = null;
+  private readonly lowCones: {
+    mesh: Mesh;
+    mat: PBRMaterial;
+    plugin: TaxiHeadlightBeamPlugin;
+  }[] = [];
   private readonly random = seededRandom(4471);
   private readonly point = new Vector3();
 
@@ -138,42 +316,51 @@ export class TaxiMist {
       for (const lamp of this.headlamps) fog.spots.push({ light: lamp, scatter: 0.028 });
       return;
     }
-    // Low-preset fallback: lightweight additive volumetric fog cones right on the headlamps.
+    // Low-preset fallback: soft Fresnel-feathered open volumetric cones on the twin headlamps.
     if (this.lowCones.length === 0 && this.headlamps.length > 0) {
       const scene = this.game.scene;
-      const tex = makeBeamConeTexture(scene);
-      this.coneTex = tex;
+      const length = 19;
+      const nearDiam = 0.24;
+      const farDiam = 4.4;
+      const coneSlope = ((farDiam - nearDiam) * 0.5) / length;
       this.headlamps.forEach((lamp, i) => {
-        const length = 19;
         const cone = CreateCylinder(
           `taxi_low_fog_cone_${i}`,
           {
             height: length,
-            diameterTop: 6.4,
-            diameterBottom: 0.34,
-            tessellation: 18,
+            diameterTop: farDiam,
+            diameterBottom: nearDiam,
+            tessellation: 32,
+            subdivisions: 4,
             hasRings: false,
+            cap: Mesh.NO_CAP,
           },
           scene,
         );
-        const mat = new StandardMaterial(`M_taxi_low_fog_cone_${i}`, scene);
-        mat.diffuseColor = Color3.Black();
-        mat.specularColor = Color3.Black();
-        mat.emissiveTexture = tex;
-        mat.opacityTexture = tex;
-        mat.emissiveColor.set(1, 0.8, 0.46);
-        mat.alpha = 0.24;
+        const mat = new PBRMaterial(`M_taxi_low_fog_cone_${i}`, scene);
+        mat.unlit = true;
+        mat.fogEnabled = false;
+        mat.albedoColor = Color3.Black();
+        mat.roughness = 1;
+        mat.metallic = 0;
+        mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
         mat.alphaMode = Constants.ALPHA_ADD;
-        mat.disableLighting = true;
         mat.disableDepthWrite = true;
-        mat.backFaceCulling = false;
+        mat.backFaceCulling = true;
+
+        const dir = lamp.direction.clone().normalize();
+        const plugin = new TaxiHeadlightBeamPlugin(mat);
+        plugin.lampPos.copyFrom(lamp.position);
+        plugin.beamDir.copyFrom(dir);
+        plugin.beamLength = length;
+        plugin.coneSlope = coneSlope;
+
         cone.material = mat;
         cone.isPickable = false;
-        const dir = lamp.direction.normalize();
-        cone.position.copyFrom(lamp.position).addInPlace(dir.scale(length * 0.5 + 0.15));
+        cone.position.copyFrom(lamp.position).addInPlace(dir.scale(length * 0.5 + 0.12));
         cone.rotation.x = Math.PI / 2 - Math.asin(dir.y);
         cone.rotation.y = Math.atan2(dir.x, dir.z);
-        this.lowCones.push({ mesh: cone, mat });
+        this.lowCones.push({ mesh: cone, mat, plugin });
       });
     }
   }
@@ -184,16 +371,18 @@ export class TaxiMist {
       fog = g.pipeline.fog;
     // Open paddies keep crisp visibility to roadside shops & posters; jungle tunnel thickens into oppressive mist.
     const open = Math.min(1, Math.max(0, (TAXI_FOREST_START - 8 - distance) / 24)),
-      level = taxiMistLevel(t) * (1 - 0.32 * open * open * (3 - 2 * open));
+      fields = open * open * (3 - 2 * open),
+      level = taxiMistLevel(t),
+      haze = level * (1 - 0.66 * fields);
     // Storm lightning illuminates every raindrop and drifting mist bank cold silver-blue!
     const lit = flash * 0.085 * level;
-    const [r, gr, b] = HAZE.ambient;
+    const [r, gr, b] = HAZE.ambient.map((v, i) => v + HAZE.openAmbient[i] * fields);
     if (fog) {
-      fog.density = HAZE.density * level;
+      fog.density = HAZE.density * haze;
       fog.ambient.set(r + lit * 0.78, gr + lit * 0.88, b + lit);
       fog.mistStrength = 0.92 * level;
     } else {
-      g.scene.fogDensity = HAZE.density * 0.95 * level;
+      g.scene.fogDensity = HAZE.density * 0.95 * haze;
       g.scene.fogColor.set(r + lit * 0.78, gr + lit * 0.88, b + lit);
     }
     for (let i = 0; i < this.glow.length; i++) {
@@ -201,7 +390,9 @@ export class TaxiMist {
     }
     for (const cone of this.lowCones) {
       cone.mesh.isVisible = beams > 0.04;
-      cone.mat.alpha = Math.min(0.45, 0.24 * beams * (0.75 + 0.3 * level));
+      cone.plugin.intensity = Math.min(0.15, 0.1 * beams * (0.72 + 0.32 * level));
+      cone.plugin.flashTint = flash;
+      cone.plugin.time = t;
     }
     if (!fog) return;
     const matrix = this.route.computeWorldMatrix(true),
@@ -229,7 +420,5 @@ export class TaxiMist {
       cone.mat.dispose();
     }
     this.lowCones.length = 0;
-    this.coneTex?.dispose();
-    this.coneTex = null;
   }
 }

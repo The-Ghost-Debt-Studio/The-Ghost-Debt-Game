@@ -75,9 +75,7 @@ import {
   type SatchelEntry,
 } from "@/ui/html/StoryUi";
 import { NIGHT_GRADE } from "@/render/nightGrade";
-import { ARRIVAL_NOTE } from "@/episodes/ep1/data/arrival";
-import { JOURNAL_B } from "@/episodes/ep1/data/desk";
-import { JOURNAL_A } from "@/episodes/ep1/data/investigation";
+import { LETTERS, type Letter } from "@/episodes/ep1/data/letters";
 import { EP1_SKETCHBOOK } from "@/episodes/ep1/data/sketchbook";
 import { ITEMS } from "@/episodes/ep1/data/items";
 import type { ItemInfo } from "@/systems/inventory/Inventory";
@@ -467,7 +465,13 @@ export class Game {
       const [, loadedFootsteps] = await Promise.all([section.load(), footstepsPromise]);
       this.footsteps = loadedFootsteps;
       this.pipeline = createPostPipeline(this.scene, this.camera, this.preset);
-      this.atmosphere = new Atmosphere(this.scene, this.pipeline.main, NIGHT_GRADE, this.camera);
+      this.atmosphere = new Atmosphere(
+        this.scene,
+        this.pipeline.main,
+        NIGHT_GRADE,
+        this.camera,
+        this.pipeline.dark,
+      );
       this.createSketchbook();
       if (section.warmup) {
         this.fade.setLoading(t("loading.shaders"), {
@@ -756,6 +760,8 @@ export class Game {
     }
   }
 
+  /** Optional scene-level instant checkpoint retry handler (avoids full page/GLB reload). */
+  retryHandler: ((saved: SaveData) => Promise<boolean>) | null = null;
   /** Puts a save's story state back (the area and position come from its checkpoint). */
   private restore(save: SaveData): void {
     this.resumedSave = save;
@@ -781,6 +787,7 @@ export class Game {
     await this.fade.to(1, 0.5);
     const last = this.checkpoints.last;
     let failed = false;
+    let restoredSave: SaveData | undefined;
     while (true) {
       await this.fade.show({
         title: t(failed ? "caught.retryFailed" : "caught.title"),
@@ -792,10 +799,17 @@ export class Game {
         button: t("caught.retry"),
       });
       try {
-        await this.checkpoints.prepareRetry();
+        restoredSave = await this.checkpoints.prepareRetry();
         break;
       } catch {
         failed = true;
+      }
+    }
+    if (this.retryHandler) {
+      try {
+        if (await this.retryHandler(restoredSave)) return;
+      } catch (err) {
+        console.warn("[Game] In-place checkpoint retry failed, falling back to reload:", err);
       }
     }
     const url = new URL(location.href);
@@ -869,6 +883,7 @@ export class Game {
       letter.show({
         label: t("letter.label"),
         title: t("letter.title"),
+        paper: "letter",
         text: t("letter.text"),
         page: 0,
         total: 1,
@@ -1080,7 +1095,7 @@ export class Game {
       !this.itemInspect &&
       !this.itemInspectOpening &&
       !document.querySelector(
-        ".document-reader:not([hidden]), .story-fade.waiting, .story-card.shown, .resolution:not([hidden]), .vp-overlay:not([hidden]), .gl-screen",
+        ".document-reader:not([hidden]), .story-fade.waiting, .story-card.shown, .resolution:not([hidden]), .vp-overlay:not([hidden]), .gl-screen, .gp-screen",
       )
     );
   }
@@ -1114,11 +1129,22 @@ export class Game {
     this.pauseMenu.open({
       resume: () => this.resume(),
       restart: last
-        ? () =>
+        ? () => {
             void this.checkpoints
               .prepareRetry()
-              .then(() => this.reload(true))
-              .catch(() => this.reload(true))
+              .then(async (saved) => {
+                if (this.retryHandler) {
+                  this.paused = false;
+                  storyClock.paused = false;
+                  this.pauseMenu.close();
+                  void (this.audio?.context as AudioContext | undefined)?.resume?.();
+                  await this.fade.to(1, 0.35);
+                  if (await this.retryHandler(saved)) return;
+                }
+                this.reload(true);
+              })
+              .catch(() => this.reload(true));
+          }
         : null,
       quit: () => this.reload(false),
       clock: ep1Clock ? t("pause.clock", { time: ep1Clock }) : undefined,
@@ -1267,15 +1293,12 @@ export class Game {
     return this.inventory.list().filter(([id]) => Boolean(items[id])).length;
   }
 
-  private openSatchelDocument(
-    pages: readonly { title: string; text: string }[],
-    title: string,
-  ): void {
+  private openSatchelDocument(key: string, { pages, label }: Letter): void {
     this.satchel.close();
-    let reader = this.satchelReaders.get(title);
+    let reader = this.satchelReaders.get(key);
     if (!reader) {
-      reader = new DocumentReader(pages, title);
-      this.satchelReaders.set(title, reader);
+      reader = new DocumentReader(pages, label);
+      this.satchelReaders.set(key, reader);
     }
     reader.show(0, () => this.finishSatchelClose(true));
   }
@@ -1297,37 +1320,42 @@ export class Game {
       return {
         label: t("satchel.action.read"),
         enabled: true,
-        perform: () => this.openSatchelDocument(JOURNAL_A, "Sok’s journal pages"),
+        perform: () => this.openSatchelDocument("sok_journal", LETTERS.journalWall),
       };
     }
     if (id === "sok_journal_b") {
       return {
         label: t("satchel.action.read"),
         enabled: true,
-        perform: () => this.openSatchelDocument(JOURNAL_B, "Sok’s final instructions"),
+        perform: () => this.openSatchelDocument("sok_journal_b", LETTERS.journalDesk),
+      };
+    }
+    if (id === "tailor_slip") {
+      return {
+        label: t("satchel.action.read"),
+        enabled: true,
+        perform: () => this.openSatchelDocument("tailor_slip", LETTERS.tailorSlip),
+      };
+    }
+    if (id === "household_tally") {
+      return {
+        label: t("satchel.action.read"),
+        enabled: true,
+        perform: () => this.openSatchelDocument("household_tally", LETTERS.diary),
       };
     }
     if (id === "torn_drawing_half") {
       return {
         label: t("satchel.action.inspect"),
         enabled: true,
-        perform: () =>
-          this.openSatchelDocument(
-            [
-              {
-                title: t("satchel.tornDrawing.title"),
-                text: t("satchel.tornDrawing.text"),
-              },
-            ],
-            t("satchel.tornDrawing.title"),
-          ),
+        perform: () => this.openSatchelDocument("torn_drawing_half", LETTERS.tornDrawing),
       };
     }
     if (id === "letters" && this.flags.get("ep1.arrival.noteRead", false)) {
       return {
         label: t("satchel.action.read"),
         enabled: true,
-        perform: () => this.openSatchelDocument(ARRIVAL_NOTE, "Yay Mey’s instructions"),
+        perform: () => this.openSatchelDocument("arrival_note", LETTERS.arrival),
       };
     }
     return undefined;
@@ -1369,21 +1397,21 @@ export class Game {
   ): NotebookSnapshot {
     const last = this.checkpoints.last;
     const checkpoint = last
-      ? `Last checkpoint: ${String(last.flags["checkpoint.location"] ?? last.checkpoint)} · ${last.clock}`
+      ? `Last save: ${String(last.flags["checkpoint.location"] ?? last.checkpoint)} · ${last.clock}`
       : this.flags.get("ep1.checkpoint", "CP0") === "CP0"
-        ? "Your first checkpoint will be recorded at the writing desk."
-        : "Save at the spirit house beyond the front-right corner of the compound fence. Reach it from the front gate.";
+        ? "Your first save happens at the writing desk."
+        : "Save at the spirit house outside the front-right corner of the fence. Walk there from the front gate.";
     if (this.episode === 3)
       return villageNotebook(
         new VillageProgress(this.flags, this.inventory),
         this.player?.feet ?? Vector3.Zero(),
-        last?.episode === 3 ? checkpoint : "The next checkpoint is at Pa Lok’s raft.",
+        last?.episode === 3 ? checkpoint : "The next save spot is at Pa Lok’s raft.",
       );
     if (this.episode === 2)
       return pagodaNotebook(
         new PagodaProgress(this.flags, this.inventory),
         this.player?.feet ?? Vector3.Zero(),
-        last?.episode === 2 ? checkpoint : "The next checkpoint is at Sophal’s kuti.",
+        last?.episode === 2 ? checkpoint : "The next save spot is at Sophal’s room.",
       );
     return buildNotebookContent(
       this.flags,

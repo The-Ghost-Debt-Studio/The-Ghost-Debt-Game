@@ -1,8 +1,13 @@
 import { EP1_SKETCHBOOK } from "@/episodes/ep1/data/sketchbook";
+import { CHANTHOU_FLAGS } from "@/episodes/ep1/data/chanthouPuzzle";
 import type { ResolutionProgress } from "@/episodes/ep1/resolution/ResolutionProgress";
 import "./resolution.css";
 import { setControlText } from "./controlText";
-import { LOGO, t } from "@/data/strings";
+import { LOGO, language, t } from "@/data/strings";
+
+const textureUrl = (name: string) =>
+  `${import.meta.env.BASE_URL}assets/ep1/village-brands/${name}.webp`;
+
 /** Accessible paper overlays: translated slip, seal map, and Sora's closing spread. */
 export class ResolutionView {
   private static nextId = 0;
@@ -74,23 +79,41 @@ export class ResolutionView {
       }),
     );
   }
-  async slip(): Promise<void> {
+  /** Sok's note. `onNames` runs once the names are in front of her. */
+  async slip(onNames?: () => void): Promise<void> {
     const action = this.show(
       t("resolution.slip.title"),
-      [t("resolution.slip.body")],
+      [t("resolution.slip.body"), t("resolution.slip.names")],
       [t("resolution.slip.button")],
     );
+    // The sheet itself is a picture (tools/build-ending-papers.mjs); its names stay as text
+    // for screen readers.
     const names = document.createElement("div");
-    names.className = "resolution-names";
-    for (const name of ["Chea", "Chhun", "Kanha"]) {
+    names.className = "resolution-note";
+    const sheet = document.createElement("img");
+    sheet.src = textureUrl(`sok_names_note_${language === "km" ? "km" : "en"}`);
+    sheet.alt = "";
+    sheet.width = 1400;
+    sheet.height = 1160;
+    const list = document.createElement("div");
+    list.className = "ui-visually-hidden";
+    const paidNames =
+      language === "km"
+        ? ["១. ជា (Chea) · ១៩១០", "២. ឈុន (Chhun) · ១៩១១", "៣. កញ្ញា (Kanha) · ១៩២០"]
+        : ["1. Chea · 1910", "2. Chhun · 1911", "3. Kanha · 1920"];
+    for (const name of paidNames) {
       const line = document.createElement("s");
       line.textContent = name;
-      names.append(line);
+      list.append(line);
     }
+    // The fourth name: one nobody can read any more, and hers written over it.
     const sora = document.createElement("strong");
-    sora.textContent = "Sora";
-    names.append(sora);
+    sora.textContent = language === "km" ? "៤. សូរ៉ា (Sora)" : "4. Sora";
+    list.append(sora);
+    names.append(sheet, list);
+    this.panel.querySelector(".resolution-paper")!.classList.add("resolution-paper-note");
     this.content.append(names);
+    onNames?.();
     await action;
   }
   async map(): Promise<void> {
@@ -101,11 +124,38 @@ export class ResolutionView {
     );
     const map = document.createElement("div");
     map.className = "resolution-map";
-    map.innerHTML = `<svg viewBox="0 0 400 160" role="img" aria-label="${t("resolution.map.label")}"><path d="M20 140 Q100 20 160 90 T380 20" fill="none" stroke="#697b79" stroke-width="12"/><path d="M95 55 L120 30 L145 55 M100 55 H140 V85 H100 Z" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="120" cy="65" r="32" fill="#842a27" opacity=".35"/><text x="165" y="60" fill="currentColor" font-size="18">${t("resolution.map.pagoda")}</text><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="220" cy="125" r="7"/><circle cx="270" cy="100" r="7"/><circle cx="305" cy="65" r="7"/><circle cx="360" cy="85" r="7"/></g></svg>`;
+
+    // The folded 1931 survey map, with blood soaking out from the village pagoda
+    // (544, 584 on its 1536 × 1152 units; both made by tools/build-ending-papers.mjs).
+    const frame = document.createElement("div");
+    frame.className = "resolution-map-parchment";
+    const sheet = document.createElement("div");
+    sheet.className = "resolution-map-sheet";
+    sheet.style.setProperty("--map-mask", `url("${textureUrl("sok_seal_map_mask")}")`);
+
+    const img = document.createElement("img");
+    img.src = textureUrl("sok_seal_map_bc");
+    img.alt = t("resolution.map.label");
+    img.className = "resolution-map-img";
+
+    const blood = document.createElement("img");
+    blood.src = textureUrl("sok_seal_map_blood");
+    blood.alt = "";
+    blood.className = "resolution-map-blood";
+    sheet.append(img, blood);
+    frame.append(sheet);
+    this.panel.querySelector(".resolution-paper")!.classList.add("resolution-paper-map");
+
+    const caption = document.createElement("p");
+    caption.className = "resolution-map-caption";
+    caption.textContent = `${t("resolution.map.pagoda")} · ${t("resolution.map.nights")}`;
+
     const nights = document.createElement("p");
+    nights.className = "resolution-map-nights";
     nights.setAttribute("aria-label", t("resolution.map.nights"));
     nights.textContent = "● ● ● ○ ○ ○ ○";
-    map.append(nights);
+
+    map.append(frame, caption, nights);
     this.content.append(map);
     await action;
   }
@@ -140,6 +190,11 @@ export class ResolutionView {
           offering: progress.flags.get("ep1.betel.firstTry", false) ? "●" : "○",
           vigil: progress.flags.get("ep1.incense.neglected", false) ? "○" : "●",
         }),
+        t(
+          progress.flags.get(CHANTHOU_FLAGS.appeased, false)
+            ? "resolution.summary.chanthouHonored"
+            : "resolution.summary.chanthouUnquiet",
+        ),
         t(
           progress.flags.get("ep1.journal.shared", false)
             ? "resolution.summary.shared"

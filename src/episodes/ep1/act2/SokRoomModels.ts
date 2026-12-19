@@ -1,3 +1,5 @@
+import { LETTERS } from "@/episodes/ep1/data/letters";
+import { paperSheet, paperWidth } from "@/ui/diegetic/paperProp";
 import type { Scene } from "@babylonjs/core/scene";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
@@ -12,11 +14,28 @@ import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { Ray } from "@babylonjs/core/Culling/ray";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import type { Area } from "@/core/areaLoader";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
+import { SOK_WALL_CLUES, type SokWallClueSpec } from "../data/investigation";
+import { createLampReflection, softenReflection } from "../village/lampReflection";
 import { villageBrandTextureUrl, type VillageBrandId } from "../village/VillageBrandLibrary";
+import {
+  buildGramophoneLock,
+  createGramophoneLockMaterials,
+  showGramophoneCode,
+  type GramophoneLock,
+} from "./GramophoneLock";
+
+export interface SokWallClueProp {
+  readonly spec: SokWallClueSpec;
+  readonly mesh: Mesh;
+}
+
+/** The hidden journal's pages, the shape of the sheet Sora then holds. */
+const JOURNAL_PAGE = { width: 0.22, height: 0.22 / paperWidth(1) };
 
 /** Close-up Study Props: 1928 His Master's Voice acoustic gramophone & Sok's hidden wall journal. */
 export class SokRoomModels {
@@ -29,6 +48,8 @@ export class SokRoomModels {
   readonly tonearm: TransformNode;
   readonly meshes: Mesh[] = [];
   readonly gramophoneMeshes: Mesh[] = [];
+  readonly wallClues: SokWallClueProp[] = [];
+  private readonly cipherLock: GramophoneLock;
   private readonly wood: PBRMaterial;
   private readonly edge: PBRMaterial;
   private readonly plankWood: PBRMaterial;
@@ -170,9 +191,24 @@ export class SokRoomModels {
     );
 
     this.buildHorn();
+    // World-space 4-wheel antique brass cipher lock on the cabinet front (same assembly as close-up)
+    const cipherReflection = createLampReflection(scene);
+    cipherReflection.rotationY = Math.PI;
+    void softenReflection(scene, cipherReflection);
+    const cipherMats = createGramophoneLockMaterials(scene, "world", cipherReflection);
+    for (const mat of cipherMats.all) mat.environmentIntensity = 0.65;
+    cipherMats.enamel.emissiveColor.set(0.04, 0.006, 0.003);
+    this.cipherLock = buildGramophoneLock(scene, this.gramophone, cipherMats, "world");
+    this.cipherLock.root.position.set(0, 0.722, 0.214);
+    this.cipherLock.root.rotation.y = Math.PI;
+    this.cipherLock.root.scaling.setAll(0.044);
+    this.cipherLock.lever.rotation.x = 0.46;
+    showGramophoneCode(this.cipherLock, [0, 0, 0, 0]);
+
     this.governor = new TransformNode("sok_speed_pointer", scene);
     this.governor.parent = this.gramophone;
-    this.governor.position.set(0, 0.705, 0.247);
+    this.governor.position.set(-0.209, 0.722, 0.02);
+    this.governor.rotation.y = -Math.PI / 2;
     this.buildDial();
     mergeRigidHierarchy(this.record);
     mergeRigidHierarchy(this.tonearm);
@@ -181,7 +217,8 @@ export class SokRoomModels {
       skip: (m) =>
         m.isDescendantOf(this.record) ||
         m.isDescendantOf(this.tonearm) ||
-        m.isDescendantOf(this.governor),
+        m.isDescendantOf(this.governor) ||
+        m.isDescendantOf(this.cipherLock.root),
     });
     this.gramophoneMeshes.push(
       ...this.gramophone.getChildMeshes(false).filter((m): m is Mesh => m instanceof Mesh),
@@ -211,18 +248,14 @@ export class SokRoomModels {
       sheet.parent = this.papers;
       sheet.position.set(((k % 3) - 1) * 0.002, -0.05, -0.006 + k * 0.0012);
     }
-    const script = this.pbrTex("journal_ink", "sok_journal_a_bc", "paper_fiber_n", {
-      albedoHex: "#cfc4ae",
-      roughness: 0.94,
-      metallic: 0.0,
-      bumpLevel: 0.85,
-      clamp: true,
+    const face = paperSheet(scene, "sok_journal_handwriting", LETTERS.journalWall, {
+      height: JOURNAL_PAGE.height * 0.98,
+      relief: 0.4,
     });
-    const face = CreatePlane("sok_journal_handwriting", { width: 0.214, height: 0.327 }, scene);
     face.parent = this.papers;
-    face.position.set(0, -0.05, 0.008);
-    face.rotation.y = Math.PI;
-    face.material = script;
+    face.position.set(0, -0.05, 0.0055);
+    // Stood up against the wall, its written side to the room.
+    face.rotation.set(-Math.PI / 2, Math.PI, 0);
     this.meshes.push(face);
     this.tube(
       this.papers,
@@ -271,14 +304,18 @@ export class SokRoomModels {
     mergeRigidHierarchy(this.journal, {
       skip: (m) => m.isDescendantOf(this.plank) || m.isDescendantOf(this.papers),
     });
+    this.buildWallClues(area);
     this.meshes.length = 0;
     this.meshes.push(
       ...this.gramophoneMeshes,
       ...this.journal.getChildMeshes(false).filter((m): m is Mesh => m instanceof Mesh),
+      ...this.wallClues.map((c) => c.mesh),
     );
     area.container.meshes.push(...this.meshes);
     area.container.transformNodes.push(
       this.gramophone,
+      this.cipherLock.root,
+      this.cipherLock.lever,
       this.record,
       this.tonearm,
       this.governor,
@@ -286,6 +323,12 @@ export class SokRoomModels {
       this.papers,
       this.plank,
     );
+  }
+
+  /** Syncs the world gramophone's physical 4-wheel brass cipher lock with what Sora dialed. */
+  setCipherState(digits: readonly number[], unlocked: boolean): void {
+    showGramophoneCode(this.cipherLock, digits);
+    this.cipherLock.lever.rotation.x = unlocked ? -0.46 : 0.46;
   }
 
   update(dt: number, rpm: number, playing: boolean, opened: boolean, instant = false): void {
@@ -682,33 +725,32 @@ export class SokRoomModels {
       bumpLevel: 1.0,
       clamp: true,
     });
-    const plate = CreatePlane("sok_governor_plate", { width: 0.144, height: 0.144 }, this.scene);
+    const plate = CreatePlane("sok_governor_plate", { width: 0.118, height: 0.118 }, this.scene);
     plate.parent = this.gramophone;
-    plate.rotation.y = Math.PI;
-    plate.position.set(0, 0.705, 0.245);
+    plate.rotation.y = Math.PI / 2;
+    plate.position.set(-0.207, 0.722, 0.02);
     plate.material = mat;
     this.meshes.push(plate);
-    // Backing brass mounting block so the dial plate has physical depth
     this.box(
       this.gramophone,
       "governor_plate_back",
-      [0.148, 0.148, 0.006],
-      [0, 0.705, 0.241],
+      [0.006, 0.122, 0.122],
+      [-0.204, 0.722, 0.02],
       this.brass,
     );
     this.box(
       this.governor,
       "governor_needle",
-      [0.0032, 0.052, 0.003],
-      [0, 0.025, 0.003],
+      [0.0028, 0.044, 0.0028],
+      [0, 0.02, 0.003],
       this.dark,
     );
     const knob = this.cylinder(
       this.governor,
       "governor_knob",
-      0.024,
-      0.013,
-      [0, 0, 0.009],
+      0.02,
+      0.011,
+      [0, 0, 0.008],
       this.brass,
     );
     knob.rotation.x = Math.PI / 2;
@@ -727,8 +769,8 @@ export class SokRoomModels {
         const v = y / ny;
         const edge = Math.abs(u - 0.5) * 2;
         p.push(
-          (u - 0.5) * 0.22,
-          (v - 0.5) * 0.34,
+          (u - 0.5) * JOURNAL_PAGE.width,
+          (v - 0.5) * JOURNAL_PAGE.height,
           0.002 * edge ** 3 * Math.sin(v * 9 + layer) + 0.001 * Math.sin(u * 6),
         );
         uv.push(u, 1 - v);
@@ -748,5 +790,96 @@ export class SokRoomModels {
     sheet.material = this.paper;
     this.meshes.push(sheet);
     return sheet;
+  }
+
+  /**
+   * Photorealistic hand-scratched & dry-chalk-on-wood password clues (`I · II · III · IV` -> `4 7 1 5`)
+   * baked by `tools/bake-sok-wall-clues.mjs` with real vertical teak-fiber heightfields, carved
+   * wood grooves (`_n`), powdery matte roughness/AO (`_orm`), and pure alpha outside the strokes.
+   * Each decal raycasts horizontally to sit millimeter-flush against the real study timber boards.
+   */
+  private buildWallClues(area: Area): void {
+    const wallCandidates = new Set(area.container.meshes);
+    for (const spec of SOK_WALL_CLUES) {
+      const plane = CreatePlane(
+        `sok_wall_clue_${spec.index}`,
+        { width: 0.62, height: 0.62 },
+        this.scene,
+      );
+      const basePos = new Vector3(spec.position[0], spec.position[1], spec.position[2]);
+      const inward = new Vector3(-Math.sin(spec.yaw), 0, -Math.cos(spec.yaw));
+      const snapped = this.snapToWallBoard(basePos, inward, wallCandidates);
+      plane.position.copyFrom(snapped);
+      plane.rotation.y = spec.yaw;
+      plane.receiveShadows = true;
+
+      const mat = new PBRMaterial(`M_sok_wall_clue_${spec.index}`, this.scene);
+      mat.albedoColor = Color3.White();
+      mat.metallic = 1;
+      mat.roughness = 1;
+      mat.backFaceCulling = true;
+      mat.maxSimultaneousLights = 8;
+      mat.zOffset = -2;
+      // Whisper-subtle ambient chalk floor so marks stay readable under lamplight without ever glowing
+      mat.emissiveColor = new Color3(0.018, 0.016, 0.013);
+
+      const loadClueTex = (suffix: "bc" | "n" | "orm"): Texture => {
+        const id = `sok_wall_clue_${spec.index}_${suffix}` as VillageBrandId;
+        const tex = new Texture(
+          villageBrandTextureUrl(id),
+          this.scene,
+          false,
+          true,
+          Texture.TRILINEAR_SAMPLINGMODE,
+        );
+        tex.wrapU = Texture.CLAMP_ADDRESSMODE;
+        tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+        tex.anisotropicFilteringLevel = 8;
+        return tex;
+      };
+
+      const bc = loadClueTex("bc");
+      bc.hasAlpha = true;
+      mat.albedoTexture = bc;
+      mat.useAlphaFromAlbedoTexture = true;
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+
+      const normal = loadClueTex("n");
+      normal.level = 1.4;
+      mat.bumpTexture = normal;
+
+      const orm = loadClueTex("orm");
+      mat.metallicTexture = orm;
+      mat.useAmbientOcclusionFromMetallicTextureRed = true;
+      mat.useRoughnessFromMetallicTextureGreen = true;
+      mat.useMetallnessFromMetallicTextureBlue = true;
+      mat.useRoughnessFromMetallicTextureAlpha = false;
+
+      plane.material = mat;
+      this.wallClues.push({ spec, mesh: plane });
+    }
+  }
+
+  /** Snaps a wall-mark plane 4 mm proud of the actual study timber board along `inward`. */
+  private snapToWallBoard(
+    origin: Vector3,
+    inward: Vector3,
+    areaMeshes: ReadonlySet<unknown>,
+  ): Vector3 {
+    const start = origin.add(inward.scale(0.18));
+    const dir = inward.scale(-1);
+    const hit = this.scene.pickWithRay(
+      new Ray(start, dir, 0.36),
+      (m) =>
+        areaMeshes.has(m) &&
+        m.isEnabled() &&
+        m.isVisible &&
+        !m.name.startsWith("sok_wall_clue_") &&
+        !m.name.startsWith("interact_"),
+    );
+    if (hit?.hit && hit.pickedPoint && Vector3.Distance(hit.pickedPoint, origin) <= 0.16) {
+      return hit.pickedPoint.add(inward.scale(0.004));
+    }
+    return origin;
   }
 }

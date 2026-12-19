@@ -27,11 +27,8 @@ import {
   type BookAtlasKind,
   type BottleSilhouette,
 } from "@/shared/RealisticKhmerProps";
-import {
-  swapMaterialAlbedoTexture,
-  villageBrandTextureUrl,
-  type Ep1BrandKey,
-} from "./VillageBrandLibrary";
+import { villageBrandTextureUrl, type Ep1BrandKey } from "./VillageBrandLibrary";
+import { refineNoodleShop, refineShopMaterials } from "./VillageShopUpgrades";
 
 export interface VillageRealisticUpgradesResult {
   root: TransformNode;
@@ -315,6 +312,30 @@ function fillSokShelves(
   return made;
 }
 
+const DRAWING_TORN = "M_kanha_drawing_torn";
+const DRAWING_WHOLE = "M_kanha_drawing_photoreal";
+
+/** Spreads a picture over the whole of a mesh that was made to show only a corner of one. */
+function fillSheet(mesh: Mesh): void {
+  const uvs = mesh.getVerticesData("uv");
+  if (!uvs) return;
+  for (const axis of [0, 1]) {
+    const along = Array.from(uvs).filter((_, i) => i % 2 === axis);
+    const low = Math.min(...along);
+    const span = Math.max(...along) - low || 1;
+    for (let i = axis; i < uvs.length; i += 2) uvs[i] = (uvs[i] - low) / span;
+  }
+  mesh.setVerticesData("uv", uvs);
+}
+
+/** Kanha's drawing beside the altar: torn, or whole once Sora has put its missing half back. */
+export function showKanhaDrawing(scene: Scene, whole: boolean): void {
+  const from = whole ? DRAWING_TORN : DRAWING_WHOLE;
+  const to = scene.getMaterialByName(whole ? DRAWING_WHOLE : DRAWING_TORN);
+  if (!to) return;
+  for (const mesh of scene.meshes) if (mesh.material?.name === from) mesh.material = to;
+}
+
 /**
  * Runs inside `ActOne.ts` `beforeBatch` BEFORE `loadArea` merges static meshes:
  *
@@ -362,49 +383,8 @@ export function applyVillageRealisticUpgrades(
   const findMesh = (name: string): Mesh | undefined =>
     container.meshes.find((m): m is Mesh => m instanceof Mesh && m.name === name);
 
-  // =========================================================================
-  // 1. CLEAN VINTAGE ENAMELWARE POT TEXTURE (fixes garish red-flame pot_enamel_01)
-  // =========================================================================
-  for (const mat of container.materials) {
-    if (mat instanceof PBRMaterial && /^pot_enamel_01/i.test(mat.name)) {
-      const t = swapMaterialAlbedoTexture(
-        scene,
-        mat.name,
-        villageBrandTextureUrl("enamel_pot_clean"),
-        {
-          albedoColor: new Color3(0.88, 0.9, 0.94),
-          roughness: 0.28,
-          clearCoat: 0.52,
-          defaultInvertY: false,
-        },
-      );
-      if (t) swappedTextures.push(t);
-    }
-  }
-
-  // Polish shop glass bottle materials so Barber, Noodle & Grocery glass looks damp and realistic
-  const polishGlass = (
-    matName: string,
-    hex: string,
-    alpha: number,
-    roughness: number,
-    clearCoatIntensity = 0.55,
-  ) => {
-    const mat = scene.getMaterialByName(matName);
-    if (!(mat instanceof PBRMaterial)) return;
-    mat.albedoColor = Color3.FromHexString(hex).toLinearSpace();
-    mat.roughness = roughness;
-    mat.metallic = 0.04;
-    mat.alpha = alpha;
-    mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-    mat.clearCoat.isEnabled = true;
-    mat.clearCoat.intensity = clearCoatIntensity;
-    mat.clearCoat.roughness = Math.max(0.08, roughness);
-  };
-  // Polish shop glass materials: subtle dark-tinted glass without blinding mirror pinpoints
-  polishGlass("M_vroad_goods_glass", "#182226", 0.14, 0.1, 0.42);
-  polishGlass("M_vroad_goods_glass_green", "#195e30", 0.46, 0.09, 0.55);
-  polishGlass("M_vroad_goods_glass_amber", "#3d1c06", 0.42, 0.08, 0.55);
+  // 1. The shops' enamel pots and bottle glass (shared with the taxi ride's shops).
+  swappedTextures.push(...refineShopMaterials(scene, container));
 
   // =========================================================================
   // 2. REAL CAMBODIAN WALL CALENDAR ON VILLAGE HOUSE `hall_calendar`
@@ -452,7 +432,12 @@ export function applyVillageRealisticUpgrades(
 
   const makeRealisticPaperMat = (
     name: string,
-    brand: "kanha_drawing_real" | "old_document_real" | "kanha_photo_real",
+    brand:
+      | "kanha_drawing_real"
+      | "kanha_drawing_torn_real"
+      | "kanha_flowers_real"
+      | "old_document_real"
+      | "kanha_photo_real",
   ): PBRMaterial => {
     const tex = new Texture(
       villageBrandTextureUrl(brand),
@@ -477,7 +462,16 @@ export function applyVillageRealisticUpgrades(
     return mat;
   };
 
-  const kanhaDrawingMat = makeRealisticPaperMat("M_kanha_drawing_photoreal", "kanha_drawing_real");
+  // Its right side is torn off and lies in the servants' hut (see showKanhaDrawing).
+  const kanhaDrawingMat = makeRealisticPaperMat(DRAWING_TORN, "kanha_drawing_torn_real");
+  kanhaDrawingMat.albedoTexture!.hasAlpha = true;
+  kanhaDrawingMat.useAlphaFromAlbedoTexture = true;
+  kanhaDrawingMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+  kanhaDrawingMat.alphaCutOff = 0.5;
+  makeRealisticPaperMat(DRAWING_WHOLE, "kanha_drawing_real");
+  // In her old room hangs another page of hers.
+  const flowersMat = makeRealisticPaperMat("M_kanha_flowers_photoreal", "kanha_flowers_real");
+  flowersMat.backFaceCulling = false;
   const oldDocMat = makeRealisticPaperMat("M_old_document_photoreal", "old_document_real");
   const kanhaPhotoMat = makeRealisticPaperMat("M_kanha_photo_photoreal", "kanha_photo_real");
 
@@ -485,12 +479,11 @@ export function applyVillageRealisticUpgrades(
     if (!(m instanceof Mesh) || m.getTotalVertices() === 0) continue;
     const mn = m.name;
     const matName = m.material?.name ?? "";
-    if (
-      mn === "kanha_drawing" ||
-      mn === "kanha_drawing_0" ||
-      matName === "M_kanha_drawing" ||
-      matName === "M_nr_kanha_drawing"
-    ) {
+    if (mn === "kanha_drawing_0" || matName === "M_nr_kanha_drawing") {
+      layPictureOn(m);
+      fillSheet(m);
+      m.material = flowersMat;
+    } else if (mn === "kanha_drawing" || matName === "M_kanha_drawing") {
       m.material = kanhaDrawingMat;
     } else if (mn === "kanha_photo") {
       customMats.push(...frameStandingPhoto(scene, m, kanhaPhotoMat));
@@ -1420,58 +1413,16 @@ export function applyVillageRealisticUpgrades(
     0,
   );
 
-  // E. Image 8 bottom-left: 3 milky opaque funeral table water bottles -> crystal-clear Vital Premium Water PET bottles!
-  const fuPet = findMesh("fu_table_water_rv_pet_bottle");
-  if (fuPet) {
-    const fuBox = worldBox(fuPet);
-    const fuY = fuBox.minimumWorld.y;
-    // Exact relative offsets of the 3 water bottles measured inside fu_table_water_rv_pet_bottle
-    const leftX = fuBox.minimumWorld.x + 0.032;
-    const rightX = fuBox.maximumWorld.x - 0.032;
-    const zMin = fuBox.minimumWorld.z;
-    const zMax = fuBox.maximumWorld.z;
-    // One at each back corner of the table, either side of the incense (VillageDetailPass.ts).
-    const tableTop = findMesh("fu_table_top");
-    const tableBox = tableTop ? worldBox(tableTop) : null;
-    const positions = tableBox
-      ? [
-          new Vector3(tableBox.minimumWorld.x + 0.085, fuY, tableBox.minimumWorld.z + 0.09),
-          new Vector3(tableBox.maximumWorld.x - 0.085, fuY, tableBox.minimumWorld.z + 0.09),
-        ]
-      : [
-          new Vector3(leftX, fuY, zMax - 0.032),
-          new Vector3(rightX - 0.08, fuY, (zMin + zMax) * 0.5),
-          new Vector3(rightX, fuY, zMin + 0.032),
-        ];
-    positions.forEach((pos, k) => {
-      buildRealisticBottle(scene, lib, root, createdMeshes, {
-        name: `vreal_fu_vital_water_${k}`,
-        brand: "vital_water_label",
-        silhouette: "waterPet",
-        glassHex: "#a8d6ec",
-        glassAlpha: 0.2,
-        glassRoughness: 0.05,
-        liquidHex: "#5ea8cc",
-        liquidAlpha: 0.14,
-        liquidFill: 0.84,
-        capHex: "#186cb2",
-        capMetallic: 0.06,
-        height: 0.218,
-        radius: 0.031,
-        pos,
-        rotY: -0.18 + k * 0.36,
-      });
-      bottlesReplaced++;
-    });
-    for (const part of [
-      "fu_table_water_rv_pet_bottle",
-      "fu_table_water_rv_bottle_water",
-      "fu_table_water_rv_bottle_label",
-      "fu_table_water_rv_bottle_cap",
-    ]) {
-      const pm = findMesh(part);
-      if (pm) hideMesh(pm);
-    }
+  // E. The funeral table's plastic water bottles are gone: Sok's water is in a brass bowl
+  //    (FuneralProps.ts).
+  for (const part of [
+    "fu_table_water_rv_pet_bottle",
+    "fu_table_water_rv_bottle_water",
+    "fu_table_water_rv_bottle_label",
+    "fu_table_water_rv_bottle_cap",
+  ]) {
+    const pm = findMesh(part);
+    if (pm) hideMesh(pm);
   }
 
   // F. Neak Ta roadside shrine: its rice-wine bottle is gone (bananas lie there now,
@@ -1820,147 +1771,11 @@ export function applyVillageRealisticUpgrades(
     hideMesh(atticLedgers);
   }
 
-  // =========================================================================
-  // 7. NOODLE SHOP FIXES (Images 3 & 4):
-  //    - Rebuild the noodle cart's stoneware bowl stacks with clean glazed ceramic
-  //      geometry & generous space away from the big soup stockpot (fixes the bowl
-  //      stack that clipped into the pot and looked like a broken/chipped plate!).
-  //    - Give clean breathing space between Shop 0's big rain jar, medium handled
-  //      jar, wicker basket, and wooden crate on the left veranda.
-  // =========================================================================
-  const shiftWorld = (mesh: Mesh, dx: number, dy: number, dz: number): void => {
-    mesh.computeWorldMatrix(true);
-    const cur = mesh.getAbsolutePosition().clone();
-    mesh.setAbsolutePosition(new Vector3(cur.x + dx, cur.y + dy, cur.z + dz));
-    mesh.computeWorldMatrix(true);
-  };
-
-  const noodleBowlsMesh = findMesh("r6_noodle_cart_M_r7_stoneware_bowl");
-  if (noodleBowlsMesh) {
-    hideMesh(noodleBowlsMesh);
-    const bowlMat = new PBRMaterial("M_vreal_noodle_stoneware_bowl", scene);
-    const bowlBc = new Texture(
-      villageBrandTextureUrl("stoneware_bowl_bc"),
-      scene,
-      false,
-      true,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    bowlBc.wrapU = Texture.WRAP_ADDRESSMODE;
-    bowlBc.wrapV = Texture.WRAP_ADDRESSMODE;
-    bowlBc.anisotropicFilteringLevel = 4;
-    const bowlN = new Texture(
-      villageBrandTextureUrl("stoneware_bowl_n"),
-      scene,
-      false,
-      true,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    bowlN.wrapU = Texture.WRAP_ADDRESSMODE;
-    bowlN.wrapV = Texture.WRAP_ADDRESSMODE;
-    bowlN.level = 0.7;
-    bowlMat.albedoTexture = bowlBc;
-    bowlMat.bumpTexture = bowlN;
-    bowlMat.albedoColor = Color3.FromHexString("#f2eee4").toLinearSpace();
-    bowlMat.roughness = 0.24;
-    bowlMat.metallic = 0.02;
-    bowlMat.clearCoat.isEnabled = true;
-    bowlMat.clearCoat.intensity = 0.62;
-    bowlMat.clearCoat.roughness = 0.14;
-    bowlMat.maxSimultaneousLights = maxLights;
-    swappedTextures.push(bowlBc, bowlN);
-    customMats.push(bowlMat);
-
-    // Preserve the shallow stoneware dish holding the 4 limes inside the display case
-    const limeDish = CreateLathe(
-      "vreal_noodle_lime_dish",
-      {
-        shape: [
-          new Vector3(0.0, 0.0, 0),
-          new Vector3(0.052, 0.0, 0),
-          new Vector3(0.072, 0.022, 0),
-          new Vector3(0.066, 0.024, 0),
-          new Vector3(0.046, 0.006, 0),
-          new Vector3(0.0, 0.006, 0),
-        ],
-        tessellation: 28,
-        sideOrientation: Mesh.DOUBLESIDE,
-      },
-      scene,
-    );
-    limeDish.parent = root;
-    limeDish.position.set(-0.475, 1.592, 57.872);
-    limeDish.material = bowlMat;
-    limeDish.isPickable = false;
-    createdMeshes.push(limeDish);
-
-    // Two crisp, smoothly turned glazed ceramic noodle bowl stacks seated on the brushed-steel
-    // counter (`y = 1.578`), along its front edge: clear of the display case's corner post
-    // (x 0.08), of the soup pot, and of each other.
-    const rB = 0.062;
-    const hB = 0.048;
-    const bowlProfile = [
-      new Vector3(0.0, 0.004, 0),
-      new Vector3(rB * 0.4, 0.004, 0),
-      new Vector3(rB * 0.4, 0.0, 0),
-      new Vector3(rB * 0.46, 0.0, 0),
-      new Vector3(rB * 0.76, hB * 0.34, 0),
-      new Vector3(rB * 0.96, hB * 0.78, 0),
-      new Vector3(rB, hB, 0),
-      new Vector3(rB - 0.004, hB + 0.001, 0),
-      new Vector3(rB * 0.91, hB * 0.74, 0),
-      new Vector3(rB * 0.68, hB * 0.28, 0),
-      new Vector3(0.0, 0.008, 0),
-    ];
-    const stackSpecs: readonly [string, number, number, number][] = [
-      ["front", 0.175, 57.565, 5],
-      ["rear", 0.345, 57.56, 4],
-    ];
-    for (const [tag, sx, sz, count] of stackSpecs) {
-      for (let bk = 0; bk < count; bk++) {
-        const bowl = CreateLathe(
-          `vreal_noodle_bowl_${tag}_${bk}`,
-          {
-            shape: bowlProfile,
-            tessellation: 32,
-            sideOrientation: Mesh.DOUBLESIDE,
-          },
-          scene,
-        );
-        bowl.parent = root;
-        bowl.position.set(sx, 1.578 + bk * hB * 0.42, sz);
-        bowl.material = bowlMat;
-        bowl.isPickable = false;
-        createdMeshes.push(bowl);
-      }
-    }
-  }
-
-  // Shop 0 left veranda jars & baskets spacing (Image 4): pull big rain jar slightly forward-inward
-  // away from the railing and medium jar, nudge medium handled jar back, and pull the rectangular
-  // wicker basket + wooden crate cleanly clear of the big water jar belly!
-  for (const m of container.meshes) {
-    if (!(m instanceof Mesh) || !m.isVisible) continue;
-    if (/^r6_shop_0_rain_(jar|lid_)/.test(m.name)) {
-      shiftWorld(m, -0.08, 0, -0.14);
-    } else if (/^vroad_shop_0_jar_handles/.test(m.name)) {
-      shiftWorld(m, 0.04, 0, 0.11);
-    } else if (/^vroad_shop_0_ph_wooden_crate_01/.test(m.name)) {
-      shiftWorld(m, -0.08, 0, -0.12);
-    } else if (/^vroad_shop_0_ph_wicker_basket_01/.test(m.name)) {
-      const bb = worldBox(m);
-      const oldBaseY = bb.minimumWorld.y;
-      m.scaling.scaleInPlace(0.78);
-      m.computeWorldMatrix(true);
-      const afterScale = worldBox(m);
-      shiftWorld(
-        m,
-        1.54 - afterScale.centerWorld.x,
-        oldBaseY - afterScale.minimumWorld.y,
-        58.08 - afterScale.centerWorld.z,
-      );
-    }
-  }
+  // 7. The noodle shop's bowls and veranda (shared with the taxi ride's shops).
+  const noodle = refineNoodleShop(scene, container, root, maxLights);
+  createdMeshes.push(...noodle.meshes);
+  swappedTextures.push(...noodle.textures);
+  if (noodle.material) customMats.push(noodle.material);
 
   // =========================================================================
   // 8. CEREMONIAL FUNERAL OFFERING TABLE REBUILD (Image 6):

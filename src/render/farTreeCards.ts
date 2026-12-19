@@ -1,5 +1,6 @@
 import type { Scene } from "@babylonjs/core/scene";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -38,13 +39,7 @@ export const CARD_VARIANT = {
   dead: 7,
 } as const;
 
-/**
- * The far-forest card material, under the name the shared wind (`FoliageWind`) and
- * Episodes 1 and 2 use for it. Painted once per scene.
- */
-export function farTreeCardMaterial(scene: Scene, seed = 6242203): PBRMaterial {
-  const existing = scene.getMaterialByName("M_forest_far_cards");
-  if (existing instanceof PBRMaterial) return existing;
+function paintAtlas(scene: Scene, seed: number): DynamicTexture {
   const cell = 256;
   const texture = new DynamicTexture(
     "T_far_tree_cards",
@@ -60,6 +55,23 @@ export function farTreeCardMaterial(scene: Scene, seed = 6242203): PBRMaterial {
   );
   texture.hasAlpha = true;
   texture.update();
+  return texture;
+}
+
+/**
+ * The far-forest card material, under the name the shared wind (`FoliageWind`) and
+ * Episodes 1 and 2 use for it. Painted once per scene, unless `atlas` brings the same eight
+ * cells rendered from the scanned trees (the village file's `tpl_far_cards`).
+ */
+export function farTreeCardMaterial(
+  scene: Scene,
+  seed = 6242203,
+  atlas: BaseTexture | null = null,
+): PBRMaterial {
+  const existing = scene.getMaterialByName("M_forest_far_cards");
+  if (existing instanceof PBRMaterial) return existing;
+  const texture = atlas ?? paintAtlas(scene, seed);
+  texture.hasAlpha = true;
   const material = new PBRMaterial("M_forest_far_cards", scene);
   material.albedoTexture = texture;
   material.useAlphaFromAlbedoTexture = true;

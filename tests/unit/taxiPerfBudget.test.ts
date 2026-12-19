@@ -1,4 +1,7 @@
+import { ShaderLanguage } from "@babylonjs/core/Materials/shaderLanguage";
+import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { describe, expect, it } from "vitest";
+import { TaxiHeadlightBeamPlugin } from "@/episodes/ep1/travel/TaxiMist";
 import { resolveTaxiPerfBudget } from "@/episodes/ep1/travel/taxiPerfBudget";
 
 describe("resolveTaxiPerfBudget", () => {
@@ -74,5 +77,26 @@ describe("resolveTaxiPerfBudget", () => {
     expect(highDesktop.grassReceiveShadows).toBe(true);
     expect(highDesktop.shopPoolSize).toBe(3);
     expect(highDesktop.maxLightsCabin).toBeLessThanOrEqual(8);
+  });
+
+  it("provides soft-edge WGSL and GLSL volumetric headlight cone shaders for Low preset", () => {
+    const fakeMat = {} as unknown as PBRMaterial;
+    const wgsl = TaxiHeadlightBeamPlugin.prototype.getCustomCode.call(
+      fakeMat,
+      "fragment",
+      ShaderLanguage.WGSL,
+    );
+    const glsl = TaxiHeadlightBeamPlugin.prototype.getCustomCode.call(
+      fakeMat,
+      "fragment",
+      ShaderLanguage.GLSL,
+    );
+    expect(wgsl?.CUSTOM_FRAGMENT_DEFINITIONS).toContain("fn taxiBeamShade");
+    expect(wgsl?.CUSTOM_FRAGMENT_BEFORE_FOG).toContain("scene.vEyePosition.xyz");
+    expect(glsl?.CUSTOM_FRAGMENT_DEFINITIONS).toContain("vec4 taxiBeamShade");
+    expect(glsl?.CUSTOM_FRAGMENT_BEFORE_FOG).toContain("vEyePosition.xyz");
+    expect(
+      TaxiHeadlightBeamPlugin.prototype.getCustomCode.call(fakeMat, "vertex", ShaderLanguage.WGSL),
+    ).toBeNull();
   });
 });

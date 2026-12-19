@@ -46,14 +46,6 @@ export const FUNERAL_SURFACES: Readonly<Record<string, Surface>> = {
     sheen: "#5c1d16",
     thin: true,
   },
-  M_funeral_ribbon: {
-    map: "fu_cotton",
-    metres: 0.4,
-    tint: "#fff8ea",
-    roughness: 0.6,
-    sheen: "#6b675c",
-    thin: true,
-  },
   M_fu_yellow_fringe: { map: "fu_fringe", metres: 0.07, tint: "#ffffff", roughness: 0.7 },
   M_fu_cotton_thread: { map: "prop_cotton_skein", metres: 0.03, tint: "#efe6d2", roughness: 0.95 },
   M_fu_brass: {
@@ -69,20 +61,6 @@ export const FUNERAL_SURFACES: Readonly<Record<string, Surface>> = {
     tint: "#a87a3c",
     roughness: 0.52,
     metallic: 0.8,
-  },
-  M_fu_gilt_tray: {
-    map: "aged_brass_patina",
-    metres: 0.3,
-    tint: "#ecc278",
-    roughness: 0.48,
-    metallic: 0.45,
-  },
-  "M_funeral_gilt.001": {
-    map: "aged_brass_patina",
-    metres: 0.25,
-    tint: "#e0b46c",
-    roughness: 0.5,
-    metallic: 0.35,
   },
   M_fu_lacquer_vase: { map: "khmer_lacquer", metres: 0.35, tint: "#7a3a2a", roughness: 0.34 },
   M_offering_marigold: {
@@ -106,13 +84,6 @@ const WOVEN: Readonly<Record<string, { threads: number; relief: number }>> = {
   M_fu_krama: { threads: 5, relief: 0.9 },
   M_fu_banner_nirvana: { threads: 9, relief: 0.55 },
   M_fu_banner_mara: { threads: 5, relief: 0.55 },
-};
-
-/** Leaves the level lights like wet plastic: cut two days ago, they have dulled. */
-const WILTED: Readonly<Record<string, string>> = {
-  "M_funeral_leaf.002": "#2c3a22",
-  "M_funeral_leaf_light.002": "#3d4a29",
-  "M_funeral_stem.002": "#39401f",
 };
 
 /** Cloth that was built faceted: its folds turn smoothly. */
@@ -337,22 +308,6 @@ export function applyFuneralTextures(scene: Scene, container: AssetContainer): v
       threads.level = woven.relief;
       material.bumpTexture = threads;
       picture.anisotropicFilteringLevel = 8;
-      continue;
-    }
-    if (material.name === "M_fu_red_glass") {
-      // Dark ruby glass: what is clear in it is the candle, not the wall of the cup.
-      material.albedoColor = new Color3(0.2, 0.006, 0.004);
-      material.alpha = 0.62;
-      material.roughness = 0.06;
-      material.emissiveColor = new Color3(0.025, 0.002, 0.001);
-      continue;
-    }
-    const wilted = WILTED[material.name];
-    if (wilted) {
-      material.albedoColor = Color3.FromHexString(wilted).toLinearSpace();
-      material.roughness = 0.82;
-      material.metallicTexture = null;
-      material.metallic = 0;
       continue;
     }
     const surface = FUNERAL_SURFACES[material.name];

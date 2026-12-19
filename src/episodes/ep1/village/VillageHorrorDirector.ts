@@ -119,7 +119,6 @@ export class VillageHorrorDirector {
   ) {
     this.road = new RoadLife(game);
     this.shops = new ShopHaunts(game, lights, villageAudio);
-    this.shops.sees = (point, open, cone) => this.sees(point, open, cone);
     this.shops.onScare = () => (this.lastStir = this.lastDetail = this.time);
     this.shops.onRoadBlackoutStart = () => {
       this.night.hushDogs();
@@ -512,8 +511,6 @@ export class VillageHorrorDirector {
   stage(
     beat:
       | "shout"
-      | "barberShadow"
-      | "tailorShadow"
       | "shopLamps"
       | "well"
       | "wellAftermath"
@@ -534,8 +531,6 @@ export class VillageHorrorDirector {
       | "power",
   ): void {
     switch (beat) {
-      case "barberShadow":
-      case "tailorShadow":
       case "shopLamps":
         this.shops.stage(beat);
         break;

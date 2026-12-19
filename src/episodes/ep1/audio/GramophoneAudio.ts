@@ -103,6 +103,16 @@ export class GramophoneAudio {
     this.crackle?.stop();
     this.running = false;
   }
+
+  /** Immediately halts every gramophone loop and recording voice on checkpoint retry/reset. */
+  stop(): void {
+    this.wrong?.stop();
+    this.preview?.stop();
+    this.crackle?.stop();
+    for (const clip of this.voice) clip?.stop();
+    this.message = false;
+    this.running = false;
+  }
 }
 
 /** A copy of `buffer` played backwards. */

@@ -1,4 +1,5 @@
 import type { Flags } from "@/core/Flags";
+import type { DocumentPage } from "@/ui/html/DocumentReader";
 
 /**
  * Pure data & deduction logic for Episode 1 Village's 4 interconnected puzzles & obstacles.
@@ -87,9 +88,49 @@ export const PUZZLE_SPOTS = {
   sacredThread: [22.2, -17.5] as const,
   /** Fresh marigold offering dish beside the front yard entrance. */
   wardMarigold: [-3.4, -3.5] as const,
+  /** Monks' ward-offering ritual note on the open corner of the monks' table (`Y = 0.618`), a hand's width from the candle. */
+  wardGuideNote: [1.18, -15.735] as const,
   /** 1930s colonial wall pendulum clock mounted flush on parlour wainscoting wall (`X = -3.00`). */
   hallClock: [-3.09, -13.5] as const,
 } as const;
+
+/** Readable bilingual ritual note left on the monks' table teaching Khmer folklore deduction rules for the 3 wards. */
+export const WARD_GUIDE_DOC: readonly DocumentPage[] = [
+  {
+    title: "Monks’ Note · The Three Offerings",
+    paper: "monks",
+    art: "offerings",
+    titleKm: "កំណត់ត្រាពិធីរបស់លោកសង្ឃ · អត្ថន័យនៃតង្វាយទាំងបី",
+    text:
+      "Left by the monks after evening prayers for the Chea family:\n\n" +
+      "Tonight the land guardian is angry. Quiet him, and the house, before the watch begins. Three places around the farm each need the right offering:\n\n" +
+      "• Cool water from the well — calms the anger of the land spirit watching the gate of the farm.\n" +
+      "• Plain white cotton thread (sai sin) from the kitchen house — honors the family elders resting behind the house.\n" +
+      "• Yellow marigolds from the front yard — bring kindness to a forgotten outsider who died away from the family home.",
+    textKm:
+      "លោកសង្ឃចាស់ទុំបានទុកកំណត់ត្រានេះក្រោយសូត្រមន្តល្ងាចសម្រាប់គ្រួសារជា៖\n\n" +
+      "យប់នេះ អ្នកតាម្ចាស់ដីកំពុងខឹង។ សូមបន្សាបកំហឹងគាត់ និងការពារផ្ទះ មុនពេលចាប់ផ្ដើមយាមសព។ ទីតាំងទាំងបីជុំវិញបរិវេណផ្ទះត្រូវទទួលតង្វាយដែលសមនឹងធម្មជាតិរបស់វា៖\n\n" +
+      "• ទឹកត្រជាក់ដងពីអណ្ដូងដី — សម្រាប់បន្សាបកំហឹងអ្នកការពារទឹកដីដែលឃ្លាំមើលច្រកចូលភូមិដ្ឋាន។\n" +
+      "• អំបោះកប្បាសស (សីមា) ពីផ្ទះបាយ — សម្រាប់ចងខ្សែស្រឡាយឈាមជ័រដូនតាដែលសម្រាកនៅក្រោយផ្ទះ។\n" +
+      "• ផ្កាស្បៃរឿងពណ៌មាសពីទីធ្លាមុខផ្ទះ — សម្រាប់ផ្ដល់មេត្តាដល់ព្រលឹងអ្នកក្រៅដែលត្រូវគេបំភ្លេចនៅក្រៅចង្ក្រានផ្ទះ។",
+  },
+  {
+    title: "Rule of Incense Sticks",
+    paper: "monks",
+    art: "incense",
+    titleKm: "ច្បាប់អំពីចំនួនសរសៃធូប",
+    text:
+      "Match the number of sticks to each spirit — never mix up respected spirits and forgotten souls:\n\n" +
+      "• Three sticks (3) are for sacred land guardians and respected family elders.\n" +
+      "• Two sticks (2) are never right — never light two sticks anywhere.\n" +
+      "• One stick (1) is only for a lost, angry spirit who died outside the family and got no funeral. Never light three for a forgotten soul, and never light one for a land guardian.",
+    textKm:
+      "ត្រូវរើសចំនួនសរសៃធូបឱ្យសមនឹងម្ចាស់ទីតាំង — កុំច្រឡំអ្នកគួរគោរព និងអ្នកគ្មានបុណ្យសពឱ្យសោះ៖\n\n" +
+      "• ធូបបីសរសៃ (៣) សម្រាប់គោរពព្រះរតនត្រ័យ អ្នកការពារទឹកដីដ៏ពិសិដ្ឋ និងដូនតាក្នុងខ្សែឈាម។\n" +
+      "• ធូបពីរសរសៃ (២) ជាពិធីមិនពេញលេញ — កុំអុជពីរសរសៃនៅទីណាឡើយ។\n" +
+      "• ធូបមួយសរសៃ (១) សម្រាប់តែព្រលឹងវង្វេងដែលស្លាប់តៃហោងនៅក្រៅគ្រួសារ និងគ្មានពិធីបុណ្យសព។ កុំអុជបីសរសៃជូនព្រលឹងគ្មានបុណ្យ ហើយកុំអុជមួយសរសៃថ្វាយអ្នកតាឡើយ។",
+  },
+];
 
 export type WellPhase = "broken" | "rigged" | "pull1" | "tug_danger" | "pull3" | "complete";
 
@@ -139,6 +180,8 @@ export class WellMechanism {
   tugFailures = 0;
 
   restore(flags: Flags): void {
+    this.tugRemaining = 0;
+    this.tugFailures = 0;
     this.hasWeight = flags.get("ep1.puzzle.well.weightAttached", false);
     this.hasHook = flags.get("ep1.puzzle.well.hookAttached", false);
     if (

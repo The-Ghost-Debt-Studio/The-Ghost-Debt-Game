@@ -1,7 +1,10 @@
+import { LETTERS } from "@/episodes/ep1/data/letters";
+import { paperFace, paperSheet, paperWidth } from "@/ui/diegetic/paperProp";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import type { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -23,40 +26,29 @@ import type { PhysicsAggregate } from "@babylonjs/core/Physics/v2/physicsAggrega
 import type { Game } from "@/core/Game";
 import { addStaticBox } from "@/core/physics";
 import { seededRandom } from "@/audio/synth";
+import { language, t } from "@/data/strings";
 import type { Vigil } from "../act1/Vigil";
 import type { VillageLights } from "../act1/VillageLights";
 import type { VillageAudio } from "../audio/VillageAudio";
+import type { VillageVoice } from "../audio/VillageVoice";
 import {
   atticCollarTurn,
   loomBeaterClack,
-  sewingDeadStop,
-  sewingTreadleBurst,
   shutterWetKnock,
   silkWebSnap,
   wellAppeasementSigh,
-  wetBucketSlap,
 } from "../audio/chanthouSounds";
 import { Preay } from "../entities/Preay";
 import { DocumentReader } from "@/ui/html/DocumentReader";
-import {
-  ATTIC_TRUNK_NOTE_DOC,
-  CHANTHOU_SPOTS,
-  ChanthouPuzzleProgress,
-  HOUSEHOLD_TALLY_DOC,
-  TAILOR_SLIP_DOC,
-} from "../data/chanthouPuzzle";
+import { ResolutionView } from "@/ui/html/ResolutionView";
+import { CHANTHOU_SPOTS, ChanthouPuzzleProgress, WELL_NAME_CHOICES } from "../data/chanthouPuzzle";
+import { inFuneralRoom } from "../data/funeral";
+import { loadHutComb, makeLyingComb } from "./hutComb";
+import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
 import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibrary";
-import { wetFootprintMaterial, wetPatch } from "./wetMarks";
+import { wetFootprintMaterial } from "./wetMarks";
 
-type FoleyKind =
-  | "treadleBurst"
-  | "treadleStop"
-  | "bucketSlap"
-  | "loomClack"
-  | "silkSnap"
-  | "shutterKnock"
-  | "collarTurn"
-  | "wellSigh";
+type FoleyKind = "loomClack" | "silkSnap" | "shutterKnock" | "collarTurn" | "wellSigh";
 
 /** Bounding box of a mesh (including children) in world coordinates. */
 function worldBounds(node: AbstractMesh | TransformNode): {
@@ -245,63 +237,83 @@ function buildChippedLateriteSlab(
 }
 
 /**
- * Expanded Episode 1 unnamed-servant mystery, multi-room puzzle & grounded haunted scenes/obstacles:
- *   1. Roadside Salon/Tailor (Shop 7): 1920 alteration slip + vintage brass thimble/spool + Self-Running Singer Treadle haunt
- *   2. Funeral Store Room behind the Altar: coopered teak wash bucket, laundry paddle, damp silk sash + brass key,
- *      dark-water stealth obstacle, creeping wet bare footprints & surprise coffin-side glimpse
- *   3. Upstairs Loom Room: carved rosewood shuttle, Khmer loom beater clack haunt, snagged silk warp bar + turned flanged bobbin
- *      blocking the attic stairs & real Preay apparition atop the dark stair landing
- *   4. Yay Mey's Room: brass-cornered antique oxblood lacquer box (1920 ledger + silk ribbon bookmark, 01:12 clue, oil & matches)
- *      + "Breaking the Silence" shuddering door, wet shutter knocks & Preay peering directly between the window bars
- *   5. Attic: ruffled frayed silk collar + brass-eyelet 1920 tag + silver lotus hairpin, charcoal-written folded trunk note
- *      + ashed clay cup, turning collar & Rafter Stalker lamp-off freeze obstacle
- *   6. Brick Village Well curb: hand-dressed chipped laterite slab, tapered banana leaf, delicate smoke wisps
- *      + Silent Appeasement Apparition dissolving smoothly into mist -> softens Act II & Act III ghost aggression!
+ * Expanded Episode 1 Chanthou mystery, multi-room puzzle & grounded haunted scenes/obstacles:
+ *   1. Roadside Salon/Tailor (Shop 7): 1920 alteration slip («ច») + brass thimble/spool + Self-Running Singer Treadle haunt
+ *   2. Downstairs Funeral Room (beside Uncle Sok's coffin): carved teak tray, damp white silk sash,
+ *      half-burnt 1920 funeral slip («ចាន់…`), Yay Mey's brass key, wet bare footprints & coffin-side apparition
+ *   3. Upstairs Loom Room: carved rosewood shuttle, Khmer loom beater clack haunt, snagged silk warp bar + bobbin
+ *      blocking the attic stairs & Preay apparition atop the dark stair landing
+ *   4. Yay Mey's Room: antique oxblood lacquer box (1920 record book + 01:12 drowning hour, oil & matches)
+ *      + shuddering door, wet shutter knocks & Preay peering between the window bars
+ *   5. Attic: frayed 1920 silk collar hem stitched «…ធូ» + silver lotus hairpin, her comb on the camphor chest
+ *      + turning collar & Rafter Stalker lamp-off freeze obstacle -> discovers "Chanthou" (ចាន់ធូ)
+ *   6. Brick Village Well curb (Pre-Dawn): lay sash + hairpin/comb on banana leaf, light 1 incense stick,
+ *      speak her true name "Chanthou" -> voiced farewell cutscene dissolving peacefully into morning mist!
  */
 export class ChanthouPuzzle {
   readonly progress: ChanthouPuzzleProgress;
   private readonly root: TransformNode;
   private readonly textures: Texture[] = [];
+  private readonly dynTextures: DynamicTexture[] = [];
   private readonly materials: PBRMaterial[] = [];
   private readonly foleyBuffers = new Map<FoleyKind, AudioBuffer>();
   private readonly liveSounds = new Set<StaticSound>();
   private readonly rand = seededRandom(1920_0812);
-  private readonly tailorReader = new DocumentReader(TAILOR_SLIP_DOC, "Atelier de Couture · 1920");
-  private readonly tallyReader = new DocumentReader(HOUSEHOLD_TALLY_DOC, "Livre de Maison · 1920");
-  private readonly trunkReader = new DocumentReader(ATTIC_TRUNK_NOTE_DOC, "Attic Note");
+  private readonly tailorReader = new DocumentReader(
+    LETTERS.tailorSlip.pages,
+    LETTERS.tailorSlip.label,
+  );
+  private readonly funeralSlipReader = new DocumentReader(
+    LETTERS.funeralSlip.pages,
+    LETTERS.funeralSlip.label,
+  );
+  private readonly tallyReader = new DocumentReader(LETTERS.redBox.pages, LETTERS.redBox.label);
+  private readonly ritualView = new ResolutionView(t("well.ritual.label"));
   private activeReader: DocumentReader | null = null;
+  private ritualModalOpen = false;
+  private wellFarewellActive = false;
+  private wellFarewellFading = false;
+  private wellFarewellFadeT = 0;
+  private wellApparitionPresence = 0;
+  private wellAscendMotes: {
+    mesh: Mesh;
+    mat: PBRMaterial;
+    angle: number;
+    radius: number;
+    speed: number;
+    baseY: number;
+    phase: number;
+  }[] = [];
 
-  // Shared single 3D Preay apparition (reused cleanly for Store Room glimpse, Loom stair, Yay Mey window, Attic & Well)
+  // Shared single 3D Preay apparition (reused cleanly for Funeral Room glimpse, Loom stair, Yay Mey window, Attic & Well)
   private apparition: Preay | null = null;
   private ghostKey: PointLight | null = null;
   private ghostRim: PointLight | null = null;
 
-  // 1. Shop 7 Tailor prop & self-running treadle haunt
+  // 1. Shop 7 Tailor 1920 alteration slip pickup (all shop haunts removed)
   private tailorNode: TransformNode | null = null;
-  private tailorHeadPos = new Vector3(...CHANTHOU_SPOTS.tailorSlip);
-  private tailorSpoolNode: TransformNode | null = null;
-  private tailorHauntArmed = false;
-  private tailorHauntPlayed = false;
-  private tailorHauntTimer = 0;
-  private tailorBurstTimer = 0;
-  private tailorLookHold = 0;
+  private tailorInteractMeshes: AbstractMesh[] = [];
+  private tailorGlowMeshes: AbstractMesh[] = [];
 
-  // 2. Store Room behind Altar: coopered wooden wash bucket + wet footprints + coffin-side glimpse
+  // 2. Downstairs Funeral Room beside Uncle Sok's coffin: carved tray, wet silk sash, half-burnt slip («ចាន់…») & brass key
   private washSashNode: TransformNode | null = null;
-  private washWaterDisc: Mesh | null = null;
-  private washRippleRing: Mesh | null = null;
+  private funeralBundleShown = false;
+  private washInteractMeshes: AbstractMesh[] = [];
+  private washGlowMeshes: AbstractMesh[] = [];
   private washFootprints: Mesh[] = [];
-  private washBucketPos = new Vector3(...CHANTHOU_SPOTS.washBucket);
-  private washSplashTimer = 1.6;
-  private washStepTimer = 1.15;
+  private funeralPos = new Vector3(...CHANTHOU_SPOTS.funeralBundle);
+  private washStepTimer = 1.05;
   private washPrintShown = 0;
-  private washTime = 0;
-  private washSurgeTimer = 0;
+  private washGlimpsePending = false;
+  private washGlimpseCueTimer = 0;
   private washGlimpsePlayed = false;
   private washGlimpseTimer = 0;
 
   // 3. Loom Room shuttle + haunted red-string attic stair barrier + real Preay top-of-stairs glimpse
   private loomWebRoot: TransformNode | null = null;
+  private loomWebInteractMeshes: AbstractMesh[] = [];
+  private loomWebGlowMeshes: AbstractMesh[] = [];
+  private loomWebColliderPos: Vector3 | null = null;
   private loomWebColliderMesh: Mesh | null = null;
   private loomWebBody: PhysicsAggregate | null = null;
   private loomWebSwayNodes: {
@@ -315,6 +327,8 @@ export class ChanthouPuzzle {
   private loomWebTime = 0;
   private loomClackPlayed = false;
   private loomClackTimer = 0;
+  private loomStairGhostPending = false;
+  private loomStairGhostWait = 0;
   private loomStairGhostTimer = 0;
   private loomStairGhostPlaced = false;
   private loomStairStepped = false;
@@ -328,13 +342,17 @@ export class ChanthouPuzzle {
   private yaymeyHauntTimer = 0;
   private yaymeyHauntActive = false;
   private yaymeyKnockPlayed = false;
-  private yaymeyGhostPlaced = false;
+  private yaymeyWindowSeenAt = -1;
+  private yaymeyWindowKnockNext = 0;
 
   // 5. Attic dressmaker's form + turning collar/tag + Rafter Stalker freeze obstacle
   private atticDummyNode: TransformNode | null = null;
   private atticHairpinNode: TransformNode | null = null;
+  private atticCombNode: TransformNode | null = null;
+  private atticCombMeshes: AbstractMesh[] = [];
   private atticDummyTurned = false;
   private atticHauntArmed = false;
+  private atticHauntWait = 0;
   private atticHauntActive = false;
   private atticHauntProgress = 0;
   private atticStepTimer = 0;
@@ -344,6 +362,7 @@ export class ChanthouPuzzle {
 
   // 6. Brick Well Curb Memorial + deep shaft splashes + Silent Appeasement Apparition
   private wellSolvedGroup: TransformNode | null = null;
+  private wellSlabMesh: Mesh | null = null;
   private wellSmokeRibbons: { mesh: Mesh; baseX: number; baseZ: number; phase: number }[] = [];
   private wellEmberLight: PointLight | null = null;
   private wellSmokeTime = 0;
@@ -363,6 +382,7 @@ export class ChanthouPuzzle {
     private readonly villageAudio: VillageAudio | null = null,
     private readonly lights: VillageLights | null = null,
     preayAsset: AssetContainer | null = null,
+    private readonly voice: VillageVoice | null = null,
   ) {
     this.progress = new ChanthouPuzzleProgress(game.flags, game.inventory);
     this.root = new TransformNode("chanthou_puzzle_root", game.scene);
@@ -372,7 +392,7 @@ export class ChanthouPuzzle {
     }
 
     this.buildTailorSlipProp();
-    this.buildWashingRoomSash();
+    this.buildFuneralRoomBundle();
     this.buildLoomShuttle();
     this.buildLoomWebObstacle();
     this.buildYayMeyLacquerBox();
@@ -390,7 +410,60 @@ export class ChanthouPuzzle {
   }
 
   get modalOpen(): boolean {
-    return this.activeReader !== null;
+    return this.activeReader !== null || this.ritualModalOpen;
+  }
+
+  /** True once the wellside memorial has been laid and Chanthou's voiced farewell cutscene has finished. */
+  get preDawnApparitionDone(): boolean {
+    return this.progress.appeased && !this.wellApparitionActive && !this.wellFarewellActive;
+  }
+
+  /** Ends all hostile scares immediately when the First Seal breaks, leaving the quiet Pre-Dawn memorial intact. */
+  stopHostileHaunts(): void {
+    this.washGlimpseTimer = 0;
+    this.loomClackTimer = 0;
+    this.loomStairGhostTimer = 0;
+    this.yaymeyHauntActive = false;
+    this.atticHauntArmed = false;
+    this.atticHauntActive = false;
+    if (!this.wellApparitionActive && !this.wellFarewellActive) {
+      this.apparition?.setPresence(0);
+      if (this.ghostKey) this.ghostKey.intensity = 0;
+      if (this.ghostRim) this.ghostRim.intensity = 0;
+    }
+    if (this.lights && this.wasChillingWick) {
+      this.lights.wick = 1;
+      this.wasChillingWick = false;
+    }
+  }
+
+  /** Silences every reader, Foley sound, light, and apparition cleanly before 5:30 AM Golden Dawn. */
+  stopForDawn(): void {
+    if (this.activeReader) {
+      this.activeReader.close();
+      this.activeReader = null;
+      this.game.cutscene = false;
+      this.game.gated.holdStill = false;
+      this.game.gated.holdLook = false;
+    }
+    if (this.ritualModalOpen) {
+      this.ritualView.hide();
+      this.ritualModalOpen = false;
+    }
+    this.wellFarewellActive = false;
+    this.wellFarewellFading = false;
+    this.clearWellAscendMotes();
+    for (const s of this.liveSounds) {
+      s.stop();
+      s.dispose();
+    }
+    this.liveSounds.clear();
+    this.wellApparitionActive = false;
+    this.wellApparitionTimer = 0;
+    this.stopHostileHaunts();
+    this.apparition?.setPresence(0);
+    if (this.ghostKey) this.ghostKey.intensity = 0;
+    if (this.ghostRim) this.ghostRim.intensity = 0;
   }
 
   private get handsFree(): boolean {
@@ -402,8 +475,21 @@ export class ChanthouPuzzle {
       !g.satchel.isOpen &&
       !g.sketchbook?.isOpen &&
       !g.sketchbook?.isBusy &&
-      !this.activeReader
+      !this.activeReader &&
+      !this.ritualModalOpen &&
+      !this.wellFarewellActive
     );
+  }
+
+  /** Plays a voiced Chanthou-arc line with synced bilingual subtitles (falling back to timed subtitle if unvoiced). */
+  private sayLine(id: VillageLineId, position?: Vector3, volume?: number): Promise<void> {
+    if (this.voice) {
+      return this.voice.say(id, { position, volume });
+    }
+    const line = VILLAGE_DIALOGUE[id];
+    const speaker = villageSpeakerName(line.speaker, language);
+    const text = language === "km" ? line.km : line.text;
+    return this.game.subtitles.say(speaker, text, line.seconds);
   }
 
   // ------------------------------------------------------------------ Cinema Foley HRTF Audio Player
@@ -415,21 +501,15 @@ export class ChanthouPuzzle {
     if (!audio) return null;
     const rate = audio.context.sampleRate || 44100;
     const samples =
-      kind === "treadleBurst"
-        ? sewingTreadleBurst(rate, this.rand)
-        : kind === "treadleStop"
-          ? sewingDeadStop(rate, this.rand)
-          : kind === "bucketSlap"
-            ? wetBucketSlap(rate, this.rand)
-            : kind === "loomClack"
-              ? loomBeaterClack(rate, this.rand)
-              : kind === "silkSnap"
-                ? silkWebSnap(rate, this.rand)
-                : kind === "shutterKnock"
-                  ? shutterWetKnock(rate, this.rand)
-                  : kind === "collarTurn"
-                    ? atticCollarTurn(rate, this.rand)
-                    : wellAppeasementSigh(rate, this.rand);
+      kind === "loomClack"
+        ? loomBeaterClack(rate, this.rand)
+        : kind === "silkSnap"
+          ? silkWebSnap(rate, this.rand)
+          : kind === "shutterKnock"
+            ? shutterWetKnock(rate, this.rand)
+            : kind === "collarTurn"
+              ? atticCollarTurn(rate, this.rand)
+              : wellAppeasementSigh(rate, this.rand);
     const buf = audio.buffer(samples, rate);
     this.foleyBuffers.set(kind, buf);
     return buf;
@@ -496,8 +576,20 @@ export class ChanthouPuzzle {
     this.ghostRim = rim;
   }
 
-  private updateApparitionLights(pos: Vector3, strength: number, faceToward: Vector3): void {
+  private updateApparitionLights(
+    pos: Vector3,
+    strength: number,
+    faceToward: Vector3,
+    warmDawn = false,
+  ): void {
     if (!this.ghostKey || !this.ghostRim) return;
+    if (warmDawn) {
+      this.ghostKey.diffuse.set(0.96, 0.84, 0.66);
+      this.ghostRim.diffuse.set(0.74, 0.82, 0.96);
+    } else {
+      this.ghostKey.diffuse.set(0.68, 0.78, 0.95);
+      this.ghostRim.diffuse.set(0.42, 0.58, 0.84);
+    }
     const dir = faceToward.subtract(pos);
     dir.y = 0;
     if (dir.lengthSquared() < 1e-4) dir.set(0, 0, 1);
@@ -514,7 +606,8 @@ export class ChanthouPuzzle {
       this.loomStairGhostTimer > 0 ||
       this.yaymeyHauntActive ||
       this.atticHauntActive ||
-      this.wellApparitionActive
+      this.wellApparitionActive ||
+      this.wellFarewellActive
     );
   }
 
@@ -646,13 +739,15 @@ export class ChanthouPuzzle {
     let bestZ: number = fz;
     let bestY: number = fy;
 
-    // Mesh-name-agnostic 17x17 tabletop plane finder over Shop 7's Singer sewing machine table
-    const cols = 17;
-    const rows = 17;
-    const minX = 25.45;
-    const maxX = 26.65;
-    const minZ = 43.25;
-    const maxZ = 44.45;
+    // Scan Shop 7's full Singer sewing machine cabinet tabletop (X 26.04..26.99, Z 43.83..44.35)
+    // and seat the tailor's slip on the open left wing clear of the sewing head, leather belt,
+    // krama cloth, brass ring, and moved needle packet.
+    const cols = 19;
+    const rows = 15;
+    const minX = 26.06;
+    const maxX = 26.96;
+    const minZ = 43.84;
+    const maxZ = 44.34;
     const xs: number[] = [];
     const zs: number[] = [];
     const hits: number[][] = Array.from({ length: cols }, () => Array<number>(rows).fill(-999));
@@ -679,20 +774,17 @@ export class ChanthouPuzzle {
     }
     if (modeCount >= 4) {
       const tableTop = modeBin / 100;
+      const inMachineFootprint = (x: number, z: number): boolean =>
+        x >= 26.16 && x <= 26.74 && z >= 43.9 && z <= 44.24;
       const grid: boolean[][] = Array.from({ length: cols }, (_, i) =>
-        Array.from({ length: rows }, (_, j) => Math.abs(hits[i][j] - tableTop) <= 0.015),
+        Array.from(
+          { length: rows },
+          (_, j) => Math.abs(hits[i][j] - tableTop) <= 0.015 && !inMachineFootprint(xs[i], zs[j]),
+        ),
       );
-      let headSumX = 0;
-      let headSumZ = 0;
-      let headCount = 0;
       let bestClearance = -1;
       for (let i = 1; i < cols - 1; i++) {
         for (let j = 1; j < rows - 1; j++) {
-          if (hits[i][j] > tableTop + 0.05 && hits[i][j] < tableTop + 0.45) {
-            headSumX += xs[i];
-            headSumZ += zs[j];
-            headCount++;
-          }
           if (!grid[i][j]) continue;
           let minDist = Infinity;
           for (let ii = 0; ii < cols; ii++) {
@@ -703,57 +795,35 @@ export class ChanthouPuzzle {
               }
             }
           }
-          if (minDist > bestClearance) {
-            bestClearance = minDist;
+          // Prefer the spacious far-left wing (x > 26.75) well away from the right-side belt & needle packet
+          const wingBonus = xs[i] > 26.76 ? 0.03 : 0;
+          if (minDist + wingBonus > bestClearance) {
+            bestClearance = minDist + wingBonus;
             bestX = xs[i];
             bestZ = zs[j];
             bestY = hits[i][j];
           }
         }
       }
-      if (headCount > 0) {
-        this.tailorHeadPos.set(headSumX / headCount, tableTop + 0.14, headSumZ / headCount);
-      } else {
-        this.tailorHeadPos.set(bestX, tableTop + 0.14, bestZ);
-      }
     } else {
-      this.tailorHeadPos.set(bestX, bestY + 0.14, bestZ);
+      const snappedY = this.raySurfaceY(26.84, 44.18, 1.85, 1.25, bestY);
+      bestX = 26.84;
+      bestZ = 44.18;
+      bestY = snappedY;
     }
 
     const node = new TransformNode("chp_tailor_root", scene);
     node.parent = this.root;
     node.position.set(bestX, bestY + 0.002, bestZ);
-    node.rotation.y = 0.42;
+    node.rotation.y = 0.22;
     this.tailorNode = node;
 
-    // Organically curled 1920 Kampong Speu alteration slip parchment (with real fold crease!)
-    const slipMat = this.pbr(
-      "tailor_slip",
-      "chanthou_tailor_slip_bc",
-      "chanthou_tailor_slip_n",
-      "chanthou_tailor_slip_r",
-      { doubleSided: true, bump: 0.95, directIntensity: 0.85 },
-    );
-    const slip = CreateGround(
-      "chp_tailor_slip_sheet",
-      { width: 0.15, height: 0.15, subdivisionsX: 12, subdivisionsY: 12, updatable: true },
-      scene,
-    );
-    const verts = slip.getVerticesData(VertexBuffer.PositionKind)!;
-    for (let i = 0; i < verts.length; i += 3) {
-      const u = verts[i] / 0.075;
-      const v = verts[i + 2] / 0.075;
-      const fold = 0.0024 * Math.exp(-Math.pow(v / 0.14, 2));
-      const curl = 0.0038 * Math.pow(Math.max(0, Math.abs(u) - 0.5), 2) * (1 + 0.4 * v);
-      verts[i + 1] = fold + curl + 0.0012;
-    }
-    const norms: number[] = [];
-    VertexData.ComputeNormals(verts, slip.getIndices()!, norms);
-    slip.setVerticesData(VertexBuffer.PositionKind, verts);
-    slip.setVerticesData(VertexBuffer.NormalKind, norms);
-    slip.material = slipMat;
+    const slip = paperSheet(scene, "chp_tailor_slip_sheet", LETTERS.tailorSlip, {
+      height: 0.17,
+      relief: 1.2,
+    });
+    this.materials.push(slip.material as PBRMaterial);
     slip.parent = node;
-    slip.receiveShadows = true;
 
     // Folded white raw-silk hem swatch pinned overlapping the upper-left corner
     const silkMat = this.pbr(
@@ -765,13 +835,13 @@ export class ChanthouPuzzle {
     );
     const swatch = CreateGround(
       "chp_tailor_silk_swatch",
-      { width: 0.088, height: 0.064, subdivisionsX: 10, subdivisionsY: 8, updatable: true },
+      { width: 0.062, height: 0.05, subdivisionsX: 10, subdivisionsY: 8, updatable: true },
       scene,
     );
     const sv = swatch.getVerticesData(VertexBuffer.PositionKind)!;
     for (let i = 0; i < sv.length; i += 3) {
-      const u = sv[i] / 0.044;
-      const v = sv[i + 2] / 0.032;
+      const u = sv[i] / 0.031;
+      const v = sv[i + 2] / 0.025;
       sv[i + 1] =
         0.0048 + 0.0034 * Math.sin(u * 3.8 + 0.5) * Math.cos(v * 2.1) + 0.0018 * (1 - u * u);
     }
@@ -781,7 +851,8 @@ export class ChanthouPuzzle {
     swatch.setVerticesData(VertexBuffer.NormalKind, sn);
     swatch.material = silkMat;
     swatch.parent = node;
-    swatch.position.set(-0.042, 0.0018, 0.022);
+    // Pinned by its corner, so the writing stays clear.
+    swatch.position.set(-0.074, 0.0018, 0.07);
     swatch.rotation.y = -0.24;
 
     // Forged steel dressmaker pin + dark crimson glass bead piercing both slip & swatch
@@ -794,13 +865,13 @@ export class ChanthouPuzzle {
     );
     shaft.material = steel;
     shaft.parent = node;
-    shaft.position.set(-0.036, 0.011, 0.038);
+    shaft.position.set(-0.058, 0.011, 0.07);
     shaft.rotation.set(0.18, 0.3, 1.32);
 
     const head = CreateSphere("chp_tailor_pin_head", { diameter: 0.0072, segments: 10 }, scene);
     head.material = bead;
     head.parent = node;
-    head.position.set(-0.055, 0.016, 0.043);
+    head.position.set(-0.077, 0.016, 0.075);
 
     // Vintage tarnished brass tailor's thimble & turned wooden silk spool resting beside the slip
     const brassMat = this.pbr("tailor_thimble", "al_brass_bc", "al_brass_n", "al_brass_r", {
@@ -868,255 +939,166 @@ export class ChanthouPuzzle {
     spoolThread.position.set(0.092, 0.017, 0.024);
     spoolThread.isPickable = false;
 
-    // Vibrating thread spool & glinting steel needle accent on the sewing head during self-running haunt
-    const treadleNode = new TransformNode("chp_tailor_treadle_anim", scene);
-    treadleNode.parent = this.root;
-    treadleNode.position.copyFrom(this.tailorHeadPos).addInPlaceFromFloats(0, 0.01, 0);
-    treadleNode.setEnabled(false);
-    this.tailorSpoolNode = treadleNode;
-
-    const needleBar = CreateCylinder(
-      "chp_tailor_needle_bar",
-      { diameterTop: 0.0028, diameterBottom: 0.0012, height: 0.085, tessellation: 8 },
-      scene,
-    );
-    needleBar.material = steel;
-    needleBar.parent = treadleNode;
-    needleBar.isPickable = false;
-
     const taken = this.progress.tailorTaken;
+    const children = node.getChildMeshes(false);
+    this.tailorInteractMeshes = children;
+    this.tailorGlowMeshes = [slip, swatch];
+    this.markGlowOnly(children);
     node.setEnabled(!taken);
     if (!taken) {
-      const children = node.getChildMeshes(false);
-      this.markGlowOnly(children);
       this.game.interaction.add("interact_tailor_slip", children, [slip, swatch], 0.45);
     }
   }
 
-  // ------------------------------------------------------------------ 2. Funeral Store Room Wooden Wash Bucket + Stealth Obstacle
+  // ------------------------------------------------------------------ 2. Downstairs Funeral Room Bundle beside Uncle Sok's Coffin
 
-  private buildWashingRoomSash(): void {
+  private buildFuneralRoomBundle(): void {
     const scene = this.game.scene;
-    const [bx, by, bz] = CHANTHOU_SPOTS.washBucket;
-    const floorY = this.raySurfaceY(bx, bz, by + 0.6, 1.2, by);
-    this.washBucketPos.set(bx, floorY + 0.335, bz);
+    const [bx, , bz] = CHANTHOU_SPOTS.funeralBundle;
+    const floorY = this.raySurfaceY(bx, bz, 0.9, 1.4, this.groundAt(bx, bz) + 0.032);
+    this.funeralPos.set(bx, floorY + 0.08, bz);
 
-    const bucketRoot = new TransformNode("chp_wash_bucket_root", scene);
-    bucketRoot.parent = this.root;
-    bucketRoot.position.set(bx, floorY, bz);
-    bucketRoot.rotation.y = 0.38;
+    const trayRoot = new TransformNode("chp_funeral_bundle_root", scene);
+    trayRoot.parent = this.root;
+    trayRoot.position.set(bx, floorY, bz);
+    trayRoot.rotation.y = -0.34;
 
-    const wetTeak = this.pbr("wash_bucket_teak", "al_teak_bc", "al_teak_n", "al_teak_r", {
-      hex: "#6e462a",
-      roughness: 0.84,
-      bump: 1.4,
-      uScale: 2.2,
-      vScale: 1.3,
-      clamp: false,
-      directIntensity: 0.78,
+    // Grounded carved Khmer teak funeral offering tray resting on 4 low feet on the woven reed mat
+    const trayWood = this.pbr("funeral_tray_teak", "al_teak_bc", "al_teak_n", "al_teak_r", {
+      hex: "#e8c89c",
+      roughness: 0.56,
+      bump: 1.35,
+      clearCoat: 0.16,
+      directIntensity: 1.12,
     });
-    const staveGroove = this.plainPbr("wash_stave_seam", "#1e1008", 0.88, 0.02);
-    const ironHoop = this.plainPbr("wash_iron_hoop", "#2a2b2d", 0.62, 0.72);
+    const trayLacquer = this.pbr("funeral_tray_lacquer", "al_teak_bc", "al_teak_n", "al_teak_r", {
+      hex: "#a84c34",
+      roughness: 0.44,
+      bump: 0.75,
+      clearCoat: 0.28,
+      directIntensity: 1.05,
+    });
+    const trayBrass = this.pbr("funeral_tray_brass", "al_brass_bc", "al_brass_n", "al_brass_r", {
+      hex: "#d6a84f",
+      metallic: 0.82,
+      roughness: 0.36,
+      bump: 0.85,
+      clearCoat: 0.12,
+    });
 
-    // Turned tapered hollow coopered barrel body (height 0.335 m, base R=0.142, rim R=0.184)
-    const body = CreateLathe(
-      "chp_wash_bucket_body",
-      {
-        shape: [
-          new Vector3(0.0, 0.0, 0),
-          new Vector3(0.142, 0.0, 0),
-          new Vector3(0.145, 0.018, 0),
-          new Vector3(0.184, 0.326, 0),
-          new Vector3(0.182, 0.335, 0),
-          new Vector3(0.168, 0.335, 0),
-          new Vector3(0.166, 0.322, 0),
-          new Vector3(0.132, 0.036, 0),
-          new Vector3(0.0, 0.034, 0),
-        ],
-        tessellation: 32,
-        closed: true,
-      },
-      scene,
-    );
-    body.material = wetTeak;
-    body.parent = bucketRoot;
-    body.receiveShadows = true;
-
-    // 14 subtle vertical stave seams around the tapered bucket wall
-    for (let k = 0; k < 14; k++) {
-      const a = (k / 14) * Math.PI * 2;
-      const rMid = 0.165;
-      const seam = CreateBox(
-        `chp_wash_stave_${k}`,
-        { width: 0.004, height: 0.318, depth: 0.003 },
-        scene,
-      );
-      seam.material = staveGroove;
-      seam.parent = bucketRoot;
-      seam.position.set(Math.sin(a) * rMid, 0.168, Math.cos(a) * rMid);
-      seam.rotation.y = a;
-      seam.rotation.x = -0.125;
-      seam.isPickable = false;
-    }
-
-    // Two forged rusted-iron barrel hoops + forged rivet heads
-    for (const [idx, hy, hr] of [
-      [0, 0.095, 0.155],
-      [1, 0.258, 0.1755],
+    // Four carved corner feet lift the tray realistically above the woven reed mat
+    for (const [fx, fz] of [
+      [-0.175, -0.115],
+      [0.175, -0.115],
+      [-0.175, 0.115],
+      [0.175, 0.115],
     ] as const) {
-      const hoop = CreateLathe(
-        `chp_wash_hoop_${idx}`,
-        {
-          shape: [
-            new Vector3(hr - 0.001, hy - 0.011, 0),
-            new Vector3(hr + 0.0045, hy - 0.011, 0),
-            new Vector3(hr + 0.0045, hy + 0.011, 0),
-            new Vector3(hr - 0.001, hy + 0.011, 0),
-          ],
-          tessellation: 32,
-          closed: true,
-        },
+      const foot = CreateBox(
+        `chp_funeral_tray_foot_${this.serial++}`,
+        { width: 0.044, height: 0.016, depth: 0.044 },
         scene,
       );
-      hoop.material = ironHoop;
-      hoop.parent = bucketRoot;
-      hoop.isPickable = false;
-
-      for (let rv = 0; rv < 4; rv++) {
-        const ra = rv * (Math.PI / 2) + 0.4;
-        const rivet = CreateSphere(
-          `chp_wash_rivet_${idx}_${rv}`,
-          { diameter: 0.007, segments: 6 },
-          scene,
-        );
-        rivet.material = ironHoop;
-        rivet.parent = bucketRoot;
-        rivet.position.set(Math.sin(ra) * (hr + 0.004), hy, Math.cos(ra) * (hr + 0.004));
-        rivet.isPickable = false;
-      }
+      foot.material = trayWood;
+      foot.parent = trayRoot;
+      foot.position.set(fx, 0.008, fz);
+      foot.receiveShadows = true;
     }
 
-    // Paired forged iron bail ears + wire bail handle resting gently down the far side
-    for (const side of [-1, 1]) {
-      const ear = CreateBox(
-        `chp_wash_ear_${side}`,
-        { width: 0.014, height: 0.048, depth: 0.008 },
+    const trayBase = CreateBox(
+      "chp_funeral_tray_base",
+      { width: 0.42, height: 0.016, depth: 0.3 },
+      scene,
+    );
+    trayBase.material = trayWood;
+    trayBase.parent = trayRoot;
+    trayBase.position.set(0, 0.022, 0);
+    trayBase.receiveShadows = true;
+
+    // Warm cinnabar-red lacquered inner bed so the carved tray reads richly in lantern light
+    const innerBed = CreateBox(
+      "chp_funeral_tray_inner_bed",
+      { width: 0.368, height: 0.005, depth: 0.248 },
+      scene,
+    );
+    innerBed.material = trayLacquer;
+    innerBed.parent = trayRoot;
+    innerBed.position.set(0, 0.031, 0);
+    innerBed.receiveShadows = true;
+
+    // Stepped bevelled wooden gallery walls + brass corner brackets
+    for (const [name, w, d, px, pz] of [
+      ["rim_n", 0.43, 0.022, 0, -0.144],
+      ["rim_s", 0.43, 0.022, 0, 0.144],
+      ["rim_w", 0.022, 0.268, -0.204, 0],
+      ["rim_e", 0.022, 0.268, 0.204, 0],
+    ] as const) {
+      const rim = CreateBox(
+        `chp_funeral_tray_${name}`,
+        { width: w, height: 0.034, depth: d },
         scene,
       );
-      ear.material = ironHoop;
-      ear.parent = bucketRoot;
-      ear.position.set(side * 0.184, 0.334, 0);
-      ear.isPickable = false;
+      rim.material = trayWood;
+      rim.parent = trayRoot;
+      rim.position.set(px, 0.038, pz);
+      rim.receiveShadows = true;
     }
-    const bailPts: Vector3[] = [];
-    for (let s = 0; s <= 18; s++) {
-      const a = -Math.PI / 2 + (s / 18) * Math.PI;
-      bailPts.push(
-        new Vector3(Math.sin(a) * 0.192, 0.335 - Math.cos(a) * 0.145, -Math.cos(a) * 0.16),
+    for (const [bx, bz] of [
+      [-0.206, -0.146],
+      [0.206, -0.146],
+      [-0.206, 0.146],
+      [0.206, 0.146],
+    ] as const) {
+      const corner = CreateBox(
+        `chp_funeral_tray_corner_${this.serial++}`,
+        { width: 0.028, height: 0.038, depth: 0.028 },
+        scene,
       );
+      corner.material = trayBrass;
+      corner.parent = trayRoot;
+      corner.position.set(bx, 0.039, bz);
     }
-    const bail = CreateTube(
-      "chp_wash_bail",
-      { path: bailPts, radius: 0.0042, tessellation: 8 },
-      scene,
-    );
-    bail.material = ironHoop;
-    bail.parent = bucketRoot;
-    bail.isPickable = false;
 
-    // Carved aged wooden laundry scrub-paddle leaning obliquely inside the far bucket rim
-    const paddleMat = this.pbr("wash_paddle", "al_rosewood_bc", "al_rosewood_n", "al_rosewood_r", {
-      hex: "#784c30",
-      roughness: 0.78,
-      bump: 1.25,
-    });
-    const paddleRoot = new TransformNode("chp_wash_paddle", scene);
-    paddleRoot.parent = bucketRoot;
-    paddleRoot.position.set(-0.075, 0.255, -0.075);
-    paddleRoot.rotation.set(-0.34, 0.65, 0.38);
-    const paddleBlade = CreateBox(
-      "chp_wash_paddle_blade",
-      { width: 0.068, height: 0.19, depth: 0.014 },
-      scene,
-    );
-    paddleBlade.material = paddleMat;
-    paddleBlade.parent = paddleRoot;
-    paddleBlade.isPickable = false;
-    const paddleHandle = CreateCylinder(
-      "chp_wash_paddle_handle",
-      { diameterTop: 0.02, diameterBottom: 0.024, height: 0.13, tessellation: 10 },
-      scene,
-    );
-    paddleHandle.material = paddleMat;
-    paddleHandle.parent = paddleRoot;
-    paddleHandle.position.set(0, 0.15, 0);
-    paddleHandle.isPickable = false;
-
-    // Dark still murky water surface inside the wash bucket
-    const waterMat = this.plainPbr("wash_water", "#0b1416", 0.04, 0.12);
-    waterMat.clearCoat.isEnabled = true;
-    waterMat.clearCoat.intensity = 0.96;
-    waterMat.clearCoat.roughness = 0.03;
-    waterMat.environmentIntensity = 1.9;
-    const water = CreateDisc("chp_wash_water", { radius: 0.161, tessellation: 28 }, scene);
-    water.material = waterMat;
-    water.parent = bucketRoot;
-    water.position.set(0, 0.248, 0);
-    water.rotation.x = Math.PI / 2;
-    water.isPickable = false;
-    this.washWaterDisc = water;
-
-    // Subtle concentric disturbed water ripple ring
-    const rippleMat = this.plainPbr("wash_ripple", "#8ca0a6", 0.12, 0.05);
-    rippleMat.alpha = 0;
-    rippleMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-    const ripple = CreateTorus(
-      "chp_wash_ripple",
-      { diameter: 0.14, thickness: 0.0038, tessellation: 24 },
-      scene,
-    );
-    ripple.material = rippleMat;
-    ripple.parent = bucketRoot;
-    ripple.position.set(0, 0.251, 0);
-    ripple.scaling.set(0.4, 0.25, 0.4);
-    ripple.isPickable = false;
-    this.washRippleRing = ripple;
-
-    // Subtle glistening damp floorboard sheen beneath the dripping sash (translucent, never ink-black!)
-    const puddleMat = this.plainPbr("wash_puddle", "#4a3222", 0.04, 0.06);
-    puddleMat.clearCoat.isEnabled = true;
-    puddleMat.clearCoat.intensity = 0.95;
-    puddleMat.clearCoat.roughness = 0.04;
-    puddleMat.bumpTexture = this.tex("paper_fiber_n", 2, 2, false);
-    puddleMat.bumpTexture.level = 0.28;
-    if (typeof document !== "undefined") {
-      puddleMat.opacityTexture = wetPatch(scene);
+    // Scattered dried marigold petals & a spent incense stub remaining on the tray corner
+    const petalMat = this.plainPbr("funeral_tray_marigold", "#d98b24", 0.72, 0.0);
+    petalMat.emissiveColor = new Color3(0.05, 0.025, 0.004);
+    for (const [px, pz, ry, sx, sz] of [
+      [-0.135, -0.078, 0.4, 0.026, 0.015],
+      [-0.112, -0.095, 1.2, 0.022, 0.013],
+      [-0.15, -0.052, -0.6, 0.02, 0.012],
+      [0.14, 0.088, 0.9, 0.024, 0.014],
+      [0.115, 0.098, -0.3, 0.019, 0.011],
+    ] as const) {
+      const petal = CreateCylinder(
+        `chp_funeral_petal_${this.serial++}`,
+        { diameter: 1, height: 0.003, tessellation: 8 },
+        scene,
+      );
+      petal.material = petalMat;
+      petal.parent = trayRoot;
+      petal.scaling.set(sx, 1, sz);
+      petal.position.set(px, 0.035, pz);
+      petal.rotation.y = ry;
+      petal.isPickable = false;
     }
-    puddleMat.alpha = 0.14;
-    puddleMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-    const puddle = CreateGround("chp_wash_puddle", { width: 0.58, height: 0.5 }, scene);
-    puddle.material = puddleMat;
-    puddle.parent = bucketRoot;
-    puddle.position.set(0.06, 0.004, 0.12);
-    puddle.isPickable = false;
 
-    // Four realistic wet bare footprints stepping from the wash bucket toward the doorway when lit
-    const fpMat = wetFootprintMaterial(scene, "M_chp_wash_footprint");
-    fpMat.alpha = 0.52;
+    // Four wet bare footprints stepping across the funeral reed mats toward Uncle Sok's coffin & bundle
+    const fpMat = wetFootprintMaterial(scene, "M_chp_funeral_footprint");
+    fpMat.alpha = 0.55;
     this.materials.push(fpMat);
     const stepCoords: readonly [number, number, number, boolean][] = [
-      [bx - 0.12, bz + 0.34, -0.35, false],
-      [bx - 0.28, bz + 0.68, -0.25, true],
-      [bx - 0.42, bz + 1.04, -0.3, false],
-      [bx - 0.56, bz + 1.38, -0.22, true],
+      [0.92, -14.75, -0.24, false],
+      [0.68, -15.52, -0.28, true],
+      [0.44, -16.28, -0.32, false],
+      [0.16, -17.05, -0.38, true],
     ];
     this.washFootprints = [];
     for (let s = 0; s < stepCoords.length; s++) {
       const [px, pz, yaw, leftFoot] = stepCoords[s];
-      const fp = CreateGround(`chp_wash_fp_${s}`, { width: 0.13, height: 0.26 }, scene);
+      const py = this.raySurfaceY(px, pz, 0.8, 1.3, this.groundAt(px, pz) + 0.035);
+      const fp = CreateGround(`chp_funeral_fp_${s}`, { width: 0.13, height: 0.26 }, scene);
       fp.material = fpMat;
       fp.parent = this.root;
-      fp.position.set(px, floorY + 0.005, pz);
+      fp.position.set(px, py + 0.005, pz);
       fp.rotation.y = yaw;
       if (leftFoot) fp.scaling.x = -1;
       fp.visibility = 0;
@@ -1124,58 +1106,61 @@ export class ChanthouPuzzle {
       this.washFootprints.push(fp);
     }
 
-    // Naturally draped damp white Khmer silk sash curving smoothly over the wooden bucket rim
+    // Collectible bundle group resting on the tray: damp folded white silk sash + half-burnt 1920 slip («ចាន់…») + brass key
     const node = new TransformNode("chp_wash_sash_root", scene);
-    node.parent = bucketRoot;
-    node.position.set(0, 0, 0);
+    node.parent = trayRoot;
+    node.position.set(0, 0.035, 0);
     this.washSashNode = node;
 
     const silkMat = this.pbr(
-      "wash_sash",
+      "funeral_sash",
       "chanthou_silk_sash_bc",
       "chanthou_silk_sash_n",
       "chanthou_silk_sash_r",
-      { doubleSided: true, bump: 1.2, clearCoat: 0.28, directIntensity: 0.85 },
+      { hex: "#f0e8da", doubleSided: true, bump: 1.25, clearCoat: 0.24, directIntensity: 1.08 },
     );
-    const sash = CreateGround(
-      "chp_wash_sash_cloth",
-      { width: 0.24, height: 0.44, subdivisionsX: 16, subdivisionsY: 22, updatable: true },
-      scene,
-    );
-    const verts = sash.getVerticesData(VertexBuffer.PositionKind)!;
-    for (let i = 0; i < verts.length; i += 3) {
-      const u = verts[i] / 0.12;
-      const v = verts[i + 2] / 0.22;
-      let r: number;
-      let y: number;
-      if (v < -0.22) {
-        const t = (-0.22 - v) / 0.78;
-        r = 0.156 - t * 0.012;
-        y = 0.328 - t * 0.115;
-      } else if (v <= 0.22) {
-        const theta = ((v + 0.22) / 0.44) * Math.PI;
-        r = 0.176 - Math.cos(theta) * 0.02;
-        y = 0.328 + Math.sin(theta) * 0.02;
-      } else {
-        const t = (v - 0.22) / 0.78;
-        const foldRipple = 0.008 * Math.sin(u * 5.2 + t * 2.4) * t;
-        r = 0.196 - t * 0.026 + foldRipple;
-        y = 0.328 - t * 0.255;
+    for (let layer = 0; layer < 2; layer++) {
+      const sash = CreateGround(
+        `chp_funeral_sash_${layer}`,
+        {
+          width: 0.26 - layer * 0.03,
+          height: 0.19 - layer * 0.02,
+          subdivisionsX: 12,
+          subdivisionsY: 10,
+          updatable: true,
+        },
+        scene,
+      );
+      const verts = sash.getVerticesData(VertexBuffer.PositionKind)!;
+      for (let i = 0; i < verts.length; i += 3) {
+        const u = verts[i] / 0.13;
+        const v = verts[i + 2] / 0.095;
+        verts[i + 1] =
+          0.008 +
+          layer * 0.011 +
+          0.006 * Math.sin(u * 4.4 + layer) * Math.cos(v * 2.8) +
+          0.004 * (1 - u * u * 0.5);
       }
-      const arcSpan = 0.56 + 0.08 * Math.max(0, v);
-      const angle = u * arcSpan;
-      verts[i] = Math.sin(angle) * r;
-      verts[i + 1] = y;
-      verts[i + 2] = Math.cos(angle) * r;
+      const norms: number[] = [];
+      VertexData.ComputeNormals(verts, sash.getIndices()!, norms);
+      sash.setVerticesData(VertexBuffer.PositionKind, verts);
+      sash.setVerticesData(VertexBuffer.NormalKind, norms);
+      sash.material = silkMat;
+      sash.parent = node;
+      sash.position.set(-0.045 + layer * 0.012, 0, 0.005);
+      sash.rotation.y = 0.08 - layer * 0.12;
     }
-    const norms: number[] = [];
-    VertexData.ComputeNormals(verts, sash.getIndices()!, norms);
-    sash.setVerticesData(VertexBuffer.PositionKind, verts);
-    sash.setVerticesData(VertexBuffer.NormalKind, norms);
-    sash.material = silkMat;
-    sash.parent = node;
 
-    // Antique miniature chased-brass dowry cabinet key tucked neatly on the top curved rim fold
+    const funeralSlip = paperSheet(scene, "chp_funeral_slip_paper", LETTERS.funeralSlip, {
+      height: 0.16,
+      relief: 1.2,
+    });
+    this.materials.push(funeralSlip.material as PBRMaterial);
+    funeralSlip.parent = node;
+    funeralSlip.position.set(0.065, 0.025, -0.015);
+    funeralSlip.rotation.y = -0.22;
+
+    // Yay Mey's small chased-brass box key tucked beside the half-burnt funeral slip
     const brass = this.pbr("wash_key_brass", "al_brass_bc", "al_brass_n", "al_brass_r", {
       hex: "#c4943e",
       metallic: 0.78,
@@ -1185,36 +1170,71 @@ export class ChanthouPuzzle {
     });
     const keyNode = new TransformNode("chp_wash_key", scene);
     keyNode.parent = node;
-    keyNode.position.set(0.022, 0.351, 0.17);
-    keyNode.rotation.set(0.24, -0.32, -0.18);
+    keyNode.position.set(0.075, 0.026, 0.072);
+    keyNode.rotation.set(Math.PI / 2, 0.35, 0);
 
     const bow = CreateTorus(
       "chp_wash_key_bow",
-      { diameter: 0.028, thickness: 0.0055, tessellation: 18 },
+      { diameter: 0.03, thickness: 0.006, tessellation: 18 },
       scene,
     );
     bow.material = brass;
     bow.parent = keyNode;
     const stem = CreateCylinder(
       "chp_wash_key_stem",
-      { diameter: 0.005, height: 0.052, tessellation: 10 },
+      { diameter: 0.0055, height: 0.056, tessellation: 10 },
       scene,
     );
     stem.material = brass;
     stem.parent = keyNode;
-    stem.position.set(0.036, 0, 0);
+    stem.position.set(0.038, 0, 0);
     stem.rotation.z = Math.PI / 2;
-    const bit = CreateBox("chp_wash_key_bit", { width: 0.014, height: 0.013, depth: 0.004 }, scene);
+    const bit = CreateBox(
+      "chp_wash_key_bit",
+      { width: 0.015, height: 0.014, depth: 0.0045 },
+      scene,
+    );
     bit.material = brass;
     bit.parent = keyNode;
-    bit.position.set(0.056, -0.007, 0);
+    bit.position.set(0.058, -0.007, 0);
 
-    const taken = this.progress.washSashTaken;
-    node.setEnabled(!taken);
-    if (!taken) {
-      const sashChildren = node.getChildMeshes(false);
-      this.markGlowOnly([body, ...sashChildren]);
-      this.game.interaction.add("interact_wash_sash", [body, ...sashChildren], sashChildren, 0.45);
+    const sashChildren = node.getChildMeshes(false);
+    this.washInteractMeshes = [trayBase, ...sashChildren];
+    this.washGlowMeshes = sashChildren;
+    this.markGlowOnly(this.washInteractMeshes);
+    node.setEnabled(false);
+    this.syncFuneralBundle();
+  }
+
+  /**
+   * In the village she leaves the bundle on the mat at the portrait beat, after Sok's notes
+   * send Sora back to the coffin; it is not there before.
+   */
+  private bundleLeft(): boolean {
+    const f = this.game.flags;
+    return (
+      !f.get("ep1.village.puzzlesActive", false) ||
+      f.get("ep1.portrait.awake", false) ||
+      f.get("ep1.act3.started", false) ||
+      f.get("ep1.seal1.broken", false)
+    );
+  }
+
+  /** Shows the sash bundle (and lets Sora take it) exactly while it is on the mat. */
+  private syncFuneralBundle(): void {
+    const show = !this.progress.washSashTaken && this.bundleLeft();
+    if (show === this.funeralBundleShown) return;
+    this.funeralBundleShown = show;
+    this.washSashNode?.setEnabled(show);
+    if (show && this.washInteractMeshes.length) {
+      this.game.interaction.add(
+        "interact_wash_sash",
+        this.washInteractMeshes,
+        this.washGlowMeshes,
+        0.48,
+      );
+    } else {
+      this.game.interaction.remove("interact_wash_sash");
     }
   }
 
@@ -1812,29 +1832,36 @@ export class ChanthouPuzzle {
     }
 
     const cleared = this.progress.loomWebCleared;
+    this.loomWebColliderPos = new Vector3(wx + xPlane, wy + 0.92, wz);
+    const webChildren = webRoot.getChildMeshes(false);
+    this.loomWebInteractMeshes = webChildren;
+    this.loomWebGlowMeshes = [sealSlip, ...strandMeshes.slice(0, 5)];
+    this.markGlowOnly(webChildren);
     webRoot.setEnabled(!cleared);
     if (!cleared) {
-      if (scene.getPhysicsEngine()) {
-        const colBox = CreateBox(
-          "chp_loom_web_collider",
-          { width: 0.18, height: 1.85, depth: 0.84 },
-          scene,
-        );
-        colBox.position.set(wx + xPlane, wy + 0.92, wz);
-        colBox.isVisible = false;
-        colBox.isPickable = false;
-        this.loomWebColliderMesh = colBox;
-        this.loomWebBody = addStaticBox(colBox, "teak");
-      }
-      const webChildren = webRoot.getChildMeshes(false);
-      this.markGlowOnly(webChildren);
+      this.ensureLoomWebCollider();
       this.game.interaction.add(
         "interact_loom_web",
-        webChildren,
-        [sealSlip, ...strandMeshes.slice(0, 5)],
+        this.loomWebInteractMeshes,
+        this.loomWebGlowMeshes,
         0.34,
       );
     }
+  }
+
+  private ensureLoomWebCollider(): void {
+    const scene = this.game.scene;
+    if (this.loomWebBody || !this.loomWebColliderPos || !scene.getPhysicsEngine()) return;
+    const colBox = CreateBox(
+      "chp_loom_web_collider",
+      { width: 0.18, height: 1.85, depth: 0.84 },
+      scene,
+    );
+    colBox.position.copyFrom(this.loomWebColliderPos);
+    colBox.isVisible = false;
+    colBox.isPickable = false;
+    this.loomWebColliderMesh = colBox;
+    this.loomWebBody = addStaticBox(colBox, "teak");
   }
 
   private clearLoomWebPhysical(): void {
@@ -1879,13 +1906,6 @@ export class ChanthouPuzzle {
       roughness: 0.36,
       clearCoat: 0.14,
     });
-    const ledgerMat = this.pbr(
-      "yaymey_ledger",
-      "chanthou_tally_ledger_bc",
-      "chanthou_tally_ledger_n",
-      "chanthou_tally_ledger_r",
-      { doubleSided: true, bump: 0.85, directIntensity: 0.88 },
-    );
     const ribbonMat = this.plainPbr("yaymey_ribbon", "#6c1d18", 0.78, 0);
 
     const W = 0.25;
@@ -1952,21 +1972,29 @@ export class ChanthouPuzzle {
     liner.parent = node;
     liner.position.set(0, 0.026, 0);
 
-    // Open curved 1920 household account book + crimson woven silk ribbon bookmark
+    // Her diary, open at its first written page, with a woven silk ribbon bookmark
     const book = CreateGround(
       "chp_ym_ledger_pages",
-      { width: 0.195, height: 0.145, subdivisionsX: 12, subdivisionsY: 6, updatable: true },
+      {
+        width: paperWidth(0.14) * 2,
+        height: 0.14,
+        subdivisionsX: 24,
+        subdivisionsY: 6,
+        updatable: true,
+      },
       scene,
     );
     const bv = book.getVerticesData(VertexBuffer.PositionKind)!;
     for (let i = 0; i < bv.length; i += 3) {
-      const u = bv[i] / 0.0975;
+      const u = bv[i] / paperWidth(0.14);
       bv[i + 1] = 0.008 * Math.sin(Math.abs(u) * Math.PI) * (1 - 0.15 * Math.abs(u));
     }
     const bn: number[] = [];
     VertexData.ComputeNormals(bv, book.getIndices()!, bn);
     book.setVerticesData(VertexBuffer.PositionKind, bv);
     book.setVerticesData(VertexBuffer.NormalKind, bn);
+    const ledgerMat = paperFace(scene, LETTERS.diary, { spread: true });
+    this.materials.push(ledgerMat);
     book.material = ledgerMat;
     book.parent = node;
     book.position.set(0, 0.044, 0);
@@ -2054,8 +2082,8 @@ export class ChanthouPuzzle {
     }
 
     const boxMeshes = node.getChildMeshes(false);
-    this.markGlowOnly(boxMeshes);
-    this.game.interaction.add("interact_yaymey_box", boxMeshes, undefined, 0.35);
+    // Keep crisp ivory collectable outline + warm glow so Yay Mey's red wooden box stands out clearly on focus
+    this.game.interaction.add("interact_yaymey_box", boxMeshes, undefined, 0.85);
   }
 
   // ------------------------------------------------------------------ 5. Attic Dressmaker Dummy & Trunk
@@ -2453,7 +2481,7 @@ export class ChanthouPuzzle {
     this.markGlowOnly(dummyMeshes);
     this.game.interaction.add("interact_attic_dummy", dummyMeshes, [collar, tag, budCore], 0.36);
 
-    // Camphorwood trunk: realistic charcoal-written folded rag note (`chanthou_trunk_note_*`) + ashed clay cup
+    // Camphorwood trunk: her comb on the lid, beside an ashed clay cup
     const [tx, ty, tz] = CHANTHOU_SPOTS.atticTrunk;
     const trunkY = this.raySurfaceY(tx, tz, ty + 1.1, 1.2, ty + 0.53);
     const trunkNode = new TransformNode("chp_attic_trunk_root", scene);
@@ -2461,35 +2489,12 @@ export class ChanthouPuzzle {
     trunkNode.position.set(tx, trunkY + 0.003, tz);
     trunkNode.rotation.y = 0.24;
 
-    const noteMat = this.pbr(
-      "attic_trunk_note",
-      "chanthou_trunk_note_bc",
-      "chanthou_trunk_note_n",
-      "chanthou_trunk_note_r",
-      { bump: 1.05, doubleSided: true, directIntensity: 0.86 },
-    );
-    const note = CreateGround(
-      "chp_attic_trunk_note",
-      { width: 0.16, height: 0.155, subdivisionsX: 12, subdivisionsY: 12, updatable: true },
-      scene,
-    );
-    const nv = note.getVerticesData(VertexBuffer.PositionKind)!;
-    for (let i = 0; i < nv.length; i += 3) {
-      const u = nv[i] / 0.08;
-      const v = nv[i + 2] / 0.0775;
-      // Authentic quarter-fold ridges matching the vertical & horizontal creases in `chanthou_trunk_note_bc`
-      const foldV = 0.0026 * Math.exp(-Math.pow(u / 0.14, 2));
-      const foldH = 0.0024 * Math.exp(-Math.pow(v / 0.14, 2));
-      const lift = 0.0032 * Math.pow(Math.max(0, Math.hypot(u, v) - 0.65), 2);
-      nv[i + 1] = 0.0018 + foldV + foldH + lift;
-    }
-    const nn: number[] = [];
-    VertexData.ComputeNormals(nv, note.getIndices()!, nn);
-    note.setVerticesData(VertexBuffer.PositionKind, nv);
-    note.setVerticesData(VertexBuffer.NormalKind, nn);
-    note.material = noteMat;
-    note.parent = trunkNode;
-    note.position.set(-0.045, 0, 0.006);
+    // Her carved teak comb with its ច, laid on the chest lid: the real comb model, loaded below.
+    const combNode = new TransformNode("chp_attic_comb", scene);
+    combNode.parent = trunkNode;
+    combNode.position.set(-0.04, 0.006, 0.008);
+    combNode.rotation.set(0, 0.35, 0);
+    this.atticCombNode = combNode;
 
     const clayMat = this.pbr(
       "attic_clay_cup",
@@ -2535,9 +2540,34 @@ export class ChanthouPuzzle {
     cupAsh.position.set(0.072, 0.036, -0.01);
     cupAsh.rotation.x = Math.PI / 2;
 
+    const combTaken = this.progress.atticCombTaken;
+    combNode.setEnabled(!combTaken);
     const trunkMeshes = trunkNode.getChildMeshes(false);
+    this.atticCombMeshes = combNode.getChildMeshes(false);
     this.markGlowOnly(trunkMeshes);
-    this.game.interaction.add("interact_attic_trunk", trunkMeshes, undefined, 0.45);
+    if (!combTaken) {
+      this.game.interaction.add("interact_attic_trunk", trunkMeshes, this.atticCombMeshes, 0.45);
+    }
+    void loadHutComb(scene).then((asset) => {
+      if (combNode.isDisposed()) {
+        asset.dispose();
+        return;
+      }
+      const comb = makeLyingComb(asset, "chp_attic_comb_model");
+      comb.parent = combNode;
+      // A little larger than life, so it reads on the dark lid from standing height.
+      comb.scaling.setAll(1.2);
+      this.atticCombMeshes = combNode.getChildMeshes(false);
+      if (!this.progress.atticCombTaken) {
+        this.game.interaction.remove("interact_attic_trunk");
+        this.game.interaction.add(
+          "interact_attic_trunk",
+          trunkNode.getChildMeshes(false),
+          this.atticCombMeshes,
+          0.45,
+        );
+      }
+    });
   }
 
   // ------------------------------------------------------------------ 6. Brick Well Curb Memorial
@@ -2812,10 +2842,11 @@ export class ChanthouPuzzle {
     pinBud.position.set(0, 0.066, 0);
 
     const appeased = this.progress.appeased;
+    this.wellSlabMesh = slab;
+    this.markGlowOnly([slab]);
     solved.setEnabled(appeased);
     light.setEnabled(appeased);
     if (!appeased) {
-      this.markGlowOnly([slab]);
       this.game.interaction.add("interact_well_memorial", [slab], undefined, 0.45);
     }
   }
@@ -2843,11 +2874,18 @@ export class ChanthouPuzzle {
   private openDoc(reader: DocumentReader, onDone?: () => void): void {
     const g = this.game;
     this.activeReader = reader;
+    g.stopInspecting();
+    g.satchel.close();
+    if (g.sketchbook?.isOpen) g.sketchbook.toggle();
+    g.cutscene = true;
     g.gated.holdStill = true;
     g.gated.holdLook = true;
+    g.hints.hide();
     g.input.clear();
+    document.exitPointerLock?.();
     reader.show(0, () => {
       this.activeReader = null;
+      g.cutscene = false;
       g.gated.holdStill = false;
       g.gated.holdLook = false;
       onDone?.();
@@ -2865,20 +2903,202 @@ export class ChanthouPuzzle {
     this.game.flags.set("sketchbook.written", [...written].join(","));
   }
 
-  private beginWellApparition(): void {
-    if (!this.apparition) return;
-    const [gx, , gz] = CHANTHOU_SPOTS.wellGhost;
-    const gy = this.groundAt(gx, gz);
+  /**
+   * Interactive Pre-Dawn Wellside Farewell Ritual:
+   * 1. Lays Chanthou's damp white silk sash + hairpin/comb on the banana leaf with one lit incense stick.
+   * 2. Lets the player speak her true name («ចាន់ធូ» / Chanthou) — wrong guesses trigger her gentle whisper.
+   * 3. Plays the voiced Pre-Dawn farewell cutscene in warm dawn mist before easing cleanly into 5:30 AM Dawn.
+   */
+  private async runWellEndingRitual(): Promise<void> {
+    const g = this.game;
+    const p = this.progress;
+    if (this.ritualModalOpen || this.wellFarewellActive || p.appeased) return;
+
+    this.ritualModalOpen = true;
+    g.stopInspecting();
+    g.satchel.close();
+    if (g.sketchbook?.isOpen) g.sketchbook.toggle();
+    g.cutscene = true;
+    g.gated.holdStill = true;
+    g.gated.holdLook = true;
+    g.hints.hide();
+    g.input.clear();
+    document.exitPointerLock?.();
+
     const [mx, , mz] = CHANTHOU_SPOTS.wellMemorial;
-    const yaw = Math.atan2(mx - gx, mz - gz);
-    const at = new Vector3(gx, gy, gz);
-    this.apparition.ground = this.groundAt;
-    this.apparition.strobePose(at, yaw, 0.08, "grieve", 0.35);
-    this.apparition.watch(this.game.camera.globalPosition);
-    this.apparition.setPresence(0.02);
-    this.wellApparitionTimer = 0;
+    const [gx, , gz] = CHANTHOU_SPOTS.wellGhost;
+    const wellAt = new Vector3(mx, this.groundAt(mx, mz) + 0.3, mz);
+    const ghostAt = new Vector3(gx, this.groundAt(gx, gz), gz);
+
+    // Show the offering preview on the mossy stone as Sora prepares the single incense stick
+    this.wellSolvedGroup?.setEnabled(true);
+    this.wellEmberLight?.setEnabled(true);
+    this.villageAudio?.play("shrinePlace", wellAt, 0.72, 0.92);
+
+    let feedback: string | null = null;
+    let chosenCorrect = false;
+    try {
+      while (!chosenCorrect && !this.root.isDisposed()) {
+        const paragraphs = feedback
+          ? [t("well.ritual.body1"), feedback]
+          : [t("well.ritual.body1"), t("well.ritual.body2")];
+        const buttons = [
+          ...WELL_NAME_CHOICES.map((c) => (language === "km" ? c.km : c.en)),
+          t("well.ritual.stepBack"),
+        ];
+        const idx = await this.ritualView.show(t("well.ritual.title"), paragraphs, buttons);
+        if (this.root.isDisposed() || idx >= WELL_NAME_CHOICES.length) {
+          this.ritualView.hide();
+          this.wellSolvedGroup?.setEnabled(false);
+          this.wellEmberLight?.setEnabled(false);
+          return;
+        }
+        const pick = WELL_NAME_CHOICES[idx];
+        const check = p.trySpeakWellName(pick.id);
+        if (check === "correct") {
+          chosenCorrect = true;
+          this.ritualView.hide();
+        } else {
+          feedback =
+            check === "wrong_kanha" ? t("well.ritual.wrongKanha") : t("well.ritual.wrongOther");
+          this.ritualView.hide();
+          await this.sayLine(
+            check === "wrong_kanha" ? "E1-CH-WELL-WRONG-KANHA" : "E1-CH-WELL-WRONG-OTHER",
+            ghostAt,
+            0.9,
+          );
+        }
+      }
+    } finally {
+      this.ritualModalOpen = false;
+      if (!chosenCorrect) {
+        g.cutscene = false;
+        g.gated.holdStill = false;
+        g.gated.holdLook = false;
+      }
+    }
+
+    if (!chosenCorrect || this.root.isDisposed()) return;
+
+    // Commit offering & start the voiced Pre-Dawn farewell cutscene!
+    const res = p.tryOfferAtWell();
+    if (res !== "appeased") {
+      g.cutscene = false;
+      g.gated.holdStill = false;
+      g.gated.holdLook = false;
+      return;
+    }
+
+    this.wellSolvedGroup?.setEnabled(true);
+    this.wellEmberLight?.setEnabled(true);
+    g.interaction.remove("interact_well_memorial");
+    this.queueEntry("SB-C10");
+    void this.saveProgress();
+
+    this.wellFarewellActive = true;
+    this.wellFarewellFading = false;
+    this.wellFarewellFadeT = 0;
     this.wellApparitionActive = true;
-    this.playFoley("wellSigh", at, 0.78, "sfx");
+    this.wellApparitionTimer = 0;
+    this.wellApparitionPresence = 0.04;
+
+    // Position Sora on the unobstructed south-east side of the brick well so Chanthou & offering frame cleanly
+    const standX = -7.55;
+    const standZ = 32.05;
+    const standY = this.groundAt(standX, standZ) + 0.12;
+    const initialYaw = Math.atan2(gx - standX, gz - standZ);
+    g.player.teleport(new Vector3(standX, standY, standZ), initialYaw);
+    g.player.pitch = 0.04;
+    g.player.stabilizeCamera?.();
+
+    this.spawnWellAscendMotes(ghostAt);
+
+    if (this.apparition) {
+      const yaw = Math.atan2(mx - gx, mz - gz);
+      this.apparition.ground = this.groundAt;
+      this.apparition.strobePose(ghostAt, yaw, 0.06, "grieve", 0.35);
+      this.apparition.watch(g.camera.globalPosition);
+      this.apparition.setPresence(0.04);
+    }
+
+    try {
+      await this.sayLine("E1-CH-END-SORA1");
+      if (this.root.isDisposed()) return;
+      await this.sayLine("E1-CH-END-CHANTHOU", ghostAt, 0.94);
+      if (this.root.isDisposed()) return;
+
+      // Mournful bowed Khmer tro swell as Chanthou gently ascends and dissolves smoothly into the next life
+      this.playFoley("wellSigh", ghostAt, 0.8, "sfx");
+      this.wellFarewellFading = true;
+      this.wellFarewellFadeT = 0;
+      await new Promise<void>((done) => setTimeout(done, 3750));
+      if (this.root.isDisposed()) return;
+
+      await this.sayLine("E1-CH-END-SORA2");
+      if (this.root.isDisposed()) return;
+
+      g.hints.show("note.wellMemorialAppeased", 5);
+    } finally {
+      this.wellFarewellActive = false;
+      this.wellFarewellFading = false;
+      this.wellApparitionActive = false;
+      this.clearWellAscendMotes();
+      this.apparition?.setPresence(0);
+      this.updateApparitionLights(ghostAt, 0, g.player.feet, true);
+      g.cutscene = false;
+      g.gated.holdStill = false;
+      g.gated.holdLook = false;
+    }
+  }
+
+  /** Creates soft warm golden-white luminous spirit motes that drift skyward as Chanthou passes on. */
+  private spawnWellAscendMotes(origin: Vector3): void {
+    this.clearWellAscendMotes();
+    const scene = this.game.scene;
+    const rand = seededRandom(19200112);
+    for (let i = 0; i < 18; i++) {
+      const mat = new PBRMaterial(`M_chp_ascend_mote_${this.serial++}`, scene);
+      mat.albedoColor = new Color3(1, 0.95, 0.82);
+      mat.emissiveColor = new Color3(1, 0.88, 0.62);
+      mat.emissiveIntensity = 1.6;
+      mat.unlit = true;
+      mat.alpha = 0;
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      mat.needDepthPrePass = false;
+      const mote = CreateSphere(
+        `chp_ascend_mote_${this.serial++}`,
+        { diameter: 0.032 + rand() * 0.028, segments: 6 },
+        scene,
+      );
+      mote.material = mat;
+      mote.parent = this.root;
+      mote.isPickable = false;
+      const angle = rand() * Math.PI * 2;
+      const radius = 0.22 + rand() * 0.62;
+      const baseY = 0.25 + rand() * 1.45;
+      mote.position.set(
+        origin.x + Math.cos(angle) * radius,
+        origin.y + baseY,
+        origin.z + Math.sin(angle) * radius,
+      );
+      this.wellAscendMotes.push({
+        mesh: mote,
+        mat,
+        angle,
+        radius,
+        speed: 0.42 + rand() * 0.48,
+        baseY,
+        phase: rand() * Math.PI * 2,
+      });
+    }
+  }
+
+  private clearWellAscendMotes(): void {
+    for (const m of this.wellAscendMotes) {
+      m.mesh.dispose();
+      m.mat.dispose();
+    }
+    this.wellAscendMotes = [];
   }
 
   private beginAtticRafterHaunt(): void {
@@ -2900,8 +3120,8 @@ export class ChanthouPuzzle {
       this.apparition.watch(null);
       this.apparition.setPresence(0.72);
     }
-    this.playFoley("collarTurn", new Vector3(1.4, 5.8, -17.35), 0.72, "threat");
-    this.villageAudio?.play("preayBreath", new Vector3(2.2, 6.2, -17.8), 0.38, 0.95);
+    this.playFoley("collarTurn", new Vector3(1.4, 5.8, -17.35), 0.92, "threat");
+    this.villageAudio?.play("preayBreath", new Vector3(2.2, 6.2, -17.8), 1.05, 0.95);
     this.game.hints.show("note.atticRafterStalker", 7);
   }
 
@@ -2920,31 +3140,27 @@ export class ChanthouPuzzle {
       }
       this.openDoc(this.tailorReader, () => {
         g.hints.show("note.tailorSlipTaken", 5.5);
-        if (newly && !this.tailorHauntPlayed) {
-          this.tailorHauntArmed = true;
-          this.tailorHauntTimer = 0;
-          this.tailorBurstTimer = 0;
-        }
+        if (newly) void this.sayLine("E1-CH-TAILOR");
       });
       return;
     }
 
     if (id === "interact_wash_sash") {
-      const res = p.tryTakeWashSash(this.vigil.lamp.state === "open");
-      if (res === "lamp_lit_warning") {
-        this.washSurgeTimer = 1.05;
-        this.playFoley("bucketSlap", this.washBucketPos, 0.88, "threat");
-        this.villageAudio?.play("ghostWhisper", this.washBucketPos, 0.38, 0.92);
-        g.hints.show("note.washLampOut", 5.5);
-        return;
-      }
+      const hadName = p.nameDiscovered;
+      const res = p.tryTakeWashSash(false);
+      const discoveredNow = !hadName && p.nameDiscovered;
       if (res === "taken") {
         this.washSashNode?.setEnabled(false);
         g.interaction.remove("interact_wash_sash");
-        this.villageAudio?.play("shrinePlace", this.washBucketPos, 0.62, 0.92);
+        this.villageAudio?.play("shrinePlace", this.funeralPos, 0.62, 0.92);
         this.queueEntry("SB-C6");
-        g.hints.show("note.washSashTaken", 5.5);
         void this.saveProgress();
+        this.openDoc(this.funeralSlipReader, () => {
+          g.hints.show("note.washSashTaken", 6);
+          void this.sayLine("E1-CH-FUNERAL-SORA").then(() => {
+            if (discoveredNow) this.rememberHer();
+          });
+        });
       }
       return;
     }
@@ -2955,6 +3171,7 @@ export class ChanthouPuzzle {
       if (newly) {
         this.queueEntry("SB-C7");
         void this.saveProgress();
+        void this.sayLine("E1-CH-LOOM");
       }
       g.hints.show("note.loomShuttleSeen", 5.5);
       return;
@@ -2970,11 +3187,15 @@ export class ChanthouPuzzle {
       }
       if (res === "cleared") {
         this.clearLoomWebPhysical();
-        this.playFoley("silkSnap", webPos, 0.85, "sfx");
-        // Surprise real Preay apparition standing briefly at the top of the dark attic stairs!
-        this.loomStairGhostTimer = 0.001;
-        this.loomStairGhostPlaced = false;
-        this.loomStairStepped = false;
+        this.playFoley("silkSnap", webPos, 0.9, "sfx");
+        if (!g.flags.get("ep1.seal1.broken", false)) {
+          // Wait until Sora's camera looks up toward the attic stairs before manifesting the apparition!
+          this.loomStairGhostPending = true;
+          this.loomStairGhostWait = 0;
+          this.loomStairGhostTimer = 0;
+          this.loomStairGhostPlaced = false;
+          this.loomStairStepped = false;
+        }
         g.hints.show("note.loomWebCleared", 5.5);
         void this.saveProgress();
       }
@@ -2992,27 +3213,42 @@ export class ChanthouPuzzle {
         this.yaymeyPadlock?.setEnabled(false);
         this.villageAudio?.play("lockOpen", g.camera.globalPosition, 0.72);
         this.queueEntry("SB-C8");
+        this.queueEntry("SB-C11");
         void this.saveProgress();
       }
       this.openDoc(this.tallyReader, () => {
         if (res === "opened") {
           g.hints.show("note.yaymeyBoxOpened", 6);
-          this.yaymeyHauntActive = true;
-          this.yaymeyHauntTimer = 0;
-          this.yaymeyKnockPlayed = false;
-          this.yaymeyGhostPlaced = false;
+          void this.sayLine("E1-CH-YAYMEY").then(() =>
+            g.flags.get("ep1.puzzle.clock.solved", false)
+              ? this.sayLine("E1-CH-ONE-TWELVE")
+              : undefined,
+          );
+          if (!g.flags.get("ep1.seal1.broken", false)) {
+            this.yaymeyHauntActive = true;
+            this.yaymeyHauntTimer = 0;
+            this.yaymeyKnockPlayed = false;
+            this.yaymeyWindowSeenAt = -1;
+            this.yaymeyWindowKnockNext = 3.4;
+          }
         }
       });
       return;
     }
 
     if (id === "interact_attic_dummy") {
+      const hadName = p.nameDiscovered;
       const newly = p.takeAtticHairpin();
+      const discoveredNow = !hadName && p.nameDiscovered;
       if (newly) {
         this.atticHairpinNode?.setEnabled(false);
         this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.58, 1.1);
         this.queueEntry("SB-C9");
-        if (!p.atticHauntSurvived) this.atticHauntArmed = true;
+        if (discoveredNow) this.rememberHer();
+        if (!p.atticHauntSurvived && !g.flags.get("ep1.seal1.broken", false)) {
+          this.atticHauntArmed = true;
+          this.atticHauntWait = 0;
+        }
         void this.saveProgress();
       }
       g.hints.show("note.atticDummyTaken", 5.5);
@@ -3020,45 +3256,77 @@ export class ChanthouPuzzle {
     }
 
     if (id === "interact_attic_trunk") {
-      if (p.readAtticTrunkNote()) {
-        this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.48);
-        void this.saveProgress();
-      }
-      this.openDoc(this.trunkReader, () => {
-        g.hints.show("note.atticTrunkNote", 5.5);
-        if (this.progress.atticDummyTaken && !this.progress.atticHauntSurvived) {
-          this.beginAtticRafterHaunt();
-        }
+      const hadName = p.nameDiscovered;
+      if (!p.takeAtticComb()) return;
+      const discoveredNow = !hadName && p.nameDiscovered;
+      this.atticCombNode?.setEnabled(false);
+      g.interaction.remove("interact_attic_trunk");
+      this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.5, 1.05);
+      this.queueEntry("SB-C1");
+      g.hints.show("note.atticCombTaken", 5.5);
+      void this.saveProgress();
+      void this.sayLine("E1-V09-COMB").then(() => {
+        if (discoveredNow) this.rememberHer();
       });
       return;
     }
 
     if (id === "interact_well_memorial") {
-      const res = p.tryOfferAtWell();
-      if (res === "missing_sash") {
+      if (p.appeased) return;
+      const sealBroken = g.flags.get("ep1.seal1.broken", false);
+      if (!sealBroken) {
+        if (!p.nameDiscovered) {
+          void this.sayLine("E1-CH-WELL-EARLY");
+          g.hints.show("note.wellMemorialNeedAttic", 5.5);
+        } else {
+          this.villageAudio?.play("wellSplash", new Vector3(-9.5, -0.4, 33.0), 0.72, 0.76);
+          void this.sayLine("E1-CH-WELL-WAIT");
+          g.hints.show("note.wellMemorialWaitSeal", 6.5);
+        }
+        return;
+      }
+      if (!g.inventory.has("white_silk_sash")) {
         g.hints.show("note.wellMemorialNeedSash", 5.5);
         return;
       }
-      if (res === "missing_keepsake") {
+      if (!g.inventory.has("servant_hairpin")) {
         g.hints.show("note.wellMemorialNeedKeepsake", 5.5);
         return;
       }
-      if (res === "appeased") {
-        this.wellSolvedGroup?.setEnabled(true);
-        this.wellEmberLight?.setEnabled(true);
-        g.interaction.remove("interact_well_memorial");
-        const at = new Vector3(
-          CHANTHOU_SPOTS.wellMemorial[0],
-          this.groundAt(CHANTHOU_SPOTS.wellMemorial[0], CHANTHOU_SPOTS.wellMemorial[2]) + 0.3,
-          CHANTHOU_SPOTS.wellMemorial[2],
-        );
-        this.villageAudio?.play("shrinePlace", at, 0.78, 0.9);
-        this.queueEntry("SB-C10");
-        g.hints.show("note.wellMemorialAppeased", 7);
-        this.beginWellApparition();
-        void this.saveProgress();
+      if (!g.inventory.has("wooden_comb")) {
+        g.hints.show("note.wellMemorialNeedComb", 6.5);
+        return;
       }
+      void this.runWellEndingRitual();
     }
+  }
+
+  /**
+   * Both halves of her name and her comb in hand: Sora remembers the girl who combed her hair.
+   * The attic haunt waits until the memory has been spoken.
+   */
+  private rememberHer(): void {
+    const g = this.game;
+    void this.saveProgress();
+    void this.sayLine("E1-CH-NAME-FOUND").then(() => {
+      if (
+        this.progress.atticDummyTaken &&
+        !this.progress.atticHauntSurvived &&
+        !g.flags.get("ep1.seal1.broken", false)
+      ) {
+        this.beginAtticRafterHaunt();
+      }
+    });
+  }
+
+  /** True when Sora's camera is aimed closely enough toward `target` so she clearly sees the scare. */
+  private facingSpot(target: Vector3, minDot = 0.45): boolean {
+    const eye = this.game.camera.globalPosition;
+    const to = target.subtract(eye);
+    const len = to.length();
+    if (len < 0.05) return true;
+    const fwd = this.game.camera.getForwardRay().direction;
+    return Vector3.Dot(fwd, to.scale(1 / len)) >= minDot;
   }
 
   // ------------------------------------------------------------------ Live Per-Frame Haunt & Animation Loop
@@ -3066,109 +3334,62 @@ export class ChanthouPuzzle {
   update(dt: number): void {
     const g = this.game;
     const feet = g.player.feet;
+    const postSeal = g.flags.get("ep1.seal1.broken", false);
     let desiredWick = 1;
 
-    // 1. Shop 7 Self-Running 1920 Singer Treadle haunt (authentic iron treadle Foley, dead-stops on gaze!)
-    if (this.tailorHauntArmed && !this.tailorHauntPlayed && !this.activeReader) {
-      this.tailorHauntTimer += dt;
-      const dist = Vector3.Distance(feet, this.tailorHeadPos);
-      if (dist > 7.5) {
-        this.tailorHauntArmed = false;
-        this.tailorSpoolNode?.setEnabled(false);
-      } else if (this.tailorHauntTimer >= 1.1) {
-        const running = this.tailorHauntTimer - 1.1;
-        desiredWick = Math.min(desiredWick, 0.56 + 0.14 * Math.sin(running * 22));
-        if (this.tailorSpoolNode) {
-          this.tailorSpoolNode.setEnabled(true);
-          this.tailorSpoolNode.position.y =
-            this.tailorHeadPos.y + 0.01 + Math.sin(running * 46) * 0.012;
-        }
-        if (this.tailorBurstTimer <= 0) {
-          this.tailorBurstTimer = 2.05;
-          this.playFoley("treadleBurst", this.tailorHeadPos, 0.78, "threat");
-        } else {
-          this.tailorBurstTimer -= dt;
-        }
-
-        const toHead = this.tailorHeadPos.subtract(g.camera.globalPosition).normalize();
-        const dot = Vector3.Dot(g.camera.getForwardRay().direction, toHead);
-        if (dot > 0.86) this.tailorLookHold += dt;
-        else this.tailorLookHold = Math.max(0, this.tailorLookHold - dt);
-
-        if (this.tailorLookHold > 0.28 || running > 5.4) {
-          this.tailorHauntPlayed = true;
-          this.tailorHauntArmed = false;
-          this.tailorSpoolNode?.setEnabled(false);
-          this.playFoley("treadleStop", this.tailorHeadPos, 0.82, "threat");
-          g.hints.show("note.tailorTreadleHaunt", 5);
-        }
-      }
-    }
-
-    // 2. Funeral Store Room behind Altar: dark-water ripples, creeping footprints & coffin-side peripheral glimpse
-    if (this.washSurgeTimer > 0) {
-      this.washSurgeTimer = Math.max(0, this.washSurgeTimer - dt);
-      desiredWick = Math.min(desiredWick, 0.14);
-    }
-    if (!this.progress.washSashTaken) {
-      const inStoreRoom =
-        Math.abs(feet.y - 2.5) < 0.85 &&
-        feet.x > -2.95 &&
-        feet.x < 2.95 &&
-        feet.z > -22.1 &&
-        feet.z < -17.45;
-      const stirred = inStoreRoom && this.vigil.lamp.state === "open";
-      this.washTime += dt * (stirred ? 3.8 : 1.0);
-
-      if (this.washWaterDisc) {
-        this.washWaterDisc.position.y =
-          0.248 + (stirred ? Math.sin(this.washTime * 2.6) * 0.005 : 0);
-      }
-      if (this.washRippleRing) {
-        const rMat = this.washRippleRing.material as PBRMaterial;
-        if (stirred) {
-          const cycle = (this.washTime * 0.45) % 1;
-          const sc = 0.25 + cycle * 1.45;
-          this.washRippleRing.scaling.set(sc, 0.25, sc);
-          rMat.alpha = Math.sin(cycle * Math.PI) * 0.42;
-        } else {
-          rMat.alpha = Math.max(0, rMat.alpha - dt * 1.2);
-        }
-      }
+    this.syncFuneralBundle();
+    // 2. Downstairs Funeral Room beside Uncle Sok's coffin: wet footprints -> camera-gated sorrowful apparition
+    if (!this.progress.washSashTaken && !postSeal && this.funeralBundleShown) {
+      const nearBundle =
+        inFuneralRoom(feet) &&
+        Math.hypot(feet.x - this.funeralPos.x, feet.z - this.funeralPos.z) < 4.5;
+      const stirred = nearBundle;
       if (stirred) {
-        desiredWick = Math.min(desiredWick, 0.56);
-        this.washSplashTimer -= dt;
-        if (this.washSplashTimer <= 0) {
-          this.washSplashTimer = 2.6 + Math.random() * 1.2;
-          this.playFoley("bucketSlap", this.washBucketPos, 0.58, "threat");
-        }
+        desiredWick = Math.min(desiredWick, 0.58);
         if (this.washPrintShown < this.washFootprints.length) {
           this.washStepTimer -= dt;
           if (this.washStepTimer <= 0) {
-            this.washStepTimer = 1.25;
+            this.washStepTimer = 1.05;
             const fp = this.washFootprints[this.washPrintShown];
             this.washPrintShown++;
-            this.villageAudio?.play("wetHeel", fp.getAbsolutePosition(), 0.54, 0.96);
-            // Surprise brief coffin-side peripheral glimpse right after the 4th wet step!
-            if (
-              this.washPrintShown === this.washFootprints.length &&
-              !this.washGlimpsePlayed &&
-              !this.apparitionBusy &&
-              this.apparition
-            ) {
-              this.washGlimpsePlayed = true;
-              this.washGlimpseTimer = 0.001;
-              const coffinSpot = new Vector3(1.42, 2.5, -21.15);
-              this.apparition.ground = () => 2.5;
-              this.apparition.strobePose(
-                coffinSpot,
-                Math.atan2(feet.x - coffinSpot.x, feet.z - coffinSpot.z),
-                0.26,
-                "stand",
-                0,
-              );
-              this.apparition.watch(g.camera.globalPosition);
-              this.villageAudio?.play("preayBreath", coffinSpot, 0.42, 0.95);
+            this.villageAudio?.play("wetHeel", fp.getAbsolutePosition(), 0.92, 0.96);
+            // Arm coffin-side apparition on the 4th wet step so it fires as soon as Sora looks toward the coffin!
+            if (this.washPrintShown === this.washFootprints.length && !this.washGlimpsePlayed) {
+              this.washGlimpsePending = true;
+              this.washGlimpseCueTimer = 0;
+            }
+          }
+        }
+        if (
+          this.washGlimpsePending &&
+          !this.washGlimpsePlayed &&
+          !this.apparitionBusy &&
+          this.apparition
+        ) {
+          const [fx, , fz] = CHANTHOU_SPOTS.funeralGhost;
+          const coffinSpot = new Vector3(fx, this.groundAt(fx, fz), fz);
+          const eyePoint = coffinSpot.add(new Vector3(0, 1.38, 0));
+          if (this.facingSpot(eyePoint, 0.42)) {
+            this.washGlimpsePending = false;
+            this.washGlimpsePlayed = true;
+            this.washGlimpseTimer = 0.001;
+            this.apparition.ground = this.groundAt;
+            this.apparition.strobePose(
+              coffinSpot,
+              Math.atan2(feet.x - coffinSpot.x, feet.z - coffinSpot.z),
+              0.22,
+              "grieve",
+              0.25,
+            );
+            this.apparition.watch(g.camera.globalPosition);
+            g.atmosphere.scare();
+            this.villageAudio?.play("preayBreath", coffinSpot, 1.05, 0.92);
+            void this.sayLine("E1-CH-FUNERAL-GHOST", coffinSpot, 1.05);
+          } else {
+            this.washGlimpseCueTimer -= dt;
+            if (this.washGlimpseCueTimer <= 0) {
+              this.washGlimpseCueTimer = 2.6;
+              this.villageAudio?.play("preayBreath", coffinSpot, 0.96, 0.94);
             }
           }
         }
@@ -3185,26 +3406,22 @@ export class ChanthouPuzzle {
     }
     if (this.washGlimpseTimer > 0 && this.apparition) {
       this.washGlimpseTimer += dt;
-      const gPos = new Vector3(1.42, 2.5, -21.15);
+      const [fx, , fz] = CHANTHOU_SPOTS.funeralGhost;
+      const gPos = new Vector3(fx, this.groundAt(fx, fz), fz);
       const t = this.washGlimpseTimer;
-      const toGhost = gPos
-        .add(new Vector3(0, 1.45, 0))
-        .subtract(g.camera.globalPosition)
-        .normalize();
-      const lookedAt = Vector3.Dot(g.camera.getForwardRay().direction, toGhost) > 0.85;
-      if (t >= 1.65 || (lookedAt && t > 0.42)) {
+      if (t >= 3.6) {
         this.washGlimpseTimer = 0;
         this.apparition.setPresence(0);
         this.updateApparitionLights(gPos, 0, feet);
       } else {
-        const env = t < 0.25 ? t / 0.25 : Math.max(0, 1 - (t - 0.85) / 0.8);
-        this.apparition.setPresence(env * 0.56);
+        const env = t < 0.35 ? t / 0.35 : Math.max(0, 1 - (t - 2.5) / 1.1);
+        this.apparition.setPresence(env * 0.72);
         this.apparition.standStill(dt);
-        this.updateApparitionLights(gPos, env * 0.65, feet);
+        this.updateApparitionLights(gPos, env * 0.84, feet);
       }
     }
 
-    // 3. Upstairs Loom Room: eerie swaying red ritual strings + heavy loom double-clack + Preay at stair landing
+    // 3. Upstairs Loom Room: eerie swaying red ritual strings + heavy loom double-clack + camera-gated Preay at stair landing
     const inLoomRoom =
       Math.abs(feet.y - 2.5) < 0.85 &&
       feet.x > 3.05 &&
@@ -3226,15 +3443,28 @@ export class ChanthouPuzzle {
         s.node.rotation.y = s.baseRotY + Math.sin(this.loomWebTime * 0.8 + s.phase) * s.amp * 0.6;
       }
     }
-    if (inLoomRoom && !this.loomClackPlayed && !this.progress.loomWebCleared) {
+    if (!postSeal && inLoomRoom && !this.loomClackPlayed && !this.progress.loomWebCleared) {
       this.loomClackPlayed = true;
       this.loomClackTimer = 0.001;
-      this.playFoley("loomClack", new Vector3(3.95, 3.25, -18.27), 0.86, "threat");
+      this.playFoley("loomClack", new Vector3(3.95, 3.25, -18.27), 0.96, "threat");
     }
     if (this.loomClackTimer > 0) {
       this.loomClackTimer += dt;
       desiredWick = Math.min(desiredWick, 0.44);
       if (this.loomClackTimer >= 1.55) this.loomClackTimer = 0;
+    }
+    if (this.loomStairGhostPending && this.apparition) {
+      this.loomStairGhostWait += dt;
+      const stairTop = new Vector3(5.38, 5.85, -18.88);
+      if (!inLoomRoom && feet.y < 3.2 && this.loomStairGhostWait > 2.5) {
+        this.loomStairGhostPending = false;
+      } else if (this.facingSpot(stairTop, 0.38) || feet.y >= 3.2) {
+        this.loomStairGhostPending = false;
+        this.loomStairGhostTimer = 0.001;
+        this.loomStairGhostPlaced = false;
+        this.loomStairStepped = false;
+        g.atmosphere.scare();
+      }
     }
     if (this.loomStairGhostTimer > 0 && this.apparition) {
       this.loomStairGhostTimer += dt;
@@ -3246,28 +3476,29 @@ export class ChanthouPuzzle {
         this.apparition.ground = () => 5.27;
         this.apparition.strobePose(start, Math.PI, 0.2, "stand", 0);
         this.apparition.watch(g.camera.globalPosition);
+        this.villageAudio?.play("preayBreath", start, 1.05, 0.94);
       }
-      if (t >= 2.0) {
+      if (t >= 2.4) {
         this.loomStairGhostTimer = 0;
         this.apparition.setPresence(0);
         this.updateApparitionLights(end, 0, feet);
       } else {
-        const slide = Math.max(0, (t - 0.85) / 1.15);
+        const slide = Math.max(0, (t - 0.95) / 1.45);
         const cur = Vector3.Lerp(start, end, slide);
         const dir = slide > 0 ? end.subtract(start) : feet.subtract(cur);
         this.apparition.follow(dt, cur, dir, true);
-        this.apparition.watch(slide < 0.4 ? g.camera.globalPosition : null);
-        const env = t < 0.25 ? t / 0.25 : t < 1.35 ? 1 : Math.max(0, (2.0 - t) / 0.65);
-        this.apparition.setPresence(env * 0.72);
-        this.updateApparitionLights(cur, env * 0.82, feet);
-        if (!this.loomStairStepped && t > 0.9) {
+        this.apparition.watch(slide < 0.45 ? g.camera.globalPosition : null);
+        const env = t < 0.25 ? t / 0.25 : t < 1.65 ? 1 : Math.max(0, (2.4 - t) / 0.75);
+        this.apparition.setPresence(env * 0.78);
+        this.updateApparitionLights(cur, env * 0.88, feet);
+        if (!this.loomStairStepped && t > 0.35) {
           this.loomStairStepped = true;
-          this.villageAudio?.play("ghostStepWood", cur, 0.56, 0.94);
+          this.villageAudio?.play("ghostStepsHouse", cur, 1.12, 1.0);
         }
       }
     }
 
-    // 4. Yay Mey's Room: smooth animated lid + "Breaking the Silence" (door shudder + shutter knocks + Preay face at bars)
+    // 4. Yay Mey's Room: smooth animated lid + camera-gated "Breaking the Silence" (door shudder + shutter knocks -> Preay face at bars when Sora looks!)
     if (this.yaymeyLidPivot && this.progress.yaymeyBoxOpened && this.yaymeyLidAngle < 1.65) {
       this.yaymeyLidAngle = Math.min(1.65, this.yaymeyLidAngle + dt * 2.6);
       this.yaymeyLidPivot.rotation.x = this.yaymeyLidAngle;
@@ -3276,10 +3507,16 @@ export class ChanthouPuzzle {
       this.yaymeyHauntTimer += dt;
       const t = this.yaymeyHauntTimer;
       const winPos = new Vector3(...CHANTHOU_SPOTS.yaymeyWindow);
+      const inYayMeyRoom =
+        Math.abs(feet.y - 2.5) < 0.85 &&
+        feet.x > 2.4 &&
+        feet.x < 6.2 &&
+        feet.z > -16.6 &&
+        feet.z < -11.2;
 
       if (t < 0.75 && this.yaymeyDoorMesh && this.yaymeyDoorBasePos) {
         if (t - dt <= 0) {
-          this.villageAudio?.play("doorCreak", this.yaymeyDoorBasePos, 0.62, 0.9);
+          this.villageAudio?.play("doorCreak", this.yaymeyDoorBasePos, 0.88, 0.9);
         }
         const shake = Math.sin(t * 42) * 0.008 * (1 - t / 0.75);
         this.yaymeyDoorMesh.position.x = this.yaymeyDoorBasePos.x + shake;
@@ -3287,54 +3524,71 @@ export class ChanthouPuzzle {
         this.yaymeyDoorMesh.position.copyFrom(this.yaymeyDoorBasePos);
       }
 
-      if (!this.yaymeyKnockPlayed && t >= 1.2) {
+      if (!this.yaymeyKnockPlayed && t >= 1.0) {
         this.yaymeyKnockPlayed = true;
-        this.playFoley("shutterKnock", winPos, 0.86, "threat");
+        this.playFoley("shutterKnock", winPos, 1.05, "threat");
+        this.villageAudio?.play("preayBreath", winPos, 0.96, 0.92);
       }
 
-      // Real 3D Preay positioned at y = 2.18 so her dark wet hair & pale eyes frame DEAD CENTER between the window bars (y = 3.74)!
+      // Hold the window face apparition until Sora actually rotates her camera toward the barred window!
       if (this.apparition && !this.atticHauntActive && !this.wellApparitionActive) {
         const ghostAt = new Vector3(winPos.x + 0.36, 2.18, winPos.z);
-        if (t >= 1.25 && t < 5.8) {
-          if (!this.yaymeyGhostPlaced) {
-            this.yaymeyGhostPlaced = true;
+        if (this.yaymeyWindowSeenAt < 0) {
+          if (!inYayMeyRoom && t > 1.5) {
+            this.yaymeyHauntActive = false;
+          } else if (t >= 1.1 && this.facingSpot(winPos, 0.46)) {
+            this.yaymeyWindowSeenAt = t;
             this.apparition.ground = () => 2.18;
             this.apparition.strobePose(ghostAt, -Math.PI / 2, 0.24, "stand", 0);
             this.apparition.watch(g.camera.globalPosition);
+            g.atmosphere.scare();
+            this.villageAudio?.play("preayBreath", winPos, 1.08, 0.92);
+            this.villageAudio?.play("preayNeck", winPos, 0.98, 0.94);
+          } else if (t >= this.yaymeyWindowKnockNext) {
+            this.yaymeyWindowKnockNext = t + 2.6;
+            this.playFoley("shutterKnock", winPos, 0.98, "threat");
+            this.villageAudio?.play("preayBreath", winPos, 0.92, 0.9);
+          } else if (t > 14.0) {
+            this.yaymeyHauntActive = false;
           }
-          const env = t < 2.1 ? (t - 1.25) / 0.85 : t < 4.3 ? 1 : Math.max(0, 1 - (t - 4.3) / 1.5);
-          // Smooth sink-back exit as she dissolves into the rain mist
-          const retreat = t > 4.3 ? ((t - 4.3) / 1.5) * 0.28 : 0;
-          const livePos = new Vector3(ghostAt.x + retreat, ghostAt.y - retreat * 0.45, ghostAt.z);
-          this.apparition.ground = () => livePos.y;
-          this.apparition.follow(dt, livePos, g.camera.globalPosition.subtract(livePos), true);
-          this.apparition.setPresence(env * 0.82);
-          this.apparition.watch(g.camera.globalPosition);
-          this.updateApparitionLights(livePos, env * 0.95, g.camera.globalPosition);
-          desiredWick = Math.min(desiredWick, 1 - 0.56 * env);
-          if (t - dt < 2.4 && t >= 2.4) {
-            this.villageAudio?.play("preayBreath", winPos, 0.36, 0.92);
+        } else {
+          const shown = t - this.yaymeyWindowSeenAt;
+          if (shown < 4.2) {
+            const env =
+              shown < 0.35 ? shown / 0.35 : shown < 2.8 ? 1 : Math.max(0, 1 - (shown - 2.8) / 1.4);
+            const retreat = shown > 2.8 ? ((shown - 2.8) / 1.4) * 0.28 : 0;
+            const livePos = new Vector3(ghostAt.x + retreat, ghostAt.y - retreat * 0.45, ghostAt.z);
+            this.apparition.ground = () => livePos.y;
+            this.apparition.follow(dt, livePos, g.camera.globalPosition.subtract(livePos), true);
+            this.apparition.setPresence(env * 0.86);
+            this.apparition.watch(g.camera.globalPosition);
+            this.updateApparitionLights(livePos, env * 1.0, g.camera.globalPosition);
+            desiredWick = Math.min(desiredWick, 1 - 0.56 * env);
+          } else {
+            this.apparition.setPresence(0);
+            this.updateApparitionLights(ghostAt, 0, g.camera.globalPosition);
+            this.yaymeyHauntActive = false;
           }
-        } else if (t >= 5.8) {
-          this.apparition.setPresence(0);
-          this.updateApparitionLights(ghostAt, 0, g.camera.globalPosition);
-          this.yaymeyHauntActive = false;
         }
       } else if (t >= 5.8) {
         this.yaymeyHauntActive = false;
       }
     }
 
-    // 5. Attic: turning ruffled collar/tag behind Sora's back + Rafter Stalker lamp-off freeze obstacle
+    // 5. Attic: camera-gated Rafter Stalker haunt — waits until Sora faces the attic rafters so she clearly sees her!
     const inAttic = feet.y > 4.65;
-    if (inAttic && this.atticHauntArmed && !this.atticDummyTurned && this.atticDummyNode) {
-      const dummyPos = this.atticDummyNode.getAbsolutePosition();
-      const toDummy = dummyPos.subtract(g.camera.globalPosition).normalize();
-      const dot = Vector3.Dot(g.camera.getForwardRay().direction, toDummy);
-      if (dot < 0.15 && Vector3.Distance(feet, dummyPos) > 1.4) {
-        this.atticDummyTurned = true;
-        this.atticDummyNode.rotation.y = Math.atan2(feet.x - dummyPos.x, feet.z - dummyPos.z);
-        this.playFoley("collarTurn", dummyPos, 0.8, "threat");
+    if (!postSeal && inAttic && this.atticHauntArmed && !this.atticHauntActive) {
+      this.atticHauntWait += dt;
+      const rafterLookPoint = new Vector3(2.4, 6.2, -17.7);
+      if (this.facingSpot(rafterLookPoint, 0.35) || this.atticHauntWait >= 4.0) {
+        this.atticHauntArmed = false;
+        if (this.atticDummyNode && !this.atticDummyTurned) {
+          this.atticDummyTurned = true;
+          const dummyPos = this.atticDummyNode.getAbsolutePosition();
+          this.atticDummyNode.rotation.y = Math.atan2(feet.x - dummyPos.x, feet.z - dummyPos.z);
+          this.playFoley("collarTurn", dummyPos, 0.92, "threat");
+        }
+        g.atmosphere.scare();
         this.beginAtticRafterHaunt();
       }
     }
@@ -3361,7 +3615,7 @@ export class ChanthouPuzzle {
           quietAndDark && this.atticHauntProgress > 0.52 && this.atticHauntProgress < 0.62;
         if (listeningPause && !this.atticPausedListen) {
           this.atticPausedListen = true;
-          this.villageAudio?.play("preayBreath", Vector3.Lerp(start, end, 0.56), 0.44, 0.9);
+          this.villageAudio?.play("preayBreath", Vector3.Lerp(start, end, 0.56), 1.02, 0.9);
         }
 
         if (quietAndDark) {
@@ -3375,8 +3629,8 @@ export class ChanthouPuzzle {
             this.atticExposedAccum = 0;
             this.atticHauntProgress = Math.max(0.15, this.atticHauntProgress - 0.18);
             const gPos = this.apparition?.position ?? end;
-            this.villageAudio?.play("ghostRattle", gPos, 0.62, 0.98);
-            this.villageAudio?.play("preayBreath", gPos, 0.48, 1.04);
+            this.villageAudio?.play("ghostRattle", gPos, 0.95, 0.98);
+            this.villageAudio?.play("preayBreath", gPos, 1.05, 1.04);
             g.hints.show("note.atticRafterCaught", 5);
           }
         }
@@ -3389,15 +3643,14 @@ export class ChanthouPuzzle {
           this.apparition.follow(dt, curPos, dir, true);
           this.apparition.watch(listeningPause || !quietAndDark ? g.camera.globalPosition : null);
           const fade = t > 0.82 ? Math.max(0, (1 - t) / 0.18) : Math.min(1, t / 0.12);
-          this.apparition.setPresence(fade * 0.78);
-          this.updateApparitionLights(curPos, fade * 0.9, feet);
+          this.apparition.setPresence(fade * 0.82);
+          this.updateApparitionLights(curPos, fade * 0.95, feet);
         }
 
         this.atticStepTimer -= dt;
         if (this.atticStepTimer <= 0 && !listeningPause) {
-          this.atticStepTimer = quietAndDark ? 0.95 : 0.55;
-          this.villageAudio?.play("ghostStepWood", curPos, 0.62, 0.92);
-          this.villageAudio?.play("wetHeel", curPos, 0.36, 0.95);
+          this.atticStepTimer = 4.6;
+          this.villageAudio?.play("ghostStepsHouse", curPos, quietAndDark ? 1.05 : 1.18, 1.0);
         }
 
         if (this.atticHauntProgress >= 1) {
@@ -3405,7 +3658,7 @@ export class ChanthouPuzzle {
           this.apparition?.setPresence(0);
           this.updateApparitionLights(Vector3.Zero(), 0, feet);
           this.progress.markAtticHauntSurvived();
-          this.villageAudio?.play("preayBreath", end, 0.26, 0.86);
+          this.villageAudio?.play("preayBreath", end, 0.85, 0.86);
           g.hints.show("note.atticRafterCleared", 5.5);
           void this.saveProgress();
         }
@@ -3413,7 +3666,7 @@ export class ChanthouPuzzle {
     }
 
     // 6. Brick Village Well: deep shaft splashes before appeasement + Silent Appeasement Apparition
-    if (!this.progress.appeased) {
+    if (!this.progress.appeased && !postSeal) {
       const wellDist = Math.hypot(
         feet.x - CHANTHOU_SPOTS.wellMemorial[0],
         feet.z - CHANTHOU_SPOTS.wellMemorial[2],
@@ -3426,24 +3679,72 @@ export class ChanthouPuzzle {
         }
       }
     }
-    if (this.wellApparitionActive && this.apparition) {
+    if (this.wellFarewellActive && this.apparition) {
       this.wellApparitionTimer += dt;
-      const t = this.wellApparitionTimer;
       const [gx, , gz] = CHANTHOU_SPOTS.wellGhost;
       const gPos = new Vector3(gx, this.groundAt(gx, gz), gz);
-      const total = 6.4;
-      if (t >= total) {
-        this.wellApparitionActive = false;
-        this.apparition.setPresence(0);
-        this.updateApparitionLights(gPos, 0, feet);
+
+      // Gently frame the brick well, glowing incense stick, and Chanthou across the rim
+      const eye = g.camera.globalPosition;
+      const dx = gx - eye.x;
+      const dz = gz - eye.z;
+      const dy = gPos.y + 1.18 - eye.y;
+      const targetYaw = Math.atan2(dx, dz);
+      const targetPitch = -Math.atan2(dy, Math.max(0.4, Math.hypot(dx, dz)));
+      const yawDiff = Math.atan2(
+        Math.sin(targetYaw - g.player.yaw),
+        Math.cos(targetYaw - g.player.yaw),
+      );
+      const k = Math.min(1, dt * 2.4);
+      g.player.yaw += yawDiff * k;
+      g.player.pitch += (targetPitch - g.player.pitch) * k;
+
+      let liftY = 0;
+      if (this.wellFarewellFading) {
+        this.wellFarewellFadeT += dt;
+        const u = Math.min(1, this.wellFarewellFadeT / 3.6);
+        // Smooth peaceful ascension: gently glides upward and dissolves evenly to 0 like passing to the next life
+        this.wellApparitionPresence = 0.92 * Math.pow(1 - u, 1.75);
+        liftY = Math.pow(u, 1.35) * 0.92;
+        for (const m of this.wellAscendMotes) {
+          const t = this.wellFarewellFadeT;
+          const a = m.angle + t * 0.55;
+          const r = m.radius * (1 + u * 0.35);
+          m.mesh.position.set(
+            gx + Math.cos(a) * r,
+            gPos.y + m.baseY + t * m.speed,
+            gz + Math.sin(a) * r,
+          );
+          const pulse = 0.72 + 0.28 * Math.sin(t * 4.2 + m.phase);
+          const fadeIn = Math.min(1, u * 4.5);
+          const fadeOut = Math.pow(Math.max(0, 1 - u), 1.3);
+          m.mat.alpha = fadeIn * fadeOut * 0.82 * pulse;
+        }
       } else {
-        const presence =
-          t < 1.4 ? (t / 1.4) * 0.86 : t < 3.8 ? 0.86 : Math.max(0, 0.86 * (1 - (t - 3.8) / 2.6));
-        this.apparition.watch(t < 2.2 ? g.camera.globalPosition : null);
-        this.apparition.setPresence(presence);
-        this.apparition.standStill(dt);
-        this.updateApparitionLights(gPos, presence, feet);
+        this.wellApparitionPresence = Math.min(0.92, this.wellApparitionPresence + dt * 0.45);
+        for (const m of this.wellAscendMotes) {
+          const t = this.wellApparitionTimer;
+          const a = m.angle + t * 0.22;
+          m.mesh.position.set(
+            gx + Math.cos(a) * m.radius,
+            gPos.y + m.baseY + Math.sin(t * 1.4 + m.phase) * 0.08,
+            gz + Math.sin(a) * m.radius,
+          );
+          m.mat.alpha = Math.min(0.28, this.wellApparitionPresence * 0.26);
+        }
       }
+      this.apparition.watch(this.wellFarewellFading ? null : g.camera.globalPosition);
+      this.apparition.standStill(dt);
+      if (liftY > 0) {
+        this.apparition.root.position.y = gPos.y + liftY;
+      }
+      this.apparition.setPresence(this.wellApparitionPresence);
+      this.updateApparitionLights(
+        new Vector3(gx, gPos.y + liftY, gz),
+        this.wellApparitionPresence,
+        feet,
+        true,
+      );
     }
 
     // Drift delicate vertical incense smoke wisps & amber ember glow once appeased
@@ -3470,16 +3771,154 @@ export class ChanthouPuzzle {
       }
     }
 
-    // Flush pending sketchbook discoveries once hands are free
+    // Flush pending sketchbook discoveries silently into the notebook without yanking the book open
     if (this.pendingEntries.length && this.handsFree && !g.inspecting && !g.subtitles.active) {
       const next = this.pendingEntries.shift()!;
-      if (!g.sketchbook?.written.has(next)) g.sketchbook?.write(next);
+      if (!g.sketchbook?.written.has(next)) g.sketchbook?.record(next);
+    }
+  }
+
+  /**
+   * Stops active Foley sounds/haunts/documents and re-syncs all 6 puzzle props, interactions,
+   * and the loom-web physics collider to `game.flags` after an in-place checkpoint rollback.
+   */
+  resetForRetry(): void {
+    const g = this.game;
+    const p = this.progress;
+
+    if (this.activeReader) {
+      this.activeReader.close();
+      this.activeReader = null;
+    }
+    if (this.ritualModalOpen) {
+      this.ritualView.hide();
+      this.ritualModalOpen = false;
+    }
+    this.wellFarewellActive = false;
+    this.wellFarewellFading = false;
+    this.clearWellAscendMotes();
+    for (const s of this.liveSounds) {
+      s.stop();
+      s.dispose();
+    }
+    this.liveSounds.clear();
+
+    // Halt all transient haunts, apparitions & wick chills
+    this.washGlimpsePending = false;
+    this.washGlimpseCueTimer = 0;
+    this.washGlimpseTimer = 0;
+    this.washGlimpsePlayed = false;
+    this.washPrintShown = 0;
+    for (const fp of this.washFootprints) fp.visibility = 0;
+
+    this.loomClackPlayed = false;
+    this.loomClackTimer = 0;
+    this.loomStairGhostPending = false;
+    this.loomStairGhostWait = 0;
+    this.loomStairGhostTimer = 0;
+    this.loomStairGhostPlaced = false;
+    this.loomStairStepped = false;
+
+    this.yaymeyHauntActive = false;
+    this.yaymeyHauntTimer = 0;
+    this.yaymeyKnockPlayed = false;
+    this.yaymeyWindowSeenAt = -1;
+    if (this.yaymeyDoorMesh && this.yaymeyDoorBasePos) {
+      this.yaymeyDoorMesh.position.copyFrom(this.yaymeyDoorBasePos);
+    }
+
+    this.atticHauntArmed = false;
+    this.atticHauntActive = false;
+    this.atticHauntProgress = 0;
+    this.atticExposedAccum = 0;
+    this.atticPausedListen = false;
+    this.atticDummyTurned = false;
+    if (this.atticDummyNode) this.atticDummyNode.rotation.y = 0;
+
+    this.wellApparitionActive = false;
+    this.wellApparitionTimer = 0;
+    this.apparition?.setPresence(0);
+    if (this.ghostKey) this.ghostKey.intensity = 0;
+    if (this.ghostRim) this.ghostRim.intensity = 0;
+    if (this.lights && this.wasChillingWick) {
+      this.lights.wick = 1;
+      this.wasChillingWick = false;
+    }
+    this.pendingEntries.length = 0;
+
+    // 1. Tailor slip
+    this.tailorNode?.setEnabled(!p.tailorTaken);
+    g.interaction.remove("interact_tailor_slip");
+    if (!p.tailorTaken && this.tailorInteractMeshes.length) {
+      g.interaction.add(
+        "interact_tailor_slip",
+        this.tailorInteractMeshes,
+        this.tailorGlowMeshes,
+        0.45,
+      );
+    }
+
+    // 2. Wash room damp silk sash & brass key
+    // Re-seat the bundle for the checkpoint's own story state (force one full sync).
+    this.funeralBundleShown = !(!p.washSashTaken && this.bundleLeft());
+    this.syncFuneralBundle();
+    this.atticCombNode?.setEnabled(!p.atticCombTaken);
+    g.interaction.remove("interact_attic_trunk");
+    if (!p.atticCombTaken && this.atticCombMeshes.length) {
+      const trunk = this.atticCombNode?.parent;
+      const meshes =
+        trunk instanceof TransformNode ? trunk.getChildMeshes(false) : this.atticCombMeshes;
+      g.interaction.add("interact_attic_trunk", meshes, this.atticCombMeshes, 0.45);
+    }
+
+    // 3. Loom room red-cord attic stair barrier & physics collider
+    if (p.loomWebCleared) {
+      this.clearLoomWebPhysical();
+    } else {
+      this.loomWebRoot?.setEnabled(true);
+      this.ensureLoomWebCollider();
+      g.interaction.remove("interact_loom_web");
+      if (this.loomWebInteractMeshes.length) {
+        g.interaction.add(
+          "interact_loom_web",
+          this.loomWebInteractMeshes,
+          this.loomWebGlowMeshes,
+          0.34,
+        );
+      }
+    }
+
+    // 4. Yay Mey's oxblood lacquer box & padlock
+    this.yaymeyLidAngle = p.yaymeyBoxOpened ? 1.65 : 0;
+    if (this.yaymeyLidPivot) this.yaymeyLidPivot.rotation.x = this.yaymeyLidAngle;
+    this.yaymeyPadlock?.setEnabled(!p.yaymeyBoxOpened);
+
+    // 5. Attic hairpin on dressmaker's dummy
+    this.atticHairpinNode?.setEnabled(!p.atticDummyTaken);
+
+    // 6. Brick Village Well curb memorial
+    this.wellSolvedGroup?.setEnabled(p.appeased);
+    this.wellEmberLight?.setEnabled(p.appeased);
+    g.interaction.remove("interact_well_memorial");
+    if (!p.appeased && this.wellSlabMesh) {
+      g.interaction.add("interact_well_memorial", [this.wellSlabMesh], undefined, 0.45);
     }
   }
 
   dispose(): void {
-    this.activeReader?.close();
-    this.activeReader = null;
+    if (this.activeReader) {
+      this.activeReader.close();
+      this.activeReader = null;
+      this.game.cutscene = false;
+      this.game.gated.holdStill = false;
+      this.game.gated.holdLook = false;
+    }
+    this.ritualView.hide();
+    this.ritualView.panel.remove();
+    this.ritualModalOpen = false;
+    this.wellFarewellActive = false;
+    this.wellFarewellFading = false;
+    this.clearWellAscendMotes();
     this.clearLoomWebPhysical();
     if (this.lights && this.wasChillingWick) {
       this.lights.wick = 1;
@@ -3496,5 +3935,6 @@ export class ChanthouPuzzle {
     this.root.dispose(false, true);
     for (const m of this.materials) m.dispose();
     for (const t of this.textures) t.dispose();
+    for (const dt of this.dynTextures) dt.dispose();
   }
 }

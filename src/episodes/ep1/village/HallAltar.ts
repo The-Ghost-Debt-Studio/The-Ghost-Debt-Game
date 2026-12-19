@@ -114,7 +114,7 @@ export const ALTAR_SURFACES: Readonly<Record<string, Surface & { boards?: boolea
   M_rv_photo_sok_blue: {
     map: "al_photo",
     metres: 0,
-    tint: "#978e80",
+    tint: "#b4aea2",
     roughness: 0.95,
     relief: 0.12,
   },

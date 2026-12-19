@@ -14,7 +14,7 @@ import type { VillageVoice } from "../audio/VillageVoice";
 import type { WalkerModels } from "../act2/WalkerModels";
 import type { DeskModels } from "../act2/DeskModels";
 import type { PreaySightings } from "./PreaySightings";
-import { CLUES, clueFlag, type ClueId } from "../data/chanthouClues";
+import { CLUES, SEEN_CLUES, clueFlag, type SeenClueId } from "../data/chanthouClues";
 import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibrary";
 
 /** Moving this far from where she leaned in ends the close look (m). */
@@ -29,14 +29,13 @@ function texture(scene: Scene, id: VillageBrandId): Texture {
 }
 
 /**
- * The clues to who the white-dress ghost was (docs: Episode 1, section 4.1). Nobody says her
- * name in this episode: a letter cut into a comb, the same letter beside a figure in a
- * photograph, and a hanger with no dress on it. Each has a line of Sora's and a page in her
- * sketchbook, and each is found once; looking again only says the line again.
+ * The early clues to who the woman in white was: a letter beside a figure in a photograph,
+ * and a hanger with no dress on it. Each has a line of Sora's and a page in her sketchbook,
+ * and each is found once; looking again only says the line again. (Her comb is found later,
+ * in the attic chest, by `ChanthouPuzzle`.)
  */
 export class ChanthouClues {
   private readonly photo: Mesh;
-  private combOffered = false;
   private leaning: { feet: Vector3; line: number } | null = null;
   private line = 0;
   private readonly entries: string[] = [];
@@ -44,7 +43,7 @@ export class ChanthouClues {
 
   constructor(
     private readonly game: Game,
-    private readonly sightings: PreaySightings,
+    _sightings: PreaySightings,
     desk: DeskModels,
     private readonly walker: WalkerModels,
     private readonly saveProgress: () => Promise<unknown>,
@@ -53,18 +52,14 @@ export class ChanthouClues {
     this.photo = this.layPhoto(desk.desk);
     this.hangEmptyHanger();
     this.offerPhoto();
-    this.offerComb();
     game.bus.on("interact:focus", ({ id }) => {
       if (!this.handsFree) return;
       if (id === CLUES.photo.interact) game.hints.show("hint.village.doorwayPhoto", 4);
-      if (id === CLUES.comb.interact) game.hints.show("hint.village.hutComb", 4);
     });
     game.bus.on("interact:use", ({ id }) => {
       if (!this.handsFree) return;
       if (id === CLUES.photo.interact)
         this.examine("photo", this.photo.getAbsolutePosition(), 0.115);
-      else if (id === CLUES.comb.interact && this.sightings.restingComb)
-        this.examine("comb", this.sightings.restingComb.getAbsolutePosition(), 0.075, 0.16);
     });
   }
 
@@ -82,7 +77,6 @@ export class ChanthouClues {
 
   update(): void {
     const g = this.game;
-    this.offerComb();
     if (this.leaning) {
       const moved = Vector3.Distance(this.leaning.feet, g.player.feet) > STEP_AWAY;
       if (moved || !this.handsFree) this.leanBack();
@@ -90,18 +84,17 @@ export class ChanthouClues {
     if (!this.handsFree || g.inspecting || g.subtitles.active) return;
     if (this.entries.length) {
       const entry = this.entries.shift()!;
-      if (!g.sketchbook?.written.has(entry)) g.sketchbook?.write(entry);
+      if (!g.sketchbook?.written.has(entry)) g.sketchbook?.record(entry);
       return;
     }
     if (!g.flags.get(clueFlag("hanger"), false) && this.seesHanger()) void this.find("hanger");
   }
 
-  private examine(id: ClueId, at: Vector3, radius: number, narrowest?: number): void {
+  private examine(id: SeenClueId, at: Vector3, radius: number, narrowest?: number): void {
     const g = this.game;
     g.hints.hide();
     // The contour that marks a thing to use would lie over what there is to read on it.
     if (id === "photo") g.interaction.remove(CLUES.photo.interact);
-    if (id === "comb") g.interaction.remove(CLUES.comb.interact);
     g.inspectObject(at, radius, narrowest);
     const leaning = (this.leaning = { feet: g.player.feet.clone(), line: ++this.line });
     void this.find(id).then(() => {
@@ -113,22 +106,13 @@ export class ChanthouClues {
     this.leaning = null;
     this.game.stopInspecting();
     this.offerPhoto();
-    this.combOffered = false;
-    this.offerComb();
   }
 
-  private async find(id: ClueId): Promise<void> {
+  private async find(id: SeenClueId): Promise<void> {
     const flags = this.game.flags;
     let synthesized = false;
     if (!flags.get(clueFlag(id), false)) {
       flags.set(clueFlag(id), true);
-      if (
-        id === "comb" &&
-        !flags.get("ep1.chanthou.appeased", false) &&
-        !this.game.inventory.has("wooden_comb")
-      ) {
-        this.game.inventory.add("wooden_comb");
-      }
       const entry = CLUES[id].entry;
       this.entries.push(entry);
       const written = new Set([
@@ -136,7 +120,8 @@ export class ChanthouClues {
         ...flags.get("sketchbook.written", "").split(",").filter(Boolean),
         entry,
       ]);
-      const allFound = (Object.keys(CLUES) as ClueId[]).every((k) => flags.get(clueFlag(k), false));
+      // The photo and Mom's empty hanger together: whoever walks in white is not Mom.
+      const allFound = SEEN_CLUES.every((k) => flags.get(clueFlag(k), false));
       if (allFound && !flags.get("ep1.clue.synthesis", false)) {
         flags.set("ep1.clue.synthesis", true);
         this.entries.push("SB-C4");
@@ -152,16 +137,6 @@ export class ChanthouClues {
 
   private offerPhoto(): void {
     this.game.interaction.add(CLUES.photo.interact, [this.photo]);
-  }
-
-  /** The comb can be picked out once it has come down the hut's ladder and lies still. */
-  private offerComb(): void {
-    const comb = this.sightings.restingComb;
-    if (this.combOffered || !comb) return;
-    this.combOffered = true;
-    const meshes = comb.getChildMeshes().filter((m) => !/hair/.test(m.name));
-    for (const mesh of meshes) mesh.isPickable = true;
-    this.game.interaction.add(CLUES.comb.interact, meshes);
   }
 
   /** Kanha's doors are wide open, and Sora is looking in. */

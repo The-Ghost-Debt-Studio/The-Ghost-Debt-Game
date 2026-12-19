@@ -8,39 +8,39 @@ export const EP3_SKETCHBOOK: SketchbookData = { entries: [], mapLabels: [], lore
 export const OBJECTIVES: Record<VillageStage, readonly [string, string]> = {
   market: [
     "The last afternoon",
-    "Ask the noodle seller about Pa Lok. Speak to Vuthy on the main walkway, then find Pa Lok on his raft to the south-west. Borrow his boat.",
+    "Ask the noodle seller about Pa Lok. Talk to Vuthy on the main walkway, then find Pa Lok on his raft to the south-west. Borrow his boat.",
   ],
   crossing: [
-    "Row toward the clinic",
-    "Alternate A and D to pull the oars. The clinic’s amber landing lamp is ahead. Keep rowing through the black water.",
+    "Row to the clinic",
+    "Press A and D back and forth to row. The clinic’s yellow lamp is ahead. Keep rowing across the dark water.",
   ],
   clinic: [
-    "Keep above the water",
-    "Seal both broken ward windows, collect three dry fuses and start the generator in the north-east ward. The child’s footsteps lead upstairs to a dry fuse. Wall lamps and the attic stove restore warmth.",
+    "Stay above the water",
+    "Cover both broken windows, find three dry fuses, and start the water pump in the north-east room. Follow the child’s footsteps upstairs to a dry fuse. Wall lamps and the attic stove will warm you up.",
   ],
   vault: [
     "The letter in the safe",
-    "The pump has drained the cellar. Take the descending ramp at the north-east corner. Match the safe’s four dials to the copied Khmer marks in the admission register or calendar key.",
+    "The pump drained the cellar. Go down the ramp in the north-east corner. Match the safe’s four dials to the Khmer numbers in the patient book or calendar chart.",
   ],
   memory: [
     "Sok · 1931",
-    "I am in his hands. Scrape Vuthy’s name from the wet earth on the low table, then take the stylus and write the name he chose instead.",
+    "I am in his hands. Scrape Vuthy’s name off the wet dirt on the low table, then take the pen and write the name he chose instead.",
   ],
   purification: [
     "Call her by her name",
-    "Go up the west stair to the sheltered upper deck. Pour Pa Lok’s sanctified water over the jar. Light the three candles, then decide whether to stay for Kanha and Pich.",
+    "Go up the west stairs to the covered upper deck. Pour Pa Lok’s blessed water over the jar. Light the three candles, then choose whether to stay for Kanha and Pich.",
   ],
   escape: [
-    "The rope has been cut",
-    "The boat is gone. Follow the sloping boards from the north end of the upper west veranda, across three roof bridges to the last stilt. Ring the hanging rescue bell.",
+    "The boat rope was cut",
+    "The boat is gone! Follow the sloping boards from the north end of the upper west porch across three roof bridges to the last post. Ring the hanging rescue bell.",
   ],
   dawn: [
     "Pa Lok’s raft",
-    "The lake is quiet. Pa Lok has come back. Hear what he knows about the man who asked after your boat.",
+    "The lake is calm. Pa Lok came back. Hear what he knows about the man who asked about your boat.",
   ],
   complete: [
-    "Two nights remain",
-    "Third seal broken. Pa Lok’s compass points east. The burnt rubber bears the stamp of the Kampong Cham estate, 1928.",
+    "Two nights left",
+    "Third seal broken. Pa Lok’s compass points east. The burnt rubber has the stamp of the Kampong Cham rubber farm, 1928.",
   ],
 };
 export function villageNotebook(
@@ -59,7 +59,7 @@ export function villageNotebook(
       beat: "live",
       section: "now",
       heading: "The flooded clinic",
-      text: `Windows sealed: ${p.sealed} / 2\nDry fuses found: ${p.fuses} / 3\nPump: ${p.flags.get("ep3.pump.running", false) ? "running" : "without power"}`,
+      text: `Windows covered: ${p.sealed} / 2\nDry fuses found: ${p.fuses} / 3\nPump: ${p.flags.get("ep3.pump.running", false) ? "running" : "off"}`,
       pageBreakBefore: true,
     });
   entries.push({
@@ -67,22 +67,22 @@ export function villageNotebook(
     beat: "live",
     section: "notes",
     heading: "Pa Lok’s warning",
-    text: "The water carries her. Stay on raised boards, beds and the upper walkways. Listen for a wet breath and watch the widening rings before she rises. Fixed lamps keep her away. Warm up at the attic stove; dry matches and oil are kept there. F lights the lamp, X closes its shutter, R refills it.",
+    text: "She moves through the water. Stay on raised boards, beds, and upper walkways. Listen for wet breathing and watch for water rings before she rises. Wall lamps keep her away. Warm up at the attic stove; dry matches and oil are there. Press F to turn the lamp on or off, X to close its cover, R to refill it.",
   });
   entries.push({
     id: "ep3:numerals",
     beat: "live",
     section: "notes",
-    heading: "The safe’s numeral key",
-    text: `${[...KHMER_DIGITS].map((n, i) => `${n} = ${i}`).join("   ")}\nThe four copied marks read from left to right. The same key is pinned to the reception desk.`,
+    heading: "Safe number guide",
+    text: `${[...KHMER_DIGITS].map((n, i) => `${n} = ${i}`).join("   ")}\nRead the four numbers from left to right. The same chart is pinned to the front desk.`,
   });
   if (p.flags.get("lore.ep3.admission", false) || p.flags.get("lore.ep3.calendar", false))
     entries.push({
       id: "ep3:combination",
       beat: "live",
       section: "notes",
-      heading: "Sok’s copied marks",
-      text: "១ · ៥ · ០ · ៧. Each dial turns forward through ten numerals.",
+      heading: "Sok’s safe numbers",
+      text: "១ · ៥ · ០ · ៧. Each dial turns through all ten numbers.",
     });
   if (p.flags.get("ep3.memory.written", false))
     entries.push({
@@ -90,7 +90,7 @@ export function villageNotebook(
       beat: "live",
       section: "notes",
       heading: "The fourth name",
-      text: "Sok erased Vuthy and wrote me into the debt. Kanha is my mother. Pich is my brother. The journal was an apology, and a trap.",
+      text: "Sok erased Vuthy’s name and wrote mine into the debt. Kanha is my mother. Pich is my little brother. His journal was both an apology and a trap.",
     });
   for (const [id, name, role, description, emblem] of [
     [
@@ -103,15 +103,15 @@ export function villageNotebook(
     [
       "vuthy",
       "Vuthy",
-      "Cousin · Village kin",
-      "Grandmother told him whose name was written first. He wants me to leave the seals alone.",
+      "Cousin · Family",
+      "Grandmother told him whose name was written first. He wants me to stop breaking the seals.",
       "emblem:vuthy",
     ],
     [
       "pich",
       "Pich",
-      "Child · The flooded clinic",
-      "Small footsteps on dry boards. He is leading me away from the water.",
+      "Little boy · The flooded clinic",
+      "Small footsteps on dry boards. He is guiding me away from the water.",
       "emblem:pich",
     ],
   ])
@@ -139,7 +139,7 @@ export function villageNotebook(
       id: "ep3:no-lore",
       beat: "live",
       section: "lore",
-      text: "Five records remain in the wards, doctor’s quarters and vault.",
+      text: "Five notes are hidden in the clinic rooms, doctor’s room, and cellar.",
     });
   const market = at.x < -40;
   const shapes: MapShape[] = market
@@ -172,7 +172,7 @@ export function villageNotebook(
     bindingOffset: 0,
     shapes,
     description:
-      "Hand-copied from Sok’s notes. Upper routes lie above the water; the cellar is down the north-east ramp.",
+      "Copied from Sok’s notes. Upper paths stay above the water. The cellar is down the north-east ramp.",
   };
   entries.push({
     id: "live:map",

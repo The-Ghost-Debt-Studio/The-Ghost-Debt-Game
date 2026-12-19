@@ -434,6 +434,8 @@ export function threadPull(t: number): number {
 /** The monks' table (funeral_under.MONKS), the cup left on it, a cushion at its end. */
 export const MONKS = {
   cup: new Vector3(1.8, 0.62, -15.72),
+  /** How far it slides: past the candles, to the very edge on Sora's side. */
+  cupSlide: new Vector3(-0.2, 0, 0.055),
   cushion: new Vector3(2.25, 0.02, -15.02),
 } as const;
 

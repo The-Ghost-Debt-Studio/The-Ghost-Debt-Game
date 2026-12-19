@@ -57,7 +57,8 @@ export class Soundscape {
   private canopy: StaticSound | null = null;
   private readonly settles: StaticSound[] = [];
   private readonly levels = [0, 0, 0, 0];
-  private nextSettle = 18;
+  private nextSettle = 12;
+  private lastSettle = -1;
   private stopped = false;
   private readonly rand = seededRandom(2501);
 
@@ -89,9 +90,12 @@ export class Soundscape {
     };
 
     const creakClips = [
-      "sfx_ep1_studio_creak_1",
-      "sfx_ep1_studio_creak_2",
-      "sfx_ep1_studio_creak_3",
+      "sfx_ep1_house_wood_haunt_1",
+      "sfx_ep1_house_wood_haunt_2",
+      "sfx_ep1_house_wood_haunt_3",
+      "sfx_ep1_house_wood_haunt_4",
+      "sfx_ep1_house_wood_haunt_5",
+      "sfx_ep1_house_wood_haunt_6",
     ];
     // Canopy wind is handled directly by WindAudio (no redundant looping bed).
     this.canopy = null;
@@ -115,7 +119,13 @@ export class Soundscape {
             rec ?? audio.buffer(houseSettle(rate, seededRandom(2520 + k)), rate),
             "sfx",
             Vector3.Zero(),
-            { minDistance: 2, maxDistance: 18, volume: 0.18 },
+            {
+              panning: "HRTF",
+              minDistance: 2.6,
+              maxDistance: 22,
+              rolloffFactor: 0.88,
+              volume: 0.46,
+            },
           );
         }),
       ),
@@ -152,18 +162,26 @@ export class Soundscape {
     const quiet =
       this.silence() > 0 || g.threatActive || !!g.hiding || g.cutscene || space === "outdoors";
     if (this.nextSettle <= 0) {
-      this.nextSettle = 24 + this.rand() * 38;
-      const sound = this.settles[Math.floor(this.rand() * this.settles.length)];
-      if (sound && !quiet && (space === "house" || space === "underHouse")) {
+      this.nextSettle = 16 + this.rand() * 24;
+      if (this.settles.length && !quiet && (space === "house" || space === "underHouse")) {
+        let idx = Math.floor(this.rand() * this.settles.length);
+        if (this.settles.length > 1 && idx === this.lastSettle) {
+          idx = (idx + 1) % this.settles.length;
+        }
+        this.lastSettle = idx;
+        const sound = this.settles[idx];
         const a = this.rand() * Math.PI * 2;
-        const r = 2 + this.rand() * 2.5;
-        const up = space === "underHouse" ? 1.3 : 0.6 + this.rand() * 1.8;
+        const r = 2.8 + this.rand() * 3.4;
+        // Haunted knocking footsteps along nearby teak planks or overhead joists (when under-house).
+        const up =
+          space === "underHouse" ? 1.9 : this.rand() < 0.6 ? 0.15 : 1.1 + this.rand() * 1.2;
         sound.spatial.position = new Vector3(
           feet.x + Math.cos(a) * r,
           feet.y + up,
           feet.z + Math.sin(a) * r,
         );
-        sound.playbackRate = 0.92 + this.rand() * 0.16;
+        sound.spatial.update?.();
+        sound.playbackRate = 0.92 + this.rand() * 0.14;
         sound.play();
       }
     }

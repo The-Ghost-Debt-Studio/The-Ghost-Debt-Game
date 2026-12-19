@@ -148,9 +148,9 @@ export const KRASUE_WINDOWS = [
 ] as const;
 export type KrasueWindow = (typeof KRASUE_WINDOWS)[number];
 
-/** True when Sora is standing up inside the main house's attic / rooftop room (`y >= 4.9 m`). */
+/** True when Sora is standing up inside the main house's attic / rooftop room (`y >= 4.65 m`). */
 export function inAtticRoom(feet: { x: number; y: number; z: number }): boolean {
-  return Math.abs(feet.x) < 6.0 && feet.z > -22.2 && feet.z < -11.4 && feet.y >= 4.9;
+  return Math.abs(feet.x) < 6.2 && feet.z > -22.4 && feet.z < -11.2 && feet.y >= 4.65;
 }
 
 /**
@@ -246,7 +246,8 @@ export const KRASUE_BARN_AMBUSH = {
     ],
   } as PaddyFlightPath,
   pickupSpot: new Vector3(-18.25, 0, -24.7),
-  wardPostSpot: new Vector3(-20.55, 1.2, -21.55),
+  // Grounded firmly in the muddy yard right beside the foot of the rice barn ramp (never floating at the door).
+  wardPostSpot: new Vector3(-19.25, 0, -21.05),
   retreatExit: new Vector3(-14.5, 10.2, -28.0),
 } as const;
 

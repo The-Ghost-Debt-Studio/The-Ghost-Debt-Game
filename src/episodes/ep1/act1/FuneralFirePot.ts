@@ -6,14 +6,9 @@ import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTextur
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
-import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
 import { CreateIcoSphere } from "@babylonjs/core/Meshes/Builders/icoSphereBuilder";
-import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
-import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
-import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
-import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import "@babylonjs/core/Particles/particleSystemComponent";
@@ -26,11 +21,10 @@ import { villageBrandTextureUrl, type VillageBrandId } from "../village/VillageB
 const DEFAULT_FIRE_POT_BASE = new Vector3(-4.4, -0.015, -14.9);
 
 /**
- * Realistic, hand-thrown Cambodian funeral earthenware fire pot (`ឆ្នាំងភ្លើង`) with:
- * - Photographic weathered terracotta clay cauldron, soot-darkened collar, forged-iron
- *   reinforcing hoop with rivets, twin clay lug handles, rim hearth lugs, and ground ash halo.
- * - Recessed ash bed, crossed charred hardwood firewood billets, and pulsing incandescent
- *   charcoal embers.
+ * The funeral's earthenware fire pot (`ឆ្នាំងភ្លើង`), where paper money is burnt for Sok:
+ * - The pot with its ash, charred wood and half-burnt paper is a model
+ *   (tools/areas/build-funeral-offerings.py, set out by FuneralProps.ts); here it gets the
+ *   soot on the ground round it and its glowing embers.
  * - Multi-layered live-animated fire (volumetric licking flame tongues, bright yellow-white
  *   inner heart, rising glowing sparks, and subtle hearth smoke) that reacts organically to
  *   player draught & dims down to smoldering embers when the funeral lights gust out.
@@ -56,7 +50,13 @@ export class FuneralFirePot {
   private time = 0;
   private gust = 0;
 
-  constructor(scene: Scene, smokeTex: Texture, basePos?: Vector3 | null, low = false) {
+  constructor(
+    scene: Scene,
+    smokeTex: Texture,
+    basePos?: Vector3 | null,
+    low = false,
+    pot: Mesh | null = null,
+  ) {
     this.basePos = (basePos ?? DEFAULT_FIRE_POT_BASE).clone();
     this.root = new TransformNode("funeral_fire_pot_realistic", scene);
     this.root.position.copyFrom(this.basePos);
@@ -110,62 +110,6 @@ export class FuneralFirePot {
       return mat;
     };
 
-    const clayMat = makePbr(
-      "M_fu_firepot_clay",
-      "weathered_terracotta_bc",
-      "weathered_terracotta_n",
-      "#8b5234",
-      0.86,
-      0.02,
-      2.4,
-      1.6,
-      1.45,
-    );
-    const sootRimMat = makePbr(
-      "M_fu_firepot_soot_rim",
-      "weathered_terracotta_bc",
-      "weathered_terracotta_n",
-      "#362116",
-      0.94,
-      0.0,
-      2.2,
-      1.2,
-      1.5,
-    );
-    const ironMat = makePbr(
-      "M_fu_firepot_iron",
-      "forged_iron_bc",
-      "forged_iron_n",
-      "#48413b",
-      0.66,
-      0.74,
-      3.0,
-      1.0,
-      1.15,
-    );
-    const ashMat = makePbr(
-      "M_fu_firepot_ash",
-      "hearth_ash_bc",
-      "hearth_ash_n",
-      "#3a342e",
-      0.98,
-      0.0,
-      2.0,
-      2.0,
-      1.35,
-    );
-    const woodMat = makePbr(
-      "M_fu_firepot_char_wood",
-      "haunt_ward_post_bark_bc",
-      "haunt_ward_post_bark_n",
-      "#231914",
-      0.96,
-      0.0,
-      1.5,
-      1.5,
-      1.4,
-    );
-
     // Pulsing incandescent charcoal ember material (animated in `update`)
     this.emberMat = makePbr(
       "M_fu_firepot_ember",
@@ -180,122 +124,7 @@ export class FuneralFirePot {
     );
     this.emberMat.emissiveColor = new Color3(1.15, 0.34, 0.04);
 
-    // 1. Hand-thrown rounded Cambodian terracotta cauldron with thick rolled collar & recessed fire bowl
-    const potProfile: Vector3[] = [
-      new Vector3(0.0, 0.0, 0),
-      new Vector3(0.135, 0.0, 0),
-      new Vector3(0.165, 0.022, 0),
-      new Vector3(0.215, 0.088, 0),
-      new Vector3(0.246, 0.175, 0),
-      new Vector3(0.242, 0.25, 0),
-      new Vector3(0.212, 0.312, 0),
-      new Vector3(0.184, 0.344, 0),
-      new Vector3(0.198, 0.362, 0),
-      new Vector3(0.196, 0.382, 0),
-      new Vector3(0.176, 0.39, 0),
-      new Vector3(0.156, 0.376, 0),
-      new Vector3(0.148, 0.315, 0),
-      new Vector3(0.128, 0.25, 0),
-      new Vector3(0.0, 0.24, 0),
-    ];
-    const body = CreateLathe(
-      "fu_firepot_body",
-      { shape: potProfile, tessellation: 36, sideOrientation: Mesh.DOUBLESIDE },
-      scene,
-    );
-    body.parent = this.root;
-    body.material = clayMat;
-    body.isPickable = false;
-
-    // Soot-charred upper lip collar & incised decorative shoulder cord bands
-    const sootCollar = CreateTorus(
-      "fu_firepot_soot_collar",
-      { diameter: 0.362, thickness: 0.036, tessellation: 32 },
-      scene,
-    );
-    sootCollar.parent = this.root;
-    sootCollar.position.y = 0.374;
-    sootCollar.scaling.set(1, 0.72, 1);
-    sootCollar.material = sootRimMat;
-    sootCollar.isPickable = false;
-
-    for (const [ry, diam, thick] of [
-      [0.278, 0.464, 0.014],
-      [0.145, 0.486, 0.011],
-    ]) {
-      const band = CreateTorus(
-        `fu_firepot_clay_band_${ry}`,
-        { diameter: diam, thickness: thick, tessellation: 32 },
-        scene,
-      );
-      band.parent = this.root;
-      band.position.y = ry;
-      band.material = clayMat;
-      band.isPickable = false;
-    }
-
-    // Forged-iron heat-reinforcing strap & rivets cinched tightly around the upper shoulder
-    const hoop = CreateTorus(
-      "fu_firepot_iron_hoop",
-      { diameter: 0.448, thickness: 0.012, tessellation: 32 },
-      scene,
-    );
-    hoop.parent = this.root;
-    hoop.position.y = 0.296;
-    hoop.scaling.set(1, 1.55, 1);
-    hoop.material = ironMat;
-    hoop.isPickable = false;
-
-    for (let r = 0; r < 6; r++) {
-      const a = (r / 6) * Math.PI * 2 + 0.25;
-      const rivet = CreateIcoSphere(
-        `fu_firepot_rivet_${r}`,
-        { radius: 0.0065, subdivisions: 1 },
-        scene,
-      );
-      rivet.parent = this.root;
-      rivet.position.set(Math.cos(a) * 0.229, 0.296, Math.sin(a) * 0.229);
-      rivet.material = ironMat;
-      rivet.isPickable = false;
-    }
-
-    // Twin molded clay ear-loop side handles
-    for (const side of [-1, 1]) {
-      const handle = CreateTube(
-        `fu_firepot_handle_${side}`,
-        {
-          path: [
-            new Vector3(side * 0.214, 0.305, -0.042),
-            new Vector3(side * 0.268, 0.285, -0.025),
-            new Vector3(side * 0.274, 0.25, 0.0),
-            new Vector3(side * 0.268, 0.285, 0.025),
-            new Vector3(side * 0.214, 0.305, 0.042),
-          ],
-          radius: 0.013,
-          tessellation: 10,
-          cap: Mesh.CAP_ALL,
-        },
-        scene,
-      );
-      handle.parent = this.root;
-      handle.material = clayMat;
-      handle.isPickable = false;
-    }
-
-    // Three traditional Khmer brazier rim rest lugs spaced 120° around the soot-blackened lip
-    for (let l = 0; l < 3; l++) {
-      const a = (l / 3) * Math.PI * 2 + 0.4;
-      const lug = CreateBox(
-        `fu_firepot_lug_${l}`,
-        { width: 0.036, height: 0.028, depth: 0.044 },
-        scene,
-      );
-      lug.parent = this.root;
-      lug.position.set(Math.cos(a) * 0.168, 0.392, Math.sin(a) * 0.168);
-      lug.rotation.set(0.18 * Math.sin(a), -a, -0.18 * Math.cos(a));
-      lug.material = sootRimMat;
-      lug.isPickable = false;
-    }
+    if (pot) pot.parent = this.root;
 
     // Soft feathered ground ash-and-soot apron blending naturally into the dirt around the pot base
     const groundAshMat = new PBRMaterial("M_fu_firepot_ground_ash", scene);
@@ -322,49 +151,6 @@ export class FuneralFirePot {
     groundAsh.position.y = 0.026;
     groundAsh.material = groundAshMat;
     groundAsh.isPickable = false;
-
-    // 2. Ash bed mound, crossed charred hardwood firewood billets, and glowing charcoal chunks
-    const ashMound = CreateLathe(
-      "fu_firepot_ash_bed",
-      {
-        shape: [
-          new Vector3(0.0, 0.272, 0),
-          new Vector3(0.065, 0.268, 0),
-          new Vector3(0.118, 0.256, 0),
-          new Vector3(0.146, 0.242, 0),
-        ],
-        tessellation: 20,
-      },
-      scene,
-    );
-    ashMound.parent = this.root;
-    ashMound.material = ashMat;
-    ashMound.isPickable = false;
-
-    // 6 charred firewood billets crisscrossed naturally inside the fire chamber
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2 + (rand() - 0.5) * 0.35;
-      const len = 0.22 + rand() * 0.08;
-      const diam = 0.032 + rand() * 0.014;
-      const billet = CreateCylinder(
-        `fu_firepot_log_${k}`,
-        { diameterTop: diam * 0.82, diameterBottom: diam, height: len, tessellation: 9 },
-        scene,
-      );
-      billet.parent = this.root;
-      billet.position.set(
-        Math.cos(a) * (0.042 + rand() * 0.025),
-        0.295 + (k % 2) * 0.028,
-        Math.sin(a) * (0.042 + rand() * 0.025),
-      );
-      billet.rotation.set(
-        0.58 + (rand() - 0.5) * 0.22,
-        a + Math.PI * 0.5 + (rand() - 0.5) * 0.4,
-        (rand() - 0.5) * 0.3,
-      );
-      billet.material = woodMat;
-      billet.isPickable = false;
-    }
 
     // 14 irregular glowing charcoal chunks nestled in the ash & between logs
     for (let c = 0; c < 14; c++) {
@@ -408,9 +194,9 @@ export class FuneralFirePot {
     this.coalGlowDisc.material = this.coalGlowMat;
     this.coalGlowDisc.isPickable = false;
 
-    // Merge all static pot/log/ember meshes by material (down to ~6 draw calls) while keeping the glow disc dynamic
+    // The embers are one mesh; the glow over them is moved by the fire.
     mergeRigidHierarchy(this.root, {
-      skip: (m) => m === this.coalGlowDisc,
+      skip: (m) => m === this.coalGlowDisc || m === pot,
       pickable: false,
     });
 

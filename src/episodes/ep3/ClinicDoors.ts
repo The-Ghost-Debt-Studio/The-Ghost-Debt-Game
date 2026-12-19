@@ -29,17 +29,17 @@ export function tryDoor(kind: DoorKind, hasCrowbar: boolean, swingSide: boolean)
 export function doorLine(kind: DoorKind, verdict: DoorVerdict): string {
   if (verdict === "open")
     return kind === "boarded"
-      ? "The bar bites under the plank. The nails come out screaming."
+      ? "The crowbar pulls the board off. The nails screech as they come loose."
       : kind === "chained"
-        ? "I lift the chain off its hook. The way back is open."
-        : "The hasp tears out of the rotten frame. The padlock drops into the water.";
+        ? "I lift the chain off its hook. The door is open."
+        : "The rusty lock breaks off the rotten wood and drops into the water.";
   if (verdict === "far_side")
     return kind === "chained"
-      ? "Chained from the other side. I hear the links shift when I push."
-      : "It will not move. Something holds it from the other side.";
+      ? "Chained on the other side. I can hear the chain rattle when I push."
+      : "It will not open. Something is holding it from the other side.";
   return kind === "boarded"
-    ? "Swollen shut, and two planks nailed across. I need something to lever them off."
-    : "A chain through the handle and a padlock rusted solid. The hasp is weaker than the lock.";
+    ? "Stuck shut, with two boards nailed across. I need a crowbar to pull them off."
+    : "Chained shut with a rusty padlock. I need a crowbar to break it.";
 }
 
 const OPEN_ANGLE = 1.45;

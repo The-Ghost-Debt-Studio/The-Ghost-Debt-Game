@@ -8,15 +8,17 @@ import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
 import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { WARDROBES } from "../data/walker";
+import { HUNT_HIDES } from "../data/hunt";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { CarvedWardrobe } from "../entities/CarvedWardrobe";
+import { SlattedLocker, type HidingBody } from "../entities/SlattedLocker";
 import { gutter } from "@/shared/motion/flicker";
 import { Preay } from "../entities/Preay";
 import { seize } from "../entities/seize";
 
 export interface HidingWardrobe {
   id: string;
-  body: CarvedWardrobe;
+  body: HidingBody;
   root: TransformNode;
   /** Where Sora stands to open it, clear of its doors. */
   front: Vector3;
@@ -86,6 +88,17 @@ export class WalkerModels {
       area.container.materials.push(...asset.materials);
       area.container.textures.push(...asset.textures);
       area.container.geometries.push(...asset.geometries);
+    }
+    for (const spot of HUNT_HIDES) {
+      const body = new SlattedLocker(scene, `interact_wardrobe_${spot.id}`, spot.at, spot.yaw);
+      for (const x of [-0.45, 0.45])
+        this.solid(body.root, `${spot.id}_side_body_${x}`, [0.06, 2.1, 0.8], [x, 1.05, 0]);
+      this.solid(body.root, `${spot.id}_back_body`, [0.96, 2.1, 0.06], [0, 1.05, -0.37]);
+      this.solid(body.root, `${spot.id}_front_body`, [0.9, 2.1, 0.035], [0, 1.05, 0.42]);
+      const front = spot.at.add(new Vector3(Math.sin(spot.yaw) * 1.1, 0, Math.cos(spot.yaw) * 1.1));
+      this.wardrobes.push({ id: spot.id, body, root: body.root, front, yaw: spot.yaw });
+      area.container.meshes.push(...body.meshes);
+      area.container.transformNodes.push(body.root, ...body.doors);
     }
     this.walker = new TransformNode("hallway_walker", scene);
     this.makeWalker();

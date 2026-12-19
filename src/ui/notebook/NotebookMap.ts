@@ -127,7 +127,7 @@ export function notebookMap(
   rect(-0.72, -4.8, 0.72, 1.25, false, "furniture");
   label(-1.48, -4.2, "Plan chest", "room");
   rect(-3.55, -6.0, 1.5, 0.32, false, "furniture");
-  label(-2.8, -5.3, "Shelf / satchel", "room");
+  label(-2.8, -5.3, "Shelf / bag", "room");
 
   // Studio to airwell hall doorway + architectural swing arc.
   path(
@@ -188,7 +188,7 @@ export function notebookMap(
 
   shapes.push({ kind: "you", x: at.x, y: at.z, r: 0.16 });
   const description =
-    "Sora's floor of the shophouse: the studio on the street with the drawing table under the balcony doors and the writing desk and its drawer on the west wall; the hall with the kitchen corner, the telephone, the lamp on its hook and the stairs down, the way out; her bedroom and the family altar at the back. A red dot marks your position.";
+    "Sora's upper floor of the shop house. The studio faces the street, with the drawing table by the balcony doors and the desk on the west wall. In the middle hall are the kitchen corner, the phone, the hanging lamp, and the stairs down to the street. Her bedroom and family altar are at the back. The red dot is you.";
 
   return {
     title,

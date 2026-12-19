@@ -14,26 +14,26 @@ export function pagodaNotebook(
   const titles = {
     arrival: "The gates of Pchum Ben",
     garden: "The hungry garden",
-    library: "Moonlight in the archive",
+    library: "Moonlight in the library",
     memory: "Chea · 1910",
-    escape: "Leave the library",
+    escape: "Run out of the library",
     dawn: "The dawn offering",
-    complete: "Three nights remain.",
+    complete: "Three nights left.",
   };
   const details = {
     arrival:
-      "Find Venerable Sophal in the warm wooden kuti, west of the processional path. Sok’s map led me here.",
+      "Find Monk Sophal in the warm wooden house, west of the main path. Sok’s map led me here.",
     garden:
-      "Four family stupas bear a silver five-petalled flower. Read their inscriptions, then fetch the offerings from the lost garden: rice at the old spirit house in the grove (north), a lotus from the sunken tank (west), sanctified water at the end of the ruined gallery (east). Then open the bronze lock at the pond. A verse for the hall's bells is said to stand somewhere in the Court's lanes.",
+      "Four family stupas have a silver five-petal flower. Read the stone writing, then get the offerings from the lost garden: rice at the old spirit house in the grove (north), a lotus flower from the sunken pool (west), and blessed water at the end of the broken hallway (east). Then open the bronze lock by the pond. A rhyme for the hall bells is somewhere in the Court’s paths.",
     library:
-      "Guide the roof’s moonbeam across three bronze mirrors into the family cabinet. E turns a mirror one quarter turn. The silver line on its rim marks its direction.",
+      "Bounce the moonlight across three bronze mirrors onto the family cabinet. Press E to turn a mirror one quarter turn. The silver line on the edge shows which way it points.",
     memory:
-      "I am walking in Chea’s memory. The forest shrine is ahead. What did he ask for, beneath that tree?",
+      "I am inside Chea’s memory. The forest shrine is ahead. What did he wish for under that tree?",
     escape:
-      "The guardian is pulling the library apart. Cross the bridge and reach Chea’s stupa on the west side of the garden. Keep moving.",
-    dawn: "At Chea’s stupa: return the earth, light incense and remember the four ancestors in the order written here.",
+      "The spirit is tearing the library apart! Run across the bridge to Chea’s stupa on the west side of the garden. Do not stop.",
+    dawn: "At Chea’s stupa: pour back the dirt, light incense, and say the four family names in the right order.",
     complete:
-      "The second seal is broken. The photograph points to the floating clinic on Tonle Sap. Uncle Sok stands beside my mother. She is pregnant.",
+      "The second seal is broken. The photo shows the floating clinic on Tonle Sap. Uncle Sok stands beside my mother. She is having a baby.",
   };
   const entries: SketchEntry[] = [
     {
@@ -72,9 +72,9 @@ export function pagodaNotebook(
         [0, -28],
       ],
     },
-    { kind: "label", x: -23, y: 19, text: "Kuti · Sophal" },
+    { kind: "label", x: -23, y: 19, text: "Sophal’s room" },
     { kind: "label", x: 16, y: 10, text: "Prayer hall" },
-    { kind: "label", x: -6, y: -39, text: "Scripture library" },
+    { kind: "label", x: -6, y: -39, text: "Old library" },
     { kind: "label", x: -22, y: 30, text: "Temple gate" },
     { kind: "label", x: 6, y: -23, text: "Lotus pond" },
   ];
@@ -135,7 +135,7 @@ export function pagodaNotebook(
     bindingOffset: 0,
     shapes,
     description:
-      "The kuti is west of the gate. Four family stupas stand at the outer edges of the ash garden. Beyond them, the library rises over the lotus pond.",
+      "Sophal’s room is west of the gate. Four family stupas stand around the ash garden. Past them, the library stands over the lotus pond.",
   };
   entries.push({
     id: "live:map",
@@ -149,7 +149,7 @@ export function pagodaNotebook(
     beat: "live",
     section: "notes",
     heading: "Sophal’s rules",
-    text: "The shrouded dead are blind. Dry leaves carry every step; moss and bare earth are quieter. C to crouch. Hold Space to quiet your breath for six seconds; holding too long ends in a gasp. G throws an empty clay bowl. The rice belongs to the dead. X closes the lamp shutter; it still burns oil. F extinguishes or lights the wick. R refills it.",
+    text: "The ghosts in white cloth are blind. Dry leaves make loud crunching sounds; moss and dirt are quiet. Press C to crouch. Hold Space to hold your breath for up to six seconds — holding too long makes you gasp. Press G to throw an empty bowl. Save the rice for the dead. Press X to close the lamp cover (it still uses oil). Press F to turn the lamp on or off. Press R to refill it.",
   });
   if (p.flags.get("ep2.monk.met", false)) {
     entries.push({
@@ -164,24 +164,24 @@ export function pagodaNotebook(
         id: "ep2:bells",
         beat: "live",
         section: "notes",
-        heading: "The bell verse, in the Court",
-        text: "First the deepest voice calls the earth. Then the smallest voice calls the sky. Last the middle voice carries us home. Large → small → middle. The bells carry far.",
+        heading: "The bell clue",
+        text: "First the biggest bell calls the earth. Then the smallest bell calls the sky. Last the middle bell brings us home. Large → small → middle. The bells are loud.",
       });
     entries.push({
       id: "ep2:mirrors",
       beat: "live",
       section: "notes",
       heading: "The bronze mirrors",
-      text: `The silver lines must follow the engraved directions. ${MIRROR_CLUES.join(" ")}\n\nDetents: First 1 quarter turn, second 3, third 2, clockwise from their resting marks.`,
+      text: `The silver lines must match the carved clues. ${MIRROR_CLUES.join(" ")}\n\nTurns: First mirror 1 turn, second 3 turns, third 2 turns clockwise from start.`,
     });
   }
   entries.push({
     id: "ep2:people",
     beat: "live",
     section: "people",
-    heading: "Venerable Sophal",
+    heading: "Monk Sophal",
     subtitle: "Head monk · The Whispering Pagoda",
-    text: "The blind head monk. Yay Mey entrusted Chea’s box to him in 1912. Only the named may break a seal; the guardian weighs the truth above everything.",
+    text: "The blind head monk. Yay Mey left Chea’s box with him in 1912. Only the named person can break a seal. The spirit cares about the truth most of all.",
     drawing: { id: "emblem:sophal", height: 56 },
     pageBreakBefore: true,
   });
@@ -190,8 +190,8 @@ export function pagodaNotebook(
     beat: "live",
     section: "people",
     heading: "Sora",
-    subtitle: "Illustrator · Phnom Penh · 1932",
-    text: "An illustrator from Phnom Penh. My name was the fourth on Sok’s list. I kept the first seal’s map and his journal.",
+    subtitle: "Artist · Phnom Penh · 1932",
+    text: "A young artist from Phnom Penh. My name was fourth on Sok’s list. I kept his map and journal.",
     khmer: "សូរ៉ា",
     drawing: { id: "emblem:sora", height: 56 },
     pageBreakBefore: true,
@@ -210,7 +210,7 @@ export function pagodaNotebook(
       id: "ep2:no-lore",
       beat: "live",
       section: "lore",
-      text: "Five records remain in the kuti, prayer hall and library.",
+      text: "Five notes are hidden in Sophal’s room, the prayer hall, and the library.",
     });
   const nights: NightMark[] = [
     "ink",

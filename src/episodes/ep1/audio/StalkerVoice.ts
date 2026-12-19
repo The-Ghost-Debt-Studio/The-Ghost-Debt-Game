@@ -20,7 +20,7 @@ export class StalkerVoice {
   private breathing = false;
   private next = 0;
 
-  constructor(private readonly volume = 0.62) {}
+  constructor(private readonly volume = 0.96) {}
 
   async load(audio: AudioSystem | null, name: string, seed: number): Promise<void> {
     if (!audio) return;
@@ -43,7 +43,13 @@ export class StalkerVoice {
         mudClips[k] ?? audio.buffer(wetStep(rate, seededRandom(seed + k)), rate),
         "threat",
         at,
-        { panning: "HRTF", minDistance: 2, maxDistance: 26, volume: this.volume * 0.62 },
+        {
+          panning: "HRTF",
+          minDistance: 3.6,
+          maxDistance: 34,
+          rolloffFactor: 0.72,
+          volume: this.volume * 0.9,
+        },
       );
       drag.playbackRate = 0.88 + k * 0.05;
       this.drags.push(drag);
@@ -54,7 +60,14 @@ export class StalkerVoice {
       recBreath ?? audio.buffer(rattlingBreath(rate, seededRandom(seed + 10)), rate),
       "threat",
       at,
-      { panning: "HRTF", loop: true, minDistance: 1.4, maxDistance: 22, volume: 0 },
+      {
+        panning: "HRTF",
+        loop: true,
+        minDistance: 3.8,
+        maxDistance: 34,
+        rolloffFactor: 0.7,
+        volume: 0,
+      },
     );
 
     this.sniffSound = await audio.spatialSound(
@@ -62,7 +75,13 @@ export class StalkerVoice {
       recSniff ?? audio.buffer(sniff(rate, seededRandom(seed + 12)), rate),
       "threat",
       at,
-      { panning: "HRTF", minDistance: 1.6, maxDistance: 22, volume: this.volume * 0.85 },
+      {
+        panning: "HRTF",
+        minDistance: 3.8,
+        maxDistance: 34,
+        rolloffFactor: 0.7,
+        volume: this.volume * 1.12,
+      },
     );
   }
 
@@ -85,7 +104,7 @@ export class StalkerVoice {
     const headPos = feet.add(new Vector3(0, HEAD, 0));
     breath.spatial.position = headPos;
     breath.spatial.update?.();
-    breath.volume = this.volume * (0.52 + 0.45 * urgency) * Math.max(0, Math.min(1, presence));
+    breath.volume = this.volume * (0.82 + 0.36 * urgency) * Math.max(0, Math.min(1, presence));
     breath.playbackRate = 0.92 + 0.3 * urgency;
     if (!this.breathing) breath.play();
     this.breathing = true;

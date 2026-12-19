@@ -1,3 +1,5 @@
+import { LETTERS } from "@/episodes/ep1/data/letters";
+import { paperSheet } from "@/ui/diegetic/paperProp";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Area } from "@/core/areaLoader";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
@@ -57,7 +59,7 @@ function centreOnFloor(meshes: readonly AbstractMesh[]): Vector3 {
  * offering stand. At the cabinet's foot the tray the player had placed covered it, and
  * it took a dozen tries to aim at.
  */
-const KEY_PANEL_RAISE = 0.34;
+const KEY_PANEL_RAISE = 0.46;
 
 /** Period props at real scale with Poly Haven PBR maps, Hero 202 ink bottle & aged Khmer Journal B. */
 /**
@@ -86,6 +88,7 @@ export class DeskModels {
   readonly compartment: TransformNode;
   readonly panel: TransformNode;
   readonly key: TransformNode;
+  readonly recessMeshes: Mesh[] = [];
   readonly desk: TransformNode;
   readonly drawer: TransformNode;
   readonly journal: TransformNode;
@@ -98,8 +101,8 @@ export class DeskModels {
   private readonly leather: PBRMaterial;
   private readonly brass: PBRMaterial;
   private readonly iron: PBRMaterial;
-  private readonly eyes: TransformNode[] = [];
-  private readonly lids: Mesh[] = [];
+  private awakePhoto: Mesh | null = null;
+  private awakePhotoMat: PBRMaterial | null = null;
   private readonly northThread: AbstractMesh[] = [];
   private threadEnds: [Vector3, Vector3] = [inHall(-1, 0.8, -6), inHall(1, 0.8, -6)];
   private threadFloor = HALL.floor + 0.03;
@@ -165,10 +168,10 @@ export class DeskModels {
     );
     this.panel = this.root(
       "altar_hinged_panel",
-      new Vector3(-0.235, 0.26, 0.025),
+      new Vector3(-0.235, 0.26, 0.028),
       this.compartment,
     );
-    this.key = this.root("sok_desk_key", new Vector3(0, 0.26, 0.031), this.compartment);
+    this.key = this.root("sok_desk_key", new Vector3(0, 0.26, 0.034), this.compartment);
     this.buildCompartment();
 
     const placeholder = area.container.meshes.filter((mesh) =>
@@ -309,12 +312,22 @@ export class DeskModels {
     mergeRigidHierarchy(this.compartment, {
       skip: (m) => m.isDescendantOf(this.panel) || m.isDescendantOf(this.key),
     });
+    for (const m of this.compartment.getChildMeshes(false)) {
+      if (
+        m instanceof Mesh &&
+        !m.isDisposed() &&
+        m.getTotalVertices() > 0 &&
+        !m.isDescendantOf(this.panel) &&
+        !m.isDescendantOf(this.key)
+      ) {
+        this.recessMeshes.push(m);
+      }
+    }
     mergeRigidHierarchy(this.journal);
     mergeRigidHierarchy(this.drawer, { skip: (m) => m.isDescendantOf(this.journal) });
     mergeRigidHierarchy(this.desk, { skip: (m) => m.isDescendantOf(this.drawer) });
-    const lidSet = new Set<Mesh>(this.lids);
     mergeRigidHierarchy(this.portrait, {
-      skip: (m) => lidSet.has(m) || this.eyes.some((e) => m.isDescendantOf(e)),
+      skip: (m) => m === this.awakePhoto || m.name === "sok_portrait_glass",
     });
     for (const end of this.frays) mergeRigidHierarchy(end);
     const live = new Set<Mesh>(this.meshes.filter((m) => !m.isDisposed()));
@@ -344,12 +357,12 @@ export class DeskModels {
     this.panelAmount += (Number(compartment) - this.panelAmount) * ease;
     this.drawerAmount += (Number(drawer) - this.drawerAmount) * ease;
     this.eyeAmount += (Number(awake) - this.eyeAmount) * Math.min(1, dt * 1.8);
-    this.panel.rotation.y = -1.75 * this.panelAmount;
+    this.panel.rotation.y = -2.45 * this.panelAmount;
     this.drawer.position.z = this.drawerAmount * 0.43;
-    for (let k = 0; k < this.eyes.length; k++) {
-      this.eyes[k].scaling.y = 0.08 + this.eyeAmount * 0.92;
-      this.lids[k].scaling.y = 0.007 * Math.max(0.02, 1 - this.eyeAmount);
-      this.lids[k].position.y = 0.0025 * this.eyeAmount;
+    if (this.awakePhoto && this.awakePhotoMat) {
+      const visible = this.eyeAmount > 0.002;
+      this.awakePhoto.isVisible = visible;
+      if (visible) this.awakePhotoMat.alpha = Math.min(1, this.eyeAmount);
     }
     if (this.broken && this.snapTime < 3) {
       this.snapTime = Math.min(3, this.snapTime + dt);
@@ -578,8 +591,8 @@ export class DeskModels {
     this.box(
       this.compartment,
       "key_recess_shadow",
-      [0.46, 0.18, 0.012],
-      [0, 0.26, -0.003],
+      [0.46, 0.18, 0.004],
+      [0, 0.26, 0.0115],
       this.iron,
     );
     for (const x of [-0.245, 0.245])
@@ -621,8 +634,8 @@ export class DeskModels {
       this.key,
       "key_hanging_peg",
       0.004,
-      0.011,
-      [-0.052, 0.018, 0],
+      0.022,
+      [-0.052, 0.018, -0.01],
       this.iron,
     ).rotation.x = Math.PI / 2;
   }
@@ -777,20 +790,11 @@ export class DeskModels {
       );
       sheet.rotation.y = (rand() - 0.5) * 0.06;
     }
-    const ink = this.pbrTex("journal_b_ink", "sok_journal_b_bc", "paper_fiber_n", {
-      albedoHex: "#c8bca6",
-      roughness: 0.94,
-      metallic: 0.0,
-      bumpLevel: 0.85,
-      clamp: true,
+    const page = paperSheet(this.scene, "journal_b_written_page", LETTERS.journalDesk, {
+      height: 0.298,
+      relief: 0.4,
     });
-    const page = CreatePlane(
-      "journal_b_written_page",
-      { width: 0.226, height: 0.296, sideOrientation: Mesh.DOUBLESIDE },
-      this.scene,
-    );
-    this.finish(page, this.journal, [0, 0.0105, 0], ink);
-    page.rotation.x = Math.PI / 2;
+    this.finish(page, this.journal, [0, 0.0095, 0], page.material as PBRMaterial);
     const cordMat = this.pbrTex("journal_bind_cord", "hemp_rope_bc", "hemp_rope_n", {
       albedoHex: "#7c654a",
       roughness: 0.94,
@@ -809,9 +813,10 @@ export class DeskModels {
   }
 
   private buildPortrait(authoredFrame: boolean): void {
-    const photoMat = this.mat("framed_photograph", authoredFrame ? "#b2a996" : "#c8c0ae", 0.72);
+    const tint = authoredFrame ? "#d8d3c9" : "#e2ddd3";
+    const photoMat = this.mat("framed_photograph", tint, 0.72);
     photoMat.albedoTexture = new Texture(
-      `${import.meta.env.BASE_URL}assets/ep1/T_ep1_photo_sok_BC.webp`,
+      `${import.meta.env.BASE_URL}assets/ep1/T_ep1_photo_sok_closed_BC.webp`,
       this.scene,
     );
     const photo = CreatePlane(
@@ -822,6 +827,27 @@ export class DeskModels {
     const faceDepth = authoredFrame ? 0.002 : 0.015;
     this.finish(photo, this.portrait, [0, 0, faceDepth], photoMat);
     photo.rotation.y = Math.PI;
+
+    // Pixel-locked eyes-open photograph behind the glass: crossfades seamlessly in when
+    // Uncle Sok's funeral portrait wakes ("His eyes. They were closed.").
+    const awakeMat = this.mat("framed_photograph_awake", tint, 0.72);
+    awakeMat.albedoTexture = new Texture(
+      `${import.meta.env.BASE_URL}assets/ep1/T_ep1_photo_sok_BC.webp`,
+      this.scene,
+    );
+    awakeMat.alpha = 0;
+    awakeMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    const awakePhoto = CreatePlane(
+      "sok_portrait_photograph_awake",
+      { width: 0.3, height: 0.4, sideOrientation: Mesh.DOUBLESIDE },
+      this.scene,
+    );
+    this.finish(awakePhoto, this.portrait, [0, 0, faceDepth + 0.0008], awakeMat);
+    awakePhoto.rotation.y = Math.PI;
+    awakePhoto.alphaIndex = 1;
+    awakePhoto.isVisible = false;
+    this.awakePhoto = awakePhoto;
+    this.awakePhotoMat = awakeMat;
 
     // Carved dark rosewood & tarnished gold inner mourning frame + black silk corner ribbon
     const giltTrim = this.brass;
@@ -882,6 +908,7 @@ export class DeskModels {
     );
     this.finish(glass, this.portrait, [0, 0, faceDepth + 0.014], glassMat);
     glass.rotation.y = Math.PI;
+    glass.alphaIndex = 2;
 
     if (!authoredFrame) {
       this.box(
@@ -926,38 +953,6 @@ export class DeskModels {
         merged.setParent(this.portrait, true);
         this.meshes.push(merged);
       }
-    }
-    // Uncanny sepia-matched sunken photographic eyes behind glass (never bright cartoon ovals!)
-    const socket = this.mat("portrait_eye_socket", "#32271e", 0.96);
-    const sclera = this.mat("portrait_eyes", "#6d604c", 0.78);
-    const iris = this.mat("portrait_iris", "#16110d", 0.14);
-    iris.clearCoat.isEnabled = true;
-    iris.clearCoat.intensity = 0.85;
-    iris.clearCoat.roughness = 0.06;
-    const skin = this.mat("portrait_eyelid", "#705d46", 0.96);
-    for (const u of [0.451, 0.583]) {
-      const eye = this.root(
-        "sok_portrait_eye",
-        new Vector3((0.5 - u) * 0.3, 0.061, faceDepth + 0.0012),
-        this.portrait,
-      );
-      this.eyes.push(eye);
-      const recess = CreateSphere("portrait_eye_shadow", { diameter: 1, segments: 12 }, this.scene);
-      this.finish(recess, eye, [0, 0.0006, -0.0003], socket);
-      recess.scaling.set(0.0165, 0.0068, 0.0008);
-      const white = CreateSphere("portrait_eye_inset", { diameter: 1, segments: 16 }, this.scene);
-      this.finish(white, eye, [0, 0, 0.0002], sclera);
-      white.scaling.set(0.0138, 0.0048, 0.0011);
-      const pupil = CreateSphere("portrait_dark_pupil", { diameter: 1, segments: 12 }, this.scene);
-      this.finish(pupil, eye, [0, 0, 0.0012], iris);
-      pupil.scaling.set(0.0052, 0.0052, 0.0009);
-      const lid = CreateSphere("portrait_closed_lid", { diameter: 1, segments: 16 }, this.scene);
-      this.finish(lid, eye, [0, 0, 0.0021], skin);
-      lid.scaling.set(0.0156, 0.0062, 0.0009);
-      const lidRoot = this.root("portrait_upper_lid", Vector3.Zero(), this.portrait);
-      lidRoot.position.copyFrom(eye.position);
-      lid.parent = lidRoot;
-      this.lids.push(lid);
     }
     this.portrait.rotation.x = authoredFrame ? 0 : -0.12;
   }

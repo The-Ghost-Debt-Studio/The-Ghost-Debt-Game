@@ -12,6 +12,13 @@ describe("wrapText", () => {
     ).toEqual(["Keep the lamp", "burning. Keep", "the incense", "alight."]);
   });
 
+  it("never ends a line with an opening bracket", () => {
+    expect(wrapText("just days later (1910). Next", 18, "body", measure)).toEqual([
+      "just days later",
+      "(1910). Next",
+    ]);
+  });
+
   it("keeps explicit line breaks", () => {
     expect(wrapText("Four nights.\nThe jars below.", 40, "body", measure)).toEqual([
       "Four nights.",

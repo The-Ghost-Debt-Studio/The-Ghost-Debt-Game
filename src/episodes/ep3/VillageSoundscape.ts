@@ -34,6 +34,7 @@ export class VillageSoundscape {
   private gong: StaticSound | null = null;
   private burstSound: StaticSound | null = null;
   private shriekSound: StaticSound | null = null;
+  private catchSound: StaticSound | null = null;
   /** Thunder waiting to arrive: seconds left and how near (0 far, 1 overhead). */
   private pending: { at: number; near: number }[] = [];
   private wasFlashing = false;
@@ -183,6 +184,11 @@ export class VillageSoundscape {
       "threat",
       0.8,
     );
+    const catchBase = `${import.meta.env.BASE_URL}assets/shared/audio/sfx_ghost_catch`;
+    const catchBuf = await a.load([`${catchBase}.ogg`, `${catchBase}.m4a`]);
+    if (catchBuf) {
+      this.catchSound = await a.sound("ep3_ghost_catch", catchBuf, "ui", 0.98);
+    }
   }
   /** A dread sting, its hit `lead` seconds after now (see DreadScore). */
   sting(kind: Sting, volume = 1): void {
@@ -199,6 +205,15 @@ export class VillageSoundscape {
   /** The shriek on a face-to-face scare. */
   shriek(): void {
     this.shriekSound?.play();
+  }
+  /** Universal ghost-catch hit when the drowned spirit catches Sora. */
+  caught(): void {
+    if (this.catchSound) {
+      this.catchSound.stop();
+      this.catchSound.play();
+    } else {
+      this.shriekSound?.play();
+    }
   }
   oar(): void {
     this.stroke?.play();
@@ -307,6 +322,7 @@ export class VillageSoundscape {
       this.gong,
       this.burstSound,
       this.shriekSound,
+      this.catchSound,
       ...this.thunder,
     ])
       s?.stop();

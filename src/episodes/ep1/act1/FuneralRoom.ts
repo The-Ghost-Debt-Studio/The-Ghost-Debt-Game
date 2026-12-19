@@ -78,7 +78,13 @@ export class FuneralRoom {
   private readonly firePot: FuneralFirePot;
   private time = 0;
 
-  constructor(scene: Scene, area: Area, low: boolean, firePotBase?: Vector3 | null) {
+  constructor(
+    scene: Scene,
+    area: Area,
+    low: boolean,
+    firePotBase?: Vector3 | null,
+    firePot?: Mesh | null,
+  ) {
     const random = seededRandom(6242801);
     this.instanceCandles(area, random);
     for (const mesh of area.container.meshes) {
@@ -127,7 +133,7 @@ export class FuneralRoom {
     );
     this.hazeBaseRate = low ? 1.2 : 2.5;
     this.haze = this.ceilingHaze(scene, low);
-    this.firePot = new FuneralFirePot(scene, this.texture, firePotBase, low);
+    this.firePot = new FuneralFirePot(scene, this.texture, firePotBase, low, firePot);
   }
 
   /** The smoke that has risen and spread under the ceiling, turning over slowly. */

@@ -22,7 +22,7 @@ import { GROW_FOREST, PLAY } from "../data/forestBorder";
 import { ROOFS } from "../data/farmLayout";
 import { DAWN_LOOK } from "@/render/nightLook";
 import { FUNERAL_LOOK, HOUSE_LOOK, LAMP_OUT, SLATS, VILLAGE_NIGHT } from "../data/villageLook";
-import { NIGHT_GRADE } from "@/render/nightGrade";
+import { DAWN_GRADE, NIGHT_GRADE } from "@/render/nightGrade";
 import { GROUND_MIST } from "../data/forestAtmosphere";
 import { forestMistField, spawnForestWisp } from "./forestMist";
 import { LowGroundMist } from "@/render/LowGroundMist";
@@ -61,6 +61,7 @@ import { ChestModels, cutChestRecess } from "../act3/ChestModels";
 import { CorpseModels } from "../act3/CorpseModels";
 import { ChestInvestigation } from "../act3/ChestInvestigation";
 import { SavePoint } from "@/systems/saves/SavePoint";
+import type { SaveData } from "@/systems/saves/SaveData";
 import { PhraPhum } from "./PhraPhum";
 import { placeMotoCub } from "../village/MotoCub";
 import { KrasueEncounter } from "../entities/KrasueEncounter";
@@ -75,6 +76,7 @@ import { Trapdoor, TRAPDOOR_MESH } from "./Trapdoor";
 import { loadHutComb } from "../village/hutComb";
 import { ChanthouClues } from "../village/ChanthouClues";
 import { ChanthouPuzzle } from "../village/ChanthouPuzzle";
+import { CHANTHOU_FLAGS } from "../data/chanthouPuzzle";
 import { buildIncenseBurners } from "./incenseBurners";
 import { addKitchenMatches, clearGalleryDoorway } from "./houseAccess";
 import { houseBetween } from "../data/houseSight";
@@ -84,15 +86,23 @@ import { leafScreens, type LeafScreen } from "@/shared/sight";
 import { VillageAudio, ep1AudioUrls } from "../audio/VillageAudio";
 import { VillageVoice } from "../audio/VillageVoice";
 import { VillageHorrorDirector } from "../village/VillageHorrorDirector";
-import { partTailorBlind, SHOP_KEPT, wireShopLamps } from "../village/ShopHaunts";
+import { VigilGhostEncounter } from "../village/VigilGhostEncounter";
+import { wireShopLamps } from "../village/ShopHaunts";
 import { KrasueObstacles } from "../village/KrasueObstacles";
 import { VillagePuzzles } from "../village/VillagePuzzles";
 import { openWalkableShopInteriors } from "../village/openShopInteriors";
+import {
+  buildVillageSolidColliders,
+  captureVillageColliderBoxes,
+  type ColliderBox,
+} from "../village/VillageColliders";
 import { buildVillageKhmerProps } from "../village/VillageKhmerProps";
 import { buildFuneralCanopy } from "../village/FuneralCanopy";
+import { clearOldFuneral, FuneralProps, type FuneralStage } from "../village/FuneralProps";
 import { applyVillageDetailPass, uprightLadders } from "../village/VillageDetailPass";
 import { HUT_LAMP_FLAME } from "../data/villageHaunts";
 import { applyVillagePropsPass, placeMovedFlames } from "../village/VillagePropsPass";
+import { tuckSokSuitcasesToWall } from "../village/UnderHouseUpgrades";
 import { applyShopDetailPass } from "../village/ShopDetailPass";
 import { addYardGateSolids } from "../village/YardGate";
 import { refineVillageIncense, VillageIncense, type BurningTip } from "../village/VillageIncense";
@@ -100,10 +110,15 @@ import { applyFuneralTextures } from "../village/FuneralTextures";
 import { ALTAR_GLOW, refineHallAltar } from "../village/HallAltar";
 import { refineShrines } from "../village/ShrineOfferings";
 import { applyVillageRealisticUpgrades } from "../village/VillageRealisticUpgrades";
+import {
+  enhanceVillageMaterials,
+  installDawnEnvironment,
+  installMonsoonNightEnvironment,
+} from "../shared/NightLookCraft";
 import { EpisodeClockUi } from "../clock/EpisodeClock";
 import { Objectives } from "@/ui/html/StoryUi";
 import type { StringKey } from "@/data/strings";
-import { villageObjectives } from "./villageObjectives";
+import { villageQuestObjectives } from "./villageObjectives";
 import { ChaseMusic } from "../audio/ChaseMusic";
 import { SurvivalAudio } from "../audio/SurvivalAudio";
 import { ActThreeEscape } from "../act3/ActThreeEscape";
@@ -116,7 +131,7 @@ import {
 
 const SMALL_PROP_RADIUS = 0.35;
 const SMALL_PROP_DISTANCE = 14;
-const PLANT_DISTANCE: Record<string, number> = { low: 50, medium: 58, high: 96 };
+const PLANT_DISTANCE: Record<string, number> = { low: 40, medium: 48, high: 60 };
 const FLASH_MIST: readonly [number, number, number] = [0.15, 0.19, 0.29];
 const FARM_GRASS = false;
 const PLANTS =
@@ -141,6 +156,7 @@ export class ActOne {
   funeralRoom!: FuneralRoom;
   private incense!: VillageIncense;
   private firePotBase: Vector3 | null = null;
+  private funeralProps!: FuneralProps;
   grass: TallGrass | null = null;
   readonly draught = new Draught();
   omens: TreeOmens | null = null;
@@ -169,6 +185,7 @@ export class ActOne {
   chaseMusic!: ChaseMusic;
   neakTa!: NeakTa;
   horror!: VillageHorrorDirector;
+  vigilGhost!: VigilGhostEncounter;
   krasueObstacles!: KrasueObstacles;
   hintGuide!: VillageHintGuide;
   puzzles!: VillagePuzzles;
@@ -177,6 +194,8 @@ export class ActOne {
   private readonly survivalUi = new SurvivalOverlay();
 
   private resolutionDelay = 0;
+  private preDawnEntered = false;
+  private postMemorialDelay = 0;
   private ghostsLaid = false;
   private running = false;
   private lowMist: LowGroundMist | null = null;
@@ -201,7 +220,10 @@ export class ActOne {
   private lastWalkerActive = false;
   private lastLowOilBucket = -1;
   private lastIncenseWarning = -1;
+  private lastIncenseCountdown = -1;
+  private lastVigilGhostActive = false;
   private lastLampBurning: boolean | null = null;
+  private saveShrineNoticed = false;
   private readonly thunderTimers = new Set<ReturnType<typeof setTimeout>>();
   private readonly upstairsInterior: Mesh[] = [];
   private readonly atticInterior: Mesh[] = [];
@@ -230,6 +252,8 @@ export class ActOne {
     const game = this.game;
     const burning: BurningTip[] = [];
     let movedFlames = new Map<string, Vector3>();
+    let villageSolidBoxes: ColliderBox[] = [];
+    let funeralStage: FuneralStage = { cups: [], rests: [] };
     this.border = new ForestBorder(game.scene, game.preset);
     const structGuard =
       /(wall|roof|floor|ceiling|beam|joist|rafter|stilt|post|pillar|column|plinth|stair|window|shutter|veranda|balcony|porch|eave|gable|truss|gutter|facade|frame|curtain|cloth|ground|track|water|paddy)/i;
@@ -264,7 +288,6 @@ export class ActOne {
         /^ward_solved_/,
         "r6_servants_torn_crate",
         ...FAILING_LAMPS.map((lamp) => lamp.mesh),
-        ...SHOP_KEPT,
       ],
       coarse: { pattern: PLANTS, cellSize: 30 },
       group: (mesh) => {
@@ -300,6 +323,8 @@ export class ActOne {
         const grounded = snapToGround(container, (x, z) => this.border.terrainAt(x, z));
         if (grounded.length)
           console.info(`[ActOne] ${grounded.length} objects set down on the ground`);
+        tuckSokSuitcasesToWall(container);
+        villageSolidBoxes = captureVillageColliderBoxes(container);
         this.plantSites = bakePlantHeights(container);
         for (const mesh of container.meshes) {
           if (!/^(banana_\d+|fern_|shrub_|grass_)/.test(mesh.name)) continue;
@@ -332,11 +357,13 @@ export class ActOne {
         movedFlames = applyVillagePropsPass(game.scene, container);
         const shopDetail = applyShopDetailPass(game.scene, container);
         console.info(`[ActOne] ${shopDetail} shop materials given their detail`);
-        partTailorBlind(container);
         wireShopLamps(container);
         burning.push(...refineVillageIncense(game.scene, container));
         refineHallAltar(game.scene, container);
         refineShrines(game.scene, container);
+        funeralStage = clearOldFuneral(game.scene, container, (x, z) =>
+          this.border.terrainAt(x, z),
+        );
         game.scene.onDisposeObservable.addOnce(() => realisticUpgrades.dispose());
       },
     });
@@ -344,8 +371,10 @@ export class ActOne {
     addYardGateSolids(game.scene);
     const openedShops = openWalkableShopInteriors(game.scene);
     game.scene.onDisposeObservable.addOnce(() => openedShops.dispose());
+    const villageSolids = buildVillageSolidColliders(game.scene, villageSolidBoxes);
+    game.scene.onDisposeObservable.addOnce(() => villageSolids.dispose());
     console.info(
-      `[ActOne] ${openedShops.openedCount} roadside shop interiors opened for exploration`,
+      `[ActOne] ${openedShops.openedCount} roadside shop interiors opened, ${villageSolids.count} physical object colliders built`,
     );
     // Dispose original GLB `col_*` placeholder meshes now that Havok bodies live on `col_*_body`
     // TransformNodes and `openWalkableShopInteriors` has read its shop bounds (~620 fewer scene meshes).
@@ -380,7 +409,7 @@ export class ActOne {
     }
     game.fallGuard.bounds = PLAY;
 
-    const [neakTaAsset, , , preay, wardrobes, , hutComb] = await Promise.all([
+    const [neakTaAsset, , , preay, wardrobes, , hutComb, funeralProps] = await Promise.all([
       NeakTa.load(game.scene),
       PhraPhum.prepare(game.scene),
       KrasueFlyer.prepare(game.scene),
@@ -388,7 +417,9 @@ export class ActOne {
       WalkerModels.loadWardrobes(game.scene),
       placeMotoCub(game.scene),
       loadHutComb(game.scene),
+      FuneralProps.load(game.scene, this.area, funeralStage),
     ]);
+    this.funeralProps = funeralProps;
 
     const offeringModels = new OfferingModels(game.scene);
     offeringModels.replacePickups(this.area);
@@ -407,6 +438,7 @@ export class ActOne {
       this.area,
       game.preset.name === "low",
       this.firePotBase,
+      funeralProps.firePot,
     );
     game.scene.onDisposeObservable.addOnce(() => this.funeralRoom.dispose());
     this.incense = new VillageIncense(
@@ -536,7 +568,7 @@ export class ActOne {
 
     this.villageAudio = new VillageAudio(game.audio);
     this.voice = new VillageVoice(game, this.villageAudio);
-    this.barnGate = new BarnGate(game, this.area);
+    this.barnGate = new BarnGate(game, this.area, () => this.beats.saveProgress());
     this.trapdoor = new Trapdoor(game, this.area, (x, z) => this.border.groundAt(x, z));
     this.vigil = new Vigil(game, this.area, this.lights, this.incense.smoke);
     await this.vigil.load();
@@ -587,8 +619,13 @@ export class ActOne {
     const markObjectivesDirty = () => {
       this.objectivesDirty = true;
     };
-    game.bus.on("flag:changed", ({ key }) => {
+    game.bus.on("flag:changed", ({ key, value }) => {
       if (!CONTINUOUS_TIMER_FLAGS.has(key)) this.objectivesDirty = true;
+      if (value === true && this.running && !game.threatActive && this.beats) {
+        if (key === "ep1.betel.done") this.markSafeMilestone("Hall · Mother’s offering");
+        else if (key === "ep1.chanthou.appeased")
+          this.markSafeMilestone("Village · Wellside memorial");
+      }
     });
     game.bus.on("inventory:changed", markObjectivesDirty);
     game.bus.on("lamp:state", markObjectivesDirty);
@@ -598,7 +635,7 @@ export class ActOne {
     game.bus.on("player:caught", ({ by }) => {
       this.voice?.stop(true);
       if (by === "krasue") return;
-      this.villageAudio.playScare("jumpscare", game.camera.globalPosition);
+      this.villageAudio.playScare("caught", game.camera.globalPosition);
       game.atmosphere.scare();
     });
 
@@ -623,6 +660,16 @@ export class ActOne {
       this.leafScreens,
     );
     await this.horror.load();
+    this.vigilGhost = new VigilGhostEncounter(
+      game,
+      this.vigil,
+      this.lights,
+      this.night,
+      this.villageAudio,
+      this.survivalAudio,
+      preay,
+      (x, z) => this.border.groundAt(x, z),
+    );
 
     this.betel = new BetelOffering(game, this.area, offeringModels, this.voice);
     this.beats = new ActOneBeats(
@@ -668,11 +715,14 @@ export class ActOne {
       sokModels,
       () => this.beats.saveProgress(),
       this.voice,
+      this.villageAudio,
     );
     // Never allow ambient/triggered speech or Sora gasps to overlap Uncle Sok's gramophone or active voice lines.
     this.voice.isBlocked = () => this.investigation.playingMessage;
     this.villageAudio.suppressVoiceSfx = () =>
       this.voice.speaking || this.investigation.playingMessage;
+    this.night.isVoiceActive = () => this.voice.speaking || this.investigation.playingMessage;
+    this.night.getSpeakerPower = () => this.horror.vigilWrong.speakerPower;
     this.walker = new HallwayWalker(
       game,
       walkerModels,
@@ -709,6 +759,7 @@ export class ActOne {
       this.villageAudio,
       this.lights,
       preay,
+      this.voice,
     );
     game.scene.onDisposeObservable.addOnce(() => this.chanthouPuzzle.dispose());
     this.hunt = new UnderHouseHunt(
@@ -742,20 +793,27 @@ export class ActOne {
       () => this.beats.saveProgress(),
       this.voice,
     );
+    this.hunt.hiding = this.walker.hiding;
+    this.hunt.yankWardrobe = (id) => this.walker.models.yankWardrobe(id);
     this.escape.trapdoorOpen = () => this.trapdoor.isOpen;
     this.escape.hiding = this.walker.hiding;
     this.escape.yankWardrobe = (id) => this.walker.models.yankWardrobe(id);
     this.walker.extraHunted = () =>
+      this.hunt.brain.active ||
+      this.krasue.brain.obstacleMode === "barnAmbush" ||
       this.escape.brain.active ||
       ((game.flags.get("ep1.chest.bronze_token.taken", false) ||
         game.flags.get("ep1.ritual.ready", false)) &&
         !game.flags.get("ep1.seal1.broken", false));
-    this.walker.extraInspecting = () => this.escape.inspectingWardrobe;
+    this.walker.extraInspecting = () =>
+      this.hunt.inspectingWardrobe || this.escape.inspectingWardrobe;
     this.resolution = new DawnResolution(
       game,
       () => this.beats.captureProgress(),
       () => this.dawn(),
       this.voice,
+      (x, z) => this.border.groundAt(x, z),
+      this.beats.dawnPhone,
     );
     this.ritual = new FinalRitual(
       game,
@@ -775,11 +833,13 @@ export class ActOne {
     this.hintGuide = new VillageHintGuide(
       game,
       this.lights,
-      this.villageAudio,
       () => ({
         lampBurning: this.vigil.lamp.burning,
         lampOil: this.vigil.lamp.oil,
         incenseWarning: this.vigil.incense.alive ? this.vigil.incense.warning : 3,
+        incenseSecondsLeft: this.vigil.incenseRemainingSeconds,
+        incenseGraceLeft: this.vigil.incenseGraceRemainingSeconds,
+        vigilGhostActive: this.vigilGhost.haunting,
         walkerActive: this.walker.active,
       }),
       (idle) =>
@@ -789,6 +849,8 @@ export class ActOne {
         !game.paused &&
         !this.puzzles.uiOpen &&
         !this.betel.uiOpen &&
+        !this.chanthouPuzzle.modalOpen &&
+        !this.investigation.puzzleOpen &&
         !game.satchel.isOpen &&
         !(game.sketchbook?.isOpen ?? false) &&
         !game.notebook.isOpen &&
@@ -800,11 +862,9 @@ export class ActOne {
     );
     game.scene.onDisposeObservable.addOnce(() => this.hintGuide.dispose());
     this.hunt.onJarOpened = (jar) => {
-      // Obstacle #2: opening a jar inside the West Rice Barn triggers the Krasue doorway ambush!
-      if (
-        (jar.id === "J5" || jar.id === "J6") &&
-        !game.flags.get("ep1.krasue.barnCleared", false)
-      ) {
+      // Obstacle #2: opening J5 inside the West Rice Barn triggers the Krasue doorway ambush
+      // (J6 triggers the barn floor roamer after the loft-climb grace period so the two don't clash).
+      if (jar.id === "J5" && !game.flags.get("ep1.krasue.barnCleared", false)) {
         this.krasue.summonBarnAmbush();
       }
     };
@@ -852,8 +912,10 @@ export class ActOne {
 
     const roadDressed = dressVillageRoad(game.scene.materials);
     const roadLimited = cullVillageRoad(game.scene.meshes);
+    installMonsoonNightEnvironment(game.scene, 0.42);
+    const crafted = enhanceVillageMaterials(game.scene, isPhone || isTablet ? 4 : 8);
     console.info(
-      `[ActOne] ${roadDressed} village road materials dressed, ${roadLimited} road meshes drawn only near`,
+      `[ActOne] ${roadDressed} village road materials dressed, ${roadLimited} road meshes drawn only near, ${crafted} materials crafted`,
     );
     this.cullSmallProps();
     this.cullFarPlants();
@@ -861,9 +923,17 @@ export class ActOne {
     this.unpickDecor();
     const sheltered = applySkyShelter(game.scene.materials, HOUSE_SHELTER);
     console.info(`[ActOne] ${sheltered} materials sheltered from the sky in the house`);
-    for (const material of game.scene.materials)
-      if (/^M_paddy_rice_/.test(material.name) && "alphaCutOff" in material)
-        (material as { alphaCutOff: number }).alphaCutOff = 0.34;
+    for (const material of game.scene.materials) {
+      if (/^M_paddy_rice_/.test(material.name) && material instanceof PBRMaterial) {
+        material.alphaCutOff = 0.34;
+        // Rice cards carry authored upward dome normals; twoSidedLighting flips them straight down
+        // on backfaces so half the crossed stalks catch zero lamp/moonlight and render pitch black.
+        material.backFaceCulling = false;
+        material.twoSidedLighting = false;
+        material.roughness = 0.72;
+        material.specularIntensity = 0.22;
+      }
+    }
     // Last, with every prop built and batched: which meshes each small light reaches.
     const scoped = this.lights.scopeLocalLights(game.scene);
     this.ritual.scopeLight();
@@ -945,14 +1015,27 @@ export class ActOne {
     const lowOilChanged = lowOilBucket !== this.lastLowOilBucket;
     const walkerActive = this.walker.active;
     const incenseWarning = this.vigil.incense.alive ? this.vigil.incense.warning : 3;
+    const incenseSecondsLeft = this.vigil.incenseRemainingSeconds;
+    const incenseGraceLeft = this.vigil.incenseGraceRemainingSeconds;
+    const vigilGhostActive = this.vigilGhost.haunting;
+    const incenseCountdown =
+      incenseWarning >= 3
+        ? Math.ceil(incenseGraceLeft)
+        : incenseWarning >= 1
+          ? Math.ceil(incenseSecondsLeft)
+          : -1;
     const lampBurning = this.vigil.lamp.burning;
     if (
       walkerActive !== this.lastWalkerActive ||
       incenseWarning !== this.lastIncenseWarning ||
+      incenseCountdown !== this.lastIncenseCountdown ||
+      vigilGhostActive !== this.lastVigilGhostActive ||
       lampBurning !== this.lastLampBurning
     ) {
       this.lastWalkerActive = walkerActive;
       this.lastIncenseWarning = incenseWarning;
+      this.lastIncenseCountdown = incenseCountdown;
+      this.lastVigilGhostActive = vigilGhostActive;
       this.lastLampBurning = lampBurning;
       this.objectivesDirty = true;
     }
@@ -961,10 +1044,13 @@ export class ActOne {
       this.objectivesVisible = true;
       this.lastLowOilBucket = lowOilBucket;
       this.objectives.show(
-        villageObjectives(game.flags, game.inventory, {
+        villageQuestObjectives(game.flags, game.inventory, {
           lampBurning,
           lampOil: this.vigil.lamp.oil,
           incenseWarning,
+          incenseSecondsLeft,
+          incenseGraceLeft,
+          vigilGhostActive,
           walkerActive,
         }),
         { minimal: true, hintCue: t("objective.hintCue") },
@@ -1008,7 +1094,7 @@ export class ActOne {
       0.83 - 0.26 * k * (1 - lampOff * 0.72) + 0.07 * lampOff,
     );
     const out = (lit: number, dark: number) => lit + (dark - lit) * lampOff;
-    atmosphere.nightSightFloor = out(0.26, 1);
+    atmosphere.nightSightFloor = out(0.23, 0.94);
     atmosphere.nightSightIntensity =
       VILLAGE_NIGHT.nightSightIntensity *
       out(mix(1, FUNERAL_LOOK.nightSight, HOUSE_LOOK.nightSight), LAMP_OUT.sight);
@@ -1022,13 +1108,18 @@ export class ActOne {
       atmosphere.nightSightIntensity *= 1 + (SLATS.sight - 1) * this.slats;
     }
 
+    const standoffDark = Math.max(0, Math.min(1, this.lights.standoffDarkness));
     const eye = out(1, LAMP_OUT.exposure) * (1 + (SLATS.exposure - 1) * this.slats);
+    atmosphere.nightSightIntensity *= 1 - 0.9 * standoffDark;
+    atmosphere.nightSightFloor *= 1 - 0.92 * standoffDark;
     atmosphere.baseExposure =
       eye * mix(VILLAGE_NIGHT.baseExposure, FUNERAL_LOOK.baseExposure, HOUSE_LOOK.baseExposure);
     atmosphere.maxExposure =
       eye * mix(VILLAGE_NIGHT.maxExposure, FUNERAL_LOOK.maxExposure, HOUSE_LOOK.maxExposure);
     if (h > k) atmosphere.blendGrade(NIGHT_GRADE, HOUSE_LOOK.grade, h);
     else atmosphere.blendGrade(NIGHT_GRADE, FUNERAL_LOOK.grade, k);
+    this.game.scene.environmentIntensity =
+      (0.36 - 0.12 * indoors) * (1 - 0.35 * lampOff) * (1 - 0.88 * standoffDark);
   }
 
   private unpickDecor(): void {
@@ -1057,7 +1148,7 @@ export class ActOne {
       form === "phone" ? Math.min(base, 44) : form === "tablet" ? Math.min(base, 64) : base;
     const lowFoliage =
       /^(M_(banana|grass|paddy_|flora_banana)|shrub_|fern_|pachira_|grass_medium|moss_01)/;
-    const lowDistance = Math.min(distance, this.game.preset.name === "high" ? 72 : 38);
+    const lowDistance = Math.min(distance, this.game.preset.name === "high" ? 44 : 34);
     let culled = 0;
     for (const mesh of this.game.scene.meshes) {
       if (!(mesh instanceof Mesh) || !/^batch_/.test(mesh.name) || mesh.hasLODLevels) continue;
@@ -1108,7 +1199,7 @@ export class ActOne {
     const smallDetail =
       /(vroad_goods|Lantern_01|wreath|petal|bottle|book|brand|khmer|prop|cloth|krama|mat|bowl|mug|pot|tin|soap|candle|incense|sew|basket|broom|jar|cup|stool|cushion|bucket|plate|tray|dish|pillow)/i;
     const dynamicAncestor =
-      /^(interact_|krasue|bat_|village_white_ghost|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cushion|funeral_side_cloth|funeral_fire_pot_realistic|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_)/i;
+      /^(interact_|krasue|bat_|village_white_ghost|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cup|monks_cushion|funeral_side_cloth|funeral_fire_pot_realistic|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_)/i;
     const dynamicMesh =
       /(flame|incense|ember|_cord|well_bowl|well_wet_bricks|wet_footprint|fu_bulb|hanging_lamp|lantern|sway|pendulum|lid|door|gate|cloth|cushion|thread|padlock|wing)/i;
     const zoneSkipAncestor =
@@ -1166,6 +1257,17 @@ export class ActOne {
         bb.minimumWorld.x > 24;
       const matName = mesh.material?.name ?? "";
       const label = `${mesh.name} ${matName}`;
+
+      // Fog-horizon LODs on unbatched distant treewall/grove meshes invisible past the fog bank.
+      if (
+        !mesh.hasLODLevels &&
+        !isBatch &&
+        /^(treewall_|fs_grove_|vroad_jungle_palm_)/.test(mesh.name)
+      ) {
+        const isBanana = /banana/i.test(mesh.name);
+        mesh.addLODLevel((isBanana ? 42 : 58) + radius, null);
+        lodCulled++;
+      }
 
       // Edge-measured fog-horizon LODs strictly for tiny/small decorative clutter — never for
       // buildings, shops, walls, fences, poles, trees, or large terrain/foliage batches.
@@ -1324,16 +1426,16 @@ export class ActOne {
       }
     }
     const insideUpper = inHouseRooms(feet);
-    // Under-house props are occluded both from inside upstairs rooms and from the distant road (> 46 m away).
-    const wantUnder = !insideUpper && feet.z < 34;
+    // Under-house props (z = -34..-12) are occluded indoors and beyond the front yard (z > 22).
+    const wantUnder = !insideUpper && feet.z < 22;
     if (wantUnder !== this.underHouseVisible) {
       this.underHouseVisible = wantUnder;
       for (let i = 0; i < this.underHouseInterior.length; i++) {
         this.underHouseInterior[i].setEnabled(wantUnder);
       }
     }
-    // Village road shops (65 m south) are occluded from enclosed upstairs rooms and past ROAD_DRAW_DISTANCE (56 m).
-    const wantRoad = !insideUpper && feet.z >= ROAD_NORTH_EDGE - 58;
+    // Village road shops (z >= 45.5) are occluded indoors and past fog/tree screen from the house yard.
+    const wantRoad = !insideUpper && feet.z >= 2;
     if (wantRoad !== this.roadVisible) {
       this.roadVisible = wantRoad;
       for (let i = 0; i < this.roadZone.length; i++) {
@@ -1347,10 +1449,10 @@ export class ActOne {
         this.outdoorGroundClutter[i].setEnabled(wantOutdoorGround);
       }
     }
-    // Non-plant structures & props completely behind the front stilt house (maxZ < -21.5) are > 61 m
-    // away and occluded from the outer village road (z > 40); low clutter is also hidden indoors.
-    // mode: 0 = outer road (all hidden), 1 = inside upper rooms (clutter hidden), 2 = all visible.
-    const behindMode = feet.z > 40 ? 0 : insideUpper ? 1 : 2;
+    // Non-plant structures & props completely behind the front stilt house (maxZ < -21.5) are
+    // > 45 m away and occluded behind the house + monsoon fog from the well/gate (z > 24).
+    // mode: 0 = outer yard/well/road (all hidden), 1 = inside upper rooms (clutter hidden), 2 = all visible.
+    const behindMode = feet.z > 24 ? 0 : insideUpper ? 1 : 2;
     if (behindMode !== this.behindHouseMode) {
       this.behindHouseMode = behindMode;
       for (let i = 0; i < this.behindHouseZone.length; i++) {
@@ -1417,6 +1519,11 @@ export class ActOne {
     void game.fade.to(0, 1.1);
     game.cutscene = false;
     this.running = true;
+    this.syncInteriorZones(game.player.feet);
+    game.retryHandler = (saved) => this.retryCheckpointInPlace(saved);
+    game.scene.onDisposeObservable.addOnce(() => {
+      if (game.retryHandler) game.retryHandler = null;
+    });
     this.vigil.begin();
     this.clock.announce(this.clock.state.rawTime, undefined, false);
     this.objectivesDirty = true;
@@ -1436,6 +1543,7 @@ export class ActOne {
     after(this.walker.brain.hunting, this.walker.brain.position);
     after(this.hunt.brain.state === "chasing", this.hunt.brain.position);
     after(this.escape.brain.active, this.escape.brain.position);
+    after(this.vigilGhost.brain.state === "advancing", this.vigilGhost.position);
     after(
       this.krasue.brain.hunting || this.krasue.brain.state === "approaching",
       this.krasue.brain.position,
@@ -1486,8 +1594,10 @@ export class ActOne {
       () => this.walker.makeSounds(),
       () => this.desk.makeSounds(),
       () => this.hunt.makeSounds(),
+      () => this.escape.makeSounds(),
       () => this.chest.makeSounds(),
       () => this.ritual.makeSounds(),
+      () => this.vigilGhost.load(),
     ];
     for (const task of tasks) {
       await new Promise<void>((done) => setTimeout(done, 0));
@@ -1520,6 +1630,7 @@ export class ActOne {
     this.escape.root.position.set(0, 2.5, -18);
     this.escape.root.setEnabled(true);
     const restoreHorror = this.horror.prepareWarm();
+    const restoreVigilGhost = this.vigilGhost.prepareWarm();
     const restoreNeakTa = this.neakTa.prepareWarm(new Vector3(-1.6, 0, -13.2), {
       x: -2.4,
       z: -11.4,
@@ -1572,6 +1683,7 @@ export class ActOne {
     } finally {
       restoreLamp();
       restoreHorror();
+      restoreVigilGhost();
       restoreNeakTa();
       restoreCorpse();
       this.krasue.model.root.setEnabled(krasueWas);
@@ -1611,6 +1723,7 @@ export class ActOne {
     this.clock.update(dt);
     this.draught.update(dt, game.player.feet);
     this.funeralRoom.update(dt, this.lights.tentLevel, this.draught, eye, this.lights.hangingLevel);
+    this.funeralProps.update(dt, eye);
     this.incense.update(
       dt,
       this.lights.tentLevel,
@@ -1619,19 +1732,46 @@ export class ActOne {
       this.vigil.lamp.burning,
       (ward) => game.flags.get(`ep1.puzzle.ward.${ward}`, false),
     );
-    this.candlelitSight(dt);
+    if (!this.resolution.active) this.candlelitSight(dt);
     this.grass?.update(dt, eye);
 
     if (this.resolution.active) {
+      this.beats.updateDawnPhone();
+      this.lights.update(dt);
+      this.sky.update(0, DAWN_LOOK.baseExposure, dt);
+      game.atmosphere.update(dt, this.lights.lightAtEye(eye));
       this.syncObjectives();
       return;
     }
     if (game.flags.get("ep1.seal1.broken", false)) {
       this.layGhosts();
-      this.resolutionDelay += dt;
-      if (game.flags.get("ep1.resolution.started", false) || this.resolutionDelay >= 12) {
+      if (game.flags.get("ep1.resolution.started", false)) {
         void this.resolution.begin();
         return;
+      }
+      const wantsPreDawnWell =
+        game.flags.get("ep1.village.puzzlesActive", false) &&
+        !game.flags.get(CHANTHOU_FLAGS.appeased, false);
+      if (wantsPreDawnWell) {
+        this.resolutionDelay += dt;
+        const alreadyPreDawn = game.flags.get("ep1.predawn.active", false);
+        if (!this.preDawnEntered && (alreadyPreDawn || this.resolutionDelay >= 9.5)) {
+          this.enterPreDawn(alreadyPreDawn);
+        }
+      } else if (this.preDawnEntered) {
+        if (this.chanthouPuzzle.preDawnApparitionDone) {
+          this.postMemorialDelay += dt;
+          if (this.postMemorialDelay >= 1.8) {
+            void this.resolution.begin();
+            return;
+          }
+        }
+      } else {
+        this.resolutionDelay += dt;
+        if (this.resolutionDelay >= 12) {
+          void this.resolution.begin();
+          return;
+        }
       }
     }
 
@@ -1643,22 +1783,69 @@ export class ActOne {
     this.betel.update(dt);
     this.beats.update(dt);
     this.investigation.update(dt);
-    this.walker.update(dt);
+    if (!this.ghostsLaid) this.walker.update(dt);
     this.desk.update(dt);
     this.clues.update();
     this.chanthouPuzzle.update(dt);
-    if (!this.escape.active) this.hunt.update(dt);
+    if (
+      this.escape.active ||
+      game.flags.get("ep1.ritual.ready", false) ||
+      game.flags.get("ep1.chest.bronze_token.taken", false) ||
+      game.inventory.has("bronze_token")
+    ) {
+      this.hunt.layToRest();
+    } else if (!this.ghostsLaid) {
+      this.hunt.update(dt);
+    }
+    // Introduce the Phra Phum save shrine clearly as soon as Sora enters the front yard past the gate
+    if (
+      !this.saveShrineNoticed &&
+      !game.flags.get("ep1.saveShrine.introduced", false) &&
+      !game.cutscene &&
+      !game.threatActive &&
+      game.flags.get("ep1.puzzle.gate.open", false) &&
+      (game.player.feet.z < 36.5 || Vector3.Distance(game.player.feet, SAVE_SHRINE_POSITION) < 9.5)
+    ) {
+      this.saveShrineNoticed = true;
+      game.flags.set("ep1.saveShrine.introduced", true);
+      game.hints.show("note.saveShrineIntro", 9);
+    }
     this.chest.update(dt);
     this.escape.update(dt);
     this.ritual.update(dt);
 
-    const modalOpen = this.puzzles.uiOpen || this.betel.uiOpen || this.chanthouPuzzle.modalOpen;
-    this.horror.update(dt, modalOpen || this.escape.active || this.krasue.brain.engaged);
-    this.krasue.update(dt, this.horror.active || modalOpen || this.escape.active, modalOpen);
-    this.hintGuide.update(dt, !this.horror.active && !this.krasue.brain.hunting);
+    const modalOpen =
+      this.puzzles.uiOpen ||
+      this.betel.uiOpen ||
+      this.chanthouPuzzle.modalOpen ||
+      this.investigation.puzzleOpen;
+    if (!this.ghostsLaid) {
+      this.vigilGhost.update(
+        dt,
+        modalOpen ||
+          this.walker.active ||
+          this.hunt.brain.active ||
+          this.escape.active ||
+          this.krasue.brain.engaged ||
+          this.horror.active,
+      );
+      this.horror.update(
+        dt,
+        modalOpen || this.escape.active || this.krasue.brain.engaged || this.vigilGhost.active,
+      );
+      this.krasue.update(
+        dt,
+        this.horror.active || modalOpen || this.escape.active || this.vigilGhost.active,
+        modalOpen,
+      );
+    }
+    this.hintGuide.update(
+      dt,
+      !this.horror.active && !this.krasue.brain.hunting && !this.vigilGhost.active,
+    );
     this.soundscape.update(dt);
 
-    // Cold lamp-choking aura when Preay (village haunt, hallway walker, roamer, or escape pursuer) draws near
+    // Cold lamp-choking aura when Preay (village haunt, vigil ghost, hallway walker, roamer, or escape pursuer) draws near
     const walkerChill = this.walker.brain.active
       ? Math.max(0, 1 - Vector3.Distance(eye, this.walker.brain.position) / 8.5) ** 2
       : 0;
@@ -1668,13 +1855,20 @@ export class ActOne {
     const escapeChill = this.escape.brain.active
       ? Math.max(0, 1 - Vector3.Distance(eye, this.escape.brain.position) / 9.5) ** 2
       : 0;
-    this.lights.coldAura = Math.max(this.horror.preayChill, walkerChill, huntChill, escapeChill);
+    this.lights.coldAura = Math.max(
+      this.horror.preayChill,
+      this.vigilGhost.chill,
+      walkerChill,
+      huntChill,
+      escapeChill,
+    );
 
     const activeDanger = Math.max(
       this.krasue.danger,
       this.walker.danger,
       this.hunt.danger,
       this.escape.danger,
+      this.vigilGhost.danger,
     );
     const uiPaused = game.paused || game.cutscene || modalOpen || this.resolution.active;
     game.player.chaseAdrenaline = activeDanger;
@@ -1749,12 +1943,14 @@ export class ActOne {
     this.rain.light(this.lights.storm.level, this.lights.lampFlame * 0.25, 0.55);
 
     const mist = game.pipeline.fog;
+    const standoffDark = Math.max(0, Math.min(1, this.lights.standoffDarkness));
     if (mist && !this.resolution.active) {
-      const f = this.lights.storm.level;
+      const f = this.lights.storm.level * (1 - 0.84 * standoffDark);
       const own =
-        1 +
-        (FUNERAL_LOOK.mist - 1) * this.candlelit +
-        (HOUSE_LOOK.mist - 1) * this.housebound * (1 - this.candlelit);
+        (1 +
+          (FUNERAL_LOOK.mist - 1) * this.candlelit +
+          (HOUSE_LOOK.mist - 1) * this.housebound * (1 - this.candlelit)) *
+        (1 - 0.94 * standoffDark);
       const [r, g, b] = VILLAGE_NIGHT.fogAmbient;
       mist.ambient.set(
         r * own + f * FLASH_MIST[0],
@@ -1769,7 +1965,11 @@ export class ActOne {
         (playerFeet.z > 40 && Math.abs(playerFeet.x) < 28));
     this.drips.setActive(dripsNear);
     if (dripsNear) this.drips.light(this.lights.storm.level);
-    this.sky.update(this.lights.storm.level, game.pipeline.main.imageProcessing.exposure, dt);
+    this.sky.update(
+      this.lights.storm.level * (1 - 0.78 * standoffDark),
+      game.pipeline.main.imageProcessing.exposure,
+      dt,
+    );
     game.atmosphere.update(dt, this.lights.lightAtEye(eye));
 
     const flashing = this.lights.flashing;
@@ -1806,12 +2006,56 @@ export class ActOne {
     this.walker.layToRest();
     this.hunt.layToRest();
     this.horror.layToRest();
+    this.vigilGhost.layToRest();
+    this.chanthouPuzzle.stopHostileHaunts();
     this.neakTa.setEnabled(false);
+  }
+
+  /**
+   * Quiet Pre-Dawn interlude (~05:15 AM) right after breaking the First Seal:
+   * rain eases, thunder stops, every hostile haunt is gone, and Sora walks out in peace
+   * to lay the girl in white’s sash, keepsake, and one stick of incense beside the brick well.
+   */
+  private enterPreDawn(restoring = false): void {
+    if (this.preDawnEntered) return;
+    this.preDawnEntered = true;
+    const g = this.game;
+    g.flags.set("ep1.predawn.active", true);
+    g.flags.set("ep1.clock", "05:15");
+    this.rainBaseRate = 0;
+    this.rain.system.stop();
+    this.drips.stop();
+    this.rainSound?.stop();
+    this.score.pressure(0);
+    this.survivalAudio.stop();
+    this.chaseMusic.stop();
+    this.lights.storm.hold = 0;
+    g.wind.base = 0.14;
+    g.wind.calm = 0;
+    g.wind.tension = 0;
+    this.clock.announce("05:15", t("clock.label.predawn"), !restoring);
+    const hasAllOfferings =
+      g.inventory.has("white_silk_sash") &&
+      g.inventory.has("servant_hairpin") &&
+      g.inventory.has("wooden_comb");
+    g.hints.show(hasAllOfferings ? "note.preDawnWell" : "note.preDawnAttic", 8);
+    if (!restoring) {
+      void this.voice
+        .say("E1-CH-PREDAWN-CALL", {
+          position: new Vector3(-9.5, 1.2, 33.0),
+          delaySeconds: 1.6,
+          volume: 0.9,
+        })
+        .then(() => this.voice.say("E1-CH-PREDAWN-SORA"));
+    }
+    this.objectivesDirty = true;
+    if (!restoring) void this.beats.saveProgress();
   }
 
   private dawn(): void {
     const g = this.game;
     this.layGhosts();
+    this.chanthouPuzzle.stopForDawn();
     this.rain.system.stop();
     this.drips.stop();
     this.rainSound?.stop();
@@ -1841,8 +2085,11 @@ export class ActOne {
     });
     this.horror.stop();
     this.lowMist?.stop();
-    this.sky.dome.setEnabled(false);
+    // Rich golden-hour sunrise sky dome, warm morning PBR IBL & dawn color grade (never flat grey void!)
+    this.sky.setDawn();
     this.lights.dawn();
+    installDawnEnvironment(g.scene, 0.88);
+    g.atmosphere.setGrade(DAWN_GRADE);
     this.clock.announce("05:30", "Dawn", false);
     g.scene.clearColor.set(...DAWN_LOOK.clearColor, 1);
     g.atmosphere.baseExposure = DAWN_LOOK.baseExposure;
@@ -1853,13 +2100,16 @@ export class ActOne {
     g.pipeline.main.imageProcessing.exposure = DAWN_LOOK.baseExposure;
     if (g.pipeline.fog) {
       g.pipeline.fog.mistStrength = 0;
-      g.pipeline.fog.fieldStrength = 0.25;
+      g.pipeline.fog.fieldStrength = 0.22;
       g.pipeline.fog.density = DAWN_LOOK.fogDensity;
       g.pipeline.fog.ambient.set(...DAWN_LOOK.fogAmbient);
     } else {
       g.scene.fogDensity = DAWN_LOOK.fogDensity;
       g.scene.fogColor.set(...DAWN_LOOK.fogAmbient);
     }
+    this.lights.update(0);
+    this.sky.update(0, DAWN_LOOK.baseExposure, 0);
+    g.atmosphere.update(0, 1);
     this.chest.body.pose(0);
     this.chest.body.setLid(0);
     const audio = g.audio;
@@ -1875,6 +2125,160 @@ export class ActOne {
         .then((sound) => sound.play())
         .catch(() => undefined);
     }
+  }
+
+  /** Records an automatic safe Act I checkpoint at major story milestones without interrupting play. */
+  private markSafeMilestone(location: string): void {
+    const game = this.game;
+    const data = this.beats.captureProgress();
+    const feet = game.player.feet;
+    Object.assign(data.flags, {
+      "checkpoint.spawn.cp": data.checkpoint,
+      "checkpoint.spawn.x": feet.x,
+      "checkpoint.spawn.y": feet.y,
+      "checkpoint.spawn.z": feet.z,
+      "checkpoint.spawn.yaw": game.player.yaw,
+    });
+    void game.checkpoints.mark(data, location).catch(() => undefined);
+  }
+
+  /**
+   * Restores the last safe Episode 1 checkpoint in-place (< 0.6 s) without reloading the page
+   * or re-downloading the village GLB/textures. Falls back cleanly to a full reload if the save
+   * belongs to another episode or the studio prologue (CP0).
+   */
+  private async retryCheckpointInPlace(saved: SaveData): Promise<boolean> {
+    if (saved.episode !== 1 || saved.checkpoint === "CP0") return false;
+    const g = this.game;
+
+    // 1. Stop every active chase, haunt, puzzle, music, voice, subtitle & spatial cue immediately
+    this.chaseMusic.stop();
+    this.survivalAudio.stop();
+    this.villageAudio.stopAll();
+    this.voice.stop(true);
+    g.subtitles.hide();
+    g.hints.hide();
+    this.investigation.audio.stop();
+    this.score.pressure(0);
+    // Reset (not stop!) so Krasue remains active on checkpoint retry instead of permanently disabling.
+    this.krasue.reset();
+    this.escape.stop();
+    this.horror.stop();
+    this.vigilGhost.reset();
+    this.ritual.resetActive();
+    this.resolutionDelay = 0;
+    this.preDawnEntered = false;
+    this.postMemorialDelay = 0;
+    this.ghostsLaid = false;
+
+    // 2. Restore durable flags, inventory, sketchbook, lamp, incense & clock from checkpoint snapshot
+    g.resumedSave = structuredClone(saved);
+    g.flags.load(saved.flags);
+    g.flags.set("ep1.checkpoint", saved.checkpoint);
+    g.flags.set("ep1.clock", saved.clock);
+    g.inventory.load(saved.inventory);
+    this.vigil.restoreCheckpoint(saved);
+    g.sketchbook?.restore(
+      String(saved.flags["sketchbook.written"] ?? "")
+        .split(",")
+        .filter(Boolean),
+    );
+    this.clock.announce(saved.clock, undefined, false);
+
+    // 3. Re-sync every live puzzle, prop, collider, door, and spatial audio controller to rolled-back flags
+    this.beats.resetForRetry();
+    this.betel.resetForRetry();
+    this.puzzles.resetForRetry();
+    this.chanthouPuzzle.resetForRetry();
+    this.investigation.resetForRetry();
+    this.desk.resetForRetry();
+    this.barnGate.resetForRetry();
+    this.walker.resetForRetry(saved);
+    this.hunt.resetForRetry(saved);
+
+    // 4. Reset lighting & atmosphere gates cleanly
+    this.lights.wick = 1;
+    this.lights.standoffDarkness = 0;
+    this.lights.coldAura = 0;
+    this.lights.storm.hold = null;
+    g.atmosphere.dim = 1;
+
+    // 4. Resolve exact checkpoint spawn coordinates (authored shrine/manual spawn or CP1–CP6 default)
+    const spawn = this.area.level.spawns.get("player");
+    const cp = saved.checkpoint;
+    const actTwo = g.flags.get("ep1.act2.started", false);
+    let feet =
+      cp === "CP6"
+        ? CP6_FEET.clone()
+        : cp === "CP5"
+          ? CP5_FEET.clone()
+          : cp === "CP4"
+            ? CP4_FEET.clone()
+            : cp === "CP3"
+              ? CP3_FEET.clone()
+              : actTwo
+                ? CP2_FEET.clone()
+                : (spawn?.position.clone() ?? Vector3.Zero());
+    let yaw =
+      cp === "CP6"
+        ? CP6_YAW
+        : cp === "CP5"
+          ? CP5_YAW
+          : cp === "CP4"
+            ? CP4_YAW
+            : cp === "CP3"
+              ? CP3_YAW
+              : actTwo
+                ? Math.PI
+                : (spawn?.yaw ?? 0);
+    if (saved.flags["checkpoint.spawn.cp"] === cp) {
+      const p = ["x", "y", "z", "yaw"].map((axis) => saved.flags[`checkpoint.spawn.${axis}`]);
+      if (p.every((v) => typeof v === "number" && Number.isFinite(v))) {
+        feet = new Vector3(p[0] as number, p[1] as number, p[2] as number);
+        yaw = p[3] as number;
+      }
+    }
+
+    // 5. Teleport player, restore stamina/controls, sync visible interior zones & chest/desk props
+    g.player.teleport(feet, yaw);
+    g.player.pitch = 0;
+    g.player.resetStamina?.();
+    g.fallGuard.reset(feet);
+    this.syncInteriorZones(feet);
+    this.chest.models.restore(
+      g.flags.get("ep1.chest.planksOpen", false),
+      g.flags.get("ep1.chest.unlocked", false),
+      (item) => g.flags.get(`ep1.chest.${item}.taken`, false),
+    );
+    this.objectivesDirty = true;
+    this.syncObjectives();
+
+    // 6. Release UI & fade cleanly back into the village (< 0.6s total!)
+    g.fade.hideCard();
+    g.input.clear();
+    g.cutscene = false;
+    g.threatActive = false;
+    g.hiding = false;
+    g.gated.holdStill = false;
+    g.gated.holdLook = false;
+    g.gated.hiding = false;
+    g.gated.notebook = false;
+    this.survivalUi.update({
+      stamina: 1,
+      exhausted: false,
+      sprinting: false,
+      inWardrobe: false,
+      wardrobeDanger: false,
+      holdingBreath: false,
+      breath: 1,
+      danger: 0,
+      pulse: 0,
+      reducedMotion: false,
+      hidden: true,
+    });
+    await g.fade.to(0, 0.52);
+    void g.input.lockPointer();
+    return true;
   }
 
   /** Loads the redesigned mastered CC0 Village soundscape and SFX pools in paced waves. */

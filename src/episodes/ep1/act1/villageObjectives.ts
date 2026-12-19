@@ -3,14 +3,30 @@ import type { Inventory } from "@/systems/inventory/Inventory";
 import { t, type StringKey } from "@/data/strings";
 import type { Objective } from "@/ui/html/StoryUi";
 import { SLOTS } from "../data/betel";
+import { CHANTHOU_FLAGS, chanthouStoryThreads } from "../data/chanthouPuzzle";
+import { clueFlag } from "../data/chanthouClues";
 import { WARD_STATIONS, solvedWardCount, type WardStationId } from "../data/villagePuzzles";
 
 export interface VillageUpkeepSnapshot {
   lampBurning: boolean;
   lampOil: number;
   incenseWarning: number;
+  /** Seconds left before the corner incense burns out (when burning). */
+  incenseSecondsLeft?: number;
+  /** Seconds left in the 60 s grace window before vigil neglect sets in (when out). */
+  incenseGraceLeft?: number;
+  /** True while the Woman in White is actively watching the unguarded darkened coffin. */
+  vigilGhostActive?: boolean;
   /** She is in the house now (the hallway walker). */
   walkerActive?: boolean;
+}
+
+/** Formats seconds into a crisp `M:SS` countdown for the HUD objective & hint list. */
+export function formatIncenseCountdown(seconds: number): string {
+  const total = Math.max(0, Math.ceil(seconds));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
 /** The chest key is spent on the lock, so holding it alone does not mean the jars are done. */
@@ -51,9 +67,46 @@ export function villageObjectives(
       yes("ep1.vigil.started") &&
       !yes("ep1.ritual.tokenPlaced") &&
       !yes("ep1.seal1.broken") &&
-      upkeep.incenseWarning >= 2
+      !yes("ep1.incense.scripted")
     ) {
-      return [...lines, { text: t("objective.ep1.warnIncense"), sub: true, urgent: true }];
+      if (upkeep.vigilGhostActive) {
+        const text =
+          upkeep.incenseGraceLeft !== undefined && upkeep.incenseGraceLeft > 0
+            ? t("objective.ep1.warnIncenseGhostTimer", {
+                time: formatIncenseCountdown(upkeep.incenseGraceLeft),
+              })
+            : t("objective.ep1.warnIncenseGhost");
+        return [...lines, { text, sub: true, urgent: true }];
+      }
+      if (upkeep.incenseWarning >= 3) {
+        const text =
+          upkeep.incenseGraceLeft !== undefined && upkeep.incenseGraceLeft > 0
+            ? t("objective.ep1.warnIncenseOutTimer", {
+                time: formatIncenseCountdown(upkeep.incenseGraceLeft),
+              })
+            : t("objective.ep1.warnIncense");
+        return [...lines, { text, sub: true, urgent: true }];
+      }
+      if (upkeep.incenseWarning >= 2) {
+        const text =
+          upkeep.incenseSecondsLeft !== undefined
+            ? t("objective.ep1.warnIncenseTimer", {
+                time: formatIncenseCountdown(upkeep.incenseSecondsLeft),
+              })
+            : t("objective.ep1.warnIncense");
+        return [...lines, { text, sub: true, urgent: true }];
+      }
+      if (upkeep.incenseWarning === 1 && upkeep.incenseSecondsLeft !== undefined) {
+        return [
+          ...lines,
+          {
+            text: t("objective.ep1.lowIncenseTimer", {
+              time: formatIncenseCountdown(upkeep.incenseSecondsLeft),
+            }),
+            sub: true,
+          },
+        ];
+      }
     }
     if (!yes("ep1.seal1.broken") && upkeep.lampOil > 0 && upkeep.lampOil < 0.25) {
       return [...lines, { text: t("objective.ep1.warnOil"), sub: true, urgent: true }];
@@ -75,10 +128,30 @@ export function villageObjectives(
       { text: t("objective.ep1.clueBarber"), sub: true, done: yes("ep1.clue.barberKnocks") },
       { text: t("objective.ep1.clueMoto"), sub: true, done: yes("ep1.clue.motoLedger") },
       { text: t("objective.ep1.unlockGate"), sub: true, done: false },
+      { text: t("objective.ep1.clueTailor"), sub: true, done: yes(CHANTHOU_FLAGS.tailorTaken) },
     ]);
   }
 
-  if (yes("ep1.seal1.broken")) return [{ text: t("objective.ep1.dawn") }];
+  if (yes("ep1.seal1.broken")) {
+    if (
+      yes("ep1.village.puzzlesActive") &&
+      !yes(CHANTHOU_FLAGS.appeased) &&
+      !yes("ep1.resolution.started")
+    ) {
+      // Before dawn there is only the well: what to lay there, the one stick, and her name.
+      const hasSash = items.has("white_silk_sash") || yes(CHANTHOU_FLAGS.washSashTaken);
+      const hasComb = items.has("wooden_comb") || yes(CHANTHOU_FLAGS.atticComb);
+      const hasPin = items.has("servant_hairpin") || yes(CHANTHOU_FLAGS.atticDummyTaken);
+      return [
+        { text: t("objective.ep1.preDawn") },
+        { text: t("objective.ep1.preDawnSash"), sub: true, done: hasSash },
+        { text: t("objective.ep1.preDawnKeepsakes"), sub: true, done: hasComb && hasPin },
+        { text: t("objective.ep1.preDawnIncense"), sub: true, done: false },
+        { text: t("objective.ep1.preDawnName"), sub: true, done: false },
+      ];
+    }
+    return [{ text: t("objective.ep1.dawn") }];
+  }
 
   if (chestUnfinished(f, items))
     return withUpkeep([
@@ -138,23 +211,67 @@ export function villageObjectives(
     ]);
   }
 
+  // The circled girl in Sok's photo, then the hanger her dress came from: together they tell
+  // Sora the woman in white is not Mom, so neither may be walked past unseen.
+  const photoSeen = yes(clueFlag("photo"));
+  const whoIsShe: Objective[] = yes("ep1.village.puzzlesActive")
+    ? [
+        { text: t("objective.ep1.circledPhoto"), sub: true, done: photoSeen },
+        ...(photoSeen
+          ? [{ text: t("objective.ep1.emptyHanger"), sub: true, done: yes(clueFlag("hanger")) }]
+          : []),
+      ]
+    : [];
+
   // His notes send her back to the coffin: the portrait wakes there and the incense goes to ash.
   if (yes("ep1.journalB.read")) {
     const awake = yes("ep1.portrait.awake");
     const needsRelight = yes("ep1.incense.scripted") || upkeep.incenseWarning >= 2;
+    const relight: Objective = {
+      text: t("objective.ep1.coffinRelight"),
+      sub: true,
+      urgent: needsRelight,
+      done: !needsRelight,
+    };
+    // In the village the thread holds while she leads Sora to her things, one at a time.
+    if (awake && yes("ep1.village.puzzlesActive") && !yes(CHANTHOU_FLAGS.nameDiscovered)) {
+      const sash = yes(CHANTHOU_FLAGS.washSashTaken);
+      const box = yes(CHANTHOU_FLAGS.yaymeyBoxOpened);
+      const stairs = yes(CHANTHOU_FLAGS.loomWebCleared);
+      return withUpkeep([
+        { text: t("objective.ep1.herThings") },
+        ...(needsRelight ? [relight] : []),
+        { text: t("objective.ep1.washSash"), sub: true, done: sash },
+        ...(sash ? [{ text: t("objective.ep1.yaymeyBox"), sub: true, done: box }] : []),
+        ...(box
+          ? [
+              {
+                text: t("objective.ep1.loomShuttle"),
+                sub: true,
+                done: yes(CHANTHOU_FLAGS.loomShuttleSeen),
+              },
+              { text: t("objective.ep1.loomWeb"), sub: true, done: stairs },
+            ]
+          : []),
+        ...(stairs
+          ? [
+              {
+                text: t("objective.ep1.atticSearch"),
+                sub: true,
+                done: yes(CHANTHOU_FLAGS.atticDummyTaken) && yes(CHANTHOU_FLAGS.atticComb),
+              },
+            ]
+          : []),
+        ...(whoIsShe.every((step) => step.done) ? [] : whoIsShe),
+      ]);
+    }
+    // After her trail Sora must walk back under the tent for the thread to snap.
+    const backFromTrail =
+      awake && yes("ep1.village.puzzlesActive") && yes(CHANTHOU_FLAGS.nameDiscovered);
     return [
       { text: t("objective.ep1.coffin") },
-      { text: t("objective.ep1.coffinGo"), sub: true, done: awake },
-      ...(awake
-        ? [
-            {
-              text: t("objective.ep1.coffinRelight"),
-              sub: true,
-              urgent: needsRelight,
-              done: !needsRelight,
-            },
-          ]
-        : []),
+      { text: t("objective.ep1.coffinGo"), sub: true, done: awake && !backFromTrail },
+      ...(awake ? [relight] : []),
     ];
   }
 
@@ -175,6 +292,7 @@ export function villageObjectives(
         done: items.has("drawer_key") || yes("ep1.desk.keyTaken") || yes("ep1.desk.open"),
       },
       { text: t("objective.ep1.deskRead"), sub: true, done: yes("ep1.journalB.read") },
+      ...whoIsShe,
     ]);
   }
 
@@ -183,6 +301,7 @@ export function villageObjectives(
       { text: t("objective.ep1.sokRoom") },
       { text: t("objective.ep1.sokJournal"), sub: true, done: yes("ep1.journal.found") },
       { text: t("objective.ep1.gramophone"), sub: true, done: yes("ep1.gramophone.heard") },
+      ...whoIsShe,
     ]);
   }
 
@@ -221,6 +340,15 @@ export function villageObjectives(
         sub: true,
         done: gathered === BETEL_IDS.length,
       },
+      ...(yes("ep1.village.puzzlesActive")
+        ? [
+            {
+              text: t("objective.ep1.tornDrawing"),
+              sub: true,
+              done: yes("ep1.betel.tornHalfFound"),
+            },
+          ]
+        : []),
       { text: t("objective.ep1.arrangeTray"), sub: true, done: yes("ep1.betel.done") },
     ]);
   }
@@ -260,6 +388,11 @@ export function villageObjectives(
     if (solvedWardCount(f) < WARD_STATIONS.length) {
       return withUpkeep([
         { text: t("objective.ep1.wards") },
+        {
+          text: t("objective.ep1.wardNote"),
+          sub: true,
+          done: yes("ep1.clue.wardGuideRead"),
+        },
         ...WARD_STATIONS.map((station) => ({
           text: t(WARD_KEYS[station.id]),
           sub: true,
@@ -277,4 +410,60 @@ export function villageObjectives(
     { text: t("objective.ep1.vigil") },
     { text: t("objective.ep1.vigilKeep"), sub: true, done: false },
   ]);
+}
+
+/**
+ * The step checklist framed by Episode 1's two standing quests: Uncle Sok's debt (open from the
+ * gate, named once his record is heard) and the woman in white (her five clues, then her name).
+ * Quest titles stay visible in the minimal corner checklist so the player always knows why.
+ */
+export function villageQuestObjectives(
+  f: Flags,
+  items: Inventory,
+  upkeep: VillageUpkeepSnapshot,
+): Objective[] {
+  const steps = villageObjectives(f, items, upkeep);
+  const yes = (key: string) => f.get(key, false);
+  if (!yes("ep1.village.puzzlesActive") || yes("ep1.complete")) return steps;
+
+  const sealBroken = yes("ep1.seal1.broken");
+  const tokenOpen = yes("ep1.puzzle.gate.open") || yes("ep1.act2.started");
+  const main: Objective[] = tokenOpen
+    ? [
+        {
+          text: t(
+            sealBroken
+              ? "objective.ep1.questTokenDone"
+              : yes("ep1.gramophone.heard")
+                ? "objective.ep1.questToken"
+                : "objective.ep1.questSok",
+          ),
+          quest: true,
+          done: sealBroken,
+        },
+      ]
+    : [];
+
+  const appeased = yes(CHANTHOU_FLAGS.appeased);
+  const found = chanthouStoryThreads(f).filter((thread) => thread.found).length;
+  const mystery: Objective = {
+    text: appeased
+      ? t("objective.ep1.questWhiteDone")
+      : yes(CHANTHOU_FLAGS.nameDiscovered)
+        ? t("objective.ep1.questName")
+        : t("objective.ep1.questWhite", { n: found }),
+    quest: true,
+    done: appeased,
+  };
+
+  // Before dawn her farewell is the work left, and after the portrait beat she is leading
+  // Sora to her things: either way her quest leads the list.
+  const herTurn =
+    (sealBroken && !appeased && !yes("ep1.resolution.started")) ||
+    (yes("ep1.portrait.awake") &&
+      !yes(CHANTHOU_FLAGS.nameDiscovered) &&
+      !yes("ep1.thread.broken") &&
+      !sealBroken);
+  if (herTurn) return [...main, mystery, ...steps];
+  return [...main, ...steps, mystery];
 }

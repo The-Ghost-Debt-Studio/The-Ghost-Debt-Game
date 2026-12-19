@@ -19,14 +19,7 @@ import {
   pitchJitter,
   windLevels,
 } from "@/episodes/ep2/audio/pagodaMix";
-import {
-  BEDS,
-  SHOTS,
-  SMOT,
-  TAKE_TRIM,
-  allRecordings,
-  soundUrls,
-} from "@/episodes/ep2/audio/recordings";
+import { BEDS, SHOTS, TAKE_TRIM, allRecordings, soundUrls } from "@/episodes/ep2/audio/recordings";
 import { PagodaSoundscape } from "@/episodes/ep2/PagodaSoundscape";
 
 describe("Episode 2's mix rules", () => {
@@ -166,7 +159,7 @@ describe("Episode 2's recordings", () => {
       for (const ext of ["ogg", "m4a"])
         expect(existsSync(`public/assets/ep2/audio/${name}.${ext}`), `${name}.${ext}`).toBe(true);
     for (const ext of ["ogg", "m4a"])
-      expect(existsSync(`public/assets/ep2/audio/${SMOT}.${ext}`)).toBe(true);
+      expect(existsSync(`public/assets/ep2/audio/amb_ep2_chant.${ext}`)).toBe(false);
   });
 
   it("makes every file the game asks for from a listed CC0 source", () => {
@@ -184,7 +177,6 @@ describe("Episode 2's recordings", () => {
       "/assets/ep2/audio/amb_ep2_pond.ogg",
       "/assets/ep2/audio/amb_ep2_pond.m4a",
     ]);
-    expect(soundUrls(SMOT, "/")[0]).toBe("/assets/ep2/audio/amb_ep2_chant.ogg");
   });
 
   it("has three insect takes to drift between and one take per bell", () => {

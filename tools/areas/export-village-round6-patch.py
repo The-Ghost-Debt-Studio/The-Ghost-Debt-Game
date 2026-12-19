@@ -1612,8 +1612,6 @@ def build_servants_v7(coll, lib, mats, gnd):
         loc=(hx, hy, st_top - 0.020), rot=(0, 0, 0.55),
         submeshes=["pot_enamel_01_base", "pot_enamel_01_lid"], scale=0.88, max_tris=2400, mat_override=mats["enamel_clean"],
     )
-    lib.place(coll, "r6_servants_kindling_a", "dry_branches_medium_01", loc=(-37.65, 38.76, sF), rot=(0, 0, 1.48), submeshes=["dry_branches_medium_01_b"], target_max_dim=0.42, max_tris=1200)
-    lib.place(coll, "r6_servants_kindling_b", "dry_branches_medium_01", loc=(-37.62, 38.86, sF + 0.028), rot=(0.12, 0.08, 1.38), submeshes=["dry_branches_medium_01_c"], target_max_dim=0.38, max_tris=1200)
     lib.place(coll, "r6_servants_stool", "wooden_stool_02", loc=(-37.98, 38.35, sF), rot=(0, 0, 0.52), scale=1.08, max_tris=1800)
 
     # Real flat-lidded weathered wooden storage crate (`wooden_crate_02`) right beneath `interact_torn_drawing` (height 0.340 m!)

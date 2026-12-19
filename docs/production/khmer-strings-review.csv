@@ -435,8 +435,8 @@ Something moves beneath the house again.","ទំព័ររហែក។
 "resolution.label","Episode 1 resolution","ការបញ្ចប់ភាគទី ១","Draft","","",""
 "resolution.actions","Story actions","សកម្មភាពរឿង","Draft","","",""
 "resolution.slip.title","The fourth name","ឈ្មោះទីបួន","Draft","","",""
-"resolution.slip.body","Sok’s folded slip. Three names crossed out. A fourth scraped away until the paper is thin.","ក្រដាសបត់របស់ពូសុខ។ ឈ្មោះបីត្រូវបានគូសចោល។ ឈ្មោះទីបួនត្រូវបានកោសចេញ រហូតក្រដាសស្ដើង។","Draft","","",""
-"resolution.slip.button","Unfold the map","លាតផែនទី","Draft","","",""
+"resolution.slip.body","Uncle Sok’s note: “The debt takes the fourth name on this list. The token would not burn for me. If you are reading this, it burned for you. Forgive me.”","ក្រដាសរបស់ពូសុខ៖ «បំណុលនេះយកឈ្មោះទីបួនក្នុងបញ្ជីនេះ។ ត្រានោះមិនព្រមឆេះសម្រាប់ពូទេ។ បើក្មួយកំពុងអានក្រដាសនេះ មានន័យថាវាបានឆេះសម្រាប់ក្មួយ។ អភ័យទោសឱ្យពូផង។»","Draft","Redrafted for the approved Episode 1 storyline","",""
+"resolution.slip.button","Fold the note","បត់ក្រដាសវិញ","Draft","Redrafted for the approved Episode 1 storyline","",""
 "resolution.map.title","The village pagoda","វត្តភូមិ","Draft","","",""
 "resolution.map.body1","Blood seeps across the map. The first faint mark darkens: the village pagoda.","ឈាមជ្រាបលើផែនទី។ សញ្ញាស្រអាប់ទីមួយក្លាយជាខ្មៅ៖ វត្តភូមិ។","Draft","","",""
 "resolution.map.body2","Sora fills the third circle. Four nights remain.","សូរ៉ាបំពេញរង្វង់ទីបី។ នៅសល់បួនយប់ទៀត។","Draft","","",""
@@ -566,3 +566,148 @@ Something moves beneath the house again.","ទំព័ររហែក។
 "satchel.fitPieces","E · Fit the three key pieces","E · ផ្គុំបំណែកកូនសោទាំងបី","Draft","","",""
 "render.lost.title","The graphics stopped responding","ក្រាហ្វិកឈប់ឆ្លើយតប","Draft","","",""
 "render.lost.body","The browser took the graphics card away from the game. It is trying to recover; if the picture doesn't come back, reload the page to continue from your last checkpoint.","កម្មវិធីរុករកបានដកកាតក្រាហ្វិកចេញពីហ្គេម។ ហ្គេមកំពុងព្យាយាមស្ដារវាឡើងវិញ; បើរូបភាពមិនត្រឡប់មកវិញទេ សូមផ្ទុកទំព័រឡើងវិញ ដើម្បីបន្តពីចំណុចត្រួតពិនិត្យចុងក្រោយ។","Draft","","",""
+"voice.E1-V04-MOTO","Uncle Sok's oil book… lot two. The vigil starts one past midnight.","សៀវភៅប្រេងពូសុខ… ឡូត៍លេខពីរ។ យាមសពចាប់ផ្ដើមម៉ោងមួយយប់។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-V08-SEAT-EMPTY","Where did the statue go?! Wet footprints… right past me!","រូបថ្មអ្នកតាបាត់ទៅណា?! ស្នាមជើងសើម… ដើរកាត់មុខខ្ញុំមិញ!","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-V09-COMB","A girl's comb… one letter left on it: “Ch”.","ស្និតសក់ក្មេងស្រី… នៅសល់តែអក្សរ «ច» មួយតួ។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-V10-PHOTO","Mom… and a girl in the doorway, circled: “Ch”. She lived with us… they told me she went home.","ម៉ាក់… ហើយក្មេងស្រីម្នាក់នៅមាត់ទ្វារ មានគេគូសវង់សរសេរ «ច»។ បងធ្លាប់នៅផ្ទះយើង… គេប្រាប់ខ្ញុំថា បងទៅស្រុកវិញហើយ។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-V11-HANGER","Mom's clothes… one hanger's empty. Where's her white dress?","ខោអាវម៉ាក់… កន្លែងព្យួរមួយទទេ។ រ៉ូបសរបស់គាត់បាត់ទៅណា?","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-V12-SERVANT","She isn't Mom… Who was wearing Mom's dress?","នាងមិនមែនម៉ាក់ទេ… អ្នកណាស្លៀករ៉ូបរបស់ម៉ាក់?","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-A1-03-1b","Vuthy! I heard something smash, then nothing… Where are you? Where's Grandma?","បងវុទ្ធី! អូនឮសំឡេងបែកចាន រួចស្ងាត់បាត់… បងនៅឯណា? យាយនៅឯណា?","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-A1-03-3","Every shop was lit, and nobody there… And a woman in white crossed my taxi!","តូបតាមផ្លូវបើកភ្លើងទាំងអស់ តែអត់មានមនុស្សសោះ… ហើយមានស្រីស្លៀកសម្នាក់កាត់មុខឡានអូន!","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-V20-WELL-HAULED","The pendulum… wrapped in someone's hair.","ប៉ោលនាឡិកា… មានសក់នរណាម្នាក់រុំជាប់។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-V29-WARD-ALL","Something's carved under the ash… one-twelve.","មានគេឆ្លាក់អ្វីម្យ៉ាងក្រោមផេះ… មួយដប់ពីរ។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-V31-CLOCK-NO-PENDULUM","Stopped at eight-twelve… like my clock in Phnom Penh. And the pendulum's gone.","គាំងត្រង់ម៉ោងប្រាំបីដប់ពីរ… ដូចនាឡិកានៅភ្នំពេញ។ ហើយប៉ោលបាត់ទៀត។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-V32-CLOCK-FITTED","It caught… it's swinging again.","ជាប់ហើយ… វាយោលវិញហើយ។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-V34-CLOCK-OPEN","The latch opened… Something just changed downstairs.","គន្លឹះបើកហើយ… ខាងក្រោមដូចមានអ្វីប្លែកមិញ។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-G09-ROAD-SORA","…Mom?","…ម៉ាក់?","Draft","Redrafted for the approved Episode 1 storyline","",""
+"voice.E1-A2-06-SAFE","She's gone… I can breathe again.","នាងទៅបាត់ហើយ… ដកដង្ហើមបានវិញហើយ។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-A2-07-PLAN","Before three… I can still save Vuthy.","មុនម៉ោងបី… ខ្ញុំនៅអាចសង្គ្រោះបងវុទ្ធីបាន។","Draft","Redrafted for the approved Episode 1 storyline","",""
+"voice.E1-A2-08-ASH","All the ash fell at once… Did the portrait just move?!","ផេះធូបជ្រុះព្រមគ្នាទាំងអស់… រូបថតសពមិញដូចងាកមែន?!","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-A3-04-1","It fits… the key is whole again.","ត្រូវគ្នាហើយ… កូនសោពេញលេញវិញហើយ។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-A3-06-1","One match… and whatever happens, don't turn around.","ឈើគូសតែមួយ… ហើយទោះមានរឿងអី ក៏កុំងាកក្រោយ។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-A3-ESC-2","She's afraid of him… the burner, now!","នាងខ្លាចគាត់… ជើងធូប ឥឡូវនេះ!","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-A3-08-BROKEN","It cracked… the first seal is broken. It can't take Vuthy now.","វាប្រេះហើយ… ត្រាទីមួយបែកហើយ។ វាយកបងវុទ្ធីមិនបានទៀតទេ។","Draft","Redrafted for the approved Episode 1 storyline","",""
+"voice.E1-R04-MAP","Five seals along the river… The next one is at the pagoda.","ត្រាប្រាំតាមដងទន្លេ… មួយបន្ទាប់នៅវត្តភូមិ។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-CH-TAILOR","Mom's dress… made smaller, in a rush. Why? Who was it for?","រ៉ូបរបស់ម៉ាក់… គេកែឱ្យតូចទាំងប្រញាប់។ ហេតុអី? ឱ្យអ្នកណាស្លៀក?","Draft","Redrafted for the approved Episode 1 storyline","",""
+"voice.E1-CH-WELL-EARLY","Someone lit one stick here once… For who?","ធ្លាប់មានគេអុជធូបតែមួយដើមនៅទីនេះ… សម្រាប់អ្នកណា?","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-CH-WELL-WAIT","Not yet… I'll come back for you before dawn.","មិនទាន់ទេ… ខ្ញុំនឹងត្រឡប់មករកបងវិញមុនព្រលឹម។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-CH-FUNERAL-SORA","Uncle Sok wrote her a funeral… Grandma stopped him. “Chan…” The rest burnt away.","ពូសុខសរសេរពិធីបុណ្យសពឱ្យនាង… តែយាយហាមគាត់។ «ចាន់…» ក្រៅពីនេះឆេះអស់ហើយ។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-CH-YAYMEY","Grandma sent her in Mom's place… and told me she went home.","យាយបញ្ជូនបងទៅជំនួសម៉ាក់… ហើយប្រាប់ខ្ញុំថា បងទៅស្រុកវិញ។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-CH-LOOM","Red threads tied across the stairs… Someone sealed the attic shut.","អំបោះក្រហមចងខ្វាត់ជណ្ដើរ… មាននរណាម្នាក់បិទពិដាននេះជិត។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-CH-NAME-FOUND","Chan… and …thou. She used to comb my hair… I remember her.","«ចាន់…» និង «…ធូ»។ បងធ្លាប់សិតសក់ឱ្យខ្ញុំ… ខ្ញុំចាំបងហើយ។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-CH-PREDAWN-SORA","She's calling from the well… She's waited twelve years.","បងហៅពីអណ្ដូង… បងរង់ចាំដប់ពីរឆ្នាំហើយ។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-CH-END-SORA1","Chanthou… I remember you now. I'm sorry they hid your name. Please rest.","បងចាន់ធូ… ខ្ញុំចាំបងហើយ។ ខ្ញុំសុំទោសដែលគេលាក់ឈ្មោះបង។ សូមបងសម្រាកឱ្យបានសុខ។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"voice.E1-K07-ROOF-SCARE","What was that?! A Krasue… lamp off, get down!","ស្អីគេមិញ?! អាប… ពន្លត់ចង្កៀង អង្គុយចុះ!","Draft","Ep1 text pass: new line, needs a native read (spoken by Sora; voice regenerated)","",""
+"objective.ep1.questSok","Find out what Uncle Sok broke","ស្វែងរកថាពូសុខបានធ្វើខូចអ្វី","Draft","Ep1 text pass: new line, needs a native read","",""
+"objective.ep1.questToken","Burn the Bronze Token before 3:00","ដុតបន្តោងលង្ហិនមុនម៉ោង ៣:០០","Draft","Ep1 text pass: new line, needs a native read","",""
+"objective.ep1.questTokenDone","Burn the Bronze Token","ដុតបន្តោងលង្ហិន","Draft","Ep1 text pass: new line, needs a native read","",""
+"objective.ep1.questWhite","Who is the woman in white? · {n}/5","ស្ត្រីស្លៀកសជានរណា? · {n}/5","Draft","Ep1 text pass: new line, needs a native read","",""
+"objective.ep1.questName","Give her back her name","ប្រគល់ឈ្មោះនាងវិញ","Draft","Ep1 text pass: new line, needs a native read","",""
+"objective.ep1.questWhiteDone","Chanthou is at rest","ចាន់ធូបានសម្រាកដោយសុខ","Draft","Ep1 text pass: new line, needs a native read","",""
+"puzzle.clock.tallyClue","Yay Mey’s diary: “At 01:12 the water went quiet.”","កំណត់ហេតុយាយម៉ី៖ «ម៉ោង ០១:១២ ទឹកស្ងាត់ទៅវិញ»។","Draft","Ep1 text pass: new line, needs a native read","",""
+"objective.ep1.ledger","Read Yay Mey’s diary","អានកំណត់ហេតុរបស់យាយម៉ី","Draft","Ep1 text pass: new line, needs a native read","",""
+"hint.village.yaymeyBoxOpen","E · Read Yay Mey’s diary","E · អានកំណត់ហេតុរបស់យាយម៉ី","Draft","Ep1 text pass: new line, needs a native read","",""
+"note.yaymeyBoxOpened","Inside: Yay Mey’s diary, lamp oil, and 3 matches.","ខាងក្នុងមានកំណត់ហេតុរបស់យាយម៉ី ប្រេងកាត និងឈើគូស ៣ ដើម។","Draft","Ep1 text pass: new line, needs a native read","",""
+"note.clockNeedLedger","The clock hands will not move. Something upstairs still holds the hour.","ទ្រនិចនាឡិកាមិនព្រមរើទេ។ មានអ្វីម្យ៉ាងនៅជាន់លើដែលនៅរក្សាម៉ោងនោះ។","Draft","Ep1 text pass: new line, needs a native read","",""
+"guide.ep1.yaymeyBox","Hint: Go to Yay Mey’s room off the upstairs hallway. Press E at the locked red wooden box on her cabinet to open it with the brass key, and read what is inside.","ជំនួយ៖ ទៅបន្ទប់យាយម៉ីតាមច្រករបៀងជាន់លើ។ ចុច E នៅប្រអប់ឈើពណ៌ក្រហមចាក់សោលើទូ ដើម្បីបើកវាដោយកូនសោស្ពាន់ ហើយអានអ្វីដែលនៅខាងក្នុង។","Draft","Ep1 text pass: new line, needs a native read","",""
+"guide.ep1.clock","Hint: Go upstairs into the front room to the right of the hall altar and put the brass pendulum into the clock. Two things you found tonight name the same hour: Yay Mey’s diary and the carving at the shrines.","ជំនួយ៖ ឡើងទៅបន្ទប់ខាងមុខ ខាងស្ដាំអាសនៈក្នុងសាល ហើយដាក់ប៉ោលលង្ហិនចូលក្នុងនាឡិកា។ របស់ពីរដែលអ្នករកឃើញយប់នេះ ប្រាប់ម៉ោងតែមួយ៖ កំណត់ហេតុយាយម៉ី និងស្នាមឆ្លាក់នៅទីសក្ការៈ។","Draft","Ep1 text pass: new line, needs a native read","",""
+"note.preDawnWell","The rain has stopped. Someone is calling from the brick well. Bring her sash, hairpin, and comb before sunrise.","ភ្លៀងរាំងហើយ។ មាននរណាម្នាក់កំពុងហៅពីអណ្ដូងឥដ្ឋ។ យកស្បៃសូត្រ ស្នៀតសក់ និងស្និតឈើរបស់នាងទៅមាត់អណ្ដូងមុនថ្ងៃរះ។","Draft","Ep1 text pass: new line, needs a native read","",""
+"guide.ep1.shrineComb","Hint: Walk to the Neak Ta shrine near the front gate and go around behind its back wall. Pick up her carved wooden comb lying in wet black hair with E.","ជំនួយ៖ ដើរទៅខ្ទមអ្នកតាក្បែរខ្លោងទ្វារខាងមុខ ហើយដើរវាងទៅក្រោយជញ្ជាំងខ្ទម។ រើសស្និតសក់ឈើរបស់នាងក្នុងសក់សើមដោយចុច E។","Draft","Ep1 text pass: new line, needs a native read","",""
+"doc.FUNERAL_SLIP_DOC.1.title","Funeral Slip · Uncle Sok’s Hand · 1920","ក្រដាសបុណ្យសព · ពូសុខ · ១៩២០","Draft","Ep1 text pass: new line, needs a native read","",""
+"doc.FUNERAL_SLIP_DOC.1.text","Wrapped in the wet white sash on the funeral mat, with a small brass key:
+
+For the girl who died at our well.
+Her white cloth. Her own comb and pin, so the spirits know it is her and not my sister.
+One stick of incense where she died.
+Her name, said aloud: ចាន់… (Chan…)
+
+[The rest is burnt away.]
+
+Along the edge: “Mother forbade it. I keep her box key with this so I never forget. Forgive me.”","រុំក្នុងខ្សែក្រវាត់សូត្រសសើមលើកន្ទេលបុណ្យ ជាមួយកូនសោស្ពាន់តូចមួយ៖
+
+សម្រាប់ក្មេងស្រីដែលស្លាប់នៅអណ្ដូងយើង។
+ក្រណាត់សរបស់នាង។ ស្និត និងម្ជុលសក់របស់នាងផ្ទាល់ ដើម្បីឱ្យវិញ្ញាណដឹងថាជានាង មិនមែនប្អូនស្រីខ្ញុំទេ។
+ធូបមួយសរសៃ នៅកន្លែងដែលនាងស្លាប់។
+ឈ្មោះនាង ហៅឱ្យឮ៖ ចាន់…
+
+[ផ្នែកដែលនៅសល់ឆេះបាត់អស់។]
+
+នៅគែមក្រដាស៖ «ម៉ែហាមមិនឱ្យធ្វើ។ ខ្ញុំទុកសោប្រអប់របស់ម៉ែជាមួយក្រដាសនេះ ដើម្បីកុំឱ្យខ្ញុំភ្លេច។ សូមអភ័យទោសឱ្យខ្ញុំផង។»","Draft","Ep1 text pass: new line, needs a native read","",""
+"doc.HOUSEHOLD_TALLY_DOC.1.title","Yay Mey’s Diary · 13 August 1920","កំណត់ហេតុយាយម៉ី · ១៣ សីហា ១៩២០","Draft","Ep1 text pass: new line, needs a native read","",""
+"doc.HOUSEHOLD_TALLY_DOC.1.text","They brought her up from the well at first light. At 01:12 the water went quiet, and I did not go down.
+
+I told the servants, and little Sora, that she went home to her village. When Kanha asked for her girl, I lied to my own daughter.","គេលើកនាងឡើងពីអណ្ដូងនៅពេលព្រលឹម។ ម៉ោង ០១:១២ ទឹកស្ងាត់ទៅវិញ ហើយខ្ញុំមិនបានចុះទៅទេ។
+
+ខ្ញុំប្រាប់អ្នកបម្រើ និងសូរ៉ាតូចថា នាងទៅស្រុកកំណើតវិញហើយ។ ពេលកញ្ញាសួររកក្មេងស្រីរបស់គេ ខ្ញុំកុហកកូនស្រីខ្ញុំផ្ទាល់។","Draft","Ep1 text pass: new line, needs a native read","",""
+"doc.HOUSEHOLD_TALLY_DOC.2.title","Yay Mey’s Diary · September 1920","កំណត់ហេតុយាយម៉ី · កញ្ញា ១៩២០","Draft","Ep1 text pass: new line, needs a native read","",""
+"doc.HOUSEHOLD_TALLY_DOC.2.text","Kanha is gone anyway. The spirit never wanted the girl. I gave him a child who was not mine to give, and it bought nothing.
+
+I hear the well at night.","ទីបំផុតកញ្ញាក៏ស្លាប់ដដែល។ អ្នកតាមិនដែលចង់បានក្មេងស្រីនោះទេ។ ខ្ញុំយកកូនគេដែលមិនមែនជារបស់ខ្ញុំទៅថ្វាយ ហើយវាមិនបានជួយអ្វីសោះ។
+
+យប់ៗ ខ្ញុំឮសំឡេងអណ្ដូង។","Draft","Ep1 text pass: new line, needs a native read","",""
+"doc.HOUSEHOLD_TALLY_DOC.3.title","Yay Mey’s Diary · 12 August 1921","កំណត់ហេតុយាយម៉ី · ១២ សីហា ១៩២១","Draft","Ep1 text pass: new line, needs a native read","",""
+"doc.HOUSEHOLD_TALLY_DOC.3.text","One stick of incense at the well, where no one can see. It is all I dare.
+
+Her silver pin, and the collar of the dress I could not wash clean, are locked in the attic above the loom room. Her comb still lies behind the guardian’s seat, where she dropped it running home. I cannot bring myself to touch it.","ធូបមួយសរសៃនៅមាត់អណ្ដូង កន្លែងដែលគ្មាននរណាឃើញ។ ខ្ញុំហ៊ានត្រឹមតែប៉ុណ្ណឹង។
+
+ម្ជុលសក់ប្រាក់ និងកអាវរ៉ូបដែលខ្ញុំលាងមិនជ្រះ ខ្ញុំចាក់សោទុកលើពិដានខាងលើបន្ទប់ត្បាញ។ ស្និតរបស់នាងនៅតែដេកនៅក្រោយទីអង្គុយអ្នកតា កន្លែងដែលនាងធ្វើធ្លាក់ពេលរត់មកផ្ទះ។ ខ្ញុំមិនហ៊ានប៉ះវាទេ។","Draft","Ep1 text pass: new line, needs a native read","",""
+"doc.HOUSEHOLD_TALLY_DOC.4.title","Yay Mey’s Diary · 1931","កំណត់ហេតុយាយម៉ី · ១៩៣១","Draft","Ep1 text pass: new line, needs a native read","",""
+"doc.HOUSEHOLD_TALLY_DOC.4.text","Eleven years. I scratched her out of every book, yet I still whisper her name each night so I do not lose it.
+
+Sora used to hold her hand on the way to the market. If Sora ever reads this, forgive me. I never found the courage to tell her.","ដប់មួយឆ្នាំហើយ។ ខ្ញុំគូសឈ្មោះនាងចោលពីគ្រប់សៀវភៅ តែខ្ញុំនៅតែខ្សឹបហៅឈ្មោះនាងរៀងរាល់យប់ ដើម្បីកុំឱ្យភ្លេច។
+
+កាលពីមុន សូរ៉ាតែងកាន់ដៃនាងទៅផ្សារ។ បើថ្ងៃណាមួយសូរ៉ាអានឃើញនេះ សូមអភ័យទោសឱ្យយាយផង។ យាយមិនដែលហ៊ានប្រាប់ចៅសោះ។","Draft","Ep1 text pass: new line, needs a native read","",""
+"doc.ATTIC_TRUNK_NOTE_DOC.1.title","Folded Note Beside the Attic Chest","ក្រដាសបត់ក្បែរហិបលើពិដាន","Draft","Ep1 text pass: new line, needs a native read","",""
+"doc.ATTIC_TRUNK_NOTE_DOC.1.text","Written in shaky charcoal beside the folded 1920 silk scraps:
+
+“She slept in the servants’ hut and combed Kanha’s hair. She died in Kanha’s dress with no monks and no stupa.
+
+I scratched her name from every book, but I could not unpick the tailor’s stitch inside the collar. It still holds the end of her name: ‘…ធូ’ (-thou).”","សរសេរដោយធ្យូងទាំងដៃញ័រ ក្បែរកម្ទេចសូត្រឆ្នាំ ១៩២០៖
+
+«នាងដេកនៅខ្ទមអ្នកបម្រើ ហើយសិតសក់ឱ្យកញ្ញា។ នាងស្លាប់ក្នុងរ៉ូបរបស់កញ្ញា ដោយគ្មានលោកសង្ឃ និងគ្មានចេតិយ។
+
+ខ្ញុំគូសឈ្មោះនាងចោលពីគ្រប់សៀវភៅ តែខ្ញុំមិនអាចដោះថ្នេរជាងកាត់ដេរនៅខាងក្នុងកអាវបានទេ។ វានៅតែរក្សាចុងឈ្មោះរបស់នាង៖ ‹…ធូ›។»","Draft","Ep1 text pass: new line, needs a native read","",""
+"doc.JOURNAL_A.3.text (2nd paragraph)","I left my voice on the record player here. It is locked with the four marks on these walls, I to IV. Only family would read them in order.","ពូទុកសំឡេងរបស់ពូនៅក្នុងម៉ាស៊ីនចាក់ថាសក្នុងបន្ទប់នេះ។ វាត្រូវបានចាក់សោដោយសញ្ញាទាំងបួនលើជញ្ជាំងនេះ ពី I ដល់ IV។ មានតែអ្នកក្នុងគ្រួសារទេ ដែលអានវាតាមលំដាប់ត្រូវ។","Draft","Ep1 text pass: new line, needs a native read","",""
+"doc.WARD_GUIDE_DOC.1.text (new opening)","Tonight the land guardian is angry. Quiet him, and the house, before the watch begins.","យប់នេះ អ្នកតាម្ចាស់ដីកំពុងខឹង។ សូមបន្សាបកំហឹងគាត់ និងការពារផ្ទះ មុនពេលចាប់ផ្ដើមយាមសព។","Draft","Ep1 text pass: new line, needs a native read","",""
+"voice.E1-A2-05-2","In 1910 my grandfather, Chea, made a deal with the land spirit. Our lives and wealth, for a price: one of us from each generation. Four lives. Three are paid: my grandfather, my father, my sister.","កាលឆ្នាំ១៩១០ តាទួតជាបានធ្វើកិច្ចសន្យាជាមួយអ្នកតាម្ចាស់ដីនេះ។ ដូរយកជីវិត និងទ្រព្យសម្បត្តិ… តែត្រូវសងវិញមួយជំនាន់ម្នាក់។ បួននាក់។ បីនាក់សងរួចហើយ… តាទួតជា ប៉ាពូ និងបងស្រីពូ។","Draft","Ep1 text pass: new line, needs a native read (spoken by Sok on the gramophone; voice regenerated)","",""
+"note.sokKeyWait","Uncle Sok’s study key… Not yet. The watch by his coffin comes first.","កូនសោបន្ទប់ពូសុខ… មិនទាន់ទេ។ ត្រូវចាំយាមក្បែរមឈូសរបស់គាត់សិន។","Draft","Order pass: new or changed line","",""
+"note.atticCombTaken","Her carved comb, kept all these years with the pin and the collar.","ស្និតឆ្លាក់របស់នាង ដែលគេរក្សាទុកជាមួយម្ជុលសក់ និងកអាវ អស់ប៉ុន្មានឆ្នាំមកហើយ។","Draft","Order pass: new or changed line","",""
+"note.slipTaken","A sealed note in Uncle Sok’s hand: “Open after the first seal.”","ក្រដាសបិទត្រា ជាអក្សរដៃពូសុខ៖ «បើកក្រោយត្រាទីមួយ»។","Draft","Order pass: new or changed line","",""
+"objective.ep1.herThings","Follow what she left for you","ដើរតាមរបស់ដែលនាងទុកឱ្យ","Draft","Order pass: new or changed line","",""
+"objective.ep1.washSash","The white bundle beside Uncle Sok’s coffin","កញ្ចប់សូត្រសក្បែរមឈូសពូសុខ","Draft","Order pass: new or changed line","",""
+"objective.ep1.atticSearch","Find her comb and hairpin in the attic","រកស្និត និងម្ជុលសក់របស់នាងលើពិដាន","Draft","Order pass: new or changed line; hairpin is ម្ជុលសក់ here, older lines use ស្នៀតសក់: pick one","",""
+"objective.ep1.preDawn","Before dawn · Go to the brick well","មុនព្រលឹម · ទៅអណ្ដូងឥដ្ឋ","Draft","Order pass: new or changed line","",""
+"objective.ep1.preDawnSash","Her silk sash","ស្បៃសូត្ររបស់នាង","Draft","Order pass: new or changed line","",""
+"objective.ep1.preDawnKeepsakes","Her comb and hairpin","ស្និត និងម្ជុលសក់របស់នាង","Draft","Order pass: new or changed line","",""
+"objective.ep1.preDawnIncense","One incense stick at the well","ធូបមួយសរសៃនៅមាត់អណ្ដូង","Draft","Order pass: new or changed line; check classifier for one incense stick (សរសៃ)","",""
+"objective.ep1.preDawnName","Say her name","ហៅឈ្មោះនាង","Draft","Order pass: new or changed line","",""
+"hint.village.atticTrunk","E · Take her comb from the chest","E · យកស្និតរបស់នាងពីលើហិប","Draft","Order pass: new or changed line","",""
+"guide.ep1.atticTrunk","Hint: Her comb lies on the old camphor chest in the attic. Press E to take it. If you hear wet footsteps overhead, turn off your lamp with F and stand still.","ជំនួយ៖ ស្និតរបស់នាងដាក់នៅលើហិបឈើការបូចាស់លើពិដាន។ ចុច E ដើម្បីយកវា។ បើឮសំឡេងជើងសើមលើធ្នឹម សូមពន្លត់ចង្កៀងដោយ F ហើយឈរស្ងៀម។","Draft","Order pass: new or changed line","",""
+"guide.ep1.washSash","Hint: Go back down to Uncle Sok’s coffin under the house. Press E on the wet white silk bundle on the reed mat to read the half-burnt slip and take Yay Mey’s brass key.","ជំនួយ៖ ចុះទៅមឈូសពូសុខក្រោមផ្ទះវិញ។ ចុច E លើកញ្ចប់សូត្រសសើមលើកន្ទេល ដើម្បីអានក្រដាសឆេះមួយចំហៀង ហើយយកកូនសោលង្ហិនរបស់យាយម៉ី។","Draft","Order pass: new or changed line","",""
+"guide.ep1.clock","Hint: Go upstairs into the front room to the right of the hall altar and put the brass pendulum into the clock. Two things you found tonight name the same hour: the moto shop book and the carving at the stupa.","ជំនួយ៖ ឡើងទៅបន្ទប់ខាងមុខ ខាងស្ដាំអាសនៈក្នុងសាល ហើយដាក់ប៉ោលលង្ហិនចូលក្នុងនាឡិកា។ របស់ពីរដែលអ្នករកឃើញយប់នេះ ប្រាប់ម៉ោងតែមួយ៖ សៀវភៅហាងម៉ូតូ និងចម្លាក់នៅចេតិយ។","Draft","Order pass: new or changed line","",""
+"note.wellMemorialNeedSash","A quiet stone beside the well. Bring her wet silk sash from beside Uncle Sok’s coffin, and her comb and silver hairpin from the attic.","ថ្មស្ងាត់ក្បែរមាត់អណ្ដូង។ សូមយកស្បៃសូត្រសសើមពីក្បែរមឈូសពូសុខ ព្រមទាំងស្និត និងម្ជុលសក់ប្រាក់របស់នាងពីលើពិដានមកទីនេះ។","Draft","Order pass: new or changed line","",""
+"note.wellMemorialNeedKeepsake","You still need her silver hairpin, pinned to the old collar in the attic.","អ្នកនៅត្រូវការម្ជុលសក់ប្រាក់របស់នាង ដែលខ្ទាស់នៅកអាវចាស់លើពិដាន។","Draft","Order pass: new or changed line; hairpin is ម្ជុលសក់ here, older lines use ស្នៀតសក់: pick one","",""
+"note.wellMemorialNeedComb","You still need her comb from the camphor chest in the attic.","អ្នកនៅត្រូវការស្និតរបស់នាងពីហិបឈើការបូលើពិដាន។","Draft","Order pass: new or changed line","",""
+"voice.E1-V09-COMB","Her comb… Grandma kept it all these years. One letter is still cut into it: “Ch”.","ស្និតរបស់បង… យាយរក្សាទុកវារហូតមក។ នៅមានអក្សរ «ច» មួយតួ ឆ្លាក់លើវានៅឡើយ។","Draft","Order pass voice line","",""
+"voice.E1-A1-06-1","Oh, one more thing—set out the betel tray for the ancestors so they protect the house tonight. Your mom's drawing is right by the altar. And Dad always hid his study key in the hall clock. Only he knew the hour.","អូ មួយទៀត យាយផ្ដាំឱ្យរៀបថាសស្លាម្លូថ្វាយដូនតា ឱ្យគាត់ជួយការពារផ្ទះយប់នេះ។ គំនូរម៉ាក់នៅក្បែរអាសនៈហ្នឹងហើយ។ ហើយប៉ាបងតែងលាក់កូនសោបន្ទប់គាត់ក្នុងនាឡិកានៅសាល។ មានតែគាត់ទេដែលដឹងម៉ោង។","Draft","Redrafted for the approved Episode 1 storyline","",""
+"voice.E1-V34-CLOCK-OPEN","The latch opened… A key… Uncle Sok’s study. Something just changed downstairs.","គន្លឹះបើកហើយ… កូនសោ… បន្ទប់ពូសុខ។ ខាងក្រោមដូចមានអ្វីប្លែកមិញ។","Draft","Order pass voice line","",""
+"voice.E1-A3-ESC-1-NAME","Chan— Run—down to the altar!","ចាន់— រត់ចុះទៅអាសនៈភ្លាម!","Draft","Order pass voice line; Sora starts the name and is cut off: ចាន់—","",""
+"doc.SHRINE_OFFERING_SLIP_DOC.0 (plea, now in the red box)","Yay Mey’s Plea to the Neak Ta · 1920 (title and full page rewritten; see src/episodes/ep1/data/chanthouPuzzle.ts)","ពាក្យអង្វររបស់យាយម៉ីទៅអ្នកតា · ១៩២០","Draft","Order pass: whole page rewritten, review in the source file","",""
+"doc.HOUSEHOLD_TALLY_DOC.3 (diary, where her things are)","I could not burn her things. Her silver pin is still on the collar of the dress I could not wash clean, on the old stand in the attic. Her comb is in the camphor chest beside it.","ខ្ញុំមិនហ៊ានដុតរបស់នាងទេ។ ម្ជុលសក់ប្រាក់របស់នាងនៅជាប់កអាវរ៉ូបដែលខ្ញុំលាងមិនជ្រះ លើបង្គោលព្យួរអាវចាស់លើពិដាន។ ស្និតរបស់នាងនៅក្នុងហិបឈើការបូក្បែរនោះ។","Draft","Order pass; ‘dress stand’ rendered as បង្គោលព្យួរអាវ: confirm","",""
+"note.preDawnAttic","The rain stopped and the house is quiet at last. Bring her sash, and her comb and silver hairpin from the attic, to the brick well before dawn.","ភ្លៀងរាំងហើយ ផ្ទះទាំងមូលស្ងប់ស្ងាត់ហើយ។ យកស្បៃសូត្រ ព្រមទាំងស្និត និងម្ជុលសក់ប្រាក់របស់នាងពីលើពិដាន ទៅអណ្ដូងឥដ្ឋមុនពេលព្រលឹម។","Draft","Order pass: comb now in the attic","",""
+"resolution.slip.names","Three names are crossed out. The fourth was scraped away until the paper almost tore. A new name is written over it, in Sok’s hand.","ឈ្មោះបីត្រូវបានគូសចោល។ ឈ្មោះទីបួនត្រូវបានកោសចេញ រហូតក្រដាសស្ទើររហែក។ ពូសុខបានសរសេរឈ្មោះថ្មីមួយពីលើវា។","Draft","Redrafted for the approved Episode 1 storyline","",""
+"resolution.alone.waiting","Vuthy is not coming. One day he will have to walk back into this house, and his father’s journal tells everything.","បងវុទ្ធីមិនមកទេ។ ថ្ងៃណាមួយគាត់នឹងត្រូវចូលមកផ្ទះនេះវិញ ហើយសៀវភៅកំណត់ហេតុរបស់ប៉ាគាត់ ប្រាប់រឿងទាំងអស់។","Draft","Redrafted for the approved Episode 1 storyline","",""
+"resolution.alone.question","Sora can leave him one page, so he reads the truth in his father’s own hand. Or she can keep the journal, and he will have to face her and ask.","សូរ៉ាអាចទុកទំព័រមួយឱ្យគាត់ ដើម្បីឱ្យគាត់អានការពិតជាអក្សរដៃរបស់ប៉ាគាត់ផ្ទាល់។ ឬនាងទុកសៀវភៅនេះជាមួយខ្លួន ហើយគាត់ត្រូវមកសួរនាងដោយខ្លួនឯង។","Draft","Redrafted for the approved Episode 1 storyline","",""
+"resolution.alone.sit","Open the map","លាតផែនទី","Draft","Redrafted for the approved Episode 1 storyline","",""
+"objective.ep1.circledPhoto","Photo on Sok’s desk: who is circled in red?","មើលរូបថតលើតុពូសុខ៖ រង្វង់ក្រហមគូសលើអ្នកណា?","Draft","Redrafted for the approved Episode 1 storyline","",""
+"objective.ep1.emptyHanger","Look inside Mother’s wardrobe","មើលក្នុងទូខោអាវរបស់ម្ដាយ","Draft","Redrafted for the approved Episode 1 storyline","",""
+"hint.village.doorwayPhoto","E · Look at the photo: someone is circled in red","E · មើលរូបថត៖ មានគេគូសរង្វង់ក្រហម","Draft","Redrafted for the approved Episode 1 storyline","",""
+"note.tailorSlipTaken","Mother’s white silk dress, made smaller in 1920. Who was it for?","រ៉ូបសូត្រសរបស់ម្ដាយ កែឱ្យតូចនៅឆ្នាំ ១៩២០។ ឱ្យអ្នកណាស្លៀក?","Draft","Redrafted for the approved Episode 1 storyline","",""
+"voice.E1-A1-04-1b","Sorry, Vuthy… three years since Dad died, and I never once came home.","អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីប៉ាទៅ អូនមិនដែលបានមកផ្ទះសោះ។","Draft","Redrafted for the approved Episode 1 storyline","",""
+"voice.E1-A2-05-VUTHY","One life left to pay… only Vuthy and I are left. It wants Vuthy. Uncle Sok was trying to save his son.","នៅសល់ជីវិតមួយទៀត… សល់តែបងវុទ្ធី និងខ្ញុំ។ វាចង់បានបងវុទ្ធី។ ពូសុខខំសង្គ្រោះកូនគាត់។","Draft","Redrafted for the approved Episode 1 storyline","",""
+"voice.E1-G09-ROAD-BLACKOUT","Little Sora… you came home.","សូរ៉ាតូច… មកផ្ទះវិញហើយ។","Draft","Redrafted for the approved Episode 1 storyline","",""
+"voice.E1-R03-CALL","Sora… Grandma told me everything. I can't come. I'm sorry, Sora… I'm sorry.","សូរ៉ា… យាយប្រាប់បងអស់ហើយ។ បងទៅមិនបានទេ។ បងសុំទោស សូរ៉ា… បងសុំទោស។","Draft","Redrafted for the approved Episode 1 storyline","",""
+"voice.E1-R03-KNEW","Vuthy?… I never told him about the note. Grandma knew. And she still left me here alone.","បងវុទ្ធី?… ខ្ញុំមិនទាន់ប្រាប់គាត់ពីក្រដាសនេះផង។ យាយដឹង។ តែយាយនៅទុកខ្ញុំឱ្យនៅទីនេះម្នាក់ឯង។","Draft","Redrafted for the approved Episode 1 storyline","",""
+"voice.E1-R03-PLACE","They put me in someone else's place.","គេដាក់ខ្ញុំជំនួសកន្លែងអ្នកផ្សេង។","Draft","Redrafted for the approved Episode 1 storyline","",""
+"voice.E1-R03-LIKE-HER","Like Chanthou.","ដូចបងចាន់ធូដែរ។","Draft","Redrafted for the approved Episode 1 storyline","",""
+"voice.E1-CH-ONE-TWELVE","One-twelve… the hour on the hall clock. Uncle Sok always knew.","ម៉ោងមួយដប់ពីរ… ម៉ោងដូចនាឡិកានៅសាល។ ពូសុខដឹងតាំងពីដើមមក។","Draft","Redrafted for the approved Episode 1 storyline","",""

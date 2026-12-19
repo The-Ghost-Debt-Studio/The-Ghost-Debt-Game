@@ -180,8 +180,8 @@ async function run() {
     key("KeyE");
     window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyE" }));
     assert(
-      document.querySelector(".story-hint.shown")?.textContent?.includes("satchel"),
-      "using the quiet phone identifies the missing satchel instead of silently ignoring E",
+      document.querySelector(".story-hint.shown")?.textContent?.includes("bag"),
+      "using the quiet phone identifies the missing bag instead of silently ignoring E",
     );
     await aim(
       new Vector3(object("interact_drawer").x, 0, object("interact_drawer").z - 0.8),
@@ -264,7 +264,7 @@ async function run() {
       object("interact_door"),
     );
     await ray("interact_door");
-    await button("Retry save");
+    await button("Try saving again");
     report("PASS departure storage failure recovered");
     return;
   }
@@ -405,7 +405,7 @@ async function run() {
       ) {
         game.player.teleport(w.brain.position.clone());
         sessionStorage.setItem("journey-walker-caught", "1");
-        await button("Retry checkpoint");
+        await button("Try again");
         return;
       } else if (game.flags.get("ep1.opening.version", 0) < 2) {
         game.player.teleport(w.brain.position.clone());
@@ -530,7 +530,7 @@ async function run() {
           h.brain.position.copyFrom(game.player.feet);
           h.brain.position.y = 0;
           sessionStorage.setItem("journey-hunt-caught", "1");
-          await button("Retry checkpoint");
+          await button("Try again");
           return;
         } else if (game.flags.get("ep1.opening.version", 0) < 2) {
           h.brain.position.copyFrom(game.player.feet);
@@ -640,12 +640,12 @@ async function run() {
     assert(!game.inventory.has("bronze_token"), "seal consumes token");
     await wait(() => act.resolution.active, "dawn begins");
     await button("Wait for Vuthy");
+    await button("Fold the note");
     await button("Leave him a page");
-    await button("Sit down by the coffin");
-    await button("Unfold the map");
+    await button("Open the map");
     await button("Close the map");
-    await button("Open the sketchbook");
-    await button("View credits");
+    await button("Open the notebook");
+    await button("See credits");
     await wait(() => !saves.saving, "completion archive");
     const end = (await saves.load("episode1")).save;
     assert(

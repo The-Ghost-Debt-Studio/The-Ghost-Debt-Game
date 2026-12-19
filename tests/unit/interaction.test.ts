@@ -297,3 +297,38 @@ it("keeps a tiny pickup in focus when the aim drifts just off its edge", () => {
   settle();
   expect(interaction.focus).toBe("pin");
 });
+
+it("lets an altar key recess capture aim cleanly above a completed offering tray while outlining only the key", () => {
+  const { scene, camera, interaction, settle } = setup();
+  const tray = CreateBox("betel_tray", { width: 0.4, height: 0.05, depth: 0.4 }, scene);
+  tray.position.set(0, -0.36, 1.0);
+  tray.computeWorldMatrix(true);
+
+  const recess = CreateBox("key_recess_shadow", { width: 0.46, height: 0.18, depth: 0.01 }, scene);
+  recess.position.set(0, 0, 1.25);
+  recess.computeWorldMatrix(true);
+
+  const key = CreateBox("sok_desk_key", { width: 0.1, height: 0.02, depth: 0.006 }, scene);
+  key.position.set(0, 0, 1.23);
+  key.computeWorldMatrix(true);
+
+  interaction.add("interact_altar", tray);
+  interaction.add("interact_desk_key", [key, recess], [key]);
+
+  // Aim inside the open recess, below and right of the thin key shaft (missing the key mesh itself).
+  camera.setTarget(new Vector3(0.14, -0.05, 1.25));
+  camera.computeWorldMatrix();
+  settle();
+
+  expect(interaction.focus).toBe("interact_desk_key");
+  expect(interaction.use()).toBe("interact_desk_key");
+  expect(key.edgesRenderer?.isEnabled).toBe(true);
+  expect(recess.edgesRenderer).toBeNull();
+
+  // Looking directly down at the offering tray still focuses the tray cleanly.
+  camera.setTarget(tray.position);
+  camera.computeWorldMatrix();
+  settle();
+
+  expect(interaction.focus).toBe("interact_altar");
+});

@@ -206,12 +206,16 @@ export class KrasueObstacles {
     );
     this.pathWardPost.rotation.y = 0.35;
 
-    // 3. West Barn Doorway Threshold Post + Grounded Crossed Thorny Bamboo Barrier (barn deck y = 1.2 m)
+    // 3. West Barn Entrance Ward Post + Grounded Crossed Thorny Bamboo Barrier (planted in mud beside ramp)
     const barnPostPos = KRASUE_BARN_AMBUSH.wardPostSpot;
-    const barnPost = this.buildWardPost(scene, "interact_barn_thorn_post", 1.22, false, 811);
+    const barnPost = this.buildWardPost(scene, "interact_barn_thorn_post", 1.32, true, 811);
     this.barnWardPost = barnPost.root;
     this.barnPlantedThorns = barnPost.planted;
-    this.barnWardPost.position.copyFrom(barnPostPos);
+    this.barnWardPost.position.set(
+      barnPostPos.x,
+      groundAt(barnPostPos.x, barnPostPos.z),
+      barnPostPos.z,
+    );
     this.barnWardPost.rotation.y = Math.PI * 0.5;
 
     // Restore persistent save flags

@@ -246,7 +246,7 @@ export class WhisperingPagoda {
       if (this.busy || g.cutscene || !this.allowed(id)) return;
       void this.use(id).catch((error) => {
         console.error("[Episode 2]", error);
-        void g.subtitles.say("Sora", "The page is still here. Try the interaction again.", 4);
+        void g.subtitles.say("Sora", "The page is still here. Try again.", 4);
       });
     });
     g.bus.on("interact:focus", ({ id }) => this.focus(id));
@@ -365,7 +365,7 @@ export class WhisperingPagoda {
       this.memoryLook();
       if (!g.flags.get("ep2.cinematic.harvest", false)) await this.playHarvest();
       else this.cinematics.setMemory("famine");
-      this.message("Chea", "No grain left. No medicine. The shrine is ahead.");
+      this.message("Chea", "No rice left. No medicine. The shrine is ahead.");
     } else if (this.progress.stage === "escape") {
       await this.playCollapse();
       this.startEscape();
@@ -374,7 +374,7 @@ export class WhisperingPagoda {
       this.message(
         "Sora",
         this.progress.stage === "arrival"
-          ? "The pagoda. A lamp is still burning in the kuti, to the left."
+          ? "The pagoda. A lamp is still on in Sophal’s room, to the left."
           : "The silver flowers. Four family stupas, four offerings.",
       );
     g.hints.show("ep2.hint.controls", 12);
@@ -429,17 +429,17 @@ export class WhisperingPagoda {
           g.flags.set("ep2.cinematic.sophal", true);
         }
         await this.view.show(
-          "Venerable Sophal",
+          "Monk Sophal",
           [
-            "The white thread lies across his open palm. Four silver flowers mark the family stupas. Oil and matches wait on the table.",
-            "Nothing for the dead is kept here any more, he says. Rice is still left at the village's old spirit house in the grove, beyond the north wall. A lotus grows only in the sunken tank, past the western lanes. Sanctified water stands before the images at the end of the ruined gallery, east beyond the clearing.",
-            "His notebook guidance is now copied into mine: C to crouch, Space to hold breath briefly, G to throw an empty bowl. The kuti is safe.",
+            "The white thread lies in his open hand. Four silver flowers mark the family stupas. Oil and matches are on the table.",
+            "Nothing for the dead is kept here anymore, he says. Rice is at the old spirit house in the grove, past the north wall. A lotus flower grows in the sunken pool, past the west paths. Blessed water is at the end of the broken hallway, east past the clearing.",
+            "His rules are now in my notebook: C to crouch, Space to hold breath, G to throw an empty bowl. This room is safe.",
           ],
-          ["Receive the white thread"],
+          ["Take the white thread"],
         );
         p.meetMonk();
         g.flags.set("ep2.checkpoint", "CP1");
-        await this.persist("Pagoda · Sophal’s kuti");
+        await this.persist("Pagoda · Sophal’s room");
       });
       this.sync();
       return;
@@ -451,8 +451,8 @@ export class WhisperingPagoda {
         await this.view.show(
           "Sophal’s table",
           [
-            "A tin of kerosene and a dry matchbox. Take what you need.",
-            "F lights or extinguishes the lamp. X slides its shutter without using a match. R refills the tank.",
+            "A can of oil and a dry matchbox. Take what you need.",
+            "Press F to turn the lamp on or off. Press X to close the cover without using a match. Press R to refill oil.",
           ],
           ["Close the matchbox"],
         );
@@ -476,12 +476,12 @@ export class WhisperingPagoda {
         this.message(
           "Sora",
           item === "rice"
-            ? "Two portions of rice. Chea, and Kanha."
+            ? "Two bowls of rice. For Chea and Kanha."
             : item === "lotus"
-              ? "A lotus bud. For the one who tended the pond."
+              ? "A lotus flower. For the woman who cared for the pond."
               : item === "water"
-                ? "Sanctified water. For Chhun."
-                : "Empty bowls. I will leave the rice for the dead.",
+                ? "Blessed water. For Chhun."
+                : "Empty bowls. I will save the rice for the dead.",
         );
         await this.saveProgress();
         this.sync();
@@ -499,18 +499,15 @@ export class WhisperingPagoda {
         if (p.offered(ancestor.id)) {
           await this.view.show(
             ancestor.name,
-            [ancestor.inscription, "The offering rests undisturbed."],
-            ["Leave it in peace"],
+            [ancestor.inscription, "The offering is already there."],
+            ["Leave in peace"],
           );
           return;
         }
         const choice = await this.view.show(
           ancestor.name,
-          [
-            ancestor.inscription,
-            "The silver five-petalled flower matches the emblem in Sok’s journal.",
-          ],
-          ["Offer rice balls", "Offer a lotus bud", "Offer sanctified water", "Leave the stupa"],
+          [ancestor.inscription, "The silver five-petal flower matches the sign in Sok’s journal."],
+          ["Give rice balls", "Give lotus flower", "Give blessed water", "Leave"],
         );
         if (choice === 3) return;
         const result = p.offer(ancestor.id, (["rice", "lotus", "water"] as const)[choice]);
@@ -519,16 +516,16 @@ export class WhisperingPagoda {
             ancestor.name,
             [
               result === "wrong"
-                ? "The inscription remembers a different kindness. I should keep this offering."
+                ? "The writing talks about a different gift. I should keep this offering."
                 : result === "missing"
-                  ? "I have not gathered that offering yet. The trays stand along the garden’s outer paths."
-                  : "The offering is already placed.",
+                  ? "I do not have that offering yet. Look along the outer paths of the garden."
+                  : "I already left an offering here.",
             ],
-            ["Read the inscription again"],
+            ["Read the stone again"],
           );
           return;
         }
-        await this.persist("Pagoda · Sophal’s kuti");
+        await this.persist("Pagoda · Sophal’s room");
         this.hear(ancestor, 0.7);
       });
       this.sync();
@@ -538,12 +535,12 @@ export class WhisperingPagoda {
       g.flags.set("ep2.verse.read", true);
       await this.dialog(() =>
         this.view.show(
-          "The bell verse",
+          "The bell clue",
           [
-            "First the deepest voice calls the earth. Then the smallest voice calls the sky. Last the middle voice carries us home.",
-            "The bells are large, small, and middle in that order. Their sound will carry across the garden.",
+            "First the biggest bell calls the earth. Then the smallest bell calls the sky. Last the middle bell brings us home.",
+            "Ring the bells in this order: large, small, middle. The sound will reach across the garden.",
           ],
-          ["Remember the verse"],
+          ["Remember this"],
         ),
       );
       return;
@@ -553,7 +550,7 @@ export class WhisperingPagoda {
       this.sounds.ring(bell);
       const open = p.ring(bell);
       this.hear({ x: 19.4, z: 9 }, 1.4);
-      this.message("Sora", open ? "The chains have fallen." : "The bronze is still ringing.");
+      this.message("Sora", open ? "The chains dropped!" : "The bell is still ringing.");
       await this.saveProgress();
       this.sync();
       return;
@@ -563,7 +560,7 @@ export class WhisperingPagoda {
       if (!(note in NOTES)) return;
       await this.dialog(async () => {
         if (!p.read(note)) return;
-        await this.view.show(NOTES[note].title, [NOTES[note].text], ["Copy into the sketchbook"]);
+        await this.view.show(NOTES[note].title, [NOTES[note].text], ["Save to notebook"]);
         await this.persist();
       });
       return;
@@ -572,7 +569,7 @@ export class WhisperingPagoda {
       if (p.offerings < 4) {
         this.message(
           "Sora",
-          `${p.offerings} of the four flowers answer. The others are still dark.`,
+          `${p.offerings} of the four flowers are lit. The others are still dark.`,
         );
         return;
       }
@@ -582,7 +579,7 @@ export class WhisperingPagoda {
         await this.persist("Pagoda · Library bridge");
       });
       this.sync();
-      this.message("Sora", "Four offerings. The bronze lock has opened.");
+      this.message("Sora", "Four offerings. The bronze lock opened.");
       return;
     }
     if (id.startsWith("interact_mirror_")) {
@@ -591,7 +588,7 @@ export class WhisperingPagoda {
       if (turn < 0) return;
       this.message(
         "Sora",
-        `Mirror ${index + 1}: ${turn} quarter turns. ${p.mirrorsAligned ? "The moonlight reaches the silver lock." : "The silver line catches the moonlight."}`,
+        `Mirror ${index + 1}: ${turn} turns. ${p.mirrorsAligned ? "The moonlight hits the silver lock!" : "The silver line catches the moonlight."}`,
       );
       await this.saveProgress();
       this.sync();
@@ -601,7 +598,7 @@ export class WhisperingPagoda {
       if (!p.mirrorsAligned) {
         this.message(
           "Sora",
-          "The cabinet stays locked. Three mirrors must carry the moonlight here.",
+          "The cabinet is still locked. The three mirrors must shine the moonlight here.",
         );
         return;
       }
@@ -610,11 +607,11 @@ export class WhisperingPagoda {
         g.flags.set("ep2.checkpoint", "CP3");
         await this.persist("Memory · The forest shrine");
         await this.view.show(
-          "The family record",
+          "The family paper",
           [
-            "The silver lock lifts. Inside lie Chea’s record and his betel box, still heavy with earth.",
-            "“A harvest. Laughter beside the fire. My children dancing. And then…”",
-            "The page smells of smoke. The room is gone.",
+            "The silver lock opens. Inside are Chea’s papers and his betel box, still heavy with dirt.",
+            "“A good harvest. Laughing by the fire. My children dancing. And then…”",
+            "The page smells like smoke. The room disappears.",
           ],
           ["Enter Chea’s memory"],
         );
@@ -629,7 +626,7 @@ export class WhisperingPagoda {
         g.flags.set("ep2.cinematic.harvest", true);
         await this.persist("Memory · The forest shrine");
       });
-      this.message("Chea", "No grain left. No medicine. The shrine is ahead.");
+      this.message("Chea", "No rice left. No medicine. The shrine is ahead.");
       return;
     }
     if (id === "interact_memory_shrine") {
@@ -637,15 +634,15 @@ export class WhisperingPagoda {
         this.view.hide();
         await this.cinematics.bargain();
         const choice = await this.view.show(
-          "What did you ask for?",
+          "What did you wish for?",
           [
-            "The box weighs almost nothing in my hands. Behind me, the village is hungry.",
-            "A voice like grinding stone: “What do you want, Chea?”",
+            "The box feels light in my hands. Behind me, the village is starving.",
+            "A voice like grinding stone asks: “What do you want, Chea?”",
           ],
           [
-            "Take what you will. Only save my children.",
-            "Give us land and riches, and our line is yours.",
-            "Save my children… and let us never be poor again.",
+            "Take whatever you want. Just save my children.",
+            "Give us land and money, and our family is yours.",
+            "Save my children… and never let us be poor again.",
           ],
         );
         p.remember(choice);
@@ -655,11 +652,11 @@ export class WhisperingPagoda {
           "Chea · 1910",
           [
             choice === 2
-              ? "The memory holds steady. Both wishes. Both spoken beneath the tree."
-              : "The memory flickers. Somewhere between the family’s story and the village’s story, another wish went unspoken.",
-            "The silver box grows heavy. When I lift its lid, it is filled with earth.",
+              ? "The memory stays clear. Both wishes. Both spoken under that tree."
+              : "The memory shakes. Between the family’s story and the village’s story, one wish was left out.",
+            "The silver box turns heavy. When I open the lid, it is full of dirt.",
           ],
-          ["Return to the library"],
+          ["Go back to the library"],
         );
         await g.fade.to(1, 1);
         g.atmosphere.setGrade(PAGODA_GRADE);
@@ -816,7 +813,7 @@ export class WhisperingPagoda {
     at.z = Math.max(-16, Math.min(14, at.z));
     this.hear(at, B.bowlLoudness);
     this.sounds.throw(at);
-    this.message("Sora", "The empty bowl shatters beyond the stupas.");
+    this.message("Sora", "The empty bowl breaks past the stupas.");
     void this.saveProgress();
   }
   private memoryLook(): void {
@@ -856,7 +853,7 @@ export class WhisperingPagoda {
     this.escapeClock.reset();
     this.cinematics.collapse.restoreBroken();
     this.sync();
-    this.message("Sora", "The roof is splitting. Across the bridge. Back to Chea’s stupa.");
+    this.message("Sora", "The roof is breaking! Across the bridge. Back to Chea’s stupa.");
     this.game.atmosphere.scare();
   }
   private async dawnOffering(): Promise<void> {
@@ -873,10 +870,10 @@ export class WhisperingPagoda {
       await this.view.show(
         "4:00 AM · Chea’s stupa",
         [
-          "The bell travels through the mist. I pour the old earth at the foot of the stupa. Sophal’s incense catches.",
-          "Four ancestors. The order is written in the sketchbook: Chea, his wife, Chhun, Kanha.",
+          "The bell rings through the mist. I pour the old dirt at the base of the stupa. Sophal’s incense lights.",
+          "Four family members. The order is in my notebook: Chea, his wife, Chhun, Kanha.",
         ],
-        ["Speak their names"],
+        ["Say their names"],
       );
       const names: string[] = [];
       for (let i = 0; i < 4; i++) {
@@ -884,7 +881,7 @@ export class WhisperingPagoda {
         const answer = await this.view.show(
           "The dawn offering",
           [
-            `Name ${i + 1} of four. ${names.length ? "Remembered: " + names.map((id) => ANCESTORS.find((a) => a.id === id)!.name).join(", ") : "Begin with the one who made the bargain."}`,
+            `Name ${i + 1} of four. ${names.length ? "Named so far: " + names.map((id) => ANCESTORS.find((a) => a.id === id)!.name).join(", ") : "Start with the one who made the promise."}`,
           ],
           choices.map((a) => a.name),
         );
@@ -892,11 +889,11 @@ export class WhisperingPagoda {
       }
       if (!p.finish(names)) {
         await this.view.show(
-          "The silver holds",
+          "The silver stays shut",
           [
-            "The names have fallen out of order. The inscription and the sketchbook remember them. The earth is still here; I can begin again.",
+            "The names were in the wrong order. Check the stupas and the notebook. The dirt is still here; I can try again.",
           ],
-          ["Return to the stupa"],
+          ["Back to the stupa"],
         );
         return;
       }
@@ -921,11 +918,11 @@ export class WhisperingPagoda {
       await this.view.show(
         "The second seal",
         [
-          "The silver inlay comes loose in my hand. The hungry spirits withdraw between the ash stupas.",
-          "A photograph slips from the box’s lining. Tonle Sap clinic, 1920. Uncle Sok stands in a physician’s white coat. Beside him is my mother. She is pregnant.",
-          "Blood seeps from the photograph onto the map. The second mark darkens. I fill the fourth circle.",
+          "The silver piece comes loose in my hand. The hungry spirits fade away among the stupas.",
+          "A photo slips out from inside the box. Tonle Sap clinic, 1920. Uncle Sok stands in a doctor’s white coat. Beside him is my mother. She is having a baby.",
+          "Blood spreads from the photo onto the map. The second mark turns dark. I fill in the fourth circle.",
         ],
-        ["Three nights remain"],
+        ["Three nights left"],
       );
       while (true) {
         const action = await this.view.show(
@@ -933,12 +930,12 @@ export class WhisperingPagoda {
           [
             "Episode 2 · The Whispering Pagoda",
             "Second seal broken · Night 4 of 7",
-            `Lore found: ${p.lore.length} / 5 · Respect carried forward: ${g.flags.get("series.respect", 0)}`,
-            "The silver inlay and Sophal’s white thread are saved for the last night.",
+            `Notes found: ${p.lore.length} / 5 · Respect saved: ${g.flags.get("series.respect", 0)}`,
+            "The silver piece and Sophal’s white thread are saved for the last night.",
             "Next: Episode 3 · The Drowned Village",
-            "Created by Rithy Bondeth. Babylon.js · Havok. Full third-party credits are on the title screen.",
+            "Created by Rithy Bondeth. Babylon.js · Havok. Full credits are on the title screen.",
           ],
-          ["Continue to Episode 3", "Return to title", "Export completion save"],
+          ["Continue to Episode 3", "Back to title", "Export save code"],
         );
         if (action === 0) {
           await g.saves.save("episode2", this.capture());
@@ -999,11 +996,11 @@ export class WhisperingPagoda {
       },
       async () => {
         await this.view.show(
-          "The page could not be saved",
+          "Could not save this page",
           [
-            "Your progress is still here. Free browser storage, then retry. Your Episode 1 archive is kept separately.",
+            "Your game is still here. Clear some browser storage, then try again. Your Episode 1 save is kept separately.",
           ],
-          ["Retry save"],
+          ["Try saving again"],
         );
         this.view.hide();
       },
@@ -1126,7 +1123,7 @@ export class WhisperingPagoda {
     b.mode = "rush";
     this.apparition.grabSting();
     this.sounds.crack(new Vector3(b.position.x, 1.5, b.position.z));
-    this.sounds.scare(0.8);
+    this.sounds.caught();
     g.atmosphere.scare();
   }
   private holdGrab(dt: number): void {
@@ -1319,7 +1316,7 @@ export class WhisperingPagoda {
       if (this.breath.update(simDt, g.input.isHeld("Space"))) {
         this.hear(g.player.feet, 1.3);
         this.sounds.gasp(g.player.feet);
-        this.message("Sora", "I held it too long.");
+        this.message("Sora", "I held my breath too long.");
       }
       this.breathClock += simDt;
       if (this.breathClock > B.breathingInterval) {
@@ -1348,8 +1345,8 @@ export class WhisperingPagoda {
         this.message(
           "Sora",
           warning === 12
-            ? "It will not hold. Chea’s stupa, on the west side."
-            : "The bridge is coming apart behind me. Keep moving.",
+            ? "It is about to fall! Get to Chea’s stupa, on the west side."
+            : "The bridge is breaking behind me! Keep running!",
         );
       }
       this.guardian.root.position.set(0, 1.32, -35);
@@ -1373,7 +1370,7 @@ export class WhisperingPagoda {
         this.sync();
         this.sounds.dawn();
         void this.dialog(() => this.persist("Pagoda · Dawn offering"));
-        this.message("Sora", "The bell. Four o’clock. I must return the earth.");
+        this.message("Sora", "The bell. Four o’clock. I have to give the dirt back.");
       }
     }
   }

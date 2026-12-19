@@ -20,6 +20,8 @@ import { mergeStaticMeshes } from "@/render/staticBatcher";
 import { seededRandom } from "@/audio/synth";
 import { StudioBrandLibrary } from "./StudioKhmerLabels";
 import { StudioKhmerProps } from "./StudioKhmerProps";
+import { upgradeStudioLamps } from "./StudioLampUpgrades";
+import { buildPorcelainTeaSetMeshes, createPorcelainTeaMaterials } from "../shared/PorcelainTeaSet";
 
 /** Close-range studio craftsmanship. Existing anchors, colliders and story IDs remain authoritative. */
 export class StudioDetails {
@@ -81,6 +83,7 @@ export class StudioDetails {
     this.ceramic.clearCoat.roughness = 0.14;
     this.brands = new StudioBrandLibrary(this.scene);
     this.enhanceStudioMaterials();
+    upgradeStudioLamps(this.scene, this.braidedTex, this.braidedBump);
     const khmerProps = new StudioKhmerProps(this.scene, this.brands);
     this.staticMeshes.push(...khmerProps.staticMeshes);
     this.buildPhone(this.anchor(area, "interact_telephone"));
@@ -220,6 +223,11 @@ export class StudioDetails {
           mat.bumpTexture = leatherBump;
           mat.bumpTexture.level = 0.18;
         }
+      } else if (/^M_studio_limewash/.test(n)) {
+        // Keep aged limewash plaster authentically matte so close wall sconces cast a smooth glow
+        // without greasy specular blotches on the render.
+        mat.roughness = Math.max(mat.roughness ?? 0.9, 0.92);
+        mat.specularIntensity = 0.22;
       } else if (
         // 6. Woven fabrics (krama, sampot, linen, rug, towels) — soft grazing-angle velvet sheen.
         /sampot|krama|M_linen|M_rug|towel_cotton|umbrella_cloth|mosquito_net/i.test(n)
@@ -1311,24 +1319,18 @@ export class StudioDetails {
       darkWoodMat,
       0.16,
     );
-    this.cylinder(
-      root,
-      "downstairs_teapot",
-      0.125,
-      0.11,
-      [tblX - 0.08, floorY + tblH + 0.072, tblZ + 0.04],
-      this.ceramic,
-      0.08,
-    );
-    this.cylinder(
-      root,
-      "downstairs_teacup",
-      0.058,
-      0.05,
-      [tblX + 0.14, floorY + tblH + 0.042, tblZ - 0.08],
-      this.ceramic,
-      0.068,
-    );
+    const downTeaMats = createPorcelainTeaMaterials(this.scene, "M_downstairs_tea", 8);
+    const downTea = buildPorcelainTeaSetMeshes(this.scene, "downstairs_tea_set", downTeaMats, {
+      potAt: new Vector3(tblX - 0.08, floorY + tblH + 0.017, tblZ + 0.04),
+      potHeading: 0.4,
+      potScale: 0.98,
+      seed: 4.2,
+      cups: [{ at: new Vector3(tblX + 0.14, floorY + tblH + 0.017, tblZ - 0.08), filled: true }],
+    });
+    for (const m of downTea) {
+      m.parent = root;
+      this.staticMeshes.push(m);
+    }
     const chX = -2.22;
     const chZ = -11.55;
     const chair = new TransformNode("downstairs_parlor_chair", this.scene);

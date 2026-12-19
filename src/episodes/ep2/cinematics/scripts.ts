@@ -1,58 +1,52 @@
 import { dialogueScript, type CinematicScript } from "@/shared/cinematics/timeline";
-export const SOPHAL_SCENE = dialogueScript("ep2-sophal", "Sophal’s kuti", [
+export const SOPHAL_SCENE = dialogueScript("ep2-sophal", "Sophal’s room", [
   ["Sora", "Sok’s map led me here. You kept my great-grandfather’s box."],
-  [
-    "Venerable Sophal",
-    "Yay Mey brought it in 1912. The guardian had returned it, filled with earth.",
-  ],
-  [
-    "Venerable Sophal",
-    "That was the sign that the offering was accepted. Sok asked for it last year. I refused him.",
-  ],
+  ["Monk Sophal", "Yay Mey brought it in 1912. The spirit gave it back full of dirt."],
+  ["Monk Sophal", "That meant the deal was accepted. Sok asked for it last year. I told him no."],
   ["Sora", "And tonight?"],
   [
-    "Venerable Sophal",
-    "Tonight it belongs to the one who is named. Only the named can break a seal.",
+    "Monk Sophal",
+    "Tonight it belongs to the named person. Only the named person can break a seal.",
   ],
   [
-    "Venerable Sophal",
-    "The guardian weighs the truth above everything. Remember that when the old story returns.",
+    "Monk Sophal",
+    "The spirit cares about the truth most of all. Remember that when the old memory returns.",
   ],
   [
-    "Venerable Sophal",
-    "The hungry have no sight. They listen to the leaves under your feet, and to your breath.",
+    "Monk Sophal",
+    "The hungry dead cannot see. They listen to dry leaves under your feet, and to your breath.",
   ],
   [
-    "Venerable Sophal",
-    "Crouch on the moss. Hold your breath only a little while. The shutter closes without a match.",
+    "Monk Sophal",
+    "Crouch on the moss. Hold your breath only for a short time. The lamp cover closes without using a match.",
   ],
   [
-    "Venerable Sophal",
-    "Find the four silver flowers. Feed your family’s dead. Keep the rice for them.",
+    "Monk Sophal",
+    "Find the four silver flowers. Leave food for your family’s dead. Save the rice for them.",
   ],
   [
-    "Venerable Sophal",
-    "The empty bowls can draw the hungry away. There is oil at my table. Rest here when you need to.",
+    "Monk Sophal",
+    "Throw empty bowls to lead the hungry dead away. There is oil on my table. Rest here when you need to.",
   ],
-  ["Venerable Sophal", "Take this thread. Keep it. You will need it when the last night comes."],
+  ["Monk Sophal", "Take this thread. Keep it safe. You will need it on the last night."],
 ]);
 export const HARVEST_SCENE: CinematicScript = {
   id: "ep2-harvest",
   title: "The harvest · 1909",
   duration: 24,
   cues: [
-    { at: 1, duration: 5, speaker: "Chea", text: "Before the hunger, there was this." },
+    { at: 1, duration: 5, speaker: "Chea", text: "Before the hunger came, we had this." },
     {
       at: 8,
       duration: 6,
       speaker: "Chea",
-      text: "The harvest was in. My children would not come away from the fire.",
+      text: "The rice was picked. My children laughed by the fire.",
     },
     {
       at: 17,
       duration: 5.5,
       speaker: "Chea",
-      text: "I thought that a full granary meant we were safe.",
+      text: "I thought a full rice barn meant we were safe.",
     },
   ],
 };
@@ -61,18 +55,18 @@ export const FAMINE_SCENE: CinematicScript = {
   title: "The same village · 1910",
   duration: 14,
   cues: [
-    { at: 1, duration: 5, speaker: "Chea", text: "One season. That was all it took." },
+    { at: 1, duration: 5, speaker: "Chea", text: "One bad season. That was all it took." },
     {
       at: 7,
       duration: 6,
       speaker: "Chea",
-      text: "No grain. No medicine. The coughing did not stop when the sun came up.",
+      text: "No rice. No medicine. The coughing did not stop when the sun came up.",
     },
   ],
 };
 export const BARGAIN_SCENE = dialogueScript("ep2-bargain", "The forest shrine · 1910", [
-  ["Chea", "My hands are shaking. The silver is all I have left."],
-  ["The guardian", "What do you want, Chea?"],
+  ["Chea", "My hands are shaking. This silver box is all I have left."],
+  ["The Spirit", "What do you want, Chea?"],
 ]);
 export const COLLAPSE_SCENE: CinematicScript = {
   id: "ep2-collapse",
@@ -84,7 +78,7 @@ export const COLLAPSE_SCENE: CinematicScript = {
       at: 4,
       duration: 3.6,
       speaker: "Sora",
-      text: "The roof is splitting. Across the bridge. Back to Chea’s stupa.",
+      text: "The roof is breaking! Across the bridge. Back to Chea’s stupa.",
     },
   ],
 };
@@ -93,18 +87,18 @@ export const DAWN_SCENE: CinematicScript = {
   title: "The dawn offering · 4:00 AM",
   duration: 14,
   cues: [
-    { at: 1, duration: 4, speaker: "Sora", text: "The earth goes back to you." },
+    { at: 1, duration: 4, speaker: "Sora", text: "I give the dirt back to you." },
     {
       at: 6,
       duration: 6.5,
       speaker: "Sora",
-      text: "I will not leave your names buried with the bargain.",
+      text: "I will not leave your names buried with that promise.",
     },
   ],
 };
-export const PHOTO_SCENE = dialogueScript("ep2-photograph", "The lining of the box", [
-  ["Sora", "Uncle Sok. In a physician’s coat."],
+export const PHOTO_SCENE = dialogueScript("ep2-photograph", "Inside the box", [
+  ["Sora", "Uncle Sok. Wearing a doctor’s white coat."],
   ["Sora", "Tonle Sap clinic. Nineteen twenty."],
   ["Sora", "Mother? You were…"],
-  ["Sora", "The second mark. Three nights remain."],
+  ["Sora", "The second mark. Three nights left."],
 ]);

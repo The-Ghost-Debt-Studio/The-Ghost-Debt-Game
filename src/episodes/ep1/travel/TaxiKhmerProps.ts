@@ -28,13 +28,12 @@ export interface TaxiKhmerPropsResult {
 
 /**
  * Upgrades the Driving (Taxi) scene with authentic 1990s–2000s Cambodian and
- * non-Thai regional product packaging across the Citroën Rosalie cabin and
- * roadside shop newspapers.
+ * non-Thai regional product packaging across the Citroën Rosalie cabin. (The roadside
+ * shops wear the village's: taxiVillageShops.ts.)
  *
  * - Material swaps:
  *   - `M_cab_aged_newspaper` → Rasmei Kampuchea newspaper front page
  *   - `M_cab_aged_map` → 1997 Cambodia road map
- *   - `M_taxi_shop_news` → Koh Santepheap newspaper
  * - Multi-part cabin props (zero clipping with windscreen or Sora's sightline):
  *   - Taximeter top (passenger side, right in Sora's view): State Express 555
  *     cigarette pack + Elephant Safety Matches box
@@ -75,11 +74,6 @@ export function buildTaxiKhmerProps(scene: Scene, maxLightsCabin = 6): TaxiKhmer
   swap("M_cab_aged_map", villageBrandTextureUrl("cambodia_1997_map"), {
     albedoColor: new Color3(0.88, 0.84, 0.76),
     roughness: 0.86,
-    defaultInvertY: false,
-  });
-  swap("M_taxi_shop_news", studioBrandTextureUrl("koh_newspaper"), {
-    albedoColor: new Color3(0.82, 0.78, 0.7),
-    roughness: 0.9,
     defaultInvertY: false,
   });
 

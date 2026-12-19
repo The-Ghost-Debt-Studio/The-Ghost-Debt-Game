@@ -1,8 +1,9 @@
+import { LETTERS } from "@/episodes/ep1/data/letters";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Game } from "@/core/Game";
 import type { Area } from "@/core/areaLoader";
-import { boardCreak, seededRandom, wetStep } from "@/audio/synth";
+import { boardCreak, seededRandom } from "@/audio/synth";
 import { newGameSave } from "@/systems/saves/SaveData";
 import type { SaveData } from "@/systems/saves/SaveData";
 import {
@@ -10,8 +11,8 @@ import {
   ARRIVAL,
   ARRIVAL_CLOSING,
   ARRIVAL_CLOSING_REPLY,
-  ARRIVAL_NOTE,
   TENT_FLAME_MESH,
+  seesVillageRoadOrShop,
 } from "../data/arrival";
 import { language } from "@/data/strings";
 import { storyClock } from "@/ui/html/StoryUi";
@@ -31,6 +32,7 @@ import { DocumentReader } from "@/ui/html/DocumentReader";
 import { BLESSED_MATCHES } from "../data/betel";
 import { phoneRing, lineStatic, pickUp } from "../audio/prologueSounds";
 import { PhoneBell } from "../audio/PhoneBell";
+import type { DawnPhone } from "../resolution/DawnResolution";
 import { ep1AudioUrls } from "../audio/VillageAudio";
 import { checkpointLocation } from "@/systems/saves/Checkpoints";
 import { inFuneralRoom, inHall } from "../data/funeral";
@@ -42,7 +44,7 @@ export const CP2_FEET = inHall(0, 0, -2);
 export class ActOneBeats {
   readonly progress: VigilProgress;
   readonly arrival: ArrivalProgress;
-  private readonly note = new DocumentReader(ARRIVAL_NOTE, "Yay Mey’s instructions");
+  private readonly note = new DocumentReader(LETTERS.arrival.pages, LETTERS.arrival.label);
   private bell = new PhoneBell(null);
   /**
    * After the footsteps cross the floor above the funeral (A2-01), the telephone up in the
@@ -53,10 +55,11 @@ export class ActOneBeats {
   private lateCallIn = -1;
   private line: StaticSound | null = null;
   private phoneClick: StaticSound | null = null;
+  private ring: StaticSound | null = null;
   private readonly sok: VillageDoor;
   private readonly shed: VillageDoor;
   private readonly flames;
-  private readonly steps: StaticSound[] = [];
+  private upstairsApproach: StaticSound | null = null;
   private gust: StaticSound | null = null;
   private creak: StaticSound | null = null;
   private started = false;
@@ -67,6 +70,8 @@ export class ActOneBeats {
   private nextStep = 0;
   private playTime = 0;
   private courtyardBeatRemaining = 0;
+  private pendingRoadVoice = false;
+  private roadVoiceStartYaw = 0;
   private readonly entries: string[] = [];
 
   constructor(
@@ -111,16 +116,13 @@ export class ActOneBeats {
     if (!audio || this.game.scene.isDisposed) return;
     const rate = audio.context.sampleRate;
     const at = this.sok.marker.position;
-    const [recRing, recCreak, recStep1, recStep2, recStep3] = await Promise.all([
+    const [recRing, recCreak, recApproach] = await Promise.all([
       audio.load(ep1AudioUrls("sfx_ep1_studio_phone_ring")),
-      audio.load(ep1AudioUrls("sfx_ep1_house_creak_1")),
-      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_wood_1")),
-      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_wood_2")),
-      audio.load(ep1AudioUrls("sfx_ep1_ghost_step_wood_3")),
+      audio.load(ep1AudioUrls("sfx_ep1_house_wood_haunt_4")),
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_steps_house")),
     ]);
     if (this.game.scene.isDisposed) return;
     const yieldSlice = () => new Promise<void>((r) => setTimeout(r, 0));
-    const stepClips = [recStep1, recStep2, recStep3];
     const lineBuf = audio.buffer(lineStatic(rate, seededRandom(97)), rate);
     const clickBuf = audio.buffer(pickUp(rate, seededRandom(98)), rate);
     await yieldSlice();
@@ -128,7 +130,7 @@ export class ActOneBeats {
     const gustBuf = audio.buffer(coldGust(rate, seededRandom(91)), rate);
     await yieldSlice();
     if (this.game.scene.isDisposed) return;
-    const [ring, line, phoneClick, gust, creak, ...steps] = await Promise.all([
+    const [ring, line, phoneClick, gust, creak, approach] = await Promise.all([
       audio.spatialSound(
         "arrival_phone_ring",
         recRing ?? audio.buffer(phoneRing(rate, seededRandom(96)), rate),
@@ -166,25 +168,26 @@ export class ActOneBeats {
         at,
         { minDistance: 6, volume: 0.72 },
       ),
-      ...stepClips.map((clip, k) =>
-        audio.spatialSound(
-          `upstairs_step_${k}`,
-          clip ?? audio.buffer(wetStep(rate, seededRandom(93 + k)), rate),
-          "threat",
-          at,
-          { panning: "HRTF", minDistance: 7, volume: 0.88 },
-        ),
-      ),
+      recApproach
+        ? audio.spatialSound("upstairs_approach", recApproach, "threat", at, {
+            panning: "HRTF",
+            minDistance: 7.5,
+            maxDistance: 32,
+            rolloffFactor: 0.85,
+            volume: 0.9,
+          })
+        : Promise.resolve(null),
     ]);
     if (this.game.scene.isDisposed) return;
     this.bell.stop();
+    this.ring = ring;
     this.bell = new PhoneBell(ring);
     this.lateCall = new PhoneBell(ring, 4, Number.POSITIVE_INFINITY);
     this.line = line;
     this.phoneClick = phoneClick;
     this.gust = gust;
     this.creak = creak;
-    this.steps.push(...steps);
+    this.upstairsApproach = approach;
     if (this.wantBell && !this.arrival.called && !this.busy && this.shouldRingNow()) {
       this.bell.start();
     }
@@ -192,15 +195,15 @@ export class ActOneBeats {
 
   async begin(): Promise<void> {
     this.started = true;
-    // The driver has already left at the end of TaxiRide; let Sora take in the lit, empty roadside shops.
-    // Check a dedicated `roadSpoken` flag so arriving from TaxiRide (which marks `ep1.arrival.road`
-    // for hint/checkpoint continuity) still lets Sora speak her roadside observation once.
+    // The driver has already left at the end of TaxiRide. Sora spawns facing the locked gate;
+    // defer her roadside observation (`E1-A1-01-ROAD`) until she rotates the camera to actually
+    // see the village road or one of the lit roadside shops.
     const onRoad = !this.game.flags.get("ep1.puzzle.gate.open", false);
     if (!this.game.flags.get("ep1.arrival.roadSpoken", false) && onRoad) {
       if (ARRIVAL.road.length) await this.dialogue(ARRIVAL.road);
       this.game.flags.set("ep1.arrival.road", true);
-      this.game.flags.set("ep1.arrival.roadSpoken", true);
-      void this.voice?.say("E1-A1-01-ROAD");
+      this.pendingRoadVoice = true;
+      this.roadVoiceStartYaw = this.game.player.yaw;
     } else if (!this.game.flags.get("ep1.arrival.road", false)) {
       this.game.flags.set("ep1.arrival.road", true);
     }
@@ -261,6 +264,23 @@ export class ActOneBeats {
     if (this.lateCall.active && this.lateCall.done) this.lateCall.stop();
     const game = this.game;
     const feet = game.player.feet;
+    if (this.pendingRoadVoice) {
+      if (
+        game.flags.get("ep1.arrival.roadSpoken", false) ||
+        game.flags.get("ep1.puzzle.gate.open", false) ||
+        feet.z < 36
+      ) {
+        this.pendingRoadVoice = false;
+      } else if (
+        !game.cutscene &&
+        !this.busy &&
+        seesVillageRoadOrShop(feet, game.player.yaw, game.player.pitch, this.roadVoiceStartYaw)
+      ) {
+        this.pendingRoadVoice = false;
+        game.flags.set("ep1.arrival.roadSpoken", true);
+        void this.voice?.say("E1-A1-01-ROAD");
+      }
+    }
     this.arrivalModels.updateTelephoneCord(game.hands.phoneCordPoint);
     // A1-02: first view of the family house and funeral tent.
     if (
@@ -292,7 +312,7 @@ export class ActOneBeats {
       }
     if (this.entries.length && game.sketchbook && !game.sketchbook.isBusy && !game.cutscene) {
       const entry = this.entries.shift() as string;
-      if (!game.sketchbook.written.has(entry)) game.sketchbook.write(entry);
+      if (!game.sketchbook.written.has(entry)) game.sketchbook.record(entry);
     }
     if (this.opening >= 0) this.updateOpening(dt);
     else if (
@@ -362,6 +382,36 @@ export class ActOneBeats {
       this.game.hands.holdPhone(false);
       this.busy = false;
     }
+  }
+
+  /**
+   * The hall telephone at dawn, worked by the ending (DawnResolution): it rings through the
+   * empty house, Sora lifts it, and the line dies in her hand.
+   */
+  readonly dawnPhone: DawnPhone = {
+    ring: () => this.ring?.play(),
+    lift: () => {
+      this.ring?.stop();
+      this.arrivalModels.receiver.setEnabled(false);
+      this.game.hands.holdPhone(true);
+      this.phoneClick?.play();
+      this.line?.play();
+    },
+    goDead: () => {
+      this.line?.stop();
+      this.phoneClick?.play();
+    },
+    hangUp: () => {
+      this.ring?.stop();
+      this.line?.stop();
+      this.arrivalModels.receiver.setEnabled(true);
+      this.game.hands.holdPhone(false);
+    },
+  };
+
+  /** Keeps the cord on the receiver in her hand while only the ending is running. */
+  updateDawnPhone(): void {
+    this.arrivalModels.updateTelephoneCord(this.game.hands.phoneCordPoint);
   }
 
   private readNote(): void {
@@ -453,7 +503,12 @@ export class ActOneBeats {
       return;
     }
     if (id === "interact_door_sok") {
-      if (!game.flags.get("ep1.sok.unlocked", false)) game.hints.show("note.sokLocked", 4);
+      if (!game.flags.get("ep1.sok.unlocked", false)) {
+        game.hints.show(
+          game.inventory.has("sok_study_key") ? "note.sokKeyWait" : "note.sokLocked",
+          4,
+        );
+      }
       return;
     }
     if (id === "interact_thread") {
@@ -514,18 +569,16 @@ export class ActOneBeats {
       for (const flame of this.flames) flame.visibility = 1 - snuff;
     }
     while (this.nextStep < timing.stepTimes.length && t >= timing.stepTimes[this.nextStep]) {
-      // Heavy steps cross the hall's floor right over the funeral (the farmstead house, Nov 22,
-      // 2026): in by the altar's east door and over the coffin towards the front, at floor height.
+      // Her slow steps cross the upstairs floor overhead.
       const k = this.nextStep++;
       const at = new Vector3(-2.4 + k * 0.8, 2.55, -17.2 + k * 0.76);
-      const sound = this.steps[k % Math.max(1, this.steps.length)];
-      if (sound) {
-        sound.spatial.position = at;
-        sound.spatial.update?.();
-        sound.play();
+      if (this.upstairsApproach) {
+        this.upstairsApproach.spatial.position = at;
+        this.upstairsApproach.spatial.update?.();
+        if (k === 0) this.upstairsApproach.play();
       }
       if (k === 0) this.creak?.play();
-      // Let the upstairs footsteps finish first before Sora reacts.
+      // Let the overhead approach pass before Sora reacts.
       if (k === timing.stepTimes.length - 1) {
         void this.voice?.say("E1-A2-01-1", { delaySeconds: 0.7 });
       }
@@ -535,6 +588,8 @@ export class ActOneBeats {
     for (const flame of this.flames) flame.setEnabled(false);
     this.game.flags.set("ep1.checkpoint", "CP2");
     this.game.flags.set("ep1.sok.unlocked", true);
+    // The key from the hall clock has done its work: the study stands open.
+    this.game.inventory.remove("sok_study_key");
     this.sok.open();
     this.game.interaction.remove("interact_door_sok");
     this.game.gated.holdStill = false;
@@ -598,5 +653,58 @@ export class ActOneBeats {
       game.hints.show("note.saveFailed", 6);
     }
     return save;
+  }
+
+  /** Stops transient phone/cutscene audio and re-syncs Act I/II world state on checkpoint retry. */
+  resetForRetry(): void {
+    const game = this.game;
+    this.note.close();
+    this.bell.stop();
+    this.lateCall.stop();
+    this.line?.stop();
+    this.phoneClick?.stop();
+    this.gust?.stop();
+    this.creak?.stop();
+    this.upstairsApproach?.stop();
+
+    this.opening = -1;
+    this.busy = false;
+    this.gustPlayed = false;
+    this.nextStep = 0;
+    this.lateCallIn = -1;
+    this.wantBell = false;
+    this.entries.length = 0;
+    this.progress.restore();
+
+    // Re-sync blessed matches pickup at the altar
+    const matchesTaken = this.arrival.taken;
+    this.arrivalModels.matches.setEnabled(!matchesTaken);
+    game.interaction.remove("interact_blessed_matches");
+    if (!matchesTaken) game.interaction.add("interact_blessed_matches", this.arrivalModels.matches);
+
+    // Re-sync Act II hanging lamps, tent flames, and ambient dog hush
+    const actTwo = game.flags.get("ep1.act2.started", false);
+    this.lights.hangingLevel = actTwo ? 0 : 1;
+    for (const flame of this.flames) {
+      flame.setEnabled(!actTwo);
+      flame.visibility = actTwo ? 0 : 1;
+    }
+    this.night.threatSilence = actTwo ? 1 : 0;
+    if (actTwo) {
+      this.sok.open(true);
+      game.interaction.remove("interact_door_sok");
+    }
+    if (game.flags.get("ep1.shed.opened", false)) {
+      this.shed.open(true);
+      game.interaction.remove("interact_shed_door");
+    }
+    for (const id of ["interact_land_deed", "interact_kanha_photo"]) {
+      const marker = this.area.level.interactables.find((m) => m.name === id);
+      if (!marker) continue;
+      const taken = game.flags.get(`ep1.pickup.${id}`, false);
+      marker.node.setEnabled(!taken);
+      game.interaction.remove(id);
+      if (!taken) game.interaction.add(id, marker.node);
+    }
   }
 }

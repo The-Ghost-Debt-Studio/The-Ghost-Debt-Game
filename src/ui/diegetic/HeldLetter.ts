@@ -12,6 +12,16 @@ import { seeded } from "./drawings";
 import { fitTextureHeight, projectedHeightPx } from "./textureFit";
 import { wrapText as wrapWords } from "./pageLayout";
 import type { HandStyle } from "./handwriting";
+import {
+  LETTER_ART,
+  LETTER_PAPERS,
+  LETTER_PAPER_IDS,
+  letterPaperUrl,
+  type LetterArtId,
+  type LetterPaper,
+  type LetterPaperId,
+} from "@/shared/letterPapers";
+import { artImage, loadPaper, paperImage, paperReady } from "./paperStock";
 import { inkLayer, paperFormation, paperTooth, soakInk, type InkSoak } from "./paperSurface";
 
 /** Physical colonial correspondence sheet dimensions (metres, portrait). */
@@ -31,6 +41,10 @@ export interface LetterPageData {
   continued?: boolean;
   /** The text goes on overleaf: no sign-off here. */
   more?: boolean;
+  /** The sheet it is written on; a plain folded one without. */
+  paper?: LetterPaperId;
+  /** A sketch under the writing, where there is room for it. */
+  art?: LetterArtId;
 }
 
 /** The letter is laid out in this logical canvas space, then scaled to the texture's size. */
@@ -42,7 +56,23 @@ const RAISE_DELAY_FRAMES = 4;
 /** Finished faces kept: a two-sheet letter read twice, and one more. */
 const FINISHED_SHEETS = 3;
 const FLIP_DIP_SECONDS = 0.24;
-const KHMER_RE = /[\u1780-\u17FF]/;
+const KHMER_LETTERS_RE = /[\u1780-\u17FF]/g;
+const LATIN_LETTERS_RE = /[A-Za-z]/g;
+
+/**
+ * Whether a letter is written in Khmer. An English letter may quote a Khmer name or a single
+ * character («ច»): that must not turn the whole page into the Khmer face and its sizes.
+ */
+export function isKhmerLetter(title: string, text: string): boolean {
+  const all = `${title}\n${text}`;
+  return (all.match(KHMER_LETTERS_RE)?.length ?? 0) > (all.match(LATIN_LETTERS_RE)?.length ?? 0);
+}
+
+/** Each script in its own clear face, whichever language the letter is in. */
+const LETTER_FONT = {
+  en: '"Patrick Hand", "Letter Khmer", cursive',
+  km: '"Letter Khmer", "Patrick Hand", cursive',
+} as const;
 
 /** Letter layout, in the logical TEX_W x TEX_H canvas space. */
 const PAD_X = 112;
@@ -51,6 +81,14 @@ const TITLE_TOP = 178;
 const TITLE_GAP = 44;
 /** First body baseline on a sheet that continues a letter (no heading). */
 const BODY_TOP_CONTINUED = 172;
+/** Baseline of the sender's note at the head of the sheet. */
+const LABEL_TOP = 102;
+/** Space over a sketch, the smallest it is drawn, and how far writing shrinks to fit it. */
+const ART_GAP = 48;
+const ART_MIN_SCALE = 0.66;
+const ART_SHRINK = 5;
+/** How far writing on ruled paper shrinks before it gives up the line between paragraphs. */
+const RULED_SHRINK = 6;
 /** Clear space kept below the last body line. */
 const BODY_BOTTOM = 118;
 const INK_BODY = "#1b120b";
@@ -67,9 +105,9 @@ const LETTER_INK: InkSoak = { mottle: 0.24, feather: 0.1, haloColor: "rgba(56, 3
 const letterInk: { ink?: HTMLCanvasElement } = {};
 
 const BODY_SIZE = {
-  en: { max: 43, min: 38, lineHeight: 1.36 },
+  en: { max: 52, min: 40, lineHeight: 1.36 },
   // Khmer stacks vowels above and consonants below the line: it needs the room.
-  km: { max: 35, min: 32, lineHeight: 1.64 },
+  km: { max: 46, min: 38, lineHeight: 1.6 },
 } as const;
 
 const POSE = {
@@ -82,29 +120,36 @@ const smooth = (x: number): number => {
   return c * c * (3 - 2 * c);
 };
 
+const TRIFOLD: LetterPaper = { folds: { y: [0.33, 0.66] } };
+
 /**
  * Computes the subtle 3D surface height (local +Y, facing the camera) of a
- * tri-folded, hand-held 1930s cotton-rag letter sheet.
+ * hand-held 1930s letter sheet, creased where its paper was folded.
  * `u` runs 0..1 left-to-right, `v` runs 0..1 bottom-to-top.
  */
-export function letterReliefY(u: number, v: number): number {
+export function letterReliefY(u: number, v: number, paper: LetterPaper = TRIFOLD): number {
   const nx = u * 2 - 1; // -1..1
   const ny = v * 2 - 1; // -1..1
   // Gentle natural sag/arch as Sora holds the sheet by its lower-left and lower-right edges
   const arch = 0.0042 * (1 - nx * nx * 0.72) - 0.0024 * ny * ny;
-  // Two horizontal tri-fold creases (at v = 0.34 and v = 0.67) softened from being unfolded
-  const foldLow = Math.exp(-Math.pow((v - 0.34) / 0.032, 2)) * 0.0024;
-  const foldHigh = Math.exp(-Math.pow((v - 0.67) / 0.032, 2)) * -0.0021;
+  // Creases, softened from being unfolded: each turns the other way from the one before.
+  let folds = 0;
+  (paper.folds?.y ?? []).forEach((at, k) => {
+    folds += Math.exp(-Math.pow((1 - v - at) / 0.032, 2)) * (k % 2 ? 0.0024 : -0.0021);
+  });
+  for (const at of paper.folds?.x ?? []) folds += Math.exp(-Math.pow((u - at) / 0.04, 2)) * -0.0016;
   // Subtle organic thumb-corner curl near outer edges & soft paper ripple
   const edgeCurl = -0.0014 * Math.pow(Math.abs(nx), 3) * (0.5 + 0.5 * Math.cos(ny * 2.2));
   const ripple = 0.00055 * Math.sin(u * 7.5 + v * 4.2) * Math.cos(v * 5.8 - u * 2.4);
-  return arch + foldLow + foldHigh + edgeCurl + ripple;
+  // A bound page dips into the fold of the book.
+  const spine = paper.bound ? -0.004 * Math.exp(-u / 0.05) : 0;
+  return arch + folds + edgeCurl + ripple + spine;
 }
 
 /**
  * Diegetic 3D handheld handwritten letter carried in Sora's two 3D hands.
- * Replaces flat modal popups for letters, notes, and journal pages with an aged,
- * tri-folded colonial paper sheet rendered on foreground renderingGroupId = 1.
+ * Replaces flat modal popups for letters, notes, and journal pages with the very sheet
+ * she picked up (see letterPapers), rendered on foreground renderingGroupId = 1.
  */
 export class HeldLetter {
   readonly root: TransformNode;
@@ -114,6 +159,14 @@ export class HeldLetter {
   private readonly normalTexture: DynamicTexture;
   private readonly frontMaterial: PBRMaterial;
   private readonly backMaterial: PBRMaterial;
+  private readonly underMaterial: PBRMaterial;
+  private readonly frontMesh: Mesh;
+  private readonly backMesh: Mesh;
+  /** The pages beneath, of a letter that is a book. */
+  private readonly underPages: Mesh[] = [];
+  /** Surface maps of the papers shown so far. */
+  private readonly paperNormals = new Map<LetterPaperId, Texture>();
+  private paper: LetterPaperId | undefined;
   private wantOpen = false;
   private opening = 0;
   private age = 0;
@@ -153,6 +206,8 @@ export class HeldLetter {
     this.frontTexture.wrapU = Texture.CLAMP_ADDRESSMODE;
     this.frontTexture.wrapV = Texture.CLAMP_ADDRESSMODE;
 
+    this.frontTexture.hasAlpha = true;
+
     this.normalTexture = buildPaperNormalTexture(scene);
 
     this.frontMaterial = new PBRMaterial("M_held_letter_front", scene);
@@ -170,6 +225,10 @@ export class HeldLetter {
     this.frontMaterial.sheen.color.set(0.95, 0.9, 0.8);
     this.frontMaterial.maxSimultaneousLights = 4;
     this.frontMaterial.backFaceCulling = true;
+    // Torn and burnt papers are cut out along their edge.
+    this.frontMaterial.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+    this.frontMaterial.useAlphaFromAlbedoTexture = true;
+    this.frontMaterial.alphaCutOff = 0.5;
 
     this.backMaterial = new PBRMaterial("M_held_letter_back", scene);
     this.backMaterial.albedoColor = Color3.FromHexString("#cfc0a2");
@@ -180,6 +239,12 @@ export class HeldLetter {
     this.backMaterial.maxSimultaneousLights = 4;
     this.backMaterial.backFaceCulling = true;
 
+    this.underMaterial = new PBRMaterial("M_held_letter_under", scene);
+    this.underMaterial.albedoColor = Color3.FromHexString("#c6b48e");
+    this.underMaterial.metallic = 0;
+    this.underMaterial.roughness = 0.96;
+    this.underMaterial.maxSimultaneousLights = 4;
+
     const frontMesh = buildSheetMesh(scene, "held_letter_front", false);
     frontMesh.material = this.frontMaterial;
     frontMesh.parent = this.root;
@@ -188,14 +253,53 @@ export class HeldLetter {
     backMesh.material = this.backMaterial;
     backMesh.parent = this.root;
 
-    this.meshes.push(frontMesh, backMesh);
+    for (let k = 1; k <= 4; k++) {
+      const page = buildSheetMesh(scene, `held_letter_under_${k}`, false);
+      page.material = this.underMaterial;
+      page.parent = this.root;
+      page.position.set(0.0009 * k, -0.0011 * k, -0.0008 * k + (k % 2) * 0.0007);
+      page.rotation.y = (k % 2 ? 1 : -1) * 0.0022 * k;
+      this.underPages.push(page);
+    }
+    this.frontMesh = frontMesh;
+    this.backMesh = backMesh;
+
+    this.meshes.push(frontMesh, backMesh, ...this.underPages);
     for (const mesh of this.meshes) {
       mesh.isPickable = false;
       mesh.renderingGroupId = 1;
       mesh.alwaysSelectAsActiveMesh = true;
     }
 
+    this.setPaper(undefined);
     this.applyPose();
+    // Fetched now, so a sheet is never waited for when she picks it up.
+    for (const paper of LETTER_PAPER_IDS) void loadPaper({ paper });
+  }
+
+  /** Takes up a different sheet: its creases, its surface, and the book under it. */
+  private setPaper(id: LetterPaperId | undefined): void {
+    const paper = id ? LETTER_PAPERS[id] : TRIFOLD;
+    this.paper = id;
+    shapeSheet(this.frontMesh, false, paper);
+    shapeSheet(this.backMesh, true, paper);
+    for (const page of this.underPages) {
+      page.setEnabled(paper.bound === true);
+      if (paper.bound) shapeSheet(page, false, paper);
+    }
+    let normal: Texture = this.normalTexture;
+    if (id) {
+      let map = this.paperNormals.get(id);
+      if (!map) {
+        map = new Texture(letterPaperUrl(id, "n"), this.scene);
+        map.wrapU = Texture.CLAMP_ADDRESSMODE;
+        map.wrapV = Texture.CLAMP_ADDRESSMODE;
+        map.level = 0.5;
+        this.paperNormals.set(id, map);
+      }
+      normal = map;
+    }
+    this.frontMaterial.bumpTexture = normal;
   }
 
   get isVisible(): boolean {
@@ -223,6 +327,11 @@ export class HeldLetter {
       this.currentPage !== null &&
       (this.currentPage.page !== data.page || this.currentPage.title !== data.title);
     this.currentPage = data;
+    if (data.paper !== this.paper) this.setPaper(data.paper);
+    if (!paperReady(data))
+      void loadPaper(data).then(() => {
+        if (!this.scene.isDisposed && this.currentPage === data) this.paintPending = true;
+      });
     if (!this.wantOpen) this.onPaper?.("letterRaise");
     else if (turningPage) this.onPaper?.("sheetTurn");
     this.wantOpen = true;
@@ -246,8 +355,8 @@ export class HeldLetter {
   }
 
   /** Sheets a page of text needs at a readable size (see splitLetterSheets). */
-  paginate(title: string, text: string): string[] {
-    return splitLetterSheets(title, text);
+  paginate(title: string, text: string, paper?: LetterPaperId): string[] {
+    return splitLetterSheets(title, text, undefined, paper);
   }
 
   /** Lowers the sheet; `immediate` puts it away at once, unheard (after the loading warm-up). */
@@ -302,8 +411,10 @@ export class HeldLetter {
     this.root.dispose();
     this.frontTexture.dispose();
     this.normalTexture.dispose();
+    for (const map of this.paperNormals.values()) map.dispose();
     this.frontMaterial.dispose();
     this.backMaterial.dispose();
+    this.underMaterial.dispose();
   }
 
   /** Paints the current sheet's face, or copies it if it was finished before. */
@@ -329,8 +440,8 @@ export class HeldLetter {
     paintLetterCanvas(ctx, TEX_W, TEX_H, this.currentPage);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.frontTexture.update();
-    // Kept only once the handwriting fonts are in (a fallback face is repainted, see show).
-    if (document.fonts?.status === "loaded") {
+    // Kept only once the paper and the handwriting fonts are in (a fallback face is repainted, see show).
+    if (document.fonts?.status === "loaded" && paperReady(this.currentPage)) {
       const copy = document.createElement("canvas");
       copy.width = ctx.canvas.width;
       copy.height = ctx.canvas.height;
@@ -403,8 +514,23 @@ export class HeldLetter {
 }
 
 function buildSheetMesh(scene: Scene, name: string, isBack: boolean): Mesh {
-  const cols = 28;
-  const rows = 38;
+  const mesh = new Mesh(name, scene);
+  sheetData(isBack, TRIFOLD).applyToMesh(mesh, true);
+  return mesh;
+}
+
+/** Creases a sheet's mesh the way its paper was folded. */
+function shapeSheet(mesh: Mesh, isBack: boolean, paper: LetterPaper): void {
+  const data = sheetData(isBack, paper);
+  mesh.updateVerticesData("position", data.positions as number[]);
+  mesh.updateVerticesData("normal", data.normals as number[]);
+}
+
+/**
+ * A sheet of `LETTER_SIZE`: +Y its written face, +Z its top edge. Also the shape of the sheets
+ * lying about the world (see paperProp).
+ */
+export function sheetData(isBack: boolean, paper: LetterPaper, cols = 28, rows = 38): VertexData {
   const halfW = LETTER_SIZE.width / 2;
   const halfH = LETTER_SIZE.height / 2;
   const thicknessOffset = isBack ? -0.00055 : 0;
@@ -438,7 +564,7 @@ function buildSheetMesh(scene: Scene, name: string, isBack: boolean): Mesh {
         x -= Math.sign(x) * cornerZ * pull;
         z -= Math.sign(z) * cornerX * pull;
       }
-      const y = letterReliefY(u, v) + thicknessOffset;
+      const y = letterReliefY(u, v, paper) + thicknessOffset;
       positions.push(x, y, z);
       uvs.push(isBack ? 1 - u : u, v);
     }
@@ -461,14 +587,12 @@ function buildSheetMesh(scene: Scene, name: string, isBack: boolean): Mesh {
 
   const normals: number[] = [];
   VertexData.ComputeNormals(positions, indices, normals);
-  const mesh = new Mesh(name, scene);
   const data = new VertexData();
   data.positions = positions;
   data.indices = indices;
   data.normals = normals;
   data.uvs = uvs;
-  data.applyToMesh(mesh);
-  return mesh;
+  return data;
 }
 
 /** Procedural cotton-rag laid paper & horizontal tri-fold crease normal map. */
@@ -519,31 +643,43 @@ export function paintLetterCanvas(
   const pixelH = ctx.canvas.height;
   const pxPerMm = pixelH / (LETTER_SIZE.height * 1000);
 
-  // 1-4. The sheet itself, before anything is written on it: painted once and kept.
-  const key = `${data.label}:${data.title}:${data.page}:${pixelW}x${pixelH}`;
-  let sheet = blankSheets.get(key);
-  if (!sheet) {
-    sheet = document.createElement("canvas");
-    sheet.width = pixelW;
-    sheet.height = pixelH;
-    const sheetCtx = sheet.getContext("2d") as CanvasRenderingContext2D;
-    sheetCtx.setTransform(ctx.getTransform());
-    paintBlankSheet(
-      sheetCtx,
-      w,
-      h,
-      pxPerMm,
-      seeded(`letter:${data.label}:${data.title}:${data.page}`),
-    );
-    if (blankSheets.size >= BLANK_SHEETS)
-      blankSheets.delete(blankSheets.keys().next().value as string);
-    blankSheets.set(key, sheet);
+  const stock = data.paper ? paperImage(data.paper) : null;
+  if (stock) {
+    // 1-4. The photographed sheet she picked up.
+    ctx.save();
+    ctx.globalCompositeOperation = "copy";
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(stock, 0, 0, w, h);
+    ctx.restore();
+  } else {
+    // 1-4. The sheet itself, before anything is written on it: painted once and kept.
+    const key = `${data.label}:${data.title}:${data.page}:${pixelW}x${pixelH}`;
+    let sheet = blankSheets.get(key);
+    if (!sheet) {
+      sheet = document.createElement("canvas");
+      sheet.width = pixelW;
+      sheet.height = pixelH;
+      const sheetCtx = sheet.getContext("2d") as CanvasRenderingContext2D;
+      sheetCtx.setTransform(ctx.getTransform());
+      paintBlankSheet(
+        sheetCtx,
+        w,
+        h,
+        pxPerMm,
+        seeded(`letter:${data.label}:${data.title}:${data.page}`),
+      );
+      if (blankSheets.size >= BLANK_SHEETS)
+        blankSheets.delete(blankSheets.keys().next().value as string);
+      blankSheets.set(key, sheet);
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "copy";
+    ctx.drawImage(sheet, 0, 0);
+    ctx.restore();
   }
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalCompositeOperation = "copy";
-  ctx.drawImage(sheet, 0, 0);
-  ctx.restore();
+  const ruled = data.paper ? LETTER_PAPERS[data.paper].ruled : undefined;
+  if (ruled) ruleSheet(ctx, w, h, data, ruled);
 
   // 5. The writing, on its own layer, then soaked into the sheet and under its grain
   const inkCanvas = inkLayer(letterInk, pixelW, pixelH, LETTER_HAND);
@@ -551,7 +687,15 @@ export function paintLetterCanvas(
   ink.setTransform(ctx.getTransform());
   writeLetter(ink, w, h, data, seeded(`ink:${data.label}:${data.title}:${data.page}`));
   soakInk(ctx, inkCanvas, pxPerMm, LETTER_INK);
-  paperTooth(ctx, pixelW, pixelH, pxPerMm, 1.1);
+  paperTooth(ctx, pixelW, pixelH, pxPerMm, stock ? 0.5 : 1.1);
+  if (stock) {
+    // Nothing is written where the sheet is torn away. (Its own edges are already worn.)
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(stock, 0, 0, w, h);
+    ctx.restore();
+    return;
+  }
 
   // 6. Soft aged edge burnish framing the sheet perimeter
   const edge = ctx.createLinearGradient(0, 0, 0, h);
@@ -569,6 +713,49 @@ export function paintLetterCanvas(
   sideEdge.addColorStop(1, "rgba(82,58,34,0.22)");
   ctx.fillStyle = sideEdge;
   ctx.fillRect(0, 0, w, h);
+}
+
+/** The printed lines of a school or account book, where the writing will sit on them. */
+function ruleSheet(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  data: LetterPageData,
+  ruled: NonNullable<LetterPaper["ruled"]>,
+): void {
+  const { lineHeight, bodyTop } = layoutLetter(ctx, data);
+  ctx.save();
+  ctx.globalCompositeOperation = "multiply";
+  ctx.lineWidth = 1.7;
+  ctx.strokeStyle = ruled.line;
+  ctx.beginPath();
+  const first = bodyTop + 11;
+  for (let y = first; y < h; y += lineHeight) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y + 1);
+  }
+  // Up to the head of the page, where the date goes.
+  for (let y = first - lineHeight; y > (ruled.ledger ? 128 : 60); y -= lineHeight) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y + 1);
+  }
+  ctx.stroke();
+  if (ruled.margin) {
+    ctx.strokeStyle = ruled.margin;
+    ctx.beginPath();
+    const down = ruled.ledger ? [PAD_X - 30, PAD_X - 24, w - PAD_X + 34] : [PAD_X - 26];
+    for (const x of down) {
+      ctx.moveTo(x, ruled.ledger ? 122 : 0);
+      ctx.lineTo(x + 1, h);
+    }
+    if (ruled.ledger)
+      for (const y of [116, 122]) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y + 1);
+      }
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /** Blank sheets kept (per letter, sheet and size): a few, so paging back and forth is free. */
@@ -673,27 +860,29 @@ function writeLetter(
   data: LetterPageData,
   rand: () => number,
 ): void {
+  if (data.paper && LETTER_PAPERS[data.paper].bare) return;
   const layout = layoutLetter(ctx, data);
   const { handFont } = layout;
+  const labelY = LABEL_TOP + layout.head;
 
   // Top margin sender/source note + page numeral
   ctx.save();
   ctx.fillStyle = "rgba(70,48,30,0.9)";
   ctx.font = `400 27px ${handFont}`;
   ctx.textBaseline = "alphabetic";
-  ctx.fillText(data.label, PAD_X, 102);
+  ctx.fillText(data.label, PAD_X, labelY);
   if (data.total > 1) {
     const counter = `${data.page + 1} / ${data.total}`;
     const cw = ctx.measureText(counter).width;
-    ctx.fillText(counter, w - PAD_X - cw, 102);
+    ctx.fillText(counter, w - PAD_X - cw, labelY);
   }
   ctx.restore();
 
-  let cursorY = BODY_TOP_CONTINUED;
+  let cursorY = layout.bodyTop;
   if (layout.titleLines.length > 0) {
     // Expressive hand-dated letter heading (e.g. "Kampong Speu, the 3rd of the waning moon")
     ctx.font = `400 ${layout.titleSize}px ${handFont}`;
-    cursorY = TITLE_TOP;
+    cursorY = TITLE_TOP + layout.head;
     for (const line of layout.titleLines) {
       drawInkLine(ctx, line, PAD_X, cursorY, {
         color: INK_TITLE,
@@ -714,14 +903,14 @@ function writeLetter(
     ctx.quadraticCurveTo(PAD_X + CONTENT_W * 0.42, ruleY - 5, PAD_X + CONTENT_W * 0.78, ruleY + 2);
     ctx.stroke();
     ctx.restore();
-    cursorY += TITLE_GAP;
+    cursorY = layout.bodyTop;
   }
 
   // Body paragraphs at a size that stays readable: long letters continue on another sheet.
   const { bodySize, lineHeight, paragraphGap } = layout;
   for (const para of layout.paragraphs) {
     if (para.isSignoff) {
-      cursorY += Math.round(paragraphGap * 0.35);
+      if (!layout.ruled) cursorY += Math.round(paragraphGap * 0.35);
       ctx.font = `400 ${Math.round(bodySize * 1.12)}px ${handFont}`;
     } else {
       ctx.font = `400 ${bodySize}px ${handFont}`;
@@ -756,16 +945,31 @@ function writeLetter(
     cursorY += paragraphGap;
   }
 
+  if (layout.art) {
+    const sketch = artImage(layout.art.id);
+    const { top, scale } = layout.art;
+    const width = CONTENT_W * scale;
+    if (sketch)
+      ctx.drawImage(
+        sketch,
+        PAD_X + (CONTENT_W - width) / 2,
+        top,
+        width,
+        LETTER_ART[layout.art.id] * scale,
+      );
+  }
+
   if (data.more) {
     // A small turned-page mark: the letter goes on overleaf.
     ctx.save();
     ctx.font = `400 30px ${handFont}`;
     ctx.fillStyle = "rgba(48,30,18,0.82)";
     const mark = "...";
-    ctx.fillText(mark, w - PAD_X - ctx.measureText(mark).width, h - BODY_BOTTOM + 34);
+    ctx.fillText(mark, w - PAD_X - ctx.measureText(mark).width, h - layout.foot + 34);
     ctx.restore();
   }
 
+  if (data.paper) return;
   // Tiny dried ink droplet near lower margin for tactile authenticity
   const blotX = w - PAD_X - 24 + (rand() - 0.5) * 30;
   const blotY = h - 118 + (rand() - 0.5) * 26;
@@ -805,6 +1009,12 @@ interface LetterLayout {
   paragraphs: { lines: string[]; isSignoff: boolean }[];
   /** Whether the body fits on the sheet at `bodySize`. */
   fits: boolean;
+  /** First body baseline, and what the paper keeps clear at its head and foot. */
+  bodyTop: number;
+  head: number;
+  foot: number;
+  ruled: boolean;
+  art?: { id: LetterArtId; top: number; scale: number };
 }
 
 /**
@@ -813,40 +1023,65 @@ interface LetterLayout {
  */
 function layoutLetter(
   ctx: CanvasRenderingContext2D,
-  data: Pick<LetterPageData, "title" | "text" | "continued" | "more">,
+  data: Pick<LetterPageData, "title" | "text" | "continued" | "more" | "paper" | "art">,
 ): LetterLayout {
-  const isKhmer = KHMER_RE.test(data.title) || KHMER_RE.test(data.text);
-  const handFont = isKhmer ? '"Freehand", cursive' : '"Patrick Hand", cursive';
+  const isKhmer = isKhmerLetter(data.title, data.text);
+  const handFont = isKhmer ? LETTER_FONT.km : LETTER_FONT.en;
   const sizes = isKhmer ? BODY_SIZE.km : BODY_SIZE.en;
 
-  const titleSize = isKhmer ? 44 : 54;
+  const titleSize = isKhmer ? 50 : 54;
   const titleLineHeight = Math.round(titleSize * 1.18);
   ctx.font = `400 ${titleSize}px ${handFont}`;
   const titleLines = data.continued ? [] : wrapText(ctx, data.title, CONTENT_W);
-  const bodyTop = data.continued
-    ? BODY_TOP_CONTINUED
-    : TITLE_TOP + titleLines.length * titleLineHeight + TITLE_GAP;
-  const availH = TEX_H - BODY_BOTTOM - bodyTop;
+  const paper = data.paper ? LETTER_PAPERS[data.paper] : undefined;
+  const head = paper?.head ?? 0;
+  const foot = paper?.foot ?? BODY_BOTTOM;
+  const ruled = paper?.ruled !== undefined;
+  const bodyTop =
+    head +
+    (data.continued
+      ? BODY_TOP_CONTINUED
+      : TITLE_TOP + titleLines.length * titleLineHeight + TITLE_GAP);
+  const availH = TEX_H - foot - bodyTop;
 
   const rawParagraphs = letterParagraphs(data.text);
+  // Room is made for the sketch by writing a little smaller, never below an easy size.
+  const artHeight = data.art && !data.more ? LETTER_ART[data.art] : 0;
   let layout: LetterLayout | null = null;
-  for (let bodySize = sizes.max; bodySize >= sizes.min; bodySize -= 1) {
+  let plain: LetterLayout | null = null;
+  // On ruled paper a paragraph skips a line; where that takes too much room it is indented.
+  const spaced = { indent: "", skip: true };
+  const modes = ruled ? [spaced, { indent: "\u00a0\u00a0\u00a0\u00a0", skip: false }] : [spaced];
+  const tries = modes.flatMap((mode, k) => {
+    const smallest = k < modes.length - 1 ? sizes.max - RULED_SHRINK : sizes.min;
+    return Array.from({ length: sizes.max - smallest + 1 }, (_, n) => ({
+      ...mode,
+      bodySize: sizes.max - n,
+    }));
+  });
+  for (const { bodySize, indent, skip } of tries) {
     ctx.font = `400 ${bodySize}px ${handFont}`;
     const lineHeight = Math.round(bodySize * sizes.lineHeight);
-    const paragraphGap = Math.round(bodySize * 0.78);
+    const paragraphGap = !ruled ? Math.round(bodySize * 0.78) : skip ? lineHeight : 0;
     let totalH = 0;
     const paragraphs = rawParagraphs.map((p, pi) => {
-      const lines = p.split("\n").flatMap((seg) => wrapText(ctx, seg.trim(), CONTENT_W));
+      const lines = p
+        .split("\n")
+        .flatMap((seg) => wrapText(ctx, seg.trim(), CONTENT_W - ctx.measureText(indent).width));
+      if (indent && lines.length) lines[0] = indent + lines[0];
       const isSignoff =
         !data.more &&
         rawParagraphs.length >= 3 &&
         pi === rawParagraphs.length - 1 &&
         lines.length <= 2 &&
-        p.length <= 48;
+        p.length <= 48 &&
+        !p.startsWith("[");
       totalH += lines.length * lineHeight + (pi < rawParagraphs.length - 1 ? paragraphGap : 0);
       return { lines, isSignoff };
     });
     const fits = totalH <= availH;
+    const spare = availH - totalH + lineHeight - ART_GAP;
+    const scale = artHeight ? Math.min(1, spare / artHeight) : 0;
     layout = {
       handFont,
       titleLines,
@@ -857,10 +1092,22 @@ function layoutLetter(
       paragraphGap,
       paragraphs,
       fits,
+      bodyTop,
+      head,
+      foot,
+      ruled,
     };
-    if (fits) break;
+    if (!fits) continue;
+    plain ??= { ...layout };
+    if (data.art && scale >= ART_MIN_SCALE) {
+      const top = bodyTop + totalH - lineHeight + ART_GAP;
+      layout.art = { id: data.art, top: top + (spare - artHeight * scale) * 0.35, scale };
+      return layout;
+    }
+    if (!artHeight || bodySize <= plain.bodySize - ART_SHRINK) break;
   }
-  return layout as LetterLayout;
+  // No room for the sketch: the words keep their full size.
+  return plain ?? (layout as unknown as LetterLayout);
 }
 
 function letterParagraphs(text: string): string[] {
@@ -880,22 +1127,23 @@ export function splitLetterSheets(
   title: string,
   text: string,
   measure?: CanvasRenderingContext2D,
+  paper?: LetterPaperId,
 ): string[] {
   if (!measure && measureContext === undefined) {
     measureContext =
       typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
   }
+  if (paper && LETTER_PAPERS[paper].bare) return [text];
   const ctx = measure ?? measureContext;
   if (!ctx || typeof ctx.measureText !== "function") return [text];
-  const first = layoutLetter(ctx, { title, text });
+  const first = layoutLetter(ctx, { title, text, paper });
   if (first.fits) return [text];
 
   // Pack the minimum-size lines greedily; a sheet break may fall inside a paragraph.
   const { lineHeight, paragraphGap, bodySize, handFont } = first;
   ctx.font = `400 ${bodySize}px ${handFont}`;
-  const firstTop = TITLE_TOP + first.titleLines.length * first.titleLineHeight + TITLE_GAP;
   const room = (sheet: number) =>
-    TEX_H - BODY_BOTTOM - (sheet === 0 ? firstTop : BODY_TOP_CONTINUED);
+    TEX_H - first.foot - (sheet === 0 ? first.bodyTop : BODY_TOP_CONTINUED + first.head);
 
   const sheets: string[][] = [[]];
   let used = 0;

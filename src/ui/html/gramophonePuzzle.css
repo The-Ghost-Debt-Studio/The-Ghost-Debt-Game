@@ -1,0 +1,11 @@
+/* Uncle Sok's 1928 gramophone cipher close-up (GramophonePuzzleScreen.ts):
+   Extends gateLock.css (.gl-screen) with subtle tuning for the 4-wheel cabinet layout. */
+
+.gp-screen .gl-clue {
+  font-size: 0.875em;
+  line-height: 1.35;
+}
+
+.gp-screen .gl-clue b {
+  letter-spacing: 0.08em;
+}

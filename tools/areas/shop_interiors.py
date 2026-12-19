@@ -1661,7 +1661,7 @@ def dress_salon(K, coll, idx, sp, rng, light):
     for k in range(4):
         G.cylm(K[("shop_hol_silk", "shop_krama", "shop_hol_silk", "shop_krama")[k]], T(-2.65, 1.85, ZI + k * 0.1),
                (0, -0.45, 0.05), (0, 0.45, 0.05), 0.05, segs=14)
-    G.carton(K, T(-1.0, -1.5, ZI + 0.768), 0.12, 0.08, 0.004, "needles", front_axis="z")
+    G.carton(K, T(-1.14, -1.33, ZI + 0.768), 0.12, 0.08, 0.004, "needles", front_axis="z")
     G.scissors(K, T(-1.0, -1.85, ZI + 0.768, yaw=0.3), s=1.4)
     G.torus(K["brass"], T(-1.05, -2.0, ZI + 0.768), (0, 0, 0.004), (0, 0, 1), 0.025, 0.004, n=14, m=4)
     F.bench(K, T(1.0, 1.15, ZV, yaw=0.0), w=1.3)

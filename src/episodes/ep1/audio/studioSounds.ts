@@ -1,3 +1,4 @@
+import { hall } from "@/audio/dread";
 import {
   biquad,
   boardCreak,
@@ -41,19 +42,18 @@ export function heartbeat(rate: number): Float32Array {
   return normalise(out, 0.85);
 }
 
-/** About 1.6 s: soft organic breath close behind her, without choppy static. */
+/** About 1.15 s: short ghostly breath whisper close behind her with hollow echo tail. */
 export function whisper(rate: number, rand: () => number): Float32Array {
-  const length = n(1.6, rate);
+  const length = n(1.15, rate);
   const air = formant(noise(length, rand), rate, [
     [480 + rand() * 120, 190, 0.75],
     [1280 + rand() * 220, 280, 1],
     [2350, 420, 0.45],
   ]);
-  const out = new Float32Array(length);
+  const dry = new Float32Array(length);
   const phrases: [number, number, number][] = [
-    [0.12, 0.42, 0.8],
-    [0.58, 0.48, 1.0],
-    [1.12, 0.36, 0.65],
+    [0.06, 0.3, 0.85],
+    [0.39, 0.32, 1.0],
   ];
   for (let i = 0; i < length; i++) {
     const t = i / rate;
@@ -63,11 +63,24 @@ export function whisper(rate: number, rand: () => number): Float32Array {
         env += amp * Math.sin(((t - start) / dur) * Math.PI) ** 1.4;
       }
     }
-    out[i] = air[i] * env;
+    dry[i] = air[i] * env;
   }
-  biquad(out, rate, "highpass", 380, 0.7);
-  biquad(out, rate, "lowpass", 3200, 0.7);
-  return normalise(out, 0.62);
+  biquad(dry, rate, "highpass", 360, 0.7);
+  biquad(dry, rate, "lowpass", 3200, 0.7);
+  const echoSrc = biquad(dry.slice(), rate, "lowpass", 2400, 0.75);
+  const out = dry.slice();
+  for (const [delaySec, gain] of [
+    [0.11, 0.52],
+    [0.235, 0.33],
+    [0.37, 0.18],
+  ] as const) {
+    const off = n(delaySec, rate);
+    for (let i = off; i < length; i++) out[i] += echoSrc[i - off] * gain;
+  }
+  const wet = hall(out, rate, 0.28);
+  const tail = n(0.1, rate);
+  for (let i = 0; i < tail; i++) wet[length - 1 - i] *= i / tail;
+  return normalise(wet, 0.64);
 }
 
 /** Three slow knocks on a teak board in the dark, about 2.2 s. */

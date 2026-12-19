@@ -29,6 +29,8 @@ export interface TaxiPerfBudget {
   readonly grassForestRows: number;
   readonly grassCullAhead: number;
   readonly grassReceiveShadows: boolean;
+  /** How closely the paddies' rice is planted, 1 as a farmer would. */
+  readonly riceDensity: number;
   /** Rear-view mirror RTT resolution and refresh cadence (frames). */
   readonly mirrorWidth: number;
   readonly mirrorHeight: number;
@@ -94,6 +96,7 @@ export function resolveTaxiPerfBudget(
       grassForestRows: 2,
       grassCullAhead: 46,
       grassReceiveShadows: false,
+      riceDensity: lowPhone ? 0.3 : 0.4,
       mirrorWidth: 256,
       mirrorHeight: 106,
       mirrorRateIdle: 5,
@@ -140,6 +143,7 @@ export function resolveTaxiPerfBudget(
       grassForestRows: 2,
       grassCullAhead: 56,
       grassReceiveShadows: false,
+      riceDensity: lowTab ? 0.45 : 0.6,
       mirrorWidth: 384,
       mirrorHeight: 160,
       mirrorRateIdle: 4,
@@ -176,26 +180,27 @@ export function resolveTaxiPerfBudget(
     rainSideDrops: lowTier ? 240 : 360,
     rainHz: lowTier ? 18 : 24,
     rainAlternate: !isHigh,
-    weatherNearCount: lowTier ? 3000 : isHigh ? 5400 : 3200,
-    weatherNearRate: lowTier ? 4000 : isHigh ? 7000 : 4200,
-    weatherFarCount: lowTier ? 1700 : isHigh ? 2900 : 1600,
-    weatherFarRate: lowTier ? 2200 : isHigh ? 3700 : 2100,
+    weatherNearCount: lowTier ? 3000 : isHigh ? 4000 : 3200,
+    weatherNearRate: lowTier ? 4000 : isHigh ? 5200 : 4200,
+    weatherFarCount: lowTier ? 1700 : isHigh ? 2000 : 1600,
+    weatherFarRate: lowTier ? 2200 : isHigh ? 2600 : 2100,
     grassBlades: lowTier ? 12 : 16,
     grassSegments: lowTier ? 3 : 4,
     grassStepZ: lowTier ? 1.05 : 0.78,
     grassForestRows: lowTier ? 2 : 3,
     grassCullAhead: lowTier ? 58 : 68,
     grassReceiveShadows: !lowTier,
+    riceDensity: lowTier ? 0.6 : isHigh ? 1 : 0.85,
     mirrorWidth: lowTier ? 384 : 512,
     mirrorHeight: lowTier ? 160 : 212,
     mirrorRateIdle: lowTier ? 4 : 3,
     mirrorRateScare: 2,
     roadReflectionSize: lowTier ? 128 : 256,
-    roadReflectionBlur: lowTier ? 2 : 4,
+    roadReflectionBlur: lowTier ? 2 : 3,
     roadReflectionRate: isHigh ? 5 : 6,
     paddyReflectionSize: lowTier ? 128 : 256,
-    paddyReflectionBlur: lowTier ? 3 : 5,
-    paddyReflectionRate: isHigh ? 7 : 9,
+    paddyReflectionBlur: lowTier ? 3 : 3,
+    paddyReflectionRate: isHigh ? 8 : 9,
     shadowSize: lowTier ? 512 : 1024,
     shadowRate: isHigh ? 1 : 2,
     shadowLowQuality: lowTier,

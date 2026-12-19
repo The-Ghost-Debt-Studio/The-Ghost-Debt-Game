@@ -1,0 +1,74 @@
+import { t } from "@/data/strings";
+import type { DocumentLabel, DocumentPage } from "@/ui/html/DocumentReader";
+import { ARRIVAL_NOTE } from "./arrival";
+import {
+  FUNERAL_SLIP_DOC,
+  HOUSEHOLD_TALLY_DOC,
+  SHRINE_OFFERING_SLIP_DOC,
+  TAILOR_SLIP_DOC,
+  TORN_DRAWING_DOC,
+} from "./chanthouPuzzle";
+import { JOURNAL_B } from "./desk";
+import { JOURNAL_A } from "./investigation";
+import { WARD_GUIDE_DOC } from "./villagePuzzles";
+
+export interface Letter {
+  readonly pages: readonly DocumentPage[];
+  readonly label: DocumentLabel;
+}
+
+/**
+ * Every letter, note and journal of Episode 1. The sheet lying in the world, the one Sora
+ * reads and the one in her bag are all painted from its entry here, so they cannot differ.
+ */
+export const LETTERS = {
+  arrival: {
+    pages: ARRIVAL_NOTE,
+    label: { en: "Yay Mey’s Instructions", km: "ពាក្យផ្ដាំរបស់យាយម៉ី" },
+  },
+  wardGuide: {
+    pages: WARD_GUIDE_DOC,
+    label: { en: "Monks’ Offering Guide", km: "កំណត់ត្រាតង្វាយរបស់លោកសង្ឃ" },
+  },
+  tailorSlip: {
+    pages: TAILOR_SLIP_DOC,
+    label: { en: "Tailor’s Receipt · 1920", km: "បង្កាន់ដៃហាងកាត់ដេរ · ១៩២០" },
+  },
+  funeralSlip: {
+    pages: FUNERAL_SLIP_DOC,
+    label: { en: "Half-Burnt Funeral Slip · 1920", km: "ក្រដាសបុណ្យសពឆេះមួយចំហៀង · ១៩២០" },
+  },
+  /** Her red box: the diary, then the burnt plea folded inside it. */
+  redBox: {
+    pages: [...HOUSEHOLD_TALLY_DOC, ...SHRINE_OFFERING_SLIP_DOC],
+    label: { en: "Yay Mey’s Red Box · 1920–1931", km: "ប្រអប់ក្រហមរបស់យាយម៉ី · ១៩២០–១៩៣១" },
+  },
+  diary: {
+    pages: HOUSEHOLD_TALLY_DOC,
+    label: { en: "Yay Mey’s Diary · 1920–1931", km: "កំណត់ហេតុយាយម៉ី · ១៩២០–១៩៣១" },
+  },
+  journalWall: {
+    pages: JOURNAL_A,
+    label: { en: "Uncle Sok’s Hidden Journal", km: "សៀវភៅកំណត់ហេតុពូសុខ" },
+  },
+  journalDesk: {
+    pages: JOURNAL_B,
+    label: { en: "Uncle Sok’s Last Notes", km: "កំណត់ត្រាចុងក្រោយរបស់ពូសុខ" },
+  },
+  tornDrawing: {
+    pages: TORN_DRAWING_DOC,
+    label: { en: "Torn Half of Kanha’s Drawing", km: "កំណាត់រូបគំនូរម្តាយដែលហែក" },
+  },
+} as const satisfies Record<string, Letter>;
+
+/** Yay Mey's letter from the prologue: one sheet about Sok, one with her warning. */
+export function grandmothersLetter(): Letter {
+  const paragraphs = t("letter.text").split("\n\n");
+  return {
+    label: () => t("letter.label"),
+    pages: [
+      { title: t("letter.title"), text: paragraphs.slice(0, 2).join("\n\n"), paper: "letter" },
+      { title: "", text: paragraphs.slice(2).join("\n\n"), paper: "letter" },
+    ],
+  };
+}

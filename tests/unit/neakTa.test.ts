@@ -156,17 +156,41 @@ describe("the end of the last chase", () => {
     expect(standoffFor({ x: 2.35, z: -11.3 })).toBe(STANDOFFS.south);
   });
 
-  it("has her turn to him before she gives way, and go before he does", () => {
-    expect(standoffMoment(0)).toMatchObject({ storm: 0, him: 0, her: 1, wick: 1, walk: 0 });
+  it("reveals them briefly (~2-3s) out of pitch darkness, then lets audio carry his retreat", () => {
+    expect(standoffMoment(0)).toMatchObject({
+      storm: 0,
+      him: 0,
+      her: 1,
+      wick: 1,
+      walk: 0,
+      darkness: 0,
+    });
     expect(standoffMoment(T.hit).him).toBe(1);
     expect(T.sees).toBeGreaterThan(T.hit);
     expect(T.backs).toBeGreaterThan(T.sees);
     expect(standoffMoment(T.lost).her).toBe(0);
     expect(T.walks).toBeGreaterThan(T.lost);
-    expect(standoffMoment(T.looks + 1).storm).toBeGreaterThan(0.4);
-    expect(standoffMoment(T.dark)).toMatchObject({ storm: 0, him: 0, her: 0, wick: 1, walk: 1 });
+    // Total visible flash window stays within a chilling 2-3 second glimpse
+    const frames = Array.from({ length: Math.ceil(T.dark * 60) + 1 }, (_, i) => i / 60);
+    const seen = frames.filter((t) => standoffMoment(t).storm > 0.35);
+    const visibleSeconds = seen[seen.length - 1] - seen[0];
+    expect(visibleSeconds).toBeGreaterThan(1.9);
+    expect(visibleSeconds).toBeLessThan(3.1);
+    expect(standoffMoment(T.looks + 0.4).storm).toBeGreaterThan(0.5);
+    // Pitch dark again while his footsteps walk off
+    expect(standoffMoment(T.walks + 0.5).storm).toBe(0);
+    expect(standoffMoment(T.walks + 0.5).him).toBe(0);
+    expect(standoffMoment(T.walks + 0.5).darkness).toBeGreaterThan(0.9);
+    expect(standoffMoment(T.dark)).toMatchObject({
+      storm: 0,
+      him: 0,
+      her: 0,
+      wick: 1,
+      walk: 1,
+      darkness: 0,
+    });
     for (let t = 0; t < T.dark; t += 1 / 60)
-      for (const key of ["storm", "him", "her", "wick"] as const)
+      for (const key of ["storm", "him", "her", "wick", "darkness"] as const)
         expect(Math.abs(standoffMoment(t + 1 / 60)[key] - standoffMoment(t)[key])).toBeLessThan(
           0.07,
         );

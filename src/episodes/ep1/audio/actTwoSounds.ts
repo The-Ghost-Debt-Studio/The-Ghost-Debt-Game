@@ -16,22 +16,22 @@ export function coldGust(sampleRate: number, rand: () => number): Float32Array {
     0.7,
   );
   const body = biquad(brown(length, rand, 0.995), sampleRate, "lowpass", 160, 0.7);
-  // The moan: air over a gap, a narrow resonance that rises as the gust pushes harder.
+  // Soft natural wind groan through shutter gaps (broad Q avoids piercing synth whistling).
   const moan = sweep(
     noise(length, rand),
     sampleRate,
     "bandpass",
-    (t) => 330 + 190 * strength(t),
-    28,
+    (t) => 260 + 110 * strength(t),
+    8,
   );
   const moan2 = sweep(
     noise(length, rand),
     sampleRate,
     "bandpass",
-    (t) => 495 + 260 * strength(t),
-    32,
+    (t) => 410 + 150 * strength(t),
+    9,
   );
-  const flap = biquad(noise(length, rand), sampleRate, "bandpass", 900, 0.8);
+  const flap = biquad(noise(length, rand), sampleRate, "bandpass", 750, 0.8);
   const out = new Float32Array(length);
   for (let i = 0; i < length; i++) {
     const t = i / sampleRate;
@@ -40,8 +40,8 @@ export function coldGust(sampleRate: number, rand: () => number): Float32Array {
     out[i] =
       rush[i] * s * 0.9 +
       body[i] * s * 3 +
-      (moan[i] * 3.2 + moan2[i] * 1.8) * s ** 1.5 +
-      flap[i] * 0.25 * s ** 2 * flutter;
+      (moan[i] * 0.9 + moan2[i] * 0.45) * s ** 1.5 +
+      flap[i] * 0.22 * s ** 2 * flutter;
   }
   // The shutters knocking in their frames at the height of it.
   const knocks = new Float32Array(length);

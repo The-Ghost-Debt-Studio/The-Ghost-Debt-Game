@@ -17,11 +17,28 @@ const NAMES: Record<string, StringKey> = {
  * Saves keep a checkpoint's place in English, so they read the same in either language;
  * each known place has a string, found by its English text.
  */
-const PLACES = new Map(
-  Object.entries(en)
+const LEGACY_PLACES: Record<string, StringKey> = {
+  "Studio · Before the journey": "checkpoint.CP0",
+  "House · Sok’s open doorway": "checkpoint.CP2",
+  "Under the house · Safe entrance": "checkpoint.CP5",
+  "Last safe place": "checkpoint.fallback",
+  "Studio · Drafting table": "checkpoint.studioDrafting",
+  "Studio · The telephone call": "checkpoint.studioCall",
+  "Taxi · Departing Phnom Penh": "checkpoint.taxi",
+  "Outside compound · Spirit house": "checkpoint.spiritHouse",
+  "Village · Wellside memorial": "checkpoint.wellAppeased",
+  "Pagoda · Sophal’s kuti": "checkpoint.kuti",
+  "Clinic · Upper deck purification": "checkpoint.upperDeck",
+  "Clinic · Rooftop escape": "checkpoint.rooftop",
+  "Tonle Sap · Last standing stilt": "checkpoint.stilt",
+};
+
+const PLACES = new Map<string, StringKey>([
+  ...Object.entries(LEGACY_PLACES),
+  ...Object.entries(en)
     .filter(([key]) => key.startsWith("checkpoint."))
-    .map(([key, english]) => [english, key as StringKey]),
-);
+    .map(([key, english]): [string, StringKey] => [english, key as StringKey]),
+]);
 
 /** The English place a save records: what the save names, or its checkpoint's place. */
 export function checkpointLocation(save: SaveData): string {

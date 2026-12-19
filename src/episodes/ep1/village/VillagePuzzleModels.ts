@@ -1,3 +1,5 @@
+import { LETTERS } from "@/episodes/ep1/data/letters";
+import { paperSheet } from "@/ui/diegetic/paperProp";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -27,6 +29,12 @@ import { createLampReflection, softenReflection } from "./lampReflection";
 import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibrary";
 
 export type { GateRigHandles, SideFenceWardRig };
+
+/** What glows on a valve radio: its tuning scale and its pilot jewel. */
+export interface RadioLamps {
+  dialMat: PBRMaterial;
+  jewelMat: PBRMaterial;
+}
 
 export interface BarberRadioRig {
   dialMat: PBRMaterial;
@@ -551,8 +559,9 @@ export class VillagePuzzleModels {
     mergeRigidHierarchy(root);
   }
 
-  // ------------------------------------------------------------------ 1d. Barber Shop Vintage NATIONAL Valve Radio
-  buildBarberRadio(root: TransformNode, worldPos: Vector3, initiallyOn: boolean): BarberRadioRig {
+  // ------------------------------------------------------------------ 1d. Vintage NATIONAL Valve Radio
+  /** The set itself, facing local +Z with its feet at y = 0 (also Sora's: StudioRadioProp.ts). */
+  buildRadioSet(root: TransformNode, initiallyOn: boolean): RadioLamps {
     const rosewood = this.mahoganyMat();
     const darkTrim = this.darkHardwoodMat();
     const brass = this.brassAgedMat();
@@ -875,6 +884,13 @@ export class VillagePuzzleModels {
       8,
     );
 
+    return { dialMat, jewelMat };
+  }
+
+  /** The barber's radio on his veranda bench. */
+  buildBarberRadio(root: TransformNode, worldPos: Vector3, initiallyOn: boolean): BarberRadioRig {
+    const { dialMat } = this.buildRadioSet(root, initiallyOn);
+
     // Warm amber backlight glowing gently on the Barber Shop veranda bench
     const dialLight = new PointLight(
       `barber_radio_glow_${this.serial++}`,
@@ -886,7 +902,13 @@ export class VillagePuzzleModels {
     dialLight.intensity = initiallyOn ? 1.05 : 0;
     dialLight.shadowEnabled = false;
 
-    const hit = this.box(root, "radio_pickup_hit", [0.68, 0.58, 0.52], [0, 0.24, 0.08], bakelite);
+    const hit = this.box(
+      root,
+      "radio_pickup_hit",
+      [0.68, 0.58, 0.52],
+      [0, 0.24, 0.08],
+      this.teakMat(),
+    );
     hit.visibility = 0;
     mergeRigidHierarchy(root);
 
@@ -1539,31 +1561,9 @@ export class VillagePuzzleModels {
     attachedHookNode.position.set(0, 0.36, 0);
     this.buildGrappleMetal(attachedHookNode, 0.65);
 
-    // Tangled glistening wet black hair draped over the bucket rim once hauled out of the shaft
+    // Empty anchor kept for WellRigHandles compatibility (wet hair strands removed from inside bucket).
     const wetHairNode = new TransformNode(`well_bucket_wet_hair_${this.serial++}`, this.scene);
     wetHairNode.parent = bucketNode;
-    const wetHairMat = this.mat("well_wet_hair", "#070607", 0.14, 0.08);
-    const hairAngles = [-0.55, -0.28, -0.05, 0.18, 0.42, 0.68, 0.95];
-    for (let i = 0; i < hairAngles.length; i++) {
-      const a = hairAngles[i];
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      const drop = 0.08 + (i % 3) * 0.045;
-      this.tube(
-        wetHairNode,
-        `well_wet_hair_strand_${i}`,
-        [
-          [c * 0.11, 0.11, s * 0.11],
-          [c * 0.168, 0.185, s * 0.168],
-          [c * 0.186, 0.145, s * 0.186],
-          [c * 0.182, 0.145 - drop * 0.55, s * 0.182],
-          [c * 0.174, 0.145 - drop, s * 0.174],
-        ],
-        0.0055,
-        wetHairMat,
-        6,
-      );
-    }
     wetHairNode.setEnabled(false);
 
     // Glossy water droplets dripping off the raised bucket bottom back into the well shaft
@@ -2274,78 +2274,42 @@ export class VillagePuzzleModels {
       this.uvBox(root, "torn_crate", [0.54, 0.34, 0.44], [0, 0.17, 0], teak, undefined, 0.45);
     }
 
-    const pageMat = new PBRMaterial(`M_vp_torn_betel_half_${this.serial++}`, this.scene);
-    const pageTex = new Texture(
-      villageBrandTextureUrl("kanha_torn_half_real"),
-      this.scene,
-      false,
-      false,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    pageTex.wrapU = Texture.CLAMP_ADDRESSMODE;
-    pageTex.wrapV = Texture.CLAMP_ADDRESSMODE;
-    pageTex.anisotropicFilteringLevel = 4;
-    const bumpTex = new Texture(
-      villageBrandTextureUrl("paper_fiber_n"),
-      this.scene,
-      false,
-      false,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    bumpTex.level = 0.85;
-    this.externalTextures.push(pageTex, bumpTex);
-    pageMat.albedoTexture = pageTex;
-    pageMat.bumpTexture = bumpTex;
-    pageMat.albedoColor = new Color3(0.84, 0.81, 0.76);
-    pageMat.roughness = 0.94;
-    pageMat.metallic = 0.0;
-    pageMat.backFaceCulling = false;
-    pageMat.twoSidedLighting = true;
-    pageMat.maxSimultaneousLights = 8;
-    this.mats.set(`torn_betel_half_${this.serial}`, pageMat);
-
-    // Sculpted creased paper mesh with subtly curled damp corners resting naturally on the crate
-    const nx = 10;
-    const nz = 12;
-    const w = 0.28;
-    const d = 0.34;
-    const positions: number[] = [];
-    const indices: number[] = [];
-    const uvs: number[] = [];
-    for (let iz = 0; iz <= nz; iz++) {
-      const v = iz / nz;
-      for (let ix = 0; ix <= nx; ix++) {
-        const u = ix / nx;
-        const x = (u - 0.5) * w;
-        const z = (v - 0.5) * d;
-        const edgeX = Math.abs(u - 0.5) * 2;
-        const edgeZ = Math.abs(v - 0.5) * 2;
-        const cornerCurl = Math.pow(edgeX * edgeZ, 2.2) * 0.008;
-        const foldCrease = Math.exp(-Math.pow((v - 0.52) / 0.07, 2)) * 0.0028;
-        const ripple = Math.sin(u * 9 + v * 5) * 0.0009;
-        positions.push(x, cornerCurl + foldCrease + ripple, z);
-        uvs.push(u, 1 - v);
-        if (ix < nx && iz < nz) {
-          const k = iz * (nx + 1) + ix;
-          indices.push(k, k + 1, k + nx + 1, k + 1, k + nx + 2, k + nx + 1);
-        }
-      }
-    }
-    const normals: number[] = [];
-    VertexData.ComputeNormals(positions, indices, normals);
-    const vd = new VertexData();
-    vd.positions = positions;
-    vd.indices = indices;
-    vd.normals = normals;
-    vd.uvs = uvs;
-    const sheet = new Mesh(`torn_kanha_page_${this.serial++}`, this.scene);
-    vd.applyToMesh(sheet);
+    const sheet = paperSheet(this.scene, `torn_kanha_page_${this.serial++}`, LETTERS.tornDrawing, {
+      height: 0.34,
+      relief: 1.4,
+    });
+    this.keepPaper(sheet);
     sheet.position.set(0, pageY, 0);
     sheet.rotation.y = -0.22;
-    sheet.material = pageMat;
     sheet.parent = root;
 
     const hit = this.box(root, "torn_drawing_hit", [0.6, 0.55, 0.5], [0, pageY, 0], teak);
+    hit.visibility = 0;
+    mergeRigidHierarchy(root);
+  }
+
+  /** Frees a painted sheet's material with the rest of the village's. */
+  private keepPaper(sheet: Mesh): PBRMaterial {
+    const material = sheet.material as PBRMaterial;
+    this.mats.set(sheet.name, material);
+    return material;
+  }
+
+  /** Realistic aged handmade Khmer temple offering note left by the monks on the funeral table. */
+  buildWardGuideNote(root: TransformNode): void {
+    const sheet = paperSheet(
+      this.scene,
+      `ward_guide_note_sheet_${this.serial++}`,
+      LETTERS.wardGuide,
+      { height: 0.25, relief: 1.1 },
+    );
+    const pageMat = this.keepPaper(sheet);
+    sheet.position.y = 0.001;
+    // Turned to the mat before the table.
+    sheet.rotation.y = Math.PI;
+    sheet.parent = root;
+
+    const hit = this.box(root, "ward_guide_note_hit", [0.36, 0.26, 0.38], [0, 0.08, 0], pageMat);
     hit.visibility = 0;
     mergeRigidHierarchy(root);
   }

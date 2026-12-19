@@ -3,7 +3,6 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AudioSystem } from "@/audio/AudioSystem";
 import { biquad, seededRandom } from "@/audio/synth";
 import { breathOut, cricketsLoop, frogsLoop } from "@/audio/sounds/nightSounds";
-import { whispers } from "../audio/vigilSounds";
 import { thunder } from "../audio/prologueSounds";
 import { taxiMeter } from "../audio/taxiSounds";
 import type { DreadScore } from "@/audio/DreadScore";
@@ -222,7 +221,6 @@ export class TaxiSoundscape {
       th1Buf,
       th2Buf,
       th3Buf,
-      wh1Buf,
       branchRecBuf,
       seatCreakRecBuf,
       elecRecBuf,
@@ -235,7 +233,6 @@ export class TaxiSoundscape {
       loadRecorded("sfx_ep1_taxi_thunder_1", () => thunder(rate, seededRandom(231))),
       loadRecorded("sfx_ep1_taxi_thunder_2", () => thunder(rate, seededRandom(235))),
       loadRecorded("sfx_ep1_taxi_thunder_3", () => thunderCrack(rate, seededRandom(236))),
-      loadRecorded("sfx_ep1_preay_whisper_1", () => whispers(rate, seededRandom(233))),
       loadRecorded("sfx_ep1_taxi_branch_snap", () => branchSnap(rate, seededRandom(242))),
       loadRecorded("sfx_ep1_taxi_seat_creak", () => seatSpringCreak(rate, seededRandom(254))),
       loadRecorded("sfx_ep1_taxi_elec_flicker", () => electricalArcZap(rate, seededRandom(243))),
@@ -325,14 +322,6 @@ export class TaxiSoundscape {
       0.3,
       4,
     );
-    const whisper1 = await spatialShot(
-      "taxi_whisper_rear_1",
-      wh1Buf,
-      "threat",
-      new Vector3(0.26, 1.16, -0.52),
-      0.26,
-      3.5,
-    );
     const splashLeft = await spatialShot(
       "taxi_mud_splash_l",
       splash1Buf,
@@ -397,7 +386,6 @@ export class TaxiSoundscape {
 
     // BEAT 0 (~30.2 s): the single motionless figure beside the road verge as the driver warns Sora
     this.cues.push({ at: 29.8, play: playAt(splashLeft, 0.32, 0.88) });
-    this.cues.push({ at: 30.35, play: playAt(whisper1, 0.36, 0.92) });
     this.cues.push({ at: 32.8, play: playAt(elecFlicker, 0.34, 1.04) });
 
     // BEAT 1 (37.25..38.2 s, beat 37.78 s): relay sputter -> suffocating silence -> the rush of her carried past!
@@ -428,7 +416,6 @@ export class TaxiSoundscape {
     this.cues.push({ at: seated.from - 0.03, play: playAt(seatCreakSynth, 0.24) });
     this.cues.push({ at: seated.from, play: playAt(screechFront, 0.86, 1.04) });
     this.cues.push({ at: seated.from + 0.02, play: playAt(breathSeated, 0.78) });
-    this.cues.push({ at: seated.from + 0.08, play: playAt(whisper1, 0.48, 0.96) });
 
     // Distant late-storm rumble as the taxi approaches the flooded village track
     this.cues.push({ at: 58.35, play: playThunder(0.46, false) });
