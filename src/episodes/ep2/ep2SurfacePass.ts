@@ -33,28 +33,28 @@ import {
  * Light, water, sky, ground scans, plants, labels and the hands keep their own looks.
  */
 
-/** Left as they are: what is not a solid surface, the ground and plants (scans that hold up), labels and printed faces, the branded bottles, Sora's own hands and things. */
+/** Left as they are: what is not a solid surface, the ground and plants' leaf cards (scans that hold up), labels and printed faces, the branded bottles, Sora's own hands and things. Tree bark & stumps pass through to get crisp close-up wood/bark micro-detail. */
 const AS_IS =
-  /^(ep2_road_brand_|ep2_vault_brand_|ep2real_|sora_|chea_|M_held_letter|M_sketchbook|pagoda_moon|vault_moonbeam)|puddle|pond_surface|pond_scum|_void$|_wick$|flame|glow|bulb|glass|water|M_ep2_bottle|Pret_hair|funeral_photo$|yantra|sign_face|label|_lbl_|grass|leaves|leaf_|fern|moss|litter|ground|earth|_mud|soil|_path$|vault_yard|vault_floor$|_tea$|vault_egg|rice|buddha_reclining_baked|_skin$|lotus_(petal|calyx|stem)|foliage|flora_/i;
+  /^(ep2_road_brand_|ep2_vault_brand_|ep2real_|M_ep2_brand_|M_ep2_ritual_packs|sora_|chea_|M_held_letter|M_sketchbook|pagoda_moon|vault_moonbeam)|puddle|pond_surface|pond_scum|_void$|_wick$|flame|glow|bulb|glass|water|M_ep2_bottle|Pret_hair|funeral_photo$|yantra|sign_face|label|_lbl_|grass|leaves|leaf_|fern|moss|litter|ground|earth|_mud|soil|_path$|vault_yard|vault_floor$|_tea$|vault_egg|rice|buddha_reclining_baked|_skin$|lotus_(petal|calyx|stem)|foliage|flora_.*(leaf|leaves|frond|needle|vine|petal|flower|branch_card|foliage|canopy)/i;
 
 /** Episode 2's own names: what each is made of, ahead of Episode 1's rules (the first that matches). */
 const MADE_OF: readonly [RegExp, Kind][] = [
-  [/lacquer|porcelain/i, "glaze"],
-  [/silver|gilt$|_galv$|_burner$/i, "metal"],
+  [/lacquer|porcelain|bucket_yellow/i, "glaze"],
+  [/silver|gilt$|_galv$|_burner$|coffin_gold|joss_gold|joss_silver/i, "metal"],
   [
-    /^stupa_|_stone$|^Finial_Mats|^stone_\d+$|^M_ep2_(stone|carved|column|chalk|plaster|soot|termite|tiles|sala_tiles|terracotta|red$|gate_|vault_(plaster|tiles|clay|memory$|ash))|^M_ep2_road_(render|dado|laterite)|colonial_(plinth|terracotta)/i,
+    /^stupa_|_stone$|^Finial_Mats|^stone_\d+$|^M_ep2_(stone|carved|column|chalk|plaster|soot|termite|tiles|sala_tiles|terracotta|red$|gate_|vault_(plaster|tiles|clay|memory$|ash))|^M_ep2_road_(render|dado|laterite|plaster_warm)|colonial_(plinth|terracotta)/i,
     "stone",
   ],
   [
-    /^M_ep2_(bark|post|boards|teak|monk_seat|sala_timber|memory_teak|vault_(teak|bark|floorboards|shutter))|^M_memory_teak|road_(pole|bark|coffin_(pine|white))|colonial_(trim|shutter|weatherboard|room_boards)|dead_tree_trunk|root_cluster/i,
+    /^M_ep2_(bark|post|boards|teak|monk_seat|sala_timber|memory_teak|vault_(teak|bark|floorboards|shutter))|^M_memory_teak|road_(pole|bark|coffin_(pine|white|wood)|coil_brown|incense_stick)|colonial_(trim|shutter|weatherboard|room_boards)|dead_tree_trunk|tree_stump|root_cluster|^M_flora_.*(bark|trunk|stem|wood|root)/i,
     "wood",
   ],
   [
-    /^harvest_.*(wrap|shirt|cloth)|curtain|mosquito_net|sarong|krama|_linen$|white_cloth|_rag$|cotton|doll_cloth|image_cloth|dusty_silk|road_(joss|saffron|tape)|manuscript_cloth/i,
+    /^harvest_.*(wrap|shirt|cloth)|curtain|mosquito_net|sarong|krama|_linen$|white_cloth|_rag$|cotton|doll_cloth|image_cloth|dusty_silk|road_(joss|saffron|maroon_robe|tape|croc_flag|khmer_tribute)|manuscript_cloth/i,
     "cloth",
   ],
-  [/_mat$|garland|palm_leaf/i, "weave"],
-  [/bone_old/i, "skin"],
+  [/_mat$|garland|palm_leaf|bamboo_easel/i, "weave"],
+  [/bone_old|beeswax|candle_red|marigold|jasmine|lotus_pink|banana_leaf/i, "skin"],
 ];
 
 /** What a material is made of, or null where it keeps its look as it is. */
@@ -71,8 +71,9 @@ function lookFor(material: PBRMaterial, kind: Kind): Look {
   // only 512 px, so the grain does more of the work, at a broader size.
   if (/^stupa_|_stone$|^Finial_Mats/.test(material.name))
     return { size: 0.6, albedo: 0.9, rough: 0.75, bump: 1 };
-  // Bark: deep relief.
-  if (/bark/.test(material.name)) return { ...look, size: 0.42, bump: 1 };
+  // Bark & forest trunks: deep close-up relief so night lantern light reads every fissure.
+  if (/bark|trunk|stump|root/i.test(material.name))
+    return { ...look, size: 0.36, albedo: 0.72, rough: 0.78, bump: 1 };
   return look;
 }
 
@@ -105,10 +106,12 @@ const RETOUCH: readonly [RegExp, Retouch][] = [
   [/^M_ep2_bone_old$/, { tint: [1.45, 1.4, 1.3], rough: 0.86 }],
   // The black lacquer chests: worn to brown at the edges, not a void.
   [/^M_ep2_vault_lacquer_black$/, { tint: [2.4, 2.1, 1.9], rough: 0.42, coat: 0.35 }],
-  // Heng's coffins: red lacquer with a sheen the lamp catches, not dark blobs; the white one
-  // painted and handled, not new.
-  [/^M_ep2_road_coffin_lacquer$/, { tint: [1.7, 1.45, 1.4], rough: 0.5, coat: 0.45 }],
-  [/^M_ep2_road_coffin_white$/, { tint: [0.82, 0.8, 0.76], rough: 0.72 }],
+  // Sok Heng's Khmer coffins: varnished Beng/Thnong hardwood & painted white-and-gold Khmer wood,
+  // with subtle satin sheen that catches the lantern without reading as glossy plastic.
+  [/^M_ep2_road_coffin_lacquer$/, { tint: [1.55, 1.35, 1.28], rough: 0.46, coat: 0.45 }],
+  [/^M_ep2_road_coffin_wood$/, { tint: [1.28, 1.16, 1.08], rough: 0.52, coat: 0.32 }],
+  [/^M_ep2_road_coffin_white$/, { tint: [0.84, 0.81, 0.76], rough: 0.68 }],
+  [/^M_ep2_road_plaster_warm$/, { tile: 1.5, soften: 0.72 }],
   // The stilt houses' limewash peeled in flakes a hand or two wide, not in camouflage.
   [/^M_ep2_colonial_weatherboard$/, { tile: 1.5, soften: 0.65 }],
   // The banyans' aerial roots: the scan's bark is near white, birch under the moon; weathered

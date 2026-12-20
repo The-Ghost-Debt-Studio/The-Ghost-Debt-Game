@@ -591,7 +591,8 @@ export type Ep1BrandKey = VillageBrandId | StudioBrandId;
 const VILLAGE_SET = new Set<string>(VILLAGE_BRAND_IDS);
 
 export function villageBrandTextureUrl(id: VillageBrandId): string {
-  return `assets/ep1/village-brands/${id}.webp`;
+  const base = import.meta.env?.BASE_URL ?? "/";
+  return `${base}assets/ep1/village-brands/${id}.webp`;
 }
 
 export function resolveEp1BrandUrl(id: Ep1BrandKey): string {

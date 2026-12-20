@@ -3,9 +3,13 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Game } from "@/core/Game";
 import { loadArea, type Area } from "@/core/areaLoader";
 import { warmSceneViews } from "@/render/warmSceneViews";
-import { NightVision, type SightZone } from "@/render/NightVision";
+import { NIGHT_GRADE } from "@/render/nightGrade";
 import type { MistPocket } from "@/render/mist";
 import { bakePlantHeights, namedRoot, type PlantRules } from "@/render/plantHeights";
+import { HOUSE_LOOK, LAMP_OUT, VILLAGE_NIGHT } from "@/episodes/ep1/data/villageLook";
+import { LevelParts } from "@/episodes/ep1/village/LevelParts";
+import { applyShopPropsPass } from "@/episodes/ep1/village/ShopPropsPass";
+import { refineShopMaterials } from "@/episodes/ep1/village/VillageShopUpgrades";
 import { looseMotion } from "../pagodaWind";
 import { LanternEquipment } from "@/systems/lamp/LanternEquipment";
 import { PagodaLights } from "../PagodaLights";
@@ -13,33 +17,25 @@ import { PagodaSoundscape } from "../PagodaSoundscape";
 import { ROAD_NIGHT } from "../audio/nightPlans";
 import { simulationStep } from "../data/balance";
 import { Ep2Story } from "../Ep2Story";
-import { EP2_SIGHT } from "../ep2Sight";
 import { ROAD } from "../data/scenes";
 import { ROAD_NOTES, type RoadNoteId } from "./roadNotes";
 import { buildRoadFarForest } from "./roadFarForest";
 import { blendRoadGround } from "./roadGround";
 import { weldGroundSeams } from "./roadGroundSeams";
 import { dressRoadPuddles } from "./roadPuddles";
+import { roadCenterX, roadPoint } from "./roadCurve";
+import { RoadGrass } from "./roadGrass";
+import { RoadHaunts } from "./RoadHaunts";
+import { loadRoadShopHeroes } from "./roadShops";
 import { applyEp2SurfacePass } from "../ep2SurfacePass";
 import { ROAD_FLOOR, thickenUndergrowth } from "../forestUndergrowth";
 import {
   addRoadBrandedProps,
   applyRealBrands,
+  paintRoadBanners,
   paintRoadSign,
   paintShopCalendar,
-  paintShopSign,
 } from "../props/ep2Brands";
-
-/**
- * The road's indoor and open spaces for night vision; the forest either side is canopy. The
- * hamlet's yards south of the bridge lie open to the sky.
- */
-const SIGHT_ZONES: SightZone[] = [
-  { minX: -4.5, maxX: 4.5, minZ: -44, maxZ: 104, space: "open" },
-  { minX: -6, maxX: 6, minZ: 6, maxZ: 16, space: "open" },
-  { minX: -9, maxX: 9, minZ: 44, maxZ: 104, space: "open" },
-  ...ROAD.rooms.map((r) => ({ ...r, space: "indoor" as const })),
-];
 
 function indoors(x: number, y: number, z: number): boolean {
   return ROAD.rooms.some(
@@ -53,17 +49,26 @@ function indoors(x: number, y: number, z: number): boolean {
 }
 
 /**
- * Ground mist: along the road's low ruts, round the fallen tree, in the forest hollow, and
- * lying in the hamlet's road and down the stream (at most eight).
+ * Ground mist: along the curved road's low ruts, through the dark jungle tunnel, round the
+ * fallen tree, in the forest hollow, and lying across the hamlet and stream (at most eight).
  */
 const MIST: MistPocket[] = [
-  { x: 0, z: 78, radiusX: 9, radiusZ: 26, baseY: 0.02, height: 0.8, density: 0.4 },
-  { x: 0, z: 30, radiusX: 6, radiusZ: 20, baseY: 0.02, height: 0.7, density: 0.42 },
-  { x: 0, z: -8, radiusX: 7, radiusZ: 7, baseY: 0.02, height: 0.9, density: 0.4 },
-  { x: 0, z: -30, radiusX: 5, radiusZ: 12, baseY: 0.02, height: 0.8, density: 0.45 },
-  { x: -24, z: -16, radiusX: 9, radiusZ: 12, baseY: -0.1, height: 1.1, density: 0.5 },
-  { x: -20, z: -33, radiusX: 10, radiusZ: 5, baseY: 0.02, height: 0.9, density: 0.42 },
-  { x: 14, z: 6, radiusX: 10, radiusZ: 14, baseY: 0.02, height: 0.8, density: 0.34 },
+  { x: roadCenterX(82), z: 82, radiusX: 11, radiusZ: 24, baseY: 0.02, height: 0.82, density: 0.42 },
+  { x: roadCenterX(54), z: 54, radiusX: 10, radiusZ: 14, baseY: 0.02, height: 0.78, density: 0.44 },
+  { x: roadCenterX(22), z: 22, radiusX: 8, radiusZ: 18, baseY: 0.02, height: 0.86, density: 0.48 },
+  { x: 0, z: -8, radiusX: 7, radiusZ: 7, baseY: 0.02, height: 0.92, density: 0.44 },
+  {
+    x: roadCenterX(-28),
+    z: -28,
+    radiusX: 6,
+    radiusZ: 12,
+    baseY: 0.02,
+    height: 0.82,
+    density: 0.46,
+  },
+  { x: -23, z: -18, radiusX: 10, radiusZ: 12, baseY: -0.1, height: 1.15, density: 0.54 },
+  { x: -20, z: -33, radiusX: 10, radiusZ: 5, baseY: 0.02, height: 0.9, density: 0.45 },
+  { x: 14, z: 6, radiusX: 10, radiusZ: 14, baseY: 0.02, height: 0.8, density: 0.36 },
 ];
 
 /** Plants whose crowns move in the wind: the scanned trees, palms, bananas and undergrowth. */
@@ -72,14 +77,15 @@ const ROAD_PLANTS: PlantRules = {
   loose: looseMotion,
 };
 
-/** A moonlit haze for the long road: the near-black pagoda fog made the far road a wall. */
-const ROAD_FOG_AMBIENT: [number, number, number] = [0.03, 0.042, 0.05];
+/** Episode 1's exact cool indigo-slate night-vision fog ambient (`VILLAGE_NIGHT`). */
+const ROAD_FOG_AMBIENT = VILLAGE_NIGHT.fogAmbient;
 
 /**
  * Scene 1 · The Road to Wat Prey Sre. The moto-dop sets Sora down among the last houses of a
- * roadside hamlet (a coffin shop, a shut stall, two stilt houses, the Neak Ta's banyan) and
- * will go no further; she walks the last kilometre over the bridge and up the laterite road
- * in the dark. A tamarind has come down across it.
+ * roadside hamlet (a coffin shop, an incense & candle shop, an offering shop, a noodle shop, a
+ * grocery, two stilt houses, the Neak Ta's banyan) and will go no further; she walks the last
+ * kilometre over the bridge and up the laterite road in the dark. A tamarind has come down
+ * across it.
  * Beside it stands the shophouse of Ta Saing, the pagoda's achar, shut since he died: the
  * shop below, the family's rooms above. His ledger says Sok came asking for the back gate's
  * key; the key still hangs at the family altar upstairs. The footpath behind the house leads
@@ -91,7 +97,10 @@ export class TempleRoad {
   equipment!: LanternEquipment;
   readonly story: Ep2Story;
   readonly sounds: PagodaSoundscape;
-  private sight!: NightVision;
+  private grass!: RoadGrass;
+  private haunts!: RoadHaunts;
+  private housebound = 0;
+  private lampOffAdapt = 0;
   private running = false;
 
   constructor(private readonly game: Game) {
@@ -109,36 +118,75 @@ export class TempleRoad {
     const g = this.game;
     this.area = await loadArea(g.scene, "ep2", "ep2_area_road", {
       cellSize: 16,
-      keep: [/^interact_/, "road_sign_face", "shop_sign_face"],
+      keep: [
+        /^interact_/,
+        /^ep2_brand_/,
+        /^ep2_hero_/,
+        /^haunt_/,
+        "road_sign_face",
+        "shop_sign_face",
+        "shop_calendar_face",
+      ],
       beforeBatch: (container) => {
         bakePlantHeights(container, ROAD_PLANTS);
         // The rain in the ruts as water, its shore fading into the mud (roadPuddles.ts).
         dressRoadPuddles(g.scene, container);
         // The ground's material seams, cracked apart by the packer's quantizing, closed again.
         weldGroundSeams(container);
+        // Episode 1's shop glass, enamelware & woven basket floor upgrades before static batching.
+        refineShopMaterials(g.scene, container);
+        applyShopPropsPass(new LevelParts(g.scene, container), () => null);
         // Episode 1's grain, threads and pores on every solid surface (ep2SurfacePass.ts).
         applyEp2SurfacePass(g.scene, container);
         // Companions round each fern and aroid, so the floor grows in clumps (forestUndergrowth.ts).
         thickenUndergrowth(g.scene, container, ROAD_FLOOR);
       },
-      coarse: { pattern: /leaf|leaves|fern|bark|bamboo|flora/, cellSize: 24 },
+      coarse: { pattern: /leaf|leaves|fern|bark|bamboo|flora/, cellSize: 16 },
     });
     applyRealBrands(g.scene, g.scene.materials);
+    paintRoadBanners(g.scene);
     addRoadBrandedProps(g.scene);
-    // The labelled bottles and tins are a hand's size: past 30 m (the road runs 150 m) they
-    // are a few pixels each, so they drop out instead of costing a draw each.
+    await loadRoadShopHeroes(g.scene, this.area);
+    // Small interior shop goods, dense boulders, undergrowth & far canopy vanish in Episode 1's
+    // night fog: aggressive distance LODs slash rendered triangles (~11M -> ~2.5M) for 50-60 fps.
     for (const mesh of g.scene.meshes) {
-      if (!(mesh instanceof Mesh) || !mesh.material?.name.startsWith("ep2_road_brand_")) continue;
-      mesh.addLODLevel(30 + mesh.getBoundingInfo().boundingSphere.radiusWorld, null);
+      if (!(mesh instanceof Mesh)) continue;
+      const matName = mesh.material?.name ?? "";
+      const radius = mesh.getBoundingInfo().boundingSphere.radiusWorld;
+      if (matName.startsWith("ep2_road_brand_")) {
+        mesh.addLODLevel(26 + radius, null);
+      } else if (
+        /^M_vroad_goods_|^M_ep2_ritual_packs$|^M_ep2_road_(coffin_|beeswax|candle_|coil_|incense_|joss_|saffron|maroon_|marigold|jasmine|lotus_|banana_|bucket_|bamboo_easel)/.test(
+          matName,
+        ) ||
+        /^vroad_goods_\d+_ph_/.test(mesh.name)
+      ) {
+        mesh.addLODLevel(26 + radius, null);
+      } else if (
+        /boulder_01|grass_medium|single_root|shrub_02|water_jar|bark_debris|dry_branches|wild_grass|fern|calathea|anthurium|nettle|weed/i.test(
+          matName,
+        )
+      ) {
+        mesh.addLODLevel(28 + radius, null);
+      } else if (
+        /^M_flora_(forest_tree_gn|forest_banyan|bamboo_clump|banana_clump|sugar_palm)/i.test(
+          matName,
+        )
+      ) {
+        mesh.addLODLevel(50 + radius, null);
+      }
     }
-    await Promise.all([paintRoadSign(g.scene), paintShopSign(g.scene), paintShopCalendar(g.scene)]);
+    await Promise.all([paintRoadSign(g.scene), paintShopCalendar(g.scene)]);
     // Past the walls the road, its ditches and the forest go on into the haze (Episode 1's
     // village does the same), so neither end of the road is a wall.
     // One ground, its road, ditches, yards and forest floor fraying into each other (roadGround.ts).
     buildRoadFarForest(g.scene, g.wind, blendRoadGround(g.scene));
+    this.grass = new RoadGrass(g.scene, g.preset, g.wind);
     g.fallGuard.bounds = ROAD.bounds;
     g.camera.maxZ = 110;
-    this.lights = new PagodaLights(g, this.area, MIST);
+    this.lights = new PagodaLights(g, this.area, MIST, { look: "village" });
+    this.haunts = new RoadHaunts(g, this.area, this.lights, this.sounds);
+    await this.haunts.load();
     // The road runs 180 m north to south: one moon shadow map over all of it.
     const moon = this.lights.moon;
     if (moon.shadowEnabled) {
@@ -159,8 +207,10 @@ export class TempleRoad {
     );
     this.story.equipment = this.equipment;
     await this.equipment.load();
+    const viewmodel = [...this.equipment.held.meshes, ...g.hands.meshes];
     for (const light of [this.lights.sky, this.lights.moon, ...this.lights.flames])
-      light.excludedMeshes.push(...this.equipment.held.meshes, ...g.hands.meshes);
+      light.excludedMeshes.push(...viewmodel);
+    this.lights.excludeFromPracticals(viewmodel);
     for (const m of this.area.level.interactables) g.interaction.add(m.name, m.node);
     g.interaction.allow = (id) => this.allowed(id);
     g.bus.on("interact:use", ({ id }) => {
@@ -176,18 +226,27 @@ export class TempleRoad {
 
   async warmup(): Promise<void> {
     const g = this.game;
+    this.haunts.prepareWarm(true);
+    const cofEye = roadPoint(76.5, -2.5);
+    const cofTgt = roadPoint(76.5, -9.8);
+    const incEye = roadPoint(63.5, -2.0);
+    const incTgt = roadPoint(63.5, -8.8);
+    const offEye = roadPoint(81.0, 2.0);
+    const offTgt = roadPoint(81.0, 8.8);
     await warmSceneViews(g.scene, g.camera, [
       {
         eye: new Vector3(ROAD.spawn.x, 1.7, ROAD.spawn.z),
-        target: new Vector3(0, 1.5, -10),
+        target: new Vector3(roadCenterX(80), 1.5, 80),
       },
+      { eye: new Vector3(cofEye.x, 1.7, cofEye.z), target: new Vector3(cofTgt.x, 1.4, cofTgt.z) },
+      { eye: new Vector3(incEye.x, 1.7, incEye.z), target: new Vector3(incTgt.x, 1.4, incTgt.z) },
+      { eye: new Vector3(offEye.x, 1.7, offEye.z), target: new Vector3(offTgt.x, 1.4, offTgt.z) },
+      { eye: new Vector3(roadCenterX(24), 1.7, 24), target: new Vector3(roadCenterX(10), 1.5, 10) },
       { eye: new Vector3(-8.5, 1.7, -0.5), target: new Vector3(-10.4, 1.2, -0.4) },
       { eye: new Vector3(-13.5, 4.5, 0), target: new Vector3(-15.6, 3.5, 0.5) },
       { eye: new Vector3(-22, 1.6, -26), target: new Vector3(ROAD.gate.x, 1.5, ROAD.gate.z) },
-      { eye: new Vector3(-6.2, 1.7, 69.6), target: new Vector3(-11.5, 1.1, 69.5) },
-      { eye: new Vector3(2, 1.7, 84), target: new Vector3(12, 2, 72) },
-      { eye: new Vector3(0, 1.7, 50), target: new Vector3(0, 1.5, 100) },
     ]);
+    this.haunts.prepareWarm(false);
   }
 
   async begin(): Promise<void> {
@@ -195,9 +254,10 @@ export class TempleRoad {
     this.lights.begin();
     if (g.pipeline.fog) g.pipeline.fog.ambient.set(...ROAD_FOG_AMBIENT);
     else g.scene.fogColor.set(...ROAD_FOG_AMBIENT);
-    this.sight = new NightVision(() => g.atmosphere, EP2_SIGHT, SIGHT_ZONES, "canopy");
     const feet = g.player.feet;
-    this.sight.reset(feet.x, feet.y, feet.z);
+    this.housebound = indoors(feet.x, feet.y, feet.z) ? 1 : 0;
+    this.lampOffAdapt = this.equipment.visibleFlame < 0.08 ? 1 : 0;
+    this.villageNightSight(0);
     g.atmosphere.nightSight.excludedMeshes.push(...this.equipment.held.meshes, ...g.hands.meshes);
     g.cutscene = true;
     g.scene.onBeforeRenderObservable.add(() => this.update(g.deltaSeconds));
@@ -251,6 +311,7 @@ export class TempleRoad {
     if (id === "interact_caretaker_key") {
       g.flags.set("ep2.road.key", true);
       g.inventory.add("caretaker_key");
+      this.haunts.onKeyTaken();
       this.sync();
       story.message(
         "Sora",
@@ -303,12 +364,63 @@ export class TempleRoad {
     key?.node.setEnabled(!taken);
   }
 
+  /**
+   * Episode 1's exact night-vision curve (`ActOne.candlelitSight` + `VILLAGE_NIGHT` / `HOUSE_LOOK`
+   * / `LAMP_OUT`): cool moonlit indigo rim around the lamp's warm amber pool, shrinking to arm's
+   * reach (`3.2 m`) when Sora's lantern is out so dark-vision and shop glows match Episode 1.
+   */
+  private villageNightSight(dt: number): void {
+    const g = this.game;
+    const atmosphere = g.atmosphere;
+    const sight = atmosphere.nightSight;
+    const feet = g.player.feet;
+    const insideTarget = indoors(feet.x, feet.y, feet.z) ? 1 : 0;
+    const lampOffTarget = this.equipment.visibleFlame < 0.08 ? 1 : 0;
+    if (dt > 0) {
+      this.housebound += (insideTarget - this.housebound) * Math.min(1, dt * 1.2);
+      this.lampOffAdapt += (lampOffTarget - this.lampOffAdapt) * Math.min(1, dt * 1.35);
+    }
+    const h = this.housebound;
+    const lampOff = this.lampOffAdapt;
+    this.lights.indoors = h;
+
+    const mix = (night: number, house: number) => night + (house - night) * h;
+    const out = (lit: number, dark: number) => lit + (dark - lit) * lampOff;
+
+    sight.diffuse.set(0.58 + 0.05 * lampOff, 0.67 + 0.06 * lampOff, 0.83 + 0.07 * lampOff);
+    atmosphere.nightSightFloor = out(0.23, 0.94);
+    atmosphere.nightSightIntensity =
+      VILLAGE_NIGHT.nightSightIntensity * out(mix(1, HOUSE_LOOK.nightSight), LAMP_OUT.sight);
+    sight.range = out(VILLAGE_NIGHT.nightSightRange, LAMP_OUT.sightRange);
+
+    const eye = out(1, LAMP_OUT.exposure);
+    atmosphere.baseExposure = eye * mix(VILLAGE_NIGHT.baseExposure, HOUSE_LOOK.baseExposure);
+    atmosphere.maxExposure = eye * mix(VILLAGE_NIGHT.maxExposure, HOUSE_LOOK.maxExposure);
+    atmosphere.blendGrade(NIGHT_GRADE, HOUSE_LOOK.grade, h);
+    g.scene.environmentIntensity = (0.36 - 0.12 * h) * (1 - 0.35 * lampOff);
+    if (g.pipeline.fog) {
+      const mist = mix(1, HOUSE_LOOK.mist);
+      g.pipeline.fog.ambient.set(
+        ROAD_FOG_AMBIENT[0] * mist,
+        ROAD_FOG_AMBIENT[1] * mist,
+        ROAD_FOG_AMBIENT[2] * mist,
+      );
+    }
+  }
+
   private update(dt: number): void {
-    if (!this.running) return;
-    const g = this.game,
-      feet = g.player.feet;
+    const g = this.game;
+    if (!this.running) {
+      this.villageNightSight(dt);
+      this.lights.update(dt, this.equipment.visibleFlame);
+      return;
+    }
+    const feet = g.player.feet;
     const simDt = simulationStep(dt);
-    this.sight.update(dt, feet.x, feet.y, feet.z, this.equipment.visibleFlame);
+    this.grass.update(dt, feet.x, feet.z);
+    this.haunts.update(dt, feet, g.player.yaw, g.player.speed);
+    this.lights.scare = this.haunts.scare;
+    this.villageNightSight(dt);
     this.equipment.update(simDt);
     this.sounds.update(dt, [], false, false);
     const inside = indoors(feet.x, feet.y, feet.z);
@@ -322,12 +434,12 @@ export class TempleRoad {
         safe: inside,
         // Indoors the chant from the pagoda falls away behind the walls.
         inHall: inside,
-        fear: 0,
+        fear: this.haunts.fear,
         moving: g.player.speed > 0.2,
       },
       false,
     );
     g.threatActive = false;
-    g.atmosphere.mood.fear = 0;
+    g.atmosphere.mood.fear = this.haunts.fear;
   }
 }

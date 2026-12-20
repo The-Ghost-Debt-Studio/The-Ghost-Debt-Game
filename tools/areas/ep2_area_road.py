@@ -54,6 +54,8 @@ from kit import (ROOT, LIB, box, cloth, collider, cylinder, empty, image_materia
 import village_nature as VN  # noqa: E402
 import ep2_world as W  # noqa: E402
 import ep2_road_shops as RS  # noqa: E402
+import ep2_road_hamlet as HAM  # noqa: E402
+from ep2_road_curve import road_offset, road_point, road_slope, road_x, road_yaw  # noqa: E402
 
 # The glTF importer reuses an existing "glTF Material Output" group and expects all of its
 # sockets; kit.gltf_output_group() makes one with only Occlusion, which breaks importing scans
@@ -80,29 +82,27 @@ GATE = (-20.0, -36.2)
 WALL_Z = -36.2
 TREE_Z = -8.0         # the fallen tamarind across the road
 CRATER = (-8.7, TREE_Z)  # where its roots came out of the ground
-SPIRIT = (6.3, 9.8)
+SPIRIT = road_point(11.0, 6.2)
 SIGN = (3.4, -2.6)
 BRIDGE = (38.6, 41.8)
 PATH = [(-10.6, -5.6), (-12.4, -9.5), (-15.6, -13.8), (-20.8, -17.6), (-23.0, -22.4), (-22.0, -27.6),
         (-20.6, -31.4), (-20.0, -35.3)]
 WALK = (-34.0, -4.8, WALL_Z, 5.5)   # the forest Sora can walk in, west of the road
 
-# The hamlet south of the bridge, where the moto-dop set her down (the user, Dec 2026: "more
-# shops and more houses", "coffin shop and any shop related to it", "expand the scene").
-# Each building is x0 (west), x1 (east), z0 (north), z1 (south); fronts face the road.
+# The hamlet south of the bridge along the curving road: five authentic Cambodian shops
+# (Khmer coffin shop, incense & candle shop, offerings shop, noodle shop, grocery) + two
+# colonial stilt houses + the Neak Ta's banyan.
 SPAWN_Z = 97.5
 SOUTH_Z = 104.0                        # the walkable road's south end; the far road goes on
 FAR_N, FAR_S = -72.0, 134.0            # the road and the forest seen beyond either end
-HAMLET = (-16.0, 16.0, 43.6, SOUTH_Z)  # where Sora can walk south of the bridge
-COFFIN = (-13.4, -7.0, 66.4, 72.6)     # Heng's coffin shop: concrete, open front, tin lean-to
-STALL = RS.footprint(RS.SHOPS[0])      # a noodle shop, Episode 1's own (ep2_road_shops.py)
-HOME_W = (-15.4, -10.2, 83.6, 89.6)    # a stilt house, a lamp still lit upstairs
-HOME_E = (9.8, 15.0, 74.6, 80.2)       # a stilt house left to the forest
-SHOP_E = RS.footprint(RS.SHOPS[1])     # a grocery, Episode 1's own (ep2_road_shops.py)
-SHRINE_TREE = (14.2, 62.0)             # the Neak Ta's banyan
-MINES = (8.4, 48.6)
-MILESTONE = (-4.2, 92.0)
-LAND_SIGN = (8.2, 69.4)
+HAMLET_SPECS = HAM.hamlet_specs()
+# Local box shapes for ep2_road_houses.py (each is transformed onto its curved station in HAM).
+HOME_W = (-15.4, -10.2, 83.6, 89.6)
+HOME_E = (9.8, 15.0, 74.6, 80.2)
+SHRINE_TREE = road_point(57.5, 13.0)   # the Neak Ta's banyan
+MINES = road_point(47.5, 8.2)
+MILESTONE = road_point(95.0, -4.3)
+LAND_SIGN = road_point(63.0, 8.0)
 REAL = os.path.join(ROOT, "art-source", "textures", "ep2", "road_real")   # crops of real photos
 
 # ------------------------------------------------------------------ ground
@@ -140,19 +140,34 @@ def rect_dist(x, z, r):
 
 
 PAD = (-16.6, SHOP_X + 1.95, -5.2, 3.9)
-# The earth pads the hamlet's buildings stand on, each running out to the road's verge.
-HAMLET_PADS = [
-    (COFFIN[0] - 0.8, -5.0, COFFIN[2] - 0.8, COFFIN[3] + 0.8),
-    (STALL[0] - 0.6, -5.2, STALL[2] - 0.7, STALL[3] + 0.7),
-    (HOME_W[0] - 1.2, -5.4, HOME_W[2] - 1.0, HOME_W[3] + 1.4),
-    (5.4, HOME_E[1] + 1.0, HOME_E[2] - 1.0, HOME_E[3] + 1.0),
-    (5.2, SHOP_E[1] + 0.8, SHOP_E[2] - 0.8, SHOP_E[3] + 0.9),
+# Oriented earth pads (cx, cz, yaw, hx, hz) for every building along the curving road.
+PAD_OBBS = [
+    ((PAD[0] + PAD[1]) / 2, (PAD[2] + PAD[3]) / 2, 0.0, (PAD[1] - PAD[0]) / 2, (PAD[3] - PAD[2]) / 2),
+    *[RS.pad_obb(sp) for sp in RS.SHOPS],
+    *[spec["obb"] for spec in HAMLET_SPECS.values()],
 ]
-PADS = [PAD] + HAMLET_PADS
+
+
+def obb_dist(x, z, obb):
+    cx, cz, yaw, hx, hz = obb
+    dx, dz = x - cx, z - cz
+    c, s = math.cos(-yaw), math.sin(-yaw)
+    lx = dx * c - dz * s
+    lz = dx * s + dz * c
+    return math.hypot(max(abs(lx) - hx, 0.0), max(abs(lz) - hz, 0.0))
+
+
+def _obb_dist_np(x, z, obb):
+    cx, cz, yaw, hx, hz = obb
+    dx, dz = x - cx, z - cz
+    c, s = math.cos(-yaw), math.sin(-yaw)
+    lx = dx * c - dz * s
+    lz = dx * s + dz * c
+    return np.hypot(np.maximum(np.abs(lx) - hx, 0.0), np.maximum(np.abs(lz) - hz, 0.0))
 
 
 def pad_dist(x, z):
-    return min(rect_dist(x, z, p) for p in PADS)
+    return min(obb_dist(x, z, o) for o in PAD_OBBS)
 
 
 def forest_h(x, z):
@@ -160,14 +175,8 @@ def forest_h(x, z):
             + 0.04 * math.sin(x * 0.97 - z * 0.83) - 0.05)
 
 
-# The ground has no ruled lines (the user, Dec 2026: "Make all of the ground realistic don't make
-# it have straight line like that"): yards spread out from the buildings in ragged, rounded
-# shapes, the laterite frays into the verge, leaf litter drifts over everything's edges. The
-# surfaces are mixed in the game by a mask (road / ditch mud / trodden earth, the rest forest
-# floor) baked here from the same noise, as Episode 1's village mixes its mud and litter
-# (src/episodes/ep2/road/roadGround.ts reads it).
 GROUND_MASK = os.path.join(ROOT, "public", "assets", "ep2", "ep2_road_ground.png")
-MASK_BOUNDS = (-96.0, -156.0, 176.0, 372.0)   # minX, minZ, width, depth: roadFarForest.ts OUTER
+MASK_BOUNDS = (-112.0, -156.0, 208.0, 372.0)   # minX, minZ, width, depth: roadFarForest.ts OUTER
 MASK_RES = 0.25                                # metres a texel
 GROUND_TILE = 2.2                              # every ground mesh is UV'd at the forest floor's tile
 
@@ -203,105 +212,92 @@ def pad_reach(x, z):
     return 1.1 * fbm2(x, z, 11, 2.8)
 
 
-PAD_GROW = 1.2   # how far a yard's outline lies past its pad, on average (m)
-PAD_ROUND = 1.5  # and how much more its corners are rounded off (m)
+PAD_GROW = 1.0
+PAD_ROUND = 1.3
 
 
 def pad_field(x, z):
-    """Distance (m) outside the yards' outlines (numpy arrays or floats): each pad grown by
-    PAD_GROW with its corners rounded off well beyond that (still clear of the pad's own corner),
-    and its sides bent by a slow warp no larger than the growth (a building never ends up off its
-    pad). Toward the road they keep the pads' own line, so the ditches in front of the buildings
-    stay open."""
-    raw = np.min([_rect_dist_np(x, z, r) for r in PADS], axis=0)
-    wx = x + (fbm2(x, z, 31, 5.0) - 0.5) * 2.2
-    wz = z + (fbm2(x, z, 37, 5.0) - 0.5) * 2.2
+    """Distance (m) outside the rotated yards' outlines: ragged rounded edges away from the
+    road, keeping the ditches open along the curving road frontage."""
+    raw = np.min([_obb_dist_np(x, z, o) for o in PAD_OBBS], axis=0)
+    wx = x + (fbm2(x, z, 31, 5.0) - 0.5) * 2.0
+    wz = z + (fbm2(x, z, 37, 5.0) - 0.5) * 2.0
     k = PAD_ROUND
-    inset = [(r[0] + k, r[1] - k, r[2] + k, r[3] - k) for r in PADS]
-    warped = np.min([_rect_dist_np(wx, wz, r) for r in inset], axis=0) - (k + PAD_GROW)
-    return raw + (warped - raw) * sstep(5.0, 7.0, np.abs(x))
+    inset = [(cx, cz, yaw, max(0.2, hx - k), max(0.2, hz - k)) for cx, cz, yaw, hx, hz in PAD_OBBS]
+    warped = np.min([_obb_dist_np(wx, wz, o) for o in inset], axis=0) - (k + PAD_GROW)
+    d_road = np.abs(road_offset(x, z))
+    return raw + (warped - raw) * sstep(5.0, 7.0, d_road)
 
 
 def ditch_calm(x, z):
-    """0 where a shop's footbridge spans the ditch (its ends rest on the banks as built), 1 away
-    from them (numpy arrays or floats)."""
+    """0 where a shop's footbridge spans the curving ditch, 1 away from them."""
     calm = 1.0
-    for sp in RS.SHOPS:
-        zb = sp["z"] + 0.35 * sp["side"]          # ep2_road_shops.colliders: the steps at local y -0.35
-        near = (1 - sstep(1.0, 3.0, np.abs(z - zb))) * (np.asarray(x) * sp["side"] > 0)
+    lat = road_offset(x, z)
+    bridges = [(sp["z"] + 0.35 * sp["side"], sp["side"]) for sp in RS.SHOPS]
+    for zb, side in bridges:
+        near = (1 - sstep(1.2, 3.2, np.abs(z - zb))) * (np.asarray(lat) * side > 0)
         calm = calm * (1 - near)
     return calm
 
 
 def ditch_shift(x, z):
-    """How far (m) the road's shoulder and ditch lie out from their straight line here, each side
-    wandering on its own along the road, slow bends and shorter kinks (numpy arrays or floats);
-    none at the authored ground's ends, where the game's far ground carries on straight, nor
-    under the shops' footbridges."""
-    side = np.where(x < 0, -50.0, 50.0)
+    """Natural wandering of each shoulder/ditch along the curved road."""
+    lat = road_offset(x, z)
+    side = np.where(lat < 0, -50.0, 50.0)
     ends = sstep(FAR_N, FAR_N + 10.0, z) * (1 - sstep(FAR_S - 10.0, FAR_S, z))
-    return ((fbm2(side, z, 41, 16.0) - 0.5) * 1.2 + (fbm2(side, z, 42, 6.0) - 0.5) * 0.5) * ends * ditch_calm(x, z)
+    return ((fbm2(side, z, 41, 16.0) - 0.5) * 1.15 + (fbm2(side, z, 42, 6.0) - 0.5) * 0.48) * ends * ditch_calm(x, z)
 
 
-# Rain standing in the road's ruts and potholes: x, z, half-widths.
-PUDDLES = [(-1.2, 30.2, 0.9, 1.6), (0.9, 24.6, 0.6, 1.1), (-0.8, 17.5, 1.1, 0.8), (1.4, 9.6, 0.8, 1.4),
-           (-1.6, 2.2, 1.2, 0.9), (0.4, -3.9, 1.5, 1.2), (-0.6, TREE_Z + 2.2, 1.8, 1.0),
-           # the hamlet's: ruts churned by motos and ox carts
-           (1.1, 49.0, 0.8, 1.5), (-1.3, 57.4, 1.2, 0.9), (0.6, 66.0, 1.4, 1.1), (-0.9, 74.8, 0.7, 1.6),
-           (1.6, 83.2, 1.0, 0.8), (-1.4, 91.0, 1.3, 1.2), (0.3, 99.6, 0.9, 1.4), (-0.4, 110.0, 1.6, 1.0),
-           (1.0, 121.0, 1.1, 1.3)]
+# Rain standing inside the curving road's wheel ruts and potholes: (x, z, rx, rz).
+_PUDDLE_SPECS = [
+    (-1.1, 30.2, 0.9, 1.6), (0.95, 24.4, 0.65, 1.15), (-0.95, 17.5, 1.15, 0.85), (1.3, 9.6, 0.85, 1.4),
+    (-1.5, 2.2, 1.2, 0.9), (0.45, -3.9, 1.45, 1.15), (-0.6, TREE_Z + 2.2, 1.75, 1.0),
+    (1.0, 47.0, 0.85, 1.5), (-1.2, 55.2, 1.15, 0.95), (0.85, 62.5, 1.35, 1.15), (-0.95, 70.8, 0.8, 1.6),
+    (1.25, 78.6, 1.05, 0.95), (-1.15, 86.2, 1.25, 1.2), (0.8, 93.8, 0.95, 1.4), (-0.7, 101.2, 1.35, 1.1),
+    (-0.4, 111.0, 1.55, 1.05), (1.0, 121.5, 1.1, 1.3),
+]
+PUDDLES = [(*road_point(pz, lat), rx, rz) for lat, pz, rx, rz in _PUDDLE_SPECS]
 
 STREAM_Z = (BRIDGE[0] + BRIDGE[1]) / 2
 
 
 def gully_z(x):
-    """The stream's line under the bridge: straight beneath the deck, wandering a metre or so
-    either way out in the forest (numpy arrays or floats)."""
     return STREAM_Z + (fbm2(x, 0.0, 51, 14.0) - 0.5) * 4.4 * sstep(4.5, 11.0, np.abs(x))
 
 
 def gully_width(x):
-    """The gully's half-width scale along its length (1 under the bridge)."""
     return 1.0 + (fbm2(x, 0.0, 53, 9.0) - 0.5) * 0.7 * sstep(4.5, 11.0, np.abs(x))
 
 
 def H(x, z):
-    """The ground's height at runtime (x, z)."""
-    d = abs(x)
-    # The shoulder and ditch follow their own wandering line, the trough deeper in places and
-    # silted up shallow in others; the crown keeps to the middle.
+    """The ground's height at runtime (x, z) along the curving road."""
+    lat = float(road_offset(x, z))
+    d = abs(lat)
     dd = d - float(ditch_shift(x, z)) * smooth(2.0, 3.2, d)
     road = float(np.interp(dd, _PL, _PZ))
     trough = math.exp(-((dd - 4.05) / 0.45) ** 2)
-    road -= 0.07 * trough * (2.0 * float(fbm2(-50.0 if x < 0 else 50.0, z, 47, 8.0)) - 1.0) * float(ditch_calm(x, z))
+    road -= 0.07 * trough * (2.0 * float(fbm2(-50.0 if lat < 0 else 50.0, z, 47, 8.0)) - 1.0) * float(ditch_calm(x, z))
     h = road + (forest_h(x, z) - road) * smooth(6.6, 9.5, dd)
-    # Two wheel ruts worn into the laterite, and the crown between them a little scuffed (faded
-    # out toward the authored ground's ends, where the game's far ground carries on without them).
+    # Realistic twin wheel ruts + scuffed stony crown following the curving road.
     ends = smooth(FAR_N, FAR_N + 10.0, z) * (1 - smooth(FAR_S - 10.0, FAR_S, z))
-    rut = math.exp(-((d - 0.95) / 0.28) ** 2) + 0.6 * math.exp(-((d - 1.9) / 0.3) ** 2)
-    h -= ends * (0.022 * rut * (0.6 + 0.8 * float(fbm2(x, z, 21, 3.0))) + 0.012 * float(fbm2(x, z, 23, 0.9)) * (1 - smooth(2.4, 3.0, d)))
-    # The gully under the bridge: the stream runs east-west below the road's deck.
+    rut = math.exp(-((d - 0.98) / 0.27) ** 2) + 0.65 * math.exp(-((d - 1.88) / 0.30) ** 2)
+    crown_grass = 0.015 * math.exp(-(d / 0.42) ** 2) * (0.4 + 0.6 * float(fbm2(x, z, 29, 2.4)))
+    h += ends * crown_grass
+    h -= ends * (0.032 * rut * (0.55 + 0.9 * float(fbm2(x, z, 21, 2.8))) + 0.016 * float(fbm2(x, z, 23, 0.85)) * (1 - smooth(2.4, 3.1, d)))
+    # Stream gully under the bridge (road_x(STREAM_Z) == 0).
     gully = math.exp(-((z - float(gully_z(x))) / (1.25 * float(gully_width(x)))) ** 2)
     h -= 1.25 * gully * smooth(3.0, 4.2, d)
-    # The pads under the buildings, eased into the forest floor along ragged, rounded edges.
+    # Oriented building pads eased into the forest floor.
     p = 1 - smooth(0.0, 1.6, max(0.0, float(pad_field(x, z)) - 0.6 * float(pad_reach(x, z))))
     h += (FILL - h) * p
-    # The footpath is trodden a few centimetres into the litter.
     h -= 0.035 * (1 - smooth(0.4, 1.1, path_dist(x, z)))
-    # The crater the fallen tamarind's roots tore out of the verge.
     h -= 0.22 * math.exp(-(((x - CRATER[0]) / 1.0) ** 2 + ((z - CRATER[1]) / 1.35) ** 2))
-    # Beyond the wall: the pagoda's level, swept ground.
     h += (0.06 - h) * smooth(WALL_Z + 0.6, WALL_Z - 1.4, z) * (1 - smooth(3.0, 5.0, d)) if z < WALL_Z else 0
     return h
 
 
 def ground(x, y):
     return H(x, y)
-
-
-def _rect_dist_np(x, z, r):
-    x0, x1, z0, z1 = r
-    return np.hypot(np.maximum(np.maximum(x0 - x, 0), x - x1), np.maximum(np.maximum(z0 - z, 0), z - z1))
 
 
 def _seg_dist_np(x, z, a, b):
@@ -312,28 +308,23 @@ def _seg_dist_np(x, z, a, b):
 
 
 def ground_weights(x, z):
-    """How much of each surface lies at runtime (x, z) (numpy arrays): road (laterite), ditch
-    (wet mud), yard (trodden earth), the rest forest floor. They sum to at most 1."""
-    d = np.abs(x)
+    """Surface weights (road laterite, ditch mud, trodden yard, rest forest floor) along the curved road."""
+    lat = road_offset(x, z)
+    d = np.abs(lat)
     pad = pad_field(x, z)
     path = np.min([_seg_dist_np(x, z, PATH[i], PATH[i + 1]) for i in range(len(PATH) - 1)], axis=0)
-    side = np.where(x < 0, -50.0, 50.0)        # each side of the road wanders on its own
-    shift = ditch_shift(x, z)                   # as the ground's own shoulder and trough do (H)
-    # The laterite's edge wanders along the road with its shoulder and frays out into the verge;
-    # leaf litter has drifted in over it, and lies in drifts here and there across the crown.
-    edge = 2.9 + (fbm2(x, z, 1, 2.4) - 0.5) * 0.9 + shift
-    road = 1 - sstep(edge - 0.45, edge + 0.4, d)
-    road *= 1 - 0.75 * sstep(0.56, 0.78, fbm2(x, z, 4, 1.7)) * sstep(1.4, 2.7, d)
-    road *= 1 - 0.35 * sstep(0.66, 0.8, fbm2(x, z, 9, 2.2)) * (1 - sstep(0.5, 1.4, np.abs(d - 1.45)))
-    # The ditches: wet mud from the road's shoulder to a ragged outer bank that comes and goes,
-    # silted up under leaves along some stretches; the gully's banks.
-    outer = 5.15 + shift + (fbm2(x, z, 2, 1.6) - 0.5) * 1.1 + (fbm2(side, z, 43, 12.0) - 0.5) * 0.9
+    side = np.where(lat < 0, -50.0, 50.0)
+    shift = ditch_shift(x, z)
+    edge = 2.9 + (fbm2(x, z, 1, 2.4) - 0.5) * 0.95 + shift
+    road = 1 - sstep(edge - 0.45, edge + 0.42, d)
+    road *= 1 - 0.78 * sstep(0.54, 0.78, fbm2(x, z, 4, 1.7)) * sstep(1.4, 2.7, d)
+    # Sparse tufts/leaves creeping into the middle crown strip between wheel ruts!
+    road *= 1 - 0.42 * sstep(0.58, 0.78, fbm2(x, z, 9, 2.1)) * (1 - sstep(0.0, 0.65, d))
+    outer = 5.2 + shift + (fbm2(x, z, 2, 1.6) - 0.5) * 1.15 + (fbm2(side, z, 43, 12.0) - 0.5) * 0.9
     ditch = sstep(edge - 0.2, edge + 0.55, d) * (1 - sstep(outer - 0.55, outer + 0.55, d))
-    # Wettest down in the trough; up its banks the mud gives way to litter and washed earth.
     ditch *= 0.45 + 0.55 * np.exp(-((d - 4.05 - shift) / (0.5 + 0.3 * fbm2(side, z, 48, 5.0))) ** 2)
-    ditch *= 1 - 0.6 * sstep(0.6, 0.8, fbm2(x, z, 6, 1.1))
-    ditch *= 1 - 0.6 * sstep(0.5, 0.68, fbm2(side, z, 45, 7.0)) * sstep(edge + 0.5, edge + 1.3, d)
-    # Each puddle lies in a ragged collar of wet, churned mud.
+    ditch *= 1 - 0.58 * sstep(0.6, 0.8, fbm2(x, z, 6, 1.1))
+    ditch *= 1 - 0.58 * sstep(0.5, 0.68, fbm2(side, z, 45, 7.0)) * sstep(edge + 0.5, edge + 1.3, d)
     wet = np.zeros_like(d)
     for px, pz, rx, rz in PUDDLES:
         near = (np.abs(x - px) < rx * 1.8 + 1.0) & (np.abs(z - pz) < rz * 1.8 + 1.0)
@@ -342,15 +333,13 @@ def ground_weights(x, z):
         r = np.hypot((x[near] - px) / (rx * 1.25 + 0.45), (z[near] - pz) / (rz * 1.25 + 0.45))
         r = r + (fbm2(x[near], z[near], 63, 0.6) - 0.5) * 0.45
         wet[near] = np.maximum(wet[near], 1 - sstep(0.7, 1.15, r))
-    road = road * (1 - 0.8 * wet)
-    ditch = np.maximum(ditch, 0.8 * wet)
+    road = road * (1 - 0.82 * wet)
+    ditch = np.maximum(ditch, 0.82 * wet)
     gz = np.abs(z - gully_z(x)) / gully_width(x)
     gully = (1 - sstep(1.5, 2.9, gz + (fbm2(x, z, 3, 1.5) - 0.5) * 1.0)) * sstep(3.0, 3.7, d)
     ditch = np.maximum(ditch, gully)
     crater = np.hypot((x - CRATER[0]) / 1.15, (z - CRATER[1]) / 1.5) + (fbm2(x, z, 8, 0.8) - 0.5) * 0.5
     ditch = np.maximum(ditch, 1 - sstep(0.7, 1.1, crater))
-    # Trodden earth round the buildings, spreading out unevenly, leaves blown in over it; the
-    # footpath through the forest worn to the same earth.
     yard = 1 - sstep(-0.5, 1.0, pad - pad_reach(x, z))
     yard *= 1 - 0.55 * sstep(0.6, 0.82, fbm2(x, z, 5, 1.3))
     yard = np.maximum(yard, (1 - sstep(0.3, 1.05, path + (fbm2(x, z, 7, 1.2) - 0.5) * 0.6)) * 0.85)
@@ -483,7 +472,7 @@ def terrain():
     """One ground, by material: road, ditches, yard, path and forest floor."""
     # Half-metre cells where she walks and looks closely, metre cells out in the far forest and
     # along the road seen beyond either end (one grid, so the two sizes meet without seams).
-    xs = np.concatenate([np.arange(-46.0, -24.0, 1.0), np.arange(-24.0, 20.0, 0.5), np.arange(20.0, 30.01, 1.0)])
+    xs = np.concatenate([np.arange(-52.0, -28.0, 1.0), np.arange(-28.0, 26.0, 0.5), np.arange(26.0, 42.01, 1.0)])
     zs = np.concatenate([np.arange(FAR_N, -44.0, 1.0), np.arange(-44.0, 108.0, 0.5), np.arange(108.0, FAR_S + 0.01, 1.0)])
     nx, nz = len(xs), len(zs)
     verts = [(float(x), float(z), H(float(x), float(z))) for z in zs for x in xs]
@@ -510,8 +499,8 @@ def terrain():
             c = me.vertices[loop.vertex_index].co
             uv.data[li].uv = (c.x / GROUND_TILE, c.y / GROUND_TILE)
     bake_ground_mask()
-    # What Sora walks on: a coarser copy where she can go.
-    cx = np.arange(-36.0, 17.01, 1.0)
+    # What Sora walks on: a coarser copy where she can go (covers full curved hamlet + forest).
+    cx = np.arange(-38.0, 26.01, 1.0)
     cz = np.arange(-44.0, SOUTH_Z + 2.01, 1.0)
     cv = [(float(x), float(z), H(float(x), float(z)) - 0.01) for z in cz for x in cx]
     cf = []
@@ -526,12 +515,12 @@ def terrain():
     o["surface"] = "leaves"
     o.hide_render = True
     # The stream under the bridge.
-    W.quad("stream_water", (-46, BRIDGE[0] - 2.4, -0.55), (30, BRIDGE[1] + 2.4, -0.55), m["water"])
+    W.quad("stream_water", (-52, BRIDGE[0] - 2.4, -0.55), (42, BRIDGE[1] + 2.4, -0.55), m["water"])
 
 
 terrain()
 
-# ------------------------------------------------------------------ boundaries
+# ------------------------------------------------------------------ boundaries (following the curved road)
 
 
 def wall_line(name, x0, z0, x1, z1, h=4.0):
@@ -540,24 +529,39 @@ def wall_line(name, x0, z0, x1, z1, h=4.0):
     collider("boundary_" + name, AREA, x0 - 0.15, x1 + 0.15, z0 - 0.15, z1 + 0.15, -1.0, h, "dirt")
 
 
-# South of the bridge the hamlet opens out either side of the road (HAMLET); its south end
-# looks on down the road into the mist.
-hx0, hx1, hz0, hz1 = HAMLET
-wall_line("south", hx0, hz1, hx1, hz1)
-wall_line("hamlet_west", hx0, hz0, hx0, hz1)
-wall_line("hamlet_east", hx1, hz0, hx1, hz1)
-wall_line("bank_west", hx0, hz0, -3.45, hz0)
-wall_line("bank_east", 3.45, hz0, hx1, hz0)
-wall_line("west_lane", -5.2, 5.5, -5.2, hz0)
+def curved_wall(name, z0, z1, lateral, step=5.0, h=4.0):
+    """A chain of oriented wall colliders offset by `lateral` metres from the curving centerline."""
+    zs = np.linspace(z0, z1, max(2, int(round(abs(z1 - z0) / step)) + 1))
+    pts = [road_point(float(z), lateral) for z in zs]
+    for k in range(len(pts) - 1):
+        (ax, az), (bx, bz) = pts[k], pts[k + 1]
+        length = math.hypot(bx - ax, bz - az)
+        mx, mz = (ax + bx) / 2, (az + bz) / 2
+        ang = math.atan2(bz - az, bx - ax)
+        o = collider(f"boundary_{name}_{k}", AREA, -length / 2 - 0.15, length / 2 + 0.15, -0.18, 0.18, -1.0, h, "dirt")
+        o.matrix_world = Matrix.Translation((mx, mz, 0.0)) @ Matrix.Rotation(ang, 4, "Z")
+
+
+HAMLET_Z0 = 43.6
+# South of the bridge the hamlet opens out ±18.5 m either side of the curving centerline.
+sx0, _ = road_point(SOUTH_Z, -19.0)
+sx1, _ = road_point(SOUTH_Z, 19.0)
+wall_line("south", sx0, SOUTH_Z, sx1, SOUTH_Z)
+curved_wall("hamlet_west", HAMLET_Z0, SOUTH_Z, -18.5, step=6.0)
+curved_wall("hamlet_east", HAMLET_Z0, SOUTH_Z, 18.5, step=6.0)
+wall_line("bank_west", -19.0, HAMLET_Z0, -3.45, HAMLET_Z0)
+wall_line("bank_east", 3.45, HAMLET_Z0, 19.0, HAMLET_Z0)
+# Forest corridor north of the bridge: curved verges on both sides (with notch for spirit house).
+curved_wall("west_lane", 5.5, HAMLET_Z0, -5.2, step=4.0)
+curved_wall("east_south", 13.5, HAMLET_Z0, 5.5, step=4.0)
+curved_wall("east_spirit", 8.0, 13.5, 7.8, step=3.0)
+curved_wall("east_north", -44.0, 8.0, 5.5, step=5.0)
 wall_line("west_south", -34, 5.5, -5.2, 5.5)
 wall_line("west", -34, WALL_Z, -34, 5.5)
-wall_line("road_north", -4.8, -44, -4.8, -9.6)
-wall_line("north", -4.8, -44, 5.5, -44)
-wall_line("east_a", 5.5, -44, 5.5, 7.5)
-wall_line("east_notch_a", 5.5, 7.5, 7.7, 7.5)
-wall_line("east_notch", 7.7, 7.5, 7.7, 12.2)
-wall_line("east_notch_b", 5.5, 12.2, 7.7, 12.2)
-wall_line("east_b", 5.5, 12.2, 5.5, hz0)
+curved_wall("road_north", -44.0, -9.6, -4.8, step=5.0)
+nx0, _ = road_point(-44.0, -5.5)
+nx1, _ = road_point(-44.0, 6.0)
+wall_line("north", nx0, -44, nx1, -44)
 collider("fallen_tamarind", AREA, -4.8, 5.5, TREE_Z - 1.6, TREE_Z + 1.4, -0.5, 2.6, "leaves")
 
 # ------------------------------------------------------------------ the bridge
@@ -607,47 +611,57 @@ def plant(key, x, z, yaw, s, lod=1, tilt=(0.0, 0.0), sink=0.04, trunk=0.32):
 
 def in_walk(x, z, pad=0.0):
     x0, x1, z0, z1 = WALK
+    lat = abs(float(road_offset(x, z)))
     in_forest = x0 - pad < x < x1 + pad and z0 - pad < z < z1 + pad
-    on_road = abs(x) < 5.5 + pad and -9.6 - pad < z < HAMLET[2] + pad
-    hx0, hx1, hz0, hz1 = HAMLET
-    in_hamlet = hx0 - pad < x < hx1 + pad and hz0 - pad < z < hz1 + pad
+    on_road = lat < 5.5 + pad and -9.6 - pad < z < HAMLET_Z0 + pad
+    in_hamlet = lat < 18.5 + pad and HAMLET_Z0 - pad < z < SOUTH_Z + pad
     return in_forest or on_road or in_hamlet
 
 
 def walk_dist(x, z):
     x0, x1, z0, z1 = WALK
-    return min(rect_dist(x, z, (x0, x1, z0, z1)), rect_dist(x, z, (-5.2, 5.5, -9.6, HAMLET[2])), rect_dist(x, z, HAMLET))
+    lat = abs(float(road_offset(x, z)))
+    d_forest = rect_dist(x, z, (x0, x1, z0, z1))
+    d_road = math.hypot(max(lat - 5.5, 0.0), max(-9.6 - z, 0.0, z - HAMLET_Z0))
+    d_hamlet = math.hypot(max(lat - 18.5, 0.0), max(HAMLET_Z0 - z, 0.0, z - SOUTH_Z))
+    return min(d_forest, d_road, d_hamlet)
 
 
 def keep_clear(x, z, r):
-    if abs(x) < 6.2 + r:
-        return False                        # the road, its ditches and verges, end to end
-    if HAMLET[2] - 1.0 < z < HAMLET[3] + 1.0 and abs(x) < 14.6 + r:
-        return False                        # the hamlet's yards (its own palms and bananas are set by hand)
-    if pad_dist(x, z) < 1.2 + r:
+    lat = abs(float(road_offset(x, z)))
+    if lat < 5.8 + r:
+        return False                        # the curving road, its ditches and verges, end to end
+    if HAMLET_Z0 - 1.0 < z < SOUTH_Z + 1.0 and lat < 14.8 + r:
+        return False                        # the hamlet's yards (its palms/bananas are set by hand)
+    if pad_dist(x, z) < 1.1 + r:
         return False
-    if path_dist(x, z) < 2.2 + r:
+    if path_dist(x, z) < 2.1 + r:
         return False
-    if math.hypot(x - SPIRIT[0], z - SPIRIT[1]) < 2.8 + r:
+    if math.hypot(x - SPIRIT[0], z - SPIRIT[1]) < 2.6 + r:
         return False
     if abs(z - WALL_Z) < 1.8 + r and x < -4:
         return False
-    if abs(z - float(gully_z(x))) < (3.2 if abs(x) < 9 else 1.8) + r:
+    if abs(z - float(gully_z(x))) < (3.0 if lat < 9 else 1.7) + r:
         return False                        # the stream, in its gully
-    if abs(z - TREE_Z) < 3.0 and -10 < x < 13:
+    if abs(z - TREE_Z) < 2.8 and -9.5 < x < 12.5:
         return False                        # the fallen tamarind lies here
     return True
 
 
 BANYANS = [
-    # (x, z, yaw, scale, lod, trunk collider): the scanned fig of Episode 1's Neak Ta shrine.
-    (-26.5, WALL_Z + 4.6, 0.6, 1.0, 0, 1.4),        # beside the pagoda's back gate
-    (SHRINE_TREE[0], SHRINE_TREE[1], 2.3, 1.08, 0, 1.4),   # the Neak Ta's, across from the coffin shop
-    (-24.5, 70.0, 4.1, 1.15, 1, 1.4),               # over the coffin shop's roof from behind
-    (-13.0, 25.5, 1.2, 0.95, 1, 0.0),               # in the forest between the bridge and the shop
-    (13.5, 21.0, 5.0, 1.0, 1, 0.0),                 # behind the spirit house
-    (10.5, -31.0, 3.3, 1.1, 1, 0.0),                # where the road goes on north past the tree
-    (-11.5, 113.0, 0.4, 1.05, 2, 0.0),              # down the road behind her, in the mist
+    # 12 giant strangler figs framing the bends, looming behind the shops and enclosing the road.
+    (-26.5, WALL_Z + 4.6, 0.6, 1.05, 0, 1.4),            # beside the pagoda's back gate
+    (SHRINE_TREE[0], SHRINE_TREE[1], 2.3, 1.12, 0, 1.4),  # the Neak Ta's banyan across the hamlet
+    (*road_point(76.5, -23.0), 4.1, 1.18, 1, 1.4),       # looming behind Sok Heng's Khmer coffin shop
+    (*road_point(63.0, -21.5), 1.4, 1.05, 1, 0.0),       # behind Chheang Ly's incense & candle shop
+    (*road_point(81.5, 22.5), 5.3, 1.12, 1, 0.0),        # behind Meng Hour's offering shop
+    (*road_point(27.5, -13.5), 1.2, 1.08, 0, 0.0),       # overhanging the dark forest bend (west)
+    (*road_point(19.5, 12.2), 5.0, 1.12, 0, 0.0),        # overhanging the dark forest bend (east)
+    (*road_point(34.0, 13.8), 2.8, 1.0, 1, 0.0),         # overlooking the bridge stream (east)
+    (*road_point(-24.0, 13.5), 3.3, 1.15, 1, 0.0),       # framing the north bend past the fallen tree
+    (*road_point(-22.0, -11.8), 0.9, 1.05, 1, 0.0),      # west side past the fallen tree
+    (*road_point(114.0, -13.0), 0.4, 1.1, 2, 0.0),       # down the curved road behind spawn (west)
+    (*road_point(108.0, 14.0), 3.7, 1.08, 2, 0.0),       # down the curved road behind spawn (east)
 ]
 
 
@@ -659,53 +673,88 @@ def forest():
 
     for x, z, yaw, s, lod, trunk in BANYANS:
         plant("forest_banyan", x, z, yaw, s, lod=lod, trunk=trunk)
-        placed.append((x, z, 4.2 * s))
-    # Sugar palms along the road's verges and round the clearings, as in every Khmer village.
-    for x, z in [(-7.4, 12.5), (-8.6, 21.0), (-7.2, 30.5), (7.2, 31.5), (8.6, 22.0), (7.8, 2.0), (9.0, -16.0),
-                 (-6.9, 7.8), (-17.8, 6.2), (-18.6, -6.8), (7.4, -24.0), (-7.6, -18.5),
-                 # the hamlet's: by the houses, the stall and down the road beyond it
-                 (-7.0, 63.4), (-15.4, 79.6), (7.0, 84.4), (16.8, 86.0), (-17.2, 94.6), (7.2, 99.8), (-7.6, 108.0),
-                 (8.4, 116.0), (-8.2, 125.0), (7.0, 56.0), (-16.6, 60.4)]:
-        if keep_clear(x, z, 0.1) or abs(x) > 6.6:
-            near = min(path_dist(x, z), pad_dist(x, z), abs(abs(x) - 5.0))
-            plant("sugar_palm", x, z, rng.uniform(0, math.tau), rng.uniform(0.9, 1.15), lod=0 if near < 2.5 else 1,
+        placed.append((x, z, 3.8 * s))
+    # Overhanging leaning broadleaf trees right along the curving forest corridor (bridge -> Ta Saing
+    # and past the fallen tree) so the canopy closes overhead into a dark tropical tunnel!
+    for z in np.arange(-38.0, 36.0, 4.6):
+        if -10.5 < z < 4.5:
+            continue
+        for side in (-1, 1):
+            px, pz = road_point(float(z) + rng.uniform(-1.2, 1.2), side * (6.3 + rng.uniform(0.0, 1.4)))
+            if not keep_clear(px, pz, 0.2) or not free(px, pz, 1.6):
+                continue
+            # Lean 8..13 degrees inward toward the curving road!
+            inward = -side * math.radians(rng.uniform(8.0, 13.5))
+            plant("forest_tree_gn", px, pz, rng.uniform(0, math.tau), rng.uniform(0.92, 1.22),
+                  lod=0 if z > -14.0 else 1, tilt=(0.0, inward), trunk=0.35)
+            placed.append((px, pz, 1.6))
+    # Sugar palms rising above the hamlet rooflines and curving road verges.
+    palm_stations = [
+        (12.5, -7.8), (21.0, -8.8), (30.5, -7.4), (31.5, 7.6), (22.0, 8.6), (2.0, 7.8), (-16.0, 9.0),
+        (7.8, -7.0), (6.2, -17.8), (-6.8, -18.6), (-24.0, 7.6), (-18.5, -7.8),
+        (46.0, -8.5), (57.5, -14.5), (69.5, -15.5), (84.0, -16.0), (98.0, -15.0),
+        (53.0, 14.5), (64.0, 15.8), (74.5, 16.5), (87.5, 15.5), (100.0, 14.5),
+        (108.0, -8.2), (116.0, 8.6), (124.0, -8.4), (112.0, 9.2), (126.0, 8.8),
+        (-30.0, 10.5), (-35.0, -12.0), (15.0, 9.5), (26.0, 10.2), (35.0, -9.2),
+    ]
+    for z_st, lat in palm_stations:
+        x, z = road_point(z_st, lat) if z_st > 4.0 or z_st < -10.0 else (lat, z_st)
+        if keep_clear(x, z, 0.1) or abs(float(road_offset(x, z))) > 6.8:
+            near = min(path_dist(x, z), pad_dist(x, z), abs(abs(float(road_offset(x, z))) - 5.2))
+            plant("sugar_palm", x, z, rng.uniform(0, math.tau), rng.uniform(0.9, 1.18), lod=0 if near < 3.0 else 1,
                   trunk=0.22)
-            placed.append((x, z, 1.6))
-    # Bananas in the yards' back corners and along the path's start.
-    for x, z in [(-17.4, 2.6), (-17.6, -1.4), (-13.8, 5.2), (-9.4, -7.6), (-14.8, -8.4), (-24.6, -13.8),
-                 (-10.6, 5.0), (8.2, 14.6), (9.4, -2.6),
-                 (-15.0, 64.2), (-14.6, 75.8), (-8.6, 81.2), (-16.4, 92.0), (12.6, 72.0), (16.4, 82.6), (14.8, 96.4),
-                 (-13.2, 53.4), (10.6, 86.4)]:
-        if free(x, z, 1.4):
-            plant("banana_clump", x, z, rng.uniform(0, math.tau), rng.uniform(0.85, 1.1),
-                  lod=0 if pad_dist(x, z) < 2.0 else 1, trunk=0.0)
-            placed.append((x, z, 1.3))
-    # Bamboo thickets in the wet ground by the stream and behind the houses.
-    for x, z in [(-12.6, 34.6), (11.0, 35.8), (-22.0, 2.4), (-31.0, -8.0), (13.5, -30.0), (-29.5, -26.5),
-                 (-11.0, 47.6), (12.4, 46.8), (-18.8, 84.0), (18.6, 70.4), (17.8, 98.6), (-19.4, 102.0)]:
-        if free(x, z, 2.2):
-            plant("bamboo_clump", x, z, rng.uniform(0, math.tau), rng.uniform(0.9, 1.2), lod=1 if walk_dist(x, z) < 8 else 2,
-                  trunk=0.0)
-            placed.append((x, z, 2.2))
-    # The canopy: broadleaf forest, close-grown, the odd dead tree; along the road it goes on
-    # past both ends into the mist, so the road never seems to stop.
+            placed.append((x, z, 1.5))
+    # Lush banana groves tucked between the hamlet shops, behind yards, and along the forest verge.
+    banana_spots = [
+        (-17.4, 2.6), (-17.6, -1.4), (-13.8, 5.2), (-9.4, -7.6), (-14.8, -8.4), (-24.6, -13.8),
+        (-10.6, 5.0), road_point(15.0, 8.2), road_point(-2.6, 9.4), road_point(25.0, -8.8),
+        road_point(33.5, 8.6), road_point(32.5, -8.6), road_point(18.0, 8.8), road_point(8.5, -9.4),
+        # Between every hamlet shop & stilt house so the village feels overgrown with tropical foliage
+        road_point(57.2, -10.8), road_point(70.0, -12.6), road_point(83.8, -11.4), road_point(96.8, -13.8),
+        road_point(56.8, -15.2), road_point(69.8, -16.8), road_point(84.2, -16.5), road_point(46.2, -11.5),
+        road_point(87.2, 11.4), road_point(75.0, 11.8), road_point(62.8, 12.2), road_point(98.2, 11.8),
+        road_point(86.8, 15.8), road_point(74.8, 16.5), road_point(52.5, 11.5), road_point(45.5, 11.8),
+        road_point(104.5, -9.4), road_point(105.5, 9.8), road_point(-16.0, -9.2), road_point(-26.0, 9.0),
+    ]
+    for x, z in banana_spots:
+        if free(x, z, 1.2) and pad_dist(x, z) > 0.35:
+            plant("banana_clump", x, z, rng.uniform(0, math.tau), rng.uniform(0.85, 1.15),
+                  lod=0 if pad_dist(x, z) < 3.0 else 1, trunk=0.0)
+            placed.append((x, z, 1.2))
+    # Dense bamboo thickets by the stream gully, dark bends, and behind the hamlet houses.
+    bamboo_spots = [
+        road_point(35.0, -11.5), road_point(35.8, 10.8), road_point(44.2, -11.8), road_point(44.6, 11.5),
+        (-22.0, 2.4), (-31.0, -8.0), road_point(-30.0, 12.5), (-29.5, -26.5),
+        road_point(22.0, -11.5), road_point(20.5, 11.8), road_point(11.5, -12.0), road_point(29.0, 12.2),
+        road_point(50.5, -16.8), road_point(65.0, -17.5), road_point(82.0, -18.8), road_point(98.5, -18.5),
+        road_point(60.0, 17.5), road_point(74.0, 18.2), road_point(88.0, 17.8), road_point(101.0, 17.5),
+        road_point(-14.0, 10.5), road_point(-21.0, -12.5), road_point(112.0, -11.0), road_point(112.0, 11.0),
+    ]
+    for x, z in bamboo_spots:
+        if free(x, z, 1.9) and pad_dist(x, z) > 0.6:
+            plant("bamboo_clump", x, z, rng.uniform(0, math.tau), rng.uniform(0.92, 1.25),
+                  lod=0 if walk_dist(x, z) < 7 else (1 if walk_dist(x, z) < 15 else 2), trunk=0.0)
+            placed.append((x, z, 1.9))
+    # Thick, tight multi-story broadleaf jungle canopy (2.6 m grid, dense impenetrable edge wall!)
     n = 0
-    for z in np.arange(FAR_N + 2.0, FAR_S - 1.0, 3.5):
-        for x in np.arange(-45.0, 29.5, 3.5):
-            px, pz = x + rng.uniform(-1.4, 1.4), z + rng.uniform(-1.4, 1.4)
-            if not keep_clear(px, pz, 0.5) or not free(px, pz, 1.7):
+    for z in np.arange(FAR_N + 2.0, FAR_S - 1.0, 2.65):
+        for x in np.arange(-50.0, 40.5, 2.65):
+            px, pz = x + rng.uniform(-1.1, 1.1), z + rng.uniform(-1.1, 1.1)
+            if not keep_clear(px, pz, 0.35) or not free(px, pz, 1.45):
                 continue
             wd = walk_dist(px, pz)
-            beyond = (pz > HAMLET[3] or pz < -44.0) and abs(px) < 27.0
-            if (wd > 26 and not beyond) or rng.random() < (0.05 if wd < 10 else 0.16):
+            lat = abs(float(road_offset(px, pz)))
+            beyond = (pz > SOUTH_Z or pz < -44.0) and lat < 28.0
+            # Very dense right along the forest edge; thinner only far back in deep shadow.
+            skip_p = 0.02 if wd < 11 else (0.10 if wd < 20 else 0.22)
+            if (wd > 29 and not beyond) or rng.random() < skip_p:
                 continue
-            key = "dead" if rng.random() < 0.035 else "forest_tree_gn"
-            # Full detail only where Sora brushes past; the rest at their light LODs.
-            road_near = abs(px) - 4.0 if -10 < pz < HAMLET[3] else 99
+            key = "dead" if rng.random() < 0.04 else "forest_tree_gn"
+            road_near = lat - 4.0 if -10 < pz < SOUTH_Z else 99
             near = min(path_dist(px, pz), road_near, pad_dist(px, pz))
-            lod = 0 if near < 3.0 else (1 if min(near, wd + 4.0) < 9.0 else 2)
-            plant(key, px, pz, rng.uniform(0, math.tau), rng.uniform(0.72, 1.18), lod=lod)
-            placed.append((px, pz, 1.7))
+            lod = 0 if near < 3.6 else (1 if min(near, wd + 4.0) < 11.0 else 2)
+            plant(key, px, pz, rng.uniform(0, math.tau), rng.uniform(0.75, 1.24), lod=lod)
+            placed.append((px, pz, 1.45))
             n += 1
     return n
 
@@ -714,7 +763,7 @@ trees = forest()
 
 
 def understory():
-    """Ferns, aroids and shrubs on the forest floor; bark, twigs and roots in the litter."""
+    """Thick tropical ferns, aroids, shrubs, decaying bark, logs, boulders and shoulder grass."""
     under = {
         "fern": VN.poly_haven("fern_02"), "shrub": VN.poly_haven("shrub_02") + VN.poly_haven("shrub_03") + VN.poly_haven("shrub_04"),
         "anthurium": VN.poly_haven("anthurium_botany_01"), "calathea": VN.poly_haven("calathea_orbifolia_01"),
@@ -725,53 +774,75 @@ def understory():
         "root": VN.poly_haven("single_root"), "stump": VN.poly_haven("tree_stump_01") + VN.poly_haven("tree_stump_02"),
         "log": VN.poly_haven("dead_tree_trunk") + VN.poly_haven("dead_tree_trunk_02"),
     }
+    boulders = VN.poly_haven("boulder_01")
     VN.unify_palette()
+    swapped_2k = VN.use_2k_maps()
+    print(f"[ep2_area_road] upgraded {swapped_2k} Poly Haven plant/bark maps to 2K", flush=True)
     counts = {"under": 0, "litter": 0}
-    for _ in range(30000):
-        if counts["under"] >= 820:
+    for _ in range(52000):
+        if counts["under"] >= 1450:
             break
-        x, z = rng.uniform(-40, 26), rng.uniform(-50, 118)
+        x, z = rng.uniform(-46, 36), rng.uniform(-52, 122)
         wd = walk_dist(x, z)
-        if wd > 9 or path_dist(x, z) < 1.4 or pad_dist(x, z) < 0.8 or abs(x) < 4.9:
+        lat = abs(float(road_offset(x, z)))
+        if wd > 12 or path_dist(x, z) < 1.35 or pad_dist(x, z) < 0.7 or lat < 4.75:
             continue
-        if math.hypot(x - SPIRIT[0], z - SPIRIT[1]) < 1.4 or (abs(z - WALL_Z) < 0.8 and x < -4):
+        if math.hypot(x - SPIRIT[0], z - SPIRIT[1]) < 1.35 or (abs(z - WALL_Z) < 0.8 and x < -4):
             continue
         kind = str(rng.choice(["fern", "fern", "fern", "shrub", "anthurium", "calathea", "nettle", "weed", "fern"]))
         src = under[kind][int(rng.integers(len(under[kind])))]
-        o = VN.put(AREA, src, x, z, ground, rng.uniform(0, math.tau), rng.uniform(0.8, 1.45))
+        o = VN.put(AREA, src, x, z, ground, rng.uniform(0, math.tau), rng.uniform(0.85, 1.55))
         o.name = f"undergrowth_{kind}_{counts['under']}"
         counts["under"] += 1
-    for _ in range(30000):
-        if counts["litter"] >= 680:
+    for _ in range(45000):
+        if counts["litter"] >= 1050:
             break
-        x, z = rng.uniform(-40, 26), rng.uniform(-50, 118)
+        x, z = rng.uniform(-46, 36), rng.uniform(-52, 122)
         wd = walk_dist(x, z)
-        if wd > 8 or path_dist(x, z) < 1.0 or pad_dist(x, z) < 0.4 or abs(x) < 3.0:
+        lat = abs(float(road_offset(x, z)))
+        if wd > 10 or path_dist(x, z) < 0.95 or pad_dist(x, z) < 0.4 or lat < 2.95:
             continue
         kind = str(rng.choice(["bark", "bark", "branch", "branch", "root", "stump", "log"],
-                              p=[.25, .2, .2, .15, .1, .05, .05]))
-        if kind in ("log", "stump") and (path_dist(x, z) < 3.5 or abs(x) < 6.5):
+                              p=[.24, .2, .2, .15, .11, .05, .05]))
+        if kind in ("log", "stump") and (path_dist(x, z) < 3.2 or lat < 6.0):
             kind = "bark"
         src = litter[kind][int(rng.integers(len(litter[kind])))]
-        VN.put(AREA, src, x, z, ground, rng.uniform(0, math.tau), rng.uniform(0.8, 1.3),
+        VN.put(AREA, src, x, z, ground, rng.uniform(0, math.tau), rng.uniform(0.8, 1.38),
                sink=0.08 if kind in ("log", "stump") else 0.03)
         counts["litter"] += 1
-    # Grass on the road's shoulders and the yard's edges (Episode 1's Bermuda and tall grass).
+    # Scattered laterite boulders & ditch stones along the curving verges and stream gully!
+    if boulders:
+        stones = 0
+        for _ in range(4000):
+            if stones >= 65:
+                break
+            z = float(rng.uniform(-40.0, 114.0))
+            side = -1 if rng.random() < 0.5 else 1
+            x, z = road_point(z, side * float(rng.uniform(3.2, 6.2)))
+            if pad_dist(x, z) < 0.7 or abs(z - STREAM_Z) < 2.2:
+                continue
+            VN.put(AREA, boulders[stones % len(boulders)], x, z, ground,
+                   rng.uniform(0, math.tau), rng.uniform(0.22, 0.52), sink=0.08)
+            stones += 1
+        counts["stones"] = stones
+    # Dense shoulder grass along the curving road edges and ditches!
     grass = VN.poly_haven("grass_medium_01") + VN.poly_haven("grass_medium_02")
     n = 0
-    for _ in range(16000):
-        if n >= 640:
+    for _ in range(30000):
+        if n >= 1100:
             break
-        x, z = rng.uniform(-8, 8), rng.uniform(-9.5, 130.0)
-        d = abs(x)
+        z = float(rng.uniform(-16.0, 130.0))
+        lat_raw = float(rng.uniform(-7.8, 7.8))
+        x, z = road_point(z, lat_raw)
+        d = abs(lat_raw)
         dd = d - float(ditch_shift(x, z))
-        if not (3.05 < dd < 6.4) or (3.6 < dd < 4.5) or abs(z - (BRIDGE[0] + BRIDGE[1]) / 2) < 2.4:
+        if not (2.95 < dd < 6.6) or (3.65 < dd < 4.45) or abs(z - STREAM_Z) < 2.4:
             continue
-        if pad_dist(x, z) < 0.6 or math.hypot(x - SPIRIT[0], z - SPIRIT[1]) < 1.1:
+        if pad_dist(x, z) < 0.55 or math.hypot(x - SPIRIT[0], z - SPIRIT[1]) < 1.1:
             continue
         if seg_dist(x, z, (SHOP_X + 1.9, SHOP_Z - 0.35), (-2.9, SHOP_Z - 0.35)) < 1.0:
             continue
-        VN.put(AREA, grass[int(rng.integers(len(grass)))], x, z, ground, rng.uniform(0, math.tau), rng.uniform(0.7, 1.2))
+        VN.put(AREA, grass[int(rng.integers(len(grass)))], x, z, ground, rng.uniform(0, math.tau), rng.uniform(0.75, 1.35))
         n += 1
     counts["grass"] = n
     return counts
@@ -783,40 +854,34 @@ cover = understory()
 
 
 def fallen_tree():
-    # The scanned broadleaf, laid down east across the road, crown in the far verge.
     src = FLORA["forest_tree_gn"][0]
     o = VN.place(AREA, src, "fallen_tamarind", -6.8, TREE_Z, 0.62, 0.08, 1.05, tilt=(0.0, math.radians(83)))
     o["foot"] = [-6.8, 0.62, TREE_Z]
-    # The root plate torn out of the ground: an earth disc on edge, roots through it.
     plate = W.disc("fallen_root_plate", (-7.55, TREE_Z, 1.1), 1.45, 0.38, m["bank"], axis="x")
     W.jitter(plate, 0.12, rng)
-    # The crater it left is in the ground itself (H, ground_weights): wet and dark.
-    # Broken branches and leaves strewn on the road under the crown.
     branch = VN.poly_haven("dry_branches_medium_01")
-    for k in range(9):
-        x, z = rng.uniform(-3, 7), TREE_Z + rng.uniform(-2.6, 2.6)
-        VN.put(AREA, branch[k % len(branch)], x, z, ground, rng.uniform(0, math.tau), rng.uniform(0.9, 1.4))
+    for k in range(12):
+        x, z = rng.uniform(-3.2, 7.2), TREE_Z + rng.uniform(-2.8, 2.8)
+        VN.put(AREA, branch[k % len(branch)], x, z, ground, rng.uniform(0, math.tau), rng.uniform(0.9, 1.45))
 
 
 POLE_PINS = []       # each pole's middle insulator, for the service drops
-POLES = [(4.9, 130.8), (4.9, 117.4), (4.9, 104.0), (4.9, 86.4), (4.9, 74.6), (4.9, 63.8), (4.9, 50.4),
-         (4.9, 37.0), (4.9, 23.6), (4.9, 10.2), (4.9, -3.0)]
-TRANSFORMER_POLE = 5        # the pole by the Neak Ta's banyan carries the hamlet's transformer
-LAMP_POLE = 3               # and the one by the grocery a bulb under a tin shade, out tonight
+POLE_ZS = (130.8, 117.4, 104.0, 91.0, 78.5, 65.5, 52.5, 37.0, 23.6, 10.2, -3.0)
+POLES = [road_point(z, 5.15) for z in POLE_ZS]
+TRANSFORMER_POLE = 5        # pole near the Neak Ta's banyan / abandoned house
+LAMP_POLE = 3               # pole near the grocery / offering shop bend
 
 
 def power_line():
-    """Creosoted wooden poles down the east verge as Episode 1's village road has them (its
-    village_road.poles): each tapered and leaning a little, a crossarm braced with iron, three
-    porcelain insulators, climbing spikes; a transformer drum on its platform, a lamp bracket
-    over the road; three sagging lines. The last pole snapped by the tree."""
+    """Creosoted wooden poles following the curving east verge, crossarms perpendicular to
+    the curve, sagging overhead lines, transformer drum and tin-shaded road lamp."""
     import taxi_roadside_details as TRD
 
     sm = W.SM
     wood, iron, porc, tin, bulb, wires, tank = (bmesh.new() for _ in range(7))
     prng = np.random.default_rng(77)
     tops = []
-    for k, (x, z) in enumerate(POLES):
+    for k, ((x, z), z_st) in enumerate(zip(POLES, POLE_ZS)):
         g = H(x, z) - 0.6
         h = 7.8 + float(prng.uniform(-0.25, 0.25))
         lean = Vector((float(prng.uniform(-0.05, 0.02)), float(prng.uniform(-0.03, 0.03)), 1.0)).normalized()
@@ -825,8 +890,9 @@ def power_line():
         TRD._cyl_bm(wood, foot, top, 0.15, 0.11, segs=10)
         arm_z = top.z - 0.45
         arm_c = Vector((top.x, top.y, arm_z))
-        TRD._box_bm(wood, arm_c, (1.9, 0.1, 0.11))
-        across = Vector((1.0, 0.0, 0.0))
+        yaw = road_yaw(z_st)
+        across = Vector((math.cos(yaw), math.sin(yaw), 0.0))
+        TRD._cyl_bm(wood, arm_c - across * 0.95, arm_c + across * 0.95, 0.055, 0.055, segs=6)
         for s in (-1, 1):
             TRD._cyl_bm(iron, arm_c + across * (s * 0.62) + Vector((0, 0, -0.04)), Vector((top.x, top.y, arm_z - 0.6)),
                         0.016, 0.016, segs=5)
@@ -842,7 +908,7 @@ def power_line():
             d = Vector((math.cos(j * 2.4), math.sin(j * 2.4), 0.0))
             TRD._cyl_bm(iron, q, q + d * 0.2, 0.011, 0.011, segs=5)
         if k == TRANSFORMER_POLE:
-            pc = foot + lean * 5.2 + Vector((0.35, 0.0, 0.0))
+            pc = foot + lean * 5.2 + across * 0.35
             TRD._box_bm(wood, pc + Vector((0, 0, -0.42)), (0.7, 0.9, 0.08))
             TRD._cyl_bm(tank, pc + Vector((0, 0, -0.38)), pc + Vector((0, 0, 0.42)), 0.28, 0.28, segs=18)
             for f in range(6):
@@ -851,7 +917,7 @@ def power_line():
                 b0 = pc + Vector((0, s, 0.42))
                 TRD._cyl_bm(porc, b0, b0 + Vector((0, 0, 0.16)), 0.028, 0.02, segs=8)
         if k == LAMP_POLE:
-            out = Vector((-1.0, 0.0, 0.0))
+            out = -across
             b0 = foot + lean * 5.0
             b1 = b0 + out * 1.35 + Vector((0, 0, 0.35))
             TRD._cyl_bm(iron, b0, b1, 0.022, 0.022, segs=6)
@@ -876,8 +942,8 @@ def power_line():
                                    ("power_lines", wires, sm["wire"], True)):
         TRD._bm_obj(name, bm, mat, AREA, world_uvs_fn=world_uvs, smooth=smooth_)
     POLE_PINS[:] = [pins[1] for pins in tops]
-    # The snapped pole by the fallen tree: a splintered stump, the rest lying in the ditch.
-    x, z = 4.9, TREE_Z - 1.2
+    # The snapped pole by the fallen tree.
+    x, z = road_point(TREE_Z - 1.2, 5.15)
     g = H(x, z) - 0.5
     cylinder("power_pole_snapped", AREA, x, z, g, g + 2.3, 0.12, m["pole"], verts=12)
     for k in range(5):
@@ -885,9 +951,8 @@ def power_line():
         tube("power_pole_splinter", AREA, [(x + 0.08 * math.cos(a), z + 0.08 * math.sin(a), g + 2.25),
                                            (x + 0.06 * math.cos(a), z + 0.06 * math.sin(a), g + 2.5 + 0.12 * k % 3)],
              0.018, m["pole"], sides=4, radius_end=0.004)
-    top = Vector((3.1, TREE_Z - 6.4, H(3.1, TREE_Z - 6.4) + 0.18))
+    top = Vector((x - 1.8, TREE_Z - 6.4, H(x - 1.8, TREE_Z - 6.4) + 0.18))
     tube("power_pole_fallen", AREA, [(x - 0.2, z - 0.3, g + 2.0), tuple(top)], 0.11, m["pole"], sides=12, radius_end=0.09)
-    # Its wires down across the road and into the puddles.
     for k, a in enumerate(tops[-1]):
         mid = Vector((a[0] - 1.4 + 0.6 * k, (a[1] + TREE_Z) / 2, 1.2 - 0.3 * k))
         end = Vector((top.x - 1.2 + 0.9 * k, top.y + 0.6, H(top.x - 1.2 + 0.9 * k, top.y + 0.6) + 0.01))
@@ -946,8 +1011,8 @@ def spirit_house():
     new = [o for o in bpy.data.objects if o not in before]
     x, z = SPIRIT
     g = H(x, z) - 0.06
-    # Its doorway faces -y in its own frame; turned to face the road (west, -x).
-    M = Matrix.Translation((x, z, g)) @ Matrix.Rotation(-math.pi / 2, 4, "Z")
+    # Its doorway faces -y in its own frame; turned to face the curving road.
+    M = Matrix.Translation((x, z, g)) @ Matrix.Rotation(-math.pi / 2 + road_yaw(11.0), 4, "Z")
     for o in new:
         if o.parent is None:
             o.matrix_world = M @ o.matrix_world
@@ -1203,6 +1268,25 @@ def shop_veranda():
     jar = W.put_scan("water_jar", xf + 0.42, zn + 0.42, f, 0.7, 0.62, "shop_water_jar")
     jx0, jx1, jz0, jz1, _jy0, jy1 = footprint(jar)
     collider("shop_water_jar", AREA, jx0, jx1, jz0, jz1, f, jy1, "stone")
+    # Architectural veranda finish matching Episode 1's shophouses: 45-deg timber knee braces,
+    # galvanized rain gutter + downspout, hanging green enamel veranda lamp, crates & oil tins!
+    for pz in (posts[0], posts[-1]):
+        tube("shop_veranda_brace", AREA, [(px, pz, beam - 0.56), (px - 0.54, pz, beam - 0.08)], 0.038, m["teak"], sides=4)
+        dz_in = 0.48 if pz == posts[0] else -0.48
+        tube("shop_veranda_brace_s", AREA, [(px, pz, beam - 0.52), (px, pz + dz_in, beam - 0.08)], 0.036, m["teak"], sides=4)
+    # Galvanized rain gutter along front veranda eave + vertical downspout into the Martaban water jar!
+    gx = SHOP_ROOF[1] + 0.02
+    gy = SHOP_ROOF[4] - 0.03
+    tube("shop_rain_gutter", AREA, [(gx, SHOP_ROOF[2] + 0.06, gy), (gx, SHOP_ROOF[3] - 0.06, gy)], 0.042, m["iron"], sides=8)
+    tube("shop_downspout", AREA, [(gx, zn + 0.36, gy), (xf + 0.55, zn + 0.36, f + 0.72), (xf + 0.45, zn + 0.40, f + 0.56)], 0.026, m["iron"], sides=8)
+    # Hanging industrial enamel veranda lamp + practical dim porch & interior shrine lights
+    W.model("hanging_industrial_lamp", (xf + px) * 0.5, SHOP_Z, beam - 0.34, 0, name="shop_veranda_lamp", height=0.28)
+    W.model("wooden_crate_01", xf + 0.46, zn + 1.15, f, 12, name="shop_veranda_crate", height=0.38)
+    W.model("wicker_basket_01", xf + 0.48, zn + 1.15, f + 0.38, -22, name="shop_veranda_basket", height=0.22)
+    W.model("oil_tin", xf + 0.52, zs - 0.38, f, 28, name="shop_veranda_oil_tin", height=0.30)
+    W.model("wooden_stool_01", px - 0.34, zn + 0.92, f, -18, name="shop_veranda_stool", height=0.44)
+    empty("light_flame_tasaing_porch", AREA, ((xf + px) * 0.5, SHOP_Z, beam - 0.48), radius=5.4, intensity=1.15)
+    empty("light_flame_tasaing_shrine", AREA, (SHOP_XB + 0.45, 1.92, f + 1.72), radius=5.2, intensity=1.35)
 
 
 def mesh_object_ramp(name, bottom, top, z0, z1):
@@ -1458,16 +1542,20 @@ def shop_corners():
 
 
 def shop_sign():
-    """The signboard on the veranda beam, toward the road: the game paints the lettering on
-    its face (ep2Brands.ts, `shop_sign_face`)."""
+    """Ta Saing's signboard on the veranda beam + two weathered Caltex & Angkor tin plaques."""
     px = -5.33
-    y0, y1 = 2.56, 2.97
-    z0, z1 = SHOP_Z - 1.5, SHOP_Z + 1.5
+    y0, y1 = 2.48, 2.98
+    z0, z1 = SHOP_Z - 1.65, SHOP_Z + 1.65
     box("shop_sign_board", AREA, px + 0.06, px + 0.085, z0, z1, y0, y1, m["boards"], edge=0.004)
     W.quad_x("shop_sign_face", px + 0.0865, (z0 + 0.02, y0 + 0.02), (z1 - 0.02, y1 - 0.02), m["shop_sign_face"], facing=1)
     for z in (z0 + 0.12, z1 - 0.12):
         cylinder("shop_sign_nail", AREA, px + 0.086, z, y1 - 0.06, y1 - 0.055, 0.008, m["iron"], verts=6)
         cylinder("shop_sign_nail", AREA, px + 0.086, z, y0 + 0.055, y0 + 0.06, 0.008, m["iron"], verts=6)
+    # Two weathered real-brand tin plaques nailed to Ta Saing's veranda rail posts
+    for key, pz in (("plaque_caltex_castrol", SHOP_ZN + 0.45), ("plaque_angkor_beer", SHOP_ZS - 0.45)):
+        mat = bpy.data.materials.get(f"M_ep2_brand_{key}_tasaing") or plain(f"M_ep2_brand_{key}_tasaing", (0.3, 0.3, 0.3), rough=0.6)
+        box(f"tasaing_{key}_back", AREA, px + 0.055, px + 0.075, pz - 0.32, pz + 0.32, SHOP_F + 1.15, SHOP_F + 1.63, m["iron"], edge=0.003)
+        W.quad_x(f"ep2_brand_{key}_tasaing", px + 0.078, (pz - 0.30, SHOP_F + 1.17), (pz + 0.30, SHOP_F + 1.61), mat, facing=1)
 
 
 def shop():
@@ -1566,13 +1654,12 @@ back_wall()
 
 # ------------------------------------------------------------------ the hamlet south of the bridge
 
-import ep2_road_hamlet as HAM  # noqa: E402
-
 HAM.build(globals())
 
 # ------------------------------------------------------------------ spawn markers and save
 
-empty("spawn_road", AREA, (0.6, SPAWN_Z, H(0.6, SPAWN_Z) + 0.05))
+spx, spz = road_point(SPAWN_Z, 0.5)
+empty("spawn_road", AREA, (spx, spz, H(spx, spz) + 0.05))
 empty("spawn_shop", AREA, (SHOP_X - 1.1, SHOP_Z + 1.6, FILL + 0.45))
 
 # Episode 1's shop materials go by the village's names (M_vroad_*), so the game dresses them

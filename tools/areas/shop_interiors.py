@@ -717,7 +717,7 @@ def add_veranda_fences(K, sp):
     if trade == "moto":
         return
     hw = sp["hw"]
-    style = "colonial" if trade in ("dentist_salon", "salon") else "turned"
+    style = "colonial" if trade in ("dentist_salon", "salon", "coffin") else "turned"
     # Side return balustrades along x ∈ [0.10, 1.64] on both veranda ends (±hw)
     side_len = 1.54
     for sgn in (-1, 1):
@@ -1780,7 +1780,7 @@ def dress(coll, shops, m, light):
             DRESS[sp["trade"]](K, coll, idx, sp, rng, lt)
         add_veranda_fences(K, sp)
         rain_jar(K, T(TRD.RAIN_JAR[0], sp["hw"] - TRD.RAIN_JAR[1], ZV, yaw=0.3 * idx))
-        if sp["trade"] in ("noodle", "tv_coffee", "grocery", "barber"):
+        if sp["trade"] in ("noodle", "tv_coffee", "grocery", "barber", "coffin", "incense", "offering"):
             x, y, z = shrine_at(sp)
             spirit_shrine(K, T(x, y, z))
         K.emit(coll, f"vroad_goods_{idx}", M)

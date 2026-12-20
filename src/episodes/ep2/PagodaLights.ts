@@ -1,6 +1,8 @@
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import { ClusteredLightContainer } from "@babylonjs/core/Lights/Clustered/clusteredLightContainer";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
@@ -12,17 +14,26 @@ import type { Game } from "@/core/Game";
 import type { Area } from "@/core/areaLoader";
 import { FLAME_COLOR, limitLightToRange } from "@/render/renderSetup";
 import { softFalloff, useSoftFalloff } from "@/render/softLampFalloff";
+import { applyRainWetness } from "@/render/surfaceDetail";
 import { applyFoliageWind, type FoliageWind } from "@/render/FoliageWind";
 import { DAWN_LOOK } from "@/render/nightLook";
 import { NIGHT_GRADE } from "@/render/nightGrade";
 import { LowGroundMist } from "@/render/LowGroundMist";
 import type { MistPocket } from "@/render/mist";
+import { VILLAGE_NIGHT } from "@/episodes/ep1/data/villageLook";
 import { PAGODA_FOG, PAGODA_GRADE, PAGODA_LOOK, PAGODA_MIST } from "./pagodaLook";
 import { PagodaSky } from "./PagodaSky";
 
+export interface PagodaLightsOptions {
+  /** `"village"` uses Episode 1's exact night-vision sky, moon, wet sheen, and clustered shop practicals. */
+  look?: "pagoda" | "village";
+}
+
+const FOG_FLAMES = 4;
+
 /**
- * Episode 1's calibrated lamp and surfaces, in the pagoda's darker, misty night
- * (pagodaLook.ts) under a faint sky.
+ * Episode 1's calibrated lamp and surfaces, in either the pagoda's misty night (`pagodaLook.ts`)
+ * or Episode 1's exact indigo-blue night vision (`VILLAGE_NIGHT`) for Scene I's hamlet road.
  */
 export class PagodaLights {
   readonly lamp: PointLight;
@@ -30,49 +41,120 @@ export class PagodaLights {
   readonly sky: HemisphericLight;
   readonly moon: DirectionalLight;
   private readonly wind: FoliageWind[] = [];
+  private readonly practicals: ClusteredLightContainer | null = null;
+  private readonly villageLook: boolean;
   /** 0–1 while an apparition is close: the lamp gutters. */
   scare = 0;
+  /** 0–1 while Sora stands inside a roofed shop or house (lowers moon/sky fill indoors in village mode). */
+  indoors = 0;
   private mist: LowGroundMist | null = null;
   private readonly heavens: PagodaSky;
   private time = 0;
   private shade = 1;
   private daytime = false;
+  private fogLights: PointLight[] | null = null;
+  private fogPickTimer = 0;
+  private readonly fogPick: PointLight[] = [];
+  private readonly fogScore: number[] = [];
+
   constructor(
     private readonly game: Game,
     area: Area,
     /** Ground mist pockets for this scene (at most eight); the pagoda's by default. */
     private readonly mistPockets: MistPocket[] = PAGODA_MIST,
+    options: PagodaLightsOptions = {},
   ) {
+    this.villageLook = options.look === "village";
     const scene = game.scene;
-    scene.clearColor = new Color4(...PAGODA_LOOK.clearColor, 1);
+    const baseLook = this.villageLook ? VILLAGE_NIGHT : PAGODA_LOOK;
+    scene.clearColor = new Color4(...baseLook.clearColor, 1);
     this.sky = new HemisphericLight("pagoda_sky", new Vector3(0.2, 1, -0.3), scene);
-    this.sky.diffuse = new Color3(0.48, 0.56, 0.72);
-    this.sky.groundColor = new Color3(0.13, 0.16, 0.2);
-    this.sky.specular = new Color3(0.03, 0.04, 0.06);
-    this.sky.intensity = PAGODA_LOOK.skyIntensity;
+    if (this.villageLook) {
+      this.sky.diffuse = new Color3(0.52, 0.62, 0.8);
+      this.sky.groundColor = new Color3(0.2, 0.25, 0.31);
+      this.sky.specular = new Color3(0.07, 0.0875, 0.12);
+    } else {
+      this.sky.diffuse = new Color3(0.48, 0.56, 0.72);
+      this.sky.groundColor = new Color3(0.13, 0.16, 0.2);
+      this.sky.specular = new Color3(0.03, 0.04, 0.06);
+    }
+    this.sky.intensity = baseLook.skyIntensity;
     this.moon = new DirectionalLight("pagoda_moon", new Vector3(-0.3, -0.7, 0.5), scene);
-    this.moon.diffuse = Color3.FromHexString("#7F9FD6");
-    this.moon.intensity = PAGODA_LOOK.moonIntensity;
+    this.moon.diffuse = Color3.FromHexString(this.villageLook ? "#8EB2EC" : "#7F9FD6");
+    if (this.villageLook) this.moon.specular = new Color3(0.18, 0.22, 0.3);
+    this.moon.intensity = baseLook.moonIntensity;
     this.lamp = new PointLight("player_lamp", new Vector3(-0.06, -0.14, 0.1), scene);
     this.lamp.parent = game.camera;
     this.lamp.diffuse = Color3.FromHexString("#FFD4A0");
-    this.lamp.range = 14;
+    this.lamp.range = this.villageLook ? 14.5 : 14;
     useSoftFalloff(this.lamp);
     this.lamp.intensity = 0;
     for (const mesh of scene.meshes) mesh.computeWorldMatrix(true);
     for (const [id, marker] of area.level.flames) {
       const light = new PointLight("pagoda_" + id, marker.position.clone(), scene);
-      light.diffuse = FLAME_COLOR.clone();
-      light.range = Number(marker.extras.radius) || 5;
-      light.intensity = Number(marker.extras.intensity) || 2.6;
-      light.metadata = { base: light.intensity };
-      limitLightToRange(light, scene.meshes);
+      const rawIntensity = Number(marker.extras.intensity) || 2.2;
+      const rawRange = Number(marker.extras.radius) || 5.4;
+      if (this.villageLook) {
+        if (/^shop_\d+_(noodle_in|grocery_in|\w+_main)$/.test(id)) {
+          light.diffuse = Color3.FromHexString("#FFC880");
+          light.intensity = Math.max(9.0, rawIntensity * 4.6);
+          light.range = Math.max(9.5, rawRange * 1.4);
+        } else if (/^shop_\d+_(noodle_ver|grocery_ver|\w+_veranda)$/.test(id)) {
+          light.diffuse = Color3.FromHexString("#FFD292");
+          light.intensity = Math.max(5.8, rawIntensity * 3.8);
+          light.range = Math.max(8.2, rawRange * 1.35);
+        } else if (/^vroad_desk_lamp_/.test(id)) {
+          light.diffuse = Color3.FromHexString("#FFD088");
+          light.intensity = Math.max(5.5, rawIntensity * 2.8);
+          light.range = 6.0;
+        } else if (/^tasaing_/.test(id)) {
+          light.diffuse = Color3.FromHexString("#FFCA82");
+          light.intensity = id.includes("shrine") ? 8.5 : 6.2;
+          light.range = id.includes("shrine") ? 9.5 : 8.2;
+        } else {
+          light.diffuse = FLAME_COLOR.clone();
+          light.intensity = rawIntensity * 1.8;
+          light.range = Math.max(6.2, rawRange * 1.15);
+        }
+      } else {
+        light.diffuse = FLAME_COLOR.clone();
+        light.range = rawRange;
+        light.intensity = rawIntensity;
+      }
+      light.metadata = { base: light.intensity, fogScatter: this.villageLook ? 0.25 : 1 };
+      if (!this.villageLook) limitLightToRange(light, scene.meshes);
       this.flames.push(light);
+    }
+    // Warm gooseneck sign lights shining onto every Episode 1-style shop fascia banner!
+    if (this.villageLook) {
+      for (const mesh of scene.meshes) {
+        if (!(mesh instanceof Mesh)) continue;
+        if (!/^ep2_brand_banner_|^shop_sign_face$/.test(mesh.name)) continue;
+        mesh.computeWorldMatrix(true);
+        const center = mesh.getBoundingInfo().boundingBox.centerWorld.clone();
+        const out = Vector3.TransformNormal(Vector3.Right(), mesh.getWorldMatrix());
+        out.y = 0;
+        if (out.lengthSquared() < 1e-6) out.set(1, 0, 0);
+        else out.normalize();
+        const pos = center.add(out.scale(0.62)).add(new Vector3(0, 0.22, 0));
+        const lamp = new PointLight(`pagoda_gooseneck_${mesh.name}`, pos, scene);
+        lamp.diffuse = Color3.FromHexString("#FFD8A0");
+        lamp.intensity = 6.2;
+        lamp.range = 6.5;
+        lamp.metadata = { base: lamp.intensity, fogScatter: 0.1 };
+        this.flames.push(lamp);
+      }
+    }
+    if (this.villageLook && this.flames.length > 0) {
+      this.practicals = new ClusteredLightContainer("road_shop_practicals", this.flames, scene);
+      this.practicals.maxRange = 14;
+      this.practicals.renderPriority = 2;
+      this.practicals.shadowEnabled = false;
     }
     this.lamp.renderPriority = 10;
     this.moon.renderPriority = 4;
     this.sky.renderPriority = 3;
-    scene.requireLightSorting = true;
+    scene.requireLightSorting = !this.practicals;
     for (const light of [this.lamp, this.moon, this.sky, ...this.flames])
       light.shadowEnabled = false;
     const moonDisc = CreateSphere("pagoda_moon_disc", { diameter: 2.4, segments: 20 }, scene);
@@ -102,7 +184,7 @@ export class PagodaLights {
         mesh.receiveShadows = true;
         if (
           mesh instanceof Mesh &&
-          /M_ep2_(stone|moss|teak|boards|plaster|chalk|soot|ochre|red|carved|column|tiles|bark|gate_|wall|roof|timber|brick)|M_forest_leaf|M_flora_/.test(
+          /M_ep2_(stone|moss|teak|boards|plaster|chalk|soot|ochre|red|carved|column|tiles|bark|gate_|wall|roof|timber|brick)|M_vroad_shop_(wall|roof|post|deck|plaster|tin|clay)|M_forest_leaf|M_flora_(forest_tree|forest_banyan|sugar_palm|bamboo_clump|banana_clump)/.test(
             mesh.material?.name ?? "",
           )
         ) {
@@ -110,10 +192,6 @@ export class PagodaLights {
           casters.push(mesh);
         }
       }
-      // The moon and architecture are static; render their shadows once after the casters
-      // compile. Not `scene.isReady()`: a hidden prop whose texture is drawn on demand (the
-      // sketchbook's pages) can keep the scene "not ready" for good, and an unfrozen map
-      // redraws some 600 casters every frame.
       let readyFrames = 0;
       const freeze = scene.onAfterRenderObservable.add(() => {
         if (!casters.every((mesh) => mesh.isDisposed() || mesh.isReady(true))) return;
@@ -127,43 +205,96 @@ export class PagodaLights {
       });
       scene.onDisposeObservable.addOnce(() => shadows.dispose());
     }
-    for (const mat of area.container.materials)
-      if (mat instanceof PBRMaterial) mat.maxSimultaneousLights = 8;
+    const mats = this.villageLook ? scene.materials : area.container.materials;
+    for (const mat of mats) {
+      if (mat instanceof PBRMaterial) {
+        mat.maxSimultaneousLights = 8;
+        if (this.villageLook) applyRainWetness(mat);
+      }
+    }
     // Foliage bends to the game's shared wind, as in Episode 1's forest.
     this.wind.push(...applyFoliageWind(area.container.materials, game.wind));
   }
+
+  /** Keeps camera-space viewmodel meshes (hands, held lamp) out of clustered world practicals. */
+  excludeFromPracticals(meshes: readonly AbstractMesh[]): void {
+    this.practicals?.excludedMeshes.push(...meshes);
+  }
+
   begin(): void {
     const g = this.game;
-    g.addFlameLights(this.lamp, ...this.flames.slice(0, 4));
+    g.addFlameLights(this.lamp, ...this.flames.slice(0, FOG_FLAMES));
+    this.fogLights = g.pipeline.fog?.lights ?? null;
     // A close night under the canopy: the crowns move all the time, and gusts roll through.
     g.wind.base = 0.45;
     g.wind.calm = 0;
-    g.atmosphere.baseExposure = PAGODA_LOOK.baseExposure;
-    g.atmosphere.maxExposure = PAGODA_LOOK.maxExposure;
-    g.atmosphere.nightSightIntensity = PAGODA_LOOK.nightSightIntensity;
-    g.atmosphere.nightSight.range = PAGODA_LOOK.nightSightRange;
-    g.atmosphere.setGrade(PAGODA_GRADE);
+    const look = this.villageLook ? VILLAGE_NIGHT : PAGODA_LOOK;
+    g.atmosphere.baseExposure = look.baseExposure;
+    g.atmosphere.maxExposure = look.maxExposure;
+    g.atmosphere.nightSightIntensity = look.nightSightIntensity;
+    g.atmosphere.nightSight.range = look.nightSightRange;
+    g.atmosphere.setGrade(this.villageLook ? NIGHT_GRADE : PAGODA_GRADE);
     if (g.pipeline.fog) {
-      g.pipeline.fog.density = PAGODA_LOOK.fogDensity;
+      g.pipeline.fog.density = this.villageLook ? 0.026 : PAGODA_LOOK.fogDensity;
       g.pipeline.fog.heightFalloff = PAGODA_FOG.heightFalloff;
       g.pipeline.fog.maxDistance = PAGODA_FOG.maxDistance;
-      g.pipeline.fog.ambient.set(...PAGODA_LOOK.fogAmbient);
+      g.pipeline.fog.ambient.set(...look.fogAmbient);
       g.pipeline.fog.setMistPockets(this.mistPockets);
     } else {
-      g.scene.fogDensity = PAGODA_LOOK.fogDensity;
-      g.scene.fogColor.set(...PAGODA_LOOK.fogAmbient);
+      g.scene.fogDensity = this.villageLook ? 0.026 : PAGODA_LOOK.fogDensity;
+      g.scene.fogColor.set(...look.fogAmbient);
     }
     // Wisps drifting low over the mist, on every preset: one draw.
     this.mist = new LowGroundMist(g.scene, this.mistPockets);
   }
+
+  private chooseFogLights(): void {
+    const fog = this.fogLights;
+    if (!fog) return;
+    const eye = this.game.camera.globalPosition;
+    const pick = this.fogPick;
+    const score = this.fogScore;
+    pick.length = 0;
+    score.length = 0;
+    for (const light of this.flames) {
+      if (light.intensity < 0.02) continue;
+      const s = light.intensity / Math.max(4, Vector3.DistanceSquared(eye, light.position));
+      let at = pick.length;
+      while (at > 0 && score[at - 1] < s) at--;
+      if (at >= FOG_FLAMES) continue;
+      pick.splice(at, 0, light);
+      score.splice(at, 0, s);
+      if (pick.length > FOG_FLAMES) {
+        pick.length = FOG_FLAMES;
+        score.length = FOG_FLAMES;
+      }
+    }
+    fog.length = 0;
+    fog.push(this.lamp, ...pick);
+  }
+
+  /** Light reaching Sora's eyes in Episode 1 units (1 = her lamp at arm's length). */
+  private lightAtEye(flame: number): number {
+    let light = flame * (6 / 14);
+    const eye = this.game.camera.globalPosition;
+    for (let i = 0; i < this.flames.length; i++) {
+      const l = this.flames[i];
+      const d2 = Math.max(0.25, Vector3.DistanceSquared(eye, l.position));
+      light += l.intensity / d2 / 14;
+    }
+    return light;
+  }
+
   update(dt: number, flame: number): void {
     this.time += dt;
     const shade = Math.max(0.5, Math.min(1, (this.game.interaction.distance / 1.3) ** 2));
     this.shade += (shade - this.shade) * Math.min(1, dt * 5);
     // An apparition makes the flame gutter and nearly die.
     const gutter = this.scare > 0 ? 1 - this.scare * (0.55 + 0.45 * Math.random()) : 1;
+    const range = this.lamp.range;
+    const physical = this.villageLook ? 26 : 27;
     this.lamp.intensity =
-      (27 / (16 * softFalloff(4, 14))) *
+      (physical / (16 * softFalloff(4, range))) *
       flame *
       gutter *
       this.shade *
@@ -172,7 +303,21 @@ export class PagodaLights {
       l.intensity =
         (l.metadata as { base: number }).base *
         (0.9 + 0.07 * Math.sin(this.time * 8.3 + i) + 0.03 * Math.sin(this.time * 15.1 + i * 2));
-    this.game.atmosphere.update(dt, this.daytime ? 1 : flame * (6 / 14) + 0.05);
+    if (this.villageLook && !this.daytime) {
+      const lampOff = Math.max(0, 1 - flame * 4);
+      const skyDrop = 0.48 - 0.26 * lampOff;
+      const moonDrop = 0.54 - 0.26 * lampOff;
+      this.sky.intensity = VILLAGE_NIGHT.skyIntensity * (1 - skyDrop * this.indoors);
+      this.moon.intensity = VILLAGE_NIGHT.moonIntensity * (1 - moonDrop * this.indoors);
+      this.fogPickTimer -= dt;
+      if (this.fogPickTimer <= 0) {
+        this.fogPickTimer = 0.25;
+        this.chooseFogLights();
+      }
+      this.game.atmosphere.update(dt, this.lightAtEye(flame));
+    } else {
+      this.game.atmosphere.update(dt, this.daytime ? 1 : flame * (6 / 14) + 0.05);
+    }
     this.heavens.update(this.game.pipeline.main.imageProcessing.exposure);
   }
   dawn(): void {

@@ -1,6 +1,7 @@
 import type { Scene } from "@babylonjs/core/scene";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Material } from "@babylonjs/core/Materials/material";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -8,6 +9,8 @@ import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTextur
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { studioBrandTextureUrl } from "@/episodes/ep1/prologue/StudioKhmerLabels";
 import { dressVillageRoad } from "@/episodes/ep1/act1/villageRoadLook";
+import { swapShopLabels } from "@/episodes/ep1/village/VillageShopBrands";
+import { roadCurveYaw, roadPoint } from "../road/roadCurve";
 import { placeBrandedProps, type BrandedPropsResult, type Placement } from "./pagodaBrandedProps";
 
 /**
@@ -17,11 +20,33 @@ import { placeBrandedProps, type BrandedPropsResult, type Placement } from "./pa
  * exported as a pale tint it reads as milky plastic under the lamp. Returns how many materials
  * were changed.
  */
-export function applyRealBrands(_scene: Scene, materials: readonly Material[]): number {
+export function applyRealBrands(scene: Scene, materials: readonly Material[]): number {
   let n = 0;
   n += dressVillageRoad(materials);
+  // Swap Ming Nary Noodle Shop & Srey Mom Grocery interior shelves onto Episode 1's real goods atlas.
+  n += swapShopLabels(scene).length;
+  const baseUrl = `${import.meta.env.BASE_URL}assets/ep2/road-brands/`;
   for (const material of materials) {
     if (!(material instanceof PBRMaterial)) continue;
+    if (material.name === "M_ep2_road_real_milestone") {
+      if (material.albedoTexture instanceof Texture) {
+        material.albedoTexture.uScale = -1;
+        material.albedoTexture.uOffset = 1;
+        material.albedoTexture.wrapU = Texture.WRAP_ADDRESSMODE;
+      }
+      n++;
+      continue;
+    }
+    if (material.name === "M_ep2_ritual_packs") {
+      const tex = new Texture(`${baseUrl}atlas_ritual_packs_bc.webp`, scene, false, false);
+      tex.anisotropicFilteringLevel = 8;
+      material.albedoTexture = tex;
+      material.albedoColor.set(0.95, 0.93, 0.89);
+      material.roughness = 0.56;
+      material.metallic = 0.04;
+      n++;
+      continue;
+    }
     if (material.name === "M_ep2_road_glass") {
       material.albedoColor.set(0.03, 0.035, 0.035);
       material.alpha = 0.14;
@@ -32,14 +57,145 @@ export function applyRealBrands(_scene: Scene, materials: readonly Material[]): 
       n++;
       continue;
     }
-    if (!/^M_vroad_shop_(bulb|fluoro|crt|window_glow|noodle_glow|shrine_glow)$/.test(material.name))
+    // Keep hanging enamel bulbs, spirit shrines, and frosted shop windows glowing softly warm at night.
+    if (material.name === "M_vroad_shop_bulb") {
+      material.albedoColor.set(0.95, 0.78, 0.46);
+      material.emissiveColor.set(1.0, 0.68, 0.3);
+      material.emissiveIntensity = 1.85;
+      n++;
       continue;
+    }
+    if (material.name === "M_vroad_shop_shrine_glow") {
+      material.albedoColor.set(0.85, 0.35, 0.12);
+      material.emissiveColor.set(1.0, 0.34, 0.1);
+      material.emissiveIntensity = 1.35;
+      n++;
+      continue;
+    }
+    if (material.name === "M_vroad_shop_window_glow") {
+      material.albedoColor.set(0.45, 0.34, 0.2);
+      material.emissiveColor.set(0.85, 0.56, 0.24);
+      material.emissiveIntensity = 0.55;
+      n++;
+      continue;
+    }
+    if (!/^M_vroad_shop_(fluoro|crt|noodle_glow)$/.test(material.name)) continue;
     material.emissiveColor.set(0, 0, 0);
     material.emissiveIntensity = 0;
     material.albedoColor.scaleInPlace(0.5);
     n++;
   }
   return n;
+}
+
+/**
+ * Lays planar UVs on any vertical sign quad rotated along the curving road, computing the
+ * reader's horizontal right vector from the quad's outward world normal (`Cross(N, Up)` in
+ * Babylon left-handed space). Uses `v = 0` at bottom, `v = 1` at top (`invertY = true` WebPs).
+ */
+function layOrientedFaceUVs(mesh: Mesh): void {
+  const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
+  if (!positions || positions.length < 9) return;
+  const world = mesh.computeWorldMatrix(true);
+  const pts: Vector3[] = [];
+  for (let i = 0; i < positions.length; i += 3)
+    pts.push(
+      Vector3.TransformCoordinates(
+        new Vector3(positions[i], positions[i + 1], positions[i + 2]),
+        world,
+      ),
+    );
+  const normals = mesh.getVerticesData(VertexBuffer.NormalKind);
+  const avgN = new Vector3(0, 0, 0);
+  if (normals && normals.length >= 9) {
+    const tmp = new Vector3();
+    for (let i = 0; i < normals.length; i += 3) {
+      Vector3.TransformNormalFromFloatsToRef(
+        normals[i],
+        normals[i + 1],
+        normals[i + 2],
+        world,
+        tmp,
+      );
+      avgN.addInPlace(tmp);
+    }
+  } else {
+    const e1 = pts[1].subtract(pts[0]);
+    const e2 = pts[2].subtract(pts[0]);
+    Vector3.CrossToRef(e1, e2, avgN);
+  }
+  avgN.y = 0;
+  if (avgN.lengthSquared() < 1e-6) avgN.set(1, 0, 0);
+  else avgN.normalize();
+  const right = Vector3.Cross(avgN, Vector3.Up()).normalize();
+  const across = pts.map((p) => Vector3.Dot(p, right));
+  const up = pts.map((p) => p.y);
+  const [a0, a1] = [Math.min(...across), Math.max(...across)];
+  const [u0, u1] = [Math.min(...up), Math.max(...up)];
+  const uvs: number[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    uvs.push((across[i] - a0) / (a1 - a0 || 1), (up[i] - u0) / (u1 - u0 || 1));
+  }
+  mesh.setVerticesData(VertexBuffer.UVKind, uvs, false);
+}
+
+/** Resolves a Scene I banner, service board, or tin sponsor plaque mesh name to its baked texture stem. */
+function roadBrandStem(meshName: string): string | null {
+  if (meshName === "shop_sign_face") return "banner_tasaing_shop";
+  if (!meshName.startsWith("ep2_brand_")) return null;
+  const rest = meshName.slice("ep2_brand_".length).replace(/_[ab]$/, "");
+  if (/^(banner|board)_/.test(rest)) return rest;
+  const plaque =
+    /^(plaque_[a-z0-9_]+?)(?:_(noodle|grocery|incense|offering|coffin|tasaing))?$/.exec(rest);
+  if (plaque) return plaque[1];
+  return null;
+}
+
+/**
+ * Applies Episode 1-style vintage enamel banners, Khmer service boards, and rusted tin sponsor
+ * plaques (`public/assets/ep2/road-brands/*_{bc,n}.webp`) to every curved-road shop sign quad
+ * with crisp un-compressed WebP albedo + tangent-space corrosion normal maps.
+ */
+export function paintRoadBanners(scene: Scene): number {
+  const baseUrl = `${import.meta.env.BASE_URL}assets/ep2/road-brands/`;
+  const texCache = new Map<string, { bc: Texture; n: Texture }>();
+  const getPair = (stem: string) => {
+    let pair = texCache.get(stem);
+    if (!pair) {
+      const bc = new Texture(`${baseUrl}${stem}_bc.webp`, scene, false, true);
+      bc.wrapU = bc.wrapV = Texture.CLAMP_ADDRESSMODE;
+      bc.anisotropicFilteringLevel = 8;
+      const n = new Texture(`${baseUrl}${stem}_n.webp`, scene, false, true);
+      n.wrapU = n.wrapV = Texture.CLAMP_ADDRESSMODE;
+      n.anisotropicFilteringLevel = 4;
+      pair = { bc, n };
+      texCache.set(stem, pair);
+    }
+    return pair;
+  };
+
+  let count = 0;
+  for (const mesh of scene.meshes) {
+    if (!(mesh instanceof Mesh)) continue;
+    const stem = roadBrandStem(mesh.name);
+    if (!stem) continue;
+    layOrientedFaceUVs(mesh);
+    const { bc, n } = getPair(stem);
+    const isPlaque = stem.startsWith("plaque_");
+    const mat = new PBRMaterial(`M_ep2_painted_${mesh.name}`, scene);
+    mat.albedoTexture = bc;
+    mat.albedoColor = new Color3(0.95, 0.93, 0.9);
+    mat.bumpTexture = n;
+    mat.bumpTexture.level = isPlaque ? 0.85 : 0.65;
+    mat.metallic = isPlaque ? 0.34 : 0.16;
+    mat.roughness = isPlaque ? 0.56 : 0.66;
+    mat.backFaceCulling = false;
+    mat.maxSimultaneousLights = 8;
+    mesh.material = mat;
+    count++;
+  }
+  if (import.meta.env.DEV) console.info(`[Ep2Brands] painted ${count} Episode 1-style road signs`);
+  return count;
 }
 
 /**
@@ -382,13 +538,28 @@ export async function paintShopCalendar(scene: Scene): Promise<void> {
  * (its top at 1.50, the condiments on its far half: tools/areas/shop_interiors.py dress_noodle).
  * Runtime X east / Z south.
  */
+const NOODLE_ORIGIN = roadPoint(51.5, -7.12);
+const NOODLE_YAW = roadCurveYaw(51.5) + 0.02;
+function noodleAt(lx: number, ly: number): [number, number] {
+  const c = Math.cos(NOODLE_YAW),
+    s = Math.sin(NOODLE_YAW);
+  return [NOODLE_ORIGIN.x + lx * c - ly * s, NOODLE_ORIGIN.z + lx * s + ly * c];
+}
+
+const SPIRIT_ORIGIN = roadPoint(11.0, 6.2);
+const SPIRIT_YAW = roadCurveYaw(11.0);
+const SPIRIT_COKE: [number, number] = [
+  SPIRIT_ORIGIN.x + -0.4 * Math.cos(SPIRIT_YAW) - -0.18 * Math.sin(SPIRIT_YAW),
+  SPIRIT_ORIGIN.z + -0.4 * Math.sin(SPIRIT_YAW) + -0.18 * Math.cos(SPIRIT_YAW),
+];
+
 const ROAD_PROPS: { from: number; list: Placement[] }[] = [
   {
     from: 1.9,
     list: [
-      angkor("stall_angkor_0", -6.26, 56.14, 0.4),
-      angkor("stall_angkor_1", -6.14, 56.25, 2.1),
-      cocaCola("stall_coca_cola_0", -5.92, 56.1, 1.3),
+      angkor("stall_angkor_0", ...noodleAt(0.86, -1.86), 0.4),
+      angkor("stall_angkor_1", ...noodleAt(0.98, -1.75), 2.1),
+      cocaCola("stall_coca_cola_0", ...noodleAt(1.2, -1.9), 1.3),
       {
         kind: "bottle",
         name: "stall_vital_0",
@@ -399,7 +570,7 @@ const ROAD_PROPS: { from: number; list: Placement[] }[] = [
         height: 0.27,
         neck: 0.05,
         alpha: 0.45,
-        at: [-6.38, 56.36],
+        at: noodleAt(0.74, -1.64),
         rotY: 0.7,
       },
     ],
@@ -416,7 +587,7 @@ const ROAD_PROPS: { from: number; list: Placement[] }[] = [
         radius: 0.033,
         height: 0.122,
         metal: 0.7,
-        at: [5.9, 9.62],
+        at: SPIRIT_COKE,
         rotY: 0.6,
       },
     ],

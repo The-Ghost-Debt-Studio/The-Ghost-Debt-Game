@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Episode 2 · Scene I Road review</title>
+    <link rel="stylesheet" href="/src/ui/html/base.css" />
+    <style>
+      #review {
+        position: fixed;
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        z-index: 1000;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      #results {
+        position: fixed;
+        bottom: 8px;
+        left: 8px;
+        z-index: 1000;
+        max-width: 92vw;
+        background: #151310d8;
+        color: #e6dccb;
+        padding: 6px 10px;
+        font: 11px/1.4 monospace;
+        white-space: pre-wrap;
+      }
+      #review button {
+        font:
+          12px Ubuntu,
+          sans-serif;
+        background: #181613dd;
+        color: #e6dccb;
+        border: 1px solid #655b4d;
+        padding: 5px 8px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game" aria-label="Episode 2 Scene I road"></canvas>
+    <div id="overlay" hidden></div>
+    <nav id="review" aria-label="Scene I views">
+      <button data-view="spawn_off">Spawn (Lamp OFF)</button>
+      <button data-view="spawn_on">Spawn (Lamp ON)</button>
+      <button data-view="milestone">Milestone 209</button>
+      <button data-view="grocery_ext">Grocery Ext</button>
+      <button data-view="grocery_int">Grocery Int</button>
+      <button data-view="offering_ext">Offering Ext</button>
+      <button data-view="offering_int">Offering Int</button>
+      <button data-view="coffin_ext">Coffin Ext</button>
+      <button data-view="coffin_int">Coffin Int</button>
+      <button data-view="coffin_bench">Coffin Bench</button>
+      <button data-view="incense_ext">Incense Ext</button>
+      <button data-view="incense_int">Incense Int</button>
+      <button data-view="noodle_ext">Noodle Ext</button>
+      <button data-view="noodle_int">Noodle Int</button>
+      <button data-view="tasaing_ext">Ta Saing Ext</button>
+      <button id="lampToggle">Toggle Lamp</button>
+      <button id="clean">Hide UI</button>
+    </nav>
+    <pre id="results">Loading Episode 2 · Scene I…</pre>
+    <script type="module" src="/tests/browser/road-review.ts"></script>
+  </body>
+</html>

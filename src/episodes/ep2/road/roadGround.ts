@@ -19,7 +19,7 @@ import { ShaderLanguage } from "@babylonjs/core/Materials/shaderLanguage";
  */
 
 /** ep2_area_road.py MASK_BOUNDS: minX, minZ, width, depth (roadFarForest.ts OUTER). */
-export const GROUND_MASK_BOUNDS = { minX: -96, minZ: -156, width: 176, depth: 372 } as const;
+export const GROUND_MASK_BOUNDS = { minX: -112, minZ: -156, width: 208, depth: 372 } as const;
 /** ep2_area_road.py GROUND_TILE: every ground mesh's UVs are world metres over this. */
 export const GROUND_TILE = 2.2;
 /** The layers' own texture sizes, metres (ep2_area_road.py materials()). */
@@ -179,13 +179,23 @@ class RoadGroundBlend extends MaterialPluginBase {
           let rgLum = sqrt(max(dot(surfaceAlbedo / max(uniforms.roadGroundFloorTint, vec3f(0.05)), vec3f(0.3333)), 0.0));
           let rgFloor2 = clamp(rgFloor + (rgLum - 0.4) * 2.4 * rgFloor * (1.0 - rgFloor), 0.0, 1.0);
           let rgW = rgW0 * ((1.0 - rgFloor2) / max(1.0 - rgFloor, 0.0001));
-          surfaceAlbedo = surfaceAlbedo * rgFloor2 + rgRoad * rgW.r + rgDitch * rgW.g + rgYard * rgW.b;
+          // World-space macro breakup so laterite and leaf litter never look tiled across 150 m.
+          let rgP = fragmentInputs.vPositionW.xz;
+          let rgMacro = 0.86 + 0.14 * sin(rgP.x * 0.21 + rgP.y * 0.17) * cos(rgP.x * 0.09 - rgP.y * 0.13)
+            + 0.08 * sin(rgP.x * 0.63 - rgP.y * 0.51);
+          surfaceAlbedo = (surfaceAlbedo * rgFloor2 + rgRoad * rgW.r + rgDitch * rgW.g + rgYard * rgW.b) * rgMacro;
           #ifdef ROADGROUND_BUMP
-          let rgNRoad = perturbNormal(TBN, textureSample(roadGroundRoadBump, roadGroundRoadBumpSampler, rgUV * uniforms.roadGroundScales.x).xyz, uniforms.vBumpInfos.y);
-          let rgNDitch = perturbNormal(TBN, textureSample(roadGroundDitchBump, roadGroundDitchBumpSampler, rgUV * uniforms.roadGroundScales.y).xyz, uniforms.vBumpInfos.y);
-          let rgNYard = perturbNormal(TBN, textureSample(roadGroundYardBump, roadGroundYardBumpSampler, rgUV * uniforms.roadGroundScales.z).xyz, uniforms.vBumpInfos.y);
+          let rgNRoad = perturbNormal(TBN, textureSample(roadGroundRoadBump, roadGroundRoadBumpSampler, rgUV * uniforms.roadGroundScales.x).xyz, uniforms.vBumpInfos.y * 1.35);
+          let rgNDitch = perturbNormal(TBN, textureSample(roadGroundDitchBump, roadGroundDitchBumpSampler, rgUV * uniforms.roadGroundScales.y).xyz, uniforms.vBumpInfos.y * 1.25);
+          let rgNYard = perturbNormal(TBN, textureSample(roadGroundYardBump, roadGroundYardBumpSampler, rgUV * uniforms.roadGroundScales.z).xyz, uniforms.vBumpInfos.y * 1.25);
           normalW = normalize(normalW * rgFloor2 + rgNRoad * rgW.r + rgNDitch * rgW.g + rgNYard * rgW.b);
           #endif
+        `,
+        CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: `
+          // Wet ditch mud and puddle collars carry a damp sheen while gravel and leaves stay matte.
+          let rgWetM = textureSample(roadGroundMask, roadGroundMaskSampler, (fragmentInputs.vPositionW.xz - uniforms.roadGroundBounds.xy) / uniforms.roadGroundBounds.zw);
+          let rgDamp = clamp(rgWetM.g * 0.85 + rgWetM.r * 0.22 * (0.5 + 0.5 * sin(fragmentInputs.vPositionW.x * 0.45 + fragmentInputs.vPositionW.z * 0.31)), 0.0, 0.82);
+          metallicRoughness.g = mix(0.93, 0.34, rgDamp);
         `,
       };
     return {
@@ -221,13 +231,21 @@ class RoadGroundBlend extends MaterialPluginBase {
         float rgLum = sqrt(max(dot(surfaceAlbedo / max(roadGroundFloorTint, vec3(0.05)), vec3(0.3333)), 0.0));
         float rgFloor2 = clamp(rgFloor + (rgLum - 0.4) * 2.4 * rgFloor * (1.0 - rgFloor), 0.0, 1.0);
         rgW *= (1.0 - rgFloor2) / max(1.0 - rgFloor, 0.0001);
-        surfaceAlbedo = surfaceAlbedo * rgFloor2 + rgRoad * rgW.r + rgDitch * rgW.g + rgYard * rgW.b;
+        vec2 rgP = vPositionW.xz;
+        float rgMacro = 0.86 + 0.14 * sin(rgP.x * 0.21 + rgP.y * 0.17) * cos(rgP.x * 0.09 - rgP.y * 0.13)
+          + 0.08 * sin(rgP.x * 0.63 - rgP.y * 0.51);
+        surfaceAlbedo = (surfaceAlbedo * rgFloor2 + rgRoad * rgW.r + rgDitch * rgW.g + rgYard * rgW.b) * rgMacro;
         #ifdef ROADGROUND_BUMP
-        vec3 rgNRoad = perturbNormal(TBN, texture2D(roadGroundRoadBump, rgUV * roadGroundScales.x).xyz, vBumpInfos.y);
-        vec3 rgNDitch = perturbNormal(TBN, texture2D(roadGroundDitchBump, rgUV * roadGroundScales.y).xyz, vBumpInfos.y);
-        vec3 rgNYard = perturbNormal(TBN, texture2D(roadGroundYardBump, rgUV * roadGroundScales.z).xyz, vBumpInfos.y);
+        vec3 rgNRoad = perturbNormal(TBN, texture2D(roadGroundRoadBump, rgUV * roadGroundScales.x).xyz, vBumpInfos.y * 1.35);
+        vec3 rgNDitch = perturbNormal(TBN, texture2D(roadGroundDitchBump, rgUV * roadGroundScales.y).xyz, vBumpInfos.y * 1.25);
+        vec3 rgNYard = perturbNormal(TBN, texture2D(roadGroundYardBump, rgUV * roadGroundScales.z).xyz, vBumpInfos.y * 1.25);
         normalW = normalize(normalW * rgFloor2 + rgNRoad * rgW.r + rgNDitch * rgW.g + rgNYard * rgW.b);
         #endif
+      `,
+      CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: `
+        vec3 rgWetM = texture2D(roadGroundMask, (vPositionW.xz - roadGroundBounds.xy) / roadGroundBounds.zw).rgb;
+        float rgDamp = clamp(rgWetM.g * 0.85 + rgWetM.r * 0.22 * (0.5 + 0.5 * sin(vPositionW.x * 0.45 + vPositionW.z * 0.31)), 0.0, 0.82);
+        metallicRoughness.g = mix(0.93, 0.34, rgDamp);
       `,
     };
   }

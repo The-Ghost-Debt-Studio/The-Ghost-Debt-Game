@@ -8,12 +8,15 @@ import {
 } from "@/episodes/ep2/audio/nightPlans";
 import { soundUrls } from "@/episodes/ep2/audio/recordings";
 import { ROAD_FLOOR, VAULT_FLOOR } from "@/episodes/ep2/forestUndergrowth";
+import { ROAD } from "@/episodes/ep2/data/scenes";
+import { roadCenterX, roadOffset, roadPoint, roadSlope } from "@/episodes/ep2/road/roadCurve";
+import { lookingDot } from "@/episodes/ep2/road/RoadHaunts";
 import { nightRadiance } from "@/episodes/ep2/road/roadPuddles";
 
 /** Each scene's ground with its forest margin: x0, x1 (west, east), z0, z1 (north, south). */
 const SCENES: Record<string, { plan: NightPlan; bounds: [number, number, number, number] }> = {
   pagoda: { plan: PAGODA_NIGHT, bounds: [-100, 80, -120, 60] },
-  road: { plan: ROAD_NIGHT, bounds: [-45, 30, -72, 134] },
+  road: { plan: ROAD_NIGHT, bounds: [-52, 42, -72, 134] },
   vault: { plan: VAULT_NIGHT, bounds: [-40, 100, -50, 25] },
 };
 
@@ -54,15 +57,24 @@ describe("Episode 2's night, scene by scene", () => {
 });
 
 describe("Episode 2's forest floor companions", () => {
-  it("keep the road and its verges clear end to end", () => {
+  it("keep the curving road and its verges clear end to end", () => {
     for (let z = -60; z <= 130; z += 2)
-      for (let x = -4.8; x <= 4.8; x += 0.6) expect(ROAD_FLOOR.keepClear(x, z)).toBe(false);
+      for (let lat = -4.5; lat <= 4.5; lat += 0.6) {
+        const p = roadPoint(z, lat);
+        expect(ROAD_FLOOR.keepClear(p.x, p.z)).toBe(false);
+      }
   });
 
-  it("keep off the road's forest path and its buildings' swept earth", () => {
+  it("keep off the road's forest path and all five curved hamlet shops' swept earth", () => {
     expect(ROAD_FLOOR.keepClear(-15.6, -13.8)).toBe(false); // on the forest path
-    expect(ROAD_FLOOR.keepClear(-10, 69)).toBe(false); // Heng's coffin shop
-    expect(ROAD_FLOOR.keepClear(12, 77)).toBe(false); // the east stilt house
+    const coffin = roadPoint(76.5, -10.2);
+    const incense = roadPoint(63.5, -9.1);
+    const offering = roadPoint(81.0, 9.1);
+    const noodle = roadPoint(51.5, -8.0);
+    const grocery = roadPoint(93.0, 8.0);
+    const eastHouse = roadPoint(68.5, 12.6);
+    for (const pt of [coffin, incense, offering, noodle, grocery, eastHouse])
+      expect(ROAD_FLOOR.keepClear(pt.x, pt.z)).toBe(false);
     expect(ROAD_FLOOR.keepClear(-30, 20)).toBe(true); // the forest west of the road
   });
 
@@ -73,6 +85,74 @@ describe("Episode 2's forest floor companions", () => {
     expect(VAULT_FLOOR.keepClear(0, -15)).toBe(false); // the path to the house
     expect(VAULT_FLOOR.keepClear(80, -7)).toBe(false); // the memory shrine
     expect(VAULT_FLOOR.keepClear(-35, 20)).toBe(true); // the forest's edge
+  });
+});
+
+describe("Scene I curved road, Episode 1-style shop signs, and haunts", () => {
+  it("curves naturally while staying straight across Ta Saing's shophouse and the bridge", () => {
+    expect(roadCenterX(0)).toBeCloseTo(0, 5);
+    expect(roadSlope(0)).toBeCloseTo(0, 5);
+    expect(roadCenterX(40)).toBeCloseTo(0, 5);
+    expect(roadSlope(40)).toBeCloseTo(0, 5);
+    // Genuine S-curves in the forest tunnel and through the hamlet
+    expect(roadCenterX(19)).toBeCloseTo(-3.2, 2);
+    expect(roadCenterX(68)).toBeCloseTo(3.9, 2);
+    expect(roadCenterX(104)).toBeCloseTo(-4.4, 2);
+    // Perpendicular offset round-trip matches lateral shift
+    const pt = roadPoint(76.5, -8.0);
+    expect(Math.abs(roadOffset(pt.x, pt.z) - -8.0)).toBeLessThan(0.15);
+  });
+
+  it("ships every Episode 1-style shop banner, board, and sponsor plaque WebP pair", () => {
+    const stems = [
+      "banner_coffin_shop",
+      "board_coffin_services",
+      "banner_incense_shop",
+      "board_incense_brands",
+      "banner_offering_shop",
+      "board_offering_prices",
+      "banner_noodle_shop",
+      "banner_grocery_shop",
+      "banner_tasaing_shop",
+      "plaque_cambodia_beer",
+      "plaque_vital_water",
+      "plaque_wing_telco",
+      "plaque_coca_cola",
+      "plaque_caltex_castrol",
+      "plaque_angkor_beer",
+    ];
+    for (const s of stems) {
+      expect(existsSync(`public/assets/ep2/road-brands/${s}_bc.webp`), `${s}_bc`).toBe(true);
+      expect(existsSync(`public/assets/ep2/road-brands/${s}_n.webp`), `${s}_n`).toBe(true);
+    }
+    expect(existsSync("public/assets/ep2/road-brands/atlas_ritual_packs_bc.webp")).toBe(true);
+    for (const hero of ["old_coffin", "funeral_flowers", "funeral_things", "funeral_food"]) {
+      expect(existsSync(`public/assets/ep1/${hero}.glb`), hero).toBe(true);
+    }
+  });
+
+  it("registers indoor room bounds covering all five curved hamlet shops and Ta Saing's shophouse", () => {
+    const insideAny = (x: number, z: number) =>
+      ROAD.rooms.some((r) => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ);
+    expect(insideAny(-8.5, -0.5)).toBe(true); // Ta Saing's shophouse
+    for (const [z, side] of [
+      [51.5, -1],
+      [63.5, -1],
+      [76.5, -1],
+      [81.0, 1],
+      [93.0, 1],
+    ] as const) {
+      const pt = roadPoint(z, side * 8.75);
+      expect(insideAny(pt.x, pt.z), `shop at z=${z}`).toBe(true);
+    }
+  });
+
+  it("computes horizontal haunt look alignment accurately", () => {
+    // Facing north (-Z, yaw = PI): target north is +1, target south is -1
+    expect(lookingDot({ x: 0, z: 10 }, Math.PI, { x: 0, z: 0 })).toBeCloseTo(1, 5);
+    expect(lookingDot({ x: 0, z: 10 }, Math.PI, { x: 0, z: 20 })).toBeCloseTo(-1, 5);
+    // Facing east (+X, yaw = PI/2): target east is +1
+    expect(lookingDot({ x: 0, z: 0 }, Math.PI / 2, { x: 10, z: 0 })).toBeCloseTo(1, 5);
   });
 });
 

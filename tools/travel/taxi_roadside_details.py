@@ -962,7 +962,7 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
         _box_bm(bm_posts, (px, 0.0, pz), (0.06, hw * 2.16, 0.07))
     # Authentic Cambodian roof variety: aged terracotta clay tiles on Colonial Dentist/Salon,
     # weathered palm thatch veranda on Jungle Outpost, and corrugated rusty zinc sheets on working trades!
-    roof_bm = bm_clay_tile if trade == "dentist_salon" else bm_tin
+    roof_bm = bm_clay_tile if trade in ("dentist_salon", "coffin") else bm_tin
     veranda_roof_bm = bm_thatch if dim_outpost else roof_bm
     _corrugated_sheet_bm(roof_bm, -3.55, 0.10, -hw * 1.08, hw * 1.08, 3.24, 3.74, waves=24, amp=0.022)
     _corrugated_sheet_bm(veranda_roof_bm, -0.05, 2.15, -hw * 1.10, hw * 1.10, 3.70, 2.52, waves=24, amp=0.022)
@@ -1025,7 +1025,7 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
     flank_w = max(0.75, hw - door_w * 0.5)
     flank_y = door_w * 0.5 + flank_w * 0.5
     # Asymmetric weathered ceramic urn planter with dark arched tropical sword leaves (ONLY select shops, never toy cubes!)
-    if trade in ("barber", "dentist_salon", "salon"):
+    if trade in ("barber", "dentist_salon", "salon", "coffin", "offering"):
         py_p = step_y - 0.88 if trade != "salon" else step_y + 0.88
         # (On the planks in the village: at x 1.84 it hung half off the veranda's edge.)
         _add_realistic_planter(bm_iron, bm_foliage, (1.55, py_p, 0.178) if village else (1.84, py_p, 0.17), seed=800 + shop_idx * 17)
@@ -1447,9 +1447,16 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
     coll.objects.link(anc_int)
     anc_int.location = to_w((-1.42, 0.0, 2.36))
 
-    # Overhead fascia signboard frame mounted proudly on the front veranda eave + gooseneck lamp!
-    _box_bm(bm_posts, (2.12, 0.0, 2.86), (0.08, 2.38, 0.88), bevel=0.01, segs=1)
-    _add_gooseneck_lamp(bm_iron, bm_shade, bm_bulb, (2.14, 0.0, 3.30), (1, 0, 0), drop_z=-0.12, reach=0.46)
+    # Overhead fascia signboard frame mounted proudly on the front veranda eave + gooseneck lamp(s)!
+    custom_sign = spec.get("custom_signage", False)
+    sign_bw = min(hw * 1.56, 3.84) if custom_sign else 2.26
+    sign_bh = (sign_bw / 4.0) if custom_sign else 0.80
+    _box_bm(bm_posts, (2.12, 0.0, 2.86), (0.08, sign_bw + 0.12, sign_bh + 0.08), bevel=0.01, segs=1)
+    if custom_sign:
+        for gy in (-sign_bw * 0.28, sign_bw * 0.28):
+            _add_gooseneck_lamp(bm_iron, bm_shade, bm_bulb, (2.14, gy, 2.86 + sign_bh * 0.5 + 0.08), (1, 0, 0), drop_z=-0.12, reach=0.46)
+    else:
+        _add_gooseneck_lamp(bm_iron, bm_shade, bm_bulb, (2.14, 0.0, 3.30), (1, 0, 0), drop_z=-0.12, reach=0.46)
 
     # Perpendicular double-sided protruding roadside hanging bracket sign jutting toward the road!
     # Mounted on the approaching corner post so oncoming headlights catch the hand-painted Khmer sign head-on!
@@ -1474,16 +1481,18 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
         # hanging bracket sign, and 1 framed front wall poster on the side opposite the spirit shrine.
         front_sign = -1.0 if trade == "barber" else 1.0
         front_pidx = p_front_l if front_sign < 0 else p_front_r
-        slots = [
+        slots = []
+        if not custom_sign:
             # Prominent overhead veranda fascia signboard (lit by gooseneck lamp!)
-            ((2.172, 0.0, 2.86), (0, 1, 0), (0, 0, 1), 2.22, 0.78, p_hero),
+            slots.append((0, (2.172, 0.0, 2.86), (0, 1, 0), (0, 0, 1), 2.22, 0.78, p_hero))
+        if not spec.get("skip_front_poster"):
             # Single framed front flank poster on the clear side opposite the spirit shrine
-            ((0.068, front_sign * flank_y, 1.92), (0, 1, 0), (0, 0, 1), min(1.02, flank_w * 0.78), 1.18, front_pidx),
+            slots.append((1, (0.068, front_sign * flank_y, 1.92), (0, 1, 0), (0, 0, 1), min(1.02, flank_w * 0.78), 1.18, front_pidx))
+        if not spec.get("board"):
             # Protruding perpendicular roadside hanging bracket sign (double-sided for street approach)
-            ((2.42, bs_y + 0.032, 2.02), (-1, 0, 0), (0, 0, 1), 0.94, 0.74, p_hang_a),
-            ((2.42, bs_y - 0.032, 2.02), (1, 0, 0), (0, 0, 1), 0.94, 0.74, p_hang_b),
-        ]
-        for i, (lp, lr, lu, pw, ph, pidx) in enumerate(slots):
+            slots.append((2, (2.42, bs_y + 0.032, 2.02), (-1, 0, 0), (0, 0, 1), 0.94, 0.74, p_hang_a))
+            slots.append((3, (2.42, bs_y - 0.032, 2.02), (1, 0, 0), (0, 0, 1), 0.94, 0.74, p_hang_b))
+        for i, lp, lr, lu, pw, ph, pidx in slots:
             if i == 1:
                 _add_poster_frame_bm(bm_posts, lp, lr, lu, pw, ph)
             _add_poster_to_lists(

@@ -7,6 +7,7 @@ import { buildFarTreeCards, type FarTreeCard } from "@/render/farTreeCards";
 import { CARD_COLUMNS, CARD_ROWS } from "@/render/forestCards";
 import type { WindState } from "@/render/wind";
 import { GROUND_TILE } from "./roadGround";
+import { roadOffset, roadPoint } from "./roadCurve";
 
 /**
  * The road's world past its walls, as Episode 1's village carries its ground and forest on
@@ -20,16 +21,16 @@ import { GROUND_TILE } from "./roadGround";
  */
 
 /** The authored terrain's extent (ep2_area_road.py terrain(): xs, FAR_N, FAR_S). */
-export const TERRAIN = { minX: -46, maxX: 30, minZ: -72, maxZ: 134 } as const;
+export const TERRAIN = { minX: -52, maxX: 42, minZ: -72, maxZ: 134 } as const;
 /**
  * How far the world goes on: past where the camera draws (110 m) from anywhere Sora can
- * stand looking down the road (walls at z -44 and 104), and well out to either side.
+ * stand looking down the curved road, and well out to either side.
  */
-export const OUTER = { minX: -96, maxX: 80, minZ: -156, maxZ: 216 } as const;
+export const OUTER = { minX: -112, maxX: 96, minZ: -156, maxZ: 216 } as const;
 /** Where the far trees close over the road, as if it bends away behind them. */
 const ROAD_BENDS = { north: -122, south: 182 } as const;
-/** The road's verges are kept clear of far trees to this distance from its centre line. */
-const VERGE = 7.4;
+/** The road's verges are kept clear of far trees to this perpendicular distance from the curve. */
+const VERGE = 7.2;
 /** The pagoda's back wall (ep2_area_road.py WALL_Z): north of it the road lies at the pagoda's level. */
 const WALL_Z = -36.2;
 
@@ -92,19 +93,18 @@ function forestHeight(x: number, z: number): number {
 }
 
 /**
- * The ground's height past the authored terrain: ep2_area_road.py H() without its pads,
- * gully and footpath (none reach past TERRAIN), so the two meet along TERRAIN's edges.
+ * The ground's height past the authored terrain, following the same curving road centerline.
  */
 export function farGroundHeight(x: number, z: number): number {
-  const d = Math.abs(x);
+  const d = Math.abs(roadOffset(x, z));
   const road = roadProfile(d);
   let h = road + (forestHeight(x, z) - road) * smooth(6.6, 9.5, d);
   if (z < WALL_Z) h += (0.06 - h) * smooth(WALL_Z + 0.6, WALL_Z - 1.4, z) * (1 - smooth(3, 5, d));
   return h;
 }
 
-function kindAt(x: number): Kind {
-  const d = Math.abs(x);
+function kindAt(x: number, z: number): Kind {
+  const d = Math.abs(roadOffset(x, z));
   return d < 2.95 ? "road" : d < 5.4 ? "ditch" : "floor";
 }
 
@@ -112,13 +112,12 @@ function insideTerrain(x: number, z: number): boolean {
   return x > TERRAIN.minX && x < TERRAIN.maxX && z > TERRAIN.minZ && z < TERRAIN.maxZ;
 }
 
-/** Grid lines: 2 m out in the forest, every point of the road's cross-section near it. */
+/** Uniform 2 m grid out in the far forest, refined to 1 m across the curved road corridor. */
 function columns(): number[] {
-  const xs = new Set<number>();
-  for (let x = OUTER.minX; x <= OUTER.maxX + 1e-6; x += 2) xs.add(Math.round(x * 100) / 100);
-  for (const [d] of ROAD_PROFILE) for (const s of [-1, 1]) xs.add(Math.round(s * d * 100) / 100);
-  for (const d of [8, 8.75, 9.5, 10.5, 11.25]) for (const s of [-1, 1]) xs.add(s * d);
-  return [...xs].sort((a, b) => a - b);
+  const xs: number[] = [];
+  for (let x = OUTER.minX; x <= OUTER.maxX + 1e-6; x += x >= -32 && x <= 32 ? 1 : 2)
+    xs.push(Math.round(x * 100) / 100);
+  return xs;
 }
 
 function rows(): number[] {
@@ -150,7 +149,7 @@ export function buildFarGround(
       const cx = (x0 + x1) / 2,
         cz = (z0 + z1) / 2;
       if (insideTerrain(cx, cz)) continue;
-      const kind = kindAt(cx);
+      const kind = kindAt(cx, cz);
       let part = parts.get(kind);
       if (!part) parts.set(kind, (part = { positions: [], uvs: [], indices: [] }));
       const v = part.positions.length / 3;
@@ -216,7 +215,7 @@ export function layoutRoadFarForest(seed = 6242271): FarTreeCard[] {
   const beyond = (z: number) => z < TERRAIN.minZ || z > TERRAIN.maxZ;
   const bent = (z: number) => z < ROAD_BENDS.north || z > ROAD_BENDS.south;
   const open = (x: number, z: number) =>
-    !insideTerrain(x, z) && !(beyond(z) && !bent(z) && Math.abs(x) < VERGE);
+    !insideTerrain(x, z) && !(beyond(z) && !bent(z) && Math.abs(roadOffset(x, z)) < VERGE);
   // How far a spot lies outside the authored terrain.
   const out = (x: number, z: number) =>
     Math.max(TERRAIN.minX - x, x - TERRAIN.maxX, TERRAIN.minZ - z, z - TERRAIN.maxZ, 0);
@@ -228,33 +227,37 @@ export function layoutRoadFarForest(seed = 6242271): FarTreeCard[] {
         z = OUTER.minZ + random() * h;
       if (!open(x, z)) continue;
       // Thinner far out, where the haze has the trees anyway.
-      if (!tall && random() < 0.5 * Math.min(1, out(x, z) / 70)) continue;
+      if (!tall && random() < 0.42 * Math.min(1, out(x, z) / 70)) continue;
       add(x, z, tall);
       placed++;
     }
   };
-  scatter(2500, false);
-  scatter(200, true);
-  // The forest's edge down either side of the road where it runs on: a close row behind
-  // the ditch, a second one staggered behind it.
+  scatter(3400, false);
+  scatter(280, true);
+  // Dense forest wall following both verges of the curving far road: two staggered rows.
   for (const [from, to] of [
     [TERRAIN.maxZ, ROAD_BENDS.south],
     [ROAD_BENDS.north, TERRAIN.minZ],
   ])
-    for (let z = from + 1; z < to; z += 2.6 + random() * 1.6)
+    for (let z = from + 1; z < to; z += 2.2 + random() * 1.4)
       for (const side of [-1, 1]) {
-        add(side * (VERGE + 0.4 + random() * 2.4), z + random() * 1.2, false, true);
-        if (random() < 0.7)
-          add(side * (VERGE + 3.5 + random() * 4), z + 1.3, random() < 0.12, true);
+        const p1 = roadPoint(z + random() * 1.2, side * (VERGE + 0.3 + random() * 2.2));
+        add(p1.x, p1.z, false, true);
+        if (random() < 0.8) {
+          const p2 = roadPoint(z + 1.2, side * (VERGE + 3.2 + random() * 4.0));
+          add(p2.x, p2.z, random() < 0.14, true);
+        }
       }
-  // Where the road bends away: trees across it, as on its outside curve.
+  // Where the curving road bends out of sight: thick trees across it.
   for (const [z0, z1] of [
-    [ROAD_BENDS.south, ROAD_BENDS.south + 22],
-    [ROAD_BENDS.north - 22, ROAD_BENDS.north],
+    [ROAD_BENDS.south, ROAD_BENDS.south + 24],
+    [ROAD_BENDS.north - 24, ROAD_BENDS.north],
   ])
-    for (let z = z0; z < z1; z += 2.4 + random() * 1.4)
-      for (let x = -VERGE - 1; x <= VERGE + 1; x += 2.8 + random() * 1.4)
-        add(x + random() * 1.2, z + random() * 1.2, random() < 0.1, true);
+    for (let z = z0; z < z1; z += 2.2 + random() * 1.2)
+      for (let lat = -VERGE - 2; lat <= VERGE + 2; lat += 2.4 + random() * 1.3) {
+        const p = roadPoint(z + random() * 1.2, lat + random() * 1.1);
+        add(p.x, p.z, random() < 0.12, true);
+      }
   return trees;
 }
 

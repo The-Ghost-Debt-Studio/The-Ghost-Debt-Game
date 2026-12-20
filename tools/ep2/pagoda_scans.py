@@ -210,9 +210,89 @@ def _bake(obj, name, high=None, size=2048):
     sc.render.engine = 'BLENDER_EEVEE'
 
 
+def _fallback_seated_buddha(coll, name, height, at, yaw):
+    """Sculpted Khmer gilt-bronze seated Buddha fallback when `buddha_seated.glb` scan is absent."""
+    bm = bmesh.new()
+    # Tiered Khmer lotus pedestal
+    for z0, z1, r0, r1 in (
+        (0.00, 0.05, 0.34, 0.32),
+        (0.05, 0.11, 0.29, 0.25),
+        (0.11, 0.17, 0.27, 0.30),
+        (0.17, 0.21, 0.28, 0.25),
+    ):
+        bmesh.ops.create_cone(
+            bm, cap_ends=True, cap_tris=False, segments=20,
+            radius1=r0, radius2=r1, depth=z1 - z0,
+            matrix=Matrix.Translation((0.0, 0.0, (z0 + z1) / 2)),
+        )
+    # Crossed legs (lotus posture)
+    m_legs = Matrix.Translation((0.0, -0.02, 0.27)) @ Matrix.Diagonal((0.26, 0.17, 0.085, 1.0))
+    bmesh.ops.create_uvsphere(bm, u_segments=18, v_segments=10, radius=1.0, matrix=m_legs)
+    # Torso + draped robe + shoulders
+    bmesh.ops.create_cone(
+        bm, cap_ends=True, cap_tris=False, segments=16,
+        radius1=0.145, radius2=0.125, depth=0.30,
+        matrix=Matrix.Translation((0.0, 0.01, 0.44)),
+    )
+    m_sh = Matrix.Translation((0.0, 0.01, 0.56)) @ Matrix.Diagonal((0.18, 0.105, 0.075, 1.0))
+    bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=1.0, matrix=m_sh)
+    # Upper arms descending to hands in lap
+    for s in (-1, 1):
+        m_arm = (
+            Matrix.Translation((s * 0.155, -0.02, 0.43))
+            @ Matrix.Rotation(s * 0.22, 4, 'Y')
+            @ Matrix.Diagonal((0.042, 0.045, 0.13, 1.0))
+        )
+        bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=8, radius=1.0, matrix=m_arm)
+    # Neck, serene head, Khmer tiered ushnisha & ketumala spire
+    bmesh.ops.create_cone(
+        bm, cap_ends=True, cap_tris=False, segments=14,
+        radius1=0.052, radius2=0.048, depth=0.06,
+        matrix=Matrix.Translation((0.0, 0.0, 0.63)),
+    )
+    m_head = Matrix.Translation((0.0, 0.0, 0.725)) @ Matrix.Diagonal((0.088, 0.095, 0.105, 1.0))
+    bmesh.ops.create_uvsphere(bm, u_segments=18, v_segments=12, radius=1.0, matrix=m_head)
+    bmesh.ops.create_cone(
+        bm, cap_ends=True, cap_tris=False, segments=14,
+        radius1=0.055, radius2=0.036, depth=0.065,
+        matrix=Matrix.Translation((0.0, 0.0, 0.845)),
+    )
+    bmesh.ops.create_cone(
+        bm, cap_ends=True, cap_tris=False, segments=12,
+        radius1=0.028, radius2=0.004, depth=0.11,
+        matrix=Matrix.Translation((0.0, 0.0, 0.93)),
+    )
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    s = (height or 0.34) / 0.985
+    me.transform(Matrix.Scale(s, 4))
+    for p in me.polygons:
+        p.use_smooth = True
+    mat = bpy.data.materials.get("M_ep2_altar_buddha_gilt")
+    if mat is None:
+        mat = bpy.data.materials.new("M_ep2_altar_buddha_gilt")
+        mat.use_nodes = True
+        bsdf = mat.node_tree.nodes["Principled BSDF"]
+        bsdf.inputs["Base Color"].default_value = (0.48, 0.34, 0.12, 1.0)
+        bsdf.inputs["Metallic"].default_value = 0.78
+        bsdf.inputs["Roughness"].default_value = 0.42
+    me.materials.append(mat)
+    obj = bpy.data.objects.new(name, me)
+    coll.objects.link(obj)
+    obj.location = at
+    obj.rotation_mode = 'XYZ'
+    obj.rotation_euler = (0.0, 0.0, yaw)
+    print('Scan fallback', name, len(me.polygons), 'faces', flush=True)
+    return obj
+
+
 def scan(coll, key, name, height=None, at=(0, 0, 0), yaw=0.0, ratio=None, extra_rot=(0, 0, 0), length=None):
     """Imports scan `key` once and returns its object, `height` metres tall (or `length`
     metres long), its base centred on `at`, turned `yaw` radians from facing -Y."""
+    scan_path = SCANS / f'{key}.glb'
+    if not scan_path.exists():
+        return _fallback_seated_buddha(coll, name, height or 0.34, at, yaw)
     spec = SPEC[key]
     before = set(bpy.data.objects)
     # The kit's minimal "glTF Material Output" group lacks sockets the importer needs;
@@ -220,7 +300,7 @@ def scan(coll, key, name, height=None, at=(0, 0, 0), yaw=0.0, ratio=None, extra_
     kit_group = bpy.data.node_groups.get('glTF Material Output')
     if kit_group and 'Iridescence Factor' not in kit_group.interface.items_tree:
         kit_group.name = 'glTF Material Output (kit)'
-    bpy.ops.import_scene.gltf(filepath=str(SCANS / f'{key}.glb'))
+    bpy.ops.import_scene.gltf(filepath=str(scan_path))
     new = [o for o in bpy.data.objects if o not in before]
     meshes = [o for o in new if o.type == 'MESH']
     leftovers = [o.name for o in new if o.type != 'MESH']

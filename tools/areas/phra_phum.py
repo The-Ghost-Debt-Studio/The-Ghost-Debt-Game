@@ -75,8 +75,35 @@ def _naga_mesh():
         return bpy.data.meshes[name]
     import os
     from kit import LIB
+    path = os.path.join(LIB, "scans", "naga_finial.glb")
+    if not os.path.exists(path):
+        # Sculpted Khmer naga finial fallback: stem foot at origin, 1 m tall, flame hood facing -y.
+        import bmesh
+        bm = bmesh.new()
+        steps = 12
+        rings = []
+        for k in range(steps + 1):
+            t = k / steps
+            cy = -0.14 * math.sin(t * math.pi * 1.05) - 0.08 * t
+            cz = t
+            rx = 0.06 + 0.14 * math.sin(max(0.0, (t - 0.35) / 0.65) * math.pi)
+            ry = 0.055 * (1.0 - 0.55 * t)
+            ring = [bm.verts.new((rx * math.cos(a), cy + ry * math.sin(a), cz))
+                    for a in (j * math.tau / 10 for j in range(10))]
+            rings.append(ring)
+        for k in range(steps):
+            for j in range(10):
+                jn = (j + 1) % 10
+                bm.faces.new((rings[k][j], rings[k][jn], rings[k + 1][jn], rings[k + 1][j]))
+        bm.faces.new(list(reversed(rings[0])))
+        bm.faces.new(rings[-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        small = bpy.data.meshes.new(name)
+        bm.to_mesh(small)
+        bm.free()
+        return small
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(LIB, "scans", "naga_finial.glb"))
+    bpy.ops.import_scene.gltf(filepath=path)
     new = [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
     bpy.context.view_layer.update()
     obj = new[0]

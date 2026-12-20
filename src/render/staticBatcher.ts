@@ -58,27 +58,48 @@ export function mergeStaticMeshes(meshes: readonly Mesh[], options: BatchOptions
     list.push(mesh);
   }
 
+  /** Keep merged vertex buffers well below WebGPU's mappedAtCreation staging limit. */
+  const MAX_BATCH_VERTS = 120_000;
   const merged: Mesh[] = [];
   for (const [key, list] of groups) {
     const batchGroup = groupNames.get(key) ?? "";
-    if (list.length < 2) {
-      list[0].metadata = { ...(list[0].metadata as object | null), batchGroup };
-      list[0].isPickable = false;
-      list[0].freezeWorldMatrix();
-      list[0].doNotSyncBoundingInfo = true;
-      merged.push(list[0]);
-      continue;
+    // Split oversized cells into vertex-bounded chunks while keeping small cells as a single draw.
+    const chunks: Mesh[][] = [];
+    let cur: Mesh[] = [];
+    let verts = 0;
+    for (const m of list) {
+      const mv = m.getTotalVertices();
+      if (cur.length > 0 && verts + mv > MAX_BATCH_VERTS) {
+        chunks.push(cur);
+        cur = [];
+        verts = 0;
+      }
+      cur.push(m);
+      verts += mv;
     }
-    const receiveShadows = list.some((m) => m.receiveShadows);
-    const result = Mesh.MergeMeshes(list, true, true);
-    if (!result) continue;
-    result.name = `batch_${key}`;
-    result.metadata = { batchGroup };
-    result.receiveShadows = receiveShadows;
-    result.isPickable = false;
-    result.freezeWorldMatrix();
-    result.doNotSyncBoundingInfo = true;
-    merged.push(result);
+    if (cur.length > 0) chunks.push(cur);
+
+    for (let ci = 0; ci < chunks.length; ci++) {
+      const chunk = chunks[ci];
+      if (chunk.length < 2) {
+        chunk[0].metadata = { ...(chunk[0].metadata as object | null), batchGroup };
+        chunk[0].isPickable = false;
+        chunk[0].freezeWorldMatrix();
+        chunk[0].doNotSyncBoundingInfo = true;
+        merged.push(chunk[0]);
+        continue;
+      }
+      const receiveShadows = chunk.some((m) => m.receiveShadows);
+      const result = Mesh.MergeMeshes(chunk, true, true);
+      if (!result) continue;
+      result.name = chunks.length > 1 ? `batch_${key}_c${ci}` : `batch_${key}`;
+      result.metadata = { batchGroup };
+      result.receiveShadows = receiveShadows;
+      result.isPickable = false;
+      result.freezeWorldMatrix();
+      result.doNotSyncBoundingInfo = true;
+      merged.push(result);
+    }
   }
   return merged;
 }

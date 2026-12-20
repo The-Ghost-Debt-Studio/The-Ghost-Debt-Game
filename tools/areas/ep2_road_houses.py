@@ -375,168 +375,196 @@ def porch_rail(name, a, b, f, post_mat, rail_mat, collide=True):
         collider(f"{name}", AREA, lo_x - 0.05, hi_x + 0.05, lo_z - 0.05, hi_z + 0.05, f, f + 1.05, "teak")
 
 
+# ------------------------------------------------------------------ curved placement helper
+
+
+def _transform_new(before, pivot, target_xy, yaw):
+    """Moves and rotates every newly added top-level object from `pivot` to `target_xy` by `yaw`."""
+    bpy.context.view_layer.update()
+    M = (Matrix.Translation((target_xy[0], target_xy[1], 0.0))
+         @ Matrix.Rotation(yaw, 4, "Z")
+         @ Matrix.Translation((-pivot[0], -pivot[1], 0.0)))
+    for o in AREA.objects:
+        if o not in before and o.parent is None:
+            o.matrix_world = M @ o.matrix_world
+    bpy.context.view_layer.update()
+    return M
+
+
 # ------------------------------------------------------------------ the house with the lamp
 
 
-def home_west():
+def home_west(target_xy=None, yaw=0.0):
+    before = set(AREA.objects)
     hm, sm = materials(), W.SM
     iron = sm["iron"]
     rect = x0, x1, z0, z1 = HOME_W
     f, h = FILL + 2.25, 2.45
     rng = np.random.default_rng(83)
     xm, zm = (x0 + x1) / 2, (z0 + z1) / 2
-    frame_and_floor("homew", rect, f, (x0 + 0.12, xm, x1 - 0.12), (z0 + 0.12, zm, z1 - 0.12), sm, hm)
-    walls("homew", rect, f, h, hm, {
-        "n": [(-14.6, -13.6, 0.85, 1.85)], "s": [(-14.6, -13.6, 0.85, 1.85)],
-        "w": [(87.5, 88.6, 0.85, 1.85)],
-        "e": [(84.0, 84.85, 0.0, 2.0), (87.0, 88.2, 0.85, 1.85)]})
-    window("homew_win_n", "n", rect, -14.6, -13.6, f + 0.85, f + 1.85, hm, iron, leaves=((0, 0), (0, 0)))
-    window("homew_win_s", "s", rect, -14.6, -13.6, f + 0.85, f + 1.85, hm, iron, leaves=((0, 0), (0, 0)))
-    window("homew_win_w", "w", rect, 87.5, 88.6, f + 0.85, f + 1.85, hm, iron, leaves=((0, 0), (0, 0)))
-    # The front window's shutters not quite shut; a lamp burns behind them.
-    window("homew_win_e", "e", rect, 87.0, 88.2, f + 0.85, f + 1.85, hm, iron, leaves=((16, 0), (9, 0)))
-    door("homew_door", "e", rect, 84.0, 84.85, f, 2.0, hm, sm["dark_wood"])
-    W.oil_lamp("homew_lamp", (x1 - 0.5, 87.6, f + 0.0), m)
-    empty("light_flame_home_west", AREA, (x1 - 0.45, 87.6, f + 1.2), radius=3.8, intensity=1.25)
-    # Inside, what the lamp shows through the louvres: a mat, a rolled mosquito net, a chest.
-    W.put_scan("straw_mat", x1 - 1.6, 87.4, f + 0.005, height=0.02, name="homew_room_mat")
-    box("homew_chest", AREA, x0 + 0.2, x0 + 0.75, 85.0, 86.1, f, f + 0.5, sm["dark_wood"], edge=0.01)
-    wtop = f + h
-    _eave, ridge, k = tiled_roof("homew_roof", rect, wtop, 2.0, hm, sm["dark_wood"], rng)
-    gable("homew_gable_e", x1, 1, rect, wtop, k, ridge, hm)
-    gable("homew_gable_w", x0, -1, rect, wtop, k, ridge, hm, vent=False)
-    # The porch before the door, under a little tiled hood, and the steep stair to the yard.
-    px0, px1, pz0, pz1 = x1, x1 + 1.0, z0, z0 + 1.6
-    W.deck("homew_porch", px0, px1, pz0, pz1, f - 0.06, f, sm["deck"], along_x=False)
-    for zz in (pz0 + 0.06, pz1 - 0.06):
-        objs = plinth_post(f"homew_porch_post_{int(zz * 10)}", AREA, px1 - 0.07, zz, f + 2.06 - FILL, sm["dark_wood"],
-                           hm["plinth"], size=0.12, plinth=0.3, plinth_h=0.3)
-        for o in objs:
-            o.location.z += FILL
-        collider("homew_porch_post", AREA, px1 - 0.22, px1 + 0.08, zz - 0.15, zz + 0.15, FILL - 0.1, f, "stone")
-    box("homew_porch_beam", AREA, px1 - 0.13, px1 - 0.01, pz0 - 0.1, pz1 + 0.1, f + 2.02, f + 2.12, sm["dark_wood"], edge=0.006)
-    collider("homew_porch", AREA, px0, px1, pz0, pz1, f - 0.3, f, "teak")
-    porch_rail("homew_porch_rail_n", (px0 + 0.02, pz0 + 0.03), (px1 - 0.1, pz0 + 0.03), f, hm["trim"], sm["dark_wood"])
-    porch_rail("homew_porch_rail_e", (px1 - 0.07, pz0 + 0.8), (px1 - 0.07, pz1 - 0.1), f, hm["trim"], sm["dark_wood"])
-    porch_rail("homew_porch_rail_s", (px0 + 0.02, pz1 - 0.03), (px1 - 0.1, pz1 - 0.03), f, hm["trim"], sm["dark_wood"])
-    hood = tiled_slope("homew_hood", AREA, pz0 - 0.2, pz1 + 0.2, (-1.3, f + 2.06), (0.0, f + 2.42), hm["terracotta"], rng,
-                       missing=0.0, seen_below=6)
-    hood.matrix_world = Matrix.Translation((x1, 0.0, 0.0)) @ Matrix.Rotation(math.pi / 2, 4, "Z")
-    # Rafters from the wall plate over the porch beam (all four within its length), the tiles
-    # laid straight on them.
-    for zz in np.linspace(pz0 - 0.04, pz1 + 0.04, 4):
-        tube("homew_hood_rafter", AREA, [(x1 + 0.02, zz, f + 2.39), (x1 + 1.3, zz, f + 2.03)], 0.03, sm["dark_wood"], sides=4)
-    box("homew_hood_fascia", AREA, x1 + 1.28, x1 + 1.31, pz0 - 0.2, pz1 + 0.2, f + 1.95, f + 2.07, hm["trim"], edge=0.004)
-    valance("homew_hood_valance", AREA, False, x1 + 1.31, pz0 - 0.2, pz1 + 0.2, f + 2.02, hm["shutter"], drop=0.16)
-    W.stair("homew_stair", (px1 + 2.3, pz0 + 0.0, pz0 + 0.8), (px1, f), FILL + 0.02, sm["dark_wood"], sm["deck"], open_z=pz0)
-    # Under the house: the hammock between two posts, the water jars, the stove and its wood,
-    # the bamboo bed, the rice and the broom.
-    hammock("homew_hammock", (xm, z0 + 0.25, FILL + 1.55), (xm, zm - 0.15, FILL + 1.55), 0.5, m["sarong"])
-    W.put_scan("water_jar", x1 - 0.5, z1 - 0.55, FILL, height=0.78, name="homew_jar")
-    W.put_scan("water_jar", x1 - 1.25, z1 - 0.45, FILL, yaw=1.2, height=0.72, name="homew_jar")
-    collider("homew_jars", AREA, x1 - 1.65, x1 - 0.1, z1 - 0.95, z1 - 0.1, FILL, FILL + 0.8, "stone")
-    W.put_scan("clay_stove", x0 + 0.7, z0 + 0.8, FILL, height=0.3, name="homew_stove")
-    W.put_scan("kettle", x0 + 0.7, z0 + 0.8, FILL + 0.3, height=0.2, name="homew_kettle")
-    for j in range(9):
-        r = 0.045
-        tube("homew_firewood", AREA, [(x0 + 0.35, z0 + 1.5 + (j % 3) * 0.1, FILL + r + (j // 3) * 0.085),
-                                      (x0 + 1.15, z0 + 1.5 + (j % 3) * 0.1 + 0.02, FILL + r + (j // 3) * 0.085)], r,
-             m["bark"], sides=7)
-    collider("homew_wood", AREA, x0 + 0.3, x0 + 1.2, z0 + 1.4, z0 + 1.85, FILL, FILL + 0.3, "teak")
-    kx0, kx1, kz0, kz1 = x1 - 2.2, x1 - 0.45, zm + 0.35, zm + 1.55
-    for xx in (kx0 + 0.05, kx1 - 0.05):
-        for zz in (kz0 + 0.05, kz1 - 0.05):
-            box("homew_kre_leg", AREA, xx - 0.04, xx + 0.04, zz - 0.04, zz + 0.04, FILL, FILL + 0.45, sm["dark_wood"],
-                edge=0.004)
-    W.deck("homew_kre", kx0, kx1, kz0, kz1, FILL + 0.45, FILL + 0.49, sm["deck"], width=0.1)
-    W.put_scan("straw_mat", (kx0 + kx1) / 2, (kz0 + kz1) / 2, FILL + 0.495, height=0.02, name="homew_mat")
-    collider("homew_kre", AREA, kx0, kx1, kz0, kz1, FILL, FILL + 0.5, "teak")
-    W.put_scan("rice_sack", x0 + 0.55, z1 - 0.6, FILL, yaw=0.4, height=0.55, name="homew_rice")
-    W.put_scan("broom", x0 + 0.4, z0 + 0.35, FILL, yaw=1.0, height=1.1, name="homew_broom")
-    # A washing line out to a bamboo pole in the yard: a krama and a sarong left out.
-    pole = (x1 + 1.4, z1 + 0.9)
-    cylinder("homew_line_pole", AREA, pole[0], pole[1], FILL - 0.2, FILL + 2.0, 0.03, m["bark"], verts=8)
-    a, b = (x1 - 0.1, z1 - 0.12, FILL + 1.95), (pole[0], pole[1], FILL + 1.95)
-    W.sag_wire("homew_line", a, b, 0.12, m["linen"], r=0.004)
-    for j, (t0, t1, mat) in enumerate(((0.2, 0.42, m["krama"]), (0.55, 0.85, m["sarong"]))):
-        pa = Vector(a).lerp(Vector(b), t0)
-        pb = Vector(a).lerp(Vector(b), t1)
-        sag = 0.12 * 4 * ((t0 + t1) / 2) * (1 - (t0 + t1) / 2)
-        o = cloth(f"homew_washing_{j}", AREA, 0.0, 1.0, pa.z - sag - 0.75, pa.z - sag, 0.0, mat, folds=3, depth=0.02, axis="x")
-        d = pb - pa
-        o.matrix_world = (Matrix.Translation((pa.x, pa.y, 0.0)) @ Matrix.Rotation(math.atan2(d.y, d.x), 4, "Z")
-                          @ Matrix.Scale(d.xy.length, 4, (1, 0, 0)))
-    collider("homew_line_pole", AREA, pole[0] - 0.05, pole[0] + 0.05, pole[1] - 0.05, pole[1] + 0.05, FILL, FILL + 2.0, "teak")
+    # Use constant pad height FILL while building in local coordinates, then transform cleanly.
+    orig_ground = globals()["ground"]
+    globals()["ground"] = lambda _x, _y: FILL
+    try:
+        frame_and_floor("homew", rect, f, (x0 + 0.12, xm, x1 - 0.12), (z0 + 0.12, zm, z1 - 0.12), sm, hm)
+        walls("homew", rect, f, h, hm, {
+            "n": [(x0 + 0.8, x0 + 1.8, 0.85, 1.85)], "s": [(x0 + 0.8, x0 + 1.8, 0.85, 1.85)],
+            "w": [(z0 + 3.9, z0 + 5.0, 0.85, 1.85)],
+            "e": [(z0 + 0.4, z0 + 1.25, 0.0, 2.0), (z0 + 3.4, z0 + 4.6, 0.85, 1.85)]})
+        window("homew_win_n", "n", rect, x0 + 0.8, x0 + 1.8, f + 0.85, f + 1.85, hm, iron, leaves=((0, 0), (0, 0)))
+        window("homew_win_s", "s", rect, x0 + 0.8, x0 + 1.8, f + 0.85, f + 1.85, hm, iron, leaves=((0, 0), (0, 0)))
+        window("homew_win_w", "w", rect, z0 + 3.9, z0 + 5.0, f + 0.85, f + 1.85, hm, iron, leaves=((0, 0), (0, 0)))
+        # The front window's shutters not quite shut; a lamp burns behind them.
+        window("homew_win_e", "e", rect, z0 + 3.4, z0 + 4.6, f + 0.85, f + 1.85, hm, iron, leaves=((16, 0), (9, 0)))
+        door("homew_door", "e", rect, z0 + 0.4, z0 + 1.25, f, 2.0, hm, sm["dark_wood"])
+        W.oil_lamp("homew_lamp", (x1 - 0.5, z0 + 4.0, f + 0.0), m)
+        empty("light_flame_home_west", AREA, (x1 - 0.45, z0 + 4.0, f + 1.2), radius=4.2, intensity=1.4)
+        # Inside, what the lamp shows through the louvres: a mat, a rolled mosquito net, a chest.
+        W.put_scan("straw_mat", x1 - 1.6, z0 + 3.8, f + 0.005, height=0.02, name="homew_room_mat")
+        box("homew_chest", AREA, x0 + 0.2, x0 + 0.75, z0 + 1.4, z0 + 2.5, f, f + 0.5, sm["dark_wood"], edge=0.01)
+        wtop = f + h
+        _eave, ridge, k = tiled_roof("homew_roof", rect, wtop, 2.0, hm, sm["dark_wood"], rng)
+        gable("homew_gable_e", x1, 1, rect, wtop, k, ridge, hm)
+        gable("homew_gable_w", x0, -1, rect, wtop, k, ridge, hm, vent=False)
+        # The porch before the door, under a little tiled hood, and the steep stair to the yard.
+        px0, px1, pz0, pz1 = x1, x1 + 1.0, z0, z0 + 1.6
+        W.deck("homew_porch", px0, px1, pz0, pz1, f - 0.06, f, sm["deck"], along_x=False)
+        for zz in (pz0 + 0.06, pz1 - 0.06):
+            objs = plinth_post(f"homew_porch_post_{int(zz * 10)}", AREA, px1 - 0.07, zz, f + 2.06 - FILL, sm["dark_wood"],
+                               hm["plinth"], size=0.12, plinth=0.3, plinth_h=0.3)
+            for o in objs:
+                o.location.z += FILL
+            collider("homew_porch_post", AREA, px1 - 0.22, px1 + 0.08, zz - 0.15, zz + 0.15, FILL - 0.1, f, "stone")
+        box("homew_porch_beam", AREA, px1 - 0.13, px1 - 0.01, pz0 - 0.1, pz1 + 0.1, f + 2.02, f + 2.12, sm["dark_wood"], edge=0.006)
+        collider("homew_porch", AREA, px0, px1, pz0, pz1, f - 0.3, f, "teak")
+        porch_rail("homew_porch_rail_n", (px0 + 0.02, pz0 + 0.03), (px1 - 0.1, pz0 + 0.03), f, hm["trim"], sm["dark_wood"])
+        porch_rail("homew_porch_rail_e", (px1 - 0.07, pz0 + 0.8), (px1 - 0.07, pz1 - 0.1), f, hm["trim"], sm["dark_wood"])
+        porch_rail("homew_porch_rail_s", (px0 + 0.02, pz1 - 0.03), (px1 - 0.1, pz1 - 0.03), f, hm["trim"], sm["dark_wood"])
+        hood = tiled_slope("homew_hood", AREA, pz0 - 0.2, pz1 + 0.2, (-1.3, f + 2.06), (0.0, f + 2.42), hm["terracotta"], rng,
+                           missing=0.0, seen_below=6)
+        hood.matrix_world = Matrix.Translation((x1, 0.0, 0.0)) @ Matrix.Rotation(math.pi / 2, 4, "Z")
+        for zz in np.linspace(pz0 - 0.04, pz1 + 0.04, 4):
+            tube("homew_hood_rafter", AREA, [(x1 + 0.02, zz, f + 2.39), (x1 + 1.3, zz, f + 2.03)], 0.03, sm["dark_wood"], sides=4)
+        box("homew_hood_fascia", AREA, x1 + 1.28, x1 + 1.31, pz0 - 0.2, pz1 + 0.2, f + 1.95, f + 2.07, hm["trim"], edge=0.004)
+        valance("homew_hood_valance", AREA, False, x1 + 1.31, pz0 - 0.2, pz1 + 0.2, f + 2.02, hm["shutter"], drop=0.16)
+        W.stair("homew_stair", (px1 + 2.3, pz0 + 0.0, pz0 + 0.8), (px1, f), FILL + 0.02, sm["dark_wood"], sm["deck"], open_z=pz0)
+        hammock("homew_hammock", (xm, z0 + 0.25, FILL + 1.55), (xm, zm - 0.15, FILL + 1.55), 0.5, m["sarong"])
+        W.put_scan("water_jar", x1 - 0.5, z1 - 0.55, FILL, height=0.78, name="homew_jar")
+        W.put_scan("water_jar", x1 - 1.25, z1 - 0.45, FILL, yaw=1.2, height=0.72, name="homew_jar")
+        collider("homew_jars", AREA, x1 - 1.65, x1 - 0.1, z1 - 0.95, z1 - 0.1, FILL, FILL + 0.8, "stone")
+        W.put_scan("clay_stove", x0 + 0.7, z0 + 0.8, FILL, height=0.3, name="homew_stove")
+        W.put_scan("kettle", x0 + 0.7, z0 + 0.8, FILL + 0.3, height=0.2, name="homew_kettle")
+        for j in range(9):
+            r = 0.045
+            tube("homew_firewood", AREA, [(x0 + 0.35, z0 + 1.5 + (j % 3) * 0.1, FILL + r + (j // 3) * 0.085),
+                                          (x0 + 1.15, z0 + 1.5 + (j % 3) * 0.1 + 0.02, FILL + r + (j // 3) * 0.085)], r,
+                 m["bark"], sides=7)
+        collider("homew_wood", AREA, x0 + 0.3, x0 + 1.2, z0 + 1.4, z0 + 1.85, FILL, FILL + 0.3, "teak")
+        kx0, kx1, kz0, kz1 = x1 - 2.2, x1 - 0.45, zm + 0.35, zm + 1.55
+        for xx in (kx0 + 0.05, kx1 - 0.05):
+            for zz in (kz0 + 0.05, kz1 - 0.05):
+                box("homew_kre_leg", AREA, xx - 0.04, xx + 0.04, zz - 0.04, zz + 0.04, FILL, FILL + 0.45, sm["dark_wood"],
+                    edge=0.004)
+        W.deck("homew_kre", kx0, kx1, kz0, kz1, FILL + 0.45, FILL + 0.49, sm["deck"], width=0.1)
+        W.put_scan("straw_mat", (kx0 + kx1) / 2, (kz0 + kz1) / 2, FILL + 0.495, height=0.02, name="homew_mat")
+        collider("homew_kre", AREA, kx0, kx1, kz0, kz1, FILL, FILL + 0.5, "teak")
+        W.put_scan("rice_sack", x0 + 0.55, z1 - 0.6, FILL, yaw=0.4, height=0.55, name="homew_rice")
+        W.put_scan("broom", x0 + 0.4, z0 + 0.35, FILL, yaw=1.0, height=1.1, name="homew_broom")
+        pole = (x1 + 1.4, z1 + 0.9)
+        cylinder("homew_line_pole", AREA, pole[0], pole[1], FILL - 0.2, FILL + 2.0, 0.03, m["bark"], verts=8)
+        a, b = (x1 - 0.1, z1 - 0.12, FILL + 1.95), (pole[0], pole[1], FILL + 1.95)
+        W.sag_wire("homew_line", a, b, 0.12, m["linen"], r=0.004)
+        for j, (t0, t1, mat) in enumerate(((0.2, 0.42, m["krama"]), (0.55, 0.85, m["sarong"]))):
+            pa = Vector(a).lerp(Vector(b), t0)
+            pb = Vector(a).lerp(Vector(b), t1)
+            sag = 0.12 * 4 * ((t0 + t1) / 2) * (1 - (t0 + t1) / 2)
+            o = cloth(f"homew_washing_{j}", AREA, 0.0, 1.0, pa.z - sag - 0.75, pa.z - sag, 0.0, mat, folds=3, depth=0.02, axis="x")
+            d = pb - pa
+            o.matrix_world = (Matrix.Translation((pa.x, pa.y, 0.0)) @ Matrix.Rotation(math.atan2(d.y, d.x), 4, "Z")
+                              @ Matrix.Scale(d.xy.length, 4, (1, 0, 0)))
+        collider("homew_line_pole", AREA, pole[0] - 0.05, pole[0] + 0.05, pole[1] - 0.05, pole[1] + 0.05, FILL, FILL + 2.0, "teak")
+    finally:
+        globals()["ground"] = orig_ground
+    M = _transform_new(before, (xm, zm), target_xy or (xm, zm), yaw)
+    return {
+        "wire": tuple(M @ Vector((x1 + 0.05, z1 - 0.3, f + 2.3))),
+        "haunt_lit_window": tuple(M @ Vector((x1 + 0.2, z0 + 4.0, f + 1.3))),
+    }
 
 
 # ------------------------------------------------------------------ the house left to the forest
 
 
-def home_east():
+def home_east(target_xy=None, yaw=0.0):
+    before = set(AREA.objects)
     hm, sm = materials(), W.SM
     iron = sm["iron"]
     rect = x0, x1, z0, z1 = HOME_E
     f, h = FILL + 2.1, 2.4
     rng = np.random.default_rng(77)
     xm, zm = (x0 + x1) / 2, (z0 + z1) / 2
-    # The middle row of posts stands clear of the doorway (the posts run up through the room).
-    frame_and_floor("homee", rect, f, (x0 + 0.12, xm, x1 - 0.12), (z0 + 0.12, 76.55, z1 - 0.12), sm, hm,
-                    lean=((0, 2), math.radians(4)))
-    # Boards gone in rows where the nails rusted out; a doorway with no door to the road.
-    walls("homee", rect, f, h, hm, {
-        "w": [(76.9, 77.75, 0.0, 2.0), (75.0, 76.3, 1.2, 1.42), (78.3, 79.4, 0.4, 0.62), (79.4, 80.1, 1.8, 2.22)],
-        "n": [(11.2, 12.2, 0.85, 1.8), (13.3, 14.4, 0.2, 0.42)],
-        "s": [(12.3, 13.4, 1.0, 1.22), (13.9, 14.7, 0.0, 0.42)],
-        "e": [(77.0, 78.2, 0.85, 1.8), (75.0, 75.9, 1.6, 2.02)]})
-    door("homee_doorway", "w", rect, 76.9, 77.75, f, 2.0, hm, sm["dark_wood"], leaf=False)
-    window("homee_win_n", "n", rect, 11.2, 12.2, f + 0.85, f + 1.8, hm, iron, leaves=((78, 24), None))
-    window("homee_win_e", "e", rect, 77.0, 78.2, f + 0.85, f + 1.8, hm, iron, leaves=(None, (35, 0)))
-    # A rotten mosquito net still hanging inside the doorway.
-    tube("homee_net_rod", AREA, [(x0 + 0.45, z0 + 0.08, f + 2.12), (x0 + 0.45, z1 - 0.08, f + 2.12)], 0.012, m["bark"], sides=6)
-    cloth("homee_net", AREA, 76.95, 77.7, f + 0.2, f + 2.115, x0 + 0.45, M2["net"], folds=6, depth=0.05, axis="y")
-    # The roof: rusted corrugated iron, sheets gone over the back, one torn up off the purlins.
-    wtop = f + h
-    _eave, ridge, k = tin_roof("homee_roof", rect, wtop, 1.6, sm["tin"], m["bark"], rng,
-                               gone={(1, 5), (1, 6), (0, 4)}, lifted={(1, 2)})
-    gable("homee_gable_w", x0, -1, rect, wtop, k, ridge, hm, overhang=0.5, over_x=0.4, vent=False, skip={2, 5})
-    gable("homee_gable_e", x1, 1, rect, wtop, k, ridge, hm, overhang=0.5, over_x=0.4, vent=False, skip={1, 3, 4})
-    # Two sheets came down and lie in the weeds below.
-    import taxi_roadside_details as TRD
+    orig_ground = globals()["ground"]
+    globals()["ground"] = lambda _x, _y: FILL
+    try:
+        frame_and_floor("homee", rect, f, (x0 + 0.12, xm, x1 - 0.12), (z0 + 0.12, z0 + 1.95, z1 - 0.12), sm, hm,
+                        lean=((0, 2), math.radians(4)))
+        walls("homee", rect, f, h, hm, {
+            "w": [(z0 + 2.3, z0 + 3.15, 0.0, 2.0), (z0 + 0.4, z0 + 1.7, 1.2, 1.42),
+                  (z0 + 3.7, z0 + 4.8, 0.4, 0.62), (z0 + 4.8, z0 + 5.5, 1.8, 2.22)],
+            "n": [(x0 + 1.4, x0 + 2.4, 0.85, 1.8), (x0 + 3.5, x0 + 4.6, 0.2, 0.42)],
+            "s": [(x0 + 2.5, x0 + 3.6, 1.0, 1.22), (x0 + 4.1, x0 + 4.9, 0.0, 0.42)],
+            "e": [(z0 + 2.4, z0 + 3.6, 0.85, 1.8), (z0 + 0.4, z0 + 1.3, 1.6, 2.02)]})
+        door("homee_doorway", "w", rect, z0 + 2.3, z0 + 3.15, f, 2.0, hm, sm["dark_wood"], leaf=False)
+        window("homee_win_n", "n", rect, x0 + 1.4, x0 + 2.4, f + 0.85, f + 1.8, hm, iron, leaves=((78, 24), None))
+        window("homee_win_e", "e", rect, z0 + 2.4, z0 + 3.6, f + 0.85, f + 1.8, hm, iron, leaves=(None, (35, 0)))
+        tube("homee_net_rod", AREA, [(x0 + 0.45, z0 + 0.08, f + 2.12), (x0 + 0.45, z1 - 0.08, f + 2.12)], 0.012, m["bark"], sides=6)
+        cloth("homee_net", AREA, z0 + 2.35, z0 + 3.1, f + 0.2, f + 2.115, x0 + 0.45, M2["net"], folds=6, depth=0.05, axis="y")
+        wtop = f + h
+        _eave, ridge, k = tin_roof("homee_roof", rect, wtop, 1.6, sm["tin"], m["bark"], rng,
+                                   gone={(1, 5), (1, 6), (0, 4)}, lifted={(1, 2)})
+        gable("homee_gable_w", x0, -1, rect, wtop, k, ridge, hm, overhang=0.5, over_x=0.4, vent=False, skip={2, 5})
+        gable("homee_gable_e", x1, 1, rect, wtop, k, ridge, hm, overhang=0.5, over_x=0.4, vent=False, skip={1, 3, 4})
+        import taxi_roadside_details as TRD
 
-    for j, (sx, sz, yaw, lift) in enumerate(((x0 + 1.4, z1 - 1.1, 0.4, 0.05), (x1 - 1.3, z0 + 1.6, 2.2, 0.12))):
-        bm = bmesh.new()
-        TRD._corrugated_canopy_y_bm(bm, -0.38, 0.38, -1.0, 1.0, 0.0, lift, waves=10, amp=0.014, thick=0.004)
-        o = TRD._bm_obj(f"homee_sheet_fallen_{j}", bm, sm["tin"], AREA)
-        if o is not None:
-            o.matrix_world = Matrix.Translation((sx, sz, ground(sx, sz) + 0.02)) @ Matrix.Rotation(yaw, 4, "Z")
-            world_uvs(o)
-    # The stair, half its treads gone: no one is going up.
-    sx, sz0, sz1 = x0 - 2.3, z0 + 2.0, z0 + 2.8
-    for side in (sz0 + 0.04, sz1 - 0.04):
-        tube("homee_stair_stringer", AREA, [(sx, side, FILL), (x0, side, f - 0.05)], 0.05, sm["dark_wood"], sides=4)
-    for j in (1, 2, 5, 7, 9):
-        t = (j + 0.5) / 11
-        x = sx + (x0 - sx) * t
-        y = FILL + (f - FILL) * (j + 1) / 11
-        o = box("homee_stair_tread", AREA, x - 0.11, x + 0.11, sz0 + 0.02, sz1 - 0.02, y - 0.04, y, sm["deck"], edge=0.004)
-        if j == 5:
-            c = Vector((x, sz0, y))
-            o.matrix_world = Matrix.Translation(c) @ Matrix.Rotation(math.radians(18), 4, "X") @ Matrix.Translation(-c) @ o.matrix_world
-    collider("homee_stair", AREA, sx - 0.1, x0, sz0, sz1, FILL, f + 0.4, "teak")
-    # Under it: a chair lying where it fell, barrels, a cracked jar, the ladder in the weeds.
-    ch = W.model("painted_wooden_chair_02", x0 + 1.6, z1 - 1.2, FILL + 0.25, rot=30, name="homee_chair", height=0.9)
-    ch.rotation_euler.y = math.radians(84)
-    W.model("wooden_barrels_01", x1 - 0.8, z0 + 0.8, FILL, rot=15, name="homee_barrel", height=0.85)
-    collider("homee_barrel", AREA, x1 - 1.2, x1 - 0.4, z0 + 0.4, z0 + 1.2, FILL, FILL + 0.85, "teak")
-    jar = W.put_scan("jar_plain", x0 + 0.8, z0 + 0.7, FILL, yaw=2.0, height=0.6, name="homee_jar")
-    jar.rotation_euler.x = math.radians(78)
-    jar.location.z += 0.28
-    W.model("wooden_ladder", x0 - 1.4, z1 - 0.3, FILL, rot=5, name="homee_ladder", height=0.14)
-    weeds = VN.poly_haven("weed_plant_02") + VN.poly_haven("fern_02") + VN.poly_haven("nettle_plant")
-    rr = np.random.default_rng(31)
-    for j in range(26):
-        x, z = rr.uniform(x0 - 1.0, x1 + 0.6), rr.uniform(z0 - 0.8, z1 + 0.8)
-        if x0 - 2.5 < x < x0 and sz0 - 0.2 < z < sz1 + 0.2:
-            continue
-        o = VN.put(AREA, weeds[j % len(weeds)], x, z, ground, rr.uniform(0, math.tau), rr.uniform(0.9, 1.5))
-        o.name = f"homee_weed_{j}"
+        for j, (sx, sz, syaw, lift) in enumerate(((x0 + 1.4, z1 - 1.1, 0.4, 0.05), (x1 - 1.3, z0 + 1.6, 2.2, 0.12))):
+            bm = bmesh.new()
+            TRD._corrugated_canopy_y_bm(bm, -0.38, 0.38, -1.0, 1.0, 0.0, lift, waves=10, amp=0.014, thick=0.004)
+            o = TRD._bm_obj(f"homee_sheet_fallen_{j}", bm, sm["tin"], AREA)
+            if o is not None:
+                o.matrix_world = Matrix.Translation((sx, sz, FILL + 0.02)) @ Matrix.Rotation(syaw, 4, "Z")
+                world_uvs(o)
+        sx, sz0, sz1 = x0 - 2.3, z0 + 2.0, z0 + 2.8
+        for side in (sz0 + 0.04, sz1 - 0.04):
+            tube("homee_stair_stringer", AREA, [(sx, side, FILL), (x0, side, f - 0.05)], 0.05, sm["dark_wood"], sides=4)
+        for j in (1, 2, 5, 7, 9):
+            t = (j + 0.5) / 11
+            x = sx + (x0 - sx) * t
+            y = FILL + (f - FILL) * (j + 1) / 11
+            o = box("homee_stair_tread", AREA, x - 0.11, x + 0.11, sz0 + 0.02, sz1 - 0.02, y - 0.04, y, sm["deck"], edge=0.004)
+            if j == 5:
+                c = Vector((x, sz0, y))
+                o.matrix_world = Matrix.Translation(c) @ Matrix.Rotation(math.radians(18), 4, "X") @ Matrix.Translation(-c) @ o.matrix_world
+        collider("homee_stair", AREA, sx - 0.1, x0, sz0, sz1, FILL, f + 0.4, "teak")
+        ch = W.model("painted_wooden_chair_02", x0 + 1.6, z1 - 1.2, FILL + 0.25, rot=30, name="homee_chair", height=0.9)
+        ch.rotation_euler.y = math.radians(84)
+        W.model("wooden_barrels_01", x1 - 0.8, z0 + 0.8, FILL, rot=15, name="homee_barrel", height=0.85)
+        collider("homee_barrel", AREA, x1 - 1.2, x1 - 0.4, z0 + 0.4, z0 + 1.2, FILL, FILL + 0.85, "teak")
+        jar = W.put_scan("jar_plain", x0 + 0.8, z0 + 0.7, FILL, yaw=2.0, height=0.6, name="homee_jar")
+        jar.rotation_euler.x = math.radians(78)
+        jar.location.z += 0.28
+        W.model("wooden_ladder", x0 - 1.4, z1 - 0.3, FILL, rot=5, name="homee_ladder", height=0.14)
+        weeds = VN.poly_haven("weed_plant_02") + VN.poly_haven("fern_02") + VN.poly_haven("nettle_plant")
+        rr = np.random.default_rng(31)
+        for j in range(32):
+            x, z = rr.uniform(x0 - 1.0, x1 + 0.6), rr.uniform(z0 - 0.8, z1 + 0.8)
+            if x0 - 2.5 < x < x0 and sz0 - 0.2 < z < sz1 + 0.2:
+                continue
+            o = VN.put(AREA, weeds[j % len(weeds)], x, z, lambda _a, _b: FILL, rr.uniform(0, math.tau), rr.uniform(0.9, 1.5))
+            o.name = f"homee_weed_{j}"
+    finally:
+        globals()["ground"] = orig_ground
+    M = _transform_new(before, (xm, zm), target_xy or (xm, zm), yaw)
+    return {
+        "haunt_dark_doorway": tuple(M @ Vector((x0 + 0.3, z0 + 2.7, f + 1.0))),
+        "haunt_under_house": tuple(M @ Vector((xm, zm, FILL + 0.8))),
+    }

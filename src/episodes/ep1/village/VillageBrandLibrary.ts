@@ -32,8 +32,7 @@ export {
  * (32 WRAP + 32 FACE cells), populated with real 1990s–2000s Cambodian and
  * non-Thai regional product packaging.
  */
-export const VILLAGE_SHOP_GOODS_ATLAS_URL =
-  "assets/ep1/village-brands/T_village_shop_goods_real.webp";
+export const VILLAGE_SHOP_GOODS_ATLAS_URL = `${import.meta.env?.BASE_URL ?? "/"}assets/ep1/village-brands/T_village_shop_goods_real.webp`;
 
 /**
  * Shared cache of PBRMaterials & Textures for real-branded 1990s–2000s props

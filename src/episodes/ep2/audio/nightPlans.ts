@@ -1,5 +1,6 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { PagodaSpace } from "@/audio/acoustics";
+import { roadPoint } from "../road/roadCurve";
 import { PLACED_BEDS } from "./recordings";
 import { pagodaSpace } from "./pagodaMix";
 
@@ -66,10 +67,15 @@ export const PAGODA_NIGHT: NightPlan = {
   space: pagodaSpace,
 };
 
+const ptVec = (z: number, lateral: number, y: number) => {
+  const p = roadPoint(z, lateral);
+  return new Vector3(p.x, y, p.z);
+};
+
 /**
  * The temple road (tools/areas/ep2_area_road.py): the stream under the bridge (z 40), frogs
- * in its gully either side and in the hamlet's roadside ditch, the rain's last drips under
- * the two stilt houses, geckos on the shops' and houses' eaves. Indoors is the shops' rooms.
+ * in its gully either side and in the hamlet's curved roadside ditches, the rain's last drips
+ * under the two stilt houses, geckos on all five shops' and houses' eaves.
  */
 export const ROAD_NIGHT: NightPlan = {
   beds: [
@@ -82,8 +88,8 @@ export const ROAD_NIGHT: NightPlan = {
     },
     {
       name: PLACED_BEDS.frogsWest,
-      at: new Vector3(5.2, 0.15, 64),
-      level: FROGS * 0.7,
+      at: ptVec(64, 5.2, 0.15),
+      level: FROGS * 0.72,
       near: 6,
       ducks: true,
     },
@@ -94,17 +100,24 @@ export const ROAD_NIGHT: NightPlan = {
       near: 5,
       ducks: false,
     },
-    { name: UNDER_DRIPS, at: new Vector3(-12.8, 0.6, 86.6), level: 0.2, near: 3, ducks: false },
-    { name: UNDER_DRIPS, at: new Vector3(12.4, 0.6, 77.4), level: 0.16, near: 3, ducks: false },
+    { name: UNDER_DRIPS, at: ptVec(91.5, -12.6, 0.6), level: 0.2, near: 3.5, ducks: false },
+    { name: UNDER_DRIPS, at: ptVec(68.5, 12.2, 0.6), level: 0.18, near: 3.5, ducks: false },
   ],
-  water: [new Vector3(-4, -0.6, 40.2), new Vector3(6, -0.6, 40.4)],
+  water: [
+    new Vector3(-4, -0.6, 40.2),
+    new Vector3(6, -0.6, 40.4),
+    ptVec(72, -4.4, -0.1),
+    ptVec(20, 4.4, -0.1),
+  ],
   eaves: [
-    new Vector3(-7.4, 3.2, -0.9),
-    new Vector3(-7.3, 3, 58),
-    new Vector3(-7.2, 3.1, 69.5),
-    new Vector3(7.3, 3, 91.2),
-    new Vector3(-10, 3.6, 86.6),
-    new Vector3(9.6, 3.6, 77.4),
+    new Vector3(-7.4, 3.2, -0.9), // Ta Saing's shophouse
+    ptVec(51.5, -7.2, 3.0), // Ming Nary noodle shop
+    ptVec(63.5, -7.2, 3.0), // Chheang Ly incense & candle shop
+    ptVec(76.5, -7.2, 3.1), // Sok Heng Khmer coffin shop
+    ptVec(81.0, 7.2, 3.0), // Meng Hour offering shop
+    ptVec(93.0, 7.2, 3.0), // Srey Mom grocery
+    ptVec(91.5, -10.4, 3.6), // West stilt house
+    ptVec(68.5, 10.2, 3.6), // East abandoned stilt house
   ],
   space: (_x, _z, where) => (where.safe || where.inHall ? "kuti" : "jungle"),
 };

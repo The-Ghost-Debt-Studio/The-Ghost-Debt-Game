@@ -1,4 +1,5 @@
 import type { PagodaStage } from "../PagodaProgress";
+import { roadNorthYaw, roadPoint } from "../road/roadCurve";
 
 /**
  * Episode 2 plays as three scenes, each its own area file and page load, the way Episode 1
@@ -38,46 +39,61 @@ export const SCENE_TITLES: Record<Ep2Scene, { title: string; place: string }> = 
  * west side with the family's stilt house behind it (x -15.8..-11.2); the footpath behind the
  * house winds north-west through the forest to the pagoda's back gate in its rear wall (z -36.2).
  */
+function shopRoomBox(z: number, side: -1 | 1, hw: number) {
+  const c = roadPoint(z, side * 8.75);
+  return {
+    minX: c.x - 2.4,
+    maxX: c.x + 2.4,
+    minZ: c.z - (hw + 0.5),
+    maxZ: c.z + (hw + 0.5),
+  };
+}
+
+const ROAD_SPAWN_PT = roadPoint(97.5, 0.5);
+
 export const ROAD = {
   /**
-   * Where the moto-dop left her: on the road among the hamlet's last houses, south of the
-   * bridge, facing up the road (north, -Z) past the coffin shop.
+   * Where the moto-dop left her: on the curving road among the hamlet's last houses, south of the
+   * bridge, facing up the bend (north, -Z) past the grocery, offering shop, coffin shop and incense shop.
    */
-  spawn: { x: 0.6, y: 0.5, z: 97.5, yaw: Math.PI },
-  /** Inside the shop, for resumes. */
+  spawn: { x: ROAD_SPAWN_PT.x, y: 0.5, z: ROAD_SPAWN_PT.z, yaw: roadNorthYaw(97.5) },
+  /** Inside Ta Saing's shop, for resumes. */
   shop: { x: -8.0, y: 0.95, z: -0.9, yaw: -Math.PI / 2 },
-  bounds: { minX: -46, maxX: 30, minZ: -44, maxZ: 106 },
-  /** The shop and the house behind it, for the notebook map. */
+  bounds: { minX: -52, maxX: 42, minZ: -44, maxZ: 106 },
+  /** Ta Saing's shop and the house behind it, for the notebook map. */
   house: { minX: -15.8, maxX: -7.12, minZ: -3.9, maxZ: 3.1, upper: 2.83 },
   /**
-   * The roofed rooms Sora can stand in: the shop floor, the family's room up the stair, the
-   * coffin shop behind its half-raised shutter, and the hamlet's noodle shop and grocery with
-   * their folding doors open (tools/areas/ep2_road_shops.py).
+   * The roofed rooms Sora can stand in: Ta Saing's shop & upstairs bedroom, Sok Heng's Khmer
+   * coffin shop, Chheang Ly's incense & candle shop, Ming Nary's noodle shop, Meng Hour's
+   * offering shop, and Srey Mom's grocery (aligned to each curved road station).
    */
   rooms: [
     { minX: -10.42, maxX: -7.12, minZ: -3.35, maxZ: 2.55 },
     { minX: -15.8, maxX: -11.2, minZ: -3.9, maxZ: 3.1, minY: 2.3 },
-    { minX: -13.2, maxX: -7.0, minZ: 66.6, maxZ: 72.4 },
-    { minX: -10.4, maxX: -7.1, minZ: 55.3, maxZ: 60.5 },
-    { minX: 7.1, maxX: 10.4, minZ: 88.45, maxZ: 93.95 },
+    shopRoomBox(51.5, -1, 2.75), // Ming Nary's noodle shop
+    shopRoomBox(63.5, -1, 2.95), // Chheang Ly's incense & candle shop
+    shopRoomBox(76.5, -1, 3.15), // Sok Heng's Khmer coffin shop
+    shopRoomBox(81.0, 1, 3.05), // Meng Hour's offering shop
+    shopRoomBox(93.0, 1, 2.95), // Srey Mom's grocery
   ],
   gate: { x: -20, z: -36.2 },
   /**
-   * Places set up for the later horror pass (no ghosts yet), each a `haunt_*` empty in the
-   * area (tools/areas/ep2_road_hamlet.py): x, z on the ground plan, y the height to stage at.
+   * Fallback haunt spots (runtime prefers the exact `haunt_*` transform nodes exported from
+   * ep2_area_road.glb so every haunt locks to the curved geometry).
    */
   haunts: {
-    open_coffin: { x: -10.5, y: 1.59, z: 69.75 },
-    coffin_doorway: { x: -6.4, y: 1.33, z: 69.5 },
-    lit_window: { x: -10.0, y: 3.88, z: 87.6 },
-    dark_doorway: { x: 10.1, y: 3.43, z: 77.3 },
-    under_house: { x: 12.4, y: 1.13, z: 77.4 },
-    neakta_banyan: { x: 11.6, y: 1.33, z: 62.4 },
-    minefield: { x: 10.8, y: 1.0, z: 47.1 },
+    open_coffin: { ...roadPoint(76.5, -10.5), y: 1.59 },
+    coffin_doorway: { ...roadPoint(76.5, -6.4), y: 1.33 },
+    incense_shop: { ...roadPoint(63.5, -8.8), y: 1.4 },
+    offering_shop: { ...roadPoint(81.0, 8.8), y: 1.4 },
+    lit_window: { ...roadPoint(91.5, -10.2), y: 3.88 },
+    dark_doorway: { ...roadPoint(68.5, 10.1), y: 3.43 },
+    under_house: { ...roadPoint(68.5, 12.6), y: 1.13 },
+    neakta_banyan: { ...roadPoint(57.5, 10.2), y: 1.33 },
+    minefield: { ...roadPoint(47.5, 10.6), y: 1.0 },
     under_bridge: { x: 0, y: -0.4, z: 40.2 },
-    road_south: { x: 0, y: 1.2, z: 120 },
-    road_north: { x: 0, y: 1.2, z: -40 },
-    banyan_behind_coffins: { x: -21.5, y: 2.0, z: 69.8 },
+    road_south: { ...roadPoint(116.0, 0.0), y: 1.2 },
+    road_north: { ...roadPoint(-24.0, 0.0), y: 1.2 },
   },
 };
 

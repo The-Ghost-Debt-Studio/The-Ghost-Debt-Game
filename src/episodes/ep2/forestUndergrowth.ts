@@ -10,6 +10,7 @@ import {
   type PlantCopy,
   type PlantTemplate,
 } from "@/render/plantCopies";
+import { roadCurveYaw, roadOffset, roadPoint } from "./road/roadCurve";
 
 /**
  * The forest floor grown thicker round what the area scripts planted (the user, Dec 15, 2026:
@@ -184,7 +185,9 @@ export function thickenUndergrowth(
     console.info(
       `[Ep2Undergrowth] ${copies.length} plants round ${parents.length} plants and litter`,
     );
-  return plantCopies(scene, "ep2_undergrowth", copies, 24, 34);
+  // 16 m cells keep every merged vertex buffer well under WebGPU's mapped staging limit,
+  // and 26 m drops companions cleanly in the dark night mist.
+  return plantCopies(scene, "ep2_undergrowth", copies, 16, 26);
 }
 
 /** Metres from (x, z) to the segment a–b. */
@@ -217,11 +220,42 @@ function rectDistance(x: number, z: number, r: readonly [number, number, number,
   return Math.hypot(Math.max(r[0] - x, 0, x - r[1]), Math.max(r[2] - z, 0, z - r[3]));
 }
 
-type Rect = readonly [number, number, number, number];
 type Path = readonly (readonly [number, number])[];
+export type Obb = readonly [number, number, number, number, number];
+
+/** Metres from (x, z) to an oriented box (cx, cz, yaw, hx, hz), 0 inside it. */
+export function obbDistance(x: number, z: number, obb: Obb): number {
+  const [cx, cz, yaw, hx, hz] = obb;
+  const dx = x - cx,
+    dz = z - cz;
+  const c = Math.cos(-yaw),
+    s = Math.sin(-yaw);
+  const lx = dx * c - dz * s;
+  const lz = dx * s + dz * c;
+  return Math.hypot(Math.max(Math.abs(lx) - hx, 0), Math.max(Math.abs(lz) - hz, 0));
+}
+
+function shopPad(z: number, side: -1 | 1, eyaw: number, hw: number): Obb {
+  const p = roadPoint(z, side * 7.12);
+  const yaw = roadCurveYaw(z) + (side < 0 ? 0 : Math.PI) + eyaw;
+  return [p.x - 0.68 * Math.cos(yaw), p.z - 0.68 * Math.sin(yaw), yaw, 3.4, hw + 0.85];
+}
+
+function hamletPad(
+  z: number,
+  lateral: number,
+  flipEast: boolean,
+  shiftLocalX: number,
+  hx: number,
+  hz: number,
+): Obb {
+  const p = roadPoint(z, lateral);
+  const yaw = roadCurveYaw(z) + (flipEast ? Math.PI : 0);
+  return [p.x + shiftLocalX * Math.cos(yaw), p.z + shiftLocalX * Math.sin(yaw), yaw, hx, hz];
+}
 
 /** The forest path west of the road (tools/areas/ep2_area_road.py PATH). */
-const ROAD_PATH: Path = [
+export const ROAD_PATH: Path = [
   [-10.6, -5.6],
   [-12.4, -9.5],
   [-15.6, -13.8],
@@ -231,26 +265,32 @@ const ROAD_PATH: Path = [
   [-20.6, -31.4],
   [-20.0, -35.3],
 ];
-/** The swept earth the road's buildings stand on (ep2_area_road.py PADS, shops from ep2_road_shops.py). */
-const ROAD_PADS: Rect[] = [
-  [-16.6, -5.17, -5.2, 3.9], // the shop on the bend
-  [-14.2, -5.0, 65.6, 73.4], // Heng's coffin shop
-  [-11.02, -5.2, 54.6, 61.2], // the noodle shop
-  [-16.6, -5.4, 82.6, 91.0], // the west stilt house
-  [5.4, 16.0, 73.6, 81.2], // the east stilt house
-  [5.2, 11.22, 87.65, 94.85], // the grocery
+
+/** The Neak Ta roadside spirit house along the curved east shoulder (ep2_area_road.py SPIRIT). */
+export const ROAD_SPIRIT = roadPoint(11.0, 6.2);
+
+/** Oriented swept earth pads matching `tools/areas/ep2_area_road.py PAD_OBBS`. */
+export const ROAD_PAD_OBBS: readonly Obb[] = [
+  [-10.885, -0.65, 0, 5.715, 4.55], // Ta Saing's shophouse + stilt house
+  shopPad(51.5, -1, 0.02, 2.75), // Ming Nary noodle shop
+  shopPad(63.5, -1, -0.015, 2.95), // Chheang Ly incense & candle shop
+  shopPad(76.5, -1, 0.015, 3.15), // Sok Heng Khmer coffin shop
+  shopPad(81.0, 1, -0.015, 3.05), // Meng Hour offering shop
+  shopPad(93.0, 1, -0.02, 2.95), // Srey Mom grocery
+  hamletPad(91.5, -13.0, false, 1.2, 4.8, 4.4), // West lived-in stilt house
+  hamletPad(68.5, 12.6, false, -1.0, 4.6, 4.2), // East abandoned stilt house
 ];
 
-/** The road: nothing on the road or its verges, the forest path, the yards, the Neak Ta's house or the wall. */
+/** The road: thick jungle floor everywhere outside the curving road, verges, path, swept yards, shrine and wall. */
 export const ROAD_FLOOR: UndergrowthPlan = {
   keepClear: (x, z) =>
-    Math.abs(x) >= 4.9 &&
-    pathDistance(x, z, ROAD_PATH) >= 1.4 &&
-    ROAD_PADS.every((pad) => rectDistance(x, z, pad) >= 0.8) &&
-    Math.hypot(x - 6.3, z - 9.8) >= 1.4 &&
+    Math.abs(roadOffset(x, z)) >= 4.7 &&
+    pathDistance(x, z, ROAD_PATH) >= 1.35 &&
+    ROAD_PAD_OBBS.every((pad) => obbDistance(x, z, pad) >= 0.75) &&
+    Math.hypot(x - ROAD_SPIRIT.x, z - ROAD_SPIRIT.z) >= 1.4 &&
     !(Math.abs(z + 36.2) < 0.8 && x < -4),
-  perPlant: 1.2,
-  perLitter: 1.0,
+  perPlant: 0.9,
+  perLitter: 0.7,
   seed: 6203,
 };
 
