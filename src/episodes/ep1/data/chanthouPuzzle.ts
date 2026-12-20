@@ -86,14 +86,12 @@ export const TAILOR_SLIP_DOC: readonly ChanthouDocumentPage[] = [
     khmer: "ហាងកាត់ដេរ · កំពង់ស្ពឺ · ឆ្នាំ ១៩២០",
     text:
       "Receipt No. 114 — Paid in a rush in silver by Grandmother Mey.\n\n" +
-      "Daughter Kanha’s white silk dress — made smaller at the shoulders and waist for a thin young girl, and shortened by 11 cm before the shrine night.\n\n" +
-      "Written below in Khmer: “For the young servant girl — must be ready before dark.”\n" +
-      "Her name is scratched out with thick black ink, leaving only the first letter: ច.",
+      "Daughter Kanha’s white silk dress — made smaller at the shoulders and waist, and shortened by 11 cm.\n\n" +
+      "Written below in Khmer: “Must be ready before dark.”",
     textKm:
       "បង្កាន់ដៃលេខ ១១៤ — យាយម៉ីបានបង់ប្រាក់ជាប្រញាប់។\n\n" +
-      "រ៉ូបសូត្រពណ៌សរបស់កូនស្រីកញ្ញា — កែស្មា និងចង្កេះឱ្យតូចសមនឹងរាងក្មេងស្រីស្ដើង ហើយកាត់ជាយឱ្យខ្លី ១១ សង់ទីម៉ែត្រ មុនរាត្រីថ្វាយខ្ទមអ្នកតា។\n\n" +
-      "សរសេរបន្ថែមខាងក្រោមថា៖ «សម្រាប់ក្មេងស្រីបម្រើក្នុងផ្ទះ — ត្រូវធ្វើឱ្យហើយមុនយប់»។\n" +
-      "ឈ្មោះរបស់នាងត្រូវបានគូសឈូសចោលដោយទឹកខ្មៅក្រាស់ នៅសល់តែអក្សរដំបូងមួយគត់គឺ៖ ច។",
+      "រ៉ូបសូត្រពណ៌សរបស់កូនស្រីកញ្ញា — កែស្មា និងចង្កេះឱ្យតូច ហើយកាត់ជាយឱ្យខ្លី ១១ សង់ទីម៉ែត្រ។\n\n" +
+      "សរសេរបន្ថែមខាងក្រោមថា៖ «ត្រូវធ្វើឱ្យហើយមុនយប់»។",
   },
 ];
 
@@ -152,10 +150,10 @@ export const HOUSEHOLD_TALLY_DOC: readonly ChanthouDocumentPage[] = [
     khmer: "ម៉ោង ០១:១២ ទឹកស្ងាត់ទៅវិញ។",
     text:
       "They brought her up from the well at first light. At 01:12 the water went quiet, and I did not go down.\n\n" +
-      "I told the servants, and little Sora, that she went home to her village. When Kanha asked for her girl, I lied to my own daughter.",
+      "I told the servants, and Sora, that she went home to her village. When Kanha asked for her girl, I lied to my own daughter.",
     textKm:
       "គេលើកនាងឡើងពីអណ្ដូងនៅពេលព្រលឹម។ ម៉ោង ០១:១២ ទឹកស្ងាត់ទៅវិញ ហើយខ្ញុំមិនបានចុះទៅទេ។\n\n" +
-      "ខ្ញុំប្រាប់អ្នកបម្រើ និងសូរ៉ាតូចថា នាងទៅស្រុកកំណើតវិញហើយ។ ពេលកញ្ញាសួររកក្មេងស្រីរបស់គេ ខ្ញុំកុហកកូនស្រីខ្ញុំផ្ទាល់។",
+      "ខ្ញុំប្រាប់អ្នកបម្រើ និងសូរ៉ាថា នាងទៅស្រុកកំណើតវិញហើយ។ ពេលកញ្ញាសួររកក្មេងស្រីរបស់គេ ខ្ញុំកុហកកូនស្រីខ្ញុំផ្ទាល់។",
   },
   {
     title: "Yay Mey’s Diary · September 1920",

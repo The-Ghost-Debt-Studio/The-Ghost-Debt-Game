@@ -29,7 +29,7 @@
       "role": "sora",
       "acoustic": "studio",
       "seed": 2101,
-      "en": "More letters from Grandma… I can't bring myself to open them tonight.",
+      "en": "More letters from Grandma… I can't face them tonight.",
       "text": "សំបុត្រយាយទៀតហើយ… យប់នេះខ្ញុំអត់ទាន់ហ៊ានបើកអានទេ។",
       "tts": "សំបុត្រយាយទៀតហើយ យប់នេះខ្ញុំអត់ទាន់ហ៊ានបើកអានទេ។",
       "segments": [
@@ -72,9 +72,9 @@
       "phoneKnocks": "tail",
       "seed": 7101,
       "cfg": 2.2,
-      "en": "Uncle Sok died two days ago, Sora! Tonight's the third night—everyone in the village ran!",
-      "text": "ពូសុខស្លាប់ពីរថ្ងៃហើយសូរ៉ា! យប់នេះយប់ទីបី អ្នកភូមិរត់អស់ហើយ!",
-      "tts": "ពូសុខស្លាប់ពីរថ្ងៃហើយសូរ៉ា! យប់នេះយប់ទីបី អ្នកភូមិរត់អស់ហើយ!",
+      "en": "My father's dead, Sora! Two days ago. Tonight's the third night—everyone in the village ran!",
+      "text": "ប៉ាបងស្លាប់ពីរថ្ងៃហើយសូរ៉ា! យប់នេះយប់ទីបី អ្នកភូមិរត់អស់ហើយ!",
+      "tts": "ប៉ាបងស្លាប់ពីរថ្ងៃហើយសូរ៉ា! យប់នេះយប់ទីបី អ្នកភូមិរត់អស់ហើយ!",
       "asset": "vo_studio_km_E1-P06-3"
     },
     {
@@ -131,7 +131,7 @@
       "acoustic": "studio",
       "seed": 8151,
       "cfg": 2.15,
-      "en": "No way, something's terribly wrong at home… I have to get to the village right now.",
+      "en": "Something's terribly wrong at home… I have to get back to the village now.",
       "text": "អត់កើតទេ ផ្ទះមានរឿងធំហើយ… ខ្ញុំត្រូវប្រញាប់ទៅភូមិឥឡូវនេះ។",
       "tts": "អត់កើតទេ ផ្ទះមានរឿងធំហើយ ខ្ញុំត្រូវប្រញាប់ទៅភូមិឥឡូវនេះ។",
       "segments": [
@@ -181,7 +181,7 @@
       "acoustic": "cabin",
       "seed": 5211,
       "maxSeconds": 4.7,
-      "en": "My brother called sounding terrified… I have to reach Uncle Sok's tonight.",
+      "en": "My cousin sounded so scared… I have to get to Uncle Sok's tonight.",
       "text": "ចាសពូ… មិញបងវុទ្ធីខលមក ដូចភ័យណាស់។ ខ្ញុំត្រូវទៅផ្ទះពូសុខយប់ហ្នឹងហ្មង។",
       "tts": "ចាសពូ មិញបងវុទ្ធីខលមក ដូចភ័យណាស់។ ខ្ញុំត្រូវទៅផ្ទះពូសុខយប់ហ្នឹងហ្មង។",
       "asset": "vo_taxi_sora_km_1",
@@ -215,7 +215,7 @@
       "acoustic": "cabin",
       "seed": 5231,
       "maxSeconds": 4.15,
-      "en": "Yeah… why is every single shop along here shut dead quiet?",
+      "en": "Yeah… why is every shop along this road shut tight?",
       "text": "ចាសពូ… ហ្នឹងហើយបានខ្ញុំប្រញាប់មក។ តែម៉េចតូបតាមផ្លូវបិទស្ងាត់ឈឹងអ៊ីចឹង?",
       "tts": "ចាសពូ ហ្នឹងហើយបានខ្ញុំប្រញាប់មក។ តែម៉េចតូបតាមផ្លូវបិទស្ងាត់ឈឹងអ៊ីចឹង?",
       "asset": "vo_taxi_sora_km_2",

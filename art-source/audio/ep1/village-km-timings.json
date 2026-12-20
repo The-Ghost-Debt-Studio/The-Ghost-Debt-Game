@@ -92,7 +92,7 @@
         {
           "en": "Uncle Sok's oil book… lot two.",
           "km": "សៀវភៅប្រេងពូសុខ… ឡូត៍លេខពីរ។",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "The vigil starts one past midnight.",
@@ -168,36 +168,12 @@
       "en": "W-what was that?! Pay him back… for what?",
       "km": "អូយ… មិញស្អីគេហ្នឹង?! សងគាត់វិញ… សងអីទៅ?",
       "clip": 2.45,
-      "seconds": 3.21,
+      "seconds": 4.28,
       "chunks": [
         {
-          "en": "W-what was that?! Pay him back… for what?",
+          "en": "What was that?! Pay him back… pay him back for what?",
           "km": "អូយ… មិញស្អីគេហ្នឹង?! សងគាត់វិញ… សងអីទៅ?",
           "at": 0
-        }
-      ]
-    },
-    {
-      "id": "E1-V08-SEAT-EMPTY",
-      "asset": "vo_village_km_E1-V08-SEAT-EMPTY",
-      "role": "sora",
-      "speaker": "Sora",
-      "wave": "act1",
-      "acoustic": "outdoor",
-      "en": "Where did the statue go?! Wet footprints… right past me!",
-      "km": "រូបថ្មអ្នកតាបាត់ទៅណា?! ស្នាមជើងសើម… ដើរកាត់មុខខ្ញុំមិញ!",
-      "clip": 3.43,
-      "seconds": 3.92,
-      "chunks": [
-        {
-          "en": "Where did the statue go?!",
-          "km": "រូបថ្មអ្នកតាបាត់ទៅណា?!",
-          "at": 0.0
-        },
-        {
-          "en": "Wet footprints… right past me!",
-          "km": "ស្នាមជើងសើម… ដើរកាត់មុខខ្ញុំមិញ!",
-          "at": 1.69
         }
       ]
     },
@@ -216,10 +192,10 @@
         {
           "en": "Her comb… Grandma kept it all these years.",
           "km": "ស្និតរបស់បង… យាយរក្សាទុកវារហូតមក។",
-          "at": 0.0
+          "at": 0
         },
         {
-          "en": "One letter is still cut into it: “Ch”.",
+          "en": "There’s still one letter carved into it… “Ch.”",
           "km": "នៅមានអក្សរ «ច» មួយតួ ឆ្លាក់លើវានៅឡើយ។",
           "at": 2.21
         }
@@ -240,7 +216,7 @@
         {
           "en": "Mom… and a girl in the doorway, circled: “Ch”.",
           "km": "ម៉ាក់… ហើយក្មេងស្រីម្នាក់នៅមាត់ទ្វារ មានគេគូសវង់សរសេរ «ច»។",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "She lived with us… they told me she went home.",
@@ -264,7 +240,7 @@
         {
           "en": "Mom's clothes… one hanger's empty.",
           "km": "ខោអាវម៉ាក់… កន្លែងព្យួរមួយទទេ។",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "Where's her white dress?",
@@ -288,7 +264,7 @@
         {
           "en": "She isn't Mom…",
           "km": "នាងមិនមែនម៉ាក់ទេ…",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "Who was wearing Mom's dress?",
@@ -336,7 +312,7 @@
         {
           "en": "Vuthy! I heard something smash, then nothing…",
           "km": "បងវុទ្ធី! អូនឮសំឡេងបែកចាន រួចស្ងាត់បាត់…",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "Where are you? Where's Grandma?",
@@ -360,7 +336,7 @@
         {
           "en": "We're okay! The altar bowl fell and broke, and Grandma fainted from the fright,",
           "km": "អត់អីទេអូន! មិញចានលើអាសនៈធ្លាក់បែក ឯយាយគាត់ភ័យឡើងសន្លប់",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "so I carried her to Aunt's place to rest. She's asleep now.",
@@ -384,7 +360,7 @@
         {
           "en": "Every shop was lit, and nobody there…",
           "km": "តូបតាមផ្លូវបើកភ្លើងទាំងអស់ តែអត់មានមនុស្សសោះ…",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "And a woman in white crossed my taxi!",
@@ -432,31 +408,24 @@
         {
           "en": "Sorry, Vuthy… three years since Dad died, and I never once came home.",
           "km": "អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីប៉ាទៅ អូនមិនដែលបានមកផ្ទះសោះ។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
     {
       "id": "E1-A1-04-2",
-      "asset": "vo_village_km_E1-A1-04-2",
-      "role": "vuthy",
-      "speaker": "Vuthy · Phone",
-      "wave": "arrival",
-      "acoustic": "phone",
-      "en": "Don't worry about it, you're here now. Grandma hasn't slept in two days so I can't leave her… First light, I'm coming straight over!",
-      "km": "កុំគិតច្រើនអូន មកដល់ឥឡូវល្អហើយ។ យាយអត់បានគេងពីរថ្ងៃហើយ បងអត់ហ៊ានចោលគាត់ទេ… ព្រឹកឡើងភ្លឺភ្លាមបងជិះទៅរកអូន!",
-      "clip": 7.09,
-      "seconds": 8.92,
+      "clip": 8.56,
+      "seconds": 10.35,
       "chunks": [
         {
-          "en": "Don't worry about it, you're here now. Grandma hasn't slept in two days so I can't leave her…",
-          "km": "កុំគិតច្រើនអូន មកដល់ឥឡូវល្អហើយ។ យាយអត់បានគេងពីរថ្ងៃហើយ បងអត់ហ៊ានចោលគាត់ទេ…",
+          "en": "Hey, don’t blame yourself—you’re here now, and that’s what matters. Grandma hasn’t slept in two days, so I can’t leave her…",
+          "km": "កុំបន្ទោសខ្លួនឯងអីអូន អូនមកដល់ឥឡូវបងធូរចិត្តហើយ។ យាយអត់បានគេងពីរថ្ងៃហើយ បងអត់ហ៊ានចោលគាត់ទេ…",
           "at": 0
         },
         {
-          "en": "First light, I'm coming straight over!",
-          "km": "ព្រឹកឡើងភ្លឺភ្លាមបងជិះទៅរកអូន!",
-          "at": 5.21
+          "en": "First light, I’m coming straight over, okay?",
+          "km": "ព្រឹកឡើងភ្លឺភ្លាម បងជិះទៅរកអូនភ្លាមណា!",
+          "at": 6.41
         }
       ]
     },
@@ -505,25 +474,18 @@
     },
     {
       "id": "E1-A1-05-2",
-      "asset": "vo_village_km_E1-A1-05-2",
-      "role": "vuthy",
-      "speaker": "Vuthy · Phone",
-      "wave": "arrival",
-      "acoustic": "phone",
-      "en": "First, don't ever let your lamp go out! In a mourning house, once it's dark, evil spirits will come to torment you.",
-      "km": "ទីមួយ ចង្កៀងក្នុងដៃកុំឱ្យរលត់ឱ្យសោះ! ផ្ទះមានសព បើងងឹត អមនុស្សនឹងចូលមកយាយី។",
-      "clip": 6.12,
-      "seconds": 8.21,
+      "clip": 5.36,
+      "seconds": 8.56,
       "chunks": [
         {
-          "en": "First, don't ever let your lamp go out!",
+          "en": "First, don’t ever let your lamp go out!",
           "km": "ទីមួយ ចង្កៀងក្នុងដៃកុំឱ្យរលត់ឱ្យសោះ!",
-          "at": 0.0
+          "at": 0
         },
         {
-          "en": "In a mourning house, once it's dark, evil spirits will come to torment you.",
-          "km": "ផ្ទះមានសព បើងងឹត អមនុស្សនឹងចូលមកយាយី។",
-          "at": 2.59
+          "en": "In a house of mourning, if the light dies, things come in from the dark.",
+          "km": "ផ្ទះមានសព បើងងឹតភ្លើង អមនុស្សនឹងចូលមកយាយីភ្លាម។",
+          "at": 2.28
         }
       ]
     },
@@ -566,7 +528,7 @@
         {
           "en": "And don't let the white thread around the coffin break!",
           "km": "ហើយកុំឱ្យអំបោះសជុំវិញមឈូសដាច់!",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "If someone calls your name outside, don't answer or open the door tonight—they're not human!",
@@ -577,30 +539,23 @@
     },
     {
       "id": "E1-A1-06-1",
-      "asset": "vo_village_km_E1-A1-06-1",
-      "role": "vuthy",
-      "speaker": "Vuthy · Phone",
-      "wave": "arrival",
-      "acoustic": "phone",
-      "en": "Oh, one more thing—set out the betel tray for the ancestors so they protect the house tonight. Mom's drawing is right by the altar. And Dad always hid his study key in the hall clock. Only he knew the hour.",
-      "km": "អូ មួយទៀត យាយផ្ដាំឱ្យរៀបថាសស្លាម្លូថ្វាយដូនតា ឱ្យគាត់ជួយការពារផ្ទះយប់នេះ។ គំនូរម៉ាក់នៅក្បែរអាសនៈហ្នឹងហើយ។ ហើយប៉ាបងតែងលាក់កូនសោបន្ទប់គាត់ក្នុងនាឡិកានៅសាល។ មានតែគាត់ទេដែលដឹងម៉ោង។",
-      "clip": 12.01,
-      "seconds": 14.64,
+      "clip": 11.46,
+      "seconds": 14.99,
       "chunks": [
         {
           "en": "Oh, one more thing—set out the betel tray for the ancestors so they protect the house tonight.",
           "km": "អូ មួយទៀត យាយផ្ដាំឱ្យរៀបថាសស្លាម្លូថ្វាយដូនតា ឱ្យគាត់ជួយការពារផ្ទះយប់នេះ។",
-          "at": 0.0
+          "at": 0
         },
         {
-          "en": "Mom's drawing is right by the altar.",
-          "km": "គំនូរម៉ាក់នៅក្បែរអាសនៈហ្នឹងហើយ។",
-          "at": 4.89
+          "en": "Your mom’s drawing is right by the altar.",
+          "km": "គំនូរម៉ាក់អូននៅក្បែរអាសនៈហ្នឹងហើយ។",
+          "at": 4.41
         },
         {
           "en": "And Dad always hid his study key in the hall clock. Only he knew the hour.",
           "km": "ហើយប៉ាបងតែងលាក់កូនសោបន្ទប់គាត់ក្នុងនាឡិកានៅសាល។ មានតែគាត់ទេដែលដឹងម៉ោង។",
-          "at": 6.77
+          "at": 6.34
         }
       ]
     },
@@ -619,7 +574,7 @@
         {
           "en": "Okay, Vuthy! Take care of Grandma, and hurry home at dawn.",
           "km": "ចាសបង! បងមើលថែយាយផងបង ព្រឹកឡើងប្រញាប់មកផ្ទះ។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -700,7 +655,7 @@
         {
           "en": "Heavy stone… for the well pole.",
           "km": "ដុំថ្មធ្ងន់… ល្មមចងដងអណ្ដូង។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -719,7 +674,7 @@
         {
           "en": "Iron hook and rope… for the well.",
           "km": "ទំពក់ដែក និងខ្សែ… សម្រាប់អណ្ដូង។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -738,7 +693,7 @@
         {
           "en": "Rigged tight… let's pull it up.",
           "km": "ចងជាប់ហើយ… សាកទាញមើល។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -757,7 +712,7 @@
         {
           "en": "Heavy… heard brass clink. Pull again.",
           "km": "ធ្ងន់ណាស់… ឮសូរលង្ហិន។ ទាញម្ដងទៀត។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -776,7 +731,7 @@
         {
           "en": "Something grabbed it! Lamp off—freeze!",
           "km": "មានអីទាញខ្សែ! ពន្លត់ចង្កៀង នៅស្ងៀម!",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -795,7 +750,7 @@
         {
           "en": "Yanked back down! Lamp off and hold still!",
           "km": "វាទាញធ្លាក់វិញ! ពន្លត់ចង្កៀង កុំកម្រើក!",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -814,26 +769,19 @@
         {
           "en": "It let go—pull it up now!",
           "km": "វាលែងហើយ! ប្រញាប់ទាញឡើង!",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
     {
       "id": "E1-V20-WELL-HAULED",
-      "asset": "vo_village_km_E1-V20-WELL-HAULED",
-      "role": "sora",
-      "speaker": "Sora",
-      "wave": "act1",
-      "acoustic": "close",
-      "en": "The pendulum… wrapped in someone's hair.",
-      "km": "ប៉ោលនាឡិកា… មានសក់នរណាម្នាក់រុំជាប់។",
-      "clip": 2.27,
-      "seconds": 2.52,
+      "clip": 2.21,
+      "seconds": 3.21,
       "chunks": [
         {
-          "en": "The pendulum… wrapped in someone's hair.",
-          "km": "ប៉ោលនាឡិកា… មានសក់នរណាម្នាក់រុំជាប់។",
-          "at": 0.0
+          "en": "The clock pendulum… tangled in long black hair.",
+          "km": "ប៉ោលនាឡិកា… មានសក់វែងខ្មៅរុំជាប់។",
+          "at": 0
         }
       ]
     },
@@ -852,7 +800,7 @@
         {
           "en": "The other half of Mom's drawing… now I have the whole tray.",
           "km": "គំនូរម៉ាក់មួយចំហៀងទៀត… ឥឡូវគ្រប់អស់ហើយ។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -871,7 +819,7 @@
         {
           "en": "White thread… for the stupas.",
           "km": "អំបោះស… សម្រាប់ចេតិយ។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -890,7 +838,7 @@
         {
           "en": "Fresh marigolds.",
           "km": "ផ្កាស្បៃរឿងស្រស់។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -909,7 +857,7 @@
         {
           "en": "The incense snapped out… wrong count.",
           "km": "ធូបបាក់រលត់ហើយ… ខុសចំនួន។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -928,7 +876,7 @@
         {
           "en": "Wrong offering for this spot.",
           "km": "ដាក់ខុសរបស់ហើយ។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -947,7 +895,7 @@
         {
           "en": "Smoke's rising straight… one done.",
           "km": "ផ្សែងហុយត្រង់ហើយ… បានមួយ។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -966,7 +914,7 @@
         {
           "en": "Two done… one left.",
           "km": "បានពីរហើយ… សល់មួយទៀត។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -985,7 +933,7 @@
         {
           "en": "Something's carved under the ash… one-twelve.",
           "km": "មានគេឆ្លាក់អ្វីម្យ៉ាងក្រោមផេះ… មួយដប់ពីរ។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1004,7 +952,7 @@
         {
           "en": "Stopped at eight-twelve… like my clock in Phnom Penh.",
           "km": "គាំងត្រង់ម៉ោងប្រាំបីដប់ពីរ… ដូចនាឡិកានៅភ្នំពេញ។",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "And the pendulum's gone.",
@@ -1028,7 +976,7 @@
         {
           "en": "It caught… it's swinging again.",
           "km": "ជាប់ហើយ… វាយោលវិញហើយ។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1066,7 +1014,7 @@
         {
           "en": "The latch opened…",
           "km": "គន្លឹះបើកហើយ…",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "A key… Uncle Sok’s study.",
@@ -1095,7 +1043,7 @@
         {
           "en": "That comb moved by itself…",
           "km": "ស្និតហ្នឹងសិតខ្លួនឯងមែន…?!",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1114,7 +1062,7 @@
         {
           "en": "Up on the walkway—she went inside!",
           "km": "លើស្ពាន! នាងចូលផ្ទះហើយ!",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1133,7 +1081,7 @@
         {
           "en": "She's in here… don't move.",
           "km": "នាងនៅក្នុងនេះ… កុំកម្រើក។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1152,7 +1100,7 @@
         {
           "en": "Right in the doorway…!",
           "km": "នៅមាត់ទ្វារ…!",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1171,26 +1119,7 @@
         {
           "en": "Stay back!!",
           "km": "ថយទៅ!!",
-          "at": 0.0
-        }
-      ]
-    },
-    {
-      "id": "E1-G07-JARFACE",
-      "asset": "vo_village_km_E1-G07-JARFACE",
-      "role": "sora",
-      "speaker": "Sora",
-      "wave": "act3",
-      "acoustic": "close",
-      "en": "Uncle Sok—?! Just the water…",
-      "km": "ពូសុខ?! គ្រាន់តែក្នុងទឹក…",
-      "clip": 1.96,
-      "seconds": 2.21,
-      "chunks": [
-        {
-          "en": "Uncle Sok—?! Just the water…",
-          "km": "ពូសុខ?! គ្រាន់តែក្នុងទឹក…",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1209,7 +1138,7 @@
         {
           "en": "A floating green light… what is that?",
           "km": "ភ្លើងបៃតងហោះ… ស្អីគេហ្នឹង?",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1228,7 +1157,7 @@
         {
           "en": "It turned red—kill the lamp!",
           "km": "វាក្រហមហើយ! ពន្លត់ចង្កៀង!",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1247,7 +1176,7 @@
         {
           "en": "Get under a roof!",
           "km": "រត់ចូលក្រោមដំបូល!",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1266,7 +1195,7 @@
         {
           "en": "Lamp off—get under the house!",
           "km": "ពន្លត់ចង្កៀង! រត់ក្រោមផ្ទះ!",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1285,7 +1214,7 @@
         {
           "en": "Phew… can't see me in the dark.",
           "km": "ហ៊ឺ… ងងឹតអ៊ីចឹងវាមើលអត់ឃើញទេ។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1304,7 +1233,7 @@
         {
           "en": "Safe under the roof…",
           "km": "ក្រោមដំបូល… វាអត់ហ៊ានចូលទេ។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1323,7 +1252,7 @@
         {
           "en": "Kill the lamp the second it turns red…",
           "km": "ឃើញក្រហម ត្រូវពន្លត់ចង្កៀងភ្លាម…",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1342,7 +1271,7 @@
         {
           "en": "Wait… footsteps upstairs?",
           "km": "អេ… សំឡេងជើងខាងលើ?",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1367,54 +1296,35 @@
     },
     {
       "id": "E1-A2-05-1",
-      "asset": "vo_village_km_E1-A2-05-1",
-      "role": "sok",
-      "speaker": "Sok",
-      "wave": "act2",
-      "acoustic": "gramophone",
-      "en": "If this is playing, then I am dead, and you are the one keeping my vigil. Listen to me.",
-      "km": "បើចៅកំពុងស្ដាប់ថាសនេះ មានន័យថាពូស្លាប់បាត់ហើយ ហើយចៅជាអ្នកយាមសពពូ។ ស្ដាប់ពូឱ្យច្បាស់ណា។",
-      "clip": 5.91,
-      "seconds": 7.14,
+      "clip": 5.43,
+      "seconds": 6.78,
       "chunks": [
         {
-          "en": "If this is playing, then I am dead, and you are the one keeping my vigil.",
-          "km": "បើចៅកំពុងស្ដាប់ថាសនេះ មានន័យថាពូស្លាប់បាត់ហើយ ហើយចៅជាអ្នកយាមសពពូ។",
+          "en": "If this is playing, then I am dead, and you are watching my funeral tonight. Listen to me.",
+          "km": "បើកំពុងស្ដាប់ថាសនេះ មានន័យថាពូស្លាប់បាត់ហើយ ហើយអ្នកកំពុងយាមសពពូយប់នេះ។ ស្ដាប់ពូឱ្យច្បាស់ណា។",
           "at": 0
-        },
-        {
-          "en": "Listen to me.",
-          "km": "ស្ដាប់ពូឱ្យច្បាស់ណា។",
-          "at": 4.8
         }
       ]
     },
     {
       "id": "E1-A2-05-2",
-      "asset": "vo_village_km_E1-A2-05-2",
-      "role": "sok",
-      "speaker": "Sok",
-      "wave": "act2",
-      "acoustic": "gramophone",
-      "en": "In 1910 my grandfather, Chea, made a deal with the land spirit. Our lives and wealth, for a price: one of us from each generation. Four lives. Three are paid: my grandfather, my father, my sister.",
-      "km": "កាលឆ្នាំ១៩១០ តាទួតជាបានធ្វើកិច្ចសន្យាជាមួយអ្នកតាម្ចាស់ដីនេះ។ ដូរយកជីវិត និងទ្រព្យសម្បត្តិ… តែត្រូវសងវិញមួយជំនាន់ម្នាក់។ បួននាក់។ បីនាក់សងរួចហើយ… តាទួតជា ប៉ាពូ និងបងស្រីពូ។",
-      "clip": 11.12,
+      "clip": 10.15,
       "seconds": 13.21,
       "chunks": [
         {
           "en": "In 1910 my grandfather, Chea, made a deal with the land spirit.",
-          "km": "កាលឆ្នាំ១៩១០ តាទួតជាបានធ្វើកិច្ចសន្យាជាមួយអ្នកតាម្ចាស់ដីនេះ។",
-          "at": 0.0
+          "km": "កាលឆ្នាំ១៩១០ ជីតាជាបានធ្វើកិច្ចសន្យាជាមួយអ្នកតាម្ចាស់ដីនេះ។",
+          "at": 0
         },
         {
           "en": "Our lives and wealth, for a price: one of us from each generation.",
           "km": "ដូរយកជីវិត និងទ្រព្យសម្បត្តិ… តែត្រូវសងវិញមួយជំនាន់ម្នាក់។",
-          "at": 4.49
+          "at": 3.55
         },
         {
           "en": "Four lives. Three are paid: my grandfather, my father, my sister.",
-          "km": "បួននាក់។ បីនាក់សងរួចហើយ… តាទួតជា ប៉ាពូ និងបងស្រីពូ។",
-          "at": 7.63
+          "km": "បួននាក់។ បីនាក់សងរួចហើយ… ជីតាជា ប៉ាពូ និងប្អូនស្រីពូ។",
+          "at": 6.47
         }
       ]
     },
@@ -1431,7 +1341,7 @@
       "seconds": 18.56,
       "chunks": [
         {
-          "en": "On the seventh night after my death, it will come to collect what is owed.",
+          "en": "On the seventh night after my death, it will come to take what is owed.",
           "km": "ដល់យប់ទីប្រាំពីរក្រោយពូស្លាប់ គាត់នឹងមកទារបំណុលចុងក្រោយ។",
           "at": 0
         },
@@ -1441,12 +1351,12 @@
           "at": 3.52
         },
         {
-          "en": "The first is in my chest. Its key I gave to the water jars below the house.",
+          "en": "The first is in my chest. I hid its key in the water jars under the house.",
           "km": "ត្រាទីមួយនៅក្នុងហិបពូ។ កូនសោហិប ពូលាក់ក្នុងពាងទឹកក្រោមផ្ទះ។",
           "at": 7.15
         },
         {
-          "en": "The key to my desk is where the ancestors keep watch.",
+          "en": "My desk key is where the family watches.",
           "km": "ឯកូនសោតុ នៅកន្លែងដូនតាចាំយាម។",
           "at": 10.88
         }
@@ -1465,7 +1375,7 @@
       "seconds": 7.14,
       "chunks": [
         {
-          "en": "I tried to begin. If you are hearing this, I failed.",
+          "en": "I tried to start. If you are hearing this, I failed.",
           "km": "ពូប្រឹងចាប់ផ្ដើមហើយ… បើឮសំឡេងនេះ មានន័យថាពូធ្វើអត់ទាន់ទេ។",
           "at": 0
         },
@@ -1478,30 +1388,23 @@
     },
     {
       "id": "E1-A2-05-VUTHY",
-      "asset": "vo_village_km_E1-A2-05-VUTHY",
-      "role": "sora",
-      "speaker": "Sora",
-      "wave": "act2",
-      "acoustic": "close",
-      "en": "One life left to pay… only Vuthy and I are left. It wants Vuthy. Uncle Sok was trying to save his son.",
-      "km": "នៅសល់ជីវិតមួយទៀត… សល់តែបងវុទ្ធី និងខ្ញុំ។ វាចង់បានបងវុទ្ធី។ ពូសុខខំសង្គ្រោះកូនគាត់។",
-      "clip": 5.9,
-      "seconds": 8.21,
+      "clip": 7.28,
+      "seconds": 7.85,
       "chunks": [
         {
-          "en": "One life left to pay… only Vuthy and I are left.",
-          "km": "នៅសល់ជីវិតមួយទៀត… សល់តែបងវុទ្ធី និងខ្ញុំ។",
-          "at": 0.0
+          "en": "One life left… and there’s only Vuthy and me.",
+          "km": "សល់ជីវិតតែមួយទៀត… ហើយក្នុងជំនាន់យើងសល់តែបងវុទ្ធី និងខ្ញុំ។",
+          "at": 0
         },
         {
-          "en": "It wants Vuthy.",
+          "en": "It’s coming for Vuthy.",
           "km": "វាចង់បានបងវុទ្ធី។",
-          "at": 2.77
+          "at": 3.62
         },
         {
-          "en": "Uncle Sok was trying to save his son.",
-          "km": "ពូសុខខំសង្គ្រោះកូនគាត់។",
-          "at": 4.37
+          "en": "Uncle Sok died trying to save his son.",
+          "km": "ពូសុខស្លាប់ដោយសារខំសង្គ្រោះកូនគាត់។",
+          "at": 5.28
         }
       ]
     },
@@ -1520,69 +1423,41 @@
         {
           "en": "Footsteps outside—hide in a wardrobe!",
           "km": "សំឡេងជើងក្រៅទ្វារ! ពួនក្នុងទូភ្លាម!",
-          "at": 0.0
-        }
-      ]
-    },
-    {
-      "id": "E1-A2-06-WHISPER",
-      "asset": "vo_village_km_E1-A2-06-WHISPER",
-      "role": "ghost",
-      "speaker": "White Ghost",
-      "wave": "act2",
-      "acoustic": "supernatural",
-      "en": "…Is someone in there? Do you remember my name?",
-      "km": "…មានអ្នកណានៅខាងក្នុង? ឯងចាំឈ្មោះខ្ញុំទេ?",
-      "clip": 4.92,
-      "seconds": 5.17,
-      "chunks": [
-        {
-          "en": "…Is someone in there? Do you remember my name?",
-          "km": "…មានអ្នកណានៅខាងក្នុង? ឯងចាំឈ្មោះខ្ញុំទេ?",
           "at": 0
         }
       ]
     },
     {
       "id": "E1-G08-WHY-KILL",
-      "asset": "vo_village_km_E1-G08-WHY-KILL",
-      "role": "ghost",
-      "speaker": "White Ghost",
-      "wave": "act1",
-      "acoustic": "supernatural",
-      "en": "Why did your family kill me — why…",
-      "km": "ហេតុអីគ្រួសារឯងសម្លាប់យើង — ហេតុអី…",
-      "clip": 2.31,
-      "seconds": 3.21,
+      "clip": 3.21,
+      "seconds": 3.46,
       "chunks": [
         {
-          "en": "Why did your family kill me — why…",
-          "km": "ហេតុអីគ្រួសារឯងសម្លាប់យើង — ហេតុអី…",
-          "at": 0.0
+          "en": "Why did your family kill me…",
+          "km": "ហេតុអីគ្រួសារឯងសម្លាប់ខ្ញុំ…",
+          "at": 0
+        },
+        {
+          "en": "why?",
+          "km": "ហេតុអី…",
+          "at": 2
         }
       ]
     },
     {
       "id": "E1-G09-ROAD-BLACKOUT",
-      "asset": "vo_village_km_E1-G09-ROAD-BLACKOUT",
-      "role": "presence",
-      "speaker": "Presence",
-      "wave": "act1",
-      "acoustic": "whisper",
-      "en": "Little Sora… you came home.",
-      "km": "សូរ៉ាតូច… មកផ្ទះវិញហើយ។",
-      "clip": 2.18,
-      "seconds": 2.43,
+      "clip": 2.72,
+      "seconds": 2.97,
       "chunks": [
         {
-          "en": "Little Sora…",
-          "km": "សូរ៉ាតូច…",
-          "at": 0.0
+          "en": "Sora…",
+          "km": "សូរ៉ា…",
+          "at": 0
         },
         {
           "en": "you came home.",
           "km": "មកផ្ទះវិញហើយ។",
-          "at": 1.19
+          "at": 0.74
         }
       ]
     },
@@ -1601,7 +1476,7 @@
         {
           "en": "…Mom?",
           "km": "…ម៉ាក់?",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1620,7 +1495,7 @@
         {
           "en": "She's gone… I can breathe again.",
           "km": "នាងទៅបាត់ហើយ… ដកដង្ហើមបានវិញហើយ។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1639,7 +1514,7 @@
         {
           "en": "Before three… I can still save Vuthy.",
           "km": "មុនម៉ោងបី… ខ្ញុំនៅអាចសង្គ្រោះបងវុទ្ធីបាន។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1658,7 +1533,7 @@
         {
           "en": "All the ash fell at once…",
           "km": "ផេះធូបជ្រុះព្រមគ្នាទាំងអស់…",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "Did the portrait just move?!",
@@ -1739,7 +1614,7 @@
         {
           "en": "It fits… the key is whole again.",
           "km": "ត្រូវគ្នាហើយ… កូនសោពេញលេញវិញហើយ។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1782,7 +1657,7 @@
         {
           "en": "One match… and whatever happens, don't turn around.",
           "km": "ឈើគូសតែមួយ… ហើយទោះមានរឿងអី ក៏កុំងាកក្រោយ។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1839,7 +1714,7 @@
         {
           "en": "Run—down to the altar!",
           "km": "រត់ចុះទៅអាសនៈភ្លាម!",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1852,13 +1727,13 @@
       "acoustic": "close",
       "en": "Chan— Run—down to the altar!",
       "km": "ចាន់— រត់ចុះទៅអាសនៈភ្លាម!",
-      "clip": 2.0,
+      "clip": 2,
       "seconds": 2.25,
       "chunks": [
         {
           "en": "Chan—",
           "km": "ចាន់—",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "Run—down to the altar!",
@@ -1882,7 +1757,7 @@
         {
           "en": "She's afraid of him… the burner, now!",
           "km": "នាងខ្លាចគាត់… ជើងធូប ឥឡូវនេះ!",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -1907,14 +1782,7 @@
     },
     {
       "id": "E1-A3-07-1",
-      "asset": "vo_village_km_E1-A3-07-1",
-      "role": "sora",
-      "speaker": "Sora",
-      "wave": "act3",
-      "acoustic": "close",
-      "en": "I give it back… Everything Uncle Sok took, I return it all.",
-      "km": "ខ្ញុំសងវិញហើយ… អ្វីដែលពូសុខយក ខ្ញុំសងវិញទាំងអស់។",
-      "clip": 3.1,
+      "clip": 3.5,
       "seconds": 4.64,
       "chunks": [
         {
@@ -1923,52 +1791,26 @@
           "at": 0
         },
         {
-          "en": "Everything Uncle Sok took, I return it all.",
-          "km": "អ្វីដែលពូសុខយក ខ្ញុំសងវិញទាំងអស់។",
-          "at": 1.29
-        }
-      ]
-    },
-    {
-      "id": "E1-A3-07-2",
-      "asset": "vo_village_km_E1-A3-07-2",
-      "role": "presence",
-      "speaker": "Presence",
-      "wave": "act3",
-      "acoustic": "whisper",
-      "en": "…Sora.",
-      "km": "…សូរ៉ា…",
-      "clip": 0.73,
-      "seconds": 1.6,
-      "chunks": [
-        {
-          "en": "…Sora.",
-          "km": "…សូរ៉ា…",
-          "at": 0
+          "en": "Everything our family took, I return it all.",
+          "km": "អ្វីដែលគ្រួសារយើងយក ខ្ញុំសងវិញទាំងអស់។",
+          "at": 1.4
         }
       ]
     },
     {
       "id": "E1-A3-08-BROKEN",
-      "asset": "vo_village_km_E1-A3-08-BROKEN",
-      "role": "sora",
-      "speaker": "Sora",
-      "wave": "act3",
-      "acoustic": "close",
-      "en": "It cracked… the first seal is broken. It can't take Vuthy now.",
-      "km": "វាប្រេះហើយ… ត្រាទីមួយបែកហើយ។ វាយកបងវុទ្ធីមិនបានទៀតទេ។",
-      "clip": 3.64,
-      "seconds": 4.64,
+      "clip": 3.16,
+      "seconds": 3.92,
       "chunks": [
         {
           "en": "It cracked… the first seal is broken.",
           "km": "វាប្រេះហើយ… ត្រាទីមួយបែកហើយ។",
-          "at": 0.0
+          "at": 0
         },
         {
-          "en": "It can't take Vuthy now.",
-          "km": "វាយកបងវុទ្ធីមិនបានទៀតទេ។",
-          "at": 1.93
+          "en": "You’re safe, Vuthy.",
+          "km": "បងវុទ្ធីផុតគ្រោះហើយ។",
+          "at": 1.82
         }
       ]
     },
@@ -2025,7 +1867,7 @@
         {
           "en": "Sora… Grandma told me everything.",
           "km": "សូរ៉ា… យាយប្រាប់បងអស់ហើយ។",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "I can't come.",
@@ -2041,25 +1883,18 @@
     },
     {
       "id": "E1-R03-KNEW",
-      "asset": "vo_village_km_E1-R03-KNEW",
-      "role": "sora",
-      "speaker": "Sora",
-      "wave": "dawn",
-      "acoustic": "close",
-      "en": "Vuthy?… I never told him about the note. Grandma knew. And she still left me here alone.",
-      "km": "បងវុទ្ធី?… ខ្ញុំមិនទាន់ប្រាប់គាត់ពីក្រដាសនេះផង។ យាយដឹង។ តែយាយនៅទុកខ្ញុំឱ្យនៅទីនេះម្នាក់ឯង។",
-      "clip": 6.51,
-      "seconds": 6.76,
+      "clip": 6.64,
+      "seconds": 7.49,
       "chunks": [
         {
-          "en": "Vuthy?… I never told him about the note.",
+          "en": "Vuthy?… I never even told him about the note.",
           "km": "បងវុទ្ធី?… ខ្ញុំមិនទាន់ប្រាប់គាត់ពីក្រដាសនេះផង។",
-          "at": 0.0
+          "at": 0
         },
         {
-          "en": "Grandma knew. And she still left me here alone.",
-          "km": "យាយដឹង។ តែយាយនៅទុកខ្ញុំឱ្យនៅទីនេះម្នាក់ឯង។",
-          "at": 3.36
+          "en": "Grandma knew all along… and she still left me here alone.",
+          "km": "យាយដឹងតាំងពីដើម… តែយាយនៅទុកខ្ញុំឱ្យនៅទីនេះម្នាក់ឯង។",
+          "at": 3.65
         }
       ]
     },
@@ -2078,7 +1913,7 @@
         {
           "en": "They put me in someone else's place.",
           "km": "គេដាក់ខ្ញុំជំនួសកន្លែងអ្នកផ្សេង។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -2097,31 +1932,24 @@
         {
           "en": "Like Chanthou.",
           "km": "ដូចបងចាន់ធូដែរ។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
     {
       "id": "E1-R04-MAP",
-      "asset": "vo_village_km_E1-R04-MAP",
-      "role": "sora",
-      "speaker": "Sora",
-      "wave": "dawn",
-      "acoustic": "close",
-      "en": "Five seals along the river… The next one is at the pagoda.",
-      "km": "ត្រាប្រាំតាមដងទន្លេ… មួយបន្ទាប់នៅវត្តភូមិ។",
-      "clip": 2.91,
-      "seconds": 4.64,
+      "clip": 5.6,
+      "seconds": 7.49,
       "chunks": [
         {
-          "en": "Five seals along the river…",
-          "km": "ត្រាប្រាំតាមដងទន្លេ…",
-          "at": 0.0
+          "en": "Four nights left… and the next seal is at the pagoda.",
+          "km": "នៅសល់តែបួនយប់ទៀត… ហើយត្រាបន្ទាប់នៅវត្តភូមិ។",
+          "at": 0
         },
         {
-          "en": "The next one is at the pagoda.",
-          "km": "មួយបន្ទាប់នៅវត្តភូមិ។",
-          "at": 1.55
+          "en": "If nobody’s coming for me, I’ll finish this myself.",
+          "km": "បើគ្មានអ្នកណាជួយ ខ្ញុំនឹងបញ្ចប់រឿងនេះដោយខ្លួនឯង។",
+          "at": 3.04
         }
       ]
     },
@@ -2140,7 +1968,7 @@
         {
           "en": "Mom's dress… made smaller, in a rush.",
           "km": "រ៉ូបរបស់ម៉ាក់… គេកែឱ្យតូចទាំងប្រញាប់។",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "Why? Who was it for?",
@@ -2151,20 +1979,18 @@
     },
     {
       "id": "E1-CH-WELL-WHISPER",
-      "asset": "vo_village_km_E1-CH-WELL-WHISPER",
-      "role": "presence",
-      "speaker": "Presence",
-      "wave": "act1",
-      "acoustic": "whisper",
-      "en": "It's so cold down here…",
-      "km": "នៅខាងក្រោមនេះត្រជាក់ណាស់…",
-      "clip": 1.32,
-      "seconds": 2.14,
+      "clip": 2.92,
+      "seconds": 3.17,
       "chunks": [
         {
-          "en": "It's so cold down here…",
-          "km": "នៅខាងក្រោមនេះត្រជាក់ណាស់…",
-          "at": 0.0
+          "en": "It’s so dark down here…",
+          "km": "ខាងក្រោមនេះងងឹតណាស់…",
+          "at": 0
+        },
+        {
+          "en": "so cold…",
+          "km": "ត្រជាក់ណាស់…",
+          "at": 1.57
         }
       ]
     },
@@ -2183,7 +2009,7 @@
         {
           "en": "Someone lit one stick here once…",
           "km": "ធ្លាប់មានគេអុជធូបតែមួយដើមនៅទីនេះ…",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "For who?",
@@ -2207,50 +2033,36 @@
         {
           "en": "Not yet… I'll come back for you before dawn.",
           "km": "មិនទាន់ទេ… ខ្ញុំនឹងត្រឡប់មករកបងវិញមុនព្រលឹម។",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
     {
       "id": "E1-CH-FUNERAL-GHOST",
-      "asset": "vo_village_km_E1-CH-FUNERAL-GHOST",
-      "role": "presence",
-      "speaker": "Presence",
-      "wave": "act1",
-      "acoustic": "whisper",
-      "en": "He gets candles and prayers… what about me?",
-      "km": "គាត់មានទៀន មានធូប មានបុណ្យសព… ចុះខ្ញុំវិញ?",
-      "clip": 2.07,
-      "seconds": 3.21,
+      "clip": 3.21,
+      "seconds": 3.46,
       "chunks": [
         {
-          "en": "He gets candles and prayers… what about me?",
+          "en": "Candles and prayers for him… what about me?",
           "km": "គាត់មានទៀន មានធូប មានបុណ្យសព… ចុះខ្ញុំវិញ?",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
     {
       "id": "E1-CH-FUNERAL-SORA",
-      "asset": "vo_village_km_E1-CH-FUNERAL-SORA",
-      "role": "sora",
-      "speaker": "Sora",
-      "wave": "act1",
-      "acoustic": "close",
-      "en": "Uncle Sok wrote her a funeral… Grandma stopped him. “Chan…” The rest burnt away.",
-      "km": "ពូសុខសរសេរពិធីបុណ្យសពឱ្យនាង… តែយាយហាមគាត់។ «ចាន់…» ក្រៅពីនេះឆេះអស់ហើយ។",
-      "clip": 4.21,
-      "seconds": 5.35,
+      "clip": 4.57,
+      "seconds": 7.49,
       "chunks": [
         {
-          "en": "Uncle Sok wrote her a funeral… Grandma stopped him.",
-          "km": "ពូសុខសរសេរពិធីបុណ្យសពឱ្យនាង… តែយាយហាមគាត់។",
-          "at": 0.0
+          "en": "Uncle Sok wrote a funeral for her… and Grandma wouldn’t let him hold it.",
+          "km": "ពូសុខសរសេរពិធីបុណ្យសពឱ្យនាង… តែយាយហាមមិនឱ្យធ្វើ។",
+          "at": 0
         },
         {
-          "en": "“Chan…” The rest burnt away.",
-          "km": "«ចាន់…» ក្រៅពីនេះឆេះអស់ហើយ។",
-          "at": 2.72
+          "en": "“Chan…” The rest is burnt away.",
+          "km": "«ចាន់…» ក្រៅពីនេះឆេះបាត់អស់ហើយ។",
+          "at": 2.98
         }
       ]
     },
@@ -2269,7 +2081,7 @@
         {
           "en": "Grandma sent her in Mom's place…",
           "km": "យាយបញ្ជូនបងទៅជំនួសម៉ាក់…",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "and told me she went home.",
@@ -2280,25 +2092,18 @@
     },
     {
       "id": "E1-CH-ONE-TWELVE",
-      "asset": "vo_village_km_E1-CH-ONE-TWELVE",
-      "role": "sora",
-      "speaker": "Sora",
-      "wave": "act1",
-      "acoustic": "close",
-      "en": "One-twelve… the hour on the hall clock. Uncle Sok always knew.",
-      "km": "ម៉ោងមួយដប់ពីរ… ម៉ោងដូចនាឡិកានៅសាល។ ពូសុខដឹងតាំងពីដើមមក។",
-      "clip": 4.15,
-      "seconds": 4.4,
+      "clip": 5.09,
+      "seconds": 5.35,
       "chunks": [
         {
-          "en": "One-twelve… the hour on the hall clock.",
-          "km": "ម៉ោងមួយដប់ពីរ… ម៉ោងដូចនាឡិកានៅសាល។",
-          "at": 0.0
+          "en": "One-twelve… That’s the exact time on Uncle Sok’s clock.",
+          "km": "ម៉ោងមួយដប់ពីរ… ត្រូវនឹងម៉ោងលើនាឡិកាពូសុខបេះបិទ។",
+          "at": 0
         },
         {
-          "en": "Uncle Sok always knew.",
-          "km": "ពូសុខដឹងតាំងពីដើមមក។",
-          "at": 2.89
+          "en": "He knew. He always knew.",
+          "km": "គាត់ដឹង… ពូសុខដឹងតាំងពីដើមមក។",
+          "at": 3.4
         }
       ]
     },
@@ -2317,7 +2122,7 @@
         {
           "en": "Red threads tied across the stairs…",
           "km": "អំបោះក្រហមចងខ្វាត់ជណ្ដើរ…",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "Someone sealed the attic shut.",
@@ -2341,7 +2146,7 @@
         {
           "en": "Chan… and …thou.",
           "km": "«ចាន់…» និង «…ធូ»។",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "She used to comb my hair… I remember her.",
@@ -2352,20 +2157,13 @@
     },
     {
       "id": "E1-CH-PREDAWN-CALL",
-      "asset": "vo_village_km_E1-CH-PREDAWN-CALL",
-      "role": "presence",
-      "speaker": "Presence",
-      "wave": "dawn",
-      "acoustic": "whisper",
-      "en": "Sora… do you remember me?",
-      "km": "សូរ៉ា… អូនចាំបងទេ?",
-      "clip": 1.26,
-      "seconds": 2.14,
+      "clip": 2.18,
+      "seconds": 2.49,
       "chunks": [
         {
-          "en": "Sora… do you remember me?",
-          "km": "សូរ៉ា… អូនចាំបងទេ?",
-          "at": 0.0
+          "en": "Sora… do you still remember me?",
+          "km": "សូរ៉ា… អូននៅចាំបងទេ?",
+          "at": 0
         }
       ]
     },
@@ -2384,7 +2182,7 @@
         {
           "en": "She's calling from the well…",
           "km": "បងហៅពីអណ្ដូង…",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "She's waited twelve years.",
@@ -2395,39 +2193,35 @@
     },
     {
       "id": "E1-CH-WELL-WRONG-KANHA",
-      "asset": "vo_village_km_E1-CH-WELL-WRONG-KANHA",
-      "role": "presence",
-      "speaker": "Presence",
-      "wave": "dawn",
-      "acoustic": "whisper",
-      "en": "No… that was your mother's dress, not my name.",
-      "km": "មិនមែនទេ… នោះជារ៉ូបរបស់ម៉ាក់អូន មិនមែនឈ្មោះបងទេ។",
-      "clip": 2.53,
-      "seconds": 3.56,
+      "clip": 5.21,
+      "seconds": 5.46,
       "chunks": [
         {
-          "en": "No… that was your mother's dress, not my name.",
-          "km": "មិនមែនទេ… នោះជារ៉ូបរបស់ម៉ាក់អូន មិនមែនឈ្មោះបងទេ។",
-          "at": 0.0
+          "en": "No… that was only your mother’s dress.",
+          "km": "មិនមែនទេ… បងគ្រាន់តែស្លៀករ៉ូបម៉ាក់អូនទេ។",
+          "at": 0
+        },
+        {
+          "en": "Not my name.",
+          "km": "មិនមែនឈ្មោះបងឡើយ។",
+          "at": 3.29
         }
       ]
     },
     {
       "id": "E1-CH-WELL-WRONG-OTHER",
-      "asset": "vo_village_km_E1-CH-WELL-WRONG-OTHER",
-      "role": "presence",
-      "speaker": "Presence",
-      "wave": "dawn",
-      "acoustic": "whisper",
-      "en": "No… please remember the name they hid.",
-      "km": "មិនមែនទេ… សូមអូនចាំឈ្មោះដែលគេលាក់ផង។",
-      "clip": 2.15,
-      "seconds": 2.85,
+      "clip": 3.71,
+      "seconds": 3.96,
       "chunks": [
         {
-          "en": "No… please remember the name they hid.",
-          "km": "មិនមែនទេ… សូមអូនចាំឈ្មោះដែលគេលាក់ផង។",
-          "at": 0.0
+          "en": "No… please, Sora.",
+          "km": "មិនមែនទេ… សូរ៉ា…",
+          "at": 0
+        },
+        {
+          "en": "Remember my name.",
+          "km": "សូមអូនចាំឈ្មោះបងផង។",
+          "at": 1.36
         }
       ]
     },
@@ -2446,7 +2240,7 @@
         {
           "en": "Chanthou… I remember you now.",
           "km": "បងចាន់ធូ… ខ្ញុំចាំបងហើយ។",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "I'm sorry they hid your name. Please rest.",
@@ -2457,25 +2251,18 @@
     },
     {
       "id": "E1-CH-END-CHANTHOU",
-      "asset": "vo_village_km_E1-CH-END-CHANTHOU",
-      "role": "presence",
-      "speaker": "Chanthou",
-      "wave": "dawn",
-      "acoustic": "close",
-      "en": "You said my name… Twelve years, and nobody called me Chanthou. Thank you, little Sora.",
-      "km": "អូនហៅឈ្មោះបងហើយ… ដប់ពីរឆ្នាំហើយ គ្មានអ្នកណាហៅបងថា ចាន់ធូ ទេ។ អរគុណណាស់សូរ៉ា…",
-      "clip": 4.47,
-      "seconds": 5.71,
+      "clip": 5.81,
+      "seconds": 7.14,
       "chunks": [
         {
-          "en": "You said my name… Twelve years, and nobody called me Chanthou.",
-          "km": "អូនហៅឈ្មោះបងហើយ… ដប់ពីរឆ្នាំហើយ គ្មានអ្នកណាហៅបងថា ចាន់ធូ ទេ។",
-          "at": 0.0
+          "en": "You finally remembered my name… So many years, and nobody has called me Chanthou.",
+          "km": "ទីបំផុតឯងចាំឈ្មោះបងហើយ… ច្រើនឆ្នាំហើយ ដែលគ្មានអ្នកណាហៅបងថា ចាន់ធូ ។",
+          "at": 0
         },
         {
-          "en": "Thank you, little Sora.",
-          "km": "អរគុណណាស់សូរ៉ា…",
-          "at": 3.4
+          "en": "Thank you so much, Sora.",
+          "km": "អរគុណឯងណាស់ សូរ៉ា។",
+          "at": 3.94
         }
       ]
     },
@@ -2494,7 +2281,7 @@
         {
           "en": "Rest well, Chanthou.",
           "km": "សម្រាកឱ្យបានសុខណា បងចាន់ធូ…",
-          "at": 0.0
+          "at": 0
         }
       ]
     },
@@ -2513,7 +2300,7 @@
         {
           "en": "What was that?!",
           "km": "ស្អីគេមិញ?!",
-          "at": 0.0
+          "at": 0
         },
         {
           "en": "A Krasue… lamp off, get down!",
