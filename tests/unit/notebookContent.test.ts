@@ -12,9 +12,7 @@ it("keeps the objective live while retaining historical instructions as notes", 
     inventory = new Inventory();
   flags.load({ "ep1.checkpoint": "CP1", "ep1.act2.started": true });
   const content = model(flags, inventory, ["SB-02"]);
-  expect(content.entries.find((e) => e.id === "live:objective")?.heading).toBe(
-    "Investigate Sok’s room",
-  );
+  expect(content.entries.find((e) => e.id === "live:objective")?.heading).toBe("Search Sok’s room");
   expect(content.entries.find((e) => e.id === "SB-02")?.section).toBe("notes");
   expect(
     content.entries.filter((e) => e.section === "now").every((e) => e.id.startsWith("live:")),
@@ -76,7 +74,7 @@ it("shows the farm north up with the player where the world has them, the house 
     map.shapes.find((s) => s.kind === "label" && s.text === text) as { x: number; y: number };
 
   const farm = at(4, 0, -16);
-  expect(farm.title).toContain("farmstead");
+  expect(farm.title).toContain("farm");
   // The world's +x is west: the kitchen house is on the left, the rice barn on the right.
   expect(farm.shapes.find((s) => s.kind === "you")).toMatchObject({ x: -4, y: -16 });
   expect(label(farm, "Kitchen house").x).toBeLessThan(-15);
@@ -87,6 +85,77 @@ it("shows the farm north up with the player where the world has them, the house 
 
   const house = at(4, 2.5, -16);
   expect(house.title).toContain("house");
-  expect(label(house, "Parlour").x).toBeGreaterThan(0);
+  expect(label(house, "Front room").x).toBeGreaterThan(0);
+  expect(label(house, "Attic stairs")).toBeDefined();
   expect(house.shapes.find((s) => s.kind === "you")).toMatchObject({ x: -4, y: -16 });
+
+  const road = at(0, 0, 50);
+  expect(road.title).toContain("Approach");
+  expect(label(road, "Tailor shop")).toBeDefined();
+});
+
+it("projects The Woman in White · «ច» reconstruction spread and People dossier only after village discoveries", () => {
+  const studio = model(new Flags(), new Inventory());
+  expect(studio.entries.some((e) => e.id === "live:servant:head")).toBe(false);
+  expect(studio.entries.some((e) => e.id === "P-SERVANT")).toBe(false);
+
+  const flags = new Flags();
+  flags.load({
+    "ep1.checkpoint": "CP1",
+    "ep1.village.puzzlesActive": true,
+    "ep1.chanthou.tailor": true,
+    "ep1.chanthou.shrineSlip": true,
+  });
+  const content = notebookContent(flags, new Inventory(), new Set(["SB-C5", "SB-C11"]), at, "");
+  const head = content.entries.find((e) => e.id === "live:servant:head");
+  expect(head?.heading).toBe("The Woman in White · «ច»");
+  expect(head?.subtitle).toContain("2 of 5");
+  expect(content.entries.find((e) => e.id === "live:servant:dress")?.text).toMatch(/^✓/);
+  expect(content.entries.find((e) => e.id === "live:servant:deception")?.text).toMatch(/^✓/);
+  expect(content.entries.find((e) => e.id === "live:servant:fear")?.text).toMatch(/^○/);
+
+  const servant = content.entries.find((e) => e.id === "P-SERVANT");
+  expect(servant?.section).toBe("people");
+  expect(servant?.khmer).toBe("ច");
+  expect(servant?.text).toContain("1920");
+  expect(JSON.stringify(content.entries)).not.toMatch(/Chanthou|ចាន់ធូ/i);
+
+  // Once Sora uncovers both halves of her name, the notebook and People dossier update to Chanthou · ចាន់ធូ.
+  flags.set("ep1.chanthou.washSash", true);
+  flags.set("ep1.chanthou.atticDummy", true);
+  flags.set("ep1.chanthou.nameDiscovered", true);
+  const named = notebookContent(flags, new Inventory(), new Set(["SB-C5", "SB-C11"]), at, "");
+  expect(named.entries.find((e) => e.id === "live:servant:head")?.heading).toBe(
+    "Chanthou · ចាន់ធូ",
+  );
+  expect(named.entries.find((e) => e.id === "P-SERVANT")?.khmer).toBe("ចាន់ធូ");
+});
+
+it("stores the Monks’ Offering Note cleanly in Notes with live shrine progress and organizes clues into groups", () => {
+  const flags = new Flags();
+  flags.load({
+    "ep1.checkpoint": "CP1",
+    "ep1.clue.wardGuideRead": true,
+    "ep1.puzzle.ward.neakta": true,
+  });
+  const content = notebookContent(
+    flags,
+    new Inventory(),
+    new Set(["SB-W1", "SB-02", "SB-A3-01", "L4"]),
+    at,
+    "",
+  );
+  const wardHead = content.entries.find((e) => e.id === "live:ward:head");
+  expect(wardHead?.section).toBe("notes");
+  expect(wardHead?.subtitle).toContain("1 of 3");
+  expect(content.entries.find((e) => e.id === "live:ward:neakta")?.text).toMatch(/^✓/);
+  expect(content.entries.find((e) => e.id === "live:ward:stupas")?.text).toMatch(/^○/);
+  expect(content.entries.find((e) => e.id === "live:group:house")?.heading).toBe(
+    "House & Funeral Notes",
+  );
+  expect(content.entries.find((e) => e.id === "live:group:ritual")?.heading).toBe(
+    "Keys, Chest & Final Ritual",
+  );
+  // Monk note stays in Notes and never inflates optional Papers (lore) count.
+  expect(content.loreFound).toBe(1);
 });

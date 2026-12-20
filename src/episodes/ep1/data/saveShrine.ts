@@ -5,7 +5,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
  */
 export const SAVE_SHRINE_POSITION = new Vector3(-15.2, 0, 10.5);
 export const SAVE_SHRINE_APPROACH = SAVE_SHRINE_POSITION.add(new Vector3(0, 0, 1.45));
-export const SAVE_SHRINE_LOCATION = "Outside compound · Spirit house";
+export const SAVE_SHRINE_LOCATION = "Outside yard · Spirit house";
 export const SAVE_SHRINE_ROUTE = [
   new Vector3(0, 0, 5.4),
   new Vector3(0, 0, 10.5),

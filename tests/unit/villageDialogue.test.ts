@@ -162,7 +162,7 @@ describe("Episode 1 Village dialogue catalog", () => {
   const lines = Object.values(VILLAGE_DIALOGUE);
 
   it("ships complete bilingual copy with synced audio assets for every voiced village line", () => {
-    expect(lines.length).toBe(93);
+    expect(lines.length).toBe(115);
     for (const removed of [
       "E1-A1-02-HOME",
       "E1-S0-NOODLE",
@@ -173,17 +173,34 @@ describe("Episode 1 Village dialogue catalog", () => {
       "E1-V08-SEAT-EMPTY",
       "E1-G01-WELL",
       "E1-G07-JARFACE",
+      "E1-A2-06-WHISPER",
+      "E1-A3-07-2",
     ]) {
       expect((VILLAGE_DIALOGUE as Record<string, unknown>)[removed]).toBeUndefined();
     }
     for (const id of [
       "E1-V08-NEAKTA-SHOUT",
-      "E1-A2-06-WHISPER",
       "E1-G08-WHY-KILL",
       "E1-G09-ROAD-BLACKOUT",
       "E1-G09-ROAD-SORA",
       "E1-A3-ESC-0",
-      "E1-A3-07-2",
+      "E1-CH-TAILOR",
+      "E1-CH-WELL-WHISPER",
+      "E1-CH-WELL-EARLY",
+      "E1-CH-WELL-WAIT",
+      "E1-CH-FUNERAL-GHOST",
+      "E1-CH-FUNERAL-SORA",
+      "E1-CH-YAYMEY",
+      "E1-CH-LOOM",
+      "E1-CH-NAME-FOUND",
+      "E1-CH-PREDAWN-CALL",
+      "E1-CH-PREDAWN-SORA",
+      "E1-CH-WELL-WRONG-KANHA",
+      "E1-CH-WELL-WRONG-OTHER",
+      "E1-CH-END-SORA1",
+      "E1-CH-END-CHANTHOU",
+      "E1-CH-END-SORA2",
+      "E1-K07-ROOF-SCARE",
     ] as const) {
       expect(VILLAGE_DIALOGUE[id]).toBeDefined();
       expect(isVoiced(VILLAGE_DIALOGUE[id])).toBe(true);
@@ -223,7 +240,7 @@ describe("Episode 1 Village dialogue catalog", () => {
   it("voices every village line with Vuthy reporting on the phone (zero Mak Yey voice lines)", () => {
     expect(lines.filter((line) => !isVoiced(line))).toEqual([]);
     expect(lines.filter((line) => (line.speaker as string) === "Yay Mey · Phone")).toEqual([]);
-    expect(lines.filter((line) => line.speaker === "Vuthy · Phone").length).toBe(10);
+    expect(lines.filter((line) => line.speaker === "Vuthy · Phone").length).toBe(11);
   });
 
   it("keeps Sok's gramophone English chunks aligned with SOK_RECORDING", () => {
@@ -247,6 +264,7 @@ describe("Episode 1 Village dialogue catalog", () => {
       "Sok",
       "Presence",
       "White Ghost",
+      "Chanthou",
       "Neak Ta",
     ];
     for (const speaker of speakers) {
@@ -295,7 +313,7 @@ describe("VillageVoice runtime player", () => {
 
   it("queues overlapping lines sequentially so two voices never play at once, and supports urgent interrupt", async () => {
     const r = makeVoiceRig();
-    const first = r.voice.say("E1-A3-07-2", { position: new Vector3(1, 1.5, 2) });
+    const first = r.voice.say("E1-G08-WHY-KILL", { position: new Vector3(1, 1.5, 2) });
     await vi.waitFor(() => expect(r.sayCalls.length).toBe(1));
     expect(r.createdSounds[0].spatial).toBe(true);
 

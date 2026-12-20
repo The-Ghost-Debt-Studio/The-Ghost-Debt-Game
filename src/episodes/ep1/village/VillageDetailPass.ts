@@ -27,9 +27,12 @@ import { buildTransformerPole } from "./TransformerPole";
  */
 export function applyVillageDetailPass(scene: Scene, container: AssetContainer): void {
   const parts = new LevelParts(scene, container);
-  spaceGroceryCrates(container);
+  spaceShopGoods(container);
   spaceNeakTaCenser(container);
   arrangeFuneralTable(container);
+  clearBarnWindowToolRack(container);
+  clearMonksTableThreadCoil(container);
+  clearWellMemorialFoliage(container);
   clearPolesOfBananaLeaves(container);
   dressRoadFurniture(parts, container);
   dressShopGoods(parts, container);
@@ -165,6 +168,12 @@ const inside = (p: Vector3, low: readonly number[], high: readonly number[]): bo
   p.y <= high[1] &&
   p.z <= high[2];
 
+/** Goods that had been pushed into the furniture, moved clear (also the taxi ride's shops'). */
+export function spaceShopGoods(container: AssetContainer): void {
+  spaceGroceryCrates(container);
+  spaceTailorNeedlePacket(container);
+}
+
 /**
  * Shop 3, the grocery: its stack of soft-drink crates had been pushed into the end of the back
  * shelf. It comes out a hand's width, clear of the shelf post, the side wall and the eggs.
@@ -175,6 +184,20 @@ function spaceGroceryCrates(container: AssetContainer): void {
     moveIslands(mesh, ({ centre }) =>
       inside(centre, [-27.55, 0.48, 61.12], [-27.1, 1.1, 61.7]) ? by : null,
     );
+}
+
+/**
+ * Shop 7, the tailor / salon: the flat printed needle packet on the sewing table sat right
+ * beneath the Singer's leather drive belt and bedplate edge. Slide it onto the open right
+ * side of the dark-teak tabletop so the paper and sewing machine stand cleanly apart.
+ */
+function spaceTailorNeedlePacket(container: AssetContainer): void {
+  const by = new Vector3(-0.18, 0, 0.125);
+  for (const mesh of meshNamed(container, /^vroad_goods_7_(matte|label)$/))
+    moveIslands(mesh, ({ centre, low, high }) => {
+      if (high.y - low.y > 0.04) return null;
+      return inside(centre, [26.2, 1.25, 43.86], [26.48, 1.33, 44.1]) ? by : null;
+    });
 }
 
 /** The Neak Ta's big censer stands where it no longer crowds the banana-trunk candle. */
@@ -240,7 +263,7 @@ function arrangeFuneralTable(container: AssetContainer): void {
           const low = cup.reduce((a, p) => a.minimizeInPlace(p.low), cup[0].low.clone());
           const high = cup.reduce((a, p) => a.maximizeInPlace(p.high), cup[0].high.clone());
           const was = low.add(high).scaleInPlace(0.5);
-          const delta = new Vector3(cx + (k ? 0.24 : -0.24) - was.x, 0, potWhere.z - was.z);
+          const delta = new Vector3(cx + (k ? 0.28 : -0.28) - was.x, 0, back + 0.15 - was.z);
           const mine = (centre: Vector3): boolean =>
             Math.hypot(centre.x - was.x, centre.z - was.z) < 0.065;
           moveIslands(glass, ({ centre }) => (mine(centre) ? delta : null));
@@ -396,6 +419,95 @@ function clearPolesOfBananaLeaves(container: AssetContainer): void {
   }
 }
 
+/**
+ * Strips triangles of `mesh` whose world-space vertices touch the given AABB.
+ * Used to remove static baked geometry clipping across windows or notes without re-exporting the GLB.
+ */
+function stripTrianglesInBox(
+  mesh: Mesh,
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+  minZ: number,
+  maxZ: number,
+): void {
+  const indices = mesh.getIndices();
+  const points = mesh.getVerticesData(VertexBuffer.PositionKind);
+  if (!indices || !points) return;
+  const world = mesh.computeWorldMatrix(true);
+  const p = new Vector3();
+  const hit = new Uint8Array(points.length / 3);
+  let any = false;
+  for (let v = 0; v < hit.length; v++) {
+    Vector3.TransformCoordinatesFromFloatsToRef(
+      points[v * 3],
+      points[v * 3 + 1],
+      points[v * 3 + 2],
+      world,
+      p,
+    );
+    if (p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY && p.z >= minZ && p.z <= maxZ) {
+      hit[v] = 1;
+      any = true;
+    }
+  }
+  if (!any) return;
+  if (mesh.geometry && mesh.geometry.meshes.length > 1) mesh.makeGeometryUnique();
+  const out = Array.from(indices);
+  let removed = 0;
+  for (let t = 0; t < out.length / 3; t++) {
+    const a = out[t * 3];
+    const b = out[t * 3 + 1];
+    const c = out[t * 3 + 2];
+    if (!hit[a] && !hit[b] && !hit[c]) continue;
+    out[t * 3 + 1] = a;
+    out[t * 3 + 2] = a;
+    removed++;
+  }
+  if (removed) mesh.setIndices(out, points.length / 3);
+}
+
+/** Removes the wall tool peg rack, coiled rope, and sickles clipping across the rice barn's south window. */
+function clearBarnWindowToolRack(container: AssetContainer): void {
+  for (const mesh of container.meshes) {
+    if (!(mesh instanceof Mesh)) continue;
+    if (mesh.name === "r4_barn_M_hr_dark_teak" || mesh.name === "r4_barn_M_rk_rope") {
+      mesh.isVisible = false;
+      mesh.isPickable = false;
+      mesh.setEnabled(false);
+      continue;
+    }
+    if (mesh.name === "r4_barn_M_rk_hewn" || mesh.name === "r4_barn_M_hr_cast_iron") {
+      stripTrianglesInBox(mesh, -24.8, -23.2, 2.2, 2.95, -19.85, -19.4);
+    }
+  }
+}
+
+/** Removes the spiral thread coil resting on top of the monks' offering note on the funeral table. */
+function clearMonksTableThreadCoil(container: AssetContainer): void {
+  for (const mesh of container.meshes) {
+    if (!(mesh instanceof Mesh)) continue;
+    if (mesh.name === "coffin_thread_run" || mesh.name.startsWith("coffin_thread_run")) {
+      stripTrianglesInBox(mesh, 1.12, 1.4, 0.59, 0.72, -15.88, -15.66);
+    }
+  }
+}
+
+/**
+ * Clears overhanging banana/pachira fronds intruding into the brick well farewell viewing corridor
+ * so Chanthou and the well offering stay cleanly visible during the pre-dawn farewell ritual.
+ */
+function clearWellMemorialFoliage(container: AssetContainer): void {
+  const foliage = /(banana|pachira|flora|leaf|leaves|fern|shrub|frond)/i;
+  for (const mesh of container.meshes) {
+    if (!(mesh instanceof Mesh)) continue;
+    const matName = mesh.material?.name ?? "";
+    if (!foliage.test(mesh.name) && !foliage.test(matName)) continue;
+    stripTrianglesInBox(mesh, -11.9, -6.2, 0.35, 3.6, 30.4, 35.6);
+  }
+}
+
 /* -------------------------------------------------------------------------- the surfaces */
 
 /** The road's own materials, by name, worn as the level lays them (the glTF way up). */
@@ -430,12 +542,17 @@ const ROAD_SURFACES: Readonly<Record<string, Surface>> = {
   },
 };
 
-function dressRoadFurniture(parts: LevelParts, container: AssetContainer): void {
-  const { surfacer, own } = parts;
+/** Gives the road's own materials (the poles', the shops' iron and enamel) their pictures. */
+export function dressRoadSurfaces(parts: LevelParts, container: AssetContainer): void {
   for (const material of container.materials) {
     const surface = ROAD_SURFACES[material.name];
-    if (surface && material instanceof PBRMaterial) surfacer.dress(material, surface, true);
+    if (surface && material instanceof PBRMaterial) parts.surfacer.dress(material, surface, true);
   }
+}
+
+function dressRoadFurniture(parts: LevelParts, container: AssetContainer): void {
+  const { own } = parts;
+  dressRoadSurfaces(parts, container);
   // The insulators were never given a picture: they get one laid round them.
   const glaze = own("M_vd_insulator", {
     map: "vd_glaze",
@@ -498,7 +615,7 @@ function dressRoadFurniture(parts: LevelParts, container: AssetContainer): void 
  * own: card and paper, moulded plastic and tinplate each get theirs, near white, so the
  * colours stay and the surfaces come alive. The printed labels get the paper's tooth.
  */
-function dressShopGoods(parts: LevelParts, container: AssetContainer): void {
+export function dressShopGoods(parts: LevelParts, container: AssetContainer): void {
   const { surfacer, stuff } = parts;
   const kinds: [string, Surface, number][] = [
     [

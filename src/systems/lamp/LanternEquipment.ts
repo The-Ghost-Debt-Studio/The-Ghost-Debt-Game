@@ -26,7 +26,7 @@ export class LanternEquipment {
   constructor(
     private readonly game: Game,
     private readonly lights: ExpeditionLights,
-    private readonly matchHint = "No matches. Sophal keeps spares at his table.",
+    private readonly matchHint = "No matches left. Sophal keeps extra matches on his table.",
   ) {
     // Out until Sora strikes a match, as in Episode 1 (no hands show until it burns).
     this.lamp = new Lamp(game.bus, game.savedLamp?.oil ?? 1, game.savedLamp?.state ?? "out");
@@ -36,13 +36,13 @@ export class LanternEquipment {
         const pct = Math.round(this.lamp.oil * 100);
         const state =
           this.lamp.state === "shuttered"
-            ? "Shuttered"
+            ? "Covered"
             : this.lamp.burning
-              ? "Lit"
+              ? "On"
               : this.lamp.oil <= 0
-                ? "Dry"
-                : "Out";
-        return `Kerosene tank: ${pct}% · ${state}. F to light/snuff, X to shutter.`;
+                ? "Empty"
+                : "Off";
+        return `Lamp oil: ${pct}% · ${state}. F to turn on/off, X to cover.`;
       }),
       game.registerSatchelItemAction("oil", () => ({
         label: this.lamp.oil >= 0.9 ? t("satchel.action.lampFull") : t("satchel.action.refill"),
@@ -153,8 +153,8 @@ export class LanternEquipment {
       void g.subtitles.say(
         "Sora",
         this.lamp.state === "shuttered"
-          ? "Shutter closed. The wick is still burning."
-          : "Shutter open.",
+          ? "Lamp cover closed. The flame is still burning."
+          : "Lamp cover open.",
         2,
       );
       return;
@@ -166,7 +166,7 @@ export class LanternEquipment {
         return;
       }
       if (this.lamp.oil <= 0) {
-        void g.subtitles.say("Sora", "The lamp is dry. R to refill it.", 3);
+        void g.subtitles.say("Sora", "The lamp is out of oil. Press R to refill it.", 3);
         return;
       }
       if (!g.inventory.remove("matches")) {

@@ -45,7 +45,7 @@ export const LINES = {
   letters: {
     id: "E1-P03-1",
     speaker: "Sora",
-    text: "More letters from Grandma… I can't bring myself to open them tonight.",
+    text: "More letters from Grandma… I can't face them tonight.",
     km: "សំបុត្រយាយទៀតហើយ… យប់នេះខ្ញុំអត់ទាន់ហ៊ានបើកអានទេ។",
     clip: 3.63,
     seconds: 4.8,
@@ -69,10 +69,10 @@ export const LINES = {
   call3: {
     id: "E1-P06-3",
     speaker: "Vuthy",
-    text: "Uncle Sok died two days ago, Sora! Tonight's the third night—everyone in the village ran!",
-    km: "ពូសុខស្លាប់ពីរថ្ងៃហើយសូរ៉ា! យប់នេះយប់ទីបី អ្នកភូមិរត់អស់ហើយ!",
-    clip: 4.43,
-    seconds: 5.6,
+    text: "My father's dead, Sora! Two days ago. Tonight's the third night—everyone in the village ran!",
+    km: "ប៉ាបងស្លាប់ពីរថ្ងៃហើយសូរ៉ា! យប់នេះយប់ទីបី អ្នកភូមិរត់អស់ហើយ!",
+    clip: 3.89,
+    seconds: 5.4,
   },
   call4: {
     id: "E1-P06-4",
@@ -101,7 +101,7 @@ export const LINES = {
   afterCall: {
     id: "E1-P06-5",
     speaker: "Sora",
-    text: "No way, something's terribly wrong at home… I have to get to the village right now.",
+    text: "Something's terribly wrong at home… I have to get back to the village now.",
     km: "អត់កើតទេ ផ្ទះមានរឿងធំហើយ… ខ្ញុំត្រូវប្រញាប់ទៅភូមិឥឡូវនេះ។",
     clip: 4.17,
     seconds: 6.0,

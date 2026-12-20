@@ -376,12 +376,12 @@ async function boot(): Promise<void> {
         await mark(save);
       };
       await use("monk");
-      await click("Receive the white thread");
-      await click("Retry save");
+      await click("Take the white thread");
+      await click("Try saving again");
       await idle();
       check(act.progress.stage === "garden", "Monk guidance and failed checkpoint retry");
       await use("lore_monk");
-      await click("Copy into the sketchbook");
+      await click("Save to notebook");
       await idle();
       for (const item of ["rice", "lotus", "water", "bowls"]) {
         await use("pickup_" + item);
@@ -389,18 +389,18 @@ async function boot(): Promise<void> {
       }
       // One wrong offering must leave the rice supply and other puzzle items intact.
       await use("stupa_chea");
-      await click("Offer a lotus bud");
-      await click("Read the inscription again");
+      await click("Give lotus flower");
+      await click("Read the stone again");
       await idle();
       check(game.inventory.count("lotus") === 1, "Wrong offering keeps required resources");
       for (const a of ANCESTORS) {
         await use("stupa_" + a.id);
         await click(
           a.item === "rice"
-            ? "Offer rice balls"
+            ? "Give rice balls"
             : a.item === "lotus"
-              ? "Offer a lotus bud"
-              : "Offer sanctified water",
+              ? "Give lotus flower"
+              : "Give blessed water",
         );
         await idle();
       }
@@ -414,7 +414,7 @@ async function boot(): Promise<void> {
       }
       for (const id of ["hall_0", "hall_1"]) {
         await use("lore_" + id);
-        await click("Copy into the sketchbook");
+        await click("Save to notebook");
         await idle();
       }
       check(game.flags.get("ep2.hall.open", false), "Optional bells release the prayer hall");
@@ -427,7 +427,7 @@ async function boot(): Promise<void> {
         }
       for (const id of ["library_0", "library_1"]) {
         await use("lore_" + id);
-        await click("Copy into the sketchbook");
+        await click("Save to notebook");
         await idle();
       }
       check(
@@ -442,8 +442,8 @@ async function boot(): Promise<void> {
         "Playable forest memory loads outside present-day pagoda",
       );
       await use("memory_shrine");
-      await click("Save my children… and let us never be poor again.");
-      await click("Return to the library");
+      await click("Save my children… and never let us be poor again.");
+      await click("Go back to the library");
       await idle();
       check(act.progress.stage === "escape", "Truthful choice returns Sora to collapsing library");
       // Deterministic escape destination; the separate movement check covers bridge physics.
@@ -464,9 +464,9 @@ async function boot(): Promise<void> {
       Object.defineProperty(game.input, "pointerLocked", { configurable: true, get: () => false });
       check(act.progress.stage === "dawn", "Escape reaches the dawn checkpoint");
       await use("stupa_chea");
-      await click("Speak their names");
+      await click("Say their names");
       for (const a of ANCESTORS) await click(a.name);
-      await click("Three nights remain");
+      await click("Three nights left");
       await wait(() => act.progress.stage === "complete", "episode completion");
       const saved = (await saves.load("episode2")).save;
       check(

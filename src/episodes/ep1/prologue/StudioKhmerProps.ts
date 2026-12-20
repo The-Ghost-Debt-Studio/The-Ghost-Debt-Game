@@ -17,6 +17,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import { StudioBrandLibrary, type StudioBrandId } from "./StudioKhmerLabels";
 import { buildRealisticStudioBedding, type BoxBounds } from "./StudioRealisticBedding";
 import { swapMaterialAlbedoTexture, villageBrandTextureUrl } from "../village/VillageBrandLibrary";
+import { buildPorcelainTeaSetMeshes, createPorcelainTeaMaterials } from "../shared/PorcelainTeaSet";
 
 /**
  * Exact GLB node-name patterns of crude placeholder props that `StudioKhmerProps`
@@ -29,7 +30,8 @@ const REPLACED_PROP_PATTERNS: readonly RegExp[] = [
   /^water_jar_for_brushes/,
   /^drafting_pencil$/,
   /^newspaper_\d+$/,
-  /^tea_cup_tea$/,
+  /^tea_pot/,
+  /^tea_cup_/,
   /^bath_(soap_dish|soap_bar|tumbler|toothbrush|amber_|green_|comb|razor|spare_soap|tin_powder|tp_roll|scrub_)/,
   /^(mattress|pillow|krama_folded)$/,
 ];
@@ -1006,18 +1008,30 @@ export class StudioKhmerProps {
     });
   }
 
-  /** Fixes the square tea liquid box in tea_cup_0 and adds a Sunflower Brand Jasmine Tea tin on the tea table. */
+  /**
+   * Replaces the plain celadon teapot & cups on the lacquer tea tray with the Village shop's
+   * detailed cobalt-and-white hand-thrown porcelain teapot (with cane-bound bail handle) and
+   * matching teacups, and places the Sunflower Brand Jasmine Tea tin beside the tray.
+   */
   private buildTeaTableProps(): void {
-    // Circular amber tea liquid meniscus inside round tea_cup_0 at (-3.580, 0.512, -2.720)
-    const teaLiquid = this.solid("tea_meniscus", "#4a2409", 0.06, 0.02, 0.92);
-    const cupRoot = this.group("khprop_tea_meniscus", [-3.58, 0.536, -2.72], 0);
-    this.add(
-      CreateDisc("khprop_tea_disc", { radius: 0.0235, tessellation: 24 }, this.scene),
-      cupRoot,
-      [0, 0, 0],
-      teaLiquid,
-      [Math.PI / 2, 0, 0],
-    );
+    const teaMats = createPorcelainTeaMaterials(this.scene, "M_studio_tea_set", 8);
+    const trayY = 0.512;
+    const teaSet = buildPorcelainTeaSetMeshes(this.scene, "khprop_porcelain_tea", teaMats, {
+      potAt: new Vector3(-3.45, trayY, -2.8),
+      potHeading: Math.PI - 0.18,
+      potScale: 0.96,
+      seed: 1.7,
+      cups: [
+        { at: new Vector3(-3.58, trayY, -2.72), filled: true, scale: 0.92 },
+        { at: new Vector3(-3.64, trayY, -2.83), filled: false, scale: 0.92 },
+        { at: new Vector3(-3.64, trayY, -2.73), filled: false, scale: 0.92 },
+        { at: new Vector3(-3.55, trayY, -2.85), filled: false, scale: 0.92 },
+      ],
+    });
+    for (const m of teaSet) {
+      m.parent = this.root;
+      this.staticMeshes.push(m);
+    }
 
     // Sunflower Brand Jasmine Tea yellow metal caddy on free spot of Chinese tea table (-3.98, 0.500, -2.74)
     const tinRoot = this.group("khprop_jasmine_tea_tin", [-3.98, 0.5, -2.74], Math.PI * 0.42);

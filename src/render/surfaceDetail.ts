@@ -29,9 +29,14 @@ export function keepSurfaceDetail(scene: Scene, quality: QualityName): void {
     for (const material of materials) {
       if (!(material instanceof PBRMaterial)) continue;
       material.enableSpecularAntiAliasing = true;
-      // Thin foliage needs its back-face normal turned towards the light too.
-      // Otherwise half of a banana/fern canopy becomes black under the lantern.
-      if (!material.backFaceCulling) material.twoSidedLighting = true;
+      // Thin foliage with horizontal/outward card normals needs back-face normals flipped,
+      // EXCEPT upward-normal dome cards (M_paddy_rice_*) where flipping turns upward normals
+      // straight down into the dark ground and renders 50% of the rice stalks pitch black.
+      if (/^M_paddy_rice_/.test(material.name)) {
+        material.twoSidedLighting = false;
+      } else if (!material.backFaceCulling) {
+        material.twoSidedLighting = true;
+      }
     }
     materials.clear();
   });

@@ -4,10 +4,42 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Game } from "@/core/Game";
 import type { SaveData } from "@/systems/saves/SaveData";
 import { encodeSaveCode } from "@/systems/saves/saveCode";
-import { ResolutionProgress } from "./ResolutionProgress";
+import { ResolutionProgress, type ResolutionStage } from "./ResolutionProgress";
 import { ResolutionView } from "@/ui/html/ResolutionView";
 import type { VillageVoice } from "../audio/VillageVoice";
-import { VILLAGE_DIALOGUE, villageSpeakerName } from "../data/villageDialogue";
+import { HOUSE_FLOOR } from "../data/houseWalls";
+import { CHANTHOU_FLAGS } from "../data/chanthouPuzzle";
+import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
+
+/** The hall telephone, as the ending uses it (see ActOneBeats). */
+export interface DawnPhone {
+  ring(): void;
+  lift(): void;
+  goDead(): void;
+  hangUp(): void;
+}
+
+const SEQUENCES: Partial<Record<ResolutionStage, string>> = {
+  dawn: "R01",
+  choice: "R02",
+  slip: "R03",
+  call: "R03-CALL",
+  map: "R04",
+};
+/** In the upstairs hall, at arm's length from the telephone on its east wall. */
+const AT_THE_PHONE = { feet: new Vector3(1.75, HOUSE_FLOOR, -17.2), yaw: Math.PI / 2, pitch: 0.22 };
+interface Spot {
+  x: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+}
+/** Before the coffin under the house, where she kept the vigil. */
+const BY_THE_COFFIN: Spot = { x: -1.14, z: -11.9, yaw: Math.PI, pitch: 0.2 };
+/** In the front yard, looking towards the brick well. */
+const BY_THE_WELL: Spot = { x: -7.0, z: 29.5, yaw: -0.62, pitch: 0.12 };
+
+const wait = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000));
 
 /** R01–R05. Save each decision before presenting the next reveal. */
 export class DawnResolution {
@@ -19,6 +51,8 @@ export class DawnResolution {
     private readonly capture: () => SaveData,
     private readonly dawn: () => void,
     private readonly voice: VillageVoice | null = null,
+    private readonly groundAt: (x: number, z: number) => number = () => 0,
+    private readonly phone: DawnPhone | null = null,
   ) {
     this.progress = new ResolutionProgress(game.flags);
   }
@@ -33,6 +67,7 @@ export class DawnResolution {
     g.cutscene = true;
     g.threatActive = false;
     g.gated.holdStill = true;
+    g.gated.holdLook = true;
     g.stopInspecting();
     g.satchel.close();
     g.sketchbook?.close();
@@ -40,22 +75,16 @@ export class DawnResolution {
     document.exitPointerLock();
     await g.fade.to(1, 1.5);
     this.dawn();
-    g.player.teleport(new Vector3(0, 0, -1.6), 0);
-    g.player.pitch = 0;
+    // Place Sora safely above terrain in the sunlit front yard, facing Uncle Sok's stilt house & sunrise sky.
+    const dawnY = this.groundAt(0, 6.5) + 0.16;
+    g.player.teleport(new Vector3(0, dawnY, 6.5), Math.PI);
+    g.player.pitch = -0.05;
+    g.player.stabilizeCamera?.();
     await g.fade.to(0, 2);
     while (true) {
       const stage = p.stage;
       g.bus.emit("sequence:start", {
-        id:
-          stage === "dawn"
-            ? "R01"
-            : stage === "choice"
-              ? "R02"
-              : stage === "slip"
-                ? "R03"
-                : stage === "map"
-                  ? "R04"
-                  : "R05",
+        id: SEQUENCES[stage] ?? "R05",
       });
       if (stage === "dawn") {
         await this.view.show(
@@ -63,7 +92,7 @@ export class DawnResolution {
           [
             language === "km"
               ? "ភ្លៀងរាំងហើយ។ សំឡេងសត្វចាបយំរងំពេញវាលស្រែសើម។ ពូសុខដេកស្ងៀមក្រោមក្រណាត់ស។"
-              : "The rain has stopped. Birdsong carries across the wet fields. Sok lies still beneath the white cloth.",
+              : "The rain has stopped. Birds are singing across the wet fields. Uncle Sok lies still under the white cloth.",
           ],
           [language === "km" ? "រង់ចាំបងវុទ្ធី" : "Wait for Vuthy"],
         );
@@ -71,25 +100,29 @@ export class DawnResolution {
         this.view.hide();
         await g.fade.to(1, 1.2);
         await g.fade.to(0, 1.8);
-        await new Promise((done) => setTimeout(done, 2000));
+        await wait(1);
+        await this.say("E1-R01-WAIT");
+        await wait(0.6);
+      } else if (stage === "slip") {
+        this.sitByCoffin();
+        let reading = true;
+        // Time to find the fourth line before she says it, and nothing if she has folded it away.
+        await this.view.slip(() => {
+          void wait(1.6).then(() => (reading ? this.say("E1-R03-1") : undefined));
+        });
+        reading = false;
+        this.voice?.stop(true);
+      } else if (stage === "call") {
+        await this.call();
       } else if (stage === "choice") {
+        g.sketchbook?.restore(["SB-R-NAME"]);
         if (!g.flags.has("ep1.journal.shared")) {
-          if (this.voice) {
-            void this.voice.say("E1-R01-WAIT");
-          } else {
-            const line = VILLAGE_DIALOGUE["E1-R01-WAIT"];
-            void g.subtitles.say(
-              villageSpeakerName(line.speaker, language),
-              language === "km" ? line.km : line.text,
-              line.seconds,
-            );
-          }
+          this.sitByCoffin();
           const choice = await this.view.show(
             t("resolution.alone.title"),
             [t("resolution.alone.waiting"), t("resolution.alone.question")],
             [t("resolution.alone.leavePage"), t("resolution.alone.keep")],
           );
-          this.voice?.stop(true);
           p.choose(choice === 0);
           await this.persist();
           g.bus.emit("choice:made", {
@@ -108,33 +141,17 @@ export class DawnResolution {
           ],
           [t("resolution.alone.sit")],
         );
-      } else if (stage === "slip") {
-        g.player.teleport(new Vector3(2.7, 0, -1.4), Math.PI);
-        g.player.pitch = 0.25;
-        if (this.voice) {
-          void this.voice.say("E1-R03-1");
-        } else {
-          const line = VILLAGE_DIALOGUE["E1-R03-1"];
-          void g.subtitles.say(
-            villageSpeakerName(line.speaker, language),
-            language === "km" ? line.km : line.text,
-            line.seconds,
-          );
-        }
-        await this.view.slip();
-        this.voice?.stop(true);
+        // Out in the yard, the well before her, she understands what was done to her.
+        this.view.hide();
+        await g.fade.to(1, 0.7);
+        this.standAt(BY_THE_WELL);
+        await g.fade.to(0, 1);
+        await this.say("E1-R03-PLACE");
+        if (g.flags.get(CHANTHOU_FLAGS.appeased, false)) await this.say("E1-R03-LIKE-HER", 0.7);
+        await wait(1.4);
       } else if (stage === "map") {
-        g.sketchbook?.restore(["SB-08"]);
-        if (this.voice) {
-          void this.voice.say("E1-R04-MAP");
-        } else {
-          const line = VILLAGE_DIALOGUE["E1-R04-MAP"];
-          void g.subtitles.say(
-            villageSpeakerName(line.speaker, language),
-            language === "km" ? line.km : line.text,
-            line.seconds,
-          );
-        }
+        g.sketchbook?.restore(["SB-R-PLACE", "SB-08"]);
+        void this.say("E1-R04-MAP");
         await this.view.map();
         this.voice?.stop(true);
       } else if (stage === "title") {
@@ -150,6 +167,54 @@ export class DawnResolution {
       p.advance();
       await this.persist();
     }
+  }
+  /** The telephone rings upstairs. It is Vuthy, and he knows what she has only just read. */
+  private async call(): Promise<void> {
+    const g = this.game;
+    this.view.hide();
+    this.phone?.ring();
+    await wait(3.4);
+    await g.fade.to(1, 1);
+    const { feet, yaw, pitch } = AT_THE_PHONE;
+    g.player.teleport(feet.clone(), yaw);
+    g.player.pitch = pitch;
+    g.player.stabilizeCamera?.();
+    await wait(0.6);
+    this.phone?.lift();
+    try {
+      await g.fade.to(0, 1);
+      await this.say("E1-R03-CALL", 0.5);
+      await wait(0.3);
+      this.phone?.goDead();
+      await wait(1.6);
+      await this.say("E1-R03-KNEW");
+      await wait(0.8);
+      await g.fade.to(1, 1);
+    } finally {
+      this.phone?.hangUp();
+    }
+    this.sitByCoffin();
+    await g.fade.to(0, 1);
+  }
+  private sitByCoffin(): void {
+    this.standAt(BY_THE_COFFIN);
+  }
+  private standAt({ x, z, yaw, pitch }: Spot): void {
+    const player = this.game.player;
+    player.teleport(new Vector3(x, this.groundAt(x, z) + 0.16, z), yaw);
+    player.pitch = pitch;
+    player.stabilizeCamera?.();
+  }
+  /** Sora's line, voiced when there is sound, and always with its subtitle. */
+  private async say(id: VillageLineId, delaySeconds = 0): Promise<void> {
+    if (delaySeconds) await wait(delaySeconds);
+    if (this.voice) return this.voice.say(id);
+    const line = VILLAGE_DIALOGUE[id];
+    await this.game.subtitles.say(
+      villageSpeakerName(line.speaker, language),
+      language === "km" ? line.km : line.text,
+      line.seconds,
+    );
   }
   private async persist(): Promise<void> {
     await saveWithRetry(

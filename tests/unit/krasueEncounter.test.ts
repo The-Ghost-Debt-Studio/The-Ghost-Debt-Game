@@ -177,8 +177,8 @@ describe("Rice-Field KrasueEncounter integration", () => {
     expect(r.encounter.brain.position.y).toBeGreaterThan(
       atticRoofSurfaceY(r.encounter.brain.position.z),
     );
-    expect(r.encounter.banner).toContain("KRASUE OVER THE ROOF");
-    expect(r.encounter.banner).toContain("CLOSE LAMP (F)");
+    expect(r.encounter.banner).toContain("KRASUE ABOVE THE ROOF");
+    expect(r.encounter.banner).toContain("TURN OFF LAMP (F)");
     expect(r.encounter.banner).toContain("CROUCH");
 
     // Leaving the lamp open alerts her to blood-red hovering right outside the sloped rafters in
@@ -194,7 +194,7 @@ describe("Rice-Field KrasueEncounter integration", () => {
     // Closing the lamp alone still prompts Sora to crouch.
     r.lamp.state = "out";
     r.lamp.burning = false;
-    expect(r.encounter.banner).toContain("CROUCH TO HIDE (C)");
+    expect(r.encounter.banner).toContain("CROUCH (C) TO HIDE");
 
     // Crouching with the lamp closed switches banner to hold still and causes her to lose Sora & retreat!
     r.game.player.stance = "crouch";
@@ -205,6 +205,22 @@ describe("Rice-Field KrasueEncounter integration", () => {
     expect(r.encounter.danger).toBe(0);
     expect(r.game.player.jolt).not.toHaveBeenCalled();
     expect(r.game.player.stabilizeCamera).toHaveBeenCalled();
+    r.encounter.stop();
+  });
+
+  it("triggers the rooftop arrival jumpscare and summons Krasue even if she was drifting outside over the paddies", async () => {
+    const r = await rig();
+    r.encounter.summon(0);
+    r.tick(0.2);
+    expect(r.encounter.brain.rooftopMode).toBe(false);
+
+    r.game.player.feet.set(1.2, 4.8, -17.5);
+    r.game.camera.globalPosition.set(1.2, 6.4, -17.5);
+    r.tick(1.0);
+    expect(r.flagValues.get("ep1.attic.scareSeen")).toBe(true);
+    expect(r.encounter.brain.rooftopMode).toBe(true);
+    expect(r.villageAudio.playScare).toHaveBeenCalledWith("krasueAttack", expect.any(Vector3));
+    expect(r.game.atmosphere.scare).toHaveBeenCalled();
     r.encounter.stop();
   });
 
@@ -265,7 +281,7 @@ describe("Rice-Field KrasueEncounter integration", () => {
     r.lamp.state = "out";
     r.lamp.burning = false;
     r.game.player.stance = "crouch";
-    expect(r.encounter.banner).toContain("HOLD STILL IN THE DARK");
+    expect(r.encounter.banner).toContain("STAY STILL IN THE DARK");
     r.tick(2.8);
     expect(r.encounter.brain.state).toBe("retreating");
     expect(r.flagValues.get("ep1.krasue.barnCleared")).toBe(true);

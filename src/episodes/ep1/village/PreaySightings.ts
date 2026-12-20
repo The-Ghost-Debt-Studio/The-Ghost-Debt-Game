@@ -339,70 +339,34 @@ export class PreaySightings {
   }
 
   /**
-   * Pre-gate road blackout unseen terror (ZERO visible ghost model):
-   * After all roadside shop lights and the overhead transformer collapse into pitch-black
-   * vacuum, lightning cracks over an eerily EMPTY rain-lashed street while a cinema-mastered
-   * unseen banshee shriek & Khmer curse erupts out of the dark:
-   * "ទីបំផុត ជំនាន់ទីបួនមកដល់ហើយ… ឯងនឹងស្លាប់!"
+   * The road goes dark before the gate: nobody to see, and no shock. In the quiet after the
+   * last shop lamp dies, someone beside Sora's ear says her pet name as if she were expected:
+   * "Little Sora… you came home." She takes it for Mom. It is Chanthou, and the ending knows it.
    */
   roadBlackoutTerror(): void {
-    // Keep the ghost model strictly hidden — pure unseen psychological terror in the dark road.
     this.vanish();
     this.shown = true;
     const start = this.time;
-    const ahead = this.eye.add(this.forward.scale(10));
-    let struckPhrase2 = false;
-    let struckClimax = false;
-
-    // 0.00s: Cold breath & reverse-reverb pre-swell -> 0.56s crystal-clear Khmer curse in dead silent air!
-    // Play at clean studio headroom (1.08, never clipping) with zero SFX masking the spoken words.
+    let spoken = false;
+    let breathed = false;
     this.lights.wick = 0.04;
-    this.game.atmosphere.dim = 0.22;
-    this.lights.storm.strike();
-    this.game.atmosphere.scare();
-    this.game.player.jolt?.(0.32);
-    void this.voice?.say("E1-G09-ROAD-BLACKOUT", {
-      volume: 1.08,
-      interrupt: true,
-    });
+    this.game.atmosphere.dim = 0.2;
 
     this.run = (t) => {
       const since = t - start;
-
-      // Stark lightning exposure flashes over an eerily EMPTY dark street, synced to exact voice cues.
-      if (since >= 0.52 && since < 0.74) {
-        this.game.atmosphere.dim = 0.2 + 0.58 * Math.sin(((since - 0.52) / 0.22) * Math.PI);
-      } else if (since >= 2.9 && since < 3.14) {
-        this.game.atmosphere.dim = 0.16 + 0.76 * Math.sin(((since - 2.9) / 0.24) * Math.PI);
-      } else if (since >= 3.68 && since < 3.94) {
-        this.game.atmosphere.dim = 0.14 + 0.72 * Math.sin(((since - 3.68) / 0.26) * Math.PI);
-      } else if (since < 6.0) {
-        this.game.atmosphere.dim = since >= 2.9 ? 0.16 : 0.2;
+      // Long enough in the dark for the rain to be the only sound before the voice.
+      if (!spoken && since >= 1.5) {
+        spoken = true;
+        void this.voice?.say("E1-G09-ROAD-BLACKOUT", { volume: 1, interrupt: true });
       }
-
-      // 2.93s: Visual shock flash on "ឯងនឹងស្លាប់!" ("You will die!") — zero audio masking the voice!
-      if (!struckPhrase2 && since >= 2.93) {
-        struckPhrase2 = true;
-        this.lights.storm.strike();
-        this.game.atmosphere.scare();
-        this.game.player.jolt?.(0.42);
+      if (!breathed && since >= 4.3) {
+        breathed = true;
+        this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, 1, 0.4, 1.05, 0.9);
       }
-
-      // 3.70s: RIGHT AFTER "ឯងនឹងស្លាប់!" finishes, blend distant thunder + soft bowed Erhu + cold breath into the wail tail.
-      if (!struckClimax && since >= 3.7) {
-        struckClimax = true;
-        this.lights.storm.strike();
-        this.game.atmosphere.scare();
-        this.game.player.jolt?.(0.28);
-        this.villageAudio?.play("thunder", ahead, 0.6, 0.92);
-        this.villageAudio?.playLayer("erhu", 0.42);
-        this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, 1, 0.58, 0.62, 0.9);
-      }
-
-      if (since < 6.0) return false;
+      if (since < 5.6) return false;
       this.lights.storm.hold = null;
       this.lights.blackout(0.28);
-      // Let the ghost voice, wail tail, and Sora's relight gasp finish completely before Sora replies.
+      // She answers once the lamp is catching again.
       void this.voice?.say("E1-G09-ROAD-SORA", { delaySeconds: 0.95 });
       this.run = this.relight(0.08, 1.45, true);
       return false;
@@ -484,8 +448,7 @@ export class PreaySightings {
         landed++;
       }
       if (falling < fall.seconds + HUT_LAMP_LASTS) return false;
-      // Its fall is seen by the lamp's light; then, with a breath, that goes out too.
-      this.villageAudio?.play("ghostWhisper", held, 0.86);
+      // Its fall is seen by the lamp's light; then that goes out too.
       this.seatHutAftermath(at);
       void this.voice?.say("E1-G02-HUT", { delaySeconds: 1.4, yieldIfActive: true });
       return true;
@@ -527,7 +490,6 @@ export class PreaySightings {
     this.hutFlame?.setEnabled(this.hutLampLevel > 0.25);
   }
 
-  /** QA helper: immediately reveals the unseen aftermath props at the well or servants' hut. */
   /** The comb, once it lies at the foot of the hut's ladder. */
   get restingComb(): TransformNode | null {
     return this.combAtRest ? this.combProp : null;
@@ -541,28 +503,15 @@ export class PreaySightings {
     }
   }
 
-  /** Seats the carved comb and wet dark hair beside the Rig Well where she died. */
+  /**
+   * Nothing is left lying at the Neak Ta shrine any more: her comb waits in Yay Mey's camphor
+   * chest in the attic. The comb only appears in her hand while she is seen combing.
+   */
   private seatWellCombAftermath(): void {
     this.comb?.stop();
-    const cx = -8.52;
-    const cz = 33.76;
-    const baseY = this.groundAt(cx, cz);
-    const hit = this.game.scene.pickWithRay(
-      new Ray(new Vector3(cx, baseY + 1.2, cz), Vector3.Down(), 2.2),
-      (m) =>
-        m.isEnabled() &&
-        m.isVisible &&
-        !/hut_comb|hut_wet_hair|preay|well_rim_pickup/i.test(m.name),
-    );
-    const groundY = Math.max(baseY, hit?.pickedPoint?.y ?? -Infinity);
-    const rest = new Vector3(cx, groundY + 0.012, cz);
-    this.combProp.position.copyFrom(rest);
-    this.combProp.rotationQuaternion = null;
-    this.combProp.rotation.copyFrom(COMB_LIES);
-    this.combProp.setEnabled(true);
-    this.combAtRest = true;
-    this.hutHairTangle.position.set(rest.x - 0.06, rest.y - 0.006, rest.z + 0.09);
-    this.hutHairTangle.setEnabled(true);
+    this.combProp.setEnabled(false);
+    this.combAtRest = false;
+    this.hutHairTangle.setEnabled(false);
   }
 
   /** Where the comb comes to lie at the ladder's foot. */
@@ -577,16 +526,9 @@ export class PreaySightings {
     return new Vector3(cx, groundY + 0.011, cz);
   }
 
-  private seatHutAftermath(at: Vector3): void {
-    this.comb?.stop();
-    const rest = this.hutRest(at);
-    this.combProp.position.copyFrom(rest);
-    this.combProp.rotationQuaternion = null;
-    this.combProp.rotation.copyFrom(COMB_LIES);
-    this.combProp.setEnabled(true);
-    this.combAtRest = true;
-    this.hutHairTangle.position.set(rest.x, rest.y - 0.007, rest.z + 0.1);
-    this.hutHairTangle.setEnabled(true);
+  private seatHutAftermath(_at: Vector3): void {
+    // She keeps her comb; it is found later in the attic chest, not at the hut.
+    this.seatWellCombAftermath();
   }
 
   // ------------------------------------------------------------------ 4. covered walkway
@@ -622,7 +564,6 @@ export class PreaySightings {
     const notice = new Notice(seen, waits);
     this.villageAudio?.triggerVacuum(3, 0.12);
     this.villageAudio?.play("woodCreak", from, 0.9);
-    this.villageAudio?.play("ghostWhisper", from, 0.88);
 
     let called = 2.2;
     let leaves = -1;
@@ -645,7 +586,7 @@ export class PreaySightings {
           leaves = t + stays;
           // Uncanny sharp neck tilt + dry crack the moment she locks eyes with Sora
           this.preay.setHorror({ neckTilt: -0.26, hunch: 0.04, twitch: 0.35 });
-          this.villageAudio?.play("preayNeck", p, 0.85, 0.9);
+          this.villageAudio?.play("preayNeck", p, 1.15, 0.9);
           this.villageAudio?.playScare("apparition", p, this.eye, this.forward);
         } else if (notice.missed) {
           if (missing > 0.01) return false;
@@ -770,7 +711,7 @@ export class PreaySightings {
         lifted = true;
         this.preay.setHorror({ neckTilt: -0.32, hunch: 0.04 });
         this.villageAudio?.playScare("detected", spot);
-        this.villageAudio?.play("preayNeck", spot, 0.92);
+        this.villageAudio?.play("preayNeck", spot, 1.18);
       }
       const feet = this.game.player.feet;
       unseen = facing(this.forward, feet, spot) < 0.35 ? unseen + dt : 0;
@@ -792,7 +733,6 @@ export class PreaySightings {
     const start = this.time;
     this.setGhost(spot, spot.y, 0.34, 0.14);
     this.villageAudio?.triggerVacuum(1.9, 0.04);
-    this.villageAudio?.playNearEar("ghostWhisper", this.eye, this.forward, 1, 0.6, 0.98, 0.96);
     this.villageAudio?.play("bulbFlicker", this.eye, 1.0);
 
     let stoodAt = -1;
@@ -819,7 +759,7 @@ export class PreaySightings {
       this.preay.standStill(dt);
       this.lightGhost(easeBetween(0, strikes, there), 0.35);
       if (there < strikes) return false;
-      this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, -1, 0.55, 0.9);
+      this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, -1, 0.55, 1.15);
       this.strike(7.5);
       void this.voice?.say("E1-G06-FLASH", { interrupt: true, delaySeconds: 1.75 });
       return false;

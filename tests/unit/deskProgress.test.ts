@@ -72,6 +72,18 @@ describe("Sok's desk and Act III handover", () => {
     expect(p.update(1000, true, true, true)).toBeNull();
   });
 
+  it("in the village, holds the thread while she leads Sora to her things, then snaps", () => {
+    const { progress: p, flags } = investigate();
+    flags.set("ep1.village.puzzlesActive", true);
+    expect(p.update(0, true, true, true)).toBe("portrait");
+    // Not even the long timeout snaps it before Sora remembers her.
+    expect(p.update(PORTRAIT_TIMEOUT + 10, true, true, true)).toBeNull();
+    expect(flags.get("ep1.thread.broken", false)).toBe(false);
+    flags.set("ep1.chanthou.nameDiscovered", true);
+    expect(p.update(0.1, true, true, true)).toBe("snap");
+    expect(flags.get("ep1.thread.broken", false)).toBe(true);
+  });
+
   it("persists the timeout, pauses for menus, and waits for a safe CP4 position", () => {
     const { flags, inventory, progress: p } = investigate();
     p.update(0, true, true, true);

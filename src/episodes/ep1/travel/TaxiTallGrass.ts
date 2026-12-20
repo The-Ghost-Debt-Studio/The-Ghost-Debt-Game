@@ -3,12 +3,15 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import "@babylonjs/core/Meshes/thinInstanceMesh";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { Material } from "@babylonjs/core/Materials/material";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { BoundingInfo } from "@babylonjs/core/Culling/boundingInfo";
 import { seededRandom } from "@/audio/synth";
 import { FoliageWind } from "@/render/FoliageWind";
+import type { PlantPart } from "@/render/plantCopies";
 import type { WindState } from "@/render/wind";
+import { scannedClumpData } from "../act1/TallGrass";
 import { TAXI_FOREST_START, TAXI_GROUND_DROP, TAXI_PADDY_END, taxiRoadPoint } from "./taxiMotion";
 import type { TaxiPerfBudget } from "./taxiPerfBudget";
 
@@ -134,6 +137,8 @@ export class TaxiTallGrass {
     route: TransformNode,
     wind: WindState,
     budgetOrLow: GrassBudget | boolean,
+    /** The village's scanned grass clump; the drawn blades when absent. */
+    scanned: PlantPart | null = null,
   ) {
     const budget: GrassBudget =
       typeof budgetOrLow === "boolean"
@@ -157,15 +162,25 @@ export class TaxiTallGrass {
     mat.backFaceCulling = false;
     mat.twoSidedLighting = true;
     mat.maxSimultaneousLights = 5;
+    const scan = scanned?.material instanceof PBRMaterial ? scanned.material : null;
+    if (scan?.albedoTexture) {
+      // The village's tall grass: the scan's own photograph, cut out by its alpha.
+      mat.albedoTexture = scan.albedoTexture;
+      mat.bumpTexture = scan.bumpTexture;
+      mat.useAlphaFromAlbedoTexture = true;
+      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+      mat.alphaCutOff = 0.5;
+      mat.albedoColor.copyFrom(scan.albedoColor);
+      mat.roughness = 0.62;
+    }
     new FoliageWind(mat, wind, "grass", true);
     this.material = mat;
 
     const random = seededRandom(193309);
-    const shape = tropicalSwordClumpData(
-      seededRandom(193310),
-      budget.grassBlades,
-      budget.grassSegments,
-    );
+    const shape =
+      scan?.albedoTexture && scanned
+        ? scannedClumpData(scanned)
+        : tropicalSwordClumpData(seededRandom(193310), budget.grassBlades, budget.grassSegments);
     const buckets = new Map<number, ClumpPlacement[]>();
     const stepZ = budget.grassStepZ;
 
@@ -230,6 +245,8 @@ export class TaxiTallGrass {
       const mesh = new Mesh(`taxi_tall_grass_${idx}`, scene);
       shape.applyToMesh(mesh, false);
       mesh.material = mat;
+      // The scan keeps its glTF winding (see taxiForest.ts).
+      if (scan?.albedoTexture) mesh.sideOrientation = Material.ClockWiseSideOrientation;
       mesh.parent = route;
       mesh.isPickable = false;
       mesh.receiveShadows = budget.grassReceiveShadows;

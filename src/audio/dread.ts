@@ -78,27 +78,44 @@ export function hall(dry: Float32Array, rate: number, wet: number): Float32Array
   return out;
 }
 
-/** Breathy syllables, hard left or right, never quite words. */
+/** Short, ghostly echoing breathy syllables, never quite words. */
 export function whisper(rate: number, rand: () => number, seconds: number): Float32Array {
-  const raw = noise(Math.round(rate * seconds), rand);
+  const total = Math.max(1, Math.round(rate * seconds));
+  const bodySec = Math.max(0.18, seconds * 0.62);
+  const bodyLen = Math.min(total, Math.round(rate * bodySec));
+  const raw = noise(bodyLen, rand);
   const hiss = biquad(
     raw.slice(),
     rate,
     "bandpass",
-    Math.min(3800 + rand() * 1800, rate * 0.42),
-    1.4,
+    Math.min(3600 + rand() * 1600, rate * 0.42),
+    1.5,
   );
-  const vowelBase = 700 + rand() * 600;
-  const vowel = sweepBand(raw, rate, (t) => vowelBase + 400 * Math.sin(t * 9), 5);
-  const syllable = 5.5 + rand() * 3;
-  const out = new Float32Array(raw.length);
-  for (let i = 0; i < out.length; i++) {
+  const vowelBase = 680 + rand() * 540;
+  const vowel = sweepBand(raw, rate, (t) => vowelBase + 380 * Math.sin(t * 10), 5);
+  const syllable = 6.5 + rand() * 3;
+  const dry = new Float32Array(total);
+  for (let i = 0; i < bodyLen; i++) {
     const t = i / rate;
     const env =
-      Math.max(0, Math.sin(t * Math.PI * syllable)) ** 2 * Math.sin((t / seconds) * Math.PI);
-    out[i] = (hiss[i] * 0.8 + vowel[i] * 0.5) * env;
+      Math.max(0, Math.sin(t * Math.PI * syllable)) ** 2 * Math.sin((t / bodySec) * Math.PI);
+    dry[i] = (hiss[i] * 0.78 + vowel[i] * 0.54) * env;
   }
-  return out;
+  // Ghostly multi-tap dark echo + subtle cavernous hall tail
+  const echoSrc = biquad(dry.slice(), rate, "lowpass", 2800, 0.75);
+  const out = dry.slice();
+  for (const [delaySec, gain] of [
+    [0.105, 0.5],
+    [0.225, 0.32],
+    [0.365, 0.18],
+  ] as const) {
+    const off = Math.round(delaySec * rate);
+    for (let i = off; i < total; i++) out[i] += echoSrc[i - off] * gain;
+  }
+  const wet = hall(out, rate, 0.3);
+  const fadeOut = Math.min(total, Math.round(rate * 0.08));
+  for (let i = 0; i < fadeOut; i++) wet[total - 1 - i] *= i / fadeOut;
+  return wet;
 }
 
 /** Old boards taking weight: a slipping run of tiny impulses through a moving resonance. */

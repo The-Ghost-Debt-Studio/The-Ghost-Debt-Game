@@ -66,4 +66,9 @@ export class RitualProgress {
     this.inventory.remove("bronze_token");
     return "broken";
   }
+  /** Cancels an active ritual hold cleanly (used on instant in-place checkpoint retry). */
+  abort(): void {
+    this.active = false;
+    this.elapsed = 0;
+  }
 }

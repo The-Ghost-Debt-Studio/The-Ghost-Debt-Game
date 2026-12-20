@@ -57,52 +57,57 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   lamp: {
     category: "supplies",
     icon: ICONS.lamp,
-    usage: "Press F to light or snuff. Hold right mouse to raise and read the kerosene gauge.",
+    usage: "Press F to turn on or off. Hold right mouse to lift it and check the oil.",
   },
   matches: {
     category: "supplies",
     icon: ICONS.matches,
-    usage: "Used automatically when lighting the lamp (F) or renewing corner incense burners.",
+    usage: "Used automatically when you light the lamp (F) or relight corner incense.",
     stackable: true,
   },
   blessed_matches: {
     category: "supplies",
     icon: ICONS.blessedMatches,
-    usage: "Saved for lighting the final ritual burner once Sok’s bronze token is placed.",
+    usage: "Save these for lighting the final burner once you place Sok’s Bronze Token.",
     stackable: true,
   },
   oil: {
     category: "supplies",
     icon: ICONS.oil,
-    usage: "Refill the hurricane lamp here, with Left Click (Ep. 1), or with R (Ep. 2–3).",
+    usage: "Refill your oil lamp here, with Left Click (Ep. 1), or with R (Ep. 2–3).",
     stackable: true,
   },
   sketchbook: {
     category: "supplies",
     icon: ICONS.sketchbook,
-    usage: "Press Q anytime to review Sora’s drawings, objectives, and map notes.",
+    usage: "Press Q anytime to check Sora’s drawings, goals, clues, and maps.",
   },
   iron_crowbar: {
     category: "supplies",
     icon: ICONS.crowbar,
-    usage: "Use E on the nailed side-fence boards beside the chained farm gate.",
+    usage: "Press E on the nailed side-fence boards beside the chained farm gate.",
   },
   thorny_bamboo: {
     category: "supplies",
     icon: ICONS.bamboo,
-    usage: "Press E on an empty ward stake in the yard or by the barn to ward off the Krasue.",
+    usage: "Press E on an empty wooden post in the yard or by the barn to block the Krasue.",
   },
 
   // Episode 1 — Keys & Puzzle Items
   shed_key: {
     category: "keys",
     icon: ICONS.key,
-    usage: "Unlocks the padlocked wooden storage shed in the farmyard.",
+    usage: "Unlocks the wooden storage shed in the farm yard.",
   },
   barn_gate_key: {
     category: "keys",
     icon: ICONS.key,
-    usage: "Unlocks the iron padlock on the rice barn gate, in the east yard.",
+    usage: "Unlocks the iron padlock on the rice barn gate in the east yard.",
+  },
+  sok_study_key: {
+    category: "keys",
+    icon: ICONS.key,
+    usage: "Opens Uncle Sok’s study, on the left of the long back hallway.",
   },
   drawer_key: {
     category: "keys",
@@ -112,157 +117,160 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   brass_key_bow: {
     category: "keys",
     icon: ICONS.keyBow,
-    usage: "Collect all 3 brass fragments beneath the house and barn, then fit them in safety.",
+    usage:
+      "Find all 3 brass key pieces under the house and in the barn, then join them in a safe spot.",
   },
   brass_key_shaft: {
     category: "keys",
     icon: ICONS.keyShaft,
-    usage: "Collect all 3 brass fragments beneath the house and barn, then fit them in safety.",
+    usage:
+      "Find all 3 brass key pieces under the house and in the barn, then join them in a safe spot.",
   },
   brass_key_bit: {
     category: "keys",
     icon: ICONS.keyBit,
-    usage: "Collect all 3 brass fragments beneath the house and barn, then fit them in safety.",
+    usage:
+      "Find all 3 brass key pieces under the house and in the barn, then join them in a safe spot.",
   },
   brass_key: {
     category: "keys",
     icon: ICONS.key,
-    usage: "Unlocks the hidden iron chest beneath the loose floorboards in Sok’s room.",
+    usage: "Unlocks the hidden iron chest under the loose floor boards in Sok’s room.",
   },
   well_weight: {
     category: "keys",
     icon: ICONS.stone,
-    usage: "Attach to the back lever of the courtyard brick well’s bamboo sweep.",
+    usage: "Tie this heavy stone to the back end of the yard well pole.",
   },
   well_hook: {
     category: "keys",
     icon: ICONS.hook,
-    usage: "Tie to the front rope of the courtyard brick well to dredge what fell inside.",
+    usage: "Tie this iron hook to the well rope to pull up what fell inside.",
   },
   clock_pendulum: {
     category: "keys",
     icon: ICONS.pendulum,
-    usage: "Mount inside the stopped pendulum wall clock in the upstairs main hall.",
+    usage: "Put inside the stopped wall clock in the upstairs front room.",
   },
 
   // Episode 1 — Offerings & Relics
   incense: {
     category: "offerings",
     icon: ICONS.incense,
-    usage: "Place at a dying funeral corner burner (E) or arrange on the upstairs betel tray.",
+    usage: "Put in a dying corner burner (E) or place on the upstairs betel tray.",
   },
   betel_tray: {
     category: "offerings",
     icon: ICONS.tray,
-    usage: "Bring to the upstairs ancestral altar to lay out Mother’s betel offering.",
+    usage: "Bring to the upstairs family altar to set up Mother’s betel offering.",
   },
   betel: {
     category: "offerings",
     icon: ICONS.leaf,
-    usage: "Arrange on the betel tray at the upstairs ancestral altar using Mother’s drawing.",
+    usage: "Place on the betel tray at the upstairs altar using Mother’s drawing.",
   },
   areca: {
     category: "offerings",
     icon: ICONS.areca,
-    usage: "Arrange on the betel tray at the upstairs ancestral altar using Mother’s drawing.",
+    usage: "Place on the betel tray at the upstairs altar using Mother’s drawing.",
   },
   lime: {
     category: "offerings",
     icon: ICONS.limePot,
-    usage: "Arrange on the betel tray at the upstairs ancestral altar using Mother’s drawing.",
+    usage: "Place on the betel tray at the upstairs altar using Mother’s drawing.",
   },
   candle: {
     category: "offerings",
     icon: ICONS.candle,
-    usage: "Arrange on the betel tray at the upstairs ancestral altar using Mother’s drawing.",
+    usage: "Place on the betel tray at the upstairs altar using Mother’s drawing.",
   },
   well_water: {
     category: "offerings",
     icon: ICONS.bowl,
-    usage: "Offer at the Neak Ta shrine just inside the south gate, near the well.",
+    usage: "Cool water from the brick well. Check the monks’ note to see which shrine needs it.",
   },
   sacred_thread: {
     category: "offerings",
     icon: ICONS.thread,
-    usage: "Offer at the ancestral stupas, north-west, behind the house.",
+    usage:
+      "Plain white sai sin cotton thread from the kitchen house. Check the monks’ note to see which shrine needs it.",
   },
   ward_marigold: {
     category: "offerings",
     icon: ICONS.flower,
-    usage: "Set down on the ruined first house hearth behind the main home.",
+    usage:
+      "Fresh yellow flowers from the front yard. Check the monks’ note to see which shrine needs them.",
   },
   bronze_token: {
     category: "offerings",
     icon: ICONS.token,
-    usage: "Place in the main burner by the coffin, under the house, and strike a blessed match.",
+    usage: "Put this in the main burner by the coffin under the house, then light a blessed match.",
   },
 
   // Episode 1 — Papers & Keepsakes
   letters: {
     category: "notes",
     icon: ICONS.letter,
-    usage: "Yay Mey’s packet from Kampong Speu calling Sora home for the seventh-day vigil.",
+    usage: "Yay Mey’s letters from Kampong Speu calling Sora home for the seventh-night funeral.",
   },
   sok_journal: {
     category: "notes",
     icon: ICONS.pages,
-    usage: "Read again anytime to review Sok’s 1910 debt and the five seals.",
+    usage: "Read again anytime to check Sok’s 1910 promise and the five seals.",
   },
   sok_journal_b: {
     category: "notes",
     icon: ICONS.pages,
-    usage: "Read again anytime for clues to the three brass key pieces.",
+    usage: "Read again anytime for clues about the three brass key pieces.",
   },
   torn_drawing_half: {
     category: "notes",
     icon: ICONS.pages,
-    usage: "Part of Mother’s betel tray sketch: Right — areca nuts · Front — incense.",
+    usage: "Half of Mother’s betel tray sketch: Right — areca nuts · Front — incense.",
   },
   seal_map: {
     category: "notes",
     icon: ICONS.map,
-    usage: "Marks the river route to the remaining seals across the next nights.",
+    usage: "Shows the river places for the other seals on the next nights.",
   },
   folded_slip: {
     category: "notes",
     icon: ICONS.letter,
-    usage: "Sealed with red thread and wax until the first seal breaks at dawn.",
+    usage: "Tied shut with red thread and wax until the first seal breaks at dawn.",
   },
   tailor_slip: {
     category: "notes",
     icon: ICONS.pages,
     usage:
-      "A 1920 tailoring receipt from the roadside salon: Kanha’s white dress was altered for a much smaller girl marked «ច».",
+      "August 1920 receipt paid by Yay Mey: Kanha’s white silk dress was shortened 11 cm for a small servant girl marked «ច».",
   },
   white_silk_sash: {
     category: "offerings",
     icon: ICONS.thread,
     usage:
-      "Bring to the mossy paving stone beside the brick village well to leave a quiet offering for the unnamed girl.",
+      "After the first seal breaks before dawn, leave this wet white sash by the brick well and call her real name.",
   },
   yaymey_cabinet_key: {
     category: "keys",
     icon: ICONS.key,
-    usage:
-      "Unlocks the antique oxblood lacquer keepsake box on the carved cabinet in Yay Mey’s upstairs room.",
+    usage: "Unlocks the small red wooden box on the cabinet in Yay Mey’s upstairs room.",
   },
   household_tally: {
     category: "notes",
     icon: ICONS.pages,
-    usage:
-      "Read anytime to review Yay Mey’s 1920 household ledger, the loft dress-form note, and the 01:12 parlour clock clue.",
+    usage: "Read anytime: Yay Mey’s diary, eleven years of what she never told anyone.",
   },
   servant_hairpin: {
     category: "offerings",
     icon: ICONS.token,
     usage:
-      "Bring with the damp white silk sash to the brick village well curb to remember the girl who had no funeral.",
+      "After the first seal breaks before dawn, leave this hairpin with her wet sash by the brick well and call her real name.",
   },
   wooden_comb: {
     category: "offerings",
     icon: ICONS.planks,
     usage:
-      "Her carved wooden comb marked «ច». Lay it beside the brick village well with her silk sash to calm her anger.",
+      "Her carved wooden comb marked «ច». Leave it by the brick well with her silk sash before dawn and call her real name.",
   },
 
   // Episode 2 — Whispering Pagoda
@@ -275,72 +283,72 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   blessed_thread: {
     category: "offerings",
     icon: ICONS.thread,
-    usage: "Venerable Sophal’s warded white cotton thread. Keep it safe for the final night.",
+    usage: "Monk Sophal’s blessed white thread. Keep it safe for the final night.",
   },
   rice: {
     category: "offerings",
     icon: ICONS.bowl,
-    usage: "Leave portions at the family stupas inside the pagoda grounds.",
+    usage: "Leave rice at the family stupas inside the pagoda yard.",
     stackable: true,
   },
   lotus: {
     category: "offerings",
     icon: ICONS.lotus,
-    usage: "Place as an offering at Chea’s wife’s stupa.",
+    usage: "Leave this flower at Grandfather Chea’s wife’s stupa.",
   },
   water: {
     category: "offerings",
     icon: ICONS.bowl,
-    usage: "Pour as an offering at Chhun’s stupa.",
+    usage: "Pour this water as an offering at Chhun’s stupa.",
   },
   clay_bowl: {
     category: "supplies",
     icon: ICONS.bowl,
-    usage: "Press G to toss and distract the blind shrouded dead away from your path.",
+    usage: "Press G to throw a bowl and lead the blind ghosts away from you.",
     stackable: true,
   },
   family_record: {
     category: "notes",
     icon: ICONS.pages,
-    usage: "Documents Chea’s plea and the real cost behind the family land.",
+    usage: "Tells Grandfather Chea’s story and the real price of the family land.",
   },
   silver_betel_box: {
     category: "offerings",
     icon: ICONS.box,
-    usage: "The second seal. Carry it to the altar to break its hold.",
+    usage: "The second seal. Bring it to the altar to break its power.",
   },
   silver_inlay: {
     category: "offerings",
     icon: ICONS.token,
-    usage: "Remnant of the second broken seal. Keep it for the last night.",
+    usage: "Left behind after breaking the second seal. Keep it for the last night.",
   },
   clinic_photo: {
     category: "notes",
     icon: ICONS.photo,
-    usage: "A 1920 photograph of Uncle Sok and Sora’s mother outside Tonle Sap clinic.",
+    usage: "A 1920 photo of Uncle Sok and Sora’s mother outside the Tonle Sap clinic.",
   },
 
   // Episode 3 — Drowned Village
   clinic_supplies: {
     category: "supplies",
     icon: ICONS.planks,
-    usage: "Board up and tarp the two broken ward windows inside the flooded clinic.",
+    usage: "Nail boards and cloth over the two broken windows inside the flooded clinic.",
   },
   brass_fuse: {
     category: "supplies",
     icon: ICONS.fuse,
-    usage: "Fit into the drainage pump panel to lower the floodwater.",
+    usage: "Put into the water pump box to drain the floodwater.",
     stackable: true,
   },
   terracotta_jar: {
     category: "offerings",
     icon: ICONS.jar,
-    usage: "The third seal, still filled with earth from the 1910 shrine.",
+    usage: "The third seal, filled with dirt from the 1910 shrine.",
   },
   shrine_soil: {
     category: "offerings",
     icon: ICONS.jar,
-    usage: "Earth freed from the third seal. Keep it for the final night.",
+    usage: "Dirt freed from the third seal. Keep it for the final night.",
   },
   brass_compass: {
     category: "supplies",
@@ -350,7 +358,7 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   burnt_rubber: {
     category: "supplies",
     icon: ICONS.box,
-    usage: "Oilcloth-wrapped rubber evidence tied to the 1928 plantation.",
+    usage: "Wrapped piece of burnt rubber linked to the 1928 rubber farm.",
   },
   yellow_candle: {
     category: "supplies",
@@ -361,14 +369,14 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   crowbar: {
     category: "supplies",
     icon: ICONS.crowbar,
-    usage: "Pry off nailed boards and snap rusted hasps on locked clinic doors.",
+    usage: "Pull off nailed boards and break rusty locks on clinic doors.",
   },
 };
 
 const FALLBACK_META: SatchelItemMeta = {
   category: "supplies",
   icon: ICONS.box,
-  usage: "Carried inside Sora’s leather satchel.",
+  usage: "Carried inside Sora’s leather bag.",
 };
 
 export function itemMeta(id?: string): SatchelItemMeta {

@@ -1,4 +1,3 @@
-import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
@@ -11,7 +10,6 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateDisc } from "@babylonjs/core/Meshes/Builders/discBuilder";
-import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
@@ -27,7 +25,6 @@ import type { Game } from "@/core/Game";
 import { seededRandom } from "@/audio/synth";
 import type { VillageLights } from "../act1/VillageLights";
 import { wisp } from "../act1/FuneralRoom";
-import { ep1AudioUrls } from "../audio/VillageAudio";
 import { villageBrandTextureUrl } from "./VillageBrandLibrary";
 import {
   CLOTH,
@@ -60,8 +57,8 @@ const VASES = {
   hangs: 0.9,
   falls: 0.2,
 } as const;
-/** The monks' cup (s): it rattles, slides `reach` m across the table; then the cushion rises. */
-const CUP = { rattles: 0.9, slides: 1.1, rises: 2.3, reach: 0.2 } as const;
+/** The monks' cup (s): it rattles, slides across the table (MONKS); then the cushion rises. */
+const CUP = { rattles: 0.9, slides: 1.1, rises: 2.3 } as const;
 
 /**
  * Beat 3: the vigil's small wrong things, at the funeral under the house.
@@ -75,12 +72,11 @@ const CUP = { rattles: 0.9, slides: 1.1, rises: 2.3, reach: 0.2 } as const;
  *   huge and faint as she comes, sharper as she nears it; she stands there, then leans in,
  *   and the cloth bellies out towards Sora where her face is, breathing. Go near and the
  *   shadow draws back off it. Go round: nobody, the lamp, the grass.
- * - The loudspeakers lose their power with the bulb (POWER): the horns hum and fall
- *   quiet, and the bulb stays weak for the rest of the night. (No chant plays in Episode 1.)
+ * - The loudspeakers lose their power with the bulb (POWER): the funeral Smot chanting from
+ *   the courtyard horns sags and falls quiet, and the bulb stays weak for the rest of the night.
  */
 export class VigilWrongness {
   private time = 0;
-  private hum: StaticSound | null = null;
   private powerAt = -1;
   private threadMesh: Mesh | null = null;
   private threadBase: Float32Array | null = null;
@@ -100,7 +96,7 @@ export class VigilWrongness {
   } | null = null;
   /** A sound of the vigil's own (VillageHorrorDirector). */
   sound: (
-    kind: "woodCreak" | "panelTap" | "lockClick" | "ghostWhisper" | "doorPound",
+    kind: "woodCreak" | "panelTap" | "lockClick" | "doorPound" | "powerCut",
     at: Vector3,
     volume: number,
   ) => void = () => {};
@@ -219,21 +215,25 @@ export class VigilWrongness {
     }
     const dead = this.game.flags.get("ep1.haunt.speakers", false);
     if (dead) this.setBulb(POWER.level);
-    const audio = this.game.audio;
-    if (!audio) return;
-    const hum = await audio.load(ep1AudioUrls("amb_ep1_village_shop_buzz"));
-    if (hum)
-      this.hum = await audio.spatialSound("funeral_speakers_hum", hum, "sfx", SPEAKERS, {
-        loop: true,
-        minDistance: 6,
-        maxDistance: 60,
-        volume: 0,
-      });
   }
 
   /** The loudspeakers are dead for the night with the power. */
   get speakersDead(): boolean {
     return this.powerAt >= 0 || this.game.flags.get("ep1.haunt.speakers", false);
+  }
+
+  /**
+   * Power reaching the courtyard funeral horn loudspeakers (1 = live, fluttering down to 0
+   * over `POWER.sag` seconds as the generator fails, 0 = dead for the rest of the night).
+   */
+  get speakerPower(): number {
+    if (this.powerAt >= 0) {
+      const since = this.time - this.powerAt;
+      if (since >= POWER.sag) return 0;
+      const decay = Math.max(0, 1 - since / POWER.sag);
+      return Math.max(0, Math.min(1, decay * bulbSag(since)));
+    }
+    return this.game.flags.get("ep1.haunt.speakers", false) ? 0 : 1;
   }
 
   update(dt: number, sora: Vector3): void {
@@ -431,13 +431,14 @@ export class VigilWrongness {
     const shiver =
       easeBetween(0, 0.25, since) *
       (1 - easeBetween(rattles + slides, rattles + slides + 0.2, since));
-    this.cupNode.position.x = -CUP.reach * easeBetween(rattles, rattles + slides, since);
-    this.cupNode.position.y = 0.0022 * shiver * Math.abs(Math.sin(since * 31));
-    this.cupNode.position.z = 0.0016 * shiver * Math.sin(since * 47);
+    MONKS.cupSlide.scaleToRef(easeBetween(rattles, rattles + slides, since), this.cupNode.position);
     (this.steam.emitter as Vector3).x = MONKS.cup.x + this.cupNode.position.x;
-    if (since < rattles + slides && since >= this.cupTicks * 0.16) {
+    (this.steam.emitter as Vector3).z = MONKS.cup.z + this.cupNode.position.z;
+    this.cupNode.position.y = 0.0022 * shiver * Math.abs(Math.sin(since * 31));
+    this.cupNode.position.z += 0.0016 * shiver * Math.sin(since * 47);
+    if (since < rattles + slides && this.cupTicks < 3 && since >= this.cupTicks * 0.65) {
       this.cupTicks++;
-      this.sound("lockClick", MONKS.cup, 0.55 + 0.4 * shiver);
+      this.sound("panelTap", MONKS.cup, 0.24 + 0.12 * shiver);
     }
     if (since < rises) return;
     this.cupAt = -1;
@@ -447,37 +448,6 @@ export class VigilWrongness {
   }
 
   private cup(scene: Scene): void {
-    // Glazed off-white Khmer porcelain teacup & saucer with dark indigo hand-painted rim & glossy dark tea
-    const glazeBc = new Texture(
-      villageBrandTextureUrl("stoneware_bowl_bc"),
-      scene,
-      false,
-      true,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    const glazeN = new Texture(
-      villageBrandTextureUrl("stoneware_bowl_n"),
-      scene,
-      false,
-      true,
-      Texture.TRILINEAR_SAMPLINGMODE,
-    );
-    glazeN.level = 0.55;
-    const enamel = new PBRMaterial("M_monks_cup_enamel", scene);
-    enamel.albedoTexture = glazeBc;
-    enamel.bumpTexture = glazeN;
-    enamel.albedoColor = Color3.FromHexString("#d8d3c6").toLinearSpace();
-    enamel.roughness = 0.24;
-    enamel.clearCoat.isEnabled = true;
-    enamel.clearCoat.intensity = 0.65;
-    enamel.clearCoat.roughness = 0.12;
-    enamel.maxSimultaneousLights = 8;
-    const rim = new PBRMaterial("M_monks_cup_rim", scene);
-    rim.albedoColor = Color3.FromHexString("#16284c").toLinearSpace();
-    rim.roughness = 0.22;
-    rim.clearCoat.isEnabled = true;
-    rim.clearCoat.intensity = 0.6;
-    rim.maxSimultaneousLights = 8;
     const tea = new PBRMaterial("M_monks_cup_tea", scene);
     tea.albedoColor = Color3.FromHexString("#3a1b08").toLinearSpace();
     tea.roughness = 0.04;
@@ -486,96 +456,24 @@ export class VigilWrongness {
     tea.clearCoat.roughness = 0.04;
     tea.maxSimultaneousLights = 8;
     const at = MONKS.cup;
-    // Gracefully turned Khmer glazed porcelain saucer dish with sunken cup recess
-    const saucer = CreateLathe(
-      "monks_cup_saucer",
-      {
-        shape: [
-          new Vector3(0, 0.002, 0),
-          new Vector3(0.036, 0.002, 0),
-          new Vector3(0.039, 0.0, 0),
-          new Vector3(0.044, 0.004, 0),
-          new Vector3(0.068, 0.015, 0),
-          new Vector3(0.072, 0.018, 0),
-          new Vector3(0.066, 0.019, 0),
-          new Vector3(0.038, 0.007, 0),
-          new Vector3(0, 0.007, 0),
-        ],
-        tessellation: 36,
-        sideOrientation: Mesh.DOUBLESIDE,
-      },
-      scene,
-    );
-    saucer.position.set(at.x, at.y, at.z);
-    saucer.material = enamel;
-
-    // Gracefully turned glazed porcelain teacup with recessed foot ring, curved belly & flared lip
-    const body = CreateLathe(
-      "monks_cup",
-      {
-        shape: [
-          new Vector3(0, 0.008, 0),
-          new Vector3(0.022, 0.008, 0),
-          new Vector3(0.025, 0.005, 0),
-          new Vector3(0.028, 0.012, 0),
-          new Vector3(0.037, 0.036, 0),
-          new Vector3(0.04, 0.064, 0),
-          new Vector3(0.043, 0.077, 0),
-          new Vector3(0.04, 0.078, 0),
-          new Vector3(0.036, 0.062, 0),
-          new Vector3(0.032, 0.032, 0),
-          new Vector3(0.022, 0.014, 0),
-          new Vector3(0, 0.014, 0),
-        ],
-        tessellation: 36,
-        sideOrientation: Mesh.DOUBLESIDE,
-      },
-      scene,
-    );
-    body.position.set(at.x, at.y, at.z);
-    body.material = enamel;
-
-    // Fine hand-painted cobalt hairline band along the flared porcelain lip
-    const lip = CreateTorus(
-      "monks_cup_rim",
-      { diameter: 0.083, thickness: 0.0032, tessellation: 36 },
-      scene,
-    );
-    lip.position.set(at.x, at.y + 0.077, at.z);
-    lip.material = rim;
-
-    // Sculpted curved ergonomic porcelain ear handle (`CreateTube`)
-    const handlePts = [
-      new Vector3(at.x + 0.038, at.y + 0.062, at.z),
-      new Vector3(at.x + 0.056, at.y + 0.064, at.z),
-      new Vector3(at.x + 0.064, at.y + 0.052, at.z),
-      new Vector3(at.x + 0.058, at.y + 0.036, at.z),
-      new Vector3(at.x + 0.045, at.y + 0.026, at.z),
-      new Vector3(at.x + 0.034, at.y + 0.024, at.z),
-    ];
-    const handle = CreateTube(
-      "monks_cup_handle",
-      { path: handlePts, radius: 0.0042, tessellation: 10 },
-      scene,
-    );
-    handle.material = enamel;
-
+    // The cup and its saucer are one of the funeral's props (FuneralProps.ts).
+    const cup = scene.getMeshByName("monks_cup");
+    cup?.position.copyFrom(at);
     const surface = CreateDisc("monks_cup_tea", { radius: 0.037, tessellation: 28 }, scene);
     surface.rotation.x = Math.PI / 2;
     surface.position.set(at.x, at.y + 0.065, at.z);
     surface.material = tea;
     this.cupNode = new TransformNode("monks_cup_set", scene);
-    for (const m of [saucer, body, lip, handle, surface]) {
-      m.isPickable = false;
-      m.parent = this.cupNode;
-    }
-    if (this.game.flags.get("ep1.haunt.monks", false)) this.cupNode.position.x = -CUP.reach;
+    surface.isPickable = false;
+    for (const m of [cup, surface]) if (m) m.parent = this.cupNode;
+    if (this.game.flags.get("ep1.haunt.monks", false))
+      this.cupNode.position.copyFrom(MONKS.cupSlide);
   }
 
   private cupSteam(scene: Scene): ParticleSystem {
     const ps = new ParticleSystem("monks_cup_steam", 50, scene);
     ps.particleTexture = wisp(scene);
-    ps.emitter = MONKS.cup.add(new Vector3(0, 0.07, 0));
+    ps.emitter = MONKS.cup.add(this.cupNode.position).addInPlaceFromFloats(0, 0.07, 0);
     ps.minEmitBox.set(-0.025, 0, -0.025);
     ps.maxEmitBox.set(0.025, 0, 0.025);
     ps.direction1 = new Vector3(-0.04, 1, -0.04);
@@ -732,7 +630,6 @@ export class VigilWrongness {
     if (this.shadowAt >= 0) return;
     this.shadowAt = this.time;
     this.shadowRetreat = -1;
-    this.sound("ghostWhisper", new Vector3(CLOTH.x, 1.5, (CLOTH.z0 + CLOTH.z1) / 2), 0.9);
   }
 
   /** One of the vigil's smaller things is going on. */
@@ -1270,23 +1167,17 @@ export class VigilWrongness {
   }
 
   // ------------------------------------------------------------------ the power
-  /** The power sags: the horns hum, the bulb stays weak. */
+  /** The power sags: the hanging funeral bulb dims and the horn loudspeakers die out. */
   cutPower(): void {
     if (this.powerAt >= 0) return;
     this.powerAt = this.time;
-    const hum = this.hum;
-    if (hum) {
-      hum.volume = 0.32;
-      hum.play();
-      hum.setVolume(0, { duration: POWER.hum });
-    }
+    this.sound("powerCut", SPEAKERS, 0.56);
   }
 
   private stepPower(t: number): void {
     if (this.powerAt < 0) return;
     const since = t - this.powerAt;
     this.setBulb(bulbSag(since));
-    if (since > POWER.hum + 0.5) this.hum?.stop();
   }
 
   /** The bulb on a failing supply: dimmer, and redder as a tungsten filament runs cooler. */
@@ -1312,7 +1203,6 @@ export class VigilWrongness {
   /** Away from the funeral for good (dawn). */
   stop(): void {
     this.dropShadow();
-    this.hum?.stop();
     this.steam.stop();
   }
 }

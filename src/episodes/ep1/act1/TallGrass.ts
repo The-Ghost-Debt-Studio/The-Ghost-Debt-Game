@@ -80,7 +80,9 @@ export function grassClumpData(random: () => number, blades = 16, segments = 4):
 }
 
 /** The scanned clump as thin-instance geometry: white vertex colours, so instance tints show. */
-function scannedClumpData(part: Part): VertexData {
+export function scannedClumpData(
+  part: Pick<Part, "positions" | "normals" | "uvs" | "indices">,
+): VertexData {
   const data = new VertexData();
   data.positions = part.positions;
   data.normals = part.normals;

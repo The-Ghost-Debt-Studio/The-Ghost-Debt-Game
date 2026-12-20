@@ -8,6 +8,7 @@ import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { textureCompress } from "@gltf-transform/functions";
 import sharp from "sharp";
+import { stripTaxiRoadside } from "./strip-taxi-roadside.mjs";
 const requested = process.argv[2];
 if (requested && !["cabin", "roadside"].includes(requested))
   throw new Error("Expected cabin or roadside");
@@ -203,6 +204,7 @@ try {
     );
     gltf("uastc", work, work, "--slots", "normalTexture");
     gltf("meshopt", work, `public/assets/ep1/${name}.glb`);
+    if (kind === "roadside") stripTaxiRoadside(`public/assets/ep1/${name}.glb`);
   }
 } finally {
   rmSync(staging, { recursive: true, force: true });

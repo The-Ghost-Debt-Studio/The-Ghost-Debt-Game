@@ -3,10 +3,15 @@ import type { Game } from "@/core/Game";
 import { t, type StringKey } from "@/data/strings";
 import type { Inventory } from "@/systems/inventory/Inventory";
 import { SLOTS } from "../data/betel";
+import { CHANTHOU_FLAGS } from "../data/chanthouPuzzle";
 import { WARD_STATIONS, solvedWardCount } from "../data/villagePuzzles";
-import type { VillageAudio } from "../audio/VillageAudio";
 import type { VillageLights } from "./VillageLights";
-import { chestStage, chestUnfinished, type VillageUpkeepSnapshot } from "./villageObjectives";
+import {
+  chestStage,
+  chestUnfinished,
+  formatIncenseCountdown,
+  type VillageUpkeepSnapshot,
+} from "./villageObjectives";
 
 export interface ResolvedVillageHint {
   key: StringKey;
@@ -51,8 +56,26 @@ export function resolveVillageHint(
     yes("ep1.vigil.started") &&
     !yes("ep1.ritual.tokenPlaced") &&
     !yes("ep1.seal1.broken") &&
+    upkeep.vigilGhostActive
+  ) {
+    return {
+      key: items.has("incense") ? "guide.ep1.vigilGhostHeld" : "guide.ep1.vigilGhost",
+    };
+  }
+  if (
+    yes("ep1.vigil.started") &&
+    !yes("ep1.ritual.tokenPlaced") &&
+    !yes("ep1.seal1.broken") &&
     upkeep.incenseWarning >= 2
   ) {
+    if (upkeep.incenseSecondsLeft !== undefined && upkeep.incenseSecondsLeft > 0) {
+      return {
+        key: items.has("incense")
+          ? "guide.ep1.urgentIncenseHeldTimer"
+          : "guide.ep1.urgentIncenseTimer",
+        params: { time: formatIncenseCountdown(upkeep.incenseSecondsLeft) },
+      };
+    }
     return {
       key: items.has("incense") ? "guide.ep1.urgentIncenseHeld" : "guide.ep1.urgentIncense",
     };
@@ -70,7 +93,27 @@ export function resolveVillageHint(
   }
 
   if (yes("ep1.complete")) return { key: "guide.ep1.dawn" };
-  if (yes("ep1.seal1.broken")) return { key: "guide.ep1.dawn" };
+  if (yes("ep1.seal1.broken")) {
+    if (
+      yes("ep1.village.puzzlesActive") &&
+      !yes(CHANTHOU_FLAGS.appeased) &&
+      !yes("ep1.resolution.started")
+    ) {
+      if (!items.has("white_silk_sash") && !yes(CHANTHOU_FLAGS.washSashTaken)) {
+        return { key: "guide.ep1.washSash" };
+      }
+      if (!items.has("servant_hairpin")) {
+        if (!yes(CHANTHOU_FLAGS.loomShuttleSeen)) return { key: "guide.ep1.loomShuttle" };
+        if (!yes(CHANTHOU_FLAGS.loomWebCleared)) return { key: "guide.ep1.loomWeb" };
+        if (!yes(CHANTHOU_FLAGS.atticDummyTaken)) return { key: "guide.ep1.atticDummy" };
+      }
+      if (!items.has("wooden_comb") && !yes(CHANTHOU_FLAGS.atticComb)) {
+        return { key: "guide.ep1.atticTrunk" };
+      }
+      return { key: "guide.ep1.wellMemorial" };
+    }
+    return { key: "guide.ep1.dawn" };
+  }
 
   // Stage 1: Roadside village & chained farm gate
   if (
@@ -110,8 +153,23 @@ export function resolveVillageHint(
     return { key: barnLeft ? "guide.ep1.jarsBarn" : "guide.ep1.assembleKey" };
   }
 
-  // Stage 6b: his notes send her back to the coffin
-  if (yes("ep1.journalB.read")) return { key: "guide.ep1.coffin" };
+  // Stage 6b: his notes send her back to the coffin, where she leaves her bundle on the mat
+  // and leads Sora to her things.
+  if (yes("ep1.journalB.read")) {
+    if (
+      yes("ep1.portrait.awake") &&
+      yes("ep1.village.puzzlesActive") &&
+      !yes(CHANTHOU_FLAGS.nameDiscovered)
+    ) {
+      if (!yes(CHANTHOU_FLAGS.washSashTaken)) return { key: "guide.ep1.washSash" };
+      if (!yes(CHANTHOU_FLAGS.yaymeyBoxOpened)) return { key: "guide.ep1.yaymeyBox" };
+      if (!yes(CHANTHOU_FLAGS.loomShuttleSeen)) return { key: "guide.ep1.loomShuttle" };
+      if (!yes(CHANTHOU_FLAGS.loomWebCleared)) return { key: "guide.ep1.loomWeb" };
+      if (!yes(CHANTHOU_FLAGS.atticDummyTaken)) return { key: "guide.ep1.atticDummy" };
+      return { key: "guide.ep1.atticTrunk" };
+    }
+    return { key: "guide.ep1.coffin" };
+  }
 
   // Stage 5-6: Sok's locked desk. The hallway walker comes on the way to the altar key.
   if (yes("ep1.gramophone.heard")) {
@@ -176,6 +234,7 @@ export function resolveVillageHint(
       return { key: "guide.ep1.wellHaul" };
     }
     if (solvedWardCount(f) < WARD_STATIONS.length) {
+      if (!yes("ep1.clue.wardGuideRead")) return { key: "guide.ep1.wardNote" };
       if (!yes("ep1.puzzle.ward.neakta")) return { key: "guide.ep1.wardNeakta" };
       if (!yes("ep1.puzzle.ward.stupas"))
         return {
@@ -194,7 +253,7 @@ export function resolveVillageHint(
  * - Press `H` at any time to toggle a concise, location-specific hint for the current objective
  *   (no unsolicited auto-popup hint spam interrupting exploration).
  * - If a player ignores the dying corner incense during the midnight vigil, drives an eerie
- *   atmospheric reminder (flickering funeral lights + whisper) so doing nothing has felt weight.
+ *   atmospheric reminder (flickering funeral lights) so doing nothing has felt weight.
  */
 export class VillageHintGuide {
   private neglectSurgeTimer = 20;
@@ -203,7 +262,6 @@ export class VillageHintGuide {
   constructor(
     private readonly game: Game,
     private readonly lights: VillageLights,
-    private readonly villageAudio: VillageAudio | null,
     private readonly getUpkeep: () => VillageUpkeepSnapshot,
     /** May a hint be shown: when she asks with H, or (`idle`) unasked. */
     private readonly canTrigger: (idle: boolean) => boolean,
@@ -237,13 +295,13 @@ export class VillageHintGuide {
       this.game.flags.get("ep1.vigil.started", false) &&
       !this.game.flags.get("ep1.ritual.tokenPlaced", false) &&
       !this.game.flags.get("ep1.seal1.broken", false) &&
+      !upkeep.vigilGhostActive &&
       upkeep.incenseWarning >= 3;
     if (neglected) {
       this.neglectSurgeTimer -= dt;
       if (this.neglectSurgeTimer <= 0) {
         this.neglectSurgeTimer = NEGLECT_SURGE_INTERVAL;
         this.lights.flickerBurst(0.85);
-        this.villageAudio?.play("ghostWhisper", this.game.camera.globalPosition, 0.82);
         this.game.hints.show(
           this.game.inventory.has("incense") ? "note.vigilNeglectHeld" : "note.vigilNeglectSurge",
           8,

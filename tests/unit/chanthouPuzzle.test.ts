@@ -1,16 +1,24 @@
 import { existsSync } from "node:fs";
+import { ShaderLanguage } from "@babylonjs/core/Materials/shaderLanguage";
+import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { describe, expect, it } from "vitest";
 import { EventBus } from "@/core/EventBus";
 import { Flags } from "@/core/Flags";
 import { Inventory } from "@/systems/inventory/Inventory";
 import {
-  ATTIC_TRUNK_NOTE_DOC,
   CHANTHOU_FLAGS,
   ChanthouPuzzleProgress,
+  FUNERAL_SLIP_DOC,
   HOUSEHOLD_TALLY_DOC,
+  SHRINE_OFFERING_SLIP_DOC,
   TAILOR_SLIP_DOC,
+  TORN_DRAWING_DOC,
+  WELL_NAME_CHOICES,
+  chanthouStoryThreads,
+  hasAnyChanthouDiscovery,
 } from "@/episodes/ep1/data/chanthouPuzzle";
+import { WellAbyssPlugin } from "@/episodes/ep1/village/WellAbyss";
 import { ITEMS } from "@/episodes/ep1/data/items";
 import { EP1_SKETCHBOOK } from "@/episodes/ep1/data/sketchbook";
 import { WalkerBrain } from "@/episodes/ep1/act2/WalkerBrain";
@@ -39,18 +47,40 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
     return { flags, inventory, progress: new ChanthouPuzzleProgress(flags, inventory) };
   };
 
-  it("enforces lamp-out stealth in the Washing Room before awarding the sash and cabinet key", () => {
+  it("awards the wet silk sash and Yay Mey's brass key at the Funeral Room bundle beside Sok's coffin", () => {
     const { inventory, progress } = setup();
-    expect(progress.tryTakeWashSash(true)).toBe("lamp_lit_warning");
     expect(progress.washSashTaken).toBe(false);
     expect(inventory.has("white_silk_sash")).toBe(false);
     expect(inventory.has("yaymey_cabinet_key")).toBe(false);
 
-    expect(progress.tryTakeWashSash(false)).toBe("taken");
+    expect(progress.tryTakeWashSash(true)).toBe("taken");
     expect(progress.washSashTaken).toBe(true);
+    expect(progress.nameDiscovered).toBe(false);
     expect(inventory.has("white_silk_sash")).toBe(true);
     expect(inventory.has("yaymey_cabinet_key")).toBe(true);
     expect(progress.tryTakeWashSash(false)).toBe("already_taken");
+  });
+
+  it("remembers her once both halves («ចាន់…» and «…ធូ») and her comb are found, and validates well name choices", () => {
+    const { inventory, progress } = setup();
+    expect(progress.nameDiscovered).toBe(false);
+    progress.tryTakeWashSash(true);
+    expect(progress.nameDiscovered).toBe(false);
+
+    expect(progress.takeAtticHairpin()).toBe(true);
+    expect(progress.nameDiscovered).toBe(false);
+
+    // Her comb, a plain pickup from the camphor chest in the attic, brings the memory back.
+    expect(progress.takeAtticComb()).toBe(true);
+    expect(progress.atticCombTaken).toBe(true);
+    expect(inventory.has("wooden_comb")).toBe(true);
+    expect(progress.nameDiscovered).toBe(true);
+    expect(progress.takeAtticComb()).toBe(false);
+
+    expect(WELL_NAME_CHOICES.map((c) => c.id)).toEqual(["kanha", "channy", "chanthou"]);
+    expect(progress.trySpeakWellName("kanha")).toBe("wrong_kanha");
+    expect(progress.trySpeakWellName("channy")).toBe("wrong_other");
+    expect(progress.trySpeakWellName("chanthou")).toBe("correct");
   });
 
   it("unlocks Yay Mey's antique lacquer box only with the Washing Room brass key and awards supplies", () => {
@@ -61,6 +91,8 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
     progress.tryTakeWashSash(false);
     expect(progress.tryOpenYayMeyBox()).toBe("opened");
     expect(progress.yaymeyBoxOpened).toBe(true);
+    // Her burnt plea to the Neak Ta is folded inside the diary.
+    expect(progress.shrineSlipSeen).toBe(true);
     expect(inventory.has("yaymey_cabinet_key")).toBe(false);
     expect(inventory.has("household_tally")).toBe(true);
     expect(inventory.count("oil")).toBe(1);
@@ -100,22 +132,31 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
 
     expect(progress.takeAtticHairpin()).toBe(true);
     expect(inventory.has("servant_hairpin")).toBe(true);
+    expect(progress.canOfferAtWell).toBe(false);
+    expect(progress.tryOfferAtWell()).toBe("missing_comb");
+
+    expect(progress.takeAtticComb()).toBe(true);
     expect(progress.canOfferAtWell).toBe(true);
 
     expect(progress.tryOfferAtWell()).toBe("appeased");
     expect(flags.get(CHANTHOU_FLAGS.appeased, false)).toBe(true);
     expect(inventory.has("white_silk_sash")).toBe(false);
     expect(inventory.has("servant_hairpin")).toBe(false);
+    expect(inventory.has("wooden_comb")).toBe(false);
     expect(progress.tryOfferAtWell()).toBe("already_appeased");
   });
 
-  it("also allows completing the Wellside Memorial using the carved wooden comb + damp silk sash", () => {
+  it("blocks completing the Wellside Memorial until sash, hairpin, and comb are all collected", () => {
     const { inventory, progress } = setup();
     progress.tryTakeWashSash(false);
     inventory.add("wooden_comb");
+    expect(progress.canOfferAtWell).toBe(false);
+    expect(progress.tryOfferAtWell()).toBe("missing_keepsake");
+    expect(progress.takeAtticHairpin()).toBe(true);
     expect(progress.canOfferAtWell).toBe(true);
     expect(progress.tryOfferAtWell()).toBe("appeased");
     expect(inventory.has("wooden_comb")).toBe(false);
+    expect(inventory.has("servant_hairpin")).toBe(false);
   });
 
   it("tangibly softens Act II (WalkerBrain) and Act III (RoamerBrain) chase pressure when appeased", () => {
@@ -150,9 +191,68 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
     expect(calmRoamer.state).not.toBe("chasing");
   });
 
-  it("never reveals her full name in Episode 1 documents, items, or sketchbook entries", () => {
-    const text = [...TAILOR_SLIP_DOC, ...HOUSEHOLD_TALLY_DOC, ...ATTIC_TRUNK_NOTE_DOC]
-      .flatMap((p) => [p.title ?? "", p.khmer ?? "", p.text])
+  it("tracks the 5-pillar reconstruction and writes Chanthou (ចាន់ធូ) only once she is named at the well", () => {
+    const { flags, progress } = setup();
+    expect(hasAnyChanthouDiscovery(flags)).toBe(false);
+    expect(chanthouStoryThreads(flags).every((t) => !t.found)).toBe(true);
+
+    progress.takeTailorSlip();
+    expect(hasAnyChanthouDiscovery(flags)).toBe(true);
+    expect(chanthouStoryThreads(flags).find((t) => t.id === "dress")?.found).toBe(true);
+
+    expect(progress.markShrineSlipSeen()).toBe(true);
+    expect(progress.shrineSlipSeen).toBe(true);
+    expect(progress.markShrineSlipSeen()).toBe(false);
+    expect(chanthouStoryThreads(flags).find((t) => t.id === "deception")?.found).toBe(true);
+
+    flags.set("ep1.puzzle.well.hauled", true);
+    expect(chanthouStoryThreads(flags).find((t) => t.id === "well")?.found).toBe(true);
+
+    progress.takeAtticHairpin();
+    expect(chanthouStoryThreads(flags).find((t) => t.id === "erasure")?.found).toBe(true);
+
+    expect(progress.markStandoffSeen()).toBe(true);
+    expect(progress.standoffSeen).toBe(true);
+    expect(progress.markStandoffSeen()).toBe(false);
+    expect(chanthouStoryThreads(flags).find((t) => t.id === "fear")?.found).toBe(true);
+
+    // With only the attic half («…ធូ») and not the funeral room slip («ចាន់…»), full name stays unrevealed.
+    const partialThreads = chanthouStoryThreads(flags);
+    expect(partialThreads.every((t) => t.found)).toBe(true);
+    expect(partialThreads.map((t) => `${t.title} ${t.text}`).join(" ")).not.toMatch(
+      /Chanthou|ចាន់ធូ/i,
+    );
+
+    // With the funeral room half and her comb too, the notebook shows both halves but leaves
+    // joining them to the player.
+    progress.tryTakeWashSash(true);
+    progress.takeAtticComb();
+    expect(progress.nameDiscovered).toBe(true);
+    const halvesCopy = chanthouStoryThreads(flags)
+      .map((t) => `${t.title} ${t.text}`)
+      .join(" ");
+    expect(halvesCopy).toContain("«ចាន់…»");
+    expect(halvesCopy).toContain("«…ធូ»");
+    expect(halvesCopy).not.toMatch(/Chanthou|ចាន់ធូ/i);
+
+    // Only once she is named at the well does the notebook write Chanthou (ចាន់ធូ) in full.
+    flags.set("ep1.chanthou.appeased", true);
+    const fullCopy = chanthouStoryThreads(flags)
+      .map((t) => `${t.title} ${t.text}`)
+      .join(" ");
+    expect(fullCopy).toContain("Chanthou");
+    expect(fullCopy).toContain("ចាន់ធូ");
+  });
+
+  it("splits Chanthou's name cleanly across archival clues («ច» + «ចាន់…» + «…ធូ») without spoiling the full name in any single document", () => {
+    const docText = [
+      ...TAILOR_SLIP_DOC,
+      ...FUNERAL_SLIP_DOC,
+      ...HOUSEHOLD_TALLY_DOC,
+      ...SHRINE_OFFERING_SLIP_DOC,
+      ...TORN_DRAWING_DOC,
+    ]
+      .flatMap((p) => [p.title ?? "", p.titleKm ?? "", p.khmer ?? "", p.text, p.textKm ?? ""])
       .concat(
         [
           "tailor_slip",
@@ -161,16 +261,46 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
           "household_tally",
           "servant_hairpin",
           "wooden_comb",
+          "torn_drawing_half",
         ].flatMap((id) => [ITEMS[id]?.name ?? "", ITEMS[id]?.note ?? ""]),
       )
-      .concat(
-        EP1_SKETCHBOOK.entries
-          .filter((e) => /^SB-C\d+/.test(e.id))
-          .flatMap((e) => [e.text ?? "", e.khmer ?? ""]),
-      )
       .join(" ");
-    expect(text).not.toMatch(/Chanthou|ចាន់ធូ/i);
-    expect(text).toContain("ច");
+    expect(docText).not.toMatch(/Chanthou|ចាន់ធូ/i);
+    expect(FUNERAL_SLIP_DOC[0].text).toContain("ចាន់");
+    expect(ITEMS.servant_hairpin?.note).toContain("ធូ");
+    // The plea now lives in Yay Mey's red box with her diary, not behind the Neak Ta shrine.
+    expect(SHRINE_OFFERING_SLIP_DOC[0].title).toContain("Plea");
+    expect(HOUSEHOLD_TALLY_DOC.map((p) => p.text).join(" ")).toMatch(/camphor chest/);
+    expect(HOUSEHOLD_TALLY_DOC.map((p) => p.text).join(" ")).not.toMatch(/Neak Ta|guardian’s seat/);
+    expect(docText).toContain("ច");
+
+    // Sketchbook memorial entry (SB-C10, unlocked only upon naming her at the well) records her full name.
+    const memorialEntry = EP1_SKETCHBOOK.entries.find((e) => e.id === "SB-C10");
+    expect(memorialEntry?.text).toContain("Chanthou");
+    expect(memorialEntry?.khmer).toContain("ចាន់ធូ");
+  });
+
+  it("provides both WGSL and GLSL bottomless raytraced shaft shaders in WellAbyssPlugin", () => {
+    const fakeMat = {
+      pluginManager: { _addPlugin: () => {} },
+    } as unknown as PBRMaterial;
+    const wgsl = WellAbyssPlugin.prototype.getCustomCode.call(
+      fakeMat,
+      "fragment",
+      ShaderLanguage.WGSL,
+    );
+    const glsl = WellAbyssPlugin.prototype.getCustomCode.call(
+      fakeMat,
+      "fragment",
+      ShaderLanguage.GLSL,
+    );
+    expect(wgsl?.CUSTOM_FRAGMENT_DEFINITIONS).toContain("fn wellAbyssColor");
+    expect(wgsl?.CUSTOM_FRAGMENT_BEFORE_FOG).toContain("scene.vEyePosition.xyz");
+    expect(glsl?.CUSTOM_FRAGMENT_DEFINITIONS).toContain("vec3 wellAbyssColor");
+    expect(glsl?.CUSTOM_FRAGMENT_BEFORE_FOG).toContain("vEyePosition.xyz");
+    expect(
+      WellAbyssPlugin.prototype.getCustomCode.call(fakeMat, "vertex", ShaderLanguage.WGSL),
+    ).toBeNull();
   });
 
   it("ships all 39 PBR prop textures, the realistic well_memorial sketchbook plate, and all satchel WebPs", () => {

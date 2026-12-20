@@ -1,3 +1,5 @@
+import { LETTERS, grandmothersLetter, type Letter } from "@/episodes/ep1/data/letters";
+import { paperFace, paperSheet, paperWidth } from "@/ui/diegetic/paperProp";
 import type { Scene } from "@babylonjs/core/scene";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -47,18 +49,20 @@ export const INSPECT_PRESETS: Readonly<Record<string, InspectPreset>> = {
   blessed_matches: { yaw: -0.35, pitch: 0.28, targetSize: 2.05 },
   oil: { yaw: 0.25, pitch: 0.12, targetSize: 2.25 },
   sketchbook: { yaw: -0.28, pitch: 0.24, targetSize: 2.15 },
-  letters: { yaw: -0.22, pitch: 0.34, targetSize: 2.15 },
+  // Papers lying flat are tipped towards her (minus), or she would see their underside.
+  letters: { yaw: -0.12, pitch: -0.95, targetSize: 2.15 },
   sok_journal: { yaw: -0.18, pitch: 0.28, targetSize: 2.15 },
   sok_journal_b: { yaw: -0.18, pitch: 0.28, targetSize: 2.15 },
   family_record: { yaw: -0.18, pitch: 0.28, targetSize: 2.15 },
   torn_drawing_half: { yaw: 0.08, pitch: 0.12, targetSize: 2.2 },
   seal_map: { yaw: 0.05, pitch: 0.12, targetSize: 2.3 },
-  folded_slip: { yaw: -0.22, pitch: 0.28, targetSize: 2.0 },
+  folded_slip: { yaw: -0.22, pitch: -0.95, targetSize: 2.0 },
   bronze_token: { yaw: 0.16, pitch: 0.12, targetSize: 2.15 },
   clock_pendulum: { yaw: 0.2, pitch: 0.08, targetSize: 2.35 },
   shed_key: { yaw: 0.2, pitch: 0.18, targetSize: 2.1 },
   barn_gate_key: { yaw: 0.2, pitch: 0.18, targetSize: 2.2 },
   drawer_key: { yaw: 0.2, pitch: 0.18, targetSize: 2.1 },
+  sok_study_key: { yaw: 0.2, pitch: 0.18, targetSize: 2.1 },
   brass_key: { yaw: 0.2, pitch: 0.18, targetSize: 2.2 },
   brass_key_bow: { yaw: 0.2, pitch: 0.18, targetSize: 1.9 },
   brass_key_shaft: { yaw: 0.2, pitch: 0.18, targetSize: 1.9 },
@@ -218,15 +222,15 @@ class PropBuilder {
       case "letters":
         return this.buildLetters();
       case "sok_journal":
-        return this.buildJournal("sok_journal_a_bc");
+        return this.buildJournal(LETTERS.journalWall);
       case "sok_journal_b":
-        return this.buildJournal("sok_journal_b_bc");
+        return this.buildJournal(LETTERS.journalDesk);
       case "family_record":
         return this.buildJournal("old_document_real");
       case "torn_drawing_half":
-        return this.buildFlatPaper("kanha_torn_half_real", 0.21, 0.16, true);
+        return this.buildLetterSheet(LETTERS.tornDrawing, 0.21);
       case "seal_map":
-        return this.buildFlatPaper("sok_seal_map_bc", 0.25, 0.25, false, false, "sok_seal_map_n");
+        return this.buildFlatPaper("sok_seal_map_bc", 0.25, 0.1875, false, "sok_seal_map_n");
       case "folded_slip":
         return this.buildFoldedSlip();
       case "shed_key":
@@ -235,6 +239,8 @@ class PropBuilder {
         return this.buildKey("iron", 0.125);
       case "drawer_key":
         return this.buildKey("brass", 0.075);
+      case "sok_study_key":
+        return this.buildKey("iron", 0.1);
       case "brass_key":
         return this.buildKey("brass", 0.115);
       case "caretaker_key":
@@ -947,32 +953,37 @@ class PropBuilder {
       stamp,
       [Math.PI / 2, 0.06, 0],
     );
+    // Her last letter on top, under the twine.
+    const letter = paperSheet(this.scene, "insp_let_written", grandmothersLetter(), {
+      height: 0.108,
+      relief: 0.5,
+    });
+    this.add(
+      letter,
+      [-0.022, 0.0182, 0],
+      this.lampLit(letter.material as PBRMaterial),
+      [0, 0.05, 0],
+    );
     // Red twine wrap + knot
     this.add(
-      CreateBox("insp_let_twine_x", { width: 0.182, height: 0.024, depth: 0.004 }, this.scene),
-      [0, 0.008, 0],
+      CreateBox("insp_let_twine_x", { width: 0.182, height: 0.028, depth: 0.004 }, this.scene),
+      [0, 0.0085, 0],
       cord,
     );
     this.add(
-      CreateBox("insp_let_twine_z", { width: 0.004, height: 0.024, depth: 0.12 }, this.scene),
-      [0, 0.008, 0],
+      CreateBox("insp_let_twine_z", { width: 0.004, height: 0.028, depth: 0.12 }, this.scene),
+      [0, 0.0085, 0],
       cord,
     );
     this.add(
       CreateSphere("insp_let_knot", { diameter: 0.011, segments: 12 }, this.scene),
-      [0, 0.021, 0],
+      [0, 0.0235, 0],
       cord,
     );
   }
 
   /** Stacked handwritten pages of Uncle Sok's journal tied with hemp string. */
-  private buildJournal(pageTex: VillageBrandId): void {
-    const page = this.villageMat("jrn_page", pageTex, "paper_fiber_n", {
-      hex: "#dcd0b4",
-      roughness: 0.9,
-      bump: 0.65,
-      clamp: true,
-    });
+  private buildJournal(written: Letter | VillageBrandId): void {
     const back = this.villageMat("jrn_back", "old_document_real", "paper_fiber_n", {
       hex: "#c4b496",
       roughness: 0.94,
@@ -980,17 +991,29 @@ class PropBuilder {
       clamp: true,
     });
     const rope = this.ropeMat();
+    // Tied below the sketch on his own pages, as they are where she finds them.
+    const tieY = typeof written === "string" ? -0.03 : -0.083;
 
     this.add(
       CreateBox("insp_jrn_stack", { width: 0.165, height: 0.225, depth: 0.012 }, this.scene),
       [0, 0, 0],
       back,
     );
-    this.add(
-      CreatePlane("insp_jrn_front", { width: 0.16, height: 0.22 }, this.scene),
-      [0, 0, -0.0064],
-      page,
-    );
+    if (typeof written === "string") {
+      const page = this.villageMat("jrn_page", written, "paper_fiber_n", {
+        hex: "#dcd0b4",
+        roughness: 0.9,
+        bump: 0.65,
+        clamp: true,
+      });
+      this.add(
+        CreatePlane("insp_jrn_front", { width: 0.16, height: 0.22 }, this.scene),
+        [0, 0, -0.0064],
+        page,
+      );
+    } else {
+      this.addLetter(written, 0.218, [0, 0, -0.0064], 0.35);
+    }
     this.add(
       CreatePlane("insp_jrn_rear", { width: 0.16, height: 0.22 }, this.scene),
       [0, 0, 0.0064],
@@ -998,18 +1021,40 @@ class PropBuilder {
       [0, Math.PI, 0],
     );
     this.add(
-      CreateBox("insp_jrn_tie", { width: 0.17, height: 0.0045, depth: 0.016 }, this.scene),
-      [0, -0.03, 0],
+      CreateBox("insp_jrn_tie", { width: 0.17, height: 0.0045, depth: 0.0195 }, this.scene),
+      [0, tieY, -0.002],
       rope,
     );
   }
 
-  /** Flat printed/drawn paper artifact (Kanha's torn drawing, Sok's seal map, clinic photograph). */
+  /** A letter's own sheet, facing the viewer: the one she found and the one she reads. */
+  private addLetter(
+    letter: Letter,
+    height: number,
+    at: [number, number, number],
+    relief = 0.8,
+  ): Mesh {
+    const sheet = paperSheet(this.scene, "insp_letter", letter, { height, relief });
+    const face = this.lampLit(sheet.material as PBRMaterial);
+    return this.add(sheet, at, face, [-Math.PI / 2, 0, 0]);
+  }
+
+  /** Old paper under the bag's strong lamp: toned down so the pencil is not bleached out. */
+  private lampLit(face: PBRMaterial): PBRMaterial {
+    face.albedoColor = new Color3(0.68, 0.57, 0.39);
+    return face;
+  }
+
+  /** A single loose sheet, with the bare back of its paper. */
+  private buildLetterSheet(letter: Letter, height: number): void {
+    this.addLetter(letter, height, [0, 0, 0], 1.4);
+  }
+
+  /** Flat printed/drawn paper artifact (Sok's seal map, clinic photograph). */
   private buildFlatPaper(
     texId: VillageBrandId,
     width: number,
     height: number,
-    torn: boolean,
     photo = false,
     normalId?: VillageBrandId,
   ): void {
@@ -1037,19 +1082,6 @@ class PropBuilder {
       [0, 0, -depth * 0.58],
       front,
     );
-    if (torn) {
-      // Torn deckled strip along the left edge
-      this.add(
-        CreateBox(
-          "insp_sheet_tear",
-          { width: 0.012, height: height * 0.92, depth: depth * 0.9 },
-          this.scene,
-        ),
-        [-width * 0.5, 0, 0],
-        back,
-        [0, 0, 0.06],
-      );
-    }
   }
 
   /** Sok's wax-sealed folded slip bound with red cord. */
@@ -2033,13 +2065,6 @@ class PropBuilder {
 
   /** 1920 Kampong Speu tailor's alteration slip pinned to a folded white raw-silk hem swatch. */
   private buildTailorSlip(): void {
-    const slip = this.villageMat("ts_paper", "chanthou_tailor_slip_bc", "chanthou_tailor_slip_n", {
-      hex: "#eee4cf",
-      roughness: 0.88,
-      bump: 0.85,
-      clamp: true,
-      doubleSided: true,
-    });
     const silk = this.villageMat("ts_silk", "chanthou_silk_sash_bc", "chanthou_silk_sash_n", {
       hex: "#eae2d0",
       roughness: 0.64,
@@ -2050,19 +2075,10 @@ class PropBuilder {
     const steel = this.plainMat("ts_steel", "#b8bcc2", 0.24, 0.92);
     const bead = this.plainMat("ts_bead", "#7e1914", 0.14, 0.05);
 
+    this.addLetter(LETTERS.tailorSlip, 0.2, [0.012, 0, 0]);
     this.add(
-      CreateBox("insp_ts_base", { width: 0.17, height: 0.17, depth: 0.0028 }, this.scene),
-      [0.012, 0, 0.002],
-      slip,
-    );
-    this.add(
-      CreatePlane("insp_ts_front", { width: 0.17, height: 0.17 }, this.scene),
-      [0.012, 0, -0.0005],
-      slip,
-    );
-    this.add(
-      CreateBox("insp_ts_swatch", { width: 0.088, height: 0.105, depth: 0.008 }, this.scene),
-      [-0.068, -0.025, -0.004],
+      CreateBox("insp_ts_swatch", { width: 0.062, height: 0.05, depth: 0.006 }, this.scene),
+      [-0.078, 0.078, -0.006],
       silk,
       [0, 0, 0.14],
     );
@@ -2072,13 +2088,13 @@ class PropBuilder {
         { diameter: 0.0024, height: 0.055, tessellation: 10 },
         this.scene,
       ),
-      [-0.052, 0.054, -0.009],
+      [-0.062, 0.078, -0.011],
       steel,
       [0.2, 0.25, 1.15],
     );
     this.add(
       CreateSphere("insp_ts_bead", { diameter: 0.009, segments: 12 }, this.scene),
-      [-0.078, 0.064, -0.011],
+      [-0.087, 0.088, -0.013],
       bead,
     );
   }
@@ -2233,38 +2249,30 @@ class PropBuilder {
 
   /** Open 1920 household account book from Yay Mey's lacquered keepsake box. */
   private buildHouseholdTally(): void {
-    const pages = this.villageMat(
-      "ht_pages",
-      "chanthou_tally_ledger_bc",
-      "chanthou_tally_ledger_n",
-      {
-        hex: "#e8ddc4",
-        roughness: 0.88,
-        bump: 0.85,
-        clamp: true,
-        doubleSided: true,
-      },
-    );
+    const height = 0.16;
+    const width = paperWidth(height) * 2;
+    const pages = this.plainMat("ht_pages", "#c9b78f", 0.95, 0);
+    const face = this.lampLit(paperFace(this.scene, LETTERS.diary, { spread: true }));
     const cover = this.villageMat("ht_cover", "chanthou_lacquer_box_bc", "chanthou_lacquer_box_n", {
       hex: "#8a4236",
       roughness: 0.62,
       bump: 1.1,
     });
     this.add(
-      CreateBox("insp_ht_cov", { width: 0.236, height: 0.172, depth: 0.007 }, this.scene),
+      CreateBox(
+        "insp_ht_cov",
+        { width: width + 0.014, height: height + 0.012, depth: 0.007 },
+        this.scene,
+      ),
       [0, 0, 0.005],
       cover,
     );
     this.add(
-      CreateBox("insp_ht_blk", { width: 0.222, height: 0.16, depth: 0.008 }, this.scene),
+      CreateBox("insp_ht_blk", { width, height, depth: 0.008 }, this.scene),
       [0, 0, 0],
       pages,
     );
-    this.add(
-      CreatePlane("insp_ht_face", { width: 0.222, height: 0.16 }, this.scene),
-      [0, 0, -0.0046],
-      pages,
-    );
+    this.add(CreatePlane("insp_ht_face", { width, height }, this.scene), [0, 0, -0.0046], face);
   }
 
   /** Tarnished antique chased-silver Khmer lotus-bud hairpin (`ស្នៀតសក់`). */

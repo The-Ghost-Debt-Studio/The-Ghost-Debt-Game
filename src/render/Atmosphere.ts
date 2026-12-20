@@ -8,7 +8,9 @@ import { RawTexture3D } from "@babylonjs/core/Materials/Textures/rawTexture3D";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { ColorCurves } from "@babylonjs/core/Materials/colorCurves";
 import type { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
+import type { Observer } from "@babylonjs/core/Misc/observable";
 import { buildLut, lerpGrade, type GradeParams } from "./grade";
+import { DARK_VISION, type DarkVision } from "./DarkVision";
 import {
   decayScare,
   easeDim,
@@ -47,11 +49,18 @@ export class Atmosphere {
   private readonly curves: ColorCurves | null;
   private mode: GradeMode = "lut";
   /**
-   * Night sight: a faint, cool, unshadowed light around Sora that grows as her
-   * eyes adjust to the dark, so shapes within about 2 m show (Art Bible's
-   * darkness rule) while the rest of the room stays black.
+   * Night sight: a faint, unshadowed light that grows as Sora's eyes adjust to the
+   * dark, so shapes within a few metres show (Art Bible's darkness rule) while the
+   * rest stays black. It hangs a little above and behind her eyes, so what it shows
+   * is shaded the way the night sky shades things (tops catch it, undersides stay
+   * dark) rather than flat-lit like a torch held at the face. The colour, the lost
+   * detail and the grain of seeing in the dark come from {@link DarkVision}.
    */
   readonly nightSight: PointLight;
+  /** How far above Sora's eyes the night sight hangs, and how far behind them (m). */
+  nightSightLift = 0.6;
+  nightSightBack = 0.35;
+  private readonly follow: Observer<Scene>;
   /** Night sight at full adjustment in total darkness. */
   nightSightIntensity = 5;
   /** Minimum night-sight share (0–1) retained even with a lamp lit, for peripheral night vision. */
@@ -62,16 +71,33 @@ export class Atmosphere {
     private readonly main: DefaultRenderingPipeline,
     grade: GradeParams,
     camera: Camera,
+    /** The rods' view of low light (colour drained, softer, faint grain). */
+    readonly dark: DarkVision | null = null,
   ) {
     this.eye = new EyeAdaptation(this.baseExposure);
-    this.nightSight = new PointLight("night_sight", new Vector3(0, 0.1, 0), scene);
-    this.nightSight.parent = camera;
-    this.nightSight.diffuse = new Color3(0.55, 0.62, 0.75);
+    this.nightSight = new PointLight("night_sight", camera.globalPosition.clone(), scene);
+    // Near-neutral: the cold cast of night vision is the rods', added in DarkVision.
+    this.nightSight.diffuse = new Color3(0.64, 0.68, 0.74);
     this.nightSight.specular = Color3.Black();
     this.nightSight.range = 2.5;
     this.nightSight.intensity = 0;
     this.nightSight.renderPriority = 6;
     this.nightSight.shadowEnabled = false;
+    // Up in the world, not in the view: looking down must not swing it into the floor.
+    const forward = new Vector3();
+    const ahead = Vector3.Forward();
+    this.follow = scene.onBeforeRenderObservable.add(() => {
+      const at = camera.globalPosition;
+      camera.getDirectionToRef(ahead, forward);
+      forward.y = 0;
+      const flat = forward.length();
+      const back = flat > 1e-3 ? this.nightSightBack / flat : 0;
+      this.nightSight.position.set(
+        at.x - forward.x * back,
+        at.y + this.nightSightLift,
+        at.z - forward.z * back,
+      );
+    });
     this.curves = main.imageProcessing.colorCurves;
     this.lut = this.makeLut(grade);
     this.gradeMode = "lut";
@@ -147,6 +173,11 @@ export class Atmosphere {
     const darkness = Math.max(0, 1 - light);
     const sightWeight = Math.max(this.nightSightFloor, adjusted * darkness);
     this.nightSight.intensity = this.nightSightIntensity * sightWeight;
+    if (this.dark) {
+      this.dark.exposure = nextExposure;
+      this.dark.adapted = adjusted * darkness;
+      this.dark.noise = this.settings.grain ? DARK_VISION.noise : 0;
+    }
 
     const look = lookValues(this.mood, this.settings);
     if (Math.abs(ip.vignetteWeight - look.vignetteWeight) > 5e-4)
@@ -168,6 +199,7 @@ export class Atmosphere {
   }
 
   dispose(): void {
+    this.scene.onBeforeRenderObservable.remove(this.follow);
     this.nightSight.dispose();
     this.lut.dispose();
   }

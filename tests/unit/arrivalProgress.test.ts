@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Flags } from "@/core/Flags";
 import { ArrivalProgress } from "@/episodes/ep1/act1/ArrivalProgress";
 import { VigilProgress } from "@/episodes/ep1/act1/VigilProgress";
+import { seesVillageRoadOrShop } from "@/episodes/ep1/data/arrival";
 
 const reload = (flags: Flags) => {
   const restored = new Flags();
@@ -69,5 +70,30 @@ describe("phone arrival", () => {
     expect(vigil.ready(true, true)).toBe(false);
     flags.set("ep1.puzzle.clock.solved", true);
     expect(vigil.ready(true, true)).toBe(true);
+  });
+});
+
+describe("village arrival road/shop sight gate", () => {
+  const spawn = { x: 0, z: 42.6 };
+  const spawnYaw = Math.PI; // facing north (-Z) toward the locked gate
+
+  it("stays silent on first load before the camera rotates", () => {
+    expect(seesVillageRoadOrShop(spawn, spawnYaw, 0, spawnYaw)).toBe(false);
+    // Tiny jitter (< 14 deg) still does not trigger
+    expect(seesVillageRoadOrShop(spawn, spawnYaw + 0.1, 0, spawnYaw)).toBe(false);
+  });
+
+  it("triggers when Sora rotates around to look at the lit road or a roadside shop", () => {
+    // Turn south (+Z) toward the road and Noodle Shop (Shop 0)
+    expect(seesVillageRoadOrShop(spawn, 0, 0, spawnYaw)).toBe(true);
+    // Turn east-southeast toward Barber Shop (Shop 5 at 11.72, 45.42)
+    expect(seesVillageRoadOrShop(spawn, Math.PI * 0.44, 0, spawnYaw)).toBe(true);
+    // Turn west-southwest toward Dentist Shop (Shop 6 at -11.69, 44.48)
+    expect(seesVillageRoadOrShop(spawn, -Math.PI * 0.45, 0, spawnYaw)).toBe(true);
+  });
+
+  it("does not trigger while looking straight at the ground or sky", () => {
+    expect(seesVillageRoadOrShop(spawn, 0, 1.2, spawnYaw)).toBe(false);
+    expect(seesVillageRoadOrShop(spawn, 0, -1.2, spawnYaw)).toBe(false);
   });
 });

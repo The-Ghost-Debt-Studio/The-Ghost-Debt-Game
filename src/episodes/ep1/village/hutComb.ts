@@ -30,28 +30,7 @@ export function makeHutComb(asset: AssetContainer, rand: () => number): Transfor
   const held = new TransformNode("hut_comb_held", scene);
   held.parent = root;
   held.rotationQuaternion = FACE_UP_TO_HELD.clone();
-  asset.addAllToScene();
-  const map = (id: "comb_wood_bc" | "comb_wood_n") =>
-    new Texture(villageBrandTextureUrl(id), scene, false, false, Texture.TRILINEAR_SAMPLINGMODE);
-  const wood = new PBRMaterial("M_hut_comb_wood", scene);
-  wood.albedoTexture = map("comb_wood_bc");
-  wood.bumpTexture = map("comb_wood_n");
-  wood.albedoTexture.anisotropicFilteringLevel = 8;
-  wood.invertNormalMapX = true;
-  // Old teak, dark with years of hair oil.
-  wood.albedoColor = new Color3(0.62, 0.5, 0.4);
-  wood.roughness = 0.46;
-  wood.metallic = 0;
-  wood.maxSimultaneousLights = 8;
-  for (const node of asset.rootNodes) node.parent = held;
-  for (const mesh of asset.meshes) {
-    if (!mesh.getTotalVertices()) continue;
-    mesh.name = "hut_comb_wood";
-    mesh.material = wood;
-    mesh.isPickable = false;
-    mesh.metadata = { glowOnly: true };
-    mesh.receiveShadows = true;
-  }
+  dressComb(asset, held, "hut_comb_wood", "M_hut_comb_wood");
 
   // A few hairs still caught between the teeth, trailing away from them.
   const paths: Vector3[][] = [];
@@ -75,6 +54,48 @@ export function makeHutComb(asset: AssetContainer, rand: () => number): Transfor
   // Larger than a real one (18 cm): it has to be found on dark leaves from standing height.
   root.scaling.setAll(1.45);
   return root;
+}
+
+/**
+ * The same comb lying face up, its ច on top: the one Yay Mey kept in her camphor chest in the
+ * attic. No hair is caught in it; she kept it clean.
+ */
+export function makeLyingComb(asset: AssetContainer, name: string): TransformNode {
+  const root = new TransformNode(name, asset.scene);
+  dressComb(asset, root, `${name}_wood`, `M_${name}_wood`);
+  return root;
+}
+
+/** Adds the comb's glTF to the scene under `parent`, in its old teak with the letter cut in. */
+function dressComb(
+  asset: AssetContainer,
+  parent: TransformNode,
+  meshName: string,
+  materialName: string,
+): void {
+  const scene = asset.scene;
+  asset.addAllToScene();
+  const map = (id: "comb_wood_bc" | "comb_wood_n") =>
+    new Texture(villageBrandTextureUrl(id), scene, false, false, Texture.TRILINEAR_SAMPLINGMODE);
+  const wood = new PBRMaterial(materialName, scene);
+  wood.albedoTexture = map("comb_wood_bc");
+  wood.bumpTexture = map("comb_wood_n");
+  wood.albedoTexture.anisotropicFilteringLevel = 8;
+  wood.invertNormalMapX = true;
+  // Old teak, dark with years of hair oil.
+  wood.albedoColor = new Color3(0.62, 0.5, 0.4);
+  wood.roughness = 0.46;
+  wood.metallic = 0;
+  wood.maxSimultaneousLights = 8;
+  for (const node of asset.rootNodes) node.parent = parent;
+  for (const mesh of asset.meshes) {
+    if (!mesh.getTotalVertices()) continue;
+    mesh.name = meshName;
+    mesh.material = wood;
+    mesh.isPickable = false;
+    mesh.metadata = { glowOnly: true };
+    mesh.receiveShadows = true;
+  }
 }
 
 /** A thin, loose coil of long shed hair on the wet leaves at the foot of the hut's ladder. */

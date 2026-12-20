@@ -1,3 +1,5 @@
+import { grandmothersLetter } from "@/episodes/ep1/data/letters";
+import { paperSheet } from "@/ui/diegetic/paperProp";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -11,8 +13,7 @@ import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
-import { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { seededRandom } from "@/audio/synth";
@@ -338,13 +339,12 @@ export class StudioQuests {
   readIfAll(): void {
     if (this.lettersFound < 4 || this.flag(FLAG.read)) return;
     const game = this.game;
-    this.reader ??= new DocumentReader(
-      [{ title: t("letter.title"), text: t("letter.text") }],
-      t("letter.label"),
-    );
+    const letter = grandmothersLetter();
+    const reader = new DocumentReader(letter.pages, letter.label);
+    this.reader = reader;
     game.cutscene = true;
     game.gated.holdStill = true;
-    this.reader.show(0, () => {
+    reader.show(0, () => {
       game.cutscene = false;
       game.gated.holdStill = false;
       game.flags.set(FLAG.read, true);
@@ -390,6 +390,7 @@ export class StudioQuests {
 
   dispose(): void {
     this.abort.abort();
+    this.reader?.close();
     this.held?.dispose();
   }
 
@@ -648,106 +649,19 @@ export class StudioQuests {
     reach.isPickable = true;
   }
 
-  /** Three pages of thin airmail paper in Yay Mey's hand, lying where the draught left them. */
+  /** Her last letter's pages, lying where the draught left them, one on its face. */
   private buildLooseLetters(): void {
-    const rand = seededRandom(1932_43);
-    const tex = this.paint("T_quest_letter", 512, 640, (c) => {
-      c.fillStyle = "#e2d6bc";
-      c.fillRect(0, 0, 512, 640);
-      // Warm tea-aged paper edge vignette & fine rag fibers
-      const vig = c.createRadialGradient(256, 320, 120, 256, 320, 390);
-      vig.addColorStop(0, "rgba(246,238,218,0.22)");
-      vig.addColorStop(1, "rgba(130,104,72,0.34)");
-      c.fillStyle = vig;
-      c.fillRect(0, 0, 512, 640);
-      for (let i = 0; i < 900; i++) {
-        c.fillStyle = `rgba(92,70,44,${(0.03 + rand() * 0.07).toFixed(3)})`;
-        c.fillRect(rand() * 512, rand() * 640, 1 + rand() * 4, 1);
-      }
-      // Subtle French-Indochina red/blue airmail corner dashes
-      for (let x = 22; x < 490; x += 28) {
-        c.fillStyle = x % 56 === 22 ? "rgba(150,48,40,0.42)" : "rgba(42,68,128,0.4)";
-        c.fillRect(x, 12, 16, 5);
-        c.fillRect(x, 623, 16, 5);
-      }
-      // Faint ruled lines, and a hand in brown-black ink running along them.
-      c.strokeStyle = "rgba(110,132,162,0.28)";
-      c.lineWidth = 1;
-      for (let y = 70; y < 610; y += 26) {
-        c.beginPath();
-        c.moveTo(30, y);
-        c.lineTo(482, y);
-        c.stroke();
-      }
-      c.strokeStyle = "rgba(42,30,20,0.88)";
-      c.lineWidth = 1.7;
-      for (let y = 66; y < 596; y += 26) {
-        let x = 40 + rand() * 10;
-        const end = 470 - rand() * (y > 550 ? 300 : 40);
-        c.beginPath();
-        c.moveTo(x, y);
-        while (x < end) {
-          // Loops and hooks, as Khmer letters hang from their line.
-          const w = 6 + rand() * 9;
-          c.bezierCurveTo(
-            x + w * 0.3,
-            y - 9 - rand() * 6,
-            x + w * 0.8,
-            y + 4,
-            x + w,
-            y - rand() * 3,
-          );
-          x += w;
-          if (rand() < 0.12) {
-            x += 8;
-            c.moveTo(x, y);
-          }
-        }
-        c.stroke();
-      }
-      // Faint damp raindrop smudge & fold creases
-      const stain = c.createRadialGradient(388, 492, 6, 388, 492, 46);
-      stain.addColorStop(0, "rgba(74,56,42,0.16)");
-      stain.addColorStop(1, "rgba(74,56,42,0)");
-      c.fillStyle = stain;
-      c.fillRect(340, 444, 96, 96);
-      c.fillStyle = "rgba(0,0,0,0.08)";
-      c.fillRect(0, 212, 512, 3);
-      c.fillRect(0, 426, 512, 3);
-      c.fillStyle = "rgba(255,250,236,0.16)";
-      c.fillRect(0, 215, 512, 2);
-      c.fillRect(0, 429, 512, 2);
-    });
-    const paper = this.material("M_quest_letter", Color3.White(), 0.92, 0, tex);
-    paper.backFaceCulling = false;
+    const letter = grandmothersLetter();
     LOOSE_LETTERS.forEach(([x, y, turn], k) => {
       const id = QUEST_IDS.letters[k];
       const node = this.root(id, runtime(x, y, 0.002), turn);
-      // A sheet folded in three, half opened: two creases, the ends lifted.
-      const mesh = new Mesh(`quest_letter_${k}`, this.scene);
-      const positions: number[] = [];
-      const uvs: number[] = [];
-      const indices: number[] = [];
-      const nx = 6;
-      const nz = 12;
-      for (let j = 0; j <= nz; j++)
-        for (let i = 0; i <= nx; i++) {
-          const u = i / nx;
-          const v = j / nz;
-          const third = Math.abs(v - 0.5) > 1 / 6 ? (Math.abs(v - 0.5) - 1 / 6) * 0.11 : 0;
-          positions.push((u - 0.5) * 0.15, third + rand() * 0.0006, (v - 0.5) * 0.19);
-          uvs.push(u, v);
-          if (i < nx && j < nz) {
-            const a = j * (nx + 1) + i;
-            indices.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2);
-          }
-        }
-      const data = new VertexData();
-      const normals: number[] = [];
-      VertexData.ComputeNormals(positions, indices, normals);
-      Object.assign(data, { positions, indices, uvs, normals });
-      data.applyToMesh(mesh);
-      this.part(mesh, node, paper, Vector3.Zero());
+      const mesh = paperSheet(this.scene, `quest_letter_${k}`, letter, {
+        height: 0.19,
+        relief: 1.3,
+        sheet: k,
+        faceDown: k > 1,
+      });
+      this.part(mesh, node, mesh.material as PBRMaterial, Vector3.Zero());
       this.addContactShadow(node, 0.21, 0.25, 0.42);
       const reach = CreateBox(
         `quest_letter_reach_${k}`,

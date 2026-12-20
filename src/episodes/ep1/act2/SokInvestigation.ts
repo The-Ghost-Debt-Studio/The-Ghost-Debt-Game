@@ -1,19 +1,32 @@
+import { LETTERS } from "@/episodes/ep1/data/letters";
+import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { Game } from "@/core/Game";
-import { language } from "@/data/strings";
+import { language, t } from "@/data/strings";
 import { storyClock } from "@/ui/html/StoryUi";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { DocumentReader } from "@/ui/html/DocumentReader";
 import { GramophoneGovernor } from "./GramophoneGovernor";
+import { GramophonePuzzleScreen } from "./GramophonePuzzleScreen";
 import type { SokRoomModels } from "./SokRoomModels";
-import { JOURNAL_A, SOK_RECORDING } from "../data/investigation";
+import {
+  GRAMOPHONE_PASSWORD,
+  SOK_RECORDING,
+  SOK_WALL_CLUES,
+  checkGramophonePassword,
+} from "../data/investigation";
 import { SOK_RECORDING_LINES, villageSpeakerName } from "../data/villageDialogue";
 import { GramophoneAudio } from "../audio/GramophoneAudio";
+import type { VillageAudio } from "../audio/VillageAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
+
+/** The painted wood wall boards behind Uncle Sok's gramophone, as the house model names them. */
+const STUDY_BOARDS = "M_ep1_colonial_room_boards.001";
+const SOLVED_DIGITS = [...GRAMOPHONE_PASSWORD].map(Number) as [number, number, number, number];
 
 /** A2-03–05: journal discovery → supernatural record → sustained speed correction → key clue. */
 export class SokInvestigation {
   readonly governor: GramophoneGovernor;
-  readonly reader = new DocumentReader(JOURNAL_A);
+  readonly reader = new DocumentReader(LETTERS.journalWall.pages, LETTERS.journalWall.label);
   readonly audio = new GramophoneAudio();
   private readonly entries: string[] = [];
   private savingIn = -1;
@@ -22,19 +35,27 @@ export class SokInvestigation {
   private paragraphElapsed = 0;
   private paragraphAt = 0;
   private messagePlaying = false;
+  private puzzleScreen: GramophonePuzzleScreen | null = null;
+  private cipherDigits: [number, number, number, number] = [0, 0, 0, 0];
 
   constructor(
     private readonly game: Game,
     readonly models: SokRoomModels,
     private readonly saveProgress: () => Promise<unknown>,
     private readonly voice: VillageVoice | null = null,
+    private readonly villageAudio: VillageAudio | null = null,
   ) {
     this.governor = new GramophoneGovernor(game.flags);
+    if (this.governor.solved) this.cipherDigits = [...SOLVED_DIGITS];
+    models.setCipherState(this.cipherDigits, this.governor.solved);
     game.interaction.remove("interact_gramophone");
     game.interaction.add("interact_gramophone", models.gramophoneMeshes);
     if (!game.flags.get("ep1.journal.plankOpen", false))
       game.interaction.add("interact_sok_wall_plank", models.plank);
     game.interaction.add("interact_sok_journal", models.papers);
+    for (const clue of models.wallClues) {
+      game.interaction.add(`interact_sok_wall_clue_${clue.spec.index}`, [clue.mesh]);
+    }
     // The papers are behind the plank: until it is off, the aim must find the plank.
     const previousAllow = game.interaction.allow;
     game.interaction.allow = (id) =>
@@ -54,17 +75,18 @@ export class SokInvestigation {
       if (id === "interact_sok_journal") game.hints.show("hint.sokJournal", 4);
       if (id === "interact_gramophone")
         game.hints.show(this.started ? "hint.gramophoneInspect" : "note.gramophoneQuiet", 4);
+      if (id.startsWith("interact_sok_wall_clue_")) {
+        const idx = Number(id.slice("interact_sok_wall_clue_".length));
+        const spec = SOK_WALL_CLUES.find((c) => c.index === idx);
+        if (spec) game.hints.show("hint.sokWallClue", 4, { roman: spec.roman });
+      }
     });
     window.addEventListener("keydown", (event) => {
       if (!["ArrowLeft", "ArrowRight"].includes(event.code) || !this.tuning) return;
       event.preventDefault();
-      this.governor.adjust(event.code === "ArrowRight" ? 1 : -1);
-      this.savingIn = 0.45;
-      game.hints.show(
-        this.governor.clarity > 0.85 ? "hint.gramophoneClear" : "hint.gramophoneSpeed",
-        5,
-      );
+      this.adjustSpeed(event.code === "ArrowRight" ? 1 : -1);
     });
+    game.scene.onDisposeObservable.addOnce(() => this.closePuzzle());
   }
 
   get available(): boolean {
@@ -75,6 +97,9 @@ export class SokInvestigation {
   }
   get playingMessage(): boolean {
     return this.messagePlaying;
+  }
+  get puzzleOpen(): boolean {
+    return this.puzzleScreen !== null;
   }
   get tuning(): boolean {
     return (
@@ -137,16 +162,16 @@ export class SokInvestigation {
     }
     if (this.entries.length && !game.cutscene && !game.sketchbook?.isBusy) {
       const entry = this.entries.shift()!;
-      if (!game.sketchbook?.written.has(entry)) game.sketchbook?.write(entry);
+      if (!game.sketchbook?.written.has(entry)) game.sketchbook?.record(entry);
     }
-    this.audio.tune(this.governor.rpm, this.governor.clarity);
-    if (this.governor.update(dt, this.tuning)) {
-      game.hints.hide();
-      game.flags.set("ep1.clock", "01:15");
-      void this.saveProgress();
-      this.playMessage();
+    this.puzzleScreen?.update(dt);
+    const effectiveClarity = this.puzzleScreen ? this.puzzleScreen.clarity : this.governor.clarity;
+    this.audio.tune(this.governor.rpm, effectiveClarity);
+    // Keep keyboard/automated-test governor hold working when puzzle UI isn't open
+    if (!this.puzzleScreen && this.governor.update(dt, this.tuning)) {
+      this.finishGramophoneSolved();
     }
-    if (this.messagePlaying && !storyClock.paused) {
+    if (!this.puzzleScreen && this.messagePlaying && !storyClock.paused) {
       this.paragraphElapsed += dt;
       const elapsed =
         game.audio?.context.state === "running"
@@ -188,17 +213,205 @@ export class SokInvestigation {
         if (!this.started) this.awakening = 2.5;
         void this.saveProgress();
       });
+    } else if (id.startsWith("interact_sok_wall_clue_")) {
+      const idx = Number(id.slice("interact_sok_wall_clue_".length));
+      const spec = SOK_WALL_CLUES.find((c) => c.index === idx);
+      if (!spec) return;
+      const first = !game.flags.get(spec.flag, false);
+      game.flags.set(spec.flag, true);
+      game.hints.show(`note.sokWallClue${spec.index}` as const, 5.5);
+      if (first) void this.saveProgress();
     } else if (id === "interact_gramophone") {
       if (!game.flags.get("ep1.journal.found", false))
         return game.hints.show("note.gramophoneQuiet", 5);
       if (!this.started) return;
-      game.inspectObject(this.models.gramophone.position.add(new Vector3(0, 1.05, 0.1)), 0.6);
       if (this.governor.solved) {
+        game.inspectObject(this.models.gramophone.position.add(new Vector3(0, 1.05, 0.1)), 0.6);
         if (!this.messagePlaying) this.playMessage();
       } else {
         this.audio.start();
-        game.hints.show("hint.gramophoneSpeed", 12);
+        this.openPuzzle();
       }
+    }
+  }
+
+  private adjustSpeed(delta: number): void {
+    this.governor.adjust(delta);
+    this.savingIn = 0.45;
+    if (!this.puzzleScreen) {
+      this.game.hints.show(
+        this.governor.clarity > 0.85 ? "hint.gramophoneClear" : "hint.gramophoneSpeed",
+        5,
+      );
+    }
+  }
+
+  private finishGramophoneSolved(): void {
+    this.cipherDigits = [...SOLVED_DIGITS];
+    this.models.setCipherState(this.cipherDigits, true);
+    this.closePuzzle();
+    this.game.hints.hide();
+    this.game.flags.set("ep1.clock", "01:15");
+    void this.saveProgress();
+    this.playMessage();
+  }
+
+  private openPuzzle(): void {
+    if (this.puzzleScreen) return;
+    const g = this.game;
+    g.stopInspecting();
+    g.cutscene = true;
+    g.gated.holdStill = true;
+    g.gated.holdLook = true;
+    g.satchel.close();
+    g.sketchbook?.close();
+    g.input.clear();
+    g.hints.hide();
+
+    const clues = SOK_WALL_CLUES.map((c) => ({
+      roman: c.roman,
+      found: g.flags.get(c.flag, false),
+      text: t(`puzzle.gramophone.wallClue${c.index}` as const),
+    }));
+    const wall = g.scene.getMaterialByName(STUDY_BOARDS) as PBRMaterial | null;
+    let solved = false;
+
+    // Create the modal BEFORE releasing pointer lock so `Game.nothingOpen()` sees `.gp-screen` immediately.
+    this.puzzleScreen = new GramophonePuzzleScreen(g.scene.getEngine(), {
+      digits: this.cipherDigits,
+      clues,
+      wall,
+      show: (scene) => g.showCloseUp(scene),
+      onClick: () => {
+        if (this.villageAudio) {
+          this.villageAudio.play("lockClick", g.camera.globalPosition, 0.9);
+        } else {
+          this.playMechanicalClick("tick");
+        }
+      },
+      onTry: (digits) => {
+        const res = checkGramophonePassword(digits.join(""));
+        if (!res.solved) {
+          if (this.villageAudio) {
+            this.villageAudio.play("lockJam", g.camera.globalPosition, 0.95);
+          } else {
+            this.playMechanicalClick("error");
+          }
+          return {
+            ok: false,
+            message:
+              res.matchedCount > 0
+                ? t("puzzle.gramophone.wrongCode", { n: res.matchedCount })
+                : t("puzzle.gramophone.refuses"),
+          };
+        }
+        solved = true;
+        if (this.villageAudio) {
+          this.villageAudio.play("lockOpen", g.camera.globalPosition, 1.0);
+        } else {
+          this.playMechanicalClick("lock");
+        }
+        return { ok: true, message: "" };
+      },
+      onClose: (digits) => {
+        this.puzzleScreen = null;
+        this.cipherDigits = digits;
+        this.models.setCipherState(digits, solved || this.governor.solved);
+        g.cutscene = false;
+        g.gated.holdStill = false;
+        g.gated.holdLook = false;
+        if (solved && this.governor.solveNow()) {
+          g.inspectObject(this.models.gramophone.position.add(new Vector3(0, 1.05, 0.1)), 0.6);
+          this.finishGramophoneSolved();
+        }
+      },
+    });
+    document.exitPointerLock?.();
+  }
+
+  closePuzzle(): void {
+    this.puzzleScreen?.close();
+  }
+
+  /** Re-syncs gramophone audio, cipher UI, wall board, and governor to the restored checkpoint. */
+  resetForRetry(): void {
+    this.closePuzzle();
+    this.reader.close();
+    this.audio.stop();
+    this.messagePlaying = false;
+    this.paragraph = -1;
+    this.paragraphElapsed = 0;
+    this.awakening = -1;
+    this.savingIn = -1;
+    this.entries.length = 0;
+    this.governor.resetFromFlags();
+    this.cipherDigits = this.governor.solved ? [...SOLVED_DIGITS] : [0, 0, 0, 0];
+    this.models.setCipherState(this.cipherDigits, this.governor.solved);
+
+    const g = this.game;
+    const plankOpen = g.flags.get("ep1.journal.plankOpen", false);
+    g.interaction.remove("interact_sok_wall_plank");
+    if (!plankOpen) g.interaction.add("interact_sok_wall_plank", this.models.plank);
+    this.models.update(0, this.governor.rpm, false, plankOpen, true);
+
+    if (this.started && !g.flags.get("ep1.gramophone.heard", false) && !this.governor.solved) {
+      this.audio.start();
+    } else if (g.flags.get("ep1.journal.found", false) && !this.started) {
+      this.awakening = 2.5;
+    }
+  }
+
+  /** Crisp antique brass ratchet/detent sound directly via WebAudio for tactile feedback. */
+  private playMechanicalClick(kind: "crank" | "tick" | "needle" | "lock" | "error"): void {
+    const ctx = this.game.audio?.context;
+    if (!ctx || ctx.state !== "running") return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    if (kind === "crank") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.08);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    } else if (kind === "needle") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(280, now + 0.055);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    } else if (kind === "error") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(165, now);
+      osc.frequency.exponentialRampToValueAtTime(118, now + 0.14);
+      gain.gain.setValueAtTime(0.055, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    } else if (kind === "tick") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(620 + (this.governor.rpm - 60) * 14, now);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.04);
+    } else {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(660, now + 0.14);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.3);
     }
   }
 
@@ -232,7 +445,10 @@ export class SokInvestigation {
         game.flags.set("ep1.gramophone.heard", true);
         this.remember("SB-05");
         this.remember("SB-A2-05");
+        this.remember("SB-A2-VUTHY");
         game.stopInspecting();
+        // She says aloud what his last words mean, so the stakes of the night are plain.
+        void this.voice?.say("E1-A2-05-VUTHY", { delaySeconds: 1 });
         game.hints.show("note.deskKeyClue", 9);
         void this.saveProgress();
       }

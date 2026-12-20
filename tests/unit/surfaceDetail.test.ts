@@ -20,6 +20,9 @@ describe("surface detail", () => {
     keepSurfaceDetail(scene, "medium");
     const leaf = new PBRMaterial("leaf", scene);
     leaf.backFaceCulling = false;
+    const rice = new PBRMaterial("M_paddy_rice_full", scene);
+    rice.backFaceCulling = false;
+    rice.twoSidedLighting = true;
     const wood = new PBRMaterial("wood", scene);
     const texture = new Texture(null, scene);
     texture.uScale = 3;
@@ -29,6 +32,7 @@ describe("surface detail", () => {
     await new Promise<void>((resolve) => TimingTools.SetImmediate(resolve));
     scene.onBeforeRenderObservable.notifyObservers(scene);
     expect(leaf.twoSidedLighting).toBe(true);
+    expect(rice.twoSidedLighting).toBe(false);
     expect(wood.twoSidedLighting).toBe(false);
     expect(wood.enableSpecularAntiAliasing).toBe(true);
     expect(texture.anisotropicFilteringLevel).toBe(8);

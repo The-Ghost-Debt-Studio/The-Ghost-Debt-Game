@@ -37,7 +37,7 @@ export class CoffinEncounter {
     // inside, one at a time, slow and uneven, as from someone too tired to knock properly.
     // The lid bursting open is a fist pounding on wood from the inside.
     const [creak, thud, drag, pound, ...knocks] = await Promise.all([
-      audio.load(ep1AudioUrls("sfx_ep1_studio_creak_3")),
+      audio.load(ep1AudioUrls("sfx_ep1_house_wood_haunt_6")),
       audio.load(ep1AudioUrls("sfx_ep1_studio_door_close_2")),
       audio.load(ep1AudioUrls("sfx_ep1_studio_door_creak_1")),
       audio.load(ep1AudioUrls("sfx_ep1_door_pound_1")),

@@ -43,6 +43,15 @@ export interface SpatialOptions {
   maxDistance?: number;
   loop?: boolean;
   volume?: number;
+  /** Plays through this bus instead of the named one (a `muffledBus`). */
+  outBus?: AudioBus;
+}
+
+/** A bus of its own for one source in the world that walls can come between. */
+export interface MuffledBus {
+  bus: AudioBus;
+  /** 0 with nothing in the way, 1 behind a wall and a shut door. */
+  setWall(amount: number): void;
 }
 
 /**
@@ -506,9 +515,39 @@ export class AudioSystem {
     });
   }
 
+  /**
+   * A bus feeding `into` through a low-pass, for a source the player can walk away from
+   * into another room. Without the plain Web Audio graph walls only make it quieter.
+   */
+  async muffledBus(name: string, into: BusName): Promise<MuffledBus> {
+    const bus = await this.engine.createBusAsync(name, { outBus: this.buses[into] });
+    const out = (bus as unknown as { _outNode?: AudioNode | null })._outNode;
+    const target = (this.buses[into] as unknown as { _inNode?: AudioNode | null })._inNode;
+    const quieter = (amount: number) => 1 - 0.5 * amount;
+    if (!out || !target || typeof this.context.createBiquadFilter !== "function")
+      return { bus, setWall: (amount) => (bus.volume = quieter(amount)) };
+    const filter = this.context.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 18000;
+    const gain = this.context.createGain();
+    out.disconnect(target);
+    out.connect(filter).connect(gain).connect(target);
+    let last = 0;
+    return {
+      bus,
+      setWall: (amount) => {
+        if (Math.abs(amount - last) < 0.001) return;
+        last = amount;
+        const now = this.context.currentTime;
+        filter.frequency.setTargetAtTime(18000 * (700 / 18000) ** amount, now, 0.12);
+        gain.gain.setTargetAtTime(quieter(amount), now, 0.12);
+      },
+    };
+  }
+
   private spatialOptions(bus: BusName, position: Vector3, options: SpatialOptions) {
     return {
-      outBus: this.buses[bus],
+      outBus: options.outBus ?? this.buses[bus],
       spatialEnabled: true,
       spatialPanningModel: options.panning ?? PANNING[bus] ?? "equalpower",
       spatialPosition: position.clone(),

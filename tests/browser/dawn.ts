@@ -142,10 +142,11 @@ async function verify() {
       "neak_ta",
     ].filter((name) => game.scene.getTransformNodeByName(name)?.isEnabled());
     assert(!ghosts.length, `no ghost is about in the morning ${ghosts.join(" ")}`);
+    await click("Fold the note");
+    assert(flags.get("ep1.slip.read", false), "fourth name revealed before the choice");
     await click(shared ? "Leave him a page" : "Keep the journal");
     await wait(() => flags.has("ep1.journal.shared") && !saves.saving);
     assert(flags.get("ep1.journal.shared", !shared) === shared, "journal choice committed");
-    assert(!flags.get("ep1.slip.read", false), "slip reveal has not happened early");
     const a = document.createElement("a");
     a.href = `?continue&case=choice-reload&choice=${shared ? "share" : "keep"}`;
     a.textContent = "Reload journal choice";
@@ -159,9 +160,7 @@ async function verify() {
     "saved choice restored without asking again",
   );
   if (which !== "complete") {
-    await click("Sit down by the coffin");
-    await click("Unfold the map");
-    assert(flags.get("ep1.slip.read", false), "fourth name revealed");
+    await click("Open the map");
     await click("Close the map");
     assert(
       flags.get<number>("series.night", 0) === 3 && flags.get("ep1.map.pagoda", false),
@@ -177,9 +176,9 @@ async function verify() {
       }
       return original(slot, data);
     };
-    await click("Open the sketchbook");
-    await click("Retry save");
-    await click("View credits");
+    await click("Open the notebook");
+    await click("Try saving again");
+    await click("See credits");
     assert(failed, "completion save failure recovered through retry");
   }
   await wait(() => flags.get("ep1.complete", false) && !saves.saving);
@@ -197,9 +196,9 @@ async function verify() {
     "portable completion save keeps journal branch",
   );
   await click("Episode summary");
-  await click("View credits");
+  await click("See credits");
   assert(flags.get<number>("series.respect", 0) === 3, "revisiting summary cannot award again");
-  report("DAWN → CHOICE → RELOAD → REVEALS → SAVE RETRY → SUMMARY → CREDITS PASSED");
+  report("DAWN → NOTE → CALL → CHOICE → RELOAD → MAP → SAVE RETRY → SUMMARY → CREDITS PASSED");
   const a = document.createElement("a");
   a.href = `?continue&case=complete&choice=${shared ? "share" : "keep"}`;
   a.textContent = "Reload completed episode";

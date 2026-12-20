@@ -5,6 +5,7 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TurnedWork, type Turn } from "@/shared/TurnedWork";
 import type { Surface } from "./FuneralTextures";
 import { keepFaces, pieces, type LevelParts } from "./LevelParts";
+import { addPorcelainTeacup, addPorcelainTeapot } from "../shared/PorcelainTeaSet";
 
 /**
  * The road shops' props, remade before the statics are merged (the user, Dec 11, 2026):
@@ -211,175 +212,11 @@ function brewShopTea(parts: LevelParts): void {
     const away = potAt.subtract(mid);
     away.y = 0;
     const heading = Math.atan2(away.z, away.x) + 0.5;
-    teapot(bench, china, cane, wire, potAt, heading, TEA_TRAYS.indexOf(tray));
-    cups.forEach((c, k) => teacup(bench, china!, tea!, c, k));
+    const mats = { china, cane, wire, tea };
+    addPorcelainTeapot(bench, mats, potAt, heading, TEA_TRAYS.indexOf(tray));
+    cups.forEach((c, k) => addPorcelainTeacup(bench, mats, c, k));
   }
   bench.build("sp_tea");
-}
-
-/**
- * A glazed porcelain teapot, its spout along `heading` (radians from +x toward +z): a round
- * body on a foot ring, a gallery the lid drops into, a curved spout grown out of the belly,
- * two loops on the shoulder for a cane-bound bail handle.
- */
-function teapot(
-  bench: Bench,
-  china: PBRMaterial,
-  cane: PBRMaterial,
-  wire: PBRMaterial,
-  at: Vector3,
-  heading: number,
-  seed: number,
-): void {
-  const piece = new Bench(bench.parts);
-  const body = piece.on(china);
-  // v: 0 at the lid's seat, 1 at the foot (the map's bands sit under the shoulder and above
-  // the foot, the scroll round the belly).
-  const outside: Turn[] = [
-    [0, 0.002, 1],
-    [0.03, 0.002, 1],
-    [0.031, 0.0, 0.99],
-    [0.035, 0.0, 0.98],
-    [0.037, 0.006, 0.96],
-    [0.034, 0.009, 0.94],
-    [0.045, 0.014, 0.88],
-    [0.058, 0.026, 0.76],
-    [0.066, 0.042, 0.6],
-    [0.068, 0.056, 0.47],
-    [0.065, 0.071, 0.34],
-    [0.056, 0.086, 0.21],
-    [0.045, 0.096, 0.12],
-    [0.04, 0.101, 0.06],
-    [0.0405, 0.106, 0.02],
-    [0.038, 0.108, 0.0],
-    [0.0345, 0.106, 0.0],
-    [0.034, 0.098, 0.03],
-    [0.05, 0.088, 0.05],
-    [0.056, 0.05, 0.06],
-    [0.03, 0.014, 0.07],
-    [0, 0.012, 0.07],
-  ];
-  spin(body, outside, Vector3.Zero(), Vector3.Up(), {
-    segments: 56,
-    repeats: 1,
-    // Thrown by hand: never quite round.
-    swell: (round, y) => 0.0012 * Math.sin(round * Math.PI * 4 + seed) * Math.min(1, y / 0.05),
-  });
-  // The lid: a flange that drops into the gallery, a low dome, a bud knob with a steam hole.
-  spin(
-    body,
-    [
-      [0.031, 0.094, 0.16],
-      [0.033, 0.106, 0.155],
-      [0.0405, 0.108, 0.15],
-      [0.041, 0.111, 0.145],
-      [0.034, 0.118, 0.13],
-      [0.022, 0.125, 0.11],
-      [0.012, 0.128, 0.095],
-      [0.01, 0.131, 0.09],
-      [0.013, 0.137, 0.085],
-      [0.011, 0.144, 0.08],
-      [0.005, 0.148, 0.075],
-      [0, 0.149, 0.07],
-    ],
-    Vector3.Zero(),
-    Vector3.Up(),
-    { segments: 40, repeats: 1 },
-  );
-  // The spout, grown from a swelling on the belly, curving up and out to a cut lip.
-  const spout = [
-    v3(0.048, 0.03, 0),
-    v3(0.072, 0.05, 0),
-    v3(0.094, 0.082, 0),
-    v3(0.108, 0.112, 0),
-    v3(0.118, 0.124, 0),
-  ];
-  body.rod(spout, (t) => 0.0145 - t * 0.0085, 2.2, 14);
-  body.ball(
-    v3(0.058, 0.043, 0),
-    v3(0.024, 0.022, 0.02),
-    v3(0.6, 0.8, 0),
-    10,
-    14,
-    () => 1,
-    [0, 0.02, 1, 0.04],
-  );
-  spin(
-    body,
-    [
-      [0.006, 0, 0.03],
-      [0.0072, 0.004, 0.02],
-      [0.0055, 0.004, 0.02],
-    ],
-    v3(0.118, 0.124, 0),
-    v3(0.65, 0.76, 0),
-    { segments: 14, repeats: 1 },
-  );
-  // Two loops on the shoulder, side to side, and the bail through them.
-  for (const side of [-1, 1]) {
-    body.rod(
-      [v3(-0.006, 0.088, side * 0.05), v3(0, 0.104, side * 0.052), v3(0.006, 0.088, side * 0.05)],
-      0.0042,
-      1,
-      8,
-    );
-    piece
-      .on(wire)
-      .rod(
-        [v3(0, 0.096, side * 0.05), v3(0, 0.108, side * 0.06), v3(0, 0.13, side * 0.06)],
-        0.0018,
-        0.3,
-        6,
-      );
-  }
-  const arc: Vector3[] = [];
-  for (let k = 0; k <= 10; k++) {
-    const a = (k / 10) * Math.PI;
-    arc.push(v3(0, 0.13 + Math.sin(a) * 0.075, Math.cos(a) * 0.06));
-  }
-  piece.on(cane).rod(arc, 0.0052, 0.02, 10);
-  const turn = Quaternion.RotationAxis(Vector3.Up(), -heading);
-  piece.place(
-    (p) => p.applyRotationQuaternion(turn).addInPlace(at),
-    (n) => n.applyRotationQuaternion(turn),
-  );
-  piece.into(bench);
-}
-
-/** A small handleless teacup on a foot ring, tea standing in it. */
-function teacup(bench: Bench, china: PBRMaterial, tea: PBRMaterial, at: Vector3, k: number): void {
-  spin(
-    bench.on(china),
-    [
-      [0, 0.002, 1],
-      [0.016, 0.002, 1],
-      [0.017, 0.0, 0.98],
-      [0.02, 0.0, 0.97],
-      [0.021, 0.005, 0.93],
-      [0.019, 0.007, 0.9],
-      [0.025, 0.016, 0.7],
-      [0.029, 0.03, 0.45],
-      [0.031, 0.041, 0.2],
-      [0.0315, 0.043, 0.1],
-      [0.0295, 0.043, 0.05],
-      [0.0285, 0.03, 0.06],
-      [0.022, 0.014, 0.07],
-      [0, 0.009, 0.07],
-    ],
-    at,
-    Vector3.Up(),
-    { segments: 40, repeats: 1, swell: (round) => 0.0004 * Math.sin(round * Math.PI * 6 + k) },
-  );
-  spin(
-    bench.on(tea),
-    [
-      [0.0272, 0.034],
-      [0, 0.0345],
-    ],
-    at,
-    Vector3.Up(),
-    { segments: 32, flat: 0.06 },
-  );
 }
 
 /* ------------------------------------------------------------------------------- moto shop */

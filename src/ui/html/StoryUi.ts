@@ -177,6 +177,8 @@ export interface Objective {
   sub?: boolean;
   /** Quiet warning emphasis (e.g. dying incense or low kerosene). */
   urgent?: boolean;
+  /** A standing quest title: always shown, even in the minimal checklist. */
+  quest?: boolean;
 }
 
 export interface ObjectivesOptions {
@@ -241,11 +243,14 @@ export class Objectives {
     const minimal = !!options?.minimal;
     this.node.classList.toggle("minimal", minimal);
     const hasSubs = lines.some((l) => l.sub);
-    const visible = minimal && hasSubs ? lines.filter((l) => l.sub) : lines;
+    const visible = minimal && hasSubs ? lines.filter((l) => l.sub || l.quest) : lines;
     const signature =
       `${minimal ? "m" : "f"}|` +
       visible
-        .map((l) => `${l.text}|${l.done ? 1 : 0}|${l.sub ? 1 : 0}|${l.urgent ? 1 : 0}`)
+        .map(
+          (l) =>
+            `${l.text}|${l.done ? 1 : 0}|${l.sub ? 1 : 0}|${l.urgent ? 1 : 0}|${l.quest ? 1 : 0}`,
+        )
         .join("\n");
     if (signature !== this.lastSignature) {
       this.lastSignature = signature;
@@ -257,7 +262,8 @@ export class Objectives {
         item.classList.toggle("done", !!line.done);
         item.classList.toggle("sub", !!line.sub);
         item.classList.toggle("urgent", !!line.urgent);
-        if (!line.done && (line.sub || visible.length === 1)) remaining++;
+        item.classList.toggle("quest", !!line.quest);
+        if (!line.done && !line.quest && (line.sub || visible.length === 1)) remaining++;
         items.push(item);
       }
       this.list.replaceChildren(...items);

@@ -8,13 +8,22 @@ import type { Scene } from "@babylonjs/core/scene";
 import { addStaticBox } from "@/core/physics";
 import { MOTO } from "./ShopPropsPass";
 
+/** What differs where the bike is only driven past (the taxi ride). */
+export interface MotoCubOptions {
+  /** No physics body round it, and its transforms left live for a parent that moves. */
+  passing?: boolean;
+}
+
 /**
  * The moto shop's motorbike: a red step-through underbone, scanned (the user's model of Dec 12,
  * 2026, simplified and packed by tools/build-moto-model.mjs into public/assets/ep1/moto_cub.glb:
  * real size, its wheels on y = 0, its nose along +z). It stands where the shop's old blocky bike
  * stood, its nose toward the road, and Sora cannot walk through it.
  */
-export async function placeMotoCub(scene: Scene): Promise<TransformNode | null> {
+export async function placeMotoCub(
+  scene: Scene,
+  options: MotoCubOptions = {},
+): Promise<TransformNode | null> {
   const asset = await LoadAssetContainerAsync(
     `${import.meta.env.BASE_URL}assets/ep1/moto_cub.glb`,
     scene,
@@ -35,7 +44,7 @@ export async function placeMotoCub(scene: Scene): Promise<TransformNode | null> 
     mesh.isPickable = false;
   }
   // One box round its body, wheel to wheel (the mirrors and bars stick out over it).
-  if (scene.getPhysicsEngine()) {
+  if (scene.getPhysicsEngine() && !options.passing) {
     const solid = CreateBox("moto_cub_solid", { width: 0.5, height: 1, depth: 1.8 }, scene);
     solid.position.copyFrom(root.position).addInPlaceFromFloats(0, 0.5, 0);
     solid.rotation.y = root.rotation.y;
@@ -45,6 +54,7 @@ export async function placeMotoCub(scene: Scene): Promise<TransformNode | null> 
     addStaticBox(solid, "teak");
   }
   root.computeWorldMatrix(true);
+  if (options.passing) return root;
   for (const mesh of root.getChildMeshes(false)) {
     mesh.computeWorldMatrix(true);
     // It never moves: no need to work out where it is every frame.

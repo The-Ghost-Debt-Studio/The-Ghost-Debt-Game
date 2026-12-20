@@ -1,3 +1,4 @@
+import { showKanhaDrawing } from "../village/VillageRealisticUpgrades";
 import { ALTAR_GLOW } from "../village/HallAltar";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -63,6 +64,8 @@ export class BetelOffering {
   private readonly sfx = new Map<string, StaticSound>();
   private readonly ring: DynamicTexture;
   private readonly trayAt: Vector3 | null;
+  private trayOriginPos: Vector3 | null = null;
+  private trayOriginScale: Vector3 | null = null;
   private asked = false;
   private placed = false;
   /** The tray matches Kanha’s drawing: nothing is left to arrange. */
@@ -84,6 +87,7 @@ export class BetelOffering {
     private readonly voice: VillageVoice | null = null,
   ) {
     const level = area.level;
+    showKanhaDrawing(game.scene, game.flags.get("ep1.betel.drawingJoined", false));
     this.ring = new DynamicTexture("T_offering_focus_ring", 128, game.scene, true);
     const ctx = this.ring.getContext();
     ctx.clearRect(0, 0, 128, 128);
@@ -141,6 +145,11 @@ export class BetelOffering {
         (item === "betel_tray" || OFFERINGS.includes(item))
       )
         if (!this.sources.has(item)) this.sources.set(item, m.node);
+    }
+    const traySrc = this.sources.get("betel_tray");
+    if (traySrc) {
+      this.trayOriginPos = traySrc.getAbsolutePosition().clone();
+      this.trayOriginScale = traySrc.scaling.clone();
     }
     game.bus.on("interact:use", ({ id }) => this.use(id));
     this.asked = game.flags.get("ep1.betel.asked", false);
@@ -211,11 +220,11 @@ export class BetelOffering {
         (target - disc.material.alpha) * (this.reducedMotion ? 1 : 1 - Math.exp(-dt / 0.06));
       if (Math.abs(next - disc.material.alpha) > 1e-4) disc.material.alpha = next;
     }
-    // One entry at a time: the book turns to each and Sora's hand writes it in.
+    // Record quietly in the notebook without interrupting gameplay by popping the book open.
     const book = game.sketchbook;
     if (this.toWrite.length && book && !book.isBusy && !game.cutscene) {
       const id = this.toWrite.shift() as string;
-      if (!book.written.has(id)) book.write(id);
+      if (!book.written.has(id)) book.record(id);
     }
     if (this.judgeAt >= 0 && this.time >= this.judgeAt) {
       this.judgeAt = -1;
@@ -258,7 +267,15 @@ export class BetelOffering {
       this.play("pickup");
       game.hints.show(`note.${item === "betel_tray" ? "tray" : item}` as StringKey, 3);
     } else if (action === "examine" && id === "interact_kanha_drawing") {
-      game.hints.show("note.drawing", 4);
+      const hasHalf = game.flags.get("ep1.betel.tornHalfFound", false);
+      if (hasHalf && !game.flags.get("ep1.betel.drawingJoined", false)) {
+        // Edge to edge: the half from the servants' hut goes back where it was torn from.
+        game.flags.set("ep1.betel.drawingJoined", true);
+        game.inventory.remove("torn_drawing_half");
+        showKanhaDrawing(game.scene, true);
+        this.play("pickup");
+        game.hints.show("puzzle.betel.tornRestored", 6);
+      } else game.hints.show(hasHalf ? "note.drawing" : "note.drawingTorn", 4.5);
       game.flags.set("ep1.betel.drawingSeen", true);
       this.toWrite.push(BETEL_ENTRIES.drawing);
     } else if (action === "place" && id === "interact_altar") {
@@ -329,6 +346,7 @@ export class BetelOffering {
       getTray: () => this.tray,
       hasInSatchel: (offering) => game.inventory.has(offering),
       drawingSeen: game.flags.get("ep1.betel.drawingSeen", false),
+      tornHalfFound: game.flags.get("ep1.betel.tornHalfFound", false),
       show: (scene) => game.showCloseUp(scene),
       onPlace: (slot, offering) => this.placeOfferingInSlot(slot, offering),
       onRemove: (slot) => this.removeOfferingFromSlot(slot),
@@ -507,13 +525,18 @@ export class BetelOffering {
   private finishTray(): void {
     for (const slot of SLOTS) this.game.interaction.remove(slotId(slot));
     for (const disc of this.slotDiscs.values()) disc.isVisible = false;
-    // The completed objects stay inspectable even after their puzzle slots are retired.
-    const altar = this.marker("interact_altar")?.node.getChildMeshes<Mesh>(false) ?? [];
-    const tray = this.sources.get("betel_tray")?.getChildMeshes<Mesh>(false) ?? [];
+    // Once arranged, E only inspects the offering tray on the low stand. Keeping the
+    // whole altar cabinet bound to `interact_altar` would steal focus from the inset key
+    // panel, open key recess, and upper-shelf pickups behind the tray.
+    const tray = (this.sources.get("betel_tray")?.getChildMeshes<Mesh>(false) ?? []).filter(
+      (m) => m.isEnabled() && !m.name.endsWith("_pickup_hit") && !m.name.endsWith("_pickup_halo"),
+    );
     const offerings = [...this.shown.values()].flatMap((node) => node.getChildMeshes<Mesh>(false));
+    const completed = [...tray, ...offerings];
+    const fallback = this.marker("interact_altar")?.node.getChildMeshes<Mesh>(false) ?? [];
     this.game.interaction.add(
       "interact_altar",
-      [...altar, ...tray, ...offerings],
+      completed.length ? completed : fallback,
       undefined,
       ALTAR_GLOW,
     );
@@ -555,6 +578,89 @@ export class BetelOffering {
     sound.spatial.position = at.clone();
     sound.spatial.update?.();
     sound.play();
+  }
+
+  /** Closes tray UI, stops SFX, and re-syncs betel pickups & altar tray to rolled-back flags. */
+  resetForRetry(): void {
+    const game = this.game;
+    this.trayScreen?.close();
+    this.trayScreen = null;
+    for (const s of this.sfx.values()) s.stop();
+    this.toWrite.length = 0;
+    this.judgeAt = -1;
+    this.completedAt = -1;
+    this.unseen = 0;
+    this.leavesBlack = false;
+    this.leavesNoticed = false;
+
+    for (const slot of SLOTS) {
+      delete this.tray[slot];
+      this.shown.get(slot)?.dispose();
+      this.shown.delete(slot);
+      this.slotDiscs.get(slot)?.dispose();
+      this.slotDiscs.delete(slot);
+      game.interaction.remove(slotId(slot));
+    }
+
+    // Re-sync all 6 betel pickups in the house & kitchen to saved pickup flags
+    for (const m of this.area.level.interactables) {
+      const item = m.extras.item as Offering | "betel_tray" | undefined;
+      if (
+        m.extras.action !== "pickup" ||
+        !item ||
+        (item !== "betel_tray" && !OFFERINGS.includes(item))
+      )
+        continue;
+      const taken = game.flags.get(`ep1.pickup.${m.name}`, false);
+      if (item === "betel_tray" && this.trayOriginPos && this.trayOriginScale) {
+        m.node.scaling.copyFrom(this.trayOriginScale);
+        m.node.setAbsolutePosition(this.trayOriginPos);
+        for (const child of m.node.getChildMeshes(false)) {
+          if (child.name.endsWith("_pickup_hit") || child.name.endsWith("_pickup_halo")) {
+            child.isPickable = !taken;
+            child.setEnabled(!taken);
+          }
+        }
+      }
+      m.node.setEnabled(!taken);
+      game.interaction.remove(m.name);
+      if (!taken) game.interaction.add(m.name, m.node);
+    }
+
+    // Re-restore altar interaction & tray placement from flags
+    const altarMarker = this.marker("interact_altar");
+    if (altarMarker) {
+      game.interaction.remove("interact_altar");
+      game.interaction.add("interact_altar", altarMarker.node, undefined, ALTAR_GLOW);
+    }
+    showKanhaDrawing(game.scene, game.flags.get("ep1.betel.drawingJoined", false));
+    this.asked = game.flags.get("ep1.betel.asked", false);
+    this.mistakes = game.flags.get("ep1.betel.mistakes", 0);
+    this.placed = false;
+    this.done = false;
+
+    if (game.flags.get("ep1.betel.done", false)) {
+      this.placeTray(true);
+      for (const slot of SLOTS) {
+        this.tray[slot] = KANHA_LAYOUT[slot];
+        this.show(slot, KANHA_LAYOUT[slot]);
+      }
+      this.done = true;
+      this.finishTray();
+      this.completedAt = 0;
+      if (game.flags.get("ep1.betel.blackened", false)) this.blackenLeaves();
+      this.leavesNoticed = game.flags.get("ep1.betel.blackSeen", false);
+    } else if (game.flags.get("ep1.betel.trayPlaced", false)) {
+      this.placeTray(true);
+      for (const slot of SLOTS) {
+        const offering = game.flags.get(`ep1.betel.slot.${slot}`, "");
+        if (OFFERINGS.includes(offering as Offering)) {
+          this.tray[slot] = offering as Offering;
+          this.show(slot, offering as Offering);
+        }
+      }
+      if (checkTray(this.tray).complete) this.judgeAt = JUDGE_DELAY;
+    }
   }
 
   dispose(): void {

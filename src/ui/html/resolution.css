@@ -91,46 +91,138 @@
   max-width: 100%;
   outline-offset: 2px;
 }
-.resolution-names {
-  display: grid;
-  gap: var(--ui-space-3);
-  padding: var(--ui-space-4) var(--ui-space-6);
-  font: 400 var(--ui-heading) / 1.5 var(--ui-font-display);
+/* Sok's note and the map: photographed sheets, held beside the words on a wide screen. */
+.resolution-paper-note,
+.resolution-paper-map {
+  width: min(88rem, 100%);
 }
-.resolution-names s {
-  color: var(--ui-quiet);
-  text-decoration-thickness: 1px;
+.resolution-note {
+  position: relative;
+  width: min(44rem, 100% - 2.5rem, (100dvh - 26rem) * 1.2);
+  margin: var(--ui-space-4) auto 0;
 }
-.resolution-names strong {
-  color: var(--ui-spirit);
-  font-weight: 400;
-  border-bottom: 1px dotted var(--ui-spirit);
-}
-.resolution-map svg {
+.resolution-note img {
+  display: block;
   width: 100%;
-  margin-top: var(--ui-space-6);
+  height: auto;
+  transform: rotate(-1.1deg);
+  filter: drop-shadow(0 2px 2px rgb(0 0 0/0.5)) drop-shadow(0 22px 34px rgb(0 0 0/0.7));
 }
-.resolution-map circle[fill] {
-  animation: resolution-blood 4s ease-out both;
+.resolution .ui-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-.resolution-map p {
-  letter-spacing: 0.3em;
+.resolution-map {
+  margin-top: var(--ui-space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+}
+/* The shadow sits on the frame: the sheet's own mask would cut it off. */
+.resolution-map-parchment {
+  width: min(62rem, 100% - 2.5rem, (100dvh - 31rem) * 1.333);
+  filter: drop-shadow(0 2px 2px rgb(0 0 0/0.55)) drop-shadow(0 22px 34px rgb(0 0 0/0.72));
+}
+.resolution-map-sheet {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  isolation: isolate;
+  transform: rotate(0.5deg);
+  mask: var(--map-mask) 0 0 / 100% 100% no-repeat;
+}
+.resolution-map-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* 480 of the map's 1536 units wide, centred on the village pagoda at (544, 584). */
+.resolution-map-blood {
+  position: absolute;
+  left: 19.79%;
+  top: 29.86%;
+  width: 31.25%;
+  mix-blend-mode: multiply;
+  mask: radial-gradient(circle, #000 var(--blood-in), transparent var(--blood-out));
+  animation: resolution-blood 6s cubic-bezier(0.2, 0.7, 0.3, 1) 0.6s both;
+}
+@property --blood-in {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 80%;
+}
+@property --blood-out {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+.resolution-map-caption {
+  margin: 0.25rem 0 0;
+  font-size: 0.92rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e2c99d;
+}
+.resolution-map-nights {
+  margin: 0;
+  letter-spacing: 0.34em;
   text-align: center;
+  color: #d98672;
 }
 .resolution-book .resolution-paper {
   width: min(56rem, 100%);
 }
 @keyframes resolution-blood {
   from {
-    opacity: 0;
+    --blood-in: 0%;
+    --blood-out: 4%;
+    opacity: 0.4;
   }
   to {
-    opacity: 0.35;
+    --blood-in: 80%;
+    --blood-out: 100%;
+    opacity: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .resolution-map circle[fill] {
+  .resolution-map-blood {
     animation: none;
+  }
+}
+@media (min-width: 1000px) and (min-aspect-ratio: 5/4) {
+  .resolution-paper-note,
+  .resolution-paper-map {
+    --smoke-x: 36px;
+    --smoke-y: 8px;
+  }
+  .resolution-paper-note .resolution-content,
+  .resolution-paper-map .resolution-content {
+    display: grid;
+    grid-template: 1fr auto auto 1fr / minmax(15rem, 22rem) auto;
+    justify-content: center;
+    column-gap: clamp(2rem, 4vw, 4.5rem);
+    /* Room for the papers' shadows and tilt inside the scrolling box. */
+    padding: 1rem 2.5rem 2.5rem;
+  }
+  .resolution-paper-note h1,
+  .resolution-paper-map h1 {
+    align-self: end;
+  }
+  .resolution-note,
+  .resolution-map {
+    grid-area: 1 / 2 / -1 / 3;
+    align-self: center;
+    margin: 0;
+  }
+  .resolution-note {
+    width: min(46rem, 56vw, (100dvh - 11rem) * 1.2);
+  }
+  .resolution-map-parchment {
+    width: min(64rem, 62vw, (100dvh - 17rem) * 1.333);
   }
 }
 .resolution-paper h1:lang(km) {

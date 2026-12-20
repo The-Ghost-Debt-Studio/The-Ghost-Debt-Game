@@ -1,4 +1,5 @@
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
+import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -6,10 +7,11 @@ import { language, t } from "@/data/strings";
 import type { Game } from "@/core/Game";
 import type { VillageLights } from "../act1/VillageLights";
 import type { Vigil } from "../act1/Vigil";
-import type { VillageAudio } from "../audio/VillageAudio";
+import { ep1AudioUrls, type VillageAudio } from "../audio/VillageAudio";
 import type { SurvivalAudio } from "../audio/SurvivalAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
 import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
+import { CHANTHOU_FLAGS } from "../data/chanthouPuzzle";
 import type { NeakTa } from "../entities/NeakTa";
 import { gutter } from "@/shared/motion/flicker";
 import { easeBetween } from "@/shared/motion/spring";
@@ -60,13 +62,14 @@ export class ActThreeEscape {
   private wasInspecting = false;
   private inspectSfxTimer = 0;
   private inspectSfxCount = 0;
-  /** Metres until her next heel comes down. */
-  private stepIn = 0;
+  /** Seamless 3D footstep loops: creaking boards on the house, wet mud under it. */
+  private approachHouse: StaticSound | null = null;
+  private approachUnder: StaticSound | null = null;
+  private activeApproach: "none" | "house" | "under" = "none";
   private savedHangingLevel = 0;
   /** Where the hanging lamps are going: they sink and come up, they are not switched. */
   private hanging: number | null = null;
   private letGo: (() => void) | null = null;
-  private readonly before = new Vector3();
 
   constructor(
     private readonly game: Game,
@@ -102,7 +105,18 @@ export class ActThreeEscape {
       villageAudio,
       () => {
         this.survivalAudio?.playRelievedExhale(1.0);
+        this.game.flags.set(CHANTHOU_FLAGS.standoffSeen, true);
+        const written = new Set([
+          ...(this.game.sketchbook?.written ?? []),
+          ...this.game.flags.get("sketchbook.written", "").split(",").filter(Boolean),
+          "SB-C12",
+        ]);
+        this.game.flags.set("sketchbook.written", [...written].join(","));
+        if (this.game.sketchbook && !this.game.sketchbook.written.has("SB-C12")) {
+          this.game.sketchbook.restore(["SB-C12"]);
+        }
         this.say("E1-A3-ESC-2");
+        void this.saveProgress();
       },
     );
 
@@ -114,9 +128,79 @@ export class ActThreeEscape {
     document.body.append(this.caught);
 
     game.scene.onDisposeObservable.addOnce(() => {
+      this.stopApproach();
       this.caught.remove();
       this.ghostLight.dispose();
     });
+  }
+
+  /** Preloads the house (boards) and under-house (mud) footstep loops. */
+  async makeSounds(): Promise<void> {
+    const audio = this.game.audio;
+    if (!audio || this.game.scene.isDisposed) return;
+    const [houseBuf, underBuf] = await Promise.all([
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_steps_house")),
+      audio.load(ep1AudioUrls("sfx_ep1_ghost_steps_under")),
+    ]);
+    if (this.game.scene.isDisposed) return;
+    if (houseBuf) {
+      this.approachHouse = await audio.spatialSound(
+        "escape_approach_house",
+        houseBuf,
+        "threat",
+        Vector3.Zero(),
+        {
+          panning: "HRTF",
+          loop: true,
+          minDistance: 5.8,
+          maxDistance: 38,
+          rolloffFactor: 0.65,
+          volume: 0,
+        },
+      );
+    }
+    if (underBuf) {
+      this.approachUnder = await audio.spatialSound(
+        "escape_approach_under",
+        underBuf,
+        "threat",
+        Vector3.Zero(),
+        {
+          panning: "HRTF",
+          loop: true,
+          minDistance: 6.2,
+          maxDistance: 40,
+          rolloffFactor: 0.65,
+          volume: 0,
+        },
+      );
+    }
+  }
+
+  private stopApproach(): void {
+    if (this.activeApproach === "house") this.approachHouse?.stop();
+    if (this.activeApproach === "under") this.approachUnder?.stop();
+    this.activeApproach = "none";
+  }
+
+  private updateApproach(pos: Vector3, onGround: boolean, volume: number): void {
+    const mode: "house" | "under" = onGround ? "under" : "house";
+    const target = mode === "under" ? this.approachUnder : this.approachHouse;
+    if (this.activeApproach !== mode) {
+      this.stopApproach();
+      if (target) {
+        target.spatial.position = pos.add(new Vector3(0, 1.35, 0));
+        target.spatial.update?.();
+        target.volume = volume;
+        target.play();
+        this.activeApproach = mode;
+      }
+      return;
+    }
+    if (!target) return;
+    target.spatial.position = pos.add(new Vector3(0, 1.35, 0));
+    target.spatial.update?.();
+    target.volume = volume;
   }
 
   get active(): boolean {
@@ -179,13 +263,15 @@ export class ActThreeEscape {
       this.beginChase();
     }
 
-    if (!this.brain.active) return;
+    if (!this.brain.active) {
+      this.stopApproach();
+      return;
+    }
     if (g.cutscene) return;
 
     const feet = g.player.feet;
     const eye = g.camera.globalPosition;
 
-    this.before.copyFrom(this.brain.position);
     this.brain.trapdoorOpen = this.trapdoorOpen();
     const spot = this.hiding?.wardrobe ?? null;
     this.brain.update(
@@ -258,23 +344,17 @@ export class ActThreeEscape {
       this.wasInspecting = false;
     }
 
-    // Continuous scary pursuing foley: bare teak heels upstairs, damp mud bare steps under the house
-    this.stepIn -= Vector3.Distance(this.before, this.brain.position);
-    if (this.stepIn <= 0 && !this.brain.rising && !peering) {
-      this.stepIn = 1.4;
+    // Continuous 3D footsteps in pursuit: boards on the house, mud under it.
+    if (!this.brain.rising) {
       const onGround = this.brain.position.y < 1.2;
-      this.villageAudio.play(
-        onGround ? "ghostStepMud" : "wetHeel",
-        this.brain.position,
-        onGround ? 0.88 : 0.9,
-        onGround ? 0.96 + Math.random() * 0.12 : 1.08 + Math.random() * 0.08,
-      );
+      this.updateApproach(this.brain.position, onGround, peering ? 0.68 : 1.24);
+    } else {
+      this.stopApproach();
     }
     this.chaseCueTimer -= dt;
     if (this.chaseCueTimer <= 0 && !peering) {
       this.chaseCueTimer = 2.4;
-      const kind = Math.random() < 0.5 ? "preayBreath" : "ghostWhisper";
-      this.villageAudio.play(kind, this.brain.position, 0.92, 1.04);
+      this.villageAudio.play("preayBreath", this.brain.position, 1.15, 1.04);
     }
 
     if (this.brain.state === "escaped") {
@@ -327,7 +407,7 @@ export class ActThreeEscape {
     this.stairsAmbushDone = false;
     this.wasInspecting = false;
     this.chaseCueTimer = 1.6;
-    this.stepIn = 0;
+    this.stopApproach();
     this.savedHangingLevel = this.hanging ?? this.lights.hangingLevel;
     this.hanging = 0.06;
 
@@ -356,12 +436,16 @@ export class ActThreeEscape {
         delaySeconds: 0.55,
       });
     }
-    this.say("E1-A3-ESC-1");
+    // Once Sora remembers her, she starts to answer the ghost's demand and is cut off by the chase.
+    this.say(
+      g.flags.get("ep1.chanthou.nameDiscovered", false) ? "E1-A3-ESC-1-NAME" : "E1-A3-ESC-1",
+    );
   }
 
   private finishEscape(): void {
     const g = this.game;
     this.wasInspecting = false;
+    this.stopApproach();
     this.escapeVoiceToken++;
     this.voice?.stop(true);
     g.atmosphere.dim = 1;
@@ -376,6 +460,7 @@ export class ActThreeEscape {
     if (this.recovering) return;
     this.recovering = true;
     this.wasInspecting = false;
+    this.stopApproach();
     const g = this.game;
     this.escapeVoiceToken++;
     this.voice?.stop(true);
@@ -444,6 +529,7 @@ export class ActThreeEscape {
 
   stop(): void {
     this.wasInspecting = false;
+    this.stopApproach();
     this.standoff.cancel();
     this.letGo?.();
     this.letGo = null;

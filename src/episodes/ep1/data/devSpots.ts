@@ -94,4 +94,8 @@ export const DEV_SPOTS: Readonly<
   atticRoof: { feet: [1.2, 5.27, -17.5], yaw: 0.0, pitch: -0.56 },
   /** Rooftop/attic room looking across the trunk, crate, canvas and poles. */
   atticFloor: { feet: [0.3, 5.27, -18.5], yaw: -Math.PI / 2, pitch: 0.34 },
+  /** Under-house funeral area facing the woven kantel mats, offering table, and coffin. */
+  funeral: { feet: [-1.14, 0, -11.9], yaw: Math.PI, pitch: 0.2 },
+  /** Wall-mounted compact oil lamp on its cast-iron bracket (back bedroom / study wall). */
+  sokLamp: { feet: [3.15, 2.5, -28.65], yaw: 0.46, pitch: -0.14 },
 };

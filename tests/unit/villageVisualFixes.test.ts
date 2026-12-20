@@ -1,17 +1,24 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { AssetContainer } from "@babylonjs/core/assetContainer";
 import { Scene } from "@babylonjs/core/scene";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { Flags } from "@/core/Flags";
+import type { Area } from "@/core/areaLoader";
 import { Inventory } from "@/systems/inventory/Inventory";
 import { FuneralFirePot } from "@/episodes/ep1/act1/FuneralFirePot";
 import { resolveVillageHint } from "@/episodes/ep1/act1/VillageHintGuide";
+import { DeskModels } from "@/episodes/ep1/act2/DeskModels";
 import { applyVillageRealisticUpgrades } from "@/episodes/ep1/village/VillageRealisticUpgrades";
+import { assetByteSize } from "./lfsAsset";
 
 describe("Episode 1 village visual fixes & hint guide", () => {
   it("rebuilds the funeral offering table symmetrically on all 4 sides with valid normals, hides legacy fire pot, and spaces noodle bowls & veranda jars cleanly", () => {
@@ -222,5 +229,50 @@ describe("Episode 1 village visual fixes & hint guide", () => {
     expect(String(betelHint.params?.items)).toContain("areca nut");
     expect(String(betelHint.params?.items)).toContain("lime pot");
     expect(String(betelHint.params?.items)).not.toContain("betel leaves");
+  });
+
+  it("ships Uncle Sok vintage open/closed/altar portraits and crossfades his eyes open smoothly on wake", () => {
+    for (const rel of [
+      "public/assets/ep1/T_ep1_photo_sok_BC.webp",
+      "public/assets/ep1/T_ep1_photo_sok_closed_BC.webp",
+      "public/assets/ep1/village-brands/al_photo_bc.webp",
+    ]) {
+      const full = resolve(process.cwd(), rel);
+      expect(existsSync(full), `Missing ${rel}`).toBe(true);
+      expect(assetByteSize(full), `Too small ${rel}`).toBeGreaterThan(20_000);
+    }
+
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    try {
+      const makeNode = (name: string, pos: Vector3) => {
+        const node = new TransformNode(name, scene);
+        node.position.copyFrom(pos);
+        return { name, position: pos, node };
+      };
+      const area = {
+        container: { meshes: [] },
+        level: {
+          interactables: [
+            makeNode("interact_desk", new Vector3(1.2, 2.5, -24.0)),
+            makeNode("interact_portrait", new Vector3(-1.5, 1.4, -16.05)),
+          ],
+        },
+      } as unknown as Area;
+      const models = new DeskModels(scene, area);
+      const awakeMesh = scene.getMeshByName("sok_portrait_photograph_awake");
+      expect(awakeMesh).not.toBeNull();
+      expect(awakeMesh?.isVisible).toBe(false);
+
+      for (let i = 0; i < 40; i++) models.update(0.1, false, false, true);
+      expect(awakeMesh?.isVisible).toBe(true);
+      expect((awakeMesh?.material as PBRMaterial).alpha).toBeGreaterThan(0.95);
+
+      models.restore(false, false, false, false);
+      expect(awakeMesh?.isVisible).toBe(false);
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
   });
 });

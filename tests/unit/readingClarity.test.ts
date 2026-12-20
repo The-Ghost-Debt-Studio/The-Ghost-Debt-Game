@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { fitTextureHeight, projectedHeightPx, PAPER_FIT } from "@/ui/diegetic/textureFit";
-import { splitLetterSheets } from "@/ui/diegetic/HeldLetter";
+import { isKhmerLetter, splitLetterSheets } from "@/ui/diegetic/HeldLetter";
+import {
+  FUNERAL_SLIP_DOC,
+  HOUSEHOLD_TALLY_DOC,
+  SHRINE_OFFERING_SLIP_DOC,
+  TAILOR_SLIP_DOC,
+  TORN_DRAWING_DOC,
+} from "@/episodes/ep1/data/chanthouPuzzle";
 
 /** A stand-in 2D context: every glyph is half the font size wide. */
 function fakeMeasure(): CanvasRenderingContext2D {
@@ -67,6 +74,20 @@ describe("long letters carry over onto more sheets", () => {
     expect(sheets.length).toBeGreaterThan(1);
     const flat = (s: string) => s.replace(/\n/g, "");
     expect(flat(sheets.join(""))).toBe(flat(text));
+  });
+
+  it("keeps an English letter in English handwriting when it quotes a Khmer name", () => {
+    const docs = [
+      ...TAILOR_SLIP_DOC,
+      ...FUNERAL_SLIP_DOC,
+      ...HOUSEHOLD_TALLY_DOC,
+      ...SHRINE_OFFERING_SLIP_DOC,
+      ...TORN_DRAWING_DOC,
+    ];
+    for (const page of docs) {
+      expect(isKhmerLetter(page.title, page.text), page.title).toBe(false);
+      expect(isKhmerLetter(page.titleKm ?? "", page.textKm ?? ""), page.titleKm).toBe(true);
+    }
   });
 
   it("falls back to one sheet when nothing can measure text", () => {

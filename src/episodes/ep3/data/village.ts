@@ -77,47 +77,47 @@ export const MARKET = {
 export const BOUNDS = { minX: -85, maxX: 29, minZ: -36, maxZ: 25 };
 export const NOTES = {
   admission: {
-    title: "Admission register · 1920",
-    text: "Kanha. Admitted by boat during the flood. An infant boy delivered alive; both lost before morning. The last line is in another hand: do not send a second name to the water.\n\nA later pencil annotation gives the safe’s four marks: ១ · ៥ · ០ · ៧. The torn calendar key is pinned above the register.",
+    title: "Patient record book · 1920",
+    text: "Kanha. Brought in by boat during the flood. A baby boy was born alive, but both died before morning. The last line is in different writing: do not send a second name to the water.\n\nA later pencil note gives the safe’s four numbers: ១ · ៥ · ០ · ៧. The torn calendar chart is pinned above the book.",
   },
   mother: {
     title: "Kanha’s folded note",
-    text: "Sora, if your uncle brings this home, there is a little brother for you. I have called him Pich. Your grandfather says the lake will be kind this year.\n\nThe ink ends in a line of pale water. On the back is a verse: Kanha, I know your name. Pich, take your mother’s hand. The water has held you long enough.",
+    text: "Sora, if your uncle brings this home, you have a little brother. I named him Pich. Your grandfather says the lake will be kind this year.\n\nThe ink fades into a pale water stain. On the back is a note: Kanha, I know your name. Pich, take your mother’s hand. The water has held you long enough.",
   },
   calendar: {
-    title: "The doctor’s calendar key",
-    text: "A torn printed calendar, its margins covered in Sok’s notes. The copied safe marks read ១ · ៥ · ០ · ៧.\n\nNumeral key: ០ ១ ២ ៣ ៤ ៥ ៦ ៧ ៨ ៩ = 0 1 2 3 4 5 6 7 8 9. Read the copied marks from left to right. The lunar-date annotation is too damaged to read.",
+    title: "The doctor’s calendar chart",
+    text: "A torn calendar covered in Sok’s notes. The safe numbers read ១ · ៥ · ០ · ៧.\n\nNumber guide: ០ ១ ២ ៣ ៤ ៥ ៦ ៧ ៨ ៩ = 0 1 2 3 4 5 6 7 8 9. Read the four numbers from left to right. The date note is too damaged to read.",
   },
   letter: {
     title: "Unsent letter to Vuthy · 1931",
-    text: "My son. Yours was the fourth name. I scraped it from the earth and wrote Sora’s. She was Kanha’s child. She had no one left to ask why.\n\nI told myself that saving you was enough. Then I learned that only the named debtor can undo the seals. I have left her the way out that I denied her mother.",
+    text: "My son. Yours was the fourth name. I scraped it out of the dirt and wrote Sora’s name instead. She was Kanha’s child. She had nobody left to ask why.\n\nI told myself saving you was enough. Then I learned only the named person can break the seals. I left her the way out that I never gave her mother.",
   },
   return: {
-    title: "Sok’s last return",
-    text: "The jar still holds earth from the shrine of 1910. The third payment has not left the clinic. At night a child walks above the flooded boards. Wherever he goes, there is still a dry way through.\n\nWhen the jar is clean, call her by her own name. Give her one more light. A seal can break without a soul being freed.",
+    title: "Sok’s last visit",
+    text: "The jar still holds dirt from the 1910 shrine. The third life paid has not left the clinic. At night a little boy walks over the flooded boards. Wherever he walks, there is still a dry path.\n\nWhen the jar is clean, call her by her real name. Give her one more light. A seal can break without setting a spirit free.",
   },
 } as const;
 export type NoteId = keyof typeof NOTES;
 export const EP3_ITEMS: Record<string, ItemInfo> = {
   clinic_supplies: {
-    name: "Planks and folded tarpaulin",
-    note: "For the two broken ward windows.",
+    name: "Wooden boards and cover cloth",
+    note: "To cover the two broken clinic windows.",
   },
-  brass_fuse: { name: "Dry brass fuse", note: "{n} sealed fuse(s) for the drainage pump." },
+  brass_fuse: { name: "Dry brass fuse", note: "{n} dry fuse(s) for the water pump." },
   terracotta_jar: {
-    name: "Terracotta Water Jar",
-    note: "The third seal. Earth from the shrine of 1910.",
+    name: "Clay Water Jar",
+    note: "The third seal. Holds dirt from the 1910 shrine.",
   },
-  shrine_soil: { name: "Earth from the third seal", note: "Keep it for the last night." },
-  brass_compass: { name: "Pa Lok’s brass compass", note: "East, toward Kampong Cham." },
+  shrine_soil: { name: "Dirt from the third seal", note: "Keep it safe for the last night." },
+  brass_compass: { name: "Pa Lok’s brass compass", note: "Points east, toward Kampong Cham." },
   burnt_rubber: {
-    name: "Oilcloth-wrapped rubber",
-    note: "Compagnie des Caoutchoucs de Kampong Cham · 1928.",
+    name: "Wrapped burnt rubber",
+    note: "Kampong Cham Rubber Farm · 1928.",
   },
-  yellow_candle: { name: "Yellow candles", note: "{n} candle(s), wrapped dry by Pa Lok." },
+  yellow_candle: { name: "Yellow candles", note: "{n} dry candle(s) wrapped by Pa Lok." },
   crowbar: {
     name: "Crowbar",
-    note: "Left on a coffin in the dead house. It opens nailed boards and rusted hasps.",
+    note: "Found on a coffin in the dead house. Pulls off nailed boards and breaks rusty locks.",
   },
 };
 

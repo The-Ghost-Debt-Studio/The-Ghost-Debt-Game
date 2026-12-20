@@ -19,14 +19,38 @@ describe("the clues to the white-dress ghost", () => {
     expect(new Set(ids.map(clueFlag)).size).toBe(ids.length);
   });
 
-  it("never says her name in Episode 1: only its first letter", () => {
-    const said = [
-      ...Object.values(VILLAGE_DIALOGUE).flatMap((line) => [line.text, line.km]),
-      ...EP1_SKETCHBOOK.entries.flatMap((e) => [e.text ?? "", e.khmer ?? ""]),
+  it("withholds her full name on early clues («ច») and reveals Chanthou (ចាន់ធូ) only at the attic discovery and well ending", () => {
+    const revealLineIds = new Set([
+      "E1-CH-WELL-WAIT",
+      "E1-CH-NAME-FOUND",
+      "E1-CH-PREDAWN-SORA",
+      "E1-CH-END-SORA1",
+      "E1-CH-END-CHANTHOU",
+      "E1-CH-END-SORA2",
+      // Spoken at dawn, and only once Sora has laid her to rest by name.
+      "E1-R03-LIKE-HER",
+    ]);
+    const revealEntryIds = new Set(["SB-C9", "SB-C10"]);
+
+    const earlyText = [
+      ...Object.entries(VILLAGE_DIALOGUE)
+        .filter(([id]) => !revealLineIds.has(id))
+        .flatMap(([, line]) => [line.text, line.km]),
+      ...EP1_SKETCHBOOK.entries
+        .filter((e) => !revealEntryIds.has(e.id))
+        .flatMap((e) => [e.text ?? "", e.khmer ?? ""]),
     ].join(" ");
-    expect(said).not.toMatch(/Chanthou|ចាន់ធូ/);
+    expect(earlyText).not.toMatch(/Chanthou|ចាន់ធូ/i);
+
     for (const id of ["comb", "photo"] as const)
       expect(VILLAGE_DIALOGUE[CLUES[id].line].km).toContain("ច»");
+
+    // At the attic Sora holds both halves; the full name is first spoken at the well farewell.
+    expect(VILLAGE_DIALOGUE["E1-CH-NAME-FOUND"].text).toContain("Chan… and …thou");
+    expect(VILLAGE_DIALOGUE["E1-CH-NAME-FOUND"].text).not.toContain("Chanthou");
+    expect(VILLAGE_DIALOGUE["E1-CH-END-SORA1"].text).toContain("Chanthou");
+    expect(VILLAGE_DIALOGUE["E1-CH-END-SORA1"].km).toContain("ចាន់ធូ");
+    expect(VILLAGE_DIALOGUE["E1-CH-END-CHANTHOU"].speaker).toBe("Chanthou");
   });
 
   it("synthesizes all three clues into SB-C4 and E1-V12-SERVANT without revealing her name", () => {
@@ -35,7 +59,9 @@ describe("the clues to the white-dress ghost", () => {
     expect(synth?.khmer).toBe("ច");
     const line = VILLAGE_DIALOGUE["E1-V12-SERVANT"];
     expect(line.speaker).toBe("Sora");
-    expect(line.text).toMatch(/servant girl/i);
+    // She sees it is not Mom, and asks the question the rest of the night answers.
+    expect(line.text).toMatch(/isn't Mom/i);
+    expect(line.text).toMatch(/Who was wearing Mom's dress\?/);
     expect(line.km).toMatch(/[ក-៿]/);
   });
 

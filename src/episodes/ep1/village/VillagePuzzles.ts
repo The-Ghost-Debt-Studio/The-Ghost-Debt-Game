@@ -1,3 +1,4 @@
+import { LETTERS } from "@/episodes/ep1/data/letters";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -23,6 +24,8 @@ import {
   type WardOfferingId,
   type WardStationId,
 } from "../data/villagePuzzles";
+import { DocumentReader } from "@/ui/html/DocumentReader";
+import { CHANTHOU_FLAGS } from "../data/chanthouPuzzle";
 import {
   VillagePuzzleModels,
   type BarberRadioRig,
@@ -37,6 +40,7 @@ import { poseClock, type HallClock } from "./HallClock";
 import { HallClockScreen } from "./HallClockScreen";
 import { GateLockScreen } from "./GateLockScreen";
 import { VillagePuzzleUi } from "./VillagePuzzleUi";
+import { WellAbyss } from "./WellAbyss";
 
 export interface PuzzleHorrorCallbacks {
   onBarberRadioSilenced?: (shopPos: Vector3) => void;
@@ -63,6 +67,10 @@ const HALL_BOARDS = "M_ep1_colonial_room_boards.001";
 export class VillagePuzzles {
   readonly well = new WellMechanism();
   private readonly ui = new VillagePuzzleUi();
+  private readonly wardGuideReader = new DocumentReader(
+    LETTERS.wardGuide.pages,
+    LETTERS.wardGuide.label,
+  );
   private lockScreen: GateLockScreen | null = null;
   private readonly models: VillagePuzzleModels;
   private readonly nodes: TransformNode[] = [];
@@ -80,7 +88,6 @@ export class VillagePuzzles {
   private clockScreen: HallClockScreen | null = null;
   /** Where Sora left the hands: stopped at 20:12 until she takes hold of them. */
   private clockTime = { hour: 20, minute: 12 };
-  private clockTickTimer = 0;
   /** The barber's radio is knocking out its number. */
   get knocking(): boolean {
     return this.radioKnockTimer >= 0;
@@ -96,12 +103,14 @@ export class VillagePuzzles {
   private gateDigits: [number, number, number] = [0, 0, 0];
   private wellSweepAngle = 0;
   private wellRig: WellRigHandles | null = null;
+  private wellAbyss: WellAbyss | null = null;
   private wellPendulumNode: TransformNode | null = null;
   private wellWaterBowlNode: TransformNode | null = null;
   private wellDripTimer = 0;
   private wellTugInitial = 4.2;
   private wellShaftBreathTimer = 0;
   private readonly stationVisuals = new Map<WardStationId, WardStationHandles>();
+  private readonly propRoots = new Map<string, TransformNode>();
   private time = 0;
 
   constructor(
@@ -139,6 +148,7 @@ export class VillagePuzzles {
       interact_torn_drawing: "hint.village.tornDrawing",
       interact_sacred_thread_pickup: "hint.village.sacredThread",
       interact_ward_marigold_pickup: "hint.village.wardMarigold",
+      interact_ward_guide_note: "hint.village.wardGuideNote",
       interact_hall_clock: "hint.village.hallClock",
     };
     // The marigold dish is an `interact_ward_` too, so the exact names come first.
@@ -148,7 +158,12 @@ export class VillagePuzzles {
   }
 
   get uiOpen(): boolean {
-    return this.ui.isOpen || this.lockScreen !== null || this.clockScreen !== null;
+    return (
+      this.ui.isOpen ||
+      this.wardGuideReader.open ||
+      this.lockScreen !== null ||
+      this.clockScreen !== null
+    );
   }
 
   async makeSounds(): Promise<void> {
@@ -233,7 +248,7 @@ export class VillagePuzzles {
                 : 0;
       this.wellSweepAngle += (targetProgress - this.wellSweepAngle) * Math.min(1, dt * 4.5);
       this.wellRig.sweepNode.position.y = 1.18 - this.wellPos.y - this.wellSweepAngle * 0.14;
-      const bucketY = 0.34 + this.wellSweepAngle * 0.78;
+      const bucketY = 0.22 + this.wellSweepAngle * 0.9;
       this.wellRig.bucketNode.position.y = bucketY;
 
       // Connect taut haul rope cleanly all the way up to the real GLB bamboo sweep tip (world Y = 3.235)
@@ -260,6 +275,14 @@ export class VillagePuzzles {
           drop.position.y = -0.17 - cycle * cycle * 0.56;
         }
       }
+    }
+
+    if (this.wellAbyss) {
+      this.wellAbyss.update(
+        g.camera.globalPosition,
+        this.vigil.lamp.state === "open",
+        g.flags.get(CHANTHOU_FLAGS.appeased, false),
+      );
     }
 
     // Tick the brick well tug tension window & update diegetic HUD bar
@@ -305,7 +328,7 @@ export class VillagePuzzles {
       if (this.radioKnockTimer <= 0) {
         if (this.radioKnocksLeft > 0) {
           this.villageAudio?.play(
-            "knock",
+            "barberKnock",
             new Vector3(
               PUZZLE_SPOTS.barberGhost[0],
               this.barberRadioPos.y + 0.35,
@@ -345,19 +368,13 @@ export class VillagePuzzles {
       }
     }
 
-    // Animate hall wall clock brass lyre pendulum once fitted
+    // Animate hall wall clock brass lyre pendulum once fitted (silent visually so the
+    // ticking does not bleed annoyingly through the ceiling into the funeral vigil below).
     const fitted = g.flags.get("ep1.puzzle.clock.pendulumFitted", false);
     if (this.hallClock) {
       this.hallClock.pendulum.setEnabled(fitted);
       if (fitted) {
         this.hallClock.pendulum.rotation.z = Math.sin(this.time * Math.PI) * 0.15;
-        this.clockTickTimer += dt;
-        if (this.clockTickTimer >= 1.0) {
-          this.clockTickTimer %= 1.0;
-          if (Vector3.Distance(g.camera.globalPosition, this.clockPos) < 7.5) {
-            this.villageAudio?.play("clockTick", this.clockPos, 0.26);
-          }
-        }
       }
     }
 
@@ -388,6 +405,7 @@ export class VillagePuzzles {
       root.rotation.y = yaw;
       build(root);
       this.nodes.push(root);
+      this.propRoots.set(id, root);
       root.setEnabled(enabled);
       if (enabled) g.interaction.add(id, root);
       return root;
@@ -482,6 +500,7 @@ export class VillagePuzzles {
     const wx = -9.6;
     const wz = 32.92;
     this.wellPos = new Vector3(wx, this.groundAt(wx, wz), wz);
+    this.wellAbyss = new WellAbyss(g.scene, -9.5, this.groundAt(-9.5, 33.0), 33.0);
     const wellRopeTopLocal = 3.235 - this.wellPos.y;
     const wellBasketLocal: [number, number, number] = [
       -12.27 - wx,
@@ -597,6 +616,19 @@ export class VillagePuzzles {
       !flags.get("ep1.pickup.interact_ward_marigold_pickup", false),
     );
 
+    // Monks' ward-offering ritual note resting on the front-left corner of the funeral monks' table
+    const [wnx, wnz] = PUZZLE_SPOTS.wardGuideNote;
+    const monksTable = g.scene.getMeshByName("fu_monks_table");
+    let monksTopY = 0.618;
+    if (monksTable) {
+      monksTable.computeWorldMatrix(true);
+      const top = monksTable.getBoundingInfo().boundingBox.maximumWorld.y;
+      if (Number.isFinite(top) && top > 0.3 && top < 1.2) monksTopY = top + 0.003;
+    }
+    addPropAt("interact_ward_guide_note", wnx, monksTopY, wnz, 0.08, (root) =>
+      this.models.buildWardGuideNote(root),
+    );
+
     for (const st of WARD_STATIONS) {
       const [sx, sz] = st.position;
       // All three ward stations (Neak Ta, Stupas, Ruin) sit directly on the compound ground;
@@ -676,7 +708,7 @@ export class VillagePuzzles {
     g.interaction.remove("interact_village_gate_lock");
     const at = new Vector3(PUZZLE_SPOTS.gate[0], g.player.feet.y + 1, PUZZLE_SPOTS.gate[1]);
     this.villageAudio?.play("gateOpen", at, 0.95);
-    this.callbacks.onMilestoneClock?.("23:45", "The Farmstead");
+    this.callbacks.onMilestoneClock?.("23:45", "The Farm");
     this.say("E1-V08-GATE-OPEN");
     void this.saveProgress();
   }
@@ -779,7 +811,7 @@ export class VillagePuzzles {
         Math.PI,
       );
       this.callbacks.onFenceWardSnapped?.(at);
-      this.callbacks.onMilestoneClock?.("23:45", "Compound Grounds");
+      this.callbacks.onMilestoneClock?.("23:45", "House Yard");
       this.say("E1-V07-FENCE-SNAP", { interrupt: true, delaySeconds: 0.95 });
       void this.saveProgress();
       return;
@@ -923,6 +955,7 @@ export class VillagePuzzles {
         this.say("E1-V18-WELL-YANKED", { interrupt: true, delaySeconds: 1.35 });
       } else if (pullRes === "hauled") {
         g.flags.set("ep1.puzzle.well.hauled", true);
+        this.recordSketchbookEntry("SB-C1b");
         this.wellDripTimer = 14;
         if (this.wellRig) {
           this.wellRig.pickup.isPickable = false;
@@ -941,6 +974,10 @@ export class VillagePuzzles {
         this.villageAudio?.play("wellSplash", this.wellPos, 0.92);
         this.villageAudio?.play("lockOpen", this.wellPos, 0.72);
         this.say("E1-V20-WELL-HAULED", { delaySeconds: 0.85 });
+        this.say("E1-CH-WELL-WHISPER", {
+          position: new Vector3(-9.5, 0.25, 33.0),
+          volume: 0.88,
+        });
         void this.saveProgress();
       }
       return;
@@ -1000,6 +1037,33 @@ export class VillagePuzzles {
       return;
     }
 
+    if (id === "interact_ward_guide_note") {
+      const firstRead = !g.flags.get("ep1.clue.wardGuideRead", false);
+      if (firstRead) {
+        g.flags.set("ep1.clue.wardGuideRead", true);
+        const written = new Set([
+          ...g.flags.get("sketchbook.written", "").split(",").filter(Boolean),
+          ...(g.sketchbook?.written ?? []),
+          "SB-W1",
+        ]);
+        g.flags.set("sketchbook.written", [...written].join(","));
+        void this.saveProgress();
+      }
+      this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.45);
+      this.enterModal((done) => {
+        this.wardGuideReader.show(0, () => {
+          done();
+          if (firstRead) {
+            if (g.sketchbook && !g.sketchbook.written.has("SB-W1")) {
+              g.sketchbook.restore(["SB-W1"]);
+            }
+            g.hints.show("note.wardGuideRead", 5.5);
+          }
+        });
+      });
+      return;
+    }
+
     if (id.startsWith("interact_ward_")) {
       const stationId = id.replace("interact_ward_", "") as WardStationId;
       if (g.flags.get(`ep1.puzzle.ward.${stationId}`, false)) {
@@ -1051,15 +1115,18 @@ export class VillagePuzzles {
             if (total >= WARD_STATIONS.length) {
               g.flags.set("ep1.clue.stupaTime", true);
             }
-            postClose = () => {
-              this.villageAudio?.play("shrinePlace", stPos, 0.88);
+            const announceSolved = () => {
               if (total >= WARD_STATIONS.length) {
                 this.villageAudio?.play("clockChime", stPos, 0.72);
-                this.callbacks.onMilestoneClock?.("00:30", "The Three Wards");
+                this.callbacks.onMilestoneClock?.("00:30", "The Three Shrines");
                 this.say("E1-V29-WARD-ALL");
               } else {
                 this.say(total === 1 ? "E1-V27-WARD-1" : "E1-V28-WARD-2");
               }
+            };
+            postClose = () => {
+              this.villageAudio?.play("shrinePlace", stPos, 0.88);
+              announceSolved();
             };
             void this.saveProgress();
             return { ok: true, message: t("puzzle.ward.holds") };
@@ -1095,6 +1162,7 @@ export class VillagePuzzles {
       }
 
       const clues = [
+        g.flags.get(CHANTHOU_FLAGS.yaymeyBoxOpened, false) ? t("puzzle.clock.tallyClue") : null,
         g.flags.get("ep1.clue.motoLedger", false) ? t("puzzle.clock.ledgerClue") : null,
         g.flags.get("ep1.clue.stupaTime", false) ? t("puzzle.clock.stupaClue") : null,
         t("puzzle.clock.stoppedClue"),
@@ -1137,13 +1205,30 @@ export class VillagePuzzles {
               this.say("E1-V33-CLOCK-CURSED", { interrupt: true, delaySeconds: 1.35 });
             } else if (outcome === "solved") {
               g.flags.set("ep1.puzzle.clock.solved", true);
-              this.callbacks.onMilestoneClock?.("01:00", "The First Watch");
+              // Vuthy: Dad always hid his study key in the hall clock.
+              if (!g.inventory.has("sok_study_key") && !g.flags.get("ep1.sok.unlocked", false)) {
+                g.inventory.add("sok_study_key");
+              }
+              this.callbacks.onMilestoneClock?.("01:00", "The First Night Watch");
               this.say("E1-V34-CLOCK-OPEN");
               void this.saveProgress();
             }
           },
         });
       });
+    }
+  }
+
+  private recordSketchbookEntry(id: string): void {
+    const g = this.game;
+    const written = new Set([
+      ...g.flags.get("sketchbook.written", "").split(",").filter(Boolean),
+      ...(g.sketchbook?.written ?? []),
+      id,
+    ]);
+    g.flags.set("sketchbook.written", [...written].join(","));
+    if (g.sketchbook && !g.sketchbook.written.has(id)) {
+      g.sketchbook.restore([id]);
     }
   }
 
@@ -1155,7 +1240,7 @@ export class VillagePuzzles {
       g.flags.get("ep1.pickup.interact_well_water_bowl", false) || g.inventory.has("well_water");
     if (gotPendulum && gotWater && !g.flags.get("ep1.puzzle.well.complete", false)) {
       g.flags.set("ep1.puzzle.well.complete", true);
-      this.callbacks.onMilestoneClock?.("00:00", "Midnight Watch");
+      this.callbacks.onMilestoneClock?.("00:00", "Midnight");
     }
     void this.saveProgress();
   }
@@ -1177,8 +1262,177 @@ export class VillagePuzzles {
     node?.setEnabled(false);
   }
 
+  /**
+   * Re-syncs all 4 village puzzles, pickups, physics colliders, modals, and spatial radio audio
+   * to `game.flags` after an in-place checkpoint rollback (prevents pickup soft-locks and audio leaks).
+   */
+  resetForRetry(): void {
+    const g = this.game;
+    const flags = g.flags;
+
+    // 1. Close any open modal & clear transient timers
+    this.ui.close();
+    this.wardGuideReader.close();
+    this.lockScreen?.close();
+    this.lockScreen = null;
+    this.clockScreen?.close();
+    this.clockScreen = null;
+    this.radioKnockTimer = -1;
+    this.radioKnocksLeft = 0;
+    this.radioKnocksPaused = 0;
+    this.pendingBarberSpeech = null;
+    this.barberSpeechDelay = -1;
+    this.wellDripTimer = 0;
+    this.wellShaftBreathTimer = 0;
+    this.gateDigits = [0, 0, 0];
+
+    const syncInteract = (id: string, visible: boolean) => {
+      const node = this.propRoots.get(id);
+      if (!node) return;
+      node.setEnabled(visible);
+      g.interaction.remove(id);
+      if (visible) g.interaction.add(id, node);
+    };
+
+    // 2. Sealed Compound Gate & Side Fence Ward
+    const gateOpen = flags.get("ep1.puzzle.gate.open", false);
+    this.gateOpenAnim = gateOpen ? 1 : 0;
+    if (this.gateRig) {
+      this.gateRig.lockGroup.setEnabled(!gateOpen);
+      this.gateRig.pickup.setEnabled(!gateOpen);
+      this.gateRig.leftLeaf.rotation.y = gateOpen ? -1.18 : 0;
+      this.gateRig.rightLeaf.rotation.y = gateOpen ? 1.02 : 0;
+    }
+    const gateNode = this.propRoots.get("interact_village_gate_lock");
+    g.interaction.remove("interact_village_gate_lock");
+    if (!gateOpen && gateNode) g.interaction.add("interact_village_gate_lock", gateNode);
+    if (gateOpen && this.gateCollider) {
+      this.removeCollider(this.gateCollider);
+      this.gateCollider = null;
+    } else if (!gateOpen && !this.gateCollider && g.scene.getPhysicsEngine()) {
+      const [gx, gz] = PUZZLE_SPOTS.gate;
+      const gy = this.groundAt(gx, gz);
+      this.gateCollider = this.addStaticCollider(
+        "col_village_gate_bar",
+        new Vector3(gx, gy + 1.1, gz),
+        new Vector3(3.8, 2.4, 0.55),
+      );
+    }
+
+    const sideOpen = flags.get("ep1.puzzle.sideFence.open", false);
+    syncInteract("interact_side_fence_ward", !sideOpen);
+    if (sideOpen && this.sideFenceCollider) {
+      this.removeCollider(this.sideFenceCollider);
+      this.sideFenceCollider = null;
+    } else if (!sideOpen && !this.sideFenceCollider && g.scene.getPhysicsEngine()) {
+      const [fx, fz] = PUZZLE_SPOTS.sideFence;
+      const fy = this.groundAt(fx, fz);
+      this.sideFenceCollider = this.addStaticCollider(
+        "col_side_fence_ward",
+        new Vector3(fx, fy + 1.1, fz),
+        new Vector3(1.6, 2.4, 0.45),
+      );
+    }
+
+    // 3. Barber radio static audio & dial light
+    const radioOff = flags.get("ep1.puzzle.barberRadioOff", false);
+    if (radioOff) {
+      this.barberRadioSound?.stop();
+      if (this.barberRadioRig) {
+        this.barberRadioRig.dialLight.intensity = 0;
+        this.barberRadioRig.dialMat.emissiveColor.set(0.05, 0.04, 0.03);
+      }
+    } else {
+      if (this.barberRadioRig) {
+        this.barberRadioRig.dialLight.intensity = 1;
+        this.barberRadioRig.dialMat.emissiveColor.set(0.85, 0.52, 0.16);
+      }
+      if (this.barberRadioSound) {
+        this.barberRadioSound.play();
+      } else if (this.villageAudio) {
+        void this.villageAudio
+          .createSpatialLoop(
+            "village_barber_radio",
+            "amb_ep1_village_radio",
+            this.barberRadioPos,
+            "sfx",
+            { distanceModel: "linear", minDistance: 1.4, maxDistance: 9.5, volume: 0.13 },
+          )
+          .then((snd) => {
+            if (this.game.scene.isDisposed) {
+              snd?.dispose();
+              return;
+            }
+            this.barberRadioSound = snd;
+            if (!this.game.flags.get("ep1.puzzle.barberRadioOff", false)) snd?.play();
+          });
+      }
+    }
+
+    // 4. Brick Village Well & rim rewards
+    this.well.restore(flags);
+    const wellHauled =
+      flags.get("ep1.puzzle.well.hauled", false) || flags.get("ep1.puzzle.well.complete", false);
+    const wellDone = flags.get("ep1.puzzle.well.complete", false);
+    this.wellSweepAngle = wellHauled ? 1 : 0;
+    if (this.wellRig) {
+      this.wellRig.pickup.isPickable = !wellHauled;
+      this.wellRig.pickup.setEnabled(!wellHauled);
+      this.wellRig.wetHairNode.setEnabled(wellHauled);
+      this.wellRig.attachedWeightNode.setEnabled(this.well.hasWeight);
+      this.wellRig.attachedHookNode.setEnabled(this.well.hasHook);
+    }
+    const wellNode = this.propRoots.get("interact_village_well");
+    g.interaction.remove("interact_village_well");
+    if (!wellHauled && wellNode) g.interaction.add("interact_village_well", wellNode);
+
+    syncInteract(
+      "interact_well_pendulum",
+      wellHauled && !wellDone && !flags.get("ep1.pickup.interact_well_pendulum", false),
+    );
+    syncInteract(
+      "interact_well_water_bowl",
+      wellHauled && !wellDone && !flags.get("ep1.pickup.interact_well_water_bowl", false),
+    );
+
+    // 5. Standalone village pickups
+    for (const id of [
+      "interact_shop_crowbar",
+      "interact_well_weight",
+      "interact_well_hook",
+      "interact_torn_drawing",
+      "interact_sacred_thread_pickup",
+      "interact_ward_marigold_pickup",
+    ]) {
+      syncInteract(id, !flags.get(`ep1.pickup.${id}`, false));
+    }
+
+    // 6. Three ancestral ward stations
+    for (const st of WARD_STATIONS) {
+      const solved = flags.get(`ep1.puzzle.ward.${st.id}`, false);
+      const vis = this.stationVisuals.get(st.id);
+      if (vis) {
+        vis.flameMesh.setEnabled(solved);
+        vis.solvedGroup.setEnabled(solved);
+        vis.light.intensity = solved ? 0.8 : 0;
+      }
+      const id = `interact_ward_${st.id}`;
+      const node = this.propRoots.get(id);
+      g.interaction.remove(id);
+      if (!solved && node) g.interaction.add(id, node);
+    }
+
+    // 7. Stopped Hall Pendulum Clock
+    const clockSolved = flags.get("ep1.puzzle.clock.solved", false);
+    const pendulumFitted = flags.get("ep1.puzzle.clock.pendulumFitted", false);
+    this.clockTime = clockSolved ? { ...CLOCK_TARGET } : { hour: 20, minute: 12 };
+    this.poseHallClock();
+    this.hallClock?.pendulum.setEnabled(pendulumFitted);
+  }
+
   dispose(): void {
     this.ui.dispose();
+    this.wardGuideReader.close();
     this.lockScreen?.close();
     this.clockScreen?.close();
     this.barberRadioSound?.stop();
@@ -1186,6 +1440,7 @@ export class VillagePuzzles {
     this.barberRadioRig?.dialLight.dispose();
     for (const c of this.colliders) this.removeCollider(c);
     for (const entry of this.stationVisuals.values()) entry.light.dispose();
+    this.wellAbyss?.dispose();
     for (const n of this.nodes) n.dispose();
     this.models.dispose();
   }

@@ -164,43 +164,54 @@ export const STANDOFF_SCALE = 1.25;
  * without her (s); how close she may come to him (m). */
 export const STANDOFF = { speed: 6, unseen: 9, nearest: 2 } as const;
 /**
- * Seconds from when Sora sees her: the sound rises, lightning finds him (`hit`), she turns to him
- * (`sees`), backs away (`backs`) and is gone (`lost`); his head turns to Sora (`looks`) and away
- * (`away`), and he walks (`walks`) until the dark has him (`dark`).
+ * Seconds from when Sora faces the dark yard:
+ * - 0.0–1.3s: oppressive pitch darkness; only the Ghost's wet rattle and Neak Ta's rising dread are heard.
+ * - 1.3–3.8s (~2.5s brief visual glimpse): a single stark cold flash silhouette-reveals Neak Ta looming
+ *   beside the Ghost; she turns to him (`sees`), shrieks and bolts back (`backs`), Neak Ta locks eyes
+ *   on Sora (`looks`) as she vanishes into the black (`lost`) and the flash collapses (`dim`).
+ * - 3.9–7.4s: total pitch darkness returns — ONLY Neak Ta's slow heavy footsteps (`walks`) receding
+ *   through the mud are heard before the night slowly settles back (`dark`).
  */
 export const STANDOFF_TIMES = {
   hit: DREAD_BREAK,
   sees: 1.75,
-  backs: 2.5,
-  lost: 5,
-  looks: 4.6,
-  away: 6.6,
-  walks: 6.9,
-  dim: 8.4,
-  dark: 11,
+  backs: 2.15,
+  looks: 2.45,
+  lost: 3.35,
+  dim: 3.45,
+  away: 4.15,
+  walks: 4.35,
+  dark: 7.4,
 } as const;
 
-/** At `t`: the lightning, how much of him and of her is there, Sora's flame, and his walk, all 0-1. */
+/**
+ * At `t`: the brief lightning flash, how much of him and of her is visible, Sora's dying flame,
+ * his audio-driven retreat walk, and overall yard darkness suppression (`darkness`), all 0-1.
+ */
 export function standoffMoment(t: number): {
   storm: number;
   him: number;
   her: number;
   wick: number;
   walk: number;
+  darkness: number;
 } {
   const at = STANDOFF_TIMES;
   const ramp = (from: number, to: number) => smooth(from, to, t);
-  const waver = 0.9 + 0.07 * Math.sin(t * 9.1) + 0.03 * Math.sin(t * 23.7);
+  const waver = 0.88 + 0.08 * Math.sin(t * 10.7) + 0.04 * Math.sin(t * 25.3);
   return {
-    storm:
-      ramp(at.hit - 0.15, at.hit + 0.35) *
-      (1 - 0.45 * ramp(at.lost, at.away)) *
-      (1 - ramp(at.dim, at.dark - 0.6)) *
-      waver,
-    him: ramp(at.hit - 0.5, at.hit) * (1 - ramp(at.dark - 1.6, at.dark)),
-    her: 1 - ramp(at.backs + 1.4, at.lost),
-    wick: 1 - 0.65 * ramp(0, at.hit - 0.1) * (1 - ramp(at.dim, at.dark)),
-    walk: ramp(at.walks, at.walks + 0.9),
+    // Stark ~2.4s visual flash window (rises on `hit`, collapses sharply into pitch black after `dim`)
+    storm: ramp(at.hit - 0.15, at.hit + 0.3) * (1 - ramp(at.dim, at.dim + 0.55)) * waver,
+    // Neak Ta only visible during the ~2.5s flash; vanishes completely into pitch black before walking off
+    him: ramp(at.hit - 0.45, at.hit) * (1 - ramp(at.dim + 0.1, at.away)),
+    // Ghost visible briefly at flash peak, recoils and is swallowed by pitch darkness by `lost`
+    her: 1 - ramp(at.backs + 0.35, at.lost),
+    // Sora's lantern drops to a tiny trembling ember through the standoff, recovering at the very end
+    wick: 1 - 0.84 * ramp(0, at.hit - 0.2) * (1 - ramp(at.dark - 1.2, at.dark)),
+    // Receding bare footsteps in pitch darkness after visuals vanish
+    walk: ramp(at.walks, at.walks + 0.7),
+    // Crushes ambient sky/fog/nightSight so the yard is genuinely terrifying pitch dark
+    darkness: ramp(0, 0.55) * (1 - ramp(at.dark - 1.0, at.dark)),
   };
 }
 

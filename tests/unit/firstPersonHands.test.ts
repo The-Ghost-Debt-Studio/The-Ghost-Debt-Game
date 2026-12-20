@@ -13,6 +13,8 @@ import {
   LAMP_BAIL_CROWN_LOCAL,
   LEFT_LAMP_BASE_ROT,
   LEFT_LAMP_GRIP_POCKET,
+  RIGHT_MATCH_CONTACT,
+  RIGHT_MATCH_HEAD_LOCAL,
 } from "@/player/FirstPersonHands";
 const asset = decodeHandAsset(
   new Uint8Array(readFileSync("public/assets/shared/sora_hand.mesh")).buffer,
@@ -44,16 +46,38 @@ it("keeps the exploration view clear with only the left carrying hand and keeps 
   expect(hands.meshes.every((m) => !m.isPickable && m.renderingGroupId === 1)).toBe(true);
   expect(hands.meshes.length).toBeLessThan(10);
 });
-it("strikes a visible match, then stows it without leaving a permanent flame", () => {
+it("strikes a visible match held in the anatomical tripod pinch with an upright flame, then stows it", () => {
   const { hands, scene } = setup();
   hands.animate("strike");
-  hands.update(0.3, false, null, 0);
+  hands.update(0.35, false, null, 0);
   expect(hands.right.isEnabled()).toBe(true);
-  expect(scene.getMeshByName("sora_match_flame")!.isEnabled()).toBe(true);
+  expect(hands.rightRig.grip).toBe("drawing");
+  const flame = scene.getMeshByName("sora_match_flame")!;
+  expect(flame.isEnabled()).toBe(true);
+  // Match flame stays seated cleanly at the protruding crimson head ahead of the pinch pocket
+  expect(Vector3.Distance(flame.position, RIGHT_MATCH_HEAD_LOCAL)).toBeLessThan(0.001);
+  // Flame local +Y rises upright in camera space (counter-rotated against wrist tilt)
+  const flameWorldUp = Vector3.TransformNormal(
+    Vector3.Up(),
+    flame.computeWorldMatrix(true),
+  ).normalize();
+  expect(flameWorldUp.y).toBeGreaterThan(0.95);
+  // Matchstick head extends cleanly inward-left, gently upward, and forward past the pinched fingers
+  const contactWorld = Vector3.TransformCoordinates(
+    RIGHT_MATCH_CONTACT,
+    hands.right.computeWorldMatrix(true),
+  );
+  const headWorld = Vector3.TransformCoordinates(
+    RIGHT_MATCH_HEAD_LOCAL,
+    hands.right.computeWorldMatrix(true),
+  );
+  expect(contactWorld.x - headWorld.x).toBeGreaterThan(0.02);
+  expect(headWorld.y - contactWorld.y).toBeGreaterThan(0.005);
+  expect(headWorld.z - contactWorld.z).toBeGreaterThan(0.005);
   hands.animate("reach"); // An interaction cannot interrupt the strike.
   hands.update(0.6, false, null, 0);
   expect(hands.right.isEnabled()).toBe(false);
-  expect(scene.getMeshByName("sora_match_flame")!.isEnabled()).toBe(false);
+  expect(flame.isEnabled()).toBe(false);
 });
 it("stows an unlit lamp and restores the carrying pose only while presented", () => {
   const { hands, lamp, scene } = setup();

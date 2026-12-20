@@ -39,7 +39,7 @@ const LAMP_INTENSITY = PHYSICAL_INTENSITY / (16 * softFalloff(4, LAMP_RANGE));
  * she inspects at 1 m as bright as it was, and one at 0.5 m from glaring.
  */
 const SHADE_FROM = 1.2;
-const SHADE_FLOOR = 0.58;
+const SHADE_FLOOR = 0.62;
 
 /**
  * The game's light intensity for one watt of a preview's Cycles point light, calibrated
@@ -50,6 +50,11 @@ const SHADE_FLOOR = 0.58;
 export const WATT = 0.4;
 /** The funeral's lights: the old tent's and altar's, and those under the house (fu_). */
 export const FUNERAL_LIGHT = /^(tent|altar|coffin|fu_)/;
+/**
+ * The level hangs the fire pot's light a hand's breadth over its rim, where it bleaches the clay
+ * and the ash white and no log looks burnt. It belongs over the flames, this much higher (m).
+ */
+const FIRE_LIFT = 0.8;
 /** Of a practical light's strength, the share the rain mist scatters back as its halo. */
 export const FOG_SCATTER = 0.3;
 /** Flames given a halo in the fog besides Sora's lamp (VolumetricFog's five lights). */
@@ -147,15 +152,15 @@ export class VillageLights {
     this.sky = new HemisphericLight("night_sky", new Vector3(0.2, 1, -0.3), scene);
     this.sky.diffuse = new Color3(0.52, 0.62, 0.8);
     // Cool moonlit ground bounce keeps under-stilt spaces, mud paths, and shadowed props readable.
-    this.sky.groundColor = new Color3(0.24, 0.29, 0.36);
-    this.sky.specular = new Color3(0.04, 0.05, 0.07);
+    this.sky.groundColor = new Color3(0.2, 0.25, 0.31);
+    this.sky.specular = new Color3(0.07, 0.0875, 0.12);
     // Soft cloud bounce exposes leaf veins and bark between pools of lamplight.
     this.sky.intensity = VILLAGE_NIGHT.skyIntensity;
     // The moon hides low in the south, over the flooded fields: their water catches it.
     this.moon = new DirectionalLight("moonlight", new Vector3(-0.25, -0.45, -0.85), scene);
     // Crisp silver-blue monsoon moonlight rim so roofs, palms, stupas and tracks read cleanly.
     this.moon.diffuse = Color3.FromHexString("#8EB2EC");
-    this.moon.specular = new Color3(0.12, 0.15, 0.22);
+    this.moon.specular = new Color3(0.18, 0.22, 0.3);
     this.moon.intensity = VILLAGE_NIGHT.moonIntensity;
 
     this.flash = new DirectionalLight("lightning", new Vector3(0.4, -1, 0.5), scene);
@@ -172,6 +177,7 @@ export class VillageLights {
     for (const [id, marker] of area.level.flames) {
       const watts = Number(marker.extras.watts) || 0;
       const light = new PointLight(id, marker.position.clone(), scene);
+      if (id === "fu_fire") light.position.y += FIRE_LIFT;
       light.diffuse = flameColour(marker.extras.color);
       light.range = Number(marker.extras.radius) || 4;
       light.intensity = watts > 0 ? watts * WATT : Number(marker.extras.intensity) || 2;
@@ -278,11 +284,21 @@ export class VillageLights {
 
   dawn(): void {
     this.atDawn = true;
+    this.standoffDarkness = 0;
+    this.wick = 1;
+    // Cool serene post-monsoon morning zenith balanced with warm damp ochre ground bounce
     this.sky.intensity = DAWN_LOOK.skyIntensity;
-    this.sky.diffuse.set(0.65, 0.72, 0.8);
+    this.sky.diffuse.set(0.68, 0.8, 0.96);
+    this.sky.groundColor.set(0.42, 0.32, 0.24);
+    this.sky.specular.set(0.24, 0.28, 0.34);
+    // Low golden-hour Cambodian morning sun raking warmly across stilts, roofs & palms
+    this.moon.direction.set(-0.72, -0.34, -0.6).normalize();
     this.moon.intensity = DAWN_LOOK.moonIntensity;
-    this.moon.diffuse.set(0.7, 0.76, 0.84);
+    this.moon.diffuse.set(1.0, 0.82, 0.56);
+    this.moon.specular.set(1.0, 0.9, 0.72);
     this.flash.intensity = 0;
+    // Soften night practicals slightly so natural morning daylight owns the yard
+    this.hangingLevel = 0.45;
   }
 
   get flashing(): boolean {
@@ -298,6 +314,11 @@ export class VillageLights {
    * raises it again smoothly, where `blackout` cuts.
    */
   wick = 1;
+  /**
+   * 0–1: crushes ambient night sky, moonlight, fog bounce and lightning wash during the dark
+   * Last Standoff so Neak Ta and the Ghost loom out of pitch darkness rather than a bright yard.
+   */
+  standoffDarkness = 0;
   private blackoutRemaining = 0;
   private flickerBurstRemaining = 0;
   /** 0–1: how far the flames near Sora are out, and how badly they gutter. */
@@ -404,14 +425,15 @@ export class VillageLights {
       this.shade *
       sputter *
       (0.9 + 0.06 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 13.1));
-    this.flash.intensity = this.storm.update(dt) * 3;
+    const darkMul = 1 - 0.94 * Math.max(0, Math.min(1, this.standoffDarkness));
+    this.flash.intensity = this.storm.update(dt) * (this.standoffDarkness > 0.1 ? 0.95 : 3);
     if (!this.atDawn) {
       // Keep gentle moonlight shutter/eave bounce indoors so unlit corners and stairs stay navigable.
       const lampOff = Math.max(0, 1 - this.lampFlame * 4);
       const skyDrop = 0.48 - 0.26 * lampOff;
       const moonDrop = 0.54 - 0.26 * lampOff;
-      this.sky.intensity = VILLAGE_NIGHT.skyIntensity * (1 - skyDrop * this.indoors);
-      this.moon.intensity = VILLAGE_NIGHT.moonIntensity * (1 - moonDrop * this.indoors);
+      this.sky.intensity = VILLAGE_NIGHT.skyIntensity * (1 - skyDrop * this.indoors) * darkMul;
+      this.moon.intensity = VILLAGE_NIGHT.moonIntensity * (1 - moonDrop * this.indoors) * darkMul;
     }
   }
 

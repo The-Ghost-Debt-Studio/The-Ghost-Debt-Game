@@ -613,7 +613,7 @@ export class PagePainter {
     ctx.font = canvasFont("heading", 7.3, true);
     ctx.textAlign = "left";
     ctx.fillText(map.title, 14, 15.2, 74);
-    ctx.fillText(isLeftPanel ? "Field notes & key" : "Location plan", 162, 15.2, 76);
+    ctx.fillText(isLeftPanel ? "Map notes & key" : "Area map", 162, 15.2, 76);
 
     // Quiet archival subtitle captions on outer header edges with generous clearance.
     ctx.font = canvasFont("small", 4.3, true);
@@ -662,7 +662,7 @@ export class PagePainter {
       ctx.textAlign = "left";
       ctx.font = canvasFont("heading", 6.2, true);
       ctx.fillStyle = TEXT_INK;
-      ctx.fillText("Architectural notes", 171, 80);
+      ctx.fillText("Map notes", 171, 80);
 
       const noteLines = wrapText(map.description, 102, "small", (text) => {
         this.measureCtx.font = canvasFont("small", 53);
@@ -704,7 +704,7 @@ export class PagePainter {
     ctx.textAlign = "right";
     ctx.font = canvasFont("small", 5.0);
     ctx.fillStyle = MUTED_INK;
-    ctx.fillText(sealed > 0 ? `${sealed} of 7 sealed` : "Vigil ledger", 135, 180.2);
+    ctx.fillText(sealed > 0 ? `${sealed} of 7 sealed` : "Seven-night log", 135, 180.2);
 
     // Bottom Right: Illustrated Symbol Legend + Night Note.
     const nightNote = model.entries
@@ -723,7 +723,7 @@ export class PagePainter {
     ctx.textAlign = "left";
     ctx.font = canvasFont("small", 5.0);
     ctx.fillStyle = MUTED_INK;
-    ctx.fillText("Hand-drafted orientation sketch · not to scale", 162, 198.2);
+    ctx.fillText("Hand-drawn map · not to scale", 162, 198.2);
     ctx.restore();
 
     // Draw the 7 night lunar circles with Roman numerals in pixel coordinates on the same spread.
@@ -1139,7 +1139,7 @@ export class PagePainter {
     ctx.fillStyle = MUTED_INK;
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
-    ctx.fillText("FIELD OBSERVATIONS", 18 * mm, (startY + 6) * mm);
+    ctx.fillText("NOTES", 18 * mm, (startY + 6) * mm);
 
     // Three delicate hand-ruled sepia lines for ongoing notes.
     ctx.strokeStyle = "rgba(102, 80, 52, 0.26)";
@@ -1162,7 +1162,7 @@ export class PagePainter {
     ctx.font = canvasFont("small", 3.8 * mm, true);
     ctx.fillStyle = "rgba(156, 45, 32, 0.56)";
     ctx.textAlign = "center";
-    ctx.fillText("1932 · DOSSIER", sealX, sealY - 0.6 * mm);
+    ctx.fillText("1932 · PROFILE", sealX, sealY - 0.6 * mm);
     ctx.restore();
   }
 }

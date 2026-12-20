@@ -39,7 +39,7 @@ export interface QualityPreset {
 export const QUALITY_PRESETS: Record<QualityName, QualityPreset> = {
   low: {
     name: "low",
-    target: "Integrated graphics · Intel Iris Xe, base Apple M1, Snapdragon X",
+    target: "Built-in graphics · Intel Iris Xe, base Apple M1, Snapdragon X",
     maxRenderHeight: 900,
     minRenderScale: 0.6,
     textureSize: 1024,

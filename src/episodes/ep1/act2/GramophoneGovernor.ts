@@ -38,6 +38,25 @@ export class GramophoneGovernor {
     return true;
   }
 
+  /** Immediately locks the governor to the clear speed once the cipher password matches. */
+  solveNow(): boolean {
+    if (this.solved) return false;
+    this.rpm = GOVERNOR.correct;
+    this.steady = GOVERNOR.holdSeconds;
+    this.flags.set("ep1.gramophone.rpm", GOVERNOR.correct);
+    this.flags.set("ep1.gramophone.solved", true);
+    return true;
+  }
+
+  /** Re-syncs governor speed and steady-hold progress from Flags after a checkpoint retry. */
+  resetFromFlags(): void {
+    const saved = this.flags.get<number>("ep1.gramophone.rpm", GOVERNOR.initial);
+    this.rpm = this.solved
+      ? GOVERNOR.correct
+      : this.clamp(Number.isFinite(saved) ? saved : GOVERNOR.initial);
+    this.steady = this.solved ? GOVERNOR.holdSeconds : 0;
+  }
+
   private clamp(rpm: number): number {
     return Math.max(GOVERNOR.min, Math.min(GOVERNOR.max, Math.round(rpm)));
   }

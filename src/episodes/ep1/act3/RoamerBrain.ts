@@ -16,6 +16,14 @@ import { HuntNavigation } from "./HuntNavigation";
 
 export type RoamerState = "idle" | "patrol" | "investigating" | "chasing" | "caught";
 
+/** Sora's hiding-locker state during the Act III hunt (optional for callers/tests). */
+export interface RoamerHiding {
+  concealed: boolean;
+  wardrobe: { front: Vector3; at: Vector3 } | null;
+  entering?: boolean;
+  quiet?: boolean;
+}
+
 /** She keeps knowing where Sora is this long after losing sight of her (s)... */
 const SENSES = 1.1;
 /** ...and hurries on to the last place she knew of for this long. */
@@ -41,6 +49,8 @@ export class RoamerBrain {
   chases = 0;
   /** True once Sora has left an offering for the unnamed girl beside the brick well. */
   appeased = false;
+  /** While true, the roamer stays out of the rice barn (e.g. during the loft-climb grace period). */
+  barnEntryLocked = false;
   private route = 1;
   private points: Vector3[] = [];
   private target: Vector3 | null = null;
@@ -55,6 +65,9 @@ export class RoamerBrain {
   private surgeCooldown = 0;
   /** Seconds Sora has been in the other arena. */
   private away = 0;
+  private inspecting = false;
+  private inspectTimer = 0;
+  private inspectBackoff = 0;
   private readonly navigations = new Map<string, HuntNavigation>();
   constructor(navigation?: HuntNavigation) {
     for (const arena of HUNT_ARENAS)
@@ -74,6 +87,10 @@ export class RoamerBrain {
   get surging(): boolean {
     return this.state === "chasing" && this.surgeRemaining > 0;
   }
+  /** True while standing right outside a hiding locker sniffing through the slats. */
+  get inspectingWardrobe(): boolean {
+    return this.active && this.inspecting;
+  }
   start(arena: HuntArena = HOUSE_ARENA): void {
     this.enter(arena);
     this.elapsed = 0;
@@ -87,6 +104,9 @@ export class RoamerBrain {
     this.target = null;
     this.surgeRemaining = 0;
     this.surgeCooldown = 0;
+    this.inspecting = false;
+    this.inspectTimer = 0;
+    this.inspectBackoff = 0;
   }
   /** Into `arena` by its way in, patrolling. */
   enter(arena: HuntArena): void {
@@ -101,6 +121,9 @@ export class RoamerBrain {
     this.listen = 0;
     this.memory = 0;
     this.away = 0;
+    this.inspecting = false;
+    this.inspectTimer = 0;
+    this.inspectBackoff = 0;
     if (this.active) this.state = "patrol";
   }
   hear(at: Vector3, loudness: number, jar = false): boolean {
@@ -119,52 +142,130 @@ export class RoamerBrain {
     return true;
   }
   /** Sight is supplied by the rendered level's occlusion ray, never through walls or upstairs. */
-  update(dt: number, sora: Vector3, openLamp: boolean, visible: boolean): void {
+  update(
+    dt: number,
+    sora: Vector3,
+    openLamp: boolean,
+    visible: boolean,
+    hiding?: RoamerHiding,
+  ): void {
     let left = Math.max(0, dt);
     while (left > 1e-8 && this.active) {
       const step = Math.min(left, 0.05);
       left -= step;
       this.elapsed += step;
-      // She comes after Sora into the other arena.
-      const where = arenaAt(sora);
+      this.inspectBackoff = Math.max(0, this.inspectBackoff - step);
+      const spot = hiding?.wardrobe ?? null;
+      // She comes after Sora into the other arena (unless barn entry is held for the loft grace window).
+      const where = (spot ? arenaAt(spot.front) : null) ?? arenaAt(sora);
       if (where && where !== this.arena) {
-        this.away += step;
-        if (this.away >= ROAMER_FOLLOWS_AFTER) this.enter(where);
-        continue;
+        this.inspecting = false;
+        if (where.id === "barn" && this.barnEntryLocked) {
+          this.away = 0;
+        } else {
+          this.away += step;
+          if (this.away >= ROAMER_FOLLOWS_AFTER) this.enter(where);
+          continue;
+        }
       }
       this.away = 0;
       this.surgeRemaining = Math.max(0, this.surgeRemaining - step);
       this.surgeCooldown = Math.max(0, this.surgeCooldown - step);
       const here = where === this.arena;
-      const distance = Vector3.Distance(this.position, sora);
-      const lampSight = this.appeased ? 8.8 : 10.5;
-      const seen = here && visible && distance <= (openLamp ? lampSight : 1.7);
-      if (seen) {
-        if (this.state !== "chasing") {
-          this.chases++;
-          if (this.surgeCooldown <= 0) {
-            this.surgeRemaining = this.appeased ? 1.15 : 1.6;
-            this.surgeCooldown = 5.5;
+      const hidingHere = here && !!spot;
+
+      if (hidingHere && spot) {
+        const distToDoor = Vector3.Distance(this.position, spot.front);
+        if (this.inspecting) {
+          const face = spot.at.subtract(this.position);
+          face.y = 0;
+          if (face.lengthSquared() > 1e-5) this.direction.copyFrom(face.normalize());
+          if (openLamp || hiding?.quiet === false) {
+            this.inspecting = false;
+            this.state = "caught";
+            return;
+          }
+          this.inspectTimer -= step;
+          if (this.inspectTimer <= 0) {
+            this.inspecting = false;
+            this.inspectBackoff = 6.5;
+            this.state = "patrol";
+            this.target = null;
+            this.points = [];
+            this.repath = 0;
+            this.places = 0;
+            this.memory = 0;
+          }
+          continue;
+        }
+        if (hiding?.concealed) {
+          this.surgeRemaining = 0;
+          this.memory = 0;
+          if (
+            this.inspectBackoff <= 0 &&
+            (this.state === "chasing" || this.state === "investigating" || distToDoor < 3.8)
+          ) {
+            this.state = "investigating";
+            this.target = new Vector3(spot.front.x, this.arena.floor, spot.front.z);
+            if (distToDoor < 0.65) {
+              this.inspecting = true;
+              this.inspectTimer = 3.2;
+              this.points = [];
+              this.repath = 0;
+              continue;
+            }
+          } else if (this.state === "chasing") {
+            this.state = "patrol";
+            this.target = null;
+            this.points = [];
+            this.repath = 0;
+          }
+        } else if (hiding?.entering) {
+          if (this.state === "chasing" || distToDoor < 5.0) {
+            this.state = "investigating";
+            this.target = new Vector3(spot.front.x, this.arena.floor, spot.front.z);
+          }
+        } else {
+          // Inside the locker with lamp lit or after gasping: she rushes the locker doors and catches Sora.
+          this.state = "chasing";
+          this.target = new Vector3(spot.front.x, this.arena.floor, spot.front.z);
+          if (distToDoor < 0.9) {
+            this.state = "caught";
+            return;
           }
         }
-        this.state = "chasing";
-        this.target = new Vector3(sora.x, this.arena.floor, sora.z);
-        this.memory = this.appeased ? MEMORY * 0.72 : MEMORY;
-        this.lookRound(sora);
-      } else if (this.state === "chasing") {
-        this.memory -= step;
-        if (here && this.memory > MEMORY - SENSES) {
+      } else {
+        this.inspecting = false;
+        const distance = Vector3.Distance(this.position, sora);
+        const lampSight = this.appeased ? 8.8 : 10.5;
+        const seen = here && visible && distance <= (openLamp ? lampSight : 1.7);
+        if (seen) {
+          if (this.state !== "chasing") {
+            this.chases++;
+            if (this.surgeCooldown <= 0) {
+              this.surgeRemaining = this.appeased ? 1.15 : 1.6;
+              this.surgeCooldown = 5.5;
+            }
+          }
+          this.state = "chasing";
           this.target = new Vector3(sora.x, this.arena.floor, sora.z);
+          this.memory = this.appeased ? MEMORY * 0.72 : MEMORY;
           this.lookRound(sora);
+        } else if (this.state === "chasing") {
+          this.memory -= step;
+          if (here && this.memory > MEMORY - SENSES) {
+            this.target = new Vector3(sora.x, this.arena.floor, sora.z);
+            this.lookRound(sora);
+          }
+          if (this.memory <= 0) {
+            this.state = "investigating";
+            this.surgeRemaining = 0;
+          }
         }
-        if (this.memory <= 0) {
-          this.state = "investigating";
-          this.surgeRemaining = 0;
+        if (this.contact(sora)) {
+          this.state = "caught";
+          return;
         }
-      }
-      if (this.contact(sora)) {
-        this.state = "caught";
-        return;
       }
       const route = this.arena.route;
       this.repath -= step;
@@ -205,7 +306,7 @@ export class RoamerBrain {
       } else {
         const to = this.points[0].subtract(this.position),
           length = to.length();
-        const speedScale = this.appeased ? 0.82 : 1;
+        const speedScale = this.appeased ? 0.9 : 1;
         const speed =
           (this.state === "chasing"
             ? this.surgeRemaining > 0
@@ -223,7 +324,7 @@ export class RoamerBrain {
         }
         if (length <= travel + 0.001) this.points.shift();
       }
-      if (this.contact(sora)) {
+      if (!hidingHere && this.contact(sora)) {
         this.state = "caught";
         return;
       }

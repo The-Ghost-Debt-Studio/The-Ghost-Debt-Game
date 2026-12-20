@@ -68,12 +68,6 @@ export const TAKE_TRIM: Partial<Record<string, number>> = {
   sfx_ep2_gecko_2: 0.7,
 };
 
-/**
- * The monks' recitation of the Dharma in Pali, streamed from the hall
- * (recorded for the project at a pagoda; art-source/audio/ep2, S2-032).
- */
-export const SMOT = "amb_ep2_chant";
-
 /** Sora's footsteps on leaves (Kenney, CC0), borrowed for steps that follow her. */
 export const LEAF_STEPS = [0, 1, 2, 3, 4].map((k) => `assets/shared/audio/sfx_step_leaves_00${k}`);
 

@@ -159,13 +159,6 @@ export class ChestModels {
       bumpLevel: 1.1,
       scale: 2.2,
     });
-    const cordMat = pbrTex("token_cord", "hemp_rope_bc", "hemp_rope_n", {
-      albedoHex: "#76644c",
-      roughness: 0.95,
-      metallic: 0.0,
-      bumpLevel: 1.2,
-      scale: 2.5,
-    });
 
     this.root = b.root("sok_floor_recess", CHEST_AT);
     this.planks = b.root("sok_lifted_floorboards", [0, 0, 0]);
@@ -300,22 +293,9 @@ export class ChestModels {
     );
     sealTop.rotation.x = Math.PI / 2;
     b.finish(sealTop, this.token, [0, 0.0055, 0], bronzeFace);
-    // Integral cast-bronze suspension lug + forged split bail ring + braided cotton/hemp neck cord
+    // Integral cast-bronze suspension lug + forged split bail ring (no cord/rope attached)
     b.cylinder(this.token, "token_cast_lug", 0.018, 0.009, [0, 0.0, -0.061], bronze);
     b.ring(this.token, "token_pendant_eye", 0.018, 0.0035, [0, 0.002, -0.068], bronze);
-    b.tube(
-      this.token,
-      "token_old_cord",
-      [
-        [0, 0.005, -0.072],
-        [-0.048, 0.005, -0.1],
-        [-0.072, 0.004, -0.032],
-        [-0.064, 0.004, 0.048],
-        [-0.028, 0.004, 0.086],
-      ],
-      0.0026,
-      cordMat,
-    );
 
     // 1931 Service Géographique de l'Indochine — Kampong Speu folded topographical seal map
     this.map = b.root("sok_folded_map", [0.08, 0.047, -0.03], this.chest);
@@ -329,7 +309,7 @@ export class ChestModels {
     for (let k = 0; k < 3; k++)
       b.box(this.map, "map_paper_layers", [0.255, 0.002, 0.19], [0, k * 0.002, 0], paper);
     b.box(this.map, "map_ink_face", [0.252, 0.001, 0.188], [0, 0.007, 0], mapMat);
-    for (const x of [-0.042, 0.042])
+    for (const x of [-0.063, 0.063])
       b.box(this.map, "map_fold_ridge", [0.0018, 0.0018, 0.182], [x, 0.008, 0], paper);
     this.map.rotation.y = -0.16;
 

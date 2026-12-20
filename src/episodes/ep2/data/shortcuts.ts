@@ -22,14 +22,14 @@ export const SHORTCUTS: Shortcut[] = [
     at: { x: 29.25, z: 24.9 },
     axis: "x",
     side: 1,
-    opened: "The bar comes away in my hands. The way back into the garden is open.",
+    opened: "The bar comes off in my hands. The way back into the garden is open.",
   },
   {
     id: "grove",
     at: { x: -23.35, z: -41.75 },
     axis: "z",
     side: -1,
-    opened: "I lift the bar and the planks fall inward. The pond is just beyond the wall.",
+    opened: "I lift the bar and the boards fall inside. The pond is right behind the wall.",
   },
 ];
 

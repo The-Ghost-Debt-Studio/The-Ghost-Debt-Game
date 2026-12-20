@@ -32,6 +32,11 @@ export class Upkeep {
     return this.left / this.options.duration;
   }
 
+  /** Seconds remaining before running out (0 when expired). */
+  get remainingSeconds(): number {
+    return Math.max(0, this.left);
+  }
+
   get alive(): boolean {
     return !this.expired;
   }

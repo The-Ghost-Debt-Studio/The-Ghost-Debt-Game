@@ -35,13 +35,14 @@ export const NIGHT_LOOK: Look = {
 };
 
 export const DAWN_LOOK: Look = {
-  baseExposure: 1.1,
-  maxExposure: 2.25,
+  baseExposure: 1.08,
+  maxExposure: 1.48,
   nightSightIntensity: 0,
   nightSightRange: 2.8,
-  fogDensity: 0.018,
-  fogAmbient: [0.12, 0.15, 0.18],
-  clearColor: [0.26, 0.31, 0.36],
-  skyIntensity: 0.65,
-  moonIntensity: 0.4,
+  // Crisp post-monsoon golden-hour valley mist: clear sightlines with warm sunlit haze
+  fogDensity: 0.0085,
+  fogAmbient: [0.34, 0.25, 0.2],
+  clearColor: [0.42, 0.31, 0.24],
+  skyIntensity: 0.92,
+  moonIntensity: 1.65,
 };

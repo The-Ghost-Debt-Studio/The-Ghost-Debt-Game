@@ -48,16 +48,23 @@ describe("authored taxi assets", () => {
     expect(bounds.max[1]).toBeGreaterThan(1.2);
     expect(bounds.max[1]).toBeLessThan(1.5);
   });
-  it("reuses the village’s actual foliage, bark and mud materials", () => {
+  it("holds none of the trees and shops the ride now takes from the village's file", () => {
+    const names = road
+      .getRoot()
+      .listNodes()
+      .map((n) => n.getName());
+    expect(
+      names.filter((n) =>
+        /tree_|banana|palm|coconut|_dead|forest_grass|sedge|shop_\d_(?!deck$)/.test(n),
+      ),
+    ).toEqual([]);
     const mats = road.getRoot().listMaterials();
+    expect(mats.filter((m) => /bark|flora|forest_leaf|taxi_shop_ph/.test(m.getName()))).toEqual([]);
+    // The ground is still the village's mud.
     expect(
       mats.some(
         (m) => m.getName() === "M_wet_mud" && m.getBaseColorTexture() && m.getNormalTexture(),
       ),
-    ).toBe(true);
-    expect(mats.some((m) => m.getName() === "M_wet_bark" && m.getBaseColorTexture())).toBe(true);
-    expect(
-      mats.some((m) => /forest_leaf|tree_leaves/.test(m.getName()) && m.getBaseColorTexture()),
     ).toBe(true);
   });
   it("keeps the driver's head facing outward, with his glances, speech and steering", () => {
@@ -204,7 +211,7 @@ describe("authored taxi assets", () => {
       expect(bounds.max[2]).toBeGreaterThan(505);
     },
   );
-  it("keeps low vegetation outside the widened road and exposes standing water above its crown", () => {
+  it("keeps the track its width and exposes standing water above its crown", () => {
     const lateral = (x: number, z: number) => {
       let t = z;
       for (let i = 0; i < 5; i++) {
@@ -220,19 +227,13 @@ describe("authored taxi assets", () => {
         (z - t) * Math.sin(angle)
       );
     };
-    let plants = 0,
-      clearance = Infinity,
-      halfWidth = 0,
+    let halfWidth = 0,
       water = 0;
     for (const node of road.getRoot().listNodes()) {
       const name = node.getName(),
-        plant = /^taxi_road_(?:(?:far_)?tree_|palm_|coco_|banana_|bamboo_|forest_grass_)/.test(
-          name,
-        ),
         track = name === "taxi_muddy_track",
         pool = name.startsWith("taxi_rut_water");
-      if (!plant && !track && !pool) continue;
-      if (plant) plants++;
+      if (!track && !pool) continue;
       if (pool) water++;
       const matrix = node.getWorldMatrix();
       for (const primitive of node.getMesh()!.listPrimitives()) {
@@ -243,7 +244,6 @@ describe("authored taxi assets", () => {
           const x = -(v[0] * matrix[0] + v[1] * matrix[4] + v[2] * matrix[8] + matrix[12]),
             y = v[0] * matrix[1] + v[1] * matrix[5] + v[2] * matrix[9] + matrix[13],
             z = v[0] * matrix[2] + v[1] * matrix[6] + v[2] * matrix[10] + matrix[14];
-          if (plant && y < 2.8) clearance = Math.min(clearance, Math.abs(lateral(x, z)));
           if (track) halfWidth = Math.max(halfWidth, Math.abs(lateral(x, z)));
           // The road sits 0.27 m lower (taxiMotion's TAXI_GROUND_DROP); pools just above its crown.
           if (pool) {
@@ -253,8 +253,6 @@ describe("authored taxi assets", () => {
         }
       }
     }
-    expect(plants).toBeGreaterThan(600);
-    expect(clearance).toBeGreaterThan(3.2);
     expect(halfWidth).toBeGreaterThan(2.75);
     expect(halfWidth).toBeLessThan(2.85);
     expect(water).toBeGreaterThanOrEqual(218);
@@ -346,7 +344,7 @@ describe("authored taxi assets", () => {
       expect(hits[0]?.shoe).toBe(true);
     }
   });
-  it("adds tactile driver details and a dense wall of trees along the route", () => {
+  it("adds tactile driver details and dresses the length of the route", () => {
     const names = cabin
       .getRoot()
       .listNodes()
@@ -372,11 +370,6 @@ describe("authored taxi assets", () => {
         .find((m) => m.getName() === "M_taxi_driver_cloth")
         ?.getNormalTexture(),
     ).toBeTruthy();
-    const trees = road
-      .getRoot()
-      .listNodes()
-      .filter((n) => /taxi_road_(far_)?tree_/.test(n.getName()));
-    expect(trees.length).toBeGreaterThanOrEqual(450);
     expect(
       road
         .getRoot()
@@ -397,12 +390,6 @@ describe("authored taxi assets", () => {
     // The roadside rite & old Neak Ta were taken out: nothing of them is left along the road.
     expect(count(/(^|_)rite(_|$)|ritual/i, roadNames)).toBe(0);
     expect(count(/neakta/i, roadNames)).toBe(0);
-    // Old growth, not bamboo: tall broadleaf giants far outnumber the odd clump.
-    const giants = count(/^taxi_road_(far_)?tree_/, roadNames),
-      bamboo = count(/^taxi_road_bamboo/, roadNames);
-    // (The first 140 m are open paddies; the forest closes in after them.)
-    expect(giants).toBeGreaterThan(500);
-    expect(bamboo).toBeLessThan(giants / 60);
     const cabinNames = cabin
       .getRoot()
       .listNodes()
@@ -423,7 +410,7 @@ describe("authored taxi assets", () => {
     for (const name of ["taxi_meter_case", "taxi_rear_lotus_bud"])
       expect(cabinNames).toContain(name);
   });
-  it("keeps the road's forest as clean as the village's: only trees, grass and the road", () => {
+  it("keeps the roadside clean: the road, its paddies, boards and stupas", () => {
     const names = road
       .getRoot()
       .listNodes()
@@ -433,9 +420,9 @@ describe("authored taxi assets", () => {
       /telegraph|stilt|scarecrow|culvert|corduroy|milestone|omen|guardian|tingmong|termite|litter|understory|fern_|shrub_|verge_flora|house_lamp/;
     expect(names.filter((n) => clutter.test(n))).toEqual([]);
     const allowed =
-      /^taxi_road_(tree|far_tree|ep1_tree|ep1_palm|sugar_palm|palm|banana|ep1_banana|dead|ep1_dead|house_coconut|forest_grass|forest_edge_sedge|ep1_rice|ground|mud_rut|pebble|cobble|house_plot|shop|poster_board|khmer_posters|stupa)|^taxi_(paddy_rice|paddy_dike|paddy_water|median_grass|muddy_track|laterite_track|rut_water|ditch_water)/;
+      /^taxi_road_(ep1_rice|ground|mud_rut|pebble|cobble|house_plot|shop|poster_board|khmer_posters|stupa)|^taxi_(paddy_rice|paddy_dike|paddy_water|median_grass|muddy_track|laterite_track|rut_water|ditch_water)/;
     expect(names.filter((n) => !allowed.test(n))).toEqual([]);
-    // The eight shops stay, with their poster boards.
+    // The eight shops' decks stay, to place the village's shops, with the poster boards.
     expect(
       new Set(names.filter((n) => /^taxi_road_shop_\d/.test(n)).map((n) => n.split("_")[3])).size,
     ).toBe(8);
@@ -592,8 +579,8 @@ describe("authored taxi assets", () => {
   it("keeps download and geometry costs bounded for the transition scene", () => {
     // The photoscanned people keep 2K colour and relief (the face in UASTC): about half the cabin.
     expect(statSync("public/assets/ep1/ep1_taxi_cabin.glb").size).toBeLessThan(26 * 1024 * 1024);
-    // Paddies, palms, scanned ruts, the shops and the stupas as well as the forest.
-    expect(statSync("public/assets/ep1/ep1_taxi_roadside.glb").size).toBeLessThan(17 * 1024 * 1024);
+    // Paddies, scanned ruts, poster boards and the stupas.
+    expect(statSync("public/assets/ep1/ep1_taxi_roadside.glb").size).toBeLessThan(9 * 1024 * 1024);
     for (const asset of [cabin, road])
       expect(
         asset
