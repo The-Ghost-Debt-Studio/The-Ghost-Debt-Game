@@ -200,35 +200,12 @@
       "seed": 3113,
       "segments": [
         {
-          "en": "W-what was that?! Pay him back… for what?",
+          "en": "What was that?! Pay him back… pay him back for what?",
           "km": "អូយ… មិញស្អីគេហ្នឹង?! សងគាត់វិញ… សងអីទៅ?",
           "tts": "អូយ មិញស្អីគេហ្នឹង?! សងគាត់វិញ សងអីទៅ?"
         }
       ],
       "cfg": 2.2,
-      "pause": 0.14
-    },
-    {
-      "id": "E1-V08-SEAT-EMPTY",
-      "asset": "vo_village_km_E1-V08-SEAT-EMPTY",
-      "role": "sora",
-      "speaker": "Sora",
-      "wave": "act1",
-      "acoustic": "outdoor",
-      "seed": 3114,
-      "segments": [
-        {
-          "en": "Where did the statue go?!",
-          "km": "រូបថ្មអ្នកតាបាត់ទៅណា?!",
-          "tts": "រូបថ្មអ្នកតាបាត់ទៅណា?!"
-        },
-        {
-          "en": "Wet footprints… right past me!",
-          "km": "ស្នាមជើងសើម… ដើរកាត់មុខខ្ញុំមិញ!",
-          "tts": "ស្នាមជើងសើម ដើរកាត់មុខខ្ញុំមិញ!"
-        }
-      ],
-      "cfg": 2.22,
       "pause": 0.14
     },
     {
@@ -246,7 +223,7 @@
           "tts": "ស្និតរបស់បង យាយរក្សាទុកវារហូតមក។"
         },
         {
-          "en": "One letter is still cut into it: “Ch”.",
+          "en": "There’s still one letter carved into it… “Ch.”",
           "km": "នៅមានអក្សរ «ច» មួយតួ ឆ្លាក់លើវានៅឡើយ។",
           "tts": "នៅមានអក្សរ ច មួយតួ ឆ្លាក់លើវានៅឡើយ។"
         }
@@ -470,14 +447,14 @@
       "pause": 0.14,
       "segments": [
         {
-          "en": "Don't worry about it, you're here now. Grandma hasn't slept in two days so I can't leave her…",
-          "km": "កុំគិតច្រើនអូន មកដល់ឥឡូវល្អហើយ។ យាយអត់បានគេងពីរថ្ងៃហើយ បងអត់ហ៊ានចោលគាត់ទេ…",
-          "tts": "កុំគិតច្រើនអូន មកដល់ឥឡូវល្អហើយ។ យាយអត់បានគេងពីរថ្ងៃហើយ បងអត់ហ៊ានចោលគាត់ទេ"
+          "en": "Hey, don’t blame yourself—you’re here now, and that’s what matters. Grandma hasn’t slept in two days, so I can’t leave her…",
+          "km": "កុំបន្ទោសខ្លួនឯងអីអូន អូនមកដល់ឥឡូវបងធូរចិត្តហើយ។ យាយអត់បានគេងពីរថ្ងៃហើយ បងអត់ហ៊ានចោលគាត់ទេ…",
+          "tts": "កុំបន្ទោសខ្លួនឯងអីអូន អូនមកដល់ឥឡូវបងធូរចិត្តហើយ។ យាយអត់បានគេងពីរថ្ងៃហើយ បងអត់ហ៊ានចោលគាត់ទេ"
         },
         {
-          "en": "First light, I'm coming straight over!",
-          "km": "ព្រឹកឡើងភ្លឺភ្លាមបងជិះទៅរកអូន!",
-          "tts": "ព្រឹកឡើងភ្លឺភ្លាមបងជិះទៅរកអូន!"
+          "en": "First light, I’m coming straight over, okay?",
+          "km": "ព្រឹកឡើងភ្លឺភ្លាម បងជិះទៅរកអូនភ្លាមណា!",
+          "tts": "ព្រឹកឡើងភ្លឺភ្លាម បងជិះទៅរកអូនភ្លាមណា!"
         }
       ]
     },
@@ -534,14 +511,14 @@
       "pause": 0.15,
       "segments": [
         {
-          "en": "First, don't ever let your lamp go out!",
+          "en": "First, don’t ever let your lamp go out!",
           "km": "ទីមួយ ចង្កៀងក្នុងដៃកុំឱ្យរលត់ឱ្យសោះ!",
-          "tts": "ទីមួយ, ចង្កៀងក្នុងដៃកុំឱ្យរលត់ឱ្យសោះ!"
+          "tts": "ទីមួយ ចង្កៀងក្នុងដៃកុំឱ្យរលត់ឱ្យសោះ!"
         },
         {
-          "en": "In a mourning house, once it's dark, evil spirits will come to torment you.",
-          "km": "ផ្ទះមានសព បើងងឹត អមនុស្សនឹងចូលមកយាយី។",
-          "tts": "ផ្ទះមានសព, បើងងឹត, អមនុស្សនឹងចូលមកយាយី។"
+          "en": "In a house of mourning, if the light dies, things come in from the dark.",
+          "km": "ផ្ទះមានសព បើងងឹតភ្លើង អមនុស្សនឹងចូលមកយាយីភ្លាម។",
+          "tts": "ផ្ទះមានសព បើងងឹតភ្លើង អមនុស្សនឹងចូលមកយាយីភ្លាម។"
         }
       ]
     },
@@ -608,9 +585,9 @@
           "tts": "អូ មួយទៀត យាយផ្ដាំឱ្យរៀបថាសស្លាម្លូថ្វាយដូនតា ឱ្យគាត់ជួយការពារផ្ទះយប់នេះ។"
         },
         {
-          "en": "Your mom's drawing is right by the altar.",
-          "km": "គំនូរម៉ាក់នៅក្បែរអាសនៈហ្នឹងហើយ។",
-          "tts": "គំនូរម៉ាក់នៅក្បែរអាសនៈហ្នឹងហើយ។"
+          "en": "Your mom’s drawing is right by the altar.",
+          "km": "គំនូរម៉ាក់អូននៅក្បែរអាសនៈហ្នឹងហើយ។",
+          "tts": "គំនូរម៉ាក់អូននៅក្បែរអាសនៈហ្នឹងហើយ។"
         },
         {
           "en": "And Dad always hid his study key in the hall clock. Only he knew the hour.",
@@ -833,9 +810,9 @@
       "seed": 3147,
       "segments": [
         {
-          "en": "The pendulum… wrapped in someone's hair.",
-          "km": "ប៉ោលនាឡិកា… មានសក់នរណាម្នាក់រុំជាប់។",
-          "tts": "ប៉ោលនាឡិកា មានសក់នរណាម្នាក់រុំជាប់។"
+          "en": "The clock pendulum… tangled in long black hair.",
+          "km": "ប៉ោលនាឡិកា… មានសក់វែងខ្មៅរុំជាប់។",
+          "tts": "ប៉ោលនាឡិកា មានសក់វែងខ្មៅរុំជាប់។"
         }
       ],
       "cfg": 2.16,
@@ -1164,24 +1141,6 @@
       "pause": 0.12
     },
     {
-      "id": "E1-G07-JARFACE",
-      "asset": "vo_village_km_E1-G07-JARFACE",
-      "role": "sora",
-      "speaker": "Sora",
-      "wave": "act3",
-      "acoustic": "close",
-      "seed": 3176,
-      "segments": [
-        {
-          "en": "Uncle Sok—?! Just the water…",
-          "km": "ពូសុខ?! គ្រាន់តែក្នុងទឹក…",
-          "tts": "ពូសុខ?! គ្រាន់តែក្នុងទឹក"
-        }
-      ],
-      "cfg": 2.22,
-      "pause": 0.12
-    },
-    {
       "id": "E1-K00-SIGHT",
       "asset": "vo_village_km_E1-K00-SIGHT",
       "role": "sora",
@@ -1347,7 +1306,7 @@
     },
     {
       "id": "E1-A2-05-1",
-      "asset": "vo_village_km_E1-A2-05-1",
+      "asset": "vo_sok_km_KH_1",
       "role": "sok",
       "speaker": "Sok",
       "wave": "act2",
@@ -1355,20 +1314,15 @@
       "seed": 3192,
       "segments": [
         {
-          "en": "If this is playing, then I am dead, and you are the one keeping my vigil.",
-          "km": "បើចៅកំពុងស្ដាប់ថាសនេះ មានន័យថាពូស្លាប់បាត់ហើយ ហើយចៅជាអ្នកយាមសពពូ។",
-          "tts": "បើចៅកំពុងស្ដាប់ថាសនេះ មានន័យថាពូស្លាប់បាត់ហើយ ហើយចៅជាអ្នកយាមសពពូ។"
-        },
-        {
-          "en": "Listen to me.",
-          "km": "ស្ដាប់ពូឱ្យច្បាស់ណា។",
-          "tts": "ស្ដាប់ពូឱ្យច្បាស់ណា។"
+          "en": "If this is playing, then I am dead, and you are watching my funeral tonight. Listen to me.",
+          "km": "បើកំពុងស្ដាប់ថាសនេះ មានន័យថាពូស្លាប់បាត់ហើយ ហើយអ្នកកំពុងយាមសពពូយប់នេះ។ ស្ដាប់ពូឱ្យច្បាស់ណា។",
+          "tts": "បើកំពុងស្ដាប់ថាសនេះ មានន័យថាពូស្លាប់បាត់ហើយ ហើយអ្នកកំពុងយាមសពពូយប់នេះ។ ស្ដាប់ពូឱ្យច្បាស់ណា។"
         }
       ]
     },
     {
       "id": "E1-A2-05-2",
-      "asset": "vo_village_km_E1-A2-05-2",
+      "asset": "vo_sok_km_KH_2",
       "role": "sok",
       "speaker": "Sok",
       "wave": "act2",
@@ -1377,8 +1331,8 @@
       "segments": [
         {
           "en": "In 1910 my grandfather, Chea, made a deal with the land spirit.",
-          "km": "កាលឆ្នាំ១៩១០ តាទួតជាបានធ្វើកិច្ចសន្យាជាមួយអ្នកតាម្ចាស់ដីនេះ។",
-          "tts": "កាលឆ្នាំមួយពាន់ប្រាំបួនរយដប់ តាទួតជាបានធ្វើកិច្ចសន្យាជាមួយអ្នកតាម្ចាស់ដីនេះ។"
+          "km": "កាលឆ្នាំ១៩១០ ជីតាជាបានធ្វើកិច្ចសន្យាជាមួយអ្នកតាម្ចាស់ដីនេះ។",
+          "tts": "កាលឆ្នាំ១៩១០ ជីតាជាបានធ្វើកិច្ចសន្យាជាមួយអ្នកតាម្ចាស់ដីនេះ។"
         },
         {
           "en": "Our lives and wealth, for a price: one of us from each generation.",
@@ -1387,14 +1341,14 @@
         },
         {
           "en": "Four lives. Three are paid: my grandfather, my father, my sister.",
-          "km": "បួននាក់។ បីនាក់សងរួចហើយ… តាទួតជា ប៉ាពូ និងបងស្រីពូ។",
-          "tts": "បួននាក់។ បីនាក់សងរួចហើយ តាទួតជា ប៉ាពូ និងបងស្រីពូ។"
+          "km": "បួននាក់។ បីនាក់សងរួចហើយ… ជីតាជា ប៉ាពូ និងប្អូនស្រីពូ។",
+          "tts": "បួននាក់។ បីនាក់សងរួចហើយ ជីតាជា ប៉ាពូ និងប្អូនស្រីពូ។"
         }
       ]
     },
     {
       "id": "E1-A2-05-3",
-      "asset": "vo_village_km_E1-A2-05-3",
+      "asset": "vo_sok_km_KH_3",
       "role": "sok",
       "speaker": "Sok",
       "wave": "act2",
@@ -1402,7 +1356,7 @@
       "seed": 3194,
       "segments": [
         {
-          "en": "On the seventh night after my death, it will come to collect what is owed.",
+          "en": "On the seventh night after my death, it will come to take what is owed.",
           "km": "ដល់យប់ទីប្រាំពីរក្រោយពូស្លាប់ គាត់នឹងមកទារបំណុលចុងក្រោយ។",
           "tts": "ដល់យប់ទីប្រាំពីរក្រោយពូស្លាប់ គាត់នឹងមកទារបំណុលចុងក្រោយ។"
         },
@@ -1412,12 +1366,12 @@
           "tts": "ត្រូវបំបែកត្រាទាំងអស់មុនថ្ងៃហ្នឹងមកដល់។ មានត្រាប្រាំ។"
         },
         {
-          "en": "The first is in my chest. Its key I gave to the water jars below the house.",
+          "en": "The first is in my chest. I hid its key in the water jars under the house.",
           "km": "ត្រាទីមួយនៅក្នុងហិបពូ។ កូនសោហិប ពូលាក់ក្នុងពាងទឹកក្រោមផ្ទះ។",
           "tts": "ត្រាទីមួយនៅក្នុងហិបពូ។ កូនសោហិប ពូលាក់ក្នុងពាងទឹកក្រោមផ្ទះ។"
         },
         {
-          "en": "The key to my desk is where the ancestors keep watch.",
+          "en": "My desk key is where the family watches.",
           "km": "ឯកូនសោតុ នៅកន្លែងដូនតាចាំយាម។",
           "tts": "ឯកូនសោតុ នៅកន្លែងដូនតាចាំយាម។"
         }
@@ -1425,7 +1379,7 @@
     },
     {
       "id": "E1-A2-05-4",
-      "asset": "vo_village_km_E1-A2-05-4",
+      "asset": "vo_sok_km_KH_4",
       "role": "sok",
       "speaker": "Sok",
       "wave": "act2",
@@ -1433,7 +1387,7 @@
       "seed": 3195,
       "segments": [
         {
-          "en": "I tried to begin. If you are hearing this, I failed.",
+          "en": "I tried to start. If you are hearing this, I failed.",
           "km": "ពូប្រឹងចាប់ផ្ដើមហើយ… បើឮសំឡេងនេះ មានន័យថាពូធ្វើអត់ទាន់ទេ។",
           "tts": "ពូប្រឹងចាប់ផ្ដើមហើយ បើឮសំឡេងនេះ មានន័យថាពូធ្វើអត់ទាន់ទេ។"
         },
@@ -1455,19 +1409,19 @@
       "seed": 3401,
       "segments": [
         {
-          "en": "One life left to pay… only Vuthy and I are left.",
-          "km": "នៅសល់ជីវិតមួយទៀត… សល់តែបងវុទ្ធី និងខ្ញុំ។",
-          "tts": "នៅសល់ជីវិតមួយទៀត សល់តែបងវុទ្ធី និងខ្ញុំ។"
+          "en": "One life left… and there’s only Vuthy and me.",
+          "km": "សល់ជីវិតតែមួយទៀត… ហើយក្នុងជំនាន់យើងសល់តែបងវុទ្ធី និងខ្ញុំ។",
+          "tts": "សល់ជីវិតតែមួយទៀត ហើយក្នុងជំនាន់យើងសល់តែបងវុទ្ធី និងខ្ញុំ។"
         },
         {
-          "en": "It wants Vuthy.",
+          "en": "It’s coming for Vuthy.",
           "km": "វាចង់បានបងវុទ្ធី។",
           "tts": "វាចង់បានបងវុទ្ធី។"
         },
         {
-          "en": "Uncle Sok was trying to save his son.",
-          "km": "ពូសុខខំសង្គ្រោះកូនគាត់។",
-          "tts": "ពូសុខខំសង្គ្រោះកូនគាត់។"
+          "en": "Uncle Sok died trying to save his son.",
+          "km": "ពូសុខស្លាប់ដោយសារខំសង្គ្រោះកូនគាត់។",
+          "tts": "ពូសុខស្លាប់ដោយសារខំសង្គ្រោះកូនគាត់។"
         }
       ],
       "cfg": 2.1,
@@ -1492,24 +1446,6 @@
       "pause": 0.12
     },
     {
-      "id": "E1-A2-06-WHISPER",
-      "asset": "vo_village_km_E1-A2-06-WHISPER",
-      "role": "ghost",
-      "speaker": "White Ghost",
-      "wave": "act2",
-      "acoustic": "supernatural",
-      "seed": 3197,
-      "segments": [
-        {
-          "en": "…Is someone in there? Do you remember my name?",
-          "km": "…មានអ្នកណានៅខាងក្នុង? ឯងចាំឈ្មោះខ្ញុំទេ?",
-          "tts": "មានអ្នកណានៅខាងក្នុង? ឯងចាំឈ្មោះខ្ញុំទេ?",
-          "at": 0
-        }
-      ],
-      "premastered": true
-    },
-    {
       "id": "E1-G08-WHY-KILL",
       "asset": "vo_village_km_E1-G08-WHY-KILL",
       "role": "ghost",
@@ -1519,9 +1455,14 @@
       "seed": 3201,
       "segments": [
         {
-          "en": "Why did your family kill me — why…",
-          "km": "ហេតុអីគ្រួសារឯងសម្លាប់យើង — ហេតុអី…",
-          "tts": "ហេតុអីគ្រួសារឯងសម្លាប់យើង? ហេតុអី?"
+          "en": "Why did your family kill me…",
+          "km": "ហេតុអីគ្រួសារឯងសម្លាប់ខ្ញុំ…",
+          "tts": "ហេតុអីគ្រួសារឯងសម្លាប់ខ្ញុំ"
+        },
+        {
+          "en": "why?",
+          "km": "ហេតុអី…",
+          "tts": "ហេតុអី?"
         }
       ],
       "style": "haunting trembling ghostly whisper full of grief",
@@ -1538,9 +1479,9 @@
       "seed": 3205,
       "segments": [
         {
-          "en": "Little Sora…",
-          "km": "សូរ៉ាតូច…",
-          "tts": "សូរ៉ាតូច"
+          "en": "Sora…",
+          "km": "សូរ៉ា…",
+          "tts": "សូរ៉ា"
         },
         {
           "en": "you came home.",
@@ -1874,31 +1815,14 @@
           "tts": "ខ្ញុំសងវិញហើយ"
         },
         {
-          "en": "Everything Uncle Sok took, I return it all.",
-          "km": "អ្វីដែលពូសុខយក ខ្ញុំសងវិញទាំងអស់។",
-          "tts": "អ្វីដែលពូសុខយក ខ្ញុំសងវិញទាំងអស់។"
+          "en": "Everything our family took, I return it all.",
+          "km": "អ្វីដែលគ្រួសារយើងយក ខ្ញុំសងវិញទាំងអស់។",
+          "tts": "អ្វីដែលគ្រួសារយើងយក ខ្ញុំសងវិញទាំងអស់។"
         }
       ],
       "style": "soft and gentle tone",
       "cfg": 2.12,
       "pause": 0.18
-    },
-    {
-      "id": "E1-A3-07-2",
-      "asset": "vo_village_km_E1-A3-07-2",
-      "role": "presence",
-      "speaker": "Presence",
-      "wave": "act3",
-      "acoustic": "whisper",
-      "seed": 3220,
-      "segments": [
-        {
-          "en": "…Sora.",
-          "km": "…សូរ៉ា…",
-          "tts": "សូរ៉ា"
-        }
-      ],
-      "style": "whispering quietly"
     },
     {
       "id": "E1-A3-08-BROKEN",
@@ -1915,9 +1839,9 @@
           "tts": "វាប្រេះហើយ ត្រាទីមួយបែកហើយ។"
         },
         {
-          "en": "It can't take Vuthy now.",
-          "km": "វាយកបងវុទ្ធីមិនបានទៀតទេ។",
-          "tts": "វាយកបងវុទ្ធីមិនបានទៀតទេ។"
+          "en": "You’re safe, Vuthy.",
+          "km": "បងវុទ្ធីផុតគ្រោះហើយ។",
+          "tts": "បងវុទ្ធីផុតគ្រោះហើយ។"
         }
       ],
       "style": "soft and gentle tone",
@@ -2001,14 +1925,14 @@
       "seed": 3404,
       "segments": [
         {
-          "en": "Vuthy?… I never told him about the note.",
+          "en": "Vuthy?… I never even told him about the note.",
           "km": "បងវុទ្ធី?… ខ្ញុំមិនទាន់ប្រាប់គាត់ពីក្រដាសនេះផង។",
           "tts": "បងវុទ្ធី? ខ្ញុំមិនទាន់ប្រាប់គាត់ពីក្រដាសនេះផង។"
         },
         {
-          "en": "Grandma knew. And she still left me here alone.",
-          "km": "យាយដឹង។ តែយាយនៅទុកខ្ញុំឱ្យនៅទីនេះម្នាក់ឯង។",
-          "tts": "យាយដឹង។ តែយាយនៅទុកខ្ញុំឱ្យនៅទីនេះម្នាក់ឯង។"
+          "en": "Grandma knew all along… and she still left me here alone.",
+          "km": "យាយដឹងតាំងពីដើម… តែយាយនៅទុកខ្ញុំឱ្យនៅទីនេះម្នាក់ឯង។",
+          "tts": "យាយដឹងតាំងពីដើម តែយាយនៅទុកខ្ញុំឱ្យនៅទីនេះម្នាក់ឯង។"
         }
       ],
       "cfg": 2.1,
@@ -2063,14 +1987,14 @@
       "seed": 3239,
       "segments": [
         {
-          "en": "Five seals along the river…",
-          "km": "ត្រាប្រាំតាមដងទន្លេ…",
-          "tts": "ត្រាប្រាំតាមដងទន្លេ"
+          "en": "Four nights left… and the next seal is at the pagoda.",
+          "km": "នៅសល់តែបួនយប់ទៀត… ហើយត្រាបន្ទាប់នៅវត្តភូមិ។",
+          "tts": "នៅសល់តែបួនយប់ទៀត ហើយត្រាបន្ទាប់នៅវត្តភូមិ។"
         },
         {
-          "en": "The next one is at the pagoda.",
-          "km": "មួយបន្ទាប់នៅវត្តភូមិ។",
-          "tts": "មួយបន្ទាប់នៅវត្តភូមិ។"
+          "en": "If nobody’s coming for me, I’ll finish this myself.",
+          "km": "បើគ្មានអ្នកណាជួយ ខ្ញុំនឹងបញ្ចប់រឿងនេះដោយខ្លួនឯង។",
+          "tts": "បើគ្មានអ្នកណាជួយ ខ្ញុំនឹងបញ្ចប់រឿងនេះដោយខ្លួនឯង។"
         }
       ],
       "style": "soft and gentle tone",
@@ -2110,9 +2034,14 @@
       "seed": 3302,
       "segments": [
         {
-          "en": "It's so cold down here…",
-          "km": "នៅខាងក្រោមនេះត្រជាក់ណាស់…",
-          "tts": "នៅខាងក្រោមនេះត្រជាក់ណាស់"
+          "en": "It’s so dark down here…",
+          "km": "ខាងក្រោមនេះងងឹតណាស់…",
+          "tts": "ខាងក្រោមនេះងងឹតណាស់"
+        },
+        {
+          "en": "so cold…",
+          "km": "ត្រជាក់ណាស់…",
+          "tts": "ត្រជាក់ណាស់"
         }
       ],
       "style": "soft sad ghostly whisper",
@@ -2172,7 +2101,7 @@
       "seed": 3305,
       "segments": [
         {
-          "en": "He gets candles and prayers… what about me?",
+          "en": "Candles and prayers for him… what about me?",
           "km": "គាត់មានទៀន មានធូប មានបុណ្យសព… ចុះខ្ញុំវិញ?",
           "tts": "គាត់មានទៀន មានធូប មានបុណ្យសព ចុះខ្ញុំវិញ?"
         }
@@ -2191,14 +2120,14 @@
       "seed": 3306,
       "segments": [
         {
-          "en": "Uncle Sok wrote her a funeral… Grandma stopped him.",
-          "km": "ពូសុខសរសេរពិធីបុណ្យសពឱ្យនាង… តែយាយហាមគាត់។",
-          "tts": "ពូសុខសរសេរពិធីបុណ្យសពឱ្យនាង តែយាយហាមគាត់។"
+          "en": "Uncle Sok wrote a funeral for her… and Grandma wouldn’t let him hold it.",
+          "km": "ពូសុខសរសេរពិធីបុណ្យសពឱ្យនាង… តែយាយហាមមិនឱ្យធ្វើ។",
+          "tts": "ពូសុខសរសេរពិធីបុណ្យសពឱ្យនាង តែយាយហាមមិនឱ្យធ្វើ។"
         },
         {
-          "en": "“Chan…” The rest burnt away.",
-          "km": "«ចាន់…» ក្រៅពីនេះឆេះអស់ហើយ។",
-          "tts": "ចាន់ ក្រៅពីនេះឆេះអស់ហើយ។"
+          "en": "“Chan…” The rest is burnt away.",
+          "km": "«ចាន់…» ក្រៅពីនេះឆេះបាត់អស់ហើយ។",
+          "tts": "ចាន់ ក្រៅពីនេះឆេះបាត់អស់ហើយ។"
         }
       ],
       "cfg": 2.12,
@@ -2237,14 +2166,14 @@
       "seed": 3402,
       "segments": [
         {
-          "en": "One-twelve… the hour on the hall clock.",
-          "km": "ម៉ោងមួយដប់ពីរ… ម៉ោងដូចនាឡិកានៅសាល។",
-          "tts": "ម៉ោងមួយដប់ពីរនាទី ម៉ោងដូចនាឡិកានៅសាល។"
+          "en": "One-twelve… That’s the exact time on Uncle Sok’s clock.",
+          "km": "ម៉ោងមួយដប់ពីរ… ត្រូវនឹងម៉ោងលើនាឡិកាពូសុខបេះបិទ។",
+          "tts": "ម៉ោងមួយដប់ពីរនាទី ត្រូវនឹងម៉ោងលើនាឡិកាពូសុខបេះបិទ។"
         },
         {
-          "en": "Uncle Sok always knew.",
-          "km": "ពូសុខដឹងតាំងពីដើមមក។",
-          "tts": "ពូសុខដឹងតាំងពីដើមមក។"
+          "en": "He knew. He always knew.",
+          "km": "គាត់ដឹង… ពូសុខដឹងតាំងពីដើមមក។",
+          "tts": "គាត់ដឹង ពូសុខដឹងតាំងពីដើមមក។"
         }
       ],
       "cfg": 2.1,
@@ -2306,9 +2235,9 @@
       "seed": 3310,
       "segments": [
         {
-          "en": "Sora… do you remember me?",
-          "km": "សូរ៉ា… អូនចាំបងទេ?",
-          "tts": "សូរ៉ា អូនចាំបងទេ?"
+          "en": "Sora… do you still remember me?",
+          "km": "សូរ៉ា… អូននៅចាំបងទេ?",
+          "tts": "សូរ៉ា អូននៅចាំបងទេ?"
         }
       ],
       "style": "soft sad gentle whisper",
@@ -2349,9 +2278,14 @@
       "seed": 3312,
       "segments": [
         {
-          "en": "No… that was your mother's dress, not my name.",
-          "km": "មិនមែនទេ… នោះជារ៉ូបរបស់ម៉ាក់អូន មិនមែនឈ្មោះបងទេ។",
-          "tts": "មិនមែនទេ នោះជារ៉ូបរបស់ម៉ាក់អូន មិនមែនឈ្មោះបងទេ។"
+          "en": "No… that was only your mother’s dress.",
+          "km": "មិនមែនទេ… បងគ្រាន់តែស្លៀករ៉ូបម៉ាក់អូនទេ។",
+          "tts": "មិនមែនទេ បងគ្រាន់តែស្លៀករ៉ូបម៉ាក់អូនទេ។"
+        },
+        {
+          "en": "Not my name.",
+          "km": "មិនមែនឈ្មោះបងឡើយ។",
+          "tts": "មិនមែនឈ្មោះបងឡើយ។"
         }
       ],
       "style": "soft sad gentle whisper",
@@ -2368,9 +2302,14 @@
       "seed": 3313,
       "segments": [
         {
-          "en": "No… please remember the name they hid.",
-          "km": "មិនមែនទេ… សូមអូនចាំឈ្មោះដែលគេលាក់ផង។",
-          "tts": "មិនមែនទេ សូមអូនចាំឈ្មោះដែលគេលាក់ផង។"
+          "en": "No… please, Sora.",
+          "km": "មិនមែនទេ… សូរ៉ា…",
+          "tts": "មិនមែនទេ សូរ៉ា"
+        },
+        {
+          "en": "Remember my name.",
+          "km": "សូមអូនចាំឈ្មោះបងផង។",
+          "tts": "សូមអូនចាំឈ្មោះបងផង។"
         }
       ],
       "style": "soft sad gentle whisper",
@@ -2411,14 +2350,14 @@
       "seed": 3315,
       "segments": [
         {
-          "en": "You said my name… Twelve years, and nobody called me Chanthou.",
-          "km": "អូនហៅឈ្មោះបងហើយ… ដប់ពីរឆ្នាំហើយ គ្មានអ្នកណាហៅបងថា ចាន់ធូ ទេ។",
-          "tts": "អូនហៅឈ្មោះបងហើយ ដប់ពីរឆ្នាំហើយ គ្មានអ្នកណាហៅបងថា ចាន់ធូ ទេ។"
+          "en": "You finally remembered my name… So many years, and nobody has called me Chanthou.",
+          "km": "ទីបំផុតឯងចាំឈ្មោះបងហើយ… ច្រើនឆ្នាំហើយ ដែលគ្មានអ្នកណាហៅបងថា ចាន់ធូ ។",
+          "tts": "ទីបំផុតឯងចាំឈ្មោះបងហើយ ច្រើនឆ្នាំហើយ ដែលគ្មានអ្នកណាហៅបងថា ចាន់ធូ ។"
         },
         {
-          "en": "Thank you, little Sora.",
-          "km": "អរគុណណាស់សូរ៉ា…",
-          "tts": "អរគុណណាស់សូរ៉ា"
+          "en": "Thank you so much, Sora.",
+          "km": "អរគុណឯងណាស់ សូរ៉ា។",
+          "tts": "អរគុណឯងណាស់ សូរ៉ា។"
         }
       ],
       "style": "soft gentle peaceful warm tone",

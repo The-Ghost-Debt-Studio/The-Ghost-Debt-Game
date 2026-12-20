@@ -303,29 +303,20 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
     ).toBeNull();
   });
 
-  it("ships all 39 PBR prop textures, the realistic well_memorial sketchbook plate, and all satchel WebPs", () => {
+  it("ships all 27 active PBR prop textures, the realistic well_memorial sketchbook plate, and all satchel WebPs", () => {
     const texIds: VillageBrandId[] = [
       "sok_seal_map_bc",
       "sok_seal_map_n",
       "sok_seal_map_r",
-      "chanthou_tailor_slip_bc",
-      "chanthou_tailor_slip_n",
-      "chanthou_tailor_slip_r",
       "chanthou_silk_sash_bc",
       "chanthou_silk_sash_n",
       "chanthou_silk_sash_r",
-      "chanthou_tally_ledger_bc",
-      "chanthou_tally_ledger_n",
-      "chanthou_tally_ledger_r",
       "chanthou_lacquer_box_bc",
       "chanthou_lacquer_box_n",
       "chanthou_lacquer_box_r",
       "chanthou_attic_tag_bc",
       "chanthou_attic_tag_n",
       "chanthou_attic_tag_r",
-      "chanthou_trunk_note_bc",
-      "chanthou_trunk_note_n",
-      "chanthou_trunk_note_r",
       "chanthou_dummy_linen_bc",
       "chanthou_dummy_linen_n",
       "chanthou_dummy_linen_r",
@@ -338,9 +329,6 @@ describe("Chanthou expanded multi-room Episode 1 puzzle", () => {
       "chanthou_red_cord_bc",
       "chanthou_red_cord_n",
       "chanthou_red_cord_r",
-      "chanthou_cursed_cloth_bc",
-      "chanthou_cursed_cloth_n",
-      "chanthou_cursed_cloth_r",
       "chanthou_ward_slip_bc",
       "chanthou_ward_slip_n",
       "chanthou_ward_slip_r",
