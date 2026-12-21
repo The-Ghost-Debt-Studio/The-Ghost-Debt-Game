@@ -183,32 +183,6 @@ export function paintBlood(
   weather(ctx, w, h, random, 0.6);
 }
 
-/** Old betel-juice spat at a tree's roots: rust-red, dried, half washed out. Not blood; it looks it. */
-export function paintBetel(ctx: Ctx, w: number, h: number, random: () => number): void {
-  ctx.clearRect(0, 0, w, h);
-  for (let k = 0; k < 14; k++) {
-    ctx.fillStyle = `rgba(${120 + random() * 30}, ${36 + random() * 14}, ${14 + random() * 8}, ${0.5 + random() * 0.4})`;
-    const x = w * (0.2 + random() * 0.6),
-      y = h * (0.25 + random() * 0.5);
-    ctx.beginPath();
-    ctx.ellipse(
-      x,
-      y,
-      w * (0.03 + random() * 0.12),
-      h * (0.02 + random() * 0.07),
-      random() * 3,
-      0,
-      Math.PI * 2,
-    );
-    ctx.fill();
-  }
-  for (let k = 0; k < 4; k++) {
-    ctx.strokeStyle = ctx.fillStyle = "rgba(118, 38, 15, 0.5)";
-    drip(ctx, random, w * (0.3 + random() * 0.4), h * 0.55, h * (0.1 + random() * 0.25), w * 0.02);
-  }
-  weather(ctx, w, h, random, 0.9);
-}
-
 /**
  * Cotton cloth wound round a spirit tree (w × h strip): its weave, the dirt
  * and mildew of a monsoon, folds, and a frayed lower edge. `colour` is sRGB.

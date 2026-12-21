@@ -1,0 +1,335 @@
+import { seededRandom } from "@/audio/synth";
+
+/**
+ * What stands round the abandoned shrine in the old forest (village/OldShrine), and what
+ * happens there, step by step. Nothing runs on a clock: the player's own walking up, looking,
+ * turning away, looking back and leaving is what moves it on.
+ *
+ * Life-size straw people (*ting mong*, set out to turn sickness away) stand in a ring with
+ * their backs to whoever comes, watching the doors. Something taps on the doors from inside.
+ * It stops when Sora stands before them, and behind Sora the heads come round. When they turn
+ * their back on the doors the red thread parts, the doors come open and the candles go out. Looked
+ * at again, somebody small and white is sitting in there with its hands tied; and once Sora has
+ * looked away, nobody is. Then there is one more in the ring than there was. And going back
+ * along the trail there is one step more than theirs.
+ */
+
+/** Set once the doors have opened: they stay open, and it is over. */
+export const OLD_SHRINE_OPENED = "ep1.oldShrine.opened";
+/** The candles' light, by its name among the village's practicals. */
+export const OLD_SHRINE_LAMP = "old_shrine_lamp";
+
+/** Metres from the middle of the house, +z before its doors; a yaw of 0 looks that way too. */
+export interface ShrineSpot {
+  readonly x: number;
+  readonly z: number;
+}
+
+export type WatcherKind = "man" | "hat" | "woman";
+export interface Watcher extends ShrineSpot {
+  readonly kind: WatcherKind;
+  /** How far the stake has sunk (m) and leans (radians, about x and z). */
+  readonly sunk: number;
+  readonly lean: readonly [number, number];
+}
+
+/** The straw people: a ring round the clearing, open where the trail comes in. */
+export const WATCHERS: readonly Watcher[] = [
+  { kind: "man", x: -1.7, z: 4.6, sunk: 0.02, lean: [0.03, -0.04] },
+  { kind: "woman", x: 2.1, z: 4.0, sunk: 0.05, lean: [0.05, 0.03] },
+  { kind: "hat", x: -3.2, z: 2.5, sunk: 0, lean: [-0.02, -0.07] },
+  { kind: "man", x: 3.45, z: 2.0, sunk: 0.09, lean: [0.02, 0.08] },
+  { kind: "woman", x: -3.35, z: -0.6, sunk: 0.04, lean: [0.06, -0.03] },
+  { kind: "hat", x: 3.4, z: -0.95, sunk: 0.06, lean: [0.01, 0.05] },
+];
+
+/** Where one more stands afterwards: in the gap, a step to the side of the way out. */
+export const EXTRA: ShrineSpot = { x: 0.95, z: 5.35 };
+
+/** The little clay people: rows on the steps and on the earth before them. */
+export interface Votive extends ShrineSpot {
+  readonly y: number;
+  readonly kind: 0 | 1 | 2;
+  readonly scale: number;
+  /** How far it sits out of line (radians). */
+  readonly askew: number;
+}
+
+/** The two steps' tops (tools/areas/build-old-shrine.py, STEPS). */
+const TREADS = [
+  { y: 0.336, z: 1.03, from: -0.4, to: 0.4, count: 7 },
+  { y: 0.171, z: 1.37, from: -0.86, to: 0.86, count: 13 },
+] as const;
+/** The rows on the ground: each a little wider than the last, and bowed round the steps. */
+const ROWS = [
+  { z: 1.74, half: 0.98, count: 13 },
+  { z: 1.94, half: 1.1, count: 14 },
+  { z: 2.14, half: 1.2, count: 15 },
+] as const;
+
+export const VOTIVES: readonly Votive[] = (() => {
+  const random = seededRandom(86120);
+  const out: Votive[] = [];
+  const put = (x: number, y: number, z: number) =>
+    out.push({
+      x: x + (random() - 0.5) * 0.022,
+      y,
+      z: z + (random() - 0.5) * 0.026,
+      kind: Math.floor(random() * 3) as 0 | 1 | 2,
+      scale: 0.92 + random() * 0.22,
+      askew: (random() - 0.5) * 0.24,
+    });
+  for (const { y, z, from, to, count } of TREADS)
+    for (let i = 0; i < count; i++) put(from + ((to - from) * i) / (count - 1), y, z);
+  for (const { z, half, count } of ROWS)
+    for (let i = 0; i < count; i++) {
+      const t = (i / (count - 1)) * 2 - 1;
+      put(t * half, -0.004, z - 0.16 * t * t);
+    }
+  return out;
+})();
+
+/** The yaw that looks from `from` to `to`. */
+export function yawTo(from: ShrineSpot, to: ShrineSpot): number {
+  return Math.atan2(to.x - from.x, to.z - from.z);
+}
+
+export const SHRINE_SCARE = {
+  /** It can be heard from here (m). */
+  hears: 10,
+  /** It knows that somebody stands there (m), looked at this squarely (cosine). */
+  near: 2.95,
+  looks: 0.8,
+  /** How long they must have looked before turning away does anything (s). */
+  looked: 0.9,
+  /** Turned away from it (cosine), and looking at it again. */
+  away: 0.25,
+  back: 0.86,
+  /** Backing off this far, still watching it, starts the tapping again (m). */
+  leaves: 5.5,
+  /** How far off the opened doors still breathe on whoever looks round (m). */
+  breathes: 9,
+  /** The steps that follow: every this many metres, this many at most. */
+  stride: 0.78,
+  steps: 6,
+  /** When the doors move and the last candle dies after the thread parts (s). */
+  opens: 0.42,
+  dies: 1.15,
+  /** Outside of this cosine from the way they look, nothing of it can be on the screen. */
+  unseen: 0.62,
+  /** The one more in the ring: seen from this squarely, let near by this much (m)... */
+  meets: 0.88,
+  shy: 1.9,
+  /** ...and looked at for this long at most (s). */
+  stared: 2.1,
+} as const;
+
+export type ShrineStage =
+  "tapping" | "listening" | "parting" | "open" | "seated" | "standing" | "following" | "spent";
+export type ShrineCue =
+  | "tap"
+  | "hush"
+  | "snap"
+  | "open"
+  | "lampOut"
+  /** Somebody is in there. */
+  | "breath"
+  /** Nobody is, and there is one more in the ring. */
+  | "rise"
+  /** Seen in the ring. */
+  | "meet"
+  /** Gone from it: in a blink of the dark if they were looking at it. */
+  | "vanish"
+  | "slip"
+  | "step"
+  | "lastStep";
+
+export interface ShrineSense {
+  /** Metres from the doors. */
+  distance: number;
+  /** 1 looking straight at the doors, -1 with their back to them. */
+  facing: number;
+  /** The same for where the one more stands. */
+  extra: { distance: number; facing: number };
+  /** How fast Sora is walking (m/s). */
+  speed: number;
+  /** Something else has the night: nothing new begins. */
+  blocked: boolean;
+}
+
+export class ShrineScare {
+  stage: ShrineStage = "tapping";
+  private looked = 0;
+  private clock = 0;
+  private wait = 0.6;
+  private taps = 0;
+  private walked = 0;
+  private steps = 0;
+  private still = 0;
+  private met = false;
+
+  constructor(private readonly random: () => number = Math.random) {}
+
+  /** The doors are open and the candles are out. */
+  get opened(): boolean {
+    return !(this.stage === "tapping" || this.stage === "listening" || this.stage === "parting");
+  }
+
+  /** In the middle of it: no other scare should start. */
+  get active(): boolean {
+    return this.stage === "parting" || (this.opened && this.stage !== "spent");
+  }
+
+  /** Whether the straw people look at Sora, not at the doors. */
+  get watched(): boolean {
+    return this.stage !== "tapping";
+  }
+
+  /** It has all happened already (a saved game). */
+  spend(): void {
+    this.stage = "spent";
+  }
+
+  update(dt: number, sense: ShrineSense): ShrineCue[] {
+    const cues: ShrineCue[] = [];
+    const s = SHRINE_SCARE;
+    if (this.stage === "spent") return cues;
+    // Once the thread has gone the doors will open, whatever else there is.
+    if (this.stage === "parting") {
+      const before = this.clock;
+      this.clock += dt;
+      if (before < s.opens && this.clock >= s.opens) cues.push("open");
+      if (this.clock >= s.dies) {
+        cues.push("lampOut");
+        this.stage = "open";
+      }
+      return cues;
+    }
+    if (sense.blocked) return cues;
+
+    switch (this.stage) {
+      case "tapping":
+        this.tap(dt, sense, cues);
+        break;
+      case "listening":
+        if (sense.facing > s.looks - 0.1) this.looked += dt;
+        if (this.looked >= s.looked && sense.facing < s.away) {
+          this.stage = "parting";
+          this.clock = 0;
+          cues.push("snap");
+        } else if (sense.distance > s.leaves) {
+          this.stage = "tapping";
+          this.wait = 0.5;
+          this.taps = 3;
+        }
+        break;
+      case "open":
+        if (sense.distance > s.breathes) {
+          this.follow();
+        } else if (sense.facing > s.back) {
+          cues.push("breath");
+          this.stage = "seated";
+        }
+        break;
+      case "seated":
+        // It never moves while they look: not until doors and ring are both out of sight.
+        if (sense.facing < s.away && sense.extra.facing < s.unseen) {
+          cues.push("rise");
+          this.stage = "standing";
+          this.met = false;
+          this.looked = 0;
+        } else if (sense.distance > s.breathes) {
+          cues.push("slip");
+          this.follow();
+        }
+        break;
+      case "standing":
+        this.stand(dt, sense, cues);
+        break;
+      case "following":
+        this.trail(dt, sense, cues);
+        break;
+    }
+    return cues;
+  }
+
+  private tap(dt: number, sense: ShrineSense, cues: ShrineCue[]): void {
+    const s = SHRINE_SCARE;
+    if (sense.distance < s.near && sense.facing > s.looks) {
+      this.stage = "listening";
+      this.looked = 0;
+      cues.push("hush");
+      return;
+    }
+    if (sense.distance > s.hears) return;
+    this.wait -= dt;
+    if (this.wait > 0) return;
+    cues.push("tap");
+    // Two or three together, then it listens for an answer.
+    if (--this.taps > 0) this.wait = 0.24 + this.random() * 0.2;
+    else {
+      this.taps = 2 + Math.floor(this.random() * 2);
+      this.wait = 1.9 + this.random() * 2.1;
+    }
+  }
+
+  /** One more in the ring: it lets itself be seen, and not be reached. */
+  private stand(dt: number, { extra, distance }: ShrineSense, cues: ShrineCue[]): void {
+    const s = SHRINE_SCARE;
+    if (!this.met) {
+      if (extra.facing > s.meets) {
+        this.met = true;
+        this.looked = 0;
+        cues.push("meet");
+      } else if (distance > s.breathes || (extra.distance < 1.2 && extra.facing < s.unseen)) {
+        // Walked out past it without ever looking.
+        cues.push("slip");
+        this.follow();
+      }
+      return;
+    }
+    if (extra.facing < s.unseen) {
+      cues.push("slip");
+      this.follow();
+      return;
+    }
+    if (extra.facing > s.looks) this.looked += dt;
+    if (extra.distance < s.shy || this.looked >= s.stared) {
+      cues.push("vanish");
+      this.follow();
+    }
+  }
+
+  /** Behind them, and only while they walk away from it. */
+  private trail(dt: number, sense: ShrineSense, cues: ShrineCue[]): void {
+    const s = SHRINE_SCARE;
+    if (this.steps > 0 && sense.facing > 0.5) {
+      this.stage = "spent";
+      return;
+    }
+    if (sense.facing < s.away && sense.speed > 0.5) {
+      this.still = 0;
+      if (this.steps >= s.steps) return;
+      this.walked += sense.speed * dt;
+      if (this.walked >= s.stride) {
+        this.walked -= s.stride;
+        this.steps++;
+        cues.push("step");
+      }
+    } else if (this.steps > 1 && sense.speed < 0.2) {
+      this.still += dt;
+      if (this.still >= 0.3) {
+        cues.push("lastStep");
+        this.stage = "spent";
+      }
+    }
+  }
+
+  private follow(): void {
+    this.stage = "following";
+    // It lets them get a few paces off first.
+    this.walked = -1.6;
+    this.steps = 0;
+    this.still = 0;
+  }
+}

@@ -181,7 +181,8 @@ describe("Game-wide realistic upgrades (Village, Pagoda, Drowned Village)", () =
       expect(res.jarsReplaced).toBe(1);
       expect(res.bottlesReplaced).toBe(7);
       expect(res.booksCreated).toBeGreaterThan(40);
-      expect(res.lotusesCreated).toBe(8);
+      // The altar's own six are dead ones now (AltarYears.ts).
+      expect(res.lotusesCreated).toBe(2);
       expect(jar.isEnabled()).toBe(false);
       expect(bottles.isEnabled()).toBe(false);
       expect(linen.isEnabled()).toBe(false);

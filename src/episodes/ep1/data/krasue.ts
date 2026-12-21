@@ -146,7 +146,6 @@ export const KRASUE_WINDOWS = [
     tangent: new Vector3(1, 0, 0),
   },
 ] as const;
-export type KrasueWindow = (typeof KRASUE_WINDOWS)[number];
 
 /** True when Sora is standing up inside the main house's attic / rooftop room (`y >= 4.65 m`). */
 export function inAtticRoom(feet: { x: number; y: number; z: number }): boolean {

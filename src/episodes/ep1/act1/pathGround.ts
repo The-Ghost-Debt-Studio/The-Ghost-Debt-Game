@@ -10,7 +10,8 @@ import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Constants } from "@babylonjs/core/Engines/constants";
 import type { Color3 } from "@babylonjs/core/Maths/math.color";
 import { ShaderLanguage } from "@babylonjs/core/Materials/shaderLanguage";
-import { TERRAIN } from "../data/forestBorder";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { TERRAIN, type Rect } from "../data/forestBorder";
 import { bakeGroundMask } from "../data/pathGround";
 
 /**
@@ -25,6 +26,7 @@ class GroundBlend extends MaterialPluginBase {
     private readonly litter: BaseTexture,
     private readonly litterBump: BaseTexture | null,
     private readonly litterColor: Color3,
+    private readonly area: Rect,
   ) {
     super(material, "GroundBlend", 210, { GROUNDBLEND_BUMP: false });
     this.registerForExtraEvents = true;
@@ -70,10 +72,10 @@ class GroundBlend extends MaterialPluginBase {
   ): void {
     subMesh.effect?.setFloat4(
       "groundBounds",
-      TERRAIN.minX,
-      TERRAIN.minZ,
-      TERRAIN.maxX - TERRAIN.minX,
-      TERRAIN.maxZ - TERRAIN.minZ,
+      this.area.minX,
+      this.area.minZ,
+      this.area.maxX - this.area.minX,
+      this.area.maxZ - this.area.minZ,
     );
     subMesh.effect?.setColor3("groundLitterColor", this.litterColor);
   }
@@ -130,9 +132,13 @@ class GroundBlend extends MaterialPluginBase {
 
 /**
  * Gives the authored terrain one blended ground material in place of its two
- * stepped ones. The forest border keeps the shared mud and litter materials.
+ * stepped ones. The forest border keeps the shared mud and litter materials; a floor of its
+ * own laid past the terrain (`extra`, the old forest's) is blended the same way.
  */
-export function blendPathGround(scene: Scene): void {
+export function blendPathGround(
+  scene: Scene,
+  extra: readonly { mesh: AbstractMesh; area: Rect }[] = [],
+): void {
   const mudParts = scene.meshes.filter(
     (m) => /^ground(_primitive\d+)?$/.test(m.name) && m.material?.name === "M_wet_mud",
   );
@@ -145,26 +151,31 @@ export function blendPathGround(scene: Scene): void {
     console.warn("[PathGround] the terrain's mud or litter material is missing");
     return;
   }
-  const { data, width, height } = bakeGroundMask();
-  const mask = RawTexture.CreateRGBATexture(
-    data,
-    width,
-    height,
-    scene,
-    true,
-    false,
-    Texture.TRILINEAR_SAMPLINGMODE,
-    Constants.TEXTURETYPE_UNSIGNED_BYTE,
-  );
-  mask.name = "T_ground_mask";
-  mask.wrapU = mask.wrapV = Texture.CLAMP_ADDRESSMODE;
-  const blended = mud.clone("M_ground_blend");
-  new GroundBlend(
-    blended,
-    mask,
-    litter.albedoTexture,
-    litter.bumpTexture,
-    litter.albedoColor.clone(),
-  );
-  for (const mesh of [...mudParts, ...litterParts]) mesh.material = blended;
+  const blend = (name: string, area: Rect, meshes: readonly AbstractMesh[]) => {
+    const { data, width, height } = bakeGroundMask(area);
+    const mask = RawTexture.CreateRGBATexture(
+      data,
+      width,
+      height,
+      scene,
+      true,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+      Constants.TEXTURETYPE_UNSIGNED_BYTE,
+    );
+    mask.name = `T_${name}_mask`;
+    mask.wrapU = mask.wrapV = Texture.CLAMP_ADDRESSMODE;
+    const blended = mud.clone(`M_${name}_blend`);
+    new GroundBlend(
+      blended,
+      mask,
+      litter.albedoTexture!,
+      litter.bumpTexture,
+      litter.albedoColor.clone(),
+      area,
+    );
+    for (const mesh of meshes) mesh.material = blended;
+  };
+  blend("ground", TERRAIN, [...mudParts, ...litterParts]);
+  for (const { mesh, area } of extra) blend(mesh.name, area, [mesh]);
 }

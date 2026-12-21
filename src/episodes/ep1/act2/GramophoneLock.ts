@@ -35,8 +35,6 @@ export const GRAM_PLATE_H = 2.7;
 export const GRAM_PLATE_CX = 0.14;
 export const GRAM_PLATE_Z = -0.34;
 export const GRAM_LEVER_X = 2.32;
-export const GRAM_LEVER_LOCK_Y = 0.42;
-export const GRAM_LEVER_PLAY_Y = -0.42;
 
 /** Horizontal centre of wheel `i` (0..3 -> I..IV) in lock units. */
 export const gramWheelX = (wheel: number): number => (wheel - 1.5) * GRAM_WHEEL_PITCH;

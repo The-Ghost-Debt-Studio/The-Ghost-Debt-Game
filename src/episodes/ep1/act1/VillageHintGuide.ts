@@ -17,11 +17,6 @@ export interface ResolvedVillageHint {
   key: StringKey;
   params?: Record<string, string | number>;
 }
-
-/** Seconds without objective progress before the first gentle hint appears automatically. */
-export const IDLE_HINT_FIRST_SECONDS = 42;
-/** Seconds without progress before a clearer directional reminder appears automatically. */
-export const IDLE_HINT_SECOND_SECONDS = 96;
 /** Interval (s) between eerie atmospheric surges when corner incense is neglected and dead. */
 export const NEGLECT_SURGE_INTERVAL = 45;
 

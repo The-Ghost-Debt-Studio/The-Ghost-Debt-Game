@@ -240,7 +240,7 @@ function buildChippedLateriteSlab(
  * Expanded Episode 1 Chanthou mystery, multi-room puzzle & grounded haunted scenes/obstacles:
  *   1. Roadside Salon/Tailor (Shop 7): 1920 alteration slip («ច») + brass thimble/spool + Self-Running Singer Treadle haunt
  *   2. Downstairs Funeral Room (beside Uncle Sok's coffin): carved teak tray, damp white silk sash,
- *      half-burnt 1920 funeral slip («ចាន់…`), Yay Mey's brass key, wet bare footprints & coffin-side apparition
+ *      half-burnt 1920 funeral slip («ចាន់…`), Yay Mey's brass key, wet bare footprints & her voice beside the coffin (heard, never seen)
  *   3. Upstairs Loom Room: carved rosewood shuttle, Khmer loom beater clack haunt, snagged silk warp bar + bobbin
  *      blocking the attic stairs & Preay apparition atop the dark stair landing
  *   4. Yay Mey's Room: antique oxblood lacquer box (1920 record book + 01:12 drowning hour, oil & matches)
@@ -304,10 +304,9 @@ export class ChanthouPuzzle {
   private funeralPos = new Vector3(...CHANTHOU_SPOTS.funeralBundle);
   private washStepTimer = 1.05;
   private washPrintShown = 0;
-  private washGlimpsePending = false;
-  private washGlimpseCueTimer = 0;
-  private washGlimpsePlayed = false;
-  private washGlimpseTimer = 0;
+  private washVoicePending = false;
+  private washVoiceCueTimer = 0;
+  private washVoicePlayed = false;
 
   // 3. Loom Room shuttle + haunted red-string attic stair barrier + real Preay top-of-stairs glimpse
   private loomWebRoot: TransformNode | null = null;
@@ -420,7 +419,7 @@ export class ChanthouPuzzle {
 
   /** Ends all hostile scares immediately when the First Seal breaks, leaving the quiet Pre-Dawn memorial intact. */
   stopHostileHaunts(): void {
-    this.washGlimpseTimer = 0;
+    this.washVoicePending = false;
     this.loomClackTimer = 0;
     this.loomStairGhostTimer = 0;
     this.yaymeyHauntActive = false;
@@ -598,17 +597,6 @@ export class ChanthouPuzzle {
     this.ghostKey.intensity = 3.2 * strength;
     this.ghostRim.position.set(pos.x - dir.x * 1.25, pos.y + 1.85, pos.z - dir.z * 1.25);
     this.ghostRim.intensity = 1.6 * strength;
-  }
-
-  private get apparitionBusy(): boolean {
-    return (
-      this.washGlimpseTimer > 0 ||
-      this.loomStairGhostTimer > 0 ||
-      this.yaymeyHauntActive ||
-      this.atticHauntActive ||
-      this.wellApparitionActive ||
-      this.wellFarewellActive
-    );
   }
 
   // ------------------------------------------------------------------ PBR Material helpers
@@ -3338,7 +3326,9 @@ export class ChanthouPuzzle {
     let desiredWick = 1;
 
     this.syncFuneralBundle();
-    // 2. Downstairs Funeral Room beside Uncle Sok's coffin: wet footprints -> camera-gated sorrowful apparition
+    // 2. Downstairs Funeral Room beside Uncle Sok's coffin: wet footprints cross the mats, and when
+    // Sora looks to where they stop, only a breath and a voice are there. Nobody is ever shown at
+    // the coffin (the user, December 2026: "just sound is okay").
     if (!this.progress.washSashTaken && !postSeal && this.funeralBundleShown) {
       const nearBundle =
         inFuneralRoom(feet) &&
@@ -3353,43 +3343,26 @@ export class ChanthouPuzzle {
             const fp = this.washFootprints[this.washPrintShown];
             this.washPrintShown++;
             this.villageAudio?.play("wetHeel", fp.getAbsolutePosition(), 0.92, 0.96);
-            // Arm coffin-side apparition on the 4th wet step so it fires as soon as Sora looks toward the coffin!
-            if (this.washPrintShown === this.washFootprints.length && !this.washGlimpsePlayed) {
-              this.washGlimpsePending = true;
-              this.washGlimpseCueTimer = 0;
+            // The last wet step arms the voice: it speaks as soon as Sora looks toward the coffin.
+            if (this.washPrintShown === this.washFootprints.length && !this.washVoicePlayed) {
+              this.washVoicePending = true;
+              this.washVoiceCueTimer = 0;
             }
           }
         }
-        if (
-          this.washGlimpsePending &&
-          !this.washGlimpsePlayed &&
-          !this.apparitionBusy &&
-          this.apparition
-        ) {
-          const [fx, , fz] = CHANTHOU_SPOTS.funeralGhost;
-          const coffinSpot = new Vector3(fx, this.groundAt(fx, fz), fz);
-          const eyePoint = coffinSpot.add(new Vector3(0, 1.38, 0));
-          if (this.facingSpot(eyePoint, 0.42)) {
-            this.washGlimpsePending = false;
-            this.washGlimpsePlayed = true;
-            this.washGlimpseTimer = 0.001;
-            this.apparition.ground = this.groundAt;
-            this.apparition.strobePose(
-              coffinSpot,
-              Math.atan2(feet.x - coffinSpot.x, feet.z - coffinSpot.z),
-              0.22,
-              "grieve",
-              0.25,
-            );
-            this.apparition.watch(g.camera.globalPosition);
-            g.atmosphere.scare();
-            this.villageAudio?.play("preayBreath", coffinSpot, 1.05, 0.92);
-            void this.sayLine("E1-CH-FUNERAL-GHOST", coffinSpot, 1.05);
+        if (this.washVoicePending && !this.washVoicePlayed) {
+          const [x, , z] = CHANTHOU_SPOTS.funeralVoice;
+          const mouth = new Vector3(x, this.groundAt(x, z) + 1.38, z);
+          if (this.facingSpot(mouth, 0.42)) {
+            this.washVoicePending = false;
+            this.washVoicePlayed = true;
+            this.villageAudio?.play("preayBreath", mouth, 1.05, 0.92);
+            void this.sayLine("E1-CH-FUNERAL-GHOST", mouth, 1.05);
           } else {
-            this.washGlimpseCueTimer -= dt;
-            if (this.washGlimpseCueTimer <= 0) {
-              this.washGlimpseCueTimer = 2.6;
-              this.villageAudio?.play("preayBreath", coffinSpot, 0.96, 0.94);
+            this.washVoiceCueTimer -= dt;
+            if (this.washVoiceCueTimer <= 0) {
+              this.washVoiceCueTimer = 2.6;
+              this.villageAudio?.play("preayBreath", mouth, 0.96, 0.94);
             }
           }
         }
@@ -3402,22 +3375,6 @@ export class ChanthouPuzzle {
     } else {
       for (const fp of this.washFootprints) {
         if (fp.visibility > 0.005) fp.visibility = Math.max(0, fp.visibility - dt * 0.6);
-      }
-    }
-    if (this.washGlimpseTimer > 0 && this.apparition) {
-      this.washGlimpseTimer += dt;
-      const [fx, , fz] = CHANTHOU_SPOTS.funeralGhost;
-      const gPos = new Vector3(fx, this.groundAt(fx, fz), fz);
-      const t = this.washGlimpseTimer;
-      if (t >= 3.6) {
-        this.washGlimpseTimer = 0;
-        this.apparition.setPresence(0);
-        this.updateApparitionLights(gPos, 0, feet);
-      } else {
-        const env = t < 0.35 ? t / 0.35 : Math.max(0, 1 - (t - 2.5) / 1.1);
-        this.apparition.setPresence(env * 0.72);
-        this.apparition.standStill(dt);
-        this.updateApparitionLights(gPos, env * 0.84, feet);
       }
     }
 
@@ -3804,10 +3761,9 @@ export class ChanthouPuzzle {
     this.liveSounds.clear();
 
     // Halt all transient haunts, apparitions & wick chills
-    this.washGlimpsePending = false;
-    this.washGlimpseCueTimer = 0;
-    this.washGlimpseTimer = 0;
-    this.washGlimpsePlayed = false;
+    this.washVoicePending = false;
+    this.washVoiceCueTimer = 0;
+    this.washVoicePlayed = false;
     this.washPrintShown = 0;
     for (const fp of this.washFootprints) fp.visibility = 0;
 

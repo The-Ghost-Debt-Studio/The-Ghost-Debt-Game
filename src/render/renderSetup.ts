@@ -1,6 +1,5 @@
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
-import { ClusteredLightContainer } from "@babylonjs/core/Lights/Clustered/clusteredLightContainer";
 import { SSAO2RenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline";
 import { TAARenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/taaRenderingPipeline";
 import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
@@ -140,25 +139,6 @@ export function limitLightToRange(
     return Vector3.DistanceSquared(sphere.centerWorld, position) < reach * reach;
   });
   light.includedOnlyMeshes = [...reached, ...movingMeshes];
-}
-
-/** Small unshadowed lights (candles, embers, incense) handled by clustered lighting. */
-export function createClusteredLights(
-  scene: Scene,
-  positions: Vector3[],
-  range: number,
-  intensity: number,
-): { container: ClusteredLightContainer; lights: PointLight[] } {
-  const lights = positions.map((p, i) => {
-    const light = new PointLight(`candle_${i}`, p, scene);
-    light.diffuse = FLAME_COLOR.clone();
-    light.range = range;
-    light.intensity = intensity;
-    light.shadowEnabled = false;
-    return light;
-  });
-  const container = new ClusteredLightContainer("candles", lights, scene);
-  return { container, lights };
 }
 
 /**

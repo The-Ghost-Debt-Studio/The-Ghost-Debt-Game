@@ -310,21 +310,3 @@ export const ROOFS: readonly (Rect & { top: number })[] = [
   { minX: -15.34, maxX: -7.91, minZ: 40.34, maxZ: 46.66, top: 4.4 },
   { minX: 21.62, maxX: 27.96, minZ: 41.26, maxZ: 47.52, top: 4.4 },
 ];
-
-/** The groves: centre and radius. */
-export const GROVES: readonly { x: number; z: number; r: number }[] = [
-  { x: 14.5, z: -42.5, r: 4.0 },
-  { x: -12, z: -46, r: 5.0 },
-  { x: 33, z: -2, r: 5.0 },
-  { x: -17, z: 5, r: 4.5 },
-  { x: -35, z: -15, r: 3.5 },
-  { x: 38.5, z: -15, r: 3.5 },
-  { x: 31, z: -44, r: 3.0 },
-  { x: -24, z: -49, r: 3.0 },
-  { x: 8, z: 26, r: 5.0 },
-  { x: -10, z: 25, r: 4.0 },
-  { x: 30, z: 6, r: 4.0 },
-  { x: -27, z: 9, r: 3.5 },
-  { x: 20, z: -27.5, r: 3.0 },
-  { x: -34, z: -22, r: 3.0 },
-];
