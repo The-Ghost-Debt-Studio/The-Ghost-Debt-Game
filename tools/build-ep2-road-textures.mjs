@@ -1,16 +1,21 @@
 #!/usr/bin/env node
 /**
- * Generates Episode 2 Scene I shop banners, service boards, sponsor tin plaques, ritual
- * packaging atlas, and real Cambodian photo crops — styled to match Episode 1's exact
- * vintage enamel & weathered Khmer roadside poster aesthetic (`tools/build-round7-textures.mjs`):
+ * Generates Episode 2 Scene I textures:
+ *   1. Authentic Episode 1-style 1990s hand-painted rural Cambodian sheet-metal shop posters
+ *      (matching `T_taxi_khmer_posters_BC.png` / `SHOP90_*.jpg` — chalky sun-bleached cream,
+ *      faded sky-blue, ochre & mint tin grounds, naive hand-painted Khmer folk illustrations,
+ *      chunky hand-brushed Khmer `Koulen` sign-writer lettering with offset shadows, paint peel,
+ *      heavy monsoon mildew drips, and Poly Haven `rust_coarse_01` corrosion + normal maps)
+ *      ONLY for the 3 kept ritual/funeral shops:
+ *        - Sok Heng Khmer Coffin & Funeral Shop (`banner_coffin_shop`, `board_coffin_services`, `poster_coffin_wall`)
+ *        - Chheang Ly Incense & Candle Shop     (`banner_incense_shop`, `board_incense_brands`, `poster_incense_wall`)
+ *        - Meng Hour Offerings & Pagoda Shop    (`banner_offering_shop`, `board_offering_prices`, `poster_offering_wall`)
+ *   2. Ritual packaging atlas (`atlas_ritual_packs_bc.webp`)
+ *   3. High-detail, realistic, scary 2K Old Temple PBR textures (`temple_mural`, `temple_kala`,
+ *      `temple_doors`, `temple_yantra`) with matching tangent-space normal maps
+ *   4. 4 real Cambodian Wikimedia Commons roadside crops (`art-source/textures/ep2/road_real/`)
  *
- *   - Deep muted vintage enamel grounds (#102848, #7c1a16, #8d1414, #154026, #1c3258, #1f472a)
- *   - Classic double hairline gold/cream inner frame + corroded corner mounting bolts
- *   - Refined serif & Khmer lettering with dark translucent footer bar (#140f0b)
- *   - Genuine Poly Haven `rust_coarse_01` pixel-level edge corrosion, rust pitting, rain grime,
- *     and matching tangent-space normal maps (`*_n.webp`)
- *   - Authentic Khmer funeral & pagoda motifs (zero Chinese coffin imagery, STRICT ZERO-THAILAND)
- *
+ * Strictly 100% Cambodian / Khmer (zero Chinese coffins, zero Thailand imagery).
  * Run: node tools/build-ep2-road-textures.mjs
  */
 import { execFileSync } from "node:child_process";
@@ -23,18 +28,24 @@ import sharp from "sharp";
 const ROOT = process.cwd();
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const COMMONS = path.join(ROOT, "art-source/library/posters/commons");
-const ROAD_REAL = path.join(ROOT, "art-source/textures/ep2/road_real");
+const EP1_TEX = path.join(ROOT, "art-source/textures/ep1");
+const EP2_TEX = path.join(ROOT, "art-source/textures/ep2");
+const ROAD_REAL = path.join(EP2_TEX, "road_real");
 const OUT_DIR = path.join(ROOT, "public/assets/ep2/road-brands");
-const VILLAGE_RAW = path.join(ROOT, "art-source/textures/ep1/village-brands/raw");
-const STUDIO_RAW = path.join(ROOT, "art-source/textures/ep1/studio-brands/raw");
-const RUST_DIFF = path.join(
-  ROOT,
-  "art-source/library/materials/rust_coarse_01/rust_coarse_01_BC.jpg",
-);
+const MATS = path.join(ROOT, "art-source/library/materials");
+const RUST_DIFF = path.join(MATS, "rust_coarse_01/rust_coarse_01_BC.jpg");
+const PLASTER_DIFF = path.join(MATS, "rough_plaster_broken/rough_plaster_broken_BC.jpg");
 const FONTS = path.join(ROOT, "art-source/fonts");
 
 fs.mkdirSync(ROAD_REAL, { recursive: true });
 fs.mkdirSync(OUT_DIR, { recursive: true });
+
+// Remove obsolete noodle, grocery, Ta Saing, modern tin plaque, and synthetic canvas door textures
+for (const f of fs.readdirSync(OUT_DIR)) {
+  if (/^(banner_(noodle|grocery|tasaing)|plaque_|temple_doors_)/.test(f)) {
+    fs.unlinkSync(path.join(OUT_DIR, f));
+  }
+}
 
 // ------------------------------------------------------------------ 1. Real Cambodian Commons crops
 
@@ -61,28 +72,16 @@ async function buildCommonsCrops() {
   console.log(`[road-textures] cropped 4 real Cambodian Commons photos -> ${ROAD_REAL}`);
 }
 
-// ------------------------------------------------------------------ 2. Prepare embedded real brand photos
+// ------------------------------------------------------------------ 2. Image & Font helpers
 
-async function brandDataUrl(filePath, opts = {}) {
-  let pipe = sharp(filePath);
-  if (opts.rotate) pipe = pipe.rotate(opts.rotate);
-  const rotBuf = await pipe.png().toBuffer();
-  const meta = await sharp(rotBuf).metadata();
-  let p = sharp(rotBuf);
-  if (opts.crop) {
-    const [cl, ct, cw, ch] = opts.crop;
-    const left = Math.max(0, Math.round(meta.width * cl));
-    const top = Math.max(0, Math.round(meta.height * ct));
-    const width = Math.max(8, Math.min(meta.width - left, Math.round(meta.width * cw)));
-    const height = Math.max(8, Math.min(meta.height - top, Math.round(meta.height * ch)));
-    p = p.extract({ left, top, width, height });
-  }
+async function toDataUrl(filePath, opts = {}) {
+  let p = sharp(filePath);
+  if (opts.extract) p = p.extract(opts.extract);
   if (opts.maxW) p = p.resize({ width: opts.maxW, withoutEnlargement: true });
-  const buf = await p
-    .modulate({ brightness: 0.92, saturation: 0.88 })
-    .jpeg({ quality: 90 })
-    .toBuffer();
-  return `data:image/jpeg;base64,${buf.toString("base64")}`;
+  if (opts.modulate) p = p.modulate(opts.modulate);
+  const fmt = opts.png ? "png" : "jpeg";
+  const buf = fmt === "png" ? await p.png().toBuffer() : await p.jpeg({ quality: 92 }).toBuffer();
+  return `data:image/${fmt};base64,${buf.toString("base64")}`;
 }
 
 function fontDataUrl(file, mime) {
@@ -90,110 +89,70 @@ function fontDataUrl(file, mime) {
 }
 
 async function prepareAssets() {
+  const coffinMeta = await sharp(path.join(EP2_TEX, "shop_art_coffin.jpg")).metadata();
+  const cw = coffinMeta.width;
+  const ch = coffinMeta.height;
+  // Clean weathered sheet-metal center slice strictly inside outer frame
+  const tinCenter = await toDataUrl(path.join(EP2_TEX, "shop_art_coffin.jpg"), {
+    extract: {
+      left: Math.round(cw * 0.36),
+      top: Math.round(ch * 0.08),
+      width: Math.round(cw * 0.28),
+      height: Math.round(ch * 0.84),
+    },
+    maxW: 900,
+  });
+  // Strictly inside shop_art_coffin.jpg's border lines so zero double-border rectangle ever appears!
+  const coffinLeft = await toDataUrl(path.join(EP2_TEX, "shop_art_coffin.jpg"), {
+    extract: {
+      left: Math.round(cw * 0.045),
+      top: Math.round(ch * 0.14),
+      width: Math.round(cw * 0.32),
+      height: Math.round(ch * 0.76),
+    },
+    maxW: 900,
+  });
+  const coffinRight = await toDataUrl(path.join(EP2_TEX, "shop_art_coffin.jpg"), {
+    extract: {
+      left: Math.round(cw * 0.675),
+      top: Math.round(ch * 0.11),
+      width: Math.round(cw * 0.285),
+      height: Math.round(ch * 0.79),
+    },
+    maxW: 900,
+  });
   return {
-    angkorLogo: await brandDataUrl(path.join(VILLAGE_RAW, "angkor_beer_logo.jpg"), {
-      crop: [0.46, 0.04, 0.52, 0.92],
-      maxW: 520,
+    coffinLeft,
+    coffinRight,
+    tinCenter,
+    maraBanner: await toDataUrl(path.join(EP1_TEX, "T_ep1_funeral_banner_mara_BC.png"), {
+      maxW: 720,
+      modulate: { brightness: 0.9, saturation: 0.62 },
     }),
-    angkorBottles: await brandDataUrl(path.join(VILLAGE_RAW, "angkor_beer_bottles.jpg"), {
-      maxW: 520,
+    nirvanaBanner: await toDataUrl(path.join(EP1_TEX, "T_ep1_funeral_banner_nirvana_BC.png"), {
+      maxW: 720,
+      modulate: { brightness: 0.9, saturation: 0.62 },
     }),
-    cocaCola: await brandDataUrl(path.join(VILLAGE_RAW, "coca_cola.jpg"), {
-      rotate: 90,
-      crop: [0.16, 0.25, 0.68, 0.5],
-      maxW: 560,
-    }),
-    vital: await brandDataUrl(path.join(VILLAGE_RAW, "vital_water.jpg"), { maxW: 480 }),
-    fanta: await brandDataUrl(path.join(VILLAGE_RAW, "fanta_orange.jpg"), { maxW: 420 }),
-    milo: await brandDataUrl(path.join(VILLAGE_RAW, "milo_tin.jpg"), { maxW: 420 }),
-    nescafe: await brandDataUrl(path.join(STUDIO_RAW, "nescafe_classic.png"), { maxW: 420 }),
-    haohao: await brandDataUrl(path.join(STUDIO_RAW, "haohao_noodles.png"), { maxW: 460 }),
-    indomie: await brandDataUrl(path.join(VILLAGE_RAW, "indomie_migoreng.jpg"), { maxW: 460 }),
-    caltex: await brandDataUrl(path.join(STUDIO_RAW, "caltex_kerosene.jpg"), { maxW: 460 }),
-    castrol: await brandDataUrl(path.join(VILLAGE_RAW, "castrol_2t.jpg"), { maxW: 460 }),
-    tigerBalm: await brandDataUrl(path.join(STUDIO_RAW, "tiger_balm.png"), { maxW: 400 }),
-    angkorWat: await brandDataUrl(path.join(VILLAGE_RAW, "angkor_wat_sunrise.jpg"), { maxW: 560 }),
-    matchbox: await brandDataUrl(path.join(STUDIO_RAW, "matchbox_wiki.jpg"), { maxW: 360 }),
   };
 }
 
-// ------------------------------------------------------------------ 3. Episode 1 exact Poly Haven rust weathering
+// ------------------------------------------------------------------ 3. Episode 1 hand-painted rust & mildew weathering + Normal maps
 
 const clampByte = (v) => (v < 0 ? 0 : v > 255 ? 255 : Math.round(v));
 
+function makeRng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
 /**
- * Applies Episode 1's exact `build-round7-textures.mjs` Poly Haven `rust_coarse_01`
- * edge-corrosion, rust pitting, and monsoon rain-dirt weathering onto a rendered sign,
- * AND derives a matching tangent-space normal map so rust edges & embossed frames catch light.
+ * Derives a crisp tangent-space normal map from an RGB buffer using luminance + optional height buffer.
  */
-async function applyEp1RustWeathering(cleanPngBuf, outBase, opts = {}) {
-  const { isAtlas = false, edgeFrac = 0.068, rustScale = 1.0 } = opts;
-  const meta = await sharp(cleanPngBuf).metadata();
-  const w = meta.width;
-  const h = meta.height;
-
-  if (isAtlas) {
-    const info = await sharp(cleanPngBuf)
-      .modulate({ brightness: 0.9, saturation: 0.88 })
-      .removeAlpha()
-      .webp({ quality: 88, smartSubsample: true })
-      .toFile(`${outBase}_bc.webp`);
-    console.log(
-      `✔ ${path.relative(ROOT, `${outBase}_bc.webp`)} (${info.width}x${info.height}, ${Math.round(info.size / 1024)} KB)`,
-    );
-    return;
-  }
-
-  const cleanRaw = await sharp(cleanPngBuf).removeAlpha().raw().toBuffer();
-  // Tile/resize genuine Poly Haven rust_coarse_01 to match sign aspect without stretching
-  const tileH = Math.min(h, 512);
-  const tileW = tileH;
-  const rustTile = await sharp(RUST_DIFF).resize(tileW, tileH).removeAlpha().raw().toBuffer();
-
-  const weathered = Buffer.alloc(w * h * 3);
-  const heightMap = new Float32Array(w * h);
-
-  for (let y = 0; y < h; y++) {
-    const ny = y / h;
-    const ry = y % tileH;
-    for (let x = 0; x < w; x++) {
-      const nx = x / w;
-      const rx = x % tileW;
-      const i = (y * w + x) * 3;
-      const ri = (ry * tileW + rx) * 3;
-      // Scale edge distance proportionally in pixels so wide 4:1 banners match 1.6:1 signs!
-      const minDim = Math.min(w, h);
-      const edgePx = Math.min(x, w - 1 - x, y, h - 1 - y);
-      const edgeDist = edgePx / minDim;
-
-      const rL = (rustTile[ri] * 0.3 + rustTile[ri + 1] * 0.59 + rustTile[ri + 2] * 0.11) / 255;
-      const edgeChip = Math.max(0, 1 - edgeDist / edgeFrac) * (0.65 + 0.55 * (1 - rL));
-      const pit = Math.max(0, (0.28 - rL) * 2.2);
-      const rustAmt = Math.max(0, Math.min(0.86, (edgeChip * 0.72 + pit * 0.5) * rustScale));
-      const dirt = 0.82 + 0.18 * rL - Math.max(0, 0.14 - ny) * 0.55 - Math.max(0, ny - 0.84) * 0.65;
-
-      const cr = cleanRaw[i] * dirt;
-      const cg = cleanRaw[i + 1] * dirt;
-      const cb = cleanRaw[i + 2] * dirt;
-
-      const rr = rustTile[ri] * 0.75 + 24;
-      const rg = rustTile[ri + 1] * 0.52 + 10;
-      const rb = rustTile[ri + 2] * 0.38 + 6;
-
-      weathered[i] = clampByte(cr * (1 - rustAmt) + rr * rustAmt);
-      weathered[i + 1] = clampByte(cg * (1 - rustAmt) + rg * rustAmt);
-      weathered[i + 2] = clampByte(cb * (1 - rustAmt) + rb * rustAmt);
-
-      // Height for normal map: embossed frame lip + recessed rust corrosion pits + faint metal wave
-      const rim = edgePx >= 8 && edgePx <= 16 ? 0.25 : 0.0;
-      const wave = 0.04 * Math.sin(nx * Math.PI * 5.0 + ny * 2.0);
-      heightMap[y * w + x] = 0.5 + rim + wave - rustAmt * 0.32 + (rL - 0.5) * 0.08;
-    }
-  }
-
-  // Tangent-space normal map from heightMap
+function buildNormalFromHeight(heightMap, w, h, strength) {
   const normalBuf = Buffer.alloc(w * h * 3);
-  const strength = 2.4;
   for (let y = 0; y < h; y++) {
     const ym = y > 0 ? y - 1 : 0;
     const yp = y < h - 1 ? y + 1 : h - 1;
@@ -209,7 +168,110 @@ async function applyEp1RustWeathering(cleanPngBuf, outBase, opts = {}) {
       normalBuf[i + 2] = clampByte((inv * 0.5 + 0.5) * 255);
     }
   }
+  return normalBuf;
+}
 
+/**
+ * Applies Episode 1's weathered 1990s rural Cambodian sheet-metal patina:
+ *   - Genuine Poly Haven `rust_coarse_01` corrosion along edges, corners & pitted flakes
+ *   - Poly Haven `rough_plaster_broken` chalky flaking paint erosion
+ *   - Vertical monsoon black-green mildew & rain grime streaks dripping from top frame
+ *   - Matching tangent-space normal map (`*_n.webp`) so peeled paint, brush ridges & rust catch lantern light
+ */
+async function weatherEp1FolkSign(cleanPngBuf, outBase, opts = {}) {
+  const { edgeFrac = 0.085, rustScale = 0.95, seed = 101, mildew = 0.42 } = opts;
+  const meta = await sharp(cleanPngBuf).metadata();
+  const w = meta.width;
+  const h = meta.height;
+  const cleanRaw = await sharp(cleanPngBuf).removeAlpha().raw().toBuffer();
+
+  const tile = Math.min(h, 512);
+  const rustTile = await sharp(RUST_DIFF).resize(tile, tile).removeAlpha().raw().toBuffer();
+  const grainTile = await sharp(PLASTER_DIFF).resize(tile, tile).removeAlpha().raw().toBuffer();
+
+  // Precompute organic vertical monsoon drip columns
+  const rng = makeRng(seed);
+  const dripCol = new Float32Array(w);
+  const dripLen = new Float32Array(w);
+  for (let k = 0; k < Math.round(w * 0.045); k++) {
+    const cx = Math.floor(rng() * w);
+    const rad = Math.max(2, Math.floor(rng() * (w * 0.014)));
+    const str = 0.25 + rng() * 0.75;
+    const len = 0.14 + rng() * 0.55;
+    for (let dx = -rad; dx <= rad; dx++) {
+      const x = cx + dx;
+      if (x < 0 || x >= w) continue;
+      const fall = 1 - Math.abs(dx) / (rad + 1);
+      if (str * fall > dripCol[x]) {
+        dripCol[x] = str * fall;
+        dripLen[x] = len;
+      }
+    }
+  }
+
+  const weathered = Buffer.alloc(w * h * 3);
+  const heightMap = new Float32Array(w * h);
+  const minDim = Math.min(w, h);
+
+  for (let y = 0; y < h; y++) {
+    const ny = y / h;
+    const ry = y % tile;
+    for (let x = 0; x < w; x++) {
+      const nx = x / w;
+      const rx = x % tile;
+      const i = (y * w + x) * 3;
+      const ti = (ry * tile + rx) * 3;
+      const edgePx = Math.min(x, w - 1 - x, y, h - 1 - y);
+      const edgeDist = edgePx / minDim;
+
+      const rL = (rustTile[ti] * 0.3 + rustTile[ti + 1] * 0.59 + rustTile[ti + 2] * 0.11) / 255;
+      const gL = (grainTile[ti] * 0.3 + grainTile[ti + 1] * 0.59 + grainTile[ti + 2] * 0.11) / 255;
+
+      // Edge corrosion + interior rust flecks + chalky paint micro-wear
+      const edgeChip = Math.max(0, 1 - edgeDist / edgeFrac) * (0.58 + 0.62 * (1 - rL));
+      const pit = Math.max(0, (0.24 - rL) * 2.15);
+      const rustAmt = Math.max(0, Math.min(0.84, (edgeChip * 0.76 + pit * 0.42) * rustScale));
+
+      // Top/bottom damp grime + vertical monsoon mildew streaks
+      const dripFactor =
+        dripCol[x] > 0 && ny < dripLen[x]
+          ? dripCol[x] * Math.pow(1 - ny / dripLen[x], 1.35) * mildew
+          : 0;
+      const grime =
+        0.86 +
+        0.14 * gL -
+        Math.max(0, 0.16 - ny) * 0.44 -
+        Math.max(0, ny - 0.85) * 0.52 -
+        dripFactor * 0.56;
+
+      // Subtle chalky sun-fade on high grain
+      const chalk = Math.max(0, gL - 0.62) * 0.24;
+      const cr = cleanRaw[i] * grime + (212 - cleanRaw[i]) * chalk;
+      const cg = cleanRaw[i + 1] * grime + (204 - cleanRaw[i + 1]) * chalk;
+      const cb = cleanRaw[i + 2] * grime + (186 - cleanRaw[i + 2]) * chalk;
+
+      // Deep dark-rust iron substrate
+      const rr = rustTile[ti] * 0.72 + 22;
+      const rg = rustTile[ti + 1] * 0.48 + 10;
+      const rb = rustTile[ti + 2] * 0.34 + 6;
+
+      // Slight greenish-black mildew tint in drip streaks
+      const mTintR = 1 - dripFactor * 0.18;
+      const mTintG = 1 - dripFactor * 0.12;
+      const mTintB = 1 - dripFactor * 0.22;
+
+      weathered[i] = clampByte((cr * (1 - rustAmt) + rr * rustAmt) * mTintR);
+      weathered[i + 1] = clampByte((cg * (1 - rustAmt) + rg * rustAmt) * mTintG);
+      weathered[i + 2] = clampByte((cb * (1 - rustAmt) + rb * rustAmt) * mTintB);
+
+      // Height: slightly wavy hammered sheet metal + paint texture + recessed rust pits
+      const wave = 0.045 * Math.sin(nx * Math.PI * 5.0 + ny * 2.2) + (gL - 0.5) * 0.14;
+      const rim = edgePx >= 6 && edgePx <= 14 ? 0.18 : 0.0;
+      heightMap[y * w + x] = 0.5 + wave + rim - rustAmt * 0.36;
+    }
+  }
+
+  const normalBuf = buildNormalFromHeight(heightMap, w, h, 2.6);
   const bcInfo = await sharp(weathered, { raw: { width: w, height: h, channels: 3 } })
     .webp({ quality: 88, smartSubsample: true })
     .toFile(`${outBase}_bc.webp`);
@@ -221,7 +283,41 @@ async function applyEp1RustWeathering(cleanPngBuf, outBase, opts = {}) {
   );
 }
 
-// ------------------------------------------------------------------ 4. Headless Chrome Episode 1 Vintage Poster Renderer
+/**
+ * Builds high-res 2K albedo + deeply sculpted tangent-space normal map from a realistic
+ * scary Old Temple artwork image (mural or Kala relief).
+ */
+async function bakeTempleImagePair(
+  srcPath,
+  outBase,
+  targetW,
+  targetH,
+  normalStrength,
+  tint = null,
+) {
+  let pipe = sharp(srcPath).resize(targetW, targetH, { fit: "cover" });
+  if (tint) pipe = pipe.modulate(tint);
+  const raw = await pipe.removeAlpha().raw().toBuffer();
+
+  // Multi-scale luminance heightfield for rich rock/plaster/brick normal relief
+  const lum = new Float32Array(targetW * targetH);
+  for (let i = 0, p = 0; p < lum.length; p++, i += 3) {
+    lum[p] = (raw[i] * 0.299 + raw[i + 1] * 0.587 + raw[i + 2] * 0.114) / 255;
+  }
+  const normalBuf = buildNormalFromHeight(lum, targetW, targetH, normalStrength);
+
+  const bcInfo = await sharp(raw, { raw: { width: targetW, height: targetH, channels: 3 } })
+    .webp({ quality: 90, smartSubsample: true })
+    .toFile(`${outBase}_bc.webp`);
+  const nInfo = await sharp(normalBuf, { raw: { width: targetW, height: targetH, channels: 3 } })
+    .webp({ quality: 90, smartSubsample: true })
+    .toFile(`${outBase}_n.webp`);
+  console.log(
+    `✔ ${path.relative(ROOT, `${outBase}_bc.webp`)} (${bcInfo.width}x${bcInfo.height}, ${Math.round(bcInfo.size / 1024)} KB) + _n (${Math.round(nInfo.size / 1024)} KB)`,
+  );
+}
+
+// ------------------------------------------------------------------ 4. Headless Chrome Folk-Sign & Temple Door/Yantra Baker
 
 const BAKER_SCRIPT = `
 function loadImg(src) {
@@ -240,106 +336,554 @@ function mkCanvas(w, h) {
   return c;
 }
 
+function rngOf(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
 function drawFitted(g, img, x, y, w, h, mode = "cover") {
   if (!img) return;
   g.save();
-  g.beginPath();
-  g.rect(x, y, w, h);
-  g.clip();
+  g.beginPath(); g.rect(x, y, w, h); g.clip();
   const ir = img.width / img.height;
   const br = w / h;
   let dw = w, dh = h, dx = x, dy = y;
   if ((mode === "cover" && ir > br) || (mode === "contain" && ir < br)) {
-    dh = h;
-    dw = h * ir;
-    dx = x + (w - dw) / 2;
+    dh = h; dw = h * ir; dx = x + (w - dw) / 2;
   } else {
-    dw = w;
-    dh = w / ir;
-    dy = y + (h - dh) / 2;
+    dw = w; dh = w / ir; dy = y + (h - dh) / 2;
   }
   g.drawImage(img, dx, dy, dw, dh);
   g.restore();
 }
 
-/** Episode 1 vintage enamel plate frame: solid deep ground, double border hairline, corner bolts, dark footer bar. */
-function ep1EnamelBase(g, w, h, bgHex, borderHex, boltsCount = 4) {
-  g.fillStyle = bgHex;
-  g.fillRect(0, 0, w, h);
-  const pad = Math.round(Math.min(w, h) * 0.028);
-  const pad2 = pad + Math.round(Math.min(w, h) * 0.022);
-  g.strokeStyle = borderHex;
-  g.lineWidth = Math.max(4, Math.round(Math.min(w, h) * 0.015));
-  g.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+function drawFeatheredArt(g, img, x, y, w, h, feather = 0.14) {
+  if (!img) return;
+  const rw = Math.round(w), rh = Math.round(h);
+  const off = mkCanvas(rw, rh);
+  const og = off.getContext("2d");
+  drawFitted(og, img, 0, 0, rw, rh, "contain");
+  // Build ONE smooth feathered alpha mask (horizontal mask * vertical mask) so destination-in keeps the art cleanly!
+  const fw = Math.max(12, Math.round(rw * feather));
+  const fh = Math.max(12, Math.round(rh * feather));
+  const mx = mkCanvas(rw, rh), mxg = mx.getContext("2d");
+  const gx = mxg.createLinearGradient(0, 0, rw, 0);
+  gx.addColorStop(0, "rgba(0,0,0,0)");
+  gx.addColorStop(fw / rw, "rgba(0,0,0,1)");
+  gx.addColorStop(1 - fw / rw, "rgba(0,0,0,1)");
+  gx.addColorStop(1, "rgba(0,0,0,0)");
+  mxg.fillStyle = gx; mxg.fillRect(0, 0, rw, rh);
+  mxg.globalCompositeOperation = "destination-in";
+  const gy = mxg.createLinearGradient(0, 0, 0, rh);
+  gy.addColorStop(0, "rgba(0,0,0,0)");
+  gy.addColorStop(fh / rh, "rgba(0,0,0,1)");
+  gy.addColorStop(1 - fh / rh, "rgba(0,0,0,1)");
+  gy.addColorStop(1, "rgba(0,0,0,0)");
+  mxg.fillStyle = gy; mxg.fillRect(0, 0, rw, rh);
+  og.globalCompositeOperation = "destination-in";
+  og.drawImage(mx, 0, 0);
+  g.drawImage(off, x, y, w, h);
+}
+
+/**
+ * Renders a folk-art drawing callback through a subtle painterly gouache/weathered-enamel filter:
+ * soft watercolor halo behind it, slightly faded desaturated pigment, and textured chalky paint grain
+ * multiplied over the strokes so nothing reads as crisp flat digital vector art!
+ */
+function drawPainterlyMotif(g, w, h, tinImg, haloColor, drawFn) {
+  const off = mkCanvas(w, h);
+  const og = off.getContext("2d");
+  // Soft hand-brushed chalky sky/tint wash behind illustration (like Episode 1's folk boards!)
+  const hg = og.createRadialGradient(w * 0.5, h * 0.5, w * 0.08, w * 0.5, h * 0.5, w * 0.48);
+  hg.addColorStop(0, haloColor);
+  hg.addColorStop(1, "rgba(0,0,0,0)");
+  og.fillStyle = hg;
+  og.fillRect(0, 0, w, h);
+  drawFn(og);
+  // Multiply real weathered tin grain through the illustration so every fill has tactile brush/enamel texture
+  if (tinImg) {
+    og.save();
+    og.globalCompositeOperation = "source-atop";
+    og.globalAlpha = 0.34;
+    og.drawImage(tinImg, 0, 0, w, h);
+    og.restore();
+  }
   g.save();
-  g.globalAlpha = 0.45;
-  g.lineWidth = Math.max(2, Math.round(Math.min(w, h) * 0.006));
-  g.strokeRect(pad2, pad2, w - pad2 * 2, h - pad2 * 2);
+  g.globalAlpha = 0.88;
+  g.drawImage(off, 0, 0);
   g.restore();
-  // Corroded corner & top/bottom mounting bolts matching Episode 1's sign_angkor_beer.webp
-  const bx = Math.round(Math.min(w, h) * 0.056);
-  const cols = boltsCount > 4 ? Math.ceil(boltsCount / 2) : 2;
-  for (let k = 0; k < cols; k++) {
-    const x = bx + (w - bx * 2) * (k / Math.max(1, cols - 1));
-    for (const y of [bx, h - bx]) {
-      g.fillStyle = "rgba(58,28,13,0.72)";
-      g.beginPath(); g.arc(x, y, Math.max(6, bx * 0.38), 0, Math.PI * 2); g.fill();
-      g.fillStyle = "#160c07";
-      g.beginPath(); g.arc(x, y, Math.max(3, bx * 0.19), 0, Math.PI * 2); g.fill();
+}
+
+/**
+ * Builds an authentic Episode 1-style 1990s rural Cambodian painted sheet-metal signboard ground:
+ * seamless weathered painted tin base (cross-faded, zero mirror seams!), uneven sun-bleached wash,
+ * hand-painted double border stripes, corner rust bolts & vertical brush marks.
+ */
+function ep1FolkTinBase(g, w, h, tinImg, washHex, borderOuter, borderInner, seed) {
+  const rand = rngOf(seed);
+  if (tinImg) {
+    // Stretch gently & cross-fade two offset passes so there is ZERO vertical mirror seam
+    g.drawImage(tinImg, 0, 0, w, h);
+    g.save();
+    g.globalAlpha = 0.42;
+    g.translate(w, h);
+    g.scale(-1, -1);
+    g.drawImage(tinImg, 0, 0, w, h);
+    g.restore();
+  } else {
+    g.fillStyle = "#dfd7c2";
+    g.fillRect(0, 0, w, h);
+  }
+  // 2. Uneven hand-brushed pigment wash (chalky faded sky-blue / warm ochre-cream / pale sage-mint)
+  g.save();
+  g.globalCompositeOperation = "multiply";
+  g.fillStyle = washHex;
+  g.fillRect(0, 0, w, h);
+  g.restore();
+
+  // 3. Subtle horizontal & vertical hand-roller / wide-brush paint streaks
+  for (let k = 0; k < 55; k++) {
+    const bx = rand() * w;
+    const by = rand() * h;
+    const bw = 60 + rand() * 340;
+    const bh = 8 + rand() * 34;
+    g.fillStyle = rand() < 0.5 ? "rgba(250,245,230,0.08)" : "rgba(70,62,48,0.06)";
+    g.fillRect(bx, by, bw, bh);
+  }
+
+  // 4. Hand-painted weathered double border (slightly irregular like real 1990s Cambodian signboards)
+  const pad = Math.round(Math.min(w, h) * 0.036);
+  const pad2 = pad + Math.round(Math.min(w, h) * 0.028);
+  const drawWobblyRect = (p, color, lw) => {
+    g.save();
+    g.strokeStyle = color;
+    g.lineWidth = lw;
+    g.lineJoin = "round";
+    g.beginPath();
+    const segs = 16;
+    const pts = [];
+    for (let i = 0; i <= segs; i++) pts.push([p + (w - p * 2) * (i / segs), p + (rand() - 0.5) * 3.5]);
+    for (let i = 1; i <= segs; i++) pts.push([w - p + (rand() - 0.5) * 3.5, p + (h - p * 2) * (i / segs)]);
+    for (let i = 1; i <= segs; i++) pts.push([w - p - (w - p * 2) * (i / segs), h - p + (rand() - 0.5) * 3.5]);
+    for (let i = 1; i <= segs; i++) pts.push([p + (rand() - 0.5) * 3.5, h - p - (h - p * 2) * (i / segs)]);
+    g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+    g.closePath();
+    g.stroke();
+    g.restore();
+  };
+  drawWobblyRect(pad, borderOuter, Math.max(6, Math.round(Math.min(w, h) * 0.017)));
+  drawWobblyRect(pad2, borderInner, Math.max(3, Math.round(Math.min(w, h) * 0.007)));
+
+  // 5. Rusty nail holes & vertical rust bleed marks along top & bottom edges (Episode 1 hallmark!)
+  const nCols = w / h > 2.2 ? 5 : 3;
+  const mx = Math.round(Math.min(w, h) * 0.048);
+  for (let k = 0; k < nCols; k++) {
+    const nx = mx + (w - mx * 2) * (k / Math.max(1, nCols - 1));
+    for (const [ny, dripDir] of [[mx * 0.65, 1], [h - mx * 0.65, -0.35]]) {
+      const dripH = (55 + rand() * 145) * (dripDir > 0 ? 1 : 0.35);
+      const gr = g.createLinearGradient(nx, ny, nx, ny + dripH * Math.sign(dripDir));
+      gr.addColorStop(0, "rgba(104,46,16,0.72)");
+      gr.addColorStop(0.5, "rgba(116,58,22,0.34)");
+      gr.addColorStop(1, "rgba(116,58,22,0)");
+      g.fillStyle = gr;
+      g.fillRect(nx - 10, dripDir > 0 ? ny : ny - dripH, 20, dripH);
+      g.fillStyle = "rgba(54,26,11,0.88)";
+      g.beginPath(); g.arc(nx, ny, 7.5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#160a05";
+      g.beginPath(); g.arc(nx, ny, 3.6, 0, Math.PI * 2); g.fill();
     }
   }
 }
 
-function ep1FooterBar(g, w, h, text, fontSize = 40) {
-  const bh = Math.round(h * 0.155);
-  const pad = Math.round(Math.min(w, h) * 0.055);
-  const by = h - pad - bh;
-  g.fillStyle = "rgba(20,15,11,0.68)";
-  g.fillRect(pad, by, w - pad * 2, bh);
-  g.fillStyle = "#efe4c8";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.font = \`bold \${fontSize}px "Preah Vihear", Georgia, serif\`;
-  g.fillText(text, w / 2, by + bh * 0.52, w - pad * 2 - 36);
-}
-
-/** Subtle traditional Khmer stupa & lotus emblem in vintage muted gold (for Khmer funeral & offering signs). */
-function drawKhmerStupa(g, cx, cy, scale, fill) {
+/**
+ * Hand-painted 1990s Khmer sign-painter text: thick dark/cream offset drop shadow, subtle outline,
+ * chalky aged sign enamel fill, plus subtle horizontal brush wear streaks across the letters!
+ */
+function paintKhmerSignText(g, text, x, y, size, font, fillHex, shadowHex, outlineHex, maxW, align = "center") {
   g.save();
-  g.translate(cx, cy);
-  g.scale(scale, scale);
-  g.fillStyle = fill;
-  g.fillRect(-56, 56, 112, 14);
-  g.fillRect(-44, 40, 88, 16);
-  g.beginPath();
-  g.moveTo(-34, 40);
-  g.quadraticCurveTo(-38, -6, 0, -24);
-  g.quadraticCurveTo(38, -6, 34, 40);
-  g.closePath();
-  g.fill();
-  g.beginPath();
-  g.moveTo(-11, -20); g.lineTo(0, -96); g.lineTo(11, -20); g.closePath();
-  g.fill();
+  g.textAlign = align;
+  g.textBaseline = "middle";
+  g.font = \`\${size}px "\${font}", "Khmer Sangam MN", sans-serif\`;
+  g.lineJoin = "round";
+  // Chunky 1990s Cambodian sign-painter 3D offset drop shadow
+  if (shadowHex) {
+    g.fillStyle = shadowHex;
+    const off = Math.max(3, Math.round(size * 0.055));
+    g.fillText(text, x + off, y + off, maxW);
+  }
+  if (outlineHex) {
+    g.strokeStyle = outlineHex;
+    g.lineWidth = Math.max(4, Math.round(size * 0.07));
+    g.strokeText(text, x, y, maxW);
+  }
+  g.fillStyle = fillHex;
+  g.fillText(text, x, y, maxW);
   g.restore();
 }
 
-function drawLotus(g, cx, cy, r, fill, stroke) {
+/** Applies fine paint-wear scratches, chalky sun-fading & top monsoon stain OVER finished paint (zero cartoon ovals!). */
+function distressOverPaint(g, w, h, seed) {
+  const rand = rngOf(seed);
+  // Fine horizontal/diagonal abrasion scratches & weathered brush streaks breaking up crisp font edges
+  for (let k = 0; k < 120; k++) {
+    const x = rand() * w, y = rand() * h;
+    g.strokeStyle = rand() < 0.65 ? "rgba(228,220,200,0.28)" : "rgba(74,52,28,0.22)";
+    g.lineWidth = 0.8 + rand() * 2.0;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + (rand() - 0.5) * 140, y + (rand() - 0.5) * 24);
+    g.stroke();
+  }
+  // Subtle patchy chalky paint wash over lettering
+  for (let k = 0; k < 24; k++) {
+    const x = rand() * w, y = rand() * h, r = 28 + rand() * 110;
+    const gr = g.createRadialGradient(x, y, 4, x, y, r);
+    gr.addColorStop(0, rand() < 0.55 ? "rgba(224,216,196,0.16)" : "rgba(62,48,30,0.14)");
+    gr.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = gr;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  const topStain = g.createLinearGradient(0, 0, 0, h * 0.22);
+  topStain.addColorStop(0, "rgba(38,30,18,0.34)");
+  topStain.addColorStop(1, "rgba(38,30,18,0)");
+  g.fillStyle = topStain;
+  g.fillRect(0, 0, w, h * 0.22);
+}
+
+// ------------------------------------------------------------------ 1990s Cambodian Folk-Art Illustrations
+// Bold hand-brushed contours, shaded gouache fills, zero sterile vector gloss!
+
+function paintIncenseFolkCluster(g, cx, cy, s) {
   g.save();
   g.translate(cx, cy);
-  for (const [ang, sc] of [[-0.55, 0.84], [0.55, 0.84], [-0.27, 0.96], [0.27, 0.96], [0, 1.05]]) {
-    g.save();
-    g.rotate(ang);
-    g.fillStyle = fill;
-    g.strokeStyle = stroke;
-    g.lineWidth = Math.max(2, r * 0.05);
+  g.scale(s, s);
+  const ink = "#4b3828";
+
+  // 1. Painterly curling incense smoke plumes behind the censer
+  g.save();
+  for (let k = 0; k < 4; k++) {
+    const ox = -24 + k * 17;
+    g.strokeStyle = k % 2 === 0 ? "rgba(110,126,138,0.42)" : "rgba(235,232,222,0.55)";
+    g.lineWidth = 10 - k;
+    g.lineCap = "round";
     g.beginPath();
-    g.moveTo(0, r * 0.34);
-    g.quadraticCurveTo(r * 0.4 * sc, -r * 0.14, 0, -r * sc);
-    g.quadraticCurveTo(-r * 0.4 * sc, -r * 0.14, 0, r * 0.34);
-    g.fill();
+    g.moveTo(ox, -42);
+    g.bezierCurveTo(ox - 24, -90, ox + 28, -125, ox - 10, -172);
     g.stroke();
+  }
+  g.restore();
+
+  // 2. Tall golden beeswax temple pillar candles (ទៀនក្រមួនឃ្មុំ) standing behind left & right
+  const drawCandle = (x, y, rw, ch, colA, colB, flame) => {
+    const gr = g.createLinearGradient(x - rw, y, x + rw, y);
+    gr.addColorStop(0, colA); gr.addColorStop(0.42, colB); gr.addColorStop(1, "#8d5c16");
+    g.fillStyle = gr;
+    g.strokeStyle = ink; g.lineWidth = 3.2;
+    g.beginPath();
+    g.roundRect(x - rw, y - ch, rw * 2, ch, 5);
+    g.fill(); g.stroke();
+    // Dripping beeswax teardrops
+    g.fillStyle = colB;
+    g.beginPath();
+    g.moveTo(x - rw + 3, y - ch + 4);
+    g.quadraticCurveTo(x - rw + 8, y - ch + 38, x - rw + 14, y - ch + 18);
+    g.quadraticCurveTo(x + 2, y - ch + 46, x + 10, y - ch + 12);
+    g.fill();
+    if (flame) {
+      // Hand-painted folk flame halo
+      const fg = g.createRadialGradient(x, y - ch - 20, 3, x, y - ch - 20, 34);
+      fg.addColorStop(0, "rgba(255,235,140,0.85)");
+      fg.addColorStop(0.55, "rgba(220,115,32,0.35)");
+      fg.addColorStop(1, "rgba(220,115,32,0)");
+      g.fillStyle = fg;
+      g.beginPath(); g.arc(x, y - ch - 20, 34, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#d95b1e";
+      g.strokeStyle = ink; g.lineWidth = 2.4;
+      g.beginPath();
+      g.moveTo(x, y - ch - 42);
+      g.quadraticCurveTo(x + 14, y - ch - 16, x, y - ch - 2);
+      g.quadraticCurveTo(x - 14, y - ch - 16, x, y - ch - 42);
+      g.fill(); g.stroke();
+      g.fillStyle = "#f7e07e";
+      g.beginPath();
+      g.moveTo(x, y - ch - 28);
+      g.quadraticCurveTo(x + 6, y - ch - 14, x, y - ch - 6);
+      g.quadraticCurveTo(x - 6, y - ch - 14, x, y - ch - 28);
+      g.fill();
+    }
+  };
+  drawCandle(-76, 128, 20, 178, "#b77e1d", "#e4b84b", true);
+  drawCandle(78, 128, 17, 146, "#8c221a", "#c94332", true);
+  drawCandle(-108, 128, 14, 118, "#b77e1d", "#ddb148", false);
+
+  // 3. Fanned sandalwood incense sticks sticking from brass lotus burner
+  for (let i = -4; i <= 4; i++) {
+    const ang = i * 0.095;
+    g.save();
+    g.translate(0, 14);
+    g.rotate(ang);
+    g.strokeStyle = "#9d2219"; g.lineWidth = 4.2;
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -32); g.stroke();
+    g.strokeStyle = "#7a5330"; g.lineWidth = 4.4;
+    g.beginPath(); g.moveTo(0, -30); g.lineTo(0, -108); g.stroke();
+    // Glowing ash ember tip
+    g.fillStyle = "#d8481c";
+    g.beginPath(); g.arc(0, -110, 4.2, 0, Math.PI * 2); g.fill();
     g.restore();
   }
+
+  // 4. Sculpted brass Khmer lotus incense censer (ជើងធូបស្ពាន់)
+  const bg = g.createLinearGradient(-64, 20, 64, 110);
+  bg.addColorStop(0, "#8f651d"); bg.addColorStop(0.35, "#dbb252"); bg.addColorStop(0.75, "#9c6d20"); bg.addColorStop(1, "#5c3c0e");
+  g.fillStyle = bg; g.strokeStyle = ink; g.lineWidth = 3.6;
+  // Pedestal foot
+  g.beginPath();
+  g.moveTo(-42, 126); g.lineTo(-24, 96); g.lineTo(24, 96); g.lineTo(42, 126); g.closePath();
+  g.fill(); g.stroke();
+  // Round lotus belly + rolled rim
+  g.beginPath();
+  g.moveTo(-58, 22);
+  g.quadraticCurveTo(-68, 86, -24, 98);
+  g.lineTo(24, 98);
+  g.quadraticCurveTo(68, 86, 58, 22);
+  g.closePath();
+  g.fill(); g.stroke();
+  // Rolled brass lip & embossed Khmer petal scallops
+  g.beginPath(); g.roundRect(-64, 10, 128, 16, 6); g.fill(); g.stroke();
+  g.strokeStyle = "#4d320d"; g.lineWidth = 2.4;
+  for (let p = -2; p <= 2; p++) {
+    g.beginPath();
+    g.arc(p * 20, 62, 11, 0, Math.PI);
+    g.stroke();
+  }
+
+  // 5. Tied horizontal bundle of sandalwood incense sticks in foreground (bound with red band!)
+  g.save();
+  g.translate(10, 126);
+  g.rotate(-0.08);
+  g.fillStyle = "#8a5a32"; g.strokeStyle = ink; g.lineWidth = 3;
+  g.beginPath(); g.roundRect(-92, -16, 178, 30, 10); g.fill(); g.stroke();
+  // Red dipped bamboo bottoms on left
+  g.fillStyle = "#b0261d";
+  g.fillRect(-90, -14, 38, 26);
+  // Striated individual sticks
+  g.strokeStyle = "rgba(44,24,12,0.55)"; g.lineWidth = 1.8;
+  for (let k = -10; k <= 10; k += 5) {
+    g.beginPath(); g.moveTo(-88, k); g.lineTo(82, k); g.stroke();
+  }
+  // Crimson paper wrapper belly band with gold trim
+  g.fillStyle = "#a61e18"; g.strokeStyle = ink; g.lineWidth = 2.6;
+  g.fillRect(-16, -18, 42, 34); g.strokeRect(-16, -18, 42, 34);
+  g.strokeStyle = "#e0bc5c"; g.lineWidth = 2.4;
+  g.strokeRect(-11, -13, 32, 24);
+  g.restore();
+
+  g.restore();
+}
+
+function paintSpiralCoilAndJossFolk(g, cx, cy, s) {
+  g.save();
+  g.translate(cx, cy);
+  g.scale(s, s);
+  const ink = "#4b3828";
+
+  // 1. Hanging giant spiral Cambodian temple incense coil (ធូបវិល)
+  g.strokeStyle = "#9f1f18"; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(0, -165); g.lineTo(0, -108); g.stroke();
+  for (let r = 5; r >= 0; r--) {
+    const rx = 24 + r * 17;
+    const ry = 10 + r * 5.2;
+    const y = -108 + r * 20;
+    g.strokeStyle = ink; g.lineWidth = 13;
+    g.beginPath(); g.ellipse(0, y, rx, ry, 0, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = r % 2 === 0 ? "#85522a" : "#9c6334"; g.lineWidth = 8.5;
+    g.beginPath(); g.ellipse(0, y, rx, ry, 0, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = "rgba(225,184,120,0.35)"; g.lineWidth = 2.2;
+    g.beginPath(); g.ellipse(0, y - 2, rx - 1, ry - 1, 0, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
+  }
+  // Red blessing paper slip hanging beneath the coil center
+  g.strokeStyle = "#9f1f18"; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(0, -4); g.lineTo(0, 38); g.stroke();
+  g.fillStyle = "#b4271e"; g.strokeStyle = ink; g.lineWidth = 2.8;
+  g.fillRect(-19, 32, 38, 66); g.strokeRect(-19, 32, 38, 66);
+  g.strokeStyle = "#e3c062"; g.lineWidth = 2.4;
+  g.strokeRect(-13, 38, 26, 54);
+  // Gold diamond charm motif inside red tag
+  g.fillStyle = "#e3c062";
+  g.beginPath(); g.moveTo(0, 48); g.lineTo(9, 65); g.lineTo(0, 82); g.lineTo(-9, 65); g.closePath(); g.fill();
+
+  // 2. Stacked gold & silver joss paper bundles below right
+  const drawJoss = (x, y, foil) => {
+    g.fillStyle = "#c8b482"; g.strokeStyle = ink; g.lineWidth = 2.8;
+    g.beginPath();
+    g.moveTo(x - 54, y + 10); g.lineTo(x + 48, y + 10); g.lineTo(x + 62, y - 16); g.lineTo(x - 40, y - 16); g.closePath();
+    g.fill(); g.stroke();
+    g.fillStyle = "#a38d5e";
+    g.fillRect(x - 54, y + 10, 102, 28); g.strokeRect(x - 54, y + 10, 102, 28);
+    // Foil square glued on top
+    g.fillStyle = foil;
+    g.beginPath();
+    g.moveTo(x - 24, y + 4); g.lineTo(x + 22, y + 4); g.lineTo(x + 30, y - 11); g.lineTo(x - 16, y - 11); g.closePath();
+    g.fill(); g.stroke();
+    // Red string tie
+    g.strokeStyle = "#a62018"; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(x - 2, y - 16); g.lineTo(x - 2, y + 38); g.stroke();
+  };
+  drawJoss(-34, 118, "#d4a638");
+  drawJoss(38, 128, "#b7bab8");
+
+  g.restore();
+}
+
+function paintBaiseyAndLotusFolk(g, cx, cy, s) {
+  g.save();
+  g.translate(cx, cy);
+  g.scale(s, s);
+  const ink = "#4a3c2a";
+
+  // 1. Hand-painted Khmer pink lotus buds & broad green leaves behind left
+  const drawLotusBud = (x, y, ang, sc) => {
+    g.save();
+    g.translate(x, y); g.rotate(ang); g.scale(sc, sc);
+    g.strokeStyle = "#2d4c24"; g.lineWidth = 5;
+    g.beginPath(); g.moveTo(0, 26); g.quadraticCurveTo(8, 72, 2, 130); g.stroke();
+    // Outer green calyx + layered pink petals
+    for (const [a, c1, c2] of [[-0.42, "#b5495e", "#df8a96"], [0.42, "#b5495e", "#df8a96"], [-0.22, "#c85b6f", "#eab0b8"], [0.22, "#c85b6f", "#eab0b8"], [0, "#d2667a", "#f2ccd0"]]) {
+      g.save(); g.rotate(a);
+      const pg = g.createLinearGradient(0, -48, 0, 24);
+      pg.addColorStop(0, c1); pg.addColorStop(0.6, c2); pg.addColorStop(1, "#e8d8b6");
+      g.fillStyle = pg; g.strokeStyle = ink; g.lineWidth = 2.4;
+      g.beginPath();
+      g.moveTo(0, 24);
+      g.quadraticCurveTo(22, -6, 0, -48);
+      g.quadraticCurveTo(-22, -6, 0, 24);
+      g.fill(); g.stroke();
+      g.restore();
+    }
+    g.restore();
+  };
+  drawLotusBud(-88, 12, -0.34, 0.92);
+  drawLotusBud(-58, -22, -0.14, 0.85);
+  drawLotusBud(82, 24, 0.34, 0.88);
+
+  // 2. Brass Khmer pedestal tray (ជើងពាន)
+  const bg = g.createLinearGradient(-72, 82, 72, 145);
+  bg.addColorStop(0, "#8f651d"); bg.addColorStop(0.42, "#dfc060"); bg.addColorStop(1, "#624112");
+  g.fillStyle = bg; g.strokeStyle = ink; g.lineWidth = 3.4;
+  g.beginPath();
+  g.moveTo(-48, 140); g.quadraticCurveTo(-22, 124, -18, 96);
+  g.lineTo(18, 96); g.quadraticCurveTo(22, 124, 48, 140); g.closePath();
+  g.fill(); g.stroke();
+  g.beginPath();
+  g.moveTo(-76, 76); g.quadraticCurveTo(-56, 102, 0, 102); g.quadraticCurveTo(56, 102, 76, 76);
+  g.closePath();
+  g.fill(); g.stroke();
+
+  // 3. Tiered folded banana-leaf Khmer Baisey / Slathor cone (បាយសីស្លាធម៌)
+  const tiers = [
+    { y: 74, w: 66, h: 36 },
+    { y: 42, w: 54, h: 36 },
+    { y: 10, w: 42, h: 36 },
+    { y: -22, w: 30, h: 34 },
+    { y: -52, w: 20, h: 32 },
+  ];
+  for (const t of tiers) {
+    // Central green banana-leaf trunk
+    const lg = g.createLinearGradient(-t.w, t.y, t.w, t.y);
+    lg.addColorStop(0, "#1d4218"); lg.addColorStop(0.45, "#4d7c32"); lg.addColorStop(1, "#1a3815");
+    g.fillStyle = lg; g.strokeStyle = ink; g.lineWidth = 2.8;
+    g.beginPath();
+    g.moveTo(-t.w * 0.72, t.y); g.lineTo(0, t.y - t.h * 1.15); g.lineTo(t.w * 0.72, t.y); g.closePath();
+    g.fill(); g.stroke();
+    // Pointed folded banana-leaf "fingers" flaring outward + golden marigold flower tips!
+    for (const sgn of [-1, 1]) {
+      g.fillStyle = "#3c6b28";
+      g.beginPath();
+      g.moveTo(sgn * t.w * 0.48, t.y);
+      g.quadraticCurveTo(sgn * t.w * 1.05, t.y - t.h * 0.35, sgn * t.w * 0.96, t.y - t.h * 0.95);
+      g.quadraticCurveTo(sgn * t.w * 0.65, t.y - t.h * 0.55, sgn * t.w * 0.35, t.y - t.h * 0.2);
+      g.closePath();
+      g.fill(); g.stroke();
+      // Marigold blossom pinned at each tip
+      g.fillStyle = "#df8a14"; g.strokeStyle = ink; g.lineWidth = 2;
+      g.beginPath(); g.arc(sgn * t.w * 0.96, t.y - t.h * 0.95, 9, 0, Math.PI * 2); g.fill(); g.stroke();
+    }
+    // White jasmine collar ring
+    g.fillStyle = "#eae4cf"; g.strokeStyle = ink; g.lineWidth = 1.6;
+    for (let j = -3; j <= 3; j++) {
+      g.beginPath(); g.arc(j * (t.w * 0.2), t.y - 2, 4.5, 0, Math.PI * 2); g.fill(); g.stroke();
+    }
+  }
+  // Slender white jasmine spire crowning the Baisey
+  g.fillStyle = "#f0ebd8"; g.strokeStyle = ink; g.lineWidth = 2.6;
+  g.beginPath();
+  g.moveTo(-10, -76); g.lineTo(0, -142); g.lineTo(10, -76); g.closePath();
+  g.fill(); g.stroke();
+  g.fillStyle = "#df8a14";
+  g.beginPath(); g.arc(0, -142, 8.5, 0, Math.PI * 2); g.fill(); g.stroke();
+
+  g.restore();
+}
+
+function paintMonkOfferingsFolk(g, cx, cy, s) {
+  g.save();
+  g.translate(cx, cy);
+  g.scale(s, s);
+  const ink = "#4a3826";
+
+  // 1. Yellow Cambodian monk offering bucket (ធុងទានព្រះសង្ឃ) packed with robe & bottle
+  // Folded saffron cloth & bottle peeking out top
+  g.fillStyle = "#c96814"; g.strokeStyle = ink; g.lineWidth = 2.8;
+  g.beginPath(); g.roundRect(-22, -62, 68, 50, 12); g.fill(); g.stroke();
+  g.fillStyle = "#346ea0";
+  g.beginPath(); g.roundRect(-52, -74, 26, 66, 6); g.fill(); g.stroke();
+  g.fillStyle = "#d8e4ec"; g.fillRect(-50, -48, 22, 20);
+  // Yellow bucket body
+  const yg = g.createLinearGradient(-64, 0, 64, 0);
+  yg.addColorStop(0, "#b87a10"); yg.addColorStop(0.38, "#e8b62b"); yg.addColorStop(1, "#8d580a");
+  g.fillStyle = yg; g.strokeStyle = ink; g.lineWidth = 3.4;
+  g.beginPath();
+  g.moveTo(-66, -18); g.lineTo(66, -18); g.lineTo(52, 118); g.lineTo(-52, 118); g.closePath();
+  g.fill(); g.stroke();
+  g.beginPath(); g.roundRect(-72, -26, 144, 15, 6); g.fill(); g.stroke();
+
+  // 2. Neatly folded saffron monk robe stack (ស្បង់ចីពរ) on left foreground
+  for (let k = 0; k < 3; k++) {
+    const ry = 104 - k * 24;
+    const rg = g.createLinearGradient(-118, ry, -24, ry);
+    rg.addColorStop(0, "#9c460e"); rg.addColorStop(0.5, "#d87a1c"); rg.addColorStop(1, "#85380a");
+    g.fillStyle = rg; g.strokeStyle = ink; g.lineWidth = 2.8;
+    g.beginPath(); g.roundRect(-116 + k * 3, ry, 92, 24, 7); g.fill(); g.stroke();
+  }
+  // Gold silk tie ribbon
+  g.fillStyle = "#dfc15a"; g.strokeStyle = ink; g.lineWidth = 2.2;
+  g.fillRect(-76, 54, 14, 74); g.strokeRect(-76, 54, 14, 74);
+
+  // 3. Monk's black lacquered alms bowl (បាត្រ) on brass stand on right foreground
+  g.fillStyle = "#b88a2c"; g.strokeStyle = ink; g.lineWidth = 2.8;
+  g.beginPath(); g.ellipse(62, 122, 42, 12, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+  const ag = g.createRadialGradient(48, 72, 8, 62, 86, 54);
+  ag.addColorStop(0, "#4b4a48"); ag.addColorStop(0.5, "#1f1e1d"); ag.addColorStop(1, "#0d0c0b");
+  g.fillStyle = ag; g.strokeStyle = ink; g.lineWidth = 3.2;
+  g.beginPath(); g.arc(62, 84, 44, 0, Math.PI * 2); g.fill(); g.stroke();
+  // Lid rim band
+  g.strokeStyle = "#caa248"; g.lineWidth = 3.2;
+  g.beginPath(); g.ellipse(62, 66, 42, 11, 0, 0, Math.PI); g.stroke();
+
+  // 4. Draped golden marigold garland hanging over bucket front
+  for (let k = 0; k < 9; k++) {
+    const t = k / 8;
+    const gx = -54 + t * 108;
+    const gy = -12 + Math.sin(t * Math.PI) * 44;
+    g.fillStyle = k % 3 === 0 ? "#ebe6d4" : "#e38c14";
+    g.strokeStyle = ink; g.lineWidth = 2;
+    g.beginPath(); g.arc(gx, gy, k % 3 === 0 ? 7.5 : 10.5, 0, Math.PI * 2); g.fill(); g.stroke();
+  }
+
   g.restore();
 }
 
@@ -357,315 +901,196 @@ async function bake(A) {
   for (const [k, v] of Object.entries(A)) imgs[k] = await loadImg(v);
   const out = {};
 
-  // --------------------------------------------------- 1. SOK HENG KHMER COFFIN SHOP BANNER (Ep1 vintage enamel style)
+  // =================================================== 1. SOK HENG KHMER COFFIN SHOP (Episode 1 Folk Tin)
   {
-    const w = 2048, h = 512;
+    // A. Main overhead fascia banner (built directly on our genuine hand-painted shop_art_coffin.jpg!)
+    const w = 2048, h = 560;
     const c = mkCanvas(w, h), g = c.getContext("2d");
-    ep1EnamelBase(g, w, h, "#102848", "#d8b04a", 8);
-    drawKhmerStupa(g, 190, 224, 1.15, "#c9a44c");
-    drawKhmerStupa(g, w - 190, 224, 1.15, "#c9a44c");
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillStyle = "#e6c368";
-    g.font = 'bold 108px "Preah Vihear", Georgia, serif';
-    g.fillText("ហាងលក់មឈូស សុខ ហេង", w / 2, 140, 1400);
-    g.fillStyle = "#f2ebd8";
-    g.font = 'bold 48px Georgia, serif';
-    g.fillText("SOK HENG KHMER COFFIN & FUNERAL SERVICES  ·  ២៤ ម៉ោង", w / 2, 246, 1400);
-    g.fillStyle = "#e4d5ae";
-    g.font = 'bold 38px "Preah Vihear", serif';
-    g.fillText("មឈូសឈើប្រណីត · មឈូសប្រពៃណីខ្មែរ · ក្រណាត់ស · ទង់ក្រពើ · កោដ្ឋ · កម្រងផ្កា", w / 2, 328, 1400);
-    ep1FooterBar(g, w, h, "សេវាកម្មបុណ្យសពខ្មែរ  ·  ដឹកជញ្ជូនដល់ទីកន្លែង  ·  TEL: 012 847 392 / 097 441 8209", 40);
+    ep1FolkTinBase(g, w, h, imgs.tinCenter, "#ede6d6", "#2c4c6b", "#9a2a24", 1101);
+    drawFeatheredArt(g, imgs.coffinLeft, 48, 34, 480, h - 68, 0.14);
+    drawFeatheredArt(g, imgs.coffinRight, w - 505, 30, 455, h - 60, 0.14);
+
+    paintKhmerSignText(g, "ហាងលក់មឈូស", w * 0.5, 134, 128, "Koulen", "#a6241c", "#221814", "#f0e8d2", 980);
+    paintKhmerSignText(g, "សុខ ហេង", w * 0.5, 256, 98, "Koulen", "#1d3d68", "#e8dfc6", "#f2ecda", 900);
+    paintKhmerSignText(g, "មឈូសឈើប្រណីត · មឈូសក្បាច់ខ្មែរ · ក្រណាត់ស · ទង់ក្រពើ · កោដ្ឋ", w * 0.5, 366, 36, "Preah Vihear", "#25201a", null, "#ede4cc", 1000);
+    paintKhmerSignText(g, "សេវាកម្មបុណ្យសពខ្មែរ ២៤ ម៉ោង  ·  Tel. 012 847 392", w * 0.5, 452, 40, "Koulen", "#8c221b", "#e8dfc6", null, 980);
+    distressOverPaint(g, w, h, 1102);
     out.banner_coffin_shop = pngOf(c);
   }
 
-  // --------------------------------------------------- 2. KHMER COFFIN SERVICES SIDE BOARD (Ep1 enamel style)
   {
+    // B. Protruding roadside hanging bracket board (Episode 1 folk style: bold text left, feathered coffin art right)
     const w = 1024, h = 768;
     const c = mkCanvas(w, h), g = c.getContext("2d");
-    ep1EnamelBase(g, w, h, "#14243c", "#d8b04a", 4);
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillStyle = "#e4be62";
-    g.font = 'bold 58px "Preah Vihear", Georgia, serif';
-    g.fillText("សេវាកម្មបុណ្យសព ប្រពៃណីខ្មែរ", w / 2, 108, 860);
-    g.strokeStyle = "rgba(216,176,74,0.45)"; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(76, 162); g.lineTo(w - 76, 162); g.stroke();
-    const rows = [
-      ["មឈូសឈើបេង · ឈើធ្នង់", "KHMER HARDWOOD COFFIN"],
-      ["មឈូសប្រាក់មាស · ក្បាច់ខ្មែរ", "ORNATE KHMER COFFIN"],
-      ["ក្រណាត់ស · ទង់ក្រពើ", "MOURNING CLOTH & FLAGS"],
-      ["កោដ្ឋចេតិយ · កោដ្ឋស្ពាន់", "KHMER STUPA URNS"],
-      ["កម្រងផ្កា · បាយសី · ទៀនធូប", "WREATHS & FUNERAL SETS"],
+    ep1FolkTinBase(g, w, h, imgs.tinCenter, "#e6e8e2", "#264766", "#9a2a24", 1103);
+    drawFeatheredArt(g, imgs.coffinLeft, 470, 155, 500, 500, 0.16);
+    paintKhmerSignText(g, "លក់មឈូស សុខ ហេង", w * 0.5, 108, 76, "Koulen", "#a2221a", "#261a14", "#efe8d4", 900);
+    const items = [
+      "• មឈូសឈើបេង ឈើធ្នង់",
+      "• មឈូសប្រាក់មាស ខ្មែរ",
+      "• ក្រណាត់ស ទង់ក្រពើ",
+      "• កោដ្ឋចេតិយ កម្រងផ្កា",
+      "• បើក ២៤ ម៉ោង",
     ];
-    rows.forEach(([km, en], i) => {
-      const y = 232 + i * 82;
-      g.fillStyle = i % 2 === 0 ? "rgba(20,15,11,0.34)" : "rgba(255,244,218,0.04)";
-      g.fillRect(68, y - 32, w - 136, 64);
-      g.textAlign = "left";
-      g.fillStyle = "#efe4c8";
-      g.font = '34px "Preah Vihear", serif';
-      g.fillText("✦  " + km, 90, y);
-      g.textAlign = "right";
-      g.fillStyle = "#d8b45c";
-      g.font = 'bold 24px Georgia, serif';
-      g.fillText(en, w - 90, y + 2);
+    items.forEach((line, i) => {
+      paintKhmerSignText(g, line, 74, 242 + i * 76, 36, "Preah Vihear", i === 4 ? "#9e221a" : "#1d385c", null, "#ede5cf", 440, "left");
     });
-    ep1FooterBar(g, w, h, "បើក ២៤ ម៉ោង  ·  TEL: 012 847 392 / 097 441 8209", 30);
+    paintKhmerSignText(g, "Tel. 012 847 392 / 097 441 8209", w * 0.5, 676, 40, "Koulen", "#1f3a5e", "#e8dfc8", null, 880);
+    distressOverPaint(g, w, h, 1104);
     out.board_coffin_services = pngOf(c);
   }
 
-  // --------------------------------------------------- 3. CHHEANG LY INCENSE & CANDLE SHOP BANNER (Ep1 enamel style)
   {
-    const w = 2048, h = 512;
+    // C. Front flank framed wall poster (portrait folk art: feathered stupa + white crocodile flag)
+    const w = 768, h = 1024;
     const c = mkCanvas(w, h), g = c.getContext("2d");
-    ep1EnamelBase(g, w, h, "#7c1a16", "#e6c468", 8);
-    // Real product photos framed cleanly on left & right just like Episode 1's sign_indomie_haohao / sign_milo_nescafe
-    drawFitted(g, imgs.vital, 70, 74, 300, 296, "cover");
-    g.strokeStyle = "rgba(230,196,104,0.65)"; g.lineWidth = 4; g.strokeRect(70, 74, 300, 296);
-    drawFitted(g, imgs.tigerBalm, w - 370, 74, 300, 296, "cover");
-    g.strokeRect(w - 370, 74, 300, 296);
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillStyle = "#ebd07a";
-    g.font = 'bold 102px "Preah Vihear", Georgia, serif';
-    g.fillText("ហាងលក់ធូប ទៀន ឈាង លី", w / 2, 140, 1240);
-    g.fillStyle = "#f4ebd4";
-    g.font = 'bold 46px Georgia, serif';
-    g.fillText("CHHEANG LY INCENSE, CANDLES & JOSS PAPER", w / 2, 244, 1240);
-    g.fillStyle = "#ecd8ac";
-    g.font = 'bold 38px "Preah Vihear", serif';
-    g.fillText("ធូបក្រអូប · ធូបវិល · ទៀនក្រមួនឃ្មុំ · ក្រដាសសែន · ប្រេងកាត · ឈើគូស", w / 2, 326, 1240);
-    ep1FooterBar(g, w, h, "VITAL WATER · METFONE · TIGER BALM  ·  លក់ដុំ និង រាយ  ·  016 723 510 / 088 912 3044", 38);
+    ep1FolkTinBase(g, w, h, imgs.tinCenter, "#dfe6e8", "#244462", "#9e2a22", 1105);
+    drawFeatheredArt(g, imgs.coffinRight, 115, 240, 540, 570, 0.16);
+    paintKhmerSignText(g, "សេវាកម្មបុណ្យសពខ្មែរ", w * 0.5, 112, 64, "Koulen", "#9e221b", "#201713", "#f0e8d4", 660);
+    paintKhmerSignText(g, "សុខ ហេង · ២៤ ម៉ោង", w * 0.5, 198, 52, "Koulen", "#1d3d68", null, "#efe8d4", 640);
+    paintKhmerSignText(g, "ដឹកជញ្ជូនដល់ទីកន្លែង", w * 0.5, 858, 42, "Preah Vihear", "#241f18", null, "#ede4ce", 640);
+    paintKhmerSignText(g, "012 847 392", w * 0.5, 930, 52, "Koulen", "#9e221b", "#e8dfc8", null, 600);
+    distressOverPaint(g, w, h, 1106);
+    out.poster_coffin_wall = pngOf(c);
+  }
+
+  // =================================================== 2. CHHEANG LY INCENSE & CANDLE SHOP (Episode 1 Folk Tin)
+  {
+    // A. Main overhead fascia banner (warm sun-faded ochre/cream 90s Cambodian sign tin!)
+    const w = 2048, h = 560;
+    const c = mkCanvas(w, h), g = c.getContext("2d");
+    ep1FolkTinBase(g, w, h, imgs.tinCenter, "#f2e2b8", "#8f2219", "#244672", 2201);
+    drawPainterlyMotif(g, w, h, imgs.tinCenter, "rgba(182,196,204,0.38)", (og) => {
+      paintIncenseFolkCluster(og, 268, 294, 1.38);
+      paintSpiralCoilAndJossFolk(og, w - 262, 286, 1.36);
+    });
+
+    paintKhmerSignText(g, "ហាងលក់ធូប ទៀន", w * 0.5, 134, 128, "Koulen", "#a82118", "#261812", "#f6ebd0", 980);
+    paintKhmerSignText(g, "ឈាង លី", w * 0.5, 256, 102, "Koulen", "#1a3c6e", "#f0e3c4", "#f5ebd2", 860);
+    paintKhmerSignText(g, "ធូបក្រអូប · ធូបវិល · ទៀនក្រមួនឃ្មុំ · ក្រដាសសែន · ប្រេងកាត", w * 0.5, 366, 36, "Preah Vihear", "#261d14", null, "#f2e6c8", 1000);
+    paintKhmerSignText(g, "លក់ដុំ និង រាយ  ·  Tel. 016 723 510 / 088 912 3044", w * 0.5, 452, 40, "Koulen", "#1f5a30", "#f2e6c8", null, 980);
+    distressOverPaint(g, w, h, 2202);
     out.banner_incense_shop = pngOf(c);
   }
 
-  // --------------------------------------------------- 4. INCENSE & CANDLE WALL POSTER (Ep1 enamel style)
   {
+    // B. Hanging roadside bracket board
     const w = 1024, h = 768;
     const c = mkCanvas(w, h), g = c.getContext("2d");
-    ep1EnamelBase(g, w, h, "#6b1814", "#e6c468", 4);
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillStyle = "#ecd078";
-    g.font = 'bold 54px "Preah Vihear", Georgia, serif';
-    g.fillText("ធូបក្រអូប អង្គរ · ទៀនក្រមួនឃ្មុំ", w / 2, 108, 880);
-    const cols = [
-      { bg: "#4e1110", title: "ធូបក្រអូប អង្គរ", sub: "ANGKOR SANDALWOOD", price: "៤,០០០ ៛" },
-      { bg: "#5b2d0c", title: "ធូបវិល នាគមាស", sub: "GOLDEN DRAGON COIL", price: "១២,០០០ ៛" },
-      { bg: "#1a3c24", title: "ទៀនក្រមួនឃ្មុំ", sub: "BEESWAX CANDLES", price: "៨,០០០ ៛" },
-    ];
-    cols.forEach((col, i) => {
-      const x = 66 + i * 304, y = 176, cw = 284, ch = 416;
-      g.fillStyle = col.bg; g.fillRect(x, y, cw, ch);
-      g.strokeStyle = "rgba(230,196,104,0.68)"; g.lineWidth = 4; g.strokeRect(x, y, cw, ch);
-      drawLotus(g, x + cw / 2, y + 116, 54, "#d9b04a", "#3a100c");
-      g.fillStyle = "#f2e6c8";
-      g.font = 'bold 34px "Preah Vihear", serif';
-      g.fillText(col.title, x + cw / 2, y + 234, cw - 24);
-      g.fillStyle = "#d8c494";
-      g.font = 'bold 21px Georgia, serif';
-      g.fillText(col.sub, x + cw / 2, y + 294, cw - 24);
-      g.fillStyle = "#ebd07a";
-      g.font = 'bold 42px "Preah Vihear", serif';
-      g.fillText(col.price, x + cw / 2, y + 364, cw - 24);
+    ep1FolkTinBase(g, w, h, imgs.tinCenter, "#f0dfae", "#8f2219", "#22446e", 2203);
+    drawPainterlyMotif(g, w, h, imgs.tinCenter, "rgba(196,178,136,0.34)", (og) => {
+      paintSpiralCoilAndJossFolk(og, 760, 400, 1.32);
     });
-    ep1FooterBar(g, w, h, "ក្រដាសប្រាក់ · ក្រដាសមាស · ជើងធូប · ប្រេងកាត · ឈើគូស", 30);
+    paintKhmerSignText(g, "ធូប ទៀន ឈាង លី", w * 0.5, 108, 78, "Koulen", "#a62018", "#261712", "#f4e8ca", 900);
+    const items = [
+      "• ធូបក្រអូប អង្គរ",
+      "• ធូបវិល នាគមាស",
+      "• ទៀនក្រមួនឃ្មុំ សុទ្ធ",
+      "• ក្រដាសមាស ប្រាក់",
+      "• ជើងធូប ប្រេងកាត",
+    ];
+    items.forEach((line, i) => {
+      paintKhmerSignText(g, line, 78, 240 + i * 76, 38, "Preah Vihear", i % 2 === 0 ? "#1b3a66" : "#8c2119", null, "#f4e8ca", 470, "left");
+    });
+    paintKhmerSignText(g, "លក់ដុំ និង រាយ · 016 723 510", w * 0.5, 676, 42, "Koulen", "#1f592e", "#f2e6c8", null, 880);
+    distressOverPaint(g, w, h, 2204);
     out.board_incense_brands = pngOf(c);
   }
 
-  // --------------------------------------------------- 5. MENG HOUR OFFERINGS SHOP BANNER (Ep1 enamel style)
   {
-    const w = 2048, h = 512;
+    // C. Portrait front flank wall poster (weathered traditional Khmer Buddhist Parinirvana painting + incense/candle trade text!)
+    const w = 768, h = 1024;
     const c = mkCanvas(w, h), g = c.getContext("2d");
-    ep1EnamelBase(g, w, h, "#1f472a", "#e6c468", 8);
-    // Authentic Khmer lotus medallions + Vital offering water & golden offering bowls on left & right
-    g.fillStyle = "rgba(14,28,18,0.72)";
-    g.fillRect(72, 74, 300, 296);
-    g.fillRect(w - 372, 74, 300, 296);
-    drawLotus(g, 222, 222, 92, "#e8c45e", "#163520");
-    drawFitted(g, imgs.vital, w - 364, 82, 284, 280, "cover");
-    g.strokeStyle = "rgba(230,196,104,0.68)"; g.lineWidth = 4; g.strokeRect(72, 74, 300, 296);
-    g.strokeRect(w - 372, 74, 300, 296);
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillStyle = "#edd078";
-    g.font = 'bold 98px "Preah Vihear", Georgia, serif';
-    g.fillText("ហាងលក់គ្រឿងសំណែន ម៉េង ហួរ", w / 2, 140, 1240);
-    g.fillStyle = "#f4ebd4";
-    g.font = 'bold 46px Georgia, serif';
-    g.fillText("MENG HOUR PAGODA OFFERINGS & PCHUM BEN SUPPLIES", w / 2, 244, 1240);
-    g.fillStyle = "#e8d8ae";
-    g.font = 'bold 38px "Preah Vihear", serif';
-    g.fillText("បាយសី · ផ្កាឈូក · ផ្កាស្បៃរឿង · ស្បង់ចីពរ · ធុងទាន · ប្រគេនព្រះសង្ឃ", w / 2, 326, 1240);
-    ep1FooterBar(g, w, h, "ធុងទានព្រះសង្ឃ · បាយសីស្លាធម៌ · ផ្លែឈើស្រស់ · ទឹកបរិសុទ្ធ VITAL  ·  012 659 104 / 096 802 4118", 36);
+    ep1FolkTinBase(g, w, h, imgs.tinCenter, "#eedcb2", "#912219", "#1e3f68", 2205);
+    if (imgs.nirvanaBanner) {
+      g.save();
+      g.globalAlpha = 0.80;
+      drawFitted(g, imgs.nirvanaBanner, 84, 240, 600, 545, "cover");
+      g.restore();
+      g.strokeStyle = "#8f2219"; g.lineWidth = 6;
+      g.strokeRect(84, 240, 600, 545);
+    } else {
+      drawPainterlyMotif(g, w, h, imgs.tinCenter, "rgba(182,196,204,0.34)", (og) => {
+        paintIncenseFolkCluster(og, w * 0.5, 535, 1.85);
+      });
+    }
+    paintKhmerSignText(g, "ធូបក្រអូប អង្គរ", w * 0.5, 114, 72, "Koulen", "#a62018", "#241610", "#f4e8cc", 660);
+    paintKhmerSignText(g, "ទៀនក្រមួនឃ្មុំ · ធូបវិល · ក្រដាសសែន", w * 0.5, 198, 36, "Preah Vihear", "#1a3c6a", null, "#f4e8cc", 640);
+    paintKhmerSignText(g, "ហាង ឈាង លី · លក់ដុំ និង រាយ", w * 0.5, 858, 40, "Preah Vihear", "#241c14", null, "#f2e5c6", 640);
+    paintKhmerSignText(g, "016 723 510", w * 0.5, 932, 54, "Koulen", "#a42018", "#f2e5c6", null, 600);
+    distressOverPaint(g, w, h, 2206);
+    out.poster_incense_wall = pngOf(c);
+  }
+
+  // =================================================== 3. MENG HOUR OFFERINGS & PAGODA SHOP (Episode 1 Folk Tin)
+  {
+    // A. Main overhead fascia banner (faded rural mint-cream tin like Episode 1's wedding-band / salon signs!)
+    const w = 2048, h = 560;
+    const c = mkCanvas(w, h), g = c.getContext("2d");
+    ep1FolkTinBase(g, w, h, imgs.tinCenter, "#dfebdc", "#1e5630", "#9e281d", 3301);
+    drawPainterlyMotif(g, w, h, imgs.tinCenter, "rgba(182,206,184,0.38)", (og) => {
+      paintBaiseyAndLotusFolk(og, 266, 294, 1.40);
+      paintMonkOfferingsFolk(og, w - 268, 292, 1.38);
+    });
+
+    paintKhmerSignText(g, "ហាងលក់គ្រឿងសំណែន", w * 0.5, 132, 118, "Koulen", "#19532b", "#182418", "#f2ecd8", 980);
+    paintKhmerSignText(g, "ម៉េង ហួរ", w * 0.5, 256, 102, "Koulen", "#a6241b", "#ebe5cf", "#f4eedc", 860);
+    paintKhmerSignText(g, "បាយសីស្លាធម៌ · ផ្កាឈូក · ផ្កាស្បៃរឿង · ស្បង់ចីពរ · ធុងទានព្រះសង្ឃ", w * 0.5, 366, 35, "Preah Vihear", "#1f2a1d", null, "#eef2e4", 1020);
+    paintKhmerSignText(g, "បើក ២៤ ម៉ោងថ្ងៃភ្ជុំបិណ្ឌ  ·  Tel. 012 659 104 / 096 802 4118", w * 0.5, 452, 39, "Koulen", "#1d3d68", "#eef0e4", null, 980);
+    distressOverPaint(g, w, h, 3302);
     out.banner_offering_shop = pngOf(c);
   }
 
-  // --------------------------------------------------- 6. OFFERING SETS PRICE BOARD (Ep1 enamel style)
   {
+    // B. Hanging roadside bracket board
     const w = 1024, h = 768;
     const c = mkCanvas(w, h), g = c.getContext("2d");
-    ep1EnamelBase(g, w, h, "#183c24", "#e6c468", 4);
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillStyle = "#ecd078";
-    g.font = 'bold 54px "Preah Vihear", Georgia, serif';
-    g.fillText("ឈុតសំណែន ពិធីបុណ្យភ្ជុំបិណ្ឌ", w / 2, 108, 860);
-    g.strokeStyle = "rgba(230,196,104,0.45)"; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(76, 160); g.lineTo(w - 76, 160); g.stroke();
-    const items = [
-      ["ឈុត ធុងទានព្រះសង្ឃ (វីតាល់ · មីឡូ · កាហ្វេ)", "២៥,០០០ ៛"],
-      ["ឈុត បាយសី · ផ្កាឈូក · ទៀនធូប", "១៥,០០០ ៛"],
-      ["ស្បង់ចីពរ · ត្រៃចីវរ ប្រគេនសង្ឃ", "៤៥,០០០ ៛"],
-      ["កម្រងផ្កាស្បៃរឿង ១ ខ្សែ", "៥,០០០ ៛"],
-      ["ផ្កាឈូកស្រស់ ១ បាច់", "៦,០០០ ៛"],
-    ];
-    items.forEach(([label, price], i) => {
-      const y = 232 + i * 82;
-      g.fillStyle = i % 2 === 0 ? "rgba(20,15,11,0.34)" : "rgba(255,244,218,0.04)";
-      g.fillRect(68, y - 32, w - 136, 64);
-      g.textAlign = "left";
-      g.fillStyle = "#efe4c8";
-      g.font = '30px "Preah Vihear", serif';
-      g.fillText(label, 88, y, 640);
-      g.textAlign = "right";
-      g.fillStyle = "#ecd078";
-      g.font = 'bold 34px "Preah Vihear", serif';
-      g.fillText(price, w - 88, y);
+    ep1FolkTinBase(g, w, h, imgs.tinCenter, "#dce8d8", "#1d522d", "#9e261b", 3303);
+    drawPainterlyMotif(g, w, h, imgs.tinCenter, "rgba(182,206,184,0.34)", (og) => {
+      paintBaiseyAndLotusFolk(og, 765, 412, 1.36);
     });
-    ep1FooterBar(g, w, h, "បើក ២៤ ម៉ោងថ្ងៃភ្ជុំបិណ្ឌ  ·  MENG HOUR OFFERINGS · 012 659 104", 29);
+    paintKhmerSignText(g, "គ្រឿងសំណែន ម៉េង ហួរ", w * 0.5, 108, 74, "Koulen", "#19522a", "#172216", "#f2eedc", 900);
+    const items = [
+      "• បាយសី · ស្លាធម៌",
+      "• ធុងទានព្រះសង្ឃ",
+      "• ស្បង់ចីពរ · បាត្រ",
+      "• ផ្កាឈូក · ផ្កាស្បៃរឿង",
+      "• ឈុតភ្ជុំបិណ្ឌ ២៤ ម៉ោង",
+    ];
+    items.forEach((line, i) => {
+      paintKhmerSignText(g, line, 74, 240 + i * 76, 37, "Preah Vihear", i === 4 ? "#9e221b" : "#1d3d64", null, "#edf0e2", 475, "left");
+    });
+    paintKhmerSignText(g, "Tel. 012 659 104 / 096 802 4118", w * 0.5, 676, 40, "Koulen", "#9e241b", "#edf0e2", null, 880);
+    distressOverPaint(g, w, h, 3304);
     out.board_offering_prices = pngOf(c);
   }
 
-  // --------------------------------------------------- 7. MING NARY NOODLE SHOP BANNER (Ep1 enamel style)
   {
-    const w = 2048, h = 512;
+    // C. Portrait front flank wall poster (weathered traditional Khmer temple offering print)
+    const w = 768, h = 1024;
     const c = mkCanvas(w, h), g = c.getContext("2d");
-    ep1EnamelBase(g, w, h, "#7c1a16", "#edd696", 8);
-    g.fillStyle = "rgba(38,10,9,0.78)";
-    g.fillRect(68, 72, 168, 298); g.fillRect(248, 72, 168, 298);
-    g.fillRect(w - 416, 72, 168, 298); g.fillRect(w - 236, 72, 168, 298);
-    drawFitted(g, imgs.indomie, 74, 78, 156, 286, "contain");
-    drawFitted(g, imgs.haohao, 254, 78, 156, 286, "contain");
-    drawFitted(g, imgs.cocaCola, w - 410, 78, 156, 286, "contain");
-    drawFitted(g, imgs.angkorBottles, w - 230, 78, 156, 286, "cover");
-    g.strokeStyle = "rgba(237,214,150,0.6)"; g.lineWidth = 3;
-    g.strokeRect(68, 72, 168, 298); g.strokeRect(248, 72, 168, 298);
-    g.strokeRect(w - 416, 72, 168, 298); g.strokeRect(w - 236, 72, 168, 298);
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillStyle = "#f0d68a";
-    g.font = 'bold 96px "Preah Vihear", Georgia, serif';
-    g.fillText("គុយទាវ · កាហ្វេទឹកកក មីង ណារី", w / 2, 142, 1160);
-    g.fillStyle = "#f4ebd4";
-    g.font = 'bold 46px Georgia, serif';
-    g.fillText("MING NARY NOODLES · ICED COFFEE · COLD DRINKS", w / 2, 244, 1160);
-    g.fillStyle = "#ebdcb6";
-    g.font = 'bold 38px "Preah Vihear", serif';
-    g.fillText("គុយទាវភ្នំពេញ · មីកញ្ចប់ · បាយសាច់ជ្រូក · កាហ្វេទឹកកក", w / 2, 326, 1160);
-    ep1FooterBar(g, w, h, "INDOMIE · HẢO HẢO · ANGKOR BEER · COCA-COLA · CELLCARD 012 418 773", 38);
-    out.banner_noodle_shop = pngOf(c);
+    ep1FolkTinBase(g, w, h, imgs.tinCenter, "#e2eadc", "#1e522e", "#9e241b", 3305);
+    if (imgs.maraBanner) {
+      g.save();
+      g.globalAlpha = 0.78;
+      drawFitted(g, imgs.maraBanner, 84, 232, 600, 565, "cover");
+      g.restore();
+      g.strokeStyle = "#8f2219"; g.lineWidth = 6;
+      g.strokeRect(84, 232, 600, 565);
+    } else {
+      drawPainterlyMotif(g, w, h, imgs.tinCenter, "rgba(182,206,184,0.34)", (og) => {
+        paintMonkOfferingsFolk(og, w * 0.5, 535, 1.85);
+      });
+    }
+    paintKhmerSignText(g, "ឈុតសំណែន ភ្ជុំបិណ្ឌ", w * 0.5, 112, 66, "Koulen", "#1a522a", "#172016", "#f2eedc", 660);
+    paintKhmerSignText(g, "ប្រគេនព្រះសង្ឃ · បាយសី · ស្បង់ចីពរ", w * 0.5, 192, 34, "Preah Vihear", "#9c221a", null, "#f0eedc", 640);
+    paintKhmerSignText(g, "ហាង ម៉េង ហួរ · បើក ២៤ ម៉ោង", w * 0.5, 858, 40, "Preah Vihear", "#1f2a1d", null, "#eef0e4", 640);
+    paintKhmerSignText(g, "012 659 104", w * 0.5, 932, 54, "Koulen", "#9e221b", "#edf0e4", null, 600);
+    distressOverPaint(g, w, h, 3306);
+    out.poster_offering_wall = pngOf(c);
   }
 
-  // --------------------------------------------------- 8. SREY MOM GROCERY BANNER (Ep1 enamel style)
-  {
-    const w = 2048, h = 512;
-    const c = mkCanvas(w, h), g = c.getContext("2d");
-    ep1EnamelBase(g, w, h, "#102848", "#e6d8b4", 8);
-    g.fillStyle = "rgba(10,24,46,0.78)";
-    g.fillRect(68, 72, 168, 298); g.fillRect(248, 72, 168, 298);
-    g.fillRect(w - 416, 72, 168, 298); g.fillRect(w - 236, 72, 168, 298);
-    drawFitted(g, imgs.milo, 74, 78, 156, 286, "contain");
-    drawFitted(g, imgs.nescafe, 254, 78, 156, 286, "contain");
-    drawFitted(g, imgs.vital, w - 410, 78, 156, 286, "contain");
-    drawFitted(g, imgs.angkorLogo, w - 230, 78, 156, 286, "contain");
-    g.strokeStyle = "rgba(230,216,180,0.6)"; g.lineWidth = 3;
-    g.strokeRect(68, 72, 168, 298); g.strokeRect(248, 72, 168, 298);
-    g.strokeRect(w - 416, 72, 168, 298); g.strokeRect(w - 236, 72, 168, 298);
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillStyle = "#edd284";
-    g.font = 'bold 100px "Preah Vihear", Georgia, serif';
-    g.fillText("ហាងលក់ចាប់ហួយ ស្រីមុំ", w / 2, 142, 1160);
-    g.fillStyle = "#f4ebd4";
-    g.font = 'bold 46px Georgia, serif';
-    g.fillText("SREY MOM GROCERY · COLD DRINKS · WING & TOP-UP", w / 2, 244, 1160);
-    g.fillStyle = "#e5dcc2";
-    g.font = 'bold 38px "Preah Vihear", serif';
-    g.fillText("ភេសជ្ជៈត្រជាក់ · អង្ករ · ប្រេងកាត · គ្រឿងទេស · កាតទូរស័ព្ទ · វេរលុយ", w / 2, 326, 1160);
-    ep1FooterBar(g, w, h, "ANGKOR BEER · CAMBODIA BEER · COCA-COLA · MILO · VITAL · SMART · WING · 017 302 915", 37);
-    out.banner_grocery_shop = pngOf(c);
-  }
-
-  // --------------------------------------------------- 9. TA SAING'S SHOP SIGN (Ep1 vintage painted wood/enamel)
-  {
-    const w = 2048, h = 384;
-    const c = mkCanvas(w, h), g = c.getContext("2d");
-    ep1EnamelBase(g, w, h, "#a89c80", "#8e2018", 8);
-    drawLotus(g, 165, h * 0.48, 68, "rgba(156,44,36,0.85)", "rgba(62,88,42,0.8)");
-    drawLotus(g, w - 165, h * 0.48, 68, "rgba(156,44,36,0.85)", "rgba(62,88,42,0.8)");
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillStyle = "#8a1c15";
-    g.font = 'bold 120px "Preah Vihear", Georgia, serif';
-    g.fillText("ហាង តាសាំង · អាចារ្យវត្តព្រៃស្រែ", w / 2, 130, 1540);
-    g.fillStyle = "#162a56";
-    g.font = 'bold 52px "Preah Vihear", serif';
-    g.fillText("ប្រេងកាត · អង្ករ · ទៀន · ធូប · ស្បង់ចីពរ · គ្រឿងសំណែន", w / 2, 246, 1560);
-    ep1FooterBar(g, w, h, "TA SAING PAGODA SHOP · CALTEX KEROSENE · MATCHES · OFFERINGS", 34);
-    out.banner_tasaing_shop = pngOf(c);
-  }
-
-  // --------------------------------------------------- 10. EPISODE 1 STYLE TIN SPONSOR PLAQUES (512x320 exact match!)
-  function makePlaque(name, bgHex, borderHex, header, sub, drawCenter) {
-    const w = 512, h = 320;
-    const c = mkCanvas(w, h), g = c.getContext("2d");
-    ep1EnamelBase(g, w, h, bgHex, borderHex, 4);
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillStyle = borderHex;
-    g.font = 'bold 26px "Preah Vihear", Georgia, serif';
-    g.fillText(header, w / 2, 44, 456);
-    drawCenter(g, w, h);
-    g.fillStyle = "rgba(20,15,11,0.62)";
-    g.fillRect(20, h - 54, w - 40, 32);
-    g.fillStyle = "#efe4c8";
-    g.font = 'bold 17px "Preah Vihear", Georgia, serif';
-    g.fillText(sub, w / 2, h - 38, 452);
-    out[name] = pngOf(c);
-  }
-
-  makePlaque("plaque_cambodia_beer", "#7e1416", "#e6c468", "ស្រាបៀរកម្ពុជា · CAMBODIA BEER", "ភេសជ្ជៈត្រជាក់ · ICE COLD BEER", (g) => {
-    drawFitted(g, imgs.angkorWat, 44, 68, 424, 184, "cover");
-    g.fillStyle = "rgba(18,12,10,0.45)"; g.fillRect(44, 188, 424, 64);
-    g.fillStyle = "#f2d274"; g.font = 'bold 46px Georgia, serif';
-    g.fillText("CAMBODIA BEER", 256, 222);
-  });
-
-  makePlaque("plaque_vital_water", "#103568", "#e2e9f4", "ទឹកបរិសុទ្ធ វីតាល់ · VITAL WATER", "VITAL PREMIUM WATER · កម្ពុជា", (g) => {
-    drawFitted(g, imgs.vital, 64, 68, 384, 188, "cover");
-  });
-
-  makePlaque("plaque_wing_telco", "#164426", "#e8d68c", "WING · វេរលុយ · បញ្ចូលកាត", "SMART · CELLCARD · METFONE · 012/010/097", (g) => {
-    g.fillStyle = "#5c8416"; g.fillRect(42, 74, 428, 78);
-    g.strokeStyle = "#e8d68c"; g.lineWidth = 2; g.strokeRect(42, 74, 428, 78);
-    g.fillStyle = "#f4f2e0"; g.font = 'bold 46px Georgia, serif';
-    g.fillText("WING  ·  វេរលុយ", 256, 114, 400);
-    const ops = [["#166930", "SMART", "010 / 096"], ["#a64c12", "CELLCARD", "012 / 017"], ["#8f1a1c", "METFONE", "097 / 088"]];
-    ops.forEach(([bg, nm, num], i) => {
-      const x = 42 + i * 146;
-      g.fillStyle = bg; g.fillRect(x, 166, 136, 86);
-      g.strokeRect(x, 166, 136, 86);
-      g.fillStyle = "#f2ecda"; g.font = 'bold 20px Georgia, serif'; g.fillText(nm, x + 68, 196, 122);
-      g.font = 'bold 17px Georgia, serif'; g.fillText(num, x + 68, 230, 122);
-    });
-  });
-
-  makePlaque("plaque_coca_cola", "#8d1414", "#efe4d0", "ភេសជ្ជៈត្រជាក់ · ICE COLD", "COCA-COLA · FANTA · VITAL WATER", (g) => {
-    drawFitted(g, imgs.cocaCola, 36, 68, 440, 186, "cover");
-  });
-
-  makePlaque("plaque_caltex_castrol", "#154026", "#e6d8b4", "ប្រេងកាត · ប្រេងម៉ាស៊ីន · OIL", "CALTEX KEROSENE · CASTROL 2T", (g) => {
-    drawFitted(g, imgs.caltex, 36, 68, 212, 186, "cover");
-    drawFitted(g, imgs.castrol, 264, 68, 212, 186, "cover");
-  });
-
-  makePlaque("plaque_angkor_beer", "#102848", "#d8b04a", "ស្រាបៀរអង្គរ · ANGKOR BEER", "ភេសជ្ជៈត្រជាក់ · COLD DRINKS", (g) => {
-    drawFitted(g, imgs.angkorLogo, 72, 64, 368, 194, "contain");
-  });
-
-  // --------------------------------------------------- 11. RITUAL PACKAGING ATLAS (vintage Khmer incense/candle packs)
+  // =================================================== 4. RITUAL PACKAGING ATLAS (interior stock)
   {
     const w = 1024, h = 1024;
     const c = mkCanvas(w, h), g = c.getContext("2d");
@@ -683,19 +1108,22 @@ async function bake(A) {
       const x = cx * 256, y = cy * 512;
       g.fillStyle = bg; g.fillRect(x, y, 256, 512);
       g.strokeStyle = acc; g.lineWidth = 6; g.strokeRect(x + 12, y + 12, 232, 488);
-      drawLotus(g, x + 128, y + 148, 52, acc, "#3a100c");
       g.textAlign = "center"; g.textBaseline = "middle";
       g.fillStyle = acc;
       g.font = 'bold 30px "Preah Vihear", serif';
-      g.fillText(km, x + 128, y + 292, 212);
+      g.fillText(km, x + 128, y + 240, 212);
       g.fillStyle = "#efe4c8";
       g.font = 'bold 21px Georgia, serif';
-      g.fillText(en, x + 128, y + 362, 212);
+      g.fillText(en, x + 128, y + 320, 212);
       g.font = '22px "Preah Vihear", serif';
-      g.fillText("ភ្ជុំបិណ្ឌ · កម្ពុជា", x + 128, y + 432, 212);
+      g.fillText("ភ្ជុំបិណ្ឌ · កម្ពុជា", x + 128, y + 402, 212);
     }
     out.atlas_ritual_packs = pngOf(c);
   }
+
+  // =================================================== 5. (Old Temple doors are 3D sculpted carved teak using Episode 1's aged PBR + shrineYantra!)
+
+  // =================================================== 6. (Yantra uses Episode 1's shrineYantra atlas directly!)
 
   return out;
 }
@@ -726,13 +1154,27 @@ bake(${JSON.stringify(assets)}).then((maps) => { document.body.textContent = "BA
   if (start < 0 || end < start) throw new Error(`Chrome baker failed: ${dom.slice(0, 500)}`);
 
   const baked = JSON.parse(dom.slice(start + 5, end + 1));
+  let idx = 0;
   for (const [name, png] of Object.entries(baked)) {
-    const isAtlas = name === "atlas_ritual_packs";
+    const buf = Buffer.from(png, "base64");
+    const outBase = path.join(OUT_DIR, name);
+    if (name === "atlas_ritual_packs") {
+      const info = await sharp(buf)
+        .modulate({ brightness: 0.9, saturation: 0.88 })
+        .removeAlpha()
+        .webp({ quality: 88, smartSubsample: true })
+        .toFile(`${outBase}_bc.webp`);
+      console.log(
+        `✔ ${path.relative(ROOT, `${outBase}_bc.webp`)} (${info.width}x${info.height}, ${Math.round(info.size / 1024)} KB)`,
+      );
+      continue;
+    }
     const isBanner = name.startsWith("banner_");
-    await applyEp1RustWeathering(Buffer.from(png, "base64"), path.join(OUT_DIR, name), {
-      isAtlas,
-      edgeFrac: isBanner ? 0.095 : 0.085,
+    await weatherEp1FolkSign(buf, outBase, {
+      edgeFrac: isBanner ? 0.085 : 0.095,
       rustScale: isBanner ? 0.92 : 1.0,
+      seed: 300 + idx++ * 37,
+      mildew: isBanner ? 0.48 : 0.42,
     });
   }
 }
@@ -740,4 +1182,37 @@ bake(${JSON.stringify(assets)}).then((maps) => { document.body.textContent = "BA
 await buildCommonsCrops();
 const assets = await prepareAssets();
 await runChromeBaker(assets);
-console.log("[road-textures] done (Episode 1 vintage enamel style).");
+// Bake our 2K photorealistic scary Old Temple mural & Angkorian Kala lintel relief pairs
+await bakeTempleImagePair(
+  path.join(EP2_TEX, "temple_mural_scary.jpg"),
+  path.join(OUT_DIR, "temple_mural"),
+  2048,
+  1152,
+  4.4,
+  { brightness: 0.92, saturation: 0.94 },
+);
+await bakeTempleImagePair(
+  path.join(EP2_TEX, "temple_kala_relief.jpg"),
+  path.join(OUT_DIR, "temple_kala"),
+  2048,
+  1152,
+  5.2,
+  { brightness: 0.88, saturation: 0.95 },
+);
+// Convert Episode 1's authentic 2K Khmer shrine yantra atlas (Rahu/Kala cloth, crimson mandala,
+// 4 paper seals, 12 hanging strips) with alpha cutout preserved into crisp WebP for the Old Temple!
+const YANTRA_DIR = path.join(ROOT, "art-source/textures/shrineYantra");
+if (fs.existsSync(path.join(YANTRA_DIR, "T_shrine_yantra_BC.png"))) {
+  const bcInfo = await sharp(path.join(YANTRA_DIR, "T_shrine_yantra_BC.png"))
+    .webp({ quality: 90, alphaQuality: 92, smartSubsample: true })
+    .toFile(path.join(OUT_DIR, "temple_yantra_bc.webp"));
+  const nInfo = await sharp(path.join(YANTRA_DIR, "T_shrine_yantra_N.png"))
+    .webp({ quality: 90, smartSubsample: true })
+    .toFile(path.join(OUT_DIR, "temple_yantra_n.webp"));
+  console.log(
+    `✔ public/assets/ep2/road-brands/temple_yantra_bc.webp (${bcInfo.width}x${bcInfo.height}, ${Math.round(bcInfo.size / 1024)} KB) + _n (${Math.round(nInfo.size / 1024)} KB)`,
+  );
+}
+console.log(
+  "[road-textures] done (Episode 1 hand-painted 1990s folk signs + 2K scary Old Temple PBR).",
+);

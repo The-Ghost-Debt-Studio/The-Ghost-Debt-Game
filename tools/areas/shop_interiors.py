@@ -237,7 +237,7 @@ def drop_templates():
 PH_DETAIL = {"bananas": 2600, "wooden_table_02": 3200, "wooden_stool_01": 2400, "folding_wooden_stool": 2400,
              "painted_wooden_shelves": 3200, "vintage_cabinet_01": 3600, "ornate_mirror_01": 2400, "wooden_crate_01": 1600,
              "wicker_basket_01": 3600, "wooden_bucket_01": 2000, "pot_enamel_01": 1800, "jug_01": 1800, "oil_tin": 1600,
-             "tea_set_01": 3000, "wooden_ladder_02": 1600, "vintage_oil_lamp": 2600}
+             "tea_set_01": 3000, "wooden_ladder_02": 1600}
 # (The water jar scan is broken past welding, 1800 loose pieces: rain_jar models it instead.)
 SCAN_DETAIL = {"rice_sack": 3500, "basket_deep": 4000, "clay_stove": 3500, "kettle": 2500,
                "cooking_pot": 2500, "broom": 2500, "jar_handles": 3500, "basket_round": 3500, "winnowing_tray": 3000}
@@ -718,9 +718,13 @@ def add_veranda_fences(K, sp):
         return
     hw = sp["hw"]
     style = "colonial" if trade in ("dentist_salon", "salon", "coffin") else "turned"
-    # Side return balustrades along x ∈ [0.10, 1.64] on both veranda ends (±hw)
+    # Side return balustrades along x ∈ [0.10, 1.64] on closed veranda ends (±hw);
+    # keep the -hw side open whenever a covered Side Annex connects there!
     side_len = 1.54
+    side_arch = sp.get("side_arch")
     for sgn in (-1, 1):
+        if side_arch and side_arch[0] * sgn > 0:
+            continue
         F.veranda_balustrade(K, T(0.10, sgn * (hw - 0.06), ZV, yaw=-math.pi / 2), side_len, style=style)
     # Front balustrades along x = 1.72 flanking the veranda steps (y ∈ [-1.10, +0.44])
     left_len = hw - 1.18
@@ -1779,7 +1783,8 @@ def dress(coll, shops, m, light):
             out_n += strip(idx, sp)
             DRESS[sp["trade"]](K, coll, idx, sp, rng, lt)
         add_veranda_fences(K, sp)
-        rain_jar(K, T(TRD.RAIN_JAR[0], sp["hw"] - TRD.RAIN_JAR[1], ZV, yaw=0.3 * idx))
+        if not sp.get("no_rain_jar"):
+            rain_jar(K, T(TRD.RAIN_JAR[0], sp["hw"] - TRD.RAIN_JAR[1], ZV, yaw=0.3 * idx))
         if sp["trade"] in ("noodle", "tv_coffee", "grocery", "barber", "coffin", "incense", "offering"):
             x, y, z = shrine_at(sp)
             spirit_shrine(K, T(x, y, z))

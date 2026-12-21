@@ -100,7 +100,7 @@ export const ROAD_NIGHT: NightPlan = {
       near: 5,
       ducks: false,
     },
-    { name: UNDER_DRIPS, at: ptVec(91.5, -12.6, 0.6), level: 0.2, near: 3.5, ducks: false },
+    { name: UNDER_DRIPS, at: ptVec(92.0, -12.6, 0.6), level: 0.2, near: 3.5, ducks: false },
     { name: UNDER_DRIPS, at: ptVec(68.5, 12.2, 0.6), level: 0.18, near: 3.5, ducks: false },
   ],
   water: [
@@ -110,13 +110,11 @@ export const ROAD_NIGHT: NightPlan = {
     ptVec(20, 4.4, -0.1),
   ],
   eaves: [
-    new Vector3(-7.4, 3.2, -0.9), // Ta Saing's shophouse
-    ptVec(51.5, -7.2, 3.0), // Ming Nary noodle shop
-    ptVec(63.5, -7.2, 3.0), // Chheang Ly incense & candle shop
-    ptVec(76.5, -7.2, 3.1), // Sok Heng Khmer coffin shop
-    ptVec(81.0, 7.2, 3.0), // Meng Hour offering shop
-    ptVec(93.0, 7.2, 3.0), // Srey Mom grocery
-    ptVec(91.5, -10.4, 3.6), // West stilt house
+    new Vector3(-6.2, 4.2, -0.4), // Preah Vihear Chas (old wayside temple)
+    ptVec(60.5, -7.2, 3.0), // Chheang Ly expanded incense & candle shop
+    ptVec(76.5, -7.2, 3.1), // Sok Heng expanded Khmer coffin shop
+    ptVec(84.5, 7.2, 3.0), // Meng Hour expanded offering shop
+    ptVec(92.0, -10.4, 3.6), // West stilt house
     ptVec(68.5, 10.2, 3.6), // East abandoned stilt house
   ],
   space: (_x, _z, where) => (where.safe || where.inHall ? "kuti" : "jungle"),

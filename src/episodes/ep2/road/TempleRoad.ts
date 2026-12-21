@@ -22,10 +22,8 @@ import { ROAD_NOTES, type RoadNoteId } from "./roadNotes";
 import { buildRoadFarForest } from "./roadFarForest";
 import { blendRoadGround } from "./roadGround";
 import { weldGroundSeams } from "./roadGroundSeams";
-import { dressRoadPuddles } from "./roadPuddles";
 import { roadCenterX, roadPoint } from "./roadCurve";
-import { RoadGrass } from "./roadGrass";
-import { RoadHaunts } from "./RoadHaunts";
+import { captureRoadGrassTemplates, RoadGrass, type RoadGrassTemplates } from "./roadGrass";
 import { loadRoadShopHeroes } from "./roadShops";
 import { applyEp2SurfacePass } from "../ep2SurfacePass";
 import { ROAD_FLOOR, thickenUndergrowth } from "../forestUndergrowth";
@@ -82,14 +80,15 @@ const ROAD_FOG_AMBIENT = VILLAGE_NIGHT.fogAmbient;
 
 /**
  * Scene 1 · The Road to Wat Prey Sre. The moto-dop sets Sora down among the last houses of a
- * roadside hamlet (a coffin shop, an incense & candle shop, an offering shop, a noodle shop, a
- * grocery, two stilt houses, the Neak Ta's banyan) and will go no further; she walks the last
- * kilometre over the bridge and up the laterite road in the dark. A tamarind has come down
- * across it.
- * Beside it stands the shophouse of Ta Saing, the pagoda's achar, shut since he died: the
- * shop below, the family's rooms above. His ledger says Sok came asking for the back gate's
- * key; the key still hangs at the family altar upstairs. The footpath behind the house leads
- * through the forest to the pagoda's rear wall.
+ * roadside hamlet (Sok Heng's expanded Khmer coffin shop, Chheang Ly's incense & candle shop,
+ * Meng Hour's offerings shop, two stilt houses, the Neak Ta's banyan) and will go no further;
+ * she walks the last kilometre over the bridge and up the laterite road in the dark. A tamarind
+ * has come down across it.
+ * Beside the road stands the ruined wayside temple (Preah Vihear Chas), wrapped in yantra cloth,
+ * strangler-fig roots, and peeling Preta murals. The caretaker's damp temple register says Sok
+ * came asking for the back gate's key; the brass key still hangs on a red thread by the ancient
+ * Buddha altar. Through the broken rear sanctuary door, a footpath winds through the forest to
+ * the pagoda's rear wall.
  */
 export class TempleRoad {
   area!: Area;
@@ -98,7 +97,6 @@ export class TempleRoad {
   readonly story: Ep2Story;
   readonly sounds: PagodaSoundscape;
   private grass!: RoadGrass;
-  private haunts!: RoadHaunts;
   private housebound = 0;
   private lampOffAdapt = 0;
   private running = false;
@@ -116,21 +114,21 @@ export class TempleRoad {
 
   async load(): Promise<void> {
     const g = this.game;
+    let grassTemplates: RoadGrassTemplates = { tall: null, low: null };
     this.area = await loadArea(g.scene, "ep2", "ep2_area_road", {
       cellSize: 16,
       keep: [
         /^interact_/,
         /^ep2_brand_/,
         /^ep2_hero_/,
-        /^haunt_/,
+        /^ep2_temple_yantra/,
         "road_sign_face",
-        "shop_sign_face",
         "shop_calendar_face",
       ],
       beforeBatch: (container) => {
         bakePlantHeights(container, ROAD_PLANTS);
-        // The rain in the ruts as water, its shore fading into the mud (roadPuddles.ts).
-        dressRoadPuddles(g.scene, container);
+        // Extract Episode 2's 2K photogrammetry grass templates before batching!
+        grassTemplates = captureRoadGrassTemplates(container);
         // The ground's material seams, cracked apart by the packer's quantizing, closed again.
         weldGroundSeams(container);
         // Episode 1's shop glass, enamelware & woven basket floor upgrades before static batching.
@@ -156,18 +154,20 @@ export class TempleRoad {
       if (matName.startsWith("ep2_road_brand_")) {
         mesh.addLODLevel(26 + radius, null);
       } else if (
-        /^M_vroad_goods_|^M_ep2_ritual_packs$|^M_ep2_road_(coffin_|beeswax|candle_|coil_|incense_|joss_|saffron|maroon_|marigold|jasmine|lotus_|banana_|bucket_|bamboo_easel)/.test(
+        /^M_vroad_goods_|^M_ep2_ritual_packs$|^M_ep2_shop_pbr_|^M_ep2_road_(coffin_|beeswax|candle_|coil_|incense_|joss_|saffron|maroon_|marigold|jasmine|lotus_|banana_|bucket_|bamboo_easel)/.test(
           matName,
         ) ||
         /^vroad_goods_\d+_ph_/.test(mesh.name)
       ) {
-        mesh.addLODLevel(26 + radius, null);
+        mesh.addLODLevel(28 + radius, null);
+      } else if (/grass_medium|grass_bermuda|dandelion_01|celandine_01/i.test(matName)) {
+        mesh.addLODLevel(38 + radius, null);
       } else if (
-        /boulder_01|grass_medium|single_root|shrub_02|water_jar|bark_debris|dry_branches|wild_grass|fern|calathea|anthurium|nettle|weed/i.test(
+        /boulder_01|single_root|shrub_0|water_jar|bark_debris|dry_branches|wild_grass|fern|calathea|anthurium|nettle|weed/i.test(
           matName,
         )
       ) {
-        mesh.addLODLevel(28 + radius, null);
+        mesh.addLODLevel(30 + radius, null);
       } else if (
         /^M_flora_(forest_tree_gn|forest_banyan|bamboo_clump|banana_clump|sugar_palm)/i.test(
           matName,
@@ -181,12 +181,10 @@ export class TempleRoad {
     // village does the same), so neither end of the road is a wall.
     // One ground, its road, ditches, yards and forest floor fraying into each other (roadGround.ts).
     buildRoadFarForest(g.scene, g.wind, blendRoadGround(g.scene));
-    this.grass = new RoadGrass(g.scene, g.preset, g.wind);
+    this.grass = new RoadGrass(g.scene, g.preset, g.wind, grassTemplates);
     g.fallGuard.bounds = ROAD.bounds;
     g.camera.maxZ = 110;
     this.lights = new PagodaLights(g, this.area, MIST, { look: "village" });
-    this.haunts = new RoadHaunts(g, this.area, this.lights, this.sounds);
-    await this.haunts.load();
     // The road runs 180 m north to south: one moon shadow map over all of it.
     const moon = this.lights.moon;
     if (moon.shadowEnabled) {
@@ -226,13 +224,12 @@ export class TempleRoad {
 
   async warmup(): Promise<void> {
     const g = this.game;
-    this.haunts.prepareWarm(true);
     const cofEye = roadPoint(76.5, -2.5);
-    const cofTgt = roadPoint(76.5, -9.8);
-    const incEye = roadPoint(63.5, -2.0);
-    const incTgt = roadPoint(63.5, -8.8);
-    const offEye = roadPoint(81.0, 2.0);
-    const offTgt = roadPoint(81.0, 8.8);
+    const cofTgt = roadPoint(76.5, -10.5);
+    const incEye = roadPoint(60.5, -2.0);
+    const incTgt = roadPoint(60.5, -9.8);
+    const offEye = roadPoint(84.5, 2.0);
+    const offTgt = roadPoint(84.5, 9.8);
     await warmSceneViews(g.scene, g.camera, [
       {
         eye: new Vector3(ROAD.spawn.x, 1.7, ROAD.spawn.z),
@@ -242,11 +239,10 @@ export class TempleRoad {
       { eye: new Vector3(incEye.x, 1.7, incEye.z), target: new Vector3(incTgt.x, 1.4, incTgt.z) },
       { eye: new Vector3(offEye.x, 1.7, offEye.z), target: new Vector3(offTgt.x, 1.4, offTgt.z) },
       { eye: new Vector3(roadCenterX(24), 1.7, 24), target: new Vector3(roadCenterX(10), 1.5, 10) },
-      { eye: new Vector3(-8.5, 1.7, -0.5), target: new Vector3(-10.4, 1.2, -0.4) },
-      { eye: new Vector3(-13.5, 4.5, 0), target: new Vector3(-15.6, 3.5, 0.5) },
+      { eye: new Vector3(-2.0, 2.0, 1.8), target: new Vector3(-7.2, 2.2, -0.4) },
+      { eye: new Vector3(-9.5, 2.4, -0.4), target: new Vector3(-16.2, 2.2, -0.4) },
       { eye: new Vector3(-22, 1.6, -26), target: new Vector3(ROAD.gate.x, 1.5, ROAD.gate.z) },
     ]);
-    this.haunts.prepareWarm(false);
   }
 
   async begin(): Promise<void> {
@@ -292,7 +288,7 @@ export class TempleRoad {
     this.story.message(
       "Sora",
       g.flags.get("ep2.road.key", false)
-        ? "The key to the back gate. The footpath behind the shop."
+        ? "The key to the back gate. The footpath behind the old temple."
         : "The moto wouldn't go past the last houses. One kilometre, Sok's map says. Over the bridge, up this road.",
     );
     this.equipment.introduce("ep2.hint.controls");
@@ -311,20 +307,19 @@ export class TempleRoad {
     if (id === "interact_caretaker_key") {
       g.flags.set("ep2.road.key", true);
       g.inventory.add("caretaker_key");
-      this.haunts.onKeyTaken();
       this.sync();
       story.message(
         "Sora",
         "An old brass key on a red thread. Its tag says ទ្វារក្រោយ: the back gate.",
       );
-      await story.saveProgress("Road · Ta Saing’s shophouse");
+      await story.saveProgress("Road · The old temple");
       return;
     }
     if (id === "interact_back_gate") {
       if (!g.inventory.has("caretaker_key")) {
         story.message(
           "Sora",
-          "A chain and an old Chinese padlock. The achar kept the key. His shop is back by the road.",
+          "A chain and an old Chinese padlock. The caretaker kept the key inside the old wayside temple back by the road.",
         );
         return;
       }
@@ -418,8 +413,7 @@ export class TempleRoad {
     const feet = g.player.feet;
     const simDt = simulationStep(dt);
     this.grass.update(dt, feet.x, feet.z);
-    this.haunts.update(dt, feet, g.player.yaw, g.player.speed);
-    this.lights.scare = this.haunts.scare;
+    this.lights.scare = 0;
     this.villageNightSight(dt);
     this.equipment.update(simDt);
     this.sounds.update(dt, [], false, false);
@@ -434,12 +428,12 @@ export class TempleRoad {
         safe: inside,
         // Indoors the chant from the pagoda falls away behind the walls.
         inHall: inside,
-        fear: this.haunts.fear,
+        fear: 0,
         moving: g.player.speed > 0.2,
       },
       false,
     );
     g.threatActive = false;
-    g.atmosphere.mood.fear = this.haunts.fear;
+    g.atmosphere.mood.fear = 0;
   }
 }

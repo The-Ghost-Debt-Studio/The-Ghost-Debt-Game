@@ -235,10 +235,25 @@ export function obbDistance(x: number, z: number, obb: Obb): number {
   return Math.hypot(Math.max(Math.abs(lx) - hx, 0), Math.max(Math.abs(lz) - hz, 0));
 }
 
-function shopPad(z: number, side: -1 | 1, eyaw: number, hw: number): Obb {
+function shopPad(
+  z: number,
+  side: -1 | 1,
+  eyaw: number,
+  hw: number,
+  rearD: number,
+  annexW: number,
+): Obb {
   const p = roadPoint(z, side * 7.12);
   const yaw = roadCurveYaw(z) + (side < 0 ? 0 : Math.PI) + eyaw;
-  return [p.x - 0.68 * Math.cos(yaw), p.z - 0.68 * Math.sin(yaw), yaw, 3.4, hw + 0.85];
+  const x0 = -3.25 - rearD - 0.55,
+    x1 = 2.65;
+  const y0 = -hw - annexW - 0.55,
+    y1 = hw + 0.65;
+  const lx = (x0 + x1) * 0.5,
+    ly = (y0 + y1) * 0.5;
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  return [p.x + lx * c - ly * s, p.z + lx * s + ly * c, yaw, (x1 - x0) * 0.5, (y1 - y0) * 0.5];
 }
 
 function hamletPad(
@@ -256,11 +271,12 @@ function hamletPad(
 
 /** The forest path west of the road (tools/areas/ep2_area_road.py PATH). */
 export const ROAD_PATH: Path = [
-  [-10.6, -5.6],
-  [-12.4, -9.5],
-  [-15.6, -13.8],
-  [-20.8, -17.6],
-  [-23.0, -22.4],
+  [-19.6, -3.0],
+  [-20.6, -6.8],
+  [-19.2, -11.4],
+  [-18.6, -15.4],
+  [-21.0, -18.8],
+  [-23.0, -22.8],
   [-22.0, -27.6],
   [-20.6, -31.4],
   [-20.0, -35.3],
@@ -271,13 +287,11 @@ export const ROAD_SPIRIT = roadPoint(11.0, 6.2);
 
 /** Oriented swept earth pads matching `tools/areas/ep2_area_road.py PAD_OBBS`. */
 export const ROAD_PAD_OBBS: readonly Obb[] = [
-  [-10.885, -0.65, 0, 5.715, 4.55], // Ta Saing's shophouse + stilt house
-  shopPad(51.5, -1, 0.02, 2.75), // Ming Nary noodle shop
-  shopPad(63.5, -1, -0.015, 2.95), // Chheang Ly incense & candle shop
-  shopPad(76.5, -1, 0.015, 3.15), // Sok Heng Khmer coffin shop
-  shopPad(81.0, 1, -0.015, 3.05), // Meng Hour offering shop
-  shopPad(93.0, 1, -0.02, 2.95), // Srey Mom grocery
-  hamletPad(91.5, -13.0, false, 1.2, 4.8, 4.4), // West lived-in stilt house
+  [-11.7, -0.4, 0, 8.3, 5.9], // Preah Vihear Chas (ruined wayside temple)
+  shopPad(60.5, -1, -0.015, 3.15, 4.2, 2.6), // Chheang Ly expanded incense & candle shop
+  shopPad(76.5, -1, 0.015, 3.25, 4.4, 2.6), // Sok Heng expanded Khmer coffin shop
+  shopPad(84.5, 1, -0.015, 3.15, 4.2, 2.6), // Meng Hour expanded offering shop
+  hamletPad(92.0, -13.0, false, 1.2, 4.8, 4.4), // West lived-in stilt house
   hamletPad(68.5, 12.6, false, -1.0, 4.6, 4.2), // East abandoned stilt house
 ];
 
@@ -286,11 +300,11 @@ export const ROAD_FLOOR: UndergrowthPlan = {
   keepClear: (x, z) =>
     Math.abs(roadOffset(x, z)) >= 4.7 &&
     pathDistance(x, z, ROAD_PATH) >= 1.35 &&
-    ROAD_PAD_OBBS.every((pad) => obbDistance(x, z, pad) >= 0.75) &&
+    ROAD_PAD_OBBS.every((pad) => obbDistance(x, z, pad) >= 1.5) &&
     Math.hypot(x - ROAD_SPIRIT.x, z - ROAD_SPIRIT.z) >= 1.4 &&
     !(Math.abs(z + 36.2) < 0.8 && x < -4),
-  perPlant: 0.9,
-  perLitter: 0.7,
+  perPlant: 1.25,
+  perLitter: 0.4,
   seed: 6203,
 };
 

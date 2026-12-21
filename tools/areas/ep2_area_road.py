@@ -55,6 +55,7 @@ import village_nature as VN  # noqa: E402
 import ep2_world as W  # noqa: E402
 import ep2_road_shops as RS  # noqa: E402
 import ep2_road_hamlet as HAM  # noqa: E402
+import ep2_old_temple as OT  # noqa: E402
 from ep2_road_curve import road_offset, road_point, road_slope, road_x, road_yaw  # noqa: E402
 
 # The glTF importer reuses an existing "glTF Material Output" group and expects all of its
@@ -71,13 +72,7 @@ W.AREA = AREA
 
 # ------------------------------------------------------------------ the plan (runtime X, Z)
 
-SHOP_X = -7.12        # the shop's front wall (Episode 1's SHOP_L from the road's centre line)
-SHOP_Z = -0.4         # the shop's centre along the road
-SHOP_HW = 2.95        # its half width
-FILL = 0.33           # the earth pad the buildings stand on
-HOUSE = (-15.8, -11.2, -3.9, 3.1)   # the family house: x0, x1, z0, z1
-UPPER = FILL + 2.5    # its upper floor
-STAIR = (-10.9, -15.0, -4.0, -4.9)  # bottom x, top x, z0, z1 (along the north wall, outside)
+FILL = OT.FILL        # the earth pad the buildings stand on
 GATE = (-20.0, -36.2)
 WALL_Z = -36.2
 TREE_Z = -8.0         # the fallen tamarind across the road
@@ -85,13 +80,13 @@ CRATER = (-8.7, TREE_Z)  # where its roots came out of the ground
 SPIRIT = road_point(11.0, 6.2)
 SIGN = (3.4, -2.6)
 BRIDGE = (38.6, 41.8)
-PATH = [(-10.6, -5.6), (-12.4, -9.5), (-15.6, -13.8), (-20.8, -17.6), (-23.0, -22.4), (-22.0, -27.6),
-        (-20.6, -31.4), (-20.0, -35.3)]
-WALK = (-34.0, -4.8, WALL_Z, 5.5)   # the forest Sora can walk in, west of the road
+PATH = [(-19.6, -3.0), (-20.6, -6.8), (-19.2, -11.4), (-18.6, -15.4), (-21.0, -18.8), (-23.0, -22.8),
+        (-22.0, -27.6), (-20.6, -31.4), (-20.0, -35.3)]
+WALK = (-34.0, -4.8, WALL_Z, 6.4)   # the forest Sora can walk in, west of the road
 
-# The hamlet south of the bridge along the curving road: five authentic Cambodian shops
-# (Khmer coffin shop, incense & candle shop, offerings shop, noodle shop, grocery) + two
-# colonial stilt houses + the Neak Ta's banyan.
+# The hamlet south of the bridge along the curving road: three expanded ritual/funeral shops
+# (Khmer coffin shop, incense & candle shop, offerings shop) + two colonial stilt houses +
+# the Neak Ta's banyan.
 SPAWN_Z = 97.5
 SOUTH_Z = 104.0                        # the walkable road's south end; the far road goes on
 FAR_N, FAR_S = -72.0, 134.0            # the road and the forest seen beyond either end
@@ -139,8 +134,8 @@ def rect_dist(x, z, r):
     return math.hypot(dx, dz)
 
 
-PAD = (-16.6, SHOP_X + 1.95, -5.2, 3.9)
-# Oriented earth pads (cx, cz, yaw, hx, hz) for every building along the curving road.
+PAD = OT.PAD
+# Oriented earth pads (cx, cz, yaw, hx, hz) for the Old Temple and every hamlet building along the curving road.
 PAD_OBBS = [
     ((PAD[0] + PAD[1]) / 2, (PAD[2] + PAD[3]) / 2, 0.0, (PAD[1] - PAD[0]) / 2, (PAD[3] - PAD[2]) / 2),
     *[RS.pad_obb(sp) for sp in RS.SHOPS],
@@ -248,16 +243,6 @@ def ditch_shift(x, z):
     return ((fbm2(side, z, 41, 16.0) - 0.5) * 1.15 + (fbm2(side, z, 42, 6.0) - 0.5) * 0.48) * ends * ditch_calm(x, z)
 
 
-# Rain standing inside the curving road's wheel ruts and potholes: (x, z, rx, rz).
-_PUDDLE_SPECS = [
-    (-1.1, 30.2, 0.9, 1.6), (0.95, 24.4, 0.65, 1.15), (-0.95, 17.5, 1.15, 0.85), (1.3, 9.6, 0.85, 1.4),
-    (-1.5, 2.2, 1.2, 0.9), (0.45, -3.9, 1.45, 1.15), (-0.6, TREE_Z + 2.2, 1.75, 1.0),
-    (1.0, 47.0, 0.85, 1.5), (-1.2, 55.2, 1.15, 0.95), (0.85, 62.5, 1.35, 1.15), (-0.95, 70.8, 0.8, 1.6),
-    (1.25, 78.6, 1.05, 0.95), (-1.15, 86.2, 1.25, 1.2), (0.8, 93.8, 0.95, 1.4), (-0.7, 101.2, 1.35, 1.1),
-    (-0.4, 111.0, 1.55, 1.05), (1.0, 121.5, 1.1, 1.3),
-]
-PUDDLES = [(*road_point(pz, lat), rx, rz) for lat, pz, rx, rz in _PUDDLE_SPECS]
-
 STREAM_Z = (BRIDGE[0] + BRIDGE[1]) / 2
 
 
@@ -325,16 +310,6 @@ def ground_weights(x, z):
     ditch *= 0.45 + 0.55 * np.exp(-((d - 4.05 - shift) / (0.5 + 0.3 * fbm2(side, z, 48, 5.0))) ** 2)
     ditch *= 1 - 0.58 * sstep(0.6, 0.8, fbm2(x, z, 6, 1.1))
     ditch *= 1 - 0.58 * sstep(0.5, 0.68, fbm2(side, z, 45, 7.0)) * sstep(edge + 0.5, edge + 1.3, d)
-    wet = np.zeros_like(d)
-    for px, pz, rx, rz in PUDDLES:
-        near = (np.abs(x - px) < rx * 1.8 + 1.0) & (np.abs(z - pz) < rz * 1.8 + 1.0)
-        if not near.any():
-            continue
-        r = np.hypot((x[near] - px) / (rx * 1.25 + 0.45), (z[near] - pz) / (rz * 1.25 + 0.45))
-        r = r + (fbm2(x[near], z[near], 63, 0.6) - 0.5) * 0.45
-        wet[near] = np.maximum(wet[near], 1 - sstep(0.7, 1.15, r))
-    road = road * (1 - 0.82 * wet)
-    ditch = np.maximum(ditch, 0.82 * wet)
     gz = np.abs(z - gully_z(x)) / gully_width(x)
     gully = (1 - sstep(1.5, 2.9, gz + (fbm2(x, z, 3, 1.5) - 0.5) * 1.0)) * sstep(3.0, 3.7, d)
     ditch = np.maximum(ditch, gully)
@@ -432,8 +407,7 @@ def materials():
                             ("beeswax", (0.72, 0.55, 0.22), 0.5), ("candy_dark", (0.28, 0.12, 0.05), 0.5),
                             ("candy_light", (0.8, 0.72, 0.5), 0.55)]:
         m[key] = plain("M_ep2_road_" + key, col, rough=rough)
-    # The shop's signboard and calendar: the game paints them (ep2Brands.ts).
-    m["shop_sign_face"] = plain("M_ep2_road_shop_sign_face", (0.5, 0.1, 0.07), rough=0.6)
+    # The Old Temple calendar face: the game paints the month on it (ep2Brands.ts).
     m["calendar_face"] = plain("M_ep2_road_shop_calendar_face", (0.85, 0.82, 0.74), rough=0.9)
     # The sign's painted face: the game paints the Khmer and the arrow on it (TempleRoad.ts).
     m["sign_face"] = plain("M_ep2_road_sign_face", (0.06, 0.14, 0.3), rough=0.6)
@@ -499,8 +473,8 @@ def terrain():
             c = me.vertices[loop.vertex_index].co
             uv.data[li].uv = (c.x / GROUND_TILE, c.y / GROUND_TILE)
     bake_ground_mask()
-    # What Sora walks on: a coarser copy where she can go (covers full curved hamlet + forest).
-    cx = np.arange(-38.0, 26.01, 1.0)
+    # What Sora walks on: a coarser copy where she can go (covers full expanded curved hamlet + forest).
+    cx = np.arange(-38.0, 30.01, 1.0)
     cz = np.arange(-44.0, SOUTH_Z + 2.01, 1.0)
     cv = [(float(x), float(z), H(float(x), float(z)) - 0.01) for z in cz for x in cx]
     cf = []
@@ -543,21 +517,21 @@ def curved_wall(name, z0, z1, lateral, step=5.0, h=4.0):
 
 
 HAMLET_Z0 = 43.6
-# South of the bridge the hamlet opens out ±18.5 m either side of the curving centerline.
-sx0, _ = road_point(SOUTH_Z, -19.0)
-sx1, _ = road_point(SOUTH_Z, 19.0)
+# South of the bridge the hamlet opens out ±21.5 m either side of the curving centerline for the expanded shops.
+sx0, _ = road_point(SOUTH_Z, -22.0)
+sx1, _ = road_point(SOUTH_Z, 22.0)
 wall_line("south", sx0, SOUTH_Z, sx1, SOUTH_Z)
-curved_wall("hamlet_west", HAMLET_Z0, SOUTH_Z, -18.5, step=6.0)
-curved_wall("hamlet_east", HAMLET_Z0, SOUTH_Z, 18.5, step=6.0)
-wall_line("bank_west", -19.0, HAMLET_Z0, -3.45, HAMLET_Z0)
-wall_line("bank_east", 3.45, HAMLET_Z0, 19.0, HAMLET_Z0)
+curved_wall("hamlet_west", HAMLET_Z0, SOUTH_Z, -21.5, step=6.0)
+curved_wall("hamlet_east", HAMLET_Z0, SOUTH_Z, 21.5, step=6.0)
+wall_line("bank_west", -22.0, HAMLET_Z0, -3.45, HAMLET_Z0)
+wall_line("bank_east", 3.45, HAMLET_Z0, 22.0, HAMLET_Z0)
 # Forest corridor north of the bridge: curved verges on both sides (with notch for spirit house).
-curved_wall("west_lane", 5.5, HAMLET_Z0, -5.2, step=4.0)
+curved_wall("west_lane", 6.4, HAMLET_Z0, -5.2, step=4.0)
 curved_wall("east_south", 13.5, HAMLET_Z0, 5.5, step=4.0)
 curved_wall("east_spirit", 8.0, 13.5, 7.8, step=3.0)
 curved_wall("east_north", -44.0, 8.0, 5.5, step=5.0)
-wall_line("west_south", -34, 5.5, -5.2, 5.5)
-wall_line("west", -34, WALL_Z, -34, 5.5)
+wall_line("west_south", -34, 6.4, -5.2, 6.4)
+wall_line("west", -34, WALL_Z, -34, 6.4)
 curved_wall("road_north", -44.0, -9.6, -4.8, step=5.0)
 nx0, _ = road_point(-44.0, -5.5)
 nx1, _ = road_point(-44.0, 6.0)
@@ -614,7 +588,7 @@ def in_walk(x, z, pad=0.0):
     lat = abs(float(road_offset(x, z)))
     in_forest = x0 - pad < x < x1 + pad and z0 - pad < z < z1 + pad
     on_road = lat < 5.5 + pad and -9.6 - pad < z < HAMLET_Z0 + pad
-    in_hamlet = lat < 18.5 + pad and HAMLET_Z0 - pad < z < SOUTH_Z + pad
+    in_hamlet = lat < 21.5 + pad and HAMLET_Z0 - pad < z < SOUTH_Z + pad
     return in_forest or on_road or in_hamlet
 
 
@@ -623,7 +597,7 @@ def walk_dist(x, z):
     lat = abs(float(road_offset(x, z)))
     d_forest = rect_dist(x, z, (x0, x1, z0, z1))
     d_road = math.hypot(max(lat - 5.5, 0.0), max(-9.6 - z, 0.0, z - HAMLET_Z0))
-    d_hamlet = math.hypot(max(lat - 18.5, 0.0), max(HAMLET_Z0 - z, 0.0, z - SOUTH_Z))
+    d_hamlet = math.hypot(max(lat - 21.5, 0.0), max(HAMLET_Z0 - z, 0.0, z - SOUTH_Z))
     return min(d_forest, d_road, d_hamlet)
 
 
@@ -631,9 +605,9 @@ def keep_clear(x, z, r):
     lat = abs(float(road_offset(x, z)))
     if lat < 5.8 + r:
         return False                        # the curving road, its ditches and verges, end to end
-    if HAMLET_Z0 - 1.0 < z < SOUTH_Z + 1.0 and lat < 14.8 + r:
-        return False                        # the hamlet's yards (its palms/bananas are set by hand)
-    if pad_dist(x, z) < 1.1 + r:
+    if HAMLET_Z0 - 1.0 < z < SOUTH_Z + 1.0 and lat < 19.2 + r:
+        return False                        # the hamlet's expanded shop yards (its palms/bananas are set by hand)
+    if pad_dist(x, z) < 3.8 + r:
         return False
     if path_dist(x, z) < 2.1 + r:
         return False
@@ -649,12 +623,12 @@ def keep_clear(x, z, r):
 
 
 BANYANS = [
-    # 12 giant strangler figs framing the bends, looming behind the shops and enclosing the road.
+    # 12 giant strangler figs framing the bends, looming behind the expanded shops and old temple.
     (-26.5, WALL_Z + 4.6, 0.6, 1.05, 0, 1.4),            # beside the pagoda's back gate
     (SHRINE_TREE[0], SHRINE_TREE[1], 2.3, 1.12, 0, 1.4),  # the Neak Ta's banyan across the hamlet
-    (*road_point(76.5, -23.0), 4.1, 1.18, 1, 1.4),       # looming behind Sok Heng's Khmer coffin shop
-    (*road_point(63.0, -21.5), 1.4, 1.05, 1, 0.0),       # behind Chheang Ly's incense & candle shop
-    (*road_point(81.5, 22.5), 5.3, 1.12, 1, 0.0),        # behind Meng Hour's offering shop
+    (*road_point(76.5, -25.5), 4.1, 1.18, 1, 1.4),       # looming behind Sok Heng's expanded Khmer coffin shop
+    (*road_point(60.5, -24.5), 1.4, 1.05, 1, 0.0),       # behind Chheang Ly's expanded incense & candle shop
+    (*road_point(84.5, 25.5), 5.3, 1.12, 1, 0.0),        # behind Meng Hour's expanded offering shop
     (*road_point(27.5, -13.5), 1.2, 1.08, 0, 0.0),       # overhanging the dark forest bend (west)
     (*road_point(19.5, 12.2), 5.0, 1.12, 0, 0.0),        # overhanging the dark forest bend (east)
     (*road_point(34.0, 13.8), 2.8, 1.0, 1, 0.0),         # overlooking the bridge stream (east)
@@ -699,7 +673,7 @@ def forest():
     ]
     for z_st, lat in palm_stations:
         x, z = road_point(z_st, lat) if z_st > 4.0 or z_st < -10.0 else (lat, z_st)
-        if keep_clear(x, z, 0.1) or abs(float(road_offset(x, z))) > 6.8:
+        if pad_dist(x, z) > 1.2 and (keep_clear(x, z, 0.1) or abs(float(road_offset(x, z))) > 6.8):
             near = min(path_dist(x, z), pad_dist(x, z), abs(abs(float(road_offset(x, z))) - 5.2))
             plant("sugar_palm", x, z, rng.uniform(0, math.tau), rng.uniform(0.9, 1.18), lod=0 if near < 3.0 else 1,
                   trunk=0.22)
@@ -717,9 +691,9 @@ def forest():
         road_point(104.5, -9.4), road_point(105.5, 9.8), road_point(-16.0, -9.2), road_point(-26.0, 9.0),
     ]
     for x, z in banana_spots:
-        if free(x, z, 1.2) and pad_dist(x, z) > 0.35:
+        if free(x, z, 1.2) and pad_dist(x, z) > 3.6:
             plant("banana_clump", x, z, rng.uniform(0, math.tau), rng.uniform(0.85, 1.15),
-                  lod=0 if pad_dist(x, z) < 3.0 else 1, trunk=0.0)
+                  lod=0 if pad_dist(x, z) < 4.5 else 1, trunk=0.0)
             placed.append((x, z, 1.2))
     # Dense bamboo thickets by the stream gully, dark bends, and behind the hamlet houses.
     bamboo_spots = [
@@ -731,7 +705,7 @@ def forest():
         road_point(-14.0, 10.5), road_point(-21.0, -12.5), road_point(112.0, -11.0), road_point(112.0, 11.0),
     ]
     for x, z in bamboo_spots:
-        if free(x, z, 1.9) and pad_dist(x, z) > 0.6:
+        if free(x, z, 1.9) and pad_dist(x, z) > 4.6:
             plant("bamboo_clump", x, z, rng.uniform(0, math.tau), rng.uniform(0.92, 1.25),
                   lod=0 if walk_dist(x, z) < 7 else (1 if walk_dist(x, z) < 15 else 2), trunk=0.0)
             placed.append((x, z, 1.9))
@@ -762,89 +736,167 @@ def forest():
 trees = forest()
 
 
+def _build_grass_template(name, src_list, target_h, loc, seed, target_tris=850):
+    """Builds one dense multi-layered 2K scanned grass clump template, foot at local z=0,
+    decimated to a crisp ~850-tri budget for 60 FPS thin-instancing (`RoadGrass`)."""
+    pieces = sorted(src_list, key=lambda o: -max(o.dimensions))[:3]
+    if not pieces:
+        return None
+    bm = bmesh.new()
+    trng = np.random.default_rng(seed)
+    for k, src in enumerate(pieces):
+        tmp = bmesh.new()
+        tmp.from_mesh(src.data)
+        co = [v.co for v in tmp.verts]
+        if not co:
+            tmp.free()
+            continue
+        low = Vector((sum(c.x for c in co) / len(co), sum(c.y for c in co) / len(co), min(c.z for c in co)))
+        h = max(c.z for c in co) - low.z
+        a = k * math.tau / len(pieces) + float(trng.uniform(-0.35, 0.35))
+        off = Vector((math.cos(a), math.sin(a), 0.0)) * (0.085 if k else 0.0)
+        sc = (target_h * float(trng.uniform(0.90, 1.12))) / max(h, 0.05)
+        bmesh.ops.transform(
+            tmp,
+            verts=tmp.verts,
+            matrix=Matrix.Translation(off) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Scale(sc, 4) @ Matrix.Translation(-low),
+        )
+        me2 = bpy.data.meshes.new(f"tmp_{name}_{k}")
+        tmp.to_mesh(me2)
+        tmp.free()
+        bm.from_mesh(me2)
+        bpy.data.meshes.remove(me2)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    for mt in pieces[0].data.materials:
+        me.materials.append(mt)
+    obj = bpy.data.objects.new(name, me)
+    AREA.objects.link(obj)
+    # Trim excess micro-triangles while preserving the full 2K alpha-cutout blade silhouette for 60 FPS!
+    tris = sum(len(p.vertices) - 2 for p in me.polygons)
+    if tris > target_tris * 1.15:
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        mod = obj.modifiers.new("grass_lod", "DECIMATE")
+        mod.ratio = max(0.28, target_tris / max(1, tris))
+        mod.use_collapse_triangulate = True
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    obj.location = loc
+    return obj
+
+
 def understory():
-    """Thick tropical ferns, aroids, shrubs, decaying bark, logs, boulders and shoulder grass."""
+    """Thick 2K tropical ferns, aroids, shrubs, dense multi-species roadside grass & wild herbs,
+    and deep-forest litter (ZERO stick branches, rocks, or debris on or beside the road)."""
     under = {
-        "fern": VN.poly_haven("fern_02"), "shrub": VN.poly_haven("shrub_02") + VN.poly_haven("shrub_03") + VN.poly_haven("shrub_04"),
-        "anthurium": VN.poly_haven("anthurium_botany_01"), "calathea": VN.poly_haven("calathea_orbifolia_01"),
-        "nettle": VN.poly_haven("nettle_plant"), "weed": VN.poly_haven("weed_plant_02"),
+        "fern": VN.poly_haven("fern_02"),
+        "shrub": VN.poly_haven("shrub_03") + VN.poly_haven("shrub_04") + VN.poly_haven("shrub_sorrel_01"),
+        "anthurium": VN.poly_haven("anthurium_botany_01"),
+        "calathea": VN.poly_haven("calathea_orbifolia_01"),
+        "nettle": VN.poly_haven("nettle_plant"),
+        "weed": VN.poly_haven("weed_plant_02"),
     }
     litter = {
-        "bark": VN.poly_haven("bark_debris_01"), "branch": VN.poly_haven("dry_branches_medium_01"),
-        "root": VN.poly_haven("single_root"), "stump": VN.poly_haven("tree_stump_01") + VN.poly_haven("tree_stump_02"),
+        "bark": VN.poly_haven("bark_debris_01"),
+        "root": VN.poly_haven("single_root"),
+        "stump": VN.poly_haven("tree_stump_01") + VN.poly_haven("tree_stump_02"),
         "log": VN.poly_haven("dead_tree_trunk") + VN.poly_haven("dead_tree_trunk_02"),
     }
-    boulders = VN.poly_haven("boulder_01")
+    grass_m1 = VN.poly_haven("grass_medium_01")
+    grass_m2 = VN.poly_haven("grass_medium_02")
+    grass_berm = VN.poly_haven("grass_bermuda_01")
+    wild_herbs = VN.poly_haven("dandelion_01") + VN.poly_haven("celandine_01")
     VN.unify_palette()
     swapped_2k = VN.use_2k_maps()
-    print(f"[ep2_area_road] upgraded {swapped_2k} Poly Haven plant/bark maps to 2K", flush=True)
+    print(f"[ep2_area_road] upgraded {swapped_2k} Poly Haven plant/grass/bark maps to 2K", flush=True)
+
+    # Export TWO 2K photogrammetry grass clump templates for runtime `RoadGrass` thin-instancing!
+    _build_grass_template("tpl_ep2_grass_tall", grass_m1, 0.94, (-60.0, -60.0, -60.0), 624810)
+    _build_grass_template("tpl_ep2_grass_low", grass_m2, 0.50, (-64.0, -60.0, -60.0), 624811)
+
     counts = {"under": 0, "litter": 0}
-    for _ in range(52000):
-        if counts["under"] >= 1450:
+    for _ in range(56000):
+        if counts["under"] >= 1650:
             break
         x, z = rng.uniform(-46, 36), rng.uniform(-52, 122)
         wd = walk_dist(x, z)
         lat = abs(float(road_offset(x, z)))
-        if wd > 12 or path_dist(x, z) < 1.35 or pad_dist(x, z) < 0.7 or lat < 4.75:
+        if wd > 12 or path_dist(x, z) < 1.35 or pad_dist(x, z) < 1.8 or lat < 4.65:
             continue
         if math.hypot(x - SPIRIT[0], z - SPIRIT[1]) < 1.35 or (abs(z - WALL_Z) < 0.8 and x < -4):
             continue
         kind = str(rng.choice(["fern", "fern", "fern", "shrub", "anthurium", "calathea", "nettle", "weed", "fern"]))
         src = under[kind][int(rng.integers(len(under[kind])))]
-        o = VN.put(AREA, src, x, z, ground, rng.uniform(0, math.tau), rng.uniform(0.85, 1.55))
+        o = VN.put(AREA, src, x, z, ground, rng.uniform(0, math.tau), rng.uniform(0.90, 1.62))
         o.name = f"undergrowth_{kind}_{counts['under']}"
         counts["under"] += 1
-    for _ in range(45000):
-        if counts["litter"] >= 1050:
+    # Forest-floor stumps/logs/bark kept strictly deep inside the jungle (lat >= 9.5 m, ZERO near road!)
+    for _ in range(30000):
+        if counts["litter"] >= 480:
             break
         x, z = rng.uniform(-46, 36), rng.uniform(-52, 122)
         wd = walk_dist(x, z)
         lat = abs(float(road_offset(x, z)))
-        if wd > 10 or path_dist(x, z) < 0.95 or pad_dist(x, z) < 0.4 or lat < 2.95:
+        if wd > 10 or path_dist(x, z) < 2.2 or pad_dist(x, z) < 2.4 or lat < 9.5:
             continue
-        kind = str(rng.choice(["bark", "bark", "branch", "branch", "root", "stump", "log"],
-                              p=[.24, .2, .2, .15, .11, .05, .05]))
-        if kind in ("log", "stump") and (path_dist(x, z) < 3.2 or lat < 6.0):
-            kind = "bark"
+        kind = str(rng.choice(["bark", "root", "stump", "log"], p=[0.44, 0.24, 0.16, 0.16]))
         src = litter[kind][int(rng.integers(len(litter[kind])))]
-        VN.put(AREA, src, x, z, ground, rng.uniform(0, math.tau), rng.uniform(0.8, 1.38),
+        VN.put(AREA, src, x, z, ground, rng.uniform(0, math.tau), rng.uniform(0.85, 1.35),
                sink=0.08 if kind in ("log", "stump") else 0.03)
         counts["litter"] += 1
-    # Scattered laterite boulders & ditch stones along the curving verges and stream gully!
-    if boulders:
-        stones = 0
-        for _ in range(4000):
-            if stones >= 65:
-                break
-            z = float(rng.uniform(-40.0, 114.0))
-            side = -1 if rng.random() < 0.5 else 1
-            x, z = road_point(z, side * float(rng.uniform(3.2, 6.2)))
-            if pad_dist(x, z) < 0.7 or abs(z - STREAM_Z) < 2.2:
-                continue
-            VN.put(AREA, boulders[stones % len(boulders)], x, z, ground,
-                   rng.uniform(0, math.tau), rng.uniform(0.22, 0.52), sink=0.08)
-            stones += 1
-        counts["stones"] = stones
-    # Dense shoulder grass along the curving road edges and ditches!
-    grass = VN.poly_haven("grass_medium_01") + VN.poly_haven("grass_medium_02")
+
+    # Thick multi-species 2K roadside grass carpeting BOTH curving road edges & grassy banks!
+    low_grass = grass_m2 + grass_berm
+    tall_grass = grass_m1 + grass_m2
     n = 0
-    for _ in range(30000):
-        if n >= 1100:
+    for _ in range(60000):
+        if n >= 2400:
             break
-        z = float(rng.uniform(-16.0, 130.0))
-        lat_raw = float(rng.uniform(-7.8, 7.8))
+        z = float(rng.uniform(-36.0, 128.0))
+        lat_raw = float(rng.uniform(-8.2, 8.2))
         x, z = road_point(z, lat_raw)
         d = abs(lat_raw)
         dd = d - float(ditch_shift(x, z))
-        if not (2.95 < dd < 6.6) or (3.65 < dd < 4.45) or abs(z - STREAM_Z) < 2.4:
+        if not (2.82 < dd < 7.2) or abs(z - STREAM_Z) < 2.6:
             continue
-        if pad_dist(x, z) < 0.55 or math.hypot(x - SPIRIT[0], z - SPIRIT[1]) < 1.1:
+        if pad_dist(x, z) < 0.72 or math.hypot(x - SPIRIT[0], z - SPIRIT[1]) < 1.2:
             continue
-        if seg_dist(x, z, (SHOP_X + 1.9, SHOP_Z - 0.35), (-2.9, SHOP_Z - 0.35)) < 1.0:
+        if seg_dist(x, z, (-3.6, OT.ZC), (-2.4, OT.ZC)) < 1.8:
             continue
-        VN.put(AREA, grass[int(rng.integers(len(grass)))], x, z, ground, rng.uniform(0, math.tau), rng.uniform(0.75, 1.35))
+        # Lower creeping grass right against the red laterite shoulder; tall lush clumps farther out!
+        if dd < 3.85:
+            pool = low_grass
+            sc = float(rng.uniform(0.75, 1.25))
+        else:
+            pool = tall_grass
+            sc = float(rng.uniform(0.95, 1.65))
+        VN.put(AREA, pool[int(rng.integers(len(pool)))], x, z, ground, rng.uniform(0, math.tau), sc, sink=0.025)
         n += 1
     counts["grass"] = n
+
+    # Wild tropical roadside herbs (`dandelion_01`, `celandine_01`) woven naturally into the grass banks!
+    herbs = 0
+    if wild_herbs:
+        for _ in range(12000):
+            if herbs >= 320:
+                break
+            z = float(rng.uniform(-32.0, 120.0))
+            lat_raw = float(rng.uniform(-7.2, 7.2))
+            x, z = road_point(z, lat_raw)
+            d = abs(lat_raw)
+            dd = d - float(ditch_shift(x, z))
+            if not (3.15 < dd < 6.8) or abs(z - STREAM_Z) < 2.8:
+                continue
+            if pad_dist(x, z) < 0.85 or math.hypot(x - SPIRIT[0], z - SPIRIT[1]) < 1.3:
+                continue
+            if seg_dist(x, z, (-3.6, OT.ZC), (-2.4, OT.ZC)) < 2.0:
+                continue
+            VN.put(AREA, wild_herbs[int(rng.integers(len(wild_herbs)))], x, z, ground,
+                   rng.uniform(0, math.tau), rng.uniform(0.95, 1.55), sink=0.02)
+            herbs += 1
+    counts["herbs"] = herbs
     return counts
 
 
@@ -859,10 +911,6 @@ def fallen_tree():
     o["foot"] = [-6.8, 0.62, TREE_Z]
     plate = W.disc("fallen_root_plate", (-7.55, TREE_Z, 1.1), 1.45, 0.38, m["bank"], axis="x")
     W.jitter(plate, 0.12, rng)
-    branch = VN.poly_haven("dry_branches_medium_01")
-    for k in range(12):
-        x, z = rng.uniform(-3.2, 7.2), TREE_Z + rng.uniform(-2.8, 2.8)
-        VN.put(AREA, branch[k % len(branch)], x, z, ground, rng.uniform(0, math.tau), rng.uniform(0.9, 1.45))
 
 
 POLE_PINS = []       # each pole's middle insulator, for the service drops
@@ -963,26 +1011,6 @@ def power_line():
 fallen_tree()
 power_line()
 
-
-def puddles():
-    """Rain standing in the road's ruts and potholes, each shore a few slow lobes (not a jitter
-    at every corner), in its collar of wet mud (ground_weights)."""
-    for k, (x, z, rx, rz) in enumerate(PUDDLES):
-        for _ in range(18):                 # the random draws the shared puddle once made, so
-            rng.uniform(0, 6)               # everything placed after keeps its place
-            rng.normal(0, 0.05)
-        ph = np.random.default_rng(6100 + k).uniform(0, math.tau, 3)
-        segs, y = 36, H(x, z) + 0.006
-        verts = [(x, z, y)]
-        for j in range(segs):
-            a = j * math.tau / segs
-            w = 0.9 + 0.14 * math.sin(2 * a + ph[0]) + 0.08 * math.sin(3 * a + ph[1]) + 0.04 * math.sin(5 * a + ph[2])
-            verts.append((x + rx * w * math.cos(a), z + rz * w * math.sin(a), y))
-        mesh_object(f"road_puddle_{k}", AREA, verts, [(0, 1 + j, 1 + (j + 1) % segs) for j in range(segs)], m["water"])
-
-
-puddles()
-
 # ------------------------------------------------------------------ the sign and the spirit house
 
 
@@ -1030,601 +1058,9 @@ def spirit_house():
 road_sign()
 spirit_house()
 
-# ------------------------------------------------------------------ Ta Saing's shop
+# ------------------------------------------------------------------ Preah Vihear Chas (the abandoned forest temple)
 
-
-SHOP_F = FILL + 0.45                    # its floor, raised on laterite blocks above the pad
-SHOP_XB = -10.62                        # its back wall (the front wall is SHOP_X)
-SHOP_XV = -5.25                         # the veranda's road edge
-SHOP_ZN, SHOP_ZS = SHOP_Z - SHOP_HW, SHOP_Z + SHOP_HW
-SHOP_ROOF = (-11.0, -4.95, SHOP_ZN - 0.4, SHOP_ZS + 0.4, 3.1, 4.3)   # x0, x1, z0, z1, eave, ridge
-SHOP_DOOR = (SHOP_Z - 0.45, SHOP_Z + 0.45)                          # the gap where boards are out
-SHOP_STEPS = (SHOP_Z - 0.65, SHOP_Z + 0.65)
-SHOP_TIERS = (0.12, 0.56, 1.0, 1.44, 1.88)                          # shelf board tops above the floor
-
-
-def roof_y(x):
-    """The underside of the shop's tin at x (the ridge runs along the road)."""
-    x0, x1, _z0, _z1, eave, ridge = SHOP_ROOF
-    xc = (x0 + x1) / 2
-    return ridge - (ridge - eave) * abs(x - xc) / (xc - x0)
-
-
-def slat_wall(name, fixed, s0, s1, along_x, top, mat, openings=(), inside=1, width=0.22, thick=0.025):
-    """Vertical boards on the line `fixed` from s0 to s1, each cut square under the roof
-    (`top(s)`), gapped round `openings` (o0, o1, h0, h1 above the floor), with a sill girt and a
-    wall plate across the inside face (`inside`: +1 or -1 along the wall's normal)."""
-    f = SHOP_F
-    n = max(1, int((s1 - s0) / width))
-    w = (s1 - s0) / n
-    for k in range(n):
-        c0, c1 = s0 + k * w + 0.004, s0 + (k + 1) * w - 0.004
-        mid = (c0 + c1) / 2
-        t0, t1 = top(c0) - 0.03 - f, top(c1) - 0.03 - f
-        spans = [(0.0, min(t0, t1))]
-        for o0, o1, h0, h1 in openings:
-            if o0 < mid < o1:
-                spans = [sp for p0, p1 in spans for sp in ((p0, min(p1, h0)), (max(p0, h1), p1)) if sp[1] - sp[0] > 0.02]
-        for p0, p1 in spans:
-            if abs(t0 - t1) > 0.004 and abs(p1 - min(t0, t1)) < 1e-6:
-                # The board under the roof, its head cut to the slope of the tin.
-                slanted_board(name, fixed, c0, c1, along_x, f + p0, f + t0, f + t1, mat, thick)
-            elif along_x:
-                box(name, AREA, c0, c1, fixed - thick / 2, fixed + thick / 2, f + p0, f + p1, mat, edge=0.003)
-            else:
-                box(name, AREA, fixed - thick / 2, fixed + thick / 2, c0, c1, f + p0, f + p1, mat, edge=0.003)
-    g0, g1 = fixed + inside * thick / 2, fixed + inside * (thick / 2 + 0.045)
-    g0, g1 = min(g0, g1), max(g0, g1)
-    for h0, h1 in ((0.0, 0.09), (2.28, 2.38)):
-        if along_x:
-            box(name + "_girt", AREA, s0, s1, g0, g1, f + h0, f + h1, m["teak"], edge=0.005)
-        else:
-            box(name + "_girt", AREA, g0, g1, s0, s1, f + h0, f + h1, m["teak"], edge=0.005)
-    for o0, o1, h0, h1 in openings:
-        for s in (o0, o1):
-            if along_x:
-                box(name + "_jamb", AREA, s - 0.035, s + 0.035, fixed - 0.04, fixed + 0.04, f + h0, f + h1, m["teak"], edge=0.004)
-            else:
-                box(name + "_jamb", AREA, fixed - 0.04, fixed + 0.04, s - 0.035, s + 0.035, f + h0, f + h1, m["teak"], edge=0.004)
-        for a, b in ((h0 - 0.05, h0), (h1, h1 + 0.05)):
-            if along_x:
-                box(name + "_head", AREA, o0 - 0.05, o1 + 0.05, fixed - 0.045, fixed + 0.045, f + a, f + b, m["teak"], edge=0.004)
-            else:
-                box(name + "_head", AREA, fixed - 0.045, fixed + 0.045, o0 - 0.05, o1 + 0.05, f + a, f + b, m["teak"], edge=0.004)
-
-
-def slanted_board(name, fixed, c0, c1, along_x, y0, top0, top1, mat, thick):
-    """One wall board from y0 up to a head sloping from top0 (at c0) to top1 (at c1)."""
-    h = thick / 2
-    pts = []
-    for n in (-h, h):
-        for c, t in ((c0, y0), (c1, y0), (c1, top1), (c0, top0)):
-            pts.append((c, fixed + n, t) if along_x else (fixed + n, c, t))
-    faces = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
-    if not along_x:     # the same corners wound the other way round, so every face looks out
-        faces = [tuple(reversed(fc)) for fc in faces]
-    return mesh_object(name, AREA, pts, faces, mat)
-
-
-def footprint(o):
-    """World bounds (x0, x1, z0, z1, y0, y1) of an imported model or scan."""
-    bpy.context.view_layer.update()
-    objs = [o] if o.type == "MESH" else []
-    objs += [c for c in o.children_recursive if c.type == "MESH"]
-    pts = [c.matrix_world @ Vector(v) for c in objs for v in c.bound_box]
-    xs, zs, ys = [p.x for p in pts], [p.y for p in pts], [p.z for p in pts]
-    return min(xs), max(xs), min(zs), max(zs), min(ys), max(ys)
-
-
-def lengthwise_z(o):
-    """Turns a model a quarter about its own base if its long side is not along z."""
-    x0, x1, z0, z1, _y0, _y1 = footprint(o)
-    if x1 - x0 > z1 - z0:
-        o.rotation_euler.z += math.pi / 2
-        bpy.context.view_layer.update()
-    return o
-
-
-def shop_frame():
-    """Laterite blocks on the pad, bearers and joists, the plank floor and the veranda."""
-    f = SHOP_F
-    xs = (SHOP_XB + 0.08, -9.4, -8.25, SHOP_X, -6.2, -5.33)
-    zs = (SHOP_ZN + 0.1, -1.4, 0.6, SHOP_ZS - 0.1)
-    for x in xs:
-        for z in zs:
-            box("shop_footing", AREA, x - 0.17, x + 0.17, z - 0.17, z + 0.17, FILL - 0.12, f - 0.32, m["laterite"], edge=0.02)
-        box("shop_bearer", AREA, x - 0.065, x + 0.065, SHOP_ZN, SHOP_ZS, f - 0.32, f - 0.2, m["teak"], edge=0.008)
-    for z in np.linspace(SHOP_ZN + 0.05, SHOP_ZS - 0.05, 11):
-        box("shop_joist", AREA, SHOP_XB, SHOP_XV, z - 0.035, z + 0.035, f - 0.2, f - 0.04, m["teak"], edge=0.006)
-    W.deck("shop_floor", SHOP_XB, SHOP_X, SHOP_ZN, SHOP_ZS, f - 0.04, f, m["floorboards"], along_x=True)
-    W.deck("shop_veranda", SHOP_X, SHOP_XV, SHOP_ZN, SHOP_ZS, f - 0.04, f - 0.004, m["planks"], along_x=False)
-    collider("shop_floor", AREA, SHOP_XB, SHOP_XV, SHOP_ZN, SHOP_ZS, f - 0.3, f, "teak")
-
-
-def shop_walls():
-    """Board walls under the tin, closed shutters south, the front of removable boards."""
-    f = SHOP_F
-    xb, xf, zn, zs = SHOP_XB, SHOP_X, SHOP_ZN, SHOP_ZS
-    win = (-10.2, -9.45, 0.95, 1.8)
-    slat_wall("shop_wall_back", xb, zn, zs, False, lambda s: roof_y(xb), m["boards"], inside=1)
-    slat_wall("shop_wall_n", zn, xb, xf, True, roof_y, m["boards"], inside=1)
-    slat_wall("shop_wall_s", zs, xb, xf, True, roof_y, m["boards"], openings=[win], inside=-1)
-    # The south window's leaves, pulled to but not barred: a crack of night between them.
-    W.shutters("shop_shutter_s", (zs + 0.03, win[0], win[1]), f + win[2], f + win[3], m["planks"], axis="x", open_deg=7, out=1)
-    box("shop_window_bar", AREA, win[0] + 0.02, win[1] - 0.02, zs - 0.05, zs - 0.02, f + 1.3, f + 1.36, m["teak"], edge=0.004)
-    for x, z in ((xb, zn), (xb, zs), (xf, zn), (xf, zs)):
-        box("shop_corner_post", AREA, x - 0.06, x + 0.06, z - 0.06, z + 0.06, f - 0.32, roof_y(x) - 0.03, m["teak"], edge=0.01)
-    # The ridge beam, carried on the gable boards.
-    xc = (SHOP_ROOF[0] + SHOP_ROOF[1]) / 2
-    box("shop_ridge_beam", AREA, xc - 0.06, xc + 0.06, SHOP_ROOF[2], SHOP_ROOF[3], SHOP_ROOF[5] - 0.26, SHOP_ROOF[5] - 0.12,
-        m["teak"], edge=0.01)
-    # The front: numbered boards dropped into a channel, the two by the door taken out.
-    d0, d1 = SHOP_DOOR
-    box("shop_front_channel", AREA, xf - 0.045, xf + 0.045, zn, zs, f, f + 0.025, m["teak"], edge=0.004)
-    box("shop_front_head", AREA, xf - 0.06, xf + 0.06, zn, zs, f + 2.28, f + 2.42, m["teak"], edge=0.008)
-    for z in (d0 - 0.05, d1 + 0.05):
-        box("shop_door_post", AREA, xf - 0.05, xf + 0.05, z - 0.05, z + 0.05, f, f + 2.28, m["teak"], edge=0.008)
-    for a, b in ((zn + 0.06, d0 - 0.1), (d1 + 0.1, zs - 0.06)):
-        n = max(1, round((b - a) / 0.24))
-        w = (b - a) / n
-        for k in range(n):
-            box("shop_front_board", AREA, xf - 0.015, xf + 0.015, a + k * w + 0.003, a + (k + 1) * w - 0.003,
-                f + 0.025, f + 2.28, m["planks"], edge=0.004)
-    top = roof_y(xf) - 0.04
-    y = f + 2.42
-    while y < top - 0.02:
-        box("shop_front_frieze", AREA, xf - 0.0125, xf + 0.0125, zn, zs, y + 0.003, min(y + 0.18, top) - 0.003, m["boards"],
-            edge=0.003)
-        y += 0.18
-    # Three of the boards, lifted out and stood against the front.
-    # (Each is tipped about its own centre: its foot on the veranda, its head on the front.)
-    h, th = 2.25, 0.015
-    for k, z in enumerate((d0 - 0.62, d0 - 0.9, d0 - 1.18)):
-        lean = -0.12 - 0.02 * k
-        c, sn = math.cos(lean), abs(math.sin(lean))
-        cx = xf + 0.015 + 0.015 * k + th * c + h / 2 * sn
-        cy = f + h / 2 * c + th * sn + 0.001
-        box(f"shop_front_board_out_{k}", AREA, cx - th, cx + th, z - 0.118, z + 0.118, cy - h / 2, cy + h / 2, m["planks"],
-            tilt=(0, lean, 0), edge=0.004)
-    # The hasp on the door post, the padlock hung open on its staple.
-    pz = d0 - 0.05
-    box("shop_hasp", AREA, xf + 0.05, xf + 0.058, pz - 0.03, pz + 0.03, f + 1.04, f + 1.2, m["iron"], edge=0.002)
-    tube("shop_hasp_staple", AREA, [(xf + 0.058, pz - 0.012, f + 1.08), (xf + 0.075, pz - 0.012, f + 1.08),
-                                    (xf + 0.075, pz + 0.012, f + 1.08), (xf + 0.058, pz + 0.012, f + 1.08)], 0.003, m["iron"], sides=5)
-    tube("shop_padlock_hung_shackle", AREA, [(xf + 0.075, pz, f + 1.08), (xf + 0.075, pz - 0.018, f + 1.07),
-                                             (xf + 0.075, pz - 0.02, f + 1.04)], 0.004, m["steel"], sides=6)
-    box("shop_padlock_hung", AREA, xf + 0.064, xf + 0.086, pz - 0.045, pz + 0.0, f + 0.985, f + 1.045, m["brass"], edge=0.004)
-    # What she walks into.
-    t = 0.07
-    collider("shop_wall_back", AREA, xb - t, xb + t, zn - t, zs + t, f - 0.1, f + 3.0, "teak")
-    collider("shop_wall_n", AREA, xb, xf, zn - t, zn + t, f - 0.1, f + 3.0, "teak")
-    collider("shop_wall_s", AREA, xb, xf, zs - t, zs + t, f - 0.1, f + 3.0, "teak")
-    collider("shop_front_n", AREA, xf - t, xf + t, zn, d0, f - 0.1, f + 3.0, "teak")
-    collider("shop_front_s", AREA, xf - t, xf + t, d1, zs, f - 0.1, f + 3.0, "teak")
-    collider("shop_front_head", AREA, xf - t, xf + t, d0, d1, f + 2.28, f + 3.0, "teak")
-    collider("shop_front_boards_out", AREA, xf, xf + 0.38, d0 - 1.32, d0 - 0.48, f, f + 2.2, "teak")
-
-
-def shop_veranda():
-    """Posts and a rail on the road side, steps down to the verge, a bench and a water jar."""
-    f = SHOP_F
-    xf, xv, zn, zs = SHOP_X, SHOP_XV, SHOP_ZN, SHOP_ZS
-    px = -5.33
-    s0, s1 = SHOP_STEPS
-    beam = 2.98
-    posts = (zn + 0.06, s0 - 0.12, s1 + 0.12, zs - 0.06)
-    for z in posts:
-        box("shop_veranda_post", AREA, px - 0.06, px + 0.06, z - 0.06, z + 0.06, f - 0.32, beam - 0.12, m["teak"], edge=0.01)
-        collider("shop_veranda_post", AREA, px - 0.07, px + 0.07, z - 0.07, z + 0.07, f, beam, "teak")
-    box("shop_veranda_beam", AREA, px - 0.06, px + 0.06, SHOP_ROOF[2] + 0.1, SHOP_ROOF[3] - 0.1, beam - 0.12, beam,
-        m["teak"], edge=0.008)
-
-    def rail(name, a, b, along_x, fixed):
-        """A top and bottom rail with flat balusters between (a..b along x or z)."""
-        for h0, h1 in ((0.08, 0.13), (0.86, 0.92)):
-            if along_x:
-                box(name, AREA, a, b, fixed - 0.025, fixed + 0.025, f + h0, f + h1, m["teak"], edge=0.005)
-            else:
-                box(name, AREA, fixed - 0.025, fixed + 0.025, a, b, f + h0, f + h1, m["teak"], edge=0.005)
-        n = max(1, int((b - a) / 0.15))
-        for k in range(n):
-            c = a + (k + 0.5) * (b - a) / n
-            if along_x:
-                box(name + "_baluster", AREA, c - 0.03, c + 0.03, fixed - 0.01, fixed + 0.01, f + 0.13, f + 0.86, m["planks"], edge=0.002)
-            else:
-                box(name + "_baluster", AREA, fixed - 0.01, fixed + 0.01, c - 0.03, c + 0.03, f + 0.13, f + 0.86, m["planks"], edge=0.002)
-        if along_x:
-            collider(name, AREA, a, b, fixed - 0.05, fixed + 0.05, f, f + 1.0, "teak")
-        else:
-            collider(name, AREA, fixed - 0.05, fixed + 0.05, a, b, f, f + 1.0, "teak")
-
-    rail("shop_rail_front", posts[0] + 0.06, posts[1] - 0.06, False, px)
-    rail("shop_rail_front", posts[2] + 0.06, posts[3] - 0.06, False, px)
-    rail("shop_rail_side", xf + 0.06, px - 0.06, True, zn + 0.06)
-    rail("shop_rail_side", xf + 0.06, px - 0.06, True, zs - 0.06)
-    # Two treads on stringers down to the verge, worn hollow in the middle.
-    foot = -4.56
-    gy = min(H(foot, s0), H(foot, s1)) - 0.03
-    for z in (s0 + 0.04, s1 - 0.04):
-        tube("shop_step_stringer", AREA, [(foot, z, gy), (xv - 0.02, z, f - 0.06)], 0.045, m["teak"], sides=4)
-    for x0, x1, top in ((-4.95, -4.66, gy + 0.18), (xv, -4.95, gy + 0.18 + (f - gy - 0.18) / 2)):
-        box("shop_step_tread", AREA, x0, x1, s0, s1, top - 0.04, top, m["planks"], edge=0.005)
-    ramp = mesh_object_ramp("col_shop_steps_ramp", (foot + 0.02, gy + 0.03), (xv, f + 0.005), s0, s1)
-    ramp["surface"] = "teak"
-    # The bench along the front, a clay jar of drinking water and its coconut-shell dipper.
-    bench = lengthwise_z(W.model("painted_wooden_bench", xf + 0.3, s1 + 1.0, f, 0, name="shop_bench"))
-    bx0, bx1, bz0, bz1, _by0, by1 = footprint(bench)
-    print(f"[shop] bench {bx1 - bx0:.2f} x {bz1 - bz0:.2f} x {by1 - f:.2f} m", flush=True)
-    room = (zs - 0.14) - (s1 + 0.25)
-    if bz1 - bz0 > room:
-        bench.scale = tuple(v * room / (bz1 - bz0) for v in bench.scale)
-        bpy.context.view_layer.update()
-        bx0, bx1, bz0, bz1, by0, by1 = footprint(bench)
-        bench.location.z += f - by0
-    bench.location.x += (xf + 0.04) - bx0
-    bench.location.y += (s1 + 0.25) - bz0
-    bx0, bx1, bz0, bz1, _by0, by1 = footprint(bench)
-    collider("shop_bench", AREA, bx0, bx1, bz0, bz1, f, by1, "teak")
-    jar = W.put_scan("water_jar", xf + 0.42, zn + 0.42, f, 0.7, 0.62, "shop_water_jar")
-    jx0, jx1, jz0, jz1, _jy0, jy1 = footprint(jar)
-    collider("shop_water_jar", AREA, jx0, jx1, jz0, jz1, f, jy1, "stone")
-    # Architectural veranda finish matching Episode 1's shophouses: 45-deg timber knee braces,
-    # galvanized rain gutter + downspout, hanging green enamel veranda lamp, crates & oil tins!
-    for pz in (posts[0], posts[-1]):
-        tube("shop_veranda_brace", AREA, [(px, pz, beam - 0.56), (px - 0.54, pz, beam - 0.08)], 0.038, m["teak"], sides=4)
-        dz_in = 0.48 if pz == posts[0] else -0.48
-        tube("shop_veranda_brace_s", AREA, [(px, pz, beam - 0.52), (px, pz + dz_in, beam - 0.08)], 0.036, m["teak"], sides=4)
-    # Galvanized rain gutter along front veranda eave + vertical downspout into the Martaban water jar!
-    gx = SHOP_ROOF[1] + 0.02
-    gy = SHOP_ROOF[4] - 0.03
-    tube("shop_rain_gutter", AREA, [(gx, SHOP_ROOF[2] + 0.06, gy), (gx, SHOP_ROOF[3] - 0.06, gy)], 0.042, m["iron"], sides=8)
-    tube("shop_downspout", AREA, [(gx, zn + 0.36, gy), (xf + 0.55, zn + 0.36, f + 0.72), (xf + 0.45, zn + 0.40, f + 0.56)], 0.026, m["iron"], sides=8)
-    # Hanging industrial enamel veranda lamp + practical dim porch & interior shrine lights
-    W.model("hanging_industrial_lamp", (xf + px) * 0.5, SHOP_Z, beam - 0.34, 0, name="shop_veranda_lamp", height=0.28)
-    W.model("wooden_crate_01", xf + 0.46, zn + 1.15, f, 12, name="shop_veranda_crate", height=0.38)
-    W.model("wicker_basket_01", xf + 0.48, zn + 1.15, f + 0.38, -22, name="shop_veranda_basket", height=0.22)
-    W.model("oil_tin", xf + 0.52, zs - 0.38, f, 28, name="shop_veranda_oil_tin", height=0.30)
-    W.model("wooden_stool_01", px - 0.34, zn + 0.92, f, -18, name="shop_veranda_stool", height=0.44)
-    empty("light_flame_tasaing_porch", AREA, ((xf + px) * 0.5, SHOP_Z, beam - 0.48), radius=5.4, intensity=1.15)
-    empty("light_flame_tasaing_shrine", AREA, (SHOP_XB + 0.45, 1.92, f + 1.72), radius=5.2, intensity=1.35)
-
-
-def mesh_object_ramp(name, bottom, top, z0, z1):
-    """An invisible walking ramp from (x, y) `bottom` to `top`, z0..z1 wide."""
-    (xb, yb), (xt, yt) = bottom, top
-    o = mesh_object(name, AREA, [(xb, z0, yb), (xt, z0, yt), (xt, z1, yt), (xb, z1, yb)], [(0, 3, 2, 1)])
-    o.hide_render = True
-    return o
-
-
-def shelf_unit(name, x0, x1, z0, z1, along_x, uprights):
-    """Plank shelves on square uprights, standing on the floor against a wall."""
-    f = SHOP_F
-    top = SHOP_TIERS[-1] + 0.04
-    for u in uprights:
-        if along_x:
-            box(name + "_upright", AREA, u - 0.022, u + 0.022, z0, z1, f, f + top, m["teak"], edge=0.004)
-        else:
-            box(name + "_upright", AREA, x0, x1, u - 0.022, u + 0.022, f, f + top, m["teak"], edge=0.004)
-    for h in SHOP_TIERS:
-        box(name + "_board", AREA, x0, x1, z0, z1, f + h - 0.025, f + h, m["planks"], edge=0.003)
-    collider(name, AREA, x0, x1, z0, z1, f, f + top, "teak")
-
-
-def incense_bundles(name, x, z, y, n_low=4, along="z", length=0.34):
-    """Bundles of incense sticks lying stacked, each bound with a red paper band."""
-    r = 0.026
-    rows = [(k, 0) for k in range(n_low)] + [(k + 0.5, 1) for k in range(n_low - 1)]
-    for i, (k, row) in enumerate(rows):
-        cx = x + (k - (n_low - 1) / 2) * 2 * r
-        cy = y + r + row * r * math.sqrt(3)
-        a, b = (z - length / 2, z + length / 2)
-        if along == "z":
-            tube(name, AREA, [(cx, a, cy), (cx, b, cy)], r, m["incense"], sides=10)
-            tube(name + "_band", AREA, [(cx, z - 0.03, cy), (cx, z + 0.03, cy)], r + 0.0015, m["thread_red"], sides=10)
-        else:
-            tube(name, AREA, [(a, cx, cy), (b, cx, cy)], r, m["incense"], sides=10)
-            tube(name + "_band", AREA, [(z - 0.03, cx, cy), (z + 0.03, cx, cy)], r + 0.0015, m["thread_red"], sides=10)
-
-
-def candle_bundle(name, x, z, y, h=0.24):
-    """Seven beeswax candles stood together, tied round with red thread."""
-    r = 0.011
-    for k in range(7):
-        a = k * math.tau / 6
-        cx, cz = (x, z) if k == 6 else (x + 2 * r * math.cos(a), z + 2 * r * math.sin(a))
-        cylinder(name, AREA, cx, cz, y, y + h - 0.004 * (k % 3), r, m["beeswax"], verts=10)
-        cylinder(name + "_wick", AREA, cx, cz, y + h - 0.004 * (k % 3), y + h + 0.008, 0.0012, m["ink"], verts=4)
-    cylinder(name + "_thread", AREA, x, z, y + h * 0.45, y + h * 0.5, 3 * r + 0.001, m["thread_red"], verts=16)
-
-
-def robe_stack(name, x, z, y, n, w=0.3, d=0.3, h=0.048, mat=None):
-    """Folded cloth, one fold laid on the next, a little askew."""
-    for k in range(n):
-        o = box(name, AREA, x - w / 2, x + w / 2, z - d / 2, z + d / 2, y + k * h, y + (k + 1) * h, mat or m["saffron"],
-                edge=0.014)
-        o.rotation_euler.z = 0.04 * ((k * 37) % 5 - 2)
-
-
-def alms_bowl(name, x, z, y):
-    """A monk's black lacquered iron bowl, its lid on, on a woven foot ring."""
-    lathe(name + "_ring", AREA, [(0.0, 0.0), (0.085, 0.0), (0.09, 0.012), (0.08, 0.02), (0.0, 0.02)], x, z, y, m["mat"], segments=24)
-    lathe(name, AREA, [(0.0, 0.02), (0.06, 0.022), (0.11, 0.06), (0.128, 0.11), (0.12, 0.16), (0.11, 0.17), (0.0, 0.17)],
-          x, z, y, m["lacquer_black"], segments=28)
-    lathe(name + "_lid", AREA, [(0.0, 0.2), (0.03, 0.198), (0.09, 0.185), (0.115, 0.17), (0.0, 0.17)], x, z, y,
-          m["lacquer_black"], segments=28)
-
-
-def candy_jar(name, x, z, y, fill):
-    """A glass sweet jar with a tin lid, half full of tamarind sweets or ginger."""
-    lathe(name, AREA, [(0.0, 0.0), (0.066, 0.0), (0.07, 0.01), (0.07, 0.17), (0.058, 0.19), (0.045, 0.2), (0.0, 0.2)],
-          x, z, y, m["glass"], segments=24)
-    lathe(name + "_sweets", AREA, [(0.0, 0.004), (0.064, 0.004), (0.064, 0.1), (0.04, 0.115), (0.0, 0.118)], x, z, y,
-          fill, segments=20)
-    lathe(name + "_lid", AREA, [(0.0, 0.2), (0.048, 0.2), (0.05, 0.222), (0.0, 0.225)], x, z, y, m["steel"], segments=20)
-
-
-def shop_counter():
-    """The counter across the shop: plank front to the customer, the ledger, the abacus,
-    a steelyard and its pan, a glass case of cigarettes and three sweet jars."""
-    f = SHOP_F
-    x0, x1, z0, z1 = -9.55, -7.55, -1.95, -1.4
-    top = f + 0.95
-    box("shop_counter_plinth", AREA, x0 + 0.03, x1 - 0.03, z0 + 0.05, z1 - 0.03, f, f + 0.08, m["teak"], edge=0.006)
-    slat_n = int((x1 - x0) / 0.2)
-    for k in range(slat_n):
-        a = x0 + 0.03 + k * (x1 - x0 - 0.06) / slat_n
-        b = x0 + 0.03 + (k + 1) * (x1 - x0 - 0.06) / slat_n
-        box("shop_counter_front", AREA, a + 0.002, b - 0.002, z1 - 0.03, z1, f, top - 0.04, m["planks"], edge=0.003)
-    for x in (x0, x1 - 0.03):
-        box("shop_counter_end", AREA, x, x + 0.03, z0, z1, f, top - 0.04, m["teak"], edge=0.004)
-    box("shop_counter_shelf", AREA, x0 + 0.03, x1 - 0.03, z0 + 0.02, z1 - 0.03, f + 0.4, f + 0.43, m["planks"], edge=0.003)
-    box("shop_counter_top", AREA, x0 - 0.03, x1 + 0.03, z0 - 0.02, z1 + 0.03, top - 0.04, top, m["teak"], edge=0.008)
-    collider("shop_counter", AREA, x0 - 0.03, x1 + 0.03, z0 - 0.02, z1 + 0.03, f, top, "teak")
-    # Under the top, the keeper's side: an earthen jar of rice and the old ledgers.
-    W.put_scan("jar_plain", -9.15, -1.7, f + 0.43, 0.5, 0.3, "shop_counter_jar")
-    for k in range(4):
-        box("shop_old_ledgers", AREA, -8.55, -8.25, -1.85, -1.6, f + 0.43 + k * 0.022, f + 0.43 + (k + 1) * 0.022 - 0.002,
-            m["cover_blue"] if k % 2 else m["paper"], edge=0.002)
-    # The steelyard: a hardwood beam with brass pins, its pan beside it, the counterpoise.
-    tube("shop_steelyard_beam", AREA, [(-9.5, -1.52, top + 0.008), (-9.12, -1.47, top + 0.008)], 0.008, m["teak"], sides=8)
-    for k in range(6):
-        t = 0.2 + 0.12 * k
-        p = Vector((-9.5, -1.52, top + 0.008)).lerp(Vector((-9.12, -1.47, top + 0.008)), t)
-        cylinder("shop_steelyard_pin", AREA, p.x, p.y, top + 0.0155, top + 0.0165, 0.0018, m["brass"], verts=5)
-    lathe("shop_steelyard_pan", AREA, [(0.0, 0.0), (0.06, 0.002), (0.095, 0.02), (0.1, 0.025), (0.096, 0.026), (0.058, 0.007),
-                                       (0.0, 0.005)], -9.32, -1.76, top, m["brass"], segments=28)
-    lathe("shop_steelyard_weight", AREA, [(0.0, 0.0), (0.018, 0.0), (0.02, 0.025), (0.012, 0.035), (0.004, 0.04), (0.0, 0.04)],
-          -9.42, -1.43, top, m["iron"], segments=14)
-    # The abacus, beads pushed to the bar where he left the last sum.
-    ax, az = -8.95, -1.64
-    for dz in (-0.068, 0.068):
-        box("shop_abacus_frame", AREA, ax - 0.165, ax + 0.165, az + dz - 0.009, az + dz + 0.009, top, top + 0.024, m["lacquer"], edge=0.002)
-    for dx in (-0.16, 0.16):
-        box("shop_abacus_frame", AREA, ax + dx - 0.009, ax + dx + 0.009, az - 0.068, az + 0.068, top, top + 0.024, m["lacquer"], edge=0.002)
-    box("shop_abacus_bar", AREA, ax - 0.16, ax + 0.16, az + 0.022, az + 0.03, top + 0.002, top + 0.022, m["lacquer"], edge=0.001)
-    for i in range(9):
-        x = ax - 0.128 + i * 0.032
-        tube("shop_abacus_rod", AREA, [(x, az - 0.06, top + 0.012), (x, az + 0.06, top + 0.012)], 0.0016, m["teak"], sides=4)
-        pushed = (i * 5 + 2) % 5            # beads pushed up to the bar: the last sum
-        for k in range(5):
-            z = az + 0.0155 - (4 - k) * 0.0125 if k >= 5 - pushed else az - 0.053 + k * 0.0125
-            W.disc("shop_abacus_bead", (x, z, top + 0.012), 0.012, 0.011, m["teak"], axis="y", segs=10)
-        for k in range(2):
-            W.disc("shop_abacus_bead", (x, az + 0.0535 - k * 0.0125, top + 0.012), 0.012, 0.011, m["teak"], axis="y", segs=10)
-    # The ledger, open where he left it.
-    led = Vector((-8.45, -1.66, top))
-    W.usable("shop_ledger", led.x, led.y, led.z + 0.05, lambda: W.open_book("shop_ledger_book", led, 0.38, m))
-    # A glass case of cigarettes at the door end; sweet jars on its lid.
-    cx0, cx1, cz0, cz1 = -8.1, -7.6, -1.9, -1.45
-    ch = 0.3
-    box("shop_case_base", AREA, cx0, cx1, cz0, cz1, top, top + 0.02, m["teak"], edge=0.003)
-    for x, z in ((cx0, cz0), (cx0, cz1), (cx1, cz0), (cx1, cz1)):
-        box("shop_case_post", AREA, x - 0.012 if x == cx1 else x, x if x == cx1 else x + 0.012,
-            z - 0.012 if z == cz1 else z, z if z == cz1 else z + 0.012, top + 0.02, top + ch, m["teak"], edge=0.002)
-    for a in ((cx0 + 0.003, cx1 - 0.003, cz1 - 0.006, cz1 - 0.002), (cx0 + 0.003, cx1 - 0.003, cz0 + 0.002, cz0 + 0.006),
-              (cx0 + 0.002, cx0 + 0.006, cz0 + 0.003, cz1 - 0.003), (cx1 - 0.006, cx1 - 0.002, cz0 + 0.003, cz1 - 0.003)):
-        box("shop_case_glass", AREA, *a, top + 0.02, top + ch - 0.01, m["glass"])
-    for a in ((cx0, cx1, cz0, cz0 + 0.025), (cx0, cx1, cz1 - 0.025, cz1), (cx0, cx0 + 0.025, cz0, cz1), (cx1 - 0.025, cx1, cz0, cz1)):
-        box("shop_case_lid_frame", AREA, *a, top + ch - 0.012, top + ch, m["teak"], edge=0.002)
-    box("shop_case_lid_glass", AREA, cx0 + 0.025, cx1 - 0.025, cz0 + 0.025, cz1 - 0.025, top + ch - 0.008, top + ch - 0.004, m["glass"])
-    for i, (x, fill) in enumerate(((-8.0, m["candy_dark"]), (-7.85, m["candy_light"]), (-7.7, m["candy_dark"]))):
-        candy_jar(f"shop_sweet_jar_{i}", x, -1.67, top + ch - 0.004, fill)
-    # His stool behind it.
-    stool = W.model("wooden_stool_01", -8.75, -2.45, f, 15, name="shop_stool", height=0.46)
-    sx0, sx1, sz0, sz1, _sy0, sy1 = footprint(stool)
-    collider("shop_stool", AREA, sx0, sx1, sz0, sz1, f, sy1, "teak")
-
-
-def shop_shelves():
-    """Behind the counter along the north wall: kerosene, incense and candles, robes and
-    white cloth, alms bowls and brass for the pagoda; on the back wall the household goods
-    (their real labels are set on in the game, ep2Brands.ts)."""
-    f = SHOP_F
-    t = [f + h for h in SHOP_TIERS]
-    nz0, nz1 = SHOP_ZN + 0.04, SHOP_ZN + 0.42
-    nz = (nz0 + nz1) / 2
-    shelf_unit("shop_shelf_n", -10.25, -7.4, nz0, nz1, True, (-10.23, -8.83, -7.42))
-    # Bottom: two square kerosene tins and the oil can, rice-wine jars.
-    for k, x in enumerate((-10.0, -9.62)):
-        o = W.model("oil_tin", x, nz, t[0], 90 * k, name=f"shop_kerosene_tin_{k}", height=0.32)
-    W.model("small_oil_can_01", -9.3, nz + 0.02, t[0], 30, name="shop_oil_can", height=0.17)
-    W.put_scan("jar_handles", -9.05, nz, t[0], 1.1, 0.3, "shop_wine_jar")
-    # Incense, then candles.
-    incense_bundles("shop_incense", -9.95, nz, t[1], n_low=4)
-    incense_bundles("shop_incense", -9.6, nz, t[1], n_low=3, length=0.3)
-    for k, x in enumerate((-9.32, -9.17, -9.02)):
-        candle_bundle(f"shop_candles_{k}", x, nz + (0.04 if k % 2 else -0.04), t[1])
-    # Robes for offering, folded in their sets, and white cloth.
-    robe_stack("shop_robes", -10.03, nz, t[2], 3)
-    robe_stack("shop_robes", -9.68, nz, t[2], 4)
-    robe_stack("shop_white_cloth", -9.33, nz, t[2], 3, w=0.26, mat=m["white_cloth"])
-    # Alms bowls on their rings, the brass.
-    for k, x in enumerate((-10.05, -9.76, -9.47)):
-        alms_bowl(f"shop_alms_bowl_{k}", x, nz, t[3])
-    W.model("brass_pot_01", -9.12, nz, t[3], 0, name="shop_brass_pot", height=0.16)
-    W.model("brass_vase_02", -8.65, nz, t[3], 0, name="shop_brass_vase", height=0.22)
-    W.model("brass_candleholders", -8.3, nz, t[3], 0, name="shop_brass_candles", height=0.16)
-    # Up top, baskets and a crate.
-    W.model("wicker_basket_01", -9.85, nz, t[4], 0, name="shop_basket_top", height=0.26)
-    W.model("wooden_crate_01", -8.5, nz, t[4], 0, name="shop_crate_top", height=0.28)
-    # The back wall: household goods.
-    bx0, bx1 = SHOP_XB + 0.04, SHOP_XB + 0.44
-    bx = (bx0 + bx1) / 2
-    shelf_unit("shop_shelf_back", bx0, bx1, -1.25, 1.25, False, (-1.23, 0.0, 1.23))
-    W.put_scan("jar_plain", bx, -0.9, t[0], 0.2, 0.34, "shop_back_jar")
-    W.put_scan("basket_deep", bx, -0.4, t[0], 0.0, 0.3, "shop_back_basket")
-    W.model("pot_enamel_01", bx, -0.85, t[3], 0, name="shop_enamel_pot", height=0.2)
-    W.model("ceramic_pot", bx, -0.35, t[3], 0, name="shop_ceramic_pot", height=0.22)
-    W.model("wooden_bowl_01", bx, 0.45, t[3], 0, name="shop_wooden_bowl", height=0.08)
-    W.model("wicker_basket_02", bx, 0.2, t[4], 0, name="shop_basket_back", height=0.24)
-
-
-def shop_corners():
-    """Rice sacks in the south-west corner under a small shrine shelf, robes on a bamboo
-    pole, the kerosene drum by the front, the broom, and on the back wall his calendar."""
-    f = SHOP_F
-    xb, zs = SHOP_XB, SHOP_ZS
-    for k, (x, z, yaw, h) in enumerate(((-10.15, 2.08, 0.3, 0.5), (-9.62, 2.16, -0.4, 0.48), (-9.8, 1.58, 1.3, 0.46))):
-        W.put_scan("rice_sack", x, z, f, yaw, h, f"shop_rice_sack_{k}")
-    collider("shop_rice_sacks", AREA, -10.5, -9.2, 1.3, 2.5, f, f + 0.52, "dirt")
-    W.put_scan("winnowing_tray", -9.1, 0.8, f, 0.4, None, "shop_winnowing_tray")
-    # The shrine shelf high on the back wall: candles, an incense pot, a brass vase.
-    sy = f + 1.62
-    box("shop_shrine_shelf", AREA, xb + 0.015, xb + 0.33, 1.5, 2.32, sy - 0.03, sy, m["teak"], edge=0.005)
-    box("shop_shrine_cloth", AREA, xb + 0.31, xb + 0.33, 1.52, 2.3, sy - 0.12, sy - 0.005, m["lacquer"], edge=0.002)
-    for z in (1.58, 2.24):
-        tube("shop_shrine_bracket", AREA, [(xb + 0.013, z, sy - 0.26), (xb + 0.06, z, sy - 0.14), (xb + 0.27, z, sy - 0.035)], 0.02,
-             m["teak"], sides=5, radius_end=0.013)
-    W.model("brass_candleholders", xb + 0.17, 1.68, sy, 90, name="shop_shrine_candles", height=0.14)
-    lathe("shop_shrine_incense_pot", AREA, [(0.0, 0.0), (0.04, 0.0), (0.055, 0.02), (0.06, 0.05), (0.053, 0.055), (0.0, 0.045)],
-          xb + 0.17, 1.92, sy, m["brass"], segments=20)
-    for k in range(3):
-        a = k * 2.1
-        tube("shop_shrine_incense", AREA, [(xb + 0.17 + 0.015 * math.cos(a), 1.92 + 0.015 * math.sin(a), sy + 0.045),
-                                           (xb + 0.17 + 0.022 * math.cos(a), 1.92 + 0.022 * math.sin(a), sy + 0.2)], 0.0016,
-             m["incense"], sides=4)
-    W.model("brass_vase_01", xb + 0.17, 2.15, sy, 0, name="shop_shrine_vase", height=0.15)
-    # Robes for sale hung on a bamboo pole off the south wall.
-    py, pz = f + 1.95, zs - 0.24
-    for x in (-9.15, -8.15):
-        tube("shop_robe_bracket", AREA, [(x, zs - 0.013, py - 0.14), (x, pz, py - 0.028), (x, pz - 0.03, py - 0.02),
-                                         (x, pz - 0.032, py + 0.02)], 0.012, m["teak"], sides=5)
-    tube("shop_robe_pole", AREA, [(-9.25, pz, py), (-8.05, pz, py)], 0.016, m["pole"], sides=8)
-    for i, (a, b) in enumerate(((-9.08, -8.78), (-8.74, -8.46), (-8.42, -8.2))):
-        cloth(f"shop_robe_hung_{i}", AREA, a, b, py - 1.05 + 0.04 * i, py + 0.014, pz, m["saffron"], folds=3, depth=0.018,
-              segments=(14, 8))
-    collider("shop_robes", AREA, -9.25, -8.05, pz - 0.08, zs, f + 0.85, py + 0.05, "teak")
-    # The kerosene drum by the front, a hand pump in its bung and a litre measure on its lid.
-    dx, dz, r = -7.62, 2.08, 0.29
-    cylinder("shop_kerosene_drum", AREA, dx, dz, f, f + 0.88, r, m["rust"], verts=28)
-    for h in (0.02, 0.3, 0.58, 0.86):
-        cylinder("shop_kerosene_drum_hoop", AREA, dx, dz, f + h - 0.012, f + h + 0.012, r + 0.008, m["iron"], verts=28)
-    cylinder("shop_kerosene_pump", AREA, dx + 0.12, dz, f + 0.88, f + 1.18, 0.018, m["iron"], verts=10)
-    tube("shop_kerosene_pump_spout", AREA, [(dx + 0.12, dz, f + 1.15), (dx + 0.12, dz - 0.12, f + 1.12), (dx + 0.12, dz - 0.16, f + 1.06)],
-         0.009, m["iron"], sides=6)
-    tube("shop_kerosene_pump_handle", AREA, [(dx + 0.12, dz, f + 1.18), (dx + 0.06, dz + 0.02, f + 1.27)], 0.006, m["iron"], sides=5)
-    lathe("shop_kerosene_measure", AREA, [(0.0, 0.0), (0.05, 0.0), (0.05, 0.13), (0.054, 0.135), (0.0, 0.004)],
-          dx - 0.1, dz + 0.06, f + 0.88, m["steel"], segments=18)
-    collider("shop_kerosene_drum", AREA, dx - r, dx + r, dz - r, dz + r, f, f + 0.9, "metal")
-    W.put_scan("broom", -7.35, 0.7, f, 0.2, None, "shop_broom")
-    # His calendar on the back wall, by the keeper's end of the counter: the game prints the
-    # month on it (ep2Brands.ts).
-    cz, cy, cw, chh = -2.15, f + 1.3, 0.32, 0.46
-
-    def calendar():
-        W.quad_x("shop_calendar_face", xb + 0.016, (cz - cw / 2, cy), (cz + cw / 2, cy + chh), m["calendar_face"], facing=1)
-        box("shop_calendar_backing", AREA, xb + 0.0125, xb + 0.0155, cz - cw / 2, cz + cw / 2, cy, cy + chh, m["paper"])
-        tube("shop_calendar_nail", AREA, [(xb + 0.0125, cz, cy + chh + 0.015), (xb + 0.04, cz, cy + chh + 0.017)], 0.0025, m["iron"], sides=5)
-        tube("shop_calendar_string", AREA, [(xb + 0.017, cz - 0.06, cy + chh), (xb + 0.034, cz, cy + chh + 0.016),
-                                            (xb + 0.017, cz + 0.06, cy + chh)], 0.0012, m["thread_red"], sides=4)
-    W.usable("shop_calendar", xb + 0.02, cz, cy + chh / 2, calendar)
-
-
-def shop_sign():
-    """Ta Saing's signboard on the veranda beam + two weathered Caltex & Angkor tin plaques."""
-    px = -5.33
-    y0, y1 = 2.48, 2.98
-    z0, z1 = SHOP_Z - 1.65, SHOP_Z + 1.65
-    box("shop_sign_board", AREA, px + 0.06, px + 0.085, z0, z1, y0, y1, m["boards"], edge=0.004)
-    W.quad_x("shop_sign_face", px + 0.0865, (z0 + 0.02, y0 + 0.02), (z1 - 0.02, y1 - 0.02), m["shop_sign_face"], facing=1)
-    for z in (z0 + 0.12, z1 - 0.12):
-        cylinder("shop_sign_nail", AREA, px + 0.086, z, y1 - 0.06, y1 - 0.055, 0.008, m["iron"], verts=6)
-        cylinder("shop_sign_nail", AREA, px + 0.086, z, y0 + 0.055, y0 + 0.06, 0.008, m["iron"], verts=6)
-    # Two weathered real-brand tin plaques nailed to Ta Saing's veranda rail posts
-    for key, pz in (("plaque_caltex_castrol", SHOP_ZN + 0.45), ("plaque_angkor_beer", SHOP_ZS - 0.45)):
-        mat = bpy.data.materials.get(f"M_ep2_brand_{key}_tasaing") or plain(f"M_ep2_brand_{key}_tasaing", (0.3, 0.3, 0.3), rough=0.6)
-        box(f"tasaing_{key}_back", AREA, px + 0.055, px + 0.075, pz - 0.32, pz + 0.32, SHOP_F + 1.15, SHOP_F + 1.63, m["iron"], edge=0.003)
-        W.quad_x(f"ep2_brand_{key}_tasaing", px + 0.078, (pz - 0.30, SHOP_F + 1.17), (pz + 0.30, SHOP_F + 1.61), mat, facing=1)
-
-
-def shop():
-    # (Episode 1's shop materials, W.SM, are made with the scene's own: materials().)
-    shop_frame()
-    shop_walls()
-    shop_veranda()
-    shop_counter()
-    shop_shelves()
-    shop_corners()
-    shop_sign()
-    W.tin_roof("shop_roof", *SHOP_ROOF[:4], SHOP_ROOF[4], SHOP_ROOF[5], m["rust"], m["teak"])
-
-
-shop()
-
-# ------------------------------------------------------------------ the family house
-
-
-def family_house():
-    x0, x1, z0, z1 = HOUSE
-    f = UPPER
-    # Posts on laterite footings, the floor frame, the open ground floor.
-    for px in np.linspace(x0 + 0.12, x1 - 0.12, 4):
-        for pz in np.linspace(z0 + 0.12, z1 - 0.12, 4):
-            box("house_footing", AREA, px - 0.22, px + 0.22, pz - 0.22, pz + 0.22, FILL - 0.15, FILL + 0.12, m["laterite"], edge=0.02)
-            box("house_post", AREA, px - 0.1, px + 0.1, pz - 0.1, pz + 0.1, FILL + 0.12, f + 2.45, m["teak"], edge=0.012)
-            collider("house_post", AREA, px - 0.11, px + 0.11, pz - 0.11, pz + 0.11, FILL, f + 2.4, "teak")
-    for pz in np.linspace(z0 + 0.12, z1 - 0.12, 4):
-        box("house_girder", AREA, x0, x1, pz - 0.08, pz + 0.08, f - 0.3, f - 0.08, m["teak"], edge=0.01)
-    W.deck("house_floor", x0, x1, z0, z1, f - 0.08, f, m["floorboards"], along_x=True)
-    collider("house_floor", AREA, x0, x1, z0, z1, f - 0.3, f, "teak")
-    # Board walls, the north door to the balcony, shuttered windows east and south.
-    W.board_wall("house_wall_w", (x0, z0), (x0, z1), f, 2.35, m["boards"], openings=[])
-    W.board_wall("house_wall_e", (x1, z0), (x1, z1), f, 2.35, m["boards"], openings=[(-1.6, -0.4, 0.85, 1.85)])
-    W.board_wall("house_wall_s", (x0, z1), (x1, z1), f, 2.35, m["boards"], openings=[(-13.9, -12.9, 0.85, 1.85)])
-    W.board_wall("house_wall_n", (x0, z0), (x1, z0), f, 2.35, m["boards"], openings=[(-15.55, -14.75, 0.0, 2.0),
-                                                                                   (-13.2, -12.2, 0.85, 1.85)])
-    collider("house_wall_w", AREA, x0 - 0.06, x0 + 0.06, z0, z1, f, f + 2.4, "teak")
-    collider("house_wall_e", AREA, x1 - 0.06, x1 + 0.06, z0, z1, f, f + 2.4, "teak")
-    collider("house_wall_s", AREA, x0, x1, z1 - 0.06, z1 + 0.06, f, f + 2.4, "teak")
-    collider("house_wall_n_a", AREA, x0, -15.55, z0 - 0.06, z0 + 0.06, f, f + 2.4, "teak")
-    collider("house_wall_n_b", AREA, -14.75, x1, z0 - 0.06, z0 + 0.06, f, f + 2.4, "teak")
-    collider("house_door_head", AREA, -15.55, -14.75, z0 - 0.06, z0 + 0.06, f + 2.0, f + 2.4, "teak")
-    W.shutters("house_shutter_e", (x1 + 0.03, -1.6, -0.4), f + 0.85, f + 1.85, m["planks"], axis="z", open_deg=70, out=1)
-    W.shutters("house_shutter_s", (z1 + 0.03, -13.9, -12.9), f + 0.85, f + 1.85, m["planks"], axis="x", open_deg=55, out=1)
-    W.shutters("house_shutter_n", (z0 - 0.03, -13.2, -12.2), f + 0.85, f + 1.85, m["planks"], axis="x", open_deg=15, out=-1)
-    # The door leaf, open into the room.
-    box("house_door_leaf", AREA, -15.53, -15.49, z0 + 0.05, z0 + 0.82, f + 0.02, f + 1.98, m["planks"], edge=0.006)
-    # Rusty corrugated iron on a timber frame, the gables boarded.
-    W.tin_roof("house_roof", x0 - 0.7, x1 + 0.7, z0 - 0.7, z1 + 0.7, f + 2.45, f + 3.55, m["rust"], m["teak"])
-    W.gable_boards("house_gable", x0, x1, z0, z1, f + 2.45, f + 3.55, m["boards"])
-    # The balcony and the stair up from the yard.
-    bx0, bx1 = -16.2, -14.4
-    W.deck("house_balcony", bx0, bx1, STAIR[3], z0, f - 0.08, f, m["floorboards"], along_x=False)
-    collider("house_balcony", AREA, bx0, bx1, STAIR[3], z0, f - 0.3, f, "teak")
-    for px in (bx0 + 0.06, bx1 - 0.06):
-        box("house_balcony_post", AREA, px - 0.06, px + 0.06, STAIR[3] - 0.06, STAIR[3] + 0.06, FILL, f + 1.0, m["teak"], edge=0.008)
-    box("house_balcony_rail", AREA, bx0, bx1, STAIR[3] - 0.04, STAIR[3] + 0.04, f + 0.92, f + 1.0, m["teak"], edge=0.006)
-    collider("house_balcony_rail", AREA, bx0, bx1, STAIR[3] - 0.08, STAIR[3] + 0.04, f, f + 1.1, "teak")
-    collider("house_balcony_end", AREA, bx0 - 0.08, bx0, STAIR[3], z0, f, f + 1.1, "teak")
-    W.stair("house_stair", (STAIR[0], STAIR[2], STAIR[3]), (bx1, f), FILL + 0.02, m["teak"], m["planks"], open_z=STAIR[3])
-    # Under the house: the kitchen, the water jars, the motorbike, firewood.
-    W.under_house(x0, x1, z0, z1, FILL, rng)
-    # Upstairs: where the family slept, and the altar.
-    W.upper_room(x0, x1, z0, z1, f, rng)
-
-
-family_house()
+OT.build(globals())
 
 # ------------------------------------------------------------------ the pagoda's back wall and gate
 
@@ -1647,7 +1083,6 @@ def back_wall():
     for k, (sx, sz, h) in enumerate([(-15.5, -41.0, 4.2), (-24.0, -42.5, 3.4), (-9.0, -40.0, 2.8)]):
         W.stupa_silhouette(f"pagoda_far_stupa_{k}", sx, sz, h, m)
     empty("light_flame_pagoda_far", AREA, (-17.2, -39.6, 1.2), radius=7.0, intensity=2.4)
-    W.oil_lamp("pagoda_far_lamp", (-17.2, -39.6, H(-17.2, -39.6)), m)
 
 
 back_wall()
@@ -1660,7 +1095,7 @@ HAM.build(globals())
 
 spx, spz = road_point(SPAWN_Z, 0.5)
 empty("spawn_road", AREA, (spx, spz, H(spx, spz) + 0.05))
-empty("spawn_shop", AREA, (SHOP_X - 1.1, SHOP_Z + 1.6, FILL + 0.45))
+empty("spawn_shop", AREA, (-8.8, OT.ZC, OT.FLOOR))
 
 # Episode 1's shop materials go by the village's names (M_vroad_*), so the game dresses them
 # as it dresses the village road's (ep2Brands.applyRealBrands -> dressVillageRoad).

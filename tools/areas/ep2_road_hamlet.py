@@ -1,13 +1,13 @@
 """Episode 2 · Scene 1: the hamlet south of the bridge along the curving road.
 
-ALL FIVE authentic Cambodian roadside shops are built through Episode 1's full detailed
-shophouse architecture (`ep2_road_shops.py` + `taxi_roadside_details.py` + `shop_interiors.py`
-+ `ep2_shop_dressers.py`), while this module places:
-  - Lived-in colonial stilt house (west, z=91.5, upstairs shutter haunt)
-  - Abandoned colonial stilt house (east, z=68.5, torn roof, dark doorway haunt)
+ONLY THREE expanded authentic Cambodian ritual/funeral shops are built through Episode 1's full
+shophouse architecture + multi-room/annex expansions (`ep2_road_shops.py` + `taxi_roadside_details.py`
++ `shop_interiors.py` + `ep2_shop_dressers.py`), while this module places:
+  - Lived-in colonial stilt house (west, z=92.0)
+  - Abandoned colonial stilt house (east, z=68.5, torn roof)
   - Neak Ta Banyan Shrine (east, z=57.5), Land-for-Sale sign (z=63.0), Minefield warning (z=47.5),
     and Concrete Kilometre Milestone 209 (west, z=95.0)
-  - Curved power-pole service drop wires and exact `haunt_*` horror anchor empties.
+  - Curved power-pole service drop wires.
 
 Called from ep2_area_road.py with its namespace (`build(globals())`): Blender x = runtime X
 (east), Blender y = runtime Z (south), z up.
@@ -27,13 +27,13 @@ from ep2_road_curve import road_point, road_yaw
 
 def hamlet_specs():
     """Returns oriented placement specs for the two colonial stilt houses along the curving road
-    (all five roadside shops now live in `ep2_road_shops.SHOPS`)."""
+    (the 3 expanded ritual/funeral shops live in `ep2_road_shops.SHOPS`)."""
     specs = {}
-    # West lived-in colonial stilt house (west side, center at -13.0)
-    wx, wz = road_point(91.5, -13.0)
-    wyaw = road_yaw(91.5)
+    # West lived-in colonial stilt house (west side, center at -13.0, generous gap south of Coffin shop)
+    wx, wz = road_point(92.0, -13.0)
+    wyaw = road_yaw(92.0)
     specs["home_w"] = dict(
-        z=91.5, side=-1, xy=(wx, wz), yaw=wyaw,
+        z=92.0, side=-1, xy=(wx, wz), yaw=wyaw,
         obb=(wx + 1.2 * math.cos(wyaw), wz + 1.2 * math.sin(wyaw), wyaw, 4.8, 4.4),
     )
     # East abandoned colonial stilt house (east side, center at +12.6)
@@ -53,13 +53,12 @@ def build(ctx):
     mats()
     HS.bind(globals())
     sp = hamlet_specs()
-    drops, shop_haunts = RS.build(AREA, W.SM, H, FILL)
+    drops = RS.build(AREA, W.SM, H, FILL)
     hw_info = HS.home_west(sp["home_w"]["xy"], sp["home_w"]["yaw"])
-    he_info = HS.home_east(sp["home_e"]["xy"], sp["home_e"]["yaw"])
-    neakta_info = neakta_banyan()
+    HS.home_east(sp["home_e"]["xy"], sp["home_e"]["yaw"])
+    neakta_banyan()
     roadside_signs()
     service_wires(drops, [("home_west", hw_info["wire"])], sp["home_e"]["xy"])
-    haunts(shop_haunts, hw_info, he_info, neakta_info)
 
 
 # ------------------------------------------------------------------ materials and small parts
@@ -253,7 +252,6 @@ def neakta_banyan():
     for k, (dx, dz, yaw) in enumerate(((-0.55, -0.5, 0.3), (-0.45, 0.55, 1.4), (0.5, 0.6, 2.2))):
         W.put_scan("jar_plain", sx + dx, sz + dz, H(sx + dx, sz + dz), yaw, 0.26, f"neakta_jar_{k}")
     collider("neakta_shrine", AREA, sx - 0.42, sx + 0.42, sz - 0.42, sz + 0.42, gs - 0.1, p + 0.85, "teak")
-    return {"haunt_neakta_banyan": (sx - 0.6, sz + 0.4, gs + 1.0)}
 
 
 def roadside_signs():
@@ -343,27 +341,3 @@ def service_wires(shop_drops, custom_drops, home_e_xy):
     mid = (cx - 0.8, cz + 0.4, 2.2)
     end = (cx, cz, H(cx, cz) - 0.01)
     tube("service_wire_cut", AREA, [a, mid, end], 0.006, W.SM["wire"], sides=5)
-
-
-# ------------------------------------------------------------------ places for the horror pass
-
-
-def haunts(shop_haunts, hw_info, he_info, neakta_info):
-    rx_s, rz_s = road_point(116.0, 0.0)
-    rx_n, rz_n = road_point(-24.0, 0.0)
-    spots = [
-        ("haunt_open_coffin", shop_haunts["haunt_open_coffin"], "the Khmer coffin with its lid pushed aside"),
-        ("haunt_coffin_doorway", shop_haunts["haunt_coffin_doorway"], "the Khmer coffin shop doorway"),
-        ("haunt_incense_shop", shop_haunts["haunt_incense_shop"], "the incense & candle shop interior"),
-        ("haunt_offering_shop", shop_haunts["haunt_offering_shop"], "the offerings shop interior"),
-        ("haunt_lit_window", hw_info["haunt_lit_window"], "the lamp behind the shutters, upstairs"),
-        ("haunt_dark_doorway", he_info["haunt_dark_doorway"], "the abandoned house doorway and mosquito net"),
-        ("haunt_under_house", he_info["haunt_under_house"], "the dark under the abandoned house"),
-        ("haunt_neakta_banyan", neakta_info["haunt_neakta_banyan"], "the Neak Ta shrine under the banyan"),
-        ("haunt_minefield", (MINES[0] + 2.4, MINES[1] - 1.5, 1.0), "the stake line into the trees"),
-        ("haunt_under_bridge", (0.0, (BRIDGE[0] + BRIDGE[1]) / 2, -0.4), "the stream under the bridge"),
-        ("haunt_road_south", (rx_s, rz_s, 1.2), "down the curved road behind her, in the mist"),
-        ("haunt_road_north", (rx_n, rz_n, 1.2), "past the fallen tamarind, around the bend"),
-    ]
-    for name, (x, z, y), note in spots:
-        empty(name, AREA, (x, z, y), note=note)

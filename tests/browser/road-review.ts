@@ -32,69 +32,144 @@ const VIEWS: Record<string, ViewSpec> = {
     target: pt(80.0, 0.0, 1.8),
     lamp: true,
   },
-  milestone: {
-    feet: pt(97.3, -4.1, 0.1),
-    target: pt(95.0, -5.85, 0.52),
+  road_grass: {
+    feet: pt(52.0, 1.4, 0.1),
+    target: pt(46.0, 3.8, 0.8),
     lamp: true,
   },
-  grocery_ext: {
-    feet: pt(94.8, 0.4, 0.1),
-    target: pt(93.0, 7.6, 2.05),
-    lamp: true,
-  },
-  grocery_int: {
-    feet: pt(93.0, 7.4, 0.52),
-    target: pt(92.4, 10.2, 1.35),
+  road_mid: {
+    feet: pt(26.0, 0.4, 0.1),
+    target: pt(10.0, 0.0, 1.2),
     lamp: true,
   },
   offering_ext: {
-    feet: pt(83.2, 0.2, 0.1),
-    target: pt(81.0, 7.6, 1.95),
+    feet: pt(87.2, 0.0, 0.1),
+    target: pt(84.5, 7.6, 2.05),
+    lamp: true,
+  },
+  offering_veranda: {
+    feet: pt(84.7, 5.75, 0.55),
+    target: pt(86.5, 6.15, 1.25),
+    lamp: true,
+  },
+  offering_baskets: {
+    feet: pt(83.65, 5.95, 0.55),
+    target: pt(82.45, 6.15, 1.12),
+    lamp: true,
+  },
+  offering_door: {
+    feet: pt(84.5, 5.45, 0.55),
+    target: pt(84.5, 8.2, 1.08),
     lamp: true,
   },
   offering_int: {
-    feet: pt(80.8, 7.4, 0.52),
-    target: pt(80.2, 10.2, 1.35),
+    feet: pt(84.0, 7.75, 0.55),
+    target: pt(82.65, 8.75, 1.25),
+    lamp: true,
+  },
+  offering_back: {
+    feet: pt(84.1, 10.9, 0.55),
+    target: pt(85.2, 13.0, 1.15),
+    lamp: true,
+  },
+  offering_shelf_corner: {
+    feet: pt(84.55, 12.2, 0.55),
+    target: pt(83.35, 14.1, 0.95),
+    lamp: true,
+  },
+  offering_crate: {
+    feet: pt(85.85, 12.55, 0.55),
+    target: pt(86.86, 13.86, 0.72),
+    lamp: true,
+  },
+  offering_trough: {
+    feet: pt(88.25, 8.85, 0.55),
+    target: pt(89.55, 9.1, 0.88),
+    lamp: true,
+  },
+  offering_annex: {
+    feet: pt(88.8, 7.9, 0.55),
+    target: pt(89.1, 10.8, 1.12),
     lamp: true,
   },
   coffin_ext: {
-    feet: pt(78.8, -0.2, 0.1),
+    feet: pt(79.4, 0.0, 0.1),
     target: pt(76.5, -7.8, 2.05),
     lamp: true,
   },
+  coffin_veranda: {
+    feet: pt(76.5, -5.95, 0.55),
+    target: pt(78.05, -6.05, 1.35),
+    lamp: true,
+  },
   coffin_int: {
-    feet: pt(76.3, -7.2, 0.52),
-    target: pt(77.2, -9.8, 1.25),
+    feet: pt(76.4, -7.65, 0.55),
+    target: pt(78.35, -9.45, 1.25),
+    lamp: true,
+  },
+  coffin_north: {
+    feet: pt(76.5, -7.65, 0.55),
+    target: pt(75.05, -9.15, 1.25),
+    lamp: true,
+  },
+  coffin_back: {
+    feet: pt(77.1, -10.75, 0.55),
+    target: pt(75.4, -13.9, 1.35),
     lamp: true,
   },
   coffin_bench: {
-    feet: pt(76.4, -7.8, 0.52),
-    target: pt(74.2, -9.15, 0.98),
+    feet: pt(75.5, -11.95, 0.55),
+    target: pt(74.22, -13.8, 1.15),
+    lamp: true,
+  },
+  coffin_annex: {
+    feet: pt(72.1, -7.75, 0.55),
+    target: pt(71.7, -10.8, 1.2),
     lamp: true,
   },
   incense_ext: {
-    feet: pt(65.8, -0.2, 0.1),
-    target: pt(63.5, -7.6, 1.95),
+    feet: pt(63.4, 0.0, 0.1),
+    target: pt(60.5, -7.6, 2.0),
+    lamp: true,
+  },
+  incense_veranda: {
+    feet: pt(60.2, -5.75, 0.55),
+    target: pt(58.5, -6.15, 1.25),
     lamp: true,
   },
   incense_int: {
-    feet: pt(63.5, -7.3, 0.52),
-    target: pt(64.2, -10.1, 1.35),
+    feet: pt(61.05, -7.75, 0.55),
+    target: pt(62.35, -8.75, 1.25),
     lamp: true,
   },
-  noodle_ext: {
-    feet: pt(53.8, -0.2, 0.1),
-    target: pt(51.5, -7.6, 1.95),
+  incense_back: {
+    feet: pt(60.3, -10.9, 0.55),
+    target: pt(58.3, -13.3, 1.3),
     lamp: true,
   },
-  noodle_int: {
-    feet: pt(52.2, -5.6, 0.52),
-    target: pt(50.9, -9.8, 1.3),
+  incense_candles: {
+    feet: pt(61.0, -11.9, 0.55),
+    target: pt(62.52, -13.8, 1.25),
     lamp: true,
   },
-  tasaing_ext: {
-    feet: [-0.8, 0.1, 2.2],
-    target: [-6.8, 1.95, -0.4],
+  incense_annex: {
+    feet: pt(56.5, -8.35, 0.55),
+    target: pt(55.9, -11.0, 1.25),
+    lamp: true,
+  },
+  temple_ext: {
+    feet: [-0.2, 0.15, 2.4],
+    target: [-7.2, 2.35, -0.4],
+    lamp: true,
+  },
+  temple_nave: {
+    feet: [-8.0, 1.1, -0.4],
+    target: [-14.8, 2.25, -0.4],
+    lamp: true,
+  },
+  temple_altar: {
+    feet: [-12.4, 1.45, -0.35],
+    target: [-16.4, 2.35, -0.4],
     lamp: true,
   },
 };
@@ -186,6 +261,7 @@ async function boot(): Promise<void> {
   };
 
   if (!(current in VIEWS)) current = "spawn_off";
+  (window as unknown as { reviewGo?: (view: string) => void }).reviewGo = go;
   go(current);
   if (url.searchParams.has("lamp")) setLamp(url.searchParams.get("lamp") === "1");
 
@@ -193,7 +269,7 @@ async function boot(): Promise<void> {
     const fps = engine.getFps().toFixed(0);
     const activeMeshes = game.scene.getActiveMeshes().length;
     const lampState = road.equipment.lamp.burning ? "ON" : "OFF";
-    output.textContent = `View: ${current} | Lamp: ${lampState} | FPS: ${fps} | ActiveMeshes: ${activeMeshes} | HeroProps: ${heroMeshes} | ShopLights: ${flameLights} | Errors: ${errorCount}`;
+    output.textContent = `View: ${current} | FPS: ${fps} | Active meshes: ${activeMeshes} | Lights: ${flameLights} | Hero props: ${heroMeshes} | Lamp: ${lampState} | Errors: ${errorCount}`;
   }, 400);
 }
 

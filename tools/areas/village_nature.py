@@ -123,7 +123,7 @@ def unify_palette():
         if mat.get("palette") or not mat.node_tree:
             continue
         name = mat.name.lower()
-        if re.search(r"(fern_02|shrub_0|pachira|calathea|anthurium|grass_medium|grass_bermuda|nettle|weed_plant|periwinkle|sorrel)", name):
+        if re.search(r"(fern_02|shrub_0|pachira|calathea|anthurium|grass_medium|grass_bermuda|dandelion_01|celandine_01|nettle|weed_plant|periwinkle|sorrel)", name):
             family = "leaf"
         elif re.search(r"(bark_debris|dead_tree|dry_branches|root_cluster|single_root|tree_stump)", name):
             family = "bark"

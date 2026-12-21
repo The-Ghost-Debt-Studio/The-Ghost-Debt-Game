@@ -192,10 +192,10 @@ class RoadGroundBlend extends MaterialPluginBase {
           #endif
         `,
         CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: `
-          // Wet ditch mud and puddle collars carry a damp sheen while gravel and leaves stay matte.
+          // Dry packed laterite earth, dry grass-lined ditch banks, and leafy forest floor stay matte (no standing water sheen on the road).
           let rgWetM = textureSample(roadGroundMask, roadGroundMaskSampler, (fragmentInputs.vPositionW.xz - uniforms.roadGroundBounds.xy) / uniforms.roadGroundBounds.zw);
-          let rgDamp = clamp(rgWetM.g * 0.85 + rgWetM.r * 0.22 * (0.5 + 0.5 * sin(fragmentInputs.vPositionW.x * 0.45 + fragmentInputs.vPositionW.z * 0.31)), 0.0, 0.82);
-          metallicRoughness.g = mix(0.93, 0.34, rgDamp);
+          let rgDamp = clamp(rgWetM.g * 0.16, 0.0, 0.16);
+          metallicRoughness.g = mix(0.94, 0.84, rgDamp);
         `,
       };
     return {
@@ -244,8 +244,8 @@ class RoadGroundBlend extends MaterialPluginBase {
       `,
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: `
         vec3 rgWetM = texture2D(roadGroundMask, (vPositionW.xz - roadGroundBounds.xy) / roadGroundBounds.zw).rgb;
-        float rgDamp = clamp(rgWetM.g * 0.85 + rgWetM.r * 0.22 * (0.5 + 0.5 * sin(vPositionW.x * 0.45 + vPositionW.z * 0.31)), 0.0, 0.82);
-        metallicRoughness.g = mix(0.93, 0.34, rgDamp);
+        float rgDamp = clamp(rgWetM.g * 0.16, 0.0, 0.16);
+        metallicRoughness.g = mix(0.94, 0.84, rgDamp);
       `,
     };
   }
@@ -288,7 +288,11 @@ export function blendRoadGround(scene: Scene): PBRMaterial | null {
   mask.wrapU = mask.wrapV = Texture.CLAMP_ADDRESSMODE;
   const blended = floor.clone("M_ep2_road_ground_blend");
   // The floor's ORM would put its leaves' occlusion and roughness on every surface: one matte
-  // ground instead (which also leaves texture units free for the layers).
+  // ground instead (which also leaves texture units free for the layers). Also clear any
+  // detailMap cloned from `floor`: cloning a manually-backed RawTexture view leaves its
+  // internal texture null (`isReady() === false` forever), making the entire road invisible.
+  blended.detailMap.isEnabled = false;
+  blended.detailMap.texture = null;
   blended.metallicTexture = null;
   blended.ambientTexture = null;
   blended.metallic = 0;

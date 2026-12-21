@@ -1,5 +1,5 @@
 import type { PagodaStage } from "../PagodaProgress";
-import { roadNorthYaw, roadPoint } from "../road/roadCurve";
+import { roadCurveYaw, roadNorthYaw, roadPoint } from "../road/roadCurve";
 
 /**
  * Episode 2 plays as three scenes, each its own area file and page load, the way Episode 1
@@ -35,17 +35,36 @@ export const SCENE_TITLES: Record<Ep2Scene, { title: string; place: string }> = 
 
 /**
  * Scene 1, runtime X east / Z south (Blender x = X, y = -Z). tools/areas/ep2_area_road.py
- * builds to these: the laterite road runs north along x 0; Ta Saing's shophouse stands on its
- * west side with the family's stilt house behind it (x -15.8..-11.2); the footpath behind the
- * house winds north-west through the forest to the pagoda's back gate in its rear wall (z -36.2).
+ * builds to these: the laterite road runs north along x 0; the ruined wayside temple
+ * (Preah Vihear Chas) stands on its west side (x -18.4..-5.0, z -5.6..4.8); through its broken
+ * rear sanctuary doorway a footpath winds north-west through the forest to the pagoda's back
+ * gate in its rear wall (z -36.2).
  */
-function shopRoomBox(z: number, side: -1 | 1, hw: number) {
-  const c = roadPoint(z, side * 8.75);
+function shopRoomBox(
+  z: number,
+  side: -1 | 1,
+  eyaw: number,
+  hw: number,
+  rearD: number,
+  annexW: number,
+) {
+  const origin = roadPoint(z, side * 7.12);
+  const yaw = roadCurveYaw(z) + (side < 0 ? 0 : Math.PI) + eyaw;
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  const xs: number[] = [];
+  const zs: number[] = [];
+  for (const lx of [-3.25 - rearD, 0.15]) {
+    for (const ly of [-hw - annexW, hw]) {
+      xs.push(origin.x + lx * c - ly * s);
+      zs.push(origin.z + lx * s + ly * c);
+    }
+  }
   return {
-    minX: c.x - 2.4,
-    maxX: c.x + 2.4,
-    minZ: c.z - (hw + 0.5),
-    maxZ: c.z + (hw + 0.5),
+    minX: Math.min(...xs),
+    maxX: Math.max(...xs),
+    minZ: Math.min(...zs),
+    maxZ: Math.max(...zs),
   };
 }
 
@@ -54,47 +73,25 @@ const ROAD_SPAWN_PT = roadPoint(97.5, 0.5);
 export const ROAD = {
   /**
    * Where the moto-dop left her: on the curving road among the hamlet's last houses, south of the
-   * bridge, facing up the bend (north, -Z) past the grocery, offering shop, coffin shop and incense shop.
+   * bridge, facing up the bend (north, -Z) past the expanded offering shop, coffin shop and incense shop.
    */
   spawn: { x: ROAD_SPAWN_PT.x, y: 0.5, z: ROAD_SPAWN_PT.z, yaw: roadNorthYaw(97.5) },
-  /** Inside Ta Saing's shop, for resumes. */
-  shop: { x: -8.0, y: 0.95, z: -0.9, yaw: -Math.PI / 2 },
+  /** Inside the ruined wayside temple nave, for resumes. */
+  shop: { x: -8.8, y: 1.15, z: -0.4, yaw: -Math.PI / 2 },
   bounds: { minX: -52, maxX: 42, minZ: -44, maxZ: 106 },
-  /** Ta Saing's shop and the house behind it, for the notebook map. */
-  house: { minX: -15.8, maxX: -7.12, minZ: -3.9, maxZ: 3.1, upper: 2.83 },
+  /** The ruined wayside temple footprint, for the notebook map. */
+  house: { minX: -18.4, maxX: -5.0, minZ: -5.6, maxZ: 4.8, upper: 1.41 },
   /**
-   * The roofed rooms Sora can stand in: Ta Saing's shop & upstairs bedroom, Sok Heng's Khmer
-   * coffin shop, Chheang Ly's incense & candle shop, Ming Nary's noodle shop, Meng Hour's
-   * offering shop, and Srey Mom's grocery (aligned to each curved road station).
+   * The roofed rooms Sora can stand in: the ruined wayside temple (nave & raised sanctum) and
+   * the three expanded ritual shops (main hall, rear workshop/room, and covered side annex).
    */
   rooms: [
-    { minX: -10.42, maxX: -7.12, minZ: -3.35, maxZ: 2.55 },
-    { minX: -15.8, maxX: -11.2, minZ: -3.9, maxZ: 3.1, minY: 2.3 },
-    shopRoomBox(51.5, -1, 2.75), // Ming Nary's noodle shop
-    shopRoomBox(63.5, -1, 2.95), // Chheang Ly's incense & candle shop
-    shopRoomBox(76.5, -1, 3.15), // Sok Heng's Khmer coffin shop
-    shopRoomBox(81.0, 1, 3.05), // Meng Hour's offering shop
-    shopRoomBox(93.0, 1, 2.95), // Srey Mom's grocery
+    { minX: -18.0, maxX: -7.0, minZ: -4.8, maxZ: 4.0 },
+    shopRoomBox(60.5, -1, -0.015, 3.15, 4.2, 2.6), // Chheang Ly's expanded incense & candle shop
+    shopRoomBox(76.5, -1, 0.015, 3.25, 4.4, 2.6), // Sok Heng's expanded Khmer coffin shop
+    shopRoomBox(84.5, 1, -0.015, 3.15, 4.2, 2.6), // Meng Hour's expanded offering shop
   ],
   gate: { x: -20, z: -36.2 },
-  /**
-   * Fallback haunt spots (runtime prefers the exact `haunt_*` transform nodes exported from
-   * ep2_area_road.glb so every haunt locks to the curved geometry).
-   */
-  haunts: {
-    open_coffin: { ...roadPoint(76.5, -10.5), y: 1.59 },
-    coffin_doorway: { ...roadPoint(76.5, -6.4), y: 1.33 },
-    incense_shop: { ...roadPoint(63.5, -8.8), y: 1.4 },
-    offering_shop: { ...roadPoint(81.0, 8.8), y: 1.4 },
-    lit_window: { ...roadPoint(91.5, -10.2), y: 3.88 },
-    dark_doorway: { ...roadPoint(68.5, 10.1), y: 3.43 },
-    under_house: { ...roadPoint(68.5, 12.6), y: 1.13 },
-    neakta_banyan: { ...roadPoint(57.5, 10.2), y: 1.33 },
-    minefield: { ...roadPoint(47.5, 10.6), y: 1.0 },
-    under_bridge: { x: 0, y: -0.4, z: 40.2 },
-    road_south: { ...roadPoint(116.0, 0.0), y: 1.2 },
-    road_north: { ...roadPoint(-24.0, 0.0), y: 1.2 },
-  },
 };
 
 /** Scene 3. The library keeps the pagoda's coordinates so Sophal's moonbeam lines still fit. */

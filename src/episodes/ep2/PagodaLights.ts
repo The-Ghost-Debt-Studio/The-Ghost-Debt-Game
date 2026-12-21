@@ -95,22 +95,22 @@ export class PagodaLights {
       const rawIntensity = Number(marker.extras.intensity) || 2.2;
       const rawRange = Number(marker.extras.radius) || 5.4;
       if (this.villageLook) {
-        if (/^shop_\d+_(noodle_in|grocery_in|\w+_main)$/.test(id)) {
+        if (/^shop_\d+_\w+_(main|back)$/.test(id)) {
           light.diffuse = Color3.FromHexString("#FFC880");
-          light.intensity = Math.max(9.0, rawIntensity * 4.6);
-          light.range = Math.max(9.5, rawRange * 1.4);
-        } else if (/^shop_\d+_(noodle_ver|grocery_ver|\w+_veranda)$/.test(id)) {
+          light.intensity = Math.max(8.5, rawIntensity * 4.4);
+          light.range = Math.max(9.5, rawRange * 1.38);
+        } else if (/^shop_\d+_\w+_(veranda|annex)$/.test(id)) {
           light.diffuse = Color3.FromHexString("#FFD292");
           light.intensity = Math.max(5.8, rawIntensity * 3.8);
-          light.range = Math.max(8.2, rawRange * 1.35);
+          light.range = Math.max(8.5, rawRange * 1.35);
         } else if (/^vroad_desk_lamp_/.test(id)) {
           light.diffuse = Color3.FromHexString("#FFD088");
           light.intensity = Math.max(5.5, rawIntensity * 2.8);
           light.range = 6.0;
-        } else if (/^tasaing_/.test(id)) {
-          light.diffuse = Color3.FromHexString("#FFCA82");
-          light.intensity = id.includes("shrine") ? 8.5 : 6.2;
-          light.range = id.includes("shrine") ? 9.5 : 8.2;
+        } else if (/^temple_/.test(id)) {
+          light.diffuse = Color3.FromHexString(id.includes("altar") ? "#FFB25E" : "#FFA654");
+          light.intensity = id.includes("altar") ? 9.5 : id.includes("porch") ? 7.6 : 6.4;
+          light.range = id.includes("altar") ? 10.5 : 9.2;
         } else {
           light.diffuse = FLAME_COLOR.clone();
           light.intensity = rawIntensity * 1.8;
@@ -129,7 +129,7 @@ export class PagodaLights {
     if (this.villageLook) {
       for (const mesh of scene.meshes) {
         if (!(mesh instanceof Mesh)) continue;
-        if (!/^ep2_brand_banner_|^shop_sign_face$/.test(mesh.name)) continue;
+        if (!/^ep2_brand_banner_/.test(mesh.name)) continue;
         mesh.computeWorldMatrix(true);
         const center = mesh.getBoundingInfo().boundingBox.centerWorld.clone();
         const out = Vector3.TransformNormal(Vector3.Right(), mesh.getWorldMatrix());
@@ -184,7 +184,7 @@ export class PagodaLights {
         mesh.receiveShadows = true;
         if (
           mesh instanceof Mesh &&
-          /M_ep2_(stone|moss|teak|boards|plaster|chalk|soot|ochre|red|carved|column|tiles|bark|gate_|wall|roof|timber|brick)|M_vroad_shop_(wall|roof|post|deck|plaster|tin|clay)|M_forest_leaf|M_flora_(forest_tree|forest_banyan|sugar_palm|bamboo_clump|banana_clump)/.test(
+          /M_ep2_(stone|moss|teak|boards|plaster|chalk|soot|ochre|red|carved|column|tiles|bark|gate_|wall|roof|timber|brick|temple_)|M_phra_phum_|M_vroad_shop_(wall|roof|post|deck|plaster|tin|clay)|M_forest_leaf|M_flora_(forest_tree|forest_banyan|sugar_palm|bamboo_clump|banana_clump)/.test(
             mesh.material?.name ?? "",
           )
         ) {

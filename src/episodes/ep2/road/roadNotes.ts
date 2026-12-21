@@ -1,6 +1,6 @@
 /**
- * What Sora reads along the road and in Ta Saing's shophouse (Scene 1). Each is an
- * `interact_<id>` node in ep2_area_road (tools/areas/ep2_area_road.py).
+ * What Sora reads along the road and inside the ruined wayside temple (Preah Vihear Chas,
+ * Scene 1). Each is an `interact_<id>` node in ep2_area_road (`ep2_area_road.py` & `ep2_old_temple.py`).
  */
 export const ROAD_NOTES = {
   road_sign: {
@@ -18,23 +18,23 @@ export const ROAD_NOTES = {
     ],
   },
   shop_ledger: {
-    title: "Ta Saing’s credit ledger",
+    title: "The caretaker’s temple register",
     text: [
-      "A school exercise book, its cover gone soft with damp. Names down the left, what they owed down the right, in a careful old hand: kerosene by the litre, Angkor beer, Ajinomoto, batteries, rice by the kilo. Most lines are crossed through, paid.",
-      "The last page: ‘Sok, the doctor, Chea’s grandson. 2 L kerosene, matches. Asked again for the key to the pagoda’s back gate. Again I said no. The key stays with the ancestors.’ The line is not crossed through.",
+      "A damp offering register left open on a blackened wooden lectern beneath the peeling murals. Offerings, lamp-oil tallies, and Pchum Ben merit names fill its pages in an unsteady old hand.",
+      "The final entry: ‘Sok, the doctor, Chea’s grandson. Came at dusk asking again for the key to the pagoda’s back gate. Again I refused. Whoever enters by the rear wall wakes what sleeps beneath the stupas. The key stays with the altar.’",
     ],
   },
   shop_calendar: {
-    title: "A shop calendar",
+    title: "A weathered Pchum Ben calendar",
     text: [
-      "A Khmer calendar from a noodle company, still on the month of Pchum Ben. Fifteen days are circled in red ballpoint, the days the gates between the living and the dead stand open. The last circle is tonight.",
+      "A Khmer lunar calendar pinned to the blackened lacquer column, still open to the month of Phatrabot. Fifteen days are circled in red ballpoint, the nights the gates between the living and the dead stand open. The last circle is tonight.",
     ],
   },
   family_photo: {
-    title: "A photograph upstairs",
+    title: "A faded consecration photograph",
     text: [
-      "A photograph in a carved frame by the altar: a novice monk, no more than fifteen, standing very straight in his saffron robe before the old sala of Wat Prey Sre. Ta Saing, before he left the robes to marry.",
-      "On the back, in pencil: ‘Wat Prey Sre, the year the sala was raised. Keep the back gate for them.’",
+      "A photograph in a tarnished gilt frame leaning beside the ancient Buddha altar: a young novice standing rigid in his saffron robe before the old hall of Wat Prey Sre, long before the fig roots split its roof.",
+      "On the back, in faded pencil: ‘Wat Prey Sre, the year the rear wall was closed. Keep the back gate locked after dark.’",
     ],
   },
 } as const satisfies Record<string, { title: string; text: readonly string[]; button?: string }>;

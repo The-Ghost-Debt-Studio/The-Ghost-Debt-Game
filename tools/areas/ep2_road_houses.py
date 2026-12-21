@@ -417,7 +417,6 @@ def home_west(target_xy=None, yaw=0.0):
         # The front window's shutters not quite shut; a lamp burns behind them.
         window("homew_win_e", "e", rect, z0 + 3.4, z0 + 4.6, f + 0.85, f + 1.85, hm, iron, leaves=((16, 0), (9, 0)))
         door("homew_door", "e", rect, z0 + 0.4, z0 + 1.25, f, 2.0, hm, sm["dark_wood"])
-        W.oil_lamp("homew_lamp", (x1 - 0.5, z0 + 4.0, f + 0.0), m)
         empty("light_flame_home_west", AREA, (x1 - 0.45, z0 + 4.0, f + 1.2), radius=4.2, intensity=1.4)
         # Inside, what the lamp shows through the louvres: a mat, a rolled mosquito net, a chest.
         W.put_scan("straw_mat", x1 - 1.6, z0 + 3.8, f + 0.005, height=0.02, name="homew_room_mat")
@@ -486,10 +485,7 @@ def home_west(target_xy=None, yaw=0.0):
     finally:
         globals()["ground"] = orig_ground
     M = _transform_new(before, (xm, zm), target_xy or (xm, zm), yaw)
-    return {
-        "wire": tuple(M @ Vector((x1 + 0.05, z1 - 0.3, f + 2.3))),
-        "haunt_lit_window": tuple(M @ Vector((x1 + 0.2, z0 + 4.0, f + 1.3))),
-    }
+    return {"wire": tuple(M @ Vector((x1 + 0.05, z1 - 0.3, f + 2.3)))}
 
 
 # ------------------------------------------------------------------ the house left to the forest
@@ -563,8 +559,4 @@ def home_east(target_xy=None, yaw=0.0):
             o.name = f"homee_weed_{j}"
     finally:
         globals()["ground"] = orig_ground
-    M = _transform_new(before, (xm, zm), target_xy or (xm, zm), yaw)
-    return {
-        "haunt_dark_doorway": tuple(M @ Vector((x0 + 0.3, z0 + 2.7, f + 1.0))),
-        "haunt_under_house": tuple(M @ Vector((xm, zm, FILL + 0.8))),
-    }
+    _transform_new(before, (xm, zm), target_xy or (xm, zm), yaw)

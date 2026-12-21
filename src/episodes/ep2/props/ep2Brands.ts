@@ -47,6 +47,26 @@ export function applyRealBrands(scene: Scene, materials: readonly Material[]): n
       n++;
       continue;
     }
+    if (material.name === "M_ep2_temple_yantra") {
+      const bc = new Texture(`${baseUrl}temple_yantra_bc.webp`, scene, false, false);
+      bc.hasAlpha = true;
+      bc.anisotropicFilteringLevel = 8;
+      const nm = new Texture(`${baseUrl}temple_yantra_n.webp`, scene, false, false);
+      nm.anisotropicFilteringLevel = 4;
+      material.albedoTexture = bc;
+      material.albedoColor.set(0.92, 0.9, 0.86);
+      material.bumpTexture = nm;
+      material.bumpTexture.level = 0.85;
+      material.metallic = 0.0;
+      material.roughness = 0.92;
+      material.useAlphaFromAlbedoTexture = true;
+      material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+      material.alphaCutOff = 0.22;
+      material.backFaceCulling = false;
+      material.maxSimultaneousLights = 8;
+      n++;
+      continue;
+    }
     if (material.name === "M_ep2_road_glass") {
       material.albedoColor.set(0.03, 0.035, 0.035);
       material.alpha = 0.14;
@@ -139,22 +159,21 @@ function layOrientedFaceUVs(mesh: Mesh): void {
   mesh.setVerticesData(VertexBuffer.UVKind, uvs, false);
 }
 
-/** Resolves a Scene I banner, service board, or tin sponsor plaque mesh name to its baked texture stem. */
+/** Resolves a Scene I hand-painted shop poster or Old Temple relief/mural mesh name to its baked WebP stem. */
 function roadBrandStem(meshName: string): string | null {
-  if (meshName === "shop_sign_face") return "banner_tasaing_shop";
   if (!meshName.startsWith("ep2_brand_")) return null;
-  const rest = meshName.slice("ep2_brand_".length).replace(/_[ab]$/, "");
-  if (/^(banner|board)_/.test(rest)) return rest;
-  const plaque =
-    /^(plaque_[a-z0-9_]+?)(?:_(noodle|grocery|incense|offering|coffin|tasaing))?$/.exec(rest);
-  if (plaque) return plaque[1];
+  const rest = meshName.slice("ep2_brand_".length);
+  if (/^temple_mural_\d+$/.test(rest)) return "temple_mural";
+  if (rest === "temple_kala") return "temple_kala";
+  const clean = rest.replace(/_[ab]$/, "");
+  if (/^(banner|board|poster)_/.test(clean)) return clean;
   return null;
 }
 
 /**
- * Applies Episode 1-style vintage enamel banners, Khmer service boards, and rusted tin sponsor
- * plaques (`public/assets/ep2/road-brands/*_{bc,n}.webp`) to every curved-road shop sign quad
- * with crisp un-compressed WebP albedo + tangent-space corrosion normal maps.
+ * Applies Episode 1-style hand-painted weathered 1990s sheet-metal shop posters and 2K scary
+ * Old Temple stone/mural textures (`public/assets/ep2/road-brands/*_{bc,n}.webp`) to every
+ * `ep2_brand_*` quad with crisp un-compressed WebP albedo + tangent-space relief normal maps.
  */
 export function paintRoadBanners(scene: Scene): number {
   const baseUrl = `${import.meta.env.BASE_URL}assets/ep2/road-brands/`;
@@ -181,20 +200,21 @@ export function paintRoadBanners(scene: Scene): number {
     if (!stem) continue;
     layOrientedFaceUVs(mesh);
     const { bc, n } = getPair(stem);
-    const isPlaque = stem.startsWith("plaque_");
+    const isTemple = stem.startsWith("temple_");
     const mat = new PBRMaterial(`M_ep2_painted_${mesh.name}`, scene);
     mat.albedoTexture = bc;
-    mat.albedoColor = new Color3(0.95, 0.93, 0.9);
+    mat.albedoColor = isTemple ? new Color3(0.88, 0.86, 0.82) : new Color3(0.94, 0.92, 0.88);
     mat.bumpTexture = n;
-    mat.bumpTexture.level = isPlaque ? 0.85 : 0.65;
-    mat.metallic = isPlaque ? 0.34 : 0.16;
-    mat.roughness = isPlaque ? 0.56 : 0.66;
+    mat.bumpTexture.level = isTemple ? 1.15 : 0.72;
+    mat.metallic = isTemple ? 0.0 : 0.08;
+    mat.roughness = isTemple ? 0.9 : 0.78;
     mat.backFaceCulling = false;
     mat.maxSimultaneousLights = 8;
     mesh.material = mat;
     count++;
   }
-  if (import.meta.env.DEV) console.info(`[Ep2Brands] painted ${count} Episode 1-style road signs`);
+  if (import.meta.env.DEV)
+    console.info(`[Ep2Brands] painted ${count} Episode 1-style signs & Old Temple reliefs`);
   return count;
 }
 
@@ -349,94 +369,9 @@ function khmerDigits(n: number): string {
   return String(n).replace(/[0-9]/g, (d) => "០១២៣៤៥៦៧៨៩"[Number(d)]);
 }
 
-/** Flaked paint and grime over a painted board: patches at the edges, a few scratches. */
-function weather(
-  g: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  rand: () => number,
-  flakes: number,
-  bare: string,
-): void {
-  for (let k = 0; k < flakes; k++) {
-    const edge = rand() < 0.75;
-    const x = edge ? (rand() < 0.5 ? rand() * w * 0.06 : w - rand() * w * 0.06) : rand() * w;
-    const y = edge ? rand() * h : rand() < 0.5 ? rand() * h * 0.12 : h - rand() * h * 0.12;
-    const r = 2 + rand() * h * 0.05;
-    g.fillStyle = rand() < 0.65 ? bare : "rgba(60,44,30,0.55)";
-    g.beginPath();
-    g.ellipse(x, y, r, r * (0.4 + rand() * 0.6), rand() * Math.PI, 0, Math.PI * 2);
-    g.fill();
-  }
-  const grime = g.createLinearGradient(0, 0, 0, h);
-  grime.addColorStop(0, "rgba(30,22,14,0.28)");
-  grime.addColorStop(0.35, "rgba(0,0,0,0)");
-  grime.addColorStop(1, "rgba(48,34,20,0.32)");
-  g.fillStyle = grime;
-  g.fillRect(0, 0, w, h);
-}
-
 /**
- * Ta Saing's signboard (`shop_sign_face`, on the veranda beam toward the road): sign-writer's
- * red Khmer on a cream ground faded by twenty monsoons, "Ta Saing's shop" and under it what
- * he sold the pagoda's people, kerosene, rice, candles, incense and robes; the paint flaked to
- * the grey board at the ends, rust from the nails.
- */
-export async function paintShopSign(scene: Scene): Promise<void> {
-  const mesh = scene.getMeshByName("shop_sign_face");
-  if (!(mesh instanceof Mesh)) return;
-  // It faces the road (+X): read from there, the reader's right is +Z.
-  layFaceUVs(mesh, 1);
-  await loadFonts();
-  const w = 2048,
-    h = 256;
-  const tex = new DynamicTexture("ep2_shop_sign_paint", { width: w, height: h }, scene, true);
-  const g = tex.getContext() as CanvasRenderingContext2D;
-  const rand = seeded(2311);
-  g.fillStyle = "#b9ae94";
-  g.fillRect(0, 0, w, h);
-  g.strokeStyle = "rgba(150,34,26,0.9)";
-  g.lineWidth = 10;
-  g.strokeRect(18, 16, w - 36, h - 32);
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillStyle = "rgba(156,30,22,0.95)";
-  g.font = '112px "Koulen", "Khmer Sangam MN", "Khmer OS", sans-serif';
-  g.fillText("ហាង តាសាំង", w * 0.5, h * 0.4);
-  g.fillStyle = "rgba(28,44,86,0.92)";
-  g.font = '50px "Preah Vihear", "Khmer Sangam MN", sans-serif';
-  g.fillText("ប្រេងកាត · អង្ករ · ទៀន · ធូប · ស្បង់ចីពរ", w * 0.5, h * 0.78);
-  // Lotus buds painted at either end, as the sign-writer does for a pagoda's man.
-  for (const cx of [w * 0.09, w * 0.91]) {
-    g.fillStyle = "rgba(170,60,52,0.85)";
-    g.beginPath();
-    g.moveTo(cx, h * 0.18);
-    g.quadraticCurveTo(cx + 46, h * 0.5, cx, h * 0.8);
-    g.quadraticCurveTo(cx - 46, h * 0.5, cx, h * 0.18);
-    g.fill();
-    g.strokeStyle = "rgba(60,96,48,0.8)";
-    g.lineWidth = 7;
-    g.beginPath();
-    g.moveTo(cx, h * 0.8);
-    g.lineTo(cx, h * 0.92);
-    g.stroke();
-  }
-  for (const nx of [0.03, 0.97]) {
-    const x = nx * w;
-    const rust = g.createLinearGradient(x, 30, x, h);
-    rust.addColorStop(0, "rgba(118,56,20,0.8)");
-    rust.addColorStop(1, "rgba(118,56,20,0)");
-    g.fillStyle = rust;
-    g.fillRect(x - 6, 30, 12, h - 40);
-  }
-  weather(g, w, h, rand, 220, "rgba(118,110,96,0.9)");
-  setPaint(mesh, tex, 0.0, 0.78);
-}
-
-/**
- * The calendar on the shop's back wall (`shop_calendar_face`): a Hao Hao noodle calendar, its
- * pack across the top, still on Phatrabot, the month of Pchum Ben; the fifteen days of the
- * festival ringed in red ballpoint, the last of them tonight.
+ * The weathered Pchum Ben calendar nailed to the old temple's nave column (`shop_calendar_face`):
+ * still open to Phatrabot, the fifteen days of the festival ringed in red ballpoint.
  */
 export async function paintShopCalendar(scene: Scene): Promise<void> {
   const mesh = scene.getMeshByName("shop_calendar_face");
@@ -528,24 +463,9 @@ export async function paintShopCalendar(scene: Scene): Promise<void> {
 }
 
 /**
- * Real things left at Ta Saing's: a Coca-Cola at the roadside spirit house (the road's
- * offering, as the note says), Milo reused for sugar, a Caltex tin of kerosene and a Castrol 2T
- * tin under the house by the stove and the motorbike, the Rasmei on the bamboo platform, Tiger
- * Balm and Nin Jiom by the pillows upstairs; and his shop's stock, on the shelves the area
- * builds (tools/areas/ep2_area_road.py: board tops at floor 0.78 + 0.12, 0.56, 1.0, 1.44), on
- * the counter and in its glass case. In the hamlet, the noodle shop's last customers left
- * their Angkor empties, a Coca-Cola and a bottle of Vital on the dining table on its veranda
- * (its top at 1.50, the condiments on its far half: tools/areas/shop_interiors.py dress_noodle).
- * Runtime X east / Z south.
+ * Branded roadside offering left at the Neak Ta spirit house (Scene I): an opened can of
+ * Coca-Cola left for the guardian of this stretch of road (runtime X east / Z south).
  */
-const NOODLE_ORIGIN = roadPoint(51.5, -7.12);
-const NOODLE_YAW = roadCurveYaw(51.5) + 0.02;
-function noodleAt(lx: number, ly: number): [number, number] {
-  const c = Math.cos(NOODLE_YAW),
-    s = Math.sin(NOODLE_YAW);
-  return [NOODLE_ORIGIN.x + lx * c - ly * s, NOODLE_ORIGIN.z + lx * s + ly * c];
-}
-
 const SPIRIT_ORIGIN = roadPoint(11.0, 6.2);
 const SPIRIT_YAW = roadCurveYaw(11.0);
 const SPIRIT_COKE: [number, number] = [
@@ -554,27 +474,6 @@ const SPIRIT_COKE: [number, number] = [
 ];
 
 const ROAD_PROPS: { from: number; list: Placement[] }[] = [
-  {
-    from: 1.9,
-    list: [
-      angkor("stall_angkor_0", ...noodleAt(0.86, -1.86), 0.4),
-      angkor("stall_angkor_1", ...noodleAt(0.98, -1.75), 2.1),
-      cocaCola("stall_coca_cola_0", ...noodleAt(1.2, -1.9), 1.3),
-      {
-        kind: "bottle",
-        name: "stall_vital_0",
-        brand: "vital_water_label",
-        bodyHex: "#b9d4dc",
-        capHex: "#2a5fb0",
-        radius: 0.045,
-        height: 0.27,
-        neck: 0.05,
-        alpha: 0.45,
-        at: noodleAt(0.74, -1.64),
-        rotY: 0.7,
-      },
-    ],
-  },
   {
     from: 1.5,
     list: [
@@ -592,772 +491,7 @@ const ROAD_PROPS: { from: number; list: Placement[] }[] = [
       },
     ],
   },
-  {
-    from: 1.2,
-    list: [
-      {
-        kind: "bottle",
-        name: "road_kitchen_milo",
-        brand: "milo_tin_label",
-        bodyHex: "#1f6b34",
-        capHex: "#b9b7b0",
-        radius: 0.052,
-        height: 0.14,
-        metal: 0.8,
-        at: [-14.45, 2.65],
-        rotY: 1.2,
-      },
-      {
-        kind: "bottle",
-        name: "road_kitchen_caltex",
-        brand: "caltex_kerosene",
-        bodyHex: "#9c2a1e",
-        capHex: "#c8b88a",
-        radius: 0.058,
-        height: 0.17,
-        neck: 0.02,
-        metal: 0.72,
-        at: [-14.35, 1.82],
-        rotY: 2.2,
-      },
-      {
-        kind: "bottle",
-        name: "road_moto_castrol",
-        brand: "castrol_2t_tin",
-        bodyHex: "#1d6a36",
-        capHex: "#c0b8a0",
-        radius: 0.05,
-        height: 0.16,
-        neck: 0.018,
-        metal: 0.75,
-        at: [-11.8, 1.45],
-        rotY: 0.4,
-      },
-      {
-        kind: "flat",
-        name: "road_kre_rasmei",
-        brand: "rasmei_newspaper",
-        edgeHex: "#d9d3c3",
-        size: [0.3, 0.006, 0.42],
-        at: [-13.35, -0.55],
-        rotY: 0.5,
-      },
-    ],
-  },
-  {
-    from: 3.4,
-    list: [
-      {
-        kind: "bottle",
-        name: "road_room_tiger_balm",
-        brand: "tiger_balm_label",
-        bodyHex: "#cfa64a",
-        capHex: "#c7a24a",
-        radius: 0.021,
-        height: 0.018,
-        metal: 0.6,
-        lid: "tiger_balm_label",
-        at: [-14.85, 1.42],
-      },
-      {
-        kind: "bottle",
-        name: "road_room_nin_jiom",
-        brand: "nin_jiom_bottle",
-        bodyHex: "#3a1c10",
-        capHex: "#d8d2c4",
-        radius: 0.028,
-        height: 0.1,
-        neck: 0.028,
-        alpha: 0.86,
-        at: [-14.7, 1.5],
-        rotY: 0.8,
-      },
-    ],
-  },
-  {
-    from: 1.2,
-    list: [
-      // The north shelves' bottom board: kerosene and two-stroke oil, a crate's worth of Angkor.
-      {
-        kind: "bottle",
-        name: "shop_caltex_0",
-        brand: "caltex_kerosene",
-        bodyHex: "#9c2a1e",
-        capHex: "#c8b88a",
-        radius: 0.058,
-        height: 0.17,
-        neck: 0.02,
-        metal: 0.72,
-        at: [-8.6, -3.12],
-        rotY: 2.2,
-      },
-      {
-        kind: "bottle",
-        name: "shop_caltex_1",
-        brand: "caltex_kerosene",
-        bodyHex: "#8e2a1c",
-        capHex: "#c8b88a",
-        radius: 0.058,
-        height: 0.17,
-        neck: 0.02,
-        metal: 0.7,
-        at: [-8.43, -3.04],
-        rotY: 0.7,
-      },
-      {
-        kind: "bottle",
-        name: "shop_castrol",
-        brand: "castrol_2t_tin",
-        bodyHex: "#1d6a36",
-        capHex: "#c0b8a0",
-        radius: 0.05,
-        height: 0.16,
-        neck: 0.018,
-        metal: 0.75,
-        at: [-8.22, -3.12],
-        rotY: 0.4,
-      },
-      {
-        kind: "bottle",
-        name: "shop_angkor_0",
-        brand: "angkor_beer_label",
-        bodyHex: "#4a2a10",
-        capHex: "#c8b070",
-        radius: 0.032,
-        height: 0.23,
-        neck: 0.034,
-        alpha: 0.88,
-        at: [-7.98, -3.19],
-        rotY: 0.3,
-      },
-      {
-        kind: "bottle",
-        name: "shop_angkor_1",
-        brand: "angkor_beer_label",
-        bodyHex: "#4a2a10",
-        capHex: "#c8b070",
-        radius: 0.032,
-        height: 0.23,
-        neck: 0.034,
-        alpha: 0.88,
-        at: [-7.88, -3.07],
-        rotY: 1.9,
-      },
-      {
-        kind: "bottle",
-        name: "shop_angkor_2",
-        brand: "angkor_beer_label",
-        bodyHex: "#4a2a10",
-        capHex: "#c8b070",
-        radius: 0.032,
-        height: 0.23,
-        neck: 0.034,
-        alpha: 0.88,
-        at: [-7.74, -3.16],
-        rotY: 4.0,
-      },
-      // The back wall's bottom board: fish sauce, Maggi, drinking water.
-      {
-        kind: "bottle",
-        name: "shop_kampot_0",
-        brand: "kampot_fish_sauce",
-        bodyHex: "#5a2a12",
-        capHex: "#c23a22",
-        radius: 0.035,
-        height: 0.22,
-        neck: 0.06,
-        alpha: 0.85,
-        at: [-10.38, 0.2],
-        rotY: 0.2,
-      },
-      {
-        kind: "bottle",
-        name: "shop_kampot_1",
-        brand: "kampot_fish_sauce",
-        bodyHex: "#5a2a12",
-        capHex: "#c23a22",
-        radius: 0.035,
-        height: 0.22,
-        neck: 0.06,
-        alpha: 0.85,
-        at: [-10.3, 0.31],
-        rotY: 1.4,
-      },
-      {
-        kind: "bottle",
-        name: "shop_three_crabs",
-        brand: "three_crabs_sauce",
-        bodyHex: "#6a3414",
-        capHex: "#d6b23a",
-        radius: 0.034,
-        height: 0.21,
-        neck: 0.06,
-        alpha: 0.85,
-        at: [-10.42, 0.45],
-        rotY: 0.6,
-      },
-      {
-        kind: "bottle",
-        name: "shop_maggi",
-        brand: "maggi_seasoning",
-        bodyHex: "#3a2410",
-        capHex: "#e0b020",
-        radius: 0.03,
-        height: 0.15,
-        neck: 0.045,
-        alpha: 0.9,
-        at: [-10.36, 0.6],
-        rotY: 2.6,
-      },
-      {
-        kind: "bottle",
-        name: "shop_vital_0",
-        brand: "vital_water_label",
-        bodyHex: "#b9d4dc",
-        capHex: "#2a5fb0",
-        radius: 0.045,
-        height: 0.27,
-        neck: 0.05,
-        alpha: 0.45,
-        at: [-10.38, 0.86],
-      },
-      {
-        kind: "bottle",
-        name: "shop_vital_1",
-        brand: "vital_water_label",
-        bodyHex: "#b9d4dc",
-        capHex: "#2a5fb0",
-        radius: 0.045,
-        height: 0.27,
-        neck: 0.05,
-        alpha: 0.45,
-        at: [-10.4, 1.01],
-        rotY: 1.1,
-      },
-    ],
-  },
-  {
-    from: 1.64,
-    list: [
-      // Second boards: matches, mosquito coils, balms and oils; noodles, tins and soap.
-      {
-        kind: "box",
-        name: "shop_matches_0",
-        brand: "matchbox_label",
-        bodyHex: "#d8c7a0",
-        size: [0.052, 0.016, 0.036],
-        at: [-8.7, -3.1],
-        rotY: 0.4,
-        topBrand: "matchbox_label",
-      },
-      {
-        kind: "box",
-        name: "shop_coils_0",
-        brand: "mosquito_coil_box",
-        bodyHex: "#2f6a3a",
-        size: [0.14, 0.035, 0.14],
-        at: [-8.5, -3.1],
-        rotY: -0.2,
-        topBrand: "mosquito_coil_box",
-      },
-      {
-        kind: "box",
-        name: "shop_coils_1",
-        brand: "mosquito_coil_box",
-        bodyHex: "#2f6a3a",
-        size: [0.14, 0.035, 0.14],
-        at: [-8.3, -3.07],
-        rotY: 0.3,
-        topBrand: "mosquito_coil_box",
-      },
-      {
-        kind: "bottle",
-        name: "shop_tiger_balm_0",
-        brand: "tiger_balm_label",
-        bodyHex: "#cfa64a",
-        capHex: "#c7a24a",
-        radius: 0.021,
-        height: 0.018,
-        metal: 0.6,
-        lid: "tiger_balm_label",
-        at: [-8.1, -3.2],
-      },
-      {
-        kind: "bottle",
-        name: "shop_tiger_balm_1",
-        brand: "tiger_balm_label",
-        bodyHex: "#cfa64a",
-        capHex: "#c7a24a",
-        radius: 0.021,
-        height: 0.018,
-        metal: 0.6,
-        lid: "tiger_balm_label",
-        at: [-8.06, -3.11],
-      },
-      {
-        kind: "bottle",
-        name: "shop_eagle_oil",
-        brand: "eagle_oil_label",
-        bodyHex: "#2c5a2a",
-        capHex: "#e8e2d0",
-        radius: 0.015,
-        height: 0.07,
-        neck: 0.02,
-        alpha: 0.85,
-        at: [-7.92, -3.15],
-        rotY: 0.5,
-      },
-      {
-        kind: "bottle",
-        name: "shop_florida_water",
-        brand: "florida_water_label",
-        bodyHex: "#a8c8c0",
-        capHex: "#d8c070",
-        radius: 0.03,
-        height: 0.2,
-        neck: 0.045,
-        alpha: 0.7,
-        at: [-7.72, -3.1],
-        rotY: 0.9,
-      },
-      {
-        kind: "box",
-        name: "shop_haohao_0",
-        brand: "haohao_noodles",
-        bodyHex: "#e8a7b8",
-        size: [0.18, 0.035, 0.13],
-        at: [-10.38, -1.0],
-        rotY: 0.05,
-        topBrand: "haohao_noodles",
-      },
-      {
-        kind: "box",
-        name: "shop_haohao_1",
-        brand: "haohao_noodles",
-        bodyHex: "#e8a7b8",
-        size: [0.18, 0.035, 0.13],
-        at: [-10.36, -0.8],
-        rotY: -0.1,
-        topBrand: "haohao_noodles",
-      },
-      {
-        kind: "box",
-        name: "shop_indomie_0",
-        brand: "indomie_pack",
-        bodyHex: "#f0e8e0",
-        size: [0.17, 0.035, 0.12],
-        at: [-10.38, -0.56],
-        rotY: 0.08,
-        topBrand: "indomie_pack",
-      },
-      {
-        kind: "box",
-        name: "shop_indomie_1",
-        brand: "indomie_pack",
-        bodyHex: "#f0e8e0",
-        size: [0.17, 0.035, 0.12],
-        at: [-10.4, -0.36],
-        rotY: -0.06,
-        topBrand: "indomie_pack",
-      },
-      {
-        kind: "box",
-        name: "shop_sardines",
-        brand: "ayam_sardines",
-        bodyHex: "#c8242a",
-        size: [0.11, 0.03, 0.075],
-        at: [-10.36, -0.14],
-        rotY: 0.3,
-        topBrand: "ayam_sardines",
-      },
-      {
-        kind: "box",
-        name: "shop_ajinomoto",
-        brand: "ajinomoto_msg",
-        bodyHex: "#d83a2c",
-        size: [0.09, 0.15, 0.035],
-        at: [-10.4, 0.16],
-        rotY: 0.2,
-      },
-      {
-        kind: "box",
-        name: "shop_omo",
-        brand: "omo_detergent",
-        bodyHex: "#2a5ab8",
-        size: [0.16, 0.22, 0.06],
-        at: [-10.38, 0.42],
-        rotY: -0.1,
-      },
-      {
-        kind: "box",
-        name: "shop_lux",
-        brand: "lux_soap",
-        bodyHex: "#e7c9d4",
-        size: [0.09, 0.03, 0.058],
-        at: [-10.36, 0.66],
-        rotY: 0.2,
-        topBrand: "lux_soap",
-      },
-      {
-        kind: "box",
-        name: "shop_imperial_leather",
-        brand: "imperial_leather",
-        bodyHex: "#b8202a",
-        size: [0.09, 0.03, 0.058],
-        at: [-10.4, 0.8],
-        rotY: -0.3,
-        topBrand: "imperial_leather",
-      },
-      {
-        kind: "box",
-        name: "shop_colgate",
-        brand: "colgate_tube",
-        bodyHex: "#c8272b",
-        size: [0.16, 0.035, 0.035],
-        at: [-10.38, 0.98],
-        rotY: 0.1,
-        topBrand: "colgate_tube",
-      },
-    ],
-  },
-  {
-    from: 2.08,
-    list: [
-      // Third boards: biscuit and tea tins, Milo, condensed milk; soft drinks and medicines.
-      {
-        kind: "bottle",
-        name: "shop_khong_guan",
-        brand: "khong_guan_tin",
-        bodyHex: "#b02a24",
-        capHex: "#c9c2b0",
-        radius: 0.1,
-        height: 0.13,
-        metal: 0.8,
-        at: [-8.6, -3.12],
-        rotY: 0.3,
-      },
-      {
-        kind: "bottle",
-        name: "shop_jasmine_tea",
-        brand: "jasmine_tea_tin",
-        bodyHex: "#a5352a",
-        capHex: "#c9a541",
-        radius: 0.04,
-        height: 0.11,
-        metal: 0.75,
-        at: [-8.37, -3.12],
-        rotY: -0.6,
-      },
-      {
-        kind: "bottle",
-        name: "shop_milo",
-        brand: "milo_tin_label",
-        bodyHex: "#1f6b34",
-        capHex: "#b9b7b0",
-        radius: 0.052,
-        height: 0.14,
-        metal: 0.8,
-        at: [-8.19, -3.1],
-        rotY: 1.9,
-      },
-      {
-        kind: "bottle",
-        name: "shop_longevity_0",
-        brand: "longevity_milk",
-        bodyHex: "#e8e2d0",
-        capHex: "#c8c4b8",
-        radius: 0.037,
-        height: 0.08,
-        metal: 0.7,
-        at: [-7.99, -3.16],
-        rotY: 0.4,
-      },
-      {
-        kind: "bottle",
-        name: "shop_longevity_1",
-        brand: "longevity_milk",
-        bodyHex: "#e8e2d0",
-        capHex: "#c8c4b8",
-        radius: 0.037,
-        height: 0.08,
-        metal: 0.7,
-        at: [-7.9, -3.05],
-        rotY: 2.4,
-      },
-      {
-        kind: "bottle",
-        name: "shop_nescafe",
-        brand: "nescafe_label",
-        bodyHex: "#3a1e10",
-        capHex: "#b02018",
-        radius: 0.04,
-        height: 0.1,
-        neck: 0.012,
-        alpha: 0.85,
-        at: [-7.7, -3.12],
-        rotY: 0.8,
-      },
-      {
-        kind: "bottle",
-        name: "shop_coca_cola_0",
-        brand: "coca_cola_label",
-        bodyHex: "#b3121a",
-        capHex: "#c9c9c4",
-        radius: 0.033,
-        height: 0.122,
-        metal: 0.7,
-        at: [-10.42, -1.0],
-        rotY: 0.6,
-      },
-      {
-        kind: "bottle",
-        name: "shop_coca_cola_1",
-        brand: "coca_cola_label",
-        bodyHex: "#b3121a",
-        capHex: "#c9c9c4",
-        radius: 0.033,
-        height: 0.122,
-        metal: 0.7,
-        at: [-10.34, -0.92],
-        rotY: 2.1,
-      },
-      {
-        kind: "bottle",
-        name: "shop_coca_cola_2",
-        brand: "coca_cola_label",
-        bodyHex: "#b3121a",
-        capHex: "#c9c9c4",
-        radius: 0.033,
-        height: 0.122,
-        metal: 0.7,
-        at: [-10.41, -0.84],
-        rotY: 3.3,
-      },
-      {
-        kind: "bottle",
-        name: "shop_fanta_0",
-        brand: "fanta_orange_label",
-        bodyHex: "#e0701a",
-        capHex: "#c9c9c4",
-        radius: 0.033,
-        height: 0.122,
-        metal: 0.7,
-        at: [-10.38, -0.68],
-        rotY: 1.2,
-      },
-      {
-        kind: "bottle",
-        name: "shop_fanta_1",
-        brand: "fanta_orange_label",
-        bodyHex: "#e0701a",
-        capHex: "#c9c9c4",
-        radius: 0.033,
-        height: 0.122,
-        metal: 0.7,
-        at: [-10.34, -0.6],
-        rotY: 0.2,
-      },
-      {
-        kind: "bottle",
-        name: "shop_yeos_0",
-        brand: "yeos_chrysanthemum",
-        bodyHex: "#e8d070",
-        capHex: "#c9c9c4",
-        radius: 0.033,
-        height: 0.115,
-        metal: 0.7,
-        at: [-10.4, -0.4],
-        rotY: 0.9,
-      },
-      {
-        kind: "bottle",
-        name: "shop_yeos_1",
-        brand: "yeos_chrysanthemum",
-        bodyHex: "#e8d070",
-        capHex: "#c9c9c4",
-        radius: 0.033,
-        height: 0.115,
-        metal: 0.7,
-        at: [-10.33, -0.32],
-        rotY: 2.8,
-      },
-      {
-        kind: "bottle",
-        name: "shop_eveready_0",
-        brand: "eveready_battery",
-        bodyHex: "#1a1a1a",
-        capHex: "#c8c8c0",
-        radius: 0.017,
-        height: 0.06,
-        metal: 0.6,
-        at: [-10.38, 0.1],
-      },
-      {
-        kind: "bottle",
-        name: "shop_eveready_1",
-        brand: "eveready_battery",
-        bodyHex: "#1a1a1a",
-        capHex: "#c8c8c0",
-        radius: 0.017,
-        height: 0.06,
-        metal: 0.6,
-        at: [-10.36, 0.15],
-      },
-      {
-        kind: "bottle",
-        name: "shop_eveready_2",
-        brand: "eveready_battery",
-        bodyHex: "#1a1a1a",
-        capHex: "#c8c8c0",
-        radius: 0.017,
-        height: 0.06,
-        metal: 0.6,
-        at: [-10.4, 0.19],
-      },
-      {
-        kind: "box",
-        name: "shop_panadol",
-        brand: "panadol_box",
-        bodyHex: "#e8e6e2",
-        size: [0.095, 0.022, 0.05],
-        at: [-10.38, 0.4],
-        rotY: 1.2,
-        topBrand: "panadol_box",
-      },
-      {
-        kind: "box",
-        name: "shop_nin_jiom",
-        brand: "nin_jiom_box",
-        bodyHex: "#c8a050",
-        size: [0.07, 0.16, 0.05],
-        at: [-10.4, 0.6],
-        rotY: 0.1,
-      },
-      {
-        kind: "bottle",
-        name: "shop_sunsilk",
-        brand: "sunsilk_shampoo",
-        bodyHex: "#d8a020",
-        capHex: "#e8e2d0",
-        radius: 0.035,
-        height: 0.18,
-        neck: 0.03,
-        at: [-10.38, 0.85],
-        rotY: 0.4,
-      },
-      {
-        kind: "bottle",
-        name: "shop_dettol",
-        brand: "dettol_label",
-        bodyHex: "#3a3a26",
-        capHex: "#e8e2d0",
-        radius: 0.04,
-        height: 0.2,
-        neck: 0.04,
-        alpha: 0.85,
-        at: [-10.38, 1.05],
-        rotY: 0.6,
-      },
-    ],
-  },
-  {
-    from: 2.3,
-    list: [
-      // On the counter: cigarettes in the glass case, a box of matches by the abacus.
-      {
-        kind: "box",
-        name: "shop_marlboro_0",
-        brand: "marlboro_red",
-        bodyHex: "#e8e4dc",
-        size: [0.088, 0.022, 0.055],
-        at: [-8.0, -1.82],
-        rotY: 0.05,
-        topBrand: "marlboro_red",
-      },
-      {
-        kind: "box",
-        name: "shop_marlboro_1",
-        brand: "marlboro_red",
-        bodyHex: "#e8e4dc",
-        size: [0.088, 0.022, 0.055],
-        at: [-7.86, -1.82],
-        rotY: -0.04,
-        topBrand: "marlboro_red",
-      },
-      {
-        kind: "box",
-        name: "shop_555_0",
-        brand: "state_express_555",
-        bodyHex: "#1e3a7a",
-        size: [0.088, 0.022, 0.055],
-        at: [-7.72, -1.82],
-        rotY: 0.06,
-        topBrand: "state_express_555",
-      },
-      {
-        kind: "box",
-        name: "shop_555_1",
-        brand: "state_express_555",
-        bodyHex: "#1e3a7a",
-        size: [0.088, 0.022, 0.055],
-        at: [-8.0, -1.52],
-        rotY: -0.05,
-        topBrand: "state_express_555",
-      },
-      {
-        kind: "box",
-        name: "shop_marlboro_2",
-        brand: "marlboro_red",
-        bodyHex: "#e8e4dc",
-        size: [0.088, 0.022, 0.055],
-        at: [-7.86, -1.52],
-        rotY: 0.03,
-        topBrand: "marlboro_red",
-      },
-      {
-        kind: "box",
-        name: "shop_counter_matches",
-        brand: "matchbox_label",
-        bodyHex: "#d8c7a0",
-        size: [0.052, 0.016, 0.036],
-        at: [-9.05, -1.47],
-        rotY: 0.5,
-        topBrand: "matchbox_label",
-      },
-    ],
-  },
 ];
-
-function angkor(name: string, x: number, z: number, rotY: number): Placement {
-  return {
-    kind: "bottle",
-    name,
-    brand: "angkor_beer_label",
-    bodyHex: "#4a2a10",
-    capHex: "#c8b070",
-    radius: 0.032,
-    height: 0.23,
-    neck: 0.034,
-    alpha: 0.88,
-    at: [x, z],
-    rotY,
-  };
-}
-
-function cocaCola(name: string, x: number, z: number, rotY: number): Placement {
-  return {
-    kind: "bottle",
-    name,
-    brand: "coca_cola_label",
-    bodyHex: "#b3121a",
-    capHex: "#c9c9c4",
-    radius: 0.033,
-    height: 0.122,
-    metal: 0.7,
-    at: [x, z],
-    rotY,
-  };
-}
 
 export function addRoadBrandedProps(scene: Scene): BrandedPropsResult[] {
   return ROAD_PROPS.map((group, i) =>

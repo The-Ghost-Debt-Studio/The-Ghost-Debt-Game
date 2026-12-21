@@ -992,8 +992,39 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
 
     # 3. EXTERIOR & INTERIOR WALLS (BESPOKE PLASTER / SPLIT-BAMBOO / WEATHERED PLANKS PER SHOP!)
     wall_bm = bm_paint if has_parapet else (bm_bamboo_wall if trade in ("salon", "outpost") else bm_walls)
-    _box_bm(wall_bm, (-3.25, 0.0, 1.70), (0.10, hw * 2.0, 3.12))
+    back_arch = spec.get("back_arch")  # Optional (ay0, ay1, az_top) walkthrough arch to rear expansion room
+    if back_arch:
+        ay0, ay1, az_top = back_arch
+        w_l = ay0 - (-hw)
+        if w_l > 0.08:
+            _box_bm(wall_bm, (-3.25, -hw + w_l * 0.5, 1.70), (0.10, w_l, 3.12))
+        w_r = hw - ay1
+        if w_r > 0.08:
+            _box_bm(wall_bm, (-3.25, ay1 + w_r * 0.5, 1.70), (0.10, w_r, 3.12))
+        hdr_h = max(0.12, 3.26 - az_top)
+        _box_bm(wall_bm, (-3.25, (ay0 + ay1) * 0.5, az_top + hdr_h * 0.5), (0.10, ay1 - ay0, hdr_h))
+        # Framed dark-wood interior archway jambs & lintel
+        for jy in (ay0, ay1):
+            _box_bm(bm_posts, (-3.25, jy, (0.18 + az_top) * 0.5), (0.14, 0.09, az_top - 0.18))
+        _box_bm(bm_posts, (-3.25, (ay0 + ay1) * 0.5, az_top + 0.04), (0.14, (ay1 - ay0) + 0.18, 0.10))
+    else:
+        _box_bm(wall_bm, (-3.25, 0.0, 1.70), (0.10, hw * 2.0, 3.12))
+    side_arch = spec.get("side_arch")  # Optional (side_sgn, ax0, ax1, az_top) walkthrough arch to side annex
     for sy in (-hw, hw):
+        if side_arch and ((sy < 0 and side_arch[0] < 0) or (sy > 0 and side_arch[0] > 0)):
+            _, ax0, ax1, az_top = side_arch
+            w_b = ax0 - (-3.25)
+            if w_b > 0.08:
+                _box_bm(wall_bm, (-3.25 + w_b * 0.5, sy, 1.70), (w_b, 0.10, 3.12))
+            w_f = 0.0 - ax1
+            if w_f > 0.08:
+                _box_bm(wall_bm, (ax1 + w_f * 0.5, sy, 1.70), (w_f, 0.10, 3.12))
+            hdr_h = max(0.12, 3.26 - az_top)
+            _box_bm(wall_bm, ((ax0 + ax1) * 0.5, sy, az_top + hdr_h * 0.5), (ax1 - ax0, 0.10, hdr_h))
+            for jx in (ax0, ax1):
+                _box_bm(bm_posts, (jx, sy, (0.18 + az_top) * 0.5), (0.09, 0.14, az_top - 0.18))
+            _box_bm(bm_posts, ((ax0 + ax1) * 0.5, sy, az_top + 0.04), ((ax1 - ax0) + 0.18, 0.14, 0.10))
+            continue
         _box_bm(wall_bm, (-1.62, sy, 1.70), (3.28, 0.10, 3.12))
         # Exterior horizontal wood molding rails breaking up flat walls
         for rz in (0.98, 2.38, 3.15):
@@ -1025,14 +1056,15 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
     flank_w = max(0.75, hw - door_w * 0.5)
     flank_y = door_w * 0.5 + flank_w * 0.5
     # Asymmetric weathered ceramic urn planter with dark arched tropical sword leaves (ONLY select shops, never toy cubes!)
-    if trade in ("barber", "dentist_salon", "salon", "coffin", "offering"):
+    if trade in ("barber", "dentist_salon", "salon", "offering"):
         py_p = step_y - 0.88 if trade != "salon" else step_y + 0.88
         # (On the planks in the village: at x 1.84 it hung half off the veranda's edge.)
         _add_realistic_planter(bm_iron, bm_foliage, (1.55, py_p, 0.178) if village else (1.84, py_p, 0.17), seed=800 + shop_idx * 17)
     # Wall-mounted Cambodian electric meter box, drop conduit & porcelain roof insulators on active shops!
     if not dim_outpost and village:
-        # On the corner post's outer side (its front carries the corner signboard now).
-        _add_side_meter(bm_iron, bm_white, 1.75, hw if shop_idx % 2 else -hw, 1 if shop_idx % 2 else -1, z_box=1.78, z_top=2.5)
+        # Place on the exterior +hw corner post whenever a side annex connects on -hw.
+        ms_meter = 1 if (side_arch and side_arch[0] < 0) else (1 if shop_idx % 2 else -1)
+        _add_side_meter(bm_iron, bm_white, 1.75, ms_meter * hw, ms_meter, z_box=1.78, z_top=2.5)
     elif not dim_outpost:
         _add_electric_meter(bm_iron, bm_white, 1.75, -hw + 0.08 if shop_idx % 2 == 0 else hw - 0.08, z_box=1.78, z_top=2.56)
     # Red-and-gold Cambodian Chumneang Phteah house spirit shrine shelf with glowing red diodes at doorway corner!
@@ -1406,6 +1438,11 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
             ("pot_enamel_01", (-2.75, 1.65, 0.18 + 1.215), (0.0, 0.0, 0.4), 0.9),
         ]
 
+    elif trade in ("incense", "coffin", "offering"):
+        # Episode 2's three expanded ritual/funeral shops are dressed end-to-end by
+        # `ep2_shop_dressers.py`; never inject Shop 7's generic outpost veranda table/stool/ladder!
+        pass
+
     else:
         # SHOP 7: LONELY HALF-SHUTTERED JUNGLE-EDGE OUTPOST!
         if not village:
@@ -1449,8 +1486,8 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
 
     # Overhead fascia signboard frame mounted proudly on the front veranda eave + gooseneck lamp(s)!
     custom_sign = spec.get("custom_signage", False)
-    sign_bw = min(hw * 1.56, 3.84) if custom_sign else 2.26
-    sign_bh = (sign_bw / 4.0) if custom_sign else 0.80
+    sign_bw = min(hw * 1.56, 4.0) if custom_sign else 2.26
+    sign_bh = (sign_bw * 560.0 / 2048.0) if custom_sign else 0.80
     _box_bm(bm_posts, (2.12, 0.0, 2.86), (0.08, sign_bw + 0.12, sign_bh + 0.08), bevel=0.01, segs=1)
     if custom_sign:
         for gy in (-sign_bw * 0.28, sign_bw * 0.28):

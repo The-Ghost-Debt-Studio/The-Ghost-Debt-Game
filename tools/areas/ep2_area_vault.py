@@ -642,7 +642,6 @@ def reading_hall():
         tube("hall_incense", AREA, [(ax0 + 0.12 + (j - 2.5) * 0.012, (az0 + az1) / 2, f + 0.62),
                                     (ax0 + 0.12 + (j - 2.5) * 0.02, (az0 + az1) / 2 + rng.normal(0, 0.01), f + 0.82 + j * 0.01)],
              0.0025, m["red_cloth"], sides=3)
-    W.oil_lamp("hall_altar_lamp", (ax0 + 0.25, (az0 + az1) / 2 + 0.36, f + 0.55), height=0.3)
     empty("light_flame_vault_altar", AREA, (ax0 + 0.25, (az0 + az1) / 2 + 0.36, f + 0.8), radius=5.2, intensity=1.5)
     # A cabinet of the hall's own books on the west wall, a reading stool and a bundle of candles.
     W.model("painted_wooden_cabinet", hx0 + 0.65, -23.6, f, 90, name="hall_cabinet", height=1.7)

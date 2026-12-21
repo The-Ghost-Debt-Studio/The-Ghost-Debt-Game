@@ -31,10 +31,6 @@
    "resolution": "1k",
    "format": "gltf"
   },
-  "vintage_oil_lamp": {
-   "resolution": "1k",
-   "format": "gltf"
-  },
   "vintage_suitcase": {
    "resolution": "1k",
    "format": "gltf"
@@ -567,6 +563,130 @@
   "small_oil_can_01": {
    "resolution": "1k",
    "format": "gltf"
+  },
+  "WoodenTable_03": {
+   "resolution": "1k",
+   "format": "gltf",
+   "also": [
+    "2k"
+   ]
+  },
+  "WoodenTable_01": {
+   "resolution": "1k",
+   "format": "gltf",
+   "also": [
+    "2k"
+   ]
+  },
+  "ClassicConsole_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "GothicCabinet_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "drawer_cabinet": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "Shelf_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "WoodenChair_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "painted_wooden_chair_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "round_wooden_table_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "side_table_tall_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "CoffeeTable_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "desk_lamp_arm_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "binder_notebook": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "bench_vice_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "cross_pein_hammer": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "vintage_hand_drill": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "flathead_screwdriver": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "screwdrivers_02": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "measuring_tape_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "rusted_hacksaw": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "cleaner_tin_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "fancy_picture_frame_02": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "planter_box_02": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "seeding_tray_01": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "wall_clock": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "metal_toolbox": {
+   "resolution": "1k",
+   "format": "gltf"
+  },
+  "dandelion_01": {
+   "resolution": "1k",
+   "format": "gltf",
+   "also": [
+    "2k"
+   ]
+  },
+  "celandine_01": {
+   "resolution": "1k",
+   "format": "gltf",
+   "also": [
+    "2k"
+   ]
   }
  },
  "materials": {

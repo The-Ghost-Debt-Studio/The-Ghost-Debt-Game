@@ -318,11 +318,6 @@ def model(model_id, x, z, y, rot=0.0, name=None, scale=1.0, height=None, swap=No
     return o
 
 
-def oil_lamp(name, at, mat_unused=None, height=0.34):
-    x, z, y = at
-    return model("vintage_oil_lamp", x, z, y, 0, name=name, height=height)
-
-
 def open_book(name, at, width, m):
     """An exercise book left open: soft card cover, two page blocks bowed to the spine, a pen."""
     x, z, y = at
@@ -450,7 +445,6 @@ def upper_room(x0, x1, z0, z1, f, rng):
         tube("altar_incense", AREA, [(ax + 0.27 + 0.02 * math.cos(a), az1 - 0.38 + 0.02 * math.sin(a), sy + 0.05),
                                      (ax + 0.27 + 0.03 * math.cos(a), az1 - 0.38 + 0.03 * math.sin(a), sy + 0.13 + 0.02 * (k % 2))],
              0.0016, m["thread_red"], sides=4)
-    lamp = oil_lamp("altar_oil_lamp", (ax + 0.22, az0 + 0.42, sy), height=0.26)
     empty("light_flame_altar", AREA, (ax + 0.22, az0 + 0.42, sy + 0.2), radius=4.6, intensity=1.6)
     # The key, on a nail under the shelf, on a red thread.
     kz, ky = -0.4, f + 1.18
