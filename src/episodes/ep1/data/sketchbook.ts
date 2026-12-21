@@ -65,6 +65,18 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       text: "Mother, at the village house. There is dark ink on her hands. She drew too. I forgot about her hands.",
     },
     {
+      id: "SB-SHRINE-SQUARE",
+      beat: "A1-11",
+      section: "notes",
+      text: "On a cloth nailed to the bamboo gate in the old forest, nine numbers in a square: 2 9 4, then 7 5 3, then 6 1 8. Every row makes fifteen. The knots are tied on our side of the gate.",
+    },
+    {
+      id: "SB-SHRINE-PAGE",
+      beat: "A1-11",
+      section: "lore",
+      text: "Uncle Sok’s page, from a tin at the shrine in the old forest. He asked it to stand between our house and what is coming, and it put out every flame. He tied the gate shut so that it would wait for him.",
+    },
+    {
       id: "SB-C1",
       beat: "A1-11",
       section: "notes",

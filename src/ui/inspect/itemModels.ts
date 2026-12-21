@@ -53,6 +53,7 @@ export const INSPECT_PRESETS: Readonly<Record<string, InspectPreset>> = {
   letters: { yaw: -0.12, pitch: -0.95, targetSize: 2.15 },
   sok_journal: { yaw: -0.18, pitch: 0.28, targetSize: 2.15 },
   sok_journal_b: { yaw: -0.18, pitch: 0.28, targetSize: 2.15 },
+  sok_shrine_page: { yaw: -0.18, pitch: 0.28, targetSize: 2.15 },
   family_record: { yaw: -0.18, pitch: 0.28, targetSize: 2.15 },
   torn_drawing_half: { yaw: 0.08, pitch: 0.12, targetSize: 2.2 },
   seal_map: { yaw: 0.05, pitch: 0.12, targetSize: 2.3 },
@@ -224,6 +225,8 @@ class PropBuilder {
         return this.buildJournal(LETTERS.journalWall);
       case "sok_journal_b":
         return this.buildJournal(LETTERS.journalDesk);
+      case "sok_shrine_page":
+        return this.buildJournal(LETTERS.journalShrine);
       case "family_record":
         return this.buildJournal("old_document_real");
       case "torn_drawing_half":

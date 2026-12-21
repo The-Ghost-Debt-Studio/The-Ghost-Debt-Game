@@ -1,0 +1,206 @@
+import { TRAIL_LENGTH } from "./oldForestPath";
+
+/**
+ * What stands in the way to the old forest's shrine, and what can be asked for there
+ * (village/TrailGate, village/ShrineRite).
+ *
+ * A gate of old bamboo shuts the trail, tied with three red knots on the farm's side: to keep something
+ * in. The cloth nailed to it has the square of nine numbers on it that the candle board before
+ * the shrine is cut with, where most of them have worn away. Lit in counting order the nine
+ * candles stand; one out of its turn and they are all breathed out, and the match is spent.
+ *
+ * As everywhere here nothing runs on a clock: untying, walking on and looking back move it on.
+ */
+
+export const SHRINE_GATE_OPENED = "ep1.shrineGate.opened";
+export const SHRINE_SQUARE_SOLVED = "ep1.shrineRite.solved";
+export const SHRINE_PAGE_TAKEN = "ep1.shrineRite.page";
+/** The token has burned: the doors are shut again, and nothing out there will burn. */
+export const SHRINE_ANSWERED = "ep1.oldShrine.answered";
+
+/** Metres along the trail to the gate. */
+export const GATE_ALONG = 15;
+/** The candle altar, in the shrine's own frame, and which way it faces there. */
+export const ALTAR = { x: 1.62, z: 2.62, yaw: -0.5 } as const;
+
+/** The numbers as they are cut, row by row, the farthest row first: every line makes fifteen. */
+export const CANDLE_SQUARE = [2, 9, 4, 7, 5, 3, 6, 1, 8] as const;
+
+/**
+ * What Sok left under the altar, for whoever keeps his vigil. It says what he asked for here and
+ * that he was refused, and no more: whose name is left is for the slip at dawn, and what he did
+ * the year before is for Episode 3. This is not the shrine his grandfather went to.
+ */
+export const JOURNAL_SHRINE = [
+  {
+    title: "The Shrine Nobody Keeps",
+    paper: "journal_torn",
+    titleKm: "ខ្ទមដែលគ្មានអ្នកថែ",
+    text: "If you are reading this, you have undone my knots, and you have seen what stands in these trees.\n\nThis is not the place my grandfather went to. It is older, and it owes our family nothing. I came because I had already asked everyone else. I wound the red thread along the trail myself, so that I could find my way out again in the dark.",
+    textKm:
+      "បើក្មួយកំពុងអានសំបុត្រនេះ មានន័យថាក្មួយបានស្រាយចំណងរបស់ពូ ហើយបានឃើញអ្វីដែលឈរនៅក្នុងព្រៃនេះ។\n\nទីនេះមិនមែនជាកន្លែងដែលជីតារបស់ពូបានទៅនោះទេ។ វាចាស់ជាងនោះ ហើយវាមិនជំពាក់អ្វីនឹងគ្រួសារយើងឡើយ។ ពូមកទីនេះ ព្រោះពូបានសុំគេគ្រប់គ្នារួចហើយ។ ពូបានរុំអំបោះក្រហមតាមផ្លូវដោយដៃខ្លួនឯង ដើម្បីរកផ្លូវចេញវិញក្នុងទីងងឹត។",
+  },
+  {
+    title: "What I Asked For",
+    paper: "journal_torn",
+    titleKm: "អ្វីដែលពូបានសុំ",
+    text: "I lit the nine candles and asked it to stand between our house and what is coming. I cut a lock of my hair and laid it down as my word.\n\nEvery flame went out at once. Then the doors closed, and nobody had touched them.\n\nI leave one of the blessed matches with this. Someone may get further than I did.\n\nPeople will say I shut that gate to keep it away from the village. I tied it in so it would wait for me, not for them.",
+    textKm:
+      "ពូបានអុជទៀនទាំងប្រាំបួន ហើយសុំឱ្យវាឈររារាំង រវាងផ្ទះយើង និងអ្វីដែលកំពុងមក។ ពូបានកាត់សក់មួយចុក ដាក់ទុកជាពាក្យសច្ចា។\n\nភ្លើងទាំងអស់រលត់ក្នុងពេលតែមួយ។ បន្ទាប់មក ទ្វារបិទដោយខ្លួនឯង គ្មាននរណាប៉ះវាឡើយ។\n\nពូទុកឈើគូសប្រសិទ្ធីមួយដើមជាមួយសំបុត្រនេះ។ ប្រហែលជានឹងមាននរណាម្នាក់ទៅបានឆ្ងាយជាងពូ។\n\nគេនឹងនិយាយថា ពូបិទរបងនោះដើម្បីកុំឱ្យវាចូលភូមិ។ ពូចងវាទុកខាងក្នុង ដើម្បីឱ្យវារង់ចាំពូ មិនមែនរង់ចាំពួកគេទេ។",
+  },
+] as const;
+
+export type CandleAnswer = "lit" | "solved" | "wrong";
+
+/** The nine candles: lit one after another by the number under each. */
+export class CandleSquare {
+  /** How many stand lit; the next one wanted is one more. */
+  count = 0;
+
+  get solved(): boolean {
+    return this.count === CANDLE_SQUARE.length;
+  }
+
+  lit(candle: number): boolean {
+    return CANDLE_SQUARE[candle] <= this.count;
+  }
+
+  touch(candle: number): CandleAnswer | null {
+    if (this.solved || this.lit(candle)) return null;
+    if (CANDLE_SQUARE[candle] !== this.count + 1) {
+      this.count = 0;
+      return "wrong";
+    }
+    this.count++;
+    return this.solved ? "solved" : "lit";
+  }
+
+  /** A saved game in which it has been done. */
+  finish(): void {
+    this.count = CANDLE_SQUARE.length;
+  }
+}
+
+/** What the gate does as each knot comes undone, whichever is taken first. */
+export type GateCue = "hush" | "push" | "open";
+const GATE_CUES: readonly GateCue[] = ["hush", "push", "open"];
+export const KNOTS = GATE_CUES.length;
+/** How long a knot takes (s), and how far Sora may move at it (m). */
+export const UNTYING = { seconds: 1.15, slip: 0.55 } as const;
+
+export class GateKnots {
+  readonly undone = new Set<number>();
+  private busy = -1;
+  private spent = 0;
+
+  get opened(): boolean {
+    return this.undone.size >= KNOTS;
+  }
+
+  /** The knot being worked at, or -1. */
+  get at(): number {
+    return this.busy;
+  }
+
+  begin(knot: number): boolean {
+    if (this.busy >= 0 || this.undone.has(knot) || knot < 0 || knot >= KNOTS) return false;
+    this.busy = knot;
+    this.spent = 0;
+    return true;
+  }
+
+  /** `moved`: metres from where the knot was taken hold of. */
+  update(dt: number, moved: number): GateCue | null {
+    if (this.busy < 0) return null;
+    if (moved > UNTYING.slip) {
+      this.busy = -1;
+      return null;
+    }
+    this.spent += dt;
+    if (this.spent < UNTYING.seconds) return null;
+    this.undone.add(this.busy);
+    this.busy = -1;
+    return GATE_CUES[this.undone.size - 1];
+  }
+
+  open(): void {
+    this.busy = -1;
+    for (let i = 0; i < KNOTS; i++) this.undone.add(i);
+  }
+}
+
+export const FOLLOWER = {
+  /** Where it stands to begin with: along the trail, and off to its side (m). */
+  from: 28.5,
+  aside: -2,
+  /** Sora must be this far past it before it stirs (m). */
+  passed: 2.4,
+  /** How far behind it stands each time, and what must be walked between (m). */
+  behind: [5.2, 3.9, 2.8],
+  walk: 3.6,
+  /** It is let go of where the clearing opens (m along). */
+  until: TRAIL_LENGTH - 6.5,
+  /** Out of sight below this cosine, looked at above that one. */
+  unseen: 0.5,
+  looked: 0.84,
+  /** Nearer than this it is not there (m). */
+  shy: 1.4,
+} as const;
+
+export interface FollowerSense {
+  /** Metres along the trail Sora has come. */
+  along: number;
+  /** 1 looking straight at it, -1 with their back to it. */
+  facing: number;
+  distance: number;
+  /** Something else has the night. */
+  blocked: boolean;
+}
+
+export type FollowerCue =
+  /** It stands somewhere else (`along`, `aside`). */
+  | "moved"
+  /** Looked at, for the first time where it now stands. */
+  | "seen"
+  /** Gone under their eyes, and gone behind their back. */
+  | "vanish"
+  | "slip";
+
+/** One of the straw people that is not in the ring: it moves only while nobody looks at it. */
+export class StrawFollower {
+  along: number = FOLLOWER.from;
+  aside: number = FOLLOWER.aside;
+  gone = false;
+  private hops = 0;
+  private seen = false;
+  private walkedFrom: number = FOLLOWER.from;
+
+  update({ along, facing, distance, blocked }: FollowerSense): FollowerCue | null {
+    const f = FOLLOWER;
+    if (this.gone || blocked) return null;
+    const hidden = facing < f.unseen;
+    if (this.hops > 0 && distance < f.shy) return this.leave(hidden ? "slip" : "vanish");
+    if (!hidden) {
+      if (this.seen || facing < f.looked || (this.hops === 0 && distance > 9)) return null;
+      this.seen = true;
+      return "seen";
+    }
+    if (this.hops === 0) {
+      if (along < f.from + f.passed) return null;
+    } else {
+      if (along >= f.until || along < this.along - 1.5) return this.leave("slip");
+      if (along - this.walkedFrom < f.walk) return null;
+      if (this.hops >= f.behind.length) return this.seen ? this.leave("slip") : null;
+    }
+    this.along = along - f.behind[this.hops++];
+    this.aside = 0.25 * (this.hops % 2 ? 1 : -1);
+    this.walkedFrom = along;
+    this.seen = false;
+    return "moved";
+  }
+
+  leave(how: "vanish" | "slip"): FollowerCue {
+    this.gone = true;
+    return how;
+  }
+}

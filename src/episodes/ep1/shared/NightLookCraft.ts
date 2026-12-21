@@ -11,7 +11,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import { seededRandom } from "@/audio/synth";
 
 const SKIP_CRAFT =
-  /(^M_flame$|_bulb|_fluoro|_crt|_glow$|_emissive|sky_dome|white_ghost|preay|krasue|fog|rain_streak|mist|^M_old_shrine_|^M_ting_mong_)/i;
+  /(^M_flame$|_bulb|_fluoro|_crt|_glow$|_emissive|sky_dome|white_ghost|preay|krasue|fog|rain_streak|mist|^M_old_shrine_|^M_shrine_rite_|^M_ting_mong_)/i;
 const FOLIAGE_MAT =
   /^(M_(banana|palm|tree_leaves|bamboo|grass|forest_|coconut|wet_bark|flora_|paddy_|ep1_flora_|taxi_rice)|shrub_|fern_|pachira_|grass_medium|moss_01|island_tree|banana_leef)/i;
 const METAL_MAT =

@@ -223,6 +223,11 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
     icon: ICONS.pages,
     usage: "Read again anytime for clues about the three brass key pieces.",
   },
+  sok_shrine_page: {
+    category: "notes",
+    icon: ICONS.pages,
+    usage: "Read again anytime: what Sok asked for at the forest shrine.",
+  },
   torn_drawing_half: {
     category: "notes",
     icon: ICONS.pages,

@@ -26,6 +26,10 @@ export const ITEMS: Record<string, ItemInfo> = {
     name: "Sok’s last notes",
     note: "Three key pieces. Two in the jars under the house, one in the rice barn. Do not turn around.",
   },
+  sok_shrine_page: {
+    name: "Sok’s page from the shrine",
+    note: "He went out to the forest shrine to ask for help, and it said no.",
+  },
   brass_key_bow: { name: "Brass key · ring end", note: "The broken top ring of an old key." },
   brass_key_shaft: {
     name: "Brass key · middle piece",

@@ -440,6 +440,16 @@ export class ActOne {
       this.forest.floor,
       this.forest.threadEnd,
       this.forest,
+      () => this.beats.saveProgress(),
+      (id) => {
+        const written = new Set(
+          game.flags.get("sketchbook.written", "").split(",").filter(Boolean),
+        ).add(id);
+        game.flags.set("sketchbook.written", [...written].join(","));
+        if (game.sketchbook && !game.sketchbook.written.has(id)) game.sketchbook.record(id);
+        void this.beats.saveProgress();
+      },
+      (id, options) => void this.voice.say(id, options),
     );
     this.area.level.flames.set(this.oldShrine.lamp.name, this.oldShrine.lamp);
 
@@ -1231,7 +1241,7 @@ export class ActOne {
     const smallDetail =
       /(vroad_goods|Lantern_01|wreath|petal|bottle|book|brand|khmer|prop|cloth|krama|mat|bowl|mug|pot|tin|soap|candle|incense|sew|basket|broom|jar|cup|stool|cushion|bucket|plate|tray|dish|pillow)/i;
     const dynamicAncestor =
-      /^(interact_|krasue|bat_|village_white_ghost|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cup|monks_cushion|funeral_side_cloth|funeral_fire_pot_realistic|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_|old_shrine_(watcher_\d+_neck|parted_))/i;
+      /^(interact_|krasue|bat_|village_white_ghost|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cup|monks_cushion|funeral_side_cloth|funeral_fire_pot_realistic|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_|old_shrine_(watcher_\d+_neck|parted_|gate_|altar|passer|follower))/i;
     const dynamicMesh =
       /(flame|incense|ember|_cord|well_bowl|well_wet_bricks|wet_footprint|fu_bulb|hanging_lamp|lantern|sway|pendulum|lid|door|gate|cloth|cushion|thread|padlock|wing)/i;
     const zoneSkipAncestor =
@@ -1883,6 +1893,8 @@ export class ActOne {
         modalOpen,
       );
     }
+    // The first seal takes the fire, and the forest knows.
+    this.oldShrine.heedToken(this.ritual.progress.broken, this.villageAudio);
     this.oldShrine.update(
       dt,
       this.lights,

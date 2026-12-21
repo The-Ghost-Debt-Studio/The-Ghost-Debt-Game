@@ -1,0 +1,428 @@
+import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { PhysicsAggregate } from "@babylonjs/core/Physics/v2/physicsAggregate";
+import type { Game } from "@/core/Game";
+import { addStaticBox } from "@/core/physics";
+import { rattlingBreath, seededRandom } from "@/audio/synth";
+import type { DreadScore } from "@/audio/DreadScore";
+import type { VillageLights } from "../act1/VillageLights";
+import { cordSnap, flameGutter, hurdleSwing, poleRattle, strawShift } from "../audio/forestSounds";
+import type { VillageAudio } from "../audio/VillageAudio";
+import type { VillageSayOptions } from "../audio/VillageVoice";
+import type { VillageLineId } from "../data/villageDialogue";
+import { trailAt, trailNear } from "../data/oldForestPath";
+import { OLD_SHRINE_OPENED } from "../data/oldShrine";
+import {
+  FOLLOWER,
+  GATE_ALONG,
+  GateKnots,
+  SHRINE_GATE_OPENED,
+  StrawFollower,
+  type GateCue,
+} from "../data/shrineRite";
+import type { Figure, OldShrineModel } from "./OldShrineModel";
+import { touchable } from "./ShrineRiteModel";
+
+/** How far the hurdle swings, away from the farm (radians), and how long it takes (s). */
+const SWUNG = -2.02;
+const SWING = 2.9;
+/** How far open it must be to see past it: nobody is looked at through the poles. */
+const CLEAR = 0.86;
+/** Someone small stands this far beyond it as it opens (m), and is let be looked at so long (s). */
+const PASSER = { beyond: 6.4, stared: 1.05, looked: 0.88, shy: 4 } as const;
+/** How high the slack cords lie at the post's foot (m). */
+const LIES = 0.05;
+/** The hurdle knocks against the poles behind it when it has come this far. */
+const LANDS = 0.93;
+/** Past here none of it is drawn (m). */
+const SIGHT = 32;
+
+/** Sora says a line, and it is written under the picture (audio/VillageVoice). */
+export type Say = (id: VillageLineId, options?: VillageSayOptions) => void;
+
+/**
+ * The bamboo gate across the old forest's trail and what goes on behind it (data/shrineRite):
+ * three knots tied from the farm's side, something that leans on the hurdle from the other, and
+ * one of the straw people that comes along behind whoever goes through.
+ */
+export class TrailGate {
+  readonly knots = new GateKnots();
+  readonly straw = new StrawFollower();
+  score: DreadScore | null = null;
+  private readonly at: Vector3;
+  private readonly bar: PhysicsAggregate[] = [];
+  /** Where Sora stood when a knot was taken hold of. */
+  private readonly held = new Vector3();
+  private readonly falling: { knot: number; time: number }[] = [];
+  private snap: StaticSound | null = null;
+  private rattle: StaticSound | null = null;
+  private rustle: StaticSound | null = null;
+  private hinge: StaticSound | null = null;
+  private breath: StaticSound | null = null;
+  private flame: StaticSound | null = null;
+  /** 0 shut, 1 swung open. */
+  private swing = 0;
+  private opening = false;
+  /** Seconds since something pushed at it; below 0 it hangs still. */
+  private pushed = -1;
+  /** How long whoever stands beyond it has been looked at (s); below 0 nobody does. */
+  private met = -1;
+  /** They have said that the straw figure was not there before. */
+  private remarked = false;
+  private shown = true;
+
+  constructor(
+    private readonly game: Game,
+    private readonly model: OldShrineModel,
+    private readonly groundAt: (x: number, z: number) => number,
+    private readonly save: () => Promise<unknown>,
+    private readonly remember: (id: string) => void,
+    private readonly say: Say,
+  ) {
+    const { gate, knots, strip } = model.rite;
+    this.at = gate.position.clone();
+    // The whole width of the trail, in three: the middle one goes when the hurdle does. Just
+    // behind the poles, so that the knots are in front of it.
+    for (const [x, width] of [
+      [-1.6, 1.86],
+      [0, 1.34],
+      [1.6, 1.86],
+    ]) {
+      const box = CreateBox(`old_shrine_gate_solid_${x}`, { width, height: 3.4, depth: 0.3 });
+      box.position.copyFrom(
+        Vector3.TransformCoordinates(new Vector3(x, 1.2, -0.21), gate.computeWorldMatrix(true)),
+      );
+      box.rotation.y = gate.rotation.y;
+      box.isVisible = false;
+      box.isPickable = false;
+      box.computeWorldMatrix(true);
+      this.bar.push(addStaticBox(box, "teak"));
+    }
+    knots.forEach(({ meshes }, k) =>
+      game.interaction.add(`interact_shrine_knot_${k}`, touchable(meshes)),
+    );
+    game.interaction.add("interact_shrine_strip", touchable(strip));
+    game.bus.on("interact:use", ({ id }) => this.use(id));
+    game.bus.on("interact:focus", ({ id }) => {
+      if (!this.handsFree) return;
+      if (/^interact_shrine_knot_/.test(id)) game.hints.show("hint.shrineKnot", 4);
+      else if (id === "interact_shrine_strip") game.hints.show("hint.shrineStrip", 4);
+    });
+    this.setDown(this.model.follower);
+  }
+
+  /** Somebody stands beyond the gate: no other scare should start. */
+  get active(): boolean {
+    return this.met >= 0 || this.pushed >= 0;
+  }
+
+  async makeSounds(): Promise<void> {
+    const audio = this.game.audio;
+    if (!audio) return;
+    const rate = audio.context.sampleRate;
+    const near = this.at.add(new Vector3(0, 1, 0));
+    const make = (name: string, data: Float32Array, options: object, bus: "sfx" | "threat") =>
+      audio.spatialSound(name, audio.buffer(data, rate), bus, near, options);
+    this.snap = await make(
+      "shrine_gate_cord",
+      cordSnap(rate, seededRandom(86131)),
+      { minDistance: 1, maxDistance: 14, volume: 0.42 },
+      "sfx",
+    );
+    this.rattle = await make(
+      "shrine_gate_poles",
+      poleRattle(rate, seededRandom(86132)),
+      { minDistance: 1.6, maxDistance: 24, volume: 0.8 },
+      "threat",
+    );
+    this.rustle = await make(
+      "shrine_follower_straw",
+      strawShift(rate, seededRandom(86133)),
+      { minDistance: 1.4, maxDistance: 20, volume: 0.62 },
+      "threat",
+    );
+    // Old culms turning on their cords: nothing here has an iron hinge.
+    this.hinge = await make(
+      "shrine_gate_hinge",
+      hurdleSwing(rate, seededRandom(86135)),
+      { minDistance: 1.6, maxDistance: 22, volume: 0.72 },
+      "sfx",
+    );
+    // The same breath as is heard in the shrine.
+    this.breath = await make(
+      "shrine_gate_breath",
+      rattlingBreath(rate, seededRandom(86119)),
+      { minDistance: 1.4, maxDistance: 18, volume: 0.5 },
+      "threat",
+    );
+    this.breath.playbackRate = 0.72;
+    this.breath.spatial.position = this.along(1.3);
+    this.flame = await make(
+      "shrine_flame_gutter",
+      flameGutter(rate, seededRandom(86136)),
+      { minDistance: 1.2, maxDistance: 10, volume: 0.5 },
+      "sfx",
+    );
+  }
+
+  /** The flame Sora carries dips, and is heard to: there is no wire or bulb out here. */
+  gutter(lights: VillageLights, seconds: number): void {
+    lights.blackout(seconds);
+    if (!this.flame) return;
+    this.flame.spatial.position = this.game.player.feet.add(new Vector3(0, 1.1, 0));
+    this.flame.play();
+  }
+
+  update(dt: number, lights: VillageLights, sounds: VillageAudio, blocked: boolean): void {
+    const { game } = this;
+    const { feet } = game.player;
+    const trail = trailNear(feet.x, feet.z);
+    const inside = trail.distance < 7;
+    if (!this.knots.opened) {
+      // Been through already, in this save or an older one: it stands open, and nobody is there.
+      const been =
+        game.flags.get(SHRINE_GATE_OPENED, false) || game.flags.get(OLD_SHRINE_OPENED, false);
+      if (been || (inside && trail.along > GATE_ALONG + 0.8)) this.standOpen(!been);
+    }
+    const near = Vector3.Distance(feet, this.at) < SIGHT;
+    if (near !== this.shown) {
+      this.shown = near;
+      this.model.rite.gate.setEnabled(near);
+    }
+    if (near) {
+      this.untie(dt, lights, sounds);
+      this.animate(dt);
+    }
+    if (this.met >= 0) this.meet(dt, lights, trail.along);
+    if (this.knots.opened && inside) this.follow(trail.along, lights, sounds, blocked);
+  }
+
+  // ------------------------------------------------------------- the knots
+
+  private get handsFree(): boolean {
+    const g = this.game;
+    return (
+      !g.cutscene &&
+      !g.threatActive &&
+      !g.hiding &&
+      !g.inspecting &&
+      !g.satchel.isOpen &&
+      !g.sketchbook?.isOpen &&
+      !g.sketchbook?.isBusy
+    );
+  }
+
+  private use(id: string): void {
+    if (!this.handsFree) return;
+    if (id === "interact_shrine_strip") {
+      this.game.hints.show("note.shrineStrip", 9);
+      this.remember("SB-SHRINE-SQUARE");
+      return;
+    }
+    const knot = /^interact_shrine_knot_(\d)$/.exec(id);
+    if (!knot || !this.knots.begin(Number(knot[1]))) return;
+    this.held.copyFrom(this.game.player.feet);
+    this.rustle?.play({ volume: 0.25 });
+  }
+
+  private untie(dt: number, lights: VillageLights, sounds: VillageAudio): void {
+    const knot = this.knots.at;
+    const moved = Vector3.Distance(this.game.player.feet, this.held);
+    const cue = this.knots.update(dt, moved);
+    if (!cue) return;
+    this.snap?.play();
+    this.game.interaction.remove(`interact_shrine_knot_${knot}`);
+    this.falling.push({ knot, time: 0 });
+    this.answer(cue, lights, sounds);
+  }
+
+  /** What is on the other side has noticed. */
+  private answer(cue: GateCue, lights: VillageLights, sounds: VillageAudio): void {
+    const { game } = this;
+    if (cue === "hush") {
+      // Every insect stops; then one step on wood, a long way in.
+      sounds.triggerVacuum(4.2, 0.03);
+      sounds.play("woodCreak", this.along(11), 0.7, 0.7);
+      this.say("E1-F01-KNOTS", { yieldIfActive: true, delaySeconds: 1.7 });
+    } else if (cue === "push") {
+      this.pushed = 0;
+      this.rattle?.play();
+      this.breath?.play();
+      this.score?.sting("drop", 0.45);
+      this.say("E1-F02-LEANS", { yieldIfActive: true, delaySeconds: 2.1 });
+    } else {
+      this.opening = true;
+      for (const part of this.bar.splice(1, 1)) part.dispose();
+      this.hinge?.play();
+      sounds.triggerVacuum(2.4, 0.04);
+      this.gutter(lights, 0.35);
+      const { passer } = this.model;
+      const at = trailAt(GATE_ALONG + PASSER.beyond);
+      passer.root.position.set(at.x, this.groundAt(at.x, at.z), at.z);
+      // Its back to them, going the way they are going.
+      passer.root.rotation.y = Math.atan2(at.dx, at.dz);
+      passer.root.setEnabled(true);
+      this.met = 0;
+      game.flags.set(SHRINE_GATE_OPENED, true);
+      void this.save();
+    }
+  }
+
+  /** A place `metres` along the trail past the gate, at the height of a chest. */
+  private along(metres: number): Vector3 {
+    const at = trailAt(GATE_ALONG + metres);
+    return new Vector3(at.x, this.at.y + 1.1, at.z);
+  }
+
+  private meet(dt: number, lights: VillageLights, along: number): void {
+    if (this.swing < CLEAR) return;
+    const { passer } = this.model;
+    const at = passer.root.position;
+    const facing = this.facing(at);
+    if (facing > PASSER.looked) {
+      if (this.met === 0) this.score?.sting("shock", 0.42);
+      this.met += dt;
+    }
+    const distance = Vector3.Distance(this.game.player.feet, at);
+    const seen = this.met >= PASSER.stared || (distance < PASSER.shy && facing > 0.5);
+    if (!seen && !(this.met > 0 && facing < 0.4) && along > GATE_ALONG - 6 && distance > 2) return;
+    if (this.met > 0) this.say("E1-F03-GONE", { yieldIfActive: true, delaySeconds: 1.2 });
+    this.met = -1;
+    if (facing > 0.4) {
+      // The wick dips, and there is only the trail.
+      this.gutter(lights, 0.5);
+      setTimeout(() => passer.root.setEnabled(false), 120);
+    } else passer.root.setEnabled(false);
+  }
+
+  private standOpen(tell: boolean): void {
+    this.knots.open();
+    this.straw.gone = true;
+    this.swing = 1;
+    this.opening = false;
+    for (const part of this.bar.splice(1, 1)) part.dispose();
+    this.model.follower.root.setEnabled(false);
+    this.model.rite.knots.forEach((_, k) => {
+      this.game.interaction.remove(`interact_shrine_knot_${k}`);
+      this.drop(k, 1);
+    });
+    this.pose();
+    if (tell) this.game.flags.set(SHRINE_GATE_OPENED, true);
+  }
+
+  // ------------------------------------------------------------- one of the straw people
+
+  private setDown({ root }: Figure): void {
+    const { along, aside } = this.straw;
+    const at = trailAt(along);
+    const [x, z] = [at.x - at.dz * aside, at.z + at.dx * aside];
+    root.position.set(x, this.groundAt(x, z) - 0.03, z);
+    // The first time (before there is anybody) it only looks across the trail; then at them.
+    const to = along === FOLLOWER.from ? at : this.game.player.feet;
+    root.rotation.y = Math.atan2(to.x - x, to.z - z);
+    root.rotation.z = 0.05 * Math.sign(aside);
+  }
+
+  private follow(
+    along: number,
+    lights: VillageLights,
+    sounds: VillageAudio,
+    blocked: boolean,
+  ): void {
+    if (this.straw.gone) return;
+    const { follower } = this.model;
+    const at = follower.root.position;
+    const cue = this.straw.update({
+      along,
+      facing: this.facing(at),
+      distance: Vector3.Distance(this.game.player.feet, at),
+      blocked: blocked || this.met >= 0,
+    });
+    if (cue === "moved") {
+      this.setDown(follower);
+      if (this.rustle) {
+        this.rustle.spatial.position = at.add(new Vector3(0, 0.4, 0));
+        this.rustle.play();
+      }
+    } else if (cue === "seen") {
+      if (this.straw.along === FOLLOWER.from) return;
+      this.score?.sting("shock", 0.34);
+      sounds.triggerVacuum(1.6, 0.05);
+      if (this.remarked) return;
+      this.remarked = true;
+      this.say("E1-F04-STRAW", { yieldIfActive: true, delaySeconds: 0.9 });
+    } else if (cue === "vanish") {
+      this.gutter(lights, 0.45);
+      setTimeout(() => follower.root.setEnabled(false), 120);
+    } else if (cue === "slip") follower.root.setEnabled(false);
+  }
+
+  /** How squarely Sora faces a place: 1 straight at it, -1 with their back to it. */
+  private facing(at: Vector3): number {
+    const { feet, yaw } = this.game.player;
+    const [dx, dz] = [at.x - feet.x, at.z - feet.z];
+    return (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / Math.max(0.2, Math.hypot(dx, dz));
+  }
+
+  // ------------------------------------------------------------- what moves
+
+  private animate(dt: number): void {
+    for (const fall of this.falling) {
+      fall.time += dt;
+      this.drop(fall.knot, Math.min(1, fall.time / 0.4));
+    }
+    for (let i = this.falling.length - 1; i >= 0; i--)
+      if (this.falling[i].time > 0.4) this.falling.splice(i, 1);
+    if (this.pushed >= 0) {
+      this.pushed += dt;
+      if (this.pushed > 1.4) this.pushed = -1;
+      this.pose();
+    }
+    if (this.opening && this.swing < 1) {
+      const before = this.swing;
+      this.swing = Math.min(1, before + dt / SWING);
+      if (before < LANDS && this.swing >= LANDS) this.rattle?.play({ volume: 0.4 });
+      this.pose();
+    }
+  }
+
+  /** A cord let go slides down the post, and lies slack at its foot. `t` 0 tied, 1 down. */
+  private drop(knot: number, t: number): void {
+    const { node, meshes } = this.model.rite.knots[knot];
+    const [tied] = this.heights(meshes);
+    // Its turns lose their hold on one another as it lands, and fall flat, each askew.
+    const slack = Math.max(0, (t - 0.55) / 0.45);
+    const flat = 1 - 0.74 * slack;
+    node.scaling.set(1 + 0.05 * slack, flat, 1 + (0.1 + 0.07 * knot) * slack);
+    node.position.y = tied + (LIES + 0.014 * knot - tied) * t * t - tied * flat;
+  }
+
+  private readonly lows = new Map<Mesh, number>();
+  /** How high each of these hung to begin with, over the gate's foot. */
+  private heights(meshes: readonly Mesh[]): number[] {
+    return meshes.map((mesh) => {
+      let low = this.lows.get(mesh);
+      if (low === undefined) {
+        mesh.computeWorldMatrix(true);
+        const { centerWorld, extendSizeWorld } = mesh.getBoundingInfo().boundingBox;
+        // The hanging ends fold up under it.
+        low = centerWorld.y + extendSizeWorld.y * 0.4 - this.at.y;
+        this.lows.set(mesh, low);
+      }
+      return low;
+    });
+  }
+
+  private pose(): void {
+    const shake =
+      this.pushed >= 0
+        ? -0.055 * Math.exp(-this.pushed * 3.1) * Math.abs(Math.sin(this.pushed * 17))
+        : 0;
+    const t = this.swing;
+    // It sticks, gives, and comes to rest against the poles behind it.
+    const ease = t < 1 ? t * t * (3 - 2 * t) + 0.03 * Math.sin(t * Math.PI * 3) * (1 - t) : 1;
+    this.model.rite.hinge.rotation.y = SWUNG * ease + shake;
+  }
+}

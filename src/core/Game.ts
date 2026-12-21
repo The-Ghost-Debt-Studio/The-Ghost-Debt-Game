@@ -1330,6 +1330,13 @@ export class Game {
         perform: () => this.openSatchelDocument("sok_journal_b", LETTERS.journalDesk),
       };
     }
+    if (id === "sok_shrine_page") {
+      return {
+        label: t("satchel.action.read"),
+        enabled: true,
+        perform: () => this.openSatchelDocument("sok_shrine_page", LETTERS.journalShrine),
+      };
+    }
     if (id === "tailor_slip") {
       return {
         label: t("satchel.action.read"),

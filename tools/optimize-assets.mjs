@@ -56,6 +56,7 @@ const SHOWCASE_FILES = new Set([
   "ep1/funeral_food.glb",
   "ep1/funeral_things.glb",
   "ep1/old_shrine.glb",
+  "ep1/shrine_rite.glb",
   "ep1/ting_mong.glb",
 ]);
 
@@ -74,6 +75,7 @@ const FINE_NORMALS = new Map([
   ["ep1/moto_cub.glb", 2048],
   // The old shrine's boards, stone and roots, looked at from a hand's breadth.
   ["ep1/old_shrine.glb", 1536],
+  ["ep1/shrine_rite.glb", 2048],
   ["ep1/ting_mong.glb", 1024],
 ]);
 
@@ -106,6 +108,7 @@ const BAKED_FURNITURE = new Set([
   "ep1/funeral_things.glb",
   // tools/areas/join-old-shrine.mjs
   "ep1/old_shrine.glb",
+  "ep1/shrine_rite.glb",
   "ep1/ting_mong.glb",
 ]);
 

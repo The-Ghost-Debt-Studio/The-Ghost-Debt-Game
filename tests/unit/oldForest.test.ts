@@ -1,3 +1,4 @@
+import { GATE_ALONG } from "@/episodes/ep1/data/shrineRite";
 import { describe, expect, it } from "vitest";
 import {
   PLAY,
@@ -158,5 +159,17 @@ describe("the old forest behind the farm", () => {
     expect(forestDepth(FENCE_GAP.x + 1, -52.8)).toBe(0);
     expect(forestDepth(CLEARING.x, CLEARING.z)).toBe(1);
     expect(inside({ ...FOREST_BOUNDS }, CLEARING.x, CLEARING.z, 14)).toBe(true);
+  });
+
+  it("leaves room to stand at the gate and see its knots", () => {
+    const plants = layoutOldForest({ density: 1 });
+    for (const along of [GATE_ALONG, GATE_ALONG - 1.4]) {
+      const at = trailAt(along);
+      const near = plants.filter(
+        (p) =>
+          p.layer !== "under" && p.thread === undefined && Math.hypot(p.x - at.x, p.z - at.z) < 3.4,
+      );
+      expect(near).toEqual([]);
+    }
   });
 });

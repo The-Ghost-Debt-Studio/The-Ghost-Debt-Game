@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Join the old shrine's pieces (tools/areas/build-old-shrine.py, build-shrine-bindings.py and
-// build-ting-mong.py) into
-// the two models the village loads, then pack them:
-//   node tools/areas/join-old-shrine.mjs [old_shrine|ting_mong]
-//   node tools/optimize-assets.mjs ep1/old_shrine.glb ep1/ting_mong.glb
+// Join the old shrine's pieces (tools/areas/build-old-shrine.py, build-shrine-bindings.py,
+// build-shrine-rite.py and build-ting-mong.py) into the three models the village loads, then
+// pack them:
+//   node tools/areas/join-old-shrine.mjs [old_shrine|shrine_rite|ting_mong]
+//   node tools/optimize-assets.mjs ep1/old_shrine.glb ep1/shrine_rite.glb ep1/ting_mong.glb
 import { join } from "node:path";
 import { Document, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
@@ -13,6 +13,7 @@ import sharp from "sharp";
 const PARTS = "art-source/blender/old-shrine";
 const MODELS = {
   old_shrine: ["front", "face", "house", "roots", "doors", "small", "bindings"],
+  shrine_rite: ["rite_gate", "rite_stand", "rite_tin"],
   ting_mong: ["ting_mong_man", "ting_mong_hat", "ting_mong_woman", "ting_mong_offering"],
 };
 /** Largest side of the maps that need less than the rest: [colour, normal, occlusion/roughness]. */
@@ -22,6 +23,9 @@ const SIZES = [
   [/^M_old_shrine_yantra$/, [2048, 1024, 1024]],
   [/^M_old_shrine_face$/, [2048, 2048, 1024]],
   [/^M_old_shrine_effigy_/, [1024, 512, 256]],
+  [/^M_shrine_rite_knot_/, [512, 512, 256]],
+  [/^M_shrine_rite_(tin|page|candles)$/, [1024, 1024, 512]],
+  [/^M_shrine_rite_yantra$/, [2048, 1024, 1024]],
   [/^M_ting_mong_offering_(sitting|standing)_body$/, [1024, 1024, 512]],
   [/^M_ting_mong_\w+_head$/, [1024, 1024, 512]],
   [/^M_ting_mong_/, [2048, 1024, 1024]],
@@ -56,7 +60,8 @@ function nameMaterials(document) {
   for (const node of document.getRoot().listNodes())
     for (const primitive of node.getMesh()?.listPrimitives() ?? []) {
       const material = primitive.getMaterial();
-      if (!material || /_(straw|hair|cord|yantra)$/.test(material.getName())) continue;
+      // (The candles all wear one: it keeps its own name.)
+      if (!material || /_(straw|hair|cord|yantra|candles)$/.test(material.getName())) continue;
       material.setName(`M_${node.getName()}`);
       for (const [kind, texture] of [
         ["BC", material.getBaseColorTexture()],

@@ -10,6 +10,7 @@ import {
 } from "./chanthouPuzzle";
 import { JOURNAL_B } from "./desk";
 import { JOURNAL_A } from "./investigation";
+import { JOURNAL_SHRINE } from "./shrineRite";
 import { WARD_GUIDE_DOC } from "./villagePuzzles";
 
 export interface Letter {
@@ -54,6 +55,10 @@ export const LETTERS = {
   journalDesk: {
     pages: JOURNAL_B,
     label: { en: "Uncle Sok’s Last Notes", km: "កំណត់ត្រាចុងក្រោយរបស់ពូសុខ" },
+  },
+  journalShrine: {
+    pages: JOURNAL_SHRINE,
+    label: { en: "Uncle Sok’s Page from the Shrine", km: "ក្រដាសរបស់ពូសុខពីខ្ទមក្នុងព្រៃ" },
   },
   tornDrawing: {
     pages: TORN_DRAWING_DOC,

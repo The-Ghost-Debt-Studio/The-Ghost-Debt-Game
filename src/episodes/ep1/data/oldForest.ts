@@ -8,6 +8,7 @@ import {
   trailAt,
   trailDistance,
 } from "./oldForestPath";
+import { GATE_ALONG } from "./shrineRite";
 
 /**
  * What stands in the old forest behind the farm (data/oldForestPath): the giants, the
@@ -47,6 +48,9 @@ export const CLEARED_TREES: readonly string[] = [
   "treewall_banana_clump.112",
   "treewall_banana_clump.125",
 ];
+
+/** The farm's tree whose roots lay over the shrine gate's right post, and hid its knots. */
+export const GATE_TREE = "treewall_forest_tree_gn.223";
 
 /** Trees of the farm's tree wall the thread is led round first, from the fence on. */
 export const THREAD_WALL_TREES: readonly string[] = [
@@ -226,7 +230,22 @@ export function layoutOldForest(options: {
     },
     5.5,
   );
-  return plants;
+  return plants.filter((plant) => plant.thread !== undefined || !beforeGate(plant));
+}
+
+/** How far round the place to stand before the gate each layer is kept back (m). */
+const GATE_ROOM = { canopy: 3.7, mid: 3.4, under: 2.1 } as const;
+
+/**
+ * Whether a plant would hang over the gate or hide its knots. Taken out of the finished layout, so
+ * that nothing else in the forest moves for it.
+ */
+function beforeGate({ x, z, layer }: ForestPlant): boolean {
+  const room = GATE_ROOM[layer];
+  return [GATE_ALONG - 1.4, GATE_ALONG].some((along) => {
+    const at = trailAt(along);
+    return Math.hypot(at.x - x, at.z - z) < room;
+  });
 }
 
 /**

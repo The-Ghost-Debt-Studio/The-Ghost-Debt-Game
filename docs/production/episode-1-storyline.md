@@ -79,6 +79,21 @@ Each duty now shows her a piece of the past:
 | The three wards | One stick of incense is only for a soul who had no funeral. Someone has been lighting one stick at the well |
 | The clock | It opens only at 1:12. Sok locked his room with a minute of the night. Why that minute? |
 
+### Optional · The shrine nobody keeps
+
+Behind the farm a trail goes into the old forest. Nothing sends the player there, and no duty needs it.
+
+A bamboo gate shuts the trail, tied with three red knots **on Sora's side**. Something leans on it from the other. A yantra cloth on its post holds a square of nine numbers. Past it a scarecrow follows, moving only while nobody looks.
+
+At the end is an abandoned shrine, nailed and tied shut. It opens by itself. Then the nine candles on the altar can be lit, from one to nine, and Sok's page is found under them:
+
+> "I tied it in so it would wait for me, not for them."
+> Sora: "Uncle Sok shut it in here to wait for him… and he never came back."
+
+Reward: one more blessed match. When the token burns, its doors are heard to slam, and nothing out there burns again.
+
+**It must not tell:** whose name is left (the slip at dawn), or what Sok did the year before (Episode 3). It is **not** the shrine where Chea made his bargain in 1910; the page says so.
+
 ### Act II · The wrong ghost
 
 The lamps die. Footsteps cross the floor above. Sok's room is open.

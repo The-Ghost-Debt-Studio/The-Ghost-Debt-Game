@@ -12,7 +12,7 @@ import type { DreadScore } from "@/audio/DreadScore";
 import { gutter } from "@/shared/motion/flicker";
 import type { VillageLights } from "../act1/VillageLights";
 import type { VillageAudio } from "../audio/VillageAudio";
-import { silkWebSnap } from "../audio/chanthouSounds";
+import { cordSnap } from "../audio/forestSounds";
 import { OLD_SHRINE } from "../data/oldForest";
 import {
   EXTRA,
@@ -29,8 +29,16 @@ import {
   type OldShrineModel,
   type ShrineAssets,
 } from "./OldShrineModel";
+import { ALTAR, SHRINE_ANSWERED } from "../data/shrineRite";
+import { ShrineRite } from "./ShrineRite";
 import type { ShrineWoods } from "./shrineStrings";
+import { TrailGate, type Say } from "./TrailGate";
 
+/** The nine on the altar: how bright they are together, and how high their light stands (m). */
+const ALTAR_GLOW = 13;
+const ALTAR_LIGHT = 1.02;
+/** From this far off the doors are heard to shut when the token burns (m). */
+const CARRIES = 13;
 /** How far each leaf comes open (radians): neither goes all the way, and not alike. */
 const OPEN = [2.02, 1.64] as const;
 /** How long they take (s). */
@@ -62,8 +70,18 @@ export class OldShrine {
   /** What the shrine's own light falls on, and the practicals' must not light again. */
   readonly candlelit: readonly AbstractMesh[];
   readonly scare = new ShrineScare();
+  /** The gate across the trail, and the candle altar before the doors. */
+  readonly gate: TrailGate;
+  readonly rite: ShrineRite;
   /** The act's stingers, once they are made (ActOne). */
-  score: DreadScore | null = null;
+  get score(): DreadScore | null {
+    return this.stings;
+  }
+  set score(score: DreadScore | null) {
+    this.stings = score;
+    this.gate.score = score;
+  }
+  private stings: DreadScore | null = null;
   private readonly chamber: Vector3;
   private readonly doorway: Vector3;
   private readonly extra: Vector3;
@@ -76,6 +94,13 @@ export class OldShrine {
   /** Seconds since the candles began to go out; below 0 they burn. */
   private dying = -1;
   private shown = true;
+  /** The token has burned: the doors are shut, and nothing here burns any more. */
+  private answered = false;
+  /** Sora has been here while it had not burned yet. */
+  private tokenWhole = false;
+  /** Where the candlelight stands: before the doors, or over the altar once those are out. */
+  private readonly glowAt: Vector3;
+  private onAltar = false;
   /** How far Sora's own flame is drawn down by this place, 1 not at all. */
   private drawn = 1;
 
@@ -86,6 +111,9 @@ export class OldShrine {
     floor: Mesh | null,
     threadFrom: Vector3 | null,
     woods: ShrineWoods,
+    save: () => Promise<unknown>,
+    remember: (id: string) => void,
+    say: Say,
   ) {
     const scene = game.scene;
     const at = new Vector3(OLD_SHRINE.x, groundAt(OLD_SHRINE.x, OLD_SHRINE.z), OLD_SHRINE.z);
@@ -114,6 +142,21 @@ export class OldShrine {
       extras: { watts: 14, radius: 11, color: [1, 0.47, 0.15] },
       node,
     };
+
+    this.gate = new TrailGate(game, this.model, groundAt, save, remember, say);
+    this.rite = new ShrineRite(
+      game,
+      this.model,
+      {
+        listening: () => this.scare.opened,
+        dead: () => this.answered,
+        breathe: () => this.breathe(),
+      },
+      save,
+      remember,
+      say,
+    );
+    this.glowAt = light.position.clone();
 
     // The platform with its steps and the clay rows, the house on it, the roots' feet and the
     // straw people's stakes: nothing to be caught on.
@@ -145,19 +188,17 @@ export class OldShrine {
 
   /** The doors are coming open, or somebody is being followed: nothing else should start. */
   get active(): boolean {
-    return this.scare.active;
+    return this.scare.active || this.gate.active;
   }
 
   async makeSounds(): Promise<void> {
     const audio = this.game.audio;
     if (!audio) return;
+    await Promise.all([this.gate.makeSounds(), this.rite.makeSounds()]);
     const rate = audio.context.sampleRate;
-    // The thread alone, without the loom's bobbin that falls after it.
-    const cotton = silkWebSnap(rate, seededRandom(86118)).slice(0, Math.floor(rate * 0.33));
-    for (let i = 0, n = Math.floor(rate * 0.05); i < n; i++) cotton[cotton.length - 1 - i] *= i / n;
     this.snap = await audio.spatialSound(
       "old_shrine_cotton",
-      audio.buffer(cotton, rate),
+      audio.buffer(cordSnap(rate, seededRandom(86118)), rate),
       "sfx",
       this.doorway,
       { minDistance: 1.2, maxDistance: 16, volume: 0.55 },
@@ -177,6 +218,7 @@ export class OldShrine {
     const { game, scare } = this;
     const feet = game.player.feet;
     const distance = Math.hypot(feet.x - this.doorway.x, feet.z - this.doorway.z);
+    if (!this.answered && game.flags.get(SHRINE_ANSWERED, false)) this.fallSilent();
     if (scare.stage !== "spent" && game.flags.get(OLD_SHRINE_OPENED, false) && !scare.opened)
       this.standOpen();
     const near = distance < 60;
@@ -189,15 +231,75 @@ export class OldShrine {
       this.time += dt;
       this.move(dt, distance, lights, sounds, blocked);
       this.animate(dt);
+      this.rite.update(dt, this.time, sounds);
     }
-    const burning = near ? this.burning(0.5) : 1;
+    this.gate.update(dt, lights, sounds, blocked || this.scare.active);
+    const burning = near || this.answered ? this.burning(0.5) : 1;
     const flicker =
       0.9 + 0.07 * Math.sin(this.time * 8.7) * Math.sin(this.time * 5.3) + 0.1 * gutter(this.time);
-    this.model.light.intensity = GLOW * burning * flicker;
-    this.model.light.setEnabled(near && burning > 0.002);
+    const altar = burning > 0.002 ? 0 : this.rite.glow;
+    if (altar > 0 !== this.onAltar) this.moveLight(altar > 0);
+    this.model.light.intensity = (altar > 0 ? ALTAR_GLOW * altar : GLOW * burning) * flicker;
+    this.model.light.setEnabled(near && burning + altar > 0.002);
     this.draw(dt, distance, lights, blocked);
     // The wick she carries is drawn down, not the candles among the trees.
     lights.practicalLevels.set(OLD_SHRINE_LAMP, burning / Math.max(0.2, this.drawn));
+  }
+
+  private moveLight(onAltar: boolean): void {
+    this.onAltar = onAltar;
+    const { light } = this.model;
+    if (onAltar) light.position.set(ALTAR.x, ALTAR_LIGHT, ALTAR.z);
+    else light.position.copyFrom(this.glowAt);
+    this.model.redrawShadows();
+  }
+
+  /** What sits in there lets its breath go. */
+  private breathe(): void {
+    this.breath?.play();
+    this.score?.sting("drop", 0.4);
+  }
+
+  /**
+   * The token has burned in the tent, and it is felt out here: the candles are breathed out and
+   * the doors thrown shut, so hard that it carries over the fields to whoever holds still there.
+   */
+  heedToken(burned: boolean, sounds: VillageAudio): void {
+    const { flags, player } = this.game;
+    if (!burned) {
+      this.tokenWhole = true;
+      return;
+    }
+    if (this.answered || flags.get(SHRINE_ANSWERED, false)) return;
+    flags.set(SHRINE_ANSWERED, true);
+    // A game saved after it burned finds it so, with nothing to hear.
+    if (!this.tokenWhole) return;
+    const way = this.doorway.subtract(player.feet);
+    const far = way.length();
+    // From where the shrine lies, as far off as it can still be heard.
+    const heard = player.feet.add(way.scale(Math.min(1, CARRIES / Math.max(1, far))));
+    heard.y = player.feet.y + 1.4;
+    sounds.play("doorSlam", heard, 0.62, 0.62);
+    setTimeout(() => sounds.play("doorSlam", heard, 0.5, 0.56), 330);
+    this.fallSilent();
+  }
+
+  /** Shut, dark, and nobody in there. */
+  private fallSilent(): void {
+    this.answered = true;
+    this.scare.spend();
+    this.opening = false;
+    this.swing = 0;
+    this.dying = 60;
+    if (this.game.flags.get(OLD_SHRINE_OPENED, false)) {
+      this.part();
+      this.model.letGo();
+    }
+    this.show(this.model.seated, false);
+    this.show(this.model.standing, false);
+    this.pose();
+    this.model.burn(0, () => 0, this.doorway);
+    this.rite.putOut();
   }
 
   /** 1 while a candle burns, 0 once it is out; `order` 0–1, the first to go and the last. */
@@ -326,8 +428,7 @@ export class OldShrine {
         break;
       case "vanish":
         // Their flame dips, and nobody stands there when it comes up.
-        lights.blackout(0.5);
-        sounds.play("bulbFlicker", this.extra, 0.5, 0.8);
+        this.gate.gutter(lights, 0.5);
         setTimeout(() => this.show(model.standing, false), 120);
         break;
       case "slip":

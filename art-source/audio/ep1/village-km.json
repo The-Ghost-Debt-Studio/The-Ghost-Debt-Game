@@ -2406,6 +2406,106 @@
       "style": "scared breathless panicked whisper",
       "cfg": 2.26,
       "pause": 0.14
+    },
+    {
+      "id": "E1-F01-KNOTS",
+      "asset": "vo_village_km_E1-F01-KNOTS",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "outdoor",
+      "seed": 9101,
+      "segments": [
+        {
+          "en": "The knots are on this side…",
+          "km": "ចំណងនៅខាងនេះ…",
+          "tts": "ចំណងនៅខាងនេះ"
+        },
+        {
+          "en": "They weren't keeping people out.",
+          "km": "គេចងមិនមែនដើម្បីកុំឱ្យមនុស្សចូលទេ។",
+          "tts": "គេចងមិនមែនដើម្បីកុំឱ្យមនុស្សចូលទេ។"
+        }
+      ],
+      "cfg": 2.12,
+      "pause": 0.16
+    },
+    {
+      "id": "E1-F02-LEANS",
+      "asset": "vo_village_km_E1-F02-LEANS",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "seed": 10111,
+      "segments": [
+        {
+          "en": "Something's leaning on it… from the other side.",
+          "km": "មានអីម្យ៉ាងផ្អែកលើរបង… ពីខាងណោះ។",
+          "tts": "មានអីម្យ៉ាងផ្អែកលើរបង  ពីខាងណោះ។"
+        }
+      ],
+      "cfg": 2.18,
+      "pause": 0.14
+    },
+    {
+      "id": "E1-F03-GONE",
+      "asset": "vo_village_km_E1-F03-GONE",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "seed": 9103,
+      "segments": [
+        {
+          "en": "Someone was standing right there…",
+          "km": "មិញមានគេឈរនៅហ្នឹង…",
+          "tts": "មិញមានគេឈរនៅហ្នឹង"
+        }
+      ],
+      "cfg": 2.18,
+      "pause": 0.14
+    },
+    {
+      "id": "E1-F04-STRAW",
+      "asset": "vo_village_km_E1-F04-STRAW",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "seed": 9104,
+      "segments": [
+        {
+          "en": "That scarecrow… it wasn't there before.",
+          "km": "ទីងមោងហ្នឹង… មិញអត់នៅទីនេះទេ។",
+          "tts": "ទីងមោងហ្នឹង  មិញអត់នៅទីនេះទេ។"
+        }
+      ],
+      "cfg": 2.18,
+      "pause": 0.14
+    },
+    {
+      "id": "E1-F05-PAGE",
+      "asset": "vo_village_km_E1-F05-PAGE",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "seed": 9105,
+      "segments": [
+        {
+          "en": "Uncle Sok shut it in here to wait for him…",
+          "km": "ពូសុខចងវាទុកឱ្យរង់ចាំគាត់…",
+          "tts": "ពូសុខចងវាទុកឱ្យរង់ចាំគាត់"
+        },
+        {
+          "en": "and he never came back.",
+          "km": "តែគាត់អត់បានត្រឡប់មកវិញទេ។",
+          "tts": "តែគាត់អត់បានត្រឡប់មកវិញទេ។"
+        }
+      ],
+      "cfg": 2.12,
+      "pause": 0.18
     }
   ]
 }

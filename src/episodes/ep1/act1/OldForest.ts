@@ -26,6 +26,7 @@ import { keepFaces } from "../village/LevelParts";
 import { TERRAIN, borderHeight, outside, type Rect } from "../data/forestBorder";
 import {
   CLEARED_TREES,
+  GATE_TREE,
   OLD_SHRINE,
   THREAD_WALL_TREES,
   forestWalls,
@@ -90,6 +91,8 @@ export class OldForest {
   /** 0-1: how deep in the trees Sora is, smoothed. */
   depth = 0;
   private readonly standing: { x: number; z: number }[] = [];
+  /** Where the tree taken from the shrine's gate stood: the forest still grows round it. */
+  private readonly felled: { x: number; z: number }[] = [];
   private readonly wallTies = new Map<string, Tie>();
   private readonly bodies: { body: PhysicsBody; anchor: TransformNode }[] = [];
   private shown = true;
@@ -112,9 +115,14 @@ export class OldForest {
       if (mesh instanceof Mesh && /^fs_fence_rk_planks/.test(mesh.name) && mesh.getTotalVertices())
         keepFaces(mesh, (c) => !inGap(c));
 
+    const atGate = [...container.transformNodes, ...container.meshes].find(
+      (n) => n.name === GATE_TREE,
+    );
+    const stood = atGate && footOf(atGate);
+    if (stood) this.felled.push({ x: stood.x, z: stood.z });
     const gone = (node: Node) => {
       for (let n: Node | null = node; n; n = n.parent)
-        if (CLEARED_TREES.includes(n.name)) return true;
+        if (n.name === GATE_TREE || CLEARED_TREES.includes(n.name)) return true;
       return false;
     };
     const meshes = container.meshes.filter(gone);
@@ -163,7 +171,7 @@ export class OldForest {
       "old_forest",
       layoutOldForest({
         density: name === "low" ? 0.4 : name === "medium" ? 0.85 : 1,
-        standing: this.standing,
+        standing: [...this.standing, ...this.felled],
       }),
       cells,
     );

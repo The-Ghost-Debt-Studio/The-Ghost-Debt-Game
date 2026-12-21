@@ -67,6 +67,7 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
       { path: "assets/ep1/sok_shrouded.glb", bytes: 4_486_000 },
       { path: "assets/ep1/wardrobe_sok.glb", bytes: 3_842_000 },
       { path: "assets/ep1/old_shrine.glb", bytes: 34_096_000 },
+      { path: "assets/ep1/shrine_rite.glb", bytes: 17_577_000 },
       { path: "assets/ep1/ting_mong.glb", bytes: 18_945_000 },
       { path: "assets/ep1/neakta_standing.glb", bytes: 9_865_000 },
       { path: "assets/ep1/wardrobe_kanha.glb", bytes: 3_243_000 },

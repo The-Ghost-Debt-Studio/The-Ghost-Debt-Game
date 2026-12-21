@@ -19,6 +19,7 @@ import { seededRandom } from "@/audio/synth";
 import { useSoftFalloff } from "@/render/softLampFalloff";
 import { EXTRA, VOTIVES, WATCHERS, yawTo, type WatcherKind } from "../data/oldShrine";
 import { layShrineGrain } from "./shrineDetail";
+import { buildShrineRite, type ShrineRiteModel } from "./ShrineRiteModel";
 import {
   cordBetween,
   hangTrail,
@@ -42,6 +43,8 @@ const STRIPS = [0, 1, 2, 3, 5, 6, 7, 10] as const;
 export interface ShrineAssets {
   readonly shrine: AssetContainer;
   readonly people: AssetContainer;
+  /** The bamboo gate on the way there, and the candle altar (tools/areas/build-shrine-rite.py). */
+  readonly rite: AssetContainer;
 }
 
 /** One of the straw people. */
@@ -60,6 +63,10 @@ export interface OldShrineModel {
   /** The small white one, in the house and in the ring; neither is there to begin with. */
   readonly seated: Figure;
   readonly standing: Figure;
+  /** The same, on the trail; and one of the straw people that is not in the ring. */
+  readonly passer: Figure;
+  readonly follower: Figure;
+  readonly rite: ShrineRiteModel;
   readonly light: PointLight;
   /** The thread wound through the rings and led to it from the trees, the web over the doors. */
   readonly tied: readonly Mesh[];
@@ -73,20 +80,22 @@ export interface OldShrineModel {
   /** Where the clay people look, in the world's yaw; null for the doors. */
   faceVotives(at: { x: number; z: number } | null): void;
   /** Draws the flames: how high each stands (0–1), turned to whoever looks. */
-  burn(time: number, level: (candle: number) => number, eye: Vector3): void;
+  readonly burn: Burn;
+  /** The same for the nine on the altar. */
+  readonly altarBurn: Burn;
   readonly candles: readonly Vector3[];
   /** The light's shadows are drawn once: again, when something has moved. */
   redrawShadows(): void;
 }
 
-/** The two models, off the scene: awaited with the act's others. */
+/** The three models, off the scene: awaited with the act's others. */
 export async function loadOldShrine(scene: Scene): Promise<ShrineAssets> {
-  const [shrine, people] = await Promise.all(
-    ["old_shrine", "ting_mong"].map((name) =>
+  const [shrine, people, rite] = await Promise.all(
+    ["old_shrine", "ting_mong", "shrine_rite"].map((name) =>
       LoadAssetContainerAsync(`${import.meta.env.BASE_URL}assets/ep1/${name}.glb`, scene),
     ),
   );
-  for (const asset of [shrine, people]) {
+  for (const asset of [shrine, people, rite]) {
     realiseInstances(asset);
     for (const material of asset.materials) {
       if (!(material instanceof PBRMaterial)) continue;
@@ -98,7 +107,8 @@ export async function loadOldShrine(scene: Scene): Promise<ShrineAssets> {
         material.backFaceCulling = false;
         material.twoSidedLighting = true;
         material.metallicF0Factor = 0.3;
-        material.subSurface.isTranslucencyEnabled = true;
+        // (The altar's and the gate's are nailed over wood, which it does not come through.)
+        material.subSurface.isTranslucencyEnabled = asset !== rite;
         material.subSurface.translucencyIntensity = 0.25;
         // What comes through is the colour of the cloth, and nothing where the ink is.
         material.subSurface.useAlbedoToTintTranslucency = true;
@@ -116,7 +126,51 @@ export async function loadOldShrine(scene: Scene): Promise<ShrineAssets> {
       }
     }
   }
-  return { shrine, people };
+  return { shrine, people, rite };
+}
+
+/** Draws a set of flames: how high each stands (0–1), turned to whoever looks. */
+export type Burn = (time: number, level: (candle: number) => number, eye: Vector3) => void;
+
+/** A flame on each of `wicks` (in `root`'s frame), all in one draw. */
+export function layFlames(
+  scene: Scene,
+  name: string,
+  root: TransformNode,
+  wicks: readonly Vector3[],
+  material: PBRMaterial,
+): Burn {
+  const inverse = root.getWorldMatrix().clone().invert();
+  const flames = CreatePlane(name, { size: 1 }, scene);
+  flames.parent = root;
+  flames.material = material;
+  flames.thinInstanceSetBuffer("matrix", new Float32Array(wicks.length * 16), 16, false);
+  flames.isPickable = false;
+  flames.alwaysSelectAsActiveMesh = false;
+  flames.addLODLevel(SIGHT, null);
+  const eyeLocal = new Vector3();
+  const [size, turn, spot, matrix] = [new Vector3(), new Quaternion(), new Vector3(), new Matrix()];
+  const burn: Burn = (time, level, eye) => {
+    Vector3.TransformCoordinatesToRef(eye, inverse, eyeLocal);
+    wicks.forEach((wick, i) => {
+      const high = level(i);
+      const p = i * 2.399;
+      const lively =
+        0.9 + 0.09 * Math.sin(time * (7.1 + (i % 5)) + p) + 0.05 * Math.sin(time * 17.3 + p * 3);
+      const height = FLAME.height * high * lively;
+      size.set(FLAME.width * Math.sqrt(high) * (1.08 - 0.12 * lively), height, 1);
+      const yaw = Math.atan2(wick.x - eyeLocal.x, wick.z - eyeLocal.z);
+      Quaternion.RotationYawPitchRollToRef(yaw, 0, 0.07 * Math.sin(time * 3.1 + p), turn);
+      spot.set(wick.x, wick.y + height * 0.36, wick.z);
+      Matrix.ComposeToRef(size, turn, spot, matrix);
+      flames.thinInstanceSetMatrixAt(i, matrix, i === wicks.length - 1);
+    });
+  };
+  // Its bounds are those of the flames at their full height.
+  burn(0, () => 1, root.getAbsolutePosition().add(new Vector3(0, 1.6, 6)));
+  flames.thinInstanceRefreshBoundingInfo(false);
+  burn(0, () => 0, root.getAbsolutePosition());
+  return burn;
 }
 
 function flameMaterial(scene: Scene): PBRMaterial {
@@ -189,7 +243,11 @@ function limbsOf(worn: readonly Mesh[]): Vector3[] {
 }
 
 /** A node under `parent` whose children keep the glTF's own axes, as the loader's root does. */
-function modelSpace(name: string, parent: TransformNode | null, scene: Scene): TransformNode {
+export function modelSpace(
+  name: string,
+  parent: TransformNode | null,
+  scene: Scene,
+): TransformNode {
   const node = new TransformNode(name, scene);
   node.parent = parent;
   node.rotationQuaternion = new Quaternion(0, 1, 0, 0);
@@ -370,15 +428,11 @@ export function buildOldShrine(
     for (const part of heads) wear(part, head, true);
     return { root: holder, head: neck, meshes: worn };
   };
-  const straw = (kind: WatcherKind, n: number) =>
+  const straw = (kind: WatcherKind, name: string) =>
+    figure(name, [`ting_mong_${kind}_body`, `ting_mong_${kind}_straw`], [`ting_mong_${kind}_head`]);
+  const white = (pose: "sitting" | "standing", name: string = pose) =>
     figure(
-      `watcher_${n}`,
-      [`ting_mong_${kind}_body`, `ting_mong_${kind}_straw`],
-      [`ting_mong_${kind}_head`],
-    );
-  const white = (pose: "sitting" | "standing") =>
-    figure(
-      pose,
+      name,
       [`ting_mong_offering_${pose}_body`, `ting_mong_offering_${pose}_straw`],
       [`ting_mong_offering_${pose}_head`, `ting_mong_offering_${pose}_hair`],
     );
@@ -392,7 +446,7 @@ export function buildOldShrine(
     made.root.rotation.y = place.yaw + yaw;
   };
   const watchers = WATCHERS.map((spot, n) => {
-    const made = straw(spot.kind, n);
+    const made = straw(spot.kind, `watcher_${n}`);
     set(made, spot.x, spot.z, yawTo(spot, { x: 0, z: 0.5 }), spot.sunk);
     [made.root.rotation.x, made.root.rotation.z] = spot.lean;
     return made;
@@ -401,6 +455,8 @@ export function buildOldShrine(
   // Turned to the one path out.
   set(standing, EXTRA.x, EXTRA.z, yawTo(EXTRA, { x: 0.1, z: 0.4 }), 0);
   const seated = white("sitting");
+  const passer = white("standing", "passer");
+  const follower = straw("man", "follower");
   // On the house's floor, and out of true with it.
   const walls = find("old_shrine_walls");
   const floor = new TransformNode("old_shrine_floor", scene);
@@ -410,7 +466,7 @@ export function buildOldShrine(
   const seat = modelSpace("old_shrine_seat", floor, scene);
   seat.position.copyFrom(SEAT);
   seated.root.parent = seat;
-  for (const one of [standing, seated]) one.root.setEnabled(false);
+  for (const one of [standing, seated, passer]) one.root.setEnabled(false);
 
   // ------------------------------------------------------------- red cord, out to the trees
   const strips = STRIPS.map((k) => copied(`old_shrine_strip_${k}`));
@@ -440,6 +496,9 @@ export function buildOldShrine(
   });
   strings.meshes.forEach(keep);
 
+  // ------------------------------------------------------------- the gate and the candle altar
+  const rite = buildShrineRite(scene, assets.rite, { root, groundAt: place.groundAt, keep });
+
   // ------------------------------------------------------------- candlelight
   const inverse = root.getWorldMatrix().clone().invert();
   const candles = assets.shrine
@@ -449,33 +508,8 @@ export function buildOldShrine(
       n.computeWorldMatrix(true);
       return Vector3.TransformCoordinates(n.getAbsolutePosition(), inverse);
     });
-  const flames = CreatePlane("old_shrine_flame", { size: 1 }, scene);
-  flames.parent = root;
-  flames.material = flameMaterial(scene);
-  flames.thinInstanceSetBuffer("matrix", new Float32Array(candles.length * 16), 16, false);
-  flames.isPickable = false;
-  flames.alwaysSelectAsActiveMesh = false;
-  flames.addLODLevel(SIGHT, null);
-  const eyeLocal = new Vector3();
-  const [size, turn, spot, matrix] = [new Vector3(), new Quaternion(), new Vector3(), new Matrix()];
-  const burn = (time: number, level: (candle: number) => number, eye: Vector3): void => {
-    Vector3.TransformCoordinatesToRef(eye, inverse, eyeLocal);
-    candles.forEach((wick, i) => {
-      const high = level(i);
-      const p = i * 2.399;
-      const lively =
-        0.9 + 0.09 * Math.sin(time * (7.1 + (i % 5)) + p) + 0.05 * Math.sin(time * 17.3 + p * 3);
-      const height = FLAME.height * high * lively;
-      size.set(FLAME.width * Math.sqrt(high) * (1.08 - 0.12 * lively), height, 1);
-      const yaw = Math.atan2(wick.x - eyeLocal.x, wick.z - eyeLocal.z);
-      Quaternion.RotationYawPitchRollToRef(yaw, 0, 0.07 * Math.sin(time * 3.1 + p), turn);
-      spot.set(wick.x, wick.y + height * 0.36, wick.z);
-      Matrix.ComposeToRef(size, turn, spot, matrix);
-      flames.thinInstanceSetMatrixAt(i, matrix, i === candles.length - 1);
-    });
-  };
-  burn(0, () => 1, place.at.add(new Vector3(0, 1.6, 6)));
-  flames.thinInstanceRefreshBoundingInfo(false);
+  const flame = flameMaterial(scene);
+  const burn = layFlames(scene, "old_shrine_flame", root, candles, flame);
 
   const light = new PointLight("old_shrine_candlelight", GLOW.clone(), scene);
   light.parent = root;
@@ -497,7 +531,7 @@ export function buildOldShrine(
     shadows.darkness = 0.04;
     const map = shadows.getShadowMap()!;
     // Not the wax: the light stands in among it.
-    map.renderList = meshes.filter((mesh) => !/wax|thread|strung/.test(mesh.name));
+    map.renderList = meshes.filter((mesh) => !/wax|thread|strung|gate|hurdle|knot/.test(mesh.name));
     map.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
   }
   layShrineGrain(scene, meshes).catch((error: unknown) => console.warn("[OldShrine]", error));
@@ -510,6 +544,9 @@ export function buildOldShrine(
     watchers,
     seated,
     standing,
+    passer,
+    follower,
+    rite,
     light,
     tied,
     parted,
@@ -519,6 +556,7 @@ export function buildOldShrine(
     faceVotives,
     burn,
     candles,
+    altarBurn: layFlames(scene, "old_shrine_altar_flame", rite.altar, rite.wicks, flame),
     redrawShadows: () => shadows?.getShadowMap()?.resetRefreshCounter(),
   };
 }
