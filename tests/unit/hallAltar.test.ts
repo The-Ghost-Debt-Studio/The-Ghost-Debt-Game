@@ -6,6 +6,14 @@ import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { Scene } from "@babylonjs/core/scene";
 import { describe, expect, it } from "vitest";
+import {
+  SHELF_EDGE,
+  SOOT,
+  deadLotuses,
+  shedWax,
+  sootedWall,
+  sunken,
+} from "@/episodes/ep1/village/AltarYears";
 import { ALTAR_SURFACES, boardUvs, refineHallAltar } from "@/episodes/ep1/village/HallAltar";
 import { VILLAGE_BRAND_IDS } from "@/episodes/ep1/village/VillageBrandLibrary";
 import { TurnedWork } from "@/shared/TurnedWork";
@@ -97,5 +105,60 @@ describe("the family altar upstairs", () => {
     expect(box.minimumWorld.y).toBeGreaterThan(3.95 + 0.079);
     expect(box.maximumWorld.y).toBeLessThan(3.95 + 0.1);
     expect(container.meshes.every((m) => !m.isDisposed())).toBe(true);
+  });
+
+  it("sheds wax that goes over the shelf's edge but never down to the things on the step", () => {
+    const scene = makeScene();
+    const stick = new Vector3(0.25, 3.95, -17.25);
+    let k = 0;
+    const mesh = shedWax(stick, () => (k = (k * 16807 + 11) % 2147483647) / 2147483647).build(
+      "wax",
+      scene,
+    );
+    const { minimumWorld: lo, maximumWorld: hi } = mesh.getBoundingInfo().boundingBox;
+    expect(hi.z).toBeGreaterThan(SHELF_EDGE);
+    expect(hi.z).toBeLessThan(SHELF_EDGE + 0.02);
+    expect(lo.y).toBeLessThan(3.95 - 0.03);
+    expect(lo.y).toBeGreaterThan(3.95 - 0.13);
+    // Clear of the incense pot's ears and of the vases.
+    expect(lo.x).toBeGreaterThan(0.1);
+    expect(hi.x).toBeLessThan(0.44);
+  });
+
+  it("keeps the dead lotuses over the shelf, hanging from the vase", () => {
+    const scene = makeScene();
+    for (const side of [-1, 1]) {
+      const mouth = new Vector3(side * 0.5, 4.15, -17.28);
+      let k = 5;
+      const random = () => (k = (k * 16807 + 11) % 2147483647) / 2147483647;
+      const { petals, stalks } = deadLotuses(mouth, side, random);
+      for (const work of [petals, stalks]) {
+        const mesh = work.build("lotus", scene);
+        const { minimumWorld: lo, maximumWorld: hi } = mesh.getBoundingInfo().boundingBox;
+        expect(Array.from(mesh.getVerticesData("position")!).every(Number.isFinite)).toBe(true);
+        expect(lo.y).toBeGreaterThan(3.949);
+        expect(hi.y).toBeLessThan(4.45);
+        expect(lo.z).toBeGreaterThan(-17.47);
+        expect(hi.z).toBeLessThan(SHELF_EDGE);
+      }
+    }
+  });
+
+  it("lays the smoke on the wall, facing the room, clear of the pictures beside it", () => {
+    const mesh = sootedWall().build("soot", makeScene());
+    expect(facing(mesh)).toBe(0);
+    expect(mesh.getVerticesData("normal")![2]).toBeGreaterThan(0.99);
+    const { minimumWorld: lo, maximumWorld: hi } = mesh.getBoundingInfo().boundingBox;
+    expect(Math.max(-lo.x, hi.x)).toBeLessThan(0.97);
+    expect(hi.y).toBeCloseTo(SOOT.foot + SOOT.high);
+  });
+
+  it("lets an old orange sink, never swell or turn inside out", () => {
+    const form = sunken(2.3);
+    for (let i = 0; i <= 20; i++)
+      for (let k = 0; k <= 20; k++) {
+        expect(form(i / 20, k / 20)).toBeGreaterThan(0.7);
+        expect(form(i / 20, k / 20)).toBeLessThan(1.03);
+      }
   });
 });

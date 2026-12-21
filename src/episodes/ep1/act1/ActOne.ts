@@ -15,10 +15,14 @@ import { VillageLights } from "./VillageLights";
 import { StormSky } from "@/render/weather/StormSky";
 import { ForestBorder } from "./ForestBorder";
 import { TallGrass } from "./TallGrass";
+import { OldForest } from "./OldForest";
+import { OldShrine } from "../village/OldShrine";
+import { loadOldShrine } from "../village/OldShrineModel";
 import { Draught } from "../data/draught";
 import { TreeOmens } from "./TreeOmens";
 import { blendPathGround } from "./pathGround";
 import { GROW_FOREST, PLAY } from "../data/forestBorder";
+import { FOREST_BOUNDS } from "../data/oldForestPath";
 import { ROOFS } from "../data/farmLayout";
 import { DAWN_LOOK } from "@/render/nightLook";
 import { FUNERAL_LOOK, HOUSE_LOOK, LAMP_OUT, SLATS, VILLAGE_NIGHT } from "../data/villageLook";
@@ -48,7 +52,7 @@ import { SokInvestigation } from "../act2/SokInvestigation";
 import { WalkerModels } from "../act2/WalkerModels";
 import { HallwayWalker } from "../act2/HallwayWalker";
 import { CP3_FEET, CP3_YAW } from "../data/walker";
-import { DeskModels, moveStudyShelves } from "../act2/DeskModels";
+import { DeskModels, moveListeningChair, moveStudyShelves } from "../act2/DeskModels";
 import { DeskInvestigation } from "../act2/DeskInvestigation";
 import { CP4_FEET, CP4_YAW, FAILING_LAMPS } from "../data/desk";
 import { HuntModels } from "../act3/HuntModels";
@@ -153,6 +157,10 @@ export class ActOne {
   private rain!: RainStreaks;
   private sky!: StormSky;
   border!: ForestBorder;
+  /** The old forest behind the farm, its trail and its thread (data/oldForest). */
+  forest!: OldForest;
+  /** The abandoned spirit house in its clearing, and what it does. */
+  oldShrine!: OldShrine;
   funeralRoom!: FuneralRoom;
   private incense!: VillageIncense;
   private firePotBase: Vector3 | null = null;
@@ -255,6 +263,7 @@ export class ActOne {
     let villageSolidBoxes: ColliderBox[] = [];
     let funeralStage: FuneralStage = { cups: [], rests: [] };
     this.border = new ForestBorder(game.scene, game.preset);
+    this.forest = new OldForest(game.scene, game.preset, this.border);
     const structGuard =
       /(wall|roof|floor|ceiling|beam|joist|rafter|stilt|post|pillar|column|plinth|stair|window|shutter|veranda|balcony|porch|eave|gable|truss|gutter|facade|frame|curtain|cloth|ground|track|water|paddy)/i;
     this.area = await loadArea(game.scene, "ep1", "ep1_area_village", {
@@ -319,11 +328,13 @@ export class ActOne {
         cutChestRecess(container);
         clearGalleryDoorway(game.scene);
         this.border.capture(container);
+        this.forest.clearWay(container);
         uprightLadders(container);
         const grounded = snapToGround(container, (x, z) => this.border.terrainAt(x, z));
         if (grounded.length)
           console.info(`[ActOne] ${grounded.length} objects set down on the ground`);
         tuckSokSuitcasesToWall(container);
+        moveListeningChair(game.scene);
         villageSolidBoxes = captureVillageColliderBoxes(container);
         this.plantSites = bakePlantHeights(container);
         for (const mesh of container.meshes) {
@@ -393,6 +404,7 @@ export class ActOne {
     if (prunedCols)
       console.info(`[ActOne] ${prunedCols} static collider placeholder meshes pruned`);
     this.border.build();
+    this.forest.build();
     this.grass = FARM_GRASS
       ? new TallGrass(
           game.scene,
@@ -407,9 +419,9 @@ export class ActOne {
       this.omens = new TreeOmens(game.scene, game.wind, (x, z) => this.border.groundAt(x, z));
       this.omens.build(this.plantSites);
     }
-    game.fallGuard.bounds = PLAY;
+    game.fallGuard.bounds = [PLAY, FOREST_BOUNDS];
 
-    const [neakTaAsset, , , preay, wardrobes, , hutComb, funeralProps] = await Promise.all([
+    const [neakTaAsset, , , preay, wardrobes, , hutComb, funeralProps, shrine] = await Promise.all([
       NeakTa.load(game.scene),
       PhraPhum.prepare(game.scene),
       KrasueFlyer.prepare(game.scene),
@@ -418,8 +430,18 @@ export class ActOne {
       placeMotoCub(game.scene),
       loadHutComb(game.scene),
       FuneralProps.load(game.scene, this.area, funeralStage),
+      loadOldShrine(game.scene),
     ]);
     this.funeralProps = funeralProps;
+    this.oldShrine = new OldShrine(
+      game,
+      shrine,
+      (x, z) => this.border.groundAt(x, z),
+      this.forest.floor,
+      this.forest.threadEnd,
+      this.forest,
+    );
+    this.area.level.flames.set(this.oldShrine.lamp.name, this.oldShrine.lamp);
 
     const offeringModels = new OfferingModels(game.scene);
     offeringModels.replacePickups(this.area);
@@ -469,12 +491,15 @@ export class ActOne {
       maxLights,
     );
     this.lights.draught = this.draught;
+    // The old shrine's own candlelight falls on it, and throws its shadows.
+    this.lights.excludeFromPracticals(this.oldShrine.candlelit);
     gradeJungle(game.scene.materials);
     sheerNets(game.scene.materials);
-    blendPathGround(game.scene);
+    const { floor, floorArea } = this.forest;
+    blendPathGround(game.scene, floor ? [{ mesh: floor, area: floorArea }] : []);
     applyFoliageWind(game.scene.materials, game.wind);
     this.windAudio = new WindAudio(game, game.wind, {
-      sites: [...this.plantSites, ...this.border.sites],
+      sites: [...this.plantSites, ...this.border.sites, ...this.forest.sites],
       voices: isLow ? 2 : 4,
     });
 
@@ -574,7 +599,13 @@ export class ActOne {
     await this.vigil.load();
 
     this.night = new NightLife(game, this.area, () =>
-      Math.max(this.saveShrine?.silence ?? 0, this.villageAudio?.silence ?? 0, this.krasueHush()),
+      Math.max(
+        this.saveShrine?.silence ?? 0,
+        this.villageAudio?.silence ?? 0,
+        this.krasueHush(),
+        // Nothing sings in the old forest: the frogs fall away behind her as she goes in.
+        this.forest.depth * 0.9,
+      ),
     );
     this.soundscape = new Soundscape(game, () =>
       Math.max(this.night.threatSilence, this.villageAudio?.silence ?? 0),
@@ -1084,7 +1115,8 @@ export class ActOne {
     const lampOff = this.lampOffAdapt;
     const mix = (night: number, funeral: number, house: number) =>
       night + (funeral - night) * k + (house - night) * h;
-    this.lights.indoors = indoors;
+    // Under the old forest's canopy the sky and the moon reach in about as little.
+    this.lights.indoors = Math.max(indoors, 0.6 * this.forest.depth);
 
     // Her night eyes: a cool rim about the lamp's pool, shrinking to arm's reach (LAMP_OUT)
     // when the lamp goes out. Without it the village is as black as it ought to be.
@@ -1199,7 +1231,7 @@ export class ActOne {
     const smallDetail =
       /(vroad_goods|Lantern_01|wreath|petal|bottle|book|brand|khmer|prop|cloth|krama|mat|bowl|mug|pot|tin|soap|candle|incense|sew|basket|broom|jar|cup|stool|cushion|bucket|plate|tray|dish|pillow)/i;
     const dynamicAncestor =
-      /^(interact_|krasue|bat_|village_white_ghost|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cup|monks_cushion|funeral_side_cloth|funeral_fire_pot_realistic|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_)/i;
+      /^(interact_|krasue|bat_|village_white_ghost|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cup|monks_cushion|funeral_side_cloth|funeral_fire_pot_realistic|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_|old_shrine_(watcher_\d+_neck|parted_))/i;
     const dynamicMesh =
       /(flame|incense|ember|_cord|well_bowl|well_wet_bricks|wet_footprint|fu_bulb|hanging_lamp|lantern|sway|pendulum|lid|door|gate|cloth|cushion|thread|padlock|wing)/i;
     const zoneSkipAncestor =
@@ -1563,6 +1595,7 @@ export class ActOne {
     this.score.onSting = (kind, volume) =>
       stingGust(this.game.wind, kind, volume, this.score.lead(kind));
     this.saveShrine.score = this.score;
+    this.oldShrine.score = this.score;
     const pre = {
       rain: audio
         ? audio.load(ep1AudioUrls("amb_ep1_village_rain")).catch(() => null)
@@ -1589,6 +1622,7 @@ export class ActOne {
       () => this.beats.makeSounds(),
       () => this.betel.makeSounds(),
       () => this.saveShrine.makeSounds(),
+      () => this.oldShrine.makeSounds(),
       () => this.krasue.makeSounds(),
       () => this.investigation.makeSounds(),
       () => this.walker.makeSounds(),
@@ -1713,6 +1747,7 @@ export class ActOne {
     }
     const game = this.game;
     const eye = game.camera.globalPosition;
+    this.forest.update(dt, game.player.feet);
     this.syncInteriorZones(game.player.feet);
     if (this.rainSound && this.rainFade < 1 && !this.resolution.active) {
       this.rainFade = Math.min(1, this.rainFade + dt / 0.85);
@@ -1827,18 +1862,41 @@ export class ActOne {
           this.hunt.brain.active ||
           this.escape.active ||
           this.krasue.brain.engaged ||
-          this.horror.active,
+          this.horror.active ||
+          this.oldShrine.active,
       );
       this.horror.update(
         dt,
-        modalOpen || this.escape.active || this.krasue.brain.engaged || this.vigilGhost.active,
+        modalOpen ||
+          this.escape.active ||
+          this.krasue.brain.engaged ||
+          this.vigilGhost.active ||
+          this.oldShrine.active,
       );
       this.krasue.update(
         dt,
-        this.horror.active || modalOpen || this.escape.active || this.vigilGhost.active,
+        this.horror.active ||
+          modalOpen ||
+          this.escape.active ||
+          this.vigilGhost.active ||
+          this.oldShrine.active,
         modalOpen,
       );
     }
+    this.oldShrine.update(
+      dt,
+      this.lights,
+      this.villageAudio,
+      modalOpen ||
+        this.ghostsLaid ||
+        game.threatActive ||
+        !!game.cutscene ||
+        game.hiding ||
+        this.escape.active ||
+        this.horror.active ||
+        this.krasue.brain.engaged ||
+        this.vigilGhost.active,
+    );
     this.hintGuide.update(
       dt,
       !this.horror.active && !this.krasue.brain.hunting && !this.vigilGhost.active,
@@ -2318,6 +2376,7 @@ export class ActOne {
       this.score.onSting = (kind, volume) =>
         stingGust(this.game.wind, kind, volume, this.score.lead(kind));
       this.saveShrine.score = this.score;
+      this.oldShrine.score = this.score;
     }
 
     const yieldFrame = () => new Promise<void>((done) => setTimeout(done, 24));

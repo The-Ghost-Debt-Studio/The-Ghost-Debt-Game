@@ -8,8 +8,10 @@ Used by build-old-coffin.py and build-wardrobes.py. Run inside Blender.
 import math
 import os
 
+import bmesh
 import bpy
 import numpy as np
+from mathutils import Vector
 
 from shrine_craft import _stamp_stroke
 
@@ -273,6 +275,42 @@ def part_overlaps(me, size=4096, passes=8):
     me.uv_layers.active.data.foreach_set("uv", uv.ravel())
 
 
+def favour(me, share):
+    """Gives each piece of the unwrap `share(centre)` of the size it would have had: what is
+    seen from a hand's breadth gets the paint that nobody sees behind it would have taken."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uv = bm.loops.layers.uv.active
+    bm.faces.ensure_lookup_table()
+    done = [False] * len(bm.faces)
+    for first in bm.faces:
+        if done[first.index]:
+            continue
+        done[first.index] = True
+        piece, todo = [], [first]
+        while todo:
+            f = todo.pop()
+            piece.append(f)
+            for loop in f.loops:
+                for other in loop.edge.link_loops:
+                    g = other.face
+                    if done[g.index]:
+                        continue
+                    ours = {loop.vert.index: loop[uv].uv, loop.link_loop_next.vert.index: loop.link_loop_next[uv].uv}
+                    theirs = {other.vert.index: other[uv].uv, other.link_loop_next.vert.index: other.link_loop_next[uv].uv}
+                    if all((ours[k] - theirs[k]).length < 1e-6 for k in ours if k in theirs):
+                        done[g.index] = True
+                        todo.append(g)
+        area = sum(f.calc_area() for f in piece) or 1
+        k = share(sum((f.calc_center_median() * f.calc_area() for f in piece), Vector()) / area)
+        loops = [loop for f in piece for loop in f.loops]
+        middle = sum((loop[uv].uv for loop in loops), Vector((0, 0))) / len(loops)
+        for loop in loops:
+            loop[uv].uv = middle + (loop[uv].uv - middle) * k
+    bm.to_mesh(me)
+    bm.free()
+
+
 def missed(px):
     return px["colour"].reshape(-1, 4)[:, :3].max(-1) < 0.002
 
@@ -298,7 +336,7 @@ def heal(px, size, rings=14):
         lost &= ~fill
 
 
-def bake(high, target_tris, size=2048, quick=False, prefix="old_coffin", cage=0.006, reach=0.016, sharp=80):
+def bake(high, target_tris, size=2048, quick=False, prefix="old_coffin", cage=0.006, reach=0.016, sharp=80, share=None):
     """`high`'s carving and age, on to a lighter copy of it with one texture set."""
     low = high.copy()
     low.data = high.data.copy()
@@ -323,6 +361,8 @@ def bake(high, target_tris, size=2048, quick=False, prefix="old_coffin", cage=0.
     bpy.ops.uv.smart_project(angle_limit=math.radians(72), island_margin=0.0012, area_weight=0.6, correct_aspect=True)
     bpy.ops.object.mode_set(mode="OBJECT")
     part_overlaps(low.data)
+    if share:
+        favour(low.data, share)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.select_all(action="SELECT")

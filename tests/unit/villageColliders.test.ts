@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Scene } from "@babylonjs/core/scene";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import {
@@ -11,6 +13,7 @@ import {
   VILLAGE_COLLIDER_KEEPOUTS,
   type ColliderBox,
 } from "@/episodes/ep1/village/VillageColliders";
+import { moveListeningChair } from "@/episodes/ep1/act2/DeskModels";
 
 describe("VillageColliders", () => {
   it("builds a tight trunk-only collider centred on a wide tree canopy", () => {
@@ -159,5 +162,44 @@ describe("VillageColliders", () => {
       scene.dispose();
       engine.dispose();
     }
+  });
+
+  it("builds the armchair's solid at the gramophone, not in front of Sok's desk", () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    // As the level has it: the chair beside the drawer (chinese_armchair.001 in the GLB).
+    const root = new TransformNode("prop_chinese_armchair", scene);
+    root.position.set(2.87, 2.5, -24.62);
+    const mesh = MeshBuilder.CreateBox(
+      "chinese_armchair.001",
+      { width: 0.79, height: 1.05, depth: 0.85 },
+      scene,
+    );
+    mesh.parent = root;
+    mesh.position.y = 0.525;
+    mesh.computeWorldMatrix(true);
+
+    moveListeningChair(scene);
+    const solids = captureVillageColliderBoxes({
+      meshes: scene.meshes,
+    } as unknown as AssetContainer);
+
+    const chair = solids.find((box) => box.name.includes("chinese_armchair"));
+    const seen = mesh.getBoundingInfo().boundingBox.centerWorld;
+    expect(chair).toBeDefined();
+    expect((chair!.minX + chair!.maxX) / 2).toBeCloseTo(seen.x, 2);
+    expect((chair!.minZ + chair!.maxZ) / 2).toBeCloseTo(seen.z, 2);
+    expect(Vector3.Distance(seen, new Vector3(3.05, seen.y, -26.75))).toBeLessThan(0.05);
+    // Where Sora stands to open the drawer and pull it out (the desk's front is x 2.46).
+    const beforeDrawer = {
+      minX: 2.5,
+      maxX: 3.4,
+      minY: 2.6,
+      maxY: 4,
+      minZ: -25.2,
+      maxZ: -23.5,
+    };
+    expect(solids.filter((box) => boxesOverlap(box, beforeDrawer))).toEqual([]);
+    engine.dispose();
   });
 });

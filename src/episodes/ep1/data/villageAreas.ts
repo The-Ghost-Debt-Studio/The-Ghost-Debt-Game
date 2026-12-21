@@ -134,11 +134,6 @@ export function laneDistance(x: number, z: number): number {
   return best;
 }
 
-/** In the pond's water (grown by `grow` metres). */
-export function inPond(x: number, z: number, grow = 0): boolean {
-  return ellipseValue(POND_WATER, x, z, grow) < 1;
-}
-
 /** Ground the expansion added: the forest here is grown at runtime, not authored. */
 export function inNewGround(x: number, z: number): boolean {
   const o = OLD_TERRAIN;

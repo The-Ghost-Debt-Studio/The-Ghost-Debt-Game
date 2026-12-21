@@ -1,12 +1,14 @@
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { seededRandom } from "@/audio/synth";
 import { TurnedWork, type LatheLay, type Turn } from "@/shared/TurnedWork";
+import { deadLotuses, shedWax, sootedWall, spentIncense, sunken } from "./AltarYears";
 import { boxUvs, type Surface } from "./FuneralTextures";
 import { LevelParts } from "./LevelParts";
 
@@ -16,25 +18,25 @@ import { LevelParts } from "./LevelParts";
  */
 export const ALTAR_SURFACES: Readonly<Record<string, Surface & { boards?: boolean }>> = {
   M_hall_altar_wood: {
-    map: "al_teak",
+    map: "oa_teak",
     worn: true,
     boards: true,
     metres: 0.62,
     tint: "#fff4e6",
     roughness: 1,
-    relief: 0.2,
+    relief: 0.5,
   },
   M_hall_altar_end: {
-    map: "al_rosewood",
+    map: "oa_rose",
     worn: true,
     boards: true,
     metres: 0.5,
     tint: "#ffffff",
     roughness: 1,
-    relief: 0.14,
+    relief: 0.4,
   },
   M_hall_altar_brass: {
-    map: "al_brass",
+    map: "oa_brass",
     worn: true,
     metres: 0.12,
     tint: "#c2a878",
@@ -112,7 +114,7 @@ export const ALTAR_SURFACES: Readonly<Record<string, Surface & { boards?: boolea
     sheen: "#2c2b32",
   },
   M_rv_photo_sok_blue: {
-    map: "al_photo",
+    map: "oa_photo",
     metres: 0,
     tint: "#b4aea2",
     roughness: 0.95,
@@ -524,7 +526,7 @@ export function boardUvs(mesh: Mesh, metres: number): void {
  */
 export function refineHallAltar(scene: Scene, container: AssetContainer): void {
   const random = seededRandom(19980516);
-  const { surfacer, live, named, spent, own, add } = new LevelParts(scene, container);
+  const { surfacer, live, named, spent, own, add, stuff } = new LevelParts(scene, container);
 
   // What the level has, in its real stuff.
   for (const material of container.materials) {
@@ -547,11 +549,11 @@ export function refineHallAltar(scene: Scene, container: AssetContainer): void {
       material.alphaCutOff = 0.5;
     }
     if (material.name === "M_rv_frame_glass") {
-      // Dust in the corners and the drag of a cloth: that is how you know there is glass.
-      material.albedoTexture = surfacer.texture("al_glass_bc", true);
+      // Years of dust, thick in the corners: that is how you know there is glass. Never cracked.
+      material.albedoTexture = surfacer.texture("oa_glass_bc", true);
       material.albedoTexture.hasAlpha = true;
       material.useAlphaFromAlbedoTexture = true;
-      material.albedoColor = new Color3(0.22, 0.22, 0.21);
+      material.albedoColor = new Color3(0.4, 0.39, 0.36);
       material.alpha = 1;
       material.roughness = 0.08;
       material.directIntensity = 0.12;
@@ -601,6 +603,25 @@ export function refineHallAltar(scene: Scene, container: AssetContainer): void {
     roughness: 1,
     metallic: 0.9,
     relief: 0.7,
+  });
+  // His own brass has not seen a cloth in years; the house's other brass has.
+  const black = own("M_oa_brass", {
+    map: "oa_brass",
+    worn: true,
+    metres: 0,
+    tint: "#c8ae80",
+    roughness: 1,
+    metallic: 0.8,
+    relief: 0.8,
+  });
+  const blackChased = own("M_oa_chased", {
+    map: "oa_chased",
+    worn: true,
+    metres: 0,
+    tint: "#d8c090",
+    roughness: 1,
+    metallic: 0.8,
+    relief: 0.9,
   });
   const ware = /^hall_altar_brassware/;
   const shelfBrass = [...named("M_hall_altar_brass", ware), ...named("M_hall_altar_edge", ware)];
@@ -652,8 +673,10 @@ export function refineHallAltar(scene: Scene, container: AssetContainer): void {
       spent(named("M_hall_altar_ash", ware));
       add(ashBed(POT, random), "hall_altar_brassware_ash", ash);
     }
-    add(plain, "hall_altar_brassware_turned", brass);
-    add(fine, "hall_altar_brassware_chased", chased);
+    add(plain, "hall_altar_brassware_turned", black);
+    add(fine, "hall_altar_brassware_chased", blackChased);
+    // The pot is choked with the stumps of every stick burnt here.
+    container.meshes.push(spentIncense(scene, POT, new Vector3(0.5, STEP, -17), random));
   }
 
   /* The two candles before him, burnt a third down, the wax run and set. */
@@ -667,6 +690,67 @@ export function refineHallAltar(scene: Scene, container: AssetContainer): void {
         ...candle(new Vector3(side * CANDLES.x, SHELF + 0.1455, CANDLES.z), 0.16, 0.0132, random),
       );
     add(work, "hall_altar_brassware_wax", wax);
+    const old = own("M_oa_wax", { map: "fu_wax", metres: 0, tint: "#b8a27c", roughness: 0.52 });
+    const shed = new TurnedWork(true);
+    const wicks = new TurnedWork(true);
+    for (const side of [-1, 1]) {
+      shed.append(shedWax(new Vector3(side * CANDLES.x, SHELF, CANDLES.z), random));
+      // The ends of older candles, stuck in what they shed.
+      for (const [x, z, high, thick] of [
+        [0.062, 0.046, 0.03, 0.0115],
+        [-0.056, 0.062, 0.017, 0.0125],
+      ]) {
+        const foot = new Vector3(side * (CANDLES.x + x), SHELF + 0.001, CANDLES.z + z);
+        shed.lathe(...candle(foot, high, thick, random));
+        const top = foot.add(new Vector3(0, high * 0.965, 0));
+        wicks.rod(
+          [
+            top,
+            top.add(new Vector3(0.0004, 0.003, 0)),
+            top.add(new Vector3(0.0021, 0.0056, 0.001)),
+          ],
+          0.0007,
+          0.05,
+          6,
+        );
+      }
+    }
+    add(shed, "hall_altar_old_wax", old);
+    const char = stuff("M_offering_char");
+    if (char) add(wicks, "hall_altar_old_wicks", char);
+  }
+
+  /* The lotuses, dead in their vases. */
+  if (shelfBrass.length) {
+    const petals = new TurnedWork(true);
+    const stalks = new TurnedWork(true);
+    for (const side of [-1, 1]) {
+      const mouth = new Vector3(side * ALTAR_VASES.x, ALTAR_VASES.mouth, ALTAR_VASES.z);
+      const made = deadLotuses(mouth, side, random);
+      petals.append(made.petals);
+      stalks.append(made.stalks);
+    }
+    const dry = { worn: true, metres: 0, tint: "#ffffff", roughness: 1, relief: 0.8 };
+    add(
+      petals,
+      "hall_altar_dead_lotus_petals",
+      own("M_oa_petal", { map: "oa_petal", thin: true, ...dry }),
+    );
+    add(stalks, "hall_altar_dead_lotus_stalks", own("M_oa_stalk", { map: "oa_stalk", ...dry }));
+
+    /* The smoke on the wall over it all, and what came down through the smoke. */
+    const soot = new PBRMaterial("M_oa_soot", scene);
+    soot.albedoTexture = surfacer.texture("oa_soot_bc");
+    soot.albedoTexture.hasAlpha = true;
+    soot.albedoTexture.wrapU = soot.albedoTexture.wrapV = Texture.CLAMP_ADDRESSMODE;
+    soot.useAlphaFromAlbedoTexture = true;
+    soot.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    soot.metallic = 0;
+    soot.roughness = 0.95;
+    soot.zOffset = -1;
+    soot.maxSimultaneousLights = 8;
+    container.materials.push(soot);
+    add(sootedWall(), "hall_altar_soot", soot);
   }
 
   /* The footed trays, the candle's dish. */
@@ -689,8 +773,9 @@ export function refineHallAltar(scene: Scene, container: AssetContainer): void {
         turn(DISH, place, plain, fine);
       }
     }
-    add(plain, `${name}_tray`, brass);
-    add(fine, `${name}_tray_chased`, chased);
+    const his = name === "hall_altar_review";
+    add(plain, `${name}_tray`, his ? black : brass);
+    add(fine, `${name}_tray_chased`, his ? blackChased : chased);
   }
 
   /* The spittoons of the house, this one by the altar first: twelve-sided lumps in the level. */
@@ -720,6 +805,15 @@ export function refineHallAltar(scene: Scene, container: AssetContainer): void {
   porcelain.clearCoat.intensity = 0.5;
   porcelain.clearCoat.roughness = 0.12;
   const rice = container.materials.find((m) => m.name === "M_offering_rice");
+  // His has stood for weeks: dry, yellow and grey.
+  const staleRice = own("M_oa_rice", {
+    map: "al_rice",
+    worn: true,
+    metres: 0,
+    tint: "#c6b892",
+    roughness: 1,
+    relief: 0.5,
+  });
   for (const [name, rim, height, spill] of [
     ["hall_altar_review", 0.052, 0.05, 16],
     ["hall_table_offerings", 0.034, 0.035, 5],
@@ -738,7 +832,11 @@ export function refineHallAltar(scene: Scene, container: AssetContainer): void {
     });
     add(pot, `${name}_bowl`, porcelain);
     if (rice instanceof PBRMaterial)
-      add(heapOfRice(at, rim, height, spill, random), `${name}_rice`, rice);
+      add(
+        heapOfRice(at, rim, height, spill, random),
+        `${name}_rice`,
+        name === "hall_altar_review" ? staleRice : rice,
+      );
   }
 
   /* Two little clay cups for his water, thrown on a kick wheel. */
@@ -822,7 +920,16 @@ export function refineHallAltar(scene: Scene, container: AssetContainer): void {
     roughness: 1,
     relief: 0.5,
   });
+  const rotten = own("M_oa_orange", {
+    map: "oa_orange",
+    worn: true,
+    metres: 0,
+    tint: "#e6d6c2",
+    roughness: 1,
+    relief: 0.9,
+  });
   for (const old of live().filter((m) => m.material?.name === "M_rv_orange_scan")) {
+    const gone = old.name.startsWith("hall_altar_");
     old.computeWorldMatrix(true);
     const box = old.getBoundingInfo().boundingBox;
     const e = box.extendSizeWorld;
@@ -834,17 +941,38 @@ export function refineHallAltar(scene: Scene, container: AssetContainer): void {
       new Vector3((random() - 0.5) * 1.7, 0.75, (random() - 0.5) * 1.7),
       24,
       32,
-      (round, down) =>
-        1 +
-        0.012 * Math.sin(round * Math.PI * 4 + lumps[0]) * Math.sin(down * Math.PI) +
-        0.01 * Math.sin(down * 7 + lumps[1]) -
-        0.1 * Math.exp(-((down / 0.06) ** 2)) -
-        0.05 * Math.exp(-(((1 - down) / 0.05) ** 2)),
+      gone
+        ? sunken(lumps[0])
+        : (round, down) =>
+            1 +
+            0.012 * Math.sin(round * Math.PI * 4 + lumps[0]) * Math.sin(down * Math.PI) +
+            0.01 * Math.sin(down * 7 + lumps[1]) -
+            0.1 * Math.exp(-((down / 0.06) ** 2)) -
+            0.05 * Math.exp(-(((1 - down) / 0.05) ** 2)),
     );
     const name = old.name;
     spent([old]);
-    add(work, name, peel);
+    add(work, name, gone ? rotten : peel);
   }
+
+  /* His bananas have spotted and his pear browned; the others in the house are only ripe. */
+  const spoiled = (name: RegExp, as: string, tint: string, map?: string): void => {
+    for (const mesh of live().filter((m) => name.test(m.name))) {
+      const fresh = mesh.material;
+      if (!(fresh instanceof PBRMaterial) || fresh === rotten) continue;
+      const gone = fresh.clone(as);
+      if (map) gone.albedoTexture = surfacer.texture(map, true);
+      gone.albedoColor = Color3.FromHexString(tint).toLinearSpace();
+      gone.metallicTexture = null;
+      gone.metallic = 0;
+      gone.roughness = 0.82;
+      container.materials.push(gone);
+      mesh.material = gone;
+    }
+  };
+  spoiled(/^hall_altar_bananas/, "M_oa_banana", "#e6dccb", "oa_banana_bc");
+  spoiled(/^hall_altar_fruit/, "M_oa_pear", "#b98f58");
+  spoiled(/^hall_altar_review_leaf/, "M_oa_leaf", "#dcb488");
 
   /* What all of it has left on the wood. */
   const marks = new PBRMaterial("M_al_marks", scene);

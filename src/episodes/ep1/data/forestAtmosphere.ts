@@ -29,34 +29,3 @@ export const FOREST_SOURCES: readonly (readonly [number, number])[] = [
   [-9, -27],
   [9, -28],
 ];
-
-export function inUneaseForest(x: number, y: number, z: number): boolean {
-  return (
-    y > -0.5 &&
-    y < 0.7 &&
-    ((z > 8 && z < 59 && Math.abs(x) < 12) || (z < -23 && z > -32 && Math.abs(x) < 20))
-  );
-}
-
-/** Pick an audible, off-screen bush, never a point directly in front of Sora. */
-export function forestSource(
-  x: number,
-  z: number,
-  forwardX: number,
-  forwardZ: number,
-  variation = 0,
-): readonly [number, number] | null {
-  const facingLength = Math.hypot(forwardX, forwardZ);
-  if (facingLength < 0.01) return null;
-  const candidates = FOREST_SOURCES.filter(([sx, sz]) => {
-    const dx = sx - x,
-      dz = sz - z,
-      distance = Math.hypot(dx, dz);
-    return (
-      distance >= 4 &&
-      distance <= 13 &&
-      (dx * forwardX + dz * forwardZ) / (distance * facingLength) < 0.15
-    );
-  });
-  return candidates.length ? candidates[variation % candidates.length] : null;
-}

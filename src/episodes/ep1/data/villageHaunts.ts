@@ -108,18 +108,8 @@ export function wellHeardDue(feet: { x: number; y: number; z: number }): boolean
   return onGround(feet) && d > 11 && d < 26;
 }
 
-/** The pours: scoop after scoop, with the pause of a woman lifting the next. */
-export const POURS = [0, 3.4, 7.6, 11.2, 15.9] as const;
-
-/** Her lamp reaching the well: nobody, and the bowl going over the edge; the cloth wet. */
-export const WELL_FOUND = 5.2;
-/** Sora this far from it (m): the pouring stops. */
-export const WELL_LEFT = 30;
-
 /** The servants' hut's ladder (farmstead.servants_hut): she stands at its foot, facing it. */
 export const HUT_SPOT = new Vector3(39.55, 0, -34.45);
-/** Facing the ladder (north, -z). */
-export const HUT_YAW = Math.PI;
 
 /** Coming up the path to the hut, 7-18 m off, the hut ahead of her. */
 export function hutDue(feet: { x: number; y: number; z: number }, forward: Flat): boolean {

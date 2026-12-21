@@ -22,6 +22,16 @@
  * - al_satin:     the mourning ribbon.
  * - al_marks:     what things leave on wood: a soft shadow, a water ring, fallen ash, spilt wax.
  *
+ * The altar as Sora finds it, years of smoke and nobody to clean it (the al_ sets above are shared
+ * with the house's other things and stay as they are):
+ * - oa_teak, oa_rose: the same boards gone dry and grey, split along the grain, worm-eaten, sooty.
+ * - oa_brass, oa_chased: the same brass, brown and black, only its ridges still catching light.
+ * - oa_petal, oa_stalk: the lotus, dead.  oa_orange, oa_banana: the fruit, gone over.
+ * - oa_photo, oa_glass: the same portrait, a bit older: yellowed and foxed, dust round its edges.
+ *                 Whole, and his face clear (the user wanted no crack in it, December 2026).
+ * - oa_soot:      the smoke on the wall over the altar, 1.4 by 1.15 m, and the two hands that
+ *                 have come down through it. Fingers downwards; nobody could reach so high.
+ *
  * Run: node tools/build-altar-textures.mjs [set…]
  */
 import sharp from "sharp";
@@ -48,7 +58,10 @@ import {
 
 /* ------------------------------------------------------------------------------ the wood */
 
-function wood(name, file, { deep, warm, sheen, seed, low, gain }) {
+/** How far gone the altar is (0: as new, 1: a ruin). Neglected, not derelict, as the user asked. */
+const AGE = 0.45;
+
+function wood(name, file, { deep, warm, sheen, seed, low, gain, age = 0 }) {
   return weave(name, 1024, 1024, 1.5, async () => {
     const grain = await swatch(`${MAT}/${file}/${file}_BC.jpg`, 1024, 1024);
     const pores = noise(seed, 60, 512);
@@ -60,6 +73,21 @@ function wood(name, file, { deep, warm, sheen, seed, low, gain }) {
     const marks = strokes(seed + 5, 1024, 1024, 70, { length: 0.16, width: 0.55, bend: 1.4 });
     const along = strokes(seed + 6, 1024, 1024, 60, { length: 0.22, width: 0.45, turn: 0.3 });
     const dents = strokes(seed + 7, 1024, 1024, 26, { length: 0.012, width: 2.6 });
+    // Old age: splits along the grain, worm holes, bare grey wood where the wax has gone, smoke.
+    const splits = strokes(seed + 11, 1024, 1024, 54 * age, {
+      length: 0.42,
+      width: 1.15,
+      turn: 0.05,
+      bend: 0.12,
+    });
+    const checks = strokes(seed + 12, 1024, 1024, 420 * age, {
+      length: 0.05,
+      width: 0.6,
+      turn: 0.06,
+    });
+    const worm = specks(seed + 13, 40, 40, 0.13 * age, 0.24);
+    const bare = fbm(seed + 14, 3, 9, 5);
+    const smoke = fbm(seed + 15, 3, 4, 5);
     return (u, v, i) => {
       const k = [grain[i * 3], grain[i * 3 + 1], grain[i * 3 + 2]];
       const light = lum(k) / 255;
@@ -76,10 +104,23 @@ function wood(name, file, { deep, warm, sheen, seed, low, gain }) {
       c = blend(c, warm, cut * 0.42);
       c = blend(c, [22, 13, 8], dents[i] * 0.55);
       c = blend(c, [138, 122, 100], smooth(0.6, 0.9, dust(u, v)) * 0.09);
+      if (!age)
+        return {
+          c,
+          z: light * 1.3 - pore * 0.35 - cut * 0.6 - dents[i] * 2 + fine(u, v) * 0.35,
+          rough: sheen + 0.3 * dirt + pore * 0.06 + cut * 0.08 - held * 0.13 + dust(u, v) * 0.1,
+        };
+      const dry = smooth(0.46, 0.7, bare(u, v) + (light - low) * 0.3) * age;
+      const black = smooth(0.44, 0.74, smoke(u, v)) * age;
+      const split = Math.max(splits[i], checks[i] * 0.62);
+      const hole = worm(u, v);
+      c = blend(c, [112 - pore * 30, 98 - pore * 28, 80 - pore * 24], dry * 0.56);
+      c = blend(c, [13, 10, 8], black * 0.72);
+      c = blend(c, [5, 3, 2], Math.max(split * 0.92, hole));
       return {
         c,
-        z: light * 1.3 - pore * 0.35 - cut * 0.6 - dents[i] * 2 + fine(u, v) * 0.35,
-        rough: sheen + 0.3 * dirt + pore * 0.06 + cut * 0.08 - held * 0.13 + dust(u, v) * 0.1,
+        z: light * 1.5 - pore * 0.6 - cut * 0.5 - dents[i] * 2 - split * 4.2 - hole * 4 + dry * 0.6,
+        rough: mix(sheen, 0.66, age) + dry * 0.24 + pore * 0.08 + split * 0.2 - held * black * 0.24,
       };
     };
   });
@@ -101,10 +142,29 @@ await wood("al_rosewood", "dark_wood", {
   gain: 2.4,
 });
 
+await wood("oa_teak", "teak_veneer", {
+  seed: 1301,
+  deep: [26, 15, 9],
+  warm: [94, 62, 38],
+  sheen: 0.6,
+  low: 0.57,
+  gain: 3.4,
+  age: AGE,
+});
+await wood("oa_rose", "dark_wood", {
+  seed: 1331,
+  deep: [15, 8, 6],
+  warm: [70, 36, 24],
+  sheen: 0.6,
+  low: 0.3,
+  gain: 2.4,
+  age: AGE,
+});
+
 /* ------------------------------------------------------------------------------ the brass */
 
 /** Old brass at a point: how far it has gone, with its colour and roughness. */
-function brass(seed, w, h) {
+function brass(seed, w, h, age = 0) {
   const lathe = noise(seed, 3, 300);
   const lathe2 = noise(seed + 1, 7, 620);
   const tarnish = fbm(seed + 2, 5, 5, 5);
@@ -114,16 +174,21 @@ function brass(seed, w, h) {
   const pits = specks(seed + 6, 40, 40, 0.3, 0.3);
   return (u, v, i, hollow = 0) => {
     const line = lathe(u, v) * 0.6 + lathe2(u, v) * 0.4;
-    const gone = clamp(smooth(0.46, 0.74, tarnish(u, v)) * 0.75 + hollow);
+    const gone = clamp(
+      smooth(0.46 - age * 0.24, 0.74 - age * 0.12, tarnish(u, v)) * (0.75 + age * 0.25) + hollow,
+    );
     const green = smooth(0.66, 0.84, bloom(u, v)) * smooth(0.35, 0.9, gone);
     const pit = pits(u, v) * (0.4 + gone * 0.6);
     let c = blend([196, 150, 72], [214, 172, 96], smooth(0.4, 0.75, rub(u, v)));
+    c = blend(c, [112, 80, 42], age * 0.62);
     c = c.map((n) => n * (0.86 + line * 0.24));
-    c = blend(c, [98, 64, 28], gone * 0.8);
+    c = blend(c, [98 - age * 34, 64 - age * 22, 28 - age * 6], gone * 0.8);
     c = blend(c, [44, 28, 16], smooth(0.6, 1, gone) * 0.65);
     c = blend(c, [84, 108, 84], green * 0.7);
     c = blend(c, [36, 24, 14], pit * 0.7);
-    c = blend(c, [226, 190, 118], hair[i] * 0.35);
+    c = blend(c, [226, 190, 118], hair[i] * 0.35 * (1 - age * 0.7));
+    // Smoke and the grease of hands, never wiped off.
+    if (age) c = blend(c, [20, 14, 10], smooth(0.4, 0.8, rub(u + 0.4, v)) * 0.5 * age);
     return {
       c,
       z: line * 0.5 - hair[i] * 0.5 - pit * 1.3 + green * 0.7,
@@ -135,8 +200,12 @@ await weave("al_brass", 1024, 1024, 1.4, async () => {
   const metal = brass(401, 1024, 1024);
   return (u, v, i) => metal(u, v, i);
 });
-await weave("al_chased", 1024, 512, 2.6, async () => {
-  const metal = brass(431, 1024, 512);
+await weave("oa_brass", 1024, 1024, 1.7, async () => {
+  const metal = brass(1401, 1024, 1024, AGE);
+  return (u, v, i) => metal(u, v, i);
+});
+const chasing = (seed, age) => async () => {
+  const metal = brass(seed, 1024, 512, age);
   const hand = noise(437, 24, 12);
   // One lotus petal standing in its cell: x -1..1, y 0 at the foot to 1 at the tip.
   const petal = (x, y) => {
@@ -186,7 +255,9 @@ await weave("al_chased", 1024, 512, 2.6, async () => {
     const m = metal(u, v, i, hollow);
     return { c: m.c, z: z * 2.6 + m.z * 0.35, rough: m.rough };
   };
-});
+};
+await weave("al_chased", 1024, 512, 2.6, chasing(431, 0));
+await weave("oa_chased", 1024, 512, 2.6, chasing(1431, AGE));
 
 /* ------------------------------------------------------------------- the bowl and the cups */
 
@@ -446,7 +517,7 @@ function lump(seed) {
     return mix(face(0), face(1), c);
   };
 }
-await weave("al_orange", 1024, 512, 1.9, async () => {
+const orange = (rot) => async () => {
   const n = lump(601);
   const r = rng(602);
   // Oil glands, sprinkled evenly over the ball, sorted into a grid to be found again.
@@ -501,15 +572,36 @@ await weave("al_orange", 1024, 512, 1.9, async () => {
     const end = Math.PI - top;
     c = blend(c, [74, 50, 24], 1 - smooth(0.03, 0.07, end));
     high -= bump(end, 0.08) * 1.4;
+    if (rot) {
+      // Dried to leather, brown where it has sunk; mould from one cheek, green inside its white.
+      // Bent out of true, or the noise's own grid shows as square patches.
+      const bent = n(
+        x * 3.3 + 50 + (small - 0.5) * 0.7,
+        y * 3.3 + 50 + (mid - 0.5) * 2.2,
+        z * 3.3 + 50 + (big - 0.5) * 2.2,
+      );
+      const sunk = smooth(0.42, 0.66, bent * 0.66 + mid * 0.2 + small * 0.14);
+      c = blend(c, [110, 64, 28], 0.6 * rot);
+      c = blend(c, [48, 28, 16], sunk * rot);
+      c = c.map((k) => k * (0.8 + small * 0.3));
+      high += mid * 1.2 - sunk * 2.4;
+      const fuzz = n(x * 60 + 90, y * 60 + 90, z * 60 + 90);
+      const bloom = x * 0.55 + y * 0.2 + z * 0.62 + (mid - 0.5) * 0.9 + (small - 0.5) * 0.35;
+      const white = smooth(0.36, 0.5, bloom);
+      const green = smooth(0.56, 0.74, bloom);
+      c = blend(c, [150 + fuzz * 34, 150 + fuzz * 34, 136 + fuzz * 34], white * 0.88);
+      c = blend(c, [62 + fuzz * 34, 74 + fuzz * 36, 56 + fuzz * 30], green * 0.92);
+      high += white * (1.2 + fuzz * 2.2);
+      rough = mix(0.62 + sunk * 0.12, 0.98, white);
+    }
     return { c, z: high, rough };
   };
-});
+};
+await weave("al_orange", 1024, 512, 1.9, orange(0));
+await weave("oa_orange", 1024, 512, 1.9, orange(AGE));
 
-await weave(
-  "al_banana",
-  1024,
-  1024,
-  0.5,
+const banana =
+  (gone = 0) =>
   async () => {
     const skin = await swatch(
       "art-source/library/models/bananas/textures/bananas_diff_1k.jpg",
@@ -531,11 +623,17 @@ await weave(
       const freckle = freckles(u, v) * (0.35 + old * 0.5);
       const bad = smooth(0.68, 0.84, bruise(u, v)) * old;
       const dark = clamp(Math.max(spot * 0.85, freckle * 0.7, bad * 0.6, rubs[i] * 0.7)) * yellow;
-      return { c: blend(c, [58, 36, 18], dark * 0.85), z: dark * -0.3, rough: 0.5 + dark * 0.25 };
+      c = blend(c, [58, 36, 18], dark * 0.85);
+      if (gone) {
+        // Nearly all black; what yellow is left is brown, in streaks between the bruises.
+        const left = smooth(0.4, 0.66, bruise(u + 0.3, v) * 0.6 + ripe(u, v + 0.4) * 0.4);
+        c = blend(c, blend([30, 19, 12], [104, 70, 30], left * 0.8), gone * 0.9);
+      }
+      return { c, z: dark * -0.3, rough: 0.5 + dark * 0.25 };
     };
-  },
-  true,
-);
+  };
+await weave("al_banana", 1024, 1024, 0.5, banana(), true);
+await weave("oa_banana", 1024, 1024, 0.5, banana(AGE), true);
 
 /* ------------------------------------------------------------------- the leaf and the lotus */
 
@@ -631,9 +729,44 @@ await weave("al_stalk", 256, 256, 2.2, async () => {
   };
 });
 
+await weave("oa_petal", 512, 512, 2.6, async () => {
+  const fan = noise(1661, 48, 2);
+  const fan2 = noise(1662, 150, 4);
+  const blush = fbm(1663, 4, 4);
+  const cell = fbm(1664, 90, 90, 2);
+  const rot = fbm(1665, 6, 6, 5);
+  const crease = strokes(1666, 512, 512, 44, { length: 0.34, width: 0.8, about: 1.57, turn: 0.5 });
+  return (u, v, i) => {
+    const y = 1 - v;
+    const x = u * 2 - 1;
+    const vein = smooth(0.55, 0.85, fan(u, v)) * 0.8 + smooth(0.6, 0.9, fan2(u, v)) * 0.5;
+    const tip = clamp(smooth(0.42, 1, y + (rot(u, v) - 0.5) * 0.7) + Math.abs(x) ** 3 * 0.5);
+    let c = blend([134, 110, 72], [112, 74, 50], smooth(0, 0.6, y));
+    // A little of the pink it had.
+    c = blend(c, [122, 62, 66], smooth(0.5, 0.75, blush(u, v)) * (1 - tip * 0.6) * 0.8);
+    c = blend(c, [40, 23, 16], tip * 0.6);
+    c = blend(c, [62, 38, 25], vein * 0.5);
+    c = blend(c, [15, 10, 8], smooth(0.6, 0.78, rot(u + 0.4, v)) * 0.5);
+    c = blend(c, [150, 122, 84], crease[i] * 0.28);
+    c = c.map((k) => k * (0.82 + cell(u, v) * 0.34));
+    return { c, z: vein * 2 + cell(u, v) * 0.6 + crease[i] * 1.4, rough: 0.84 + tip * 0.1 };
+  };
+});
+await weave("oa_stalk", 256, 256, 2.8, async () => {
+  const streak = noise(1681, 26, 2);
+  const tone = fbm(1682, 3, 4);
+  const thorns = specks(1683, 10, 10, 0.75, 0.3);
+  return (u, v) => {
+    const thorn = thorns(u, v);
+    let c = blend([48, 38, 22], [92, 74, 44], streak(u, v) * 0.6 + tone(u, v) * 0.4);
+    c = blend(c, [18, 13, 9], smooth(0.5, 0.75, tone(u + 0.4, v)) * 0.8 + thorn * 0.6);
+    return { c, z: thorn * 2 + streak(u, v) * 2.2, rough: 0.74 + streak(u, v) * 0.2 - thorn * 0.1 };
+  };
+});
+
 /* --------------------------------------------------------------------------- the portrait */
 
-await weave("al_photo", 768, 1024, 0.9, async () => {
+const photo = (old) => async () => {
   const W = 768;
   const H = 1024;
   const M = 58;
@@ -680,12 +813,27 @@ await weave("al_photo", 768, 1024, 0.9, async () => {
       c = c.map((k) => k * (1 - press * 0.28 - bump(-rim - 1, 2.5) * 0.4));
       z -= press * 1.3;
     }
-    const spot = foxes(u, v) * smooth(0.3, 0.6, fox(u, v));
+    const far = 1 - smooth(0.02, 0.3, Math.min(u, 1 - u, v, 1 - v));
+    // On the old print no spot lies on his face, where it would look like a mark on his skin.
+    const spot = foxes(u, v) * smooth(0.3, 0.6, fox(u, v)) * (old ? smooth(0.25, 0.7, far) : 1);
     c = blend(c, [98, 62, 30], clamp(spot * 0.7 + line * 0.5 + wet * 0.12));
     c = blend(c, [188, 178, 150], clamp(creases[i] * 0.5 + nicks[i] * (inside ? 0.75 : 0.2)));
+    if (old) {
+      // The whites have gone to tea and the blacks to brown, most of all toward the edges.
+      const light = lum(c) / 255;
+      const tea = blend([38, 29, 21], [196, 174, 132], smooth(0, 0.92, light));
+      c = blend(c, tea, 0.2 + far * 0.14);
+      const mould =
+        foxes(u + 0.37, v + 0.21) * smooth(0.34, 0.62, fox(u + 0.2, v)) * smooth(0.25, 0.8, far);
+      const line2 = bump(Math.hypot((1 - u) * 0.8, v) + (tide(v, u) - 0.5) * 0.2 - 0.26, 0.01);
+      c = blend(c, [86, 54, 28], clamp(mould * 0.25 + line2 * 0.16));
+      c = blend(c, [58, 42, 27], far * smooth(0.4, 0.7, silver(u, v)) * 0.1);
+    }
     return { c, z };
   };
-});
+};
+await weave("al_photo", 768, 1024, 0.9, photo(false));
+await weave("oa_photo", 768, 1024, 0.9, photo(true));
 await weave(
   "al_glass",
   512,
@@ -719,6 +867,171 @@ await weave(
   },
   true,
 );
+await weave(
+  "oa_glass",
+  768,
+  1024,
+  0.4,
+  async () => {
+    const dust = fbm(1743, 60, 80, 3);
+    const cloud = fbm(1744, 3, 4);
+    const flecks = specks(1745, 40, 54, 0.34, 0.2);
+    const wiped = strokes(1747, 768, 1024, 20, { length: 0.5, width: 2.4, turn: 0.9, bend: 1.6 });
+    return (u, v, i) => {
+      // Years of dust in the corners and along the top. His face stays clear.
+      const edge = Math.min(u, 1 - u, 1 - v, v * 1.3);
+      const gather = 1 - smooth(0, 0.11, edge + (cloud(u, v) - 0.5) * 0.1);
+      const a = 0.04 + gather * 0.24 * (0.6 + dust(u, v) * 0.6) + wiped[i] * 0.04;
+      const c = blend([34, 28, 21], [86, 78, 64], flecks(u, v) * 0.8 + dust(u, v) * 0.16);
+      return { c, a: clamp(Math.max(a, flecks(u, v) * 0.34 * gather)), z: 0 };
+    };
+  },
+  true,
+);
+
+/* -------------------------------------------------------------------- the smoke on the wall */
+
+/**
+ * A hand pressed flat, fingers down, a third longer than a person's: the pads that touch, each
+ * [x, y, half width, half length, lean, how hard]. Nothing touches at the joints or in the hollow.
+ */
+function handPads(cx, cy, lean, side, r) {
+  const pads = [];
+  const put = (x, y, w, l, turn, hard) => {
+    const [c, s] = [Math.cos(lean), Math.sin(lean)];
+    pads.push([
+      cx + x * side * c - y * s,
+      cy + x * side * s + y * c,
+      w,
+      l,
+      turn * side + lean,
+      hard * (0.8 + r() * 0.3),
+    ]);
+  };
+  // The ball of the thumb, the heel of the hand, the ridge under the fingers.
+  put(-0.025, 0.016, 0.0185, 0.029, 0.42, 1.05);
+  put(0.025, 0.012, 0.0155, 0.034, -0.1, 1);
+  put(0.004, 0.044, 0.026, 0.011, 0, 0.5);
+  const tips = [];
+  for (const [x, y, way, long, wide, hard] of [
+    [-0.033, -0.034, -0.15, 0.104, 0.0084, 1],
+    [-0.011, -0.038, -0.03, 0.122, 0.0087, 1.1],
+    [0.011, -0.036, 0.07, 0.112, 0.0083, 0.95],
+    [0.031, -0.029, 0.21, 0.086, 0.0072, 0.85],
+  ]) {
+    put(x, y + 0.006, 0.0125, 0.0125, 0, 0.95);
+    const along = (t) => [x + Math.sin(way) * long * t, y - Math.cos(way) * long * t];
+    put(...along(0.26), wide * 1.04, long * 0.15, way, hard * 0.8);
+    put(...along(0.58), wide * 0.96, long * 0.125, way, hard * 0.85);
+    put(...along(0.89), wide, long * 0.125, way, hard * 1.15);
+    tips.push([...pads[pads.length - 1].slice(0, 2), wide, long * 0.12]);
+  }
+  put(-0.05, -0.008, 0.0105, 0.018, -0.75, 0.8);
+  put(-0.071, -0.033, 0.0108, 0.0165, -0.6, 1.05);
+  tips.push([...pads[pads.length - 1].slice(0, 2), 0.0108, 0.016]);
+  return { pads, tips, cx, cy };
+}
+await weave(
+  "oa_soot",
+  1400,
+  1150,
+  0.6,
+  async () => {
+    const WIDE = 1.4;
+    const HIGH = 1.15;
+    const warp = fbm(1801, 4, 4, 5);
+    const warp2 = fbm(1802, 5, 4, 5);
+    const billow = fbm(1803, 7, 5, 6);
+    const wisp = fbm(1813, 26, 5, 5);
+    const grain = fbm(1804, 180, 150, 3);
+    const boards = noise(1805, 11, 2);
+    const ridge = noise(1806, 520, 12);
+    const patch = fbm(1808, 46, 38, 4);
+    const speck = noise(1809, 620, 510);
+    const r = rng(1807);
+    const hands = [handPads(-0.15, 0.785, 0.09, 1, r), handPads(0.162, 0.835, -0.14, -1, r)];
+    const drips = hands.flatMap(({ tips }) =>
+      tips
+        .filter(() => r() < 0.7)
+        .map(([x, y, , l]) => ({
+          x,
+          y: y - l * 1.5,
+          long: 0.05 + r() ** 1.6 * 0.24,
+          own: r() * 9,
+        })),
+    );
+    return (u, v) => {
+      const x = (u - 0.5) * WIDE;
+      const y = (1 - v) * HIGH;
+      const wx = x + (warp(u, v) - 0.5) * 0.34 * (0.15 + y);
+      const wy = y + (warp2(u, v) - 0.5) * 0.3;
+      // Thin over the pot, spreading as it climbs, thickest under the ceiling; a wisp from
+      // each candle.
+      const spread = 0.07 + Math.max(0, wy) ** 1.4 * 0.44;
+      let k = Math.exp(-((wx / spread) ** 2)) * smooth(-0.05, 0.62, wy) * 0.95;
+      for (const side of [-1, 1]) {
+        const s = 0.022 + Math.max(0, wy - 0.3) * 0.16;
+        const at = wx - side * (0.25 + (wy - 0.35) * 0.05);
+        k += Math.exp(-((at / s) ** 2)) * smooth(0.3, 0.62, wy) * 0.34;
+      }
+      k += smooth(0.74, 1.14, wy) * 0.4 * smooth(0.72, 0.3, Math.abs(wx));
+      k *= 0.46 + billow(u, v) * 0.72 + (wisp(u, v) - 0.5) * 0.5;
+      // It settles in the joints between the boards.
+      k *= 0.92 + boards(u, 0.2) * 0.16;
+      k = 1 - Math.exp(-Math.max(0, k) * 2.9);
+
+      let touch = 0;
+      let drag = 0;
+      let pushed = 0;
+      for (const { pads, tips, cx, cy } of hands) {
+        if (Math.abs(x - cx) > 0.16 || y < cy - 0.24) continue;
+        const sway = (up) => Math.sin(up * 8 + cx * 20) * 0.012 * smooth(0, 0.2, up);
+        for (const [px, py, w, l, turn, hard] of pads) {
+          const [dx, dy] = [x - px, y - py];
+          const [c, n] = [Math.cos(turn), Math.sin(turn)];
+          const across = (dx * c + dy * n) / w;
+          const along = (-dx * n + dy * c) / l;
+          const q = across * across + along * along;
+          if (q < 9) touch += Math.exp(-(q ** 1.5) * 0.55) * hard;
+          // Dragged down from above: each pad pulls its own track after it.
+          if (dy > 0) {
+            const side = (dx - sway(dy)) / (w * (1 + dy * 0.5));
+            if (Math.abs(side) < 2.2)
+              drag += Math.exp(-((side * side) ** 1.4)) * hard * smooth(0.52, 0.02, dy) * 0.5;
+          }
+        }
+        // What the fingers pushed before them lies banked under the tips.
+        for (const [px, py, w, l] of tips) {
+          const q = Math.hypot((x - px) / (w * 1.3), (y - py + l * 0.6) / (l * 1.25));
+          pushed = Math.max(pushed, bump(q - 1.05, 0.34) * smooth(0, -l, y - py) * 0.8);
+        }
+      }
+      // Skin takes the soot off unevenly: where it pressed lightly only the high spots went.
+      const uneven = patch(u, v) * 0.75 + speck(u, v) * 0.25;
+      const print = smooth(0.2, 0.62, touch * (0.46 + uneven * 1.05) - 0.06);
+      const lines = smooth(0.3, 0.75, ridge(u, 0.31 + y * 0.1) * 0.7 + uneven * 0.42);
+      const track = smooth(0.12, 0.75, drag * (0.5 + uneven)) * lines;
+      const wiped = Math.max(print * (0.8 + uneven * 0.26), track * 0.62);
+
+      let wet = 0;
+      for (const d of drips) {
+        const fall = d.y - y;
+        if (fall < 0 || fall > d.long) continue;
+        const way = Math.abs(x - d.x - Math.sin(y * 50 + d.own) * 0.0014);
+        const w = 0.0019 - (fall / d.long) * 0.0008 + bump(fall - d.long + 0.005, 0.005) * 0.0013;
+        wet = Math.max(wet, smooth(w + 0.0012, w - 0.0006, way) * smooth(0, 0.012, fall));
+      }
+      const tone = 0.7 + grain(u, v) * 0.7;
+      const c = blend([13 * tone, 11 * tone, 9 * tone], [8, 5, 4], wet);
+      const a = clamp(k * (1 - clamp(wiped) * 0.95) + pushed * 0.3 * (1 - clamp(wiped)) * k);
+      // Nothing may stop short at the picture's own edge.
+      const hem = smooth(0, 0.08, Math.min(u, 1 - u)) * smooth(0, 0.03, 1 - v);
+      return { c, a: clamp(Math.max(a * 0.93, wet * 0.8)) * hem, z: 0 };
+    };
+  },
+  true,
+);
+
 await weave("al_lacquer", 512, 512, 1.5, async () => {
   const brush = noise(741, 3, 70);
   const pool = fbm(742, 5, 5);

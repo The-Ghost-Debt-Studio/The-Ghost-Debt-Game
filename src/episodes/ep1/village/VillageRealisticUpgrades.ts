@@ -1,4 +1,3 @@
-import { ALTAR_VASES } from "./HallAltar";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
@@ -1175,64 +1174,10 @@ export function applyVillageRealisticUpgrades(
   // =========================================================================
   // 4. PHOTOREALISTIC BOTANICAL PINK LOTUSES (`hall_altar`, `hall_table`, `kanha`)
   // =========================================================================
-  // A. Upstairs hall altar brass vases (left & right of Uncle Sok's portrait)
+  // A. Upstairs hall altar: nobody has changed its lotuses, and HallAltar.ts makes them dead.
   const altarStem = findMesh("hall_altar_review_offering_lotus_stem");
   const altarBud = findMesh("hall_altar_review_offering_lotus_bud");
   if (altarStem) {
-    const { x: halfSpan, z: zMid, mouth: mouthY } = ALTAR_VASES;
-
-    // Each brass vase holds a balanced, graceful 3-stem Cambodian temple lotus arrangement
-    for (const side of [-1, 1]) {
-      const vx = side * halfSpan;
-      const vaseSpecs: readonly {
-        dx: number;
-        dz: number;
-        h: number;
-        scale: number;
-        rotX: number;
-        rotZ: number;
-        style: "bud" | "halfOpen";
-      }[] = [
-        {
-          dx: 0.0,
-          dz: -0.004,
-          h: 0.165,
-          scale: 1.08,
-          rotX: 0.05,
-          rotZ: -side * 0.04,
-          style: "halfOpen",
-        },
-        {
-          dx: -side * 0.038,
-          dz: 0.014,
-          h: 0.125,
-          scale: 0.94,
-          rotX: 0.16,
-          rotZ: side * 0.19,
-          style: "bud",
-        },
-        {
-          dx: side * 0.036,
-          dz: -0.018,
-          h: 0.138,
-          scale: 0.9,
-          rotX: -0.14,
-          rotZ: -side * 0.18,
-          style: "bud",
-        },
-      ];
-      vaseSpecs.forEach((sp, k) => {
-        buildRealisticLotus(scene, lib, root, createdMeshes, {
-          name: `vreal_altar_lotus_${side > 0 ? "r" : "l"}_${k}`,
-          budPos: new Vector3(vx + sp.dx, mouthY + sp.h, zMid + sp.dz),
-          stemStart: new Vector3(vx, mouthY - 0.045, zMid),
-          scale: sp.scale,
-          rot: new Vector3(sp.rotX, k * 1.4, sp.rotZ),
-          style: sp.style,
-        });
-        lotusesCreated++;
-      });
-    }
     hideMesh(altarStem);
     if (altarBud) hideMesh(altarBud);
   }

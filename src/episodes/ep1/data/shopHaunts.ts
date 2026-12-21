@@ -95,11 +95,6 @@ export function barberInside(feet: Feet): boolean {
   return Math.abs(feet.x - 11.63) < 4.2 && feet.z > 42 && feet.z < 46.95;
 }
 
-/** From where the shadow on the wall can be made out. */
-export function barberWatched(feet: Feet): boolean {
-  return flatDistance(feet, BARBER.wall) < 6.2 && feet.z < 46.6;
-}
-
 /** Seconds. */
 export const BARBER_TIMES = {
   /** Her eyes on the shadow for this long, and it knows. */
@@ -121,8 +116,6 @@ export const BARBER_TIMES = {
   /** And burns up again: an empty chair. */
   back: 1.6,
 } as const;
-/** This near the wall, it does not wait (m). */
-export const BARBER_TOO_NEAR = 2.3;
 
 export interface Doing {
   /** She has her eyes on it. */
@@ -178,32 +171,6 @@ export const TAILOR = {
 /** On the road, near enough to hear the machine. `on`: it is running, and runs a little farther. */
 export function tailorNear(feet: Feet, on = false): boolean {
   return onGround(feet) && feet.z > 47 && flatDistance(feet, TAILOR.blind) < (on ? 21 : 18);
-}
-
-export const TAILOR_TIMES = {
-  /** The lamp behind the blind comes up. */
-  rise: 1.2,
-  /** Her eyes on it for this long, and the machine stops dead. */
-  notice: 0.6,
-  /** Looked away from for this long, it starts again; `again`: and then it knows her sooner. */
-  away: 0.7,
-  again: 0.2,
-  /** Where in `lift` it begins, and how fast it is played: the face is to the blind at `turned`. */
-  from: 1,
-  pace: 1.7,
-  turned: 1.9,
-  stare: 0.6,
-  looms: 0.4,
-  out: 0.3,
-} as const;
-/** Come this near, it does not wait for anything (m). */
-export const TAILOR_TOO_NEAR = 5;
-
-// --------------------------------------------------------------------- the steps
-
-/** Behind the shops' posts the floor is boards: where wet feet can be heard behind hers. */
-export function onVeranda(feet: Feet): boolean {
-  return feet.z > ROAD_FROM_Z && feet.y < 1.2;
 }
 
 export const STEPS = {
@@ -389,12 +356,3 @@ export function surgingLamp(t: number): number {
   if (u < 0.8) return 0.5 + 0.75 * easeBetween(0.68, 0.8, u);
   return 1.25 * (1 - easeBetween(0.8, 1, u));
 }
-
-// -------------------------------------------------------------------- the scares
-
-/** The strings creep for this long, and stop dead (s). */
-export const CREEP = 3.2;
-/** Sora has turned round, and there is nobody: let it be believed, this long (s). */
-export const BEHIND_AGAIN = 0.8;
-/** After a scare on the road, before the next thing (s): the lamps, the tailor's, the steps. */
-export const REST = { lamps: 2.5, tailor: 6, steps: 8 } as const;

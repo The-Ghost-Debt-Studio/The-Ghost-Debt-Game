@@ -16,8 +16,11 @@ export interface GroundBounds {
 export class FallGuard {
   /** Feet lower than this have left the world. */
   floorY = -6;
-  /** Where she may stand, if the area has walls; outside them by `slack` counts as lost. */
-  bounds: GroundBounds | null = null;
+  /**
+   * Where she may stand, if the area has walls: one rectangle, or several that touch.
+   * Outside all of them by `slack` counts as lost.
+   */
+  bounds: GroundBounds | readonly GroundBounds[] | null = null;
   slack = 1.5;
   private readonly safe = new Vector3();
   private hasSafe = false;
@@ -52,13 +55,13 @@ export class FallGuard {
   }
 
   private withinBounds(feet: Vector3, slack: number): boolean {
-    const b = this.bounds;
-    return (
-      !b ||
-      (feet.x > b.minX - slack &&
-        feet.x < b.maxX + slack &&
-        feet.z > b.minZ - slack &&
-        feet.z < b.maxZ + slack)
-    );
+    const within = (b: GroundBounds) =>
+      feet.x > b.minX - slack &&
+      feet.x < b.maxX + slack &&
+      feet.z > b.minZ - slack &&
+      feet.z < b.maxZ + slack;
+    const bounds = this.bounds;
+    if (!bounds) return true;
+    return "minX" in bounds ? within(bounds) : bounds.some(within);
   }
 }
