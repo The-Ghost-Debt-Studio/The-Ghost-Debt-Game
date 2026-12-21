@@ -76,7 +76,7 @@ const FINE_NORMALS = new Map([
   // The old shrine's boards, stone and roots, looked at from a hand's breadth.
   ["ep1/old_shrine.glb", 1536],
   ["ep1/shrine_rite.glb", 2048],
-  ["ep1/ting_mong.glb", 1024],
+  ["ep1/ting_mong.glb", 2048],
 ]);
 
 /**

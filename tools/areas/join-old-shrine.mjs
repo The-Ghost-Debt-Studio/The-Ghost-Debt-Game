@@ -4,6 +4,7 @@
 // pack them:
 //   node tools/areas/join-old-shrine.mjs [old_shrine|shrine_rite|ting_mong]
 //   node tools/optimize-assets.mjs ep1/old_shrine.glb ep1/shrine_rite.glb ep1/ting_mong.glb
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Document, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
@@ -19,7 +20,7 @@ const MODELS = {
 /** Largest side of the maps that need less than the rest: [colour, normal, occlusion/roughness]. */
 const SIZES = [
   [/^M_old_shrine_wax$/, [2048, 1024, 1024]],
-  [/^M_old_shrine_cord$/, [512, 512, 256]],
+  [/^M_old_shrine_cord$/, [1024, 1024, 512]],
   [/^M_old_shrine_yantra$/, [2048, 1024, 1024]],
   [/^M_old_shrine_face$/, [2048, 2048, 1024]],
   [/^M_old_shrine_effigy_/, [1024, 512, 256]],
@@ -27,7 +28,9 @@ const SIZES = [
   [/^M_shrine_rite_(tin|page|candles)$/, [1024, 1024, 512]],
   [/^M_shrine_rite_yantra$/, [2048, 1024, 1024]],
   [/^M_ting_mong_offering_(sitting|standing)_body$/, [1024, 1024, 512]],
-  [/^M_ting_mong_\w+_head$/, [1024, 1024, 512]],
+  [/^M_ting_mong_offering_\w+_head$/, [1024, 1024, 512]],
+  [/^M_ting_mong_\w+_head$/, [2048, 2048, 1024]],
+  [/^M_ting_mong_twine$/, [512, 512, 256]],
   [/^M_ting_mong_/, [2048, 1024, 1024]],
   [/./, [2048, 2048, 1024]],
 ];
@@ -61,7 +64,8 @@ function nameMaterials(document) {
     for (const primitive of node.getMesh()?.listPrimitives() ?? []) {
       const material = primitive.getMaterial();
       // (The candles all wear one: it keeps its own name.)
-      if (!material || /_(straw|hair|cord|yantra|candles)$/.test(material.getName())) continue;
+      if (!material || /_(straw|twine|hair|cord|yantra|candles)$/.test(material.getName()))
+        continue;
       material.setName(`M_${node.getName()}`);
       for (const [kind, texture] of [
         ["BC", material.getBaseColorTexture()],
@@ -70,6 +74,15 @@ function nameMaterials(document) {
       ])
         texture?.setName(`T_${node.getName()}_${kind}`);
     }
+}
+
+/** The red cord wears the newest picture of itself (tools/build-cord-textures.mjs). */
+function dressCord(material) {
+  const file = (kind) =>
+    new Uint8Array(readFileSync(`art-source/textures/shrineYantra/T_shrine_cord_${kind}.png`));
+  material.getBaseColorTexture().setImage(file("BC")).setMimeType("image/png");
+  material.getNormalTexture().setImage(file("N")).setMimeType("image/png");
+  material.getMetallicRoughnessTexture().setImage(file("ORM")).setMimeType("image/png");
 }
 
 const only = process.argv[2];
@@ -104,6 +117,7 @@ for (const [model, parts] of Object.entries(MODELS)) {
   }
   for (const material of whole.getRoot().listMaterials()) {
     const name = material.getName();
+    if (name === "M_old_shrine_cord") dressCord(material);
     const [colour, normal, orm] = SIZES.find(([pattern]) => pattern.test(name))[1];
     await shrink(material.getBaseColorTexture(), colour);
     await shrink(material.getNormalTexture(), normal);

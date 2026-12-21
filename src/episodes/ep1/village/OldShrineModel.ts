@@ -17,7 +17,8 @@ import type { Scene } from "@babylonjs/core/scene";
 import { realiseInstances } from "@/core/areaLoader";
 import { seededRandom } from "@/audio/synth";
 import { useSoftFalloff } from "@/render/softLampFalloff";
-import { EXTRA, VOTIVES, WATCHERS, yawTo, type WatcherKind } from "../data/oldShrine";
+import { girthRadius, trunkGirth } from "@/render/trunkGirth";
+import { EXTRA, FOREARMS, VOTIVES, WATCHERS, yawTo, type WatcherKind } from "../data/oldShrine";
 import { layShrineGrain } from "./shrineDetail";
 import { buildShrineRite, type ShrineRiteModel } from "./ShrineRiteModel";
 import {
@@ -25,6 +26,7 @@ import {
   hangTrail,
   stringShrine,
   type Hanger,
+  type Limb,
   type ShrineStrings,
   type ShrineWoods,
 } from "./shrineStrings";
@@ -116,7 +118,14 @@ export async function loadOldShrine(scene: Scene): Promise<ShrineAssets> {
         material.albedoColor.set(0.5, 0.46, 0.42);
       }
       // Thread that has hung here for years, near black until a light finds it.
-      if (/_cord$/.test(material.name)) material.albedoColor.set(0.3, 0.13, 0.14);
+      if (/_cord$/.test(material.name)) {
+        material.albedoColor.set(0.4, 0.18, 0.17);
+        // Cotton has no shine: with one, a lantern held to it turns it pink. And it is dark
+        // between its strands even where the light falls straight on it.
+        material.metallicF0Factor = 0;
+        material.ambientTextureImpactOnAnalyticalLights = 1;
+        if (material.bumpTexture) material.bumpTexture.level = 1.4;
+      }
       if (/_hair$/.test(material.name)) {
         // Wet black hair: a dull line of light along it, no more.
         material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
@@ -218,27 +227,53 @@ function flameMaterial(scene: Scene): PBRMaterial {
   return material;
 }
 
-/** The ends of a straw person's arms, and its neck, in the world: where threads are tied on. */
-function limbsOf(worn: readonly Mesh[]): Vector3[] {
+/**
+ * A straw person's forearms where threads are tied on, in the frame `toLocal` leads to. The
+ * thread lies on the sleeve as it hangs there: measured from the cloth, cut across the arm.
+ */
+function limbsOf(kind: WatcherKind, worn: readonly Mesh[], toLocal: Matrix): Limb[] {
   const body = worn.find((mesh) => /_body/.test(mesh.name)) ?? worn[0];
-  const positions = body.getVerticesData("position");
-  if (!positions) return [];
-  // Along its own arms, whichever way packing has scaled it.
-  let [least, most] = [Infinity, -Infinity];
-  for (let i = 0; i < positions.length; i += 3) {
-    least = Math.min(least, positions[i]);
-    most = Math.max(most, positions[i]);
-  }
-  const world = body.computeWorldMatrix(true);
-  return [least, most].map((end) => {
-    const sum = new Vector3();
-    let n = 0;
-    for (let i = 0; i < positions.length; i += 3)
-      if (Math.abs(positions[i] - end) < (most - least) * 0.035) {
-        sum.addInPlaceFromFloats(positions[i], positions[i + 1], positions[i + 2]);
-        n++;
+  const own = (body.parent as TransformNode).computeWorldMatrix(true).multiply(toLocal);
+  const cloth = body.computeWorldMatrix(true).multiply(toLocal);
+  const positions = body.getVerticesData("position") ?? [];
+  const indices = body.getIndices() ?? [];
+  const { arms, tied } = FOREARMS[kind];
+  return arms.map(([elbow, wrist]) => {
+    const [from, to] = [elbow, wrist].map((p) =>
+      Vector3.TransformCoordinates(Vector3.FromArray(p), own),
+    );
+    const at = Vector3.Lerp(from, to, tied);
+    const y = to.subtract(from).normalize();
+    const x = Vector3.Cross(y, Vector3.Forward()).normalize();
+    const z = Vector3.Cross(x, y);
+    const p = new Vector3();
+    const near: number[] = [];
+    for (let i = 0; i + 2 < indices.length; i += 3) {
+      const one: number[] = [];
+      for (let k = 0; k < 3; k++) {
+        const v = indices[i + k] * 3;
+        Vector3.TransformCoordinatesFromFloatsToRef(
+          positions[v],
+          positions[v + 1],
+          positions[v + 2],
+          cloth,
+          p,
+        );
+        p.subtractInPlace(at);
+        one.push(Vector3.Dot(p, x), Vector3.Dot(p, y), Vector3.Dot(p, z));
       }
-    return Vector3.TransformCoordinates(sum.scaleInPlace(1 / Math.max(1, n)), world);
+      if (Math.hypot(one[0], one[1], one[2]) < 0.2) near.push(...one);
+    }
+    const girth = trunkGirth(near, { from: -0.02, to: 0.02, rings: 5 }, { x: 0, z: 0 }, 0.08);
+    return {
+      round: (turn, along, off) => {
+        const r = (girth ? girthRadius(girth, turn, along) : 0.045) + off;
+        return at
+          .add(x.scale((girth?.x ?? 0) + Math.cos(turn) * r))
+          .addInPlace(z.scale((girth?.z ?? 0) + Math.sin(turn) * r))
+          .addInPlace(y.scale(along));
+      },
+    };
   });
 }
 
@@ -344,7 +379,7 @@ export function buildOldShrine(
   if (place.woods.thread && cord instanceof PBRMaterial) {
     // Along the trail it is followed by what a lantern finds of it, so it has kept its red.
     const followed = cord.clone("M_old_forest_thread");
-    followed.albedoColor.set(0.66, 0.16, 0.15);
+    followed.albedoColor.set(0.42, 0.24, 0.2);
     place.woods.thread.material = followed;
   }
   if (place.threadFrom) {
@@ -418,8 +453,16 @@ export function buildOldShrine(
       const source = people.find((n) => n.name === part);
       if (!(source instanceof TransformNode)) throw new Error(`No straw ${part}`);
       if (turns) neck.position.set(-source.position.x, source.position.y, source.position.z);
+      const from = source.computeWorldMatrix(true).clone().invert();
       for (const mesh of meshesOf(source)) {
         const copy = mesh.clone(`${holder.name}_${part}`, parent, true);
+        // Straw and the cord round it are one shape in two materials: each hangs from that
+        // shape's own node, and takes its place and size along.
+        copy.rotationQuaternion = new Quaternion();
+        mesh
+          .computeWorldMatrix(true)
+          .multiply(from)
+          .decompose(copy.scaling, copy.rotationQuaternion, copy.position);
         keep(copy);
         worn.push(copy);
       }
@@ -487,9 +530,7 @@ export function buildOldShrine(
       return Vector3.TransformCoordinates(node.getAbsolutePosition(), toLocal);
     },
     posts: place.woods.posts,
-    limbs: watchers.map(({ meshes: worn }) =>
-      limbsOf(worn).map((p) => Vector3.TransformCoordinates(p, toLocal)),
-    ),
+    limbs: watchers.flatMap(({ meshes: worn }, n) => limbsOf(WATCHERS[n].kind, worn, toLocal)),
     strips,
     dolls: [0, 1].map((k) => copied(`old_shrine_effigy_${k}`)),
     cord,

@@ -1,13 +1,6 @@
 import { seededRandom } from "@/audio/synth";
 import { PLAY, outside, type Layer, type Species } from "./forestBorder";
-import {
-  CLEARING,
-  FENCE_GAP,
-  TRAIL_LENGTH,
-  forestDistance,
-  trailAt,
-  trailDistance,
-} from "./oldForestPath";
+import { CLEARING, FENCE_GAP, TRAIL_LENGTH, forestDistance, trailAt } from "./oldForestPath";
 import { GATE_ALONG } from "./shrineRite";
 
 /**
@@ -26,7 +19,7 @@ export const OLD_SHRINE = (() => {
 })();
 
 export interface ForestPlant {
-  species: Species | "grass";
+  species: Species;
   layer: Layer;
   x: number;
   z: number;
@@ -44,7 +37,9 @@ export interface ForestPlant {
 
 /** The fence corner's own trees and bananas, by their names in the area. */
 export const CLEARED_TREES: readonly string[] = [
-  // Two banana clumps that grew right in the way through.
+  // The banana clumps that grew in the way through, or leaned over it.
+  "treewall_banana_clump.102",
+  "treewall_banana_clump.111",
   "treewall_banana_clump.112",
   "treewall_banana_clump.125",
 ];
@@ -65,6 +60,9 @@ const THREAD_FROM = 19.5;
 const THREAD_STEP = 5.6;
 /** Where it goes on round the clearing's rim, behind the shrine (radians from +x). */
 const THREAD_RIM = [0.12, -0.82];
+
+/** How far the undergrowth stands back from where Sora can walk (m): its own leaves reach in. */
+export const UNDER_BACK = 0.75;
 
 /** Trees, saplings and undergrowth of the forest; the same every time. */
 export function layoutOldForest(options: {
@@ -203,26 +201,23 @@ export function layoutOldForest(options: {
     9,
   );
 
-  // Undergrowth: thick along the trail's sides, thinning into the trodden line and left
-  // off the bare earth before the shrine.
+  // Undergrowth: broad leaves and ferns under the trees, no grass, and all of it kept back from
+  // where Sora walks, so the trail and the earth before the shrine lie bare.
   grid(
     1.15,
     (x, z, d, u) => {
       if (!beyondFence(x, z, 0.4)) return;
-      const clear = Math.hypot(x - CLEARING.x, z - CLEARING.z) - CLEARING.r;
-      const off = Math.min(trailDistance(x, z), clear < 0 ? clear + CLEARING.r : Infinity);
-      if (clear < -1.1 || off < 1.05) return;
-      const thick = d < 0 ? 0.42 : d < 3 ? 0.92 : 0.5;
+      if (d < UNDER_BACK) return;
+      const thick = d < 3 ? 0.5 : 0.36;
       if (u > thick * (0.3 + 0.7 * options.density)) return;
-      const kind = random();
-      const fern = kind < 0.46;
+      const fern = random() < 0.7;
       plants.push({
-        species: fern ? "fern" : kind < 0.6 ? "shrub" : "grass",
+        species: fern ? "fern" : "shrub",
         layer: "under",
         x,
         z,
         yaw: random() * Math.PI * 2,
-        scale: (fern ? 1.0 : 0.75) + (d < 0 ? 0.35 : 0.95) * random(),
+        scale: (fern ? 1.0 : 0.75) + 0.6 * random(),
         pick: random(),
         near: false,
         solid: false,

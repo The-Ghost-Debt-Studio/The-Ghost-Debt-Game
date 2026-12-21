@@ -9,7 +9,7 @@ import { villageBrandTextureUrl, type VillageBrandId } from "@/shared/brandTextu
 import { uvPerMetre } from "./ShopDetailPass";
 
 /**
- * The old shrine's roots and the straw people's clothes each have one baked picture for the
+ * The old shrine's roots, the forest's trunks and the straw people's clothes each have one baked picture for the
  * whole of them, which runs out at arm's length. Over it goes a scan's own grain at its real
  * size (tools/build-old-shrine-textures.mjs): bark, hand-woven cloth, pitted stone.
  */
@@ -24,6 +24,7 @@ interface Grain {
 }
 
 const GRAINS: readonly Grain[] = [
+  { of: /^M_flora_forest_tree_gn_(BarkB|CortexB)$/, map: "os_bark", size: 0.7, tone: 1, relief: 1 },
   // The roots before the doors have twice the paint of those behind, and half this size.
   { of: /^M_old_shrine_roots$/, map: "os_bark", size: 0.8, tone: 0.9, relief: 0.95 },
   { of: /^M_ting_mong_\w+_body$/, map: "os_cloth", size: 0.135, tone: 0.75, relief: 0.8 },

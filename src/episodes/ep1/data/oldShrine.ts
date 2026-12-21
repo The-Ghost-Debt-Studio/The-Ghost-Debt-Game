@@ -33,6 +33,56 @@ export interface Watcher extends ShrineSpot {
   readonly lean: readonly [number, number];
 }
 
+type Place = readonly [number, number, number];
+/**
+ * Each straw person's forearms, elbow to wrist in the model's own axes (POSES in
+ * tools/areas/build-ting-mong.py), and how far down them the red thread is tied.
+ */
+export const FOREARMS: Record<
+  WatcherKind,
+  { readonly tied: number; readonly arms: readonly (readonly [Place, Place])[] }
+> = {
+  man: {
+    tied: 0.72,
+    arms: [
+      [
+        [0.275, 1.12, 0.02],
+        [0.262, 0.74, 0.075],
+      ],
+      [
+        [-0.262, 1.13, -0.015],
+        [-0.29, 0.8, 0.03],
+      ],
+    ],
+  },
+  hat: {
+    tied: 0.7,
+    arms: [
+      [
+        [0.4, 1.4, -0.03],
+        [0.62, 1.3, -0.02],
+      ],
+      [
+        [-0.4, 1.47, -0.03],
+        [-0.64, 1.47, 0],
+      ],
+    ],
+  },
+  woman: {
+    tied: 0.55,
+    arms: [
+      [
+        [0.235, 1.09, 0.075],
+        [0.045, 1.0, 0.235],
+      ],
+      [
+        [-0.225, 1.07, 0.085],
+        [-0.035, 1.015, 0.25],
+      ],
+    ],
+  },
+};
+
 /** The straw people: a ring round the clearing, open where the trail comes in. */
 export const WATCHERS: readonly Watcher[] = [
   { kind: "man", x: -1.7, z: 4.6, sunk: 0.02, lean: [0.03, -0.04] },

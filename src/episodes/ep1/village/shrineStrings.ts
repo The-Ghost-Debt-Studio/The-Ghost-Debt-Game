@@ -16,8 +16,8 @@ export interface ForestPost {
   readonly z: number;
   /** The ground at its foot. */
   readonly y: number;
-  /** How thick it is at `angle` (radians from +x), where the cords are tied. */
-  radius(angle: number): number;
+  /** How far from (x, z) a cord tied round it at height `y` lies, toward `angle` (from +x). */
+  radius(angle: number, y: number): number;
 }
 
 /** One length of the thread that is led along the trail. */
@@ -51,7 +51,22 @@ export interface ShrineStrings {
 }
 
 type Geometry = Parameters<typeof tube>[0];
-const empty = (): Geometry => ({ positions: [], normals: [], uvs: [], wind: [], indices: [] });
+export const empty = (): Geometry => ({
+  positions: [],
+  normals: [],
+  uvs: [],
+  wind: [],
+  indices: [],
+});
+
+/** The single threads up from the straw people (m, radius). */
+const THREAD = 0.0018;
+
+/** An arm that a thread is tied round. */
+export interface Limb {
+  /** On its sleeve and `off` from it, `turn` radians round and `along` metres down the arm. */
+  round(turn: number, along: number, off: number): Vector3;
+}
 
 /** Cord of this radius along `path`; its picture's twist keeps its own proportions. */
 export function lay(out: Geometry, path: readonly Vector3[], radius: number, sides = 6): void {
@@ -68,7 +83,7 @@ export function lay(out: Geometry, path: readonly Vector3[], radius: number, sid
 }
 
 /** A cord let go between two places: how it lies at `t`. */
-function slack(from: Vector3, to: Vector3, sag: number, t: number): Vector3 {
+export function slack(from: Vector3, to: Vector3, sag: number, t: number): Vector3 {
   return Vector3.Lerp(from, to, t).addInPlaceFromFloats(0, -4 * sag * t * (1 - t), 0);
 }
 
@@ -93,8 +108,102 @@ export function twisted(
         .addInPlace(side.scale(Math.cos(turn) * apart))
         .addInPlaceFromFloats(0, Math.sin(turn) * apart, 0);
     });
-    lay(out, path, radius, 5);
+    lay(out, path, radius, 7);
   }
+}
+
+/** The far end of a cord come undone: its strands let go of one another, and each of its yarns. */
+function frayed(out: Geometry, end: Vector3, way: Vector3, radius: number, random: () => number) {
+  const side = Vector3.Cross(
+    way,
+    Math.abs(way.y) < 0.9 ? Vector3.UpReadOnly : Vector3.RightReadOnly,
+  );
+  side.normalize();
+  const other = Vector3.Cross(way, side);
+  for (let n = 0; n < 9; n++) {
+    const a = (n / 9) * Math.PI * 2 + random();
+    const spread = 0.25 + random() * 0.55;
+    const long = 0.022 + random() * 0.026;
+    const out_ = side.scale(Math.cos(a)).add(other.scale(Math.sin(a)));
+    const path = Array.from({ length: 6 }, (_, i) => {
+      const t = i / 5;
+      return end
+        .add(way.scale(long * t))
+        .addInPlace(out_.scale(radius * 0.5 + long * spread * t * t))
+        .addInPlaceFromFloats(0, -0.3 * long * t * t, 0);
+    });
+    tube(
+      out,
+      path,
+      (i) => radius * (n % 3 ? 0.16 : 0.3) * (1 - 0.12 * i),
+      3,
+      () => 0,
+      0,
+      1 / Math.max(0.05, radius),
+      1 / (4 * Math.PI * radius),
+    );
+  }
+}
+
+/**
+ * A cord made fast at `at`, on something that lies behind it (`away` points off that): turned
+ * over itself and pulled down hard, with both its ends left hanging.
+ */
+export function knotted(
+  out: Geometry,
+  at: Vector3,
+  away: Vector3,
+  radius: number,
+  random: () => number,
+): void {
+  const side = Vector3.Cross(Vector3.UpReadOnly, away).normalize();
+  const spot = (x: number, y: number, z: number) =>
+    at
+      .add(side.scale(x * radius))
+      .addInPlace(away.scale(z * radius))
+      .addInPlaceFromFloats(0, y * radius, 0);
+  const lean = (random() - 0.5) * 0.6;
+  // Two loops of a trefoil, pulled flat against each other.
+  lay(
+    out,
+    Array.from({ length: 49 }, (_, i) => {
+      const a = (i / 48) * Math.PI * 2;
+      const r = 1.55 + 0.75 * Math.cos(a * 3);
+      const turn = a * 2 + lean;
+      return spot(r * Math.cos(turn) * 1.15, r * Math.sin(turn), 0.9 + 0.95 * Math.sin(a * 3));
+    }),
+    radius,
+    7,
+  );
+  for (const hand of [-1, 1]) {
+    const long = 0.07 + random() * 0.13;
+    const swing = random() * 6;
+    const steps = 14;
+    const tail = Array.from({ length: steps + 1 }, (_, i) => {
+      const t = i / steps;
+      const over = Math.min(1, t * 4);
+      return spot(hand * (1.2 + 2.2 * over + 0.6 * Math.sin(t * 4 + swing)), -0.6, 1.5 + 0.8 * over)
+        .addInPlaceFromFloats(0, -long * t * (0.55 + 0.45 * t), 0)
+        .addInPlace(side.scale(hand * 0.004 * Math.sin(t * 7 + swing)));
+    });
+    lay(out, tail, radius * 0.92, 7);
+    frayed(out, tail[steps], tail[steps].subtract(tail[steps - 1]).normalize(), radius, random);
+  }
+}
+
+/** Colours for a cord that has hung out for years: gone pale in lengths, and dark in others. */
+export function aged(positions: readonly number[]): number[] {
+  const colours: number[] = [];
+  for (let i = 0; i < positions.length; i += 3) {
+    const [x, y, z] = [positions[i], positions[i + 1], positions[i + 2]];
+    const broad = Math.sin(x * 2.3 + z * 1.7) * Math.sin(z * 2.9 - x * 0.8 + 1.3);
+    const fine = Math.sin(x * 19 + y * 31) * Math.sin(z * 23 - y * 17 + 2);
+    const pale = Math.max(0, broad * 0.7 + fine * 0.3);
+    const dark = 1 - 0.42 * Math.max(0, -broad * 0.75 - fine * 0.35);
+    // What the sun takes out of the red is the red: the rest comes up toward it.
+    colours.push(dark, dark * (1 + 0.5 * pale), dark * (1 + 0.42 * pale), 1);
+  }
+  return colours;
 }
 
 function solid(
@@ -109,6 +218,7 @@ function solid(
   data.positions = geometry.positions;
   data.normals = geometry.normals;
   data.uvs = geometry.uvs;
+  data.colors = aged(geometry.positions);
   data.indices = geometry.indices;
   data.applyToMesh(mesh);
   mesh.material = material;
@@ -162,7 +272,7 @@ export function stringShrine(
     tie(name: string): Vector3;
     posts: readonly ForestPost[];
     /** Where threads go up from each of the straw people. */
-    limbs: readonly (readonly Vector3[])[];
+    limbs: readonly Limb[];
     strips: readonly Hanger[];
     dolls: readonly Hanger[];
     cord: Material;
@@ -198,7 +308,7 @@ export function stringShrine(
     const house = Vector3.TransformCoordinates(from, world);
     const facing = Math.atan2(house.z - post.z, house.x - post.x);
     const round = (angle: number, rise: number) => {
-      const r = post.radius(angle) + 0.006;
+      const r = post.radius(angle, middle.y + rise) + 0.0034;
       return Vector3.TransformCoordinates(
         middle.add(new Vector3(Math.cos(angle) * r, rise, Math.sin(angle) * r)),
         inverse,
@@ -208,7 +318,7 @@ export function stringShrine(
       lay(
         geometry,
         Array.from({ length: 61 }, (_, i) =>
-          round(facing + (i / 60) * Math.PI * 4, (i / 60 - 0.5) * 0.05 + strand * 0.009),
+          round(facing + (i / 60) * Math.PI * 4, (i / 60 - 0.5) * 0.03 + strand * 0.0075),
         ),
         0.0034,
       );
@@ -240,32 +350,43 @@ export function stringShrine(
     });
   }
   // And up to them from the straw people, as from something that is worked by strings.
-  for (const limbs of shrine.limbs)
-    for (const limb of limbs) {
-      const up = lines
-        .flatMap((one) => [0.3, 0.45, 0.6, 0.75, 0.9].map((t) => on(one, t)))
-        .filter((p) => p.y > limb.y + 0.25)
-        .sort((a, b) => Vector3.Distance(a, limb) - Vector3.Distance(b, limb))[0];
-      if (!up) continue;
-      lay(
-        geometry,
-        Array.from({ length: 23 }, (_, k) => slack(limb, up, 0.015, k / 22)),
-        0.0018,
-        5,
-      );
-      // Wound round it, at the end that holds it.
-      lay(
-        geometry,
-        Array.from({ length: 49 }, (_, k) => {
-          const a = (k / 48) * Math.PI * 8;
-          return limb.add(
-            new Vector3(Math.cos(a) * 0.034, (k / 48 - 0.5) * 0.03, Math.sin(a) * 0.034),
-          );
-        }),
-        0.0018,
-        5,
-      );
-    }
+  const tying = seededRandom(86124);
+  for (const limb of shrine.limbs) {
+    const middle = limb
+      .round(0, 0, 0)
+      .add(limb.round(Math.PI, 0, 0))
+      .scaleInPlace(0.5);
+    const up = lines
+      .flatMap((one) => [0.3, 0.45, 0.6, 0.75, 0.9].map((t) => on(one, t)))
+      .filter((p) => p.y > middle.y + 0.25)
+      .sort((a, b) => Vector3.Distance(a, middle) - Vector3.Distance(b, middle))[0];
+    if (!up) continue;
+    // It leaves the sleeve on the side that is nearest to where it goes.
+    const sides = Array.from({ length: 16 }, (_, k) => (k / 16) * Math.PI * 2);
+    const first = sides.sort(
+      (a, b) =>
+        Vector3.Distance(limb.round(a, 0, 0), up) - Vector3.Distance(limb.round(b, 0, 0), up),
+    )[0];
+    const loose = tying() * 6;
+    lay(
+      geometry,
+      Array.from({ length: 97 }, (_, k) => {
+        const t = k / 96;
+        const along = (t - 0.5) * 0.017 + Math.sin(t * 23 + loose) * 0.0016;
+        return limb.round(first + t * Math.PI * 8, along, THREAD);
+      }),
+      THREAD,
+      6,
+    );
+    const from = limb.round(first, 0, THREAD * 2);
+    knotted(geometry, from, from.subtract(middle).normalize(), THREAD, tying);
+    lay(
+      geometry,
+      Array.from({ length: 23 }, (_, k) => slack(from, up, 0.015, k / 22)),
+      THREAD,
+      6,
+    );
+  }
   const cords = solid("old_shrine_strung_cords", scene, geometry, cord, root);
 
   // ------------------------------------------------------------- what hangs on them

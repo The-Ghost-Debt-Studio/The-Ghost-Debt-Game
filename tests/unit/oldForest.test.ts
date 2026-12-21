@@ -12,6 +12,7 @@ import { mistAt } from "@/episodes/ep1/data/forestMist";
 import {
   OLD_SHRINE,
   THREAD_WALL_TREES,
+  UNDER_BACK,
   forestWalls,
   layoutOldForest,
 } from "@/episodes/ep1/data/oldForest";
@@ -159,6 +160,16 @@ describe("the old forest behind the farm", () => {
     expect(forestDepth(FENCE_GAP.x + 1, -52.8)).toBe(0);
     expect(forestDepth(CLEARING.x, CLEARING.z)).toBe(1);
     expect(inside({ ...FOREST_BOUNDS }, CLEARING.x, CLEARING.z, 14)).toBe(true);
+  });
+
+  it("leaves the whole road bare: no grass, and nothing that reaches in over it", () => {
+    const low = plants.filter((p) => p.layer === "under");
+    expect(low.length).toBeGreaterThan(100);
+    for (const p of low) {
+      expect(["fern", "shrub"]).toContain(p.species);
+      // Its foot stands off by as much as the widest of its leaves spread.
+      expect(forestDistance(p.x, p.z)).toBeGreaterThanOrEqual(UNDER_BACK);
+    }
   });
 
   it("leaves room to stand at the gate and see its knots", () => {
