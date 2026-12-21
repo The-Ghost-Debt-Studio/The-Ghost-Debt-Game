@@ -34,6 +34,12 @@ export const DEV_SPOTS: Readonly<
   paddies: { feet: [4.0, 0, 30.0], yaw: 1.2 },
   /** Upstairs parlour directly facing the stopped 20:12 wall pendulum clock. */
   clock: { feet: [-4.55, 2.5, -13.5], yaw: Math.PI / 2 },
+  /** The farm's north-west corner, at the gap in the fence where the old forest's trail goes in. */
+  forestGap: { feet: [-40.2, 0.1, -52.6], yaw: -1.62 },
+  /** Halfway along the old forest's trail. */
+  forestTrail: { feet: [-71, 0.3, -61], yaw: -1.5 },
+  /** The old forest's clearing, facing the abandoned shrine. */
+  oldShrine: { feet: [-83.2, 0.75, -80.4], yaw: -2.8 },
   /** North garden ancestral stupas facing the grounded stone offering station. */
   stupas: { feet: [23.3, 0, -45.1], yaw: 2.37, pitch: 0.28 },
   /** Servants' hut interior facing the draped krama towel and timber tableware shelf. */

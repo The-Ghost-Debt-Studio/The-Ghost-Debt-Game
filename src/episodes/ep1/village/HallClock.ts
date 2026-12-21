@@ -30,8 +30,6 @@ const SKY = { y: -0.56, radius: 0.3 };
 /** The pendulum's box, below the dial. */
 const BOX = { top: -1.3, bottom: -3.05, half: 1.02, front: -0.42, stile: 0.17 };
 const PIVOT_Y = -1.1;
-export const CLOCK_TOP = 1.72;
-export const CLOCK_BOTTOM = -3.5;
 
 export interface HallClockMaterials {
   wood: PBRMaterial;

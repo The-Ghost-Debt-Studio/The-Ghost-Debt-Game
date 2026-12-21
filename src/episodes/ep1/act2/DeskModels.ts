@@ -84,6 +84,21 @@ export function moveStudyShelves(scene: Scene, meshes: readonly AbstractMesh[]):
     }
 }
 
+/**
+ * Sok's armchair is the gramophone's listening seat, across the room from the desk: by the
+ * desk it stood in the study's doorway. Before captureVillageColliderBoxes, which builds its
+ * solid where the chair stands: moved after it, the chair left an invisible block in front of
+ * the desk's drawer (December 2026).
+ */
+export function moveListeningChair(scene: Scene): void {
+  const chair = scene.getTransformNodeByName("prop_chinese_armchair");
+  if (!chair) return;
+  const at = chair.getAbsolutePosition();
+  chair.setAbsolutePosition(new Vector3(LISTENING_SEAT.x, at.y, LISTENING_SEAT.z));
+  chair.computeWorldMatrix(true);
+  for (const mesh of chair.getChildMeshes(false)) mesh.computeWorldMatrix(true);
+}
+
 export class DeskModels {
   readonly compartment: TransformNode;
   readonly panel: TransformNode;
@@ -185,14 +200,6 @@ export class DeskModels {
     this.journal = this.root("sok_journal_b", new Vector3(0.01, 0.608, 0.285), this.drawer);
     this.buildDesk();
     this.buildJournal();
-
-    // His armchair is the gramophone's listening seat, across the room from the desk: by
-    // the desk it stood in the study's doorway (December 2026).
-    const chair = scene.getTransformNodeByName("prop_chinese_armchair");
-    if (chair) {
-      const at = chair.getAbsolutePosition();
-      chair.setAbsolutePosition(new Vector3(LISTENING_SEAT.x, at.y, LISTENING_SEAT.z));
-    }
 
     const photo = area.level.interactables.find((m) => m.name === "interact_portrait");
     if (!photo) throw new Error("[Desk investigation] missing funeral portrait");
@@ -576,17 +583,17 @@ export class DeskModels {
 
   private buildCompartment(): void {
     // Cut into the altar, so it is the altar's own teak and rosewood (village/HallAltar.ts).
-    const wood = this.pbrTex("altar_teak", "al_teak_bc", "al_teak_n", {
+    const wood = this.pbrTex("altar_teak", "oa_teak_bc", "oa_teak_n", {
       albedoHex: "#dcd2c6",
-      roughness: 0.6,
+      roughness: 0.74,
       metallic: 0,
-      bumpLevel: 0.2,
+      bumpLevel: 0.5,
     });
-    const edge = this.pbrTex("altar_rosewood", "al_rosewood_bc", "al_rosewood_n", {
+    const edge = this.pbrTex("altar_rosewood", "oa_rose_bc", "oa_rose_n", {
       albedoHex: "#e6dcd4",
-      roughness: 0.5,
+      roughness: 0.7,
       metallic: 0,
-      bumpLevel: 0.14,
+      bumpLevel: 0.4,
     });
     this.box(
       this.compartment,

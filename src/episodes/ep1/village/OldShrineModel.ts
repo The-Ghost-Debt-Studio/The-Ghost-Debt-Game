@@ -1,0 +1,524 @@
+import type { AssetContainer } from "@babylonjs/core/assetContainer";
+import { Constants } from "@babylonjs/core/Engines/constants";
+import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
+import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import "@babylonjs/core/Meshes/thinInstanceMesh";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import type { Scene } from "@babylonjs/core/scene";
+import { realiseInstances } from "@/core/areaLoader";
+import { seededRandom } from "@/audio/synth";
+import { useSoftFalloff } from "@/render/softLampFalloff";
+import { EXTRA, VOTIVES, WATCHERS, yawTo, type WatcherKind } from "../data/oldShrine";
+import { layShrineGrain } from "./shrineDetail";
+import {
+  cordBetween,
+  hangTrail,
+  stringShrine,
+  type Hanger,
+  type ShrineStrings,
+  type ShrineWoods,
+} from "./shrineStrings";
+
+/** Past here there is nothing of it to see through the trees (m). */
+const SIGHT = 34;
+/** A candle's flame, wick to tip (m). */
+const FLAME = { width: 0.025, height: 0.056 } as const;
+/** Where the candles' light stands, from the middle of the house: low, before the doors. */
+const GLOW = new Vector3(0.3, 0.84, 1.06);
+/** Somebody sits on the floor in there, in the house's own frame (the model's axes). */
+const SEAT = new Vector3(0.02, 0.853, -0.06);
+/** Which of the twelve written strips hang over the clearing. */
+const STRIPS = [0, 1, 2, 3, 5, 6, 7, 10] as const;
+
+export interface ShrineAssets {
+  readonly shrine: AssetContainer;
+  readonly people: AssetContainer;
+}
+
+/** One of the straw people. */
+export interface Figure {
+  readonly root: TransformNode;
+  /** Turns on the neck; 0 looks where the body does. */
+  readonly head: TransformNode;
+  readonly meshes: readonly Mesh[];
+}
+
+export interface OldShrineModel {
+  /** +z is the way it faces; y 0 the ground. */
+  readonly root: TransformNode;
+  readonly meshes: Mesh[];
+  readonly watchers: readonly Figure[];
+  /** The small white one, in the house and in the ring; neither is there to begin with. */
+  readonly seated: Figure;
+  readonly standing: Figure;
+  readonly light: PointLight;
+  /** The thread wound through the rings and led to it from the trees, the web over the doors. */
+  readonly tied: readonly Mesh[];
+  readonly parted: readonly Mesh[];
+  /** The red cords out over the clearing, and what hangs on them. */
+  readonly strings: ShrineStrings;
+  /** The cords in there that held whoever sat in the middle, once they hold nobody. */
+  letGo(): void;
+  /** How far each leaf has come open (radians). */
+  swing(left: number, right: number): void;
+  /** Where the clay people look, in the world's yaw; null for the doors. */
+  faceVotives(at: { x: number; z: number } | null): void;
+  /** Draws the flames: how high each stands (0–1), turned to whoever looks. */
+  burn(time: number, level: (candle: number) => number, eye: Vector3): void;
+  readonly candles: readonly Vector3[];
+  /** The light's shadows are drawn once: again, when something has moved. */
+  redrawShadows(): void;
+}
+
+/** The two models, off the scene: awaited with the act's others. */
+export async function loadOldShrine(scene: Scene): Promise<ShrineAssets> {
+  const [shrine, people] = await Promise.all(
+    ["old_shrine", "ting_mong"].map((name) =>
+      LoadAssetContainerAsync(`${import.meta.env.BASE_URL}assets/ep1/${name}.glb`, scene),
+    ),
+  );
+  for (const asset of [shrine, people]) {
+    realiseInstances(asset);
+    for (const material of asset.materials) {
+      if (!(material instanceof PBRMaterial)) continue;
+      material.maxSimultaneousLights = 8;
+      if (/_yantra$/.test(material.name)) {
+        // Old cloth a hand's breadth from a candle: some of the light comes through.
+        material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+        material.alphaCutOff = 0.45;
+        material.backFaceCulling = false;
+        material.twoSidedLighting = true;
+        material.metallicF0Factor = 0.3;
+        material.subSurface.isTranslucencyEnabled = true;
+        material.subSurface.translucencyIntensity = 0.25;
+        // What comes through is the colour of the cloth, and nothing where the ink is.
+        material.subSurface.useAlbedoToTintTranslucency = true;
+        // The lantern is held an arm's length from it: the linen must not outshine the ink.
+        material.albedoColor.set(0.5, 0.46, 0.42);
+      }
+      // Thread that has hung here for years, near black until a light finds it.
+      if (/_cord$/.test(material.name)) material.albedoColor.set(0.3, 0.13, 0.14);
+      if (/_hair$/.test(material.name)) {
+        // Wet black hair: a dull line of light along it, no more.
+        material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+        material.metallicF0Factor = 0.3;
+        material.roughness = 0.62;
+        material.backFaceCulling = false;
+      }
+    }
+  }
+  return { shrine, people };
+}
+
+function flameMaterial(scene: Scene): PBRMaterial {
+  const texture = new DynamicTexture("T_old_shrine_flame", { width: 64, height: 128 }, scene, true);
+  const c = texture.getContext() as unknown as CanvasRenderingContext2D;
+  c.clearRect(0, 0, 64, 128);
+  const tongue = (width: number, top: number, fill: CanvasGradient) => {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.moveTo(32, top);
+    c.bezierCurveTo(32 + width * 0.5, top + 34, 32 + width, 82, 32 + width * 0.72, 104);
+    c.bezierCurveTo(32 + width * 0.4, 117, 32 - width * 0.4, 117, 32 - width * 0.72, 104);
+    c.bezierCurveTo(32 - width, 82, 32 - width * 0.5, top + 34, 32, top);
+    c.fill();
+  };
+  const body = c.createRadialGradient(32, 84, 3, 32, 72, 52);
+  body.addColorStop(0, "rgba(255, 226, 150, 0.95)");
+  body.addColorStop(0.4, "rgba(255, 158, 52, 0.82)");
+  body.addColorStop(0.8, "rgba(226, 84, 16, 0.3)");
+  body.addColorStop(1, "rgba(190, 46, 4, 0)");
+  tongue(19, 6, body);
+  const core = c.createRadialGradient(32, 84, 1, 32, 78, 30);
+  core.addColorStop(0, "rgba(255, 253, 238, 1)");
+  core.addColorStop(0.6, "rgba(255, 234, 176, 0.75)");
+  core.addColorStop(1, "rgba(255, 180, 80, 0)");
+  tongue(11, 34, core);
+  // Dark round the wick, with the blue of it at the foot.
+  const foot = c.createRadialGradient(32, 106, 1, 32, 106, 11);
+  foot.addColorStop(0, "rgba(74, 110, 220, 0.55)");
+  foot.addColorStop(1, "rgba(40, 70, 200, 0)");
+  c.fillStyle = foot;
+  c.fillRect(16, 92, 32, 28);
+  texture.hasAlpha = true;
+  texture.update();
+  const material = new PBRMaterial("M_old_shrine_flame", scene);
+  material.unlit = true;
+  material.albedoColor = Color3.Black();
+  material.opacityTexture = texture;
+  material.emissiveTexture = texture;
+  material.emissiveColor = new Color3(2.5, 2.05, 1.5);
+  material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+  material.alphaMode = Constants.ALPHA_ADD;
+  material.disableDepthWrite = true;
+  material.backFaceCulling = false;
+  return material;
+}
+
+/** The ends of a straw person's arms, and its neck, in the world: where threads are tied on. */
+function limbsOf(worn: readonly Mesh[]): Vector3[] {
+  const body = worn.find((mesh) => /_body/.test(mesh.name)) ?? worn[0];
+  const positions = body.getVerticesData("position");
+  if (!positions) return [];
+  // Along its own arms, whichever way packing has scaled it.
+  let [least, most] = [Infinity, -Infinity];
+  for (let i = 0; i < positions.length; i += 3) {
+    least = Math.min(least, positions[i]);
+    most = Math.max(most, positions[i]);
+  }
+  const world = body.computeWorldMatrix(true);
+  return [least, most].map((end) => {
+    const sum = new Vector3();
+    let n = 0;
+    for (let i = 0; i < positions.length; i += 3)
+      if (Math.abs(positions[i] - end) < (most - least) * 0.035) {
+        sum.addInPlaceFromFloats(positions[i], positions[i + 1], positions[i + 2]);
+        n++;
+      }
+    return Vector3.TransformCoordinates(sum.scaleInPlace(1 / Math.max(1, n)), world);
+  });
+}
+
+/** A node under `parent` whose children keep the glTF's own axes, as the loader's root does. */
+function modelSpace(name: string, parent: TransformNode | null, scene: Scene): TransformNode {
+  const node = new TransformNode(name, scene);
+  node.parent = parent;
+  node.rotationQuaternion = new Quaternion(0, 1, 0, 0);
+  node.scaling.set(1, 1, -1);
+  return node;
+}
+
+/**
+ * The abandoned shrine: a leaning spirit house the size of a person, the fig's roots closed
+ * over it like a hand, a face carved in its gable with the doorway for a mouth, candles melted
+ * down its steps and little clay people in rows before it (tools/areas/build-old-shrine.py);
+ * the red cord and yantra cloth it was shut with (build-shrine-bindings.py); and the straw
+ * people that stand round it (build-ting-mong.py). Its own frame: +z is the way it faces.
+ */
+export function buildOldShrine(
+  scene: Scene,
+  assets: ShrineAssets,
+  place: {
+    at: Vector3;
+    yaw: number;
+    threadFrom: Vector3 | null;
+    woods: ShrineWoods;
+    groundAt: (x: number, z: number) => number;
+    shadowMap: number;
+    /** The clearing's floor, for the light to fall on and the figures' shadows with it. */
+    floor: Mesh | null;
+  },
+): OldShrineModel {
+  const root = new TransformNode("old_shrine", scene);
+  root.position.copyFrom(place.at);
+  root.rotation.y = place.yaw;
+  root.computeWorldMatrix(true);
+  const meshes: Mesh[] = [];
+  const keep = (mesh: Mesh): Mesh => {
+    mesh.isPickable = false;
+    mesh.receiveShadows = true;
+    mesh.addLODLevel(SIGHT, null);
+    meshes.push(mesh);
+    return mesh;
+  };
+
+  // ------------------------------------------------------------- the house
+  assets.shrine.addAllToScene();
+  for (const node of assets.shrine.rootNodes) if (node.name === "__root__") node.parent = root;
+  const find = (name: string): TransformNode => {
+    const node = assets.shrine.getNodes().find((n) => n.name === name);
+    if (!(node instanceof TransformNode)) throw new Error(`The old shrine has no ${name}`);
+    return node;
+  };
+  const meshesOf = (node: TransformNode): Mesh[] =>
+    node
+      .getChildMeshes(false)
+      .filter((mesh): mesh is Mesh => mesh instanceof Mesh && mesh.getTotalVertices() > 0);
+  const shape = (name: string): Mesh[] => meshesOf(find(name));
+
+  for (const name of ["front", "face", "platform", "walls", "roots", "wax", "cords", "hangings"])
+    shape(`old_shrine_${name}`).forEach(keep);
+  const held = shape("old_shrine_held").map(keep);
+  const loose = shape("old_shrine_cut").map(keep);
+  const letGo = (): void => {
+    for (const mesh of held) mesh.setEnabled(false);
+    for (const mesh of loose) mesh.setEnabled(true);
+  };
+  for (const mesh of loose) mesh.setEnabled(false);
+
+  const leaves = (["left", "right"] as const).map((side) => {
+    const door = find(`old_shrine_door_${side}`);
+    const parted = find(`old_shrine_parted_${side}`);
+    const cloth = find(`old_shrine_cloth_${side}`);
+    const shut = (door.rotationQuaternion ?? Quaternion.Identity()).clone();
+    meshesOf(door).forEach(keep);
+    meshesOf(cloth).forEach(keep);
+    return { door, parted, cloth, shut, way: side === "left" ? -1 : 1 };
+  });
+  const swing = (left: number, right: number): void => {
+    leaves.forEach(({ door, parted, cloth, shut, way }, n) => {
+      const turned = shut.multiply(
+        Quaternion.RotationAxis(Vector3.UpReadOnly, way * (n ? right : left)),
+      );
+      door.rotationQuaternion = turned;
+      parted.rotationQuaternion = turned.clone();
+      cloth.rotationQuaternion = turned.clone();
+    });
+  };
+  const tied = [...shape("old_shrine_tied"), ...shape("old_shrine_web")].map(keep);
+  const parted = [
+    ...leaves.flatMap((leaf) => meshesOf(leaf.parted)),
+    ...shape("old_shrine_ends"),
+  ].map(keep);
+  for (const mesh of parted) mesh.setEnabled(false);
+
+  // ------------------------------------------------------------- the thread led to it
+  const cord = shape("old_shrine_cords")[0].material!;
+  if (place.woods.thread && cord instanceof PBRMaterial) {
+    // Along the trail it is followed by what a lantern finds of it, so it has kept its red.
+    const followed = cord.clone("M_old_forest_thread");
+    followed.albedoColor.set(0.66, 0.16, 0.15);
+    place.woods.thread.material = followed;
+  }
+  if (place.threadFrom) {
+    const local = Vector3.TransformCoordinates(
+      place.threadFrom,
+      root.getWorldMatrix().clone().invert(),
+    );
+    const post = new Vector3(0.71 * Math.sign(local.x || 1), 1.47, 0.66);
+    const knot = new Vector3(0.03 * Math.sign(local.x || 1), 1.31, 0.74);
+    const led = (name: string, from: Vector3, to: Vector3, sag: number): Mesh =>
+      keep(cordBetween(name, scene, { from, to, sag, radius: 0.0024 }, cord, root));
+    led("old_shrine_thread", local, post, 0.07);
+    // This last length goes with the knot when it parts.
+    tied.push(led("old_shrine_thread_tied", post, knot, 0.05));
+  }
+
+  // ------------------------------------------------------------- the clay people
+  /** Something set out many times over. Packing left it its own offset and scale: kept apart. */
+  const copied = (name: string): Hanger => {
+    const [mesh] = shape(name);
+    const built = find(name).computeWorldMatrix(true).clone().invert();
+    return { mesh, own: mesh.computeWorldMatrix(true).multiply(built) };
+  };
+  const clay = modelSpace("old_shrine_clay", root, scene);
+  const doors = { x: 0, z: 0.4 };
+  const rows = [0, 1, 2].map((kind) => {
+    const { mesh, own } = copied(`old_shrine_votive_${kind}`);
+    mesh.parent = clay;
+    mesh.position.setAll(0);
+    mesh.rotationQuaternion = Quaternion.Identity();
+    mesh.scaling.setAll(1);
+    const sitters = VOTIVES.filter((v) => v.kind === kind);
+    mesh.thinInstanceSetBuffer("matrix", new Float32Array(sitters.length * 16), 16, false);
+    return { mesh: keep(mesh), own, sitters };
+  });
+  const faceVotives = (at: { x: number; z: number } | null): void => {
+    const centre = at
+      ? Vector3.TransformCoordinates(
+          new Vector3(at.x, place.at.y, at.z),
+          root.getWorldMatrix().clone().invert(),
+        )
+      : doors;
+    for (const { mesh, own, sitters } of rows) {
+      sitters.forEach((sitter, i) => {
+        const yaw = yawTo(sitter, centre) + sitter.askew;
+        // In the model's axes x, and with it every yaw, runs the other way.
+        const matrix = own.multiply(
+          Matrix.Compose(
+            new Vector3(sitter.scale, sitter.scale, sitter.scale),
+            Quaternion.RotationAxis(Vector3.UpReadOnly, -yaw),
+            new Vector3(-sitter.x, sitter.y, sitter.z),
+          ),
+        );
+        mesh.thinInstanceSetMatrixAt(i, matrix, i === sitters.length - 1);
+      });
+      mesh.thinInstanceRefreshBoundingInfo(false);
+    }
+  };
+  faceVotives(null);
+
+  // ------------------------------------------------------------- the straw people
+  const people = assets.people.getNodes();
+  const figure = (name: string, parts: readonly string[], heads: readonly string[]): Figure => {
+    const holder = new TransformNode(`old_shrine_${name}`, scene);
+    const body = modelSpace(`${holder.name}_body`, holder, scene);
+    const neck = new TransformNode(`${holder.name}_neck`, scene);
+    neck.parent = holder;
+    const head = modelSpace(`${holder.name}_head`, neck, scene);
+    const worn: Mesh[] = [];
+    const wear = (part: string, parent: TransformNode, turns: boolean) => {
+      const source = people.find((n) => n.name === part);
+      if (!(source instanceof TransformNode)) throw new Error(`No straw ${part}`);
+      if (turns) neck.position.set(-source.position.x, source.position.y, source.position.z);
+      for (const mesh of meshesOf(source)) {
+        const copy = mesh.clone(`${holder.name}_${part}`, parent, true);
+        keep(copy);
+        worn.push(copy);
+      }
+    };
+    for (const part of parts) wear(part, body, false);
+    for (const part of heads) wear(part, head, true);
+    return { root: holder, head: neck, meshes: worn };
+  };
+  const straw = (kind: WatcherKind, n: number) =>
+    figure(
+      `watcher_${n}`,
+      [`ting_mong_${kind}_body`, `ting_mong_${kind}_straw`],
+      [`ting_mong_${kind}_head`],
+    );
+  const white = (pose: "sitting" | "standing") =>
+    figure(
+      pose,
+      [`ting_mong_offering_${pose}_body`, `ting_mong_offering_${pose}_straw`],
+      [`ting_mong_offering_${pose}_head`, `ting_mong_offering_${pose}_hair`],
+    );
+  for (const material of assets.people.materials) scene.addMaterial(material);
+  for (const texture of assets.people.textures) scene.addTexture(texture);
+  scene.onDisposeObservable.addOnce(() => assets.people.dispose());
+  /** Sets a figure down at a place in the shrine's frame, looking along `yaw` in it. */
+  const set = (made: Figure, x: number, z: number, yaw: number, sunk: number) => {
+    const at = Vector3.TransformCoordinates(new Vector3(x, 0, z), root.getWorldMatrix());
+    made.root.position.set(at.x, place.groundAt(at.x, at.z) - sunk, at.z);
+    made.root.rotation.y = place.yaw + yaw;
+  };
+  const watchers = WATCHERS.map((spot, n) => {
+    const made = straw(spot.kind, n);
+    set(made, spot.x, spot.z, yawTo(spot, { x: 0, z: 0.5 }), spot.sunk);
+    [made.root.rotation.x, made.root.rotation.z] = spot.lean;
+    return made;
+  });
+  const standing = white("standing");
+  // Turned to the one path out.
+  set(standing, EXTRA.x, EXTRA.z, yawTo(EXTRA, { x: 0.1, z: 0.4 }), 0);
+  const seated = white("sitting");
+  // On the house's floor, and out of true with it.
+  const walls = find("old_shrine_walls");
+  const floor = new TransformNode("old_shrine_floor", scene);
+  floor.parent = walls.parent;
+  floor.position.copyFrom(walls.position);
+  floor.rotationQuaternion = walls.rotationQuaternion?.clone() ?? Quaternion.Identity();
+  const seat = modelSpace("old_shrine_seat", floor, scene);
+  seat.position.copyFrom(SEAT);
+  seated.root.parent = seat;
+  for (const one of [standing, seated]) one.root.setEnabled(false);
+
+  // ------------------------------------------------------------- red cord, out to the trees
+  const strips = STRIPS.map((k) => copied(`old_shrine_strip_${k}`));
+  const toLocal = root.getWorldMatrix().clone().invert();
+  const trail = hangTrail(
+    scene,
+    place.woods.led,
+    strips,
+    modelSpace("old_shrine_trail", null, scene),
+  );
+  for (const mesh of trail) mesh.addLODLevel(SIGHT, null);
+  const strings = stringShrine(scene, {
+    root,
+    holder: modelSpace("old_shrine_strung", root, scene),
+    tie: (name) => {
+      const node = find(`old_shrine_tie_${name}`);
+      node.computeWorldMatrix(true);
+      return Vector3.TransformCoordinates(node.getAbsolutePosition(), toLocal);
+    },
+    posts: place.woods.posts,
+    limbs: watchers.map(({ meshes: worn }) =>
+      limbsOf(worn).map((p) => Vector3.TransformCoordinates(p, toLocal)),
+    ),
+    strips,
+    dolls: [0, 1].map((k) => copied(`old_shrine_effigy_${k}`)),
+    cord,
+  });
+  strings.meshes.forEach(keep);
+
+  // ------------------------------------------------------------- candlelight
+  const inverse = root.getWorldMatrix().clone().invert();
+  const candles = assets.shrine
+    .getNodes()
+    .filter((n): n is TransformNode => /^old_shrine_wick_\d+$/.test(n.name))
+    .map((n) => {
+      n.computeWorldMatrix(true);
+      return Vector3.TransformCoordinates(n.getAbsolutePosition(), inverse);
+    });
+  const flames = CreatePlane("old_shrine_flame", { size: 1 }, scene);
+  flames.parent = root;
+  flames.material = flameMaterial(scene);
+  flames.thinInstanceSetBuffer("matrix", new Float32Array(candles.length * 16), 16, false);
+  flames.isPickable = false;
+  flames.alwaysSelectAsActiveMesh = false;
+  flames.addLODLevel(SIGHT, null);
+  const eyeLocal = new Vector3();
+  const [size, turn, spot, matrix] = [new Vector3(), new Quaternion(), new Vector3(), new Matrix()];
+  const burn = (time: number, level: (candle: number) => number, eye: Vector3): void => {
+    Vector3.TransformCoordinatesToRef(eye, inverse, eyeLocal);
+    candles.forEach((wick, i) => {
+      const high = level(i);
+      const p = i * 2.399;
+      const lively =
+        0.9 + 0.09 * Math.sin(time * (7.1 + (i % 5)) + p) + 0.05 * Math.sin(time * 17.3 + p * 3);
+      const height = FLAME.height * high * lively;
+      size.set(FLAME.width * Math.sqrt(high) * (1.08 - 0.12 * lively), height, 1);
+      const yaw = Math.atan2(wick.x - eyeLocal.x, wick.z - eyeLocal.z);
+      Quaternion.RotationYawPitchRollToRef(yaw, 0, 0.07 * Math.sin(time * 3.1 + p), turn);
+      spot.set(wick.x, wick.y + height * 0.36, wick.z);
+      Matrix.ComposeToRef(size, turn, spot, matrix);
+      flames.thinInstanceSetMatrixAt(i, matrix, i === candles.length - 1);
+    });
+  };
+  burn(0, () => 1, place.at.add(new Vector3(0, 1.6, 6)));
+  flames.thinInstanceRefreshBoundingInfo(false);
+
+  const light = new PointLight("old_shrine_candlelight", GLOW.clone(), scene);
+  light.parent = root;
+  light.diffuse.set(1, 0.47, 0.15);
+  light.specular.set(0.5, 0.25, 0.09);
+  light.range = 11;
+  // Forty flames along two metres of step, not one point: they do not burn out what is near.
+  useSoftFalloff(light);
+  light.includedOnlyMeshes = place.floor ? [...meshes, place.floor] : [...meshes];
+  light.shadowMinZ = 0.12;
+  light.shadowMaxZ = 11;
+  const shadows = place.shadowMap > 0 ? new ShadowGenerator(place.shadowMap, light) : null;
+  light.shadowEnabled = shadows !== null;
+  if (shadows) {
+    if (place.floor) place.floor.receiveShadows = true;
+    shadows.usePoissonSampling = true;
+    shadows.bias = 0.002;
+    shadows.normalBias = 0.006;
+    shadows.darkness = 0.04;
+    const map = shadows.getShadowMap()!;
+    // Not the wax: the light stands in among it.
+    map.renderList = meshes.filter((mesh) => !/wax|thread|strung/.test(mesh.name));
+    map.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+  }
+  layShrineGrain(scene, meshes).catch((error: unknown) => console.warn("[OldShrine]", error));
+  const random = seededRandom(86121);
+  for (const { root: holder } of watchers) holder.rotation.y += (random() - 0.5) * 0.12;
+
+  return {
+    root,
+    meshes,
+    watchers,
+    seated,
+    standing,
+    light,
+    tied,
+    parted,
+    strings,
+    letGo,
+    swing,
+    faceVotives,
+    burn,
+    candles,
+    redrawShadows: () => shadows?.getShadowMap()?.resetRefreshCounter(),
+  };
+}

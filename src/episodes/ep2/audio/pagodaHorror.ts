@@ -207,47 +207,6 @@ export function ghostWhisper(rate: number, rand: () => number): Float32Array {
   return normalise(out, 0.9);
 }
 
-/** A skor drum struck far off in the forest: pitch-dropping membrane, slap, decay. */
-export function templeDrum(rate: number, rand: () => number): Float32Array {
-  const length = seconds(4.5, rate);
-  const out = new Float32Array(length);
-  for (const at of [0, 1.15, 2.3]) {
-    const n = seconds(1.6, rate);
-    const hit = new Float32Array(n);
-    let phase = 0;
-    for (let i = 0; i < n; i++) {
-      const t = i / rate;
-      phase += (2 * Math.PI * (58 + 40 * Math.exp(-t * 14))) / rate;
-      hit[i] = Math.sin(phase) * Math.exp(-t * 3.2) + (rand() - 0.5) * Math.exp(-t * 60) * 0.6;
-    }
-    place(out, biquad(hit, rate, "lowpass", 900, 0.7), rate, at, at === 2.3 ? 1.2 : 0.8);
-  }
-  return normalise(hall(out, rate, 0.5, 2.2), 0.9);
-}
-
-/** A large temple gong, struck once, beating as its inharmonic partials decay. */
-export function templeGong(rate: number, rand: () => number): Float32Array {
-  const length = seconds(9, rate);
-  const out = new Float32Array(length);
-  const partials: [number, number, number][] = [
-    [92, 6, 1],
-    [93.6, 6, 0.8],
-    [181, 4.5, 0.5],
-    [268, 3.5, 0.4],
-    [411, 2.6, 0.3],
-    [553, 2, 0.2],
-    [838, 1.2, 0.12],
-  ];
-  for (const [f, d, g] of partials) {
-    const ph = rand() * 6.28;
-    for (let i = 0; i < length; i++) {
-      const t = i / rate;
-      out[i] += Math.sin(2 * Math.PI * f * t + ph) * Math.exp(-t / d) * g * Math.min(1, t * 60);
-    }
-  }
-  return normalise(out, 0.9);
-}
-
 /** Three slow knocks on teak from inside a wall. */
 export function woodKnocks(rate: number, rand: () => number): Float32Array {
   const out = new Float32Array(seconds(2.4, rate));
@@ -458,20 +417,4 @@ export function pocongThud(rate: number, rand: () => number): Float32Array {
   for (let i = 0; i < grit.length; i++) grit[i] *= Math.exp(-i / rate / 0.015);
   place(out, grit, rate, 0.006, 0.25);
   return normalise(out, 0.9);
-}
-
-/** A moan from inside the shroud: low, shut-mouthed, catching, the cloth muffling it. */
-export function pocongGroan(rate: number, rand: () => number): Float32Array {
-  const length = seconds(2.6, rate);
-  const f0 = (t: number) => 88 - 16 * t + 4 * Math.sin(t * 9);
-  const voice = articulate(glottal(length, rate, f0, rand), rate, (t) =>
-    t < 1.2 ? VOWELS.u : VOWELS.o,
-  );
-  const muffled = biquad(voice, rate, "lowpass", 650, 0.7);
-  for (let i = 0; i < length; i++) {
-    const t = i / rate;
-    const catchy = 0.7 + 0.3 * Math.abs(Math.sin(t * Math.PI * 2.4));
-    muffled[i] *= Math.min(1, t / 0.25) * Math.max(0, 1 - t / 2.6) ** 0.7 * catchy;
-  }
-  return normalise(softClip(hall(muffled, rate, 0.3, 1), 1.6), 0.9);
 }

@@ -1,7 +1,8 @@
 import { seededRandom } from "@/audio/synth";
 import { FARM_PATHS } from "./farmLayout";
+import { forestHeight, forestShare } from "./oldForestPath";
 import { inSaveShrineClearing } from "./saveShrine";
-import { LANE_WIDTH, inClearing, inNewGround, laneDistance } from "./villageAreas";
+import { LANE_WIDTH, inClearing, laneDistance } from "./villageAreas";
 
 /**
  * The forest round the village's authored ground, and where Sora's walk ends.
@@ -189,6 +190,9 @@ export function borderHeight(
   if (r < 2.6) natural = roadBank(r);
   else if (r < 6 && Math.abs(x) > TERRAIN.maxX)
     natural = Math.max(natural, roadBank(2.6) - 0.12 * (r - 2.6));
+  // Behind the farm the old forest stands on dry ground of its own (data/oldForestPath).
+  const forest = forestShare(x, z);
+  if (forest > 0) natural += (forestHeight(x, z) - natural) * forest;
   return edge + (natural - edge) * smoothstep(0, 4, d);
 }
 
@@ -372,19 +376,6 @@ function inTreeline(x: number, z: number): boolean {
 function inCountry(x: number, z: number, nearDepth: number): boolean {
   const d = outside(PLAY, x, z);
   return d >= 10 && outside(TERRAIN, x, z) <= nearDepth && !onOuterRoad(x, z, 1.5);
-}
-
-/** The forest belt round the house and compound, short of the walls' thicket. */
-export function inBelt(x: number, z: number): boolean {
-  if (!inside(PLAY, x, z, 2.5) || inNewGround(x, z)) return false;
-  const sides = Math.abs(x) >= 14.5 && z > -33 && z < 6;
-  const rear = z <= -28.5;
-  return (sides || rear) && !inside(YARD, x, z, -1.8) && pathDistance(x, z) > 3;
-}
-
-/** The expansion's new ground inside the walls' thicket, north of the road bank. */
-export function inWild(x: number, z: number): boolean {
-  return inNewGround(x, z) && inside(PLAY, x, z, 2.5) && z < ROAD_Z - 4.5;
 }
 
 /** Fixed clearances every layout respects: the yard, path, pond and wells. */

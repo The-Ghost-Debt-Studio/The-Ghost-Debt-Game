@@ -55,8 +55,8 @@ export const CHANTHOU_SPOTS = {
   tailorSlip: [25.62, 1.24, 43.35] as const,
   /** Downstairs Funeral Room (beside Uncle Sok's coffin & the lone watcher's candle on the woven reed mat). */
   funeralBundle: [1.25, 0, -17.45] as const,
-  /** Beside the head of Uncle Sok's coffin where Chanthou's sorrowful silhouette appears during the funeral room scene. */
-  funeralGhost: [-0.35, 0, -17.65] as const,
+  /** Beside the head of Uncle Sok's coffin: Chanthou's breath and voice come from here. She is not seen. */
+  funeralVoice: [-0.35, 0, -17.65] as const,
   /** Upstairs Loom Room silk stool (`dress_loom_stool`) beside the attic stairs. */
   loomStool: [5.45, 2.5, -18.15] as const,
   /** Snagged red-silk warp thread barrier stretched across the foot of the attic stairs. */

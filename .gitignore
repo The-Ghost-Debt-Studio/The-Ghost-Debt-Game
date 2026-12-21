@@ -18,6 +18,7 @@ art-source/**/*.glb
 art-source/**/*.gltf
 art-source/**/*.fbx
 art-source/**/*.obj
+art-source/**/*.npy
 art-source/**/*.bvh
 art-source/**/*.png
 art-source/**/*.jpg

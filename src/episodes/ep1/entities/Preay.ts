@@ -35,7 +35,6 @@ const CORNER = 0.22;
 const FITS = [0, 2.3, 5.6, 7.4];
 const FITS_ROUND = 10.1;
 const MAX_RATE = 1.65;
-export const PREAY_TOP_SPEED = PREAY_HURRY_SPEED * MAX_RATE;
 
 /** Range (m) within which her cold aura chills & flickers Sora's kerosene lamp. */
 export const PREAY_AURA_RANGE = 8.5;

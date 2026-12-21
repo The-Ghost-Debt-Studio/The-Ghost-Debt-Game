@@ -2,6 +2,7 @@ import { fbm } from "./pathGround";
 import { PLAY, ROAD_Z, TERRAIN, VILLAGE_ROAD, outside } from "./forestBorder";
 import { BUILDINGS } from "./farmLayout";
 import { farmPathDistance, rectDistance } from "./farmGround";
+import { forestDistance } from "./oldForestPath";
 
 /**
  * Where the night mist lies in the village and how high it stands (the user, Nov 19:
@@ -80,6 +81,12 @@ export function mistAt(x: number, z: number): MistAt {
   const clear = Math.max(path * 0.8, yard);
   density *= 1 - 0.7 * clear;
   height = height * (1 - clear) + (0.6 / MIST_HEIGHT) * clear;
+
+  // The old forest's trail and its clearing: the mist lies knee-deep there and stands like
+  // a wall between the trunks a few steps off it.
+  const trail = 1 - smoothstep(0.5, 6, forestDistance(x, z));
+  density *= 1 - 0.55 * trail;
+  height = height * (1 - trail) + (1.1 / MIST_HEIGHT) * trail;
 
   return {
     density: Math.max(0, Math.min(1, density * (0.75 + 0.25 * breakup))),

@@ -1,4 +1,5 @@
-import { ROAD_Z, TERRAIN, YARD, outside, pathDistance } from "./forestBorder";
+import { ROAD_Z, TERRAIN, YARD, outside, pathDistance, type Rect } from "./forestBorder";
+import { CLEARING, TRODDEN_HALF, trailDistance } from "./oldForestPath";
 import { POND_WATER, ellipseValue, laneDistance } from "./villageAreas";
 
 /**
@@ -80,7 +81,15 @@ export function groundMix(x: number, z: number): GroundMix {
   const bankEdge = 1.14 + 0.12 * (wobble - 0.5) + 0.06 * (grain - 0.5);
   const bank = 1 - smoothstep(bankEdge - 0.05, bankEdge + 0.07, shore);
 
-  const mud = Math.max(path, yard, road, sideLane * 0.9, bank);
+  // The trail through the old forest (data/oldForestPath): nobody has walked it in years, so
+  // the leaves have half covered it; the earth before the shrine is still bare.
+  const trodden = TRODDEN_HALF - 0.1 + 0.5 * wobble + 0.25 * (grain - 0.5);
+  const oldTrail =
+    (1 - smoothstep(trodden - 0.35, trodden + 0.35, trailDistance(x, z))) * (1 - drift * 0.7);
+  const bare =
+    1 - smoothstep(1.6, 3.4, Math.hypot(x - CLEARING.x, z - CLEARING.z) + 1.6 * (wobble - 0.5));
+
+  const mud = Math.max(path, yard, road, sideLane * 0.9, bank, oldTrail * 0.85, bare * 0.75);
   // Two churned lines down the path where people walk single file, and the road's ruts.
   const lane = Math.abs(d - 0.32) < 0.22 ? 1 - Math.abs(d - 0.32) / 0.22 : 0;
   const rut = Math.max(0, 1 - Math.abs(Math.abs(z - ROAD_Z) - 0.8) / 0.35) * road;
@@ -88,15 +97,19 @@ export function groundMix(x: number, z: number): GroundMix {
   return { mud, wet: Math.max(wet, bank * 0.8) };
 }
 
-/** The mask over the authored terrain, as RGBA bytes (R mud, G wet), rows along +z. */
-export function bakeGroundMask(): { data: Uint8Array; width: number; height: number } {
-  const width = (TERRAIN.maxX - TERRAIN.minX) * MASK_RESOLUTION;
-  const height = (TERRAIN.maxZ - TERRAIN.minZ) * MASK_RESOLUTION;
+/** The mask over a stretch of ground, as RGBA bytes (R mud, G wet), rows along +z. */
+export function bakeGroundMask(area: Rect = TERRAIN): {
+  data: Uint8Array;
+  width: number;
+  height: number;
+} {
+  const width = (area.maxX - area.minX) * MASK_RESOLUTION;
+  const height = (area.maxZ - area.minZ) * MASK_RESOLUTION;
   const data = new Uint8Array(width * height * 4);
   for (let j = 0; j < height; j++)
     for (let i = 0; i < width; i++) {
-      const x = TERRAIN.minX + (i + 0.5) / MASK_RESOLUTION;
-      const z = TERRAIN.minZ + (j + 0.5) / MASK_RESOLUTION;
+      const x = area.minX + (i + 0.5) / MASK_RESOLUTION;
+      const z = area.minZ + (j + 0.5) / MASK_RESOLUTION;
       const { mud, wet } = groundMix(x, z);
       const k = (j * width + i) * 4;
       data[k] = Math.round(mud * 255);

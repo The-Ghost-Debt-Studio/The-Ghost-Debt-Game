@@ -34,6 +34,8 @@ import {
   type Plant,
   type Species,
 } from "../data/forestBorder";
+import type { ForestPlant } from "../data/oldForest";
+import { FENCE_GAP, forestDistance } from "../data/oldForestPath";
 import { CARD_COLUMNS, CARD_ROWS, paintForestCards } from "@/render/forestCards";
 
 /** One material's geometry from a village plant, its foot at the origin. */
@@ -46,7 +48,17 @@ export interface Part {
   receiveShadows: boolean;
 }
 
-interface Template {
+/** A plant as it was grown: its geometry's copy and where it stands. */
+export interface Grown {
+  plant: ForestPlant;
+  template: Template;
+  y: number;
+}
+
+/** How a stand of plants is cut into cells, and how far off each layer is drawn (m). */
+export type StandCells = Record<Layer, { size: number; lod: number }>;
+
+export interface Template {
   name: string;
   parts: Part[];
   /** Local bounds: x/z extents and top, for logs and colliders. */
@@ -152,6 +164,8 @@ interface Bucket {
   material: Material;
   receiveShadows: boolean;
   lod: number | null;
+  /** The same, but measured from the cell's near edge instead of its middle (stands). */
+  edgeLod: number | null;
   hasUv: boolean;
   /** Plant material: carries height and phase in uv6 for the wind. */
   sways: boolean;
@@ -320,6 +334,75 @@ export class ForestBorder {
       `[ForestBorder] ${this.stats.plants} plants, ${this.stats.cards} far trees, ` +
         `${(this.stats.triangles / 1e6).toFixed(2)} M triangles in ${this.stats.meshes} meshes, ` +
         `${this.stats.colliders} colliders`,
+    );
+  }
+
+  /**
+   * Grows a stand of its own from the village's plants (the old forest behind the farm),
+   * cut into cells small enough to cull: returns its meshes and what was grown where.
+   */
+  growStand(
+    name: string,
+    plants: readonly ForestPlant[],
+    cells: StandCells,
+  ): { meshes: Mesh[]; grown: Grown[]; sites: PlantSite[] } {
+    const buckets = new Map<string, Bucket>();
+    const grown: Grown[] = [];
+    const sites: PlantSite[] = [];
+    const grass: Template[] = this.grassClump
+      ? [{ name: "grass_clump", parts: [this.grassClump], size: new Vector3(1, 0.6, 1) }]
+      : [];
+    for (const plant of plants) {
+      const list =
+        plant.species === "grass"
+          ? grass
+          : (plant.near ? this.templates : this.farTemplates).get(plant.species);
+      if (!list?.length) continue;
+      const template = list[Math.min(list.length - 1, Math.floor(plant.pick * list.length))];
+      const y = this.groundAt(plant.x, plant.z) - 0.03;
+      const flex = plant.species === "grass" ? 1.4 : FLEX[plant.species];
+      this.add(buckets, template, plant.layer, plant.x, y, plant.z, plant.yaw, plant.scale, flex, {
+        name,
+        cells,
+      });
+      grown.push({ plant, template, y });
+      const voice = plant.species === "grass" ? undefined : VOICE[plant.species];
+      if (voice && plant.layer === "canopy")
+        sites.push({
+          x: plant.x,
+          y,
+          z: plant.z,
+          height: template.size.y * plant.scale,
+          voice,
+        });
+    }
+    const meshes = [...buckets.values()].map((bucket) => {
+      const mesh = this.bake(bucket);
+      const radius = mesh.getBoundingInfo().boundingSphere.radiusWorld;
+      if (bucket.edgeLod !== null) mesh.addLODLevel(bucket.edgeLod + radius, null);
+      return mesh;
+    });
+    return { meshes, grown, sites };
+  }
+
+  /** Forest floor over the metre squares `drawn` picks, at `height` (the old forest's). */
+  floor(
+    name: string,
+    area: Box,
+    height: (x: number, z: number) => number,
+    drawn: (cx: number, cz: number) => boolean,
+  ): Mesh | null {
+    const litter = this.materials.get("M_wet_forest_floor");
+    if (!litter) return null;
+    const metres = (lo: number, hi: number) =>
+      Array.from({ length: Math.round(hi - lo) + 1 }, (_, i) => lo + i);
+    return this.grid(
+      name,
+      litter,
+      metres(area.minX, area.maxX),
+      metres(area.minZ, area.maxZ),
+      height,
+      drawn,
     );
   }
 
@@ -560,23 +643,25 @@ export class ForestBorder {
     yaw: number,
     scale: number,
     flex = 0,
+    stand?: { name: string; cells: StandCells },
   ): void {
     const rotation = Matrix.RotationY(yaw);
     const phase = plantPhase(x, z);
     const matrix = Matrix.Scaling(scale, scale, scale)
       .multiply(rotation)
       .multiply(Matrix.Translation(x, y, z));
-    const cell = CELLS[layer];
+    const cell = stand ? { group: layer, ...stand.cells[layer] } : CELLS[layer];
     const key = `${Math.floor(x / cell.size)},${Math.floor(z / cell.size)}`;
     for (const part of template.parts) {
       const id = `${cell.group}|${part.material.uniqueId}|${key}|${part.uvs ? 1 : 0}`;
       let bucket = buckets.get(id);
       if (!bucket) {
         bucket = {
-          name: `forest_border_${cell.group}_${part.material.name}_${key}`,
+          name: `${stand?.name ?? "forest_border"}_${cell.group}_${part.material.name}_${key}`,
           material: part.material,
           receiveShadows: part.receiveShadows,
-          lod: cell.lod,
+          lod: stand ? null : cell.lod,
+          edgeLod: stand ? cell.lod : null,
           hasUv: part.uvs !== null,
           sways: part.uvs !== null && foliageKind(part.material.name) !== null,
           items: [],
@@ -707,7 +792,7 @@ export class ForestBorder {
 
   // ------------------------------------------------------------- geometry
 
-  private bake(bucket: Bucket): void {
+  private bake(bucket: Bucket): Mesh {
     const positions = new Float32Array(bucket.verts * 3);
     const normals = new Float32Array(bucket.verts * 3);
     const uvs = bucket.hasUv ? new Float32Array(bucket.verts * 2) : null;
@@ -747,6 +832,7 @@ export class ForestBorder {
     if (heights) mesh.setVerticesData("uv6", heights, false, 2);
     mesh.receiveShadows = bucket.receiveShadows;
     if (bucket.lod !== null) mesh.addLODLevel(bucket.lod, null);
+    return mesh;
   }
 
   private mesh(
@@ -804,6 +890,8 @@ export class ForestBorder {
       TERRAIN.maxZ + 6,
     );
     const drawn = (cx: number, cz: number) =>
+      // (The old forest lays its own, finer floor: OldForest.)
+      forestDistance(cx, cz) > 12 &&
       (outside(TERRAIN, cx, cz) > 0 || (inBund(cx, cz) && Math.abs(cz - ROAD_Z) > 2.7)) &&
       !onOuterRoad(cx, cz);
     // The countryside past the walls: litter under the tree line and the hamlets, the
@@ -1031,7 +1119,9 @@ export class ForestBorder {
     const wall = 1;
     const reach = 12;
     box(PLAY.maxX, PLAY.maxX + wall, -4, 9, PLAY.minZ - reach, PLAY.maxZ + reach);
-    box(PLAY.minX - wall, PLAY.minX, -4, 9, PLAY.minZ - reach, PLAY.maxZ + reach);
+    // Open at the gap in the farm's west fence, where the trail goes in (OldForest).
+    box(PLAY.minX - wall, PLAY.minX, -4, 9, PLAY.minZ - reach, FENCE_GAP.minZ);
+    box(PLAY.minX - wall, PLAY.minX, -4, 9, FENCE_GAP.maxZ, PLAY.maxZ + reach);
     box(PLAY.minX - reach, PLAY.maxX + reach, -4, 9, PLAY.maxZ, PLAY.maxZ + wall);
     box(PLAY.minX - reach, PLAY.maxX + reach, -4, 9, PLAY.minZ - wall, PLAY.minZ);
     body.shape = shape;

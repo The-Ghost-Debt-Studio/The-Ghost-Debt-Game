@@ -68,9 +68,6 @@ export const TAKE_TRIM: Partial<Record<string, number>> = {
   sfx_ep2_gecko_2: 0.7,
 };
 
-/** Sora's footsteps on leaves (Kenney, CC0), borrowed for steps that follow her. */
-export const LEAF_STEPS = [0, 1, 2, 3, 4].map((k) => `assets/shared/audio/sfx_step_leaves_00${k}`);
-
 /** The URLs of an Episode 2 sound by name (or of `path` as given), Opus first, AAC after. */
 export function soundUrls(nameOrPath: string, base = import.meta.env.BASE_URL): string[] {
   const path = nameOrPath.includes("/") ? nameOrPath : `assets/ep2/audio/${nameOrPath}`;
