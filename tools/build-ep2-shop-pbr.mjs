@@ -122,19 +122,69 @@ async function writePbrMaps(rgbBuf, w, h, stem, opts = {}) {
   }
 
   if (alphaCutout) {
-    // Convert pure black background of circular wreath photo into clean RGBA alpha mask
+    // Flood-fill pure black background from image edges so interior dark petal creases NEVER punch pinholes!
+    const bg = new Uint8Array(w * h);
+    const queue = new Int32Array(w * h);
+    let qh = 0,
+      qt = 0;
+    const isBgCandidate = (idx) => {
+      const r = rgbBuf[idx * 3];
+      const g = rgbBuf[idx * 3 + 1];
+      const b = rgbBuf[idx * 3 + 2];
+      return Math.max(r, g, b) < 26;
+    };
+    const pushIf = (x, y) => {
+      const idx = y * w + x;
+      if (!bg[idx] && isBgCandidate(idx)) {
+        bg[idx] = 1;
+        queue[qt++] = idx;
+      }
+    };
+    for (let x = 0; x < w; x++) {
+      pushIf(x, 0);
+      pushIf(x, h - 1);
+    }
+    for (let y = 0; y < h; y++) {
+      pushIf(0, y);
+      pushIf(w - 1, y);
+    }
+    while (qh < qt) {
+      const idx = queue[qh++];
+      const x = idx % w;
+      const y = (idx - x) / w;
+      if (x > 0) pushIf(x - 1, y);
+      if (x + 1 < w) pushIf(x + 1, y);
+      if (y > 0) pushIf(x, y - 1);
+      if (y + 1 < h) pushIf(x, y + 1);
+    }
+
     const rgba = Buffer.alloc(w * h * 4);
-    for (let i = 0; i < w * h; i++) {
-      const r = rgbBuf[i * 3];
-      const g = rgbBuf[i * 3 + 1];
-      const b = rgbBuf[i * 3 + 2];
-      const mx = Math.max(r, g, b);
-      // Smooth ramp above black floor [12..34] so dark green fern tips stay crisp while black bg vanishes
-      const a = mx <= 12 ? 0 : mx >= 34 ? 255 : clampByte(((mx - 12) / 22) * 255);
-      rgba[i * 4] = r;
-      rgba[i * 4 + 1] = g;
-      rgba[i * 4 + 2] = b;
-      rgba[i * 4 + 3] = a;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        const r = rgbBuf[i * 3];
+        const g = rgbBuf[i * 3 + 1];
+        const b = rgbBuf[i * 3 + 2];
+        let a = 255;
+        if (bg[i]) {
+          a = 0;
+        } else {
+          // Soft 1px feather if adjacent to exterior background and dim
+          const nearBg =
+            (x > 0 && bg[i - 1]) ||
+            (x + 1 < w && bg[i + 1]) ||
+            (y > 0 && bg[i - w]) ||
+            (y + 1 < h && bg[i + w]);
+          if (nearBg) {
+            const mx = Math.max(r, g, b);
+            a = mx <= 14 ? 0 : mx >= 42 ? 255 : clampByte(((mx - 14) / 28) * 255);
+          }
+        }
+        rgba[i * 4] = r;
+        rgba[i * 4 + 1] = g;
+        rgba[i * 4 + 2] = b;
+        rgba[i * 4 + 3] = a;
+      }
     }
     await sharp(rgba, { raw: { width: w, height: h, channels: 4 } })
       .png({ compressionLevel: 9 })
@@ -167,8 +217,9 @@ async function processRegion(file, crop, size, stem, opts) {
     const height = Math.round(crop.h * H);
     pipe = pipe.extract({ left, top, width, height });
   }
+  const [rw, rh] = Array.isArray(size) ? size : [size, size];
   const { data, info } = await pipe
-    .resize(size, size, { fit: "fill", kernel: sharp.kernel.lanczos3 })
+    .resize(rw, rh, { fit: "fill", kernel: sharp.kernel.lanczos3 })
     .removeAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
@@ -189,6 +240,9 @@ async function main() {
   const fLacBrass = srcFile("ep2_lacquer_brass_");
   const fLotusHi = srcFile("ep2_lotus_botanical_hi_");
   const fMeritPkg = srcFile("ep2_merit_packaging_atlas_");
+  const fCoffinScary = srcFile("ep2_coffin_white_scary_");
+  const fMarigoldSheet = srcFile("ep2_marigold_jasmine_flowers_");
+  const fCoffinArt = srcFile("ep2_poster_coffin_art_jpg_");
 
   // 1-3: Coffin Shop Heroes
   await processRegion(fRose, null, 1024, "coffin_rosewood_kbach", {
@@ -369,6 +423,71 @@ async function main() {
       baseRough: 0.76,
       roughVar: 0.14,
       goldMetallic: true,
+    },
+  );
+
+  // 25: Redesigned scary weathered bone-ivory & tarnished gold Khmer white coffin panel (16:9)
+  await processRegion(fCoffinScary, null, [1024, 576], "coffin_white_scary", {
+    normalStrength: 3.8,
+    baseRough: 0.58,
+    roughVar: 0.24,
+    goldMetallic: true,
+  });
+
+  // 26: Brand-new 1990s Khmer folk Meru cremation pavilion painting for Coffin Shop workshop (3:4)
+  await processRegion(fCoffinArt, null, [768, 1024], "coffin_workshop_art", {
+    normalStrength: 1.9,
+    baseRough: 0.82,
+    roughVar: 0.14,
+  });
+
+  // 27-30: Real 3D Macro Alpha-Cutout Marigold Blooms, White Jasmine Cluster & Serrated Marigold Leaves
+  await processRegion(
+    fMarigoldSheet,
+    { x: 0.04, y: 0.04, w: 0.42, h: 0.42 },
+    512,
+    "marigold_bloom_a",
+    {
+      normalStrength: 3.2,
+      baseRough: 0.62,
+      roughVar: 0.18,
+      alphaCutout: true,
+    },
+  );
+  await processRegion(
+    fMarigoldSheet,
+    { x: 0.54, y: 0.04, w: 0.42, h: 0.42 },
+    512,
+    "marigold_bloom_b",
+    {
+      normalStrength: 3.2,
+      baseRough: 0.62,
+      roughVar: 0.18,
+      alphaCutout: true,
+    },
+  );
+  await processRegion(
+    fMarigoldSheet,
+    { x: 0.04, y: 0.53, w: 0.42, h: 0.42 },
+    512,
+    "jasmine_cluster",
+    {
+      normalStrength: 2.8,
+      baseRough: 0.54,
+      roughVar: 0.16,
+      alphaCutout: true,
+    },
+  );
+  await processRegion(
+    fMarigoldSheet,
+    { x: 0.52, y: 0.52, w: 0.46, h: 0.46 },
+    512,
+    "marigold_leaf",
+    {
+      normalStrength: 3.0,
+      baseRough: 0.56,
+      roughVar: 0.16,
+      alphaCutout: true,
     },
   );
 

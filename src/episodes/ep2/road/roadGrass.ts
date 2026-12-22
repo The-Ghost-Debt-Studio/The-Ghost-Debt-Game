@@ -306,12 +306,12 @@ export class RoadGrass {
         const gz = z + (rand() - 0.5) * step;
         const patch = Math.sin(gz * 0.29 + 1.1) * Math.cos(gz * 0.14 - 0.3);
         if (patch > 0.05) {
-          pushClump(lowClumps, x, gz, 0.52 + rand() * 0.28, 0.28 + rand() * 0.2, 0.22);
+          pushClump(lowClumps, x, gz, 0.48 + rand() * 0.22, 0.44 + rand() * 0.24, 0.22);
         }
       }
 
       for (const side of [-1, 1] as const) {
-        // Dense inner low verge carpet hugging the red laterite shoulder (d = 2.86..4.15 m)
+        // Dense natural ankle-height creeping grass hugging the red laterite shoulder (d = 2.86..4.15 m)
         const innerCount = low ? 1 : 2;
         for (let k = 0; k < innerCount; k++) {
           const lat = side * (2.86 + rand() * 1.32);
@@ -325,13 +325,13 @@ export class RoadGrass {
             lowClumps,
             x,
             gz,
-            (0.92 + edge * 0.46) * (0.86 + rand() * 0.36),
-            (0.62 + edge * 0.46) * (0.84 + rand() * 0.4),
+            (0.62 + edge * 0.24) * (0.85 + rand() * 0.3),
+            (0.58 + edge * 0.32) * (0.82 + rand() * 0.34),
             0.12,
           );
         }
 
-        // Lush tall tropical grass & undergrowth carpet across bank & forest rim (d = 3.55..9.2 m)
+        // Natural rural roadside meadow grass across bank & forest rim (d = 3.55..9.2 m; ~0.22..0.42 m tall)
         const outerCount = low ? 2 : 3;
         for (let k = 0; k < outerCount; k++) {
           const lat = side * (3.55 + rand() * 5.65);
@@ -342,14 +342,14 @@ export class RoadGrass {
           const padMargin = d < 5.2 ? 0.65 : 0.9;
           if (!clearPad(x, gz, padMargin) || pathDistance(x, gz, ROAD_PATH) < 1.0) continue;
           const bank = Math.min(1, Math.max(0, (d - 3.45) / 2.4));
-          const useLow = rand() < 0.36;
+          const useLow = rand() < 0.48;
           if (useLow) {
             pushClump(
               lowClumps,
               x,
               gz,
-              (1.08 + bank * 0.48) * (0.86 + rand() * 0.38),
-              (0.84 + bank * 0.46) * (0.84 + rand() * 0.42),
+              (0.7 + bank * 0.26) * (0.84 + rand() * 0.32),
+              (0.72 + bank * 0.3) * (0.82 + rand() * 0.34),
               0.08,
             );
           } else {
@@ -357,8 +357,8 @@ export class RoadGrass {
               tallClumps,
               x,
               gz,
-              (0.98 + bank * 0.48) * (0.86 + rand() * 0.38),
-              (0.76 + bank * 0.6) * (0.82 + rand() * 0.48),
+              (0.62 + bank * 0.26) * (0.84 + rand() * 0.3),
+              (0.62 + bank * 0.36) * (0.82 + rand() * 0.34),
               0,
             );
           }
@@ -366,7 +366,7 @@ export class RoadGrass {
       }
     }
 
-    // 2. Dense tall wild grass framing the dark forest footpath to the pagoda's back gate
+    // 2. Natural wild meadow grass framing the dark forest footpath to the pagoda's back gate
     for (let z = -35.5; z <= -4.5; z += step * 0.85) {
       for (let x = -28.0; x <= -8.0; x += step * 0.85) {
         const px = x + (rand() - 0.5) * step * 0.85;
@@ -375,19 +375,19 @@ export class RoadGrass {
         if (pd < 0.95 || pd > 4.4) continue;
         if (Math.abs(roadOffset(px, pz)) < 4.5 || !clearPad(px, pz, 0.9)) continue;
         if (rand() > 0.72) continue;
-        const bucket = rand() < 0.4 ? lowClumps : tallClumps;
-        pushClump(bucket, px, pz, 0.85 + rand() * 0.45, 0.68 + rand() * 0.6);
+        const bucket = rand() < 0.5 ? lowClumps : tallClumps;
+        pushClump(bucket, px, pz, 0.62 + rand() * 0.28, 0.58 + rand() * 0.36);
       }
     }
 
-    // 3. Thick marsh grass / reeds along the stream gully banks either side of the bridge
+    // 3. Natural marsh grass / low sedge along the stream gully banks either side of the bridge
     for (let x = -18; x <= 18; x += step * 0.8) {
       if (Math.abs(x) < 4.5) continue;
       for (const sz of [-1, 1] as const) {
         const px = x + (rand() - 0.5) * step;
         const pz = 40.2 + sz * (1.7 + rand() * 3.0);
         if (rand() > 0.82) continue;
-        pushClump(tallClumps, px, pz, 0.9 + rand() * 0.45, 0.82 + rand() * 0.68);
+        pushClump(tallClumps, px, pz, 0.68 + rand() * 0.28, 0.74 + rand() * 0.42);
       }
     }
 
@@ -404,8 +404,26 @@ export class RoadGrass {
     new FoliageWind(farMat, wind, "grass", true);
     this.materials.push(farMat);
 
-    const farTallShape = grassClumpData(seededRandom(624802), low ? 10 : 14, 3);
-    const farLowShape = grassClumpData(seededRandom(624803), low ? 8 : 12, 3);
+    const scaleVertexData = (vd: ReturnType<typeof grassClumpData>, sx: number, sy: number) => {
+      if (vd.positions) {
+        for (let i = 0; i < vd.positions.length; i += 3) {
+          vd.positions[i] *= sx;
+          vd.positions[i + 1] *= sy;
+          vd.positions[i + 2] *= sx;
+        }
+      }
+      return vd;
+    };
+    const farTallShape = scaleVertexData(
+      grassClumpData(seededRandom(624802), low ? 10 : 14, 3),
+      0.58,
+      0.4,
+    );
+    const farLowShape = scaleVertexData(
+      grassClumpData(seededRandom(624803), low ? 8 : 12, 3),
+      0.52,
+      0.22,
+    );
 
     const buildLayer = (
       tag: string,

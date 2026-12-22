@@ -35,7 +35,7 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
     id: "ep1-studio",
     label: t("pack.studio"),
     assets: [
-      { path: "assets/ep1/ep1_area_studio.glb", bytes: 44_860_000 },
+      { path: "assets/ep1/ep1_area_studio.glb", bytes: 43_154_620 },
       { path: "assets/ep1/studio_lightmap.ktx2", bytes: 5_480_000 },
       { path: "assets/ep1/white_ghost.glb", bytes: 21_990_000 },
       { path: "assets/ep1/wardrobe_sora.glb", bytes: 2_240_000 },
@@ -78,9 +78,9 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
     id: "ep2",
     label: t("episode.2"),
     assets: [
-      { path: "assets/ep2/ep2_area_road.glb", bytes: 113_273_648 },
-      { path: "assets/ep2/ep2_area_pagoda.glb", bytes: 91_835_000 },
-      { path: "assets/ep2/ep2_area_vault.glb", bytes: 66_083_880 },
+      { path: "assets/ep2/ep2_area_road.glb", bytes: 112_227_396 },
+      { path: "assets/ep2/ep2_area_pagoda.glb", bytes: 91_671_332 },
+      { path: "assets/ep2/ep2_area_vault.glb", bytes: 66_084_204 },
       { path: "assets/ep2/ep2_cinematics.glb", bytes: 13_235_000 },
       { path: "assets/ep2/chea_hand.mesh", bytes: 6_490_000 },
     ],

@@ -812,9 +812,9 @@ def understory():
     swapped_2k = VN.use_2k_maps()
     print(f"[ep2_area_road] upgraded {swapped_2k} Poly Haven plant/grass/bark maps to 2K", flush=True)
 
-    # Export TWO 2K photogrammetry grass clump templates for runtime `RoadGrass` thin-instancing!
-    _build_grass_template("tpl_ep2_grass_tall", grass_m1, 0.94, (-60.0, -60.0, -60.0), 624810)
-    _build_grass_template("tpl_ep2_grass_low", grass_m2, 0.50, (-64.0, -60.0, -60.0), 624811)
+    # Export TWO natural-scale 2K photogrammetry grass clump templates for runtime `RoadGrass` thin-instancing!
+    _build_grass_template("tpl_ep2_grass_tall", grass_m1, 0.38, (-60.0, -60.0, -60.0), 624810)
+    _build_grass_template("tpl_ep2_grass_low", grass_m2, 0.21, (-64.0, -60.0, -60.0), 624811)
 
     counts = {"under": 0, "litter": 0}
     for _ in range(56000):
@@ -829,7 +829,7 @@ def understory():
             continue
         kind = str(rng.choice(["fern", "fern", "fern", "shrub", "anthurium", "calathea", "nettle", "weed", "fern"]))
         src = under[kind][int(rng.integers(len(under[kind])))]
-        o = VN.put(AREA, src, x, z, ground, rng.uniform(0, math.tau), rng.uniform(0.90, 1.62))
+        o = VN.put(AREA, src, x, z, ground, rng.uniform(0, math.tau), rng.uniform(0.62, 1.04))
         o.name = f"undergrowth_{kind}_{counts['under']}"
         counts["under"] += 1
     # Forest-floor stumps/logs/bark kept strictly deep inside the jungle (lat >= 9.5 m, ZERO near road!)
@@ -865,14 +865,14 @@ def understory():
             continue
         if seg_dist(x, z, (-3.6, OT.ZC), (-2.4, OT.ZC)) < 1.8:
             continue
-        # Lower creeping grass right against the red laterite shoulder; tall lush clumps farther out!
+        # Natural ankle-height creeping grass right against the red laterite shoulder; knee-low tufts farther out!
         if dd < 3.85:
             pool = low_grass
-            sc = float(rng.uniform(0.75, 1.25))
+            sc = float(rng.uniform(0.34, 0.54))
         else:
             pool = tall_grass
-            sc = float(rng.uniform(0.95, 1.65))
-        VN.put(AREA, pool[int(rng.integers(len(pool)))], x, z, ground, rng.uniform(0, math.tau), sc, sink=0.025)
+            sc = float(rng.uniform(0.46, 0.72))
+        VN.put(AREA, pool[int(rng.integers(len(pool)))], x, z, ground, rng.uniform(0, math.tau), sc, sink=0.022)
         n += 1
     counts["grass"] = n
 
@@ -894,7 +894,7 @@ def understory():
             if seg_dist(x, z, (-3.6, OT.ZC), (-2.4, OT.ZC)) < 2.0:
                 continue
             VN.put(AREA, wild_herbs[int(rng.integers(len(wild_herbs)))], x, z, ground,
-                   rng.uniform(0, math.tau), rng.uniform(0.95, 1.55), sink=0.02)
+                   rng.uniform(0, math.tau), rng.uniform(0.46, 0.76), sink=0.015)
             herbs += 1
     counts["herbs"] = herbs
     return counts

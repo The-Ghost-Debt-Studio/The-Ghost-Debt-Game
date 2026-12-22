@@ -240,7 +240,7 @@ PH_DETAIL = {"bananas": 2600, "wooden_table_02": 3200, "wooden_stool_01": 2400, 
              "tea_set_01": 3000, "wooden_ladder_02": 1600}
 # (The water jar scan is broken past welding, 1800 loose pieces: rain_jar models it instead.)
 SCAN_DETAIL = {"rice_sack": 3500, "basket_deep": 4000, "clay_stove": 3500, "kettle": 2500,
-               "cooking_pot": 2500, "broom": 2500, "jar_handles": 3500, "basket_round": 3500, "winnowing_tray": 3000}
+               "cooking_pot": 2500, "jar_handles": 3500, "basket_round": 3500, "winnowing_tray": 3000}
 
 
 def upgrade_props(coll):

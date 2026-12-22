@@ -396,7 +396,6 @@ def under_house(x0, x1, z0, z1, g, rng):
     collider("house_rice_sacks", AREA, -15.6, -14.4, -3.15, -2.25, g, g + 0.55, "dirt")
     put_scan("basket_round", -15.35, -1.6, g, 0.0, 0.24, "house_basket")
     put_scan("winnowing_tray", -15.2, -0.75, g, 0.0, None, "house_winnowing_tray")
-    put_scan("broom", -11.3, 1.6, g, 0.6, None, "house_broom")
     # A bamboo platform bed (kre) to sit on in the heat, and a krama left on it.
     bx0, bx1, bz0, bz1, by = -14.05, -12.9, -1.25, -0.25, g + 0.42
     for px in (bx0 + 0.05, bx1 - 0.05):

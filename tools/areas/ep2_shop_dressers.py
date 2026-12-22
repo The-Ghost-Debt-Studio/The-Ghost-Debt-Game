@@ -160,6 +160,14 @@ def _ensure_ep2_mats(K):
     _pbr_mat(K, "pbr_merit_tea", "merit_tea_box", explicit_uv=True, smooth=False, normal_strength=0.95)
     _pbr_mat(K, "pbr_merit_milk", "merit_milk_label", explicit_uv=True, smooth=True, normal_strength=0.85)
     _pbr_mat(K, "pbr_merit_incense", "merit_incense_box", explicit_uv=True, smooth=False, normal_strength=0.95)
+    # 25-30: Redesigned scary weathered bone-ivory coffin, brand-new Khmer Meru workshop art,
+    # and real 3D macro alpha-cutout marigold blooms, white jasmine clusters & serrated leaves!
+    _pbr_mat(K, "pbr_coffin_white_scary", "coffin_white_scary", explicit_uv=True, smooth=False, normal_strength=1.20)
+    _pbr_mat(K, "pbr_coffin_workshop_art", "coffin_workshop_art", explicit_uv=True, smooth=False, normal_strength=0.85)
+    _pbr_mat(K, "pbr_marigold_a", "marigold_bloom_a", explicit_uv=True, alpha_cutout=True, double_sided=True, smooth=True, normal_strength=1.15)
+    _pbr_mat(K, "pbr_marigold_b", "marigold_bloom_b", explicit_uv=True, alpha_cutout=True, double_sided=True, smooth=True, normal_strength=1.15)
+    _pbr_mat(K, "pbr_jasmine", "jasmine_cluster", explicit_uv=True, alpha_cutout=True, double_sided=True, smooth=True, normal_strength=1.05)
+    _pbr_mat(K, "pbr_marigold_leaf", "marigold_leaf", explicit_uv=True, alpha_cutout=True, double_sided=True, smooth=True, normal_strength=1.10)
     # World-UV tileable organic & craft PBR materials
     _pbr_mat(K, "pbr_sandalwood", "sandalwood_paste", tile=0.14, explicit_uv=False, smooth=True)
     _pbr_mat(K, "pbr_rattan", "rattan_weave", tile=0.20, explicit_uv=False, smooth=True)
@@ -179,10 +187,8 @@ def _ensure_ep2_mats(K):
         c_mat = image_material("M_ep2_road_croc_flag", os.path.join(ep1_tex, "T_ep1_flag_crocodile_old_BC.png"), rough=0.88)
     K.G["croc_flag"] = c_mat
 
-    t_mat = bpy.data.materials.get("M_ep2_road_khmer_tribute")
-    if t_mat is None:
-        t_mat = image_material("M_ep2_road_khmer_tribute", os.path.join(ep1_tex, "T_ep1_funeral_banner_mara_BC.png"), rough=0.82)
-    K.G["khmer_tribute"] = t_mat
+    # Use brand-new Khmer Meru folk painting for Coffin Shop workshop (ZERO Episode 1 Mara banner reuse!)
+    K.G["khmer_tribute"] = K.G["pbr_coffin_workshop_art"]
 
     bam_mat = bpy.data.materials.get("M_ep2_road_bamboo_real")
     if bam_mat is None:
@@ -200,6 +206,7 @@ def _ensure_ep2_mats(K):
 
     # Minimal tiny accent materials (only for 2mm wicks, ash, soaking water, tin chimes, calyx sepals, glowing embers)
     get_plain("coffin_gold", "M_ep2_road_coffin_gold", (0.64, 0.46, 0.14), rough=0.32, metal=0.82)
+    get_plain("coffin_void", "M_ep2_road_coffin_void", (0.012, 0.010, 0.009), rough=0.96)
     get_plain("wick_dark", "M_ep2_road_wick_dark", (0.08, 0.07, 0.06), rough=0.92)
     get_plain("ash_bed", "M_ep2_road_ash_bed", (0.36, 0.34, 0.32), rough=0.96)
     get_plain("stem_green", "M_ep2_road_stem_green", (0.11, 0.24, 0.08), rough=0.62)
@@ -537,13 +544,36 @@ def _uv_stem_tube(bm, M, pts, r0, r1, segs=7, v_tile=0.14):
 # ================================================================== BESPOKE EPISODE 2 HERO PROPS
 
 
-def _ritual_box(K, M, w, d, h, cell_idx):
-    """UV-mapped 2K Khmer ritual incense/candle carton from `atlas_ritual_packs_bc.webp`."""
+def _ritual_box(K, M, w, d, h, cell_idx, vary=True):
+    """Photorealistic vintage 1990s Cambodian incense/candle/joss carton from `atlas_ritual_packs`:
+      - Front (`+X`) & Back (`-X`) map the full crisp branded product label cleanly
+      - Narrow flanks (`-Y`, `+Y`) map ONLY the ornate Khmer gold-foil border edge (zero squashed text!)
+      - Top (`+Z`) & Bottom (`-Z`) map clean decorative cardboard margin + a 3D folded top tuck-lid flap
+      - Natural retail dimension variation per product type so shelves read as real Cambodian stock!
+    """
+    if vary:
+        # Authentic proportions per product SKU (incense cartons slim & tall, beeswax wider, joss squat, tea medium)
+        sku_scale = (
+            (0.92, 0.72, 1.08),  # 0: Angkor Sandalwood Incense
+            (0.90, 0.70, 1.06),  # 1: Neak Meas Golden Temple Incense
+            (0.92, 0.72, 1.04),  # 2: Preah Chhouk Lotus Incense
+            (1.02, 0.88, 0.94),  # 3: Pure Khmer Beeswax Candles
+            (1.04, 0.96, 0.82),  # 4: Gold Foil Joss Paper
+            (1.04, 0.96, 0.82),  # 5: Silver Foil Joss Paper
+            (0.98, 0.92, 0.90),  # 6: Lotus Pagoda Tea
+            (1.06, 0.98, 1.02),  # 7: Khmer Funeral Shroud Set
+        )[cell_idx % 8]
+        w = w * sku_scale[0]
+        d = d * sku_scale[1]
+        h = h * sku_scale[2]
+
     bm = K["ritual_packs"]
     col = cell_idx % 4
     row = cell_idx // 4
-    u0, u1 = col * 0.25 + 0.008, (col + 1) * 0.25 - 0.008
-    v1, v0 = 1.0 - row * 0.5 - 0.008, 1.0 - (row + 1) * 0.5 + 0.008
+    u0, u1 = col * 0.25 + 0.003, (col + 1) * 0.25 - 0.003
+    v1, v0 = 1.0 - row * 0.5 - 0.003, 1.0 - (row + 1) * 0.5 + 0.003
+    du = u1 - u0
+    dv = v1 - v0
     hx, hy = d * 0.5, w * 0.5
     pts = [
         (-hx, -hy, 0.0), (hx, -hy, 0.0), (hx, hy, 0.0), (-hx, hy, 0.0),
@@ -551,17 +581,37 @@ def _ritual_box(K, M, w, d, h, cell_idx):
     ]
     vs = [bm.verts.new(M @ Vector(p)) for p in pts]
     uv = bm.loops.layers.uv.verify()
-    quads = (
-        (1, 2, 6, 5), (3, 0, 4, 7), (0, 1, 5, 4), (2, 3, 7, 6), (4, 5, 6, 7), (3, 2, 1, 0),
+    face_specs = (
+        # +X front & -X back: crisp full branded artwork
+        ((1, 2, 6, 5), ((u0, v0), (u1, v0), (u1, v1), (u0, v1))),
+        ((3, 0, 4, 7), ((u0, v0), (u1, v0), (u1, v1), (u0, v1))),
+        # -Y & +Y narrow flanks: ornate gold-foil border strips (ZERO squashed text!)
+        ((0, 1, 5, 4), ((u0, v0), (u0 + 0.14 * du, v0), (u0 + 0.14 * du, v1), (u0, v1))),
+        ((2, 3, 7, 6), ((u1 - 0.14 * du, v0), (u1, v0), (u1, v1), (u1 - 0.14 * du, v1))),
+        # +Z top & -Z bottom: clean top cardboard border band
+        ((4, 5, 6, 7), ((u0 + 0.14 * du, v1 - 0.09 * dv), (u1 - 0.14 * du, v1 - 0.09 * dv),
+                        (u1 - 0.14 * du, v1), (u0 + 0.14 * du, v1))),
+        ((3, 2, 1, 0), ((u0 + 0.14 * du, v0), (u1 - 0.14 * du, v0),
+                        (u1 - 0.14 * du, v0 + 0.09 * dv), (u0 + 0.14 * du, v0 + 0.09 * dv))),
     )
-    uvs = ((u0, v0), (u1, v0), (u1, v1), (u0, v1))
-    for q in quads:
+    for q, uvs in face_specs:
         try:
             f = bm.faces.new([vs[i] for i in q])
             for lp, tc in zip(f.loops, uvs):
                 lp[uv].uv = tc
         except ValueError:
             pass
+    # Raised 2.2mm die-cut cardboard tuck-lid top flap so every box silhouette feels physically crafted
+    _uv_quad(
+        bm,
+        M,
+        (-hx * 0.93, -hy * 0.95, h + 0.0022),
+        (hx * 0.93, -hy * 0.95, h + 0.0022),
+        (hx * 0.93, hy * 0.95, h + 0.0022),
+        (-hx * 0.93, hy * 0.95, h + 0.0022),
+        uvs=((u0 + 0.14 * du, v1 - 0.09 * dv), (u1 - 0.14 * du, v1 - 0.09 * dv),
+             (u1 - 0.14 * du, v1), (u0 + 0.14 * du, v1)),
+    )
 
 
 def _teak_trestles(K, cx, cy, z_floor=ZI, h=0.54):
@@ -626,17 +676,8 @@ def _khmer_rosewood_coffin(K, M, lid_ajar=True):
     _uv_box(bm_r, L, (0.0, 0.0, 0.110), (0.56, 1.88, 0.072), u_scale=1.0, v_scale=0.35, bevel=0.007)
     G.boxm(K["coffin_gold"], L, (0.0, 0.0, 0.150), (0.48, 1.78, 0.012), bevel=0.003)
     _uv_box(bm_r, L, (0.0, 0.0, 0.178), (0.40, 1.66, 0.046), u_scale=1.0, v_scale=0.25, bevel=0.006)
-    # Central bronze lotus ridge crest
+    # Central bronze lotus ridge crest (clean rosewood coffin lid — NO clipping orange flower tube!)
     G.boxm(K["pbr_bronze"], L, (0.0, 0.0, 0.208), (0.055, 1.54, 0.018), bevel=0.004)
-
-    # Fresh ruffled marigold & jasmine funeral garland draped gracefully across the lid!
-    if lid_ajar:
-        g_pts = [
-            (0.32, -0.52, 0.02), (0.33, -0.34, 0.09), (0.24, -0.14, 0.17),
-            (0.04, 0.08, 0.215), (-0.18, 0.28, 0.165), (-0.30, 0.44, 0.08), (-0.31, 0.56, -0.02),
-        ]
-        _uv_tube(K["pbr_marigold_jasmine"], L, g_pts, lambda t, i: 0.032 + 0.006 * math.sin(i * 2.1),
-                 segs=10, u_tile=0.14)
 
 
 def _shop_ledger(K, M):
@@ -666,92 +707,143 @@ def _wooden_tray(K, M, w=0.38, d=0.32, h=0.036):
 
 
 def _khmer_ivory_coffin(K, M):
-    """Brand-new Episode 2 Khmer Ivory & Gold Royal Cremation Coffin (`មឈូសមាសស`):
-      - Flared Cambodian pagoda casket with aged warm ivory-cream plaster/lacquer side fields
-        framed by recessed dark rosewood & carved gilded `kbach` frieze strips (zero busy zigzag!)
-      - Sculpted 3D antique-bronze diamond lotus medallions & drop handles along both flanks
-      - Stepped ivory-and-gilt pagoda roof lid crowned with 5 turned bronze Khmer roof spires!
+    """Redesigned Eerie, Hyper-Detailed Aged White Khmer Cremation Coffin (`មឈូសមាសស`):
+      - Flared Cambodian pagoda casket with 1024 `pbr_coffin_white_scary` panels (crazed, peeling
+        bone-ivory lacquer exposing dark damp wood beneath, tarnished oxidized-gold Khmer `kbach`
+        scrollwork border & central gilded lotus medallion, soot & monsoon streaks!)
+      - Mitered dark-teak outer framing, fluted corner pilasters, forged rusted iron corner brackets,
+        and sculpted hammered-bronze backplates & drop-bail carrying handles
+      - Real shadowed hollow interior (`coffin_void`) with wrinkled pale burial shroud peeking out
+        where the heavy 3-tier bone-ivory & oxidized-bronze spire lid sits eerily slightly ajar!
     """
-    G.boxm(K["coffin_wood"], M, (0.0, 0.0, 0.032), (0.64, 2.00, 0.064), bevel=0.008)
-    G.boxm(K["coffin_gold"], M, (0.0, 0.0, 0.070), (0.60, 1.96, 0.016), bevel=0.003)
+    # 1. Heavy dark weathered hardwood base plinth & oxidized bronze skirt molding
+    G.boxm(K["coffin_wood"], M, (0.0, 0.0, 0.032), (0.64, 2.02, 0.064), bevel=0.008)
+    G.boxm(K["pbr_bronze"], M, (0.0, 0.0, 0.070), (0.60, 1.98, 0.016), bevel=0.003)
 
     z0, z1 = 0.078, 0.515
     bx0, by0 = 0.268, 0.935
     bx1, by1 = 0.335, 1.015
-    # Warm crazed antique ivory flared casket hull (crisp matte lacquer plaster, world-UV projected!)
-    bm_f = K["coffin_ivory_field"]
-    for quad_pts in (
-        ((bx0, -by0, z0), (bx0, by0, z0), (bx1, by1, z1), (bx1, -by1, z1)),
-        ((-bx0, by0, z0), (-bx0, -by0, z0), (-bx1, -by1, z1), (-bx1, by1, z1)),
-        ((-bx0, -by0, z0), (bx0, -by0, z0), (bx1, -by1, z1), (-bx1, -by1, z1)),
-        ((bx0, by0, z0), (-bx0, by0, z0), (-bx1, by1, z1), (bx1, by1, z1)),
-    ):
-        bm_f.faces.new([bm_f.verts.new(M @ Vector(p)) for p in quad_pts])
+    bm_sc = K["pbr_coffin_white_scary"]
+    # Four flared outer faces wrapped cleanly in 16:9 crazed peeling bone-ivory & tarnished gold kbach!
+    _uv_quad(bm_sc, M, (bx0, -by0, z0), (bx0, by0, z0), (bx1, by1, z1), (bx1, -by1, z1),
+             ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)))
+    _uv_quad(bm_sc, M, (-bx0, by0, z0), (-bx0, -by0, z0), (-bx1, -by1, z1), (-bx1, by1, z1),
+             ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)))
+    _uv_quad(bm_sc, M, (-bx0, -by0, z0), (bx0, -by0, z0), (bx1, -by1, z1), (-bx1, -by1, z1),
+             ((0.18, 0.0), (0.82, 0.0), (0.82, 1.0), (0.18, 1.0)))
+    _uv_quad(bm_sc, M, (bx0, by0, z0), (-bx0, by0, z0), (-bx1, by1, z1), (bx1, by1, z1),
+             ((0.18, 0.0), (0.82, 0.0), (0.82, 1.0), (0.18, 1.0)))
 
-    # Carved rosewood & gilded Khmer `kbach` upper/lower ornamental frieze bands along the flared walls!
-    bm_r = K["pbr_coffin_rosewood"]
+    # Dark shadowed hollow interior cavity + draped white burial shroud fold visible through ajar gap!
+    G.boxm(K["coffin_void"], M, (0.0, 0.0, 0.430), (0.56, 1.88, 0.14), bevel=0.004)
+    G.boxm(K["shroud_linen"], M @ T(0.14, 0.18, 0.495, yaw=0.14, tilt=(0.08, -0.05)), (0.0, 0.0, 0.0),
+           (0.24, 0.88, 0.024), bevel=0.008)
+    # Dark weathered hardwood rim frame (hollow around the opening!)
+    for sy in (-0.98, 0.98):
+        G.boxm(K["coffin_wood"], M, (0.0, sy, 0.518), (0.69, 0.072, 0.036), bevel=0.006)
+    for sx in (-0.318, 0.318):
+        G.boxm(K["coffin_wood"], M, (sx, 0.0, 0.518), (0.068, 2.05, 0.036), bevel=0.006)
+        G.boxm(K["pbr_bronze"], M, (sx * 1.08, 0.0, 0.494), (0.012, 2.04, 0.014), bevel=0.003)
+
+    # Fluted dark-wood corner pilasters, rusted iron corner clasps & heavy hammered-bronze carrying handles
     for sx in (-1, 1):
-        # Upper carved gilded frieze band just under cornice
-        f0 = 0.78
-        x_lo = bx0 + (bx1 - bx0) * f0 + 0.005
-        y_lo = by0 + (by1 - by0) * f0
-        x_hi = bx1 + 0.005
-        y_hi = by1
-        zf0, zf1 = z0 + (z1 - z0) * f0, z1 - 0.012
-        if sx > 0:
-            _uv_quad(bm_r, M, (x_lo, -y_lo, zf0), (x_lo, y_lo, zf0), (x_hi, y_hi, zf1), (x_hi, -y_hi, zf1),
-                     ((0.0, 0.0), (1.0, 0.0), (1.0, 0.30), (0.0, 0.30)))
-        else:
-            _uv_quad(bm_r, M, (-x_lo, y_lo, zf0), (-x_lo, -y_lo, zf0), (-x_hi, -y_hi, zf1), (-x_hi, y_hi, zf1),
-                     ((0.0, 0.0), (1.0, 0.0), (1.0, 0.30), (0.0, 0.30)))
-        # Gilded lower trim bead + corner colonnettes
-        G.boxm(K["coffin_gold"], M, (sx * (bx0 + 0.012), 0.0, z0 + 0.025), (0.016, 1.90, 0.022), bevel=0.003)
         for sy in (-1, 1):
-            G.cylm(K["coffin_gold"], M, (sx * (bx0 + 0.006), sy * (by0 + 0.006), z0),
-                   (sx * (bx1 + 0.008), sy * (by1 + 0.008), z1), 0.019, segs=8)
-        # 3 sculpted 3D Khmer gilded diamond lotus medallions + hammered-bronze drop handles per flank!
-        for my in (-0.58, 0.0, 0.58):
-            mx = sx * ((bx0 + bx1) * 0.5 + 0.008)
-            G.boxm(K["coffin_gold"], M @ T(mx, my, 0.285, tilt=(math.pi * 0.25, 0.0)),
-                   (0.0, 0.0, 0.0), (0.016, 0.135, 0.135), bevel=0.004)
-            G.boxm(K["pbr_bronze"], M @ T(mx + sx * 0.008, my, 0.285, tilt=(math.pi * 0.25, 0.0)),
-                   (0.0, 0.0, 0.0), (0.014, 0.088, 0.088), bevel=0.003)
-            if my != 0.0:
-                G.torus(K["pbr_bronze"], M, (mx + sx * 0.022, my, 0.268), (1.0, 0.0, 0.0), 0.032, 0.006, n=16, m=6)
+            p0 = (sx * (bx0 + 0.008), sy * (by0 + 0.008), z0)
+            p1 = (sx * (bx1 + 0.010), sy * (by1 + 0.010), z1)
+            G.cylm(K["coffin_wood"], M, p0, p1, 0.026, segs=8)
+            # Oxidized bronze capital & base collars + forged iron corner clasp
+            G.cylm(K["pbr_bronze"], M, p0, (p0[0], p0[1], z0 + 0.032), 0.031, segs=8)
+            G.cylm(K["pbr_bronze"], M, (p1[0], p1[1], z1 - 0.032), p1, 0.031, segs=8)
+            G.boxm(K["brazier_iron"], M, (sx * (bx1 - 0.002), sy * (by1 - 0.002), z1 - 0.048),
+                   (0.052, 0.052, 0.022), bevel=0.003)
+        # 3 heavy forged bronze escutcheons & hanging drop-bail rings along each flank
+        for my in (-0.64, 0.0, 0.64):
+            mx = sx * ((bx0 + bx1) * 0.5 + 0.012)
+            G.boxm(K["pbr_bronze"], M, (mx, my, 0.285), (0.016, 0.095, 0.064), bevel=0.004)
+            G.torus(K["pbr_bronze"], M, (mx + sx * 0.018, my, 0.262), (1.0, 0.0, 0.0), 0.036, 0.007, n=16, m=6)
 
-    # Stepped Khmer ivory & gilt pagoda cremation lid
-    L = M @ T(0.0, 0.0, 0.515)
-    G.boxm(K["coffin_ivory_field"], L, (0.0, 0.0, 0.036), (0.72, 2.08, 0.072), bevel=0.008)
-    G.boxm(K["coffin_gold"], L, (0.0, 0.0, 0.078), (0.64, 1.98, 0.016), bevel=0.003)
-    G.boxm(K["coffin_ivory_field"], L, (0.0, 0.0, 0.122), (0.54, 1.84, 0.074), bevel=0.008)
-    G.boxm(K["coffin_gold"], L, (0.0, 0.0, 0.164), (0.44, 1.72, 0.014), bevel=0.003)
-    G.boxm(K["coffin_wood"], L, (0.0, 0.0, 0.196), (0.34, 1.56, 0.052), bevel=0.007)
-    G.boxm(K["coffin_gold"], L, (0.0, 0.0, 0.228), (0.14, 1.46, 0.018), bevel=0.004)
-    for ky, kh in ((-0.62, 0.145), (-0.31, 0.165), (0.0, 0.205), (0.31, 0.165), (0.62, 0.145)):
+    # 3-tier weathered bone-ivory & oxidized bronze Khmer pagoda cremation lid — eerily slid slightly ajar!
+    L = M @ T(-0.052, 0.024, 0.534, yaw=-0.036)
+    _uv_box(bm_sc, L, (0.0, 0.0, 0.034), (0.72, 2.08, 0.068), u_scale=1.0, v_scale=0.22, bevel=0.007)
+    G.boxm(K["coffin_wood"], L, (0.0, 0.0, 0.072), (0.66, 2.00, 0.016), bevel=0.004)
+    G.boxm(K["pbr_bronze"], L, (0.0, 0.0, 0.084), (0.63, 1.97, 0.010), bevel=0.002)
+    _uv_box(bm_sc, L, (0.0, 0.0, 0.124), (0.54, 1.84, 0.072), u_scale=1.0, v_scale=0.30, bevel=0.007)
+    G.boxm(K["coffin_wood"], L, (0.0, 0.0, 0.164), (0.46, 1.74, 0.014), bevel=0.003)
+    _uv_box(bm_sc, L, (0.0, 0.0, 0.194), (0.36, 1.58, 0.048), u_scale=1.0, v_scale=0.24, bevel=0.006)
+    G.boxm(K["pbr_bronze"], L, (0.0, 0.0, 0.224), (0.14, 1.48, 0.018), bevel=0.004)
+    # 5 oxidized temple-bronze Khmer pagoda spires crowning the lid ridge
+    for ky, kh in ((-0.62, 0.145), (-0.31, 0.165), (0.0, 0.210), (0.31, 0.165), (0.62, 0.145)):
         G.lathe(
             K["pbr_bronze"],
-            [(0.0, 0.0), (0.032, 0.0), (0.034, 0.018), (0.022, 0.034), (0.026, 0.050),
-             (0.016, 0.078), (0.010, kh * 0.72), (0.003, kh), (0.0, kh + 0.006)],
-            L @ T(0.0, ky, 0.235),
+            [(0.0, 0.0), (0.034, 0.0), (0.036, 0.018), (0.022, 0.034), (0.028, 0.052),
+             (0.016, 0.080), (0.010, kh * 0.72), (0.003, kh), (0.0, kh + 0.006)],
+            L @ T(0.0, ky, 0.232),
             segs=14,
         )
 
 
+def _flower_disc_cup(bm, M, radius, cup_depth=0.008, segs=8):
+    """Gently cupped 3D botanical blossom disc with radial UVs (center raised/cupped for true 3D depth)."""
+    uv = bm.loops.layers.uv.verify()
+    v_ctr = bm.verts.new(M @ Vector((0.0, 0.0, cup_depth)))
+    ring = []
+    for k in range(segs):
+        a = k * math.tau / segs
+        pt = M @ Vector((math.cos(a) * radius, math.sin(a) * radius, -cup_depth * 0.35))
+        tc = (0.5 + 0.48 * math.cos(a), 0.5 + 0.48 * math.sin(a))
+        ring.append((bm.verts.new(pt), tc))
+    for k in range(segs):
+        kn = (k + 1) % segs
+        v1, t1 = ring[k]
+        v2, t2 = ring[kn]
+        try:
+            f = bm.faces.new([v_ctr, v1, v2])
+            for lp, tc in zip(f.loops, ((0.5, 0.5), t1, t2)):
+                lp[uv].uv = tc
+        except ValueError:
+            pass
+
+
+def _marigold_bloom_3d(K, M, radius=0.034, variant=0, with_leaf=False):
+    """Volumetric 3D photorealistic ruffled Cambodian marigold (`ផ្កាស្បៃរឿង`) built from 3 intersecting
+    cupped RGBA alpha-cutout macro blossom discs + optional serrated dark-green leaf rosette behind!"""
+    bm = K["pbr_marigold_a" if (variant % 2 == 0) else "pbr_marigold_b"]
+    _flower_disc_cup(bm, M, radius, cup_depth=radius * 0.26, segs=8)
+    _flower_disc_cup(bm, M @ Matrix.Rotation(1.06, 4, "X") @ Matrix.Rotation(0.7, 4, "Z"),
+                     radius * 0.88, cup_depth=radius * 0.16, segs=8)
+    _flower_disc_cup(bm, M @ Matrix.Rotation(1.06, 4, "Y") @ Matrix.Rotation(1.9, 4, "Z"),
+                     radius * 0.88, cup_depth=radius * 0.16, segs=8)
+    if with_leaf:
+        _flower_disc_cup(K["pbr_marigold_leaf"], M @ T(0.0, 0.0, -radius * 0.22, yaw=variant * 1.1),
+                         radius * 1.24, cup_depth=-radius * 0.12, segs=8)
+
+
+def _jasmine_cluster_3d(K, M, radius=0.026):
+    """Volumetric 3D photorealistic creamy-white Cambodian jasmine cluster (`ផ្កាម្លិះ`) from 2 crossed cupped cards."""
+    bm = K["pbr_jasmine"]
+    _flower_disc_cup(bm, M, radius, cup_depth=radius * 0.22, segs=8)
+    _flower_disc_cup(bm, M @ Matrix.Rotation(0.95, 4, "X") @ Matrix.Rotation(1.2, 4, "Z"),
+                     radius * 0.86, cup_depth=radius * 0.14, segs=8)
+
+
 def _botanical_funeral_wreath(K, M):
     """Brand-new Episode 2 2K Photorealistic Cambodian Funeral Wreath resting on bamboo easel:
-      - Sleek dark-green foliage core ring (`stem_green`) fully hidden inside 3D floral blooms
-      - Thick 3D sculpted ruffled `pbr_marigold_jasmine` outer garland torus giving genuine solid
-        depth from oblique side views, crowned front AND back with layered contoured 2K RGBA
-        cutout `pbr_wreath` chrysanthemum/marigold/jasmine/fern botanical discs
+      - Sleek dark-olive stem core ring (`calyx_olive`, fully hidden inside flowers)
+      - 16 real 3D multi-layered alpha-cutout marigold blooms (`pbr_marigold_a/b`), creamy white
+        jasmine clusters (`pbr_jasmine`) & serrated green leaves (`pbr_marigold_leaf`) ringing the rim
+      - Layered contoured 2K RGBA cutout `pbr_wreath` chrysanthemum/fern botanical discs front & back
       - Draped vermilion & gold Khmer blessing sash ribbons (`pbr_blessing_slip`) cascading below!
     """
-    # Solid volumetric ruffled flower torus core so side/oblique views read 100% lush flowers (zero exposed cardboard/rattan ring!)
-    ring_pts = [
-        (0.006, math.cos(k * math.tau / 24.0) * 0.30, math.sin(k * math.tau / 24.0) * 0.30)
-        for k in range(25)
-    ]
-    _uv_tube(K["pbr_marigold_jasmine"], M, ring_pts, lambda t, i: 0.056 + 0.010 * math.sin(i * 2.5),
-             segs=10, u_tile=0.14)
+    G.torus(K["calyx_olive"], M, (0.004, 0.0, 0.0), (1.0, 0.0, 0.0), 0.30, 0.024, n=24, m=6)
+    for k in range(18):
+        a = k * math.tau / 18.0
+        by, bz = math.cos(a) * 0.325, math.sin(a) * 0.325
+        # Face slightly outward along +X and radially around wreath rim
+        Bm = M @ T(0.030 + (k % 2) * 0.012, by, bz) @ Matrix.Rotation(math.pi * 0.5, 4, "Y") @ Matrix.Rotation(a, 4, "Z")
+        if k % 3 == 2:
+            _jasmine_cluster_3d(K, Bm, radius=0.044)
+        else:
+            _marigold_bloom_3d(K, Bm, radius=0.048, variant=k, with_leaf=(k % 2 == 0))
     # Contoured 3D botanical chrysanthemum/fern cutout discs fronting & backing the floral ring
     bm = K["pbr_wreath"]
     uv = bm.loops.layers.uv.verify()
@@ -911,48 +1003,142 @@ def _incense_bundle(K, M, h=0.33):
 
 
 def _spiral_incense_coil(K, M):
-    """True continuous 3D conical Archimedean spiral incense coil textured in granular
-    `pbr_sandalwood` paste, hung on braided red cord with `pbr_bronze` apex hanger and a crisp
-    UV-mapped `pbr_blessing_slip` Khmer script vermilion-and-gold blessing tag + silk tassel!"""
-    turns = 4.25
-    n_pts = 72
+    """Unmistakable dense 7.5-turn conical Cambodian temple spiral incense coil (`ធូបវិល`):
+      - Thick realistic granular `pbr_sandalwood` spiral rope tightly coiled into a compact temple bell
+      - Tarnished hammered-bronze 3-wire conical hanger & top suspension hook (`pbr_bronze`)
+      - Central braided crimson cord carrying a crisp UV-mapped `pbr_blessing_slip` Khmer blessing tag & tassel!
+    """
+    turns = 7.5
+    n_pts = 128
     pts = []
     for i in range(n_pts + 1):
         t = i / n_pts
         ang = t * turns * math.tau
-        rad = 0.016 + 0.128 * (t ** 0.92)
-        z = -0.135 - 0.145 * t
+        rad = 0.022 + 0.130 * (t ** 0.90)
+        z = -0.098 - 0.148 * t
         pts.append((math.cos(ang) * rad, math.sin(ang) * rad, z))
-    G.tube(K["pbr_sandalwood"], M, pts, 0.0048, segs=6)
-    G.cylm(K["thread_red"], M, (0.0, 0.0, 0.0), (0.0, 0.0, -0.49), 0.0022, segs=5)
-    G.cylm(K["pbr_bronze"], M, (-0.022, 0.0, -0.138), (0.022, 0.0, -0.138), 0.0022, segs=5)
-    G.sphere(K["pbr_bronze"], M, (0.0, 0.0, -0.135), 0.006, 8, 5)
-    # Crisp UV-mapped Khmer script vermilion-and-gold paper blessing slip (zero flat pink tag!)
-    _uv_box(K["pbr_blessing_slip"], M, (0.0, 0.0, -0.415), (0.003, 0.046, 0.112), u_scale=1.0, v_scale=1.0)
-    G.sphere(K["pbr_bronze"], M, (0.0, 0.0, -0.478), 0.0055, 8, 5)
-    G.cylm(K["thread_red"], M, (0.0, 0.0, -0.482), (0.0, 0.0, -0.530), 0.005, 0.0085, segs=6)
-
-
-def _candle_dipping_hoop(K, M):
-    """Suspended PBR bamboo candle-dipping hoop hanging from overhead rail with 10 freshly
-    dipped `pbr_beeswax_dipped` tapers curing vertically by their wicks."""
-    r_hoop = 0.21
-    z_hoop = -0.34
+    G.tube(K["pbr_sandalwood"], M, pts, 0.0066, segs=6)
+    # Top forged brass suspension ring & 3-wire conical spreader cradling the spiral bell
+    G.torus(K["pbr_bronze"], M, (0.0, 0.0, -0.012), (1.0, 0.0, 0.0), 0.014, 0.0028, n=12, m=4)
+    G.cylm(K["pbr_bronze"], M, (0.0, 0.0, -0.024), (0.0, 0.0, -0.098), 0.0026, segs=5)
+    G.sphere(K["pbr_bronze"], M, (0.0, 0.0, -0.098), 0.0075, 8, 5)
     for k in range(3):
-        a = k * math.tau / 3.0
-        G.cylm(K["thread_red"], M, (0.0, 0.0, 0.0), (math.cos(a) * r_hoop, math.sin(a) * r_hoop, z_hoop), 0.0024, segs=5)
-    G.torus(K["bamboo_easel"], M, (0.0, 0.0, z_hoop), (0.0, 0.0, 1.0), r_hoop, 0.009, n=24, m=6)
-    for k in range(10):
-        a = k * math.tau / 10.0
-        cx, cy = math.cos(a) * r_hoop, math.sin(a) * r_hoop
-        G.cylm(K["wick_dark"], M, (cx, cy, z_hoop), (cx, cy, z_hoop - 0.055), 0.0018, segs=4)
-        ch = 0.24 + (k % 3) * 0.025
-        _uv_lathe(
-            K["pbr_beeswax_dipped"],
-            [(0.0, 0.0), (0.011, 0.005), (0.013, ch * 0.72), (0.009, ch * 0.96), (0.0, ch)],
-            M @ T(cx, cy, z_hoop - 0.05 - ch),
-            segs=10,
-        )
+        a = k * math.tau / 3.0 + 0.3
+        G.cylm(K["pbr_bronze"], M, (0.0, 0.0, -0.098),
+               (math.cos(a) * 0.146, math.sin(a) * 0.146, -0.244), 0.0020, segs=4)
+    # Central braided red silk cord + crisp UV-mapped Khmer vermilion-and-gold blessing slip + tassel
+    G.cylm(K["thread_red"], M, (0.0, 0.0, -0.102), (0.0, 0.0, -0.455), 0.0022, segs=5)
+    _uv_box(K["pbr_blessing_slip"], M, (0.0, 0.0, -0.355), (0.0035, 0.048, 0.114), u_scale=1.0, v_scale=1.0)
+    G.sphere(K["pbr_bronze"], M, (0.0, 0.0, -0.420), 0.006, 8, 5)
+    G.cylm(K["thread_red"], M, (0.0, 0.0, -0.424), (0.0, 0.0, -0.482), 0.005, 0.009, segs=6)
+
+
+def _rattan_incense_canister(K, M, r=0.115, h=0.255):
+    """Grounded woven Cambodian rattan incense holder cylinder (`pbr_rattan`) with dark-teak foot,
+    solid interior floor (`z=0.020`) and braided rim so tall sandalwood bundles stand solidly inside."""
+    G.lathe(
+        K["pbr_rattan"],
+        [(0.0, 0.0), (r * 0.94, 0.0), (r, h * 0.88), (r * 1.05, h),
+         (r * 0.96, h), (r * 0.90, 0.022), (0.0, 0.020)],
+        M,
+        segs=20,
+    )
+    G.torus(K["shop_dark_wood"], M, (0.0, 0.0, 0.012), (0.0, 0.0, 1.0), r * 0.96, 0.007, n=20, m=5)
+    G.torus(K["pbr_rattan"], M, (0.0, 0.0, h - 0.004), (0.0, 0.0, 1.0), r * 1.01, 0.008, n=20, m=5)
+
+
+def _candle_dipping_rack(K, M):
+    """Grounded floor-standing dark-teak Cambodian Candle-Dipping Frame (`0.94 x 0.42 x 1.08 m`):
+      - Mortised timber A-posts with wooden wax-drip catch tray & solidified golden beeswax pools below
+      - 3 removable notched wooden dipping bars resting squarely across the top rails
+      - 18 freshly dipped honey-beeswax & crimson votive tapers hanging straight down by their braided wicks!
+    """
+    w, d, h = 0.94, 0.42, 1.08
+    # Four stout mortised vertical timber corner legs & lower tie rails
+    for sx in (-d * 0.5, d * 0.5):
+        for sy in (-w * 0.5, w * 0.5):
+            G.boxm(K["shop_dark_wood"], M, (sx, sy, h * 0.5), (0.048, 0.048, h), bevel=0.004)
+        G.boxm(K["shop_dark_wood"], M, (sx, 0.0, 0.14), (0.042, w + 0.02, 0.045), bevel=0.003)
+        G.boxm(K["shop_dark_wood"], M, (sx, 0.0, h - 0.04), (0.046, w + 0.06, 0.052), bevel=0.004)
+    for sy in (-w * 0.5, w * 0.5):
+        G.boxm(K["shop_dark_wood"], M, (0.0, sy, 0.14), (d + 0.02, 0.042, 0.045), bevel=0.003)
+        G.boxm(K["shop_dark_wood"], M, (0.0, sy, h - 0.04), (d + 0.04, 0.046, 0.052), bevel=0.004)
+    # Bottom hardwood wax-drip catch trough + solidified beeswax drippings
+    _wooden_tray(K, M @ T(0.0, 0.0, 0.16), w=w - 0.08, d=d - 0.04, h=0.036)
+    for px, py, pr in ((-0.08, -0.24, 0.055), (0.04, 0.02, 0.068), (-0.05, 0.25, 0.050), (0.09, -0.10, 0.042)):
+        _uv_lathe(K["pbr_beeswax_dipped"], [(0.0, 0.178), (pr, 0.178), (pr * 0.8, 0.184), (0.0, 0.186)],
+                  M @ T(px, py, 0.0), segs=12, cap_bottom=False)
+    # 3 notched wooden candle-dipping rods resting squarely across the top rails
+    for bi, bx in enumerate((-0.14, 0.0, 0.14)):
+        G.boxm(K["coffin_raw"], M, (bx, 0.0, h + 0.002), (0.026, w + 0.10, 0.024), bevel=0.003)
+        mk = "pbr_wax_crimson" if bi == 2 else "pbr_beeswax_dipped"
+        for ci in range(6):
+            cy = -0.34 + ci * 0.136
+            G.cylm(K["wick_dark"], M, (bx, cy, h - 0.005), (bx, cy, h - 0.068), 0.0018, segs=4)
+            ch = 0.25 + ((ci + bi) % 3) * 0.024
+            _uv_lathe(
+                K[mk],
+                [(0.0, 0.0), (0.011, 0.005), (0.0135, ch * 0.72), (0.0095, ch * 0.96), (0.0, ch)],
+                M @ T(bx, cy, h - 0.064 - ch),
+                segs=10,
+            )
+
+
+def _incense_drying_rack(K, M):
+    """Grounded floor-standing 2-tier dark-teak Incense-Drying Stand (`0.90 x 0.44 x 0.92 m`)
+    holding two framed woven rattan drying screens packed neatly with fanned red-footed incense sticks."""
+    w, d, h = 0.90, 0.44, 0.92
+    for sx in (-d * 0.5, d * 0.5):
+        for sy in (-w * 0.5, w * 0.5):
+            G.boxm(K["shop_dark_wood"], M, (sx, sy, h * 0.5), (0.044, 0.044, h), bevel=0.004)
+    for tz in (0.44, 0.84):
+        for sx in (-d * 0.5, d * 0.5):
+            G.boxm(K["shop_dark_wood"], M, (sx, 0.0, tz), (0.036, w + 0.02, 0.040), bevel=0.003)
+        for sy in (-w * 0.5, w * 0.5):
+            G.boxm(K["shop_dark_wood"], M, (0.0, sy, tz), (d + 0.02, 0.036, 0.040), bevel=0.003)
+        # Woven rattan drying tray resting squarely on tier rails
+        _wooden_tray(K, M @ T(0.0, 0.0, tz + 0.020), w=w - 0.06, d=d - 0.02, h=0.034)
+        G.boxm(K["pbr_rattan"], M, (0.0, 0.0, tz + 0.034), (d - 0.07, w - 0.11, 0.010), bevel=0.002)
+        # Neatly aligned rows of red-footed sandalwood incense sticks curing horizontally strictly inside tray!
+        for row_i in range(2):
+            ry = -0.20 + row_i * 0.40
+            for k in range(11):
+                sx_st = -0.15 + k * 0.030
+                G.cylm(K["thread_red"], M, (sx_st, ry - 0.145, tz + 0.044), (sx_st, ry - 0.075, tz + 0.044), 0.0022, segs=4)
+                G.cylm(K["pbr_sandalwood"], M, (sx_st, ry - 0.078, tz + 0.044), (sx_st, ry + 0.145, tz + 0.044), 0.0026, segs=4)
+
+
+def _timber_storage_rack(K, M):
+    """Grounded floor-standing mortised dark-teak Lumber & Carrying-Pole Storage Rack (`1.36 x 0.56 x 1.82 m`)
+    for Coffin Shop Annex — keeps seasoned Beng coffin planks & bamboo funeral carrying poles cleanly
+    organized strictly inside the solid annex wall span (ZERO floating poles over open railing!)."""
+    w, d, h = 1.36, 0.56, 1.82
+    # Three heavy vertical posts with sturdy floor base skids & cross-braces
+    for px in (-w * 0.5, 0.0, w * 0.5):
+        G.boxm(K["shop_dark_wood"], M, (px, -d * 0.42, h * 0.5), (0.072, 0.072, h), bevel=0.005)
+        G.boxm(K["shop_dark_wood"], M, (px, 0.0, 0.036), (0.072, d, 0.072), bevel=0.005)
+        # Three cantilever horizontal timber cradle arms with diagonal knee braces & end-stops
+        for az in (0.58, 1.12, 1.60):
+            G.boxm(K["shop_dark_wood"], M, (px, -0.02, az), (0.062, d - 0.04, 0.056), bevel=0.004)
+            G.boxm(K["shop_dark_wood"], M, (px, d * 0.44, az + 0.045), (0.056, 0.040, 0.072), bevel=0.003)
+    for bz in (0.14, 0.92, 1.72):
+        G.boxm(K["shop_dark_wood"], M, (0.0, -d * 0.42, bz), (w + 0.08, 0.044, 0.060), bevel=0.004)
+    # Floor bay: 4 seasoned Beng hardwood coffin planks stacked cleanly on base skids
+    for k in range(4):
+        G.boxm(K["coffin_wood" if k % 2 == 0 else "coffin_raw"],
+               M @ T(0.0, 0.02 + (k % 2) * 0.015, 0.105 + k * 0.068, yaw=0.008 * (k - 1.5)),
+               (0, 0, 0), (w + 0.14, 0.42, 0.060), bevel=0.005)
+    # Mid shelf (z=0.61): 3 planed rosewood lid boards
+    for k in range(3):
+        G.boxm(K["coffin_raw" if k == 1 else "coffin_wood"],
+               M @ T(0.0, 0.01, 0.642 + k * 0.058, yaw=-0.006 * (k - 1)),
+               (0, 0, 0), (w + 0.10, 0.38, 0.050), bevel=0.004)
+    # Upper cradle arms (z=1.15 & z=1.63): 4 seasoned bamboo funeral carrying poles (`ស្នែងសែងមឈូស`) neatly racked!
+    for pz in (1.175, 1.655):
+        for py in (-0.11, 0.08):
+            G.cylm(K["bamboo_easel"], M, (-w * 0.5 - 0.08, py, pz), (w * 0.5 + 0.08, py, pz), 0.024, segs=10)
+            for nx in (-0.42, 0.0, 0.42):
+                G.torus(K["shop_dark_wood"], M, (nx, py, pz), (1.0, 0.0, 0.0), 0.025, 0.003, n=10, m=4)
 
 
 def _beeswax_brazier(K, M):
@@ -1013,13 +1199,19 @@ def _bronze_censer_filled(K, M, s=1.0):
                (math.cos(a) * 0.052 * s, math.sin(a) * 0.052 * s, 0.042 * s), 0.011 * s, segs=6)
     for sgn in (-1, 1):
         G.torus(K["pbr_bronze"], M, (0.0, sgn * 0.105 * s, 0.125 * s), (1.0, 0.0, 0.0), 0.022 * s, 0.005 * s, n=12, m=5)
-    G.lathe(K["ash_bed"], [(0.0, 0.138 * s), (0.076 * s, 0.138 * s), (0.052 * s, 0.152 * s), (0.0, 0.156 * s)], M, segs=14)
+    G.lathe(K["ash_bed"], [(0.0, 0.132 * s), (0.075 * s, 0.132 * s), (0.056 * s, 0.150 * s), (0.0, 0.155 * s)], M, segs=14)
+    # 7 red-footed Cambodian sandalwood incense sticks rooted solidly deep into the ash bed
     for k in range(7):
-        a = k * 1.15
-        rr = 0.014 * s * (k % 3)
-        G.cylm(K["pbr_sandalwood"], M, (math.cos(a) * rr, math.sin(a) * rr, 0.14 * s),
-               (math.cos(a) * (rr + 0.028 * s), math.sin(a) * (rr + 0.028 * s), (0.31 + (k % 3) * 0.025) * s),
-               0.0022 * s, segs=5)
+        a = k * 0.92 + 0.25
+        rr = 0.012 * s * (k % 3)
+        rx0, ry0 = math.cos(a) * rr, math.sin(a) * rr
+        rx1, ry1 = math.cos(a) * (rr + 0.010 * s), math.sin(a) * (rr + 0.010 * s)
+        rx2, ry2 = math.cos(a) * (rr + 0.024 * s), math.sin(a) * (rr + 0.024 * s)
+        zt = (0.315 + (k % 3) * 0.022) * s
+        G.cylm(K["thread_red"], M, (rx0, ry0, 0.132 * s), (rx1, ry1, 0.188 * s), 0.0016 * s, segs=5)
+        G.cylm(K["pbr_sandalwood"], M, (rx1, ry1, 0.184 * s), (rx2, ry2, zt), 0.0022 * s, 0.0018 * s, segs=5)
+        if k < 3:
+            G.sphere(K["ember_glow"], M, (rx2, ry2, zt + 0.002 * s), 0.0026 * s, 6, 4)
 
 
 def _unfinished_coffin_wip(K, M):
@@ -1400,13 +1592,16 @@ def _khmer_baisey_cone(K, M, s=1.0):
                 except ValueError:
                     pass
 
-    # 4. Lush ruffled marigold & jasmine floral collars (`pbr_marigold_jasmine`) around base & crown!
-    for cz, cr, rt in ((z_base + 0.025 * s, 0.122 * s, 0.024 * s), (z_base + 0.278 * s, 0.045 * s, 0.019 * s)):
-        ring_pts = [
-            (math.cos(k * math.tau / 16.0) * cr, math.sin(k * math.tau / 16.0) * cr, cz)
-            for k in range(17)
-        ]
-        _uv_tube(K["pbr_marigold_jasmine"], M, ring_pts, rt, segs=8, u_tile=0.10)
+    # 4. Real 3D multi-layered marigold & white jasmine floral collars encircling base & crown (ZERO orange tubes!)
+    for cz, cr, n_bl, br in ((z_base + 0.024 * s, 0.120 * s, 14, 0.025 * s), (z_base + 0.278 * s, 0.044 * s, 8, 0.020 * s)):
+        for bk in range(n_bl):
+            ba = bk * math.tau / n_bl
+            px, py = math.cos(ba) * cr, math.sin(ba) * cr
+            Bm = M @ T(px, py, cz, yaw=ba) @ Matrix.Rotation(1.15, 4, "Y")
+            if bk % 3 == 2:
+                _jasmine_cluster_3d(K, Bm, radius=br * 0.88)
+            else:
+                _marigold_bloom_3d(K, Bm, radius=br, variant=bk, with_leaf=(bk % 4 == 0))
 
     # 5. Multi-petal 17-petal sculpted sacred pink lotus bud crown + slim beeswax candle & 3 incense sticks
     _lotus_flower_head(K, M @ T(0.0, 0.0, z_base + 0.295 * s), state="bud", scale=1.02 * s)
@@ -1812,49 +2007,82 @@ def _folded_banana_leaves_in_crate(K, M, pb_sz):
 
 
 def _marigold_garland(K, p0, p1, sag=0.22, n_seg=18):
-    """Draped ruffled Cambodian marigold & white jasmine floral garland (`កម្រងផ្កា`) textured
-    in `pbr_marigold_jasmine` (real dense orange marigolds & creamy jasmine buds — ZERO spheres!)
-    with delicate hanging floral tassel drops."""
+    """Photorealistic 3D Cambodian marigold & white jasmine floral garland (`កម្រងផ្កា`):
+      - Thin natural green stem twine strung tightly with individual 3D cupped alpha-cutout
+        ruffled orange marigolds (`pbr_marigold_a/b`), creamy white jasmine clusters (`pbr_jasmine`),
+        and serrated green marigold leaves (`pbr_marigold_leaf`) — ZERO lumpy orange tubes!
+      - Delicate hanging jasmine-and-marigold tassel drops at ends and lowest sag!
+    """
     v0, v1 = Vector(p0), Vector(p1)
+    span = (v1 - v0).length
+    n_blooms = max(12, int(span / 0.068))
     pts = []
-    for k in range(n_seg + 1):
-        t = k / n_seg
+    for k in range(n_blooms + 1):
+        t = k / n_blooms
         p = v0.lerp(v1, t)
         p.z -= sag * 4.0 * t * (1.0 - t)
-        pts.append(tuple(p))
-    _uv_tube(
-        K["pbr_marigold_jasmine"],
-        T(0, 0, 0),
-        pts,
-        lambda t, i: 0.030 + 0.007 * math.sin(i * 1.9),
-        segs=10,
-        u_tile=0.14,
-    )
-    # Delicate hanging floral drop tassels at bottom curve & ends
-    for idx_d in (0, n_seg // 2, n_seg):
-        px, py, pz = pts[idx_d]
-        drop_h = 0.14 if idx_d == n_seg // 2 else 0.11
-        _uv_tube(
-            K["pbr_marigold_jasmine"],
-            T(0, 0, 0),
-            [(px, py, pz), (px, py, pz - drop_h * 0.55), (px, py, pz - drop_h)],
-            lambda t, i: 0.022 * (1.0 - 0.55 * t),
-            segs=8,
-            u_tile=0.10,
-        )
+        pts.append(p)
+    G.tube(K["stem_green"], T(0, 0, 0), [tuple(p) for p in pts], 0.0032, segs=5)
+    for k, p in enumerate(pts):
+        ang = k * 1.17
+        Bm = T(p.x, p.y, p.z, yaw=ang, tilt=(0.55 * math.sin(k * 1.9), 0.55 * math.cos(k * 1.3)))
+        if k % 4 == 2:
+            _jasmine_cluster_3d(K, Bm, radius=0.032)
+        else:
+            _marigold_bloom_3d(K, Bm, radius=0.036 + 0.004 * (k % 2), variant=k, with_leaf=(k % 3 == 0))
+    # Authentic hanging floral tassel drops at ends & lowest point of swag
+    for idx_d in (0, n_blooms // 2, n_blooms):
+        p = pts[idx_d]
+        drop_n = 4 if idx_d == n_blooms // 2 else 3
+        G.cylm(K["stem_green"], T(0, 0, 0), (p.x, p.y, p.z), (p.x, p.y, p.z - drop_n * 0.044), 0.0022, segs=4)
+        for dk in range(1, drop_n + 1):
+            pz = p.z - dk * 0.042
+            Dm = T(p.x, p.y, pz, yaw=dk * 1.4, tilt=(0.45, 0.35))
+            if dk < drop_n:
+                _jasmine_cluster_3d(K, Dm, radius=0.024)
+            else:
+                _marigold_bloom_3d(K, Dm, radius=0.034, variant=idx_d, with_leaf=True)
 
 
 def _marigold_mound(K, M, rx=0.22, ry=0.20, h=0.085):
-    """Organic heaped mound of fresh orange marigolds & white jasmine blossoms inside a woven
-    winnowing tray (`pbr_marigold_jasmine` — replaces flat plastic spheres completely!)."""
-    _uv_lathe(
-        K["pbr_marigold_jasmine"],
-        [(0.0, 0.0), (rx, 0.0), (rx * 0.96, h * 0.32), (rx * 0.72, h * 0.72),
-         (rx * 0.36, h * 0.94), (0.0, h)],
+    """Lush heaped basket/tray of individual real 3D ruffled orange marigolds (`pbr_marigold_a/b`),
+    creamy white jasmine clusters (`pbr_jasmine`), and serrated green leaves (`pbr_marigold_leaf`)
+    resting over a dark-leaf bedding cushion — ZERO cartoon smooth orange domes!"""
+    # Subtle low dark-leaf cushion bed tucked underneath the loose flowers so zero hollow gaps show
+    G.lathe(
+        K["calyx_olive"],
+        [(0.0, 0.0), (rx * 0.90, 0.0), (rx * 0.82, h * 0.35), (rx * 0.45, h * 0.55), (0.0, h * 0.60)],
         M @ Matrix.Diagonal((1.0, ry / max(rx, 1e-4), 1.0, 1.0)),
-        segs=18,
-        u_repeats=2.0,
+        segs=14,
     )
+    # 8 serrated dark-green marigold leaf rosettes framing the outer tray edge
+    for lk in range(8):
+        la = lk * math.tau / 8.0 + 0.25
+        lx, ly = math.cos(la) * rx * 0.78, math.sin(la) * ry * 0.78
+        _flower_disc_cup(
+            K["pbr_marigold_leaf"],
+            M @ T(lx, ly, h * 0.16, yaw=la, tilt=(0.25 * math.sin(la), -0.25 * math.cos(la))),
+            radius=0.056,
+            cup_depth=0.008,
+            segs=8,
+        )
+    # 30 organically heaped 3D marigold blooms + 9 white jasmine clusters arranged in golden-angle dome
+    golden = 2.39996323
+    n_total = 34
+    for k in range(n_total):
+        frac = ((k + 0.5) / n_total) ** 0.56
+        a = k * golden
+        fx = math.cos(a) * rx * 0.86 * frac
+        fy = math.sin(a) * ry * 0.86 * frac
+        fz = h * (0.98 - 0.72 * (frac ** 1.5)) + 0.008 * math.sin(k * 2.3)
+        # Tilt blossoms gracefully outward following the mound dome slope
+        tilt_x = math.sin(a) * frac * 0.68
+        tilt_y = -math.cos(a) * frac * 0.68
+        Bm = M @ T(fx, fy, fz, yaw=a * 1.3, tilt=(tilt_x, tilt_y))
+        if k % 4 == 3:
+            _jasmine_cluster_3d(K, Bm, radius=0.028)
+        else:
+            _marigold_bloom_3d(K, Bm, radius=0.032 + 0.005 * (k % 2), variant=k, with_leaf=(k % 5 == 0))
 
 
 def _crocodile_flag(coll, M_shop, name, local_pos, K_mats):
@@ -1916,8 +2144,6 @@ def dress_coffin(K, coll, idx, sp, rng, light):
                          name=f"vroad_goods_{idx}_ph_ver_stand")
     _place_ph(coll, M_shop, "Lantern_01", 1400, (1.16, -1.48, ZV + vs_sz[2]), yaw=0.4, target_h=0.28,
               name=f"vroad_goods_{idx}_ph_ver_lantern")
-    _place_scan(coll, M_shop, "broom.glb", 1600, (0.28, -2.72, ZV), yaw=0.32, scale=1.0,
-                name=f"vroad_goods_{idx}_ver_broom")
 
     # ---- B. MAIN SHOWROOM (two completely distinct original 2K PBR Khmer coffins!) ----
     # 1. North showroom bay: Sculpted Khmer Carved Rosewood `Kbach` Pagoda Coffin (lid ajar + marigold garland!)
@@ -2040,39 +2266,25 @@ def dress_coffin(K, coll, idx, sp, rng, light):
               name=f"vroad_goods_{idx}_ph_rbucket")
 
     # ---- D. NORTH SIDE FUNERAL TIMBER & CARRYING-POLE ANNEX (y in [-hw-annex_w, -hw]) ----
+    # Clean, grounded layout: floor-standing mortised dark-teak lumber & carrying-pole rack strictly
+    # against the solid rear wall span [-4.55, -2.55] (ZERO floating bamboo poles over the open railing!)
     ay0 = -hw - annex_w
-    # Transverse dunnage sleepers + neatly stacked seasoned Beng hardwood coffin planks
-    for sx in (-4.05, -2.95):
-        G.boxm(K["shop_dark_wood"], T(sx, ay0 + 0.56, ZI), (0, 0, 0.035), (0.09, 0.62, 0.07), bevel=0.004)
-    for k in range(5):
-        G.boxm(
-            K["coffin_wood" if k % 2 == 0 else "coffin_raw"],
-            T(-3.50, ay0 + 0.56 + (k % 2) * 0.03, ZI + 0.105 + k * 0.074, yaw=0.012 * (k - 2)),
-            (0, 0, 0),
-            (1.68, 0.50, 0.066),
-            bevel=0.005,
-        )
-    # Bamboo funeral carrying poles (`ស្នែងសែងមឈូស`) resting visibly on wooden wall brackets
-    for bz in (1.35, 1.56, 1.77):
-        for px_b in (-3.92, -1.78):
-            SI.wall_peg(K, px_b, ay0 + 0.06, bz - 0.028, 1.0, length=0.22)
-        G.cylm(K["bamboo_easel"], T(0, 0, 0), (-4.25, ay0 + 0.22, bz), (-1.45, ay0 + 0.22, bz), 0.024, segs=8)
-    # Brand-new low timber cutting bench (`WoodenTable_01`) + steel toolbox + short seasoned planks
-    _, ab_sz = _place_ph(coll, M_shop, "WoodenTable_01", 1400, (-0.85, ay0 + 0.54, ZI), yaw=0.0, scale=0.72,
+    _timber_storage_rack(K, T(-3.38, ay0 + 0.34, ZI))
+    # Brand-new low timber cutting bench (`WoodenTable_01`) + steel toolbox + tools cleanly in open front bay
+    _, ab_sz = _place_ph(coll, M_shop, "WoodenTable_01", 1400, (-0.95, ay0 + 0.56, ZI), yaw=0.0, scale=0.72,
                          name=f"vroad_goods_{idx}_ph_annex_bench")
-    _place_ph(coll, M_shop, "metal_toolbox", 1600, (-1.18, ay0 + 0.54, ZI + ab_sz[2]), yaw=0.25, scale=0.88,
+    _place_ph(coll, M_shop, "metal_toolbox", 1600, (-1.28, ay0 + 0.56, ZI + ab_sz[2]), yaw=0.22, scale=0.88,
               name=f"vroad_goods_{idx}_ph_annex_box")
-    _place_ph(coll, M_shop, "flathead_screwdriver", 900, (-0.56, ay0 + 0.52, ZI + ab_sz[2]), yaw=0.4,
+    _place_ph(coll, M_shop, "flathead_screwdriver", 900, (-0.66, ay0 + 0.52, ZI + ab_sz[2]), yaw=0.4,
               rot_xy=(0.0, math.pi * 0.5), scale=1.0, name=f"vroad_goods_{idx}_ph_annex_drv")
-    # Carved spare coffin lid leaning neatly against back wall + stacked supply crates filling annex naturally!
-    _carved_coffin_lid(K, T(-4.30, -hw - 0.72, ZI + 0.94, yaw=0.05, tilt=(0.0, -0.14)))
-    _, ac_sz = _place_ph(coll, M_shop, "wooden_crate_02", 1400, (-3.65, -hw - 1.55, ZI), yaw=0.08, scale=0.84,
-                         name=f"vroad_goods_{idx}_ph_acrate0")
-    _place_ph(coll, M_shop, "wooden_crate_01", 1200, (-3.65, -hw - 1.55, ZI + ac_sz[2]), yaw=-0.12, scale=0.82,
-              name=f"vroad_goods_{idx}_ph_acrate1")
-    # Ladder tucked flush along outer corner next to timber rack (never standing alone in center of room!)
-    _place_ph(coll, M_shop, "wooden_ladder_02", 1400, (-4.24, ay0 + 0.42, ZI), yaw=0.06, scale=0.88,
+    # Carved spare coffin lid leaning neatly against back wall + wooden ladder flat against back wall (ZERO collisions!)
+    _carved_coffin_lid(K, T(-4.30, -hw - 0.64, ZI + 0.94, yaw=0.04, tilt=(0.0, -0.14)))
+    _place_ph(coll, M_shop, "wooden_ladder_02", 1400, (-4.32, -hw - 1.56, ZI), yaw=math.pi * 0.5, scale=0.86,
               name=f"vroad_goods_{idx}_ph_ladder")
+    _, ac_sz = _place_ph(coll, M_shop, "wooden_crate_02", 1400, (-2.12, ay0 + 0.52, ZI), yaw=0.06, scale=0.80,
+                         name=f"vroad_goods_{idx}_ph_acrate0")
+    _place_ph(coll, M_shop, "wooden_crate_01", 1200, (-2.12, ay0 + 0.52, ZI + ac_sz[2]), yaw=-0.08, scale=0.78,
+              name=f"vroad_goods_{idx}_ph_acrate1")
 
     # Brand-new Poly Haven scanned `wall_clock` facing +X (front is -Y -> yaw=+pi/2) & price list
     _place_ph(coll, M_shop, "wall_clock", 1400, (BACK + 0.06, 1.06, 2.02), yaw=math.pi * 0.5, scale=0.95,
@@ -2099,30 +2311,32 @@ def dress_incense(K, coll, idx, sp, rng, light):
     M_shop = SI.shop_M(idx)
 
     # ---- A. FRONT VERANDA ----
-    rail_z = 2.26
-    G.cylm(K["bamboo_easel"], T(0, 0, 0), (RAIL_X, -hw + 0.08, rail_z), (RAIL_X, hw - 0.08, rail_z), 0.024, segs=10)
-    for sy in (-hw + 0.52, -hw + 1.18, -hw + 1.84, 0.92, 1.62, 2.32):
-        _spiral_incense_coil(K, T(RAIL_X, sy, rail_z - 0.014))
+    # Structural dark-teak eave beam with forged iron hooks holding compact realistic temple spiral coils!
+    rail_z = 2.30
+    G.boxm(K["shop_dark_wood"], T(RAIL_X, 0.0, rail_z), (0, 0, 0), (0.068, hw * 2 - 0.08, 0.074), bevel=0.005)
+    for sy in (-hw + 0.58, -hw + 1.38, 1.02, 1.82):
+        G.cylm(K["brazier_iron"], T(0, 0, 0), (RAIL_X, sy, rail_z - 0.035), (RAIL_X, sy, rail_z - 0.062), 0.004, segs=5)
+        _spiral_incense_coil(K, T(RAIL_X, sy, rail_z - 0.055))
 
-    # 1. North veranda brand-new `WoodenTable_03` holding shallow woven rattan tray of incense, candles & brass lantern
+    # 1. North veranda brand-new `WoodenTable_03` holding carved hardwood tray of incense (centered cleanly inside!), candles & lantern
     _, t1_sz = _place_ph(coll, M_shop, "WoodenTable_03", 2000, (0.96, -1.96, ZV), yaw=math.pi * 0.5, scale=0.90,
                          name=f"vroad_goods_{idx}_ph_ver_table")
     tz = ZV + t1_sz[2]
-    _place_ph(coll, M_shop, "wicker_basket_01", 1800, (0.96, -2.30, tz), yaw=0.08, scale=0.72,
-              name=f"vroad_goods_{idx}_ph_tray0")
+    _wooden_tray(K, T(0.96, -2.32, tz, yaw=0.04), w=0.38, d=0.32, h=0.038)
     for k in range(3):
+        # Bundles lie flat along Y strictly inside tray walls (h=0.24, midpoint centered at y=-2.32!)
         _incense_bundle(
             K,
-            T(0.95 + (k - 1) * 0.052, -2.38 + k * 0.02, tz + 0.042, yaw=0.14 + k * 0.06, tilt=(math.pi * 0.48, 0.0)),
-            h=0.28,
+            T(0.96 + (k - 1) * 0.058, -2.44, tz + 0.036, yaw=0.04, tilt=(-math.pi * 0.5, 0.0)),
+            h=0.24,
         )
-    _place_scan(coll, M_shop, "basket_round.glb", 1800, (0.96, -1.92, tz), yaw=-0.30, scale=0.66,
+    _place_scan(coll, M_shop, "basket_round.glb", 1800, (0.96, -1.90, tz), yaw=-0.30, scale=0.66,
                 name=f"vroad_goods_{idx}_bask1")
     for k in range(2):
-        _candle_bundle(K, T(0.94 + (k - 0.5) * 0.072, -1.92 + (k - 0.5) * 0.032, tz + 0.026,
-                            tilt=(0.12 * (k * 2 - 1), 0.08)),
+        _candle_bundle(K, T(0.96 + (k - 0.5) * 0.064, -1.90 + (k - 0.5) * 0.022, tz + 0.022,
+                            tilt=(0.06 * (k * 2 - 1), 0.04)),
                        r=0.0085, h=0.22, mat_key="pbr_beeswax_dipped" if k == 0 else "pbr_wax_crimson")
-    _place_ph(coll, M_shop, "Lantern_01", 1400, (0.96, -1.56, tz), yaw=-0.2, target_h=0.27,
+    _place_ph(coll, M_shop, "Lantern_01", 1400, (0.96, -1.52, tz), yaw=-0.2, target_h=0.27,
               name=f"vroad_goods_{idx}_ph_lantern")
 
     # 2. South veranda brand-new `ClassicConsole_01` displaying 2K ritual cartons, gold joss sheaves & bronze censer!
@@ -2135,12 +2349,12 @@ def dress_incense(K, coll, idx, sp, rng, light):
     _joss_paper_stack(K, T(0.94, 2.04, bz + 0.079, yaw=-0.08))
     _bronze_censer_filled(K, T(0.94, 2.34, bz), s=0.92)
 
-    # 3. Veranda floor basket of tall sandalwood incense bundles, lamp oil tins & chair
-    _place_scan(coll, M_shop, "basket_deep.glb", 2200, (0.44, 2.62, ZV), yaw=0.35, scale=1.05,
-                name=f"vroad_goods_{idx}_basket_deep")
+    # 3. Veranda floor: proper 0.26m tall woven rattan incense canister holding 5 upright bundles cleanly inside!
+    _rattan_incense_canister(K, T(0.44, 2.62, ZV), r=0.115, h=0.26)
     for k in range(5):
-        _incense_bundle(K, T(0.44 + math.cos(k * 1.25) * 0.062, 2.62 + math.sin(k * 1.25) * 0.062, ZV + 0.08,
-                             tilt=(rng.normal(0, 0.08), rng.normal(0, 0.08))), h=0.35)
+        a_b = k * math.tau / 5.0 + 0.3
+        _incense_bundle(K, T(0.44 + math.cos(a_b) * 0.048, 2.62 + math.sin(a_b) * 0.048, ZV + 0.024,
+                             tilt=(math.sin(a_b) * 0.04, -math.cos(a_b) * 0.04)), h=0.38)
     _place_ph(coll, M_shop, "oil_tin", 1000, (1.42, -1.24, ZV), yaw=0.35, target_h=0.24,
               name=f"vroad_goods_{idx}_ph_oil0")
     _place_ph(coll, M_shop, "oil_tin", 1000, (1.44, -1.46, ZV), yaw=-0.25, target_h=0.24,
@@ -2165,10 +2379,13 @@ def dress_incense(K, coll, idx, sp, rng, light):
             _ritual_box(K, T(sx_sh + 0.24, uy - 0.60 + k * 0.20, ZI + tops[tier_i], yaw=rng.normal(0, 0.04)),
                         0.145, 0.105, 0.20, (k + tier_i * 2) % 8)
     for k in range(7):
+        sy_t = uy - 0.58 + k * 0.195
         if k % 2 == 0:
-            _incense_bundle(K, T(sx_sh + 0.23, uy - 0.58 + k * 0.195, ZI + tops[3]), h=0.32)
+            # Upright incense bundles seated solidly inside woven rattan display cups (never balancing bare!)
+            _rattan_incense_canister(K, T(sx_sh + 0.23, sy_t, ZI + tops[3]), r=0.044, h=0.135)
+            _incense_bundle(K, T(sx_sh + 0.23, sy_t, ZI + tops[3] + 0.022), h=0.31)
         else:
-            _candle_bundle(K, T(sx_sh + 0.23, uy - 0.58 + k * 0.195, ZI + tops[3]),
+            _candle_bundle(K, T(sx_sh + 0.23, sy_t, ZI + tops[3]),
                            r=0.0095, h=0.25, mat_key="pbr_beeswax_dipped" if k % 4 != 1 else "pbr_wax_crimson")
     for pi, (pm, th) in enumerate((("brass_candleholders", 0.31), ("brass_pot_01", 0.22), ("brass_diya_lantern", 0.22), ("brass_vase_01", 0.28))):
         _place_ph(coll, M_shop, pm, 1100, (sx_sh + 0.22, uy - 0.50 + pi * 0.33, ZI + tops[4] + 0.002),
@@ -2187,29 +2404,31 @@ def dress_incense(K, coll, idx, sp, rng, light):
               name=f"vroad_goods_{idx}_ph_chair0")
 
     # ---- C. REAR WAX-DIPPING & INCENSE DRYING ROOM ----
-    for rx in (-4.40, -5.65):
-        G.cylm(K["bamboo_easel"], T(0, 0, 0), (rx, -2.85, 2.24), (rx, 0.85, 2.24), 0.024, segs=8)
-    for sy in (-2.20, -1.45, -0.70, 0.10):
-        _spiral_incense_coil(K, T(-4.40, sy, 2.22))
-    for sy in (-1.45, -0.70):
-        _spiral_incense_coil(K, T(-5.65, sy, 2.22))
-    for sy in (-2.25, 0.15):
-        _candle_dipping_hoop(K, T(-5.65, sy, 2.22))
+    # One clean structural dark-teak roof joist carrying 3 realistic hanging temple spiral coils (ZERO floating hoops/bamboo bars!)
+    G.boxm(K["shop_dark_wood"], T(-4.95, 0.0, 2.32), (0, 0, 0), (0.072, hw * 2 - 0.12, 0.086), bevel=0.005)
+    for sy in (-1.75, -0.85, 0.05):
+        G.cylm(K["brazier_iron"], T(0, 0, 0), (-4.95, sy, 2.28), (-4.95, sy, 2.25), 0.004, segs=5)
+        _spiral_incense_coil(K, T(-4.95, sy, 2.26))
 
-    # 1. Brick beeswax-melting brazier & hammered-bronze molten wax cauldron
+    # 1. Brick beeswax-melting brazier & hammered-bronze molten wax cauldron + grounded dark-teak Candle-Dipping Frame!
     _beeswax_brazier(K, T(-6.68, -2.30, ZI, yaw=0.35))
+    _candle_dipping_rack(K, T(-6.94, -1.02, ZI, yaw=0.0))
+    # Grounded 2-tier dark-teak Incense-Drying Stand holding woven screens of fanned red-footed sticks!
+    _incense_drying_rack(K, T(-5.15, -1.10, ZI, yaw=math.pi * 0.5))
 
-    # 2. Brand-new `CoffeeTable_01` drying worktable holding winnowing tray of lotus-wrapped incense & resin trays!
+    # 2. Brand-new `CoffeeTable_01` drying worktable holding winnowing tray with incense bundles centered STRICTLY INSIDE!
     _, dt_sz = _place_ph(coll, M_shop, "CoffeeTable_01", 2200, (-5.32, -2.42, ZI), yaw=0.0, scale=0.72,
                          name=f"vroad_goods_{idx}_ph_dry_tbl")
     dtz = ZI + dt_sz[2]
     _place_scan(coll, M_shop, "winnowing_tray.glb", 1800, (-5.54, -2.42, dtz), yaw=0.18, scale=0.66,
                 name=f"vroad_goods_{idx}_dry_tray")
-    for k in range(6):
+    for k in range(4):
+        # Each 0.22m bundle lies flat with its MIDPOINT centered strictly inside the 0.36m tray rim!
+        ox_b = -0.09 + k * 0.060
         _incense_bundle(
             K,
-            T(-5.68 + (k % 3) * 0.13, -2.48 + (k // 3) * 0.11, dtz + 0.032, yaw=0.25 + k * 0.08, tilt=(math.pi * 0.47, 0.0)),
-            h=0.31,
+            T(-5.54 + ox_b, -2.53, dtz + 0.030, yaw=0.06 * (k - 1.5), tilt=(-math.pi * 0.5, 0.0)),
+            h=0.22,
         )
     _wooden_tray(K, T(-5.00, -2.44, dtz, yaw=-0.12), w=0.32, d=0.30, h=0.036)
     # Granular sandalwood paste mound drying inside carved hardwood tray
@@ -2247,9 +2466,11 @@ def dress_incense(K, coll, idx, sp, rng, light):
 
     # ---- D. NORTH SIDE GIANT CARVED `ទៀនវស្សា` CANDLE & SPIRAL COIL ANNEX ----
     ay0 = -hw - annex_w
-    G.cylm(K["bamboo_easel"], T(0, 0, 0), (-3.95, ay0 + 1.25, 2.18), (0.95, ay0 + 1.25, 2.18), 0.024, segs=8)
-    for sx in (-3.35, -2.55, -1.75, -0.95, -0.15, 0.65):
-        _spiral_incense_coil(K, T(sx, ay0 + 1.25, 2.16))
+    # Structural dark-teak roof joist spanning wall-to-wall with iron hooks & 5 compact temple spiral coils!
+    G.boxm(K["shop_dark_wood"], T(-1.60, ay0 + 1.25, 2.24), (0, 0, 0), (5.60, 0.070, 0.082), bevel=0.005)
+    for sx in (-3.15, -2.25, -1.35, -0.45, 0.45):
+        G.cylm(K["brazier_iron"], T(0, 0, 0), (sx, ay0 + 1.25, 2.20), (sx, ay0 + 1.25, 2.17), 0.004, segs=5)
+        _spiral_incense_coil(K, T(sx, ay0 + 1.25, 2.18))
     for ck, cy in enumerate((ay0 + 0.62, ay0 + 1.24, ay0 + 1.86)):
         _giant_vassa_candle(K, T(-3.88, cy, ZI), h=1.04 - ck * 0.08)
     _, as_sz = _place_ph(coll, M_shop, "side_table_tall_01", 1400, (-0.52, ay0 + 0.56, ZI), yaw=0.25, target_h=0.68,

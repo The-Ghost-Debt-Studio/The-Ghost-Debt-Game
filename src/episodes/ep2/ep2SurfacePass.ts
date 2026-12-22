@@ -42,11 +42,11 @@ const MADE_OF: readonly [RegExp, Kind][] = [
   [/lacquer|porcelain|bucket_yellow/i, "glaze"],
   [/silver|gilt$|_galv$|_burner$|coffin_gold|joss_gold|joss_silver|temple_gilt/i, "metal"],
   [
-    /^stupa_|_stone$|^Finial_Mats|^stone_\d+$|^M_ep2_(stone|carved|column|chalk|plaster|soot|termite|tiles|sala_tiles|terracotta|red$|gate_|vault_(plaster|tiles|clay|memory$|ash)|temple_(laterite|sandstone|limewash|brick|floor|tiles))|^M_ep2_road_(render|dado|laterite|plaster_warm)|colonial_(plinth|terracotta)/i,
+    /^stupa_|_stone$|^Finial_Mats|^stone_\d+$|^M_ep2_(stone|carved|column|chalk|plaster|soot|termite|tiles|sala_tiles|terracotta|red$|gate_|vault_(plaster|tiles|clay|memory$|ash)|temple_(laterite|sandstone|limewash|brick|floor|tiles))|^M_ep2_road_(render|dado|laterite|plaster_warm)|^M_ep2_(shop|home)_.*(stucco|plaster|brick|tile|plinth|footing|sandstone)|colonial_(plinth|terracotta)/i,
     "stone",
   ],
   [
-    /^M_ep2_(bark|post|boards|teak|monk_seat|sala_timber|memory_teak|vault_(teak|bark|floorboards|shutter)|temple_(soot_teak|roots))|^M_memory_teak|road_(pole|bark|coffin_(pine|white|wood)|coil_brown|incense_stick)|colonial_(trim|shutter|weatherboard|room_boards)|dead_tree_trunk|tree_stump|root_cluster|^M_flora_.*(bark|trunk|stem|wood|root)/i,
+    /^M_ep2_(bark|post|boards|teak|monk_seat|sala_timber|memory_teak|vault_(teak|bark|floorboards|shutter)|temple_(soot_teak|roots))|^M_memory_teak|^M_ep2_(shop|home)_.*(planks|posts|shutter|deck|timber|valance|boards|wood)|road_(pole|bark|coffin_(pine|white|wood)|coil_brown|incense_stick)|colonial_(trim|shutter|weatherboard|room_boards)|dead_tree_trunk|tree_stump|root_cluster|^M_flora_.*(bark|trunk|stem|wood|root)/i,
     "wood",
   ],
   [

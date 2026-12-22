@@ -40,10 +40,14 @@ export function applyRealBrands(scene: Scene, materials: readonly Material[]): n
     if (material.name === "M_ep2_ritual_packs") {
       const tex = new Texture(`${baseUrl}atlas_ritual_packs_bc.webp`, scene, false, false);
       tex.anisotropicFilteringLevel = 8;
+      const nm = new Texture(`${baseUrl}atlas_ritual_packs_n.webp`, scene, false, false);
+      nm.anisotropicFilteringLevel = 4;
       material.albedoTexture = tex;
+      material.bumpTexture = nm;
+      material.bumpTexture.level = 0.72;
       material.albedoColor.set(0.95, 0.93, 0.89);
-      material.roughness = 0.56;
-      material.metallic = 0.04;
+      material.roughness = 0.62;
+      material.metallic = 0.08;
       n++;
       continue;
     }

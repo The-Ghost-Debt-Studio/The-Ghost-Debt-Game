@@ -420,7 +420,7 @@ for i in range(4):
     cylinder('bridge_symbol_'+str(i),AREA,-.6+i*.4,17.9,.9,1,.09,m['silver'])
 # Oil lamps left floating on the black water; reeds along the shore.
 for x in [-5,5]:lamp('pond_'+str(x),x,23,POND_WATER)
-grass_geometry('pond_reeds',AREA,pond_reeds,rng,size=(.7,1.4))
+grass_geometry('pond_reeds',AREA,pond_reeds,rng,size=(.38,.72))
 # Archive shelves, tied palm-leaf bundles and swivel mirrors.
 for x in [-3.6,3.6]:
     for y in [30,32,34]:
@@ -529,7 +529,7 @@ for k in range(420):
     if 34.6<x<41.8 and -15.6<z<-2.6:continue
     spots.append((x,z))
 understory(AREA,spots,rng)
-grass_geometry('pagoda_grasses',AREA,[(x,z,.015) for x,z in spots],rng,size=(.35,.85))
+grass_geometry('pagoda_grasses',AREA,[(x,z,.015) for x,z in spots],rng,size=(.18,.42))
 # Fallen boughs and roots at the forest edge, kept off playable aisles.
 for k,(x,z) in enumerate(inner):
     if abs(x)>20:

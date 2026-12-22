@@ -242,10 +242,11 @@ def neakta_banyan():
     box("neakta_stone", AREA, sx - 0.07, sx + 0.1, sz - 0.08, sz + 0.08, p, p + 0.24, m["concrete"], edge=0.03)
     cylinder("neakta_stone_cloth", AREA, sx + 0.01, sz, p + 0.07, p + 0.17, 0.095, M2["band_yellow"], verts=14)
     W.model("brass_pot_01", sx - 0.12, sz, p, 0, name="neakta_burner", height=0.09)
+    cylinder("neakta_burner_ash", AREA, sx - 0.12, sz, p + 0.045, p + 0.072, 0.036, m["concrete"], verts=12)
     for k in range(5):
         a = k * 1.25
-        tube("neakta_incense", AREA, [(sx - 0.12 + 0.01 * math.cos(a), sz + 0.01 * math.sin(a), p + 0.07),
-                                      (sx - 0.12 + 0.025 * math.cos(a), sz + 0.025 * math.sin(a), p + 0.24)], 0.002, m["incense"], sides=4)
+        tube("neakta_incense", AREA, [(sx - 0.12 + 0.008 * math.cos(a), sz + 0.008 * math.sin(a), p + 0.055),
+                                      (sx - 0.12 + 0.022 * math.cos(a), sz + 0.022 * math.sin(a), p + 0.23)], 0.002, m["incense"], sides=4)
     for k, dz in enumerate((-0.18, 0.18)):
         cylinder(f"neakta_candle_{k}", AREA, sx - 0.16, sz + dz, p, p + 0.14, 0.011, m["beeswax"], verts=10)
     empty("light_flame_neakta", AREA, (sx - 0.18, sz, p + 0.18), radius=4.2, intensity=1.15)

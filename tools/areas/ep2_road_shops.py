@@ -21,7 +21,7 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 from ep2_road_curve import road_point, road_yaw
-from kit import box, empty, mesh_object, plain, world_uvs
+from kit import box, empty, library_material, mesh_object, plain, world_uvs
 
 FRONT = 7.12      # front wall from curving road centerline (Episode 1's SHOP_L)
 RAISE = 0.259     # builder's frame above pad (interior floor ZI=0.185 above that)
@@ -33,8 +33,8 @@ SHOPS = [
         rear_d=4.20, annex_w=2.60,
         back_arch=(-0.82, 0.82, 2.38),
         side_arch=(-1, -2.42, -0.98, 2.34),
-        open_front=True, parapet=False, tarp=True, fluoro=False, dim=False,
-        custom_signage=True, skip_front_poster=True, no_rain_jar=True,
+        open_front=True, parapet=False, tarp=False, fluoro=False, dim=False,
+        custom_signage=True, skip_front_poster=True, no_rain_jar=True, custom_side_window=True,
         banner="banner_incense_shop", board="board_incense_brands",
         wall_poster="poster_incense_wall",
         posters={"hero": 13, "front": (1, 2), "side": (1, 2), "hang": (1, 2)},
@@ -45,7 +45,7 @@ SHOPS = [
         back_arch=(-0.85, 0.85, 2.38),
         side_arch=(-1, -2.42, -0.98, 2.34),
         open_front=True, parapet=True, tarp=False, fluoro=False, dim=False,
-        custom_signage=True, skip_front_poster=True, no_rain_jar=True,
+        custom_signage=True, skip_front_poster=True, no_rain_jar=True, custom_side_window=True,
         banner="banner_coffin_shop", board="board_coffin_services",
         wall_poster="poster_coffin_wall",
         posters={"hero": 1, "front": (1, 2), "side": (1, 2), "hang": (1, 2)},
@@ -56,12 +56,58 @@ SHOPS = [
         back_arch=(-0.82, 0.82, 2.38),
         side_arch=(-1, -2.42, -0.98, 2.34),
         open_front=True, parapet=False, tarp=True, fluoro=False, dim=False,
-        custom_signage=True, skip_front_poster=True, no_rain_jar=True,
+        custom_signage=True, skip_front_poster=True, no_rain_jar=True, custom_side_window=True,
         banner="banner_offering_shop", board="board_offering_prices",
         wall_poster="poster_offering_wall",
         posters={"hero": 13, "front": (1, 2), "side": (1, 2), "hang": (1, 2)},
     ),
 ]
+
+
+def _shop_style_mats(trade, base_sm):
+    """Creates a completely distinct, weathered, atmospheric rural Cambodian PBR material palette
+    for each of the 3 shops so no two shops share cloned wall, shutter, roof, or timber textures:
+      - `incense`:  soot-aged dark hardwood planks, weathered red-brick dado, rusted corrugated zinc,
+                    deep mahogany-oxblood shutters.
+      - `coffin`:   crumbling damp colonial ochre-grey stucco, terracotta Marseille clay tiles,
+                    faded oxidized teal-green colonial louvered shutters, aged dark teak framing.
+      - `offering`: warm weathered rural hardwood timber pavilion, dark galvanized tin awning,
+                    aged olive-teak louvered shutters & rich dark timber deck.
+    """
+    sm = dict(base_sm)
+
+    def lib(mat_name, folder, tile=1.0, tint=None, colour=None):
+        mt = bpy.data.materials.get(mat_name)
+        if mt is None:
+            kw = {"tile": tile}
+            if tint is not None:
+                kw["tint"] = tint
+            if colour is not None:
+                kw["colour"] = colour
+            mt = library_material(folder, name=mat_name, **kw)
+        return mt
+
+    if trade == "incense":
+        sm["planks"] = lib("M_ep2_shop_incense_planks", "dark_wooden_planks", tile=1.35, tint=(0.58, 0.48, 0.40))
+        sm["dark_wood"] = lib("M_ep2_shop_incense_posts", "dark_wood", tile=1.1, tint=(0.46, 0.36, 0.28))
+        sm["shutter"] = lib("M_ep2_shop_incense_shutter", "wood_shutter", tile=0.75, colour=(0.24, 0.11, 0.08))
+        sm["tin"] = lib("M_ep2_shop_incense_tin", "rusty_metal", tile=1.4, tint=(0.64, 0.50, 0.42))
+        sm["brick"] = lib("M_ep2_shop_incense_brick", "red_brick", tile=1.05, tint=(0.58, 0.42, 0.34))
+        sm["deck"] = lib("M_ep2_shop_incense_deck", "old_planks_02", tile=1.25, tint=(0.54, 0.44, 0.36))
+    elif trade == "coffin":
+        sm["plaster"] = lib("M_ep2_shop_coffin_plaster", "rough_plaster_broken", tile=1.6, tint=(0.62, 0.59, 0.52))
+        sm["planks"] = lib("M_ep2_shop_coffin_planks", "weathered_planks", tile=1.35, tint=(0.50, 0.44, 0.38))
+        sm["dark_wood"] = lib("M_ep2_shop_coffin_posts", "rosewood_veneer1", tile=1.1, tint=(0.38, 0.30, 0.26))
+        sm["shutter"] = lib("M_ep2_shop_coffin_shutter", "wood_shutter", tile=0.75, colour=(0.14, 0.25, 0.22))
+        sm["clay_tile"] = lib("M_ep2_shop_coffin_tile", "clay_roof_tiles_02", tile=1.25, tint=(0.62, 0.34, 0.24))
+        sm["deck"] = lib("M_ep2_shop_coffin_deck", "dark_wooden_planks", tile=1.3, tint=(0.56, 0.46, 0.38))
+    elif trade == "offering":
+        sm["planks"] = lib("M_ep2_shop_offering_planks", "weathered_brown_planks", tile=1.35, tint=(0.74, 0.62, 0.48))
+        sm["dark_wood"] = lib("M_ep2_shop_offering_posts", "dark_wood", tile=1.1, tint=(0.58, 0.46, 0.34))
+        sm["shutter"] = lib("M_ep2_shop_offering_shutter", "wood_shutter", tile=0.75, colour=(0.28, 0.20, 0.12))
+        sm["tin"] = lib("M_ep2_shop_offering_tin", "metal_plate", tile=1.45, tint=(0.52, 0.50, 0.46))
+        sm["deck"] = lib("M_ep2_shop_offering_deck", "stair_planks", tile=1.25, tint=(0.68, 0.56, 0.44))
+    return sm
 
 
 def shop_yaw(sp):
@@ -179,10 +225,190 @@ def _add_branded_signage(area, idx, sp, M, sm):
                       f"M_ep2_brand_{poster_key}", facing=-1)
 
 
+def _add_louvered_shutter_leaf(bm_shut, bm_iron, M_leaf, w, h, thickness=0.036, slats=9, paneled_bottom=False):
+    """Builds ONE realistic 3D framed Khmer louvered shutter leaf in local frame `M_leaf`:
+      - Local +Y runs from hinge (y=0) to free stile (y=w)
+      - Local +Z runs from bottom rail (z=0) to top rail (z=h)
+      - Local +X faces outward from the shutter face.
+    Includes perimeter stiles, top/mid/bottom rails, angled 3D wooden louver slats (or colonial
+    raised lower wood panel + upper louvers), and forged dark-iron strap hinges!"""
+    import taxi_roadside_details as TRD
+
+    stile_w = 0.052
+    rail_h = 0.058
+
+    def bx(c, sz, rot=None):
+        R_m = rot.to_matrix().to_4x4() if rot is not None else Matrix.Identity(4)
+        mt = M_leaf @ Matrix.Translation(c) @ R_m @ Matrix.Diagonal((*sz, 1.0))
+        ret = bmesh.ops.create_cube(bm_shut, size=1.0, matrix=mt)
+        edges = list({e for v in ret["verts"] for e in v.link_edges})
+        bmesh.ops.bevel(bm_shut, geom=edges, offset=0.003, segments=1, affect="EDGES", clamp_overlap=True)
+
+    # Outer & inner stiles + top & bottom rails
+    bx((0.0, stile_w * 0.5, h * 0.5), (thickness, stile_w, h))
+    bx((0.0, w - stile_w * 0.5, h * 0.5), (thickness, stile_w, h))
+    bx((0.0, w * 0.5, rail_h * 0.5), (thickness, w - stile_w * 2.0 + 0.006, rail_h))
+    bx((0.0, w * 0.5, h - rail_h * 0.5), (thickness, w - stile_w * 2.0 + 0.006, rail_h))
+
+    inner_w = max(0.06, w - stile_w * 2.0)
+    z_louver_lo = rail_h
+    if paneled_bottom:
+        z_mid = h * 0.36
+        bx((0.0, w * 0.5, z_mid), (thickness, inner_w + 0.006, 0.044))
+        # Recessed mitered lower panel
+        bx((0.0, w * 0.5, (rail_h + z_mid - 0.022) * 0.5), (thickness * 0.48, inner_w, z_mid - rail_h - 0.020))
+        bx((thickness * 0.28, w * 0.5, (rail_h + z_mid - 0.022) * 0.5),
+           (0.008, inner_w * 0.72, (z_mid - rail_h - 0.022) * 0.68))
+        z_louver_lo = z_mid + 0.022
+        slats = max(5, int(slats * 0.65))
+
+    # Individual 3D angled wooden louver slats shedding monsoon rain outward!
+    span_z = max(0.08, (h - rail_h) - z_louver_lo)
+    for k in range(slats):
+        sz = z_louver_lo + (k + 0.5) * (span_z / slats)
+        bx((0.0, w * 0.5, sz), (thickness * 0.88, inner_w + 0.004, 0.011), rot=Euler((0.0, math.radians(34.0), 0.0)))
+
+    # Forged dark-iron strap hinges on the hinge stile (y near 0)
+    for hz in (h * 0.18, h * 0.82):
+        mt_h = M_leaf @ Matrix.Translation((thickness * 0.52, 0.062, hz)) @ Matrix.Diagonal((0.007, 0.125, 0.026, 1.0))
+        bmesh.ops.create_cube(bm_iron, size=1.0, matrix=mt_h)
+        p0 = M_leaf @ Vector((thickness * 0.52, 0.0, hz - 0.024))
+        p1 = M_leaf @ Vector((thickness * 0.52, 0.0, hz + 0.024))
+        TRD._cyl_bm(bm_iron, p0, p1, 0.007, 0.007, segs=6)
+
+
+def _add_khmer_shop_window(
+    bm_posts, bm_shut, bm_iron, bm_bamboo,
+    wall_x, y0, y1, z0, z1, trade,
+):
+    """Builds a hyper-detailed, 100% physically accurate 3D Cambodian shop window on the rear wall
+    at `x = wall_x` (outward faces `-X`, interior faces `+X`) — ZERO shutter/bar clipping!
+      - Deep molded timber jambs, overhanging drip lintel cornice, projecting sloped sill + corbels
+      - Security grille recessed strictly on the INSIDE (`x = wall_x + 0.015`)
+      - 3D louvered shutters mounted strictly on the EXTERIOR face (`x = wall_x - 0.068`) swinging OUTWARD:
+          * `incense`:  twin outward-swinging louvered casement shutters + rusted iron grille
+          * `coffin`:   twin colonial raised-panel + louvered shutters + wrought-iron diamond grille
+          * `offering`: top-hung OUTWARD-propped framed louvered awning shutter (+42° strictly toward -X!)
+                        supported by twin notched hardwood stay-props + interior turned wood balusters!
+    """
+    import taxi_roadside_details as TRD
+
+    w = y1 - y0
+    h = z1 - z0
+    ym = (y0 + y1) * 0.5
+    zm = (z0 + z1) * 0.5
+
+    # 1. Deep recessed mitered window casing (extends cleanly through 10 cm wall + exterior reveal)
+    TRD._box_bm(bm_posts, (wall_x - 0.012, ym, z0 - 0.032), (0.175, w + 0.16, 0.064), bevel=0.004)
+    # Exterior rain-drip sill ledge + twin wooden corbel brackets beneath sill
+    TRD._box_bm(bm_posts, (wall_x - 0.072, ym, z0 - 0.044), (0.115, w + 0.22, 0.038), bevel=0.004)
+    for cy in (y0 + 0.10, y1 - 0.10):
+        TRD._box_bm(bm_posts, (wall_x - 0.088, cy, z0 - 0.095), (0.065, 0.048, 0.085), bevel=0.003)
+    # Overhanging drip lintel header & trim molding
+    TRD._box_bm(bm_posts, (wall_x - 0.022, ym, z1 + 0.036), (0.195, w + 0.20, 0.072), bevel=0.005)
+    TRD._box_bm(bm_posts, (wall_x - 0.082, ym, z1 + 0.082), (0.115, w + 0.26, 0.034), bevel=0.004)
+    # Left & right jambs
+    for wy in (y0 - 0.034, y1 + 0.034):
+        TRD._box_bm(bm_posts, (wall_x - 0.012, wy, zm), (0.165, 0.068, h + 0.02), bevel=0.004)
+    # Interior thin casing architrave so inside view around window frame looks crisp & finished
+    TRD._box_bm(bm_posts, (wall_x + 0.062, ym, z1 + 0.038), (0.022, w + 0.20, 0.068), bevel=0.003)
+    TRD._box_bm(bm_posts, (wall_x + 0.062, ym, z0 - 0.034), (0.022, w + 0.20, 0.062), bevel=0.003)
+    for wy in (y0 - 0.038, y1 + 0.038):
+        TRD._box_bm(bm_posts, (wall_x + 0.062, wy, zm), (0.022, 0.068, h + 0.06), bevel=0.003)
+
+    # 2. Security grille recessed strictly on the INSIDE (`x = wall_x + 0.016`, 8.4 cm clear of exterior shutters!)
+    x_bar = wall_x + 0.016
+    if trade == "offering":
+        # Turned hardwood Cambodian balusters + central mortised wooden lock rail
+        for k in range(5):
+            by = y0 + (k + 1) * (w / 6.0)
+            TRD._cyl_bm(bm_posts, (x_bar, by, z0), (x_bar, by, z1), 0.014, 0.014, segs=8)
+            for kz in (z0 + h * 0.28, z0 + h * 0.72):
+                TRD._torus_bm(bm_posts, (x_bar, by, kz), (0.0, 0.0, 1.0), 0.016, 0.005, n_maj=10, n_min=4)
+        TRD._box_bm(bm_posts, (x_bar, ym, zm), (0.024, w, 0.032), bevel=0.003)
+    else:
+        # Forged rusted iron security bars + horizontal iron lock crossbar
+        n_bars = 5
+        for k in range(n_bars):
+            by = y0 + (k + 1) * (w / (n_bars + 1))
+            TRD._cyl_bm(bm_iron, (x_bar, by, z0), (x_bar, by, z1), 0.0085, 0.0085, segs=7)
+            if trade == "coffin":
+                TRD._box_bm(bm_iron, (x_bar, by, zm), (0.016, 0.042, 0.042), rot=Euler((math.pi * 0.25, 0.0, 0.0)))
+        TRD._box_bm(bm_iron, (x_bar, ym, zm), (0.016, w, 0.022))
+
+    # 3. Detailed 3D louvered exterior shutters strictly OUTSIDE (`x_out = wall_x - 0.072`), swinging OUTWARD (-X)!
+    x_out = wall_x - 0.072
+    if trade == "offering":
+        # Traditional Khmer top-hung outward-propped framed louvered awning shutter!
+        # Hinged at top edge `(x_out, ym, z1)` — rotating by `+ang` around Y sends `(0,0,-L)` to `(-L*sin, 0, -L*cos)` -> strictly OUTWARD (-X)!
+        ang_out = math.radians(42.0)
+        M_top = (
+            Matrix.Translation((x_out, y0 + 0.01, z1 - 0.005))
+            @ Matrix.Rotation(ang_out, 4, "Y")
+            @ Matrix.Translation((0.0, 0.0, -(h - 0.01)))
+        )
+        # Flip local +X outward (-X world) cleanly by rotating 180° about Z around leaf center? Keep exact frame:
+        # Local +Y runs y0 -> y1, local +Z runs bottom -> top, local -X faces outward (-X world).
+        _add_louvered_shutter_leaf(bm_shut, bm_iron, M_top, w - 0.02, h - 0.01, thickness=0.036, slats=10, paneled_bottom=False)
+        # Twin exterior iron pivot hinges along top lintel
+        for hy in (y0 + 0.22, y1 - 0.22):
+            TRD._cyl_bm(bm_iron, (x_out + 0.01, hy - 0.045, z1 - 0.005), (x_out + 0.01, hy + 0.045, z1 - 0.005), 0.009, 0.009, segs=6)
+        # Twin notched hardwood stay-props resting cleanly on the outer sill ledge (strictly outside x < x_out!)
+        for py in (y0 + 0.14, y1 - 0.14):
+            p_sill = Vector((x_out - 0.025, py, z0 - 0.022))
+            p_tip = M_top @ Vector((-0.020, py - (y0 + 0.01), 0.08))
+            TRD._cyl_bm(bm_bamboo, p_sill, p_tip, 0.011, 0.010, segs=6)
+    else:
+        # Twin outward-swinging louvered casement shutters (left leaf hinged at y0, right leaf hinged at y1)
+        leaf_w = w * 0.5 - 0.008
+        leaf_h = h - 0.012
+        open_l, open_r = (math.radians(56.0), math.radians(32.0)) if trade == "coffin" else (math.radians(66.0), math.radians(52.0))
+        # Left leaf: closed runs along +Y (y0 -> ym); swinging outward (-X) rotates about Z by `+open_l` -> (-sin, +cos)
+        M_left = Matrix.Translation((x_out, y0 + 0.004, z0 + 0.006)) @ Matrix.Rotation(open_l, 4, "Z")
+        _add_louvered_shutter_leaf(
+            bm_shut, bm_iron, M_left, leaf_w, leaf_h, thickness=0.036, slats=9, paneled_bottom=(trade == "coffin")
+        )
+        # Right leaf: closed runs along -Y (y1 -> ym); swinging outward (-X) rotates from `pi` by `-open_r` -> (-sin, -cos)
+        M_right = Matrix.Translation((x_out, y1 - 0.004, z0 + 0.006)) @ Matrix.Rotation(math.pi - open_r, 4, "Z")
+        _add_louvered_shutter_leaf(
+            bm_shut, bm_iron, M_right, leaf_w, leaf_h, thickness=0.036, slats=9, paneled_bottom=(trade == "coffin")
+        )
+
+
+def _add_side_shuttered_window(bm_posts, bm_shut, bm_iron, bm_win_glow, wx, wall_y, wz, out_s=1.0, trade="incense"):
+    """Detailed framed exterior side-wall louvered window with recessed dark/soft-lit backing,
+    interior bars & outward-swung 3D louvered double shutters (replaces flat yellow box!)."""
+    import taxi_roadside_details as TRD
+
+    w, h = 0.86, 0.96
+    # Exterior casing frame + drip sill & lintel
+    TRD._box_bm(bm_posts, (wx, wall_y + out_s * 0.058, wz - h * 0.5 - 0.032), (w + 0.18, 0.085, 0.055), bevel=0.004)
+    TRD._box_bm(bm_posts, (wx, wall_y + out_s * 0.062, wz + h * 0.5 + 0.034), (w + 0.20, 0.095, 0.062), bevel=0.004)
+    for sx in (-w * 0.5 - 0.032, w * 0.5 + 0.032):
+        TRD._box_bm(bm_posts, (wx + sx, wall_y + out_s * 0.052, wz), (0.064, 0.072, h + 0.02), bevel=0.004)
+    # Recessed dim warm window backing pane + iron security bars in front of pane
+    TRD._box_bm(bm_win_glow, (wx, wall_y + out_s * 0.054, wz), (w - 0.04, 0.016, h - 0.04))
+    for k in range(3):
+        bx = wx + (-0.22 + k * 0.22)
+        TRD._cyl_bm(bm_iron, (bx, wall_y + out_s * 0.074, wz - h * 0.48), (bx, wall_y + out_s * 0.074, wz + h * 0.48), 0.008, 0.008, segs=6)
+    TRD._box_bm(bm_iron, (wx, wall_y + out_s * 0.074, wz), (w - 0.02, 0.014, 0.020))
+
+    # Twin outward-opened 3D louvered shutters flanking the frame (resting naturally against exterior wall!)
+    leaf_w = w * 0.5 - 0.008
+    leaf_h = h - 0.012
+    y_out = wall_y + out_s * 0.092
+    # Local +Y runs along leaf width -> align with +X (angle -pi/2) or -X (angle +pi/2), swung outward by +out_s!
+    open_a = math.radians(132.0 if trade == "coffin" else 142.0)
+    M_a = Matrix.Translation((wx - w * 0.5, y_out, wz - leaf_h * 0.5)) @ Matrix.Rotation(-math.pi * 0.5 + out_s * open_a, 4, "Z")
+    _add_louvered_shutter_leaf(bm_shut, bm_iron, M_a, leaf_w, leaf_h, thickness=0.032, slats=8, paneled_bottom=(trade == "coffin"))
+    M_b = Matrix.Translation((wx + w * 0.5, y_out, wz - leaf_h * 0.5)) @ Matrix.Rotation(math.pi * 0.5 - out_s * (open_a - 0.18), 4, "Z")
+    _add_louvered_shutter_leaf(bm_shut, bm_iron, M_b, leaf_w, leaf_h, thickness=0.032, slats=8, paneled_bottom=(trade == "coffin"))
+
+
 def _build_shop_expansion(area, idx, sp, M, sm):
     """Builds the expanded multi-room Rear Workshop/Workroom AND Covered Side Annex Wing
-    in local shop frame `M`, using Episode 1's exact timber, plaster, brick, zinc & clay-tile
-    materials (`vroad_ext_*` so `shop_interiors.strip()` preserves every structural beam!)."""
+    in local shop frame `M`, with distinct architectural character & bug-free 3D louvered windows
+    for each shop (`vroad_ext_*` so `shop_interiors.strip()` preserves every structural beam!)."""
     import taxi_roadside_details as TRD
 
     hw = sp["hw"]
@@ -193,7 +419,10 @@ def _build_shop_expansion(area, idx, sp, M, sm):
     ay0 = -hw - annex_w           # outer side edge of covered annex wing
     ax0 = -4.55                   # rear wall of covered side annex
     ax1 = 1.55                    # front open edge of side annex aligned with veranda
-    is_coffin = sp["trade"] == "coffin"
+    trade = sp["trade"]
+    is_coffin = trade == "coffin"
+    is_incense = trade == "incense"
+    is_offering = trade == "offering"
 
     bm_posts = bmesh.new()
     bm_walls = bmesh.new()
@@ -210,55 +439,62 @@ def _build_shop_expansion(area, idx, sp, M, sm):
 
     wall_bm = bm_paint if is_coffin else bm_walls
 
+    # Distinct front facade architectural embellishments per shop!
+    if is_incense:
+        # Aged red-brick lower dado wainscot across front veranda flanks & outer walls (x=0.055)
+        flank_w = max(0.75, hw - 0.94)
+        for sgn in (-1.0, 1.0):
+            fy = sgn * (0.94 + flank_w * 0.5)
+            TRD._box_bm(bm_brick, (0.056, fy, 0.62), (0.06, flank_w, 0.88), bevel=0.005)
+            TRD._box_bm(bm_posts, (0.068, fy, 1.08), (0.08, flank_w + 0.04, 0.055), bevel=0.004)
+    elif is_coffin:
+        # Colonial Khmer fluted stucco pilasters & molded cornice trim framing front entrance & corners
+        for py in (-hw + 0.06, -0.98, 0.98, hw - 0.06):
+            TRD._box_bm(bm_paint, (0.072, py, 1.78), (0.09, 0.18, 3.22), bevel=0.006)
+            TRD._box_bm(bm_posts, (0.082, py, 0.34), (0.12, 0.22, 0.32), bevel=0.005)
+            TRD._box_bm(bm_posts, (0.082, py, 3.32), (0.12, 0.22, 0.14), bevel=0.005)
+        TRD._box_bm(bm_posts, (0.088, 0.0, 2.52), (0.12, 2.20, 0.08), bevel=0.005)
+    elif is_offering:
+        # Scalloped traditional Khmer carved timber eave valance hanging under front veranda fascia!
+        n_scallops = 26
+        span_y = hw * 2.16
+        step_y = span_y / n_scallops
+        for ks in range(n_scallops):
+            sy = -span_y * 0.5 + (ks + 0.5) * step_y
+            TRD._box_bm(bm_posts, (2.06, sy, 2.34), (0.024, step_y * 0.72, 0.12), bevel=0.004)
+            TRD._box_bm(bm_posts, (2.06, sy, 2.26), (0.022, step_y * 0.38, 0.06), bevel=0.003)
+
     # ---------------- A. REAR ROOM EXTENSION (x in [rx0, rx1], y in [-hw, +hw]) ----------------
-    # Brick piers, timber stilts & girders supporting flush plank floor at ZI=0.185.
-    # Full-height rear posts stand strictly at the outer corners (±hw) so the interior
-    # rear wall spans remain completely unobstructed for paintings, shelves, and workbenches.
     mid_x = (rx0 + rx1) * 0.5
     for px in (rx0, mid_x):
         for py in (-hw, -hw * 0.36, hw * 0.36, hw):
             TRD._box_bm(bm_brick, (px, py, -1.05), (0.30, 0.30, 1.25))
             h_post = 2.75 if px == rx0 else 3.00
             if abs(py) < hw * 0.5:
-                # Sub-floor support pier only (top at z = +0.175, flush beneath floor deck!)
                 TRD._box_bm(bm_posts, (px, py, -0.35), (0.15, 0.15, 1.05))
             else:
                 TRD._box_bm(bm_posts, (px, py, h_post * 0.5 - 0.25), (0.15, 0.15, h_post + 0.65))
     for py in (-hw, -hw * 0.36, hw * 0.36, hw):
         TRD._box_bm(bm_posts, (mid_x, py, 0.0625), (rear_d + 0.15, 0.13, 0.14))
-    # Flush interior plank floor matching ZI = 0.185 (0.14 + 0.045)
     TRD._box_bm(bm_deck, (mid_x, 0.0, 0.14), (rear_d + 0.10, hw * 2.02, 0.09))
 
-    # Rear wall at x = rx0 with framed central louvered window (y in [-0.65, +0.65], z in [1.15, 2.02])
-    win_y0, win_y1, win_z0, win_z1 = -0.65, 0.65, 1.15, 2.02
+    # Rear wall at x = rx0 with recessed bug-free 3D Khmer louvered window (y in [-0.65, +0.65], z in [1.15, 2.05])
+    win_y0, win_y1, win_z0, win_z1 = -0.65, 0.65, 1.15, 2.05
     rear_h = 2.72
     TRD._box_bm(wall_bm, (rx0, (-hw + win_y0) * 0.5, 0.18 + rear_h * 0.5), (0.10, win_y0 - (-hw), rear_h))
     TRD._box_bm(wall_bm, (rx0, (win_y1 + hw) * 0.5, 0.18 + rear_h * 0.5), (0.10, hw - win_y1, rear_h))
     TRD._box_bm(wall_bm, (rx0, 0.0, (0.18 + win_z0) * 0.5), (0.10, win_y1 - win_y0, win_z0 - 0.18))
     TRD._box_bm(wall_bm, (rx0, 0.0, (win_z1 + 0.18 + rear_h) * 0.5), (0.10, win_y1 - win_y0, (0.18 + rear_h) - win_z1))
-    # Window frame, timber security bars, and top-hung propped shutter outside rear wall
-    TRD._box_bm(bm_posts, (rx0 - 0.04, 0.0, win_z0 - 0.03), (0.14, win_y1 - win_y0 + 0.14, 0.06))
-    TRD._box_bm(bm_posts, (rx0 - 0.04, 0.0, win_z1 + 0.03), (0.14, win_y1 - win_y0 + 0.14, 0.06))
-    for wy in (win_y0 - 0.03, win_y1 + 0.03):
-        TRD._box_bm(bm_posts, (rx0 - 0.04, wy, (win_z0 + win_z1) * 0.5), (0.14, 0.06, win_z1 - win_z0))
-    for wy in (-0.38, -0.12, 0.12, 0.38):
-        TRD._box_bm(bm_posts, (rx0 - 0.02, wy, (win_z0 + win_z1) * 0.5), (0.026, 0.026, win_z1 - win_z0))
-    ang_r = math.radians(46)
-    TRD._box_bm(bm_shut, (rx0 - 0.32, 0.0, win_z1 - 0.28), (0.045, win_y1 - win_y0 - 0.04, 0.84),
-                rot=Euler((0, -ang_r, 0)))
-    TRD._cyl_bm(bm_bamboo, (rx0 - 0.06, 0.45, win_z0 + 0.02), (rx0 - 0.56, 0.45, win_z1 - 0.55), 0.012, 0.011, segs=6)
+    _add_khmer_shop_window(bm_posts, bm_shut, bm_iron, bm_bamboo, rx0, win_y0, win_y1, win_z0, win_z1, trade)
 
     # Side walls of rear room (y = -hw and y = +hw)
     for sy in (-hw, hw):
         TRD._box_bm(wall_bm, (mid_x, sy, 0.18 + 2.86 * 0.5), (rear_d + 0.04, 0.10, 2.86))
         for rz in (0.98, 2.34):
             TRD._box_bm(bm_posts, (mid_x, sy + (0.065 if sy > 0 else -0.065), rz), (rear_d + 0.06, 0.04, 0.07))
-    # Glowing side window on the +hw exterior wall of the rear room
-    wx, wz = mid_x - 0.25, 1.72
-    TRD._box_bm(bm_posts, (wx, hw + 0.055, wz), (0.72, 0.04, 0.82))
-    TRD._box_bm(bm_win_glow, (wx, hw + 0.066, wz), (0.60, 0.025, 0.70))
-    for bx_w in (-0.18, 0.0, 0.18):
-        TRD._box_bm(bm_posts, (wx + bx_w, hw + 0.082, wz), (0.026, 0.026, 0.72))
+    # Detailed framed exterior louvered side windows on Main Hall + Rear Room `+hw` exterior flank (ZERO flat yellow boxes!)
+    _add_side_shuttered_window(bm_posts, bm_shut, bm_iron, bm_win_glow, -2.42, hw, 1.72, out_s=1.0, trade=trade)
+    _add_side_shuttered_window(bm_posts, bm_shut, bm_iron, bm_win_glow, mid_x - 0.25, hw, 1.72, out_s=1.0, trade=trade)
 
     # Internal wooden half-partition screen dividing Rear Room into workshop zone + back storage alcove!
     part_x = -3.25 - rear_d * 0.50
@@ -374,19 +610,20 @@ def build(area, sm, height, fill):
     for idx, sp in enumerate(SHOPS):
         before = set(bpy.data.objects)
         M = matrix(sp, fill)
+        shop_sm = _shop_style_mats(sp["trade"], sm)
 
         def ground_z(lx, ly, M=M):
             w = M @ Vector((lx, ly, 0.0))
             return height(w.x, w.y) - M.translation.z
 
         spec = dict(sp, village=True, ground_z=ground_z)
-        drops.append(TRD._build_detailed_shop(area, M, sm, props, ph_props, p_verts, p_faces, p_uvs, spec, idx))
+        drops.append(TRD._build_detailed_shop(area, M, shop_sm, props, ph_props, p_verts, p_faces, p_uvs, spec, idx))
         for o in [o for o in bpy.data.objects if o not in before]:
             if o.name.startswith("taxi_road_anchor_"):
                 bpy.data.objects.remove(o, do_unlink=True)
         _rename_since(before, "taxi_road_", "vroad_")
-        _build_shop_expansion(area, idx, sp, M, sm)
-        _add_branded_signage(area, idx, sp, M, sm)
+        _build_shop_expansion(area, idx, sp, M, shop_sm)
+        _add_branded_signage(area, idx, sp, M, shop_sm)
 
     if p_verts:
         TRD._mesh_uv("vroad_khmer_posters", p_verts, p_faces, p_uvs, sm["posters"], area, smooth=True)
@@ -451,6 +688,8 @@ _INTERIOR_SOLIDS = {
         ("counter", -1.44, -0.80, 1.02, 2.66, 0.18, 1.12),
         # Rear wax-dipping & incense drying room solids
         ("rear_brazier", -7.20, -6.20, -2.90, -1.80, 0.18, 1.15),
+        ("rear_dip_rack", -7.18, -6.70, -1.52, -0.52, 0.18, 1.20),
+        ("rear_inc_rack", -5.62, -4.68, -1.34, -0.86, 0.18, 1.05),
         ("rear_dry_tbl", -5.92, -4.72, -2.85, -1.98, 0.18, 0.90),
         ("rear_candle_tbl", -7.15, -6.25, 1.35, 2.65, 0.18, 1.10),
         ("rear_crates", -4.70, -3.55, 1.70, 2.95, 0.18, 1.15),

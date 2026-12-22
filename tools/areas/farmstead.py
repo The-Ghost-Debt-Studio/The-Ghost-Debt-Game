@@ -359,11 +359,11 @@ def kitchen_house(coll, m, ground, rng):
                                             ("jar_handles", x0 + 4.9, y1 - 0.22, F + 0.915, 0.75), ("jar_plain", x0 + 5.6, y1 - 0.22, F + 1.465, 0.7),
                                             ("cooking_pot", x0 + 4.5, y1 - 0.22, F + 1.465, 0.9), ("basket_deep", x0 + 6.6, y0 + 1.0, F, 1.0),
                                             ("rice_sack", x0 + 7.1, y0 + 1.8, F, 1.0), ("straw_mat", x0 + 3.5, y0 + 1.6, F, 1.0),
-                                            ("winnowing_tray", x0 + 2.4, y0 + 0.08, F + 1.2, 1.0), ("broom", x1 - 0.25, y1 - 0.4, F, 1.0))):
+                                            ("winnowing_tray", x0 + 2.4, y0 + 0.08, F + 1.2, 1.0))):
         zz = z if z is not None else None
         if model == "cooking_pot" and z is None:
             zz = stove_top - 0.03      # down in the stove's mouth
-        tilt = (1.45, 0.0) if model in ("winnowing_tray", "broom") else (0.0, 0.0)
+        tilt = (1.45, 0.0) if model == "winnowing_tray" else (0.0, 0.0)
         rot = rng.uniform(0, math.tau)
         if model == "winnowing_tray":
             # Stood on its rim on the floor, leant back on the south wall (it stood in the

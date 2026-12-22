@@ -291,8 +291,7 @@ def kitchen(coll, m, rng):
     bpy.context.view_layer.update()
     pts = [o.matrix_world @ v.co for o in tray.children_recursive if o.type == "MESH" for v in o.data.vertices]
     tray.location += Vector((0, 14.465 - max(p.y for p in pts), FLOOR + 1.88 - max(p.z for p in pts)))
-    # By the door: a broom against the partition, a bucket, a stool under the window, a mat.
-    r.put("broom", (-3.1, 11.72), 90, wall=(0, -3.0, -1), scan=True)
+    # By the door: a bucket, a stool under the window, a mat.
     r.put("wooden_bucket_01", (-3.4, 11.86), 30)
     r.put("wooden_stool_01", (-4.2, 11.86), 15)
     _floor_mat("kitchen_mat", coll, m["mat"], -4.75, -3.9, 12.45, 13.1)
@@ -448,7 +447,6 @@ def galleries(coll, m, rng):
     tube("gallery_line", coll, [(-7.88, 18.0, line_z), (-7.88, 19.4, line_z - 0.06), (-7.88, 21.86, line_z)], 0.004, m["rope"], sides=4)
     _hanging_cloth("gallery_sarong", coll, m["cloth_red"], (-7.88, 19.0, line_z - 0.045), False, 0.7, 0.85, rng)
     _hanging_cloth("gallery_towel", coll, m["cotton_dirty"], (-7.88, 20.3, line_z - 0.04), False, 0.4, 0.5, rng)
-    r.put("broom", (-6.12, 21.5), 0, wall=(0, -6.0 - 0.032, -1), scan=True)
     # East: firewood along the wall, baskets, a stool.
     _logs("gallery_firewood", coll, m["logs"], 6.06, 15.0, True, 0.65, 5, 5, r=0.045, rng=rng)
     _logs("gallery_firewood_2", coll, m["logs"], 6.06, 16.3, True, 0.6, 3, 4, r=0.045, rng=rng)

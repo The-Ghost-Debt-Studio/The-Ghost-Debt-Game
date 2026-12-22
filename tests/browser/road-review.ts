@@ -74,7 +74,27 @@ const VIEWS: Record<string, ViewSpec> = {
   },
   offering_shelf_corner: {
     feet: pt(84.55, 12.2, 0.55),
-    target: pt(83.35, 14.1, 0.95),
+    target: pt(83.35, 14.1, 1.52),
+    lamp: true,
+  },
+  offering_window: {
+    feet: pt(84.4, 12.2, 0.55),
+    target: pt(84.5, 14.6, 1.65),
+    lamp: true,
+  },
+  incense_shelves: {
+    feet: pt(62.4, -8.5, 0.55),
+    target: pt(62.5, -10.5, 1.42),
+    lamp: true,
+  },
+  house_west: {
+    feet: pt(92.0, -6.5, 0.2),
+    target: pt(92.0, -13.0, 1.45),
+    lamp: true,
+  },
+  house_east: {
+    feet: pt(68.5, 4.8, 0.2),
+    target: pt(68.5, 12.6, 2.05),
     lamp: true,
   },
   offering_crate: {

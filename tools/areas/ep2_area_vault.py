@@ -914,7 +914,7 @@ def cremation_tower():
     grass = VN.poly_haven("grass_medium_01")
     for k in range(5):
         VN.put(AREA, grass[k % len(grass)], x + rng.uniform(-0.6, 0.6), z + rng.uniform(-0.6, 0.6), None, rng.uniform(0, math.tau),
-               rng.uniform(0.5, 0.8), sink=0.0, z=0.5)
+               rng.uniform(0.28, 0.46), sink=0.0, z=0.5)
 
     # The step under the arch: the rusted kerosene tin, the incense stick in the soot.
     def step():
@@ -1202,7 +1202,7 @@ def understory():
             continue
         if math.hypot(x - CHEA[0], z - CHEA[1]) < 1.2 or math.hypot(x - DAWN[0], z - DAWN[1]) < 1.0:
             continue
-        VN.put(AREA, grass[int(rng.integers(len(grass)))], x, z, H, rng.uniform(0, math.tau), rng.uniform(0.6, 1.1))
+        VN.put(AREA, grass[int(rng.integers(len(grass)))], x, z, H, rng.uniform(0, math.tau), rng.uniform(0.32, 0.58))
         counts["grass"] += 1
     return counts
 

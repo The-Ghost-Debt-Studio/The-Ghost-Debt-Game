@@ -625,7 +625,7 @@ def yard_dressing(coll, m, ground, rng, HW):
     # Cooking under the house's west end: the clay stove, its ash, a pot and a kettle.
     for u, v, model, rot, tilt in [(-1.6, 1.0, "clay_stove", .3, (0, 0)), (-1.1, 1.3, "cooking_pot", 1.2, (0, 0)),
                                    (-2.0, .55, "kettle", 2.0, (0, 0)), (-.2, -.9, "winnowing_tray", .4, (1.35, 0)),
-                                   (.6, 1.8, "broom", 0.0, (1.5, .1)), (1.0, .2, "straw_mat", .2, (0, 0)),
+                                   (1.0, .2, "straw_mat", .2, (0, 0)),
                                    (-3.4, .3, "basket_deep", .5, (0, 0))]:
         p = HW @ Vector((u, v, 0))
         place_model(coll, model, p.x, p.y, ground, rot=rot + rng.normal(0, .2), scan=True, tilt=tilt, name=f"wy_{model}_under")

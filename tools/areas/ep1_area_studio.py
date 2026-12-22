@@ -2053,11 +2053,6 @@ def hall():
         tube("hall_sleeping_mat", area, [(W - 0.12, STAIR[2] - 0.15, 0.04), (W - 0.12, STAIR[2] - 0.15, 0.9)], 0.06, m["mat"], sides=14)
     else:
         hang_from_pegs(mat_roll, "hall_mat")
-    # The straw broom, bristles down, leaning beside the stair gate post.
-    broom = scan("broom", (W - 0.10, STAIR[2] - 0.14, 0.35), 0, name="hall_broom", collide=False)
-    if broom is not None:
-        broom.rotation_euler = (0.0, math.radians(72), math.pi)
-        settle(broom)
 
     # ---- Cobwebs in the high corners and over the stairs.
     for k, (corner, u, v, size) in enumerate((((0.0125, y0 + 0.01, H), (1, 0, 0), (0, 1, -0.6), 0.55),

@@ -970,15 +970,20 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
     # Front decorative scalloped/notched wooden fascia trim board + hanging corrugated metal rain gutter & downspout!
     _box_bm(bm_posts, (2.06, 0.0, 2.48), (0.04, hw * 2.20, 0.17))
     _cyl_bm(bm_iron, (2.16, -hw * 1.10, 2.42), (2.16, hw * 1.10, 2.42), 0.055, 0.055, segs=8, cap=False)
-    # Downspout running down front corner post straight into rainwater Ong jar
+    # Downspout running down front corner post (straight to ground when `no_rain_jar=True`, elbow into rain jar otherwise)
     ds_y = hw - 0.12
     _cyl_bm(bm_iron, (2.14, ds_y, 2.40), (1.68, ds_y, 2.08), 0.036, 0.036, segs=7)
-    if village:
+    if village and not spec.get("no_rain_jar"):
         # Down the post, then an elbow into the mouth of the rain jar (shop_interiors.rain_jar).
         _cyl_bm(bm_iron, (1.68, ds_y, 2.08), (1.68, ds_y, 1.22), 0.036, 0.036, segs=7)
         _cyl_bm(bm_iron, (1.68, ds_y, 1.22), (RAIN_JAR[0] + 0.04, hw - RAIN_JAR[1] + 0.04, 0.95), 0.036, 0.036, segs=7)
         _torus_bm(bm_iron, (1.68, ds_y, 1.22), (0, 0, 1), 0.037, 0.008, n_maj=10, n_min=4)
         for zc in (1.5, 1.9):          # straps nailed to the post
+            _box_bm(bm_iron, (1.68, ds_y + 0.045, zc), (0.08, 0.03, 0.025))
+    elif village and spec.get("no_rain_jar"):
+        _cyl_bm(bm_iron, (1.68, ds_y, 2.08), (1.68, ds_y, 0.22), 0.036, 0.036, segs=7)
+        _cyl_bm(bm_iron, (1.68, ds_y, 0.22), (1.82, ds_y, 0.14), 0.036, 0.036, segs=7)
+        for zc in (0.65, 1.35, 1.92):
             _box_bm(bm_iron, (1.68, ds_y + 0.045, zc), (0.08, 0.03, 0.025))
     else:
         _cyl_bm(bm_iron, (1.68, ds_y, 2.08), (1.68, ds_y, 0.88), 0.036, 0.036, segs=7)
@@ -1029,8 +1034,8 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
         # Exterior horizontal wood molding rails breaking up flat walls
         for rz in (0.98, 2.38, 3.15):
             _box_bm(bm_posts, (-1.62, sy + (0.065 if sy > 0 else -0.065), rz), (3.32, 0.04, 0.08))
-        # Warm glowing frosted side window with timber security bars & open side shutter (shows cozy interior life on approach!)
-        if not dim_outpost:
+        # Warm glowing frosted side window with timber security bars & open side shutter (skipped when shop builds custom 3D louvered windows!)
+        if not dim_outpost and not spec.get("custom_side_window"):
             out_s = 1.0 if sy > 0 else -1.0
             wx, wz = -2.72, 1.88
             _box_bm(bm_posts, (wx, sy + out_s * 0.055, wz), (0.68, 0.04, 0.86))
@@ -1658,13 +1663,11 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
             ("basket_deep", (0.52, -1.92, 0.18), (0.0, 0.0, 0.55), 1.24),
             ("clay_stove", (0.62, -0.82, 0.18), (0.0, 0.0, 0.25), 1.02),
             ("kettle", (0.62, -0.82, 0.50), (0.0, 0.0, -0.55), 1.04),
-            ("broom", (1.58, hw - 0.56, 0.18), (0.0, 0.0, -0.45), 1.05),
         ]
     elif trade == "dentist_salon":
         prop_layout += [
             ("basket_deep", (0.52, -2.04, 0.18), (0.0, 0.0, 0.55), 1.28),
             ("jar_handles", (1.36, -hw + 0.46, 0.18), (0.0, 0.0, 0.85), 1.02),
-            ("broom", (1.55, hw - 0.62, 0.18), (0.0, 0.0, 0.35), 1.02),
         ]
     elif trade == "tv_coffee":
         prop_layout += [
@@ -1677,7 +1680,6 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
     elif trade == "moto":
         prop_layout += [
             ("jar_handles", (1.42, -hw + 0.48, 0.18), (0.0, 0.0, -0.35), 1.04),
-            ("broom", (1.58, hw - 0.58, 0.18), (0.0, 0.0, 0.62), 1.08),
             ("basket_round", (0.48, -1.85, 0.18), (0.0, 0.0, 0.28), 1.02),
         ]
     elif trade == "grocery":
@@ -1694,7 +1696,6 @@ def _build_detailed_shop(coll, M_shop, mats, props, ph_props, p_verts, p_faces, 
         prop_layout += [
             ("basket_deep", (0.52, -1.92, 0.18), (0.0, 0.0, 0.55), 1.28),
             ("basket_round", (0.64, 1.48, 0.18), (0.0, 0.0, -0.32), 1.08),
-            ("broom", (1.54, hw - 0.56, 0.18), (0.0, 0.0, 0.18), 1.04),
         ]
     elif trade == "outpost":
         prop_layout += [
@@ -2491,7 +2492,6 @@ def shop_props(full_gltf_group, import_glb):
         "clay_stove": _load_decimated_scan("clay_stove.glb", 0.14, full_gltf_group, import_glb),
         "kettle": _load_decimated_scan("kettle.glb", 0.22, full_gltf_group, import_glb),
         "cooking_pot": _load_decimated_scan("cooking_pot.glb", 0.26, full_gltf_group, import_glb),
-        "broom": _load_decimated_scan("broom.glb", 0.85, full_gltf_group, import_glb),
         "jar_handles": _load_decimated_scan("jar_handles.glb", 0.85, full_gltf_group, import_glb),
         "basket_round": _load_decimated_scan("basket_round.glb", 0.85, full_gltf_group, import_glb),
         "winnowing_tray": _load_decimated_scan("winnowing_tray.glb", 0.18, full_gltf_group, import_glb),

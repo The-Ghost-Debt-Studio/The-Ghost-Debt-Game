@@ -28,8 +28,9 @@ import sharp from "sharp";
 const ROOT = process.cwd();
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const COMMONS = path.join(ROOT, "art-source/library/posters/commons");
-const EP1_TEX = path.join(ROOT, "art-source/textures/ep1");
 const EP2_TEX = path.join(ROOT, "art-source/textures/ep2");
+const EP2_PBR = path.join(EP2_TEX, "shop_pbr");
+const EP2_COMMONS = path.join(EP2_TEX, "commons_art");
 const ROAD_REAL = path.join(EP2_TEX, "road_real");
 const OUT_DIR = path.join(ROOT, "public/assets/ep2/road-brands");
 const MATS = path.join(ROOT, "art-source/library/materials");
@@ -121,18 +122,68 @@ async function prepareAssets() {
     },
     maxW: 900,
   });
+  const coffinPosterMeta = await sharp(path.join(EP2_TEX, "poster_coffin_art.jpg")).metadata();
+  const coffinPosterArt = await toDataUrl(path.join(EP2_TEX, "poster_coffin_art.jpg"), {
+    extract: {
+      left: Math.round(coffinPosterMeta.width * 0.065),
+      top: Math.round(coffinPosterMeta.height * 0.045),
+      width: Math.round(coffinPosterMeta.width * 0.87),
+      height: Math.round(coffinPosterMeta.height * 0.91),
+    },
+    maxW: 760,
+    modulate: { brightness: 0.93, saturation: 0.86 },
+  });
+
+  const sampeauMeta = await sharp(path.join(EP2_COMMONS, "phnom_sampeau_2.jpg")).metadata();
+  const offeringMuralArt = await toDataUrl(path.join(EP2_COMMONS, "phnom_sampeau_2.jpg"), {
+    extract: {
+      left: Math.round(sampeauMeta.width * 0.02),
+      top: Math.round(sampeauMeta.height * 0.07),
+      width: Math.round(sampeauMeta.width * 0.96),
+      height: Math.round(sampeauMeta.height * 0.74),
+    },
+    maxW: 760,
+    modulate: { brightness: 0.92, saturation: 0.76 },
+  });
+
+  const monkMeta = await sharp(path.join(EP2_COMMONS, "angkor_monk_incense.jpg")).metadata();
+  const incenseMonkArt = await toDataUrl(path.join(EP2_COMMONS, "angkor_monk_incense.jpg"), {
+    extract: {
+      left: Math.round(monkMeta.width * 0.02),
+      top: Math.round(monkMeta.height * 0.03),
+      width: Math.round(monkMeta.width * 0.96),
+      height: Math.round(monkMeta.height * 0.72),
+    },
+    maxW: 760,
+    modulate: { brightness: 0.92, saturation: 0.72 },
+  });
+
+  const stupaMeta = await sharp(path.join(EP2_COMMONS, "wat_phnom_stupa.jpg")).metadata();
+  const watPhnomStupa = await toDataUrl(path.join(EP2_COMMONS, "wat_phnom_stupa.jpg"), {
+    extract: {
+      left: Math.round(stupaMeta.width * 0.14),
+      top: Math.round(stupaMeta.height * 0.04),
+      width: Math.round(stupaMeta.width * 0.72),
+      height: Math.round(stupaMeta.height * 0.88),
+    },
+    maxW: 512,
+    modulate: { brightness: 0.9, saturation: 0.45 },
+  });
+
   return {
     coffinLeft,
     coffinRight,
     tinCenter,
-    maraBanner: await toDataUrl(path.join(EP1_TEX, "T_ep1_funeral_banner_mara_BC.png"), {
-      maxW: 720,
-      modulate: { brightness: 0.9, saturation: 0.62 },
-    }),
-    nirvanaBanner: await toDataUrl(path.join(EP1_TEX, "T_ep1_funeral_banner_nirvana_BC.png"), {
-      maxW: 720,
-      modulate: { brightness: 0.9, saturation: 0.62 },
-    }),
+    coffinPosterArt,
+    offeringMuralArt,
+    incenseMonkArt,
+    watPhnomStupa,
+    pkgIncenseBox: await toDataUrl(path.join(EP2_PBR, "merit_incense_box_BC.jpg"), { maxW: 512 }),
+    pkgTeaBox: await toDataUrl(path.join(EP2_PBR, "merit_tea_box_BC.jpg"), { maxW: 512 }),
+    pkgWrapper: await toDataUrl(path.join(EP2_PBR, "incense_wrapper_BC.jpg"), { maxW: 512 }),
+    pkgBlessing: await toDataUrl(path.join(EP2_PBR, "blessing_slip_BC.jpg"), { maxW: 512 }),
+    pkgJossGold: await toDataUrl(path.join(EP2_PBR, "joss_paper_gold_BC.jpg"), { maxW: 512 }),
+    pkgBeeswax: await toDataUrl(path.join(EP2_PBR, "beeswax_carved_BC.jpg"), { maxW: 512 }),
   };
 }
 
@@ -941,15 +992,32 @@ async function bake(A) {
   }
 
   {
-    // C. Front flank framed wall poster (portrait folk art: feathered stupa + white crocodile flag)
+    // C. Front flank framed wall poster (brand-new 1990s Khmer Meru cremation pavilion & mossy stupa painting!)
     const w = 768, h = 1024;
     const c = mkCanvas(w, h), g = c.getContext("2d");
-    ep1FolkTinBase(g, w, h, imgs.tinCenter, "#dfe6e8", "#244462", "#9e2a22", 1105);
-    drawFeatheredArt(g, imgs.coffinRight, 115, 240, 540, 570, 0.16);
-    paintKhmerSignText(g, "សេវាកម្មបុណ្យសពខ្មែរ", w * 0.5, 112, 64, "Koulen", "#9e221b", "#201713", "#f0e8d4", 660);
-    paintKhmerSignText(g, "សុខ ហេង · ២៤ ម៉ោង", w * 0.5, 198, 52, "Koulen", "#1d3d68", null, "#efe8d4", 640);
-    paintKhmerSignText(g, "ដឹកជញ្ជូនដល់ទីកន្លែង", w * 0.5, 858, 42, "Preah Vihear", "#241f18", null, "#ede4ce", 640);
-    paintKhmerSignText(g, "012 847 392", w * 0.5, 930, 52, "Koulen", "#9e221b", "#e8dfc8", null, 600);
+    ep1FolkTinBase(g, w, h, imgs.tinCenter, "#dfe5e4", "#244462", "#9e2a22", 1105);
+    if (imgs.coffinPosterArt) {
+      g.save();
+      g.globalAlpha = 0.88;
+      drawFitted(g, imgs.coffinPosterArt, 82, 232, 604, 578, "cover");
+      g.restore();
+      // Subtle weathered tin grain over painting so it blends into the aged sheet-metal poster
+      if (imgs.tinCenter) {
+        g.save();
+        g.globalAlpha = 0.22;
+        g.globalCompositeOperation = "multiply";
+        g.drawImage(imgs.tinCenter, 82, 232, 604, 578);
+        g.restore();
+      }
+      g.strokeStyle = "#244462"; g.lineWidth = 6;
+      g.strokeRect(82, 232, 604, 578);
+      g.strokeStyle = "#9e2a22"; g.lineWidth = 2.5;
+      g.strokeRect(90, 240, 588, 562);
+    }
+    paintKhmerSignText(g, "សេវាកម្មបុណ្យសពខ្មែរ", w * 0.5, 108, 64, "Koulen", "#9e221b", "#201713", "#f0e8d4", 660);
+    paintKhmerSignText(g, "សុខ ហេង · មឈូសឈើប្រណីត ២៤ ម៉ោង", w * 0.5, 190, 34, "Preah Vihear", "#1d3d68", null, "#efe8d4", 640);
+    paintKhmerSignText(g, "ដឹកជញ្ជូនដល់ទីកន្លែង · ក្រណាត់ស · កោដ្ឋ", w * 0.5, 862, 36, "Preah Vihear", "#241f18", null, "#ede4ce", 640);
+    paintKhmerSignText(g, "012 847 392", w * 0.5, 932, 54, "Koulen", "#9e221b", "#e8dfc8", null, 600);
     distressOverPaint(g, w, h, 1106);
     out.poster_coffin_wall = pngOf(c);
   }
@@ -998,25 +1066,33 @@ async function bake(A) {
   }
 
   {
-    // C. Portrait front flank wall poster (weathered traditional Khmer Buddhist Parinirvana painting + incense/candle trade text!)
+    // C. Portrait front flank wall poster (real Angkor Wat Cambodian monk praying with burning incense — zero Ep1 reuse!)
     const w = 768, h = 1024;
     const c = mkCanvas(w, h), g = c.getContext("2d");
     ep1FolkTinBase(g, w, h, imgs.tinCenter, "#eedcb2", "#912219", "#1e3f68", 2205);
-    if (imgs.nirvanaBanner) {
+    if (imgs.incenseMonkArt) {
       g.save();
-      g.globalAlpha = 0.80;
-      drawFitted(g, imgs.nirvanaBanner, 84, 240, 600, 545, "cover");
+      g.globalAlpha = 0.86;
+      drawFitted(g, imgs.incenseMonkArt, 82, 236, 604, 566, "cover");
+      g.restore();
+      // Warm 1990s Cambodian vintage lithograph ink & aged tin patina over the photo
+      g.save();
+      g.fillStyle = "rgba(188,150,88,0.18)";
+      g.fillRect(82, 236, 604, 566);
+      if (imgs.tinCenter) {
+        g.globalAlpha = 0.28;
+        g.globalCompositeOperation = "multiply";
+        g.drawImage(imgs.tinCenter, 82, 236, 604, 566);
+      }
       g.restore();
       g.strokeStyle = "#8f2219"; g.lineWidth = 6;
-      g.strokeRect(84, 240, 600, 545);
-    } else {
-      drawPainterlyMotif(g, w, h, imgs.tinCenter, "rgba(182,196,204,0.34)", (og) => {
-        paintIncenseFolkCluster(og, w * 0.5, 535, 1.85);
-      });
+      g.strokeRect(82, 236, 604, 566);
+      g.strokeStyle = "#d9b04e"; g.lineWidth = 2.5;
+      g.strokeRect(90, 244, 588, 550);
     }
-    paintKhmerSignText(g, "ធូបក្រអូប អង្គរ", w * 0.5, 114, 72, "Koulen", "#a62018", "#241610", "#f4e8cc", 660);
-    paintKhmerSignText(g, "ទៀនក្រមួនឃ្មុំ · ធូបវិល · ក្រដាសសែន", w * 0.5, 198, 36, "Preah Vihear", "#1a3c6a", null, "#f4e8cc", 640);
-    paintKhmerSignText(g, "ហាង ឈាង លី · លក់ដុំ និង រាយ", w * 0.5, 858, 40, "Preah Vihear", "#241c14", null, "#f2e5c6", 640);
+    paintKhmerSignText(g, "ធូបក្រអូប អង្គរ", w * 0.5, 112, 72, "Koulen", "#a62018", "#241610", "#f4e8cc", 660);
+    paintKhmerSignText(g, "ទៀនក្រមួនឃ្មុំ · ធូបវិល · ក្រដាសសែន", w * 0.5, 194, 35, "Preah Vihear", "#1a3c6a", null, "#f4e8cc", 640);
+    paintKhmerSignText(g, "ហាង ឈាង លី · លក់ដុំ និង រាយ", w * 0.5, 860, 40, "Preah Vihear", "#241c14", null, "#f2e5c6", 640);
     paintKhmerSignText(g, "016 723 510", w * 0.5, 932, 54, "Koulen", "#a42018", "#f2e5c6", null, 600);
     distressOverPaint(g, w, h, 2206);
     out.poster_incense_wall = pngOf(c);
@@ -1066,58 +1142,412 @@ async function bake(A) {
   }
 
   {
-    // C. Portrait front flank wall poster (weathered traditional Khmer temple offering print)
+    // C. Portrait front flank wall poster (genuine Phnom Sampeau Cambodian Buddhist mural — zero Ep1 reuse!)
     const w = 768, h = 1024;
     const c = mkCanvas(w, h), g = c.getContext("2d");
     ep1FolkTinBase(g, w, h, imgs.tinCenter, "#e2eadc", "#1e522e", "#9e241b", 3305);
-    if (imgs.maraBanner) {
+    if (imgs.offeringMuralArt) {
       g.save();
-      g.globalAlpha = 0.78;
-      drawFitted(g, imgs.maraBanner, 84, 232, 600, 565, "cover");
+      g.globalAlpha = 0.86;
+      drawFitted(g, imgs.offeringMuralArt, 82, 232, 604, 568, "cover");
       g.restore();
-      g.strokeStyle = "#8f2219"; g.lineWidth = 6;
-      g.strokeRect(84, 232, 600, 565);
-    } else {
-      drawPainterlyMotif(g, w, h, imgs.tinCenter, "rgba(182,206,184,0.34)", (og) => {
-        paintMonkOfferingsFolk(og, w * 0.5, 535, 1.85);
-      });
+      if (imgs.tinCenter) {
+        g.save();
+        g.globalAlpha = 0.24;
+        g.globalCompositeOperation = "multiply";
+        g.drawImage(imgs.tinCenter, 82, 232, 604, 568);
+        g.restore();
+      }
+      g.strokeStyle = "#1e522e"; g.lineWidth = 6;
+      g.strokeRect(82, 232, 604, 568);
+      g.strokeStyle = "#c89d3e"; g.lineWidth = 2.5;
+      g.strokeRect(90, 240, 588, 552);
     }
-    paintKhmerSignText(g, "ឈុតសំណែន ភ្ជុំបិណ្ឌ", w * 0.5, 112, 66, "Koulen", "#1a522a", "#172016", "#f2eedc", 660);
-    paintKhmerSignText(g, "ប្រគេនព្រះសង្ឃ · បាយសី · ស្បង់ចីពរ", w * 0.5, 192, 34, "Preah Vihear", "#9c221a", null, "#f0eedc", 640);
-    paintKhmerSignText(g, "ហាង ម៉េង ហួរ · បើក ២៤ ម៉ោង", w * 0.5, 858, 40, "Preah Vihear", "#1f2a1d", null, "#eef0e4", 640);
+    paintKhmerSignText(g, "ឈុតសំណែន ភ្ជុំបិណ្ឌ", w * 0.5, 110, 66, "Koulen", "#1a522a", "#172016", "#f2eedc", 660);
+    paintKhmerSignText(g, "ប្រគេនព្រះសង្ឃ · បាយសី · ស្បង់ចីពរ", w * 0.5, 190, 34, "Preah Vihear", "#9c221a", null, "#f0eedc", 640);
+    paintKhmerSignText(g, "ហាង ម៉េង ហួរ · បើក ២៤ ម៉ោង", w * 0.5, 860, 40, "Preah Vihear", "#1f2a1d", null, "#eef0e4", 640);
     paintKhmerSignText(g, "012 659 104", w * 0.5, 932, 54, "Koulen", "#9e221b", "#edf0e4", null, 600);
     distressOverPaint(g, w, h, 3306);
     out.poster_offering_wall = pngOf(c);
   }
 
-  // =================================================== 4. RITUAL PACKAGING ATLAS (interior stock)
+  // =================================================== 4. PHOTOREALISTIC VINTAGE CAMBODIAN RITUAL PACKAGING ATLAS (2048x1536)
+  // 8 authentic aged 1990s Cambodian incense/candle/joss/offering cartons built on real photographed
+  // cardboard & embossed gold Khmer kbach textures (ZERO flat vector color fills!).
   {
-    const w = 1024, h = 1024;
-    const c = mkCanvas(w, h), g = c.getContext("2d");
-    const cells = [
-      [0, 0, "#7a1614", "ធូបក្រអូប អង្គរ", "ANGKOR INCENSE", "#e6c468"],
-      [1, 0, "#8f1d18", "ធូបនាគមាស", "GOLDEN DRAGON", "#f0d47a"],
-      [2, 0, "#5c1212", "ធូបផ្កាឈូក", "LOTUS JOSS", "#e4bc62"],
-      [3, 0, "#855210", "ទៀនក្រមួនឃ្មុំ", "BEESWAX CANDLE", "#f5e4b4"],
-      [0, 1, "#9a7220", "ក្រដាសសែនមាស", "GOLD JOSS PAPER", "#6e1010"],
-      [1, 1, "#7c776c", "ក្រដាសប្រាក់", "SILVER JOSS", "#2c2218"],
-      [2, 1, "#1e4826", "រំលែកទុក្ខ", "KHMER CONDOLENCE", "#efe4c8"],
-      [3, 1, "#14243c", "ប្រពៃណីខ្មែរ", "KHMER KBACH", "#d8b45c"],
-    ];
-    for (const [cx, cy, bg, km, en, acc] of cells) {
-      const x = cx * 256, y = cy * 512;
-      g.fillStyle = bg; g.fillRect(x, y, 256, 512);
-      g.strokeStyle = acc; g.lineWidth = 6; g.strokeRect(x + 12, y + 12, 232, 488);
-      g.textAlign = "center"; g.textBaseline = "middle";
-      g.fillStyle = acc;
-      g.font = 'bold 30px "Preah Vihear", serif';
-      g.fillText(km, x + 128, y + 240, 212);
-      g.fillStyle = "#efe4c8";
-      g.font = 'bold 21px Georgia, serif';
-      g.fillText(en, x + 128, y + 320, 212);
-      g.font = '22px "Preah Vihear", serif';
-      g.fillText("ភ្ជុំបិណ្ឌ · កម្ពុជា", x + 128, y + 402, 212);
+    const W = 2048, H = 1536;
+    const CW = 512, CH = 768;
+    const c = mkCanvas(W, H), g = c.getContext("2d");
+
+    /** Recolors non-gold carton substrate while preserving genuine embossed gold-foil kbach, paper grain & scuffs. */
+    function recolorSubstrate(img, rw, rh, tr, tg, tb, mode = "gold") {
+      const off = mkCanvas(rw, rh);
+      const og = off.getContext("2d");
+      og.drawImage(img, 0, 0, rw, rh);
+      const id = og.getImageData(0, 0, rw, rh);
+      const d = id.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], gr = d[i + 1], b = d[i + 2];
+        const lum = (0.299 * r + 0.587 * gr + 0.114 * b) / 255;
+        if (mode === "silver_foil") {
+          // Turn gold leaf square into antique crinkled silver-pewter foil while keeping beige bamboo fibers & red seals!
+          const isRedSeal = r > 125 && r > gr * 1.45 && r > b * 1.45;
+          const isGoldFoil = r > 110 && gr > 88 && r > b * 1.65 && gr > b * 1.38 && !isRedSeal;
+          if (isGoldFoil) {
+            const sv = Math.min(238, Math.round(lum * 245 + 14));
+            d[i] = sv; d[i + 1] = sv; d[i + 2] = Math.min(242, sv + 4);
+          } else if (!isRedSeal) {
+            d[i] = Math.round(r * 0.92); d[i + 1] = Math.round(gr * 0.92); d[i + 2] = Math.round(b * 0.94);
+          }
+          continue;
+        }
+        // Detect warm gold foil embossing vs crimson/burgundy cardboard substrate
+        const isGold = r > 120 && gr > 92 && r > b * 1.55 && gr > b * 1.28 && (gr / Math.max(1, r)) > 0.62;
+        if (!isGold) {
+          const factor = 0.55 + lum * 1.18;
+          d[i] = Math.max(0, Math.min(255, Math.round(tr * factor)));
+          d[i + 1] = Math.max(0, Math.min(255, Math.round(tg * factor)));
+          d[i + 2] = Math.max(0, Math.min(255, Math.round(tb * factor)));
+        }
+      }
+      og.putImageData(id, 0, 0);
+      return off;
     }
+
+    /** Paints authentic scuffed cardboard fold-edge shadows, tuck-lid seam, corner wear & subtle damp grime on a cell. */
+    function finishCartonCell(ctx, x, y, cw, ch, seed) {
+      const rand = rngOf(seed);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x, y, cw, ch); ctx.clip();
+
+      // Left & right folded box edge bevel shading (so narrow box sides & front corners feel 3D!)
+      const lGrad = ctx.createLinearGradient(x, y, x + 22, y);
+      lGrad.addColorStop(0, "rgba(18,12,8,0.62)");
+      lGrad.addColorStop(0.45, "rgba(225,205,172,0.14)");
+      lGrad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = lGrad; ctx.fillRect(x, y, 22, ch);
+
+      const rGrad = ctx.createLinearGradient(x + cw, y, x + cw - 22, y);
+      rGrad.addColorStop(0, "rgba(18,12,8,0.62)");
+      rGrad.addColorStop(0.45, "rgba(225,205,172,0.14)");
+      rGrad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rGrad; ctx.fillRect(x + cw - 22, y, 22, ch);
+
+      // Top tuck-lid fold crease & bottom base shadow
+      const tGrad = ctx.createLinearGradient(x, y, x, y + 34);
+      tGrad.addColorStop(0, "rgba(18,12,8,0.52)");
+      tGrad.addColorStop(0.55, "rgba(235,218,185,0.12)");
+      tGrad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = tGrad; ctx.fillRect(x, y, cw, 34);
+
+      const bGrad = ctx.createLinearGradient(x, y + ch, x, y + ch - 44);
+      bGrad.addColorStop(0, "rgba(20,14,10,0.58)");
+      bGrad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = bGrad; ctx.fillRect(x, y + ch - 44, cw, 44);
+
+      // Horizontal cardboard lid-flap crease line near top
+      ctx.strokeStyle = "rgba(18,12,8,0.42)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x + 10, y + 26); ctx.lineTo(x + cw - 10, y + 26); ctx.stroke();
+      ctx.strokeStyle = "rgba(238,220,185,0.22)"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(x + 10, y + 28); ctx.lineTo(x + cw - 10, y + 28); ctx.stroke();
+
+      // Subtle authentic paper scuffs, edge cardboard raw-pulp fray & water-tide wear
+      for (let k = 0; k < 48; k++) {
+        const sx = x + (rand() < 0.55 ? (rand() < 0.5 ? rand() * 34 : cw - rand() * 34) : rand() * cw);
+        const sy = y + rand() * ch;
+        ctx.strokeStyle = rand() < 0.6 ? "rgba(218,198,164,0.22)" : "rgba(38,24,14,0.20)";
+        ctx.lineWidth = 0.8 + rand() * 1.6;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + (rand() - 0.5) * 44, sy + (rand() - 0.5) * 18); ctx.stroke();
+      }
+      // Subtle monsoon corner damp spot
+      const dx = x + (rand() < 0.5 ? cw * 0.16 : cw * 0.84);
+      const dy = y + ch * (0.78 + rand() * 0.18);
+      const dg = ctx.createRadialGradient(dx, dy, 10, dx, dy, 110);
+      dg.addColorStop(0, "rgba(32,20,10,0.28)");
+      dg.addColorStop(1, "rgba(32,20,10,0)");
+      ctx.fillStyle = dg; ctx.fillRect(x, y, cw, ch);
+      ctx.restore();
+    }
+
+    /** Draws a classic 1990s Cambodian foil oval quality stamp (e.g. "សុទ្ធ ១០០%" or "លេខ ១"). */
+    function drawQualitySeal(ctx, cx, cy, label, fillCol, inkCol) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-0.14);
+      ctx.fillStyle = fillCol;
+      ctx.strokeStyle = inkCol;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, 0, 56, 30, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.ellipse(0, 0, 49, 23, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = inkCol;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = 'bold 21px "Koulen", "Khmer Sangam MN", sans-serif';
+      ctx.fillText(label, 0, 2, 92);
+      ctx.restore();
+    }
+
+    /** Draws vintage foil-printed Cambodian typography with subtle aged ink press depth. */
+    function drawBoxLabel(ctx, text, x, y, size, font, color, maxW, shadow = "rgba(18,8,5,0.68)") {
+      ctx.save();
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = \`\${size}px "\${font}", "Khmer Sangam MN", serif\`;
+      if (shadow) {
+        ctx.fillStyle = shadow;
+        ctx.fillText(text, x + 2, y + 2.5, maxW);
+      }
+      ctx.fillStyle = color;
+      ctx.fillText(text, x, y, maxW);
+      ctx.restore();
+    }
+
+    /** Draws a subtle vintage retail barcode & batch code strip at bottom of a retail carton. */
+    function drawVintageFooter(ctx, x, y, cw, qtyText, originText, accentHex, inkHex) {
+      ctx.save();
+      // Decorative double rule
+      ctx.strokeStyle = accentHex; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(x + 62, y - 42); ctx.lineTo(x + cw - 62, y - 42); ctx.stroke();
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x + 76, y - 36); ctx.lineTo(x + cw - 76, y - 36); ctx.stroke();
+      drawBoxLabel(ctx, qtyText, x + cw * 0.5, y - 10, 26, "Koulen", accentHex, cw - 120);
+      drawBoxLabel(ctx, originText, x + cw * 0.5, y + 24, 21, "Preah Vihear", inkHex, cw - 120);
+      ctx.restore();
+    }
+
+    // ---- CELL (0,0): ANGKOR SANDALWOOD INCENSE — Real photographed aged burgundy gold-foil carton!
+    {
+      const x = 0, y = 0;
+      g.fillStyle = "#4d1d1c"; g.fillRect(x, y, CW, CH);
+      if (imgs.pkgIncenseBox) {
+        g.drawImage(imgs.pkgIncenseBox, x, y, CW, CH);
+        // Clean entire inner burgundy field using pure spotless burgundy cardboard swatch (zero clipped source letters!)
+        g.drawImage(imgs.pkgIncenseBox, 82, 215, 76, 86, x + 74, y + 92, 364, 578);
+        // Crisp 1:1 engraved steaming incense censer & lotus artwork cleanly centered (strictly below old text, above lower border)
+        g.drawImage(imgs.pkgIncenseBox, 118, 174, 276, 252, x + 118, y + 266, 276, 252);
+      }
+      drawBoxLabel(g, "ធូបក្រអូប អង្គរ", x + CW * 0.5, y + 148, 52, "Koulen", "#d9b66b", 356);
+      drawBoxLabel(g, "ANGKOR SANDALWOOD", x + CW * 0.5, y + 206, 26, "Big Shoulders Display", "#e7d4a6", 340);
+      drawQualitySeal(g, x + CW - 124, y + 286, "សុទ្ធ ១០០%", "#8c1d18", "#e2be68");
+      drawVintageFooter(g, x, y + 610, CW, "១០០ ដើម  ·  100 STICKS", "ផលិតផលខ្មែរ · ភ្នំពេញ", "#d8b366", "#e4d3aa");
+      finishCartonCell(g, x, y, CW, CH, 4101);
+    }
+
+    // ---- CELL (1,0): NEAK MEAS GOLDEN TEMPLE INCENSE — Vermilion fibrous paper + corner gold kbach + Angkor spires!
+    {
+      const x = CW, y = 0;
+      g.fillStyle = "#8a281d"; g.fillRect(x, y, CW, CH);
+      if (imgs.pkgBlessing) {
+        g.drawImage(imgs.pkgBlessing, x, y, CW, CH);
+        // Mask out vertical center text using authentic vermilion paper patch from left side of blessing_slip
+        g.drawImage(imgs.pkgBlessing, 74, 155, 118, 200, x + 152, y + 128, 208, 512);
+      }
+      // Cream-gold vintage Cambodian inner medallion cartouche
+      g.save();
+      g.fillStyle = "rgba(44,12,10,0.44)";
+      g.strokeStyle = "#deb860"; g.lineWidth = 4;
+      g.beginPath(); g.roundRect(x + 86, y + 104, CW - 172, 466, 22); g.fill(); g.stroke();
+      g.lineWidth = 1.6;
+      g.beginPath(); g.roundRect(x + 96, y + 114, CW - 192, 446, 16); g.stroke();
+      g.restore();
+      // Gold foil 3-tower Khmer Angkor Wat crest emblem
+      g.save();
+      g.translate(x + CW * 0.5, y + 392);
+      g.fillStyle = "#dfb860"; g.strokeStyle = "#3a140c"; g.lineWidth = 2.4;
+      // Stepped base gallery
+      g.fillRect(-114, 48, 228, 22); g.strokeRect(-114, 48, 228, 22);
+      g.fillRect(-94, 24, 188, 26); g.strokeRect(-94, 24, 188, 26);
+      // 3 iconic Khmer lotus prang towers
+      const drawPrang = (px, py, rw, rh) => {
+        g.beginPath();
+        g.moveTo(px - rw, py);
+        g.quadraticCurveTo(px - rw * 0.78, py - rh * 0.62, px, py - rh);
+        g.quadraticCurveTo(px + rw * 0.78, py - rh * 0.62, px + rw, py);
+        g.closePath(); g.fill(); g.stroke();
+        // Horizontal tiered Khmer lotus ribs
+        g.strokeStyle = "#5c2a12"; g.lineWidth = 1.6;
+        for (let t = 0.25; t <= 0.75; t += 0.16) {
+          const w2 = rw * (1 - t * 0.72);
+          g.beginPath(); g.moveTo(px - w2, py - rh * t); g.lineTo(px + w2, py - rh * t); g.stroke();
+        }
+        g.strokeStyle = "#3a140c"; g.lineWidth = 2.4;
+      };
+      drawPrang(-62, 24, 28, 84);
+      drawPrang(62, 24, 28, 84);
+      drawPrang(0, 24, 38, 126);
+      // Glowing halo sun behind central tower
+      g.globalCompositeOperation = "destination-over";
+      g.restore();
+      drawBoxLabel(g, "ធូបនាគមាស", x + CW * 0.5, y + 162, 54, "Koulen", "#f0cc74", 316);
+      drawBoxLabel(g, "NEAK MEAS · SPECIAL NO.1", x + CW * 0.5, y + 218, 25, "Big Shoulders Display", "#f2dfae", 310);
+      drawBoxLabel(g, "ក្រអូបឈ្ងុយ · ផ្សែងតិច", x + CW * 0.5, y + 518, 28, "Preah Vihear", "#f0d48a", 310);
+      drawQualitySeal(g, x + 132, y + 280, "លេខ ១", "#c99a36", "#3d120c");
+      drawVintageFooter(g, x, y + 634, CW, "៨០ ដើម  ·  GOLD TEMPLE", "សិប្បកម្មធូបខ្មែរ · កម្ពុជា", "#ebd082", "#f2e4c2");
+      finishCartonCell(g, x, y, CW, CH, 4102);
+    }
+
+    // ---- CELL (2,0): PREAH CHHOUK LOTUS INCENSE — Aged crimson fibrous paper + gold diamond frame & engraved lotus!
+    {
+      const x = CW * 2, y = 0;
+      g.fillStyle = "#7a2520"; g.fillRect(x, y, CW, CH);
+      if (imgs.pkgWrapper) {
+        g.drawImage(imgs.pkgWrapper, x, y, CW, CH);
+        // Clean middle field + crisp un-stretched real engraved gold lotus blossom
+        g.drawImage(imgs.pkgWrapper, 72, 72, 130, 120, x + 76, y + 92, 360, 560);
+        g.drawImage(imgs.pkgWrapper, 120, 145, 272, 224, x + 106, y + 286, 300, 248);
+      }
+      drawBoxLabel(g, "ធូបផ្កាឈូក", x + CW * 0.5, y + 154, 56, "Koulen", "#e5c16c", 340);
+      drawBoxLabel(g, "PREAH CHHOUK · LOTUS INCENSE", x + CW * 0.5, y + 216, 25, "Big Shoulders Display", "#f1dfb4", 340);
+      drawBoxLabel(g, "ក្លិនផ្កាឈូកធម្មជាតិ", x + CW * 0.5, y + 258, 25, "Preah Vihear", "#ebd49a", 320);
+      drawVintageFooter(g, x, y + 612, CW, "១០០ ដើម  ·  NATURAL LOTUS", "រោងចក្រ ព្រះឈូក · ភ្នំពេញ", "#e2bd68", "#efe0bc");
+      finishCartonCell(g, x, y, CW, CH, 4103);
+    }
+
+    // ---- CELL (3,0): PURE KHMER BEESWAX CANDLES — Carved Khmer beeswax kbach border + warm parchment label!
+    {
+      const x = CW * 3, y = 0;
+      g.fillStyle = "#7a4e16"; g.fillRect(x, y, CW, CH);
+      if (imgs.pkgBeeswax) {
+        g.drawImage(imgs.pkgBeeswax, x, y, CW, CH);
+      }
+      // Rich dark-teak & antique parchment Khmer retail label panel inset over the carved beeswax carton
+      g.save();
+      g.fillStyle = "rgba(42,24,10,0.92)";
+      g.fillRect(x + 48, y + 64, CW - 96, CH - 128);
+      g.strokeStyle = "#dca942"; g.lineWidth = 5;
+      g.strokeRect(x + 56, y + 72, CW - 112, CH - 144);
+      g.fillStyle = "#e7d7b1";
+      g.fillRect(x + 70, y + 86, CW - 140, CH - 172);
+      g.strokeStyle = "#8a4814"; g.lineWidth = 2.6;
+      g.strokeRect(x + 78, y + 94, CW - 156, CH - 188);
+      // Warm carved-wax vignette strip inside parchment
+      if (imgs.pkgBeeswax) {
+        g.globalAlpha = 0.22;
+        g.drawImage(imgs.pkgBeeswax, x + 78, y + 94, CW - 156, CH - 188);
+        g.globalAlpha = 1;
+      }
+      g.restore();
+
+      // Vintage hand-engraved pair of glowing Khmer temple beeswax candles
+      g.save();
+      g.translate(x + CW * 0.5, y + 416);
+      for (const [cx0, ch0, rw0] of [[-46, 134, 20], [0, 162, 23], [46, 134, 20]]) {
+        const cg = g.createLinearGradient(cx0 - rw0, 0, cx0 + rw0, 0);
+        cg.addColorStop(0, "#9c6212"); cg.addColorStop(0.45, "#e6b640"); cg.addColorStop(1, "#7c480a");
+        g.fillStyle = cg; g.strokeStyle = "#3a1d08"; g.lineWidth = 2.6;
+        g.beginPath(); g.roundRect(cx0 - rw0, 62 - ch0, rw0 * 2, ch0, 4); g.fill(); g.stroke();
+        // Flame + halo
+        const fg = g.createRadialGradient(cx0, 40 - ch0, 2, cx0, 40 - ch0, 28);
+        fg.addColorStop(0, "rgba(255,230,120,0.85)"); fg.addColorStop(1, "rgba(210,110,20,0)");
+        g.fillStyle = fg; g.beginPath(); g.arc(cx0, 40 - ch0, 28, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#c84612"; g.strokeStyle = "#3a1d08"; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(cx0, 18 - ch0); g.quadraticCurveTo(cx0 + 11, 44 - ch0, cx0, 56 - ch0); g.quadraticCurveTo(cx0 - 11, 44 - ch0, cx0, 18 - ch0); g.fill(); g.stroke();
+      }
+      // Lotus brass saucer underneath
+      g.fillStyle = "#8a5a18"; g.strokeStyle = "#3a1d08"; g.lineWidth = 2.6;
+      g.beginPath(); g.ellipse(0, 66, 92, 16, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.restore();
+
+      drawBoxLabel(g, "ទៀនក្រមួនឃ្មុំ", x + CW * 0.5, y + 150, 50, "Koulen", "#8c1e16", 336, "rgba(255,244,218,0.8)");
+      drawBoxLabel(g, "PURE KHMER BEESWAX", x + CW * 0.5, y + 206, 27, "Big Shoulders Display", "#4a2a0c", 320, null);
+      drawQualitySeal(g, x + CW - 134, y + 266, "ក្រមួនសុទ្ធ", "#8c1e16", "#f2d68a");
+      drawVintageFooter(g, x, y + 596, CW, "៦ ដើម  ·  6 PILLAR CANDLES", "សម្រាប់បុណ្យភ្ជុំបិណ្ឌ · កម្ពុជា", "#8c1e16", "#3d220a");
+      finishCartonCell(g, x, y, CW, CH, 4104);
+    }
+
+    // ---- CELL (0,1): GOLD LEAF JOSS PAPER — Genuine fibrous handmade bamboo paper + real crinkled gold leaf + crimson belly-band!
+    {
+      const x = 0, y = CH;
+      g.fillStyle = "#c6b189"; g.fillRect(x, y, CW, CH);
+      if (imgs.pkgJossGold) {
+        g.drawImage(imgs.pkgJossGold, x, y, CW, CW);
+        // Clean plain fibrous bamboo paper bottom margin (no duplicate gold square peeking below belly-band!)
+        g.drawImage(imgs.pkgJossGold, 0, 0, 512, 128, x, y + CW, CW, CH - CW);
+      }
+      // Authentic crimson paper belly-band wrapped across lower half of the bamboo joss stack
+      g.fillStyle = "rgba(132,24,18,0.92)";
+      g.fillRect(x, y + 482, CW, 176);
+      g.strokeStyle = "#dfb85a"; g.lineWidth = 4;
+      g.beginPath(); g.moveTo(x, y + 492); g.lineTo(x + CW, y + 492); g.moveTo(x, y + 648); g.lineTo(x + CW, y + 648); g.stroke();
+      // Hemp twine cross-binding shadow
+      g.strokeStyle = "rgba(62,38,18,0.55)"; g.lineWidth = 6;
+      g.beginPath(); g.moveTo(x + CW * 0.5, y); g.lineTo(x + CW * 0.5, y + CH); g.stroke();
+      g.strokeStyle = "#b5965e"; g.lineWidth = 2.6;
+      g.beginPath(); g.moveTo(x + CW * 0.5 - 1, y); g.lineTo(x + CW * 0.5 - 1, y + CH); g.stroke();
+
+      drawBoxLabel(g, "ក្រដាសមាសសែន", x + CW * 0.5, y + 544, 48, "Koulen", "#f2cf78", 440);
+      drawBoxLabel(g, "GOLD FOIL JOSS · ១០០ សន្លឹក", x + CW * 0.5, y + 606, 26, "Preah Vihear", "#f5e4bc", 430);
+      finishCartonCell(g, x, y, CW, CH, 4105);
+    }
+
+    // ---- CELL (1,1): SILVER LEAF JOSS PAPER — Antique silver-pewter foil on handmade bamboo paper + dark slate belly-band!
+    {
+      const x = CW, y = CH;
+      g.fillStyle = "#b5ae9c"; g.fillRect(x, y, CW, CH);
+      if (imgs.pkgJossGold) {
+        const silverSheet = recolorSubstrate(imgs.pkgJossGold, 512, 512, 0, 0, 0, "silver_foil");
+        g.drawImage(silverSheet, x, y, CW, CW);
+        g.drawImage(silverSheet, 0, 0, 512, 128, x, y + CW, CW, CH - CW);
+      }
+      g.fillStyle = "rgba(38,44,54,0.92)";
+      g.fillRect(x, y + 482, CW, 176);
+      g.strokeStyle = "#cfd2d0"; g.lineWidth = 4;
+      g.beginPath(); g.moveTo(x, y + 492); g.lineTo(x + CW, y + 492); g.moveTo(x, y + 648); g.lineTo(x + CW, y + 648); g.stroke();
+      g.strokeStyle = "rgba(44,36,28,0.55)"; g.lineWidth = 6;
+      g.beginPath(); g.moveTo(x + CW * 0.5, y); g.lineTo(x + CW * 0.5, y + CH); g.stroke();
+      g.strokeStyle = "#aba390"; g.lineWidth = 2.6;
+      g.beginPath(); g.moveTo(x + CW * 0.5 - 1, y); g.lineTo(x + CW * 0.5 - 1, y + CH); g.stroke();
+
+      drawBoxLabel(g, "ក្រដាសប្រាក់សែន", x + CW * 0.5, y + 544, 48, "Koulen", "#e8ebe8", 440);
+      drawBoxLabel(g, "SILVER FOIL JOSS · ១០០ សន្លឹក", x + CW * 0.5, y + 606, 26, "Preah Vihear", "#d4d8d4", 430);
+      finishCartonCell(g, x, y, CW, CH, 4106);
+    }
+
+    // ---- CELL (2,1): PAGODA LOTUS OFFERING TEA — Deep emerald-green recolor of merit_tea_box preserving real gold lotus & kbach!
+    {
+      const x = CW * 2, y = CH;
+      g.fillStyle = "#193c28"; g.fillRect(x, y, CW, CH);
+      if (imgs.pkgTeaBox) {
+        const emTea = recolorSubstrate(imgs.pkgTeaBox, 512, 512, 24, 68, 42, "gold");
+        g.drawImage(emTea, x, y, CW, CH);
+        // Clean entire inner emerald field using spotless emerald swatch (zero clipped source letters or stray petals!)
+        g.drawImage(emTea, 78, 224, 64, 96, x + 74, y + 92, 364, 578);
+        // Crisp 1:1 engraved gold lotus blossom centered cleanly
+        g.drawImage(emTea, 126, 214, 260, 218, x + 126, y + 276, 260, 218);
+      }
+      drawBoxLabel(g, "តែផ្កាឈូក", x + CW * 0.5, y + 150, 58, "Koulen", "#e4c26a", 340);
+      drawBoxLabel(g, "LOTUS PAGODA TEA · GRADE A", x + CW * 0.5, y + 212, 25, "Big Shoulders Display", "#e5ead8", 340);
+      drawQualitySeal(g, x + 132, y + 286, "ប្រគេនព្រះសង្ឃ", "#98241b", "#ecd082");
+      drawVintageFooter(g, x, y + 608, CW, "២៥០ ក្រាម  ·  NET WT 250g", "កសិផលខ្មែរ · ភ្នំពេញ", "#e0bc64", "#dce6d4");
+      finishCartonCell(g, x, y, CW, CH, 4107);
+    }
+
+    // ---- CELL (3,1): KHMER CEREMONIAL SHROUD & FUNERAL INCENSE KIT — Deep royal indigo kbach frame + real Wat Phnom stupa lithograph!
+    {
+      const x = CW * 3, y = CH;
+      g.fillStyle = "#182438"; g.fillRect(x, y, CW, CH);
+      if (imgs.pkgIncenseBox) {
+        const indBox = recolorSubstrate(imgs.pkgIncenseBox, 512, 512, 22, 36, 58, "gold");
+        g.drawImage(indBox, x, y, CW, CH);
+        // Clean dark-indigo center field inside ornate gold kbach frame
+        g.fillStyle = "rgba(18,28,46,0.92)";
+        g.fillRect(x + 74, y + 86, CW - 148, CH - 172);
+      }
+      if (imgs.watPhnomStupa) {
+        g.save();
+        g.beginPath(); g.roundRect(x + 112, y + 242, CW - 224, 290, 12); g.clip();
+        drawFitted(g, imgs.watPhnomStupa, x + 112, y + 242, CW - 224, 290, "cover");
+        g.fillStyle = "rgba(26,34,48,0.28)";
+        g.fillRect(x + 112, y + 242, CW - 224, 290);
+        g.restore();
+        g.strokeStyle = "#d4af5c"; g.lineWidth = 3.2;
+        g.beginPath(); g.roundRect(x + 112, y + 242, CW - 224, 290, 12); g.stroke();
+      }
+      drawBoxLabel(g, "ក្រណាត់ស ខ្មែរ", x + CW * 0.5, y + 146, 48, "Koulen", "#e2be68", 340);
+      drawBoxLabel(g, "KHMER FUNERAL SHROUD SET", x + CW * 0.5, y + 204, 25, "Big Shoulders Display", "#dde2ea", 340);
+      drawVintageFooter(g, x, y + 608, CW, "ឈុតពិធីបុណ្យសព · ១ ឈុត", "ហាង សុខ ហេង · ប្រពៃណីខ្មែរ", "#d8b460", "#d4dce8");
+      finishCartonCell(g, x, y, CW, CH, 4108);
+    }
+
     out.atlas_ritual_packs = pngOf(c);
   }
 
@@ -1159,13 +1589,29 @@ bake(${JSON.stringify(assets)}).then((maps) => { document.body.textContent = "BA
     const buf = Buffer.from(png, "base64");
     const outBase = path.join(OUT_DIR, name);
     if (name === "atlas_ritual_packs") {
-      const info = await sharp(buf)
-        .modulate({ brightness: 0.9, saturation: 0.88 })
+      const meta = await sharp(buf).metadata();
+      const raw = await sharp(buf)
+        .modulate({ brightness: 0.94, saturation: 0.92 })
         .removeAlpha()
-        .webp({ quality: 88, smartSubsample: true })
+        .raw()
+        .toBuffer();
+      const lum = new Float32Array(meta.width * meta.height);
+      for (let i = 0, p = 0; p < lum.length; p++, i += 3) {
+        lum[p] = (raw[i] * 0.299 + raw[i + 1] * 0.587 + raw[i + 2] * 0.114) / 255;
+      }
+      const nBuf = buildNormalFromHeight(lum, meta.width, meta.height, 2.4);
+      const info = await sharp(raw, {
+        raw: { width: meta.width, height: meta.height, channels: 3 },
+      })
+        .webp({ quality: 90, smartSubsample: true })
         .toFile(`${outBase}_bc.webp`);
+      const nInfo = await sharp(nBuf, {
+        raw: { width: meta.width, height: meta.height, channels: 3 },
+      })
+        .webp({ quality: 88, smartSubsample: true })
+        .toFile(`${outBase}_n.webp`);
       console.log(
-        `✔ ${path.relative(ROOT, `${outBase}_bc.webp`)} (${info.width}x${info.height}, ${Math.round(info.size / 1024)} KB)`,
+        `✔ ${path.relative(ROOT, `${outBase}_bc.webp`)} (${info.width}x${info.height}, ${Math.round(info.size / 1024)} KB) + _n (${Math.round(nInfo.size / 1024)} KB)`,
       );
       continue;
     }
