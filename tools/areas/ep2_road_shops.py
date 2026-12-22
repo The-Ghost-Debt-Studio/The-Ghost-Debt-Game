@@ -734,8 +734,8 @@ def colliders(area, idx, sp, M):
     ay0 = -hw - annex_w
     ay_b0, ay_b1, _ = sp["back_arch"]
     _, ax_s0, ax_s1, _ = sp["side_arch"]
-    step_y, half, deck = -0.35, 0.72, 0.178
-    door_half = 0.94
+    step_y, half, deck = -0.35, 0.92, 0.178
+    door_half = 1.04
     n = f"hamlet_shop_{idx}"
 
     # 1. Floors: Main Hall + Rear Room + Covered Side Annex + Front Veranda + Ditch Bridge
@@ -772,9 +772,9 @@ def colliders(area, idx, sp, M):
     _local_box(area, f"{n}_annex_outer", M, -4.65, 1.65, ay0 - 0.14, ay0 + 0.08, -0.7, 2.6)
     _local_box(area, f"{n}_annex_front", M, 1.50, 1.66, ay0 - 0.10, ay0 + 1.18, -0.7, 1.3)
 
-    # 7. Interior Furniture Colliders
+    # 7. Interior Furniture Colliders (slightly inset by 0.08 m so aisles feel generous and never snag Sora!)
     for sid, x0, x1, y0, y1, z0, z1 in _INTERIOR_SOLIDS.get(sp["trade"], ()):
-        _local_box(area, f"{n}_furn_{sid}", M, x0, x1, y0, y1, z0, z1)
+        _local_box(area, f"{n}_furn_{sid}", M, x0 + 0.08, x1 - 0.08, y0 + 0.08, y1 - 0.08, z0, z1)
 
     def world(lx, ly, lz):
         return tuple(M @ Vector((lx, ly, lz)))

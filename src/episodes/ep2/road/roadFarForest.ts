@@ -197,7 +197,8 @@ export function buildFarGround(
 export function layoutRoadFarForest(seed = 6242271): FarTreeCard[] {
   const random = seededRandom(seed);
   const trees: FarTreeCard[] = [];
-  const variants = CARD_COLUMNS * CARD_ROWS;
+  // Strictly non-palm variants from forestCards.ts (excludes 4 sugar palm & 6 coconut palm).
+  const nonPalmVariants = [0, 1, 2, 3, 5, 7].filter((v) => v < CARD_COLUMNS * CARD_ROWS);
   const add = (x: number, z: number, tall: boolean, near = false) => {
     const height = tall ? 27 + random() * 9 : (near ? 17 : 15) + random() * 12;
     trees.push({
@@ -208,7 +209,7 @@ export function layoutRoadFarForest(seed = 6242271): FarTreeCard[] {
       // Crowns about as wide as they are tall, so they overlap into one canopy.
       width: height * (tall ? 0.6 + random() * 0.25 : 0.75 + random() * 0.3),
       height,
-      variant: Math.floor(random() * variants),
+      variant: nonPalmVariants[Math.floor(random() * nonPalmVariants.length)],
       cell: `${Math.floor(x / 40)},${Math.floor(z / 40)}`,
     });
   };

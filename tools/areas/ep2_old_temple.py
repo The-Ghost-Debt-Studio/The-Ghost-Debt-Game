@@ -48,7 +48,7 @@ X_BACK = -18.00         # west rear sanctuary wall
 HW = 4.35               # half-width of nave/sanctum walls (z in [ZC-HW, ZC+HW])
 ZN, ZS = ZC - HW, ZC + HW
 REAR_DOOR_Z = ZC - 2.60  # -3.00: north-west sanctuary exit onto forest footpath
-PAD = (-20.0, -3.4, ZC - 5.9, ZC + 5.9)
+PAD = (-20.4, -3.2, ZC - 9.2, ZC + 9.2)
 
 
 # ------------------------------------------------------------------ materials
@@ -413,15 +413,27 @@ def _build_walls_and_windows(area, B, tm, rng):
                     B.box(tm["brick"], (pw, 0.032, ph),
                           (px, z_mid + side * (wall_t * 0.5 + 0.006), py), chamfer=0.008, tile=0.75, grain=False)
 
-    # North & South outer walls (each with 2 tall Khmer turned-sandstone baluster windows!)
-    win_xs = ((-9.45, -8.35), (-12.55, -11.45))
+    # North & South outer walls: carved Khmer baluster windows flanking a wide 1.60 m carved stone
+    # chapel archway (`x in [-11.55, -9.95]`) opening into the North Reliquary Chapel & South Scripture Cloister!
+    win_xs = ((-8.95, -7.95),)
+    arch_x0, arch_x1 = -11.55, -9.95
+    arch_top = FLOOR + 2.58
     win_y0, win_y1 = FLOOR + 1.05, FLOOR + 2.55
     for s, z_mid in ((-1, ZN), (1, ZS)):
         tag = "n" if s < 0 else "s"
-        # Full-height solid segments between windows & along sanctum
-        spans = [(X_BACK, -12.55), (-11.45, -9.45), (-8.35, X_FRONT)]
+        # Full-height solid segments flanking the chapel archway & front window
+        spans = [(X_BACK, arch_x0), (arch_x1, -8.95), (-7.95, X_FRONT)]
         for xa, xb in spans:
             masonry_span_x(z_mid, xa, xb, FLOOR - 0.04, wall_top, f"wall_{tag}")
+        # Wall above the wide carved chapel archway + stepped sandstone portal jambs & lintel
+        masonry_span_x(z_mid, arch_x0, arch_x1, arch_top, wall_top, f"wall_{tag}_arch_hi")
+        for jx in (arch_x0 - 0.11, arch_x1 + 0.11):
+            B.box(tm["sandstone"], (0.22, wall_t + 0.16, arch_top - FLOOR + 0.14),
+                  (jx, z_mid, (FLOOR + arch_top + 0.14) * 0.5), chamfer=0.015, tile=0.5, grain=False)
+        B.box(tm["sandstone"], (arch_x1 - arch_x0 + 0.48, wall_t + 0.20, 0.22),
+              ((arch_x0 + arch_x1) * 0.5, z_mid, arch_top + 0.09), chamfer=0.016, tile=0.5, grain=False)
+        B.box(tm["red_lacquer"], (arch_x1 - arch_x0 + 0.12, wall_t + 0.08, 0.14),
+              ((arch_x0 + arch_x1) * 0.5, z_mid, arch_top - 0.06), chamfer=0.008, tile=0.45)
         for wa, wb in win_xs:
             # Below sill & above lintel
             masonry_span_x(z_mid, wa, wb, FLOOR - 0.04, win_y0, f"wall_{tag}_lo")
@@ -434,7 +446,7 @@ def _build_walls_and_windows(area, B, tm, rng):
             for jx in (wa, wb):
                 B.box(tm["sandstone"], (0.14, wall_t + 0.08, win_y1 - win_y0),
                       (jx, z_mid, (win_y0 + win_y1) * 0.5), chamfer=0.01, tile=0.5, grain=False)
-            # 5 authentic turned Khmer sandstone balusters (one snapped broken on a window!)
+            # 5 authentic turned Khmer sandstone balusters
             bal_prof = [
                 (0.036, 0.00), (0.042, 0.10), (0.028, 0.22), (0.046, 0.42),
                 (0.030, 0.58), (0.050, 0.75), (0.030, 0.92), (0.046, 1.08),
@@ -442,15 +454,14 @@ def _build_walls_and_windows(area, B, tm, rng):
             ]
             for bi in range(5):
                 bx = wa + 0.16 + bi * (wb - wa - 0.32) / 4.0
-                if s < 0 and wa < -11.0 and bi == 2:
-                    # Broken snapped baluster stump (haunting ruin detail)
-                    B.lathe(tm["sandstone"], bal_prof[:5], xf=Matrix.Translation((bx, z_mid, win_y0)), segments=10, tile=0.3)
-                    continue
                 B.lathe(tm["sandstone"], bal_prof, xf=Matrix.Translation((bx, z_mid, win_y0)), segments=10, tile=0.3)
         # Exterior cornice stringcourse along eaves
         B.box(tm["sandstone"], (X_FRONT - X_BACK + 0.5, wall_t + 0.18, 0.16),
               ((X_BACK + X_FRONT) * 0.5, z_mid, wall_top - 0.06), chamfer=0.016, tile=0.6, grain=False)
-        collider(f"temple_wall_{tag}", area, X_BACK - 0.2, X_FRONT + 0.2, z_mid - wall_t * 0.55, z_mid + wall_t * 0.55,
+        # Split wall colliders cleanly around the 1.60 m wide chapel archway so Sora walks straight in!
+        collider(f"temple_wall_{tag}_w", area, X_BACK - 0.2, arch_x0 - 0.04, z_mid - wall_t * 0.55, z_mid + wall_t * 0.55,
+                 FLOOR - 0.2, wall_top + 0.3, "stone")
+        collider(f"temple_wall_{tag}_e", area, arch_x1 + 0.04, X_FRONT + 0.2, z_mid - wall_t * 0.55, z_mid + wall_t * 0.55,
                  FLOOR - 0.2, wall_top + 0.3, "stone")
 
     # Front East Facade Wall (`x = X_FRONT = -7.20`) with grand central doorway (`z in [ZC-0.88, ZC+0.88]`)
@@ -529,13 +540,13 @@ def _build_walls_and_windows(area, B, tm, rng):
     collider("temple_back_head", area, X_BACK - 0.24, X_BACK + 0.24, rd0, rd1, rd_top, wall_top, "stone")
 
     # 4 Large Peeling Scary Preta Hungry-Ghost Temple Wall Murals (crisp 2K WebP swapped in ep2Brands.ts!)
-    # Two in the outer nave (north & south inner walls at x=-10.45), two flanking the inner sanctum (x=-15.55)
+    # Two flanking the inner sanctum (x=-15.55), plus two inside the North & South Side Chapels!
     mural_w, mural_h = 2.24, 1.26
     mural_spots = (
-        (0, -10.45, ZN + wall_t * 0.5 + 0.025, FLOOR + 1.18, 1),     # north nave wall, facing +Z (south)
-        (1, -10.45, ZS - wall_t * 0.5 - 0.025, FLOOR + 1.18, -1),    # south nave wall, facing -Z (north)
-        (2, -15.55, ZN + wall_t * 0.5 + 0.025, SANCTUM_F + 0.92, 1),  # north sanctum wall, facing +Z
-        (3, -15.55, ZS - wall_t * 0.5 - 0.025, SANCTUM_F + 0.92, -1), # south sanctum wall, facing -Z
+        (0, -10.75, ZN - 3.65 + wall_t * 0.5 + 0.025, FLOOR + 1.26, 1),   # north reliquary chapel wall
+        (1, -10.75, ZS + 3.65 - wall_t * 0.5 - 0.025, FLOOR + 1.26, -1),  # south scripture cloister wall
+        (2, -15.55, ZN + wall_t * 0.5 + 0.025, SANCTUM_F + 0.92, 1),      # north sanctum wall, facing +Z
+        (3, -15.55, ZS - wall_t * 0.5 - 0.025, SANCTUM_F + 0.92, -1),     # south sanctum wall, facing -Z
     )
     for idx, mx, mz, my0, facing in mural_spots:
         # Moulded soot-dark timber border framing each temple mural panel
@@ -980,23 +991,161 @@ def _build_altar_and_interior(area, B, tm, m_road, W, rng):
 
     W.usable("shop_calendar", cal_x + 0.02, cal_z, cal_y + chh * 0.5, build_calendar)
 
-    # Fallen broken terracotta roof tiles, ancient alms jars, cracked stone blocks & kneeling mats in nave!
-    for k in range(26):
-        dx = float(rng.uniform(-16.2, -7.8))
-        dz = ZC + float(rng.uniform(-3.6, 3.6))
-        if abs(dz - ZC) < 0.95 and dx > -13.4:
-            continue  # keep central nave walkway clean
-        fy = SANCTUM_F if dx < X_DIV else FLOOR
-        if dx < -15.2 and abs(dz - ZC) < 1.9:
-            continue
-        yaw = float(rng.uniform(0.0, math.tau))
-        xf_s = Matrix.Translation((dx, dz, fy + 0.015)) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Rotation(float(rng.uniform(-0.18, 0.18)), 4, "X")
-        B.box(tm["tiles"] if k % 3 else tm["brick"], (float(rng.uniform(0.14, 0.28)), float(rng.uniform(0.10, 0.22)), 0.028),
-              (0.0, 0.0, 0.0), xf=xf_s, chamfer=0.004, tile=0.4)
-
+    # Clean, austere ancient stone flagstone nave floor (messy scattered debris removed for stark solemn horror!)
     # Atmospheric porch & rear sanctum flame lights
     empty("light_flame_temple_porch", area, (-6.15, ZC, FLOOR + 2.55), radius=7.5, intensity=1.75)
     empty("light_flame_temple_rear", area, (X_BACK + 0.15, REAR_DOOR_Z, SANCTUM_F + 2.05), radius=5.6, intensity=1.25)
+
+
+def _build_side_chapels(area, B, tm, m_road, W, sheet, rng):
+    """Expands Preah Vihear Chas into an authentic, eerie, clean Khmer Cruciform Temple (`វិហារចតុមុខ`)
+    with TWO fully walkable vaulted architectural side wings opening off the main nave (`x in [-11.55, -9.95]`):
+      - North Wing (`បន្ទប់ធាតុ` — Ancestor Reliquary Chapel): sandstone altar bench, antique bronze ash urns,
+        sculpted reliquary stupa, hanging Khmer yantra strips, smoking bronze censer & vigil candles.
+      - South Wing (`បន្ទប់គម្ពីរ` — Monk's Vestry & Scripture Cloister): antique carved scripture cabinet,
+        carved monk reading desk with yellowed palm-leaf scrolls & folded saffron robes, suspended bronze
+        temple gong frame, and flickering votive candles."""
+    import cobwebs as CW
+    import ep2_shop_dressers as ESD
+    from shop_goods import Kit, T as T_shop
+
+    cx0, cx1 = -13.20, -8.30
+    cx_mid = (cx0 + cx1) * 0.5
+    depth = 3.65
+    wall_t = 0.36
+    chapel_top = FLOOR + 3.18
+    ridge_h = FLOOR + 4.75
+    webs = CW.Webs()
+    K_t = Kit(dict(W.SM))
+    ESD._ensure_ep2_mats(K_t)
+
+    for s, tag, z_join in ((-1, "n", ZN), (1, "s", ZS)):
+        z_out = z_join + s * depth
+        z_lo, z_hi = min(z_join, z_out), max(z_join, z_out)
+        z_mid = (z_lo + z_hi) * 0.5
+
+        # Stepped laterite plinth + crisp stone flagstone floor + walkable floor collider
+        B.box(tm["laterite"], (cx1 - cx0 + 0.60, depth + 0.45, FLOOR - FILL + 0.14),
+              (cx_mid, z_mid, (FILL - 0.14 + FLOOR - 0.06) * 0.5), chamfer=0.018, tile=0.75, grain=False)
+        B.box(tm["floor_slab"], (cx1 - cx0 + 0.08, depth + 0.20, 0.12),
+              (cx_mid, z_mid, FLOOR - 0.06), chamfer=0.01, tile=1.4, grain=False)
+        collider(f"temple_chapel_{tag}_floor", area, cx0 - 0.1, cx1 + 0.1, z_lo - 0.1, z_hi + 0.1, FILL - 0.1, FLOOR, "stone")
+
+        # West & East side walls (with tall turned-sandstone baluster windows on the east road-facing side!)
+        B.box(tm["limewash"], (wall_t, depth, chapel_top - FLOOR + 0.04),
+              (cx0, z_mid, (FLOOR - 0.04 + chapel_top) * 0.5), chamfer=0.014, tile=1.0, grain=False)
+        # East chapel wall split around a single carved Khmer baluster window
+        wz0, wz1 = z_mid - 0.52, z_mid + 0.52
+        wy0, wy1 = FLOOR + 1.05, FLOOR + 2.38
+        for za, zb in ((z_lo, wz0), (wz1, z_hi)):
+            B.box(tm["limewash"], (wall_t, zb - za, chapel_top - FLOOR + 0.04),
+                  (cx1, (za + zb) * 0.5, (FLOOR - 0.04 + chapel_top) * 0.5), chamfer=0.014, tile=1.0, grain=False)
+        B.box(tm["limewash"], (wall_t, wz1 - wz0, wy0 - FLOOR + 0.04), (cx1, z_mid, (FLOOR - 0.04 + wy0) * 0.5), chamfer=0.01, tile=1.0, grain=False)
+        B.box(tm["limewash"], (wall_t, wz1 - wz0, chapel_top - wy1), (cx1, z_mid, (wy1 + chapel_top) * 0.5), chamfer=0.01, tile=1.0, grain=False)
+        B.box(tm["sandstone"], (wall_t + 0.14, wz1 - wz0 + 0.28, 0.13), (cx1, z_mid, wy0 - 0.05), chamfer=0.012, tile=0.5, grain=False)
+        B.box(tm["sandstone"], (wall_t + 0.16, wz1 - wz0 + 0.34, 0.16), (cx1, z_mid, wy1 + 0.06), chamfer=0.014, tile=0.5, grain=False)
+        bal_p = [(0.032, 0.0), (0.040, 0.18), (0.026, 0.42), (0.044, 0.66), (0.026, 0.90), (0.040, 1.14), (0.032, 1.33)]
+        for bi in range(4):
+            bz = wz0 + 0.16 + bi * (wz1 - wz0 - 0.32) / 3.0
+            B.lathe(tm["sandstone"], bal_p, xf=Matrix.Translation((cx1, bz, wy0)), segments=8, tile=0.3)
+
+        # Outer gable end wall (carries the chapel's framed Preta mural inside!) + sandstone cornice
+        B.box(tm["limewash"], (cx1 - cx0 + wall_t, wall_t, chapel_top - FLOOR + 0.04),
+              (cx_mid, z_out, (FLOOR - 0.04 + chapel_top) * 0.5), chamfer=0.014, tile=1.0, grain=False)
+        B.box(tm["sandstone"], (cx1 - cx0 + 0.55, wall_t + 0.16, 0.14),
+              (cx_mid, z_out, chapel_top - 0.05), chamfer=0.014, tile=0.55, grain=False)
+        # Clean perimeter wall colliders
+        collider(f"temple_chapel_{tag}_w", area, cx0 - 0.20, cx0 + 0.20, z_lo, z_hi, FLOOR - 0.2, chapel_top, "stone")
+        collider(f"temple_chapel_{tag}_e", area, cx1 - 0.20, cx1 + 0.20, z_lo, z_hi, FLOOR - 0.2, chapel_top, "stone")
+        collider(f"temple_chapel_{tag}_out", area, cx0 - 0.20, cx1 + 0.20, z_out - 0.20, z_out + 0.20, FLOOR - 0.2, chapel_top, "stone")
+
+        # Exposed dark-teak ceiling beams + cross-gable clay-tiled Khmer wing roof + Chofa finial!
+        for tz in (z_join + s * 1.15, z_join + s * 2.35, z_out):
+            B.box(tm["soot_teak"], (cx1 - cx0, 0.18, 0.20), (cx_mid, tz, chapel_top - 0.05), chamfer=0.01, tile=0.6)
+        B.box(tm["ceiling"], (cx1 - cx0 - 0.2, depth - 0.2, 0.06), (cx_mid, z_mid, chapel_top + 0.06), tile=1.5)
+        eave_x_span = (cx1 - cx0) * 0.5 + 0.72
+        z_r0, z_r1 = (z_out - 0.55, z_join + 0.45) if s < 0 else (z_join - 0.45, z_out + 0.55)
+        for sx_r in (-1, 1):
+            def c_fn(u, v, sx_=sx_r, z0_=z_r0, z1_=z_r1):
+                py_z = z0_ + (z1_ - z0_) * u
+                px_x = cx_mid + sx_ * eave_x_span * v
+                pz_h = ridge_h - (ridge_h - (chapel_top - 0.12)) * (v ** 0.88)
+                return (px_x, py_z, pz_h)
+            def c_uv(u, v, z0_=z_r0, z1_=z_r1):
+                return ((z0_ + (z1_ - z0_) * u) / 1.35, v * 3.5 / 1.35)
+            if sx_r < 0:
+                B.grid(tm["tiles"], c_fn, 10, 6, uv=c_uv)
+            else:
+                B.grid(tm["tiles"], lambda u, v, f_=c_fn: f_(1.0 - u, v), 10, 6, uv=lambda u, v, u_=c_uv: u_(1.0 - u, v))
+        # Ridge beam + carved dark-teak gable triangle & Chofa sky-horn on outer wing gable!
+        B.box(tm["sandstone"], (0.20, abs(z_r1 - z_r0), 0.18), (cx_mid, (z_r0 + z_r1) * 0.5, ridge_h + 0.06), chamfer=0.015, tile=0.5, grain=False)
+        xf_cg = Matrix.Translation((cx_mid, z_out + s * 0.20, chapel_top - 0.06)) @ Matrix.Rotation(math.pi / 2, 4, "X")
+        B.extrude(tm["soot_teak"], [(-eave_x_span + 0.2, 0.0), (eave_x_span - 0.2, 0.0), (0.0, ridge_h - chapel_top + 0.12)], 0.14, xf=xf_cg, tile=0.6)
+        B.sweep(tm["gilt"],
+                [(cx_mid, z_out + s * 0.22, ridge_h), (cx_mid, z_out + s * 0.42, ridge_h + 0.55), (cx_mid, z_out + s * 0.52, ridge_h + 1.10)],
+                (1.0, 0.0, 0.0), [0.16, 0.10, 0.025], 0.06, tile=0.35, taper_thick=0.02)
+
+        # Hanging Khmer yantra strips draped eerily across each chapel's carved entrance arch!
+        line = _add_twisted_cord(B, tm["cord"], (-11.55, z_join + s * 0.24, FLOOR + 2.46), (-9.95, z_join + s * 0.24, FLOOR + 2.46), 0.12, r=0.005, strands=2)
+        for j in range(4):
+            t_j = 0.16 + 0.68 * j / 3.0
+            idx_l = min(len(line) - 2, int(t_j * (len(line) - 1)))
+            pos_l = line[idx_l].lerp(line[idx_l + 1], t_j * (len(line) - 1) - idx_l)
+            _add_yantra_strip(B, tm["yantra"], sheet, j + (0 if s < 0 else 6), pos_l, 0.0 if s < 0 else math.pi, length=0.40, wide=0.095, seed=j * 2.1 + s)
+
+        # Corner cobwebs in upper chapel ceiling corners
+        CW.corner_web(webs, (cx0 + 0.20, z_out - s * 0.20, chapel_top - 0.06), (1, 0, 0), (0, -s, 0), 0.72, rng)
+        CW.corner_web(webs, (cx1 - 0.20, z_out - s * 0.20, chapel_top - 0.06), (-1, 0, 0), (0, -s, 0), 0.68, rng)
+
+    # ---- NORTH WING INTERIORS (`បន្ទប់ធាតុ` — Ancestor Reliquary Chapel, z in [ZN - 3.65, ZN]) ----
+    nz_alt = ZN - 3.12
+    B.box(tm["laterite"], (2.55, 0.72, 0.62), (cx_mid, nz_alt, FLOOR + 0.31), chamfer=0.015, tile=0.65, grain=False)
+    B.box(tm["sandstone"], (2.66, 0.80, 0.09), (cx_mid, nz_alt, FLOOR + 0.66), chamfer=0.012, tile=0.55, grain=False)
+    collider("temple_chapel_n_altar", area, cx_mid - 1.32, cx_mid + 1.32, nz_alt - 0.42, nz_alt + 0.42, FLOOR, FLOOR + 0.85, "stone")
+    ntop = FLOOR + 0.705
+    # Antique blackened bronze ancestor ash urns & miniature stone reliquary stupa on the stone altar!
+    for ui, (um, ux, uh) in enumerate((("brass_vase_01", cx_mid - 0.88, 0.34), ("brass_pot_01", cx_mid - 0.42, 0.24),
+                                       ("brass_vase_02", cx_mid + 0.46, 0.32), ("brass_pot_02", cx_mid + 0.90, 0.22))):
+        W.model(um, ux, nz_alt - 0.04, ntop, ui * 55, name=f"temple_n_urn_{ui}", height=uh)
+    ESD._bronze_censer_filled(K_t, T_shop(cx_mid, nz_alt + 0.14, ntop), s=0.92)
+    empty("incense_smoke_temple_north", area, (cx_mid, nz_alt + 0.14, ntop + 0.30))
+    for ci, (ox, ch) in enumerate(((-0.22, 0.17), (0.22, 0.15))):
+        ESD._tapered_candle(K_t, T_shop(cx_mid + ox, nz_alt + 0.14, ntop), r=0.012, h=ch, mat_key="pbr_beeswax_dipped")
+        empty(f"candle_flame_temple_n_{ci}", area, (cx_mid + ox, nz_alt + 0.14, ntop + ch + 0.014))
+    empty("light_flame_temple_north", area, (cx_mid, nz_alt + 0.35, FLOOR + 1.65), radius=5.6, intensity=1.15)
+
+    # ---- SOUTH WING INTERIORS (`បន្ទប់គម្ពីរ` — Monk's Vestry & Scripture Cloister, z in [ZS, ZS + 3.65]) ----
+    sz_mid = ZS + 2.30
+    # Antique carved dark scripture cabinet against west wall (`x = -12.65`)
+    W.model("GothicCabinet_01", cx0 + 0.56, sz_mid, FLOOR, 90, name="temple_s_scripture_cab", height=1.96)
+    collider("temple_chapel_s_cab", area, cx0 + 0.2, cx0 + 0.95, sz_mid - 0.65, sz_mid + 0.65, FLOOR, FLOOR + 1.96, "teak")
+    # Carved dark-teak monk scripture reading table with open palm-leaf ledger & folded saffron robes
+    B.box(tm["soot_teak"], (1.28, 0.68, 0.07), (cx_mid, ZS + 2.88, FLOOR + 0.66), chamfer=0.01, tile=0.5)
+    for dx in (-0.54, 0.54):
+        for dz in (-0.26, 0.26):
+            B.box(tm["soot_teak"], (0.07, 0.07, 0.64), (cx_mid + dx, ZS + 2.88 + dz, FLOOR + 0.32), chamfer=0.006, tile=0.5)
+    collider("temple_chapel_s_desk", area, cx_mid - 0.66, cx_mid + 0.66, ZS + 2.52, ZS + 3.24, FLOOR, FLOOR + 0.72, "teak")
+    ESD._folded_robe_stack(K_t, T_shop(cx_mid - 0.36, ZS + 2.88, FLOOR + 0.695), mat_key="pbr_robe_saffron", count=3, w=0.28, d=0.24)
+    ESD._folded_robe_stack(K_t, T_shop(cx_mid + 0.36, ZS + 2.88, FLOOR + 0.695), mat_key="pbr_robe_maroon", count=2, w=0.26, d=0.22)
+    for ci, (ox, ch) in enumerate(((-0.08, 0.16), (0.08, 0.13))):
+        ESD._tapered_candle(K_t, T_shop(cx_mid + ox, ZS + 2.82, FLOOR + 0.695), r=0.011, h=ch, mat_key="pbr_beeswax_dipped")
+        empty(f"candle_flame_temple_s_{ci}", area, (cx_mid + ox, ZS + 2.82, FLOOR + 0.695 + ch + 0.014))
+    # Suspended blackened bronze temple gong hanging in a carved dark-teak frame on the east side!
+    gx, gz = cx1 - 0.88, ZS + 2.35
+    for dz in (-0.48, 0.48):
+        B.box(tm["soot_teak"], (0.09, 0.09, 1.86), (gx, gz + dz, FLOOR + 0.93), chamfer=0.008, tile=0.5)
+        B.box(tm["soot_teak"], (0.48, 0.11, 0.10), (gx, gz + dz, FLOOR + 0.05), chamfer=0.008, tile=0.5)
+    B.box(tm["soot_teak"], (0.11, 1.24, 0.11), (gx, gz, FLOOR + 1.84), chamfer=0.01, tile=0.5)
+    # Sculpted circular hammered-bronze temple gong with central boss
+    gong_prof = [(0.0, 0.05), (0.09, 0.048), (0.12, 0.02), (0.34, 0.018), (0.38, 0.04), (0.38, -0.04), (0.34, -0.018), (0.0, -0.02)]
+    B.lathe(tm["brass"], gong_prof, xf=Matrix.Translation((gx, gz, FLOOR + 1.18)) @ Matrix.Rotation(math.pi / 2, 4, "Y"), segments=24, tile=0.35)
+    for dz in (-0.18, 0.18):
+        B.tube(tm["cord"], [(gx, gz + dz, FLOOR + 1.82), (gx, gz + dz, FLOOR + 1.54)], 0.007, sides=5, tile=0.2)
+    collider("temple_chapel_s_gong", area, gx - 0.25, gx + 0.25, gz - 0.55, gz + 0.55, FLOOR, FLOOR + 1.9, "teak")
+    empty("light_flame_temple_south", area, (cx_mid, ZS + 2.45, FLOOR + 1.65), radius=5.6, intensity=1.15)
+
+    K_t.emit(area, "ep2_temple_chapel_props", Matrix.Identity(4))
+    webs.build(area, "ep2_temple_chapel_webs")
 
 
 def _build_exterior_ruins_roots_and_webs(area, B, tm, m_road, H, rng):
@@ -1102,6 +1251,7 @@ def build(ctx):
     _build_carved_doors_and_yantra(area, B, tm, sheet, rng)
     _build_columns_and_roof(area, B, tm, rng)
     _build_altar_and_interior(area, B, tm, m_road, W, rng)
+    _build_side_chapels(area, B, tm, m_road, W, sheet, rng)
     _build_exterior_ruins_roots_and_webs(area, B, tm, m_road, H, rng)
 
     objs = B.build(area, prefix="ep2_temple")

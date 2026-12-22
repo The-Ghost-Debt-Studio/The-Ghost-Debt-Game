@@ -35,14 +35,17 @@ import {
 
 /** Left as they are: what is not a solid surface, the ground and plants' leaf cards (scans that hold up), labels and printed faces, the branded bottles, Sora's own hands and things. Tree bark & stumps pass through to get crisp close-up wood/bark micro-detail. */
 const AS_IS =
-  /^(ep2_road_brand_|ep2_vault_brand_|ep2real_|M_ep2_brand_|M_ep2_painted_|M_ep2_ritual_packs|M_ep2_shop_pbr_|M_ep2_road_real_|M_ep2_road_(floor|road|ditch|yard|ground_blend)$|sora_|chea_|M_held_letter|M_sketchbook|pagoda_moon|vault_moonbeam)|puddle|pond_surface|pond_scum|_void$|_wick$|flame|glow|bulb|glass|water|M_ep2_bottle|Pret_hair|funeral_photo$|yantra|sign_face|label|_lbl_|grass|dandelion|celandine|leaves|leaf_|fern|moss|litter|ground|earth|_mud|soil|_path$|vault_yard|vault_floor$|_tea$|vault_egg|rice|buddha_reclining_baked|_skin$|lotus_(petal|calyx|stem)|foliage|flora_.*(leaf|leaves|frond|needle|vine|petal|flower|branch_card|foliage|canopy)/i;
+  /^(ep2_road_brand_|ep2_vault_brand_|ep2real_|M_ep2_brand_|M_ep2_painted_|M_ep2_ritual_packs|M_ep2_roadblock_beam|M_ep2_shop_pbr_|M_ep2_road_real_|M_ep2_road_(floor|road|ditch|yard|ground_blend)$|sora_|chea_|M_held_letter|M_sketchbook|pagoda_moon|vault_moonbeam)|puddle|pond_surface|pond_scum|_void$|_wick$|flame|glow|bulb|glass|water|M_ep2_bottle|Pret_hair|funeral_photo$|yantra|sign_face|label|_lbl_|grass|dandelion|celandine|leaves|leaf_|fern|moss|litter|ground|earth|_mud|soil|_path$|vault_yard|vault_floor$|_tea$|vault_egg|rice|buddha_reclining_baked|_skin$|lotus_(petal|calyx|stem)|foliage|flora_.*(leaf|leaves|frond|needle|vine|petal|flower|branch_card|foliage|canopy)/i;
 
 /** Episode 2's own names: what each is made of, ahead of Episode 1's rules (the first that matches). */
 const MADE_OF: readonly [RegExp, Kind][] = [
   [/lacquer|porcelain|bucket_yellow/i, "glaze"],
-  [/silver|gilt$|_galv$|_burner$|coffin_gold|joss_gold|joss_silver|temple_gilt/i, "metal"],
   [
-    /^stupa_|_stone$|^Finial_Mats|^stone_\d+$|^M_ep2_(stone|carved|column|chalk|plaster|soot|termite|tiles|sala_tiles|terracotta|red$|gate_|vault_(plaster|tiles|clay|memory$|ash)|temple_(laterite|sandstone|limewash|brick|floor|tiles))|^M_ep2_road_(render|dado|laterite|plaster_warm|shrine_tile)|^M_ep2_(shop|home)_.*(stucco|plaster|brick|tile|plinth|footing|sandstone)|colonial_(plinth|terracotta)/i,
+    /silver|gilt$|_galv$|_burner$|coffin_gold|joss_gold|joss_silver|temple_gilt|roadblock_(drum|wire)/i,
+    "metal",
+  ],
+  [
+    /^stupa_|_stone$|^Finial_Mats|^stone_\d+$|^M_ep2_(stone|carved|column|chalk|plaster|soot|termite|tiles|sala_tiles|terracotta|red$|gate_|vault_(plaster|tiles|clay|memory$|ash)|temple_(laterite|sandstone|limewash|brick|floor|tiles)|stupa_wall_|roadblock_(masonry|laterite))|^M_ep2_road_(render|dado|laterite|plaster_warm|shrine_tile)|^M_ep2_(shop|home)_.*(stucco|plaster|brick|tile|plinth|footing|sandstone)|colonial_(plinth|terracotta)/i,
     "stone",
   ],
   [
@@ -67,9 +70,10 @@ export function ep2MaterialKind(name: string, metallic = 0): Kind | null {
 /** Where Episode 2 asks a little more of a kind than Episode 1's shops do. */
 function lookFor(material: PBRMaterial, kind: Kind): Look {
   const look = LOOKS[kind];
-  // The stupas, piers and carved images: big carved lime and brick whose own normals are
-  // only 512 px, so the grain does more of the work, at a broader size.
-  if (/^stupa_|_stone$|^Finial_Mats/.test(material.name))
+  // Episode 1-style sculpted 2K Khmer stupas: crisp limestone pores & weathered limewash grain up close!
+  if (/^stupa_/.test(material.name)) return { size: 0.34, albedo: 0.76, rough: 0.84, bump: 1.0 };
+  // Piers and carved images: broader lime grain.
+  if (/_stone$|^Finial_Mats/.test(material.name))
     return { size: 0.6, albedo: 0.9, rough: 0.75, bump: 1 };
   // Bark & forest trunks: deep close-up relief so night lantern light reads every fissure.
   if (/bark|trunk|stump|root/i.test(material.name))
@@ -91,9 +95,9 @@ interface Retouch {
 }
 
 const RETOUCH: readonly [RegExp, Retouch][] = [
-  // Old limewash greyed by a century of monsoons, not new paint: its black crust and its
-  // white patches run into one another in greys, not in a cow's spots.
-  [/^stupa_|^gallery_pier|^sema_stone|^Finial_Mats/, { tint: [0.8, 0.77, 0.7], soften: 0.55 }],
+  // Episode 1 sculpted 2K stupas keep their crisp high-contrast lichen, moss & weathered limewash (balanced under close lantern!).
+  [/^stupa_/, { tint: [0.88, 0.86, 0.81] }],
+  [/^gallery_pier|^sema_stone|^Finial_Mats/, { tint: [0.8, 0.77, 0.7], soften: 0.55 }],
   [
     /^(spirit_house_.*_stone|guardian_.*_stone|image_(whole|worn|headless)_stone)$/,
     { soften: 0.65 },

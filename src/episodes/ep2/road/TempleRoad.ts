@@ -124,6 +124,7 @@ export class TempleRoad {
         /^ep2_brand_/,
         /^ep2_hero_/,
         /^ep2_temple_yantra/,
+        /^roadblock_chevron_plank_/,
         "road_sign_face",
         "shop_calendar_face",
       ],

@@ -28,7 +28,7 @@ export function sceneForStage(stage: PagodaStage): Ep2Scene {
 
 /** Where each scene's title card and checkpoint names come from. */
 export const SCENE_TITLES: Record<Ep2Scene, { title: string; place: string }> = {
-  road: { title: "Scene I · The Road to Wat Prey Sre", place: "Road · Fallen tamarind" },
+  road: { title: "Scene I · The Road to Wat Prey Sre", place: "Road · Collapsed gateway" },
   pagoda: { title: "Scene II · The Whispering Pagoda", place: "Pagoda · Naga gate" },
   vault: { title: "Scene III · The Scripture House", place: "Scripture house · Reading hall" },
 };
@@ -79,14 +79,16 @@ export const ROAD = {
   /** Inside the ruined wayside temple nave, for resumes. */
   shop: { x: -8.8, y: 1.15, z: -0.4, yaw: -Math.PI / 2 },
   bounds: { minX: -52, maxX: 42, minZ: -44, maxZ: 106 },
-  /** The ruined wayside temple footprint, for the notebook map. */
-  house: { minX: -18.4, maxX: -5.0, minZ: -5.6, maxZ: 4.8, upper: 1.41 },
+  /** The ruined wayside temple footprint (main nave + north/south chapels), for the notebook map. */
+  house: { minX: -18.4, maxX: -5.0, minZ: -8.6, maxZ: 7.8, upper: 1.41 },
   /**
-   * The roofed rooms Sora can stand in: the ruined wayside temple (nave & raised sanctum) and
-   * the three expanded ritual shops (main hall, rear workshop/room, and covered side annex).
+   * The roofed rooms Sora can stand in: the ruined wayside temple (nave, raised sanctum, north
+   * reliquary chapel, south scripture cloister) and the three expanded ritual shops.
    */
   rooms: [
     { minX: -18.0, maxX: -7.0, minZ: -4.8, maxZ: 4.0 },
+    { minX: -13.5, maxX: -8.2, minZ: -8.5, maxZ: -4.6 }, // North reliquary chapel
+    { minX: -13.5, maxX: -8.2, minZ: 3.8, maxZ: 7.7 }, // South scripture cloister
     shopRoomBox(60.5, -1, -0.015, 3.15, 4.2, 2.6), // Chheang Ly's expanded incense & candle shop
     shopRoomBox(76.5, -1, 0.015, 3.25, 4.4, 2.6), // Sok Heng's expanded Khmer coffin shop
     shopRoomBox(84.5, 1, -0.015, 3.15, 4.2, 2.6), // Meng Hour's expanded offering shop

@@ -266,8 +266,8 @@ function roadMap(at: { x: number; z: number }): NotebookMap {
       ],
     },
     { kind: "rect", x: -34, y: ROAD.gate.z - 1.5, w: 30, h: 1.5, walls: true },
-    { kind: "label", x: -17, y: 7, text: "Ta Saing’s shop" },
-    { kind: "label", x: 2, y: -11, text: "Fallen tamarind" },
+    { kind: "label", x: -17, y: 7, text: "Old temple" },
+    { kind: "label", x: 2, y: -11, text: "Collapsed gateway" },
     { kind: "label", x: 4, y: 10, text: "Spirit house" },
     { kind: "label", x: -30, y: -39, text: "Pagoda back gate" },
     { kind: "label", x: 2, y: 36, text: "From the bridge" },
@@ -280,7 +280,7 @@ function roadMap(at: { x: number; z: number }): NotebookMap {
     bindingOffset: 0,
     shapes,
     description:
-      "The road runs north to the pagoda. The tamarind blocks it past the shop. Behind the shophouse a footpath winds west through the forest to the pagoda’s back gate.",
+      "The road runs north to the pagoda. A collapsed ancient gateway and barricade block it past the old temple. Behind the sanctuary a footpath winds west through the forest to the pagoda’s back gate.",
   };
 }
 

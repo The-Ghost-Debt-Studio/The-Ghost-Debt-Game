@@ -6,8 +6,8 @@ export const ROAD_NOTES = {
   road_sign: {
     title: "A signboard at the roadside",
     text: [
-      "Tin, painted blue once, nailed to a sugar-palm post: វត្តព្រៃស្រែ · Wat Prey Sre · 1 km, and an arrow up the road.",
-      "Past it a tamarind has come down across the whole road, roots and all, and taken a power pole with it. The wires lie in the puddles. No car will get through. On foot, there is a path somewhere.",
+      "Tin, painted blue once, nailed to a weathered timber post: វត្តព្រៃស្រែ · Wat Prey Sre · 1 km, and an arrow up the road.",
+      "Past it the old laterite gateway arch has collapsed across the whole road and taken a power pole with it. Rusted oil drums and warning planks seal the way. On foot, there is a path behind the old temple.",
     ],
   },
   spirit_house: {

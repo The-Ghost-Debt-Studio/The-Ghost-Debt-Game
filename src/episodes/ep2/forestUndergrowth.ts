@@ -287,7 +287,7 @@ export const ROAD_SPIRIT = roadPoint(11.0, 6.2);
 
 /** Oriented swept earth pads matching `tools/areas/ep2_area_road.py PAD_OBBS`. */
 export const ROAD_PAD_OBBS: readonly Obb[] = [
-  [-11.7, -0.4, 0, 8.3, 5.9], // Preah Vihear Chas (ruined wayside temple)
+  [-11.8, -0.4, 0, 8.6, 9.2], // Preah Vihear Chas (cruciform ruined wayside temple + N/S chapels)
   shopPad(60.5, -1, -0.015, 3.15, 4.2, 2.6), // Chheang Ly expanded incense & candle shop
   shopPad(76.5, -1, 0.015, 3.25, 4.4, 2.6), // Sok Heng expanded Khmer coffin shop
   shopPad(84.5, 1, -0.015, 3.15, 4.2, 2.6), // Meng Hour expanded offering shop
@@ -301,7 +301,9 @@ export const ROAD_FLOOR: UndergrowthPlan = {
     Math.abs(roadOffset(x, z)) >= 4.7 &&
     pathDistance(x, z, ROAD_PATH) >= 1.35 &&
     ROAD_PAD_OBBS.every((pad) => obbDistance(x, z, pad) >= 2.4) &&
-    Math.hypot(x - ROAD_SPIRIT.x, z - ROAD_SPIRIT.z) >= 1.4 &&
+    !(x > 4.2 && x < 22.0 && z > -17.5 && z < 7.5) && // Keep Stupa Garden clean of jungle undergrowth!
+    !(x > -16.5 && x < -4.5 && z > -19.5 && z < -8.5) &&
+    Math.hypot(x - ROAD_SPIRIT.x, z - ROAD_SPIRIT.z) >= 2.8 &&
     !(Math.abs(z + 36.2) < 0.8 && x < -4),
   perPlant: 1.25,
   perLitter: 0,

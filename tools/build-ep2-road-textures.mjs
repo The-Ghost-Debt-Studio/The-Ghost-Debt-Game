@@ -1629,6 +1629,120 @@ async function bake(A) {
     out.milestone_1990s = pngOf(c);
   }
 
+  // =================================================== 5b. 1990s CAMBODIAN RUSTED ROAD-CLOSED SIGN (Road Closed)
+  {
+    const w = 1024, h = 640;
+    const c = mkCanvas(w, h), g = c.getContext("2d");
+    const rand = rngOf(1996);
+
+    // Sun-bleached chalky ochre-cream tin base over weathered iron
+    g.fillStyle = "#cfc5ae";
+    g.fillRect(0, 0, w, h);
+    if (imgs.plasterDiff) {
+      g.save();
+      g.globalAlpha = 0.36;
+      g.drawImage(imgs.plasterDiff, 0, 0, w, h);
+      g.restore();
+    }
+    // Faded weathered crimson-red outer hazard border
+    g.strokeStyle = "#8a231c";
+    g.lineWidth = 34;
+    g.strokeRect(26, 26, w - 52, h - 52);
+    // Top crimson hazard header band
+    g.fillStyle = "#86221b";
+    g.fillRect(42, 42, w - 84, 186);
+
+    paintKhmerSignText(g, "ផ្លូវបិទ", w * 0.5, 138, 128, "Koulen", "#e2dac6", "rgba(25,8,6,0.52)", null, 820);
+    paintKhmerSignText(g, "គ្រោះថ្នាក់  ·  ខ្លោងទ្វារបាក់", w * 0.5, 318, 66, "Koulen", "#29231e", null, null, 860);
+    g.strokeStyle = "rgba(130,36,28,0.68)";
+    g.lineWidth = 5;
+    g.beginPath(); g.moveTo(96, 384); g.lineTo(w - 96, 384); g.stroke();
+    paintKhmerSignText(g, "ROAD CLOSED  —  COLLAPSED ARCH", w * 0.5, 456, 52, "Big Shoulders Display", "#7a1f19", null, null, 860);
+    paintKhmerSignText(g, "ប្រើផ្លូវដើរក្បែរវត្ត  ·  USE TEMPLE FOOTPATH", w * 0.5, 540, 38, "Preah Vihear", "#342d26", null, null, 860);
+
+    // Rusted bolt holes & vertical rust bleed streaks
+    for (const [bx, by] of [[78, 78], [w - 78, 78], [78, h - 78], [w - 78, h - 78]]) {
+      const dg = g.createLinearGradient(bx, by, bx, by + 220);
+      dg.addColorStop(0, "rgba(92,38,16,0.88)");
+      dg.addColorStop(1, "rgba(92,38,16,0)");
+      g.fillStyle = dg;
+      g.fillRect(bx - 12, by, 24, 220);
+      g.fillStyle = "#2b1910";
+      g.beginPath(); g.arc(bx, by, 10, 0, Math.PI * 2); g.fill();
+    }
+    // Monsoon grime & mud splash across lower edge
+    const mud = g.createLinearGradient(0, h, 0, h * 0.62);
+    mud.addColorStop(0, "rgba(52,32,18,0.78)");
+    mud.addColorStop(1, "rgba(52,32,18,0)");
+    g.fillStyle = mud;
+    g.fillRect(0, h * 0.62, w, h * 0.38);
+    distressOverPaint(g, w, h, 1997);
+    out.roadblock_sign = pngOf(c);
+  }
+
+  // =================================================== 5c. WEATHERED 1990s RED & WHITE CHEVRON BARRICADE PLANK
+  {
+    const w = 1024, h = 256;
+    const c = mkCanvas(w, h), g = c.getContext("2d");
+    const rand = rngOf(1998);
+
+    g.fillStyle = "#cbc2ac";
+    g.fillRect(0, 0, w, h);
+    // Diagonal peeling faded crimson-red hazard stripes
+    g.fillStyle = "#87221b";
+    for (let sx = -h; sx < w + h; sx += 180) {
+      g.beginPath();
+      g.moveTo(sx, 0);
+      g.lineTo(sx + 92, 0);
+      g.lineTo(sx + 92 - h * 0.72, h);
+      g.lineTo(sx - h * 0.72, h);
+      g.closePath();
+      g.fill();
+    }
+    // Wood plank grain lines, organic flaking paint & rusted bolt streaks (zero blocky rectangles!)
+    for (let k = 0; k < 64; k++) {
+      const y = rand() * h;
+      g.strokeStyle = rand() < 0.5 ? "rgba(38,28,18,0.32)" : "rgba(92,74,52,0.24)";
+      g.lineWidth = 1.2 + rand() * 2.6;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + (rand() - 0.5) * 10); g.stroke();
+    }
+    for (let k = 0; k < 95; k++) {
+      const px = rand() * w, py = rand() * h;
+      const rx = 6 + rand() * 22, ry = 1.5 + rand() * 4.5;
+      g.save();
+      g.translate(px, py);
+      g.rotate((rand() - 0.5) * 0.14);
+      g.fillStyle = rand() < 0.55 ? "rgba(68,52,36,0.44)" : "rgba(42,32,22,0.38)";
+      g.beginPath();
+      g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+    // Weathered iron carriage bolt heads & tapered downward rust drips at drum mounting points
+    for (const bx of [w * 0.14, w * 0.5, w * 0.86]) {
+      const drip = g.createLinearGradient(bx, h * 0.5, bx, h);
+      drip.addColorStop(0, "rgba(86,36,14,0.72)");
+      drip.addColorStop(0.6, "rgba(74,30,12,0.28)");
+      drip.addColorStop(1, "rgba(74,30,12,0)");
+      g.fillStyle = drip;
+      g.beginPath(); g.moveTo(bx - 9, h * 0.5); g.lineTo(bx + 9, h * 0.5); g.lineTo(bx + 4, h); g.lineTo(bx - 4, h); g.closePath(); g.fill();
+      g.fillStyle = "#241913";
+      g.beginPath(); g.arc(bx, h * 0.5, 10, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "rgba(138,72,38,0.75)";
+      g.lineWidth = 2.5;
+      g.stroke();
+    }
+    if (imgs.plasterDiff) {
+      g.save();
+      g.globalAlpha = 0.42;
+      g.globalCompositeOperation = "multiply";
+      g.drawImage(imgs.plasterDiff, 0, 0, w, h);
+      g.restore();
+    }
+    distressOverPaint(g, w, h, 1999);
+    out.roadblock_beam = pngOf(c);
+  }
+
   // =================================================== 6. (Old Temple doors are 3D sculpted carved teak using Episode 1's aged PBR + shrineYantra!)
 
   // =================================================== 6. (Yantra uses Episode 1's shrineYantra atlas directly!)
@@ -1666,7 +1780,7 @@ bake(${JSON.stringify(assets)}).then((maps) => { document.body.textContent = "BA
   for (const [name, png] of Object.entries(baked)) {
     const buf = Buffer.from(png, "base64");
     const outBase = path.join(OUT_DIR, name);
-    if (name === "atlas_ritual_packs" || name === "milestone_1990s") {
+    if (name === "atlas_ritual_packs" || name === "milestone_1990s" || name === "roadblock_beam") {
       const meta = await sharp(buf).metadata();
       const raw = await sharp(buf)
         .modulate({ brightness: 0.94, saturation: 0.92 })
@@ -1681,7 +1795,7 @@ bake(${JSON.stringify(assets)}).then((maps) => { document.body.textContent = "BA
         lum,
         meta.width,
         meta.height,
-        name === "milestone_1990s" ? 3.8 : 2.4,
+        name === "milestone_1990s" ? 3.8 : name === "roadblock_beam" ? 3.2 : 2.4,
       );
       const info = await sharp(raw, {
         raw: { width: meta.width, height: meta.height, channels: 3 },

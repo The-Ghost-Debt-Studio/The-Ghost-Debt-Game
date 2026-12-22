@@ -28,6 +28,52 @@ export function applyRealBrands(scene: Scene, materials: readonly Material[]): n
   const baseUrl = `${import.meta.env.BASE_URL}assets/ep2/road-brands/`;
   for (const material of materials) {
     if (!(material instanceof PBRMaterial)) continue;
+    if (material.name === "M_ep2_roadblock_beam") {
+      const bc = new Texture(`${baseUrl}roadblock_beam_bc.webp`, scene, false, false);
+      bc.wrapU = Texture.WRAP_ADDRESSMODE;
+      bc.wrapV = Texture.CLAMP_ADDRESSMODE;
+      bc.anisotropicFilteringLevel = 8;
+      const nm = new Texture(`${baseUrl}roadblock_beam_n.webp`, scene, false, false);
+      nm.wrapU = Texture.WRAP_ADDRESSMODE;
+      nm.wrapV = Texture.CLAMP_ADDRESSMODE;
+      nm.anisotropicFilteringLevel = 4;
+      material.albedoTexture = bc;
+      material.bumpTexture = nm;
+      material.bumpTexture.level = 0.95;
+      material.albedoColor.set(0.95, 0.92, 0.88);
+      material.roughness = 0.82;
+      material.metallic = 0.0;
+      // Rebuild planar UVs at runtime (gltf-transform prune removes TEXCOORD_0 on untextured Blender mats).
+      for (const m of scene.meshes) {
+        if (!(m instanceof Mesh) || !/^roadblock_chevron_plank_/.test(m.name)) continue;
+        const pos = m.getVerticesData(VertexBuffer.PositionKind);
+        if (!pos || pos.length < 9) continue;
+        const wm = m.computeWorldMatrix(true);
+        let minX = Infinity,
+          maxX = -Infinity,
+          minY = Infinity,
+          maxY = -Infinity;
+        const pts: Vector3[] = [];
+        for (let i = 0; i < pos.length; i += 3) {
+          const p = Vector3.TransformCoordinates(new Vector3(pos[i], pos[i + 1], pos[i + 2]), wm);
+          pts.push(p);
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        }
+        const spanX = Math.max(maxX - minX, 0.2);
+        const spanY = Math.max(maxY - minY, 0.05);
+        const uvs = new Float32Array(pts.length * 2);
+        for (let i = 0; i < pts.length; i++) {
+          uvs[i * 2] = ((pts[i].x - minX) / spanX) * 1.45;
+          uvs[i * 2 + 1] = 1.0 - (pts[i].y - minY) / spanY;
+        }
+        m.setVerticesData(VertexBuffer.UVKind, uvs, false);
+      }
+      n++;
+      continue;
+    }
     if (material.name === "M_ep2_road_real_milestone") {
       const bc = new Texture(`${baseUrl}milestone_1990s_bc.webp`, scene, false, false);
       bc.wrapU = bc.wrapV = Texture.CLAMP_ADDRESSMODE;
@@ -176,6 +222,7 @@ function roadBrandStem(meshName: string): string | null {
   const rest = meshName.slice("ep2_brand_".length);
   if (/^temple_mural_\d+$/.test(rest)) return "temple_mural";
   if (rest === "temple_kala") return "temple_kala";
+  if (rest === "roadblock_sign") return "roadblock_sign";
   const clean = rest.replace(/_[ab]$/, "");
   if (/^(banner|board|poster)_/.test(clean)) return clean;
   return null;

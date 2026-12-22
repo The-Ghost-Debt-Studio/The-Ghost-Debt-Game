@@ -48,13 +48,18 @@ const VIEWS: Record<string, ViewSpec> = {
     lamp: true,
   },
   stupa_field: {
-    feet: [2.2, 0.35, 3.0],
-    target: [11.5, 1.65, -4.5],
+    feet: [3.2, 0.35, 1.0],
+    target: [10.8, 1.65, -2.5],
+    lamp: true,
+  },
+  stupa_closeup: {
+    feet: [6.4, 0.3, -0.4],
+    target: [8.4, 1.55, -0.4],
     lamp: true,
   },
   fallen_block: {
-    feet: [0.0, 0.35, -1.5],
-    target: [-0.8, 0.9, -8.2],
+    feet: [0.0, 0.35, -2.8],
+    target: [0.0, 1.05, -7.2],
     lamp: true,
   },
   floating_check: {
@@ -225,6 +230,16 @@ const VIEWS: Record<string, ViewSpec> = {
   temple_altar: {
     feet: [-12.4, 1.45, -0.35],
     target: [-16.4, 2.35, -0.4],
+    lamp: true,
+  },
+  temple_north_chapel: {
+    feet: [-10.75, 1.1, -3.2],
+    target: [-10.75, 1.9, -7.2],
+    lamp: true,
+  },
+  temple_south_chapel: {
+    feet: [-10.75, 1.1, 2.4],
+    target: [-10.75, 1.9, 6.4],
     lamp: true,
   },
 };

@@ -473,8 +473,8 @@ def terrain():
             c = me.vertices[loop.vertex_index].co
             uv.data[li].uv = (c.x / GROUND_TILE, c.y / GROUND_TILE)
     bake_ground_mask()
-    # What Sora walks on: a coarser copy where she can go (covers full expanded curved hamlet + forest).
-    cx = np.arange(-38.0, 30.01, 1.0)
+    # What Sora walks on: a generous mesh covering the entire curved hamlet, Stupa Garden, cruciform temple & forest!
+    cx = np.arange(-44.0, 34.01, 1.0)
     cz = np.arange(-44.0, SOUTH_Z + 2.01, 1.0)
     cv = [(float(x), float(z), H(float(x), float(z)) - 0.01) for z in cz for x in cx]
     cf = []
@@ -517,26 +517,31 @@ def curved_wall(name, z0, z1, lateral, step=5.0, h=4.0):
 
 
 HAMLET_Z0 = 43.6
-# South of the bridge the hamlet opens out ±21.5 m either side of the curving centerline for the expanded shops.
-sx0, _ = road_point(SOUTH_Z, -22.0)
-sx1, _ = road_point(SOUTH_Z, 22.0)
+# South of the bridge the hamlet opens out ±23.5 m either side of the curving centerline for the expanded shops & houses.
+sx0, _ = road_point(SOUTH_Z, -23.8)
+sx1, _ = road_point(SOUTH_Z, 23.8)
 wall_line("south", sx0, SOUTH_Z, sx1, SOUTH_Z)
-curved_wall("hamlet_west", HAMLET_Z0, SOUTH_Z, -21.5, step=6.0)
-curved_wall("hamlet_east", HAMLET_Z0, SOUTH_Z, 21.5, step=6.0)
-wall_line("bank_west", -22.0, HAMLET_Z0, -3.45, HAMLET_Z0)
-wall_line("bank_east", 3.45, HAMLET_Z0, 22.0, HAMLET_Z0)
-# Forest corridor north of the bridge: curved verges on both sides (with notch for spirit house).
-curved_wall("west_lane", 6.4, HAMLET_Z0, -5.2, step=4.0)
-curved_wall("east_south", 13.5, HAMLET_Z0, 5.5, step=4.0)
-curved_wall("east_spirit", 8.0, 13.5, 7.8, step=3.0)
-curved_wall("east_north", -44.0, 8.0, 5.5, step=5.0)
-wall_line("west_south", -34, 6.4, -5.2, 6.4)
-wall_line("west", -34, WALL_Z, -34, 6.4)
-curved_wall("road_north", -44.0, -9.6, -4.8, step=5.0)
-nx0, _ = road_point(-44.0, -5.5)
-nx1, _ = road_point(-44.0, 6.0)
+curved_wall("hamlet_west", HAMLET_Z0, SOUTH_Z, -23.5, step=6.0)
+curved_wall("hamlet_east", HAMLET_Z0, SOUTH_Z, 23.5, step=6.0)
+wall_line("bank_west", -23.5, HAMLET_Z0, -4.1, HAMLET_Z0)
+wall_line("bank_east", 4.1, HAMLET_Z0, 23.5, HAMLET_Z0)
+# Forest corridor & wide-open Stupa Garden / Cruciform Old Temple / Spirit Checkpoint (ZERO blocking invisible walls!)
+curved_wall("west_lane", 10.5, HAMLET_Z0, -7.4, step=4.0)
+curved_wall("east_south", 16.5, HAMLET_Z0, 7.6, step=4.0)
+curved_wall("east_spirit", 6.8, 16.5, 11.4, step=3.5)
+# East Stupa Garden perimeter: traces BEHIND the stupas at x = +21.5 so the road-facing Stupa Garden is 100% OPEN!
+wall_line("stupa_south", 11.2, 6.8, 21.5, 6.8)
+wall_line("stupa_east", 21.5, -17.2, 21.5, 6.8)
+wall_line("stupa_north", 5.5, -17.2, 21.5, -17.2)
+curved_wall("east_north", -44.0, -17.2, 5.8, step=5.0)
+wall_line("west_south", -36, 10.5, -7.4, 10.5)
+wall_line("west", -36, WALL_Z, -36, 10.5)
+curved_wall("road_north", -44.0, -19.5, -5.2, step=5.0)
+nx0, _ = road_point(-44.0, -5.8)
+nx1, _ = road_point(-44.0, 6.2)
 wall_line("north", nx0, -44, nx1, -44)
-collider("fallen_tamarind", AREA, -4.8, 5.5, TREE_Z - 1.6, TREE_Z + 1.4, -0.5, 2.6, "leaves")
+# Exact-fit collider matching ONLY the visible collapsed ancient laterite gateway & rusted oil-drum barricade!
+collider("fallen_tamarind", AREA, -4.45, 4.45, TREE_Z - 1.35, TREE_Z + 1.95, -0.4, 2.5, "stone")
 
 # ------------------------------------------------------------------ the bridge
 
@@ -637,29 +642,34 @@ def walk_dist(x, z):
     return min(d_forest, d_road, d_hamlet)
 
 
+def in_stupa_garden(x, z, pad=0.0):
+    """True inside either the East Roadside Stupa Garden or the NW Temple Stupa Garden
+    (kept 100% clear of banana trees, bamboo, forest trees, shrubs, and tall jungle ferns!)."""
+    east = (4.5 - pad < x < 21.8 + pad) and (-17.2 - pad < z < 7.2 + pad)
+    nw = (-16.2 - pad < x < -4.5 + pad) and (-19.2 - pad < z < -8.8 + pad)
+    return east or nw
+
+
 def keep_clear(x, z, r):
     lat = abs(float(road_offset(x, z)))
     if lat < 5.8 + r:
         return False                        # the curving road, its ditches and verges, end to end
     if HAMLET_Z0 - 1.0 < z < SOUTH_Z + 1.0 and lat < 19.2 + r:
-        return False                        # the hamlet's expanded shop yards (its palms/bananas are set by hand)
+        return False                        # the hamlet's expanded shop yards (its bananas are set by hand)
     if pad_dist(x, z) < 3.8 + r:
         return False
     if path_dist(x, z) < 2.1 + r:
         return False
     if math.hypot(x - SPIRIT[0], z - SPIRIT[1]) < 5.2 + r:
         return False
-    # Scary Episode 1-style Stupa Field clearings (east roadside across from Old Temple & NW beside temple)
-    if 4.8 - r < x < 21.5 + r and -16.8 - r < z < 6.4 + r:
-        return False
-    if -15.8 - r < x < -5.2 + r and -18.5 - r < z < -9.2 + r:
+    if in_stupa_garden(x, z, r + 0.6):
         return False
     if abs(z - WALL_Z) < 1.8 + r and x < -4:
         return False
     if abs(z - float(gully_z(x))) < (3.0 if lat < 9 else 1.7) + r:
         return False                        # the stream, in its gully
-    if abs(z - TREE_Z) < 2.8 and -9.5 < x < 12.5:
-        return False                        # the fallen tamarind lies here
+    if abs(z - TREE_Z) < 3.2 and -9.5 < x < 12.5:
+        return False                        # the collapsed ancient gateway roadblock stands here
     return True
 
 
@@ -703,50 +713,36 @@ def forest():
             plant("forest_tree_gn", px, pz, rng.uniform(0, math.tau), rng.uniform(0.92, 1.22),
                   lod=0 if z > -14.0 else 1, tilt=(0.0, inward), trunk=0.35)
             placed.append((px, pz, 1.6))
-    # Sugar palms rising above the hamlet rooflines and curving road verges.
-    palm_stations = [
-        (12.5, -7.8), (21.0, -8.8), (30.5, -7.4), (31.5, 7.6), (22.0, 8.6), (2.0, 7.8), (-16.0, 9.0),
-        (7.8, -7.0), (6.2, -17.8), (-6.8, -18.6), (-24.0, 7.6), (-18.5, -7.8),
-        (46.0, -8.5), (57.5, -14.5), (69.5, -15.5), (84.0, -16.0), (98.0, -15.0),
-        (53.0, 14.5), (64.0, 15.8), (74.5, 16.5), (87.5, 15.5), (100.0, 14.5),
-        (108.0, -8.2), (116.0, 8.6), (124.0, -8.4), (112.0, 9.2), (126.0, 8.8),
-        (-30.0, 10.5), (-35.0, -12.0), (15.0, 9.5), (26.0, 10.2), (35.0, -9.2),
-    ]
-    for z_st, lat in palm_stations:
-        x, z = road_point(z_st, lat) if z_st > 4.0 or z_st < -10.0 else (lat, z_st)
-        if pad_dist(x, z) > 2.6 and (keep_clear(x, z, 0.1) or abs(float(road_offset(x, z))) > 6.8):
-            near = min(path_dist(x, z), pad_dist(x, z), abs(abs(float(road_offset(x, z))) - 5.2))
-            plant("sugar_palm", x, z, rng.uniform(0, math.tau), rng.uniform(0.9, 1.18), lod=0 if near < 3.0 else 1,
-                  trunk=0.22)
-            placed.append((x, z, 1.5))
-    # Lush banana groves tucked between the hamlet shops, behind yards, and along the forest verge.
+    # ZERO palm trees across Act 1 of Episode 2!
+    # Lush banana groves tucked between the hamlet shops, behind yards, and along the forest verge
+    # (STRICTLY ZERO bananas inside the Stupa Garden!).
     banana_spots = [
-        (-17.4, 2.6), (-17.6, -1.4), (-13.8, 5.2), (-9.4, -7.6), (-14.8, -8.4), (-24.6, -13.8),
-        (-10.6, 5.0), road_point(15.0, 8.2), road_point(-2.6, 9.4), road_point(25.0, -8.8),
-        road_point(33.5, 8.6), road_point(32.5, -8.6), road_point(18.0, 8.8), road_point(8.5, -9.4),
+        (-17.4, 2.6), (-17.6, -1.4), (-24.6, -13.8),
+        road_point(18.0, 10.5), road_point(25.0, -8.8),
+        road_point(33.5, 8.6), road_point(32.5, -8.6), road_point(8.5, -12.4),
         # Between every hamlet shop & stilt house (strictly clear of expanded rear rooms & annexes)
         road_point(48.0, -12.5), road_point(69.5, -18.5), road_point(84.2, -19.5), road_point(98.5, -18.0),
         road_point(56.5, -19.8), road_point(76.5, -20.5), road_point(46.2, -11.5),
         road_point(94.5, 13.0), road_point(76.0, 17.8), road_point(62.8, 14.5), road_point(98.2, 12.8),
         road_point(85.0, 20.0), road_point(52.5, 12.0), road_point(45.5, 11.8),
-        road_point(104.5, -9.4), road_point(105.5, 9.8), road_point(-16.0, -9.2), road_point(-26.0, 9.0),
+        road_point(104.5, -9.4), road_point(105.5, 9.8), road_point(-26.0, 9.0),
     ]
     for x, z in banana_spots:
-        if free(x, z, 1.2) and pad_dist(x, z) > 4.6:
+        if free(x, z, 1.2) and pad_dist(x, z) > 4.6 and not in_stupa_garden(x, z, 2.5):
             plant("banana_clump", x, z, rng.uniform(0, math.tau), rng.uniform(0.85, 1.15),
                   lod=0 if pad_dist(x, z) < 5.5 else 1, trunk=0.0)
             placed.append((x, z, 1.2))
-    # Dense bamboo thickets by the stream gully, dark bends, and behind the hamlet houses.
+    # Dense bamboo thickets by the stream gully, dark bends, and behind the hamlet houses (ZERO inside Stupa Garden!).
     bamboo_spots = [
         road_point(35.0, -11.5), road_point(35.8, 10.8), road_point(44.2, -11.8), road_point(44.6, 11.5),
         (-22.0, 2.4), (-31.0, -8.0), road_point(-30.0, 12.5), (-29.5, -26.5),
         road_point(22.0, -11.5), road_point(20.5, 11.8), road_point(11.5, -12.0), road_point(29.0, 12.2),
         road_point(50.5, -19.5), road_point(65.0, -21.0), road_point(82.0, -21.5), road_point(98.5, -20.5),
         road_point(60.0, 19.5), road_point(74.0, 20.5), road_point(88.0, 20.5), road_point(101.0, 19.0),
-        road_point(-14.0, 10.5), road_point(-21.0, -12.5), road_point(112.0, -11.0), road_point(112.0, 11.0),
+        road_point(-21.0, -12.5), road_point(112.0, -11.0), road_point(112.0, 11.0),
     ]
     for x, z in bamboo_spots:
-        if free(x, z, 1.9) and pad_dist(x, z) > 5.6:
+        if free(x, z, 1.9) and pad_dist(x, z) > 5.6 and not in_stupa_garden(x, z, 3.0):
             plant("bamboo_clump", x, z, rng.uniform(0, math.tau), rng.uniform(0.92, 1.25),
                   lod=0 if walk_dist(x, z) < 7 else (1 if walk_dist(x, z) < 15 else 2), trunk=0.0)
             placed.append((x, z, 1.9))
@@ -869,7 +865,7 @@ def understory():
         x, z = rng.uniform(-46, 36), rng.uniform(-52, 122)
         wd = walk_dist(x, z)
         lat = abs(float(road_offset(x, z)))
-        if wd > 12 or path_dist(x, z) < 1.35 or pad_dist(x, z) < 2.6 or lat < 4.65:
+        if wd > 12 or path_dist(x, z) < 1.35 or pad_dist(x, z) < 2.6 or lat < 4.65 or in_stupa_garden(x, z, 0.8):
             continue
         if math.hypot(x - SPIRIT[0], z - SPIRIT[1]) < 1.35 or (abs(z - WALL_Z) < 0.8 and x < -4):
             continue
@@ -957,93 +953,157 @@ cover = understory()
 
 
 def fallen_tree():
-    """Clean, sculpted, scary storm-felled ancient tamarind trunk & muddy uprooted root-ball
-    across the road (`TREE_Z = -8.0`) — paired with a crooked rural Cambodian bamboo/timber
-    storm-warning trestle draped with faded red cloth strips (replaces the old floating leafy bush!)."""
-    bark_mat = library_material("bark_brown_02", "M_ep2_fallen_trunk_bark", tile=0.75, tint=(0.40, 0.34, 0.27))
-    moss_mat = library_material("moss_wood", "M_ep2_fallen_trunk_moss", tile=0.80, tint=(0.36, 0.40, 0.28))
-    heart_mat = library_material("old_planks_02", "M_ep2_fallen_heartwood", tile=0.65, tint=(0.56, 0.46, 0.34))
-    red_rag = library_material("rough_linen", "M_ep2_roadblock_rag", tile=0.35, colour=(0.48, 0.07, 0.05))
-    red_rag.use_backface_culling = False
-    bamboo_mat = library_material("bamboo_wall", "M_ep2_roadblock_bamboo", tile=0.65, tint=(0.48, 0.41, 0.30))
+    """Hyper-detailed, realistic, non-tree roadblock at `TREE_Z = -8.0`:
+      1. Collapsed centuries-old Khmer laterite & mossy sandstone road gateway arch (`ខ្លោងទ្វារបាក់បែក`):
+         standing carved west pier + shattered east pier stump + 18 sculpted, bevelled, tilted ancient
+         masonry blocks, broken carved lintel stones & tumbled temple bricks spanning the entire road.
+      2. Authentic 1990s Cambodian provincial road-closure barricade: 3 rusted corrugated 200L steel
+         oil drums weighted with laterite stones, heavy peeling red-and-white diagonal chevron timber
+         barricade beams (`M_ep2_roadblock_beam`), bent rusted galvanized post mounting a weathered
+         1990s Khmer `ផ្លូវបិទ — ROAD CLOSED` metal warning board (`ep2_brand_roadblock_sign`), coiled
+         rusted barbed wire, and a flickering brass/iron road-hazard kerosene lantern perched on the
+         center drum!"""
+    import ep2_shop_dressers as ESD
+    from shop_goods import Kit, T as T_shop
 
-    # 1. Massive sculpted curved storm-felled ancient tamarind trunk spanning the whole road!
-    trng = np.random.default_rng(7709)
-    n_seg, n_ring = 22, 16
-    bm = bmesh.new()
-    rings = []
-    for i in range(n_seg + 1):
-        t = i / n_seg
-        x = -6.8 + t * 11.8
-        y = TREE_Z + 0.38 * math.sin(t * math.pi * 1.15) - 0.14 * t
-        r = 0.56 * (1.0 - 0.44 * t)
-        # Resting solidly on the crowned roadbed and dipping into the east/west ditches
-        gz = H(x, y) + r * 0.72 + (0.28 * (1.0 - t) ** 2.2)
-        ring = []
-        for j in range(n_ring):
-            a = j * math.tau / n_ring
-            flute = 1.0 + 0.10 * math.sin(a * 5.0 + t * 4.0) + 0.06 * math.cos(a * 3.0 - t * 6.5)
-            rr = r * flute
-            ring.append(bm.verts.new((x, y + math.cos(a) * rr, gz + math.sin(a) * rr)))
-        rings.append(ring)
-    for i in range(n_seg):
-        for j in range(n_ring):
-            jn = (j + 1) % n_ring
-            bm.faces.new([rings[i][j], rings[i + 1][j], rings[i + 1][jn], rings[i][jn]])
-    # Cap both ends cleanly
-    bm.faces.new(list(reversed(rings[0])))
-    bm.faces.new(rings[-1])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new("fallen_tamarind_trunk")
-    bm.to_mesh(me)
-    bm.free()
-    for poly in me.polygons:
-        poly.use_smooth = True
-    me.materials.append(bark_mat)
-    o_tr = bpy.data.objects.new("fallen_tamarind_trunk", me)
-    AREA.objects.link(o_tr)
-    world_uvs(o_tr)
+    lat_m = library_material("mossy_sandstone", "M_ep2_roadblock_laterite", tile=0.70, tint=(0.44, 0.40, 0.34))
+    stone_m = library_material("rough_plaster_broken", "M_ep2_roadblock_masonry", tile=0.80, tint=(0.52, 0.50, 0.45))
+    brick_m = library_material("red_brick", "M_ep2_roadblock_brick", tile=0.65, tint=(0.45, 0.30, 0.24))
+    drum_m = library_material("rust_coarse_01", "M_ep2_roadblock_drum", tile=0.75, tint=(0.52, 0.38, 0.30))
+    wire_m = library_material("metal_plate", "M_ep2_roadblock_wire", tile=0.5, tint=(0.36, 0.34, 0.32))
+    beam_m = plain("M_ep2_roadblock_beam", (0.76, 0.72, 0.65), rough=0.84)
+    sign_ph = plain("M_ep2_brand_roadblock_sign", (0.72, 0.68, 0.60), rough=0.78)
+    rrng = np.random.default_rng(7712)
 
-    # 2. Four thick broken gnarled limbs & snapped hollow fork stubs (clean eerie silhouettes, ZERO messy bush wall!)
-    limbs = [
-        ([(-2.8, TREE_Z + 0.15, H(-2.8, TREE_Z) + 0.58), (-2.1, TREE_Z + 0.95, 1.35), (-1.4, TREE_Z + 1.55, 1.88)], 0.22, 0.07),
-        ([(-0.4, TREE_Z + 0.28, H(-0.4, TREE_Z) + 0.52), (0.3, TREE_Z - 0.75, 1.48), (1.1, TREE_Z - 1.35, 1.92)], 0.20, 0.06),
-        ([(1.8, TREE_Z + 0.18, H(1.8, TREE_Z) + 0.45), (2.7, TREE_Z + 0.85, 1.28), (3.4, TREE_Z + 1.15, 1.55)], 0.18, 0.06),
-        ([(3.2, TREE_Z + 0.05, H(3.2, TREE_Z) + 0.36), (4.5, TREE_Z - 0.65, 0.72), (5.5, TREE_Z - 1.05, 0.42)], 0.19, 0.07),
+    # 1. Brooding ancient Khmer road gateway piers flanking the road (`x = -4.25` standing, `x = +4.25` shattered!)
+    gw = H(-4.25, TREE_Z) - 0.14
+    box("roadblock_pier_w_base", AREA, -4.95, -3.55, TREE_Z - 0.72, TREE_Z + 0.72, gw, gw + 0.58, lat_m, edge=0.025)
+    box("roadblock_pier_w_plinth", AREA, -4.78, -3.72, TREE_Z - 0.58, TREE_Z + 0.58, gw + 0.58, gw + 0.96, stone_m, edge=0.022)
+    box("roadblock_pier_w_shaft", AREA, -4.64, -3.86, TREE_Z - 0.46, TREE_Z + 0.46, gw + 0.96, gw + 3.25, lat_m, edge=0.024)
+    box("roadblock_pier_w_cap0", AREA, -4.82, -3.68, TREE_Z - 0.62, TREE_Z + 0.62, gw + 3.25, gw + 3.55, stone_m, edge=0.022)
+    box("roadblock_pier_w_cap1", AREA, -4.68, -3.82, TREE_Z - 0.50, TREE_Z + 0.50, gw + 3.55, gw + 4.02, lat_m, edge=0.025)
+    # Jagged broken arch springer stone jutting east toward the collapsed span
+    o_spr = box("roadblock_arch_springer", AREA, -0.52, 0.52, -0.34, 0.34, -0.22, 0.22, stone_m, edge=0.022)
+    o_spr.data.transform(Matrix.Translation((-3.45, TREE_Z, gw + 3.40)) @ Matrix.Rotation(math.radians(-14.0), 4, "Y"))
+    o_spr.data.update()
+
+    # Shattered East Gateway Pier stump (`x = +4.25`) snapped mid-shaft where the arch collapsed!
+    ge = H(4.25, TREE_Z) - 0.14
+    box("roadblock_pier_e_base", AREA, 3.55, 4.95, TREE_Z - 0.72, TREE_Z + 0.72, ge, ge + 0.58, lat_m, edge=0.025)
+    box("roadblock_pier_e_plinth", AREA, 3.72, 4.78, TREE_Z - 0.58, TREE_Z + 0.58, ge + 0.58, ge + 0.96, stone_m, edge=0.022)
+    box("roadblock_pier_e_stump", AREA, 3.86, 4.64, TREE_Z - 0.46, TREE_Z + 0.46, ge + 0.96, ge + 1.88, lat_m, edge=0.028)
+
+    # 2. Collapsed ancient laterite & carved sandstone archway masonry piled realistically across the entire road!
+    # Massive broken carved Khmer stone lintel beam wedged diagonally across the center of the rubble
+    o_lintel = box("roadblock_collapsed_lintel", AREA, -1.65, 1.65, -0.36, 0.36, -0.28, 0.28, stone_m, edge=0.028)
+    o_lintel.data.transform(
+        Matrix.Translation((0.25, TREE_Z - 0.08, H(0.25, TREE_Z) + 0.78))
+        @ Matrix.Rotation(math.radians(12.0), 4, "Z")
+        @ Matrix.Rotation(math.radians(-16.0), 4, "Y")
+    )
+    o_lintel.data.update()
+
+    # 18 bevelled, tilted, overlapping mossy sandstone, laterite & masonry rubble blocks sealing the roadbed
+    block_specs = [
+        (-3.15, -0.15, 0.42, 0.96, 0.68, 0.58, 18, -12, 8, lat_m),
+        (-2.35, 0.22, 0.36, 1.08, 0.72, 0.54, -14, 10, -6, stone_m),
+        (-1.42, -0.28, 0.46, 1.18, 0.74, 0.64, 9, -8, 14, lat_m),
+        (-0.48, 0.30, 0.38, 1.12, 0.66, 0.56, -22, 14, -9, stone_m),
+        (0.65, -0.32, 0.44, 1.24, 0.76, 0.62, 15, -16, 6, lat_m),
+        (1.68, 0.18, 0.40, 1.15, 0.72, 0.58, -11, 18, -12, stone_m),
+        (2.65, -0.20, 0.48, 1.22, 0.78, 0.66, 24, -14, 11, lat_m),
+        (3.38, 0.24, 0.36, 0.96, 0.68, 0.52, -16, 12, -8, brick_m),
+        # Upper stacked tumbled stone blocks rising to ~1.35 m height
+        (-2.10, -0.18, 0.92, 0.88, 0.60, 0.48, 32, -18, 12, stone_m),
+        (-0.95, 0.05, 1.02, 0.94, 0.62, 0.52, -26, 22, -14, lat_m),
+        (1.15, -0.12, 0.98, 0.98, 0.64, 0.50, 19, -24, 10, stone_m),
+        (2.25, 0.08, 0.96, 0.90, 0.58, 0.48, -28, 16, -15, lat_m),
+        # Foreground scattered fallen bricks & smaller laterite stones around base
+        (-2.75, 0.72, 0.16, 0.48, 0.36, 0.28, 42, -8, 6, brick_m),
+        (-1.10, 0.84, 0.14, 0.52, 0.34, 0.26, -34, 6, -9, lat_m),
+        (0.18, 0.78, 0.15, 0.46, 0.38, 0.26, 25, -11, 7, stone_m),
+        (1.52, 0.82, 0.16, 0.54, 0.36, 0.28, -45, 9, -5, brick_m),
+        (2.92, 0.70, 0.14, 0.48, 0.32, 0.24, 38, -7, 8, lat_m),
+        (-0.15, -0.82, 0.22, 0.74, 0.48, 0.38, 14, -12, 5, stone_m),
     ]
-    for li, (pts, r0, r1) in enumerate(limbs):
-        tube(f"fallen_tamarind_limb_{li}", AREA, pts, r0, moss_mat if li % 2 else bark_mat, sides=9, radius_end=r1)
-        # Jagged snapped pale heartwood splinter tip on each broken limb
-        p_end = Vector(pts[-1])
-        p_dir = (p_end - Vector(pts[-2])).normalized()
-        for sk in range(3):
-            off = Vector((float(trng.uniform(-0.04, 0.04)), float(trng.uniform(-0.04, 0.04)), float(trng.uniform(-0.03, 0.04))))
-            tube(f"fallen_splinter_{li}_{sk}", AREA, [tuple(p_end + off), tuple(p_end + off + p_dir * float(trng.uniform(0.18, 0.36)))],
-                 0.018, heart_mat, sides=4, radius_end=0.003)
+    for bi, (bx, bdz, bh_off, bw, bd, bh, rz, ry, rx, bmat) in enumerate(block_specs):
+        by = TREE_Z + bdz
+        gb = H(bx, by)
+        ob = box(f"roadblock_stone_{bi}", AREA, -bw * 0.5, bw * 0.5, -bd * 0.5, bd * 0.5, -bh * 0.5, bh * 0.5, bmat, edge=0.022)
+        ob.data.transform(
+            Matrix.Translation((bx, by, gb + bh_off))
+            @ Matrix.Rotation(math.radians(rz), 4, "Z")
+            @ Matrix.Rotation(math.radians(ry), 4, "Y")
+            @ Matrix.Rotation(math.radians(rx), 4, "X")
+        )
+        ob.data.update()
 
-    # 3. Dramatic uprooted earthen root-ball & twisting gnarled buttress roots tearing out of the west ditch!
-    plate = W.disc("fallen_root_plate", (-7.15, TREE_Z + 0.05, 1.15), 1.55, 0.44, m["bank"], axis="x")
-    W.jitter(plate, 0.14, rng)
-    for rk in range(9):
-        a = rk * math.tau / 9.0 + float(trng.uniform(-0.18, 0.18))
-        ry = TREE_Z + 0.05 + math.cos(a) * 0.65
-        rz = 1.05 + math.sin(a) * 0.65
-        r_mid = (-7.45 - float(trng.uniform(0.15, 0.42)), TREE_Z + 0.05 + math.cos(a) * 1.25, max(0.05, 1.05 + math.sin(a) * 1.15))
-        r_tip = (-7.75 - float(trng.uniform(0.25, 0.65)), TREE_Z + 0.05 + math.cos(a) * 1.68, max(-0.05, 0.95 + math.sin(a) * 1.48))
-        tube(f"fallen_root_{rk}", AREA, [(-6.85, ry, rz), r_mid, r_tip], 0.11, bark_mat, sides=7, radius_end=0.025)
+    # 3. Authentic 1990s Cambodian Provincial Road-Closure Barricade (`z = TREE_Z + 1.55`):
+    #    Three rusted corrugated 200L steel oil drums supporting peeling red/white chevron timber planks!
+    bz = TREE_Z + 1.55
+    drum_xs = (-2.35, 0.0, 2.35)
+    drum_h = 0.88
+    drum_r = 0.29
+    for di, dx in enumerate(drum_xs):
+        gd = H(dx, bz) - 0.02
+        # Sculpted steel drum body with realistic rolled steel stiffening ribs & recessed lid rim
+        d_prof = [
+            (0.0, 0.0), (drum_r, 0.0), (drum_r + 0.012, 0.02), (drum_r, 0.045),
+            (drum_r, 0.27), (drum_r + 0.014, 0.295), (drum_r, 0.32),
+            (drum_r, 0.56), (drum_r + 0.014, 0.585), (drum_r, 0.61),
+            (drum_r, drum_h - 0.03), (drum_r + 0.014, drum_h), (drum_r - 0.012, drum_h),
+            (drum_r - 0.015, drum_h - 0.035), (0.0, drum_h - 0.035),
+        ]
+        od = lathe(f"roadblock_drum_{di}", AREA, d_prof, dx, bz, gd, drum_m, segments=22)
+        if di == 2:
+            # Slight realistic weathered tilt on the east drum
+            od.rotation_euler.y = math.radians(3.5)
 
-    # 4. Rural 1990s Cambodian makeshift bamboo storm-barricade trestle just south of the trunk with faded red rags!
-    bz = TREE_Z + 1.65
-    for sx in (-2.2, 2.0):
-        g_b = H(sx, bz) - 0.12
-        tube(f"roadblock_leg_a_{int(sx)}", AREA, [(sx - 0.18, bz + 0.32, g_b), (sx, bz, g_b + 1.12)], 0.036, bamboo_mat, sides=6)
-        tube(f"roadblock_leg_b_{int(sx)}", AREA, [(sx + 0.18, bz - 0.28, g_b), (sx, bz, g_b + 1.12)], 0.036, bamboo_mat, sides=6)
-    g_l, g_r = H(-2.2, bz), H(2.0, bz)
-    tube("roadblock_bar", AREA, [(-2.65, bz, g_l + 0.92), (2.45, bz, g_r + 0.86)], 0.042, bamboo_mat, sides=8)
-    for fi, fx in enumerate((-1.45, -0.35, 0.75, 1.55)):
-        t_f = (fx + 2.65) / 5.10
-        fz = (g_l + 0.92) * (1.0 - t_f) + (g_r + 0.86) * t_f
-        cloth(f"roadblock_rag_{fi}", AREA, fx - 0.05, fx + 0.05, fz - 0.34, fz - 0.01, bz + 0.02, red_rag, folds=3, depth=0.015, axis="x")
+    # Two heavy weathered peeling red-and-white diagonal chevron timber barricade planks bolted across the drums!
+    for pi, (x_a, x_b, z_off, y_off) in enumerate(((-2.85, 0.25, 0.68, 0.30), (-0.25, 2.85, 0.54, 0.32))):
+        gx_mid = (x_a + x_b) * 0.5
+        gb_p = H(gx_mid, bz + y_off)
+        plen = x_b - x_a
+        ob = box(f"roadblock_chevron_plank_{pi}", AREA, x_a, x_b, bz + y_off - 0.024, bz + y_off + 0.024,
+                 gb_p + z_off - 0.11, gb_p + z_off + 0.11, beam_m, edge=0.008)
+        # Clean planar UVs so our 1024x256 chevron warning stripes tile crisply along the plank!
+        uv = ob.data.uv_layers.active or ob.data.uv_layers.new(name="UVMap")
+        for poly in ob.data.polygons:
+            for li in poly.loop_indices:
+                vco = ob.data.vertices[ob.data.loops[li].vertex_index].co
+                u = (vco.x - x_a) / max(plen, 0.1) * 1.4
+                v = (vco.z - (gb_p + z_off - 0.11)) / 0.22
+                uv.data[li].uv = (u, v)
+
+    # Bent rusted galvanized iron signpost holding our 1990s weathered `ផ្លូវបិទ — ROAD CLOSED` metal sign!
+    sx, sy = -0.10, bz + 0.08
+    gs = H(sx, sy) - 0.05
+    cylinder("roadblock_sign_post", AREA, sx, sy, gs, gs + 1.88, 0.026, wire_m, verts=8)
+    sw, sh = 1.18, 0.74
+    sy0 = gs + 1.06
+    box("roadblock_sign_backing", AREA, sx - sw * 0.5, sx + sw * 0.5, sy + 0.022, sy + 0.044, sy0, sy0 + sh, wire_m, edge=0.004)
+    # Front painted face facing south (+Y in Blender = oncoming player on road!)
+    svs = [(sx + sw * 0.5, sy + 0.048, sy0), (sx - sw * 0.5, sy + 0.048, sy0),
+           (sx - sw * 0.5, sy + 0.048, sy0 + sh), (sx + sw * 0.5, sy + 0.048, sy0 + sh)]
+    mesh_object("ep2_brand_roadblock_sign", AREA, svs, [(0, 1, 2, 3)], sign_ph, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
+
+    # Coiled rusted barbed wire loops strung across the barricade & fallen stonework
+    for wi, wz in enumerate((0.42, 0.92)):
+        wpts = []
+        for k in range(36):
+            t = k / 35.0
+            wx = -3.6 + t * 7.2
+            wy = bz - 0.35 + 0.12 * math.sin(t * math.tau * 7.0 + wi)
+            wzz = H(wx, wy) + wz + 0.12 * math.cos(t * math.tau * 7.0 + wi)
+            wpts.append((wx, wy, wzz))
+        tube(f"roadblock_barbed_wire_{wi}", AREA, wpts, 0.007, wire_m, sides=4)
+
+    # Single flickering weathered brass/iron road-hazard kerosene warning lamp resting on the west rusted drum!
+    lx, ly = -2.35, bz
+    gl = H(lx, ly) - 0.02 + drum_h - 0.03
+    W.model("Lantern_01", lx, ly, gl, 25, name="roadblock_hazard_lantern", height=0.28)
+    empty("candle_flame_roadblock_lamp", AREA, (lx, ly, gl + 0.12))
+    empty("light_flame_candle_roadblock", AREA, (lx, ly + 0.25, gl + 0.24), radius=6.4, intensity=1.45)
 
 
 POLE_PINS = []       # each pole's middle insulator, for the service drops
@@ -1212,33 +1272,32 @@ def stupa_field():
     ep1_taxi = os.path.join(ROOT, "art-source", "blender", "ep1", "ep1_taxi_roadside.blend")
     ep1_vill = os.path.join(ROOT, "art-source", "blender", "ep1", "ep1_area_village.blend")
 
-    # Load all 6 sculpted, baked Episode 1 stupa forms (bell, bud, spire, prang + 2 broken drums!)
-    want_taxi = {
-        "bell": "taxi_stupa_lod_stupa_bell",
-        "bud": "taxi_stupa_lod_stupa_bud",
-        "spire": "taxi_stupa_lod_stupa_spire",
-        "prang": "taxi_stupa_lod_stupa_prang",
-        "bell_broken": "taxi_stupa_lod_stupa_bell_broken",
-        "spire_broken": "taxi_stupa_lod_stupa_spire_broken",
-    }
     stupa_meshes = {}
-    if os.path.exists(ep1_taxi):
-        with bpy.data.libraries.load(ep1_taxi, link=False) as (src, dst):
-            dst.meshes = [n for n in want_taxi.values() if n in src.meshes]
-        for key, nm in want_taxi.items():
-            me = bpy.data.meshes.get(nm)
-            if me is not None:
-                # Normalize material names (`stupa_bell_stone.002` -> `stupa_bell_stone`) so ep2SurfacePass styles them!
-                for mi, mt in enumerate(me.materials):
-                    if mt and "." in mt.name:
-                        clean = mt.name.rsplit(".", 1)[0]
-                        existing = bpy.data.materials.get(clean)
-                        if existing:
-                            me.materials[mi] = existing
+
+    def _clean_stupa_mat_and_imgs(me):
+        """Strips `.001`/`.002` suffixes from Episode 1 stupa material & 2K image names so
+        `optimize-assets.mjs` (`HERO_BC`: `T_ep2_stupa_*_BC`) preserves ALL 6 stupas at crisp 2048px!"""
+        for mi, mt in enumerate(me.materials):
+            if not mt:
+                continue
+            clean = mt.name.rsplit(".", 1)[0] if "." in mt.name else mt.name
+            existing = bpy.data.materials.get(clean)
+            if existing and existing is not mt:
+                me.materials[mi] = existing
+                mt = existing
+            else:
+                mt.name = clean
+            if mt.use_nodes:
+                for node in mt.node_tree.nodes:
+                    if node.type == "TEX_IMAGE" and node.image and "." in node.image.name:
+                        clean_img = node.image.name.rsplit(".", 1)[0]
+                        ex_img = bpy.data.images.get(clean_img)
+                        if ex_img and ex_img is not node.image:
+                            node.image = ex_img
                         else:
-                            mt.name = clean
-                stupa_meshes[key] = me
-    # Upgrade foreground hero forms from ep1_area_village.blend if available
+                            node.image.name = clean_img
+
+    # Load FULL 16,000-triangle hero Episode 1 village stupas FIRST so foreground stupas match Episode 1 1:1!
     if os.path.exists(ep1_vill):
         hero_map = {"bell_hero": "stupa_bell", "bud_hero": "stupa_bud", "spire_broken_hero": "stupa_spire_broken"}
         with bpy.data.libraries.load(ep1_vill, link=False) as (src, dst):
@@ -1246,6 +1305,28 @@ def stupa_field():
         for key, nm in hero_map.items():
             me = bpy.data.meshes.get(nm)
             if me is not None:
+                _clean_stupa_mat_and_imgs(me)
+                stupa_meshes[key] = me
+                stupa_meshes[key.replace("_hero", "")] = me
+
+    # Load remaining sculpted 2K Episode 1 stupa forms (`spire`, `prang`, `bell_broken`) from ep1_taxi_roadside.blend!
+    want_taxi = {
+        "spire": "taxi_stupa_lod_stupa_spire",
+        "prang": "taxi_stupa_lod_stupa_prang",
+        "bell_broken": "taxi_stupa_lod_stupa_bell_broken",
+        "bell": "taxi_stupa_lod_stupa_bell",
+        "bud": "taxi_stupa_lod_stupa_bud",
+        "spire_broken": "taxi_stupa_lod_stupa_spire_broken",
+    }
+    if os.path.exists(ep1_taxi):
+        with bpy.data.libraries.load(ep1_taxi, link=False) as (src, dst):
+            dst.meshes = [n for n in want_taxi.values() if n in src.meshes]
+        for key, nm in want_taxi.items():
+            if key in stupa_meshes:
+                continue  # keep the 16K hero sculpt from ep1_area_village.blend!
+            me = bpy.data.meshes.get(nm)
+            if me is not None:
+                _clean_stupa_mat_and_imgs(me)
                 stupa_meshes[key] = me
 
     if not stupa_meshes:
@@ -1253,11 +1334,6 @@ def stupa_field():
         return
 
     srng = np.random.default_rng(1979)
-    sash_saffron = library_material("rough_linen", "M_ep2_stupa_sash_saffron", tile=0.35, colour=(0.56, 0.36, 0.08))
-    sash_white = library_material("rough_linen", "M_ep2_stupa_sash_white", tile=0.35, colour=(0.64, 0.61, 0.54))
-    sash_red = library_material("rough_linen", "M_ep2_stupa_sash_red", tile=0.35, colour=(0.44, 0.06, 0.04))
-    for smt in (sash_saffron, sash_white, sash_red):
-        smt.use_backface_culling = False
     brick_m = library_material("red_brick", "M_ep2_stupa_wall_brick", tile=0.75, tint=(0.42, 0.30, 0.24))
     lime_m = library_material("rough_plaster_broken", "M_ep2_stupa_wall_lime", tile=0.85, tint=(0.46, 0.44, 0.39))
     lat_m = library_material("mossy_sandstone", "M_ep2_stupa_wall_laterite", tile=0.70, tint=(0.40, 0.38, 0.32))
@@ -1306,14 +1382,6 @@ def stupa_field():
                  gy - 0.1, gy + 3.4 * sc, "stone")
 
         flag_set = set(flags.split(",")) if flags else set()
-        # Faded ritual cloth sash wrapped organically around the stupa's drum waist
-        if any(f.startswith("sash_") for f in flag_set):
-            smat = sash_saffron if "sash_s" in flag_set else (sash_red if "sash_r" in flag_set else sash_white)
-            r_w = 0.48 * sc
-            z_w = gy + 1.28 * sc
-            pts_w = [(sx + math.cos(a) * (r_w + 0.018 * math.sin(a * 5.0)), sz + math.sin(a) * (r_w + 0.018 * math.sin(a * 5.0)),
-                      z_w + 0.022 * math.cos(a * 3.0)) for a in np.linspace(0.0, math.tau, 25)]
-            tube(f"stupa_field_sash_{k}", AREA, pts_w, 0.055 * sc, smat, sides=6)
 
         # Red ritual binding cord wound tightly around the plinth
         if "cord" in flag_set:
@@ -1331,7 +1399,8 @@ def stupa_field():
                     (sx + math.cos(ra - 0.10) * 0.62 * sc, sz + math.sin(ra - 0.10) * 0.62 * sc, gy + 0.62 * sc),
                     (sx + math.cos(ra + 0.05) * 0.88 * sc, sz + math.sin(ra + 0.05) * 0.88 * sc, gy + 0.02),
                 ]
-                tube(f"stupa_field_root_{k}_{rk}", AREA, r_pts, 0.036 * sc, root_m, sides=6, radius_end=0.016 * sc)
+                o_rt = tube(f"stupa_field_root_{k}_{rk}", AREA, r_pts, 0.036 * sc, root_m, sides=6, radius_end=0.016 * sc)
+                world_uvs(o_rt)
 
         # Weathered sandstone offering step on the road-facing (-X) side with burning censer & vigil candles!
         if "smoke" in flag_set or "candle" in flag_set:
@@ -1461,6 +1530,8 @@ def _purge_building_intrusions():
         return any(tok in nm for tok in foliage_tokens)
 
     def _intrudes(root_obj, margin=0.35):
+        nm_lo = root_obj.name.lower()
+        is_grass = any(k in nm_lo for k in ("grass_medium", "grass_bermuda", "dandelion", "celandine"))
         stack = [root_obj]
         while stack:
             cur = stack.pop()
@@ -1477,6 +1548,9 @@ def _purge_building_intrusions():
                 continue
             cx_b, cy_b = (min(xs) + max(xs)) * 0.5, (min(ys) + max(ys)) * 0.5
             rad_b = math.hypot((max(xs) - min(xs)) * 0.5, (max(ys) - min(ys)) * 0.5)
+            # Purge ANY non-grass tree/banana/bamboo/fern/shrub inside the Stupa Garden!
+            if not is_grass and in_stupa_garden(cx_b, cy_b, rad_b * 0.5):
+                return True
             near_obbs = [o for o in PAD_OBBS if obb_dist(cx_b, cy_b, o) < rad_b + margin + 0.5]
             near_spirit = math.hypot(cx_b - SPIRIT[0], cy_b - SPIRIT[1]) < rad_b + 4.0
             if not near_obbs and not near_spirit:
@@ -1494,6 +1568,9 @@ def _purge_building_intrusions():
         return False
 
     def _delete_tree(root_obj):
+        tc = bpy.data.objects.get("col_trunk_" + root_obj.name)
+        if tc is not None:
+            bpy.data.objects.remove(tc, do_unlink=True)
         for ch in list(root_obj.children):
             _delete_tree(ch)
         bpy.data.objects.remove(root_obj, do_unlink=True)
@@ -1509,11 +1586,16 @@ def _purge_building_intrusions():
         if "banyan" in obj.name.lower():
             # Push overhanging strangler fig outward away from the road until 100% clear of all roofs/shrines!
             side_sign = -1.0 if float(road_offset(obj.location.x, obj.location.y)) < 0.0 else 1.0
+            tc = bpy.data.objects.get("col_trunk_" + obj.name)
+            total_dx = 0.0
             for _step in range(4):
                 obj.location.x += side_sign * 3.8
+                total_dx += side_sign * 3.8
                 obj.location.z = H(obj.location.x, obj.location.y) - 0.10
                 bpy.context.view_layer.update()
                 if not _intrudes(obj, margin=0.35):
+                    if tc is not None:
+                        tc.location.x += total_dx
                     pushed_banyans += 1
                     break
             else:
@@ -1522,7 +1604,19 @@ def _purge_building_intrusions():
         else:
             _delete_tree(obj)
             purged += 1
-    print(f"[ep2_area_road] building intrusion audit: pushed {pushed_banyans} banyans, purged {purged} intruding foliage objects", flush=True)
+    # Final orphan-collider sweep: remove any `col_trunk_*` whose tree was deleted or sits inside a building/stupa garden!
+    orphan_cols = 0
+    for o in list(AREA.objects):
+        if not o.name.startswith("col_trunk_"):
+            continue
+        target_name = o.name[len("col_trunk_"):]
+        corners = [o.matrix_world @ Vector(c) for c in o.bound_box]
+        cx_c = sum(c.x for c in corners) / 8.0
+        cy_c = sum(c.y for c in corners) / 8.0
+        if target_name not in bpy.data.objects or in_stupa_garden(cx_c, cy_c, 0.25) or pad_dist(cx_c, cy_c) < 0.6:
+            bpy.data.objects.remove(o, do_unlink=True)
+            orphan_cols += 1
+    print(f"[ep2_area_road] building intrusion audit: pushed {pushed_banyans} banyans, purged {purged} intruding foliage objects, removed {orphan_cols} orphaned trunk colliders", flush=True)
 
 
 _purge_building_intrusions()
