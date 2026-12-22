@@ -530,10 +530,6 @@ for k in range(420):
     spots.append((x,z))
 understory(AREA,spots,rng)
 grass_geometry('pagoda_grasses',AREA,[(x,z,.015) for x,z in spots],rng,size=(.18,.42))
-# Fallen boughs and roots at the forest edge, kept off playable aisles.
-for k,(x,z) in enumerate(inner):
-    if abs(x)>20:
-        tube('fallen_bough',AREA,[(x-.8,z+.4,.1),(x+.2,z+.7,.16),(x+1.8,z+1.2,.08)],.13,m['bark'],sides=9,radius_end=.045)
 # The lost garden: five zones round the compound, joined in a loop through its walls.
 build_lost_garden(AREA,m,layout['zones'],lamp)
 # The two ways back into the compound, barred from the garden's side: a breach in the east

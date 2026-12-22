@@ -51,16 +51,6 @@ for (const f of fs.readdirSync(OUT_DIR)) {
 // ------------------------------------------------------------------ 1. Real Cambodian Commons crops
 
 async function buildCommonsCrops() {
-  await sharp(path.join(COMMONS, "sign_danger_mines.jpg"))
-    .extract({ left: 154, top: 40, width: 240, height: 256 })
-    .jpeg({ quality: 92 })
-    .toFile(path.join(ROAD_REAL, "sign_danger_mines.jpg"));
-
-  await sharp(path.join(COMMONS, "milestone_sihanoukville.jpg"))
-    .extract({ left: 222, top: 32, width: 595, height: 713 })
-    .jpeg({ quality: 92 })
-    .toFile(path.join(ROAD_REAL, "milestone_face.jpg"));
-
   await sharp(path.join(COMMONS, "sign_drink_beer.jpg"))
     .jpeg({ quality: 92 })
     .toFile(path.join(ROAD_REAL, "sign_drink_beer.jpg"));
@@ -70,7 +60,7 @@ async function buildCommonsCrops() {
     .jpeg({ quality: 92 })
     .toFile(path.join(ROAD_REAL, "sign_land_for_sale.jpg"));
 
-  console.log(`[road-textures] cropped 4 real Cambodian Commons photos -> ${ROAD_REAL}`);
+  console.log(`[road-textures] cropped 2 real Cambodian Commons photos -> ${ROAD_REAL}`);
 }
 
 // ------------------------------------------------------------------ 2. Image & Font helpers
@@ -184,6 +174,7 @@ async function prepareAssets() {
     pkgBlessing: await toDataUrl(path.join(EP2_PBR, "blessing_slip_BC.jpg"), { maxW: 512 }),
     pkgJossGold: await toDataUrl(path.join(EP2_PBR, "joss_paper_gold_BC.jpg"), { maxW: 512 }),
     pkgBeeswax: await toDataUrl(path.join(EP2_PBR, "beeswax_carved_BC.jpg"), { maxW: 512 }),
+    plasterDiff: await toDataUrl(PLASTER_DIFF, { maxW: 768 }),
   };
 }
 
@@ -1551,7 +1542,94 @@ async function bake(A) {
     out.atlas_ritual_packs = pngOf(c);
   }
 
-  // =================================================== 5. (Old Temple doors are 3D sculpted carved teak using Episode 1's aged PBR + shrineYantra!)
+  // =================================================== 5. WEATHERED 1990s CAMBODIAN PROVINCIAL KILOMETRE STONE (209)
+  {
+    const w = 768, h = 1024;
+    const c = mkCanvas(w, h), g = c.getContext("2d");
+    const rand = rngOf(1993);
+
+    g.fillStyle = "#b5b0a2";
+    g.fillRect(0, 0, w, h);
+    if (imgs.plasterDiff) {
+      g.save();
+      g.globalAlpha = 0.72;
+      g.drawImage(imgs.plasterDiff, 0, 0, w, h);
+      g.restore();
+    }
+    for (let k = 0; k < 42; k++) {
+      const px = rand() * w, py = rand() * h, pr = 40 + rand() * 140;
+      const gr = g.createRadialGradient(px, py, 8, px, py, pr);
+      gr.addColorStop(0, rand() < 0.5 ? "rgba(195,190,174,0.22)" : "rgba(62,58,46,0.22)");
+      gr.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = gr;
+      g.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+    }
+
+    // Classic 1990s Cambodian provincial milestone faded chalky red-ochre arched crown
+    g.save();
+    g.fillStyle = "#8a2b22";
+    g.fillRect(0, 0, w, 396);
+    if (imgs.plasterDiff) {
+      g.globalAlpha = 0.45;
+      g.globalCompositeOperation = "multiply";
+      g.drawImage(imgs.plasterDiff, 0, 0, w, 405);
+    }
+    g.restore();
+    for (let k = 0; k < 55; k++) {
+      const cx = rand() * w, cy = 378 + rand() * 32;
+      const rw = 8 + rand() * 34, rh = 4 + rand() * 16;
+      g.fillStyle = rand() < 0.55 ? "rgba(165,160,146,0.68)" : "rgba(116,40,30,0.52)";
+      g.fillRect(cx - rw * 0.5, cy - rh * 0.5, rw, rh);
+    }
+
+    paintKhmerSignText(g, "២០៩", w * 0.5, 198, 138, "Koulen", "#dfd8c5", "rgba(32,12,8,0.48)", null, 580);
+    paintKhmerSignText(g, "PK · 209", w * 0.5, 324, 62, "Big Shoulders Display", "#dad2bc", "rgba(28,10,8,0.42)", null, 520);
+
+    g.strokeStyle = "rgba(42,38,32,0.72)";
+    g.lineWidth = 6;
+    g.beginPath(); g.moveTo(74, 412); g.lineTo(w - 74, 412); g.stroke();
+    paintKhmerSignText(g, "វត្តព្រៃស្រែ", w * 0.5, 522, 86, "Koulen", "#2c2924", null, null, 620);
+    paintKhmerSignText(g, "១ គ.ម", w * 0.5, 636, 78, "Koulen", "#332e28", null, null, 500);
+    g.strokeStyle = "rgba(48,44,38,0.55)";
+    g.lineWidth = 4;
+    g.beginPath(); g.moveTo(112, 702); g.lineTo(w - 112, 702); g.stroke();
+    paintKhmerSignText(g, "ផ្លូវជាតិលេខ ៣", w * 0.5, 768, 48, "Preah Vihear", "#3b352d", null, null, 560);
+    paintKhmerSignText(g, "កំពត  ·  KAMPOT", w * 0.5, 838, 44, "Big Shoulders Display", "#423b32", null, null, 560);
+
+    // Monsoon mildew drips, concrete cracks, moss & laterite red-mud base splash
+    for (let k = 0; k < 38; k++) {
+      const dx = rand() * w, dh = 90 + rand() * 340;
+      const dg = g.createLinearGradient(dx, 0, dx, dh);
+      dg.addColorStop(0, "rgba(26,30,22,0.52)");
+      dg.addColorStop(0.6, "rgba(38,44,28,0.22)");
+      dg.addColorStop(1, "rgba(38,44,28,0)");
+      g.fillStyle = dg;
+      g.fillRect(dx - 14, 0, 28, dh);
+    }
+    g.strokeStyle = "rgba(34,30,24,0.55)";
+    g.lineWidth = 2.6;
+    for (let k = 0; k < 5; k++) {
+      let cx = rand() * w, cy = rand() * h;
+      g.beginPath(); g.moveTo(cx, cy);
+      for (let s = 0; s < 7; s++) {
+        cx += (rand() - 0.5) * 65;
+        cy += 22 + rand() * 54;
+        g.lineTo(cx, cy);
+      }
+      g.stroke();
+    }
+    const baseMud = g.createLinearGradient(0, h, 0, h * 0.68);
+    baseMud.addColorStop(0, "rgba(58,34,20,0.88)");
+    baseMud.addColorStop(0.45, "rgba(44,50,28,0.55)");
+    baseMud.addColorStop(1, "rgba(44,50,28,0)");
+    g.fillStyle = baseMud;
+    g.fillRect(0, h * 0.68, w, h * 0.32);
+
+    distressOverPaint(g, w, h, 1994);
+    out.milestone_1990s = pngOf(c);
+  }
+
+  // =================================================== 6. (Old Temple doors are 3D sculpted carved teak using Episode 1's aged PBR + shrineYantra!)
 
   // =================================================== 6. (Yantra uses Episode 1's shrineYantra atlas directly!)
 
@@ -1588,7 +1666,7 @@ bake(${JSON.stringify(assets)}).then((maps) => { document.body.textContent = "BA
   for (const [name, png] of Object.entries(baked)) {
     const buf = Buffer.from(png, "base64");
     const outBase = path.join(OUT_DIR, name);
-    if (name === "atlas_ritual_packs") {
+    if (name === "atlas_ritual_packs" || name === "milestone_1990s") {
       const meta = await sharp(buf).metadata();
       const raw = await sharp(buf)
         .modulate({ brightness: 0.94, saturation: 0.92 })
@@ -1599,7 +1677,12 @@ bake(${JSON.stringify(assets)}).then((maps) => { document.body.textContent = "BA
       for (let i = 0, p = 0; p < lum.length; p++, i += 3) {
         lum[p] = (raw[i] * 0.299 + raw[i + 1] * 0.587 + raw[i + 2] * 0.114) / 255;
       }
-      const nBuf = buildNormalFromHeight(lum, meta.width, meta.height, 2.4);
+      const nBuf = buildNormalFromHeight(
+        lum,
+        meta.width,
+        meta.height,
+        name === "milestone_1990s" ? 3.8 : 2.4,
+      );
       const info = await sharp(raw, {
         raw: { width: meta.width, height: meta.height, channels: 3 },
       })
@@ -1610,6 +1693,13 @@ bake(${JSON.stringify(assets)}).then((maps) => { document.body.textContent = "BA
       })
         .webp({ quality: 88, smartSubsample: true })
         .toFile(`${outBase}_n.webp`);
+      if (name === "milestone_1990s") {
+        await sharp(raw, {
+          raw: { width: meta.width, height: meta.height, channels: 3 },
+        })
+          .jpeg({ quality: 92 })
+          .toFile(path.join(ROAD_REAL, "milestone_face.jpg"));
+      }
       console.log(
         `✔ ${path.relative(ROOT, `${outBase}_bc.webp`)} (${info.width}x${info.height}, ${Math.round(info.size / 1024)} KB) + _n (${Math.round(nInfo.size / 1024)} KB)`,
       );

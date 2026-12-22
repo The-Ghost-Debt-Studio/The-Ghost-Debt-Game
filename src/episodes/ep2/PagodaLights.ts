@@ -111,6 +111,10 @@ export class PagodaLights {
           light.diffuse = Color3.FromHexString(id.includes("altar") ? "#FFB25E" : "#FFA654");
           light.intensity = id.includes("altar") ? 9.5 : id.includes("porch") ? 7.6 : 6.4;
           light.range = id.includes("altar") ? 10.5 : 9.2;
+        } else if (/^(candle_|stupa_field_)/.test(id)) {
+          light.diffuse = Color3.FromHexString("#FFB652");
+          light.intensity = Math.max(1.8, rawIntensity * 2.2);
+          light.range = Math.max(4.4, rawRange * 0.9);
         } else {
           light.diffuse = FLAME_COLOR.clone();
           light.intensity = rawIntensity * 1.8;

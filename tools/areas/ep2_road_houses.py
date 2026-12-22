@@ -63,25 +63,29 @@ def _house_style_mats(style):
 
     if style == "timber_khmer":
         mats = {
-            "weatherboard": lib("M_ep2_homew_weatherboard", "weathered_brown_planks", tile=1.4, tint=(0.56, 0.44, 0.34)),
-            "room_boards": lib("M_ep2_homew_room", "dark_wooden_planks", tile=1.3, tint=(0.48, 0.38, 0.30)),
-            "ceiling": lib("M_ep2_homew_ceiling", "old_planks_02", tile=1.4, tint=(0.42, 0.34, 0.26)),
-            "shutter": lib("M_ep2_homew_shutter", "wood_shutter", tile=0.75, colour=(0.24, 0.10, 0.08)),
-            "trim": lib("M_ep2_homew_trim", "rosewood_veneer1", tile=1.0, tint=(0.38, 0.28, 0.22)),
-            "terracotta": lib("M_ep2_homew_tile", "clay_roof_tiles_02", tile=1.2, tint=(0.56, 0.30, 0.20)),
-            "plinth": lib("M_ep2_homew_plinth", "mossy_sandstone", tile=1.1, tint=(0.58, 0.56, 0.50)),
-            "mat_weave": lib("M_ep2_homew_mat", "tatami_mat_borderless", tile=0.55, tint=(0.68, 0.60, 0.46)),
+            "weatherboard": lib("M_ep2_homew_weatherboard", "old_planks_02", tile=1.35, tint=(0.38, 0.31, 0.25)),
+            "room_boards": lib("M_ep2_homew_room", "dark_wooden_planks", tile=1.3, tint=(0.30, 0.24, 0.19)),
+            "ceiling": lib("M_ep2_homew_ceiling", "old_planks_02", tile=1.4, tint=(0.26, 0.21, 0.17)),
+            "shutter": lib("M_ep2_homew_shutter", "wood_shutter", tile=0.75, colour=(0.24, 0.11, 0.08)),
+            "trim": lib("M_ep2_homew_trim", "moss_wood", tile=1.0, tint=(0.40, 0.33, 0.26)),
+            "stilt": lib("M_ep2_homew_stilt", "bark_brown_02", tile=0.85, tint=(0.34, 0.28, 0.22)),
+            "terracotta": lib("M_ep2_homew_tile", "clay_roof_tiles_02", tile=1.15, tint=(0.38, 0.21, 0.15)),
+            "plinth": lib("M_ep2_homew_plinth", "mossy_sandstone", tile=0.95, tint=(0.42, 0.40, 0.34)),
+            "mat_weave": lib("M_ep2_homew_mat", "tatami_mat_borderless", tile=0.55, tint=(0.54, 0.46, 0.34)),
+            "bamboo": lib("M_ep2_homew_bamboo", "bamboo_wall", tile=0.75, tint=(0.46, 0.39, 0.28)),
         }
     else:
         mats = {
-            "weatherboard": lib("M_ep2_homee_stucco", "rough_plaster_broken", tile=1.6, tint=(0.56, 0.54, 0.48)),
-            "room_boards": lib("M_ep2_homee_room", "clay_plaster", tile=1.5, tint=(0.46, 0.44, 0.38)),
-            "ceiling": lib("M_ep2_homee_ceiling", "moss_wood", tile=1.4, tint=(0.40, 0.38, 0.32)),
-            "shutter": lib("M_ep2_homee_shutter", "wood_shutter", tile=0.75, colour=(0.14, 0.19, 0.24)),
-            "trim": lib("M_ep2_homee_trim", "moss_wood", tile=1.1, tint=(0.44, 0.40, 0.34)),
-            "terracotta": lib("M_ep2_homee_tin", "rusty_metal", tile=1.3, tint=(0.56, 0.44, 0.36)),
-            "plinth": lib("M_ep2_homee_plinth", "red_brick", tile=1.0, tint=(0.54, 0.40, 0.34)),
-            "roof_tin": lib("M_ep2_homee_roof_tin", "rusty_metal", tile=1.4, tint=(0.54, 0.44, 0.38)),
+            "weatherboard": lib("M_ep2_homee_stucco", "rough_plaster_broken", tile=1.5, tint=(0.36, 0.35, 0.29)),
+            "room_boards": lib("M_ep2_homee_room", "clay_plaster", tile=1.5, tint=(0.26, 0.24, 0.20)),
+            "ceiling": lib("M_ep2_homee_ceiling", "moss_wood", tile=1.4, tint=(0.24, 0.22, 0.18)),
+            "shutter": lib("M_ep2_homee_shutter", "wood_shutter", tile=0.75, colour=(0.16, 0.22, 0.24)),
+            "trim": lib("M_ep2_homee_trim", "moss_wood", tile=1.1, tint=(0.38, 0.33, 0.27)),
+            "stilt": lib("M_ep2_homee_stilt", "bark_brown_02", tile=0.85, tint=(0.28, 0.24, 0.19)),
+            "terracotta": lib("M_ep2_homee_tin", "rust_coarse_01", tile=1.25, tint=(0.46, 0.32, 0.24)),
+            "plinth": lib("M_ep2_homee_plinth", "mossy_sandstone", tile=0.95, tint=(0.36, 0.34, 0.28)),
+            "roof_tin": lib("M_ep2_homee_roof_tin", "rust_coarse_01", tile=1.35, tint=(0.46, 0.32, 0.24)),
+            "plank_board": lib("M_ep2_homee_board", "old_planks_02", tile=0.95, tint=(0.38, 0.33, 0.26)),
         }
     _MATS[style] = mats
     return mats
@@ -121,33 +125,44 @@ def _leaf(name, hinge, along, out, width, height, mat, iron, open_deg, droop=0.0
 
 
 def window(name, side, rect, a, b, sill, head, hm, iron, leaves=((70, 0), (70, 0)), bars=True):
-    """A window in a weatherboarded wall: a teak frame through the wall's depth, a sill board,
-    iron bars, and two louvred shutters hung outside. `leaves`: (open degrees, droop) for each
-    leaf, or None where it has gone."""
+    """Clean, finely detailed weathered Khmer stilt-house window: recessed bevelled timber casing,
+    moulded drip hood lintel, projecting sill with carved underside corbel brackets, vertical &
+    cross security grille bars, and crisp multi-slat louvred shutters with iron strap hinges."""
     x0, x1, z0, z1 = rect
     along_x, fixed, s = _wall_axis(side, x0, x1, z0, z1)
-    lo, hi = sorted((fixed - s * 0.07, fixed + s * 0.045))
+    lo, hi = sorted((fixed - s * 0.075, fixed + s * 0.052))
 
-    def bx(nm, p0, p1, q0, q1, z_0, z_1, mat):
+    def bx(nm, p0, p1, q0, q1, z_0, z_1, mat, edge=0.005):
         if along_x:
-            return box(nm, AREA, p0, p1, q0, q1, z_0, z_1, mat, edge=0.004)
-        return box(nm, AREA, q0, q1, p0, p1, z_0, z_1, mat, edge=0.004)
+            return box(nm, AREA, p0, p1, q0, q1, z_0, z_1, mat, edge=edge)
+        return box(nm, AREA, q0, q1, p0, p1, z_0, z_1, mat, edge=edge)
 
-    for p in (a - 0.05, b):
-        bx(f"{name}_jamb", p, p + 0.05, lo, hi, sill, head, hm["trim"])
-    bx(f"{name}_head", a - 0.09, b + 0.09, lo, hi, head, head + 0.07, hm["trim"])
-    sl = sorted((fixed - s * 0.07, fixed + s * 0.09))
-    bx(f"{name}_sill", a - 0.1, b + 0.1, sl[0], sl[1], sill - 0.045, sill, hm["trim"])
+    # Recessed bevelled timber jambs & outer architrave surround
+    for p in (a - 0.06, b):
+        bx(f"{name}_jamb", p, p + 0.06, lo, hi, sill - 0.02, head + 0.02, hm["trim"])
+    # Moulded top lintel & projecting rain-drip cornice hood
+    bx(f"{name}_head", a - 0.10, b + 0.10, lo, hi, head, head + 0.075, hm["trim"])
+    hood_q = sorted((fixed + s * 0.03, fixed + s * 0.135))
+    bx(f"{name}_drip", a - 0.13, b + 0.13, hood_q[0], hood_q[1], head + 0.055, head + 0.095, hm["trim"])
+    # Deep projecting sill board + pair of sculpted underside Khmer corbel brackets
+    sl = sorted((fixed - s * 0.075, fixed + s * 0.115))
+    bx(f"{name}_sill", a - 0.11, b + 0.11, sl[0], sl[1], sill - 0.052, sill, hm["trim"])
+    corb_q = sorted((fixed + s * 0.015, fixed + s * 0.095))
+    for cp in (a - 0.02, b - 0.04):
+        bx(f"{name}_corbel", cp, cp + 0.055, corb_q[0], corb_q[1], sill - 0.145, sill - 0.052, hm["trim"])
     if bars:
-        window_bars(f"{name}_bars", AREA, along_x, fixed - s * 0.02, a, b, sill, head, iron, count=4)
-    w = (b - a) / 2 - 0.005
-    h = head - sill - 0.01
-    off = fixed + s * 0.055
+        window_bars(f"{name}_bars", AREA, along_x, fixed - s * 0.018, a, b, sill, head, iron, count=5)
+        # Clean horizontal centre cross-bar unifying the vertical window grille
+        bx(f"{name}_xbar", a + 0.01, b - 0.01, fixed - s * 0.028, fixed - s * 0.008,
+           (sill + head) * 0.5 - 0.012, (sill + head) * 0.5 + 0.012, iron, edge=0.002)
+    w = (b - a) / 2 - 0.006
+    h = head - sill - 0.012
+    off = fixed + s * 0.058
     if along_x:
-        hinges = ((a, off, sill + 0.005), (b, off, sill + 0.005))
+        hinges = ((a + 0.004, off, sill + 0.006), (b - 0.004, off, sill + 0.006))
         dirs, out = ((1, 0), (-1, 0)), (0, s)
     else:
-        hinges = ((off, a, sill + 0.005), (off, b, sill + 0.005))
+        hinges = ((off, a + 0.004, sill + 0.006), (off, b - 0.004, sill + 0.006))
         dirs, out = ((0, 1), (0, -1)), (s, 0)
     for k, spec in enumerate(leaves):
         if spec is None:
@@ -212,30 +227,166 @@ def walls(name, rect, f, h, hm, openings):
 # ------------------------------------------------------------------ the frame under it
 
 
-def frame_and_floor(name, rect, f, posts_x, posts_z, sm, hm, skip=(), lean=None):
-    """Chamfered posts on plastered brick plinths carrying girders, joists and the plank
-    floor at f; the posts run on up to the wall plate, as a Khmer house's do."""
+def frame_and_floor(name, rect, f, posts_x, posts_z, sm, hm, skip=(), lean=None, stone_pad=True):
+    """Ancient rough-hewn round rural Cambodian hardwood stilt logs (`សសរផ្ទះឈើ`) seated on low
+    sunken mossy weathered laterite pads (or sunk straight into damp earth), braced underneath
+    with dark diagonal timber cross-braces (`ជន្ទល់`) — authentic old Khmer construction, NOT modern!"""
     x0, x1, z0, z1 = rect
+    stilt_mat = hm.get("stilt", sm["dark_wood"])
     for i, px in enumerate(posts_x):
         for j, pz in enumerate(posts_z):
             if (i, j) in skip:
                 continue
             g = ground(px, pz)
-            objs = plinth_post(f"{name}_post_{i}_{j}", AREA, px, pz, f + 2.42 - g, sm["dark_wood"], hm["plinth"],
-                               size=0.2, plinth=0.42, plinth_h=0.42)
-            for o in objs:
-                o.location.z += g
+            top_z = f + 2.42
+            if stone_pad:
+                # Low irregular sunken mossy stone footing pad (NOT a tall neat colonial square block!)
+                box(f"{name}_foot_{i}_{j}", AREA, px - 0.16, px + 0.16, pz - 0.16, pz + 0.16,
+                    g - 0.16, g + 0.12, hm["plinth"], edge=0.025)
+                base_z = g + 0.10
+            else:
+                base_z = g - 0.25
+            # Thick rough-hewn octagonal/round aged hardwood stilt pillar tapering subtly upward
+            lean_x = 0.0
             if lean and (i, j) == lean[0]:
-                c = Vector((px, pz, g + 0.47))
-                objs[0].matrix_world = (Matrix.Translation(c) @ Matrix.Rotation(lean[1], 4, "Y") @ Matrix.Translation(-c)
-                                        @ objs[0].matrix_world)
-            collider(f"{name}_post", AREA, px - 0.22, px + 0.22, pz - 0.22, pz + 0.22, g - 0.1, f, "stone")
+                lean_x = math.sin(lean[1]) * (f - base_z)
+            tube(f"{name}_stilt_{i}_{j}", AREA,
+                 [(px, pz, base_z), (px + lean_x * 0.5, pz, (base_z + f) * 0.5), (px + lean_x, pz, top_z)],
+                 0.108, stilt_mat, sides=8, radius_end=0.092)
+            # Weathered dark horizontal cross-ties & diagonal knee braces under the floor girders
+            if i == 0 and j in (0, len(posts_z) - 1):
+                tube(f"{name}_brace_x_{i}_{j}", AREA,
+                     [(px + 0.06, pz, f - 0.85), (px + 0.72, pz, f - 0.22)], 0.042, hm["trim"], sides=6)
+            if i == len(posts_x) - 1 and j in (0, len(posts_z) - 1):
+                tube(f"{name}_brace_x_{i}_{j}", AREA,
+                     [(px - 0.06, pz, f - 0.85), (px - 0.72, pz, f - 0.22)], 0.042, hm["trim"], sides=6)
+            collider(f"{name}_post", AREA, px - 0.16, px + 0.16, pz - 0.16, pz + 0.16, g - 0.1, f, "teak")
     for pz in posts_z:
-        box(f"{name}_girder", AREA, x0 - 0.1, x1 + 0.1, pz - 0.08, pz + 0.08, f - 0.32, f - 0.1, sm["dark_wood"], edge=0.01)
-    for px in np.linspace(x0 + 0.05, x1 - 0.05, int((x1 - x0) / 0.55) + 1):
-        box(f"{name}_joist", AREA, px - 0.035, px + 0.035, z0, z1, f - 0.1, f - 0.06, sm["dark_wood"], edge=0.004)
-    W.deck(f"{name}_floor", x0, x1, z0, z1, f - 0.06, f, sm["deck"], along_x=True)
+        box(f"{name}_girder", AREA, x0 - 0.12, x1 + 0.12, pz - 0.08, pz + 0.08, f - 0.30, f - 0.10, hm["trim"], edge=0.012)
+    for px in np.linspace(x0 + 0.05, x1 - 0.05, int((x1 - x0) / 0.52) + 1):
+        box(f"{name}_joist", AREA, px - 0.036, px + 0.036, z0, z1, f - 0.10, f - 0.055, hm["trim"], edge=0.005)
+    W.deck(f"{name}_floor", x0, x1, z0, z1, f - 0.055, f, sm["deck"], along_x=True)
     collider(f"{name}_floor", AREA, x0, x1, z0, z1, f - 0.3, f, "teak")
+
+
+def _rustic_khmer_rail(name, a, b, f, rail_mat, post_mat, collide=True):
+    """Authentic rustic weathered bamboo & timber rural Khmer veranda rail (3 horizontal split rails
+    lashed to rough corner posts — replaces modern square-baluster colonial balustrade!)."""
+    (ax, az), (bx, bz) = a, b
+    length = math.hypot(bx - ax, bz - az)
+    n_p = max(2, int(length / 0.65))
+    for k in range(n_p + 1):
+        t = k / n_p
+        px, pz = ax + (bx - ax) * t, az + (bz - az) * t
+        tube(f"{name}_rpost_{k}", AREA, [(px, pz, f), (px, pz, f + 0.86)], 0.028, post_mat, sides=6)
+    for rz in (f + 0.24, f + 0.52, f + 0.80):
+        tube(f"{name}_hbar", AREA, [(ax, az, rz), (bx, bz, rz)], 0.022, rail_mat, sides=6)
+    if collide:
+        lo_x, hi_x = sorted((ax, bx))
+        lo_z, hi_z = sorted((az, bz))
+        collider(name, AREA, lo_x - 0.05, hi_x + 0.05, lo_z - 0.05, hi_z + 0.05, f, f + 1.0, "teak")
+
+
+def _boarded_window_planks(name, side, rect, a, b, sill, head, plank_mat):
+    """Nails 2 crooked weathered wooden planks diagonally across a dark window from outside
+    (eerie rural Cambodian abandoned-house horror detail!)."""
+    x0, x1, z0, z1 = rect
+    along_x, fixed, s = _wall_axis(side, x0, x1, z0, z1)
+    off = fixed + s * 0.072
+    mid_a = (a + b) * 0.5
+    mid_z = (sill + head) * 0.5
+    span = (b - a) + 0.24
+    for bi, (dz_o, tilt_d) in enumerate(((-0.14, 11.0), (0.16, -8.5))):
+        if along_x:
+            o = box(f"{name}_board_{bi}", AREA, -span * 0.5, span * 0.5, -0.015, 0.015, -0.068, 0.068, plank_mat, edge=0.004)
+            o.rotation_euler.y = math.radians(tilt_d)
+            o.location = (mid_a, off, mid_z + dz_o)
+        else:
+            o = box(f"{name}_board_{bi}", AREA, -0.015, 0.015, -span * 0.5, span * 0.5, -0.068, 0.068, plank_mat, edge=0.004)
+            o.rotation_euler.x = math.radians(tilt_d)
+            o.location = (off, mid_a, mid_z + dz_o)
+
+
+def _yantra_door_charm(name, side, rect, a, b, z_head):
+    """Hangs a weathered faded red-and-black Khmer protective yantra cloth strip (`យ័ន្ត`)
+    crookedly above a dark house doorway using Episode 1's authentic `M_ep2_temple_yantra` atlas."""
+    ymat = bpy.data.materials.get("M_ep2_temple_yantra")
+    if ymat is None:
+        return
+    x0, x1, z0, z1 = rect
+    along_x, fixed, s = _wall_axis(side, x0, x1, z0, z1)
+    mid_a = (a + b) * 0.5
+    off = fixed + s * 0.088
+    w, h = 0.24, 0.28
+    bm = bmesh.new()
+    if along_x:
+        pts = [(mid_a - w * 0.5, off, z_head - 0.06), (mid_a + w * 0.5, off, z_head - 0.04),
+               (mid_a + w * 0.5, off, z_head + h - 0.04), (mid_a - w * 0.5, off, z_head + h - 0.06)]
+    else:
+        pts = [(off, mid_a - w * 0.5, z_head - 0.06), (off, mid_a + w * 0.5, z_head - 0.04),
+               (off, mid_a + w * 0.5, z_head + h - 0.04), (off, mid_a - w * 0.5, z_head + h - 0.06)]
+    vs = [bm.verts.new(p) for p in pts]
+    f_y = bm.faces.new(vs)
+    uv = bm.loops.layers.uv.verify()
+    # Sample one crisp small Khmer square paper seal from the yantra atlas (avoiding full sheet!)
+    for lp, tc in zip(f_y.loops, ((0.515, 0.345), (0.625, 0.345), (0.625, 0.505), (0.515, 0.505))):
+        lp[uv].uv = tc
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(ymat)
+    o = bpy.data.objects.new(name, me)
+    AREA.objects.link(o)
+
+
+def _stair_ramp(name, foot_x, top_x, z0, z1, base_z, top_z, surface="teak"):
+    """Walkable sloped invisible stair ramp collider so Sora smoothly walks UP & DOWN the stilt stairs!"""
+    # Build a thick sloped prism (0.14 m slab) so Havok physics catches feet cleanly from both directions.
+    t = 0.14
+    verts = [
+        (foot_x, z0, base_z), (top_x, z0, top_z), (top_x, z1, top_z), (foot_x, z1, base_z),
+        (foot_x, z0, base_z - t), (top_x, z0, top_z - t), (top_x, z1, top_z - t), (foot_x, z1, base_z - t),
+    ]
+    faces = [
+        (0, 1, 2, 3), (4, 7, 6, 5),
+        (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0),
+    ]
+    o = _closed(mesh_object(f"col_{name}_ramp", AREA, verts, faces))
+    o["surface"] = surface
+    o.hide_render = True
+    return o
+
+
+def _rustic_khmer_stair(name, foot_x, top_x, z0, z1, base_z, top_z, timber_mat, rung_mat, broken_idx=-1):
+    """Authentic climbable rural Cambodian wooden stilt staircase (`ជណ្តើរឈើបុរាណ`): stout weathered
+    timber stringers, twin rustic handrails with newel posts, wide plank treads, and a true smooth
+    walkable sloped ramp collider so Sora can climb up onto the house veranda!"""
+    for s_side in (z0 + 0.04, z1 - 0.04):
+        tube(f"{name}_stringer", AREA, [(foot_x, s_side, base_z - 0.08), (top_x, s_side, top_z - 0.02)],
+             0.048, timber_mat, sides=8)
+        # Twin rustic timber handrails & newel posts along both sides of the stair
+        tube(f"{name}_newel_bot", AREA, [(foot_x, s_side, base_z - 0.08), (foot_x, s_side, base_z + 0.90)],
+             0.032, timber_mat, sides=6)
+        tube(f"{name}_newel_mid", AREA,
+             [((foot_x + top_x) * 0.5, s_side, (base_z + top_z) * 0.5 - 0.04),
+              ((foot_x + top_x) * 0.5, s_side, (base_z + top_z) * 0.5 + 0.84)],
+             0.026, timber_mat, sides=6)
+        tube(f"{name}_newel_top", AREA, [(top_x, s_side, top_z - 0.04), (top_x, s_side, top_z + 0.88)],
+             0.030, timber_mat, sides=6)
+        tube(f"{name}_handrail", AREA, [(foot_x, s_side, base_z + 0.86), (top_x, s_side, top_z + 0.84)],
+             0.026, rung_mat, sides=6)
+        tube(f"{name}_midrail", AREA, [(foot_x, s_side, base_z + 0.46), (top_x, s_side, top_z + 0.44)],
+             0.018, rung_mat, sides=6)
+    n_steps = 11
+    for j in range(n_steps):
+        t = (j + 0.5) / n_steps
+        x = foot_x + (top_x - foot_x) * t
+        y = base_z + (top_z - base_z) * (j + 1) / n_steps
+        o = box(f"{name}_tread_{j}", AREA, -0.115, 0.115, z0 + 0.02, z1 - 0.02, -0.024, 0.024, rung_mat, edge=0.005)
+        o.data.transform(Matrix.Translation((x, 0.0, y - 0.02)))
+        o.data.update()
+    # Smooth walkable ramp collider (replaces old blocking wall box!)
+    _stair_ramp(name, foot_x, top_x, z0 + 0.02, z1 - 0.02, base_z - 0.02, top_z, "teak")
 
 
 # ------------------------------------------------------------------ roofs
@@ -440,43 +591,39 @@ def home_west(target_xy=None, yaw=0.0):
         window("homew_win_n", "n", rect, x0 + 0.8, x0 + 1.8, f + 0.85, f + 1.85, hm, iron, leaves=((0, 0), (0, 0)))
         window("homew_win_s", "s", rect, x0 + 0.8, x0 + 1.8, f + 0.85, f + 1.85, hm, iron, leaves=((0, 0), (0, 0)))
         window("homew_win_w", "w", rect, z0 + 3.9, z0 + 5.0, f + 0.85, f + 1.85, hm, iron, leaves=((0, 0), (0, 0)))
-        # Front oxblood-wood louvered shutters cracked slightly ajar with eerie warm candle glow inside
-        window("homew_win_e", "e", rect, z0 + 3.4, z0 + 4.6, f + 0.85, f + 1.85, hm, iron, leaves=((18, 0), (8, 0)))
-        door("homew_door", "e", rect, z0 + 0.4, z0 + 1.25, f, 2.0, hm, sm["dark_wood"])
-        empty("light_flame_home_west", AREA, (x1 - 0.45, z0 + 4.0, f + 1.2), radius=4.2, intensity=1.4)
-        # Clean interior teak chest & woven tatami sleeping mat visible through cracked shutter
+        # Front soot-oxblood timber shutters crookedly cracked ajar with faint eerie candle glow deep inside!
+        window("homew_win_e", "e", rect, z0 + 3.4, z0 + 4.6, f + 0.85, f + 1.85, hm, iron, leaves=((24, 4), (7, 0)))
+        door("homew_door", "e", rect, z0 + 0.4, z0 + 1.25, f, 2.0, hm, hm["trim"])
+        _yantra_door_charm("homew_yantra", "e", rect, z0 + 0.4, z0 + 1.25, f + 2.04)
+        empty("light_flame_home_west", AREA, (x1 - 0.45, z0 + 4.0, f + 1.2), radius=3.8, intensity=1.15)
+        # Aged interior teak chest & woven tatami sleeping mat glimpsed through cracked shutter
         box("homew_room_mat", AREA, x1 - 2.15, x1 - 0.95, z0 + 3.25, z0 + 4.35, f + 0.002, f + 0.016, hm["mat_weave"], edge=0.003)
-        box("homew_chest", AREA, x0 + 0.2, x0 + 0.75, z0 + 1.4, z0 + 2.5, f, f + 0.5, sm["dark_wood"], edge=0.01)
+        box("homew_chest", AREA, x0 + 0.2, x0 + 0.75, z0 + 1.4, z0 + 2.5, f, f + 0.5, hm["trim"], edge=0.01)
         wtop = f + h
-        _eave, ridge, k = tiled_roof("homew_roof", rect, wtop, 2.0, hm, sm["dark_wood"], rng)
-        gable("homew_gable_e", x1, 1, rect, wtop, k, ridge, hm)
-        gable("homew_gable_w", x0, -1, rect, wtop, k, ridge, hm, vent=False)
-        # Covered dark-timber front porch under clay-tiled hood + sturdy wooden stair to yard
-        px0, px1, pz0, pz1 = x1, x1 + 1.0, z0, z0 + 1.6
-        W.deck("homew_porch", px0, px1, pz0, pz1, f - 0.06, f, sm["deck"], along_x=False)
-        for zz in (pz0 + 0.06, pz1 - 0.06):
-            objs = plinth_post(f"homew_porch_post_{int(zz * 10)}", AREA, px1 - 0.07, zz, f + 2.06 - FILL, sm["dark_wood"],
-                               hm["plinth"], size=0.12, plinth=0.3, plinth_h=0.3)
-            for o in objs:
-                o.location.z += FILL
-            collider("homew_porch_post", AREA, px1 - 0.22, px1 + 0.08, zz - 0.15, zz + 0.15, FILL - 0.1, f, "stone")
-        box("homew_porch_beam", AREA, px1 - 0.13, px1 - 0.01, pz0 - 0.1, pz1 + 0.1, f + 2.02, f + 2.12, sm["dark_wood"], edge=0.006)
+        # Steep ancient overhanging mossy clay-tiled Khmer roof (`rise=2.35`, `overhang=0.82`)
+        _eave, ridge, k = tiled_roof("homew_roof", rect, wtop, 2.35, hm, hm["trim"], rng, overhang=0.82, over_x=0.58)
+        gable("homew_gable_e", x1, 1, rect, wtop, k, ridge, hm, overhang=0.82, over_x=0.58)
+        gable("homew_gable_w", x0, -1, rect, wtop, k, ridge, hm, overhang=0.82, over_x=0.58, vent=False)
+        # Rustic dark-timber front entry veranda under deep mossy clay-tiled hood + bamboo rail & Khmer timber ladder-stair!
+        px0, px1, pz0, pz1 = x1, x1 + 1.05, z0, z0 + 1.65
+        W.deck("homew_porch", px0, px1, pz0, pz1, f - 0.055, f, sm["deck"], along_x=False)
+        for zz in (pz0 + 0.07, pz1 - 0.07):
+            tube(f"homew_porch_post_{int(zz * 10)}", AREA, [(px1 - 0.08, zz, FILL - 0.2), (px1 - 0.08, zz, f + 2.04)],
+                 0.072, hm["stilt"], sides=8, radius_end=0.064)
+            collider("homew_porch_post", AREA, px1 - 0.18, px1 + 0.04, zz - 0.12, zz + 0.12, FILL - 0.1, f, "teak")
+        box("homew_porch_beam", AREA, px1 - 0.14, px1 - 0.02, pz0 - 0.1, pz1 + 0.1, f + 2.00, f + 2.10, hm["trim"], edge=0.006)
         collider("homew_porch", AREA, px0, px1, pz0, pz1, f - 0.3, f, "teak")
-        porch_rail("homew_porch_rail_n", (px0 + 0.02, pz0 + 0.03), (px1 - 0.1, pz0 + 0.03), f, hm["trim"], sm["dark_wood"])
-        porch_rail("homew_porch_rail_e", (px1 - 0.07, pz0 + 0.8), (px1 - 0.07, pz1 - 0.1), f, hm["trim"], sm["dark_wood"])
-        porch_rail("homew_porch_rail_s", (px0 + 0.02, pz1 - 0.03), (px1 - 0.1, pz1 - 0.03), f, hm["trim"], sm["dark_wood"])
-        hood = tiled_slope("homew_hood", AREA, pz0 - 0.2, pz1 + 0.2, (-1.3, f + 2.06), (0.0, f + 2.42), hm["terracotta"], rng,
-                           missing=0.0, seen_below=6)
+        _rustic_khmer_rail("homew_porch_rail_n", (px0 + 0.02, pz0 + 0.04), (px1 - 0.08, pz0 + 0.04), f, hm["bamboo"], hm["trim"])
+        _rustic_khmer_rail("homew_porch_rail_e", (px1 - 0.08, pz0 + 0.85), (px1 - 0.08, pz1 - 0.08), f, hm["bamboo"], hm["trim"])
+        _rustic_khmer_rail("homew_porch_rail_s", (px0 + 0.02, pz1 - 0.04), (px1 - 0.08, pz1 - 0.04), f, hm["bamboo"], hm["trim"])
+        hood = tiled_slope("homew_hood", AREA, pz0 - 0.25, pz1 + 0.25, (-1.42, f + 2.02), (0.0, f + 2.45), hm["terracotta"], rng,
+                           missing=0.04, seen_below=6)
         hood.matrix_world = Matrix.Translation((x1, 0.0, 0.0)) @ Matrix.Rotation(math.pi / 2, 4, "Z")
-        for zz in np.linspace(pz0 - 0.04, pz1 + 0.04, 4):
-            tube("homew_hood_rafter", AREA, [(x1 + 0.02, zz, f + 2.39), (x1 + 1.3, zz, f + 2.03)], 0.03, sm["dark_wood"], sides=4)
-        box("homew_hood_fascia", AREA, x1 + 1.28, x1 + 1.31, pz0 - 0.2, pz1 + 0.2, f + 1.95, f + 2.07, hm["trim"], edge=0.004)
-        valance("homew_hood_valance", AREA, False, x1 + 1.31, pz0 - 0.2, pz1 + 0.2, f + 2.02, hm["shutter"], drop=0.16)
-        W.stair("homew_stair", (px1 + 2.3, pz0 + 0.0, pz0 + 0.8), (px1, f), FILL + 0.02, sm["dark_wood"], sm["deck"], open_z=pz0)
-        # Clean, grounded rural Cambodian under-stilt living space (ZERO malformed broom scan or floating hammock strip!)
-        W.put_scan("water_jar", x1 - 0.55, z1 - 0.55, FILL, height=0.78, name="homew_jar")
-        W.put_scan("water_jar", x1 - 1.30, z1 - 0.48, FILL, yaw=1.2, height=0.72, name="homew_jar")
-        collider("homew_jars", AREA, x1 - 1.65, x1 - 0.1, z1 - 0.95, z1 - 0.1, FILL, FILL + 0.8, "stone")
+        for zz in np.linspace(pz0 - 0.06, pz1 + 0.06, 4):
+            tube("homew_hood_rafter", AREA, [(x1 + 0.02, zz, f + 2.41), (x1 + 1.42, zz, f + 1.98)], 0.032, hm["trim"], sides=4)
+        box("homew_hood_fascia", AREA, x1 + 1.38, x1 + 1.42, pz0 - 0.25, pz1 + 0.25, f + 1.90, f + 2.04, hm["trim"], edge=0.005)
+        _rustic_khmer_stair("homew_stair", px1 + 2.15, px1, pz0 + 0.04, pz0 + 0.84, FILL + 0.02, f, hm["stilt"], hm["bamboo"])
+        # Eerie rural Cambodian under-stilt living space (ZERO water jars, ZERO brooms!)
         W.put_scan("clay_stove", x0 + 0.72, z0 + 0.82, FILL, height=0.30, name="homew_stove")
         W.put_scan("kettle", x0 + 0.72, z0 + 0.82, FILL + 0.28, height=0.20, name="homew_kettle")
         W.model("wooden_stool_01", x0 + 1.38, z0 + 0.96, FILL, rot=24, name="homew_cook_stool", height=0.38)
@@ -489,14 +636,14 @@ def home_west(target_xy=None, yaw=0.0):
         kx0, kx1, kz0, kz1 = x1 - 2.2, x1 - 0.45, zm + 0.35, zm + 1.55
         for xx in (kx0 + 0.05, kx1 - 0.05):
             for zz in (kz0 + 0.05, kz1 - 0.05):
-                box("homew_kre_leg", AREA, xx - 0.04, xx + 0.04, zz - 0.04, zz + 0.04, FILL, FILL + 0.45, sm["dark_wood"],
+                box("homew_kre_leg", AREA, xx - 0.04, xx + 0.04, zz - 0.04, zz + 0.04, FILL, FILL + 0.45, hm["trim"],
                     edge=0.004)
         W.deck("homew_kre", kx0, kx1, kz0, kz1, FILL + 0.45, FILL + 0.49, sm["deck"], width=0.1)
-        # Full-size neatly laid woven reed mat covering the wooden kre sleeping platform!
         box("homew_mat", AREA, kx0 + 0.12, kx1 - 0.12, kz0 + 0.10, kz1 - 0.10, FILL + 0.492, FILL + 0.506, hm["mat_weave"], edge=0.004)
         collider("homew_kre", AREA, kx0, kx1, kz0, kz1, FILL, FILL + 0.5, "teak")
         W.put_scan("rice_sack", x0 + 0.55, z1 - 0.6, FILL, yaw=0.4, height=0.55, name="homew_rice")
         W.model("wooden_bucket_01", x0 + 1.22, z1 - 0.62, FILL, rot=18, name="homew_bucket", height=0.32)
+        W.put_scan("winnowing_tray", x1 - 0.85, z1 - 0.65, FILL + 0.01, yaw=0.5, name="homew_tray")
         pole = (x1 + 1.4, z1 + 0.9)
         cylinder("homew_line_pole", AREA, pole[0], pole[1], FILL - 0.2, FILL + 2.0, 0.03, m["bark"], verts=8)
         a, b = (x1 - 0.1, z1 - 0.12, FILL + 1.95), (pole[0], pole[1], FILL + 1.95)
@@ -530,52 +677,55 @@ def home_east(target_xy=None, yaw=0.0):
     orig_ground = globals()["ground"]
     globals()["ground"] = lambda _x, _y: FILL
     try:
-        frame_and_floor("homee", rect, f, (x0 + 0.12, xm, x1 - 0.12), (z0 + 0.12, z0 + 1.95, z1 - 0.12), sm, hm)
-        # Clean crumbling colonial stucco & mossy-brick architectural walls with recessed dark windows (no random jagged holes!)
+        # Ancient decrepit stilt shack on gnarled dark timber logs sunk directly into damp earth (one front stilt leaning!)
+        frame_and_floor("homee", rect, f, (x0 + 0.12, xm, x1 - 0.12), (z0 + 0.12, z0 + 1.95, z1 - 0.12), sm, hm,
+                        lean=((0, 2), math.radians(3.4)), stone_pad=False)
         walls("homee", rect, f, h, hm, {
             "w": [(z0 + 2.3, z0 + 3.15, 0.0, 2.0), (z0 + 0.65, z0 + 1.75, 0.85, 1.85), (z0 + 3.85, z0 + 4.95, 0.85, 1.85)],
             "n": [(x0 + 1.4, x0 + 2.5, 0.85, 1.85)],
             "s": [(x0 + 1.4, x0 + 2.5, 0.85, 1.85)],
             "e": [(z0 + 2.3, z0 + 3.5, 0.85, 1.85)]})
-        door("homee_doorway", "w", rect, z0 + 2.3, z0 + 3.15, f, 2.0, hm, sm["dark_wood"], leaf=False)
-        # Eerie crookedly half-opened slate-indigo colonial louvered shutters over rusted iron bars
-        window("homee_win_w0", "w", rect, z0 + 0.65, z0 + 1.75, f + 0.85, f + 1.85, hm, iron, leaves=((48, 4), (12, 0)))
-        window("homee_win_w1", "w", rect, z0 + 3.85, z0 + 4.95, f + 0.85, f + 1.85, hm, iron, leaves=((14, 0), (62, -3)))
-        window("homee_win_n", "n", rect, x0 + 1.4, x0 + 2.5, f + 0.85, f + 1.85, hm, iron, leaves=((72, 6), (18, 0)))
-        window("homee_win_s", "s", rect, x0 + 1.4, x0 + 2.5, f + 0.85, f + 1.85, hm, iron, leaves=((8, 0), (42, 0)))
-        window("homee_win_e", "e", rect, z0 + 2.3, z0 + 3.5, f + 0.85, f + 1.85, hm, iron, leaves=((22, 0), (54, 0)))
-        # Faint ghostly translucent curtain stirring softly inside the dark open doorway
+        door("homee_doorway", "w", rect, z0 + 2.3, z0 + 3.15, f, 2.0, hm, hm["trim"], leaf=False)
+        _yantra_door_charm("homee_yantra", "w", rect, z0 + 2.3, z0 + 3.15, f + 2.04)
+        # Clean, finely detailed weathered Khmer shutters (partially ajar on front, zero messy boards!)
+        window("homee_win_w0", "w", rect, z0 + 0.65, z0 + 1.75, f + 0.85, f + 1.85, hm, iron, leaves=((48, 0), (14, 0)))
+        window("homee_win_w1", "w", rect, z0 + 3.85, z0 + 4.95, f + 0.85, f + 1.85, hm, iron, leaves=((12, 0), (54, 0)))
+        window("homee_win_n", "n", rect, x0 + 1.4, x0 + 2.5, f + 0.85, f + 1.85, hm, iron, leaves=((42, 0), (16, 0)))
+        window("homee_win_s", "s", rect, x0 + 1.4, x0 + 2.5, f + 0.85, f + 1.85, hm, iron, leaves=((8, 0), (40, 0)))
+        window("homee_win_e", "e", rect, z0 + 2.3, z0 + 3.5, f + 0.85, f + 1.85, hm, iron, leaves=((22, 0), (48, 0)))
+        # Ghostly tattered translucent shroud/net drifting inside the pitch-black open doorway
         tube("homee_net_rod", AREA, [(x0 + 0.45, z0 + 0.08, f + 2.12), (x0 + 0.45, z1 - 0.08, f + 2.12)], 0.012, m["bark"], sides=6)
         cloth("homee_net", AREA, z0 + 2.35, z0 + 3.1, f + 0.2, f + 2.115, x0 + 0.45, M2["net"], folds=6, depth=0.05, axis="y")
         wtop = f + h
-        # Rusted corrugated iron gable roof (cleanly weathered, zero randomly scattered ground sheet junk!)
-        _eave, ridge, k = tin_roof("homee_roof", rect, wtop, 1.65, hm["roof_tin"], m["bark"], rng, gone=(), lifted=())
-        gable("homee_gable_w", x0, -1, rect, wtop, k, ridge, hm, overhang=0.5, over_x=0.4, vent=True)
-        gable("homee_gable_e", x1, 1, rect, wtop, k, ridge, hm, overhang=0.5, over_x=0.4, vent=False)
-        # Clean weathered timber entry stair leading up to the dark open doorway (every tread level & solid!)
-        sx, sz0, sz1 = x0 - 2.3, z0 + 2.32, z0 + 3.12
-        for side in (sz0 + 0.04, sz1 - 0.04):
-            tube("homee_stair_stringer", AREA, [(sx, side, FILL), (x0, side, f - 0.05)], 0.05, sm["dark_wood"], sides=4)
-        for j in range(10):
-            t = (j + 0.5) / 10
-            x = sx + (x0 - sx) * t
-            y = FILL + (f - FILL) * (j + 1) / 10
-            box("homee_stair_tread", AREA, x - 0.11, x + 0.11, sz0 + 0.02, sz1 - 0.02, y - 0.04, y, sm["deck"], edge=0.004)
-        collider("homee_stair", AREA, sx - 0.1, x0, sz0, sz1, FILL, f + 0.4, "teak")
-        # Clean, eerie grounded rural relics under the abandoned stilts (upright weathered barrel, crate, jar & stool)
+        # Heavily rusted corroded zinc gable roof with 2 torn/lifted sheets & 1 missing sheet exposing rotting rafters!
+        _eave, ridge, k = tin_roof("homee_roof", rect, wtop, 1.75, hm["roof_tin"], hm["trim"], rng,
+                                   gone=((0, 2),), lifted=((0, 1), (1, 3)), overhang=0.62, over_x=0.50)
+        gable("homee_gable_w", x0, -1, rect, wtop, k, ridge, hm, overhang=0.62, over_x=0.50, vent=True, skip=(2,))
+        gable("homee_gable_e", x1, 1, rect, wtop, k, ridge, hm, overhang=0.62, over_x=0.50, vent=False)
+        # Weathered wooden top landing porch outside doorway + full climbable Khmer wooden staircase!
+        lpx0, lpx1, lpz0, lpz1 = x0 - 1.05, x0, z0 + 2.08, z0 + 3.38
+        W.deck("homee_porch", lpx0, lpx1, lpz0, lpz1, f - 0.055, f, sm["deck"], along_x=False)
+        for zz in (lpz0 + 0.07, lpz1 - 0.07):
+            tube(f"homee_porch_post_{int(zz * 10)}", AREA, [(lpx0 + 0.08, zz, FILL - 0.25), (lpx0 + 0.08, zz, f + 0.90)],
+                 0.068, hm["stilt"], sides=8, radius_end=0.060)
+            collider("homee_porch_post", AREA, lpx0 - 0.04, lpx0 + 0.18, zz - 0.12, zz + 0.12, FILL - 0.1, f, "teak")
+        collider("homee_porch", AREA, lpx0, lpx1, lpz0, lpz1, f - 0.3, f, "teak")
+        _rustic_khmer_rail("homee_porch_rail_n", (lpx0 + 0.08, lpz0 + 0.05), (lpx1 - 0.02, lpz0 + 0.05), f, hm["plank_board"], hm["trim"])
+        _rustic_khmer_rail("homee_porch_rail_s", (lpx0 + 0.08, lpz1 - 0.05), (lpx1 - 0.02, lpz1 - 0.05), f, hm["plank_board"], hm["trim"])
+        sx, sz0, sz1 = lpx0 - 2.35, z0 + 2.26, z0 + 3.20
+        _rustic_khmer_stair("homee_stair", sx, lpx0, sz0, sz1, FILL + 0.02, f, hm["stilt"], hm["plank_board"])
+        # Eerie abandoned relics under the dark stilt shadows (ZERO water/clay jars, ZERO white chair!)
         W.model("wooden_barrels_01", x1 - 0.85, z0 + 0.85, FILL, rot=15, name="homee_barrel", height=0.85)
         collider("homee_barrel", AREA, x1 - 1.25, x1 - 0.45, z0 + 0.45, z0 + 1.25, FILL, FILL + 0.85, "teak")
         W.model("wooden_crate_02", x0 + 1.25, z1 - 0.95, FILL, rot=12, name="homee_crate", height=0.52)
-        W.put_scan("jar_plain", x0 + 0.85, z0 + 0.82, FILL, yaw=1.6, height=0.58, name="homee_jar")
-        W.model("painted_wooden_chair_01", x0 + 2.25, z1 - 1.15, FILL, rot=145, name="homee_chair", height=0.86)
-        # Subtle natural low ferns & weeds hugging the damp brick foundation (realistic natural scale!)
+        # Dense natural ferns & weeds creeping around the damp timber stilt bases!
         weeds = VN.poly_haven("weed_plant_02") + VN.poly_haven("fern_02") + VN.poly_haven("nettle_plant")
         rr = np.random.default_rng(31)
-        for j in range(22):
-            x, z = rr.uniform(x0 - 0.8, x1 + 0.6), rr.uniform(z0 - 0.6, z1 + 0.6)
-            if x0 - 2.5 < x < x0 and sz0 - 0.3 < z < sz1 + 0.3:
+        for j in range(28):
+            x, z = rr.uniform(x0 - 0.9, x1 + 0.7), rr.uniform(z0 - 0.7, z1 + 0.7)
+            if x0 - 2.5 < x < x0 and sz0 - 0.35 < z < sz1 + 0.35:
                 continue
-            o = VN.put(AREA, weeds[j % len(weeds)], x, z, lambda _a, _b: FILL, rr.uniform(0, math.tau), rr.uniform(0.42, 0.72))
+            o = VN.put(AREA, weeds[j % len(weeds)], x, z, lambda _a, _b: FILL, rr.uniform(0, math.tau), rr.uniform(0.45, 0.76))
             o.name = f"homee_weed_{j}"
     finally:
         globals()["ground"] = orig_ground

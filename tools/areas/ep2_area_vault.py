@@ -1156,13 +1156,8 @@ def understory():
         "anthurium": VN.poly_haven("anthurium_botany_01"), "calathea": VN.poly_haven("calathea_orbifolia_01"),
         "nettle": VN.poly_haven("nettle_plant"), "weed": VN.poly_haven("weed_plant_02"),
     }
-    litter = {
-        "bark": VN.poly_haven("bark_debris_01"), "branch": VN.poly_haven("dry_branches_medium_01"),
-        "root": VN.poly_haven("single_root"), "stump": VN.poly_haven("tree_stump_01") + VN.poly_haven("tree_stump_02"),
-        "log": VN.poly_haven("dead_tree_trunk"),
-    }
     VN.unify_palette()
-    counts = {"under": 0, "litter": 0, "grass": 0}
+    counts = {"under": 0, "grass": 0}
     for _ in range(14000):
         if counts["under"] >= 360:
             break
@@ -1180,18 +1175,6 @@ def understory():
         o = VN.put(AREA, src, x, z, H, rng.uniform(0, math.tau), rng.uniform(0.8, 1.4))
         o.name = f"undergrowth_{kind}_{counts['under']}"
         counts["under"] += 1
-    for _ in range(14000):
-        if counts["litter"] >= 300:
-            break
-        x, z = (rng.uniform(64, 96), rng.uniform(-20, 20)) if rng.random() < 0.35 else (rng.uniform(-36, 26), rng.uniform(-46, 22))
-        if walk_dist(x, z) > 7 or not clear_of_things(x, z, 0.3):
-            continue
-        kind = str(rng.choice(["bark", "bark", "branch", "branch", "root", "stump", "log"], p=[.25, .2, .2, .15, .1, .05, .05]))
-        if kind in ("log", "stump") and walk_dist(x, z) == 0.0:
-            kind = "bark"
-        src = litter[kind][int(rng.integers(len(litter[kind])))]
-        VN.put(AREA, src, x, z, H, rng.uniform(0, math.tau), rng.uniform(0.8, 1.3), sink=0.08 if kind in ("log", "stump") else 0.03)
-        counts["litter"] += 1
     # Grass between the stupas and round the platform, where no one has cut it since the rains.
     grass = VN.poly_haven("grass_medium_01") + VN.poly_haven("grass_medium_02")
     for _ in range(9000):

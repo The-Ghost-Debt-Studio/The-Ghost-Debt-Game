@@ -906,7 +906,13 @@ def _build_altar_and_interior(area, B, tm, m_road, W, rng):
         cylinder("temple_altar_candle", area, cx, cz, cy, cy + ch, cr, tm["wax"], verts=10)
         cylinder("temple_altar_wax_pool", area, cx, cz, cy, cy + 0.018, cr * 2.2, tm["wax"], verts=12)
 
-    # Flickering altar candle flame glow beside the north side of the Buddha (illuminating the key & mandala!)
+    # Flickering altar candle flame glow, real rising incense smoke & flickering candle flames on altar!
+    empty("incense_smoke_temple_altar", area, (-15.72, ZC, tier1 + 0.46))
+    for ci, (cx, cz, cy, ch) in enumerate((
+        (-15.74, ZC - 0.56, tier1, 0.26), (-15.74, ZC + 0.58, tier1, 0.24),
+        (-15.96, ZC - 0.78, tier2, 0.34), (-15.96, ZC + 0.78, tier2, 0.31),
+    )):
+        empty(f"candle_flame_temple_{ci}", area, (cx, cz, cy + ch + 0.015))
     empty("light_flame_temple_altar", area, (-15.52, ZC - 0.55, SANCTUM_F + 1.42), radius=7.5, intensity=2.1)
 
     # ---- INTERACTABLE 1: `interact_caretaker_key` hanging on red thread from iron hook on north sanctum pillar!
@@ -988,41 +994,15 @@ def _build_altar_and_interior(area, B, tm, m_road, W, rng):
         B.box(tm["tiles"] if k % 3 else tm["brick"], (float(rng.uniform(0.14, 0.28)), float(rng.uniform(0.10, 0.22)), 0.028),
               (0.0, 0.0, 0.0), xf=xf_s, chamfer=0.004, tile=0.4)
 
-    # Tattered monk offering bench & ceramic water jars tucked into the dark nave corners
-    W.put_scan("water_jar", -8.05, ZC + 3.45, FLOOR, 0.8, 0.68, "temple_nave_jar_0")
-    W.put_scan("jar_plain", -8.65, ZC + 3.62, FLOOR, 2.1, 0.42, "temple_nave_jar_1")
-    W.put_scan("jar_handles", -14.25, ZC + 3.55, SANCTUM_F, 1.4, 0.48, "temple_sanctum_jar")
-    collider("temple_nave_jars", area, -8.9, -7.7, ZC + 3.1, ZC + 4.0, FLOOR, FLOOR + 0.72, "stone")
-
     # Atmospheric porch & rear sanctum flame lights
     empty("light_flame_temple_porch", area, (-6.15, ZC, FLOOR + 2.55), radius=7.5, intensity=1.75)
     empty("light_flame_temple_rear", area, (X_BACK + 0.15, REAR_DOOR_Z, SANCTUM_F + 2.05), radius=5.6, intensity=1.25)
 
 
 def _build_exterior_ruins_roots_and_webs(area, B, tm, m_road, H, rng):
-    """Flanking weathered Khmer stupas, Sema boundary stones, massive Ta Prohm strangler-fig
-    roots bursting through the NW roof & walls, and Episode 1 dusty corner cobwebs."""
+    """Angkorian Sema boundary stones, massive Ta Prohm strangler-fig roots bursting through the
+    NW roof & walls, and Episode 1 dusty corner cobwebs (stupas moved to the roadside Stupa Field!)."""
     import cobwebs as CW
-    import pagoda_architecture as PA
-
-    # Two crumbling mossy Khmer stupas flanking the temple forecourt!
-    pa_m = {
-        "chalk": tm["limewash"],
-        "soot": tm["soot_plaster"],
-        "ochre": tm["mould_ochre"],
-        "plaster": tm["sandstone"],
-        "gilt": tm["gilt"],
-        "moss": m_road["moss"],
-    }
-    for k, (sx, sz, tilt_y) in enumerate(((-5.95, ZC - 5.35, 0.045), (-5.95, ZC + 5.35, -0.035))):
-        before = set(area.objects)
-        PA.stupa(area, pa_m, sx, sz, k, height=3.1)
-        gy = H(sx, sz) - 0.08
-        for o in list(area.objects):
-            if o not in before:
-                o.location.z += gy
-                o.rotation_euler.y += tilt_y
-        collider(f"temple_forecourt_stupa_{k}", area, sx - 0.78, sx + 0.78, sz - 0.78, sz + 0.78, gy, gy + 3.2, "stone")
 
     # Four weathered Angkorian `Sema` boundary leaf-stones on stepped laterite pedestals at the temple corners!
     sema_outline = [

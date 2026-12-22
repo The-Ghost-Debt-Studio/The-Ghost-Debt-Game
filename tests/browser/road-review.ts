@@ -38,8 +38,43 @@ const VIEWS: Record<string, ViewSpec> = {
     lamp: true,
   },
   road_mid: {
-    feet: pt(26.0, 0.4, 0.1),
-    target: pt(10.0, 0.0, 1.2),
+    feet: pt(48.5, 1.0, 0.1),
+    target: pt(46.0, 6.5, 1.0),
+    lamp: true,
+  },
+  spirit_checkpoint: {
+    feet: pt(15.5, 2.5, 0.1),
+    target: pt(11.0, 6.2, 1.35),
+    lamp: true,
+  },
+  stupa_field: {
+    feet: [2.2, 0.35, 3.0],
+    target: [11.5, 1.65, -4.5],
+    lamp: true,
+  },
+  fallen_block: {
+    feet: [0.0, 0.35, -1.5],
+    target: [-0.8, 0.9, -8.2],
+    lamp: true,
+  },
+  floating_check: {
+    feet: pt(65.5, -1.2, 0.2),
+    target: pt(57.5, -3.5, 1.6),
+    lamp: true,
+  },
+  milestone_209: {
+    feet: pt(97.2, -2.5, 0.1),
+    target: pt(95.0, -4.3, 0.65),
+    lamp: true,
+  },
+  neakta_shrine: {
+    feet: pt(57.5, 6.2, 0.1),
+    target: pt(57.5, 9.5, 1.35),
+    lamp: true,
+  },
+  coffin_flag: {
+    feet: pt(79.2, -3.5, 0.15),
+    target: pt(78.6, -5.6, 2.05),
     lamp: true,
   },
   offering_ext: {

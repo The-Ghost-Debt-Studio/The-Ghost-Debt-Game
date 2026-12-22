@@ -24,6 +24,7 @@ import { blendRoadGround } from "./roadGround";
 import { weldGroundSeams } from "./roadGroundSeams";
 import { roadCenterX, roadPoint } from "./roadCurve";
 import { captureRoadGrassTemplates, RoadGrass, type RoadGrassTemplates } from "./roadGrass";
+import { RoadFlamesAndSmoke } from "./roadFlamesAndSmoke";
 import { loadRoadShopHeroes } from "./roadShops";
 import { applyEp2SurfacePass } from "../ep2SurfacePass";
 import { ROAD_FLOOR, thickenUndergrowth } from "../forestUndergrowth";
@@ -66,7 +67,7 @@ const MIST: MistPocket[] = [
   },
   { x: -23, z: -18, radiusX: 10, radiusZ: 12, baseY: -0.1, height: 1.15, density: 0.54 },
   { x: -20, z: -33, radiusX: 10, radiusZ: 5, baseY: 0.02, height: 0.9, density: 0.45 },
-  { x: 14, z: 6, radiusX: 10, radiusZ: 14, baseY: 0.02, height: 0.8, density: 0.36 },
+  { x: 12.5, z: -4.5, radiusX: 11, radiusZ: 14, baseY: 0.02, height: 0.96, density: 0.54 },
 ];
 
 /** Plants whose crowns move in the wind: the scanned trees, palms, bananas and undergrowth. */
@@ -97,6 +98,7 @@ export class TempleRoad {
   readonly story: Ep2Story;
   readonly sounds: PagodaSoundscape;
   private grass!: RoadGrass;
+  private flamesAndSmoke!: RoadFlamesAndSmoke;
   private housebound = 0;
   private lampOffAdapt = 0;
   private running = false;
@@ -182,6 +184,7 @@ export class TempleRoad {
     // One ground, its road, ditches, yards and forest floor fraying into each other (roadGround.ts).
     buildRoadFarForest(g.scene, g.wind, blendRoadGround(g.scene));
     this.grass = new RoadGrass(g.scene, g.preset, g.wind, grassTemplates);
+    this.flamesAndSmoke = new RoadFlamesAndSmoke(g.scene, g.preset.name === "low");
     g.fallGuard.bounds = ROAD.bounds;
     g.camera.maxZ = 110;
     this.lights = new PagodaLights(g, this.area, MIST, { look: "village" });
@@ -413,6 +416,7 @@ export class TempleRoad {
     const feet = g.player.feet;
     const simDt = simulationStep(dt);
     this.grass.update(dt, feet.x, feet.z);
+    this.flamesAndSmoke.update(dt, g.camera.globalPosition, this.equipment.visibleFlame);
     this.lights.scare = 0;
     this.villageNightSight(dt);
     this.equipment.update(simDt);

@@ -216,24 +216,22 @@ function makeScannedGrassMaterial(
 ): PBRMaterial {
   const mat = new PBRMaterial(name, scene);
   mat.metallic = 0;
-  mat.roughness = 0.62;
+  mat.roughness = 0.56;
   mat.backFaceCulling = false;
   mat.twoSidedLighting = true;
   mat.maxSimultaneousLights = 8;
-  mat.environmentIntensity = 0.62;
-  mat.directIntensity = 1.12;
+  mat.environmentIntensity = 0.55;
+  mat.directIntensity = 1.35;
   const scan = part?.material instanceof PBRMaterial ? part.material : null;
   if (scan?.albedoTexture) {
-    mat.albedoTexture = scan.albedoTexture;
+    const tex = scan.albedoTexture.clone();
+    if (tex) tex.level = 1.12;
+    mat.albedoTexture = tex ?? scan.albedoTexture;
     mat.bumpTexture = scan.bumpTexture;
     mat.useAlphaFromAlbedoTexture = true;
     mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
-    mat.alphaCutOff = 0.42;
-    mat.albedoColor.set(
-      Math.min(1, scan.albedoColor.r * 1.24),
-      Math.min(1, scan.albedoColor.g * 1.32),
-      Math.min(1, scan.albedoColor.b * 1.18),
-    );
+    mat.alphaCutOff = 0.36;
+    mat.albedoColor.set(0.76, 0.84, 0.7);
     mat.roughness = 0.56;
   }
   new FoliageWind(mat, wind, "grass", true);
@@ -261,17 +259,19 @@ export class RoadGrass {
     templates: RoadGrassTemplates = { tall: null, low: null },
   ) {
     const low = preset.name === "low";
-    const step = low ? 0.76 : preset.name === "medium" ? 0.6 : 0.5;
+    const step = low ? 0.64 : preset.name === "medium" ? 0.5 : 0.42;
     this.range = low ? 26 : preset.name === "medium" ? 34 : 40;
     const rand = seededRandom(624801);
     const groundAt = buildGroundSampler(scene);
 
     const tallClumps: Clump[] = [];
     const lowClumps: Clump[] = [];
+    const shrineX = roadCenterX(57.5) + 9.5;
 
     const clearPad = (x: number, z: number, margin: number): boolean =>
       ROAD_PAD_OBBS.every((pad) => obbDistance(x, z, pad) >= margin) &&
       Math.hypot(x - ROAD_SPIRIT.x, z - ROAD_SPIRIT.z) >= 1.25 &&
+      Math.hypot(x - shrineX, z - 57.5) >= 0.85 &&
       !(Math.abs(z + 36.2) < 0.7 && x < -4);
 
     const pushClump = (
@@ -282,74 +282,74 @@ export class RoadGrass {
       sy: number,
       dryBias = 0,
     ) => {
-      const y = groundAt(x, z) - 0.03;
+      const y = groundAt(x, z) - 0.025;
       if (y < -0.55) return;
-      const shade = 0.78 + rand() * 0.34;
+      const shade = 0.86 + rand() * 0.32;
       const dry = rand() < 0.14 + dryBias;
       const tint: readonly [number, number, number] = dry
-        ? [shade * 1.24, shade * 1.08, shade * 0.76]
-        : [shade * 0.94, shade * 1.0, shade * 0.92];
+        ? [shade * 1.24, shade * 1.12, shade * 0.8]
+        : [shade * 0.94, shade * 1.08, shade * 0.88];
       const farTint: readonly [number, number, number] = dry
-        ? [shade * 1.45, shade * 1.25, shade * 0.92]
-        : [shade * 0.88, shade * 1.0, shade * 0.84];
+        ? [shade * 1.38, shade * 1.22, shade * 0.88]
+        : [shade * 0.88, shade * 1.1, shade * 0.82];
       bucket.push({ x, y, z, yaw: rand() * Math.PI * 2, sx, sy, tint, farTint });
     };
 
-    // 1. Thick multi-layered 2K grass along both curving shoulders, grassy ditch slopes & jungle rim
+    // 1. Lush, dense 2K grass carpet along both curving shoulders, grassy ditch slopes & jungle rim
     for (let z = -42; z <= 118; z += step) {
       const cx = roadCenterX(z);
       const onBridge = z > 37.0 && z < 43.3;
 
-      // Occasional tiny low tufts on the untrodden centre grass strip between wheel ruts
-      if (!onBridge && z > -35 && z < 108 && rand() < (low ? 0.14 : 0.24)) {
-        const x = cx + (rand() - 0.5) * 0.44;
+      // Occasional natural low creeping grass tufts along the untrodden road crown between wheel ruts
+      if (!onBridge && z > -35 && z < 108 && rand() < (low ? 0.2 : 0.32)) {
+        const x = cx + (rand() - 0.5) * 0.5;
         const gz = z + (rand() - 0.5) * step;
         const patch = Math.sin(gz * 0.29 + 1.1) * Math.cos(gz * 0.14 - 0.3);
-        if (patch > 0.05) {
-          pushClump(lowClumps, x, gz, 0.48 + rand() * 0.22, 0.44 + rand() * 0.24, 0.22);
+        if (patch > -0.05) {
+          pushClump(lowClumps, x, gz, 0.82 + rand() * 0.32, 0.52 + rand() * 0.26, 0.2);
         }
       }
 
       for (const side of [-1, 1] as const) {
-        // Dense natural ankle-height creeping grass hugging the red laterite shoulder (d = 2.86..4.15 m)
-        const innerCount = low ? 1 : 2;
+        // Dense ankle-height creeping turf carpeting the red laterite shoulder (d = 2.72..4.35 m; ~14..22 cm tall)
+        const innerCount = low ? 2 : 3;
         for (let k = 0; k < innerCount; k++) {
-          const lat = side * (2.86 + rand() * 1.32);
+          const lat = side * (2.72 + rand() * 1.65);
           const x = cx + lat;
           const gz = z + (rand() - 0.5) * step;
           const d = Math.abs(roadOffset(x, gz));
-          if (d < 2.85 || (onBridge && d < 4.9)) continue;
-          if (!clearPad(x, gz, 0.55) || pathDistance(x, gz, ROAD_PATH) < 0.95) continue;
-          const edge = Math.min(1, Math.max(0, (d - 2.85) / 1.3));
+          if (d < 2.7 || (onBridge && d < 4.9)) continue;
+          if (!clearPad(x, gz, 0.42) || pathDistance(x, gz, ROAD_PATH) < 0.9) continue;
+          const edge = Math.min(1, Math.max(0, (d - 2.7) / 1.55));
           pushClump(
             lowClumps,
             x,
             gz,
-            (0.62 + edge * 0.24) * (0.85 + rand() * 0.3),
-            (0.58 + edge * 0.32) * (0.82 + rand() * 0.34),
-            0.12,
+            (1.12 + edge * 0.36) * (0.88 + rand() * 0.26),
+            (0.74 + edge * 0.32) * (0.84 + rand() * 0.28),
+            0.1,
           );
         }
 
-        // Natural rural roadside meadow grass across bank & forest rim (d = 3.55..9.2 m; ~0.22..0.42 m tall)
-        const outerCount = low ? 2 : 3;
+        // Lush natural rural roadside meadow carpeting ditches, banks & forest rim (d = 3.45..10.4 m; ~18..34 cm tall)
+        const outerCount = low ? 2 : 4;
         for (let k = 0; k < outerCount; k++) {
-          const lat = side * (3.55 + rand() * 5.65);
+          const lat = side * (3.45 + rand() * 6.95);
           const x = cx + lat;
           const gz = z + (rand() - 0.5) * step;
           const d = Math.abs(roadOffset(x, gz));
-          if (d < 3.45 || (onBridge && d < 5.0)) continue;
-          const padMargin = d < 5.2 ? 0.65 : 0.9;
-          if (!clearPad(x, gz, padMargin) || pathDistance(x, gz, ROAD_PATH) < 1.0) continue;
-          const bank = Math.min(1, Math.max(0, (d - 3.45) / 2.4));
-          const useLow = rand() < 0.48;
+          if (d < 3.4 || (onBridge && d < 5.0)) continue;
+          const padMargin = d < 5.5 ? 0.5 : 0.72;
+          if (!clearPad(x, gz, padMargin) || pathDistance(x, gz, ROAD_PATH) < 0.95) continue;
+          const bank = Math.min(1, Math.max(0, (d - 3.4) / 2.6));
+          const useLow = rand() < 0.52;
           if (useLow) {
             pushClump(
               lowClumps,
               x,
               gz,
-              (0.7 + bank * 0.26) * (0.84 + rand() * 0.32),
-              (0.72 + bank * 0.3) * (0.82 + rand() * 0.34),
+              (1.22 + bank * 0.38) * (0.86 + rand() * 0.28),
+              (0.84 + bank * 0.3) * (0.84 + rand() * 0.3),
               0.08,
             );
           } else {
@@ -357,11 +357,34 @@ export class RoadGrass {
               tallClumps,
               x,
               gz,
-              (0.62 + bank * 0.26) * (0.84 + rand() * 0.3),
-              (0.62 + bank * 0.36) * (0.82 + rand() * 0.34),
+              (1.15 + bank * 0.36) * (0.86 + rand() * 0.28),
+              (0.74 + bank * 0.34) * (0.84 + rand() * 0.3),
               0,
             );
           }
+        }
+      }
+    }
+
+    // 4. Open hamlet yards, stilt-house edges, shrine clearing & verges between shops (strictly outside interiors!)
+    const yardStep = low ? 1.25 : 0.92;
+    for (let z = 44; z <= 104; z += yardStep) {
+      const cx = roadCenterX(z);
+      for (const side of [-1, 1] as const) {
+        for (let lat = 4.6; lat <= 16.5; lat += yardStep) {
+          const x = cx + side * (lat + (rand() - 0.5) * yardStep * 0.85);
+          const gz = z + (rand() - 0.5) * yardStep * 0.85;
+          if (!clearPad(x, gz, 0.36)) continue;
+          if (rand() > (low ? 0.48 : 0.72)) continue;
+          const useLow = rand() < 0.65;
+          pushClump(
+            useLow ? lowClumps : tallClumps,
+            x,
+            gz,
+            1.15 + rand() * 0.42,
+            useLow ? 0.76 + rand() * 0.32 : 0.68 + rand() * 0.34,
+            0.08,
+          );
         }
       }
     }
@@ -395,12 +418,13 @@ export class RoadGrass {
 
     const farMat = new PBRMaterial("M_ep2_road_grass_far", scene);
     farMat.metallic = 0;
-    farMat.roughness = 0.62;
+    farMat.roughness = 0.58;
+    farMat.albedoColor.set(0.14, 0.2, 0.12);
     farMat.backFaceCulling = false;
     farMat.twoSidedLighting = true;
     farMat.maxSimultaneousLights = 8;
-    farMat.environmentIntensity = 0.45;
-    farMat.directIntensity = 1.0;
+    farMat.environmentIntensity = 0.42;
+    farMat.directIntensity = 1.05;
     new FoliageWind(farMat, wind, "grass", true);
     this.materials.push(farMat);
 

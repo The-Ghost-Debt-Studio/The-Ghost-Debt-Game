@@ -102,9 +102,14 @@ def mats():
     M2["net"] = plain("M_ep2_road_mosquito_net", (0.62, 0.62, 0.58), rough=0.9, alpha=0.32)
     M2["net"].surface_render_method = "BLENDED"
     M2["altar_bulb"] = plain("M_ep2_road_altar_bulb", (0.6, 0.22, 0.05), rough=0.35, emission=(1.0, 0.45, 0.12), strength=3.4)
-    for key, file in [("mines", "sign_danger_mines.jpg"), ("milestone", "milestone_face.jpg"),
+    for key, file in [("milestone", "milestone_face.jpg"),
                       ("beer", "sign_drink_beer.jpg"), ("land", "sign_land_for_sale.jpg")]:
         M2[key] = image_material("M_ep2_road_real_" + key, os.path.join(REAL, file), rough=0.72)
+    M2["milestone_stone"] = library_material("mossy_sandstone", "M_ep2_road_milestone_stone", tile=0.75, tint=(0.66, 0.64, 0.58))
+    M2["shrine_stone"] = library_material("mossy_sandstone", "M_ep2_road_shrine_stone", tile=0.65, tint=(0.56, 0.54, 0.48))
+    M2["shrine_tile"] = library_material("clay_roof_tiles_02", "M_ep2_road_shrine_tile", tile=0.85, tint=(0.54, 0.28, 0.18))
+    M2["shrine_wood"] = library_material("dark_wood", "M_ep2_road_shrine_wood", tile=0.75, tint=(0.46, 0.34, 0.24))
+    M2["shrine_planks"] = library_material("old_planks_02", "M_ep2_road_shrine_planks", tile=0.70, tint=(0.52, 0.40, 0.30))
 
 
 def _transform_new(before, pivot_xy, target_xy, yaw):
@@ -223,89 +228,258 @@ def hammock(name, a, b, sag, mat, width=0.7):
 
 
 def neakta_banyan():
-    """The spirit banyan on the east curved shoulder at z 57.5."""
+    """Hyper-detailed, realistic, bug-free rural Cambodian `អ្នកតា` (Neak Ta) Banyan Spirit Shrine
+    at z=57.5 beside the ancient strangler fig:
+      - Pleated woven saffron & aged-white ritual cloth sashes wrapped organically around the banyan trunk
+      - Tiered mossy sandstone plinth supporting 4 carved dark-teak corner pillars with lotus brackets & railing
+      - Steep-pitched overlapping clay-tiled Cambodian gable roof with exposed rafters, carved bargeboards & Naga finials
+      - Sculpted natural rounded mossy spirit boulder (`neakta_stone`) draped in woven saffron ritual cloth
+      - Sculpted hammered-bronze temple incense censer with ash bed & 7 red-footed sticks + embers,
+        dipped beeswax votive candles with curved wicks & wax pools, real 3D marigold & white jasmine garlands,
+        and a carved wooden offering dish with folded banana leaf & sacred pink lotus buds (ZERO scattered jars!).
+    """
+    import ep2_shop_dressers as ESD
+    from shop_goods import T as T_shop, Kit
+
     bx, bz = SHRINE_TREE
     g = H(bx, bz)
-    for k, (h, r) in enumerate(((1.1, 0.88), (1.35, 0.85))):
-        cylinder(f"banyan_band_{k}", AREA, bx, bz, g + h - 0.09, g + h + 0.09, r,
-                 M2["band_yellow"] if k == 0 else M2["band_white"], verts=22)
+    # 1. Organic pleated woven ritual cloth sashes wrapped around the ancient banyan trunk
+    for k, (h_off, r_b, mat_b) in enumerate(((1.12, 0.89, M2["band_yellow"]), (1.36, 0.86, M2["band_white"]))):
+        bm_s = bmesh.new()
+        n_ang, n_z = 28, 4
+        rings = []
+        for iz in range(n_z + 1):
+            vz = iz / n_z
+            zz = g + h_off - 0.085 + vz * 0.17
+            ring = []
+            for ia in range(n_ang):
+                a = ia * math.tau / n_ang
+                pleat = 0.018 * math.sin(a * 7.0 + iz * 1.4 + k * 2.1) + 0.012 * math.cos(vz * math.pi)
+                rr = r_b + pleat
+                ring.append(bm_s.verts.new((bx + math.cos(a) * rr, bz + math.sin(a) * rr, zz)))
+            rings.append(ring)
+        for iz in range(n_z):
+            for ia in range(n_ang):
+                ian = (ia + 1) % n_ang
+                bm_s.faces.new([rings[iz][ia], rings[iz][ian], rings[iz + 1][ian], rings[iz + 1][ia]])
+        bmesh.ops.recalc_face_normals(bm_s, faces=bm_s.faces)
+        me_s = bpy.data.meshes.new(f"banyan_band_{k}")
+        bm_s.to_mesh(me_s)
+        bm_s.free()
+        mat_b.use_backface_culling = False
+        me_s.materials.append(mat_b)
+        o_s = bpy.data.objects.new(f"banyan_band_{k}", me_s)
+        AREA.objects.link(o_s)
+        world_uvs(o_s)
+
+    # 2. Grounded carved rural Cambodian `អ្នកតា` Spirit Shrine facing the curving road (-X)
     sx, sz = road_point(57.5, 9.5)
+    syaw = road_yaw(57.5)
     gs = H(sx, sz)
-    p = gs + 1.02
-    for dx, dz in ((-0.28, -0.26), (0.28, -0.26), (-0.28, 0.26), (0.28, 0.26)):
-        box("neakta_post", AREA, sx + dx - 0.03, sx + dx + 0.03, sz + dz - 0.03, sz + dz + 0.03, gs - 0.25, p + 0.65, m["teak"], edge=0.003)
-    box("neakta_deck", AREA, sx - 0.34, sx + 0.34, sz - 0.32, sz + 0.32, p - 0.04, p, m["planks"], edge=0.004)
-    box("neakta_back", AREA, sx + 0.28, sx + 0.31, sz - 0.3, sz + 0.3, p, p + 0.65, m["planks"], edge=0.003)
-    for s in (-1, 1):
-        box("neakta_side", AREA, sx - 0.3, sx + 0.3, sz + s * 0.29 - 0.015, sz + s * 0.29 + 0.015, p, p + 0.55, m["planks"], edge=0.002)
-    tin_slope("neakta_roof", (sx - 0.42, p + 0.62), (sx + 0.42, p + 0.82), sz - 0.42, sz + 0.42, M2["galv"], m["teak"], rafters=3)
-    box("neakta_stone", AREA, sx - 0.07, sx + 0.1, sz - 0.08, sz + 0.08, p, p + 0.24, m["concrete"], edge=0.03)
-    cylinder("neakta_stone_cloth", AREA, sx + 0.01, sz, p + 0.07, p + 0.17, 0.095, M2["band_yellow"], verts=14)
-    W.model("brass_pot_01", sx - 0.12, sz, p, 0, name="neakta_burner", height=0.09)
-    cylinder("neakta_burner_ash", AREA, sx - 0.12, sz, p + 0.045, p + 0.072, 0.036, m["concrete"], verts=12)
-    for k in range(5):
-        a = k * 1.25
-        tube("neakta_incense", AREA, [(sx - 0.12 + 0.008 * math.cos(a), sz + 0.008 * math.sin(a), p + 0.055),
-                                      (sx - 0.12 + 0.022 * math.cos(a), sz + 0.022 * math.sin(a), p + 0.23)], 0.002, m["incense"], sides=4)
-    for k, dz in enumerate((-0.18, 0.18)):
-        cylinder(f"neakta_candle_{k}", AREA, sx - 0.16, sz + dz, p, p + 0.14, 0.011, m["beeswax"], verts=10)
-    empty("light_flame_neakta", AREA, (sx - 0.18, sz, p + 0.18), radius=4.2, intensity=1.15)
-    for k, (dx, dz, yaw) in enumerate(((-0.55, -0.5, 0.3), (-0.45, 0.55, 1.4), (0.5, 0.6, 2.2))):
-        W.put_scan("jar_plain", sx + dx, sz + dz, H(sx + dx, sz + dz), yaw, 0.26, f"neakta_jar_{k}")
-    collider("neakta_shrine", AREA, sx - 0.42, sx + 0.42, sz - 0.42, sz + 0.42, gs - 0.1, p + 0.85, "teak")
+    before = set(AREA.objects)
+    p = gs + 1.06
+
+    # Stepped mossy sandstone foundation plinth sunk deeply into terrain (zero floating!)
+    box("neakta_plinth_0", AREA, sx - 0.56, sx + 0.56, sz - 0.54, sz + 0.54, gs - 0.35, gs + 0.14, M2["shrine_stone"], edge=0.014)
+    box("neakta_plinth_1", AREA, sx - 0.46, sx + 0.46, sz - 0.44, sz + 0.44, gs + 0.14, gs + 0.28, M2["shrine_stone"], edge=0.012)
+    # Four chamfered dark-teak stilt pillars with carved collar mouldings & lower tie cross-braces
+    for dx, dz in ((-0.35, -0.33), (0.35, -0.33), (-0.35, 0.33), (0.35, 0.33)):
+        box("neakta_post", AREA, sx + dx - 0.042, sx + dx + 0.042, sz + dz - 0.042, sz + dz + 0.042,
+            gs + 0.24, p + 0.82, M2["shrine_wood"], edge=0.006)
+        box("neakta_post_cap", AREA, sx + dx - 0.058, sx + dx + 0.058, sz + dz - 0.058, sz + dz + 0.058,
+            gs + 0.26, gs + 0.33, M2["shrine_stone"], edge=0.006)
+        # Angled carved wooden lotus eaves brackets at pillar tops
+        tube("neakta_brace", AREA, [(sx + dx, sz + dz, p + 0.60), (sx + dx * 0.65, sz + dz * 0.65, p + 0.80)],
+             0.020, M2["shrine_wood"], sides=6)
+    # Cross-beams under floor deck & solid bevelled timber altar platform with carved edge moulding
+    for dz in (-0.33, 0.33):
+        box("neakta_girder", AREA, sx - 0.42, sx + 0.42, sz + dz - 0.032, sz + dz + 0.032, p - 0.12, p - 0.04, M2["shrine_wood"], edge=0.005)
+        box("neakta_tie_low", AREA, sx - 0.36, sx + 0.36, sz + dz - 0.025, sz + dz + 0.025, gs + 0.56, gs + 0.62, M2["shrine_wood"], edge=0.004)
+    for dx in (-0.35, 0.35):
+        box("neakta_tie_low_x", AREA, sx + dx - 0.025, sx + dx + 0.025, sz - 0.34, sz + 0.34, gs + 0.56, gs + 0.62, M2["shrine_wood"], edge=0.004)
+    box("neakta_deck", AREA, sx - 0.46, sx + 0.46, sz - 0.44, sz + 0.44, p - 0.045, p, M2["shrine_planks"], edge=0.006)
+    # Carved back altar screen & low wooden side lattice balustrades (open front facing road!)
+    box("neakta_back_wall", AREA, sx + 0.34, sx + 0.39, sz - 0.35, sz + 0.35, p, p + 0.78, M2["shrine_planks"], edge=0.005)
+    for sgn in (-1, 1):
+        box("neakta_side_rail", AREA, sx - 0.34, sx + 0.36, sz + sgn * 0.34 - 0.02, sz + sgn * 0.34 + 0.02,
+            p + 0.24, p + 0.28, M2["shrine_wood"], edge=0.004)
+        for bx_p in (-0.22, -0.06, 0.10, 0.24):
+            box("neakta_baluster", AREA, sx + bx_p - 0.015, sx + bx_p + 0.015, sz + sgn * 0.34 - 0.015, sz + sgn * 0.34 + 0.015,
+                p, p + 0.25, M2["shrine_wood"], edge=0.003)
+
+    # 3. Authentic steep-pitched Cambodian clay-tiled gable roof with exposed rafters, carved bargeboards & Naga finials!
+    eave_z = p + 0.78
+    ridge_z = p + 1.24
+    half_y = 0.58
+    xa, xb = sx - 0.58, sx + 0.58
+    for sgn in (-1, 1):
+        # Overlapping stepped roof tile slopes
+        n_rows = 5
+        for ri in range(n_rows):
+            t0, t1 = ri / n_rows, (ri + 1) / n_rows
+            ya = sz + sgn * half_y * (1.0 - t0)
+            yb = sz + sgn * half_y * (1.0 - t1)
+            za = eave_z + (ridge_z - eave_z) * t0
+            zb = eave_z + (ridge_z - eave_z) * t1
+            mid_y, mid_z = (ya + yb) * 0.5, (za + zb) * 0.5
+            ang = math.atan2(zb - za, yb - ya)
+            seg_len = math.hypot(yb - ya, zb - za) + 0.03
+            tile_b = box(f"neakta_tile_{sgn}_{ri}", AREA, -0.58, 0.58, -seg_len * 0.5, seg_len * 0.5, -0.018, 0.018,
+                         M2["shrine_tile"], edge=0.004)
+            # Bake roof-slope transform directly into mesh vertices at (sx, mid_y, mid_z) so it stays 100% locked onto the shrine!
+            tile_b.data.transform(Matrix.Translation((sx, mid_y, mid_z + 0.012)) @ Matrix.Rotation(ang, 4, "X"))
+            tile_b.data.update()
+        # Exposed wooden rafters underneath
+        for rx in (sx - 0.42, sx - 0.14, sx + 0.14, sx + 0.42):
+            tube("neakta_rafter", AREA, [(rx, sz + sgn * half_y, eave_z - 0.02), (rx, sz, ridge_z - 0.02)],
+                 0.020, M2["shrine_wood"], sides=4)
+    # Terracotta ridge beam + carved dark-wood Khmer gable pediments & sweeping Naga roof finials (`ជហ្វា`)!
+    tube("neakta_ridge", AREA, [(xa - 0.02, sz, ridge_z + 0.03), (xb + 0.02, sz, ridge_z + 0.03)],
+         0.042, M2["shrine_tile"], sides=10)
+    for gx, g_out in ((xa, -1), (xb, 1)):
+        # Triangular carved timber pediment panel closing the gable peak
+        bm_g = bmesh.new()
+        v0 = bm_g.verts.new((gx, sz - 0.44, eave_z + 0.02))
+        v1 = bm_g.verts.new((gx, sz + 0.44, eave_z + 0.02))
+        v2 = bm_g.verts.new((gx, sz, ridge_z))
+        bm_g.faces.new([v0, v1, v2] if g_out < 0 else [v1, v0, v2])
+        me_g = bpy.data.meshes.new("neakta_gable")
+        bm_g.to_mesh(me_g)
+        bm_g.free()
+        M2["shrine_wood"].use_backface_culling = False
+        me_g.materials.append(M2["shrine_wood"])
+        og = bpy.data.objects.new("neakta_gable", me_g)
+        AREA.objects.link(og)
+        world_uvs(og)
+        # Carved curved Khmer gable bargeboards & upturned horn finial (`ជហ្វា`)!
+        for sgn in (-1, 1):
+            tube("neakta_barge", AREA,
+                 [(gx, sz + sgn * (half_y + 0.06), eave_z - 0.02),
+                  (gx, sz + sgn * (half_y + 0.02), eave_z + 0.04),
+                  (gx, sz, ridge_z + 0.04)],
+                 0.024, M2["shrine_wood"], sides=6)
+        tube("neakta_chofa", AREA,
+             [(gx, sz, ridge_z + 0.01), (gx + g_out * 0.02, sz, ridge_z + 0.16), (gx + g_out * 0.07, sz, ridge_z + 0.28)],
+             0.024, M2["shrine_wood"], sides=6, radius_end=0.005)
+
+    # 4. Sculpted natural mossy rounded Neak Ta spirit boulder (NOT a square box!) + pleated saffron cloth sash!
+    bm_st = bmesh.new()
+    bmesh.ops.create_icosphere(bm_st, subdivisions=3, radius=0.115)
+    for v in bm_st.verts:
+        nx, ny, nz = v.co.x / 0.115, v.co.y / 0.115, v.co.z / 0.115
+        bumps = 1.0 + 0.12 * math.sin(nx * 5.2 + ny * 3.7) + 0.08 * math.cos(nz * 6.1 - nx * 2.9)
+        v.co.x *= 0.88 * bumps
+        v.co.y *= 1.04 * bumps
+        v.co.z = (v.co.z * 1.48 + 0.135) * bumps
+        if v.co.z < 0.0:
+            v.co.z = 0.0
+        v.co += Vector((sx + 0.10, sz, p))
+    me_st = bpy.data.meshes.new("neakta_stone")
+    bm_st.to_mesh(me_st)
+    bm_st.free()
+    me_st.materials.append(M2["shrine_stone"])
+    o_st = bpy.data.objects.new("neakta_stone", me_st)
+    AREA.objects.link(o_st)
+    world_uvs(o_st)
+
+    # 5. Bespoke PBR shrine offerings built with our Episode 2 hyper-detail dresser kit:
+    #    - Sculpted hammered-bronze temple censer with ash bed & 7 red-footed incense sticks + glowing embers
+    #    - Dipped beeswax votive candles with curved dark wicks & melted wax drip bases
+    #    - Real 3D alpha-cutout marigold & white jasmine garlands draped across front eaves & stone waist!
+    #    - Carved wooden offering tray with folded dark-emerald banana leaf & 2 sculpted sacred pink lotus buds!
+    K_sh = Kit(dict(W.SM))
+    ESD._ensure_ep2_mats(K_sh)
+    # Pleated saffron cloth band wrapped around the Neak Ta spirit stone
+    ESD._uv_lathe(K_sh["pbr_robe_saffron"],
+                  [(0.108, p + 0.055), (0.118, p + 0.095), (0.112, p + 0.145), (0.102, p + 0.175)],
+                  T_shop(sx + 0.10, sz, 0.0), segs=18, u_repeats=2.0, cap_bottom=False)
+    # Hammered-bronze temple incense censer in front of spirit stone
+    ESD._bronze_censer_filled(K_sh, T_shop(sx - 0.14, sz, p), s=0.72)
+    # Pair of dipped beeswax votive candles in wax pools flanking the censer
+    for cy_c, ch_c in ((-0.20, 0.155), (0.20, 0.135)):
+        ESD._uv_lathe(K_sh["pbr_beeswax_dipped"],
+                      [(0.0, p), (0.026, p), (0.022, p + 0.012), (0.012, p + 0.016), (0.0, p + 0.016)],
+                      T_shop(sx - 0.16, sz + cy_c, 0.0), segs=12)
+        ESD._tapered_candle(K_sh, T_shop(sx - 0.16, sz + cy_c, p + 0.010), r=0.011, h=ch_c, mat_key="pbr_beeswax_dipped")
+    # Carved hardwood offering tray with folded banana leaf & 2 sculpted sacred pink lotus buds on south deck
+    ESD._wooden_tray(K_sh, T_shop(sx + 0.06, sz + 0.22, p, yaw=0.12), w=0.18, d=0.16, h=0.022)
+    ESD._lotus_flower_head(K_sh, T_shop(sx + 0.04, sz + 0.20, p + 0.036, yaw=0.35, tilt=(0.0, 1.18)), state="bud", scale=0.68)
+    ESD._lotus_flower_head(K_sh, T_shop(sx + 0.08, sz + 0.24, p + 0.038, yaw=-0.25, tilt=(0.0, 1.24)), state="bud", scale=0.64)
+    # Real 3D marigold & white jasmine garlands draped across front shrine eave & stone base!
+    ESD._marigold_garland(K_sh, (sx - 0.44, sz - 0.40, p + 0.74), (sx - 0.44, sz + 0.40, p + 0.74), sag=0.11, n_seg=12)
+    for gk in range(8):
+        ga = gk * math.tau / 8.0
+        Bm = T_shop(sx + 0.10 + math.cos(ga) * 0.118, sz + math.sin(ga) * 0.118, p + 0.045, yaw=ga) @ Matrix.Rotation(1.1, 4, "Y")
+        if gk % 2 == 0:
+            ESD._marigold_bloom_3d(K_sh, Bm, radius=0.024, variant=gk, with_leaf=(gk % 4 == 0))
+        else:
+            ESD._jasmine_cluster_3d(K_sh, Bm, radius=0.020)
+    K_sh.emit(AREA, "neakta_shrine_props", Matrix.Identity(4))
+
+    # Real rising incense smoke at the bronze censer sticks + flickering candle flames on BOTH beeswax candles!
+    empty("incense_smoke_neakta", AREA, (sx - 0.14, sz, p + 0.245))
+    empty("candle_flame_neakta_0", AREA, (sx - 0.16, sz - 0.20, p + 0.010 + 0.155 + 0.014))
+    empty("candle_flame_neakta_1", AREA, (sx - 0.16, sz + 0.20, p + 0.010 + 0.135 + 0.014))
+    empty("light_flame_neakta", AREA, (sx - 0.22, sz, p + 0.26), radius=4.6, intensity=1.25)
+    collider("neakta_shrine", AREA, sx - 0.56, sx + 0.56, sz - 0.54, sz + 0.54, gs - 0.2, p + 1.25, "stone")
+    _transform_new(before, (sx, sz), (sx, sz), syaw)
 
 
 def roadside_signs():
-    """Real Cambodian roadside artifacts along the curving road: minefield warning stakes,
-    kilometre stone 209 (with upright unmirrored UVs!), and a Land-for-Sale board."""
-    # Minefield warning on east curved shoulder (z 47.5)
-    mx0, mz0 = MINES
-    myaw0 = road_yaw(mz0)
-    before = set(AREA.objects)
-    for k in range(5):
-        px, pz = mx0 + k * 0.2, mz0 - 1.2 + k * 0.72
-        g = H(px, pz) - 0.15
-        box(f"mine_stake_{k}", AREA, px - 0.028, px + 0.028, pz - 0.028, pz + 0.028, g, g + 1.05,
-            M2["stake_red"] if k % 2 == 0 else m["teak"], edge=0.004)
-        box(f"mine_stake_top_{k}", AREA, px - 0.03, px + 0.03, pz - 0.03, pz + 0.03, g + 0.82, g + 1.06, M2["stake_red"], edge=0.003)
-    for k in range(4):
-        p0 = (mx0 + k * 0.2, mz0 - 1.2 + k * 0.72, H(mx0 + k * 0.2, mz0 - 1.2 + k * 0.72) + 0.72)
-        p1 = (mx0 + (k + 1) * 0.2, mz0 - 1.2 + (k + 1) * 0.72, H(mx0 + (k + 1) * 0.2, mz0 - 1.2 + (k + 1) * 0.72) + 0.72)
-        mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2 - 0.09)
-        tube(f"mine_tape_{k}", AREA, [p0, mid, p1], 0.012, M2["tape_red"], sides=4)
-    g = H(mx0, mz0)
-    box("mine_sign_back", AREA, mx0 - 0.015, mx0 + 0.015, mz0 - 0.19, mz0 + 0.19, g + 0.62, g + 1.04, m["iron"], edge=0.003)
-    picture("mine_sign_face", "x", mx0 - 0.017, mz0, g + 0.63, 0.36, 0.40, M2["mines"], facing=-1)
-    _transform_new(before, (mx0, mz0), (mx0, mz0), myaw0)
-
-    # Kilometre milestone 209 on west curved shoulder near spawn (z 95.0) — upright unmirrored UVs!
+    """Real Cambodian roadside artifacts along the curving road: authentic solid weathered 1990s
+    concrete kilometre stone 209 (zero hollow shell!), and a Land-for-Sale board (red mine sign removed)."""
+    # Solid weathered 1990s Cambodian concrete kilometre stone 209 on west curved shoulder near spawn (z 95.0)
     mx, mz = MILESTONE
     myaw = road_yaw(mz)
     before = set(AREA.objects)
     g = H(mx, mz) - 0.06
-    mw, mh = 0.48, 0.62
-    box("milestone_plinth", AREA, mx - 0.34, mx + 0.34, mz - 0.2, mz + 0.2, g - 0.1, g + 0.1, m["concrete"], edge=0.015)
-    outline = []
+    mw, mh, md = 0.46, 0.64, 0.22
+    # Stepped mossy concrete plinth foundation sunk solidly into ground
+    box("milestone_plinth", AREA, mx - 0.34, mx + 0.34, mz - 0.21, mz + 0.21, g - 0.18, g + 0.10, M2["milestone_stone"], edge=0.018)
+    # 100% SOLID, closed, outward-normal bevelled arched concrete monolith!
     rect_h = mh - mw / 2
-    for k in range(13):
-        a = math.pi * k / 12
-        outline.append((mx + math.cos(a) * mw / 2, g + 0.1 + rect_h + math.sin(a) * mw / 2))
-    outline = [(mx + mw / 2, g + 0.1)] + outline + [(mx - mw / 2, g + 0.1)]
-    zf, zb = mz + 0.11, mz - 0.11
-    prism("milestone_body", [(px, zb, py) for px, py in outline], [(px, zf - 0.004, py) for px, py in outline],
-          M2["milestone_paint"])
-    verts = [(px, zf, py) for px, py in outline]
-    # Reader faces north (-Z) in Babylon left-handed space -> reader's right is -X, so u=0 at +X and u=1 at -X?
-    # Live browser inspection proved `(1 - (px - ...))` mirrored 209 -> e0S; `(px - (mx - mw/2))/mw` reads 209 cleanly!
-    uvs_v = [((px - (mx - mw / 2)) / mw, (py - (g + 0.1)) / mh) for px, py in outline]
-    face = mesh_object("milestone_face", AREA, verts, [tuple(range(len(verts)))], M2["milestone"])
-    layer = face.data.uv_layers.new(name="UVMap")
-    poly = face.data.polygons[0]
-    for li, vi in zip(poly.loop_indices, poly.vertices):
-        layer.data[li].uv = uvs_v[vi]
-    if poly.normal.y < 0:
-        face.data.flip_normals()
-    collider("milestone", AREA, mx - 0.34, mx + 0.34, mz - 0.2, mz + 0.2, g - 0.1, g + 0.1 + mh, "stone")
+    outline = []
+    for k in range(15):
+        a = math.pi * k / 14
+        outline.append((mx + math.cos(a) * mw / 2, g + 0.10 + rect_h + math.sin(a) * mw / 2))
+    outline = [(mx + mw / 2, g + 0.10)] + outline + [(mx - mw / 2, g + 0.10)]
+    zf, zb = mz + md * 0.5, mz - md * 0.5
+    bm_m = bmesh.new()
+    n_o = len(outline)
+    back_vs = [bm_m.verts.new((px, zb, py)) for px, py in outline]
+    front_vs = [bm_m.verts.new((px, zf, py)) for px, py in outline]
+    bm_m.faces.new(list(reversed(back_vs)))
+    bm_m.faces.new(front_vs)
+    for i in range(n_o):
+        j = (i + 1) % n_o
+        bm_m.faces.new([back_vs[i], back_vs[j], front_vs[j], front_vs[i]])
+    bmesh.ops.recalc_face_normals(bm_m, faces=bm_m.faces)
+    bmesh.ops.bevel(bm_m, geom=list(bm_m.edges), offset=0.014, segments=2, affect="EDGES", clamp_overlap=True)
+    me_m = bpy.data.meshes.new("milestone_body")
+    bm_m.to_mesh(me_m)
+    bm_m.free()
+    me_m.materials.append(M2["milestone_stone"])
+    o_m = bpy.data.objects.new("milestone_body", me_m)
+    AREA.objects.link(o_m)
+    world_uvs(o_m)
+
+    # Flush front & back weathered 1990s painted concrete face plates strictly hugging the solid monolith (2mm proud, ZERO gap!)
+    for side_tag, y_face, flip_u in (("front", zf + 0.002, False), ("back", zb - 0.002, True)):
+        f_verts = [(px, y_face, py) for px, py in outline]
+        f_uvs = [
+            ((1.0 - (px - (mx - mw / 2)) / mw) if flip_u else ((px - (mx - mw / 2)) / mw),
+             (py - (g + 0.10)) / mh)
+            for px, py in outline
+        ]
+        face = mesh_object(f"milestone_face_{side_tag}", AREA, f_verts, [tuple(range(len(f_verts)))], M2["milestone"])
+        layer = face.data.uv_layers.new(name="UVMap")
+        poly = face.data.polygons[0]
+        for li, vi in zip(poly.loop_indices, poly.vertices):
+            layer.data[li].uv = f_uvs[vi]
+        want_y = 1.0 if side_tag == "front" else -1.0
+        if poly.normal.y * want_y < 0:
+            face.data.flip_normals()
+    collider("milestone", AREA, mx - 0.34, mx + 0.34, mz - 0.22, mz + 0.22, g - 0.15, g + 0.12 + mh, "stone")
     _transform_new(before, (mx, mz), (mx, mz), myaw)
 
     # Land-for-sale board on empty lot between abandoned house & Neak Ta banyan
@@ -336,9 +510,9 @@ def service_wires(shop_drops, custom_drops, home_e_xy):
         a = pin(end[1])
         span = (Vector(end) - a).length
         W.sag_wire(f"service_wire_{name}", tuple(a), end, 0.25 + 0.03 * span, W.SM["wire"], r=0.006)
-    # Abandoned house's cut line hanging from the pole into the weeds
+    # Abandoned house's cut line hanging from the pole into the weeds (off to north corner, clear of stairs!)
     a = tuple(pin(home_e_xy[1]))
-    cx, cz = road_point(home_e_xy[1], 7.4)
+    cx, cz = road_point(home_e_xy[1] - 3.0, 8.2)
     mid = (cx - 0.8, cz + 0.4, 2.2)
     end = (cx, cz, H(cx, cz) - 0.01)
     tube("service_wire_cut", AREA, [a, mid, end], 0.006, W.SM["wire"], sides=5)

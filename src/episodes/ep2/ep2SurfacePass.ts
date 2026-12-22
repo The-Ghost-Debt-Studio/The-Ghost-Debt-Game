@@ -35,18 +35,18 @@ import {
 
 /** Left as they are: what is not a solid surface, the ground and plants' leaf cards (scans that hold up), labels and printed faces, the branded bottles, Sora's own hands and things. Tree bark & stumps pass through to get crisp close-up wood/bark micro-detail. */
 const AS_IS =
-  /^(ep2_road_brand_|ep2_vault_brand_|ep2real_|M_ep2_brand_|M_ep2_painted_|M_ep2_ritual_packs|M_ep2_shop_pbr_|M_ep2_road_(floor|road|ditch|yard|ground_blend)$|sora_|chea_|M_held_letter|M_sketchbook|pagoda_moon|vault_moonbeam)|puddle|pond_surface|pond_scum|_void$|_wick$|flame|glow|bulb|glass|water|M_ep2_bottle|Pret_hair|funeral_photo$|yantra|sign_face|label|_lbl_|grass|dandelion|celandine|leaves|leaf_|fern|moss|litter|ground|earth|_mud|soil|_path$|vault_yard|vault_floor$|_tea$|vault_egg|rice|buddha_reclining_baked|_skin$|lotus_(petal|calyx|stem)|foliage|flora_.*(leaf|leaves|frond|needle|vine|petal|flower|branch_card|foliage|canopy)/i;
+  /^(ep2_road_brand_|ep2_vault_brand_|ep2real_|M_ep2_brand_|M_ep2_painted_|M_ep2_ritual_packs|M_ep2_shop_pbr_|M_ep2_road_real_|M_ep2_road_(floor|road|ditch|yard|ground_blend)$|sora_|chea_|M_held_letter|M_sketchbook|pagoda_moon|vault_moonbeam)|puddle|pond_surface|pond_scum|_void$|_wick$|flame|glow|bulb|glass|water|M_ep2_bottle|Pret_hair|funeral_photo$|yantra|sign_face|label|_lbl_|grass|dandelion|celandine|leaves|leaf_|fern|moss|litter|ground|earth|_mud|soil|_path$|vault_yard|vault_floor$|_tea$|vault_egg|rice|buddha_reclining_baked|_skin$|lotus_(petal|calyx|stem)|foliage|flora_.*(leaf|leaves|frond|needle|vine|petal|flower|branch_card|foliage|canopy)/i;
 
 /** Episode 2's own names: what each is made of, ahead of Episode 1's rules (the first that matches). */
 const MADE_OF: readonly [RegExp, Kind][] = [
   [/lacquer|porcelain|bucket_yellow/i, "glaze"],
   [/silver|gilt$|_galv$|_burner$|coffin_gold|joss_gold|joss_silver|temple_gilt/i, "metal"],
   [
-    /^stupa_|_stone$|^Finial_Mats|^stone_\d+$|^M_ep2_(stone|carved|column|chalk|plaster|soot|termite|tiles|sala_tiles|terracotta|red$|gate_|vault_(plaster|tiles|clay|memory$|ash)|temple_(laterite|sandstone|limewash|brick|floor|tiles))|^M_ep2_road_(render|dado|laterite|plaster_warm)|^M_ep2_(shop|home)_.*(stucco|plaster|brick|tile|plinth|footing|sandstone)|colonial_(plinth|terracotta)/i,
+    /^stupa_|_stone$|^Finial_Mats|^stone_\d+$|^M_ep2_(stone|carved|column|chalk|plaster|soot|termite|tiles|sala_tiles|terracotta|red$|gate_|vault_(plaster|tiles|clay|memory$|ash)|temple_(laterite|sandstone|limewash|brick|floor|tiles))|^M_ep2_road_(render|dado|laterite|plaster_warm|shrine_tile)|^M_ep2_(shop|home)_.*(stucco|plaster|brick|tile|plinth|footing|sandstone)|colonial_(plinth|terracotta)/i,
     "stone",
   ],
   [
-    /^M_ep2_(bark|post|boards|teak|monk_seat|sala_timber|memory_teak|vault_(teak|bark|floorboards|shutter)|temple_(soot_teak|roots))|^M_memory_teak|^M_ep2_(shop|home)_.*(planks|posts|shutter|deck|timber|valance|boards|wood)|road_(pole|bark|coffin_(pine|white|wood)|coil_brown|incense_stick)|colonial_(trim|shutter|weatherboard|room_boards)|dead_tree_trunk|tree_stump|root_cluster|^M_flora_.*(bark|trunk|stem|wood|root)/i,
+    /^M_ep2_(bark|post|boards|teak|monk_seat|sala_timber|memory_teak|vault_(teak|bark|floorboards|shutter)|temple_(soot_teak|roots))|^M_memory_teak|^M_ep2_(shop|home)_.*(planks|posts|shutter|deck|timber|valance|boards|wood|stilt|bamboo)|road_(pole|bark|coffin_(pine|white|wood)|coil_brown|incense_stick|shrine_wood|shrine_planks)|colonial_(trim|shutter|weatherboard|room_boards)|dead_tree_trunk|tree_stump|root_cluster|^M_flora_.*(bark|trunk|stem|wood|root)/i,
     "wood",
   ],
   [
@@ -236,6 +236,15 @@ function retouch(materials: ReadonlyMap<PBRMaterial, readonly AbstractMesh[]>): 
 export function applyEp2SurfacePass(scene: Scene, container: AssetContainer): number {
   const materials = materialsOf(container);
   const retouched = retouch(materials);
+  // Balance baked 2K roadside grass materials for moody night-lit tropical tones (not glowing!).
+  for (const material of materials.keys()) {
+    if (!/^M_flora_grass_/i.test(material.name)) continue;
+    material.albedoColor.set(0.76, 0.84, 0.7);
+    if (material.albedoTexture) material.albedoTexture.level = 1.12;
+    material.directIntensity = 1.35;
+    material.environmentIntensity = 0.55;
+    material.roughness = 0.56;
+  }
   const dressed = dressWithDetail(
     scene,
     materials,

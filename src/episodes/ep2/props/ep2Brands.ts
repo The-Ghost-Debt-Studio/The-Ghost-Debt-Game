@@ -29,11 +29,18 @@ export function applyRealBrands(scene: Scene, materials: readonly Material[]): n
   for (const material of materials) {
     if (!(material instanceof PBRMaterial)) continue;
     if (material.name === "M_ep2_road_real_milestone") {
-      if (material.albedoTexture instanceof Texture) {
-        material.albedoTexture.uScale = -1;
-        material.albedoTexture.uOffset = 1;
-        material.albedoTexture.wrapU = Texture.WRAP_ADDRESSMODE;
-      }
+      const bc = new Texture(`${baseUrl}milestone_1990s_bc.webp`, scene, false, false);
+      bc.wrapU = bc.wrapV = Texture.CLAMP_ADDRESSMODE;
+      bc.anisotropicFilteringLevel = 8;
+      const nm = new Texture(`${baseUrl}milestone_1990s_n.webp`, scene, false, false);
+      nm.wrapU = nm.wrapV = Texture.CLAMP_ADDRESSMODE;
+      nm.anisotropicFilteringLevel = 4;
+      material.albedoTexture = bc;
+      material.bumpTexture = nm;
+      material.bumpTexture.level = 1.05;
+      material.albedoColor.set(0.92, 0.9, 0.86);
+      material.roughness = 0.88;
+      material.metallic = 0.0;
       n++;
       continue;
     }

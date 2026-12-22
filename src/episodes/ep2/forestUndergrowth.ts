@@ -300,11 +300,11 @@ export const ROAD_FLOOR: UndergrowthPlan = {
   keepClear: (x, z) =>
     Math.abs(roadOffset(x, z)) >= 4.7 &&
     pathDistance(x, z, ROAD_PATH) >= 1.35 &&
-    ROAD_PAD_OBBS.every((pad) => obbDistance(x, z, pad) >= 1.5) &&
+    ROAD_PAD_OBBS.every((pad) => obbDistance(x, z, pad) >= 2.4) &&
     Math.hypot(x - ROAD_SPIRIT.x, z - ROAD_SPIRIT.z) >= 1.4 &&
     !(Math.abs(z + 36.2) < 0.8 && x < -4),
   perPlant: 1.25,
-  perLitter: 0.4,
+  perLitter: 0,
   seed: 6203,
 };
 

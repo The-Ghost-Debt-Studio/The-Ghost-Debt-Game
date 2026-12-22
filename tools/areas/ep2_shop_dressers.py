@@ -185,6 +185,15 @@ def _ensure_ep2_mats(K):
     c_mat = bpy.data.materials.get("M_ep2_road_croc_flag")
     if c_mat is None:
         c_mat = image_material("M_ep2_road_croc_flag", os.path.join(ep1_tex, "T_ep1_flag_crocodile_old_BC.png"), rough=0.88)
+        c_mat.use_backface_culling = False
+        nt = c_mat.node_tree
+        bsdf = nt.nodes.get("Principled BSDF")
+        tex_node = next((nd for nd in nt.nodes if nd.type == "TEX_IMAGE"), None)
+        if bsdf and tex_node:
+            rnd = nt.nodes.new("ShaderNodeMath")
+            rnd.operation = "ROUND"
+            nt.links.new(tex_node.outputs["Alpha"], rnd.inputs[0])
+            nt.links.new(rnd.outputs[0], bsdf.inputs["Alpha"])
     K.G["croc_flag"] = c_mat
 
     # Use brand-new Khmer Meru folk painting for Coffin Shop workshop (ZERO Episode 1 Mara banner reuse!)
@@ -2131,11 +2140,13 @@ def dress_coffin(K, coll, idx, sp, rng, light):
     _bamboo_wreath_easel(K, T(ex, ey, ZV, yaw=eyaw))
     _botanical_funeral_wreath(K, T(ex, ey, ZV + 1.04, yaw=eyaw) @ T(0.055, 0.0, 0.0, tilt=(0.0, -0.14)))
 
-    # 2. Pair of authentic white Khmer crocodile funeral flags (`ទង់ក្រពើ`) hung cleanly under eaves
-    for fi, fy in enumerate((-hw + 0.50, hw - 0.50)):
-        G.cylm(K["bamboo_easel"], T(0, 0, 0), (1.58, fy - 0.22, 2.34), (1.58, fy + 0.22, 2.34), 0.014, segs=8)
-        G.cylm(K["thread_red"], T(0, 0, 0), (1.58, fy, 2.50), (1.58, fy, 2.34), 0.004, segs=5)
-        _crocodile_flag(coll, M_shop, f"vroad_goods_{idx}_croc_flag_{fi}", (1.58, fy, 2.33), K.G)
+    # 2. Pair of authentic white Khmer crocodile funeral flags (`ទង់ក្រពើ`) hung cleanly OUTSIDE the eave posts & knee braces!
+    for fi, fy in enumerate((-hw + 0.90, hw - 0.90)):
+        # Small projecting dark-teak eave bracket arm + crossbar clear of corner posts & diagonal braces (x=1.74 > 1.60!)
+        G.boxm(K["shop_dark_wood"], T(1.66, fy, 2.40), (0, 0, 0), (0.20, 0.032, 0.032), bevel=0.003)
+        G.cylm(K["bamboo_easel"], T(0, 0, 0), (1.74, fy - 0.21, 2.30), (1.74, fy + 0.21, 2.30), 0.013, segs=8)
+        G.cylm(K["thread_red"], T(0, 0, 0), (1.74, fy, 2.40), (1.74, fy, 2.30), 0.0035, segs=5)
+        _crocodile_flag(coll, M_shop, f"vroad_goods_{idx}_croc_flag_{fi}", (1.74, fy, 2.29), K.G)
 
     # 3. North veranda reception corner: brand-new painted chair + antique pedestal stand + lantern!
     _place_ph(coll, M_shop, "painted_wooden_chair_01", 1200, (0.94, -2.08, ZV), yaw=math.pi * 0.5 + 0.28, target_h=0.88,
@@ -2150,10 +2161,16 @@ def dress_coffin(K, coll, idx, sp, rng, light):
     cx_n, cy_n = -1.62, -1.48
     _teak_trestles(K, cx_n, cy_n, ZI, h=0.54)
     _khmer_rosewood_coffin(K, T(cx_n, cy_n, ZI + 0.58), lid_ajar=True)
-    # Tall antique pedestal beside north coffin holding sculpted hammered-bronze incense burner!
+    # Tall antique pedestal beside north coffin holding sculpted hammered-bronze incense burner + vigil candles!
     _, st0_sz = _place_ph(coll, M_shop, "side_table_tall_01", 1400, (-0.98, -0.78, ZI), yaw=0.25, target_h=0.58,
                           name=f"vroad_goods_{idx}_ph_burner_stand")
-    _bronze_censer_filled(K, T(-0.98, -0.78, ZI + st0_sz[2]), s=1.05)
+    c_top = ZI + st0_sz[2]
+    _bronze_censer_filled(K, T(-0.98, -0.78, c_top), s=1.05)
+    _anchor(coll, M_shop, f"incense_smoke_shop_{idx}_coffin", (-0.98, -0.78, c_top + 0.34))
+    for ci, (cy_c, ch_c) in enumerate(((-0.93, 0.17), (-0.63, 0.15))):
+        _tapered_candle(K, T(-0.98, cy_c, c_top), r=0.012, h=ch_c, mat_key="pbr_beeswax_dipped")
+        _anchor(coll, M_shop, f"candle_flame_shop_{idx}_coffin_{ci}", (-0.98, cy_c, c_top + ch_c + 0.012))
+    light(f"candle_shop_{idx}_coffin_vigil", (-0.98, -0.78, c_top + 0.30), 0.95, (1.0, 0.68, 0.32))
 
     # 2. South showroom bay: Sculpted Khmer Ivory & Gold Royal Cremation Coffin with gilt pagoda spires!
     cx_s, cy_s = -1.72, 1.88
@@ -2277,10 +2294,8 @@ def dress_coffin(K, coll, idx, sp, rng, light):
               name=f"vroad_goods_{idx}_ph_annex_box")
     _place_ph(coll, M_shop, "flathead_screwdriver", 900, (-0.66, ay0 + 0.52, ZI + ab_sz[2]), yaw=0.4,
               rot_xy=(0.0, math.pi * 0.5), scale=1.0, name=f"vroad_goods_{idx}_ph_annex_drv")
-    # Carved spare coffin lid leaning neatly against back wall + wooden ladder flat against back wall (ZERO collisions!)
+    # Carved spare coffin lid leaning neatly against back wall + stacked supply crates (ladder removed cleanly!)
     _carved_coffin_lid(K, T(-4.30, -hw - 0.64, ZI + 0.94, yaw=0.04, tilt=(0.0, -0.14)))
-    _place_ph(coll, M_shop, "wooden_ladder_02", 1400, (-4.32, -hw - 1.56, ZI), yaw=math.pi * 0.5, scale=0.86,
-              name=f"vroad_goods_{idx}_ph_ladder")
     _, ac_sz = _place_ph(coll, M_shop, "wooden_crate_02", 1400, (-2.12, ay0 + 0.52, ZI), yaw=0.06, scale=0.80,
                          name=f"vroad_goods_{idx}_ph_acrate0")
     _place_ph(coll, M_shop, "wooden_crate_01", 1200, (-2.12, ay0 + 0.52, ZI + ac_sz[2]), yaw=-0.08, scale=0.78,
@@ -2348,6 +2363,11 @@ def dress_incense(K, coll, idx, sp, rng, light):
     _joss_paper_stack(K, T(0.94, 2.04, bz, yaw=0.12))
     _joss_paper_stack(K, T(0.94, 2.04, bz + 0.079, yaw=-0.08))
     _bronze_censer_filled(K, T(0.94, 2.34, bz), s=0.92)
+    _anchor(coll, M_shop, f"incense_smoke_shop_{idx}_incense_ver", (0.94, 2.34, bz + 0.30))
+    for ci, (cy_c, ch_c) in enumerate(((2.18, 0.15), (2.48, 0.13))):
+        _tapered_candle(K, T(0.84, cy_c, bz), r=0.011, h=ch_c, mat_key="pbr_beeswax_dipped")
+        _anchor(coll, M_shop, f"candle_flame_shop_{idx}_incense_ver_{ci}", (0.84, cy_c, bz + ch_c + 0.012))
+    light(f"candle_shop_{idx}_incense_ver", (0.90, 2.34, bz + 0.26), 0.90, (1.0, 0.68, 0.32))
 
     # 3. Veranda floor: proper 0.26m tall woven rattan incense canister holding 5 upright bundles cleanly inside!
     _rattan_incense_canister(K, T(0.44, 2.62, ZV), r=0.115, h=0.26)
@@ -2396,6 +2416,11 @@ def dress_incense(K, coll, idx, sp, rng, light):
     # Generously spaced period-authentic rural Cambodian items on top:
     _shop_ledger(K, T(-1.08, 1.78, ZI + top, yaw=0.12))
     _bronze_censer_filled(K, T(-1.10, 2.34, ZI + top), s=1.02)
+    _anchor(coll, M_shop, f"incense_smoke_shop_{idx}_incense_ctr", (-1.10, 2.34, ZI + top + 0.33))
+    for ci, (cx_c, cy_c, ch_c) in enumerate(((-1.12, 2.16, 0.17), (-1.26, 2.34, 0.14))):
+        _tapered_candle(K, T(cx_c, cy_c, ZI + top), r=0.011, h=ch_c, mat_key="pbr_beeswax_dipped")
+        _anchor(coll, M_shop, f"candle_flame_shop_{idx}_incense_ctr_{ci}", (cx_c, cy_c, ZI + top + ch_c + 0.012))
+    light(f"candle_shop_{idx}_incense_ctr", (-1.12, 2.28, ZI + top + 0.30), 0.95, (1.0, 0.68, 0.32))
     # Tall antique pedestal beside counter holding tall dipped candle bundle & painted wooden chair behind counter!
     _, ip_sz = _place_ph(coll, M_shop, "side_table_tall_01", 1400, (-0.54, 2.66, ZI), yaw=0.2, target_h=0.66,
                          name=f"vroad_goods_{idx}_ph_pot_stand")
@@ -2440,11 +2465,14 @@ def dress_incense(K, coll, idx, sp, rng, light):
     rtz = ZI + rt_sz[2]
     # Clustered beeswax & crimson temple pillar candles grouped naturally on carved rosewood curing tray
     _wooden_tray(K, T(-6.68, 1.66, rtz, yaw=0.06), w=0.34, d=0.30, h=0.032)
-    for ox, oy, ch, mk in (
+    for ci, (ox, oy, ch, mk) in enumerate((
         (-0.055, -0.055, 0.34, "pbr_beeswax_dipped"), (0.045, -0.045, 0.30, "pbr_wax_crimson"),
         (-0.045, 0.055, 0.38, "pbr_beeswax_dipped"), (0.055, 0.048, 0.32, "pbr_beeswax_dipped"),
-    ):
+    )):
         _tapered_candle(K, T(-6.68 + ox, 1.66 + oy, rtz + 0.016), r=0.026, h=ch, mat_key=mk)
+        if ci < 2:
+            _anchor(coll, M_shop, f"candle_flame_shop_{idx}_incense_rear_{ci}", (-6.68 + ox, 1.66 + oy, rtz + 0.016 + ch + 0.016))
+    light(f"candle_shop_{idx}_incense_rear", (-6.68, 1.66, rtz + 0.42), 0.90, (1.0, 0.68, 0.32))
     _candle_bundle(K, T(-6.68, 2.04, rtz), r=0.010, h=0.26, mat_key="pbr_beeswax_dipped")
     _candle_bundle(K, T(-6.54, 2.04, rtz), r=0.010, h=0.25, mat_key="pbr_wax_crimson")
     _joss_paper_stack(K, T(-6.68, 2.38, rtz, yaw=0.05))
@@ -2521,6 +2549,11 @@ def dress_offering(K, coll, idx, sp, rng, light):
     _khmer_baisey_cone(K, T(0.80, -1.80, tz, yaw=-0.35), s=0.94)
     # Minimal tasteful traditional food plates anchor (only 3 small fruit/betel/rice-cake dishes!)
     _anchor(coll, M_shop, "ep2_hero_offering_food", (1.14, -2.02, tz), local_yaw=0.05)
+    # Lit offering beeswax candles beside the veranda Baisey cones
+    for ci, (cy_c, ch_c) in enumerate(((-1.76, 0.145), (-2.26, 0.13))):
+        _tapered_candle(K, T(1.06, cy_c, tz), r=0.010, h=ch_c, mat_key="pbr_beeswax_dipped")
+        _anchor(coll, M_shop, f"candle_flame_shop_{idx}_offering_ver_{ci}", (1.06, cy_c, tz + ch_c + 0.012))
+    light(f"candle_shop_{idx}_offering_ver", (1.02, -2.02, tz + 0.26), 0.85, (1.0, 0.68, 0.32))
 
     # 2. South veranda brand-new `WoodenTable_03` displaying hand-woven `pbr_rattan` merit baskets + Baisey!
     _, t2_sz = _place_ph(coll, M_shop, "WoodenTable_03", 2000, (0.94, 1.84, ZV), yaw=math.pi * 0.5, scale=0.90,
@@ -2582,6 +2615,13 @@ def dress_offering(K, coll, idx, sp, rng, light):
     top, _ = F.counter(K, T(-1.40, 1.84, ZI), w=1.60, d=0.58, h=0.90, glass_top=False)
     _shop_ledger(K, T(-1.08, 1.78, ZI + top, yaw=0.14))
     _monk_alms_bowl(K, T(-1.10, 2.34, ZI + top))
+    # Burning bronze incense censer & lit dipped offering candles on north end of counter!
+    _bronze_censer_filled(K, T(-1.12, 1.38, ZI + top), s=0.92)
+    _anchor(coll, M_shop, f"incense_smoke_shop_{idx}_offering_ctr", (-1.12, 1.38, ZI + top + 0.30))
+    for ci, (cx_c, cy_c, ch_c) in enumerate(((-1.12, 1.22, 0.155), (-1.26, 1.38, 0.135))):
+        _tapered_candle(K, T(cx_c, cy_c, ZI + top), r=0.011, h=ch_c, mat_key="pbr_beeswax_dipped")
+        _anchor(coll, M_shop, f"candle_flame_shop_{idx}_offering_ctr_{ci}", (cx_c, cy_c, ZI + top + ch_c + 0.012))
+    light(f"candle_shop_{idx}_offering_ctr", (-1.14, 1.34, ZI + top + 0.28), 0.95, (1.0, 0.68, 0.32))
     _place_ph(coll, M_shop, "painted_wooden_chair_01", 1200, (-1.96, 1.78, ZI), yaw=math.pi * 0.5 - 0.25, target_h=0.88,
               name=f"vroad_goods_{idx}_ph_chair")
 

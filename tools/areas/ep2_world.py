@@ -386,11 +386,6 @@ def under_house(x0, x1, z0, z1, g, rng):
         tube("kitchen_firewood", AREA, [(-15.65, zc, yc), (-14.75, zc + a * 0.04, yc)], 0.045,
              m["bark"], sides=7)
     collider("kitchen_firewood", AREA, -15.7, -14.7, 0.3, 1.2, g, g + 0.3, "teak")
-    # Water jars at the foot of the stair, a dipper on one lid.
-    for k, (x, z, h) in enumerate([(-11.55, -3.3, 0.78), (-12.25, -3.35, 0.62), (-11.75, 2.45, 0.7)]):
-        put_scan("water_jar", x, z, g, rng.uniform(0, 6), h, f"house_water_jar_{k}")
-        collider(f"house_water_jar_{k}", AREA, x - 0.3, x + 0.3, z - 0.3, z + 0.3, g, g + h, "stone")
-    put_scan("jar_plain", -14.6, -3.2, g, 0.3, 0.46, "house_jar")
     for k, (x, z, yaw) in enumerate([(-15.25, -2.6, 0.2), (-14.75, -2.75, -0.5)]):
         put_scan("rice_sack", x, z, g, yaw, 0.5, f"house_rice_sack_{k}")
     collider("house_rice_sacks", AREA, -15.6, -14.4, -3.15, -2.25, g, g + 0.55, "dirt")
