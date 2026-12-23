@@ -6,6 +6,7 @@ import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import type { Game } from "@/core/Game";
 import { loadArea, type Area } from "@/core/areaLoader";
+import { applyStudioDetailPass } from "./StudioDetailPass";
 import { refineStudioIncense } from "./StudioIncense";
 import { replaceVintageOilLampsInContainer } from "../shared/KeroseneTableLamp";
 import { meshesOf } from "@/systems/interaction/Interaction";
@@ -208,6 +209,7 @@ export class Prologue {
     const game = this.game;
     this.area = await loadArea(game.scene, "ep1", "ep1_area_studio", {
       beforeBatch: (container) => {
+        applyStudioDetailPass(game.scene, container);
         refineStudioIncense(game.scene, container);
         replaceVintageOilLampsInContainer(game.scene, container, 8);
       },

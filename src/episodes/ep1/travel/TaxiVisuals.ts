@@ -88,6 +88,7 @@ import { TaxiScarecrows, taxiScarecrowRoom } from "./taxiScarecrows";
 import { buildTaxiVillageShops, isVillageShopNode, roadsideReach } from "./taxiVillageShops";
 import { TaxiTallGrass } from "./TaxiTallGrass";
 import { ageTaxiCabin } from "./taxiCabinWear";
+import { applyTaxiCabinDetailPass } from "./TaxiCabinDetailPass";
 import { buildTaxiKhmerProps, type TaxiKhmerPropsResult } from "./TaxiKhmerProps";
 import { enhanceTaxiMaterials, installMonsoonNightEnvironment } from "../shared/NightLookCraft";
 
@@ -572,15 +573,20 @@ export class TaxiVisuals {
       if (!(material instanceof PBRMaterial)) continue;
       if (FOLIAGE_IN_THE_LAMPS.test(material.name)) {
         if (material.name.startsWith("M_flora_") || material.name.startsWith("M_ep1_flora_")) {
-          // ep1-refine scanned forest_tree_gn, banana_clump, and sugar_palm materials:
-          // preserve their deep wet tropical green and bark palette, never washing out in headlamps!
+          // ep1-refine scanned forest_tree_gn, banana_clump, sugar_palm & grass_clump materials:
+          // preserve deep wet tropical green and bark palette, never washing out in headlamps!
+          const isGrass = /grass/i.test(material.name);
           const isLeaf = foliageKind(material.name) !== "bark";
           material.albedoColor.multiplyInPlace(
-            isLeaf ? new Color3(0.58, 0.7, 0.5) : new Color3(0.54, 0.5, 0.46),
+            isGrass
+              ? new Color3(0.26, 0.34, 0.2)
+              : isLeaf
+                ? new Color3(0.58, 0.7, 0.5)
+                : new Color3(0.54, 0.5, 0.46),
           );
-          material.directIntensity = isLeaf ? 0.68 : 0.56;
-          material.roughness = isLeaf ? 0.42 : 0.68;
-          material.specularIntensity = isLeaf ? 0.28 : 0.16;
+          material.directIntensity = isGrass ? 0.3 : isLeaf ? 0.68 : 0.56;
+          material.roughness = isGrass ? 0.78 : isLeaf ? 0.42 : 0.68;
+          material.specularIntensity = isGrass ? 0.1 : isLeaf ? 0.28 : 0.16;
           if (material.transparencyMode === PBRMaterial.PBRMATERIAL_ALPHABLEND)
             material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
         } else if (material.name.startsWith("M_paddy_rice_")) {
@@ -1148,7 +1154,7 @@ export class TaxiVisuals {
     dials.diffuseTexture = this.dialTexture;
     dials.emissiveTexture = this.dialTexture;
     dials.useAlphaFromDiffuseTexture = true;
-    dials.emissiveColor.set(0.45, 0.36, 0.2);
+    dials.emissiveColor.set(0.32, 0.25, 0.14);
     dials.disableLighting = true;
     dials.specularColor = Color3.Black();
     this.dials = dials;
@@ -1488,6 +1494,7 @@ export class TaxiVisuals {
       return tex;
     };
     cabin.addAllToScene();
+    applyTaxiCabinDetailPass(scene, cabin);
     for (const material of cabin.materials) {
       if (!(material instanceof PBRMaterial)) continue;
       if (material.name === "M_taxi_dashboard_walnut") {
@@ -1528,14 +1535,14 @@ export class TaxiVisuals {
           material.roughness = 0.62;
           material.specularIntensity = 0.16;
         } else if (material.name === "M_taxi_driver_skin") {
-          // Living weathered Khmer skin: baked roughness drives matte cheeks, humid T-zone,
-          // soft lips, completely matte hair/brows (0.94), and moist wet eyes (0.08).
-          // Keep clearCoat OFF so matte hair & hairline never pick up a plastic/wax halo!
+          // Real 3D photoscanned human head + anatomical neck + ScanHand hands gripping the wheel:
+          // natural humid satin skin, wet eyes (0.06), matte hair (0.90), subtle SSS, zero plastic gloss.
           material.roughness = 1;
-          material.specularIntensity = 0.24;
-          material.subSurface.translucencyIntensity = 0.14;
-          material.subSurface.tintColor = new Color3(0.76, 0.34, 0.24);
-          if (material.bumpTexture) material.bumpTexture.level = 0.55;
+          material.specularIntensity = 0.28;
+          material.environmentIntensity = 0.65;
+          material.subSurface.translucencyIntensity = 0.16;
+          material.subSurface.tintColor = new Color3(0.8, 0.36, 0.24);
+          if (material.bumpTexture) material.bumpTexture.level = 0.56;
           material.enableSpecularAntiAliasing = true;
           material.clearCoat.isEnabled = false;
         } else {
@@ -1545,22 +1552,37 @@ export class TaxiVisuals {
         material.metallic = 0;
       }
       if (material.name === "M_taxi_driver_cloth") {
-        // Smooth pressed cotton poplin shirt, wool cap, and drill trousers: silky natural drape
-        // with fine woven cotton grain up close (zero gritty plaster relief!).
+        // Fine-woven 1930s Cambodian cotton/linen work shirt & khaki drill trousers (crisp, never chunky knit).
         material.metallic = 0;
         material.roughness = 1;
-        material.specularIntensity = 0.04;
+        material.specularIntensity = 0.08;
         material.sheen.isEnabled = true;
-        material.sheen.intensity = 0.14;
-        material.sheen.roughness = 0.72;
-        material.sheen.color.set(0.88, 0.85, 0.79);
+        material.sheen.intensity = 0.11;
+        material.sheen.roughness = 0.68;
+        material.sheen.color.set(0.88, 0.85, 0.78);
         material.detailMap.isEnabled = true;
-        material.detailMap.texture = clothWeave(92, true);
-        material.detailMap.diffuseBlendLevel = 0.03;
-        material.detailMap.bumpLevel = 0.08;
-        material.detailMap.roughnessBlendLevel = 0.06;
+        material.detailMap.texture = clothWeave(96, true);
+        material.detailMap.diffuseBlendLevel = 0.08;
+        material.detailMap.bumpLevel = 0.14;
+        material.detailMap.roughnessBlendLevel = 0.1;
         material.enableSpecularAntiAliasing = true;
-        if (material.bumpTexture) material.bumpTexture.level = 0.36;
+        if (material.bumpTexture) material.bumpTexture.level = 0.42;
+      } else if (material.name === "M_taxi_driver_cap") {
+        // Real 3D photoscanned 1930s dark charcoal-umber wool flat cap with subtle wool sheen.
+        material.metallic = 0;
+        material.roughness = 1;
+        material.specularIntensity = 0.06;
+        material.sheen.isEnabled = true;
+        material.sheen.intensity = 0.26;
+        material.sheen.roughness = 0.78;
+        material.sheen.color.set(0.76, 0.73, 0.68);
+        material.detailMap.isEnabled = true;
+        material.detailMap.texture = clothWeave(64, false);
+        material.detailMap.diffuseBlendLevel = 0.08;
+        material.detailMap.bumpLevel = 0.18;
+        material.detailMap.roughnessBlendLevel = 0.14;
+        material.enableSpecularAntiAliasing = true;
+        if (material.bumpTexture) material.bumpTexture.level = 0.62;
       } else if (material.name === "M_taxi_driver_leather") {
         // His belt and tall boots: old polished leather, duller in the creases (baked).
         material.metallic = 0;
@@ -2292,62 +2314,125 @@ export class TaxiVisuals {
     c.scale(sx, sy);
     const r = 74;
     const needle = (cx: number, a: number, length: number) => {
-      c.strokeStyle = "#1a120a";
-      c.lineWidth = 4;
+      // Soft drop shadow behind tapered black-steel Jaeger pointer
+      c.save();
+      c.strokeStyle = "rgba(18, 12, 6, 0.42)";
+      c.lineWidth = 4.2;
       c.beginPath();
-      c.moveTo(cx - Math.cos(a) * 12, 128 - Math.sin(a) * 12);
-      c.lineTo(cx + Math.cos(a) * length, 128 + Math.sin(a) * length);
+      c.moveTo(cx - Math.cos(a) * 14 + 1.5, 128 - Math.sin(a) * 14 + 2);
+      c.lineTo(cx + Math.cos(a) * length + 1.5, 128 + Math.sin(a) * length + 2);
       c.stroke();
+      c.fillStyle = "#140e08";
+      const px = -Math.sin(a),
+        py = Math.cos(a);
+      c.beginPath();
+      c.moveTo(cx - Math.cos(a) * 14 + px * 3.2, 128 - Math.sin(a) * 14 + py * 3.2);
+      c.lineTo(cx - Math.cos(a) * 14 - px * 3.2, 128 - Math.sin(a) * 14 - py * 3.2);
+      c.lineTo(cx + Math.cos(a) * length - px * 0.9, 128 + Math.sin(a) * length - py * 0.9);
+      c.lineTo(cx + Math.cos(a) * length + px * 0.9, 128 + Math.sin(a) * length + py * 0.9);
+      c.closePath();
+      c.fill();
+      c.restore();
     };
     for (const [i, u] of DIALS.entries()) {
       const cx = u * 1024;
-      // Nickel bezel, then the aged ivory face.
-      c.fillStyle = "#4b4740";
+      // Aged gunmetal inner bezel ring + recessed dark shadow lip
+      c.fillStyle = "#2b2822";
       c.beginPath();
       c.arc(cx, 128, r + 6, 0, Math.PI * 2);
       c.fill();
-      const face = c.createRadialGradient(cx - 18, 110, 8, cx, 128, r);
-      face.addColorStop(0, "#cdbf9a");
-      face.addColorStop(1, "#8f7f5c");
+      // Tea-stained aged 1933 Citroën Jaeger parchment-ivory dial with warm vignette
+      const face = c.createRadialGradient(cx - 14, 112, 6, cx, 128, r);
+      face.addColorStop(0, "#b8a67c");
+      face.addColorStop(0.68, "#94815b");
+      face.addColorStop(0.92, "#6c5b3d");
+      face.addColorStop(1, "#3c311f");
       c.fillStyle = face;
       c.beginPath();
       c.arc(cx, 128, r, 0, Math.PI * 2);
       c.fill();
-      c.strokeStyle = "#2a2116";
-      c.fillStyle = "#2a2116";
-      c.lineWidth = 2;
+      // Concentric Art Deco outer & inner calibration track rings
+      c.strokeStyle = "#20170e";
+      c.lineWidth = 2.2;
+      c.beginPath();
+      c.arc(cx, 128, r - 4, 0, Math.PI * 2);
+      c.stroke();
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.arc(cx, 128, r - 15, 0, Math.PI * 2);
+      c.stroke();
+
+      c.strokeStyle = "#1c130b";
+      c.fillStyle = "#1c130b";
       c.textAlign = "center";
       c.textBaseline = "middle";
-      const ticks = i === 4 ? 12 : 10;
+      const ticks = i === 4 ? 12 : 20;
       for (let k = 0; k <= ticks; k++) {
-        const a = i === 4 ? (k / 12) * Math.PI * 2 : Math.PI * 0.75 + (k / ticks) * Math.PI * 1.5,
-          inner = r - (k % 2 === 0 ? 14 : 8);
+        const a = i === 4 ? (k / 12) * Math.PI * 2 : Math.PI * 0.75 + (k / ticks) * Math.PI * 1.5;
+        const major = i === 4 ? k % 3 === 0 : k % 4 === 0;
+        const mid = i !== 4 && k % 2 === 0;
+        const inner = r - (major ? 16 : mid ? 12 : 8);
+        c.lineWidth = major ? 2.6 : 1.4;
         c.beginPath();
-        c.moveTo(cx + Math.cos(a) * (r - 3), 128 + Math.sin(a) * (r - 3));
+        c.moveTo(cx + Math.cos(a) * (r - 4), 128 + Math.sin(a) * (r - 4));
         c.lineTo(cx + Math.cos(a) * inner, 128 + Math.sin(a) * inner);
         c.stroke();
       }
-      c.font = "15px Georgia";
-      const label = ["ESSENCE", "AMPÈRES", "km/h", "HUILE", ""][i];
-      if (label) c.fillText(label, cx, 128 + r * 0.45);
+      // Authentic 1933 Citroën French dial typography + JAEGER micro-brand
+      c.font = "bold 12px Georgia";
+      const label = ["ESSENCE", "AMPÈRES", "km/h", "HUILE", "JAEGER"][i];
+      if (label) c.fillText(label, cx, 128 + r * (i === 4 ? 0.36 : 0.46));
+      c.font = "9px Georgia";
+      c.fillStyle = "rgba(32, 22, 12, 0.72)";
+      if (i !== 4) c.fillText("JAEGER", cx, 128 - r * 0.32);
+      c.fillStyle = "#1c130b";
+
       if (i === 2) {
-        c.font = "13px Georgia";
+        c.font = "bold 13px Georgia";
         for (let k = 0; k <= 10; k += 2) {
           const a = Math.PI * 0.75 + (k / 10) * Math.PI * 1.5;
-          c.fillText(String(k * 10), cx + Math.cos(a) * (r - 26), 128 + Math.sin(a) * (r - 26));
+          c.fillText(String(k * 10), cx + Math.cos(a) * (r - 27), 128 + Math.sin(a) * (r - 27));
         }
+        // Subtle odometer roller window inside speedometer face
+        c.fillStyle = "#1b1813";
+        c.fillRect(cx - 20, 128 + 14, 40, 12);
+        c.fillStyle = "#c8bea2";
+        c.font = "9px monospace";
+        c.fillText("48291", cx, 128 + 20);
         continue;
       }
-      const value = i === 0 ? 0.31 : i === 1 ? 0.56 : i === 3 ? 0.42 : 0;
       if (i === 4) {
-        // The clock stopped long ago at twenty past eight, as the studio's did.
-        needle(cx, -Math.PI / 2 + (8.33 / 12) * Math.PI * 2, r * 0.48);
-        needle(cx, -Math.PI / 2 + (20 / 60) * Math.PI * 2, r * 0.72);
-      } else needle(cx, Math.PI * 0.75 + Math.min(1, value) * Math.PI * 1.5, r - 16);
-      c.fillStyle = "#1a120a";
+        // Roman/Arabic quarter numerals on clock stopped at 8:20
+        c.font = "bold 12px Georgia";
+        for (const [num, hr] of [
+          ["12", 0],
+          ["3", 3],
+          ["6", 6],
+          ["9", 9],
+        ] as const) {
+          const a = -Math.PI / 2 + (hr / 12) * Math.PI * 2;
+          c.fillText(num, cx + Math.cos(a) * (r - 25), 128 + Math.sin(a) * (r - 25));
+        }
+        needle(cx, -Math.PI / 2 + (8.33 / 12) * Math.PI * 2, r * 0.46);
+        needle(cx, -Math.PI / 2 + (20 / 60) * Math.PI * 2, r * 0.68);
+      } else {
+        const value = i === 0 ? 0.31 : i === 1 ? 0.56 : 0.42;
+        needle(cx, Math.PI * 0.75 + Math.min(1, value) * Math.PI * 1.5, r - 17);
+      }
+      // Turned brass center pivot cap
+      const cap = c.createRadialGradient(cx - 2, 126, 1, cx, 128, 7);
+      cap.addColorStop(0, "#b69554");
+      cap.addColorStop(1, "#332614");
+      c.fillStyle = cap;
       c.beginPath();
-      c.arc(cx, 128, 6, 0, Math.PI * 2);
+      c.arc(cx, 128, 6.5, 0, Math.PI * 2);
       c.fill();
+      // Subtle curved crystal glare crescent across upper-left quadrant
+      c.strokeStyle = "rgba(255, 246, 224, 0.14)";
+      c.lineWidth = 4;
+      c.beginPath();
+      c.arc(cx, 128, r - 8, Math.PI * 1.08, Math.PI * 1.48);
+      c.stroke();
     }
     c.restore();
     return canvas;

@@ -561,6 +561,53 @@ export const VILLAGE_BRAND_IDS = [
   "sd_glaze",
   "sd_paper",
   "sd_skin",
+  // Studio interior detail PBR sets (tools/build-studio-detail-textures.mjs)
+  "st_blotter_bc",
+  "st_blotter_n",
+  "st_blotter_r",
+  "st_runner_rug_bc",
+  "st_runner_rug_n",
+  "st_runner_rug_r",
+  "st_dado_paint_bc",
+  "st_dado_paint_n",
+  "st_dado_paint_r",
+  "st_ebonite_bc",
+  "st_ebonite_n",
+  "st_ebonite_r",
+  "st_soap_ivory_bc",
+  "st_soap_ivory_n",
+  "st_soap_ivory_r",
+  "st_thermos_red_bc",
+  "st_thermos_red_n",
+  "st_thermos_red_r",
+  "st_green_glass_bc",
+  "st_green_glass_n",
+  "st_green_glass_r",
+  "st_verdigris_bc",
+  "st_verdigris_n",
+  "st_verdigris_r",
+  // Taxi cabin automotive interior PBR sets (tools/build-taxi-cabin-textures.mjs)
+  "tc_wrinkle_enamel_bc",
+  "tc_wrinkle_enamel_n",
+  "tc_wrinkle_enamel_r",
+  "tc_bakelite_bc",
+  "tc_bakelite_n",
+  "tc_bakelite_r",
+  "tc_rubber_mat_bc",
+  "tc_rubber_mat_n",
+  "tc_rubber_mat_r",
+  "tc_leatherette_bc",
+  "tc_leatherette_n",
+  "tc_leatherette_r",
+  "tc_felt_bc",
+  "tc_felt_n",
+  "tc_felt_r",
+  "tc_chrome_bc",
+  "tc_chrome_n",
+  "tc_chrome_r",
+  "tc_curtain_silk_bc",
+  "tc_curtain_silk_n",
+  "tc_curtain_silk_r",
 ] as const;
 
 export type VillageBrandId = (typeof VILLAGE_BRAND_IDS)[number];
@@ -570,7 +617,8 @@ export type Ep1BrandKey = VillageBrandId | StudioBrandId;
 const VILLAGE_SET = new Set<string>(VILLAGE_BRAND_IDS);
 
 export function villageBrandTextureUrl(id: VillageBrandId): string {
-  return `assets/ep1/village-brands/${id}.webp`;
+  const base = import.meta.env?.BASE_URL ?? "/";
+  return `${base}assets/ep1/village-brands/${id}.webp`;
 }
 
 export function resolveEp1BrandUrl(id: Ep1BrandKey): string {

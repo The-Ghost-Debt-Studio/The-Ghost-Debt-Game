@@ -451,8 +451,13 @@ export function enhanceTaxiMaterials(scene: Scene, anisoLevel = 8): number {
         mat.bumpTexture.level = 0.16;
       }
       enhanced++;
-    } else if (FABRIC_MAT.test(n) || /M_taxi_(driver|sora)/i.test(n)) {
-      applyFabricSheen(mat, 0.16, 0.72);
+    } else if (
+      FABRIC_MAT.test(n) ||
+      /M_taxi_(driver_(cloth|cap|clothes_scan|shirt_scan)|sora_(trousers_scan|blouse_scan))/i.test(
+        n,
+      )
+    ) {
+      applyFabricSheen(mat, 0.18, 0.72);
       mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.58);
       mat.directIntensity = Math.max(mat.directIntensity, 1.04);
       enhanced++;
