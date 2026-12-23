@@ -36,9 +36,9 @@ export const JOURNAL_SHRINE = [
     title: "The Shrine Nobody Keeps",
     paper: "journal_torn",
     titleKm: "ខ្ទមដែលគ្មានអ្នកថែ",
-    text: "If you are reading this, you have undone my knots, and you have seen what stands in these trees.\n\nThis is not the place my grandfather went to. It is older, and it owes our family nothing. I came because I had already asked everyone else. I wound the red thread along the trail myself, so that I could find my way out again in the dark.",
+    text: "If you are reading this, you have undone my knots, and you have seen what stands in these trees.\n\nThis is not the deep-forest shrine my grandfather went to in 1910. It is older, and it owes our family nothing. I came because I had already asked everyone else. I wound the red thread along the trail myself, so that I could find my way out again in the dark.",
     textKm:
-      "បើក្មួយកំពុងអានសំបុត្រនេះ មានន័យថាក្មួយបានស្រាយចំណងរបស់ពូ ហើយបានឃើញអ្វីដែលឈរនៅក្នុងព្រៃនេះ។\n\nទីនេះមិនមែនជាកន្លែងដែលជីតារបស់ពូបានទៅនោះទេ។ វាចាស់ជាងនោះ ហើយវាមិនជំពាក់អ្វីនឹងគ្រួសារយើងឡើយ។ ពូមកទីនេះ ព្រោះពូបានសុំគេគ្រប់គ្នារួចហើយ។ ពូបានរុំអំបោះក្រហមតាមផ្លូវដោយដៃខ្លួនឯង ដើម្បីរកផ្លូវចេញវិញក្នុងទីងងឹត។",
+      "បើក្មួយកំពុងអានសំបុត្រនេះ មានន័យថាក្មួយបានស្រាយចំណងរបស់ពូ ហើយបានឃើញអ្វីដែលឈរនៅក្នុងព្រៃនេះ។\n\nទីនេះមិនមែនជាខ្ទមព្រៃជ្រៅឆ្នាំ ១៩១០ ដែលជីតារបស់ពូបានទៅនោះទេ។ វាចាស់ជាងនោះ ហើយវាមិនជំពាក់អ្វីនឹងគ្រួសារយើងឡើយ។ ពូមកទីនេះ ព្រោះពូបានសុំគេគ្រប់គ្នារួចហើយ។ ពូបានរុំអំបោះក្រហមតាមផ្លូវដោយដៃខ្លួនឯង ដើម្បីរកផ្លូវចេញវិញក្នុងទីងងឹត។",
   },
   {
     title: "What I Asked For",

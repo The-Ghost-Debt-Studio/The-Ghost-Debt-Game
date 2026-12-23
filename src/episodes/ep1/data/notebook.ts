@@ -31,16 +31,11 @@ export function currentObjective(f: Flags, items: Inventory): Objective {
       "Stay in the taxi. Listen to the driver and watch the flooded road.",
     );
   if (f.get("ep1.checkpoint", "CP0") === "CP0") {
-    if (!yes("ep1.illustration.inked"))
-      return objective(
-        "Finish the drawing",
-        "Look down at the drawing on the table by the window. Press E to finish the ink line.",
-      );
     const tasks = [
-      { text: "Bag — shelf beside the candle", done: items.has("satchel") },
+      { text: "Bag — on the bed in the back room", done: items.has("satchel") },
       { text: "Sketchbook — on the writing desk", done: items.has("sketchbook") },
       { text: "Matchbox — open the writing-desk drawer", done: items.has("matches") },
-      { text: "Oil lamp — hook beside the door", done: items.has("lamp") },
+      { text: "Oil lamp — hanging by the phone", done: items.has("lamp") },
     ];
     if (tasks.some((t) => !t.done))
       return objective(

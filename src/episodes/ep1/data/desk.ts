@@ -28,9 +28,9 @@ export const JOURNAL_B = [
     title: "Next: The Village Pagoda",
     paper: "journal_torn",
     titleKm: "បន្ទាប់មក៖ វត្តភូមិ",
-    text: "Inside the iron chest you will also find my river map and a folded list of names. When the first seal breaks at dawn, follow the river map to the Village Pagoda — the second seal is there.\n\nOne more thing you must know. The token will burn only for one of us —\n\n[The rest of the page is torn away.]",
+    text: "Inside the iron chest you will also find my river map and a folded list of names. When the first seal breaks at dawn, follow the river map to the Village Pagoda — the second seal is there.\n\nI tried to burn the token myself, and the fire would not take. One more thing you must know: the token will burn only for one of us —\n\n[The rest of the page is torn away.]",
     textKm:
-      "នៅក្នុងហិបដែកនោះ ក៏មានផែនទីដងទន្លេ និងក្រដាសបត់បញ្ជីឈ្មោះផងដែរ។ ពេលត្រាទីមួយបែកនៅពេលព្រលឹម យកផែនទីទៅតាមរកត្រាទីពីរនៅ «វត្តភូមិ»។\n\nមានរឿងមួយទៀតដែលត្រូវដឹង។ ត្រានេះនឹងឆេះសម្រាប់តែម្នាក់ប៉ុណ្ណោះ ក្នុងចំណោមយើង —\n\n[ផ្នែកដែលនៅសល់ត្រូវគេហែកចោល។]",
+      "នៅក្នុងហិបដែកនោះ ក៏មានផែនទីដងទន្លេ និងក្រដាសបត់បញ្ជីឈ្មោះផងដែរ។ ពេលត្រាទីមួយបែកនៅពេលព្រលឹម យកផែនទីទៅតាមរកត្រាទីពីរនៅ «វត្តភូមិ»។\n\nពូបានសាកដុតត្រានេះដោយខ្លួនឯងដែរ តែភ្លើងមិនព្រមឆេះទេ។ មានរឿងមួយទៀតដែលត្រូវដឹង៖ ត្រានេះនឹងឆេះសម្រាប់តែម្នាក់ប៉ុណ្ណោះ ក្នុងចំណោមយើង —\n\n[ផ្នែកដែលនៅសល់ត្រូវគេហែកចោល។]",
   },
 ] as const;
 

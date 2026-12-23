@@ -588,8 +588,7 @@ export class ActOneBeats {
     for (const flame of this.flames) flame.setEnabled(false);
     this.game.flags.set("ep1.checkpoint", "CP2");
     this.game.flags.set("ep1.sok.unlocked", true);
-    // The key from the hall clock has done its work: the study stands open.
-    this.game.inventory.remove("sok_study_key");
+    // Keep sok_study_key in Sora's bag: the study door opened from the inside on its own.
     this.sok.open();
     this.game.interaction.remove("interact_door_sok");
     this.game.gated.holdStill = false;

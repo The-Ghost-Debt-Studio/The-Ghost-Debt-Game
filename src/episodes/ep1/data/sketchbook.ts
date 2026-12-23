@@ -17,7 +17,7 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       id: "SB-01",
       beat: "P05",
       section: "notes",
-      text: "20:12 · Phnom Penh studio. Ink spread across my drawing all by itself. The candle went out and the clock stopped. Then the phone rang.",
+      text: "20:12 · Phnom Penh studio. Ink bled across my drawing, the clock stopped at 8:12, and then Vuthy called in terror before the line went dead.",
     },
     {
       id: "SB-02",
@@ -50,7 +50,13 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       id: "SB-A2-01",
       beat: "A2-01",
       section: "now",
-      text: "The lamps went out. Footsteps upstairs. Sok's door is open.",
+      text: "The lamps went out. Footsteps crossed the floor upstairs, and Sok’s study door stood open — even though the only key was still in my bag.",
+    },
+    {
+      id: "SB-KRASUE",
+      beat: "A1-11",
+      section: "notes",
+      text: "A Krasue (អាប) haunts the paddies and roof. She has nothing to do with our family debt — she is drawn by blood and a house of death. Kill the lamp and crouch in the dark, hide under a roof, or tie thorny bamboo across her path.",
     },
     {
       id: "L4",
@@ -113,8 +119,7 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       id: "SB-C5",
       beat: "A1-04",
       section: "notes",
-      text: "Tailor's receipt from August 1920: Yay Mey paid in a rush to make Mother's white silk dress smaller, 11 cm shorter, before the shrine night. Who was it for? The name is scratched out past one letter.",
-      khmer: "ច",
+      text: "Tailor’s receipt from August 1920: Yay Mey paid in a rush to make Mother’s white silk dress smaller, 11 cm shorter, before dark. Why make Mother’s dress smaller — and who was it for?",
     },
     {
       id: "SB-C11",

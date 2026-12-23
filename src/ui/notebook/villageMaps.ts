@@ -117,7 +117,7 @@ function roadPlan(at: Spot): NotebookMap {
     bindingOffset: 0,
     shapes: plan.shapes,
     description:
-      "North is up. The family farm is behind the chained gate. Four shops sit along the road: the barber and the closed tailor shop on the west side, the noodle stall across the road, and the moto shop south of it. The red dot is you.",
+      "North is up. The family farm is behind the chained gate. Four shops sit along the road: the barber and the empty tailor shop on the west side, the noodle stall across the road, and the moto shop south of it. The red dot is you.",
     northAngle: 0,
     spreadMode: "panoramic",
     legend: ["you", "path"],
@@ -195,7 +195,7 @@ function farmPlan(at: Spot): NotebookMap {
     northAngle: 0,
     spreadMode: "leftPanel",
     legend: ["you", "shrine", "path"],
-    locationNote: "Kampong Speu · Seventh night",
+    locationNote: "Kampong Speu · Night 3 of 7",
   };
 }
 
@@ -314,6 +314,6 @@ function housePlan(at: Spot, sokOpen: boolean): NotebookMap {
     northAngle: 0,
     spreadMode: "panoramic",
     legend: ["you", "stairs"],
-    locationNote: "Kampong Speu · Seventh night",
+    locationNote: "Kampong Speu · Night 3 of 7",
   };
 }

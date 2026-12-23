@@ -105,7 +105,7 @@ export const ITEMS: Record<string, ItemInfo> = {
   // Episode 1 Chanthou mystery & wellside farewell items
   tailor_slip: {
     name: "1920 tailor’s receipt",
-    note: "August 1920 receipt from Yay Mey: Kanha’s white silk dress was shortened 11 cm for a small servant girl marked «ច».",
+    note: "August 1920 receipt paid in a rush by Yay Mey: Mother’s white silk dress was taken in and shortened by 11 cm before dark. Why?",
   },
   white_silk_sash: {
     name: "Wet white silk sash",
@@ -125,6 +125,6 @@ export const ITEMS: Record<string, ItemInfo> = {
   },
   wooden_comb: {
     name: "Carved wooden hair comb",
-    note: "Found with wet hair beside the well. The letter «ច» is carved into the wood.",
+    note: "Found in Yay Mey’s camphor chest in the attic. The letter «ច» is carved into the wood.",
   },
 };

@@ -1578,13 +1578,13 @@ export const VILLAGE_DIALOGUE = {
     speaker: "Sora",
     wave: "act3",
     acoustic: "close",
-    text: "It cracked… the first seal is broken. You’re safe, Vuthy.",
-    km: "វាប្រេះហើយ… ត្រាទីមួយបែកហើយ។ បងវុទ្ធីផុតគ្រោះហើយ។",
-    clip: 3.16,
-    seconds: 3.92,
+    text: "It cracked… the first seal is broken. You’re safe tonight, Vuthy.",
+    km: "វាប្រេះហើយ… ត្រាទីមួយបែកហើយ។ បងវុទ្ធីផុតគ្រោះយប់នេះហើយ។",
+    clip: 3.59,
+    seconds: 4.28,
     chunks: [
       { en: "It cracked… the first seal is broken.", km: "វាប្រេះហើយ… ត្រាទីមួយបែកហើយ។", at: 0 },
-      { en: "You’re safe, Vuthy.", km: "បងវុទ្ធីផុតគ្រោះហើយ។", at: 1.82 },
+      { en: "You’re safe tonight, Vuthy.", km: "បងវុទ្ធីផុតគ្រោះយប់នេះហើយ។", at: 1.89 },
     ],
   },
   "E1-R01-WAIT": {

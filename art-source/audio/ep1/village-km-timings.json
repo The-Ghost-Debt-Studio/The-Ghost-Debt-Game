@@ -1799,18 +1799,25 @@
     },
     {
       "id": "E1-A3-08-BROKEN",
-      "clip": 3.16,
-      "seconds": 3.92,
+      "asset": "vo_village_km_E1-A3-08-BROKEN",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act3",
+      "acoustic": "close",
+      "en": "It cracked… the first seal is broken. You’re safe tonight, Vuthy.",
+      "km": "វាប្រេះហើយ… ត្រាទីមួយបែកហើយ។ បងវុទ្ធីផុតគ្រោះយប់នេះហើយ។",
+      "clip": 3.59,
+      "seconds": 4.28,
       "chunks": [
         {
           "en": "It cracked… the first seal is broken.",
           "km": "វាប្រេះហើយ… ត្រាទីមួយបែកហើយ។",
-          "at": 0
+          "at": 0.0
         },
         {
-          "en": "You’re safe, Vuthy.",
-          "km": "បងវុទ្ធីផុតគ្រោះហើយ។",
-          "at": 1.82
+          "en": "You’re safe tonight, Vuthy.",
+          "km": "បងវុទ្ធីផុតគ្រោះយប់នេះហើយ។",
+          "at": 1.89
         }
       ]
     },

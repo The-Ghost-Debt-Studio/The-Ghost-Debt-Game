@@ -107,7 +107,8 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   sok_study_key: {
     category: "keys",
     icon: ICONS.key,
-    usage: "Opens Uncle Sok’s study, on the left of the long back hallway.",
+    usage:
+      "Found inside the hall clock. Opens Uncle Sok’s study on the left of the long back hallway.",
   },
   drawer_key: {
     category: "keys",
@@ -211,7 +212,8 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
   letters: {
     category: "notes",
     icon: ICONS.letter,
-    usage: "Yay Mey’s letters from Kampong Speu calling Sora home for the seventh-night funeral.",
+    usage:
+      "Yay Mey’s unopened letters from Kampong Speu, warning Sora about Uncle Sok and the 1910 promise.",
   },
   sok_journal: {
     category: "notes",
@@ -247,7 +249,7 @@ export const SATCHEL_CATALOG: Record<string, SatchelItemMeta> = {
     category: "notes",
     icon: ICONS.pages,
     usage:
-      "August 1920 receipt paid by Yay Mey: Kanha’s white silk dress was shortened 11 cm for a small servant girl marked «ច».",
+      "August 1920 receipt from the roadside tailor: Yay Mey paid in a rush to make Mother’s white silk dress smaller before dark. Who was it for?",
   },
   white_silk_sash: {
     category: "offerings",

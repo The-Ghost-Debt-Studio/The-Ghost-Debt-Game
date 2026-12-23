@@ -513,6 +513,7 @@ export class KrasueEncounter {
         this.rooftopWait += dt;
         if (this.rooftopWait >= 0.35) {
           g.flags.set?.("ep1.attic.scareSeen", true);
+          this.noteKrasue();
           g.atmosphere.scare();
           this.villageAudio?.playScare("krasueAttack", eye);
           this.villageAudio?.play("krasueShriek", eye, 1.0, 0.96);
@@ -623,6 +624,7 @@ export class KrasueEncounter {
       this.sightHold += dt;
       if (this.sightHold >= 0.45) {
         this.sighted = true;
+        this.noteKrasue();
         this.say("E1-K00-SIGHT");
       }
     } else {
@@ -942,6 +944,17 @@ export class KrasueEncounter {
       );
     });
     return !hit?.hit;
+  }
+
+  /** Silently notes the Krasue in Sora's notebook so players know she is unrelated to Chea's debt. */
+  private noteKrasue(): void {
+    const g = this.game;
+    const raw = g.flags.get?.("sketchbook.written", "") ?? "";
+    const written = new Set([...(g.sketchbook?.written ?? []), ...raw.split(",").filter(Boolean)]);
+    if (written.has("SB-KRASUE")) return;
+    written.add("SB-KRASUE");
+    g.flags.set?.("sketchbook.written", [...written].join(","));
+    g.sketchbook?.restore?.(["SB-KRASUE"]);
   }
 
   private say(id: VillageLineId, options?: VillageSayOptions): void {

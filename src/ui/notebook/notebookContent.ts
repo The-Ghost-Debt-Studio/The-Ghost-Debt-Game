@@ -101,33 +101,59 @@ export function notebookContent(
   // Group 2 — The Woman in White / Chanthou Mystery Tracker
   const showChanthouSpread =
     inVillage && (flags.get("ep1.village.puzzlesActive", false) || hasAnyChanthouDiscovery(flags));
+  const appeased = flags.get(CHANTHOU_FLAGS.appeased, false);
+  const named = flags.get(CHANTHOU_FLAGS.nameDiscovered, false) || appeased;
+  const partialChan = flags.get(CHANTHOU_FLAGS.washSashTaken, false);
+  const knowsNotMom =
+    flags.get("ep1.clue.photo", false) ||
+    flags.get("ep1.clue.synthesis", false) ||
+    flags.get(CHANTHOU_FLAGS.shrineSlipSeen, false) ||
+    partialChan ||
+    flags.get(CHANTHOU_FLAGS.yaymeyBoxOpened, false) ||
+    flags.get(CHANTHOU_FLAGS.atticDummyTaken, false) ||
+    appeased;
+  const knowsLetter =
+    knowsNotMom ||
+    flags.get("ep1.betel.tornHalfFound", false) ||
+    flags.get(CHANTHOU_FLAGS.atticComb, false);
+  const servantKhmer = appeased
+    ? "ចាន់ធូ"
+    : named
+      ? "ចាន់… · …ធូ"
+      : partialChan
+        ? "ចាន់…"
+        : knowsLetter
+          ? "ច"
+          : undefined;
+  const servantHeading = appeased
+    ? "Chanthou · ចាន់ធូ"
+    : named
+      ? "The Woman in White · «ចាន់… / …ធូ»"
+      : partialChan
+        ? "The Woman in White · «ចាន់…»"
+        : knowsLetter
+          ? "The Woman in White · «ច»"
+          : "The Woman in White";
   if (showChanthouSpread) {
     const threads = chanthouStoryThreads(flags);
     const foundCount = threads.filter((item) => item.found).length;
-    const appeased = flags.get(CHANTHOU_FLAGS.appeased, false);
-    const named = flags.get(CHANTHOU_FLAGS.nameDiscovered, false) || appeased;
-    const partialChan = flags.get(CHANTHOU_FLAGS.washSashTaken, false);
-    const headingName = named
-      ? "Chanthou · ចាន់ធូ"
-      : partialChan
-        ? "The Woman in White · «ចាន់…»"
-        : "The Woman in White · «ច»";
-    const khmerTag = named ? "ចាន់ធូ" : partialChan ? "ចាន់…" : "ច";
     const summaryText = appeased
-      ? "I know her name now: Chanthou (ចាន់ធូ). In 1920, Yay Mey dressed her in Kanha’s white silk and sent her to the Neak Ta shrine. The spirit rejected her, and she fell into the deep brick well at 01:12 with no funeral. Before dawn, I laid her sash and hairpin beside the well, lit one incense stick, and spoke her name so she could finally rest."
+      ? "I know her name now: Chanthou (ចាន់ធូ). In 1920, Yay Mey dressed her in Kanha’s white silk and sent her to the Neak Ta shrine. The spirit rejected her, and she fell into the deep brick well at 01:12 with no funeral. Before dawn, I laid her sash, comb, and hairpin beside the well, lit one incense stick, and spoke her name so she could finally rest."
       : named
-        ? "Her name is Chanthou (ចាន់ធូ) — «ចាន់» from the half-burnt funeral slip by Sok’s coffin, and «ធូ» stitched inside the attic dress collar. She combed Mother’s hair and looked after me when I was little. After the first seal breaks, I will bring her things to the brick well and speak her name."
+        ? "I have both halves of her name — «ចាន់…» from Uncle Sok’s funeral slip, and «…ធូ» stitched inside the attic dress collar. She combed Mother’s hair and looked after me when I was little. After the first seal breaks, I will bring her things to the brick well and speak her real name aloud."
         : foundCount === threads.length
           ? "All five clues are clear. In 1920, Yay Mey shortened Kanha’s silk dress and sent the servant girl to the Neak Ta shrine. The spirit rejected her. She ran into the dark and fell into the well at 01:12. She got no funeral, and her name was erased."
-          : "The woman in white following me tonight is not a stranger. Every clue in the shops, the funeral room, the shrine, and the deep well leads back to one night in 1920.";
+          : knowsNotMom
+            ? "The woman in white is not Mother. Every clue in the house, the funeral room, and the deep well leads back to a girl our family erased in 1920."
+            : "A woman in white crossed the rainy road, and a voice in the dark called me home. Could it be Mother — or someone else wearing her white silk dress?";
     entries.push({
       id: "live:servant:head",
       beat: "live",
       section: "notes",
-      heading: headingName,
+      heading: servantHeading,
       subtitle: `${foundCount} of ${threads.length} clues found`,
       text: summaryText,
-      khmer: khmerTag,
+      khmer: servantKhmer,
       pageBreakBefore: hasNotesGroup,
     });
     for (const thread of threads) {
@@ -217,6 +243,13 @@ export function notebookContent(
   );
   appendNoteGroup("witness", "Clue Details", "Full notes from each discovery", witnessNotes);
   entries.push(...otherEntries);
+  const slipRead = flags.get("ep1.slip.read", false);
+  const dawnCalled = ["choice", "map", "title", "summary", "credits"].includes(
+    flags.get("ep1.resolution.stage", ""),
+  );
+  const gramophoneHeard = flags.get("ep1.gramophone.heard", false);
+  const yaymeyDiaryRead = flags.get(CHANTHOU_FLAGS.yaymeyBoxOpened, false);
+
   const people: [string, string, string, string, string][] = [
     [
       "P-SORA",
@@ -229,16 +262,24 @@ export function notebookContent(
       "P-YAYMEY",
       "Yay Mey",
       "Grandmother · Family elder",
-      flags.get("ep1.arrival.callComplete", false)
-        ? "My grandmother. Vuthy took her to rest at our relatives’ house. She left funeral notes and three blessed matches."
-        : "My grandmother, back in our family village.",
+      slipRead
+        ? `In 1920 she offered ${appeased ? "Chanthou" : "a servant girl"} in Mother’s place. Tonight she knew my name was written over the fourth debt — and left me in this house alone.`
+        : yaymeyDiaryRead
+          ? "In 1920 she dressed our servant girl in Mother’s white silk to fool the Neak Ta, then lied and erased her name for eleven years. Tonight Vuthy took her to our relatives’ house to rest."
+          : flags.get("ep1.arrival.callComplete", false)
+            ? "My grandmother. Vuthy took her to rest at our relatives’ house. She left funeral notes and three blessed matches."
+            : "My grandmother, back in our family village.",
       "emblem:yaymey",
     ],
     [
       "P-SOK",
       "Uncle Sok",
-      "Passed away · Seventh night",
-      "His death brought me home. His house and locked study are at the center of tonight’s mystery.",
+      "Passed away · Night 3 of 7",
+      slipRead
+        ? "He tried to burn the first seal himself so I would not have to, and the fire refused him — because he had scraped out the fourth name on the debt and written mine over it."
+        : gramophoneHeard
+          ? "He went to Grandfather Chea’s 1910 shrine to take back the first seal and end the blood debt, and paid for it with his life. I believe he died trying to save his son Vuthy."
+          : "His death brought me home. His house and locked study are at the center of tonight’s mystery.",
       "emblem:sok",
     ],
   ];
@@ -251,29 +292,40 @@ export function notebookContent(
       "P-VUTHY",
       "Vuthy",
       "Cousin · Family",
-      flags.get("ep1.arrival.callComplete", false)
-        ? "My cousin. He took Yay Mey to our relatives’ house to rest and promised to come back at dawn."
-        : "My cousin. He called from the village in fear when something started banging on the door.",
+      dawnCalled
+        ? "Grandma told him the truth, and he called in tears to say he cannot come. He knows my name is on the fourth debt now."
+        : gramophoneHeard
+          ? "My cousin. Only the two of us are left in the fourth generation — I’m sure the debt is coming for him. I have to break the first seal before three."
+          : flags.get("ep1.arrival.callComplete", false)
+            ? "My cousin. He took Yay Mey to our relatives’ house to rest and promised to come back at dawn."
+            : "My cousin. He called from the village in fear when something started banging on the door.",
       "emblem:vuthy",
     ]);
   if (inVillage && hasAnyChanthouDiscovery(flags)) {
     const threads = chanthouStoryThreads(flags);
     const found = new Map(threads.map((item) => [item.id, item.found]));
-    const appeased = flags.get(CHANTHOU_FLAGS.appeased, false);
-    const named = flags.get(CHANTHOU_FLAGS.nameDiscovered, false) || appeased;
-    const partialChan = flags.get(CHANTHOU_FLAGS.washSashTaken, false);
     const parts: string[] = [];
-    if (named) {
+    if (appeased) {
       parts.push(
         "Chanthou (ចាន់ធូ) — the young servant girl who lived in our house, combed Mother’s hair, and wore Kanha’s shortened white silk dress.",
       );
-    } else if (found.get("dress")) {
+    } else if (named) {
+      parts.push(
+        "The young servant girl who lived in our house, combed Mother’s hair, and looked after me when I was little. Both halves of her name — «ចាន់…» and «…ធូ» — are in my hands now.",
+      );
+    } else if (knowsNotMom && found.get("dress")) {
       parts.push(
         "A young servant girl who lived in our house and wore Kanha’s shortened white silk dress.",
       );
+    } else if (!knowsNotMom && found.get("dress")) {
+      parts.push(
+        "A figure in a white silk dress seen crossing the rainy road. In 1920, Yay Mey paid the tailor in a rush to make Mother’s white silk dress smaller before dark. Who was wearing it?",
+      );
     } else {
       parts.push(
-        "The woman in white seen around the farm tonight. Only the first letter «ច» is left of her name.",
+        knowsLetter
+          ? "The woman in white seen around the farm tonight. Only the first letter «ច» is left of her name."
+          : "The woman in white seen around the farm tonight.",
       );
     }
     if (found.get("deception")) {
@@ -288,9 +340,11 @@ export function notebookContent(
     }
     if (found.get("erasure")) {
       parts.push(
-        named
-          ? "She got no funeral, and Yay Mey erased her name from the books — until I pieced «ចាន់» and «ធូ» back together."
-          : "She got no funeral. Her things were hidden in the attic, and her name was erased from the books.",
+        appeased
+          ? "She got no funeral, and Yay Mey erased her name from the books — until I pieced «ចាន់» and «ធូ» back together and spoke her name aloud."
+          : named
+            ? "She got no funeral, and Yay Mey erased her name from the books — until I found both halves («ចាន់…» and «…ធូ»)."
+            : "She got no funeral. Her things were hidden in the attic, and her name was erased from the books.",
       );
     }
     if (found.get("fear")) {
@@ -298,33 +352,25 @@ export function notebookContent(
     }
     if (appeased) {
       parts.push(
-        "Before dawn, I laid her sash and hairpin beside the well, lit one incense stick, and spoke her true name so she could rest in peace.",
+        "Before dawn, I laid her sash, comb, and hairpin beside the well, lit one incense stick, and spoke her true name so she could rest in peace.",
       );
     }
     people.push([
       "P-SERVANT",
-      named
-        ? "Chanthou · ចាន់ធូ"
-        : partialChan
-          ? "The Woman in White · «ចាន់…»"
-          : "The Woman in White · «ច»",
+      servantHeading,
       appeased
         ? "Laid to rest by the well · 1920"
         : named
           ? "House servant · 1920 · Remembered"
           : partialChan
             ? "House servant · 1920 · Name: «ចាន់…»"
-            : "House servant · 1920 · Name scratched past «ច»",
+            : knowsNotMom
+              ? "House servant · 1920 · Name scratched past «ច»"
+              : "Seen on the road · 1932",
       parts.join(" "),
       "wellMemorial",
     ]);
   }
-  const servantKhmer =
-    flags.get(CHANTHOU_FLAGS.nameDiscovered, false) || flags.get(CHANTHOU_FLAGS.appeased, false)
-      ? "ចាន់ធូ"
-      : flags.get(CHANTHOU_FLAGS.washSashTaken, false)
-        ? "ចាន់…"
-        : "ច";
   for (const [id, name, role, description, emblem] of people) {
     const source = EP1_SKETCHBOOK.entries.find((e) => e.id === id);
     entries.push({

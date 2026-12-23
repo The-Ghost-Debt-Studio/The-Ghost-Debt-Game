@@ -23,9 +23,9 @@ export const JOURNAL_A = [
     paper: "journal_wall",
     art: "river",
     titleKm: "ត្រាទាំងប្រាំតាមដងទន្លេ",
-    text: "The elders, the monks, and the old temple books all say the same thing: this promise is held by five seals placed along the river. Break all five before the seventh night ends, and the ghost debt will finally stop.\n\nI left my voice on the record player here. It is locked with the four marks on these walls, I to IV. Only family would read them in order.",
+    text: "The elders, the monks, and the old temple books all say the same thing: this promise is held by five seals placed along the river. I went back to Grandfather’s 1910 deep-forest shrine to take the first seal and end the debt myself. If you are reading this, the spirit punished me for interfering — and on the seventh night after my death, it will come to collect the last name unless all five seals are broken first.\n\nI left my voice on the record player here. It is locked with the four marks on these walls, I to IV. Only family would read them in order.",
     textKm:
-      "ចាស់ទុំ ព្រះសង្ឃ និងសាស្ត្រាស្លឹករឹតចាស់ៗ សុទ្ធតែប្រាប់ដូចគ្នាថា កិច្ចសន្យានេះត្រូវបានចងភ្ជាប់ដោយត្រាចំនួនប្រាំតាមដងទន្លេ។ បើបំបែកត្រាទាំងប្រាំមុនផុតយប់ទីប្រាំពីរ បំណុលខ្មោចនេះនឹងត្រូវបញ្ចប់ជាស្ថាពរ។\n\nពូទុកសំឡេងរបស់ពូនៅក្នុងម៉ាស៊ីនចាក់ថាសក្នុងបន្ទប់នេះ។ វាត្រូវបានចាក់សោដោយសញ្ញាទាំងបួនលើជញ្ជាំងនេះ ពី I ដល់ IV។ មានតែអ្នកក្នុងគ្រួសារទេ ដែលអានវាតាមលំដាប់ត្រូវ។",
+      "ចាស់ទុំ ព្រះសង្ឃ និងសាស្ត្រាស្លឹករឹតចាស់ៗ សុទ្ធតែប្រាប់ដូចគ្នាថា កិច្ចសន្យានេះត្រូវបានចងភ្ជាប់ដោយត្រាចំនួនប្រាំតាមដងទន្លេ។ ពូបានត្រឡប់ទៅខ្ទមព្រៃជ្រៅឆ្នាំ ១៩១០ របស់ជីតា ដើម្បីយកត្រាទីមួយមកបញ្ចប់បំណុលនេះដោយខ្លួនឯង។ បើក្មួយកំពុងអានក្រដាសនេះ មានន័យថាអ្នកតាបានដាក់ទោសពូដោយសារលូកដៃ — ហើយដល់យប់ទីប្រាំពីរក្រោយពូស្លាប់ គាត់នឹងមកយកឈ្មោះចុងក្រោយ បើមិនបំបែកត្រាទាំងប្រាំឱ្យទាន់ពេលទេ។\n\nពូទុកសំឡេងរបស់ពូនៅក្នុងម៉ាស៊ីនចាក់ថាសក្នុងបន្ទប់នេះ។ វាត្រូវបានចាក់សោដោយសញ្ញាទាំងបួនលើជញ្ជាំងនេះ ពី I ដល់ IV។ មានតែអ្នកក្នុងគ្រួសារទេ ដែលអានវាតាមលំដាប់ត្រូវ។",
   },
 ] as const;
 

@@ -5,9 +5,9 @@ import { Inventory } from "@/systems/inventory/Inventory";
 import { EventBus } from "@/core/EventBus";
 import type { GameEvents } from "@/core/events";
 const setup = () => ({ flags: new Flags(), items: new Inventory(new EventBus<GameEvents>()) });
-it("names the actual missing studio item and clears it only when it is collected", () => {
+it("names the actual missing studio item without asking for the cut drawing beat", () => {
   const { flags, items } = setup();
-  flags.set("ep1.illustration.inked", true);
+  expect(currentObjective(flags, items).title).toBe("Pack for home");
   for (const id of ["satchel", "sketchbook", "lamp"]) items.add(id);
   const o = currentObjective(flags, items);
   expect(o.tasks.find((t) => t.text.includes("Matchbox"))?.done).toBe(false);

@@ -68,7 +68,7 @@ export const TAXI_CONVERSATION: readonly TaxiLine[] = [
   {
     at: 16.5,
     speaker: "Sora",
-    text: "Yeah… why is every shop along this road shut tight?",
+    text: "Yeah… why is every shop along the way shut tight?",
     km: "ចាសពូ… ហ្នឹងហើយបានខ្ញុំប្រញាប់មក។ តែម៉េចតូបតាមផ្លូវបិទស្ងាត់ឈឹងអ៊ីចឹង?",
     seconds: 4.3,
     voice: 2,

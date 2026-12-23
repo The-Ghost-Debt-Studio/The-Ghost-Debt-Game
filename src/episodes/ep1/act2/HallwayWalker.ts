@@ -326,11 +326,20 @@ export class HallwayWalker {
         const slats = this.hiding.wardrobe.front.add(new Vector3(0, 1.45, 0));
         this.villageAudio?.play("preayNeck", slats, 1.05, 0.92);
         this.villageAudio?.play("preayBreath", slats, 1.12, 0.88);
-        void this.villageVoice?.say("E1-G08-WHY-KILL", {
-          position: slats,
-          volume: 1.18,
-          interrupt: true,
-        });
+        // Only speak "Why did your family kill me?" once Sora already knows she isn't Mom,
+        // so the Act II photo/hanger twist isn't spoiled early.
+        const knowsNotMom =
+          game.flags.get("ep1.clue.synthesis", false) ||
+          (game.flags.get("ep1.clue.photo", false) && game.flags.get("ep1.clue.hanger", false)) ||
+          game.flags.get("ep1.chanthou.yaymeyBox", false) ||
+          game.flags.get("ep1.chanthou.washSash", false);
+        if (knowsNotMom) {
+          void this.villageVoice?.say("E1-G08-WHY-KILL", {
+            position: slats,
+            volume: 1.18,
+            interrupt: true,
+          });
+        }
         game.player.jolt?.(0.42);
       }
       this.inspectSfxTimer -= dt;

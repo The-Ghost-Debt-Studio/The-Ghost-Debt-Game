@@ -130,12 +130,12 @@ export const SHRINE_OFFERING_SLIP_DOC: readonly ChanthouDocumentPage[] = [
     khmer: "សូមទទួលយកនាងជំនួសកញ្ញាកូនស្រីខ្ញុំ…",
     text:
       "Folded inside the diary, half burnt, as if she lit it at the shrine and lost her nerve:\n\n" +
-      "“Guardian of the land — I already lost my husband to this debt. Spare my daughter Kanha, who is having a baby. Take this girl in Kanha’s white dress instead. I told her to answer to Kanha’s name at your shrine tonight.”\n\n" +
+      "“Guardian of the land — I already lost my husband to this debt. Spare my daughter Kanha, who is carrying her second child. Take this girl in Kanha’s white dress instead. I told her to answer to Kanha’s name at your shrine tonight.”\n\n" +
       "Along the torn bottom edge, in charcoal:\n" +
       "“He refused her. She is not our blood. She ran back toward the house in the dark…”",
     textKm:
       "បត់ទុកក្នុងកំណត់ហេតុ ឆេះមួយចំហៀង ដូចជាគាត់បានដុតវានៅខ្ទមអ្នកតា ហើយបាត់ចិត្តក្លាហាន៖\n\n" +
-      "«អ្នកតាម្ចាស់ដីអើយ — ខ្ញុំបានបាត់ប្ដីខ្ញុំសងបំណុលនេះម្ដងហើយ។ សូមអត់ឱនឱ្យកញ្ញាកូនស្រីខ្ញុំដែលកំពុងមានផ្ទៃពោះផង។ សូមទទួលយកក្មេងស្រីដែលស្លៀករ៉ូបសរបស់កញ្ញានេះជំនួសនាងចុះ។ ខ្ញុំបានប្រាប់នាងឱ្យឆ្លើយឈ្មោះកញ្ញានៅមុខខ្ទមអ្នកតាយប់នេះ។»\n\n" +
+      "«អ្នកតាម្ចាស់ដីអើយ — ខ្ញុំបានបាត់ប្ដីខ្ញុំសងបំណុលនេះម្ដងហើយ។ សូមអត់ឱនឱ្យកញ្ញាកូនស្រីខ្ញុំដែលកំពុងមានផ្ទៃពោះកូនទីពីរផង។ សូមទទួលយកក្មេងស្រីដែលស្លៀករ៉ូបសរបស់កញ្ញានេះជំនួសនាងចុះ។ ខ្ញុំបានប្រាប់នាងឱ្យឆ្លើយឈ្មោះកញ្ញានៅមុខខ្ទមអ្នកតាយប់នេះ។»\n\n" +
       "នៅគែមរហែកខាងក្រោម សរសេរដោយធ្យូង៖\n" +
       "«គាត់មិនទទួលនាងទេ។ នាងមិនមែនជាឈាមគ្រួសារឡើយ។ នាងបានរត់ត្រឡប់ទៅផ្ទះវិញក្នុងទីងងឹត…»",
   },
@@ -252,6 +252,14 @@ export function chanthouStoryThreads(flags: Flags): ChanthouStoryThread[] {
     (yes("ep1.puzzle.ward.ruin") && yes(CHANTHOU_FLAGS.yaymeyBoxOpened));
 
   const fearFound = yes(CHANTHOU_FLAGS.standoffSeen) || yes(CHANTHOU_FLAGS.appeased);
+  const knowsNotMom =
+    yes("ep1.clue.photo") ||
+    yes("ep1.clue.synthesis") ||
+    yes(CHANTHOU_FLAGS.shrineSlipSeen) ||
+    yes(CHANTHOU_FLAGS.washSashTaken) ||
+    yes(CHANTHOU_FLAGS.yaymeyBoxOpened) ||
+    yes(CHANTHOU_FLAGS.atticDummyTaken) ||
+    yes(CHANTHOU_FLAGS.appeased);
   const who = yes(CHANTHOU_FLAGS.appeased) ? "Chanthou" : "the servant girl";
 
   return [
@@ -263,29 +271,37 @@ export function chanthouStoryThreads(flags: Flags): ChanthouStoryThread[] {
       text: !dressFound
         ? "Why is the woman in white wearing a dress that looks like Mother’s?"
         : dressFull
-          ? `In Aug 1920, Yay Mey paid the roadside tailor in a rush to shorten Kanha’s white silk dress by 11 cm for ${yes(CHANTHOU_FLAGS.appeased) ? "Chanthou" : "a small servant girl marked «ច»"}. In Mother’s wardrobe, that hanger is still empty.`
+          ? knowsNotMom
+            ? `In Aug 1920, Yay Mey paid the roadside tailor in a rush to shorten Kanha’s white silk dress by 11 cm for ${yes(CHANTHOU_FLAGS.appeased) ? "Chanthou" : "a small servant girl marked «ច»"}. In Mother’s wardrobe, that hanger is still empty.`
+            : "In Aug 1920, Yay Mey paid the roadside tailor in a rush to make Kanha’s white silk dress smaller and 11 cm shorter before dark. In Mother’s wardrobe, that hanger is still empty. Who wore it?"
           : yes(CHANTHOU_FLAGS.tailorTaken)
-            ? `In Aug 1920, Yay Mey had Kanha’s white silk dress shortened 11 cm for ${yes(CHANTHOU_FLAGS.appeased) ? "Chanthou" : "a small servant girl marked «ច»"} before the shrine night.`
+            ? knowsNotMom
+              ? `In Aug 1920, Yay Mey had Kanha’s white silk dress shortened 11 cm for ${yes(CHANTHOU_FLAGS.appeased) ? "Chanthou" : "a small servant girl marked «ច»"} before the shrine night.`
+              : "In Aug 1920, Yay Mey paid the roadside tailor in a rush to take in Kanha’s white silk dress and shorten it by 11 cm before dark. Why make Mother’s dress smaller?"
             : "Every dress in Mother’s wardrobe is still hanging there — except the white silk dress.",
     },
     {
       id: "deception",
       num: "II",
-      title: "The Rejected Offering",
+      title: deceptionFound ? "The Rejected Offering" : "The Night in 1920",
       found: deceptionFound,
       text: !deceptionFound
-        ? "Why did Yay Mey shorten Kanha’s white dress before the shrine night?"
+        ? "Why did Yay Mey alter the white silk dress in such a rush?"
         : pactKnown
-          ? `Folded in Yay Mey’s diary was her burnt 1920 plea to the Neak Ta: she dressed ${who} as Kanha to save her pregnant daughter. Chea’s 1910 promise takes family blood only, so the spirit refused her.`
+          ? `Folded in Yay Mey’s diary was her burnt 1920 plea to the Neak Ta: she dressed ${who} as Kanha to save Kanha while she was carrying her second child. Chea’s 1910 promise takes family blood only, so the spirit refused her.`
           : `Folded in Yay Mey’s diary was her burnt 1920 plea to the Neak Ta: she dressed ${who} in Kanha’s white silk and sent her to the shrine in Kanha’s place. The spirit refused her: she was not family blood.`,
     },
     {
       id: "well",
       num: "III",
-      title: "01:12 Beside the Well",
+      title: wellFull
+        ? "01:12 Beside the Well"
+        : wellFound
+          ? "Beside the Brick Well"
+          : "The Brick Well",
       found: wellFound,
       text: !wellFound
-        ? "What happened at the deep brick well at 01:12?"
+        ? "What is waiting at the bottom of the deep brick well?"
         : wellFull
           ? `Running from the shrine in the dark, ${who} hit her head on the brick well edge and fell into the deep water. Yay Mey wrote it in her diary: at 01:12 the water went quiet, and she told everyone the girl went home.`
           : yes(CHANTHOU_FLAGS.washSashTaken)
@@ -299,10 +315,12 @@ export function chanthouStoryThreads(flags: Flags): ChanthouStoryThread[] {
         ? "Her Real Name · Chanthou (ចាន់ធូ)"
         : named
           ? "Her Name, in Two Halves"
-          : "Her Erased Name",
+          : erasureFound
+            ? "Her Erased Name"
+            : "Who Is She?",
       found: erasureFound,
       text: !erasureFound
-        ? "Why does nobody in the house say her name?"
+        ? "Who is the woman in white following me tonight?"
         : named
           ? yes(CHANTHOU_FLAGS.appeased)
             ? "Her name was Chanthou (ចាន់ធូ). She combed Mother’s hair and held my hand on the way to the market. I said her name at the well, and she rested."
@@ -316,7 +334,11 @@ export function chanthouStoryThreads(flags: Flags): ChanthouStoryThread[] {
     {
       id: "fear",
       num: "V",
-      title: yes(CHANTHOU_FLAGS.appeased) ? "Laid to Rest" : "Why She Fears the Spirit",
+      title: yes(CHANTHOU_FLAGS.appeased)
+        ? "Laid to Rest"
+        : fearFound
+          ? "Why She Fears the Spirit"
+          : "Why She Lingers",
       found: fearFound,
       text: !fearFound
         ? "Why does she haunt our family — and how can she finally rest?"
