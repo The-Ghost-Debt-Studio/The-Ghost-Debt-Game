@@ -346,12 +346,10 @@ export class VigilGhostEncounter {
       this.night.hushDogs();
       this.lights.flickerBurst(0.95);
       this.villageAudio?.play("woodCreak", COFFIN.add(new Vector3(0, 0.8, 0)), 1.05, 0.78);
-      this.villageAudio?.play("preayBreath", at, 1.05, 0.86);
       this.game.hints.show("note.vigilGhostArrived", 7);
     } else if (state === "turning") {
       this.lights.flickerBurst(0.55);
       this.villageAudio?.play("preayNeck", at, 1.12, 1.02);
-      this.villageAudio?.play("preayBreath", at, 1.1, 0.96);
       if (!this.warnedTurn) {
         this.warnedTurn = true;
         this.game.hints.show("hint.vigilGhostTurned", 6.5);
@@ -368,9 +366,8 @@ export class VigilGhostEncounter {
       this.game.hints.show("hint.vigilGhostChase", 5.5);
     } else if (state === "vanishing") {
       this.stopApproach();
-      // Eerie supernatural vacuum drop + sharp cold breath + sliding glide as she melts into smoke
+      // Eerie supernatural vacuum drop + sliding glide as she melts into smoke
       this.villageAudio?.triggerVacuum(2.2, 0.28);
-      this.villageAudio?.play("preayBreath", at, 0.9, 0.84);
       this.villageAudio?.play("neakTaEmpty", at, 0.75, 1.08);
       this.villageAudio?.play("ghostGlide", at, 0.74, 0.82);
       this.lights.flickerBurst(0.6);
@@ -503,7 +500,6 @@ export class VigilGhostEncounter {
     this.preay.standStill(0);
     this.applyDissolve(1);
     this.updateLights(eye, lungePos, 1.45);
-    this.villageAudio?.play("preayBreath", eye, 0.96, 1.06);
     g.player.jolt?.(1.05);
 
     try {

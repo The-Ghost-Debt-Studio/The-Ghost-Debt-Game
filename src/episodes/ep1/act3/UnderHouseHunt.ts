@@ -226,7 +226,6 @@ export class UnderHouseHunt {
       this.barnLoftTriggered = true;
       this.barnGrace = 6.5;
       g.hints.show("note.barnClimbLoft", 8);
-      this.villageAudio?.play("preayBreath", BARN_ROUTE[0], 0.95);
     }
     if (this.barnGrace > 0 && !g.cutscene) {
       if (onBarnLoft && g.player.feet.y >= 3.0) {
@@ -242,7 +241,6 @@ export class UnderHouseHunt {
             this.brain.enter(BARN_ARENA);
           }
           this.intro = 0.65;
-          this.villageAudio?.play("preayBreath", BARN_ROUTE[0], 1.0);
         }
       }
     }
@@ -310,7 +308,7 @@ export class UnderHouseHunt {
       if (peering && !this.wasInspecting) {
         this.wasInspecting = true;
         const slats = peering.front.add(new Vector3(0, 1.45, 0));
-        this.villageAudio?.play("preayBreath", slats, 1.05, 0.9);
+        this.villageAudio?.play("preayNeck", slats, 1.05, 0.9);
       } else if (!peering) {
         this.wasInspecting = false;
       }
@@ -334,14 +332,6 @@ export class UnderHouseHunt {
         this.intro < 1.2 ? this.brain.position : null,
         peering ? 0.65 : state === "chasing" ? 1.18 : state === "investigating" ? 1.05 : 0.94,
       );
-      // Keep close breath clearly audible under her approaching steps.
-      this.voice.breathe(
-        this.intro < 1 ? this.brain.position : null,
-        state === "chasing" ? 1 : state === "investigating" ? 0.45 : 0.15,
-        peering ? 0.92 : 0.68,
-      );
-      if (state === "investigating" && this.lastState !== "investigating")
-        this.voice.sniffAt(this.brain.position);
       this.lastState = state;
       if (this.brain.state === "caught") {
         void this.restart();
@@ -350,7 +340,6 @@ export class UnderHouseHunt {
     } else if (this.lastState) {
       this.models.unlight();
       this.updateApproach(null);
-      this.voice.breathe(null);
       this.lastState = "";
     }
     if (
@@ -464,7 +453,7 @@ export class UnderHouseHunt {
           this.barnGrace = 8.0;
           this.brain.barnEntryLocked = true;
           g.hints.show("note.barnClimbLoft", 9);
-          this.villageAudio?.play("preayBreath", BARN_ROUTE[0], 0.95);
+          this.villageAudio?.play("ghostRattle", BARN_ROUTE[0], 0.95);
         } else {
           g.hints.show(
             this.progress.pieces === 3 ? "note.fragmentsReady" : "note.fragmentFound",

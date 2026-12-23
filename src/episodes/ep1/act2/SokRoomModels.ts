@@ -812,16 +812,17 @@ export class SokRoomModels {
       plane.position.copyFrom(snapped);
       plane.rotation.y = spec.yaw;
       plane.receiveShadows = true;
+      plane.isPickable = false;
 
       const mat = new PBRMaterial(`M_sok_wall_clue_${spec.index}`, this.scene);
-      mat.albedoColor = Color3.White();
+      mat.albedoColor = Color3.FromHexString("#9c907e").toLinearSpace();
       mat.metallic = 1;
       mat.roughness = 1;
       mat.backFaceCulling = true;
+      mat.directIntensity = 0.68;
+      mat.environmentIntensity = 0.45;
       mat.maxSimultaneousLights = 8;
       mat.zOffset = -2;
-      // Whisper-subtle ambient chalk floor so marks stay readable under lamplight without ever glowing
-      mat.emissiveColor = new Color3(0.018, 0.016, 0.013);
 
       const loadClueTex = (suffix: "bc" | "n" | "orm"): Texture => {
         const id = `sok_wall_clue_${spec.index}_${suffix}` as VillageBrandId;
@@ -845,7 +846,7 @@ export class SokRoomModels {
       mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
 
       const normal = loadClueTex("n");
-      normal.level = 1.4;
+      normal.level = 1.75;
       mat.bumpTexture = normal;
 
       const orm = loadClueTex("orm");

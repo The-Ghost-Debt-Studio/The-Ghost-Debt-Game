@@ -10,7 +10,6 @@ import type { WalkerModels } from "./WalkerModels";
 import { WardrobeHiding } from "./WardrobeHiding";
 import { CP3_FEET, CP3_YAW } from "../data/walker";
 import { boardCreak, seededRandom } from "@/audio/synth";
-import { breathOut } from "@/audio/sounds/nightSounds";
 import { ep1AudioUrls, type VillageAudio } from "../audio/VillageAudio";
 import type { SurvivalAudio } from "../audio/SurvivalAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
@@ -33,9 +32,8 @@ export class HallwayWalker {
   private hinted = false;
   private approach: StaticSound | null = null;
   private approaching = false;
-  private breath: StaticSound | null = null;
   private creak: StaticSound | null = null;
-  /** Her round's sounds (bed, sigh, pour0, pour1), and which have played at this stop. */
+  /** Her round's sounds (bed, pour0, pour1), and which have played at this stop. */
   private readonly routine = new Map<string, StaticSound>();
   private readonly routineDone = new Set<string>();
   private readonly voice = new StalkerVoice(0.95);
@@ -122,7 +120,6 @@ export class HallwayWalker {
   /** Instant in-place checkpoint reset so retries never require a full web reload. */
   resetForRetry(saved: SaveData): void {
     this.creak?.stop();
-    this.breath?.stop();
     this.updateApproach(null);
     for (const sound of this.routine.values()) sound.stop();
     this.routineDone.clear();
@@ -178,9 +175,8 @@ export class HallwayWalker {
     };
     if (act === "kanha") {
       cue("bed", 1.6, at.add(new Vector3(-0.7, -0.4, 0)));
-      cue("sigh", 3.4, at.add(new Vector3(0, 0.7, 0)));
     } else if (act === "desk") {
-      cue("sigh", 1.2, at.add(new Vector3(0, 0.6, 0)));
+      // Ghost breath/sigh intentionally removed.
     } else {
       cue("pour0", 0.9, at.add(new Vector3(0, -0.5, 0.3)));
       cue("pour1", 3.8, at.add(new Vector3(0, -0.5, 0.3)));
@@ -191,12 +187,10 @@ export class HallwayWalker {
     const audio = this.game.audio;
     if (!audio) return;
     const rate = audio.context.sampleRate;
-    const [recApproach, recCreak, recBreath, recBed, recSigh, ...recPours] = await Promise.all([
+    const [recApproach, recCreak, recBed, ...recPours] = await Promise.all([
       audio.load(ep1AudioUrls("sfx_ep1_ghost_steps_house")),
       audio.load(ep1AudioUrls("sfx_ep1_house_wood_haunt_5")),
-      audio.load(ep1AudioUrls("sfx_ep1_preay_breath_2")),
       audio.load(ep1AudioUrls("sfx_ep1_village_bed_creak")),
-      audio.load(ep1AudioUrls("sfx_ep1_preay_breath_1")),
       audio.load(ep1AudioUrls("sfx_ep1_village_pour_1")),
       audio.load(ep1AudioUrls("sfx_ep1_village_pour_3")),
     ]);
@@ -223,23 +217,12 @@ export class HallwayWalker {
       this.brain.position,
       { panning: "HRTF", minDistance: 4.0, maxDistance: 28, rolloffFactor: 0.72, volume: 0.92 },
     );
-    this.breath = await audio.sound(
-      "hallway_caught_breath",
-      recBreath ?? audio.buffer(breathOut(rate, seededRandom(948)), rate),
-      "threat",
-      1.05,
-    );
-    // Her round: a hand on Kanha's bed, a long breath out; water poured in the washing room.
+    // Her round: a hand on Kanha's bed; water poured in the washing room.
     const near = { minDistance: 3.2, maxDistance: 26, rolloffFactor: 0.72, volume: 0.92 };
     if (recBed)
       this.routine.set(
         "bed",
         await audio.spatialSound("walker_bed", recBed, "threat", Vector3.Zero(), near),
-      );
-    if (recSigh)
-      this.routine.set(
-        "sigh",
-        await audio.spatialSound("walker_sigh", recSigh, "threat", Vector3.Zero(), near),
       );
     for (const [k, buffer] of recPours.entries())
       if (buffer)
@@ -325,33 +308,18 @@ export class HallwayWalker {
         this.inspectSfxCount = 0;
         const slats = this.hiding.wardrobe.front.add(new Vector3(0, 1.45, 0));
         this.villageAudio?.play("preayNeck", slats, 1.05, 0.92);
-        this.villageAudio?.play("preayBreath", slats, 1.12, 0.88);
-        // Only speak "Why did your family kill me?" once Sora already knows she isn't Mom,
-        // so the Act II photo/hanger twist isn't spoiled early.
-        const knowsNotMom =
-          game.flags.get("ep1.clue.synthesis", false) ||
-          (game.flags.get("ep1.clue.photo", false) && game.flags.get("ep1.clue.hanger", false)) ||
-          game.flags.get("ep1.chanthou.yaymeyBox", false) ||
-          game.flags.get("ep1.chanthou.washSash", false);
-        if (knowsNotMom) {
-          void this.villageVoice?.say("E1-G08-WHY-KILL", {
-            position: slats,
-            volume: 1.18,
-            interrupt: true,
-          });
-        }
+        void this.villageVoice?.say("E1-G08-WHY-KILL", {
+          position: slats,
+          volume: 1.18,
+          interrupt: true,
+        });
         game.player.jolt?.(0.42);
       }
       this.inspectSfxTimer -= dt;
       if (this.inspectSfxTimer <= 0) {
         this.inspectSfxTimer = 1.05;
         const slats = this.hiding.wardrobe.front.add(new Vector3(0, 1.35, 0));
-        const cue =
-          this.inspectSfxCount % 3 === 0
-            ? "preayClaw"
-            : this.inspectSfxCount % 3 === 1
-              ? "panelTap"
-              : "preayBreath";
+        const cue = this.inspectSfxCount % 2 === 0 ? "preayClaw" : "panelTap";
         this.inspectSfxCount++;
         this.villageAudio?.play(cue, slats, 1.05, 0.9 + Math.random() * 0.12);
       }
@@ -381,12 +349,6 @@ export class HallwayWalker {
       this.brain.position,
       peering ? 0.65 : this.brain.hunting ? 1.24 : this.brain.waiting ? 0.88 : 1.08,
     );
-    // Keep her close breath clearly audible under her approaching steps.
-    this.voice.breathe(
-      this.brain.position,
-      this.brain.hunting ? 1 : this.brain.waiting ? 0.6 : 0.35,
-      peering ? 1.05 : 0.78,
-    );
     if (!this.hinted && this.brain.elapsed > 4 && !game.hiding) {
       this.hinted = true;
       game.hints.show("hint.walkerHide", 10);
@@ -406,11 +368,8 @@ export class HallwayWalker {
       this.villageAudio?.playScare("chase", at);
       this.game.player.jolt?.(0.7);
       this.game.hints.show("hint.walkerChase", 6);
-    } else if (state === "searching") {
-      this.voice.sniffAt(this.brain.position);
     } else if (state === "ripping") {
       this.villageAudio?.playScare("detected", at);
-      this.villageAudio?.play("preayBreath", at, 0.96, 1.08);
     }
     this.lastState = state;
   }
@@ -533,8 +492,6 @@ export class HallwayWalker {
     this.hiding.exit(false);
     this.lastState = "idle";
     this.updateApproach(null);
-    this.voice.breathe(null);
-    this.breath?.play();
     game.player.jolt?.(1.1);
     const eye = game.camera.globalPosition;
     const forward = game.camera.getForwardRay().direction;

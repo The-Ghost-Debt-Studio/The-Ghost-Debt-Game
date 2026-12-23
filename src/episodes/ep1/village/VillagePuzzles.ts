@@ -306,12 +306,7 @@ export class VillagePuzzles {
       this.wellShaftBreathTimer -= dt;
       if (this.wellShaftBreathTimer <= 0) {
         this.wellShaftBreathTimer = 1.65;
-        this.villageAudio?.play(
-          Math.random() < 0.55 ? "preayBreath" : "waterStir",
-          this.wellPos.add(new Vector3(0, 0.35, 0)),
-          0.78,
-          0.84,
-        );
+        this.villageAudio?.play("waterStir", this.wellPos.add(new Vector3(0, 0.35, 0)), 0.78, 0.84);
       }
 
       if (this.well.update(dt, lampOpen, movingFast) === "released") {

@@ -348,7 +348,6 @@ export class PreaySightings {
     this.shown = true;
     const start = this.time;
     let spoken = false;
-    let breathed = false;
     this.lights.wick = 0.04;
     this.game.atmosphere.dim = 0.2;
 
@@ -358,10 +357,6 @@ export class PreaySightings {
       if (!spoken && since >= 1.5) {
         spoken = true;
         void this.voice?.say("E1-G09-ROAD-BLACKOUT", { volume: 1, interrupt: true });
-      }
-      if (!breathed && since >= 4.3) {
-        breathed = true;
-        this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, 1, 0.4, 1.05, 0.9);
       }
       if (since < 5.6) return false;
       this.lights.storm.hold = null;
@@ -759,7 +754,6 @@ export class PreaySightings {
       this.preay.standStill(dt);
       this.lightGhost(easeBetween(0, strikes, there), 0.35);
       if (there < strikes) return false;
-      this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, -1, 0.55, 1.15);
       this.strike(7.5);
       void this.voice?.say("E1-G06-FLASH", { interrupt: true, delaySeconds: 1.75 });
       return false;

@@ -124,6 +124,7 @@ describe("VillageAudio horror SFX pools & unique Ghost-Spotted detection alert",
     expect(rig.loadedUrls.some((u) => u.includes("sfx_ep1_studio_knock"))).toBe(false);
     expect(rig.loadedUrls.some((u) => u.includes("sfx_ep1_studio_whisper"))).toBe(false);
     expect(rig.loadedUrls.some((u) => u.includes("sfx_ep1_preay_whisper"))).toBe(false);
+    expect(rig.loadedUrls.some((u) => u.includes("sfx_ep1_preay_breath"))).toBe(false);
   });
 
   it("plays the unified jumpscare on apparition/jumpscare and the universal catch sound on caught/krasueCaught", async () => {
@@ -244,6 +245,8 @@ describe("VillageAudio horror SFX pools & unique Ghost-Spotted detection alert",
       "sfx_ep1_studio_creak_3",
       "sfx_ep1_preay_whisper_1",
       "sfx_ep1_preay_whisper_2",
+      "sfx_ep1_preay_breath_1",
+      "sfx_ep1_preay_breath_2",
       "sfx_ep1_studio_whisper_1",
       "vo_village_km_E1-A2-06-WHISPER",
       "vo_village_km_E1-A3-07-2",

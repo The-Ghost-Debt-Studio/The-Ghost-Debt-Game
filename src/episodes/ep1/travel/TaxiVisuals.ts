@@ -1464,14 +1464,14 @@ export class TaxiVisuals {
           material.roughness = 0.62;
           material.specularIntensity = 0.16;
         } else if (material.name === "M_taxi_driver_skin") {
-          // Real 3D photoscanned human head + anatomical neck + ScanHand hands gripping the wheel:
-          // natural humid satin skin, wet eyes (0.06), matte hair (0.90), subtle SSS, zero plastic gloss.
+          // Restored sculpted Tripo driver with upgraded 2K pore/stubble/wrinkle skin maps:
+          // natural matte-satin humid skin, wet eyes, matte hair, subtle SSS, zero waxy plastic gloss.
           material.roughness = 1;
-          material.specularIntensity = 0.28;
+          material.specularIntensity = 0.24;
           material.environmentIntensity = 0.65;
           material.subSurface.translucencyIntensity = 0.16;
           material.subSurface.tintColor = new Color3(0.8, 0.36, 0.24);
-          if (material.bumpTexture) material.bumpTexture.level = 0.56;
+          if (material.bumpTexture) material.bumpTexture.level = 0.95;
           material.enableSpecularAntiAliasing = true;
           material.clearCoat.isEnabled = false;
         } else {

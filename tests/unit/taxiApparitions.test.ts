@@ -115,10 +115,14 @@ describe("what the road shows besides the crossing", () => {
     expect(pose.visible).toBe(true);
     expect(pose.clip).toBe("stand");
     expect(pose.alive).toBeNull();
-    // Right beside the 2.8 m road edge on Sora's side, cleanly in front of the tree trunks.
+    // Firmly planted on the right wet laterite road shoulder (inside the 2.8 m road surface, never over the ditch).
     const lat = lateral(pose.x, pose.z);
-    expect(lat).toBeGreaterThan(2.9);
-    expect(lat).toBeLessThan(3.8);
+    expect(lat).toBeGreaterThan(2.3);
+    expect(lat).toBeLessThan(2.8);
+    expect(stander.until - stander.from).toBeLessThanOrEqual(2.0);
+    // Bare feet rest solidly on the sloped road shoulder surface height (~ -0.42 m), never floating above it.
+    expect(pose.y).toBeLessThan(TAXI_GROUND_DROP - 0.1);
+    expect(pose.y).toBeGreaterThan(TAXI_GROUND_DROP - 0.22);
     // Present right during the driver's roadside warning line and illuminated by the 30.4 s lightning stroke.
     const duringWarning = taxiSpiritAt(30.4)!;
     expect(duringWarning.kind).toBe("stander");

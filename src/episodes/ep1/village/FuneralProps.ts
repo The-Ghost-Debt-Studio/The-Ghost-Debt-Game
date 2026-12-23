@@ -2,6 +2,7 @@ import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import type { Material } from "@babylonjs/core/Materials/material";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -237,6 +238,16 @@ export class FuneralProps {
       }
       for (const texture of asset.textures)
         if (texture instanceof Texture) texture.anisotropicFilteringLevel = 8;
+      // Preserve crisp RGBA alpha cutouts on Episode 2 photo-flower atlas (`M_funeral_flowers`)
+      for (const mat of asset.materials) {
+        if (mat instanceof PBRMaterial && mat.name === "M_funeral_flowers") {
+          mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+          mat.alphaCutOff = 0.38;
+          mat.useAlphaFromAlbedoTexture = true;
+          mat.backFaceCulling = false;
+          mat.twoSidedLighting = true;
+        }
+      }
       for (const node of asset.rootNodes) node.dispose(false, false);
       area.container.materials.push(...asset.materials);
       area.container.textures.push(...asset.textures);

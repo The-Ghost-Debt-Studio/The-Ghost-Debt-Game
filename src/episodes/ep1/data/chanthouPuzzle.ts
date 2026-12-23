@@ -64,7 +64,7 @@ export const CHANTHOU_SPOTS = {
   /** Yay Mey's Room antique carved dowry cabinet (`r6_yaymey_cabinet`). */
   yaymeyCabinet: [5.58, 3.105, -13.18] as const,
   /** Slatted west wooden window just above Yay Mey's dowry cabinet (world exterior side). */
-  yaymeyWindow: [6.08, 3.85, -13.34] as const,
+  yaymeyWindow: [6.08, 3.82, -13.0] as const,
   /** Attic dressmaker's dummy (`Blender 2.05, 17.45 -> Babylon -2.05, 5.27, -17.45`). */
   atticDummy: [-2.05, 5.27, -17.45] as const,
   /** Attic domed camphorwood trunk (`Blender -0.85, 18.85 -> Babylon 0.85, 5.27, -18.85`). */
@@ -73,8 +73,8 @@ export const CHANTHOU_SPOTS = {
   atticStairTop: [5.38, 5.27, -18.84] as const,
   /** Flat mossy paving stone right beside the Brick Village Well curb (100% clear of well_jar & well_stool!). */
   wellMemorial: [-8.05, 0, 33.05] as const,
-  /** Far rim of the brick village well where Chanthou stands peacefully and fades into the morning mist. */
-  wellGhost: [-10.72, 0, 33.82] as const,
+  /** Far rim of the brick village well where Chanthou stands unobstructed and fades into morning mist. */
+  wellGhost: [-10.65, 0, 34.48] as const,
 } as const;
 
 /** Readable archival pages for the 1920 Tailor's Alteration Slip (Shop 7). */

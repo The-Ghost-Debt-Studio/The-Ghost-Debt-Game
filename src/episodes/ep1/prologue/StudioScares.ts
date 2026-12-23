@@ -55,7 +55,6 @@ type Kind =
   | "doorKnock"
   | "doorPound"
   | "bulbFlicker"
-  | "ghostBreath"
   | "neckCrack"
   | "rattle"
   | "powerDown";
@@ -328,14 +327,6 @@ export class StudioScares {
         { minDistance: 3.5, volume: 0.95 },
       ],
       [
-        "ghostBreath",
-        ["sfx_ep1_studio_breath", "sfx_ep1_preay_breath_1"],
-        null,
-        "threat",
-        1,
-        { minDistance: 5.5, volume: 1.35 },
-      ],
-      [
         "neckCrack",
         ["sfx_ep1_preay_neck_1", "sfx_ep1_preay_neck_2"],
         null,
@@ -555,7 +546,7 @@ export class StudioScares {
     // Beat 1 Audio: instant dead-air vacuum + unified ghost-appear jumpscare + icy close breath.
     this.game.audio?.duckAmbience(0.05, 0.02);
     this.playLayer("jumpscare", 0.96);
-    this.play("ghostBreath", eye.add(spot).scale(0.5), 1.0);
+    // Ghost breath sound intentionally removed.
     this.play("bulbFlicker", spot, 0.85);
     this.score().pressure(0.75);
 

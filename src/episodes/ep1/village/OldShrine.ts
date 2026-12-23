@@ -7,7 +7,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Game } from "@/core/Game";
 import type { LevelMarker } from "@/core/levelBuilder";
 import { addStaticBox } from "@/core/physics";
-import { rattlingBreath, seededRandom } from "@/audio/synth";
+import { seededRandom } from "@/audio/synth";
 import type { DreadScore } from "@/audio/DreadScore";
 import { gutter } from "@/shared/motion/flicker";
 import type { VillageLights } from "../act1/VillageLights";
@@ -88,7 +88,6 @@ export class OldShrine {
   private readonly doorway: Vector3;
   private readonly extra: Vector3;
   private snap: StaticSound | null = null;
-  private breath: StaticSound | null = null;
   private time = 0;
   /** 0 shut, 1 open. */
   private swing = 0;
@@ -218,14 +217,6 @@ export class OldShrine {
       { minDistance: 1.2, maxDistance: 16, volume: 0.55 },
     );
     this.snap.playbackRate = 0.82;
-    this.breath = await audio.spatialSound(
-      "old_shrine_breath",
-      audio.buffer(rattlingBreath(rate, seededRandom(86119)), rate),
-      "threat",
-      this.chamber,
-      { minDistance: 1.4, maxDistance: 18, volume: 0.62 },
-    );
-    this.breath.playbackRate = 0.72;
   }
 
   update(dt: number, lights: VillageLights, sounds: VillageAudio, blocked: boolean): void {
@@ -279,7 +270,6 @@ export class OldShrine {
 
   /** What sits in there lets its breath go. */
   private breathe(): void {
-    this.breath?.play();
     this.score?.sting("drop", 0.4);
   }
 
@@ -342,7 +332,6 @@ export class OldShrine {
     this.onAltar = false;
     this.model.light.position.copyFrom(this.glowAt);
     this.snap?.stop();
-    this.breath?.stop();
     this.show(this.model.seated, false);
     this.show(this.model.standing, false);
     for (const { head } of this.model.watchers) head.rotation.y = 0;
@@ -503,7 +492,6 @@ export class OldShrine {
         break;
       case "breath":
         sounds.triggerVacuum(1.7, 0.03);
-        this.breath?.play();
         this.score?.sting("drop", 0.6);
         break;
       case "rise":

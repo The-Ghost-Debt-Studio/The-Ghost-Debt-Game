@@ -32,7 +32,6 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
-from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -643,17 +642,17 @@ def _mix(col, target, amt):
 
 
 PALETTE = {  # sRGB: rich warm weathered Khmer complexion & authentic 1930s Phnom Penh taxi driver wardrobe
-    SKIN: (0.456, 0.306, 0.216),    # authentic living warm Cambodian skin (rich, natural, never plastic)
+    SKIN: (0.458, 0.308, 0.218),    # authentic living warm Cambodian skin (rich, natural, never plastic)
     HANDS: (0.432, 0.288, 0.204),   # sun-weathered driver hands matching face & neck
-    CAP: (0.242, 0.218, 0.194),     # rich dark charcoal-umber heritage wool tweed flat cap
-    SHIRT: (0.648, 0.614, 0.554),   # lived-in warm cream-ivory woven cotton/linen work shirt
-    VEST: (0.648, 0.614, 0.554),    # unused (kept in table for index compatibility)
+    CAP: (0.155, 0.140, 0.126),     # dark charcoal-taupe wool newsboy cap
+    SHIRT: (0.665, 0.632, 0.572),   # clean pressed lived-in cream-ivory cotton poplin work shirt
+    VEST: (0.665, 0.632, 0.572),    # unused (kept in table for index compatibility)
     BELT: (0.172, 0.102, 0.060),    # worn dark brown leather belt
-    TROUSERS: (0.325, 0.290, 0.232), # dark khaki-olive cotton drill trousers
+    TROUSERS: (0.32, 0.285, 0.228), # dark khaki-olive cotton drill trousers
     BOOTS: (0.20, 0.120, 0.068),    # dark oiled brown leather boots
 }
-ROUGH = {SKIN: 0.54, HANDS: 0.62, CAP: 0.93, SHIRT: 0.88, VEST: 0.88, BELT: 0.52, TROUSERS: 0.88, BOOTS: 0.44}
-MATERIAL_OF = {SKIN: 0, HANDS: 0, CAP: 3, SHIRT: 1, VEST: 1, TROUSERS: 1, BELT: 2, BOOTS: 2}
+ROUGH = {SKIN: 0.58, HANDS: 0.68, CAP: 0.92, SHIRT: 0.88, VEST: 0.88, BELT: 0.52, TROUSERS: 0.88, BOOTS: 0.44}
+MATERIAL_OF = {SKIN: 0, HANDS: 0, CAP: 1, SHIRT: 1, VEST: 1, TROUSERS: 1, BELT: 2, BOOTS: 2}
 
 
 def paint(obj, lab):
@@ -690,29 +689,29 @@ def paint(obj, lab):
     leather = np.isin(lab, (BELT, BOOTS))
     skin = np.isin(lab, (SKIN, HANDS))
 
-    # ---- cloth: lived-in woven cotton/linen shirt & heritage wool tweed cap
-    col[cloth] *= (0.978 + 0.036 * big[cloth] + 0.018 * mid[cloth])[:, None]
+    # ---- cloth: smooth pressed cotton poplin & soft wool (ZERO heavy dirty cavity stucco!)
+    col[cloth] *= (0.990 + 0.018 * big[cloth] + 0.008 * mid[cloth])[:, None]
     shirt = lab == SHIRT
-    # Natural lived-in cloth fold depth & subtle shoulder/collar wear
-    col[shirt] *= (1.0 - 0.18 * cav_broad[shirt] - 0.05 * cav_fine[shirt])[:, None]
-    col[shirt] = _mix(col[shirt], (0.72, 0.685, 0.62), 0.09 * ridge[shirt])
-    # Realistic monsoon damp & sweat patina around inner collar fold, shoulders & cuffs
+    # Ultra-clean gentle fabric fold shading (0.10 max — smooth pressed cotton, never crumpled plaster!)
+    col[shirt] *= (1.0 - 0.10 * cav_broad[shirt] - 0.02 * cav_fine[shirt])[:, None]
+    col[shirt] = _mix(col[shirt], (0.72, 0.69, 0.63), 0.05 * ridge[shirt])
+    # Subtle warm collar-fold & cuff-edge wear (soft, clean)
     neck_d = np.hypot(x - m["hc"][0], y - m["hc"][1])
-    collar_wear = shirt & (z > 0.910) & (neck_d < 0.112)
-    col[collar_wear] = _mix(col[collar_wear], (0.50, 0.46, 0.39), 0.16 + 0.06 * mid[collar_wear])
+    collar_wear = shirt & (z > 0.915) & (neck_d < 0.105)
+    col[collar_wear] = _mix(col[collar_wear], (0.58, 0.54, 0.47), 0.08 + 0.03 * mid[collar_wear])
     for s in ("l", "r"):
         d = np.linalg.norm(co - m[f"wrist_{s}"], axis=1)
-        cuff = shirt & (d < 0.082)
-        col[cuff] = _mix(col[cuff], (0.49, 0.45, 0.38), _sstep(0.082, 0.018, d[cuff]) * 0.18)
+        cuff = shirt & (d < 0.075)
+        col[cuff] = _mix(col[cuff], (0.56, 0.52, 0.45), _sstep(0.075, 0.02, d[cuff]) * 0.09)
 
     cap = lab == CAP
-    col[cap] *= (1.0 - 0.26 * cav_broad[cap] - 0.06 * cav_fine[cap])[:, None]
-    col[cap] = _mix(col[cap], (0.34, 0.31, 0.27), 0.15 * ridge[cap])
-    # Subtle multi-tone herringbone wool tonal undulation
-    colw = np.floor((x[cap] + y[cap]) / 0.0062).astype(np.int64)
+    col[cap] *= (1.0 - 0.22 * cav_broad[cap])[:, None]
+    col[cap] = _mix(col[cap], (0.27, 0.24, 0.21), 0.10 * ridge[cap])
+    # Subtle herringbone wool rib on cap only
+    colw = np.floor((x[cap] + y[cap]) / 0.0065).astype(np.int64)
     sgn = np.where(colw % 2 == 0, 1.0, -1.0)
-    rib = 0.5 + 0.5 * np.sin((z[cap] + sgn * (x[cap] - y[cap]) * 0.72) * (2 * math.pi / 0.0028))
-    col[cap] *= (0.90 + 0.18 * rib)[:, None]
+    rib = 0.5 + 0.5 * np.sin((z[cap] + sgn * (x[cap] - y[cap]) * 0.7) * (2 * math.pi / 0.0024))
+    col[cap] *= (0.94 + 0.10 * rib)[:, None]
 
     trou = lab == TROUSERS
     col[trou] *= (1.0 - 0.24 * cav_broad[trou])[:, None]
@@ -743,30 +742,42 @@ def paint(obj, lab):
     def blob(centre, r):
         return np.exp(-(np.linalg.norm(co - centre, axis=1) / r) ** 2)
 
-    # Forehead & upper cheekbones: slightly warmer sun-golden dermis tone
+    # Forehead & upper cheekbones: slightly warmer sun-golden dermis tone + subtle sun-aged mottling
     forehead = head & (z > 1.075) & (u > 0.03)
     col[forehead] = _mix(col[forehead], (0.492, 0.340, 0.238), 0.22 * _sstep(1.075, 1.102, z[forehead]))
+    # Subtle mottled sun-aged micro-variation across nose bridge, cheekbones & neck
+    mottle = np.clip((mid - 0.5) * 0.8 + (fine - 0.5) * 0.5, -1.0, 1.0)
+    sun_zone = head & ((u > 0.028) | (z < 0.995))
+    col[sun_zone] = _mix(col[sun_zone], (0.415, 0.268, 0.188), 0.14 * np.clip(mottle[sun_zone], 0.0, 1.0))
+    col[sun_zone] = _mix(col[sun_zone], (0.505, 0.348, 0.244), 0.08 * np.clip(-mottle[sun_zone], 0.0, 1.0))
 
     # Living hemoglobin warmth on cheeks, nose bridge/tip, ears & chin tip
-    red = 0.16 * blob(m["nose_tip"], 0.019) + 0.08 * blob(m["chin"], 0.016)
+    red = 0.18 * blob(m["nose_tip"], 0.019) + 0.09 * blob(m["chin"], 0.016)
     for s in ("r", "l"):
         cheek = m[f"eye_{s}"] - np.array((0.0, 0.0, 0.028)) - m["f"] * 0.008
-        red += 0.13 * blob(cheek, 0.030) + 0.18 * blob(m[f"ear_{s}"], 0.024)
-        # Subtle warm-umber orbital hollow & tired under-eye shadow
+        red += 0.14 * blob(cheek, 0.030) + 0.19 * blob(m[f"ear_{s}"], 0.024)
+        # Deeper warm-umber orbital hollow & tired under-eye shadow
         under = m[f"eye_{s}"] - np.array((0.0, 0.0, 0.0095))
-        col[head] = _mix(col[head], (0.315, 0.210, 0.165), 0.20 * blob(under, 0.0115)[head])
+        col[head] = _mix(col[head], (0.275, 0.180, 0.138), 0.30 * blob(under, 0.012)[head])
+        # Subtle nasolabial fold & corner-of-mouth crease shading
+        nl_side = 1.0 if s == "l" else -1.0
+        nl = m["nose_tip"] + m["lat"] * (0.019 * nl_side) - np.array((0.0, 0.0, 0.018)) - m["f"] * 0.012
+        col[head] = _mix(col[head], (0.285, 0.186, 0.142), 0.22 * blob(nl, 0.0135)[head])
+    # Subtle horizontal brow-furrow shadow across lower forehead
+    brow_mid = 0.5 * (m["brow_r_in"] + m["brow_l_in"]) + np.array((0.0, 0.0, 0.007))
+    col[head] = _mix(col[head], (0.305, 0.198, 0.148), 0.18 * blob(brow_mid, 0.022)[head])
     col[head] = _mix(col[head], (0.545, 0.285, 0.205), red[head])
 
     # Subtle submental warm shadow right under the jaw onto the neck (natural depth, no seam!)
     submental = head & (z < m["chin"][2] + 0.004) & (z > 0.935)
     sub_amt = _sstep(0.935, 0.968, z) * _sstep(m["chin"][2] + 0.005, m["chin"][2] - 0.018, z) * _sstep(-0.02, 0.05, u)
-    col[submental] = _mix(col[submental], (0.335, 0.220, 0.158), 0.22 * sub_amt[submental])
+    col[submental] = _mix(col[submental], (0.320, 0.208, 0.148), 0.26 * sub_amt[submental])
 
     # Realistic middle-aged Khmer 2-day beard shadow & fine stubble along jaw, chin & upper lip
     mz = m["mouth_c"][2]
     stub = head & (z < mz + 0.017) & (z > m["chin"][2] - 0.038) & (u > -0.028)
     stub_amt = _sstep(mz + 0.017, mz + 0.004, z) * _sstep(-0.028, 0.004, u) * _sstep(m["chin"][2] - 0.038, m["chin"][2] - 0.010, z)
-    col[stub] = _mix(col[stub], (0.255, 0.188, 0.148), (0.32 * stub_amt)[stub])
+    col[stub] = _mix(col[stub], (0.245, 0.180, 0.142), (0.34 * stub_amt)[stub])
     rough[stub] += 0.12 * stub_amt[stub]
 
     # Natural humid monsoon T-zone & cheekbone specular variation (satin living skin, never plastic!)
@@ -793,7 +804,7 @@ def paint(obj, lab):
     rough[lips] -= 0.16 * la[lips]
 
     # Hairline: tightly hugs the sculpted hair mass behind/above the ear & temple sideburn with
-    # a tight anatomical ear-pinna mask so ZERO pale flesh outline ever rings behind the ear!
+    # a tight anatomical ear-pinna mask so ZERO sculpted hair ridge is ever painted flesh color!
     ear_ell = (
         ((u - 0.001) / 0.0145) ** 2
         + ((np.abs(v) - 0.075) / 0.0185) ** 2
@@ -803,20 +814,20 @@ def paint(obj, lab):
     # Front temple hairline & tapered sideburn in front of the ear, plus full nape behind the ear
     u_front = np.interp(
         z,
-        (1.045, 1.058, 1.072, 1.088, 1.106),
-        (0.020, 0.029, 0.039, 0.048, 0.053),
-    ) + 0.0022 * (mid - 0.5)
+        (1.046, 1.058, 1.072, 1.088, 1.106),
+        (0.022, 0.030, 0.040, 0.048, 0.052),
+    ) + 0.0025 * (mid - 0.5)
     z_low = np.interp(
         u,
-        (-0.095, -0.055, -0.025, 0.002, 0.022, 0.044, 0.060),
-        (1.008, 1.011, 1.016, 1.042, 1.054, 1.072, 1.086),
+        (-0.095, -0.055, -0.025, 0.005, 0.025, 0.045, 0.060),
+        (1.012, 1.015, 1.020, 1.046, 1.056, 1.074, 1.086),
     )
     hair_amt = (
         _sstep(u_front + 0.005, u_front - 0.004, u)
         * _sstep(z_low - 0.004, z_low + 0.005, z)
         * (1.0 - ear)
     )
-    hair_amt *= np.clip(_sstep(0.030, 0.044, np.abs(v)) + _sstep(-0.008, -0.030, u), 0.0, 1.0)
+    hair_amt *= np.clip(_sstep(0.032, 0.046, np.abs(v)) + _sstep(-0.010, -0.032, u), 0.0, 1.0)
     hair_amt = np.clip(hair_amt, 0.0, 1.0) * (0.93 + 0.07 * fine)
     col[head] = _mix(col[head], (0.034, 0.029, 0.026), hair_amt[head])
     # Hair is strictly matte (roughness ~0.94), eliminating any plastic/wax scalp halo!
@@ -892,22 +903,20 @@ def paint(obj, lab):
 
 # ---------------------------------------------------------------- game mesh, mouth cavity, seamless UVs & bake
 
-GAME_TRIS = 58000  # lean seated torso/trousers so grafted real photoscan head + flatcap + hands stay <24 MiB!
+GAME_TRIS = 78000  # lean body so adding two pristine photoscanned hands keeps total ~110k tris & <25 MB!
 MID_TRIS = 240000  # optimal resolution for multi-scale Taubin fairing (erases 1.5-4 cm Tripo facets cleanly!)
 MATS = (
     ("M_taxi_driver_skin", "T_taxi_driver_skin", 2048, 2048, 1024),
     ("M_taxi_driver_cloth", "T_taxi_driver_cloth", 2048, 1024, 1024),
     ("M_taxi_driver_leather", "T_taxi_driver_leather", 1024, 512, 512),
-    ("M_taxi_driver_cap", "T_taxi_driver_cap", 1024, 512, 512),
 )
 # Skin atlas reservations (2048x2048, zero overlap):
-#   Real 4K->2K photoscan human head:  [0.012..0.988] x [0.316..0.988]
-#   Welded 26-ring anatomical neck:    [0.012..0.300] x [0.012..0.304]
-#   Photoscanned ScanHand (2:1 crop):  [0.314..0.988] x [0.012..0.306]
-SKIN_HEAD_UV = (0.012, 0.316, 0.976, 0.672)
-SKIN_ORAL_UV = (0.012, 0.012, 0.288, 0.292)
-SKIN_NECK_UV = SKIN_ORAL_UV
-SKIN_HAND_UV = (0.314, 0.012, 0.674, 0.294)
+#   Head + neck (conformal upright): [0.016..0.984] x [0.336..0.986]
+#   Oral cavity + teeth (two-band):  [0.018..0.296] x [0.024..0.284]
+#   Photoscanned ScanHand (2:1 crop): [0.320..0.986] x [0.012..0.324]
+SKIN_HEAD_UV = (0.016, 0.336, 0.968, 0.650)
+SKIN_ORAL_UV = (0.018, 0.024, 0.278, 0.260)
+SKIN_HAND_UV = (0.320, 0.012, 0.666, 0.312)
 HAND_SCAN_UV_CROP = (0.005, 0.485, 0.970, 0.510)  # covers 100% of ScanHand kept faces (u=[0.01..0.97], v=[0.49..0.99])
 OLD_DRIVER = (
     "taxi_driver_head_scan", "taxi_driver_cap", "taxi_driver_body_scan", "taxi_driver_hand_l",
@@ -1843,125 +1852,67 @@ def unwrap(L, mid_co=None, mid_lab=None):
                         lambda c, nb, e: e.calc_length() * (1.0 + 25.0 * abs((c.co.x + nb.co.x) * 0.5 - float(hc[0]))),
                     )
 
-                # Unwrap each of the 4 tailor panels into its own dedicated quadrant of the 2K shirt atlas
-                # so no single panel outlier can ever squish the rest of the shirt!
-                panel_idx = np.full(len(pme.polygons), -1, np.int32)
                 for i_f, f in enumerate(bm.faces):
-                    if f in panel:
-                        panel_idx[i_f] = panel[f]
+                    f.select = bool(shirt_mask[i_f])
                 bm.to_mesh(pme)
                 bm.free()
 
-                # Dedicated non-overlapping quadrants inside [0.012..0.988] x [0.244..0.988]
-                quads = {
-                    0: (0.014, 0.584, 0.566, 0.402),  # FRONT + COLLAR (1160x823 px)
-                    1: (0.014, 0.246, 0.566, 0.324),  # BACK (1160x664 px)
-                    2: (0.594, 0.614, 0.392, 0.372),  # SLEEVE_L (803x762 px)
-                    3: (0.594, 0.246, 0.392, 0.354),  # SLEEVE_R closest to camera (803x725 px)
-                }
-                for pid, (qx, qy, qw, qh) in quads.items():
-                    pmask = panel_idx == pid
-                    if not pmask.any():
-                        continue
-                    bpy.ops.object.mode_set(mode="OBJECT")
-                    for i_p, poly in enumerate(pme.polygons):
-                        poly.select = bool(pmask[i_p])
-                    bpy.ops.object.mode_set(mode="EDIT")
-                    bpy.ops.mesh.select_mode(type="FACE")
-                    bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0.008)
-                    bpy.ops.object.mode_set(mode="OBJECT")
-                    uv_data = pme.uv_layers.active.data
-                    p_loops = [li for i_p in np.where(pmask)[0] for li in pme.polygons[int(i_p)].loop_indices]
-                    puvs = np.array([uv_data[li].uv[:] for li in p_loops], np.float64)
-                    # Reject degenerate conformal spikes (aspect > 3.5 or extreme outlier) via clean smart_project fallback
-                    lo, hi = puvs.min(0), puvs.max(0)
+                bpy.ops.object.mode_set(mode="EDIT")
+                bpy.ops.mesh.select_mode(type="FACE")
+                bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0.008)
+                bpy.ops.object.mode_set(mode="OBJECT")
+                uv_data = pme.uv_layers.active.data
+                sh_loops = [li for i_p in np.where(shirt_mask)[0] for li in pme.polygons[int(i_p)].loop_indices]
+                if sh_loops:
+                    suvs = np.array([uv_data[li].uv[:] for li in sh_loops], np.float64)
+                    lo, hi = suvs.min(0), suvs.max(0)
                     span = np.maximum(hi - lo, 1e-6)
-                    p02, p98 = np.percentile(puvs, 2, axis=0), np.percentile(puvs, 98, axis=0)
-                    core_span = np.maximum(p98 - p02, 1e-6)
-                    aspect = max(span[0] / span[1], span[1] / span[0])
-                    outlier = max(span[0] / core_span[0], span[1] / core_span[1])
-                    if aspect > 3.5 or outlier > 2.2:
-                        bpy.ops.object.mode_set(mode="EDIT")
-                        bpy.ops.uv.smart_project(
-                            angle_limit=math.radians(68.0),
-                            island_margin=0.015,
-                            area_weight=0.5,
-                            scale_to_bounds=True,
-                        )
-                        bpy.ops.object.mode_set(mode="OBJECT")
-                        uv_data = pme.uv_layers.active.data
-                        puvs = np.array([uv_data[li].uv[:] for li in p_loops], np.float64)
-                        lo, hi = puvs.min(0), puvs.max(0)
-                        span = np.maximum(hi - lo, 1e-6)
-                    s_fit = min(qw / span[0], qh / span[1])
-                    ox = qx + (qw - span[0] * s_fit) * 0.5
-                    oy = qy + (qh - span[1] * s_fit) * 0.5
-                    for idx_s, li in enumerate(p_loops):
-                        u0, v0 = puvs[idx_s]
-                        uv_data[li].uv = (ox + (u0 - lo[0]) * s_fit, oy + (v0 - lo[1]) * s_fit)
+                    # Pack cleanly into top 72% of 2K cloth atlas [0.014..0.986] x [0.268..0.986]
+                    ox, oy, bw, bh = 0.014, 0.268, 0.972, 0.718
+                    for idx_s, li in enumerate(sh_loops):
+                        u0, v0 = suvs[idx_s]
+                        uv_data[li].uv = (ox + (u0 - lo[0]) / span[0] * bw, oy + (v0 - lo[1]) / span[1] * bh)
 
-            # ---- TROUSERS: dedicated bottom strip of the 2K cloth atlas (CAP has its own 1K material!)
+            # ---- CAP & TROUSERS: isolated bottom zones of the 2K cloth atlas
             assigned = shirt_mask.copy()
-            trou_mask = ~assigned
-            if trou_mask.any():
+            for mask, (ox, oy, bw, bh), ang_lim in (
+                (sub_lab == CAP, (0.014, 0.014, 0.464, 0.236), 74.0),
+                (sub_lab == TROUSERS, (0.514, 0.014, 0.472, 0.236), 72.0),
+            ):
+                mask = mask & ~assigned
+                if not mask.any():
+                    continue
+                assigned |= mask
                 bpy.ops.object.mode_set(mode="OBJECT")
                 for i_p, poly in enumerate(pme.polygons):
-                    poly.select = bool(trou_mask[i_p])
+                    poly.select = bool(mask[i_p])
                 bpy.ops.object.mode_set(mode="EDIT")
                 bpy.ops.mesh.select_mode(type="FACE")
                 bpy.ops.uv.smart_project(
-                    angle_limit=math.radians(72.0),
-                    island_margin=0.012,
+                    angle_limit=math.radians(ang_lim),
+                    island_margin=0.014,
                     area_weight=0.5,
                     scale_to_bounds=True,
                 )
                 bpy.ops.object.mode_set(mode="OBJECT")
                 uv_data = pme.uv_layers.active.data
-                for i_p in np.where(trou_mask)[0]:
+                for i_p in np.where(mask)[0]:
                     for li in pme.polygons[int(i_p)].loop_indices:
                         ou, ov = uv_data[li].uv
-                        uv_data[li].uv = (0.012 + ou * 0.976, 0.012 + ov * 0.220)
-        elif mat_name == "M_taxi_driver_cap":
-            # Dedicated conformal dome unwrap for the 1930s flat cap: ZERO smart_project confetti!
-            _activate(part)
-            pme = part.data
-            bm = bmesh.new()
-            bm.from_mesh(pme)
-            bm.verts.ensure_lookup_table()
-            bm.edges.ensure_lookup_table()
-            bm.faces.ensure_lookup_table()
-            for e in bm.edges:
-                e.seam = False
-            # Mark a clean seam along the lower brim outer rim & rear sweatband to unfold crown & underside flat
-            cap_zs = np.array([v.co.z for v in bm.verts], np.float64)
-            z_rim = float(np.percentile(cap_zs, 24))
-            for e in bm.edges:
-                if len(e.link_faces) == 2:
-                    n0, n1 = e.link_faces[0].normal, e.link_faces[1].normal
-                    mid_e = (e.verts[0].co + e.verts[1].co) * 0.5
-                    # Separate underside visor/band from top crown dome
-                    if (n0.z < -0.12) != (n1.z < -0.12) and mid_e.z < z_rim + 0.045:
-                        e.seam = True
-            for f in bm.faces:
-                f.select = True
-            bm.to_mesh(pme)
-            bm.free()
-            bpy.ops.object.mode_set(mode="EDIT")
-            bpy.ops.mesh.select_mode(type="FACE")
-            bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0.012)
-            bpy.ops.object.mode_set(mode="OBJECT")
-            uv_data = pme.uv_layers.active.data
-            c_loops = [li for poly in pme.polygons for li in poly.loop_indices]
-            if c_loops:
-                cuvs = np.array([uv_data[li].uv[:] for li in c_loops], np.float64)
-                lo, hi = cuvs.min(0), cuvs.max(0)
-                span = np.maximum(hi - lo, 1e-6)
-                s_fit = min(0.956 / span[0], 0.956 / span[1])
-                ox = 0.022 + (0.956 - span[0] * s_fit) * 0.5
-                oy = 0.022 + (0.956 - span[1] * s_fit) * 0.5
-                for idx_c, li in enumerate(c_loops):
-                    u0, v0 = cuvs[idx_c]
-                    uv_data[li].uv = (ox + (u0 - lo[0]) * s_fit, oy + (v0 - lo[1]) * s_fit)
+                        uv_data[li].uv = (ox + ou * bw, oy + ov * bh)
+            rem = ~assigned
+            if rem.any():
+                for i_p, poly in enumerate(pme.polygons):
+                    poly.select = bool(rem[i_p])
+                bpy.ops.object.mode_set(mode="EDIT")
+                bpy.ops.mesh.select_mode(type="FACE")
+                bpy.ops.uv.smart_project(angle_limit=math.radians(72.0), island_margin=0.014, scale_to_bounds=True)
+                bpy.ops.object.mode_set(mode="OBJECT")
+                uv_data = pme.uv_layers.active.data
+                for i_p in np.where(rem)[0]:
+                    for li in pme.polygons[int(i_p)].loop_indices:
+                        ou, ov = uv_data[li].uv
+                        uv_data[li].uv = (0.514 + ou * 0.472, 0.014 + ov * 0.236)
         else:
             _activate(part)
             bpy.ops.object.mode_set(mode="EDIT")
@@ -1974,18 +1925,6 @@ def unwrap(L, mid_co=None, mid_lab=None):
         part.select_set(True)
     bpy.context.view_layer.objects.active = L
     bpy.ops.object.join()
-    # Restore canonical material slot order [0=skin, 1=cloth, 2=leather, 3=cap] after separate+join!
-    canon_names = [spec[0] for spec in MATS]
-    old_mats = [mt.name if mt else "" for mt in L.data.materials]
-    remap = {i: canon_names.index(nm) for i, nm in enumerate(old_mats) if nm in canon_names}
-    if old_mats != canon_names:
-        poly_mi = np.empty(len(L.data.polygons), np.int32)
-        L.data.polygons.foreach_get("material_index", poly_mi)
-        new_mi = np.array([remap.get(int(v), 0) for v in poly_mi], np.int32)
-        L.data.materials.clear()
-        for nm in canon_names:
-            L.data.materials.append(bpy.data.materials[nm])
-        L.data.polygons.foreach_set("material_index", new_mi)
     bm = bmesh.new()
     bm.from_mesh(L.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
@@ -2134,266 +2073,29 @@ def _paint_oral_cavity_uv(L, inner_mouth):
         img.pack()
 
 
-def _rasterize_uv_3d(L, mat_idx, w, h):
-    """Fast vectorized UV->3D position rasterizer for polygons of `mat_idx` on mesh `L`."""
-    me = L.data
-    co = _arrays(me)
-    uv_data = me.uv_layers.active.data
-    pos_map = np.zeros((h, w, 3), np.float32)
-    mask = np.zeros((h, w), bool)
-    for poly in me.polygons:
-        if poly.material_index != mat_idx or len(poly.vertices) < 3:
-            continue
-        vis = poly.vertices
-        lis = poly.loop_indices
-        # Fan-triangulate polygon
-        for k in range(1, len(vis) - 1):
-            i0, i1, i2 = vis[0], vis[k], vis[k + 1]
-            u0, v0 = uv_data[lis[0]].uv
-            u1, v1 = uv_data[lis[k]].uv
-            u2, v2 = uv_data[lis[k + 1]].uv
-            x0, y0 = u0 * w - 0.5, v0 * h - 0.5
-            x1, y1 = u1 * w - 0.5, v1 * h - 0.5
-            x2, y2 = u2 * w - 0.5, v2 * h - 0.5
-            ix0 = max(0, int(math.floor(min(x0, x1, x2))))
-            ix1 = min(w - 1, int(math.ceil(max(x0, x1, x2))))
-            iy0 = max(0, int(math.floor(min(y0, y1, y2))))
-            iy1 = min(h - 1, int(math.ceil(max(y0, y1, y2))))
-            if ix1 < ix0 or iy1 < iy0:
-                continue
-            denom = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
-            if abs(denom) < 1e-8:
-                continue
-            inv_d = 1.0 / denom
-            xs = np.arange(ix0, ix1 + 1, dtype=np.float32)[None, :]
-            ys = np.arange(iy0, iy1 + 1, dtype=np.float32)[:, None]
-            w0 = ((y1 - y2) * (xs - x2) + (x2 - x1) * (ys - y2)) * inv_d
-            w1 = ((y2 - y0) * (xs - x2) + (x0 - x2) * (ys - y2)) * inv_d
-            w2 = 1.0 - w0 - w1
-            inside = (w0 >= -0.02) & (w1 >= -0.02) & (w2 >= -0.02)
-            if not inside.any():
-                continue
-            p0, p1, p2 = co[i0], co[i1], co[i2]
-            sub_mask = mask[iy0 : iy1 + 1, ix0 : ix1 + 1]
-            sub_pos = pos_map[iy0 : iy1 + 1, ix0 : ix1 + 1]
-            sub_mask[inside] = True
-            sub_pos[inside] = (
-                w0[inside, None] * p0[None, :]
-                + w1[inside, None] * p1[None, :]
-                + w2[inside, None] * p2[None, :]
-            )
-    return mask, pos_map
-
-
-def _mirror_tile(patch, tw, th, rx, ry):
-    """Seamlessly mirror-tile an (H,W,3) patch to (th, tw, 3) with (rx, ry) repeats."""
-    ph, pw = patch.shape[:2]
-    # Build 2x2 mirror tile so borders have zero discontinuity
-    m = np.concatenate([patch, patch[:, ::-1]], axis=1)
-    m = np.concatenate([m, m[::-1, :]], axis=0)
-    mh, mw = m.shape[:2]
-    yy = (np.arange(th, dtype=np.float64) * (ph * ry / th)).astype(np.int64) % mh
-    xx = (np.arange(tw, dtype=np.float64) * (pw * rx / tw)).astype(np.int64) % mw
-    return m[np.ix_(yy, xx)].astype(np.float32)
-
-
-def _load_image_rgb(rel_path):
-    """Load an image from art-source/library as bottom-up float32 (H,W,3)."""
-    p = LIB / rel_path
-    img = bpy.data.images.load(str(p), check_existing=False)
-    w, h = img.size
-    buf = np.empty(w * h * 4, np.float32)
-    img.pixels.foreach_get(buf)
-    arr = buf.reshape(h, w, 4)[..., :3].copy()
-    bpy.data.images.remove(img)
-    return arr
-
-
-def _blend_tangent_normal(base_n, add_n, gain):
-    """Blend a tangent-space [0..1] detail normal onto base_n [0..1] cleanly."""
-    bn = base_n * 2.0 - 1.0
-    an = add_n * 2.0 - 1.0
-    nx = bn[..., 0] + an[..., 0] * gain
-    ny = bn[..., 1] + an[..., 1] * gain
-    nz = np.maximum(0.25, bn[..., 2])
-    inv = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
-    return np.stack([nx * inv * 0.5 + 0.5, ny * inv * 0.5 + 0.5, nz * inv * 0.5 + 0.5], axis=-1).astype(np.float32)
-
-
-def _add_height_bump(base_n, height, strength):
-    """Convert a 2D height field into tangent-space normal perturbation added to base_n."""
-    gx = np.zeros_like(height, dtype=np.float32)
-    gy = np.zeros_like(height, dtype=np.float32)
-    gx[:, 1:-1] = (height[:, 2:] - height[:, :-2]) * 0.5
-    gy[1:-1, :] = (height[2:, :] - height[:-2, :]) * 0.5
-    bn = base_n * 2.0 - 1.0
-    nx = bn[..., 0] - gx * strength
-    ny = bn[..., 1] - gy * strength
-    nz = np.maximum(0.25, bn[..., 2])
-    inv = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
-    return np.stack([nx * inv * 0.5 + 0.5, ny * inv * 0.5 + 0.5, nz * inv * 0.5 + 0.5], axis=-1).astype(np.float32)
-
-
-def _detail_driver_uv_pass(L):
-    """2K UV-space fine-woven 1930s cotton/linen shirt & trousers tailor pass (runs after Cycles bake).
-    Skin (head, neck, hands) and flat cap are populated directly from real 3D photoscans!"""
-    m = marks()
-    hc = np.asarray(m["hc"], np.float32)
-
-    def _get_arr(img):
-        w, h = img.size
-        buf = np.empty(w * h * 4, np.float32)
-        img.pixels.foreach_get(buf)
-        return buf.reshape(h, w, 4)
-
-    def _set_arr(img, arr):
-        img.pixels.foreach_set(np.clip(arr, 0.0, 1.0).astype(np.float32).ravel())
-        img.pack()
-
-    def _resize2d(a, th, tw):
-        sh, sw = a.shape[:2]
-        if sh == th and sw == tw:
-            return a
-        yy = np.clip((np.arange(th) * (sh / th)).astype(np.int32), 0, sh - 1)
-        xx = np.clip((np.arange(tw) * (sw / tw)).astype(np.int32), 0, sw - 1)
-        return a[np.ix_(yy, xx)]
-
-    # ---- M_taxi_driver_cloth (2048x2048 Shirt & Trousers): crisp fine-woven linen/cotton + tailor seams & buttons
-    cloth_mat = L.data.materials[1]
-    c_bc_img = cloth_mat.node_tree.nodes["BC"].image
-    c_n_img = cloth_mat.node_tree.nodes["N"].image
-    c_r_img = cloth_mat.node_tree.nodes["R"].image
-    cw, ch = c_bc_img.size
-    cnw, cnh = c_n_img.size
-    bc_c = _get_arr(c_bc_img)
-    n_c = _get_arr(c_n_img)
-    r_c = _get_arr(c_r_img)
-    crw, crh = c_r_img.size
-
-    mask_c_lo, pos_c_lo = _rasterize_uv_3d(L, 1, cw // 2, ch // 2)
-    mask_c = _resize2d(mask_c_lo, ch, cw)
-    pos_c = _resize2d(pos_c_lo, ch, cw)
-    if mask_c.any():
-        linen_bc = _load_image_rgb("materials/rough_linen/rough_linen_BC.jpg")
-        linen_n = _load_image_rgb("materials/rough_linen/rough_linen_N.jpg")
-        # Tile real scanned woven linen at fine true-to-life shirt-fabric scale (44 repeats across 2K atlas)
-        l_bc_t = _mirror_tile(linen_bc, cw, ch, 44.0, 44.0)
-        l_n_t = _mirror_tile(linen_n, cnw, cnh, 44.0, 44.0)
-        l_mean = np.maximum(_box_blur(l_bc_t, 16), 0.08)
-        l_slub = np.clip(l_bc_t / l_mean, 0.86, 1.14)
-
-        # Ultra-fine crisp cotton-poplin warp/weft grain (reads as smooth woven shirt, NEVER chunky knit!)
-        ug = np.linspace(0.0, 1.0, cw, dtype=np.float32)[None, :]
-        vg = np.linspace(0.0, 1.0, ch, dtype=np.float32)[:, None]
-        warp = np.sin(ug * math.pi * 2.0 * 640.0)
-        weft = np.sin(vg * math.pi * 2.0 * 640.0)
-        weave_h = (warp * weft * 0.5 + 0.25 * (warp + weft)).astype(np.float32)
-
-        # Subtle natural woven slubbing & warm 1930s ivory-khaki cotton tone
-        bc_c[mask_c, :3] = np.clip(
-            bc_c[mask_c, :3] * (0.72 + 0.28 * l_slub[mask_c]) * (0.985 + 0.025 * weave_h[mask_c, None]),
-            0.015, 0.88,
-        )
-        # Gentle real woven linen normal blend (crisp cloth without carpet lumpiness!)
-        n_c[..., :3] = _blend_tangent_normal(n_c[..., :3], l_n_t, gain=0.34)
-
-        # 3D-projected tailor construction details on shirt (top 74% of atlas: v >= 0.24)
-        cloth_h = weave_h * 0.14
-        shirt_zone = mask_c.copy()
-        shirt_zone[: int(0.24 * ch), :] = False
-        xc, yc, zc = pos_c[..., 0], pos_c[..., 1], pos_c[..., 2]
-        r_hi_c = _resize2d(r_c[..., 1], ch, cw).copy()
-        r_hi_c[mask_c] = np.clip(0.84 - 0.05 * (l_slub[mask_c].mean(-1) - 1.0) - 0.02 * weave_h[mask_c], 0.76, 0.94)
-
-        # Natural collar-opening depth shadow & inner collar rim shading where the real neck enters the shirt
-        r_neck = np.hypot(xc - 0.240, yc - 0.080)
-        collar_ao = _sstep(0.115, 0.056, r_neck) * _sstep(0.895, 0.945, zc) * shirt_zone
-        bc_c[..., :3] *= (1.0 - 0.34 * collar_ao[..., None])
-
-        # Center front shirt placket (vertical stitched panel down center chest) + 4 pearl shirt buttons
-        cx_pl = float(hc[0]) - 0.008
-        front_chest = shirt_zone & (yc < 0.02) & (zc > 0.58) & (zc < 0.90)
-        dx_pl = np.abs(xc - cx_pl)
-        placket_edge = front_chest & (np.abs(dx_pl - 0.015) < 0.0016)
-        stitch_dash = np.sin(zc * 1100.0) > 0.0
-        placket_stitch = front_chest & (np.abs(dx_pl - 0.0125) < 0.0010) & stitch_dash
-        bc_c[placket_edge, :3] *= 0.84
-        cloth_h[placket_edge] -= 0.55
-        bc_c[placket_stitch, :3] *= 0.82
-        cloth_h[placket_stitch] -= 0.40
-
-        # 4 sculpted mother-of-pearl buttons down the front placket
-        for bz in (0.855, 0.790, 0.725, 0.660):
-            bd = np.hypot(xc - cx_pl, zc - bz)
-            b_drop = front_chest & (bd < 0.0085) & (bd >= 0.0056)
-            b_disc = front_chest & (bd < 0.0058)
-            b_rim = front_chest & (bd >= 0.0044) & (bd < 0.0058)
-            b_hole = front_chest & (np.hypot(xc - (cx_pl - 0.0014), zc - bz) < 0.0011) | (
-                front_chest & (np.hypot(xc - (cx_pl + 0.0014), zc - bz) < 0.0011)
-            )
-            bc_c[b_drop, :3] *= 0.74
-            bc_c[b_disc, :3] = np.array([0.74, 0.70, 0.62], np.float32)
-            bc_c[b_rim, :3] = np.array([0.82, 0.78, 0.70], np.float32)
-            bc_c[b_hole, :3] = np.array([0.28, 0.25, 0.21], np.float32)
-            cloth_h[b_disc] += 0.85
-            cloth_h[b_rim] += 0.30
-            cloth_h[b_hole] -= 0.65
-            r_hi_c[b_disc] = 0.24
-
-        # Subtle double-row cuff hem topstitching around both rolled sleeves
-        for s in ("l", "r"):
-            wp = np.asarray(m[f"wrist_{s}"], np.float32)
-            dw = np.linalg.norm(pos_c - wp[None, None, :], axis=-1)
-            for dr in (0.044, 0.049):
-                c_seam = shirt_zone & (np.abs(dw - dr) < 0.0012) & (np.sin((xc + yc + zc) * 1200.0) > -0.1)
-                bc_c[c_seam, :3] *= 0.84
-                cloth_h[c_seam] -= 0.42
-
-        # Subtle left chest pocket stitched seam (authentic 1930s Cambodian work shirt)
-        pk_x0, pk_x1, pk_z0, pk_z1 = cx_pl + 0.048, cx_pl + 0.132, 0.725, 0.828
-        in_pk = front_chest & (xc >= pk_x0 - 0.003) & (xc <= pk_x1 + 0.003) & (zc >= pk_z0 - 0.003) & (zc <= pk_z1 + 0.003)
-        pk_border = in_pk & (
-            (np.abs(xc - pk_x0) < 0.0014)
-            | (np.abs(xc - pk_x1) < 0.0014)
-            | (np.abs(zc - pk_z0) < 0.0014)
-            | (np.abs(zc - pk_z1) < 0.0018)
-        )
-        bc_c[pk_border, :3] *= 0.82
-        cloth_h[pk_border] -= 0.50
-
-        n_c[..., :3] = _add_height_bump(n_c[..., :3], _resize2d(cloth_h, cnh, cnw), strength=0.55)
-        r_lo_c = _resize2d(r_hi_c, crh, crw)
-        r_c[..., 0] = r_c[..., 1] = r_c[..., 2] = r_lo_c
-
-        _set_arr(c_bc_img, bc_c)
-        _set_arr(c_n_img, n_c)
-        _set_arr(c_r_img, r_c)
-        print("TAXI_TRIPO_CLOTH_2K_DETAILED")
-
-
 LIB = ROOT / "art-source/library"
-# Genuine photo-scanned human cheek pores, real beard stubble, herringbone wool, and woven linen!
+# Genuine photo-scanned human cheek pores, real beard stubble, and fine pressed cotton poplin!
 DETAIL_SOURCES = {
-    "skin_pore": ("scans/taxi_driver_head.glb", 1720, 1520, 420, 12.5),
-    "skin_stub": ("scans/taxi_driver_head.glb", 940, 600, 420, 13.5),
-    "hand": ("scans/taxi_driver_hand.glb", 1200, 920, 440, 18.0),
-    "wool": ("scans/taxi_driver_flatcap.glb", 1840, 880, 360, 15.0),
-    "poplin": ("materials/rough_linen/rough_linen_BC.jpg", None, None, None, 9.0),
-    "drill": ("materials/rough_linen/rough_linen_BC.jpg", None, None, None, 8.0),
+    "skin_pore": ("scans/taxi_driver_head.glb", 1740, 1540, 380, 18.0),
+    "skin_stub": ("scans/taxi_driver_head.glb", 960, 620, 380, 16.0),
+    "hand": ("scans/taxi_driver_hand.glb", 1200, 920, 440, 22.0),
+    "wool": ("scans/taxi_driver_flatcap.glb", 1880, 920, 280, 34.0),
+    "poplin": ("materials/rough_linen/rough_linen_BC.jpg", None, None, None, 38.0),
+    "drill": ("materials/rough_linen/rough_linen_BC.jpg", None, None, None, 14.0),
     "leather": ("materials/brown_leather/brown_leather_BC.jpg", None, None, None, 4.5),
 }
 DETAIL_OF = {SKIN: "skin_pore", HANDS: "hand", CAP: "wool", VEST: "poplin", SHIRT: "poplin", TROUSERS: "drill",
              BELT: "leather", BOOTS: "leather"}
 DETAIL_GAIN = {
-    "skin_pore": 0.95,
-    "skin_stub": 1.15,
-    "hand": 0.72,
-    "wool": 1.15,
-    "poplin": 0.85,
-    "drill": 0.92,
-    "leather": 0.95,
+    "skin_pore": 0.78,
+    "skin_stub": 0.90,
+    "hand": 0.64,
+    "wool": 0.70,
+    "poplin": 0.28,
+    "drill": 0.45,
+    "leather": 0.85,
 }
-DETAIL_BUMP = {SKIN: 0.56, HANDS: 0.42, CAP: 0.62, VEST: 0.48, SHIRT: 0.52, TROUSERS: 0.58, BELT: 0.44, BOOTS: 0.44}
+DETAIL_BUMP = {SKIN: 0.44, HANDS: 0.34, CAP: 0.20, VEST: 0.12, SHIRT: 0.12, TROUSERS: 0.14, BELT: 0.24, BOOTS: 0.24}
 
 
 def _source_pixels(rel):
@@ -2506,7 +2208,7 @@ def bake(H, L, lab_h, lab_l, inner_mouth=None):
     em = N_("ShaderNodeEmission")
     bw = N_("ShaderNodeRGBToBW")
     bump = N_("ShaderNodeBump")
-    bump.inputs["Distance"].default_value = 0.00155
+    bump.inputs["Distance"].default_value = 0.00075
     nt.links.new(bw.outputs["Val"], bump.inputs["Height"])
 
     bsdf = N_("ShaderNodeBsdfPrincipled")
@@ -2559,13 +2261,12 @@ def bake(H, L, lab_h, lab_l, inner_mouth=None):
     h_co = _arrays(H.data)
     face_lab_l = np.full(len(L.data.polygons), SHIRT, np.int8)
     face_lab_l[mat_l == 0] = SKIN
-    m_cloth_h = np.isin(lab_h, (SHIRT, TROUSERS))
+    m_cloth_h = np.isin(lab_h, (SHIRT, CAP, TROUSERS))
     if (mat_l == 1).any() and m_cloth_h.any():
         face_lab_l[mat_l == 1] = nearest_labels(h_co[m_cloth_h], lab_h[m_cloth_h], fc_3[mat_l == 1])
     m_leath_h = np.isin(lab_h, (BELT, BOOTS))
     if (mat_l == 2).any() and m_leath_h.any():
         face_lab_l[mat_l == 2] = nearest_labels(h_co[m_leath_h], lab_h[m_leath_h], fc_3[mat_l == 2])
-    face_lab_l[mat_l == 3] = CAP
 
     # Exclude internal oral-cavity faces from ray-bake so they don't overwrite lip UV texels!
     l_inner_face = np.zeros(len(L.data.polygons), bool)
@@ -2587,9 +2288,6 @@ def bake(H, L, lab_h, lab_l, inner_mouth=None):
         bake_mats.append(bm_t)
 
     for g in range(len(LABELS)):
-        # Head+neck, flat cap, and hands are grafted directly from 4K real 3D photoscans below!
-        if g in (SKIN, CAP, HANDS):
-            continue
         valid_l = (face_lab_l == g) & ~l_inner_face
         v_g = lab_h == g
         if not valid_l.any() or not v_g.any():
@@ -2642,8 +2340,6 @@ def bake(H, L, lab_h, lab_l, inner_mouth=None):
         bpy.data.materials.remove(bm_t)
 
     for mat in L.data.materials:
-        if mat.name not in ("M_taxi_driver_cloth", "M_taxi_driver_leather"):
-            continue
         is_cloth = mat.name == "M_taxi_driver_cloth"
         for nm in ("BC", "R", "N"):
             img = mat.node_tree.nodes[nm].image
@@ -2657,763 +2353,14 @@ def bake(H, L, lab_h, lab_l, inner_mouth=None):
             img.pack()
         mat.node_tree.nodes.active = mat.node_tree.nodes["BC"]
 
-    # Run the 2K UV-space fine-woven cotton/linen shirt & trousers tailor pass!
-    _detail_driver_uv_pass(L)
+    # Finally paint the dark shadowed oral cavity strip cleanly into the skin atlas!
+    _paint_oral_cavity_uv(L, inner_mouth)
 
     bpy.data.materials.remove(src)
     for img, _ in details.values():
         if img.name in bpy.data.images:
             bpy.data.images.remove(img)
     sc.render.engine = engine
-
-
-# ---------------------------------------------------------------- real 3D photoscanned head, neck & flat cap
-
-SCAN_HEAD_NECK_BASE = Vector((-0.004, 0.030, 1.790))
-SCAN_HEAD_PIVOT = Vector((-0.004, 0.030, 1.835))
-SCAN_HEAD_EYES = (Vector((-0.040, -0.088, 1.9695)), Vector((0.034, -0.088, 1.970)))
-SCAN_HEAD_MOUTH_Z = 1.890
-SCAN_HEAD_HINGE = Vector((0.0, -0.004, 1.936))
-
-
-def _paste_rect(dst_img, src_arr, rect, is_normal=False, pad_px=4):
-    """Resize src_arr (H,W,3) into normalized rect (u0,v0,uw,vh) of dst_img with mipmap bleed."""
-    dw, dh = dst_img.size
-    u0, v0, uw, vh = rect
-    dx0 = max(0, int(u0 * dw))
-    dx1 = min(dw, int((u0 + uw) * dw))
-    dy0 = max(0, int(v0 * dh))
-    dy1 = min(dh, int((v0 + vh) * dh))
-    tw, th = max(1, dx1 - dx0), max(1, dy1 - dy0)
-    sh, sw = src_arr.shape[:2]
-    yy = np.clip((np.arange(th) * sh / th).astype(np.int32), 0, sh - 1)
-    xx = np.clip((np.arange(tw) * sw / tw).astype(np.int32), 0, sw - 1)
-    resized = src_arr[np.ix_(yy, xx)].astype(np.float32)
-    if is_normal:
-        nv = resized * 2.0 - 1.0
-        nv /= np.maximum(np.linalg.norm(nv, axis=-1, keepdims=True), 1e-6)
-        resized = nv * 0.5 + 0.5
-    buf = np.empty(dw * dh * 4, np.float32)
-    dst_img.pixels.foreach_get(buf)
-    arr = buf.reshape(dh, dw, 4)
-    px0, px1 = max(0, dx0 - pad_px), min(dw, dx1 + pad_px)
-    py0, py1 = max(0, dy0 - pad_px), min(dh, dy1 + pad_px)
-    yy_p = np.clip(np.arange(py0, py1) - dy0, 0, th - 1)
-    xx_p = np.clip(np.arange(px0, px1) - dx0, 0, tw - 1)
-    arr[py0:py1, px0:px1, :3] = resized[np.ix_(yy_p, xx_p)]
-    arr[py0:py1, px0:px1, 3] = 1.0
-    dst_img.pixels.foreach_set(np.clip(arr, 0.0, 1.0).astype(np.float32).ravel())
-    dst_img.pack()
-
-
-def graft_scanned_head_and_cap(L, lab, coll):
-    """Replace Tripo's cartoon head & cap with the real 3D photoscanned Asian human head
-    (`taxi_driver_head.glb`, 4K photo + 2K scan normals + welded 26-ring anatomical neck) and
-    real 3D photoscanned 1930s wool flat cap (`taxi_driver_flatcap.glb`), joined seamlessly
-    into `L` (`M_taxi_driver_skin` slot 0 & `M_taxi_driver_cap` slot 3)."""
-    import taxi_driver_wardrobe as wardrobe
-
-    me = L.data
-    # 1. Remove Tripo's cartoon SKIN (mat 0) and CAP (mat 3) faces while preserving body vertex labels!
-    bm_body = bmesh.new()
-    bm_body.from_mesh(me)
-    bm_body.verts.ensure_lookup_table()
-    bm_body.faces.ensure_lookup_table()
-    old_idx_layer = bm_body.verts.layers.int.new("_old_vi")
-    for i, v in enumerate(bm_body.verts):
-        v[old_idx_layer] = i
-    drop_f = [f for f in bm_body.faces if f.material_index in (0, 3)]
-    if drop_f:
-        bmesh.ops.delete(bm_body, geom=drop_f, context="FACES")
-        bmesh.ops.delete(bm_body, geom=[v for v in bm_body.verts if not v.link_faces], context="VERTS")
-    bm_body.verts.ensure_lookup_table()
-    kept_lab = np.array([lab[v[old_idx_layer]] for v in bm_body.verts], np.int8)
-    bm_body.verts.layers.int.remove(old_idx_layer)
-    bm_body.to_mesh(me)
-    bm_body.free()
-    me.update()
-
-    # 2. Import pristine 3D photoscanned human head (`taxi_driver_head.glb`)
-    head_path = LIB / "scans/taxi_driver_head.glb"
-    before_o = set(bpy.data.objects)
-    before_i = set(bpy.data.images)
-    before_m = set(bpy.data.materials)
-    bpy.ops.import_scene.gltf(filepath=str(head_path))
-    new_o = [o for o in bpy.data.objects if o not in before_o]
-    head = max((o for o in new_o if o.type == "MESH"), key=lambda o: len(o.data.polygons))
-    for o in new_o:
-        if o != head:
-            bpy.data.objects.remove(o, do_unlink=True)
-    for c_old in list(head.users_collection):
-        c_old.objects.unlink(head)
-    coll.objects.link(head)
-    _activate(head)
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    if head.data.has_custom_normals:
-        bpy.ops.mesh.customdata_custom_splitnormals_clear()
-
-    # Weld UV-split vertices (preserving per-loop UVs), drop loose scan fragments, fill upper pinholes!
-    bm = bmesh.new()
-    bm.from_mesh(head.data)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.00025)
-    bm.faces.ensure_lookup_table()
-    visited = set()
-    comps = []
-    for f in bm.faces:
-        if f.index in visited:
-            continue
-        st, comp = [f], []
-        visited.add(f.index)
-        while st:
-            g = st.pop()
-            comp.append(g)
-            for e in g.edges:
-                for nf in e.link_faces:
-                    if nf.index not in visited:
-                        visited.add(nf.index)
-                        st.append(nf)
-        comps.append(comp)
-    comps.sort(key=len, reverse=True)
-    drop_comp = [f for c in comps[1:] for f in c]
-    if drop_comp:
-        bmesh.ops.delete(bm, geom=drop_comp, context="FACES")
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
-    pin_edges = [e for e in bm.edges if e.is_boundary and min(v.co.z for v in e.verts) > 1.86]
-    if pin_edges:
-        filled = bmesh.ops.holes_fill(bm, edges=pin_edges, sides=32).get("faces", [])
-        if filled:
-            uv_fill = bm.loops.layers.uv.active
-            fill_set = set(filled)
-            src_lps = [lp for f in bm.faces if f not in fill_set for lp in f.loops]
-            kd_f = KDTree(len(src_lps))
-            for i, lp in enumerate(src_lps):
-                kd_f.insert(lp.vert.co, i)
-            kd_f.balance()
-            for f in filled:
-                _, i, _ = kd_f.find(f.calc_center_median())
-                uv_here = src_lps[i][uv_fill].uv.copy()
-                for lp in f.loops:
-                    lp[uv_fill].uv = uv_here
-            poked = bmesh.ops.poke(bm, faces=filled)
-            relax = set(poked.get("verts", []))
-            for f in poked.get("faces", []):
-                relax.update(f.verts)
-            ring_v = {nb for v in relax for e in v.link_edges for nb in (e.other_vert(v),)}
-            relax |= {v for v in ring_v if not v.is_boundary}
-            for _ in range(8):
-                for fac in (0.5, -0.53):
-                    disp = {}
-                    for v in relax:
-                        nbs = [e.other_vert(v) for e in v.link_edges]
-                        if nbs:
-                            disp[v] = (sum((nb.co for nb in nbs), Vector()) / len(nbs) - v.co) * fac
-                    for v, d_v in disp.items():
-                        v.co += d_v
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    head_bvh_raw = BVHTree.FromBMesh(bm)
-
-    # 3. Confine old baseball cap & snapback ridge cleanly inside inner cranium
-    ax, ay = -0.004, 0.014
-    for v in bm.verts:
-        p = v.co
-        ang = math.atan2(p.x - ax, -(p.y - ay))
-        c_back = max(0.0, -math.cos(ang))
-        c_side = abs(math.sin(ang))
-        ear_arch = math.exp(-(((abs(ang) - math.pi * 0.47) / 0.25) ** 2))
-        cap_edge_z = 1.998 - 0.036 * (c_side ** 1.45) + 0.018 * ear_arch - 0.074 * (c_back ** 1.15)
-        if p.z > cap_edge_z - 0.008:
-            w_cap = float(_sstep(cap_edge_z - 0.008, cap_edge_z + 0.010, p.z))
-            rel = Vector(((p.x - ax) / 0.068, (p.y - ay) / 0.072, max(0.0, p.z - 1.984) / 0.094))
-            if rel.length > 1.0:
-                sc_k = 1.0 / rel.length
-                p.x += (ax + (p.x - ax) * sc_k - p.x) * w_cap
-                p.y += (ay + (p.y - ay) * sc_k - p.y) * w_cap
-                p.z += (1.982 + max(0.0, p.z - 1.982) * sc_k - p.z) * w_cap
-            if p.z > 1.994 and p.y < -0.056:
-                w_brim = float(_sstep(1.994, 2.006, p.z))
-                p.y += (-0.054 - p.y) * w_brim
-        if p.y > 0.048 and 1.85 < p.z < 1.96:
-            w_occ = float(_sstep(0.048, 0.074, p.y) * _sstep(1.96, 1.91, p.z))
-            y_lim = 0.070 + 0.020 * float(_sstep(1.88, 1.96, p.z))
-            if p.y > y_lim:
-                p.y += (y_lim - p.y) * w_occ * 0.85
-
-    nape_v = [v for v in bm.verts if not v.is_boundary and v.co.y > 0.040 and 1.87 < v.co.z < 1.945]
-    if nape_v:
-        for _ in range(5):
-            bmesh.ops.smooth_vert(bm, verts=nape_v, factor=0.28, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-
-    # 4. Clean & Khmer-regrade the 4K real human photograph (`T_taxi_driver_head_BC`), 2K normal & 1K roughness!
-    hm = head.data.materials[0]
-    bc_img = next((n.image for n in hm.node_tree.nodes if n.type == "TEX_IMAGE" and n.image and n.image.colorspace_settings.name == "sRGB"), None)
-    n_img = next((n.image for n in hm.node_tree.nodes if n.type == "TEX_IMAGE" and n.image and n.image.colorspace_settings.name == "Non-Color" and "_N" in n.image.name), None)
-    orm_img = next((n.image for n in hm.node_tree.nodes if n.type == "TEX_IMAGE" and n.image and n.image.colorspace_settings.name == "Non-Color" and "_N" not in n.image.name), None)
-
-    bw, bh = bc_img.size
-    bpx = np.empty(bw * bh * 4, np.float32)
-    bc_img.pixels.foreach_get(bpx)
-    bpx = bpx.reshape(bh, bw, 4)
-
-    nw, nh = n_img.size
-    npx = np.empty(nw * nh * 4, np.float32)
-    n_img.pixels.foreach_get(npx)
-    npx = npx.reshape(nh, nw, 4)
-    bad_n = npx[..., 2] < 0.82
-    if bad_n.any():
-        npx[bad_n, 0] = 0.5
-        npx[bad_n, 1] = 0.5
-        npx[bad_n, 2] = 1.0
-
-    ow, oh = orm_img.size
-    opx = np.empty(ow * oh * 4, np.float32)
-    orm_img.pixels.foreach_get(opx)
-    opx = opx.reshape(oh, ow, 4)
-    # Natural satin humid skin baseline across face
-    opx[..., 1] = np.clip(opx[..., 1], 0.42, 0.64)
-
-    # Inpaint pure-black scan pinholes in BC
-    lum_all = bpx[..., :3] @ np.array([0.3, 0.59, 0.11], np.float32)
-    holes = lum_all < 0.014
-    if holes.any():
-        bl = np.stack([_box_blur(bpx[..., c], 4) for c in range(3)], axis=-1)
-        bpx[holes, :3] = np.clip(bl[holes], 0.06, 0.85)
-
-    # Clean mauve/khaki old baseball-cap band behind ears -> natural dark combed Khmer hair,
-    # AND warm out the cool-grey old baseball-cap brim shadow strip on the upper forehead,
-    # AND deepen real photographed eye irises + set wet corneal roughness (0.06)!
-    uv_layer = bm.loops.layers.uv.active
-    hair_col = np.array([0.048, 0.039, 0.032], np.float32)
-    forehead_warm = np.array([0.50, 0.36, 0.27], np.float32)
-    for f in bm.faces:
-        c = f.calc_center_median()
-        uvs_f = [lp[uv_layer].uv for lp in f.loops]
-        u0_b = max(0, int(min(u.x for u in uvs_f) * bw) - 2)
-        u1_b = min(bw - 1, int(max(u.x for u in uvs_f) * bw) + 2)
-        v0_b = max(0, int(min(u.y for u in uvs_f) * bh) - 2)
-        v1_b = min(bh - 1, int(max(u.y for u in uvs_f) * bh) + 2)
-        if u1_b < u0_b or v1_b < v0_b or (u1_b - u0_b) >= 600 or (v1_b - v0_b) >= 600:
-            continue
-        ang = math.atan2(c.x - ax, -(c.y - ay))
-        c_back = max(0.0, -math.cos(ang))
-        # Hair / back-side band above/behind ear
-        if c.y > -0.025 and c.z > 1.945 - 0.055 * c_back and c.z < 2.05:
-            patch = bpx[v0_b : v1_b + 1, u0_b : u1_b + 1, :3]
-            p_lum = patch @ np.array([0.3, 0.59, 0.11], np.float32)
-            is_cap_or_hair = (
-                (patch[..., 2] >= patch[..., 1] * 0.86)
-                | (patch[..., 0] < patch[..., 2] * 1.48)
-                | (patch[..., 1] > patch[..., 0] * 0.82)
-                | (p_lum < 0.16)
-            )
-            if is_cap_or_hair.any():
-                patch[is_cap_or_hair] = patch[is_cap_or_hair] * 0.08 + hair_col * 0.92
-                bpx[v0_b : v1_b + 1, u0_b : u1_b + 1, :3] = patch
-        # Matte hair roughness behind/around ears
-        if c.y > 0.005 and c.z > 1.875:
-            u0_o, u1_o = max(0, int(min(u.x for u in uvs_f) * ow) - 2), min(ow - 1, int(max(u.x for u in uvs_f) * ow) + 2)
-            v0_o, v1_o = max(0, int(min(u.y for u in uvs_f) * oh) - 2), min(oh - 1, int(max(u.y for u in uvs_f) * oh) + 2)
-            if u1_o >= u0_o and v1_o >= v0_o and (u1_o - u0_o) < 300 and (v1_o - v0_o) < 300:
-                opx[v0_o : v1_o + 1, u0_o : u1_o + 1, 1] = np.maximum(opx[v0_o : v1_o + 1, u0_o : u1_o + 1, 1], 0.90)
-        # Warm out cool-grey old baseball-cap shadow strip along upper forehead right under the flat cap
-        if c.y < -0.042 and 1.976 < c.z < 2.012 and abs(c.x - ax) < 0.072:
-            patch = bpx[v0_b : v1_b + 1, u0_b : u1_b + 1, :3]
-            cool_grey = (patch[..., 2] > patch[..., 0] * 0.66) | ((patch[..., 0] - patch[..., 2]) < 0.09)
-            if cool_grey.any():
-                pl = np.clip(patch[cool_grey] @ np.array([0.3, 0.59, 0.11], np.float32), 0.14, 0.55)
-                patch[cool_grey] = patch[cool_grey] * 0.25 + forehead_warm[None, :] * (pl / 0.38)[:, None] * 0.75
-                bpx[v0_b : v1_b + 1, u0_b : u1_b + 1, :3] = patch
-        # Real photographed eyes: deepen iris/pupil slightly & set glossy wet cornea (roughness 0.06)!
-        for ep in SCAN_HEAD_EYES:
-            if (c - ep).length < 0.0145 and c.y < -0.068:
-                patch = bpx[v0_b : v1_b + 1, u0_b : u1_b + 1, :3]
-                pl = patch @ np.array([0.3, 0.59, 0.11], np.float32)
-                dark_iris = (pl < 0.34) & (patch[..., 0] - patch[..., 2] < 0.14)
-                if dark_iris.any():
-                    patch[dark_iris] *= 0.70
-                    bpx[v0_b : v1_b + 1, u0_b : u1_b + 1, :3] = patch
-                u0_o, u1_o = max(0, int(min(u.x for u in uvs_f) * ow) - 1), min(ow - 1, int(max(u.x for u in uvs_f) * ow) + 1)
-                v0_o, v1_o = max(0, int(min(u.y for u in uvs_f) * oh) - 1), min(oh - 1, int(max(u.y for u in uvs_f) * oh) + 1)
-                if u1_o >= u0_o and v1_o >= v0_o and (u1_o - u0_o) < 80 and (v1_o - v0_o) < 80:
-                    opx[v0_o : v1_o + 1, u0_o : u1_o + 1, 1] = 0.08
-        # Moist natural lips (roughness ~0.34)
-        if abs(c.x - ax) < 0.028 and c.y < -0.072 and abs(c.z - SCAN_HEAD_MOUTH_Z) < 0.011:
-            u0_o, u1_o = max(0, int(min(u.x for u in uvs_f) * ow) - 1), min(ow - 1, int(max(u.x for u in uvs_f) * ow) + 1)
-            v0_o, v1_o = max(0, int(min(u.y for u in uvs_f) * oh) - 1), min(oh - 1, int(max(u.y for u in uvs_f) * oh) + 1)
-            if u1_o >= u0_o and v1_o >= v0_o and (u1_o - u0_o) < 120 and (v1_o - v0_o) < 120:
-                opx[v0_o : v1_o + 1, u0_o : u1_o + 1, 1] = 0.34
-
-    # Re-grade photographed skin cleanly toward living warm sun-browned Khmer skin tone!
-    bpx[..., :3], _ = wardrobe.regrade_skin(bpx[..., :3], strength=0.92, lum_scale=0.92)
-    wardrobe.heal_uv_seams(bm, uv_layer, bpx, npx, region=lambda c: c.z < 1.99)
-    # Tightly erase ONLY the thin diagonal hoodie-string scan crease on each cheek (no bright pore tile -> zero halo!)
-    creases = [
-        Vector((-0.084, -0.050, 1.962)), Vector((-0.080, -0.070, 1.938)),
-        Vector((0.076, -0.050, 1.962)), Vector((0.072, -0.070, 1.938)),
-    ]
-    wardrobe.repaint_skin_patch(bm, uv_layer, bpx, npx, creases, radius=0.017, head=None, image=None)
-    bc_img.pixels.foreach_set(np.clip(bpx, 0.0, 1.0).astype(np.float32).ravel())
-
-    # Add delicate real-photo skin pore micro-relief from BC high-pass into 2K scan normal map
-    bc_half_l = (bpx[::2, ::2, :3] @ np.array([0.299, 0.587, 0.114], np.float32))
-    pore_hp = bc_half_l - _box_blur(bc_half_l, 5)
-    npx[..., :3] = _add_height_bump(npx[..., :3], pore_hp, strength=0.35)
-
-    # 5. Surgical jaw/nape cut tucked cleanly under the jawline shadow (z=1.842) + seamless 26-ring anatomical neck!
-    plane_co = Vector((ax, 0.015, 1.842))
-    plane_no = Vector((0.0, -0.14, 1.0)).normalized()
-    bmesh.ops.bisect_plane(
-        bm,
-        geom=list(bm.verts) + list(bm.edges) + list(bm.faces),
-        dist=0.0002,
-        plane_co=plane_co,
-        plane_no=plane_no,
-        clear_inner=True,
-        clear_outer=False,
-    )
-    loose = [v for v in bm.verts if not v.link_faces]
-    if loose:
-        bmesh.ops.delete(bm, geom=loose, context="VERTS")
-    cut_edges = [
-        e for e in bm.edges
-        if e.is_boundary and all(abs((v.co - plane_co).dot(plane_no)) < 0.004 for v in e.verts)
-    ]
-    cut_v_set = list({v for e in cut_edges for v in e.verts})
-
-    # Sample exact 360-deg jaw-rim skin color from regraded bpx so neck matches face invisibly!
-    n_ang_tex = 128
-    base_skin = (wardrobe.SKIN_CHROMA * 0.37).astype(np.float32)
-    rim_rgb = np.tile(base_skin, (n_ang_tex, 1))
-    bins = [[] for _ in range(n_ang_tex)]
-    for f in bm.faces:
-        c = f.calc_center_median()
-        d_pl = (c - plane_co).dot(plane_no)
-        if -0.001 <= d_pl <= 0.022:
-            ang = math.atan2(c.x - ax, -(c.y - 0.022))
-            bi = int(((ang + math.pi) / math.tau) * n_ang_tex) % n_ang_tex
-            uv_m = sum((lp[uv_layer].uv for lp in f.loops), Vector((0, 0))) / len(f.loops)
-            col = bpx[int((uv_m.y % 1.0) * (bh - 1)), int((uv_m.x % 1.0) * (bw - 1)), :3]
-            lum_c = float(0.3 * col[0] + 0.59 * col[1] + 0.11 * col[2])
-            if 0.14 < lum_c < 0.72:
-                bins[bi].append(col)
-    valid_b = [bi for bi in range(n_ang_tex) if len(bins[bi]) >= 2]
-    for bi in valid_b:
-        rim_rgb[bi] = np.median(bins[bi], axis=0)
-    if valid_b:
-        vc = np.array(valid_b)
-        for bi in range(n_ang_tex):
-            if len(bins[bi]) < 2:
-                il = vc[int(np.argmin((bi - vc) % n_ang_tex))]
-                ir = vc[int(np.argmin((vc - bi) % n_ang_tex))]
-                dl = (bi - il) % n_ang_tex
-                dr = (ir - bi) % n_ang_tex
-                t_b = dl / max(1, dl + dr)
-                rim_rgb[bi] = rim_rgb[il] * (1.0 - t_b) + rim_rgb[ir] * t_b
-    for _ in range(100):
-        rim_rgb = 0.25 * np.roll(rim_rgb, -1, axis=0) + 0.50 * rim_rgb + 0.25 * np.roll(rim_rgb, 1, axis=0)
-    rim_rgb = 0.14 * base_skin[None, :] + 0.86 * rim_rgb
-
-    # Build 512x512 seamless anatomical neck BC + normal + roughness
-    ntw, nth = 512, 512
-    rng_n = np.random.default_rng(193399)
-    yy_n, xx_n = np.mgrid[0:nth, 0:ntw].astype(np.float32)
-    u_g, v_g = xx_n / ntw, yy_n / (nth - 1)
-    ang_g = u_g * math.tau - math.pi
-    idx_f = u_g[0] * n_ang_tex
-    i0_n = np.floor(idx_f).astype(np.int32) % n_ang_tex
-    i1_n = (i0_n + 1) % n_ang_tex
-    frac_n = (idx_f - np.floor(idx_f))[:, None]
-    top_row = rim_rgb[i0_n] * (1.0 - frac_n) + rim_rgb[i1_n] * frac_n
-    blend_top = _sstep(0.18, 0.96, v_g)
-    n_rgb = base_skin[None, None, :] * (1.0 - blend_top[..., None]) + top_row[None, :, :] * blend_top[..., None]
-    front_m = np.clip(np.cos(ang_g), 0.0, 1.0) ** 1.3
-    submental_ao = 1.0 - 0.14 * front_m * np.exp(-(((v_g - 0.86) / 0.09) ** 2))
-    collar_ao = 1.0 - 0.18 * np.clip((0.28 - v_g) / 0.28, 0.0, 1.0) ** 1.5
-    scm = 1.0 - 0.055 * np.exp(-(((np.abs(ang_g) - 0.82) / 0.26) ** 2)) * np.sin(np.clip(v_g, 0.08, 0.92) * math.pi)
-    neck_lines = 1.0 - 0.032 * (
-        np.exp(-(((v_g - 0.62) / 0.012) ** 2)) + 0.7 * np.exp(-(((v_g - 0.44) / 0.014) ** 2))
-    ) * (0.4 + 0.6 * front_m)
-    jaw_tile = wardrobe.skin_patch_from_face(head, bc_img, (ax + 0.055, -0.035, 1.875), radius=0.014, size=256)
-    n_rgb = n_rgb * np.tile(jaw_tile, (2, 2))[:nth, :ntw, None]
-    stubble_m = _sstep(0.74, 0.94, v_g) * _sstep(0.995, 0.95, v_g) * _sstep(-0.20, 0.35, np.cos(ang_g))
-    stubble = (rng_n.random((nth, ntw)).astype(np.float32) < 0.08).astype(np.float32) * -0.042 * stubble_m
-    neck_bc_arr = np.clip(n_rgb * (submental_ao * collar_ao * scm * neck_lines)[..., None] + stubble[..., None], 0.02, 0.92).astype(np.float32)
-
-    hf_n = rng_n.normal(0.0, 0.020, (nth, ntw)).astype(np.float32)
-    hf_n = (hf_n + np.roll(hf_n, 1, 0) + np.roll(hf_n, -1, 0) + np.roll(hf_n, 1, 1) + np.roll(hf_n, -1, 1)) * 0.2
-    hf_n -= (1.0 - neck_lines) * 0.55
-    gx_n = (np.roll(hf_n, -1, 1) - np.roll(hf_n, 1, 1)) * 0.48
-    gy_n = (np.roll(hf_n, -1, 0) - np.roll(hf_n, 1, 0)) * 0.48
-    nz_n = np.sqrt(np.clip(1.0 - gx_n * gx_n - gy_n * gy_n, 0.1, 1.0))
-    neck_n_arr = np.dstack([np.clip(-gx_n * 0.5 + 0.5, 0, 1), np.clip(-gy_n * 0.5 + 0.5, 0, 1), np.clip(nz_n * 0.5 + 0.5, 0, 1)]).astype(np.float32)
-    neck_r_arr = np.full((nth, ntw, 3), 0.54, np.float32)
-
-    # Mark original face faces as part_tag=0, extruded neck faces as part_tag=1 (via material_index!)
-    for f in bm.faces:
-        f.material_index = 0
-    z_bot = 1.700
-    c_bot = Vector((ax + 0.002, 0.028, z_bot))
-    c_top = Vector((ax, 0.022, plane_co.z))
-    n_rings = 26
-    v_cols, v_ang = {}, {}
-    for v_top in cut_v_set:
-        p_rim = v_top.co.copy()
-        ang = math.atan2(p_rim.x - ax, -(p_rim.y - 0.022))
-        v_ang[v_top] = ang
-        sx, sy = math.sin(ang), -math.cos(ang)
-        c_front, c_back = max(0.0, math.cos(ang)), max(0.0, -math.cos(ang))
-        side_w = sx * sx
-        w_fl = c_front ** 2.0
-        v_turn = 0.74 * w_fl + 0.30 * (1.0 - w_fl)
-        z_turn = p_rim.z - (0.008 * w_fl + 0.036 * (1.0 - w_fl))
-        col_vs = [None] * n_rings
-        col_vs[n_rings - 1] = v_top
-        for iz in range(n_rings - 1):
-            vf = iz / (n_rings - 1)
-            t_col = min(1.0, vf / v_turn)
-            cx_n = c_bot.x + (c_top.x - c_bot.x) * t_col
-            cy_n = c_bot.y + (c_top.y - c_bot.y) * t_col
-            rx = 0.0565
-            ry = 0.0545 * c_front + 0.0575 * c_back + 0.0560 * (1.0 - c_front - c_back)
-            trap_t = float(_sstep(0.50, 0.0, vf))
-            rx += 0.018 * (trap_t ** 1.5) * (0.35 + 0.65 * side_w)
-            ry += 0.014 * (trap_t ** 1.5) * (c_back ** 1.5)
-            scm_b = 0.0042 * math.exp(-(((abs(ang) - 0.78) / 0.22) ** 2)) * math.sin(t_col * math.pi)
-            adams = 0.0042 * (c_front ** 6) * math.exp(-(((t_col - 0.64) / 0.11) ** 2))
-            nape_h = -0.0032 * (c_back ** 1.6) * math.exp(-(((t_col - 0.58) / 0.24) ** 2))
-            stump = -0.016 * (0.45 + 0.55 * c_front) * (float(_sstep(0.32, 0.0, vf)) ** 1.3)
-            r_an = math.hypot(rx * sx, ry * sy) + scm_b + adams + nape_h + stump
-            z_an = z_bot + (z_turn - z_bot) * t_col
-            p_an = Vector((cx_n + sx * r_an, cy_n + sy * r_an, z_an))
-            if vf <= v_turn:
-                p_cur = p_an
-            else:
-                su = (vf - v_turn) / max(1e-5, 1.0 - v_turn)
-                t_r = su * su * (3.0 - 2.0 * su)
-                t_z = (1.0 - (1.0 - su) ** 2.1) * w_fl + su * (1.0 - w_fl)
-                p_cur = Vector((
-                    p_an.x + (p_rim.x - p_an.x) * t_r,
-                    p_an.y + (p_rim.y - p_an.y) * t_r,
-                    z_turn + (p_rim.z - z_turn) * t_z,
-                ))
-            col_vs[iz] = bm.verts.new(p_cur)
-        v_cols[v_top] = col_vs
-
-    for e in cut_edges:
-        vA, vB = e.verts[0], e.verts[1]
-        aA, aB = v_ang[vA], v_ang[vB]
-        da = math.atan2(math.sin(aB - aA), math.cos(aB - aA))
-        if da < 0:
-            vA, vB, aA, aB = vB, vA, aB, aA
-        uA, uB = (aA + math.pi) / math.tau, (aB + math.pi) / math.tau
-        if uB - uA < -0.5:
-            uB += 1.0
-        elif uB - uA > 0.5:
-            uA += 1.0
-        cA, cB = v_cols[vA], v_cols[vB]
-        for iz in range(n_rings - 1):
-            v0_r, v1_r = iz / (n_rings - 1), (iz + 1) / (n_rings - 1)
-            try:
-                fn = bm.faces.new((cA[iz], cB[iz], cB[iz + 1], cA[iz + 1]))
-            except ValueError:
-                continue
-            fn.smooth = True
-            fn.material_index = 1
-            for lp, uv_pt in zip(fn.loops, [(uA, v0_r), (uB, v0_r), (uB, v1_r), (uA, v1_r)]):
-                lp[uv_layer].uv = uv_pt
-
-    seam_band = [v for v in bm.verts if not v.is_boundary and v.co.y > -0.055 and abs((v.co - plane_co).dot(plane_no)) < 0.020]
-    for _ in range(8):
-        bmesh.ops.smooth_vert(bm, verts=seam_band, factor=0.34, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-
-    # Drop hidden old-baseball-cap faces strictly above hatband + 18 mm so 100% of SKIN_HEAD_UV goes to visible face!
-    hidden_cap = []
-    for f in bm.faces:
-        if f.material_index != 0:
-            continue
-        c = f.calc_center_median()
-        ang = math.atan2(c.x - ax, -(c.y - ay))
-        edge_z = wardrobe._cap_band(ang)
-        if c.z > edge_z + 0.018:
-            hidden_cap.append(f)
-    if hidden_cap:
-        bmesh.ops.delete(bm, geom=hidden_cap, context="FACES")
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
-
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    skull_c = Vector((ax, 0.01, 1.94))
-    out_sum = sum(f.normal.dot((f.calc_center_median() - skull_c).normalized()) for f in bm.faces if f.calc_center_median().z > 1.88)
-    if out_sum < 0:
-        bmesh.ops.reverse_faces(bm, faces=bm.faces)
-    bm.to_mesh(head.data)
-    bm.free()
-    for p in head.data.polygons:
-        p.use_smooth = True
-    head.data.update()
-
-    # 6. Build the real 3D photoscanned 1930s wool flat cap (`taxi_driver_flatcap.glb`) fitted right onto the head!
-    cap_obj = wardrobe.build_scanned_flat_cap(head_bvh_raw, (ax, ay), coll, target_tris=8000)
-    wardrobe.tuck_head_under_cap(head, cap_obj, (ax, ay))
-    wardrobe.smooth_neck(head)
-    head_bvh_raw = None
-
-    # 7. Composite real head photo/normal/roughness into SKIN_HEAD_UV and welded neck into SKIN_NECK_UV!
-    # Measure tight UV bounds of KEPT visible face faces on `head` so face pixels fill 100% of SKIN_HEAD_UV!
-    h_uv_data = head.data.uv_layers.active.data
-    face_us, face_vs = [], []
-    for poly in head.data.polygons:
-        if poly.material_index == 0:
-            for li in poly.loop_indices:
-                u_l, v_l = h_uv_data[li].uv
-                face_us.append(u_l)
-                face_vs.append(v_l)
-    hu0 = max(0.0, min(face_us) - 0.008)
-    hu1 = min(1.0, max(face_us) + 0.008)
-    hv0 = max(0.0, min(face_vs) - 0.008)
-    hv1 = min(1.0, max(face_vs) + 0.008)
-    hu_span, hv_span = max(1e-4, hu1 - hu0), max(1e-4, hv1 - hv0)
-
-    def _crop_uv(arr):
-        ah, aw = arr.shape[:2]
-        x0, x1 = max(0, int(hu0 * aw)), min(aw, int(math.ceil(hu1 * aw)))
-        y0, y1 = max(0, int(hv0 * ah)), min(ah, int(math.ceil(hv1 * ah)))
-        return arr[y0:max(y0 + 2, y1), x0:max(x0 + 2, x1), :3]
-
-    skin_mat = L.data.materials[0]
-    s_bc_img = skin_mat.node_tree.nodes["BC"].image
-    s_n_img = skin_mat.node_tree.nodes["N"].image
-    s_r_img = skin_mat.node_tree.nodes["R"].image
-    # Initialize skin normal neutral & roughness baseline before compositing
-    for im, fill_v in ((s_bc_img, (0.28, 0.19, 0.14, 1.0)), (s_n_img, (0.5, 0.5, 1.0, 1.0)), (s_r_img, (0.54, 0.54, 0.54, 1.0))):
-        iw, ih = im.size
-        im.pixels.foreach_set(np.tile(np.array(fill_v, np.float32), iw * ih))
-
-    _paste_rect(s_bc_img, _crop_uv(bpx), SKIN_HEAD_UV, is_normal=False)
-    _paste_rect(s_n_img, _crop_uv(npx), SKIN_HEAD_UV, is_normal=True)
-    r_head_3 = np.repeat(opx[..., 1:2], 3, axis=-1)
-    _paste_rect(s_r_img, _crop_uv(r_head_3), SKIN_HEAD_UV, is_normal=False)
-
-    _paste_rect(s_bc_img, neck_bc_arr, SKIN_NECK_UV, is_normal=False)
-    _paste_rect(s_n_img, neck_n_arr, SKIN_NECK_UV, is_normal=True)
-    _paste_rect(s_r_img, neck_r_arr, SKIN_NECK_UV, is_normal=False)
-
-    # 8. Re-grade real 4K scanned flatcap photo into rich dark charcoal-umber 1930s wool tweed (`M_taxi_driver_cap`)!
-    cap_mat_dst = L.data.materials[3]
-    p_bc_img = cap_mat_dst.node_tree.nodes["BC"].image
-    p_n_img = cap_mat_dst.node_tree.nodes["N"].image
-    p_r_img = cap_mat_dst.node_tree.nodes["R"].image
-    pw, ph = p_bc_img.size
-    prw, prh = p_r_img.size
-    cap_src_img = next((n.image for n in cap_obj.data.materials[0].node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None)
-    cap_raw = wardrobe._image_np(cap_src_img, pw)[..., :3].astype(np.float32)
-    cap_lum = cap_raw @ np.array([0.299, 0.587, 0.114], np.float32)
-    valid_c = cap_lum > 0.08
-    med_cl = float(np.median(cap_lum[valid_c])) if valid_c.any() else 0.45
-    # Preserve real scanned wool folds, piping & seams while grading pale grey scan -> dark charcoal-umber tweed!
-    rel_cl = np.clip(cap_lum / max(med_cl, 0.05), 0.35, 1.55) ** 0.85
-    cap_hp = cap_lum - _box_blur(cap_lum, 6)
-    up_c = np.linspace(0.0, 1.0, pw, dtype=np.float32)[None, :]
-    vp_c = np.linspace(0.0, 1.0, ph, dtype=np.float32)[:, None]
-    band_c = np.floor(up_c * 52.0).astype(np.int32)
-    sgn_c = np.where(band_c % 2 == 0, 1.0, -1.0)
-    hb_c = np.sin((vp_c * 210.0 + sgn_c * up_c * 210.0) * math.pi * 2.0) * 0.5 + 0.5
-    rng_c = np.random.default_rng(193307)
-    flk = rng_c.random((ph, pw), dtype=np.float32)
-    oat_f = (flk > 0.97).astype(np.float32)
-    dark_f = (flk < 0.045).astype(np.float32)
-    tweed_base = np.array([0.215, 0.198, 0.180], np.float32)[None, None, :]
-    cap_bc_arr = np.clip(tweed_base * rel_cl[..., None] * (0.84 + 0.28 * hb_c[..., None]), 0.03, 0.56)
-    cap_bc_arr = cap_bc_arr * (1.0 - 0.30 * oat_f[..., None]) + np.array([0.44, 0.40, 0.35], np.float32) * (0.30 * oat_f[..., None])
-    cap_bc_arr *= (1.0 - 0.28 * dark_f[..., None])
-
-    wool_n = _load_image_rgb("materials/fabric_pattern_05/fabric_pattern_05_N.jpg")
-    wool_n_t = _mirror_tile(wool_n, pw, ph, 16.0, 16.0)
-    cap_n_base = np.zeros((ph, pw, 3), np.float32)
-    cap_n_base[..., 0] = 0.5
-    cap_n_base[..., 1] = 0.5
-    cap_n_base[..., 2] = 1.0
-    cap_n_arr = _blend_tangent_normal(cap_n_base, wool_n_t, gain=0.72)
-    cap_n_arr = _add_height_bump(cap_n_arr, cap_hp * 2.4 + hb_c * 0.42, strength=0.92)
-    cap_r_hi = np.clip(0.91 + (1.0 - hb_c) * 0.05 - oat_f * 0.04, 0.84, 0.98)
-    yy_r = np.clip((np.arange(prh) * (ph / prh)).astype(np.int32), 0, ph - 1)
-    xx_r = np.clip((np.arange(prw) * (pw / prw)).astype(np.int32), 0, pw - 1)
-    cap_r_arr = np.repeat(cap_r_hi[np.ix_(yy_r, xx_r)][..., None], 3, axis=-1)
-
-    _paste_rect(p_bc_img, cap_bc_arr, (0.0, 0.0, 1.0, 1.0), is_normal=False, pad_px=0)
-    _paste_rect(p_n_img, cap_n_arr, (0.0, 0.0, 1.0, 1.0), is_normal=True, pad_px=0)
-    _paste_rect(p_r_img, cap_r_arr, (0.0, 0.0, 1.0, 1.0), is_normal=False, pad_px=0)
-
-    # 9. Transform head & scanned flat cap rigidly into the Citroën Rosalie driver's seat!
-    T_head = (
-        Matrix.Translation(Vector((0.240, 0.086, 0.916)))
-        @ Matrix.Rotation(math.radians(6.5), 4, "Z")
-        @ Matrix.Rotation(math.radians(2.5), 4, "X")
-        @ Matrix.Scale(0.86, 4)
-        @ Matrix.Translation(-SCAN_HEAD_NECK_BASE)
-    )
-    h_local_co = _arrays(head.data)
-    c_local_co = _arrays(cap_obj.data)
-    head.data.transform(T_head)
-    head.data.update()
-    cap_obj.data.transform(T_head)
-    cap_obj.data.update()
-    h_world_co = _arrays(head.data)
-    c_world_co = _arrays(cap_obj.data)
-
-    # 360-deg tailored collar-to-neck hug & clearance guard: pull open rear collar boundary rim
-    # snugly around the anatomical neck (closing any nape gap!) while keeping >= 4.5 mm clearance.
-    body_co = _arrays(me)
-    neck_pts = h_world_co[h_local_co[:, 2] < 1.865]
-    if len(neck_pts):
-        kd_nk = KDTree(len(neck_pts))
-        for i_k, p_k in enumerate(neck_pts):
-            kd_nk.insert(p_k, i_k)
-        kd_nk.balance()
-        nk_axis = np.array([0.240, 0.086], np.float64)
-        body_ed = _edges(me)
-        # Identify open collar boundary vertices where Tripo SKIN was cut away (z > 0.905)
-        bm_cb = bmesh.new()
-        bm_cb.from_mesh(me)
-        bm_cb.verts.ensure_lookup_table()
-        col_rim_v = np.array(
-            [v.index for v in bm_cb.verts if v.is_boundary and v.co.z > 0.900 and math.hypot(v.co.x - nk_axis[0], v.co.y - nk_axis[1]) < 0.125],
-            np.int64,
-        )
-        bm_cb.free()
-        if len(col_rim_v):
-            d_rim = _geodesic(body_co, body_ed, col_rim_v, limit=0.055)
-            w_rim = _sstep(0.042, 0.0, d_rim) * (kept_lab == SHIRT)
-            for vi in np.where(w_rim > 0.01)[0]:
-                pv = body_co[vi]
-                hit_co, _, _ = kd_nk.find(pv)
-                rad = np.array([pv[0] - nk_axis[0], pv[1] - nk_axis[1], 0.0])
-                rn = float(np.linalg.norm(rad))
-                if rn < 1e-4:
-                    continue
-                r_hit = float(math.hypot(hit_co.x - nk_axis[0], hit_co.y - nk_axis[1]))
-                # Hug back/side collar rim snugly to r_hit + 0.008 m and ease inner lip slightly down into collar
-                want_snug = r_hit + 0.008
-                if rn > want_snug and pv[1] > nk_axis[1] - 0.02:
-                    body_co[vi, 0] += (nk_axis[0] + rad[0] / rn * want_snug - pv[0]) * w_rim[vi] * 0.72
-                    body_co[vi, 1] += (nk_axis[1] + rad[1] / rn * want_snug - pv[1]) * w_rim[vi] * 0.72
-                body_co[vi, 2] -= 0.007 * (w_rim[vi] ** 1.6)
-            # Smooth the cut collar rim gently so ZERO jagged teeth remain along the nape edge!
-            body_co = _taubin_smooth(body_co, body_ed, w_rim * 0.85, passes=8, lam=0.42, mu=-0.435)
-        push_r = np.zeros(len(body_co), np.float64)
-        push_dir = np.zeros_like(body_co)
-        near_col = np.where((kept_lab == SHIRT) & (body_co[:, 2] > 0.875) & (np.hypot(body_co[:, 0] - nk_axis[0], body_co[:, 1] - nk_axis[1]) < 0.115))[0]
-        for vi in near_col:
-            pv = body_co[vi]
-            hit_co, _, d_nk = kd_nk.find(pv)
-            rad = np.array([pv[0] - nk_axis[0], pv[1] - nk_axis[1], 0.0])
-            rn = float(np.linalg.norm(rad))
-            if rn < 1e-4:
-                continue
-            r_dir = rad / rn
-            push_dir[vi] = r_dir
-            r_hit = float(math.hypot(hit_co.x - nk_axis[0], hit_co.y - nk_axis[1]))
-            want_r = r_hit + 0.0052
-            if rn < want_r or d_nk < 0.0045:
-                push_r[vi] = min(max(want_r - rn, 0.0050 - d_nk), 0.022)
-        if (push_r > 1e-5).any():
-            a_e, b_e = body_ed[:, 0], body_ed[:, 1]
-            deg_b = np.maximum(np.bincount(a_e, minlength=len(body_co)) + np.bincount(b_e, minlength=len(body_co)), 1.0)
-            for _ in range(4):
-                nb_r = (np.bincount(a_e, push_r[b_e], len(body_co)) + np.bincount(b_e, push_r[a_e], len(body_co))) / deg_b
-                push_r = np.where(push_r > 1e-5, np.maximum(push_r, nb_r * 0.85), nb_r * 0.50)
-            for vi in np.where((push_r > 1e-5) & (np.linalg.norm(push_dir, axis=1) < 1e-5))[0]:
-                rad = np.array([body_co[vi, 0] - nk_axis[0], body_co[vi, 1] - nk_axis[1], 0.0])
-                rn = float(np.linalg.norm(rad))
-                if rn > 1e-4:
-                    push_dir[vi] = rad / rn
-            body_co += push_dir * push_r[:, None]
-        me.vertices.foreach_set("co", body_co.astype(np.float32).ravel())
-        me.update()
-
-    # 10. Join real photoscanned head (slot 0) and scanned flatcap (slot 3) directly into `L` via bmesh!
-    n_body = len(me.vertices)
-    bm_j = bmesh.new()
-    bm_j.from_mesh(me)
-    uv_j = bm_j.loops.layers.uv.verify()
-
-    hx, hy, hw_r, hh_r = SKIN_HEAD_UV
-    nx_r, ny_r, nw_r, nh_r = SKIN_NECK_UV
-
-    # Append head + neck
-    h_uv_src = head.data.uv_layers.active.data
-    h_new_v = [bm_j.verts.new(Vector(p)) for p in h_world_co]
-    for poly in head.data.polygons:
-        fv = [h_new_v[vi] for vi in poly.vertices]
-        try:
-            bf = bm_j.faces.new(fv)
-            bf.material_index = 0
-            bf.smooth = True
-            is_neck = poly.material_index == 1
-            for lp, li in zip(bf.loops, poly.loop_indices):
-                ou, ov = h_uv_src[li].uv
-                if is_neck:
-                    lp[uv_j].uv = (nx_r + (ou % 1.0) * nw_r, ny_r + np.clip(ov, 0.0, 1.0) * nh_r)
-                else:
-                    lp[uv_j].uv = (
-                        hx + np.clip((ou - hu0) / hu_span, 0.0, 1.0) * hw_r,
-                        hy + np.clip((ov - hv0) / hv_span, 0.0, 1.0) * hh_r,
-                    )
-        except ValueError:
-            pass
-
-    # Append real scanned wool flatcap (keeps its exact scanned UVs on slot 3!)
-    c_uv_src = cap_obj.data.uv_layers.active.data
-    c_new_v = [bm_j.verts.new(Vector(p)) for p in c_world_co]
-    for poly in cap_obj.data.polygons:
-        fv = [c_new_v[vi] for vi in poly.vertices]
-        try:
-            bf = bm_j.faces.new(fv)
-            bf.material_index = 3
-            bf.smooth = True
-            for lp, li in zip(bf.loops, poly.loop_indices):
-                lp[uv_j].uv = c_uv_src[li].uv.copy()
-        except ValueError:
-            pass
-
-    bm_j.to_mesh(me)
-    bm_j.free()
-    me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
-    me.update()
-
-    nh_v, nc_v = len(h_world_co), len(c_world_co)
-    full_lab = np.concatenate([kept_lab, np.full(nh_v, SKIN, np.int8), np.full(nc_v, CAP, np.int8)])
-    is_scan_head = np.zeros(n_body + nh_v + nc_v, bool)
-    is_scan_head[n_body : n_body + nh_v] = True
-    is_scan_cap = np.zeros(n_body + nh_v + nc_v, bool)
-    is_scan_cap[n_body + nh_v :] = True
-    head_local_all = np.zeros((n_body + nh_v + nc_v, 3), np.float64)
-    head_local_all[n_body : n_body + nh_v] = h_local_co
-    head_local_all[n_body + nh_v :] = c_local_co
-    head_meta = {
-        "T": T_head,
-        "is_head": is_scan_head,
-        "is_cap": is_scan_cap,
-        "local_co": head_local_all,
-    }
-
-    # Cleanup temp imported head/cap objects, materials & images
-    for tmp_o in (head, cap_obj):
-        tmp_me = tmp_o.data
-        bpy.data.objects.remove(tmp_o, do_unlink=True)
-        bpy.data.meshes.remove(tmp_me)
-    for im in list(bpy.data.images):
-        if im not in before_i and im.users == 0:
-            bpy.data.images.remove(im)
-    for mt in list(bpy.data.materials):
-        if mt not in before_m and mt.users == 0:
-            bpy.data.materials.remove(mt)
-
-    print(
-        "TAXI_SCAN_HEAD_AND_CAP_GRAFTED",
-        "head_v=", nh_v, "cap_v=", nc_v,
-        "head_z=", [round(float(h_world_co[:, 2].min()), 3), round(float(h_world_co[:, 2].max()), 3)],
-        "cap_z=", [round(float(c_world_co[:, 2].min()), 3), round(float(c_world_co[:, 2].max()), 3)],
-    )
-    return full_lab, head_meta
 
 
 # ---------------------------------------------------------------- photoscanned hands on rim, collar-locked neck & shapes
@@ -3507,31 +2454,31 @@ def _composite_scanhand_textures(L, src_mat, face_uvs):
     chroma = rgb / np.maximum(lum, 1e-3)[..., None]
     med_c = np.median(chroma[valid], axis=0)
     hp_wide = lum - wardrobe._box_blur(lum, 9)
-    # Preserve crisp real human hand skin texture, knuckles, tendons, joint creases & nails:
-    # damp only extreme stray dark hair specs (0.34) and hot specular flashes (0.42).
-    lum2 = lum - np.minimum(hp_wide, 0.0) * 0.34 - np.maximum(hp_wide, 0.0) * 0.42
+    # Remove dark back-of-hand hair smudges (0.72) & bright hair glints (0.88), leaving smooth living skin!
+    lum2 = lum - np.minimum(hp_wide, 0.0) * 0.72 - np.maximum(hp_wide, 0.0) * 0.88
     low = np.maximum(wardrobe._masked_blur(lum2, covered, 42), 1e-3)
-    flat = lum2 / low * med_l * (low / med_l) ** 0.16
-    shade = np.clip(flat / med_l, 0.56, 1.32) ** 0.92
-    dev = np.clip((chroma - med_c) / med_c, -0.40, 0.40)
-    hand_bc_full = np.clip(target_hand_rgb * shade[..., None] * (1.0 + 0.28 * dev), 0.02, 0.90)
+    flat = lum2 / low * med_l * (low / med_l) ** 0.14
+    shade = np.clip(flat / med_l, 0.64, 1.24) ** 0.82
+    dev = np.clip((chroma - med_c) / med_c, -0.35, 0.35)
+    hand_bc_full = np.clip(target_hand_rgb * shade[..., None] * (1.0 + 0.15 * dev), 0.02, 0.90)
     pad = np.stack([wardrobe._masked_blur(hand_bc_full[..., i], covered, 12) for i in range(3)], -1)
     hand_bc_full = np.where(covered[..., None], hand_bc_full, pad).astype(np.float32)
 
-    # High-pass ScanHand's normal map to strip global low-frequency tilt bias while keeping
-    # RAZOR-CRISP tangent-space [0.5, 0.5, 1.0]-centered knuckles, tendons, pores, creases & nails!
+    # High-pass ScanHand's normal map to strip its global low-frequency orange/magenta tilt bias
+    # (raw Image_2 mean=[0.719, 0.332, 0.950] caused harsh directional glare on the right hand!)
+    # while keeping 100% pure tangent-space [0.5, 0.5, 1.0]-centered knuckles, tendons, creases & nails!
     n_raw = wardrobe._image_np(n_src, 2048)[..., :3].astype(np.float64) * 2.0 - 1.0
-    n_sm = np.stack([wardrobe._box_blur(n_raw[..., i], 1) for i in range(3)], -1)
+    n_sm = np.stack([wardrobe._box_blur(n_raw[..., i], 3) for i in range(3)], -1)
     n_low = np.stack([wardrobe._masked_blur(n_sm[..., i], covered, 28) for i in range(3)], -1)
-    n_hp_xy = (n_sm[..., :2] - n_low[..., :2]) * 1.48
+    n_hp_xy = (n_sm[..., :2] - n_low[..., :2]) * 0.75
     n_clean = np.concatenate([n_hp_xy, np.ones((*n_hp_xy.shape[:2], 1), np.float64)], -1)
     n_clean /= np.maximum(np.linalg.norm(n_clean, axis=-1, keepdims=True), 1e-6)
     flat_n = np.array([0.0, 0.0, 1.0], np.float64)
     n_clean = np.where(covered[..., None], n_clean, flat_n)
     hand_n_full = (n_clean * 0.5 + 0.5).astype(np.float32)
 
-    # Realistic weathered hand roughness variation (creases matte 0.76, knuckles & nails satin 0.44)
-    hand_r_full = np.clip(0.58 - (shade - 1.0) * 0.18, 0.42, 0.78).astype(np.float32)
+    # Subtle weathered hand roughness variation (creases slightly more matte, knuckles soft satin)
+    hand_r_full = np.clip(0.64 - (shade - 1.0) * 0.08, 0.52, 0.78).astype(np.float32)
     hand_r_full = np.stack([hand_r_full, hand_r_full, hand_r_full], -1)
 
     cu0, cv0, cuw, cvh = HAND_SCAN_UV_CROP
@@ -3575,7 +2522,7 @@ def _composite_scanhand_textures(L, src_mat, face_uvs):
     print("TAXI_TRIPO_SCANHAND_TEX_COMPOSITED target_rgb=", np.round(target_hand_rgb, 3).tolist())
 
 
-def graft_scanned_hands(L, lab, head_meta):
+def graft_scanned_hands(L, lab, lip_sides):
     """Graft two real photoscanned anatomical human hands (`taxi_driver_hand.glb` via
     `taxi_driver_wardrobe.ScanHand`) gripping the exact Rosalie steering wheel rim directly into L,
     ease Tripo's crisp rolled shirt cuffs cleanly over both wrists with 360-deg zero-clip clearance,
@@ -3758,9 +2705,7 @@ def graft_scanned_hands(L, lab, head_meta):
     w_l_chunks = [body_weights["l"]]
     w_r_chunks = [body_weights["r"]]
     lab_chunks = [lab]
-    h_flag_chunks = [head_meta["is_head"]]
-    c_flag_chunks = [head_meta["is_cap"]]
-    h_loc_chunks = [head_meta["local_co"]]
+    lip_chunks = [lip_sides]
 
     cur_v = n_body
     for s in ("l", "r"):
@@ -3789,9 +2734,7 @@ def graft_scanned_hands(L, lab, head_meta):
         w_l_chunks.append(np.ones(nh, np.float64) if s == "l" else np.zeros(nh, np.float64))
         w_r_chunks.append(np.ones(nh, np.float64) if s == "r" else np.zeros(nh, np.float64))
         lab_chunks.append(np.full(nh, HANDS, np.int8))
-        h_flag_chunks.append(np.zeros(nh, bool))
-        c_flag_chunks.append(np.zeros(nh, bool))
-        h_loc_chunks.append(np.zeros((nh, 3), np.float64))
+        lip_chunks.append(np.zeros(nh, np.int8))
 
     bm.to_mesh(me)
     bm.free()
@@ -3799,46 +2742,69 @@ def graft_scanned_hands(L, lab, head_meta):
     me.update()
 
     full_lab = np.concatenate(lab_chunks)
-    full_meta = {
-        "T": head_meta["T"],
-        "is_head": np.concatenate(h_flag_chunks),
-        "is_cap": np.concatenate(c_flag_chunks),
-        "local_co": np.vstack(h_loc_chunks),
-    }
+    full_lips = np.concatenate(lip_chunks)
     full_hand_w = {"l": np.concatenate(w_l_chunks), "r": np.concatenate(w_r_chunks)}
     full_tense = np.vstack(tense_chunks)
-    return full_lab, full_meta, full_hand_w, full_tense
+    return full_lab, full_lips, full_hand_w, full_tense
 
 
-def shapes(L, lab, hand_w, head_meta, hand_tense_pts=None):
-    """Build all 9 runtime shape keys across the grafted real 3D photoscanned head, neck,
-    flat cap, fine-woven shirt, and ScanHand hands gripping the Rosalie steering wheel."""
+REST_HEAD_YAW = -18.0  # sets his rest eyes straight on the road
+
+
+def _head_frame(co, ed, lab):
+    """Geodesic collar-locked head rotation weights: strictly 0.0 at the SKIN-SHIRT collar seam and
+    for 6 mm above it, ramping smoothly up the bare neck (6..44 mm) to 1.0 across jaw, chin, ears,
+    face and cap -> mathematically ZERO neck-collar tearing or spikes at any head turn angle!"""
+    m = marks()
+    neck = (lab == SKIN) & (co[:, 2] > 0.960) & (co[:, 2] < 1.005)
+    pivot = np.array((co[neck, 0].mean(), co[neck, 1].mean(), 0.985)) if neck.any() else m["hc"] - np.array((0, 0, 0.07))
+
+    a, b = ed[:, 0], ed[:, 1]
+    collar_e = ((lab[a] == SKIN) & (lab[b] == SHIRT)) | ((lab[a] == SHIRT) & (lab[b] == SKIN))
+    seam_v = np.unique(np.r_[a[collar_e], b[collar_e]])
+    seam_v = seam_v[(co[seam_v, 2] > 0.87) & (co[seam_v, 2] < 1.025)]
+    if len(seam_v) >= 6:
+        # Compute geodesic distance strictly along SKIN/CAP edges from the collar seam
+        head_edge = np.isin(lab[a], (SKIN, CAP)) & np.isin(lab[b], (SKIN, CAP))
+        head_ed = ed[head_edge | collar_e]
+        d_collar = _geodesic(co, head_ed, seam_v, limit=0.14)
+        w = np.isin(lab, (SKIN, CAP)) * _sstep(0.006, 0.056, d_collar)
+    else:
+        w = np.isin(lab, (SKIN, CAP)) * _sstep(0.962, 1.005, co[:, 2])
+    print("TAXI_TRIPO_HEAD_FRAME seam_v=", len(seam_v), "pivot=", np.round(pivot, 4).tolist(), "w>0.9=", int((w > 0.9).sum()))
+    return m, pivot, w
+
+
+def shapes(L, lab, hand_w, lip_sides=None, hand_tense_pts=None):
+    """Rest head turn + all 9 runtime shape keys (collar-locked neck turn, real finger clench,
+    1:1 wheel-locked steering, and expressive parted-lip `talk`)."""
     me = L.data
     co = _arrays(me)
-    T_head = head_meta["T"]
-    is_head = head_meta["is_head"]
-    is_cap = head_meta["is_cap"]
-    hloc = head_meta["local_co"]
-    hlx, hly, hlz = hloc[:, 0], hloc[:, 1], hloc[:, 2]
+    ed = _edges(me)
+    m, pivot, wh = _head_frame(co, ed, lab)
+    rest = co + wh[:, None] * (_rot_about(co, pivot, (0, 0, 1), math.radians(REST_HEAD_YAW)) - co)
+    me.vertices.foreach_set("co", rest.astype(np.float32).ravel())
+    me.update()
+    co = rest
 
-    # World-space head pivot, jaw hinge, and head-aligned lateral pitch axis
-    pivot = np.array(T_head @ SCAN_HEAD_PIVOT, np.float64)
-    hinge = np.array(T_head @ SCAN_HEAD_HINGE, np.float64)
-    R_head = np.array(T_head.to_3x3().normalized(), np.float64)
-    lat = R_head @ np.array((1.0, 0.0, 0.0), np.float64)
-    lat /= max(1e-9, np.linalg.norm(lat))
-
-    # Smooth anatomical neck rotation weight: 0.0 inside shirt collar -> 1.0 across face & rigid flatcap!
-    wh = np.zeros(len(co), np.float64)
-    wh[is_head] = _sstep(1.755, 1.915, hlz[is_head])
-    wh[is_cap] = 1.0
+    # Rotate head landmarks into the rest-turned head frame so mouth/jaw/hinge align to the millimetre!
+    R_rest = np.array(Matrix.Rotation(math.radians(REST_HEAD_YAW), 3, "Z"))
+    rot_pt = lambda p: (p - pivot) @ R_rest.T + pivot
+    f = (m["f"] @ R_rest.T)
+    f /= np.linalg.norm(f)
+    lat = np.cross(f, (0.0, 0.0, -1.0))
+    lat /= np.linalg.norm(lat)
+    mc = rot_pt(m["mouth_c"])
+    chin = rot_pt(m["chin"])
+    ear_mid = rot_pt((m["ear_r"] + m["ear_l"]) / 2.0)
 
     WC, WN = np.array(WHEEL_CENTER), np.array(WHEEL_NORMAL)
     hw = np.maximum(hand_w["l"], hand_w["r"])
     z = co[:, 2]
 
     def head_turn(yaw, pitch=0.0, shoulder_share=0.0):
-        """Turn photoscanned head + flatcap rigidly around anatomical neck pivot with optional upper-shoulder follow."""
+        """Turn head smoothly above collar; optional small upper-shoulder/collar follow-through
+        (`shoulder_share`, 0 on arms/hands) keeps big glances to Sora natural and crease-free."""
         base = co
         if shoulder_share:
             w_sh = np.isin(lab, (SHIRT, SKIN, CAP)) * _sstep(0.76, 0.93, z) * (1.0 - hw)
@@ -3846,7 +2812,7 @@ def shapes(L, lab, hand_w, head_meta, hand_tense_pts=None):
         rem_yaw = yaw - shoulder_share
         p = _rot_about(base, pivot, (0, 0, 1), math.radians(rem_yaw))
         if pitch:
-            p = _rot_about(p, pivot + np.array((0, 0, 0.015)), lat, math.radians(pitch))
+            p = _rot_about(p, pivot + np.array((0, 0, 0.02)), lat, math.radians(pitch))
         return base + wh[:, None] * (p - base)
 
     keys = {}
@@ -3860,9 +2826,16 @@ def shapes(L, lab, hand_w, head_meta, hand_tense_pts=None):
         clench[is_h] = hand_tense_pts[is_h]
         keys["grip_tense"] = clench
     else:
-        keys["grip_tense"] = co.copy()
+        rel = co - WC
+        hh = rel @ WN
+        rad = rel - np.outer(hh, WN)
+        centre = WC + rad / np.maximum(np.linalg.norm(rad, axis=1), 1e-9)[:, None] * RIM_R
+        off = co - centre
+        dc = np.linalg.norm(off, axis=1)
+        squeeze = 0.0011 * _sstep(0.034, 0.016, dc) * (hw > 0.9)
+        keys["grip_tense"] = co - off / np.maximum(dc, 1e-9)[:, None] * squeeze[:, None]
 
-    # Breathing: chest fills and shoulders/head lift gently; hands stay fixed on wheel
+    # Breathing: chest fills and shoulders lift gently; hands stay fixed on wheel
     torso = np.isin(lab, (SHIRT, VEST, SKIN, CAP, BELT)) * _sstep(0.56, 0.70, z) * (1.0 - hw)
     chest = np.exp(-((z - 0.76) / 0.09) ** 2) * np.isin(lab, (SHIRT, VEST))
     radial = co - np.array((0.27, 0.105, 0.0))
@@ -3874,20 +2847,83 @@ def shapes(L, lab, hand_w, head_meta, hand_tense_pts=None):
     lean_w = _sstep(0.50, 0.72, z) * (1.0 - hw) * ~np.isin(lab, (TROUSERS, BOOTS, HANDS))
     keys["lean_peer"] = co + lean_w[:, None] * (_rot_about(co, np.array((0.27, 0.12, 0.42)), (1, 0, 0), math.radians(5.0)) - co)
 
-    keys["look_road"] = head_turn(6.0)
-    keys["look_sora"] = head_turn(-44.0, 3.5, shoulder_share=-5.0)
+    keys["look_road"] = head_turn(4.0)
+    keys["look_sora"] = head_turn(-42.0, 2.5, shoulder_share=-6.0)
     keys["nod"] = head_turn(0.0, 8.5)
 
-    # Talking: natural anatomical jaw rotation on the real photoscanned face around SCAN_HEAD_HINGE!
-    jaw_w = (
-        is_head.astype(np.float64)
-        * _sstep(SCAN_HEAD_MOUTH_Z + 0.004, SCAN_HEAD_MOUTH_Z - 0.007, hlz)
-        * _sstep(0.010, -0.032, hly)
-        * _sstep(1.805, 1.855, hlz)
+    # Talking: expressive anatomical jaw rotation (~15.5 deg at talk=1.0) + smooth fleshy parted lips
+    # over rounded inner oral depth and subtle upper teeth hint so every syllable reads clearly!
+    rel_m = co - mc
+    dv_m = rel_m @ lat
+    du_m = rel_m @ f
+    dz_m = z - mc[2]
+
+    hinge = ear_mid - np.array((0.0, 0.0, 0.013)) + f * 0.011
+    jaw_rot = _rot_about(co, hinge, lat, math.radians(15.5))
+
+    # Strict topological separation between upper lip (+1/+2) and lower lip (-1/-2)
+    is_upper = np.zeros(len(co), bool)
+    is_lower = np.zeros(len(co), bool)
+    is_lower_inner = np.zeros(len(co), bool)
+    if lip_sides is not None and len(lip_sides) == len(co):
+        is_upper = lip_sides > 0
+        is_lower = lip_sides < 0
+        is_lower_inner = lip_sides == -2
+
+    # Exact bisected lip-parting plane matching carve_mouth_cavity (plus topological +3/-3 side tags -> ZERO stretched faces!)
+    half_w = 0.0190
+    z_cut_here = mc[2] - 0.0005
+    d_below = np.maximum(0.0, z_cut_here - z)
+
+    # On the cut slit (d_below=0), jaw opening tapers smoothly to 0 right at the welded mouth corners (±half_w);
+    # further down on the lower lip & chin (d_below > 0), the active mandible width widens smoothly across the jaw!
+    jaw_span = half_w + 0.048 * _sstep(0.001, 0.022, d_below)
+    lat_jaw = _sstep(jaw_span, jaw_span * 0.16, np.abs(dv_m))
+    # Smooth vertical chin/neck fade only BELOW the chin (never at the lip line!), and smooth cheek fade outside corners
+    below_cut = ((z <= z_cut_here) & (~is_upper)) | is_lower
+    outer_z_fade = _sstep(z_cut_here + 0.011, z_cut_here - 0.011, z)
+    in_slit_x = np.abs(dv_m) < half_w - 0.0005
+    vert_jaw = np.where(in_slit_x, np.where(below_cut & (~is_upper), 1.0, 0.0), outer_z_fade)
+    chin_fade = _sstep(chin[2] - 0.044, chin[2] - 0.005, z)
+    fwd_jaw = _sstep(-0.028, 0.015, (co - pivot) @ f)
+
+    jaw_w = (lab == SKIN).astype(np.float64) * vert_jaw * lat_jaw * chin_fade * fwd_jaw
+    jaw_w = np.where(is_upper, 0.0, jaw_w)
+    # Lower lip rim (-1) and inner oral floor (-2) strictly follow the smooth lateral arch
+    is_lower_slit = (lip_sides == -1) | (lip_sides == -2) if (lip_sides is not None and len(lip_sides) == len(co)) else np.zeros(len(co), bool)
+    if is_lower_slit.any():
+        slit_lat_w = _sstep(half_w, half_w * 0.16, np.abs(dv_m))
+        jaw_w = np.where(is_lower_slit, slit_lat_w, jaw_w)
+
+    talk_pts = co + jaw_w[:, None] * (jaw_rot - co)
+
+    # Natural fleshy lower-lip outward/downward roll at center; inner lower pouch tucks strictly BACKWARD (-f) so zero poke-through!
+    lo_bell = _sstep(half_w, half_w * 0.16, np.abs(dv_m)) * _sstep(0.017, 0.0, d_below) * _sstep(-0.013, 0.004, du_m)
+    lo_outer_w = (lab == SKIN).astype(np.float64) * np.where(below_cut & (~is_upper) & (~is_lower_inner), lo_bell, 0.0)
+    lo_inner_w = (lab == SKIN).astype(np.float64) * np.where(is_lower_inner, _sstep(half_w, half_w * 0.16, np.abs(dv_m)), 0.0)
+    talk_pts += lo_outer_w[:, None] * (np.array((0.0, 0.0, -0.0022)) + f * 0.0014)[None, :]
+    talk_pts += lo_inner_w[:, None] * (np.array((0.0, 0.0, -0.0024)) - f * 0.0036)[None, :]
+
+    # Natural upper-lip lift (+2.8 mm at center cupid's bow, fading smoothly to 0 at corners & nose base)
+    # Keep inner upper teeth ring (+2) anchored cleanly behind the upper lip so upper teeth stay realistic!
+    is_upper_inner = (lip_sides == 2) if (lip_sides is not None and len(lip_sides) == len(co)) else np.zeros(len(co), bool)
+    d_above = np.maximum(0.0, z - z_cut_here)
+    up_bell = _sstep(half_w, half_w * 0.16, np.abs(dv_m)) * _sstep(0.015, 0.0, d_above) * _sstep(-0.013, 0.004, du_m)
+    up_lip_w = (lab == SKIN).astype(np.float64) * np.where(((~below_cut) | is_upper) & (~is_upper_inner), up_bell, 0.0)
+    up_lip_w = np.where(is_lower, 0.0, up_lip_w)
+    talk_pts += up_lip_w[:, None] * (np.array((0.0, 0.0, +0.0028)) + f * 0.0010)[None, :]
+
+    # Subtle mouth-corner inward rounding & slight downward pull as jaw opens
+    corner_w = (
+        (lab == SKIN).astype(np.float64)
+        * np.exp(-(((np.abs(dv_m) - 0.0185) / 0.0080) ** 2))
+        * np.exp(-((dz_m / 0.0080) ** 2))
+        * _sstep(-0.015, 0.002, du_m)
     )
-    jaw_w *= 1.0 - _sstep(0.034, 0.062, np.abs(hlx)) * _sstep(SCAN_HEAD_MOUTH_Z - 0.028, SCAN_HEAD_MOUTH_Z, hlz)
-    jaw_rot = _rot_about(co, hinge, lat, math.radians(11.5))
-    keys["talk"] = co + jaw_w[:, None] * (jaw_rot - co)
+    inward_lat = -np.sign(dv_m)[:, None] * lat[None, :]
+    talk_pts += corner_w[:, None] * (inward_lat * 0.0016 + np.array((0.0, 0.0, -0.0014))[None, :])
+
+    keys["talk"] = talk_pts
 
     L.shape_key_add(name="Basis", from_mix=False)
     for name, pts in keys.items():
@@ -3898,9 +2934,7 @@ def shapes(L, lab, hand_w, head_meta, hand_tense_pts=None):
 
 
 def build_driver(coll):
-    """Build the photorealistic driver: real 3D photoscanned Asian human head + anatomical neck +
-    real 3D photoscanned 1930s wool flat cap + real 3D photoscanned hands gripping the Rosalie rim
-    + crisp fine-woven 1930s cotton/linen shirt & trousers, with all 9 runtime shapes."""
+    """Build the smooth, realistic sculpted driver with a carved talking mouth and all 9 runtime shapes."""
     for name in OLD_DRIVER:
         o = bpy.data.objects.get(name)
         if o is not None:
@@ -3910,33 +2944,50 @@ def build_driver(coll):
         for c in list(H.users_collection):
             c.objects.unlink(H)
         coll.objects.link(H)
-    cut_own_wheel(H)
+    grips = cut_own_wheel(H)
     mid = _copy(H, "_taxi_driver_mid")
+    # Discard raw 4.9M copy early after creating 650k mid copy (saves RAM & speeds up build 3x!)
     h_me = H.data
     bpy.data.objects.remove(H, do_unlink=True)
     bpy.data.meshes.remove(h_me)
 
     _decimate(mid, MID_TRIS)
     mid_lab = garment_labels(mid)
+    # Remove Tripo's linear flat-facet striping BEFORE painting & baking so BOTH geometry AND normal maps are silky smooth!
     smooth_sculpt(mid, mid_lab)
     paint(mid, mid_lab)
 
     L = game_mesh(mid, mid_lab)
     unwrap(L, _arrays(mid.data), mid_lab)
+    inner_mouth, lip_sides = carve_mouth_cavity(L)
+    # Build per-vertex labels strictly consistent with L's cleaned polygon materials (excluding Tripo HANDS)
     l_me = L.data
     l_co = _arrays(l_me)
     mid_co = _arrays(mid.data)
     non_hand_m = mid_lab != HANDS
     lab = nearest_labels(mid_co[non_hand_m], mid_lab[non_hand_m], l_co)
-    bake(mid, L, mid_lab, lab, inner_mouth=None)
+    # Enforce exact material consistency on collar & cap borders so _head_frame finds the exact SKIN-SHIRT seam!
+    v_has_skin = np.zeros(len(l_co), bool)
+    v_has_shirt = np.zeros(len(l_co), bool)
+    for poly in l_me.polygons:
+        if poly.material_index == 0:
+            for vi in poly.vertices:
+                v_has_skin[vi] = True
+        elif poly.material_index == 1:
+            for vi in poly.vertices:
+                v_has_shirt[vi] = True
+    lab[v_has_skin & ~v_has_shirt] = SKIN
+    lab[v_has_shirt & ~v_has_skin & (lab == SKIN) & (l_co[:, 2] < 1.03)] = SHIRT
+    lab[v_has_shirt & ~v_has_skin & (lab == SKIN) & (l_co[:, 2] >= 1.03)] = CAP
+    lab[inner_mouth] = SKIN
+    bake(mid, L, mid_lab, lab, inner_mouth)
 
     mid_me = mid.data
     bpy.data.objects.remove(mid, do_unlink=True)
     bpy.data.meshes.remove(mid_me)
 
-    lab, head_meta = graft_scanned_head_and_cap(L, lab, coll)
-    lab, head_meta, hand_w, hand_tense_pts = graft_scanned_hands(L, lab, head_meta)
-    shapes(L, lab, hand_w, head_meta, hand_tense_pts)
+    lab, lip_sides, hand_w, hand_tense_pts = graft_scanned_hands(L, lab, lip_sides)
+    shapes(L, lab, hand_w, lip_sides, hand_tense_pts)
     L["credit"] = str(CREDIT)
     L["tripo"] = True
     print("TAXI_TRIPO_DRIVER_BUILT", len(L.data.vertices), "verts", len(L.data.polygons), "faces")

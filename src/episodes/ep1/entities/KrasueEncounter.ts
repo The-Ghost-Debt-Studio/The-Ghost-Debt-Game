@@ -759,7 +759,7 @@ export class KrasueEncounter {
     }
   }
 
-  private feastTurns(eye: Vector3): void {
+  private feastTurns(_eye: Vector3): void {
     const phase = this.brain.feasting ? this.brain.feast.phase : null;
     if (phase === this.lastFeast) return;
     const was = this.lastFeast;
@@ -776,8 +776,6 @@ export class KrasueEncounter {
       this.sniffIn = 1.6;
     } else if (phase === null && this.brain.alerts !== this.lastAlert) {
       this.stab?.play();
-    } else if (phase === null && was === "passing") {
-      this.villageAudio?.playNearEar?.("preayBreath", eye, this.forward, 1, 0.7, 0.7, 0.9);
     }
   }
 
@@ -786,7 +784,7 @@ export class KrasueEncounter {
    * she gains, and close to, only the wet breath in her throat, at one ear or the other. As she
    * searches for Sora there is nothing but her breath.
    */
-  private chaseVocalize(dt: number, dist: number, eye: Vector3): void {
+  private chaseVocalize(dt: number, dist: number, _eye: Vector3): void {
     const hunting = this.brain.state === "hunting";
     if (hunting && this.brain.hunt.phase === "search") {
       this.sniffIn -= dt;
@@ -822,9 +820,7 @@ export class KrasueEncounter {
       else this.villageAudio?.play("krasueShriek", pos, hunting ? 0.95 : 0.84, 1.04);
       this.chaseCryIn = 2.5 + Math.random() * 1.2;
     } else {
-      const side: -1 | 1 = Math.random() < 0.5 ? 1 : -1;
       this.villageAudio?.play("krasueHiss", pos, 0.92, 0.95 + Math.random() * 0.1);
-      this.villageAudio?.playNearEar?.("preayBreath", eye, this.forward, side, 0.65, 0.9, 0.96);
       this.chaseCryIn = 1.7 + Math.random() * 0.7;
     }
   }

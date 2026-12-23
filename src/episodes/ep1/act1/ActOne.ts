@@ -1,4 +1,5 @@
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Material } from "@babylonjs/core/Materials/material";
@@ -506,6 +507,9 @@ export class ActOne {
     this.lights.excludeFromPracticals(this.oldShrine.candlelit);
     gradeJungle(game.scene.materials);
     sheerNets(game.scene.materials);
+    // Disable the west panel of Yay Mey's mosquito net: it runs right down Sora's walkway toward the barred
+    // window above the dowry cabinet, creating a hard vertical milky split seam across the haunt.
+    game.scene.getMeshByName("dress_yaymey_net_side_2")?.setEnabled(false);
     const { floor, floorArea } = this.forest;
     blendPathGround(game.scene, floor ? [{ mesh: floor, area: floorArea }] : []);
     applyFoliageWind(game.scene.materials, game.wind);
@@ -2445,7 +2449,10 @@ function sheerNets(materials: readonly Material[]): void {
     if (!(material instanceof PBRMaterial) || !/mosquito_net/.test(material.name)) continue;
     material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
     material.useAlphaFromAlbedoTexture = false;
-    material.alpha = 0.26;
+    material.albedoColor = Color3.FromHexString("#524c44").toLinearSpace();
+    material.alpha = 0.12;
+    material.disableDepthWrite = true;
+    material.directIntensity = 0.55;
     material.backFaceCulling = false;
   }
 }

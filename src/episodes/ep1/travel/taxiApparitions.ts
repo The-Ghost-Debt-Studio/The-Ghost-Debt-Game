@@ -31,12 +31,12 @@ export const TAXI_PASSES: readonly TaxiPass[] = [
 ];
 
 /**
- * Single motionless roadside sighting on Sora's right verge (strictly after 20 s):
- * standing right beside the road edge while the driver warns "Nobody waits by these trees
- * in this weather. Not anyone living." (29.4–34.4 s), caught clearly by headlamps & 30.4 s lightning.
+ * Single motionless roadside sighting on Sora's right wet road shoulder (strictly after 20 s):
+ * standing squarely ON the road verge while the driver warns "Nobody waits by these trees
+ * in this weather. Not anyone living." (29.4–34.4 s), flashed crisply by headlamps & 30.4 s lightning.
  */
 export const TAXI_STANDERS = [
-  { from: 28.4, level: 32.0, until: 32.5, lateral: 3.15, neckRoll: -0.2 },
+  { from: 29.55, level: 30.85, until: 31.35, lateral: 2.58, neckRoll: -0.2 },
 ] as const;
 
 /** The pass of `kind`. */
@@ -109,6 +109,29 @@ export function taxiLightning(t: number): number {
   );
 }
 
+/**
+ * Exact height (route-frame Y, including `TAXI_GROUND_DROP`) of the wet road surface at
+ * `(lateral, along)`, mirroring `tools/travel/build-taxi.py:1270-1278` verbatim.
+ */
+export function taxiRoadSurfaceY(lateral: number, along: number): number {
+  const span = 2.8;
+  const meander = 0.08 * Math.sin(along * 0.14) + 0.04 * Math.cos(along * 0.31);
+  const a = Math.abs(lateral);
+  const lShift = lateral - meander * Math.exp(-((lateral / 2.3) ** 2));
+  const ash = Math.abs(lShift);
+  const taper = Math.min(1, Math.max(0, (2.65 - a) / 0.35));
+  const rut =
+    Math.exp(-(((ash - 0.72) / 0.19) ** 2)) * 0.07 * (1 + 0.14 * Math.sin(along * 0.19) * taper);
+  const berm =
+    Math.exp(-(((ash - 1.0) / 0.12) ** 2)) * 0.022 + Math.exp(-(((ash - 0.44) / 0.1) ** 2)) * 0.018;
+  const edge = 0.06 * Math.min(1, Math.max(0, (a - 2.25) / 0.55)) ** 2;
+  const grain =
+    0.008 * Math.sin(along * 1.8 + lateral * 3) +
+    0.005 * Math.sin(along * 4.3 - lateral * 7.1) +
+    0.003 * Math.sin(along * 11.7 + lateral * 5.3);
+  return -0.13 + 0.055 * (1 - (lateral / span) ** 2) - rut + berm - edge + grain + TAXI_GROUND_DROP;
+}
+
 /** Where she is at ride time `t`, and how she holds herself; null when nowhere near. */
 export function taxiSpiritAt(t: number): SpiritPose | null {
   // Beat 0: standing dead-still in her white dress right beside the road on Sora's right verge,
@@ -121,7 +144,8 @@ export function taxiSpiritAt(t: number): SpiritPose | null {
         kind: "stander",
         x: at.x,
         z: at.z,
-        y: TAXI_GROUND_DROP + 0.04,
+        // Planted firmly on the wet road shoulder (1 cm mud contact so bare soles never hover over chords).
+        y: taxiRoadSurfaceY(stander.lateral, along) - 0.01,
         // Faces obliquely toward the road & oncoming headlamps so her white dress & face catch the beam.
         heading: taxiRoadHeading(along) - Math.PI * 0.72,
         clip: "stand",

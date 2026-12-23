@@ -58,7 +58,6 @@ export class ActThreeEscape {
   private hallAmbushDone = false;
   private stairsAmbushDone = false;
   private escapeVoiceToken = 0;
-  private chaseCueTimer = 0;
   private wasInspecting = false;
   private inspectSfxTimer = 0;
   private inspectSfxCount = 0;
@@ -308,7 +307,7 @@ export class ActThreeEscape {
       g.player.jolt?.(0.5);
     }
 
-    // Wardrobe slats inspection cues: neck crack, heavy breath, claw/taps, and whispered accusation
+    // Wardrobe slats inspection cues: neck crack, claw/taps, and whispered accusation
     const peering = this.inspectingWardrobe ? this.hiding!.wardrobe : null;
     if (peering) {
       if (!this.wasInspecting) {
@@ -317,7 +316,6 @@ export class ActThreeEscape {
         this.inspectSfxCount = 0;
         const slats = peering.front.add(new Vector3(0, 1.45, 0));
         this.villageAudio.play("preayNeck", slats, 1.05, 0.92);
-        this.villageAudio.play("preayBreath", slats, 1.12, 0.88);
         if (this.voice) {
           void this.voice.say("E1-G08-WHY-KILL", {
             position: slats,
@@ -331,12 +329,7 @@ export class ActThreeEscape {
       if (this.inspectSfxTimer <= 0) {
         this.inspectSfxTimer = 1.05;
         const slats = peering.front.add(new Vector3(0, 1.35, 0));
-        const cue =
-          this.inspectSfxCount % 3 === 0
-            ? "preayClaw"
-            : this.inspectSfxCount % 3 === 1
-              ? "panelTap"
-              : "preayBreath";
+        const cue = this.inspectSfxCount % 2 === 0 ? "preayClaw" : "panelTap";
         this.inspectSfxCount++;
         this.villageAudio.play(cue, slats, 1.05, 0.9 + Math.random() * 0.12);
       }
@@ -350,11 +343,6 @@ export class ActThreeEscape {
       this.updateApproach(this.brain.position, onGround, peering ? 0.68 : 1.24);
     } else {
       this.stopApproach();
-    }
-    this.chaseCueTimer -= dt;
-    if (this.chaseCueTimer <= 0 && !peering) {
-      this.chaseCueTimer = 2.4;
-      this.villageAudio.play("preayBreath", this.brain.position, 1.15, 1.04);
     }
 
     if (this.brain.state === "escaped") {
@@ -406,7 +394,6 @@ export class ActThreeEscape {
     this.hallAmbushDone = false;
     this.stairsAmbushDone = false;
     this.wasInspecting = false;
-    this.chaseCueTimer = 1.6;
     this.stopApproach();
     this.savedHangingLevel = this.hanging ?? this.lights.hangingLevel;
     this.hanging = 0.06;

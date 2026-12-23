@@ -159,7 +159,6 @@ export class LastStandoff {
     if (this.cue <= 0) {
       this.cue = 1.9;
       this.audio?.play("ghostRattle", this.at, 1.15);
-      this.audio?.play("preayBreath", this.at, 0.95);
     }
     this.towards(this.eye);
     // Keep her barely a faint dark silhouette in the gloom until the lightning flash hits
@@ -180,8 +179,6 @@ export class LastStandoff {
     this.figure.fade(UNSEEN);
     this.figure.setEnabled(true);
     this.audio?.triggerVacuum(STANDOFF_TIMES.dim, 0.08);
-    // Immediate eerie breath + heavy step in the dark before the flash breaks
-    this.audio?.play("preayBreath", this.at, 1.05);
   }
 
   private play(dt: number): void {

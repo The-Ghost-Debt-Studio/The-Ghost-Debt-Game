@@ -8,12 +8,7 @@ import { DocumentReader } from "@/ui/html/DocumentReader";
 import { GramophoneGovernor } from "./GramophoneGovernor";
 import { GramophonePuzzleScreen } from "./GramophonePuzzleScreen";
 import type { SokRoomModels } from "./SokRoomModels";
-import {
-  GRAMOPHONE_PASSWORD,
-  SOK_RECORDING,
-  SOK_WALL_CLUES,
-  checkGramophonePassword,
-} from "../data/investigation";
+import { GRAMOPHONE_PASSWORD, SOK_RECORDING, checkGramophonePassword } from "../data/investigation";
 import { SOK_RECORDING_LINES, villageSpeakerName } from "../data/villageDialogue";
 import { GramophoneAudio } from "../audio/GramophoneAudio";
 import type { VillageAudio } from "../audio/VillageAudio";
@@ -53,9 +48,6 @@ export class SokInvestigation {
     if (!game.flags.get("ep1.journal.plankOpen", false))
       game.interaction.add("interact_sok_wall_plank", models.plank);
     game.interaction.add("interact_sok_journal", models.papers);
-    for (const clue of models.wallClues) {
-      game.interaction.add(`interact_sok_wall_clue_${clue.spec.index}`, [clue.mesh]);
-    }
     // The papers are behind the plank: until it is off, the aim must find the plank.
     const previousAllow = game.interaction.allow;
     game.interaction.allow = (id) =>
@@ -75,11 +67,6 @@ export class SokInvestigation {
       if (id === "interact_sok_journal") game.hints.show("hint.sokJournal", 4);
       if (id === "interact_gramophone")
         game.hints.show(this.started ? "hint.gramophoneInspect" : "note.gramophoneQuiet", 4);
-      if (id.startsWith("interact_sok_wall_clue_")) {
-        const idx = Number(id.slice("interact_sok_wall_clue_".length));
-        const spec = SOK_WALL_CLUES.find((c) => c.index === idx);
-        if (spec) game.hints.show("hint.sokWallClue", 4, { roman: spec.roman });
-      }
     });
     window.addEventListener("keydown", (event) => {
       if (!["ArrowLeft", "ArrowRight"].includes(event.code) || !this.tuning) return;
@@ -213,14 +200,6 @@ export class SokInvestigation {
         if (!this.started) this.awakening = 2.5;
         void this.saveProgress();
       });
-    } else if (id.startsWith("interact_sok_wall_clue_")) {
-      const idx = Number(id.slice("interact_sok_wall_clue_".length));
-      const spec = SOK_WALL_CLUES.find((c) => c.index === idx);
-      if (!spec) return;
-      const first = !game.flags.get(spec.flag, false);
-      game.flags.set(spec.flag, true);
-      game.hints.show(`note.sokWallClue${spec.index}` as const, 5.5);
-      if (first) void this.saveProgress();
     } else if (id === "interact_gramophone") {
       if (!game.flags.get("ep1.journal.found", false))
         return game.hints.show("note.gramophoneQuiet", 5);
@@ -268,18 +247,13 @@ export class SokInvestigation {
     g.input.clear();
     g.hints.hide();
 
-    const clues = SOK_WALL_CLUES.map((c) => ({
-      roman: c.roman,
-      found: g.flags.get(c.flag, false),
-      text: t(`puzzle.gramophone.wallClue${c.index}` as const),
-    }));
     const wall = g.scene.getMaterialByName(STUDY_BOARDS) as PBRMaterial | null;
     let solved = false;
 
     // Create the modal BEFORE releasing pointer lock so `Game.nothingOpen()` sees `.gp-screen` immediately.
     this.puzzleScreen = new GramophonePuzzleScreen(g.scene.getEngine(), {
       digits: this.cipherDigits,
-      clues,
+      clues: [],
       wall,
       show: (scene) => g.showCloseUp(scene),
       onClick: () => {

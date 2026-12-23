@@ -43,7 +43,7 @@ import { coldGust } from "../audio/actTwoSounds";
 import { matchStrike } from "../audio/vigilSounds";
 import { neakTaShadowLoom, ritualDrone } from "../audio/actThreeSounds";
 import { spiritShriek } from "@/audio/sounds/spiritSounds";
-import { rattlingBreath, seededRandom } from "@/audio/synth";
+import { seededRandom } from "@/audio/synth";
 import type { NeakTa } from "../entities/NeakTa";
 import { studioBrandTextureUrl } from "../prologue/StudioKhmerLabels";
 import { villageBrandTextureUrl, type VillageBrandId } from "../village/VillageBrandLibrary";
@@ -716,7 +716,6 @@ export class FinalRitual {
     this.shadowStep2 = false;
     g.hands?.animate("strike");
     this.sounds.get("match")?.play();
-    this.sounds.get("breath")?.play();
     this.sounds.get("mantra")?.play();
     this.sounds.get("shadowLoom")?.play();
     g.bus.emit("sequence:start", { id: "A3-07" });
@@ -816,7 +815,7 @@ export class FinalRitual {
   }
 
   private stopActiveSounds(): void {
-    for (const key of ["breath", "mantra", "shadowLoom", "neakTaDread", "stepFar", "stepNear"]) {
+    for (const key of ["mantra", "shadowLoom", "neakTaDread", "stepFar", "stepNear"]) {
       this.sounds.get(key)?.stop();
     }
   }
@@ -919,8 +918,7 @@ export class FinalRitual {
     if (!a) return;
     const rate = a.context.sampleRate;
     const yieldSlice = () => new Promise<void>((r) => setTimeout(r, 0));
-    const [recBreath, recScreech, recNeakTaDread, recStep1, recStep2] = await Promise.all([
-      a.load(ep1AudioUrls("sfx_ep1_preay_breath_1")),
+    const [recScreech, recNeakTaDread, recStep1, recStep2] = await Promise.all([
       a.load(ep1AudioUrls("sfx_ep1_krasue_recoil")),
       a.load(ep1AudioUrls("sfx_ep1_neakta_dread")),
       a.load(ep1AudioUrls("sfx_ep1_neakta_step_1")),
@@ -971,14 +969,6 @@ export class FinalRitual {
         this.kneelAt.add(shrineBackOffset(-0.18, 0.1, 0.95)),
         false,
         0.92,
-      ],
-      [
-        "breath",
-        recBreath,
-        () => rattlingBreath(rate, seededRandom(1910)),
-        this.kneelAt.add(shrineBackOffset(0, 1.55, 0.65)),
-        true,
-        0.7,
       ],
       [
         "screech",

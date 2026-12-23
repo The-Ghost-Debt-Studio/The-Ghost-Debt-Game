@@ -5,7 +5,7 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { PhysicsAggregate } from "@babylonjs/core/Physics/v2/physicsAggregate";
 import type { Game } from "@/core/Game";
 import { addStaticBox } from "@/core/physics";
-import { rattlingBreath, seededRandom } from "@/audio/synth";
+import { seededRandom } from "@/audio/synth";
 import type { DreadScore } from "@/audio/DreadScore";
 import type { VillageLights } from "../act1/VillageLights";
 import { cordSnap, flameGutter, hurdleSwing, poleRattle, strawShift } from "../audio/forestSounds";
@@ -60,7 +60,6 @@ export class TrailGate {
   private rattle: StaticSound | null = null;
   private rustle: StaticSound | null = null;
   private hinge: StaticSound | null = null;
-  private breath: StaticSound | null = null;
   private flame: StaticSound | null = null;
   /** 0 shut, 1 swung open. */
   private swing = 0;
@@ -150,15 +149,6 @@ export class TrailGate {
       { minDistance: 1.6, maxDistance: 22, volume: 0.72 },
       "sfx",
     );
-    // The same breath as is heard in the shrine.
-    this.breath = await make(
-      "shrine_gate_breath",
-      rattlingBreath(rate, seededRandom(86119)),
-      { minDistance: 1.4, maxDistance: 18, volume: 0.5 },
-      "threat",
-    );
-    this.breath.playbackRate = 0.72;
-    this.breath.spatial.position = this.along(1.3);
     this.flame = await make(
       "shrine_flame_gutter",
       flameGutter(rate, seededRandom(86136)),
@@ -258,7 +248,6 @@ export class TrailGate {
     } else if (cue === "push") {
       this.pushed = 0;
       this.rattle?.play();
-      this.breath?.play();
       this.score?.sting("drop", 0.45);
       this.say("E1-F02-LEANS", { yieldIfActive: true, delaySeconds: 2.1 });
     } else {
@@ -329,7 +318,7 @@ export class TrailGate {
     this.met = -1;
     this.remarked = false;
     this.model.passer.root.setEnabled(false);
-    for (const s of [this.snap, this.rattle, this.rustle, this.hinge, this.breath, this.flame]) {
+    for (const s of [this.snap, this.rattle, this.rustle, this.hinge, this.flame]) {
       s?.stop();
     }
     const been =
