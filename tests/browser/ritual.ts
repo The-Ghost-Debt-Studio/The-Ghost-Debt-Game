@@ -9,6 +9,7 @@ import { SaveStore } from "@/systems/saves/SaveStore";
 import { newGameSave } from "@/systems/saves/SaveData";
 import type { ActOne } from "@/episodes/ep1/act1/ActOne";
 import { CHEST_ITEMS } from "@/episodes/ep1/act3/ChestProgress";
+import { OLD_SHRINE_LAMP } from "@/episodes/ep1/data/oldShrine";
 import { CP6_FEET, CP6_YAW, RITUAL_BURNER } from "@/episodes/ep1/data/ritual";
 
 const output = document.getElementById("results")!;
@@ -168,7 +169,9 @@ async function verify() {
     assert(game.inventory.count("blessed_matches") === 0, "last spent spare stays spent");
     assert(
       act.lights.hangingLevel === 1 &&
-        [...act.lights.practicalLevels.values()].every((n) => n === 1),
+        [...act.lights.practicalLevels.entries()].every(
+          ([name, n]) => name === OLD_SHRINE_LAMP || n === 1,
+        ),
       "lamps restore lit",
     );
     assert(!game.threatActive && !game.gated.holdStill, "controls restored after success reload");
@@ -196,7 +199,7 @@ async function verify() {
         p.active && game.gated.holdStill && game.threatActive,
         "attempt starts with movement and menu gates",
       );
-      game.player.yaw = 0;
+      game.player.yaw = CP6_YAW + Math.PI;
       await wait(() => !p.active);
       assert(!p.broken && !game.gated.holdStill, "turning around fails and releases movement");
     }
@@ -210,17 +213,20 @@ async function verify() {
     const mesh = act.ritual.spare.getChildMeshes()[0];
     mesh.computeWorldMatrix(true);
     const at = mesh.getAbsolutePosition();
-    game.player.teleport(new Vector3(at.x, 2.5, at.z + 0.7), Math.PI);
+    const stand = CP6_FEET.clone();
+    stand.y = act.border.groundAt(stand.x, stand.z);
+    const to = at.subtract(stand.add(new Vector3(0, 1.58, 0)));
+    game.player.teleport(stand, Math.atan2(to.x, to.z));
     await pause(400);
-    const to = at.subtract(game.camera.globalPosition);
-    game.player.pitch = -Math.atan2(to.y, Math.hypot(to.x, to.z));
+    const look = at.subtract(game.camera.globalPosition);
+    game.player.pitch = -Math.atan2(look.y, Math.hypot(look.x, look.z));
     await pause(400);
     assert(
       game.interaction.focus === "interact_ritual_spare",
-      `altar spare ray is usable (${game.interaction.focus})`,
+      `shrine spare ray is usable (${game.interaction.focus})`,
     );
     game.interaction.use();
-    assert(game.inventory.count("blessed_matches") === 1, "altar grants one spare");
+    assert(game.inventory.count("blessed_matches") === 1, "shrine stone grants one spare");
     await aimBurner();
     game.interaction.use();
     await wait(() => p.elapsed > 2);
@@ -244,7 +250,9 @@ async function verify() {
     await wait(
       () =>
         act.lights.hangingLevel === 1 &&
-        [...act.lights.practicalLevels.values()].every((n) => n === 1),
+        [...act.lights.practicalLevels.entries()].every(
+          ([name, n]) => name === OLD_SHRINE_LAMP || n === 1,
+        ),
       30000,
     );
     assert(!game.threatActive && !game.gated.holdStill, "success releases controls");

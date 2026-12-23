@@ -126,9 +126,39 @@ describe("villageObjectives", () => {
         .key,
     ).toBe("guide.ep1.wardStupas");
 
-    // After the wards comes the hall clock straight away: her diary waits for Act II.
+    // After the three yard shrines comes the required Old Forest Shrine step before the hall clock.
     flags.set("ep1.puzzle.ward.stupas", true);
     flags.set("ep1.puzzle.ward.ruin", true);
+    const forest = villageObjectives(flags, inventory, {
+      lampBurning: true,
+      lampOil: 0.8,
+      incenseWarning: 0,
+    });
+    expect(forest[0].text).toContain("forest shrine");
+    expect(forest.slice(1).every((o) => o.sub && !o.done)).toBe(true);
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.forestGate");
+
+    flags.set("ep1.shrineGate.opened", true);
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.forestDoors");
+    flags.set("ep1.oldShrine.opened", true);
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.forestCandles");
+    flags.set("ep1.shrineRite.solved", true);
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.forestPage");
+
+    // Taking Sok's page & blessed match advances cleanly to the hall clock (her diary waits for Act II).
+    flags.set("ep1.shrineRite.page", true);
     const clock = villageObjectives(flags, inventory, {
       lampBurning: true,
       lampOil: 0.8,
@@ -140,6 +170,19 @@ describe("villageObjectives", () => {
       resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
         .key,
     ).toBe("guide.ep1.clock");
+
+    // If the hall clock was solved early without answering the forest shrine, objectives still require the shrine.
+    flags.set("ep1.puzzle.clock.solved", true);
+    flags.set("ep1.shrineRite.page", false);
+    expect(
+      villageObjectives(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })[0]
+        .text,
+    ).toContain("forest shrine");
+    expect(
+      resolveVillageHint(flags, inventory, { lampBurning: true, lampOil: 0.8, incenseWarning: 0 })
+        .key,
+    ).toBe("guide.ep1.forestPage");
+    flags.set("ep1.shrineRite.page", true);
 
     // Act III water jars -> assemble key
     flags.set("ep1.puzzle.clock.solved", true);
@@ -403,8 +446,31 @@ describe("villageObjectives", () => {
       expect(at(open).hint).toBe("guide.ep1.chest");
       expect(at(open, ["bronze_token"]).hint).toBe("guide.ep1.chestRest");
       expect(at({ ...open, "ep1.ritual.ready": true }, ["bronze_token"]).hint).toBe(
-        "guide.ep1.ritualPlace",
+        "guide.ep1.ritualCoffin",
       );
+      expect(
+        at({ ...open, "ep1.ritual.ready": true, "ep1.ritual.coffinRefused": true }, [
+          "bronze_token",
+        ]).hint,
+      ).toBe("guide.ep1.ritualPlace");
+      // Once the coffin burner refuses, incense upkeep stops interrupting the forest climax walk.
+      expect(
+        at(
+          { ...open, "ep1.ritual.ready": true, "ep1.ritual.coffinRefused": true },
+          ["bronze_token"],
+          { incenseWarning: 3 },
+        ).hint,
+      ).toBe("guide.ep1.ritualPlace");
+      expect(
+        at({ ...open, "ep1.ritual.ready": true, "ep1.ritual.tokenPlaced": true }, [
+          "bronze_token",
+          "blessed_matches",
+        ]).hint,
+      ).toBe("guide.ep1.ritualLight");
+      expect(
+        at({ ...open, "ep1.ritual.ready": true, "ep1.ritual.tokenPlaced": true }, ["bronze_token"])
+          .hint,
+      ).toBe("guide.ep1.ritualSpare");
     });
   });
 });

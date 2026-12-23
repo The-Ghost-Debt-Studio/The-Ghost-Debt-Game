@@ -60,13 +60,13 @@ export interface MuffledBus {
  * (`threat`) cut through with crisp, unmuted impact under the master limiter.
  */
 export const BUS_DEFAULTS: Record<BusName, number> = {
-  ambience: 0.72,
-  room: 0.72,
-  music: 0.76,
-  sfx: 0.86,
-  voice: 1.0,
-  ui: 0.85,
-  threat: 1.12,
+  ambience: 0.52,
+  room: 0.54,
+  music: 0.68,
+  sfx: 0.74,
+  voice: 0.82,
+  ui: 0.78,
+  threat: 1.08,
 };
 
 /** Combines independent ambience ducking sources without one clobbering another. */

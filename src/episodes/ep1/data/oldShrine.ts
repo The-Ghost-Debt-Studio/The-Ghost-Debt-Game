@@ -240,6 +240,19 @@ export class ShrineScare {
     this.stage = "spent";
   }
 
+  /** Restores the initial tapping state on an in-place checkpoint rollback. */
+  reset(): void {
+    this.stage = "tapping";
+    this.looked = 0;
+    this.clock = 0;
+    this.wait = 0.6;
+    this.taps = 0;
+    this.walked = 0;
+    this.steps = 0;
+    this.still = 0;
+    this.met = false;
+  }
+
   update(dt: number, sense: ShrineSense): ShrineCue[] {
     const cues: ShrineCue[] = [];
     const s = SHRINE_SCARE;

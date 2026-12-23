@@ -18,6 +18,7 @@ import { TallGrass } from "./TallGrass";
 import { OldForest } from "./OldForest";
 import { OldShrine } from "../village/OldShrine";
 import { loadOldShrine } from "../village/OldShrineModel";
+import { SHRINE_PAGE_TAKEN } from "../data/shrineRite";
 import { Draught } from "../data/draught";
 import { TreeOmens } from "./TreeOmens";
 import { blendPathGround } from "./pathGround";
@@ -664,6 +665,7 @@ export class ActOne {
       if (!CONTINUOUS_TIMER_FLAGS.has(key)) this.objectivesDirty = true;
       if (value === true && this.running && !game.threatActive && this.beats) {
         if (key === "ep1.betel.done") this.markSafeMilestone("Hall · Mother’s offering");
+        else if (key === SHRINE_PAGE_TAKEN) this.markSafeMilestone("Forest · Abandoned shrine");
         else if (key === "ep1.chanthou.appeased")
           this.markSafeMilestone("Village · Wellside memorial");
       }
@@ -863,6 +865,7 @@ export class ActOne {
       () => this.beats.saveProgress(),
       this.neakTa,
       this.voice,
+      (x, z) => this.border.groundAt(x, z),
     );
     this.krasue = new KrasueEncounter(game, this.vigil, this.villageAudio, this.voice);
     // Her light on the stupas, when she is behind them (KrasueFeast.ts). They are meshes of their
@@ -1889,7 +1892,9 @@ export class ActOne {
           modalOpen ||
           this.escape.active ||
           this.vigilGhost.active ||
-          this.oldShrine.active,
+          this.oldShrine.active ||
+          this.ritual.progress.coffinRefused ||
+          this.ritual.progress.placed,
         modalOpen,
       );
     }
@@ -2110,9 +2115,15 @@ export class ActOne {
       g.inventory.has("wooden_comb");
     g.hints.show(hasAllOfferings ? "note.preDawnWell" : "note.preDawnAttic", 8);
     if (!restoring) {
+      const well = new Vector3(-9.5, 1.2, 33.0);
+      const fromFeet = well.subtract(g.player.feet);
+      const far = fromFeet.length();
+      // Keep Chanthou's soft pre-dawn voice clearly directional even from the old forest clearing.
+      const callAt =
+        far > 16 ? g.player.feet.add(fromFeet.scale(16 / far)).add(new Vector3(0, 1.2, 0)) : well;
       void this.voice
         .say("E1-CH-PREDAWN-CALL", {
-          position: new Vector3(-9.5, 1.2, 33.0),
+          position: callAt,
           delaySeconds: 1.6,
           volume: 0.9,
         })
@@ -2263,6 +2274,7 @@ export class ActOne {
     this.investigation.resetForRetry();
     this.desk.resetForRetry();
     this.barnGate.resetForRetry();
+    this.oldShrine.resetForRetry();
     this.walker.resetForRetry(saved);
     this.hunt.resetForRetry(saved);
 

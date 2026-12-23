@@ -280,8 +280,38 @@ export class ShrineRite {
       g.gated.holdLook = false;
       this.remember("SB-SHRINE-PAGE");
       this.say("E1-F05-PAGE");
-      if (match) g.hints.show("note.shrineMatch", 7);
+      g.hints.show(match ? "note.shrineWardActive" : "note.shrineMatch", 9);
     });
+  }
+
+  /** Re-syncs the nine-candle altar, cloth, tin, and page after checkpoint retry. */
+  resetForRetry(): void {
+    this.reader.close();
+    for (const s of [this.match, this.wick, this.cloth, this.paper]) s?.stop();
+    this.flame = false;
+    this.wanted = null;
+    this.blown = -1;
+    this.explained = false;
+    this.restored = true;
+    this.high.fill(0);
+    const { cloth, fallen, tin, page } = this.model.rite;
+    this.game.interaction.remove("interact_shrine_page");
+    if (this.game.flags.get(SHRINE_SQUARE_SOLVED, false)) {
+      this.square.finish();
+      this.offer();
+      this.solved = 10;
+      this.bare();
+    } else {
+      this.square.reset();
+      this.solved = -1;
+      cloth.rotationQuaternion = Quaternion.Identity();
+      cloth.position.set(0, 0, 0);
+      cloth.setEnabled(true);
+      fallen.setEnabled(false);
+      for (const mesh of [...tin, ...page]) mesh.setEnabled(false);
+      this.offer();
+      this.model.altarBurn(0, () => 0, this.game.camera.globalPosition);
+    }
   }
 
   private restore(): void {

@@ -79,18 +79,18 @@ Each duty now shows her a piece of the past:
 | The three wards | One stick of incense is only for a soul who had no funeral. Someone has been lighting one stick at the well |
 | The clock | It opens only at 1:12. Sok locked his room with a minute of the night. Why that minute? |
 
-### Optional · The shrine nobody keeps
+### Act I · The shrine nobody keeps
 
-Behind the farm a trail goes into the old forest. Nothing sends the player there, and no duty needs it.
+Behind the north-east back fence past the tool shed, a red-thread trail goes into the old forest. After calming the three yard shrines, the monks' note and checklist send Sora to answer what Uncle Sok tied in there before Act II's midnight watch begins.
 
 A bamboo gate shuts the trail, tied with three red knots **on Sora's side**. Something leans on it from the other. A yantra cloth on its post holds a square of nine numbers. Past it a scarecrow follows, moving only while nobody looks.
 
-At the end is an abandoned shrine, nailed and tied shut. It opens by itself. Then the nine candles on the altar can be lit, from one to nine, and Sok's page is found under them:
+At the end is an abandoned shrine, nailed and tied shut. Standing before its doors stops the tapping; turning away opens them. Then the nine candles on the altar can be lit, from one to nine, and Sok's page is found under them:
 
 > "I tied it in so it would wait for me, not for them."
 > Sora: "Uncle Sok shut it in here to wait for him… and he never came back."
 
-Reward: one more blessed match. When the token burns, its doors are heard to slam, and nothing out there burns again.
+Reward & gameplay impact: one more blessed match, plus the nine-candle ward takes hold where Uncle Sok failed — steadying the vigil corner incense (35% slower burn and calming the double-speed dark corner) and oil lamp (25% slower burn), easing the Krasue's aggression outdoors (and keeping her out of the old forest canopy), and speeding up the final burning ritual from 25 s to 18 s. When the token burns, the shrine's doors are heard to slam across the fields, and nothing out there burns again.
 
 **It must not tell:** whose name is left (the slip at dawn), or what Sok did the year before (Episode 3). It is **not** the shrine where Chea made his bargain in 1910; the page says so.
 
@@ -128,15 +128,13 @@ Now the burnt hands make sense. It would not burn for Sok. It may not burn for h
 
 She gathers the key and opens the chest. Inside are the token, a map and a sealed note: *Open after the first seal.* Chanthou runs her down: **"WHY DID YOU KILL ME? SAY MY NAME!"** At the coffin the Neak Ta steps out of the dark and the ghost flees. He has saved Sora. *Why would he save her?*
 
-She lights the match and does not turn around. Behind her, very close, almost gentle, he says one word:
+Sora tries the bronze burner before the coffin, and the flame hisses out in a cold draft — just as Sok wrote, the house burner refuses the bronze seal. Carrying the token, she follows the red-thread trail back into the **old forest shrine** where all nine candles stood for her. Inside the ring of straw *ting mong* watchers, she sets the Bronze Token in the shrine's stone hearth, strikes a blessed match, and refuses to turn around while the Neak Ta's shadow climbs across the open shrine doors and carved gable behind her.
 
-> "Sora."
-
-The token burns. Her hands are not hurt. She laughs with relief. She has saved him.
+The token cracks. Every flame goes out and the shrine doors slam shut right in front of her. Her hands are not hurt. She laughs with relief. She has saved him.
 
 ### Before dawn · The well
 
-A voice calls from the well. This time Sora answers on purpose.
+The rain stops and the village lamps come back on in the distance as Sora walks quietly back out of the forest toward the farmstead. A voice calls softly from the well. This time Sora answers on purpose.
 
 She lays down the sash, the comb and the pin, lights one stick, and says the name nobody has said in twelve years: **Chanthou.**
 

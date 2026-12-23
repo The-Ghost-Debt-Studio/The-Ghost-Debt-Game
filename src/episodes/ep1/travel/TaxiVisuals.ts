@@ -62,11 +62,9 @@ import {
   taxiWiperAngle,
 } from "./taxiMotion";
 import {
-  TAXI_MIRROR,
   TAXI_SCARE_BEATS,
   taxiElectrics,
   taxiFlinch,
-  taxiMirrorRiderAt,
   taxiSpiritAt,
   taxiSwerve,
 } from "./taxiApparitions";
@@ -92,8 +90,6 @@ import { applyTaxiCabinDetailPass } from "./TaxiCabinDetailPass";
 import { buildTaxiKhmerProps, type TaxiKhmerPropsResult } from "./TaxiKhmerProps";
 import { enhanceTaxiMaterials, installMonsoonNightEnvironment } from "../shared/NightLookCraft";
 
-/** A layer the player's camera never draws (its mask is the default 0x0FFFFFFF). */
-const MIRROR_ONLY = 0x10000000;
 /** The white-dress woman is built 1.62 m tall; the haunts are placed for a 1.58 m figure. */
 const TAXI_GHOST_SCALE = 1.58 / 1.62;
 /** Metres ahead that each kind of roadside piece is drawn, whatever the quality allows beyond. */
@@ -361,7 +357,6 @@ const DRIVER_BODY_KEYS: readonly (keyof DriverBodyPose)[] = [
   "lean_peer",
 ];
 const SORA_BODY_KEYS: readonly (keyof SoraBodyPose)[] = ["breathe", "tense_grip", "fidget"];
-const MIRROR_FALLBACK_CAM = new Vector3(0, 1.102, 0.378);
 
 export class TaxiVisuals {
   readonly route: TransformNode;
@@ -392,7 +387,6 @@ export class TaxiVisuals {
   private readonly shopLightPool: PointLight[] = [];
   private readonly pickedIdx: number[] = [];
   private readonly pickedDist: number[] = [];
-  private readonly savedRiderIntensities: number[] = [];
   /** The left lamp's shadows, and the roadside that may cast into them. */
   private headlampShadow: ShadowGenerator | null = null;
   private shadowCasters = new Set<AbstractMesh>();
@@ -405,7 +399,6 @@ export class TaxiVisuals {
   private readonly domeLight: PointLight;
   private readonly mirrorCabinFill: PointLight;
   private mirrorFillTarget = 0;
-  private mirrorRiderBoost = 0;
   private readonly soraFill: PointLight;
   private readonly footwellLight: PointLight | null;
   private readonly roadBounce: PointLight;
@@ -429,12 +422,6 @@ export class TaxiVisuals {
    * the car: the storm's own light comes from above and behind it and leaves only a hole.
    */
   private readonly spiritFill: PointLight;
-  /** What sits behind Sora: the same woman, drawn only as a big static face in the rear-view mirror. */
-  private readonly rider: MocapFigure;
-  private readonly riderLights: PointLight[] = [];
-  private readonly riderEyes: StandardMaterial;
-  private mirrorWasActive = false;
-  private riderPosed = false;
   private warming = false;
   private readonly wipers: TransformNode[] = [];
   private readonly sky: StormSky;
@@ -466,7 +453,6 @@ export class TaxiVisuals {
   private lastYaw = 0;
   private lastSpeed = 6.8;
   private lastT = -1;
-  private mirrorCharmTriggered = false;
   private readonly blinkTargets: MorphTarget[] = [];
   /** The driver's head/face shapes by name, eased towards taxiDriverFace each frame. */
   private readonly faceTargets = new Map<keyof DriverFace, MorphTarget[]>();
@@ -1165,7 +1151,7 @@ export class TaxiVisuals {
     instruments.isPickable = false;
     this.paintDials(6.8);
     // The rear-view mirror, as the driver set it: angled cleanly across the tufted rear bench
-    // and storm-lit rear window—and directly onto the ghost when she appears behind Sora.
+    // and storm-lit rear window.
     const glassAt = anchorAt(scene, "mirror", new Vector3(0, 1.102, 0.398));
     const mirrorEye = new FreeCamera(
       "taxi_rear_view_eye",
@@ -1173,13 +1159,13 @@ export class TaxiVisuals {
       scene,
     );
     mirrorEye.setTarget(new Vector3(0.05, 0.89, -1.15));
-    // Vertical field: frames both the tufted rear seatback and the rear window clouds, plus the ghost.
+    // Vertical field: frames both the tufted rear seatback and the rear window clouds.
     mirrorEye.fov = 0.42;
     mirrorEye.minZ = 0.05;
     mirrorEye.maxZ = 120;
     // Only the RTT renders through it; it must not take part in input or the main view.
     mirrorEye.inputs.clear();
-    mirrorEye.layerMask = 0x0fffffff | MIRROR_ONLY;
+    mirrorEye.layerMask = 0x0fffffff;
     this.mirror = new RenderTargetTexture(
       "taxi_rear_view",
       { width: budget.mirrorWidth, height: budget.mirrorHeight },
@@ -1220,24 +1206,9 @@ export class TaxiVisuals {
     this.mirrorCabinFill = mirrorCabinFill;
     this.mirror.onBeforeRenderObservable.add(() => {
       this.mirrorCabinFill.intensity = this.mirrorFillTarget;
-      this.savedRiderIntensities.length = 0;
-      if (this.mirrorRiderBoost > 0 && this.riderLights.length === 3) {
-        // Keep the mirror-pass face key bright enough to clearly reveal her pale gaunt face
-        // & dark hollow eyes during the 1-second flash without white-out glare.
-        for (let i = 0; i < this.riderLights.length; i++)
-          this.savedRiderIntensities.push(this.riderLights[i].intensity);
-        this.riderLights[0].intensity *= 0.78;
-        this.riderLights[1].intensity *= 0.75;
-        this.riderLights[2].intensity *= 0.65;
-      }
     });
     this.mirror.onAfterRenderObservable.add(() => {
       this.mirrorCabinFill.intensity = 0;
-      if (this.savedRiderIntensities.length === this.riderLights.length) {
-        for (let i = 0; i < this.riderLights.length; i++)
-          this.riderLights[i].intensity = this.savedRiderIntensities[i];
-        this.savedRiderIntensities.length = 0;
-      }
     });
     // The same shape as the glass (its projection follows the target's size), mirrored left to right.
     this.mirror.uScale = -1;
@@ -1310,40 +1281,6 @@ export class TaxiVisuals {
     // Shown once, behind the black of the opening, so its shaders are compiled before it is needed.
     this.spirit.pose("stand", 0);
     this.spirit.root.position.set(0, -50, 0);
-    this.rider = new MocapFigure(spiritAsset, "taxi_mirror_rider");
-    this.rider.root.scaling.setAll(TAXI_GHOST_SCALE);
-    // Pre-pose & warm behind the opening black so skinning shaders compile BEFORE the 1 s flash!
-    this.rider.pose("stand", 1.2, true);
-    this.rider.root.position.set(0, -50, 0);
-    this.rider.setEnabled(true);
-    for (const lamp of this.headlamps) lamp.light.excludedMeshes.push(...this.rider.meshes);
-    for (const light of this.shopLightPool) light.excludedMeshes.push(...this.rider.meshes);
-    this.mirror.renderList.push(...this.rider.meshes);
-    // Three dedicated cold-moonlight horror lights sculpting her pale gaunt face, staring eyes &
-    // white dress while keeping her long wet black hair deeply jet-black (zero orange nose-glare!).
-    for (const [name, at, colour, range] of [
-      ["taxi_mirror_rider_face", new Vector3(0.06, 0.96, -0.18), new Color3(0.76, 0.88, 1), 2.8],
-      ["taxi_mirror_rider_rim", new Vector3(0.55, 1.12, -0.92), new Color3(0.58, 0.74, 1), 2.8],
-      ["taxi_mirror_rider_dash", new Vector3(-0.22, 0.9, -0.18), new Color3(0.7, 0.8, 0.94), 2.4],
-    ] as const) {
-      const light = new PointLight(name, at, scene);
-      light.diffuse = colour;
-      light.specular.set(0.02, 0.02, 0.03);
-      light.range = range;
-      light.intensity = 0;
-      light.includedOnlyMeshes = this.rider.meshes;
-      this.riderLights.push(light);
-    }
-    // Pale staring eyes catching the cold storm light inside the dark cabin.
-    this.riderEyes = new StandardMaterial("M_taxi_mirror_rider_eyes", scene);
-    this.riderEyes.disableLighting = true;
-    this.riderEyes.diffuseColor.set(0, 0, 0);
-    for (const mesh of this.rider.meshes) {
-      if (/_eye_\d/.test(mesh.name)) mesh.material = this.riderEyes;
-      mesh.layerMask = MIRROR_ONLY;
-      // Never frustum-cull the skinned ghost head out of the narrow rear-view mirror RTT!
-      mesh.alwaysSelectAsActiveMesh = true;
-    }
     this.tallGrass = new TaxiTallGrass(scene, route, game.wind, budget, grassClump);
     this.mist = new TaxiMist(
       game,
@@ -1416,15 +1353,7 @@ export class TaxiVisuals {
           ? budget.maxLightsCabin
           : budget.maxLightsRoad;
       }
-    // Keep clean simultaneous-light headroom and deeply matte hair/cloth shading on both ghost figures.
-    for (const mesh of this.rider.meshes)
-      if (mesh.material instanceof PBRMaterial) {
-        mesh.material.maxSimultaneousLights = 8;
-        mesh.material.roughness = 0.96;
-        mesh.material.specularIntensity = 0.02;
-        mesh.material.environmentIntensity = 0.22;
-        mesh.material.directIntensity = 0.72;
-      }
+    // Keep clean simultaneous-light headroom and deeply matte hair/cloth shading on the ghost figure.
     for (const mesh of this.spirit.meshes)
       if (mesh.material instanceof PBRMaterial) {
         mesh.material.maxSimultaneousLights = 8;
@@ -1833,7 +1762,6 @@ export class TaxiVisuals {
       distance = taxiDistance(t),
       speed = taxiSpeed(t),
       livePlay = dt > 0 && this.lastT >= 0 && t > this.lastT && t - this.lastT < 0.35;
-    if (t < TAXI_MIRROR.seated.from - 0.5) this.mirrorCharmTriggered = false;
     if (this.lastT >= 0 && t < this.lastT - 0.5) this.firedScares.clear();
     for (const chunk of this.routeChunks) {
       const active = taxiRouteChunkVisible(chunk.minZ, chunk.maxZ, distance, chunk.ahead);
@@ -1984,7 +1912,8 @@ export class TaxiVisuals {
     if (this.domeGlassMat) this.domeGlassMat.emissiveIntensity = 0.08 + 1.35 * power;
     if (this.footwellBulbMat) this.footwellBulbMat.emissiveIntensity = 0.1 + 2.1 * power;
     this.updateSpirit(t, flash);
-    this.updateMirrorRider(t, flash, livePlay);
+    const [fr, fg, fb] = MIRROR_FOG;
+    this.mirror.clearColor.set(fr + flash * 0.1, fg + flash * 0.13, fb + flash * 0.17, 1);
     this.tallGrass.update(distance);
     this.mist.update(dt, t, distance, power, flash);
     this.updateCabinLife(dt, t, speed, flash);
@@ -2029,6 +1958,15 @@ export class TaxiVisuals {
     return meter
       ? meter.getBoundingInfo().boundingBox.centerWorld.clone()
       : new Vector3(0.27, 1.17, 1.13);
+  }
+
+  /** Where the dashboard valve radio sits, for its static and AM broadcast. */
+  radioPosition(): Vector3 {
+    const dial = this.game.scene.meshes.find((m) => m.name.startsWith("taxi_dash_radio_dial"));
+    dial?.computeWorldMatrix(true);
+    return dial
+      ? dial.getBoundingInfo().boundingBox.centerWorld.clone()
+      : new Vector3(0, 0.76, 0.56);
   }
 
   /**
@@ -2096,94 +2034,6 @@ export class TaxiVisuals {
     form.lookAt(this.game.camera.globalPosition, pose.look);
     // Held dead still (a fixed clock), or breathing and swaying where she stands.
     form.distortHorror({ hunch: pose.hunch, neckRoll: pose.neckRoll, time: pose.alive ?? 0 });
-  }
-
-  /**
-   * The rear-view mirror flash: a big, completely frozen staring face filling the mirror
-   * for 1.25 s, then snapping immediately back to an empty seat. Turn round and the seat is
-   * empty: she is drawn only into the mirror.
-   */
-  private updateMirrorRider(t: number, flash: number, livePlay: boolean): void {
-    const pose = taxiMirrorRiderAt(t),
-      form = this.rider,
-      active = pose !== null;
-    if (this.warming) {
-      form.setEnabled(true);
-      return;
-    }
-    if (this.spiritWarm > 0 && !active) {
-      form.setEnabled(true);
-      form.root.position.set(0, -50, 0);
-      return;
-    }
-    form.setEnabled(active);
-    // Guard refreshRate setter so Babylon doesn't reset the cadence counter every frame.
-    // On active state transitions we explicitly call resetRefreshCounter() for instant snap-in/out!
-    const wantMirrorRate = active ? this.budget.mirrorRateScare : this.budget.mirrorRateIdle;
-    if (this.mirror.refreshRate !== wantMirrorRate) {
-      this.mirror.refreshRate = wantMirrorRate;
-    }
-    if (active !== this.mirrorWasActive) {
-      this.mirrorWasActive = active;
-      this.mirror.resetRefreshCounter();
-    }
-    // Moody storm blue-grey behind the rear window (real clouds come from sky.dome — never a harsh white bar!).
-    const [fr, fg, fb] = MIRROR_FOG;
-    this.mirror.clearColor.set(fr + flash * 0.1, fg + flash * 0.13, fb + flash * 0.17, 1);
-    const [faceKey, rim, dash] = this.riderLights;
-    if (!pose) {
-      this.riderPosed = false;
-      this.mirrorRiderBoost = 0;
-      faceKey.intensity = 0;
-      rim.intensity = 0;
-      dash.intensity = 0;
-      return;
-    }
-    const p = pose.presence;
-    this.mirrorRiderBoost = p;
-    // Sculpted cold-moonlight raking horror key & rim so her eyes, nose, lips & wet black hair
-    // pop unmistakably within the 1.0 s flash without white-out glare!
-    faceKey.diffuse.set(0.86, 0.92, 1);
-    faceKey.intensity = p * 2;
-    rim.intensity = p * 1.05;
-    dash.intensity = p * 0.24;
-    this.mirrorFillTarget += p * 0.35;
-    if (livePlay) {
-      if (!this.mirrorCharmTriggered) {
-        this.charmSwing.sideRate += 4.2;
-        this.charmSwing.pitchRate -= 2.4;
-        this.mirrorCharmTriggered = true;
-      }
-    }
-    for (let i = 0; i < form.meshes.length; i++) {
-      form.meshes[i].visibility = p;
-    }
-    if (!this.riderPosed) {
-      this.riderPosed = true;
-      // Frozen piercing pale glint inside dark hollow eye sockets — zero pulsing or animation.
-      this.riderEyes.emissiveColor.set(0.86, 0.89, 0.92);
-      for (let i = 0; i < form.meshes.length; i++) {
-        form.meshes[i].layerMask = MIRROR_ONLY;
-        form.meshes[i].alwaysSelectAsActiveMesh = true;
-      }
-      form.root.position.set(pose.x, pose.y, pose.z);
-      // Align her shoulders squarely toward the rear-view mirror camera (+Z) so her hair frames
-      // both cheeks evenly and her full pale face stares straight out of the glass.
-      form.root.rotation.set(pose.lean, 0.36, 0);
-      // Single completely frozen frame (fixed clipTime=1.2, fixed time=0 -> zero breathing or head motion).
-      form.pose("stand", 1.2, true);
-      form.root.computeWorldMatrix(true);
-      const mirrorCamPos = this.mirror.activeCamera?.position ?? MIRROR_FALLBACK_CAM;
-      form.lookAt(mirrorCamPos, pose.attention);
-      form.distortHorror({ hunch: pose.hunch, neckRoll: pose.neckRoll, time: 0 });
-      const head = form.headNode;
-      if (head) {
-        head.computeWorldMatrix(true);
-        const face = head.getAbsolutePosition();
-        // Slightly off-axis upper-right moonlight key carves eye sockets, cheekbones & nose bridge.
-        faceKey.position.set(face.x + 0.14, face.y + 0.08, face.z + 0.44);
-      }
-    }
   }
 
   /**
@@ -2469,17 +2319,13 @@ export class TaxiVisuals {
     this.dialTexture.update();
   }
 
-  /** Enable ghost and mirror rider behind the loading fade so their GPU pipelines compile before play. */
+  /** Enable ghost behind the loading fade so its GPU pipelines compile before play. */
   setWarmupVisibility(active: boolean): void {
     this.warming = active;
-    this.riderPosed = false;
     this.spirit.setEnabled(active);
-    this.rider.setEnabled(active);
     if (active) {
       this.spirit.root.position.set(0, -40, 0);
       this.spirit.pose("stand", 0, true);
-      this.rider.root.position.set(0.03, -0.36, -0.43);
-      this.rider.pose("stand", 1.2, true);
       this.mirror.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
       this.roadReflection.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
       this.paddyReflection.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
@@ -2490,7 +2336,6 @@ export class TaxiVisuals {
       this.paddyReflection.refreshRate = this.budget.paddyReflectionRate;
       (this.roadReflection as unknown as { _currentRefreshId: number })._currentRefreshId = 1;
       (this.paddyReflection as unknown as { _currentRefreshId: number })._currentRefreshId = 3;
-      this.mirrorWasActive = false;
       this.mirror.resetRefreshCounter();
       this.shadowStretch = Number.NaN;
       this.firedScares.clear();

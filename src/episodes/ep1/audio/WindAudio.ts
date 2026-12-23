@@ -245,7 +245,7 @@ export class WindAudio {
       slot.sound.volume = loud * (this.options.vehicle ? 0.1 : 0.14);
       slot.sound.play({ startOffset: Math.min(GUST_SECONDS - 0.5, wind.time - at) });
       if (this.buffet) {
-        this.buffet.volume = loud * 0.42;
+        this.buffet.volume = loud * 0.24;
         this.buffet.play();
       }
     }

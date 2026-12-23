@@ -92,6 +92,13 @@ it("shows the farm north up with the player where the world has them, the house 
   const road = at(0, 0, 50);
   expect(road.title).toContain("Approach");
   expect(label(road, "Tailor shop")).toBeDefined();
+
+  expect(label(farm, "Forest trail")).toBeDefined();
+  const forest = at(-65, 0, -58);
+  expect(forest.title).toContain("Old Forest");
+  expect(label(forest, "Bamboo gate")).toBeDefined();
+  expect(label(forest, "OLD FOREST SHRINE")).toBeDefined();
+  expect(forest.shapes.find((s) => s.kind === "you")).toMatchObject({ x: 65, y: -58 });
 });
 
 it("withholds servant and «ច» spoilers on the road and reveals Chanthou · ចាន់ធូ only once named at the well", () => {
@@ -209,4 +216,39 @@ it("stores the Monks’ Offering Note cleanly in Notes with live shrine progress
   );
   // Monk note stays in Notes and never inflates optional Papers (lore) count.
   expect(content.loreFound).toBe(1);
+});
+
+it("tracks Old Forest Shrine progress, magic square, and active nine-candle ward in Notes and counts Sok’s page in Lore", () => {
+  const flags = new Flags();
+  flags.load({
+    "ep1.checkpoint": "CP1",
+    "ep1.puzzle.ward.neakta": true,
+    "ep1.puzzle.ward.stupas": true,
+    "ep1.puzzle.ward.ruin": true,
+    "ep1.shrineGate.opened": true,
+  });
+  const active = notebookContent(flags, new Inventory(), new Set(["SB-SHRINE-SQUARE"]), at, "");
+  const head = active.entries.find((e) => e.id === "live:shrine:head");
+  expect(head?.section).toBe("notes");
+  expect(head?.text).toContain("2 9 4");
+  expect(active.entries.find((e) => e.id === "live:shrine:gate")?.text).toMatch(/^✓/);
+  expect(active.entries.find((e) => e.id === "live:shrine:candles")?.text).toMatch(/^○/);
+  // SB-SHRINE-SQUARE is folded into the structured card instead of duplicated in House Notes.
+  expect(active.entries.some((e) => e.id === "SB-SHRINE-SQUARE")).toBe(false);
+
+  flags.set("ep1.oldShrine.opened", true);
+  flags.set("ep1.shrineRite.solved", true);
+  flags.set("ep1.shrineRite.page", true);
+  const done = notebookContent(
+    flags,
+    new Inventory(),
+    new Set(["SB-SHRINE-SQUARE", "SB-SHRINE-PAGE", "L2", "L4", "L5"]),
+    at,
+    "",
+  );
+  expect(done.entries.find((e) => e.id === "live:shrine:head")?.subtitle).toContain(
+    "Nine-candle ward active",
+  );
+  expect(done.loreFound).toBe(4);
+  expect(done.loreTotal).toBe(4);
 });

@@ -21,6 +21,7 @@ import { villageBrandTextureUrl } from "../village/VillageBrandLibrary";
 import { BURNER_PARTS, burnerTips } from "./incenseBurners";
 import type { VillageLights } from "./VillageLights";
 import type { SaveData } from "@/systems/saves/SaveData";
+import { SHRINE_PAGE_TAKEN, SHRINE_WARD } from "../data/shrineRite";
 
 /** Episode 1 Beat Sheet, section 5: corner sticks burn down every 10–12 minutes. */
 export const INCENSE_SECONDS = 11 * 60;
@@ -218,20 +219,22 @@ export class Vigil {
 
   update(dt: number): void {
     const game = this.game;
+    const shrineWarded = game.flags.get(SHRINE_PAGE_TAKEN, false);
     this.time += dt;
-    this.lamp.update(dt);
+    this.lamp.update(shrineWarded ? dt * SHRINE_WARD.lampDrain : dt);
     if (!this.lamp.burning) this.raising = false;
     // Pause the vigil burn during cutscenes, close-up puzzles, reading, and active threats so
     // players are never unfairly punished for taking time to read notes or solve a puzzle.
     if (
       game.flags.get("ep1.vigil.started", false) &&
+      !game.flags.get("ep1.ritual.coffinRefused", false) &&
       !game.flags.get("ep1.ritual.tokenPlaced", false) &&
       !game.flags.get("ep1.seal1.broken", false) &&
       !game.cutscene &&
       !game.threatActive &&
       !game.paused
     )
-      this.incense.update(dt);
+      this.incense.update(shrineWarded && this.incense.alive ? dt * SHRINE_WARD.incenseDrain : dt);
     const flame = this.lamp.flame(this.time) * this.lights.wick;
     this.lights.lampFlame = flame;
     this.held?.update(dt, flame, this.lamp.oil, this.raising, game.player.speed);
@@ -239,12 +242,12 @@ export class Vigil {
     this.nudge(dt);
 
     // The incense: sticks shorten, smoke thins, the tent dims. The darkest corner's stick
-    // burns down twice as fast as the others; a corner can go out by itself.
+    // burns down twice as fast as the others until the forest shrine's nine candles steady it.
     const left = this.incense.alive ? this.incense.fraction : 0;
     if (this.fastCorner < 0) this.fastCorner = this.darkestCorner(new Set());
     const scripted = game.flags.get("ep1.incense.scripted", false);
     for (const [corner, b] of this.burners.entries()) {
-      const fast = corner === this.fastCorner ? Math.max(0, 2 * left - 1) : left;
+      const fast = !shrineWarded && corner === this.fastCorner ? Math.max(0, 2 * left - 1) : left;
       const k = !this.incense.alive && scripted ? 0.9 : 0.15 + 0.85 * fast;
       const lit = this.incense.alive && fast > 0 && !this.snuffed.has(corner);
       // Burnt through by something other than time, the paste still stands: all of it ash.
@@ -264,6 +267,7 @@ export class Vigil {
     this.lights.tentLevel = [1, 0.9, 0.72, 0.36][warning];
     if (
       !this.incense.alive &&
+      !game.flags.get("ep1.ritual.coffinRefused", false) &&
       !game.flags.get("ep1.ritual.tokenPlaced", false) &&
       !game.flags.get("ep1.incense.scripted", false) &&
       this.incense.outFor >= NEGLECT_SECONDS &&
@@ -316,7 +320,9 @@ export class Vigil {
 
   /** Seconds remaining before the four corner incense sticks burn out (0 when out). */
   get incenseRemainingSeconds(): number {
-    return this.incense.remainingSeconds;
+    if (!this.incense.alive) return 0;
+    const scale = this.game.flags.get(SHRINE_PAGE_TAKEN, false) ? SHRINE_WARD.incenseDrain : 1;
+    return this.incense.remainingSeconds / scale;
   }
 
   /** Seconds remaining in the 60 s neglect grace window once the corner incense burns out. */

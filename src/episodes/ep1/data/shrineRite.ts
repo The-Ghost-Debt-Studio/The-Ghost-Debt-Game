@@ -18,6 +18,20 @@ export const SHRINE_PAGE_TAKEN = "ep1.shrineRite.page";
 /** The token has burned: the doors are shut again, and nothing out there will burn. */
 export const SHRINE_ANSWERED = "ep1.oldShrine.answered";
 
+/** What the nine candles' blessing gives Sora once Sok's page & match are taken. */
+export const SHRINE_WARD = {
+  /** Corner incense burns this fraction as fast, and the haunted dark corner no longer doubles. */
+  incenseDrain: 0.65,
+  /** Hurricane lamp kerosene burns this fraction as fast. */
+  lampDrain: 0.75,
+  /** Krasue agitation builds slower and cools faster outdoors, with longer calm gaps. */
+  krasueAgitation: 0.65,
+  krasueCalm: 1.35,
+  krasueDormantScale: 1.35,
+  /** Final ritual hold duration (s) once the nine candles stood for Sora (down from 25 s). */
+  ritualSeconds: 18,
+} as const;
+
 /** Metres along the trail to the gate. */
 export const GATE_ALONG = 15;
 /** The candle altar, in the shrine's own frame, and which way it faces there. */
@@ -79,6 +93,11 @@ export class CandleSquare {
   finish(): void {
     this.count = CANDLE_SQUARE.length;
   }
+
+  /** Resets all nine candles to unlit on checkpoint retry. */
+  reset(): void {
+    this.count = 0;
+  }
 }
 
 /** What the gate does as each knot comes undone, whichever is taken first. */
@@ -126,6 +145,12 @@ export class GateKnots {
   open(): void {
     this.busy = -1;
     for (let i = 0; i < KNOTS; i++) this.undone.add(i);
+  }
+
+  reset(): void {
+    this.busy = -1;
+    this.spent = 0;
+    this.undone.clear();
   }
 }
 
@@ -202,5 +227,14 @@ export class StrawFollower {
   leave(how: "vanish" | "slip"): FollowerCue {
     this.gone = true;
     return how;
+  }
+
+  reset(): void {
+    this.along = FOLLOWER.from;
+    this.aside = FOLLOWER.aside;
+    this.gone = false;
+    this.hops = 0;
+    this.seen = false;
+    this.walkedFrom = FOLLOWER.from;
   }
 }

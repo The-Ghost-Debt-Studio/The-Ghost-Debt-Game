@@ -33,8 +33,8 @@ const SLATHOR_Z = -16.12;
 
 /**
  * Everything set out for Uncle Sok, as a village family in 1932 would set it out and then leave
- * it for days. The offering table's right front corner stays bare: Sora lays her own offering on
- * it (RITUAL_BURNER), and so does the front right of the monks' table, where their note lies.
+ * it for days. The offering table's right front corner stays bare: Sora tries her offering on
+ * it (COFFIN_BURNER), and so does the front right of the monks' table, where their note lies.
  * Nothing lies on the cloth before the coffin either: the user had it cleared (December 2026).
  */
 export const FUNERAL_PLACES: readonly FuneralPlace[] = [

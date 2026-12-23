@@ -5,6 +5,8 @@ import type { Inventory } from "@/systems/inventory/Inventory";
 import { SLOTS } from "../data/betel";
 import { CHANTHOU_FLAGS } from "../data/chanthouPuzzle";
 import { WARD_STATIONS, solvedWardCount } from "../data/villagePuzzles";
+import { OLD_SHRINE_OPENED } from "../data/oldShrine";
+import { SHRINE_GATE_OPENED, SHRINE_PAGE_TAKEN, SHRINE_SQUARE_SOLVED } from "../data/shrineRite";
 import type { VillageLights } from "./VillageLights";
 import {
   chestStage,
@@ -49,6 +51,7 @@ export function resolveVillageHint(
   // Urgent survival upkeep overrides first
   if (
     yes("ep1.vigil.started") &&
+    !yes("ep1.ritual.coffinRefused") &&
     !yes("ep1.ritual.tokenPlaced") &&
     !yes("ep1.seal1.broken") &&
     upkeep.vigilGhostActive
@@ -59,6 +62,7 @@ export function resolveVillageHint(
   }
   if (
     yes("ep1.vigil.started") &&
+    !yes("ep1.ritual.coffinRefused") &&
     !yes("ep1.ritual.tokenPlaced") &&
     !yes("ep1.seal1.broken") &&
     upkeep.incenseWarning >= 2
@@ -126,7 +130,11 @@ export function resolveVillageHint(
   // Stage 9: Final ritual with Bronze Token
   if (chestUnfinished(f, items)) return { key: "guide.ep1.chestRest" };
   if (items.has("bronze_token") || yes("ep1.ritual.tokenPlaced")) {
-    if (!yes("ep1.ritual.tokenPlaced")) return { key: "guide.ep1.ritualPlace" };
+    if (!yes("ep1.ritual.tokenPlaced")) {
+      return {
+        key: yes("ep1.ritual.coffinRefused") ? "guide.ep1.ritualPlace" : "guide.ep1.ritualCoffin",
+      };
+    }
     if (!items.has("blessed_matches")) return { key: "guide.ep1.ritualSpare" };
     return { key: "guide.ep1.ritualLight" };
   }
@@ -237,7 +245,20 @@ export function resolveVillageHint(
         };
       return { key: items.has("ward_marigold") ? "guide.ep1.wardRuinReady" : "guide.ep1.wardRuin" };
     }
+    if (!yes(SHRINE_PAGE_TAKEN)) {
+      if (!yes(SHRINE_GATE_OPENED)) return { key: "guide.ep1.forestGate" };
+      if (!yes(OLD_SHRINE_OPENED)) return { key: "guide.ep1.forestDoors" };
+      if (!yes(SHRINE_SQUARE_SOLVED)) return { key: "guide.ep1.forestCandles" };
+      return { key: "guide.ep1.forestPage" };
+    }
     return { key: "guide.ep1.clock" };
+  }
+
+  if (yes("ep1.village.puzzlesActive") && !yes(SHRINE_PAGE_TAKEN)) {
+    if (!yes(SHRINE_GATE_OPENED)) return { key: "guide.ep1.forestGate" };
+    if (!yes(OLD_SHRINE_OPENED)) return { key: "guide.ep1.forestDoors" };
+    if (!yes(SHRINE_SQUARE_SOLVED)) return { key: "guide.ep1.forestCandles" };
+    return { key: "guide.ep1.forestPage" };
   }
 
   return { key: "guide.ep1.vigil" };
@@ -288,6 +309,7 @@ export class VillageHintGuide {
     // Atmospheric escalation if the user ignores the burnt-out corner incense during vigil
     const neglected =
       this.game.flags.get("ep1.vigil.started", false) &&
+      !this.game.flags.get("ep1.ritual.coffinRefused", false) &&
       !this.game.flags.get("ep1.ritual.tokenPlaced", false) &&
       !this.game.flags.get("ep1.seal1.broken", false) &&
       !upkeep.vigilGhostActive &&

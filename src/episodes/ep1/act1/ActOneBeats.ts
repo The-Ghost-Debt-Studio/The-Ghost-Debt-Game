@@ -36,6 +36,7 @@ import type { DawnPhone } from "../resolution/DawnResolution";
 import { ep1AudioUrls } from "../audio/VillageAudio";
 import { checkpointLocation } from "@/systems/saves/Checkpoints";
 import { inFuneralRoom, inHall } from "../data/funeral";
+import { SHRINE_PAGE_TAKEN } from "../data/shrineRite";
 
 /** CP2: just inside the hall's front door, facing the altar and the coffin beyond it. */
 export const CP2_FEET = inHall(0, 0, -2);
@@ -72,6 +73,7 @@ export class ActOneBeats {
   private courtyardBeatRemaining = 0;
   private pendingRoadVoice = false;
   private roadVoiceStartYaw = 0;
+  private shrineVigilNudged = false;
   private readonly entries: string[] = [];
 
   constructor(
@@ -236,12 +238,26 @@ export class ActOneBeats {
       !this.game.flags.get("ep1.incense.cyclePassed", false) &&
       this.game.flags.get("ep1.betel.done", false) &&
       (!this.game.flags.get("ep1.village.puzzlesActive", false) ||
-        this.game.flags.get("ep1.puzzle.clock.solved", false)) &&
+        (this.game.flags.get("ep1.puzzle.clock.solved", false) &&
+          this.game.flags.get(SHRINE_PAGE_TAKEN, false))) &&
       (!this.game.flags.get("ep1.arrival.phoneFlow", false) ||
         this.game.flags.get("ep1.arrival.matchesTaken", false)) &&
       this.underTent()
     ) {
       this.progress.update(dt * 12);
+    }
+    if (
+      !this.shrineVigilNudged &&
+      !this.busy &&
+      !this.game.cutscene &&
+      this.game.flags.get("ep1.village.puzzlesActive", false) &&
+      this.game.flags.get("ep1.puzzle.clock.solved", false) &&
+      !this.game.flags.get(SHRINE_PAGE_TAKEN, false) &&
+      !this.game.flags.get("ep1.act2.started", false) &&
+      this.underTent()
+    ) {
+      this.shrineVigilNudged = true;
+      this.game.hints.show("note.shrineBeforeVigil", 9);
     }
     if (
       this.wantBell &&
@@ -672,6 +688,7 @@ export class ActOneBeats {
     this.nextStep = 0;
     this.lateCallIn = -1;
     this.wantBell = false;
+    this.shrineVigilNudged = false;
     this.entries.length = 0;
     this.progress.restore();
 

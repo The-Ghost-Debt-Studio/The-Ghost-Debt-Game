@@ -123,12 +123,14 @@ export const WARD_GUIDE_DOC: readonly DocumentPage[] = [
       "Match the number of sticks to each spirit — never mix up respected spirits and forgotten souls:\n\n" +
       "• Three sticks (3) are for sacred land guardians and respected family elders.\n" +
       "• Two sticks (2) are never right — never light two sticks anywhere.\n" +
-      "• One stick (1) is only for a lost, angry spirit who died outside the family and got no funeral. Never light three for a forgotten soul, and never light one for a land guardian.",
+      "• One stick (1) is only for a lost, angry spirit who died outside the family and got no funeral. Never light three for a forgotten soul, and never light one for a land guardian.\n\n" +
+      "Before midnight settles, check the broken back fence past the tool shed in the north-east corner: red cord has been led into the old forest, and whatever was tied in there must be answered.",
     textKm:
       "ត្រូវរើសចំនួនសរសៃធូបឱ្យសមនឹងម្ចាស់ទីតាំង — កុំច្រឡំអ្នកគួរគោរព និងអ្នកគ្មានបុណ្យសពឱ្យសោះ៖\n\n" +
       "• ធូបបីសរសៃ (៣) សម្រាប់គោរពព្រះរតនត្រ័យ អ្នកការពារទឹកដីដ៏ពិសិដ្ឋ និងដូនតាក្នុងខ្សែឈាម។\n" +
       "• ធូបពីរសរសៃ (២) ជាពិធីមិនពេញលេញ — កុំអុជពីរសរសៃនៅទីណាឡើយ។\n" +
-      "• ធូបមួយសរសៃ (១) សម្រាប់តែព្រលឹងវង្វេងដែលស្លាប់តៃហោងនៅក្រៅគ្រួសារ និងគ្មានពិធីបុណ្យសព។ កុំអុជបីសរសៃជូនព្រលឹងគ្មានបុណ្យ ហើយកុំអុជមួយសរសៃថ្វាយអ្នកតាឡើយ។",
+      "• ធូបមួយសរសៃ (១) សម្រាប់តែព្រលឹងវង្វេងដែលស្លាប់តៃហោងនៅក្រៅគ្រួសារ និងគ្មានពិធីបុណ្យសព។ កុំអុជបីសរសៃជូនព្រលឹងគ្មានបុណ្យ ហើយកុំអុជមួយសរសៃថ្វាយអ្នកតាឡើយ។\n\n" +
+      "មុនពេលកណ្ដាលអធ្រាត្រមកដល់ សូមពិនិត្យចន្លោះរបងបាក់ហួសរោងឧបករណ៍នៅជ្រុងឦសាន៖ មានគេចងអំបោះក្រហមចូលទៅក្នុងព្រៃចាស់ ហើយអ្វីដែលត្រូវបានចងទុកនៅទីនោះត្រូវតែដោះស្រាយ។",
   },
 ];
 
