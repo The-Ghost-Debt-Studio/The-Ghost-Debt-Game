@@ -31,6 +31,7 @@ import {
 } from "./OldShrineModel";
 import { ALTAR, SHRINE_ANSWERED } from "../data/shrineRite";
 import { ShrineRite } from "./ShrineRite";
+import { touchable } from "./ShrineRiteModel";
 import type { ShrineWoods } from "./shrineStrings";
 import { TrailGate, type Say } from "./TrailGate";
 
@@ -41,8 +42,9 @@ const ALTAR_LIGHT = 1.02;
 const CARRIES = 13;
 /** How far each leaf comes open (radians): neither goes all the way, and not alike. */
 const OPEN = [2.02, 1.64] as const;
-/** How long they take (s). */
+/** How long they take to swing open (s), and how fast they slam shut when the seal breaks (s). */
 const SWING = 3.1;
+const SLAM = 0.24;
 /** The candles' light on the shrine and whoever stands round it. */
 const GLOW = 40;
 /** Their light goes out one after another, in about this long (s). */
@@ -91,6 +93,7 @@ export class OldShrine {
   /** 0 shut, 1 open. */
   private swing = 0;
   private opening = false;
+  private slamming = false;
   /** Seconds since the candles began to go out; below 0 they burn. */
   private dying = -1;
   private shown = true;
@@ -157,6 +160,17 @@ export class OldShrine {
       say,
     );
     this.glowAt = light.position.clone();
+    this.offerDoors();
+    game.bus.on("interact:focus", ({ id }) => {
+      if (id === "interact_shrine_doors" && !this.scare.opened && !this.answered) {
+        game.hints.show("hint.shrineDoors", 4);
+      }
+    });
+    game.bus.on("interact:use", ({ id }) => {
+      if (id !== "interact_shrine_doors" || this.scare.opened || this.answered) return;
+      if (game.cutscene || game.threatActive || game.hiding || game.inspecting) return;
+      game.hints.show("note.shrineDoorsClosed", 8);
+    });
 
     // The platform with its steps and the clay rows, the house on it, the roots' feet and the
     // straw people's stakes: nothing to be caught on.
@@ -219,7 +233,16 @@ export class OldShrine {
     const feet = game.player.feet;
     const distance = Math.hypot(feet.x - this.doorway.x, feet.z - this.doorway.z);
     if (!this.answered && game.flags.get(SHRINE_ANSWERED, false)) this.fallSilent();
-    if (scare.stage !== "spent" && game.flags.get(OLD_SHRINE_OPENED, false) && !scare.opened)
+    const ritualOpen =
+      game.flags.get("ep1.ritual.tokenPlaced", false) ||
+      (game.flags.get("ep1.ritual.ready", false) &&
+        !game.flags.get("ep1.village.puzzlesActive", false));
+    if (
+      !this.answered &&
+      scare.stage !== "spent" &&
+      (game.flags.get(OLD_SHRINE_OPENED, false) || ritualOpen) &&
+      !scare.opened
+    )
       this.standOpen();
     const near = distance < 60;
     if (near !== this.shown) {
@@ -261,8 +284,8 @@ export class OldShrine {
   }
 
   /**
-   * The token has burned in the tent, and it is felt out here: the candles are breathed out and
-   * the doors thrown shut, so hard that it carries over the fields to whoever holds still there.
+   * The bronze token has burned before the shrine (or back at the farm): the candles go out and
+   * the doors slam shut violently right in front of Sora when she stands in the clearing.
    */
   heedToken(burned: boolean, sounds: VillageAudio): void {
     const { flags, player } = this.game;
@@ -273,9 +296,20 @@ export class OldShrine {
     if (this.answered || flags.get(SHRINE_ANSWERED, false)) return;
     flags.set(SHRINE_ANSWERED, true);
     // A game saved after it burned finds it so, with nothing to hear.
-    if (!this.tokenWhole) return;
+    if (!this.tokenWhole) {
+      this.fallSilent();
+      return;
+    }
     const way = this.doorway.subtract(player.feet);
     const far = way.length();
+    if (far < 14) {
+      this.model.strings.gust();
+      sounds.play("doorSlam", this.doorway, 0.96, 0.72);
+      setTimeout(() => sounds.play("doorSlam", this.doorway, 0.82, 0.64), 140);
+      player.jolt?.(0.65);
+      this.fallSilent(true);
+      return;
+    }
     // From where the shrine lies, as far off as it can still be heard.
     const heard = player.feet.add(way.scale(Math.min(1, CARRIES / Math.max(1, far))));
     heard.y = player.feet.y + 1.4;
@@ -284,12 +318,64 @@ export class OldShrine {
     this.fallSilent();
   }
 
+  /** Allows inspecting the tied shrine doors until they open or fall silent. */
+  private offerDoors(): void {
+    const targets = [...this.model.doors, ...this.model.tied];
+    if (this.scare.opened || this.answered) {
+      this.game.interaction.remove("interact_shrine_doors");
+      for (const mesh of targets) mesh.isPickable = false;
+      return;
+    }
+    this.game.interaction.add("interact_shrine_doors", touchable(targets), this.model.doors);
+  }
+
+  /** Re-syncs shrine doors, scares, gate knots, and nine-candle altar after checkpoint retry. */
+  resetForRetry(): void {
+    const flags = this.game.flags;
+    this.answered = false;
+    this.tokenWhole = !flags.get("ep1.seal1.broken", false);
+    this.opening = false;
+    this.slamming = false;
+    this.swing = 0;
+    this.dying = -1;
+    this.drawn = 1;
+    this.onAltar = false;
+    this.model.light.position.copyFrom(this.glowAt);
+    this.snap?.stop();
+    this.breath?.stop();
+    this.show(this.model.seated, false);
+    this.show(this.model.standing, false);
+    for (const { head } of this.model.watchers) head.rotation.y = 0;
+    if (flags.get(SHRINE_ANSWERED, false)) {
+      this.fallSilent();
+    } else if (flags.get(OLD_SHRINE_OPENED, false)) {
+      this.standOpen();
+    } else {
+      this.scare.reset();
+      for (const mesh of this.model.tied) mesh.setEnabled(true);
+      for (const mesh of this.model.parted) mesh.setEnabled(false);
+      this.model.holdAgain();
+      this.pose();
+      this.model.faceVotives(null);
+      this.offerDoors();
+    }
+    this.gate.resetForRetry();
+    this.rite.resetForRetry();
+    this.model.redrawShadows();
+  }
+
   /** Shut, dark, and nobody in there. */
-  private fallSilent(): void {
+  private fallSilent(animateSlam = false): void {
     this.answered = true;
     this.scare.spend();
+    this.offerDoors();
     this.opening = false;
-    this.swing = 0;
+    if (animateSlam && this.swing > 0.02) {
+      this.slamming = true;
+    } else {
+      this.slamming = false;
+      this.swing = 0;
+    }
     this.dying = 60;
     if (this.game.flags.get(OLD_SHRINE_OPENED, false)) {
       this.part();
@@ -323,6 +409,7 @@ export class OldShrine {
   /** Where a save finds it: open, dark, and nobody in there. */
   private standOpen(): void {
     this.scare.spend();
+    this.offerDoors();
     this.swing = 1;
     this.dying = 60;
     this.part();
@@ -403,6 +490,8 @@ export class OldShrine {
       case "open":
         this.opening = true;
         this.dying = 0;
+        this.game.interaction.remove("interact_shrine_doors");
+        for (const mesh of [...model.doors, ...model.tied]) mesh.isPickable = false;
         model.strings.gust();
         sounds.play("doorCreak", this.doorway, 0.85, 0.72);
         break;
@@ -461,7 +550,14 @@ export class OldShrine {
 
   private animate(dt: number): void {
     this.model.strings.sway(dt, STILL[this.scare.stage] ?? 0.55);
-    if (this.opening && this.swing < 1) {
+    if (this.slamming && this.swing > 0) {
+      this.swing = Math.max(0, this.swing - dt / SLAM);
+      this.pose();
+      if (this.swing <= 0) {
+        this.slamming = false;
+        this.model.redrawShadows();
+      }
+    } else if (this.opening && this.swing < 1) {
       this.swing = Math.min(1, this.swing + dt / SWING);
       this.pose();
     }

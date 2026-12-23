@@ -7,6 +7,13 @@ import {
   chanthouStoryThreads,
   hasAnyChanthouDiscovery,
 } from "@/episodes/ep1/data/chanthouPuzzle";
+import { OLD_SHRINE_OPENED } from "@/episodes/ep1/data/oldShrine";
+import {
+  SHRINE_GATE_OPENED,
+  SHRINE_PAGE_TAKEN,
+  SHRINE_SQUARE_SOLVED,
+} from "@/episodes/ep1/data/shrineRite";
+import { WARD_STATIONS, solvedWardCount } from "@/episodes/ep1/data/villagePuzzles";
 import type { NightMark, SectionId, SketchEntry } from "../diegetic/sketchbookContent";
 import { notebookMap, type NotebookMap } from "./NotebookMap";
 
@@ -98,6 +105,74 @@ export function notebookContent(
     hasNotesGroup = true;
   }
 
+  // Group 1b — Old Forest Shrine (required Act I rite & nine-candle ward)
+  const gateOpen = flags.get(SHRINE_GATE_OPENED, false);
+  const shrineOpen = flags.get(OLD_SHRINE_OPENED, false);
+  const candlesSolved = flags.get(SHRINE_SQUARE_SOLVED, false);
+  const pageTaken = flags.get(SHRINE_PAGE_TAKEN, false);
+  const knowsSquare = written.has("SB-SHRINE-SQUARE");
+  const showForestShrine =
+    inVillage &&
+    (solvedWardCount(flags) >= WARD_STATIONS.length ||
+      gateOpen ||
+      shrineOpen ||
+      candlesSolved ||
+      pageTaken ||
+      knowsSquare);
+  if (showForestShrine) {
+    const sealBroken = flags.get("ep1.seal1.broken", false);
+    const coffinRefused =
+      flags.get("ep1.ritual.coffinRefused", false) || flags.get("ep1.ritual.tokenPlaced", false);
+    const steps = [
+      { id: "gate", done: gateOpen, text: "Untie the three red knots at the bamboo gate" },
+      { id: "doors", done: shrineOpen, text: "Stand before the shrine doors & let them open" },
+      { id: "candles", done: candlesSolved, text: "Light the nine altar candles in order (1–9)" },
+      { id: "page", done: pageTaken, text: "Take Uncle Sok’s page & blessed match from the tin" },
+      ...(coffinRefused || sealBroken
+        ? [
+            {
+              id: "burn",
+              done: sealBroken,
+              text: "Burn the Bronze Token in the shrine’s stone hearth",
+            },
+          ]
+        : []),
+    ];
+    const doneSteps = steps.filter((s) => s.done).length;
+    entries.push({
+      id: "live:shrine:head",
+      beat: "live",
+      section: "notes",
+      heading: "Old Forest Shrine · Red-Thread Trail",
+      subtitle: sealBroken
+        ? "First seal broken · Shrine shut"
+        : coffinRefused
+          ? "Burn the Bronze Token here"
+          : pageTaken
+            ? "Nine-candle ward active"
+            : `${doneSteps} of ${steps.length} steps complete`,
+      text: sealBroken
+        ? "The Bronze Token cracked in the shrine’s bronze bowl. Every flame went out and the doors slammed shut before me — the first seal is broken."
+        : coffinRefused
+          ? "The funeral burner at the house refused the bronze seal. Only the old forest shrine accepted my fire tonight — carry the Bronze Token down the red-thread trail and burn it before the open doors."
+          : pageTaken
+            ? "All nine candles stood where Uncle Sok’s went out. His page and blessed match are in my bag — the vigil incense and lamp burn slower, the Krasue keeps further back, and the final ritual will burn faster."
+            : knowsSquare
+              ? "Past the broken back fence behind the tool shed. Number square from the gate cloth: 2 9 4 · 7 5 3 · 6 1 8 (every row makes 15)."
+              : "Past the tool shed in the north-east corner, a red thread runs through the broken back fence into the old forest.",
+      pageBreakBefore: hasNotesGroup,
+    });
+    for (const s of steps) {
+      entries.push({
+        id: `live:shrine:${s.id}`,
+        beat: "live",
+        section: "notes",
+        text: `${s.done ? "✓" : "○"} ${s.text}`,
+      });
+    }
+    hasNotesGroup = true;
+  }
+
   // Group 2 — The Woman in White / Chanthou Mystery Tracker
   const showChanthouSpread =
     inVillage && (flags.get("ep1.village.puzzlesActive", false) || hasAnyChanthouDiscovery(flags));
@@ -181,6 +256,7 @@ export function notebookContent(
     L2: "Sok’s Hidden Jar Pages",
     L4: "1911 Land Paper",
     L5: "Mother’s Photograph",
+    "SB-SHRINE-PAGE": "Sok’s Forest Shrine Page",
   };
   const houseNotes: SketchEntry[] = [];
   const ritualNotes: SketchEntry[] = [];
@@ -189,8 +265,9 @@ export function notebookContent(
 
   for (const entry of EP1_SKETCHBOOK.entries) {
     if (!written.has(entry.id) || entry.section === "people") continue;
-    // Rendered in structured form by Group 1 above once read.
+    // Rendered in structured form by Group 1 / 1b above once read.
     if (entry.id === "SB-W1" && hasMonkNote) continue;
+    if (entry.id === "SB-SHRINE-SQUARE" && showForestShrine) continue;
     const targetSection = entry.section === "now" ? "notes" : entry.section;
     const projected: SketchEntry = {
       ...entry,

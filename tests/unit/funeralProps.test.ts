@@ -19,7 +19,7 @@ import {
   MONKS_VASES,
   type FuneralPlace,
 } from "@/episodes/ep1/data/funeralProps";
-import { RITUAL_BURNER } from "@/episodes/ep1/data/ritual";
+import { COFFIN_BURNER } from "@/episodes/ep1/data/ritual";
 import { MONKS } from "@/episodes/ep1/data/villageHaunts";
 import { FuneralFlies } from "@/episodes/ep1/village/FuneralFlies";
 import { clearOldFuneral, heightOver } from "@/episodes/ep1/village/FuneralProps";
@@ -57,7 +57,7 @@ describe("what is set out for Uncle Sok", () => {
   });
 
   it("leaves the corner Sora lays her own offering on, and the monks' note, clear", () => {
-    const { x, z } = RITUAL_BURNER;
+    const { x, z } = COFFIN_BURNER;
     const corner: Box = { x: [x - 0.2, x + 0.2], z: [z - 0.2, z + 0.2] };
     const note: Box = { x: [1.05, 1.33], z: [-15.88, -15.6] };
     for (const place of solid) {

@@ -46,6 +46,8 @@ it("tracks the new village puzzle chain from sealed gate through well, wards, an
   flags.set("ep1.puzzle.ward.neakta", true);
   flags.set("ep1.puzzle.ward.stupas", true);
   flags.set("ep1.puzzle.ward.ruin", true);
+  expect(currentObjective(flags, items).title).toBe("Answer the forest shrine");
+  flags.set("ep1.shrineRite.page", true);
   expect(currentObjective(flags, items).title).toBe("Set the stopped clock");
   flags.set("ep1.puzzle.clock.solved", true);
   expect(currentObjective(flags, items).title).toBe("Keep the midnight watch");

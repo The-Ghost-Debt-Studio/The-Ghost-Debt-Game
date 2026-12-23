@@ -183,7 +183,11 @@ export class TrailGate {
     if (!this.knots.opened) {
       // Been through already, in this save or an older one: it stands open, and nobody is there.
       const been =
-        game.flags.get(SHRINE_GATE_OPENED, false) || game.flags.get(OLD_SHRINE_OPENED, false);
+        game.flags.get(SHRINE_GATE_OPENED, false) ||
+        game.flags.get(OLD_SHRINE_OPENED, false) ||
+        game.flags.get("ep1.ritual.tokenPlaced", false) ||
+        (game.flags.get("ep1.ritual.ready", false) &&
+          !game.flags.get("ep1.village.puzzlesActive", false));
       if (been || (inside && trail.along > GATE_ALONG + 0.8)) this.standOpen(!been);
     }
     const near = Vector3.Distance(feet, this.at) < SIGHT;
@@ -224,6 +228,8 @@ export class TrailGate {
     const knot = /^interact_shrine_knot_(\d)$/.exec(id);
     if (!knot || !this.knots.begin(Number(knot[1]))) return;
     this.held.copyFrom(this.game.player.feet);
+    this.game.hands?.animate("reach");
+    this.game.hints.show("note.shrineUntying", 2);
     this.rustle?.play({ volume: 0.25 });
   }
 
@@ -231,7 +237,10 @@ export class TrailGate {
     const knot = this.knots.at;
     const moved = Vector3.Distance(this.game.player.feet, this.held);
     const cue = this.knots.update(dt, moved);
-    if (!cue) return;
+    if (!cue) {
+      if (knot >= 0 && this.knots.at < 0) this.game.hints.show("note.shrineKnotSlip", 4);
+      return;
+    }
     this.snap?.play();
     this.game.interaction.remove(`interact_shrine_knot_${knot}`);
     this.falling.push({ knot, time: 0 });
@@ -254,7 +263,7 @@ export class TrailGate {
       this.say("E1-F02-LEANS", { yieldIfActive: true, delaySeconds: 2.1 });
     } else {
       this.opening = true;
-      for (const part of this.bar.splice(1, 1)) part.dispose();
+      if (this.bar.length >= 3) for (const part of this.bar.splice(1, 1)) part.dispose();
       this.hinge?.play();
       sounds.triggerVacuum(2.4, 0.04);
       this.gutter(lights, 0.35);
@@ -302,7 +311,7 @@ export class TrailGate {
     this.straw.gone = true;
     this.swing = 1;
     this.opening = false;
-    for (const part of this.bar.splice(1, 1)) part.dispose();
+    if (this.bar.length >= 3) for (const part of this.bar.splice(1, 1)) part.dispose();
     this.model.follower.root.setEnabled(false);
     this.model.rite.knots.forEach((_, k) => {
       this.game.interaction.remove(`interact_shrine_knot_${k}`);
@@ -310,6 +319,49 @@ export class TrailGate {
     });
     this.pose();
     if (tell) this.game.flags.set(SHRINE_GATE_OPENED, true);
+  }
+
+  /** Re-syncs the bamboo gate, knots, hurdle collider, and straw follower after checkpoint retry. */
+  resetForRetry(): void {
+    const { game } = this;
+    this.falling.length = 0;
+    this.pushed = -1;
+    this.met = -1;
+    this.remarked = false;
+    this.model.passer.root.setEnabled(false);
+    for (const s of [this.snap, this.rattle, this.rustle, this.hinge, this.breath, this.flame]) {
+      s?.stop();
+    }
+    const been =
+      game.flags.get(SHRINE_GATE_OPENED, false) || game.flags.get(OLD_SHRINE_OPENED, false);
+    if (been) {
+      this.standOpen(false);
+      return;
+    }
+    this.knots.reset();
+    this.straw.reset();
+    this.swing = 0;
+    this.opening = false;
+    this.pose();
+    this.model.rite.knots.forEach(({ node, meshes }, k) => {
+      node.scaling.set(1, 1, 1);
+      node.position.y = 0;
+      game.interaction.add(`interact_shrine_knot_${k}`, touchable(meshes));
+    });
+    if (this.bar.length < 3 && game.scene.getPhysicsEngine()) {
+      const { gate } = this.model.rite;
+      const box = CreateBox("old_shrine_gate_solid_0", { width: 1.34, height: 3.4, depth: 0.3 });
+      box.position.copyFrom(
+        Vector3.TransformCoordinates(new Vector3(0, 1.2, -0.21), gate.computeWorldMatrix(true)),
+      );
+      box.rotation.y = gate.rotation.y;
+      box.isVisible = false;
+      box.isPickable = false;
+      box.computeWorldMatrix(true);
+      this.bar.splice(1, 0, addStaticBox(box, "teak"));
+    }
+    this.model.follower.root.setEnabled(true);
+    this.setDown(this.model.follower);
   }
 
   // ------------------------------------------------------------- one of the straw people

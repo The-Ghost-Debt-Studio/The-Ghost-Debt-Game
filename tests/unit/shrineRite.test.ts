@@ -14,7 +14,12 @@ import { JOURNAL_SHRINE } from "@/episodes/ep1/data/shrineRite";
 import { EP1_SKETCHBOOK } from "@/episodes/ep1/data/sketchbook";
 import en from "@/data/strings/en.json";
 import km from "@/data/strings/km.json";
-import { EXTRA, WATCHERS } from "@/episodes/ep1/data/oldShrine";
+import { EXTRA, WATCHERS, ShrineScare } from "@/episodes/ep1/data/oldShrine";
+import { Flags } from "@/core/Flags";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { exposedToPaddies, inOldForest } from "@/episodes/ep1/data/krasue";
+import { KrasueBrain } from "@/episodes/ep1/entities/KrasueBrain";
+import { ResolutionProgress } from "@/episodes/ep1/resolution/ResolutionProgress";
 import { VILLAGE_DIALOGUE, type VillageLine } from "@/episodes/ep1/data/villageDialogue";
 import {
   clothFall,
@@ -212,5 +217,59 @@ describe("what is heard there", () => {
       expect(line.voiced).not.toBe(false);
       expect(line.text).not.toMatch(/Vuthy|Kanha|1910|1931/);
     }
+  });
+});
+
+describe("the forest shrine's gameplay ward and retry resets", () => {
+  it("shields the old forest trail from paddy Krasue exposure and slows Krasue agitation once warded", () => {
+    expect(inOldForest({ x: -65, y: 0.2, z: -58 })).toBe(true);
+    expect(exposedToPaddies({ x: -65, y: 0.2, z: -58 })).toBe(false);
+    expect(exposedToPaddies({ x: -20, y: 0, z: 22 })).toBe(true);
+
+    const normal = new KrasueBrain();
+    const warded = new KrasueBrain();
+    warded.shrineWarded = true;
+    normal.summon(0);
+    warded.summon(0);
+    const eye = new Vector3(28, 1.58, 36);
+    for (let i = 0; i < 45; i++) {
+      normal.update(1 / 30, eye, true, true, true, false);
+      warded.update(1 / 30, eye, true, true, true, false);
+    }
+    expect(warded.agitation).toBeLessThan(normal.agitation * 0.75);
+  });
+
+  it("counts Sok's shrine page in the Dawn lore summary", () => {
+    const flags = new Flags();
+    const res = new ResolutionProgress(flags);
+    expect(res.lore).toEqual([]);
+    flags.set("ep1.shrineRite.page", true);
+    expect(res.lore).toContain("SB-SHRINE-PAGE");
+  });
+
+  it("resets knots, candles, straw follower, and shrine scare cleanly for checkpoint rollback", () => {
+    const knots = new GateKnots();
+    knots.open();
+    knots.reset();
+    expect(knots.opened).toBe(false);
+    expect(knots.undone.size).toBe(0);
+
+    const square = new CandleSquare();
+    square.finish();
+    square.reset();
+    expect(square.solved).toBe(false);
+    expect(square.count).toBe(0);
+
+    const straw = new StrawFollower();
+    straw.leave("slip");
+    straw.reset();
+    expect(straw.gone).toBe(false);
+    expect(straw.along).toBe(FOLLOWER.from);
+
+    const scare = new ShrineScare();
+    scare.spend();
+    scare.reset();
+    expect(scare.stage).toBe("tapping");
+    expect(scare.opened).toBe(false);
   });
 });

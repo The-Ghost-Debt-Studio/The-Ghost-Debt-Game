@@ -28,7 +28,7 @@ export const RADIO_TIMING = {
   returns: 6.5,
 } as const;
 
-const SONG_VOLUME = 0.8;
+const SONG_VOLUME = 0.92;
 /** Static under the song, and alone when there is no song to play. */
 const HISS_UNDER = 0.07;
 const HISS_ALONE = 0.15;

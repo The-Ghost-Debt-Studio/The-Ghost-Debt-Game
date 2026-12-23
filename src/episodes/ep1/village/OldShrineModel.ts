@@ -70,6 +70,8 @@ export interface OldShrineModel {
   readonly follower: Figure;
   readonly rite: ShrineRiteModel;
   readonly light: PointLight;
+  /** The shrine doors and bound cloth, inspectable while still tied shut. */
+  readonly doors: readonly Mesh[];
   /** The thread wound through the rings and led to it from the trees, the web over the doors. */
   readonly tied: readonly Mesh[];
   readonly parted: readonly Mesh[];
@@ -77,6 +79,8 @@ export interface OldShrineModel {
   readonly strings: ShrineStrings;
   /** The cords in there that held whoever sat in the middle, once they hold nobody. */
   letGo(): void;
+  /** Restores the inner cords to their tied state on checkpoint rollback. */
+  holdAgain(): void;
   /** How far each leaf has come open (radians). */
   swing(left: number, right: number): void;
   /** Where the clay people look, in the world's yaw; null for the doors. */
@@ -346,15 +350,26 @@ export function buildOldShrine(
     for (const mesh of held) mesh.setEnabled(false);
     for (const mesh of loose) mesh.setEnabled(true);
   };
+  const holdAgain = (): void => {
+    for (const mesh of held) mesh.setEnabled(true);
+    for (const mesh of loose) mesh.setEnabled(false);
+  };
   for (const mesh of loose) mesh.setEnabled(false);
 
+  const doorMeshes: Mesh[] = [];
   const leaves = (["left", "right"] as const).map((side) => {
     const door = find(`old_shrine_door_${side}`);
     const parted = find(`old_shrine_parted_${side}`);
     const cloth = find(`old_shrine_cloth_${side}`);
     const shut = (door.rotationQuaternion ?? Quaternion.Identity()).clone();
-    meshesOf(door).forEach(keep);
-    meshesOf(cloth).forEach(keep);
+    for (const mesh of meshesOf(door)) {
+      keep(mesh);
+      doorMeshes.push(mesh);
+    }
+    for (const mesh of meshesOf(cloth)) {
+      keep(mesh);
+      doorMeshes.push(mesh);
+    }
     return { door, parted, cloth, shut, way: side === "left" ? -1 : 1 };
   });
   const swing = (left: number, right: number): void => {
@@ -589,10 +604,12 @@ export function buildOldShrine(
     follower,
     rite,
     light,
+    doors: doorMeshes,
     tied,
     parted,
     strings,
     letGo,
+    holdAgain,
     swing,
     faceVotives,
     burn,

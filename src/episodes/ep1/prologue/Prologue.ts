@@ -1247,7 +1247,7 @@ export class Prologue {
       Object.values(LINES).map(async ({ id }) => {
         const urls = studioVoiceUrls(id).map((u) => `${import.meta.env.BASE_URL}${u}`);
         const buffer = await audio.load(urls);
-        if (buffer) this.sfx.set(id, await audio.sound(id, buffer, "voice", 0.98));
+        if (buffer) this.sfx.set(id, await audio.sound(id, buffer, "voice", 0.56));
       }),
     );
   }

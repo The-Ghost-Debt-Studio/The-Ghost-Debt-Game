@@ -5,8 +5,20 @@ import { ChestProgress, CHEST_ITEMS } from "@/episodes/ep1/act3/ChestProgress";
 import {
   RitualProgress,
   RITUAL_SECONDS,
+  SHRINE_RITUAL_SECONDS,
   RITUAL_TURN_LIMIT,
 } from "@/episodes/ep1/act3/RitualProgress";
+import {
+  CP6_FEET,
+  CP6_LOCAL,
+  RITUAL_BURNER,
+  RITUAL_BURNER_LOCAL,
+  RITUAL_SPARE_AT,
+  RITUAL_SPARE_LOCAL,
+} from "@/episodes/ep1/data/ritual";
+import { CLEARING } from "@/episodes/ep1/data/oldForestPath";
+import { EXTRA, WATCHERS } from "@/episodes/ep1/data/oldShrine";
+import { ALTAR } from "@/episodes/ep1/data/shrineRite";
 import { newGameSave } from "@/systems/saves/SaveData";
 import { encodeSaveCode, decodeSaveCode } from "@/systems/saves/saveCode";
 function setup() {
@@ -130,5 +142,58 @@ describe("chest through CP6 and first seal", () => {
     expect(finished.start()).toBe(false);
     expect(final.inventory.bronze_token).toBeUndefined();
     expect(final.flags["ep1.slip.unread"]).toBe(true);
+  });
+
+  it("burns through faster when the forest shrine's nine-candle ward is active", () => {
+    const { ritual: p, flags, discover } = setup();
+    discover();
+    flags.set("ep1.shrineRite.page", true);
+    expect(p.warded).toBe(true);
+    expect(p.duration).toBe(SHRINE_RITUAL_SECONDS);
+    expect(SHRINE_RITUAL_SECONDS).toBeLessThan(RITUAL_SECONDS);
+    p.place();
+    p.start();
+    expect(p.update(SHRINE_RITUAL_SECONDS - 1, 0)).toBe(null);
+    expect(p.update(1, 0)).toBe("broken");
+  });
+
+  it("refuses the coffin burner once without spending matches and sends Sora to the forest shrine", () => {
+    const { ritual: p, flags, inventory, discover } = setup();
+    expect(p.refuseCoffin()).toBe(false);
+    discover();
+    expect(p.coffinRefused).toBe(false);
+    expect(p.refuseCoffin()).toBe(true);
+    expect(p.coffinRefused).toBe(true);
+    expect(p.refuseCoffin()).toBe(false);
+    expect(flags.get("ep1.ritual.coffinRefused", false)).toBe(true);
+    expect(inventory.count("blessed_matches")).toBe(3);
+    expect(inventory.has("bronze_token")).toBe(true);
+    expect(p.placed).toBe(false);
+    expect(p.place()).toBe(true);
+  });
+
+  it("places the forest shrine hearth, kneel spot, and spare match clear of steps, altar, and watchers", () => {
+    for (const spot of [RITUAL_BURNER, CP6_FEET, RITUAL_SPARE_AT]) {
+      expect(Math.hypot(spot.x - CLEARING.x, spot.z - CLEARING.z)).toBeLessThan(CLEARING.r);
+    }
+    // Brazier stands clear in front of the clay votive rows (z <= 2.27) and the nine-candle altar.
+    expect(RITUAL_BURNER_LOCAL.z).toBeGreaterThan(2.3);
+    expect(
+      Math.hypot(RITUAL_BURNER_LOCAL.x - ALTAR.x, RITUAL_BURNER_LOCAL.z - ALTAR.z),
+    ).toBeGreaterThan(1.2);
+    // Kneeling spot stands squarely in front of the brazier and clear of every straw watcher.
+    expect(
+      Math.hypot(CP6_LOCAL.x - RITUAL_BURNER_LOCAL.x, CP6_LOCAL.z - RITUAL_BURNER_LOCAL.z),
+    ).toBeGreaterThan(0.8);
+    for (const w of [...WATCHERS, EXTRA]) {
+      expect(Math.hypot(w.x - CP6_LOCAL.x, w.z - CP6_LOCAL.z)).toBeGreaterThan(1.4);
+      expect(Math.hypot(w.x - RITUAL_SPARE_LOCAL.x, w.z - RITUAL_SPARE_LOCAL.z)).toBeGreaterThan(
+        1.0,
+      );
+    }
+    // Spare match stone sits beside the nine-candle altar without overlapping it.
+    expect(
+      Math.hypot(RITUAL_SPARE_LOCAL.x - ALTAR.x, RITUAL_SPARE_LOCAL.z - ALTAR.z),
+    ).toBeGreaterThan(0.5);
   });
 });

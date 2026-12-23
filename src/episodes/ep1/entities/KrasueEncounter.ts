@@ -36,6 +36,7 @@ import { KrasueBrain } from "./KrasueBrain";
 import { STUPA_FEAST, type FeastPhase } from "./KrasueFeast";
 import { KrasueFlyer } from "./KrasueFlyer";
 import type { HuntPhase } from "./KrasueHunt";
+import { SHRINE_PAGE_TAKEN } from "../data/shrineRite";
 import "@/ui/html/krasue.css";
 import "@/ui/html/walker.css";
 
@@ -588,6 +589,7 @@ export class KrasueEncounter {
 
     const prevState = this.brain.state;
     const prevObstacle = this.brain.obstacleMode;
+    this.brain.shrineWarded = g.flags.get(SHRINE_PAGE_TAKEN, false);
     this.brain.update(dt, eye, looking, lampOpen, exposed, hiddenInDark);
 
     // The moment the Krasue retreats or vanishes across ANY encounter (attic rooftop, paddies,

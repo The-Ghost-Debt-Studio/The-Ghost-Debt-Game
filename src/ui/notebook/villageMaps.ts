@@ -1,5 +1,8 @@
 import { BUILDINGS, FARM, FARM_PATHS } from "@/episodes/ep1/data/farmLayout";
 import { HOUSE_FLOOR, HOUSE_WALLS } from "@/episodes/ep1/data/houseWalls";
+import { OLD_SHRINE } from "@/episodes/ep1/data/oldForest";
+import { CLEARING, FENCE_GAP, TRAIL_POINTS, trailAt } from "@/episodes/ep1/data/oldForestPath";
+import { GATE_ALONG } from "@/episodes/ep1/data/shrineRite";
 import { SAVE_SHRINE_POSITION } from "@/episodes/ep1/data/saveShrine";
 import { PUZZLE_SPOTS } from "@/episodes/ep1/data/villagePuzzles";
 import { CHANTHOU_SPOTS } from "@/episodes/ep1/data/chanthouPuzzle";
@@ -64,6 +67,7 @@ const upstairs = (at: Spot): boolean =>
 
 export function villageMap(at: Spot, sokOpen: boolean): NotebookMap {
   if (upstairs(at)) return housePlan(at, sokOpen);
+  if (at.x < FENCE_GAP.x + 1 && at.z < -44) return forestPlan(at);
   return at.z > FARM.maxZ ? roadPlan(at) : farmPlan(at);
 }
 
@@ -129,17 +133,33 @@ function farmPlan(at: Spot): NotebookMap {
   const plan = new Plan();
   const [, kitchen, hut, barn, shed, byre] = BUILDINGS;
   const { minX, maxX, minZ, maxZ } = FARM;
-  // The fence, open at the gate in its south side.
+  // The fence, open at the south gate and at the broken north-east gap to the old forest.
   plan.path(
     [
       [1.8, maxZ],
       [maxX, maxZ],
       [maxX, minZ],
       [minX, minZ],
+      [minX, FENCE_GAP.minZ],
+    ],
+    "fence",
+  );
+  plan.path(
+    [
+      [minX, FENCE_GAP.maxZ],
       [minX, maxZ],
       [-1.8, maxZ],
     ],
     "fence",
+  );
+  plan.path(
+    [
+      [-34, -42],
+      [-40, -50],
+      [FENCE_GAP.x, -52.78],
+      [FENCE_GAP.x - 2, -52.78],
+    ],
+    "path",
   );
   for (const { points } of FARM_PATHS) plan.path(points, "path");
   for (const [x, z, r, variant] of [
@@ -179,6 +199,7 @@ function farmPlan(at: Spot): NotebookMap {
   plan.label(-25, -15.8, "Rice barn");
   plan.label(-29, 1.6, "Cow shed");
   plan.label(-33.5, -33.8, "Tool shed");
+  plan.label(-35.5, -55.2, "Forest trail", "minor");
   plan.label(-12, 37.6, "Well");
   plan.label(11.5, 37.6, "Neak Ta shrine");
   plan.label(SAVE_SHRINE_POSITION.x, SAVE_SHRINE_POSITION.z + 5, "Spirit house");
@@ -191,11 +212,74 @@ function farmPlan(at: Spot): NotebookMap {
     bindingOffset: 0,
     shapes: plan.shapes,
     description:
-      "North is up. The gate and road are south. The coffin is under the house, with the water jars behind it. West: the kitchen house, and the servants’ hut past the fence gap. East: the cow shed, and the rice barn behind its gate. The stupas and old burnt stove are north, behind the house. A star marks the spirit house, where you can save. The red dot is you.",
+      "North is up. The gate and road are south. The coffin is under the house, with the water jars behind it. West: the kitchen house, and the servants’ hut past the fence gap. East: the cow shed, the rice barn behind its gate, and the broken back fence past the tool shed leading into the old forest. The stupas and old burnt stove are north, behind the house. A star marks the spirit house, where you can save. The red dot is you.",
     northAngle: 0,
     spreadMode: "leftPanel",
     legend: ["you", "shrine", "path"],
     locationNote: "Kampong Speu · Night 3 of 7",
+  };
+}
+
+function forestPlan(at: Spot): NotebookMap {
+  const plan = new Plan();
+  const { minX, minZ } = FARM;
+  const shed = BUILDINGS[4];
+  // North-east farm fence corner, open at the broken gap where the red thread leads out.
+  plan.path(
+    [
+      [minX + 14, minZ],
+      [minX, minZ],
+      [minX, FENCE_GAP.minZ],
+    ],
+    "fence",
+  );
+  plan.path(
+    [
+      [minX, FENCE_GAP.maxZ],
+      [minX, -36],
+    ],
+    "fence",
+  );
+  plan.rect(shed.minX, shed.maxX, shed.minZ, shed.maxZ, "house", true);
+  plan.path(TRAIL_POINTS, "path");
+  const gate = trailAt(GATE_ALONG);
+  plan.path(
+    [
+      [gate.x - gate.dz * 2.2, gate.z + gate.dx * 2.2],
+      [gate.x + gate.dz * 2.2, gate.z - gate.dx * 2.2],
+    ],
+    "fence",
+  );
+  for (const [x, z, r, variant] of [
+    [-51, -48, 2.2, "canopy"],
+    [-58, -56, 2.4, "canopy"],
+    [-68, -55, 2.5, "canopy"],
+    [-75, -66, 2.4, "canopy"],
+    [-88, -68, 2.6, "canopy"],
+    [-76, -79, 2.3, "canopy"],
+    [-91, -84, 2.8, "canopy"],
+    [-82, -91, 2.6, "canopy"],
+  ] as const)
+    plan.tree(x, z, r, variant);
+
+  plan.shrine(OLD_SHRINE.x, OLD_SHRINE.z, 1.9);
+  plan.label(shed.minX + 2, shed.maxZ + 3, "Tool shed", "minor");
+  plan.label(FENCE_GAP.x + 2, -49.2, "Broken fence", "minor", "right");
+  plan.label(gate.x, gate.z + 3.8, "Bamboo gate", "room");
+  plan.label(CLEARING.x, CLEARING.z - 8.2, "OLD FOREST SHRINE", "major");
+  plan.you(at, 1.1);
+  return {
+    title: "Old Forest · Red-thread trail",
+    bounds: [28, -96, 68, 64],
+    labelSize: 2.3,
+    bindingOffset: 0,
+    shapes: plan.shapes,
+    description:
+      "North is up. Past the broken fence behind the tool shed, Uncle Sok’s red thread winds north-east through the old forest, past the tied bamboo gate, into a clearing with an abandoned spirit house, bronze fire bowl, and nine-candle altar. The red dot is you.",
+    northAngle: 0,
+    spreadMode: "panoramic",
+    legend: ["you", "shrine", "path"],
+    locationNote: "Old forest · Beyond the north-east fence",
   };
 }
 

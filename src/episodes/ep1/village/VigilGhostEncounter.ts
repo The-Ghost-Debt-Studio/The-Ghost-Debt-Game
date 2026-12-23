@@ -220,6 +220,7 @@ export class VigilGhostEncounter {
       !g.cutscene &&
       !g.threatActive &&
       flags.get("ep1.vigil.started", false) &&
+      !flags.get("ep1.ritual.coffinRefused", false) &&
       !flags.get("ep1.ritual.tokenPlaced", false) &&
       !flags.get("ep1.seal1.broken", false) &&
       !flags.get("ep1.incense.scripted", false) &&

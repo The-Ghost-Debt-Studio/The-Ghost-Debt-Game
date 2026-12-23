@@ -3,13 +3,11 @@ import {
   SPIRIT_FLOAT,
   SPIRIT_GLIDE_SPEED,
   TAXI_GARDEN_FLASHES,
-  TAXI_MIRROR,
   TAXI_PASSES,
   TAXI_STANDERS,
   taxiElectrics,
   taxiFlinch,
   taxiLightning,
-  taxiMirrorRiderAt,
   taxiMistLevel,
   taxiPass,
   taxiPassBeat,
@@ -20,6 +18,7 @@ import {
 import {
   taxiAnxietyLevel,
   taxiNightLevels,
+  taxiRadioMusicLevel,
   taxiThrottle,
 } from "@/episodes/ep1/travel/TaxiSoundscape";
 import { TAXI_GROUND_DROP, taxiDistance, taxiRoadX } from "@/episodes/ep1/travel/taxiMotion";
@@ -147,14 +146,13 @@ describe("what the road shows besides the crossing", () => {
     expect(taxiElectrics(cross)).toBe(1);
   });
 
-  it("ducks ambient sound into a silence vacuum before the crossing and mirror flash and spikes anxiety", () => {
+  it("ducks ambient sound into a silence vacuum before the crossing and spikes anxiety", () => {
     const cross = taxiPassBeat(taxiPass("crossing"));
     expect(taxiVacuumDuck(10)).toBe(0);
     expect(taxiVacuumDuck(cross - 0.15)).toBeGreaterThan(0.65);
-    expect(taxiVacuumDuck(TAXI_MIRROR.seated.from + 0.1)).toBeGreaterThan(0.4);
+    expect(taxiVacuumDuck(47.9)).toBe(0);
     expect(taxiAnxietyLevel(5)).toBe(0);
     expect(taxiAnxietyLevel(cross - 0.1)).toBeGreaterThan(0.8);
-    expect(taxiAnxietyLevel(TAXI_MIRROR.seated.from + 0.1)).toBeGreaterThan(0.65);
   });
 
   it("thickens the haze only a little round the crossing and stupa clearing, never into a wall", () => {
@@ -162,36 +160,6 @@ describe("what the road shows besides the crossing", () => {
     expect(taxiMistLevel(36)).toBeGreaterThan(1.15);
     expect(taxiMistLevel(45)).toBeGreaterThan(1.08);
     for (let t = 0; t <= 72; t += 0.5) expect(taxiMistLevel(t)).toBeLessThan(1.3);
-  });
-});
-
-describe("the big static face in the rear-view mirror", () => {
-  it("snaps in at full presence for 1.0–1.5 s with zero animation, then immediately disappears before Sora reacts", () => {
-    const { from, to } = TAXI_MIRROR.seated;
-    const duration = to - from;
-    expect(duration).toBeGreaterThanOrEqual(1.0);
-    expect(duration).toBeLessThanOrEqual(1.5);
-    expect(taxiMirrorRiderAt(from - 0.01)).toBeNull();
-    expect(taxiMirrorRiderAt(to + 0.01)).toBeNull();
-    const nobody = TAXI_CONVERSATION.find(
-      (line) => line.speaker === "Sora" && line.text.includes("mirror"),
-    )!;
-    expect(to).toBeLessThan(nobody.at);
-    const first = taxiMirrorRiderAt(from)!;
-    expect(first).not.toBeNull();
-    expect(first.presence).toBe(1);
-    // Close enough to the rear-view mirror camera to show a big unmistakable face, completely static.
-    expect(first.z).toBeGreaterThan(-0.55);
-    expect(first.z).toBeLessThan(-0.15);
-    for (let t = from; t <= to; t += 0.05) {
-      const pose = taxiMirrorRiderAt(t)!;
-      expect(pose).toEqual(first);
-    }
-  });
-
-  it("stays clear of the road crossing", () => {
-    for (const pass of TAXI_PASSES)
-      expect(Math.abs(TAXI_MIRROR.seated.from - taxiPassBeat(pass))).toBeGreaterThan(3);
   });
 });
 
@@ -207,7 +175,21 @@ describe("the ride's night and radio", () => {
     const quiet = taxiNightLevels(12).radio;
     expect(quiet).toBeLessThan(0.15);
     expect(taxiNightLevels(37.8).radio).toBeGreaterThan(0.5);
-    expect(taxiNightLevels(TAXI_MIRROR.seated.from + 0.35).radio).toBeGreaterThan(0.7);
+    expect(taxiNightLevels(48.15).radio).toBeLessThan(0.15);
+  });
+
+  it("plays the taxi AM broadcast leaving town, breaks up in the trees, drags down before the crossing, and stays silent through the scares", () => {
+    expect(taxiRadioMusicLevel(5)).toEqual({ gain: 1, rate: 1 });
+    expect(taxiRadioMusicLevel(18)).toEqual({ gain: 1, rate: 1 });
+    const verge = taxiRadioMusicLevel(30.2);
+    expect(verge.gain).toBeGreaterThan(0.05);
+    expect(verge.gain).toBeLessThan(0.35);
+    const dying = taxiRadioMusicLevel(36.3);
+    expect(dying.gain).toBeGreaterThan(0);
+    expect(dying.rate).toBeLessThan(0.9);
+    for (const t of [36.8, 37.8, 47.5, 60, 71]) {
+      expect(taxiRadioMusicLevel(t).gain).toBe(0);
+    }
   });
 
   it("lifts off the throttle on the crossing only", () => {

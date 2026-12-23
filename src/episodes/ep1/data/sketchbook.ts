@@ -310,6 +310,6 @@ export const EP1_SKETCHBOOK: SketchbookData = {
     { text: "House", khmer: "ផ្ទះរោងដឿង", x: 30, y: 74 },
     { text: "Under the house", khmer: "ក្រោមផ្ទះ", x: 22, y: 118 },
   ],
-  // The barn jar’s pages, the land deed and the photograph: what there is to find.
-  loreCount: 3,
+  // The barn jar’s pages, the land deed, the photograph, and Sok’s forest shrine page.
+  loreCount: 4,
 };

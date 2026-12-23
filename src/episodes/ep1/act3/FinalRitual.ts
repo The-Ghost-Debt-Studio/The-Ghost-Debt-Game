@@ -23,10 +23,20 @@ import type { VillageLights } from "../act1/VillageLights";
 import type { VillageVoice } from "../audio/VillageVoice";
 import { ep1AudioUrls } from "../audio/VillageAudio";
 import { VILLAGE_DIALOGUE, villageSpeakerName, type VillageLineId } from "../data/villageDialogue";
-import { RitualProgress, RITUAL_SECONDS } from "./RitualProgress";
+import { RitualProgress } from "./RitualProgress";
 import { RitualShadow } from "./RitualShadow";
 import { RelicCraft } from "@/shared/RelicCraft";
-import { CP6_FEET, RITUAL_BURNER } from "../data/ritual";
+import { OLD_SHRINE } from "../data/oldForest";
+import { forestHeight } from "../data/oldForestPath";
+import {
+  COFFIN_BURNER,
+  COFFIN_FEET,
+  CP6_LOCAL,
+  RITUAL_BURNER_LOCAL,
+  RITUAL_SPARE_LOCAL,
+  shrineBackOffset,
+  shrineWorld,
+} from "../data/ritual";
 import { TENT_FLAME_MESH } from "../data/arrival";
 import { FAILING_LAMPS } from "../data/desk";
 import { coldGust } from "../audio/actTwoSounds";
@@ -53,8 +63,14 @@ interface FlameTongue {
 /** A3-07–08. The player keeps mouse look while movement and other interactions are gated. */
 export class FinalRitual {
   readonly progress: RitualProgress;
+  readonly coffinBurner: TransformNode;
   readonly burner: TransformNode;
   readonly spare: TransformNode;
+  private readonly plinth: TransformNode;
+  private readonly spareStone: TransformNode;
+  private readonly burnerAt: Vector3;
+  private readonly kneelAt: Vector3;
+  private readonly spareAt: Vector3;
   private readonly token: TransformNode;
   private readonly tokenFaceMat: PBRMaterial;
   private readonly tokenRimMat: PBRMaterial;
@@ -63,6 +79,7 @@ export class FinalRitual {
   private readonly tongues: FlameTongue[] = [];
   private readonly sparks: ParticleSystem;
   private readonly smoke: ParticleSystem;
+  private readonly coffinSmoke: ParticleSystem;
   private readonly shadow: RitualShadow;
   private readonly fire: PointLight;
   private readonly sounds = new Map<string, StaticSound>();
@@ -82,13 +99,39 @@ export class FinalRitual {
     private readonly save: () => Promise<unknown>,
     neakTa: NeakTa,
     private readonly voice: VillageVoice | null = null,
+    groundAt: (x: number, z: number) => number = forestHeight,
   ) {
     this.progress = new RitualProgress(game.flags, game.inventory);
     const craft = new RelicCraft(game.scene);
 
-    // Seated directly on the clean open corner of the funeral offering table (`RITUAL_BURNER`),
-    // well separated from the red glass candle cups and fruit platter.
-    this.burner = craft.root("ritual_burner", [RITUAL_BURNER.x, RITUAL_BURNER.y, RITUAL_BURNER.z]);
+    const plinthBase = shrineWorld(RITUAL_BURNER_LOCAL.x, 0, RITUAL_BURNER_LOCAL.z, groundAt);
+    this.burnerAt = shrineWorld(
+      RITUAL_BURNER_LOCAL.x,
+      RITUAL_BURNER_LOCAL.y,
+      RITUAL_BURNER_LOCAL.z,
+      groundAt,
+    );
+    this.kneelAt = shrineWorld(CP6_LOCAL.x, 0, CP6_LOCAL.z, groundAt);
+    const spareBase = shrineWorld(RITUAL_SPARE_LOCAL.x, 0, RITUAL_SPARE_LOCAL.z, groundAt);
+    this.spareAt = shrineWorld(
+      RITUAL_SPARE_LOCAL.x,
+      RITUAL_SPARE_LOCAL.y,
+      RITUAL_SPARE_LOCAL.z,
+      groundAt,
+    );
+
+    // 0a. Weathered laterite stone offering hearth before the old forest shrine doors
+    this.plinth = craft.root("ritual_shrine_plinth", [plinthBase.x, plinthBase.y, plinthBase.z]);
+    this.plinth.rotation.y = OLD_SHRINE.yaw;
+    // 0b. Cast-bronze ritual brazier seated atop the forest shrine stone hearth (`this.burnerAt`)
+    this.burner = craft.root("ritual_burner", [this.burnerAt.x, this.burnerAt.y, this.burnerAt.z]);
+    this.burner.rotation.y = OLD_SHRINE.yaw;
+    // 0c. Funeral table bronze offering bowl (`COFFIN_BURNER`) where the house fire refuses the seal
+    this.coffinBurner = craft.root("ritual_coffin_burner", [
+      COFFIN_BURNER.x,
+      COFFIN_BURNER.y,
+      COFFIN_BURNER.z,
+    ]);
 
     const pbrTex = (
       name: string,
@@ -165,38 +208,75 @@ export class FinalRitual {
     this.tokenFaceMat.clearCoat.intensity = 0.16;
     this.tokenFaceMat.clearCoat.roughness = 0.24;
 
+    const laterite = pbrTex(
+      "shrine_laterite",
+      villageBrandTextureUrl("prop_laterite_rock_bc"),
+      "prop_laterite_rock_n",
+      "#6f6257",
+      0.92,
+      0.03,
+      1.35,
+    );
+    // Stepped Khmer laterite hearth plinth (total height = 0.50 m, top flush with burner base)
+    craft.box(this.plinth, "ritual_plinth_base", [0.38, 0.08, 0.38], [0, 0.04, 0], laterite);
+    craft.box(this.plinth, "ritual_plinth_shaft", [0.25, 0.34, 0.25], [0, 0.25, 0], laterite);
+    craft.box(this.plinth, "ritual_plinth_cap", [0.34, 0.08, 0.34], [0, 0.46, 0], laterite);
+
+    // Low laterite offering stone beside the nine-candle altar for the spare blessed matchbox
+    this.spareStone = craft.root("ritual_spare_stone", [spareBase.x, spareBase.y, spareBase.z]);
+    this.spareStone.rotation.y = OLD_SHRINE.yaw - 0.35;
+    craft.box(
+      this.spareStone,
+      "ritual_spare_stone_base",
+      [0.28, 0.3, 0.24],
+      [0, 0.15, 0],
+      laterite,
+    );
+
     // 1. Cast-bronze pedestal offering brazier (`ritual_burner_dish`) resting flush at y = 0
+    const dishShape = [
+      [0, 0.0],
+      [0.052, 0.0],
+      [0.056, 0.004],
+      [0.048, 0.01],
+      [0.045, 0.016],
+      [0.076, 0.024],
+      [0.094, 0.035],
+      [0.102, 0.042],
+      [0.104, 0.045],
+      [0.098, 0.046],
+      [0.088, 0.036],
+      [0.068, 0.025],
+      [0, 0.022],
+    ].map(([r, y]) => new Vector3(r, y, 0));
     const dish = CreateLathe(
       "ritual_burner_dish",
-      {
-        shape: [
-          [0, 0.0],
-          [0.052, 0.0],
-          [0.056, 0.004],
-          [0.048, 0.01],
-          [0.045, 0.016],
-          [0.076, 0.024],
-          [0.094, 0.035],
-          [0.102, 0.042],
-          [0.104, 0.045],
-          [0.098, 0.046],
-          [0.088, 0.036],
-          [0.068, 0.025],
-          [0, 0.022],
-        ].map(([r, y]) => new Vector3(r, y, 0)),
-        tessellation: 44,
-        closed: true,
-      },
+      { shape: dishShape, tessellation: 44, closed: true },
       game.scene,
     );
     craft.finish(dish, this.burner, [0, 0, 0], brass);
 
-    // Three cast-bronze lotus feet hugging the pedestal base on the cloth
+    // Matching cast-bronze bowl on the funeral offering table (cold hearth that refuses the seal)
+    const coffinDish = CreateLathe(
+      "ritual_coffin_burner_dish",
+      { shape: dishShape, tessellation: 36, closed: true },
+      game.scene,
+    );
+    craft.finish(coffinDish, this.coffinBurner, [0, 0, 0], brass);
+
+    // Three cast-bronze lotus feet hugging each pedestal base
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2 + 0.4;
       craft.sphere(
         this.burner,
         `ritual_dish_foot_${i}`,
+        [0.014, 0.009, 0.014],
+        [Math.cos(a) * 0.048, 0.0045, Math.sin(a) * 0.048],
+        brass,
+      );
+      craft.sphere(
+        this.coffinBurner,
+        `ritual_coffin_dish_foot_${i}`,
         [0.014, 0.009, 0.014],
         [Math.cos(a) * 0.048, 0.0045, Math.sin(a) * 0.048],
         brass,
@@ -215,6 +295,13 @@ export class FinalRitual {
     this.emberBedMat.metallic = 0.04;
     this.emberBedMat.maxSimultaneousLights = 8;
 
+    const coldAshMat = new PBRMaterial("M_ritual_cold_ash", game.scene);
+    coldAshMat.albedoTexture = emberTex.albedo;
+    coldAshMat.albedoColor = Color3.FromHexString("#353230").toLinearSpace();
+    coldAshMat.roughness = 0.97;
+    coldAshMat.metallic = 0.02;
+    coldAshMat.maxSimultaneousLights = 8;
+
     const ashBed = CreateDisc(
       "ritual_charcoal_bed",
       { radius: 0.082, tessellation: 32, sideOrientation: Mesh.DOUBLESIDE },
@@ -222,6 +309,14 @@ export class FinalRitual {
     );
     ashBed.rotation.x = Math.PI / 2;
     craft.finish(ashBed, this.burner, [0, 0.0245, 0], this.emberBedMat);
+
+    const coffinAsh = CreateDisc(
+      "ritual_coffin_charcoal_bed",
+      { radius: 0.082, tessellation: 24, sideOrientation: Mesh.DOUBLESIDE },
+      game.scene,
+    );
+    coffinAsh.rotation.x = Math.PI / 2;
+    craft.finish(coffinAsh, this.coffinBurner, [0, 0.0245, 0], coldAshMat);
 
     // Irregular faceted charcoal chunks arranged naturally around the bed rim
     const rng = seededRandom(1932);
@@ -332,7 +427,7 @@ export class FinalRitual {
 
     this.sparks = new ParticleSystem("ritual_ember_sparks", 85, game.scene);
     this.sparks.particleTexture = sparkTex;
-    this.sparks.emitter = RITUAL_BURNER.add(new Vector3(0, 0.048, 0));
+    this.sparks.emitter = this.burnerAt.add(new Vector3(0, 0.048, 0));
     this.sparks.minEmitBox = new Vector3(-0.045, 0, -0.045);
     this.sparks.maxEmitBox = new Vector3(0.045, 0.015, 0.045);
     this.sparks.color1 = new Color4(1.0, 0.88, 0.45, 1.0);
@@ -353,7 +448,7 @@ export class FinalRitual {
 
     this.smoke = new ParticleSystem("ritual_fire_smoke", 44, game.scene);
     this.smoke.particleTexture = smokeTex;
-    this.smoke.emitter = RITUAL_BURNER.add(new Vector3(0, 0.13, 0));
+    this.smoke.emitter = this.burnerAt.add(new Vector3(0, 0.13, 0));
     this.smoke.minEmitBox = new Vector3(-0.035, 0, -0.035);
     this.smoke.maxEmitBox = new Vector3(0.035, 0.02, 0.035);
     this.smoke.color1 = new Color4(0.26, 0.2, 0.16, 0.22);
@@ -374,9 +469,32 @@ export class FinalRitual {
     this.smoke.maxEmitPower = 0.95;
     this.smoke.updateSpeed = 0.016;
 
+    // One-shot puff of pale cold smoke when the coffin burner refuses Sora's match
+    this.coffinSmoke = new ParticleSystem("ritual_coffin_refuse_smoke", 28, game.scene);
+    this.coffinSmoke.particleTexture = smokeTex;
+    this.coffinSmoke.emitter = COFFIN_BURNER.add(new Vector3(0, 0.06, 0));
+    this.coffinSmoke.minEmitBox = new Vector3(-0.04, 0, -0.04);
+    this.coffinSmoke.maxEmitBox = new Vector3(0.04, 0.02, 0.04);
+    this.coffinSmoke.color1 = new Color4(0.45, 0.48, 0.54, 0.32);
+    this.coffinSmoke.color2 = new Color4(0.28, 0.31, 0.36, 0.2);
+    this.coffinSmoke.colorDead = new Color4(0.16, 0.18, 0.2, 0.0);
+    this.coffinSmoke.minSize = 0.06;
+    this.coffinSmoke.maxSize = 0.18;
+    this.coffinSmoke.minLifeTime = 0.7;
+    this.coffinSmoke.maxLifeTime = 1.5;
+    this.coffinSmoke.emitRate = 0;
+    this.coffinSmoke.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    this.coffinSmoke.gravity = new Vector3(0.02, 0.07, 0.02);
+    this.coffinSmoke.direction1 = new Vector3(-0.08, 0.18, -0.08);
+    this.coffinSmoke.direction2 = new Vector3(0.08, 0.34, 0.08);
+    this.coffinSmoke.minEmitPower = 0.45;
+    this.coffinSmoke.maxEmitPower = 0.85;
+    this.coffinSmoke.updateSpeed = 0.016;
+
     game.scene.onDisposeObservable.addOnce(() => {
       this.sparks.dispose(false);
       this.smoke.dispose(false);
+      this.coffinSmoke.dispose(false);
       sparkTex.dispose();
       smokeTex.dispose();
       flameTexA.dispose();
@@ -385,15 +503,14 @@ export class FinalRitual {
       emberTex.emissive.dispose();
     });
 
-    // Real-branded spare vintage Elephant Safety Matches box wrapped in crimson ritual cord
+    // Real-branded spare vintage Elephant Safety Matches box beside the forest shrine's nine-candle altar
     this.spare = craft.root("ritual_spare", [0, 0, 0]);
-    const altar = area.level.interactables.find((m) => m.name === "interact_incense_bundle");
-    const at = altar?.position ?? new Vector3(-0.45, 3.62, -21.55);
     const matchBoxNode = craft.root(
       "ritual_spare_matchbox_root",
-      [at.x + 0.15, at.y + 0.022, at.z],
+      [this.spareAt.x, this.spareAt.y + 0.013, this.spareAt.z],
       this.spare,
     );
+    matchBoxNode.rotation.y = OLD_SHRINE.yaw - 0.35;
     const matchBody = pbrTex(
       "spare_match_body",
       villageBrandTextureUrl("aged_cotton_linen_bc"),
@@ -468,28 +585,49 @@ export class FinalRitual {
       );
     }
 
-    this.shadow = new RitualShadow(game.scene, neakTa);
+    this.shadow = new RitualShadow(game.scene, neakTa, groundAt);
     this.fire = new PointLight(
       "ritual_fire",
-      RITUAL_BURNER.add(new Vector3(0, 0.11, 0)),
+      this.burnerAt.add(new Vector3(0, 0.14, 0)),
       game.scene,
     );
     this.fire.diffuse.set(1, 0.44, 0.1);
-    this.fire.range = 3.4;
+    this.fire.range = 6.2;
     this.fire.renderPriority = 9;
     this.fire.intensity = 0;
 
+    game.interaction.add("interact_coffin_burner", [
+      ...this.coffinBurner.getChildMeshes(),
+      ...area.container.meshes.filter((mesh) => /^main_burner/.test(mesh.name)),
+    ]);
     game.interaction.add("interact_ritual_burner", [
       ...this.burner.getChildMeshes(),
-      ...area.container.meshes.filter((mesh) => /^main_burner/.test(mesh.name)),
+      ...this.plinth.getChildMeshes(),
     ]);
     game.interaction.add("interact_ritual_spare", this.spare);
     game.bus.on("interact:use", ({ id }) => this.use(id));
     game.bus.on("interact:focus", ({ id }) => {
-      if (!this.progress.ready || this.progress.broken || this.progress.active) return;
-      if (id === "interact_ritual_burner")
-        game.hints.show(this.progress.placed ? "hint.ritualLight" : "hint.ritualPlace", 4);
-      if (id === "interact_ritual_spare") game.hints.show("hint.ritualSpare", 4);
+      if (this.progress.broken || this.progress.active) return;
+      if (id === "interact_coffin_burner" && this.progress.ready && !this.progress.placed) {
+        game.hints.show(
+          this.progress.coffinRefused ? "hint.ritualCoffinCold" : "hint.ritualCoffinTry",
+          4,
+        );
+        return;
+      }
+      if (id === "interact_ritual_burner") {
+        if (!this.progress.ready) {
+          game.hints.show(
+            game.inventory.has("bronze_token") ? "note.ritualNeedsRest" : "hint.ritualShrineHearth",
+            4,
+          );
+        } else {
+          game.hints.show(this.progress.placed ? "hint.ritualLight" : "hint.ritualPlace", 4);
+        }
+        return;
+      }
+      if (id === "interact_ritual_spare" && this.progress.ready)
+        game.hints.show("hint.ritualSpare", 4);
     });
     this.relightMeshes = area.container.meshes.filter(
       (mesh) =>
@@ -519,9 +657,30 @@ export class FinalRitual {
     const g = this.game,
       p = this.progress;
     if (!this.handsFree || p.broken) return;
+    if (id === "interact_coffin_burner") {
+      if (!p.ready) {
+        if (g.inventory.has("bronze_token")) g.hints.show("note.ritualNeedsRest", 6);
+        return;
+      }
+      if (p.placed || Vector3.Distance(g.player.feet, COFFIN_FEET) > 2.4) return;
+      const first = p.refuseCoffin();
+      g.hands?.animate("strike");
+      this.sounds.get("coffinMatch")?.play();
+      this.sounds.get("coffinGust")?.play();
+      this.lights.flickerBurst(0.65);
+      this.coffinSmoke.manualEmitCount = 18;
+      this.coffinSmoke.start();
+      g.hints.show("note.ritualCoffinRefused", 10);
+      if (first) void this.save();
+      return;
+    }
     if (!p.ready) {
-      if (id === "interact_ritual_burner" && g.inventory.has("bronze_token"))
-        g.hints.show("note.ritualNeedsRest", 6);
+      if (id === "interact_ritual_burner") {
+        g.hints.show(
+          g.inventory.has("bronze_token") ? "note.ritualNeedsRest" : "note.ritualShrineHearthEmpty",
+          6,
+        );
+      }
       return;
     }
     if (id === "interact_ritual_spare") {
@@ -532,7 +691,8 @@ export class FinalRitual {
       }
       return;
     }
-    if (id !== "interact_ritual_burner" || Vector3.Distance(g.player.feet, CP6_FEET) > 1.9) return;
+    if (id !== "interact_ritual_burner" || Vector3.Distance(g.player.feet, this.kneelAt) > 2.3)
+      return;
     if (!p.placed) {
       if (!p.place()) return;
       g.bus.emit("sequence:end", { id: "A3-06" });
@@ -568,7 +728,7 @@ export class FinalRitual {
 
   private angle(): number {
     const eye = this.game.camera.globalPosition;
-    const target = RITUAL_BURNER.subtract(eye);
+    const target = this.burnerAt.subtract(eye);
     const forward = this.game.camera.getForwardRay().direction;
     return Math.atan2(
       forward.x * target.z - forward.z * target.x,
@@ -584,7 +744,8 @@ export class FinalRitual {
       g.threatActive = true;
       const paused = g.cutscene || document.hidden || !g.input.pointerLocked;
       const result = p.update(dt, this.angle(), paused);
-      const k = Math.max(0, Math.min(1, p.elapsed / RITUAL_SECONDS));
+      const duration = p.duration;
+      const k = Math.max(0, Math.min(1, p.elapsed / duration));
 
       // Staged scary Neak Ta shadow SFX creeping closer behind Sora's back
       if (!this.shadowDreadCue && k >= 0.16) {
@@ -595,7 +756,7 @@ export class FinalRitual {
         this.shadowStep1 = true;
         this.sounds.get("stepFar")?.play();
       }
-      if (!this.midpoint && p.elapsed >= RITUAL_SECONDS / 2) {
+      if (!this.midpoint && p.elapsed >= duration / 2) {
         this.midpoint = true;
       }
       if (!this.shadowStep2 && k >= 0.68) {
@@ -604,7 +765,7 @@ export class FinalRitual {
       }
 
       this.shadow.update(k, p.elapsed);
-      g.hints.show("hint.ritualHold", 1);
+      g.hints.show(p.warded ? "hint.ritualHoldWarded" : "hint.ritualHold", 1);
       if (result) {
         this.stopActiveSounds();
         this.voice?.stop(result === "failed");
@@ -662,7 +823,8 @@ export class FinalRitual {
 
   private apply(): void {
     const p = this.progress;
-    this.burner.setEnabled(p.ready && !p.broken);
+    this.coffinBurner.setEnabled(p.ready && !p.placed && !p.broken);
+    this.burner.setEnabled(true);
     this.token.setEnabled(p.placed && !p.broken);
     this.flameRoot.setEnabled(p.active);
     this.shadow.setEnabled(p.active);
@@ -672,8 +834,8 @@ export class FinalRitual {
 
     if (p.active) {
       const t = p.elapsed;
-      const k = Math.max(0, Math.min(1, t / RITUAL_SECONDS));
-      // Smooth ignition ramp over first 0.7 s, building fierce bronze incandescence through 16 s
+      const k = Math.max(0, Math.min(1, t / p.duration));
+      // Smooth ignition ramp over first 0.7 s, building fierce bronze incandescence through burn
       const ignite = Math.min(1, t / 0.7);
       const heat = ignite * (0.35 + 0.65 * Math.pow(k, 0.8));
       const flicker =
@@ -717,8 +879,13 @@ export class FinalRitual {
       this.sparks.emitRate = Math.round(28 + 46 * heat);
       this.smoke.emitRate = Math.round(14 + 16 * heat);
 
-      this.fire.intensity = (1.85 + 1.15 * heat) * ignite * flicker;
-      this.fire.diffuse.set(1.0, 0.36 + 0.14 * flicker, 0.06 + 0.04 * heat);
+      const wardBoost = p.warded ? 1.15 : 1;
+      this.fire.intensity = (1.85 + 1.15 * heat) * ignite * flicker * wardBoost;
+      this.fire.diffuse.set(
+        1.0,
+        (p.warded ? 0.44 : 0.36) + 0.14 * flicker,
+        (p.warded ? 0.1 : 0.06) + 0.04 * heat,
+      );
     } else {
       this.emberBedMat.emissiveIntensity = 0;
       this.tokenFaceMat.emissiveIntensity = 0;
@@ -769,13 +936,15 @@ export class FinalRitual {
       boolean,
       number,
     ][] = [
-      ["match", null, () => matchStrike(rate, seededRandom(1912)), RITUAL_BURNER, false, 0.72],
-      ["mantra", null, () => ritualDrone(rate, seededRandom(1913)), RITUAL_BURNER, true, 0.56],
+      ["coffinMatch", null, () => matchStrike(rate, seededRandom(1915)), COFFIN_BURNER, false, 0.7],
+      ["coffinGust", null, () => coldGust(rate, seededRandom(1916)), COFFIN_BURNER, false, 0.68],
+      ["match", null, () => matchStrike(rate, seededRandom(1912)), this.burnerAt, false, 0.72],
+      ["mantra", null, () => ritualDrone(rate, seededRandom(1913)), this.burnerAt, true, 0.56],
       [
         "shadowLoom",
         null,
         () => neakTaShadowLoom(rate, seededRandom(1939)),
-        CP6_FEET.add(new Vector3(0, 1.85, 1.35)),
+        this.kneelAt.add(shrineBackOffset(0, 1.85, 1.35)),
         true,
         0.78,
       ],
@@ -783,7 +952,7 @@ export class FinalRitual {
         "neakTaDread",
         recNeakTaDread,
         () => neakTaShadowLoom(rate, seededRandom(1940)),
-        CP6_FEET.add(new Vector3(0.25, 2.0, 1.55)),
+        this.kneelAt.add(shrineBackOffset(-0.25, 2.0, 1.55)),
         false,
         0.92,
       ],
@@ -791,7 +960,7 @@ export class FinalRitual {
         "stepFar",
         recStep1,
         () => coldGust(rate, seededRandom(1941)),
-        CP6_FEET.add(new Vector3(-0.3, 0.1, 2.2)),
+        this.kneelAt.add(shrineBackOffset(0.3, 0.1, 2.2)),
         false,
         0.82,
       ],
@@ -799,7 +968,7 @@ export class FinalRitual {
         "stepNear",
         recStep2,
         () => coldGust(rate, seededRandom(1942)),
-        CP6_FEET.add(new Vector3(0.18, 0.1, 0.95)),
+        this.kneelAt.add(shrineBackOffset(-0.18, 0.1, 0.95)),
         false,
         0.92,
       ],
@@ -807,7 +976,7 @@ export class FinalRitual {
         "breath",
         recBreath,
         () => rattlingBreath(rate, seededRandom(1910)),
-        CP6_FEET.add(new Vector3(0, 1.55, 0.65)),
+        this.kneelAt.add(shrineBackOffset(0, 1.55, 0.65)),
         true,
         0.7,
       ],
@@ -815,11 +984,11 @@ export class FinalRitual {
         "screech",
         recScreech,
         () => spiritShriek(rate, seededRandom(1914)),
-        CP6_FEET.add(new Vector3(0, 1.55, 1)),
+        this.kneelAt.add(shrineBackOffset(0, 1.55, 1.0)),
         false,
         0.78,
       ],
-      ["wind", null, () => coldGust(rate, seededRandom(1911)), RITUAL_BURNER, false, 0.72],
+      ["wind", null, () => coldGust(rate, seededRandom(1911)), this.burnerAt, false, 0.72],
     ];
     for (const [id, recorded, make, at, loop, volume] of specs) {
       await yieldSlice();
@@ -837,12 +1006,19 @@ export class FinalRitual {
   }
 
   /**
-   * The fire lights only what the burner's 3.4 m reaches so it never steals light slots from
-   * distant village lamps.
+   * The fire lights only what the forest shrine burner's reach touches so it never steals light
+   * slots from distant village lamps while illuminating the shrine doors, steps, plinth, and watchers.
    */
   scopeLight(): void {
+    for (const mesh of this.game.scene.meshes) {
+      if (mesh.name.startsWith("old_shrine") || mesh.name.startsWith("ritual_")) {
+        mesh.computeWorldMatrix(true);
+      }
+    }
     limitLightToRange(this.fire, this.game.scene.meshes, [
+      ...this.plinth.getChildMeshes(),
       ...this.burner.getChildMeshes(),
+      ...this.spareStone.getChildMeshes(),
       ...this.spare.getChildMeshes(),
     ]);
   }

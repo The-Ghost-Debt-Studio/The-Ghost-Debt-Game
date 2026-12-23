@@ -7,22 +7,26 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { OLD_SHRINE } from "../data/oldForest";
+import { forestHeight } from "../data/oldForestPath";
+import { RITUAL_SHADOW_LOCAL, shrineWorld } from "../data/ritual";
 import { ritualShadow } from "../data/neakTa";
 import type { NeakTa } from "../entities/NeakTa";
 
 /**
- * Full-height shadow plane directly before Sok's wreath & portrait, extending cleanly down to the
- * funeral floor (`bottom: 0`) so the looming guardian shadow NEVER clips off above the burner table.
+ * Full-height shadow plane directly before the old forest shrine's open doors and carved gable,
+ * extending from just above the front step (`bottom: 0.14`) up past the roof eaves so the looming
+ * guardian shadow climbs smoothly from the open doorway over the carved face without clipping.
  */
-const PANE = { x: -1.5, z: -15.86, width: 2.85, bottom: 0.0, height: 2.42 } as const;
+const PANE = { width: 2.65, bottom: 0.14, height: 2.8, topLift: 0.42 } as const;
 /** High-resolution silhouette canvas for silky-smooth candlelight penumbra and smoky tendrils. */
 const PICTURE = { width: 768, height: 1280, metresHigh: 2.35, foot: 0.04 } as const;
 
 /**
- * The Neak Ta's shadow on Sok's wreath and portrait while the seal burns, thrown from behind
- * Sora: a smooth, multi-layered candlelight umbra + drifting dark-smoke penumbra projected from
- * his 3D silhouette (with seamless torso fill and feathered floor fade so edges never cut off),
- * plus faint eerie eye hollows that emerge as his shadow climbs over Sok's photograph.
+ * The Neak Ta's shadow on the abandoned forest shrine's open doors and carved gable while the seal
+ * burns, thrown from behind Sora: a smooth, multi-layered candlelight umbra + drifting dark-smoke
+ * penumbra projected from his 3D silhouette (with seamless torso fill and feathered floor fade so
+ * edges never cut off), plus faint eerie eye hollows that emerge as his shadow climbs the doorway.
  */
 export class RitualShadow {
   readonly mesh: Mesh;
@@ -35,7 +39,11 @@ export class RitualShadow {
   private readonly auraMat: StandardMaterial;
   private readonly eyesMat: StandardMaterial;
 
-  constructor(scene: Scene, figure: NeakTa) {
+  constructor(
+    scene: Scene,
+    figure: NeakTa,
+    groundAt: (x: number, z: number) => number = forestHeight,
+  ) {
     const { core, aura, eyes } = drawShadowLayers(scene, figure);
     this.coreTex = core;
     this.auraTex = aura;
@@ -45,13 +53,19 @@ export class RitualShadow {
     this.auraMat = makeShadowMat("M_ritual_neakta_shadow_aura", scene, this.auraTex, "#09050b");
     this.eyesMat = makeEyesMat("M_ritual_neakta_shadow_eyes", scene, this.eyesTex);
 
+    const base = shrineWorld(RITUAL_SHADOW_LOCAL.x, 0, RITUAL_SHADOW_LOCAL.z, groundAt);
+    const midY = base.y + PANE.bottom + PANE.height / 2;
+    const facingYaw = OLD_SHRINE.yaw + Math.PI;
+    const nx = Math.sin(OLD_SHRINE.yaw);
+    const nz = Math.cos(OLD_SHRINE.yaw);
+
     this.mesh = CreatePlane(
       "ritual_neakta_shadow",
       { width: PANE.width, height: PANE.height, sideOrientation: Mesh.DOUBLESIDE },
       scene,
     );
-    this.mesh.position.set(PANE.x, PANE.bottom + PANE.height / 2, PANE.z);
-    this.mesh.rotation.y = Math.PI;
+    this.mesh.position.set(base.x, midY, base.z);
+    this.mesh.rotation.y = facingYaw;
     this.mesh.material = this.coreMat;
     this.mesh.isPickable = false;
     this.mesh.setEnabled(false);
@@ -62,8 +76,8 @@ export class RitualShadow {
       { width: PANE.width * 1.08, height: PANE.height * 1.04, sideOrientation: Mesh.DOUBLESIDE },
       scene,
     );
-    this.auraMesh.position.set(PANE.x, PANE.bottom + PANE.height / 2, PANE.z + 0.032);
-    this.auraMesh.rotation.y = Math.PI;
+    this.auraMesh.position.set(base.x + nx * 0.032, midY, base.z + nz * 0.032);
+    this.auraMesh.rotation.y = facingYaw;
     this.auraMesh.material = this.auraMat;
     this.auraMesh.isPickable = false;
     this.auraMesh.setEnabled(false);
@@ -74,8 +88,8 @@ export class RitualShadow {
       { width: PANE.width, height: PANE.height, sideOrientation: Mesh.DOUBLESIDE },
       scene,
     );
-    this.eyesMesh.position.set(PANE.x, PANE.bottom + PANE.height / 2, PANE.z + 0.016);
-    this.eyesMesh.rotation.y = Math.PI;
+    this.eyesMesh.position.set(base.x + nx * 0.016, midY, base.z + nz * 0.016);
+    this.eyesMesh.rotation.y = facingYaw;
     this.eyesMesh.material = this.eyesMat;
     this.eyesMesh.isPickable = false;
     this.eyesMesh.setEnabled(false);
@@ -83,13 +97,14 @@ export class RitualShadow {
 
   /** `k` is how far through the ritual (0..1); `time` keeps him breathing and firelight quivering. */
   update(k: number, time: number): void {
-    const { height, top, dark } = ritualShadow(k);
+    const { height, top: rawTop, dark } = ritualShadow(k);
+    const top = rawTop + PANE.topLift;
     const breath = 1 + 0.015 * Math.sin(time * 1.35) + 0.006 * Math.sin(time * 2.9);
     const lean = 0.02 * Math.sin(time * 0.78) * (0.25 + 0.75 * k);
     const flicker =
       0.008 * Math.sin(time * 9.7) + 0.005 * Math.sin(time * 17.3) + 0.0025 * Math.cos(time * 26.1);
 
-    // Core umbra projected smoothly onto the wreath, portrait, and lower cloth down to the floor
+    // Core umbra projected smoothly onto the open shrine doors and carved gable down to the steps
     const high = (PICTURE.metresHigh * height * breath) / 2;
     const wide = (high * PICTURE.width) / PICTURE.height;
     this.coreTex.uScale = PANE.width / wide;

@@ -6,6 +6,8 @@ import { SLOTS } from "../data/betel";
 import { CHANTHOU_FLAGS, chanthouStoryThreads } from "../data/chanthouPuzzle";
 import { clueFlag } from "../data/chanthouClues";
 import { WARD_STATIONS, solvedWardCount, type WardStationId } from "../data/villagePuzzles";
+import { OLD_SHRINE_OPENED } from "../data/oldShrine";
+import { SHRINE_GATE_OPENED, SHRINE_PAGE_TAKEN, SHRINE_SQUARE_SOLVED } from "../data/shrineRite";
 
 export interface VillageUpkeepSnapshot {
   lampBurning: boolean;
@@ -65,6 +67,7 @@ export function villageObjectives(
   const withUpkeep = (lines: Objective[]): Objective[] => {
     if (
       yes("ep1.vigil.started") &&
+      !yes("ep1.ritual.coffinRefused") &&
       !yes("ep1.ritual.tokenPlaced") &&
       !yes("ep1.seal1.broken") &&
       !yes("ep1.incense.scripted")
@@ -163,9 +166,18 @@ export function villageObjectives(
   if (items.has("bronze_token") || yes("ep1.ritual.tokenPlaced")) {
     const escaping =
       yes("ep1.escape.started") && !yes("ep1.escape.complete") && !yes("ep1.ritual.tokenPlaced");
+    const refused = yes("ep1.ritual.coffinRefused") || yes("ep1.ritual.tokenPlaced");
+    if (!refused) {
+      return withUpkeep([
+        { text: t("objective.ep1.ritual") },
+        ...(escaping ? [{ text: t("objective.ep1.escape"), sub: true, urgent: true }] : []),
+        { text: t("objective.ep1.ritualCoffin"), sub: true, done: false },
+        { text: t("objective.ep1.ritualLight"), sub: true, done: false },
+      ]);
+    }
     return withUpkeep([
       { text: t("objective.ep1.ritual") },
-      ...(escaping ? [{ text: t("objective.ep1.escape"), sub: true, urgent: true }] : []),
+      { text: t("objective.ep1.ritualCoffin"), sub: true, done: true },
       { text: t("objective.ep1.ritualPlace"), sub: true, done: yes("ep1.ritual.tokenPlaced") },
       ...(yes("ep1.ritual.tokenPlaced") && !yes("ep1.seal1.broken") && !items.has("blessed_matches")
         ? [{ text: t("objective.ep1.ritualSpare"), sub: true, urgent: true }]
@@ -400,9 +412,28 @@ export function villageObjectives(
         })),
       ]);
     }
+    if (!yes(SHRINE_PAGE_TAKEN)) {
+      return withUpkeep([
+        { text: t("objective.ep1.forestShrine") },
+        { text: t("objective.ep1.forestGate"), sub: true, done: yes(SHRINE_GATE_OPENED) },
+        { text: t("objective.ep1.forestDoors"), sub: true, done: yes(OLD_SHRINE_OPENED) },
+        { text: t("objective.ep1.forestCandles"), sub: true, done: yes(SHRINE_SQUARE_SOLVED) },
+        { text: t("objective.ep1.forestPage"), sub: true, done: false },
+      ]);
+    }
     return withUpkeep([
       { text: t("objective.ep1.clock") },
       { text: t("objective.ep1.clockDial"), sub: true, done: yes("ep1.puzzle.clock.solved") },
+    ]);
+  }
+
+  if (yes("ep1.village.puzzlesActive") && !yes(SHRINE_PAGE_TAKEN)) {
+    return withUpkeep([
+      { text: t("objective.ep1.forestShrine") },
+      { text: t("objective.ep1.forestGate"), sub: true, done: yes(SHRINE_GATE_OPENED) },
+      { text: t("objective.ep1.forestDoors"), sub: true, done: yes(OLD_SHRINE_OPENED) },
+      { text: t("objective.ep1.forestCandles"), sub: true, done: yes(SHRINE_SQUARE_SOLVED) },
+      { text: t("objective.ep1.forestPage"), sub: true, done: false },
     ]);
   }
 

@@ -9,9 +9,10 @@ import {
 } from "@/episodes/ep1/travel/taxiConversation";
 describe("taxi conversation", () => {
   it("gives both characters a readable exchange without overlapping lines, scares, or the final fade", () => {
-    expect(TAXI_CONVERSATION.filter((l) => l.speaker === "Sora")).toHaveLength(6);
-    expect(TAXI_CONVERSATION.filter((l) => l.speaker === "Driver")).toHaveLength(7);
+    expect(TAXI_CONVERSATION.filter((l) => l.speaker === "Sora")).toHaveLength(5);
+    expect(TAXI_CONVERSATION.filter((l) => l.speaker === "Driver")).toHaveLength(6);
     expect(TAXI_CONVERSATION.some((l) => l.text.includes("right at my window"))).toBe(false);
+    expect(TAXI_CONVERSATION.some((l) => l.text.includes("mirror"))).toBe(false);
     for (const [i, line] of TAXI_CONVERSATION.entries()) {
       expect(line.text.split(/\s+/).length / line.seconds).toBeLessThan(3);
       expect(line.km?.trim().length).toBeGreaterThan(4);
@@ -28,16 +29,16 @@ describe("taxi conversation", () => {
     expect(taxiConversationAt(32)?.speaker).toBe("Driver");
     expect(taxiConversationAt(32)?.text).toContain("weather");
     expect(taxiConversationAt(46)?.text).toContain("eyes forward");
-    expect(taxiConversationAt(50)?.speaker).toBe("Sora");
+    expect(taxiConversationAt(50)).toBeNull();
     expect(taxiConversationAt(66)?.speaker).toBe("Driver");
     expect(taxiConversationAt(66)?.text).toContain("flooded path");
     expect(taxiConversationAt(69.95)).toBeNull();
   });
   it("voices every line in Khmer, once each, finished before the next line, with driver lip-sync envelopes", () => {
     const driver = TAXI_CONVERSATION.filter((l) => l.speaker === "Driver");
-    expect(driver.map((l) => l.voice)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(driver.map((l) => l.voice)).toEqual([1, 2, 3, 4, 5, 7]);
     expect(TAXI_CONVERSATION.filter((l) => l.speaker === "Sora").map((l) => l.voice)).toEqual([
-      1, 2, 3, 4, 5, 6,
+      1, 2, 3, 4, 5,
     ]);
     for (const [i, line] of TAXI_CONVERSATION.entries()) {
       expect(line.clip).toBeLessThanOrEqual(line.seconds);
