@@ -1,5 +1,4 @@
 import type { Flags } from "@/core/Flags";
-import { SHRINE_PAGE_TAKEN } from "../data/shrineRite";
 
 /** A1-12: an incense cycle may pass even if Sora renews the sticks early. */
 export class VigilProgress {
@@ -23,14 +22,10 @@ export class VigilProgress {
     const villageClockDone =
       !this.flags.get("ep1.village.puzzlesActive", false) ||
       this.flags.get("ep1.puzzle.clock.solved", false);
-    const forestShrineDone =
-      !this.flags.get("ep1.village.puzzlesActive", false) ||
-      this.flags.get(SHRINE_PAGE_TAKEN, false);
     return (
       underTent &&
       handsFree &&
       villageClockDone &&
-      forestShrineDone &&
       this.flags.get("ep1.betel.done", false) &&
       (!this.flags.get("ep1.arrival.phoneFlow", false) ||
         this.flags.get("ep1.arrival.matchesTaken", false)) &&

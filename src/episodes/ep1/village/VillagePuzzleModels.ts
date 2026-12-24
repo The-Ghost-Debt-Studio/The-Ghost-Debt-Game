@@ -193,6 +193,136 @@ export class VillagePuzzleModels {
     return m;
   }
 
+  private ep2FlowerMat(
+    key: string,
+    bc: VillageBrandId,
+    n: VillageBrandId,
+    albedoHex: string,
+    roughness = 0.62,
+  ): PBRMaterial {
+    const existing = this.mats.get(key);
+    if (existing) return existing;
+    const m = this.pbrWebpMat(key, bc, n, {
+      albedoHex,
+      roughness,
+      metallic: 0.0,
+      bumpLevel: 1.05,
+      clamp: true,
+      doubleSided: true,
+      hasAlpha: true,
+    });
+    m.useAlphaFromAlbedoTexture = true;
+    m.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+    m.alphaCutOff = 0.38;
+    m.backFaceCulling = false;
+    m.twoSidedLighting = true;
+    return m;
+  }
+
+  private beeswaxMat(): PBRMaterial {
+    return this.pbrWebpMat("ep2_beeswax", "ep2_beeswax_bc", "ep2_beeswax_n", {
+      uScale: 1.6,
+      vScale: 1.6,
+      albedoHex: "#e8d4a6",
+      roughness: 0.54,
+      metallic: 0.0,
+      bumpLevel: 1.1,
+      clearCoat: 0.18,
+      clearCoatRough: 0.38,
+    });
+  }
+
+  private hammeredBronzeMat(): PBRMaterial {
+    return this.pbrWebpMat(
+      "ep2_hammered_bronze",
+      "ep2_hammered_bronze_bc",
+      "ep2_hammered_bronze_n",
+      {
+        uScale: 2.2,
+        vScale: 2.2,
+        albedoHex: "#c8ae78",
+        roughness: 0.42,
+        metallic: 0.84,
+        bumpLevel: 1.35,
+      },
+    );
+  }
+
+  private waterMat(name: string, hex: string): PBRMaterial {
+    const existing = this.mats.get(name);
+    if (existing) return existing;
+    const m = this.mat(name, hex, 0.06, 0.14);
+    const ripple = new Texture(
+      villageBrandTextureUrl("al_ash_n"),
+      this.scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    ripple.wrapU = Texture.WRAP_ADDRESSMODE;
+    ripple.wrapV = Texture.WRAP_ADDRESSMODE;
+    ripple.uScale = 3;
+    ripple.vScale = 3;
+    ripple.level = 0.06;
+    ripple.anisotropicFilteringLevel = 4;
+    this.externalTextures.push(ripple);
+    m.bumpTexture = ripple;
+    m.clearCoat.isEnabled = true;
+    m.clearCoat.intensity = 0.7;
+    m.clearCoat.roughness = 0.08;
+    return m;
+  }
+
+  /** Curved 4×4 floral petal/leaf card so macro-photo alpha cutouts hold natural depth. */
+  private createCuppedCard(
+    name: string,
+    width: number,
+    height: number,
+    cupDepth: number,
+    mat: PBRMaterial,
+    parent: TransformNode,
+    pos: [number, number, number] = [0, 0, 0],
+    rot: [number, number, number] = [0, 0, 0],
+  ): Mesh {
+    const segs = 4;
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+    for (let j = 0; j <= segs; j++) {
+      const v = j / segs;
+      const vn = v * 2 - 1;
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const un = u * 2 - 1;
+        const r2 = un * un + vn * vn;
+        positions.push(un * (width * 0.5), cupDepth * (1 - r2 * 0.55), vn * (height * 0.5));
+        uvs.push(u, 1 - v);
+      }
+    }
+    const row = segs + 1;
+    for (let j = 0; j < segs; j++) {
+      for (let i = 0; i < segs; i++) {
+        const a = j * row + i;
+        indices.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
+      }
+    }
+    const normals: number[] = [];
+    VertexData.ComputeNormals(positions, indices, normals);
+    const vd = new VertexData();
+    vd.positions = positions;
+    vd.indices = indices;
+    vd.normals = normals;
+    vd.uvs = uvs;
+    const mesh = new Mesh(`${name}_${this.serial++}`, this.scene);
+    vd.applyToMesh(mesh);
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    mesh.rotation.set(rot[0], rot[1], rot[2]);
+    mesh.material = mat;
+    mesh.isPickable = false;
+    mesh.parent = parent;
+    return mesh;
+  }
+
   private box(
     parent: TransformNode,
     name: string,
@@ -447,17 +577,6 @@ export class VillagePuzzleModels {
       clearCoat: 0.16,
       clearCoatRough: 0.36,
       bumpLevel: 1.15,
-      doubleSided: true,
-    });
-  }
-
-  private marigoldPetalMat(variant: "deep" | "golden"): PBRMaterial {
-    const key = variant === "deep" ? "marigold_petal_deep" : "marigold_petal_gold";
-    return this.pbrWebpMat(key, "prop_marigold_petal_bc", "prop_marigold_petal_n", {
-      albedoHex: variant === "deep" ? "#d47c2e" : "#ecaa3a",
-      roughness: 0.68,
-      metallic: 0.0,
-      bumpLevel: 1.05,
       doubleSided: true,
     });
   }
@@ -1160,8 +1279,27 @@ export class VillagePuzzleModels {
       metallic: 0.02,
       clamp: true,
     });
-    const cedarMat = this.mat("pencil_cedar_cone", "#a87a4e", 0.86, 0.0);
-    const eraserMat = this.mat("pencil_eraser_worn", "#a66460", 0.86, 0.0);
+    const cedarMat = this.pbrWebpMat("pencil_cedar_cone", "oa_teak_bc", "oa_teak_n", {
+      uScale: 2.0,
+      vScale: 2.0,
+      albedoHex: "#b88c5e",
+      roughness: 0.84,
+      metallic: 0.0,
+      bumpLevel: 0.9,
+    });
+    const eraserMat = this.pbrWebpMat(
+      "pencil_eraser_worn",
+      "aged_cotton_linen_bc",
+      "aged_cotton_linen_n",
+      {
+        uScale: 3.0,
+        vScale: 3.0,
+        albedoHex: "#ae6b66",
+        roughness: 0.86,
+        metallic: 0.0,
+        bumpLevel: 0.75,
+      },
+    );
     const penRoot = new TransformNode(`moto_pencil_${this.serial++}`, this.scene);
     penRoot.parent = root;
     penRoot.position.set(0.26, 0.784, 0.07);
@@ -1306,7 +1444,14 @@ export class VillagePuzzleModels {
       0.026,
       0.016,
       [0.022, 0.174, 0.012],
-      this.mat("castrol_red_cap", "#961a14", 0.42, 0.05),
+      this.pbrWebpMat("castrol_red_cap", "moto_red_metal_bc", "moto_red_metal_n", {
+        uScale: 1.5,
+        vScale: 1.5,
+        albedoHex: "#9e2018",
+        roughness: 0.42,
+        metallic: 0.25,
+        bumpLevel: 0.8,
+      }),
       undefined,
       14,
     );
@@ -1462,10 +1607,52 @@ export class VillagePuzzleModels {
     ropeTopLocal = 3.23,
     basketOffsetLocal: readonly [number, number, number] = [-2.67, 1.18, 0.96],
   ): WellRigHandles {
-    const wetWood = this.darkHardwoodMat();
-    const iron = this.ironForgedMat();
-    const rope = this.ropeMat();
-    const water = this.mat("well_dark_water", "#0b1416", 0.06, 0.14);
+    const staveTeak = this.pbrWebpMat("well_stave_teak", "oa_teak_bc", "oa_teak_n", {
+      albedoHex: "#8c7a66",
+      roughness: 0.74,
+      metallic: 0.02,
+      clearCoat: 0.18,
+      clearCoatRough: 0.42,
+      bumpLevel: 1.5,
+    });
+    const staveDark = this.pbrWebpMat(
+      "well_stave_dark",
+      "gate_aged_hardwood_bc",
+      "gate_aged_hardwood_n",
+      {
+        albedoHex: "#5c4d3e",
+        roughness: 0.68,
+        metallic: 0.02,
+        clearCoat: 0.24,
+        clearCoatRough: 0.36,
+        bumpLevel: 1.55,
+      },
+    );
+    const iron = this.pbrWebpMat("well_iron_band", "forged_iron_bc", "forged_iron_n", {
+      uScale: 2.2,
+      vScale: 1.2,
+      albedoHex: "#6e6862",
+      roughness: 0.56,
+      metallic: 0.82,
+      bumpLevel: 1.45,
+    });
+    const rope = this.pbrWebpMat("well_haul_braid_rope", "hemp_rope_bc", "hemp_rope_n", {
+      uScale: 1.8,
+      vScale: 14,
+      albedoHex: "#8f7d61",
+      roughness: 0.96,
+      metallic: 0.0,
+      bumpLevel: 1.35,
+    });
+    const lashingRope = this.pbrWebpMat("well_lash_braid_rope", "hemp_rope_bc", "hemp_rope_n", {
+      uScale: 2.6,
+      vScale: 2.6,
+      albedoHex: "#8c795d",
+      roughness: 0.96,
+      metallic: 0.0,
+      bumpLevel: 1.35,
+    });
+    const water = this.waterMat("well_dark_water", "#0b1416");
 
     const sweepNode = new TransformNode(`well_sweep_pivot_${this.serial++}`, this.scene);
     sweepNode.parent = root;
@@ -1483,78 +1670,170 @@ export class VillagePuzzleModels {
     bucketNode.parent = root;
     bucketNode.position.set(0, 0.34, 0);
 
-    // Tapered waterlogged Cambodian hardwood stave bucket + vertical stave seams
+    // Inner dark watertight stave core so seams between outer staves show deep wet shadow grooves
     this.lathe(
       bucketNode,
-      "well_bucket_body",
+      "well_bucket_core",
       [
-        [0.0, -0.17],
-        [0.14, -0.17],
-        [0.176, 0.17],
-        [0.16, 0.17],
-        [0.125, -0.14],
+        [0.0, -0.155],
+        [0.132, -0.155],
+        [0.165, 0.166],
+        [0.156, 0.166],
+        [0.123, -0.14],
         [0.0, -0.14],
       ],
       [0, 0, 0],
-      wetWood,
+      staveDark,
       24,
     );
+    // 16 individual tapered vertical wooden staves with distinct bevelled seams and vertical grain
+    const staveCount = 16;
+    const staveTilt = Math.atan2(0.176 - 0.14, 0.34);
+    const midR = (0.14 + 0.176) * 0.5 - 0.005;
+    for (let k = 0; k < staveCount; k++) {
+      const a = (k / staveCount) * Math.PI * 2;
+      const sx = Math.sin(a) * midR;
+      const sz = Math.cos(a) * midR;
+      const pivot = new TransformNode(`well_stave_pivot_${this.serial++}`, this.scene);
+      pivot.parent = bucketNode;
+      pivot.position.set(sx, 0, sz);
+      pivot.rotation.y = a;
+      pivot.rotation.x = -staveTilt;
+      this.uvBox(
+        pivot,
+        `well_bucket_stave_${k}`,
+        [0.06, 0.344, 0.015],
+        [0, 0, 0],
+        k % 3 === 0 ? staveDark : staveTeak,
+        undefined,
+        0.34,
+        [k * 0.23, (k % 3) * 0.19],
+        true,
+      );
+    }
+    // Chamfered wooden bottom planks visible from below when hoisted
+    for (let p = 0; p < 4; p++) {
+      const pz = -0.096 + p * 0.064;
+      const pw = Math.sqrt(Math.max(0.01, 0.132 * 0.132 - pz * pz)) * 1.92;
+      this.uvBox(
+        bucketNode,
+        `well_bucket_bottom_${p}`,
+        [pw, 0.018, 0.058],
+        [0, -0.158, pz],
+        staveDark,
+        undefined,
+        0.34,
+        [p * 0.29, 0.11],
+      );
+    }
     // Dark glistening well water inside bucket
     this.cyl(bucketNode, "well_bucket_water", 0.3, 0.015, [0, 0.09, 0], water, undefined, 20);
-    // Twin hand-riveted forged iron barrel hoops + bolted ear lugs + arched iron bail handle
-    for (const [hy, rad] of [
-      [-0.085, 0.155],
-      [0.095, 0.173],
+    // Twin flat tapered hammered-iron barrel hoops with riveted lap plates and 8 protruding rivets
+    for (const [hy, rBot, rTop] of [
+      [-0.095, 0.155, 0.1585],
+      [0.095, 0.174, 0.1775],
     ]) {
-      const hoop = CreateTorus(
-        `well_hoop_${this.serial++}`,
-        { diameter: rad * 2, thickness: 0.016, tessellation: 24 },
+      const hHalf = 0.014;
+      const thick = 0.008;
+      this.lathe(
+        bucketNode,
+        "well_hoop_band",
+        [
+          [rBot, hy - hHalf],
+          [rBot + thick, hy - hHalf],
+          [rTop + thick, hy + hHalf],
+          [rTop, hy + hHalf],
+        ],
+        [0, 0, 0],
+        iron,
+        32,
+      );
+      const rMid = (rBot + rTop) * 0.5 + thick;
+      this.box(bucketNode, "well_hoop_lap", [0.032, 0.028, 0.006], [0, hy, rMid + 0.001], iron, [
+        -staveTilt,
+        0,
+        0,
+      ]);
+      for (let rv = 0; rv < 8; rv++) {
+        const ra = (rv / 8) * Math.PI * 2;
+        this.box(
+          bucketNode,
+          "well_hoop_rivet",
+          [0.008, 0.009, 0.007],
+          [Math.sin(ra) * (rMid + 0.002), hy, Math.cos(ra) * (rMid + 0.002)],
+          iron,
+          [0, ra, 0],
+        );
+      }
+    }
+    // Forged-iron bail ears: vertical strap plates riveted down onto the upper rim & hoop with eye rings
+    for (const sx of [-0.178, 0.178]) {
+      const side = Math.sign(sx);
+      this.box(bucketNode, "well_bail_ear", [0.009, 0.118, 0.03], [sx, 0.132, 0], iron);
+      for (const ry of [0.095, 0.15]) {
+        this.cyl(
+          bucketNode,
+          "well_bail_rivet",
+          0.011,
+          0.018,
+          [sx + side * 0.003, ry, 0],
+          iron,
+          [0, 0, Math.PI / 2],
+          8,
+        );
+      }
+      const eye = CreateTorus(
+        `well_bail_eye_${this.serial++}`,
+        { diameter: 0.034, thickness: 0.008, tessellation: 14 },
         this.scene,
       );
-      hoop.position.y = hy;
-      hoop.scaling.y = 1.65;
-      hoop.material = iron;
-      hoop.parent = bucketNode;
-      // Rivet overlap boss
-      this.box(bucketNode, "well_hoop_rivet", [0.016, 0.022, 0.012], [0, hy, rad + 0.004], iron);
-    }
-    for (const sx of [-0.172, 0.172]) {
-      this.box(bucketNode, "well_bail_ear", [0.014, 0.065, 0.032], [sx, 0.16, 0], iron);
-      this.cyl(
-        bucketNode,
-        "well_bail_rivet",
-        0.012,
-        0.024,
-        [sx, 0.15, 0],
-        iron,
-        [0, 0, Math.PI / 2],
-        8,
-      );
+      eye.position.set(sx, 0.182, 0);
+      eye.rotation.z = Math.PI / 2;
+      eye.material = iron;
+      eye.parent = bucketNode;
     }
     this.tube(
       bucketNode,
       "well_bail",
       [
-        [-0.172, 0.175, 0],
-        [-0.145, 0.285, 0],
+        [-0.178, 0.182, 0],
+        [-0.148, 0.285, 0],
         [0.0, 0.335, 0],
-        [0.145, 0.285, 0],
-        [0.172, 0.175, 0],
+        [0.148, 0.285, 0],
+        [0.178, 0.182, 0],
       ],
-      0.01,
+      0.009,
       iron,
       10,
     );
-    // Twisted hemp whipping knot anchoring haul rope to bail
-    const bailKnot = CreateTorus(
-      `well_bail_knot_${this.serial++}`,
-      { diameter: 0.042, thickness: 0.018, tessellation: 14 },
-      this.scene,
+    // Turned weathered-teak handle grip sleeve at the crown of the iron bail
+    const grip = this.lathe(
+      bucketNode,
+      "well_bail_grip",
+      [
+        [0.011, -0.048],
+        [0.016, -0.042],
+        [0.02, 0.0],
+        [0.016, 0.042],
+        [0.011, 0.048],
+      ],
+      [0, 0.335, 0],
+      staveTeak,
+      16,
     );
-    bailKnot.position.set(0, 0.34, 0);
-    bailKnot.rotation.x = Math.PI / 2;
-    bailKnot.material = rope;
-    bailKnot.parent = bucketNode;
+    grip.rotation.z = Math.PI / 2;
+    // Multi-turn twisted hemp whipping coils anchoring haul rope to the bail crown
+    for (let c = 0; c < 3; c++) {
+      const bailKnot = CreateTorus(
+        `well_bail_knot_${this.serial++}`,
+        { diameter: 0.044, thickness: 0.014, tessellation: 14 },
+        this.scene,
+      );
+      bailKnot.position.set(0, 0.332 + c * 0.012, 0);
+      bailKnot.rotation.x = Math.PI / 2 + (c - 1) * 0.12;
+      bailKnot.material = lashingRope;
+      bailKnot.parent = bucketNode;
+    }
 
     const attachedHookNode = new TransformNode(`well_attached_hook_${this.serial++}`, this.scene);
     attachedHookNode.parent = bucketNode;
@@ -1588,7 +1867,18 @@ export class VillagePuzzleModels {
       dripDrops.push(drop);
     }
 
-    this.cyl(root, "well_rope_lashing", 0.054, 0.082, [0, ropeTopLocal, 0], rope, undefined, 14);
+    // Multi-turn hemp lashing collar anchoring haul rope to the bamboo sweep tip
+    for (let l = 0; l < 4; l++) {
+      const lash = CreateTorus(
+        `well_rope_lashing_${this.serial++}`,
+        { diameter: 0.054, thickness: 0.016, tessellation: 14 },
+        this.scene,
+      );
+      lash.position.set(0, ropeTopLocal - 0.024 + l * 0.016, 0);
+      lash.rotation.x = Math.PI / 2 + (l % 2 === 0 ? 0.08 : -0.08);
+      lash.material = lashingRope;
+      lash.parent = root;
+    }
 
     const initialLen = Math.max(0.25, ropeTopLocal - 0.64);
     const ropeMesh = this.cyl(
@@ -1609,7 +1899,7 @@ export class VillagePuzzleModels {
       3.4,
       1.7,
       [0, 0.95, 0],
-      wetWood,
+      staveDark,
       undefined,
       16,
     );
@@ -2356,7 +2646,13 @@ export class VillagePuzzleModels {
     });
     const leaf = this.bananaLeafMat();
     const red = this.redCordMat();
-    const jasmine = this.mat("thread_jasmine_bud", "#ddd4bc", 0.64, 0.0);
+    const jasmine = this.ep2FlowerMat(
+      "ep2_jasmine_card",
+      "ep2_jasmine_bc",
+      "ep2_jasmine_n",
+      "#f2ecde",
+      0.6,
+    );
 
     // Turned Cambodian dark lacquer offering dish with woven rattan accent rim
     this.lathe(
@@ -2474,15 +2770,15 @@ export class VillagePuzzleModels {
       [-0.072, 0.088],
       [0.082, -0.072],
     ]) {
-      this.cyl(
-        root,
+      this.createCuppedCard(
         "thread_jasmine",
-        0.01,
-        0.018,
-        [jx, 0.026, jz],
+        0.044,
+        0.044,
+        0.009,
         jasmine,
-        [0.45, jx * 9, 0.2],
-        8,
+        root,
+        [jx, 0.024, jz],
+        [0.08, jx * 9, 0.06],
       );
     }
 
@@ -2503,10 +2799,28 @@ export class VillagePuzzleModels {
     flower.position.set(pos[0], pos[1], pos[2]);
     flower.rotation.set(rot[0], rot[1], rot[2]);
 
-    const calyxMat = this.mat("marigold_calyx", "#223916", 0.78, 0.01);
-    const outerMat = this.marigoldPetalMat(variant);
-    const innerMat = this.marigoldPetalMat(variant === "deep" ? "golden" : "deep");
-    const coreMat = this.mat("marigold_core", "#882a05", 0.84, 0.0);
+    const calyxMat = this.pbrWebpMat("marigold_calyx_stalk", "al_stalk_bc", "al_stalk_n", {
+      uScale: 1.5,
+      vScale: 1.5,
+      albedoHex: "#3e5928",
+      roughness: 0.78,
+      metallic: 0.01,
+      bumpLevel: 1.0,
+    });
+    const mgA = this.ep2FlowerMat(
+      "ep2_marigold_a",
+      "ep2_marigold_a_bc",
+      "ep2_marigold_a_n",
+      variant === "deep" ? "#f4a52e" : "#ffd85a",
+      0.64,
+    );
+    const mgB = this.ep2FlowerMat(
+      "ep2_marigold_b",
+      "ep2_marigold_b_bc",
+      "ep2_marigold_b_n",
+      variant === "deep" ? "#ffcf4a" : "#f09c24",
+      0.64,
+    );
 
     const calyx = CreateCylinder(
       `mg_calyx_${this.serial++}`,
@@ -2520,92 +2834,45 @@ export class VillagePuzzleModels {
     );
     calyx.position.y = -0.006 * scale;
     calyx.material = calyxMat;
+    calyx.isPickable = false;
     calyx.parent = flower;
 
-    const tiers: readonly {
-      count: number;
-      rad: number;
-      y: number;
-      tilt: number;
-      pw: number;
-      ph: number;
-      mat: PBRMaterial;
-      phase: number;
-    }[] = [
-      {
-        count: 10,
-        rad: 0.024 * scale,
-        y: 0.006 * scale,
-        tilt: 1.15,
-        pw: 0.016 * scale,
-        ph: 0.022 * scale,
-        mat: outerMat,
-        phase: 0.0,
-      },
-      {
-        count: 8,
-        rad: 0.017 * scale,
-        y: 0.014 * scale,
-        tilt: 0.72,
-        pw: 0.014 * scale,
-        ph: 0.02 * scale,
-        mat: innerMat,
-        phase: 0.35,
-      },
-      {
-        count: 6,
-        rad: 0.009 * scale,
-        y: 0.02 * scale,
-        tilt: 0.34,
-        pw: 0.011 * scale,
-        ph: 0.016 * scale,
-        mat: outerMat,
-        phase: 0.7,
-      },
+    const layers: readonly [number, number, number, PBRMaterial, number, number][] = [
+      [0.068 * scale, 0.008 * scale, 0.004 * scale, mgA, 0.0, 0.0],
+      [0.056 * scale, 0.013 * scale, 0.01 * scale, mgB, 0.62, 0.14],
+      [0.042 * scale, 0.015 * scale, 0.016 * scale, mgA, 1.24, -0.1],
     ];
-
-    for (const tier of tiers) {
-      for (let i = 0; i < tier.count; i++) {
-        const a = (i / tier.count) * Math.PI * 2 + tier.phase;
-        const jitter = (((i * 7) % 5) - 2) * 0.05;
-        const pPivot = new TransformNode(`mg_pp_${this.serial++}`, this.scene);
-        pPivot.parent = flower;
-        pPivot.position.set(
-          Math.cos(a) * tier.rad,
-          tier.y + Math.abs(jitter) * 0.004 * scale,
-          Math.sin(a) * tier.rad,
-        );
-        pPivot.rotation.set(0, -a + Math.PI * 0.5, 0);
-        const petal = CreateSphere(
-          `mg_pet_${this.serial++}`,
-          { diameter: 1, segments: 6 },
-          this.scene,
-        );
-        petal.scaling.set(tier.pw * 1.16, tier.ph * 1.05, 0.0042 * scale);
-        petal.parent = pPivot;
-        petal.position.set(0, tier.ph * 0.36, 0);
-        petal.rotation.set(tier.tilt + jitter, ((i % 3) - 1) * 0.16, ((i % 2) * 2 - 1) * 0.12);
-        petal.material = tier.mat;
-      }
+    for (const [size, cup, yOff, mat, yaw, tilt] of layers) {
+      this.createCuppedCard(
+        "mg_ep2_tier",
+        size,
+        size,
+        cup,
+        mat,
+        flower,
+        [0, yOff, 0],
+        [tilt, yaw, tilt * 0.45],
+      );
     }
-
-    this.cyl(
-      flower,
-      "mg_core",
-      0.014 * scale,
-      0.012 * scale,
-      [0, 0.021 * scale, 0],
-      coreMat,
-      undefined,
-      8,
-    );
   }
 
   buildMarigoldDish(root: TransformNode): void {
     const brass = this.repousseBrassMat();
     const leaf = this.bananaLeafMat();
-    const jasmine = this.mat("jasmine_bud", "#ddd4be", 0.62, 0.01);
-    const stemGreen = this.mat("marigold_stem", "#243d19", 0.8, 0.01);
+    const jasmine = this.ep2FlowerMat(
+      "ep2_jasmine_card",
+      "ep2_jasmine_bc",
+      "ep2_jasmine_n",
+      "#f2ecde",
+      0.6,
+    );
+    const leafCardMat = this.ep2FlowerMat(
+      "ep2_marigold_leaf",
+      "ep2_marigold_leaf_bc",
+      "ep2_marigold_leaf_n",
+      "#9db078",
+      0.68,
+    );
 
     // Repoussé antique Khmer hammered brass phan pedestal dish with stepped base & lotus waist
     this.lathe(
@@ -2684,25 +2951,27 @@ export class VillagePuzzleModels {
 
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + 0.52;
-      this.box(
+      this.createCuppedCard(
+        "mg_sprig_leaf",
+        0.068,
+        0.052,
+        0.007,
+        leafCardMat,
         root,
-        "mg_sprig",
-        [0.044, 0.004, 0.022],
         [Math.cos(a) * 0.118, 0.124, Math.sin(a) * 0.118],
-        stemGreen,
-        [0.18 * Math.sin(a), -a, -0.18 * Math.cos(a)],
+        [0.14 * Math.sin(a), -a, -0.14 * Math.cos(a)],
       );
       const jx = Math.cos(a + 0.22) * 0.096;
       const jz = Math.sin(a + 0.22) * 0.096;
-      this.cyl(
-        root,
+      this.createCuppedCard(
         "mg_jasmine",
-        0.012,
-        0.02,
-        [jx, 0.135, jz],
+        0.044,
+        0.044,
+        0.009,
         jasmine,
-        [0.4 * Math.sin(a), a, -0.4 * Math.cos(a)],
-        8,
+        root,
+        [jx, 0.132, jz],
+        [0.18 * Math.sin(a), a, -0.18 * Math.cos(a)],
       );
     }
 
@@ -2837,35 +3106,45 @@ export class VillagePuzzleModels {
       bump: 0.9,
       directIntensity: 0.76,
     });
-    const marigoldDeep = this.pbrWebpMat(
-      "ruin_mg_deep",
-      "prop_marigold_petal_bc",
-      "prop_marigold_petal_n",
-      {
-        albedoHex: "#f2a92c",
-        roughness: 0.76,
-        metallic: 0,
-        bumpLevel: 1.1,
-        doubleSided: true,
-      },
+    const stemGreen = this.pbrWebpMat("ruin_mg_calyx_stalk", "al_stalk_bc", "al_stalk_n", {
+      uScale: 1.5,
+      vScale: 1.5,
+      albedoHex: "#3e5928",
+      roughness: 0.78,
+      metallic: 0.01,
+      bumpLevel: 1.0,
+    });
+    const mgLeafMat = this.ep2FlowerMat(
+      "ep2_marigold_leaf",
+      "ep2_marigold_leaf_bc",
+      "ep2_marigold_leaf_n",
+      "#9db078",
+      0.68,
     );
-    marigoldDeep.directIntensity = 0.72;
-    const marigoldGold = this.pbrWebpMat(
-      "ruin_mg_gold",
-      "prop_marigold_petal_bc",
-      "prop_marigold_petal_n",
-      {
-        albedoHex: "#ffe05a",
-        roughness: 0.72,
-        metallic: 0,
-        bumpLevel: 1.1,
-        doubleSided: true,
-      },
+    const jasmineBud = this.ep2FlowerMat(
+      "ep2_jasmine_card",
+      "ep2_jasmine_bc",
+      "ep2_jasmine_n",
+      "#f2ecde",
+      0.6,
     );
-    marigoldGold.directIntensity = 0.74;
-    const stemGreen = this.mat("ruin_mg_stem", "#223b16", 0.84, 0);
-    const jasmineBud = this.mat("ruin_jasmine_bud", "#e8e0cc", 0.64, 0);
     jasmineBud.directIntensity = 0.76;
+    const ruinMgA = this.ep2FlowerMat(
+      "ep2_marigold_a_ruin",
+      "ep2_marigold_a_bc",
+      "ep2_marigold_a_n",
+      "#f6b33c",
+      0.64,
+    );
+    ruinMgA.directIntensity = 0.76;
+    const ruinMgB = this.ep2FlowerMat(
+      "ep2_marigold_b_ruin",
+      "ep2_marigold_b_bc",
+      "ep2_marigold_b_n",
+      "#ffd95c",
+      0.64,
+    );
+    ruinMgB.directIntensity = 0.76;
 
     // 1. Turned antique Khmer hammered & chased brass offering dish (`phan`, ~22.4 cm diameter)
     const plainProfileFoot: readonly Turn[] = [
@@ -3081,9 +3360,8 @@ export class VillagePuzzleModels {
       head.position.set(pos[0], pos[1], pos[2]);
       head.rotation.set(rot[0], rot[1], rot[2]);
 
-      const outerMat = deepPrimary ? marigoldDeep : marigoldGold;
-      const innerMat = deepPrimary ? marigoldGold : marigoldDeep;
-      const coreMat = this.mat("ruin_mg_core", "#6b2104", 0.88, 0);
+      const outerMat = deepPrimary ? ruinMgA : ruinMgB;
+      const innerMat = deepPrimary ? ruinMgB : ruinMgA;
 
       const calyx = CreateCylinder(
         `ruin_mg_calyx_${this.serial++}`,
@@ -3100,92 +3378,23 @@ export class VillagePuzzleModels {
       calyx.isPickable = false;
       calyx.parent = head;
 
-      const tiers: readonly {
-        count: number;
-        rad: number;
-        y: number;
-        tilt: number;
-        pw: number;
-        ph: number;
-        mat: PBRMaterial;
-        phase: number;
-      }[] = [
-        {
-          count: 11,
-          rad: 0.023 * scale,
-          y: 0.005 * scale,
-          tilt: 1.18,
-          pw: 0.015 * scale,
-          ph: 0.021 * scale,
-          mat: outerMat,
-          phase: 0.0,
-        },
-        {
-          count: 9,
-          rad: 0.017 * scale,
-          y: 0.012 * scale,
-          tilt: 0.78,
-          pw: 0.0135 * scale,
-          ph: 0.019 * scale,
-          mat: innerMat,
-          phase: 0.32,
-        },
-        {
-          count: 7,
-          rad: 0.011 * scale,
-          y: 0.018 * scale,
-          tilt: 0.44,
-          pw: 0.011 * scale,
-          ph: 0.016 * scale,
-          mat: outerMat,
-          phase: 0.65,
-        },
-        {
-          count: 5,
-          rad: 0.005 * scale,
-          y: 0.022 * scale,
-          tilt: 0.22,
-          pw: 0.0085 * scale,
-          ph: 0.012 * scale,
-          mat: innerMat,
-          phase: 0.95,
-        },
+      const layers: readonly [number, number, number, PBRMaterial, number, number][] = [
+        [0.062 * scale, 0.007 * scale, 0.004 * scale, outerMat, 0.0, 0.0],
+        [0.05 * scale, 0.011 * scale, 0.009 * scale, innerMat, 0.68, 0.14],
+        [0.038 * scale, 0.013 * scale, 0.014 * scale, outerMat, 1.32, -0.1],
       ];
-      for (const tier of tiers) {
-        for (let i = 0; i < tier.count; i++) {
-          const a = (i / tier.count) * Math.PI * 2 + tier.phase;
-          const jitter = (((i * 7) % 5) - 2) * 0.05;
-          const piv = new TransformNode(`ruin_mg_p_${this.serial++}`, this.scene);
-          piv.parent = head;
-          piv.position.set(
-            Math.cos(a) * tier.rad,
-            tier.y + Math.abs(jitter) * 0.003 * scale,
-            Math.sin(a) * tier.rad,
-          );
-          piv.rotation.set(0, -a + Math.PI * 0.5, 0);
-          const petal = CreateSphere(
-            `ruin_mg_pet_${this.serial++}`,
-            { diameter: 1, segments: 6 },
-            this.scene,
-          );
-          petal.scaling.set(tier.pw * 1.15, tier.ph * 1.04, 0.004 * scale);
-          petal.position.set(0, tier.ph * 0.34, 0);
-          petal.rotation.set(tier.tilt + jitter, ((i % 3) - 1) * 0.16, ((i % 2) * 2 - 1) * 0.12);
-          petal.material = tier.mat;
-          petal.isPickable = false;
-          petal.parent = piv;
-        }
+      for (const [size, cup, yOff, mat, yaw, tilt] of layers) {
+        this.createCuppedCard(
+          "ruin_mg_tier",
+          size,
+          size,
+          cup,
+          mat,
+          head,
+          [0, yOff, 0],
+          [tilt, yaw, tilt * 0.45],
+        );
       }
-      this.cyl(
-        head,
-        "ruin_mg_core",
-        0.012 * scale,
-        0.01 * scale,
-        [0, 0.021 * scale, 0],
-        coreMat,
-        undefined,
-        8,
-      );
     };
 
     const blossomSpecs: readonly [
@@ -3216,11 +3425,16 @@ export class VillagePuzzleModels {
       [-0.068, 0.044, 2.65],
     ];
     for (const [fx, fz, fyaw] of foliageSpecs) {
-      this.box(dishRoot, "ruin_mg_leaf", [0.038, 0.003, 0.018], [fx, 0.034, fz], stemGreen, [
-        0.14,
-        fyaw,
-        -0.1,
-      ]);
+      this.createCuppedCard(
+        "ruin_mg_leaf",
+        0.06,
+        0.044,
+        0.006,
+        mgLeafMat,
+        dishRoot,
+        [fx, 0.034, fz],
+        [0.14, fyaw, -0.1],
+      );
     }
     const jasmineSpots: readonly [number, number, number, number][] = [
       [0.066, 0.042, 0.036, 0.4],
@@ -3233,15 +3447,15 @@ export class VillagePuzzleModels {
       [0.048, 0.054, -0.008, -0.5],
     ];
     for (const [jx, jy, jz, jyaw] of jasmineSpots) {
-      this.cyl(
-        dishRoot,
+      this.createCuppedCard(
         "ruin_jasmine",
-        0.011,
-        0.022,
-        [jx, jy + 0.006, jz],
+        0.04,
+        0.04,
+        0.008,
         jasmineBud,
-        [0.48, jyaw, 0.16],
-        8,
+        dishRoot,
+        [jx, jy + 0.002, jz],
+        [0.18, jyaw, 0.1],
       );
     }
 
@@ -3419,19 +3633,90 @@ export class VillagePuzzleModels {
       },
     );
     const leafMat = this.bananaLeafMat();
-    const wax = this.mat("beeswax_candle", "#c7ab6a", 0.62, 0.0);
-    const waxDrip = this.mat("beeswax_drip", "#b89c5e", 0.56, 0.0);
-    const charMat = this.mat("ward_char_wick", "#171412", 0.96, 0.0);
-    const stickMat = this.mat("incense_stick_body", "#6d4829", 0.94, 0);
-    const stickBase = this.mat("incense_stick_red", "#7d2219", 0.88, 0);
-    const burntAsh = this.mat("ward_burnt_tip", "#8e8980", 0.98, 0);
+    const censerBronze = this.hammeredBronzeMat();
+    const wax = this.beeswaxMat();
+    const waxDrip = this.beeswaxMat();
+    const charMat = this.pbrWebpMat("ward_char_wick", "hearth_ash_bc", "hearth_ash_n", {
+      uScale: 2.0,
+      vScale: 2.0,
+      albedoHex: "#1c1816",
+      roughness: 0.96,
+      metallic: 0.0,
+      bumpLevel: 1.1,
+    });
+    const stickMat = this.pbrWebpMat("incense_stick_body", "bamboo_culm_bc", "bamboo_culm_n", {
+      uScale: 2.0,
+      vScale: 2.0,
+      albedoHex: "#785434",
+      roughness: 0.92,
+      metallic: 0.0,
+      bumpLevel: 1.0,
+    });
+    const stickBase = this.pbrWebpMat("incense_stick_red", "bamboo_culm_bc", "bamboo_culm_n", {
+      uScale: 2.0,
+      vScale: 2.0,
+      albedoHex: "#8a2218",
+      roughness: 0.86,
+      metallic: 0.0,
+      bumpLevel: 0.95,
+    });
+    const burntAsh = this.pbrWebpMat("ward_burnt_tip", "al_ash_bc", "al_ash_n", {
+      uScale: 2.0,
+      vScale: 2.0,
+      albedoHex: "#9a948a",
+      roughness: 0.98,
+      metallic: 0.0,
+      bumpLevel: 1.2,
+    });
 
-    this.box(root, `ward_footing_${stationId}`, [0.74, 0.18, 0.66], [0, -0.03, 0], darkStone);
-    this.box(root, `ward_waist_${stationId}`, [0.62, 0.09, 0.54], [0, 0.105, 0], sandstone);
-    this.box(root, `ward_slab_${stationId}`, [0.68, 0.065, 0.6], [0, 0.1825, 0], sandstone);
+    this.uvBox(
+      root,
+      `ward_footing_${stationId}`,
+      [0.74, 0.18, 0.66],
+      [0, -0.03, 0],
+      darkStone,
+      undefined,
+      0.42,
+    );
+    this.uvBox(
+      root,
+      `ward_waist_${stationId}`,
+      [0.62, 0.09, 0.54],
+      [0, 0.105, 0],
+      sandstone,
+      undefined,
+      0.42,
+    );
+    // Stepped carved stone cornice band under the altar slab
+    this.uvBox(
+      root,
+      `ward_cornice_${stationId}`,
+      [0.65, 0.022, 0.57],
+      [0, 0.141, 0],
+      darkStone,
+      undefined,
+      0.42,
+    );
+    this.uvBox(
+      root,
+      `ward_slab_${stationId}`,
+      [0.68, 0.065, 0.6],
+      [0, 0.1825, 0],
+      sandstone,
+      undefined,
+      0.42,
+    );
     for (const cx of [-0.31, 0.31]) {
       for (const cz of [-0.27, 0.27]) {
-        this.box(root, `ward_corner_${stationId}`, [0.07, 0.11, 0.07], [cx, 0.115, cz], darkStone);
+        this.uvBox(
+          root,
+          `ward_corner_${stationId}`,
+          [0.07, 0.11, 0.07],
+          [cx, 0.115, cz],
+          darkStone,
+          undefined,
+          0.42,
+        );
       }
     }
     const altarTop = 0.215;
@@ -3463,7 +3748,7 @@ export class VillagePuzzleModels {
         [0, 0.125],
       ],
       [0, altarTop, -0.02],
-      brass,
+      censerBronze,
       28,
     );
     for (let k = 0; k < 3; k++) {
@@ -3474,7 +3759,7 @@ export class VillagePuzzleModels {
         0.026,
         0.036,
         [Math.cos(a) * 0.082, altarTop + 0.018, -0.02 + Math.sin(a) * 0.082],
-        brass,
+        censerBronze,
         [Math.sin(a) * 0.18, 0, -Math.cos(a) * 0.18],
         10,
       );
@@ -3485,7 +3770,7 @@ export class VillagePuzzleModels {
       this.scene,
     );
     bellyRing.position.set(0, altarTop + 0.148, -0.02);
-    bellyRing.material = brass;
+    bellyRing.material = censerBronze;
     bellyRing.isPickable = false;
     bellyRing.parent = root;
     for (const sgn of [-1, 1]) {
@@ -3496,7 +3781,7 @@ export class VillagePuzzleModels {
       );
       ear.position.set(sgn * 0.145, altarTop + 0.152, -0.02);
       ear.rotation.y = Math.PI / 2;
-      ear.material = brass;
+      ear.material = censerBronze;
       ear.isPickable = false;
       ear.parent = root;
     }
@@ -3695,7 +3980,7 @@ export class VillagePuzzleModels {
         0.172,
         0.008,
         [0, 0.068, 0],
-        this.mat("bowl_water", "#182b2e", 0.06, 0.14),
+        this.waterMat("bowl_water", "#182b2e"),
         undefined,
         18,
       );

@@ -151,7 +151,7 @@ export const SHRINE_SCARE = {
   near: 2.95,
   looks: 0.8,
   /** How long they must have looked before turning away does anything (s). */
-  looked: 0.9,
+  looked: 0.55,
   /** Turned away from it (cosine), and looking at it again. */
   away: 0.25,
   back: 0.86,
@@ -238,6 +238,14 @@ export class ShrineScare {
   /** It has all happened already (a saved game). */
   spend(): void {
     this.stage = "spent";
+  }
+
+  /** Directly parts the cord and begins opening the doors (e.g., pressing E on doors or candles). */
+  part(): ShrineCue[] {
+    if (this.opened || this.stage === "parting" || this.stage === "spent") return [];
+    this.stage = "parting";
+    this.clock = 0;
+    return ["snap"];
   }
 
   /** Restores the initial tapping state on an in-place checkpoint rollback. */

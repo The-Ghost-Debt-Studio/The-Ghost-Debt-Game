@@ -512,10 +512,20 @@ export class ChestModels {
     this.slip = b.root("sok_sealed_slip", [0.22, 0.05, 0.13], this.chest);
     for (let k = 0; k < 3; k++)
       b.box(this.slip, "unread_folded_paper", [0.13, 0.002, 0.072], [0, k * 0.002, 0], paper);
-    const wax = b.mat("slip_wax", "#5e1812", 0.36, 0.02);
-    wax.clearCoat.isEnabled = true;
-    wax.clearCoat.intensity = 0.45;
-    wax.clearCoat.roughness = 0.22;
+    const wax = pbrTex("slip_wax", "ep2_wax_crimson_bc", "ep2_wax_crimson_n", {
+      albedoHex: "#8a2018",
+      roughness: 0.34,
+      metallic: 0.02,
+      clearCoat: 0.48,
+      clearCoatRoughness: 0.2,
+      bumpLevel: 1.15,
+    });
+    const slipCord = pbrTex("slip_cord", "prop_cotton_skein_bc", "prop_cotton_skein_n", {
+      albedoHex: "#761a16",
+      roughness: 0.9,
+      metallic: 0,
+      bumpLevel: 1.1,
+    });
     b.box(
       this.slip,
       "closed_paper_flap",
@@ -534,7 +544,7 @@ export class ChestModels {
         [0.064, 0.008, 0.013],
       ],
       0.0012,
-      wax,
+      slipCord,
     );
     this.slip.rotation.y = 0.18;
 

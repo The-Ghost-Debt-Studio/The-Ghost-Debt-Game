@@ -60,14 +60,17 @@ describe("the nine candles", () => {
     expect(square.touch(0)).toBeNull();
   });
 
-  it("all go out for one that is out of its turn, and nothing happens at one that burns", () => {
+  it("keeps lit candles burning when one is touched out of turn, and ignores already-lit ones", () => {
     const square = new CandleSquare();
     square.touch(holder(1));
     square.touch(holder(2));
     expect(square.touch(holder(1))).toBeNull();
     expect(square.count).toBe(2);
     expect(square.touch(holder(5))).toBe("wrong");
-    expect(CANDLE_SQUARE.some((_, i) => square.lit(i))).toBe(false);
+    expect(square.count).toBe(2);
+    expect(square.lit(holder(1))).toBe(true);
+    expect(square.lit(holder(2))).toBe(true);
+    expect(square.lit(holder(5))).toBe(false);
   });
 });
 

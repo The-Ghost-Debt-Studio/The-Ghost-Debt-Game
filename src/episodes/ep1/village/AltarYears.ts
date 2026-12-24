@@ -213,7 +213,6 @@ function petal(
   const cup = 1.3 + random() * 1.3;
   const own = random() * 9;
   const twist = (random() - 0.5) * 0.9;
-  const u0 = random() * 0.4;
   const place = (u: number, v: number): Vector3 => {
     const half = wide * Math.sin(Math.PI * (0.1 + 0.9 * clamp(v)) ** 0.85) ** 0.8 + wide * 0.04;
     const turn = (u - 0.5) * 2 * cup;
@@ -235,7 +234,10 @@ function petal(
     6,
     10,
     place,
-    (u, v) => [u0 + u * 0.6, v],
+    (u, v) => [
+      0.5 + (u - 0.5) * (0.1 + 0.72 * Math.sin(Math.pow(v, 0.72) * Math.PI)),
+      0.04 + v * 0.92,
+    ],
     (at) => at.subtract(root).addInPlace(new Vector3(0, 0.001, 0)),
   );
 }

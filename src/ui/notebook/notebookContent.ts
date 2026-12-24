@@ -13,7 +13,6 @@ import {
   SHRINE_PAGE_TAKEN,
   SHRINE_SQUARE_SOLVED,
 } from "@/episodes/ep1/data/shrineRite";
-import { WARD_STATIONS, solvedWardCount } from "@/episodes/ep1/data/villagePuzzles";
 import type { NightMark, SectionId, SketchEntry } from "../diegetic/sketchbookContent";
 import { notebookMap, type NotebookMap } from "./NotebookMap";
 
@@ -111,21 +110,22 @@ export function notebookContent(
   const candlesSolved = flags.get(SHRINE_SQUARE_SOLVED, false);
   const pageTaken = flags.get(SHRINE_PAGE_TAKEN, false);
   const knowsSquare = written.has("SB-SHRINE-SQUARE");
+  const sealBroken = flags.get("ep1.seal1.broken", false);
+  const coffinRefused =
+    flags.get("ep1.ritual.coffinRefused", false) || flags.get("ep1.ritual.tokenPlaced", false);
   const showForestShrine =
     inVillage &&
-    (solvedWardCount(flags) >= WARD_STATIONS.length ||
+    (coffinRefused ||
+      sealBroken ||
       gateOpen ||
       shrineOpen ||
       candlesSolved ||
       pageTaken ||
       knowsSquare);
   if (showForestShrine) {
-    const sealBroken = flags.get("ep1.seal1.broken", false);
-    const coffinRefused =
-      flags.get("ep1.ritual.coffinRefused", false) || flags.get("ep1.ritual.tokenPlaced", false);
     const steps = [
       { id: "gate", done: gateOpen, text: "Untie the three red knots at the bamboo gate" },
-      { id: "doors", done: shrineOpen, text: "Stand before the shrine doors & let them open" },
+      { id: "doors", done: shrineOpen, text: "Open the red-corded shrine doors" },
       { id: "candles", done: candlesSolved, text: "Light the nine altar candles in order (1–9)" },
       { id: "page", done: pageTaken, text: "Take Uncle Sok’s page & blessed match from the tin" },
       ...(coffinRefused || sealBroken

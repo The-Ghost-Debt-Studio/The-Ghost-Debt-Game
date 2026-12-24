@@ -668,6 +668,102 @@ export class ChanthouPuzzle {
     }
   }
 
+  private ep2Cutout(
+    name: string,
+    bc: VillageBrandId,
+    n: VillageBrandId,
+    r: VillageBrandId,
+    hex: string,
+    roughness = 0.66,
+  ): PBRMaterial {
+    const mat = this.pbr(name, bc, n, r, {
+      hex,
+      roughness,
+      bump: 1.0,
+      doubleSided: true,
+      clamp: true,
+    });
+    mat.albedoTexture!.hasAlpha = true;
+    mat.useAlphaFromAlbedoTexture = true;
+    mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+    mat.alphaCutOff = 0.38;
+    mat.backFaceCulling = false;
+    mat.twoSidedLighting = true;
+    return mat;
+  }
+
+  private applyBoxUv(mesh: Mesh, size: readonly [number, number, number], tile = 0.35): void {
+    const uvs = mesh.getVerticesData(VertexBuffer.UVKind);
+    if (!uvs || uvs.length < 48) return;
+    const [w, h, d] = size;
+    const scales: readonly [number, number][] = [
+      [w / tile, h / tile],
+      [w / tile, h / tile],
+      [d / tile, h / tile],
+      [d / tile, h / tile],
+      [w / tile, d / tile],
+      [w / tile, d / tile],
+    ];
+    for (let f = 0; f < 6; f++) {
+      const [su, sv] = scales[f];
+      for (let v = 0; v < 4; v++) {
+        const idx = (f * 4 + v) * 2;
+        uvs[idx] *= su;
+        uvs[idx + 1] *= sv;
+      }
+    }
+    mesh.setVerticesData(VertexBuffer.UVKind, uvs);
+  }
+
+  private cuppedCard(
+    name: string,
+    width: number,
+    height: number,
+    cupDepth: number,
+    mat: PBRMaterial,
+    parent: TransformNode,
+    pos: readonly [number, number, number],
+    rot: readonly [number, number, number],
+  ): Mesh {
+    const segs = 4;
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+    for (let j = 0; j <= segs; j++) {
+      const v = j / segs;
+      const vn = v * 2 - 1;
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const un = u * 2 - 1;
+        const r2 = un * un + vn * vn;
+        positions.push(un * (width * 0.5), cupDepth * (1 - r2 * 0.55), vn * (height * 0.5));
+        uvs.push(u, 1 - v);
+      }
+    }
+    const row = segs + 1;
+    for (let j = 0; j < segs; j++) {
+      for (let i = 0; i < segs; i++) {
+        const a = j * row + i;
+        indices.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
+      }
+    }
+    const normals: number[] = [];
+    VertexData.ComputeNormals(positions, indices, normals);
+    const vd = new VertexData();
+    vd.positions = positions;
+    vd.indices = indices;
+    vd.normals = normals;
+    vd.uvs = uvs;
+    const mesh = new Mesh(`${name}_${this.serial++}`, this.game.scene);
+    vd.applyToMesh(mesh);
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    mesh.rotation.set(rot[0], rot[1], rot[2]);
+    mesh.material = mat;
+    mesh.parent = parent;
+    mesh.isPickable = false;
+    return mesh;
+  }
+
   private plainPbr(
     name: string,
     hex: string,
@@ -842,8 +938,26 @@ export class ChanthouPuzzle {
     swatch.rotation.y = -0.24;
 
     // Forged steel dressmaker pin + dark crimson glass bead piercing both slip & swatch
-    const steel = this.plainPbr("pin_steel", "#a6a9ae", 0.24, 0.92);
-    const bead = this.plainPbr("pin_bead", "#6b1512", 0.14, 0.05);
+    const steel = this.pbr("pin_steel", "brushed_steel_bc", "brushed_steel_n", undefined, {
+      hex: "#b4b8be",
+      roughness: 0.24,
+      metallic: 0.9,
+      bump: 0.65,
+      clamp: false,
+    });
+    const bead = this.pbr(
+      "pin_bead",
+      "ep2_wax_crimson_bc",
+      "ep2_wax_crimson_n",
+      "ep2_wax_crimson_r",
+      {
+        hex: "#8e1c16",
+        roughness: 0.22,
+        metallic: 0.04,
+        clearCoat: 0.5,
+        bump: 0.8,
+      },
+    );
     const shaft = CreateCylinder(
       "chp_tailor_pin_shaft",
       { diameter: 0.0022, height: 0.042, tessellation: 10 },
@@ -984,6 +1098,7 @@ export class ChanthouPuzzle {
         { width: 0.044, height: 0.016, depth: 0.044 },
         scene,
       );
+      this.applyBoxUv(foot, [0.044, 0.016, 0.044], 0.28);
       foot.material = trayWood;
       foot.parent = trayRoot;
       foot.position.set(fx, 0.008, fz);
@@ -995,6 +1110,7 @@ export class ChanthouPuzzle {
       { width: 0.42, height: 0.016, depth: 0.3 },
       scene,
     );
+    this.applyBoxUv(trayBase, [0.42, 0.016, 0.3], 0.32);
     trayBase.material = trayWood;
     trayBase.parent = trayRoot;
     trayBase.position.set(0, 0.022, 0);
@@ -1006,6 +1122,7 @@ export class ChanthouPuzzle {
       { width: 0.368, height: 0.005, depth: 0.248 },
       scene,
     );
+    this.applyBoxUv(innerBed, [0.368, 0.005, 0.248], 0.32);
     innerBed.material = trayLacquer;
     innerBed.parent = trayRoot;
     innerBed.position.set(0, 0.031, 0);
@@ -1023,6 +1140,7 @@ export class ChanthouPuzzle {
         { width: w, height: 0.034, depth: d },
         scene,
       );
+      this.applyBoxUv(rim, [w, 0.034, d], 0.32);
       rim.material = trayWood;
       rim.parent = trayRoot;
       rim.position.set(px, 0.038, pz);
@@ -1044,28 +1162,86 @@ export class ChanthouPuzzle {
       corner.position.set(bx, 0.039, bz);
     }
 
-    // Scattered dried marigold petals & a spent incense stub remaining on the tray corner
-    const petalMat = this.plainPbr("funeral_tray_marigold", "#d98b24", 0.72, 0.0);
-    petalMat.emissiveColor = new Color3(0.05, 0.025, 0.004);
-    for (const [px, pz, ry, sx, sz] of [
-      [-0.135, -0.078, 0.4, 0.026, 0.015],
-      [-0.112, -0.095, 1.2, 0.022, 0.013],
-      [-0.15, -0.052, -0.6, 0.02, 0.012],
-      [0.14, 0.088, 0.9, 0.024, 0.014],
-      [0.115, 0.098, -0.3, 0.019, 0.011],
+    // Macro-photo marigold blooms, leaf sprigs & a spent incense stub remaining on the tray corner
+    const trayMgA = this.ep2Cutout(
+      "tray_mg_a",
+      "ep2_marigold_a_bc",
+      "ep2_marigold_a_n",
+      "ep2_marigold_a_r",
+      "#f6b33c",
+      0.64,
+    );
+    const trayMgB = this.ep2Cutout(
+      "tray_mg_b",
+      "ep2_marigold_b_bc",
+      "ep2_marigold_b_n",
+      "ep2_marigold_b_r",
+      "#ffd95c",
+      0.64,
+    );
+    const trayLeaf = this.ep2Cutout(
+      "tray_mg_leaf",
+      "ep2_marigold_leaf_bc",
+      "ep2_marigold_leaf_n",
+      "ep2_marigold_leaf_r",
+      "#9db078",
+      0.68,
+    );
+    for (const [bx, bz, yaw, mat, sz] of [
+      [-0.125, -0.072, 0.4, trayMgA, 0.056],
+      [0.128, 0.082, 1.9, trayMgB, 0.048],
     ] as const) {
-      const petal = CreateCylinder(
-        `chp_funeral_petal_${this.serial++}`,
-        { diameter: 1, height: 0.003, tessellation: 8 },
-        scene,
+      this.cuppedCard(
+        "chp_tray_mg_base",
+        sz,
+        sz,
+        0.008,
+        mat,
+        trayRoot,
+        [bx, 0.037, bz],
+        [0.06, yaw, -0.04],
       );
-      petal.material = petalMat;
-      petal.parent = trayRoot;
-      petal.scaling.set(sx, 1, sz);
-      petal.position.set(px, 0.035, pz);
-      petal.rotation.y = ry;
-      petal.isPickable = false;
+      this.cuppedCard(
+        "chp_tray_mg_top",
+        sz * 0.78,
+        sz * 0.78,
+        0.011,
+        mat === trayMgA ? trayMgB : trayMgA,
+        trayRoot,
+        [bx, 0.042, bz],
+        [-0.08, yaw + 0.75, 0.06],
+      );
     }
+    for (const [lx, lz, yaw] of [
+      [-0.148, -0.052, -0.55],
+      [0.106, 0.095, 1.15],
+    ] as const) {
+      this.cuppedCard(
+        "chp_tray_leaf",
+        0.054,
+        0.04,
+        0.006,
+        trayLeaf,
+        trayRoot,
+        [lx, 0.036, lz],
+        [0.08, yaw, 0.04],
+      );
+    }
+    const stubMat = this.pbr("tray_incense_stub", "hearth_ash_bc", "hearth_ash_n", undefined, {
+      hex: "#3a2e25",
+      roughness: 0.94,
+      bump: 1.0,
+    });
+    const stub = CreateCylinder(
+      `chp_funeral_incense_stub_${this.serial++}`,
+      { diameter: 0.004, height: 0.052, tessellation: 8 },
+      scene,
+    );
+    stub.material = stubMat;
+    stub.parent = trayRoot;
+    stub.position.set(0.142, 0.037, -0.072);
+    stub.rotation.set(Math.PI / 2 - 0.04, 0.62, 0);
+    stub.isPickable = false;
 
     // Four wet bare footprints stepping across the funeral reed mats toward Uncle Sok's coffin & bundle
     const fpMat = wetFootprintMaterial(scene, "M_chp_funeral_footprint");
@@ -1296,7 +1472,13 @@ export class ChanthouPuzzle {
       bump: 0.9,
       clearCoat: 0.15,
     });
-    const forgedIron = this.plainPbr("shuttle_iron", "#242527", 0.52, 0.78);
+    const forgedIron = this.pbr("shuttle_iron", "forged_iron_bc", "forged_iron_n", undefined, {
+      hex: "#3e3a36",
+      metallic: 0.8,
+      roughness: 0.56,
+      bump: 1.2,
+      clamp: false,
+    });
     const bambooQuill = this.pbr("shuttle_quill", "al_teak_bc", "al_teak_n", "al_teak_r", {
       hex: "#9b7a48",
       roughness: 0.62,
@@ -1597,7 +1779,13 @@ export class ChanthouPuzzle {
     yantraMat.maxSimultaneousLights = 8;
     this.materials.push(yantraMat);
 
-    const forgedIron = this.plainPbr("loom_web_iron", "#201a16", 0.68, 0.78);
+    const forgedIron = this.pbr("loom_web_iron", "forged_iron_bc", "forged_iron_n", undefined, {
+      hex: "#3e3a36",
+      metallic: 0.8,
+      roughness: 0.56,
+      bump: 1.2,
+      clamp: false,
+    });
 
     // UV rects matching art-source/textures/shrineYantra/layout.json (y0 = top, y1 = bottom)
     const YANTRA_UV = {
@@ -2040,7 +2228,20 @@ export class ChanthouPuzzle {
       roughness: 0.36,
       clearCoat: 0.14,
     });
-    const ribbonMat = this.plainPbr("yaymey_ribbon", "#6c1d18", 0.78, 0);
+    const ribbonMat = this.pbr(
+      "yaymey_ribbon",
+      "aged_cotton_linen_bc",
+      "aged_cotton_linen_n",
+      undefined,
+      {
+        hex: "#74201a",
+        roughness: 0.82,
+        bump: 1.0,
+        uScale: 2,
+        vScale: 2,
+        clamp: false,
+      },
+    );
 
     const W = 0.25;
     const D = 0.19;
@@ -2355,10 +2556,35 @@ export class ChanthouPuzzle {
         clearCoat: 0.14,
       },
     );
-    const tailorTapeMat = this.plainPbr("attic_tailor_tape", "#1d1815", 0.92, 0.02);
-    const leatherCollarMat = this.plainPbr("attic_neck_leather", "#2c1b12", 0.72, 0.04);
-    const pearlMat = this.plainPbr("attic_pearl_btn", "#d6cbb6", 0.24, 0.1);
-    const basteRedMat = this.plainPbr("attic_baste_red", "#7a1814", 0.86, 0);
+    const tailorTapeMat = this.pbr(
+      "attic_tailor_tape",
+      "aged_cotton_linen_bc",
+      "aged_cotton_linen_n",
+      undefined,
+      { hex: "#28221e", roughness: 0.92, bump: 1.0, uScale: 2, vScale: 2, clamp: false },
+    );
+    const leatherCollarMat = this.pbr(
+      "attic_neck_leather",
+      "prop_leather_ledger_bc",
+      "prop_leather_ledger_n",
+      undefined,
+      { hex: "#3e281b", roughness: 0.7, metallic: 0.04, bump: 1.05, clamp: false },
+    );
+    const pearlMat = this.pbr("attic_pearl_btn", "al_porcelain_bc", "al_porcelain_n", undefined, {
+      hex: "#ddd4c0",
+      roughness: 0.22,
+      metallic: 0.06,
+      clearCoat: 0.45,
+      bump: 0.7,
+      clamp: false,
+    });
+    const basteRedMat = this.pbr(
+      "attic_baste_red",
+      "aged_cotton_linen_bc",
+      "aged_cotton_linen_n",
+      undefined,
+      { hex: "#821c16", roughness: 0.86, bump: 1.0, uScale: 2, vScale: 2, clamp: false },
+    );
     const twine = this.pbr("attic_twine", "vd_cord_bc", "vd_cord_n", "vd_cord_r", {
       hex: "#786246",
       roughness: 0.92,
@@ -2837,8 +3063,18 @@ export class ChanthouPuzzle {
     ash.scaling.set(1, 0.25, 1);
     ash.position.set(0.015, 0.048, -0.02);
 
-    const redStem = this.plainPbr("mem_red_stem", "#9e1c16", 0.72, 0);
-    const stickBody = this.plainPbr("mem_incense_body", "#5b422a", 0.88, 0);
+    const redStem = this.pbr("mem_red_stem", "bamboo_culm_bc", "bamboo_culm_n", undefined, {
+      hex: "#9c2218",
+      roughness: 0.76,
+      bump: 0.95,
+      clamp: false,
+    });
+    const stickBody = this.pbr("mem_incense_body", "hearth_ash_bc", "hearth_ash_n", undefined, {
+      hex: "#664a30",
+      roughness: 0.9,
+      bump: 1.05,
+      clamp: false,
+    });
     const emberMat = this.plainPbr("mem_ember", "#ff6818", 0.4, 0, "#ff4808");
 
     const stem = CreateCylinder(

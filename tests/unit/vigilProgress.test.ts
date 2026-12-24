@@ -18,9 +18,6 @@ describe("Act I handover", () => {
     expect(progress.ready(true, false)).toBe(false);
     expect(progress.ready(true, true)).toBe(false);
     flags.set("ep1.puzzle.clock.solved", true);
-    // In Village mode, the old forest shrine is also required before Act II opens.
-    expect(progress.ready(true, true)).toBe(false);
-    flags.set("ep1.shrineRite.page", true);
     expect(progress.ready(true, true)).toBe(true);
     flags.set("ep1.act2.started", true);
     expect(progress.ready(true, true)).toBe(false);

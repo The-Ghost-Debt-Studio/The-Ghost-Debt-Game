@@ -82,7 +82,6 @@ export class CandleSquare {
   touch(candle: number): CandleAnswer | null {
     if (this.solved || this.lit(candle)) return null;
     if (CANDLE_SQUARE[candle] !== this.count + 1) {
-      this.count = 0;
       return "wrong";
     }
     this.count++;

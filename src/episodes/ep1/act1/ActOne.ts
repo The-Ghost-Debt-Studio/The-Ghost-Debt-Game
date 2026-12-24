@@ -263,7 +263,7 @@ export class ActOne {
     const burning: BurningTip[] = [];
     let movedFlames = new Map<string, Vector3>();
     let villageSolidBoxes: ColliderBox[] = [];
-    let funeralStage: FuneralStage = { cups: [], rests: [] };
+    let funeralStage: FuneralStage = { cups: [], rests: [], easelFloor: 0 };
     this.border = new ForestBorder(game.scene, game.preset);
     this.forest = new OldForest(game.scene, game.preset, this.border);
     const structGuard =
@@ -452,6 +452,7 @@ export class ActOne {
         void this.beats.saveProgress();
       },
       (id, options) => void this.voice.say(id, options),
+      () => this.vigil?.lamp.burning ?? false,
     );
     this.area.level.flames.set(this.oldShrine.lamp.name, this.oldShrine.lamp);
 

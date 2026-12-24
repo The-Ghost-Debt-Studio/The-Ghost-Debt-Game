@@ -131,9 +131,14 @@ export function resolveVillageHint(
   if (chestUnfinished(f, items)) return { key: "guide.ep1.chestRest" };
   if (items.has("bronze_token") || yes("ep1.ritual.tokenPlaced")) {
     if (!yes("ep1.ritual.tokenPlaced")) {
-      return {
-        key: yes("ep1.ritual.coffinRefused") ? "guide.ep1.ritualPlace" : "guide.ep1.ritualCoffin",
-      };
+      if (!yes("ep1.ritual.coffinRefused")) return { key: "guide.ep1.ritualCoffin" };
+      if (yes("ep1.village.puzzlesActive") && !yes(SHRINE_PAGE_TAKEN)) {
+        if (!yes(SHRINE_GATE_OPENED)) return { key: "guide.ep1.forestGate" };
+        if (!yes(OLD_SHRINE_OPENED)) return { key: "guide.ep1.forestDoors" };
+        if (!yes(SHRINE_SQUARE_SOLVED)) return { key: "guide.ep1.forestCandles" };
+        return { key: "guide.ep1.forestPage" };
+      }
+      return { key: "guide.ep1.ritualPlace" };
     }
     if (!items.has("blessed_matches")) return { key: "guide.ep1.ritualSpare" };
     return { key: "guide.ep1.ritualLight" };
@@ -245,20 +250,7 @@ export function resolveVillageHint(
         };
       return { key: items.has("ward_marigold") ? "guide.ep1.wardRuinReady" : "guide.ep1.wardRuin" };
     }
-    if (!yes(SHRINE_PAGE_TAKEN)) {
-      if (!yes(SHRINE_GATE_OPENED)) return { key: "guide.ep1.forestGate" };
-      if (!yes(OLD_SHRINE_OPENED)) return { key: "guide.ep1.forestDoors" };
-      if (!yes(SHRINE_SQUARE_SOLVED)) return { key: "guide.ep1.forestCandles" };
-      return { key: "guide.ep1.forestPage" };
-    }
     return { key: "guide.ep1.clock" };
-  }
-
-  if (yes("ep1.village.puzzlesActive") && !yes(SHRINE_PAGE_TAKEN)) {
-    if (!yes(SHRINE_GATE_OPENED)) return { key: "guide.ep1.forestGate" };
-    if (!yes(OLD_SHRINE_OPENED)) return { key: "guide.ep1.forestDoors" };
-    if (!yes(SHRINE_SQUARE_SOLVED)) return { key: "guide.ep1.forestCandles" };
-    return { key: "guide.ep1.forestPage" };
   }
 
   return { key: "guide.ep1.vigil" };
