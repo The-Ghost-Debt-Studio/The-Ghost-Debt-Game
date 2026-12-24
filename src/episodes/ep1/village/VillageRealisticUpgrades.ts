@@ -891,6 +891,737 @@ export function applyVillageRealisticUpgrades(
     bumpLevel: 0.9,
   });
 
+  // Full house interior props material audit: eliminate every remaining flat untextured (NO-TEX)
+  // and normal-less (BC-only) prop material in ep1_area_village.glb.
+  const addNormalOnly = (
+    name: string,
+    nBrand: Parameters<typeof villageBrandTextureUrl>[0],
+    uScale: number,
+    vScale: number,
+    bumpLevel: number,
+    roughness?: number,
+    clearCoat?: number,
+  ): void => {
+    const mat = container.materials.find(
+      (m): m is PBRMaterial => m instanceof PBRMaterial && m.name === name,
+    );
+    if (!mat) return;
+    if (!mat.bumpTexture) {
+      const nt = loadTiledTex(nBrand, uScale, vScale, true);
+      nt.level = bumpLevel;
+      mat.bumpTexture = nt;
+    }
+    if (roughness !== undefined) mat.roughness = roughness;
+    if (clearCoat !== undefined) {
+      if (clearCoat > 0) {
+        mat.clearCoat.isEnabled = true;
+        mat.clearCoat.intensity = clearCoat;
+        mat.clearCoat.roughness = 0.28;
+      } else {
+        mat.clearCoat.isEnabled = false;
+      }
+    }
+  };
+
+  // --- Wood, frames & bamboo
+  upgradeMat("M_frame_wood", {
+    bc: "al_rosewood_bc",
+    n: "al_rosewood_n",
+    uScale: 1.5,
+    vScale: 1.5,
+    albedoHex: "#543927",
+    roughness: 0.52,
+    metallic: 0.02,
+    clearCoat: 0.18,
+    bumpLevel: 1.0,
+  });
+  upgradeMat("M_fu_frame_red_gold", {
+    bc: "khmer_lacquer_bc",
+    n: "khmer_lacquer_n",
+    uScale: 1.4,
+    vScale: 1.4,
+    albedoHex: "#8f2b1c",
+    roughness: 0.42,
+    metallic: 0.12,
+    clearCoat: 0.26,
+    bumpLevel: 0.9,
+  });
+  for (const bName of [
+    "M_rv_bamboo_culm",
+    "M_offering_bamboo_pin",
+    "M_hall_altar_slathor_bamboo",
+  ]) {
+    upgradeMat(bName, {
+      bc: "bamboo_culm_bc",
+      n: "bamboo_culm_n",
+      uScale: 1.8,
+      vScale: 1.8,
+      albedoHex: "#b8a074",
+      roughness: 0.74,
+      metallic: 0.0,
+      bumpLevel: 1.15,
+    });
+  }
+  for (const bName of ["M_rv_bamboo_node", "M_hall_altar_slathor_rib"]) {
+    upgradeMat(bName, {
+      bc: "bamboo_culm_bc",
+      n: "bamboo_culm_n",
+      uScale: 2.0,
+      vScale: 2.0,
+      albedoHex: "#8a7248",
+      roughness: 0.78,
+      metallic: 0.0,
+      bumpLevel: 1.25,
+    });
+  }
+
+  // --- Iron, tin, brass & gilt
+  for (const iName of [
+    "M_iron",
+    "M_house_detail_iron_fixings.001",
+    "M_rv_nail",
+    "M_shrine_iron",
+    "M_shrine_rust",
+  ]) {
+    upgradeMat(iName, {
+      bc: "forged_iron_bc",
+      n: "forged_iron_n",
+      uScale: 1.8,
+      vScale: 1.8,
+      albedoHex: iName === "M_shrine_rust" ? "#6c4836" : "#66625e",
+      roughness: iName === "M_shrine_rust" ? 0.78 : 0.58,
+      metallic: iName === "M_shrine_rust" ? 0.42 : 0.8,
+      bumpLevel: 1.2,
+    });
+  }
+  upgradeMat("M_hr_tin_reflector", {
+    bc: "brushed_steel_bc",
+    n: "brushed_steel_n",
+    uScale: 2.0,
+    vScale: 2.0,
+    albedoHex: "#a8a296",
+    roughness: 0.36,
+    metallic: 0.86,
+    bumpLevel: 0.8,
+  });
+  for (const brName of [
+    "M_rv_brass",
+    "M_rv_brass_old",
+    "M_fu_gilt_tray",
+    "M_hr_gilt",
+    "M_funeral_gilt.001",
+    "M_hall_altar_edge",
+    "M_offering_tarnished_brass",
+  ]) {
+    upgradeMat(brName, {
+      bc: "aged_brass_patina_bc",
+      n: "aged_brass_patina_n",
+      uScale: 1.6,
+      vScale: 1.6,
+      albedoHex: brName.includes("old") || brName.includes("tarnished") ? "#b89c64" : "#d4b87a",
+      roughness: brName.includes("old") || brName.includes("tarnished") ? 0.52 : 0.42,
+      metallic: 0.82,
+      bumpLevel: 0.95,
+    });
+  }
+
+  // --- Lacquerware, porcelain, enamel & clay
+  upgradeMat("M_hr_red_lacquer", {
+    bc: "khmer_lacquer_bc",
+    n: "khmer_lacquer_n",
+    uScale: 1.4,
+    vScale: 1.4,
+    albedoHex: "#96261a",
+    roughness: 0.34,
+    metallic: 0.0,
+    clearCoat: 0.34,
+    bumpLevel: 0.7,
+  });
+  upgradeMat("M_rv_black_lacquer", {
+    bc: "khmer_lacquer_bc",
+    n: "khmer_lacquer_n",
+    uScale: 1.4,
+    vScale: 1.4,
+    albedoHex: "#2b2422",
+    roughness: 0.32,
+    metallic: 0.04,
+    clearCoat: 0.38,
+    bumpLevel: 0.65,
+  });
+  for (const pName of ["M_hr_porcelain", "M_hp_enamel"]) {
+    upgradeMat(pName, {
+      bc: "al_porcelain_bc",
+      n: "al_porcelain_n",
+      uScale: 1.4,
+      vScale: 1.4,
+      albedoHex: "#dcd6ca",
+      roughness: 0.26,
+      metallic: 0.02,
+      clearCoat: 0.4,
+      bumpLevel: 0.55,
+    });
+  }
+  for (const pName of ["M_hr_porcelain_blue", "M_hp_enamel_rim"]) {
+    upgradeMat(pName, {
+      bc: "al_porcelain_bc",
+      n: "al_porcelain_n",
+      uScale: 1.4,
+      vScale: 1.4,
+      albedoHex: "#2c4466",
+      roughness: 0.26,
+      metallic: 0.04,
+      clearCoat: 0.4,
+      bumpLevel: 0.55,
+    });
+  }
+  upgradeMat("M_hall_altar_clay", {
+    bc: "al_clay_bc",
+    n: "al_clay_n",
+    uScale: 1.4,
+    vScale: 1.4,
+    albedoHex: "#a86e4c",
+    roughness: 0.86,
+    metallic: 0.0,
+    bumpLevel: 1.2,
+  });
+  addNormalOnly("MAHS-IDN-COL-028-O-0002.002", "jar_martaban_n", 1.0, 1.0, 1.0, 0.48, 0.22);
+
+  // --- House fabrics, krama, hammock, rope, leather, books & sandals
+  upgradeMat("M_krama", {
+    bc: "krama_check_red",
+    n: "aged_cotton_linen_n",
+    uScale: 1.8,
+    vScale: 1.8,
+    albedoHex: "#c8bab0",
+    roughness: 0.92,
+    metallic: 0.0,
+    bumpLevel: 0.95,
+  });
+  for (const cName of [
+    "M_house_detail_hammock_cotton.001",
+    "M_house_detail_hammock_hem",
+    "M_cotton_dirty",
+  ]) {
+    upgradeMat(cName, {
+      bc: "aged_cotton_linen_bc",
+      n: "aged_cotton_linen_n",
+      uScale: 2.2,
+      vScale: 2.2,
+      albedoHex: cName === "M_house_detail_hammock_hem" ? "#8a7e68" : "#b8ad98",
+      roughness: 0.94,
+      metallic: 0.0,
+      bumpLevel: 0.95,
+    });
+  }
+  upgradeMat("M_rv_black_satin", {
+    bc: "al_satin_bc",
+    n: "al_satin_n",
+    uScale: 2.0,
+    vScale: 2.0,
+    albedoHex: "#282424",
+    roughness: 0.56,
+    metallic: 0.04,
+    bumpLevel: 0.7,
+  });
+  for (const rName of ["M_funeral_ribbon", "M_rv_rag_red", "M_rv_rag_yellow"]) {
+    upgradeMat(rName, {
+      bc: "aged_cotton_linen_bc",
+      n: "aged_cotton_linen_n",
+      uScale: 2.0,
+      vScale: 2.0,
+      albedoHex: rName === "M_rv_rag_yellow" ? "#b08a3a" : "#7e201a",
+      roughness: 0.88,
+      metallic: 0.0,
+      bumpLevel: 0.9,
+    });
+  }
+  for (const rpName of ["M_rope", "M_hr_cord", "M_store_coir_rope", "M_rv_coir_rope"]) {
+    upgradeMat(rpName, {
+      bc: "hemp_rope_bc",
+      n: "hemp_rope_n",
+      uScale: 2.4,
+      vScale: 4.0,
+      albedoHex: "#9a8668",
+      roughness: 0.94,
+      metallic: 0.0,
+      bumpLevel: 1.3,
+    });
+  }
+  for (const thName of ["M_white_thread", "M_rv_red_thread", "M_hall_altar_fibre"]) {
+    upgradeMat(thName, {
+      bc: "prop_cotton_skein_bc",
+      n: "prop_cotton_skein_n",
+      uScale: 2.4,
+      vScale: 2.4,
+      albedoHex:
+        thName === "M_rv_red_thread"
+          ? "#681814"
+          : thName === "M_hall_altar_fibre"
+            ? "#9c8c70"
+            : "#d8d0be",
+      roughness: 0.94,
+      metallic: 0.0,
+      bumpLevel: 1.0,
+    });
+  }
+  for (const lName of ["M_nr_ledger", "M_hp_book_brown", "M_sandal", "M_hp_book_red"]) {
+    upgradeMat(lName, {
+      bc: "prop_leather_ledger_bc",
+      n: "prop_leather_ledger_n",
+      uScale: 1.6,
+      vScale: 1.6,
+      albedoHex:
+        lName === "M_hp_book_red" ? "#6c241c" : lName === "M_sandal" ? "#4e3422" : "#5c3c26",
+      roughness: lName === "M_hp_book_red" ? 0.68 : 0.72,
+      metallic: 0.0,
+      bumpLevel: 1.0,
+    });
+  }
+  for (const pgName of [
+    "M_hp_book_pages",
+    "M_old_paper",
+    "M_rv_brown_paper",
+    "M_house_detail_wasp_paper",
+  ]) {
+    upgradeMat(pgName, {
+      bc: "aged_cotton_linen_bc",
+      n: "paper_fiber_n",
+      uScale: 1.6,
+      vScale: 1.6,
+      albedoHex:
+        pgName === "M_rv_brown_paper"
+          ? "#8e6e48"
+          : pgName === "M_house_detail_wasp_paper"
+            ? "#7c7260"
+            : "#cbb994",
+      roughness: 0.94,
+      metallic: 0.0,
+      bumpLevel: 0.8,
+    });
+  }
+
+  // --- Altar & offering organic materials
+  for (const aName of ["M_hall_altar_ash", "M_shrine_ash"]) {
+    upgradeMat(aName, {
+      bc: "al_ash_bc",
+      n: "al_ash_n",
+      uScale: 2.0,
+      vScale: 2.0,
+      albedoHex: "#b8b2a6",
+      roughness: 0.98,
+      metallic: 0.0,
+      bumpLevel: 1.2,
+    });
+  }
+  for (const rName of ["M_offering_rice", "M_shrine_rice", "M_shrine_rice_old"]) {
+    upgradeMat(rName, {
+      bc: "al_rice_bc",
+      n: "al_rice_n",
+      uScale: 2.5,
+      vScale: 2.5,
+      albedoHex: rName === "M_shrine_rice_old" ? "#b4a88c" : "#ddd4be",
+      roughness: 0.88,
+      metallic: 0.0,
+      bumpLevel: 1.15,
+    });
+  }
+  for (const wName of ["M_candle_wax", "M_hall_altar_wax"]) {
+    upgradeMat(wName, {
+      bc: "ep2_beeswax_bc",
+      n: "ep2_beeswax_n",
+      uScale: 1.8,
+      vScale: 1.8,
+      albedoHex: "#e6cfa2",
+      roughness: 0.54,
+      metallic: 0.0,
+      clearCoat: 0.18,
+      bumpLevel: 1.05,
+    });
+  }
+  upgradeMat("M_offering_jasmine", {
+    bc: "al_petal_bc",
+    n: "al_petal_n",
+    uScale: 2.0,
+    vScale: 2.0,
+    albedoHex: "#dfd8c2",
+    roughness: 0.66,
+    metallic: 0.0,
+    bumpLevel: 0.8,
+  });
+  for (const lfName of ["M_betel_leaf", "M_offering_betel_leaf", "M_funeral_stem.002"]) {
+    upgradeMat(lfName, {
+      bc: "al_leaf_bc",
+      n: "al_leaf_n",
+      uScale: 1.8,
+      vScale: 1.8,
+      albedoHex: "#3c5828",
+      roughness: 0.58,
+      metallic: 0.0,
+      bumpLevel: 1.0,
+    });
+  }
+  upgradeMat("M_offering_lotus_bud", {
+    bc: "al_petal_bc",
+    n: "al_petal_n",
+    uScale: 1.0,
+    vScale: 1.0,
+    albedoHex: "#f0e4e8",
+    roughness: 0.46,
+    metallic: 0.0,
+    clearCoat: 0.16,
+    bumpLevel: 0.9,
+  });
+  upgradeMat("M_offering_lotus_stem", {
+    bc: "al_stalk_bc",
+    n: "al_stalk_n",
+    uScale: 2.0,
+    vScale: 2.0,
+    albedoHex: "#b8c4a6",
+    roughness: 0.66,
+    metallic: 0.0,
+    bumpLevel: 1.0,
+  });
+  for (const arName of ["M_areca_nut", "M_hall_altar_slathor_areca"]) {
+    upgradeMat(arName, {
+      bc: "weathered_terracotta_bc",
+      n: "weathered_terracotta_n",
+      uScale: 2.4,
+      vScale: 2.4,
+      albedoHex: "#845834",
+      roughness: 0.82,
+      metallic: 0.0,
+      bumpLevel: 1.1,
+    });
+  }
+  upgradeMat("M_lime_paste", {
+    bc: "hearth_ash_bc",
+    n: "hearth_ash_n",
+    uScale: 3.0,
+    vScale: 3.0,
+    albedoHex: "#e4dcc8",
+    roughness: 0.9,
+    metallic: 0.0,
+    bumpLevel: 0.75,
+  });
+  for (const incName of [
+    "M_incense",
+    "M_incense_burnt",
+    "M_hall_altar_char",
+    "M_hall_altar_slathor_seam",
+  ]) {
+    upgradeMat(incName, {
+      bc: "hearth_ash_bc",
+      n: "hearth_ash_n",
+      uScale: 2.4,
+      vScale: 2.4,
+      albedoHex: incName === "M_incense" ? "#724a2e" : "#282422",
+      roughness: 0.94,
+      metallic: 0.0,
+      bumpLevel: 1.0,
+    });
+  }
+  upgradeMat("M_straw", {
+    bc: "woven_rattan_bc",
+    n: "woven_rattan_n",
+    uScale: 2.0,
+    vScale: 2.0,
+    albedoHex: "#a48c58",
+    roughness: 0.94,
+    metallic: 0.0,
+    bumpLevel: 1.2,
+  });
+
+  // --- Normal-map relief for BC-only house fabrics, prints & organic props
+  for (const fName of [
+    "M_hp_pillow_embroidered",
+    "M_hp_pillow_floral",
+    "M_hp_pillow_gingham",
+    "M_hp_pillow_triangle",
+    "M_hp_mosquito_net",
+    "M_rv_crocodile_flag",
+    "M_rv_front_banner_mara",
+    "M_rv_front_banner_nirvana",
+  ]) {
+    addNormalOnly(fName, "aged_cotton_linen_n", 3.0, 3.0, 0.72);
+  }
+  for (const pName of [
+    "M_dress_cards",
+    "M_family_prints",
+    "M_house_papers",
+    "M_house_print_house",
+    "M_hp_ledger_page",
+    "M_hp_news_page",
+    "M_nr_kanha_colour",
+    "M_nr_print_posters",
+    "M_rv_photo_sok_blue",
+  ]) {
+    addNormalOnly(pName, "paper_fiber_n", 2.0, 2.0, 0.55);
+  }
+  for (const brName of ["wooden_broom_bristles", "M_offering_joss_stick", "M_r7_incense_red"]) {
+    addNormalOnly(brName, "woven_rattan_n", 2.0, 2.0, 0.75);
+  }
+  for (const orgName of [
+    "M_offering_coconut_skin",
+    "M_offering_banana_skin",
+    "M_offering_dry_banana_leaf",
+  ]) {
+    addNormalOnly(orgName, "al_leaf_n", 2.0, 2.0, 0.75);
+  }
+
+  // --- Deep audit pass: remaining yard shrines, spirit house, funeral misc, paddy & roadside shop goods
+  upgradeMat("M_neakta_rusted_iron", {
+    bc: "forged_iron_bc",
+    n: "forged_iron_n",
+    uScale: 1.8,
+    vScale: 1.8,
+    albedoHex: "#6a4432",
+    roughness: 0.78,
+    metallic: 0.55,
+    bumpLevel: 1.25,
+  });
+  for (const crName of ["M_neakta_coir_string", "M_sp_twine"]) {
+    upgradeMat(crName, {
+      bc: "hemp_rope_bc",
+      n: "hemp_rope_n",
+      uScale: 2.6,
+      vScale: 3.4,
+      albedoHex: "#8d7858",
+      roughness: 0.95,
+      metallic: 0.0,
+      bumpLevel: 1.3,
+    });
+  }
+  upgradeMat("M_sp_white_thread", {
+    bc: "prop_cotton_skein_bc",
+    n: "prop_cotton_skein_n",
+    uScale: 2.4,
+    vScale: 2.4,
+    albedoHex: "#d6cebc",
+    roughness: 0.95,
+    metallic: 0.0,
+    bumpLevel: 1.0,
+  });
+  for (const prName of ["M_sp_old_porcelain", "M_vroad_porcelain"]) {
+    upgradeMat(prName, {
+      bc: "al_porcelain_bc",
+      n: "al_porcelain_n",
+      uScale: 1.5,
+      vScale: 1.5,
+      albedoHex: "#d0c8bc",
+      roughness: 0.32,
+      metallic: 0.02,
+      clearCoat: 0.34,
+      bumpLevel: 0.65,
+    });
+  }
+  upgradeMat("M_sp_moss", {
+    bc: "al_leaf_bc",
+    n: "al_leaf_n",
+    uScale: 2.4,
+    vScale: 2.4,
+    albedoHex: "#3c4e28",
+    roughness: 0.94,
+    metallic: 0.0,
+    bumpLevel: 1.2,
+  });
+  upgradeMat("M_sp_feather", {
+    bc: "aged_cotton_linen_bc",
+    n: "aged_cotton_linen_n",
+    uScale: 2.5,
+    vScale: 2.5,
+    albedoHex: "#8a7e6e",
+    roughness: 0.88,
+    metallic: 0.0,
+    bumpLevel: 0.85,
+  });
+  for (const bnName of [
+    "M_sp_rotten_banana",
+    "M_offering_banana_crown",
+    "M_rv_banana_stem",
+    "M_rv_banana_stem_cut",
+  ]) {
+    upgradeMat(bnName, {
+      bc: "al_stalk_bc",
+      n: "al_stalk_n",
+      uScale: 1.8,
+      vScale: 1.8,
+      albedoHex: bnName === "M_sp_rotten_banana" ? "#6a5834" : "#5c6838",
+      roughness: 0.82,
+      metallic: 0.0,
+      bumpLevel: 1.05,
+    });
+  }
+  upgradeMat("M_well_cloth_red", {
+    bc: "aged_cotton_linen_bc",
+    n: "aged_cotton_linen_n",
+    uScale: 2.4,
+    vScale: 2.4,
+    albedoHex: "#7c1e18",
+    roughness: 0.92,
+    metallic: 0.0,
+    bumpLevel: 0.95,
+  });
+  upgradeMat("M_rk_slate", {
+    bc: "carved_granite_bc",
+    n: "carved_granite_n",
+    uScale: 1.6,
+    vScale: 1.6,
+    albedoHex: "#52504c",
+    roughness: 0.88,
+    metallic: 0.0,
+    bumpLevel: 1.2,
+  });
+  upgradeMat("M_fu_wire", {
+    bc: "forged_iron_bc",
+    n: "forged_iron_n",
+    uScale: 2.0,
+    vScale: 2.0,
+    albedoHex: "#3c3a38",
+    roughness: 0.62,
+    metallic: 0.78,
+    bumpLevel: 1.0,
+  });
+  upgradeMat("M_funeral_flower_heart.002", {
+    bc: "prop_marigold_petal_bc",
+    n: "prop_marigold_petal_n",
+    uScale: 2.0,
+    vScale: 2.0,
+    albedoHex: "#a86418",
+    roughness: 0.82,
+    metallic: 0.0,
+    bumpLevel: 1.0,
+  });
+  upgradeMat("M_rv_bottle_cap", {
+    bc: "brushed_steel_bc",
+    n: "brushed_steel_n",
+    uScale: 2.0,
+    vScale: 2.0,
+    albedoHex: "#9a241c",
+    roughness: 0.42,
+    metallic: 0.35,
+    bumpLevel: 0.6,
+  });
+  upgradeMat("M_rv_bottle_label", {
+    bc: "aged_cotton_linen_bc",
+    n: "paper_fiber_n",
+    uScale: 1.5,
+    vScale: 1.5,
+    albedoHex: "#d4cbb8",
+    roughness: 0.85,
+    metallic: 0.0,
+    bumpLevel: 0.6,
+  });
+  for (const pdName of ["M_paddy_sheaf_grain", "M_paddy_straw_stalk", "M_paddy_straw_wisp"]) {
+    upgradeMat(pdName, {
+      bc: "woven_rattan_bc",
+      n: "woven_rattan_n",
+      uScale: 2.0,
+      vScale: 2.0,
+      albedoHex: pdName === "M_paddy_sheaf_grain" ? "#b89c5a" : "#9c844c",
+      roughness: 0.94,
+      metallic: 0.0,
+      bumpLevel: 1.15,
+    });
+  }
+  upgradeMat("M_rv_cable", {
+    bc: "prop_dark_iron_bc",
+    n: "prop_dark_iron_n",
+    uScale: 2.0,
+    vScale: 2.0,
+    albedoHex: "#242220",
+    roughness: 0.68,
+    metallic: 0.12,
+    bumpLevel: 0.8,
+  });
+  upgradeMat("M_rv_tape", {
+    bc: "aged_cotton_linen_bc",
+    n: "aged_cotton_linen_n",
+    uScale: 2.0,
+    vScale: 2.0,
+    albedoHex: "#9c9484",
+    roughness: 0.86,
+    metallic: 0.0,
+    bumpLevel: 0.65,
+  });
+
+  // Polish remaining glass bottles/vessels (preserve existing alpha & tint)
+  for (const gName of [
+    "M_fu_red_glass",
+    "M_bottle_glass",
+    "M_hp_bottle_glass",
+    "M_neakta_bottle_glass",
+    "M_nr_glass",
+    "M_rv_pet_bottle",
+    "M_rv_rice_wine_bottle",
+  ]) {
+    const gm = container.materials.find(
+      (m): m is PBRMaterial => m instanceof PBRMaterial && m.name === gName,
+    );
+    if (!gm) continue;
+    gm.roughness = gName === "M_rv_pet_bottle" ? 0.14 : 0.09;
+    gm.clearCoat.isEnabled = true;
+    gm.clearCoat.intensity = gName === "M_rv_pet_bottle" ? 0.55 : 0.68;
+    gm.clearCoat.roughness = 0.08;
+  }
+
+  // Vertex-colored roadside shop goods (COLOR_0, no TEXCOORD_0): keep albedo null so vertex colors stay intact!
+  const addBumpToVertexColor = (
+    name: string,
+    nBrand: Parameters<typeof villageBrandTextureUrl>[0],
+    level: number,
+    roughness: number,
+    metallic: number,
+    clearCoat = 0,
+  ): void => {
+    const mat = container.materials.find(
+      (m): m is PBRMaterial => m instanceof PBRMaterial && m.name === name,
+    );
+    if (!mat) return;
+    const nt = loadTiledTex(nBrand, 2.0, 2.0, true);
+    nt.level = level;
+    mat.bumpTexture = nt;
+    ensureBoxProjectedUVs(mat, 0.35);
+    mat.roughness = roughness;
+    mat.metallic = metallic;
+    if (clearCoat > 0) {
+      mat.clearCoat.isEnabled = true;
+      mat.clearCoat.intensity = clearCoat;
+      mat.clearCoat.roughness = 0.22;
+    }
+  };
+  addBumpToVertexColor("M_vroad_goods_metal", "brushed_steel_n", 0.55, 0.36, 0.82);
+  addBumpToVertexColor("M_vroad_goods_gloss", "stoneware_bowl_n", 0.35, 0.28, 0.04, 0.42);
+  addBumpToVertexColor("M_vroad_goods_matte", "paper_fiber_n", 0.55, 0.86, 0.0);
+
+  // Remaining BC-only materials: add normal micro-relief while preserving existing textures
+  for (const fName of [
+    "M_sp_doll_cloth",
+    "M_sp_doll_face",
+    "M_vroad_shop_hol_silk",
+    "M_vroad_shop_krama",
+  ]) {
+    addNormalOnly(fName, "aged_cotton_linen_n", 2.5, 2.5, 0.72);
+  }
+  for (const pName of [
+    "M_sp_talisman",
+    "M_vroad_shop_news",
+    "M_vroad_goods_labels",
+    "M_vroad_khmer_posters",
+  ]) {
+    addNormalOnly(pName, "paper_fiber_n", 2.0, 2.0, 0.55);
+  }
+  for (const wName of [
+    "M_vroad_shop_kantel",
+    "M_vf_paddy_grain",
+    "M_vf_straw_stack",
+    "M_paddy_rice_full",
+  ]) {
+    addNormalOnly(wName, "woven_rattan_n", 2.2, 2.2, 0.8);
+  }
+  for (const flName of ["M_flora_banana_clump_Stem.001", "M_flora_sugar_palm_Material_54"]) {
+    addNormalOnly(flName, "al_stalk_n", 2.0, 2.0, 0.75);
+  }
+
   // Replace the two broken-bevel boxy placeholder sacks inside the downstairs yard ox cart
   // (`yard_cart_real_rattan` + their two flat rope end-cap discs in `yard_cart_real_rope`) with
   // real photo-scanned burlap rice sacks (`lambert1.001`) matching `fs_ox_cart_real`.
@@ -1012,8 +1743,12 @@ export function applyVillageRealisticUpgrades(
   );
   if (bathShelfPresent) {
     const dishMat = new PBRMaterial("M_bath_soap_dish_ceramic", scene);
-    dishMat.albedoColor = Color3.FromHexString("#3a3731").toLinearSpace();
-    dishMat.roughness = 0.46;
+    dishMat.albedoTexture = loadTiledTex("stoneware_bowl_bc", 1.2, 1.2, false);
+    const dishN = loadTiledTex("stoneware_bowl_n", 1.2, 1.2, true);
+    dishN.level = 0.8;
+    dishMat.bumpTexture = dishN;
+    dishMat.albedoColor = Color3.FromHexString("#8a8378").toLinearSpace();
+    dishMat.roughness = 0.42;
     dishMat.metallic = 0.04;
     dishMat.clearCoat.isEnabled = true;
     dishMat.clearCoat.intensity = 0.25;
@@ -1021,6 +1756,9 @@ export function applyVillageRealisticUpgrades(
     dishMat.maxSimultaneousLights = maxLights;
 
     const soapMat = new PBRMaterial("M_bath_soap_bar_real", scene);
+    const soapN = loadTiledTex("aged_cotton_linen_n", 2.0, 2.0, true);
+    soapN.level = 0.35;
+    soapMat.bumpTexture = soapN;
     soapMat.albedoColor = Color3.FromHexString("#dfd2bc").toLinearSpace();
     soapMat.roughness = 0.58;
     soapMat.metallic = 0.0;

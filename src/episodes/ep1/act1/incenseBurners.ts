@@ -16,18 +16,37 @@ export const burnerTips = (marker: TransformNode): readonly Vector3[] => tips.ge
 /** A glazed clay pot's profile, base to rim and down inside to the sand: radius, height (m). */
 const POT: [number, number][] = [
   [0, 0],
-  [0.085, 0],
-  [0.09, 0.018],
-  [0.078, 0.03],
-  [0.112, 0.085],
-  [0.122, 0.13],
-  [0.112, 0.165],
-  [0.126, 0.18],
-  [0.126, 0.19],
-  [0.104, 0.188],
+  [0.098, 0],
+  [0.102, 0.009],
+  [0.092, 0.02],
+  [0.078, 0.032],
+  [0.108, 0.078],
+  [0.123, 0.126],
+  [0.114, 0.156],
+  [0.122, 0.162],
+  [0.115, 0.168],
+  [0.123, 0.174],
+  [0.115, 0.179],
+  [0.128, 0.184],
+  [0.127, 0.194],
+  [0.104, 0.19],
   [0.102, 0.16],
 ];
 const SAND_AT = 0.168;
+const SAND_MOUND: [number, number][] = [
+  [0, 0.014],
+  [0.032, 0.011],
+  [0.068, 0.006],
+  [0.098, 0.001],
+  [0.103, -0.008],
+  [0, -0.008],
+];
+const SPENT_STUBS: readonly [number, number, number, number, number][] = [
+  [-0.056, 0.038, 0.24, -0.18, 0.042],
+  [0.052, 0.044, -0.22, -0.15, 0.036],
+  [-0.042, -0.054, 0.16, 0.22, 0.048],
+  [0.048, -0.046, -0.19, 0.2, 0.034],
+];
 const STICK = 0.27;
 /** The bare bamboo below the paste. */
 const STEM = 0.06;
@@ -96,7 +115,30 @@ export function buildIncenseBurners(
       scene,
     );
     craft.finish(pot, root, [0, 0, 0], clay);
-    craft.cylinder(root, "incense_sand", 0.205, 0.012, [0, SAND_AT - 0.006, 0], sand);
+    const sandMound = CreateLathe(
+      "incense_sand",
+      { shape: SAND_MOUND.map(([r, y]) => new Vector3(r, y, 0)), tessellation: 24, closed: true },
+      scene,
+    );
+    craft.finish(sandMound, root, [0, SAND_AT, 0], sand);
+
+    // Spent charred incense stubs scattered around the ash/sand rim from earlier vigils
+    const stubBundle = new JossBundle(Math.round(position.x * 43 + position.z * 29));
+    for (const [sx, sz, leanX, leanZ, len] of SPENT_STUBS) {
+      stubBundle.add(
+        {
+          foot: new Vector3(sx, SAND_AT - 0.006, sz),
+          way: new Vector3(leanX, 1, leanZ).normalize(),
+          stem: Math.min(0.022, len * 0.55),
+          coat: Math.max(0.01, len * 0.45),
+          state: "out",
+          ash: 0.006,
+          radius: 0.0022,
+        },
+        ["stem", "coat"],
+      );
+    }
+    stubBundle.mesh("incense_spent_stubs", scene, jossMaterial(scene)).parent = root;
 
     // A mesh each: the vigil burns the paste down, and lowers the embers with it.
     const ends: Vector3[] = [];

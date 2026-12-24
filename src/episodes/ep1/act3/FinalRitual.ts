@@ -621,6 +621,8 @@ export class FinalRitual {
             game.inventory.has("bronze_token") ? "note.ritualNeedsRest" : "hint.ritualShrineHearth",
             4,
           );
+        } else if (this.progress.needsShrine) {
+          game.hints.show("hint.ritualNeedsShrine", 4);
         } else {
           game.hints.show(this.progress.placed ? "hint.ritualLight" : "hint.ritualPlace", 4);
         }
@@ -693,6 +695,10 @@ export class FinalRitual {
     }
     if (id !== "interact_ritual_burner" || Vector3.Distance(g.player.feet, this.kneelAt) > 2.3)
       return;
+    if (p.needsShrine) {
+      g.hints.show("note.ritualNeedsShrine", 7);
+      return;
+    }
     if (!p.placed) {
       if (!p.place()) return;
       g.bus.emit("sequence:end", { id: "A3-06" });

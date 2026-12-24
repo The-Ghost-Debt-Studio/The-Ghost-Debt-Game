@@ -96,6 +96,12 @@ def build_atlas_material():
     )
     for stem, x0, y0, tw, th, keep_alpha in placements:
         tile_bc = load_rgba_tile(f"{stem}_BC.png", tw, th, has_alpha=keep_alpha)
+        if stem == "wreath_botanical":
+            yy, xx = np.mgrid[0:th, 0:tw]
+            rr = np.hypot((xx + 0.5) / tw - 0.5, (yy + 0.5) / th - 0.5)
+            luma = tile_bc[..., :3].max(axis=-1)
+            inner_mask = np.clip((luma - 0.045) / 0.075, 0.0, 1.0)
+            tile_bc[..., 3] = np.where(rr < 0.23, tile_bc[..., 3] * inner_mask, tile_bc[..., 3])
         # Subtle funeral-night warmth/restraint without muddying the crisp Ep2 photography.
         tile_bc[..., :3] = np.clip(tile_bc[..., :3] * np.array([0.94, 0.91, 0.86], dtype=np.float32), 0, 1)
         bc[y0:y0 + th, x0:x0 + tw] = tile_bc
@@ -201,13 +207,13 @@ class PhotoBunch(Bunch):
                  radius * 0.86, "jasmine", cup_depth=radius * 0.14, segs=8, shade=sh * 0.95)
 
     def photo_wreath_ring(self, layer_y, r_scale=1.0, tall=1.12, dome=0.032, n_seg=32, shade=1.0):
-        # Contoured hollow oval ring mapped to `wreath_botanical`'s floral annulus; inner UV radius 0.21
-        # sits inside the pure alpha hole so the cutout edge is soft petals with zero hard concentric ring.
+        # Contoured hollow oval ring mapped to `wreath_botanical`'s floral annulus; inner edge tucks
+        # cleanly behind the wooden portrait frame with zero air gap between frame and flowers.
         rings = (
-            (0.24 * r_scale, 0.21, layer_y + 0.008),
-            (0.325 * r_scale, 0.345, layer_y - dome),
-            (0.415 * r_scale, 0.42, layer_y - dome * 0.65),
-            (0.505 * r_scale, 0.49, layer_y + 0.012),
+            (0.175 * r_scale, 0.175, layer_y + 0.012),
+            (0.265 * r_scale, 0.305, layer_y - dome),
+            (0.365 * r_scale, 0.415, layer_y - dome * 0.65),
+            (0.455 * r_scale, 0.495, layer_y + 0.014),
         )
         verts, uvs = [], []
         for rr, uv_r, ry in rings:
@@ -251,41 +257,63 @@ def sag(points, n):
 
 # ------------------------------------------------------------------ the wreath
 def wreath():
-    """Round Sok's picture, its middle at the origin: the picture (0.42 by 0.53, its back at
-    y -0.1) stays completely clear inside the hollow oval wreath."""
+    """Round Sok's picture, its middle at the origin: snug oval hugging the stepped wooden
+    portrait frame (0.408 by 0.508 m) with zero gap between frame and flowers."""
     w = PhotoBunch("fu_wreath_flowers", 777)
     rng = w.rng
-    R, TALL = 0.355, 1.12
+    R, TALL = 0.285, 1.18
 
     def on(a, r, y):
         return Vector((math.cos(a) * r, y, math.sin(a) * r * TALL))
 
-    # Hidden dark straw backing ring giving the wreath real silhouette thickness at oblique angles
-    w.tube([on(math.tau * j / 40, R, -0.014) for j in range(41)], 0.032, "straw", 8)
+    # Solid dark straw backing rings right behind the portrait backboard & touching the easel crossbar
+    w.tube([on(math.tau * j / 40, R, 0.012) for j in range(41)], 0.028, "straw", 8)
+    w.tube([on(math.tau * j / 36, 0.235, 0.016) for j in range(37)], 0.022, "straw", 8)
 
-    # Three contoured Ep2 photorealistic chrysanthemum/marigold/fern botanical cutout rings
-    w.photo_wreath_ring(-0.056, r_scale=1.02, tall=TALL, dome=0.036, n_seg=32, shade=0.98)
-    w.photo_wreath_ring(-0.034, r_scale=0.98, tall=TALL, dome=0.024, n_seg=32, shade=0.86)
-    w.photo_wreath_ring(0.018, r_scale=0.96, tall=TALL, dome=-0.022, n_seg=28, shade=0.72)
+    # Three contoured Ep2 photorealistic chrysanthemum/marigold/fern botanical cutout rings flush with frame
+    w.photo_wreath_ring(-0.018, r_scale=1.02, tall=TALL, dome=0.024, n_seg=36, shade=0.98)
+    w.photo_wreath_ring(0.002, r_scale=0.98, tall=TALL, dome=0.018, n_seg=36, shade=0.86)
+    w.photo_wreath_ring(0.024, r_scale=0.95, tall=TALL, dome=-0.016, n_seg=32, shade=0.74)
 
-    # 26 volumetric 3D cupped photo marigolds, creamy-white jasmine clusters & serrated leaves around the front rim
-    for k in range(26):
-        a = k * math.tau / 26.0 + rng.normal(0, 0.03)
-        r = 0.355 + (0.024 if k % 2 == 0 else -0.012) + rng.normal(0, 0.012)
-        y = -0.088 - (0.016 if k % 2 == 0 else 0.004) + rng.normal(0, 0.006)
-        n = Vector((0.32 * math.cos(a), -1.0, 0.24 * math.sin(a) - 0.1)).normalized()
+    # 28 volumetric 3D cupped photo marigolds, creamy-white jasmine clusters & serrated leaves around the frame rim
+    for k in range(28):
+        a = k * math.tau / 28.0 + rng.normal(0, 0.025)
+        r = R + (0.026 if k % 2 == 0 else -0.007) + rng.normal(0, 0.008)
+        y = -0.042 - (0.012 if k % 2 == 0 else 0.002) + rng.normal(0, 0.004)
+        n = Vector((0.30 * math.cos(a), -1.0, 0.22 * math.sin(a) - 0.08)).normalized()
         w.shade = rng.uniform(0.84, 1.0)
         if k % 3 == 2:
-            w.photo_jasmine(on(a, r, y - 0.006), n, radius=rng.uniform(0.04, 0.052), seed=k * 0.9)
+            w.photo_jasmine(on(a, r, y - 0.005), n, radius=rng.uniform(0.036, 0.048), seed=k * 0.9)
         else:
-            w.photo_marigold(on(a, r, y), n, radius=rng.uniform(0.044, 0.056), variant=k, with_leaf=(k % 2 == 0))
+            w.photo_marigold(on(a, r, y), n, radius=rng.uniform(0.040, 0.052), variant=k, with_leaf=(k % 2 == 0))
+
+    # 8 corner-bridging photo blooms & leaves tucked directly against the 4 frame corners
+    corner_specs = (
+        (-0.212, -0.036, 0.258, 0),
+        (0.212, -0.036, 0.258, 1),
+        (-0.212, -0.036, -0.258, 2),
+        (0.212, -0.036, -0.258, 3),
+        (-0.228, -0.044, 0.232, 4),
+        (0.228, -0.044, 0.232, 5),
+        (-0.228, -0.044, -0.232, 6),
+        (0.228, -0.044, -0.232, 7),
+    )
+    for cx, cy, cz, idx in corner_specs:
+        sx = -1.0 if cx < 0 else 1.0
+        sz = -1.0 if cz < 0 else 1.0
+        n = Vector((sx * 0.26, -1.0, sz * 0.22)).normalized()
+        w.shade = rng.uniform(0.86, 1.0)
+        if idx % 3 == 1:
+            w.photo_jasmine((cx, cy - 0.004, cz), n, radius=0.042, seed=idx * 1.3 + 2.0)
+        else:
+            w.photo_marigold((cx, cy, cz), n, radius=0.046, variant=idx + 3, with_leaf=True)
     w.shade = 1.0
 
     # Strands of fresh white jasmine trailing subtly from the lower rim
     for k in range(5):
         a = math.radians(224 + 23 * k + rng.normal(0, 3))
-        o, length = on(a, 0.42, -0.082), rng.uniform(0.08, 0.16)
-        pts = [o + Vector((0.006 * math.sin(t * 5 + k), -0.01, -length * t)) for t in np.linspace(0, 1, 7)]
+        o, length = on(a, 0.34, -0.042), rng.uniform(0.08, 0.15)
+        pts = [o + Vector((0.006 * math.sin(t * 5 + k), -0.008, -length * t)) for t in np.linspace(0, 1, 7)]
         w.tube(pts, 0.0008, "straw", 3)
         for t in (0.3, 0.62, 0.94):
             i = min(5, int(t * 6))

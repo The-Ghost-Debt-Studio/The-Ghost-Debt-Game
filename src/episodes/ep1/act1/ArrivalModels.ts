@@ -1,9 +1,12 @@
 import { LETTERS } from "@/episodes/ep1/data/letters";
 import { paperSheet } from "@/ui/diegetic/paperProp";
 import type { Scene } from "@babylonjs/core/scene";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { RelicCraft } from "@/shared/RelicCraft";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { studioBrandTextureUrl } from "../prologue/StudioKhmerLabels";
@@ -36,12 +39,13 @@ export class ArrivalModels {
       const bc = new Texture(bcUrl, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
       bc.wrapU = wrap;
       bc.wrapV = wrap;
-      bc.anisotropicFilteringLevel = 4;
+      bc.anisotropicFilteringLevel = 8;
       m.albedoTexture = bc;
       if (nUrl) {
         const nt = new Texture(nUrl, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
         nt.wrapU = wrap;
         nt.wrapV = wrap;
+        nt.anisotropicFilteringLevel = 8;
         nt.level = bumpLevel;
         m.bumpTexture = nt;
       }
@@ -52,20 +56,204 @@ export class ArrivalModels {
       return m;
     };
 
-    const wood = makeWebpPbr(
+    const uvBox = (
+      parent: TransformNode,
+      name: string,
+      size: readonly [number, number, number],
+      pos: readonly [number, number, number],
+      mat: PBRMaterial,
+      tile = 0.42,
+      uvOffset: readonly [number, number] = [0, 0],
+      rotateGrain = false,
+    ): Mesh => {
+      const m = c.box(parent, name, size, pos, mat);
+      const uvs = m.getVerticesData(VertexBuffer.UVKind);
+      if (uvs && uvs.length >= 48) {
+        const [w, h, d] = size;
+        const faceScales: [number, number][] = [
+          [w / tile, h / tile],
+          [w / tile, h / tile],
+          [d / tile, h / tile],
+          [d / tile, h / tile],
+          [w / tile, d / tile],
+          [w / tile, d / tile],
+        ];
+        for (let f = 0; f < 6; f++) {
+          const [su, sv] = faceScales[f];
+          for (let v = 0; v < 4; v++) {
+            const idx = (f * 4 + v) * 2;
+            const u = uvs[idx];
+            const vv = uvs[idx + 1];
+            if (rotateGrain) {
+              uvs[idx] = vv * sv + uvOffset[0];
+              uvs[idx + 1] = u * su + uvOffset[1];
+            } else {
+              uvs[idx] = u * su + uvOffset[0];
+              uvs[idx + 1] = vv * sv + uvOffset[1];
+            }
+          }
+        }
+        m.setVerticesData(VertexBuffer.UVKind, uvs);
+      }
+      return m;
+    };
+
+    const tableTeak = makeWebpPbr(
       "M_arrival_table_teak",
-      villageBrandTextureUrl("prop_teak_aged_bc"),
-      villageBrandTextureUrl("prop_teak_aged_n"),
-      "#b8a894",
-      0.8,
+      villageBrandTextureUrl("oa_teak_bc"),
+      villageBrandTextureUrl("oa_teak_n"),
+      "#a8947c",
+      0.84,
+      0.02,
+      1.45,
+    );
+    const tableDarkWood = makeWebpPbr(
+      "M_arrival_table_dark_wood",
+      villageBrandTextureUrl("gate_aged_hardwood_bc"),
+      villageBrandTextureUrl("gate_aged_hardwood_n"),
+      "#7c6a58",
+      0.9,
       0,
-      1.2,
+      1.5,
+    );
+    const tableIron = makeWebpPbr(
+      "M_arrival_table_iron",
+      villageBrandTextureUrl("forged_iron_bc"),
+      villageBrandTextureUrl("forged_iron_n"),
+      "#686460",
+      0.58,
+      0.8,
+      1.3,
     );
     const table = c.root("arrival_note_table", [2.7, 0, -2.6]);
-    c.box(table, "arrival_table_top", [0.65, 0.06, 0.5], [0, 0.75, 0], wood);
-    for (const x of [-0.25, 0.25])
-      for (const z of [-0.18, 0.18])
-        c.box(table, "arrival_table_leg", [0.055, 0.72, 0.055], [x, 0.36, z], wood);
+    // Recessed dark sub-board so plank seams read as real shadowed crevices
+    uvBox(table, "arrival_table_subboard", [0.61, 0.012, 0.47], [0, 0.744, 0], tableDarkWood, 0.45);
+    // Four distinct weathered teak planks (top flush at y = 0.78 m)
+    const plankZs = [-0.186, -0.062, 0.062, 0.186];
+    plankZs.forEach((pz, i) => {
+      uvBox(
+        table,
+        `arrival_table_plank_${i}`,
+        [0.56, 0.032, 0.118],
+        [0, 0.764, pz],
+        tableTeak,
+        0.44,
+        [i * 0.27, i * 0.19],
+      );
+    });
+    // Cross-grain breadboard end-cleats pinned with wooden dowel pegs
+    for (const sx of [-0.304, 0.304]) {
+      uvBox(
+        table,
+        "arrival_table_cleat",
+        [0.048, 0.036, 0.5],
+        [sx, 0.762, 0],
+        tableDarkWood,
+        0.4,
+        [sx > 0 ? 0.31 : 0.07, 0.13],
+        true,
+      );
+      for (const pz of [-0.186, -0.062, 0.062, 0.186]) {
+        uvBox(table, "arrival_table_peg", [0.012, 0.038, 0.012], [sx, 0.762, pz], tableTeak, 0.12);
+      }
+    }
+    // Four-sided mortised apron frame + corner iron brackets and nail heads
+    for (const sz of [-0.185, 0.185]) {
+      uvBox(table, "arrival_table_apron_x", [0.47, 0.068, 0.028], [0, 0.704, sz], tableTeak, 0.4);
+    }
+    for (const sx of [-0.255, 0.255]) {
+      uvBox(table, "arrival_table_apron_z", [0.028, 0.068, 0.33], [sx, 0.704, 0], tableTeak, 0.4);
+    }
+    for (const sx of [-0.255, 0.255]) {
+      for (const sz of [-0.185, 0.185]) {
+        const ox = sx > 0 ? 0.03 : -0.03;
+        const oz = sz > 0 ? 0.03 : -0.03;
+        uvBox(
+          table,
+          "arrival_table_bracket_x",
+          [0.062, 0.028, 0.006],
+          [sx - Math.sign(sx) * 0.03, 0.704, sz + oz * 0.86],
+          tableIron,
+          0.16,
+        );
+        uvBox(
+          table,
+          "arrival_table_bracket_z",
+          [0.006, 0.028, 0.062],
+          [sx + ox * 0.86, 0.704, sz - Math.sign(sz) * 0.03],
+          tableIron,
+          0.16,
+        );
+        for (const ny of [0.694, 0.714]) {
+          c.box(
+            table,
+            "arrival_table_nail",
+            [0.007, 0.007, 0.007],
+            [sx - Math.sign(sx) * 0.044, ny, sz + oz * 0.96],
+            tableIron,
+          );
+          c.box(
+            table,
+            "arrival_table_nail",
+            [0.007, 0.007, 0.007],
+            [sx + ox * 0.96, ny, sz - Math.sign(sz) * 0.044],
+            tableIron,
+          );
+        }
+        // Stepped/tapered leg: shoulder block, vertical-grain shaft, damp dirt-stained foot cuff
+        uvBox(
+          table,
+          "arrival_table_leg_shoulder",
+          [0.058, 0.14, 0.058],
+          [sx, 0.67, sz],
+          tableTeak,
+          0.32,
+          [sx > 0 ? 0.15 : 0.41, sz > 0 ? 0.22 : 0.05],
+          true,
+        );
+        uvBox(
+          table,
+          "arrival_table_leg",
+          [0.048, 0.48, 0.048],
+          [sx, 0.36, sz],
+          tableTeak,
+          0.36,
+          [sx > 0 ? 0.33 : 0.11, sz > 0 ? 0.08 : 0.29],
+          true,
+        );
+        uvBox(
+          table,
+          "arrival_table_leg_foot",
+          [0.052, 0.12, 0.052],
+          [sx, 0.06, sz],
+          tableDarkWood,
+          0.28,
+          [sx > 0 ? 0.07 : 0.27, sz > 0 ? 0.17 : 0.37],
+          true,
+        );
+      }
+    }
+    // Lower H-stretchers
+    for (const sx of [-0.255, 0.255]) {
+      uvBox(
+        table,
+        "arrival_table_stretcher_z",
+        [0.034, 0.042, 0.37],
+        [sx, 0.19, 0],
+        tableDarkWood,
+        0.38,
+        [sx > 0 ? 0.21 : 0.47, 0.09],
+      );
+    }
+    uvBox(
+      table,
+      "arrival_table_stretcher_x",
+      [0.51, 0.036, 0.042],
+      [0, 0.19, 0],
+      tableDarkWood,
+      0.38,
+      [0.14, 0.31],
+    );
     this.note = c.root("arrival_note", [2.7, 0.784, -2.6]);
     const sheet = paperSheet(scene, "arrival_note_paper", LETTERS.arrival, { height: 0.3 });
     sheet.parent = this.note;

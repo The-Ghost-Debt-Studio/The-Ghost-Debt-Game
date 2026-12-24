@@ -31,6 +31,15 @@ export class RitualProgress {
   get warded(): boolean {
     return this.flags.get(SHRINE_PAGE_TAKEN, false);
   }
+  /** In village mode, the forest shrine's nine-candle rite must be answered before its hearth accepts the token. */
+  get needsShrine(): boolean {
+    return (
+      this.flags.get("ep1.village.puzzlesActive", false) &&
+      !this.flags.get(SHRINE_PAGE_TAKEN, false) &&
+      !this.placed &&
+      !this.broken
+    );
+  }
   /** Nine candles stood for Sora: the bronze seal catches faster and burns through in 18 s. */
   get duration(): number {
     return this.warded ? SHRINE_RITUAL_SECONDS : RITUAL_SECONDS;
@@ -49,7 +58,13 @@ export class RitualProgress {
     return true;
   }
   place(): boolean {
-    if (!this.ready || this.placed || this.broken || !this.inventory.has("bronze_token"))
+    if (
+      !this.ready ||
+      this.placed ||
+      this.broken ||
+      this.needsShrine ||
+      !this.inventory.has("bronze_token")
+    )
       return false;
     this.flags.set("ep1.ritual.coffinRefused", true);
     this.flags.set("ep1.ritual.tokenPlaced", true);

@@ -25,7 +25,7 @@ import type { Game } from "@/core/Game";
 import { seededRandom } from "@/audio/synth";
 import type { VillageLights } from "../act1/VillageLights";
 import { wisp } from "../act1/FuneralRoom";
-import { villageBrandTextureUrl } from "./VillageBrandLibrary";
+import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibrary";
 import {
   CLOTH,
   COFFIN,
@@ -43,8 +43,8 @@ const CLOTH_GRID = { u: 34, v: 30 } as const;
 /** The drawn shadow's size at 1:1 (m): a woman 1.62 m tall, with room round her. */
 const SHADOW_SIZE = { width: 1.1, height: 2.2 } as const;
 
-/** The nail Sok's picture hangs from, over the wreath (funeral_under.py: WREATH). */
-const PORTRAIT_TOP = new Vector3(-1.5, 1.72, -16.07);
+/** The wooden retaining cleat on the easel where Sok's picture hangs (FuneralProps.ts). */
+const PORTRAIT_TOP = new Vector3(-1.5, 1.7, -16.115);
 /** How strongly the lamp outside shows through the side cloth. */
 const CLOTH_GLOW = 0.36;
 /** The two vases on the monks' table: their feet, and how they tip (s, radians). */
@@ -825,30 +825,95 @@ export class VigilWrongness {
     // Materials for the realistic timber lantern post (`បង្គោលចង្កៀង`)
     const postWood = this.makeWeatheredWoodMat("M_yard_lamp_post_wood", "#3c2f21", "#1e160e", 0.92);
     const armWood = this.makeWeatheredWoodMat("M_yard_lamp_arm_wood", "#463726", "#231a11", 0.9);
-    const rattanMat = new PBRMaterial("M_yard_lamp_rattan", scene);
-    rattanMat.albedoColor = Color3.FromHexString("#4b3922").toLinearSpace();
-    rattanMat.roughness = 0.94;
-    rattanMat.metallic = 0.0;
-    rattanMat.maxSimultaneousLights = 6;
+    const makePropPbr = (
+      name: string,
+      bcId: VillageBrandId,
+      nId: VillageBrandId,
+      hex: string,
+      roughness: number,
+      metallic: number,
+      bumpLevel = 1.15,
+      scale = 2,
+      doubleSided = false,
+    ): PBRMaterial => {
+      const m = new PBRMaterial(name, scene);
+      const bc = new Texture(
+        villageBrandTextureUrl(bcId),
+        scene,
+        false,
+        true,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      bc.wrapU = Texture.WRAP_ADDRESSMODE;
+      bc.wrapV = Texture.WRAP_ADDRESSMODE;
+      bc.uScale = scale;
+      bc.vScale = scale;
+      const nt = new Texture(
+        villageBrandTextureUrl(nId),
+        scene,
+        false,
+        true,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      nt.wrapU = Texture.WRAP_ADDRESSMODE;
+      nt.wrapV = Texture.WRAP_ADDRESSMODE;
+      nt.uScale = scale;
+      nt.vScale = scale;
+      nt.level = bumpLevel;
+      m.albedoTexture = bc;
+      m.bumpTexture = nt;
+      m.albedoColor = Color3.FromHexString(hex).toLinearSpace();
+      m.roughness = roughness;
+      m.metallic = metallic;
+      if (doubleSided) {
+        m.backFaceCulling = false;
+        m.twoSidedLighting = true;
+      }
+      m.maxSimultaneousLights = 6;
+      return m;
+    };
 
-    const rustedIron = new PBRMaterial("M_yard_lamp_iron", scene);
-    rustedIron.albedoColor = Color3.FromHexString("#2b221c").toLinearSpace();
-    rustedIron.roughness = 0.76;
-    rustedIron.metallic = 0.62;
-    rustedIron.maxSimultaneousLights = 6;
-
-    const tinHoodMat = new PBRMaterial("M_yard_lamp_tin_hood", scene);
-    tinHoodMat.albedoColor = Color3.FromHexString("#38342f").toLinearSpace();
-    tinHoodMat.roughness = 0.64;
-    tinHoodMat.metallic = 0.55;
-    tinHoodMat.backFaceCulling = false;
-    tinHoodMat.maxSimultaneousLights = 6;
-
-    const stoneMat = new PBRMaterial("M_yard_lamp_base_stone", scene);
-    stoneMat.albedoColor = Color3.FromHexString("#463529").toLinearSpace();
-    stoneMat.roughness = 0.95;
-    stoneMat.metallic = 0.0;
-    stoneMat.maxSimultaneousLights = 6;
+    const rattanMat = makePropPbr(
+      "M_yard_lamp_rattan",
+      "woven_rattan_bc",
+      "woven_rattan_n",
+      "#8b704c",
+      0.92,
+      0.0,
+      1.35,
+      2.5,
+    );
+    const rustedIron = makePropPbr(
+      "M_yard_lamp_iron",
+      "forged_iron_bc",
+      "forged_iron_n",
+      "#5a4e46",
+      0.66,
+      0.74,
+      1.3,
+      2,
+    );
+    const tinHoodMat = makePropPbr(
+      "M_yard_lamp_tin_hood",
+      "brushed_steel_bc",
+      "brushed_steel_n",
+      "#6e6961",
+      0.48,
+      0.72,
+      0.9,
+      2,
+      true,
+    );
+    const stoneMat = makePropPbr(
+      "M_yard_lamp_base_stone",
+      "prop_laterite_rock_bc",
+      "prop_laterite_rock_n",
+      "#887464",
+      0.95,
+      0.0,
+      1.4,
+      2,
+    );
 
     // Post sits 0.28 m east-south of lantern center so the lantern hangs freely off the cross-arm
     const postX = lamp.x + 0.28;

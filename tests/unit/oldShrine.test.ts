@@ -175,6 +175,15 @@ describe("the old shrine's scare", () => {
     expect(scare.opened).toBe(true);
     expect(run(scare, 20, {})).toEqual([]);
   });
+
+  it("can be parted directly to swing open and extinguish the step candles", () => {
+    const scare = made();
+    expect(scare.part()).toEqual(["snap"]);
+    expect(scare.stage).toBe("parting");
+    expect(scare.part()).toEqual([]);
+    expect(run(scare, 3, { facing: 0 })).toEqual(["open", "lampOut"]);
+    expect(scare.opened).toBe(true);
+  });
 });
 
 describe("who stands round the old shrine", () => {

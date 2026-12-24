@@ -5,11 +5,11 @@ import type { Area } from "@/core/areaLoader";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
-import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -203,19 +203,22 @@ export class DeskModels {
 
     const photo = area.level.interactables.find((m) => m.name === "interact_portrait");
     if (!photo) throw new Error("[Desk investigation] missing funeral portrait");
-    this.portrait = this.root("sok_animated_portrait", photo.position.clone());
     const old = scene.getTransformNodeByName("portrait_sok");
     const authoredFrame = !!old
       ?.getDescendants()
       .some((node) => node.name.startsWith("portrait_floral_surround"));
+    this.portrait = this.root(
+      "sok_animated_portrait",
+      authoredFrame
+        ? new Vector3(photo.position.x, photo.position.y, -16.09)
+        : photo.position.clone(),
+    );
     if (authoredFrame) {
       photo.node.setEnabled(false);
-      // Upgrade the flat salmon-orange authored portrait border (`portrait_floral_surround_wreath`)
-      // to carved dark lacquered Cambodian rosewood with subtle sheen!
+      // Disable the crude flat GLB portrait & oversized surround box so our multi-tier
+      // carved rosewood/bronze mourning frame sits flush against the grounded easel & wreath.
       for (const m of old?.getChildMeshes(false) ?? []) {
-        if (m.name.startsWith("portrait_floral_surround") && m.name.includes("wreath")) {
-          m.material = this.edge;
-        }
+        m.setEnabled(false);
       }
     } else if (old) old.setEnabled(false);
     else photo.node.setEnabled(false);
@@ -820,28 +823,44 @@ export class DeskModels {
   }
 
   private buildPortrait(authoredFrame: boolean): void {
-    const tint = authoredFrame ? "#d8d3c9" : "#e2ddd3";
-    const photoMat = this.mat("framed_photograph", tint, 0.72);
+    const tint = "#cfc5b2";
+    const photoMat = this.mat("framed_photograph", tint, 0.76);
+    photoMat.directIntensity = 0.58;
+    photoMat.metallicF0Factor = 0.14;
     photoMat.albedoTexture = new Texture(
       `${import.meta.env.BASE_URL}assets/ep1/T_ep1_photo_sok_closed_BC.webp`,
       this.scene,
     );
+    const photoPaperN = new Texture(
+      villageBrandTextureUrl("paper_fiber_n"),
+      this.scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    photoPaperN.uScale = 2.0;
+    photoPaperN.vScale = 2.0;
+    photoPaperN.level = 0.34;
+    photoMat.bumpTexture = photoPaperN;
+    const faceDepth = -0.002;
     const photo = CreatePlane(
       "sok_portrait_photograph",
       { width: 0.3, height: 0.4, sideOrientation: Mesh.DOUBLESIDE },
       this.scene,
     );
-    const faceDepth = authoredFrame ? 0.002 : 0.015;
     this.finish(photo, this.portrait, [0, 0, faceDepth], photoMat);
     photo.rotation.y = Math.PI;
 
-    // Pixel-locked eyes-open photograph behind the glass: crossfades seamlessly in when
+    // Pixel-locked eyes-open photograph behind the dusty glass: crossfades seamlessly in when
     // Uncle Sok's funeral portrait wakes ("His eyes. They were closed.").
-    const awakeMat = this.mat("framed_photograph_awake", tint, 0.72);
+    const awakeMat = this.mat("framed_photograph_awake", tint, 0.76);
+    awakeMat.directIntensity = 0.58;
+    awakeMat.metallicF0Factor = 0.14;
     awakeMat.albedoTexture = new Texture(
       `${import.meta.env.BASE_URL}assets/ep1/T_ep1_photo_sok_BC.webp`,
       this.scene,
     );
+    awakeMat.bumpTexture = photoPaperN;
     awakeMat.alpha = 0;
     awakeMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
     const awakePhoto = CreatePlane(
@@ -856,103 +875,208 @@ export class DeskModels {
     this.awakePhoto = awakePhoto;
     this.awakePhotoMat = awakeMat;
 
-    // Carved dark rosewood & tarnished gold inner mourning frame + black silk corner ribbon
-    const giltTrim = this.brass;
-    for (const [w, h, thickness, depth, offset, mat] of [
-      [0.365, 0.465, 0.032, 0.022, faceDepth + 0.004, this.edge],
-      [0.312, 0.412, 0.009, 0.012, faceDepth + 0.011, giltTrim],
-    ] as const) {
+    // Helper: scale box UVs by metric tile size so rosewood/teak grain wraps cleanly along stiles & rails.
+    const metricBox = (
+      name: string,
+      size: [number, number, number],
+      pos: [number, number, number],
+      mat: PBRMaterial,
+      tile = 0.28,
+    ): Mesh => {
+      const m = this.box(this.portrait, name, size, pos, mat);
+      const uvs = m.getVerticesData(VertexBuffer.UVKind);
+      if (uvs && uvs.length >= 48) {
+        const [w, h, d] = size;
+        const scales: [number, number][] = [
+          [w / tile, h / tile],
+          [w / tile, h / tile],
+          [d / tile, h / tile],
+          [d / tile, h / tile],
+          [w / tile, d / tile],
+          [w / tile, d / tile],
+        ];
+        for (let f = 0; f < 6; f++) {
+          const [su, sv] = scales[f];
+          for (let v = 0; v < 4; v++) {
+            const idx = (f * 4 + v) * 2;
+            uvs[idx] *= su;
+            uvs[idx + 1] *= sv;
+          }
+        }
+        m.setVerticesData(VertexBuffer.UVKind, uvs);
+      }
+      return m;
+    };
+
+    // Solid wooden backboard resting flush against the easel legs (both authored & fallback).
+    metricBox("portrait_backboard", [0.39, 0.49, 0.018], [0, 0, -0.018], this.wood, 0.32);
+
+    // Chased antique-bronze inner fillet & corner L-plate material.
+    const bronzeFillet = this.pbrTex(
+      "portrait_bronze_fillet",
+      "ep2_hammered_bronze_bc",
+      "ep2_hammered_bronze_n",
+      {
+        albedoHex: "#b89a56",
+        roughness: 0.46,
+        metallic: 0.82,
+        bumpLevel: 1.0,
+        scale: 2.0,
+      },
+    );
+
+    // Multi-tier sculpted Cambodian rosewood & antique-bronze mourning frame.
+    const frameTiers: readonly [number, number, number, number, number, PBRMaterial, string][] = [
+      [0.378, 0.478, 0.03, 0.036, -0.004, this.edge, "portrait_outer_frame"],
+      [0.34, 0.44, 0.02, 0.026, 0.001, this.edge, "portrait_cove_step"],
+      [0.307, 0.407, 0.011, 0.015, 0.006, bronzeFillet, "portrait_bronze_fillet"],
+    ];
+    for (const [w, h, thickness, depth, zOff, mat, label] of frameTiers) {
       for (const x of [-w / 2, w / 2])
-        this.box(
-          this.portrait,
-          "portrait_carved_stile",
-          [thickness, h + thickness, depth],
-          [x, 0, offset],
-          mat,
-        );
+        metricBox(`${label}_stile`, [thickness, h + thickness, depth], [x, 0, zOff], mat, 0.24);
       for (const y of [-h / 2, h / 2])
-        this.box(
-          this.portrait,
-          "portrait_carved_rail",
-          [w + thickness, thickness, depth],
-          [0, y, offset],
-          mat,
-        );
+        metricBox(`${label}_rail`, [w + thickness, thickness, depth], [0, y, zOff], mat, 0.24);
     }
-    // Traditional Cambodian black mourning ribbon draped diagonally across the upper-left corner
+
+    // Four antique-bronze miter corner L-plates + tiny domed corner rivets on outer frame.
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        metricBox(
+          "portrait_corner_plate_h",
+          [0.048, 0.014, 0.004],
+          [sx * 0.172, sy * 0.241, 0.015],
+          bronzeFillet,
+          0.16,
+        );
+        metricBox(
+          "portrait_corner_plate_v",
+          [0.014, 0.048, 0.004],
+          [sx * 0.191, sy * 0.222, 0.015],
+          bronzeFillet,
+          0.16,
+        );
+        this.screw(this.portrait, [sx * 0.187, sy * 0.237, 0.018]);
+      }
+    }
+
+    // Pleated black mourning silk ribbon draped tightly across the upper-left corner,
+    // with wrapped side-return tabs gripping the top & left molding edges so it never floats.
     const ribbonMat = this.pbrTex(
       "portrait_mourning_ribbon",
       "aged_cotton_linen_bc",
       "aged_cotton_linen_n",
       {
-        albedoHex: "#1c1a18",
-        roughness: 0.86,
+        albedoHex: "#171515",
+        roughness: 0.88,
         metallic: 0.0,
-        bumpLevel: 0.9,
+        bumpLevel: 1.0,
         scale: 3,
       },
     );
-    const ribbon = this.box(
-      this.portrait,
+    const ribbon = metricBox(
       "portrait_black_ribbon",
-      [0.145, 0.024, 0.004],
-      [-0.125, 0.178, faceDepth + 0.017],
+      [0.155, 0.026, 0.005],
+      [-0.141, 0.191, 0.016],
+      ribbonMat,
+      0.16,
+    );
+    ribbon.rotation.z = 0.785;
+    metricBox("portrait_ribbon_wrap_top", [0.03, 0.005, 0.038], [-0.094, 0.256, -0.002], ribbonMat);
+    metricBox(
+      "portrait_ribbon_wrap_left",
+      [0.005, 0.03, 0.038],
+      [-0.206, 0.144, -0.002],
       ribbonMat,
     );
-    ribbon.rotation.z = 0.78;
 
-    // Protective glass pane with realistic clearcoat reflections over the portrait & recessed eyes
-    const glassMat = this.mat("portrait_cover_glass", "#cfd6d8", 0.06, 0.04);
-    glassMat.alpha = 0.1;
+    // Dusty antique cover glass (oa_glass_bc: corner grime, crystal-clear center over his eyes).
+    const glassMat = this.mat("portrait_cover_glass", "#6c6860", 0.09, 0.04);
+    const dustGlass = new Texture(
+      villageBrandTextureUrl("oa_glass_bc"),
+      this.scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    dustGlass.hasAlpha = true;
+    dustGlass.wrapU = Texture.CLAMP_ADDRESSMODE;
+    dustGlass.wrapV = Texture.CLAMP_ADDRESSMODE;
+    glassMat.albedoTexture = dustGlass;
+    glassMat.useAlphaFromAlbedoTexture = true;
+    glassMat.alpha = 1;
     glassMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    glassMat.directIntensity = 0.18;
     glassMat.clearCoat.isEnabled = true;
-    glassMat.clearCoat.intensity = 0.96;
-    glassMat.clearCoat.roughness = 0.04;
+    glassMat.clearCoat.intensity = 0.88;
+    glassMat.clearCoat.roughness = 0.07;
     const glass = CreatePlane(
       "sok_portrait_glass",
       { width: 0.304, height: 0.404, sideOrientation: Mesh.DOUBLESIDE },
       this.scene,
     );
-    this.finish(glass, this.portrait, [0, 0, faceDepth + 0.014], glassMat);
+    this.finish(glass, this.portrait, [0, 0, 0.011], glassMat);
     glass.rotation.y = Math.PI;
     glass.alphaIndex = 2;
 
     if (!authoredFrame) {
-      this.box(
-        this.portrait,
-        "portrait_backboard",
-        [0.385, 0.485, 0.025],
-        [0, 0, -0.009],
-        this.edge,
-      );
-      for (const x of [-0.18, 0.18])
-        for (const y of [-0.23, 0.23]) {
-          this.box(
-            this.portrait,
-            "portrait_brass_corner",
-            [0.035, 0.004, 0.002],
-            [x, y, 0.023],
-            this.brass,
-          );
-          this.screw(this.portrait, [x, y, 0.025]);
-        }
-      const flower = this.mat("dried_jasmine", "#c5bda3", 1);
+      const flower = this.pbrTex("dried_jasmine_card", "ep2_jasmine_bc", "ep2_jasmine_n", {
+        albedoHex: "#ebe4d2",
+        roughness: 0.64,
+        metallic: 0.0,
+        bumpLevel: 0.95,
+        clamp: true,
+      });
+      if (flower.albedoTexture) {
+        flower.albedoTexture.hasAlpha = true;
+        flower.useAlphaFromAlbedoTexture = true;
+      }
+      flower.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+      flower.alphaCutOff = 0.38;
+      flower.backFaceCulling = false;
+      flower.twoSidedLighting = true;
       const garland: Mesh[] = [];
-      for (let k = 0; k < 44; k++) {
-        const a = (k / 43) * Math.PI;
-        const bead = CreateSphere(
-          "portrait_jasmine_floret",
-          { diameter: 0.018, segments: 6 },
-          this.scene,
-        );
+      for (let k = 0; k < 22; k++) {
+        const a = (k / 21) * Math.PI;
+        const segs = 4;
+        const positions: number[] = [];
+        const uvs: number[] = [];
+        const indices: number[] = [];
+        const sz = 0.048 + (k % 3) * 0.006;
+        for (let j = 0; j <= segs; j++) {
+          const v = j / segs;
+          const vn = v * 2 - 1;
+          for (let i = 0; i <= segs; i++) {
+            const u = i / segs;
+            const un = u * 2 - 1;
+            const r2 = un * un + vn * vn;
+            positions.push(un * (sz * 0.5), vn * (sz * 0.5), 0.008 * (1 - r2 * 0.55));
+            uvs.push(u, 1 - v);
+          }
+        }
+        const row = segs + 1;
+        for (let j = 0; j < segs; j++) {
+          for (let i = 0; i < segs; i++) {
+            const idx = j * row + i;
+            indices.push(idx, idx + row, idx + 1, idx + 1, idx + row, idx + row + 1);
+          }
+        }
+        const normals: number[] = [];
+        VertexData.ComputeNormals(positions, indices, normals);
+        const vd = new VertexData();
+        vd.positions = positions;
+        vd.indices = indices;
+        vd.normals = normals;
+        vd.uvs = uvs;
+        const card = new Mesh(`portrait_jasmine_card_${k}`, this.scene);
+        vd.applyToMesh(card);
         this.finish(
-          bead,
+          card,
           this.portrait,
-          [-Math.cos(a) * 0.213, -0.14 + Math.sin(a) * 0.39, 0.042],
+          [-Math.cos(a) * 0.213, -0.14 + Math.sin(a) * 0.39, 0.044 + (k % 2) * 0.006],
           flower,
         );
-        bead.scaling.set(1, 0.75, 0.7);
-        garland.push(bead);
+        card.rotation.set(0.18 * (k % 2 === 0 ? 1 : -1), Math.PI, a * 1.4);
+        garland.push(card);
       }
       const merged = Mesh.MergeMeshes(garland, true, true);
       if (merged) {
@@ -961,6 +1085,6 @@ export class DeskModels {
         this.meshes.push(merged);
       }
     }
-    this.portrait.rotation.x = authoredFrame ? 0 : -0.12;
+    this.portrait.rotation.x = authoredFrame ? -0.08 : -0.12;
   }
 }

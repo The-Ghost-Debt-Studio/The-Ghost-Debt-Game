@@ -2,12 +2,13 @@ import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { MultiMaterial } from "@babylonjs/core/Materials/multiMaterial";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import type { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { SubMesh } from "@babylonjs/core/Meshes/subMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { boxUvs, Surfacer, type Surface } from "./FuneralTextures";
 import { boardUvs } from "./HallAltar";
+import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibrary";
 
 /**
  * The family's Preah Phum (public/assets/ep1/phra_phum.glb) in painted map sets
@@ -73,6 +74,22 @@ const HOUSE_SURFACES: Readonly<Record<string, Surface & { boards?: boolean; tie?
     relief: 0.7,
     tie: 1.2,
   },
+  M_offering_lotus_bud: {
+    map: "al_petal",
+    metres: 0.08,
+    tint: "#f0e4e8",
+    roughness: 1,
+    relief: 0.85,
+    tie: 1.0,
+  },
+  M_offering_lotus_wilted: {
+    map: "oa_petal",
+    metres: 0.08,
+    tint: "#d8c8be",
+    roughness: 1,
+    relief: 0.9,
+    tie: 1.0,
+  },
 };
 
 /**
@@ -120,6 +137,33 @@ export function dressPhraPhum(scene: Scene, asset: AssetContainer): void {
     const surface = HOUSE_SURFACES[material.name];
     if (surface && material instanceof PBRMaterial) surfacer.dress(material, surface);
   }
+  const addBumpOnly = (name: string, nId: VillageBrandId, level: number): void => {
+    const mat = asset.materials.find(
+      (m): m is PBRMaterial => m instanceof PBRMaterial && m.name === name,
+    );
+    if (!mat || mat.bumpTexture) return;
+    const nt = new Texture(
+      villageBrandTextureUrl(nId),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    nt.wrapU = Texture.WRAP_ADDRESSMODE;
+    nt.wrapV = Texture.WRAP_ADDRESSMODE;
+    nt.uScale = 2;
+    nt.vScale = 2;
+    nt.level = level;
+    mat.bumpTexture = nt;
+  };
+  for (const leafName of [
+    "M_offering_banana_skin",
+    "M_offering_coconut_skin",
+    "M_offering_dry_banana_leaf",
+  ]) {
+    addBumpOnly(leafName, "al_leaf_n", 0.75);
+  }
+  addBumpOnly("M_offering_joss_stick", "woven_rattan_n", 0.75);
   for (const mesh of asset.meshes) {
     if (!(mesh instanceof Mesh) || mesh.getTotalVertices() === 0) continue;
     const surface = HOUSE_SURFACES[mesh.material?.name ?? ""];

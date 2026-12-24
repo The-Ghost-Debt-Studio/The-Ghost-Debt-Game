@@ -219,6 +219,27 @@ it("stores the Monks’ Offering Note cleanly in Notes with live shrine progress
 });
 
 it("tracks Old Forest Shrine progress, magic square, and active nine-candle ward in Notes and counts Sok’s page in Lore", () => {
+  const beforeShrine = new Flags();
+  beforeShrine.load({
+    "ep1.checkpoint": "CP1",
+    "ep1.puzzle.ward.neakta": true,
+    "ep1.puzzle.ward.stupas": true,
+    "ep1.puzzle.ward.ruin": true,
+  });
+  expect(
+    notebookContent(beforeShrine, new Inventory(), new Set(), at, "").entries.some(
+      (e) => e.id === "live:shrine:head",
+    ),
+  ).toBe(false);
+
+  const act3 = new Flags();
+  act3.load({ "ep1.checkpoint": "CP5", "ep1.ritual.coffinRefused": true });
+  expect(
+    notebookContent(act3, new Inventory(), new Set(), at, "").entries.some(
+      (e) => e.id === "live:shrine:head",
+    ),
+  ).toBe(true);
+
   const flags = new Flags();
   flags.load({
     "ep1.checkpoint": "CP1",

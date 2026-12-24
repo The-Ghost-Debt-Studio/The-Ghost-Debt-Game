@@ -175,6 +175,20 @@ export function villageObjectives(
         { text: t("objective.ep1.ritualLight"), sub: true, done: false },
       ]);
     }
+    if (
+      yes("ep1.village.puzzlesActive") &&
+      !yes(SHRINE_PAGE_TAKEN) &&
+      !yes("ep1.ritual.tokenPlaced")
+    ) {
+      return withUpkeep([
+        { text: t("objective.ep1.forestShrine") },
+        { text: t("objective.ep1.forestGate"), sub: true, done: yes(SHRINE_GATE_OPENED) },
+        { text: t("objective.ep1.forestDoors"), sub: true, done: yes(OLD_SHRINE_OPENED) },
+        { text: t("objective.ep1.forestCandles"), sub: true, done: yes(SHRINE_SQUARE_SOLVED) },
+        { text: t("objective.ep1.forestPage"), sub: true, done: false },
+        { text: t("objective.ep1.ritualPlace"), sub: true, done: false },
+      ]);
+    }
     return withUpkeep([
       { text: t("objective.ep1.ritual") },
       { text: t("objective.ep1.ritualCoffin"), sub: true, done: true },
@@ -412,28 +426,9 @@ export function villageObjectives(
         })),
       ]);
     }
-    if (!yes(SHRINE_PAGE_TAKEN)) {
-      return withUpkeep([
-        { text: t("objective.ep1.forestShrine") },
-        { text: t("objective.ep1.forestGate"), sub: true, done: yes(SHRINE_GATE_OPENED) },
-        { text: t("objective.ep1.forestDoors"), sub: true, done: yes(OLD_SHRINE_OPENED) },
-        { text: t("objective.ep1.forestCandles"), sub: true, done: yes(SHRINE_SQUARE_SOLVED) },
-        { text: t("objective.ep1.forestPage"), sub: true, done: false },
-      ]);
-    }
     return withUpkeep([
       { text: t("objective.ep1.clock") },
       { text: t("objective.ep1.clockDial"), sub: true, done: yes("ep1.puzzle.clock.solved") },
-    ]);
-  }
-
-  if (yes("ep1.village.puzzlesActive") && !yes(SHRINE_PAGE_TAKEN)) {
-    return withUpkeep([
-      { text: t("objective.ep1.forestShrine") },
-      { text: t("objective.ep1.forestGate"), sub: true, done: yes(SHRINE_GATE_OPENED) },
-      { text: t("objective.ep1.forestDoors"), sub: true, done: yes(OLD_SHRINE_OPENED) },
-      { text: t("objective.ep1.forestCandles"), sub: true, done: yes(SHRINE_SQUARE_SOLVED) },
-      { text: t("objective.ep1.forestPage"), sub: true, done: false },
     ]);
   }
 

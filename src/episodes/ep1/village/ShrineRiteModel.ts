@@ -87,6 +87,7 @@ export function buildShrineRite(
   altar.rotation.y = place.root.rotation.y + ALTAR.yaw;
   altar.computeWorldMatrix(true);
   const wood = modelSpace("old_shrine_altar_wood", altar, scene);
+  wood.computeWorldMatrix(true);
   stand("altar", wood);
   const cloth = stand("cloth", wood).node;
   const fallen = stand("fallen", wood).node;

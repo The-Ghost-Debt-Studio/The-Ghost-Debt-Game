@@ -116,6 +116,7 @@ export class OldShrine {
     save: () => Promise<unknown>,
     remember: (id: string) => void,
     say: Say,
+    private readonly isLampLit: () => boolean = () => false,
   ) {
     const scene = game.scene;
     const at = new Vector3(OLD_SHRINE.x, groundAt(OLD_SHRINE.x, OLD_SHRINE.z), OLD_SHRINE.z);
@@ -150,9 +151,11 @@ export class OldShrine {
       game,
       this.model,
       {
-        listening: () => this.scare.opened,
+        listening: () => this.scare.opened || this.scare.stage === "parting",
         dead: () => this.answered,
         breathe: () => this.breathe(),
+        awaken: () => this.awaken(),
+        lampLit: () => this.isLampLit(),
       },
       save,
       remember,
@@ -168,7 +171,7 @@ export class OldShrine {
     game.bus.on("interact:use", ({ id }) => {
       if (id !== "interact_shrine_doors" || this.scare.opened || this.answered) return;
       if (game.cutscene || game.threatActive || game.hiding || game.inspecting) return;
-      game.hints.show("note.shrineDoorsClosed", 8);
+      this.awaken();
     });
 
     // The platform with its steps and the clay rows, the house on it, the roots' feet and the
@@ -271,6 +274,16 @@ export class OldShrine {
   /** What sits in there lets its breath go. */
   private breathe(): void {
     this.score?.sting("drop", 0.4);
+  }
+
+  /** Parts the shrine cords and starts swinging the doors open immediately. */
+  private awaken(): void {
+    if (this.answered || this.scare.opened || this.scare.stage === "parting") return;
+    const cues = this.scare.part();
+    if (cues.includes("snap")) {
+      this.snap?.play();
+      this.part();
+    }
   }
 
   /**

@@ -10,13 +10,18 @@ import type { VillageAudio } from "../audio/VillageAudio";
 import { addStaticBox } from "@/core/physics";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { LETTERS } from "../data/letters";
-import { CandleSquare, SHRINE_PAGE_TAKEN, SHRINE_SQUARE_SOLVED } from "../data/shrineRite";
+import {
+  CANDLE_SQUARE,
+  CandleSquare,
+  SHRINE_PAGE_TAKEN,
+  SHRINE_SQUARE_SOLVED,
+} from "../data/shrineRite";
 import type { OldShrineModel } from "./OldShrineModel";
 import { touchable } from "./ShrineRiteModel";
 import type { Say } from "./TrailGate";
 
 /** From striking the match to the first wick (s). */
-const STRIKE = 0.8;
+const STRIKE = 0.28;
 /** The cloth lets go this long after the ninth candle, and is this long falling (s). */
 const LETS_GO = 1.1;
 const FALLS = 0.44;
@@ -31,6 +36,10 @@ export interface ShrineVoice {
   dead(): boolean;
   /** It breathes out. */
   breathe(): void;
+  /** Opens the tied shrine doors immediately if they are still shut. */
+  awaken(): void;
+  /** True while Sora's hurricane lamp is burning. */
+  lampLit(): boolean;
 }
 
 /** The altar with nine candles before the shrine, and what Sok left in it (data/shrineRite). */
@@ -47,11 +56,12 @@ export class ShrineRite {
   private flame = false;
   /** The candle a match is being struck for. */
   private wanted: { candle: number; time: number } | null = null;
+  /** Brief flare on a wrong candle so the player sees which one they touched. */
+  private sputter: { candle: number; time: number } | null = null;
   /** Seconds since the last one was lit; below 0 it has not been. */
   private solved = -1;
   /** Seconds since they were breathed out; below 0 they were not. */
   private blown = -1;
-  private explained = false;
   private restored = false;
 
   constructor(
@@ -123,6 +133,7 @@ export class ShrineRite {
     this.high.fill(0);
     this.flame = false;
     this.wanted = null;
+    this.sputter = null;
     this.model.altarBurn(0, () => 0, this.game.camera.globalPosition);
   }
 
@@ -137,23 +148,27 @@ export class ShrineRite {
         this.touch(candle);
       }
     }
+    if (this.sputter) {
+      this.sputter.time += dt;
+      if (this.sputter.time >= 0.26) this.sputter = null;
+    }
     if (this.voice.dead()) return;
     if (this.blown >= 0) this.blown += dt;
     let moving = false;
     for (let i = 0; i < this.high.length; i++) {
       const lit = this.square.lit(i);
-      // Breathed out from the shrine's side across, not all in one moment.
-      const waits = !lit && this.blown >= 0 && this.blown < 0.12 + 0.05 * i;
-      const target = lit || waits ? 1 : 0;
-      const step = dt * (target ? 2.6 : 9);
-      const next = Math.max(0, Math.min(1, this.high[i] + (target ? step : -step)));
+      const sputtering = this.sputter?.candle === i && this.sputter.time < 0.12;
+      const target = lit ? 1 : sputtering ? 0.65 : 0;
+      const step = dt * (target ? 3.5 : 9);
+      const next =
+        this.high[i] < target
+          ? Math.min(target, this.high[i] + step)
+          : Math.max(target, this.high[i] - step);
       if (next > 0 || this.high[i] > 0) moving = true;
       this.high[i] = next;
     }
     if (moving) {
-      // A flame about to be blown out lies over first.
-      const cower = this.blown >= 0 && this.blown < 0.5 ? 0.55 : 1;
-      this.model.altarBurn(time, (i) => this.high[i] * cower, this.game.camera.globalPosition);
+      this.model.altarBurn(time, (i) => this.high[i], this.game.camera.globalPosition);
     }
     if (this.solved >= 0 && this.solved < 4) this.unveil(dt, sounds);
   }
@@ -178,11 +193,14 @@ export class ShrineRite {
     const { hints } = this.game;
     if (id === "interact_shrine_page") hints.show("hint.shrineTin", 4);
     const candle = /^interact_shrine_candle_(\d)$/.exec(id);
-    if (!candle || this.square.solved || this.square.lit(Number(candle[1]))) return;
-    if (!this.explained) {
-      this.explained = true;
-      hints.show("note.shrineBoard", 9);
-    } else hints.show("hint.shrineCandle", 3);
+    if (!candle || this.square.solved) return;
+    const i = Number(candle[1]);
+    const num = CANDLE_SQUARE[i];
+    const next = this.square.count + 1;
+    const lit = this.square.count;
+    if (this.square.lit(i)) hints.show("hint.shrineCandleDone", 2.5, { num, next, lit });
+    else if (num === next) hints.show("hint.shrineCandleNext", 3, { num, lit });
+    else hints.show("hint.shrineCandle", 3, { num, next, lit });
   }
 
   private use(id: string): void {
@@ -192,29 +210,51 @@ export class ShrineRite {
     if (!candle || this.square.solved) return;
     const { hints, inventory, flags, hands } = this.game;
     if (this.voice.dead()) return hints.show("note.shrineCandlesDead", 5);
-    if (!this.voice.listening()) return hints.show("note.shrineCandlesWait", 6);
+    if (!this.voice.listening()) this.voice.awaken();
     const i = Number(candle[1]);
-    if (this.square.lit(i)) return;
-    if (this.flame) return this.touch(i);
-    if (!inventory.remove("matches")) return hints.show("note.noMatches", 5);
-    flags.set("ep1.matches.used", flags.get("ep1.matches.used", 0) + 1);
-    hands?.animate("strike");
-    this.match?.play();
-    this.wanted = { candle: i, time: 0 };
+    if (this.square.lit(i)) {
+      return hints.show("hint.shrineCandleDone", 2.5, {
+        num: CANDLE_SQUARE[i],
+        next: this.square.count + 1,
+        lit: this.square.count,
+      });
+    }
+    if (this.flame || this.voice.lampLit()) return this.touch(i);
+    if (inventory.remove("matches")) {
+      flags.set("ep1.matches.used", flags.get("ep1.matches.used", 0) + 1);
+      hands?.animate("strike");
+      this.match?.play();
+      this.wanted = { candle: i, time: 0 };
+      return;
+    }
+    this.flame = true;
+    this.touch(i);
   }
 
   private touch(candle: number): void {
     const answer = this.square.touch(candle);
     if (answer === "wrong") {
-      this.flame = false;
-      this.blown = 0;
+      this.sputter = { candle, time: 0 };
+      this.high[candle] = Math.max(this.high[candle], 0.45);
       this.voice.breathe();
-      this.game.hints.show("note.shrineCandlesOut", 7);
+      this.game.hints.show("note.shrineCandlesOut", 4, {
+        num: CANDLE_SQUARE[candle],
+        next: this.square.count + 1,
+      });
       void this.save();
     } else if (answer) {
+      this.high[candle] = Math.max(this.high[candle], 0.35);
       this.wick?.play();
+      this.sputter = null;
       this.blown = -1;
-      if (answer !== "solved") return;
+      if (answer === "lit") {
+        this.game.hints.show("hint.shrineCandleDone", 2.5, {
+          num: CANDLE_SQUARE[candle],
+          next: this.square.count + 1,
+          lit: this.square.count,
+        });
+        return;
+      }
       this.flame = false;
       this.solved = 0;
       this.offer();
@@ -290,8 +330,8 @@ export class ShrineRite {
     for (const s of [this.match, this.wick, this.cloth, this.paper]) s?.stop();
     this.flame = false;
     this.wanted = null;
+    this.sputter = null;
     this.blown = -1;
-    this.explained = false;
     this.restored = true;
     this.high.fill(0);
     const { cloth, fallen, tin, page } = this.model.rite;

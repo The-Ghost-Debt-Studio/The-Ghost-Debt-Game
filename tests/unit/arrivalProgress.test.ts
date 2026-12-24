@@ -48,7 +48,6 @@ describe("phone arrival", () => {
     flags.set("ep1.betel.done", true);
     flags.set("ep1.village.puzzlesActive", true);
     flags.set("ep1.puzzle.clock.solved", true);
-    flags.set("ep1.shrineRite.page", true);
     const vigil = new VigilProgress(flags, 660);
     vigil.update(660);
     expect(vigil.ready(true, true)).toBe(false);
@@ -70,8 +69,6 @@ describe("phone arrival", () => {
     flags.set("ep1.village.puzzlesActive", true);
     expect(vigil.ready(true, true)).toBe(false);
     flags.set("ep1.puzzle.clock.solved", true);
-    expect(vigil.ready(true, true)).toBe(false);
-    flags.set("ep1.shrineRite.page", true);
     expect(vigil.ready(true, true)).toBe(true);
   });
 });

@@ -99,8 +99,16 @@ export class Ep1BrandLibrary {
     return mat;
   }
 
-  solid(name: string, hex: string, roughness: number, metallic = 0, alpha = 1): PBRMaterial {
-    const key = `${hex.toLowerCase()}_${roughness}_${metallic}_${alpha}`;
+  solid(
+    name: string,
+    hex: string,
+    roughness: number,
+    metallic = 0,
+    alpha = 1,
+    bumpBrand?: VillageBrandId,
+    bumpLevel = 0.5,
+  ): PBRMaterial {
+    const key = `${hex.toLowerCase()}_${roughness}_${metallic}_${alpha}_${bumpBrand ?? ""}_${bumpLevel}`;
     const cached = this.plainMaterials.get(key);
     if (cached) return cached;
     const mat = new PBRMaterial(`${this.prefix}_solid_${name}`, this.scene);
@@ -108,6 +116,22 @@ export class Ep1BrandLibrary {
     mat.roughness = roughness;
     mat.metallic = metallic;
     mat.maxSimultaneousLights = this.maxLights;
+    if (bumpBrand) {
+      const nt = new Texture(
+        villageBrandTextureUrl(bumpBrand),
+        this.scene,
+        false,
+        true,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      nt.wrapU = Texture.WRAP_ADDRESSMODE;
+      nt.wrapV = Texture.WRAP_ADDRESSMODE;
+      nt.uScale = 2;
+      nt.vScale = 2;
+      nt.level = bumpLevel;
+      this.textures.set(`${key}_n`, nt);
+      mat.bumpTexture = nt;
+    }
     if (alpha < 1) {
       mat.alpha = alpha;
       mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
@@ -170,7 +194,15 @@ export function addBrandedBoxProp(
   if (opts.rotX) body.rotation.x = opts.rotX;
   if (opts.rotY) body.rotation.y = opts.rotY;
   if (opts.rotZ) body.rotation.z = opts.rotZ;
-  body.material = lib.solid(`${opts.name}_body`, opts.bodyHex, opts.roughness ?? 0.56);
+  body.material = lib.solid(
+    `${opts.name}_body`,
+    opts.bodyHex,
+    opts.roughness ?? 0.56,
+    0,
+    1,
+    "paper_fiber_n",
+    0.45,
+  );
   body.parent = parent;
   body.isPickable = false;
   created.push(body);
@@ -265,12 +297,15 @@ export function addBrandedBottleProp(
   if (opts.rotX) body.rotation.x = opts.rotX;
   if (opts.rotY) body.rotation.y = opts.rotY;
   if (opts.rotZ) body.rotation.z = opts.rotZ;
+  const bodyMetallic = opts.bodyMetallic ?? 0;
   body.material = lib.solid(
     `${opts.name}_body`,
     opts.bodyHex,
     opts.bodyRoughness ?? 0.24,
-    opts.bodyMetallic ?? 0,
+    bodyMetallic,
     opts.bodyAlpha ?? 1,
+    bodyMetallic > 0.2 ? "brushed_steel_n" : undefined,
+    0.4,
   );
   body.parent = parent;
   body.isPickable = false;
@@ -339,11 +374,15 @@ export function addBrandedBottleProp(
   );
   cap.parent = body;
   cap.position.y = topY + capH / 2;
+  const capMetallic = opts.capMetallic ?? 0;
   cap.material = lib.solid(
     `${opts.name}_cap`,
     opts.capHex,
-    opts.capMetallic ? 0.28 : 0.42,
-    opts.capMetallic ?? 0,
+    capMetallic ? 0.28 : 0.42,
+    capMetallic,
+    1,
+    capMetallic > 0.2 ? "brushed_steel_n" : undefined,
+    0.4,
   );
   cap.isPickable = false;
   created.push(cap);

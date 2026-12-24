@@ -4,9 +4,15 @@ import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import type { Material } from "@babylonjs/core/Materials/material";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
+import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
+import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { seededRandom } from "@/audio/synth";
 import type { Area } from "@/core/areaLoader";
@@ -17,12 +23,14 @@ import {
   MONKS_VASES,
   WREATH,
   WREATH_BOW,
+  WREATH_LEAN,
   type FuneralPlace,
   type FuneralRest,
 } from "../data/funeralProps";
 import { FuneralFlies, type Perch } from "./FuneralFlies";
 import { boxUvs } from "./FuneralTextures";
 import { dropPieces, LevelParts, pieces } from "./LevelParts";
+import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibrary";
 
 /** tools/areas/build-funeral-flowers.py and build-funeral-offerings.py. */
 const FILES = ["funeral_flowers", "funeral_food", "funeral_things"] as const;
@@ -64,6 +72,8 @@ export interface FuneralStage {
   cups: Vector3[];
   /** How high each of FUNERAL_PLACES rests. */
   rests: number[];
+  /** Height of the reed mats/ground under the portrait easel. */
+  easelFloor: number;
 }
 
 /**
@@ -179,21 +189,12 @@ export function clearOldFuneral(
   }
   parts.surfacer.sweep(container);
 
-  // The wreath leans on bamboo, not on gilt.
+  // Replace the old backwards tripod legs with our grounded Cambodian A-frame easel in load().
   const easel = named(/^fu_wreath_leg_/);
-  if (easel.length) {
-    const bamboo = parts.own("M_fu_easel_bamboo", {
-      map: "bamboo_culm",
-      metres: 0.3,
-      tint: "#8f7a5a",
-      roughness: 0.74,
-    });
-    for (const mesh of easel) {
-      boxUvs(mesh, 0.3);
-      mesh.material = bamboo;
-    }
-  }
-  return { cups, rests };
+  if (easel.length) parts.spent(easel);
+  const easelFloor =
+    heightOver(named(SURFACES.floor), WREATH.x, WREATH.z) ?? ground(WREATH.x, WREATH.z);
+  return { cups, rests, easelFloor };
 }
 
 /** The matrix that sets a prop, standing at its own origin, in its place. */
@@ -275,11 +276,16 @@ export class FuneralProps {
       return mesh;
     };
 
-    // The wreath and its ribbon swing when Sok's picture does: each keeps its own place.
+    // The wreath and its ribbon sit flush on the easel plane (`WREATH_LEAN`) and swing with Sok's portrait.
     const wreath = add(build("fu_wreath_flowers", [{ prop: "fu_wreath_flowers", at: here }]));
     wreath.position.set(WREATH.x, WREATH.y, WREATH.z);
+    wreath.rotation.x = WREATH_LEAN;
     const bow = add(build("fu_wreath_bow_l", [{ prop: "fu_wreath_bow_l", at: here }]));
     bow.position.set(WREATH_BOW.x, WREATH_BOW.y, WREATH_BOW.z);
+    bow.rotation.x = WREATH_LEAN;
+
+    // Grounded Cambodian wooden/bamboo A-frame funeral portrait easel cradling frame, wreath, and bow.
+    buildFuneralEasel(scene, area, stage.easelFloor);
 
     // The monks' jars, and the flowers in them.
     const table = stage.rests[FUNERAL_PLACES.findIndex((place) => place.on === "monks")];
@@ -342,6 +348,217 @@ function unitLength(data: { length: number; [i: number]: number }, step: number)
     const n = Math.hypot(data[i], data[i + 1], data[i + 2]) || 1;
     for (let k = 0; k < 3; k++) data[i + k] /= n;
   }
+}
+
+/**
+ * Multi-part grounded Cambodian bamboo & dark-teak A-frame funeral portrait easel
+ * (`fu_funeral_easel`). Embedded 1 cm into `floorY` so there is zero hovering gap.
+ */
+function buildFuneralEasel(scene: Scene, area: Area, floorY: number): void {
+  const root = new TransformNode("fu_funeral_easel", scene);
+  area.container.transformNodes.push(root);
+
+  const loadTex = (id: VillageBrandId, uScale: number, vScale: number, level?: number): Texture => {
+    const tex = new Texture(
+      villageBrandTextureUrl(id),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    tex.uScale = uScale;
+    tex.vScale = vScale;
+    tex.anisotropicFilteringLevel = 4;
+    if (level !== undefined) tex.level = level;
+    area.container.textures.push(tex);
+    return tex;
+  };
+
+  const makeMat = (
+    name: string,
+    bc: VillageBrandId,
+    n: VillageBrandId,
+    hex: string,
+    roughness: number,
+    scale: [number, number],
+    bumpLevel: number,
+  ): PBRMaterial => {
+    const m = new PBRMaterial(name, scene);
+    m.albedoTexture = loadTex(bc, scale[0], scale[1]);
+    m.bumpTexture = loadTex(n, scale[0], scale[1], bumpLevel);
+    m.albedoColor = Color3.FromHexString(hex).toLinearSpace();
+    m.roughness = roughness;
+    m.metallic = 0.02;
+    m.maxSimultaneousLights = 8;
+    area.container.materials.push(m);
+    return m;
+  };
+
+  const bamboo = makeMat(
+    "M_fu_easel_bamboo",
+    "bamboo_culm_bc",
+    "bamboo_culm_n",
+    "#8e7654",
+    0.76,
+    [1.4, 3.0],
+    1.1,
+  );
+  const teak = makeMat(
+    "M_fu_easel_teak",
+    "prop_teak_aged_bc",
+    "prop_teak_aged_n",
+    "#6b513d",
+    0.66,
+    [1.8, 1.8],
+    1.15,
+  );
+  const rope = makeMat(
+    "M_fu_easel_rope",
+    "hemp_rope_bc",
+    "hemp_rope_n",
+    "#8f7a58",
+    0.94,
+    [2.0, 2.0],
+    1.25,
+  );
+
+  const register = (mesh: Mesh, mat: PBRMaterial): Mesh => {
+    mesh.material = mat;
+    mesh.parent = root;
+    mesh.receiveShadows = true;
+    mesh.isPickable = false;
+    area.container.meshes.push(mesh);
+    return mesh;
+  };
+
+  const pole = (name: string, a: Vector3, b: Vector3, radius: number, mat: PBRMaterial): Mesh => {
+    const m = CreateTube(
+      name,
+      { path: [a, b], radius, tessellation: 12, cap: Mesh.CAP_ALL },
+      scene,
+    );
+    return register(m, mat);
+  };
+
+  const box = (
+    name: string,
+    size: [number, number, number],
+    pos: [number, number, number],
+    mat: PBRMaterial,
+    rotX = 0,
+  ): Mesh => {
+    const m = CreateBox(name, { width: size[0], height: size[1], depth: size[2] }, scene);
+    m.position.set(pos[0], pos[1], pos[2]);
+    if (rotX) m.rotation.x = rotX;
+    boxUvs(m, 0.35);
+    return register(m, mat);
+  };
+
+  const lashCollar = (name: string, at: Vector3, radius: number, rotX = 0, rotZ = 0): void => {
+    for (let k = -1; k <= 1; k++) {
+      const ring = CreateTorus(
+        `${name}_${k + 1}`,
+        { diameter: radius * 2.2, thickness: 0.009, tessellation: 16 },
+        scene,
+      );
+      ring.position.set(at.x, at.y + k * 0.01, at.z);
+      ring.rotation.set(rotX, 0, rotZ);
+      register(ring, rope);
+    }
+  };
+
+  const cx = WREATH.x;
+  const footY = floorY - 0.01;
+  const topY = 1.88;
+  const apexFront = new Vector3(cx, topY, -16.162);
+
+  // Two sturdy front bamboo A-frame legs sloping at WREATH_LEAN (-0.08 rad)
+  const leftFoot = new Vector3(cx - 0.32, footY, -16.012);
+  const rightFoot = new Vector3(cx + 0.32, footY, -16.012);
+  pole("fu_easel_leg_l", leftFoot, apexFront, 0.018, bamboo);
+  pole("fu_easel_leg_r", rightFoot, apexFront, 0.018, bamboo);
+
+  // Dark-teak foot caps grounded solidly onto the reed mats
+  for (const [side, fx, fz] of [
+    ["l", leftFoot.x, leftFoot.z],
+    ["r", rightFoot.x, rightFoot.z],
+    ["back", cx, -16.58],
+  ] as const) {
+    const cap = CreateCylinder(
+      `fu_easel_foot_${side}`,
+      { diameterTop: 0.044, diameterBottom: 0.052, height: 0.045, tessellation: 12 },
+      scene,
+    );
+    cap.position.set(fx, floorY + 0.012, fz);
+    register(cap, teak);
+  }
+
+  // Rear kickstand leg (clear of protective thread at z = -16.80) + taut hemp spreader cord
+  const rearFoot = new Vector3(cx, footY, -16.58);
+  const apexRear = new Vector3(cx, 1.86, -16.165);
+  pole("fu_easel_leg_rear", rearFoot, apexRear, 0.017, bamboo);
+  pole(
+    "fu_easel_spreader_cord",
+    new Vector3(cx, 0.56, -16.058),
+    new Vector3(cx, 0.56, -16.458),
+    0.0045,
+    rope,
+  );
+
+  // Lower horizontal stretcher bar & upper wreath support crossbar
+  pole(
+    "fu_easel_lower_bar",
+    new Vector3(cx - 0.245, 0.56, -16.058),
+    new Vector3(cx + 0.245, 0.56, -16.058),
+    0.015,
+    bamboo,
+  );
+  pole(
+    "fu_easel_upper_bar",
+    new Vector3(cx - 0.18, 1.56, -16.136),
+    new Vector3(cx + 0.18, 1.56, -16.136),
+    0.013,
+    bamboo,
+  );
+
+  // Vertical center spine batten behind the portrait up to a turned top finial
+  pole(
+    "fu_easel_spine",
+    new Vector3(cx, 0.56, -16.068),
+    new Vector3(cx, 1.94, -16.176),
+    0.014,
+    teak,
+  );
+  const finial = CreateCylinder(
+    "fu_easel_finial",
+    { diameterTop: 0.012, diameterBottom: 0.03, height: 0.06, tessellation: 12 },
+    scene,
+  );
+  finial.position.set(cx, 1.955, -16.177);
+  finial.rotation.x = WREATH_LEAN;
+  register(finial, teak);
+
+  // Carved wooden top retaining cleat gripping the top of the portrait & wreath
+  box("fu_easel_top_cleat", [0.055, 0.032, 0.048], [cx, 1.696, -16.112], teak, WREATH_LEAN);
+
+  // Carved dark-teak portrait ledge / shelf cradling the bottom of Uncle Sok's portrait frame
+  box("fu_easel_shelf", [0.48, 0.024, 0.088], [cx, 1.163, -16.078], teak, WREATH_LEAN);
+  box("fu_easel_shelf_lip", [0.48, 0.016, 0.014], [cx, 1.182, -16.04], teak, WREATH_LEAN);
+
+  // Two angled wooden corbel brackets beneath the shelf connecting solidly into the front legs
+  for (const [side, bx] of [
+    ["l", cx - 0.122],
+    ["r", cx + 0.122],
+  ] as const) {
+    box(`fu_easel_corbel_${side}`, [0.024, 0.052, 0.068], [bx, 1.132, -16.09], teak, 0.35);
+  }
+
+  // Braided hemp lashing collars at crown apex, lower stretcher joints & shelf-leg joints
+  lashCollar("fu_easel_lash_apex", new Vector3(cx, 1.855, -16.163), 0.032, 0.15, 0);
+  lashCollar("fu_easel_lash_low_l", new Vector3(cx - 0.225, 0.56, -16.058), 0.021, 0, 0.17);
+  lashCollar("fu_easel_lash_low_r", new Vector3(cx + 0.225, 0.56, -16.058), 0.021, 0, -0.17);
+  lashCollar("fu_easel_lash_shelf_l", new Vector3(cx - 0.124, 1.15, -16.104), 0.021, 0, 0.17);
+  lashCollar("fu_easel_lash_shelf_r", new Vector3(cx + 0.124, 1.15, -16.104), 0.021, 0, -0.17);
 }
 
 /** Places on the spoiled food that face up, for the flies. */

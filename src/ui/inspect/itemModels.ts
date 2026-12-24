@@ -26,6 +26,8 @@ import {
   type StudioBrandId,
   type VillageBrandId,
 } from "@/shared/brandTextures";
+import { createClinicPhotoTexture } from "@/episodes/ep2/clinicPhotoTexture";
+import { RealisticPropLibrary, buildRealisticLotus } from "@/shared/RealisticKhmerProps";
 
 export interface BuiltInspectItem {
   readonly root: TransformNode;
@@ -1668,14 +1670,22 @@ class PropBuilder {
     }
   }
 
-  /** Authentic 1920 sepia photograph outside the Tonle Sap floating clinic (`clinic_photo.webp`). */
+  /** Procedural 1920 sepia photograph outside the Tonle Sap floating clinic. */
   private buildClinicPhoto(): void {
-    const face = this.texMat(
-      "clinic_photo_face",
-      `${import.meta.env.BASE_URL}assets/ep2/clinic_photo.webp`,
+    const face = new PBRMaterial("M_insp_clinic_photo_face", this.scene);
+    face.albedoTexture = createClinicPhotoTexture(this.scene, "T_clinic_photo_inspect");
+    const paperN = new Texture(
       villageBrandTextureUrl("paper_fiber_n"),
-      { hex: "#f2ece0", roughness: 0.72, bump: 0.45, clamp: true },
+      this.scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
     );
+    paperN.level = 0.45;
+    face.bumpTexture = paperN;
+    face.albedoColor = Color3.FromHexString("#f2ece0").toLinearSpace();
+    face.roughness = 0.74;
+    face.metallic = 0;
     const back = this.villageMat("clinic_photo_back", "aged_cotton_linen_bc", "paper_fiber_n", {
       hex: "#c4b496",
       roughness: 0.9,
@@ -1799,48 +1809,17 @@ class PropBuilder {
     );
   }
 
-  /** Sculpted lotus blossom offering (Episode 2). */
+  /** Sculpted lotus blossom offering (Episode 2 macro-photo lotus style). */
   private buildLotus(): void {
-    const petal = this.villageMat("lotus_p", "lotus_petal_bc", "lotus_petal_n", {
-      hex: "#f2c4cf",
-      roughness: 0.52,
-      bump: 0.9,
-      doubleSided: true,
+    const lib = new RealisticPropLibrary(this.scene, "insp_lotus");
+    const out: Mesh[] = [];
+    buildRealisticLotus(this.scene, lib, this.parent, out, {
+      name: "insp_real_lotus",
+      budPos: new Vector3(0, 0.005, 0),
+      stemStart: new Vector3(0, -0.095, 0),
+      scale: 1.25,
+      style: "halfOpen",
     });
-    const heart = this.plainMat("lotus_h", "#e6b93d", 0.65);
-    const stem = this.plainMat("lotus_s", "#4d6e3e", 0.72);
-    this.add(
-      CreateCylinder(
-        "insp_lot_stem",
-        { diameter: 0.012, height: 0.11, tessellation: 12 },
-        this.scene,
-      ),
-      [0, -0.055, 0],
-      stem,
-    );
-    this.add(
-      CreateSphere("insp_lot_core", { diameter: 0.036, segments: 14 }, this.scene),
-      [0, 0.014, 0],
-      heart,
-    );
-    for (let ring = 0; ring < 2; ring++) {
-      const count = ring === 0 ? 6 : 8;
-      for (let i = 0; i < count; i++) {
-        const a = (i / count) * Math.PI * 2 + ring * 0.3;
-        const p = CreateSphere(
-          `insp_lot_p_${ring}_${i}`,
-          { diameter: 0.06, segments: 12 },
-          this.scene,
-        );
-        p.scaling.set(0.55, 1.05, 0.22);
-        const r = ring === 0 ? 0.026 : 0.044;
-        this.add(p, [Math.cos(a) * r, 0.022 - ring * 0.008, Math.sin(a) * r], petal, [
-          0.45 + ring * 0.35,
-          -a + Math.PI / 2,
-          0,
-        ]);
-      }
-    }
   }
 
   /** Chased antique silver Khmer betel box (Second Seal). */

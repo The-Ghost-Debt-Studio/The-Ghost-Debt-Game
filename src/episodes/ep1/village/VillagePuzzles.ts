@@ -26,7 +26,6 @@ import {
 } from "../data/villagePuzzles";
 import { DocumentReader } from "@/ui/html/DocumentReader";
 import { CHANTHOU_FLAGS } from "../data/chanthouPuzzle";
-import { SHRINE_PAGE_TAKEN } from "../data/shrineRite";
 import {
   VillagePuzzleModels,
   type BarberRadioRig,
@@ -1116,9 +1115,6 @@ export class VillagePuzzles {
                 this.villageAudio?.play("clockChime", stPos, 0.72);
                 this.callbacks.onMilestoneClock?.("00:30", "The Three Shrines");
                 this.say("E1-V29-WARD-ALL");
-                if (!g.flags.get(SHRINE_PAGE_TAKEN, false)) {
-                  g.hints.show("note.shrineLead", 9);
-                }
               } else {
                 this.say(total === 1 ? "E1-V27-WARD-1" : "E1-V28-WARD-2");
               }

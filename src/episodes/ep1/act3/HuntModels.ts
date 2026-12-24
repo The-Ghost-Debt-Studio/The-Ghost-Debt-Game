@@ -460,7 +460,13 @@ export class HuntModels {
     this.previewPieces = [0, 1, 2].map((k) => this.keyPiece(this.preview!, k));
     for (const x of [-0.143, 0.143])
       this.box(this.preview, "cloth_side_hem", [0.003, 0.174, 0.002], [x, 0, 0.006], this.cloth);
-    const thread = this.mat("linen_stitch", "#ad9c78", 1);
+    const thread = this.pbrTex("linen_stitch", "prop_cotton_skein_bc", "prop_cotton_skein_n", {
+      albedoHex: "#b4a480",
+      roughness: 0.94,
+      metallic: 0,
+      bumpLevel: 0.9,
+      scale: 3,
+    });
     for (const y of [-0.079, 0.079])
       this.tube(
         this.preview,

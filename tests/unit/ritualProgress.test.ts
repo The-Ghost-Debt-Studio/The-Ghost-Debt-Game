@@ -157,6 +157,19 @@ describe("chest through CP6 and first seal", () => {
     expect(p.update(1, 0)).toBe("broken");
   });
 
+  it("requires answering the forest shrine's nine-candle altar before placing the token in village mode", () => {
+    const { ritual: p, flags, discover } = setup();
+    discover();
+    flags.set("ep1.village.puzzlesActive", true);
+    expect(p.needsShrine).toBe(true);
+    expect(p.place()).toBe(false);
+    expect(p.placed).toBe(false);
+    flags.set("ep1.shrineRite.page", true);
+    expect(p.needsShrine).toBe(false);
+    expect(p.place()).toBe(true);
+    expect(p.placed).toBe(true);
+  });
+
   it("refuses the coffin burner once without spending matches and sends Sora to the forest shrine", () => {
     const { ritual: p, flags, inventory, discover } = setup();
     expect(p.refuseCoffin()).toBe(false);
