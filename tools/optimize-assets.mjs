@@ -130,7 +130,7 @@ const HERO_LINE_ART = /^T_studio_(illustration|journal)_BC$/i;
 
 /** Printed line art, carved stone kits, and showcase characters stay UASTC (no ETC1S block artifacts). */
 const UASTC_COLOR_PATTERN =
-  /^(T_.*_(illustration|print|study|journal|funeral_tribute_banner|funeral_photos).*|T_ep2_(stupa|image|guardian)_.*_BC|T_(dancer|white)_ghost(_body|_face|_hair)?_BC)$/i;
+  /^(T_.*_(illustration|print|study|journal|funeral_tribute_banner|funeral_photos).*|T_ep2_(stupa|image|guardian)_.*_BC|T_(dancer|white)_ghost(_body|_face|_hair)?_BC|T_ting_mong_offering_(face|skin|hair|hair_base|eyes|lashes|brows)_BC)$/i;
 
 /** Nodes/meshes that must never be geometrically simplified. */
 const PROTECTED_GEO =
@@ -227,6 +227,16 @@ function texturePolicy(tex, slotSet, relPath) {
     };
   }
   if (isColor) {
+    if (UASTC_COLOR_PATTERN.test(name)) {
+      return {
+        codec: "uastc",
+        maxDim: isShowcase ? 2048 : 1024,
+        srgb: true,
+        rdoLambda: 2.5,
+        kind: "uastc-color",
+        always: BAKED_FURNITURE.has(relPath),
+      };
+    }
     if (BAKED_FURNITURE.has(relPath)) {
       return {
         codec: "etc1s",
@@ -246,10 +256,10 @@ function texturePolicy(tex, slotSet, relPath) {
         kind: "hero-art",
       };
     }
-    if (isShowcase || UASTC_COLOR_PATTERN.test(name)) {
+    if (isShowcase) {
       return {
         codec: "uastc",
-        maxDim: isShowcase ? 2048 : 1024,
+        maxDim: 2048,
         srgb: true,
         rdoLambda: 2.5,
         kind: "uastc-color",
@@ -578,8 +588,11 @@ async function optimizeGlb(filePath, io) {
     }
   }
 
-  // Prune orphaned accessors/buffers from compaction; keep empty marker leaves and TEXCOORD_1.
-  await doc.transform(prune({ keepLeaves: true, keepAttributes: true }), dedup());
+  // Prune orphaned accessors/buffers from compaction; keep empty marker leaves, TEXCOORD_1, and micro-textures.
+  await doc.transform(
+    prune({ keepLeaves: true, keepAttributes: true, keepSolidTextures: true }),
+    dedup(),
+  );
 
   if (!SKIP_MESHOPT_FILES.has(rel)) {
     doc.createExtension(EXTMeshoptCompression).setRequired(true);

@@ -529,3 +529,326 @@ export function hangTrail(
     return mesh;
   });
 }
+
+/** Exact anatomical anchor points of the seated white girl in `seat` space (+X screen-left, +Y up, +Z doors). */
+export interface SeatedBindingAnchors {
+  /** Frontmost knot of her crossed-wrist red cord. */
+  readonly wristFront: Vector3;
+  /** Outer screen-left (`+X`) edge of her bound wrist coil. */
+  readonly wristLeft: Vector3;
+  /** Outer screen-right (`-X`) edge of her bound wrist coil. */
+  readonly wristRight: Vector3;
+  /** Waistband center in `seat` space (`y ≈ 0.365`). */
+  readonly waistCenter: Vector3;
+  /** Radial exterior distance around `waistCenter` across evenly-spaced angles `[0..2π)` (`cos -> +X`, `sin -> +Z`). */
+  readonly waistProfile: readonly number[];
+}
+
+/** Fallback anchors derived from `ting_mong_offering_sitting` glTF bounds mapped through `modelSpace` (`(-gx, gy, gz)`). */
+export function defaultSeatedAnchors(): SeatedBindingAnchors {
+  const bins = 32;
+  const rx = 0.148;
+  const rz = 0.172;
+  const waistProfile = Array.from({ length: bins }, (_, i) => {
+    const a = (i / bins) * Math.PI * 2;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    return (rx * rz) / Math.hypot(rz * c, rx * s);
+  });
+  return {
+    wristFront: new Vector3(-0.036, 0.527, 0.395),
+    wristLeft: new Vector3(0.026, 0.532, 0.365),
+    wristRight: new Vector3(-0.068, 0.524, 0.366),
+    waistCenter: new Vector3(-0.004, 0.365, 0.144),
+    waistProfile,
+  };
+}
+
+export interface ChamberCordSpec {
+  readonly from: Vector3;
+  readonly to: Vector3;
+  readonly sag: number;
+  readonly radius: number;
+  readonly isTwisted: boolean;
+  /** Wall nail position (equals `to` on tethers) used to hang a limp frayed cord on `letGo()`. */
+  readonly wallAnchor: Vector3 | null;
+  /** Inward normal pointing away from the wooden wall into the chamber. */
+  readonly wallNormal: Vector3 | null;
+}
+
+export interface ChamberBindingPlan {
+  readonly wristTethers: readonly ChamberCordSpec[];
+  readonly waistLoop: readonly Vector3[];
+  readonly waistTethers: readonly ChamberCordSpec[];
+  readonly backdropWeb: readonly ChamberCordSpec[];
+}
+
+/** Shrine interior wooden wall planes in `seat` space (`SEAT = (0.02, 0.853, -0.06)`). */
+const CHAMBER_WALL_LEFT_X = 0.635;
+const CHAMBER_WALL_RIGHT_X = -0.595;
+
+/**
+ * Pure geometric layout for the shrine chamber's interior red ritual bindings in `seat` space:
+ * - 6 taut wrist tethers anchored directly to the outer edges & front knot of her bound wrists,
+ *   pulling outward & forward (`z >= 0.365..0.52`) strictly in front of her elbows, arms, and lap.
+ * - 2-turn exterior waist restraint rope wrapped strictly outside her folded Sampot waistband
+ *   (`+7 mm` clearance) with 2 horizontal side-hip tethers pulling directly outward to the walls
+ *   (ZERO cords crossing or stabbing her front stomach/lap!).
+ * - 5 eerie wall-to-wall backdrop/overhead cords strictly behind her back (`z <= -0.34`) or above
+ *   her crown (`y >= 1.01`) framing the dark yantra cloth.
+ */
+export function planChamberBindings(anchors: SeatedBindingAnchors): ChamberBindingPlan {
+  const { wristFront, wristLeft, wristRight, waistCenter, waistProfile } = anchors;
+  const leftIn = new Vector3(-1, 0, 0);
+  const rightIn = new Vector3(1, 0, 0);
+
+  // Pull every wrist tether outward & forward (`z >= anchor.z + 0.04`) so zero segments ever cut
+  // backward through her sleeves, biceps, shoulders, hair, or forward-resting knees.
+  const frontZ = Math.max(0.39, wristFront.z);
+  const leftZ = Math.max(0.365, wristLeft.z);
+  const rightZ = Math.max(0.365, wristRight.z);
+
+  const wristTethers: ChamberCordSpec[] = [
+    {
+      from: new Vector3(wristLeft.x + 0.002, wristLeft.y + 0.006, leftZ + 0.004),
+      to: new Vector3(CHAMBER_WALL_LEFT_X, 0.82, 0.44),
+      sag: 0.008,
+      radius: 0.0023,
+      isTwisted: true,
+      wallAnchor: new Vector3(CHAMBER_WALL_LEFT_X, 0.82, 0.44),
+      wallNormal: leftIn,
+    },
+    {
+      from: new Vector3(wristLeft.x + 0.002, wristLeft.y - 0.004, leftZ + 0.01),
+      to: new Vector3(CHAMBER_WALL_LEFT_X, 0.52, 0.49),
+      sag: 0.011,
+      radius: 0.0021,
+      isTwisted: true,
+      wallAnchor: new Vector3(CHAMBER_WALL_LEFT_X, 0.52, 0.49),
+      wallNormal: leftIn,
+    },
+    {
+      from: new Vector3(wristFront.x + 0.008, wristFront.y - 0.008, frontZ + 0.004),
+      to: new Vector3(CHAMBER_WALL_LEFT_X, 0.34, 0.53),
+      sag: 0.013,
+      radius: 0.0018,
+      isTwisted: false,
+      wallAnchor: new Vector3(CHAMBER_WALL_LEFT_X, 0.34, 0.53),
+      wallNormal: leftIn,
+    },
+    {
+      from: new Vector3(wristRight.x - 0.002, wristRight.y + 0.006, rightZ + 0.004),
+      to: new Vector3(CHAMBER_WALL_RIGHT_X, 0.84, 0.42),
+      sag: 0.008,
+      radius: 0.0023,
+      isTwisted: true,
+      wallAnchor: new Vector3(CHAMBER_WALL_RIGHT_X, 0.84, 0.42),
+      wallNormal: rightIn,
+    },
+    {
+      from: new Vector3(wristRight.x - 0.002, wristRight.y - 0.005, rightZ + 0.01),
+      to: new Vector3(CHAMBER_WALL_RIGHT_X, 0.49, 0.48),
+      sag: 0.011,
+      radius: 0.0021,
+      isTwisted: true,
+      wallAnchor: new Vector3(CHAMBER_WALL_RIGHT_X, 0.49, 0.48),
+      wallNormal: rightIn,
+    },
+    {
+      from: new Vector3(wristFront.x - 0.008, wristFront.y - 0.008, frontZ + 0.004),
+      to: new Vector3(CHAMBER_WALL_RIGHT_X, 0.32, 0.53),
+      sag: 0.013,
+      radius: 0.0018,
+      isTwisted: false,
+      wallAnchor: new Vector3(CHAMBER_WALL_RIGHT_X, 0.32, 0.53),
+      wallNormal: rightIn,
+    },
+  ];
+
+  // Exterior 2-turn waist restraint loop fitted strictly outside her Sampot waistband (+7 mm clearance).
+  const bins = Math.max(16, waistProfile.length);
+  const sampleWaist = (angle: number): number => {
+    const norm = (((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2);
+    const f = norm * bins;
+    const i0 = Math.floor(f) % bins;
+    const i1 = (i0 + 1) % bins;
+    const u = f - Math.floor(f);
+    return waistProfile[i0] * (1 - u) + waistProfile[i1] * u;
+  };
+  const clearance = 0.007;
+  const loopSteps = 64;
+  const waistLoop: Vector3[] = [];
+  for (let i = 0; i <= loopSteps; i++) {
+    const t = i / loopSteps;
+    const a = t * Math.PI * 4;
+    const r = sampleWaist(a) + clearance;
+    const s = Math.sin(a);
+    // Dip subtly (~8 mm) across the front waist so the rope sits cleanly below her bent elbows.
+    const yDip = Math.max(0, s) * -0.008;
+    const yHelix = (t - 0.5) * 0.012;
+    waistLoop.push(
+      new Vector3(
+        waistCenter.x + Math.cos(a) * r,
+        waistCenter.y + yDip + yHelix,
+        waistCenter.z + s * r,
+      ),
+    );
+  }
+
+  // Two taut side-hip anchors pulling strictly outward from the left/right edges of the waist loop.
+  const hipLeftR = sampleWaist(0) + clearance + 0.002;
+  const hipRightR = sampleWaist(Math.PI) + clearance + 0.002;
+  const hipLeft = new Vector3(waistCenter.x + hipLeftR, waistCenter.y, waistCenter.z);
+  const hipRight = new Vector3(waistCenter.x - hipRightR, waistCenter.y, waistCenter.z);
+  const waistTethers: ChamberCordSpec[] = [
+    {
+      from: hipLeft,
+      to: new Vector3(CHAMBER_WALL_LEFT_X, 0.36, 0.08),
+      sag: 0.01,
+      radius: 0.0022,
+      isTwisted: true,
+      wallAnchor: new Vector3(CHAMBER_WALL_LEFT_X, 0.36, 0.08),
+      wallNormal: leftIn,
+    },
+    {
+      from: hipRight,
+      to: new Vector3(CHAMBER_WALL_RIGHT_X, 0.34, 0.06),
+      sag: 0.01,
+      radius: 0.0022,
+      isTwisted: true,
+      wallAnchor: new Vector3(CHAMBER_WALL_RIGHT_X, 0.34, 0.06),
+      wallNormal: rightIn,
+    },
+  ];
+
+  // Eerie wall-to-wall background & overhead cords framing the dark yantra cloth (>= 10 cm clear
+  // of her hair, crown, shoulders, and back at every point).
+  const backdropWeb: ChamberCordSpec[] = [
+    {
+      from: new Vector3(CHAMBER_WALL_LEFT_X, 0.96, -0.36),
+      to: new Vector3(CHAMBER_WALL_RIGHT_X, 0.44, -0.44),
+      sag: 0.012,
+      radius: 0.002,
+      isTwisted: false,
+      wallAnchor: null,
+      wallNormal: null,
+    },
+    {
+      from: new Vector3(CHAMBER_WALL_RIGHT_X, 0.94, -0.35),
+      to: new Vector3(CHAMBER_WALL_LEFT_X, 0.42, -0.43),
+      sag: 0.012,
+      radius: 0.002,
+      isTwisted: false,
+      wallAnchor: null,
+      wallNormal: null,
+    },
+    {
+      from: new Vector3(CHAMBER_WALL_LEFT_X, 1.03, -0.24),
+      to: new Vector3(CHAMBER_WALL_RIGHT_X, 1.02, -0.3),
+      sag: 0.01,
+      radius: 0.0019,
+      isTwisted: false,
+      wallAnchor: null,
+      wallNormal: null,
+    },
+    {
+      from: new Vector3(CHAMBER_WALL_LEFT_X, 1.08, 0.34),
+      to: new Vector3(CHAMBER_WALL_RIGHT_X, 1.05, -0.18),
+      sag: 0.011,
+      radius: 0.0018,
+      isTwisted: false,
+      wallAnchor: null,
+      wallNormal: null,
+    },
+    {
+      from: new Vector3(CHAMBER_WALL_RIGHT_X, 1.07, 0.32),
+      to: new Vector3(CHAMBER_WALL_LEFT_X, 1.04, -0.2),
+      sag: 0.011,
+      radius: 0.0018,
+      isTwisted: false,
+      wallAnchor: null,
+      wallNormal: null,
+    },
+  ];
+
+  return { wristTethers, waistLoop, waistTethers, backdropWeb };
+}
+
+/**
+ * Builds the procedural interior shrine binding meshes (`held` when she sits bound inside; `cut`
+ * with limp frayed dangling wall ropes once `letGo()` frees her). Parented directly to `seat`.
+ */
+export function buildChamberBindings(
+  scene: Scene,
+  seat: TransformNode,
+  material: Material,
+  anchors: SeatedBindingAnchors,
+): { readonly held: Mesh; readonly cut: Mesh } {
+  const plan = planChamberBindings(anchors);
+  const heldGeo = empty();
+  const cutGeo = empty();
+  const rngHeld = seededRandom(86141);
+  const rngCut = seededRandom(86142);
+
+  const laySpec = (geo: Geometry, spec: ChamberCordSpec) => {
+    if (spec.isTwisted) {
+      twisted(geo, spec.from, spec.to, spec.sag, spec.radius * 0.78);
+    } else {
+      const steps = 16;
+      lay(
+        geo,
+        Array.from({ length: steps + 1 }, (_, i) => slack(spec.from, spec.to, spec.sag, i / steps)),
+        spec.radius,
+        6,
+      );
+    }
+  };
+
+  // 1. Background & overhead wall-to-wall cords remain taut in BOTH `held` and `cut` states.
+  for (const spec of plan.backdropWeb) {
+    laySpec(heldGeo, spec);
+    laySpec(cutGeo, spec);
+  }
+
+  // 2. Exterior 2-turn waist restraint loop + crisp outer-hip tie-in knots (only in `held`).
+  lay(heldGeo, plan.waistLoop, 0.0025, 6);
+  for (const spec of plan.waistTethers) {
+    laySpec(heldGeo, spec);
+    const hipOut = new Vector3(Math.sign(spec.from.x || 1), 0, 0);
+    knotted(heldGeo, spec.from, hipOut, 0.0021, rngHeld);
+  }
+
+  // 3. Bound-wrist tethers + tie-in knots on outer wrist coil edges (only in `held`).
+  for (const spec of plan.wristTethers) laySpec(heldGeo, spec);
+  knotted(heldGeo, anchors.wristLeft, new Vector3(0.7, 0, 0.7).normalize(), 0.002, rngHeld);
+  knotted(heldGeo, anchors.wristRight, new Vector3(-0.7, 0, 0.7).normalize(), 0.002, rngHeld);
+
+  // 4. Wall anchor knots (both states) + limp gravity-draped frayed severed ropes in `cut`!
+  const allTethers = [...plan.wristTethers, ...plan.waistTethers];
+  for (let idx = 0; idx < allTethers.length; idx++) {
+    const spec = allTethers[idx];
+    if (!spec.wallAnchor || !spec.wallNormal) continue;
+    knotted(heldGeo, spec.wallAnchor, spec.wallNormal, 0.002, rngHeld);
+    knotted(cutGeo, spec.wallAnchor, spec.wallNormal, 0.002, rngCut);
+
+    // Dangling broken cord hanging down the inner wooden wall toward the empty floor, leaving
+    // room for the frayed yarn tips (`<= 0.06 m`) so nothing pokes through the wooden floorboards.
+    const drop = Math.min(Math.max(0.12, spec.wallAnchor.y - 0.085), 0.22 + rngCut() * 0.26);
+    const steps = 14;
+    const phase = idx * 1.9 + rngCut() * 3.1;
+    const path = Array.from({ length: steps + 1 }, (_, i) => {
+      const t = i / steps;
+      const offWall = 0.008 + 0.022 * Math.sin(t * Math.PI * 0.85);
+      const swayZ = 0.016 * Math.sin(t * 4.2 + phase) * t;
+      return spec.wallAnchor!.add(new Vector3(spec.wallNormal!.x * offWall, -drop * t, swayZ));
+    });
+    lay(cutGeo, path, spec.radius, 6);
+    const tailDir = path[steps].subtract(path[steps - 1]).normalize();
+    frayed(cutGeo, path[steps], tailDir, spec.radius, rngCut);
+  }
+
+  const held = solid("old_shrine_chamber_held", scene, heldGeo, material, seat);
+  const cut = solid("old_shrine_chamber_cut", scene, cutGeo, material, seat);
+  cut.setEnabled(false);
+  return { held, cut };
+}

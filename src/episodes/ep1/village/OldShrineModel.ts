@@ -7,6 +7,7 @@ import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
@@ -20,13 +21,22 @@ import { useSoftFalloff } from "@/render/softLampFalloff";
 import { girthRadius, trunkGirth } from "@/render/trunkGirth";
 import { EXTRA, FOREARMS, VOTIVES, WATCHERS, yawTo, type WatcherKind } from "../data/oldShrine";
 import { layShrineGrain } from "./shrineDetail";
+import {
+  COTTON_WEAVE_TILE_METRES,
+  shrineCottonWeave,
+  styleShrineGirlMaterial,
+} from "./ShrineGirlPresence";
+import { uvPerMetre } from "./ShopDetailPass";
 import { buildShrineRite, type ShrineRiteModel } from "./ShrineRiteModel";
 import {
+  buildChamberBindings,
   cordBetween,
+  defaultSeatedAnchors,
   hangTrail,
   stringShrine,
   type Hanger,
   type Limb,
+  type SeatedBindingAnchors,
   type ShrineStrings,
   type ShrineWoods,
 } from "./shrineStrings";
@@ -49,9 +59,11 @@ export interface ShrineAssets {
   readonly rite: AssetContainer;
 }
 
-/** One of the straw people. */
+/** One of the straw people, or the shrine's white-dress girl. */
 export interface Figure {
   readonly root: TransformNode;
+  /** Moves subtly for breathing, sway and dissolve drift without overwriting `root.position`. */
+  readonly body: TransformNode;
   /** Turns on the neck; 0 looks where the body does. */
   readonly head: TransformNode;
   readonly meshes: readonly Mesh[];
@@ -90,6 +102,8 @@ export interface OldShrineModel {
   /** The same for the nine on the altar. */
   readonly altarBurn: Burn;
   readonly candles: readonly Vector3[];
+  /** Resolves once async close-up cloth/stone/bark detail maps (`layShrineGrain`) are bound. */
+  readonly grainReady: Promise<void>;
   /** The light's shadows are drawn once: again, when something has moved. */
   redrawShadows(): void;
 }
@@ -120,6 +134,10 @@ export async function loadOldShrine(scene: Scene): Promise<ShrineAssets> {
         material.subSurface.useAlbedoToTintTranslucency = true;
         // The lantern is held an arm's length from it: the linen must not outshine the ink.
         material.albedoColor.set(0.5, 0.46, 0.42);
+      }
+      if (/_offering_/.test(material.name)) {
+        styleShrineGirlMaterial(material);
+        continue;
       }
       // Thread that has hung here for years, near black until a light finds it.
       if (/_cord$/.test(material.name)) {
@@ -295,6 +313,138 @@ export function modelSpace(
 }
 
 /**
+ * Measures the seated white girl's actual wrist-cord coil and folded Sampot waistband envelope in
+ * `seat` space directly from her live mesh vertices, falling back to measured glTF bounds.
+ */
+function measureSeatedAnchors(seated: Figure, seat: TransformNode): SeatedBindingAnchors {
+  const fallback = defaultSeatedAnchors();
+  seat.computeWorldMatrix(true);
+  seated.root.computeWorldMatrix(true);
+  const invSeat = seat.getWorldMatrix().clone().invert();
+  const p = new Vector3();
+
+  let minCordX = Infinity;
+  let maxCordX = -Infinity;
+  let cordYMinX = fallback.wristRight.y;
+  let cordZMinX = fallback.wristRight.z;
+  let cordYMaxX = fallback.wristLeft.y;
+  let cordZMaxX = fallback.wristLeft.z;
+  let maxCordZ = -Infinity;
+  const frontKnot = fallback.wristFront.clone();
+  let cordHits = 0;
+
+  const waistPts: { x: number; z: number }[] = [];
+
+  for (const mesh of seated.meshes) {
+    const matName = mesh.material?.name ?? "";
+    const isCord = /_cord$/.test(matName);
+    const isDress = /_(body|skirt)$/.test(matName);
+    if (!isCord && !isDress) continue;
+    const positions = mesh.getVerticesData("position");
+    if (!positions || positions.length < 9) continue;
+    const toSeat = mesh.computeWorldMatrix(true).multiply(invSeat);
+    for (let i = 0; i < positions.length; i += 3) {
+      Vector3.TransformCoordinatesFromFloatsToRef(
+        positions[i],
+        positions[i + 1],
+        positions[i + 2],
+        toSeat,
+        p,
+      );
+      if (isCord && p.y >= 0.48 && p.y <= 0.59) {
+        cordHits++;
+        if (p.x < minCordX) {
+          minCordX = p.x;
+          cordYMinX = p.y;
+          cordZMinX = p.z;
+        }
+        if (p.x > maxCordX) {
+          maxCordX = p.x;
+          cordYMaxX = p.y;
+          cordZMaxX = p.z;
+        }
+        if (p.z > maxCordZ) {
+          maxCordZ = p.z;
+          frontKnot.copyFrom(p);
+        }
+      } else if (isDress && p.y >= 0.345 && p.y <= 0.39) {
+        waistPts.push({ x: p.x, z: p.z });
+      }
+    }
+  }
+
+  const wristFront = cordHits >= 12 ? frontKnot : fallback.wristFront;
+  const wristLeft =
+    cordHits >= 12
+      ? new Vector3(maxCordX, cordYMaxX, Math.max(0.355, cordZMaxX))
+      : fallback.wristLeft;
+  const wristRight =
+    cordHits >= 12
+      ? new Vector3(minCordX, cordYMinX, Math.max(0.355, cordZMinX))
+      : fallback.wristRight;
+
+  if (waistPts.length < 24) {
+    return {
+      wristFront,
+      wristLeft,
+      wristRight,
+      waistCenter: fallback.waistCenter,
+      waistProfile: fallback.waistProfile,
+    };
+  }
+
+  let sumX = 0;
+  let sumZ = 0;
+  for (const pt of waistPts) {
+    sumX += pt.x;
+    sumZ += pt.z;
+  }
+  const cx = sumX / waistPts.length;
+  const cz = sumZ / waistPts.length;
+  const bins = 32;
+  const raw = new Array<number>(bins).fill(0);
+  for (const pt of waistPts) {
+    const dx = pt.x - cx;
+    const dz = pt.z - cz;
+    const r = Math.hypot(dx, dz);
+    const a = ((Math.atan2(dz, dx) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const bin = Math.floor((a / (Math.PI * 2)) * bins) % bins;
+    if (r > raw[bin]) raw[bin] = r;
+  }
+  // Fill any sparse angular bin from neighbors and pull convex-taut like real rope under tension.
+  const filled = raw.map((v, i) => {
+    if (v > 0.05) return v;
+    for (let d = 1; d < bins / 2; d++) {
+      const a = raw[(i - d + bins) % bins];
+      const b = raw[(i + d) % bins];
+      if (a > 0.05 && b > 0.05) return (a + b) * 0.5;
+      if (a > 0.05) return a;
+      if (b > 0.05) return b;
+    }
+    return fallback.waistProfile[i] ?? 0.16;
+  });
+  const taut = filled.map((v, i) => {
+    let best = v;
+    for (let k = 1; k <= 4; k++) {
+      const c = Math.cos((k / bins) * Math.PI * 2) * 0.995;
+      best = Math.max(best, filled[(i - k + bins) % bins] * c, filled[(i + k) % bins] * c);
+    }
+    return best;
+  });
+  const waistProfile = taut.map(
+    (v, i) => 0.25 * taut[(i - 1 + bins) % bins] + 0.5 * v + 0.25 * taut[(i + 1) % bins],
+  );
+
+  return {
+    wristFront,
+    wristLeft,
+    wristRight,
+    waistCenter: new Vector3(cx, 0.365, cz),
+    waistProfile,
+  };
+}
+
+/**
  * The abandoned shrine: a leaning spirit house the size of a person, the fig's roots closed
  * over it like a hand, a face carved in its gable with the doorway for a mouth, candles melted
  * down its steps and little clay people in rows before it (tools/areas/build-old-shrine.py);
@@ -344,8 +494,16 @@ export function buildOldShrine(
 
   for (const name of ["front", "face", "platform", "walls", "roots", "wax", "cords", "hangings"])
     shape(`old_shrine_${name}`).forEach(keep);
-  const held = shape("old_shrine_held").map(keep);
-  const loose = shape("old_shrine_cut").map(keep);
+  // Permanently disable the legacy baked straw-doll interior cords (`old_shrine_held`/`_cut`)
+  // which pierced the realistic seated girl's stomach/lap; replaced below by physically anchored
+  // procedural bindings fitted directly to her seated crossed wrists & wrapped Sampot waist!
+  for (const legacy of [...shape("old_shrine_held"), ...shape("old_shrine_cut")]) {
+    legacy.setEnabled(false);
+    legacy.isVisible = false;
+    legacy.isPickable = false;
+  }
+  const held: Mesh[] = [];
+  const loose: Mesh[] = [];
   const letGo = (): void => {
     for (const mesh of held) mesh.setEnabled(false);
     for (const mesh of loose) mesh.setEnabled(true);
@@ -354,7 +512,6 @@ export function buildOldShrine(
     for (const mesh of held) mesh.setEnabled(true);
     for (const mesh of loose) mesh.setEnabled(false);
   };
-  for (const mesh of loose) mesh.setEnabled(false);
 
   const doorMeshes: Mesh[] = [];
   const leaves = (["left", "right"] as const).map((side) => {
@@ -459,7 +616,9 @@ export function buildOldShrine(
   const people = assets.people.getNodes();
   const figure = (name: string, parts: readonly string[], heads: readonly string[]): Figure => {
     const holder = new TransformNode(`old_shrine_${name}`, scene);
-    const body = modelSpace(`${holder.name}_body`, holder, scene);
+    const torso = new TransformNode(`${holder.name}_torso`, scene);
+    torso.parent = holder;
+    const body = modelSpace(`${holder.name}_body`, torso, scene);
     const neck = new TransformNode(`${holder.name}_neck`, scene);
     neck.parent = holder;
     const head = modelSpace(`${holder.name}_head`, neck, scene);
@@ -484,19 +643,74 @@ export function buildOldShrine(
     };
     for (const part of parts) wear(part, body, false);
     for (const part of heads) wear(part, head, true);
-    return { root: holder, head: neck, meshes: worn };
+    return { root: holder, body: torso, head: neck, meshes: worn };
   };
   const straw = (kind: WatcherKind, name: string) =>
     figure(name, [`ting_mong_${kind}_body`, `ting_mong_${kind}_straw`], [`ting_mong_${kind}_head`]);
-  const white = (pose: "sitting" | "standing", name: string = pose) =>
-    figure(
+  const clonedOfferingMaterials: PBRMaterial[] = [];
+  const cottonWeaveViews: Texture[] = [];
+  const white = (pose: "sitting" | "standing", name: string = pose): Figure => {
+    const built = figure(
       name,
       [`ting_mong_offering_${pose}_body`, `ting_mong_offering_${pose}_straw`],
       [`ting_mong_offering_${pose}_head`, `ting_mong_offering_${pose}_hair`],
     );
+    // Give each apparition (seated, standing, passer) its own cloned PBR materials (sharing textures)
+    // so smooth depth-prepass dissolves never interfere across apparitions. Dress materials bind our
+    // fine 1.25 mm woven cotton detailMap (calibrated via uvPerMetre) instead of coarse burlap os_cloth.
+    const clones = new Map<PBRMaterial, PBRMaterial>();
+    const clothMeshes = new Map<PBRMaterial, Mesh[]>();
+    for (const mesh of built.meshes) {
+      const src = mesh.material;
+      if (!(src instanceof PBRMaterial)) continue;
+      let mat = clones.get(src);
+      if (!mat) {
+        const suffix =
+          src.name.match(
+            /_(face|skin|eyes|hair_base|hair|lashes|brows|teeth|cord|buttons|trim|skirt|body)$/,
+          )?.[1] ?? "part";
+        const cloneName =
+          suffix === "body"
+            ? `M_ting_mong_offering_${name}_body`
+            : `M_ting_mong_offering_${name}_${suffix}`;
+        mat = src.clone(cloneName);
+        styleShrineGirlMaterial(mat);
+        clones.set(src, mat);
+        clonedOfferingMaterials.push(mat);
+      }
+      mesh.material = mat;
+      if (/_(body|skirt|trim)$/.test(mat.name)) {
+        const list = clothMeshes.get(mat);
+        if (list) list.push(mesh);
+        else clothMeshes.set(mat, [mesh]);
+      }
+    }
+    const baseWeave = shrineCottonWeave(scene);
+    if (baseWeave._texture) {
+      for (const [mat, targetMeshes] of clothMeshes) {
+        const density = uvPerMetre(targetMeshes);
+        if (!density) continue;
+        const repeat = Math.max(48, Math.min(160, 1 / (density * COTTON_WEAVE_TILE_METRES)));
+        const view = new Texture(null, scene, false, false, Texture.TRILINEAR_SAMPLINGMODE);
+        view._texture = baseWeave._texture;
+        baseWeave._texture.incrementReferences();
+        view.name = `T_cotton_weave_${mat.name}`;
+        view.wrapU = view.wrapV = Texture.WRAP_ADDRESSMODE;
+        view.anisotropicFilteringLevel = 8;
+        view.uScale = view.vScale = repeat;
+        cottonWeaveViews.push(view);
+        mat.detailMap.texture = view;
+      }
+    }
+    return built;
+  };
   for (const material of assets.people.materials) scene.addMaterial(material);
   for (const texture of assets.people.textures) scene.addTexture(texture);
-  scene.onDisposeObservable.addOnce(() => assets.people.dispose());
+  scene.onDisposeObservable.addOnce(() => {
+    for (const view of cottonWeaveViews) view.dispose();
+    for (const mat of clonedOfferingMaterials) mat.dispose(true, false);
+    assets.people.dispose();
+  });
   /** Sets a figure down at a place in the shrine's frame, looking along `yaw` in it. */
   const set = (made: Figure, x: number, z: number, yaw: number, sunk: number) => {
     const at = Vector3.TransformCoordinates(new Vector3(x, 0, z), root.getWorldMatrix());
@@ -524,6 +738,15 @@ export function buildOldShrine(
   const seat = modelSpace("old_shrine_seat", floor, scene);
   seat.position.copyFrom(SEAT);
   seated.root.parent = seat;
+
+  // Measure the seated girl's live crossed-wrist cord & Sampot waistband in `seat` space so the
+  // interior red ritual bindings tie cleanly to her actual wrist coil and wrap outside her waist
+  // with zero body/lap/stomach penetration (automatically tracking future 2K sculpt updates!).
+  const seatedAnchors = measureSeatedAnchors(seated, seat);
+  const chamberBindings = buildChamberBindings(scene, seat, cord, seatedAnchors);
+  held.push(keep(chamberBindings.held));
+  loose.push(keep(chamberBindings.cut));
+
   for (const one of [standing, seated, passer]) one.root.setEnabled(false);
 
   // ------------------------------------------------------------- red cord, out to the trees
@@ -574,11 +797,21 @@ export function buildOldShrine(
   light.range = 11;
   // Forty flames along two metres of step, not one point: they do not burn out what is near.
   useSoftFalloff(light);
-  light.includedOnlyMeshes = place.floor ? [...meshes, place.floor] : [...meshes];
+  // The trail gate passer stands ~40 m away and never enters shrine candlelight range.
+  const passerSet = new Set<Mesh>(passer.meshes);
+  const shrineLit = meshes.filter((mesh) => !passerSet.has(mesh));
+  light.includedOnlyMeshes = place.floor ? [...shrineLit, place.floor] : shrineLit;
   light.shadowMinZ = 0.12;
   light.shadowMaxZ = 11;
   const shadows = place.shadowMap > 0 ? new ShadowGenerator(place.shadowMap, light) : null;
   light.shadowEnabled = shadows !== null;
+  const apparitionSet = new Set<Mesh>([
+    ...seated.meshes,
+    ...standing.meshes,
+    ...passer.meshes,
+    ...held,
+    ...loose,
+  ]);
   if (shadows) {
     if (place.floor) place.floor.receiveShadows = true;
     shadows.usePoissonSampling = true;
@@ -586,11 +819,18 @@ export function buildOldShrine(
     shadows.normalBias = 0.006;
     shadows.darkness = 0.04;
     const map = shadows.getShadowMap()!;
-    // Not the wax: the light stands in among it.
-    map.renderList = meshes.filter((mesh) => !/wax|thread|strung|gate|hurdle|knot/.test(mesh.name));
+    // Not the wax (light stands in among it) nor the transient apparitions/bindings.
+    map.renderList = shrineLit.filter(
+      (mesh) => !apparitionSet.has(mesh) && !/wax|thread|strung|gate|hurdle|knot/.test(mesh.name),
+    );
     map.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
   }
-  layShrineGrain(scene, meshes).catch((error: unknown) => console.warn("[OldShrine]", error));
+  // Exclude the shrine girl's tailored cotton attire from coarse burlap `os_cloth` (`hessian_230`);
+  // her dress uses our synchronous fine 1.25 mm Cambodian woven cotton detailMap instead!
+  const grainTargets = meshes.filter((mesh) => !apparitionSet.has(mesh));
+  const grainReady = layShrineGrain(scene, grainTargets).catch((error: unknown) =>
+    console.warn("[OldShrine]", error),
+  );
   const random = seededRandom(86121);
   for (const { root: holder } of watchers) holder.rotation.y += (random() - 0.5) * 0.12;
 
@@ -615,6 +855,7 @@ export function buildOldShrine(
     burn,
     candles,
     altarBurn: layFlames(scene, "old_shrine_altar_flame", rite.altar, rite.wicks, flame),
+    grainReady,
     redrawShadows: () => shadows?.getShadowMap()?.resetRefreshCounter(),
   };
 }

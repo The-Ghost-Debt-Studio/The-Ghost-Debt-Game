@@ -1249,7 +1249,7 @@ export class ActOne {
     const smallDetail =
       /(vroad_goods|Lantern_01|wreath|petal|bottle|book|brand|khmer|prop|cloth|krama|mat|bowl|mug|pot|tin|soap|candle|incense|sew|basket|broom|jar|cup|stool|cushion|bucket|plate|tray|dish|pillow)/i;
     const dynamicAncestor =
-      /^(interact_|krasue|bat_|village_white_ghost|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cup|monks_cushion|funeral_side_cloth|funeral_fire_pot_realistic|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_|old_shrine_(watcher_\d+_neck|parted_|gate_|altar|passer|follower))/i;
+      /^(interact_|krasue|bat_|village_white_ghost|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cup|monks_cushion|funeral_side_cloth|funeral_fire_pot_realistic|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_|old_shrine_(watcher_\d+_neck|parted_|gate_|altar|passer|follower|sitting|standing))/i;
     const dynamicMesh =
       /(flame|incense|ember|_cord|well_bowl|well_wet_bricks|wet_footprint|fu_bulb|hanging_lamp|lantern|sway|pendulum|lid|door|gate|cloth|cushion|thread|padlock|wing)/i;
     const zoneSkipAncestor =
@@ -1724,6 +1724,7 @@ export class ActOne {
     try {
       await Promise.all([
         warmSceneViews(this.game.scene, this.game.camera, views),
+        this.oldShrine.grainReady,
         spacesWarm,
         pre.rain,
         pre.village,
@@ -1732,7 +1733,16 @@ export class ActOne {
         pre.wind,
         pre.quiet,
       ]);
+      // Deterministically compile BOTH solid and alpha-blended dissolve + dark-mist WebGPU
+      // pipelines for the shrine white girl at the actual clearing (after `keepSurfaceDetail`
+      // & `layShrineGrain` finish, with zero oscillation across the 11 village views!).
+      const shrineView = this.oldShrine.warmView;
+      this.oldShrine.setWarmMode("solid");
+      await warmSceneViews(this.game.scene, this.game.camera, [shrineView]);
+      this.oldShrine.setWarmMode("fading");
+      await warmSceneViews(this.game.scene, this.game.camera, [shrineView]);
     } finally {
+      this.oldShrine.setWarmMode("hidden");
       restoreLamp();
       restoreHorror();
       restoreVigilGhost();
@@ -1938,6 +1948,7 @@ export class ActOne {
     this.lights.coldAura = Math.max(
       this.horror.preayChill,
       this.vigilGhost.chill,
+      this.oldShrine.chill,
       walkerChill,
       huntChill,
       escapeChill,
@@ -1985,6 +1996,7 @@ export class ActOne {
 
     const pressure = Math.max(
       this.horror.dread * 0.78,
+      this.oldShrine.chill * 0.82,
       this.night.threatSilence * 0.45,
       this.villageAudio.silence * 0.5,
       (this.saveShrine?.silence ?? 0) * 0.4,
@@ -2025,11 +2037,14 @@ export class ActOne {
     const mist = game.pipeline.fog;
     const standoffDark = Math.max(0, Math.min(1, this.lights.standoffDarkness));
     if (mist && !this.resolution.active) {
-      const f = this.lights.storm.level * (1 - 0.84 * standoffDark);
+      // Deep beneath the old forest's dense canopy, storm flashes never wash out the shrine clearing.
+      const canopyShade = 1 - 0.65 * this.forest.depth;
+      const f = this.lights.storm.level * (1 - 0.84 * standoffDark) * canopyShade;
       const own =
         (1 +
           (FUNERAL_LOOK.mist - 1) * this.candlelit +
           (HOUSE_LOOK.mist - 1) * this.housebound * (1 - this.candlelit)) *
+        (1 - 0.28 * this.forest.depth) *
         (1 - 0.94 * standoffDark);
       const [r, g, b] = VILLAGE_NIGHT.fogAmbient;
       mist.ambient.set(

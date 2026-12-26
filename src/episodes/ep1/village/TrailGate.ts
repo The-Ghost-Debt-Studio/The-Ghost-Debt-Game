@@ -23,6 +23,7 @@ import {
   type GateCue,
 } from "../data/shrineRite";
 import type { Figure, OldShrineModel } from "./OldShrineModel";
+import { ShrineGirlPresence } from "./ShrineGirlPresence";
 import { touchable } from "./ShrineRiteModel";
 
 /** How far the hurdle swings, away from the farm (radians), and how long it takes (s). */
@@ -30,8 +31,8 @@ const SWUNG = -2.02;
 const SWING = 2.9;
 /** How far open it must be to see past it: nobody is looked at through the poles. */
 const CLEAR = 0.86;
-/** Someone small stands this far beyond it as it opens (m), and is let be looked at so long (s). */
-const PASSER = { beyond: 6.4, stared: 1.05, looked: 0.88, shy: 4 } as const;
+/** Someone small stands this far beyond it as it opens (m), and lets Sora see her turn over her shoulder (s). */
+const PASSER = { beyond: 6.4, stared: 1.45, looked: 0.84, shy: 4 } as const;
 /** How high the slack cords lie at the post's foot (m). */
 const LIES = 0.05;
 /** The hurdle knocks against the poles behind it when it has come this far. */
@@ -53,6 +54,7 @@ export class TrailGate {
   score: DreadScore | null = null;
   private readonly at: Vector3;
   private readonly bar: PhysicsAggregate[] = [];
+  private readonly passerPresence: ShrineGirlPresence;
   /** Where Sora stood when a knot was taken hold of. */
   private readonly held = new Vector3();
   private readonly falling: { knot: number; time: number }[] = [];
@@ -61,6 +63,7 @@ export class TrailGate {
   private rustle: StaticSound | null = null;
   private hinge: StaticSound | null = null;
   private flame: StaticSound | null = null;
+  private time = 0;
   /** 0 shut, 1 swung open. */
   private swing = 0;
   private opening = false;
@@ -109,12 +112,23 @@ export class TrailGate {
       if (/^interact_shrine_knot_/.test(id)) game.hints.show("hint.shrineKnot", 4);
       else if (id === "interact_shrine_strip") game.hints.show("hint.shrineStrip", 4);
     });
+    this.passerPresence = new ShrineGirlPresence(game.scene, model.passer, "passer");
     this.setDown(this.model.follower);
   }
 
   /** Somebody stands beyond the gate: no other scare should start. */
   get active(): boolean {
-    return this.met >= 0 || this.pushed >= 0;
+    return this.met >= 0 || this.pushed >= 0 || this.passerPresence.active;
+  }
+
+  /** Cold presence chill from the trail passer (0–1). */
+  get chill(): number {
+    return this.passerPresence.chill;
+  }
+
+  /** Stages trail passer into a deterministic warmup state (`solid`, `fading`, or `hidden`). */
+  setWarmMode(mode: "hidden" | "solid" | "fading"): void {
+    this.passerPresence.setWarmMode(mode);
   }
 
   async makeSounds(): Promise<void> {
@@ -165,8 +179,20 @@ export class TrailGate {
     this.flame.play();
   }
 
+  /**
+   * Brief cold-draft kerosene tremble during the initial eye-lock hold (without strobing across
+   * the silky dissolve) so Sora clearly witnesses her smooth fade into forest shadow mist.
+   */
+  scaryDissolveLights(lights: VillageLights): void {
+    lights.flickerBurst(0.32);
+    if (!this.flame) return;
+    this.flame.spatial.position = this.game.player.feet.add(new Vector3(0, 1.1, 0));
+    this.flame.play();
+  }
+
   update(dt: number, lights: VillageLights, sounds: VillageAudio, blocked: boolean): void {
     const { game } = this;
+    this.time += dt;
     const { feet } = game.player;
     const trail = trailNear(feet.x, feet.z);
     const inside = trail.distance < 7;
@@ -189,7 +215,21 @@ export class TrailGate {
       this.untie(dt, lights, sounds);
       this.animate(dt);
     }
-    if (this.met >= 0) this.meet(dt, lights, trail.along);
+    if (this.passerPresence.active) {
+      const passerAt = this.model.passer.root.position;
+      const passerLooked =
+        this.met >= 0 && this.swing >= CLEAR && this.facing(passerAt) > PASSER.looked - 0.06;
+      const { shouldPlayTurnCue } = this.passerPresence.update(
+        dt,
+        this.time,
+        game.camera.globalPosition,
+        passerLooked,
+      );
+      if (shouldPlayTurnCue) {
+        sounds.play("preayNeck", passerAt.add(new Vector3(0, 1.35, 0)), 0.34, 0.86);
+      }
+    }
+    if (this.met >= 0) this.meet(dt, lights, sounds, trail.along);
     if (this.knots.opened && inside) this.follow(trail.along, lights, sounds, blocked);
   }
 
@@ -259,9 +299,9 @@ export class TrailGate {
       const { passer } = this.model;
       const at = trailAt(GATE_ALONG + PASSER.beyond);
       passer.root.position.set(at.x, this.groundAt(at.x, at.z), at.z);
-      // Its back to them, going the way they are going.
+      // Its back to them, going the way they are going — smoothly materializing out of the mist.
       passer.root.rotation.y = Math.atan2(at.dx, at.dz);
-      passer.root.setEnabled(true);
+      this.passerPresence.appear();
       this.met = 0;
       game.flags.set(SHRINE_GATE_OPENED, true);
       void this.save();
@@ -274,7 +314,7 @@ export class TrailGate {
     return new Vector3(at.x, this.at.y + 1.1, at.z);
   }
 
-  private meet(dt: number, lights: VillageLights, along: number): void {
+  private meet(dt: number, lights: VillageLights, sounds: VillageAudio, along: number): void {
     if (this.swing < CLEAR) return;
     const { passer } = this.model;
     const at = passer.root.position;
@@ -286,13 +326,19 @@ export class TrailGate {
     const distance = Vector3.Distance(this.game.player.feet, at);
     const seen = this.met >= PASSER.stared || (distance < PASSER.shy && facing > 0.5);
     if (!seen && !(this.met > 0 && facing < 0.4) && along > GATE_ALONG - 6 && distance > 2) return;
-    if (this.met > 0) this.say("E1-F03-GONE", { yieldIfActive: true, delaySeconds: 1.2 });
+    if (this.met > 0) this.say("E1-F03-GONE", { yieldIfActive: true, delaySeconds: 1.4 });
     this.met = -1;
     if (facing > 0.4) {
-      // The wick dips, and there is only the trail.
-      this.gutter(lights, 0.5);
-      setTimeout(() => passer.root.setEnabled(false), 120);
-    } else passer.root.setEnabled(false);
+      // Brief cold lamp shiver as she locks eyes & smoothly melts into dark trail mist.
+      this.scaryDissolveLights(lights);
+      this.game.atmosphere.scare();
+      sounds.play("preayNeck", at.add(new Vector3(0, 1.35, 0)), 0.44, 0.9);
+      sounds.play("ghostGlide", at.add(new Vector3(0, 1.2, 0)), 0.6, 0.78);
+      this.game.player.jolt?.(0.12);
+      this.passerPresence.vanish("scary");
+    } else {
+      this.passerPresence.vanish("slip");
+    }
   }
 
   private standOpen(tell: boolean): void {
@@ -317,7 +363,7 @@ export class TrailGate {
     this.pushed = -1;
     this.met = -1;
     this.remarked = false;
-    this.model.passer.root.setEnabled(false);
+    this.passerPresence.hideInstant();
     for (const s of [this.snap, this.rattle, this.rustle, this.hinge, this.flame]) {
       s?.stop();
     }

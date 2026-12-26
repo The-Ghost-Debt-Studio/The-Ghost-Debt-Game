@@ -23,12 +23,8 @@ import {
   type ShrineCue,
   type ShrineStage,
 } from "../data/oldShrine";
-import {
-  buildOldShrine,
-  type Figure,
-  type OldShrineModel,
-  type ShrineAssets,
-} from "./OldShrineModel";
+import { buildOldShrine, type OldShrineModel, type ShrineAssets } from "./OldShrineModel";
+import { ShrineGirlPresence } from "./ShrineGirlPresence";
 import { ALTAR, SHRINE_ANSWERED } from "../data/shrineRite";
 import { ShrineRite } from "./ShrineRite";
 import { touchable } from "./ShrineRiteModel";
@@ -87,6 +83,10 @@ export class OldShrine {
   private readonly chamber: Vector3;
   private readonly doorway: Vector3;
   private readonly extra: Vector3;
+  private readonly seatedPresence: ShrineGirlPresence;
+  private readonly standingPresence: ShrineGirlPresence;
+  private readonly groundAt: (x: number, z: number) => number;
+  private savedPasserPos: Vector3 | null = null;
   private snap: StaticSound | null = null;
   private time = 0;
   /** 0 shut, 1 open. */
@@ -119,6 +119,7 @@ export class OldShrine {
     private readonly isLampLit: () => boolean = () => false,
   ) {
     const scene = game.scene;
+    this.groundAt = groundAt;
     const at = new Vector3(OLD_SHRINE.x, groundAt(OLD_SHRINE.x, OLD_SHRINE.z), OLD_SHRINE.z);
     this.model = buildOldShrine(scene, assets, {
       at,
@@ -147,6 +148,8 @@ export class OldShrine {
     };
 
     this.gate = new TrailGate(game, this.model, groundAt, save, remember, say);
+    this.seatedPresence = new ShrineGirlPresence(scene, this.model.seated, "seated");
+    this.standingPresence = new ShrineGirlPresence(scene, this.model.standing, "standing");
     this.rite = new ShrineRite(
       game,
       this.model,
@@ -207,6 +210,54 @@ export class OldShrine {
     return this.scare.active || this.gate.active;
   }
 
+  /** 0–1: cold presence chill from the white-dress girl, making Sora's flame tremble organically. */
+  get chill(): number {
+    return Math.max(this.seatedPresence.chill, this.standingPresence.chill, this.gate.chill);
+  }
+
+  /** Resolves once shrine cloth/stone/bark detail maps are bound to materials. */
+  get grainReady(): Promise<void> {
+    return this.model.grainReady;
+  }
+
+  /** Focused camera view inside the shrine clearing framing seated, standing, and passer together. */
+  get warmView(): { readonly eye: Vector3; readonly target: Vector3 } {
+    this.model.root.computeWorldMatrix(true);
+    const world = (local: Vector3) =>
+      Vector3.TransformCoordinates(local, this.model.root.getWorldMatrix());
+    return {
+      eye: world(new Vector3(0.35, 1.55, 7.6)),
+      target: world(new Vector3(0.25, 1.15, 0.2)),
+    };
+  }
+
+  /**
+   * Deterministically stages all three shrine-girl apparitions (`solid`, `fading`, or `hidden`)
+   * for two fast focused WebGPU warmup passes at `warmView` (zero per-frame oscillation!).
+   */
+  setWarmMode(mode: "hidden" | "solid" | "fading"): void {
+    const { passer, root, light } = this.model;
+    if (mode === "hidden") {
+      if (this.savedPasserPos) {
+        passer.root.position.copyFrom(this.savedPasserPos);
+        this.savedPasserPos = null;
+      }
+      this.seatedPresence.setWarmMode("hidden");
+      this.standingPresence.setWarmMode("hidden");
+      this.gate.setWarmMode("hidden");
+      return;
+    }
+    root.setEnabled(true);
+    light.setEnabled(true);
+    if (!this.savedPasserPos) this.savedPasserPos = passer.root.position.clone();
+    root.computeWorldMatrix(true);
+    const spot = Vector3.TransformCoordinates(new Vector3(-0.75, 0, 4.9), root.getWorldMatrix());
+    passer.root.position.set(spot.x, this.groundAt(spot.x, spot.z), spot.z);
+    this.seatedPresence.setWarmMode(mode);
+    this.standingPresence.setWarmMode(mode);
+    this.gate.setWarmMode(mode);
+  }
+
   async makeSounds(): Promise<void> {
     const audio = this.game.audio;
     if (!audio) return;
@@ -247,7 +298,7 @@ export class OldShrine {
     if (near) {
       this.time += dt;
       this.move(dt, distance, lights, sounds, blocked);
-      this.animate(dt);
+      this.animate(dt, sounds);
       this.rite.update(dt, this.time, sounds);
     }
     this.gate.update(dt, lights, sounds, blocked || this.scare.active);
@@ -256,8 +307,11 @@ export class OldShrine {
       0.9 + 0.07 * Math.sin(this.time * 8.7) * Math.sin(this.time * 5.3) + 0.1 * gutter(this.time);
     const altar = burning > 0.002 ? 0 : this.rite.glow;
     if (altar > 0 !== this.onAltar) this.moveLight(altar > 0);
-    this.model.light.intensity = (altar > 0 ? ALTAR_GLOW * altar : GLOW * burning) * flicker;
-    this.model.light.setEnabled(near && burning + altar > 0.002);
+    const level = altar > 0 ? ALTAR_GLOW * altar : GLOW * burning;
+    this.model.light.intensity = level > 0.02 ? level * flicker : 0;
+    // Keep shrine light enabled while inside the forest clearing (intensity 0 when candles die)
+    // so extinguishing candles never triggers mid-scare WebGPU shader recompiles across the shrine.
+    this.model.light.setEnabled(near);
     this.draw(dt, distance, lights, blocked);
     // The wick she carries is drawn down, not the candles among the trees.
     lights.practicalLevels.set(OLD_SHRINE_LAMP, burning / Math.max(0.2, this.drawn));
@@ -345,8 +399,8 @@ export class OldShrine {
     this.onAltar = false;
     this.model.light.position.copyFrom(this.glowAt);
     this.snap?.stop();
-    this.show(this.model.seated, false);
-    this.show(this.model.standing, false);
+    this.seatedPresence.hideInstant();
+    this.standingPresence.hideInstant();
     for (const { head } of this.model.watchers) head.rotation.y = 0;
     if (flags.get(SHRINE_ANSWERED, false)) {
       this.fallSilent();
@@ -383,8 +437,8 @@ export class OldShrine {
       this.part();
       this.model.letGo();
     }
-    this.show(this.model.seated, false);
-    this.show(this.model.standing, false);
+    this.seatedPresence.hideInstant();
+    this.standingPresence.hideInstant();
     this.pose();
     this.model.burn(0, () => 0, this.doorway);
     this.rite.putOut();
@@ -466,10 +520,6 @@ export class OldShrine {
     if (turned && this.dying < 0) this.model.redrawShadows();
   }
 
-  private show(figure: Figure, there: boolean): void {
-    figure.root.setEnabled(there);
-  }
-
   private cue(cue: ShrineCue, lights: VillageLights, sounds: VillageAudio): void {
     const { model } = this;
     switch (cue) {
@@ -498,33 +548,41 @@ export class OldShrine {
         sounds.play("doorCreak", this.doorway, 0.85, 0.72);
         break;
       case "lampOut":
-        // Behind their back: somebody sits in there now, and the clay people have all turned.
-        this.show(model.seated, true);
+        // Behind their back: she smoothly condenses inside the dark doorway, head bowed low,
+        // and every clay votive has silently turned toward Sora.
+        this.seatedPresence.appear();
         model.faceVotives(this.game.player.feet);
         this.game.flags.set(OLD_SHRINE_OPENED, true);
         break;
       case "breath":
-        sounds.triggerVacuum(1.7, 0.03);
-        this.score?.sting("drop", 0.6);
+        sounds.triggerVacuum(1.9, 0.03);
+        this.score?.sting("drop", 0.65);
+        sounds.play("preayNeck", this.chamber, 0.36, 0.84);
         break;
       case "rise":
-        this.show(model.seated, false);
+        this.seatedPresence.vanish("slip");
         model.letGo();
-        this.show(model.standing, true);
+        this.standingPresence.appear();
         break;
       case "meet":
-        this.score?.sting("shock", 0.5);
-        sounds.triggerVacuum(2.2, 0.05);
+        this.score?.sting("shock", 0.58);
+        this.game.atmosphere.scare();
+        sounds.triggerVacuum(2.4, 0.04);
+        sounds.play("ghostGlide", this.extra, 0.38, 0.78);
         break;
       case "vanish":
-        // Their flame dips, and nobody stands there when it comes up.
-        this.gate.gutter(lights, 0.5);
-        setTimeout(() => this.show(model.standing, false), 120);
+        // Brief cold lamp shiver as she locks eyes & smoothly melts away into dark forest mist.
+        this.gate.scaryDissolveLights(lights);
+        this.game.atmosphere.scare();
+        sounds.play("preayNeck", this.extra, 0.48, 0.92);
+        sounds.play("ghostGlide", this.extra, 0.66, 0.76);
+        this.game.player.jolt?.(0.14);
+        this.standingPresence.vanish("scary");
         break;
       case "slip":
-        this.show(model.seated, false);
+        this.seatedPresence.vanish("slip");
         model.letGo();
-        this.show(model.standing, false);
+        this.standingPresence.vanish("slip");
         break;
       case "step":
         this.footfall(sounds, 2.5, 0.5);
@@ -549,7 +607,19 @@ export class OldShrine {
     for (const mesh of this.model.parted) mesh.setEnabled(true);
   }
 
-  private animate(dt: number): void {
+  private animate(dt: number, sounds: VillageAudio): void {
+    const eye = this.game.camera.globalPosition;
+    const seatedLooked = this.scare.stage === "seated" && this.facing(this.doorway) > 0.72;
+    const standingLooked = this.scare.stage === "standing" && this.facing(this.extra) > 0.72;
+    const seatedCue = this.seatedPresence.update(dt, this.time, eye, seatedLooked);
+    if (seatedCue.shouldPlayCockCue) {
+      sounds.play("preayNeck", this.chamber, 0.26, 0.8);
+    }
+    const standingCue = this.standingPresence.update(dt, this.time, eye, standingLooked);
+    if (standingCue.shouldPlayTurnCue) {
+      sounds.play("preayNeck", this.extra.add(new Vector3(0, 0.2, 0)), 0.54, 0.84);
+    }
+
     this.model.strings.sway(dt, STILL[this.scare.stage] ?? 0.55);
     if (this.slamming && this.swing > 0) {
       this.swing = Math.max(0, this.swing - dt / SLAM);
