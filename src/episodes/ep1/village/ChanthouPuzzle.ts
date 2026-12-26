@@ -42,6 +42,7 @@ import {
 import { Preay } from "../entities/Preay";
 import { DocumentReader } from "@/ui/html/DocumentReader";
 import { ResolutionView } from "@/ui/html/ResolutionView";
+import { waitStory } from "@/ui/html/StoryUi";
 import { CHANTHOU_SPOTS, ChanthouPuzzleProgress, WELL_NAME_CHOICES } from "../data/chanthouPuzzle";
 import { inFuneralRoom } from "../data/funeral";
 import { loadHutComb, makeLyingComb } from "./hutComb";
@@ -302,6 +303,7 @@ export class ChanthouPuzzle {
   private washVoicePending = false;
   private washVoiceCueTimer = 0;
   private washVoicePlayed = false;
+  private retryGen = 0;
 
   // 3. Loom Room shuttle + haunted red-string attic stair barrier + real Preay top-of-stairs glimpse
   private loomWebRoot: TransformNode | null = null;
@@ -433,8 +435,9 @@ export class ChanthouPuzzle {
 
   /** Silences every reader, Foley sound, light, and apparition cleanly before 5:30 AM Golden Dawn. */
   stopForDawn(): void {
+    this.retryGen++;
     if (this.activeReader) {
-      this.activeReader.close();
+      this.activeReader.close(true);
       this.activeReader = null;
       this.game.cutscene = false;
       this.game.gated.holdStill = false;
@@ -3283,6 +3286,7 @@ export class ChanthouPuzzle {
     const g = this.game;
     const p = this.progress;
     if (this.ritualModalOpen || this.wellFarewellActive || p.appeased) return;
+    const gen = ++this.retryGen;
 
     this.ritualModalOpen = true;
     g.stopInspecting();
@@ -3308,7 +3312,7 @@ export class ChanthouPuzzle {
     let feedback: string | null = null;
     let chosenCorrect = false;
     try {
-      while (!chosenCorrect && !this.root.isDisposed()) {
+      while (!chosenCorrect && !this.root.isDisposed() && gen === this.retryGen) {
         const paragraphs = feedback
           ? [t("well.ritual.body1"), feedback]
           : [t("well.ritual.body1"), t("well.ritual.body2")];
@@ -3317,7 +3321,12 @@ export class ChanthouPuzzle {
           t("well.ritual.stepBack"),
         ];
         const idx = await this.ritualView.show(t("well.ritual.title"), paragraphs, buttons);
-        if (this.root.isDisposed() || idx >= WELL_NAME_CHOICES.length) {
+        if (
+          this.root.isDisposed() ||
+          gen !== this.retryGen ||
+          idx < 0 ||
+          idx >= WELL_NAME_CHOICES.length
+        ) {
           this.ritualView.hide();
           this.wellSolvedGroup?.setEnabled(false);
           this.wellEmberLight?.setEnabled(false);
@@ -3337,18 +3346,21 @@ export class ChanthouPuzzle {
             ghostAt,
             0.9,
           );
+          if (gen !== this.retryGen) return;
         }
       }
     } finally {
-      this.ritualModalOpen = false;
-      if (!chosenCorrect) {
-        g.cutscene = false;
-        g.gated.holdStill = false;
-        g.gated.holdLook = false;
+      if (gen === this.retryGen) {
+        this.ritualModalOpen = false;
+        if (!chosenCorrect) {
+          g.cutscene = false;
+          g.gated.holdStill = false;
+          g.gated.holdLook = false;
+        }
       }
     }
 
-    if (!chosenCorrect || this.root.isDisposed()) return;
+    if (!chosenCorrect || this.root.isDisposed() || gen !== this.retryGen) return;
 
     // Commit offering & start the voiced Pre-Dawn farewell cutscene!
     const res = p.tryOfferAtWell();
@@ -3393,31 +3405,33 @@ export class ChanthouPuzzle {
 
     try {
       await this.sayLine("E1-CH-END-SORA1");
-      if (this.root.isDisposed()) return;
+      if (this.root.isDisposed() || gen !== this.retryGen) return;
       await this.sayLine("E1-CH-END-CHANTHOU", ghostAt, 0.94);
-      if (this.root.isDisposed()) return;
+      if (this.root.isDisposed() || gen !== this.retryGen) return;
 
       // Mournful bowed Khmer tro swell as Chanthou dissolves quietly into the pre-dawn mist
       this.playFoley("wellSigh", ghostAt, 0.8, "sfx");
       this.wellFarewellFading = true;
       this.wellFarewellFadeT = 0;
-      await new Promise<void>((done) => setTimeout(done, 4350));
-      if (this.root.isDisposed()) return;
+      await waitStory(4.35);
+      if (this.root.isDisposed() || gen !== this.retryGen) return;
 
       await this.sayLine("E1-CH-END-SORA2");
-      if (this.root.isDisposed()) return;
+      if (this.root.isDisposed() || gen !== this.retryGen) return;
 
       g.hints.show("note.wellMemorialAppeased", 5);
     } finally {
-      this.wellFarewellActive = false;
-      this.wellFarewellFading = false;
-      this.wellApparitionActive = false;
-      this.clearWellAscendMotes();
-      this.apparition?.setPresence(0);
-      this.updateApparitionLights(ghostAt, 0, g.player.feet, true);
-      g.cutscene = false;
-      g.gated.holdStill = false;
-      g.gated.holdLook = false;
+      if (gen === this.retryGen) {
+        this.wellFarewellActive = false;
+        this.wellFarewellFading = false;
+        this.wellApparitionActive = false;
+        this.clearWellAscendMotes();
+        this.apparition?.setPresence(0);
+        this.updateApparitionLights(ghostAt, 0, g.player.feet, true);
+        g.cutscene = false;
+        g.gated.holdStill = false;
+        g.gated.holdLook = false;
+      }
     }
   }
 
@@ -3645,8 +3659,9 @@ export class ChanthouPuzzle {
         this.atticHairpinNode?.setEnabled(false);
         this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.58, 1.1);
         this.queueEntry("SB-C9");
-        if (discoveredNow) this.rememberHer();
-        if (!p.atticHauntSurvived && !g.flags.get("ep1.seal1.broken", false)) {
+        if (discoveredNow) {
+          this.rememberHer();
+        } else if (!p.atticHauntSurvived && !g.flags.get("ep1.seal1.broken", false)) {
           this.atticHauntArmed = true;
           this.atticHauntWait = 0;
         }
@@ -3708,9 +3723,12 @@ export class ChanthouPuzzle {
    */
   private rememberHer(): void {
     const g = this.game;
+    const gen = this.retryGen;
     void this.saveProgress();
     void this.sayLine("E1-CH-NAME-FOUND").then(() => {
       if (
+        gen === this.retryGen &&
+        !this.root.isDisposed() &&
         this.progress.atticDummyTaken &&
         !this.progress.atticHauntSurvived &&
         !g.flags.get("ep1.seal1.broken", false)
@@ -4148,9 +4166,10 @@ export class ChanthouPuzzle {
   resetForRetry(): void {
     const g = this.game;
     const p = this.progress;
+    this.retryGen++;
 
     if (this.activeReader) {
-      this.activeReader.close();
+      this.activeReader.close(true);
       this.activeReader = null;
     }
     if (this.ritualModalOpen) {
@@ -4268,13 +4287,17 @@ export class ChanthouPuzzle {
   }
 
   dispose(): void {
+    this.retryGen++;
     if (this.activeReader) {
-      this.activeReader.close();
+      this.activeReader.close(true);
       this.activeReader = null;
       this.game.cutscene = false;
       this.game.gated.holdStill = false;
       this.game.gated.holdLook = false;
     }
+    this.tailorReader.dispose();
+    this.funeralSlipReader.dispose();
+    this.tallyReader.dispose();
     this.ritualView.hide();
     this.ritualView.panel.remove();
     this.ritualModalOpen = false;

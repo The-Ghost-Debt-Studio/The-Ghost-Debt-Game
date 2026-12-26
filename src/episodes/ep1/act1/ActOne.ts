@@ -743,7 +743,6 @@ export class ActOne {
       () => this.beats.saveProgress(),
       {
         // A mistake no longer sets her on Sora: the night gets worse, and stays worse.
-        onFenceWardSnapped: () => this.horror.mistake("cord"),
         onWellTugStart: () => {
           this.lights.flickerBurst(0.5);
         },
@@ -876,8 +875,12 @@ export class ActOne {
     // Her light on the stupas, when she is behind them (KrasueFeast.ts). They are meshes of their
     // own, and have just the one slot to spare.
     this.krasue.model.lightAround(game.scene.meshes.filter((m) => /^ng_chedei/.test(m.name)));
-    this.krasueObstacles = new KrasueObstacles(game, this.krasue, this.villageAudio, (x, z) =>
-      this.border.groundAt(x, z),
+    this.krasueObstacles = new KrasueObstacles(
+      game,
+      this.krasue,
+      this.villageAudio,
+      (x, z) => this.border.groundAt(x, z),
+      () => this.beats.saveProgress(),
     );
     this.hintGuide = new VillageHintGuide(
       game,
@@ -2261,10 +2264,10 @@ export class ActOne {
     g.hints.hide();
     this.investigation.audio.stop();
     this.score.pressure(0);
-    // Reset (not stop!) so Krasue remains active on checkpoint retry instead of permanently disabling.
-    this.krasue.reset();
-    this.escape.stop();
-    this.horror.stop();
+    // Reset (not stop!) so Krasue and VillageHorrorDirector remain active on checkpoint retry.
+    this.krasue.resetForRetry();
+    this.escape.stop(true);
+    this.horror.cancelTransient();
     this.vigilGhost.reset();
     this.ritual.resetActive();
     this.resolutionDelay = 0;
@@ -2287,12 +2290,16 @@ export class ActOne {
     this.clock.announce(saved.clock, undefined, false);
 
     // 3. Re-sync every live puzzle, prop, collider, door, and spatial audio controller to rolled-back flags
+    this.horror.resetForRetry();
     this.beats.resetForRetry();
     this.betel.resetForRetry();
     this.puzzles.resetForRetry();
     this.chanthouPuzzle.resetForRetry();
+    this.krasueObstacles.resetForRetry();
+    this.trapdoor.resetForRetry();
     this.investigation.resetForRetry();
     this.desk.resetForRetry();
+    this.chest.resetForRetry();
     this.barnGate.resetForRetry();
     this.oldShrine.resetForRetry();
     this.walker.resetForRetry(saved);
@@ -2341,17 +2348,12 @@ export class ActOne {
       }
     }
 
-    // 5. Teleport player, restore stamina/controls, sync visible interior zones & chest/desk props
+    // 5. Teleport player, restore stamina/controls, and sync visible interior zones
     g.player.teleport(feet, yaw);
     g.player.pitch = 0;
     g.player.resetStamina?.();
     g.fallGuard.reset(feet);
     this.syncInteriorZones(feet);
-    this.chest.models.restore(
-      g.flags.get("ep1.chest.planksOpen", false),
-      g.flags.get("ep1.chest.unlocked", false),
-      (item) => g.flags.get(`ep1.chest.${item}.taken`, false),
-    );
     this.objectivesDirty = true;
     this.syncObjectives();
 

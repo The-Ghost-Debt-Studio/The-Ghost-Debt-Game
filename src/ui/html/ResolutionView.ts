@@ -14,6 +14,7 @@ export class ResolutionView {
   readonly panel = document.createElement("section");
   private readonly content = document.createElement("div");
   private previousFocus: HTMLElement | null = null;
+  private pendingResolve: ((index: number) => void) | null = null;
   constructor(label = t("resolution.label")) {
     this.panel.className = "resolution";
     this.panel.hidden = true;
@@ -64,7 +65,13 @@ export class ResolutionView {
     paper.append(this.content, nav);
     this.panel.append(paper);
     this.content.scrollTop = 0;
-    return new Promise((resolve) =>
+    if (this.pendingResolve) {
+      const stale = this.pendingResolve;
+      this.pendingResolve = null;
+      stale(-1);
+    }
+    return new Promise((resolve) => {
+      this.pendingResolve = resolve;
       buttons.forEach((label, index) => {
         const button = document.createElement("button");
         button.type = "button";
@@ -72,12 +79,13 @@ export class ResolutionView {
         setControlText(button, label);
         button.onclick = () => {
           nav.querySelectorAll("button").forEach((b) => (b.disabled = true));
+          if (this.pendingResolve === resolve) this.pendingResolve = null;
           resolve(index);
         };
         nav.append(button);
         if (index === 0) button.focus();
-      }),
-    );
+      });
+    });
   }
   /** Sok's note. `onNames` runs once the names are in front of her. */
   async slip(onNames?: () => void): Promise<void> {
@@ -207,5 +215,10 @@ export class ResolutionView {
   hide(): void {
     this.panel.hidden = true;
     this.previousFocus?.focus({ preventScroll: true });
+    if (this.pendingResolve) {
+      const resolve = this.pendingResolve;
+      this.pendingResolve = null;
+      resolve(-1);
+    }
   }
 }

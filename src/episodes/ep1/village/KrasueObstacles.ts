@@ -57,6 +57,7 @@ export class KrasueObstacles {
     private readonly krasue: KrasueEncounter,
     private readonly villageAudio: VillageAudio | null,
     groundAt: (x: number, z: number) => number,
+    private readonly saveProgress: (() => Promise<unknown>) | null = null,
   ) {
     const scene = game.scene;
 
@@ -256,6 +257,31 @@ export class KrasueObstacles {
     }
   }
 
+  /** Re-syncs bamboo pickups, planted ward posts, and interactions to rolled-back flags. */
+  resetForRetry(): void {
+    const g = this.game;
+    const yardTaken = g.flags.get("ep1.krasue.bambooYardTaken", false);
+    const barnTaken = g.flags.get("ep1.krasue.bambooBarnTaken", false);
+    const pathCleared = g.flags.get("ep1.krasue.pathCleared", false);
+    const barnCleared = g.flags.get("ep1.krasue.barnCleared", false);
+
+    this.yardBundle.setEnabled(!yardTaken);
+    g.interaction.remove("interact_thorny_bamboo_yard");
+    if (!yardTaken) g.interaction.add("interact_thorny_bamboo_yard", this.yardBundle);
+
+    this.barnBundle.setEnabled(!barnTaken);
+    g.interaction.remove("interact_thorny_bamboo_barn");
+    if (!barnTaken) g.interaction.add("interact_thorny_bamboo_barn", this.barnBundle);
+
+    this.pathPlantedThorns.setEnabled(pathCleared);
+    g.interaction.remove("interact_krasue_thorn_post");
+    if (!pathCleared) g.interaction.add("interact_krasue_thorn_post", this.pathWardPost);
+
+    this.barnPlantedThorns.setEnabled(barnCleared);
+    g.interaction.remove("interact_barn_thorn_post");
+    if (!barnCleared) g.interaction.add("interact_barn_thorn_post", this.barnWardPost);
+  }
+
   private onUse(id: string): void {
     const g = this.game;
     if (id === "interact_thorny_bamboo_yard" && this.yardBundle.isEnabled()) {
@@ -265,6 +291,7 @@ export class KrasueObstacles {
       g.inventory.add("thorny_bamboo", 1);
       this.villageAudio?.play("woodCreak", this.yardBundle.position, 0.65);
       g.hints.show("note.thornyBambooTaken", 5);
+      void this.saveProgress?.();
       return;
     }
     if (id === "interact_thorny_bamboo_barn" && this.barnBundle.isEnabled()) {
@@ -274,6 +301,7 @@ export class KrasueObstacles {
       g.inventory.add("thorny_bamboo", 1);
       this.villageAudio?.play("woodCreak", this.barnBundle.position, 0.65);
       g.hints.show("note.thornyBambooTaken", 5);
+      void this.saveProgress?.();
       return;
     }
     if (id === "interact_krasue_thorn_post" && !this.pathPlantedThorns.isEnabled()) {
@@ -291,6 +319,7 @@ export class KrasueObstacles {
         this.krasue.repelWithThorns();
       }
       g.hints.show("note.thornPostPlaced", 5);
+      void this.saveProgress?.();
       return;
     }
     if (id === "interact_barn_thorn_post" && !this.barnPlantedThorns.isEnabled()) {
@@ -308,6 +337,7 @@ export class KrasueObstacles {
         this.krasue.repelWithThorns();
       }
       g.hints.show("note.thornPostPlaced", 5);
+      void this.saveProgress?.();
     }
   }
 

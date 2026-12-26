@@ -100,6 +100,7 @@ export class OldShrine {
   private answered = false;
   /** Sora has been here while it had not burned yet. */
   private tokenWhole = false;
+  private readonly slamTimers = new Set<ReturnType<typeof setTimeout>>();
   /** Where the candlelight stands: before the doors, or over the altar once those are out. */
   private readonly glowAt: Vector3;
   private onAltar = false;
@@ -176,6 +177,7 @@ export class OldShrine {
       if (game.cutscene || game.threatActive || game.hiding || game.inspecting) return;
       this.awaken();
     });
+    game.scene.onDisposeObservable.addOnce(() => this.clearSlamTimers());
 
     // The platform with its steps and the clay rows, the house on it, the roots' feet and the
     // straw people's stakes: nothing to be caught on.
@@ -362,7 +364,7 @@ export class OldShrine {
     if (far < 14) {
       this.model.strings.gust();
       sounds.play("doorSlam", this.doorway, 0.96, 0.72);
-      setTimeout(() => sounds.play("doorSlam", this.doorway, 0.82, 0.64), 140);
+      this.afterSlam(140, () => sounds.play("doorSlam", this.doorway, 0.82, 0.64));
       player.jolt?.(0.65);
       this.fallSilent(true);
       return;
@@ -371,8 +373,21 @@ export class OldShrine {
     const heard = player.feet.add(way.scale(Math.min(1, CARRIES / Math.max(1, far))));
     heard.y = player.feet.y + 1.4;
     sounds.play("doorSlam", heard, 0.62, 0.62);
-    setTimeout(() => sounds.play("doorSlam", heard, 0.5, 0.56), 330);
+    this.afterSlam(330, () => sounds.play("doorSlam", heard, 0.5, 0.56));
     this.fallSilent();
+  }
+
+  private afterSlam(ms: number, run: () => void): void {
+    const timer = setTimeout(() => {
+      this.slamTimers.delete(timer);
+      if (!this.game.scene.isDisposed) run();
+    }, ms);
+    this.slamTimers.add(timer);
+  }
+
+  private clearSlamTimers(): void {
+    for (const timer of this.slamTimers) clearTimeout(timer);
+    this.slamTimers.clear();
   }
 
   /** Allows inspecting the tied shrine doors until they open or fall silent. */
@@ -388,6 +403,7 @@ export class OldShrine {
 
   /** Re-syncs shrine doors, scares, gate knots, and nine-candle altar after checkpoint retry. */
   resetForRetry(): void {
+    this.clearSlamTimers();
     const flags = this.game.flags;
     this.answered = false;
     this.tokenWhole = !flags.get("ep1.seal1.broken", false);

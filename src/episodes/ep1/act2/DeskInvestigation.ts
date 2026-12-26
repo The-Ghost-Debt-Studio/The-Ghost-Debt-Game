@@ -73,6 +73,7 @@ export class DeskInvestigation {
       if (id === "interact_sok_journal_b") game.hints.show("hint.journalB", 4);
       if (id === "interact_portrait") game.hints.show("hint.village.portrait", 4);
     });
+    game.scene.onDisposeObservable.addOnce(() => this.reader.dispose());
   }
 
   private get handsFree(): boolean {
@@ -246,16 +247,16 @@ export class DeskInvestigation {
     g.gated.holdLook = true;
     g.hints.hide();
     document.exitPointerLock();
+    const lastPage = LETTERS.journalDesk.pages.length - 1;
+    const startPage = g.flags.get("ep1.journalB.page", 0);
+    let reachedLast = startPage >= lastPage;
     this.reader.show(
-      g.flags.get("ep1.journalB.page", 0),
+      startPage,
       () => {
         g.cutscene = false;
         g.gated.holdStill = false;
         g.gated.holdLook = false;
-        if (
-          this.reader.pageIndex === LETTERS.journalDesk.pages.length - 1 &&
-          this.progress.readJournal()
-        ) {
+        if ((reachedLast || this.reader.pageIndex >= lastPage) && this.progress.readJournal()) {
           this.remember("SB-06");
           this.remember("SB-A2-07");
           this.say("E1-A2-07-PLAN");
@@ -264,6 +265,7 @@ export class DeskInvestigation {
         void this.saveProgress();
       },
       (page) => {
+        if (page >= lastPage) reachedLast = true;
         g.flags.set("ep1.journalB.page", page);
         void this.saveProgress();
       },
@@ -327,7 +329,7 @@ export class DeskInvestigation {
 
   /** Re-syncs desk drawer, altar panel, portrait, sounds, and Act III lamps after checkpoint retry. */
   resetForRetry(): void {
-    this.reader.close();
+    this.reader.close(true);
     for (const s of this.sounds.values()) s.stop();
     this.entries.length = 0;
     this.savingIn = 10;

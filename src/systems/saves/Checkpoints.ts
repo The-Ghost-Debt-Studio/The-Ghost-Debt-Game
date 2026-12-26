@@ -91,6 +91,7 @@ export class Checkpoints {
     return saved;
   }
   async prepareRetry(): Promise<SaveData> {
+    await this.pending;
     if (!this.snapshot) throw new Error("No checkpoint is available to retry");
     const saved = structuredClone(this.snapshot);
     await this.store().save("autosave", saved);

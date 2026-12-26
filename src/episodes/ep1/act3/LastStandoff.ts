@@ -301,7 +301,7 @@ export class LastStandoff {
     if (this.facing.lengthSquared() > 1e-4) this.facing.normalize();
   }
 
-  cancel(): void {
+  cancel(notify = true): void {
     if (!this.running) return;
     this.running = false;
     this.lights.wick = 1;
@@ -312,7 +312,7 @@ export class LastStandoff {
     this.ghost.light.intensity = 0;
     this.figure.setEnabled(false);
     this.figure.fade(1);
-    if (!this.told) {
+    if (notify && !this.told) {
       this.told = true;
       this.onSafe();
     }

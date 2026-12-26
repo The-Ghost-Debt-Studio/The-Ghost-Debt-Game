@@ -156,6 +156,18 @@ export class CoffinEncounter {
     } else if (!paused && this.showingBody)
       g.hints.show(p.seenSeconds < 2 ? "hint.coffinLook" : "hint.coffinClose", 1);
   }
+  /** Stops transient knocks/lid sounds and re-syncs coffin lid & corpse pose on checkpoint retry. */
+  resetForRetry(): void {
+    for (const s of this.sounds.values()) s.stop();
+    for (const k of this.knocks) k.stop();
+    this.nextKnock = 2;
+    this.progress.restore();
+    this.apply();
+    if (this.showingBody) {
+      this.body.pose(this.game.flags.get("ep1.corpse.pose", 0));
+    }
+  }
+
   private apply(): void {
     const p = this.progress;
     const t = p.openness;

@@ -17,9 +17,9 @@ import { ep1AudioUrls, type VillageAudio } from "../audio/VillageAudio";
 import { COFFIN } from "../data/funeral";
 import { Preay } from "../entities/Preay";
 import { VIGIL_RECOVER_SPOT, VigilGhostBrain, type VigilGhostState } from "./VigilGhostBrain";
+import { waitStory } from "@/ui/html/StoryUi";
 
-const after = (seconds: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, seconds * 1000));
+const after = waitStory;
 
 /** Nearly solid so depth-prepassed alpha blend engages on frame 1 with zero pop. */
 const FADING = 0.999;
@@ -63,6 +63,7 @@ export class VigilGhostEncounter {
   private approach: StaticSound | null = null;
   private approaching = false;
   private recovering = false;
+  private catchGen = 0;
   private over = false;
   private warnedTurn = false;
   private hoverLift = 0;
@@ -198,6 +199,7 @@ export class VigilGhostEncounter {
 
   /** Hard reset on checkpoint rollback. */
   reset(): void {
+    this.catchGen++;
     this.over = false;
     this.recovering = false;
     this.caught.hidden = true;
@@ -469,6 +471,7 @@ export class VigilGhostEncounter {
   private async handleCaught(): Promise<void> {
     if (this.recovering) return;
     this.recovering = true;
+    const gen = ++this.catchGen;
     const g = this.game;
     this.stopApproach();
     g.bus.emit("player:caught", { by: "vigil_ghost" });
@@ -504,13 +507,17 @@ export class VigilGhostEncounter {
 
     try {
       await after(0.75);
+      if (gen !== this.catchGen) return;
       await g.fade.to(1, 0.08);
+      if (gen !== this.catchGen) return;
       this.applyDissolve(0);
       this.ghostKey.intensity = 0;
       this.ghostRim.intensity = 0;
       await after(0.45);
+      if (gen !== this.catchGen) return;
       this.caught.hidden = false;
       await after(1.35);
+      if (gen !== this.catchGen) return;
 
       const recoverPos = new Vector3(
         VIGIL_RECOVER_SPOT.x,
@@ -527,14 +534,16 @@ export class VigilGhostEncounter {
       this.caught.hidden = true;
       await g.fade.to(0, 0.65);
     } finally {
-      g.input.clear();
-      g.player.stabilizeCamera?.();
-      g.cutscene = false;
-      g.gated.holdStill = false;
-      g.gated.holdLook = false;
-      this.recovering = false;
+      if (gen === this.catchGen) {
+        g.input.clear();
+        g.player.stabilizeCamera?.();
+        g.cutscene = false;
+        g.gated.holdStill = false;
+        g.gated.holdLook = false;
+        this.recovering = false;
+      }
     }
-    g.hints.show("note.vigilGhostRecover", 7);
+    if (gen === this.catchGen) g.hints.show("note.vigilGhostRecover", 7);
   }
 
   dispose(): void {

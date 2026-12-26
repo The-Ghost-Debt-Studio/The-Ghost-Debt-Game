@@ -285,11 +285,18 @@ export class Game {
     window.addEventListener("keydown", (e) => this.press(e));
     // Escape while the mouse is captured releases it before the page sees the key:
     // losing the pointer with nothing open on screen pauses too (and so does alt-tab).
+    // If Sora is inspecting an object or hiding in a wardrobe, never pop the pause menu over it.
     document.addEventListener("pointerlockchange", () => {
       if (document.pointerLockElement || !this.started || this.paused) return;
       setTimeout(() => {
-        if (!document.pointerLockElement && !this.paused && !this.cutscene && this.nothingOpen())
-          this.pause();
+        if (document.pointerLockElement || this.paused || this.cutscene || !this.nothingOpen())
+          return;
+        if (this.inspecting) {
+          this.stopInspecting();
+          return;
+        }
+        if (this.hiding) return;
+        this.pause();
       }, 120);
     });
     // Touch has no pointer lock to lose: switching apps or locking the phone pauses instead.
@@ -1108,8 +1115,8 @@ export class Game {
       return;
     }
     if (e.code !== "Escape" || e.repeat || !this.started) return;
-    // Escape first steps back out of whatever has Sora's attention.
-    if (this.inspecting || this.hiding || !this.nothingOpen()) return;
+    // Escape first steps back out of whatever has Sora's attention, and never interrupts cutscenes.
+    if (this.cutscene || this.inspecting || this.hiding || !this.nothingOpen()) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     this.pause();

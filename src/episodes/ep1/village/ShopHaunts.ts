@@ -341,6 +341,18 @@ export class ShopHaunts {
       base.scaleToRef(this.junctionLevel, material.emissiveColor);
   }
 
+  /** Re-syncs roadside shop lamps and blackout state to rolled-back checkpoint flags. */
+  resetForRetry(): void {
+    this.cancel();
+    this.roadWalkDist = 0;
+    this.lastRoadFeet.set(NaN, NaN, NaN);
+    const out = this.done("shopLamps");
+    this.sunk.fill(out ? 0 : 1);
+    this.junctionLevel = out ? 0.95 : 1;
+    this.lampsKey = "";
+    this.applyLamps();
+  }
+
   /** The morning: the shops stay as they are. */
   stop(): void {
     this.cancel();

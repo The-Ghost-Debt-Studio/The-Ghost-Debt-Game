@@ -14,10 +14,10 @@ import { ep1AudioUrls, type VillageAudio } from "../audio/VillageAudio";
 import type { SurvivalAudio } from "../audio/SurvivalAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
 import { StalkerVoice } from "../audio/StalkerVoice";
+import { waitStory } from "@/ui/html/StoryUi";
 
 const copySave = (save: SaveData): SaveData => structuredClone(save);
-const after = (seconds: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, seconds * 1000));
+const after = waitStory;
 
 /** A2-06: durable CP3, the Preay's round of the house, hiding, and a local checkpoint restart. */
 export class HallwayWalker {
@@ -26,6 +26,7 @@ export class HallwayWalker {
   private checkpoint: SaveData | null = null;
   private preparing = false;
   private recovering = false;
+  private catchGen = 0;
   private over = false;
   private stepCount = 0;
   private hissIn = 0;
@@ -108,6 +109,7 @@ export class HallwayWalker {
     page.textContent = t("caught.page.walker");
     this.caught.append(page);
     document.body.append(this.caught);
+    game.scene.onDisposeObservable.addOnce(() => this.caught.remove());
   }
 
   get restarting(): boolean {
@@ -119,6 +121,7 @@ export class HallwayWalker {
 
   /** Instant in-place checkpoint reset so retries never require a full web reload. */
   resetForRetry(saved: SaveData): void {
+    this.catchGen++;
     this.creak?.stop();
     this.updateApproach(null);
     for (const sound of this.routine.values()) sound.stop();
@@ -461,6 +464,7 @@ export class HallwayWalker {
 
   /** The seal is broken: she is gone from the house, and does not come again. */
   layToRest(): void {
+    this.catchGen++;
     this.over = true;
     this.brain.reset();
     this.models.unlight();
@@ -474,6 +478,7 @@ export class HallwayWalker {
   private async restart(): Promise<void> {
     if (this.recovering || !this.checkpoint) return;
     this.recovering = true;
+    const gen = ++this.catchGen;
     this.villageVoice?.stop(true);
     const game = this.game;
     const saved = copySave(this.checkpoint);
@@ -497,9 +502,12 @@ export class HallwayWalker {
     const forward = game.camera.getForwardRay().direction;
     this.models.confront(eye, forward, 0.62);
     await after(0.8);
+    if (gen !== this.catchGen) return;
     this.caught.hidden = false;
     await after(0.7);
+    if (gen !== this.catchGen) return;
     await game.fade.to(1, 0.45);
+    if (gen !== this.catchGen) return;
     this.creak?.stop();
     this.updateApproach(null);
     this.voice.stop();
@@ -525,6 +533,7 @@ export class HallwayWalker {
     this.models.walker.setEnabled(false);
     this.caught.hidden = true;
     await game.fade.to(0, 0.65);
+    if (gen !== this.catchGen) return;
     game.threatActive = false;
     game.cutscene = false;
     game.gated.holdStill = false;

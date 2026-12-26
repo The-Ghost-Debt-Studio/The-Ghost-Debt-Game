@@ -4,6 +4,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import type { Game } from "@/core/Game";
+import { checkpointLocation } from "@/systems/saves/Checkpoints";
 import type { SaveData } from "@/systems/saves/SaveData";
 import type { Vigil } from "../act1/Vigil";
 import { seededRandom } from "@/audio/synth";
@@ -28,9 +29,10 @@ import { HuntProgress } from "./HuntProgress";
 import { RoamerBrain } from "./RoamerBrain";
 import type { HuntModels, SearchJar } from "./HuntModels";
 import type { WardrobeHiding } from "../act2/WardrobeHiding";
+import { waitStory } from "@/ui/html/StoryUi";
 import "@/ui/html/walker.css";
 
-const after = (seconds: number) => new Promise<void>((done) => setTimeout(done, seconds * 1000));
+const after = waitStory;
 
 /** A3-03–05: sound / light hunt, durable loot, and a safe three-piece assembly. */
 export class UnderHouseHunt {
@@ -45,6 +47,7 @@ export class UnderHouseHunt {
   private wasInspecting = false;
   private checkpoint: SaveData | null = null;
   private recovering = false;
+  private catchGen = 0;
   private intro = 0;
   private assembly = -1;
   private actionState = "";
@@ -108,6 +111,7 @@ export class UnderHouseHunt {
     text.textContent = t("caught.page.hunt");
     this.caught.append(text);
     document.body.append(this.caught);
+    game.scene.onDisposeObservable.addOnce(() => this.caught.remove());
   }
 
   get restarting(): boolean {
@@ -120,6 +124,7 @@ export class UnderHouseHunt {
 
   /** Instant in-place checkpoint reset so retries never require a full web reload. */
   resetForRetry(saved: SaveData): void {
+    this.catchGen++;
     this.updateApproach(null);
     this.voice.stop();
     this.brain.reset();
@@ -522,6 +527,17 @@ export class UnderHouseHunt {
   }
   private commit(): void {
     this.refreshCheckpoint();
+    // Keep CP5 jar openings, key fragments, and assembly durable across v2 death retries:
+    // `saveProgress()` skips checkpoint updates while `threatActive` is true or already on CP5.
+    if (
+      this.checkpoint &&
+      this.checkpoint.checkpoint === "CP5" &&
+      (this.game.threatActive || this.game.checkpoints?.last?.checkpoint === "CP5")
+    ) {
+      void this.game.checkpoints
+        ?.mark(this.checkpoint, checkpointLocation(this.checkpoint))
+        .catch(() => undefined);
+    }
     void this.saveProgress();
   }
   private restoreModels(): void {
@@ -537,6 +553,7 @@ export class UnderHouseHunt {
 
   /** The seal is broken: the one under the house is gone. */
   layToRest(): void {
+    this.catchGen++;
     this.brain.reset();
     this.brain.barnEntryLocked = false;
     this.barnGrace = 0;
@@ -550,6 +567,7 @@ export class UnderHouseHunt {
   private async restart(): Promise<void> {
     if (this.recovering || !this.checkpoint) return;
     this.recovering = true;
+    const gen = ++this.catchGen;
     const g = this.game,
       saved = structuredClone(this.checkpoint);
     this.villageVoice?.stop(true);
@@ -569,9 +587,12 @@ export class UnderHouseHunt {
     const forward = g.camera.getForwardRay().direction;
     this.models.confront(g.camera.globalPosition, forward, 0.6);
     await after(0.65);
+    if (gen !== this.catchGen) return;
     this.caught.hidden = false;
     await after(0.65);
+    if (gen !== this.catchGen) return;
     await g.fade.to(1, 0.4);
+    if (gen !== this.catchGen) return;
     this.updateApproach(null);
     this.voice.stop();
     this.lastState = "";
@@ -598,6 +619,7 @@ export class UnderHouseHunt {
     g.player.resetStamina?.();
     this.caught.hidden = true;
     await g.fade.to(0, 0.65);
+    if (gen !== this.catchGen) return;
     g.cutscene = false;
     g.threatActive = false;
     g.gated.holdStill = false;

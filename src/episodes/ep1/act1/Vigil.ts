@@ -7,6 +7,7 @@ import type { Material } from "@babylonjs/core/Materials/material";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { t } from "@/data/strings";
 import type { Game } from "@/core/Game";
+import { waitStory } from "@/ui/html/StoryUi";
 import type { Area } from "@/core/areaLoader";
 import type { LevelMarker } from "@/core/levelBuilder";
 import { seededRandom } from "@/audio/synth";
@@ -80,6 +81,7 @@ export class Vigil {
   private readonly snuffed = new Set<number>();
   private raising = false;
   private striking = false;
+  private retryGen = 0;
   private warming = false;
   private time = 0;
   /** Until the lamp's next reminder (s). */
@@ -354,6 +356,7 @@ export class Vigil {
   }
 
   restoreCheckpoint(save: SaveData): void {
+    this.retryGen++;
     this.lamp.restore(save.lamp);
     this.lamp.restoreAtLeast(0.5);
     this.incense.restore(
@@ -438,18 +441,20 @@ export class Vigil {
     game.hints.performed("hint.lamp");
   }
 
-  /** Strikes one ordinary match; false if there are none. */
+  /** Strikes one ordinary match; false if there are none or interrupted by retry. */
   private async strikeMatch(): Promise<boolean> {
     const game = this.game;
     if (!game.inventory.remove("matches")) {
       game.hints.show("note.noMatches", 4);
       return false;
     }
+    const gen = this.retryGen;
     game.flags.set("ep1.matches.used", this.matchesUsed + 1);
     this.striking = true;
     game.hands?.animate("strike");
     this.play("match");
-    await new Promise((done) => setTimeout(done, STRIKE_SECONDS * 1000));
+    await waitStory(STRIKE_SECONDS);
+    if (gen !== this.retryGen || game.scene.isDisposed) return false;
     this.striking = false;
     return true;
   }

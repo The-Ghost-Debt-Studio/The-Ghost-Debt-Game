@@ -27,10 +27,11 @@ import {
   shouldStartEscape,
 } from "./EscapeBrain";
 import { LastStandoff } from "./LastStandoff";
+import { waitStory } from "@/ui/html/StoryUi";
 import "@/ui/html/walker.css";
 
 const CLEAR_START = 5.5;
-const after = (seconds: number) => new Promise<void>((done) => setTimeout(done, seconds * 1000));
+const after = waitStory;
 
 /**
  * Episode 1 Act III Climax Escape Run:
@@ -55,6 +56,7 @@ export class ActThreeEscape {
   private readonly caught = document.createElement("div");
 
   private recovering = false;
+  private catchGen = 0;
   private hallAmbushDone = false;
   private stairsAmbushDone = false;
   private escapeVoiceToken = 0;
@@ -446,6 +448,7 @@ export class ActThreeEscape {
   private async handleCaught(): Promise<void> {
     if (this.recovering) return;
     this.recovering = true;
+    const gen = ++this.catchGen;
     this.wasInspecting = false;
     this.stopApproach();
     const g = this.game;
@@ -474,9 +477,12 @@ export class ActThreeEscape {
     g.player.jolt?.(1.2);
 
     await after(0.75);
+    if (gen !== this.catchGen) return;
     this.caught.hidden = false;
     await after(0.75);
+    if (gen !== this.catchGen) return;
     await g.fade.to(1, 0.45);
+    if (gen !== this.catchGen) return;
 
     this.letGo?.();
     this.letGo = null;
@@ -495,6 +501,7 @@ export class ActThreeEscape {
     this.caught.hidden = true;
 
     await g.fade.to(0, 0.65);
+    if (gen !== this.catchGen) return;
     g.cutscene = false;
     g.threatActive = false;
     g.gated.holdStill = false;
@@ -514,10 +521,12 @@ export class ActThreeEscape {
     void this.game.subtitles.say(speaker, text, line.seconds);
   }
 
-  stop(): void {
+  stop(silent = false): void {
+    this.catchGen++;
+    this.recovering = false;
     this.wasInspecting = false;
     this.stopApproach();
-    this.standoff.cancel();
+    this.standoff.cancel(!silent);
     this.letGo?.();
     this.letGo = null;
     this.hanging = null;

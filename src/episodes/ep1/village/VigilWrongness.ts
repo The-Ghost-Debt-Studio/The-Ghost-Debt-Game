@@ -1265,6 +1265,29 @@ export class VigilWrongness {
     if (this.shadowShowing) this.endShadow();
   }
 
+  /** Cancels active vigil scares and re-syncs thread, cup, cushion, and bulb state to flags. */
+  resetForRetry(): void {
+    this.dropShadow();
+    this.leaning?.lean.rest();
+    this.leaning = null;
+    this.threadAt = -1;
+    this.threadLoose = false;
+    if (this.threadMesh && this.threadBase) {
+      this.threadMesh.updateVerticesData("position", this.threadBase);
+    }
+    this.cupAt = -1;
+    this.cupTicks = 0;
+    this.cushionAt = -1;
+    this.powerAt = -1;
+    const monksDone = this.game.flags.get("ep1.haunt.monks", false);
+    if (monksDone) MONKS.cupSlide.scaleToRef(1, this.cupNode.position);
+    else this.cupNode.position.set(0, 0, 0);
+    (this.steam.emitter as Vector3).x = MONKS.cup.x + this.cupNode.position.x;
+    (this.steam.emitter as Vector3).z = MONKS.cup.z + this.cupNode.position.z;
+    this.dentCushion(monksDone ? 1 : 0);
+    this.setBulb(this.game.flags.get("ep1.haunt.speakers", false) ? POWER.level : 1);
+  }
+
   /** Away from the funeral for good (dawn). */
   stop(): void {
     this.dropShadow();

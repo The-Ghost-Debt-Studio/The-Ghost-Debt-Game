@@ -496,6 +496,33 @@ export class HousePoltergeist {
     }
   }
 
+  /** Cancels in-flight poltergeist runs and re-seats photo/bowl props to rolled-back flags. */
+  resetForRetry(): void {
+    this.runs.length = 0;
+    this.photoSlipped = false;
+    if (this.knockDoorMesh && this.knockDoorRestPos) {
+      this.knockDoorMesh.position.copyFrom(this.knockDoorRestPos);
+      this.knockDoorMesh.rotation.y = this.knockDoorRestRotY;
+    }
+    if (this.game.flags.get(hauntFlag("photoDrop"), false)) {
+      this.seatPhotoFallen();
+    } else {
+      this.photoRoot.position.copyFrom(PHOTO_DROP_SPOT);
+      this.photoRoot.rotationQuaternion = null;
+      this.photoRoot.rotation.set(0, -Math.PI / 2, 0.04);
+      this.photoCrackOverlay.setEnabled(false);
+      this.photoGlassShards.setEnabled(false);
+    }
+    if (this.game.flags.get(hauntFlag("bowlClatter"), false)) {
+      this.seatBowlFallen();
+    } else {
+      this.bowlRoot.position.copyFrom(BOWL_CLATTER_SPOT);
+      this.bowlRoot.rotationQuaternion = null;
+      this.bowlRoot.rotation.set(0, 0, 0);
+      this.bowlSpillAftermath.setEnabled(false);
+    }
+  }
+
   private seatPhotoFallen(): void {
     this.photoRoot.position.set(
       PHOTO_DROP_SPOT.x - 0.29,

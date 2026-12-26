@@ -31,6 +31,7 @@ export class SokInvestigation {
   private paragraphAt = 0;
   private messagePlaying = false;
   private puzzleScreen: GramophonePuzzleScreen | null = null;
+  private readonly abort = new AbortController();
   private cipherDigits: [number, number, number, number] = [0, 0, 0, 0];
 
   constructor(
@@ -68,12 +69,20 @@ export class SokInvestigation {
       if (id === "interact_gramophone")
         game.hints.show(this.started ? "hint.gramophoneInspect" : "note.gramophoneQuiet", 4);
     });
-    window.addEventListener("keydown", (event) => {
-      if (!["ArrowLeft", "ArrowRight"].includes(event.code) || !this.tuning) return;
-      event.preventDefault();
-      this.adjustSpeed(event.code === "ArrowRight" ? 1 : -1);
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        if (!["ArrowLeft", "ArrowRight"].includes(event.code) || !this.tuning) return;
+        event.preventDefault();
+        this.adjustSpeed(event.code === "ArrowRight" ? 1 : -1);
+      },
+      { signal: this.abort.signal },
+    );
+    game.scene.onDisposeObservable.addOnce(() => {
+      this.abort.abort();
+      this.reader.dispose();
+      this.closePuzzle();
     });
-    game.scene.onDisposeObservable.addOnce(() => this.closePuzzle());
   }
 
   get available(): boolean {
@@ -120,8 +129,29 @@ export class SokInvestigation {
 
   update(dt: number): void {
     const game = this.game;
-    if (game.threatActive) return;
     const heard = game.flags.get("ep1.gramophone.heard", false);
+    // Keep Sok's live gramophone playback & platter advancing even if Sora steps out into a
+    // threat trigger, so `messagePlaying` never stalls and blocks `VillageVoice` indefinitely.
+    if (!this.puzzleScreen && this.messagePlaying && !storyClock.paused) {
+      this.paragraphElapsed += dt;
+      const elapsed =
+        game.audio?.context.state === "running"
+          ? game.audio.context.currentTime - this.paragraphAt
+          : this.paragraphElapsed;
+      if (elapsed >= (this.audio.durations[this.paragraph] ?? 3) + 0.25) this.nextParagraph();
+    }
+    if (game.threatActive) {
+      if (this.puzzleScreen) this.closePuzzle();
+      if (this.messagePlaying) {
+        this.models.update(
+          dt,
+          this.governor.rpm,
+          true,
+          game.flags.get("ep1.journal.plankOpen", false),
+        );
+      }
+      return;
+    }
     this.models.update(
       dt,
       this.governor.rpm,
@@ -157,14 +187,6 @@ export class SokInvestigation {
     // Keep keyboard/automated-test governor hold working when puzzle UI isn't open
     if (!this.puzzleScreen && this.governor.update(dt, this.tuning)) {
       this.finishGramophoneSolved();
-    }
-    if (!this.puzzleScreen && this.messagePlaying && !storyClock.paused) {
-      this.paragraphElapsed += dt;
-      const elapsed =
-        game.audio?.context.state === "running"
-          ? game.audio.context.currentTime - this.paragraphAt
-          : this.paragraphElapsed;
-      if (elapsed >= (this.audio.durations[this.paragraph] ?? 3) + 0.25) this.nextParagraph();
     }
   }
 

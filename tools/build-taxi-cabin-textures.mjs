@@ -47,20 +47,20 @@ await weave("tc_wrinkle_enamel", 512, 512, 2.2, async () => {
 });
 
 /* 2. Aged dark brown-black molded phenolic Bakelite (steering wheel, knobs, gear lever) */
-await weave("tc_bakelite", 512, 512, 1.3, async () => {
+await weave("tc_bakelite", 512, 512, 1.0, async () => {
   const swirl = fbm(5201, 6, 6, 4);
-  const micro = fbm(5202, 44, 44, 3);
+  const micro = fbm(5202, 36, 36, 3);
   const handPolish = fbm(5203, 3, 3, 3);
-  const crazing = strokes(5204, 512, 512, 130, { length: 0.14, width: 0.75, turn: Math.PI });
+  const crazing = strokes(5204, 512, 512, 65, { length: 0.14, width: 1.8, turn: Math.PI });
   return (u, v, i) => {
     const sw = swirl(u + micro(u, v) * 0.04, v);
     const pol = smooth(0.35, 0.75, handPolish(u, v));
-    let c = blend([16, 13, 12], [40, 30, 24], sw * 0.75 + pol * 0.2);
-    c = blend(c, [62, 52, 44], crazing[i] * 0.38);
+    let c = blend([16, 13, 12], [38, 29, 23], sw * 0.75 + pol * 0.2);
+    c = blend(c, [46, 38, 32], crazing[i] * 0.16);
     return {
       c,
-      z: (micro(u, v) - 0.5) * 0.4 + sw * 0.3 - crazing[i] * 0.75,
-      rough: clamp(0.38 - pol * 0.18 + crazing[i] * 0.3, 0.14, 0.68),
+      z: (micro(u, v) - 0.5) * 0.2 + sw * 0.24 - crazing[i] * 0.18,
+      rough: clamp(0.4 - pol * 0.16 + crazing[i] * 0.16, 0.2, 0.64),
     };
   };
 });
@@ -131,25 +131,25 @@ await weave("tc_felt", 512, 512, 2.0, async () => {
   };
 });
 
-/* 6. Aged 1933 nickel-chrome trim & gauge bezels (micro-pitting & polish marks) */
-await weave("tc_chrome", 512, 512, 1.0, async () => {
+/* 6. Aged 1933 nickel-chrome trim & gauge bezels (soft brushed patina, zero harsh firefly craters) */
+await weave("tc_chrome", 512, 512, 0.75, async () => {
   const plate = await swatch(`${MAT}/metal_plate/metal_plate_BC.jpg`, 512, 512);
   const tarnish = fbm(5601, 7, 7, 4);
-  const pits = specks(5602, 84, 84, 0.24, 0.3);
-  const polish = strokes(5603, 512, 512, 120, { length: 0.22, width: 0.7, turn: 0.35, about: 0.0 });
+  const pits = specks(5602, 32, 32, 0.08, 0.45);
+  const polish = strokes(5603, 512, 512, 90, { length: 0.24, width: 1.8, turn: 0.3, about: 0.0 });
   return (u, v, i) => {
     const pL = (lum([plate[i * 3], plate[i * 3 + 1], plate[i * 3 + 2]]) - 128) / 128;
     const t = tarnish(u, v);
     const pit = pits(u, v);
-    // Warm vintage nickel-silver tone (never sterile mirror-white CG chrome)
-    let c = blend([156, 152, 142], [194, 190, 178], 0.55 + pL * 0.25 + (1 - t) * 0.2);
-    c = blend(c, [118, 108, 92], smooth(0.56, 0.84, t) * 0.42);
-    c = blend(c, [72, 62, 52], pit * 0.65);
-    c = blend(c, [212, 208, 196], polish[i] * 0.25);
+    // Warm vintage brushed nickel-silver tone (zero speckled pinholes or specular dots)
+    let c = blend([160, 156, 146], [194, 190, 178], 0.55 + pL * 0.18 + (1 - t) * 0.2);
+    c = blend(c, [130, 122, 108], smooth(0.56, 0.84, t) * 0.34);
+    c = blend(c, [136, 128, 116], pit * 0.12);
+    c = blend(c, [206, 202, 192], polish[i] * 0.12);
     return {
       c,
-      z: pL * 0.35 + polish[i] * 0.25 - pit * 1.1,
-      rough: clamp(0.22 + smooth(0.52, 0.82, t) * 0.26 + pit * 0.38, 0.14, 0.78),
+      z: pL * 0.15 + polish[i] * 0.1 - pit * 0.08,
+      rough: clamp(0.26 + smooth(0.52, 0.82, t) * 0.22 + pit * 0.1, 0.22, 0.64),
     };
   };
 });

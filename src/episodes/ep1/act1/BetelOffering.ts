@@ -244,7 +244,20 @@ export class BetelOffering {
     await this.say(BETEL_LINES.request, tight);
   }
 
+  private get handsFree(): boolean {
+    const g = this.game;
+    return (
+      !g.cutscene &&
+      !g.threatActive &&
+      !g.hiding &&
+      !g.satchel.isOpen &&
+      !g.sketchbook?.isOpen &&
+      !g.sketchbook?.isBusy
+    );
+  }
+
   private use(id: string): void {
+    if (!this.handsFree) return;
     const game = this.game;
     const slot = SLOTS.find((s) => id === slotId(s));
     if (slot) {

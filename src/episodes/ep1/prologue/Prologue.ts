@@ -189,6 +189,7 @@ export class Prologue {
   private wardrobe: CarvedWardrobe | null = null;
   private wasFlashing = false;
   private readonly thunderTimers = new Set<ReturnType<typeof setTimeout>>();
+  private readonly shadowTimers = new Set<ReturnType<typeof setTimeout>>();
   private readonly taking = new Set<string>();
   private readonly objectives = new Objectives();
   private clock: EpisodeClockUi | null = null;
@@ -297,7 +298,7 @@ export class Prologue {
     // The picture off the wall, the shadow in the lightning, the altar torn down.
     this.scares = new StudioScares(game, this.lights, () => this.score);
     await this.scares.load();
-    this.quests = new StudioQuests(game);
+    this.quests = new StudioQuests(game, () => this.saveProgress());
     await this.quests.load();
     this.scares.onLampFlare = (scale) => this.quests.setLampFlare(scale);
     this.quests.onProgress = () => this.showObjectives();
@@ -557,6 +558,8 @@ export class Prologue {
     game.scene.onDisposeObservable.addOnce(() => {
       for (const id of this.thunderTimers) clearTimeout(id);
       this.thunderTimers.clear();
+      for (const id of this.shadowTimers) clearTimeout(id);
+      this.shadowTimers.clear();
       for (const rain of this.rain) rain.dispose();
       this.quests?.dispose();
       this.clock?.dispose();
@@ -838,12 +841,12 @@ export class Prologue {
       }
       const pos = this.node(id)?.getAbsolutePosition().clone();
       void this.take(id, pickup.item, pickup.count);
-      if (pos) setTimeout(() => this.lights.refreshShadows(pos), 600);
+      if (pos) this.scheduleShadowRefresh(pos);
       return;
     }
     if (id === DRAWER && !this.drawerOpen) {
       const pos = this.node(id)?.getAbsolutePosition().clone();
-      if (pos) setTimeout(() => this.lights.refreshShadows(pos), 600);
+      if (pos) this.scheduleShadowRefresh(pos);
       return this.openDrawer();
     }
     if (id === BATH_FAUCET) {
@@ -901,6 +904,14 @@ export class Prologue {
         game.hints.show(this.deskDone() ? "hint.phoneQuiet" : "hint.finishDeskFirst", 8);
       }
     }
+  }
+
+  private scheduleShadowRefresh(pos: Vector3): void {
+    const timer = setTimeout(() => {
+      this.shadowTimers.delete(timer);
+      if (!this.game.scene.isDisposed) this.lights.refreshShadows(pos);
+    }, 600);
+    this.shadowTimers.add(timer);
   }
 
   private deskDone(): boolean {
@@ -975,8 +986,13 @@ export class Prologue {
     if (id === "letters") {
       // P03: she hesitates, then takes them anyway.
       game.cutscene = true;
-      await this.say(LINES.letters);
-      game.cutscene = false;
+      game.gated.holdStill = true;
+      try {
+        await this.say(LINES.letters);
+      } finally {
+        game.gated.holdStill = false;
+        game.cutscene = false;
+      }
       game.flags.set("ep1.letters.taken", true);
       game.flags.increment("ep1.lore");
     }
@@ -992,9 +1008,12 @@ export class Prologue {
     if (item === "letters") this.quests.readIfAll();
     if (item === "satchel") game.hints.show("hint.satchel", 6);
     if (!game.flags.get("ep1.kit.collected", false)) this.showObjectives();
-    if (!this.ringing && !game.flags.get("ep1.phone.answered", false))
+    const answered = game.flags.get("ep1.phone.answered", false);
+    if (!this.ringing && !answered)
       this.score.pressure(0.04 + 0.03 * KIT.filter((k) => game.inventory.has(k)).length);
-    await this.saveProgress();
+    // When taking the 3rd desk item, `run()` immediately records `ep1.clock.stopped` and saves
+    // "Studio · The telephone call"; avoid racing it with a stale "Packing for home" write.
+    if (answered || !this.deskDone()) await this.saveProgress();
   }
 
   /** The checklist: desk & drawer first -> phone call -> "Pack for home" (including stair-gate key). */
@@ -1058,11 +1077,14 @@ export class Prologue {
 
   async saveProgress(location?: string): Promise<void> {
     const g = this.game;
+    const answered = g.flags.get("ep1.phone.answered", false);
     const name =
       location ??
-      (g.flags.get("ep1.phone.answered", false)
+      (answered
         ? "Studio · After the phone call"
-        : "Studio · Packing for home");
+        : this.ringing || this.deskDone()
+          ? "Studio · The telephone call"
+          : "Studio · Packing for home");
     try {
       await g.checkpoints.mark(this.captureProgress(), name);
     } catch {

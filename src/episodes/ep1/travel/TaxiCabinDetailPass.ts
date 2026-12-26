@@ -1,4 +1,5 @@
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
@@ -21,29 +22,31 @@ const CABIN_SURFACES: Readonly<Record<string, Surface>> = {
     relief: 0.95,
   },
   // Phenolic Bakelite steering wheel rim, spokes, gear knob, dash knobs & fusebox
+  // Keep roughness = 1.0 when `worn: true` so Babylon multiplies `1.0 * tc_bakelite_r.g`
+  // (~0.24..0.40) instead of crushing effective roughness to ~0.08 mirror pinpricks.
   M_cab_bakelite: {
     map: "tc_bakelite",
     worn: true,
     metres: 0.22,
     tint: "#786e66",
-    roughness: 0.36,
-    relief: 0.72,
+    roughness: 1.0,
+    relief: 0.22,
   },
   M_taxi_bakelite: {
     map: "tc_bakelite",
     worn: true,
     metres: 0.22,
     tint: "#786e66",
-    roughness: 0.38,
-    relief: 0.72,
+    roughness: 1.0,
+    relief: 0.22,
   },
   M_cab_bakelite_matte: {
     map: "tc_bakelite",
-    worn: true,
+    worn: false,
     metres: 0.24,
     tint: "#66605a",
     roughness: 0.54,
-    relief: 0.8,
+    relief: 0.24,
   },
   // Ribbed dirty monsoon rubber floor mats, pedal treads & gear gaiter
   M_cab_rubber: {
@@ -62,24 +65,26 @@ const CABIN_SURFACES: Readonly<Record<string, Surface>> = {
     roughness: 0.82,
     relief: 1.0,
   },
-  // Aged 1933 nickel-chrome trim, bezels, door handles, assist escutcheons & mirror frame
+  // Aged 1933 brushed nickel-chrome trim, bezels, steering collars, horn ring & mirror frame
+  // Scalar brushed roughness (~0.42-0.44, no low-roughness map multiplication) blends cabin
+  // point-light reflections into a cohesive brushed sheen with zero white pinprick polka-dots.
   M_cab_aged_chrome: {
     map: "tc_chrome",
-    worn: true,
+    worn: false,
     metres: 0.26,
     tint: "#beb8ac",
-    roughness: 0.34,
+    roughness: 0.44,
     metallic: 0.88,
-    relief: 0.65,
+    relief: 0.2,
   },
   M_taxi_aged_nickel: {
     map: "tc_chrome",
-    worn: true,
+    worn: false,
     metres: 0.26,
     tint: "#a8a294",
-    roughness: 0.38,
+    roughness: 0.42,
     metallic: 0.86,
-    relief: 0.7,
+    relief: 0.22,
   },
   // Aged brass, bronze takrut amulet, copper firewall pipe & forged dark iron
   M_cab_aged_brass: {
@@ -230,9 +235,17 @@ const PRINTED_BUMP: Readonly<Record<string, { normal: string; scale: number; rel
   M_cab_meter_face: { normal: "vd_tin_n", scale: 2.2, relief: 0.28 },
 };
 
+/** Glossy chrome, nickel and phenolic Bakelite trim that needs specular AA to prevent fireflies. */
+const SPECULAR_AA_TRIM =
+  /^M_(cab_aged_chrome|taxi_aged_nickel|cab_bakelite|taxi_bakelite|cab_bakelite_matte)$/;
+
+/** Steering-wheel meshes that carry authored toroidal/cylindrical UVs when present. */
+const AUTHORED_WHEEL_UV_MESH = /^taxi_steering_wheel_(rim|spokes|chrome|chevron)/;
+
 /**
  * Dresses all flat/untextured 1933 Citroën Rosalie cabin interior materials in rich period
- * PBR textures before static trim batching. Never re-UVs morph-target or driver/Sora meshes.
+ * PBR textures before static trim batching. Never re-UVs morph-target or driver/Sora meshes,
+ * and preserves authored steering-wheel UVs when present on the mesh.
  */
 export function applyTaxiCabinDetailPass(scene: Scene, cabin: AssetContainer): void {
   const surfacer = new Surfacer(scene);
@@ -243,10 +256,13 @@ export function applyTaxiCabinDetailPass(scene: Scene, cabin: AssetContainer): v
     const surface = CABIN_SURFACES[material.name];
     if (surface) {
       surfacer.dress(material, surface);
+      if (SPECULAR_AA_TRIM.test(material.name)) {
+        material.enableSpecularAntiAliasing = true;
+      }
       if (material.name === "M_cab_bakelite" || material.name === "M_taxi_bakelite") {
         material.clearCoat.isEnabled = true;
-        material.clearCoat.intensity = 0.42;
-        material.clearCoat.roughness = 0.2;
+        material.clearCoat.intensity = 0.22;
+        material.clearCoat.roughness = 0.34;
       }
       continue;
     }
@@ -262,7 +278,7 @@ export function applyTaxiCabinDetailPass(scene: Scene, cabin: AssetContainer): v
 
   surfacer.sweep(cabin);
 
-  // Lay world-scale triplanar box UVs onto every dressed non-morph cabin trim mesh.
+  // Lay world-scale triplanar box UVs onto dressed non-morph cabin trim meshes without authored wheel UVs.
   for (const mesh of cabin.meshes) {
     if (!(mesh instanceof Mesh) || !mesh.geometry || !mesh.isEnabled()) continue;
     if (mesh.morphTargetManager || mesh.skeleton) continue;
@@ -270,6 +286,9 @@ export function applyTaxiCabinDetailPass(scene: Scene, cabin: AssetContainer): v
     const matName = mesh.material?.name ?? "";
     const surface = CABIN_SURFACES[matName];
     if (!surface || !surface.metres) continue;
+    if (AUTHORED_WHEEL_UV_MESH.test(mesh.name) && mesh.isVerticesDataPresent(VertexBuffer.UVKind)) {
+      continue;
+    }
     boxUvs(mesh, surface.metres);
   }
 }

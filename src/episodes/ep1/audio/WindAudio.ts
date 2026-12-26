@@ -118,6 +118,7 @@ export class WindAudio {
   private readonly levels = { roar: 0, hiss: 0 };
   private readonly random = seededRandom(7411);
   private nextTree = 6;
+  private active = false;
   private stopped = false;
   private readonly position = new Vector3();
 
@@ -216,12 +217,16 @@ export class WindAudio {
     this.buffet = buffet;
     for (const v of treeVoices) if (v) this.voices.push(v);
     // The swell's height lands as the front's height reaches the listener.
-    this.wind.onGust = (gust, arrivesIn) =>
+    // Ignore gusts spawned behind the entry screen before `update()` actually begins.
+    this.wind.onGust = (gust, arrivesIn) => {
+      if (!this.active || this.stopped) return;
       this.pending.push({ gust, at: this.wind.time + arrivesIn - GUST_RISE * GUST_SECONDS });
+    };
   }
 
   update(dt: number): void {
     if (this.stopped || !this.roar) return;
+    this.active = true;
     const wind = this.wind;
     const eye = this.game.camera.globalPosition;
     const amount = wind.at(eye.x, eye.z);
@@ -238,6 +243,8 @@ export class WindAudio {
       const { gust, at } = this.pending[i];
       if (wind.time < at) continue;
       this.pending.splice(i, 1);
+      // Drop gusts that already blew past while paused or behind an overlay.
+      if (wind.time - at > GUST_SECONDS * 0.5) continue;
       const slot = this.gusts.find((g) => g.gust === null) ?? this.gusts[0];
       if (!slot) continue;
       slot.gust = gust;
@@ -297,7 +304,9 @@ export class WindAudio {
   }
 
   stop(): void {
+    this.active = false;
     this.stopped = true;
+    this.pending.length = 0;
     this.wind.onGust = null;
     for (const sound of [
       this.roar,

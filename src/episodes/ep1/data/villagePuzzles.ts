@@ -63,7 +63,7 @@ export const WARD_STATIONS: readonly WardStationSpec[] = [
 export const PUZZLE_SPOTS = {
   /** Main farm gate barred by a chained 3-dial padlock across the cart track. */
   gate: [0, 40.0] as const,
-  /** Side fence loose planks bound with red ward cord (risky crowbar bypass). */
+  /** Side fence loose planks bound with red ward cord (sealed; player must unlock main gate). */
   sideFence: [-7.5, 40.0] as const,
   /** Roadside Noodle Stall wooden veranda table (`Y = 1.456`), squarely inside table bounds & 61 cm clear of ashtray: Clue 1 calendar (7). */
   noodleClue: [-2.02, 57.5] as const,
@@ -71,9 +71,8 @@ export const PUZZLE_SPOTS = {
   barberRadio: [13.3, 46.15] as const,
   /** Roadside Barber Shop walkable interior between the two red barber chairs where Headless Ghost appears. */
   barberGhost: [11.7, 44.1] as const,
-  /** Roadside Moto Shop walkable interior workbench (`Y = 0.48`): open kerosene ledger (Lot 2) & crowbar. */
+  /** Roadside Moto Shop walkable interior workbench (`Y = 0.48`): open kerosene ledger (Lot 2). */
   motoLedger: [12.45, 60.85] as const,
-  motoCrowbar: [12.94, 60.9] as const,
   /** Detailed brick village well inside the south gate (village_well.py). */
   well: [-9.5, 33.0] as const,
   /** Behind the brick well curb where Headless Ghost peeks during a failed tug. */

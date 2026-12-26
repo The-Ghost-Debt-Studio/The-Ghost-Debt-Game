@@ -90,7 +90,10 @@ export class StudioQuests {
   /** Told whenever the player completes a studio quest action (drives action-synced haunts). */
   onAction: (action: StudioQuestAction) => void = () => undefined;
 
-  constructor(private readonly game: Game) {
+  constructor(
+    private readonly game: Game,
+    private readonly saveProgress: (() => Promise<unknown>) | null = null,
+  ) {
     this.scene = game.scene;
     const flags = game.flags;
     this.lamp = new Lamp(game.bus, flags.get(FLAG.filled, false) ? 1 : 0, "out");
@@ -230,7 +233,8 @@ export class StudioQuests {
     if (this.lamp.burning) {
       this.lamp.putOut();
       this.play("wick");
-      game.flags.set(FLAG.lit, false);
+      // Keep `ep1.studio.lampLit` as a durable completion milestone once achieved so toggling
+      // the lamp off after burning all studio matches can never softlock leaving the studio.
       this.onProgress();
       return;
     }
@@ -244,6 +248,7 @@ export class StudioQuests {
     game.flags.set(FLAG.lit, true);
     this.onProgress();
     this.onAction("lampLit");
+    void this.saveProgress?.();
   }
 
   // ------------------------------------------------------------------ using things
@@ -308,6 +313,7 @@ export class StudioQuests {
         game.hints.show("hint.lightLamp", 6);
         this.onProgress();
         this.onAction("lampFilled");
+        void this.saveProgress?.();
       }
       return true;
     }
@@ -319,6 +325,7 @@ export class StudioQuests {
       game.hints.show("hint.gateKeyTaken", 4);
       this.onProgress();
       this.onAction("gateKey");
+      void this.saveProgress?.();
       return true;
     }
     const letter = (QUEST_IDS.letters as readonly string[]).indexOf(id);
@@ -329,6 +336,7 @@ export class StudioQuests {
       this.take(id);
       this.onProgress();
       this.onAction("letter");
+      void this.saveProgress?.();
       this.readIfAll();
       return true;
     }
@@ -340,16 +348,25 @@ export class StudioQuests {
     if (this.lettersFound < 4 || this.flag(FLAG.read)) return;
     const game = this.game;
     const letter = grandmothersLetter();
+    this.reader?.dispose();
     const reader = new DocumentReader(letter.pages, letter.label);
     this.reader = reader;
+    game.stopInspecting?.();
+    game.satchel.close?.();
+    game.hints.hide?.();
+    game.input?.clear?.();
+    document.exitPointerLock?.();
     game.cutscene = true;
     game.gated.holdStill = true;
+    game.gated.holdLook = true;
     reader.show(0, () => {
       game.cutscene = false;
       game.gated.holdStill = false;
+      game.gated.holdLook = false;
       game.flags.set(FLAG.read, true);
       this.onProgress();
       this.onAction("letterRead");
+      void this.saveProgress?.();
     });
   }
 
@@ -390,7 +407,8 @@ export class StudioQuests {
 
   dispose(): void {
     this.abort.abort();
-    this.reader?.close();
+    this.reader?.dispose();
+    this.reader = null;
     this.held?.dispose();
   }
 

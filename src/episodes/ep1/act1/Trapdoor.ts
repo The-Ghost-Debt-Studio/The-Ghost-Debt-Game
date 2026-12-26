@@ -2,7 +2,10 @@ import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
+import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
+import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
@@ -11,6 +14,8 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Game } from "@/core/Game";
 import type { Area } from "@/core/areaLoader";
+import { orientedBox } from "@/core/levelBuilder";
+import type { Surface } from "@/core/physics";
 import { applySkyShelter } from "@/render/skyShelter";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { HOUSE_SHELTER } from "../data/shelter";
@@ -42,6 +47,12 @@ const OPEN = Math.PI * 0.56;
 export class Trapdoor {
   private readonly hinge: TransformNode;
   private readonly staticRoot: TransformNode;
+  private readonly lidColliderSpec: {
+    center: Vector3;
+    rotation: Quaternion;
+    extents: Vector3;
+    surface: Surface;
+  };
   private opened = false;
   private swing = 0;
 
@@ -121,6 +132,23 @@ export class Trapdoor {
       ...this.hinge.getChildMeshes<Mesh>(),
     );
 
+    const anchor = scene.getTransformNodeByName("col_trapdoor_lid_body");
+    const surface = (anchor?.metadata as { surface?: Surface } | null)?.surface ?? "teak";
+    const colMesh = scene.getMeshByName("col_trapdoor_lid");
+    if (colMesh) {
+      colMesh.computeWorldMatrix(true);
+      const { minimum, maximum } = colMesh.getBoundingInfo().boundingBox;
+      const [center, rotation, extents] = orientedBox(minimum, maximum, colMesh.getWorldMatrix());
+      this.lidColliderSpec = { center, rotation, extents, surface };
+    } else {
+      this.lidColliderSpec = {
+        center: new Vector3(HOLE_CX, floorY - 0.03, (HOLE_Z0 + HOLE_Z1) * 0.5),
+        rotation: Quaternion.Identity(),
+        extents: new Vector3(HOLE_W, 0.08, HOLE_D),
+        surface,
+      };
+    }
+
     if (game.flags.get("ep1.trapdoor.open", false)) this.open(true);
     else game.interaction.add("interact_trapdoor", this.hinge);
 
@@ -144,6 +172,29 @@ export class Trapdoor {
       this.swing = 1;
       this.hinge.rotation.x = OPEN;
     }
+  }
+
+  /** Re-syncs lid pose, interaction, and lid collider to `ep1.trapdoor.open` on retry. */
+  resetForRetry(): void {
+    if (this.game.flags.get("ep1.trapdoor.open", false)) {
+      this.open(true);
+      return;
+    }
+    this.opened = false;
+    this.swing = 0;
+    this.hinge.rotation.x = 0;
+    const scene = this.game.scene;
+    if (!scene.getTransformNodeByName("col_trapdoor_lid_body") && scene.getPhysicsEngine()) {
+      const { center, rotation, extents, surface } = this.lidColliderSpec;
+      const anchor = new TransformNode("col_trapdoor_lid_body", scene);
+      anchor.metadata = { surface };
+      const body = new PhysicsBody(anchor, PhysicsMotionType.STATIC, false, scene);
+      const shape = new PhysicsShapeBox(center, rotation, extents, scene);
+      shape.material = { friction: 0.8 };
+      body.shape = shape;
+    }
+    this.game.interaction.remove("interact_trapdoor");
+    this.game.interaction.add("interact_trapdoor", this.hinge);
   }
 
   update(dt: number): void {

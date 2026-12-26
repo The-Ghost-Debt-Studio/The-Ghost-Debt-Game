@@ -157,6 +157,18 @@ export class ChestInvestigation {
     }
     void this.saveProgress();
   }
+  /** Resets transient chest/coffin state and re-syncs models to rolled-back checkpoint flags. */
+  resetForRetry(): void {
+    for (const s of this.sounds.values()) s.stop();
+    this.entries.length = 0;
+    this.entryDelay = 0;
+    this.readyWas = this.progress.ready;
+    this.models.restore(this.progress.planksOpen, this.progress.unlocked, (id) =>
+      this.progress.taken(id),
+    );
+    this.coffin.resetForRetry();
+  }
+
   private say(id: VillageLineId): void {
     this.dialogue = this.dialogue.then(async () => {
       if (this.voice) {

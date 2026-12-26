@@ -53,6 +53,10 @@ describe("NightLookCraft", () => {
     const walnut = new PBRMaterial("M_taxi_dashboard_walnut", scene);
     const seat = new PBRMaterial("M_internal", scene);
     const shirt = new PBRMaterial("M_taxi_driver_shirt", scene);
+    const heroSkin = new PBRMaterial("M_taxi_driver_skin", scene);
+    heroSkin.environmentIntensity = 0.34;
+    const heroLeather = new PBRMaterial("M_taxi_driver_leather", scene);
+    heroLeather.environmentIntensity = 0.42;
     const winGlass = new PBRMaterial("M_taxi_window_glass", scene);
 
     const count = enhanceTaxiMaterials(scene, 8);
@@ -61,6 +65,9 @@ describe("NightLookCraft", () => {
     expect(walnut.clearCoat.isEnabled).toBe(true);
     expect(seat.clearCoat.isEnabled).toBe(true);
     expect(shirt.sheen.isEnabled).toBe(true);
+    expect(heroSkin.environmentIntensity).toBeCloseTo(0.34, 3);
+    expect(heroLeather.clearCoat.isEnabled).toBe(false);
+    expect(heroLeather.environmentIntensity).toBeCloseTo(0.42, 3);
     expect(winGlass.clearCoat.isEnabled).toBe(false);
 
     scene.getEngine().dispose();

@@ -6,6 +6,7 @@ import type { SaveData } from "@/systems/saves/SaveData";
 import { encodeSaveCode } from "@/systems/saves/saveCode";
 import { ResolutionProgress, type ResolutionStage } from "./ResolutionProgress";
 import { ResolutionView } from "@/ui/html/ResolutionView";
+import { waitStory } from "@/ui/html/StoryUi";
 import type { VillageVoice } from "../audio/VillageVoice";
 import { HOUSE_FLOOR } from "../data/houseWalls";
 import { CHANTHOU_FLAGS } from "../data/chanthouPuzzle";
@@ -39,7 +40,7 @@ const BY_THE_COFFIN: Spot = { x: -1.14, z: -11.9, yaw: Math.PI, pitch: 0.2 };
 /** In the front yard, looking towards the brick well. */
 const BY_THE_WELL: Spot = { x: -7.0, z: 29.5, yaw: -0.62, pitch: 0.12 };
 
-const wait = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000));
+const wait = waitStory;
 
 /** R01–R05. Save each decision before presenting the next reveal. */
 export class DawnResolution {

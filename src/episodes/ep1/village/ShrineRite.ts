@@ -82,11 +82,12 @@ export class ShrineRite {
     box.isVisible = false;
     box.isPickable = false;
     box.computeWorldMatrix(true);
-    addStaticBox(box, "teak");
+    if (game.scene.getPhysicsEngine()) addStaticBox(box, "teak");
     this.offer();
     for (const mesh of [...tin, ...page]) mesh.setEnabled(false);
     game.bus.on("interact:use", ({ id }) => this.use(id));
     game.bus.on("interact:focus", ({ id }) => this.focus(id));
+    game.scene.onDisposeObservable.addOnce(() => this.reader.dispose());
   }
 
   /** How brightly the altar burns, 0–1. */
@@ -320,13 +321,13 @@ export class ShrineRite {
       g.gated.holdLook = false;
       this.remember("SB-SHRINE-PAGE");
       this.say("E1-F05-PAGE");
-      g.hints.show(match ? "note.shrineWardActive" : "note.shrineMatch", 9);
+      if (match) g.hints.show("note.shrineWardActive", 9);
     });
   }
 
   /** Re-syncs the nine-candle altar, cloth, tin, and page after checkpoint retry. */
   resetForRetry(): void {
-    this.reader.close();
+    this.reader.close(true);
     for (const s of [this.match, this.wick, this.cloth, this.paper]) s?.stop();
     this.flame = false;
     this.wanted = null;

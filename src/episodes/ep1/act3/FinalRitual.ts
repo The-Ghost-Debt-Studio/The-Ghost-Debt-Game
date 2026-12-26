@@ -664,7 +664,11 @@ export class FinalRitual {
         if (g.inventory.has("bronze_token")) g.hints.show("note.ritualNeedsRest", 6);
         return;
       }
-      if (p.placed || Vector3.Distance(g.player.feet, COFFIN_FEET) > 2.4) return;
+      if (p.placed) return;
+      if (Vector3.Distance(g.player.feet, COFFIN_FEET) > 2.4) {
+        g.hints.show("note.ritualStepCloser", 3.5);
+        return;
+      }
       const first = p.refuseCoffin();
       g.hands?.animate("strike");
       this.sounds.get("coffinMatch")?.play();
@@ -693,8 +697,11 @@ export class FinalRitual {
       }
       return;
     }
-    if (id !== "interact_ritual_burner" || Vector3.Distance(g.player.feet, this.kneelAt) > 2.3)
+    if (id !== "interact_ritual_burner") return;
+    if (Vector3.Distance(g.player.feet, this.kneelAt) > 2.3) {
+      g.hints.show("note.ritualStepCloser", 3.5);
       return;
+    }
     if (p.needsShrine) {
       g.hints.show("note.ritualNeedsShrine", 7);
       return;
@@ -712,7 +719,12 @@ export class FinalRitual {
       return;
     }
     // Start facing the burner. The 100-degree limit is measured horizontally toward it.
-    if (Math.abs(this.angle()) > 0.55 || !p.start()) return;
+    if (Math.abs(this.angle()) > 0.55) {
+      g.hints.show("note.ritualFaceBurner", 3.5);
+      return;
+    }
+    if (!p.start()) return;
+    if (!g.input.touchEnabled && !g.input.pointerLocked) void g.input.lockPointer();
     g.stopInspecting();
     g.gated.holdStill = true;
     g.threatActive = true;
@@ -747,7 +759,9 @@ export class FinalRitual {
     if (p.active) {
       // UnderHouseHunt also owns threatActive outside its area; reassert our gate each frame.
       g.threatActive = true;
-      const paused = g.cutscene || document.hidden || !g.input.pointerLocked;
+      // Pause on explicit pause/cutscene/tab-hide, not missing pointer lock (closing Sok's shrine
+      // page right beside the burner unlocks the pointer, which must never freeze the ritual).
+      const paused = g.paused || g.cutscene || document.hidden;
       const result = p.update(dt, this.angle(), paused);
       const duration = p.duration;
       const k = Math.max(0, Math.min(1, p.elapsed / duration));

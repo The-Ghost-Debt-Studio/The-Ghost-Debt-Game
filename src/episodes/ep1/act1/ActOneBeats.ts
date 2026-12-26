@@ -109,6 +109,7 @@ export class ActOneBeats {
       this.night.threatSilence = 1;
     }
     game.bus.on("interact:use", ({ id }) => this.use(id));
+    game.scene.onDisposeObservable.addOnce(() => this.note.dispose());
   }
 
   async makeSounds(): Promise<void> {
@@ -657,7 +658,7 @@ export class ActOneBeats {
   /** Stops transient phone/cutscene audio and re-syncs Act I/II world state on checkpoint retry. */
   resetForRetry(): void {
     const game = this.game;
-    this.note.close();
+    this.note.close(true);
     this.bell.stop();
     this.lateCall.stop();
     this.line?.stop();
@@ -671,7 +672,7 @@ export class ActOneBeats {
     this.gustPlayed = false;
     this.nextStep = 0;
     this.lateCallIn = -1;
-    this.wantBell = false;
+    this.wantBell = this.started && !this.arrival.called;
     this.entries.length = 0;
     this.progress.restore();
 
@@ -689,13 +690,19 @@ export class ActOneBeats {
       flame.visibility = actTwo ? 0 : 1;
     }
     this.night.threatSilence = actTwo ? 1 : 0;
+    game.interaction.remove("interact_door_sok");
     if (actTwo) {
       this.sok.open(true);
-      game.interaction.remove("interact_door_sok");
+    } else {
+      this.sok.close();
+      game.interaction.add("interact_door_sok", this.sok.marker.node);
     }
+    game.interaction.remove("interact_shed_door");
     if (game.flags.get("ep1.shed.opened", false)) {
       this.shed.open(true);
-      game.interaction.remove("interact_shed_door");
+    } else {
+      this.shed.close();
+      game.interaction.add("interact_shed_door", this.shed.marker.node);
     }
     for (const id of ["interact_land_deed", "interact_kanha_photo"]) {
       const marker = this.area.level.interactables.find((m) => m.name === id);

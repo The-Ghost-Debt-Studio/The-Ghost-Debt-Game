@@ -486,15 +486,41 @@ export class VillageHorrorDirector {
     return flags.get("ep1.vigil.started", false) && !flags.get("ep1.act2.started", false);
   }
 
-  /** The seal is broken: whoever is out is gone at once, and no one comes again. */
-  layToRest(): void {
-    this.over = true;
+  /** Cancels in-flight scares without ending the director for the rest of the night. */
+  cancelTransient(): void {
+    this.neakTaDue = 0;
+    this.showing = null;
     this.shops.cancel();
     this.neakTaSeat.cancel();
     this.neakTaSeat.giveBack();
     this.neakTaShout.cancel();
     this.sightings.cancel();
     this.vigilWrong.dropShadow();
+  }
+
+  /** Re-syncs every haunt sub-director after an in-place checkpoint rollback while staying active. */
+  resetForRetry(): void {
+    this.cancelTransient();
+    this.over = this.game.flags.get("ep1.seal1.broken", false);
+    this.free = 0;
+    this.houseTime = 0;
+    this.vigilTime = 0;
+    this.lastSighting = -Infinity;
+    this.lastDetail = -Infinity;
+    this.lastIndoorScare = -Infinity;
+    this.lastIndoorDetail = -Infinity;
+    this.lastStir = -Infinity;
+    this.tried.clear();
+    this.misses.clear();
+    this.shops.resetForRetry();
+    this.poltergeist.resetForRetry();
+    this.vigilWrong.resetForRetry();
+  }
+
+  /** The seal is broken: whoever is out is gone at once, and no one comes again. */
+  layToRest(): void {
+    this.over = true;
+    this.cancelTransient();
   }
 
   /** Dawn: nothing more tonight. */

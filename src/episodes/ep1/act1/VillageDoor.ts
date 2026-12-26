@@ -1,8 +1,19 @@
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
+import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
+import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import type { Scene } from "@babylonjs/core/scene";
-import type { LevelMarker } from "@/core/levelBuilder";
+import { orientedBox, type LevelMarker } from "@/core/levelBuilder";
+import type { Surface } from "@/core/physics";
 import { meshesOf } from "@/systems/interaction/Interaction";
+
+interface DoorColliderSpec {
+  center: Vector3;
+  rotation: Quaternion;
+  extents: Vector3;
+  surface: Surface;
+}
 
 /**
  * A door leaf that swings into its room. A leaf in a north-south wall turns about its
@@ -13,6 +24,7 @@ import { meshesOf } from "@/systems/interaction/Interaction";
  */
 export class VillageDoor {
   private readonly hinge: TransformNode;
+  private readonly colliderSpec: DoorColliderSpec | null;
   private opened = false;
 
   constructor(
@@ -39,6 +51,30 @@ export class VillageDoor {
     else this.hinge.position.set((min.x + max.x) / 2, min.y, otherJamb ? min.z : max.z);
     // Imported glTF nodes inherit a mirror: preserve their world pose on reparenting.
     marker.node.setParent(this.hinge, true);
+
+    // Snapshot the static door collider box so checkpoint rollbacks can close & relock cleanly.
+    const anchor = scene.getTransformNodeByName(`${collider}_body`);
+    const surface = (anchor?.metadata as { surface?: Surface } | null)?.surface ?? "teak";
+    const colMesh = scene.getMeshByName(collider);
+    if (colMesh) {
+      colMesh.computeWorldMatrix(true);
+      const { minimum, maximum } = colMesh.getBoundingInfo().boundingBox;
+      const [center, rotation, extents] = orientedBox(minimum, maximum, colMesh.getWorldMatrix());
+      this.colliderSpec = { center, rotation, extents, surface };
+    } else if (Number.isFinite(min.x) && Number.isFinite(max.x)) {
+      this.colliderSpec = {
+        center: Vector3.Center(min, max),
+        rotation: Quaternion.Identity(),
+        extents: new Vector3(
+          Math.max(0.14, max.x - min.x),
+          Math.max(0.2, max.y - min.y),
+          Math.max(0.14, max.z - min.z),
+        ),
+        surface,
+      };
+    } else {
+      this.colliderSpec = null;
+    }
   }
 
   open(immediate = false): void {
@@ -51,6 +87,27 @@ export class VillageDoor {
     anchor?.dispose();
     this.scene.getMeshByName(this.padlock)?.setEnabled(false);
     if (immediate) this.hinge.rotation.y = this.swing * Math.PI * 0.47;
+  }
+
+  /** Closes the leaf, restores its padlock, and rebuilds its static collider on rollback. */
+  close(): void {
+    this.opened = false;
+    this.hinge.rotation.y = 0;
+    this.scene.getMeshByName(this.padlock)?.setEnabled(true);
+    const bodyName = `${this.collider}_body`;
+    if (
+      !this.scene.getTransformNodeByName(bodyName) &&
+      this.scene.getPhysicsEngine() &&
+      this.colliderSpec
+    ) {
+      const { center, rotation, extents, surface } = this.colliderSpec;
+      const anchor = new TransformNode(bodyName, this.scene);
+      anchor.metadata = { surface };
+      const body = new PhysicsBody(anchor, PhysicsMotionType.STATIC, false, this.scene);
+      const shape = new PhysicsShapeBox(center, rotation, extents, this.scene);
+      shape.material = { friction: 0.8 };
+      body.shape = shape;
+    }
   }
 
   update(dt: number): void {

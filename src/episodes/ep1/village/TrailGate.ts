@@ -73,6 +73,7 @@ export class TrailGate {
   private met = -1;
   /** They have said that the straw figure was not there before. */
   private remarked = false;
+  private vanishTimer: ReturnType<typeof setTimeout> | null = null;
   private shown = true;
 
   constructor(
@@ -114,6 +115,12 @@ export class TrailGate {
     });
     this.passerPresence = new ShrineGirlPresence(game.scene, model.passer, "passer");
     this.setDown(this.model.follower);
+    game.scene.onDisposeObservable.addOnce(() => {
+      if (this.vanishTimer !== null) {
+        clearTimeout(this.vanishTimer);
+        this.vanishTimer = null;
+      }
+    });
   }
 
   /** Somebody stands beyond the gate: no other scare should start. */
@@ -359,6 +366,10 @@ export class TrailGate {
   /** Re-syncs the bamboo gate, knots, hurdle collider, and straw follower after checkpoint retry. */
   resetForRetry(): void {
     const { game } = this;
+    if (this.vanishTimer !== null) {
+      clearTimeout(this.vanishTimer);
+      this.vanishTimer = null;
+    }
     this.falling.length = 0;
     this.pushed = -1;
     this.met = -1;
@@ -442,7 +453,11 @@ export class TrailGate {
       this.say("E1-F04-STRAW", { yieldIfActive: true, delaySeconds: 0.9 });
     } else if (cue === "vanish") {
       this.gutter(lights, 0.45);
-      setTimeout(() => follower.root.setEnabled(false), 120);
+      if (this.vanishTimer !== null) clearTimeout(this.vanishTimer);
+      this.vanishTimer = setTimeout(() => {
+        this.vanishTimer = null;
+        if (!this.game.scene.isDisposed && this.straw.gone) follower.root.setEnabled(false);
+      }, 120);
     } else if (cue === "slip") follower.root.setEnabled(false);
   }
 

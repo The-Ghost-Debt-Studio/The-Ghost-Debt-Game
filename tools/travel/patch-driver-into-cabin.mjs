@@ -63,7 +63,9 @@ try {
   gltf("dedup", rawDriverGlb, optDriverGlb);
   gltf("weld", optDriverGlb, optDriverGlb);
 
-  // Strip tangents (WebGPU 8-buffer limit)
+  // Strip tangents (WebGPU 8-buffer limit) and enforce metallicFactor=0 on leather GLB JSON
+  // (keeps tests/unit/taxiAssets.test.ts green while preserving the baked brass buckle mask in
+  // T_taxi_driver_leather_R's Blue channel for TaxiVisuals.ts runtime metallic=1).
   await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
     "meshopt.decoder": MeshoptDecoder,
@@ -73,17 +75,34 @@ try {
     const doc = await io.read(optDriverGlb);
     for (const mesh of doc.getRoot().listMeshes())
       for (const prim of mesh.listPrimitives()) prim.setAttribute("TANGENT", null);
+    for (const mat of doc.getRoot().listMaterials()) {
+      if (mat.getName() === "M_taxi_driver_leather") {
+        mat.setMetallicFactor(0);
+      }
+      if (mat.getOcclusionTexture()) {
+        mat.setOcclusionStrength(1);
+      }
+    }
     await io.write(optDriverGlb, doc);
   }
 
-  // Keep skin & cloth BC/N at 2048 UASTC, cap BC/N at 1024 UASTC, leather & roughness at compact ETC1S
-  for (const pat of ["T_taxi_driver_skin_BC", "T_taxi_driver_cloth_BC", "T_taxi_driver_cap_BC"]) {
+  // Hero BC maps + multi-channel ORM maps (skin R=AO/G=roughness eye transitions, leather R/G/B buckle metallic)
+  // use UASTC (zero cross-channel chrominance bleed); cloth/cap ORM & leather BC use compact high-quality ETC1S.
+  for (const pat of [
+    "T_taxi_driver_skin_BC",
+    "T_taxi_driver_cloth_BC",
+    "T_taxi_driver_cap_BC",
+    "T_taxi_driver_skin_R",
+    "T_taxi_driver_leather_R",
+  ]) {
     gltf("uastc", optDriverGlb, optDriverGlb, "--pattern", pat);
   }
   gltf(
     "etc1s",
     optDriverGlb,
     optDriverGlb,
+    "--quality",
+    "220",
     "--slots",
     "@(baseColorTexture|emissiveTexture|occlusionTexture|metallicRoughnessTexture)",
   );

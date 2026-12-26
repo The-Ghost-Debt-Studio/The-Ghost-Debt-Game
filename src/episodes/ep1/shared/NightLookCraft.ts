@@ -12,6 +12,8 @@ import { seededRandom } from "@/audio/synth";
 
 const SKIP_CRAFT =
   /(^M_flame$|_bulb|_fluoro|_crt|_glow$|_emissive|sky_dome|white_ghost|preay|krasue|fog|rain_streak|mist|^M_old_shrine_|^M_shrine_rite_|^M_ting_mong_)/i;
+/** Bespoke hero taxi driver materials styled directly in TaxiVisuals.ts; never clobber their tuned PBR. */
+const TAXI_DRIVER_HERO_MAT = /^M_taxi_driver_(skin|cloth|cap|leather|eye)$/;
 const FOLIAGE_MAT =
   /^(M_(banana|palm|tree_leaves|bamboo|grass|forest_|coconut|wet_bark|flora_|paddy_|ep1_flora_|taxi_rice)|shrub_|fern_|pachira_|grass_medium|moss_01|island_tree|banana_leef)/i;
 const METAL_MAT =
@@ -245,6 +247,7 @@ export function upgradeTextureAnisotropy(scene: Scene, desiredLevel = 8): number
     bumpAniso(mat.metallicTexture);
     bumpAniso(mat.ambientTexture);
     bumpAniso(mat.microSurfaceTexture);
+    bumpAniso(mat.detailMap.texture);
   }
   return upgraded;
 }
@@ -416,13 +419,23 @@ export function enhanceTaxiMaterials(scene: Scene, anisoLevel = 8): number {
   for (const mat of scene.materials) {
     if (!(mat instanceof PBRMaterial)) continue;
     const n = mat.name;
-    if (SKIP_CRAFT.test(n) || FOLIAGE_MAT.test(n) || /taxi_window_glass|rain_glass/i.test(n)) {
+    if (
+      SKIP_CRAFT.test(n) ||
+      FOLIAGE_MAT.test(n) ||
+      TAXI_DRIVER_HERO_MAT.test(n) ||
+      /taxi_window_glass|rain_glass/i.test(n)
+    ) {
       continue;
     }
 
     if (METAL_MAT.test(n)) {
       if (!mat.metallicTexture) mat.metallic = Math.max(mat.metallic ?? 0, 0.82);
-      if (mat.roughness !== null && mat.roughness !== undefined) {
+      if (
+        mat.roughness !== null &&
+        mat.roughness !== undefined &&
+        (!mat.metallicTexture || !mat.useRoughnessFromMetallicTextureGreen) &&
+        !/^M_(cab_aged_chrome|taxi_aged_nickel)$/.test(n)
+      ) {
         mat.roughness = Math.min(mat.roughness, 0.34);
       }
       mat.environmentIntensity = Math.max(mat.environmentIntensity, 1.05);
@@ -432,11 +445,21 @@ export function enhanceTaxiMaterials(scene: Scene, anisoLevel = 8): number {
       applyClearCoat(mat, 0.8, 0.08);
       mat.environmentIntensity = Math.max(mat.environmentIntensity, 1.0);
       enhanced++;
-    } else if (/M_taxi_dashboard_walnut|M_taxi_bakelite|M_taxi_body_lacquer/i.test(n)) {
-      const lacquer = /lacquer|bakelite/i.test(n);
+    } else if (/M_taxi_dashboard_walnut|M_taxi_body_lacquer/i.test(n)) {
+      const lacquer = /lacquer/i.test(n);
       applyClearCoat(mat, lacquer ? 0.56 : 0.38, lacquer ? 0.16 : 0.26);
       mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.88);
       mat.directIntensity = Math.max(mat.directIntensity, 1.12);
+      enhanced++;
+    } else if (/^M_(cab|taxi)_bakelite$/i.test(n)) {
+      applyClearCoat(mat, 0.22, 0.34);
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.72);
+      mat.directIntensity = Math.max(mat.directIntensity, 1.08);
+      enhanced++;
+    } else if (/^M_cab_bakelite_matte$/i.test(n)) {
+      // Matte phenolic spokes & central horn hub stay satin-matte (never glazed clearcoat).
+      mat.environmentIntensity = Math.max(mat.environmentIntensity, 0.54);
+      mat.directIntensity = Math.max(mat.directIntensity, 1.04);
       enhanced++;
     } else if (PRINT_LABEL_MAT.test(n) || /M_cab_(meter|radio)/i.test(n)) {
       mat.directIntensity = Math.max(mat.directIntensity, 1.14);

@@ -32,20 +32,24 @@ function element<K extends keyof HTMLElementTagNameMap>(
 /** While the game is paused, story timing (subtitles, fades) holds where it is. */
 export const storyClock = { paused: false };
 
-/** Resolves after `seconds` of unpaused time. */
-const after = (seconds: number) =>
-  new Promise<void>((done) => {
-    let left = seconds * 1000;
-    let last = performance.now();
-    const tick = () => {
-      const now = performance.now();
-      if (!storyClock.paused) left -= now - last;
-      last = now;
-      if (left <= 0) done();
-      else setTimeout(tick, Math.min(left, 100));
-    };
-    setTimeout(tick, Math.min(left, 100));
-  });
+/** Resolves after `seconds` of unpaused story time. */
+export const waitStory = (seconds: number): Promise<void> =>
+  seconds <= 0
+    ? Promise.resolve()
+    : new Promise<void>((done) => {
+        let left = seconds * 1000;
+        let last = performance.now();
+        const tick = () => {
+          const now = performance.now();
+          if (!storyClock.paused) left -= now - last;
+          last = now;
+          if (left <= 0) done();
+          else setTimeout(tick, Math.min(left, 100));
+        };
+        setTimeout(tick, Math.min(left, 100));
+      });
+
+const after = waitStory;
 
 /**
  * Control hints with shared type and keycaps that fade: shown the first time an action
