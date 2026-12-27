@@ -22,10 +22,14 @@ interface DoorColliderSpec {
  * north of an east-west one (Sok's study, the tool shed), 1 for the other side.
  * `otherJamb` hangs the leaf off its north or east jamb instead.
  */
+const FULL_OPEN = Math.PI * 0.47;
+
 export class VillageDoor {
   private readonly hinge: TransformNode;
   private readonly colliderSpec: DoorColliderSpec | null;
   private opened = false;
+  private targetAngle = FULL_OPEN;
+  private swingSpeed = 0.7;
 
   constructor(
     private readonly scene: Scene,
@@ -77,21 +81,48 @@ export class VillageDoor {
     }
   }
 
+  /** True while the leaf has been eased partly shut (still non-colliding, never traps Sora). */
+  get isAjar(): boolean {
+    return this.opened && this.targetAngle < FULL_OPEN * 0.9;
+  }
+
   open(immediate = false): void {
     if (this.opened) return;
     this.opened = true;
+    this.targetAngle = FULL_OPEN;
+    this.swingSpeed = 0.7;
     const anchor = this.scene.getTransformNodeByName(`${this.collider}_body`);
     const shape = anchor?.physicsBody?.shape;
     anchor?.physicsBody?.dispose();
     shape?.dispose();
     anchor?.dispose();
     this.scene.getMeshByName(this.padlock)?.setEnabled(false);
-    if (immediate) this.hinge.rotation.y = this.swing * Math.PI * 0.47;
+    if (immediate) this.hinge.rotation.y = this.swing * FULL_OPEN;
+  }
+
+  /**
+   * Slowly groans an already-opened leaf part-way shut (e.g. behind Sora in the tool shed).
+   * Never restores the static collider or padlock, so it can never trap the player.
+   */
+  creakAjar(fraction = 0.44, speed = 0.28): void {
+    if (!this.opened) return;
+    const f = Math.max(0.25, Math.min(0.85, fraction));
+    this.targetAngle = FULL_OPEN * f;
+    this.swingSpeed = Math.max(0.1, speed);
+  }
+
+  /** Gently swings an ajar leaf back to wide open as Sora walks through the doorway. */
+  nudgeOpen(speed = 0.95): void {
+    if (!this.opened) return;
+    this.targetAngle = FULL_OPEN;
+    this.swingSpeed = Math.max(0.2, speed);
   }
 
   /** Closes the leaf, restores its padlock, and rebuilds its static collider on rollback. */
   close(): void {
     this.opened = false;
+    this.targetAngle = FULL_OPEN;
+    this.swingSpeed = 0.7;
     this.hinge.rotation.y = 0;
     this.scene.getMeshByName(this.padlock)?.setEnabled(true);
     const bodyName = `${this.collider}_body`;
@@ -111,8 +142,17 @@ export class VillageDoor {
   }
 
   update(dt: number): void {
-    if (this.opened)
-      this.hinge.rotation.y =
-        this.swing * Math.min(Math.PI * 0.47, Math.abs(this.hinge.rotation.y) + dt * 0.7);
+    if (!this.opened) return;
+    const cur = Math.abs(this.hinge.rotation.y);
+    const diff = this.targetAngle - cur;
+    if (Math.abs(diff) < 1e-4) {
+      this.hinge.rotation.y = this.swing * this.targetAngle;
+      return;
+    }
+    // Realistic heavy-plank hinge drag: eases gently to a stop instead of snapping linearly.
+    const ease = Math.min(1, Math.max(0.24, Math.abs(diff) * 2.8));
+    const step = Math.min(Math.abs(diff), dt * this.swingSpeed * ease);
+    const next = cur + Math.sign(diff) * step;
+    this.hinge.rotation.y = this.swing * next;
   }
 }

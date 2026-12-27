@@ -1,10 +1,11 @@
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import type { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Game } from "@/core/Game";
 import type { VillageAudio } from "../audio/VillageAudio";
 import { SEAT, SEAT_REACH, SEAT_TIMES, seatMoment } from "../data/neakTa";
+import { GHOST_SHADOW_CHARCOAL, ghostDissolveCurves } from "../entities/whiteGhostLook";
 
 /** He has left his seat, and he has been given what he was owed there and come back to it. */
 const LEFT = "ep1.haunt.neakta";
@@ -30,11 +31,14 @@ export class NeakTaSeat {
   private since = -1;
   private stone: AbstractMesh | null = null;
   private stonePbr: SavedStonePbr | null = null;
+  private excludedFromPrePass = false;
 
   constructor(
     private readonly game: Game,
     private readonly audio: VillageAudio | null = null,
-  ) {}
+  ) {
+    game.scene.onDisposeObservable.addOnce(() => this.syncPrePass(false));
+  }
 
   /** The stone figure is the level's own; call once it is there. A save may find him gone. */
   bind(): void {
@@ -48,6 +52,11 @@ export class NeakTaSeat {
         mat = mat.clone("M_neakta_guardian_fade");
         this.stone.material = mat;
       }
+      // Pre-configured upfront for zero-recompile silky C2 dissolve.
+      mat.transparencyMode = null;
+      mat.needDepthPrePass = true;
+      mat.useRadianceOverAlpha = false;
+      mat.useSpecularOverAlpha = false;
       this.stonePbr = {
         material: mat,
         albedo: mat.albedoColor.clone(),
@@ -110,34 +119,43 @@ export class NeakTaSeat {
   }
 
   /**
-   * Smoothly dissolves the stone statue between solid (1) and vanished (0): switches the PBR
-   * material cleanly into depth-prepassed alpha-blend with specular/radiance suppression so there
-   * is zero pop or inside-out artifact at any point in the fade.
+   * Smoothly dissolves the stone statue between solid (1) and vanished (0) with zero runtime
+   * pipeline flips, PrePass fog exclusions, and C2 shadow-charcoal tone melt.
    */
   private fadeStone(amount: number): void {
     const stone = this.stone;
     if (!stone) return;
-    if (amount <= 0.002) {
+    const curves = ghostDissolveCurves(amount);
+    if (curves.alpha <= 0.002) {
+      this.syncPrePass(false);
       stone.visibility = 0;
       stone.setEnabled(false);
       return;
     }
     stone.setEnabled(true);
-    const solid = amount >= 1;
-    stone.visibility = solid ? 1 : Math.min(FADING, amount);
+    const solid = curves.alpha >= 1 - 1e-4;
+    this.syncPrePass(!solid);
+    stone.visibility = solid ? 1 : Math.min(FADING, curves.alpha);
     const saved = this.stonePbr;
     if (!saved) return;
     const { material, albedo, env, spec } = saved;
-    material.transparencyMode = solid
-      ? PBRMaterial.PBRMATERIAL_OPAQUE
-      : PBRMaterial.PBRMATERIAL_ALPHABLEND;
-    material.needDepthPrePass = !solid;
-    material.useRadianceOverAlpha = solid;
-    material.useSpecularOverAlpha = solid;
-    const tone = solid ? 1 : 0.25 + 0.75 * amount;
-    albedo.scaleToRef(tone, material.albedoColor);
-    material.environmentIntensity = env * tone;
-    material.specularIntensity = spec * tone;
+    Color3.LerpToRef(GHOST_SHADOW_CHARCOAL, albedo, curves.tone, material.albedoColor);
+    material.environmentIntensity = env * curves.tone;
+    material.specularIntensity = spec * curves.tone;
+  }
+
+  private syncPrePass(fading: boolean): void {
+    if (fading === this.excludedFromPrePass || !this.stonePbr) return;
+    const prePass = this.game.scene.prePassRenderer;
+    if (!prePass) return;
+    this.excludedFromPrePass = fading;
+    const excluded = prePass.excludedMaterials;
+    const idx = excluded.indexOf(this.stonePbr.material);
+    if (fading) {
+      if (idx === -1) excluded.push(this.stonePbr.material);
+    } else if (idx !== -1) {
+      excluded.splice(idx, 1);
+    }
   }
 
   private finish(): void {

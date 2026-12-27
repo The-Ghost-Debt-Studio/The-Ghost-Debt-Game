@@ -824,9 +824,10 @@ export class DeskModels {
 
   private buildPortrait(authoredFrame: boolean): void {
     const tint = "#cfc5b2";
-    const photoMat = this.mat("framed_photograph", tint, 0.76);
+    const photoMat = this.mat("framed_photograph", tint, 0.88);
     photoMat.directIntensity = 0.58;
-    photoMat.metallicF0Factor = 0.14;
+    photoMat.specularIntensity = 0.08;
+    photoMat.metallicF0Factor = 0.06;
     photoMat.albedoTexture = new Texture(
       `${import.meta.env.BASE_URL}assets/ep1/T_ep1_photo_sok_closed_BC.webp`,
       this.scene,
@@ -853,9 +854,10 @@ export class DeskModels {
 
     // Pixel-locked eyes-open photograph behind the dusty glass: crossfades seamlessly in when
     // Uncle Sok's funeral portrait wakes ("His eyes. They were closed.").
-    const awakeMat = this.mat("framed_photograph_awake", tint, 0.76);
+    const awakeMat = this.mat("framed_photograph_awake", tint, 0.88);
     awakeMat.directIntensity = 0.58;
-    awakeMat.metallicF0Factor = 0.14;
+    awakeMat.specularIntensity = 0.08;
+    awakeMat.metallicF0Factor = 0.06;
     awakeMat.albedoTexture = new Texture(
       `${import.meta.env.BASE_URL}assets/ep1/T_ep1_photo_sok_BC.webp`,
       this.scene,
@@ -990,7 +992,8 @@ export class DeskModels {
     );
 
     // Dusty antique cover glass (oa_glass_bc: corner grime, crystal-clear center over his eyes).
-    const glassMat = this.mat("portrait_cover_glass", "#6c6860", 0.09, 0.04);
+    // Low direct specular eliminates artificial white lamp hotspot glare on Uncle Sok's face.
+    const glassMat = this.mat("portrait_cover_glass", "#6c6860", 0.48, 0.0);
     const dustGlass = new Texture(
       villageBrandTextureUrl("oa_glass_bc"),
       this.scene,
@@ -1005,10 +1008,12 @@ export class DeskModels {
     glassMat.useAlphaFromAlbedoTexture = true;
     glassMat.alpha = 1;
     glassMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-    glassMat.directIntensity = 0.18;
-    glassMat.clearCoat.isEnabled = true;
-    glassMat.clearCoat.intensity = 0.88;
-    glassMat.clearCoat.roughness = 0.07;
+    glassMat.useSpecularOverAlpha = false;
+    glassMat.useRadianceOverAlpha = false;
+    glassMat.specularIntensity = 0.05;
+    glassMat.metallicF0Factor = 0.05;
+    glassMat.directIntensity = 0.06;
+    glassMat.clearCoat.isEnabled = false;
     const glass = CreatePlane(
       "sok_portrait_glass",
       { width: 0.304, height: 0.404, sideOrientation: Mesh.DOUBLESIDE },

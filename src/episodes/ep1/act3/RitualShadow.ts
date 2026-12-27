@@ -12,6 +12,7 @@ import { forestHeight } from "../data/oldForestPath";
 import { RITUAL_SHADOW_LOCAL, shrineWorld } from "../data/ritual";
 import { ritualShadow } from "../data/neakTa";
 import type { NeakTa } from "../entities/NeakTa";
+import { ghostSmootherstep } from "../entities/whiteGhostLook";
 
 /**
  * Full-height shadow plane directly before the old forest shrine's open doors and carved gable,
@@ -38,6 +39,9 @@ export class RitualShadow {
   private readonly coreMat: StandardMaterial;
   private readonly auraMat: StandardMaterial;
   private readonly eyesMat: StandardMaterial;
+  private fadeOut = -1;
+  private lastK = 0;
+  private lastTime = 0;
 
   constructor(
     scene: Scene,
@@ -96,8 +100,11 @@ export class RitualShadow {
   }
 
   /** `k` is how far through the ritual (0..1); `time` keeps him breathing and firelight quivering. */
-  update(k: number, time: number): void {
+  update(k: number, time: number, fadeScale = 1): void {
+    this.lastK = k;
+    this.lastTime = time;
     const { height, top: rawTop, dark } = ritualShadow(k);
+    const scale = Math.max(0, Math.min(1, fadeScale));
     const top = rawTop + PANE.topLift;
     const breath = 1 + 0.015 * Math.sin(time * 1.35) + 0.006 * Math.sin(time * 2.9);
     const lean = 0.02 * Math.sin(time * 0.78) * (0.25 + 0.75 * k);
@@ -112,7 +119,7 @@ export class RitualShadow {
     this.coreTex.uOffset = 0.5 - this.coreTex.uScale / 2 + (lean + flicker) / wide;
     const crown = (2 + PICTURE.foot) / PICTURE.metresHigh;
     this.coreTex.vOffset = crown - (top - PANE.bottom) / high;
-    this.coreMat.alpha = Math.min(0.95, dark * (0.94 + 2.8 * flicker));
+    this.coreMat.alpha = Math.min(0.95, dark * scale * (0.94 + 2.8 * flicker));
 
     // Synchronize the eerie eye hollows with the head umbra, revealing them gradually past k = 0.32
     this.eyesTex.uScale = this.coreTex.uScale;
@@ -120,7 +127,7 @@ export class RitualShadow {
     this.eyesTex.uOffset = this.coreTex.uOffset;
     this.eyesTex.vOffset = this.coreTex.vOffset;
     const eyeReveal = Math.max(0, Math.min(1, (k - 0.32) / 0.42));
-    this.eyesMat.alpha = eyeReveal * dark * (0.26 + 0.1 * Math.sin(time * 3.8 + 0.7));
+    this.eyesMat.alpha = eyeReveal * dark * scale * (0.26 + 0.1 * Math.sin(time * 3.8 + 0.7));
 
     // Creeping smoky penumbra that breathes and sways just behind the firelight
     const auraHigh = high * (1.045 + 0.016 * Math.sin(time * 1.9));
@@ -130,10 +137,34 @@ export class RitualShadow {
     this.auraTex.vScale = (PANE.height * 1.04) / auraHigh;
     this.auraTex.uOffset = 0.5 - this.auraTex.uScale / 2 + (lean * 1.35 + auraFlicker) / auraWide;
     this.auraTex.vOffset = crown - (top + 0.03 * Math.sin(time * 1.6) - PANE.bottom) / auraHigh;
-    this.auraMat.alpha = Math.min(0.76, dark * 0.72 * (0.88 + 0.12 * Math.sin(time * 5.9)));
+    this.auraMat.alpha = Math.min(0.76, dark * scale * 0.72 * (0.88 + 0.12 * Math.sin(time * 5.9)));
+  }
+
+  /** Smoothly dissolves the looming shadow off the shrine doors like dying fire-smoke (0.8 s). */
+  dismiss(): void {
+    if (!this.mesh.isEnabled() || this.fadeOut >= 0) return;
+    this.fadeOut = 0;
+  }
+
+  /** True while smoothly dissolving after a ritual ends or aborts. */
+  get dismissing(): boolean {
+    return this.fadeOut >= 0;
+  }
+
+  stepDismiss(dt: number): void {
+    if (this.fadeOut < 0) return;
+    this.fadeOut += dt;
+    const span = 0.8;
+    const scale = 1 - ghostSmootherstep(this.fadeOut / span);
+    this.update(this.lastK, this.lastTime + dt, scale);
+    if (this.fadeOut >= span) {
+      this.fadeOut = -1;
+      this.setEnabled(false);
+    }
   }
 
   setEnabled(on: boolean): void {
+    if (on) this.fadeOut = -1;
     this.mesh.setEnabled(on);
     this.auraMesh.setEnabled(on);
     this.eyesMesh.setEnabled(on);

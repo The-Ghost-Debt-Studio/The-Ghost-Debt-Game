@@ -71,7 +71,12 @@ import {
   taxiSpiritAt,
   taxiSwerve,
 } from "./taxiApparitions";
-import { wearWhiteGhostLook } from "../entities/whiteGhostLook";
+import {
+  GHOST_SHADOW_CHARCOAL,
+  ghostDissolveCurves,
+  ghostShadowMistTexture,
+  wearWhiteGhostLook,
+} from "../entities/whiteGhostLook";
 import { taxiAnxietyLevel } from "./TaxiSoundscape";
 import { TaxiMist } from "./TaxiMist";
 import { foliageKind } from "@/render/FoliageWind";
@@ -783,6 +788,17 @@ export class TaxiVisuals {
   private wheelAngle = 0;
   /** The white-dress woman of the studio on the road (white_ghost.glb), on motion capture. */
   private readonly spirit: MocapFigure;
+  private readonly spiritTracked: {
+    readonly material: PBRMaterial;
+    readonly isHair: boolean;
+    readonly baseAlbedo: Color3;
+    readonly baseClearCoat: number;
+  }[] = [];
+  private readonly spiritMistMat: PBRMaterial;
+  private readonly spiritMistPlanes: Mesh[] = [];
+  private spiritBodyExcluded = false;
+  private spiritHairExcluded = false;
+  private spiritWarmFrame = 0;
   /** Frames left to draw it out of sight below the road, so it compiles before it is needed. */
   private spiritWarm = 4;
   /**
@@ -1666,6 +1682,41 @@ export class TaxiVisuals {
     // Shown once, behind the black of the opening, so its shaders are compiled before it is needed.
     this.spirit.pose("stand", 0);
     this.spirit.root.position.set(0, -50, 0);
+
+    const spiritMistTex = ghostShadowMistTexture(scene);
+    this.spiritMistMat = new PBRMaterial("M_taxi_spirit_shadow_mist", scene);
+    this.spiritMistMat.unlit = true;
+    this.spiritMistMat.albedoColor = Color3.Black();
+    this.spiritMistMat.emissiveTexture = spiritMistTex;
+    this.spiritMistMat.opacityTexture = spiritMistTex;
+    this.spiritMistMat.emissiveColor = new Color3(0.045, 0.055, 0.068);
+    this.spiritMistMat.alpha = 0;
+    this.spiritMistMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    this.spiritMistMat.alphaMode = Constants.ALPHA_COMBINE;
+    this.spiritMistMat.disableDepthWrite = true;
+    this.spiritMistMat.backFaceCulling = false;
+    for (const [idx, s] of (
+      [
+        { y: 0.45, w: 1.35, h: 1.15, zOff: -0.05 },
+        { y: 1.0, w: 1.18, h: 1.24, zOff: 0.05 },
+      ] as const
+    ).entries()) {
+      const plane = CreatePlane(
+        `taxi_spirit_shadow_mist_${idx}`,
+        { width: s.w, height: s.h },
+        scene,
+      );
+      plane.billboardMode = Mesh.BILLBOARDMODE_Y;
+      plane.parent = this.spirit.root;
+      plane.position.set(0, s.y, s.zOff);
+      plane.material = this.spiritMistMat;
+      plane.alphaIndex = 20;
+      plane.isPickable = false;
+      plane.receiveShadows = false;
+      plane.setEnabled(false);
+      this.spiritMistPlanes.push(plane);
+    }
+
     this.tallGrass = new TaxiTallGrass(scene, route, game.wind, budget, grassClump);
     this.mist = new TaxiMist(
       game,
@@ -1741,15 +1792,30 @@ export class TaxiVisuals {
           : budget.maxLightsRoad;
       }
     // Keep clean simultaneous-light headroom and deeply matte hair/cloth shading on the ghost figure.
-    for (const mesh of this.spirit.meshes)
+    const seenSpiritMat = new Set<PBRMaterial>();
+    for (const mesh of this.spirit.meshes) {
       if (mesh.material instanceof PBRMaterial) {
-        mesh.material.maxSimultaneousLights = 8;
-        mesh.material.roughness = 0.96;
-        mesh.material.specularIntensity = 0.02;
-        mesh.material.environmentIntensity = 0.16;
+        const mat = mesh.material;
+        const isHair = mat.name.includes("hair");
+        const isFace = mat.name.includes("face");
+        mesh.alphaIndex = isHair ? 16 : isFace ? 12 : 10;
+        mat.maxSimultaneousLights = 8;
+        mat.roughness = 0.96;
+        mat.specularIntensity = 0.02;
+        mat.environmentIntensity = 0.16;
         // Prevents close 2400-intensity twin headlamps & lightning from turning her white dress into HDR bloom.
-        mesh.material.directIntensity = 0.28;
+        mat.directIntensity = 0.28;
+        if (!seenSpiritMat.has(mat)) {
+          seenSpiritMat.add(mat);
+          this.spiritTracked.push({
+            material: mat,
+            isHair,
+            baseAlbedo: mat.albedoColor.clone(),
+            baseClearCoat: mat.clearCoat.isEnabled ? mat.clearCoat.intensity : 0,
+          });
+        }
       }
+    }
     // Freeze world matrices on static cabin & Khmer prop meshes (checking ancestors instead of
     // `!mesh.parent`, since glTF meshes sit under `__root__` and props under `taxi_khmer_props_root`).
     const dynamicCabin =
@@ -2302,16 +2368,18 @@ export class TaxiVisuals {
 
   /**
    * The Preay where the ride clock puts it, on the frame of its motion capture the clock
-   * gives, its head turning to keep Sora in view. Between the flickers that show it, it is
-   * switched off: it is somewhere in the dark, and only the sound says where.
+   * gives, its head turning to keep Sora in view. Condenses and dissolves smoothly through
+   * monsoon shadow-mist with zero 1-frame road pops or GPU shader recompiles.
    */
   private updateSpirit(t: number, flash: number): void {
     const pose = taxiSpiritAt(t),
       form = this.spirit;
+    const presence = pose && pose.visible ? pose.presence : 0;
+    const fadeEase = ghostDissolveCurves(presence).fadeEase;
     if (pose?.kind === "crossing") {
       this.spiritFill.position.set(0, 1.15, 4.8);
       this.spiritFill.range = 9.5;
-      this.spiritFill.intensity = flash * 1.25;
+      this.spiritFill.intensity = flash * 1.25 * fadeEase;
     } else if (pose?.kind === "stander") {
       // Soft headlamp + cold storm fill positioned just road-side of the standing ghost so her
       // white dress & pale staring face read unmistakably among the wet roadside trunks!
@@ -2330,21 +2398,21 @@ export class TaxiVisuals {
         this.turnScratch.z * (1 - pull),
       );
       this.spiritFill.range = 8.0;
-      this.spiritFill.intensity = 0.42 + flash * 1.55;
+      this.spiritFill.intensity = (0.42 + flash * 1.55) * fadeEase;
     } else {
       this.spiritFill.intensity = 0;
     }
     if (this.warming) {
-      form.setEnabled(true);
+      this.applySpiritPresence(Math.floor(this.spiritWarmFrame++ / 3) % 2 ? 1 : 0.5);
       return;
     }
     if (this.spiritWarm > 0 && !pose) {
       this.spiritWarm--;
-      form.setEnabled(true);
+      this.applySpiritPresence(this.spiritWarm % 2 ? 1 : 0.5);
       return;
     }
-    form.setEnabled(pose !== null && pose.visible);
-    if (!pose || !pose.visible) return;
+    this.applySpiritPresence(presence);
+    if (!pose || !pose.visible || presence <= 0.002) return;
     form.root.position.set(pose.x, pose.y, pose.z);
     form.root.rotation.set(0, pose.heading, 0);
     form.pose(pose.clip, pose.clipTime, true);
@@ -2365,6 +2433,75 @@ export class TaxiVisuals {
     form.lookAt(this.game.camera.globalPosition, pose.look);
     // Held dead still (a fixed clock), or breathing and swaying where she stands.
     form.distortHorror({ hunch: pose.hunch, neckRoll: pose.neckRoll, time: pose.alive ?? 0 });
+  }
+
+  private applySpiritPresence(value: number): void {
+    const curves = ghostDissolveCurves(value);
+    const showBody = curves.alpha > 0.002;
+    const showMist = curves.mist > 0.002;
+    const shouldEnable = showBody || showMist;
+    const solid = curves.alpha >= 1 - 1e-4;
+
+    this.syncSpiritPrePass(showBody && !solid);
+    for (const mesh of this.spirit.meshes) {
+      mesh.isVisible = showBody;
+      mesh.visibility = solid ? 1 : curves.alpha;
+    }
+    for (const tracked of this.spiritTracked) {
+      Color3.LerpToRef(
+        GHOST_SHADOW_CHARCOAL,
+        tracked.baseAlbedo,
+        curves.tone,
+        tracked.material.albedoColor,
+      );
+      if (tracked.baseClearCoat > 0) {
+        tracked.material.clearCoat.intensity = tracked.baseClearCoat * curves.coatScale;
+      }
+    }
+    this.spiritMistMat.alpha = showMist ? curves.mist * 0.34 : 0;
+    for (const plane of this.spiritMistPlanes) {
+      if (plane.isEnabled() !== showMist) plane.setEnabled(showMist);
+      if (showMist) {
+        const grow = 0.94 + 0.32 * (1 - curves.mist * 0.4);
+        plane.scaling.set(grow, grow, 1);
+      }
+    }
+    this.spirit.setEnabled(shouldEnable);
+  }
+
+  private syncSpiritPrePass(fading: boolean): void {
+    const prePass = this.game.scene.prePassRenderer;
+    if (!prePass) return;
+    const excluded = prePass.excludedMaterials;
+    if (!this.spiritHairExcluded) {
+      for (const tracked of this.spiritTracked) {
+        if (tracked.isHair && !excluded.includes(tracked.material)) excluded.push(tracked.material);
+      }
+      this.spiritHairExcluded = true;
+    }
+    if (fading === this.spiritBodyExcluded) return;
+    this.spiritBodyExcluded = fading;
+    for (const tracked of this.spiritTracked) {
+      if (tracked.isHair) continue;
+      const idx = excluded.indexOf(tracked.material);
+      if (fading) {
+        if (idx === -1) excluded.push(tracked.material);
+      } else if (idx !== -1) {
+        excluded.splice(idx, 1);
+      }
+    }
+  }
+
+  private clearSpiritPrePass(): void {
+    const prePass = this.game.scene.prePassRenderer;
+    if (!prePass) return;
+    const excluded = prePass.excludedMaterials;
+    for (const tracked of this.spiritTracked) {
+      const idx = excluded.indexOf(tracked.material);
+      if (idx !== -1) excluded.splice(idx, 1);
+    }
+    this.spiritBodyExcluded = false;
+    this.spiritHairExcluded = false;
   }
 
   /**
@@ -2664,7 +2801,8 @@ export class TaxiVisuals {
   /** Enable ghost behind the loading fade so its GPU pipelines compile before play. */
   setWarmupVisibility(active: boolean): void {
     this.warming = active;
-    this.spirit.setEnabled(active);
+    this.spiritWarmFrame = 0;
+    this.applySpiritPresence(active ? 1 : 0);
     if (active) {
       this.spirit.root.position.set(0, -40, 0);
       this.spirit.pose("stand", 0, true);
@@ -2689,6 +2827,9 @@ export class TaxiVisuals {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.clearSpiritPrePass();
+    for (const plane of this.spiritMistPlanes) plane.dispose();
+    this.spiritMistMat.dispose();
     const scene = this.game.scene;
     const idx = scene.customRenderTargets.indexOf(this.mirror);
     if (idx >= 0) scene.customRenderTargets.splice(idx, 1);

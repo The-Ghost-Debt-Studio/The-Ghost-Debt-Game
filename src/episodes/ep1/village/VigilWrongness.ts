@@ -26,6 +26,7 @@ import { seededRandom } from "@/audio/synth";
 import type { VillageLights } from "../act1/VillageLights";
 import { wisp } from "../act1/FuneralRoom";
 import { villageBrandTextureUrl, type VillageBrandId } from "./VillageBrandLibrary";
+import { WREATH_LEAN } from "../data/funeralProps";
 import {
   CLOTH,
   COFFIN,
@@ -45,6 +46,10 @@ const SHADOW_SIZE = { width: 1.1, height: 2.2 } as const;
 
 /** The wooden retaining cleat on the easel where Sok's picture hangs (FuneralProps.ts). */
 const PORTRAIT_TOP = new Vector3(-1.5, 1.7, -16.115);
+/** Easel face normal so skewed frame & marigold wreath stay 100% flush with the leaning wood slats. */
+const PORTRAIT_AXIS = new Vector3(0, -Math.sin(WREATH_LEAN), Math.cos(WREATH_LEAN)).normalize();
+const PORTRAIT_SKEW_BASE = 0.12;
+const PORTRAIT_SKEW_SLIP = 0.145;
 /** How strongly the lamp outside shows through the side cloth. */
 const CLOTH_GLOW = 0.36;
 /** The two vases on the monks' table: their feet, and how they tip (s, radians). */
@@ -100,6 +105,14 @@ export class VigilWrongness {
     at: Vector3,
     volume: number,
   ) => void = () => {};
+  /** Subtle dread-score sting hook wired by VillageHorrorDirector. */
+  onImpact: (kind: "drop" | "shock" | "rise", volume: number) => void = () => {};
+  /** Subtle Act II/III skew on Uncle Sok's portrait once Sora leaves upstairs and returns. */
+  private portraitSkew: Lean | null = null;
+  private portraitSkewAngle = 0;
+  private portraitSlipAt = -1;
+  private portraitNoticed = false;
+  private readonly portraitGaze = new Vector3();
   private readonly threadInv = new Matrix();
   private readonly threadP = new Vector3();
   private readonly threadL = new Vector3();
@@ -215,6 +228,13 @@ export class VigilWrongness {
     }
     const dead = this.game.flags.get("ep1.haunt.speakers", false);
     if (dead) this.setBulb(POWER.level);
+    if (
+      this.game.flags.get("ep1.haunt.portraitSkew", false) &&
+      !this.game.flags.get("ep1.seal1.broken", false)
+    ) {
+      this.applyPortraitSkew(PORTRAIT_SKEW_SLIP);
+      this.portraitNoticed = true;
+    }
   }
 
   /** The loudspeakers are dead for the night with the power. */
@@ -246,6 +266,7 @@ export class VigilWrongness {
     this.stepThread(t);
     this.stepCup(t);
     this.stepLeaning(t);
+    this.stepPortraitSkew(dt, sora);
     if (this.cushionAt >= 0) {
       const risen = cushionRise(t - this.cushionAt);
       this.dentCushion(1 - risen);
@@ -300,6 +321,7 @@ export class VigilWrongness {
       this.sound("doorPound", COFFIN, 0.9);
       this.swingPortrait(t);
       this.lights.flickerBurst(0.4);
+      this.onImpact("drop", 0.4);
     }
     mesh.getWorldMatrix().invertToRef(this.threadInv);
     const inv = this.threadInv;
@@ -341,8 +363,8 @@ export class VigilWrongness {
     this.cupTicks = 0;
   }
 
-  /** Let go, the thread's stakes jolt the wreath: Sok's picture swings on its stand till it is still. */
-  private swingPortrait(t: number): void {
+  /** Resolves Sok's easel portrait and funeral wreath nodes cleanly without nested duplicates. */
+  private portraitNodes() {
     const scene = this.game.scene;
     const nodes = [
       "sok_animated_portrait",
@@ -354,13 +376,92 @@ export class VigilWrongness {
     ]
       .map((name) => scene.getTransformNodeByName(name) ?? scene.getMeshByName(name))
       .filter((node) => !!node);
-    const own = nodes.filter(
+    return nodes.filter(
       (node) => !nodes.some((other) => other !== node && node.isDescendantOf(other)),
     );
+  }
+
+  /** Silently tilts Uncle Sok's portrait askew along the leaning easel plane. */
+  private applyPortraitSkew(angle = PORTRAIT_SKEW_BASE): void {
+    if (this.leaning) return;
+    if (!this.portraitSkew) {
+      const own = this.portraitNodes();
+      if (!own.length) return;
+      this.portraitSkew = new Lean(own, PORTRAIT_TOP, PORTRAIT_AXIS);
+    }
+    this.portraitSkewAngle = angle;
+    this.portraitSkew.turn(angle);
+  }
+
+  /**
+   * Subtle zero-ghost micro-haunt: once Act II starts and Sora goes upstairs out of sight,
+   * Sok's portrait shifts askew along its easel plane; when she later walks back downstairs
+   * and locks eyes on it, the crooked frame slips one tiny creaking fraction further with a
+   * dry wooden easel knock and damped settle wobble.
+   */
+  private stepPortraitSkew(dt: number, sora: Vector3): void {
+    const flags = this.game.flags;
+    if (flags.get("ep1.seal1.broken", false)) return;
+    if (!flags.get("ep1.haunt.portraitSkew", false)) {
+      if (flags.get("ep1.act2.started", false) && sora.y > 1.8 && !this.leaning) {
+        flags.set("ep1.haunt.portraitSkew", true);
+        this.portraitNoticed = false;
+        this.portraitSlipAt = -1;
+        this.applyPortraitSkew(PORTRAIT_SKEW_BASE);
+      }
+      return;
+    }
+    if (this.leaning) return;
+    const restAngle = this.portraitNoticed ? PORTRAIT_SKEW_SLIP : PORTRAIT_SKEW_BASE;
+    if (!this.portraitSkew) {
+      // Smoothly ease back into the skew after a thread-pull swing instead of popping in 1 frame.
+      this.applyPortraitSkew(0);
+    }
+    if (this.portraitSlipAt >= 0 && this.portraitSkew) {
+      const since = this.time - this.portraitSlipAt;
+      if (since < 0.9) {
+        const settle =
+          PORTRAIT_SKEW_BASE +
+          (PORTRAIT_SKEW_SLIP - PORTRAIT_SKEW_BASE) * easeBetween(0, 0.24, since) +
+          0.011 * Math.exp(-since * 5.8) * Math.sin(since * 22);
+        this.portraitSkewAngle = settle;
+        this.portraitSkew.turn(settle);
+      } else {
+        this.portraitSlipAt = -1;
+        this.portraitSkewAngle = PORTRAIT_SKEW_SLIP;
+        this.portraitSkew.turn(PORTRAIT_SKEW_SLIP);
+      }
+    } else if (this.portraitSkew && Math.abs(this.portraitSkewAngle - restAngle) > 0.001) {
+      this.portraitSkewAngle += (restAngle - this.portraitSkewAngle) * Math.min(1, dt * 3.5);
+      this.portraitSkew.turn(this.portraitSkewAngle);
+    }
+    if (this.portraitNoticed || !this.portraitSkew || sora.y > 1.2) return;
+    const dist = Math.hypot(sora.x - PORTRAIT_TOP.x, sora.z - PORTRAIT_TOP.z);
+    if (dist > 4.6 || dist < 0.8) return;
+    this.game.camera.getDirectionToRef(Vector3.Forward(), this.portraitGaze);
+    const dx = PORTRAIT_TOP.x - sora.x;
+    const dz = PORTRAIT_TOP.z - sora.z;
+    const flatFwd = Math.hypot(this.portraitGaze.x, this.portraitGaze.z) || 1;
+    const dot = (dx * this.portraitGaze.x + dz * this.portraitGaze.z) / (dist * flatFwd);
+    if (dot > 0.78) {
+      this.portraitNoticed = true;
+      this.portraitSlipAt = this.time;
+      this.sound("panelTap", PORTRAIT_TOP, 0.44);
+      this.onImpact("drop", 0.24);
+    }
+  }
+
+  /** Let go, the thread's stakes jolt the wreath: Sok's picture swings on its stand till it is still. */
+  private swingPortrait(t: number): void {
+    this.portraitSkew?.rest();
+    this.portraitSkew = null;
+    this.portraitSkewAngle = 0;
+    this.portraitSlipAt = -1;
+    const own = this.portraitNodes();
     this.leaning?.lean.rest();
     const taps = [0.63, 1.26, 1.89, 2.51];
     this.leaning = {
-      lean: new Lean(own, PORTRAIT_TOP, Vector3.Forward()),
+      lean: new Lean(own, PORTRAIT_TOP, PORTRAIT_AXIS),
       start: t,
       seconds: 5,
       angle: (s) => 0.3 * Math.sin(s * 5) * Math.exp(-s * 0.75) * easeBetween(5, 3.6, s),
@@ -407,7 +508,10 @@ export class VigilWrongness {
       step: (s) => {
         if (s < back + thuds * 0.286 || thuds > 1) return;
         this.sound(thuds ? "panelTap" : "doorPound", MONKS.cup, thuds ? 0.78 : 0.88);
-        if (!thuds) this.lights.flickerBurst(0.45);
+        if (!thuds) {
+          this.lights.flickerBurst(0.45);
+          this.onImpact("drop", 0.36);
+        }
         thuds++;
       },
     };
@@ -630,6 +734,7 @@ export class VigilWrongness {
     if (this.shadowAt >= 0) return;
     this.shadowAt = this.time;
     this.shadowRetreat = -1;
+    this.onImpact("rise", 0.44);
   }
 
   /** One of the vigil's smaller things is going on. */
@@ -1237,6 +1342,7 @@ export class VigilWrongness {
     if (this.powerAt >= 0) return;
     this.powerAt = this.time;
     this.sound("powerCut", SPEAKERS, 0.56);
+    this.onImpact("drop", 0.46);
   }
 
   private stepPower(t: number): void {
@@ -1270,6 +1376,16 @@ export class VigilWrongness {
     this.dropShadow();
     this.leaning?.lean.rest();
     this.leaning = null;
+    this.portraitSkew?.rest();
+    this.portraitSkew = null;
+    this.portraitNoticed = false;
+    if (
+      this.game.flags.get("ep1.haunt.portraitSkew", false) &&
+      !this.game.flags.get("ep1.seal1.broken", false)
+    ) {
+      this.applyPortraitSkew(PORTRAIT_SKEW_SLIP);
+      this.portraitNoticed = true;
+    }
     this.threadAt = -1;
     this.threadLoose = false;
     if (this.threadMesh && this.threadBase) {
@@ -1291,6 +1407,8 @@ export class VigilWrongness {
   /** Away from the funeral for good (dawn). */
   stop(): void {
     this.dropShadow();
+    this.portraitSkew?.rest();
+    this.portraitSkew = null;
     this.steam.stop();
   }
 }

@@ -25,6 +25,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import type { PhysicsAggregate } from "@babylonjs/core/Physics/v2/physicsAggregate";
 import type { Game } from "@/core/Game";
+import type { DreadScore } from "@/audio/DreadScore";
 import { addStaticBox } from "@/core/physics";
 import { seededRandom } from "@/audio/synth";
 import { language, t } from "@/data/strings";
@@ -254,6 +255,8 @@ function buildChippedLateriteSlab(
  */
 export class ChanthouPuzzle {
   readonly progress: ChanthouPuzzleProgress;
+  /** Subtle dread-score stings wired by ActOne once loaded. */
+  score: DreadScore | null = null;
   private readonly root: TransformNode;
   private readonly textures: Texture[] = [];
   private readonly dynTextures: DynamicTexture[] = [];
@@ -409,6 +412,64 @@ export class ChanthouPuzzle {
     return this.activeReader !== null || this.ritualModalOpen;
   }
 
+  /** True while any Chanthou room/funeral haunt or well apparition is actively running. */
+  get active(): boolean {
+    return (
+      this.washVoicePending ||
+      this.loomClackTimer > 0 ||
+      this.loomStairGhostPending ||
+      this.loomStairGhostTimer > 0 ||
+      this.yaymeyHauntActive ||
+      this.atticHauntActive ||
+      this.wellApparitionActive ||
+      this.wellFarewellActive
+    );
+  }
+
+  /** 0–1 cold lamp-choking aura emitted by Chanthou's active room haunts. */
+  get chill(): number {
+    if (this.wellFarewellActive) return 0;
+    let c = 0;
+    if (this.apparition?.isEnabled()) {
+      const prox = this.apparition.proximityChill(this.game.camera.globalPosition);
+      c = Math.max(c, prox * Math.max(0.35, this.apparition.presence));
+    }
+    if (this.yaymeyHauntActive && this.yaymeyWindowSeenAt >= 0) c = Math.max(c, 0.52);
+    if (this.atticHauntActive) c = Math.max(c, 0.45);
+    if (this.washVoicePending || this.loomClackTimer > 0) c = Math.max(c, 0.32);
+    return Math.min(1, c);
+  }
+
+  /** 0–1 dread pressure contributed to ActOne's DreadScore during Chanthou's haunts. */
+  get dread(): number {
+    if (this.wellFarewellActive) return 0;
+    if (this.atticHauntActive) return 0.74;
+    if (this.yaymeyHauntActive && this.yaymeyWindowSeenAt >= 0) return 0.64;
+    if (this.loomStairGhostTimer > 0) return 0.56;
+    if (this.yaymeyHauntActive || this.loomStairGhostPending) return 0.38;
+    if (this.washVoicePending || this.loomClackTimer > 0) return 0.34;
+    return 0;
+  }
+
+  /** Pre-warms both solid & alpha-blended dissolve + shadow-mist pipelines for Chanthou's apparition. */
+  prepareWarm(): () => void {
+    const app = this.apparition;
+    if (!app) return () => {};
+    const { scene } = this.game;
+    const wasEnabled = app.isEnabled();
+    app.place(new Vector3(0, 2.5, -15), 0);
+    app.setWarmMode("solid");
+    let frame = 0;
+    const flip = scene.onBeforeRenderObservable.add(() => {
+      app.setWarmMode(Math.floor(frame++ / 3) % 2 ? "solid" : "fading");
+    });
+    return () => {
+      scene.onBeforeRenderObservable.remove(flip);
+      if (!wasEnabled) app.setWarmMode("hidden");
+      else app.setPresence(1, 0);
+    };
+  }
+
   /** True once the wellside memorial has been laid and Chanthou's voiced farewell cutscene has finished. */
   get preDawnApparitionDone(): boolean {
     return this.progress.appeased && !this.wellApparitionActive && !this.wellFarewellActive;
@@ -418,12 +479,13 @@ export class ChanthouPuzzle {
   stopHostileHaunts(): void {
     this.washVoicePending = false;
     this.loomClackTimer = 0;
+    this.loomStairGhostPending = false;
     this.loomStairGhostTimer = 0;
     this.yaymeyHauntActive = false;
     this.atticHauntArmed = false;
     this.atticHauntActive = false;
     if (!this.wellApparitionActive && !this.wellFarewellActive) {
-      this.apparition?.setPresence(0);
+      this.apparition?.setPresence(0, 0);
       if (this.ghostKey) this.ghostKey.intensity = 0;
       if (this.ghostRim) this.ghostRim.intensity = 0;
     }
@@ -3750,10 +3812,11 @@ export class ChanthouPuzzle {
 
   // ------------------------------------------------------------------ Live Per-Frame Haunt & Animation Loop
 
-  update(dt: number): void {
+  update(dt: number, suppressed = false): void {
     const g = this.game;
     const feet = g.player.feet;
     const postSeal = g.flags.get("ep1.seal1.broken", false);
+    const deferNew = suppressed || g.threatActive || g.hiding || g.cutscene;
     let desiredWick = 1;
 
     this.syncFuneralBundle();
@@ -3762,6 +3825,7 @@ export class ChanthouPuzzle {
     // the coffin (the user, December 2026: "just sound is okay").
     if (!this.progress.washSashTaken && !postSeal && this.funeralBundleShown) {
       const nearBundle =
+        !deferNew &&
         inFuneralRoom(feet) &&
         Math.hypot(feet.x - this.funeralPos.x, feet.z - this.funeralPos.z) < 4.5;
       const stirred = nearBundle;
@@ -3830,17 +3894,24 @@ export class ChanthouPuzzle {
         s.node.rotation.y = s.baseRotY + Math.sin(this.loomWebTime * 0.8 + s.phase) * s.amp * 0.6;
       }
     }
-    if (!postSeal && inLoomRoom && !this.loomClackPlayed && !this.progress.loomWebCleared) {
+    if (
+      !postSeal &&
+      !deferNew &&
+      inLoomRoom &&
+      !this.loomClackPlayed &&
+      !this.progress.loomWebCleared
+    ) {
       this.loomClackPlayed = true;
       this.loomClackTimer = 0.001;
       this.playFoley("loomClack", new Vector3(3.95, 3.25, -18.27), 0.96, "threat");
+      this.score?.sting("drop", 0.36);
     }
     if (this.loomClackTimer > 0) {
       this.loomClackTimer += dt;
       desiredWick = Math.min(desiredWick, 0.44);
       if (this.loomClackTimer >= 1.55) this.loomClackTimer = 0;
     }
-    if (this.loomStairGhostPending && this.apparition) {
+    if (this.loomStairGhostPending && !deferNew && this.apparition) {
       this.loomStairGhostWait += dt;
       const stairTop = new Vector3(5.38, 5.85, -18.88);
       if (!inLoomRoom && feet.y < 3.2 && this.loomStairGhostWait > 2.5) {
@@ -3851,6 +3922,7 @@ export class ChanthouPuzzle {
         this.loomStairGhostPlaced = false;
         this.loomStairStepped = false;
         g.atmosphere.scare();
+        this.score?.sting("drop", 0.44);
       }
     }
     if (this.loomStairGhostTimer > 0 && this.apparition) {
@@ -3930,6 +4002,7 @@ export class ChanthouPuzzle {
             g.atmosphere.scare();
             // Startling layered surprise sting + shutter rattle + Sora's gasp
             this.villageAudio?.playScare("jumpscare", winPos, g.camera.globalPosition);
+            this.score?.sting("shock", 0.52);
             this.playFoley("shutterKnock", winPos, 0.92, "threat");
             this.villageAudio?.play("soraGasp", g.camera.globalPosition, 0.85);
           } else if (t >= this.yaymeyWindowKnockNext) {
@@ -3972,7 +4045,7 @@ export class ChanthouPuzzle {
 
     // 5. Attic: camera-gated Rafter Stalker haunt — waits until Sora faces the attic rafters so she clearly sees her!
     const inAttic = feet.y > 4.65;
-    if (!postSeal && inAttic && this.atticHauntArmed && !this.atticHauntActive) {
+    if (!postSeal && !deferNew && inAttic && this.atticHauntArmed && !this.atticHauntActive) {
       this.atticHauntWait += dt;
       const rafterLookPoint = new Vector3(2.4, 6.2, -17.7);
       if (this.facingSpot(rafterLookPoint, 0.35) || this.atticHauntWait >= 4.0) {
@@ -3984,6 +4057,7 @@ export class ChanthouPuzzle {
           this.playFoley("collarTurn", dummyPos, 0.92, "threat");
         }
         g.atmosphere.scare();
+        this.score?.sting("rise", 0.48);
         this.beginAtticRafterHaunt();
       }
     }
@@ -4058,7 +4132,7 @@ export class ChanthouPuzzle {
     }
 
     // 6. Brick Village Well: deep shaft splashes before appeasement + Silent Appeasement Apparition
-    if (!this.progress.appeased && !postSeal) {
+    if (!this.progress.appeased && !postSeal && !deferNew) {
       const wellDist = Math.hypot(
         feet.x - CHANTHOU_SPOTS.wellMemorial[0],
         feet.z - CHANTHOU_SPOTS.wellMemorial[2],
@@ -4119,7 +4193,8 @@ export class ChanthouPuzzle {
       if (liftY > 0) {
         this.apparition.root.position.y = gPos.y + liftY;
       }
-      this.apparition.setPresence(this.wellApparitionPresence);
+      // Keep peaceful golden well farewell clear of horror shadow-mist veil (it has warm pre-dawn mist).
+      this.apparition.setPresence(this.wellApparitionPresence, 0);
       this.updateApparitionLights(
         new Vector3(gx, gPos.y + liftY, gz),
         this.wellApparitionPresence,

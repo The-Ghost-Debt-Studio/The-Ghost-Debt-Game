@@ -441,13 +441,19 @@ export class StudioScares {
         shown.push(mesh);
       }
     }
+    let warmObs: ReturnType<Scene["onBeforeRenderObservable"]["add"]> | null = null;
     if (this.ghost) {
       this.ghost.place(runtime(2.0, 3.0, FLOOR), 0);
-      this.ghost.show();
+      this.ghost.setWarmMode("solid");
+      let frame = 0;
+      warmObs = this.scene.onBeforeRenderObservable.add(() => {
+        this.ghost?.setWarmMode(Math.floor(frame++ / 3) % 2 ? "solid" : "fading");
+      });
       if (this.ghostKey) this.ghostKey.intensity = 5;
       if (this.ghostRim) this.ghostRim.intensity = 1;
     }
     return () => {
+      if (warmObs) this.scene.onBeforeRenderObservable.remove(warmObs);
       for (const mesh of shown) mesh.isVisible = false;
       this.unlightGhost();
       this.ghost?.hide();
@@ -536,8 +542,8 @@ export class StudioScares {
       twitch: 0.12,
       lungeTrail: 0,
     });
+    ghost.setPresence(0.06, eye);
     ghost.setEmissiveBoost(0.28);
-    ghost.show();
 
     this.aimGhostLightsFor(spot, eye);
     this.lights.mainsDip(0.88);
@@ -785,17 +791,20 @@ export class StudioScares {
       let rimMult: number;
       let lampMult: number;
       let emissive: number;
+      let presence = 1;
 
       if (t < flash.lungeAt) {
-        // Beat 1: cold tense eye-lock; lamp surges up, then shivers as her gaze bores into Sora.
+        // Beat 1: swift C2 emergence out of the flaring lamp dark into cold tense eye-lock.
         const k = t / Math.max(0.01, flash.lungeAt);
+        const emerge = easeBetween(0, 0.13, t);
         const shiver = Math.sin(t * 38) * 0.08 + Math.sin(t * 67) * 0.04;
         flash.currentPos.copyFrom(flash.startSpot);
+        presence = 0.06 + 0.94 * emerge;
         neckRoll = 0.28 + 0.08 * k;
         hunch = 0.14 + 0.08 * k;
         twitch = 0.1 + 0.15 * k;
-        keyMult = 0.95 + 0.18 * (1 - k) + shiver;
-        rimMult = 0.95 + shiver;
+        keyMult = (0.95 + 0.18 * (1 - k) + shiver) * (0.28 + 0.72 * emerge);
+        rimMult = (0.95 + shiver) * (0.28 + 0.72 * emerge);
         lampMult = 1.62 - 0.55 * k + shiver * 1.4;
         emissive = 0.34 + 0.14 * k;
         this.game.atmosphere.dim = 0.86;
@@ -838,13 +847,14 @@ export class StudioScares {
         twitch = 0.92;
         lungeTrail = Math.sin(Math.min(1, progress) * Math.PI);
 
-        // Cinema horror strobe: bright white-pale surge, razor-short dark blink, final hot flash before cut.
-        const strobe = lt < 0.09 ? 1.35 : lt < 0.14 ? 0.32 : 1.42;
+        // Smooth continuous horror flame-gutter dip (zero square-wave step discontinuity).
+        const gutterDip = Math.exp(-(((lt - 0.115) / 0.028) ** 2));
+        const strobe = 1.4 - 0.98 * gutterDip;
         keyMult = strobe;
         rimMult = strobe * 1.15;
         lampMult = 0.55 + 0.92 * strobe;
-        emissive = strobe > 0.8 ? 0.92 : 0.25;
-        this.game.atmosphere.dim = strobe > 0.8 ? 0.92 : 0.42;
+        emissive = 0.28 + 0.66 * (1 - gutterDip);
+        this.game.atmosphere.dim = 0.44 + 0.48 * (1 - gutterDip);
       }
 
       if (ghost) {
@@ -857,6 +867,7 @@ export class StudioScares {
           twitch,
           lungeTrail,
         });
+        ghost.setPresence(presence, eye);
         ghost.setEmissiveBoost(emissive);
       }
       this.aimGhostLightsFor(flash.currentPos, eye);
@@ -866,22 +877,42 @@ export class StudioScares {
       return;
     }
 
-    // Beat 3: hard blackout cut — she snaps out of existence instantaneously.
+    // Beat 3: visceral fast shadow-engulf dissolve into dark smoke synced with lamp snuff & sub-drop.
     if (!flash.vanished) {
       flash.vanished = true;
-      this.ghost?.hide();
-      this.unlightGhost();
       this.playLayer("subDrop", 0.72);
-      this.onLampFlare?.(0.05);
       this.game.audio?.duckAmbience(1, 0.55);
     }
     if (t < flash.hold + flash.cut) {
-      this.game.atmosphere.dim = 0.04;
-      this.onLampFlare?.(0.05);
+      const vt = Math.min(1, (t - flash.hold) / Math.max(0.06, flash.cut * 0.85));
+      const fade = 1 - easeBetween(0, 1, vt);
+      const mistBurst = Math.sin(Math.PI * vt) * 0.95;
+      if (this.ghost) {
+        if (fade > 0.005 || mistBurst > 0.005) {
+          this.ghost.animate({
+            eye,
+            time: t,
+            neckRoll: -0.58,
+            hunch: 0.52,
+            twitch: 0.92 * fade,
+            lungeTrail: 0.35 * (1 - fade),
+          });
+          this.ghost.setPresence(fade, eye, mistBurst);
+          this.ghost.setEmissiveBoost(0.45 * fade);
+        } else {
+          this.ghost.hide();
+        }
+      }
+      if (this.ghostKey) this.ghostKey.intensity = flash.keyPeak * fade * fade * 0.85;
+      if (this.ghostRim) this.ghostRim.intensity = flash.rimPeak * fade * fade * 0.85;
+      this.game.atmosphere.dim = 0.04 + 0.36 * fade;
+      this.onLampFlare?.(0.05 + 0.45 * fade);
       return;
     }
 
     // Beat 4: room exposure lifts and the hurricane lamp sputters organically back to life.
+    this.ghost?.hide();
+    this.unlightGhost();
     this.game.atmosphere.dim = 1;
     const rt = t - (flash.hold + flash.cut);
     if (rt < flash.recover) {

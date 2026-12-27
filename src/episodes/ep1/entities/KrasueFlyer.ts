@@ -16,6 +16,11 @@ import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import { loadCachedGlb, realiseInstances } from "@/core/areaLoader";
 import { krasueScreamMouth } from "@/shared/entities/krasueExpression";
 import { KrasueGlide, STRAND_STEP, Strand, type StrandSpec } from "./krasueMotion";
+import {
+  GHOST_SHADOW_CHARCOAL,
+  ghostDissolveCurves,
+  ghostShadowMistTexture,
+} from "./whiteGhostLook";
 
 const assets = new WeakMap<Scene, AssetContainer>();
 
@@ -76,10 +81,13 @@ export class KrasueFlyer {
   mouthOpen = 0;
   /** Her light on what is round her, over its usual 1: more when only the light is to be seen. */
   spill = 1;
+  private readonly scene: Scene;
   private readonly glowCore: Mesh;
   private readonly glowHalo: Mesh;
   private readonly glowCoreMat: StandardMaterial;
   private readonly glowHaloMat: StandardMaterial;
+  private readonly mistMat: PBRMaterial;
+  private readonly mistPlanes: Mesh[];
   private readonly visceraMist: ParticleSystem | null = null;
   private readonly glide = new KrasueGlide();
   private readonly chains: Chain[] = [];
@@ -94,6 +102,7 @@ export class KrasueFlyer {
   private readonly jawFrame: Quaternion;
   private readonly throat: TransformNode;
   private readonly materials: PBRMaterial[] = [];
+  private readonly baseAlbedos: Color3[] = [];
   private readonly gutOffsets: Vector3[] = [];
   private readonly forward = new Vector3(0, 0, 1);
   private readonly up = new Vector3(0, 1, 0);
@@ -104,6 +113,9 @@ export class KrasueFlyer {
   private wasEnabled = false;
   private accumulator = 0;
   private visible = 0;
+  private _presence = 0;
+  private wantVisible = false;
+  private excludedFromPrePass = false;
   private watch = 0;
   private mauled = 0;
   /** The wall it hovers at: its body never drifts nearer than the brain's point. */
@@ -126,6 +138,7 @@ export class KrasueFlyer {
   constructor(scene: Scene) {
     const asset = assets.get(scene);
     if (!asset) throw new Error("Prepare the Krasue GLB before constructing its encounter");
+    this.scene = scene;
     this.root = new TransformNode("krasue", scene);
     this.root.rotationQuaternion = Quaternion.Identity();
     asset.addAllToScene();
@@ -137,6 +150,7 @@ export class KrasueFlyer {
       mesh.isPickable = false;
       // A skinned mesh keeps its bind-pose bounds: never cull the streaming hair.
       mesh.alwaysSelectAsActiveMesh = true;
+      mesh.alphaIndex = 12;
     }
     for (const material of asset.materials) {
       if (!(material instanceof PBRMaterial)) continue;
@@ -144,7 +158,11 @@ export class KrasueFlyer {
       // on last, is the one left out (Babylon appends a light enabled later to the list).
       material.maxSimultaneousLights = 8;
       material.useAlphaFromAlbedoTexture = false;
-      material.transparencyMode = PBRMaterial.PBRMATERIAL_OPAQUE;
+      // Pre-configured upfront for zero-recompile C2 dissolve when materializing/vanishing in dark mist.
+      material.transparencyMode = null;
+      material.needDepthPrePass = true;
+      material.useRadianceOverAlpha = false;
+      material.useSpecularOverAlpha = false;
       material.enableSpecularAntiAliasing = true;
       material.emissiveIntensity = 0.3;
       // Wet rain-slicked sheen on hanging viscera and damp hair in monsoon night air
@@ -152,6 +170,7 @@ export class KrasueFlyer {
       material.clearCoat.intensity = 0.62;
       material.clearCoat.roughness = 0.14;
       this.materials.push(material);
+      this.baseAlbedos.push(material.albedoColor.clone());
     }
     const byName = new Map(asset.transformNodes.map((n) => [n.name, n]));
     const node = (name: string) => {
@@ -312,13 +331,131 @@ export class KrasueFlyer {
       this.visceraMist = drip;
     }
 
+    // Subtle dark monsoon shadow-mist veil wisps shrouding her neck & viscera while materializing/vanishing
+    const mistTex = ghostShadowMistTexture(scene);
+    this.mistMat = new PBRMaterial("M_krasue_shadow_mist", scene);
+    this.mistMat.unlit = true;
+    this.mistMat.albedoColor = Color3.Black();
+    this.mistMat.emissiveTexture = mistTex;
+    this.mistMat.opacityTexture = mistTex;
+    this.mistMat.emissiveColor = new Color3(0.04, 0.055, 0.045);
+    this.mistMat.alpha = 0;
+    this.mistMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    this.mistMat.alphaMode = Constants.ALPHA_COMBINE;
+    this.mistMat.disableDepthWrite = true;
+    this.mistMat.backFaceCulling = false;
+
+    this.mistPlanes = [
+      { y: -0.18, size: 1.05 },
+      { y: -0.52, size: 0.92 },
+    ].map((spec, idx) => {
+      const plane = CreatePlane(`krasue_shadow_mist_${idx}`, { size: spec.size }, scene);
+      plane.billboardMode = Mesh.BILLBOARDMODE_ALL;
+      plane.parent = this.root;
+      plane.position.set(0, spec.y, -0.02);
+      plane.material = this.mistMat;
+      plane.alphaIndex = 20;
+      plane.isPickable = false;
+      plane.receiveShadows = false;
+      plane.setEnabled(false);
+      return plane;
+    });
+
     scene.onBeforeRenderObservable.add(() => {
       if (!this.root.isEnabled()) {
         this.glow.intensity = 0;
         if (this.visceraMist) this.visceraMist.emitRate = 0;
       }
     });
-    this.root.setEnabled(false);
+    scene.onDisposeObservable.addOnce(() => this.syncPrePass(false));
+    this.hideInstant();
+  }
+
+  /** Current C2 apparition presence (`0` dissolved .. `1` solid). */
+  get presence(): number {
+    return this._presence;
+  }
+
+  /**
+   * Smoothly transitions the Krasue in (`0 -> 1`) or out (`1 -> 0`) through dark monsoon mist
+   * with zero runtime shader recompiles. During a dissolve, her pale face melts into darkness
+   * slightly before her bioluminescent heart & hanging viscera light extinguishes.
+   */
+  setTargetVisible(want: boolean, dt: number, fast = false): void {
+    this.wantVisible = want;
+    const step = Math.max(0, Math.min(0.1, dt));
+    const rate = want ? (fast ? 3.2 : 1.35) : fast ? 2.4 : 1.05;
+    const goal = want ? 1 : 0;
+    const delta = goal - this._presence;
+    if (Math.abs(delta) <= rate * step) this._presence = goal;
+    else this._presence += Math.sign(delta) * rate * step;
+    this.applyPresence(this._presence);
+  }
+
+  /** Instantly hides the Krasue (used on checkpoint resets, episode dawn, or post-catch blackout). */
+  hideInstant(): void {
+    this.wantVisible = false;
+    this._presence = 0;
+    this.visible = 0;
+    this.applyPresence(0, 0);
+  }
+
+  /** Applies exact C2 dissolve curves (`0..1`), shadow-mist wisps, and PrePass exclusions. */
+  applyPresence(value: number, mistOverride?: number): void {
+    const curves = ghostDissolveCurves(value);
+    this._presence = curves.alpha;
+    const mist = mistOverride !== undefined ? Math.max(0, Math.min(1, mistOverride)) : curves.mist;
+    const showBody = curves.alpha > 0.002;
+    const showMist = mist > 0.002;
+    const shouldEnable = showBody || showMist;
+    const solid = curves.alpha >= 1 - 1e-4;
+
+    this.syncPrePass(showBody && !solid);
+    for (const mesh of this.meshes) {
+      mesh.isVisible = showBody;
+      mesh.visibility = solid ? 1 : curves.alpha;
+    }
+    this.glowCore.isVisible = showBody;
+    this.glowHalo.isVisible = showBody;
+
+    for (let i = 0; i < this.materials.length; i++) {
+      const mat = this.materials[i];
+      Color3.LerpToRef(GHOST_SHADOW_CHARCOAL, this.baseAlbedos[i], curves.tone, mat.albedoColor);
+      mat.clearCoat.intensity = 0.62 * curves.coatScale;
+    }
+
+    this.mistMat.alpha = showMist ? mist * 0.34 : 0;
+    const r = Math.max(0, Math.min(1, this.redness));
+    this.mistMat.emissiveColor.set(0.035 + 0.055 * r, 0.065 - 0.04 * r, 0.045 - 0.02 * r);
+    for (let i = 0; i < this.mistPlanes.length; i++) {
+      const plane = this.mistPlanes[i];
+      if (plane.isEnabled() !== showMist) plane.setEnabled(showMist);
+      if (!showMist) continue;
+      const grow = 0.92 + 0.38 * (1 - mist * 0.4);
+      plane.scaling.set(grow, grow, 1);
+    }
+
+    if (this.root.isEnabled() !== shouldEnable) this.root.setEnabled(shouldEnable);
+    if (!shouldEnable) {
+      this.glow.intensity = 0;
+      if (this.visceraMist) this.visceraMist.emitRate = 0;
+    }
+  }
+
+  private syncPrePass(fading: boolean): void {
+    if (fading === this.excludedFromPrePass) return;
+    const prePass = this.scene.prePassRenderer;
+    if (!prePass) return;
+    this.excludedFromPrePass = fading;
+    const excluded = prePass.excludedMaterials;
+    for (const mat of this.materials) {
+      const idx = excluded.indexOf(mat);
+      if (fading) {
+        if (idx === -1) excluded.push(mat);
+      } else if (idx !== -1) {
+        excluded.splice(idx, 1);
+      }
+    }
   }
 
   /**
@@ -361,7 +498,8 @@ export class KrasueFlyer {
     const back = flat.scale(-1);
     this.redness = 1;
     this.mauled = 0;
-    this.root.setEnabled(true);
+    this.wantVisible = true;
+    this.applyPresence(1, 0);
     this.wasEnabled = false;
     this.glide.reset(at);
     this.visible = 1;
@@ -420,6 +558,12 @@ export class KrasueFlyer {
       this.glow.intensity = 0;
       return;
     }
+    // If an external warmup or QA harness enabled `root` directly without `setTargetVisible`,
+    // bring her to full solid presence so she never renders invisible.
+    if (this._presence <= 0.002 && !this.wantVisible) {
+      this.wantVisible = true;
+      this.applyPresence(1, 0);
+    }
     const fresh = !this.wasEnabled || gap > 0.5;
     this.wasEnabled = true;
     if (fresh) {
@@ -440,10 +584,14 @@ export class KrasueFlyer {
     this.simulate(dt, time, fresh);
     this.breathe(time, attack);
 
-    // Bioluminescent organ glow synced to its heartbeat:
+    // Bioluminescent organ glow synced to its heartbeat AND smooth apparition presence:
     // - redness = 0: eerie emerald-green (calm drift over rice paddies, no attack)
     // - redness = 1: deep pulsing blood-red (alerted / attacking)
-    this.visible = Math.min(1, this.visible + dt * 1.6);
+    // While dissolving, the glowing heart lingers slightly longer as her pale face fades first.
+    const fadeFactor = this.wantVisible
+      ? ghostDissolveCurves(this._presence).fadeEase
+      : Math.pow(Math.max(0, this._presence), 0.72);
+    this.visible = fadeFactor;
     const r = Math.max(0, Math.min(1, this.redness));
     const rs = r * r * (3 - 2 * r);
     const beatRate = 1.15 + 0.85 * rs + (attack ? 0.45 : 0);

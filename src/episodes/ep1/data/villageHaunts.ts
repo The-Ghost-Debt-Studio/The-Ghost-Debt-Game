@@ -34,7 +34,9 @@ export type VillageHauntId =
   | "monks"
   | "cloth"
   | "speakers"
-  | "lateCall";
+  | "lateCall"
+  | "portraitSkew"
+  | "shedDoor";
 
 /** Saved with the other flags: a beat that has happened stays had. */
 export const hauntFlag = (id: VillageHauntId): string => `ep1.haunt.${id}`;
@@ -56,8 +58,68 @@ export const PACE = {
   free: 1.2,
 } as const;
 
+export interface MistakeEscalation {
+  /** Clamped ritual mistake tier (0..3). */
+  readonly level: number;
+  /** Cooldown multiplier tightening haunt intervals as the night angers (1.0 -> 0.62). */
+  readonly paceScale: number;
+  /** Subtle baseline kerosene flame cold flutter inside the compound/house (0..0.24). */
+  readonly ambientChill: number;
+  /** Seconds between distant restless timber creaks in empty rooms (Infinity at 0 mistakes). */
+  readonly creakInterval: number;
+}
+
+/**
+ * Pure ritual-mistake escalation curve (`ep1.haunt.mistakes`): wrong ward offerings, a snapped
+ * red cord, or a cursed hour on the hall clock genuinely darken the rest of Episode 1's night.
+ */
+export function mistakeEscalation(mistakes: number): MistakeEscalation {
+  const level = Math.max(0, Math.min(3, Math.floor(Number.isFinite(mistakes) ? mistakes : 0)));
+  const paceScale = ([1, 0.85, 0.72, 0.62] as const)[level];
+  const ambientChill = ([0, 0.08, 0.16, 0.24] as const)[level];
+  const creakInterval = ([Infinity, 48, 34, 24] as const)[level];
+  return { level, paceScale, ambientChill, creakInterval };
+}
+
+export interface IndoorPacingInput {
+  readonly houseTime: number;
+  readonly callComplete: boolean;
+  readonly vigilStarted: boolean;
+  readonly act2Started: boolean;
+  readonly mistakes: number;
+}
+
+/**
+ * Paces Episode 1's three direct indoor Preay scares across Act I -> Act II -> Act III so Act I
+ * leans on unseen poltergeist dread instead of front-loading every jump scare on the first visit:
+ * - `housePass`: peripheral fast streak after Sora has spent a moment upstairs (faster if mistakes >= 1).
+ * - `houseDoorway`: corridor-end bowed figure once the night's vigil/call has begun or mistakes >= 1.
+ * - `houseFlash`: face-to-face close-up lunge reserved for Act II, deep vigil upstairs, or mistakes >= 2.
+ */
+export function indoorScareAllowed(
+  kind: "housePass" | "houseDoorway" | "houseFlash",
+  input: IndoorPacingInput,
+): boolean {
+  const { houseTime, callComplete, vigilStarted, act2Started, mistakes } = input;
+  if (kind === "housePass") {
+    return houseTime >= (mistakes >= 1 ? 5 : 12);
+  }
+  if (kind === "houseDoorway") {
+    return houseTime >= 10 && (act2Started || callComplete || vigilStarted || mistakes >= 1);
+  }
+  return act2Started || mistakes >= 2 || (vigilStarted && houseTime >= 35);
+}
+
 /** The house's floor; the funeral's ground under its front block. */
 export const HOUSE_FLOOR = 2.5;
+
+/** Off-angle house timber spots for rare spatial creaks when `ep1.haunt.mistakes > 0`. */
+export const RESTLESS_HOUSE_CREAKS: readonly Vector3[] = [
+  new Vector3(-1.8, HOUSE_FLOOR + 0.1, -15.4),
+  new Vector3(0.2, HOUSE_FLOOR + 0.1, -28.6),
+  new Vector3(3.8, HOUSE_FLOOR + 0.1, -18.2),
+  new Vector3(-1.2, HOUSE_FLOOR + 2.6, -17.4),
+];
 
 interface Flat {
   x: number;

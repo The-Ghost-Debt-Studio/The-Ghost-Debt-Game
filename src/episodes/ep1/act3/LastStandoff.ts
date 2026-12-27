@@ -1,5 +1,4 @@
 import type { PointLight } from "@babylonjs/core/Lights/pointLight";
-import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Game } from "@/core/Game";
@@ -30,11 +29,6 @@ import { PREAY_EYE_HEIGHT, type Preay } from "../entities/Preay";
 const EMBER = 7.2;
 const RIM = 10.5;
 const KEY = { dark: 0.18, storm: 5.2 } as const;
-/** Drawn from the start, unseen, and never quite solid: one shader throughout (NeakTaShout). */
-const UNSEEN = 0.004;
-const SOLID = 0.999;
-/** Any fainter than this and the last of her is drawn as a flare: she is simply gone. */
-const FAINTEST = 0.17;
 /** Sora sees her within this of the middle of her view (rad). */
 const IN_VIEW = 0.5;
 
@@ -68,6 +62,7 @@ export class LastStandoff {
   private walked = 0;
   private phase = 0;
   private yaw = 0;
+  private ghostPresence = 1;
   private readonly at = new Vector3();
   private readonly him = new Vector3();
   private readonly eye = new Vector3();
@@ -83,14 +78,7 @@ export class LastStandoff {
     private readonly audio: VillageAudio | null,
     /** He has turned from her: Sora can speak. */
     private readonly onSafe: () => void,
-  ) {
-    // As she fades her highlights go with her, or the last of her is a white flare.
-    for (const mesh of ghost.form.figure.meshes)
-      if (mesh.material instanceof PBRMaterial) {
-        mesh.material.useRadianceOverAlpha = false;
-        mesh.material.useSpecularOverAlpha = false;
-      }
-  }
+  ) {}
 
   get active(): boolean {
     return this.running;
@@ -113,7 +101,9 @@ export class LastStandoff {
       this.arrived =
         false;
     this.ghost.root.setEnabled(true);
-    this.ghost.form.setPresence(0.35);
+    // Continue seamlessly from her chase solidity instead of snapping down on frame 1.
+    this.ghostPresence = Math.max(0.4, this.ghost.form.presence);
+    this.ghost.form.setPresence(this.ghostPresence);
   }
 
   update(dt: number): void {
@@ -147,7 +137,8 @@ export class LastStandoff {
       }
     }
     this.arrived = this.path.length === 0;
-    this.pose(dt, 0.4, this.eye);
+    this.ghostPresence += (0.42 - this.ghostPresence) * (1 - Math.exp(-dt * 2.4));
+    this.pose(dt, this.ghostPresence, this.eye);
   }
 
   /** Stands shrouded in the pitch dark, rattling and breathing, until Sora turns toward the sound. */
@@ -161,8 +152,9 @@ export class LastStandoff {
       this.audio?.play("ghostRattle", this.at, 1.15);
     }
     this.towards(this.eye);
-    // Keep her barely a faint dark silhouette in the gloom until the lightning flash hits
-    this.pose(dt, 0.35, this.eye);
+    // Keep her smoothly veiled in the creeping gloom until the lightning flash hits
+    this.ghostPresence += (0.35 - this.ghostPresence) * (1 - Math.exp(-dt * 2.4));
+    this.pose(dt, this.ghostPresence, this.eye);
     const { him, her } = this.place;
     const bearing = (to: { x: number; z: number }) =>
       wrap(Math.atan2(to.x - this.eye.x, to.z - this.eye.z) - g.player.yaw);
@@ -176,7 +168,7 @@ export class LastStandoff {
     this.him.set(him.x, this.groundAt(him.x, him.z), him.z);
     this.figure.place(this.him, her, STANDOFF_SCALE);
     this.yaw = Math.atan2(her.x - him.x, her.z - him.z);
-    this.figure.fade(UNSEEN);
+    this.figure.fade(0, 0);
     this.figure.setEnabled(true);
     this.audio?.triggerVacuum(STANDOFF_TIMES.dim, 0.08);
   }
@@ -214,9 +206,10 @@ export class LastStandoff {
       this.audio?.play("ghostStepsUnder", this.at, 0.85);
     }
 
-    // Her: barely visible until flash reveals her turning to him and fleeing into the black
-    const herVis = now.her * (0.22 + 0.78 * Math.min(1, now.storm * 1.4));
-    if (now.her > FAINTEST && (t < at.hit || herVis > 0.08)) {
+    // Her: revealed by lightning, recoils and smoothly dissolves all the way to 0 in dark shadow-mist (zero pop!)
+    const herTarget = now.her * (0.28 + 0.72 * Math.min(1, now.storm * 1.4));
+    this.ghostPresence += (herTarget - this.ghostPresence) * (1 - Math.exp(-dt * 8));
+    if (now.her > 0.002 || this.ghostPresence > 0.004) {
       this.face.set(this.him.x, this.him.y + 2, this.him.z);
       if (t >= at.backs) {
         const { back } = this.place;
@@ -230,8 +223,9 @@ export class LastStandoff {
         }
       }
       this.towards(t >= at.sees ? this.face : this.eye);
-      this.pose(dt, Math.max(0.18, herVis), t >= at.sees ? this.face : this.eye);
+      this.pose(dt, Math.max(0, this.ghostPresence), t >= at.sees ? this.face : this.eye);
     } else {
+      this.ghost.form.setPresence(0, 0);
       this.ghost.root.setEnabled(false);
       this.ghost.light.intensity = 0;
     }
@@ -261,8 +255,9 @@ export class LastStandoff {
       if (strike) this.audio?.play("neakTaStep", this.him, 1.05);
     }
     this.figure.update(dt);
-    this.figure.fade(Math.min(SOLID, Math.max(UNSEEN, now.him)));
-    this.figure.light(EMBER * now.storm, RIM * now.storm, this.eye, true);
+    this.figure.fade(now.him);
+    const himLight = Math.pow(Math.max(0, now.him), 0.6);
+    this.figure.light(EMBER * now.storm * himLight, RIM * now.storm * himLight, this.eye, true);
 
     if (!this.told && t >= at.away) {
       this.told = true;
@@ -293,7 +288,8 @@ export class LastStandoff {
       this.at.y + PREAY_EYE_HEIGHT,
       this.at.z + (this.eye.z - this.at.z) * 0.2,
     );
-    light.intensity = (KEY.dark + KEY.storm * this.lights.storm.level) * presence;
+    light.intensity =
+      (KEY.dark + KEY.storm * this.lights.storm.level) * Math.pow(Math.max(0, presence), 0.6);
   }
 
   private towards(point: Vector3): void {

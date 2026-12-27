@@ -40,7 +40,7 @@ import { poseClock, type HallClock } from "./HallClock";
 import { HallClockScreen } from "./HallClockScreen";
 import { GateLockScreen } from "./GateLockScreen";
 import { VillagePuzzleUi } from "./VillagePuzzleUi";
-import { WellAbyss } from "./WellAbyss";
+import { WellAbyss, WellShaftDread } from "./WellAbyss";
 
 export interface PuzzleHorrorCallbacks {
   onBarberRadioSilenced?: (shopPos: Vector3) => void;
@@ -103,6 +103,8 @@ export class VillagePuzzles {
   private wellSweepAngle = 0;
   private wellRig: WellRigHandles | null = null;
   private wellAbyss: WellAbyss | null = null;
+  readonly wellDread = new WellShaftDread();
+  private readonly wellForward = new Vector3();
   private wellPendulumNode: TransformNode | null = null;
   private wellWaterBowlNode: TransformNode | null = null;
   private wellDripTimer = 0;
@@ -128,6 +130,16 @@ export class VillagePuzzles {
     game.bus.on("interact:use", ({ id }) => this.use(id));
     game.bus.on("interact:focus", ({ id }) => this.onFocus(id));
     game.scene.onDisposeObservable.addOnce(() => this.dispose());
+  }
+
+  /** 0–1 cold flame shiver while peering down into the haunted brick well shaft. */
+  get wellChill(): number {
+    return this.wellDread.chill;
+  }
+
+  /** 0–1 dread pressure contributed while peering down into the haunted brick well shaft. */
+  get wellDreadPressure(): number {
+    return this.wellDread.dread;
   }
 
   private onFocus(id: string): void {
@@ -276,10 +288,45 @@ export class VillagePuzzles {
     }
 
     if (this.wellAbyss) {
+      const appeased = g.flags.get(CHANTHOU_FLAGS.appeased, false);
+      const postSeal = g.flags.get("ep1.seal1.broken", false);
+      const lampOpen = this.vigil.lamp.state === "open";
+      const wellCenter = this.wellAbyss.plugin.center;
+      const dx = wellCenter.x - g.player.feet.x;
+      const dz = wellCenter.z - g.player.feet.z;
+      const dist = Math.hypot(dx, dz);
+      g.camera.getDirectionToRef(Vector3.Forward(), this.wellForward);
+      const flatFwd = Math.hypot(this.wellForward.x, this.wellForward.z) || 1;
+      const facingWell =
+        dist > 0.1 ? (dx * this.wellForward.x + dz * this.wellForward.z) / (dist * flatFwd) : 1;
+      const shaftCue = this.wellDread.update(dt, {
+        active:
+          !appeased &&
+          !postSeal &&
+          !g.cutscene &&
+          !g.threatActive &&
+          !this.uiOpen &&
+          g.player.feet.y < 1.3 &&
+          this.well.phase !== "tug_danger",
+        distance: dist,
+        lookingDown: -this.wellForward.y,
+        facingWell,
+        lampOpen,
+      });
+      if (shaftCue === "scrape") {
+        const deepSpot = new Vector3(wellCenter.x, wellCenter.y - 1.5, wellCenter.z);
+        this.villageAudio?.play("waterStir", deepSpot, 0.44, 0.76);
+        this.villageAudio?.play("preayClaw", deepSpot, 0.24, 0.72);
+      } else if (shaftCue === "hush") {
+        this.villageAudio?.stopKind("waterStir");
+        this.villageAudio?.stopKind("preayClaw");
+      }
       this.wellAbyss.update(
         g.camera.globalPosition,
-        this.vigil.lamp.state === "open",
-        g.flags.get(CHANTHOU_FLAGS.appeased, false),
+        lampOpen,
+        appeased,
+        this.time,
+        this.wellDread.shimmer,
       );
     }
 
@@ -1240,6 +1287,7 @@ export class VillagePuzzles {
     this.barberSpeechDelay = -1;
     this.wellDripTimer = 0;
     this.wellShaftBreathTimer = 0;
+    this.wellDread.reset();
     this.gateDigits = [0, 0, 0];
 
     const syncInteract = (id: string, visible: boolean) => {

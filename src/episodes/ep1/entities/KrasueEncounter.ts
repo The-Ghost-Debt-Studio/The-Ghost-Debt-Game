@@ -691,9 +691,17 @@ export class KrasueEncounter {
     this.huntTurns();
     this.feastTurns(eye);
 
-    this.model.root.setEnabled(!this.brain.hidden && !this.brain.unseen);
     // Drive emerald-green (0 = calm/no attack) -> deep blood-red (1 = alerted/attacking)
     this.model.redness = this.brain.redness;
+    const wantVisible = !this.brain.hidden && !this.brain.unseen;
+    const fastShift =
+      this.brain.hunting &&
+      (this.brain.hunt.phase === "vanish" || this.brain.hunt.phase === "burst");
+    if (typeof this.model.setTargetVisible === "function") {
+      this.model.setTargetVisible(wantVisible, dt, fastShift);
+    } else {
+      this.model.root.setEnabled(wantVisible);
+    }
     const attacking =
       this.brain.state === "approaching" ||
       this.brain.state === "pass" ||
@@ -905,7 +913,8 @@ export class KrasueEncounter {
       if (g.fade) await g.fade.to(1, 0.03);
       if (gen !== this.catchGen) return;
       frame?.remove();
-      this.model.root.setEnabled(false);
+      if (typeof this.model.hideInstant === "function") this.model.hideInstant();
+      else this.model.root.setEnabled(false);
       await after(0.75);
       if (gen !== this.catchGen) return;
       this.caught.hidden = false;
@@ -1069,7 +1078,8 @@ export class KrasueEncounter {
     this.brain.reset();
     this.rooftopScareDelay = -1;
     this.rooftopWait = 0;
-    this.model.root.setEnabled(false);
+    if (typeof this.model.hideInstant === "function") this.model.hideInstant();
+    else this.model.root.setEnabled(false);
     this.model.redness = 0;
     this.warning.hidden = true;
     this.game.player?.stabilizeCamera?.();

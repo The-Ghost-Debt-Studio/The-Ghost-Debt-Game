@@ -790,6 +790,7 @@ export class FinalRitual {
         this.voice?.stop(result === "failed");
         g.gated.holdStill = false;
         g.threatActive = false;
+        this.shadow.dismiss();
         g.bus.emit("sequence:end", { id: "A3-07" });
         if (result === "failed")
           g.hints.show(
@@ -819,6 +820,7 @@ export class FinalRitual {
       this.relight(1);
       this.relitFull = true;
     }
+    this.shadow.stepDismiss(dt);
     this.apply();
   }
 
@@ -830,6 +832,7 @@ export class FinalRitual {
     this.shadowDreadCue = false;
     this.shadowStep1 = false;
     this.shadowStep2 = false;
+    this.shadow.setEnabled(false);
     if (this.progress.active) this.progress.abort();
     this.apply();
   }
@@ -846,7 +849,8 @@ export class FinalRitual {
     this.burner.setEnabled(true);
     this.token.setEnabled(p.placed && !p.broken);
     this.flameRoot.setEnabled(p.active);
-    this.shadow.setEnabled(p.active);
+    if (p.active) this.shadow.setEnabled(true);
+    else if (!this.shadow.dismissing) this.shadow.setEnabled(false);
     this.spare.setEnabled(
       p.placed && !p.broken && !p.active && !this.game.inventory.has("blessed_matches"),
     );

@@ -1,86 +1,95 @@
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import type { Scene } from "@babylonjs/core/scene";
 import { seededRandom } from "@/audio/synth";
 
-/** Wet bare footprints on the bricks by the well (PreaySightings). */
-export function wetFootprintMaterial(scene: Scene, name: string): PBRMaterial {
-  const mat = new PBRMaterial(name, scene);
-  // Dark glistening water-soaked mud print (catches lantern specular, never pale grey!)
-  mat.albedoColor = new Color3(0.013, 0.012, 0.011);
-  mat.emissiveColor = new Color3(0.0025, 0.0032, 0.0038);
-  mat.roughness = 0.03;
-  mat.metallic = 0.14;
-  mat.clearCoat.isEnabled = true;
-  mat.clearCoat.intensity = 1.0;
-  mat.clearCoat.roughness = 0.03;
-  mat.environmentIntensity = 2.2;
-  if (typeof document !== "undefined") {
-    mat.opacityTexture = wetFootprintAlpha(scene);
-  }
-  mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-  mat.alpha = 0.8;
-  mat.maxSimultaneousLights = 8;
-  return mat;
+interface WetFootprintMaps {
+  readonly albedo: Texture;
+  readonly normal: Texture;
+  readonly orm: Texture;
 }
 
-/** Anatomically sculpted wet bare human footprint alpha mask (plantar Bézier curve, toes & wet droplets). */
-function wetFootprintAlpha(scene: Scene): DynamicTexture {
-  const w = 128;
-  const h = 256;
-  const tex = new DynamicTexture("T_well_wet_footprint", { width: w, height: h }, scene, true);
-  const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
-  ctx.clearRect(0, 0, w, h);
+const wetFootprintCache = new WeakMap<Scene, WetFootprintMaps>();
 
-  // Soft wet halo edge for natural water soak into brick/earth
-  ctx.save();
-  ctx.shadowColor = "rgba(255,255,255,0.55)";
-  ctx.shadowBlur = 7;
-  ctx.fillStyle = "rgba(255,255,255,0.92)";
+/**
+ * Loads and caches the shared photorealistic wet muddy bare footprint PBR texture set
+ * (`512x1024` RGBA albedo + Sobel tangent-space normal map + ORM roughness/AO map) once per Scene.
+ */
+export function getWetFootprintTextures(scene: Scene): WetFootprintMaps | null {
+  if (typeof document === "undefined") return null;
+  const cached = wetFootprintCache.get(scene);
+  if (cached) return cached;
 
-  // Continuous anatomical sole silhouette: heel -> hollow medial arch -> flared ball of foot
-  ctx.beginPath();
-  ctx.moveTo(64, 232);
-  ctx.bezierCurveTo(44, 232, 42, 206, 48, 186); // medial heel
-  ctx.bezierCurveTo(54, 166, 62, 152, 54, 128); // concave inner arch
-  ctx.bezierCurveTo(46, 108, 30, 96, 36, 76); // big-toe ball
-  ctx.bezierCurveTo(44, 62, 74, 66, 94, 86); // outer ball sweep
-  ctx.bezierCurveTo(100, 108, 92, 146, 86, 178); // lateral outer edge
-  ctx.bezierCurveTo(84, 204, 84, 232, 64, 232); // lateral heel
-  ctx.closePath();
-  ctx.fill();
+  const base = import.meta.env.BASE_URL;
+  const load = (file: string, hasAlpha = false): Texture => {
+    const tex = new Texture(
+      `${base}assets/ep1/${file}`,
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    if (hasAlpha) tex.hasAlpha = true;
+    tex.wrapU = Texture.CLAMP_ADDRESSMODE;
+    tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+    tex.anisotropicFilteringLevel = 8;
+    return tex;
+  };
 
-  // Five anatomically proportioned & naturally splayed toes
-  const toes: readonly [number, number, number, number, number][] = [
-    [39, 44, 11.5, 15.5, 0.12],
-    [59, 42, 7.2, 11.5, 0.08],
-    [74, 48, 6.2, 10.0, 0.14],
-    [87, 57, 5.4, 8.6, 0.22],
-    [97, 70, 4.6, 7.2, 0.3],
-  ];
-  for (const [tx, ty, rx, ry, rot] of toes) {
-    ctx.beginPath();
-    ctx.ellipse(tx, ty, rx, ry, rot, 0, Math.PI * 2);
-    ctx.fill();
+  const albedo = load("T_ep1_wet_footprint_BC.webp", true);
+  const normal = load("T_ep1_wet_footprint_N.webp");
+  const orm = load("T_ep1_wet_footprint_ORM.webp");
+
+  const maps: WetFootprintMaps = { albedo, normal, orm };
+  wetFootprintCache.set(scene, maps);
+  scene.onDisposeObservable.addOnce(() => {
+    wetFootprintCache.delete(scene);
+    albedo.dispose();
+    normal.dispose();
+    orm.dispose();
+  });
+  return maps;
+}
+
+/** Photorealistic wet muddy bare footprint PBR material shared across Episode 1 haunts & clues. */
+export function wetFootprintMaterial(scene: Scene, name: string): PBRMaterial {
+  const mat = new PBRMaterial(name, scene);
+  const maps = getWetFootprintTextures(scene);
+  // Real damp Cambodian mud with per-pixel ORM wet sheen and micro-bumped grit/skin-ridge relief.
+  mat.albedoColor = Color3.White();
+  if (maps) {
+    mat.albedoTexture = maps.albedo;
+    mat.useAlphaFromAlbedoTexture = true;
+    mat.bumpTexture = maps.normal;
+    mat.bumpTexture.level = 1.45;
+    mat.metallicTexture = maps.orm;
+    mat.useAmbientOcclusionFromMetallicTextureRed = true;
+    mat.useRoughnessFromMetallicTextureGreen = true;
+    mat.useMetallnessFromMetallicTextureBlue = true;
+    mat.useRoughnessFromMetallicTextureAlpha = false;
+    mat.ambientTextureStrength = 0.65;
+    mat.roughness = 1;
+  } else {
+    mat.roughness = 0.42;
   }
-  ctx.restore();
-
-  // Tiny scattered water droplets splashed around the stepping edge
-  const rand = seededRandom(4409);
-  for (let i = 0; i < 18; i++) {
-    const dx = 22 + rand() * 84;
-    const dy = 24 + rand() * 212;
-    const dr = 1.6 + rand() * 2.4;
-    ctx.fillStyle = `rgba(255,255,255,${0.25 + rand() * 0.45})`;
-    ctx.beginPath();
-    ctx.arc(dx, dy, dr, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  tex.hasAlpha = true;
-  tex.getAlphaFromRGB = true;
-  tex.update();
-  return tex;
+  mat.emissiveColor = Color3.Black();
+  mat.metallic = 0;
+  mat.directIntensity = 1.05;
+  mat.specularIntensity = 0.56;
+  mat.environmentIntensity = 0.4;
+  mat.clearCoat.isEnabled = true;
+  mat.clearCoat.intensity = 0.16;
+  mat.clearCoat.roughness = 0.3;
+  mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+  mat.useSpecularOverAlpha = false;
+  mat.useRadianceOverAlpha = false;
+  mat.backFaceCulling = false;
+  mat.zOffset = -3;
+  mat.alpha = 0.94;
+  mat.maxSimultaneousLights = 8;
+  return mat;
 }
 
 /** The ragged edge of water soaked into brick and laterite: dark in, broken at the edge. */

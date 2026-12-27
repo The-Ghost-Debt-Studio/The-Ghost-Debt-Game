@@ -404,3 +404,97 @@ export class ShrineScare {
     this.still = 0;
   }
 }
+
+// ------------------------------------------------------------------ Act III Bronze Token procession
+
+export type ProcessionCue = "vacuum" | "tremor" | "cordGust" | "ringAwake";
+
+export const PROCESSION_MILESTONES = {
+  /** Just past the bamboo gate along the red-thread trail (m). */
+  gate: 13.5,
+  /** Deep middle stretch of the forest trail (m). */
+  midTrail: 28,
+  /** Final dark bend approaching the shrine clearing (m). */
+  bend: 41,
+  /** Distance from the shrine doors where the straw-watcher ring awakens (m). */
+  clearingDist: 11.5,
+} as const;
+
+export interface ProcessionSense {
+  /** True while carrying the refused Bronze Token back to the forest shrine (pre-placement). */
+  readonly active: boolean;
+  /** Perpendicular distance from the red-thread trail centreline (m). */
+  readonly trailDistance: number;
+  /** Distance progressed along the trail from the farm fence gap (m). */
+  readonly trailAlong: number;
+  /** Distance from the shrine doorway (m). */
+  readonly clearingDistance: number;
+}
+
+const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
+
+/**
+ * Act III Climax Walk: pure zero-jumpscare dread procession while Sora carries Grandfather's
+ * refused Bronze Token back down the dark old-forest trail to the abandoned shrine hearth.
+ */
+export class TokenProcession {
+  /** 0–1 dread pressure rising smoothly toward the shrine hearth. */
+  dread = 0;
+  /** 0–1 cold kerosene lamp choke felt along the trail. */
+  chill = 0;
+  /** 0–1 nocturnal insect/frog silence driving dead forest hush. */
+  silence = 0;
+  /** True once Sora enters the shrine ring and the straw watchers awaken toward her. */
+  ringAwake = false;
+
+  private readonly fired = new Set<ProcessionCue>();
+
+  reset(): void {
+    this.dread = 0;
+    this.chill = 0;
+    this.silence = 0;
+    this.ringAwake = false;
+    this.fired.clear();
+  }
+
+  update(dt: number, sense: ProcessionSense): ProcessionCue[] {
+    const cues: ProcessionCue[] = [];
+    const step = Math.max(0, Math.min(0.1, dt));
+    const inCorridor =
+      sense.active &&
+      ((sense.trailDistance < 8.5 && sense.trailAlong >= 11) || sense.clearingDistance < 14);
+
+    if (!inCorridor) {
+      const decay = Math.exp(-step * 2.5);
+      this.dread = this.dread * decay < 0.004 ? 0 : this.dread * decay;
+      this.chill = this.chill * decay < 0.004 ? 0 : this.chill * decay;
+      this.silence = this.silence * decay < 0.004 ? 0 : this.silence * decay;
+      if (!sense.active) this.ringAwake = false;
+      return cues;
+    }
+
+    const trailP = clamp01((sense.trailAlong - 11) / 38);
+    const clearP = clamp01((14 - sense.clearingDistance) / 9);
+    const progress = Math.max(trailP, clearP);
+
+    const k = 1 - Math.exp(-step * 2.8);
+    this.dread += (0.24 + 0.52 * progress - this.dread) * k;
+    this.chill += (0.16 + 0.46 * progress - this.chill) * k;
+    this.silence += (0.48 + 0.44 * progress - this.silence) * k;
+
+    const fire = (cue: ProcessionCue) => {
+      if (this.fired.has(cue)) return;
+      this.fired.add(cue);
+      cues.push(cue);
+    };
+
+    if (sense.trailAlong >= PROCESSION_MILESTONES.gate) fire("vacuum");
+    if (sense.trailAlong >= PROCESSION_MILESTONES.midTrail) fire("tremor");
+    if (sense.trailAlong >= PROCESSION_MILESTONES.bend) fire("cordGust");
+    if (sense.clearingDistance < PROCESSION_MILESTONES.clearingDist) {
+      this.ringAwake = true;
+      fire("ringAwake");
+    }
+    return cues;
+  }
+}

@@ -14,12 +14,15 @@ import type { VillageLights } from "../act1/VillageLights";
 import type { VillageAudio } from "../audio/VillageAudio";
 import { cordSnap } from "../audio/forestSounds";
 import { OLD_SHRINE } from "../data/oldForest";
+import { trailNear } from "../data/oldForestPath";
 import {
   EXTRA,
   OLD_SHRINE_LAMP,
   OLD_SHRINE_OPENED,
   SHRINE_SCARE,
   ShrineScare,
+  TokenProcession,
+  type ProcessionCue,
   type ShrineCue,
   type ShrineStage,
 } from "../data/oldShrine";
@@ -68,6 +71,8 @@ export class OldShrine {
   /** What the shrine's own light falls on, and the practicals' must not light again. */
   readonly candlelit: readonly AbstractMesh[];
   readonly scare = new ShrineScare();
+  /** Act III Bronze Token dread procession along the dark old-forest trail. */
+  readonly procession = new TokenProcession();
   /** The gate across the trail, and the candle altar before the doors. */
   readonly gate: TrailGate;
   readonly rite: ShrineRite;
@@ -106,6 +111,8 @@ export class OldShrine {
   private onAltar = false;
   /** How far Sora's own flame is drawn down by this place, 1 not at all. */
   private drawn = 1;
+  private readonly processionRustled = new Set<number>();
+  private lightSpectral = false;
 
   constructor(
     private readonly game: Game,
@@ -212,9 +219,24 @@ export class OldShrine {
     return this.scare.active || this.gate.active;
   }
 
-  /** 0–1: cold presence chill from the white-dress girl, making Sora's flame tremble organically. */
+  /** 0–1: cold presence chill from the white-dress girl & Act III Bronze Token procession. */
   get chill(): number {
-    return Math.max(this.seatedPresence.chill, this.standingPresence.chill, this.gate.chill);
+    return Math.max(
+      this.seatedPresence.chill,
+      this.standingPresence.chill,
+      this.gate.chill,
+      this.procession.chill,
+    );
+  }
+
+  /** 0–1: Act III Bronze Token forest trail dread pressure for DreadScore. */
+  get processionDread(): number {
+    return this.procession.dread;
+  }
+
+  /** 0–1: Act III Bronze Token forest hush driving NightLife insect silence. */
+  get processionSilence(): number {
+    return this.procession.silence;
   }
 
   /** Resolves once shrine cloth/stone/bark detail maps are bound to materials. */
@@ -303,13 +325,33 @@ export class OldShrine {
       this.animate(dt, sounds);
       this.rite.update(dt, this.time, sounds);
     }
+    this.stepProcession(dt, distance, lights, sounds, blocked);
     this.gate.update(dt, lights, sounds, blocked || this.scare.active);
     const burning = near || this.answered ? this.burning(0.5) : 1;
     const flicker =
       0.9 + 0.07 * Math.sin(this.time * 8.7) * Math.sin(this.time * 5.3) + 0.1 * gutter(this.time);
     const altar = burning > 0.002 ? 0 : this.rite.glow;
     if (altar > 0 !== this.onAltar) this.moveLight(altar > 0);
-    const level = altar > 0 ? ALTAR_GLOW * altar : GLOW * burning;
+    const spectral =
+      !this.answered && burning <= 0.002 && altar <= 0.002 && this.procession.dread > 0.08;
+    if (spectral !== this.lightSpectral) {
+      this.lightSpectral = spectral;
+      if (spectral) {
+        this.model.light.diffuse.set(0.5, 0.62, 0.78);
+        this.model.light.specular.set(0.22, 0.28, 0.38);
+      } else {
+        this.model.light.diffuse.set(1, 0.47, 0.15);
+        this.model.light.specular.set(0.5, 0.25, 0.09);
+      }
+    }
+    const level =
+      altar > 0
+        ? ALTAR_GLOW * altar
+        : burning > 0.002
+          ? GLOW * burning
+          : spectral
+            ? 4.2 * this.procession.dread
+            : 0;
     this.model.light.intensity = level > 0.02 ? level * flicker : 0;
     // Keep shrine light enabled while inside the forest clearing (intensity 0 when candles die)
     // so extinguishing candles never triggers mid-scare WebGPU shader recompiles across the shrine.
@@ -415,9 +457,14 @@ export class OldShrine {
     this.onAltar = false;
     this.model.light.position.copyFrom(this.glowAt);
     this.snap?.stop();
+    this.procession.reset();
+    this.processionRustled.clear();
     this.seatedPresence.hideInstant();
     this.standingPresence.hideInstant();
-    for (const { head } of this.model.watchers) head.rotation.y = 0;
+    for (const { head } of this.model.watchers) {
+      head.rotation.y = 0;
+      head.rotation.z = 0;
+    }
     if (flags.get(SHRINE_ANSWERED, false)) {
       this.fallSilent();
     } else if (flags.get(OLD_SHRINE_OPENED, false)) {
@@ -440,6 +487,8 @@ export class OldShrine {
   private fallSilent(animateSlam = false): void {
     this.answered = true;
     this.scare.spend();
+    this.procession.reset();
+    this.processionRustled.clear();
     this.offerDoors();
     this.opening = false;
     if (animateSlam && this.swing > 0.02) {
@@ -466,16 +515,111 @@ export class OldShrine {
     return Math.max(0, Math.min(1, 1 - (this.dying - order * DIES) / 0.14));
   }
 
-  /** Sora's lantern sinks as they come into the ring, and half recovers once the candles are out. */
+  /** Sora's lantern sinks as they come into the ring, and during the Act III Bronze Token procession. */
   private draw(dt: number, distance: number, lights: VillageLights, blocked: boolean): void {
     const { lit, dark, from, to } = DRAWN;
     const inside = Math.max(0, Math.min(1, (to - distance) / (to - from)));
-    const held = blocked || this.scare.stage === "spent" ? 0 : inside;
+    const processionHold = !blocked && this.procession.dread > 0.15 ? inside * 0.65 : 0;
+    const held = blocked ? 0 : this.scare.stage === "spent" ? processionHold : inside;
     const target = 1 - held * (1 - (this.dying < 0 ? lit : dark));
     if (this.drawn === 1 && target === 1) return;
     this.drawn += (target - this.drawn) * (1 - Math.exp(-dt * 1.7));
     if (Math.abs(this.drawn - target) < 0.004) this.drawn = target;
     if (!blocked) lights.wick = this.drawn;
+  }
+
+  /**
+   * Act III Climax Walk: when Sora carries the refused Bronze Token back through the old forest
+   * to the abandoned shrine hearth, the woods fall into a cold vacuum, distant Neak Ta tremors
+   * answer from ahead, red cords shiver, and the straw watchers silently turn toward her.
+   */
+  private stepProcession(
+    dt: number,
+    clearingDistance: number,
+    lights: VillageLights,
+    sounds: VillageAudio,
+    blocked: boolean,
+  ): void {
+    const flags = this.game.flags;
+    const active =
+      !this.answered &&
+      !blocked &&
+      flags.get("ep1.ritual.coffinRefused", false) &&
+      !flags.get("ep1.ritual.tokenPlaced", false) &&
+      !flags.get("ep1.seal1.broken", false);
+    const feet = this.game.player.feet;
+    const trail = trailNear(feet.x, feet.z);
+    const cues = this.procession.update(dt, {
+      active,
+      trailDistance: trail.distance,
+      trailAlong: trail.along,
+      clearingDistance,
+    });
+    for (const cue of cues) this.playProcessionCue(cue, feet, lights, sounds);
+    if (active && this.procession.ringAwake && clearingDistance < 14) {
+      this.watchProcession(dt, feet);
+    }
+  }
+
+  private playProcessionCue(
+    cue: ProcessionCue,
+    feet: Vector3,
+    lights: VillageLights,
+    sounds: VillageAudio,
+  ): void {
+    const ahead = Vector3.Lerp(feet, this.doorway, 0.35);
+    ahead.y = feet.y + 1.2;
+    if (cue === "vacuum") {
+      sounds.triggerVacuum(4.8, 0.03);
+      this.model.strings.gust();
+      this.score?.sting("drop", 0.38);
+    } else if (cue === "tremor") {
+      sounds.play("neakTaStep", ahead, 0.72, 0.78);
+      sounds.play("neakTaDread", this.doorway, 0.34, 0.85);
+      this.gate.scaryDissolveLights(lights);
+    } else if (cue === "cordGust") {
+      this.model.strings.gust();
+      this.score?.sting("rise", 0.48);
+      sounds.play("woodCreak", this.doorway, 0.68, 0.74);
+    } else if (cue === "ringAwake") {
+      this.model.strings.gust();
+      this.model.faceVotives(feet);
+      sounds.play("neakTaStep", this.doorway, 0.56, 0.72);
+    }
+  }
+
+  /** Straw watchers slowly creep their heads toward Sora as she carries the Bronze Token into the ring. */
+  private watchProcession(dt: number, feet: Vector3): void {
+    let moved = false;
+    for (const [idx, { root, head }] of this.model.watchers.entries()) {
+      const viewDot = this.facing(root.position);
+      if (viewDot > 0.96) continue;
+      const to = Math.atan2(feet.x - root.position.x, feet.z - root.position.z) - root.rotation.y;
+      const round = Math.atan2(Math.sin(to), Math.cos(to));
+      const target = round - Math.sign(round) * Math.min(SHORT, Math.abs(round));
+      // Shortest signed angular path prevents 353-degree wrap flips when Sora crosses behind a watcher.
+      const diff = Math.atan2(
+        Math.sin(target - head.rotation.y),
+        Math.cos(target - head.rotation.y),
+      );
+      if (Math.abs(diff) >= 0.03) {
+        const rate = viewDot > 0.65 ? 0.45 : 1.25;
+        head.rotation.y += Math.sign(diff) * Math.min(Math.abs(diff), dt * rate);
+        moved = true;
+      }
+      // Subtle crooked straw-neck tilt as each watcher locks onto Sora.
+      const tiltTarget = (idx % 2 === 0 ? 1 : -1) * 0.075;
+      const tiltDiff = tiltTarget - head.rotation.z;
+      if (Math.abs(tiltDiff) > 0.004) {
+        head.rotation.z += Math.sign(tiltDiff) * Math.min(Math.abs(tiltDiff), dt * 0.22);
+      }
+      const dist = Math.hypot(feet.x - root.position.x, feet.z - root.position.z);
+      if (moved && dist < 8.5 && !this.processionRustled.has(idx)) {
+        this.processionRustled.add(idx);
+        this.gate.playStrawRustle(root.position, 0.56);
+      }
+    }
+    if (moved) this.model.redrawShadows();
   }
 
   /** Where a save finds it: open, dark, and nobody in there. */

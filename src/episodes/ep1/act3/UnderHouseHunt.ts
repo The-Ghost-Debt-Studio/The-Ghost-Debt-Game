@@ -29,6 +29,7 @@ import { HuntProgress } from "./HuntProgress";
 import { RoamerBrain } from "./RoamerBrain";
 import type { HuntModels, SearchJar } from "./HuntModels";
 import type { WardrobeHiding } from "../act2/WardrobeHiding";
+import { easeBetween } from "@/shared/motion/spring";
 import { waitStory } from "@/ui/html/StoryUi";
 import "@/ui/html/walker.css";
 
@@ -68,6 +69,7 @@ export class UnderHouseHunt {
   /** Grace window after collecting the last key piece (J6) so Sora can climb to the barn loft first. */
   private barnGrace = 0;
   private barnLoftTriggered = false;
+  private fadeOutElapsed = -1;
 
   constructor(
     private readonly game: Game,
@@ -128,8 +130,9 @@ export class UnderHouseHunt {
     this.updateApproach(null);
     this.voice.stop();
     this.brain.reset();
+    this.fadeOutElapsed = -1;
     this.models.unlight();
-    this.models.roamer.setEnabled(false);
+    this.models.setPresence(0, 0);
     this.caught.hidden = true;
     this.lastState = "";
     this.wasInspecting = false;
@@ -204,6 +207,17 @@ export class UnderHouseHunt {
 
   update(dt: number): void {
     this.models.updateJars(dt);
+    if (this.fadeOutElapsed >= 0) {
+      this.fadeOutElapsed += dt;
+      const span = 1.2;
+      const k = Math.max(0, 1 - easeBetween(0, span, this.fadeOutElapsed));
+      this.models.setPresence(k);
+      if (this.fadeOutElapsed >= span) {
+        this.fadeOutElapsed = -1;
+        this.models.unlight();
+        this.models.setPresence(0, 0);
+      }
+    }
     if (
       this.game.flags.get("ep1.ritual.tokenPlaced", false) ||
       this.game.flags.get("ep1.ritual.ready", false) ||
@@ -559,7 +573,11 @@ export class UnderHouseHunt {
     this.barnGrace = 0;
     this.barnLoftTriggered = false;
     this.models.unlight();
-    this.models.roamer.setEnabled(false);
+    if (this.models.roamer.isEnabled() && this.fadeOutElapsed < 0) {
+      this.fadeOutElapsed = 0;
+    } else if (!this.models.roamer.isEnabled()) {
+      this.models.setPresence(0, 0);
+    }
     this.updateApproach(null);
     this.voice.stop();
   }

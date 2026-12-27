@@ -1,12 +1,20 @@
+import { Constants } from "@babylonjs/core/Engines/constants";
 import type { Scene } from "@babylonjs/core/scene";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { loadCachedGlb, realiseInstances } from "@/core/areaLoader";
 import { MocapFigure } from "@/shared/entities/MocapFigure";
+import {
+  GHOST_SHADOW_CHARCOAL,
+  ghostDissolveCurves,
+  ghostShadowMistTexture,
+} from "./whiteGhostLook";
 
 /** His skin and cloths under this game's lamps: darker than the sculpt, as a figure half seen. */
 const IN_THE_DARK = new Color3(0.62, 0.58, 0.55);
@@ -14,6 +22,14 @@ const FIRE = new Color3(1, 0.52, 0.2);
 const STORM = new Color3(0.66, 0.78, 1);
 /** How slowly he breathes, against the motion capture's own time. */
 const SLOW = 0.62;
+
+const NEAKTA_MIST_PLANES = [
+  { y: 0.55, w: 1.55, h: 1.35, zOff: -0.07, roll: 0.06 },
+  { y: 1.18, w: 1.42, h: 1.45, zOff: 0.06, roll: -0.08 },
+  { y: 1.72, w: 1.18, h: 1.18, zOff: -0.04, roll: 0.05 },
+] as const;
+
+const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 /**
  * The Neak Ta, the guardian of the land (the user's model; tools/characters/
@@ -24,15 +40,22 @@ const SLOW = 0.62;
  */
 export class NeakTa {
   readonly figure: MocapFigure;
+  private readonly scene: Scene;
   /** Low candlelight from the side, and cold light on his shoulders from behind: his alone. */
   private readonly ember: PointLight;
   private readonly rim: PointLight;
+  private readonly trackedMaterials: PBRMaterial[] = [];
+  private readonly mistMat: PBRMaterial;
+  private readonly mistPlanes: Mesh[];
   private time = 0;
   private look = 0;
   private watching = false;
   /** The share of the walk in his pose, and how far into it he is (Gait). */
   private walking = 0;
   private stride = 0;
+  private shadeAmount = 1;
+  private fadeAmount = 1;
+  private excludedFromPrePass = false;
   private readonly lookAt = new Vector3();
   private readonly toward = new Vector3();
 
@@ -49,7 +72,10 @@ export class NeakTa {
         material.metallic = 0;
         material.metallicF0Factor = 0.4;
         material.environmentIntensity = 0.3;
-        // Half gone, his highlights must go with him (fade).
+        // Pre-configured upfront for zero-recompile silky C2 dissolves: automatic hardware blend
+        // at visibility < 1 with constant depth pre-pass and zero glassy highlights when fading.
+        material.transparencyMode = null;
+        material.needDepthPrePass = true;
         material.useRadianceOverAlpha = false;
         material.useSpecularOverAlpha = false;
       }
@@ -59,7 +85,22 @@ export class NeakTa {
 
   constructor(asset: AssetContainer, name = "neak_ta") {
     this.figure = new MocapFigure(asset, name);
+    this.scene = this.figure.root.getScene();
     this.figure.pose("stand", 0);
+
+    const seen = new Set<PBRMaterial>();
+    for (const mesh of this.figure.meshes) {
+      mesh.alphaIndex = 12;
+      if (mesh.material instanceof PBRMaterial && !seen.has(mesh.material)) {
+        seen.add(mesh.material);
+        mesh.material.transparencyMode = null;
+        mesh.material.needDepthPrePass = true;
+        mesh.material.useRadianceOverAlpha = false;
+        mesh.material.useSpecularOverAlpha = false;
+        this.trackedMaterials.push(mesh.material);
+      }
+    }
+
     const light = (id: string, colour: Color3, range: number): PointLight => {
       const made = new PointLight(`${name}_${id}`, Vector3.Zero(), asset.scene);
       made.diffuse = colour;
@@ -74,6 +115,39 @@ export class NeakTa {
     this.rim = light("rim", new Color3(0.42, 0.54, 0.74), 7);
     // Wet skin throws the light above him back as one hard spot; only its shape should show.
     this.rim.specular.scaleInPlace(0.2);
+
+    // Towering dark forest shadow-mist wisps enabled ONLY while condensing or dissolving
+    const mistTex = ghostShadowMistTexture(this.scene);
+    this.mistMat = new PBRMaterial(`M_${name}_shadow_mist`, this.scene);
+    this.mistMat.unlit = true;
+    this.mistMat.albedoColor = Color3.Black();
+    this.mistMat.emissiveTexture = mistTex;
+    this.mistMat.opacityTexture = mistTex;
+    this.mistMat.emissiveColor = new Color3(0.04, 0.048, 0.06);
+    this.mistMat.alpha = 0;
+    this.mistMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    this.mistMat.alphaMode = Constants.ALPHA_COMBINE;
+    this.mistMat.disableDepthWrite = true;
+    this.mistMat.backFaceCulling = false;
+
+    this.mistPlanes = NEAKTA_MIST_PLANES.map((s, idx) => {
+      const plane = CreatePlane(
+        `${name}_shadow_mist_${idx}`,
+        { width: s.w, height: s.h },
+        this.scene,
+      );
+      plane.parent = this.figure.root;
+      plane.position.set(0, s.y, s.zOff);
+      plane.rotation.z = s.roll;
+      plane.material = this.mistMat;
+      plane.alphaIndex = 20;
+      plane.isPickable = false;
+      plane.receiveShadows = false;
+      plane.setEnabled(false);
+      return plane;
+    });
+
+    this.scene.onDisposeObservable.addOnce(() => this.syncPrePass(false));
     this.setEnabled(false);
   }
 
@@ -99,6 +173,7 @@ export class NeakTa {
     this.look = 0;
     this.watching = false;
     this.walking = 0;
+    this.shadeAmount = 1;
     this.fade(1);
     this.update(0);
   }
@@ -149,37 +224,89 @@ export class NeakTa {
   }
 
   /**
-   * How much of him is there, 0-1: he comes out of the dark and goes back into it. His skin is
-   * opaque, so anything under 1 is drawn blended (his own depth first, or his bones' far side
-   * would show through).
+   * Silky zero-recompile C2 dissolve between vanished (`0`) and solid (`1`):
+   * updates only GPU uniforms (`visibility`, `albedoColor`), dark forest shadow-mist veil,
+   * and `PrePassRenderer` fog exclusions. Never mutates `transparencyMode` or `needDepthPrePass`.
    */
-  fade(amount: number): void {
-    const solid = amount >= 1;
+  fade(amount: number, mistOverride?: number): void {
+    const curves = ghostDissolveCurves(amount);
+    this.fadeAmount = curves.alpha;
+    const mist = mistOverride !== undefined ? Math.max(0, Math.min(1, mistOverride)) : curves.mist;
+    const visible = curves.alpha > 0.002;
+    const solid = curves.alpha >= 1 - 1e-4;
+
+    this.syncPrePass(visible && !solid);
     for (const mesh of this.figure.meshes) {
-      mesh.visibility = amount;
-      const skin = mesh.material;
-      if (!(skin instanceof PBRMaterial)) continue;
-      skin.transparencyMode = solid
-        ? PBRMaterial.PBRMATERIAL_OPAQUE
-        : PBRMaterial.PBRMATERIAL_ALPHABLEND;
-      skin.needDepthPrePass = !solid;
+      mesh.isVisible = visible;
+      mesh.visibility = solid ? 1 : curves.alpha;
     }
+    this.applySurfaceTone(curves.tone);
+    this.applyMist(mist);
   }
 
   /** How much light his skin and cloths give back: 1 as he is, near 0 only his outline. */
   shade(amount: number): void {
-    for (const mesh of this.figure.meshes) {
-      const skin = mesh.material;
-      if (!(skin instanceof PBRMaterial)) continue;
-      IN_THE_DARK.scaleToRef(amount, skin.albedoColor);
-      skin.environmentIntensity = 0.3 * amount;
-      skin.specularIntensity = amount;
+    this.shadeAmount = Math.max(0, Math.min(1, amount));
+    this.applySurfaceTone(ghostDissolveCurves(this.fadeAmount).tone);
+  }
+
+  private applySurfaceTone(dissolveTone: number): void {
+    const shade = this.shadeAmount;
+    for (const skin of this.trackedMaterials) {
+      Color3.LerpToRef(GHOST_SHADOW_CHARCOAL, IN_THE_DARK, dissolveTone, skin.albedoColor);
+      skin.albedoColor.scaleInPlace(shade);
+      skin.environmentIntensity = 0.3 * shade * dissolveTone;
+      skin.specularIntensity = shade * dissolveTone;
+    }
+  }
+
+  private applyMist(mist: number): void {
+    const show = mist > 0.002 && this.figure.root.isEnabled();
+    this.mistMat.alpha = show ? mist * 0.34 : 0;
+    const camPos = this.scene.activeCamera?.globalPosition ?? null;
+    const rootPos = this.figure.root.getAbsolutePosition();
+    const rootYaw = this.figure.root.rotation.y;
+    const billboardYaw = camPos
+      ? wrapAngle(Math.atan2(camPos.x - rootPos.x, camPos.z - rootPos.z) - rootYaw)
+      : 0;
+    for (let i = 0; i < this.mistPlanes.length; i++) {
+      const plane = this.mistPlanes[i];
+      if (plane.isEnabled() !== show) plane.setEnabled(show);
+      if (!show) continue;
+      const s = NEAKTA_MIST_PLANES[i];
+      const grow = 0.96 + 0.34 * (1 - mist * 0.4) + 0.03 * Math.sin(this.time * 1.1 + i * 2.1);
+      plane.scaling.set(grow, grow, 1);
+      plane.position.set(
+        Math.sin(this.time * 0.6 + i * 2.2) * 0.08,
+        s.y + (1 - mist) * 0.16,
+        s.zOff,
+      );
+      plane.rotation.y = billboardYaw + (i - 1) * 0.18;
+      plane.rotation.z = s.roll + Math.sin(this.time * 0.42 + i * 1.7) * 0.12;
+    }
+  }
+
+  private syncPrePass(fading: boolean): void {
+    if (fading === this.excludedFromPrePass) return;
+    const prePass = this.scene.prePassRenderer;
+    if (!prePass) return;
+    this.excludedFromPrePass = fading;
+    const excluded = prePass.excludedMaterials;
+    for (const mat of this.trackedMaterials) {
+      const idx = excluded.indexOf(mat);
+      if (fading) {
+        if (idx === -1) excluded.push(mat);
+      } else if (idx !== -1) {
+        excluded.splice(idx, 1);
+      }
     }
   }
 
   setEnabled(on: boolean): void {
     this.figure.setEnabled(on);
     if (on) return;
+    this.syncPrePass(false);
+    this.applyMist(0);
     this.ember.intensity = 0;
     this.rim.intensity = 0;
   }
@@ -188,15 +315,14 @@ export class NeakTa {
   prepareWarm(at: Vector3, towards: { x: number; z: number }): () => void {
     this.place(at, towards);
     this.setEnabled(true);
-    // Solid and half gone are two shaders: both are wanted warm (fade).
-    const scene = this.figure.root.getScene();
+    // Warm both solid and fading + mist pipelines deterministically behind the loading screen.
     let frame = 0;
-    const flip = scene.onBeforeRenderObservable.add(() =>
+    const flip = this.scene.onBeforeRenderObservable.add(() =>
       this.fade(Math.floor(frame++ / 4) % 2 ? 1 : 0.5),
     );
     return () => {
-      scene.onBeforeRenderObservable.remove(flip);
-      this.fade(1);
+      this.scene.onBeforeRenderObservable.remove(flip);
+      this.fade(1, 0);
       this.setEnabled(false);
     };
   }
@@ -210,8 +336,11 @@ export class NeakTa {
   }
 
   dispose(): void {
+    this.syncPrePass(false);
     this.ember.dispose();
     this.rim.dispose();
+    for (const plane of this.mistPlanes) plane.dispose();
+    this.mistMat.dispose();
     this.figure.dispose();
   }
 }

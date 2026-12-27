@@ -74,6 +74,8 @@ export interface SpiritPose {
   look: number;
   /** False between the flickers that show it: it is there, but the dark hides it. */
   visible: boolean;
+  /** 0–1: smooth C2 apparition condensation / dissolve envelope (zero 1-frame road pops). */
+  presence: number;
   /** 0–1: how far she is bent forward from the waist and neck. */
   hunch: number;
   /** Her head laid over to one side (radians). */
@@ -81,6 +83,11 @@ export interface SpiritPose {
   /** Seconds for her breathing and sway, or null: held dead still. */
   alive: number | null;
 }
+
+const smootherstep = (v: number): number => {
+  const c = Math.max(0, Math.min(1, v));
+  return c * c * c * (c * (c * 6 - 15) + 10);
+};
 
 /** Ride seconds of the four lightning strokes that illuminate the long stupa field in the forest. */
 export const TAXI_GARDEN_FLASHES = [40.4, 42.6, 45.1, 49.5] as const;
@@ -140,6 +147,8 @@ export function taxiSpiritAt(t: number): SpiritPose | null {
     if (t >= stander.from && t <= stander.until) {
       const along = taxiDistance(stander.level);
       const at = taxiRoadPoint(stander.lateral, along);
+      const fadeIn = smootherstep((t - stander.from) / 0.36);
+      const fadeOut = smootherstep((stander.until - t) / 0.36);
       return {
         kind: "stander",
         x: at.x,
@@ -152,6 +161,7 @@ export function taxiSpiritAt(t: number): SpiritPose | null {
         clipTime: HELD,
         look: 1,
         visible: true,
+        presence: fadeIn * fadeOut,
         hunch: 0.06,
         neckRoll: stander.neckRoll,
         alive: null,
@@ -165,6 +175,8 @@ export function taxiSpiritAt(t: number): SpiritPose | null {
     const along = taxiDistance(taxiPassBeat(crossing)) + 8.0;
     // Dead centre of the road when the lightning shows her.
     const at = taxiRoadPoint((t - taxiPassBeat(crossing)) * SPIRIT_GLIDE_SPEED, along);
+    const fadeIn = smootherstep((t - crossing.start) / 0.14);
+    const fadeOut = smootherstep((crossing.start + crossing.seconds - t) / 0.24);
     return {
       kind: "crossing",
       x: at.x,
@@ -175,6 +187,7 @@ export function taxiSpiritAt(t: number): SpiritPose | null {
       clipTime: HELD,
       look: 1,
       visible: true,
+      presence: fadeIn * fadeOut,
       hunch: 0.08,
       neckRoll: 0.32,
       alive: null,

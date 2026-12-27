@@ -78,6 +78,8 @@ export class HousePoltergeist {
   sees: (point: Vector3) => boolean = () => true;
   /** It called her and she never looked: it may happen again. */
   onMissed: (id: VillageHauntId) => void = () => {};
+  /** Subtle dread-score sting hook wired by VillageHorrorDirector. */
+  onImpact: (kind: "drop" | "shock" | "rise", volume: number) => void = () => {};
   private readonly gaze = new Vector3();
 
   constructor(
@@ -228,6 +230,7 @@ export class HousePoltergeist {
         if (notice.step(dt, this.sees(DOOR_KNOCK_SPOT)) && elapsed > 0.8) {
           ends = t;
           this.game.atmosphere.scare();
+          this.onImpact("drop", 0.42);
         }
       } else
         while (struck < blows.length && t - ends >= blows[struck]) {
@@ -280,6 +283,7 @@ export class HousePoltergeist {
           this.villageAudio?.play("doorCreak", WARDROBE_KNOCK_SPOT, 0.92);
           this.lights?.flickerBurst(0.55);
           this.game.atmosphere.scare();
+          this.onImpact("drop", 0.48);
           this.emitDust(WARDROBE_KNOCK_SPOT, 22);
         }
         return false;
@@ -360,6 +364,7 @@ export class HousePoltergeist {
         this.villageAudio?.play("glassBreak", down, 0.9);
         this.lights?.flickerBurst(0.55);
         this.game.atmosphere.scare();
+        this.onImpact("shock", 0.46);
         this.photoCrackOverlay.setEnabled(true);
         this.photoGlassShards.setEnabled(true);
         this.emitDust(down, 18);
@@ -430,6 +435,7 @@ export class HousePoltergeist {
         if (landed === 0) {
           this.villageAudio?.play("lockClick", at, 0.78);
           this.lights?.flickerBurst(0.42);
+          this.onImpact("drop", 0.34);
           this.bowlSpillAftermath.setEnabled(true);
           this.emitDust(at, 12);
         }
@@ -475,6 +481,7 @@ export class HousePoltergeist {
         if (nextStep === count) {
           this.villageAudio?.play("doorPound", at, 0.86);
           this.lights?.flickerBurst(0.5);
+          this.onImpact("drop", 0.44);
         }
       }
       return elapsed >= count * stepGap + 0.8;

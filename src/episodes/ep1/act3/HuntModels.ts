@@ -399,6 +399,14 @@ export class HuntModels {
     }
   }
 
+  /** Silky zero-recompile C2 dissolve presence (`0` hidden .. `1` solid) + shadow-mist veil. */
+  setPresence(amount: number, mistOverride?: number): void {
+    this.form.setPresence(amount, mistOverride);
+    const active = this.form.isEnabled();
+    if (this.roamer.isEnabled() !== active) this.roamer.setEnabled(active);
+    if (!active && this.chaseLight) this.chaseLight.intensity = 0;
+  }
+
   pose(
     at: Vector3,
     direction: Vector3,
@@ -413,7 +421,6 @@ export class HuntModels {
     const feet = at.y < 0.5 ? new Vector3(at.x, this.groundAt(at.x, at.z), at.z) : at;
     this.roamer.position.copyFrom(feet);
     this.roamer.rotation.y = 0;
-    this.roamer.setEnabled(visibility > 0);
     if (chasing) {
       this.form.setHorror({
         neckTilt: surging ? -0.26 : -0.16,
@@ -434,6 +441,7 @@ export class HuntModels {
       this.chaseLight.intensity *= Math.exp(-4 * dt);
     }
     this.form.follow(dt, feet, direction, false);
+    this.setPresence(visibility);
   }
 
   /** She has Sora (entities/seize.ts), until `unlight`. */

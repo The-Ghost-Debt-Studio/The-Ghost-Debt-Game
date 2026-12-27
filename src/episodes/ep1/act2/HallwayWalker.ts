@@ -14,6 +14,7 @@ import { ep1AudioUrls, type VillageAudio } from "../audio/VillageAudio";
 import type { SurvivalAudio } from "../audio/SurvivalAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
 import { StalkerVoice } from "../audio/StalkerVoice";
+import { easeBetween } from "@/shared/motion/spring";
 import { waitStory } from "@/ui/html/StoryUi";
 
 const copySave = (save: SaveData): SaveData => structuredClone(save);
@@ -42,6 +43,8 @@ export class HallwayWalker {
   private wasInspecting = false;
   private inspectSfxTimer = 0;
   private inspectSfxCount = 0;
+  private fadeInElapsed = 0;
+  private fadeOutElapsed = -1;
   private readonly caught = document.createElement("div");
   restarts = 0;
   private lastState: WalkerState = "idle";
@@ -130,8 +133,9 @@ export class HallwayWalker {
     this.hiding.exit(false);
     this.hiding.shutAll();
     this.brain.reset();
+    this.fadeOutElapsed = -1;
     this.models.unlight();
-    this.models.walker.setEnabled(false);
+    this.models.setPresence(0, 0);
     this.caught.hidden = true;
     this.lastState = "idle";
     this.wasInspecting = false;
@@ -243,6 +247,17 @@ export class HallwayWalker {
     const inspectingNow =
       (this.brain.inspectingWardrobe && !!this.hiding.wardrobe) || this.extraInspecting();
     this.hiding.update(dt, inspectingNow);
+    if (this.fadeOutElapsed >= 0) {
+      this.fadeOutElapsed += dt;
+      const span = 1.35;
+      const k = Math.max(0, 1 - easeBetween(0, span, this.fadeOutElapsed));
+      this.models.setPresence(k);
+      if (this.fadeOutElapsed >= span) {
+        this.fadeOutElapsed = -1;
+        this.models.unlight();
+        this.models.setPresence(0, 0);
+      }
+    }
     if (this.recovering || this.over) return;
     const game = this.game,
       p = game.player.feet;
@@ -331,6 +346,8 @@ export class HallwayWalker {
     }
 
     // At the foot of Kanha's bed she stands with her head bowed.
+    this.fadeInElapsed += dt;
+    const appear = easeBetween(0, 1.15, this.fadeInElapsed);
     this.models.act(this.brain.act === "kanha" ? "grieve" : null, this.brain.paused);
     this.models.pose(
       this.brain.position,
@@ -338,6 +355,7 @@ export class HallwayWalker {
       this.brain.elapsed,
       peering || this.brain.hunting ? game.camera.globalPosition : null,
       peering ? "peer" : this.brain.hunting ? "hunt" : "walk",
+      Math.max(0.02, appear),
     );
     if (this.brain.state === "caught") {
       void this.restart();
@@ -421,7 +439,9 @@ export class HallwayWalker {
     this.game.satchel.close();
     this.game.threatActive = true;
     this.brain.start();
-    this.models.walker.setEnabled(true);
+    this.fadeInElapsed = 0;
+    this.fadeOutElapsed = -1;
+    this.models.setPresence(0.02);
     this.hinted = false;
     this.stepCount = 0;
     this.game.bus.emit("sequence:start", { id: "A2-06" });
@@ -431,17 +451,9 @@ export class HallwayWalker {
 
   private complete(): void {
     const game = this.game;
-    // Out in the yard by now. If Sora has come out after her, it is the dark that takes her.
-    const eye = game.camera.globalPosition;
-    const to = this.brain.position.subtract(eye);
-    const watched =
-      to.length() < 18 && Vector3.Dot(to.normalize(), game.camera.getForwardRay().direction) > 0.5;
-    if (watched) game.atmosphere.dim = 0.06;
-    void after(watched ? 0.22 : 0).then(() => {
-      this.models.unlight();
-      this.models.walker.setEnabled(false);
-      if (watched) game.atmosphere.dim = 1;
-    });
+    // Dissolve smoothly into dark yard mist rather than popping out or flashing the screen dark.
+    this.fadeOutElapsed = 0;
+    this.villageAudio?.play("ghostGlide", this.brain.position, 0.55, 0.84);
     this.updateApproach(null);
     this.voice.stop();
     game.threatActive = false;
@@ -465,10 +477,15 @@ export class HallwayWalker {
   /** The seal is broken: she is gone from the house, and does not come again. */
   layToRest(): void {
     this.catchGen++;
+    const wasVisible = this.models.walker.isEnabled();
     this.over = true;
     this.brain.reset();
     this.models.unlight();
-    this.models.walker.setEnabled(false);
+    if (wasVisible && this.fadeOutElapsed < 0) {
+      this.fadeOutElapsed = 0;
+    } else if (!wasVisible) {
+      this.models.setPresence(0, 0);
+    }
     this.creak?.stop();
     this.updateApproach(null);
     this.voice.stop();

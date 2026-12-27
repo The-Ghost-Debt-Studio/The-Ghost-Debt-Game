@@ -186,6 +186,14 @@ export class TrailGate {
     this.flame.play();
   }
 
+  /** Plays a dry spatial straw-watcher rustle at `at` (reused by OldShrine during Act III procession). */
+  playStrawRustle(at: Vector3, volume = 0.52): void {
+    if (!this.rustle) return;
+    this.rustle.spatial.position = at.add(new Vector3(0, 1.35, 0));
+    this.rustle.spatial.update?.();
+    this.rustle.play({ volume });
+  }
+
   /**
    * Brief cold-draft kerosene tremble during the initial eye-lock hold (without strobing across
    * the silky dissolve) so Sora clearly witnesses her smooth fade into forest shadow mist.

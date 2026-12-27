@@ -1,10 +1,7 @@
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
-import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
 import { PhysicsRaycastResult } from "@babylonjs/core/Physics/physicsRaycastResult";
 import type { Game } from "@/core/Game";
@@ -21,21 +18,8 @@ import { waitStory } from "@/ui/html/StoryUi";
 
 const after = waitStory;
 
-/** Nearly solid so depth-prepassed alpha blend engages on frame 1 with zero pop. */
-const FADING = 0.999;
-const COLD_ASH = new Color3(0.24, 0.3, 0.42);
 const KEY_POWER = 3.8;
 const RIM_POWER = 1.65;
-
-interface SavedGhostMat {
-  readonly mesh: AbstractMesh;
-  readonly material: PBRMaterial;
-  readonly albedo: Color3;
-  readonly env: number;
-  readonly spec: number;
-  readonly baseMode: number | null;
-  readonly isHair: boolean;
-}
 
 /**
  * 3D stealth encounter for dying corner incense (Version B):
@@ -54,7 +38,6 @@ export class VigilGhostEncounter {
 
   private readonly ghostKey: PointLight;
   private readonly ghostRim: PointLight;
-  private readonly savedMats: SavedGhostMat[] = [];
   private readonly caught = document.createElement("div");
   private readonly forward = new Vector3();
   private readonly headPos = new Vector3();
@@ -82,22 +65,7 @@ export class VigilGhostEncounter {
     const scene = game.scene;
     this.preay = new Preay(preayAsset, "vigil_incense_ghost", 1.7);
     this.preay.ground = groundAt;
-    this.preay.setEnabled(false);
-
-    // Capture baseline PBR parameters so smooth depth-prepassed dissolving restores identically.
-    for (const mesh of this.preay.figure.meshes) {
-      if (!(mesh.material instanceof PBRMaterial)) continue;
-      const mat = mesh.material;
-      this.savedMats.push({
-        mesh,
-        material: mat,
-        albedo: mat.albedoColor.clone(),
-        env: mat.environmentIntensity,
-        spec: mat.specularIntensity,
-        baseMode: mat.transparencyMode,
-        isHair: mat.name.includes("hair"),
-      });
-    }
+    this.preay.setPresence(0, 0);
 
     // Dedicated cold storm-blue horror lights sculpting only this apparition in the darkened tent.
     this.ghostKey = new PointLight("vigil_ghost_key", Vector3.Zero(), scene);
@@ -151,18 +119,18 @@ export class VigilGhostEncounter {
     }
   }
 
-  /** Pre-warms both opaque and alpha-blended dissolve shaders behind the loading screen. */
+  /** Pre-warms both opaque and alpha-blended dissolve + mist shaders behind the loading screen. */
   prepareWarm(): () => void {
     const { scene } = this.game;
     this.preay.place(this.brain.position, 0);
-    this.applyDissolve(1);
+    this.preay.setWarmMode("solid");
     let frame = 0;
     const flip = scene.onBeforeRenderObservable.add(() => {
-      this.applyDissolve(Math.floor(frame++ / 3) % 2 ? 1 : 0.45);
+      this.preay.setWarmMode(Math.floor(frame++ / 3) % 2 ? "solid" : "fading");
     });
     return () => {
       scene.onBeforeRenderObservable.remove(flip);
-      this.applyDissolve(0);
+      this.preay.setWarmMode("hidden");
     };
   }
 
@@ -298,6 +266,10 @@ export class VigilGhostEncounter {
     if (this.brain.staringAtPlayer) {
       this.preay.watch(eye);
       this.preay.face(eye);
+    } else if (state === "appearing" && Vector3.Distance(pos, eye) < 9.5) {
+      // As she condenses beside the coffin, her head slowly turns toward Sora's lantern.
+      this.preay.watch(eye);
+      this.preay.face(COFFIN);
     } else {
       this.preay.watch(null);
       this.preay.face(COFFIN);
@@ -317,14 +289,20 @@ export class VigilGhostEncounter {
       this.preay.perform("grieve", 1.1, true);
       this.preay.follow(dt, pos, COFFIN.subtract(pos), true);
       this.stopApproach();
+    } else if (state === "turning") {
+      // Release grief clip so natural standing motion & close-range breathing freeze run smoothly.
+      this.preay.release();
+      this.preay.position.copyFrom(pos);
+      this.preay.standStill(dt);
+      this.stopApproach();
     } else {
-      this.preay.perform(state === "turning" ? "stand" : "grieve", 0.5, true);
+      this.preay.perform("grieve", 0.5, true);
       this.preay.position.copyFrom(pos);
       this.preay.standStill(dt);
       this.stopApproach();
     }
 
-    this.applyDissolve(this.brain.presence);
+    this.applyDissolve(this.brain.presence, this.brain.mistOverride);
     this.updateLights(eye, pos, this.brain.lightLevel);
   }
 
@@ -377,40 +355,11 @@ export class VigilGhostEncounter {
   }
 
   /**
-   * Silky, zero-pop PBR dissolve across the ghost's dress, face, locks, and loose hair strands:
-   * - Body/dress/face use depth-prepassed alpha blend + cooling ash tint & specular suppression.
-   * - Wet hair ribbons raise alphaCutOff smoothly so strands thin away organically like smoke.
+   * Delegates to `Preay.setPresence` for silky, zero-recompile C2 dissolve + dark shadow mist
+   * (including lingering post-vanish mist) + hair solid-fade across all Vigil Ghost states.
    */
-  private applyDissolve(amount: number): void {
-    if (amount <= 0.002) {
-      this.preay.setEnabled(false);
-      for (const s of this.savedMats) s.mesh.visibility = 0;
-      return;
-    }
-    this.preay.setEnabled(true);
-    const solid = amount >= 0.999;
-    const tone = solid ? 1 : 0.22 + 0.78 * amount;
-    const specFade = solid ? 1 : amount * amount;
-    for (const s of this.savedMats) {
-      const { mesh, material, albedo, env, spec, baseMode, isHair } = s;
-      mesh.visibility = solid ? 1 : Math.min(FADING, amount);
-      if (isHair) {
-        material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
-        material.alphaCutOff = solid ? 0.3 : 0.3 + (1 - amount) * 0.66;
-        material.environmentIntensity = env * specFade;
-        material.specularIntensity = spec * specFade;
-        continue;
-      }
-      material.transparencyMode = solid
-        ? (baseMode ?? PBRMaterial.PBRMATERIAL_OPAQUE)
-        : PBRMaterial.PBRMATERIAL_ALPHABLEND;
-      material.needDepthPrePass = !solid;
-      material.useRadianceOverAlpha = solid;
-      material.useSpecularOverAlpha = solid;
-      Color3.LerpToRef(COLD_ASH, albedo, tone, material.albedoColor);
-      material.environmentIntensity = env * specFade;
-      material.specularIntensity = spec * specFade;
-    }
+  private applyDissolve(amount: number, mistOverride?: number): void {
+    this.preay.setPresence(amount, mistOverride);
   }
 
   private hasClearSight(from: Vector3, to: Vector3): boolean {
@@ -492,25 +441,49 @@ export class VigilGhostEncounter {
     if (flatFwd.lengthSquared() < 1e-4) flatFwd.set(0, 0, 1);
     else flatFwd.normalize();
 
-    const lungePos = new Vector3(
-      eye.x + flatFwd.x * 0.72,
-      this.groundAt(eye.x + flatFwd.x * 0.72, eye.z + flatFwd.z * 0.72),
-      eye.z + flatFwd.z * 0.72,
+    // Smooth predatory lunge out of the dark (1.55 m -> 0.68 m) with C2 surge instead of 1-frame snap
+    const lungePos = new Vector3();
+    let lungeElapsed = 0;
+    const poseLunge = (stepDt: number) => {
+      lungeElapsed += stepDt;
+      const u = Math.min(1, lungeElapsed / 0.24);
+      const ease = u * u * (3 - 2 * u);
+      const dist =
+        1.55 + (0.68 - 1.55) * ease - 0.03 * Math.min(1, Math.max(0, lungeElapsed - 0.24));
+      const lx = eye.x + flatFwd.x * dist;
+      const lz = eye.z + flatFwd.z * dist;
+      lungePos.set(lx, this.groundAt(lx, lz) + 0.08 * (1 - ease), lz);
+      this.preay.position.copyFrom(lungePos);
+      this.preay.setHorror({
+        neckTilt: 0.14 + 0.3 * ease,
+        hunch: 0.16 + 0.1 * ease,
+        twitch: 0.55 + 0.45 * ease,
+      });
+      this.preay.watch(eye);
+      this.preay.standStill(stepDt);
+      this.applyDissolve(0.18 + 0.82 * ease);
+      this.updateLights(eye, lungePos, 0.25 + 1.2 * ease);
+    };
+    const startX = eye.x + flatFwd.x * 1.55;
+    const startZ = eye.z + flatFwd.z * 1.55;
+    this.preay.place(
+      new Vector3(startX, this.groundAt(startX, startZ), startZ),
+      Math.atan2(-flatFwd.x, -flatFwd.z),
     );
-    this.preay.place(lungePos, Math.atan2(-flatFwd.x, -flatFwd.z));
-    this.preay.setHorror({ neckTilt: 0.44, hunch: 0.25, twitch: 1.0 });
-    this.preay.watch(eye);
-    this.preay.standStill(0);
-    this.applyDissolve(1);
-    this.updateLights(eye, lungePos, 1.45);
+    poseLunge(0);
     g.player.jolt?.(1.05);
+    const lungeObs = g.scene.onBeforeRenderObservable.add(() => {
+      if (gen !== this.catchGen) return;
+      poseLunge(Math.min(0.05, g.scene.getEngine().getDeltaTime() / 1000));
+    });
 
     try {
-      await after(0.75);
+      await after(0.78);
       if (gen !== this.catchGen) return;
-      await g.fade.to(1, 0.08);
+      await g.fade.to(1, 0.12);
       if (gen !== this.catchGen) return;
-      this.applyDissolve(0);
+      g.scene.onBeforeRenderObservable.remove(lungeObs);
+      this.applyDissolve(0, 0);
       this.ghostKey.intensity = 0;
       this.ghostRim.intensity = 0;
       await after(0.45);
@@ -534,6 +507,7 @@ export class VigilGhostEncounter {
       this.caught.hidden = true;
       await g.fade.to(0, 0.65);
     } finally {
+      g.scene.onBeforeRenderObservable.remove(lungeObs);
       if (gen === this.catchGen) {
         g.input.clear();
         g.player.stabilizeCamera?.();
