@@ -36,10 +36,12 @@ import { KrasueBrain } from "./KrasueBrain";
 import { STUPA_FEAST, type FeastPhase } from "./KrasueFeast";
 import { KrasueFlyer } from "./KrasueFlyer";
 import type { HuntPhase } from "./KrasueHunt";
+import { SHRINE_PAGE_TAKEN } from "../data/shrineRite";
+import { waitStory } from "@/ui/html/StoryUi";
 import "@/ui/html/krasue.css";
 import "@/ui/html/walker.css";
 
-const after = (seconds: number) => new Promise<void>((done) => setTimeout(done, seconds * 1000));
+const after = waitStory;
 /** Enough for a scare, and two thirds of the work of making it. */
 const SCORE_RATE = 32000;
 /** Sora has made the stupas' offering: the Krasue never feeds there again. */
@@ -104,6 +106,7 @@ export class KrasueEncounter {
   private chaseCryIn = 1.6;
   private stopped = false;
   private recovering = false;
+  private catchGen = 0;
   /** Sora has reacted once to first seeing the green light drifting over the paddies. */
   private sighted = false;
   /** Continuous seconds Sora has had clear unobstructed outdoor sight of the green Krasue. */
@@ -513,6 +516,7 @@ export class KrasueEncounter {
         this.rooftopWait += dt;
         if (this.rooftopWait >= 0.35) {
           g.flags.set?.("ep1.attic.scareSeen", true);
+          this.noteKrasue();
           g.atmosphere.scare();
           this.villageAudio?.playScare("krasueAttack", eye);
           this.villageAudio?.play("krasueShriek", eye, 1.0, 0.96);
@@ -587,6 +591,7 @@ export class KrasueEncounter {
 
     const prevState = this.brain.state;
     const prevObstacle = this.brain.obstacleMode;
+    this.brain.shrineWarded = g.flags.get(SHRINE_PAGE_TAKEN, false);
     this.brain.update(dt, eye, looking, lampOpen, exposed, hiddenInDark);
 
     // The moment the Krasue retreats or vanishes across ANY encounter (attic rooftop, paddies,
@@ -623,6 +628,7 @@ export class KrasueEncounter {
       this.sightHold += dt;
       if (this.sightHold >= 0.45) {
         this.sighted = true;
+        this.noteKrasue();
         this.say("E1-K00-SIGHT");
       }
     } else {
@@ -685,9 +691,17 @@ export class KrasueEncounter {
     this.huntTurns();
     this.feastTurns(eye);
 
-    this.model.root.setEnabled(!this.brain.hidden && !this.brain.unseen);
     // Drive emerald-green (0 = calm/no attack) -> deep blood-red (1 = alerted/attacking)
     this.model.redness = this.brain.redness;
+    const wantVisible = !this.brain.hidden && !this.brain.unseen;
+    const fastShift =
+      this.brain.hunting &&
+      (this.brain.hunt.phase === "vanish" || this.brain.hunt.phase === "burst");
+    if (typeof this.model.setTargetVisible === "function") {
+      this.model.setTargetVisible(wantVisible, dt, fastShift);
+    } else {
+      this.model.root.setEnabled(wantVisible);
+    }
     const attacking =
       this.brain.state === "approaching" ||
       this.brain.state === "pass" ||
@@ -755,7 +769,7 @@ export class KrasueEncounter {
     }
   }
 
-  private feastTurns(eye: Vector3): void {
+  private feastTurns(_eye: Vector3): void {
     const phase = this.brain.feasting ? this.brain.feast.phase : null;
     if (phase === this.lastFeast) return;
     const was = this.lastFeast;
@@ -772,8 +786,6 @@ export class KrasueEncounter {
       this.sniffIn = 1.6;
     } else if (phase === null && this.brain.alerts !== this.lastAlert) {
       this.stab?.play();
-    } else if (phase === null && was === "passing") {
-      this.villageAudio?.playNearEar?.("preayBreath", eye, this.forward, 1, 0.7, 0.7, 0.9);
     }
   }
 
@@ -782,7 +794,7 @@ export class KrasueEncounter {
    * she gains, and close to, only the wet breath in her throat, at one ear or the other. As she
    * searches for Sora there is nothing but her breath.
    */
-  private chaseVocalize(dt: number, dist: number, eye: Vector3): void {
+  private chaseVocalize(dt: number, dist: number, _eye: Vector3): void {
     const hunting = this.brain.state === "hunting";
     if (hunting && this.brain.hunt.phase === "search") {
       this.sniffIn -= dt;
@@ -818,9 +830,7 @@ export class KrasueEncounter {
       else this.villageAudio?.play("krasueShriek", pos, hunting ? 0.95 : 0.84, 1.04);
       this.chaseCryIn = 2.5 + Math.random() * 1.2;
     } else {
-      const side: -1 | 1 = Math.random() < 0.5 ? 1 : -1;
       this.villageAudio?.play("krasueHiss", pos, 0.92, 0.95 + Math.random() * 0.1);
-      this.villageAudio?.playNearEar?.("preayBreath", eye, this.forward, side, 0.65, 0.9, 0.96);
       this.chaseCryIn = 1.7 + Math.random() * 0.7;
     }
   }
@@ -862,6 +872,7 @@ export class KrasueEncounter {
   private async handleCaught(): Promise<void> {
     if (this.recovering) return;
     this.recovering = true;
+    const gen = ++this.catchGen;
     const g = this.game;
     this.silence();
     this.voice?.stop(true);
@@ -881,6 +892,7 @@ export class KrasueEncounter {
     g.camera.getDirectionToRef(Axis.Z, this.forward);
     let seconds = 0;
     const frame = g.scene.onBeforeRenderObservable?.add(() => {
+      if (gen !== this.catchGen) return;
       seconds += Math.min(0.05, g.scene.getEngine().getDeltaTime() / 1000);
       this.model.maul(eye, this.forward, seconds, g.player.reducedMotion);
     });
@@ -890,18 +902,24 @@ export class KrasueEncounter {
       if (this.maw) this.maw.play();
       else this.villageAudio?.playScare("krasueCaught", eye);
       await after(MAW.strikes);
+      if (gen !== this.catchGen) return;
       this.villageAudio?.play("krasueShriek", eye, 0.94, 0.94);
       g.atmosphere.scare();
 
       // The picture and the sound end together, and then there is nothing at all for a moment.
       await after(MAW.cut - MAW.strikes);
+      if (gen !== this.catchGen) return;
       this.villageAudio?.stopKind?.("krasueShriek");
       if (g.fade) await g.fade.to(1, 0.03);
+      if (gen !== this.catchGen) return;
       frame?.remove();
-      this.model.root.setEnabled(false);
+      if (typeof this.model.hideInstant === "function") this.model.hideInstant();
+      else this.model.root.setEnabled(false);
       await after(0.75);
+      if (gen !== this.catchGen) return;
       this.caught.hidden = false;
       await after(1.5);
+      if (gen !== this.catchGen) return;
 
       this.reset();
       g.player.teleport?.(SHELTER_RESPAWN, 0);
@@ -913,16 +931,18 @@ export class KrasueEncounter {
       if (g.fade) await g.fade.to(0, 0.7);
     } finally {
       frame?.remove();
-      g.input?.clear?.();
-      g.player.stabilizeCamera?.();
-      g.cutscene = false;
-      if (g.gated) {
-        g.gated.holdStill = false;
-        g.gated.holdLook = false;
+      if (gen === this.catchGen) {
+        g.input?.clear?.();
+        g.player.stabilizeCamera?.();
+        g.cutscene = false;
+        if (g.gated) {
+          g.gated.holdStill = false;
+          g.gated.holdLook = false;
+        }
+        this.recovering = false;
       }
-      this.recovering = false;
     }
-    this.say("E1-K06-RECOVER", { yieldIfActive: true });
+    if (gen === this.catchGen) this.say("E1-K06-RECOVER", { yieldIfActive: true });
   }
 
   /** Verifies no solid house wall, roof, or barn blocks Sora's view of the Krasue. */
@@ -942,6 +962,17 @@ export class KrasueEncounter {
       );
     });
     return !hit?.hit;
+  }
+
+  /** Silently notes the Krasue in Sora's notebook so players know she is unrelated to Chea's debt. */
+  private noteKrasue(): void {
+    const g = this.game;
+    const raw = g.flags.get?.("sketchbook.written", "") ?? "";
+    const written = new Set([...(g.sketchbook?.written ?? []), ...raw.split(",").filter(Boolean)]);
+    if (written.has("SB-KRASUE")) return;
+    written.add("SB-KRASUE");
+    g.flags.set?.("sketchbook.written", [...written].join(","));
+    g.sketchbook?.restore?.(["SB-KRASUE"]);
   }
 
   private say(id: VillageLineId, options?: VillageSayOptions): void {
@@ -1047,15 +1078,28 @@ export class KrasueEncounter {
     this.brain.reset();
     this.rooftopScareDelay = -1;
     this.rooftopWait = 0;
-    this.model.root.setEnabled(false);
+    if (typeof this.model.hideInstant === "function") this.model.hideInstant();
+    else this.model.root.setEnabled(false);
     this.model.redness = 0;
     this.warning.hidden = true;
     this.game.player?.stabilizeCamera?.();
     this.silence();
   }
 
+  /** Aborts any in-flight catch cutscene and resets cleanly on checkpoint rollback. */
+  resetForRetry(): void {
+    this.catchGen++;
+    this.stopped = false;
+    this.recovering = false;
+    this.caught.hidden = true;
+    this.reset();
+  }
+
   stop(): void {
+    this.catchGen++;
     this.stopped = true;
+    this.recovering = false;
+    this.caught.hidden = true;
     this.reset();
   }
 }

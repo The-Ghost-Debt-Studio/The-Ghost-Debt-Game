@@ -2,13 +2,14 @@ import { NodeIO, type Document } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "meshoptimizer";
 import { beforeAll, describe, expect, it } from "vitest";
+import { CANDLE_SQUARE, KNOTS } from "@/episodes/ep1/data/shrineRite";
 import { VOTIVES, WATCHERS } from "@/episodes/ep1/data/oldShrine";
 import { SHRINE_LINES } from "@/episodes/ep1/data/shrineStrings";
 import { shrineGrain } from "@/episodes/ep1/village/shrineDetail";
 import { assetByteSize, isLfsPointer } from "./lfsAsset";
 
 const path = (name: string) => `public/assets/ep1/${name}.glb`;
-const MODELS = ["old_shrine", "ting_mong"];
+const MODELS = ["old_shrine", "shrine_rite", "ting_mong"];
 
 describe("the old shrine's models", () => {
   it.each(MODELS)("keeps %s small enough to load with the village", (name) => {
@@ -116,5 +117,34 @@ describe.skipIf(MODELS.some((name) => isLfsPointer(path(name))))("the old shrine
     ).join(" ");
     for (const one of ["roots", "platform", "votive_0", "man_body", "offering_sitting_body"])
       expect(grained).toContain(one);
+  });
+
+  it("has every part of the bamboo gate and the candle altar that moves or is used", () => {
+    const rite = names("shrine_rite");
+    for (const part of ["gate", "hurdle", "strip", "altar", "cloth", "fallen", "tin", "page"])
+      expect(rite).toContain(`shrine_rite_${part}`);
+    for (let k = 0; k < KNOTS; k++) expect(rite).toContain(`shrine_rite_knot_${k}`);
+    CANDLE_SQUARE.forEach((_, i) => {
+      expect(rite).toContain(`shrine_rite_candle_${i}`);
+      expect(rite).toContain(`shrine_rite_wick_${i}`);
+    });
+  });
+
+  it("sets the wicks out as the board is cut: three rows of three, over the board", () => {
+    const at = (i: number) =>
+      root("shrine_rite")
+        .listNodes()
+        .find((node) => node.getName() === `shrine_rite_wick_${i}`)!
+        .getWorldTranslation();
+    for (const row of [0, 3, 6]) {
+      expect(at(row)[0]).toBeLessThan(at(row + 1)[0]);
+      expect(at(row + 1)[0]).toBeLessThan(at(row + 2)[0]);
+    }
+    // glTF's +z is the side they are used from.
+    for (const col of [0, 1, 2]) {
+      expect(at(col)[2]).toBeLessThan(at(col + 3)[2]);
+      expect(at(col + 3)[2]).toBeLessThan(at(col + 6)[2]);
+    }
+    for (let i = 0; i < 9; i++) expect(at(i)[1]).toBeGreaterThan(0.55);
   });
 });

@@ -1,4 +1,5 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { ghostSmootherstep } from "../entities/whiteGhostLook";
 
 export type VigilGhostState =
   "idle" | "appearing" | "watching" | "turning" | "drifting" | "advancing" | "caught" | "vanishing";
@@ -35,14 +36,14 @@ const CATCH_RECOVERY_DRIFT = 7.0;
 const ADVANCE_SPEED = 4.45;
 const ADVANCE_LOSE_SECONDS = 1.35;
 const CATCH_DISTANCE = 1.25;
-const VANISH_SECONDS = 2.45;
-const VANISH_RECOIL_SECONDS = 0.52;
+const VANISH_RECOIL_SECONDS = 0.28;
+const VANISH_BODY_SECONDS = 2.22;
+const VANISH_MIST_LINGER = 0.42;
+const VANISH_TOTAL_SECONDS = VANISH_BODY_SECONDS + VANISH_MIST_LINGER;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-const smoothstep = (e0: number, e1: number, x: number): number => {
-  const t = clamp((x - e0) / (e1 - e0), 0, 1);
-  return t * t * (3 - 2 * t);
-};
+const smoothstep = (e0: number, e1: number, x: number): number =>
+  ghostSmootherstep((x - e0) / (e1 - e0));
 
 /**
  * Pure state machine for the Version B dying-incense stealth encounter:
@@ -64,6 +65,7 @@ export class VigilGhostBrain {
   private driftDuration = DRIFT_SECONDS;
   private matchHold = 0;
   private _presence = 0;
+  private _mistOverride: number | undefined = undefined;
   private _lightLevel = 0;
   private _danger = 0;
   private _chill = 0;
@@ -86,6 +88,11 @@ export class VigilGhostBrain {
   /** 0–1 smooth visual opacity / dissolve presence for PBR material fading. */
   get presence(): number {
     return this._presence;
+  }
+
+  /** Optional dark forest shadow-mist override so cold smoke lingers softly after body vanishes. */
+  get mistOverride(): number | undefined {
+    return this._mistOverride;
   }
 
   /** 0–1 cold moonlight horror lighting scalar (lingers eerily during vanish). */
@@ -122,7 +129,7 @@ export class VigilGhostBrain {
 
   get hunch(): number {
     if (this._state === "vanishing")
-      return 0.34 * (1 - smoothstep(1.2, VANISH_SECONDS, this.stateTime));
+      return 0.34 * (1 - smoothstep(1.1, VANISH_BODY_SECONDS, this.stateTime));
     if (this._state === "advancing") return 0.16;
     if (this._state === "watching") return 0.1;
     return 0.05;
@@ -131,7 +138,9 @@ export class VigilGhostBrain {
   get shudder(): number {
     if (this._state === "vanishing") {
       // Intense recoil shudder easing as she dissolves into cold smoke
-      return 0.95 * (1 - 0.65 * smoothstep(VANISH_RECOIL_SECONDS, VANISH_SECONDS, this.stateTime));
+      return (
+        0.95 * (1 - 0.65 * smoothstep(VANISH_RECOIL_SECONDS, VANISH_BODY_SECONDS, this.stateTime))
+      );
     }
     if (this._state === "turning") return 0.48;
     if (this._state === "advancing") return 0.62;
@@ -183,6 +192,7 @@ export class VigilGhostBrain {
     this.loseTime = 0;
     this.matchHold = 0;
     this._presence = 0;
+    this._mistOverride = undefined;
     this._lightLevel = 0;
     this._danger = 0;
     this._chill = 0;
@@ -204,6 +214,7 @@ export class VigilGhostBrain {
     if (this._state === "appearing") {
       const p = smoothstep(0, APPEAR_SECONDS, this.stateTime);
       this._presence = p;
+      this._mistOverride = undefined;
       this._lightLevel = p * 0.88;
       this._danger = 0.28 * p;
       this.updateChill(flatDist, p * 0.65);
@@ -215,6 +226,7 @@ export class VigilGhostBrain {
       // Gently settle back toward home spot by Uncle Sok's coffin
       this.moveTowards(VIGIL_GHOST_HOME, 1.8, dt);
       this._presence = Math.min(1, this._presence + dt * 1.4);
+      this._mistOverride = undefined;
       this._lightLevel = 0.85 * this._presence;
       this._danger = onGround && flatDist < 14 ? 0.35 + 0.18 * (1 - flatDist / 14) : 0.12;
       this.updateChill(flatDist, 0.72);
@@ -299,26 +311,24 @@ export class VigilGhostBrain {
 
     if (this._state === "vanishing") {
       const t = this.stateTime;
-      // 1. Recoil pause (0..0.52 s), then eerie backward levitating glide into the stilt shadows
-      const glide = smoothstep(VANISH_RECOIL_SECONDS, VANISH_SECONDS, t);
+      // 1. Brief chilling recoil lock-on (0..0.28 s), then C2 backward levitating glide into stilt shadows
+      const glide = smoothstep(VANISH_RECOIL_SECONDS, VANISH_BODY_SECONDS, t);
       Vector3.LerpToRef(this.vanishStart, VIGIL_GHOST_VANISH_BACK, glide, this.position);
 
-      // 2. Silky non-linear dissolve with a chilling mid-fade cold tremor before melting to 0
-      const dissolve = smoothstep(VANISH_RECOIL_SECONDS * 0.8, VANISH_SECONDS, t);
-      const baseAlpha = Math.pow(1 - dissolve, 1.35);
-      const eerieShimmer =
-        dissolve > 0.05 && dissolve < 0.92
-          ? Math.sin(t * 21) * 0.035 * Math.sin(dissolve * Math.PI)
-          : 0;
-      this._presence = clamp(baseAlpha + eerieShimmer, 0, 1);
-      // Cold moonlight key lingers briefly on her pale face & hem as she turns to smoke
-      this._lightLevel =
-        clamp(Math.pow(1 - dissolve, 1.75) * (1.18 + 0.16 * Math.sin(t * 27)), 0, 1.35) *
-        (this._presence > 0.01 ? 1 : 0);
+      // 2. Strictly monotonic C2 quintic dissolve with lingering dark forest shadow-mist aftermath
+      const dissolve = smoothstep(VANISH_RECOIL_SECONDS, VANISH_BODY_SECONDS, t);
+      this._presence = t >= VANISH_BODY_SECONDS ? 0 : clamp(1 - dissolve, 0, 1);
+      const mistPeak = VANISH_RECOIL_SECONDS + (VANISH_BODY_SECONDS - VANISH_RECOIL_SECONDS) * 0.48;
+      this._mistOverride =
+        t <= mistPeak
+          ? smoothstep(0, mistPeak, t) * 0.92
+          : (1 - smoothstep(mistPeak, VANISH_TOTAL_SECONDS, t)) * 0.92;
+      // Sub-linear cold moonlight linger so her translucent mid-dissolve face & mist stay eerily readable all the way to zero
+      this._lightLevel = clamp(Math.pow(this._presence, 0.6) * 1.18, 0, 1.25);
       this._danger = 0.55 * this._presence;
       this.updateChill(flatDist, 0.78 * this._presence);
 
-      if (t >= VANISH_SECONDS) {
+      if (t >= VANISH_TOTAL_SECONDS) {
         this.reset();
       }
       return this._state !== prev;

@@ -4,9 +4,12 @@ import {
   keepRoadOpen,
   layoutTaxiForest,
   TAXI_ROAD_CLEAR,
+  trimTreeClimbers,
   type TaxiPlant,
 } from "@/episodes/ep1/travel/taxiForest";
 import { TAXI_FOREST_START, taxiRoadPoint, taxiRoadX } from "@/episodes/ep1/travel/taxiMotion";
+import type { Material } from "@babylonjs/core/Materials/material";
+import type { PlantTemplate } from "@/render/plantCopies";
 
 const TREES = new Set(["tree", "treeFar", "banyan"]);
 
@@ -67,5 +70,41 @@ describe("the ride's forest", () => {
     };
     expect(tip(tree)).toBeLessThan(2);
     expect(tip(keepRoadOpen(tree, limb))).toBeGreaterThan(2.4);
+  });
+
+  it("trims long hanging tree climbers cleanly without disturbing trunk or leaf geometry", () => {
+    const fakeMat = (name: string) => ({ name }) as unknown as Material;
+    const template: PlantTemplate = {
+      name: "test_tree",
+      height: 10,
+      parts: [
+        {
+          material: fakeMat("Vines_01"),
+          // Triangle 0 hangs low (y = 1..3), Triangle 1 sits in upper canopy (y = 7..9.5)
+          positions: new Float32Array([
+            0, 1.0, 0, 0.2, 2.0, 0, 0.1, 3.0, 0, 0, 7.0, 0, 0.2, 8.2, 0, 0.1, 9.5, 0,
+          ]),
+          normals: new Float32Array(18),
+          uvs: new Float32Array(12),
+          indices: new Uint32Array([0, 1, 2, 3, 4, 5]),
+        },
+        {
+          material: fakeMat("Bark_01"),
+          positions: new Float32Array([0, 0, 0, 0.3, 0, 0, 0.1, 8, 0]),
+          normals: new Float32Array(9),
+          uvs: new Float32Array(6),
+          indices: new Uint32Array([0, 1, 2]),
+        },
+      ],
+    };
+    const trimmed = trimTreeClimbers(template);
+    const vines = trimmed.parts.find((p) => p.material.name === "Vines_01");
+    const bark = trimmed.parts.find((p) => p.material.name === "Bark_01");
+    expect(vines?.indices.length).toBe(3);
+    expect(bark?.indices.length).toBe(3);
+    // Remaining upper vine vertices are lifted cleanly into the upper canopy (> 5.8 m)
+    for (const idx of vines!.indices) {
+      expect(vines!.positions[idx * 3 + 1]).toBeGreaterThan(6.0);
+    }
   });
 });

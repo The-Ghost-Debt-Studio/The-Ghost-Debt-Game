@@ -22,6 +22,7 @@ import { StudioBrandLibrary } from "./StudioKhmerLabels";
 import { StudioKhmerProps } from "./StudioKhmerProps";
 import { upgradeStudioLamps } from "./StudioLampUpgrades";
 import { buildPorcelainTeaSetMeshes, createPorcelainTeaMaterials } from "../shared/PorcelainTeaSet";
+import { Surfacer } from "../village/FuneralTextures";
 
 /** Close-range studio craftsmanship. Existing anchors, colliders and story IDs remain authoritative. */
 export class StudioDetails {
@@ -71,16 +72,51 @@ export class StudioDetails {
     this.walnut.clearCoat.roughness = 0.28;
     this.drawerWood = this.wood("drawer_cedar", "#a58a64", 0.76);
     this.brass = this.patinatedMetal();
-    this.darkBrass = this.mat("oxidised_brass", "#554a34", 0.62, 0.68);
-    this.black = this.mat("ebonite", "#23211c", 0.26, 0.08);
+    this.darkBrass = this.mat("oxidised_brass", "#7a6640", 0.52, 0.78);
+    this.black = this.mat("ebonite", "#766e68", 0.34, 0.06);
     this.black.clearCoat.isEnabled = true;
-    this.black.clearCoat.intensity = 0.46;
+    this.black.clearCoat.intensity = 0.44;
     this.black.clearCoat.roughness = 0.2;
-    this.paper = this.mat("unbleached_paper", "#dfcfaa", 0.96);
-    this.ceramic = this.mat("glazed_ivory", "#ccc4a8", 0.2);
+    this.paper = this.mat("unbleached_paper", "#d8caa8", 0.94);
+    this.ceramic = this.mat("glazed_ivory", "#dcd5c4", 0.32);
     this.ceramic.clearCoat.isEnabled = true;
-    this.ceramic.clearCoat.intensity = 0.55;
-    this.ceramic.clearCoat.roughness = 0.14;
+    this.ceramic.clearCoat.intensity = 0.52;
+    this.ceramic.clearCoat.roughness = 0.16;
+    const surfacer = new Surfacer(this.scene);
+    surfacer.dress(this.darkBrass, {
+      map: "al_brass",
+      worn: true,
+      metres: 0.25,
+      tint: "#987c4c",
+      roughness: 0.52,
+      metallic: 0.78,
+      relief: 0.7,
+    });
+    surfacer.dress(this.black, {
+      map: "st_ebonite",
+      worn: true,
+      metres: 0.22,
+      tint: "#7a726c",
+      roughness: 0.36,
+      metallic: 0.06,
+      relief: 0.55,
+    });
+    surfacer.dress(this.paper, {
+      map: "vd_card",
+      worn: true,
+      metres: 0.3,
+      tint: "#d8caa8",
+      roughness: 0.94,
+      relief: 0.55,
+    });
+    surfacer.dress(this.ceramic, {
+      map: "al_porcelain",
+      worn: true,
+      metres: 0.25,
+      tint: "#dcd5c4",
+      roughness: 0.32,
+      relief: 0.45,
+    });
     this.brands = new StudioBrandLibrary(this.scene);
     this.enhanceStudioMaterials();
     upgradeStudioLamps(this.scene, this.braidedTex, this.braidedBump);
@@ -160,8 +196,10 @@ export class StudioDetails {
         mat.clearCoat.isEnabled = true;
         mat.clearCoat.intensity = 0.48;
         mat.clearCoat.roughness = 0.22;
-        mat.bumpTexture = eboniteBump;
-        mat.bumpTexture.level = 0.14;
+        if (!mat.bumpTexture) {
+          mat.bumpTexture = eboniteBump;
+          mat.bumpTexture.level = 0.14;
+        }
       } else if (/^M_studio_braided_cord/.test(n)) {
         mat.albedoTexture = braidedTex;
         mat.albedoColor.set(1, 1, 1);
@@ -552,16 +590,49 @@ export class StudioDetails {
       roughness: 0.2,
       clearCoat: 0.75,
     });
-    const rugClothMat = this.cloneStudioMat("M_rug", "runner_rug", {
-      tint: new Color3(0.76, 0.56, 0.44),
+    const dsSurf = new Surfacer(this.scene);
+    const rugClothMat = this.mat("downstairs_runner_rug", "#d8cfc0", 0.94, 0);
+    dsSurf.dress(rugClothMat, {
+      map: "st_runner_rug",
+      worn: true,
+      metres: 0,
+      tint: "#d8cfc0",
       roughness: 0.94,
+      relief: 0.9,
+      sheen: "#5a221c",
     });
-    const iron = this.mat("downstairs_iron", "#1d1b19", 0.48, 0.78);
-    const enamelShade = this.mat("downstairs_enamel_shade", "#182d22", 0.24, 0.18);
+    const iron = this.mat("downstairs_iron", "#343230", 0.56, 0.78);
+    dsSurf.dress(iron, {
+      map: "vd_hardware",
+      worn: true,
+      metres: 0.3,
+      tint: "#383532",
+      roughness: 0.58,
+      metallic: 0.78,
+      relief: 0.85,
+    });
+    const enamelShade = this.mat("downstairs_enamel_shade", "#345c46", 0.32, 0.18);
+    dsSurf.dress(enamelShade, {
+      map: "vd_enamel",
+      worn: true,
+      metres: 0.28,
+      tint: "#34604a",
+      roughness: 0.34,
+      metallic: 0.14,
+      relief: 0.55,
+    });
     enamelShade.clearCoat.isEnabled = true;
-    enamelShade.clearCoat.intensity = 0.65;
-    enamelShade.clearCoat.roughness = 0.16;
-    const cord = this.mat("downstairs_cord", "#1d1814", 0.9, 0);
+    enamelShade.clearCoat.intensity = 0.55;
+    enamelShade.clearCoat.roughness = 0.18;
+    const cord = this.mat("downstairs_cord", "#2b211a", 0.88, 0);
+    if (this.braidedTex) {
+      cord.albedoTexture = this.braidedTex;
+      cord.albedoColor = Color3.White();
+    }
+    if (this.braidedBump) {
+      cord.bumpTexture = this.braidedBump;
+      cord.bumpTexture.level = 0.45;
+    }
 
     // 14-step shophouse flight (rise 0.19 m x 14 = 2.66 m) opening straight onto the ground-floor
     // entrance hall & western parlor cleanly inside the player's stair-gate sightline.
@@ -1081,16 +1152,12 @@ export class StudioDetails {
     }
 
     // 7. Lived-In 1932 Ground-Floor Furnishings composed right inside the stair-gate sightline!
-    this.scaleUVs(
-      this.box(
-        root,
-        "downstairs_runner_rug",
-        [0.82, 0.012, 1.85],
-        [doorCx + 0.04, floorY + 0.006, -11.52],
-        rugClothMat,
-      ),
-      1.1,
-      2.2,
+    this.box(
+      root,
+      "downstairs_runner_rug",
+      [0.82, 0.012, 1.85],
+      [doorCx + 0.04, floorY + 0.006, -11.52],
+      rugClothMat,
     );
     this.box(
       root,

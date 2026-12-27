@@ -25,21 +25,18 @@ export interface TaxiPass {
  * - Beat 1 (`crossing`): electrics die into silence, then lightning catches her GLIDING across
  *   the flooded ruts 8 m ahead of the bonnet, upright and motionless, facing the car, as the
  *   driver wrenches the wheel.
- * - Beat 2 (`mirror`): a big static staring face filling the rear-view mirror for 1.25 s right
- *   after the driver's stupa warning, then immediately gone before Sora reacts; turn round and
- *   the seat is empty.
  */
 export const TAXI_PASSES: readonly TaxiPass[] = [
   { kind: "crossing", start: 37.25, seconds: 0.95, beat: 0.53 / 0.95 },
 ];
 
 /**
- * Single motionless roadside sighting on Sora's right verge (strictly after 20 s):
- * standing right beside the road edge while the driver warns "Nobody waits by these trees
- * in this weather. Not anyone living." (29.4–34.4 s), caught clearly by headlamps & 30.4 s lightning.
+ * Single motionless roadside sighting on Sora's right wet road shoulder (strictly after 20 s):
+ * standing squarely ON the road verge while the driver warns "Nobody waits by these trees
+ * in this weather. Not anyone living." (29.4–34.4 s), flashed crisply by headlamps & 30.4 s lightning.
  */
 export const TAXI_STANDERS = [
-  { from: 28.4, level: 32.0, until: 32.5, lateral: 3.15, neckRoll: -0.2 },
+  { from: 29.55, level: 30.85, until: 31.35, lateral: 2.58, neckRoll: -0.2 },
 ] as const;
 
 /** The pass of `kind`. */
@@ -77,6 +74,8 @@ export interface SpiritPose {
   look: number;
   /** False between the flickers that show it: it is there, but the dark hides it. */
   visible: boolean;
+  /** 0–1: smooth C2 apparition condensation / dissolve envelope (zero 1-frame road pops). */
+  presence: number;
   /** 0–1: how far she is bent forward from the waist and neck. */
   hunch: number;
   /** Her head laid over to one side (radians). */
@@ -84,6 +83,11 @@ export interface SpiritPose {
   /** Seconds for her breathing and sway, or null: held dead still. */
   alive: number | null;
 }
+
+const smootherstep = (v: number): number => {
+  const c = Math.max(0, Math.min(1, v));
+  return c * c * c * (c * (c * 6 - 15) + 10);
+};
 
 /** Ride seconds of the four lightning strokes that illuminate the long stupa field in the forest. */
 export const TAXI_GARDEN_FLASHES = [40.4, 42.6, 45.1, 49.5] as const;
@@ -112,6 +116,29 @@ export function taxiLightning(t: number): number {
   );
 }
 
+/**
+ * Exact height (route-frame Y, including `TAXI_GROUND_DROP`) of the wet road surface at
+ * `(lateral, along)`, mirroring `tools/travel/build-taxi.py:1270-1278` verbatim.
+ */
+export function taxiRoadSurfaceY(lateral: number, along: number): number {
+  const span = 2.8;
+  const meander = 0.08 * Math.sin(along * 0.14) + 0.04 * Math.cos(along * 0.31);
+  const a = Math.abs(lateral);
+  const lShift = lateral - meander * Math.exp(-((lateral / 2.3) ** 2));
+  const ash = Math.abs(lShift);
+  const taper = Math.min(1, Math.max(0, (2.65 - a) / 0.35));
+  const rut =
+    Math.exp(-(((ash - 0.72) / 0.19) ** 2)) * 0.07 * (1 + 0.14 * Math.sin(along * 0.19) * taper);
+  const berm =
+    Math.exp(-(((ash - 1.0) / 0.12) ** 2)) * 0.022 + Math.exp(-(((ash - 0.44) / 0.1) ** 2)) * 0.018;
+  const edge = 0.06 * Math.min(1, Math.max(0, (a - 2.25) / 0.55)) ** 2;
+  const grain =
+    0.008 * Math.sin(along * 1.8 + lateral * 3) +
+    0.005 * Math.sin(along * 4.3 - lateral * 7.1) +
+    0.003 * Math.sin(along * 11.7 + lateral * 5.3);
+  return -0.13 + 0.055 * (1 - (lateral / span) ** 2) - rut + berm - edge + grain + TAXI_GROUND_DROP;
+}
+
 /** Where she is at ride time `t`, and how she holds herself; null when nowhere near. */
 export function taxiSpiritAt(t: number): SpiritPose | null {
   // Beat 0: standing dead-still in her white dress right beside the road on Sora's right verge,
@@ -120,17 +147,21 @@ export function taxiSpiritAt(t: number): SpiritPose | null {
     if (t >= stander.from && t <= stander.until) {
       const along = taxiDistance(stander.level);
       const at = taxiRoadPoint(stander.lateral, along);
+      const fadeIn = smootherstep((t - stander.from) / 0.36);
+      const fadeOut = smootherstep((stander.until - t) / 0.36);
       return {
         kind: "stander",
         x: at.x,
         z: at.z,
-        y: TAXI_GROUND_DROP + 0.04,
+        // Planted firmly on the wet road shoulder (1 cm mud contact so bare soles never hover over chords).
+        y: taxiRoadSurfaceY(stander.lateral, along) - 0.01,
         // Faces obliquely toward the road & oncoming headlamps so her white dress & face catch the beam.
         heading: taxiRoadHeading(along) - Math.PI * 0.72,
         clip: "stand",
         clipTime: HELD,
         look: 1,
         visible: true,
+        presence: fadeIn * fadeOut,
         hunch: 0.06,
         neckRoll: stander.neckRoll,
         alive: null,
@@ -144,6 +175,8 @@ export function taxiSpiritAt(t: number): SpiritPose | null {
     const along = taxiDistance(taxiPassBeat(crossing)) + 8.0;
     // Dead centre of the road when the lightning shows her.
     const at = taxiRoadPoint((t - taxiPassBeat(crossing)) * SPIRIT_GLIDE_SPEED, along);
+    const fadeIn = smootherstep((t - crossing.start) / 0.14);
+    const fadeOut = smootherstep((crossing.start + crossing.seconds - t) / 0.24);
     return {
       kind: "crossing",
       x: at.x,
@@ -154,6 +187,7 @@ export function taxiSpiritAt(t: number): SpiritPose | null {
       clipTime: HELD,
       look: 1,
       visible: true,
+      presence: fadeIn * fadeOut,
       hunch: 0.08,
       neckRoll: 0.32,
       alive: null,
@@ -169,19 +203,8 @@ export function taxiSwerve(t: number): number {
   return s >= 0 && s <= 2.3 ? -0.115 * Math.sin(s * 4.8) * Math.exp(-s * 1.75) : 0;
 }
 
-/**
- * Beat 2: the rear-view mirror — our 3D ghost model's pale staring face fills the mirror glass
- * for exactly 1.0 s in pure silence right after the Driver's stupa warning clears (47.75 s) and
- * snaps gone 50 ms before Sora's startled reaction & audio at 48.85 s ("Someone was in the
- * mirror… wait, there's nobody behind us."). Turn round and the seat is empty.
- */
-export const TAXI_MIRROR = { seated: { from: 47.8, to: 48.8 } } as const;
-
 /** Shock-beat impact times (s) for synchronized post-FX scare kicks, FOV punches & cabin flash bounces. */
-export const TAXI_SCARE_BEATS: readonly number[] = [
-  taxiPassBeat(taxiPass("crossing")),
-  TAXI_MIRROR.seated.from,
-];
+export const TAXI_SCARE_BEATS: readonly number[] = [taxiPassBeat(taxiPass("crossing"))];
 
 /** 0–1: visceral shock flinch peaking sharply on every major haunt impact (drives camera jolt & driver flinch). */
 export function taxiFlinch(t: number): number {
@@ -196,9 +219,8 @@ export function taxiFlinch(t: number): number {
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 /**
- * 0–1: vacuum-silence ducking BEFORE major haunt impacts!
- * Sucks rain, engine & wind down into an eerie dead-air vacuum before the crossing
- * and briefly as her face snaps into the rear-view mirror.
+ * 0–1: vacuum-silence ducking BEFORE the crossing haunt impact!
+ * Sucks rain, engine & wind down into an eerie dead-air vacuum right before she floats past.
  */
 export function taxiVacuumDuck(t: number): number {
   const window = (start: number, peak: number, drop: number) => {
@@ -207,14 +229,7 @@ export function taxiVacuumDuck(t: number): number {
     return clamp01(1 - (t - peak) / Math.max(0.02, drop - peak));
   };
   const cross = taxiPassBeat(taxiPass("crossing"));
-  return Math.max(
-    window(cross - 1.25, cross - 0.14, cross - 0.01) * 0.78,
-    window(
-      TAXI_MIRROR.seated.from - 0.55,
-      TAXI_MIRROR.seated.from + 0.12,
-      TAXI_MIRROR.seated.to + 0.25,
-    ) * 0.52,
-  );
+  return window(cross - 1.25, cross - 0.14, cross - 0.01) * 0.78;
 }
 
 /**
@@ -237,42 +252,4 @@ export function taxiElectrics(t: number): number {
 export function taxiMistLevel(t: number): number {
   const hump = (centre: number, width: number) => Math.exp(-(((t - centre) / width) ** 2));
   return 1 + 0.26 * hump(36.5, 4.2) + 0.12 * hump(45.0, 4.8);
-}
-
-export interface MirrorRiderPose {
-  /** Cabin-frame position (the cabin does not move with the route) and frozen posture. */
-  x: number;
-  y: number;
-  z: number;
-  lean: number;
-  /** 0–1 visibility coverage (instant 1 while shown, null otherwise). */
-  presence: number;
-  /** -1 to 1: head turned towards the rear-view mirror. */
-  attention: number;
-  /** 0–1: forward bend; 0 for a straight staring face. */
-  hunch: number;
-  /** Static head tilt (radians). */
-  neckRoll: number;
-}
-
-/**
- * The big static ghost face in the rear-view mirror at ride time `t`, or null.
- * Snaps in at full presence with zero motion for 1.0 s, then vanishes immediately.
- */
-export function taxiMirrorRiderAt(t: number): MirrorRiderPose | null {
-  const { seated } = TAXI_MIRROR;
-  if (t < seated.from || t > seated.to) return null;
-  // Placed dead-center along the rear-view mirror camera's sightline (mirrorEye at (0, 1.102, 0.378)
-  // looking toward (0.05, 0.89, -1.15) -> y ≈ 1.02 at z = -0.24) so our 3D ghost model's full face
-  // fills the mirror cleanly for 1.0 s then disappears immediately before Sora's line.
-  return {
-    x: 0.04,
-    y: -0.35,
-    z: -0.24,
-    lean: 0,
-    presence: 1,
-    attention: 1,
-    hunch: 0,
-    neckRoll: 0.04,
-  };
 }

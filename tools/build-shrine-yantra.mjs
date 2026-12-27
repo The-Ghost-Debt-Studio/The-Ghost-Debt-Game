@@ -12,8 +12,8 @@
  *
  * Writes one sheet for all of them, art-source/textures/shrineYantra/T_shrine_yantra_{BC,N,ORM}.png
  * (colour with its cut-out, normal, occlusion/roughness/metal), and layout.json: where each piece
- * is on it; and T_shrine_cord_*, red cord laid up of three strands, which repeats along itself.
- * tools/areas/build-shrine-bindings.py hangs them.
+ * is on it. tools/areas/build-shrine-bindings.py hangs them, on the cord that
+ * tools/build-cord-textures.mjs draws.
  */
 import { writeFileSync } from "node:fs";
 import sharp from "sharp";
@@ -23,7 +23,6 @@ const MAT = "art-source/library/materials";
 const S = 2048;
 
 // ------------------------------------------------------------------ pictures and noise
-const TAU = Math.PI * 2;
 const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 const smooth = (v, lo, hi) => {
   const t = clamp((v - lo) / (hi - lo));
@@ -416,73 +415,4 @@ const save = (data, channels, kind) =>
 await Promise.all([save(bc, 4, "BC"), save(nm, 3, "N"), save(orm, 3, "ORM")]);
 writeFileSync(`${ART}/layout.json`, `${JSON.stringify(layout, null, 2)}\n`);
 
-// ------------------------------------------------------------------ red cord
-/**
- * Three strands twisted together, each of many threads twisted the other way: `u` goes round it,
- * `v` along. Dyed red, handled, rained on: the crowns of it bleached and furred, the lay black.
- */
-{
-  const [w, h] = [256, 512];
-  const tall = new Float32Array(w * h);
-  const col = Buffer.alloc(w * h * 3);
-  const nor = Buffer.alloc(w * h * 3);
-  const surf = Buffer.alloc(w * h * 3);
-  // Noise that meets itself at every edge.
-  const loop = (x, y, nx, ny, s) => {
-    const wrap = (v, n) => ((v % n) + n) % n;
-    const [i, j] = [Math.floor(x), Math.floor(y)];
-    const [u, v] = [smooth(x - i, 0, 1), smooth(y - j, 0, 1)];
-    const g = (a, b) => hash(wrap(a, nx), wrap(b, ny), s);
-    return mix(mix(g(i, j), g(i + 1, j), u), mix(g(i, j + 1), g(i + 1, j + 1), u), v);
-  };
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const [u, v] = [x / w, y / h];
-      // Two turns of the lay to one repeat.
-      const lay = (u * 3 + v * 6) % 1;
-      const across = Math.abs(lay * 2 - 1);
-      const strand = Math.sqrt(Math.max(0, 1 - across * across));
-      const threads = 0.5 + 0.5 * Math.sin((u * 18 - v * 34 + lay * 2.2) * TAU);
-      const fur = loop(u * 96, v * 128, 96, 128, 3) * 0.6 + loop(u * 48, v * 40, 48, 40, 4) * 0.4;
-      tall[y * w + x] = strand * 1.0 + threads * 0.2 * strand + fur * 0.16;
-      const worn =
-        smooth(loop(u * 4, v * 7, 4, 7, 5) * 0.6 + fur * 0.4, 0.42, 0.66) *
-        smooth(strand, 0.6, 0.95);
-      const filth = smooth(loop(u * 3, v * 5, 3, 5, 6), 0.46, 0.75);
-      const deep = smooth(strand, 0.62, 0.12);
-      const base = [0.235, 0.0135, 0.0105].map(
-        (c) => c * (0.5 + 0.75 * threads) * (0.75 + 0.5 * fur),
-      );
-      const out = base.map((c, k) =>
-        mix(
-          mix(mix(c, [0.36, 0.085, 0.055][k], worn * 0.5), [0.035, 0.009, 0.006][k], filth * 0.6),
-          [0.011, 0.003, 0.0025][k],
-          deep * 0.88,
-        ),
-      );
-      for (let k = 0; k < 3; k++) col[(y * w + x) * 3 + k] = Math.round(srgb(out[k]) * 255);
-      surf[(y * w + x) * 3] = Math.round(255 * (1 - deep * 0.7));
-      surf[(y * w + x) * 3 + 1] = Math.round(255 * 0.93);
-    }
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const g = (a, b) => tall[((b + h) % h) * w + ((a + w) % w)];
-      const [nx, ny] = [-(g(x + 1, y) - g(x - 1, y)) * 9, (g(x, y + 1) - g(x, y - 1)) * 9];
-      const l = Math.hypot(nx, ny, 1);
-      [nx / l, ny / l, 1 / l].forEach(
-        (c, k) => (nor[(y * w + x) * 3 + k] = Math.round((c + 1) * 127.5)),
-      );
-    }
-  await Promise.all(
-    [
-      ["BC", col],
-      ["N", nor],
-      ["ORM", surf],
-    ].map(([kind, data]) =>
-      sharp(data, { raw: { width: w, height: h, channels: 3 } })
-        .png()
-        .toFile(`${ART}/T_shrine_cord_${kind}.png`),
-    ),
-  );
-}
 console.log("wrote the yantra sheet", ((performance.now() - started) / 1000).toFixed(1), "s");

@@ -33,6 +33,56 @@ export interface Watcher extends ShrineSpot {
   readonly lean: readonly [number, number];
 }
 
+type Place = readonly [number, number, number];
+/**
+ * Each straw person's forearms, elbow to wrist in the model's own axes (POSES in
+ * tools/areas/build-ting-mong.py), and how far down them the red thread is tied.
+ */
+export const FOREARMS: Record<
+  WatcherKind,
+  { readonly tied: number; readonly arms: readonly (readonly [Place, Place])[] }
+> = {
+  man: {
+    tied: 0.72,
+    arms: [
+      [
+        [0.275, 1.12, 0.02],
+        [0.262, 0.74, 0.075],
+      ],
+      [
+        [-0.262, 1.13, -0.015],
+        [-0.29, 0.8, 0.03],
+      ],
+    ],
+  },
+  hat: {
+    tied: 0.7,
+    arms: [
+      [
+        [0.4, 1.4, -0.03],
+        [0.62, 1.3, -0.02],
+      ],
+      [
+        [-0.4, 1.47, -0.03],
+        [-0.64, 1.47, 0],
+      ],
+    ],
+  },
+  woman: {
+    tied: 0.55,
+    arms: [
+      [
+        [0.235, 1.09, 0.075],
+        [0.045, 1.0, 0.235],
+      ],
+      [
+        [-0.225, 1.07, 0.085],
+        [-0.035, 1.015, 0.25],
+      ],
+    ],
+  },
+};
+
 /** The straw people: a ring round the clearing, open where the trail comes in. */
 export const WATCHERS: readonly Watcher[] = [
   { kind: "man", x: -1.7, z: 4.6, sunk: 0.02, lean: [0.03, -0.04] },
@@ -101,7 +151,7 @@ export const SHRINE_SCARE = {
   near: 2.95,
   looks: 0.8,
   /** How long they must have looked before turning away does anything (s). */
-  looked: 0.9,
+  looked: 0.55,
   /** Turned away from it (cosine), and looking at it again. */
   away: 0.25,
   back: 0.86,
@@ -188,6 +238,27 @@ export class ShrineScare {
   /** It has all happened already (a saved game). */
   spend(): void {
     this.stage = "spent";
+  }
+
+  /** Directly parts the cord and begins opening the doors (e.g., pressing E on doors or candles). */
+  part(): ShrineCue[] {
+    if (this.opened || this.stage === "parting" || this.stage === "spent") return [];
+    this.stage = "parting";
+    this.clock = 0;
+    return ["snap"];
+  }
+
+  /** Restores the initial tapping state on an in-place checkpoint rollback. */
+  reset(): void {
+    this.stage = "tapping";
+    this.looked = 0;
+    this.clock = 0;
+    this.wait = 0.6;
+    this.taps = 0;
+    this.walked = 0;
+    this.steps = 0;
+    this.still = 0;
+    this.met = false;
   }
 
   update(dt: number, sense: ShrineSense): ShrineCue[] {
@@ -331,5 +402,99 @@ export class ShrineScare {
     this.walked = -1.6;
     this.steps = 0;
     this.still = 0;
+  }
+}
+
+// ------------------------------------------------------------------ Act III Bronze Token procession
+
+export type ProcessionCue = "vacuum" | "tremor" | "cordGust" | "ringAwake";
+
+export const PROCESSION_MILESTONES = {
+  /** Just past the bamboo gate along the red-thread trail (m). */
+  gate: 13.5,
+  /** Deep middle stretch of the forest trail (m). */
+  midTrail: 28,
+  /** Final dark bend approaching the shrine clearing (m). */
+  bend: 41,
+  /** Distance from the shrine doors where the straw-watcher ring awakens (m). */
+  clearingDist: 11.5,
+} as const;
+
+export interface ProcessionSense {
+  /** True while carrying the refused Bronze Token back to the forest shrine (pre-placement). */
+  readonly active: boolean;
+  /** Perpendicular distance from the red-thread trail centreline (m). */
+  readonly trailDistance: number;
+  /** Distance progressed along the trail from the farm fence gap (m). */
+  readonly trailAlong: number;
+  /** Distance from the shrine doorway (m). */
+  readonly clearingDistance: number;
+}
+
+const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
+
+/**
+ * Act III Climax Walk: pure zero-jumpscare dread procession while Sora carries Grandfather's
+ * refused Bronze Token back down the dark old-forest trail to the abandoned shrine hearth.
+ */
+export class TokenProcession {
+  /** 0–1 dread pressure rising smoothly toward the shrine hearth. */
+  dread = 0;
+  /** 0–1 cold kerosene lamp choke felt along the trail. */
+  chill = 0;
+  /** 0–1 nocturnal insect/frog silence driving dead forest hush. */
+  silence = 0;
+  /** True once Sora enters the shrine ring and the straw watchers awaken toward her. */
+  ringAwake = false;
+
+  private readonly fired = new Set<ProcessionCue>();
+
+  reset(): void {
+    this.dread = 0;
+    this.chill = 0;
+    this.silence = 0;
+    this.ringAwake = false;
+    this.fired.clear();
+  }
+
+  update(dt: number, sense: ProcessionSense): ProcessionCue[] {
+    const cues: ProcessionCue[] = [];
+    const step = Math.max(0, Math.min(0.1, dt));
+    const inCorridor =
+      sense.active &&
+      ((sense.trailDistance < 8.5 && sense.trailAlong >= 11) || sense.clearingDistance < 14);
+
+    if (!inCorridor) {
+      const decay = Math.exp(-step * 2.5);
+      this.dread = this.dread * decay < 0.004 ? 0 : this.dread * decay;
+      this.chill = this.chill * decay < 0.004 ? 0 : this.chill * decay;
+      this.silence = this.silence * decay < 0.004 ? 0 : this.silence * decay;
+      if (!sense.active) this.ringAwake = false;
+      return cues;
+    }
+
+    const trailP = clamp01((sense.trailAlong - 11) / 38);
+    const clearP = clamp01((14 - sense.clearingDistance) / 9);
+    const progress = Math.max(trailP, clearP);
+
+    const k = 1 - Math.exp(-step * 2.8);
+    this.dread += (0.24 + 0.52 * progress - this.dread) * k;
+    this.chill += (0.16 + 0.46 * progress - this.chill) * k;
+    this.silence += (0.48 + 0.44 * progress - this.silence) * k;
+
+    const fire = (cue: ProcessionCue) => {
+      if (this.fired.has(cue)) return;
+      this.fired.add(cue);
+      cues.push(cue);
+    };
+
+    if (sense.trailAlong >= PROCESSION_MILESTONES.gate) fire("vacuum");
+    if (sense.trailAlong >= PROCESSION_MILESTONES.midTrail) fire("tremor");
+    if (sense.trailAlong >= PROCESSION_MILESTONES.bend) fire("cordGust");
+    if (sense.clearingDistance < PROCESSION_MILESTONES.clearingDist) {
+      this.ringAwake = true;
+      fire("ringAwake");
+    }
+    return cues;
   }
 }

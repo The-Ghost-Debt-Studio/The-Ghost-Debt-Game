@@ -1,13 +1,15 @@
 import type { Scene } from "@babylonjs/core/scene";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
-import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { RelicCraft } from "@/shared/RelicCraft";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
-import { seededRandom } from "@/audio/synth";
 import { TelephoneCord } from "@/player/TelephoneCord";
+import { villageBrandTextureUrl, type VillageBrandId } from "../village/VillageBrandLibrary";
 import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 
 /** Where a {@link WallTelephone} hangs, and what its parts are called. */
@@ -35,30 +37,121 @@ export class WallTelephone {
 
   constructor(scene: Scene, mount: WallTelephoneMount = HALL_MOUNT) {
     const c = new RelicCraft(scene);
-    const black = c.mat("telephone_bakelite", "#24201b", 0.29);
-    black.albedoTexture = c.painted("telephone_bakelite", (ctx) => {
-      const random = seededRandom(1932);
-      ctx.fillStyle = "#b2aaa0";
-      ctx.fillRect(0, 0, 512, 512);
-      for (let k = 0; k < 1200; k++) {
-        ctx.strokeStyle = `rgba(42,33,24,${random() * 0.09})`;
-        const x = random() * 512,
-          y = random() * 512;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + random() * 9, y + random() * 2);
-        ctx.stroke();
+    const makeTelPbr = (
+      name: string,
+      bcId: VillageBrandId | null,
+      nId: VillageBrandId,
+      hex: string,
+      roughness: number,
+      metallic: number,
+      bumpLevel = 1.0,
+      scale = 2,
+      clearCoat = 0,
+    ): PBRMaterial => {
+      const m = new PBRMaterial(`M_relic_${name}`, scene);
+      if (bcId) {
+        const bc = new Texture(
+          villageBrandTextureUrl(bcId),
+          scene,
+          false,
+          true,
+          Texture.TRILINEAR_SAMPLINGMODE,
+        );
+        bc.wrapU = Texture.WRAP_ADDRESSMODE;
+        bc.wrapV = Texture.WRAP_ADDRESSMODE;
+        bc.uScale = scale;
+        bc.vScale = scale;
+        bc.anisotropicFilteringLevel = 4;
+        m.albedoTexture = bc;
       }
-    });
-    const brass = c.surface("telephone_aged_brass", "#8c7146", "metal");
-    brass.roughness = 0.43;
-    const edge = c.mat("telephone_brass_edges", "#b79b64", 0.35, 0.78);
+      const nt = new Texture(
+        villageBrandTextureUrl(nId),
+        scene,
+        false,
+        true,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      nt.wrapU = Texture.WRAP_ADDRESSMODE;
+      nt.wrapV = Texture.WRAP_ADDRESSMODE;
+      nt.uScale = scale;
+      nt.vScale = scale;
+      nt.level = bumpLevel;
+      m.bumpTexture = nt;
+      m.albedoColor = Color3.FromHexString(hex).toLinearSpace();
+      m.roughness = roughness;
+      m.metallic = metallic;
+      if (clearCoat > 0) {
+        m.clearCoat.isEnabled = true;
+        m.clearCoat.intensity = clearCoat;
+        m.clearCoat.roughness = 0.24;
+      }
+      m.maxSimultaneousLights = 8;
+      return m;
+    };
+    const black = makeTelPbr(
+      "telephone_bakelite",
+      null,
+      "prop_dark_iron_n",
+      "#221e1a",
+      0.28,
+      0.04,
+      0.32,
+      3.5,
+      0.35,
+    );
+    const brass = makeTelPbr(
+      "telephone_aged_brass",
+      "prop_antique_brass_bc",
+      "prop_antique_brass_n",
+      "#c8ae74",
+      0.4,
+      0.82,
+      0.95,
+      2.2,
+    );
+    const edge = makeTelPbr(
+      "telephone_brass_edges",
+      "prop_antique_brass_bc",
+      "prop_antique_brass_n",
+      "#e0c688",
+      0.32,
+      0.86,
+      0.8,
+      2.5,
+    );
     const dark = c.mat("telephone_recesses", "#070806", 0.9);
-    const cord = c.surface("telephone_braided_cord", "#1d1813", "cloth");
-    cord.roughness = 0.94;
-    cord.metallic = 0;
+    const cord = makeTelPbr(
+      "telephone_braided_cord",
+      "hemp_rope_bc",
+      "hemp_rope_n",
+      "#2b231b",
+      0.94,
+      0,
+      1.3,
+      4,
+    );
     cord.environmentIntensity = 0.35;
-    const wood = c.surface("telephone_mounting_board", "#38271d", "wood");
+    const wood = makeTelPbr(
+      "telephone_mounting_board",
+      "al_rosewood_bc",
+      "al_rosewood_n",
+      "#5c3e2c",
+      0.56,
+      0.02,
+      1.2,
+      1.8,
+      0.16,
+    );
+    const numberCard = makeTelPbr(
+      "telephone_card",
+      "aged_cotton_linen_bc",
+      "paper_fiber_n",
+      "#cfc09a",
+      0.94,
+      0,
+      0.65,
+      1.5,
+    );
     this.root = c.root(mount.name, mount.position);
     this.root.rotation.y = mount.turn ?? 0;
     this.housing(c, this.root, "telephone_mounting_board", 0.166, 0.048, 0.46, 0.31, 0.018, wood);
@@ -112,15 +205,7 @@ export class WallTelephone {
     faceCylinder("telephone_rotary_wheel", 0.174, 0.008, -0.056, -0.025, 0, black);
     faceRing("telephone_wheel_edge", 0.17, 0.003, -0.061, -0.025, 0, edge);
     faceCylinder("telephone_number_card_rim", 0.072, 0.007, -0.064, -0.025, 0, edge);
-    faceCylinder(
-      "telephone_number_card",
-      0.064,
-      0.003,
-      -0.069,
-      -0.025,
-      0,
-      c.mat("telephone_card", "#c6b58c", 0.94),
-    );
+    faceCylinder("telephone_number_card", 0.064, 0.003, -0.069, -0.025, 0, numberCard);
 
     // Cutouts read as deep black wells below raised, worn brass lips.
     for (let k = 0; k < 10; k++) {

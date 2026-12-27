@@ -4,6 +4,7 @@ import { PhysicsRaycastResult } from "@babylonjs/core/Physics/physicsRaycastResu
 import { behindLeaves, type LeafScreen } from "@/shared/sight";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Game } from "@/core/Game";
+import type { DreadScore } from "@/audio/DreadScore";
 import type { NightLife } from "../act1/NightLife";
 import type { Vigil } from "../act1/Vigil";
 import type { VillageLights } from "../act1/VillageLights";
@@ -15,6 +16,7 @@ import {
   COFFIN,
   MONKS,
   PACE,
+  RESTLESS_HOUSE_CREAKS,
   THREAD_NEAR_Z,
   POWER,
   bowlClatterDue,
@@ -24,6 +26,8 @@ import {
   houseDoorwayDue,
   houseFlashSpot,
   housePassRoute,
+  indoorScareAllowed,
+  mistakeEscalation,
   monksDue,
   onHouseFloor,
   overheadStepsDue,
@@ -80,6 +84,8 @@ export class VillageHorrorDirector {
   readonly vigilWrong: VigilWrongness;
   readonly neakTaSeat: NeakTaSeat;
   readonly neakTaShout: NeakTaShout;
+  /** Subtle dread-score stings wired by ActOne once loaded. */
+  score: DreadScore | null = null;
   /** Seconds until the Neak Ta leaves his seat, after the wrong offering; 0 when he will not. */
   private neakTaDue = 0;
   private time = 0;
@@ -87,6 +93,8 @@ export class VillageHorrorDirector {
   private lastDetail = -Infinity;
   private lastIndoorScare = -Infinity;
   private lastIndoorDetail = -Infinity;
+  private lastRestlessCreak = 0;
+  private restlessCreakIndex = 0;
   /** When something was last going on, and how long Sora has been free to see anything. */
   private lastStir = -Infinity;
   private free = 0;
@@ -107,7 +115,7 @@ export class VillageHorrorDirector {
   constructor(
     private readonly game: Game,
     lights: VillageLights,
-    villageAudio: VillageAudio | null,
+    private readonly villageAudio: VillageAudio | null,
     preayAsset: AssetContainer,
     combAsset: AssetContainer,
     neakTa: NeakTa,
@@ -118,7 +126,7 @@ export class VillageHorrorDirector {
     private readonly screens: readonly LeafScreen[] = [],
   ) {
     this.road = new RoadLife(game);
-    this.shops = new ShopHaunts(game, lights, villageAudio);
+    this.shops = new ShopHaunts(game, lights, villageAudio, groundAt);
     this.shops.onScare = () => (this.lastStir = this.lastDetail = this.time);
     this.shops.onRoadBlackoutStart = () => {
       this.night.hushDogs();
@@ -149,6 +157,12 @@ export class VillageHorrorDirector {
     this.sightings.sees = this.poltergeist.sees = (point) => this.sees(point);
     this.poltergeist.onMissed = (id) => this.missed(id);
     this.vigilWrong.sound = (kind, at, volume) => villageAudio?.play(kind, at, volume);
+    const sting = (kind: "drop" | "shock" | "rise", volume: number) =>
+      this.score?.sting(kind, volume);
+    this.sightings.onImpact = sting;
+    this.poltergeist.onImpact = sting;
+    this.vigilWrong.onImpact = sting;
+    this.shops.onImpact = sting;
     if (import.meta.env.DEV) (window as unknown as { haunts: VillageHorrorDirector }).haunts = this;
   }
 
@@ -186,14 +200,27 @@ export class VillageHorrorDirector {
     );
   }
 
-  /** 0-1 for the score's pressure: a little while she is about, nothing otherwise. */
+  /** 0-1 for the score's pressure: responds to active apparitions, poltergeist beats, vigil wrongness, and ritual mistakes. */
   get dread(): number {
-    return this.active ? 0.35 : 0;
+    if (this.over) return 0;
+    const esc = mistakeEscalation(this.game.flags.get("ep1.haunt.mistakes", 0));
+    const inCompound = this.game.player.feet.z < 41;
+    let level = inCompound ? esc.level * 0.05 : 0;
+    if (this.vigilWrong.shadowShowing) level = Math.max(level, 0.48);
+    if (this.neakTaShout.active || this.neakTaSeat.active) level = Math.max(level, 0.45);
+    if (this.sightings.active) level = Math.max(level, 0.42);
+    if (this.shops.active) level = Math.max(level, 0.38);
+    if (this.poltergeist.active) level = Math.max(level, 0.28);
+    if (this.vigilWrong.stirring) level = Math.max(level, 0.25);
+    return Math.min(1, level);
   }
 
-  /** 0-1: how near she is, for the lamp's gutter. */
+  /** 0-1: how near she is, plus subtle cold flame jitter after ritual mistakes inside the compound. */
   get preayChill(): number {
-    return this.sightings.chill;
+    if (this.over) return 0;
+    const esc = mistakeEscalation(this.game.flags.get("ep1.haunt.mistakes", 0));
+    const baseChill = this.game.player.feet.z < 41 ? esc.ambientChill : 0;
+    return Math.max(this.sightings.chill, baseChill);
   }
 
   /** Rig Well haunting removed per playtest feedback (kept as no-op for compatibility). */
@@ -300,12 +327,19 @@ export class VillageHorrorDirector {
       play();
       this.showing = id;
     };
-    // One thing at a time, and a silence after each.
-    const busy = this.active || this.poltergeist.active || this.time - this.lastStir < PACE.breath;
-    const sightingReady = !busy && this.time - this.lastSighting >= PACE.sighting;
-    const detailReady = !busy && this.time - this.lastDetail >= PACE.detail;
-    const indoorScareReady = !busy && this.time - this.lastIndoorScare >= PACE.indoorScare;
-    const indoorDetailReady = !busy && this.time - this.lastIndoorDetail >= PACE.indoorDetail;
+    // One thing at a time, and a silence after each (tightened when ritual mistakes anger the night).
+    const mistakes = flags.get("ep1.haunt.mistakes", 0);
+    const esc = mistakeEscalation(mistakes);
+    const busy =
+      this.active ||
+      this.poltergeist.active ||
+      this.time - this.lastStir < PACE.breath * esc.paceScale;
+    const sightingReady = !busy && this.time - this.lastSighting >= PACE.sighting * esc.paceScale;
+    const detailReady = !busy && this.time - this.lastDetail >= PACE.detail * esc.paceScale;
+    const indoorScareReady =
+      !busy && this.time - this.lastIndoorScare >= PACE.indoorScare * esc.paceScale;
+    const indoorDetailReady =
+      !busy && this.time - this.lastIndoorDetail >= PACE.indoorDetail * esc.paceScale;
 
     // 4. Outdoor Preay distant sighting across the high covered walkway.
     //    (Well footsteps & servants' hut lamp/comb haunts removed; comb sits by the well
@@ -325,14 +359,21 @@ export class VillageHorrorDirector {
       }
     }
 
-    // 5. Inside the stilt house: genuine haunted jumpscares + physical poltergeist disturbances!
-    //    - `houseDoorway`: corridor doorway lunge jumpscare with blackout + door slam
-    //    - `housePass`: fast supernatural streak across the front hall or north corridor
-    //    - `houseFlash`: close-up face-to-face lunge jumpscare after exploring upstairs
-    //    - Unseen poltergeist knocks, clattering bowl, fallen shattered family photo
+    // 5. Inside the stilt house: paced across Act I -> Act II -> Act III (plus mistake escalation):
+    //    - Act I leans on unseen poltergeist disturbances + peripheral `housePass`.
+    //    - `houseDoorway` unlocks once the vigil/call has begun (or after a ritual mistake).
+    //    - `houseFlash` is held for Act II, prolonged vigil upstairs, or >= 2 ritual mistakes.
+    const indoorPacing = {
+      houseTime: this.houseTime,
+      callComplete: flags.get("ep1.arrival.callComplete", false),
+      vigilStarted: flags.get("ep1.vigil.started", false),
+      act2Started: flags.get("ep1.act2.started", false),
+      mistakes,
+    };
     if (
       indoorScareReady &&
       !done("houseDoorway") &&
+      indoorScareAllowed("houseDoorway", indoorPacing) &&
       houseDoorwayDue(feet, this.forward) &&
       this.inSight("houseDoorway", HOUSE_DOORWAY_SPOT)
     ) {
@@ -340,7 +381,7 @@ export class VillageHorrorDirector {
       show("houseDoorway", () => this.sightings.houseDoorway(HOUSE_DOORWAY_SPOT));
       return;
     }
-    if (indoorScareReady && !done("housePass") && this.houseTime >= 4) {
+    if (indoorScareReady && !done("housePass") && indoorScareAllowed("housePass", indoorPacing)) {
       const route = housePassRoute(feet, this.forward);
       if (route && this.inSight("housePass", route.from)) {
         this.lastIndoorScare = this.time;
@@ -348,11 +389,7 @@ export class VillageHorrorDirector {
         return;
       }
     }
-    if (
-      indoorScareReady &&
-      !done("houseFlash") &&
-      (this.houseTime >= 16 || flags.get("ep1.arrival.callComplete", false))
-    ) {
+    if (indoorScareReady && !done("houseFlash") && indoorScareAllowed("houseFlash", indoorPacing)) {
       const flashSpot = houseFlashSpot(feet, this.forward);
       if (flashSpot && this.inSight("houseFlash", flashSpot)) {
         this.lastIndoorScare = this.time;
@@ -387,6 +424,23 @@ export class VillageHorrorDirector {
       this.lastDetail = this.time;
       this.poltergeist.triggerWardrobeKnock();
       return;
+    }
+
+    // 5b. Restless house micro-creaks when Sora has angered the night with ritual mistakes.
+    if (
+      !busy &&
+      esc.level > 0 &&
+      feet.z < 5 &&
+      feet.z > -35 &&
+      Math.abs(feet.x) < 12 &&
+      this.time - this.lastRestlessCreak >= esc.creakInterval
+    ) {
+      const spot = RESTLESS_HOUSE_CREAKS[this.restlessCreakIndex++ % RESTLESS_HOUSE_CREAKS.length];
+      if (Vector3.Distance(feet, spot) > 3.2) {
+        this.lastRestlessCreak = this.time;
+        const kind = this.restlessCreakIndex % 2 === 0 ? "woodCreak" : "panelTap";
+        this.villageAudio?.play(kind, spot, 0.42 + esc.level * 0.1, 0.84 + Math.random() * 0.12);
+      }
     }
 
     // 3. The vigil, at the funeral.
@@ -486,15 +540,43 @@ export class VillageHorrorDirector {
     return flags.get("ep1.vigil.started", false) && !flags.get("ep1.act2.started", false);
   }
 
-  /** The seal is broken: whoever is out is gone at once, and no one comes again. */
-  layToRest(): void {
-    this.over = true;
+  /** Cancels in-flight scares without ending the director for the rest of the night. */
+  cancelTransient(): void {
+    this.neakTaDue = 0;
+    this.showing = null;
     this.shops.cancel();
     this.neakTaSeat.cancel();
     this.neakTaSeat.giveBack();
     this.neakTaShout.cancel();
     this.sightings.cancel();
     this.vigilWrong.dropShadow();
+  }
+
+  /** Re-syncs every haunt sub-director after an in-place checkpoint rollback while staying active. */
+  resetForRetry(): void {
+    this.cancelTransient();
+    this.over = this.game.flags.get("ep1.seal1.broken", false);
+    this.free = 0;
+    this.houseTime = 0;
+    this.vigilTime = 0;
+    this.lastSighting = -Infinity;
+    this.lastDetail = -Infinity;
+    this.lastIndoorScare = -Infinity;
+    this.lastIndoorDetail = -Infinity;
+    this.lastRestlessCreak = 0;
+    this.restlessCreakIndex = 0;
+    this.lastStir = -Infinity;
+    this.tried.clear();
+    this.misses.clear();
+    this.shops.resetForRetry();
+    this.poltergeist.resetForRetry();
+    this.vigilWrong.resetForRetry();
+  }
+
+  /** The seal is broken: whoever is out is gone at once, and no one comes again. */
+  layToRest(): void {
+    this.over = true;
+    this.cancelTransient();
   }
 
   /** Dawn: nothing more tonight. */

@@ -6,7 +6,10 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { Constants } from "@babylonjs/core/Engines/constants";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
+import { ShaderLanguage } from "@babylonjs/core/Materials/shaderLanguage";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { MirrorTexture } from "@babylonjs/core/Materials/Textures/mirrorTexture";
@@ -62,15 +65,18 @@ import {
   taxiWiperAngle,
 } from "./taxiMotion";
 import {
-  TAXI_MIRROR,
   TAXI_SCARE_BEATS,
   taxiElectrics,
   taxiFlinch,
-  taxiMirrorRiderAt,
   taxiSpiritAt,
   taxiSwerve,
 } from "./taxiApparitions";
-import { wearWhiteGhostLook } from "../entities/whiteGhostLook";
+import {
+  GHOST_SHADOW_CHARCOAL,
+  ghostDissolveCurves,
+  ghostShadowMistTexture,
+  wearWhiteGhostLook,
+} from "../entities/whiteGhostLook";
 import { taxiAnxietyLevel } from "./TaxiSoundscape";
 import { TaxiMist } from "./TaxiMist";
 import { foliageKind } from "@/render/FoliageWind";
@@ -88,11 +94,10 @@ import { TaxiScarecrows, taxiScarecrowRoom } from "./taxiScarecrows";
 import { buildTaxiVillageShops, isVillageShopNode, roadsideReach } from "./taxiVillageShops";
 import { TaxiTallGrass } from "./TaxiTallGrass";
 import { ageTaxiCabin } from "./taxiCabinWear";
+import { applyTaxiCabinDetailPass } from "./TaxiCabinDetailPass";
 import { buildTaxiKhmerProps, type TaxiKhmerPropsResult } from "./TaxiKhmerProps";
 import { enhanceTaxiMaterials, installMonsoonNightEnvironment } from "../shared/NightLookCraft";
 
-/** A layer the player's camera never draws (its mask is the default 0x0FFFFFFF). */
-const MIRROR_ONLY = 0x10000000;
 /** The white-dress woman is built 1.62 m tall; the haunts are placed for a 1.58 m figure. */
 const TAXI_GHOST_SCALE = 1.58 / 1.62;
 /** Metres ahead that each kind of roadside piece is drawn, whatever the quality allows beyond. */
@@ -220,53 +225,418 @@ function makeRainRippleNormals(scene: Scene): RawTexture {
   return tex;
 }
 
+const DRIVER_SKIN_PORE_TEX = "taxi_driver_skin_pore_detail";
+
 /**
- * Tileable 128x128 detailMap (R=albedo, G=normalY, B=roughness, A=normalX) of cotton drill: a 2/1
- * twill's diagonal ribs over uneven yarns. Up close the driver's shirt and waistcoat read as woven
- * cloth rather than smooth plaster; `repeat` sets how many weave tiles cover one UV unit.
- * `plain` gives a plain over-under weave instead, with no diagonal ribs (on a UV atlas the
- * ribs turn with every island).
+ * Seamless 256x256 organic human skin-pore & Langer micro-furrow Babylon PBR detailMap
+ * (R=albedo, G=normalY, B=neutral roughness 128, A=normalX). Uses smooth jittered cellular
+ * pores (~25 texels per cell) and crossed micro-lines so close-ups read as living dermis
+ * without Nyquist shimmer, noisy dots, or perturbing the baked anatomical roughness map.
  */
-function makeClothWeave(scene: Scene, name: string, repeat: number, plain = false): RawTexture {
-  const size = 128;
-  const height = new Float32Array(size * size);
-  const tone = new Float32Array(size * size);
-  const hash = (i: number, seed: number) => {
-    const n = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453;
+function makeSkinPoreDetail(scene: Scene): RawTexture {
+  const existing = scene.textures.find((t) => t.name === DRIVER_SKIN_PORE_TEX);
+  if (existing instanceof RawTexture) return existing;
+  const size = 256;
+  const cells = 10;
+  const cellSize = size / cells;
+  const hash = (ix: number, iy: number, seed: number) => {
+    const n = Math.sin(ix * 127.1 + iy * 311.7 + seed * 74.7) * 43758.5453;
     return n - Math.floor(n);
   };
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      // Yarns every 2 texels; twill ribs climb one yarn per row (plain: warp and weft alternate).
-      const rib = plain
-        ? Math.sin((x / 2) * Math.PI) * Math.sin((y / 2) * Math.PI) * 0.6
-        : Math.sin((((x + y) % 6) / 6) * Math.PI * 2);
-      const warp = Math.sin(((x % 2) + 0.5) * Math.PI);
-      const slub = (hash(x >> 1, 1) - 0.5) * 0.5 + (hash(y >> 1, 2) - 0.5) * 0.5;
-      height[y * size + x] = rib * 0.55 + warp * 0.25 + slub * 0.35;
-      tone[y * size + x] = slub * 0.8 + rib * 0.15;
+  // Precompute periodic jittered cellular pore centres, radii and depths.
+  const px = new Float32Array(cells * cells);
+  const py = new Float32Array(cells * cells);
+  const pr = new Float32Array(cells * cells);
+  const pd = new Float32Array(cells * cells);
+  for (let cy = 0; cy < cells; cy++) {
+    for (let cx = 0; cx < cells; cx++) {
+      const idx = cy * cells + cx;
+      px[idx] = (cx + 0.18 + hash(cx, cy, 1) * 0.64) * cellSize;
+      py[idx] = (cy + 0.18 + hash(cx, cy, 2) * 0.64) * cellSize;
+      pr[idx] = 3.6 + hash(cx, cy, 3) * 1.9;
+      pd[idx] = 0.52 + hash(cx, cy, 4) * 0.48;
     }
   }
+  const height = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    const uV = (y + 0.5) / size;
+    const gcy = Math.floor(y / cellSize);
+    for (let x = 0; x < size; x++) {
+      const uU = (x + 0.5) / size;
+      const gcx = Math.floor(x / cellSize);
+      // 1. Organic cellular dermal pores (wrapped 3x3 neighbourhood).
+      let pore = 0;
+      for (let oy = -1; oy <= 1; oy++) {
+        const cy = (gcy + oy + cells) % cells;
+        for (let ox = -1; ox <= 1; ox++) {
+          const cx = (gcx + ox + cells) % cells;
+          const idx = cy * cells + cx;
+          let dx = x + 0.5 - px[idx];
+          let dy = y + 0.5 - py[idx];
+          if (dx > size * 0.5) dx -= size;
+          if (dx < -size * 0.5) dx += size;
+          if (dy > size * 0.5) dy -= size;
+          if (dy < -size * 0.5) dy += size;
+          const r = pr[idx];
+          const d2 = (dx * dx + dy * dy) / (r * r);
+          if (d2 < 2.2) {
+            pore -= Math.exp(-d2 * 1.75) * pd[idx];
+          }
+        }
+      }
+      // 2. Subtle crossed epidermal Langer micro-lines connecting pores (organic domain warp).
+      const warpA = 0.045 * Math.sin((uU * 3 + uV * 2) * Math.PI * 2);
+      const warpB = 0.045 * Math.cos((uU * 2 - uV * 3) * Math.PI * 2);
+      const lineA = Math.sin((uU * 8 + uV * 5 + warpA) * Math.PI * 2);
+      const lineB = Math.sin((uU * 6 - uV * 9 + warpB) * Math.PI * 2);
+      const microLine = (lineA * 0.55 + lineB * 0.45) * 0.2;
+      // 3. Soft intermediate cellular micro-undulation.
+      const pebble =
+        Math.sin((uU * 14 + uV * 11) * Math.PI * 2) *
+        Math.cos((uU * 11 - uV * 13) * Math.PI * 2) *
+        0.12;
+      height[y * size + x] = pore * 0.72 + microLine + pebble;
+    }
+  }
+  // Normalize mean to zero so albedo modulation stays strictly tone-neutral around 128.
+  let mean = 0;
+  for (let i = 0; i < height.length; i++) mean += height[i];
+  mean /= height.length;
+  for (let i = 0; i < height.length; i++) height[i] -= mean;
+
+  const at = (xx: number, yy: number) => height[((yy + size) % size) * size + ((xx + size) % size)];
   const rgba = new Uint8Array(size * size * 4);
+  const clampByte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  const strength = 0.85;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const at = (xx: number, yy: number) =>
-        height[((yy + size) % size) * size + ((xx + size) % size)];
-      const nx = -(at(x + 1, y) - at(x - 1, y)) * 0.9;
-      const ny = -(at(x, y + 1) - at(x, y - 1)) * 0.9;
+      const nx = -(at(x + 1, y) - at(x - 1, y)) * strength;
+      const ny = -(at(x, y + 1) - at(x, y - 1)) * strength;
       const len = Math.hypot(nx, ny, 1);
-      const i = (y * size + x) * 4;
-      rgba[i] = Math.round(128 + tone[y * size + x] * 36);
-      rgba[i + 1] = Math.round(127.5 + (ny / len) * 127.5);
-      rgba[i + 2] = Math.round(128 + height[y * size + x] * 18);
-      rgba[i + 3] = Math.round(127.5 + (nx / len) * 127.5);
+      const h = at(x, y);
+      const o = (y * size + x) * 4;
+      rgba[o] = clampByte(128 + h * 20);
+      rgba[o + 1] = clampByte(127.5 + (ny / len) * 127.5);
+      // Strictly neutral B=128 so baked cornea/T-zone/cheek/hair roughness stays untouched.
+      rgba[o + 2] = 128;
+      rgba[o + 3] = clampByte(127.5 + (nx / len) * 127.5);
     }
   }
-  const tex = RawTexture.CreateRGBATexture(rgba, size, size, scene, true, false);
+  const tex = RawTexture.CreateRGBATexture(
+    rgba,
+    size,
+    size,
+    scene,
+    true,
+    false,
+    Constants.TEXTURE_TRILINEAR_SAMPLINGMODE,
+  );
+  tex.name = DRIVER_SKIN_PORE_TEX;
   tex.wrapU = tex.wrapV = RawTexture.WRAP_ADDRESSMODE;
+  tex.anisotropicFilteringLevel = 8;
+  tex.uScale = tex.vScale = 38;
+  return tex;
+}
+
+/**
+ * WebGL2 (GLSL) & WebGPU (WGSL) fragment block for `M_taxi_driver_skin` injected at
+ * `CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION`:
+ * 1. Replaces Babylon's unmasked `diffuseTransmissionBase` (which otherwise leaks orange-red
+ *    through jet-black hair, eyebrows, pupils and dark oral depth) with albedo- & skin-masked
+ *    warm dermal scatter.
+ * 2. Adds subtle pre-integrated-style warm hemoglobin scatter strictly along the living skin
+ *    shadow terminator (zero in deep shadow, zero in bright highlights).
+ * 3. Adds subtle warm epidermal vellus-hair grazing wrap strictly on lit living skin.
+ * 4. Restores crisp wet tear-film corneal specular catchlights on the eyeball (`roughness < 0.15`)
+ *    without adding greasy shine to skin, brows, stubble or hair.
+ */
+export function driverSkinCraftCode(wgsl: boolean): string {
+  const glsl = `#ifndef UNLIT
+{
+  float ds_luma = dot(surfaceAlbedo, vec3(0.299, 0.587, 0.114));
+  float ds_warmth = smoothstep(1.06, 1.42, surfaceAlbedo.r / max(surfaceAlbedo.g, 0.001));
+  float ds_skin = smoothstep(0.012, 0.040, ds_luma)
+    * ds_warmth
+    * smoothstep(0.14, 0.24, roughness)
+    * (1.0 - smoothstep(0.76, 0.90, roughness));
+  float ds_eye = 1.0 - smoothstep(0.09, 0.15, roughness);
+  float ds_diffLum = dot(diffuseBase, vec3(0.299, 0.587, 0.114));
+#ifdef SS_TRANSLUCENCY
+  vec3 ds_rawTrans = diffuseTransmissionBase * U.vLightingIntensity.x * ambientOcclusionForDirectDiffuse;
+  vec3 ds_dermalTrans = ds_rawTrans * (surfaceAlbedo * 2.1 + vec3(0.05, 0.014, 0.006)) * ds_skin;
+  finalDiffuse = max(finalDiffuse - ds_rawTrans + ds_dermalTrans, vec3(0.0));
+#endif
+  float ds_term = smoothstep(0.004, 0.070, ds_diffLum) * (1.0 - smoothstep(0.095, 0.36, ds_diffLum));
+  finalDiffuse = finalDiffuse + surfaceAlbedo * vec3(0.24, 0.055, 0.018) * (ds_term * ds_skin * 0.34)
+    * U.vLightingIntensity.x * ambientOcclusionForDirectDiffuse;
+  float ds_fres = 1.0 - clamp(NdotV, 0.0, 1.0);
+  float ds_fres4 = ds_fres * ds_fres * ds_fres * ds_fres;
+  float ds_vellus = ds_fres4 * ds_skin * smoothstep(0.008, 0.14, ds_diffLum);
+  finalDiffuse = finalDiffuse + vec3(0.11, 0.072, 0.048) * (ds_vellus * 0.36) * aoOut.ambientOcclusionColor;
+#ifdef SPECULARTERM
+  finalSpecularScaled = finalSpecularScaled * (1.0 + ds_eye * 2.15);
+#endif
+#ifdef REFLECTION
+  finalRadianceScaled = finalRadianceScaled * (1.0 + ds_eye * 1.1);
+#endif
+}
+#endif`;
+  if (!wgsl) return glsl.replace(/\bU\./g, "");
+  return glsl
+    .replace(
+      /^(\s*)(float|vec3) (\w+) =/gm,
+      (_, indent: string, type: string, name: string) =>
+        `${indent}let ${name}: ${type === "float" ? "f32" : "vec3f"} =`,
+    )
+    .replace(/\bvec3\(/g, "vec3f(")
+    .replace(/\bU\./g, "uniforms.");
+}
+
+/**
+ * Lightweight zero-uniform MaterialPlugin giving `M_taxi_driver_skin` albedo-masked dermal SSS,
+ * warm hemoglobin terminator curvature, subtle lit-skin vellus wrap, and wet cornea catchlights
+ * identically across WebGL2 and WebGPU.
+ */
+export class DriverSkinCraftPlugin extends MaterialPluginBase {
+  constructor(material: PBRMaterial) {
+    super(material, "DriverSkinCraft", 200, {}, true, true);
+    this.doNotSerialize = true;
+  }
+
+  override isCompatible(): boolean {
+    return true;
+  }
+
+  override getClassName(): string {
+    return "DriverSkinCraftPlugin";
+  }
+
+  override getCustomCode(type: string, language: ShaderLanguage): Record<string, string> | null {
+    if (type !== "fragment") return null;
+    return {
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: driverSkinCraftCode(
+        language === ShaderLanguage.WGSL,
+      ),
+    };
+  }
+}
+
+/**
+ * Tileable 256x256 smooth-yarn Babylon PBR detailMap (R=albedo, G=normalY, B=roughness, A=normalX)
+ * with 16 rounded threads per tile (16 texels per yarn — zero Nyquist checkerboard aliasing or
+ * moiré at oblique angles). `plain = true` builds crisp plain-weave cotton poplin; `plain = false`
+ * builds broken 2/2 herringbone/twill wool tweed for the driver's newsboy flat cap.
+ */
+function makeClothWeave(scene: Scene, name: string, repeat: number, plain = false): RawTexture {
+  const existing = scene.textures.find((t) => t.name === name);
+  if (existing instanceof RawTexture) return existing;
+  const size = 256;
+  const threads = 16;
+  const pitch = size / threads;
+  const height = new Float32Array(size * size);
+  const tone = new Float32Array(size * size);
+  const yarnBody = (k: number, axis: number) =>
+    0.85 + 0.15 * Math.sin(((k % threads) + 1) * 12.9898 + axis * 78.233);
+  for (let y = 0; y < size; y++) {
+    const v = (y + 0.5) / pitch;
+    const j = Math.floor(v);
+    const dv = v - j;
+    const weftArch = Math.sin(Math.PI * dv);
+    const weftBody = yarnBody(j, 1);
+    for (let x = 0; x < size; x++) {
+      const u = (x + 0.5) / pitch;
+      const i = Math.floor(u);
+      const du = u - i;
+      const warpArch = Math.sin(Math.PI * du);
+      const warpBody = yarnBody(i, 0);
+      const slub =
+        0.08 * Math.sin((u * 1.5 + j * 2.1) * Math.PI) +
+        0.08 * Math.cos((v * 1.5 + i * 1.9) * Math.PI);
+      const warp = warpArch * warpBody * (1 + slub);
+      const weft = weftArch * weftBody * (1 - slub);
+      let over: boolean;
+      if (plain) {
+        over = (i + j) % 2 === 0;
+      } else {
+        // Classic 2/2 broken herringbone wool tweed reversing every 8 warp threads.
+        const chevron = i < threads / 2 ? i + j : threads - 1 - i + j;
+        over = chevron % 4 < 2;
+      }
+      const h = over
+        ? Math.max(warp * (0.64 + 0.36 * weftArch), weft * 0.44)
+        : Math.max(weft * (0.64 + 0.36 * warpArch), warp * 0.44);
+      height[y * size + x] = h;
+      tone[y * size + x] = h - 0.55 + slub * 0.5;
+    }
+  }
+  const at = (xx: number, yy: number) => height[((yy + size) % size) * size + ((xx + size) % size)];
+  const rgba = new Uint8Array(size * size * 4);
+  const clampByte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  const strength = plain ? 1.25 : 1.4;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const nx = -(at(x + 1, y) - at(x - 1, y)) * strength;
+      const ny = -(at(x, y + 1) - at(x, y - 1)) * strength;
+      const len = Math.hypot(nx, ny, 1);
+      const h = at(x, y);
+      const o = (y * size + x) * 4;
+      rgba[o] = clampByte(128 + tone[y * size + x] * (plain ? 34 : 44));
+      rgba[o + 1] = clampByte(127.5 + (ny / len) * 127.5);
+      // Yarn crests slightly smoother, inter-thread valleys slightly rougher around neutral 128.
+      rgba[o + 2] = clampByte(136 - h * 18);
+      rgba[o + 3] = clampByte(127.5 + (nx / len) * 127.5);
+    }
+  }
+  const tex = RawTexture.CreateRGBATexture(
+    rgba,
+    size,
+    size,
+    scene,
+    true,
+    false,
+    Constants.TEXTURE_TRILINEAR_SAMPLINGMODE,
+  );
+  tex.wrapU = tex.wrapV = RawTexture.WRAP_ADDRESSMODE;
+  tex.anisotropicFilteringLevel = 8;
   tex.uScale = tex.vScale = repeat;
   tex.name = name;
   return tex;
+}
+
+/**
+ * Applies calibrated runtime PBR shading for the sculpted taxi driver's 4 hero materials
+ * (`M_taxi_driver_skin`, `M_taxi_driver_cloth`, `M_taxi_driver_cap`, `M_taxi_driver_leather`)
+ * plus legacy `M_taxi_driver_eye`. Designed to reinforce the Cycles-baked ORM/normal atlases
+ * without double-stacking micro-relief, washing out crevice AO, or bleeding SSS onto dark hair/eyes.
+ */
+export function styleTaxiDriverMaterial(
+  material: PBRMaterial,
+  scene: Scene,
+  clothWeave?: (repeat: number, plain?: boolean) => RawTexture,
+): boolean {
+  const getWeave =
+    clothWeave ??
+    ((repeat: number, plain = false) =>
+      makeClothWeave(scene, `taxi_cloth_weave_${repeat}_${plain ? "p" : "t"}`, repeat, plain));
+
+  if (material.name === "M_taxi_driver_skin") {
+    // Living Khmer human skin + wet corneas + matte brows/stubble/hair sharing one 2K atlas:
+    // baked 1K UASTC ORM drives cornea (0.06-0.08), tear-line (0.16-0.22), lips/T-zone/nails
+    // (0.26-0.38), satin cheeks/hands (0.46-0.60), and matte brows/stubble/hair (0.72-0.92).
+    material.metallic = 0;
+    material.roughness = 1;
+    material.metallicF0Factor = 0.56;
+    material.specularIntensity = 0.44;
+    material.environmentIntensity = 0.28;
+    material.directIntensity = 1.0;
+    material.ambientTextureImpactOnAnalyticalLights = 0.86;
+    material.enableSpecularAntiAliasing = true;
+    material.clearCoat.isEnabled = false;
+    material.sheen.isEnabled = false;
+    if (material.bumpTexture) material.bumpTexture.level = 0.85;
+    material.subSurface.isTranslucencyEnabled = true;
+    material.subSurface.useAlbedoToTintTranslucency = true;
+    material.subSurface.translucencyIntensity = 0.07;
+    material.subSurface.tintColor = new Color3(0.84, 0.3, 0.16);
+    material.subSurface.diffusionDistance = new Color3(0.85, 0.32, 0.18);
+    material.subSurface.minimumThickness = 0.5;
+    material.subSurface.maximumThickness = 1.0;
+    material.detailMap.isEnabled = true;
+    material.detailMap.texture = makeSkinPoreDetail(scene);
+    material.detailMap.diffuseBlendLevel = 0.04;
+    material.detailMap.bumpLevel = 0.085;
+    material.detailMap.roughnessBlendLevel = 0;
+    if (!material.pluginManager?.getPlugin("DriverSkinCraft")) {
+      new DriverSkinCraftPlugin(material);
+    }
+    return true;
+  }
+
+  if (material.name === "M_taxi_driver_cloth") {
+    // Woven 1930s Cambodian cotton poplin work shirt + dark drill trousers (with horn/MOP buttons
+    // at baked roughness 0.28-0.38 catching subtle glints while cotton stays 0.76-0.94 matte).
+    material.metallic = 0;
+    material.roughness = 1;
+    material.metallicF0Factor = 0.42;
+    material.specularIntensity = 0.36;
+    material.environmentIntensity = 0.34;
+    material.directIntensity = 1.0;
+    material.ambientTextureImpactOnAnalyticalLights = 0.85;
+    material.enableSpecularAntiAliasing = true;
+    material.clearCoat.isEnabled = false;
+    material.sheen.isEnabled = true;
+    material.sheen.intensity = 0.16;
+    material.sheen.roughness = 0.72;
+    material.sheen.linkSheenWithAlbedo = true;
+    material.sheen.albedoScaling = true;
+    material.detailMap.isEnabled = true;
+    material.detailMap.texture = getWeave(68, true);
+    material.detailMap.diffuseBlendLevel = 0.06;
+    material.detailMap.bumpLevel = 0.13;
+    material.detailMap.roughnessBlendLevel = 0.05;
+    if (material.bumpTexture) material.bumpTexture.level = 0.88;
+    return true;
+  }
+
+  if (material.name === "M_taxi_driver_cap") {
+    // Dedicated weathered charcoal-taupe wool herringbone tweed flat cap (roughness 0.84-0.96,
+    // rubbed visor brim 0.76-0.82) with soft albedo-linked fibrous wool grazing sheen.
+    material.metallic = 0;
+    material.roughness = 1;
+    material.metallicF0Factor = 0.28;
+    material.specularIntensity = 0.24;
+    material.environmentIntensity = 0.3;
+    material.directIntensity = 1.0;
+    material.ambientTextureImpactOnAnalyticalLights = 0.88;
+    material.enableSpecularAntiAliasing = true;
+    material.clearCoat.isEnabled = false;
+    material.sheen.isEnabled = true;
+    material.sheen.intensity = 0.26;
+    material.sheen.roughness = 0.82;
+    material.sheen.linkSheenWithAlbedo = true;
+    material.sheen.albedoScaling = true;
+    material.detailMap.isEnabled = true;
+    material.detailMap.texture = getWeave(26, false);
+    material.detailMap.diffuseBlendLevel = 0.07;
+    material.detailMap.bumpLevel = 0.15;
+    material.detailMap.roughnessBlendLevel = 0.06;
+    if (material.bumpTexture) material.bumpTexture.level = 0.9;
+    return true;
+  }
+
+  if (material.name === "M_taxi_driver_leather") {
+    // Pebbled, creased full-grain belt & boots (baked roughness 0.46-0.76) + brass buckle
+    // packed into ORM blue channel (B=0.85 on buckle, 0.0 on leather; enabled whenever ORM
+    // occlusionTexture is present so pre-ORM assets stay safely dielectric).
+    material.metallic = material.ambientTexture ? 1 : 0;
+    material.useMetallnessFromMetallicTextureBlue = true;
+    material.roughness = 1;
+    material.metallicF0Factor = 0.85;
+    material.specularIntensity = 0.78;
+    material.environmentIntensity = 0.42;
+    material.directIntensity = 1.0;
+    material.ambientTextureImpactOnAnalyticalLights = 0.85;
+    material.enableSpecularAntiAliasing = true;
+    // Never coat creases & stitching in uniform plastic clearcoat: let baked roughness + subtle
+    // oiled-leather grazing sheen deliver realistic crease vs grain specular contrast.
+    material.clearCoat.isEnabled = false;
+    material.sheen.isEnabled = true;
+    material.sheen.intensity = 0.09;
+    material.sheen.roughness = 0.56;
+    material.sheen.linkSheenWithAlbedo = true;
+    material.sheen.albedoScaling = true;
+    if (material.bumpTexture) material.bumpTexture.level = 0.9;
+    return true;
+  }
+
+  if (material.name === "M_taxi_driver_eye") {
+    material.clearCoat.isEnabled = true;
+    material.clearCoat.intensity = 1;
+    material.clearCoat.roughness = 0.04;
+    return true;
+  }
+
+  return false;
 }
 
 /**
@@ -360,7 +730,6 @@ const DRIVER_BODY_KEYS: readonly (keyof DriverBodyPose)[] = [
   "lean_peer",
 ];
 const SORA_BODY_KEYS: readonly (keyof SoraBodyPose)[] = ["breathe", "tense_grip", "fidget"];
-const MIRROR_FALLBACK_CAM = new Vector3(0, 1.102, 0.378);
 
 export class TaxiVisuals {
   readonly route: TransformNode;
@@ -391,7 +760,6 @@ export class TaxiVisuals {
   private readonly shopLightPool: PointLight[] = [];
   private readonly pickedIdx: number[] = [];
   private readonly pickedDist: number[] = [];
-  private readonly savedRiderIntensities: number[] = [];
   /** The left lamp's shadows, and the roadside that may cast into them. */
   private headlampShadow: ShadowGenerator | null = null;
   private shadowCasters = new Set<AbstractMesh>();
@@ -404,7 +772,6 @@ export class TaxiVisuals {
   private readonly domeLight: PointLight;
   private readonly mirrorCabinFill: PointLight;
   private mirrorFillTarget = 0;
-  private mirrorRiderBoost = 0;
   private readonly soraFill: PointLight;
   private readonly footwellLight: PointLight | null;
   private readonly roadBounce: PointLight;
@@ -421,6 +788,17 @@ export class TaxiVisuals {
   private wheelAngle = 0;
   /** The white-dress woman of the studio on the road (white_ghost.glb), on motion capture. */
   private readonly spirit: MocapFigure;
+  private readonly spiritTracked: {
+    readonly material: PBRMaterial;
+    readonly isHair: boolean;
+    readonly baseAlbedo: Color3;
+    readonly baseClearCoat: number;
+  }[] = [];
+  private readonly spiritMistMat: PBRMaterial;
+  private readonly spiritMistPlanes: Mesh[] = [];
+  private spiritBodyExcluded = false;
+  private spiritHairExcluded = false;
+  private spiritWarmFrame = 0;
   /** Frames left to draw it out of sight below the road, so it compiles before it is needed. */
   private spiritWarm = 4;
   /**
@@ -428,12 +806,6 @@ export class TaxiVisuals {
    * the car: the storm's own light comes from above and behind it and leaves only a hole.
    */
   private readonly spiritFill: PointLight;
-  /** What sits behind Sora: the same woman, drawn only as a big static face in the rear-view mirror. */
-  private readonly rider: MocapFigure;
-  private readonly riderLights: PointLight[] = [];
-  private readonly riderEyes: StandardMaterial;
-  private mirrorWasActive = false;
-  private riderPosed = false;
   private warming = false;
   private readonly wipers: TransformNode[] = [];
   private readonly sky: StormSky;
@@ -465,7 +837,6 @@ export class TaxiVisuals {
   private lastYaw = 0;
   private lastSpeed = 6.8;
   private lastT = -1;
-  private mirrorCharmTriggered = false;
   private readonly blinkTargets: MorphTarget[] = [];
   /** The driver's head/face shapes by name, eased towards taxiDriverFace each frame. */
   private readonly faceTargets = new Map<keyof DriverFace, MorphTarget[]>();
@@ -572,15 +943,20 @@ export class TaxiVisuals {
       if (!(material instanceof PBRMaterial)) continue;
       if (FOLIAGE_IN_THE_LAMPS.test(material.name)) {
         if (material.name.startsWith("M_flora_") || material.name.startsWith("M_ep1_flora_")) {
-          // ep1-refine scanned forest_tree_gn, banana_clump, and sugar_palm materials:
-          // preserve their deep wet tropical green and bark palette, never washing out in headlamps!
+          // ep1-refine scanned forest_tree_gn, banana_clump, sugar_palm & grass_clump materials:
+          // preserve deep wet tropical green and bark palette, never washing out in headlamps!
+          const isGrass = /grass/i.test(material.name);
           const isLeaf = foliageKind(material.name) !== "bark";
           material.albedoColor.multiplyInPlace(
-            isLeaf ? new Color3(0.58, 0.7, 0.5) : new Color3(0.54, 0.5, 0.46),
+            isGrass
+              ? new Color3(0.26, 0.34, 0.2)
+              : isLeaf
+                ? new Color3(0.58, 0.7, 0.5)
+                : new Color3(0.54, 0.5, 0.46),
           );
-          material.directIntensity = isLeaf ? 0.68 : 0.56;
-          material.roughness = isLeaf ? 0.42 : 0.68;
-          material.specularIntensity = isLeaf ? 0.28 : 0.16;
+          material.directIntensity = isGrass ? 0.3 : isLeaf ? 0.68 : 0.56;
+          material.roughness = isGrass ? 0.78 : isLeaf ? 0.42 : 0.68;
+          material.specularIntensity = isGrass ? 0.1 : isLeaf ? 0.28 : 0.16;
           if (material.transparencyMode === PBRMaterial.PBRMATERIAL_ALPHABLEND)
             material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
         } else if (material.name.startsWith("M_paddy_rice_")) {
@@ -636,6 +1012,7 @@ export class TaxiVisuals {
     hemi.groundColor.set(0.06, 0.08, 0.11);
     hemi.specular.set(0.02, 0.026, 0.038);
     hemi.intensity = NIGHT_LOOK.skyIntensity * 0.46;
+    hemi.renderPriority = 4;
     const moon = new DirectionalLight("taxi_moonlight", new Vector3(-0.25, -0.45, -0.85), scene);
     moon.diffuse = Color3.FromHexString("#7A9AD4");
     moon.specular.set(0.06, 0.08, 0.12);
@@ -643,6 +1020,7 @@ export class TaxiVisuals {
     this.flash = new DirectionalLight("taxi_storm_flash", new Vector3(0.4, -1, 0.5), scene);
     this.flash.diffuse.set(0.68, 0.78, 1);
     this.flash.intensity = 0;
+    this.flash.renderPriority = 7;
     this.sky = new StormSky(scene);
     // The dome stands at 50 m and hides what is behind it: out here the fields run on past that.
     const skyRadius = budget.cameraMaxZ * 0.95;
@@ -917,27 +1295,36 @@ export class TaxiVisuals {
 
     // Warm practicals inside the dark cabin: cluster & valve radio glow, soft headlamp road bounce
     // across the wheel and driver, plus a warm amber sweep whenever the cab passes a roadside shop.
+    // Exclude solid interior cabin surfaces from outdoor moonlight so it cannot pierce the steel
+    // roof or consume a simultaneous-light slot, and set explicit renderPriority so the driver's
+    // key lights (dash, roadBounce, domeLight, cabinShopSweep, flash) never get dropped by maxLightsCabin.
     const cabinSolid = cabinMeshes.filter((m) => m.material?.name !== "M_taxi_window_glass");
+    const interiorCabinMeshes = cabinSolid.filter(
+      (m) => !/M_taxi_body_lacquer|M_external|M_gardeboue/.test(m.material?.name ?? ""),
+    );
+    moon.excludedMeshes = interiorCabinMeshes;
     const cluster = anchorAt(scene, "dials", new Vector3(0, 0.72, 0.508));
     const dash = new PointLight(
       "taxi_dashboard_glow",
       cluster.add(new Vector3(0.06, -0.01, -0.13)),
       scene,
     );
-    dash.diffuse.set(0.95, 0.68, 0.32);
-    dash.specular.set(0.06, 0.04, 0.02);
-    dash.intensity = budget.consolidateCabinFill ? 0.28 : 0.21;
+    dash.diffuse.set(0.98, 0.68, 0.3);
+    dash.specular.set(0.14, 0.1, 0.05);
+    dash.intensity = budget.consolidateCabinFill ? 0.24 : 0.18;
     dash.range = budget.consolidateCabinFill ? 1.55 : 1.25;
+    dash.renderPriority = 8;
     dash.includedOnlyMeshes = cabinSolid;
     this.dash = dash;
 
-    // Warm 1933 Art Deco ceiling dome lamp illuminating the tufted rear cabin, luggage & lotus tray
+    // Warm 1933 Art Deco ceiling dome lamp illuminating the tufted rear cabin, luggage & driver rim
     // (sputters and dies together with the headlamps whenever a ghost closes in!).
     const domeLight = new PointLight("taxi_cabin_dome_light", new Vector3(0, 1.21, -0.54), scene);
     domeLight.diffuse.set(1, 0.78, 0.46);
-    domeLight.specular.set(0.05, 0.04, 0.02);
-    domeLight.intensity = 0.42;
+    domeLight.specular.set(0.055, 0.042, 0.022);
+    domeLight.intensity = 0.36;
     domeLight.range = 2.75;
+    domeLight.renderPriority = 7;
     domeLight.includedOnlyMeshes = cabinSolid;
     this.domeLight = domeLight;
 
@@ -947,10 +1334,13 @@ export class TaxiVisuals {
     soraFill.specular.set(0.025, 0.02, 0.015);
     soraFill.intensity = 0.11;
     soraFill.range = 1.4;
+    soraFill.renderPriority = 4;
     soraFill.includedOnlyMeshes = cabinSolid;
     this.soraFill = soraFill;
 
     // Subtle shielded warm tungsten under-dash courtesy lamp (folded into dash glow on phones/low-tier tablets).
+    // Excludes the seated driver upper mesh so all 8 primary cabin/ambient lights fit cleanly on the driver.
+    const footwellMeshes = cabinSolid.filter((m) => !/taxi_driver_body_scan/.test(m.name));
     if (!budget.consolidateCabinFill) {
       const footwellLight = new PointLight(
         "taxi_underdash_footwell_glow",
@@ -961,7 +1351,8 @@ export class TaxiVisuals {
       footwellLight.specular.set(0.14, 0.1, 0.05);
       footwellLight.intensity = 0.24;
       footwellLight.range = 1.45;
-      footwellLight.includedOnlyMeshes = cabinSolid;
+      footwellLight.renderPriority = 5;
+      footwellLight.includedOnlyMeshes = footwellMeshes;
       this.footwellLight = footwellLight;
     } else {
       this.footwellLight = null;
@@ -974,13 +1365,14 @@ export class TaxiVisuals {
 
     const roadBounce = new PointLight(
       "taxi_headlamp_cabin_bounce",
-      new Vector3(-0.08, 1.02, 0.72),
+      new Vector3(-0.14, 1.04, 0.72),
       scene,
     );
-    roadBounce.diffuse.set(0.86, 0.73, 0.5);
-    roadBounce.specular.set(0.06, 0.05, 0.03);
-    roadBounce.intensity = 0.24;
+    roadBounce.diffuse.set(0.9, 0.76, 0.54);
+    roadBounce.specular.set(0.22, 0.18, 0.12);
+    roadBounce.intensity = 0.16;
     roadBounce.range = 2.4;
+    roadBounce.renderPriority = 8;
     roadBounce.includedOnlyMeshes = cabinSolid;
     this.roadBounce = roadBounce;
 
@@ -990,9 +1382,10 @@ export class TaxiVisuals {
       scene,
     );
     cabinShopSweep.diffuse.set(1, 0.68, 0.28);
-    cabinShopSweep.specular.set(0.14, 0.1, 0.05);
+    cabinShopSweep.specular.set(0.16, 0.11, 0.055);
     cabinShopSweep.intensity = 0;
     cabinShopSweep.range = 2.6;
+    cabinShopSweep.renderPriority = 7;
     cabinShopSweep.includedOnlyMeshes = cabinSolid;
     this.cabinShopSweep = cabinShopSweep;
 
@@ -1148,7 +1541,7 @@ export class TaxiVisuals {
     dials.diffuseTexture = this.dialTexture;
     dials.emissiveTexture = this.dialTexture;
     dials.useAlphaFromDiffuseTexture = true;
-    dials.emissiveColor.set(0.45, 0.36, 0.2);
+    dials.emissiveColor.set(0.32, 0.25, 0.14);
     dials.disableLighting = true;
     dials.specularColor = Color3.Black();
     this.dials = dials;
@@ -1159,7 +1552,7 @@ export class TaxiVisuals {
     instruments.isPickable = false;
     this.paintDials(6.8);
     // The rear-view mirror, as the driver set it: angled cleanly across the tufted rear bench
-    // and storm-lit rear window—and directly onto the ghost when she appears behind Sora.
+    // and storm-lit rear window.
     const glassAt = anchorAt(scene, "mirror", new Vector3(0, 1.102, 0.398));
     const mirrorEye = new FreeCamera(
       "taxi_rear_view_eye",
@@ -1167,13 +1560,13 @@ export class TaxiVisuals {
       scene,
     );
     mirrorEye.setTarget(new Vector3(0.05, 0.89, -1.15));
-    // Vertical field: frames both the tufted rear seatback and the rear window clouds, plus the ghost.
+    // Vertical field: frames both the tufted rear seatback and the rear window clouds.
     mirrorEye.fov = 0.42;
     mirrorEye.minZ = 0.05;
     mirrorEye.maxZ = 120;
     // Only the RTT renders through it; it must not take part in input or the main view.
     mirrorEye.inputs.clear();
-    mirrorEye.layerMask = 0x0fffffff | MIRROR_ONLY;
+    mirrorEye.layerMask = 0x0fffffff;
     this.mirror = new RenderTargetTexture(
       "taxi_rear_view",
       { width: budget.mirrorWidth, height: budget.mirrorHeight },
@@ -1214,24 +1607,9 @@ export class TaxiVisuals {
     this.mirrorCabinFill = mirrorCabinFill;
     this.mirror.onBeforeRenderObservable.add(() => {
       this.mirrorCabinFill.intensity = this.mirrorFillTarget;
-      this.savedRiderIntensities.length = 0;
-      if (this.mirrorRiderBoost > 0 && this.riderLights.length === 3) {
-        // Keep the mirror-pass face key bright enough to clearly reveal her pale gaunt face
-        // & dark hollow eyes during the 1-second flash without white-out glare.
-        for (let i = 0; i < this.riderLights.length; i++)
-          this.savedRiderIntensities.push(this.riderLights[i].intensity);
-        this.riderLights[0].intensity *= 0.78;
-        this.riderLights[1].intensity *= 0.75;
-        this.riderLights[2].intensity *= 0.65;
-      }
     });
     this.mirror.onAfterRenderObservable.add(() => {
       this.mirrorCabinFill.intensity = 0;
-      if (this.savedRiderIntensities.length === this.riderLights.length) {
-        for (let i = 0; i < this.riderLights.length; i++)
-          this.riderLights[i].intensity = this.savedRiderIntensities[i];
-        this.savedRiderIntensities.length = 0;
-      }
     });
     // The same shape as the glass (its projection follows the target's size), mirrored left to right.
     this.mirror.uScale = -1;
@@ -1304,40 +1682,41 @@ export class TaxiVisuals {
     // Shown once, behind the black of the opening, so its shaders are compiled before it is needed.
     this.spirit.pose("stand", 0);
     this.spirit.root.position.set(0, -50, 0);
-    this.rider = new MocapFigure(spiritAsset, "taxi_mirror_rider");
-    this.rider.root.scaling.setAll(TAXI_GHOST_SCALE);
-    // Pre-pose & warm behind the opening black so skinning shaders compile BEFORE the 1 s flash!
-    this.rider.pose("stand", 1.2, true);
-    this.rider.root.position.set(0, -50, 0);
-    this.rider.setEnabled(true);
-    for (const lamp of this.headlamps) lamp.light.excludedMeshes.push(...this.rider.meshes);
-    for (const light of this.shopLightPool) light.excludedMeshes.push(...this.rider.meshes);
-    this.mirror.renderList.push(...this.rider.meshes);
-    // Three dedicated cold-moonlight horror lights sculpting her pale gaunt face, staring eyes &
-    // white dress while keeping her long wet black hair deeply jet-black (zero orange nose-glare!).
-    for (const [name, at, colour, range] of [
-      ["taxi_mirror_rider_face", new Vector3(0.06, 0.96, -0.18), new Color3(0.76, 0.88, 1), 2.8],
-      ["taxi_mirror_rider_rim", new Vector3(0.55, 1.12, -0.92), new Color3(0.58, 0.74, 1), 2.8],
-      ["taxi_mirror_rider_dash", new Vector3(-0.22, 0.9, -0.18), new Color3(0.7, 0.8, 0.94), 2.4],
-    ] as const) {
-      const light = new PointLight(name, at, scene);
-      light.diffuse = colour;
-      light.specular.set(0.02, 0.02, 0.03);
-      light.range = range;
-      light.intensity = 0;
-      light.includedOnlyMeshes = this.rider.meshes;
-      this.riderLights.push(light);
+
+    const spiritMistTex = ghostShadowMistTexture(scene);
+    this.spiritMistMat = new PBRMaterial("M_taxi_spirit_shadow_mist", scene);
+    this.spiritMistMat.unlit = true;
+    this.spiritMistMat.albedoColor = Color3.Black();
+    this.spiritMistMat.emissiveTexture = spiritMistTex;
+    this.spiritMistMat.opacityTexture = spiritMistTex;
+    this.spiritMistMat.emissiveColor = new Color3(0.045, 0.055, 0.068);
+    this.spiritMistMat.alpha = 0;
+    this.spiritMistMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    this.spiritMistMat.alphaMode = Constants.ALPHA_COMBINE;
+    this.spiritMistMat.disableDepthWrite = true;
+    this.spiritMistMat.backFaceCulling = false;
+    for (const [idx, s] of (
+      [
+        { y: 0.45, w: 1.35, h: 1.15, zOff: -0.05 },
+        { y: 1.0, w: 1.18, h: 1.24, zOff: 0.05 },
+      ] as const
+    ).entries()) {
+      const plane = CreatePlane(
+        `taxi_spirit_shadow_mist_${idx}`,
+        { width: s.w, height: s.h },
+        scene,
+      );
+      plane.billboardMode = Mesh.BILLBOARDMODE_Y;
+      plane.parent = this.spirit.root;
+      plane.position.set(0, s.y, s.zOff);
+      plane.material = this.spiritMistMat;
+      plane.alphaIndex = 20;
+      plane.isPickable = false;
+      plane.receiveShadows = false;
+      plane.setEnabled(false);
+      this.spiritMistPlanes.push(plane);
     }
-    // Pale staring eyes catching the cold storm light inside the dark cabin.
-    this.riderEyes = new StandardMaterial("M_taxi_mirror_rider_eyes", scene);
-    this.riderEyes.disableLighting = true;
-    this.riderEyes.diffuseColor.set(0, 0, 0);
-    for (const mesh of this.rider.meshes) {
-      if (/_eye_\d/.test(mesh.name)) mesh.material = this.riderEyes;
-      mesh.layerMask = MIRROR_ONLY;
-      // Never frustum-cull the skinned ghost head out of the narrow rear-view mirror RTT!
-      mesh.alwaysSelectAsActiveMesh = true;
-    }
+
     this.tallGrass = new TaxiTallGrass(scene, route, game.wind, budget, grassClump);
     this.mist = new TaxiMist(
       game,
@@ -1350,6 +1729,8 @@ export class TaxiVisuals {
     enhanceTaxiMaterials(scene, budget.tier === "phone" ? 4 : 8);
     cabinMeshes.push(...this.khmerProps.allMeshes);
     cabinSolid.push(...this.khmerProps.allMeshes);
+    interiorCabinMeshes.push(...this.khmerProps.allMeshes);
+    footwellMeshes.push(...this.khmerProps.allMeshes);
     for (const lamp of this.headlamps) lamp.light.excludedMeshes.push(...this.khmerProps.allMeshes);
     for (const light of this.shopLightPool) light.excludedMeshes.push(...this.khmerProps.allMeshes);
     this.mirror.renderList.push(...this.khmerProps.rearMeshes);
@@ -1410,24 +1791,31 @@ export class TaxiVisuals {
           ? budget.maxLightsCabin
           : budget.maxLightsRoad;
       }
-    // Keep clean simultaneous-light headroom and deeply matte hair/cloth shading on both ghost figures.
-    for (const mesh of this.rider.meshes)
+    // Keep clean simultaneous-light headroom and deeply matte hair/cloth shading on the ghost figure.
+    const seenSpiritMat = new Set<PBRMaterial>();
+    for (const mesh of this.spirit.meshes) {
       if (mesh.material instanceof PBRMaterial) {
-        mesh.material.maxSimultaneousLights = 8;
-        mesh.material.roughness = 0.96;
-        mesh.material.specularIntensity = 0.02;
-        mesh.material.environmentIntensity = 0.22;
-        mesh.material.directIntensity = 0.72;
-      }
-    for (const mesh of this.spirit.meshes)
-      if (mesh.material instanceof PBRMaterial) {
-        mesh.material.maxSimultaneousLights = 8;
-        mesh.material.roughness = 0.96;
-        mesh.material.specularIntensity = 0.02;
-        mesh.material.environmentIntensity = 0.16;
+        const mat = mesh.material;
+        const isHair = mat.name.includes("hair");
+        const isFace = mat.name.includes("face");
+        mesh.alphaIndex = isHair ? 16 : isFace ? 12 : 10;
+        mat.maxSimultaneousLights = 8;
+        mat.roughness = 0.96;
+        mat.specularIntensity = 0.02;
+        mat.environmentIntensity = 0.16;
         // Prevents close 2400-intensity twin headlamps & lightning from turning her white dress into HDR bloom.
-        mesh.material.directIntensity = 0.28;
+        mat.directIntensity = 0.28;
+        if (!seenSpiritMat.has(mat)) {
+          seenSpiritMat.add(mat);
+          this.spiritTracked.push({
+            material: mat,
+            isHair,
+            baseAlbedo: mat.albedoColor.clone(),
+            baseClearCoat: mat.clearCoat.isEnabled ? mat.clearCoat.intensity : 0,
+          });
+        }
       }
+    }
     // Freeze world matrices on static cabin & Khmer prop meshes (checking ancestors instead of
     // `!mesh.parent`, since glTF meshes sit under `__root__` and props under `taxi_khmer_props_root`).
     const dynamicCabin =
@@ -1488,6 +1876,7 @@ export class TaxiVisuals {
       return tex;
     };
     cabin.addAllToScene();
+    applyTaxiCabinDetailPass(scene, cabin);
     for (const material of cabin.materials) {
       if (!(material instanceof PBRMaterial)) continue;
       if (material.name === "M_taxi_dashboard_walnut") {
@@ -1497,8 +1886,9 @@ export class TaxiVisuals {
         material.clearCoat.intensity = 0.32;
         material.clearCoat.roughness = 0.34;
       }
+      if (styleTaxiDriverMaterial(material, scene, clothWeave)) continue;
       if (
-        /^M_taxi_(driver_skin|driver_hands_scan|sora_skin_scan|driver_head_scan|driver_neck_skin)$/.test(
+        /^M_taxi_(driver_hands_scan|sora_skin_scan|driver_head_scan|driver_neck_skin)$/.test(
           material.name,
         )
       ) {
@@ -1527,50 +1917,13 @@ export class TaxiVisuals {
           // Work-worn hands: drier than the face, so the cabin light never glints off them.
           material.roughness = 0.62;
           material.specularIntensity = 0.16;
-        } else if (material.name === "M_taxi_driver_skin") {
-          // Living weathered Khmer skin: baked roughness drives matte cheeks, humid T-zone,
-          // soft lips, completely matte hair/brows (0.94), and moist wet eyes (0.08).
-          // Keep clearCoat OFF so matte hair & hairline never pick up a plastic/wax halo!
-          material.roughness = 1;
-          material.specularIntensity = 0.24;
-          material.subSurface.translucencyIntensity = 0.14;
-          material.subSurface.tintColor = new Color3(0.76, 0.34, 0.24);
-          if (material.bumpTexture) material.bumpTexture.level = 0.55;
-          material.enableSpecularAntiAliasing = true;
-          material.clearCoat.isEnabled = false;
         } else {
           material.roughness = 0.52;
           material.specularIntensity = 0.26;
         }
         material.metallic = 0;
       }
-      if (material.name === "M_taxi_driver_cloth") {
-        // Smooth pressed cotton poplin shirt, wool cap, and drill trousers: silky natural drape
-        // with fine woven cotton grain up close (zero gritty plaster relief!).
-        material.metallic = 0;
-        material.roughness = 1;
-        material.specularIntensity = 0.04;
-        material.sheen.isEnabled = true;
-        material.sheen.intensity = 0.14;
-        material.sheen.roughness = 0.72;
-        material.sheen.color.set(0.88, 0.85, 0.79);
-        material.detailMap.isEnabled = true;
-        material.detailMap.texture = clothWeave(92, true);
-        material.detailMap.diffuseBlendLevel = 0.03;
-        material.detailMap.bumpLevel = 0.08;
-        material.detailMap.roughnessBlendLevel = 0.06;
-        material.enableSpecularAntiAliasing = true;
-        if (material.bumpTexture) material.bumpTexture.level = 0.36;
-      } else if (material.name === "M_taxi_driver_leather") {
-        // His belt and tall boots: old polished leather, duller in the creases (baked).
-        material.metallic = 0;
-        material.roughness = 1;
-        if (material.bumpTexture) material.bumpTexture.level = 0.4;
-        material.specularIntensity = 0.45;
-        material.clearCoat.isEnabled = true;
-        material.clearCoat.intensity = 0.25;
-        material.clearCoat.roughness = 0.38;
-      } else if (
+      if (
         /^M_taxi_(driver_clothes_scan|driver_shirt_scan|sora_trousers_scan|sora_blouse_scan)$/.test(
           material.name,
         ) ||
@@ -1652,11 +2005,6 @@ export class TaxiVisuals {
         material.metallic = 0;
         material.roughness = 0.88;
         material.specularIntensity = 0.05;
-      }
-      if (material.name === "M_taxi_driver_eye") {
-        material.clearCoat.isEnabled = true;
-        material.clearCoat.intensity = 1;
-        material.clearCoat.roughness = 0.04;
       }
     }
     for (const material of cabin.materials)
@@ -1811,7 +2159,6 @@ export class TaxiVisuals {
       distance = taxiDistance(t),
       speed = taxiSpeed(t),
       livePlay = dt > 0 && this.lastT >= 0 && t > this.lastT && t - this.lastT < 0.35;
-    if (t < TAXI_MIRROR.seated.from - 0.5) this.mirrorCharmTriggered = false;
     if (this.lastT >= 0 && t < this.lastT - 0.5) this.firedScares.clear();
     for (const chunk of this.routeChunks) {
       const active = taxiRouteChunkVisible(chunk.minZ, chunk.maxZ, distance, chunk.ahead);
@@ -1921,7 +2268,7 @@ export class TaxiVisuals {
         light.intensity = 0;
       }
     }
-    this.cabinShopSweep.intensity = bestSweep * 0.54;
+    this.cabinShopSweep.intensity = bestSweep * 0.42;
     this.cabinShopSweep.position.set(sweepSide * 1.05, 1.05, Math.max(-0.8, Math.min(1.1, sweepZ)));
     this.sky.update(flash, g.pipeline.main.imageProcessing.exposure, dt);
     this.horizon.update(t, distance, this.route.rotation.y, flash);
@@ -1942,8 +2289,8 @@ export class TaxiVisuals {
     if (this.bonnetBeads) this.bonnetBeads.vOffset = -t * 0.05 * (speed / 6.8);
     this.rain.update(t, speed, flash);
     for (const lamp of this.headlamps) lamp.light.intensity = lamp.power * power;
-    this.dash.intensity = (this.budget.consolidateCabinFill ? 0.28 : 0.22) * (0.12 + 0.88 * power);
-    this.domeLight.intensity = 0.42 * (0.06 + 0.94 * power);
+    this.dash.intensity = (this.budget.consolidateCabinFill ? 0.24 : 0.18) * (0.12 + 0.88 * power);
+    this.domeLight.intensity = 0.36 * (0.06 + 0.94 * power);
     this.domeLight.diffuse.set(1, 0.78, 0.46);
     this.mirrorFillTarget = 2.8 * (0.12 + 0.88 * power) + flash * 1.6;
     this.mirrorCabinFill.intensity = 0;
@@ -1951,18 +2298,19 @@ export class TaxiVisuals {
     this.soraFill.intensity = 0.11 * (0.14 + 0.86 * power) + flash * 0.12;
     if (this.footwellLight)
       this.footwellLight.intensity = 0.24 * (0.08 + 0.92 * power) + flash * 0.1;
-    this.roadBounce.intensity = 0.24 * power + flash * 0.34;
+    this.roadBounce.intensity = 0.16 * power + flash * 0.28;
     this.roadBounce.diffuse.set(
-      0.84 * (1 - flash * 0.3) + 0.65 * flash * 0.3,
-      0.72 * (1 - flash * 0.3) + 0.78 * flash * 0.3,
-      0.48 * (1 - flash * 0.5) + 1.0 * flash * 0.5,
+      0.9 * (1 - flash * 0.32) + 0.65 * flash * 0.32,
+      0.76 * (1 - flash * 0.32) + 0.78 * flash * 0.32,
+      0.54 * (1 - flash * 0.5) + 1.0 * flash * 0.5,
     );
     this.dials.emissiveColor.set(0.58, 0.46, 0.25).scaleInPlace(0.12 + 0.88 * power);
     if (this.radioDialMat) this.radioDialMat.emissiveIntensity = 0.15 + 1.55 * power;
     if (this.domeGlassMat) this.domeGlassMat.emissiveIntensity = 0.08 + 1.35 * power;
     if (this.footwellBulbMat) this.footwellBulbMat.emissiveIntensity = 0.1 + 2.1 * power;
     this.updateSpirit(t, flash);
-    this.updateMirrorRider(t, flash, livePlay);
+    const [fr, fg, fb] = MIRROR_FOG;
+    this.mirror.clearColor.set(fr + flash * 0.1, fg + flash * 0.13, fb + flash * 0.17, 1);
     this.tallGrass.update(distance);
     this.mist.update(dt, t, distance, power, flash);
     this.updateCabinLife(dt, t, speed, flash);
@@ -2009,18 +2357,29 @@ export class TaxiVisuals {
       : new Vector3(0.27, 1.17, 1.13);
   }
 
+  /** Where the dashboard valve radio sits, for its static and AM broadcast. */
+  radioPosition(): Vector3 {
+    const dial = this.game.scene.meshes.find((m) => m.name.startsWith("taxi_dash_radio_dial"));
+    dial?.computeWorldMatrix(true);
+    return dial
+      ? dial.getBoundingInfo().boundingBox.centerWorld.clone()
+      : new Vector3(0, 0.76, 0.56);
+  }
+
   /**
    * The Preay where the ride clock puts it, on the frame of its motion capture the clock
-   * gives, its head turning to keep Sora in view. Between the flickers that show it, it is
-   * switched off: it is somewhere in the dark, and only the sound says where.
+   * gives, its head turning to keep Sora in view. Condenses and dissolves smoothly through
+   * monsoon shadow-mist with zero 1-frame road pops or GPU shader recompiles.
    */
   private updateSpirit(t: number, flash: number): void {
     const pose = taxiSpiritAt(t),
       form = this.spirit;
+    const presence = pose && pose.visible ? pose.presence : 0;
+    const fadeEase = ghostDissolveCurves(presence).fadeEase;
     if (pose?.kind === "crossing") {
       this.spiritFill.position.set(0, 1.15, 4.8);
       this.spiritFill.range = 9.5;
-      this.spiritFill.intensity = flash * 1.25;
+      this.spiritFill.intensity = flash * 1.25 * fadeEase;
     } else if (pose?.kind === "stander") {
       // Soft headlamp + cold storm fill positioned just road-side of the standing ghost so her
       // white dress & pale staring face read unmistakably among the wet roadside trunks!
@@ -2039,21 +2398,21 @@ export class TaxiVisuals {
         this.turnScratch.z * (1 - pull),
       );
       this.spiritFill.range = 8.0;
-      this.spiritFill.intensity = 0.42 + flash * 1.55;
+      this.spiritFill.intensity = (0.42 + flash * 1.55) * fadeEase;
     } else {
       this.spiritFill.intensity = 0;
     }
     if (this.warming) {
-      form.setEnabled(true);
+      this.applySpiritPresence(Math.floor(this.spiritWarmFrame++ / 3) % 2 ? 1 : 0.5);
       return;
     }
     if (this.spiritWarm > 0 && !pose) {
       this.spiritWarm--;
-      form.setEnabled(true);
+      this.applySpiritPresence(this.spiritWarm % 2 ? 1 : 0.5);
       return;
     }
-    form.setEnabled(pose !== null && pose.visible);
-    if (!pose || !pose.visible) return;
+    this.applySpiritPresence(presence);
+    if (!pose || !pose.visible || presence <= 0.002) return;
     form.root.position.set(pose.x, pose.y, pose.z);
     form.root.rotation.set(0, pose.heading, 0);
     form.pose(pose.clip, pose.clipTime, true);
@@ -2076,92 +2435,73 @@ export class TaxiVisuals {
     form.distortHorror({ hunch: pose.hunch, neckRoll: pose.neckRoll, time: pose.alive ?? 0 });
   }
 
-  /**
-   * The rear-view mirror flash: a big, completely frozen staring face filling the mirror
-   * for 1.25 s, then snapping immediately back to an empty seat. Turn round and the seat is
-   * empty: she is drawn only into the mirror.
-   */
-  private updateMirrorRider(t: number, flash: number, livePlay: boolean): void {
-    const pose = taxiMirrorRiderAt(t),
-      form = this.rider,
-      active = pose !== null;
-    if (this.warming) {
-      form.setEnabled(true);
-      return;
+  private applySpiritPresence(value: number): void {
+    const curves = ghostDissolveCurves(value);
+    const showBody = curves.alpha > 0.002;
+    const showMist = curves.mist > 0.002;
+    const shouldEnable = showBody || showMist;
+    const solid = curves.alpha >= 1 - 1e-4;
+
+    this.syncSpiritPrePass(showBody && !solid);
+    for (const mesh of this.spirit.meshes) {
+      mesh.isVisible = showBody;
+      mesh.visibility = solid ? 1 : curves.alpha;
     }
-    if (this.spiritWarm > 0 && !active) {
-      form.setEnabled(true);
-      form.root.position.set(0, -50, 0);
-      return;
-    }
-    form.setEnabled(active);
-    // Guard refreshRate setter so Babylon doesn't reset the cadence counter every frame.
-    // On active state transitions we explicitly call resetRefreshCounter() for instant snap-in/out!
-    const wantMirrorRate = active ? this.budget.mirrorRateScare : this.budget.mirrorRateIdle;
-    if (this.mirror.refreshRate !== wantMirrorRate) {
-      this.mirror.refreshRate = wantMirrorRate;
-    }
-    if (active !== this.mirrorWasActive) {
-      this.mirrorWasActive = active;
-      this.mirror.resetRefreshCounter();
-    }
-    // Moody storm blue-grey behind the rear window (real clouds come from sky.dome — never a harsh white bar!).
-    const [fr, fg, fb] = MIRROR_FOG;
-    this.mirror.clearColor.set(fr + flash * 0.1, fg + flash * 0.13, fb + flash * 0.17, 1);
-    const [faceKey, rim, dash] = this.riderLights;
-    if (!pose) {
-      this.riderPosed = false;
-      this.mirrorRiderBoost = 0;
-      faceKey.intensity = 0;
-      rim.intensity = 0;
-      dash.intensity = 0;
-      return;
-    }
-    const p = pose.presence;
-    this.mirrorRiderBoost = p;
-    // Sculpted cold-moonlight raking horror key & rim so her eyes, nose, lips & wet black hair
-    // pop unmistakably within the 1.0 s flash without white-out glare!
-    faceKey.diffuse.set(0.86, 0.92, 1);
-    faceKey.intensity = p * 2;
-    rim.intensity = p * 1.05;
-    dash.intensity = p * 0.24;
-    this.mirrorFillTarget += p * 0.35;
-    if (livePlay) {
-      if (!this.mirrorCharmTriggered) {
-        this.charmSwing.sideRate += 4.2;
-        this.charmSwing.pitchRate -= 2.4;
-        this.mirrorCharmTriggered = true;
+    for (const tracked of this.spiritTracked) {
+      Color3.LerpToRef(
+        GHOST_SHADOW_CHARCOAL,
+        tracked.baseAlbedo,
+        curves.tone,
+        tracked.material.albedoColor,
+      );
+      if (tracked.baseClearCoat > 0) {
+        tracked.material.clearCoat.intensity = tracked.baseClearCoat * curves.coatScale;
       }
     }
-    for (let i = 0; i < form.meshes.length; i++) {
-      form.meshes[i].visibility = p;
-    }
-    if (!this.riderPosed) {
-      this.riderPosed = true;
-      // Frozen piercing pale glint inside dark hollow eye sockets — zero pulsing or animation.
-      this.riderEyes.emissiveColor.set(0.86, 0.89, 0.92);
-      for (let i = 0; i < form.meshes.length; i++) {
-        form.meshes[i].layerMask = MIRROR_ONLY;
-        form.meshes[i].alwaysSelectAsActiveMesh = true;
-      }
-      form.root.position.set(pose.x, pose.y, pose.z);
-      // Align her shoulders squarely toward the rear-view mirror camera (+Z) so her hair frames
-      // both cheeks evenly and her full pale face stares straight out of the glass.
-      form.root.rotation.set(pose.lean, 0.36, 0);
-      // Single completely frozen frame (fixed clipTime=1.2, fixed time=0 -> zero breathing or head motion).
-      form.pose("stand", 1.2, true);
-      form.root.computeWorldMatrix(true);
-      const mirrorCamPos = this.mirror.activeCamera?.position ?? MIRROR_FALLBACK_CAM;
-      form.lookAt(mirrorCamPos, pose.attention);
-      form.distortHorror({ hunch: pose.hunch, neckRoll: pose.neckRoll, time: 0 });
-      const head = form.headNode;
-      if (head) {
-        head.computeWorldMatrix(true);
-        const face = head.getAbsolutePosition();
-        // Slightly off-axis upper-right moonlight key carves eye sockets, cheekbones & nose bridge.
-        faceKey.position.set(face.x + 0.14, face.y + 0.08, face.z + 0.44);
+    this.spiritMistMat.alpha = showMist ? curves.mist * 0.34 : 0;
+    for (const plane of this.spiritMistPlanes) {
+      if (plane.isEnabled() !== showMist) plane.setEnabled(showMist);
+      if (showMist) {
+        const grow = 0.94 + 0.32 * (1 - curves.mist * 0.4);
+        plane.scaling.set(grow, grow, 1);
       }
     }
+    this.spirit.setEnabled(shouldEnable);
+  }
+
+  private syncSpiritPrePass(fading: boolean): void {
+    const prePass = this.game.scene.prePassRenderer;
+    if (!prePass) return;
+    const excluded = prePass.excludedMaterials;
+    if (!this.spiritHairExcluded) {
+      for (const tracked of this.spiritTracked) {
+        if (tracked.isHair && !excluded.includes(tracked.material)) excluded.push(tracked.material);
+      }
+      this.spiritHairExcluded = true;
+    }
+    if (fading === this.spiritBodyExcluded) return;
+    this.spiritBodyExcluded = fading;
+    for (const tracked of this.spiritTracked) {
+      if (tracked.isHair) continue;
+      const idx = excluded.indexOf(tracked.material);
+      if (fading) {
+        if (idx === -1) excluded.push(tracked.material);
+      } else if (idx !== -1) {
+        excluded.splice(idx, 1);
+      }
+    }
+  }
+
+  private clearSpiritPrePass(): void {
+    const prePass = this.game.scene.prePassRenderer;
+    if (!prePass) return;
+    const excluded = prePass.excludedMaterials;
+    for (const tracked of this.spiritTracked) {
+      const idx = excluded.indexOf(tracked.material);
+      if (idx !== -1) excluded.splice(idx, 1);
+    }
+    this.spiritBodyExcluded = false;
+    this.spiritHairExcluded = false;
   }
 
   /**
@@ -2206,6 +2546,21 @@ export class TaxiVisuals {
       Quaternion.RotationAxisToRef(Vector3.UpReadOnly, this.wheelAngle, this.wheelQuatScratch);
       this.wheelBase.multiplyToRef(this.wheelQuatScratch, this.wheel.rotationQuaternion);
     }
+    const flinch = taxiFlinch(t);
+    const sway = this.driverSway;
+    // Spring-damped road pitch & lateral lean response: routed strictly through hand-pinned morph
+    // targets (`breathe`, `lean_peer`, `nod`, `look_road`, `look_sora`) instead of rigidly tilting
+    // `this.driver.rotation`, keeping both hands locked on the fixed wheel rim with zero clipping.
+    const lateral = turnRate * speed,
+      ruts = (Math.sin(t * 9.9 + 0.7) * 0.6 + Math.sin(t * 15.3 + 2.1) * 0.3) * (speed / 6.8),
+      stiffness = 38,
+      damping = 9;
+    sway.rollRate +=
+      (-stiffness * sway.roll - damping * sway.rollRate + lateral * 3 + ruts * 0.35) * dt;
+    sway.roll = Math.max(-0.06, Math.min(0.06, sway.roll + sway.rollRate * dt));
+    sway.pitchRate +=
+      (-stiffness * sway.pitch - damping * sway.pitchRate - braking * 0.9 + ruts * 0.5) * dt;
+    sway.pitch = Math.max(-0.05, Math.min(0.06, sway.pitch + sway.pitchRate * dt));
     // He blinks every few seconds, twice in quick succession now and then, and
     // screws his eyes half shut when something crosses the road.
     if (t < this.blinkAt) this.blinkAt = t - 1;
@@ -2216,9 +2571,19 @@ export class TaxiVisuals {
     }
     const since = t - this.blinkAt,
       lid = since < 0.07 ? since / 0.07 : since < 0.22 ? 1 - (since - 0.07) / 0.15 : 0;
-    for (const target of this.blinkTargets) target.influence = Math.max(lid, taxiFlinch(t) * 0.55);
+    for (const target of this.blinkTargets) target.influence = Math.max(lid, flinch * 0.55);
     // Lips, glances, nods & cap follow the conversation; snappy opening/closing on spoken Khmer syllables!
-    const want = taxiDriverFace(t),
+    const baseFace = taxiDriverFace(t),
+      want: DriverFace = {
+        talk: baseFace.talk,
+        look_road: Math.min(1, baseFace.look_road + Math.max(0, -sway.roll) * 1.2),
+        look_sora: Math.min(1, baseFace.look_sora + Math.max(0, sway.roll) * 1.0 * (1 - flinch)),
+        nod: Math.min(
+          1,
+          baseFace.nod + Math.max(0, sway.pitch) * 1.4 + flinch * 0.22 + flash * 0.08,
+        ),
+        grip: baseFace.grip,
+      },
       follow = 1 - Math.exp(-dt / 0.12),
       talkOpen = 1 - Math.exp(-dt / 0.028),
       talkClose = 1 - Math.exp(-dt / 0.055);
@@ -2230,14 +2595,20 @@ export class TaxiVisuals {
       const targets = this.faceTargets.get(name);
       if (targets) for (let i = 0; i < targets.length; i++) targets[i].influence = this.face[name];
     }
-    const wantBody = taxiDriverBody(t, this.wheelAngle),
+    const baseBody = taxiDriverBody(t, this.wheelAngle),
+      wantBody: DriverBodyPose = {
+        steer_left: baseBody.steer_left,
+        steer_right: baseBody.steer_right,
+        grip_tense: baseBody.grip_tense,
+        breathe: Math.min(1, baseBody.breathe + Math.max(0, sway.pitch) * 1.5),
+        lean_peer: Math.min(1, baseBody.lean_peer + Math.max(0, -sway.pitch) * 2.8 + flash * 0.1),
+      },
       bodyFollow = 1 - Math.exp(-dt / 0.085);
     for (let k = 0; k < DRIVER_BODY_KEYS.length; k++) {
       const name = DRIVER_BODY_KEYS[k];
-      const rate =
-        name === "steer_left" || name === "steer_right"
-          ? Math.min(1, bodyFollow * 1.45)
-          : bodyFollow;
+      // `this.wheelAngle` is already smoothly filtered above; track `steer_left`/`steer_right` 1:1
+      // so both hands stay locked on the rotating steering-wheel rim without double-filter lag.
+      const rate = name === "steer_left" || name === "steer_right" ? 1 : bodyFollow;
       this.driverBody[name] += (wantBody[name] - this.driverBody[name]) * rate;
       const targets = this.driverBodyTargets.get(name);
       if (targets)
@@ -2255,28 +2626,8 @@ export class TaxiVisuals {
         for (let i = 0; i < targets.length; i++) targets[i].influence = this.soraBody[name];
     }
     if (this.driver) {
-      const flinch = taxiFlinch(t),
-        sway = this.driverSway;
-      // A seated body on a sprung bench: thrown out of the bends and the swerves, rocked
-      // forward by the brake, and jolted through the seat by the ruts, then settling.
-      const lateral = turnRate * speed,
-        ruts = (Math.sin(t * 9.9 + 0.7) * 0.6 + Math.sin(t * 15.3 + 2.1) * 0.3) * (speed / 6.8),
-        stiffness = 38,
-        damping = 9;
-      sway.rollRate +=
-        (-stiffness * sway.roll - damping * sway.rollRate + lateral * 3 + ruts * 0.35) * dt;
-      sway.roll = Math.max(-0.06, Math.min(0.06, sway.roll + sway.rollRate * dt));
-      sway.pitchRate +=
-        (-stiffness * sway.pitch - damping * sway.pitchRate - braking * 0.9 + ruts * 0.5) * dt;
-      sway.pitch = Math.max(-0.05, Math.min(0.06, sway.pitch + sway.pitchRate * dt));
-      this.driver.rotation.x =
-        sway.pitch +
-        Math.sin(t * 1.45) * 0.004 +
-        drift(t * 0.5, 11) * 0.005 -
-        flinch * 0.048 -
-        flash * 0.008;
-      this.driver.rotation.y = flinch * 0.04 + drift(t * 0.4, 13) * 0.007;
-      this.driver.rotation.z = sway.roll + drift(t * 0.3, 17) * 0.004;
+      // Lock the rigid hip pivot to zero so driver hands never shear into the fixed steering-wheel rim.
+      this.driver.rotation.set(0, 0, 0);
     }
   }
 
@@ -2292,62 +2643,125 @@ export class TaxiVisuals {
     c.scale(sx, sy);
     const r = 74;
     const needle = (cx: number, a: number, length: number) => {
-      c.strokeStyle = "#1a120a";
-      c.lineWidth = 4;
+      // Soft drop shadow behind tapered black-steel Jaeger pointer
+      c.save();
+      c.strokeStyle = "rgba(18, 12, 6, 0.42)";
+      c.lineWidth = 4.2;
       c.beginPath();
-      c.moveTo(cx - Math.cos(a) * 12, 128 - Math.sin(a) * 12);
-      c.lineTo(cx + Math.cos(a) * length, 128 + Math.sin(a) * length);
+      c.moveTo(cx - Math.cos(a) * 14 + 1.5, 128 - Math.sin(a) * 14 + 2);
+      c.lineTo(cx + Math.cos(a) * length + 1.5, 128 + Math.sin(a) * length + 2);
       c.stroke();
+      c.fillStyle = "#140e08";
+      const px = -Math.sin(a),
+        py = Math.cos(a);
+      c.beginPath();
+      c.moveTo(cx - Math.cos(a) * 14 + px * 3.2, 128 - Math.sin(a) * 14 + py * 3.2);
+      c.lineTo(cx - Math.cos(a) * 14 - px * 3.2, 128 - Math.sin(a) * 14 - py * 3.2);
+      c.lineTo(cx + Math.cos(a) * length - px * 0.9, 128 + Math.sin(a) * length - py * 0.9);
+      c.lineTo(cx + Math.cos(a) * length + px * 0.9, 128 + Math.sin(a) * length + py * 0.9);
+      c.closePath();
+      c.fill();
+      c.restore();
     };
     for (const [i, u] of DIALS.entries()) {
       const cx = u * 1024;
-      // Nickel bezel, then the aged ivory face.
-      c.fillStyle = "#4b4740";
+      // Aged gunmetal inner bezel ring + recessed dark shadow lip
+      c.fillStyle = "#2b2822";
       c.beginPath();
       c.arc(cx, 128, r + 6, 0, Math.PI * 2);
       c.fill();
-      const face = c.createRadialGradient(cx - 18, 110, 8, cx, 128, r);
-      face.addColorStop(0, "#cdbf9a");
-      face.addColorStop(1, "#8f7f5c");
+      // Tea-stained aged 1933 Citroën Jaeger parchment-ivory dial with warm vignette
+      const face = c.createRadialGradient(cx - 14, 112, 6, cx, 128, r);
+      face.addColorStop(0, "#b8a67c");
+      face.addColorStop(0.68, "#94815b");
+      face.addColorStop(0.92, "#6c5b3d");
+      face.addColorStop(1, "#3c311f");
       c.fillStyle = face;
       c.beginPath();
       c.arc(cx, 128, r, 0, Math.PI * 2);
       c.fill();
-      c.strokeStyle = "#2a2116";
-      c.fillStyle = "#2a2116";
-      c.lineWidth = 2;
+      // Concentric Art Deco outer & inner calibration track rings
+      c.strokeStyle = "#20170e";
+      c.lineWidth = 2.2;
+      c.beginPath();
+      c.arc(cx, 128, r - 4, 0, Math.PI * 2);
+      c.stroke();
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.arc(cx, 128, r - 15, 0, Math.PI * 2);
+      c.stroke();
+
+      c.strokeStyle = "#1c130b";
+      c.fillStyle = "#1c130b";
       c.textAlign = "center";
       c.textBaseline = "middle";
-      const ticks = i === 4 ? 12 : 10;
+      const ticks = i === 4 ? 12 : 20;
       for (let k = 0; k <= ticks; k++) {
-        const a = i === 4 ? (k / 12) * Math.PI * 2 : Math.PI * 0.75 + (k / ticks) * Math.PI * 1.5,
-          inner = r - (k % 2 === 0 ? 14 : 8);
+        const a = i === 4 ? (k / 12) * Math.PI * 2 : Math.PI * 0.75 + (k / ticks) * Math.PI * 1.5;
+        const major = i === 4 ? k % 3 === 0 : k % 4 === 0;
+        const mid = i !== 4 && k % 2 === 0;
+        const inner = r - (major ? 16 : mid ? 12 : 8);
+        c.lineWidth = major ? 2.6 : 1.4;
         c.beginPath();
-        c.moveTo(cx + Math.cos(a) * (r - 3), 128 + Math.sin(a) * (r - 3));
+        c.moveTo(cx + Math.cos(a) * (r - 4), 128 + Math.sin(a) * (r - 4));
         c.lineTo(cx + Math.cos(a) * inner, 128 + Math.sin(a) * inner);
         c.stroke();
       }
-      c.font = "15px Georgia";
-      const label = ["ESSENCE", "AMPÈRES", "km/h", "HUILE", ""][i];
-      if (label) c.fillText(label, cx, 128 + r * 0.45);
+      // Authentic 1933 Citroën French dial typography + JAEGER micro-brand
+      c.font = "bold 12px Georgia";
+      const label = ["ESSENCE", "AMPÈRES", "km/h", "HUILE", "JAEGER"][i];
+      if (label) c.fillText(label, cx, 128 + r * (i === 4 ? 0.36 : 0.46));
+      c.font = "9px Georgia";
+      c.fillStyle = "rgba(32, 22, 12, 0.72)";
+      if (i !== 4) c.fillText("JAEGER", cx, 128 - r * 0.32);
+      c.fillStyle = "#1c130b";
+
       if (i === 2) {
-        c.font = "13px Georgia";
+        c.font = "bold 13px Georgia";
         for (let k = 0; k <= 10; k += 2) {
           const a = Math.PI * 0.75 + (k / 10) * Math.PI * 1.5;
-          c.fillText(String(k * 10), cx + Math.cos(a) * (r - 26), 128 + Math.sin(a) * (r - 26));
+          c.fillText(String(k * 10), cx + Math.cos(a) * (r - 27), 128 + Math.sin(a) * (r - 27));
         }
+        // Subtle odometer roller window inside speedometer face
+        c.fillStyle = "#1b1813";
+        c.fillRect(cx - 20, 128 + 14, 40, 12);
+        c.fillStyle = "#c8bea2";
+        c.font = "9px monospace";
+        c.fillText("48291", cx, 128 + 20);
         continue;
       }
-      const value = i === 0 ? 0.31 : i === 1 ? 0.56 : i === 3 ? 0.42 : 0;
       if (i === 4) {
-        // The clock stopped long ago at twenty past eight, as the studio's did.
-        needle(cx, -Math.PI / 2 + (8.33 / 12) * Math.PI * 2, r * 0.48);
-        needle(cx, -Math.PI / 2 + (20 / 60) * Math.PI * 2, r * 0.72);
-      } else needle(cx, Math.PI * 0.75 + Math.min(1, value) * Math.PI * 1.5, r - 16);
-      c.fillStyle = "#1a120a";
+        // Roman/Arabic quarter numerals on clock stopped at 8:20
+        c.font = "bold 12px Georgia";
+        for (const [num, hr] of [
+          ["12", 0],
+          ["3", 3],
+          ["6", 6],
+          ["9", 9],
+        ] as const) {
+          const a = -Math.PI / 2 + (hr / 12) * Math.PI * 2;
+          c.fillText(num, cx + Math.cos(a) * (r - 25), 128 + Math.sin(a) * (r - 25));
+        }
+        needle(cx, -Math.PI / 2 + (8.33 / 12) * Math.PI * 2, r * 0.46);
+        needle(cx, -Math.PI / 2 + (20 / 60) * Math.PI * 2, r * 0.68);
+      } else {
+        const value = i === 0 ? 0.31 : i === 1 ? 0.56 : 0.42;
+        needle(cx, Math.PI * 0.75 + Math.min(1, value) * Math.PI * 1.5, r - 17);
+      }
+      // Turned brass center pivot cap
+      const cap = c.createRadialGradient(cx - 2, 126, 1, cx, 128, 7);
+      cap.addColorStop(0, "#b69554");
+      cap.addColorStop(1, "#332614");
+      c.fillStyle = cap;
       c.beginPath();
-      c.arc(cx, 128, 6, 0, Math.PI * 2);
+      c.arc(cx, 128, 6.5, 0, Math.PI * 2);
       c.fill();
+      // Subtle curved crystal glare crescent across upper-left quadrant
+      c.strokeStyle = "rgba(255, 246, 224, 0.14)";
+      c.lineWidth = 4;
+      c.beginPath();
+      c.arc(cx, 128, r - 8, Math.PI * 1.08, Math.PI * 1.48);
+      c.stroke();
     }
     c.restore();
     return canvas;
@@ -2384,17 +2798,14 @@ export class TaxiVisuals {
     this.dialTexture.update();
   }
 
-  /** Enable ghost and mirror rider behind the loading fade so their GPU pipelines compile before play. */
+  /** Enable ghost behind the loading fade so its GPU pipelines compile before play. */
   setWarmupVisibility(active: boolean): void {
     this.warming = active;
-    this.riderPosed = false;
-    this.spirit.setEnabled(active);
-    this.rider.setEnabled(active);
+    this.spiritWarmFrame = 0;
+    this.applySpiritPresence(active ? 1 : 0);
     if (active) {
       this.spirit.root.position.set(0, -40, 0);
       this.spirit.pose("stand", 0, true);
-      this.rider.root.position.set(0.03, -0.36, -0.43);
-      this.rider.pose("stand", 1.2, true);
       this.mirror.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
       this.roadReflection.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
       this.paddyReflection.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
@@ -2405,7 +2816,6 @@ export class TaxiVisuals {
       this.paddyReflection.refreshRate = this.budget.paddyReflectionRate;
       (this.roadReflection as unknown as { _currentRefreshId: number })._currentRefreshId = 1;
       (this.paddyReflection as unknown as { _currentRefreshId: number })._currentRefreshId = 3;
-      this.mirrorWasActive = false;
       this.mirror.resetRefreshCounter();
       this.shadowStretch = Number.NaN;
       this.firedScares.clear();
@@ -2417,6 +2827,9 @@ export class TaxiVisuals {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.clearSpiritPrePass();
+    for (const plane of this.spiritMistPlanes) plane.dispose();
+    this.spiritMistMat.dispose();
     const scene = this.game.scene;
     const idx = scene.customRenderTargets.indexOf(this.mirror);
     if (idx >= 0) scene.customRenderTargets.splice(idx, 1);

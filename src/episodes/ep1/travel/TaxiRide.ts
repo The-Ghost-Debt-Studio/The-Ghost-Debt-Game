@@ -221,7 +221,6 @@ export class TaxiRide {
       ambientKeep = 1 - vacuum;
     this.visuals.update(dt, t, flash);
     this.windAudio.update(dt);
-    this.dread?.update(t);
     this.clock?.update(dt);
     if (flinch > 0.35) this.clock?.glitch(6);
 
@@ -248,6 +247,7 @@ export class TaxiRide {
     const voiceActive = Boolean(line && t - line.at < line.clip + 0.15);
     const wantSpeechDuck = voiceActive ? 0.64 : 1;
     this.speechDuck += (wantSpeechDuck - this.speechDuck) * (1 - Math.exp(-dt * 7));
+    this.dread?.update(t, this.speechDuck);
     const bedKeep = ambientKeep * this.speechDuck;
 
     // Smooth Web Audio bus vacuum ducking + subtle post-shock stunned-ear hush!
@@ -280,7 +280,7 @@ export class TaxiRide {
       if (dir !== 0 && this.lastWiperDir !== 0 && dir !== this.lastWiperDir && vacuum < 0.75) {
         const stroke = this.wiperStrokes[this.wiperToggle++ % this.wiperStrokes.length];
         stroke.playbackRate = (dir > 0 ? 1.03 : 0.94) * (0.88 + 0.12 * power);
-        stroke.volume = 0.32 * bedKeep * (0.55 + 0.45 * power);
+        stroke.volume = 0.18 * bedKeep * (0.55 + 0.45 * power);
         stroke.play();
       }
       if (dir !== 0) this.lastWiperDir = dir;
@@ -432,13 +432,13 @@ export class TaxiRide {
         "taxi_motor",
         audio.buffer(taxiMotor(rate, seededRandom(210)), rate),
         "room",
-        0.44,
+        0.28,
       ),
       audio.sound(
         "taxi_road_wash",
         audio.buffer(taxiRoadWash(rate, seededRandom(215)), rate),
         "room",
-        0.34,
+        0.2,
       ),
       Promise.all(
         [216, 217].map((seed, i) =>
@@ -447,16 +447,16 @@ export class TaxiRide {
             audio.buffer(taxiWiperStroke(rate, seededRandom(seed)), rate),
             "sfx",
             wiperPos,
-            { minDistance: 0.5, maxDistance: 5, volume: 0.26 },
+            { minDistance: 0.5, maxDistance: 5, volume: 0.16 },
           ),
         ),
       ),
     ]);
     if (this.ending) return;
     motorSound.loop = true;
-    this.motorLoop = { sound: motorSound, base: 0.44 };
+    this.motorLoop = { sound: motorSound, base: 0.28 };
     roadSound.loop = true;
-    this.roadLoop = { sound: roadSound, base: 0.34 };
+    this.roadLoop = { sound: roadSound, base: 0.2 };
     this.wiperStrokes = wiperStrokes;
 
     const [rainSound, roofSound] = await Promise.all([
@@ -464,20 +464,20 @@ export class TaxiRide {
         "taxi_rain_cabin_real",
         recordedRain ?? audio.buffer(cabinStormBed(rate, seededRandom(212)), rate),
         "room",
-        recordedRain ? 0.56 : 0.46,
+        recordedRain ? 0.34 : 0.28,
       ),
       audio.sound(
         "taxi_cabin_roof_drops",
         audio.buffer(cabinStormBed(rate, seededRandom(214)), rate),
         "room",
-        recordedRain ? 0.22 : 0.4,
+        recordedRain ? 0.13 : 0.22,
       ),
     ]);
     if (this.ending) return;
     rainSound.loop = true;
-    this.rainLoop = { sound: rainSound, base: recordedRain ? 0.56 : 0.46 };
+    this.rainLoop = { sound: rainSound, base: recordedRain ? 0.34 : 0.28 };
     roofSound.loop = true;
-    this.roofLoop = { sound: roofSound, base: recordedRain ? 0.22 : 0.4 };
+    this.roofLoop = { sound: roofSound, base: recordedRain ? 0.13 : 0.22 };
   }
 
   /** Starts cabin loops as the visual fades in, then kicks off dread beds once Enter is pressed. */
@@ -513,9 +513,9 @@ export class TaxiRide {
                 buffer,
                 "voice",
                 driverHeadPos,
-                { minDistance: 0.95, maxDistance: 6, volume: 0.96 },
+                { minDistance: 0.95, maxDistance: 6, volume: 0.58 },
               )
-            : await audio.sound(`taxi_${line.speaker}_${line.voice}`, buffer, "voice", 0.92);
+            : await audio.sound(`taxi_${line.speaker}_${line.voice}`, buffer, "voice", 0.55);
         if (this.ending) return;
         this.dialogueVoice.set(index, sound);
         // If this line just opened while its clip finished decoding, start it synced to ride time.
@@ -537,7 +537,12 @@ export class TaxiRide {
     score.onSting = (kind, volume) => stingGust(this.game.wind, kind, volume, score.lead(kind));
     this.score = score;
 
-    const dread = new TaxiSoundscape(audio, score, this.visuals.meterPosition());
+    const dread = new TaxiSoundscape(
+      audio,
+      score,
+      this.visuals.meterPosition(),
+      this.visuals.radioPosition(),
+    );
     this.dread = dread;
     if (this.loopsStarted) dread.begin(this.elapsed);
 

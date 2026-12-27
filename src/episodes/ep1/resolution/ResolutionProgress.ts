@@ -1,4 +1,5 @@
 import type { Flags } from "@/core/Flags";
+import { SHRINE_PAGE_TAKEN } from "../data/shrineRite";
 
 /** Sok's note, then Vuthy's call, so that the choice about the journal is made knowing the truth. */
 const RESOLUTION_STAGES = [
@@ -84,8 +85,10 @@ export class ResolutionProgress {
     this.flags.set("sketchbook.written", [...written].join(","));
   }
   get lore(): string[] {
-    return [1, 2, 3, 4, 5]
+    const found = [1, 2, 3, 4, 5]
       .map((n) => `L${n}`)
       .filter((id) => this.flags.get(`lore.ep1.${id}`, false));
+    if (this.flags.get(SHRINE_PAGE_TAKEN, false)) found.push("SB-SHRINE-PAGE");
+    return found;
   }
 }

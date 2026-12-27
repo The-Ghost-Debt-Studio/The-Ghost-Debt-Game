@@ -92,12 +92,40 @@ it("shows the farm north up with the player where the world has them, the house 
   const road = at(0, 0, 50);
   expect(road.title).toContain("Approach");
   expect(label(road, "Tailor shop")).toBeDefined();
+
+  expect(label(farm, "Forest trail")).toBeDefined();
+  const forest = at(-65, 0, -58);
+  expect(forest.title).toContain("Old Forest");
+  expect(label(forest, "Bamboo gate")).toBeDefined();
+  expect(label(forest, "OLD FOREST SHRINE")).toBeDefined();
+  expect(forest.shapes.find((s) => s.kind === "you")).toMatchObject({ x: 65, y: -58 });
 });
 
-it("projects The Woman in White · «ច» reconstruction spread and People dossier only after village discoveries", () => {
+it("withholds servant and «ច» spoilers on the road and reveals Chanthou · ចាន់ធូ only once named at the well", () => {
   const studio = model(new Flags(), new Inventory());
   expect(studio.entries.some((e) => e.id === "live:servant:head")).toBe(false);
   expect(studio.entries.some((e) => e.id === "P-SERVANT")).toBe(false);
+
+  // On the road with only the 1920 tailor receipt, Sora still wonders if it is Mom's dress.
+  const roadOnly = new Flags();
+  roadOnly.load({
+    "ep1.checkpoint": "CP1",
+    "ep1.village.puzzlesActive": true,
+    "ep1.chanthou.tailor": true,
+  });
+  const roadContent = notebookContent(roadOnly, new Inventory(), new Set(["SB-C5"]), at, "");
+  expect(roadContent.entries.find((e) => e.id === "live:servant:head")?.heading).toBe(
+    "The Woman in White",
+  );
+  expect(roadContent.entries.find((e) => e.id === "live:servant:head")?.khmer).toBeUndefined();
+  expect(roadContent.entries.find((e) => e.id === "P-SERVANT")?.khmer).toBeUndefined();
+  const roadVisibleText = roadContent.entries
+    .filter((e) => e.id.startsWith("live:servant:") || e.id === "P-SERVANT" || e.id === "SB-C5")
+    .flatMap((e) => [e.heading ?? "", e.subtitle ?? "", e.text ?? "", e.khmer ?? ""])
+    .join(" ");
+  expect(roadVisibleText).not.toMatch(
+    /servant|ចាន់|Chanthou|«ច»|01:12|Rejected Offering|Fears the Spirit/i,
+  );
 
   const flags = new Flags();
   flags.load({
@@ -120,15 +148,45 @@ it("projects The Woman in White · «ច» reconstruction spread and People doss
   expect(servant?.text).toContain("1920");
   expect(JSON.stringify(content.entries)).not.toMatch(/Chanthou|ចាន់ធូ/i);
 
-  // Once Sora uncovers both halves of her name, the notebook and People dossier update to Chanthou · ចាន់ធូ.
+  // Once Sora finds both halves («ចាន់…» + «…ធូ»), the notebook shows both halves without spoiling the well naming choice.
   flags.set("ep1.chanthou.washSash", true);
   flags.set("ep1.chanthou.atticDummy", true);
   flags.set("ep1.chanthou.nameDiscovered", true);
+  const halves = notebookContent(flags, new Inventory(), new Set(["SB-C5", "SB-C11"]), at, "");
+  expect(halves.entries.find((e) => e.id === "live:servant:head")?.heading).toBe(
+    "The Woman in White · «ចាន់… / …ធូ»",
+  );
+  expect(halves.entries.find((e) => e.id === "P-SERVANT")?.khmer).toBe("ចាន់… · …ធូ");
+  expect(JSON.stringify(halves.entries)).not.toMatch(/Chanthou|ចាន់ធូ/i);
+
+  // Only once she is spoken by name at the well does the notebook write Chanthou · ចាន់ធូ in full.
+  flags.set("ep1.chanthou.appeased", true);
   const named = notebookContent(flags, new Inventory(), new Set(["SB-C5", "SB-C11"]), at, "");
   expect(named.entries.find((e) => e.id === "live:servant:head")?.heading).toBe(
     "Chanthou · ចាន់ធូ",
   );
   expect(named.entries.find((e) => e.id === "P-SERVANT")?.khmer).toBe("ចាន់ធូ");
+});
+
+it("updates People dossiers from Act II misdirection through the Dawn twist without spoiling early", () => {
+  const flags = new Flags();
+  flags.load({
+    "ep1.checkpoint": "CP2",
+    "ep1.arrival.callComplete": true,
+    "ep1.gramophone.heard": true,
+  });
+  const act2 = notebookContent(flags, new Inventory(), new Set(), at, "");
+  expect(act2.entries.find((e) => e.id === "P-SOK")?.subtitle).toContain("Night 3 of 7");
+  expect(act2.entries.find((e) => e.id === "P-SOK")?.text).toContain("save his son Vuthy");
+  expect(act2.entries.find((e) => e.id === "P-VUTHY")?.text).toContain("coming for him");
+  expect(act2.entries.find((e) => e.id === "P-SOK")?.text).not.toContain("scraped out");
+
+  flags.set("ep1.slip.read", true);
+  flags.set("ep1.resolution.stage", "choice");
+  const dawn = notebookContent(flags, new Inventory(), new Set(), at, "");
+  expect(dawn.entries.find((e) => e.id === "P-SOK")?.text).toContain("written mine over it");
+  expect(dawn.entries.find((e) => e.id === "P-YAYMEY")?.text).toContain("knew my name");
+  expect(dawn.entries.find((e) => e.id === "P-VUTHY")?.text).toContain("cannot come");
 });
 
 it("stores the Monks’ Offering Note cleanly in Notes with live shrine progress and organizes clues into groups", () => {
@@ -158,4 +216,60 @@ it("stores the Monks’ Offering Note cleanly in Notes with live shrine progress
   );
   // Monk note stays in Notes and never inflates optional Papers (lore) count.
   expect(content.loreFound).toBe(1);
+});
+
+it("tracks Old Forest Shrine progress, magic square, and active nine-candle ward in Notes and counts Sok’s page in Lore", () => {
+  const beforeShrine = new Flags();
+  beforeShrine.load({
+    "ep1.checkpoint": "CP1",
+    "ep1.puzzle.ward.neakta": true,
+    "ep1.puzzle.ward.stupas": true,
+    "ep1.puzzle.ward.ruin": true,
+  });
+  expect(
+    notebookContent(beforeShrine, new Inventory(), new Set(), at, "").entries.some(
+      (e) => e.id === "live:shrine:head",
+    ),
+  ).toBe(false);
+
+  const act3 = new Flags();
+  act3.load({ "ep1.checkpoint": "CP5", "ep1.ritual.coffinRefused": true });
+  expect(
+    notebookContent(act3, new Inventory(), new Set(), at, "").entries.some(
+      (e) => e.id === "live:shrine:head",
+    ),
+  ).toBe(true);
+
+  const flags = new Flags();
+  flags.load({
+    "ep1.checkpoint": "CP1",
+    "ep1.puzzle.ward.neakta": true,
+    "ep1.puzzle.ward.stupas": true,
+    "ep1.puzzle.ward.ruin": true,
+    "ep1.shrineGate.opened": true,
+  });
+  const active = notebookContent(flags, new Inventory(), new Set(["SB-SHRINE-SQUARE"]), at, "");
+  const head = active.entries.find((e) => e.id === "live:shrine:head");
+  expect(head?.section).toBe("notes");
+  expect(head?.text).toContain("2 9 4");
+  expect(active.entries.find((e) => e.id === "live:shrine:gate")?.text).toMatch(/^✓/);
+  expect(active.entries.find((e) => e.id === "live:shrine:candles")?.text).toMatch(/^○/);
+  // SB-SHRINE-SQUARE is folded into the structured card instead of duplicated in House Notes.
+  expect(active.entries.some((e) => e.id === "SB-SHRINE-SQUARE")).toBe(false);
+
+  flags.set("ep1.oldShrine.opened", true);
+  flags.set("ep1.shrineRite.solved", true);
+  flags.set("ep1.shrineRite.page", true);
+  const done = notebookContent(
+    flags,
+    new Inventory(),
+    new Set(["SB-SHRINE-SQUARE", "SB-SHRINE-PAGE", "L2", "L4", "L5"]),
+    at,
+    "",
+  );
+  expect(done.entries.find((e) => e.id === "live:shrine:head")?.subtitle).toContain(
+    "Nine-candle ward active",
+  );
+  expect(done.loreFound).toBe(4);
+  expect(done.loreTotal).toBe(4);
 });

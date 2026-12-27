@@ -4,6 +4,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import type { Game } from "@/core/Game";
+import { checkpointLocation } from "@/systems/saves/Checkpoints";
 import type { SaveData } from "@/systems/saves/SaveData";
 import type { Vigil } from "../act1/Vigil";
 import { seededRandom } from "@/audio/synth";
@@ -28,9 +29,11 @@ import { HuntProgress } from "./HuntProgress";
 import { RoamerBrain } from "./RoamerBrain";
 import type { HuntModels, SearchJar } from "./HuntModels";
 import type { WardrobeHiding } from "../act2/WardrobeHiding";
+import { easeBetween } from "@/shared/motion/spring";
+import { waitStory } from "@/ui/html/StoryUi";
 import "@/ui/html/walker.css";
 
-const after = (seconds: number) => new Promise<void>((done) => setTimeout(done, seconds * 1000));
+const after = waitStory;
 
 /** A3-03–05: sound / light hunt, durable loot, and a safe three-piece assembly. */
 export class UnderHouseHunt {
@@ -45,6 +48,7 @@ export class UnderHouseHunt {
   private wasInspecting = false;
   private checkpoint: SaveData | null = null;
   private recovering = false;
+  private catchGen = 0;
   private intro = 0;
   private assembly = -1;
   private actionState = "";
@@ -65,6 +69,7 @@ export class UnderHouseHunt {
   /** Grace window after collecting the last key piece (J6) so Sora can climb to the barn loft first. */
   private barnGrace = 0;
   private barnLoftTriggered = false;
+  private fadeOutElapsed = -1;
 
   constructor(
     private readonly game: Game,
@@ -108,6 +113,7 @@ export class UnderHouseHunt {
     text.textContent = t("caught.page.hunt");
     this.caught.append(text);
     document.body.append(this.caught);
+    game.scene.onDisposeObservable.addOnce(() => this.caught.remove());
   }
 
   get restarting(): boolean {
@@ -120,11 +126,13 @@ export class UnderHouseHunt {
 
   /** Instant in-place checkpoint reset so retries never require a full web reload. */
   resetForRetry(saved: SaveData): void {
+    this.catchGen++;
     this.updateApproach(null);
     this.voice.stop();
     this.brain.reset();
+    this.fadeOutElapsed = -1;
     this.models.unlight();
-    this.models.roamer.setEnabled(false);
+    this.models.setPresence(0, 0);
     this.caught.hidden = true;
     this.lastState = "";
     this.wasInspecting = false;
@@ -199,6 +207,17 @@ export class UnderHouseHunt {
 
   update(dt: number): void {
     this.models.updateJars(dt);
+    if (this.fadeOutElapsed >= 0) {
+      this.fadeOutElapsed += dt;
+      const span = 1.2;
+      const k = Math.max(0, 1 - easeBetween(0, span, this.fadeOutElapsed));
+      this.models.setPresence(k);
+      if (this.fadeOutElapsed >= span) {
+        this.fadeOutElapsed = -1;
+        this.models.unlight();
+        this.models.setPresence(0, 0);
+      }
+    }
     if (
       this.game.flags.get("ep1.ritual.tokenPlaced", false) ||
       this.game.flags.get("ep1.ritual.ready", false) ||
@@ -226,7 +245,6 @@ export class UnderHouseHunt {
       this.barnLoftTriggered = true;
       this.barnGrace = 6.5;
       g.hints.show("note.barnClimbLoft", 8);
-      this.villageAudio?.play("preayBreath", BARN_ROUTE[0], 0.95);
     }
     if (this.barnGrace > 0 && !g.cutscene) {
       if (onBarnLoft && g.player.feet.y >= 3.0) {
@@ -242,7 +260,6 @@ export class UnderHouseHunt {
             this.brain.enter(BARN_ARENA);
           }
           this.intro = 0.65;
-          this.villageAudio?.play("preayBreath", BARN_ROUTE[0], 1.0);
         }
       }
     }
@@ -310,7 +327,7 @@ export class UnderHouseHunt {
       if (peering && !this.wasInspecting) {
         this.wasInspecting = true;
         const slats = peering.front.add(new Vector3(0, 1.45, 0));
-        this.villageAudio?.play("preayBreath", slats, 1.05, 0.9);
+        this.villageAudio?.play("preayNeck", slats, 1.05, 0.9);
       } else if (!peering) {
         this.wasInspecting = false;
       }
@@ -334,14 +351,6 @@ export class UnderHouseHunt {
         this.intro < 1.2 ? this.brain.position : null,
         peering ? 0.65 : state === "chasing" ? 1.18 : state === "investigating" ? 1.05 : 0.94,
       );
-      // Keep close breath clearly audible under her approaching steps.
-      this.voice.breathe(
-        this.intro < 1 ? this.brain.position : null,
-        state === "chasing" ? 1 : state === "investigating" ? 0.45 : 0.15,
-        peering ? 0.92 : 0.68,
-      );
-      if (state === "investigating" && this.lastState !== "investigating")
-        this.voice.sniffAt(this.brain.position);
       this.lastState = state;
       if (this.brain.state === "caught") {
         void this.restart();
@@ -350,7 +359,6 @@ export class UnderHouseHunt {
     } else if (this.lastState) {
       this.models.unlight();
       this.updateApproach(null);
-      this.voice.breathe(null);
       this.lastState = "";
     }
     if (
@@ -464,7 +472,7 @@ export class UnderHouseHunt {
           this.barnGrace = 8.0;
           this.brain.barnEntryLocked = true;
           g.hints.show("note.barnClimbLoft", 9);
-          this.villageAudio?.play("preayBreath", BARN_ROUTE[0], 0.95);
+          this.villageAudio?.play("ghostRattle", BARN_ROUTE[0], 0.95);
         } else {
           g.hints.show(
             this.progress.pieces === 3 ? "note.fragmentsReady" : "note.fragmentFound",
@@ -533,6 +541,17 @@ export class UnderHouseHunt {
   }
   private commit(): void {
     this.refreshCheckpoint();
+    // Keep CP5 jar openings, key fragments, and assembly durable across v2 death retries:
+    // `saveProgress()` skips checkpoint updates while `threatActive` is true or already on CP5.
+    if (
+      this.checkpoint &&
+      this.checkpoint.checkpoint === "CP5" &&
+      (this.game.threatActive || this.game.checkpoints?.last?.checkpoint === "CP5")
+    ) {
+      void this.game.checkpoints
+        ?.mark(this.checkpoint, checkpointLocation(this.checkpoint))
+        .catch(() => undefined);
+    }
     void this.saveProgress();
   }
   private restoreModels(): void {
@@ -548,12 +567,17 @@ export class UnderHouseHunt {
 
   /** The seal is broken: the one under the house is gone. */
   layToRest(): void {
+    this.catchGen++;
     this.brain.reset();
     this.brain.barnEntryLocked = false;
     this.barnGrace = 0;
     this.barnLoftTriggered = false;
     this.models.unlight();
-    this.models.roamer.setEnabled(false);
+    if (this.models.roamer.isEnabled() && this.fadeOutElapsed < 0) {
+      this.fadeOutElapsed = 0;
+    } else if (!this.models.roamer.isEnabled()) {
+      this.models.setPresence(0, 0);
+    }
     this.updateApproach(null);
     this.voice.stop();
   }
@@ -561,6 +585,7 @@ export class UnderHouseHunt {
   private async restart(): Promise<void> {
     if (this.recovering || !this.checkpoint) return;
     this.recovering = true;
+    const gen = ++this.catchGen;
     const g = this.game,
       saved = structuredClone(this.checkpoint);
     this.villageVoice?.stop(true);
@@ -580,9 +605,12 @@ export class UnderHouseHunt {
     const forward = g.camera.getForwardRay().direction;
     this.models.confront(g.camera.globalPosition, forward, 0.6);
     await after(0.65);
+    if (gen !== this.catchGen) return;
     this.caught.hidden = false;
     await after(0.65);
+    if (gen !== this.catchGen) return;
     await g.fade.to(1, 0.4);
+    if (gen !== this.catchGen) return;
     this.updateApproach(null);
     this.voice.stop();
     this.lastState = "";
@@ -609,6 +637,7 @@ export class UnderHouseHunt {
     g.player.resetStamina?.();
     this.caught.hidden = true;
     await g.fade.to(0, 0.65);
+    if (gen !== this.catchGen) return;
     g.cutscene = false;
     g.threatActive = false;
     g.gated.holdStill = false;

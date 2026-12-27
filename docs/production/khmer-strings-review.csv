@@ -711,3 +711,39 @@ I scratched her name from every book, but I could not unpick the tailor’s stit
 "voice.E1-R03-PLACE","They put me in someone else's place.","គេដាក់ខ្ញុំជំនួសកន្លែងអ្នកផ្សេង។","Draft","Redrafted for the approved Episode 1 storyline","",""
 "voice.E1-R03-LIKE-HER","Like Chanthou.","ដូចបងចាន់ធូដែរ។","Draft","Redrafted for the approved Episode 1 storyline","",""
 "voice.E1-CH-ONE-TWELVE","One-twelve… the hour on the hall clock. Uncle Sok always knew.","ម៉ោងមួយដប់ពីរ… ម៉ោងដូចនាឡិកានៅសាល។ ពូសុខដឹងតាំងពីដើមមក។","Draft","Redrafted for the approved Episode 1 storyline","",""
+"hint.shrineKnot","E · Untie the red knot","E · ស្រាយចំណងក្រហម","Draft","Old forest shrine (new): needs a native read","",""
+"hint.shrineStrip","E · Read the cloth nailed to the post","E · អានក្រណាត់ដែលបោះភ្ជាប់នឹងបង្គោល","Draft","Old forest shrine (new): needs a native read","",""
+"hint.shrineCandle","E · Light this candle","E · អុជទៀននេះ","Draft","Old forest shrine (new): needs a native read","",""
+"hint.shrineTin","E · Take the page from the tin","E · យកក្រដាសពីក្នុងប្រអប់ដែក","Draft","Old forest shrine (new): needs a native read","",""
+"note.shrineStrip","Nine numbers in a square: 2 9 4 · 7 5 3 · 6 1 8. I copied it into my sketchbook.","លេខប្រាំបួនក្នុងក្រឡាការ៉េ៖ ២ ៩ ៤ · ៧ ៥ ៣ · ៦ ១ ៨។ ខ្ញុំបានចម្លងទុកក្នុងសៀវភៅគូររូប។","Draft","Old forest shrine (new): needs a native read","",""
+"note.shrineBoard","Nine candles, each with a number. Most have worn away. Strokes along the front edge count up from one to nine.","ទៀនប្រាំបួន មួយៗមានលេខ។ លេខភាគច្រើនរលុបអស់ហើយ។ គំនូសនៅគែមខាងមុខ រាប់ពីមួយដល់ប្រាំបួន។","Draft","Old forest shrine (new): needs a native read","",""
+"note.shrineCandlesWait","The wicks are damp and will not take. The shrine’s doors are still shut.","ប្រឆេះសើម អុជមិនឆេះទេ។ ទ្វារខ្ទមនៅបិទនៅឡើយ។","Draft","Old forest shrine (new): needs a native read","",""
+"note.shrineCandlesOut","Something breathed out, and they all went dark. That was not the right order.","មានអ្វីមួយដកដង្ហើមចេញ ហើយទៀនរលត់អស់។ លំដាប់នោះមិនត្រឹមត្រូវទេ។","Draft","Old forest shrine (new): needs a native read","",""
+"note.shrineCandlesSolved","All nine are standing. The red cloth has come down.","ទៀនទាំងប្រាំបួនឆេះហើយ។ ក្រណាត់ក្រហមបានធ្លាក់ចុះ។","Draft","Old forest shrine (new): needs a native read","",""
+"note.shrineCandlesDead","Nothing out here will burn any more.","នៅទីនេះ គ្មានអ្វីអុជឆេះទៀតទេ។","Draft","Old forest shrine (new): needs a native read","",""
+"note.shrineMatch","There was one more blessed match in the tin.","ក្នុងប្រអប់ដែកនៅមានឈើគូសសូត្រប្រោះមួយដើមទៀត។","Draft","Old forest shrine (new): needs a native read","",""
+"doc.JOURNAL_SHRINE.1.title","The Shrine Nobody Keeps","ខ្ទមដែលគ្មានអ្នកថែ","Draft","Old forest shrine (new): needs a native read","",""
+"doc.JOURNAL_SHRINE.1.text","If you are reading this, you have undone my knots, and you have seen what stands in these trees.
+
+This is not the place my grandfather went to. It is older, and it owes our family nothing. I came because I had already asked everyone else. I wound the red thread along the trail myself, so that I could find my way out again in the dark.","បើក្មួយកំពុងអានសំបុត្រនេះ មានន័យថាក្មួយបានស្រាយចំណងរបស់ពូ ហើយបានឃើញអ្វីដែលឈរនៅក្នុងព្រៃនេះ។
+
+ទីនេះមិនមែនជាកន្លែងដែលជីតារបស់ពូបានទៅនោះទេ។ វាចាស់ជាងនោះ ហើយវាមិនជំពាក់អ្វីនឹងគ្រួសារយើងឡើយ។ ពូមកទីនេះ ព្រោះពូបានសុំគេគ្រប់គ្នារួចហើយ។ ពូបានរុំអំបោះក្រហមតាមផ្លូវដោយដៃខ្លួនឯង ដើម្បីរកផ្លូវចេញវិញក្នុងទីងងឹត។","Draft","Old forest shrine (new): needs a native read","",""
+"doc.JOURNAL_SHRINE.2.title","What I Asked For","អ្វីដែលពូបានសុំ","Draft","Old forest shrine (new): needs a native read","",""
+"doc.JOURNAL_SHRINE.2.text","I lit the nine candles and asked it to stand between our house and what is coming. I cut a lock of my hair and laid it down as my word.
+
+Every flame went out at once. Then the doors closed, and nobody had touched them.
+
+I leave one of the blessed matches with this. Someone may get further than I did.
+
+People will say I shut that gate to keep it away from the village. I tied it in so it would wait for me, not for them.","ពូបានអុជទៀនទាំងប្រាំបួន ហើយសុំឱ្យវាឈររារាំង រវាងផ្ទះយើង និងអ្វីដែលកំពុងមក។ ពូបានកាត់សក់មួយចុក ដាក់ទុកជាពាក្យសច្ចា។
+
+ភ្លើងទាំងអស់រលត់ក្នុងពេលតែមួយ។ បន្ទាប់មក ទ្វារបិទដោយខ្លួនឯង គ្មាននរណាប៉ះវាឡើយ។
+
+ពូទុកឈើគូសប្រសិទ្ធីមួយដើមជាមួយសំបុត្រនេះ។ ប្រហែលជានឹងមាននរណាម្នាក់ទៅបានឆ្ងាយជាងពូ។
+
+គេនឹងនិយាយថា ពូបិទរបងនោះដើម្បីកុំឱ្យវាចូលភូមិ។ ពូចងវាទុកខាងក្នុង ដើម្បីឱ្យវារង់ចាំពូ មិនមែនរង់ចាំពួកគេទេ។","Draft","Old forest shrine (new): needs a native read","",""
+"voice.E1-F01-KNOTS","The knots are on this side… They weren't keeping people out.","ចំណងនៅខាងនេះ… គេចងមិនមែនដើម្បីកុំឱ្យមនុស្សចូលទេ។","Draft","Old forest shrine (new): needs a native read","",""
+"voice.E1-F02-LEANS","Something's leaning on it… from the other side.","មានអីម្យ៉ាងផ្អែកលើរបង… ពីខាងណោះ។","Draft","Old forest shrine (new): needs a native read","",""
+"voice.E1-F03-GONE","Someone was standing right there…","មិញមានគេឈរនៅហ្នឹង…","Draft","Old forest shrine (new): needs a native read","",""
+"voice.E1-F04-STRAW","That scarecrow… it wasn't there before.","ទីងមោងហ្នឹង… មិញអត់នៅទីនេះទេ។","Draft","Old forest shrine (new): needs a native read","",""
+"voice.E1-F05-PAGE","Uncle Sok shut it in here to wait for him… and he never came back.","ពូសុខចងវាទុកឱ្យរង់ចាំគាត់… តែគាត់អត់បានត្រឡប់មកវិញទេ។","Draft","Old forest shrine (new): needs a native read","",""

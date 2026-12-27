@@ -11,7 +11,7 @@ import { useLocalDecoders } from "@/render/decoders";
 import { SaveStore } from "@/systems/saves/SaveStore";
 import { saveShot } from "@/debug/saveShot";
 import type { ActOne } from "@/episodes/ep1/act1/ActOne";
-import { CP6_FEET, RITUAL_BURNER } from "@/episodes/ep1/data/ritual";
+import { COFFIN_BURNER, CP6_FEET, RITUAL_BURNER } from "@/episodes/ep1/data/ritual";
 
 const status = document.getElementById("status")!;
 const nav = document.getElementById("controls")!;
@@ -90,7 +90,7 @@ async function run(): Promise<void> {
     const west = side === "west";
     await look(
       west ? new Vector3(-3.9, 0, -12.6) : new Vector3(2.2, 0, -11.6),
-      RITUAL_BURNER.add(new Vector3(0, 0.8, 0)),
+      COFFIN_BURNER.add(new Vector3(0, 0.8, 0)),
     );
     act.escape.standoff.cancel();
     act.escape.standoff.begin(west ? new Vector3(-9.4, 0, -10.75) : new Vector3(2.4, 0, -6), false);

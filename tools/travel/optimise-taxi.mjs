@@ -62,7 +62,7 @@ const CAR_RELIEF = [
 // (The CLI's --pattern cannot exclude names, so the 1024 px cap runs through the API.)
 // (A name is tested, and the empty URI must not pass: hence the trailing ".")
 const NOT_PEOPLE =
-  /^(?!rp_|T_taxi_driver_skin_(?:BC|N)$|T_taxi_driver_cloth_BC$|T_taxi_driver_krama_BC|T_taxi_sora_(?:blouse|trousers|skin_BC|watch_dial_BC|watch_strap_BC)|T_taxi_khmer_posters)./;
+  /^(?!rp_|T_taxi_driver_skin_(?:BC|N)$|T_taxi_driver_cloth_BC$|T_taxi_driver_cap_(?:BC|N)$|T_taxi_driver_krama_BC|T_taxi_sora_(?:blouse|trousers|skin_BC|watch_dial_BC|watch_strap_BC)|T_taxi_khmer_posters)./;
 const PEOPLE_2K = [
   "rp_*",
   "T_taxi_driver_skin_BC",
@@ -76,6 +76,7 @@ const PEOPLE_2K = [
 const CRISP_UASTC = [
   "T_taxi_driver_skin_BC",
   "T_taxi_driver_cloth_BC",
+  "T_taxi_driver_cap_BC",
   "T_taxi_sora_watch_dial_BC",
   "T_taxi_sora_watch_strap_BC",
   "T_taxi_driver_krama_BC",

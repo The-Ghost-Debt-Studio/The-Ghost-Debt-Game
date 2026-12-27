@@ -149,14 +149,8 @@ async function boot() {
         game.player.yaw = 0.42;
         game.player.pitch = 0.02;
       });
-      button("Mirror ghost", () => {
-        view = "mirror-ghost";
-        inspectionTime = 47.9;
-        game.player.yaw = -0.44;
-        game.player.pitch = -0.08;
-      });
-      button("Rear seat empty", () => {
-        view = "rear-ghost";
+      button("Rear cabin", () => {
+        view = "rear-cabin";
         inspectionTime = 47.9;
         game.player.yaw = -2.88;
         game.player.pitch = 0.04;

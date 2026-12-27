@@ -1799,18 +1799,25 @@
     },
     {
       "id": "E1-A3-08-BROKEN",
-      "clip": 3.16,
-      "seconds": 3.92,
+      "asset": "vo_village_km_E1-A3-08-BROKEN",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act3",
+      "acoustic": "close",
+      "en": "It cracked… the first seal is broken. You’re safe tonight, Vuthy.",
+      "km": "វាប្រេះហើយ… ត្រាទីមួយបែកហើយ។ បងវុទ្ធីផុតគ្រោះយប់នេះហើយ។",
+      "clip": 3.59,
+      "seconds": 4.28,
       "chunks": [
         {
           "en": "It cracked… the first seal is broken.",
           "km": "វាប្រេះហើយ… ត្រាទីមួយបែកហើយ។",
-          "at": 0
+          "at": 0.0
         },
         {
-          "en": "You’re safe, Vuthy.",
-          "km": "បងវុទ្ធីផុតគ្រោះហើយ។",
-          "at": 1.82
+          "en": "You’re safe tonight, Vuthy.",
+          "km": "បងវុទ្ធីផុតគ្រោះយប់នេះហើយ។",
+          "at": 1.89
         }
       ]
     },
@@ -2306,6 +2313,111 @@
           "en": "A Krasue… lamp off, get down!",
           "km": "អាប… ពន្លត់ចង្កៀង អង្គុយចុះ!",
           "at": 0.9
+        }
+      ]
+    },
+    {
+      "id": "E1-F01-KNOTS",
+      "asset": "vo_village_km_E1-F01-KNOTS",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "outdoor",
+      "en": "The knots are on this side… They weren't keeping people out.",
+      "km": "ចំណងនៅខាងនេះ… គេចងមិនមែនដើម្បីកុំឱ្យមនុស្សចូលទេ។",
+      "clip": 3.14,
+      "seconds": 4.28,
+      "chunks": [
+        {
+          "en": "The knots are on this side…",
+          "km": "ចំណងនៅខាងនេះ…",
+          "at": 0.0
+        },
+        {
+          "en": "They weren't keeping people out.",
+          "km": "គេចងមិនមែនដើម្បីកុំឱ្យមនុស្សចូលទេ។",
+          "at": 1.1
+        }
+      ]
+    },
+    {
+      "id": "E1-F02-LEANS",
+      "asset": "vo_village_km_E1-F02-LEANS",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "en": "Something's leaning on it… from the other side.",
+      "km": "មានអីម្យ៉ាងផ្អែកលើរបង… ពីខាងណោះ។",
+      "clip": 1.9,
+      "seconds": 3.21,
+      "chunks": [
+        {
+          "en": "Something's leaning on it… from the other side.",
+          "km": "មានអីម្យ៉ាងផ្អែកលើរបង… ពីខាងណោះ។",
+          "at": 0.0
+        }
+      ]
+    },
+    {
+      "id": "E1-F03-GONE",
+      "asset": "vo_village_km_E1-F03-GONE",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "en": "Someone was standing right there…",
+      "km": "មិញមានគេឈរនៅហ្នឹង…",
+      "clip": 1.37,
+      "seconds": 2.14,
+      "chunks": [
+        {
+          "en": "Someone was standing right there…",
+          "km": "មិញមានគេឈរនៅហ្នឹង…",
+          "at": 0.0
+        }
+      ]
+    },
+    {
+      "id": "E1-F04-STRAW",
+      "asset": "vo_village_km_E1-F04-STRAW",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "en": "That scarecrow… it wasn't there before.",
+      "km": "ទីងមោងហ្នឹង… មិញអត់នៅទីនេះទេ។",
+      "clip": 1.54,
+      "seconds": 2.49,
+      "chunks": [
+        {
+          "en": "That scarecrow… it wasn't there before.",
+          "km": "ទីងមោងហ្នឹង… មិញអត់នៅទីនេះទេ។",
+          "at": 0.0
+        }
+      ]
+    },
+    {
+      "id": "E1-F05-PAGE",
+      "asset": "vo_village_km_E1-F05-PAGE",
+      "role": "sora",
+      "speaker": "Sora",
+      "wave": "act1",
+      "acoustic": "close",
+      "en": "Uncle Sok shut it in here to wait for him… and he never came back.",
+      "km": "ពូសុខចងវាទុកឱ្យរង់ចាំគាត់… តែគាត់អត់បានត្រឡប់មកវិញទេ។",
+      "clip": 3.65,
+      "seconds": 5.71,
+      "chunks": [
+        {
+          "en": "Uncle Sok shut it in here to wait for him…",
+          "km": "ពូសុខចងវាទុកឱ្យរង់ចាំគាត់…",
+          "at": 0.0
+        },
+        {
+          "en": "and he never came back.",
+          "km": "តែគាត់អត់បានត្រឡប់មកវិញទេ។",
+          "at": 1.91
         }
       ]
     }

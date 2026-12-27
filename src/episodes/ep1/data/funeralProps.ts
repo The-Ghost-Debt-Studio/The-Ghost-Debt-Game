@@ -33,8 +33,8 @@ const SLATHOR_Z = -16.12;
 
 /**
  * Everything set out for Uncle Sok, as a village family in 1932 would set it out and then leave
- * it for days. The offering table's right front corner stays bare: Sora lays her own offering on
- * it (RITUAL_BURNER), and so does the front right of the monks' table, where their note lies.
+ * it for days. The offering table's right front corner stays bare: Sora tries her offering on
+ * it (COFFIN_BURNER), and so does the front right of the monks' table, where their note lies.
  * Nothing lies on the cloth before the coffin either: the user had it cleared (December 2026).
  */
 export const FUNERAL_PLACES: readonly FuneralPlace[] = [
@@ -84,8 +84,9 @@ export const FUNERAL_PLACES: readonly FuneralPlace[] = [
 ];
 
 /** Sok's wreath, the knot of its ribbon, and the mouths of the monks' two jars. */
-export const WREATH = { x: -1.5, y: 1.42, z: -16.2 } as const;
-export const WREATH_BOW = { x: -1.5, y: 0.98, z: -16.115 } as const;
+export const WREATH = { x: -1.5, y: 1.4288, z: -16.105 } as const;
+export const WREATH_BOW = { x: -1.5, y: 1.078, z: -16.052 } as const;
+export const WREATH_LEAN = -0.08;
 export const MONKS_VASES = { x: [1.25, 1.75], z: -15.95, mouth: 0.363 } as const;
 
 /** Flies on what has spoiled. They lift off as Sora comes close, and settle once she is still. */

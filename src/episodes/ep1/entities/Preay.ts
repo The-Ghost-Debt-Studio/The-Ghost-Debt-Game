@@ -1,15 +1,41 @@
+import { Constants } from "@babylonjs/core/Engines/constants";
+import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import type { Scene } from "@babylonjs/core/scene";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { loadCachedGlb, realiseInstances } from "@/core/areaLoader";
 import { MocapFigure } from "@/shared/entities/MocapFigure";
 import { approach, easeBetween, Spring } from "@/shared/motion/spring";
 import { PREAY_CLIPS } from "../data/preayClips";
-import { wearWhiteGhostLook } from "./whiteGhostLook";
+import {
+  GHOST_SHADOW_CHARCOAL,
+  ghostDissolveCurves,
+  ghostShadowMistTexture,
+  wearWhiteGhostLook,
+} from "./whiteGhostLook";
+
+interface TrackedPreayMaterial {
+  readonly material: PBRMaterial;
+  readonly isHair: boolean;
+  readonly isFace: boolean;
+  readonly baseAlbedo: Color3;
+  readonly baseClearCoat: number;
+}
+
+/** Distance (m) within which staring freezes her standing breathing dead-still. */
+const BREATH_FREEZE_RANGE = 3.2;
+
+const MIST_PLANES_SPEC = [
+  { y: 0.42, w: 1.32, h: 1.15, zOff: -0.06, roll: 0.08 },
+  { y: 0.95, w: 1.16, h: 1.24, zOff: 0.05, roll: -0.1 },
+  { y: 1.34, w: 1.0, h: 1.02, zOff: -0.04, roll: 0.06 },
+] as const;
 
 /** Her unhurried gliding pace (m/s), kept aligned with the corridor & hunt brains. */
 export const PREAY_WALK_SPEED = PREAY_CLIPS.walk.speed;
@@ -137,6 +163,21 @@ export class Preay {
   private shudder = 0;
   private shudderTime = 0;
   private isSilhouette = false;
+  private breathAmp = 1;
+
+  // Unified zero-recompile dissolve, shadow-mist veil & wet-eye catchlight (matching ShrineGirlPresence)
+  private readonly scene: Scene;
+  private readonly trackedMaterials: TrackedPreayMaterial[] = [];
+  private readonly glintLight: PointLight;
+  private readonly mistMat: PBRMaterial;
+  private readonly mistPlanes: Mesh[];
+  private readonly toEyeScratch = new Vector3();
+  private readonly sideScratch = new Vector3();
+  private _presence = 1;
+  private lastPresence = -1;
+  private activeMist = 0;
+  private bodyExcludedFromPrePass = false;
+  private hairExcludedFromPrePass = false;
 
   /** Loads the unified white-dress ghost asset once for a scene (shared with Studio & Driving). */
   static async load(scene: Scene): Promise<AssetContainer> {
@@ -153,18 +194,77 @@ export class Preay {
 
   constructor(asset: AssetContainer, name: string, standOffset = 0) {
     this.figure = new MocapFigure(asset, name);
+    this.scene = this.figure.root.getScene();
     this.figure.root.scaling.setAll(GHOST_SCALE);
     this.standTime = this.poseTime = standOffset;
     this.figure.pose("stand", standOffset);
     this.setupHorrorLook(name);
+
+    // Dedicated eye-level wet-specular catchlight sculpting ONLY this apparition (zero diffuse washout)
+    this.glintLight = new PointLight(`${name}_eye_glint`, Vector3.Zero(), this.scene);
+    this.glintLight.diffuse.set(0.025, 0.03, 0.036);
+    this.glintLight.specular.set(1.85, 1.9, 2.0);
+    this.glintLight.range = 5.5;
+    this.glintLight.intensity = 0;
+    this.glintLight.renderPriority = 9;
+    this.glintLight.shadowEnabled = false;
+    this.glintLight.includedOnlyMeshes = [...this.figure.meshes];
+
+    // Crossed dark forest shadow-mist veil wisps enabled ONLY while condensing or dissolving
+    const mistTex = ghostShadowMistTexture(this.scene);
+    this.mistMat = new PBRMaterial(`M_${name}_shadow_mist`, this.scene);
+    this.mistMat.unlit = true;
+    this.mistMat.albedoColor = Color3.Black();
+    this.mistMat.emissiveTexture = mistTex;
+    this.mistMat.opacityTexture = mistTex;
+    this.mistMat.emissiveColor = new Color3(0.05, 0.058, 0.07);
+    this.mistMat.alpha = 0;
+    this.mistMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    this.mistMat.alphaMode = Constants.ALPHA_COMBINE;
+    this.mistMat.disableDepthWrite = true;
+    this.mistMat.backFaceCulling = false;
+
+    this.mistPlanes = MIST_PLANES_SPEC.map((s, idx) => {
+      const plane = CreatePlane(
+        `${name}_shadow_mist_${idx}`,
+        { width: s.w, height: s.h },
+        this.scene,
+      );
+      plane.parent = this.figure.root;
+      plane.position.set(0, s.y, s.zOff);
+      plane.rotation.z = s.roll;
+      plane.material = this.mistMat;
+      plane.alphaIndex = 20;
+      plane.isPickable = false;
+      plane.receiveShadows = false;
+      plane.setEnabled(false);
+      return plane;
+    });
+
+    this.scene.onDisposeObservable.addOnce(() => this.clearPrePassExclusions());
   }
 
   private setupHorrorLook(name: string): void {
+    const seen = new Set<PBRMaterial>();
     for (const mesh of this.figure.meshes) {
       if (!(mesh.material instanceof PBRMaterial)) continue;
       const mat = mesh.material.clone(`${name}_${mesh.material.name}_village`);
       wearWhiteGhostLook(mat);
       mesh.material = mat;
+      const isHair = mat.name.includes("hair");
+      const isFace = mat.name.includes("face");
+      // Deterministic transparent depth sort paired with constant `needDepthPrePass = true`.
+      mesh.alphaIndex = isHair ? 16 : isFace ? 12 : 10;
+      if (!seen.has(mat)) {
+        seen.add(mat);
+        this.trackedMaterials.push({
+          material: mat,
+          isHair,
+          isFace,
+          baseAlbedo: mat.albedoColor.clone(),
+          baseClearCoat: mat.clearCoat.isEnabled ? mat.clearCoat.intensity : 0,
+        });
+      }
     }
   }
 
@@ -210,6 +310,10 @@ export class Preay {
   /** Shows her as a flat dark silhouette (shadow projection). */
   silhouette(alpha: number): void {
     this.isSilhouette = true;
+    this.clearPrePassExclusions();
+    this.trackedMaterials.length = 0;
+    this.glintLight.intensity = 0;
+    this.applyMist(0);
     const scene = this.figure.root.getScene();
     const ink = new StandardMaterial(`${this.figure.root.name}_silhouette`, scene);
     ink.disableLighting = true;
@@ -248,6 +352,7 @@ export class Preay {
       this.hairBack,
       this.hairRight,
       this.lead,
+      this.hold,
     ])
       spring.set(0);
     this.fresh = true;
@@ -386,14 +491,103 @@ export class Preay {
     this.step(dt, false, false, dt <= 0);
   }
 
-  setPresence(value: number): void {
-    const v = Math.max(0, Math.min(1, value));
-    for (const mesh of this.figure.meshes) mesh.visibility = v;
-    this.setEnabled(v > 0.01);
+  /** Current materialization presence (0 hidden .. 1 solid). */
+  get presence(): number {
+    return this._presence;
+  }
+
+  /**
+   * Silky, zero-recompile C2 dissolve matching `ShrineGirlPresence`:
+   * updates only GPU uniforms (`visibility`, `albedoColor`, `clearCoat.intensity`), dark forest
+   * shadow-mist veil, wet-eye catchlight, and `PrePassRenderer` fog exclusions. Never mutates
+   * `transparencyMode`, `needDepthPrePass`, or `alphaCutOff` at runtime.
+   */
+  setPresence(value: number, mistOverride?: number): void {
+    const curves = ghostDissolveCurves(value);
+    this._presence = curves.alpha;
+    const mist = mistOverride !== undefined ? Math.max(0, Math.min(1, mistOverride)) : curves.mist;
+
+    const visible = curves.alpha > 0.002;
+    const shouldEnable = visible || mist > 0.002;
+    if (
+      Math.abs(curves.alpha - this.lastPresence) < 1e-4 &&
+      Math.abs(mist - this.activeMist) < 1e-3 &&
+      this.figure.root.isEnabled() === shouldEnable &&
+      !(curves.alpha === 0 && this.lastPresence !== 0) &&
+      !(curves.alpha === 1 && this.lastPresence !== 1)
+    ) {
+      return;
+    }
+    this.lastPresence = curves.alpha;
+
+    const solid = curves.alpha >= 1 - 1e-4;
+    this.syncPrePassExclusions(visible && !solid);
+
+    for (const mesh of this.figure.meshes) {
+      mesh.isVisible = visible;
+      mesh.visibility = solid ? 1 : curves.alpha;
+    }
+    this.figure.setEnabled(shouldEnable);
+
+    if (!this.isSilhouette) {
+      for (const tracked of this.trackedMaterials) {
+        const mat = tracked.material;
+        if (tracked.isHair && mat.twoSidedLighting) mat.twoSidedLighting = false;
+        Color3.LerpToRef(GHOST_SHADOW_CHARCOAL, tracked.baseAlbedo, curves.tone, mat.albedoColor);
+        if (tracked.baseClearCoat > 0) {
+          mat.clearCoat.intensity = tracked.baseClearCoat * curves.coatScale;
+        }
+      }
+    }
+
+    this.applyMist(mist);
+    const glintTarget = this.lookAt ?? this.scene.activeCamera?.globalPosition ?? null;
+    if (!visible || !glintTarget) {
+      this.glintLight.intensity = 0;
+    } else {
+      this.updateGlintLight(glintTarget, curves.fadeEase);
+    }
+  }
+
+  /**
+   * Deterministically stages this Preay instance into `solid`, `fading`, or `hidden` for
+   * zero-hitch WebGPU shader & PrePass warmup (never oscillating per frame).
+   */
+  setWarmMode(mode: "hidden" | "solid" | "fading"): void {
+    if (mode === "hidden") {
+      this.lastPresence = -1;
+      this.setPresence(0, 0);
+      return;
+    }
+    this.lastPresence = -1;
+    if (mode === "solid") {
+      this.setPresence(1, 0);
+      this.glintLight.position.copyFrom(this.figure.root.getAbsolutePosition());
+      this.glintLight.position.y += PREAY_EYE_HEIGHT;
+      this.glintLight.intensity = 0.85;
+    } else {
+      this.setPresence(0.5, 0.65);
+      this.glintLight.position.copyFrom(this.figure.root.getAbsolutePosition());
+      this.glintLight.position.y += PREAY_EYE_HEIGHT;
+      this.glintLight.intensity = 0.45;
+    }
   }
 
   setEnabled(on: boolean): void {
-    this.figure.setEnabled(on);
+    if (on) {
+      if (this._presence <= 0.002) {
+        this.lastPresence = -1;
+        this.setPresence(1, 0);
+      } else {
+        this.figure.setEnabled(true);
+      }
+      return;
+    }
+    this.syncPrePassExclusions(false);
+    this.lastPresence = -1;
+    this.glintLight.intensity = 0;
+    this.applyMist(0);
+    this.figure.setEnabled(false);
   }
 
   isEnabled(): boolean {
@@ -401,7 +595,104 @@ export class Preay {
   }
 
   dispose(): void {
+    this.clearPrePassExclusions();
+    this.glintLight.dispose();
+    for (const plane of this.mistPlanes) plane.dispose();
+    this.mistMat.dispose();
     this.figure.dispose();
+  }
+
+  private syncPrePassExclusions(fading: boolean): void {
+    const prePass = this.scene.prePassRenderer;
+    if (!prePass || this.isSilhouette) return;
+    const excluded = prePass.excludedMaterials;
+
+    if (!this.hairExcludedFromPrePass) {
+      for (const tracked of this.trackedMaterials) {
+        if (tracked.isHair && !excluded.includes(tracked.material)) {
+          excluded.push(tracked.material);
+        }
+      }
+      this.hairExcludedFromPrePass = true;
+    }
+
+    if (fading === this.bodyExcludedFromPrePass) return;
+    this.bodyExcludedFromPrePass = fading;
+    for (const tracked of this.trackedMaterials) {
+      if (tracked.isHair) continue;
+      const idx = excluded.indexOf(tracked.material);
+      if (fading) {
+        if (idx === -1) excluded.push(tracked.material);
+      } else if (idx !== -1) {
+        excluded.splice(idx, 1);
+      }
+    }
+  }
+
+  private clearPrePassExclusions(): void {
+    const prePass = this.scene.prePassRenderer;
+    if (!prePass) return;
+    const excluded = prePass.excludedMaterials;
+    for (const tracked of this.trackedMaterials) {
+      const idx = excluded.indexOf(tracked.material);
+      if (idx !== -1) excluded.splice(idx, 1);
+    }
+    this.bodyExcludedFromPrePass = false;
+    this.hairExcludedFromPrePass = false;
+  }
+
+  private applyMist(mist: number): void {
+    this.activeMist = mist;
+    const show = !this.isSilhouette && mist > 0.002;
+    this.mistMat.alpha = show ? mist * 0.36 : 0;
+    const camPos = this.lookAt ?? this.scene.activeCamera?.globalPosition ?? null;
+    const rootPos = this.figure.root.getAbsolutePosition();
+    const billboardYaw = camPos
+      ? wrap(Math.atan2(camPos.x - rootPos.x, camPos.z - rootPos.z) - this.turn.value)
+      : 0;
+    for (let i = 0; i < this.mistPlanes.length; i++) {
+      const plane = this.mistPlanes[i];
+      if (plane.isEnabled() !== show) plane.setEnabled(show);
+      if (!show) continue;
+      const s = MIST_PLANES_SPEC[i];
+      const grow = 0.94 + 0.32 * (1 - mist * 0.4) + 0.04 * Math.sin(this.standTime * 1.4 + i * 2.2);
+      plane.scaling.set(grow, grow, 1);
+      plane.position.set(
+        Math.sin(this.standTime * 0.75 + i * 2.1) * 0.07,
+        s.y + (1 - mist) * 0.14,
+        s.zOff,
+      );
+      // Camera-facing yaw billboard (offset gently per layer) eliminates thin edge-on card cuts.
+      plane.rotation.y = billboardYaw + (i - 1) * 0.18;
+      plane.rotation.z = s.roll + Math.sin(this.standTime * 0.5 + i * 1.9) * 0.14;
+    }
+  }
+
+  private updateGlintLight(eye: Vector3, fadeEase: number): void {
+    if (this.isSilhouette || fadeEase <= 1e-4 || !this.figure.root.isEnabled()) {
+      this.glintLight.intensity = 0;
+      return;
+    }
+    const head = this.figure.headNode?.getAbsolutePosition();
+    const rootPos = this.figure.root.getAbsolutePosition();
+    const hx = head ? head.x : rootPos.x;
+    const hy = head ? head.y + 0.06 : rootPos.y + PREAY_EYE_HEIGHT;
+    const hz = head ? head.z : rootPos.z;
+    this.toEyeScratch.set(eye.x - hx, eye.y - hy, eye.z - hz);
+    const len = this.toEyeScratch.length();
+    if (len > 1e-3) this.toEyeScratch.scaleInPlace(1 / len);
+    else this.toEyeScratch.set(0, 0, 1);
+    this.sideScratch.set(-this.toEyeScratch.z, 0, this.toEyeScratch.x);
+    const sLen = Math.hypot(this.sideScratch.x, this.sideScratch.z);
+    if (sLen > 1e-3) this.sideScratch.scaleInPlace(1 / sLen);
+    const reach = Math.min(1.0, Math.max(0.5, len * 0.42));
+    this.glintLight.position.set(
+      hx + this.toEyeScratch.x * reach - this.sideScratch.x * 0.12,
+      hy + 0.02,
+      hz + this.toEyeScratch.z * reach - this.sideScratch.z * 0.12,
+    );
+    const nearBoost = len < BREATH_FREEZE_RANGE ? 1.32 : 1.05;
+    this.glintLight.intensity = nearBoost * Math.pow(fadeEase, 1.35);
   }
 
   /** Eases her velocity towards `(vx, vz)`. */
@@ -513,8 +804,14 @@ export class Preay {
     this.walkTime += dt * cadence;
     this.hurryTime += dt * Math.max(0.5, Math.min(MAX_RATE, this.speed / PREAY_HURRY_SPEED));
     this.standTime += dt;
+    // Close-range corpse breathing freeze when standing still & locked onto Sora's eyes (< 3.2 m).
+    const freezeBreath =
+      !moving &&
+      this.lookAt !== null &&
+      Vector3.Distance(this.lookAt, this.figure.root.getAbsolutePosition()) < BREATH_FREEZE_RANGE;
+    this.breathAmp += ((freezeBreath ? 0 : 1) - this.breathAmp) * approach(4.5, dt);
     // Carried fast she is all but still; her own movement slows down and picks up again.
-    this.poseTime += dt * (1 - 0.75 * Math.min(1, this.speed / 4.5));
+    this.poseTime += dt * (1 - 0.75 * Math.min(1, this.speed / 4.5)) * this.breathAmp;
 
     for (const [spring, goal] of [
       [this.neckTilt, this.neckTiltTarget],
@@ -552,8 +849,16 @@ export class Preay {
       time: this.standTime,
     });
     root.computeWorldMatrix(true);
+    this.figure.headNode?.computeWorldMatrix(true);
 
     this.aimGaze(dt, settle);
+    const glintTarget = this.lookAt ?? this.scene.activeCamera?.globalPosition ?? null;
+    if (glintTarget && this._presence > 0.002) {
+      this.updateGlintLight(glintTarget, ghostDissolveCurves(this._presence).fadeEase);
+    } else {
+      this.glintLight.intensity = 0;
+    }
+    if (this.activeMist > 0.002) this.applyMist(this.activeMist);
 
     this.figure.distortHorror({
       neckRoll: this.neckTilt.value,

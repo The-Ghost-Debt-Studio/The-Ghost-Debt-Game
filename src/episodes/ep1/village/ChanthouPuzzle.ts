@@ -4,9 +4,10 @@ import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import type { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
-import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
+import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
@@ -24,6 +25,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import type { PhysicsAggregate } from "@babylonjs/core/Physics/v2/physicsAggregate";
 import type { Game } from "@/core/Game";
+import type { DreadScore } from "@/audio/DreadScore";
 import { addStaticBox } from "@/core/physics";
 import { seededRandom } from "@/audio/synth";
 import { language, t } from "@/data/strings";
@@ -41,6 +43,7 @@ import {
 import { Preay } from "../entities/Preay";
 import { DocumentReader } from "@/ui/html/DocumentReader";
 import { ResolutionView } from "@/ui/html/ResolutionView";
+import { waitStory } from "@/ui/html/StoryUi";
 import { CHANTHOU_SPOTS, ChanthouPuzzleProgress, WELL_NAME_CHOICES } from "../data/chanthouPuzzle";
 import { inFuneralRoom } from "../data/funeral";
 import { loadHutComb, makeLyingComb } from "./hutComb";
@@ -252,6 +255,8 @@ function buildChippedLateriteSlab(
  */
 export class ChanthouPuzzle {
   readonly progress: ChanthouPuzzleProgress;
+  /** Subtle dread-score stings wired by ActOne once loaded. */
+  score: DreadScore | null = null;
   private readonly root: TransformNode;
   private readonly textures: Texture[] = [];
   private readonly dynTextures: DynamicTexture[] = [];
@@ -275,15 +280,9 @@ export class ChanthouPuzzle {
   private wellFarewellFading = false;
   private wellFarewellFadeT = 0;
   private wellApparitionPresence = 0;
-  private wellAscendMotes: {
-    mesh: Mesh;
-    mat: PBRMaterial;
-    angle: number;
-    radius: number;
-    speed: number;
-    baseY: number;
-    phase: number;
-  }[] = [];
+  private wellEmberSystem: ParticleSystem | null = null;
+  private wellMistSystem: ParticleSystem | null = null;
+  private wellEmberTex: DynamicTexture | null = null;
 
   // Shared single 3D Preay apparition (reused cleanly for Funeral Room glimpse, Loom stair, Yay Mey window, Attic & Well)
   private apparition: Preay | null = null;
@@ -307,6 +306,7 @@ export class ChanthouPuzzle {
   private washVoicePending = false;
   private washVoiceCueTimer = 0;
   private washVoicePlayed = false;
+  private retryGen = 0;
 
   // 3. Loom Room shuttle + haunted red-string attic stair barrier + real Preay top-of-stairs glimpse
   private loomWebRoot: TransformNode | null = null;
@@ -412,6 +412,64 @@ export class ChanthouPuzzle {
     return this.activeReader !== null || this.ritualModalOpen;
   }
 
+  /** True while any Chanthou room/funeral haunt or well apparition is actively running. */
+  get active(): boolean {
+    return (
+      this.washVoicePending ||
+      this.loomClackTimer > 0 ||
+      this.loomStairGhostPending ||
+      this.loomStairGhostTimer > 0 ||
+      this.yaymeyHauntActive ||
+      this.atticHauntActive ||
+      this.wellApparitionActive ||
+      this.wellFarewellActive
+    );
+  }
+
+  /** 0–1 cold lamp-choking aura emitted by Chanthou's active room haunts. */
+  get chill(): number {
+    if (this.wellFarewellActive) return 0;
+    let c = 0;
+    if (this.apparition?.isEnabled()) {
+      const prox = this.apparition.proximityChill(this.game.camera.globalPosition);
+      c = Math.max(c, prox * Math.max(0.35, this.apparition.presence));
+    }
+    if (this.yaymeyHauntActive && this.yaymeyWindowSeenAt >= 0) c = Math.max(c, 0.52);
+    if (this.atticHauntActive) c = Math.max(c, 0.45);
+    if (this.washVoicePending || this.loomClackTimer > 0) c = Math.max(c, 0.32);
+    return Math.min(1, c);
+  }
+
+  /** 0–1 dread pressure contributed to ActOne's DreadScore during Chanthou's haunts. */
+  get dread(): number {
+    if (this.wellFarewellActive) return 0;
+    if (this.atticHauntActive) return 0.74;
+    if (this.yaymeyHauntActive && this.yaymeyWindowSeenAt >= 0) return 0.64;
+    if (this.loomStairGhostTimer > 0) return 0.56;
+    if (this.yaymeyHauntActive || this.loomStairGhostPending) return 0.38;
+    if (this.washVoicePending || this.loomClackTimer > 0) return 0.34;
+    return 0;
+  }
+
+  /** Pre-warms both solid & alpha-blended dissolve + shadow-mist pipelines for Chanthou's apparition. */
+  prepareWarm(): () => void {
+    const app = this.apparition;
+    if (!app) return () => {};
+    const { scene } = this.game;
+    const wasEnabled = app.isEnabled();
+    app.place(new Vector3(0, 2.5, -15), 0);
+    app.setWarmMode("solid");
+    let frame = 0;
+    const flip = scene.onBeforeRenderObservable.add(() => {
+      app.setWarmMode(Math.floor(frame++ / 3) % 2 ? "solid" : "fading");
+    });
+    return () => {
+      scene.onBeforeRenderObservable.remove(flip);
+      if (!wasEnabled) app.setWarmMode("hidden");
+      else app.setPresence(1, 0);
+    };
+  }
+
   /** True once the wellside memorial has been laid and Chanthou's voiced farewell cutscene has finished. */
   get preDawnApparitionDone(): boolean {
     return this.progress.appeased && !this.wellApparitionActive && !this.wellFarewellActive;
@@ -421,12 +479,13 @@ export class ChanthouPuzzle {
   stopHostileHaunts(): void {
     this.washVoicePending = false;
     this.loomClackTimer = 0;
+    this.loomStairGhostPending = false;
     this.loomStairGhostTimer = 0;
     this.yaymeyHauntActive = false;
     this.atticHauntArmed = false;
     this.atticHauntActive = false;
     if (!this.wellApparitionActive && !this.wellFarewellActive) {
-      this.apparition?.setPresence(0);
+      this.apparition?.setPresence(0, 0);
       if (this.ghostKey) this.ghostKey.intensity = 0;
       if (this.ghostRim) this.ghostRim.intensity = 0;
     }
@@ -438,8 +497,9 @@ export class ChanthouPuzzle {
 
   /** Silences every reader, Foley sound, light, and apparition cleanly before 5:30 AM Golden Dawn. */
   stopForDawn(): void {
+    this.retryGen++;
     if (this.activeReader) {
-      this.activeReader.close();
+      this.activeReader.close(true);
       this.activeReader = null;
       this.game.cutscene = false;
       this.game.gated.holdStill = false;
@@ -582,21 +642,24 @@ export class ChanthouPuzzle {
     warmDawn = false,
   ): void {
     if (!this.ghostKey || !this.ghostRim) return;
-    if (warmDawn) {
-      this.ghostKey.diffuse.set(0.96, 0.84, 0.66);
-      this.ghostRim.diffuse.set(0.74, 0.82, 0.96);
-    } else {
-      this.ghostKey.diffuse.set(0.68, 0.78, 0.95);
-      this.ghostRim.diffuse.set(0.42, 0.58, 0.84);
-    }
     const dir = faceToward.subtract(pos);
     dir.y = 0;
     if (dir.lengthSquared() < 1e-4) dir.set(0, 0, 1);
     else dir.normalize();
     this.ghostKey.position.set(pos.x + dir.x * 1.45, pos.y + 1.55, pos.z + dir.z * 1.45);
-    this.ghostKey.intensity = 3.2 * strength;
     this.ghostRim.position.set(pos.x - dir.x * 1.25, pos.y + 1.85, pos.z - dir.z * 1.25);
-    this.ghostRim.intensity = 1.6 * strength;
+    if (warmDawn) {
+      // Restrained pre-dawn silhouette lighting: crisp cool rim behind her, gentle warm key from the incense
+      this.ghostKey.diffuse.set(0.92, 0.78, 0.6);
+      this.ghostRim.diffuse.set(0.58, 0.72, 0.9);
+      this.ghostKey.intensity = 1.15 * strength;
+      this.ghostRim.intensity = 2.1 * strength;
+    } else {
+      this.ghostKey.diffuse.set(0.68, 0.78, 0.95);
+      this.ghostRim.diffuse.set(0.42, 0.58, 0.84);
+      this.ghostKey.intensity = 2.4 * strength;
+      this.ghostRim.intensity = 1.65 * strength;
+    }
   }
 
   // ------------------------------------------------------------------ PBR Material helpers
@@ -668,6 +731,102 @@ export class ChanthouPuzzle {
     for (const m of meshes) {
       m.metadata = { ...(m.metadata as object | null), glowOnly: true };
     }
+  }
+
+  private ep2Cutout(
+    name: string,
+    bc: VillageBrandId,
+    n: VillageBrandId,
+    r: VillageBrandId,
+    hex: string,
+    roughness = 0.66,
+  ): PBRMaterial {
+    const mat = this.pbr(name, bc, n, r, {
+      hex,
+      roughness,
+      bump: 1.0,
+      doubleSided: true,
+      clamp: true,
+    });
+    mat.albedoTexture!.hasAlpha = true;
+    mat.useAlphaFromAlbedoTexture = true;
+    mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+    mat.alphaCutOff = 0.38;
+    mat.backFaceCulling = false;
+    mat.twoSidedLighting = true;
+    return mat;
+  }
+
+  private applyBoxUv(mesh: Mesh, size: readonly [number, number, number], tile = 0.35): void {
+    const uvs = mesh.getVerticesData(VertexBuffer.UVKind);
+    if (!uvs || uvs.length < 48) return;
+    const [w, h, d] = size;
+    const scales: readonly [number, number][] = [
+      [w / tile, h / tile],
+      [w / tile, h / tile],
+      [d / tile, h / tile],
+      [d / tile, h / tile],
+      [w / tile, d / tile],
+      [w / tile, d / tile],
+    ];
+    for (let f = 0; f < 6; f++) {
+      const [su, sv] = scales[f];
+      for (let v = 0; v < 4; v++) {
+        const idx = (f * 4 + v) * 2;
+        uvs[idx] *= su;
+        uvs[idx + 1] *= sv;
+      }
+    }
+    mesh.setVerticesData(VertexBuffer.UVKind, uvs);
+  }
+
+  private cuppedCard(
+    name: string,
+    width: number,
+    height: number,
+    cupDepth: number,
+    mat: PBRMaterial,
+    parent: TransformNode,
+    pos: readonly [number, number, number],
+    rot: readonly [number, number, number],
+  ): Mesh {
+    const segs = 4;
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+    for (let j = 0; j <= segs; j++) {
+      const v = j / segs;
+      const vn = v * 2 - 1;
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const un = u * 2 - 1;
+        const r2 = un * un + vn * vn;
+        positions.push(un * (width * 0.5), cupDepth * (1 - r2 * 0.55), vn * (height * 0.5));
+        uvs.push(u, 1 - v);
+      }
+    }
+    const row = segs + 1;
+    for (let j = 0; j < segs; j++) {
+      for (let i = 0; i < segs; i++) {
+        const a = j * row + i;
+        indices.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
+      }
+    }
+    const normals: number[] = [];
+    VertexData.ComputeNormals(positions, indices, normals);
+    const vd = new VertexData();
+    vd.positions = positions;
+    vd.indices = indices;
+    vd.normals = normals;
+    vd.uvs = uvs;
+    const mesh = new Mesh(`${name}_${this.serial++}`, this.game.scene);
+    vd.applyToMesh(mesh);
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    mesh.rotation.set(rot[0], rot[1], rot[2]);
+    mesh.material = mat;
+    mesh.parent = parent;
+    mesh.isPickable = false;
+    return mesh;
   }
 
   private plainPbr(
@@ -844,8 +1003,26 @@ export class ChanthouPuzzle {
     swatch.rotation.y = -0.24;
 
     // Forged steel dressmaker pin + dark crimson glass bead piercing both slip & swatch
-    const steel = this.plainPbr("pin_steel", "#a6a9ae", 0.24, 0.92);
-    const bead = this.plainPbr("pin_bead", "#6b1512", 0.14, 0.05);
+    const steel = this.pbr("pin_steel", "brushed_steel_bc", "brushed_steel_n", undefined, {
+      hex: "#b4b8be",
+      roughness: 0.24,
+      metallic: 0.9,
+      bump: 0.65,
+      clamp: false,
+    });
+    const bead = this.pbr(
+      "pin_bead",
+      "ep2_wax_crimson_bc",
+      "ep2_wax_crimson_n",
+      "ep2_wax_crimson_r",
+      {
+        hex: "#8e1c16",
+        roughness: 0.22,
+        metallic: 0.04,
+        clearCoat: 0.5,
+        bump: 0.8,
+      },
+    );
     const shaft = CreateCylinder(
       "chp_tailor_pin_shaft",
       { diameter: 0.0022, height: 0.042, tessellation: 10 },
@@ -986,6 +1163,7 @@ export class ChanthouPuzzle {
         { width: 0.044, height: 0.016, depth: 0.044 },
         scene,
       );
+      this.applyBoxUv(foot, [0.044, 0.016, 0.044], 0.28);
       foot.material = trayWood;
       foot.parent = trayRoot;
       foot.position.set(fx, 0.008, fz);
@@ -997,6 +1175,7 @@ export class ChanthouPuzzle {
       { width: 0.42, height: 0.016, depth: 0.3 },
       scene,
     );
+    this.applyBoxUv(trayBase, [0.42, 0.016, 0.3], 0.32);
     trayBase.material = trayWood;
     trayBase.parent = trayRoot;
     trayBase.position.set(0, 0.022, 0);
@@ -1008,6 +1187,7 @@ export class ChanthouPuzzle {
       { width: 0.368, height: 0.005, depth: 0.248 },
       scene,
     );
+    this.applyBoxUv(innerBed, [0.368, 0.005, 0.248], 0.32);
     innerBed.material = trayLacquer;
     innerBed.parent = trayRoot;
     innerBed.position.set(0, 0.031, 0);
@@ -1025,6 +1205,7 @@ export class ChanthouPuzzle {
         { width: w, height: 0.034, depth: d },
         scene,
       );
+      this.applyBoxUv(rim, [w, 0.034, d], 0.32);
       rim.material = trayWood;
       rim.parent = trayRoot;
       rim.position.set(px, 0.038, pz);
@@ -1046,28 +1227,86 @@ export class ChanthouPuzzle {
       corner.position.set(bx, 0.039, bz);
     }
 
-    // Scattered dried marigold petals & a spent incense stub remaining on the tray corner
-    const petalMat = this.plainPbr("funeral_tray_marigold", "#d98b24", 0.72, 0.0);
-    petalMat.emissiveColor = new Color3(0.05, 0.025, 0.004);
-    for (const [px, pz, ry, sx, sz] of [
-      [-0.135, -0.078, 0.4, 0.026, 0.015],
-      [-0.112, -0.095, 1.2, 0.022, 0.013],
-      [-0.15, -0.052, -0.6, 0.02, 0.012],
-      [0.14, 0.088, 0.9, 0.024, 0.014],
-      [0.115, 0.098, -0.3, 0.019, 0.011],
+    // Macro-photo marigold blooms, leaf sprigs & a spent incense stub remaining on the tray corner
+    const trayMgA = this.ep2Cutout(
+      "tray_mg_a",
+      "ep2_marigold_a_bc",
+      "ep2_marigold_a_n",
+      "ep2_marigold_a_r",
+      "#f6b33c",
+      0.64,
+    );
+    const trayMgB = this.ep2Cutout(
+      "tray_mg_b",
+      "ep2_marigold_b_bc",
+      "ep2_marigold_b_n",
+      "ep2_marigold_b_r",
+      "#ffd95c",
+      0.64,
+    );
+    const trayLeaf = this.ep2Cutout(
+      "tray_mg_leaf",
+      "ep2_marigold_leaf_bc",
+      "ep2_marigold_leaf_n",
+      "ep2_marigold_leaf_r",
+      "#9db078",
+      0.68,
+    );
+    for (const [bx, bz, yaw, mat, sz] of [
+      [-0.125, -0.072, 0.4, trayMgA, 0.056],
+      [0.128, 0.082, 1.9, trayMgB, 0.048],
     ] as const) {
-      const petal = CreateCylinder(
-        `chp_funeral_petal_${this.serial++}`,
-        { diameter: 1, height: 0.003, tessellation: 8 },
-        scene,
+      this.cuppedCard(
+        "chp_tray_mg_base",
+        sz,
+        sz,
+        0.008,
+        mat,
+        trayRoot,
+        [bx, 0.037, bz],
+        [0.06, yaw, -0.04],
       );
-      petal.material = petalMat;
-      petal.parent = trayRoot;
-      petal.scaling.set(sx, 1, sz);
-      petal.position.set(px, 0.035, pz);
-      petal.rotation.y = ry;
-      petal.isPickable = false;
+      this.cuppedCard(
+        "chp_tray_mg_top",
+        sz * 0.78,
+        sz * 0.78,
+        0.011,
+        mat === trayMgA ? trayMgB : trayMgA,
+        trayRoot,
+        [bx, 0.042, bz],
+        [-0.08, yaw + 0.75, 0.06],
+      );
     }
+    for (const [lx, lz, yaw] of [
+      [-0.148, -0.052, -0.55],
+      [0.106, 0.095, 1.15],
+    ] as const) {
+      this.cuppedCard(
+        "chp_tray_leaf",
+        0.054,
+        0.04,
+        0.006,
+        trayLeaf,
+        trayRoot,
+        [lx, 0.036, lz],
+        [0.08, yaw, 0.04],
+      );
+    }
+    const stubMat = this.pbr("tray_incense_stub", "hearth_ash_bc", "hearth_ash_n", undefined, {
+      hex: "#3a2e25",
+      roughness: 0.94,
+      bump: 1.0,
+    });
+    const stub = CreateCylinder(
+      `chp_funeral_incense_stub_${this.serial++}`,
+      { diameter: 0.004, height: 0.052, tessellation: 8 },
+      scene,
+    );
+    stub.material = stubMat;
+    stub.parent = trayRoot;
+    stub.position.set(0.142, 0.037, -0.072);
+    stub.rotation.set(Math.PI / 2 - 0.04, 0.62, 0);
+    stub.isPickable = false;
 
     // Four wet bare footprints stepping across the funeral reed mats toward Uncle Sok's coffin & bundle
     const fpMat = wetFootprintMaterial(scene, "M_chp_funeral_footprint");
@@ -1298,7 +1537,13 @@ export class ChanthouPuzzle {
       bump: 0.9,
       clearCoat: 0.15,
     });
-    const forgedIron = this.plainPbr("shuttle_iron", "#242527", 0.52, 0.78);
+    const forgedIron = this.pbr("shuttle_iron", "forged_iron_bc", "forged_iron_n", undefined, {
+      hex: "#3e3a36",
+      metallic: 0.8,
+      roughness: 0.56,
+      bump: 1.2,
+      clamp: false,
+    });
     const bambooQuill = this.pbr("shuttle_quill", "al_teak_bc", "al_teak_n", "al_teak_r", {
       hex: "#9b7a48",
       roughness: 0.62,
@@ -1549,88 +1794,215 @@ export class ChanthouPuzzle {
     this.loomWebRoot = webRoot;
     this.loomWebSwayNodes = [];
 
-    // Clean, realistic matte blood-crimson Khmer ritual cotton thread (`អំបោះក្រហម`) — zero zebra striping!
-    const redThreadMat = this.pbr(
-      "loom_web_red_cord",
-      "chanthou_red_cord_bc",
-      "chanthou_red_cord_n",
-      "chanthou_red_cord_r",
-      {
-        hex: "#8f1916",
-        roughness: 0.92,
-        bump: 1.1,
-        uScale: 1,
-        vScale: 10,
-        clamp: false,
-        directIntensity: 0.86,
-      },
-    );
-    const deepRedThreadMat = this.pbr(
-      "loom_web_red_cord_dark",
-      "chanthou_red_cord_bc",
-      "chanthou_red_cord_n",
-      "chanthou_red_cord_r",
-      {
-        hex: "#61100e",
-        roughness: 0.94,
-        bump: 1.05,
-        uScale: 1,
-        vScale: 8,
-        clamp: false,
-        directIntensity: 0.78,
-      },
-    );
-    const wardSealMat = this.pbr(
-      "loom_web_ward_slip",
-      "chanthou_ward_slip_bc",
-      "chanthou_ward_slip_n",
-      "chanthou_ward_slip_r",
-      {
-        hex: "#b8ab92",
-        roughness: 0.94,
-        bump: 1.15,
-        doubleSided: true,
-        directIntensity: 0.68,
-      },
-    );
-    const forgedIron = this.plainPbr("loom_web_iron", "#241d19", 0.74, 0.72);
+    // Braided blood-crimson Khmer ritual cotton cord matching the hidden forest shrine (`T_shrine_cord`)
+    const makeCordMat = (name: string, hex: string, vScale: number, directIntensity: number) => {
+      const mat = new PBRMaterial(`M_chp_${name}_${this.serial++}`, scene);
+      mat.albedoTexture = this.tex("shrine_cord_bc", 1, vScale, false);
+      mat.bumpTexture = this.tex("shrine_cord_n", 1, vScale, false);
+      mat.bumpTexture.level = 1.45;
+      mat.metallicTexture = this.tex("shrine_cord_orm", 1, vScale, false);
+      mat.useAmbientOcclusionFromMetallicTextureRed = true;
+      mat.useRoughnessFromMetallicTextureGreen = true;
+      mat.useMetallnessFromMetallicTextureBlue = true;
+      mat.useRoughnessFromMetallicTextureAlpha = false;
+      mat.albedoColor = Color3.FromHexString(hex).toLinearSpace();
+      mat.roughness = 1;
+      mat.metallic = 0;
+      mat.metallicF0Factor = 0.22;
+      mat.environmentIntensity = 0.42;
+      mat.directIntensity = directIntensity;
+      mat.maxSimultaneousLights = 8;
+      this.materials.push(mat);
+      return mat;
+    };
+    const redThreadMat = makeCordMat("loom_web_shrine_cord", "#9d1c16", 12, 0.9);
+    const deepRedThreadMat = makeCordMat("loom_web_shrine_cord_dark", "#5d100d", 10, 0.78);
+
+    // Real alpha-cutout hand-inked Khmer yantra cloth & talisman strips from the hidden shrine (`T_shrine_yantra`)
+    const yantraMat = new PBRMaterial(`M_chp_loom_web_yantra_${this.serial++}`, scene);
+    const yantraBc = this.tex("shrine_yantra_bc", 1, 1, true);
+    yantraBc.hasAlpha = true;
+    yantraMat.albedoTexture = yantraBc;
+    yantraMat.useAlphaFromAlbedoTexture = true;
+    yantraMat.bumpTexture = this.tex("shrine_yantra_n", 1, 1, true);
+    yantraMat.bumpTexture.level = 1.35;
+    yantraMat.metallicTexture = this.tex("shrine_yantra_orm", 1, 1, true);
+    yantraMat.useAmbientOcclusionFromMetallicTextureRed = true;
+    yantraMat.useRoughnessFromMetallicTextureGreen = true;
+    yantraMat.useMetallnessFromMetallicTextureBlue = true;
+    yantraMat.useRoughnessFromMetallicTextureAlpha = false;
+    yantraMat.albedoColor = Color3.FromHexString("#d2c4aa").toLinearSpace();
+    yantraMat.roughness = 1;
+    yantraMat.metallic = 0;
+    yantraMat.metallicF0Factor = 0.25;
+    yantraMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+    yantraMat.alphaCutOff = 0.42;
+    yantraMat.backFaceCulling = false;
+    yantraMat.twoSidedLighting = true;
+    yantraMat.environmentIntensity = 0.42;
+    yantraMat.directIntensity = 0.76;
+    yantraMat.maxSimultaneousLights = 8;
+    this.materials.push(yantraMat);
+
+    const forgedIron = this.pbr("loom_web_iron", "forged_iron_bc", "forged_iron_n", undefined, {
+      hex: "#3e3a36",
+      metallic: 0.8,
+      roughness: 0.56,
+      bump: 1.2,
+      clamp: false,
+    });
+
+    // UV rects matching art-source/textures/shrineYantra/layout.json (y0 = top, y1 = bottom)
+    const YANTRA_UV = {
+      doors: [0, 0, 0.5078125, 0.6708984375],
+      strip_0: [0.001953125, 0.6748046875, 0.072265625, 0.9951171875],
+      strip_1: [0.0751953125, 0.6748046875, 0.1455078125, 0.9951171875],
+      strip_2: [0.1484375, 0.6748046875, 0.21875, 0.9951171875],
+      strip_4: [0.294921875, 0.6748046875, 0.365234375, 0.9951171875],
+      strip_5: [0.3681640625, 0.6748046875, 0.4384765625, 0.9951171875],
+      strip_7: [0.5146484375, 0.6748046875, 0.5849609375, 0.9951171875],
+    } as const;
+
+    const createYantraCloth = (
+      name: string,
+      rect: readonly [number, number, number, number],
+      width: number,
+      height: number,
+      subX: number,
+      subY: number,
+      seed: number,
+      billow: number,
+      parent: TransformNode,
+    ): Mesh => {
+      const m = CreateGround(
+        name,
+        { width, height, subdivisionsX: subX, subdivisionsY: subY, updatable: true },
+        scene,
+      );
+      const pos = m.getVerticesData(VertexBuffer.PositionKind)!;
+      const uvs = m.getVerticesData(VertexBuffer.UVKind)!;
+      const [u0, y0, u1, y1] = rect;
+      for (let i = 0; i < pos.length; i += 3) {
+        const ui = (i / 3) * 2;
+        const uNorm = pos[i] / width + 0.5; // 0..1 across cloth width
+        const hang = 1 - (pos[i + 2] / height + 0.5); // 0 top -> 1 bottom
+        const wave =
+          Math.sin(hang * Math.PI * 1.3 + seed) * billow * (0.3 + 0.7 * hang) +
+          Math.sin(uNorm * Math.PI * 2 + seed * 1.7) * billow * 0.45 * hang;
+        const curlX = -wave - billow * 0.25 * (uNorm - 0.5) * (uNorm - 0.5) * 4 * hang;
+        pos[i] = curlX;
+        pos[i + 1] = -hang * height;
+        // Player faces +X looking up the stairs, so left->right on screen maps +Z -> -Z
+        pos[i + 2] = (0.5 - uNorm) * width;
+        // invertY = true: v = 1 is top of image (y0), v = 0 is bottom (y1)
+        uvs[ui] = u0 + uNorm * (u1 - u0);
+        uvs[ui + 1] = 1 - (y0 + hang * (y1 - y0));
+      }
+      const norm: number[] = [];
+      VertexData.ComputeNormals(pos, m.getIndices()!, norm);
+      m.setVerticesData(VertexBuffer.PositionKind, pos);
+      m.setVerticesData(VertexBuffer.NormalKind, norm);
+      m.setVerticesData(VertexBuffer.UVKind, uvs);
+      m.material = yantraMat;
+      m.parent = parent;
+      return m;
+    };
 
     // Exact stairwell architecture coordinates relative to `webRoot = (4.16, 2.50, -21.53)`:
     //   - Left solid dark-teak landing newel post (`newel_bot`): local x = +0.75, z = +0.40, y = 0.0..1.54
     //   - Right solid north green wall & barred wooden window frame: local z = -0.41
-    // Every single red ritual thread anchors 100% flush onto solid wood — ZERO floating endpoints!
     const xPlane = 0.75;
     const zPost = 0.4;
     const zWall = -0.41;
 
-    // 1. Tidy wrapped red-cotton bindings hugging the 0.08 x 0.08 m dark-teak landing newel post
-    const postBandYs = [0.94, 1.24, 1.44, 1.52];
-    for (let b = 0; b < postBandYs.length; b++) {
-      const by = postBandYs[b];
-      const hw = 0.044;
-      const bandPts = [
-        new Vector3(xPlane - hw, by, zPost - hw),
-        new Vector3(xPlane + hw, by + 0.002, zPost - hw),
-        new Vector3(xPlane + hw, by - 0.002, zPost + hw),
-        new Vector3(xPlane - hw, by + 0.002, zPost + hw),
-        new Vector3(xPlane - hw, by, zPost - hw),
-      ];
-      const band = CreateTube(
-        `chp_loom_web_post_wrap_${b}`,
-        { path: bandPts, radius: 0.0032, tessellation: 6 },
+    // 1. Multi-turn braided crimson cord coils lashed tightly around the landing newel post
+    const coilClusters: readonly [number, number][] = [
+      [0.82, 3],
+      [1.08, 4],
+      [1.36, 4],
+      [1.51, 3],
+    ];
+    for (let c = 0; c < coilClusters.length; c++) {
+      const [baseY, turns] = coilClusters[c];
+      const hw = 0.0445;
+      const pts: Vector3[] = [];
+      const stepsPerTurn = 8;
+      for (let t = 0; t <= turns * stepsPerTurn; t++) {
+        const f = t / (turns * stepsPerTurn);
+        const side = t % 4;
+        const cornerX = side === 0 || side === 3 ? -hw : hw;
+        const cornerZ = side < 2 ? -hw : hw;
+        const jitter = Math.sin(t * 2.1 + c * 1.7) * 0.0022;
+        pts.push(
+          new Vector3(xPlane + cornerX, baseY + f * turns * 0.0082 + jitter, zPost + cornerZ),
+        );
+      }
+      const coil = CreateTube(
+        `chp_loom_web_post_wrap_${c}`,
+        { path: pts, radius: 0.0038, tessellation: 6 },
         scene,
       );
-      band.material = b % 2 === 0 ? redThreadMat : deepRedThreadMat;
-      band.parent = webRoot;
+      coil.material = c % 2 === 0 ? redThreadMat : deepRedThreadMat;
+      coil.parent = webRoot;
     }
 
-    // 2. Clean, deliberate Khmer spirit-sealing red string layout spanning newel post <-> north wall:
-    //    - 3 clean horizontal sealing lines (lower, waist, chest)
-    //    - 2 crisp X-crossing diagonal lines intersecting at chest-height center (x = 0.74, y = 1.28, z = 0)
-    //    - 2 upper framing lines rising cleanly from the top of the newel post to the upper wall
-    //    - 2 subtle deeper shadow threads further back inside the dark stairwell opening
-    // [x0, y0, z0, x1, y1, z1, sag, radius, dark]
-    const cleanStrands: readonly [
+    // Helper: two braided crimson strands twisted helically around a sagging catenary span
+    const strandMeshes: Mesh[] = [];
+    const addTwistedSpan = (
+      idx: number,
+      p0: Vector3,
+      p1: Vector3,
+      sag: number,
+      radius: number,
+      dark: boolean,
+      twistTurns: number,
+      seed: number,
+      doubleStrand = true,
+    ): Mesh => {
+      const dir = p1.subtract(p0);
+      const len = dir.length();
+      const tangent = dir.scale(1 / Math.max(len, 1e-4));
+      let side = Vector3.Cross(tangent, Vector3.Up());
+      if (side.lengthSquared() < 1e-4) side = new Vector3(1, 0, 0);
+      else side.normalize();
+      const up = Vector3.Cross(side, tangent).normalize();
+      const steps = 24;
+      const strands = doubleStrand ? 2 : 1;
+      let firstMesh!: Mesh;
+      for (let sIdx = 0; sIdx < strands; sIdx++) {
+        const pts: Vector3[] = [];
+        for (let s = 0; s <= steps; s++) {
+          const f = s / steps;
+          const arch = Math.sin(f * Math.PI);
+          const base = Vector3.Lerp(p0, p1, f);
+          base.y -= arch * sag;
+          const wander = Math.sin(f * Math.PI * 3 + seed) * 0.004 * arch;
+          if (doubleStrand) {
+            const ang = sIdx * Math.PI + f * Math.PI * 2 * twistTurns + seed;
+            const spread = radius * 0.92 * (1 + 0.35 * Math.sin(f * 7 + seed));
+            base.addInPlace(side.scale(Math.cos(ang) * spread + wander));
+            base.addInPlace(up.scale(Math.sin(ang) * spread));
+          } else {
+            base.addInPlace(side.scale(wander));
+          }
+          pts.push(base);
+        }
+        const m = CreateTube(
+          `chp_loom_web_red_${idx}_${sIdx}`,
+          { path: pts, radius, tessellation: 6 },
+          scene,
+        );
+        m.material = dark || sIdx === 1 ? deepRedThreadMat : redThreadMat;
+        m.parent = webRoot;
+        strandMeshes.push(m);
+        if (sIdx === 0) firstMesh = m;
+      }
+      return firstMesh;
+    };
+
+    // 2. Dense ritual barrier web spanning newel post <-> north wall (+ eerie deep stairwell shadows)
+    //    [x0, y0, z0, x1, y1, z1, sag, rad, dark, doubleStrand]
+    const spans: readonly [
       number,
       number,
       number,
@@ -1640,181 +2012,208 @@ export class ChanthouPuzzle {
       number,
       number,
       boolean,
+      boolean,
     ][] = [
-      // 3 clean horizontal sealing lines
-      [xPlane, 0.94, zWall, xPlane, 0.94, zPost - 0.04, 0.02, 0.0021, false],
-      [xPlane - 0.005, 1.24, zWall, xPlane - 0.005, 1.24, zPost - 0.04, 0.016, 0.0022, true],
-      [xPlane, 1.44, zWall, xPlane, 1.44, zPost - 0.04, 0.024, 0.0021, false],
-      // Crisp protective X-cross converging cleanly at center (x = 0.74, y = 1.28, z = -0.005)
-      [xPlane - 0.012, 0.94, zWall, xPlane - 0.012, 1.52, zPost - 0.04, 0.01, 0.0023, false],
-      [xPlane - 0.012, 1.62, zWall, xPlane - 0.012, 0.94, zPost - 0.04, 0.01, 0.0023, false],
-      // Upper diagonal seal lines anchored cleanly from top of newel post to upper wall
-      [xPlane + 0.01, 1.72, zWall, xPlane, 1.52, zPost - 0.04, 0.03, 0.0019, true],
-      [xPlane + 0.02, 1.86, zWall, xPlane, 1.52, zPost - 0.04, 0.038, 0.0018, true],
-      // Subtle deeper shadow cords further back inside the stairwell opening (eerie depth!)
-      [xPlane + 0.34, 1.64, zWall, xPlane, 1.44, zPost - 0.04, 0.028, 0.0017, true],
-      [xPlane + 0.42, 1.84, zWall, xPlane, 1.52, zPost - 0.04, 0.034, 0.0016, true],
+      // Main sealing lines across waist-to-head height
+      [xPlane, 0.83, zWall, xPlane, 0.83, zPost - 0.042, 0.032, 0.003, true, true],
+      [
+        xPlane - 0.008,
+        1.09,
+        zWall,
+        xPlane - 0.006,
+        1.09,
+        zPost - 0.042,
+        0.026,
+        0.0032,
+        false,
+        true,
+      ],
+      [xPlane - 0.012, 1.37, zWall, xPlane - 0.01, 1.37, zPost - 0.042, 0.022, 0.0034, false, true],
+      [xPlane + 0.004, 1.54, zWall, xPlane, 1.52, zPost - 0.042, 0.035, 0.0031, false, true],
+      // Tight crisscrossing spirit-trap diagonals converging near chest center
+      [
+        xPlane - 0.016,
+        0.84,
+        zWall,
+        xPlane - 0.014,
+        1.51,
+        zPost - 0.042,
+        0.016,
+        0.0031,
+        false,
+        true,
+      ],
+      [xPlane - 0.018, 1.58, zWall, xPlane - 0.016, 0.85, zPost - 0.042, 0.016, 0.0031, true, true],
+      [xPlane - 0.01, 1.1, zWall, xPlane - 0.008, 1.52, zPost - 0.042, 0.018, 0.0027, true, false],
+      [
+        xPlane - 0.01,
+        1.39,
+        zWall,
+        xPlane - 0.008,
+        0.84,
+        zPost - 0.042,
+        0.018,
+        0.0027,
+        false,
+        false,
+      ],
+      // Upper overhead lines sealing the stair ascent
+      [xPlane + 0.02, 1.72, zWall, xPlane, 1.52, zPost - 0.042, 0.045, 0.0028, true, true],
+      [xPlane + 0.04, 1.88, zWall, xPlane, 1.52, zPost - 0.042, 0.056, 0.0026, true, false],
+      [xPlane + 0.02, 1.66, zWall, xPlane + 0.01, 1.37, zPost - 0.042, 0.036, 0.0024, false, false],
+      // Deeper shadow cords receding up into the dark stairwell void
+      [xPlane + 0.3, 1.66, zWall, xPlane + 0.01, 1.38, zPost - 0.042, 0.044, 0.0025, true, true],
+      [xPlane + 0.44, 1.85, zWall, xPlane, 1.52, zPost - 0.042, 0.058, 0.0024, true, false],
+      [xPlane + 0.24, 1.18, zWall, xPlane + 0.01, 1.09, zPost - 0.042, 0.032, 0.0023, true, false],
+      [xPlane + 0.38, 1.44, zWall, xPlane + 0.01, 1.52, zPost - 0.042, 0.038, 0.0022, true, false],
     ];
-
-    const strandMeshes: Mesh[] = [];
-    for (let k = 0; k < cleanStrands.length; k++) {
-      const [x0, y0, z0, x1, y1, z1, sag, rad, dark] = cleanStrands[k];
-      const pts: Vector3[] = [];
-      const steps = 14;
-      for (let s = 0; s <= steps; s++) {
-        const f = s / steps;
-        const arch = Math.sin(f * Math.PI);
-        pts.push(
-          new Vector3(x0 + f * (x1 - x0), y0 + f * (y1 - y0) - arch * sag, z0 + f * (z1 - z0)),
-        );
-      }
-      const strand = CreateTube(
-        `chp_loom_web_red_${k}`,
-        { path: pts, radius: rad, tessellation: 8 },
-        scene,
+    for (let k = 0; k < spans.length; k++) {
+      const [x0, y0, z0, x1, y1, z1, sag, rad, dark, dbl] = spans[k];
+      addTwistedSpan(
+        k,
+        new Vector3(x0, y0, z0),
+        new Vector3(x1, y1, z1),
+        sag,
+        rad,
+        dark,
+        dbl ? 7 + (k % 4) : 0,
+        k * 1.37,
+        dbl,
       );
-      strand.material = dark ? deepRedThreadMat : redThreadMat;
-      strand.parent = webRoot;
-      strandMeshes.push(strand);
     }
 
-    // Small forged dark-iron nail heads & tidy crimson cord loops right on the north wall (`z = zWall`)
+    // Forged iron wall spikes & knotted cord eyes along the north wall
     const wallAnchors: readonly [number, number][] = [
-      [xPlane, 0.94],
-      [xPlane - 0.005, 1.24],
-      [xPlane, 1.44],
-      [xPlane - 0.012, 1.62],
-      [xPlane + 0.01, 1.72],
-      [xPlane + 0.02, 1.86],
+      [xPlane, 0.83],
+      [xPlane - 0.008, 1.09],
+      [xPlane - 0.012, 1.37],
+      [xPlane + 0.004, 1.54],
+      [xPlane - 0.018, 1.58],
+      [xPlane + 0.02, 1.72],
+      [xPlane + 0.04, 1.88],
     ];
     for (let a = 0; a < wallAnchors.length; a++) {
       const [ax, ay] = wallAnchors[a];
       const nail = CreateCylinder(
-        `chp_loom_web_nail_${a}`,
-        { diameter: 0.0075, height: 0.024, tessellation: 8 },
+        `chp_loom_web_spike_${a}`,
+        { diameterTop: 0.012, diameterBottom: 0.0055, height: 0.032, tessellation: 6 },
         scene,
       );
       nail.material = forgedIron;
       nail.parent = webRoot;
-      nail.position.set(ax, ay, zWall + 0.006);
+      nail.position.set(ax, ay, zWall + 0.01);
       nail.rotation.x = Math.PI / 2;
 
       const loop = CreateTorus(
         `chp_loom_web_wloop_${a}`,
-        { diameter: 0.011, thickness: 0.0028, tessellation: 10 },
+        { diameter: 0.015, thickness: 0.0042, tessellation: 10 },
         scene,
       );
       loop.material = deepRedThreadMat;
       loop.parent = webRoot;
-      loop.position.set(ax, ay, zWall + 0.012);
+      loop.position.set(ax, ay, zWall + 0.017);
       loop.rotation.x = Math.PI / 2;
     }
 
-    // 3. ONE clean, haunting focal centerpiece at the exact chest-height X-intersection:
-    //    A tidy hand-tied crimson center knot + ONE slim upright weathered pale-parchment Khmer
-    //    protective Yant strip (`0.062 x 0.162 m`, `1920 · 01:12 · ច`) + two flanking crimson tails.
+    // 3. Focal centerpiece: the blood-stained Khmer Kala yantra cloth (`doors` rect, ~0.24 × 0.34 m)
+    //    hung squarely at chest height across the main sealing cord with twin corner lashings
     const centerKnot = new TransformNode("chp_loom_web_center_knot", scene);
     centerKnot.parent = webRoot;
-    centerKnot.position.set(xPlane - 0.014, 1.265, -0.02);
+    centerKnot.position.set(xPlane - 0.026, 1.365, -0.02);
 
-    const knotLoopA = CreateTorus(
-      "chp_loom_web_cknot_a",
-      { diameter: 0.014, thickness: 0.0038, tessellation: 12 },
-      scene,
+    const kalaPivot = new TransformNode("chp_loom_web_kala_piv", scene);
+    kalaPivot.parent = centerKnot;
+    kalaPivot.position.set(0, -0.012, 0);
+
+    const kalaCloth = createYantraCloth(
+      "chp_loom_web_kala_cloth",
+      YANTRA_UV.doors,
+      0.24,
+      0.34,
+      6,
+      10,
+      0.7,
+      0.013,
+      kalaPivot,
     );
-    knotLoopA.material = redThreadMat;
-    knotLoopA.parent = centerKnot;
-    knotLoopA.rotation.set(0.55, 0.3, 0.4);
-
-    const knotLoopB = CreateTorus(
-      "chp_loom_web_cknot_b",
-      { diameter: 0.012, thickness: 0.0034, tessellation: 12 },
-      scene,
-    );
-    knotLoopB.material = deepRedThreadMat;
-    knotLoopB.parent = centerKnot;
-    knotLoopB.rotation.set(-0.6, 0.8, -0.35);
-
-    // Slim hanging Khmer spirit-seal parchment strip (upright UV orientation, swaying softly in draft)
-    const sealPivot = new TransformNode("chp_loom_web_seal_piv", scene);
-    sealPivot.parent = centerKnot;
-    sealPivot.position.set(-0.004, -0.008, 0);
-
-    const hangLoop = CreateTube(
-      "chp_loom_web_seal_loop",
-      {
-        path: [new Vector3(0, 0.004, 0), new Vector3(0, -0.022, 0)],
-        radius: 0.0014,
-        tessellation: 6,
-      },
-      scene,
-    );
-    hangLoop.material = redThreadMat;
-    hangLoop.parent = sealPivot;
-
-    const sealSlip = CreateGround(
-      "chp_loom_web_seal_slip",
-      { width: 0.062, height: 0.162, subdivisionsX: 4, subdivisionsY: 10, updatable: true },
-      scene,
-    );
-    const sv = sealSlip.getVerticesData(VertexBuffer.PositionKind)!;
-    for (let i = 0; i < sv.length; i += 3) {
-      const u = sv[i] / 0.031; // -1..1 width
-      // Ground vertex z = +height/2 has UV v=1 (top of texture); map top -> y=-0.02, bottom -> y=-0.182
-      const hang = 1 - (sv[i + 2] / 0.081 + 1) * 0.5; // 0 (top crown) -> 1 (bottom tip)
-      const curlX = -0.0055 * Math.sin(hang * Math.PI * 1.15) - 0.002 * u * u * hang;
-      sv[i] = curlX;
-      sv[i + 1] = -0.02 - hang * 0.162;
-      sv[i + 2] = -u * 0.031;
+    // Two crimson knot lashings pinching the upper corners of the Kala cloth to the cord
+    for (const [ci, cz] of [
+      [0, 0.115],
+      [1, -0.115],
+    ] as const) {
+      const knot = CreateTorus(
+        `chp_loom_web_cknot_${ci}`,
+        { diameter: 0.018, thickness: 0.0052, tessellation: 10 },
+        scene,
+      );
+      knot.material = ci === 0 ? redThreadMat : deepRedThreadMat;
+      knot.parent = centerKnot;
+      knot.position.set(0.008, -0.012, cz);
+      knot.rotation.set(0.55, 0.35 + ci * 0.4, 0.25);
     }
-    const sn: number[] = [];
-    VertexData.ComputeNormals(sv, sealSlip.getIndices()!, sn);
-    sealSlip.setVerticesData(VertexBuffer.PositionKind, sv);
-    sealSlip.setVerticesData(VertexBuffer.NormalKind, sn);
-    sealSlip.material = wardSealMat;
-    sealSlip.parent = sealPivot;
-
     this.loomWebSwayNodes.push({
-      node: sealPivot,
+      node: kalaPivot,
       baseRotX: 0,
       baseRotY: 0,
       baseRotZ: 0,
-      phase: 0.4,
-      amp: 0.045,
+      phase: 0.35,
+      amp: 0.036,
     });
 
-    // Two slender crimson cotton knot tails flanking cleanly beside the paper seal
-    for (const [ti, len, zOff, amp] of [
-      [0, 0.135, 0.04, 0.055],
-      [1, 0.18, -0.04, 0.07],
-    ] as const) {
-      const tPiv = new TransformNode(`chp_loom_web_tail_piv_${ti}`, scene);
-      tPiv.parent = centerKnot;
-      tPiv.position.set(-0.002, -0.006, zOff);
-      const tPts: Vector3[] = [];
-      for (let s = 0; s <= 8; s++) {
-        const f = s / 8;
-        tPts.push(
-          new Vector3(
-            -0.004 * Math.sin(f * Math.PI),
-            -f * len,
-            Math.sin(f * 3.6 + ti * 2.1) * 0.008 * f,
-          ),
-        );
-      }
-      const tail = CreateTube(
-        `chp_loom_web_tail_${ti}`,
-        { path: tPts, radius: 0.0014, tessellation: 6 },
+    // 4. Six staggered tattered Khmer talisman strips hanging along upper and flanking cords
+    const stripConfigs: readonly [
+      keyof typeof YANTRA_UV,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ][] = [
+      // [rectKey, x, y, z, width, height, baseRotY, amp]
+      ["strip_0", xPlane - 0.016, 1.505, 0.24, 0.068, 0.26, 0.12, 0.055],
+      ["strip_1", xPlane - 0.014, 1.352, 0.22, 0.064, 0.24, -0.1, 0.062],
+      ["strip_4", xPlane - 0.016, 1.515, -0.21, 0.066, 0.29, -0.14, 0.058],
+      ["strip_2", xPlane - 0.014, 1.355, -0.24, 0.062, 0.23, 0.11, 0.066],
+      ["strip_5", xPlane + 0.018, 1.675, 0.08, 0.068, 0.3, 0.08, 0.048],
+      ["strip_7", xPlane + 0.022, 1.69, -0.09, 0.066, 0.27, -0.09, 0.052],
+    ];
+    const stripMeshes: Mesh[] = [];
+    for (let si = 0; si < stripConfigs.length; si++) {
+      const [key, sx, sy, sz, sw, sh, ry, amp] = stripConfigs[si];
+      const piv = new TransformNode(`chp_loom_web_strip_piv_${si}`, scene);
+      piv.parent = webRoot;
+      piv.position.set(sx, sy, sz);
+      piv.rotation.y = ry;
+      const loop = CreateTorus(
+        `chp_loom_web_sloop_${si}`,
+        { diameter: 0.013, thickness: 0.0038, tessellation: 8 },
         scene,
       );
-      tail.material = ti === 0 ? redThreadMat : deepRedThreadMat;
-      tail.parent = tPiv;
+      loop.material = si % 2 === 0 ? redThreadMat : deepRedThreadMat;
+      loop.parent = piv;
+      loop.position.set(0.004, 0, 0);
+      loop.rotation.y = Math.PI / 2;
+
+      const sm = createYantraCloth(
+        `chp_loom_web_strip_${si}`,
+        YANTRA_UV[key],
+        sw,
+        sh,
+        3,
+        8,
+        1.9 + si * 1.15,
+        0.009,
+        piv,
+      );
+      stripMeshes.push(sm);
       this.loomWebSwayNodes.push({
-        node: tPiv,
+        node: piv,
         baseRotX: 0,
-        baseRotY: 0,
+        baseRotY: ry,
         baseRotZ: 0,
-        phase: 1.5 + ti * 1.4,
+        phase: 0.9 + si * 0.85,
         amp,
       });
     }
@@ -1823,7 +2222,7 @@ export class ChanthouPuzzle {
     this.loomWebColliderPos = new Vector3(wx + xPlane, wy + 0.92, wz);
     const webChildren = webRoot.getChildMeshes(false);
     this.loomWebInteractMeshes = webChildren;
-    this.loomWebGlowMeshes = [sealSlip, ...strandMeshes.slice(0, 5)];
+    this.loomWebGlowMeshes = [kalaCloth, ...stripMeshes, ...strandMeshes.slice(0, 6)];
     this.markGlowOnly(webChildren);
     webRoot.setEnabled(!cleared);
     if (!cleared) {
@@ -1832,7 +2231,7 @@ export class ChanthouPuzzle {
         "interact_loom_web",
         this.loomWebInteractMeshes,
         this.loomWebGlowMeshes,
-        0.34,
+        0.22,
       );
     }
   }
@@ -1894,7 +2293,20 @@ export class ChanthouPuzzle {
       roughness: 0.36,
       clearCoat: 0.14,
     });
-    const ribbonMat = this.plainPbr("yaymey_ribbon", "#6c1d18", 0.78, 0);
+    const ribbonMat = this.pbr(
+      "yaymey_ribbon",
+      "aged_cotton_linen_bc",
+      "aged_cotton_linen_n",
+      undefined,
+      {
+        hex: "#74201a",
+        roughness: 0.82,
+        bump: 1.0,
+        uScale: 2,
+        vScale: 2,
+        clamp: false,
+      },
+    );
 
     const W = 0.25;
     const D = 0.19;
@@ -2209,10 +2621,35 @@ export class ChanthouPuzzle {
         clearCoat: 0.14,
       },
     );
-    const tailorTapeMat = this.plainPbr("attic_tailor_tape", "#1d1815", 0.92, 0.02);
-    const leatherCollarMat = this.plainPbr("attic_neck_leather", "#2c1b12", 0.72, 0.04);
-    const pearlMat = this.plainPbr("attic_pearl_btn", "#d6cbb6", 0.24, 0.1);
-    const basteRedMat = this.plainPbr("attic_baste_red", "#7a1814", 0.86, 0);
+    const tailorTapeMat = this.pbr(
+      "attic_tailor_tape",
+      "aged_cotton_linen_bc",
+      "aged_cotton_linen_n",
+      undefined,
+      { hex: "#28221e", roughness: 0.92, bump: 1.0, uScale: 2, vScale: 2, clamp: false },
+    );
+    const leatherCollarMat = this.pbr(
+      "attic_neck_leather",
+      "prop_leather_ledger_bc",
+      "prop_leather_ledger_n",
+      undefined,
+      { hex: "#3e281b", roughness: 0.7, metallic: 0.04, bump: 1.05, clamp: false },
+    );
+    const pearlMat = this.pbr("attic_pearl_btn", "al_porcelain_bc", "al_porcelain_n", undefined, {
+      hex: "#ddd4c0",
+      roughness: 0.22,
+      metallic: 0.06,
+      clearCoat: 0.45,
+      bump: 0.7,
+      clamp: false,
+    });
+    const basteRedMat = this.pbr(
+      "attic_baste_red",
+      "aged_cotton_linen_bc",
+      "aged_cotton_linen_n",
+      undefined,
+      { hex: "#821c16", roughness: 0.86, bump: 1.0, uScale: 2, vScale: 2, clamp: false },
+    );
     const twine = this.pbr("attic_twine", "vd_cord_bc", "vd_cord_n", "vd_cord_r", {
       hex: "#786246",
       roughness: 0.92,
@@ -2691,8 +3128,18 @@ export class ChanthouPuzzle {
     ash.scaling.set(1, 0.25, 1);
     ash.position.set(0.015, 0.048, -0.02);
 
-    const redStem = this.plainPbr("mem_red_stem", "#9e1c16", 0.72, 0);
-    const stickBody = this.plainPbr("mem_incense_body", "#5b422a", 0.88, 0);
+    const redStem = this.pbr("mem_red_stem", "bamboo_culm_bc", "bamboo_culm_n", undefined, {
+      hex: "#9c2218",
+      roughness: 0.76,
+      bump: 0.95,
+      clamp: false,
+    });
+    const stickBody = this.pbr("mem_incense_body", "hearth_ash_bc", "hearth_ash_n", undefined, {
+      hex: "#664a30",
+      roughness: 0.9,
+      bump: 1.05,
+      clamp: false,
+    });
     const emberMat = this.plainPbr("mem_ember", "#ff6818", 0.4, 0, "#ff4808");
 
     const stem = CreateCylinder(
@@ -2901,6 +3348,7 @@ export class ChanthouPuzzle {
     const g = this.game;
     const p = this.progress;
     if (this.ritualModalOpen || this.wellFarewellActive || p.appeased) return;
+    const gen = ++this.retryGen;
 
     this.ritualModalOpen = true;
     g.stopInspecting();
@@ -2926,7 +3374,7 @@ export class ChanthouPuzzle {
     let feedback: string | null = null;
     let chosenCorrect = false;
     try {
-      while (!chosenCorrect && !this.root.isDisposed()) {
+      while (!chosenCorrect && !this.root.isDisposed() && gen === this.retryGen) {
         const paragraphs = feedback
           ? [t("well.ritual.body1"), feedback]
           : [t("well.ritual.body1"), t("well.ritual.body2")];
@@ -2935,7 +3383,12 @@ export class ChanthouPuzzle {
           t("well.ritual.stepBack"),
         ];
         const idx = await this.ritualView.show(t("well.ritual.title"), paragraphs, buttons);
-        if (this.root.isDisposed() || idx >= WELL_NAME_CHOICES.length) {
+        if (
+          this.root.isDisposed() ||
+          gen !== this.retryGen ||
+          idx < 0 ||
+          idx >= WELL_NAME_CHOICES.length
+        ) {
           this.ritualView.hide();
           this.wellSolvedGroup?.setEnabled(false);
           this.wellEmberLight?.setEnabled(false);
@@ -2955,18 +3408,21 @@ export class ChanthouPuzzle {
             ghostAt,
             0.9,
           );
+          if (gen !== this.retryGen) return;
         }
       }
     } finally {
-      this.ritualModalOpen = false;
-      if (!chosenCorrect) {
-        g.cutscene = false;
-        g.gated.holdStill = false;
-        g.gated.holdLook = false;
+      if (gen === this.retryGen) {
+        this.ritualModalOpen = false;
+        if (!chosenCorrect) {
+          g.cutscene = false;
+          g.gated.holdStill = false;
+          g.gated.holdLook = false;
+        }
       }
     }
 
-    if (!chosenCorrect || this.root.isDisposed()) return;
+    if (!chosenCorrect || this.root.isDisposed() || gen !== this.retryGen) return;
 
     // Commit offering & start the voiced Pre-Dawn farewell cutscene!
     const res = p.tryOfferAtWell();
@@ -2990,13 +3446,13 @@ export class ChanthouPuzzle {
     this.wellApparitionTimer = 0;
     this.wellApparitionPresence = 0.04;
 
-    // Position Sora on the unobstructed south-east side of the brick well so Chanthou & offering frame cleanly
-    const standX = -7.55;
-    const standZ = 32.05;
+    // Position Sora on the unobstructed east apron so the hanging bucket sits to the left and Chanthou frames cleanly
+    const standX = -7.65;
+    const standZ = 32.9;
     const standY = this.groundAt(standX, standZ) + 0.12;
     const initialYaw = Math.atan2(gx - standX, gz - standZ);
     g.player.teleport(new Vector3(standX, standY, standZ), initialYaw);
-    g.player.pitch = 0.04;
+    g.player.pitch = 0.03;
     g.player.stabilizeCamera?.();
 
     this.spawnWellAscendMotes(ghostAt);
@@ -3004,89 +3460,123 @@ export class ChanthouPuzzle {
     if (this.apparition) {
       const yaw = Math.atan2(mx - gx, mz - gz);
       this.apparition.ground = this.groundAt;
-      this.apparition.strobePose(ghostAt, yaw, 0.06, "grieve", 0.35);
+      this.apparition.strobePose(ghostAt, yaw, 0.04, "grieve", 0.35);
       this.apparition.watch(g.camera.globalPosition);
       this.apparition.setPresence(0.04);
     }
 
     try {
       await this.sayLine("E1-CH-END-SORA1");
-      if (this.root.isDisposed()) return;
+      if (this.root.isDisposed() || gen !== this.retryGen) return;
       await this.sayLine("E1-CH-END-CHANTHOU", ghostAt, 0.94);
-      if (this.root.isDisposed()) return;
+      if (this.root.isDisposed() || gen !== this.retryGen) return;
 
-      // Mournful bowed Khmer tro swell as Chanthou gently ascends and dissolves smoothly into the next life
+      // Mournful bowed Khmer tro swell as Chanthou dissolves quietly into the pre-dawn mist
       this.playFoley("wellSigh", ghostAt, 0.8, "sfx");
       this.wellFarewellFading = true;
       this.wellFarewellFadeT = 0;
-      await new Promise<void>((done) => setTimeout(done, 3750));
-      if (this.root.isDisposed()) return;
+      await waitStory(4.35);
+      if (this.root.isDisposed() || gen !== this.retryGen) return;
 
       await this.sayLine("E1-CH-END-SORA2");
-      if (this.root.isDisposed()) return;
+      if (this.root.isDisposed() || gen !== this.retryGen) return;
 
       g.hints.show("note.wellMemorialAppeased", 5);
     } finally {
-      this.wellFarewellActive = false;
-      this.wellFarewellFading = false;
-      this.wellApparitionActive = false;
-      this.clearWellAscendMotes();
-      this.apparition?.setPresence(0);
-      this.updateApparitionLights(ghostAt, 0, g.player.feet, true);
-      g.cutscene = false;
-      g.gated.holdStill = false;
-      g.gated.holdLook = false;
+      if (gen === this.retryGen) {
+        this.wellFarewellActive = false;
+        this.wellFarewellFading = false;
+        this.wellApparitionActive = false;
+        this.clearWellAscendMotes();
+        this.apparition?.setPresence(0);
+        this.updateApparitionLights(ghostAt, 0, g.player.feet, true);
+        g.cutscene = false;
+        g.gated.holdStill = false;
+        g.gated.holdLook = false;
+      }
     }
   }
 
-  /** Creates soft warm golden-white luminous spirit motes that drift skyward as Chanthou passes on. */
+  /** Creates soft GPU incense embers + low pre-dawn ground mist around Chanthou as she finds peace. */
   private spawnWellAscendMotes(origin: Vector3): void {
     this.clearWellAscendMotes();
     const scene = this.game.scene;
-    const rand = seededRandom(19200112);
-    for (let i = 0; i < 18; i++) {
-      const mat = new PBRMaterial(`M_chp_ascend_mote_${this.serial++}`, scene);
-      mat.albedoColor = new Color3(1, 0.95, 0.82);
-      mat.emissiveColor = new Color3(1, 0.88, 0.62);
-      mat.emissiveIntensity = 1.6;
-      mat.unlit = true;
-      mat.alpha = 0;
-      mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-      mat.needDepthPrePass = false;
-      const mote = CreateSphere(
-        `chp_ascend_mote_${this.serial++}`,
-        { diameter: 0.032 + rand() * 0.028, segments: 6 },
-        scene,
-      );
-      mote.material = mat;
-      mote.parent = this.root;
-      mote.isPickable = false;
-      const angle = rand() * Math.PI * 2;
-      const radius = 0.22 + rand() * 0.62;
-      const baseY = 0.25 + rand() * 1.45;
-      mote.position.set(
-        origin.x + Math.cos(angle) * radius,
-        origin.y + baseY,
-        origin.z + Math.sin(angle) * radius,
-      );
-      this.wellAscendMotes.push({
-        mesh: mote,
-        mat,
-        angle,
-        radius,
-        speed: 0.42 + rand() * 0.48,
-        baseY,
-        phase: rand() * Math.PI * 2,
-      });
-    }
+
+    // 64x64 Gaussian radial glow texture so embers look like soft out-of-focus sparks, never hard spheres
+    const tex = new DynamicTexture("chp_well_ember_tex", 64, scene, false);
+    const ctx = tex.getContext();
+    const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, "rgba(255, 240, 200, 1)");
+    grad.addColorStop(0.28, "rgba(255, 198, 120, 0.65)");
+    grad.addColorStop(0.65, "rgba(220, 140, 72, 0.14)");
+    grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.clearRect(0, 0, 64, 64);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+    tex.update();
+    this.wellEmberTex = tex;
+
+    const embers = new ParticleSystem("chp_well_embers", 64, scene);
+    embers.particleTexture = tex;
+    embers.emitter = new Vector3(origin.x, origin.y + 0.15, origin.z);
+    embers.minEmitBox = new Vector3(-0.48, 0, -0.48);
+    embers.maxEmitBox = new Vector3(0.48, 1.35, 0.48);
+    embers.color1 = new Color4(1.0, 0.86, 0.58, 0.62);
+    embers.color2 = new Color4(0.95, 0.68, 0.36, 0.45);
+    embers.colorDead = new Color4(0.9, 0.55, 0.25, 0);
+    embers.minSize = 0.024;
+    embers.maxSize = 0.068;
+    embers.minLifeTime = 2.6;
+    embers.maxLifeTime = 4.6;
+    embers.emitRate = 7;
+    embers.blendMode = ParticleSystem.BLENDMODE_ADD;
+    embers.gravity = new Vector3(0, 0.06, 0);
+    embers.direction1 = new Vector3(-0.08, 0.18, -0.08);
+    embers.direction2 = new Vector3(0.08, 0.34, 0.08);
+    embers.minEmitPower = 0.12;
+    embers.maxEmitPower = 0.32;
+    embers.addColorGradient(0, new Color4(1.0, 0.86, 0.58, 0));
+    embers.addColorGradient(0.22, new Color4(1.0, 0.86, 0.58, 0.65));
+    embers.addColorGradient(0.75, new Color4(0.95, 0.68, 0.36, 0.35));
+    embers.addColorGradient(1, new Color4(0.9, 0.55, 0.25, 0));
+    embers.start();
+    this.wellEmberSystem = embers;
+
+    // Soft rolling cool-warm mist veil that carries Chanthou away at ground level
+    const mist = new ParticleSystem("chp_well_mist", 32, scene);
+    mist.particleTexture = this.tex("fu_puff_bc", 1, 1, true);
+    mist.emitter = new Vector3(origin.x, origin.y + 0.32, origin.z);
+    mist.minEmitBox = new Vector3(-0.85, -0.1, -0.85);
+    mist.maxEmitBox = new Vector3(0.85, 0.85, 0.85);
+    mist.color1 = new Color4(0.74, 0.8, 0.88, 0.11);
+    mist.color2 = new Color4(0.86, 0.82, 0.74, 0.09);
+    mist.colorDead = new Color4(0.68, 0.74, 0.82, 0);
+    mist.minSize = 0.95;
+    mist.maxSize = 1.85;
+    mist.minLifeTime = 3.2;
+    mist.maxLifeTime = 5.4;
+    mist.emitRate = 5;
+    mist.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    mist.gravity = new Vector3(0, 0.02, 0);
+    mist.direction1 = new Vector3(-0.18, 0.04, -0.18);
+    mist.direction2 = new Vector3(0.18, 0.14, 0.18);
+    mist.minEmitPower = 0.08;
+    mist.maxEmitPower = 0.22;
+    mist.minAngularSpeed = -0.12;
+    mist.maxAngularSpeed = 0.12;
+    mist.start();
+    this.wellMistSystem = mist;
   }
 
   private clearWellAscendMotes(): void {
-    for (const m of this.wellAscendMotes) {
-      m.mesh.dispose();
-      m.mat.dispose();
-    }
-    this.wellAscendMotes = [];
+    this.wellEmberSystem?.stop();
+    this.wellEmberSystem?.dispose();
+    this.wellEmberSystem = null;
+    this.wellMistSystem?.stop();
+    this.wellMistSystem?.dispose();
+    this.wellMistSystem = null;
+    this.wellEmberTex?.dispose();
+    this.wellEmberTex = null;
   }
 
   private beginAtticRafterHaunt(): void {
@@ -3109,7 +3599,6 @@ export class ChanthouPuzzle {
       this.apparition.setPresence(0.72);
     }
     this.playFoley("collarTurn", new Vector3(1.4, 5.8, -17.35), 0.92, "threat");
-    this.villageAudio?.play("preayBreath", new Vector3(2.2, 6.2, -17.8), 1.05, 0.95);
     this.game.hints.show("note.atticRafterStalker", 7);
   }
 
@@ -3232,8 +3721,9 @@ export class ChanthouPuzzle {
         this.atticHairpinNode?.setEnabled(false);
         this.villageAudio?.play("shrinePlace", g.camera.globalPosition, 0.58, 1.1);
         this.queueEntry("SB-C9");
-        if (discoveredNow) this.rememberHer();
-        if (!p.atticHauntSurvived && !g.flags.get("ep1.seal1.broken", false)) {
+        if (discoveredNow) {
+          this.rememberHer();
+        } else if (!p.atticHauntSurvived && !g.flags.get("ep1.seal1.broken", false)) {
           this.atticHauntArmed = true;
           this.atticHauntWait = 0;
         }
@@ -3295,9 +3785,12 @@ export class ChanthouPuzzle {
    */
   private rememberHer(): void {
     const g = this.game;
+    const gen = this.retryGen;
     void this.saveProgress();
     void this.sayLine("E1-CH-NAME-FOUND").then(() => {
       if (
+        gen === this.retryGen &&
+        !this.root.isDisposed() &&
         this.progress.atticDummyTaken &&
         !this.progress.atticHauntSurvived &&
         !g.flags.get("ep1.seal1.broken", false)
@@ -3319,10 +3812,11 @@ export class ChanthouPuzzle {
 
   // ------------------------------------------------------------------ Live Per-Frame Haunt & Animation Loop
 
-  update(dt: number): void {
+  update(dt: number, suppressed = false): void {
     const g = this.game;
     const feet = g.player.feet;
     const postSeal = g.flags.get("ep1.seal1.broken", false);
+    const deferNew = suppressed || g.threatActive || g.hiding || g.cutscene;
     let desiredWick = 1;
 
     this.syncFuneralBundle();
@@ -3331,6 +3825,7 @@ export class ChanthouPuzzle {
     // the coffin (the user, December 2026: "just sound is okay").
     if (!this.progress.washSashTaken && !postSeal && this.funeralBundleShown) {
       const nearBundle =
+        !deferNew &&
         inFuneralRoom(feet) &&
         Math.hypot(feet.x - this.funeralPos.x, feet.z - this.funeralPos.z) < 4.5;
       const stirred = nearBundle;
@@ -3356,13 +3851,12 @@ export class ChanthouPuzzle {
           if (this.facingSpot(mouth, 0.42)) {
             this.washVoicePending = false;
             this.washVoicePlayed = true;
-            this.villageAudio?.play("preayBreath", mouth, 1.05, 0.92);
             void this.sayLine("E1-CH-FUNERAL-GHOST", mouth, 1.05);
           } else {
             this.washVoiceCueTimer -= dt;
             if (this.washVoiceCueTimer <= 0) {
               this.washVoiceCueTimer = 2.6;
-              this.villageAudio?.play("preayBreath", mouth, 0.96, 0.94);
+              this.villageAudio?.play("wetHeel", mouth, 0.65, 0.94);
             }
           }
         }
@@ -3400,17 +3894,24 @@ export class ChanthouPuzzle {
         s.node.rotation.y = s.baseRotY + Math.sin(this.loomWebTime * 0.8 + s.phase) * s.amp * 0.6;
       }
     }
-    if (!postSeal && inLoomRoom && !this.loomClackPlayed && !this.progress.loomWebCleared) {
+    if (
+      !postSeal &&
+      !deferNew &&
+      inLoomRoom &&
+      !this.loomClackPlayed &&
+      !this.progress.loomWebCleared
+    ) {
       this.loomClackPlayed = true;
       this.loomClackTimer = 0.001;
       this.playFoley("loomClack", new Vector3(3.95, 3.25, -18.27), 0.96, "threat");
+      this.score?.sting("drop", 0.36);
     }
     if (this.loomClackTimer > 0) {
       this.loomClackTimer += dt;
       desiredWick = Math.min(desiredWick, 0.44);
       if (this.loomClackTimer >= 1.55) this.loomClackTimer = 0;
     }
-    if (this.loomStairGhostPending && this.apparition) {
+    if (this.loomStairGhostPending && !deferNew && this.apparition) {
       this.loomStairGhostWait += dt;
       const stairTop = new Vector3(5.38, 5.85, -18.88);
       if (!inLoomRoom && feet.y < 3.2 && this.loomStairGhostWait > 2.5) {
@@ -3421,6 +3922,7 @@ export class ChanthouPuzzle {
         this.loomStairGhostPlaced = false;
         this.loomStairStepped = false;
         g.atmosphere.scare();
+        this.score?.sting("drop", 0.44);
       }
     }
     if (this.loomStairGhostTimer > 0 && this.apparition) {
@@ -3433,7 +3935,6 @@ export class ChanthouPuzzle {
         this.apparition.ground = () => 5.27;
         this.apparition.strobePose(start, Math.PI, 0.2, "stand", 0);
         this.apparition.watch(g.camera.globalPosition);
-        this.villageAudio?.play("preayBreath", start, 1.05, 0.94);
       }
       if (t >= 2.4) {
         this.loomStairGhostTimer = 0;
@@ -3484,43 +3985,53 @@ export class ChanthouPuzzle {
       if (!this.yaymeyKnockPlayed && t >= 1.0) {
         this.yaymeyKnockPlayed = true;
         this.playFoley("shutterKnock", winPos, 1.05, "threat");
-        this.villageAudio?.play("preayBreath", winPos, 0.96, 0.92);
       }
 
       // Hold the window face apparition until Sora actually rotates her camera toward the barred window!
       if (this.apparition && !this.atticHauntActive && !this.wellApparitionActive) {
-        const ghostAt = new Vector3(winPos.x + 0.36, 2.18, winPos.z);
+        // Centered cleanly behind the slatted west bars (win_yaymey_w_bars at x = 5.97, z = -13.00)
+        const ghostAt = new Vector3(winPos.x + 0.14, 2.24, winPos.z);
         if (this.yaymeyWindowSeenAt < 0) {
           if (!inYayMeyRoom && t > 1.5) {
             this.yaymeyHauntActive = false;
-          } else if (t >= 1.1 && this.facingSpot(winPos, 0.46)) {
+          } else if (t >= 0.85 && this.facingSpot(winPos, 0.44)) {
             this.yaymeyWindowSeenAt = t;
-            this.apparition.ground = () => 2.18;
-            this.apparition.strobePose(ghostAt, -Math.PI / 2, 0.24, "stand", 0);
+            this.apparition.ground = () => 2.24;
+            this.apparition.strobePose(ghostAt, -Math.PI / 2, 0.26, "stand", 0);
             this.apparition.watch(g.camera.globalPosition);
             g.atmosphere.scare();
-            this.villageAudio?.play("preayBreath", winPos, 1.08, 0.92);
-            this.villageAudio?.play("preayNeck", winPos, 0.98, 0.94);
+            // Startling layered surprise sting + shutter rattle + Sora's gasp
+            this.villageAudio?.playScare("jumpscare", winPos, g.camera.globalPosition);
+            this.score?.sting("shock", 0.52);
+            this.playFoley("shutterKnock", winPos, 0.92, "threat");
+            this.villageAudio?.play("soraGasp", g.camera.globalPosition, 0.85);
           } else if (t >= this.yaymeyWindowKnockNext) {
             this.yaymeyWindowKnockNext = t + 2.6;
-            this.playFoley("shutterKnock", winPos, 0.98, "threat");
-            this.villageAudio?.play("preayBreath", winPos, 0.92, 0.9);
+            this.playFoley("shutterKnock", winPos, 0.95, "threat");
           } else if (t > 14.0) {
             this.yaymeyHauntActive = false;
           }
         } else {
+          // Sharp 3.0 s choreography: instant snap-in -> eerie slow creep forward -> cold recoil into dark
           const shown = t - this.yaymeyWindowSeenAt;
-          if (shown < 4.2) {
+          if (shown < 3.0) {
             const env =
-              shown < 0.35 ? shown / 0.35 : shown < 2.8 ? 1 : Math.max(0, 1 - (shown - 2.8) / 1.4);
-            const retreat = shown > 2.8 ? ((shown - 2.8) / 1.4) * 0.28 : 0;
-            const livePos = new Vector3(ghostAt.x + retreat, ghostAt.y - retreat * 0.45, ghostAt.z);
+              shown < 0.14 ? shown / 0.14 : shown < 2.1 ? 1 : Math.max(0, 1 - (shown - 2.1) / 0.9);
+            const creep = shown < 2.1 ? -0.1 * (shown / 2.1) : -0.1;
+            const recoil = shown >= 2.1 ? ((shown - 2.1) / 0.9) * 0.42 : 0;
+            const livePos = new Vector3(
+              ghostAt.x + creep + recoil,
+              ghostAt.y - recoil * 0.28,
+              ghostAt.z,
+            );
             this.apparition.ground = () => livePos.y;
-            this.apparition.follow(dt, livePos, g.camera.globalPosition.subtract(livePos), true);
-            this.apparition.setPresence(env * 0.86);
+            this.apparition.root.position.copyFrom(livePos);
+            this.apparition.root.rotation.y = -Math.PI / 2;
+            this.apparition.standStill(dt);
+            this.apparition.setPresence(env * 0.9);
             this.apparition.watch(g.camera.globalPosition);
-            this.updateApparitionLights(livePos, env * 1.0, g.camera.globalPosition);
-            desiredWick = Math.min(desiredWick, 1 - 0.56 * env);
+            this.updateApparitionLights(livePos, env * 0.95, g.camera.globalPosition);
+            desiredWick = Math.min(desiredWick, 1 - 0.68 * env);
           } else {
             this.apparition.setPresence(0);
             this.updateApparitionLights(ghostAt, 0, g.camera.globalPosition);
@@ -3534,7 +4045,7 @@ export class ChanthouPuzzle {
 
     // 5. Attic: camera-gated Rafter Stalker haunt — waits until Sora faces the attic rafters so she clearly sees her!
     const inAttic = feet.y > 4.65;
-    if (!postSeal && inAttic && this.atticHauntArmed && !this.atticHauntActive) {
+    if (!postSeal && !deferNew && inAttic && this.atticHauntArmed && !this.atticHauntActive) {
       this.atticHauntWait += dt;
       const rafterLookPoint = new Vector3(2.4, 6.2, -17.7);
       if (this.facingSpot(rafterLookPoint, 0.35) || this.atticHauntWait >= 4.0) {
@@ -3546,6 +4057,7 @@ export class ChanthouPuzzle {
           this.playFoley("collarTurn", dummyPos, 0.92, "threat");
         }
         g.atmosphere.scare();
+        this.score?.sting("rise", 0.48);
         this.beginAtticRafterHaunt();
       }
     }
@@ -3572,7 +4084,6 @@ export class ChanthouPuzzle {
           quietAndDark && this.atticHauntProgress > 0.52 && this.atticHauntProgress < 0.62;
         if (listeningPause && !this.atticPausedListen) {
           this.atticPausedListen = true;
-          this.villageAudio?.play("preayBreath", Vector3.Lerp(start, end, 0.56), 1.02, 0.9);
         }
 
         if (quietAndDark) {
@@ -3587,7 +4098,6 @@ export class ChanthouPuzzle {
             this.atticHauntProgress = Math.max(0.15, this.atticHauntProgress - 0.18);
             const gPos = this.apparition?.position ?? end;
             this.villageAudio?.play("ghostRattle", gPos, 0.95, 0.98);
-            this.villageAudio?.play("preayBreath", gPos, 1.05, 1.04);
             g.hints.show("note.atticRafterCaught", 5);
           }
         }
@@ -3615,7 +4125,6 @@ export class ChanthouPuzzle {
           this.apparition?.setPresence(0);
           this.updateApparitionLights(Vector3.Zero(), 0, feet);
           this.progress.markAtticHauntSurvived();
-          this.villageAudio?.play("preayBreath", end, 0.85, 0.86);
           g.hints.show("note.atticRafterCleared", 5.5);
           void this.saveProgress();
         }
@@ -3623,7 +4132,7 @@ export class ChanthouPuzzle {
     }
 
     // 6. Brick Village Well: deep shaft splashes before appeasement + Silent Appeasement Apparition
-    if (!this.progress.appeased && !postSeal) {
+    if (!this.progress.appeased && !postSeal && !deferNew) {
       const wellDist = Math.hypot(
         feet.x - CHANTHOU_SPOTS.wellMemorial[0],
         feet.z - CHANTHOU_SPOTS.wellMemorial[2],
@@ -3659,35 +4168,24 @@ export class ChanthouPuzzle {
       let liftY = 0;
       if (this.wellFarewellFading) {
         this.wellFarewellFadeT += dt;
-        const u = Math.min(1, this.wellFarewellFadeT / 3.6);
-        // Smooth peaceful ascension: gently glides upward and dissolves evenly to 0 like passing to the next life
-        this.wellApparitionPresence = 0.92 * Math.pow(1 - u, 1.75);
-        liftY = Math.pow(u, 1.35) * 0.92;
-        for (const m of this.wellAscendMotes) {
-          const t = this.wellFarewellFadeT;
-          const a = m.angle + t * 0.55;
-          const r = m.radius * (1 + u * 0.35);
-          m.mesh.position.set(
-            gx + Math.cos(a) * r,
-            gPos.y + m.baseY + t * m.speed,
-            gz + Math.sin(a) * r,
-          );
-          const pulse = 0.72 + 0.28 * Math.sin(t * 4.2 + m.phase);
-          const fadeIn = Math.min(1, u * 4.5);
-          const fadeOut = Math.pow(Math.max(0, 1 - u), 1.3);
-          m.mat.alpha = fadeIn * fadeOut * 0.82 * pulse;
+        const u = Math.min(1, this.wellFarewellFadeT / 4.2);
+        // Grounded emotional dissolve into pre-dawn mist (barely 9 cm lift, no cartoon elevator float)
+        this.wellApparitionPresence = 0.84 * Math.pow(1 - u, 1.5);
+        liftY = Math.sin(u * Math.PI * 0.5) * 0.09;
+        if (this.wellEmberSystem) {
+          this.wellEmberSystem.emitRate =
+            u < 0.45 ? 12 * (1 - u * 0.2) : Math.max(0, 10 * (1 - (u - 0.45) / 0.55));
+        }
+        if (this.wellMistSystem) {
+          this.wellMistSystem.emitRate = u < 0.65 ? 9 : Math.max(0, 9 * (1 - (u - 0.65) / 0.35));
+        }
+        if (this.wellEmberLight) {
+          this.wellEmberLight.intensity = 0.48 + 0.65 * Math.sin(u * Math.PI);
         }
       } else {
-        this.wellApparitionPresence = Math.min(0.92, this.wellApparitionPresence + dt * 0.45);
-        for (const m of this.wellAscendMotes) {
-          const t = this.wellApparitionTimer;
-          const a = m.angle + t * 0.22;
-          m.mesh.position.set(
-            gx + Math.cos(a) * m.radius,
-            gPos.y + m.baseY + Math.sin(t * 1.4 + m.phase) * 0.08,
-            gz + Math.sin(a) * m.radius,
-          );
-          m.mat.alpha = Math.min(0.28, this.wellApparitionPresence * 0.26);
+        this.wellApparitionPresence = Math.min(0.84, this.wellApparitionPresence + dt * 0.42);
+        if (this.wellEmberLight) {
+          this.wellEmberLight.intensity = 0.48 + 0.35 * this.wellApparitionPresence;
         }
       }
       this.apparition.watch(this.wellFarewellFading ? null : g.camera.globalPosition);
@@ -3695,7 +4193,8 @@ export class ChanthouPuzzle {
       if (liftY > 0) {
         this.apparition.root.position.y = gPos.y + liftY;
       }
-      this.apparition.setPresence(this.wellApparitionPresence);
+      // Keep peaceful golden well farewell clear of horror shadow-mist veil (it has warm pre-dawn mist).
+      this.apparition.setPresence(this.wellApparitionPresence, 0);
       this.updateApparitionLights(
         new Vector3(gx, gPos.y + liftY, gz),
         this.wellApparitionPresence,
@@ -3712,7 +4211,7 @@ export class ChanthouPuzzle {
         r.mesh.position.x = r.baseX + Math.sin(this.wellSmokeTime * 1.1 + r.phase) * 0.005;
         r.mesh.position.z = r.baseZ + Math.cos(this.wellSmokeTime * 0.9 + r.phase) * 0.005;
       }
-      if (this.wellEmberLight) {
+      if (this.wellEmberLight && !this.wellFarewellActive) {
         this.wellEmberLight.intensity = 0.45 + 0.07 * Math.sin(this.wellSmokeTime * 7.1);
       }
     }
@@ -3742,9 +4241,10 @@ export class ChanthouPuzzle {
   resetForRetry(): void {
     const g = this.game;
     const p = this.progress;
+    this.retryGen++;
 
     if (this.activeReader) {
-      this.activeReader.close();
+      this.activeReader.close(true);
       this.activeReader = null;
     }
     if (this.ritualModalOpen) {
@@ -3862,13 +4362,17 @@ export class ChanthouPuzzle {
   }
 
   dispose(): void {
+    this.retryGen++;
     if (this.activeReader) {
-      this.activeReader.close();
+      this.activeReader.close(true);
       this.activeReader = null;
       this.game.cutscene = false;
       this.game.gated.holdStill = false;
       this.game.gated.holdLook = false;
     }
+    this.tailorReader.dispose();
+    this.funeralSlipReader.dispose();
+    this.tallyReader.dispose();
     this.ritualView.hide();
     this.ritualView.panel.remove();
     this.ritualModalOpen = false;

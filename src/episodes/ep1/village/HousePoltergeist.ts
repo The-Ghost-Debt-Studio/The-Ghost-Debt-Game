@@ -78,6 +78,8 @@ export class HousePoltergeist {
   sees: (point: Vector3) => boolean = () => true;
   /** It called her and she never looked: it may happen again. */
   onMissed: (id: VillageHauntId) => void = () => {};
+  /** Subtle dread-score sting hook wired by VillageHorrorDirector. */
+  onImpact: (kind: "drop" | "shock" | "rise", volume: number) => void = () => {};
   private readonly gaze = new Vector3();
 
   constructor(
@@ -228,6 +230,7 @@ export class HousePoltergeist {
         if (notice.step(dt, this.sees(DOOR_KNOCK_SPOT)) && elapsed > 0.8) {
           ends = t;
           this.game.atmosphere.scare();
+          this.onImpact("drop", 0.42);
         }
       } else
         while (struck < blows.length && t - ends >= blows[struck]) {
@@ -280,6 +283,7 @@ export class HousePoltergeist {
           this.villageAudio?.play("doorCreak", WARDROBE_KNOCK_SPOT, 0.92);
           this.lights?.flickerBurst(0.55);
           this.game.atmosphere.scare();
+          this.onImpact("drop", 0.48);
           this.emitDust(WARDROBE_KNOCK_SPOT, 22);
         }
         return false;
@@ -360,6 +364,7 @@ export class HousePoltergeist {
         this.villageAudio?.play("glassBreak", down, 0.9);
         this.lights?.flickerBurst(0.55);
         this.game.atmosphere.scare();
+        this.onImpact("shock", 0.46);
         this.photoCrackOverlay.setEnabled(true);
         this.photoGlassShards.setEnabled(true);
         this.emitDust(down, 18);
@@ -430,6 +435,7 @@ export class HousePoltergeist {
         if (landed === 0) {
           this.villageAudio?.play("lockClick", at, 0.78);
           this.lights?.flickerBurst(0.42);
+          this.onImpact("drop", 0.34);
           this.bowlSpillAftermath.setEnabled(true);
           this.emitDust(at, 12);
         }
@@ -475,6 +481,7 @@ export class HousePoltergeist {
         if (nextStep === count) {
           this.villageAudio?.play("doorPound", at, 0.86);
           this.lights?.flickerBurst(0.5);
+          this.onImpact("drop", 0.44);
         }
       }
       return elapsed >= count * stepGap + 0.8;
@@ -493,6 +500,33 @@ export class HousePoltergeist {
       this.triggerWardrobeKnock();
     } else if (event === "overheadSteps") {
       this.triggerOverheadSteps();
+    }
+  }
+
+  /** Cancels in-flight poltergeist runs and re-seats photo/bowl props to rolled-back flags. */
+  resetForRetry(): void {
+    this.runs.length = 0;
+    this.photoSlipped = false;
+    if (this.knockDoorMesh && this.knockDoorRestPos) {
+      this.knockDoorMesh.position.copyFrom(this.knockDoorRestPos);
+      this.knockDoorMesh.rotation.y = this.knockDoorRestRotY;
+    }
+    if (this.game.flags.get(hauntFlag("photoDrop"), false)) {
+      this.seatPhotoFallen();
+    } else {
+      this.photoRoot.position.copyFrom(PHOTO_DROP_SPOT);
+      this.photoRoot.rotationQuaternion = null;
+      this.photoRoot.rotation.set(0, -Math.PI / 2, 0.04);
+      this.photoCrackOverlay.setEnabled(false);
+      this.photoGlassShards.setEnabled(false);
+    }
+    if (this.game.flags.get(hauntFlag("bowlClatter"), false)) {
+      this.seatBowlFallen();
+    } else {
+      this.bowlRoot.position.copyFrom(BOWL_CLATTER_SPOT);
+      this.bowlRoot.rotationQuaternion = null;
+      this.bowlRoot.rotation.set(0, 0, 0);
+      this.bowlSpillAftermath.setEnabled(false);
     }
   }
 

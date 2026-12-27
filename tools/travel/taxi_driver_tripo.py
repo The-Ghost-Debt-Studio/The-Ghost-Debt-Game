@@ -355,22 +355,21 @@ def rough_labels(co, m, nr=None):
     inner_neck = (z > 0.935) & (z <= zc + 0.01) & (neck_r < 0.042) & (u > -0.01)
     lab[head | inner_neck] = SKIN
 
-    # Newsboy cap: exact measured 360-deg sweatband contour around the skull + full visor peak.
-    # At center forehead (ang=0) the visor arches up to z=1.119 (leaving glabella & brow 100% SKIN!),
-    # sloping smoothly to z=1.094 at sides above the ears and z=1.064 at the back crown.
+    # Newsboy cap: clean 360-deg sweatband contour around the skull + full visor peak & underside.
+    # Stays snugly at the true visor underside groove so zero flesh triangles poke into the visor.
     rad_h = np.hypot(u, v)
     ang_deg = np.abs(np.degrees(np.arctan2(v, u)))
     z_cap_band = np.interp(
         ang_deg,
         (0.0, 18.0, 38.0, 62.0, 95.0, 125.0, 180.0),
-        (1.118, 1.102, 1.094, 1.096, 1.091, 1.072, 1.064),
+        (1.113, 1.100, 1.093, 1.094, 1.089, 1.072, 1.064),
     )
-    # Visor overhang sticks past the forehead (rad_h > 0.107, u > 0.055, z > 1.093) top & underside.
-    visor = (rad_h > 0.107) & (u > 0.055) & (z > 1.093) & (rad_h < 0.22)
+    # Visor overhang sticks past the forehead (rad_h > 0.104, u > 0.052, z > 1.091) top & underside.
+    visor = (rad_h > 0.104) & (u > 0.052) & (z > 1.091) & (rad_h < 0.22)
     cap = (np.linalg.norm(rel, axis=1) < 0.22) & ((z > z_cap_band) | visor)
     if nr is not None:
-        # Downward-facing visor underside strictly overhanging past the forehead (rad_h > 0.106)
-        cap |= (rad_h > 0.106) & (u > 0.060) & (z > 1.093) & (nr[:, 2] < -0.35) & (np.abs(v) < 0.105)
+        # Downward-facing visor underside strictly overhanging past the forehead
+        cap |= (rad_h > 0.101) & (u > 0.054) & (z > 1.090) & (nr[:, 2] < -0.25) & (np.abs(v) < 0.108)
     lab[cap] = CAP
 
     # Hands past each cuff edge
@@ -468,15 +467,27 @@ def garment_labels(obj):
         pairs=((SKIN, CAP), (SHIRT, HANDS), (SHIRT, BELT), (BELT, TROUSERS), (TROUSERS, BOOTS)),
     )
     lab[lab == COLLAR] = SHIRT
-    # Hard guards: bare forehead/glabella below visor stays strictly SKIN (zero black triangle on brow!),
-    # true visor overhang stays strictly CAP, and bare inner throat stays SKIN.
+    # Hard guards: bare vertical forehead below the true 90-deg cap-visor underside crease stays
+    # strictly SKIN (zero jagged black CAP triangles jutting down onto the forehead!), while the
+    # downward-facing visor underside (nz < -0.32) & forward visor overhang (rad_h > 0.1055) stay
+    # strictly CAP, and bare inner throat stays SKIN.
     rel = co - m["hc"]
     u, v, z = rel @ m["f"], rel @ m["lat"], co[:, 2]
+    nf = nr @ m["f"]
     rad_h = np.hypot(u, v)
     ang_deg = np.abs(np.degrees(np.arctan2(v, u)))
-    z_forehead_lim = np.interp(ang_deg, (0.0, 18.0, 38.0, 60.0), (1.116, 1.100, 1.092, 1.093))
-    lab[(lab == CAP) & (u > 0.030) & (rad_h < 0.1065) & (z < z_forehead_lim) & (np.abs(v) < 0.072)] = SKIN
-    lab[(lab == SKIN) & (rad_h > 0.108) & (u > 0.058) & (z > 1.094)] = CAP
+    z_visor_crease = np.interp(ang_deg, (0.0, 14.0, 24.0, 36.0, 52.0), (1.1260, 1.1245, 1.1210, 1.1140, 1.1040))
+    lab[
+        (lab == CAP)
+        & (u > 0.045)
+        & (rad_h < 0.1055)
+        & (z < z_visor_crease)
+        & (np.abs(v) < 0.056)
+        & (nf > 0.35)
+        & (nr[:, 2] > -0.35)
+    ] = SKIN
+    lab[(lab == SKIN) & (rad_h > 0.1060) & (u > 0.052) & (z > 1.091)] = CAP
+    lab[(lab == SKIN) & (rad_h > 0.0950) & (u > 0.052) & (z > 1.090) & (nr[:, 2] < -0.32) & (np.abs(v) < 0.108)] = CAP
     lab[(lab == SHIRT) & (z > 0.972) & (rad_h < 0.056) & (u > -0.015)] = SKIN
     return clean_labels(ed, lab)
 
@@ -642,251 +653,44 @@ def _mix(col, target, amt):
 
 
 PALETTE = {  # sRGB: rich warm weathered Khmer complexion & authentic 1930s Phnom Penh taxi driver wardrobe
-    SKIN: (0.458, 0.308, 0.218),    # authentic living warm Cambodian skin (rich, natural, never plastic)
-    HANDS: (0.432, 0.288, 0.204),   # sun-weathered driver hands matching face & neck
-    CAP: (0.155, 0.140, 0.126),     # dark charcoal-taupe wool newsboy cap
-    SHIRT: (0.665, 0.632, 0.572),   # clean pressed lived-in cream-ivory cotton poplin work shirt
-    VEST: (0.665, 0.632, 0.572),    # unused (kept in table for index compatibility)
-    BELT: (0.172, 0.102, 0.060),    # worn dark brown leather belt
-    TROUSERS: (0.32, 0.285, 0.228), # dark khaki-olive cotton drill trousers
-    BOOTS: (0.20, 0.120, 0.068),    # dark oiled brown leather boots
+    SKIN: (0.462, 0.312, 0.214),    # authentic living warm Cambodian skin (rich, natural, never plastic)
+    HANDS: (0.436, 0.292, 0.200),   # sun-weathered driver hands matching face & neck
+    CAP: (0.165, 0.148, 0.132),     # weathered dark charcoal-taupe wool herringbone cap
+    SHIRT: (0.665, 0.628, 0.562),   # lived-in cream-ivory cotton poplin work shirt
+    VEST: (0.665, 0.628, 0.562),    # unused (kept in table for index compatibility)
+    BELT: (0.175, 0.104, 0.062),    # worn dark full-grain brown leather belt
+    TROUSERS: (0.315, 0.280, 0.222),  # dark khaki-olive heavy cotton drill trousers
+    BOOTS: (0.195, 0.118, 0.068),   # dark oiled brown leather boots
 }
-ROUGH = {SKIN: 0.56, HANDS: 0.66, CAP: 0.92, SHIRT: 0.88, VEST: 0.88, BELT: 0.52, TROUSERS: 0.88, BOOTS: 0.44}
-MATERIAL_OF = {SKIN: 0, HANDS: 0, CAP: 1, SHIRT: 1, VEST: 1, TROUSERS: 1, BELT: 2, BOOTS: 2}
+ROUGH = {SKIN: 0.52, HANDS: 0.56, CAP: 0.90, SHIRT: 0.84, VEST: 0.84, BELT: 0.56, TROUSERS: 0.88, BOOTS: 0.52}
+MATERIAL_OF = {SKIN: 0, HANDS: 0, SHIRT: 1, VEST: 1, TROUSERS: 1, CAP: 2, BELT: 3, BOOTS: 3}
 
 
 def paint(obj, lab):
-    """Paint photorealistic living human skin (anatomical colour zones, soft feathered brows, natural
-    hairline hugging the sculpted temple ridge, glossy lifelike eyes) and smooth pressed cotton shirt."""
+    """Store multi-scale high-res sculpt curvature/protrusion and garment IDs on `mid` so Cycles
+    bakes exact fine sculpted relief (buttons, pocket rim, collar, cap gores, buckle, eyelids, lips)
+    for our 2K per-texel PBR synthesizers."""
     me = obj.data
     co, nr, ed = _arrays(me), _vertex_normals(me), _edges(me)
     n = len(co)
-    m = marks()
-    x, y, z = co[:, 0], co[:, 1], co[:, 2]
-
-    # Broad fold occlusion only (heavily smoothed so micro-surface noise NEVER makes stucco pockmarks!)
     a, b = ed[:, 0], ed[:, 1]
     deg = np.maximum(np.bincount(a, minlength=n) + np.bincount(b, minlength=n), 1)
     nb_mean = np.stack([(np.bincount(a, co[b, k], n) + np.bincount(b, co[a, k], n)) / deg for k in range(3)], 1)
     elen = (np.bincount(a, np.linalg.norm(co[a] - co[b], axis=1), n) + np.bincount(b, np.linalg.norm(co[a] - co[b], axis=1), n)) / deg
-    c = ((nb_mean - co) * nr).sum(1) / np.maximum(elen, 1e-6)
-    c1 = _smooth(c, ed, n, 4)
-    c2 = _smooth(c, ed, n, 24)
-    q1 = np.percentile(np.abs(c1), 96) + 1e-9
-    q2 = np.percentile(np.abs(c2), 96) + 1e-9
-    cav_broad = np.clip(c2 / q2, 0, 1)
-    cav_fine = np.clip(c1 / q1, 0, 1)
-    cav = 0.72 * cav_broad + 0.28 * cav_fine
-    ridge = np.clip(-c2 / q2, 0, 1)
-
-    big = vnoise(co, 0.055, 1)
-    mid = vnoise(co, 0.016, 2)
-    fine = vnoise(co, 0.0028, 3)
-
-    col = np.array([PALETTE[int(k)] for k in range(8)])[lab]
-    rough = np.array([ROUGH[int(k)] for k in range(8)])[lab]
-    cloth = np.isin(lab, (CAP, SHIRT, VEST, TROUSERS))
-    leather = np.isin(lab, (BELT, BOOTS))
-    skin = np.isin(lab, (SKIN, HANDS))
-
-    # ---- cloth: smooth pressed cotton poplin & soft wool (ZERO heavy dirty cavity stucco!)
-    col[cloth] *= (0.990 + 0.018 * big[cloth] + 0.008 * mid[cloth])[:, None]
-    shirt = lab == SHIRT
-    # Ultra-clean gentle fabric fold shading (0.10 max — smooth pressed cotton, never crumpled plaster!)
-    col[shirt] *= (1.0 - 0.10 * cav_broad[shirt] - 0.02 * cav_fine[shirt])[:, None]
-    col[shirt] = _mix(col[shirt], (0.72, 0.69, 0.63), 0.05 * ridge[shirt])
-    # Subtle warm collar-fold & cuff-edge wear (soft, clean)
-    neck_d = np.hypot(x - m["hc"][0], y - m["hc"][1])
-    collar_wear = shirt & (z > 0.915) & (neck_d < 0.105)
-    col[collar_wear] = _mix(col[collar_wear], (0.58, 0.54, 0.47), 0.08 + 0.03 * mid[collar_wear])
-    for s in ("l", "r"):
-        d = np.linalg.norm(co - m[f"wrist_{s}"], axis=1)
-        cuff = shirt & (d < 0.075)
-        col[cuff] = _mix(col[cuff], (0.56, 0.52, 0.45), _sstep(0.075, 0.02, d[cuff]) * 0.09)
-
-    cap = lab == CAP
-    col[cap] *= (1.0 - 0.22 * cav_broad[cap])[:, None]
-    col[cap] = _mix(col[cap], (0.27, 0.24, 0.21), 0.10 * ridge[cap])
-    # Subtle herringbone wool rib on cap only
-    colw = np.floor((x[cap] + y[cap]) / 0.0065).astype(np.int64)
-    sgn = np.where(colw % 2 == 0, 1.0, -1.0)
-    rib = 0.5 + 0.5 * np.sin((z[cap] + sgn * (x[cap] - y[cap]) * 0.7) * (2 * math.pi / 0.0024))
-    col[cap] *= (0.94 + 0.10 * rib)[:, None]
-
-    trou = lab == TROUSERS
-    col[trou] *= (1.0 - 0.24 * cav_broad[trou])[:, None]
-    knee = trou & (z < 0.50) & (y < -0.12)
-    col[knee] = _mix(col[knee], (0.44, 0.40, 0.33), 0.20 * ridge[knee] + 0.08 * big[knee])
-
-    # ---- leather: belt & boots
-    col[leather] *= (0.93 + 0.10 * big[leather] + 0.04 * mid[leather])[:, None]
-    col[leather] *= (1.0 - 0.36 * cav[leather])[:, None]
-    col[leather] = _mix(col[leather], (0.38, 0.27, 0.18), 0.35 * ridge[leather] * mid[leather])
-    rough[leather] += 0.14 * cav[leather] + 0.08 * ridge[leather] - 0.04
-    belt = lab == BELT
-    buckle = belt & (np.abs(x - 0.217) < 0.038) & (y < 0.0)
-    col[buckle] = (0.36, 0.31, 0.22)
-    rough[buckle] = 0.36
-
-    # ---- living human skin: rich multi-zone Southeast Asian dermis warmth, zero muddy blotches or wax sheen
-    col[skin] *= (0.985 + 0.028 * big[skin] + 0.014 * mid[skin] + 0.008 * fine[skin])[:, None]
-    col[skin] *= (1.0 - 0.10 * cav_broad[skin] - 0.02 * cav_fine[skin])[:, None]
-    hands = lab == HANDS
-    col[hands] = _mix(col[hands], (0.50, 0.30, 0.21), 0.16 * ridge[hands])
-    rough[hands] += 0.04 * cav_broad[hands]
-
-    head = lab == SKIN
-    rel = co - m["hc"]
-    u, v = rel @ m["f"], rel @ m["lat"]
-
-    def blob(centre, r):
-        return np.exp(-(np.linalg.norm(co - centre, axis=1) / r) ** 2)
-
-    # Forehead & upper cheekbones: slightly warmer sun-golden dermis tone
-    forehead = head & (z > 1.075) & (u > 0.03)
-    col[forehead] = _mix(col[forehead], (0.492, 0.340, 0.238), 0.22 * _sstep(1.075, 1.102, z[forehead]))
-
-    # Living hemoglobin warmth on cheeks, nose bridge/tip, ears & chin tip
-    red = 0.16 * blob(m["nose_tip"], 0.019) + 0.08 * blob(m["chin"], 0.016)
-    for s in ("r", "l"):
-        cheek = m[f"eye_{s}"] - np.array((0.0, 0.0, 0.028)) - m["f"] * 0.008
-        red += 0.13 * blob(cheek, 0.030) + 0.18 * blob(m[f"ear_{s}"], 0.024)
-        # Subtle warm-umber orbital hollow & tired under-eye shadow
-        under = m[f"eye_{s}"] - np.array((0.0, 0.0, 0.0095))
-        col[head] = _mix(col[head], (0.315, 0.210, 0.165), 0.20 * blob(under, 0.0115)[head])
-    col[head] = _mix(col[head], (0.545, 0.285, 0.205), red[head])
-
-    # Subtle submental warm shadow right under the jaw onto the neck (natural depth, no seam!)
-    submental = head & (z < m["chin"][2] + 0.004) & (z > 0.935)
-    sub_amt = _sstep(0.935, 0.968, z) * _sstep(m["chin"][2] + 0.005, m["chin"][2] - 0.018, z) * _sstep(-0.02, 0.05, u)
-    col[submental] = _mix(col[submental], (0.335, 0.220, 0.158), 0.22 * sub_amt[submental])
-
-    # Realistic middle-aged Khmer 5-o'clock beard shadow & fine stubble along jaw, chin & upper lip
-    mz = m["mouth_c"][2]
-    stub = head & (z < mz + 0.016) & (z > m["chin"][2] - 0.036) & (u > -0.028)
-    stub_amt = _sstep(mz + 0.016, mz + 0.005, z) * _sstep(-0.028, 0.004, u) * _sstep(m["chin"][2] - 0.036, m["chin"][2] - 0.010, z)
-    col[stub] = _mix(col[stub], (0.305, 0.225, 0.178), (0.22 * stub_amt)[stub])
-    rough[stub] += 0.08 * stub_amt[stub]
-
-    # Natural humid monsoon T-zone & cheekbone specular variation (satin living skin, never plastic!)
-    tz = head & (u > 0.05) & (z > m["nose_tip"][2] - 0.012) & (np.abs(v) < 0.032)
-    rough[tz] -= 0.10
-    cheek_hi = head & (u > 0.035) & (z > 1.03) & (z < 1.068) & (np.abs(v) > 0.022) & (np.abs(v) < 0.056)
-    rough[cheek_hi] -= 0.06
-
-    # Natural multi-toned lips with soft vermilion border & subtle darker upper lip
-    dv = (co - m["mouth_c"]) @ m["lat"]
-    dz = z - m["mouth_c"][2]
-    t = np.clip(np.abs(dv) / 0.0230, 0.0, 1.0)
-    up = (m["lip_top"][2] - m["mouth_c"][2] + 0.0010) * np.sqrt(np.maximum(0.0, 1 - t * t)) ** 0.78
-    lo = (m["mouth_c"][2] - m["lip_bot"][2] + 0.0012) * np.sqrt(np.maximum(0.0, 1 - t * t)) ** 0.90
-    lipd = np.where(dz > 0, dz / np.maximum(up, 1e-4), -dz / np.maximum(lo, 1e-4))
-    lips = head & (np.abs(dv) < 0.0240) & (lipd < 1.35) & ((co - m["mouth_c"]) @ m["f"] > -0.016)
-    la = _sstep(1.30, 0.58, lipd) * _sstep(1.0, 0.70, t)
-    upper_lip = lips & (dz >= 0)
-    lower_lip = lips & (dz < 0)
-    col[upper_lip] = _mix(col[upper_lip], (0.345, 0.190, 0.166), 0.65 * la[upper_lip])
-    col[lower_lip] = _mix(col[lower_lip], (0.435, 0.242, 0.205), 0.62 * la[lower_lip])
-    seam_lip = lips & (np.abs(dz) < 0.0014)
-    col[seam_lip] = _mix(col[seam_lip], (0.130, 0.060, 0.052), 0.78 * la[seam_lip])
-    rough[lips] -= 0.16 * la[lips]
-
-    # Hairline: tightly hugs the sculpted hair mass behind/above the ear & temple sideburn with
-    # a tight anatomical ear-pinna mask so ZERO sculpted hair ridge is ever painted flesh color!
-    ear_ell = (
-        ((u + 0.004) / 0.0175) ** 2
-        + ((np.abs(v) - 0.074) / 0.0195) ** 2
-        + ((z - 1.050) / 0.0245) ** 2
-    )
-    ear = _sstep(1.20, 0.72, ear_ell) * _sstep(0.056, 0.064, np.abs(v))
-    # Front temple hairline & tapered sideburn in front of the ear, plus full nape behind the ear
-    u_front = np.interp(
-        z,
-        (1.046, 1.058, 1.072, 1.088, 1.106),
-        (0.022, 0.030, 0.040, 0.048, 0.052),
-    ) + 0.0025 * (mid - 0.5)
-    z_low = np.interp(
-        u,
-        (-0.095, -0.055, -0.025, 0.005, 0.025, 0.045, 0.060),
-        (1.012, 1.015, 1.020, 1.046, 1.056, 1.074, 1.086),
-    )
-    hair_amt = (
-        _sstep(u_front + 0.005, u_front - 0.004, u)
-        * _sstep(z_low - 0.004, z_low + 0.005, z)
-        * (1.0 - ear)
-    )
-    hair_amt *= np.clip(_sstep(0.032, 0.046, np.abs(v)) + _sstep(-0.010, -0.032, u), 0.0, 1.0)
-    hair_amt = np.clip(hair_amt, 0.0, 1.0) * (0.93 + 0.07 * fine)
-    col[head] = _mix(col[head], (0.034, 0.029, 0.026), hair_amt[head])
-    # Hair is strictly matte (roughness ~0.94), eliminating any plastic/wax scalp halo!
-    rough[head] = rough[head] * (1.0 - hair_amt[head]) + 0.94 * hair_amt[head]
-
-    # Natural arched, softly feathered dark eyebrows measured in surface (v, z) space right on the brow ridge!
-    for s in ("r", "l"):
-        p0 = m[f"brow_{s}_in"] - m["hc"]
-        p1 = m[f"brow_{s}_out"] - m["hc"]
-        v0, z0 = float(p0 @ m["lat"]), float(m[f"brow_{s}_in"][2]) + 0.0010
-        v1, z1 = float(p1 @ m["lat"]), float(m[f"brow_{s}_out"][2]) - 0.0002
-        vm, zm = v0 * 0.38 + v1 * 0.62, max(z0, z1) + 0.0036
-        # Parameter t along the brow arch in lateral coordinate v
-        t_br = np.clip((v - v0) / (v1 - v0), 0.0, 1.0)
-        # Smooth quadratic Bezier height along the brow arch
-        z_arch = (1.0 - t_br) ** 2 * z0 + 2.0 * (1.0 - t_br) * t_br * zm + (t_br ** 2) * z1
-        v_arch = v0 + t_br * (v1 - v0)
-        d_br = np.hypot(v - v_arch, z - z_arch)
-        end_fade = _sstep(0.0, 0.14, t_br) * _sstep(1.0, 0.74, t_br)
-        w_br = 0.0048 * (1.08 - 0.44 * t_br)
-        hair_tex = 0.68 + 0.32 * np.clip(fine * 1.2, 0.0, 1.0)
-        amt = (
-            _sstep(w_br * 1.35, w_br * 0.20, d_br)
-            * end_fade
-            * hair_tex
-            * _sstep(0.055, 0.072, u)
-        )
-        col[head] = _mix(col[head], (0.042, 0.032, 0.025), 0.88 * amt[head])
-        rough[head] = rough[head] * (1.0 - amt[head]) + 0.86 * amt[head]
-
-    # Lifelike living Cambodian eyes: crisp upper eyelid crease, softly shaded warm-ivory sclera,
-    # rich dark chestnut iris with limbal ring, deep black pupil, and moist wet corneal gloss!
-    for s in ("r", "l"):
-        e = m[f"eye_{s}"] + m["lat"] * (0.0005 if s == "r" else -0.0005)
-        ev = (co - e) @ m["lat"]
-        ez = z - e[2]
-        eu = (co - e) @ m["f"]
-        ell = (ev / 0.0108) ** 2 + (ez / 0.0044) ** 2
-        ball = head & (ell < 1.0) & (eu < 0.0055) & (eu > -0.013)
-        r = np.hypot(ev, ez)
-        corner = _sstep(0.0055, 0.0106, np.abs(ev))
-        sc = _mix(np.tile(np.array((0.72, 0.68, 0.63)), (n, 1)), (0.54, 0.36, 0.30), 0.52 * corner)
-        sc *= (0.62 + 0.38 * _sstep(0.0040, -0.0014, ez))[:, None]
-        # Rich deep chestnut-brown iris with darker outer limbal ring & soft lower-iris light bounce
-        limbal = _sstep(0.0044, 0.0063, r)
-        iris_base = _mix(np.tile(np.array((0.125, 0.068, 0.032)), (n, 1)), (0.034, 0.018, 0.010), limbal)
-        iris = iris_base * (0.70 + 0.35 * _sstep(0.0030, -0.0022, ez))[:, None]
-        eye_col = np.where((r < 0.0063)[:, None], iris, sc)
-        eye_col = np.where((r < 0.0027)[:, None], np.array((0.010, 0.008, 0.008)), eye_col)
-        col[ball] = eye_col[ball]
-        rough[ball] = 0.08
-        # Crisp dark upper/lower lash line & soft upper eyelid fold crease
-        lash = head & (ell >= 0.86) & (ell < 1.85) & (eu > -0.008)
-        upper_lash = np.where(ez > 0, 1.0, 0.52)
-        col[lash] = _mix(col[lash], (0.075, 0.048, 0.036), 0.68 * upper_lash[lash] * _sstep(1.85, 0.94, ell[lash]))
-        # Subtle upper eyelid crease arch above the eye
-        lid_z = 0.0058 * np.sqrt(np.maximum(0.0, 1.0 - np.clip(ev / 0.0135, -1.0, 1.0) ** 2))
-        crease = head & (np.abs(ev) < 0.013) & (ez > 0.0015) & (eu > -0.008)
-        cr_w = np.exp(-(((ez - lid_z) / 0.0016) ** 2)) * _sstep(0.013, 0.009, np.abs(ev))
-        col[crease] = _mix(col[crease], (0.23, 0.145, 0.110), 0.36 * cr_w[crease])
-
-    rough = np.clip(rough + 0.020 * (mid - 0.5), 0.05, 0.98)
-    lin = _srgb_to_linear(col)
-    stub_full = np.zeros(n)
-    stub_full[stub] = np.clip(stub_amt[stub], 0, 1)
-    for name, data in (("taxi_col", np.c_[lin, np.ones(n)]), ("taxi_rough", np.c_[rough, rough, rough, np.ones(n)]),
-                       ("taxi_stub", np.c_[stub_full, stub_full, stub_full, np.ones(n)])):
-        at = me.color_attributes.get(name) or me.color_attributes.new(name, "FLOAT_COLOR", "POINT")
-        at.data.foreach_set("color", data.astype(np.float32).ravel())
+    # Positive = convex protrusion (button dome, seam ridge, knuckle, lip); negative = cavity/crease
+    protr_raw = ((co - nb_mean) * nr).sum(1) / np.maximum(elen, 1e-6)
+    p_fine = _smooth(protr_raw, ed, n, 2)
+    p_broad = _smooth(protr_raw, ed, n, 18)
+    qf = np.percentile(np.abs(p_fine), 97) + 1e-9
+    qb = np.percentile(np.abs(p_broad), 97) + 1e-9
+    pf_n = np.clip(0.5 + 0.5 * (p_fine / qf), 0.0, 1.0)
+    pb_n = np.clip(0.5 + 0.5 * (p_broad / qb), 0.0, 1.0)
+    gid_n = np.clip(lab.astype(np.float64) / 7.0, 0.0, 1.0)
+    geom_data = np.c_[pf_n, pb_n, gid_n, np.ones(n)]
+    at = me.color_attributes.get("taxi_geom") or me.color_attributes.new("taxi_geom", "FLOAT_COLOR", "POINT")
+    at.data.foreach_set("color", geom_data.astype(np.float32).ravel())
     me.update()
-    print("TAXI_TRIPO_PAINTED", n, "verts; by garment:", dict(zip(LABELS, np.bincount(lab, minlength=8).tolist())))
+    print("TAXI_TRIPO_SCULPT_ATTRS", n, "verts; by garment:", dict(zip(LABELS, np.bincount(lab, minlength=8).tolist())))
 
 
 # ---------------------------------------------------------------- game mesh, mouth cavity, seamless UVs & bake
@@ -894,15 +698,16 @@ def paint(obj, lab):
 GAME_TRIS = 78000  # lean body so adding two pristine photoscanned hands keeps total ~110k tris & <25 MB!
 MID_TRIS = 240000  # optimal resolution for multi-scale Taubin fairing (erases 1.5-4 cm Tripo facets cleanly!)
 MATS = (
-    ("M_taxi_driver_skin", "T_taxi_driver_skin", 2048, 2048, 1024),
-    ("M_taxi_driver_cloth", "T_taxi_driver_cloth", 2048, 1024, 1024),
-    ("M_taxi_driver_leather", "T_taxi_driver_leather", 1024, 512, 512),
+    ("M_taxi_driver_skin", "T_taxi_driver_skin", 2048, 2048, 1024, False),
+    ("M_taxi_driver_cloth", "T_taxi_driver_cloth", 2048, 2048, 1024, False),
+    ("M_taxi_driver_cap", "T_taxi_driver_cap", 1024, 1024, 512, False),
+    ("M_taxi_driver_leather", "T_taxi_driver_leather", 1024, 1024, 512, True),
 )
 # Skin atlas reservations (2048x2048, zero overlap):
-#   Head + neck (conformal upright): [0.016..0.984] x [0.336..0.986]
+#   Head + neck (conformal upright): [0.014..0.986] x [0.340..0.986]
 #   Oral cavity + teeth (two-band):  [0.018..0.296] x [0.024..0.284]
 #   Photoscanned ScanHand (2:1 crop): [0.320..0.986] x [0.012..0.324]
-SKIN_HEAD_UV = (0.016, 0.336, 0.968, 0.650)
+SKIN_HEAD_UV = (0.014, 0.340, 0.972, 0.646)
 SKIN_ORAL_UV = (0.018, 0.024, 0.278, 0.260)
 SKIN_HAND_UV = (0.320, 0.012, 0.666, 0.312)
 HAND_SCAN_UV_CROP = (0.005, 0.485, 0.970, 0.510)  # covers 100% of ScanHand kept faces (u=[0.01..0.97], v=[0.49..0.99])
@@ -956,7 +761,15 @@ def _image(name, size, srgb):
     return img
 
 
-def _material(name, stem, s_bc, s_n, s_r):
+def _gltf_orm_group():
+    ng = bpy.data.node_groups.get("glTF Material Output")
+    if ng is None:
+        ng = bpy.data.node_groups.new("glTF Material Output", "ShaderNodeTree")
+        ng.interface.new_socket("Occlusion", in_out="INPUT", socket_type="NodeSocketFloat")
+    return ng
+
+
+def _material(name, stem, s_bc, s_n, s_r, use_metallic=False):
     mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -969,12 +782,17 @@ def _material(name, stem, s_bc, s_n, s_r):
     t_r = nt.nodes.new("ShaderNodeTexImage")
     t_r.name, t_r.image = "R", _image(f"{stem}_R", s_r, False)
     sep = nt.nodes.new("ShaderNodeSeparateColor")
+    gn = nt.nodes.new("ShaderNodeGroup")
+    gn.node_tree = _gltf_orm_group()
     t_n = nt.nodes.new("ShaderNodeTexImage")
     t_n.name, t_n.image = "N", _image(f"{stem}_N", s_n, False)
     nmap = nt.nodes.new("ShaderNodeNormalMap")
     nt.links.new(t_bc.outputs["Color"], bs.inputs["Base Color"])
     nt.links.new(t_r.outputs["Color"], sep.inputs["Color"])
+    nt.links.new(sep.outputs["Red"], gn.inputs["Occlusion"])
     nt.links.new(sep.outputs["Green"], bs.inputs["Roughness"])
+    if use_metallic:
+        nt.links.new(sep.outputs["Blue"], bs.inputs["Metallic"])
     nt.links.new(t_n.outputs["Color"], nmap.inputs["Color"])
     nt.links.new(nmap.outputs["Normal"], bs.inputs["Normal"])
     nt.links.new(bs.outputs["BSDF"], out.inputs["Surface"])
@@ -1158,6 +976,32 @@ def game_mesh(mid, mid_lab):
         if f.material_index == 0 and f.calc_center_median().z < 0.88:
             f.material_index = 1
 
+    # Enforce clean forehead-to-cap-visor seam on decimated faces BEFORE border smoothing so zero jagged
+    # black CAP triangles dip onto the vertical forward-facing forehead below the visor underside crease!
+    m_gm = marks()
+    hc_gm, f_gm, lat_gm = m_gm["hc"], m_gm["f"], m_gm["lat"]
+    bmesh.ops.recalc_face_normals(bm_m, faces=bm_m.faces)
+    for f in bm_m.faces:
+        if f.material_index not in (0, 2):
+            continue
+        c = np.array(f.calc_center_median()[:])
+        rel_f = c - hc_gm
+        uf = float(rel_f @ f_gm)
+        vf = float(rel_f @ lat_gm)
+        zf = float(c[2])
+        if uf <= 0.045 or abs(vf) >= 0.058 or zf < 1.090 or zf > 1.132:
+            continue
+        rad_f = math.hypot(uf, vf)
+        ang_f = abs(math.degrees(math.atan2(vf, uf)))
+        z_lim = float(np.interp(ang_f, (0.0, 14.0, 24.0, 36.0, 52.0), (1.1260, 1.1245, 1.1210, 1.1140, 1.1040)))
+        fn = np.array(f.normal[:])
+        nf = float(fn @ f_gm)
+        nz = float(fn[2])
+        if f.material_index == 2 and rad_f < 0.1055 and zf < z_lim and nf > 0.35 and nz > -0.35:
+            f.material_index = 0
+        elif f.material_index == 0 and (rad_f > 0.1060 or (rad_f > 0.0950 and nz < -0.35)):
+            f.material_index = 2
+
     # 2. Eliminate 100% of sawtooth teeth & stray specks along collar/cap/belt borders:
     #    8 passes of majority + ear-flip (any triangle with >=2 edges on a material boundary flips!)
     for _ in range(8):
@@ -1219,18 +1063,18 @@ def game_mesh(mid, mid_lab):
         b_adj.setdefault(v0, []).append(v1)
         b_adj.setdefault(v1, []).append(v0)
         m_pair = {e.link_faces[0].material_index, e.link_faces[1].material_index}
-        if m_pair == {0, 1} and (v0.co.z + v1.co.z) * 0.5 < 1.02:
+        if (m_pair == {0, 1} and (v0.co.z + v1.co.z) * 0.5 < 1.02) or m_pair == {0, 2}:
             collar_bverts.add(v0)
             collar_bverts.add(v1)
 
-    for _ in range(18):
+    for _ in range(10):
         updates = {}
         for bv, nbs in b_adj.items():
             if len(nbs) == 2:
                 mid_p = (nbs[0].co + nbs[1].co) * 0.5
-                cand = bv.co.lerp(mid_p, 0.48)
+                cand = bv.co.lerp(mid_p, 0.36)
                 snap, _, _ = mid_kd.find(cand)
-                updates[bv] = cand.lerp(snap, 0.50)
+                updates[bv] = cand.lerp(snap, 0.68)
         for bv, np_co in updates.items():
             bv.co = np_co
 
@@ -1238,14 +1082,14 @@ def game_mesh(mid, mid_lab):
     ring1 = {e.other_vert(v) for v in collar_bverts for e in v.link_edges} - collar_bverts
     ring2 = {e.other_vert(v) for v in ring1 for e in v.link_edges} - collar_bverts - ring1
     flank = [v for v in (ring1 | ring2) if not v.is_boundary]
-    for _ in range(5):
+    for _ in range(8):
         upd = {}
         for v in flank:
             nbs = [e.other_vert(v) for e in v.link_edges]
             if nbs:
                 cand = v.co.lerp(sum((nb.co for nb in nbs), Vector()) / len(nbs), 0.35)
                 snap, _, _ = mid_kd.find(cand)
-                upd[v] = cand.lerp(snap, 0.78)
+                upd[v] = cand.lerp(snap, 0.82)
         for v, p in upd.items():
             v.co = p
 
@@ -1262,7 +1106,8 @@ def game_mesh(mid, mid_lab):
         "polys=", len(me.polygons),
         "skin=", int((mat_f == 0).sum()),
         "cloth=", int((mat_f == 1).sum()),
-        "leather=", int((mat_f == 2).sum()),
+        "cap=", int((mat_f == 2).sum()),
+        "leather=", int((mat_f == 3).sum()),
     )
     return L
 
@@ -1283,7 +1128,7 @@ def carve_mouth_cavity(L):
     bm.edges.ensure_lookup_table()
     bm.faces.ensure_lookup_table()
 
-    half_w = 0.0190
+    half_w = 0.0215
     z_cut = float(mc[2] - 0.0005)
     # Select ONLY front outer lip faces inside the mouth slit window for a clean bisect_plane slice
     mouth_faces = set()
@@ -1297,7 +1142,7 @@ def carve_mouth_cavity(L):
         dv = float(rel @ lat_dir)
         du = float(rel @ f_dir)
         dz = float(c[2] - z_cut)
-        if abs(dv) < half_w and du > -0.014 and abs(dz) < 0.010:
+        if abs(dv) < half_w and du > -0.020 and abs(dz) < 0.010:
             mouth_faces.add(face)
             mouth_edges.update(face.edges)
             mouth_verts.update(face.verts)
@@ -1332,7 +1177,7 @@ def carve_mouth_cavity(L):
         if not e.is_valid or len(e.link_faces) != 2:
             continue
         mid = (e.verts[0].co + e.verts[1].co) * 0.5
-        if abs(dv_of(mid)) <= half_w - 0.0005 and float((np.array(mid[:]) - mc) @ f_dir) > -0.014:
+        if abs(dv_of(mid)) <= half_w - 0.0005 and float((np.array(mid[:]) - mc) @ f_dir) > -0.020:
             slit_edges.append(e)
 
     if len(slit_edges) < 4:
@@ -1379,7 +1224,7 @@ def carve_mouth_cavity(L):
             continue
         mid = (e.verts[0].co + e.verts[1].co) * 0.5
         dv_m = dv_of(mid)
-        if abs(dv_m) <= half_w + 0.001 and abs(mid.z - z_cut) < 0.0015 and float((np.array(mid[:]) - mc) @ f_dir) > -0.015:
+        if abs(dv_m) <= half_w + 0.001 and abs(mid.z - z_cut) < 0.0015 and float((np.array(mid[:]) - mc) @ f_dir) > -0.021:
             f = e.link_faces[0]
             opp_zs = [v.co.z for v in f.verts if v not in e.verts]
             ref_z = float(np.mean(opp_zs)) if opp_zs else float(f.calc_center_median().z)
@@ -1447,13 +1292,19 @@ def carve_mouth_cavity(L):
     propagate_lip_side(upper_chain[1:-1], 3, rings=5)
     propagate_lip_side(lower_chain[1:-1], -3, rings=5)
 
-    # Build 2 inward rings + closed matte dark oral cavity back-wall (strictly tucked BEHIND outer lips!)
-    inward = Vector((-f_dir[0], -f_dir[1], -f_dir[2])).normalized()
+    # Build 4 inward rings forming fleshy rounded lips + a genuine DEEP CONCAVE HOLLOW oral chamber
+    # (36 mm deep into skull!), strictly tucked inside the closed head at Basis (zero cheek/chin poke-through!),
+    # with distinct per-ring side tags (+6/-6 tangent lip thickness r0, +2/-2 inner lip roll r1,
+    # +4/-4 recessed upper dental arch / deep lower mouth floor r2, +5/-5 deep concave back dome r3).
+    # Smoothly scaling depth & narrowing with t_c eliminates corner crease folds completely!
+    f_vec = Vector(f_dir).normalized()
+    inward = (-f_vec).normalized()
     lat_vec = Vector((float(lat_dir[0]), float(lat_dir[1]), float(lat_dir[2]))).normalized()
     up_vec = Vector((0.0, 0.0, 1.0))
     mc_vec = Vector(mc)
 
-    def make_ring(chain, depth, z_shift, narrow_fac, side_val):
+    def make_roll_ring(chain, depth, z_shift, narrow_fac, side_val):
+        """Fleshy rounded lip-thickness ring (tapers cleanly to 0 at welded corners with zero step fold)."""
         ring = []
         for idx, v in enumerate(chain):
             if idx == 0 or idx == len(chain) - 1:
@@ -1463,24 +1314,52 @@ def carve_mouth_cavity(L):
                 dv_v = (v.co - mc_vec).dot(lat_vec)
                 p = (
                     v.co
-                    + inward * (depth * (0.40 + 0.60 * t_c))
+                    + inward * (depth * (0.28 + 0.72 * t_c))
                     + up_vec * (z_shift * t_c)
-                    - lat_vec * (dv_v * narrow_fac)
+                    - lat_vec * (dv_v * narrow_fac * (t_c ** 0.75))
                 )
                 nv = bm.verts.new(p)
                 nv[side_layer] = side_val
                 ring.append(nv)
         return ring
 
-    # Ring 1: soft rounded vermilion inner lip roll (2.8 mm inside) so lips look fleshy, never paper-thin!
-    up_r1 = make_ring(upper_chain, 0.0028, +0.0009, 0.03, 2)
-    lo_r1 = make_ring(lower_chain, 0.0028, -0.0009, 0.03, -2)
-    # Ring 2: upper dental arch / lower inner lip shelf (8.8 mm inside)
-    up_r2 = make_ring(upper_chain, 0.0088, +0.0034, 0.11, 2)
-    lo_r2 = make_ring(lower_chain, 0.0088, -0.0034, 0.11, -2)
-    # Ring 3: deep shadowed oral throat pouch (20 mm inside, narrowed so zero cheek poke-through)
-    up_r3 = make_ring(upper_chain, 0.0200, +0.0060, 0.24, 2)
-    lo_r3 = make_ring(lower_chain, 0.0200, -0.0060, 0.24, -2)
+    def make_concave_ring(chain, prev_ring, center_du, side_step, z_shift, narrow_fac, side_val):
+        """Recessed smooth concave oral chamber: curves monotonically deeper inside the head (center deepest),
+        vaulted vertically, narrowed smoothly by t_c so zero corner crease folds form!"""
+        ring = []
+        for idx, v in enumerate(chain):
+            if idx == 0 or idx == len(chain) - 1:
+                ring.append(v)
+            else:
+                t_c = math.sin(math.pi * idx / (len(chain) - 1))
+                t_s = t_c ** 0.75
+                dv_v = (v.co - mc_vec).dot(lat_vec)
+                prev_du = (prev_ring[idx].co - mc_vec).dot(f_vec)
+                tgt_du = min(prev_du - side_step * (0.35 + 0.65 * t_s), center_du * (0.52 + 0.48 * t_c))
+                p = (
+                    mc_vec
+                    + f_vec * tgt_du
+                    + lat_vec * (dv_v * (1.0 - narrow_fac * t_s))
+                    + up_vec * ((v.co.z - mc_vec.z) + z_shift * t_c)
+                )
+                nv = bm.verts.new(p)
+                nv[side_layer] = side_val
+                ring.append(nv)
+        return ring
+
+    # Ring 0 (+6 / -6): tangent lip-thickness bevel (2.2 mm straight inward) so lip rim looks plump & rounded!
+    up_r0 = make_roll_ring(upper_chain, 0.0022, +0.0003, 0.01, 6)
+    lo_r0 = make_roll_ring(lower_chain, 0.0022, -0.0003, 0.01, -6)
+    # Ring 1 (+2 / -2): rounded inner lip roll (5.4 mm inside, curving ±2.6 mm behind lips into cavity)
+    up_r1 = make_roll_ring(upper_chain, 0.0054, +0.0025, 0.04, 2)
+    lo_r1 = make_roll_ring(lower_chain, 0.0056, -0.0028, 0.04, -2)
+    # Ring 2 (+4 / -4): subtle recessed upper dental arch (~11.5 mm inside, dz=+2.8 mm so upper teeth peek
+    # naturally under lifted upper lip!) & deep recessed lower mouth floor (~17 mm inside, dz=-8.8 mm!)
+    up_r2 = make_concave_ring(upper_chain, up_r1, -0.0118, 0.0045, +0.0028, 0.12, 4)
+    lo_r2 = make_concave_ring(lower_chain, lo_r1, -0.0175, 0.0065, -0.0088, 0.14, -4)
+    # Ring 3 (+5 / -5): deep concave hollow pharynx / oral cavity back dome (36 mm deep inside skull!)
+    up_r3 = make_concave_ring(upper_chain, up_r2, -0.0360, 0.0090, +0.0115, 0.30, 5)
+    lo_r3 = make_concave_ring(lower_chain, lo_r2, -0.0360, 0.0085, -0.0140, 0.30, -5)
 
     def bridge_chains(c_a, c_b, flip=False):
         created = []
@@ -1518,15 +1397,24 @@ def carve_mouth_cavity(L):
                     pass
         return created
 
-    up_faces = bridge_chains(upper_chain, up_r1, flip=True) + bridge_chains(up_r1, up_r2, flip=True) + bridge_chains(up_r2, up_r3, flip=True)
-    lo_faces = bridge_chains(lower_chain, lo_r1, flip=False) + bridge_chains(lo_r1, lo_r2, flip=False) + bridge_chains(lo_r2, lo_r3, flip=False)
+    up_faces = (
+        bridge_chains(upper_chain, up_r0, flip=True)
+        + bridge_chains(up_r0, up_r1, flip=True)
+        + bridge_chains(up_r1, up_r2, flip=True)
+        + bridge_chains(up_r2, up_r3, flip=True)
+    )
+    lo_faces = (
+        bridge_chains(lower_chain, lo_r0, flip=False)
+        + bridge_chains(lo_r0, lo_r1, flip=False)
+        + bridge_chains(lo_r1, lo_r2, flip=False)
+        + bridge_chains(lo_r2, lo_r3, flip=False)
+    )
     back_faces = bridge_chains(up_r3, lo_r3, flip=True)
     cav_faces = up_faces + lo_faces + back_faces
 
     # Explicit deterministic inward normal orientation per anatomical zone — ZERO back-face-culled zebra stripes!
-    f_vec = Vector(f_dir).normalized()
-    up_want = Vector((0.0, 0.0, -1.0)) + f_vec * 0.35
-    lo_want = Vector((0.0, 0.0, +1.0)) + f_vec * 0.35
+    up_want = Vector((0.0, 0.0, -1.0)) + f_vec * 0.25
+    lo_want = Vector((0.0, 0.0, +1.0)) + f_vec * 0.25
     for f in up_faces:
         f.normal_update()
         if f.normal.dot(up_want) < 0:
@@ -1541,27 +1429,45 @@ def carve_mouth_cavity(L):
             f.normal_flip()
 
     # Dedicated clean two-band oral UV patch (SKIN_ORAL_UV = [0.018..0.296] x [0.024..0.284]) keyed by
-    # exact ring depth (independent of cheek curvature!): outer rim d=0 -> moist inner lip d=0.14 ->
-    # upper teeth arch d=0.32 (fading back to inner lip near corners) -> deep oral throat d=1.0!
+    # exact ring depth & corner distance: outer rim d=0 -> fleshy lip bevel r0 d=0.11 -> dark shadowed
+    # inner lip roll r1 d=0.22 (already dark near corners so 3/4 side views NEVER catch shiny glints!)
+    # -> subtle recessed central upper teeth d=0.38 -> pitch-dark matte deep hollow oral throat d=1.0!
     ox_o, oy_o, ow_o, oh_o = SKIN_ORAL_UV
     ring_d = {}
     for v in upper_chain + lower_chain:
-        ring_d[v] = 0.0
-    for v in up_r1 + lo_r1:
-        ring_d[v] = 0.14
-    for v in up_r2 + lo_r2:
-        # Teeth band only in central front mouth; outer corners stay dark moist inner cheek
         abs_dv = abs((v.co - mc_vec).dot(lat_vec))
-        ring_d[v] = 0.32 if abs_dv < 0.0145 else 0.72
+        ring_d[v] = 0.0 if abs_dv < 0.0165 else 0.42
+    for v in up_r0:
+        abs_dv = abs((v.co - mc_vec).dot(lat_vec))
+        t_cor = max(0.0, min(1.0, (abs_dv - 0.0125) / 0.0070))
+        ring_d[v] = 0.11 + 0.55 * t_cor
+    for v in lo_r0:
+        abs_dv = abs((v.co - mc_vec).dot(lat_vec))
+        t_cor = max(0.0, min(1.0, (abs_dv - 0.0120) / 0.0070))
+        ring_d[v] = 0.11 + 0.62 * t_cor
+    for v in up_r1:
+        abs_dv = abs((v.co - mc_vec).dot(lat_vec))
+        t_cor = max(0.0, min(1.0, (abs_dv - 0.0115) / 0.0070))
+        ring_d[v] = 0.22 + 0.62 * t_cor
+    for v in lo_r1:
+        abs_dv = abs((v.co - mc_vec).dot(lat_vec))
+        t_cor = max(0.0, min(1.0, (abs_dv - 0.0110) / 0.0070))
+        ring_d[v] = 0.26 + 0.64 * t_cor
+    for v in up_r2:
+        # Subtle recessed upper teeth only across front central arch; outer corners stay pitch-dark shadow
+        abs_dv = abs((v.co - mc_vec).dot(lat_vec))
+        ring_d[v] = 0.38 if abs_dv < 0.0105 else 0.92
+    for v in lo_r2:
+        ring_d[v] = 0.92
     for v in up_r3 + lo_r3:
         ring_d[v] = 1.0
     for f in up_faces:
         for l in f.loops:
-            d = ring_d.get(l.vert, 0.5)
+            d = ring_d.get(l.vert, 0.9)
             l[uv_layer].uv = (ox_o + 0.006 + d * (ow_o - 0.012), oy_o + oh_o * 0.75)
     for f in lo_faces:
         for l in f.loops:
-            d = ring_d.get(l.vert, 0.5)
+            d = ring_d.get(l.vert, 0.9)
             l[uv_layer].uv = (ox_o + 0.006 + d * (ow_o - 0.012), oy_o + oh_o * 0.25)
     for f in back_faces:
         for l in f.loops:
@@ -1574,7 +1480,7 @@ def carve_mouth_cavity(L):
 
     bm.verts.ensure_lookup_table()
     side_vals = np.array([v[side_layer] for v in bm.verts], np.int8)
-    inner_mask = np.abs(side_vals) == 2
+    inner_mask = np.isin(np.abs(side_vals), (2, 4, 5, 6))
     bm.verts.layers.int.remove(side_layer)
     bm.to_mesh(L.data)
     bm.free()
@@ -1678,15 +1584,16 @@ def unwrap(L, mid_co=None, mid_lab=None):
             # Rotate conformal head+neck island UPRIGHT (chin -> forehead along +V!) and pack into SKIN_HEAD_UV
             pco = _arrays(pme)
             uv_data = pme.uv_layers.active.data
+            brow_mid_pt = 0.5 * (m["brow_r_in"] + m["brow_l_in"]) + np.array((0.0, 0.0, 0.016))
             head_loops = []
             v_chin_uvs = []
             v_fore_uvs = []
             for poly in pme.polygons:
                 for li, vi in zip(poly.loop_indices, poly.vertices):
                     head_loops.append(li)
-                    if np.linalg.norm(pco[vi] - m["chin"]) < 0.015:
+                    if np.linalg.norm(pco[vi] - m["chin"]) < 0.022:
                         v_chin_uvs.append(uv_data[li].uv[:])
-                    elif np.linalg.norm(pco[vi] - (m["nose_tip"] + np.array((0.0, 0.0, 0.062)))) < 0.018:
+                    elif np.linalg.norm(pco[vi] - brow_mid_pt) < 0.022:
                         v_fore_uvs.append(uv_data[li].uv[:])
             if head_loops:
                 h_uvs = np.array([uv_data[li].uv[:] for li in head_loops], np.float64)
@@ -1716,11 +1623,11 @@ def unwrap(L, mid_co=None, mid_lab=None):
             fc_p = np.empty(len(pme.polygons) * 3, np.float32)
             pme.polygons.foreach_get("center", fc_p)
             fc_3 = fc_p.reshape(-1, 3)
-            cloth_mid_mask = np.isin(mid_lab, (SHIRT, VEST, CAP, TROUSERS))
+            cloth_mid_mask = np.isin(mid_lab, (SHIRT, VEST, TROUSERS))
             sub_lab = nearest_labels(mid_co[cloth_mid_mask], mid_lab[cloth_mid_mask], fc_3)
 
             # ---- SHIRT: 4 clean tailor-panel conformal islands (FRONT+COLLAR, BACK, SLEEVE_L, SLEEVE_R)
-            #      ZERO smart_project confetti! ZERO UV seams across visible right collar/shoulder/sleeve!
+            #      ZERO smart_project confetti! Dedicated top 75% of 2K cloth atlas!
             shirt_mask = (sub_lab == SHIRT) | (sub_lab == VEST)
             if shirt_mask.any():
                 bm = bmesh.new()
@@ -1730,7 +1637,6 @@ def unwrap(L, mid_co=None, mid_lab=None):
                 bm.faces.ensure_lookup_table()
                 for e in bm.edges:
                     e.seam = False
-                # Classify each shirt face into panel: 0=FRONT+COLLAR, 1=BACK, 2=SLEEVE_L, 3=SLEEVE_R
                 sh_l = Vector(m["shoulder_l"])
                 sh_r = Vector(m["shoulder_r"])
                 el_l = Vector(m["elbow_l"])
@@ -1752,7 +1658,6 @@ def unwrap(L, mid_co=None, mid_lab=None):
                         panel[f] = 1
                     else:
                         panel[f] = 0
-                # Smooth panel boundaries (8 majority passes) + absorb any tiny panel island (< 40 faces)
                 for _ in range(8):
                     flips = []
                     for f, pid in panel.items():
@@ -1787,7 +1692,6 @@ def unwrap(L, mid_co=None, mid_lab=None):
                             for f in comp:
                                 panel[f] = maj
 
-                # Mark panel boundary seams + boundary with non-shirt cloth
                 for e in bm.edges:
                     fs = [f for f in e.link_faces if f in panel]
                     if len(fs) == 2 and panel[fs[0]] != panel[fs[1]]:
@@ -1795,13 +1699,11 @@ def unwrap(L, mid_co=None, mid_lab=None):
                     elif len(fs) == 1 and len(e.link_faces) == 2:
                         e.seam = True
 
-                # Slit each sleeve cylinder open along its hidden UNDERSIDE from armpit to inner cuff rim!
                 for pid, sh_p, el_p, gr_p in ((2, sh_l, el_l, gr_l), (3, sh_r, el_r, gr_r)):
                     s_faces = [f for f, q in panel.items() if q == pid]
                     s_verts = {v for f in s_faces for v in f.verts}
                     if not s_verts:
                         continue
-                    # Keep the single connected component of s_verts containing the open cuff boundary
                     cuff_vs = [
                         v for v in s_verts
                         if v.is_boundary and (v.co - gr_p).length < 0.22
@@ -1830,7 +1732,6 @@ def unwrap(L, mid_co=None, mid_lab=None):
                         )
                         print(f"TAXI_TRIPO_SLEEVE_SEAM_{pid}", cnt_s)
 
-                # Also slit collar/back cleanly down center back spine if FRONT or BACK still wraps 360 deg
                 back_vs = {v for f, q in panel.items() if q == 1 for v in f.verts}
                 if back_vs:
                     b_top = max(back_vs, key=lambda v: v.co.z)
@@ -1855,52 +1756,173 @@ def unwrap(L, mid_co=None, mid_lab=None):
                     suvs = np.array([uv_data[li].uv[:] for li in sh_loops], np.float64)
                     lo, hi = suvs.min(0), suvs.max(0)
                     span = np.maximum(hi - lo, 1e-6)
-                    # Pack cleanly into top 72% of 2K cloth atlas [0.014..0.986] x [0.268..0.986]
-                    ox, oy, bw, bh = 0.014, 0.268, 0.972, 0.718
+                    # Top 75% of 2K cloth atlas [0.014..0.986] x [0.236..0.986]
+                    ox, oy, bw, bh = 0.014, 0.236, 0.972, 0.750
                     for idx_s, li in enumerate(sh_loops):
                         u0, v0 = suvs[idx_s]
                         uv_data[li].uv = (ox + (u0 - lo[0]) / span[0] * bw, oy + (v0 - lo[1]) / span[1] * bh)
 
-            # ---- CAP & TROUSERS: isolated bottom zones of the 2K cloth atlas
-            assigned = shirt_mask.copy()
-            for mask, (ox, oy, bw, bh), ang_lim in (
-                (sub_lab == CAP, (0.014, 0.014, 0.464, 0.236), 74.0),
-                (sub_lab == TROUSERS, (0.514, 0.014, 0.472, 0.236), 72.0),
-            ):
-                mask = mask & ~assigned
-                if not mask.any():
-                    continue
-                assigned |= mask
-                bpy.ops.object.mode_set(mode="OBJECT")
-                for i_p, poly in enumerate(pme.polygons):
-                    poly.select = bool(mask[i_p])
+            # ---- TROUSERS: clean conformal top/bottom + inner-seam unwrap in bottom 21% of 2K cloth atlas
+            trou_mask = ~shirt_mask
+            if trou_mask.any():
+                bm = bmesh.new()
+                bm.from_mesh(pme)
+                bm.edges.ensure_lookup_table()
+                bm.faces.ensure_lookup_table()
+                t_panel = {}
+                for i_f, f in enumerate(bm.faces):
+                    if not trou_mask[i_f]:
+                        continue
+                    c = f.calc_center_median()
+                    # Split front/top thighs (z > 0.34 or y < -0.14) vs underside/back along natural trouser side seams
+                    is_l = c.x > float(hc[0])
+                    is_top = f.normal.z > -0.15 and c.y < 0.06
+                    t_panel[f] = (0 if is_l else 1) + (0 if is_top else 2)
+                for e in bm.edges:
+                    fs = [f for f in e.link_faces if f in t_panel]
+                    if len(fs) == 2 and t_panel[fs[0]] != t_panel[fs[1]]:
+                        e.seam = True
+                    elif len(fs) == 1 and len(e.link_faces) == 2:
+                        e.seam = True
+                for i_f, f in enumerate(bm.faces):
+                    f.select = bool(trou_mask[i_f])
+                bm.to_mesh(pme)
+                bm.free()
                 bpy.ops.object.mode_set(mode="EDIT")
                 bpy.ops.mesh.select_mode(type="FACE")
-                bpy.ops.uv.smart_project(
-                    angle_limit=math.radians(ang_lim),
-                    island_margin=0.014,
-                    area_weight=0.5,
-                    scale_to_bounds=True,
-                )
+                bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0.010)
                 bpy.ops.object.mode_set(mode="OBJECT")
                 uv_data = pme.uv_layers.active.data
-                for i_p in np.where(mask)[0]:
-                    for li in pme.polygons[int(i_p)].loop_indices:
-                        ou, ov = uv_data[li].uv
-                        uv_data[li].uv = (ox + ou * bw, oy + ov * bh)
-            rem = ~assigned
-            if rem.any():
+                tr_loops = [li for i_p in np.where(trou_mask)[0] for li in pme.polygons[int(i_p)].loop_indices]
+                if tr_loops:
+                    tuvs = np.array([uv_data[li].uv[:] for li in tr_loops], np.float64)
+                    lo, hi = tuvs.min(0), tuvs.max(0)
+                    span = np.maximum(hi - lo, 1e-6)
+                    ox, oy, bw, bh = 0.014, 0.014, 0.972, 0.208
+                    for idx_t, li in enumerate(tr_loops):
+                        u0, v0 = tuvs[idx_t]
+                        uv_data[li].uv = (ox + (u0 - lo[0]) / span[0] * bw, oy + (v0 - lo[1]) / span[1] * bh)
+
+        elif mat_name == "M_taxi_driver_cap":
+            # Dedicated 1K conformal 2-zone unwrap: Crown dome (top) + Visor top/underside slit along front brim!
+            _activate(part)
+            pme = part.data
+            bm = bmesh.new()
+            bm.from_mesh(pme)
+            bm.verts.ensure_lookup_table()
+            bm.edges.ensure_lookup_table()
+            bm.faces.ensure_lookup_table()
+            for e in bm.edges:
+                e.seam = False
+            cap_zone = {}
+            for f in bm.faces:
+                c = f.calc_center_median()
+                rel_c = c - hc_v
+                uc = rel_c.dot(f_v)
+                vc = rel_c.dot(lat_v)
+                rh = math.hypot(uc, vc)
+                if rh > 0.104 and uc > 0.050:
+                    cap_zone[f] = 2 if f.normal.z < -0.10 else 1  # 1=visor top, 2=visor underside
+                else:
+                    cap_zone[f] = 0  # crown dome
+            # Smooth zone borders so visor rim seam stays razor-clean
+            for _ in range(4):
+                flips = []
+                for f, zid in cap_zone.items():
+                    nbs = [cap_zone[nf] for e in f.edges for nf in e.link_faces if nf != f]
+                    other = [q for q in nbs if q != zid]
+                    if len(other) >= 2:
+                        flips.append((f, max(set(other), key=other.count)))
+                if not flips:
+                    break
+                for f, nz in flips:
+                    cap_zone[f] = nz
+            for e in bm.edges:
+                if len(e.link_faces) == 2 and cap_zone[e.link_faces[0]] != cap_zone[e.link_faces[1]]:
+                    e.seam = True
+            for f in bm.faces:
+                f.select = True
+            bm.to_mesh(pme)
+            bm.free()
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_mode(type="FACE")
+            bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0.014)
+            bpy.ops.object.mode_set(mode="OBJECT")
+            uv_data = pme.uv_layers.active.data
+            all_loops = [li for poly in pme.polygons for li in poly.loop_indices]
+            if all_loops:
+                cuvs = np.array([uv_data[li].uv[:] for li in all_loops], np.float64)
+                lo, hi = cuvs.min(0), cuvs.max(0)
+                span = np.maximum(hi - lo, 1e-6)
+                s_fit = min(0.960 / span[0], 0.960 / span[1])
+                ox = 0.020 + (0.960 - span[0] * s_fit) * 0.5
+                oy = 0.020 + (0.960 - span[1] * s_fit) * 0.5
+                for idx_c, li in enumerate(all_loops):
+                    u0, v0 = cuvs[idx_c]
+                    uv_data[li].uv = (ox + (u0 - lo[0]) * s_fit, oy + (v0 - lo[1]) * s_fit)
+
+        elif mat_name == "M_taxi_driver_leather":
+            # Clean split: BELT unwrapped as one continuous flat strip (slit at hidden back) in top 30%;
+            # BOOTS cleanly unwrapped below in bottom 66%!
+            _activate(part)
+            pme = part.data
+            fc_p = np.empty(len(pme.polygons) * 3, np.float32)
+            pme.polygons.foreach_get("center", fc_p)
+            fc_3 = fc_p.reshape(-1, 3)
+            belt_mask = fc_3[:, 2] > 0.45
+            if belt_mask.any():
+                bm = bmesh.new()
+                bm.from_mesh(pme)
+                bm.verts.ensure_lookup_table()
+                bm.edges.ensure_lookup_table()
+                bm.faces.ensure_lookup_table()
+                for e in bm.edges:
+                    e.seam = False
+                belt_vs = {v for i_f, f in enumerate(bm.faces) if belt_mask[i_f] for v in f.verts}
+                back_vs = [v for v in belt_vs if v.co.y > 0.04]
+                if len(back_vs) >= 2:
+                    v_top = max(back_vs, key=lambda v: v.co.z)
+                    v_bot = min(back_vs, key=lambda v: v.co.z)
+                    _mark_dijkstra_seam(
+                        bm, v_bot, v_top, belt_vs,
+                        lambda c, nb, e: e.calc_length() * (1.0 + 30.0 * abs((c.co.x + nb.co.x) * 0.5 - 0.225)),
+                    )
+                for i_f, f in enumerate(bm.faces):
+                    f.select = bool(belt_mask[i_f])
+                bm.to_mesh(pme)
+                bm.free()
+                bpy.ops.object.mode_set(mode="EDIT")
+                bpy.ops.mesh.select_mode(type="FACE")
+                bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0.012)
+                bpy.ops.object.mode_set(mode="OBJECT")
+                uv_data = pme.uv_layers.active.data
+                bl_loops = [li for i_p in np.where(belt_mask)[0] for li in pme.polygons[int(i_p)].loop_indices]
+                if bl_loops:
+                    buvs = np.array([uv_data[li].uv[:] for li in bl_loops], np.float64)
+                    lo, hi = buvs.min(0), buvs.max(0)
+                    span = np.maximum(hi - lo, 1e-6)
+                    # Orient belt horizontally if taller than wide
+                    if span[1] > span[0]:
+                        buvs = buvs[:, ::-1]
+                        lo, hi = buvs.min(0), buvs.max(0)
+                        span = np.maximum(hi - lo, 1e-6)
+                    ox, oy, bw, bh = 0.016, 0.680, 0.968, 0.304
+                    for idx_b, li in enumerate(bl_loops):
+                        u0, v0 = buvs[idx_b]
+                        uv_data[li].uv = (ox + (u0 - lo[0]) / span[0] * bw, oy + (v0 - lo[1]) / span[1] * bh)
+            boot_mask = ~belt_mask
+            if boot_mask.any():
                 for i_p, poly in enumerate(pme.polygons):
-                    poly.select = bool(rem[i_p])
+                    poly.select = bool(boot_mask[i_p])
                 bpy.ops.object.mode_set(mode="EDIT")
                 bpy.ops.mesh.select_mode(type="FACE")
                 bpy.ops.uv.smart_project(angle_limit=math.radians(72.0), island_margin=0.014, scale_to_bounds=True)
                 bpy.ops.object.mode_set(mode="OBJECT")
                 uv_data = pme.uv_layers.active.data
-                for i_p in np.where(rem)[0]:
+                for i_p in np.where(boot_mask)[0]:
                     for li in pme.polygons[int(i_p)].loop_indices:
                         ou, ov = uv_data[li].uv
-                        uv_data[li].uv = (0.514 + ou * 0.472, 0.014 + ov * 0.236)
+                        uv_data[li].uv = (0.016 + ou * 0.968, 0.016 + ov * 0.648)
         else:
             _activate(part)
             bpy.ops.object.mode_set(mode="EDIT")
@@ -1918,6 +1940,17 @@ def unwrap(L, mid_co=None, mid_lab=None):
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
     bm.to_mesh(L.data)
     bm.free()
+    # Restore canonical material slot order (0=skin, 1=cloth, 2=cap, 3=leather) after separate+join!
+    want_names = [spec[0] for spec in MATS]
+    cur_names = [mat.name for mat in L.data.materials]
+    if cur_names != want_names:
+        old_to_new = np.array([want_names.index(nm) for nm in cur_names], np.int32)
+        mi = np.empty(len(L.data.polygons), np.int32)
+        L.data.polygons.foreach_get("material_index", mi)
+        L.data.materials.clear()
+        for nm in want_names:
+            L.data.materials.append(bpy.data.materials[nm])
+        L.data.polygons.foreach_set("material_index", old_to_new[mi])
     L.data.update()
 
 
@@ -2006,9 +2039,9 @@ def _fill_unbaked(img, rounds=32, is_normal=False, dark_hole_thresh=0.0):
 
 def _paint_oral_cavity_uv(L, inner_mouth):
     """Paint the dedicated two-band oral-cavity patch (SKIN_ORAL_UV) directly into the skin atlas
-    (never touching outer-lip or ScanHand UVs!). Upper band holds moist rose inner lip -> subtle
-    shaded warm-ivory upper teeth edge -> deep palate shadow; lower band holds moist inner lower lip
-    -> dark-plum tongue/mouth floor so talking reads unmistakably even against a dark window!"""
+    (BC, ORM R=AO/G=Roughness/B=0, N) without touching outer-lip or ScanHand UVs! Upper band holds
+    moist muted-rose inner lip mucosa -> soft warm-ivory upper teeth edge -> deep palate shadow;
+    lower band holds moist lower mucosa -> dark shadowed tongue/mouth floor."""
     if inner_mouth is None or not inner_mouth.any():
         return
     me = L.data
@@ -2028,29 +2061,49 @@ def _paint_oral_cavity_uv(L, inner_mouth):
         y_lo0 = max(0, int((oy_o - 0.004) * h))
         y_mid = int((oy_o + oh_o * 0.50) * h)
         y_up1 = min(h, int((oy_o + oh_o + 0.004) * h))
-        xs = np.linspace(0.0, 1.0, max(2, x1 - x0))
+        xs = np.linspace(0.0, 1.0, max(2, x1 - x0), dtype=np.float32)
         if mode == "bc":
-            lip_up = np.array([0.095, 0.028, 0.024], np.float32)
-            teeth = np.array([0.280, 0.235, 0.175], np.float32)
-            palate = np.array([0.016, 0.005, 0.005], np.float32)
-            w_tooth = np.exp(-(((xs - 0.30) / 0.13) ** 2))[None, :, None]
-            t_deep = np.clip((xs - 0.14) / 0.42, 0.0, 1.0)[None, :, None]
-            up_col = lip_up * (1.0 - t_deep) + palate * t_deep
-            up_col = up_col * (1.0 - 0.85 * w_tooth) + teeth * (0.85 * w_tooth)
+            # Fleshy muted-rose lip bevel (d=0..0.11) darkening steeply by r1 (d=0.22) into velvety pitch-dark
+            # deep oral shadow so 3/4 side views NEVER catch shiny reddish glints inside the mouth!
+            lip_up = np.array([0.275, 0.125, 0.105], np.float32)
+            mucosa_dark = np.array([0.042, 0.014, 0.013], np.float32)
+            teeth = np.array([0.295, 0.255, 0.205], np.float32)
+            palate = np.array([0.002, 0.0008, 0.0008], np.float32)
+            t_r1 = np.clip(xs / 0.20, 0.0, 1.0)[None, :, None]
+            t_deep = np.clip((xs - 0.16) / 0.26, 0.0, 1.0)[None, :, None]
+            up_col = lip_up * (1.0 - t_r1) + mucosa_dark * t_r1
+            up_col = up_col * (1.0 - t_deep) + palate * t_deep
+            # Subtle recessed shaded upper teeth edge ONLY right around d=0.38 (natural, never bright white!)
+            w_tooth = np.exp(-(((xs - 0.38) / 0.075) ** 2))[None, :, None]
+            up_col = up_col * (1.0 - 0.80 * w_tooth) + teeth * (0.80 * w_tooth)
             px[y_mid:y_up1, x0:x1, :3] = up_col
             px[y_mid:y_up1, x0:x1, 3] = 1.0
-            lip_lo = np.array([0.115, 0.035, 0.028], np.float32)
-            floor = np.array([0.028, 0.009, 0.009], np.float32)
-            t_lo = np.clip((xs - 0.12) / 0.45, 0.0, 1.0)[None, :, None]
-            px[y_lo0:y_mid, x0:x1, :3] = lip_lo * (1.0 - t_lo) + floor * t_lo
+
+            lip_lo = np.array([0.300, 0.138, 0.116], np.float32)
+            floor = np.array([0.002, 0.0008, 0.0008], np.float32)
+            t_lo_r1 = np.clip(xs / 0.19, 0.0, 1.0)[None, :, None]
+            t_lo = np.clip((xs - 0.14) / 0.22, 0.0, 1.0)[None, :, None]
+            lo_col = lip_lo * (1.0 - t_lo_r1) + mucosa_dark * t_lo_r1
+            lo_col = lo_col * (1.0 - t_lo) + floor * t_lo
+            px[y_lo0:y_mid, x0:x1, :3] = lo_col
             px[y_lo0:y_mid, x0:x1, 3] = 1.0
         elif mode == "r":
-            w_tooth = np.exp(-(((xs - 0.30) / 0.13) ** 2))[None, :, None]
-            t = np.clip((xs - 0.12) / 0.42, 0.0, 1.0)[None, :, None]
-            r_up = (0.44 * (1.0 - t) + 0.94 * t) * (1.0 - w_tooth) + 0.36 * w_tooth
-            px[y_mid:y_up1, x0:x1, :3] = r_up
+            # Deep oral cavity uses AO=0.02 and Roughness=0.99 to kill cabin light & specular reflection inside the hole!
+            w_tooth = np.exp(-(((xs - 0.38) / 0.075) ** 2))[None, :]
+            t_ao = np.clip((xs - 0.04) / 0.24, 0.0, 1.0)[None, :]
+            t_rg = np.clip((xs - 0.06) / 0.20, 0.0, 1.0)[None, :]
+            ao_up = (0.72 * (1.0 - t_ao) + 0.02 * t_ao) * (1.0 - 0.62 * w_tooth) + 0.42 * (0.62 * w_tooth)
+            r_up = (0.44 * (1.0 - t_rg) + 0.99 * t_rg) * (1.0 - w_tooth) + 0.40 * w_tooth
+            px[y_mid:y_up1, x0:x1, 0] = ao_up
+            px[y_mid:y_up1, x0:x1, 1] = r_up
+            px[y_mid:y_up1, x0:x1, 2] = 0.0
             px[y_mid:y_up1, x0:x1, 3] = 1.0
-            px[y_lo0:y_mid, x0:x1, :3] = 0.44 * (1.0 - t) + 0.92 * t
+
+            ao_lo = 0.72 * (1.0 - t_ao) + 0.02 * t_ao
+            r_lo = 0.46 * (1.0 - t_rg) + 0.99 * t_rg
+            px[y_lo0:y_mid, x0:x1, 0] = ao_lo
+            px[y_lo0:y_mid, x0:x1, 1] = r_lo
+            px[y_lo0:y_mid, x0:x1, 2] = 0.0
             px[y_lo0:y_mid, x0:x1, 3] = 1.0
         else:
             px[y_lo0:y_up1, x0:x1, 0] = 0.5
@@ -2062,28 +2115,6 @@ def _paint_oral_cavity_uv(L, inner_mouth):
 
 
 LIB = ROOT / "art-source/library"
-# Genuine photo-scanned human cheek pores, real beard stubble, and fine pressed cotton poplin!
-DETAIL_SOURCES = {
-    "skin_pore": ("scans/taxi_driver_head.glb", 1740, 1540, 380, 18.0),
-    "skin_stub": ("scans/taxi_driver_head.glb", 960, 620, 380, 16.0),
-    "hand": ("scans/taxi_driver_hand.glb", 1200, 920, 440, 22.0),
-    "wool": ("scans/taxi_driver_flatcap.glb", 1880, 920, 280, 34.0),
-    "poplin": ("materials/rough_linen/rough_linen_BC.jpg", None, None, None, 38.0),
-    "drill": ("materials/rough_linen/rough_linen_BC.jpg", None, None, None, 14.0),
-    "leather": ("materials/brown_leather/brown_leather_BC.jpg", None, None, None, 4.5),
-}
-DETAIL_OF = {SKIN: "skin_pore", HANDS: "hand", CAP: "wool", VEST: "poplin", SHIRT: "poplin", TROUSERS: "drill",
-             BELT: "leather", BOOTS: "leather"}
-DETAIL_GAIN = {
-    "skin_pore": 0.58,
-    "skin_stub": 0.72,
-    "hand": 0.48,
-    "wool": 0.70,
-    "poplin": 0.28,
-    "drill": 0.45,
-    "leather": 0.85,
-}
-DETAIL_BUMP = {SKIN: 0.26, HANDS: 0.20, CAP: 0.20, VEST: 0.12, SHIRT: 0.12, TROUSERS: 0.14, BELT: 0.24, BOOTS: 0.24}
 
 
 def _source_pixels(rel):
@@ -2116,9 +2147,14 @@ def _source_pixels(rel):
 
 
 def _box_blur(a, r):
+    if r <= 0:
+        return a.copy()
     out = a
     for axis in (0, 1):
-        pad = np.concatenate([np.flip(out.take(range(r), axis), axis), out, np.flip(out.take(range(out.shape[axis] - r, out.shape[axis]), axis), axis)], axis)
+        pad = np.concatenate(
+            [np.flip(out.take(range(r), axis), axis), out, np.flip(out.take(range(out.shape[axis] - r, out.shape[axis]), axis), axis)],
+            axis,
+        )
         c = np.cumsum(pad, axis, dtype=np.float64)
         c = np.concatenate([np.zeros_like(c.take([0], axis)), c], axis)
         hi = c.take(range(2 * r + 1, c.shape[axis]), axis)
@@ -2127,9 +2163,19 @@ def _box_blur(a, r):
     return out
 
 
-def detail_images():
+def _load_photo_patches():
+    """Load real high-frequency photographic micro-detail patches from art-source/library
+    (cheek pores, beard stubble, cotton poplin weave, wool tweed fibers, pebbled full-grain leather),
+    high-pass normalized to zero-mean [-1..1] height / luminance deviation."""
+    specs = {
+        "skin_pore": ("scans/taxi_driver_head.glb", 1740, 1540, 380),
+        "skin_stub": ("scans/taxi_driver_head.glb", 960, 620, 380),
+        "wool": ("scans/taxi_driver_flatcap.glb", 1880, 920, 384),
+        "poplin": ("materials/rough_linen/rough_linen_BC.jpg", None, None, None),
+        "leather": ("materials/brown_leather/brown_leather_BC.jpg", None, None, None),
+    }
     cache, out = {}, {}
-    for key, (rel, x0, y0, size, scale) in DETAIL_SOURCES.items():
+    for key, (rel, x0, y0, size) in specs.items():
         if rel not in cache:
             cache[rel] = _source_pixels(rel)
         px = cache[rel]
@@ -2138,25 +2184,1219 @@ def detail_images():
         if px.shape[0] > 1024:
             step = px.shape[0] // 1024
             px = px[::step, ::step]
-        base = _box_blur(px, max(4, px.shape[0] // 10))
-        ratio = px / np.maximum(base, 1e-3)
-        lum = ratio.mean(-1, keepdims=True)
-        g = DETAIL_GAIN[key]
-        det = np.clip(1.0 + g * (lum - 1.0), 0.78, 1.22) * np.clip(ratio / np.maximum(lum, 1e-3), 0.92, 1.08) ** 0.4
-        hgt, wid = det.shape[:2]
-        name = f"_taxi_detail_{key}"
-        img = bpy.data.images.get(name)
-        if img is not None:
-            bpy.data.images.remove(img)
-        img = bpy.data.images.new(name, wid, hgt, alpha=False, float_buffer=True)
-        img.colorspace_settings.name = "Non-Color"
-        img.pixels.foreach_set(np.concatenate([det[::-1], np.ones((hgt, wid, 1), np.float32)], -1).ravel())
-        out[key] = (img, scale)
+        lum = (px[..., 0] * 0.299 + px[..., 1] * 0.587 + px[..., 2] * 0.114).astype(np.float32)
+        base = _box_blur(lum, max(6, lum.shape[0] // 14))
+        hp = (lum / np.maximum(base, 1e-3)) - 1.0
+        # Standardize contrast gently around 0 so every patch has predictable metric gain
+        std = float(np.std(hp)) + 1e-5
+        out[key] = np.clip(hp / (std * 2.4), -1.0, 1.0).astype(np.float32)
     return out
 
 
+def _vnoise3(p, scale, seed=0):
+    """Fast vectorized float32 3-D value noise in [0, 1] over (N, 3) points."""
+    q = (p / float(scale)).astype(np.float32)
+    i = np.floor(q).astype(np.int32)
+    f = q - i
+    f = f * f * (3.0 - 2.0 * f)
+    ix, iy, iz = i[:, 0].astype(np.int64), i[:, 1].astype(np.int64), i[:, 2].astype(np.int64)
+    fx, fy, fz = f[:, 0], f[:, 1], f[:, 2]
+    s_hash = np.int64(seed * 2654435761)
+
+    def h(dx, dy, dz):
+        n = (ix + dx) * 73856093 ^ (iy + dy) * 19349663 ^ (iz + dz) * 83492791 ^ s_hash
+        n = (n ^ (n >> 13)) * 1274126177
+        return (((n ^ (n >> 16)) & 0xFFFF).astype(np.float32)) * (1.0 / 65535.0)
+
+    c00 = h(0, 0, 0) * (1.0 - fx) + h(1, 0, 0) * fx
+    c10 = h(0, 1, 0) * (1.0 - fx) + h(1, 1, 0) * fx
+    c01 = h(0, 0, 1) * (1.0 - fx) + h(1, 0, 1) * fx
+    c11 = h(0, 1, 1) * (1.0 - fx) + h(1, 1, 1) * fx
+    c0 = c00 * (1.0 - fy) + c10 * fy
+    c1 = c01 * (1.0 - fy) + c11 * fy
+    return (c0 * (1.0 - fz) + c1 * fz).astype(np.float32)
+
+
+def _fbm3(p, scale, octaves=3, seed=0):
+    val = np.zeros(len(p), np.float32)
+    amp, tot = 1.0, 0.0
+    sc = float(scale)
+    for k in range(octaves):
+        val += amp * _vnoise3(p, sc, seed + k * 37)
+        tot += amp
+        amp *= 0.5
+        sc *= 0.5
+    return val / tot
+
+
+def _worley3(p, scale, seed=0):
+    """Fast 3-D Worley cellular distance (F1 in ~[0..1]) over 2x2x2 nearest lattice cells — ideal
+    for true organic skin pores and beard follicle pits at 2K pixel resolution."""
+    q = (p / float(scale)).astype(np.float32)
+    base = np.floor(q - 0.5).astype(np.int64)
+    frac = q - base.astype(np.float32)
+    best = np.full(len(p), 9.0, np.float32)
+    s0 = np.int64(seed * 2654435761)
+    bx, by, bz = base[:, 0], base[:, 1], base[:, 2]
+    fx, fy, fz = frac[:, 0], frac[:, 1], frac[:, 2]
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                cx, cy, cz = bx + dx, by + dy, bz + dz
+                h0 = cx * 73856093 ^ cy * 19349663 ^ cz * 83492791 ^ s0
+                h1 = (h0 ^ (h0 >> 13)) * 1274126177
+                h2 = ((h1 ^ (h1 >> 16)) * 2246822519)
+                jx = ((h1 & 0x3FF).astype(np.float32) / 1023.0) * 0.76 + 0.12 + dx
+                jy = (((h1 >> 10) & 0x3FF).astype(np.float32) / 1023.0) * 0.76 + 0.12 + dy
+                jz = ((h2 & 0x3FF).astype(np.float32) / 1023.0) * 0.76 + 0.12 + dz
+                d2 = (fx - jx) ** 2 + (fy - jy) ** 2 + (fz - jz) ** 2
+                best = np.minimum(best, d2)
+    return np.sqrt(best)
+
+
+def _triplanar_gray(tex, p, n3, freq):
+    """Seamless mirrored-tile triplanar sampling of a 2D grayscale patch `tex` at world frequency `freq` (tiles/m)."""
+    th, tw = tex.shape[:2]
+    w = np.abs(n3).astype(np.float32) ** 3.5
+    w /= np.maximum(w.sum(1, keepdims=True), 1e-6)
+
+    def sample_plane(u_c, v_c):
+        # Mirrored wrap removes any seam across non-tileable photo crops!
+        u_m = np.abs((u_c * freq + 100.0) % 2.0 - 1.0) * (tw - 1.001)
+        v_m = np.abs((v_c * freq + 100.0) % 2.0 - 1.0) * (th - 1.001)
+        x0 = u_m.astype(np.int32)
+        y0 = v_m.astype(np.int32)
+        x1 = np.minimum(x0 + 1, tw - 1)
+        y1 = np.minimum(y0 + 1, th - 1)
+        fx = u_m - x0
+        fy = v_m - y0
+        return (
+            tex[y0, x0] * (1.0 - fx) * (1.0 - fy)
+            + tex[y0, x1] * fx * (1.0 - fy)
+            + tex[y1, x0] * (1.0 - fx) * fy
+            + tex[y1, x1] * fx * fy
+        )
+
+    return (
+        w[:, 0] * sample_plane(p[:, 1], p[:, 2])
+        + w[:, 1] * sample_plane(p[:, 0], p[:, 2])
+        + w[:, 2] * sample_plane(p[:, 0], p[:, 1])
+    ).astype(np.float32)
+
+
+def _resize_bilinear(arr, out_h, out_w):
+    """Fast bilinear resize of 2D or 3D float32 numpy image."""
+    in_h, in_w = arr.shape[:2]
+    if in_h == out_h and in_w == out_w:
+        return arr.copy()
+    ys = np.linspace(0.0, in_h - 1.0001, out_h, dtype=np.float32)
+    xs = np.linspace(0.0, in_w - 1.0001, out_w, dtype=np.float32)
+    y0 = ys.astype(np.int32)
+    x0 = xs.astype(np.int32)
+    y1 = np.minimum(y0 + 1, in_h - 1)
+    x1 = np.minimum(x0 + 1, in_w - 1)
+    fy = (ys - y0)[:, None]
+    fx = (xs - x0)[None, :]
+    if arr.ndim == 3:
+        fy = fy[..., None]
+        fx = fx[..., None]
+    return (
+        arr[y0[:, None], x0[None, :]] * (1.0 - fx) * (1.0 - fy)
+        + arr[y0[:, None], x1[None, :]] * fx * (1.0 - fy)
+        + arr[y1[:, None], x0[None, :]] * (1.0 - fx) * fy
+        + arr[y1[:, None], x1[None, :]] * fx * fy
+    ).astype(np.float32)
+
+
+def _dilate_and_pad(arr, valid, rounds=18, fallback=None):
+    """Dilate valid island texels outward to prevent seam bleeding, then fill far-background texels
+    with a clean uniform fallback (median valid color or neutral normal/ORM) so mipmaps never bleed
+    black or zero-roughness and KTX2 compresses cleanly."""
+    h, w = valid.shape
+    out = arr.astype(np.float32).copy()
+    done = valid.copy()
+    if fallback is None:
+        if done.any():
+            fallback = np.median(out[done], axis=0).astype(np.float32)
+        else:
+            fallback = np.zeros(out.shape[-1], np.float32)
+    else:
+        fallback = np.asarray(fallback, np.float32)
+    for _ in range(rounds):
+        if done.all():
+            break
+        acc = np.zeros_like(out)
+        cnt = np.zeros((h, w), np.float32)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, -1), (1, -1), (-1, 1)):
+            sh = np.roll(np.roll(done, dy, 0), dx, 1)
+            acc += np.roll(np.roll(out, dy, 0), dx, 1) * sh[..., None]
+            cnt += sh
+        grow = (~done) & (cnt > 0)
+        if not grow.any():
+            break
+        out[grow] = acc[grow] / cnt[grow, None]
+        done |= grow
+    if not done.all():
+        out[~done] = fallback
+    return out
+
+
+def _height_to_rnm_normal(n_geo_rgb, pos_grid, valid, h_meters):
+    """Convert a 2D metric heightfield `h_meters` (metres) on the UV grid into a rotation-invariant
+    tangent-space normal map using local metric step sizes `(||dP/dx||, ||dP/dy||)` and combine it
+    with the baked sculpt normal `n_geo_rgb` via Reoriented Normal Mapping (RNM)."""
+    h, w = valid.shape
+    # Neighbor validity masks prevent huge finite-difference spikes across UV island seams!
+    v_xp = np.roll(valid, -1, 1) & valid
+    v_xm = np.roll(valid, 1, 1) & valid
+    v_yp = np.roll(valid, -1, 0) & valid
+    v_ym = np.roll(valid, 1, 0) & valid
+
+    dp_xp = np.linalg.norm(np.roll(pos_grid, -1, 1) - pos_grid, axis=-1)
+    dp_xm = np.linalg.norm(pos_grid - np.roll(pos_grid, 1, 1), axis=-1)
+    dp_yp = np.linalg.norm(np.roll(pos_grid, -1, 0) - pos_grid, axis=-1)
+    dp_ym = np.linalg.norm(pos_grid - np.roll(pos_grid, 1, 0), axis=-1)
+
+    dh_xp = np.where(v_xp, np.roll(h_meters, -1, 1) - h_meters, 0.0)
+    dh_xm = np.where(v_xm, h_meters - np.roll(h_meters, 1, 1), 0.0)
+    dh_yp = np.where(v_yp, np.roll(h_meters, -1, 0) - h_meters, 0.0)
+    dh_ym = np.where(v_ym, h_meters - np.roll(h_meters, 1, 0), 0.0)
+
+    # Metric slopes (rad) averaged cleanly across valid left/right and bottom/top neighbors
+    sx_p = np.where(v_xp, dh_xp / np.maximum(dp_xp, 1.2e-4), 0.0)
+    sx_m = np.where(v_xm, dh_xm / np.maximum(dp_xm, 1.2e-4), 0.0)
+    wx = v_xp.astype(np.float32) + v_xm.astype(np.float32)
+    dh_du = np.where(wx > 0, (sx_p + sx_m) / np.maximum(wx, 1.0), 0.0)
+
+    sy_p = np.where(v_yp, dh_yp / np.maximum(dp_yp, 1.2e-4), 0.0)
+    sy_m = np.where(v_ym, dh_ym / np.maximum(dp_ym, 1.2e-4), 0.0)
+    wy = v_yp.astype(np.float32) + v_ym.astype(np.float32)
+    dh_dv = np.where(wy > 0, (sy_p + sy_m) / np.maximum(wy, 1.0), 0.0)
+
+    # Clamp extreme single-texel spikes near steep UV stretch while preserving crisp pores/stitches
+    nx = np.clip(-dh_du, -1.6, 1.6)
+    ny = np.clip(-dh_dv, -1.6, 1.6)
+    det_n = np.stack([nx, ny, np.ones((h, w), np.float32)], -1)
+    det_n /= np.maximum(np.linalg.norm(det_n, axis=-1, keepdims=True), 1e-6)
+
+    # Reoriented Normal Mapping (RNM) combining baked sculpt normal + metric micro-detail normal
+    ng = n_geo_rgb.astype(np.float32) * 2.0 - 1.0
+    ng[..., 2] = np.maximum(ng[..., 2], 0.15)
+    ng /= np.maximum(np.linalg.norm(ng, axis=-1, keepdims=True), 1e-6)
+    t = ng.copy()
+    t[..., 2] += 1.0
+    u = det_n.copy()
+    u[..., 0] = -u[..., 0]
+    u[..., 1] = -u[..., 1]
+    dot_tu = (t * u).sum(-1, keepdims=True)
+    rnm = t * dot_tu - u * t[..., 2:3]
+    rnm /= np.maximum(np.linalg.norm(rnm, axis=-1, keepdims=True), 1e-6)
+    return np.clip(rnm * 0.5 + 0.5, 0.0, 1.0).astype(np.float32)
+
+
+def _dist_seg_2d(px, py, ax, ay, bx, by):
+    """Per-point 2D distance and arc parameter `t in [0, 1]` to segment `(a -> b)`."""
+    abx, aby = bx - ax, by - ay
+    ab2 = abx * abx + aby * aby + 1e-12
+    t = np.clip(((px - ax) * abx + (py - ay) * aby) / ab2, 0.0, 1.0)
+    dx = px - (ax + t * abx)
+    dy = py - (ay + t * aby)
+    return np.hypot(dx, dy), t
+
+
+def _sstep_f(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
+    return (t * t * (3.0 - 2.0 * t)).astype(np.float32)
+
+
+def _mix3(col, target, amt):
+    a = np.clip(amt, 0.0, 1.0)[..., None]
+    return col * (1.0 - a) + np.asarray(target, np.float32) * a
+
+
+def _synth_skin_atlas(pos_grid, wn_grid, n_geo, ao_grid, valid, patches):
+    """Synthesize living 2048x2048 middle-aged Khmer male human skin (BC sRGB, N tangent, ORM R=AO/G=Rough/B=0):
+    3-zone facial color theory, sun-weathering, subtle freckles/moles, multi-scale anatomical pores &
+    age wrinkles, pixel-sharp eyes (veined warm sclera, radial chestnut iris, dark limbal ring, pupil,
+    caruncle, wet tear-line, lashes, supratarsal fold), natural muted vermilion lips with vertical
+    micro-creases, feathered individual-hair eyebrows/hairline/sideburns/forehead bangs under cap visor,
+    2-day peppered beard stubble, Cycles raytraced crevice AO, and anatomically varied roughness."""
+    h, w = valid.shape
+    m = marks()
+    idx = np.where(valid)
+    P = pos_grid[idx].astype(np.float32)
+    N3 = wn_grid[idx].astype(np.float32)
+    ao_f = np.clip(ao_grid[idx][..., 0], 0.0, 1.0).astype(np.float32)
+    ao_b = np.clip(ao_grid[idx][..., 1], 0.0, 1.0).astype(np.float32)
+    protr = (ao_grid[idx][..., 2] - 0.5).astype(np.float32)  # >0 convex ridge, <0 cavity
+
+    n = len(P)
+    hc = m["hc"].astype(np.float32)
+    f_v = m["f"].astype(np.float32)
+    lat_v = m["lat"].astype(np.float32)
+    rel = P - hc
+    u = rel @ f_v
+    v = rel @ lat_v
+    z = P[:, 2]
+
+    # Multi-scale 3D noise + photographic cheek pores & beard stubble
+    n_broad = _fbm3(P, 0.052, 2, seed=11)
+    n_mid = _fbm3(P, 0.014, 2, seed=29)
+    n_fine = _vnoise3(P, 0.0032, seed=53)
+    n_micro = _vnoise3(P, 0.0009, seed=79)
+    photo_pore = _triplanar_gray(patches["skin_pore"], P, N3, 28.0)
+    photo_stub = _triplanar_gray(patches["skin_stub"], P, N3, 22.0)
+
+    # 3D Worley cellular pits for genuine organic pores (coarse T-zone ~0.55mm + fine cheeks ~0.32mm)
+    w_pore_c = _worley3(P, 0.00085, seed=101)
+    w_pore_f = _worley3(P, 0.00048, seed=131)
+    pore_pit_c = _sstep_f(0.36, 0.04, w_pore_c)
+    pore_pit_f = _sstep_f(0.34, 0.04, w_pore_f)
+
+    # ---- 1. Rich warm golden-olive Khmer dermis base + 3-zone facial color theory
+    col = np.tile(np.array(PALETTE[SKIN], np.float32), (n, 1))
+    # Subtle natural dermal melanin/hemoglobin mottling (never muddy blotches, never flat plastic)
+    col *= (0.978 + 0.036 * n_broad + 0.018 * n_mid + 0.010 * n_fine)[:, None]
+    mottle_warm = np.clip((n_mid - 0.52) * 2.2, 0.0, 1.0)
+    mottle_cool = np.clip((0.46 - n_mid) * 2.0, 0.0, 1.0)
+    col = _mix3(col, (0.410, 0.264, 0.178), 0.14 * mottle_warm)
+    col = _mix3(col, (0.515, 0.358, 0.244), 0.09 * mottle_cool)
+
+    def blob(centre, rx, ry=None, rz=None):
+        c = np.asarray(centre, np.float32)
+        d = P - c
+        if ry is None:
+            return np.exp(-(np.sum(d * d, axis=1) / (rx * rx))).astype(np.float32)
+        du_b = d @ f_v
+        dv_b = d @ lat_v
+        dz_b = d[:, 2]
+        return np.exp(-((dv_b / rx) ** 2 + (dz_b / ry) ** 2 + (du_b / rz) ** 2)).astype(np.float32)
+
+    # Upper third (forehead & temples): slightly golden sun-weathered ochre + warm brow tanning
+    fore_w = _sstep_f(1.076, 1.106, z) * _sstep_f(0.015, 0.055, u)
+    col = _mix3(col, (0.495, 0.344, 0.228), 0.24 * fore_w)
+    # Subtle soft sun-bronzing on exposed sides/front of neck
+    neck_sun = _sstep_f(1.005, 0.968, z) * _sstep_f(-0.035, 0.035, u)
+    col = _mix3(col, (0.412, 0.268, 0.180), 0.20 * neck_sun)
+
+    # Middle third: living vascular/hemoglobin warmth on cheekbones, nose tip/bridge, alar wings, ears, chin
+    nose_c = m["nose_tip"].astype(np.float32)
+    chin_c = m["chin"].astype(np.float32)
+    red_w = 0.22 * blob(nose_c, 0.017) + 0.11 * blob(nose_c + np.array([0, 0, 0.014], np.float32) - f_v * 0.008, 0.014)
+    red_w += 0.10 * blob(chin_c, 0.015)
+    for s in ("r", "l"):
+        eye_c = m[f"eye_{s}"].astype(np.float32)
+        cheek_c = eye_c - np.array([0.0, 0.0, 0.025], np.float32) - f_v * 0.006 + lat_v * (0.007 if s == "l" else -0.007)
+        red_w += 0.17 * blob(cheek_c, 0.028) + 0.22 * blob(m[f"ear_{s}"], 0.024)
+    col = _mix3(col, (0.555, 0.278, 0.192), np.clip(red_w, 0.0, 0.34))
+
+    # Cooler muted under-eye orbital hollows & tear troughs (tired night-driver depth!)
+    for s in ("r", "l"):
+        eye_c = m[f"eye_{s}"].astype(np.float32)
+        side_sgn = 1.0 if s == "l" else -1.0
+        under_c = eye_c - np.array([0.0, 0.0, 0.0085], np.float32) - lat_v * (0.002 * side_sgn)
+        orb_w = blob(under_c, 0.013, 0.0065, 0.016)
+        col = _mix3(col, (0.268, 0.176, 0.146), 0.34 * orb_w)
+        # Subtle inner eye socket shadow (medial canthus hollow)
+        inner_c = eye_c - lat_v * (0.010 * side_sgn) + np.array([0.0, 0.0, 0.002], np.float32)
+        col = _mix3(col, (0.260, 0.168, 0.132), 0.26 * blob(inner_c, 0.0085))
+
+    # Subtle natural sun-spots / micro-freckles across nose bridge & cheekbones + 3 tiny natural Khmer moles
+    freck_n = _vnoise3(P, 0.0018, seed=197) * _vnoise3(P, 0.0046, seed=211)
+    freck_zone = _sstep_f(1.015, 1.045, z) * _sstep_f(1.105, 1.078, z) * _sstep_f(0.032, 0.064, u)
+    freck = _sstep_f(0.50, 0.70, freck_n) * freck_zone
+    col = _mix3(col, (0.310, 0.192, 0.128), 0.17 * freck)
+    # 3 subtle natural dark-brown facial/neck moles (~1.2-1.6 mm)
+    moles = (
+        blob(m["eye_r"] - np.array([0, 0, 0.029], np.float32) - lat_v * 0.009 - f_v * 0.008, 0.0013) * 0.62
+        + blob(m["mouth_l"] + lat_v * 0.013 + np.array([0, 0, 0.004], np.float32) - f_v * 0.006, 0.0010) * 0.48
+        + blob(m["chin"] - lat_v * 0.026 - np.array([0, 0, 0.012], np.float32) - f_v * 0.018, 0.0014) * 0.52
+    )
+    col = _mix3(col, (0.155, 0.095, 0.068), np.clip(moles, 0.0, 0.65))
+
+    # ---- 2. Anatomically zoned pores, age wrinkles & expression creases (albedo + heightfield meters!)
+    height = np.zeros(n, np.float32)
+    # Zone masks for pores (strongest on nose/T-zone/inner cheeks, fine on outer cheeks/jaw, cross-grain on neck)
+    eye_clear = np.ones(n, np.float32)
+    for s in ("r", "l"):
+        ec = m[f"eye_{s}"].astype(np.float32)
+        eye_clear *= _sstep_f(0.010, 0.017, np.hypot((P - ec) @ lat_v, (P[:, 2] - ec[2]) * 1.45))
+    mouth_clear = _sstep_f(0.009, 0.018, np.hypot(((P - m["mouth_c"]) @ lat_v) * 0.55, P[:, 2] - m["mouth_c"][2]))
+
+    tzone_pore = _sstep_f(0.042, 0.072, u) * _sstep_f(0.046, 0.016, np.abs(v)) * _sstep_f(1.015, 1.040, z)
+    cheek_pore = _sstep_f(0.010, 0.048, u) * _sstep_f(0.990, 1.025, z) * eye_clear * mouth_clear
+    neck_zone = _sstep_f(1.005, 0.975, z)
+
+    # Combine Worley cellular pores + real photo-scanned cheek pore micro-relief (metric metres!)
+    h_pore = (
+        -(0.00014 * tzone_pore + 0.00007 * cheek_pore) * pore_pit_c
+        - (0.00009 * cheek_pore + 0.00005 * neck_zone) * pore_pit_f
+        + (0.000085 * cheek_pore + 0.000060 * neck_zone) * photo_pore
+    )
+    # Fine diamond cross-hatch Langer skin grain on neck & outer cheeks
+    diag1 = np.sin((v * 0.8 + z * 0.6) * (2.0 * math.pi / 0.0016) + n_mid * 3.0)
+    diag2 = np.sin((v * 0.8 - z * 0.6) * (2.0 * math.pi / 0.0016) + n_fine * 3.0)
+    h_pore -= 0.000045 * (neck_zone + 0.35 * cheek_pore) * (0.5 + 0.5 * diag1 * diag2)
+    height += h_pore
+    # Subtle micro-cavity darkening inside pores (real light trapping in sebaceous pores)
+    pore_ao = (0.10 * tzone_pore * pore_pit_c + 0.05 * cheek_pore * pore_pit_f) * eye_clear
+    col *= (1.0 - pore_ao)[:, None]
+
+    # Anatomical age & expression wrinkles (indented normal grooves + warm-umber crease shadow)
+    wrinkle_d = np.zeros(n, np.float32)
+    # a) 3 organic horizontal forehead expression lines (slightly wavy & fading at temples)
+    fore_env = _sstep_f(0.048, 0.022, np.abs(v)) * _sstep_f(0.042, 0.072, u)
+    for idx_f, (z_f, amp_f, wid_f) in enumerate(((1.092, 0.90, 0.0013), (1.099, 1.00, 0.0014), (1.106, 0.72, 0.0013))):
+        z_wave = z_f + 0.0014 * np.cos(v * 68.0) + 0.0010 * (n_mid - 0.5)
+        w_line = np.exp(-(((z - z_wave) / wid_f) ** 2)) * fore_env * (0.65 + 0.35 * np.sin(v * 95.0 + idx_f * 2.1))
+        wrinkle_d = np.maximum(wrinkle_d, w_line * amp_f * 0.72)
+
+    # b) Glabella ("11" frown lines between inner eyebrows)
+    glab_z = _sstep_f(1.076, 1.083, z) * _sstep_f(1.098, 1.090, z) * _sstep_f(0.055, 0.078, u)
+    for v_gl in (-0.0046, 0.0046):
+        g_line = np.exp(-(((v - (v_gl + 0.0008 * (n_mid - 0.5))) / 0.0012) ** 2)) * glab_z
+        wrinkle_d = np.maximum(wrinkle_d, g_line * 0.85)
+
+    # c) Crow's feet (3 delicate radiating creases fanning out from each outer eye corner) + under-eye crease
+    for s in ("r", "l"):
+        ec = m[f"eye_{s}"].astype(np.float32)
+        side_sgn = 1.0 if s == "l" else -1.0
+        ev_out = ((P - ec) @ lat_v) * side_sgn
+        ez_e = z - ec[2]
+        eu_e = (P - ec) @ f_v
+        canth_x = ev_out - 0.0108
+        fan_env = _sstep_f(-0.001, 0.0025, canth_x) * _sstep_f(0.022, 0.007, canth_x) * _sstep_f(-0.018, 0.000, eu_e)
+        for ang_cf, amp_cf in ((0.30, 0.62), (0.02, 0.82), (-0.28, 0.72)):
+            dist_cf = np.abs(ez_e - np.tan(ang_cf) * canth_x + 0.0006 * (n_fine - 0.5))
+            cf_w = np.exp(-((dist_cf / 0.00105) ** 2)) * fan_env * amp_cf
+            wrinkle_d = np.maximum(wrinkle_d, cf_w * 0.78)
+        # Fine under-eye laugh crease ~6 mm below lower lash line
+        ue_z = -0.0068 + 0.0020 * ((ev_out / 0.013) ** 2)
+        ue_w = np.exp(-(((ez_e - ue_z) / 0.0011) ** 2)) * _sstep_f(0.014, 0.008, np.abs(ev_out)) * _sstep_f(-0.012, 0.002, eu_e)
+        wrinkle_d = np.maximum(wrinkle_d, ue_w * 0.58)
+
+    # d) Nasolabial folds (soft anatomical arcs from alar base past mouth corners)
+    mc = m["mouth_c"].astype(np.float32)
+    for s in ("r", "l"):
+        side_sgn = 1.0 if s == "l" else -1.0
+        v_top, z_top = float((nose_c - hc) @ lat_v) + 0.0145 * side_sgn, float(nose_c[2]) - 0.004
+        v_bot, z_bot = float((m[f"mouth_{s}"] - hc) @ lat_v) + 0.0095 * side_sgn, float(mc[2]) - 0.010
+        d_nl, t_nl = _dist_seg_2d(v, z, v_top, z_top, v_bot, z_bot)
+        # Gentle outward curve along mid-segment
+        curve_off = 0.0028 * np.sin(t_nl * math.pi)
+        nl_env = _sstep_f(0.0, 0.14, t_nl) * _sstep_f(1.0, 0.82, t_nl) * _sstep_f(0.032, 0.060, u)
+        nl_w = np.exp(-(((d_nl - curve_off * 0.25) / 0.0026) ** 2)) * nl_env
+        wrinkle_d = np.maximum(wrinkle_d, nl_w * 0.65)
+
+    # e) Horizontal neck creases ("necklace lines") wrapping around throat & side neck
+    neck_env = _sstep_f(-0.035, 0.018, u) * _sstep_f(0.070, 0.015, np.abs(v))
+    for z_nk, amp_nk in ((0.962, 0.65), (0.976, 0.78), (0.990, 0.58)):
+        z_nkw = z_nk - 0.005 * np.cos(v * 26.0) + 0.0012 * (n_mid - 0.5)
+        nk_w = np.exp(-(((z - z_nkw) / 0.0016) ** 2)) * neck_env * amp_nk
+        wrinkle_d = np.maximum(wrinkle_d, nk_w * 0.65)
+
+    height -= 0.00022 * wrinkle_d
+    col = _mix3(col, (0.290, 0.186, 0.132), 0.16 * wrinkle_d)
+
+    # Full sculpted ear pinna + posterior/superior helix + earlobe mask!
+    # Measured on sculpted mesh: u=[-0.028..+0.014], z=[1.018..1.088], |v|=[0.068..0.088] (skull |v|<=0.068).
+    # Covers 100% of BOTH ears (outer rim, upper helix, back of ear, lobe) so ZERO black hair or stubble bleeds!
+    ear_ell = (
+        ((u + 0.007) / 0.0255) ** 2
+        + ((np.abs(v) - 0.077) / 0.0205) ** 2
+        + ((z - 1.052) / 0.0325) ** 2
+    )
+    ear_protrude = (
+        _sstep_f(0.0680, 0.0725, np.abs(v))
+        * _sstep_f(-0.036, -0.027, u)
+        * _sstep_f(0.017, 0.010, u)
+        * _sstep_f(1.014, 1.022, z)
+        * _sstep_f(1.089, 1.081, z)
+    )
+    ear_m = np.maximum(
+        _sstep_f(1.24, 0.68, ear_ell) * _sstep_f(0.061, 0.068, np.abs(v)),
+        ear_protrude,
+    )
+    # Subtle warm thin-cartilage ear skin glow so ears read as living human skin, never dark/ashen
+    col = _mix3(col, (0.545, 0.305, 0.210), 0.10 * ear_m)
+    # Slightly wider ear exclusion zone for beard stubble follicles so earlobes stay 100% clean skin!
+    ear_stub_clear = 1.0 - np.maximum(
+        np.clip(ear_m * 1.15, 0.0, 1.0),
+        _sstep_f(1.38, 0.72, (
+            ((u + 0.004) / 0.026) ** 2
+            + ((np.abs(v) - 0.076) / 0.022) ** 2
+            + ((z - 1.046) / 0.036) ** 2
+        )),
+    )
+
+    # ---- 3. Submental shadow & 2-day peppered Khmer beard stubble (jaw, chin, upper lip, throat)
+    sub_amt = _sstep_f(0.935, 0.968, z) * _sstep_f(chin_c[2] + 0.006, chin_c[2] - 0.016, z) * _sstep_f(-0.02, 0.05, u)
+    col = _mix3(col, (0.310, 0.198, 0.140), 0.24 * sub_amt)
+
+    mz = float(mc[2])
+    # Organic sculpted cheek beard line curving from sideburns down toward nose/mouth corners
+    z_cheek_line = mz + 0.011 + 0.020 * _sstep_f(0.028, 0.064, np.abs(v)) - 0.004 * (n_mid - 0.5)
+    # Keep upper lip (mustache) populated while leaving a small clean rim right on the vermilion border
+    dv_m = (P - mc) @ lat_v
+    dz_m = z - mz
+    mustache_w = _sstep_f(0.026, 0.016, np.abs(dv_m)) * _sstep_f(0.0045, 0.0085, dz_m) * _sstep_f(0.0185, 0.0125, dz_m) * _sstep_f(0.045, 0.068, u)
+    jaw_w = (
+        _sstep_f(z_cheek_line + 0.006, z_cheek_line - 0.008, z)
+        * _sstep_f(chin_c[2] - 0.036, chin_c[2] - 0.008, z)
+        * _sstep_f(-0.016, 0.014, u)
+    )
+    stub_mask = np.clip(np.maximum(jaw_w, mustache_w), 0.0, 1.0) * mouth_clear * ear_stub_clear
+    # Cool blue-olive subcutaneous 5-o'clock shadow undertone
+    col = _mix3(col, (0.265, 0.195, 0.156), 0.26 * stub_mask)
+    # Crisp 2K individual beard stubble follicles (Worley ~0.58mm dots + real photo stubble + ~8% silver-grey aging hairs!)
+    w_fol = _worley3(P * np.array([1.0, 1.0, 0.72], np.float32), 0.00062, seed=313)
+    fol_dot = _sstep_f(0.32, 0.07, w_fol) * (0.55 + 0.45 * np.clip(0.5 - photo_stub, 0.0, 1.0))
+    fol_grey = _sstep_f(0.84, 0.94, _vnoise3(P, 0.0011, seed=337))
+    stub_amt = stub_mask * fol_dot
+    col = _mix3(col, (0.048, 0.038, 0.032), 0.66 * stub_amt * (1.0 - fol_grey))
+    col = _mix3(col, (0.360, 0.345, 0.325), 0.44 * stub_amt * fol_grey)
+    height += 0.000060 * stub_amt
+
+    # ---- 4. Anatomically calibrated natural satin skin roughness (never sweaty/oily on cheeks or neck!)
+    # Base cheeks/temples ~0.55-0.60, neck ~0.62-0.66, subtle nose/glabella T-zone satin ~0.36-0.44, stubble ~0.76-0.86
+    rough = np.full(n, 0.57, np.float32)
+    rough += 0.06 * _sstep_f(1.005, 0.968, z)  # drier weathered neck (~0.63)
+    # Pore & epidermal micro-roughness breaks up uniform specular glare organically
+    rough += 0.045 * (n_mid - 0.5) + 0.055 * (pore_pit_c * tzone_pore + pore_pit_f * cheek_pore) - 0.025 * photo_pore
+    # Restrained natural sebum satin on nose tip/bridge & center glabella only (~0.36-0.44, never greasy!)
+    tz_nose = blob(nose_c, 0.016) + 0.70 * blob(nose_c + np.array([0, 0, 0.017], np.float32) - f_v * 0.009, 0.013)
+    tz_fore = _sstep_f(1.078, 1.096, z) * _sstep_f(0.030, 0.010, np.abs(v)) * _sstep_f(0.054, 0.078, u)
+    tz_cheek = np.zeros(n, np.float32)
+    for s in ("r", "l"):
+        ec = m[f"eye_{s}"].astype(np.float32)
+        ck = ec - np.array([0, 0, 0.020], np.float32) - f_v * 0.005 + lat_v * (0.010 if s == "l" else -0.010)
+        tz_cheek = np.maximum(tz_cheek, blob(ck, 0.020))
+    sebum = np.clip(tz_nose * 0.85 + tz_fore * 0.55 + tz_cheek * 0.20, 0.0, 1.0)
+    rough = rough * (1.0 - 0.42 * sebum) + 0.34 * (0.42 * sebum)
+    # Stubble distinctly matte (~0.76-0.86)
+    rough = rough * (1.0 - 0.72 * stub_mask) + (0.78 + 0.08 * fol_dot) * (0.72 * stub_mask)
+
+    # ---- 5. Natural fuller muted vermilion lips with soft organic vertical micro-creases & natural satin moisture
+    t_lip = np.clip(np.abs(dv_m) / 0.0238, 0.0, 1.0)
+    # Authentic Cupid's bow dip at center upper lip!
+    cupid = 1.0 - 0.14 * np.exp(-((dv_m / 0.0042) ** 2))
+    up_h = (float(m["lip_top"][2] - mc[2]) + 0.0018) * np.sqrt(np.maximum(0.0, 1.0 - t_lip * t_lip)) ** 0.74 * cupid
+    lo_h = (float(mc[2] - m["lip_bot"][2]) + 0.0022) * np.sqrt(np.maximum(0.0, 1.0 - t_lip * t_lip)) ** 0.86
+    lipd = np.where(dz_m >= 0.0, dz_m / np.maximum(up_h, 1e-4), -dz_m / np.maximum(lo_h, 1e-4))
+    lip_front = _sstep_f(-0.016, -0.004, (P - mc) @ f_v)
+    lip_a = _sstep_f(1.22, 0.56, lipd) * _sstep_f(1.0, 0.72, t_lip) * lip_front
+    # Subtle pale vermilion border ridge right outside the upper lip Cupid's bow
+    vermilion_rim = np.exp(-(((lipd - 1.06) / 0.16) ** 2)) * (dz_m > 0.0).astype(np.float32) * _sstep_f(0.82, 0.25, t_lip) * lip_front
+    col = _mix3(col, (0.515, 0.358, 0.255), 0.16 * vermilion_rim)
+    # Fuller natural muted vermilion-rose lip tones (upper slightly deeper, lower warmer & fuller)
+    up_lip_m = lip_a * _sstep_f(-0.0005, 0.0008, dz_m)
+    lo_lip_m = lip_a * _sstep_f(0.0008, -0.0005, dz_m)
+    col = _mix3(col, (0.375, 0.198, 0.168), 0.76 * up_lip_m)
+    col = _mix3(col, (0.460, 0.248, 0.205), 0.74 * lo_lip_m)
+    # Soft irregular organic vertical lip micro-creases (two incommensurate warped frequencies, never ribbed!)
+    lip_x = dv_m + dz_m * np.sign(dv_m) * 0.26 + 0.0009 * (n_fine - 0.5)
+    lip_c1 = np.power(0.5 + 0.5 * np.sin(lip_x * (2.0 * math.pi / 0.00185) + 2.8 * n_fine), 2.2)
+    lip_c2 = np.power(0.5 + 0.5 * np.sin(lip_x * (2.0 * math.pi / 0.00112) + 4.2 * n_mid), 2.6)
+    lip_crease = (0.55 * lip_c1 + 0.45 * lip_c2) * lip_a
+    col = _mix3(col, (0.265, 0.132, 0.108), 0.18 * lip_crease)
+    height -= 0.000055 * lip_crease
+    # Soft natural lip-parting line shadow (not a harsh pure-black stripe!)
+    seam_lip = np.exp(-((dz_m / 0.00105) ** 2)) * _sstep_f(0.96, 0.60, t_lip) * lip_front
+    col = _mix3(col, (0.145, 0.062, 0.052), 0.70 * seam_lip)
+    height -= 0.00014 * seam_lip
+    # Natural satin-moist lip roughness (~0.36 inner -> 0.46 outer, never wet glossy wax!)
+    lip_r = 0.36 + 0.10 * np.clip(lipd, 0.0, 1.0) + 0.05 * lip_crease
+    rough = rough * (1.0 - lip_a) + lip_r * lip_a
+
+    # ---- 6. Feathered natural hair: cleanly behind temples, tapered sideburns & nape (100% OFF ears & forehead!)
+    # Directional hair-strand anisotropic noise (streaked vertically/backward along hair flow!)
+    hair_coord = np.stack([u * 0.45 + z * 0.20, np.abs(v) * 1.4, (z * 0.55 - u * 0.85) * 0.18], 1)
+    h_strand1 = _vnoise3(hair_coord, 0.00052, seed=401)
+    h_strand2 = _vnoise3(hair_coord, 0.00125, seed=419)
+    h_strand = 0.65 * h_strand1 + 0.35 * h_strand2
+    h_grey = _sstep_f(0.84, 0.94, _vnoise3(hair_coord, 0.0009, seed=433))
+
+    # Keep front forehead & upper outer temple corners completely clean bare skin (hair starts behind temples!)
+    u_front = np.interp(
+        z,
+        (1.044, 1.058, 1.074, 1.090, 1.108),
+        (0.018, 0.022, 0.026, 0.029, 0.031),
+    ).astype(np.float32) + 0.0024 * (h_strand - 0.5)
+    z_low = np.interp(
+        u,
+        (-0.095, -0.055, -0.025, 0.005, 0.020, 0.032, 0.045),
+        (1.012, 1.015, 1.020, 1.046, 1.056, 1.074, 1.088),
+    ).astype(np.float32) + 0.0024 * (h_strand - 0.5)
+
+    side_hair = (
+        _sstep_f(u_front + 0.0058, u_front - 0.0036, u)
+        * _sstep_f(z_low - 0.0050, z_low + 0.0045, z)
+        * (1.0 - ear_m)
+        * np.clip(_sstep_f(0.046, 0.060, np.abs(v)) + _sstep_f(-0.010, -0.032, u), 0.0, 1.0)
+    )
+    # Clean bare forehead under the cap visor (ZERO painted forehead bangs/streaks or harsh dark band!)
+    # Only a whisper-soft natural cap-brim shadow at the top sweatband; Cycles AO handles gentle overhang depth.
+    ang_deg = np.abs(np.degrees(np.arctan2(v, u)))
+    z_visor_line = np.interp(ang_deg, (0.0, 20.0, 40.0, 65.0), (1.120, 1.115, 1.108, 1.100)).astype(np.float32)
+    visor_cast = _sstep_f(z_visor_line - 0.010, z_visor_line + 0.001, z) * _sstep_f(0.035, 0.062, u)
+    col *= (1.0 - 0.05 * visor_cast)[:, None]
+
+    hair_amt = np.clip(side_hair, 0.0, 1.0)
+    # Feathered edge shows individual hairs transitioning cleanly over skin (NO solid ink helmet!)
+    hair_cov = np.clip(hair_amt * (0.64 + 0.52 * h_strand), 0.0, 1.0)
+    hair_dark = np.array([0.042, 0.034, 0.029], np.float32) * (0.78 + 0.44 * h_strand)[:, None]
+    hair_col = _mix3(hair_dark, (0.31, 0.29, 0.27), 0.52 * h_grey * _sstep_f(0.010, 0.045, u))
+    col = col * (1.0 - hair_cov[:, None]) + hair_col * hair_cov[:, None]
+    height += 0.00013 * hair_cov * (h_strand - 0.5)
+    rough = rough * (1.0 - hair_cov) + (0.86 + 0.07 * (1.0 - h_strand)) * hair_cov
+
+    # ---- 7. Feathered directional individual-hair-stroke eyebrows (ZERO smudge blobs!)
+    for s in ("r", "l"):
+        p0 = m[f"brow_{s}_in"] - m["hc"]
+        p1 = m[f"brow_{s}_out"] - m["hc"]
+        v0, z0 = float(p0 @ m["lat"]), float(m[f"brow_{s}_in"][2]) + 0.0008
+        v1, z1 = float(p1 @ m["lat"]), float(m[f"brow_{s}_out"][2]) - 0.0004
+        zm = max(z0, z1) + 0.0034
+        t_br = np.clip((v - v0) / (v1 - v0), 0.0, 1.0)
+        z_arch = (1.0 - t_br) ** 2 * z0 + 2.0 * (1.0 - t_br) * t_br * zm + (t_br ** 2) * z1
+        v_arch = v0 + t_br * (v1 - v0)
+        dv_b = v - v_arch
+        dz_b = z - z_arch
+        d_br = np.hypot(dv_b, dz_b)
+        end_fade = _sstep_f(0.0, 0.16, t_br) * _sstep_f(1.0, 0.72, t_br)
+        w_br = 0.0046 * (1.10 - 0.46 * t_br)
+        env_br = _sstep_f(w_br * 1.28, w_br * 0.18, d_br) * end_fade * _sstep_f(0.052, 0.070, u)
+        # Directional hair-flow angle rotates smoothly from upright inner head (62 deg) -> outward arch (24 deg) -> tail (-12 deg)
+        side_sgn = 1.0 if s == "l" else -1.0
+        ang_h = np.deg2rad(62.0 - 74.0 * t_br)
+        # Project local (v*side_sgn, z) onto along-hair (sa) and cross-hair (sc) coordinates
+        vs_loc = (v - v0) * side_sgn
+        zs_loc = z - z0
+        along = vs_loc * np.cos(ang_h) + zs_loc * np.sin(ang_h)
+        cross = -vs_loc * np.sin(ang_h) + zs_loc * np.cos(ang_h)
+        br_coord = np.stack([cross * 1.0, along * 0.15, u * 0.25], 1)
+        br_hair = _vnoise3(br_coord, 0.00030, seed=503 + (0 if s == "r" else 17))
+        br_hair2 = _vnoise3(br_coord, 0.00062, seed=521 + (0 if s == "r" else 17))
+        # Individual razor-fine hair strokes with natural skin showing softly through feathered borders
+        stroke = _sstep_f(0.34, 0.72, 0.65 * br_hair + 0.35 * br_hair2)
+        br_soft_under = env_br * 0.36  # subtle root shadow beneath brow hairs
+        br_cov = np.clip(env_br * (0.28 + 0.85 * stroke), 0.0, 0.94)
+        br_grey = _sstep_f(0.88, 0.96, br_hair2)
+        col = _mix3(col, (0.210, 0.140, 0.102), br_soft_under)
+        col = _mix3(col, (0.042, 0.031, 0.024), br_cov * (1.0 - 0.45 * br_grey))
+        col = _mix3(col, (0.290, 0.270, 0.250), br_cov * 0.45 * br_grey)
+        height += 0.00010 * br_cov * stroke
+        rough = rough * (1.0 - br_cov) + (0.76 + 0.08 * stroke) * br_cov
+
+    # ---- 8. Lifelike 2048px pixel-sharp living Khmer eyes (zero polygon sawtooth!)
+    for s in ("r", "l"):
+        e = m[f"eye_{s}"].astype(np.float32) + lat_v * (0.0005 if s == "r" else -0.0005)
+        side_sgn = 1.0 if s == "l" else -1.0
+        ev = (P - e) @ lat_v
+        ev_out = ev * side_sgn  # >0 toward outer temple canthus, <0 toward inner nose tear duct
+        ez = z - e[2]
+        eu = (P - e) @ f_v
+        # Authentic asymmetric almond palpebral opening (slight upward outer cant, upper arch peaks slightly medially)
+        x_norm = np.clip(ev_out / 0.0110, -1.0, 1.0)
+        cant = 0.00045 * x_norm
+        arch_base = np.sqrt(np.maximum(0.0, 1.0 - x_norm * x_norm))
+        z_up = 0.00465 * np.power(arch_base, 0.78) + cant
+        z_lo = -0.00385 * np.power(arch_base, 0.88) + cant
+        # Normalized signed distance inside eye aperture (< 1.0 inside eyeball, > 1.0 on eyelids)
+        open_h = np.where(ez >= cant, np.maximum(z_up - cant, 1e-5), np.maximum(cant - z_lo, 1e-5))
+        ap_d = np.where(np.abs(ev_out) < 0.0110, np.abs(ez - cant) / open_h, 2.0)
+        eye_depth = _sstep_f(-0.014, -0.010, eu) * _sstep_f(0.0065, 0.0035, eu)
+        ball_w = _sstep_f(1.03, 0.88, ap_d) * _sstep_f(0.0112, 0.0102, np.abs(ev_out)) * eye_depth
+
+        # Iris slightly tucked under upper eyelid (real calm human gaze, never startled doll eyes!)
+        ez_i = ez - 0.00045
+        ev_i = ev_out - 0.00025
+        r_i = np.hypot(ev_i, ez_i)
+        ang_i = np.arctan2(ez_i, ev_i)
+
+        # Warm natural subdued sclera (never stark bright white in dim night lighting!) + stronger upper-lid shadow
+        sclera = np.tile(np.array([0.615, 0.562, 0.505], np.float32), (n, 1))
+        # Subtle delicate reddish scleral micro-veins creeping inward from inner & outer corners
+        vein_w = _sstep_f(0.0045, 0.0094, np.abs(ev_out))
+        vein_p = np.sin(ez * 1150.0 + np.sin(ev_out * 420.0 + (0.0 if s == "r" else 2.0)) * 2.4 + n_fine * 5.0)
+        veins = np.power(np.clip(1.0 - np.abs(vein_p), 0.0, 1.0), 6.0) * vein_w * 0.50
+        sclera = _mix3(sclera, (0.50, 0.23, 0.19), veins)
+        # Soft warm-pink vascular corner shading + organic spherical edge falloff + medial pink caruncle
+        corner_r = _sstep_f(0.0052, 0.0105, np.abs(ev_out))
+        sclera = _mix3(sclera, (0.43, 0.26, 0.22), 0.58 * corner_r)
+        caruncle = _sstep_f(-0.0072, -0.0094, ev_out) * _sstep_f(0.0030, 0.0010, np.abs(ez - cant))
+        sclera = _mix3(sclera, (0.44, 0.21, 0.19), 0.80 * caruncle)
+        # Natural deep upper-eyelid cast shadow across top ~45% of eyeball + gentle lower lid rim ambient shadow
+        lid_shad = (0.38 + 0.62 * _sstep_f(z_up, z_up - 0.0040, ez)) * (0.76 + 0.24 * _sstep_f(z_lo, z_lo + 0.0018, ez))
+        sclera *= lid_shad[:, None]
+
+        # Rich legible warm chestnut-brown Khmer iris: luminous radial amber-brown stroma fibers framed by
+        # a dark limbal ring and crisp black pupil (reads warm brown rather than flat jet-black at night!)
+        iris_w = _sstep_f(0.00580, 0.00515, r_i)
+        limbal = _sstep_f(0.00420, 0.00545, r_i)
+        fibers = (
+            0.50
+            + 0.24 * np.sin(ang_i * 34.0 + r_i * 420.0 + n_fine * 3.0)
+            + 0.16 * np.sin(ang_i * 67.0 - r_i * 260.0)
+            + 0.10 * np.cos(ang_i * 113.0 + n_micro * 4.0)
+        )
+        collarette = np.exp(-(((r_i - 0.0032) / 0.00075) ** 2))
+        iris_col = np.tile(np.array([0.145, 0.072, 0.032], np.float32), (n, 1))
+        iris_col = _mix3(iris_col, (0.335, 0.185, 0.082), np.clip(fibers * 0.72 + collarette * 0.34, 0.0, 1.0))
+        iris_col = _mix3(iris_col, (0.032, 0.018, 0.011), limbal * 0.88)
+        # Internal corneal light bounce (warm amber crescent on lower half of iris) + upper lid shadow
+        iris_bounce = (0.68 + 0.48 * _sstep_f(0.0022, -0.0026, ez_i)) * (0.52 + 0.48 * _sstep_f(z_up, z_up - 0.0032, ez))
+        iris_col *= iris_bounce[:, None]
+        # Deep black night pupil with smooth anti-aliased edge
+        pupil_w = _sstep_f(0.00235, 0.00195, r_i)
+        eye_rgb = _mix3(sclera, iris_col, iris_w)
+        eye_rgb = _mix3(eye_rgb, (0.008, 0.007, 0.007), pupil_w)
+
+        col = col * (1.0 - ball_w[:, None]) + eye_rgb * ball_w[:, None]
+        # Zero pores on eyeball! Smooth moist cornea (R=0.06 iris/pupil, 0.08 sclera, 0.17 caruncle)
+        height = height * (1.0 - ball_w)
+        eye_r = np.where(iris_w > 0.5, 0.06, 0.08).astype(np.float32)
+        eye_r = eye_r * (1.0 - caruncle) + 0.17 * caruncle
+        rough = rough * (1.0 - ball_w) + eye_r * ball_w
+
+        # Soft moist lower tear-line rim right along lower lid edge (R=0.18)
+        tear_w = (
+            np.exp(-(((ez - (z_lo - 0.0004)) / 0.00075) ** 2))
+            * _sstep_f(0.0108, 0.0085, np.abs(ev_out))
+            * (1.0 - ball_w)
+            * eye_depth
+        )
+        col = _mix3(col, (0.43, 0.23, 0.20), 0.42 * tear_w)
+        rough = rough * (1.0 - tear_w) + 0.18 * tear_w
+
+        # Soft, densely feathered continuous upper & lower lash line (NO discrete comb-like spike ticks!)
+        lash_grain = 0.86 + 0.14 * n_micro
+        up_lash = (
+            np.exp(-(((ez - (z_up + 0.00035)) / (0.00100 + 0.00030 * np.clip(x_norm, 0.0, 1.0))) ** 2))
+            * _sstep_f(0.0118, 0.0092, np.abs(ev_out))
+            * (1.0 - ball_w)
+            * eye_depth
+            * lash_grain
+        )
+        lo_lash = (
+            np.exp(-(((ez - (z_lo - 0.00075)) / 0.00080) ** 2))
+            * _sstep_f(0.0108, 0.0082, np.abs(ev_out))
+            * (1.0 - ball_w)
+            * eye_depth
+            * (0.42 * lash_grain)
+        )
+        col = _mix3(col, (0.065, 0.042, 0.032), np.clip(up_lash * 0.78 + lo_lash * 0.45, 0.0, 0.84))
+        rough = rough * (1.0 - 0.55 * up_lash) + 0.78 * (0.55 * up_lash)
+
+        # Crisp upper eyelid supratarsal crease fold (~3.6 mm above upper lid margin, albedo + indented normal groove!)
+        z_fold = z_up + 0.0033 + 0.0006 * np.clip(x_norm, 0.0, 1.0)
+        fold_w = (
+            np.exp(-(((ez - z_fold) / 0.00125) ** 2))
+            * _sstep_f(0.0132, 0.0092, np.abs(ev_out))
+            * eye_depth
+        )
+        col = _mix3(col, (0.225, 0.138, 0.104), 0.44 * fold_w)
+        height -= 0.00022 * fold_w
+
+    # ---- 9. Cycles raytraced crevice AO (ORM Red + subtle BC darkening ONLY in deepest cavities)
+    # Keep nostrils, eyelids & mouth corners sculptural while preventing over-dark AO crushing on ears
+    # and the forehead under the cap visor (remember runtime ambientTextureImpactOnAnalyticalLights=0.85!).
+    ao_orm = np.clip(0.58 * ao_f + 0.42 * ao_b, 0.24, 1.0)
+    # Lift ear AO floor gently so ear concha reads as soft warm skin shadow (never black!) and outer rim glows cleanly
+    ao_ear = 0.58 + 0.42 * ao_orm
+    ear_rim = ear_m * _sstep_f(0.073, 0.081, np.abs(v))
+    ao_ear = np.maximum(ao_ear, 0.74 * ear_rim)
+    ao_orm = ao_orm * (1.0 - ear_m) + ao_ear * ear_m
+    # Lift forehead AO floor gently under cap visor so forehead stays clean natural skin with soft brim shadow
+    forehead_m = _sstep_f(1.074, 1.086, z) * _sstep_f(0.022, 0.044, u)
+    ao_fore = 0.72 + 0.28 * ao_orm
+    ao_orm = ao_orm * (1.0 - forehead_m) + ao_fore * forehead_m
+    # Boost crevice AO slightly inside nostrils
+    nostril_cav = np.zeros(n, np.float32)
+    for sgn in (-1.0, 1.0):
+        nc = nose_c + lat_v * (0.0080 * sgn) - np.array([0, 0, 0.0058], np.float32) - f_v * 0.0082
+        nostril_cav = np.maximum(nostril_cav, blob(nc, 0.0052, 0.0038, 0.0065) * _sstep_f(0.0, -0.35, N3[:, 2]))
+    ao_orm *= (1.0 - 0.52 * nostril_cav)
+    # Subtle warm-umber cavity tint in BC only for deep facial cavities (skip crushing ears & forehead!)
+    deep_cav = _sstep_f(0.75, 0.22, ao_orm) * (1.0 - 0.82 * ear_m) * (1.0 - 0.88 * forehead_m)
+    col = _mix3(col, (0.145, 0.082, 0.056), 0.36 * deep_cav + 0.58 * nostril_cav)
+
+    rough = np.clip(rough, 0.06, 0.94)
+
+    # Assemble full 2D grids & dilate cleanly (leaving bottom oral/hand zones untouched until composited)
+    bc_grid = np.zeros((h, w, 3), np.float32)
+    orm_grid = np.zeros((h, w, 3), np.float32)
+    h_grid = np.zeros((h, w), np.float32)
+    bc_grid[idx] = np.clip(col, 0.01, 0.96)
+    orm_grid[idx] = np.stack([ao_orm, rough, np.zeros(n, np.float32)], -1)
+    h_grid[idx] = height
+
+    n_out = _height_to_rnm_normal(n_geo, pos_grid, valid, h_grid)
+    med_skin = np.array(PALETTE[SKIN], np.float32)
+    bc_out = _dilate_and_pad(bc_grid, valid, rounds=20, fallback=med_skin)
+    orm_out = _dilate_and_pad(orm_grid, valid, rounds=20, fallback=(1.0, 0.54, 0.0))
+    n_out = _dilate_and_pad(n_out, valid, rounds=20, fallback=(0.5, 0.5, 1.0))
+    print(
+        "TAXI_TRIPO_SYNTH_SKIN",
+        "valid_px=", n,
+        "rough_p05_med_p95=", np.round(np.percentile(rough, [5, 50, 95]), 3).tolist(),
+        "ao_p05_med=", np.round(np.percentile(ao_orm, [5, 50]), 3).tolist(),
+    )
+    return bc_out, orm_out, n_out
+
+
+def _synth_cloth_atlas(pos_grid, wn_grid, n_geo, ao_grid, gid_grid, valid, patches):
+    """Synthesize 2048x2048 tactile woven cotton poplin work shirt + heavy dark khaki drill trousers:
+    fine photographic warp/weft yarn grain & slubs in BC/N/R, exact stitched front placket,
+    sculpt-locked vintage horn/mother-of-pearl buttons (concave dish, 4 holes, crossed thread,
+    buttonholes, smooth button roughness), double-stitched left chest pocket, collar & cuff top-stitching,
+    subtle collar/elbow/knee wear, and Cycles raytraced fold AO."""
+    h, w = valid.shape
+    m = marks()
+    idx = np.where(valid)
+    P = pos_grid[idx].astype(np.float32)
+    N3 = wn_grid[idx].astype(np.float32)
+    ao_f = np.clip(ao_grid[idx][..., 0], 0.0, 1.0).astype(np.float32)
+    ao_b = np.clip(ao_grid[idx][..., 1], 0.0, 1.0).astype(np.float32)
+    protr = (ao_grid[idx][..., 2] - 0.5).astype(np.float32)
+    gid = gid_grid[idx]
+    n = len(P)
+    x, y, z = P[:, 0], P[:, 1], P[:, 2]
+
+    is_trou = gid == TROUSERS
+    is_shirt = ~is_trou
+
+    n_big = _fbm3(P, 0.065, 2, seed=601)
+    n_mid = _vnoise3(P, 0.015, seed=619)
+    # Pure photographic cotton/linen warp/weft grain + UV-space fine over-under yarn micro-weave
+    # (zero 3D planar slicing contour rings on curved sleeves or trousers!)
+    poplin_tex = _triplanar_gray(patches["poplin"], P, N3, 30.0)
+    poplin_slub = _triplanar_gray(patches["poplin"], P, N3, 11.0)
+    drill_tex = _triplanar_gray(patches["poplin"], P, N3, 16.0)
+
+    # Conformal UV-space micro-weave (shirt: crisp fine poplin warp/weft; trousers: 2/1 diagonal drill twill)
+    uv_y, uv_x = idx[0].astype(np.float32), idx[1].astype(np.float32)
+    uv_warp = np.sin(uv_x * (2.0 * math.pi / 3.5))
+    uv_weft = np.sin(uv_y * (2.0 * math.pi / 3.5))
+    poplin_weave = 0.56 * poplin_tex + 0.22 * poplin_slub + 0.22 * (uv_warp * uv_weft)
+
+    twill_rib = np.sin((uv_x + uv_y) * (2.0 * math.pi / 4.2))
+    drill_weave = 0.52 * drill_tex + 0.34 * twill_rib + 0.14 * poplin_slub
+
+    col = np.where(is_trou[:, None], np.array(PALETTE[TROUSERS], np.float32), np.array(PALETTE[SHIRT], np.float32))
+    rough = np.where(is_trou, 0.87, 0.84).astype(np.float32)
+    height = np.zeros(n, np.float32)
+    ao_orm = np.clip(0.55 * ao_f + 0.45 * ao_b, 0.25, 1.0)
+
+    # ---- 1. Woven cotton poplin base + fiber variation + gentle fold shading (ZERO dirty plaster!)
+    shirt_f = is_shirt.astype(np.float32)
+    trou_f = is_trou.astype(np.float32)
+    col *= (0.985 + 0.026 * n_big + 0.012 * n_mid)[:, None]
+    # Yarn-level albedo & roughness & normal micro-texture
+    col *= (1.0 + shirt_f * 0.058 * poplin_weave + trou_f * 0.085 * drill_weave)[:, None]
+    rough += shirt_f * (0.055 * (-poplin_weave) + 0.03 * (n_big - 0.5)) + trou_f * (0.060 * (-drill_weave))
+    height += shirt_f * (0.00019 * poplin_weave) + trou_f * (0.00026 * drill_weave)
+
+    # Gentle warm fold shading from Cycles broad AO (max ~14% on shirt, ~24% on trousers)
+    fold_sh = np.clip(1.0 - ao_b, 0.0, 1.0)
+    col = _mix3(col, (0.48, 0.44, 0.38), 0.16 * fold_sh * shirt_f)
+    col *= (1.0 - 0.22 * fold_sh * trou_f)[:, None]
+
+    # Helper for crisp top-stitched seam dashes along a 1D arc parameter `s_arc` and signed cross-dist `d_cross`
+    def stitch_line(d_cross, s_arc, pitch=0.0036, dash_w=0.00048, pucker_w=0.0045):
+        dash_ph = (s_arc / pitch) % 1.0
+        in_dash = _sstep_f(0.10, 0.22, dash_ph) * _sstep_f(0.90, 0.78, dash_ph)
+        in_hole = np.exp(-(((dash_ph - 0.12) / 0.06) ** 2)) + np.exp(-(((dash_ph - 0.88) / 0.06) ** 2))
+        on_line = np.exp(-((d_cross / dash_w) ** 2))
+        thread_bump = on_line * in_dash
+        needle_pit = np.exp(-((d_cross / (dash_w * 1.1)) ** 2)) * np.clip(in_hole, 0.0, 1.0)
+        # Subtle organic seam puckering ripples every ~1.8 cm perpendicular to seam
+        pucker = np.exp(-((d_cross / pucker_w) ** 2)) * np.sin(s_arc * (2.0 * math.pi / 0.019) + n_mid * 2.5)
+        return thread_bump, needle_pit, pucker
+
+    front_chest = shirt_f * _sstep_f(0.045, -0.002, y) * _sstep_f(-0.22, -0.50, N3[:, 1])
+
+    # ---- 2. Front button placket: twin vertical top-stitched seam rows + subtle step fold!
+    # Placket centerline measured on torso_world_grid.png: x=0.219 at z=0.86 -> 0.217 at z=0.77 -> 0.227 at z=0.65 -> 0.230 at z=0.58
+    x_plack = np.interp(z, (0.57, 0.654, 0.768, 0.809, 0.865), (0.230, 0.227, 0.217, 0.220, 0.222)).astype(np.float32)
+    plack_z = _sstep_f(0.565, 0.582, z) * _sstep_f(0.875, 0.855, z) * front_chest
+    dx_p = x - x_plack
+    # Twin stitched edges 13.5 mm either side of placket center + subtle placket step shadow on right edge
+    for side_x in (-0.0135, 0.0135):
+        tb, npit, pk = stitch_line(dx_p - side_x, z)
+        tb *= plack_z
+        npit *= plack_z
+        pk *= plack_z
+        col = _mix3(col, (0.74, 0.71, 0.65), 0.30 * tb)
+        col = _mix3(col, (0.36, 0.32, 0.27), 0.42 * npit)
+        height += 0.00018 * tb - 0.00016 * npit + 0.00008 * pk
+    plack_edge_sh = np.exp(-(((dx_p - 0.0155) / 0.0022) ** 2)) * plack_z
+    col = _mix3(col, (0.44, 0.40, 0.35), 0.22 * plack_edge_sh)
+    height -= 0.00018 * plack_edge_sh
+
+    # ---- 3. Sculpt-locked vintage horn / mother-of-pearl buttons + crossed thread + stitched buttonholes!
+    # Auto-lock each button center to the exact local sculpted PROTR peak near our measured placket buttons!
+    nom_buttons = [(0.220, 0.809), (0.217, 0.768), (0.227, 0.654)]
+    locked_btns = []
+    for bx0, bz0 in nom_buttons:
+        win = (front_chest > 0.5) & (np.hypot(x - bx0, z - bz0) < 0.014)
+        if win.any():
+            win_idx = np.where(win)[0]
+            best_i = win_idx[int(np.argmax(protr[win_idx]))]
+            # Blend 60% toward exact peak if peak is prominent (> 0.06) so it hugs the sculpted disc dead-center
+            if protr[best_i] > 0.06:
+                bx = float(0.35 * bx0 + 0.65 * x[best_i])
+                bz = float(0.35 * bz0 + 0.65 * z[best_i])
+            else:
+                bx, bz = bx0, bz0
+        else:
+            bx, bz = bx0, bz0
+        locked_btns.append((bx, bz))
+    print("TAXI_TRIPO_BUTTONS_LOCKED", [(round(a, 4), round(b, 4)) for a, b in locked_btns])
+
+    btn_r_outer = 0.0066  # 13.2 mm authentic vintage 1930s work-shirt horn/MOP button
+    for bx, bz in locked_btns:
+        dbx = x - bx
+        dbz = z - bz
+        rb = np.hypot(dbx, dbz)
+        in_b = _sstep_f(btn_r_outer + 0.0006, btn_r_outer - 0.0005, rb) * front_chest
+        # Subtle stitched horizontal buttonhole peeking slightly behind the button
+        bh_m = np.exp(-((dbz / 0.0012) ** 2)) * _sstep_f(0.0096, 0.0068, np.abs(dbx)) * (1.0 - in_b) * front_chest
+        col = _mix3(col, (0.42, 0.38, 0.32), 0.38 * bh_m)
+        height -= 0.00014 * bh_m
+        # Crisp contact drop shadow / AO ring right around button perimeter
+        drop_ao = np.exp(-(((rb - (btn_r_outer + 0.0009)) / 0.0016) ** 2)) * (1.0 - in_b) * front_chest
+        col = _mix3(col, (0.28, 0.25, 0.20), 0.42 * drop_ao)
+        ao_orm = ao_orm * (1.0 - 0.35 * drop_ao)
+        # Button surface: warm creamy-amber mottled horn/MOP with darker bevelled outer rim & concave inner dish
+        b_mottle = _vnoise3(P, 0.0032, seed=709)
+        rim_ring = _sstep_f(btn_r_outer * 0.62, btn_r_outer * 0.88, rb)
+        btn_col = _mix3(
+            np.tile(np.array([0.565, 0.485, 0.365], np.float32), (n, 1)) * (0.86 + 0.28 * b_mottle)[:, None],
+            (0.320, 0.250, 0.175),
+            0.55 * rim_ring,
+        )
+        # 4 tiny sewing holes + crossed off-white cotton thread stitches in the center dish
+        holes = np.zeros(n, np.float32)
+        for hx, hz in ((-0.0014, -0.0014), (0.0014, -0.0014), (-0.0014, 0.0014), (0.0014, 0.0014)):
+            holes = np.maximum(holes, _sstep_f(0.00075, 0.00035, np.hypot(dbx - hx, dbz - hz)))
+        d_th1, _ = _dist_seg_2d(dbx, dbz, -0.0014, -0.0014, 0.0014, 0.0014)
+        d_th2, _ = _dist_seg_2d(dbx, dbz, -0.0014, 0.0014, 0.0014, -0.0014)
+        thread_x = _sstep_f(0.00052, 0.00022, np.minimum(d_th1, d_th2))
+        btn_col = _mix3(btn_col, (0.12, 0.09, 0.07), 0.85 * holes)
+        btn_col = _mix3(btn_col, (0.72, 0.68, 0.60), 0.82 * thread_x)
+
+        col = col * (1.0 - in_b[:, None]) + btn_col * in_b[:, None]
+        # Raised bevel rim + concave inner dish + thread cross relief in normal map!
+        btn_h = 0.00055 * np.exp(-(((rb - btn_r_outer * 0.82) / 0.0012) ** 2)) - 0.00028 * holes + 0.00022 * thread_x
+        height = height * (1.0 - in_b) + btn_h * in_b
+        # Smooth pearlescent horn button roughness (~0.30-0.36 vs matte cotton 0.84!)
+        btn_rough = 0.30 + 0.06 * b_mottle + 0.45 * thread_x
+        rough = rough * (1.0 - in_b) + btn_rough * in_b
+
+    # ---- 4. Left chest pocket (exact measured polygon: double-needle top hem + stitched perimeter + shadow)
+    p_tl, p_tr, p_br, p_bl = (0.260, 0.812), (0.324, 0.788), (0.330, 0.736), (0.264, 0.742)
+    pocket_segs = [
+        (p_tl, p_tr, True),   # slanted top hem (double-stitched + shadow lip)
+        (p_tr, p_br, False),
+        (p_br, p_bl, False),
+        (p_bl, p_tl, False),
+    ]
+    for (ax, az), (bx, bz), is_top in pocket_segs:
+        seg_len = math.hypot(bx - ax, bz - az)
+        d_s, t_s = _dist_seg_2d(x, z, ax, az, bx, bz)
+        seg_env = _sstep_f(0.0, 0.04, t_s) * _sstep_f(1.0, 0.96, t_s) * front_chest
+        tb, npit, pk = stitch_line(d_s - 0.0022, t_s * seg_len)
+        tb *= seg_env
+        npit *= seg_env
+        col = _mix3(col, (0.74, 0.71, 0.65), 0.28 * tb)
+        col = _mix3(col, (0.38, 0.34, 0.29), 0.40 * npit)
+        height += 0.00018 * tb - 0.00015 * npit + 0.00007 * pk * seg_env
+        if is_top:
+            # Second parallel hem stitch 5 mm below pocket lip + crisp dark shadow right inside pocket opening
+            tb2, npit2, _ = stitch_line(d_s - 0.0065, t_s * seg_len)
+            tb2 *= seg_env
+            npit2 *= seg_env
+            col = _mix3(col, (0.74, 0.71, 0.65), 0.24 * tb2)
+            col = _mix3(col, (0.38, 0.34, 0.29), 0.34 * npit2)
+            height += 0.00015 * tb2 - 0.00012 * npit2
+            lip_sh = np.exp(-((d_s / 0.0020) ** 2)) * seg_env
+            col = _mix3(col, (0.34, 0.31, 0.26), 0.32 * lip_sh)
+            height -= 0.00024 * lip_sh
+
+    # ---- 5. Collar lapel edge top-stitching, subtle collar-inner & elbow/cuff wear, rolled cuff stitching!
+    neck_d = np.hypot(x - float(m["hc"][0]), y - float(m["hc"][1]))
+    collar_zone = shirt_f * _sstep_f(0.845, 0.875, z) * _sstep_f(0.145, 0.110, neck_d)
+    # Detect sculpted collar outer fold edge via fine protrusion ridge & add subtle warm edge wear + top-stitch hint
+    collar_ridge = collar_zone * _sstep_f(0.08, 0.24, protr)
+    col_arc = np.arctan2(y - float(m["hc"][1]), x - float(m["hc"][0])) * 0.10
+    ctb, cpit, _ = stitch_line(np.clip(0.16 - protr, -0.05, 0.05) * 0.025, col_arc)
+    col = _mix3(col, (0.75, 0.72, 0.66), 0.18 * collar_ridge + 0.16 * ctb * collar_zone)
+    col = _mix3(col, (0.42, 0.38, 0.33), 0.22 * cpit * collar_zone)
+    # Subtle lived-in skin-oil yellowing/wear inside collar neckband
+    collar_inner = shirt_f * _sstep_f(0.915, 0.948, z) * _sstep_f(0.105, 0.072, neck_d)
+    col = _mix3(col, (0.56, 0.51, 0.43), (0.14 + 0.05 * n_mid) * collar_inner)
+    rough = rough * (1.0 - 0.16 * collar_inner) + 0.73 * (0.16 * collar_inner)
+
+    # Rolled sleeve cuff twin hem stitching + cuff-band seam + subtle lived-in cuff & elbow wear
+    for s in ("l", "r"):
+        cp_arr, d_ax = cuff_plane(P, m, s)
+        rel_c = P - cp_arr.astype(np.float32)
+        along_c = rel_c @ d_ax.astype(np.float32)
+        rad_v = rel_c - np.outer(along_c, d_ax.astype(np.float32))
+        rad_c = np.linalg.norm(rad_v, axis=1)
+        near_cuff = shirt_f * _sstep_f(0.078, 0.058, rad_c)
+        # Circumferential arc length around sleeve cuff
+        ref_u = np.array([0.0, 0.0, 1.0], np.float32) - d_ax.astype(np.float32) * float(d_ax[2])
+        ref_u /= max(1e-6, float(np.linalg.norm(ref_u)))
+        ref_v = np.cross(d_ax.astype(np.float32), ref_u)
+        cuff_arc = np.arctan2(rad_v @ ref_v, rad_v @ ref_u) * 0.048
+        # Crisp stitched hem 6 mm back from cuff lip + cuff-band join seam 50 mm back from cuff lip!
+        for seam_off, w_gain in ((-0.006, 1.0), (-0.050, 0.90)):
+            tb_c, pit_c, pk_c = stitch_line(along_c - seam_off, cuff_arc)
+            tb_c *= near_cuff * w_gain
+            pit_c *= near_cuff * w_gain
+            col = _mix3(col, (0.74, 0.71, 0.65), 0.28 * tb_c)
+            col = _mix3(col, (0.38, 0.34, 0.28), 0.38 * pit_c)
+            height += 0.00018 * tb_c - 0.00015 * pit_c + 0.00007 * pk_c * near_cuff
+        # Subtle dark cuff-edge wear right at the folded rim
+        cuff_wear = near_cuff * _sstep_f(-0.025, -0.001, along_c) * _sstep_f(0.012, 0.0, along_c)
+        col = _mix3(col, (0.54, 0.50, 0.43), 0.14 * cuff_wear)
+        rough = rough * (1.0 - 0.14 * cuff_wear) + 0.74 * (0.14 * cuff_wear)
+        # Subtle elbow wear (slightly smoother & paler on outer elbow bend)
+        d_elb = np.linalg.norm(P - m[f"elbow_{s}"].astype(np.float32), axis=1)
+        elb_w = shirt_f * _sstep_f(0.085, 0.025, d_elb)
+        col = _mix3(col, (0.71, 0.68, 0.62), 0.08 * elb_w)
+        rough = rough * (1.0 - 0.12 * elb_w) + 0.74 * (0.12 * elb_w)
+
+    # ---- 6. Trousers lap/knee brushed wear
+    knee_w = trou_f * _sstep_f(0.50, 0.36, z) * _sstep_f(-0.10, -0.24, y) * _sstep_f(-0.10, 0.45, N3[:, 2])
+    col = _mix3(col, (0.43, 0.39, 0.32), (0.22 + 0.10 * n_big) * knee_w)
+    rough = rough * (1.0 - 0.16 * knee_w) + 0.78 * (0.16 * knee_w)
+
+    rough = np.clip(rough, 0.26, 0.96)
+    bc_grid = np.zeros((h, w, 3), np.float32)
+    orm_grid = np.zeros((h, w, 3), np.float32)
+    h_grid = np.zeros((h, w), np.float32)
+    bc_grid[idx] = np.clip(col, 0.01, 0.95)
+    orm_grid[idx] = np.stack([ao_orm, rough, np.zeros(n, np.float32)], -1)
+    h_grid[idx] = height
+
+    n_out = _height_to_rnm_normal(n_geo, pos_grid, valid, h_grid)
+    bc_out = _dilate_and_pad(bc_grid, valid, rounds=20, fallback=PALETTE[SHIRT])
+    orm_out = _dilate_and_pad(orm_grid, valid, rounds=20, fallback=(1.0, 0.85, 0.0))
+    n_out = _dilate_and_pad(n_out, valid, rounds=20, fallback=(0.5, 0.5, 1.0))
+    print(
+        "TAXI_TRIPO_SYNTH_CLOTH",
+        "valid_px=", n,
+        "shirt_r_med=", round(float(np.median(rough[is_shirt])) if is_shirt.any() else 0.0, 3),
+        "trou_r_med=", round(float(np.median(rough[is_trou])) if is_trou.any() else 0.0, 3),
+    )
+    return bc_out, orm_out, n_out
+
+
+def _synth_cap_atlas(pos_grid, wn_grid, n_geo, ao_grid, valid, patches):
+    """Synthesize dedicated 1024x1024 weathered 1930s wool herringbone tweed flat cap (`M_taxi_driver_cap`):
+    crisp alternating chevron herringbone twill weave in BC/N/R, brushed wool heather fibers,
+    8-panel newsboy crown gore stitching + top covered button, visor brim top-stitching & rubbed edge wear,
+    and Cycles under-visor / panel crease AO."""
+    h, w = valid.shape
+    m = marks()
+    idx = np.where(valid)
+    P = pos_grid[idx].astype(np.float32)
+    N3 = wn_grid[idx].astype(np.float32)
+    ao_f = np.clip(ao_grid[idx][..., 0], 0.0, 1.0).astype(np.float32)
+    ao_b = np.clip(ao_grid[idx][..., 1], 0.0, 1.0).astype(np.float32)
+    protr = (ao_grid[idx][..., 2] - 0.5).astype(np.float32)
+    n = len(P)
+
+    hc = m["hc"].astype(np.float32)
+    f_v = m["f"].astype(np.float32)
+    lat_v = m["lat"].astype(np.float32)
+    rel = P - hc
+    u = rel @ f_v
+    v = rel @ lat_v
+    z = P[:, 2]
+    rad_h = np.hypot(u, v)
+
+    n_big = _fbm3(P, 0.045, 2, seed=809)
+    n_mid = _vnoise3(P, 0.012, seed=827)
+    n_fib = _vnoise3(P, 0.0014, seed=853)
+    wool_tex = _triplanar_gray(patches["wool"], P, N3, 30.0)
+
+    # Conformal UV-space herringbone tweed chevron weave (ZERO bullseye contour rings on curved crown!)
+    # Column width ~16 texels (~7 mm), twill rib pitch ~4.2 texels (~1.8 mm) — crisp even in dark cabin light!
+    uv_y, uv_x = idx[0].astype(np.float32), idx[1].astype(np.float32)
+    col_w_px = 16.0
+    col_i = np.floor(uv_y / col_w_px).astype(np.int64)
+    sgn = np.where((col_i & 1) == 0, 1.0, -1.0).astype(np.float32)
+    twill = np.sin((uv_x + sgn * uv_y * 0.92) * (2.0 * math.pi / 4.4) + 0.35 * (n_mid - 0.5))
+    col_frac = np.abs((uv_y / col_w_px) % 1.0 - 0.5)
+    col_seam = _sstep_f(0.42, 0.50, col_frac)
+    herring = 0.56 * twill + 0.28 * wool_tex + 0.16 * (n_fib - 0.5)
+
+    # Slightly lifted weathered charcoal-taupe wool tweed so herringbone weave reads cleanly at night!
+    base_dark = np.array([0.148, 0.134, 0.120], np.float32)
+    base_light = np.array([0.268, 0.244, 0.214], np.float32)
+    col = _mix3(np.tile(base_dark, (n, 1)), base_light, 0.5 + 0.42 * twill)
+    # Authentic wool heather fiber flecking (warm taupe + muted russet + deep charcoal specks)
+    fleck_hi = _sstep_f(0.76, 0.92, n_fib)
+    fleck_lo = _sstep_f(0.24, 0.08, n_fib)
+    col = _mix3(col, (0.34, 0.30, 0.25), 0.32 * fleck_hi)
+    col = _mix3(col, (0.08, 0.072, 0.065), 0.30 * fleck_lo)
+    col *= (0.94 + 0.12 * n_big - 0.06 * col_seam)[:, None]
+
+    height = 0.00028 * herring - 0.00008 * col_seam
+    rough = np.clip(0.90 - 0.04 * twill + 0.05 * (n_fib - 0.5), 0.82, 0.97)
+    ao_orm = np.clip(0.55 * ao_f + 0.45 * ao_b, 0.22, 1.0)
+
+    # 8-panel newsboy crown gore seams radiating from top crown button (`u_ap = -0.012, v_ap = 0`)
+    du_c = u - (-0.012)
+    r_ap = np.hypot(du_c, v)
+    ang_c = np.arctan2(v, du_c)
+    is_crown = _sstep_f(1.095, 1.112, z) * _sstep_f(0.118, 0.095, rad_h)
+    # 8 radial panel seams every 45 deg
+    gore_mod = np.abs(((ang_c + math.pi / 8.0) % (math.pi / 4.0)) - math.pi / 8.0) * np.maximum(r_ap, 0.015)
+    gore_groove = np.exp(-((gore_mod / 0.0014) ** 2)) * is_crown * _sstep_f(0.010, 0.018, r_ap)
+    # Twin fine stitch dashes flanking each gore seam
+    gore_st = np.exp(-(((gore_mod - 0.0024) / 0.00055) ** 2)) * (0.5 + 0.5 * np.sin(r_ap * (2.0 * math.pi / 0.0038))) * is_crown * _sstep_f(0.012, 0.020, r_ap)
+    col = _mix3(col, (0.085, 0.076, 0.068), 0.52 * gore_groove)
+    col = _mix3(col, (0.29, 0.26, 0.22), 0.22 * gore_st)
+    height += -0.00028 * gore_groove + 0.00014 * gore_st
+    ao_orm *= (1.0 - 0.28 * gore_groove)
+
+    # Top wool-covered crown button (`r_ap < 0.011`)
+    top_btn = _sstep_f(0.013, 0.009, r_ap) * _sstep_f(1.165, 1.178, z)
+    btn_rim = np.exp(-(((r_ap - 0.0115) / 0.0018) ** 2)) * _sstep_f(1.165, 1.178, z)
+    col = _mix3(col, (0.10, 0.09, 0.08), 0.55 * btn_rim)
+    col = _mix3(col, (0.22, 0.195, 0.172), 0.22 * top_btn)
+    height -= 0.00026 * btn_rim
+
+    # Visor brim concentric stitching & lighter/smoother rubbed wear along front edge where driver grabs cap
+    is_visor = _sstep_f(0.098, 0.112, rad_h) * _sstep_f(0.048, 0.068, u)
+    # Outer brim edge sits near max rad_h (~0.145-0.165) or high curvature protr > 0.12
+    brim_wear = is_visor * _sstep_f(0.06, 0.24, protr)
+    col = _mix3(col, (0.31, 0.28, 0.24), (0.36 + 0.10 * n_big) * brim_wear)
+    rough = rough * (1.0 - 0.60 * brim_wear) + 0.77 * (0.60 * brim_wear)
+    # Subtle concentric visor top-stitching rings
+    v_st = np.exp(-((((rad_h - 0.125) % 0.0075 - 0.00375) / 0.0006) ** 2)) * is_visor * _sstep_f(-0.1, 0.35, N3[:, 2]) * (0.5 + 0.5 * np.sin(v * (2.0 * math.pi / 0.0036)))
+    col = _mix3(col, (0.28, 0.25, 0.22), 0.18 * v_st)
+    height += 0.00012 * v_st
+    # Darken visor underside slightly for crisp shadow depth above driver's eyes
+    visor_under = is_visor * _sstep_f(0.0, -0.35, N3[:, 2])
+    col *= (1.0 - 0.24 * visor_under)[:, None]
+
+    # Subtle overall broad AO fold darkening
+    col *= (1.0 - 0.20 * (1.0 - ao_b))[:, None]
+
+    bc_grid = np.zeros((h, w, 3), np.float32)
+    orm_grid = np.zeros((h, w, 3), np.float32)
+    h_grid = np.zeros((h, w), np.float32)
+    bc_grid[idx] = np.clip(col, 0.01, 0.92)
+    orm_grid[idx] = np.stack([ao_orm, np.clip(rough, 0.72, 0.97), np.zeros(n, np.float32)], -1)
+    h_grid[idx] = height
+
+    n_out = _height_to_rnm_normal(n_geo, pos_grid, valid, h_grid)
+    bc_out = _dilate_and_pad(bc_grid, valid, rounds=18, fallback=PALETTE[CAP])
+    orm_out = _dilate_and_pad(orm_grid, valid, rounds=18, fallback=(1.0, 0.90, 0.0))
+    n_out = _dilate_and_pad(n_out, valid, rounds=18, fallback=(0.5, 0.5, 1.0))
+    print("TAXI_TRIPO_SYNTH_CAP valid_px=", n, "rough_med=", round(float(np.median(rough)), 3))
+    return bc_out, orm_out, n_out
+
+
+def _synth_leather_atlas(pos_grid, wn_grid, n_geo, ao_grid, gid_grid, valid, patches):
+    """Synthesize 1024x1024 pebbled creased full-grain worn leather belt & boots (`M_taxi_driver_leather`)
+    with edge scuffing, twin-row wax-linen belt stitching, and an aged tarnished brass buckle with
+    ORM Blue metallic mask (`B=0.85` on buckle, `B=0.0` on leather)."""
+    h, w = valid.shape
+    idx = np.where(valid)
+    P = pos_grid[idx].astype(np.float32)
+    N3 = wn_grid[idx].astype(np.float32)
+    ao_f = np.clip(ao_grid[idx][..., 0], 0.0, 1.0).astype(np.float32)
+    ao_b = np.clip(ao_grid[idx][..., 1], 0.0, 1.0).astype(np.float32)
+    protr = (ao_grid[idx][..., 2] - 0.5).astype(np.float32)
+    gid = gid_grid[idx]
+    n = len(P)
+    x, y, z = P[:, 0], P[:, 1], P[:, 2]
+
+    is_belt = (gid == BELT) | (z > 0.45)
+    n_big = _fbm3(P, 0.045, 2, seed=907)
+    n_mid = _vnoise3(P, 0.012, seed=929)
+    pebble = _triplanar_gray(patches["leather"], P, N3, 12.5)
+    # Secondary fine hide grain cells
+    w_hide = _worley3(P, 0.0016, seed=947)
+    hide_cell = 1.0 - _sstep_f(0.18, 0.62, w_hide)
+    grain = 0.65 * pebble + 0.35 * (hide_cell * 2.0 - 1.0)
+
+    col = np.where(is_belt[:, None], np.array(PALETTE[BELT], np.float32), np.array(PALETTE[BOOTS], np.float32))
+    col *= (0.90 + 0.18 * n_big + 0.07 * n_mid + 0.09 * grain)[:, None]
+    # Dark oiled creases & warm tan scuffed edges on high-curvature ridges
+    ao_orm = np.clip(0.55 * ao_f + 0.45 * ao_b, 0.22, 1.0)
+    col *= (0.68 + 0.32 * ao_orm)[:, None]
+    scuff = _sstep_f(0.06, 0.28, protr) * (0.45 + 0.55 * n_mid)
+    col = _mix3(col, (0.37, 0.24, 0.14), 0.46 * scuff)
+
+    height = 0.00028 * grain
+    # Leather roughness: smoother worn crown (~0.46), matte creased folds (~0.74), rougher scuffed edges
+    rough = np.clip(0.56 + 0.18 * (1.0 - ao_f) + 0.10 * scuff - 0.06 * grain, 0.44, 0.78)
+    metal = np.zeros(n, np.float32)
+
+    # Twin-row wax-linen stitching running parallel along upper & lower edges of leather belt
+    zb = 0.547 - 0.327 * (y + 0.0125)
+    belt_f = is_belt.astype(np.float32)
+    belt_arc = np.arctan2(y - 0.04, x - 0.225) * 0.16
+    # Rectangular aged brass buckle measured on torso_world_grid.png: x in [0.193..0.257], z in [0.537..0.582], y < 0.01
+    in_bk_x = _sstep_f(0.0335, 0.0305, np.abs(x - 0.225))
+    in_bk_z = _sstep_f(0.0235, 0.0205, np.abs(z - 0.559))
+    buckle = belt_f * in_bk_x * in_bk_z * _sstep_f(0.020, -0.002, y)
+
+    for dz_st in (-0.014, 0.014):
+        d_st = np.abs((z - zb) - dz_st)
+        st_dash = _sstep_f(0.14, 0.28, (belt_arc / 0.0048) % 1.0) * _sstep_f(0.86, 0.72, (belt_arc / 0.0048) % 1.0)
+        st_m = np.exp(-((d_st / 0.00075) ** 2)) * st_dash * belt_f * (1.0 - buckle)
+        col = _mix3(col, (0.44, 0.34, 0.22), 0.65 * st_m)
+        height += 0.00022 * st_m
+
+    # Aged tarnished brass belt buckle: bevelled outer frame + inner recessed window + center brass prong bar
+    bk_dx = np.abs(x - 0.225)
+    bk_dz = np.abs(z - 0.559)
+    frame_rim = np.maximum(_sstep_f(0.023, 0.0265, bk_dx), _sstep_f(0.0145, 0.0175, bk_dz))
+    prong_bar = _sstep_f(0.0032, 0.0018, bk_dz) * _sstep_f(0.026, 0.018, bk_dx)
+    bk_metal_part = buckle * np.clip(np.maximum(frame_rim, prong_bar), 0.0, 1.0)
+    bk_tarnish = (1.0 - ao_f) * 0.55 + 0.25 * n_mid
+    brass_col = _mix3(
+        np.tile(np.array([0.56, 0.44, 0.23], np.float32), (n, 1)),
+        (0.24, 0.18, 0.10),
+        np.clip(bk_tarnish, 0.0, 0.78),
+    )
+    col = col * (1.0 - bk_metal_part[:, None]) + brass_col * bk_metal_part[:, None]
+    height = height * (1.0 - bk_metal_part) + (0.00045 * frame_rim + 0.00038 * prong_bar) * bk_metal_part
+    rough = rough * (1.0 - bk_metal_part) + (0.21 + 0.08 * bk_tarnish) * bk_metal_part
+    metal = np.clip(0.85 * bk_metal_part, 0.0, 0.88)
+
+    bc_grid = np.zeros((h, w, 3), np.float32)
+    orm_grid = np.zeros((h, w, 3), np.float32)
+    h_grid = np.zeros((h, w), np.float32)
+    bc_grid[idx] = np.clip(col, 0.01, 0.90)
+    orm_grid[idx] = np.stack([ao_orm, np.clip(rough, 0.18, 0.84), metal], -1)
+    h_grid[idx] = height
+
+    n_out = _height_to_rnm_normal(n_geo, pos_grid, valid, h_grid)
+    bc_out = _dilate_and_pad(bc_grid, valid, rounds=18, fallback=PALETTE[BELT])
+    orm_out = _dilate_and_pad(orm_grid, valid, rounds=18, fallback=(1.0, 0.58, 0.0))
+    n_out = _dilate_and_pad(n_out, valid, rounds=18, fallback=(0.5, 0.5, 1.0))
+    print("TAXI_TRIPO_SYNTH_LEATHER valid_px=", n, "buckle_px=", int((metal > 0.4).sum()))
+    return bc_out, orm_out, n_out
+
+
 def bake(H, L, lab_h, lab_l, inner_mouth=None):
-    """Bake smooth colour, roughness and delicate relief from the smoothed high-res sculpt onto L."""
+    """Per-texel 2K Cycles geometry + raytraced AO bake & procedural/photographic PBR synthesis across
+    all 4 driver materials (skin, cloth, cap, leather):
+    1. Cycles bakes pure sculpt tangent normals (N_geo), exact 3D cabin positions (POS), smooth world
+       normals (WN), garment IDs (GID), and true 16-sample raytraced crevice/fold AO from smoothed `mid`.
+    2. High-resolution NumPy synthesizers evaluate pixel-sharp 2K skin, eyes, brows, stubble, cotton
+       poplin weave/stitching/buttons, wool herringbone tweed cap, and pebbled leather + brass buckle,
+       combining metric heightfields with `N_geo` via Reoriented Normal Mapping (RNM)."""
     sc = bpy.context.scene
     engine = sc.render.engine
     sc.render.engine = "CYCLES"
@@ -2166,69 +3406,99 @@ def bake(H, L, lab_h, lab_l, inner_mouth=None):
     bk.use_selected_to_active = True
     bk.use_clear = False
     bk.margin = 4
-    details = detail_images()
+
+    # Temporary float32 bake buffers per material slot (0=skin, 1=cloth, 2=cap, 3=leather)
+    n_slots = len(L.data.materials)
+    tmp_imgs = []
+    bake_mats = []
+    for slot_i, mat in enumerate(L.data.materials):
+        s_bc = mat.node_tree.nodes["BC"].image.size[0]
+        s_ao = min(1024, s_bc)
+        bufs = {}
+        for tag, sz in (("POS", s_bc), ("WN", s_bc), ("NGEO", s_bc), ("GID", s_ao), ("AO", s_ao)):
+            im = bpy.data.images.new(f"_tmp_{slot_i}_{tag}", sz, sz, alpha=True, float_buffer=True)
+            im.colorspace_settings.name = "Non-Color"
+            im.pixels.foreach_set(np.zeros(sz * sz * 4, np.float32))
+            bufs[tag] = im
+        tmp_imgs.append(bufs)
+        bm_t = bpy.data.materials.new(f"_bake_dst_{mat.name}")
+        bm_t.use_nodes = True
+        bm_t.node_tree.nodes.clear()
+        for tag, im in bufs.items():
+            tn = bm_t.node_tree.nodes.new("ShaderNodeTexImage")
+            tn.name = tag
+            tn.image = im
+        bake_mats.append(bm_t)
+
+    # High-poly Cycles emitter shader for POS, WN, NGEO, GID, and 16-sample AO + curvature
     src = bpy.data.materials.new("_taxi_driver_bake_src")
     src.use_nodes = True
     nt = src.node_tree
     nt.nodes.clear()
     N_ = nt.nodes.new
-    attr = N_("ShaderNodeAttribute")
-    attr.attribute_type = "GEOMETRY"
-    stub = N_("ShaderNodeAttribute")
-    stub.attribute_type, stub.attribute_name = "GEOMETRY", "taxi_stub"
-    tc = N_("ShaderNodeTexCoord")
-    mp = N_("ShaderNodeMapping")
-    tex = N_("ShaderNodeTexImage")
-    tex2 = N_("ShaderNodeTexImage")
-    for t in (tex, tex2):
-        t.projection, t.projection_blend, t.extension = "BOX", 0.25, "MIRROR"
-        nt.links.new(mp.outputs["Vector"], t.inputs["Vector"])
-    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
-    mix_d = N_("ShaderNodeMix")
-    mix_d.data_type = "RGBA"
-    nt.links.new(stub.outputs["Fac"], mix_d.inputs["Factor"])
-    nt.links.new(tex.outputs["Color"], mix_d.inputs[6])
-    nt.links.new(tex2.outputs["Color"], mix_d.inputs[7])
-    mul = N_("ShaderNodeMix")
-    mul.data_type, mul.blend_type = "RGBA", "MULTIPLY"
-    mul.inputs["Factor"].default_value = 1.0
-    nt.links.new(attr.outputs["Color"], mul.inputs[6])
-    em = N_("ShaderNodeEmission")
-    bw = N_("ShaderNodeRGBToBW")
-    bump = N_("ShaderNodeBump")
-    bump.inputs["Distance"].default_value = 0.00050
-    nt.links.new(bw.outputs["Val"], bump.inputs["Height"])
-
-    bsdf = N_("ShaderNodeBsdfPrincipled")
-    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     out = N_("ShaderNodeOutputMaterial")
+    em = N_("ShaderNodeEmission")
+    bsdf = N_("ShaderNodeBsdfPrincipled")
+    geom = N_("ShaderNodeNewGeometry")
 
-    def wire(g, node_name, attr_name):
-        img, scale = details[DETAIL_OF[g]]
-        tex.image = img
-        tex2.image = details["skin_stub"][0] if g == SKIN else img
-        mp.inputs["Scale"].default_value = (scale, scale, scale)
-        bump.inputs["Strength"].default_value = DETAIL_BUMP[g]
-        for lk in list(mul.inputs[7].links) + list(bw.inputs["Color"].links):
+    # POS encoded as (Position + (2,2,2)) * 0.25 -> strictly in [0..1]
+    pos_add = N_("ShaderNodeVectorMath")
+    pos_add.operation = "ADD"
+    pos_add.inputs[1].default_value = (2.0, 2.0, 2.0)
+    pos_sc = N_("ShaderNodeVectorMath")
+    pos_sc.operation = "SCALE"
+    pos_sc.inputs["Scale"].default_value = 0.25
+    nt.links.new(geom.outputs["Position"], pos_add.inputs[0])
+    nt.links.new(pos_add.outputs["Vector"], pos_sc.inputs[0])
+
+    # WN encoded as Normal * 0.5 + (0.5, 0.5, 0.5)
+    wn_sc = N_("ShaderNodeVectorMath")
+    wn_sc.operation = "SCALE"
+    wn_sc.inputs["Scale"].default_value = 0.5
+    wn_add = N_("ShaderNodeVectorMath")
+    wn_add.operation = "ADD"
+    wn_add.inputs[1].default_value = (0.5, 0.5, 0.5)
+    nt.links.new(geom.outputs["Normal"], wn_sc.inputs[0])
+    nt.links.new(wn_sc.outputs["Vector"], wn_add.inputs[0])
+
+    # GID + sculpt protrusion attribute (`taxi_geom`: R=protr_fine, G=protr_broad, B=gid_norm)
+    attr_g = N_("ShaderNodeAttribute")
+    attr_g.attribute_type, attr_g.attribute_name = "GEOMETRY", "taxi_geom"
+    sep_g = N_("ShaderNodeSeparateColor")
+    nt.links.new(attr_g.outputs["Color"], sep_g.inputs["Color"])
+
+    # Two-scale Cycles raytraced Ambient Occlusion (8 node samples x 4 Cycles samples = 32 AO rays/px!)
+    ao_fine_n = N_("ShaderNodeAmbientOcclusion")
+    ao_fine_n.samples = 8
+    ao_fine_n.only_local = True
+    ao_fine_n.inputs["Distance"].default_value = 0.018
+    ao_broad_n = N_("ShaderNodeAmbientOcclusion")
+    ao_broad_n.samples = 8
+    ao_broad_n.only_local = True
+    ao_broad_n.inputs["Distance"].default_value = 0.082
+    ao_comb = N_("ShaderNodeCombineColor")
+    nt.links.new(ao_fine_n.outputs["AO"], ao_comb.inputs["Red"])
+    nt.links.new(ao_broad_n.outputs["AO"], ao_comb.inputs["Green"])
+    nt.links.new(sep_g.outputs["Red"], ao_comb.inputs["Blue"])
+
+    def wire_mode(tag):
+        for lk in list(out.inputs["Surface"].links) + list(em.inputs["Color"].links):
             nt.links.remove(lk)
-        det = mix_d.outputs[2]
-        nt.links.new(det, mul.inputs[7])
-        nt.links.new(det, bw.inputs["Color"])
-        for lk in list(out.inputs["Surface"].links):
-            nt.links.remove(lk)
-        for lk in list(em.inputs["Color"].links):
-            nt.links.remove(lk)
-        if node_name == "N":
+        if tag == "NGEO":
             nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-        else:
-            attr.attribute_name = attr_name
-            nt.links.new((mul.outputs[2] if node_name == "BC" else attr.outputs["Color"]), em.inputs["Color"])
+        elif tag == "POS":
+            nt.links.new(pos_sc.outputs["Vector"], em.inputs["Color"])
+            nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+        elif tag == "WN":
+            nt.links.new(wn_add.outputs["Vector"], em.inputs["Color"])
+            nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+        elif tag == "GID":
+            nt.links.new(attr_g.outputs["Color"], em.inputs["Color"])
+            nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+        elif tag == "AO":
+            nt.links.new(ao_comb.outputs["Color"], em.inputs["Color"])
             nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
 
-    for mat in L.data.materials:
-        for nm in ("BC", "R", "N"):
-            img = mat.node_tree.nodes[nm].image
-            img.pixels.foreach_set(np.zeros(img.size[0] * img.size[1] * 4, np.float32))
     coll = L.users_collection[0]
     tri = np.empty(len(H.data.polygons) * 3, np.int64)
     H.data.polygons.foreach_get("vertices", tri)
@@ -2240,7 +3510,7 @@ def bake(H, L, lab_h, lab_l, inner_mouth=None):
     h_border[ha[h_diff]] = True
     h_border[hb[h_diff]] = True
 
-    # Classify every face of L strictly consistent with its polygon material_index (NEVER skips rolled cuffs!)
+    # Classify every face of L strictly consistent with its 4-material index
     fc = np.empty(len(L.data.polygons) * 3, np.float32)
     L.data.polygons.foreach_get("center", fc)
     fc_3 = fc.reshape(-1, 3)
@@ -2249,39 +3519,27 @@ def bake(H, L, lab_h, lab_l, inner_mouth=None):
     h_co = _arrays(H.data)
     face_lab_l = np.full(len(L.data.polygons), SHIRT, np.int8)
     face_lab_l[mat_l == 0] = SKIN
-    m_cloth_h = np.isin(lab_h, (SHIRT, CAP, TROUSERS))
+    m_cloth_h = np.isin(lab_h, (SHIRT, TROUSERS))
     if (mat_l == 1).any() and m_cloth_h.any():
         face_lab_l[mat_l == 1] = nearest_labels(h_co[m_cloth_h], lab_h[m_cloth_h], fc_3[mat_l == 1])
+    face_lab_l[mat_l == 2] = CAP
     m_leath_h = np.isin(lab_h, (BELT, BOOTS))
-    if (mat_l == 2).any() and m_leath_h.any():
-        face_lab_l[mat_l == 2] = nearest_labels(h_co[m_leath_h], lab_h[m_leath_h], fc_3[mat_l == 2])
+    if (mat_l == 3).any() and m_leath_h.any():
+        face_lab_l[mat_l == 3] = nearest_labels(h_co[m_leath_h], lab_h[m_leath_h], fc_3[mat_l == 3])
 
-    # Exclude internal oral-cavity faces from ray-bake so they don't overwrite lip UV texels!
+    # Exclude internal oral-cavity faces from ray-bake so they never overwrite outer lip UV texels
     l_inner_face = np.zeros(len(L.data.polygons), bool)
     if inner_mouth is not None and inner_mouth.any():
         for i, poly in enumerate(L.data.polygons):
             if any(inner_mouth[vi] for vi in poly.vertices):
                 l_inner_face[i] = True
 
-    # Clean unconnected bake-target materials prevent Cycles circular-dependency warnings during bake
-    bake_mats = []
-    for mat in L.data.materials:
-        bm_t = bpy.data.materials.new(f"_bake_dst_{mat.name}")
-        bm_t.use_nodes = True
-        bm_t.node_tree.nodes.clear()
-        for nm in ("BC", "R", "N"):
-            tn = bm_t.node_tree.nodes.new("ShaderNodeTexImage")
-            tn.name = nm
-            tn.image = mat.node_tree.nodes[nm].image
-        bake_mats.append(bm_t)
-
+    # Pass 1: Per-garment 1-sample geometry bakes (POS, WN, NGEO, GID) with 6-ring overlap skirts
     for g in range(len(LABELS)):
         valid_l = (face_lab_l == g) & ~l_inner_face
         v_g = lab_h == g
         if not valid_l.any() or not v_g.any():
             continue
-        # 6-ring overlap skirt past garment seams + pure-garment color/roughness projection on border/skirt
-        # verts guarantees ZERO white teeth on the neck, ZERO brown bleed on collar/cuffs, and ZERO rainbow normals!
         pure_g = v_g & ~h_border
         if pure_g.sum() < 16:
             pure_g = v_g
@@ -2296,7 +3554,6 @@ def bake(H, L, lab_h, lab_l, inner_mouth=None):
         Hg = _submesh(H, f_mask_h, "_bake_hi", coll, pure_mask=pure_g)
         Hg.data.materials.append(src)
         Lg = _copy(L, "_bake_lo")
-        # Assign bake-target materials IN-PLACE (never .clear(), which wipes polygon material_index to 0!)
         for slot_i, bm_t in enumerate(bake_mats):
             Lg.data.materials[slot_i] = bm_t
         bm = bmesh.new()
@@ -2305,49 +3562,135 @@ def bake(H, L, lab_h, lab_l, inner_mouth=None):
         bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.where(~valid_l)[0]], context="FACES")
         bm.to_mesh(Lg.data)
         bm.free()
-        # Clean cage (4.5 mm on skin) guarantees perpendicular ray hits right up to the collar border!
-        cage = 0.0045 if g in (SKIN, HANDS) else 0.0052
-        ray_d = 0.014 if g in (SKIN, HANDS) else 0.020
-        for node_name, attr_name, kind in (("BC", "taxi_col", "EMIT"), ("R", "taxi_rough", "EMIT"), ("N", None, "NORMAL")):
-            wire(g, node_name, attr_name)
+
+        # Tight overhang-safe cages prevent ray-through artifacts on thin visor brim & collar lapels!
+        cage = 0.0036 if g in (SKIN, CAP) else 0.0044
+        ray_d = 0.012 if g in (SKIN, CAP) else 0.016
+        sc.cycles.samples = 1
+        for tag, kind in (("POS", "EMIT"), ("WN", "EMIT"), ("GID", "EMIT"), ("NGEO", "NORMAL")):
+            wire_mode(tag)
             for bm_t in bake_mats:
-                bm_t.node_tree.nodes.active = bm_t.node_tree.nodes[node_name]
+                bm_t.node_tree.nodes.active = bm_t.node_tree.nodes[tag]
             bpy.ops.object.select_all(action="DESELECT")
             Hg.select_set(True)
             Lg.select_set(True)
             bpy.context.view_layer.objects.active = Lg
-            bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=cage,
-                                max_ray_distance=ray_d, margin=6, use_clear=False, normal_space="TANGENT")
-        for o in (Hg, Lg):
-            me = o.data
-            bpy.data.objects.remove(o, do_unlink=True)
-            bpy.data.meshes.remove(me)
-        print("TAXI_TRIPO_BAKED", LABELS[g])
-
-    for bm_t in bake_mats:
-        bpy.data.materials.remove(bm_t)
-
-    for mat in L.data.materials:
-        is_cloth = mat.name == "M_taxi_driver_cloth"
-        for nm in ("BC", "R", "N"):
-            img = mat.node_tree.nodes[nm].image
-            # On cloth BC, also treat stray pure-black ray misses (< 0.004) as unbaked holes and inpaint cleanly!
-            _fill_unbaked(
-                img,
-                rounds=48,
-                is_normal=(nm == "N"),
-                dark_hole_thresh=0.004 if (is_cloth and nm == "BC") else 0.0,
+            bpy.ops.object.bake(
+                type=kind, use_selected_to_active=True, cage_extrusion=cage,
+                max_ray_distance=ray_d, margin=6, use_clear=False, normal_space="TANGENT",
             )
-            img.pack()
+        for o in (Hg, Lg):
+            me_o = o.data
+            bpy.data.objects.remove(o, do_unlink=True)
+            bpy.data.meshes.remove(me_o)
+        print("TAXI_TRIPO_BAKED_GEOM", LABELS[g])
+
+    # Pass 2: True 16-sample Cycles raytraced Ambient Occlusion against the WHOLE smoothed sculpt `H`
+    # so inter-garment shadows (cap visor on forehead, chin on neck, collar on shirt, belt on waist) bake accurately!
+    old_h_mats = list(H.data.materials)
+    H.data.materials.clear()
+    H.data.materials.append(src)
+    Lg_all = _copy(L, "_bake_ao_lo")
+    for slot_i, bm_t in enumerate(bake_mats):
+        Lg_all.data.materials[slot_i] = bm_t
+    if l_inner_face.any():
+        bm = bmesh.new()
+        bm.from_mesh(Lg_all.data)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.where(l_inner_face)[0]], context="FACES")
+        bm.to_mesh(Lg_all.data)
+        bm.free()
+    sc.cycles.samples = 4
+    wire_mode("AO")
+    for bm_t in bake_mats:
+        bm_t.node_tree.nodes.active = bm_t.node_tree.nodes["AO"]
+    bpy.ops.object.select_all(action="DESELECT")
+    H.select_set(True)
+    Lg_all.select_set(True)
+    bpy.context.view_layer.objects.active = Lg_all
+    bpy.ops.object.bake(
+        type="EMIT", use_selected_to_active=True, cage_extrusion=0.0042,
+        max_ray_distance=0.016, margin=6, use_clear=False,
+    )
+    me_ao = Lg_all.data
+    bpy.data.objects.remove(Lg_all, do_unlink=True)
+    bpy.data.meshes.remove(me_ao)
+    H.data.materials.clear()
+    for om in old_h_mats:
+        H.data.materials.append(om)
+    print("TAXI_TRIPO_BAKED_AO_COMPLETE")
+
+    # Pass 3: Synthesize full-resolution per-texel BC, ORM (R=AO, G=Roughness, B=Metallic), and RNM Normal maps!
+    patches = _load_photo_patches()
+
+    def read_img(im):
+        iw, ih = im.size
+        buf = np.empty(iw * ih * 4, np.float32)
+        im.pixels.foreach_get(buf)
+        return buf.reshape(ih, iw, 4)
+
+    def write_rgb_to_img(dst_img, rgb_arr, is_normal=False):
+        dw, dh = dst_img.size
+        arr = _resize_bilinear(rgb_arr, dh, dw)
+        if is_normal:
+            nv = arr * 2.0 - 1.0
+            nv /= np.maximum(np.linalg.norm(nv, axis=-1, keepdims=True), 1e-6)
+            arr = np.clip(nv * 0.5 + 0.5, 0.0, 1.0)
+        rgba = np.concatenate([np.clip(arr, 0.0, 1.0), np.ones((dh, dw, 1), np.float32)], -1)
+        dst_img.pixels.foreach_set(rgba.astype(np.float32).ravel())
+        dst_img.pack()
+
+    for slot_i, mat in enumerate(L.data.materials):
+        bufs = tmp_imgs[slot_i]
+        pos_raw = read_img(bufs["POS"])
+        wn_raw = read_img(bufs["WN"])
+        ngeo_raw = read_img(bufs["NGEO"])
+        gid_raw = read_img(bufs["GID"])
+        ao_raw = read_img(bufs["AO"])
+
+        sh_h, sh_w = pos_raw.shape[:2]
+        valid = pos_raw[..., 3] > 0.5
+        # Strictly reject backface / grazing / cuff-lining ray-miss normals so ZERO rainbow/green bars survive!
+        n_xy_dev = np.hypot(ngeo_raw[..., 0] - 0.5, ngeo_raw[..., 1] - 0.5)
+        n_ok = valid & (ngeo_raw[..., 3] > 0.5) & (ngeo_raw[..., 2] > 0.72) & (n_xy_dev < 0.36)
+        ngeo_clean = _dilate_and_pad(ngeo_raw[..., :3], n_ok, rounds=18, fallback=(0.5, 0.5, 1.0))
+
+        pos_3 = pos_raw[..., :3] * 4.0 - 2.0
+        wn_3 = wn_raw[..., :3] * 2.0 - 1.0
+        wn_3 /= np.maximum(np.linalg.norm(wn_3, axis=-1, keepdims=True), 1e-6)
+
+        ao_ok = ao_raw[..., 3] > 0.5
+        ao_clean = _dilate_and_pad(ao_raw[..., :3], ao_ok, rounds=14, fallback=(1.0, 1.0, 0.5))
+        ao_up = _resize_bilinear(ao_clean, sh_h, sh_w)
+
+        gid_ok = gid_raw[..., 3] > 0.5
+        gid_clean = _dilate_and_pad(gid_raw[..., :3], gid_ok, rounds=14, fallback=(0.5, 0.5, 0.0))
+        gid_up = np.round(_resize_bilinear(gid_clean[..., 2], sh_h, sh_w) * 7.0).astype(np.int8)
+
+        if mat.name == "M_taxi_driver_skin":
+            bc_out, orm_out, n_out = _synth_skin_atlas(pos_3, wn_3, ngeo_clean, ao_up, valid, patches)
+        elif mat.name == "M_taxi_driver_cloth":
+            bc_out, orm_out, n_out = _synth_cloth_atlas(pos_3, wn_3, ngeo_clean, ao_up, gid_up, valid, patches)
+        elif mat.name == "M_taxi_driver_cap":
+            bc_out, orm_out, n_out = _synth_cap_atlas(pos_3, wn_3, ngeo_clean, ao_up, valid, patches)
+        else:
+            bc_out, orm_out, n_out = _synth_leather_atlas(pos_3, wn_3, ngeo_clean, ao_up, gid_up, valid, patches)
+
+        write_rgb_to_img(mat.node_tree.nodes["BC"].image, bc_out, is_normal=False)
+        write_rgb_to_img(mat.node_tree.nodes["R"].image, orm_out, is_normal=False)
+        write_rgb_to_img(mat.node_tree.nodes["N"].image, n_out, is_normal=True)
         mat.node_tree.nodes.active = mat.node_tree.nodes["BC"]
 
-    # Finally paint the dark shadowed oral cavity strip cleanly into the skin atlas!
+    # Paint the shadowed oral cavity strip cleanly into SKIN_ORAL_UV (BC, ORM, N)
     _paint_oral_cavity_uv(L, inner_mouth)
 
+    # Clean up temporary bake images & materials
+    for bufs in tmp_imgs:
+        for im in bufs.values():
+            bpy.data.images.remove(im)
+    for bm_t in bake_mats:
+        bpy.data.materials.remove(bm_t)
     bpy.data.materials.remove(src)
-    for img, _ in details.values():
-        if img.name in bpy.data.images:
-            bpy.data.images.remove(img)
     sc.render.engine = engine
 
 
@@ -2402,8 +3745,9 @@ def _dampen_hand_pinch(sh, pts, rim):
 
 
 def _composite_scanhand_textures(L, src_mat, face_uvs):
-    """Composite ScanHand's real 4K photographic skin, knuckles, tendons, creases and fingernails
-    directly into SKIN_HAND_UV of T_taxi_driver_skin_BC/R/N, tone-matched to the baked face/neck!"""
+    """Composite ScanHand's 4K photographic skin, knuckles, tendons, veins, palm creases, and realistic
+    fingernails + cuticles into SKIN_HAND_UV of T_taxi_driver_skin_BC/R(ORM)/N, tone-matched to the
+    baked face/neck with authentic dorsal vs palmar contrast and glossy nail roughness (~0.26-0.34)."""
     import taxi_driver_wardrobe as wardrobe
 
     links = src_mat.node_tree.links
@@ -2415,7 +3759,7 @@ def _composite_scanhand_textures(L, src_mat, face_uvs):
     dst_r = skin_mat.node_tree.nodes["R"].image
     dst_n = skin_mat.node_tree.nodes["N"].image
 
-    # Sample actual baked face/neck skin median directly from dst_bc so colorspace & tone match 100%!
+    # Sample actual baked face/neck skin median directly from dst_bc so tone matches seamlessly
     w_bc, h_bc = dst_bc.size
     bc_buf = np.empty(w_bc * h_bc * 4, np.float32)
     dst_bc.pixels.foreach_get(bc_buf)
@@ -2423,14 +3767,12 @@ def _composite_scanhand_textures(L, src_mat, face_uvs):
     hy0 = int(SKIN_HEAD_UV[1] * h_bc)
     head_rgb = bc_arr[hy0:, :, :3]
     head_lum = head_rgb @ np.array([0.299, 0.587, 0.114], np.float32)
-    skin_px = (head_rgb[..., 0] > head_rgb[..., 1] * 1.12) & (head_rgb[..., 1] > head_rgb[..., 2] * 1.08) & (head_lum > 0.14) & (head_lum < 0.52)
+    skin_px = (head_rgb[..., 0] > head_rgb[..., 1] * 1.12) & (head_rgb[..., 1] > head_rgb[..., 2] * 1.08) & (head_lum > 0.14) & (head_lum < 0.54)
     if skin_px.sum() > 200:
-        target_hand_rgb = np.median(head_rgb[skin_px], axis=0).astype(np.float64) * np.array([0.95, 0.93, 0.92])
+        target_hand_rgb = np.median(head_rgb[skin_px], axis=0).astype(np.float64) * np.array([0.96, 0.94, 0.92])
     else:
         target_hand_rgb = np.array(PALETTE[HANDS], np.float64)
 
-    # Re-tone ScanHand's 2K photo skin cleanly: strip BOTH bright glinting hairs AND dark hairy back-of-hand
-    # shadow blotches while preserving natural knuckle warmth, joint creases, tendons, palm lines & nails!
     rgba = wardrobe._image_np(bc_src, 2048)
     rgb = rgba[..., :3].astype(np.float64)
     lum = rgb @ np.array([0.299, 0.587, 0.114])
@@ -2441,33 +3783,95 @@ def _composite_scanhand_textures(L, src_mat, face_uvs):
     med_l = float(np.median(lum[valid]))
     chroma = rgb / np.maximum(lum, 1e-3)[..., None]
     med_c = np.median(chroma[valid], axis=0)
-    hp_wide = lum - wardrobe._box_blur(lum, 9)
-    # Remove dark back-of-hand hair smudges (0.72) & bright hair glints (0.88), leaving smooth living skin!
-    lum2 = lum - np.minimum(hp_wide, 0.0) * 0.72 - np.maximum(hp_wide, 0.0) * 0.88
-    low = np.maximum(wardrobe._masked_blur(lum2, covered, 42), 1e-3)
-    flat = lum2 / low * med_l * (low / med_l) ** 0.14
-    shade = np.clip(flat / med_l, 0.64, 1.24) ** 0.82
-    dev = np.clip((chroma - med_c) / med_c, -0.35, 0.35)
-    hand_bc_full = np.clip(target_hand_rgb * shade[..., None] * (1.0 + 0.15 * dev), 0.02, 0.90)
-    pad = np.stack([wardrobe._masked_blur(hand_bc_full[..., i], covered, 12) for i in range(3)], -1)
-    hand_bc_full = np.where(covered[..., None], hand_bc_full, pad).astype(np.float32)
 
-    # High-pass ScanHand's normal map to strip its global low-frequency orange/magenta tilt bias
-    # (raw Image_2 mean=[0.719, 0.332, 0.950] caused harsh directional glare on the right hand!)
-    # while keeping 100% pure tangent-space [0.5, 0.5, 1.0]-centered knuckles, tendons, creases & nails!
+    # UV grid in ScanHand coordinates (row 0 = V=0 bottom, col 0 = U=0 left):
+    # u < 0.50 = dorsal back of hand + all 5 fingernails; u >= 0.50 = palm + inner fingers + palm creases!
+    yy_g, xx_g = np.mgrid[0:2048, 0:2048]
+    u_g = xx_g / 2048.0
+    v_g = yy_g / 2048.0
+    is_palm = _sstep(0.48, 0.52, u_g)
+    is_dorsal = 1.0 - is_palm
+
+    # Detect all 5 dorsal fingernails precisely from ScanHand's photographic blue/green keratin ratio,
+    # restricted strictly to the 5 measured fingertip nail discs (zero thumb-web / side-finger specular bleed!).
+    bg_ratio = rgb[..., 2] / np.maximum(rgb[..., 1], 1e-3)
+    in_nail_tip = np.zeros_like(u_g, bool)
+    for nu, nv, nr_max in (
+        (0.032, 0.703, 0.032),  # thumb
+        (0.122, 0.903, 0.025),  # index
+        (0.270, 0.974, 0.034),  # middle
+        (0.408, 0.924, 0.033),  # ring
+        (0.477, 0.824, 0.028),  # pinky
+    ):
+        in_nail_tip |= np.hypot(u_g - nu, v_g - nv) < nr_max
+    nail_raw = (
+        covered
+        & in_nail_tip
+        & (lum > 0.44)
+        & (bg_ratio > 0.89)
+    ).astype(np.float64)
+    # Softly feathered organic nail plate mask (no chalky pink halo!)
+    nail_m = np.clip(wardrobe._box_blur(nail_raw, 6) * 1.25 - 0.14, 0.0, 1.0)
+    # Subtle darker warm-brown cuticle & lateral nail-fold rim surrounding each nail plate
+    nail_dil = np.clip(wardrobe._box_blur((nail_m > 0.25).astype(np.float64), 8) * 1.6, 0.0, 1.0)
+    cuticle_rim = np.clip(nail_dil - nail_m, 0.0, 1.0) * (1.0 - nail_m)
+
+    # Preserve knuckles, tendons, veins, joint creases & palm lines while removing pale glinting forearm hairs!
+    hp_wide = lum - wardrobe._box_blur(lum, 9)
+    # Soften hair flecks ONLY on dorsal forearm/back (keep palm creases and knuckle creases crisp!)
+    hair_damp = is_dorsal * (1.0 - nail_m) * _sstep(0.92, 0.65, v_g)
+    lum2 = lum - np.minimum(hp_wide, 0.0) * (0.45 * hair_damp) - np.maximum(hp_wide, 0.0) * (0.84 * hair_damp)
+    low = np.maximum(wardrobe._masked_blur(lum2, covered, 46), 1e-3)
+    flat = lum2 / low * med_l * (low / med_l) ** 0.16
+    shade = np.clip(flat / med_l, 0.56, 1.28) ** 0.88
+    # Enhance real palm creases & finger-joint folds cleanly so hands never read like smooth rubber!
+    crease_dark = np.clip(-hp / np.maximum(med_l, 1e-3), 0.0, 0.35)
+    shade *= (1.0 - (0.35 + 0.55 * is_palm) * crease_dark)
+
+    dev = np.clip((chroma - med_c) / med_c, -0.40, 0.40)
+    # Authentic dorsal vs palmar skin tone: sun-tanned warm dorsal vs naturally lighter warm-ochre palm!
+    hand_base = target_hand_rgb[None, None, :] * (
+        is_dorsal[..., None] * np.array([1.00, 1.00, 1.00])
+        + is_palm[..., None] * np.array([1.15, 1.10, 1.05])
+    )
+    hand_bc_full = hand_base * shade[..., None] * (1.0 + 0.24 * dev)
+    # Subtle living vascular redness on dorsal knuckles & distal fingertips
+    knuckle_warm = is_dorsal * (1.0 - nail_m) * _sstep(0.68, 0.88, v_g) * _sstep(0.95, 1.15, shade)
+    hand_bc_full = hand_bc_full * (1.0 - 0.18 * knuckle_warm[..., None]) + np.array([0.52, 0.28, 0.20]) * (0.18 * knuckle_warm[..., None])
+    # Realistic weathered Khmer fingernails: muted translucent warm beige-tan keratin blending naturally into skin
+    nail_bed = np.array([0.485, 0.348, 0.268]) * (0.88 + 0.20 * np.clip(lum / np.maximum(med_l, 1e-3), 0.65, 1.25))[..., None]
+    nail_tip = np.clip((lum - 0.74) / 0.20, 0.0, 1.0) * nail_m
+    nail_col = nail_bed * (1.0 - 0.30 * nail_tip[..., None]) + np.array([0.565, 0.495, 0.405]) * (0.30 * nail_tip[..., None])
+    hand_bc_full = hand_bc_full * (1.0 - 0.24 * cuticle_rim[..., None]) + np.array([0.29, 0.18, 0.13]) * (0.24 * cuticle_rim[..., None])
+    hand_bc_full = hand_bc_full * (1.0 - 0.84 * nail_m[..., None]) + nail_col * (0.84 * nail_m[..., None])
+    hand_bc_full = np.clip(hand_bc_full, 0.02, 0.92)
+    hand_bc_full = _dilate_and_pad(hand_bc_full, covered, rounds=16, fallback=target_hand_rgb)
+
+    # Crisp high-pass ScanHand normal map (keeps tendons, knuckle folds, palm creases & nail edges, strips tilt bias!)
     n_raw = wardrobe._image_np(n_src, 2048)[..., :3].astype(np.float64) * 2.0 - 1.0
-    n_sm = np.stack([wardrobe._box_blur(n_raw[..., i], 3) for i in range(3)], -1)
-    n_low = np.stack([wardrobe._masked_blur(n_sm[..., i], covered, 28) for i in range(3)], -1)
-    n_hp_xy = (n_sm[..., :2] - n_low[..., :2]) * 0.75
+    n_sm = np.stack([wardrobe._box_blur(n_raw[..., i], 2) for i in range(3)], -1)
+    n_low = np.stack([wardrobe._masked_blur(n_sm[..., i], covered, 30) for i in range(3)], -1)
+    n_hp_xy = (n_sm[..., :2] - n_low[..., :2]) * 1.15
+    # Add subtle crisp nail-plate rim step into normal map
+    ng_x = np.roll(nail_m, -1, 1) - np.roll(nail_m, 1, 1)
+    ng_y = np.roll(nail_m, -1, 0) - np.roll(nail_m, 1, 0)
+    n_hp_xy[..., 0] -= ng_x * 0.45
+    n_hp_xy[..., 1] -= ng_y * 0.45
     n_clean = np.concatenate([n_hp_xy, np.ones((*n_hp_xy.shape[:2], 1), np.float64)], -1)
     n_clean /= np.maximum(np.linalg.norm(n_clean, axis=-1, keepdims=True), 1e-6)
-    flat_n = np.array([0.0, 0.0, 1.0], np.float64)
-    n_clean = np.where(covered[..., None], n_clean, flat_n)
+    n_clean = np.where(covered[..., None], n_clean, np.array([0.0, 0.0, 1.0], np.float64))
     hand_n_full = (n_clean * 0.5 + 0.5).astype(np.float32)
 
-    # Subtle weathered hand roughness variation (creases slightly more matte, knuckles soft satin)
-    hand_r_full = np.clip(0.64 - (shade - 1.0) * 0.08, 0.52, 0.78).astype(np.float32)
-    hand_r_full = np.stack([hand_r_full, hand_r_full, hand_r_full], -1)
+    # Packed ORM for hands: R = Crevice AO (finger webs, palm lines, knuckle folds),
+    # G = Roughness (glossy fingernails ~0.28, satin dorsal knuckles ~0.48-0.58, matte palm ~0.62-0.74), B = 0.0!
+    hand_ao = np.clip(0.86 + 0.14 * (shade - 0.85) - 0.55 * crease_dark - 0.22 * cuticle_rim, 0.42, 1.0)
+    hand_rough = (
+        is_dorsal * np.clip(0.54 - (shade - 1.0) * 0.10 + 0.16 * crease_dark, 0.46, 0.66)
+        + is_palm * np.clip(0.66 + 0.20 * crease_dark - (shade - 1.0) * 0.06, 0.58, 0.78)
+    )
+    hand_rough = hand_rough * (1.0 - nail_m) + (0.28 + 0.05 * nail_tip) * nail_m
+    hand_orm_full = np.stack([hand_ao, hand_rough, np.zeros_like(hand_ao)], -1).astype(np.float32)
+    hand_orm_full = np.where(covered[..., None], hand_orm_full, np.array([1.0, 0.56, 0.0], np.float32))
 
     cu0, cv0, cuw, cvh = HAND_SCAN_UV_CROP
     du0, dv0, duw, dvh = SKIN_HAND_UV
@@ -2483,9 +3887,7 @@ def _composite_scanhand_textures(L, src_mat, face_uvs):
         dy0 = max(0, int(dv0 * dh))
         dy1 = min(dh, int((dv0 + dvh) * dh))
         tw, th = max(1, dx1 - dx0), max(1, dy1 - dy0)
-        yy = np.clip((np.arange(th) * crop.shape[0] / th).astype(np.int32), 0, crop.shape[0] - 1)
-        xx = np.clip((np.arange(tw) * crop.shape[1] / tw).astype(np.int32), 0, crop.shape[1] - 1)
-        resized = crop[np.ix_(yy, xx)]
+        resized = _resize_bilinear(crop, th, tw)
         if is_normal:
             nv = resized * 2.0 - 1.0
             nv /= np.maximum(np.linalg.norm(nv, axis=-1, keepdims=True), 1e-6)
@@ -2493,7 +3895,6 @@ def _composite_scanhand_textures(L, src_mat, face_uvs):
         buf = np.empty(dw * dh * 4, np.float32)
         dst_img.pixels.foreach_get(buf)
         arr = buf.reshape(dh, dw, 4)
-        # 4-pixel bleed margin around the hand rect so mipmaps never bleed black background!
         pad_px = 4
         px0, px1 = max(0, dx0 - pad_px), min(dw, dx1 + pad_px)
         py0, py1 = max(0, dy0 - pad_px), min(dh, dy1 + pad_px)
@@ -2505,9 +3906,12 @@ def _composite_scanhand_textures(L, src_mat, face_uvs):
         dst_img.pack()
 
     paste_crop(dst_bc, hand_bc_full, is_normal=False)
-    paste_crop(dst_r, hand_r_full, is_normal=False)
+    paste_crop(dst_r, hand_orm_full, is_normal=False)
     paste_crop(dst_n, hand_n_full, is_normal=True)
-    print("TAXI_TRIPO_SCANHAND_TEX_COMPOSITED target_rgb=", np.round(target_hand_rgb, 3).tolist())
+    print(
+        "TAXI_TRIPO_SCANHAND_TEX_COMPOSITED target_rgb=", np.round(target_hand_rgb, 3).tolist(),
+        "nail_px=", int((nail_m > 0.5).sum()),
+    )
 
 
 def graft_scanned_hands(L, lab, lip_sides):
@@ -2839,77 +4243,117 @@ def shapes(L, lab, hand_w, lip_sides=None, hand_tense_pts=None):
     keys["look_sora"] = head_turn(-42.0, 2.5, shoulder_share=-6.0)
     keys["nod"] = head_turn(0.0, 8.5)
 
-    # Talking: expressive anatomical jaw rotation (~15.5 deg at talk=1.0) + smooth fleshy parted lips
-    # over rounded inner oral depth and subtle upper teeth hint so every syllable reads clearly!
+    # Talking: natural anatomical oval mouth opening (~10.5 deg mandible rotation + subtle condylar glide)
+    # parting fleshy rounded lips over a genuine 36 mm deep concave hollow dark oral cavity from BOTH
+    # front and 3/4 side views (zero sharp V-notch, zero convex inner wall, zero stretched corner triangles!).
     rel_m = co - mc
     dv_m = rel_m @ lat
     du_m = rel_m @ f
     dz_m = z - mc[2]
 
     hinge = ear_mid - np.array((0.0, 0.0, 0.013)) + f * 0.011
-    jaw_rot = _rot_about(co, hinge, lat, math.radians(15.5))
+    jaw_rot = _rot_about(co, hinge, lat, math.radians(10.5))
 
-    # Strict topological separation between upper lip (+1/+2) and lower lip (-1/-2)
-    is_upper = np.zeros(len(co), bool)
-    is_lower = np.zeros(len(co), bool)
-    is_lower_inner = np.zeros(len(co), bool)
-    if lip_sides is not None and len(lip_sides) == len(co):
-        is_upper = lip_sides > 0
-        is_lower = lip_sides < 0
-        is_lower_inner = lip_sides == -2
+    # Per-ring topological separation matching carve_mouth_cavity():
+    # +1/+3 outer upper lip, +6 up_r0 lip bevel, +2 up_r1 lip roll, +4 up_r2 dental arch, +5 up_r3 back palate
+    # -1/-3 outer lower lip, -6 lo_r0 lip bevel, -2 lo_r1 lip roll, -4 lo_r2 oral floor,   -5 lo_r3 back throat
+    n_co = len(co)
+    has_sides = lip_sides is not None and len(lip_sides) == n_co
+    ls = lip_sides if has_sides else np.zeros(n_co, np.int8)
+    is_upper = ls > 0
+    is_lower = ls < 0
+    is_up_r0 = ls == 6
+    is_up_r1 = ls == 2
+    is_up_r2 = ls == 4
+    is_up_r3 = ls == 5
+    is_lo_r0 = ls == -6
+    is_lo_r1 = ls == -2
+    is_lo_r2 = ls == -4
+    is_lo_r3 = ls == -5
+    is_oral_inner = np.isin(np.abs(ls), (2, 4, 5, 6))
 
-    # Exact bisected lip-parting plane matching carve_mouth_cavity (plus topological +3/-3 side tags -> ZERO stretched faces!)
-    half_w = 0.0190
+    # Measure exact slit corner lateral bounds from the carved lip rims so oval_arch hits ZERO
+    # with ZERO slope right at BOTH welded corners (eliminating any vertical square corner step!).
+    slit_rim = (ls == 1) | (ls == -1)
+    half_w = 0.0208
+    if slit_rim.any():
+        dv_rim = dv_m[slit_rim]
+        hw_r = max(0.015, float(-dv_rim.min()))
+        hw_l = max(0.015, float(dv_rim.max()))
+    else:
+        hw_r = hw_l = half_w
+
+    # Smooth raised-cosine oval arch: wide natural rounded middle AND zero-cliff convergence into welded corners!
+    def oval_arch(dv_arr, span_r, span_l=None):
+        sp = np.where(dv_arr < 0.0, span_r, span_r if span_l is None else span_l)
+        t = np.clip(np.abs(dv_arr) / np.maximum(sp, 1e-5), 0.0, 1.0)
+        return np.power(0.5 * (1.0 + np.cos(math.pi * t)), 0.72)
+
     z_cut_here = mc[2] - 0.0005
     d_below = np.maximum(0.0, z_cut_here - z)
 
-    # On the cut slit (d_below=0), jaw opening tapers smoothly to 0 right at the welded mouth corners (±half_w);
-    # further down on the lower lip & chin (d_below > 0), the active mandible width widens smoothly across the jaw!
-    jaw_span = half_w + 0.048 * _sstep(0.001, 0.022, d_below)
-    lat_jaw = _sstep(jaw_span, jaw_span * 0.16, np.abs(dv_m))
-    # Smooth vertical chin/neck fade only BELOW the chin (never at the lip line!), and smooth cheek fade outside corners
+    # Outer jaw/chin opening field: smooth C1 blend across welded corners (zero harsh corner stretching!)
+    widen = 0.044 * _sstep(0.002, 0.026, d_below)
+    lat_jaw = oval_arch(dv_m, hw_r + widen, hw_l + widen)
     below_cut = ((z <= z_cut_here) & (~is_upper)) | is_lower
-    outer_z_fade = _sstep(z_cut_here + 0.011, z_cut_here - 0.011, z)
-    in_slit_x = np.abs(dv_m) < half_w - 0.0005
-    vert_jaw = np.where(in_slit_x, np.where(below_cut & (~is_upper), 1.0, 0.0), outer_z_fade)
+    outer_z_fade = _sstep(z_cut_here + 0.014, z_cut_here - 0.014, z)
+    hw_side = np.where(dv_m < 0.0, hw_r, hw_l)
+    in_slit_blend = _sstep(hw_side + 0.004, hw_side - 0.001, np.abs(dv_m))
+    slit_step = np.where(below_cut & (~is_upper), 1.0, 0.0)
+    vert_jaw = in_slit_blend * slit_step + (1.0 - in_slit_blend) * outer_z_fade
     chin_fade = _sstep(chin[2] - 0.044, chin[2] - 0.005, z)
     fwd_jaw = _sstep(-0.028, 0.015, (co - pivot) @ f)
 
     jaw_w = (lab == SKIN).astype(np.float64) * vert_jaw * lat_jaw * chin_fade * fwd_jaw
     jaw_w = np.where(is_upper, 0.0, jaw_w)
-    # Lower lip rim (-1) and inner oral floor (-2) strictly follow the smooth lateral arch
-    is_lower_slit = (lip_sides == -1) | (lip_sides == -2) if (lip_sides is not None and len(lip_sides) == len(co)) else np.zeros(len(co), bool)
-    if is_lower_slit.any():
-        slit_lat_w = _sstep(half_w, half_w * 0.16, np.abs(dv_m))
-        jaw_w = np.where(is_lower_slit, slit_lat_w, jaw_w)
+
+    # Exact per-ring jaw participation so the hollow oral chamber opens deeply behind rounded lips!
+    slit_oval = oval_arch(dv_m, hw_r, hw_l)
+    jaw_w = np.where((ls == -1) | is_lo_r0 | is_lo_r1 | is_lo_r2, slit_oval, jaw_w)
+    jaw_w = np.where(is_lo_r3, slit_oval * 0.55, jaw_w)
 
     talk_pts = co + jaw_w[:, None] * (jaw_rot - co)
 
-    # Natural fleshy lower-lip outward/downward roll at center; inner lower pouch tucks strictly BACKWARD (-f) so zero poke-through!
-    lo_bell = _sstep(half_w, half_w * 0.16, np.abs(dv_m)) * _sstep(0.017, 0.0, d_below) * _sstep(-0.013, 0.004, du_m)
-    lo_outer_w = (lab == SKIN).astype(np.float64) * np.where(below_cut & (~is_upper) & (~is_lower_inner), lo_bell, 0.0)
-    lo_inner_w = (lab == SKIN).astype(np.float64) * np.where(is_lower_inner, _sstep(half_w, half_w * 0.16, np.abs(dv_m)), 0.0)
-    talk_pts += lo_outer_w[:, None] * (np.array((0.0, 0.0, -0.0022)) + f * 0.0014)[None, :]
-    talk_pts += lo_inner_w[:, None] * (np.array((0.0, 0.0, -0.0024)) - f * 0.0036)[None, :]
+    # Subtle natural mandibular condylar forward glide on outer lower lip & chin so the lower lip opens
+    # cleanly below the upper lip (NOT collapsing 11 mm backward into a deep overbite slab!).
+    glide_w = jaw_w * np.where(is_oral_inner, 0.0, 1.0) * _sstep(-0.032, 0.005, du_m)
+    talk_pts += glide_w[:, None] * (f * 0.0032)[None, :]
 
-    # Natural upper-lip lift (+2.8 mm at center cupid's bow, fading smoothly to 0 at corners & nose base)
-    # Keep inner upper teeth ring (+2) anchored cleanly behind the upper lip so upper teeth stay realistic!
-    is_upper_inner = (lip_sides == 2) if (lip_sides is not None and len(lip_sides) == len(co)) else np.zeros(len(co), bool)
+    # Outer lower lip subtle fleshy fullness & downward rounding
+    lo_bell = slit_oval * _sstep(0.016, 0.0, d_below) * _sstep(-0.016, 0.004, du_m)
+    lo_outer_w = (lab == SKIN).astype(np.float64) * np.where(below_cut & (~is_upper) & (~is_oral_inner), lo_bell, 0.0)
+    talk_pts += lo_outer_w[:, None] * (np.array((0.0, 0.0, -0.0010)) + f * 0.0010)[None, :]
+
+    # Lower lip bevel (lo_r0, -6) tracks outer lower lip smoothly for lush fleshy rounded rim thickness!
+    talk_pts += np.where(is_lo_r0, slit_oval, 0.0)[:, None] * (np.array((0.0, 0.0, -0.0010)) + f * 0.0034)[None, :]
+    # Inner lower lip roll (lo_r1, -2): curls smoothly down & back behind the fleshy lower lip cushion
+    talk_pts += np.where(is_lo_r1, slit_oval, 0.0)[:, None] * (np.array((0.0, 0.0, -0.0020)) + f * 0.0012)[None, :]
+    # Inner lower oral floor (lo_r2, -4): drops DEEPER down & retracts BACKWARD (-f) so Sora's 3/4 side view
+    # looks cleanly PAST the rounded fleshy lower lip straight into the deep dark hollow oral cavity!
+    talk_pts += np.where(is_lo_r2, slit_oval, 0.0)[:, None] * (np.array((0.0, 0.0, -0.0040)) - f * 0.0055)[None, :]
+
+    # Natural upper-lip oval arch lift (+3.4 mm at center, rolling subtly outward)
     d_above = np.maximum(0.0, z - z_cut_here)
-    up_bell = _sstep(half_w, half_w * 0.16, np.abs(dv_m)) * _sstep(0.015, 0.0, d_above) * _sstep(-0.013, 0.004, du_m)
-    up_lip_w = (lab == SKIN).astype(np.float64) * np.where(((~below_cut) | is_upper) & (~is_upper_inner), up_bell, 0.0)
-    up_lip_w = np.where(is_lower, 0.0, up_lip_w)
-    talk_pts += up_lip_w[:, None] * (np.array((0.0, 0.0, +0.0028)) + f * 0.0010)[None, :]
+    up_bell = slit_oval * _sstep(0.015, 0.0, d_above) * _sstep(-0.016, 0.004, du_m)
+    up_outer_w = (lab == SKIN).astype(np.float64) * np.where(((~below_cut) | is_upper) & (~is_oral_inner), up_bell, 0.0)
+    up_outer_w = np.where(is_lower, 0.0, up_outer_w)
+    talk_pts += up_outer_w[:, None] * (np.array((0.0, 0.0, +0.0034)) + f * 0.0012)[None, :]
+    # Upper lip bevel (up_r0, +6) & inner roll (up_r1, +2) rise smoothly with upper lip for thick rounded rim!
+    talk_pts += np.where(is_up_r0, slit_oval, 0.0)[:, None] * (np.array((0.0, 0.0, +0.0034)) + f * 0.0008)[None, :]
+    talk_pts += np.where(is_up_r1, slit_oval, 0.0)[:, None] * (np.array((0.0, 0.0, +0.0030)) - f * 0.0005)[None, :]
+    # Recessed upper dental arch (up_r2, +4) stays anchored in the maxilla (subtle teeth peek under lifted lip!)
+    talk_pts += np.where(is_up_r2, slit_oval, 0.0)[:, None] * (np.array((0.0, 0.0, -0.0004)) - f * 0.0008)[None, :]
 
-    # Subtle mouth-corner inward rounding & slight downward pull as jaw opens
+    # Subtle mouth-corner inward rounding as lips part into a smooth natural oval
     corner_w = (
         (lab == SKIN).astype(np.float64)
-        * np.exp(-(((np.abs(dv_m) - 0.0185) / 0.0080) ** 2))
-        * np.exp(-((dz_m / 0.0080) ** 2))
-        * _sstep(-0.015, 0.002, du_m)
+        * np.where(is_oral_inner, 0.0, 1.0)
+        * np.exp(-(((np.abs(dv_m) - hw_side) / 0.0085) ** 2))
+        * np.exp(-((dz_m / 0.0085) ** 2))
+        * _sstep(-0.020, 0.002, du_m)
     )
     inward_lat = -np.sign(dv_m)[:, None] * lat[None, :]
-    talk_pts += corner_w[:, None] * (inward_lat * 0.0016 + np.array((0.0, 0.0, -0.0014))[None, :])
+    talk_pts += corner_w[:, None] * (inward_lat * 0.0014 + np.array((0.0, 0.0, -0.0010))[None, :])
 
     keys["talk"] = talk_pts
 
@@ -2957,6 +4401,7 @@ def build_driver(coll):
     # Enforce exact material consistency on collar & cap borders so _head_frame finds the exact SKIN-SHIRT seam!
     v_has_skin = np.zeros(len(l_co), bool)
     v_has_shirt = np.zeros(len(l_co), bool)
+    v_has_cap = np.zeros(len(l_co), bool)
     for poly in l_me.polygons:
         if poly.material_index == 0:
             for vi in poly.vertices:
@@ -2964,9 +4409,12 @@ def build_driver(coll):
         elif poly.material_index == 1:
             for vi in poly.vertices:
                 v_has_shirt[vi] = True
-    lab[v_has_skin & ~v_has_shirt] = SKIN
-    lab[v_has_shirt & ~v_has_skin & (lab == SKIN) & (l_co[:, 2] < 1.03)] = SHIRT
-    lab[v_has_shirt & ~v_has_skin & (lab == SKIN) & (l_co[:, 2] >= 1.03)] = CAP
+        elif poly.material_index == 2:
+            for vi in poly.vertices:
+                v_has_cap[vi] = True
+    lab[v_has_skin & ~v_has_shirt & ~v_has_cap] = SKIN
+    lab[v_has_cap & ~v_has_skin] = CAP
+    lab[v_has_shirt & ~v_has_skin & (lab == SKIN)] = SHIRT
     lab[inner_mouth] = SKIN
     bake(mid, L, mid_lab, lab, inner_mouth)
 

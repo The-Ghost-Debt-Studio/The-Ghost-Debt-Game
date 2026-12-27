@@ -157,6 +157,7 @@ async function run(): Promise<void> {
   if (game.sketchbook?.isOpen) game.sketchbook.toggle();
   game.player.teleport(new Vector3(0, 0, -2), Math.PI);
   game.flags.set("ep1.puzzle.clock.solved", true);
+  game.flags.set("ep1.shrineRite.page", true);
   await wait(() => game.flags.get("ep1.act2.started", false));
   report("Playing A2-01: wildlife silence → gust → upstairs footsteps → door.");
   await wait(() => game.flags.get("ep1.sok.unlocked", false));

@@ -95,6 +95,7 @@ export class DocumentReader {
   private sheet = 0;
   private sheets: string[][] = [];
   private readonly labelSource: DocumentLabel;
+  private readonly abort = new AbortController();
   private closeAction: (() => void) | null = null;
   private pageAction: ((page: number) => void) | null = null;
   private previousFocus: HTMLElement | null = null;
@@ -168,17 +169,21 @@ export class DocumentReader {
           else this.turn(event.code === "ArrowLeft" ? -1 : 1);
         }
       },
-      { capture: true },
+      { capture: true, signal: this.abort.signal },
     );
-    window.addEventListener("pointermove", (event) => {
-      if (!this.open || !DocumentReader.presenter?.setPointerTilt) return;
-      const w = window.innerWidth || 1;
-      const h = window.innerHeight || 1;
-      DocumentReader.presenter.setPointerTilt(
-        (event.clientX / w) * 2 - 1,
-        (event.clientY / h) * 2 - 1,
-      );
-    });
+    window.addEventListener(
+      "pointermove",
+      (event) => {
+        if (!this.open || !DocumentReader.presenter?.setPointerTilt) return;
+        const w = window.innerWidth || 1;
+        const h = window.innerHeight || 1;
+        DocumentReader.presenter.setPointerTilt(
+          (event.clientX / w) * 2 - 1,
+          (event.clientY / h) * 2 - 1,
+        );
+      },
+      { signal: this.abort.signal },
+    );
   }
 
   get open(): boolean {
@@ -217,16 +222,24 @@ export class DocumentReader {
     this.next.focus({ preventScroll: true });
   }
 
-  close(): void {
+  close(silent = false): void {
     if (!this.open) return;
     this.panel.hidden = true;
     this.overlay.hidden = true;
     DocumentReader.openCount = Math.max(0, DocumentReader.openCount - 1);
     if (DocumentReader.openCount === 0) DocumentReader.presenter?.hide();
     this.previousFocus?.focus({ preventScroll: true });
-    this.closeAction?.();
+    const action = this.closeAction;
     this.closeAction = null;
     this.pageAction = null;
+    if (!silent) action?.();
+  }
+
+  /** Detaches window listeners and removes the reader overlay from the DOM. */
+  dispose(): void {
+    this.close(true);
+    this.abort.abort();
+    this.overlay.remove();
   }
 
   private sheetCount(page: number): number {

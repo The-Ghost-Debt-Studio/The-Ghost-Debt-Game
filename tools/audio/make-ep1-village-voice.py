@@ -406,6 +406,11 @@ def main() -> None:
     cast = manifest["cast"]
     takes = manifest["takes"]
     only_ids = set(args.only.split(",")) if args.only else None
+    needed_roles = {
+        t["role"]
+        for t in takes
+        if (only_ids is None or t["id"] in only_ids) and t.get("voiced") is not False
+    }
 
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -442,7 +447,7 @@ def main() -> None:
         # Ensure Uncle Sok's dedicated reference clip exists before cloning his 4 paragraphs
         sok_cfg = cast["sok"]
         sok_ref = AUDIO_SRC / sok_cfg["reference"]
-        if not sok_ref.exists():
+        if "sok" in needed_roles and not sok_ref.exists():
             sok_ref.parent.mkdir(parents=True, exist_ok=True)
             print(f"Designing Uncle Sok reference voice -> {sok_ref}", flush=True)
             ref_wav = generate_segment(
@@ -457,8 +462,10 @@ def main() -> None:
             sf.write(str(sok_ref), ref_wav, sr)
             print(f"  saved sok-reference.wav ({len(ref_wav) / sr:.2f}s)", flush=True)
 
-        # Pre-build prompt caches for all cloned characters
+        # Pre-build prompt caches only for characters needed by the requested takes
         for role, cfg in cast.items():
+            if role not in needed_roles:
+                continue
             if "reference" in cfg and "referenceText" in cfg:
                 ref_path = AUDIO_SRC / cfg["reference"]
                 if not ref_path.exists():

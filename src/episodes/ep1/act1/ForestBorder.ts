@@ -1,5 +1,5 @@
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
-import type { Material } from "@babylonjs/core/Materials/material";
+import { Material } from "@babylonjs/core/Materials/material";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
@@ -14,6 +14,7 @@ import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlug
 import { PhysicsShapeBox, PhysicsShapeContainer } from "@babylonjs/core/Physics/v2/physicsShape";
 import type { Scene } from "@babylonjs/core/scene";
 import { seededRandom } from "@/audio/synth";
+import { mendFaces } from "@/render/mendFaces";
 import type { QualityPreset } from "@/render/qualityPresets";
 import { foliageKind } from "@/render/FoliageWind";
 import { footOf, plantPhase, type PlantSite, type TreeVoice } from "@/render/plantHeights";
@@ -47,6 +48,11 @@ export interface Part {
   indices: Uint32Array;
   receiveShadows: boolean;
 }
+
+/** The scanned forest trees: cut down, their roots curl under and gape above the soil. */
+export const ROOTED = /forest_(tree_gn|banyan)/;
+/** How much deeper than their scanned foot they are set, so the soil closes on them (m). */
+export const ROOT_DEPTH = 0.45;
 
 /** A plant as it was grown: its geometry's copy and where it stands. */
 export interface Grown {
@@ -349,24 +355,18 @@ export class ForestBorder {
     const buckets = new Map<string, Bucket>();
     const grown: Grown[] = [];
     const sites: PlantSite[] = [];
-    const grass: Template[] = this.grassClump
-      ? [{ name: "grass_clump", parts: [this.grassClump], size: new Vector3(1, 0.6, 1) }]
-      : [];
     for (const plant of plants) {
-      const list =
-        plant.species === "grass"
-          ? grass
-          : (plant.near ? this.templates : this.farTemplates).get(plant.species);
+      const list = (plant.near ? this.templates : this.farTemplates).get(plant.species);
       if (!list?.length) continue;
       const template = list[Math.min(list.length - 1, Math.floor(plant.pick * list.length))];
       const y = this.groundAt(plant.x, plant.z) - 0.03;
-      const flex = plant.species === "grass" ? 1.4 : FLEX[plant.species];
+      const flex = FLEX[plant.species];
       this.add(buckets, template, plant.layer, plant.x, y, plant.z, plant.yaw, plant.scale, flex, {
         name,
         cells,
       });
       grown.push({ plant, template, y });
-      const voice = plant.species === "grass" ? undefined : VOICE[plant.species];
+      const voice = VOICE[plant.species];
       if (voice && plant.layer === "canopy")
         sites.push({
           x: plant.x,
@@ -514,12 +514,17 @@ export class ForestBorder {
       const c = collider.getBoundingInfo().boundingBox.centerWorld;
       foot.set(c.x, min.y, c.z);
     }
+    if (ROOTED.test(names[0])) foot.y += ROOT_DEPTH;
     const parts = meshes.map((mesh) => this.bakePart(mesh, foot));
     const size = new Vector3(max.x - min.x, max.y - foot.y, max.z - min.z);
     return { name: names[0], parts, size };
   }
 
-  /** World-space copy of a mesh's geometry relative to `foot`, winding fixed for mirrored nodes. */
+  /**
+   * World-space copy of a mesh's geometry relative to `foot`, wound the way a new mesh is: a
+   * plant that is lit from both sides would otherwise be lit from the far one, and black by
+   * the lantern. The loader's meshes say which way they are wound, and a mirrored node turns it.
+   */
   private bakePart(mesh: Mesh, foot: Vector3): Part {
     const world = mesh.computeWorldMatrix(true);
     const normalMatrix = world.clone().invert().transpose();
@@ -554,18 +559,18 @@ export class ForestBorder {
       normals[i + 1] = p.y;
       normals[i + 2] = p.z;
     }
-    if (world.determinant() < 0)
+    const mirrored = world.determinant() < 0;
+    const turned = mesh.sideOrientation === Material.ClockWiseSideOrientation;
+    if (mirrored !== turned)
       for (let i = 0; i < indices.length; i += 3) {
         const t = indices[i + 1];
         indices[i + 1] = indices[i + 2];
         indices[i + 2] = t;
       }
+    const faces = { positions, normals, uvs: uv ? Float32Array.from(uv) : null, indices };
     return {
       material: mesh.material!,
-      positions,
-      normals,
-      uvs: uv ? Float32Array.from(uv) : null,
-      indices,
+      ...(/bark|cortex/i.test(mesh.material?.name ?? "") ? mendFaces(faces) : faces),
       receiveShadows: mesh.receiveShadows,
     };
   }

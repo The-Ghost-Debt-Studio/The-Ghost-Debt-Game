@@ -7,12 +7,19 @@ export class CoffinProgress {
   closing = 0;
   seenSeconds = 0;
   constructor(readonly flags: Flags) {
-    this.phase = flags.get("ep1.coffin.closed", false)
+    this.phase = "waiting";
+    this.restore();
+  }
+  /** Re-syncs phase and transient timers from `flags` after an in-place checkpoint rollback. */
+  restore(): void {
+    this.phase = this.flags.get("ep1.coffin.closed", false)
       ? "closed"
-      : flags.get("ep1.coffin.triggered", false)
+      : this.flags.get("ep1.coffin.triggered", false)
         ? "open"
         : "waiting";
-    if (flags.get("ep1.coffin.revealed", false)) this.seenSeconds = 2;
+    this.elapsed = 0;
+    this.closing = 0;
+    this.seenSeconds = this.flags.get("ep1.coffin.revealed", false) ? 2 : 0;
   }
   get openness(): number {
     if (this.phase === "opening") return Math.min(1, this.elapsed / 0.45);

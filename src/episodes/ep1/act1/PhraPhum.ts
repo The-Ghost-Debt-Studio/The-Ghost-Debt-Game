@@ -16,7 +16,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { Game } from "@/core/Game";
 import { realiseInstances } from "@/core/areaLoader";
 import { addStaticBox } from "@/core/physics";
-import { boardCreak, rattlingBreath, seededRandom } from "@/audio/synth";
+import { boardCreak, seededRandom } from "@/audio/synth";
 import type { DreadScore } from "@/audio/DreadScore";
 import { spiritRattle } from "../audio/presenceSounds";
 import { ShrineResponse } from "./ShrineResponse";
@@ -53,7 +53,6 @@ export class PhraPhum implements SavePointAppearance {
   private readonly innerEmber: PBRMaterial;
   private sound: StaticSound | null = null;
   private creak: StaticSound | null = null;
-  private breath: StaticSound | null = null;
   private saveBell: StaticSound | null = null;
   private time = 0;
   private readonly shadows: ShadowGenerator | null;
@@ -191,14 +190,6 @@ export class PhraPhum implements SavePointAppearance {
       this.root.position.add(new Vector3(0.24, 1.83, 0)),
       { minDistance: 1, maxDistance: 12, volume: 0.32 },
     );
-    this.breath = await audio.spatialSound(
-      "phra_phum_cavity_breath",
-      audio.buffer(rattlingBreath(rate, seededRandom(59135)), rate),
-      "threat",
-      this.root.position.add(new Vector3(0, 1.57, -0.1)),
-      { minDistance: 1, maxDistance: 12, volume: 0.38 },
-    );
-    this.breath.playbackRate = 0.8;
     // Soft warm Khmer temple bell chime so players clearly hear checkpoint saves at Phra Phum.
     this.saveBell = await audio.spatialSound(
       "phra_phum_save_bell",
@@ -227,7 +218,6 @@ export class PhraPhum implements SavePointAppearance {
     if (!success) {
       this.sound?.stop();
       this.creak?.stop();
-      this.breath?.stop();
     }
   }
 
@@ -237,11 +227,9 @@ export class PhraPhum implements SavePointAppearance {
       this.response.cancel();
       this.sound?.stop();
       this.creak?.stop();
-      this.breath?.stop();
     }
     for (const cue of this.response.update(dt)) {
       if (cue === "knock") this.creak?.play();
-      if (cue === "breath") this.breath?.play();
       if (cue === "ring") {
         this.sound?.play();
         this.score?.sting("drop", 0.55);

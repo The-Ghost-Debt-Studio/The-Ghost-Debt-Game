@@ -21,10 +21,6 @@ const RIM = 20;
 /** He is a shape against the lightning, and it is a weak one: never a face to be sure of. */
 const SHADE = 0.2;
 const STORM = 0.62;
-/** Just enough of him to draw: the GPU gets him ready in the first dark second, not in the flash. */
-const UNSEEN = 0.004;
-/** And never quite solid, so that he is drawn the same way from first to last. */
-const SOLID = 0.999;
 
 /**
  * The Neak Ta beside his shrine, once: the night hushes, her flame sinks, slow lightning finds him
@@ -61,7 +57,7 @@ export class NeakTaShout {
     this.at.set(SHOUT_SPOT.x, this.groundAt(SHOUT_SPOT.x, SHOUT_SPOT.z), SHOUT_SPOT.z);
     this.eye.copyFrom(this.game.camera.globalPosition);
     this.figure.place(this.at, this.eye, SHOUT_SCALE);
-    this.figure.fade(UNSEEN);
+    this.figure.fade(0, 0);
     this.figure.shade(SHADE);
     this.figure.setEnabled(true);
     this.audio?.triggerVacuum(SHOUT_TIMES.relight, 0.04);
@@ -100,15 +96,16 @@ export class NeakTaShout {
       if (t < SHOUT_TIMES.forming) this.figure.place(this.at, this.eye, SHOUT_SCALE);
       this.figure.watch(this.eye, true);
       this.figure.update(dt);
-      // Smooth exponential dissolve on opacity, surface reflectance, and lights so he vanishes
-      // seamlessly into the dark monsoon air with zero pop when hidden.
+      // Smooth C2 dissolve on opacity, surface reflectance, mist veil, and lights so he condenses
+      // out of the storm dark and vanishes seamlessly down to zero with zero pop when hidden.
       const dissolve = t > SHOUT_TIMES.ebb ? there * there : there;
-      const alpha = Math.min(SOLID, Math.max(UNSEEN, dissolve));
-      this.figure.fade(alpha);
-      this.figure.shade(SHADE * Math.max(0.05, dissolve));
-      this.figure.light(EMBER * storm * dissolve, RIM * storm * dissolve, this.eye, true);
+      const lightFade = Math.pow(Math.max(0, dissolve), 0.6);
+      this.figure.fade(dissolve);
+      this.figure.shade(SHADE * Math.max(0.08, dissolve));
+      this.figure.light(EMBER * storm * lightFade, RIM * storm * lightFade, this.eye, true);
     } else {
       this.releaseHold();
+      this.figure.fade(0, 0);
       this.figure.setEnabled(false);
     }
     if (!this.sounded && t >= SHOUT_TIMES.hit - DREAD_BREAK) {

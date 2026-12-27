@@ -7,7 +7,7 @@ import type { MorphTargetManager } from "@babylonjs/core/Morph/morphTargetManage
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
-import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { createClinicPhotoTexture } from "../clinicPhotoTexture";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import { loadArea, type Area } from "@/core/areaLoader";
 import type { Game } from "@/core/Game";
@@ -177,10 +177,7 @@ export class PagodaCinematics {
     this.photo = c.root("clinic_photo_in_lining", [0, 0.02, 0], this.box);
     c.box(this.photo, "clinic_photo", [0.23, 0.003, 0.175], [0, 0, 0], paper);
     const print = new PBRMaterial("clinic_contact_print", this.game.scene);
-    print.albedoTexture = new Texture(
-      `${import.meta.env.BASE_URL}assets/ep2/clinic_photo.webp`,
-      this.game.scene,
-    );
+    print.albedoTexture = createClinicPhotoTexture(this.game.scene, "T_clinic_photo_cinematic");
     print.albedoColor = Color3.FromHexString("#C5B092").toLinearSpace();
     print.roughness = 0.92;
     print.metallic = 0;

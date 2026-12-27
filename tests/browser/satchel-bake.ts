@@ -274,6 +274,7 @@ async function renderOneItem(engine: Engine, itemId: string): Promise<string> {
     } else if (
       itemId === "sok_journal" ||
       itemId === "sok_journal_b" ||
+      itemId === "sok_shrine_page" ||
       itemId === "family_record"
     ) {
       yaw = -0.18;

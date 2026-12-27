@@ -14,7 +14,9 @@ sacking there is the shape of a face, with its mouth open; nothing in the game s
   (`ting_mong_offering_sitting`) and standing (`ting_mong_offering_standing`).
 
 The cloth is draped by Blender over a stuffed body and tied; everything is then baked by
-Cycles (aged_bake) from the scans in art-source/library/materials. The body under the cloth is
+Cycles (aged_bake) from the scans in art-source/library/materials. The straw and the twine it is
+tied up with are not baked: they wear small pictures of their own that repeat (the twine's is
+tools/build-cord-textures.mjs, run that first). The body under the cloth is
 MakeHuman's CC0 base mesh. Blender metres: the figure faces -Y, the ground is z 0.
 """
 import gzip
@@ -29,6 +31,7 @@ import bmesh
 import numpy as np
 from mathutils import Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import barycentric_transform
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools", "areas"))
@@ -39,6 +42,8 @@ OUT = os.path.join(ROOT, "art-source/blender/old-shrine")
 ARGS = sys.argv[sys.argv.index("--") + 1:]
 WHO = ARGS[0]
 QUICK = "--quick" in ARGS
+# A third of the usual rays a pixel: every surface here takes many of its own already.
+LIGHT = True
 LOOK = ARGS[ARGS.index("--look") + 1] if "--look" in ARGS else None
 SEED = {"man": 11, "hat": 23, "woman": 37, "offering": 53}[WHO]
 RNG = np.random.default_rng(SEED)
@@ -164,9 +169,10 @@ def part_of(verts, faces, keep):
 
 # ------------------------------------------------------------------ cloth
 def drape(o, ties, colliders, frames, mass=0.35, bend=0.6, stretch=12, pressure=0.0, gap=0.004, own=True,
-          slack=0.0, gravity=1.0, quality=8, tie_by=24):
+          slack=0.0, gravity=1.0, quality=8, tie_by=24, rough=False):
     """Lets `o` hang. `ties`: {vertex index: where it is pulled to (a Vector)}, done over the
-    first `tie_by` frames; those stay put and the rest falls."""
+    first `tie_by` frames; those stay put and the rest falls. `rough`: in fewer, longer steps."""
+    rough = rough or QUICK
     began = time.time()
     uv_in = np.array([tuple(d.uv) for d in o.data.uv_layers.active.data], np.float32)
     key_of = hashlib.sha1(repr((frames, mass, bend, stretch, pressure, gap, own, slack, gravity, quality, tie_by,
@@ -200,7 +206,7 @@ def drape(o, ties, colliders, frames, mass=0.35, bend=0.6, stretch=12, pressure=
     key.keyframe_insert("value", frame=tie_by)
     m = o.modifiers.new("cloth", "CLOTH")
     s = m.settings
-    s.quality, s.mass, s.air_damping = (5 if QUICK else quality), mass, 2.0
+    s.quality, s.mass, s.air_damping = (5 if rough else quality), mass, 2.0
     s.tension_stiffness = s.compression_stiffness = stretch
     s.shear_stiffness = stretch * 0.5
     s.bending_stiffness = bend
@@ -211,7 +217,7 @@ def drape(o, ties, colliders, frames, mass=0.35, bend=0.6, stretch=12, pressure=
     if pressure:
         s.use_pressure, s.uniform_pressure_force = True, pressure
     k = m.collision_settings
-    k.collision_quality, k.distance_min, k.use_self_collision, k.self_distance_min = (2 if QUICK else 4), gap, own, gap
+    k.collision_quality, k.distance_min, k.use_self_collision, k.self_distance_min = (2 if rough else 4), gap, own, gap
     m.point_cache.frame_start, m.point_cache.frame_end = 1, frames
     for f in range(1, frames + 1):
         scene.frame_set(f)
@@ -340,30 +346,78 @@ def sacking(g):
     """The head: coarse hessian, stained from inside where the face is."""
     bc = cloth_uv(g, "hessian_230", "BC", 4.4)
     weave = g.grey(bc)
-    c = g.mix(0.45, g.mix(1.0, bc, (0.62, 0.52, 0.4), "MULTIPLY"), (0.2, 0.142, 0.086))
-    c = g.mix(g.ramp(weave, 0.42, 0.14), c, (0.018, 0.012, 0.008))
+    c = g.mix(0.3, g.mix(1.0, bc, (0.66, 0.55, 0.42), "MULTIPLY"), (0.2, 0.142, 0.086))
+    c = g.mix(g.ramp(weave, 0.44, 0.16), c, (0.014, 0.009, 0.006))
     stain = g.new("ShaderNodeVertexColor", layer_name="stain").outputs["Color"]
     sep = g.new("ShaderNodeSeparateColor")
     g.link(stain, sep.inputs[0])
     wet = g.math("MULTIPLY", sep.outputs[0], g.ramp(g.noise(28, 8, 0.7, seed=1), 0.1, 0.5))
-    c, r, m, pile, depth = rotten(g, c, weave, 0.0017, damp=0.62, seed=20)
-    c = g.mix(g.ramp(wet, 0.12, 0.62, 0, 0.95), c, (0.0105, 0.0055, 0.004))
+    c, r, m, pile, depth = rotten(g, c, weave, 0.0023, damp=0.55, seed=20)
+    c = g.mix(g.ramp(wet, 0.15, 0.8, 0, 0.8), c, (0.0105, 0.0055, 0.004))
     c = g.mix(g.math("MULTIPLY", sep.outputs[1], g.ramp(g.noise(19, 8, 0.7, (1, 1, 0.3), 2), 0.28, 0.6)), c, (0.03, 0.011, 0.006))
     # Where the eyes and the mouth are it has rotted black, and takes no light at all.
-    c = g.mix(g.ramp(sep.outputs[0], 0.5, 0.86), c, (0.0016, 0.0011, 0.0009))
+    # Its edge is eaten away thread by thread.
+    eaten = g.math("ADD", sep.outputs[0], g.math("MULTIPLY", g.math("SUBTRACT", g.noise(95, 7, 0.75, seed=31), 0.5), 0.75))
+    eaten = g.math("ADD", eaten, g.math("MULTIPLY", g.math("SUBTRACT", 0.45, weave), 0.5))
+    hole = g.ramp(eaten, 0.62, 0.76)
+    c = g.mix(hole, c, (0.0016, 0.0011, 0.0009))
     # (Black metal gives nothing back, not even a sheen.)
-    m = g.math("MAXIMUM", m, g.ramp(sep.outputs[0], 0.45, 0.8))
+    m = g.math("MAXIMUM", m, hole)
     return c, g.ramp(sep.outputs[0], 0.3, 0.8, 0.94, 1.0), m, pile, depth
 
 
-def shirt(dye, seed):
+def tailoring(g):
+    """How the shirt was sewn, read off where each point of it was when it was cut out (`rest`:
+    across, forward of its middle, above the ground): (seams, stitches, how much stands proud)."""
+    rest = g.new("ShaderNodeAttribute", attribute_name="rest").outputs["Vector"]
+    sep = g.new("ShaderNodeSeparateXYZ")
+    g.link(rest, sep.inputs[0])
+    x, y, z = sep.outputs
+    wide = g.math("ABSOLUTE", x)
+    front, back = g.ramp(y, -0.02, -0.035), g.ramp(y, 0.02, 0.035)
+
+    def band(value, at, half):
+        off = g.math("ABSOLUTE", g.math("SUBTRACT", value, at))
+        return g.ramp(off, half, half * 0.45)
+    # Down the front, the strip that the buttons are on.
+    strip = g.math("MULTIPLY", front, g.ramp(wide, 0.0205, 0.0185))
+    seams = [g.math("MULTIPLY", front, band(wide, 0.0205, 0.0022))]
+    # Under each arm, round each shoulder, and across the back.
+    seams.append(g.math("MULTIPLY", band(y, 0.0, 0.0024), g.ramp(wide, 0.09, 0.11)))
+    shoulder = g.math("ADD", wide, g.math("MULTIPLY", z, 0.12))
+    high = g.ramp(z, 1.16, 1.2)
+    seams.append(g.math("MULTIPLY", high, band(shoulder, 0.335, 0.0026)))
+    seams.append(g.math("MULTIPLY", back, band(z, 1.33, 0.0024)))
+    seam = seams[0]
+    for one in seams[1:]:
+        seam = g.math("MAXIMUM", seam, one)
+    # Sewn down on each side with a thread that shows.
+    dash = g.ramp(g.math("SINE", g.math("MULTIPLY", g.math("ADD", z, g.math("MULTIPLY", x, 0.7)), 1250.0)), -0.2, 0.2)
+    run = g.math("MULTIPLY", front, band(wide, 0.0158, 0.0011))
+    run = g.math("MAXIMUM", run, g.math("MULTIPLY", high, band(shoulder, 0.3275, 0.0012)))
+    run = g.math("MAXIMUM", run, g.math("MULTIPLY", back, band(z, 1.3225, 0.0012)))
+    return seam, g.math("MULTIPLY", run, dash), strip
+
+
+def shirt(dye, seed, sewn=True):
     def build(g):
         bc = cloth_uv(g, "rough_linen", "BC", 2.3)
         weave = g.grey(bc)
         c = g.mix(1.0, g.mix(0.6, bc, (0.62, 0.6, 0.55)), dye, "MULTIPLY")
-        worn = g.ramp(g.math("ADD", g.math("MULTIPLY", g.edge(0.012), 2.0), g.noise(9, 7, 0.65, seed=seed)), 0.62, 0.95)
-        c = g.mix(g.math("MULTIPLY", worn, 0.55), c, (0.2, 0.17, 0.13))
-        return rotten(g, c, weave, 0.0011, seed=seed)
+        # The dye has gone from every edge and fold that the sun and the rain got at.
+        worn = g.ramp(g.math("ADD", g.math("MULTIPLY", g.edge(0.012), 2.0), g.noise(9, 7, 0.65, seed=seed)), 0.56, 1.0)
+        pale = tuple(0.075 + 0.6 * d for d in dye)
+        c = g.mix(g.math("MULTIPLY", worn, 0.55), c, pale)
+        # Thread by thread: each one took the dye differently.
+        c = g.mix(0.55, c, g.mix(1.0, c, g.ramp(weave, 0.3, 0.75, 0.45, 1.7), "MULTIPLY"))
+        relief = weave
+        if sewn:
+            seam, run, strip = tailoring(g)
+            c = g.mix(g.math("MULTIPLY", seam, 0.78), c, (0.012, 0.011, 0.01))
+            c = g.mix(g.math("MULTIPLY", run, 0.7), c, (0.26, 0.23, 0.18))
+            relief = g.math("ADD", weave, g.math("MULTIPLY", strip, 1.3))
+            relief = g.math("SUBTRACT", g.math("ADD", relief, g.math("MULTIPLY", run, 0.9)), g.math("MULTIPLY", seam, 2.6))
+        return rotten(g, c, relief, 0.0012, damp=0.62, seed=seed)
     return build
 
 
@@ -380,10 +434,10 @@ def krama(g):
     bc = cloth_uv(g, "rough_linen", "BC", 3.2)
     weave = g.grey(bc)
     dye = g.math("MULTIPLY", g.math("ADD", a, b), 0.5)
-    c = g.mix(dye, (0.36, 0.3, 0.225), (0.105, 0.021, 0.016))
-    c = g.mix(0.75, c, bc, "MULTIPLY")
-    c = g.mix(0.5, c, (0.05, 0.032, 0.02))
-    return rotten(g, c, weave, 0.0012, (0.2, 0.95), damp=1.0, seed=60)
+    c = g.mix(dye, (0.3, 0.25, 0.175), (0.15, 0.017, 0.014))
+    c = g.mix(0.6, c, g.mix(1.0, c, g.ramp(weave, 0.25, 0.8, 0.4, 1.6), "MULTIPLY"))
+    c = g.mix(0.22, c, (0.05, 0.032, 0.02))
+    return rotten(g, c, weave, 0.0013, (0.35, 0.85), damp=0.8, seed=60)
 
 
 def white(g):
@@ -406,11 +460,18 @@ def stake(g):
     return c, r, m, g.grey(bc), 0.006
 
 
-def cord(g):
-    bc = cloth_uv(g, "hessian_230", "BC", 9)
-    c = g.mix(1.0, bc, (0.34, 0.24, 0.16), "MULTIPLY")
-    c, r, m = aged(g, c, 0.95, 0.0, 0.05)
-    return c, r, m, g.grey(bc), 0.001
+def bone(g):
+    """Buttons, cut from shell and gone yellow."""
+    c = g.mix(g.ramp(g.noise(160, 5, 0.6, seed=12), 0.35, 0.7), (0.4, 0.34, 0.24), (0.21, 0.16, 0.1))
+    c, r, m = aged(g, c, 0.45, 0.0, 0.1)
+    return c, r, m, g.noise(300, 3, seed=9), 0.0002
+
+
+def thread(g):
+    """The thread the patches are sewn on with."""
+    c = g.mix(g.noise(220, 3, seed=6), (0.34, 0.29, 0.2), (0.18, 0.14, 0.09))
+    c, r, m = aged(g, c, 0.9, 0.0, 0.1)
+    return c, r, m, g.noise(420, 3, seed=8), 0.0004
 
 
 def palm_leaf(g):
@@ -448,20 +509,26 @@ def pole(name, mat, a, b, r0, r1, bow=0.012, steps=60):
     return tube(name, mat, pts, rad, 14, 1.0)
 
 
-def wound(name, mat, centre, radius, turns=3, thick=0.0034, rise=0.009, tail=0.16):
-    """Cord wound round a neck, a wrist or a waist (radius may be a function), with its ends."""
+def wound(name, centre, radius, turns=3, thick=0.0034, rise=0.009, tail=0.16, axis=(0, 0, 1)):
+    """Cord wound round a neck, a waist or (along `axis`) a wrist, with its ends hanging. `radius`
+    may be a function of the angle."""
+    lie = Vector((0, 0, 1)).rotation_difference(Vector(axis))
     pts = []
-    n = 46 * turns
+    n = 30 * turns
     for i in range(n + 1):
         a = math.tau * turns * i / n
         r = radius(a) if callable(radius) else radius
-        pts.append(Vector(centre) + Vector((math.cos(a) * r, math.sin(a) * r, rise * (i / n * turns - turns / 2) + 0.004 * math.sin(a * 2.3 + turns))))
+        pts.append(Vector(centre) + lie @ Vector((math.cos(a) * r, math.sin(a) * r, rise * (i / n * turns - turns / 2) + 0.004 * math.sin(a * 2.3 + turns))))
     end = pts[-1]
     out = Vector((end.x - centre[0], end.y - centre[1], 0)).normalized()
     for k in range(1, 15):
         t = k / 14
         pts.append(end + out * 0.012 * math.sin(t * 2.2) + Vector((0.012 * math.sin(t * 5 + SEED), 0, -tail * t)))
-    return tube(name, mat, pts, [thick] * len(pts), 7, 0.1)
+    # Its picture is twice as long as the cord is round.
+    o = tube(name, twine_m, pts, [thick] * len(pts), 8, 4 * math.pi * thick)
+    for p in o.data.polygons:
+        p.use_smooth = True
+    return o
 
 
 def straw(name, where, count, rng):
@@ -478,16 +545,24 @@ def straw(name, where, count, rng):
             n = long * rng.uniform(0.35, 1.0)
             bend = Vector((rng.normal(0, 0.1), rng.normal(0, 0.1), -rng.uniform(0.02, 0.4))) * n
             side = d.cross(Vector(rng.normal(0, 1, 3))).normalized()
-            w = rng.uniform(0.0011, 0.0026)
-            u0 = rng.uniform(0, 1)
+            # Stalks, and among them the flat dry leaves that came with them.
+            leaf = rng.random() < 0.3
+            w = rng.uniform(0.0024, 0.0046) if leaf else rng.uniform(0.0011, 0.0023)
+            thin = 0.16 if leaf else 0.87
+            u0, v0 = rng.uniform(0, 0.93), rng.uniform(0, 1)
+            broken = rng.uniform(0.45, 0.8) if rng.random() < 0.35 else None
+            knee = Vector(rng.normal(0, 0.5, 3)) + Vector((0, 0, -0.5))
             base = len(verts)
             for k in range(4):
                 t = k / 3
                 p = root + d * n * t + bend * t * t
+                if broken and t > broken:
+                    p += knee * n * (t - broken)
                 out = d.cross(side)
-                for q in (side * w, (side * -0.5 + out * 0.87) * w, (side * -0.5 - out * 0.87) * w):
-                    verts.append(tuple(p + q * (1 - 0.35 * t)))
-                    uvs.append((u0 + (0.006 if len(uvs) % 3 else 0), t * n / 0.35 + u0))
+                taper = (1 - 0.8 * t ** 3) if leaf else (1 - 0.3 * t)
+                for e, q in enumerate((side * w, side * -0.5 * w + out * thin * w, side * -(1.0 if leaf else 0.5) * w - out * thin * w)):
+                    verts.append(tuple(p + q * taper))
+                    uvs.append((u0 + e * w * 6, v0 + t * n / 0.3))
             for k in range(3):
                 for e in range(3):
                     i, j = base + k * 3 + e, base + k * 3 + (e + 1) % 3
@@ -504,7 +579,7 @@ def straw(name, where, count, rng):
     return o
 
 
-def plain_material(name, picture, size, tint, rough=0.95, alpha=False):
+def plain_material(name, picture, rough=0.95, alpha=False):
     """A small tiling or cut-out picture for what is too fine to bake."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -515,6 +590,32 @@ def plain_material(name, picture, size, tint, rough=0.95, alpha=False):
     if alpha:
         m.node_tree.links.new(n.outputs[1], bsdf.inputs["Alpha"])
     bsdf.inputs["Roughness"].default_value = rough
+    return m
+
+
+def twine():
+    """Jute, laid up of three strands: its picture goes once round it and repeats along it."""
+    folder = os.path.join(ROOT, "art-source/textures/shrineYantra")
+    pictures = {}
+    for kind in ("BC", "N", "ORM"):
+        pictures[kind] = bpy.data.images.load(os.path.join(folder, f"T_jute_cord_{kind}.png"))
+        pictures[kind].name = f"T_ting_mong_twine_{kind}"
+        if kind != "BC":
+            pictures[kind].colorspace_settings.name = "Non-Color"
+    m = plain_material("M_ting_mong_twine", pictures["BC"])
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    bsdf = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+    worn = nodes.new("ShaderNodeTexImage")
+    worn.image = pictures["ORM"]
+    split = nodes.new("ShaderNodeSeparateColor")
+    links.new(worn.outputs[0], split.inputs[0])
+    links.new(split.outputs[1], bsdf.inputs["Roughness"])
+    links.new(split.outputs[2], bsdf.inputs["Metallic"])
+    relief = nodes.new("ShaderNodeTexImage")
+    relief.image = pictures["N"]
+    bump = nodes.new("ShaderNodeNormalMap")
+    links.new(relief.outputs[0], bump.inputs["Color"])
+    links.new(bump.outputs[0], bsdf.inputs["Normal"])
     return m
 
 
@@ -585,20 +686,24 @@ def head_shape(body_v, body_f, neck, tilt, gape=1.0):
     return stuffed("face", o, 0.0042, 2, 0.0)
 
 
-def sack_head(face, neck, tilt, skull, marks, cling=-1.0, frames=60):
+def sack_head(face, neck, tilt, skull, marks, cling=-1.0, frames=60, roomy=False):
     """A sack pulled over it and tied at the neck, so tight at the front that the face shows
     through. `skull`: (half width, half depth, top above the neck)."""
     wide, deep, top = skull
-    long = top + 0.02
+    # A `roomy` one was cut for rice, not for a head: it stands in folds over the crown.
+    if roomy:
+        wide, deep, cling = wide * 1.07, deep * 1.05, cling * 0.5
+    long = top + (0.042 if roomy else 0.02)
     skirt = 0.085
-    around, along = (128, 118) if not QUICK else (88, 80)
+    # (Loose cloth lies on itself in folds, which takes ten times as long to work out.)
+    around, along = (88, 80) if QUICK or roomy else (128, 118)
     total = long + skirt
 
     def ring(a, t):
         z = long - t * total
         # A sack's top is a straight seam: its two corners stand out like ears.
         shut = math.sqrt(max(0.0, min(1.0, (long - z) / 0.11)))
-        square = 1 + 0.07 * (1 - shut)
+        square = 1 + (0.17 if roomy else 0.07) * (1 - shut)
         p = Vector((math.cos(a) * wide * square, -math.sin(a) * deep * shut, z))
         return tilt @ p + neck
     round_ = math.tau * (wide + deep) / 2
@@ -615,9 +720,9 @@ def sack_head(face, neck, tilt, skull, marks, cling=-1.0, frames=60):
         p = back @ (v.co - neck)
         if abs(p.z - tied_at) < 1e-4:
             a = math.atan2(-p.y / deep, p.x / wide)
-            pleat = 1 + 0.1 * math.sin(a * 13 + SEED)
+            pleat = 1 + (0.2 if roomy else 0.1) * math.sin(a * 13 + SEED)
             ties[i] = tilt @ Vector((math.cos(a) * 0.058 * pleat, -math.sin(a) * 0.061 * pleat, 0.0)) + neck
-    out = drape(o, ties, [face], frames, mass=0.25, bend=0.35, stretch=9, pressure=cling, gap=0.0028, gravity=0.5)
+    out = drape(o, ties, [face], frames, mass=0.25, bend=0.12 if roomy else 0.35, stretch=9, pressure=cling, gap=0.0028, gravity=0.5, rough=roomy)
     press(out, face, neck, tilt, marks)
     return out
 
@@ -715,6 +820,144 @@ def sew(name, mat, surface_o, path, every=0.0085, half=0.0075, thick=0.00115, mi
         b.tube(mat, [ends[0] - n * 0.001, ends[0].lerp(mid, 0.5) + n * 0.0008, mid, ends[1].lerp(mid, 0.5) + n * 0.0008, ends[1] - n * 0.001], thick, sides=6, tile=0.05)
         parts.append(p)
     return next(iter(b.build(coll, sharp=None).values()))
+
+
+class Sewn:
+    """Where on a hung garment a point is that was marked when it was cut out."""
+
+    def __init__(self, o):
+        me = o.data
+        me.calc_loop_triangles()
+        n = len(me.vertices)
+        rest = np.empty(n * 3, np.float32)
+        me.attributes["rest"].data.foreach_get("vector", rest)
+        self.rest = [Vector(p) for p in rest.reshape(n, 3)]
+        self.now = [v.co.copy() for v in me.vertices]
+        self.normal = [v.normal.copy() for v in me.vertices]
+        self.tris = [tuple(t.vertices) for t in me.loop_triangles]
+        self.tree = BVHTree.FromPolygons(self.rest, self.tris)
+
+    def at(self, x, z, lift=0.0, side=-1):
+        """The front of it (or with `side` 1 the back) at (x, z): (point, its normal), or None."""
+        hit, _, k, _ = self.tree.ray_cast(Vector((x, side, z)), Vector((0, -side, 0)))
+        if hit is None:
+            return None
+        a, b, c = self.tris[k]
+        p = barycentric_transform(hit, self.rest[a], self.rest[b], self.rest[c], self.now[a], self.now[b], self.now[c])
+        n = (self.normal[a] + self.normal[b] + self.normal[c]).normalized()
+        return p + n * lift, n
+
+
+def patch(name, sewn, mat, middle, size, turn, rng, every=0.0125, side=-1, open_top=False):
+    """A piece of other cloth sewn on over a hole, with big uneven stitches (or a pocket, whose
+    top is left open): lies in the garment's own folds."""
+    from shrine_craft import Batch
+    (cx, cz), (w, h) = middle, size
+    c, s = math.cos(turn), math.sin(turn)
+    ragged = [rng.uniform(0, 50) for _ in range(2)]
+
+    def spot(u, v, lift):
+        # Never cut quite straight.
+        a = u * w / 2 * (1 + 0.05 * noise3((v * 2, ragged[0], 0), 1.0))
+        b = v * h / 2 * (1 + 0.05 * noise3((u * 2, ragged[1], 0), 1.0))
+        return sewn.at(cx + a * c - b * s, cz + a * s + b * c, lift, side)
+    n = 22
+    verts, faces, uvs = [], [], []
+    for j in range(n + 1):
+        for i in range(n + 1):
+            u, v = i / n * 2 - 1, j / n * 2 - 1
+            edge = max(abs(u), abs(v))
+            puff = 0.0042 + 0.0022 * math.sin(math.pi * i / n) * math.sin(math.pi * j / n) - 0.0022 * max(0, edge - 0.86) / 0.14
+            if open_top and v > 0.8:
+                puff += 0.006 * (v - 0.8) / 0.2 * (1 - u * u)
+            got = spot(u, v, puff)
+            if got is None:
+                return []
+            verts.append(tuple(got[0]))
+            uvs.append((cx + u * w / 2 + 3 * middle[1], cz + v * h / 2))
+    for j in range(n):
+        for i in range(n):
+            a = j * (n + 1) + i
+            faces.append((a, a + 1, a + n + 2, a + n + 1) if side < 0 else (a, a + n + 1, a + n + 2, a + 1))
+    o = solid(name, verts, faces)
+    layer = o.data.uv_layers.new(name="UVMap")
+    idx = np.empty(len(o.data.loops), np.int32)
+    o.data.loops.foreach_get("vertex_index", idx)
+    layer.data.foreach_set("uv", np.array(uvs, np.float32)[idx].ravel())
+    t = o.modifiers.new("thick", "SOLIDIFY")
+    t.thickness, t.offset = 0.002, -1
+    apply_all(o)
+    for p in o.data.polygons:
+        p.use_smooth = True
+    b = Batch(name + "_stitches")
+    for (ux, vy), (dx, dy), long in (((-1, -1), (1, 0), w), ((1, -1), (0, 1), h), ((1, 1), (-1, 0), w), ((-1, 1), (0, -1), h)):
+        if open_top and dx == -1:
+            continue
+        count = max(3, int(long / every))
+        for k in range(count):
+            t = (k + 0.5 + rng.uniform(-0.25, 0.25)) / count * 2
+            u, v = ux + dx * t, vy + dy * t
+            inward = Vector((-dy, dx))
+            deep = rng.uniform(0.0065, 0.0095)
+            slip = rng.normal(0, 0.12)
+            a = spot(u + inward.x * deep / (w / 2) + dx * slip * 0.2, v + inward.y * deep / (h / 2) + dy * slip * 0.2, 0.0052)
+            e = spot(u - inward.x * 0.0045 / (w / 2), v - inward.y * 0.0045 / (h / 2), 0.0012)
+            if a is None or e is None:
+                continue
+            m = (a[0] + e[0]) / 2 + a[1] * 0.0024
+            b.tube(thread_m, [a[0] - a[1] * 0.003, a[0], m, e[0], e[0] - e[1] * 0.003], 0.00085, sides=6, tile=0.05)
+    return [o, *b.build(coll, sharp=None).values()]
+
+
+def button(name, sewn, z, rng, gone=False):
+    """A round button on the front, sewn through its middle; `gone` leaves only the thread."""
+    from shrine_craft import Batch
+    got = sewn.at(rng.uniform(-0.0015, 0.0015), z, 0.0034)
+    if got is None:
+        return []
+    p, n = got
+    x = n.orthogonal().normalized()
+    y = n.cross(x)
+    b = Batch(name)
+    if not gone:
+        around = 20
+        rows = [(0.0, 0.0009), (0.0036, 0.0009), (0.0046, 0.0022), (0.0062, 0.0022), (0.0068, 0.0012), (0.0066, -0.0012)]
+        verts, faces, uvs = [], [], []
+        for rad, up in rows:
+            for k in range(around):
+                a = math.tau * k / around
+                verts.append(tuple(p + (x * math.cos(a) + y * math.sin(a)) * rad + n * up))
+                uvs.append((rad * math.cos(a), rad * math.sin(a)))
+        for j in range(len(rows) - 1):
+            for k in range(around):
+                q = (k + 1) % around
+                faces.append((j * around + k, (j + 1) * around + k, (j + 1) * around + q, j * around + q))
+        b.add(bone_m, verts, faces, uvs)
+    for d in ((x + y).normalized(), (x - y).normalized()):
+        b.tube(stitch_m, [p - d * 0.0026, p - d * 0.0018 + n * 0.0018, p + d * 0.0018 + n * 0.0018, p + d * 0.0026], 0.0006, sides=5, tile=0.05)
+    if gone:
+        end = p + n * 0.004
+        b.tube(stitch_m, [p, end, end + Vector((0.004, -0.002, -0.012)), end + Vector((0.001, 0, -0.026))], 0.0006, sides=5, tile=0.05)
+    return list(b.build(coll, sharp=None).values())
+
+
+def marked(o, forward=0.0):
+    """Keeps where every point of a garment is before it is hung: `rest`."""
+    co = np.empty(len(o.data.vertices) * 3, np.float32)
+    o.data.vertices.foreach_get("co", co)
+    co[1::3] -= forward
+    o.data.attributes.new("rest", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", co)
+    return o
+
+
+def ironed(o, times, keep=()):
+    """Takes the small ripples out of a hung cloth that is finer than its own weight can fold."""
+    pin = o.vertex_groups.new(name="free")
+    pin.add([i for i in range(len(o.data.vertices)) if i not in keep], 1.0, "REPLACE")
+    m = o.modifiers.new("iron", "SMOOTH")
+    m.factor, m.iterations, m.vertex_group = 0.5, times, "free"
+    apply_all(o)
+    return o
 
 
 # ------------------------------------------------------------------ putting one together
@@ -884,10 +1127,8 @@ def garment(body, arms, neck, hem, waist, grow=0.016, voxel=0.0105, cuff=0.04):
     bm.to_mesh(o.data)
     bm.free()
     boxed(o)
+    marked(o, BODY_Y)
     ties = {}
-    edge = {}
-    for e in o.data.edges:
-        edge.setdefault(e.vertices[0], []).append(e.key)
     count = {}
     for p in o.data.polygons:
         for k in p.edge_keys:
@@ -921,6 +1162,7 @@ def skirt(top, bottom, r_top, flare, pleats=11, depth=0.1, around=150, along=96,
         return (math.cos(a) * r_top[0] * r * w, centre_y + math.sin(a) * r_top[1] * r * w, top - (top - bottom) * t)
     size = math.tau * (r_top[0] + r_top[1]) / 2 * (1 + flare)
     o = tube_cloth("skirt", ring, around, along, lambda u, t: (u * size, (1 - t) * (top - bottom)))
+    marked(o, centre_y)
     ties = {}
     for i in range(around):
         a = math.tau * i / around
@@ -931,14 +1173,17 @@ def skirt(top, bottom, r_top, flare, pleats=11, depth=0.1, around=150, along=96,
 
 HELPER = bpy.data.materials.new("helper")
 SKULL = (0.114, 0.134, 0.247)
+twine_m = twine()
 hessian_m = surface("M_sacking", sacking)
 krama_m = surface("M_krama", krama)
 white_m = surface("M_white", white)
 stake_m = surface("M_stake", stake)
-cord_m = surface("M_cord", cord)
+bone_m = surface("M_bone", bone)
+thread_m = surface("M_thread", thread)
+other_m = surface("M_other", shirt((0.2, 0.15, 0.095), SEED + 3, False))
 leaf_m = surface("M_leaf", palm_leaf)
 stitch_m = surface("M_stitch", stitch)
-SHIRT = {"man": (0.1, 0.105, 0.12), "hat": (0.34, 0.3, 0.23), "woman": (0.16, 0.06, 0.05), "offering": (1, 1, 1)}[WHO]
+SHIRT = {"man": (0.052, 0.06, 0.088), "hat": (0.34, 0.3, 0.23), "woman": (0.13, 0.034, 0.03), "offering": (1, 1, 1)}[WHO]
 shirt_m = surface("M_shirt", shirt(SHIRT, SEED))
 BODY_Y, WAISTED = 0.0, 0.84
 
@@ -953,14 +1198,14 @@ def twigs(at, way, rng, long=0.24):
         n = long * (1 - 0.26 * abs(f - 0.1)) * rng.uniform(0.88, 1.12) * (0.62 if k == 0 else 1)
         d = (way + side * f * 0.42 + Vector((0, -0.12, 0)) * rng.uniform(0.2, 1.4)).normalized()
         p = at - way * 0.07 + side * f * 0.013
-        pts, rad = [p.copy()], [0.0062]
+        pts, rad = [p.copy()], [0.0072]
         for j in range(1, 16):
             t = j / 15
             kink = 0.5 * math.exp(-((t - 0.42) / 0.07) ** 2) + 0.4 * math.exp(-((t - 0.7) / 0.06) ** 2)
             d = (d + Vector((0, -0.22, -0.16)) * kink * 0.5 + Vector(rng.normal(0, 0.045, 3))).normalized()
             p = p + d * n / 15
             pts.append(p.copy())
-            rad.append((0.0062 - 0.0042 * t) * (1 + 0.5 * kink) * rng.uniform(0.9, 1.1))
+            rad.append((0.0072 - 0.0049 * t) * (1 + 0.5 * kink) * rng.uniform(0.9, 1.1))
         made.append(tube("twig", stake_m, pts, rad, 8, 1.0))
     return made
 
@@ -999,10 +1244,13 @@ def grown():
     body = stuffed_body(v, f, pose["arms"], crotch - 0.05, neck)
     legs = slab(whole(v, f), [((0, 0, waist + 0.02), (0, 0, 1)), ((0, 0, 0.3), (0, 0, -1)), ((0.2, 0, 0), (1, 0, 0)), ((-0.2, 0, 0), (-1, 0, 0))])
     legs = stuffed("legs", legs, 0.014, 6, 0.0)
-    top, ties = garment(body, pose["arms"], neck, crotch - 0.02, waist)
-    top = drape(top, ties, [body], 80, mass=0.3, bend=0.5, stretch=11, gap=0.0035, slack=0.07)
+    top, ties = garment(body, pose["arms"], neck, crotch - 0.02, waist, voxel=0.0088)
+    top = drape(top, ties, [body], 80, mass=0.3, bend=0.22, stretch=11, gap=0.0035, slack=0.075)
+    ironed(top, 1)
     low, ties = skirt(waist + 0.012, 0.36 + (0.1 if WHO == "man" else 0), (0.142, 0.108), 0.5, centre_y=BODY_Y)
     low = drape(low, ties, [legs], 84, mass=0.42, bend=0.7, stretch=13, gap=0.005)
+    ironed(low, 6)
+    shirt_at, skirt_at = Sewn(top), Sewn(low)
     hole = float(RNG.uniform(0, 50))
 
     def eaten(p, u):
@@ -1017,27 +1265,49 @@ def grown():
     wear(top, shirt_m)
     wear(low, krama_m)
     back = neck.y + 0.105
-    parts = [top, low,
-             pole("post", stake_m, (0.012, back + 0.02, -0.32), (-0.008, back - 0.045, neck.z + 0.2), 0.034, 0.024),
-             wound("belt", cord_m, (0, BODY_Y, waist), lambda a: 0.0965 + 0.034 * abs(math.cos(a)) + 0.012, 3, 0.0042, 0.011, 0.24)]
+    cords = [wound("belt", (0, BODY_Y, waist), lambda a: 0.0965 + 0.034 * abs(math.cos(a)) + 0.012, 3, 0.0042, 0.011, 0.24)]
+    mended = {
+        # (where, how big, turned how far, of what): the shirt's, then the skirt's.
+        "man": ([((-0.092, neck.z - 0.33), (0.105, 0.088), 0.12, krama_m), ((0.1, waist + 0.075), (0.075, 0.09), -0.2, other_m)], [((0.055, 0.68), (0.1, 0.085), 0.16, shirt_m)]),
+        "hat": ([((-0.085, neck.z - 0.27), (0.09, 0.1), -0.15, other_m)], [((-0.05, 0.62), (0.11, 0.09), 0.2, shirt_m)]),
+        "woman": ([((0.075, neck.z - 0.16), (0.075, 0.07), 0.22, krama_m)], [((0.05, 0.55), (0.1, 0.1), -0.14, other_m)]),
+    }[WHO]
+    sewn_on = []
+    for garment_at, pieces in zip((shirt_at, skirt_at), mended):
+        for k, (middle, size, turn, cloth) in enumerate(pieces):
+            made = patch(f"patch{k}", garment_at, cloth, middle, size, turn, rng)
+            if made:
+                wear(made[0], cloth)
+                sewn_on += made
+    if WHO == "man":
+        made = patch("pocket", shirt_at, shirt_m, (0.083, neck.z - 0.2), (0.088, 0.1), 0.03, rng, 0.007, open_top=True)
+        if made:
+            wear(made[0], shirt_m)
+            sewn_on += made
+    for k, z in enumerate(np.arange(neck.z - 0.085, crotch + 0.06, -0.082)):
+        if abs(z - waist) > 0.03:
+            sewn_on += button(f"button{k}", shirt_at, float(z), rng, gone=k == 2)
+    parts = [top, low, *sewn_on,
+             pole("post", stake_m, (0.012, back + 0.02, -0.32), (-0.008, back - 0.045, neck.z + 0.2), 0.034, 0.024)]
     if WHO == "hat":
         a, b = pose["arms"][0][2], pose["arms"][1][2]
         parts.append(pole("bar", stake_m, (a[0] + 0.1, 0.05, a[2] + 0.01), (b[0] - 0.12, 0.045, b[2] + 0.03), 0.022, 0.017, 0.02))
-    bunches = [((0, BODY_Y, 0.52), (0, 0, -1), 0.3, 0.26, 0.1)]
+    bunches = [((0, BODY_Y, 0.6), (0, 0, -1), 0.24, 0.36, 0.105)] * 2
     for arm in pose["arms"]:
         e, w = Vector(arm[2]), (Vector(arm[2]) - Vector(arm[1])).normalized()
         if WHO == "hat":
             w = (w + Vector((0, -0.25, -1.1))).normalized()
         parts += twigs(e, w, rng, 0.27 if WHO == "man" else 0.22)
-        bunches.append((tuple(e), tuple(w), 0.26, 0.15, 0.027))
-    bunches += [((neck.x, neck.y - 0.02, neck.z - 0.02), (0, -0.7, 0.35), 0.62, 0.15, 0.045)]
+        bunches.append((tuple(e), tuple(w), 0.2, 0.17, 0.031))
+        cords.append(wound("cuff", e - w * 0.03, 0.041, 3, 0.0028, 0.006, 0.07, w))
+    bunches += [((neck.x, neck.y - 0.02, neck.z - 0.02), (0, -0.7, 0.35), 0.6, 0.16, 0.05)]
     if WHO == "woman":
         # Her hands are tied, in front of her.
         mid = (Vector(pose["arms"][0][2]) + Vector(pose["arms"][1][2])) / 2
-        parts.append(wound("bound", cord_m, mid, lambda a: 0.05 + 0.022 * abs(math.cos(a)), 4, 0.0034, 0.009, 0.3))
+        cords.append(wound("bound", mid, lambda a: 0.05 + 0.022 * abs(math.cos(a)), 4, 0.0034, 0.009, 0.3))
 
     face = head_shape(v, f, neck, tilt)
-    sack = sack_head(face, neck, tilt, SKULL, marks)
+    sack = sack_head(face, neck, tilt, SKULL, marks, roomy=WHO != "hat")
     stain_head(sack, neck, tilt, marks)
     s = sack.modifiers.new("sub", "SUBSURF")
     s.levels = s.render_levels = 1
@@ -1045,25 +1315,30 @@ def grown():
     for p in sack.data.polygons:
         p.use_smooth = True
     wear(sack, hessian_m)
-    head = [sack, wound("collar", cord_m, neck, 0.0665, 4, 0.0036, 0.0075, 0.2)]
+    head = [sack]
+    cords.append(wound("collar", neck, 0.0665, 5, 0.0036, 0.0072, 0.2))
     if WHO != "hat":
         # The mouth was sewn up once. It has come open.
         line = [tilt @ Vector((x, -0.2, marks["mouth"].z - 0.004 + 0.006 * math.cos(x * 60))) + neck for x in np.linspace(-0.046, 0.046, 80)]
         head.append(sew("stitches", stitch_m, sack, line, 0.0105, 0.036, 0.0013, 0.4))
+        # And a tear over one eye, drawn together again.
+        s = 1 if WHO == "man" else -1
+        tear = [tilt @ Vector((s * (0.026 + 0.03 * t + 0.005 * math.sin(t * 5)), -0.2, marks["eye_l"].z + 0.06 + 0.062 * t)) + neck for t in np.linspace(0, 1, 70)]
+        head.append(sew("tear", thread_m, sack, tear, 0.0085, 0.0095, 0.0011, 0.12))
     else:
         head.append(palm_hat(neck, tilt))
     seam = [tilt @ Vector((math.cos(a) * 0.118, -0.002, SKULL[2] + 0.008)) + neck for a in np.linspace(0.1, math.pi - 0.1, 90)]
     head.append(sew("seam", stitch_m, sack, seam, 0.012, 0.006, 0.0009))
     for o in (face, body, legs):
         bpy.data.objects.remove(o, do_unlink=True)
-    return parts, head, straw("straw", bunches, 60, rng), neck
+    return parts, head, cords, straw("straw", bunches, 100, rng), neck
 
 
 if WHO in POSES:
-    body_parts, head_parts, loose, neck = grown()
+    body_parts, head_parts, cords, loose, neck = grown()
     body, head = join("body", body_parts), join("head", head_parts)
-    straw_m = plain_material("M_ting_mong_straw", scan_crop("T_ting_mong_straw_BC", "reed_roof_04", (0.1, 0.1, 0.6, 0.6), (128, 512), (0.62, 0.5, 0.34)), None, None)
-    wear(loose, straw_m)
+    straw_m = plain_material("M_ting_mong_straw", scan_crop("T_ting_mong_straw_BC", "reed_roof_04", (0.1, 0.1, 0.6, 0.6), (256, 512), (0.66, 0.56, 0.4)))
+    loose = join("loose", [wear(loose, straw_m), *cords])
     if LOOK:
         z = neck.z
         look_at("high", [body, head, loose], [
@@ -1072,8 +1347,8 @@ if WHO in POSES:
             ("side", (-1.5, -1.5, 1.5), (0, 0, 1.25), 40)])
         if "--only-look" in ARGS:
             sys.exit(0)
-    low_body = bake(body, 13000, 1024 if QUICK else 2048, QUICK, "ting_mong", 0.01, 0.03)
-    low_head = bake(head, 6500, 1024, QUICK, "ting_mong", 0.006, 0.018)
+    low_body = bake(body, 16000, 1024 if QUICK else 2048, LIGHT, "ting_mong", 0.01, 0.03)
+    low_head = bake(head, 7000, 1024 if QUICK else 2048, LIGHT, "ting_mong", 0.006, 0.018)
     low_body.name, low_head.name = f"ting_mong_{WHO}_body", f"ting_mong_{WHO}_head"
     loose.name = f"ting_mong_{WHO}_straw"
     for o in (body, head):
@@ -1223,9 +1498,10 @@ def offering(sits):
             d = math.exp(-((q.co.x - 0.01) / 0.05) ** 2) * min(1, max(0, (q.co.z - up - 0.16) / 0.2)) * (1 if q.co.y < 0.03 else 0)
             col.data[i].color = (min(1, d * 1.15), 0, 0, 1)
         wear(o, white_m)
-    parts = [top, low, wound("belt", cord_m, (0, 0.045, waist), lambda a: 0.1 + 0.014 * abs(math.cos(a)), 3, 0.0031, 0.008, 0.2)]
+    parts = [top, low]
+    cords = [wound("belt", (0, 0.045, waist), lambda a: 0.1 + 0.014 * abs(math.cos(a)), 3, 0.0031, 0.008, 0.2)]
     mid = (Vector(arms[0][2]) + Vector(arms[1][2])) / 2
-    parts.append(wound("bound", cord_m, mid, lambda a: 0.042 + 0.022 * abs(math.cos(a)), 5, 0.0028, 0.007, 0.24))
+    cords.append(wound("bound", mid, lambda a: 0.042 + 0.022 * abs(math.cos(a)), 5, 0.0028, 0.007, 0.24))
     bunches = []
     for arm in arms:
         e, w = Vector(arm[2]), (Vector(arm[2]) - Vector(arm[1])).normalized()
@@ -1244,24 +1520,25 @@ def offering(sits):
     for p in sack.data.polygons:
         p.use_smooth = True
     wear(sack, hessian_m)
-    head = [sack, wound("collar", cord_m, neck, 0.054, 4, 0.003, 0.0065, 0.14)]
+    head = [sack]
+    cords.append(wound("collar", neck, 0.054, 4, 0.003, 0.0065, 0.14))
     lock = hair(neck, tilt, (0.135, 0.125, 0.03), rng, 0.4 if sits else 0.5, 0.012)
     for o in [face, body, *solids]:
         bpy.data.objects.remove(o, do_unlink=True)
-    return parts, head, straw("straw", bunches, 44, rng), lock, neck
+    return parts, head, cords, straw("straw", bunches, 60, rng), lock, neck
 
 
 if WHO == "offering":
     SKULL = (0.094, 0.11, 0.206)
-    hair_m = plain_material("M_ting_mong_hair", hair_picture("T_ting_mong_hair_BC"), None, None, 0.62, alpha=True)
-    straw_m = plain_material("M_ting_mong_straw", scan_crop("T_ting_mong_straw_BC", "reed_roof_04", (0.1, 0.1, 0.6, 0.6), (128, 512), (0.62, 0.5, 0.34)), None, None)
+    hair_m = plain_material("M_ting_mong_hair", hair_picture("T_ting_mong_hair_BC"), 0.62, alpha=True)
+    straw_m = plain_material("M_ting_mong_straw", scan_crop("T_ting_mong_straw_BC", "reed_roof_04", (0.1, 0.1, 0.6, 0.6), (256, 512), (0.66, 0.56, 0.4)))
     done = []
     for pose in ("sitting", "standing"):
         if "--sitting" in ARGS and pose != "sitting":
             continue
-        body_parts, head_parts, loose, lock, neck = offering(pose == "sitting")
+        body_parts, head_parts, cords, loose, lock, neck = offering(pose == "sitting")
         body, head = join("body", body_parts), join("head", head_parts)
-        wear(loose, straw_m)
+        loose = join("loose", [wear(loose, straw_m), *cords])
         wear(lock, hair_m)
         if LOOK:
             z = neck.z
@@ -1272,7 +1549,7 @@ if WHO == "offering":
             for o in (body, head, loose, lock):
                 o.hide_render = True
             continue
-        made = [bake(body, 9000, 1024 if QUICK else 2048, QUICK, "ting_mong", 0.008, 0.024), bake(head, 4500, 1024, QUICK, "ting_mong", 0.005, 0.015)]
+        made = [bake(body, 9000, 1024 if QUICK else 2048, LIGHT, "ting_mong", 0.008, 0.024), bake(head, 4500, 1024, LIGHT, "ting_mong", 0.005, 0.015)]
         for o, part in zip(made + [loose, lock], ("body", "head", "straw", "hair")):
             o.name = f"ting_mong_offering_{pose}_{part}"
         for o in (body, head):

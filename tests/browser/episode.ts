@@ -339,6 +339,7 @@ async function run() {
     await free();
     game.player.teleport(new Vector3(0, 0, -2), Math.PI);
     game.flags.set("ep1.puzzle.clock.solved", true);
+    game.flags.set("ep1.shrineRite.page", true);
     await wait(() => game.flags.get("ep1.sok.unlocked", false) && !game.cutscene, "Act II opening");
     await checkpoint("CP2", "investigate");
     return;
@@ -598,7 +599,7 @@ async function run() {
     for (let i = 0; i < 3; i++) {
       await burner();
       assert(p.active, "ritual starts");
-      game.player.yaw = 0;
+      game.player.yaw = CP6_YAW + Math.PI;
       await wait(() => !p.active, "turn failure");
     }
     assert(
@@ -608,11 +609,13 @@ async function run() {
     const mesh = act.ritual.spare.getChildMeshes()[0];
     mesh.computeWorldMatrix(true);
     const at = mesh.getAbsolutePosition();
-    await aim(new Vector3(at.x, 2.5, at.z + 0.7), at, 0.2);
+    const stand = CP6_FEET.clone();
+    stand.y = act.border.groundAt(stand.x, stand.z);
+    await aim(stand, at, 0.25);
     game.stopInspecting();
     await pause(300); // Restore ordinary look before using the spare.
     use("interact_ritual_spare");
-    assert(game.inventory.count("blessed_matches") === 1, "altar spare prevents soft lock");
+    assert(game.inventory.count("blessed_matches") === 1, "shrine spare prevents soft lock");
     await burner();
     await wait(() => p.elapsed > 2, "partial ritual");
     Object.defineProperty(game.input, "pointerLocked", { get: () => false });

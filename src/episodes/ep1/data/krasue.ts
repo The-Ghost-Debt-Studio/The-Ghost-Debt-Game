@@ -169,9 +169,15 @@ export function rooftopSideFor(
   return feet.z <= -16.0 ? "south" : "north";
 }
 
+/** True when Sora has stepped past the broken outer fence into the dense old forest canopy. */
+export function inOldForest(feet: { x: number; y: number; z: number }): boolean {
+  return feet.x < -44.2 && feet.z < -34;
+}
+
 /** True when Sora is outdoors near the fields, track, or yard (exposed to paddy sky). */
 export function exposedToPaddies(feet: { x: number; y: number; z: number }): boolean {
-  // Indoors inside main house rooms (including attic) or outbuildings protects Sora
+  // Indoors inside main house rooms (including attic), outbuildings, or deep forest canopy protects Sora
+  if (inOldForest(feet)) return false;
   const insideMainHouse = Math.abs(feet.x) < 8.4 && feet.z > -34.5 && feet.z < -9.5 && feet.y < 8.5;
   const insideKitchen = feet.x > 19.6 && feet.x < 28.4 && feet.z > -23 && feet.z < -15.2;
   const insideBarn = feet.x > -29.2 && feet.x < -20.8 && feet.z > -25.8 && feet.z < -19.2;

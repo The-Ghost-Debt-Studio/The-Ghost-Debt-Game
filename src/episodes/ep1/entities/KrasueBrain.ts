@@ -12,6 +12,7 @@ import {
 } from "../data/krasue";
 import { KrasueFeast, STUPA_FEAST, type FeastSense } from "./KrasueFeast";
 import { KrasueHunt } from "./KrasueHunt";
+import { SHRINE_WARD } from "../data/shrineRite";
 
 export {
   KRASUE_CATCH_RANGE,
@@ -112,6 +113,8 @@ export class KrasueBrain {
   rooftopSide: RooftopSide = "south";
   /** Active haunted obstacle mode (`"none"` for standard paddy/rooftop patrols). */
   obstacleMode: KrasueObstacleMode = "none";
+  /** True once Sora has answered the old forest shrine: softens outdoor Krasue aggression. */
+  shrineWarded = false;
 
   /** The chase, while `hunting`. */
   readonly hunt = new KrasueHunt();
@@ -466,6 +469,8 @@ export class KrasueBrain {
         0.16 * Math.sin(this.elapsed * 0.85) + 0.06 * Math.sin(this.elapsed * 1.7 + 0.8);
       this.flyTo(this.curveGoal, dt * (cruiseSpeed + 1.2));
 
+      const wardAgitation = this.shrineWarded ? SHRINE_WARD.krasueAgitation : 1;
+      const wardCalm = this.shrineWarded ? SHRINE_WARD.krasueCalm : 1;
       if (disturbed) {
         const rate = isPathBlockade
           ? lampOpen
@@ -478,9 +483,9 @@ export class KrasueBrain {
             : lampOpen
               ? 0.38
               : 0.2;
-        this.agitation = Math.min(1, this.agitation + dt * rate);
+        this.agitation = Math.min(1, this.agitation + dt * rate * wardAgitation);
       } else {
-        this.agitation = Math.max(0, this.agitation - dt * 0.42);
+        this.agitation = Math.max(0, this.agitation - dt * 0.42 * wardCalm);
       }
 
       // Calm green (`0`) while undisturbed; shifts smoothly toward red as agitation climbs
@@ -592,7 +597,8 @@ export class KrasueBrain {
       const toSora = playerEye.subtract(this.position);
       if (toSora.lengthSquared() > 1e-4) this.direction.copyFrom(toSora).normalize();
       if (!playerExposed || (!disturbed && !lampOpen)) {
-        this.agitation = Math.max(0, this.agitation - dt * 0.7);
+        const wardCalm = this.shrineWarded ? SHRINE_WARD.krasueCalm : 1;
+        this.agitation = Math.max(0, this.agitation - dt * 0.7 * wardCalm);
         if (this.agitation <= 0.15 || !playerExposed) {
           this.beginRetreat();
           return;
@@ -814,7 +820,9 @@ export class KrasueBrain {
     this.setState("dormant");
     const span = KRASUE_DORMANT_MAX - KRASUE_DORMANT_MIN;
     const pseudo = Math.abs(Math.sin(this.elapsed * 1.37 + this.sightings * 2.13));
-    this.waitRemaining = customWait ?? KRASUE_DORMANT_MIN + pseudo * span;
+    const base = customWait ?? KRASUE_DORMANT_MIN + pseudo * span;
+    this.waitRemaining =
+      customWait === undefined && this.shrineWarded ? base * SHRINE_WARD.krasueDormantScale : base;
   }
 
   private flyTo(target: Vector3, distance: number): void {

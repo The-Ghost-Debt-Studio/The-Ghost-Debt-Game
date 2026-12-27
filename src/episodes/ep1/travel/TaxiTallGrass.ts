@@ -47,13 +47,13 @@ const CLEAR_ZONES: readonly [number, number, number][] = [
   [1, 136.0, 6.0],
 ];
 
-/** Deep wet Cambodian monsoon sword-grass palette matching ep1-refine's TallGrass / farmstead renders. */
-const ROOT = [0.012, 0.018, 0.008];
-const BLADE = [0.036, 0.062, 0.022];
-const TIP = [0.062, 0.095, 0.036];
-const STRAW = [0.14, 0.11, 0.052];
+/** Deep wet dark Cambodian monsoon night grass palette (matching headlamps & wet mud, never bright). */
+const ROOT = [0.008, 0.012, 0.006];
+const BLADE = [0.018, 0.032, 0.012];
+const TIP = [0.028, 0.046, 0.018];
+const STRAW = [0.056, 0.044, 0.022];
 
-/** Broad-bladed tropical Cambodian sword-grass clump (smau), foot at origin, 0.85–1.35 m tall. */
+/** Compact natural roadside monsoon grass tuft, foot at origin, ~0.35–0.60 m tall. */
 function tropicalSwordClumpData(random: () => number, blades = 18, segments = 4): VertexData {
   const positions: number[] = [];
   const normals: number[] = [];
@@ -63,11 +63,11 @@ function tropicalSwordClumpData(random: () => number, blades = 18, segments = 4)
     const yaw = (b / blades) * Math.PI * 2 + (random() - 0.5) * 0.35;
     const ox = Math.cos(yaw);
     const oz = Math.sin(yaw);
-    const r0 = random() * 0.11;
-    const height = 0.68 + 0.54 * random();
-    const lean = 0.14 + 0.34 * random();
-    const droop = 0.14 + 0.42 * random();
-    const width = 0.022 + 0.022 * random();
+    const r0 = random() * 0.08;
+    const height = 0.34 + 0.26 * random();
+    const lean = 0.14 + 0.28 * random();
+    const droop = 0.16 + 0.36 * random();
+    const width = 0.014 + 0.012 * random();
     const twist = (random() - 0.5) * 0.85;
     const dry = random() < 0.14 ? 0.55 + 0.35 * random() : random() * 0.15;
     const n = new Vector3(ox * 0.52, 0.84, oz * 0.52).normalize();
@@ -155,23 +155,23 @@ export class TaxiTallGrass {
 
     const mat = new PBRMaterial("M_taxi_tall_grass", scene);
     mat.metallic = 0;
-    mat.roughness = 0.42;
-    mat.specularIntensity = 0.24;
-    mat.directIntensity = 0.52;
-    mat.environmentIntensity = 0.45;
+    mat.roughness = 0.78;
+    mat.specularIntensity = 0.1;
+    mat.directIntensity = 0.28;
+    mat.environmentIntensity = 0.18;
     mat.backFaceCulling = false;
     mat.twoSidedLighting = true;
     mat.maxSimultaneousLights = 5;
     const scan = scanned?.material instanceof PBRMaterial ? scanned.material : null;
     if (scan?.albedoTexture) {
-      // The village's tall grass: the scan's own photograph, cut out by its alpha.
+      // The village's grass scan, dark-graded for the wet monsoon night verge (never bright sunlit green!).
       mat.albedoTexture = scan.albedoTexture;
       mat.bumpTexture = scan.bumpTexture;
       mat.useAlphaFromAlbedoTexture = true;
       mat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
-      mat.alphaCutOff = 0.5;
-      mat.albedoColor.copyFrom(scan.albedoColor);
-      mat.roughness = 0.62;
+      mat.alphaCutOff = 0.52;
+      mat.albedoColor.set(0.2, 0.26, 0.16);
+      mat.roughness = 0.78;
     }
     new FoliageWind(mat, wind, "grass", true);
     this.material = mat;
@@ -193,17 +193,22 @@ export class TaxiTallGrass {
 
       for (const side of [-1, 1]) {
         if (!inForest && isShopClear(side, z)) continue;
-        // Keep the roadside verge low along the ancient stupa field so tall sword grass never hides the chedei!
+        // Keep the roadside verge low along the ancient stupa field so grass never obscures the chedei.
         const inStupaField =
           (side === 1 && z >= 256 && z <= 364) || (side === -1 && z >= 276 && z <= 354);
-        // Dense thick banks in the jungle (2–3 rows deep per shoulder), lighter embankment verge grass along paddies!
-        const rows = inStupaField ? 1 : inForest ? budget.grassForestRows : inTransition ? 2 : 1;
+        const rows = inStupaField
+          ? 1
+          : inForest
+            ? Math.min(2, budget.grassForestRows)
+            : inTransition
+              ? 2
+              : 1;
         for (let r = 0; r < rows; r++) {
-          if (!inForest && random() < 0.25) continue;
-          if (inStupaField && random() < 0.45) continue;
+          if (!inForest && random() < 0.28) continue;
+          if (inStupaField && random() < 0.5) continue;
           const zz = z + (random() - 0.5) * stepZ;
-          const latMin = inForest ? 3.22 + r * 1.15 : 3.35 + r * 0.75;
-          const latMax = latMin + (inForest ? 1.25 : 0.95);
+          const latMin = inForest ? 3.55 + r * 1.05 : 3.6 + r * 0.72;
+          const latMax = latMin + (inForest ? 1.1 : 0.85);
           const lat = side * (latMin + random() * (latMax - latMin));
           const pt = taxiRoadPoint(lat, zz);
           // Match embankment slope across paddies vs forest bank height
@@ -216,20 +221,21 @@ export class TaxiTallGrass {
             const ditch = 0.17 * Math.exp(-(((absLat - 3.3) / 0.34) ** 2));
             groundY = -0.22 - ditch;
           }
+          // Compact natural roadside verge height (never giant chest-high clumps towering over the bonnet!)
           const scaleY = inStupaField
-            ? 0.36 + random() * 0.24
+            ? 0.2 + random() * 0.14
             : inForest
-              ? 0.85 + random() * 0.62 + r * 0.14
-              : 0.55 + random() * 0.42;
+              ? 0.3 + random() * 0.24 + r * 0.04
+              : 0.24 + random() * 0.18;
           list.push({
             x: pt.x,
-            y: groundY + TAXI_GROUND_DROP - 0.04,
+            y: groundY + TAXI_GROUND_DROP - 0.07,
             z: pt.z,
             yaw: random() * Math.PI * 2,
-            scaleX: (0.85 + random() * 0.45) * (inForest ? 1.15 : 0.92),
+            scaleX: (0.42 + random() * 0.24) * (inForest ? 0.92 : 0.78),
             scaleY,
-            shade: 0.72 + random() * 0.38,
-            dry: random() < 0.12,
+            shade: 0.56 + random() * 0.28,
+            dry: random() < 0.14,
           });
         }
       }
@@ -266,12 +272,12 @@ export class TaxiTallGrass {
         m.copyToArray(matrices, i * 16);
         tints.set(
           c.dry
-            ? [1.28 * c.shade, 1.05 * c.shade, 0.72 * c.shade, 1]
-            : [c.shade, c.shade, c.shade * 0.96, 1],
+            ? [0.76 * c.shade, 0.66 * c.shade, 0.42 * c.shade, 1]
+            : [0.88 * c.shade, 0.94 * c.shade, 0.8 * c.shade, 1],
           i * 4,
         );
-        tmpLo.set(c.x - 1.2, c.y - 0.1, c.z - 1.2);
-        tmpHi.set(c.x + 1.2, c.y + 1.9, c.z + 1.2);
+        tmpLo.set(c.x - 0.8, c.y - 0.1, c.z - 0.8);
+        tmpHi.set(c.x + 0.8, c.y + 0.95, c.z + 0.8);
         lo.minimizeInPlace(tmpLo);
         hi.maximizeInPlace(tmpHi);
       });

@@ -10,15 +10,15 @@ import type { WalkerModels } from "./WalkerModels";
 import { WardrobeHiding } from "./WardrobeHiding";
 import { CP3_FEET, CP3_YAW } from "../data/walker";
 import { boardCreak, seededRandom } from "@/audio/synth";
-import { breathOut } from "@/audio/sounds/nightSounds";
 import { ep1AudioUrls, type VillageAudio } from "../audio/VillageAudio";
 import type { SurvivalAudio } from "../audio/SurvivalAudio";
 import type { VillageVoice } from "../audio/VillageVoice";
 import { StalkerVoice } from "../audio/StalkerVoice";
+import { easeBetween } from "@/shared/motion/spring";
+import { waitStory } from "@/ui/html/StoryUi";
 
 const copySave = (save: SaveData): SaveData => structuredClone(save);
-const after = (seconds: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, seconds * 1000));
+const after = waitStory;
 
 /** A2-06: durable CP3, the Preay's round of the house, hiding, and a local checkpoint restart. */
 export class HallwayWalker {
@@ -27,15 +27,15 @@ export class HallwayWalker {
   private checkpoint: SaveData | null = null;
   private preparing = false;
   private recovering = false;
+  private catchGen = 0;
   private over = false;
   private stepCount = 0;
   private hissIn = 0;
   private hinted = false;
   private approach: StaticSound | null = null;
   private approaching = false;
-  private breath: StaticSound | null = null;
   private creak: StaticSound | null = null;
-  /** Her round's sounds (bed, sigh, pour0, pour1), and which have played at this stop. */
+  /** Her round's sounds (bed, pour0, pour1), and which have played at this stop. */
   private readonly routine = new Map<string, StaticSound>();
   private readonly routineDone = new Set<string>();
   private readonly voice = new StalkerVoice(0.95);
@@ -43,6 +43,8 @@ export class HallwayWalker {
   private wasInspecting = false;
   private inspectSfxTimer = 0;
   private inspectSfxCount = 0;
+  private fadeInElapsed = 0;
+  private fadeOutElapsed = -1;
   private readonly caught = document.createElement("div");
   restarts = 0;
   private lastState: WalkerState = "idle";
@@ -110,6 +112,7 @@ export class HallwayWalker {
     page.textContent = t("caught.page.walker");
     this.caught.append(page);
     document.body.append(this.caught);
+    game.scene.onDisposeObservable.addOnce(() => this.caught.remove());
   }
 
   get restarting(): boolean {
@@ -121,8 +124,8 @@ export class HallwayWalker {
 
   /** Instant in-place checkpoint reset so retries never require a full web reload. */
   resetForRetry(saved: SaveData): void {
+    this.catchGen++;
     this.creak?.stop();
-    this.breath?.stop();
     this.updateApproach(null);
     for (const sound of this.routine.values()) sound.stop();
     this.routineDone.clear();
@@ -130,8 +133,9 @@ export class HallwayWalker {
     this.hiding.exit(false);
     this.hiding.shutAll();
     this.brain.reset();
+    this.fadeOutElapsed = -1;
     this.models.unlight();
-    this.models.walker.setEnabled(false);
+    this.models.setPresence(0, 0);
     this.caught.hidden = true;
     this.lastState = "idle";
     this.wasInspecting = false;
@@ -178,9 +182,8 @@ export class HallwayWalker {
     };
     if (act === "kanha") {
       cue("bed", 1.6, at.add(new Vector3(-0.7, -0.4, 0)));
-      cue("sigh", 3.4, at.add(new Vector3(0, 0.7, 0)));
     } else if (act === "desk") {
-      cue("sigh", 1.2, at.add(new Vector3(0, 0.6, 0)));
+      // Ghost breath/sigh intentionally removed.
     } else {
       cue("pour0", 0.9, at.add(new Vector3(0, -0.5, 0.3)));
       cue("pour1", 3.8, at.add(new Vector3(0, -0.5, 0.3)));
@@ -191,12 +194,10 @@ export class HallwayWalker {
     const audio = this.game.audio;
     if (!audio) return;
     const rate = audio.context.sampleRate;
-    const [recApproach, recCreak, recBreath, recBed, recSigh, ...recPours] = await Promise.all([
+    const [recApproach, recCreak, recBed, ...recPours] = await Promise.all([
       audio.load(ep1AudioUrls("sfx_ep1_ghost_steps_house")),
       audio.load(ep1AudioUrls("sfx_ep1_house_wood_haunt_5")),
-      audio.load(ep1AudioUrls("sfx_ep1_preay_breath_2")),
       audio.load(ep1AudioUrls("sfx_ep1_village_bed_creak")),
-      audio.load(ep1AudioUrls("sfx_ep1_preay_breath_1")),
       audio.load(ep1AudioUrls("sfx_ep1_village_pour_1")),
       audio.load(ep1AudioUrls("sfx_ep1_village_pour_3")),
     ]);
@@ -223,23 +224,12 @@ export class HallwayWalker {
       this.brain.position,
       { panning: "HRTF", minDistance: 4.0, maxDistance: 28, rolloffFactor: 0.72, volume: 0.92 },
     );
-    this.breath = await audio.sound(
-      "hallway_caught_breath",
-      recBreath ?? audio.buffer(breathOut(rate, seededRandom(948)), rate),
-      "threat",
-      1.05,
-    );
-    // Her round: a hand on Kanha's bed, a long breath out; water poured in the washing room.
+    // Her round: a hand on Kanha's bed; water poured in the washing room.
     const near = { minDistance: 3.2, maxDistance: 26, rolloffFactor: 0.72, volume: 0.92 };
     if (recBed)
       this.routine.set(
         "bed",
         await audio.spatialSound("walker_bed", recBed, "threat", Vector3.Zero(), near),
-      );
-    if (recSigh)
-      this.routine.set(
-        "sigh",
-        await audio.spatialSound("walker_sigh", recSigh, "threat", Vector3.Zero(), near),
       );
     for (const [k, buffer] of recPours.entries())
       if (buffer)
@@ -257,6 +247,17 @@ export class HallwayWalker {
     const inspectingNow =
       (this.brain.inspectingWardrobe && !!this.hiding.wardrobe) || this.extraInspecting();
     this.hiding.update(dt, inspectingNow);
+    if (this.fadeOutElapsed >= 0) {
+      this.fadeOutElapsed += dt;
+      const span = 1.35;
+      const k = Math.max(0, 1 - easeBetween(0, span, this.fadeOutElapsed));
+      this.models.setPresence(k);
+      if (this.fadeOutElapsed >= span) {
+        this.fadeOutElapsed = -1;
+        this.models.unlight();
+        this.models.setPresence(0, 0);
+      }
+    }
     if (this.recovering || this.over) return;
     const game = this.game,
       p = game.player.feet;
@@ -325,7 +326,6 @@ export class HallwayWalker {
         this.inspectSfxCount = 0;
         const slats = this.hiding.wardrobe.front.add(new Vector3(0, 1.45, 0));
         this.villageAudio?.play("preayNeck", slats, 1.05, 0.92);
-        this.villageAudio?.play("preayBreath", slats, 1.12, 0.88);
         void this.villageVoice?.say("E1-G08-WHY-KILL", {
           position: slats,
           volume: 1.18,
@@ -337,12 +337,7 @@ export class HallwayWalker {
       if (this.inspectSfxTimer <= 0) {
         this.inspectSfxTimer = 1.05;
         const slats = this.hiding.wardrobe.front.add(new Vector3(0, 1.35, 0));
-        const cue =
-          this.inspectSfxCount % 3 === 0
-            ? "preayClaw"
-            : this.inspectSfxCount % 3 === 1
-              ? "panelTap"
-              : "preayBreath";
+        const cue = this.inspectSfxCount % 2 === 0 ? "preayClaw" : "panelTap";
         this.inspectSfxCount++;
         this.villageAudio?.play(cue, slats, 1.05, 0.9 + Math.random() * 0.12);
       }
@@ -351,6 +346,8 @@ export class HallwayWalker {
     }
 
     // At the foot of Kanha's bed she stands with her head bowed.
+    this.fadeInElapsed += dt;
+    const appear = easeBetween(0, 1.15, this.fadeInElapsed);
     this.models.act(this.brain.act === "kanha" ? "grieve" : null, this.brain.paused);
     this.models.pose(
       this.brain.position,
@@ -358,6 +355,7 @@ export class HallwayWalker {
       this.brain.elapsed,
       peering || this.brain.hunting ? game.camera.globalPosition : null,
       peering ? "peer" : this.brain.hunting ? "hunt" : "walk",
+      Math.max(0.02, appear),
     );
     if (this.brain.state === "caught") {
       void this.restart();
@@ -371,12 +369,6 @@ export class HallwayWalker {
     this.updateApproach(
       this.brain.position,
       peering ? 0.65 : this.brain.hunting ? 1.24 : this.brain.waiting ? 0.88 : 1.08,
-    );
-    // Keep her close breath clearly audible under her approaching steps.
-    this.voice.breathe(
-      this.brain.position,
-      this.brain.hunting ? 1 : this.brain.waiting ? 0.6 : 0.35,
-      peering ? 1.05 : 0.78,
     );
     if (!this.hinted && this.brain.elapsed > 4 && !game.hiding) {
       this.hinted = true;
@@ -397,11 +389,8 @@ export class HallwayWalker {
       this.villageAudio?.playScare("chase", at);
       this.game.player.jolt?.(0.7);
       this.game.hints.show("hint.walkerChase", 6);
-    } else if (state === "searching") {
-      this.voice.sniffAt(this.brain.position);
     } else if (state === "ripping") {
       this.villageAudio?.playScare("detected", at);
-      this.villageAudio?.play("preayBreath", at, 0.96, 1.08);
     }
     this.lastState = state;
   }
@@ -450,7 +439,9 @@ export class HallwayWalker {
     this.game.satchel.close();
     this.game.threatActive = true;
     this.brain.start();
-    this.models.walker.setEnabled(true);
+    this.fadeInElapsed = 0;
+    this.fadeOutElapsed = -1;
+    this.models.setPresence(0.02);
     this.hinted = false;
     this.stepCount = 0;
     this.game.bus.emit("sequence:start", { id: "A2-06" });
@@ -460,17 +451,9 @@ export class HallwayWalker {
 
   private complete(): void {
     const game = this.game;
-    // Out in the yard by now. If Sora has come out after her, it is the dark that takes her.
-    const eye = game.camera.globalPosition;
-    const to = this.brain.position.subtract(eye);
-    const watched =
-      to.length() < 18 && Vector3.Dot(to.normalize(), game.camera.getForwardRay().direction) > 0.5;
-    if (watched) game.atmosphere.dim = 0.06;
-    void after(watched ? 0.22 : 0).then(() => {
-      this.models.unlight();
-      this.models.walker.setEnabled(false);
-      if (watched) game.atmosphere.dim = 1;
-    });
+    // Dissolve smoothly into dark yard mist rather than popping out or flashing the screen dark.
+    this.fadeOutElapsed = 0;
+    this.villageAudio?.play("ghostGlide", this.brain.position, 0.55, 0.84);
     this.updateApproach(null);
     this.voice.stop();
     game.threatActive = false;
@@ -493,10 +476,16 @@ export class HallwayWalker {
 
   /** The seal is broken: she is gone from the house, and does not come again. */
   layToRest(): void {
+    this.catchGen++;
+    const wasVisible = this.models.walker.isEnabled();
     this.over = true;
     this.brain.reset();
     this.models.unlight();
-    this.models.walker.setEnabled(false);
+    if (wasVisible && this.fadeOutElapsed < 0) {
+      this.fadeOutElapsed = 0;
+    } else if (!wasVisible) {
+      this.models.setPresence(0, 0);
+    }
     this.creak?.stop();
     this.updateApproach(null);
     this.voice.stop();
@@ -506,6 +495,7 @@ export class HallwayWalker {
   private async restart(): Promise<void> {
     if (this.recovering || !this.checkpoint) return;
     this.recovering = true;
+    const gen = ++this.catchGen;
     this.villageVoice?.stop(true);
     const game = this.game;
     const saved = copySave(this.checkpoint);
@@ -524,16 +514,17 @@ export class HallwayWalker {
     this.hiding.exit(false);
     this.lastState = "idle";
     this.updateApproach(null);
-    this.voice.breathe(null);
-    this.breath?.play();
     game.player.jolt?.(1.1);
     const eye = game.camera.globalPosition;
     const forward = game.camera.getForwardRay().direction;
     this.models.confront(eye, forward, 0.62);
     await after(0.8);
+    if (gen !== this.catchGen) return;
     this.caught.hidden = false;
     await after(0.7);
+    if (gen !== this.catchGen) return;
     await game.fade.to(1, 0.45);
+    if (gen !== this.catchGen) return;
     this.creak?.stop();
     this.updateApproach(null);
     this.voice.stop();
@@ -559,6 +550,7 @@ export class HallwayWalker {
     this.models.walker.setEnabled(false);
     this.caught.hidden = true;
     await game.fade.to(0, 0.65);
+    if (gen !== this.catchGen) return;
     game.threatActive = false;
     game.cutscene = false;
     game.gated.holdStill = false;

@@ -97,16 +97,18 @@ export class RealisticPropLibrary {
     if (existing) return existing;
     const m = new PBRMaterial(`${this.prefix}_lotus_petal`, this.scene);
     m.albedoTexture = this.tex(villageBrandTextureUrl("al_petal_bc"), true, true);
-    m.bumpTexture = this.tex(villageBrandTextureUrl("al_petal_n"), true, true);
-    m.albedoColor = new Color3(0.7, 0.62, 0.63);
+    const bump = this.tex(villageBrandTextureUrl("al_petal_n"), true, true);
+    bump.level = 0.9;
+    m.bumpTexture = bump;
+    m.albedoColor = new Color3(0.94, 0.9, 0.92);
     this.rough(m, "al_petal_r", true);
     m.metallic = 0;
     // A petal held against a flame glows through.
     m.subSurface.isTranslucencyEnabled = true;
-    m.subSurface.translucencyIntensity = 0.3;
+    m.subSurface.translucencyIntensity = 0.32;
     m.clearCoat.isEnabled = true;
-    m.clearCoat.intensity = 0.08;
-    m.clearCoat.roughness = 0.48;
+    m.clearCoat.intensity = 0.16;
+    m.clearCoat.roughness = 0.36;
     m.backFaceCulling = false;
     m.twoSidedLighting = true;
     m.maxSimultaneousLights = this.maxLights;
@@ -130,7 +132,7 @@ export class RealisticPropLibrary {
     m.albedoTexture = this.tex(villageBrandTextureUrl("al_stalk_bc"), true, false, across, along);
     m.bumpTexture = this.tex(villageBrandTextureUrl("al_stalk_n"), true, false, across, along);
     m.albedoColor = Color3.FromHexString(hex).toLinearSpace();
-    m.roughness = 0.64;
+    this.rough(m, "al_stalk_r", false);
     m.metallic = 0;
     m.backFaceCulling = false;
     m.twoSidedLighting = true;
@@ -140,15 +142,30 @@ export class RealisticPropLibrary {
   }
 
   lotusCalyxMat(): PBRMaterial {
-    return this.lotusGreen("lotus_calyx", "#e8e6d0", 1, 1);
+    return this.lotusGreen("lotus_calyx", "#c8d2b8", 1, 1);
   }
 
   lotusStemMat(): PBRMaterial {
-    return this.lotusGreen("lotus_stem", "#d8dcc0", 8, 1);
+    return this.lotusGreen("lotus_stem", "#bfc8b0", 8, 1);
   }
 
   lotusPodMat(): PBRMaterial {
-    return this.solid("lotus_pod", "#d4b44a", 0.72, 0, 0.1);
+    const id = "lotus_pod";
+    const existing = this.materials.get(id);
+    if (existing) return existing;
+    const m = new PBRMaterial(`${this.prefix}_lotus_pod`, this.scene);
+    m.albedoTexture = this.tex(villageBrandTextureUrl("lotus_pod_bc"), true, true);
+    const bump = this.tex(villageBrandTextureUrl("lotus_pod_n"), true, true);
+    bump.level = 1.0;
+    m.bumpTexture = bump;
+    m.albedoColor = new Color3(0.92, 0.9, 0.84);
+    this.rough(m, "lotus_pod_r", true);
+    m.metallic = 0;
+    m.backFaceCulling = false;
+    m.twoSidedLighting = true;
+    m.maxSimultaneousLights = this.maxLights;
+    this.materials.set(id, m);
+    return m;
   }
 
   peangWaterMat(): PBRMaterial {
@@ -294,7 +311,10 @@ function createCuppedPetalMesh(
       const cup = (1 - s * s) * cupDepth * Math.sin(v * Math.PI);
       const z = zMid + cup;
       positions.push(x, y, z);
-      uvs.push(u, v);
+      const photoHalfU = 0.04 + 0.44 * Math.sin(Math.pow(v, 0.72) * Math.PI);
+      const pu = 0.5 + s * photoHalfU;
+      const pv = 0.02 + v * 0.95;
+      uvs.push(pu, pv);
     }
   }
 
@@ -370,8 +390,9 @@ export function buildRealisticLotus(
   baseCup.position.y = -0.003 * s;
   prep(baseCup, budNode, calyxMat, out);
 
-  // Golden seed pod inside (visible in halfOpen blooms)
+  // Golden/green macro-photographed seed pod inside (visible in halfOpen blooms)
   if (style === "halfOpen") {
+    const podMat = lib.lotusPodMat();
     const pod = CreateCylinder(
       `${opts.name}_pod`,
       {
@@ -383,7 +404,15 @@ export function buildRealisticLotus(
       scene,
     );
     pod.position.y = 0.016 * s;
-    prep(pod, budNode, lib.lotusPodMat(), out);
+    prep(pod, budNode, podMat, out);
+    const podTop = CreateDisc(
+      `${opts.name}_pod_top`,
+      { radius: 0.0125 * s, tessellation: 16 },
+      scene,
+    );
+    podTop.position.y = 0.027 * s;
+    podTop.rotation.x = Math.PI / 2;
+    prep(podTop, budNode, podMat, out);
   }
 
   // 3 concentric botanical petal tiers (inner tight, middle cupped, outer gracefully embracing)
@@ -391,7 +420,7 @@ export function buildRealisticLotus(
     style === "halfOpen"
       ? [
           {
-            count: 5,
+            count: 6,
             len: 0.064 * s,
             w: 0.036 * s,
             r: 0.008 * s,
@@ -402,7 +431,7 @@ export function buildRealisticLotus(
             phase: 0.1,
           },
           {
-            count: 7,
+            count: 8,
             len: 0.076 * s,
             w: 0.044 * s,
             r: 0.011 * s,
@@ -413,7 +442,7 @@ export function buildRealisticLotus(
             phase: 0.55,
           },
           {
-            count: 6,
+            count: 8,
             len: 0.072 * s,
             w: 0.042 * s,
             r: 0.013 * s,

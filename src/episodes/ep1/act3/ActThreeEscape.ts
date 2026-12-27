@@ -27,10 +27,11 @@ import {
   shouldStartEscape,
 } from "./EscapeBrain";
 import { LastStandoff } from "./LastStandoff";
+import { waitStory } from "@/ui/html/StoryUi";
 import "@/ui/html/walker.css";
 
 const CLEAR_START = 5.5;
-const after = (seconds: number) => new Promise<void>((done) => setTimeout(done, seconds * 1000));
+const after = waitStory;
 
 /**
  * Episode 1 Act III Climax Escape Run:
@@ -55,10 +56,10 @@ export class ActThreeEscape {
   private readonly caught = document.createElement("div");
 
   private recovering = false;
+  private catchGen = 0;
   private hallAmbushDone = false;
   private stairsAmbushDone = false;
   private escapeVoiceToken = 0;
-  private chaseCueTimer = 0;
   private wasInspecting = false;
   private inspectSfxTimer = 0;
   private inspectSfxCount = 0;
@@ -308,7 +309,7 @@ export class ActThreeEscape {
       g.player.jolt?.(0.5);
     }
 
-    // Wardrobe slats inspection cues: neck crack, heavy breath, claw/taps, and whispered accusation
+    // Wardrobe slats inspection cues: neck crack, claw/taps, and whispered accusation
     const peering = this.inspectingWardrobe ? this.hiding!.wardrobe : null;
     if (peering) {
       if (!this.wasInspecting) {
@@ -317,7 +318,6 @@ export class ActThreeEscape {
         this.inspectSfxCount = 0;
         const slats = peering.front.add(new Vector3(0, 1.45, 0));
         this.villageAudio.play("preayNeck", slats, 1.05, 0.92);
-        this.villageAudio.play("preayBreath", slats, 1.12, 0.88);
         if (this.voice) {
           void this.voice.say("E1-G08-WHY-KILL", {
             position: slats,
@@ -331,12 +331,7 @@ export class ActThreeEscape {
       if (this.inspectSfxTimer <= 0) {
         this.inspectSfxTimer = 1.05;
         const slats = peering.front.add(new Vector3(0, 1.35, 0));
-        const cue =
-          this.inspectSfxCount % 3 === 0
-            ? "preayClaw"
-            : this.inspectSfxCount % 3 === 1
-              ? "panelTap"
-              : "preayBreath";
+        const cue = this.inspectSfxCount % 2 === 0 ? "preayClaw" : "panelTap";
         this.inspectSfxCount++;
         this.villageAudio.play(cue, slats, 1.05, 0.9 + Math.random() * 0.12);
       }
@@ -350,11 +345,6 @@ export class ActThreeEscape {
       this.updateApproach(this.brain.position, onGround, peering ? 0.68 : 1.24);
     } else {
       this.stopApproach();
-    }
-    this.chaseCueTimer -= dt;
-    if (this.chaseCueTimer <= 0 && !peering) {
-      this.chaseCueTimer = 2.4;
-      this.villageAudio.play("preayBreath", this.brain.position, 1.15, 1.04);
     }
 
     if (this.brain.state === "escaped") {
@@ -380,14 +370,15 @@ export class ActThreeEscape {
     this.form.follow(dt, pos, this.brain.direction, false);
 
     const { elapsed } = this.brain;
+    const emerge = easeBetween(0, 0.52, elapsed);
+    this.form.setPresence(Math.max(0.02, emerge));
     const near = Math.max(0, Math.min(1, (9 - Vector3.Distance(eye, pos)) / 7));
     this.ghostLight.position.set(
       pos.x + this.brain.direction.x * (peering ? 0.55 : 1.15),
       pos.y + (peering ? 1.55 : 1.6),
       pos.z + this.brain.direction.z * (peering ? 0.55 : 1.15),
     );
-    this.ghostLight.intensity =
-      (peering ? 2.2 : 3) * easeBetween(0, 0.45, elapsed) * (0.8 + 0.2 * gutter(elapsed, 4));
+    this.ghostLight.intensity = (peering ? 2.2 : 3) * emerge * (0.8 + 0.2 * gutter(elapsed, 4));
     // It grows darker round Sora the nearer she is.
     g.atmosphere.dim = 1 - 0.22 * near;
   }
@@ -406,7 +397,6 @@ export class ActThreeEscape {
     this.hallAmbushDone = false;
     this.stairsAmbushDone = false;
     this.wasInspecting = false;
-    this.chaseCueTimer = 1.6;
     this.stopApproach();
     this.savedHangingLevel = this.hanging ?? this.lights.hangingLevel;
     this.hanging = 0.06;
@@ -416,6 +406,7 @@ export class ActThreeEscape {
     this.root.setEnabled(true);
     this.form.place(Vector3.Zero(), 0);
     this.form.setHorror({ neckTilt: -0.24, hunch: 0.12, twitch: 0.36 });
+    this.form.setPresence(0.02);
 
     this.villageAudio.play("bulbFlicker", new Vector3(0, 4.1, -28.0), 0.92);
     this.villageAudio.play("doorSlam", new Vector3(0, 3.4, -31.5), 0.94);
@@ -459,6 +450,7 @@ export class ActThreeEscape {
   private async handleCaught(): Promise<void> {
     if (this.recovering) return;
     this.recovering = true;
+    const gen = ++this.catchGen;
     this.wasInspecting = false;
     this.stopApproach();
     const g = this.game;
@@ -487,9 +479,12 @@ export class ActThreeEscape {
     g.player.jolt?.(1.2);
 
     await after(0.75);
+    if (gen !== this.catchGen) return;
     this.caught.hidden = false;
     await after(0.75);
+    if (gen !== this.catchGen) return;
     await g.fade.to(1, 0.45);
+    if (gen !== this.catchGen) return;
 
     this.letGo?.();
     this.letGo = null;
@@ -508,6 +503,7 @@ export class ActThreeEscape {
     this.caught.hidden = true;
 
     await g.fade.to(0, 0.65);
+    if (gen !== this.catchGen) return;
     g.cutscene = false;
     g.threatActive = false;
     g.gated.holdStill = false;
@@ -527,10 +523,12 @@ export class ActThreeEscape {
     void this.game.subtitles.say(speaker, text, line.seconds);
   }
 
-  stop(): void {
+  stop(silent = false): void {
+    this.catchGen++;
+    this.recovering = false;
     this.wasInspecting = false;
     this.stopApproach();
-    this.standoff.cancel();
+    this.standoff.cancel(!silent);
     this.letGo?.();
     this.letGo = null;
     this.hanging = null;

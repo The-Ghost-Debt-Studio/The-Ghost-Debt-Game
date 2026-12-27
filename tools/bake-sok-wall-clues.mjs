@@ -379,30 +379,36 @@ const BAKE = String.raw`async function bake(woodUrl, idx) {
         // Clean alpha: completely invisible on untouched wood, crisp powdery chalk + raw scored timber where drawn
         const alpha = Math.max(0, Math.min(1, 1 - (1 - cCov) * (1 - dCov * 0.72) * (1 - sCov * 0.58)));
 
-        // Chalk sits dusty bone-white (#f3ebd6); raw knife gouge has dark inner shadow (#2b1a0e) & warm splinter lip (#a97d4d)
+        // Aged dusty chalk (#988a72) weathered with damp dark mottling so it blends into old teak instead of glowing white
         const chalkShare =
           alpha > 0.001
             ? Math.min(1, (cCov * 1.45 + dCov * 0.78) / (cCov * 1.45 + dCov * 0.78 + sCov * 0.48 + 1e-4))
             : 0;
-        const tone = (gH - 0.5) * 22;
-        const cr = Math.max(0, Math.min(255, 244 + tone));
-        const cg = Math.max(0, Math.min(255, 236 + tone * 0.9));
-        const cb = Math.max(0, Math.min(255, 214 + tone * 0.78));
-        const wr = 42 + gH * 28 + bevel * 108;
-        const wg = 27 + gH * 19 + bevel * 78;
-        const wb = 16 + gH * 12 + bevel * 44;
+        const weather =
+          0.74 +
+          0.26 *
+            (0.5 +
+              0.3 * Math.sin(x * 0.017 + y * 0.011 + idx * 0.0003) +
+              0.2 * Math.cos(x * 0.031 - y * 0.023));
+        const tone = (gH - 0.5) * 26;
+        const cr = Math.max(0, Math.min(255, (152 + tone) * weather));
+        const cg = Math.max(0, Math.min(255, (138 + tone * 0.9) * weather));
+        const cb = Math.max(0, Math.min(255, (114 + tone * 0.78) * weather));
+        const wr = (36 + gH * 24 + bevel * 82) * weather;
+        const wg = (23 + gH * 16 + bevel * 58) * weather;
+        const wb = (14 + gH * 10 + bevel * 34) * weather;
 
         bcImg.data[p] = Math.round(wr * (1 - chalkShare) + cr * chalkShare);
         bcImg.data[p + 1] = Math.round(wg * (1 - chalkShare) + cg * chalkShare);
         bcImg.data[p + 2] = Math.round(wb * (1 - chalkShare) + cb * chalkShare);
-        bcImg.data[p + 3] = Math.round(alpha * 255);
+        bcImg.data[p + 3] = Math.round(alpha * 232);
 
-        // Rich physical relief: wood fiber ribs - deep knife V-cut + splinter lip + thick dry chalk ridge
-        height[idx] = gH * 0.44 - sCov * 1.75 + bevel * 0.45 + cCov * 0.96 + dCov * 0.18;
+        // Deeper carved groove & dry chalk relief catching raking lamplight across vertical teak ribs
+        height[idx] = gH * 0.48 - sCov * 2.1 + bevel * 0.52 + cCov * 0.92 + dCov * 0.16;
 
         // ORM: AO darkened inside knife cuts, ultra-matte powdery chalk roughness (~0.97), non-metal
-        ormImg.data[p] = Math.round(255 * (1 - sCov * 0.45));
-        ormImg.data[p + 1] = Math.round(255 * Math.min(0.99, 0.88 + cCov * 0.1));
+        ormImg.data[p] = Math.round(255 * (1 - sCov * 0.52));
+        ormImg.data[p + 1] = Math.round(255 * Math.min(0.99, 0.9 + cCov * 0.08));
         ormImg.data[p + 2] = 0;
         ormImg.data[p + 3] = 255;
       }
@@ -412,8 +418,8 @@ const BAKE = String.raw`async function bake(woodUrl, idx) {
     for (let y = 0; y < S; y++) {
       for (let x = 0; x < S; x++) {
         const p = (y * S + x) * 4;
-        const dx = (hAt(x - 1, y) - hAt(x + 1, y)) * 2.6;
-        const dy = (hAt(x, y + 1) - hAt(x, y - 1)) * 2.6;
+        const dx = (hAt(x - 1, y) - hAt(x + 1, y)) * 3.2;
+        const dy = (hAt(x, y + 1) - hAt(x, y - 1)) * 3.2;
         const len = Math.hypot(dx, dy, 1);
         nImg.data[p] = Math.round((dx / len) * 127 + 128);
         nImg.data[p + 1] = Math.round((dy / len) * 127 + 128);

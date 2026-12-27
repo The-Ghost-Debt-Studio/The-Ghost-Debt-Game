@@ -40,11 +40,10 @@ import { poseClock, type HallClock } from "./HallClock";
 import { HallClockScreen } from "./HallClockScreen";
 import { GateLockScreen } from "./GateLockScreen";
 import { VillagePuzzleUi } from "./VillagePuzzleUi";
-import { WellAbyss } from "./WellAbyss";
+import { WellAbyss, WellShaftDread } from "./WellAbyss";
 
 export interface PuzzleHorrorCallbacks {
   onBarberRadioSilenced?: (shopPos: Vector3) => void;
-  onFenceWardSnapped?: (at: Vector3) => void;
   onWellWeightPlaced?: (wellPos: Vector3) => void;
   onWellTugStart?: (wellPos: Vector3) => void;
   onWellTugFailed?: (wellPos: Vector3) => void;
@@ -59,7 +58,7 @@ const HALL_BOARDS = "M_ep1_colonial_room_boards.001";
 /**
  * Physical obstacles & 4 interconnected complex puzzles across Episode 1's village:
  *
- * 1. Roadside Shops -> Sealed Compound Gate (3-dial brass padlock OR risky red-cord fence bypass)
+ * 1. Roadside Shops -> Sealed Compound Gate (3-dial brass padlock)
  * 2. Brick Village Well Mechanism (rig stone counterweight + servants'-hut hook -> 4-stage risk haul)
  * 3. Torn Betel Diagram + Four-Direction Ancestral Ward (3 folklore stations: offering + 1 vs 3 incense)
  * 4. Stopped 20:12 Hall Pendulum Clock (fit sunken brass pendulum -> dial deduced vigil hour 01:12)
@@ -104,6 +103,8 @@ export class VillagePuzzles {
   private wellSweepAngle = 0;
   private wellRig: WellRigHandles | null = null;
   private wellAbyss: WellAbyss | null = null;
+  readonly wellDread = new WellShaftDread();
+  private readonly wellForward = new Vector3();
   private wellPendulumNode: TransformNode | null = null;
   private wellWaterBowlNode: TransformNode | null = null;
   private wellDripTimer = 0;
@@ -131,6 +132,16 @@ export class VillagePuzzles {
     game.scene.onDisposeObservable.addOnce(() => this.dispose());
   }
 
+  /** 0–1 cold flame shiver while peering down into the haunted brick well shaft. */
+  get wellChill(): number {
+    return this.wellDread.chill;
+  }
+
+  /** 0–1 dread pressure contributed while peering down into the haunted brick well shaft. */
+  get wellDreadPressure(): number {
+    return this.wellDread.dread;
+  }
+
   private onFocus(id: string): void {
     if (this.game.cutscene || this.uiOpen) return;
     const FOCUS_HINTS: Record<string, StringKey> = {
@@ -139,7 +150,6 @@ export class VillagePuzzles {
       interact_shop_noodle_clue: "hint.village.noodleClue",
       interact_shop_barber_radio: "hint.village.barberRadio",
       interact_shop_moto_ledger: "hint.village.motoLedger",
-      interact_shop_crowbar: "hint.village.crowbar",
       interact_village_well: "hint.village.well",
       interact_well_weight: "hint.village.wellWeight",
       interact_well_hook: "hint.village.wellHook",
@@ -278,10 +288,45 @@ export class VillagePuzzles {
     }
 
     if (this.wellAbyss) {
+      const appeased = g.flags.get(CHANTHOU_FLAGS.appeased, false);
+      const postSeal = g.flags.get("ep1.seal1.broken", false);
+      const lampOpen = this.vigil.lamp.state === "open";
+      const wellCenter = this.wellAbyss.plugin.center;
+      const dx = wellCenter.x - g.player.feet.x;
+      const dz = wellCenter.z - g.player.feet.z;
+      const dist = Math.hypot(dx, dz);
+      g.camera.getDirectionToRef(Vector3.Forward(), this.wellForward);
+      const flatFwd = Math.hypot(this.wellForward.x, this.wellForward.z) || 1;
+      const facingWell =
+        dist > 0.1 ? (dx * this.wellForward.x + dz * this.wellForward.z) / (dist * flatFwd) : 1;
+      const shaftCue = this.wellDread.update(dt, {
+        active:
+          !appeased &&
+          !postSeal &&
+          !g.cutscene &&
+          !g.threatActive &&
+          !this.uiOpen &&
+          g.player.feet.y < 1.3 &&
+          this.well.phase !== "tug_danger",
+        distance: dist,
+        lookingDown: -this.wellForward.y,
+        facingWell,
+        lampOpen,
+      });
+      if (shaftCue === "scrape") {
+        const deepSpot = new Vector3(wellCenter.x, wellCenter.y - 1.5, wellCenter.z);
+        this.villageAudio?.play("waterStir", deepSpot, 0.44, 0.76);
+        this.villageAudio?.play("preayClaw", deepSpot, 0.24, 0.72);
+      } else if (shaftCue === "hush") {
+        this.villageAudio?.stopKind("waterStir");
+        this.villageAudio?.stopKind("preayClaw");
+      }
       this.wellAbyss.update(
         g.camera.globalPosition,
-        this.vigil.lamp.state === "open",
-        g.flags.get(CHANTHOU_FLAGS.appeased, false),
+        lampOpen,
+        appeased,
+        this.time,
+        this.wellDread.shimmer,
       );
     }
 
@@ -305,12 +350,7 @@ export class VillagePuzzles {
       this.wellShaftBreathTimer -= dt;
       if (this.wellShaftBreathTimer <= 0) {
         this.wellShaftBreathTimer = 1.65;
-        this.villageAudio?.play(
-          Math.random() < 0.55 ? "preayBreath" : "waterStir",
-          this.wellPos.add(new Vector3(0, 0.35, 0)),
-          0.78,
-          0.84,
-        );
+        this.villageAudio?.play("waterStir", this.wellPos.add(new Vector3(0, 0.35, 0)), 0.78, 0.84);
       }
 
       if (this.well.update(dt, lampOpen, movingFast) === "released") {
@@ -769,51 +809,14 @@ export class VillagePuzzles {
       return;
     }
 
-    if (id === "interact_shop_crowbar") {
-      g.flags.set("ep1.pickup.interact_shop_crowbar", true);
-      g.inventory.add("iron_crowbar");
-      this.hidePickup(id);
-      this.villageAudio?.play("lockOpen", g.camera.globalPosition, 0.65);
-      void this.saveProgress();
-      return;
-    }
-
     if (id === "interact_side_fence_ward") {
-      if (!g.inventory.has("iron_crowbar")) {
-        g.hints.show("note.fenceLocked", 4);
-        return;
-      }
-      g.flags.set("ep1.puzzle.sideFence.open", true);
-      g.flags.set("ep1.puzzle.gate.open", true);
-      g.flags.set("ep1.puzzle.wardSnapped", true);
-      this.removeCollider(this.sideFenceCollider);
-      this.sideFenceCollider = null;
-      this.removeCollider(this.gateCollider);
-      this.gateCollider = null;
-      this.sidePlankNode?.setEnabled(false);
-      this.gateRig?.lockGroup.setEnabled(false);
-      this.gateRig?.pickup.setEnabled(false);
-      g.interaction.remove("interact_side_fence_ward");
-      g.interaction.remove("interact_village_gate_lock");
       const at = new Vector3(
         PUZZLE_SPOTS.sideFence[0],
         g.player.feet.y + 1,
         PUZZLE_SPOTS.sideFence[1],
       );
-      this.villageAudio?.play("gateOpen", at, 0.9);
-      const insideZ = PUZZLE_SPOTS.sideFence[1] - 1.5;
-      g.player.teleport(
-        new Vector3(
-          PUZZLE_SPOTS.sideFence[0],
-          this.groundAt(PUZZLE_SPOTS.sideFence[0], insideZ),
-          insideZ,
-        ),
-        Math.PI,
-      );
-      this.callbacks.onFenceWardSnapped?.(at);
-      this.callbacks.onMilestoneClock?.("23:45", "House Yard");
-      this.say("E1-V07-FENCE-SNAP", { interrupt: true, delaySeconds: 0.95 });
-      void this.saveProgress();
+      this.villageAudio?.play("lockClick", at, 0.52, 0.82);
+      g.hints.show("note.fenceLocked", 4);
       return;
     }
 
@@ -1272,7 +1275,7 @@ export class VillagePuzzles {
 
     // 1. Close any open modal & clear transient timers
     this.ui.close();
-    this.wardGuideReader.close();
+    this.wardGuideReader.close(true);
     this.lockScreen?.close();
     this.lockScreen = null;
     this.clockScreen?.close();
@@ -1284,6 +1287,7 @@ export class VillagePuzzles {
     this.barberSpeechDelay = -1;
     this.wellDripTimer = 0;
     this.wellShaftBreathTimer = 0;
+    this.wellDread.reset();
     this.gateDigits = [0, 0, 0];
 
     const syncInteract = (id: string, visible: boolean) => {
@@ -1397,7 +1401,6 @@ export class VillagePuzzles {
 
     // 5. Standalone village pickups
     for (const id of [
-      "interact_shop_crowbar",
       "interact_well_weight",
       "interact_well_hook",
       "interact_torn_drawing",
@@ -1432,7 +1435,7 @@ export class VillagePuzzles {
 
   dispose(): void {
     this.ui.dispose();
-    this.wardGuideReader.close();
+    this.wardGuideReader.dispose();
     this.lockScreen?.close();
     this.clockScreen?.close();
     this.barberRadioSound?.stop();

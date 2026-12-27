@@ -33,7 +33,7 @@ import { BLESSED_MATCHES } from "../data/betel";
 import { phoneRing, lineStatic, pickUp } from "../audio/prologueSounds";
 import { PhoneBell } from "../audio/PhoneBell";
 import type { DawnPhone } from "../resolution/DawnResolution";
-import { ep1AudioUrls } from "../audio/VillageAudio";
+import { ep1AudioUrls, type VillageAudio } from "../audio/VillageAudio";
 import { checkpointLocation } from "@/systems/saves/Checkpoints";
 import { inFuneralRoom, inHall } from "../data/funeral";
 
@@ -72,6 +72,12 @@ export class ActOneBeats {
   private courtyardBeatRemaining = 0;
   private pendingRoadVoice = false;
   private roadVoiceStartYaw = 0;
+  private shedDoorHauntArmed = false;
+  private shedDoorHauntWait = 0;
+  private shedDoorCreakGrace = 0;
+  private readonly shedForward = new Vector3();
+  /** Subtle dread-score sting hook wired by ActOne once DreadScore loads. */
+  onHauntImpact: (kind: "drop" | "shock" | "rise", volume: number) => void = () => {};
   private readonly entries: string[] = [];
 
   constructor(
@@ -83,6 +89,7 @@ export class ActOneBeats {
     private readonly night: NightLife,
     private readonly arrivalModels: ArrivalModels,
     private readonly voice: VillageVoice | null = null,
+    private readonly villageAudio: VillageAudio | null = null,
   ) {
     this.progress = new VigilProgress(game.flags, INCENSE_SECONDS);
     this.arrival = new ArrivalProgress(game.flags);
@@ -109,6 +116,7 @@ export class ActOneBeats {
       this.night.threatSilence = 1;
     }
     game.bus.on("interact:use", ({ id }) => this.use(id));
+    game.scene.onDisposeObservable.addOnce(() => this.note.dispose());
   }
 
   async makeSounds(): Promise<void> {
@@ -213,6 +221,11 @@ export class ActOneBeats {
     }
   }
 
+  /** Tool shed door controller (used by dev gallery verification). */
+  get shedDoor(): VillageDoor {
+    return this.shed;
+  }
+
   /** Wait until Sora is inside the farmstead gate so the house phone never double-rings across arrival. */
   private shouldRingNow(): boolean {
     return (
@@ -227,6 +240,7 @@ export class ActOneBeats {
     this.playTime += dt;
     this.sok.update(dt);
     this.shed.update(dt);
+    this.stepShedDoorHaunt(dt);
     this.progress.update(dt);
     // If Sora has already finished every Act I task and returned beneath the funeral pavilion,
     // let the remaining vigil hour pass briskly so she is never stuck waiting in empty silence.
@@ -537,6 +551,79 @@ export class ActOneBeats {
       marker.node.setEnabled(false);
       this.entries.push(id === "interact_land_deed" ? "L4" : "L5");
       game.hints.show(id === "interact_land_deed" ? "note.landDeed" : "note.kanhaPhoto", 5);
+      if (
+        !game.flags.get("ep1.haunt.shedDoor", false) &&
+        !game.flags.get("ep1.seal1.broken", false) &&
+        game.flags.get("ep1.shed.opened", false)
+      ) {
+        this.shedDoorHauntArmed = true;
+        this.shedDoorHauntWait = 0;
+      }
+    }
+  }
+
+  /**
+   * Subtle zero-ghost micro-haunt in the tool shed: after Sora picks up Kanha's photo or the
+   * land deed inside, the opened shed door slowly groans half-shut behind her back (never
+   * locking or colliding, and easing back open the moment she walks back to the doorway).
+   */
+  private stepShedDoorHaunt(dt: number): void {
+    const doorAt = this.shed?.marker?.position;
+    if (!doorAt) return;
+    const g = this.game;
+    const feet = g.player.feet;
+    const dist = Math.hypot(feet.x - doorAt.x, feet.z - doorAt.z);
+    if (this.shedDoorCreakGrace > 0)
+      this.shedDoorCreakGrace = Math.max(0, this.shedDoorCreakGrace - dt);
+
+    g.camera.getDirectionToRef(Vector3.Forward(), this.shedForward);
+    const flatFwd = Math.hypot(this.shedForward.x, this.shedForward.z) || 1;
+    const toDoorX = doorAt.x - feet.x;
+    const toDoorZ = doorAt.z - feet.z;
+    const facingDoor =
+      dist > 0.2
+        ? (toDoorX * this.shedForward.x + toDoorZ * this.shedForward.z) / (dist * flatFwd)
+        : 1;
+
+    // Only ease the half-shut leaf back open once Sora actually walks toward the doorway after the creak settles.
+    if (
+      this.shed.isAjar &&
+      this.shedDoorCreakGrace <= 0 &&
+      feet.y < 1.3 &&
+      (dist < 0.85 || (dist < 1.25 && facingDoor > 0.2))
+    ) {
+      this.shed.nudgeOpen();
+      this.villageAudio?.play("doorCreak", doorAt, 0.42, 0.98);
+    }
+
+    if (!this.shedDoorHauntArmed) return;
+    if (
+      g.flags.get("ep1.haunt.shedDoor", false) ||
+      g.flags.get("ep1.seal1.broken", false) ||
+      !g.flags.get("ep1.shed.opened", false)
+    ) {
+      this.shedDoorHauntArmed = false;
+      return;
+    }
+    if (g.cutscene || g.threatActive || g.hiding || g.satchel.isOpen || g.sketchbook?.isOpen)
+      return;
+    if (dist > 4.4 || feet.y > 1.3) {
+      this.shedDoorHauntArmed = false;
+      return;
+    }
+    // Wait until Sora is clear of the doorway arc before swinging the leaf half-shut behind her.
+    if (dist < 1.35) return;
+
+    this.shedDoorHauntWait += dt;
+    if (this.shedDoorHauntWait < 1.1) return;
+    if (facingDoor < 0.35 || this.shedDoorHauntWait >= 3.0) {
+      this.shedDoorHauntArmed = false;
+      g.flags.set("ep1.haunt.shedDoor", true);
+      this.shed.creakAjar(0.54, 0.34);
+      this.shedDoorCreakGrace = 1.2;
+      this.villageAudio?.play("doorCreak", doorAt, 0.86, 0.82);
+      this.lights.flickerBurst(0.32);
+      this.onHauntImpact("drop", 0.28);
     }
   }
 
@@ -588,8 +675,7 @@ export class ActOneBeats {
     for (const flame of this.flames) flame.setEnabled(false);
     this.game.flags.set("ep1.checkpoint", "CP2");
     this.game.flags.set("ep1.sok.unlocked", true);
-    // The key from the hall clock has done its work: the study stands open.
-    this.game.inventory.remove("sok_study_key");
+    // Keep sok_study_key in Sora's bag: the study door opened from the inside on its own.
     this.sok.open();
     this.game.interaction.remove("interact_door_sok");
     this.game.gated.holdStill = false;
@@ -658,7 +744,7 @@ export class ActOneBeats {
   /** Stops transient phone/cutscene audio and re-syncs Act I/II world state on checkpoint retry. */
   resetForRetry(): void {
     const game = this.game;
-    this.note.close();
+    this.note.close(true);
     this.bell.stop();
     this.lateCall.stop();
     this.line?.stop();
@@ -672,7 +758,10 @@ export class ActOneBeats {
     this.gustPlayed = false;
     this.nextStep = 0;
     this.lateCallIn = -1;
-    this.wantBell = false;
+    this.wantBell = this.started && !this.arrival.called;
+    this.shedDoorHauntArmed = false;
+    this.shedDoorHauntWait = 0;
+    this.shedDoorCreakGrace = 0;
     this.entries.length = 0;
     this.progress.restore();
 
@@ -690,13 +779,19 @@ export class ActOneBeats {
       flame.visibility = actTwo ? 0 : 1;
     }
     this.night.threatSilence = actTwo ? 1 : 0;
+    game.interaction.remove("interact_door_sok");
     if (actTwo) {
       this.sok.open(true);
-      game.interaction.remove("interact_door_sok");
+    } else {
+      this.sok.close();
+      game.interaction.add("interact_door_sok", this.sok.marker.node);
     }
+    game.interaction.remove("interact_shed_door");
     if (game.flags.get("ep1.shed.opened", false)) {
       this.shed.open(true);
-      game.interaction.remove("interact_shed_door");
+    } else {
+      this.shed.close();
+      game.interaction.add("interact_shed_door", this.shed.marker.node);
     }
     for (const id of ["interact_land_deed", "interact_kanha_photo"]) {
       const marker = this.area.level.interactables.find((m) => m.name === id);

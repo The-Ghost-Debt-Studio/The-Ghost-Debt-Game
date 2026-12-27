@@ -1,5 +1,5 @@
 import { TAXI_CONVERSATION, sampleVoiceEnvelope } from "./taxiConversation";
-import { TAXI_MIRROR, taxiFlinch } from "./taxiApparitions";
+import { taxiFlinch } from "./taxiApparitions";
 import { taxiAnxietyLevel } from "./TaxiSoundscape";
 
 /** Weights (0–1) for the driver's baked head/face shapes; blinking is timed separately. */
@@ -102,15 +102,6 @@ export function taxiDriverFace(t: number): DriverFace {
       sora = Math.max(sora, window(t, line.at + 0.5, line.at + 2.2, 0.5, 0.7) * 0.4);
     }
   }
-  // Subtle uneasy mirror-check micro-nod as the back-seat rider first sits behind Sora!
-  const mirrorCheck = window(
-    t,
-    TAXI_MIRROR.seated.from + 0.3,
-    TAXI_MIRROR.seated.to - 0.3,
-    0.4,
-    0.5,
-  );
-  nod = Math.min(1, nod + mirrorCheck * 0.16);
   // His own glances at the mirror: the head comes a little round and up, and back.
   for (const at of DRIVER_MIRROR_CHECKS)
     sora = Math.max(sora, window(t, at, at + 0.75, 0.18, 0.3) * 0.3);
@@ -184,12 +175,9 @@ export function taxiSoraBody(t: number): SoraBodyPose {
     (0.5 + 0.5 * Math.sin(t * (1.42 + anxiety * 1.55) + 0.8)) * (0.38 + 0.58 * anxiety),
   );
 
-  // Post-mirror-scare lingering nervous grip that slowly releases as the road quiets
-  const mirrorAftershock =
-    window(t, TAXI_MIRROR.seated.from, TAXI_MIRROR.seated.to + 3.4, 0.08, 2.2) * 0.82;
   // Microscopic adrenaline hand tremor right after big shocks
   const tremor = flinch > 0.14 ? Math.sin(t * 62) * 0.09 * flinch : 0;
-  const tense_grip = clamp01(Math.max(anxiety * 0.42, flinch * 0.96, mirrorAftershock) + tremor);
+  const tense_grip = clamp01(Math.max(anxiety * 0.42, flinch * 0.96) + tremor);
 
   // Gentle organic watch-glance tilt & fingertip rest shift during calm stretches only
   const calm = 1 - clamp01(anxiety * 1.3 + flinch * 2.0);

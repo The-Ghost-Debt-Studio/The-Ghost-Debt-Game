@@ -7,7 +7,6 @@ import { deadAirDrop, erhuDread } from "./studioSounds";
 
 export type VillageSfxKind =
   | "thunder"
-  | "preayBreath"
   | "ghostStepWood"
   | "ghostStepMud"
   | "ghostStepsHouse"
@@ -112,18 +111,6 @@ const POOLS: Record<VillageSfxKind, PoolSpec> = {
     copies: 1,
     minGapMs: 260,
     options: { minDistance: 36, maxDistance: 140, rolloffFactor: 0.7, volume: 0.58 },
-  },
-  preayBreath: {
-    clips: ["sfx_ep1_preay_breath_1", "sfx_ep1_preay_breath_2"],
-    bus: "threat",
-    copies: 2,
-    options: {
-      panning: "HRTF",
-      minDistance: 4.5,
-      maxDistance: 34,
-      rolloffFactor: 0.68,
-      volume: 1.32,
-    },
   },
   // Creaking & knocking wood footsteps haunting the stilt house (mastered mono slices).
   ghostStepWood: {
@@ -721,9 +708,9 @@ export class VillageAudio {
   playScare(
     intensity: VillageScareIntensity,
     at: Vector3,
-    eye?: Vector3,
-    forward?: Vector3,
-    side: -1 | 1 = 1,
+    _eye?: Vector3,
+    _forward?: Vector3,
+    _side: -1 | 1 = 1,
   ): void {
     switch (intensity) {
       case "detected":
@@ -740,11 +727,6 @@ export class VillageAudio {
         this.triggerVacuum(1.4, 0.05);
         this.playLayer("jumpscare", 0.88);
         this.play("ghostGlide", at, 0.92, 1.0);
-        if (eye && forward) {
-          this.playNearEar("preayBreath", eye, forward, side, 0.72, 0.88, 1.04);
-        } else {
-          this.play("preayBreath", at, 0.86, 1.02);
-        }
         break;
       case "jumpscare":
         this.triggerVacuum(1.6, 0.03);

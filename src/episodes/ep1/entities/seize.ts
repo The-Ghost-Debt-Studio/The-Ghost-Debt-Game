@@ -35,10 +35,12 @@ export function seize(
   root.rotation.y = 0;
   form.place(Vector3.Zero(), Math.atan2(-flat.x, -flat.z));
   form.setHorror({ neckTilt: 0.04, hunch: 0.16, twitch: 0.5 });
+  form.setPresence(0.16);
   const pose = (dt: number) => {
     t += dt;
     Vector3.LerpToRef(at, eye, approach(12, dt), at);
     const near = easeBetween(0, SEIZE.seconds, t);
+    const emerge = 0.16 + 0.84 * easeBetween(0, SEIZE.seconds * 0.72, t);
     // Once there she still leans in, very slowly.
     const off = SEIZE.from + (distance - SEIZE.from) * near - 0.03 * easeBetween(0.3, 1.6, t);
     root.position.copyFrom(at).addInPlaceFromFloats(flat.x * off, 0, flat.z * off);
@@ -49,6 +51,7 @@ export function seize(
     if (t > 0.3) form.setHorror({ neckTilt: 0.28, hunch: 0.1 });
     form.watch(eye);
     form.standStill(dt);
+    form.setPresence(emerge);
   };
   pose(0);
   const beat = scene.onBeforeRenderObservable.add(() =>

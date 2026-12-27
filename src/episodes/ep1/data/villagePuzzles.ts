@@ -63,7 +63,7 @@ export const WARD_STATIONS: readonly WardStationSpec[] = [
 export const PUZZLE_SPOTS = {
   /** Main farm gate barred by a chained 3-dial padlock across the cart track. */
   gate: [0, 40.0] as const,
-  /** Side fence loose planks bound with red ward cord (risky crowbar bypass). */
+  /** Side fence loose planks bound with red ward cord (sealed; player must unlock main gate). */
   sideFence: [-7.5, 40.0] as const,
   /** Roadside Noodle Stall wooden veranda table (`Y = 1.456`), squarely inside table bounds & 61 cm clear of ashtray: Clue 1 calendar (7). */
   noodleClue: [-2.02, 57.5] as const,
@@ -71,9 +71,8 @@ export const PUZZLE_SPOTS = {
   barberRadio: [13.3, 46.15] as const,
   /** Roadside Barber Shop walkable interior between the two red barber chairs where Headless Ghost appears. */
   barberGhost: [11.7, 44.1] as const,
-  /** Roadside Moto Shop walkable interior workbench (`Y = 0.48`): open kerosene ledger (Lot 2) & crowbar. */
+  /** Roadside Moto Shop walkable interior workbench (`Y = 0.48`): open kerosene ledger (Lot 2). */
   motoLedger: [12.45, 60.85] as const,
-  motoCrowbar: [12.94, 60.9] as const,
   /** Detailed brick village well inside the south gate (village_well.py). */
   well: [-9.5, 33.0] as const,
   /** Behind the brick well curb where Headless Ghost peeks during a failed tug. */
@@ -123,12 +122,14 @@ export const WARD_GUIDE_DOC: readonly DocumentPage[] = [
       "Match the number of sticks to each spirit — never mix up respected spirits and forgotten souls:\n\n" +
       "• Three sticks (3) are for sacred land guardians and respected family elders.\n" +
       "• Two sticks (2) are never right — never light two sticks anywhere.\n" +
-      "• One stick (1) is only for a lost, angry spirit who died outside the family and got no funeral. Never light three for a forgotten soul, and never light one for a land guardian.",
+      "• One stick (1) is only for a lost, angry spirit who died outside the family and got no funeral. Never light three for a forgotten soul, and never light one for a land guardian.\n\n" +
+      "Before midnight settles, check the broken back fence past the tool shed in the north-east corner: red cord has been led into the old forest, and whatever was tied in there must be answered.",
     textKm:
       "ត្រូវរើសចំនួនសរសៃធូបឱ្យសមនឹងម្ចាស់ទីតាំង — កុំច្រឡំអ្នកគួរគោរព និងអ្នកគ្មានបុណ្យសពឱ្យសោះ៖\n\n" +
       "• ធូបបីសរសៃ (៣) សម្រាប់គោរពព្រះរតនត្រ័យ អ្នកការពារទឹកដីដ៏ពិសិដ្ឋ និងដូនតាក្នុងខ្សែឈាម។\n" +
       "• ធូបពីរសរសៃ (២) ជាពិធីមិនពេញលេញ — កុំអុជពីរសរសៃនៅទីណាឡើយ។\n" +
-      "• ធូបមួយសរសៃ (១) សម្រាប់តែព្រលឹងវង្វេងដែលស្លាប់តៃហោងនៅក្រៅគ្រួសារ និងគ្មានពិធីបុណ្យសព។ កុំអុជបីសរសៃជូនព្រលឹងគ្មានបុណ្យ ហើយកុំអុជមួយសរសៃថ្វាយអ្នកតាឡើយ។",
+      "• ធូបមួយសរសៃ (១) សម្រាប់តែព្រលឹងវង្វេងដែលស្លាប់តៃហោងនៅក្រៅគ្រួសារ និងគ្មានពិធីបុណ្យសព។ កុំអុជបីសរសៃជូនព្រលឹងគ្មានបុណ្យ ហើយកុំអុជមួយសរសៃថ្វាយអ្នកតាឡើយ។\n\n" +
+      "មុនពេលកណ្ដាលអធ្រាត្រមកដល់ សូមពិនិត្យចន្លោះរបងបាក់ហួសរោងឧបករណ៍នៅជ្រុងឦសាន៖ មានគេចងអំបោះក្រហមចូលទៅក្នុងព្រៃចាស់ ហើយអ្វីដែលត្រូវបានចងទុកនៅទីនោះត្រូវតែដោះស្រាយ។",
   },
 ];
 

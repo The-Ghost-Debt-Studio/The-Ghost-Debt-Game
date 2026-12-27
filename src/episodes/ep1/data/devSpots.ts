@@ -36,6 +36,8 @@ export const DEV_SPOTS: Readonly<
   clock: { feet: [-4.55, 2.5, -13.5], yaw: Math.PI / 2 },
   /** The farm's north-west corner, at the gap in the fence where the old forest's trail goes in. */
   forestGap: { feet: [-40.2, 0.1, -52.6], yaw: -1.62 },
+  /** On its trail, facing the bamboo gate from the farm's side. */
+  shrineGate: { feet: [-53.4, 0.1, -52.05], yaw: -1.5 },
   /** Halfway along the old forest's trail. */
   forestTrail: { feet: [-71, 0.3, -61], yaw: -1.5 },
   /** The old forest's clearing, facing the abandoned shrine. */

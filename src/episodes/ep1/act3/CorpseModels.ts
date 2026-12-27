@@ -2,6 +2,8 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { Camera } from "@babylonjs/core/Cameras/camera";
 import type { Area } from "@/core/areaLoader";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { MorphTargetManager } from "@babylonjs/core/Morph/morphTargetManager";
@@ -157,7 +159,28 @@ export class CorpseModels {
       for (const x of [-0.985, 0.985])
         b.box(shell, "coffin_end_wall", [0.03, 0.48, 0.7], [x, 0.88, 0], timber);
     }
-    const gilt = b.mat("coffin_rim_brass", "#8c7134", 0.54, 0.7);
+    const gilt = b.mat("coffin_rim_brass", "#bfa054", 0.44, 0.82);
+    const bronzeBc = new Texture(
+      villageBrandTextureUrl("ep2_hammered_bronze_bc"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    bronzeBc.uScale = 2.2;
+    bronzeBc.vScale = 1.4;
+    const bronzeN = new Texture(
+      villageBrandTextureUrl("ep2_hammered_bronze_n"),
+      scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    bronzeN.uScale = 2.2;
+    bronzeN.vScale = 1.4;
+    bronzeN.level = 1.1;
+    gilt.albedoTexture = bronzeBc;
+    gilt.bumpTexture = bronzeN;
     if (!authoredShell) {
       for (const z of [-0.34, 0.34])
         b.box(shell, "coffin_rim_rail", [2.02, 0.025, 0.035], [0, 1.115, z], gilt);
@@ -217,7 +240,32 @@ export class CorpseModels {
         ? xyz(new Vector3(centre.x + 0.65, top + 0.01, coffin.max.z + 0.02))
         : hallAt([0.65, 1.13, -5.53]),
     );
-    b.box(this.closeGrip, "coffin_close_handle", [0.28, 0.035, 0.045], [0, 0, 0], gilt);
+    // Sculpted Khmer bail handle: beveled antique-brass backplate with rivets, twin lugs & arched bail
+    b.box(this.closeGrip, "coffin_close_plate", [0.26, 0.044, 0.012], [0, 0, -0.012], gilt);
+    for (const sx of [-0.112, 0.112]) {
+      b.sphere(this.closeGrip, "coffin_close_rivet", [0.012, 0.012, 0.008], [sx, 0, -0.005], gilt);
+      b.cylinder(
+        this.closeGrip,
+        "coffin_close_lug",
+        0.018,
+        0.028,
+        [sx * 0.85, 0, 0.004],
+        gilt,
+      ).rotation.x = Math.PI / 2;
+    }
+    b.tube(
+      this.closeGrip,
+      "coffin_close_bail",
+      [
+        [-0.1, 0, 0.01],
+        [-0.085, -0.008, 0.032],
+        [0, -0.012, 0.04],
+        [0.085, -0.008, 0.032],
+        [0.1, 0, 0.01],
+      ],
+      0.0085,
+      gilt,
+    );
     area.container.transformNodes.push(shell, this.closeGrip);
     // Sok lies on the padding: 3 cm of floor and 2 cm of cotton over the coffin's bottom.
     this.root = b.root(
@@ -267,14 +315,48 @@ export class CorpseModels {
       for (const z of [-0.305, 0.305])
         b.box(this.root, "coffin_inner_rim", [1.96, 0.035, 0.017], [0, 0.015, z], dark);
     }
-    // Folded white funeral cotton under his head.
-    const pillow = b.box(
-      this.root,
-      "coffin_head_pillow",
-      [0.24, 0.055, 0.38],
-      [0.64, 0.025, 0],
-      dark,
-    );
+    // Softly puffed sculpted linen funeral pillow under his head (10×10 VertexData grid with pinched corners).
+    const pSegs = 10;
+    const pPos: number[] = [];
+    const pUvs: number[] = [];
+    const pIdx: number[] = [];
+    const pw = 0.24;
+    const pd = 0.38;
+    const ph = 0.068;
+    for (const side of [1, -1]) {
+      const base = pPos.length / 3;
+      for (let j = 0; j <= pSegs; j++) {
+        const v = j / pSegs;
+        const vn = v * 2 - 1;
+        for (let i = 0; i <= pSegs; i++) {
+          const u = i / pSegs;
+          const un = u * 2 - 1;
+          const dome = Math.max(0, 1 - un * un) * Math.max(0, 1 - vn * vn);
+          const puff = Math.pow(dome, 0.58) * (side > 0 ? ph * 0.72 : ph * 0.28) * side;
+          const pinch = 1 + 0.05 * Math.abs(un * vn);
+          pPos.push(un * (pw * 0.5) * pinch, puff, vn * (pd * 0.5) * pinch);
+          pUvs.push(u * 1.4, v * 1.8);
+        }
+      }
+      const row = pSegs + 1;
+      for (let j = 0; j < pSegs; j++) {
+        for (let i = 0; i < pSegs; i++) {
+          const a = base + j * row + i;
+          if (side > 0) pIdx.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
+          else pIdx.push(a, a + 1, a + row, a + 1, a + row + 1, a + row);
+        }
+      }
+    }
+    const pNorm: number[] = [];
+    VertexData.ComputeNormals(pPos, pIdx, pNorm);
+    const pVd = new VertexData();
+    pVd.positions = pPos;
+    pVd.indices = pIdx;
+    pVd.normals = pNorm;
+    pVd.uvs = pUvs;
+    const pillow = new Mesh("coffin_head_pillow", scene);
+    pVd.applyToMesh(pillow);
+    b.finish(pillow, this.root, [0.64, 0.022, 0], dark);
     pillow.rotation.z = 0.05;
     // Everything a pose can reach: the cavity and what rises out of it, up to the head of him sitting.
     const lo = coffin ? coffin.min : inHall(-1.04, 0.69, -0.5);

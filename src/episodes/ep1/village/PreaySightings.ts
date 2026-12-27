@@ -97,6 +97,8 @@ export class PreaySightings {
   private swept = false;
   /** Is this point in Sora's view, with nothing in front of it? (VillageHorrorDirector.) */
   sees: (point: Vector3) => boolean = () => true;
+  /** Subtle dread-score sting hook wired by VillageHorrorDirector. */
+  onImpact: (kind: "drop" | "shock" | "rise", volume: number) => void = () => {};
   private time = 0;
   private readonly eye = new Vector3();
   private readonly forward = new Vector3();
@@ -262,18 +264,25 @@ export class PreaySightings {
     if (this.run) this.end();
     this.preay.release();
     this.preay.setHorror({ neckTilt: 0, overShoulder: 0, hunch: 0, twitch: 0 });
-    this.preay.setEnabled(false);
+    this.preay.setPresence(0, 0);
     this.preay.ground = this.groundAt;
     if (this.comb) this.comb.volume = 0;
     this.comb?.stop();
   }
 
-  /** Warm up ghost figure materials during loading so the first sighting never hitches. */
+  /** Warm up both solid and alpha-blended dissolve + mist shaders so first sightings never hitch. */
   prepareWarm(): () => void {
     const wasEnabled = this.preay.isEnabled();
-    if (!wasEnabled) this.preay.setEnabled(true);
+    const { scene } = this.game;
+    let frame = 0;
+    this.preay.setWarmMode("solid");
+    const flip = scene.onBeforeRenderObservable.add(() => {
+      this.preay.setWarmMode(Math.floor(frame++ / 3) % 2 ? "solid" : "fading");
+    });
     return () => {
-      if (!wasEnabled) this.preay.setEnabled(false);
+      scene.onBeforeRenderObservable.remove(flip);
+      if (!wasEnabled) this.preay.setWarmMode("hidden");
+      else this.preay.setPresence(1, 0);
     };
   }
 
@@ -295,20 +304,21 @@ export class PreaySightings {
 
   /** Puts her at `at`, facing Sora, unseen until `appear`. */
   private setGhost(at: Vector3, floorY: number, neckTilt: number, hunch: number): void {
+    this.shown = false;
     this.preay.ground = () => floorY;
     this.preay.place(at, Math.atan2(this.eye.x - at.x, this.eye.z - at.z));
     this.preay.setHorror({ neckTilt, overShoulder: 0, hunch, twitch: 0 });
     this.preay.watch(this.eye);
-    this.preay.setEnabled(false);
+    this.preay.setPresence(0, 0);
   }
 
-  private appear(): void {
+  private appear(presence = 1): void {
     this.shown = true;
-    this.preay.setEnabled(true);
+    this.preay.setPresence(presence);
   }
 
   private vanish(): void {
-    this.preay.setEnabled(false);
+    this.preay.setPresence(0, 0);
     this.preay.ground = this.groundAt;
     this.unlightGhost();
   }
@@ -348,7 +358,6 @@ export class PreaySightings {
     this.shown = true;
     const start = this.time;
     let spoken = false;
-    let breathed = false;
     this.lights.wick = 0.04;
     this.game.atmosphere.dim = 0.2;
 
@@ -358,10 +367,6 @@ export class PreaySightings {
       if (!spoken && since >= 1.5) {
         spoken = true;
         void this.voice?.say("E1-G09-ROAD-BLACKOUT", { volume: 1, interrupt: true });
-      }
-      if (!breathed && since >= 4.3) {
-        breathed = true;
-        this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, 1, 0.4, 1.05, 0.9);
       }
       if (since < 5.6) return false;
       this.lights.storm.hold = null;
@@ -556,7 +561,7 @@ export class PreaySightings {
     this.shown = this.swept = false;
     const from = new Vector3(stand.x, deck, stand.z);
     this.setGhost(from, deck, 0.14, 0.06);
-    this.preay.setEnabled(true);
+    this.preay.setPresence(0.02);
     const start = this.time;
     const { storm } = this.lights;
     storm.hold = 0;
@@ -572,14 +577,19 @@ export class PreaySightings {
       const since = t - start;
       this.preay.watch(this.eye);
       const p = this.preay.position;
-      // The house takes the light off her as she goes in under its eaves.
+      // The house takes the light off her as she goes in under its eaves (and safety timeout fades cleanly too).
       const open = easeBetween(WALKWAY.inside.x + 0.4, WALKWAY.to.x, p.x);
-      const missing = notice.missed ? easeBetween(waits + 0.6, waits, since) : 1;
+      const missing = notice.missed ? easeBetween(waits + 0.65, waits, since) : 1;
+      const safetyFade = leaves >= 0 ? easeBetween(5.0, 4.35, t - leaves) : 1;
+      const appearEnv = easeBetween(0, 0.48, since);
+      const presence = appearEnv * open * missing * safetyFade;
+      this.preay.setPresence(presence);
       // The sky stays lit behind her, sinking and rising, for as long as she stands there.
       const sky = 0.46 + 0.18 * Math.cos(since * 2.1);
-      storm.hold = sky * easeBetween(0, 0.35, since) * open * missing;
-      this.lightGhost(easeBetween(0, 0.35, since) * open * missing, 2.0);
+      storm.hold = sky * presence;
+      this.lightGhost(Math.pow(Math.max(0, presence), 0.6), 2.0);
       if (leaves < 0) {
+        this.preay.face(this.eye);
         this.preay.standStill(dt);
         if (notice.step(dt, this.sees(chest))) {
           this.shown = true;
@@ -588,6 +598,7 @@ export class PreaySightings {
           this.preay.setHorror({ neckTilt: -0.26, hunch: 0.04, twitch: 0.35 });
           this.villageAudio?.play("preayNeck", p, 1.15, 0.9);
           this.villageAudio?.playScare("apparition", p, this.eye, this.forward);
+          this.onImpact("drop", 0.45);
         } else if (notice.missed) {
           if (missing > 0.01) return false;
           this.vanish();
@@ -599,6 +610,7 @@ export class PreaySightings {
         return false;
       }
       if (t < leaves) {
+        this.preay.face(this.eye);
         this.preay.standStill(dt);
         return false;
       }
@@ -636,8 +648,8 @@ export class PreaySightings {
         this.lights.wick = 1 + (0.25 - 1) * easeBetween(0, sinks, since);
         return false;
       }
-      if (!this.preay.isEnabled() && gone < 0) {
-        this.appear();
+      if (!this.shown && gone < 0) {
+        this.appear(0.04);
         this.villageAudio?.playScare(
           "flyby",
           this.preay.position,
@@ -651,17 +663,21 @@ export class PreaySightings {
       if (gone < 0) {
         const done = this.preay.glideTowards(dt, route.to, HOUSE_PASS.speed, this.eye, true);
         const rushing = since - sinks;
-        this.lightGhost(easeBetween(0, 0.16, rushing));
         const p = this.preay.position;
         const feet = this.game.player.feet;
-        // By her shoulder: the wind of it takes the flame, and the dark takes the woman.
+        // By her shoulder: the wind of it takes the flame, and she melts into trailing dark smoke.
         const beyond = (p.x - feet.x) * along.x + (p.z - feet.z) * along.z;
+        const emerge = easeBetween(0, 0.22, rushing);
+        const depart = easeBetween(1.48, 0.32, beyond);
+        const presence = Math.max(0.02, emerge) * depart;
+        this.preay.setPresence(presence);
+        this.lightGhost(Math.pow(Math.max(0, presence), 0.6));
         if (!passed && beyond > -0.4) {
           passed = true;
           this.villageAudio?.play("bulbFlicker", this.eye, 1.0);
           this.game.player.jolt?.(0.3, route.side);
         }
-        if (!done && rushing < 1.45 && beyond < 1.6) return false;
+        if (!done && rushing < 1.45 && beyond < 1.55) return false;
         gone = t;
         this.takenByDark(0.25);
         return false;
@@ -688,39 +704,56 @@ export class PreaySightings {
     const start = this.time;
     let lifted = false;
     let unseen = 0;
+    let dissolvingAt = -1;
 
     this.villageAudio?.triggerVacuum(strikes, 0.06);
     this.villageAudio?.play("bulbFlicker", spot.add(new Vector3(0, 2.2, 0)), 1.0);
 
     this.run = (t, dt) => {
       const since = t - start;
+      if (dissolvingAt >= 0) {
+        const fade = 1 - easeBetween(0, 0.55, t - dissolvingAt);
+        this.preay.standStill(dt);
+        this.preay.setPresence(fade);
+        this.lightGhost(Math.pow(Math.max(0, fade), 0.6) * 0.9, 0.9);
+        if (fade > 0.01) return false;
+        this.vanish();
+        this.run = this.relight(this.lights.wick, 1.1);
+        return false;
+      }
       this.lights.wick =
         1 -
         (1 - LOW) * easeBetween(0, sinks, since) +
         (0.55 - LOW) * easeBetween(sinks, shows, since);
       if (since < sinks) return false;
-      if (!this.preay.isEnabled()) {
-        this.appear();
+      const emerge = easeBetween(sinks, shows, since);
+      if (!this.shown) {
+        this.appear(Math.max(0.05, emerge));
         this.villageAudio?.playScare("apparition", spot, this.eye, this.forward);
         void this.voice?.say("E1-G05-DOORWAY", { interrupt: true, delaySeconds: 1.65 });
+      } else {
+        this.preay.setPresence(emerge);
       }
+      this.preay.face(this.eye);
       this.preay.watch(this.eye);
       this.preay.standStill(dt);
-      this.lightGhost(easeBetween(sinks, shows, since), 0.85);
+      this.lightGhost(emerge, 1.05);
       if (!lifted && since >= lifts) {
         lifted = true;
         this.preay.setHorror({ neckTilt: -0.32, hunch: 0.04 });
         this.villageAudio?.playScare("detected", spot);
         this.villageAudio?.play("preayNeck", spot, 1.18);
+        this.onImpact("rise", 0.48);
       }
       const feet = this.game.player.feet;
       unseen = facing(this.forward, feet, spot) < 0.35 ? unseen + dt : 0;
       if (since > shows && unseen > 0.35) {
-        this.vanish();
-        this.run = this.relight(this.lights.wick, 1.1);
+        dissolvingAt = t;
+        this.villageAudio?.play("ghostGlide", spot, 0.45, 0.84);
         return false;
       }
       if (since < strikes && flatDistance(feet, spot) > 3) return false;
+      this.preay.setPresence(1, 0);
       this.strike(9);
       return false;
     };
@@ -751,15 +784,18 @@ export class PreaySightings {
         }
         stoodAt = t;
         this.setGhost(at, at.y, 0.34, 0.14);
-        this.appear();
+        this.appear(0.02);
       }
-      // A shape in the dark, for just long enough to be made out.
+      // A shape condensing smoothly out of swirling dark mist, for just long enough to be made out.
       const there = t - stoodAt;
+      const condense = easeBetween(0, strikes, there);
+      this.preay.setPresence(0.02 + 0.98 * condense);
+      this.preay.face(this.eye);
       this.preay.watch(this.eye);
       this.preay.standStill(dt);
-      this.lightGhost(easeBetween(0, strikes, there), 0.35);
+      this.lightGhost(condense, 0.56);
       if (there < strikes) return false;
-      this.villageAudio?.playNearEar("preayBreath", this.eye, this.forward, -1, 0.55, 1.15);
+      this.preay.setPresence(1, 0);
       this.strike(7.5);
       void this.voice?.say("E1-G06-FLASH", { interrupt: true, delaySeconds: 1.75 });
       return false;
@@ -774,8 +810,11 @@ export class PreaySightings {
     const lit = this.ghostKey.intensity / KEY;
     const goal = new Vector3();
     let reached = -1;
+    let dissolving = false;
+    const vanishSpan = 0.2;
     this.preay.setHorror({ neckTilt: -0.26, hunch: 0.1, twitch: 0.8 });
     this.villageAudio?.playScare("jumpscare", from, this.eye, this.forward);
+    this.onImpact("shock", 0.56);
     this.game.atmosphere.scare();
 
     this.run = (t, dt) => {
@@ -792,11 +831,25 @@ export class PreaySightings {
       }
       if (reached < 0) this.preay.glideTowards(dt, goal, speed, this.eye, true);
       else this.preay.standStill(dt);
-      this.lightGhost(lit + (1.25 - lit) * easeBetween(0, 0.14, since));
-      this.lights.wick = Math.max(LOW, wick * (1 - easeBetween(0, 0.3, since)));
-      if (reached < 0 || t - reached < STRIKE_HOLD) return false;
-      this.takenByDark(0.4);
-      this.villageAudio?.play("doorSlam", from, 1.0);
+      const afterHold = reached >= 0 ? t - reached - STRIKE_HOLD : -1;
+      if (afterHold < 0) {
+        this.lightGhost(lit + (1.25 - lit) * easeBetween(0, 0.14, since));
+        this.lights.wick = Math.max(LOW, wick * (1 - easeBetween(0, 0.3, since)));
+        return false;
+      }
+      // Visceral shadow-engulf dissolve into dark smoke right as the flame snuffs out
+      if (!dissolving) {
+        dissolving = true;
+        this.villageAudio?.play("doorSlam", from, 1.0);
+        this.villageAudio?.play("ghostGlide", p, 0.72, 0.86);
+      }
+      const fade = 1 - easeBetween(0, vanishSpan, afterHold);
+      this.preay.setPresence(fade, Math.sin(Math.PI * (1 - fade)) * 0.95);
+      this.lightGhost(1.25 * Math.pow(Math.max(0, fade), 0.65));
+      this.lights.wick = Math.max(0.03, LOW * fade);
+      this.game.atmosphere.dim = 0.04 + 0.96 * fade;
+      if (afterHold < vanishSpan) return false;
+      this.takenByDark(0.32);
       this.run = this.relight(LOW, 1.5, true);
       return false;
     };

@@ -289,14 +289,14 @@ export function layoutTaxiForest(
       const open = inStupaField(lateral, at);
       const y = FOREST_GROUND - 0.03;
       if (open) {
-        if (roll < 0.3) plant("grass", lateral, at, y, between(0.35, 0.55), 0.5);
-      } else if (roll < 0.36) plant("grass", lateral, at, y, between(0.75, 1.25), 0.3);
-      else if (roll < 0.5) plant("fernA", lateral, at, y, between(2.4, 3.8), 0.3);
-      else if (roll < 0.66) plant("fernB", lateral, at, y, between(1.8, 2.9), 0.3);
-      else if (roll < 0.82) plant("fernC", lateral, at, y, between(1.8, 2.9), 0.3);
-      else if (roll < 0.91) plant("fernD", lateral, at, y, between(2, 3.2), 0.3);
-      else if (roll < 0.96) plant("anthurium", lateral, at, y, between(1.4, 2.1), 0.3);
-      else plant("calathea", lateral, at, y, between(1.5, 2.3), 0.3);
+        if (roll < 0.3) plant("grass", lateral, at, y, between(0.22, 0.34), 0.5);
+      } else if (roll < 0.36) plant("grass", lateral, at, y, between(0.3, 0.52), 0.3);
+      else if (roll < 0.5) plant("fernA", lateral, at, y, between(1.5, 2.3), 0.3);
+      else if (roll < 0.66) plant("fernB", lateral, at, y, between(1.2, 1.9), 0.3);
+      else if (roll < 0.82) plant("fernC", lateral, at, y, between(1.2, 1.9), 0.3);
+      else if (roll < 0.91) plant("fernD", lateral, at, y, between(1.3, 2.1), 0.3);
+      else if (roll < 0.96) plant("anthurium", lateral, at, y, between(1.15, 1.75), 0.3);
+      else plant("calathea", lateral, at, y, between(1.2, 1.85), 0.3);
     }
   }
   return plants;
@@ -348,18 +348,77 @@ function placed(node: Node): Node {
   return n;
 }
 
+/**
+ * Shortens and tidies long hanging tree climber / vine strands (`Vines*`, `liana`, `moss`) on a
+ * captured tree template so vines hug cleanly inside the upper canopy rather than dangling all the
+ * way down to the road and headlamps.
+ */
+export function trimTreeClimbers(template: PlantTemplate, keepRatio = 0.58): PlantTemplate {
+  const VINE_MAT = /vine|liana|climber|moss/i;
+  const parts = template.parts.map((part) => {
+    if (!VINE_MAT.test(part.material.name)) return part;
+    const pos = Float32Array.from(part.positions);
+    const idx = part.indices;
+    if (pos.length < 9 || idx.length < 3) return part;
+
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (let i = 1; i < pos.length; i += 3) {
+      const y = pos[i];
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    const span = maxY - minY;
+    if (span <= 0.1) return part;
+
+    // Keep only climbers in the upper canopy (above ~58% of tree height / 60% of vine span)
+    const cutY = Math.max(template.height * keepRatio, minY + span * 0.6);
+    const kept: number[] = [];
+    for (let i = 0; i < idx.length; i += 3) {
+      const a = idx[i],
+        b = idx[i + 1],
+        c = idx[i + 2];
+      const ya = pos[a * 3 + 1];
+      const yb = pos[b * 3 + 1];
+      const yc = pos[c * 3 + 1];
+      // Drop any hanging vine triangle that drops below the canopy underside cutoff.
+      if (Math.min(ya, yb, yc) < cutY) continue;
+      kept.push(a, b, c);
+    }
+
+    // Gently lift the remaining upper tendrils higher toward the branches so climbers stay short & neat.
+    const upperSpan = Math.max(1e-4, maxY - cutY);
+    const tuckedMin = cutY + upperSpan * 0.25;
+    for (let i = 1; i < pos.length; i += 3) {
+      if (pos[i] >= cutY) {
+        const t = Math.max(0, Math.min(1, (pos[i] - cutY) / upperSpan));
+        pos[i] = tuckedMin + t * (maxY - tuckedMin);
+      }
+    }
+
+    return {
+      ...part,
+      positions: pos,
+      indices: Uint32Array.from(kept),
+    };
+  });
+  return { ...template, parts: parts.filter((p) => p.indices.length > 0) };
+}
+
 /** Copies the plants out of the village's file and takes the originals away. */
 export function takeTaxiForest(container: AssetContainer): TaxiForestSource {
   const byName = new Map<string, Node>();
   for (const node of [...container.transformNodes, ...container.meshes])
     if (isVillagePlantNode(node.name)) byName.set(node.name, node);
   const templates = new Map<TaxiPlantKind, PlantTemplate>();
+  const climberKinds: ReadonlySet<TaxiPlantKind> = new Set(["tree", "treeFar", "banyan"]);
   for (const [kind, { node: name }] of Object.entries(PLANTS) as [
     TaxiPlantKind,
     { node: string },
   ][]) {
     const node = byName.get(name);
-    const template = node && capturePlant(node, footOf(node) ?? undefined);
+    let template = node && capturePlant(node, footOf(node) ?? undefined);
+    if (template && climberKinds.has(kind)) template = trimTreeClimbers(template);
     if (template) templates.set(kind, template);
     else console.warn(`[TaxiForest] the village file has no ${name}`);
   }

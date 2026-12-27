@@ -127,6 +127,14 @@ export class WalkerModels {
     else this.form.release();
   }
 
+  /** Silky zero-recompile C2 dissolve presence (`0` hidden .. `1` solid) + shadow-mist veil. */
+  setPresence(amount: number, mistOverride?: number): void {
+    this.form.setPresence(amount, mistOverride);
+    const active = this.form.isEnabled();
+    if (this.walker.isEnabled() !== active) this.walker.setEnabled(active);
+    if (!active && this.peerLight) this.peerLight.intensity = 0;
+  }
+
   /** Where the brain has her, at its clock: she walks there at her own pace, turning as a person turns. */
   pose(
     at: Vector3,
@@ -134,6 +142,7 @@ export class WalkerModels {
     time: number,
     watching: Vector3 | null = null,
     mood: "walk" | "peer" | "hunt" = "walk",
+    presence = 1,
   ): void {
     const dt = Math.max(0, Math.min(0.1, time - this.lastTime));
     this.lastTime = time;
@@ -144,7 +153,7 @@ export class WalkerModels {
       this.form.setHorror({ neckTilt: 0.16, hunch: 0.16, twitch: 0.3 });
       this.form.watch(watching);
       this.peerLight.position.set(at.x + direction.x * 0.8, at.y + 1.7, at.z + direction.z * 0.8);
-      this.lit(0.85, dt);
+      this.lit(0.85 * presence, dt);
     } else if (watching) {
       this.form.setHorror({ neckTilt: 0.22, hunch: 0.12, twitch: 0.18 });
       this.form.watch(watching);
@@ -153,13 +162,14 @@ export class WalkerModels {
         at.y + 1.55,
         at.z + direction.z * 0.55,
       );
-      this.lit(1.9 * (0.75 + 0.25 * gutter(time, 2)), dt);
+      this.lit(1.9 * presence * (0.75 + 0.25 * gutter(time, 2)), dt);
     } else {
       this.form.setHorror({ neckTilt: 0, hunch: 0.03, twitch: 0 });
       this.form.watch(null);
       this.lit(0, dt);
     }
     this.form.follow(dt, at, direction, false);
+    this.setPresence(presence);
   }
 
   /** She has Sora (entities/seize.ts), until `unlight`. */

@@ -2,7 +2,7 @@ import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSo
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AudioSystem } from "@/audio/AudioSystem";
 import { biquad, seededRandom } from "@/audio/synth";
-import { breathOut, cricketsLoop, frogsLoop } from "@/audio/sounds/nightSounds";
+import { cricketsLoop, frogsLoop } from "@/audio/sounds/nightSounds";
 import { thunder } from "../audio/prologueSounds";
 import { taxiMeter } from "../audio/taxiSounds";
 import type { DreadScore } from "@/audio/DreadScore";
@@ -16,18 +16,21 @@ import {
   ghostScreechSting,
   mudSprint,
   radioStatic,
-  seatSpringCreak,
   subTensionDrone,
   thunderCrack,
 } from "../audio/taxiDreadSounds";
 import {
   TAXI_GARDEN_FLASHES,
-  TAXI_MIRROR,
   TAXI_PASSES,
+  taxiElectrics,
   taxiPass,
   taxiPassBeat,
   taxiVacuumDuck,
 } from "./taxiApparitions";
+
+const TAXI_RADIO_PLACEHOLDER = "art-source/audio/local/mus_ep1_taxi_radio.m4a";
+const TAXI_RADIO_SONG_VOLUME = 0.76;
+const TAXI_RADIO_CUT_AT = 36.8;
 
 const ramp = (t: number, from: number, to: number) =>
   Math.max(0, Math.min(1, (t - from) / (to - from)));
@@ -37,17 +40,14 @@ function ep1AudioUrls(name: string): string[] {
   return [`${base}.ogg`, `${base}.m4a`];
 }
 
-const RADIO_BEATS: readonly number[] = [
-  ...TAXI_PASSES.map(taxiPassBeat),
-  TAXI_MIRROR.seated.from + 0.35,
-];
-const FOREST_VOLUMES: readonly number[] = [0.42, 0.3];
+const RADIO_BEATS: readonly number[] = [...TAXI_PASSES.map(taxiPassBeat)];
+const FOREST_VOLUMES: readonly number[] = [0.24, 0.18];
 
 /**
  * The night outside and the radio inside, 0–1, from the ride clock. The forest's
  * frogs and insects fall silent as the car comes up on the still form at the
- * verge and stay silent through the crossing, stupas, and rear-view mirror flash;
- * the radio drifts into static and surges on every haunt beat.
+ * verge and stay silent through the crossing and stupas;
+ * the radio drifts into static and surges on the crossing haunt beat.
  */
 export function taxiNightLevels(t: number): { forest: number; radio: number } {
   const hush = ramp(t, 22, 27) * (1 - ramp(t, 50, 56));
@@ -61,6 +61,33 @@ export function taxiNightLevels(t: number): { forest: number; radio: number } {
 }
 
 /**
+ * The driver's late-night Phnom Penh AM broadcast across the 72 s drive:
+ * - 0–21 s: clear, warm reception leaving town across the flooded paddies.
+ * - 21–35.2 s: reception weakens and flutters as the dark forest closes in, dipping on
+ *   the roadside sighting while static swells underneath.
+ * - 35.2–36.8 s: as cabin electrics falter before the crossing, the music drags down in
+ *   pitch and dies permanently, leaving the crossing, stupas, and village
+ *   approach to static and dread alone.
+ */
+export function taxiRadioMusicLevel(t: number): { gain: number; rate: number } {
+  if (t <= 0 || t >= TAXI_RADIO_CUT_AT) return { gain: 0, rate: 1 };
+  const fadeIn = Math.min(1, t / 1.0);
+  if (t <= 21) return { gain: fadeIn, rate: 1 };
+  if (t < 35.2) {
+    const d = ramp(t, 21, 35.2);
+    const base = 1 - 0.72 * d;
+    const flutter = 1 - d * (0.28 + 0.24 * Math.sin(t * 2.3) * Math.cos(t * 1.1));
+    const vergeDip = 1 - 0.55 * Math.exp(-(((t - 30.2) / 1.8) ** 2));
+    const rate = 1 - 0.025 * d * (0.5 + 0.5 * Math.sin(t * 3.7));
+    return { gain: Math.max(0, Math.min(1, base * flutter * vergeDip)), rate };
+  }
+  const k = ramp(t, 35.2, TAXI_RADIO_CUT_AT);
+  const tail = 0.24 * (1 - k * k);
+  const rate = 0.98 - 0.3 * k * k;
+  return { gain: Math.max(0, tail), rate };
+}
+
+/**
  * 0–1 psychological anxiety curve across the 72 s drive: drives the accelerating
  * chest-cavity heartbeat, the infrasonic tension drone, driver/Sora physical tension,
  * and post-processing vignette tightening inside every silence vacuum.
@@ -69,9 +96,8 @@ export function taxiAnxietyLevel(t: number): number {
   const base =
     ramp(t, 18, 25) * 0.28 +
     ramp(t, 33, 37.5) * 0.42 -
-    ramp(t, 41, 45) * 0.22 +
-    ramp(t, 46.2, 48.2) * 0.42 -
-    ramp(t, 53.5, 62.5) * 0.65;
+    ramp(t, 41, 45) * 0.22 -
+    ramp(t, 52, 61) * 0.48;
   const vacuumBoost = taxiVacuumDuck(t) * 0.55;
   return Math.max(0, Math.min(1, base + vacuumBoost));
 }
@@ -98,6 +124,8 @@ interface Cue {
 export class TaxiSoundscape {
   private forest: StaticSound[] = [];
   private radio: StaticSound | null = null;
+  private radioMusic: StaticSound | null = null;
+  private radioMusicDead = false;
   private meter: StaticSound | null = null;
   private heartbeat: StaticSound | null = null;
   private subDrone: StaticSound | null = null;
@@ -112,6 +140,7 @@ export class TaxiSoundscape {
     private readonly audio: AudioSystem | null,
     private readonly score: DreadScore,
     private readonly meterAt = new Vector3(0.27, 1.17, 1.13),
+    private readonly radioAt = new Vector3(0, 0.76, 0.56),
   ) {}
 
   async load(): Promise<void> {
@@ -168,17 +197,34 @@ export class TaxiSoundscape {
     );
     this.subDrone.loop = true;
 
-    // Dashboard valve radio static & mechanical Phnom Penh clockwork taximeter
+    // Dashboard valve radio static, local dev-only AM song placeholder & clockwork taximeter
     await yieldSlice();
     if (this.stopped) return;
     this.radio = await audio.spatialSound(
       "taxi_radio_static",
       buffer(radioStatic(rate, seededRandom(222))),
       "sfx",
-      new Vector3(0, 0.76, 0.56),
+      this.radioAt,
       { minDistance: 0.4, maxDistance: 6, loop: true },
     );
     this.radio.volume = 0;
+
+    // The song is a local placeholder until its rights are cleared: it sits outside
+    // public/, so no build carries it and the dash radio there plays static only
+    // (tools/audio/make-taxi-radio.sh).
+    const radioSong = import.meta.env.DEV
+      ? await audio.load([`${import.meta.env.BASE_URL}${TAXI_RADIO_PLACEHOLDER}`])
+      : null;
+    if (this.stopped) return;
+    if (radioSong) {
+      this.radioMusic = await audio.spatialSound(
+        "taxi_radio_music",
+        radioSong,
+        "sfx",
+        this.radioAt,
+        { minDistance: 0.55, maxDistance: 6, loop: true, volume: 0 },
+      );
+    }
 
     await yieldSlice();
     if (this.stopped) return;
@@ -189,7 +235,7 @@ export class TaxiSoundscape {
       this.meterAt,
       { minDistance: 0.35, maxDistance: 5, loop: true },
     );
-    this.meter.volume = 0.44;
+    this.meter.volume = 0.17;
 
     const track = (s: StaticSound) => {
       this.activeOneShots.push(s);
@@ -222,25 +268,21 @@ export class TaxiSoundscape {
       th2Buf,
       th3Buf,
       branchRecBuf,
-      seatCreakRecBuf,
       elecRecBuf,
       splash1Buf,
       splash2Buf,
       ghostGlideBuf,
       ghostDetectedBuf,
-      ghostBreathBuf,
     ] = await Promise.all([
       loadRecorded("sfx_ep1_taxi_thunder_1", () => thunder(rate, seededRandom(231))),
       loadRecorded("sfx_ep1_taxi_thunder_2", () => thunder(rate, seededRandom(235))),
       loadRecorded("sfx_ep1_taxi_thunder_3", () => thunderCrack(rate, seededRandom(236))),
       loadRecorded("sfx_ep1_taxi_branch_snap", () => branchSnap(rate, seededRandom(242))),
-      loadRecorded("sfx_ep1_taxi_seat_creak", () => seatSpringCreak(rate, seededRandom(254))),
       loadRecorded("sfx_ep1_taxi_elec_flicker", () => electricalArcZap(rate, seededRandom(243))),
       loadRecorded("sfx_ep1_taxi_mud_splash_1", () => mudSprint(rate, seededRandom(255))),
       loadRecorded("sfx_ep1_taxi_mud_splash_2", () => mudSprint(rate, seededRandom(256))),
       loadRecorded("sfx_ep1_ghost_glide", () => ghostRush(rate, seededRandom(224), -1, 1)),
       loadRecorded("sfx_ep1_ghost_detected", () => ghostScreechSting(rate, seededRandom(244))),
-      loadRecorded("sfx_ep1_preay_breath_2", () => breathOut(rate, seededRandom(232))),
     ]);
 
     await yieldSlice();
@@ -287,23 +329,6 @@ export class TaxiSoundscape {
       0.45,
       5,
     );
-    const seatCreak = await spatialShot(
-      "taxi_back_seat_creak",
-      seatCreakRecBuf,
-      "threat",
-      new Vector3(0.18, 0.72, -0.78),
-      0.32,
-      4.5,
-    );
-    await yieldSlice();
-    const seatCreakSynth = await spatialShot(
-      "taxi_back_seat_creak_synth",
-      buffer(seatSpringCreak(rate, seededRandom(254))),
-      "threat",
-      new Vector3(0.18, 0.72, -0.78),
-      0.32,
-      4.5,
-    );
     await yieldSlice();
     const screechFront = await spatialShot(
       "taxi_screech_front",
@@ -312,15 +337,6 @@ export class TaxiSoundscape {
       new Vector3(0.15, 1.05, 1.9),
       0.9,
       16,
-    );
-    await yieldSlice();
-    const breathSeated = await spatialShot(
-      "taxi_back_seat_breath",
-      ghostBreathBuf,
-      "threat",
-      new Vector3(0.28, 1.14, -0.82),
-      0.3,
-      4,
     );
     const splashLeft = await spatialShot(
       "taxi_mud_splash_l",
@@ -374,51 +390,43 @@ export class TaxiSoundscape {
       };
 
     // Early distant monsoon storm rumbles & real flooded-rut wheel-arch splashes
-    this.cues.push({ at: 5.4, play: playAt(splashRight, 0.32, 0.94) });
-    this.cues.push({ at: 9.75, play: playThunder(0.42, false) });
-    this.cues.push({ at: 14.0, play: playThunder(0.58, false) });
-    this.cues.push({ at: 16.8, play: playAt(splashLeft, 0.36, 1.02) });
+    this.cues.push({ at: 5.4, play: playAt(splashRight, 0.2, 0.94) });
+    this.cues.push({ at: 9.75, play: playThunder(0.26, false) });
+    this.cues.push({ at: 14.0, play: playThunder(0.34, false) });
+    this.cues.push({ at: 16.8, play: playAt(splashLeft, 0.22, 1.02) });
 
     // The storm closes in over the first of the forest: a nearer stroke, a branch down in the trees.
-    this.cues.push({ at: 22.7, play: playThunder(0.54, false) });
-    this.cues.push({ at: 24.1, play: playAt(snap, 0.42, 0.9) });
-    this.cues.push({ at: 23.65, play: playAt(splashRight, 0.44, 0.82) });
+    this.cues.push({ at: 22.7, play: playThunder(0.34, false) });
+    this.cues.push({ at: 24.1, play: playAt(snap, 0.28, 0.9) });
+    this.cues.push({ at: 23.65, play: playAt(splashRight, 0.28, 0.82) });
 
     // BEAT 0 (~30.2 s): the single motionless figure beside the road verge as the driver warns Sora
-    this.cues.push({ at: 29.8, play: playAt(splashLeft, 0.32, 0.88) });
-    this.cues.push({ at: 32.8, play: playAt(elecFlicker, 0.34, 1.04) });
+    this.cues.push({ at: 29.8, play: playAt(splashLeft, 0.2, 0.88) });
+    this.cues.push({ at: 32.8, play: playAt(elecFlicker, 0.24, 1.04) });
 
     // BEAT 1 (37.25..38.2 s, beat 37.78 s): relay sputter -> suffocating silence -> the rush of her carried past!
     const cross = taxiPass("crossing");
     const crossBeat = taxiPassBeat(cross);
-    this.cues.push({ at: crossBeat - 1.05, play: playAt(arcZap, 0.68) });
-    this.cues.push({ at: crossBeat - 1.02, play: playAt(elecFlicker, 0.62) });
-    this.cues.push({ at: crossBeat - 0.6, play: playAt(rush, 0.94) });
+    this.cues.push({ at: crossBeat - 1.05, play: playAt(arcZap, 0.48) });
+    this.cues.push({ at: crossBeat - 1.02, play: playAt(elecFlicker, 0.44) });
+    this.cues.push({ at: crossBeat - 0.6, play: playAt(rush, 0.74) });
     this.cues.push({
       at: crossBeat - this.score.lead("shock"),
-      play: () => this.score.sting("shock", 0.98),
+      play: () => this.score.sting("shock", 0.82),
     });
-    this.cues.push({ at: crossBeat - 0.02, play: playAt(screechFront, 0.72) });
-    this.cues.push({ at: crossBeat + 0.01, play: playThunder(0.92, true) });
-    this.cues.push({ at: crossBeat + 0.07, play: playAt(brake, 0.9) });
-    this.cues.push({ at: crossBeat + 0.14, play: playAt(gasp, 0.95) });
-    this.cues.push({ at: crossBeat + 0.24, play: playAt(splashRight, 0.56, 0.9) });
+    this.cues.push({ at: crossBeat - 0.02, play: playAt(screechFront, 0.56) });
+    this.cues.push({ at: crossBeat + 0.01, play: playThunder(0.68, true) });
+    this.cues.push({ at: crossBeat + 0.07, play: playAt(brake, 0.62) });
+    this.cues.push({ at: crossBeat + 0.14, play: playAt(gasp, 0.72) });
+    this.cues.push({ at: crossBeat + 0.24, play: playAt(splashRight, 0.36, 0.9) });
     this.cues.push({ at: crossBeat + 0.44, play: () => this.score.ring() });
 
     // The long stupa field in the forest: rolling thunder after key strokes that reveal the chedei.
     for (const [idx, flash] of TAXI_GARDEN_FLASHES.entries())
-      this.cues.push({ at: flash + 0.45, play: playThunder(idx % 2 === 0 ? 0.56 : 0.44, false) });
-
-    // BEAT 2 (47.3..48.55 s): her big static staring face snaps into the rear-view mirror for 1.25 s,
-    // then immediately vanishes before Sora speaks — sharp detection sting, creak, and cold back-seat breath!
-    const { seated } = TAXI_MIRROR;
-    this.cues.push({ at: seated.from - 0.05, play: playAt(seatCreak, 0.52) });
-    this.cues.push({ at: seated.from - 0.03, play: playAt(seatCreakSynth, 0.24) });
-    this.cues.push({ at: seated.from, play: playAt(screechFront, 0.86, 1.04) });
-    this.cues.push({ at: seated.from + 0.02, play: playAt(breathSeated, 0.78) });
+      this.cues.push({ at: flash + 0.45, play: playThunder(idx % 2 === 0 ? 0.34 : 0.28, false) });
 
     // Distant late-storm rumble as the taxi approaches the flooded village track
-    this.cues.push({ at: 58.35, play: playThunder(0.46, false) });
+    this.cues.push({ at: 58.35, play: playThunder(0.28, false) });
     this.loaded = true;
     if (this.stopped) {
       this.stop();
@@ -438,13 +446,21 @@ export class TaxiSoundscape {
   private startBeds(t: number): void {
     for (const sound of this.forest) sound.play();
     this.radio?.play();
+    if (this.radioMusic && t < TAXI_RADIO_CUT_AT) {
+      this.radioMusicDead = false;
+      this.radioMusic.play({
+        startOffset: Math.max(0, t) % Math.max(1, this.radioMusic.buffer.duration),
+      });
+    } else {
+      this.radioMusicDead = true;
+    }
     this.meter?.play();
     this.heartbeat?.play();
     this.subDrone?.play();
-    this.apply(t);
+    this.apply(t, 1);
   }
 
-  update(t: number): void {
+  update(t: number, speechDuck = 1): void {
     if (this.stopped || this.last < 0) return;
     if (!this.loaded) {
       this.last = t;
@@ -452,13 +468,15 @@ export class TaxiSoundscape {
     }
     for (const cue of this.cues) if (cue.at > this.last && cue.at <= t) cue.play();
     this.last = t;
-    this.apply(t);
+    this.apply(t, speechDuck);
   }
 
-  private apply(t: number): void {
+  private apply(t: number, speechDuck: number): void {
     const levels = taxiNightLevels(t);
     const vacuum = taxiVacuumDuck(t);
     const anxiety = taxiAnxietyLevel(t);
+    const power = taxiElectrics(t);
+    const music = taxiRadioMusicLevel(t);
 
     // Forest crickets & frogs fall silent around haunts AND drop completely inside silence vacuums
     const forestGain = levels.forest * (1 - vacuum * 0.96);
@@ -466,21 +484,44 @@ export class TaxiSoundscape {
       this.forest[i].volume = forestGain * (FOREST_VOLUMES[i] ?? 0.3);
     }
 
-    // Radio swells sharply with paranormal proximity, sputtering slightly in total silence vacuum
-    if (this.radio) this.radio.volume = levels.radio * 0.42 * (1 - vacuum * 0.35);
+    // Dashboard AM broadcast plays leaving Phnom Penh, ducks softly behind dialogue,
+    // breaks into static in the trees, and dies permanently as the electrics falter.
+    if (this.radioMusic) {
+      if (t >= TAXI_RADIO_CUT_AT) {
+        if (!this.radioMusicDead) {
+          this.radioMusicDead = true;
+          this.radioMusic.volume = 0;
+          this.radioMusic.stop();
+        }
+      } else {
+        const speechNorm = Math.max(0, Math.min(1, (speechDuck - 0.64) / 0.36));
+        const radioDuck = 0.5 + 0.5 * speechNorm;
+        this.radioMusic.playbackRate = music.rate;
+        this.radioMusic.volume =
+          TAXI_RADIO_SONG_VOLUME * music.gain * radioDuck * (1 - vacuum * 0.96) * power;
+      }
+    }
 
-    // Clockwork taximeter ticks eerily clear even when rain & engine drop into dead air
-    if (this.meter) this.meter.volume = 0.32 * (1 - vacuum * 0.38);
+    // Radio swells sharply with paranormal proximity, sputtering slightly in total silence vacuum
+    // and filling in gently as the AM broadcast breaks up in the forest trees.
+    const breakupStatic =
+      this.radioMusic && t > 21 && t < TAXI_RADIO_CUT_AT ? (1 - music.gain) * 0.11 : 0;
+    if (this.radio) {
+      this.radio.volume = Math.min(1, levels.radio * 0.28 + breakupStatic) * (1 - vacuum * 0.35);
+    }
+
+    // Clockwork taximeter ticks subtly even when rain & engine drop into dead air
+    if (this.meter) this.meter.volume = 0.17 * (1 - vacuum * 0.38);
 
     // Dynamically accelerating heartbeat: 54 BPM resting → 108 BPM pounding panic in vacuums!
     if (this.heartbeat) {
-      this.heartbeat.volume = anxiety > 0.04 ? Math.min(0.84, anxiety * 0.62 + vacuum * 0.4) : 0;
+      this.heartbeat.volume = anxiety > 0.04 ? Math.min(0.58, anxiety * 0.46 + vacuum * 0.3) : 0;
       this.heartbeat.playbackRate = 0.9 + anxiety * 0.9;
     }
 
-    // Infrasonic tension drone fills the suffocating silence vacuum right before each hit!
+    // Infrasonic tension drone fills the suffocating silence vacuum right before the hit!
     if (this.subDrone) {
-      this.subDrone.volume = Math.min(0.68, anxiety * 0.24 + vacuum * 0.58);
+      this.subDrone.volume = Math.min(0.46, anxiety * 0.18 + vacuum * 0.42);
     }
   }
 
@@ -488,6 +529,7 @@ export class TaxiSoundscape {
     this.stopped = true;
     for (const sound of this.forest) sound.stop();
     this.radio?.stop();
+    this.radioMusic?.stop();
     this.meter?.stop();
     this.heartbeat?.stop();
     this.subDrone?.stop();

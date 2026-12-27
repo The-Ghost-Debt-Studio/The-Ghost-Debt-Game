@@ -200,48 +200,128 @@ def _upgrade_steering_wheel(coll, m):
     coll.objects.link(pivot)
     pivot.matrix_world = M_w
 
-    # Ribbed bakelite rim with back-side finger grips (slender 1933 profile matching driver's hand grip cleanly)
+    # Ribbed bakelite rim with back-side finger grips (high-res direct torus at exact RIM_R=0.1974 / r_tube=0.0124
+    # matching taxi_driver_tripo.py hands cleanly, with seamless continuous metric toroidal UVs — zero boxUvs diamond seam!)
     bm_rim = bmesh.new()
-    n_maj, n_min = 48, 16
-    r_tube = 0.0130
+    uv_rim = bm_rim.loops.layers.uv.verify()
+    n_maj, n_min = 96, 28
+    r_maj = 0.1974
+    r_tube = 0.0124
+    u_tiles_rim, v_tiles_rim = 6.0, 1.0  # ~0.207 m/tile around rim matching TaxiCabinDetailPass metres=0.22, seamless wrap
     rings = []
     for i in range(n_maj):
         a = i / n_maj * math.tau
         ca, sa = math.cos(a), math.sin(a)
-        rib = 1.0 + 0.06 * math.sin(a * 36.0)
+        rib = 1.0 + 0.05 * math.sin(a * 36.0)
         ring = []
         for j in range(n_min):
             b = j / n_min * math.tau
             cb, sb = math.cos(b), math.sin(b)
-            grip = 1.0 + (0.08 * (rib - 1.0) if sb < -0.15 else 0.0)
-            rad = WHEEL_RADIUS + cb * r_tube * grip
+            grip = 1.0 + (0.06 * (rib - 1.0) if sb < -0.15 else 0.0)
+            rad = r_maj + cb * r_tube * grip
             ring.append(bm_rim.verts.new((ca * rad, sa * rad, sb * r_tube * grip)))
         rings.append(ring)
     for i in range(n_maj):
         rA, rB = rings[i], rings[(i + 1) % n_maj]
+        u0 = (i / n_maj) * u_tiles_rim
+        u1 = ((i + 1) / n_maj) * u_tiles_rim
         for j in range(n_min):
-            bm_rim.faces.new((rA[j], rA[(j + 1) % n_min], rB[(j + 1) % n_min], rB[j]))
+            v0 = (j / n_min) * v_tiles_rim
+            v1 = ((j + 1) / n_min) * v_tiles_rim
+            face = bm_rim.faces.new((rA[j], rA[(j + 1) % n_min], rB[(j + 1) % n_min], rB[j]))
+            for lp, uv_c in zip(face.loops, ((u0, v0), (u0, v1), (u1, v1), (u1, v0))):
+                lp[uv_rim].uv = uv_c
     rim_obj = _bm_obj("taxi_steering_wheel_rim", bm_rim, m["bakelite"], coll, smooth=True)
     rim_obj.parent = pivot
 
-    # 3 tapered spokes + central boss & chrome collars
+    # Helper: smooth turned frustum with optional end chamfers + seamless cylindrical UVs (no Catmull-Clark shrinkage!)
+    def _turned_cyl_uv(bm, uv_layer, p0, p1, r0, r1, segs=24, uv_scale=0.24, bevel=0.0, cap0=True, cap1=True):
+        a, b = Vector(p0), Vector(p1)
+        axis = b - a
+        length = axis.length
+        if length < 1e-6:
+            return
+        ax = axis / length
+        ref = Vector((0, 0, 1)) if abs(ax.z) < 0.9 else Vector((1, 0, 0))
+        ex = ref.cross(ax).normalized()
+        ey = ax.cross(ex).normalized()
+
+        bv = min(bevel, length * 0.22, min(r0, r1) * 0.30)
+        if bv > 1e-5:
+            stations = [
+                (0.0, r0 - bv),
+                (bv, r0),
+                (length - bv, r1),
+                (length, r1 - bv),
+            ]
+        else:
+            stations = [(0.0, r0), (length, r1)]
+
+        u_tiles = max(1.0, round((math.tau * 0.5 * (r0 + r1)) / uv_scale))
+        v_rings = []
+        v_coords = []
+        s_acc = 0.0
+        for idx_s, (t_l, r_s) in enumerate(stations):
+            if idx_s > 0:
+                dt = t_l - stations[idx_s - 1][0]
+                dr = r_s - stations[idx_s - 1][1]
+                s_acc += math.hypot(dt, dr)
+            v_coords.append(s_acc / uv_scale)
+            c_pt = a + ax * t_l
+            ring = []
+            for k in range(segs):
+                ang_k = k / segs * math.tau
+                ring.append(bm.verts.new(c_pt + (ex * math.cos(ang_k) + ey * math.sin(ang_k)) * r_s))
+            v_rings.append(ring)
+
+        for idx_s in range(len(v_rings) - 1):
+            rA, rB = v_rings[idx_s], v_rings[idx_s + 1]
+            va, vb = v_coords[idx_s], v_coords[idx_s + 1]
+            for k in range(segs):
+                kn = (k + 1) % segs
+                ua = (k / segs) * u_tiles
+                ub = ((k + 1) / segs) * u_tiles
+                face = bm.faces.new((rA[k], rA[kn], rB[kn], rB[k]))
+                for lp, uv_c in zip(face.loops, ((ua, va), (ub, va), (ub, vb), (ua, vb))):
+                    lp[uv_layer].uv = uv_c
+
+        if cap0:
+            r_cap0 = stations[0][1]
+            f0 = bm.faces.new(list(reversed(v_rings[0])))
+            for lp in f0.loops:
+                rel_p = lp.vert.co - a
+                lp[uv_layer].uv = (rel_p.dot(ex) / uv_scale, rel_p.dot(ey) / uv_scale)
+        if cap1:
+            f1 = bm.faces.new(v_rings[-1])
+            for lp in f1.loops:
+                rel_p = lp.vert.co - b
+                lp[uv_layer].uv = (rel_p.dot(ex) / uv_scale, rel_p.dot(ey) / uv_scale)
+
+    # 3 solid tapered spokes seated deeply inside the central hub (r=0.018) + turned central boss & chrome collars
     bm_spokes = bmesh.new()
+    uv_spokes = bm_spokes.loops.layers.uv.verify()
     bm_chrome = bmesh.new()
-    _cyl_bm(bm_spokes, (0, 0, -0.052), (0, 0, 0.012), 0.044, 0.036, segs=24)
-    _cyl_bm(bm_chrome, (0, 0, 0.010), (0, 0, 0.020), 0.037, 0.034, segs=24)
-    _cyl_bm(bm_spokes, (0, 0, 0.018), (0, 0, 0.030), 0.026, 0.020, segs=22)
-    _cyl_bm(bm_chrome, (0, 0, 0.029), (0, 0, 0.033), 0.014, 0.012, segs=18)
+    uv_chrome = bm_chrome.loops.layers.uv.verify()
+
+    _turned_cyl_uv(bm_spokes, uv_spokes, (0, 0, -0.052), (0, 0, 0.012), 0.044, 0.036, segs=32, uv_scale=0.24, bevel=0.0022)
+    _turned_cyl_uv(bm_chrome, uv_chrome, (0, 0, 0.010), (0, 0, 0.020), 0.037, 0.034, segs=32, uv_scale=0.26, bevel=0.0014)
+    _turned_cyl_uv(bm_spokes, uv_spokes, (0, 0, 0.018), (0, 0, 0.030), 0.026, 0.020, segs=28, uv_scale=0.24, bevel=0.0016)
+    _turned_cyl_uv(bm_chrome, uv_chrome, (0, 0, 0.029), (0, 0, 0.0335), 0.014, 0.012, segs=24, uv_scale=0.26, bevel=0.0009)
 
     for deg in (210.0, 330.0, 90.0):
         ang = math.radians(deg)
         d = Vector((math.cos(ang), math.sin(ang), 0.0))
-        p_in = d * 0.034 + Vector((0, 0, -0.020))
-        p_out = d * (WHEEL_RADIUS - 0.010) + Vector((0, 0, 0.0))
-        _cyl_bm(bm_spokes, p_in, p_out, 0.0115, 0.0082, segs=12)
-        p_c0 = p_in.lerp(p_out, 0.16)
-        p_c1 = p_in.lerp(p_out, 0.25)
-        _cyl_bm(bm_chrome, p_c0, p_c1, 0.0126, 0.0118, segs=12)
-        _cyl_bm(bm_chrome, p_out - d * 0.018, p_out + d * 0.003, 0.0105, 0.0115, segs=12)
+        # Seat inner spoke end deeply inside the r=0.040 hub core (d * 0.018) and outer end inside the rim tube!
+        p_in = d * 0.018 + Vector((0, 0, -0.022))
+        p_out = d * (r_maj - 0.004) + Vector((0, 0, 0.0))
+        _turned_cyl_uv(bm_spokes, uv_spokes, p_in, p_out, 0.0120, 0.0082, segs=24, uv_scale=0.24, bevel=0.0)
+        # Keep chrome inner collars & outer rim ferrules strictly coaxial along the exact spoke axis!
+        p_c0 = p_in.lerp(p_out, 0.21)
+        p_c1 = p_in.lerp(p_out, 0.31)
+        _turned_cyl_uv(bm_chrome, uv_chrome, p_c0, p_c1, 0.0126, 0.0118, segs=24, uv_scale=0.26, bevel=0.0008)
+        p_f0 = p_in.lerp(p_out, 0.87)
+        p_f1 = p_in.lerp(p_out, 0.99)
+        _turned_cyl_uv(bm_chrome, uv_chrome, p_f0, p_f1, 0.0105, 0.0115, segs=24, uv_scale=0.26, bevel=0.0007)
 
     sp_obj = _bm_obj("taxi_steering_wheel_spokes", bm_spokes, m["bakelite_matte"], coll, smooth=True)
     sp_obj.parent = pivot
@@ -3600,9 +3680,9 @@ def _smooth_people_and_cabin_polish(coll, m, plain, world_uvs_fn):
     taxi_people_refine.apply_people_realism(coll, plain, world_uvs_fn, neck_pos=neck_target)
 
     # 5. POLISH EVERY CABIN INTERIOR DETAIL TO SILKY MUSEUM-GRADE SMOOTHNESS!
+    # (Steering wheel rim & spokes are authored at high segment density with seamless UVs directly
+    # in _upgrade_steering_wheel — never Catmull-Clark subdivide spokes, which shrinks spoke ends!)
     for obj_name in (
-        "taxi_steering_wheel_rim",
-        "taxi_steering_wheel_spokes",
         "taxi_door_cards_pleated",
         "taxi_rear_door_cards",
         "taxi_front_seatbacks_leather",
@@ -3652,6 +3732,10 @@ def _smooth_people_and_cabin_polish(coll, m, plain, world_uvs_fn):
         for dz_c in (-0.004, 0.002):
             for sgn in (-1.0, 1.0):
                 _box_bm(bm_ch, (sgn * 0.0045, dz_c, 0.0342), (0.011, 0.0024, 0.0022), rot=Euler((0, 0, sgn * math.radians(-32))), bevel=0.0004, segs=1)
+        uv_ch = bm_ch.loops.layers.uv.verify()
+        for face in bm_ch.faces:
+            for lp in face.loops:
+                lp[uv_ch].uv = (lp.vert.co.x / 0.26, lp.vert.co.y / 0.26)
         ch_o = _bm_obj("taxi_steering_wheel_chevron", bm_ch, m["chrome"], coll, smooth=True)
         ch_o.parent = sw_pivot
 
