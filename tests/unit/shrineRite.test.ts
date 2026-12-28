@@ -5,11 +5,17 @@ import {
   CANDLE_SQUARE,
   CandleSquare,
   FOLLOWER,
+  formatCandleSquareRows,
   GATE_ALONG,
   GateKnots,
+  generateRandomCandleOrder,
+  parseCandleOrder,
+  resolveCandleOrder,
+  SHRINE_SQUARE_ORDER,
   StrawFollower,
   UNTYING,
 } from "@/episodes/ep1/data/shrineRite";
+import { altarCellCenter } from "@/episodes/ep1/village/ShrineRiteModel";
 import { JOURNAL_SHRINE } from "@/episodes/ep1/data/shrineRite";
 import { EP1_SKETCHBOOK } from "@/episodes/ep1/data/sketchbook";
 import en from "@/data/strings/en.json";
@@ -27,6 +33,7 @@ import {
   flameGutter,
   hurdleSwing,
   poleRattle,
+  scarecrowNeckTurn,
   strawShift,
   wickCatch,
 } from "@/episodes/ep1/audio/forestSounds";
@@ -71,6 +78,35 @@ describe("the nine candles", () => {
     expect(square.lit(holder(1))).toBe(true);
     expect(square.lit(holder(2))).toBe(true);
     expect(square.lit(holder(5))).toBe(false);
+  });
+
+  it("randomizes a 1–9 candle order per playthrough, persists it in flags, and solves in that order", () => {
+    const flags = new Flags();
+    const order = resolveCandleOrder(flags, seededRandom(4207));
+    expect([...order].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(order).not.toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(parseCandleOrder(flags.get(SHRINE_SQUARE_ORDER, ""))).toEqual(order);
+    // Re-reading from flags preserves the same randomized grid across saves/retries.
+    expect(resolveCandleOrder(flags, seededRandom(9999))).toEqual(order);
+
+    const other = generateRandomCandleOrder(seededRandom(9999));
+    expect(other).not.toEqual(order);
+
+    const square = new CandleSquare(order);
+    for (let n = 1; n <= 8; n++) expect(square.touch(order.indexOf(n))).toBe("lit");
+    expect(square.touch(order.indexOf(9))).toBe("solved");
+    expect(square.solved).toBe(true);
+  });
+
+  it("computes aligned 3×3 box cell centers for all nine altar candle highlight frames", () => {
+    const cells = Array.from({ length: 9 }, (_, i) => altarCellCenter(i));
+    expect(cells[0].x).toBeLessThan(cells[1].x);
+    expect(cells[1].x).toBeLessThan(cells[2].x);
+    expect(cells[0].z).toBeLessThan(cells[3].z);
+    expect(cells[3].z).toBeLessThan(cells[6].z);
+    expect(cells[4].x).toBeCloseTo(0, 3);
+    expect(cells[0].width).toBeCloseTo(0.165, 3);
+    expect(cells[0].depth).toBeCloseTo(0.12, 3);
   });
 });
 
@@ -162,14 +198,20 @@ describe("the candle altar", () => {
 describe("what is written about it", () => {
   const rows = [0, 3, 6].map((i) => CANDLE_SQUARE.slice(i, i + 3).join(" "));
 
-  it("gives Sora the square as it is cut, in the hint and in the sketchbook", () => {
+  it("formats the randomized 3×3 square in both languages without spoiling unlit candle numbers on hover", () => {
     const entry = EP1_SKETCHBOOK.entries.find(({ id }) => id === "SB-SHRINE-SQUARE")!;
     for (const row of rows) {
       expect(entry.text).toContain(row);
-      expect(en["note.shrineStrip"]).toContain(row);
-      const khmer = row.replace(/\d/g, (d) => String.fromCharCode(0x17e0 + Number(d)));
-      expect(km["note.shrineStrip"]).toContain(khmer);
     }
+    expect(en["note.shrineStrip"]).toContain("{rows}");
+    expect(km["note.shrineStrip"]).toContain("{rows}");
+    expect(formatCandleSquareRows(CANDLE_SQUARE, "en")).toBe("2 9 4 · 7 5 3 · 6 1 8");
+    expect(formatCandleSquareRows(CANDLE_SQUARE, "km")).toBe("២ ៩ ៤ · ៧ ៥ ៣ · ៦ ១ ៨");
+    // Unlit hover prompt and wrong-candle note must not spoil which number that specific cell holds.
+    expect(en["hint.shrineCandle"]).not.toContain("{num}");
+    expect(km["hint.shrineCandle"]).not.toContain("{num}");
+    expect(en["note.shrineCandlesOut"]).not.toContain("{num}");
+    expect(km["note.shrineCandlesOut"]).not.toContain("{num}");
   });
 
   it("does not say whose name is left, nor what Sok did the year before", () => {
@@ -194,6 +236,7 @@ describe("what is heard there", () => {
     ["the shrine's cord", cordSnap, 86118],
     ["the poles", poleRattle, 86132],
     ["the straw", strawShift, 86133],
+    ["the scarecrow neck turn", scarecrowNeckTurn, 86211],
     ["the hurdle", hurdleSwing, 86135],
     ["the flame", flameGutter, 86136],
     ["the wick", wickCatch, 86137],

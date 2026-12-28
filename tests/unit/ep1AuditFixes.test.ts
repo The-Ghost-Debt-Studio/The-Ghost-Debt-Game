@@ -485,6 +485,72 @@ describe("Episode 1 Critical & High audit fixes", () => {
     }
   });
 
+  it("unlocks the bound shrine doors only after all nine altar candles are lit in order", () => {
+    stubMinimalDom();
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    try {
+      const bus = new EventBus();
+      const flags = new Flags();
+      const inventory = new Inventory();
+      const altar = new TransformNode("altar", scene);
+      const awaken = vi.fn();
+
+      const game = {
+        scene,
+        bus,
+        flags,
+        inventory,
+        cutscene: false,
+        threatActive: false,
+        hiding: false,
+        inspecting: false,
+        satchel: { isOpen: false },
+        sketchbook: { isOpen: false, isBusy: false },
+        gated: { holdStill: false, holdLook: false },
+        hints: { show: vi.fn(), hide: vi.fn() },
+        stopInspecting: vi.fn(),
+        interaction: { add: vi.fn(), remove: vi.fn() },
+      } as unknown as Game;
+
+      const rite = new ShrineRite(
+        game,
+        {
+          rite: {
+            altar,
+            candles: Array.from({ length: 9 }, () => []),
+            cloth: CreateBox("cloth", {}, scene),
+            fallen: CreateBox("fallen", {}, scene),
+            tin: [],
+            page: [],
+          },
+        } as never,
+        {
+          listening: () => false,
+          dead: () => false,
+          breathe: vi.fn(),
+          awaken,
+          lampLit: () => true,
+        },
+        () => Promise.resolve(),
+        vi.fn(),
+        vi.fn(),
+      );
+
+      for (let num = 1; num <= 8; num++) {
+        const idx = rite.square.order.indexOf(num);
+        bus.emit("interact:use", { id: `interact_shrine_candle_${idx}` });
+        expect(awaken).not.toHaveBeenCalled();
+      }
+      const ninthIdx = rite.square.order.indexOf(9);
+      bus.emit("interact:use", { id: `interact_shrine_candle_${ninthIdx}` });
+      expect(awaken).toHaveBeenCalledTimes(1);
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+
   it("guards BetelOffering interactions against active chases and removes dead crowbar bypass code", () => {
     const betelSrc = readFileSync("src/episodes/ep1/act1/BetelOffering.ts", "utf8");
     expect(betelSrc).toContain("!g.threatActive");
@@ -698,8 +764,7 @@ describe("Episode 1 Medium audit fixes", () => {
     expect(km["note.ritualFaceBurner"].length).toBeGreaterThan(5);
 
     const chanthouSrc = readFileSync("src/episodes/ep1/village/ChanthouPuzzle.ts", "utf8");
-    expect(chanthouSrc).toContain(
-      "if (discoveredNow) {\n          this.rememberHer();\n        } else if",
-    );
+    expect(chanthouSrc).toContain("if (discoveredNow) {\n          this.rememberHer();\n        }");
+    expect(chanthouSrc).not.toContain("beginAtticRafterHaunt");
   });
 });

@@ -514,6 +514,7 @@ export class HallwayWalker {
     this.hiding.exit(false);
     this.lastState = "idle";
     this.updateApproach(null);
+    game.camera.computeWorldMatrix();
     game.player.jolt?.(1.1);
     const eye = game.camera.globalPosition;
     const forward = game.camera.getForwardRay().direction;

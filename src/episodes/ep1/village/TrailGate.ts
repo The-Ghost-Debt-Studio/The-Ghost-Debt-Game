@@ -9,15 +9,19 @@ import { seededRandom } from "@/audio/synth";
 import type { DreadScore } from "@/audio/DreadScore";
 import type { VillageLights } from "../act1/VillageLights";
 import { cordSnap, flameGutter, hurdleSwing, poleRattle, strawShift } from "../audio/forestSounds";
+import type { ShrineFolkloreAudio } from "../audio/shrineFolkloreAudio";
 import type { VillageAudio } from "../audio/VillageAudio";
 import type { VillageSayOptions } from "../audio/VillageVoice";
 import type { VillageLineId } from "../data/villageDialogue";
 import { trailAt, trailNear } from "../data/oldForestPath";
 import { OLD_SHRINE_OPENED } from "../data/oldShrine";
+import { language } from "@/data/strings";
 import {
   FOLLOWER,
+  formatCandleSquareRows,
   GATE_ALONG,
   GateKnots,
+  resolveCandleOrder,
   SHRINE_GATE_OPENED,
   StrawFollower,
   type GateCue,
@@ -31,8 +35,8 @@ const SWUNG = -2.02;
 const SWING = 2.9;
 /** How far open it must be to see past it: nobody is looked at through the poles. */
 const CLEAR = 0.86;
-/** Someone small stands this far beyond it as it opens (m), and lets Sora see her turn over her shoulder (s). */
-const PASSER = { beyond: 6.4, stared: 1.45, looked: 0.84, shy: 4 } as const;
+/** Someone small stands this far beyond it as it opens (m), and vanishes fast before Sora can run near her. */
+const PASSER = { beyond: 6.4, stared: 0.65, looked: 0.8, shy: 5.0 } as const;
 /** How high the slack cords lie at the post's foot (m). */
 const LIES = 0.05;
 /** The hurdle knocks against the poles behind it when it has come this far. */
@@ -83,6 +87,7 @@ export class TrailGate {
     private readonly save: () => Promise<unknown>,
     private readonly remember: (id: string) => void,
     private readonly say: Say,
+    private readonly folklore?: ShrineFolkloreAudio,
   ) {
     const { gate, knots, strip } = model.rite;
     this.at = gate.position.clone();
@@ -120,6 +125,8 @@ export class TrailGate {
         clearTimeout(this.vanishTimer);
         this.vanishTimer = null;
       }
+      this.feetFreezeTimer = 0;
+      this.setFeetLocked(false);
     });
   }
 
@@ -241,10 +248,17 @@ export class TrailGate {
         passerLooked,
       );
       if (shouldPlayTurnCue) {
-        sounds.play("preayNeck", passerAt.add(new Vector3(0, 1.35, 0)), 0.34, 0.86);
+        this.folklore?.playTurnWhisper(passerAt.add(new Vector3(0, 1.35, 0)), 0.5);
       }
     }
     if (this.met >= 0) this.meet(dt, lights, sounds, trail.along);
+    if (this.feetFreezeTimer > 0) {
+      this.feetFreezeTimer = Math.max(0, this.feetFreezeTimer - dt);
+      if (blocked || this.feetFreezeTimer <= 0 || !this.passerPresence.bodyVisible) {
+        this.feetFreezeTimer = 0;
+        this.setFeetLocked(false);
+      }
+    }
     if (this.knots.opened && inside) this.follow(trail.along, lights, sounds, blocked);
   }
 
@@ -266,8 +280,11 @@ export class TrailGate {
   private use(id: string): void {
     if (!this.handsFree) return;
     if (id === "interact_shrine_strip") {
-      this.game.hints.show("note.shrineStrip", 9);
+      const order = resolveCandleOrder(this.game.flags);
+      const rows = formatCandleSquareRows(order, language);
+      this.game.hints.show("note.shrineStrip", 10, { rows });
       this.remember("SB-SHRINE-SQUARE");
+      void this.save();
       return;
     }
     const knot = /^interact_shrine_knot_(\d)$/.exec(id);
@@ -329,29 +346,53 @@ export class TrailGate {
     return new Vector3(at.x, this.at.y + 1.1, at.z);
   }
 
+  private feetLocked = false;
+  private feetFreezeTimer = 0;
+
+  private setFeetLocked(locked: boolean): void {
+    if (this.feetLocked === locked) return;
+    this.feetLocked = locked;
+    if (locked) {
+      this.game.gated.holdStill = true;
+    } else if (!this.game.cutscene && !this.game.hiding && !this.game.inspecting) {
+      this.game.gated.holdStill = false;
+    }
+  }
+
   private meet(dt: number, lights: VillageLights, sounds: VillageAudio, along: number): void {
-    if (this.swing < CLEAR) return;
+    if (this.swing < CLEAR || this.met < 0) return;
     const { passer } = this.model;
     const at = passer.root.position;
     const facing = this.facing(at);
+    const distance = Vector3.Distance(this.game.player.feet, at);
     if (facing > PASSER.looked) {
-      if (this.met === 0) this.score?.sting("shock", 0.42);
+      if (this.met === 0) {
+        this.folklore?.playGatePasserSpot(at.add(new Vector3(0, 1.3, 0)), sounds);
+        this.score?.sting("drop", 0.45);
+        this.game.atmosphere.scare();
+        this.game.player.jolt?.(0.35);
+        this.feetFreezeTimer = 0.65;
+        this.setFeetLocked(true);
+      }
       this.met += dt;
     }
-    const distance = Vector3.Distance(this.game.player.feet, at);
-    const seen = this.met >= PASSER.stared || (distance < PASSER.shy && facing > 0.5);
-    if (!seen && !(this.met > 0 && facing < 0.4) && along > GATE_ALONG - 6 && distance > 2) return;
+    const seen = this.met >= PASSER.stared || (distance < PASSER.shy && facing > 0.45);
+    if (!seen && !(this.met > 0 && facing < 0.4) && along > GATE_ALONG - 6 && distance > 3.2)
+      return;
     if (this.met > 0) this.say("E1-F03-GONE", { yieldIfActive: true, delaySeconds: 1.4 });
     this.met = -1;
     if (facing > 0.4) {
-      // Brief cold lamp shiver as she locks eyes & smoothly melts into dark trail mist.
+      // Deep dark gong & haunting weep burst as she dissolves rapidly into forest shadow mist.
       this.scaryDissolveLights(lights);
       this.game.atmosphere.scare();
-      sounds.play("preayNeck", at.add(new Vector3(0, 1.35, 0)), 0.44, 0.9);
-      sounds.play("ghostGlide", at.add(new Vector3(0, 1.2, 0)), 0.6, 0.78);
-      this.game.player.jolt?.(0.12);
+      this.folklore?.playGatePasserVanish(at.add(new Vector3(0, 1.3, 0)), sounds);
+      this.game.player.jolt?.(0.28);
+      this.feetFreezeTimer = Math.max(this.feetFreezeTimer, 0.48);
+      this.setFeetLocked(true);
       this.passerPresence.vanish("scary");
     } else {
+      this.feetFreezeTimer = 0;
+      this.setFeetLocked(false);
       this.passerPresence.vanish("slip");
     }
   }
@@ -381,6 +422,8 @@ export class TrailGate {
     this.falling.length = 0;
     this.pushed = -1;
     this.met = -1;
+    this.feetFreezeTimer = 0;
+    this.setFeetLocked(false);
     this.remarked = false;
     this.passerPresence.hideInstant();
     for (const s of [this.snap, this.rattle, this.rustle, this.hinge, this.flame]) {

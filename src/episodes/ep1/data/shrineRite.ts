@@ -14,6 +14,7 @@ import { TRAIL_LENGTH } from "./oldForestPath";
 
 export const SHRINE_GATE_OPENED = "ep1.shrineGate.opened";
 export const SHRINE_SQUARE_SOLVED = "ep1.shrineRite.solved";
+export const SHRINE_SQUARE_ORDER = "ep1.shrineRite.order";
 export const SHRINE_PAGE_TAKEN = "ep1.shrineRite.page";
 /** The token has burned: the doors are shut again, and nothing out there will burn. */
 export const SHRINE_ANSWERED = "ep1.oldShrine.answered";
@@ -37,8 +38,60 @@ export const GATE_ALONG = 15;
 /** The candle altar, in the shrine's own frame, and which way it faces there. */
 export const ALTAR = { x: 1.62, z: 2.62, yaw: -0.5 } as const;
 
-/** The numbers as they are cut, row by row, the farthest row first: every line makes fifteen. */
+/** Default Lo Shu magic square cut into the altar board, row by row from the far side. */
 export const CANDLE_SQUARE = [2, 9, 4, 7, 5, 3, 6, 1, 8] as const;
+
+export const KHMER_DIGITS = ["០", "១", "២", "៣", "៤", "៥", "៦", "៧", "៨", "៩"] as const;
+
+/** Generates a randomized permutation of 1–9 (never the trivial ascending 1..9 order). */
+export function generateRandomCandleOrder(rand: () => number = Math.random): number[] {
+  const nums = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  for (let i = nums.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [nums[i], nums[j]] = [nums[j], nums[i]];
+  }
+  if (nums.every((n, idx) => n === idx + 1)) {
+    [nums[0], nums[8]] = [nums[8], nums[0]];
+  }
+  return nums;
+}
+
+/** Parses a persisted comma-separated permutation of 1–9, returning null if missing or invalid. */
+export function parseCandleOrder(raw: string): number[] | null {
+  if (!raw) return null;
+  const parts = raw
+    .split(",")
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 9);
+  if (parts.length !== 9) return null;
+  if (new Set(parts).size !== 9) return null;
+  return parts;
+}
+
+/** Reads the playthrough's randomized 9-candle order from flags, generating & persisting one if unset. */
+export function resolveCandleOrder(
+  flags: { get(key: string, fallback: string): string; set(key: string, value: string): void },
+  rand: () => number = Math.random,
+): number[] {
+  const existing = parseCandleOrder(flags.get(SHRINE_SQUARE_ORDER, ""));
+  if (existing) return existing;
+  const order = generateRandomCandleOrder(rand);
+  flags.set(SHRINE_SQUARE_ORDER, order.join(","));
+  return order;
+}
+
+/** Formats a 9-number square into 3 compact rows (`"a b c · d e f · g h i"` in English or Khmer). */
+export function formatCandleSquareRows(order: readonly number[], lang: "en" | "km" = "en"): string {
+  const digit = (n: number) => (lang === "km" ? (KHMER_DIGITS[n] ?? String(n)) : String(n));
+  return [0, 3, 6]
+    .map((i) =>
+      order
+        .slice(i, i + 3)
+        .map(digit)
+        .join(" "),
+    )
+    .join(" · ");
+}
 
 /**
  * What Sok left under the altar, for whoever keeps his vigil. It says what he asked for here and
@@ -66,22 +119,40 @@ export const JOURNAL_SHRINE = [
 
 export type CandleAnswer = "lit" | "solved" | "wrong";
 
-/** The nine candles: lit one after another by the number under each. */
+/** The nine candles: lit one after another by the number assigned to each cell. */
 export class CandleSquare {
   /** How many stand lit; the next one wanted is one more. */
   count = 0;
+  private nums: number[];
+
+  constructor(order: readonly number[] = CANDLE_SQUARE) {
+    this.nums = [...order];
+  }
+
+  get order(): readonly number[] {
+    return this.nums;
+  }
+
+  setOrder(order: readonly number[]): void {
+    if (order.length !== 9) return;
+    this.nums = [...order];
+  }
+
+  numberAt(candle: number): number {
+    return this.nums[candle] ?? 0;
+  }
 
   get solved(): boolean {
-    return this.count === CANDLE_SQUARE.length;
+    return this.count === this.nums.length;
   }
 
   lit(candle: number): boolean {
-    return CANDLE_SQUARE[candle] <= this.count;
+    return this.numberAt(candle) <= this.count;
   }
 
   touch(candle: number): CandleAnswer | null {
     if (this.solved || this.lit(candle)) return null;
-    if (CANDLE_SQUARE[candle] !== this.count + 1) {
+    if (this.numberAt(candle) !== this.count + 1) {
       return "wrong";
     }
     this.count++;
@@ -90,7 +161,7 @@ export class CandleSquare {
 
   /** A saved game in which it has been done. */
   finish(): void {
-    this.count = CANDLE_SQUARE.length;
+    this.count = this.nums.length;
   }
 
   /** Resets all nine candles to unlit on checkpoint retry. */

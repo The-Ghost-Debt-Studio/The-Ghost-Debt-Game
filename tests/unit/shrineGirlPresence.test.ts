@@ -54,8 +54,10 @@ describe("ShrineGirlPresence smooth appear/disappear choreography", () => {
   });
 
   it("scary vanish holds with micro head-snap, dissolves strictly monotonically with C1/C2 continuity, lingers mist, then hides", () => {
-    expect(GIRL_PRESENCE.vanishScarySeconds).toBeGreaterThanOrEqual(1.45);
-    expect(GIRL_PRESENCE.vanishSlipSeconds).toBeGreaterThanOrEqual(0.45);
+    expect(GIRL_PRESENCE.appearSeconds.standing).toBeLessThanOrEqual(0.3);
+    expect(GIRL_PRESENCE.vanishScarySeconds).toBeLessThanOrEqual(0.5);
+    expect(GIRL_PRESENCE.vanishScarySeconds).toBeGreaterThanOrEqual(0.25);
+    expect(GIRL_PRESENCE.vanishSlipSeconds).toBeGreaterThanOrEqual(0.15);
 
     const state = new ShrineGirlState("standing");
     state.appear(true);
@@ -111,10 +113,10 @@ describe("ShrineGirlPresence smooth appear/disappear choreography", () => {
     expect(sawLingerMistAfterGone).toBe(true);
     expect(maxDrift).toBeGreaterThan(0.95);
     expect(peakSnap).toBeGreaterThan(0.95);
-    // C2 continuity: per-frame steps stay silky-small across hold, fade, and mist linger boundaries.
-    expect(maxAlphaStep).toBeLessThan(0.025);
-    expect(maxMistStep).toBeLessThan(0.035);
-    expect(maxDriftStep).toBeLessThan(0.025);
+    // C2 continuity: per-frame steps stay smooth across fast hold, fade, and mist linger boundaries.
+    expect(maxAlphaStep).toBeLessThan(0.1);
+    expect(maxMistStep).toBeLessThan(0.12);
+    expect(maxDriftStep).toBeLessThan(0.1);
     expect(state.phase).toBe("hidden");
     expect(state.active).toBe(false);
   });
@@ -142,7 +144,7 @@ describe("ShrineGirlPresence smooth appear/disappear choreography", () => {
     }
 
     expect(sawMid).toBe(true);
-    expect(maxAlphaStep).toBeLessThan(0.07);
+    expect(maxAlphaStep).toBeLessThan(0.18);
     expect(state.phase).toBe("hidden");
   });
 

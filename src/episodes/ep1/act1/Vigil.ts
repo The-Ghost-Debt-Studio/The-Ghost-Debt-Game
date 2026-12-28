@@ -387,24 +387,34 @@ export class Vigil {
   private get handsFree(): boolean {
     const game = this.game;
     return (
+      !game.paused &&
       !game.cutscene &&
       !game.threatActive &&
+      !game.hiding &&
+      !game.inspecting &&
+      !game.gated.reading &&
       !(game.sketchbook?.isOpen ?? false) &&
       !game.satchel.isOpen
     );
   }
 
   private onKey(e: KeyboardEvent): void {
-    // Extinguishing a wick is the hiding action; the threat gate only prevents
-    // striking a new match or handling resources during an encounter.
     if (
       e.repeat ||
-      e.code !== "KeyF" ||
+      this.game.paused ||
       this.game.cutscene ||
       this.game.satchel.isOpen ||
       this.game.sketchbook?.isOpen
     )
       return;
+    // Explicit R key refills the lamp (matching Episodes 2 & 3; never triggered accidentally by left-click).
+    if (e.code === "KeyR") {
+      if (this.handsFree) this.pour();
+      return;
+    }
+    // Extinguishing a wick is the hiding action; the threat gate only prevents
+    // striking a new match or handling resources during an encounter.
+    if (e.code !== "KeyF") return;
     if (this.lamp.burning) {
       this.lamp.putOut();
       this.raising = false;
@@ -420,7 +430,6 @@ export class Vigil {
       this.raising = down && this.handsFree && this.lamp.burning;
       if (this.raising) this.game.hints.performed("hint.raise");
     }
-    if (e.button === 0 && down && this.handsFree) this.pour();
   }
 
   /** Total ordinary matches struck so far to light the lamp or incense. */

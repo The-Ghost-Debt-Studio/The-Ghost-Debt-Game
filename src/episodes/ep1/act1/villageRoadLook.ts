@@ -72,7 +72,9 @@ export function cullVillageRoad(meshes: readonly AbstractMesh[]): number {
       !(mesh instanceof Mesh) ||
       mesh.hasLODLevels ||
       mesh.skeleton ||
-      mesh.getTotalVertices() === 0
+      mesh.getTotalVertices() === 0 ||
+      mesh.name.startsWith("forest_border_far_") ||
+      mesh.name.startsWith("shop_forest_")
     )
       continue;
     mesh.computeWorldMatrix(true);

@@ -28,7 +28,7 @@ export const ESCAPE_HALL_SPAWN = new Vector3(0, HOUSE_FLOOR, -20.6);
 
 /** True when Sora reaches the blessed firelight of the funeral altar under the front block. */
 export function inEscapeSanctuary(feet: { x: number; y: number; z: number }): boolean {
-  return feet.y < 1.25 && Math.abs(feet.x) < 4.6 && feet.z > -19.2 && feet.z < -11.0;
+  return feet.y < 1.25 && Math.abs(feet.x) < 5.2 && feet.z > -19.8 && feet.z < -10.5;
 }
 
 /** True when Sora steps out of Sok's study carrying the bronze token, launching the chase. */
@@ -48,7 +48,7 @@ export const ESCAPE_RISE = 0.9;
 const EASE = { step: 0.06, least: 0.8 } as const;
 export const ESCAPE_CATCH_DISTANCE = 1.05;
 /** How long the escape pursuer listens right outside the wardrobe slats (s; Sora holds breath up to 6.5 s). */
-export const ESCAPE_INSPECT_SECONDS = 3.4;
+export const ESCAPE_INSPECT_SECONDS = 2.7;
 /** How long she retreats away from the wardrobe after Sora holds her breath quietly (s). */
 export const ESCAPE_RETREAT_SECONDS = 5.0;
 /** Brief head-start grace left on retreat once Sora bursts out of the wardrobe (s). */

@@ -6,7 +6,6 @@ import { SLOTS } from "../data/betel";
 import { CHANTHOU_FLAGS, chanthouStoryThreads } from "../data/chanthouPuzzle";
 import { clueFlag } from "../data/chanthouClues";
 import { WARD_STATIONS, solvedWardCount, type WardStationId } from "../data/villagePuzzles";
-import { OLD_SHRINE_OPENED } from "../data/oldShrine";
 import { SHRINE_GATE_OPENED, SHRINE_PAGE_TAKEN, SHRINE_SQUARE_SOLVED } from "../data/shrineRite";
 
 export interface VillageUpkeepSnapshot {
@@ -183,7 +182,6 @@ export function villageObjectives(
       return withUpkeep([
         { text: t("objective.ep1.forestShrine") },
         { text: t("objective.ep1.forestGate"), sub: true, done: yes(SHRINE_GATE_OPENED) },
-        { text: t("objective.ep1.forestDoors"), sub: true, done: yes(OLD_SHRINE_OPENED) },
         { text: t("objective.ep1.forestCandles"), sub: true, done: yes(SHRINE_SQUARE_SOLVED) },
         { text: t("objective.ep1.forestPage"), sub: true, done: false },
         { text: t("objective.ep1.ritualPlace"), sub: true, done: false },

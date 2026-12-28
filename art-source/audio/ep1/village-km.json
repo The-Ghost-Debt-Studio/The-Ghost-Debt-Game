@@ -1455,14 +1455,9 @@
       "seed": 3201,
       "segments": [
         {
-          "en": "Why did your family kill me…",
-          "km": "ហេតុអីគ្រួសារឯងសម្លាប់ខ្ញុំ…",
-          "tts": "ហេតុអីគ្រួសារឯងសម្លាប់ខ្ញុំ"
-        },
-        {
-          "en": "why?",
-          "km": "ហេតុអី…",
-          "tts": "ហេតុអី?"
+          "en": "Why did your family kill me — why…",
+          "km": "ហេតុអីគ្រួសារឯងសម្លាប់យើង — ហេតុអី…",
+          "tts": "ហេតុអីគ្រួសារឯងសម្លាប់យើង? ហេតុអី?"
         }
       ],
       "style": "haunting trembling ghostly whisper full of grief",

@@ -116,6 +116,10 @@ class SkyShelter extends MaterialPluginBase {
   }
 }
 
+/** Ghost & apparition materials are lit by their own horror key/moonlight and must never be blacked out indoors. */
+const GHOST_MATERIAL =
+  /(white_ghost|preay|walker_|roamer_|escape_pursuer|village_white_ghost|vigil_ghost|vigil_incense|chp_chanthou|shrine_girl|krasue|neak_ta)/i;
+
 /** Gives every PBR material in `materials` the shelter of `boxes` (once each). Returns how many. */
 export function applySkyShelter(
   materials: readonly Material[],
@@ -126,7 +130,11 @@ export function applySkyShelter(
   const wgsl = definitions(boxes, true);
   let n = 0;
   for (const material of materials) {
-    if (!(material instanceof PBRMaterial) || material.pluginManager?.getPlugin("SkyShelter"))
+    if (
+      !(material instanceof PBRMaterial) ||
+      GHOST_MATERIAL.test(material.name) ||
+      material.pluginManager?.getPlugin("SkyShelter")
+    )
       continue;
     new SkyShelter(material, glsl, wgsl);
     n++;

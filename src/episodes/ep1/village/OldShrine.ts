@@ -13,22 +13,26 @@ import { gutter } from "@/shared/motion/flicker";
 import type { VillageLights } from "../act1/VillageLights";
 import type { VillageAudio } from "../audio/VillageAudio";
 import { cordSnap } from "../audio/forestSounds";
+import { ShrineFolkloreAudio } from "../audio/shrineFolkloreAudio";
 import { OLD_SHRINE } from "../data/oldForest";
-import { trailNear } from "../data/oldForestPath";
+import { CLEARING, trailNear } from "../data/oldForestPath";
 import {
+  BEHIND_BACK_DISTANCE,
+  computeBehindBackSpot,
   EXTRA,
   OLD_SHRINE_LAMP,
   OLD_SHRINE_OPENED,
-  SHRINE_SCARE,
   ShrineScare,
+  stepWatcherHeadAngle,
   TokenProcession,
+  watcherHeadTargetYaw,
   type ProcessionCue,
   type ShrineCue,
   type ShrineStage,
 } from "../data/oldShrine";
 import { buildOldShrine, type OldShrineModel, type ShrineAssets } from "./OldShrineModel";
 import { ShrineGirlPresence } from "./ShrineGirlPresence";
-import { ALTAR, SHRINE_ANSWERED } from "../data/shrineRite";
+import { ALTAR, SHRINE_ANSWERED, SHRINE_SQUARE_SOLVED } from "../data/shrineRite";
 import { ShrineRite } from "./ShrineRite";
 import { touchable } from "./ShrineRiteModel";
 import type { ShrineWoods } from "./shrineStrings";
@@ -88,10 +92,26 @@ export class OldShrine {
   private readonly chamber: Vector3;
   private readonly doorway: Vector3;
   private readonly extra: Vector3;
+  private readonly defaultExtra: Vector3;
+  private readonly defaultStandingPos: Vector3;
+  private readonly defaultStandingYaw: number;
   private readonly seatedPresence: ShrineGirlPresence;
   private readonly standingPresence: ShrineGirlPresence;
+  private readonly folklore = new ShrineFolkloreAudio();
   private readonly groundAt: (x: number, z: number) => number;
   private savedPasserPos: Vector3 | null = null;
+  private doorRattlePending = false;
+  /** Dread movement lock preventing Sora from walking or sprinting up to the shrine apparition. */
+  private feetLocked = false;
+  private feetFreezeTimer = 0;
+  private standingLockActive = false;
+  private standingLockFailsafe = 0;
+  /** Unison scarecrow head-turn haunt state: once awakened, all 6 straw heads rotate directly onto Sora. */
+  private watchersAwake = false;
+  private watchersHauntClock = -1;
+  private readonly watcherBurstPlayed = new Set<number>();
+  private readonly watcherLastSoundAt: number[] = [];
+  private lastAnyWatcherSoundAt = -Infinity;
   private snap: StaticSound | null = null;
   private time = 0;
   /** 0 shut, 1 open. */
@@ -143,6 +163,9 @@ export class OldShrine {
     this.chamber = world(new Vector3(0, 1.25, -0.1));
     this.doorway = world(new Vector3(0, 1.3, 0.4));
     this.extra = world(new Vector3(EXTRA.x, 1.2, EXTRA.z));
+    this.defaultExtra = this.extra.clone();
+    this.defaultStandingPos = this.model.standing.root.position.clone();
+    this.defaultStandingYaw = this.model.standing.root.rotation.y;
     this.candlelit = floor ? [...meshes, floor] : meshes;
 
     const node = new TransformNode(OLD_SHRINE_LAMP, scene);
@@ -155,7 +178,7 @@ export class OldShrine {
       node,
     };
 
-    this.gate = new TrailGate(game, this.model, groundAt, save, remember, say);
+    this.gate = new TrailGate(game, this.model, groundAt, save, remember, say, this.folklore);
     this.seatedPresence = new ShrineGirlPresence(scene, this.model.seated, "seated");
     this.standingPresence = new ShrineGirlPresence(scene, this.model.standing, "standing");
     this.rite = new ShrineRite(
@@ -182,9 +205,18 @@ export class OldShrine {
     game.bus.on("interact:use", ({ id }) => {
       if (id !== "interact_shrine_doors" || this.scare.opened || this.answered) return;
       if (game.cutscene || game.threatActive || game.hiding || game.inspecting) return;
+      if (!this.rite.square.solved && !game.flags.get(OLD_SHRINE_OPENED, false)) {
+        this.doorRattlePending = true;
+        game.hints.show("note.shrineDoorsClosed", 5);
+        return;
+      }
       this.awaken();
     });
-    game.scene.onDisposeObservable.addOnce(() => this.clearSlamTimers());
+    game.scene.onDisposeObservable.addOnce(() => {
+      this.clearSlamTimers();
+      this.folklore.stopAll();
+      this.setFeetLocked(false);
+    });
 
     // The platform with its steps and the clay rows, the house on it, the roots' feet and the
     // straw people's stakes: nothing to be caught on.
@@ -285,7 +317,11 @@ export class OldShrine {
   async makeSounds(): Promise<void> {
     const audio = this.game.audio;
     if (!audio) return;
-    await Promise.all([this.gate.makeSounds(), this.rite.makeSounds()]);
+    await Promise.all([
+      this.gate.makeSounds(),
+      this.rite.makeSounds(),
+      this.folklore.load(audio, this.doorway),
+    ]);
     const rate = audio.context.sampleRate;
     this.snap = await audio.spatialSound(
       "old_shrine_cotton",
@@ -309,10 +345,17 @@ export class OldShrine {
     if (
       !this.answered &&
       scare.stage !== "spent" &&
-      (game.flags.get(OLD_SHRINE_OPENED, false) || ritualOpen) &&
+      scare.stage !== "parting" &&
+      (game.flags.get(OLD_SHRINE_OPENED, false) ||
+        game.flags.get(SHRINE_SQUARE_SOLVED, false) ||
+        ritualOpen) &&
       !scare.opened
     )
       this.standOpen();
+    if (this.doorRattlePending) {
+      this.doorRattlePending = false;
+      sounds.play("woodCreak", this.doorway, 0.34, 0.92);
+    }
     const near = distance < 60;
     if (near !== this.shown) {
       this.shown = near;
@@ -322,9 +365,10 @@ export class OldShrine {
     if (near) {
       this.time += dt;
       this.move(dt, distance, lights, sounds, blocked);
-      this.animate(dt, sounds);
+      this.animate(dt);
       this.rite.update(dt, this.time, sounds);
     }
+    this.updateFeetLock(dt, blocked);
     this.stepProcession(dt, distance, lights, sounds, blocked);
     this.gate.update(dt, lights, sounds, blocked || this.scare.active);
     const burning = near || this.answered ? this.burning(0.5) : 1;
@@ -457,6 +501,20 @@ export class OldShrine {
     this.onAltar = false;
     this.model.light.position.copyFrom(this.glowAt);
     this.snap?.stop();
+    this.folklore.stopAll();
+    this.doorRattlePending = false;
+    this.feetFreezeTimer = 0;
+    this.standingLockActive = false;
+    this.standingLockFailsafe = 0;
+    this.setFeetLocked(false);
+    this.watchersAwake = false;
+    this.watchersHauntClock = -1;
+    this.watcherBurstPlayed.clear();
+    this.watcherLastSoundAt.length = 0;
+    this.lastAnyWatcherSoundAt = -Infinity;
+    this.extra.copyFrom(this.defaultExtra);
+    this.model.standing.root.position.copyFrom(this.defaultStandingPos);
+    this.model.standing.root.rotation.y = this.defaultStandingYaw;
     this.procession.reset();
     this.processionRustled.clear();
     this.seatedPresence.hideInstant();
@@ -467,7 +525,7 @@ export class OldShrine {
     }
     if (flags.get(SHRINE_ANSWERED, false)) {
       this.fallSilent();
-    } else if (flags.get(OLD_SHRINE_OPENED, false)) {
+    } else if (flags.get(OLD_SHRINE_OPENED, false) || flags.get(SHRINE_SQUARE_SOLVED, false)) {
       this.standOpen();
     } else {
       this.scare.reset();
@@ -486,6 +544,14 @@ export class OldShrine {
   /** Shut, dark, and nobody in there. */
   private fallSilent(animateSlam = false): void {
     this.answered = true;
+    this.folklore.stopAll();
+    this.feetFreezeTimer = 0;
+    this.standingLockActive = false;
+    this.standingLockFailsafe = 0;
+    this.setFeetLocked(false);
+    this.watchersAwake = false;
+    this.watchersHauntClock = -1;
+    this.watcherBurstPlayed.clear();
     this.scare.spend();
     this.procession.reset();
     this.processionRustled.clear();
@@ -556,7 +622,7 @@ export class OldShrine {
       clearingDistance,
     });
     for (const cue of cues) this.playProcessionCue(cue, feet, lights, sounds);
-    if (active && this.procession.ringAwake && clearingDistance < 14) {
+    if (active && this.procession.ringAwake && clearingDistance < 14 && !this.watchersAwake) {
       this.watchProcession(dt, feet);
     }
   }
@@ -643,16 +709,24 @@ export class OldShrine {
     blocked: boolean,
   ): void {
     const { feet, speed } = this.game.player;
-    if (!blocked && this.scare.watched) this.watch();
+    if (!blocked && this.watchersAwake && distance < 16) {
+      this.updateWatchersHaunt(dt, feet);
+    }
+    const doorsLocked = !this.rite.square.solved && !this.game.flags.get(OLD_SHRINE_OPENED, false);
     const sense = {
       distance,
       facing: this.facing(this.doorway),
-      extra: {
-        distance: Math.hypot(this.extra.x - feet.x, this.extra.z - feet.z),
-        facing: this.facing(this.extra),
-      },
+      // Before `rise`, her next standing spot will be placed right behind Sora's back (unseen).
+      extra:
+        this.scare.stage === "seated"
+          ? { distance: BEHIND_BACK_DISTANCE, facing: -1 }
+          : {
+              distance: Math.hypot(this.extra.x - feet.x, this.extra.z - feet.z),
+              facing: this.facing(this.extra),
+            },
       speed,
       blocked,
+      doorsLocked,
     };
     for (const cue of this.scare.update(dt, sense)) this.cue(cue, lights, sounds);
   }
@@ -664,20 +738,98 @@ export class OldShrine {
     return (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / Math.max(0.2, Math.hypot(dx, dz));
   }
 
-  /** The heads come round to Sora, each while nobody sees it move. */
-  private watch(): void {
-    const { feet } = this.game.player;
-    let turned = false;
-    for (const { root, head } of this.model.watchers) {
-      if (this.facing(root.position) > SHRINE_SCARE.unseen) continue;
-      const to = Math.atan2(feet.x - root.position.x, feet.z - root.position.z) - root.rotation.y;
-      const round = Math.atan2(Math.sin(to), Math.cos(to));
-      const target = round - Math.sign(round) * Math.min(SHORT, Math.abs(round));
-      if (Math.abs(target - head.rotation.y) < 0.05) continue;
-      head.rotation.y = target;
-      turned = true;
+  /**
+   * Triggers the unison scarecrow head-turn haunt: all 6 straw watchers around the clearing
+   * crank their heads directly onto Sora in a creepy staggered wave with dry straw & bamboo-neck
+   * creaking sounds, then continue tracking her every step around the ring.
+   */
+  private awakenWatchers(): void {
+    if (this.watchersAwake) return;
+    this.watchersAwake = true;
+    this.watchersHauntClock = 0;
+    this.watcherBurstPlayed.clear();
+    this.watcherLastSoundAt.length = this.model.watchers.length;
+    this.watcherLastSoundAt.fill(-Infinity);
+    this.model.strings.gust();
+  }
+
+  /** Smoothly rotates all 6 straw watchers' heads to stare dead at Sora with spatialized neck-twist sounds. */
+  private updateWatchersHaunt(dt: number, feet: Vector3): void {
+    const inWave = this.watchersHauntClock >= 0 && this.watchersHauntClock < 1.85;
+    if (this.watchersHauntClock >= 0) this.watchersHauntClock += dt;
+    let moved = false;
+    for (const [idx, { root, head }] of this.model.watchers.entries()) {
+      const stagger = 0.22 + idx * 0.095;
+      if (inWave && this.watchersHauntClock < stagger) continue;
+
+      const targetYaw = watcherHeadTargetYaw(root.position, root.rotation.y, feet);
+      const speed = inWave ? 3.8 : 1.75;
+      const stepped = stepWatcherHeadAngle(head.rotation.y, targetYaw, dt * speed);
+      if (stepped.turned > 0.002) {
+        head.rotation.y = stepped.yaw;
+        moved = true;
+      }
+
+      // Unnatural crooked straw-neck tilt as each scarecrow locks eyes on Sora.
+      const tiltTarget = (idx % 2 === 0 ? 1 : -1) * 0.115;
+      const tiltDiff = tiltTarget - head.rotation.z;
+      if (Math.abs(tiltDiff) > 0.003) {
+        head.rotation.z +=
+          Math.sign(tiltDiff) * Math.min(Math.abs(tiltDiff), dt * (inWave ? 0.9 : 0.35));
+        moved = true;
+      }
+
+      const neckPos = root.position.add(new Vector3(0, 1.48, 0));
+      if (inWave && !this.watcherBurstPlayed.has(idx) && stepped.turned > 0.005) {
+        this.watcherBurstPlayed.add(idx);
+        // Play distinct 3D HRTF straw/bamboo-neck creaks across the ring without clipping all 6 at once.
+        if (idx % 2 === 0 || idx === 1) {
+          this.folklore.playScarecrowTurn(neckPos, 0.9 - idx * 0.04, 0.88 + (idx % 3) * 0.09);
+        } else {
+          this.gate.playStrawRustle(neckPos, 0.65);
+        }
+        this.watcherLastSoundAt[idx] = this.time;
+        this.lastAnyWatcherSoundAt = this.time;
+      } else if (
+        !inWave &&
+        stepped.turned > dt * 0.55 &&
+        this.time - (this.watcherLastSoundAt[idx] ?? -Infinity) > 2.6 &&
+        this.time - this.lastAnyWatcherSoundAt > 0.85
+      ) {
+        const dist = Math.hypot(feet.x - root.position.x, feet.z - root.position.z);
+        if (dist < 10.5) {
+          this.folklore.playScarecrowTurn(neckPos, 0.58, 0.9 + (idx % 3) * 0.08);
+          this.watcherLastSoundAt[idx] = this.time;
+          this.lastAnyWatcherSoundAt = this.time;
+        }
+      }
     }
-    if (turned && this.dying < 0) this.model.redrawShadows();
+    if (moved && this.dying < 0) this.model.redrawShadows();
+  }
+
+  /** Locks/unlocks Sora's walking & sprinting without ever stomping cutscene or modal locks. */
+  private setFeetLocked(locked: boolean): void {
+    if (this.feetLocked === locked) return;
+    this.feetLocked = locked;
+    if (locked) {
+      this.game.gated.holdStill = true;
+    } else if (!this.game.cutscene && !this.game.hiding && !this.game.inspecting) {
+      this.game.gated.holdStill = false;
+    }
+  }
+
+  /** Releases dread movement lock as soon as the fast apparition vanish completes (or failsafe expires). */
+  private updateFeetLock(dt: number, blocked: boolean): void {
+    if (this.feetFreezeTimer > 0) this.feetFreezeTimer = Math.max(0, this.feetFreezeTimer - dt);
+    if (this.standingLockActive) {
+      this.standingLockFailsafe = Math.max(0, this.standingLockFailsafe - dt);
+      if (blocked || !this.standingPresence.bodyVisible || this.standingLockFailsafe <= 0) {
+        this.standingLockActive = false;
+        this.standingLockFailsafe = 0;
+      }
+    }
+    const wantLock = !blocked && (this.feetFreezeTimer > 0 || this.standingLockActive);
+    this.setFeetLocked(wantLock);
   }
 
   private cue(cue: ShrineCue, lights: VillageLights, sounds: VillageAudio): void {
@@ -708,41 +860,64 @@ export class OldShrine {
         sounds.play("doorCreak", this.doorway, 0.85, 0.72);
         break;
       case "lampOut":
-        // Behind their back: she smoothly condenses inside the dark doorway, head bowed low,
+        // Behind their back: she swiftly condenses inside the dark doorway, head bowed low,
         // and every clay votive has silently turned toward Sora.
         this.seatedPresence.appear();
         model.faceVotives(this.game.player.feet);
         this.game.flags.set(OLD_SHRINE_OPENED, true);
         break;
       case "breath":
-        sounds.triggerVacuum(1.9, 0.03);
-        this.score?.sting("drop", 0.65);
-        sounds.play("preayNeck", this.chamber, 0.36, 0.84);
+        // Haunting Khmer folklore reveal when Sora spots her seated inside the dark shrine.
+        this.folklore.playSeatedReveal(this.chamber, sounds);
+        this.score?.sting("drop", 0.56);
+        this.game.atmosphere.scare();
+        this.game.player.jolt?.(0.32);
+        this.feetFreezeTimer = Math.max(this.feetFreezeTimer, 0.55);
+        this.setFeetLocked(true);
         break;
-      case "rise":
+      case "rise": {
         this.seatedPresence.vanish("slip");
         model.letGo();
+        const { feet, yaw } = this.game.player;
+        const spot = computeBehindBackSpot(feet, yaw, OLD_SHRINE, ALTAR, CLEARING);
+        const groundY = this.groundAt(spot.x, spot.z);
+        model.standing.root.position.set(spot.x, groundY, spot.z);
+        model.standing.root.rotation.y = Math.atan2(feet.x - spot.x, feet.z - spot.z);
+        model.standing.root.computeWorldMatrix(true);
+        this.extra.set(spot.x, groundY + 1.2, spot.z);
         this.standingPresence.appear();
+        // Icy close breath & hollow tro sigh right behind Sora's neck draws her to spin around.
+        this.folklore.playBehindManifest(this.extra, sounds);
         break;
+      }
       case "meet":
-        this.score?.sting("shock", 0.58);
+        // Piercing Khmer weep, hollow tro/khloy sighs & dark gong + unison scarecrow head-turn
+        // haunt + dread feet-lock so Sora cannot walk or sprint up to her before the fast dissolve.
+        this.folklore.playBehindMeet(this.extra, sounds);
+        this.awakenWatchers();
+        this.score?.sting("drop", 0.62);
         this.game.atmosphere.scare();
-        sounds.triggerVacuum(2.4, 0.04);
-        sounds.play("ghostGlide", this.extra, 0.38, 0.78);
+        this.game.player.jolt?.(0.55);
+        this.standingLockActive = true;
+        this.standingLockFailsafe = 1.45;
+        this.setFeetLocked(true);
         break;
       case "vanish":
-        // Brief cold lamp shiver as she locks eyes & smoothly melts away into dark forest mist.
+        // Deep dark gong sub-drop, cold ghostly exhale & lantern dip as she dissolves fast.
         this.gate.scaryDissolveLights(lights);
         this.game.atmosphere.scare();
-        sounds.play("preayNeck", this.extra, 0.48, 0.92);
-        sounds.play("ghostGlide", this.extra, 0.66, 0.76);
-        this.game.player.jolt?.(0.14);
+        this.folklore.playVanish(this.extra, sounds);
+        this.awakenWatchers();
+        this.game.player.jolt?.(0.34);
         this.standingPresence.vanish("scary");
         break;
       case "slip":
         this.seatedPresence.vanish("slip");
         model.letGo();
         this.standingPresence.vanish("slip");
+        this.awakenWatchers();
+        this.standingLockActive = false;
+        this.standingLockFailsafe = 0;
         break;
       case "step":
         this.footfall(sounds, 2.5, 0.5);
@@ -767,17 +942,17 @@ export class OldShrine {
     for (const mesh of this.model.parted) mesh.setEnabled(true);
   }
 
-  private animate(dt: number, sounds: VillageAudio): void {
+  private animate(dt: number): void {
     const eye = this.game.camera.globalPosition;
     const seatedLooked = this.scare.stage === "seated" && this.facing(this.doorway) > 0.72;
     const standingLooked = this.scare.stage === "standing" && this.facing(this.extra) > 0.72;
     const seatedCue = this.seatedPresence.update(dt, this.time, eye, seatedLooked);
     if (seatedCue.shouldPlayCockCue) {
-      sounds.play("preayNeck", this.chamber, 0.26, 0.8);
+      this.folklore.playTurnWhisper(this.chamber, 0.44);
     }
     const standingCue = this.standingPresence.update(dt, this.time, eye, standingLooked);
     if (standingCue.shouldPlayTurnCue) {
-      sounds.play("preayNeck", this.extra.add(new Vector3(0, 0.2, 0)), 0.54, 0.84);
+      this.folklore.playTurnWhisper(this.extra.add(new Vector3(0, 0.2, 0)), 0.58);
     }
 
     this.model.strings.sway(dt, STILL[this.scare.stage] ?? 0.55);

@@ -11,8 +11,8 @@ import { addStaticBox } from "@/core/physics";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { LETTERS } from "../data/letters";
 import {
-  CANDLE_SQUARE,
   CandleSquare,
+  resolveCandleOrder,
   SHRINE_PAGE_TAKEN,
   SHRINE_SQUARE_SOLVED,
 } from "../data/shrineRite";
@@ -83,6 +83,7 @@ export class ShrineRite {
     box.isPickable = false;
     box.computeWorldMatrix(true);
     if (game.scene.getPhysicsEngine()) addStaticBox(box, "teak");
+    this.syncOrder();
     this.offer();
     for (const mesh of [...tin, ...page]) mesh.setEnabled(false);
     game.bus.on("interact:use", ({ id }) => this.use(id));
@@ -116,6 +117,13 @@ export class ShrineRite {
     ]);
   }
 
+  /** Resolves the playthrough's randomized 9-candle order and syncs the 3D altar board numerals. */
+  private syncOrder(): void {
+    const order = resolveCandleOrder(this.game.flags);
+    this.square.setOrder(order);
+    this.model.rite.setBoardNumbers?.(order);
+  }
+
   /**
    * The candles can be reached for until all nine burn. One that is lit stays among them: with it
    * gone, the hand would be on its neighbour, and E pressed twice would put them all out.
@@ -124,8 +132,24 @@ export class ShrineRite {
     const { interaction } = this.game;
     this.model.rite.candles.forEach((meshes, i) => {
       const id = `interact_shrine_candle_${i}`;
-      if (this.square.solved) interaction.remove(id);
-      else interaction.add(id, touchable(meshes));
+      const cell = this.model.rite.candleCells?.[i];
+      if (this.square.solved) {
+        interaction.remove(id);
+        if (cell) {
+          cell.glowMat.alpha = 0;
+          cell.glowPad.setEnabled(false);
+        }
+      } else if (cell) {
+        const candleMeshes = touchable(meshes);
+        interaction.add(
+          id,
+          [cell.hitBox, cell.boxFrame, ...candleMeshes],
+          [cell.boxFrame, ...candleMeshes],
+          1.0,
+        );
+      } else {
+        interaction.add(id, touchable(meshes));
+      }
     });
   }
 
@@ -171,6 +195,24 @@ export class ShrineRite {
     if (moving) {
       this.model.altarBurn(time, (i) => this.high[i], this.game.camera.globalPosition);
     }
+    // Smoothly illuminate the hovered cell's square box shadow so the player always knows exactly
+    // which of the 9 candle boxes is targeted.
+    const focused = this.handsFree && !this.square.solved ? this.game.interaction.focus : null;
+    const cells = this.model.rite.candleCells ?? [];
+    for (let i = 0; i < cells.length; i++) {
+      const cell = cells[i];
+      const active = focused === `interact_shrine_candle_${i}`;
+      const goal = active ? 0.24 : 0;
+      const cur = cell.glowMat.alpha;
+      const next = cur + (goal - cur) * Math.min(1, dt * 14);
+      if (next > 0.004) {
+        cell.glowMat.alpha = next;
+        if (!cell.glowPad.isEnabled()) cell.glowPad.setEnabled(true);
+      } else if (cur > 0 || cell.glowPad.isEnabled()) {
+        cell.glowMat.alpha = 0;
+        cell.glowPad.setEnabled(false);
+      }
+    }
     if (this.solved >= 0 && this.solved < 4) this.unveil(dt, sounds);
   }
 
@@ -196,12 +238,13 @@ export class ShrineRite {
     const candle = /^interact_shrine_candle_(\d)$/.exec(id);
     if (!candle || this.square.solved) return;
     const i = Number(candle[1]);
-    const num = CANDLE_SQUARE[i];
+    const num = this.square.numberAt(i);
     const next = this.square.count + 1;
     const lit = this.square.count;
+    // Never spoil an unlit candle's hidden number on hover: players read the randomized 3×3 square
+    // from the gate cloth / notebook (Q) and the carved altar board to deduce which box comes next.
     if (this.square.lit(i)) hints.show("hint.shrineCandleDone", 2.5, { num, next, lit });
-    else if (num === next) hints.show("hint.shrineCandleNext", 3, { num, lit });
-    else hints.show("hint.shrineCandle", 3, { num, next, lit });
+    else hints.show("hint.shrineCandle", 3, { next, lit });
   }
 
   private use(id: string): void {
@@ -211,11 +254,10 @@ export class ShrineRite {
     if (!candle || this.square.solved) return;
     const { hints, inventory, flags, hands } = this.game;
     if (this.voice.dead()) return hints.show("note.shrineCandlesDead", 5);
-    if (!this.voice.listening()) this.voice.awaken();
     const i = Number(candle[1]);
     if (this.square.lit(i)) {
       return hints.show("hint.shrineCandleDone", 2.5, {
-        num: CANDLE_SQUARE[i],
+        num: this.square.numberAt(i),
         next: this.square.count + 1,
         lit: this.square.count,
       });
@@ -239,7 +281,6 @@ export class ShrineRite {
       this.high[candle] = Math.max(this.high[candle], 0.45);
       this.voice.breathe();
       this.game.hints.show("note.shrineCandlesOut", 4, {
-        num: CANDLE_SQUARE[candle],
         next: this.square.count + 1,
       });
       void this.save();
@@ -250,7 +291,7 @@ export class ShrineRite {
       this.blown = -1;
       if (answer === "lit") {
         this.game.hints.show("hint.shrineCandleDone", 2.5, {
-          num: CANDLE_SQUARE[candle],
+          num: this.square.numberAt(candle),
           next: this.square.count + 1,
           lit: this.square.count,
         });
@@ -260,6 +301,7 @@ export class ShrineRite {
       this.solved = 0;
       this.offer();
       this.game.flags.set(SHRINE_SQUARE_SOLVED, true);
+      if (!this.voice.listening()) this.voice.awaken();
       void this.save();
     }
   }
@@ -337,6 +379,7 @@ export class ShrineRite {
     this.high.fill(0);
     const { cloth, fallen, tin, page } = this.model.rite;
     this.game.interaction.remove("interact_shrine_page");
+    this.syncOrder();
     if (this.game.flags.get(SHRINE_SQUARE_SOLVED, false)) {
       this.square.finish();
       this.offer();
@@ -357,6 +400,7 @@ export class ShrineRite {
 
   private restore(): void {
     this.restored = true;
+    this.syncOrder();
     if (!this.game.flags.get(SHRINE_SQUARE_SOLVED, false)) return;
     this.square.finish();
     this.offer();

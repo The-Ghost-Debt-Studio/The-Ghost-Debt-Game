@@ -209,7 +209,7 @@ export class RoamerBrain {
             this.target = new Vector3(spot.front.x, this.arena.floor, spot.front.z);
             if (distToDoor < 0.65) {
               this.inspecting = true;
-              this.inspectTimer = 3.2;
+              this.inspectTimer = 2.5;
               this.points = [];
               this.repath = 0;
               continue;

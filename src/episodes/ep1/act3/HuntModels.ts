@@ -421,6 +421,9 @@ export class HuntModels {
     const feet = at.y < 0.5 ? new Vector3(at.x, this.groundAt(at.x, at.z), at.z) : at;
     this.roamer.position.copyFrom(feet);
     this.roamer.rotation.y = 0;
+    const dLen = Math.hypot(direction.x, direction.z);
+    const fx = dLen > 1e-4 ? direction.x / dLen : 0;
+    const fz = dLen > 1e-4 ? direction.z / dLen : 1;
     if (chasing) {
       this.form.setHorror({
         neckTilt: surging ? -0.26 : -0.16,
@@ -428,20 +431,50 @@ export class HuntModels {
         twitch: surging ? 0.42 : 0.16,
       });
       if (eye) this.form.watch(eye);
-      this.chaseLight.position.set(
-        feet.x + direction.x * 1.15,
-        feet.y + 1.55,
-        feet.z + direction.z * 1.15,
-      );
-      const goal = visibility * (surging ? 2.6 : 1.2) * (0.75 + 0.25 * gutter(seconds, 5));
+      this.chaseLight.position.set(feet.x + fx * 1.15, feet.y + 1.55, feet.z + fz * 1.15);
+      const goal = visibility * (surging ? 2.6 : 1.5) * (0.75 + 0.25 * gutter(seconds, 5));
       this.chaseLight.intensity += (goal - this.chaseLight.intensity) * (1 - Math.exp(-7 * dt));
     } else {
+      // Keep a subtle eerie moonlight silhouette light while patrolling/investigating under the
+      // stilt house so she remains physically visible even with Sora's lamp extinguished.
       this.form.setHorror({ neckTilt: 0, hunch: 0.04, twitch: 0 });
       this.form.watch(null);
-      this.chaseLight.intensity *= Math.exp(-4 * dt);
+      this.chaseLight.position.set(feet.x + fx * 0.85, feet.y + 1.55, feet.z + fz * 0.85);
+      const patrolGoal = visibility * 0.82;
+      this.chaseLight.intensity +=
+        (patrolGoal - this.chaseLight.intensity) * (1 - Math.exp(-5 * dt));
     }
     this.form.follow(dt, feet, direction, false);
     this.setPresence(visibility);
+  }
+
+  /** Pre-warms both solid and fading dissolve pipelines during scene warmup without leaving stale state. */
+  prepareWarm(): () => void {
+    const pos = this.roamer.position.clone();
+    const rot = this.roamer.rotation.clone();
+    const wasEnabled = this.roamer.isEnabled();
+    this.roamer.position.set(2.6, this.groundAt(2.6, -26.5), -26.5);
+    this.roamer.rotation.set(0, 0, 0);
+    this.roamer.setEnabled(true);
+    this.form.place(Vector3.Zero(), 0);
+    this.form.setWarmMode("solid");
+    let frame = 0;
+    const obs = this.scene.onBeforeRenderObservable.add(() => {
+      this.form.setWarmMode(Math.floor(frame++ / 3) % 2 ? "solid" : "fading");
+    });
+    return () => {
+      this.scene.onBeforeRenderObservable.remove(obs);
+      this.roamer.position.copyFrom(pos);
+      this.roamer.rotation.copyFrom(rot);
+      if (wasEnabled) {
+        this.form.setWarmMode("solid");
+        this.roamer.setEnabled(true);
+      } else {
+        this.form.setWarmMode("hidden");
+        this.roamer.setEnabled(false);
+        this.chaseLight.intensity = 0;
+      }
+    };
   }
 
   /** She has Sora (entities/seize.ts), until `unlight`. */
@@ -600,6 +633,8 @@ export class HuntModels {
     this.chaseLight.specular.set(0.5, 0.58, 0.72);
     this.chaseLight.range = 6.5;
     this.chaseLight.intensity = 0;
+    this.chaseLight.renderPriority = 10;
+    this.chaseLight.shadowEnabled = false;
     this.chaseLight.includedOnlyMeshes = this.form.figure.meshes;
   }
 

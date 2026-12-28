@@ -344,20 +344,11 @@ export class ChanthouPuzzle {
   private yaymeyWindowSeenAt = -1;
   private yaymeyWindowKnockNext = 0;
 
-  // 5. Attic dressmaker's form + turning collar/tag + Rafter Stalker freeze obstacle
+  // 5. Attic dressmaker's form & keepsakes (hairpin + camphor trunk comb)
   private atticDummyNode: TransformNode | null = null;
   private atticHairpinNode: TransformNode | null = null;
   private atticCombNode: TransformNode | null = null;
   private atticCombMeshes: AbstractMesh[] = [];
-  private atticDummyTurned = false;
-  private atticHauntArmed = false;
-  private atticHauntWait = 0;
-  private atticHauntActive = false;
-  private atticHauntProgress = 0;
-  private atticStepTimer = 0;
-  private atticExposedAccum = 0;
-  private atticPausedListen = false;
-  private atticLastPlayerPos = new Vector3();
 
   // 6. Brick Well Curb Memorial + deep shaft splashes + Silent Appeasement Apparition
   private wellSolvedGroup: TransformNode | null = null;
@@ -375,7 +366,7 @@ export class ChanthouPuzzle {
 
   constructor(
     private readonly game: Game,
-    private readonly vigil: Vigil,
+    _vigil: Vigil,
     private readonly groundAt: (x: number, z: number) => number,
     private readonly saveProgress: () => Promise<unknown>,
     private readonly villageAudio: VillageAudio | null = null,
@@ -420,7 +411,6 @@ export class ChanthouPuzzle {
       this.loomStairGhostPending ||
       this.loomStairGhostTimer > 0 ||
       this.yaymeyHauntActive ||
-      this.atticHauntActive ||
       this.wellApparitionActive ||
       this.wellFarewellActive
     );
@@ -435,7 +425,6 @@ export class ChanthouPuzzle {
       c = Math.max(c, prox * Math.max(0.35, this.apparition.presence));
     }
     if (this.yaymeyHauntActive && this.yaymeyWindowSeenAt >= 0) c = Math.max(c, 0.52);
-    if (this.atticHauntActive) c = Math.max(c, 0.45);
     if (this.washVoicePending || this.loomClackTimer > 0) c = Math.max(c, 0.32);
     return Math.min(1, c);
   }
@@ -443,7 +432,6 @@ export class ChanthouPuzzle {
   /** 0–1 dread pressure contributed to ActOne's DreadScore during Chanthou's haunts. */
   get dread(): number {
     if (this.wellFarewellActive) return 0;
-    if (this.atticHauntActive) return 0.74;
     if (this.yaymeyHauntActive && this.yaymeyWindowSeenAt >= 0) return 0.64;
     if (this.loomStairGhostTimer > 0) return 0.56;
     if (this.yaymeyHauntActive || this.loomStairGhostPending) return 0.38;
@@ -482,8 +470,6 @@ export class ChanthouPuzzle {
     this.loomStairGhostPending = false;
     this.loomStairGhostTimer = 0;
     this.yaymeyHauntActive = false;
-    this.atticHauntArmed = false;
-    this.atticHauntActive = false;
     if (!this.wellApparitionActive && !this.wellFarewellActive) {
       this.apparition?.setPresence(0, 0);
       if (this.ghostKey) this.ghostKey.intensity = 0;
@@ -623,6 +609,8 @@ export class ChanthouPuzzle {
     key.specular.set(0.05, 0.08, 0.12);
     key.range = 7.5;
     key.intensity = 0;
+    key.renderPriority = 10;
+    key.shadowEnabled = false;
     key.includedOnlyMeshes = [...preay.figure.meshes];
     this.ghostKey = key;
 
@@ -631,6 +619,8 @@ export class ChanthouPuzzle {
     rim.specular.set(0.08, 0.12, 0.18);
     rim.range = 5.5;
     rim.intensity = 0;
+    rim.renderPriority = 10;
+    rim.shadowEnabled = false;
     rim.includedOnlyMeshes = [...preay.figure.meshes];
     this.ghostRim = rim;
   }
@@ -1781,8 +1771,10 @@ export class ChanthouPuzzle {
     trail.parent = node;
 
     const shuttleMeshes = node.getChildMeshes(false);
-    this.markGlowOnly(shuttleMeshes);
-    this.game.interaction.add("interact_loom_shuttle", shuttleMeshes, [yarn, trail], 0.45);
+    // Keep crisp ivory collectable contours on the carved shuttle hull, brass tips, quill, and silk
+    // bobbin; only tiny micro-hardware (`rivet`, `spindle`, `eye`) uses glow-only so lines stay clean.
+    this.markGlowOnly(shuttleMeshes.filter((m) => /_(rivet_|spindle|eye)$/.test(m.name)));
+    this.game.interaction.add("interact_loom_shuttle", shuttleMeshes, shuttleMeshes, 0.92);
   }
 
   private buildLoomWebObstacle(): void {
@@ -3278,11 +3270,10 @@ export class ChanthouPuzzle {
 
     const appeased = this.progress.appeased;
     this.wellSlabMesh = slab;
-    this.markGlowOnly([slab]);
     solved.setEnabled(appeased);
     light.setEnabled(appeased);
     if (!appeased) {
-      this.game.interaction.add("interact_well_memorial", [slab], undefined, 0.45);
+      this.game.interaction.add("interact_well_memorial", [slab], [slab], 0.95);
     }
   }
 
@@ -3363,13 +3354,64 @@ export class ChanthouPuzzle {
 
     const [mx, , mz] = CHANTHOU_SPOTS.wellMemorial;
     const [gx, , gz] = CHANTHOU_SPOTS.wellGhost;
-    const wellAt = new Vector3(mx, this.groundAt(mx, mz) + 0.3, mz);
+    const slabY = this.groundAt(mx, mz);
+    const wellAt = new Vector3(mx, slabY + 0.14, mz);
     const ghostAt = new Vector3(gx, this.groundAt(gx, gz), gz);
 
-    // Show the offering preview on the mossy stone as Sora prepares the single incense stick
+    // 1. First lay out her banana leaf, white silk sash, lit incense, comb & silver hairpin on the stone
+    //    and frame Sora's gaze directly on the offering so the player sees every item clearly BEFORE
+    //    the name-choice prompt appears.
     this.wellSolvedGroup?.setEnabled(true);
-    this.wellEmberLight?.setEnabled(true);
+    if (this.wellEmberLight) {
+      this.wellEmberLight.intensity = 0.95;
+      this.wellEmberLight.setEnabled(true);
+    }
     this.villageAudio?.play("shrinePlace", wellAt, 0.72, 0.92);
+    g.hints.show("note.wellOfferingLaid", 2.6);
+
+    const startYaw = g.player.yaw;
+    const startPitch = g.player.pitch;
+    const eye = g.camera.globalPosition;
+    const toSlab = wellAt.subtract(eye);
+    const horiz = Math.max(0.05, Math.hypot(toSlab.x, toSlab.z));
+    const targetYaw = Math.atan2(toSlab.x, toSlab.z);
+    const targetPitch = Math.max(-1.15, Math.min(0.4, Math.atan2(toSlab.y, horiz)));
+    let yawDelta = targetYaw - startYaw;
+    while (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
+    while (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
+
+    const revealMs = 2300;
+    const aimMs = 450;
+    const t0 = performance.now();
+    await new Promise<void>((resolve) => {
+      const tick = () => {
+        if (this.root.isDisposed() || gen !== this.retryGen) {
+          resolve();
+          return;
+        }
+        const elapsed = performance.now() - t0;
+        const aimT = Math.min(1, elapsed / aimMs);
+        const ease = aimT * aimT * (3 - 2 * aimT);
+        g.player.yaw = startYaw + yawDelta * ease;
+        g.player.pitch = startPitch + (targetPitch - startPitch) * ease;
+        g.player.stabilizeCamera?.();
+        if (elapsed >= revealMs) {
+          resolve();
+          return;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    if (this.root.isDisposed() || gen !== this.retryGen) {
+      if (gen === this.retryGen) {
+        this.ritualModalOpen = false;
+        g.cutscene = false;
+        g.gated.holdStill = false;
+        g.gated.holdLook = false;
+      }
+      return;
+    }
 
     let feedback: string | null = null;
     let chosenCorrect = false;
@@ -3391,7 +3433,10 @@ export class ChanthouPuzzle {
         ) {
           this.ritualView.hide();
           this.wellSolvedGroup?.setEnabled(false);
-          this.wellEmberLight?.setEnabled(false);
+          if (this.wellEmberLight) {
+            this.wellEmberLight.intensity = 0.48;
+            this.wellEmberLight.setEnabled(false);
+          }
           return;
         }
         const pick = WELL_NAME_CHOICES[idx];
@@ -3579,29 +3624,6 @@ export class ChanthouPuzzle {
     this.wellEmberTex = null;
   }
 
-  private beginAtticRafterHaunt(): void {
-    if (this.atticHauntActive || this.progress.atticHauntSurvived) return;
-    this.atticHauntActive = true;
-    this.atticHauntArmed = false;
-    this.atticHauntProgress = 0;
-    this.atticStepTimer = 0.3;
-    this.atticExposedAccum = 0;
-    this.atticPausedListen = false;
-    this.atticLastPlayerPos.copyFrom(this.game.player.feet);
-
-    if (this.apparition) {
-      const start = new Vector3(1.4, 5.27, -17.35);
-      const end = new Vector3(4.95, 5.27, -18.55);
-      const yaw = Math.atan2(end.x - start.x, end.z - start.z);
-      this.apparition.ground = () => 5.27;
-      this.apparition.strobePose(start, yaw, 0.22, "stand", 0);
-      this.apparition.watch(null);
-      this.apparition.setPresence(0.72);
-    }
-    this.playFoley("collarTurn", new Vector3(1.4, 5.8, -17.35), 0.92, "threat");
-    this.game.hints.show("note.atticRafterStalker", 7);
-  }
-
   private onUse(id: string): void {
     const g = this.game;
     const p = this.progress;
@@ -3723,9 +3745,6 @@ export class ChanthouPuzzle {
         this.queueEntry("SB-C9");
         if (discoveredNow) {
           this.rememberHer();
-        } else if (!p.atticHauntSurvived && !g.flags.get("ep1.seal1.broken", false)) {
-          this.atticHauntArmed = true;
-          this.atticHauntWait = 0;
         }
         void this.saveProgress();
       }
@@ -3781,23 +3800,10 @@ export class ChanthouPuzzle {
 
   /**
    * Both halves of her name and her comb in hand: Sora remembers the girl who combed her hair.
-   * The attic haunt waits until the memory has been spoken.
    */
   private rememberHer(): void {
-    const g = this.game;
-    const gen = this.retryGen;
     void this.saveProgress();
-    void this.sayLine("E1-CH-NAME-FOUND").then(() => {
-      if (
-        gen === this.retryGen &&
-        !this.root.isDisposed() &&
-        this.progress.atticDummyTaken &&
-        !this.progress.atticHauntSurvived &&
-        !g.flags.get("ep1.seal1.broken", false)
-      ) {
-        this.beginAtticRafterHaunt();
-      }
-    });
+    void this.sayLine("E1-CH-NAME-FOUND");
   }
 
   /** True when Sora's camera is aimed closely enough toward `target` so she clearly sees the scare. */
@@ -3988,7 +3994,7 @@ export class ChanthouPuzzle {
       }
 
       // Hold the window face apparition until Sora actually rotates her camera toward the barred window!
-      if (this.apparition && !this.atticHauntActive && !this.wellApparitionActive) {
+      if (this.apparition && !this.wellApparitionActive) {
         // Centered cleanly behind the slatted west bars (win_yaymey_w_bars at x = 5.97, z = -13.00)
         const ghostAt = new Vector3(winPos.x + 0.14, 2.24, winPos.z);
         if (this.yaymeyWindowSeenAt < 0) {
@@ -4043,95 +4049,7 @@ export class ChanthouPuzzle {
       }
     }
 
-    // 5. Attic: camera-gated Rafter Stalker haunt — waits until Sora faces the attic rafters so she clearly sees her!
-    const inAttic = feet.y > 4.65;
-    if (!postSeal && !deferNew && inAttic && this.atticHauntArmed && !this.atticHauntActive) {
-      this.atticHauntWait += dt;
-      const rafterLookPoint = new Vector3(2.4, 6.2, -17.7);
-      if (this.facingSpot(rafterLookPoint, 0.35) || this.atticHauntWait >= 4.0) {
-        this.atticHauntArmed = false;
-        if (this.atticDummyNode && !this.atticDummyTurned) {
-          this.atticDummyTurned = true;
-          const dummyPos = this.atticDummyNode.getAbsolutePosition();
-          this.atticDummyNode.rotation.y = Math.atan2(feet.x - dummyPos.x, feet.z - dummyPos.z);
-          this.playFoley("collarTurn", dummyPos, 0.92, "threat");
-        }
-        g.atmosphere.scare();
-        this.score?.sting("rise", 0.48);
-        this.beginAtticRafterHaunt();
-      }
-    }
-    if (this.atticHauntActive) {
-      if (!inAttic) {
-        this.atticHauntActive = false;
-        this.apparition?.setPresence(0);
-        this.updateApparitionLights(Vector3.Zero(), 0, feet);
-      } else {
-        const moveSpeed =
-          dt > 1e-4
-            ? Math.hypot(feet.x - this.atticLastPlayerPos.x, feet.z - this.atticLastPlayerPos.z) /
-              dt
-            : 0;
-        this.atticLastPlayerPos.copyFrom(feet);
-
-        const lampOpen = this.vigil.lamp.state === "open";
-        const quietAndDark = !lampOpen && moveSpeed < 0.55;
-        const start = new Vector3(1.4, 5.27, -17.35);
-        const end = new Vector3(4.95, 5.27, -18.55);
-
-        // Suspense beat: pauses briefly at mid-rafter (~55%) listening in the dark before moving on
-        const listeningPause =
-          quietAndDark && this.atticHauntProgress > 0.52 && this.atticHauntProgress < 0.62;
-        if (listeningPause && !this.atticPausedListen) {
-          this.atticPausedListen = true;
-        }
-
-        if (quietAndDark) {
-          this.atticExposedAccum = Math.max(0, this.atticExposedAccum - dt * 1.5);
-          this.atticHauntProgress += dt / (listeningPause ? 12.0 : 6.4);
-        } else {
-          this.atticExposedAccum += dt;
-          this.atticHauntProgress += dt / 14.0;
-          desiredWick = Math.min(desiredWick, 0.22);
-          if (this.atticExposedAccum >= 1.15) {
-            this.atticExposedAccum = 0;
-            this.atticHauntProgress = Math.max(0.15, this.atticHauntProgress - 0.18);
-            const gPos = this.apparition?.position ?? end;
-            this.villageAudio?.play("ghostRattle", gPos, 0.95, 0.98);
-            g.hints.show("note.atticRafterCaught", 5);
-          }
-        }
-
-        const t = Math.min(1, this.atticHauntProgress);
-        const curPos = Vector3.Lerp(start, end, t);
-        if (this.apparition) {
-          const lookAtTarget = listeningPause || !quietAndDark ? feet : end;
-          const dir = lookAtTarget.subtract(curPos);
-          this.apparition.follow(dt, curPos, dir, true);
-          this.apparition.watch(listeningPause || !quietAndDark ? g.camera.globalPosition : null);
-          const fade = t > 0.82 ? Math.max(0, (1 - t) / 0.18) : Math.min(1, t / 0.12);
-          this.apparition.setPresence(fade * 0.82);
-          this.updateApparitionLights(curPos, fade * 0.95, feet);
-        }
-
-        this.atticStepTimer -= dt;
-        if (this.atticStepTimer <= 0 && !listeningPause) {
-          this.atticStepTimer = 4.6;
-          this.villageAudio?.play("ghostStepsHouse", curPos, quietAndDark ? 1.05 : 1.18, 1.0);
-        }
-
-        if (this.atticHauntProgress >= 1) {
-          this.atticHauntActive = false;
-          this.apparition?.setPresence(0);
-          this.updateApparitionLights(Vector3.Zero(), 0, feet);
-          this.progress.markAtticHauntSurvived();
-          g.hints.show("note.atticRafterCleared", 5.5);
-          void this.saveProgress();
-        }
-      }
-    }
-
-    // 6. Brick Village Well: deep shaft splashes before appeasement + Silent Appeasement Apparition
+    // 5. Brick Village Well: deep shaft splashes before appeasement + Silent Appeasement Apparition
     if (!this.progress.appeased && !postSeal && !deferNew) {
       const wellDist = Math.hypot(
         feet.x - CHANTHOU_SPOTS.wellMemorial[0],
@@ -4283,12 +4201,6 @@ export class ChanthouPuzzle {
       this.yaymeyDoorMesh.position.copyFrom(this.yaymeyDoorBasePos);
     }
 
-    this.atticHauntArmed = false;
-    this.atticHauntActive = false;
-    this.atticHauntProgress = 0;
-    this.atticExposedAccum = 0;
-    this.atticPausedListen = false;
-    this.atticDummyTurned = false;
     if (this.atticDummyNode) this.atticDummyNode.rotation.y = 0;
 
     this.wellApparitionActive = false;
@@ -4354,10 +4266,13 @@ export class ChanthouPuzzle {
 
     // 6. Brick Village Well curb memorial
     this.wellSolvedGroup?.setEnabled(p.appeased);
-    this.wellEmberLight?.setEnabled(p.appeased);
+    if (this.wellEmberLight) {
+      this.wellEmberLight.intensity = 0.48;
+      this.wellEmberLight.setEnabled(p.appeased);
+    }
     g.interaction.remove("interact_well_memorial");
     if (!p.appeased && this.wellSlabMesh) {
-      g.interaction.add("interact_well_memorial", [this.wellSlabMesh], undefined, 0.45);
+      g.interaction.add("interact_well_memorial", [this.wellSlabMesh], [this.wellSlabMesh], 0.95);
     }
   }
 

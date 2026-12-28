@@ -40,22 +40,22 @@ export const WALKER_ROUTE: readonly { at: Vector3; pause?: number; act?: WalkerA
   { at: new Vector3(-1.4, F, -32.25) },
   { at: new Vector3(0, F, -32.25) },
   // Down the long corridor; it stands at Sok's study door.
-  { at: new Vector3(0, F, -25.05), pause: 4 },
+  { at: new Vector3(0, F, -25.05), pause: 2.2 },
   // In to his desk, the wardrobe at her shoulder; and back.
   { at: new Vector3(1.2, F, -25.05) },
-  { at: new Vector3(2.75, F, -25.15), pause: 3.5, act: "desk" },
+  { at: new Vector3(2.75, F, -25.15), pause: 2.2, act: "desk" },
   { at: new Vector3(1.2, F, -25.05) },
   { at: new Vector3(0, F, -25.05) },
   // Across into Kanha's room, kept as it was in 1920, to the foot of her bed; and back.
   { at: new Vector3(-1.45, F, -25.05) },
-  { at: new Vector3(-5.3, F, -25.15), pause: 6.5, act: "kanha" },
+  { at: new Vector3(-5.3, F, -25.15), pause: 4.0, act: "kanha" },
   { at: new Vector3(-1.45, F, -25.05) },
   { at: new Vector3(0, F, -25.05) },
   { at: new Vector3(0, F, -22.7) },
   // Through the washing room behind the altar and its east door into the hall; she
   // stops where the body was washed and pours water.
   { at: new Vector3(-0.85, F, -22.6) },
-  { at: new Vector3(-0.85, F, -20.6), pause: 5.5, act: "washing" },
+  { at: new Vector3(-0.85, F, -20.6), pause: 3.5, act: "washing" },
   { at: new Vector3(-2.45, F, -18.4) },
   { at: new Vector3(-2.45, F, -16.6) },
   { at: new Vector3(0, F, -12.4) },

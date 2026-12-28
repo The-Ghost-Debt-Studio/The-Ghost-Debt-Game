@@ -303,7 +303,7 @@ describe("Bottomless brick well deep-shaft dread (no pop-up)", () => {
     expect(well.dread).toBeGreaterThan(0.2);
 
     // Continued staring lets the pale shimmer melt back into pitch black.
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 80; i++) {
       well.update(0.05, {
         active: true,
         distance: 1.5,

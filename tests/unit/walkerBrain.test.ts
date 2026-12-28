@@ -24,7 +24,7 @@ const run = (walker: WalkerBrain, sora: WalkerTarget, seconds: number, until?: (
 };
 
 describe("hallway walker", () => {
-  it("walks the actual stair route and pauses four seconds at Sok’s door", () => {
+  it("walks the actual stair route and pauses briefly at Sok’s door", () => {
     const walker = new WalkerBrain();
     walker.start();
     let travel = 0;
@@ -33,7 +33,7 @@ describe("hallway walker", () => {
     walker.update(travel / WALKER_SPEED + 0.15, hidden);
     expect(walker.position.equalsWithEpsilon(WALKER_ROUTE[5].at, 0.02)).toBe(true);
     expect(walker.waiting).toBe(true);
-    walker.update(3.5, hidden);
+    walker.update(1.5, hidden);
     expect(walker.position.equalsWithEpsilon(WALKER_ROUTE[5].at, 0.02)).toBe(true);
     walker.update(2, hidden);
     // Into his room, towards the desk.

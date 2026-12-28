@@ -135,6 +135,35 @@ export class WalkerModels {
     if (!active && this.peerLight) this.peerLight.intensity = 0;
   }
 
+  /** Pre-warms both solid and fading dissolve pipelines during scene warmup without leaving stale state. */
+  prepareWarm(): () => void {
+    const pos = this.walker.position.clone();
+    const rot = this.walker.rotation.clone();
+    const wasEnabled = this.walker.isEnabled();
+    this.walker.position.set(0, 2.5, -14.5);
+    this.walker.rotation.set(0, 0, 0);
+    this.walker.setEnabled(true);
+    this.form.place(Vector3.Zero(), 0);
+    this.form.setWarmMode("solid");
+    let frame = 0;
+    const obs = this.scene.onBeforeRenderObservable.add(() => {
+      this.form.setWarmMode(Math.floor(frame++ / 3) % 2 ? "solid" : "fading");
+    });
+    return () => {
+      this.scene.onBeforeRenderObservable.remove(obs);
+      this.walker.position.copyFrom(pos);
+      this.walker.rotation.copyFrom(rot);
+      if (wasEnabled) {
+        this.form.setWarmMode("solid");
+        this.walker.setEnabled(true);
+      } else {
+        this.form.setWarmMode("hidden");
+        this.walker.setEnabled(false);
+        this.peerLight.intensity = 0;
+      }
+    };
+  }
+
   /** Where the brain has her, at its clock: she walks there at her own pace, turning as a person turns. */
   pose(
     at: Vector3,
@@ -148,25 +177,27 @@ export class WalkerModels {
     this.lastTime = time;
     this.walker.position.copyFrom(at);
     this.walker.rotation.y = 0;
+    const dLen = Math.hypot(direction.x, direction.z);
+    const fx = dLen > 1e-4 ? direction.x / dLen : 0;
+    const fz = dLen > 1e-4 ? direction.z / dLen : 1;
     if (watching && mood === "hunt") {
       // After Sora: bent forward, her head on one side, her eyes never off her.
       this.form.setHorror({ neckTilt: 0.16, hunch: 0.16, twitch: 0.3 });
       this.form.watch(watching);
-      this.peerLight.position.set(at.x + direction.x * 0.8, at.y + 1.7, at.z + direction.z * 0.8);
-      this.lit(0.85 * presence, dt);
+      this.peerLight.position.set(at.x + fx * 0.85, at.y + 1.65, at.z + fz * 0.85);
+      this.lit(1.55 * presence, dt);
     } else if (watching) {
       this.form.setHorror({ neckTilt: 0.22, hunch: 0.12, twitch: 0.18 });
       this.form.watch(watching);
-      this.peerLight.position.set(
-        at.x + direction.x * 0.55,
-        at.y + 1.55,
-        at.z + direction.z * 0.55,
-      );
-      this.lit(1.9 * presence * (0.75 + 0.25 * gutter(time, 2)), dt);
+      this.peerLight.position.set(at.x + fx * 0.6, at.y + 1.55, at.z + fz * 0.6);
+      this.lit(2.1 * presence * (0.75 + 0.25 * gutter(time, 2)), dt);
     } else {
+      // Even while patrolling dark upstairs rooms with Sora's lamp off, keep a subtle cold
+      // moonlight rim on her pale dress so she never vanishes into pure pitch black.
       this.form.setHorror({ neckTilt: 0, hunch: 0.03, twitch: 0 });
       this.form.watch(null);
-      this.lit(0, dt);
+      this.peerLight.position.set(at.x + fx * 0.75, at.y + 1.55, at.z + fz * 0.75);
+      this.lit(0.75 * presence, dt);
     }
     this.form.follow(dt, at, direction, false);
     this.setPresence(presence);
@@ -215,8 +246,10 @@ export class WalkerModels {
     this.peerLight = new PointLight("walker_peer_key", Vector3.Zero(), this.scene);
     this.peerLight.diffuse.set(0.68, 0.8, 0.96);
     this.peerLight.specular.set(0.5, 0.6, 0.74);
-    this.peerLight.range = 5.5;
+    this.peerLight.range = 6.5;
     this.peerLight.intensity = 0;
+    this.peerLight.renderPriority = 10;
+    this.peerLight.shadowEnabled = false;
     this.peerLight.includedOnlyMeshes = this.form.figure.meshes;
   }
 }

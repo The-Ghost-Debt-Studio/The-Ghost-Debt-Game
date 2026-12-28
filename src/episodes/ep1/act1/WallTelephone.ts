@@ -23,7 +23,7 @@ export interface WallTelephoneMount {
   receiverName?: string;
 }
 
-const HALL_MOUNT: WallTelephoneMount = { name: "arrival_phone", position: [2.75, 3.7, -17.2] };
+const HALL_MOUNT: WallTelephoneMount = { name: "arrival_phone", position: [2.768, 3.7, -17.2] };
 
 /**
  * Wall-mounted rotary phone: the village house's hall telephone, and the same
@@ -305,9 +305,9 @@ export class WallTelephone {
       this.root,
       "telephone_line_wire",
       [
-        [0.15, -0.22, -0.08],
-        [0.188, -0.26, -0.08],
-        [0.188, -1.2, -0.08],
+        [0.148, -0.22, -0.08],
+        [0.168, -0.26, -0.08],
+        [0.168, -1.2, -0.08],
       ],
       0.0025,
       cord,

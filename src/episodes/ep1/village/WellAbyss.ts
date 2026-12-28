@@ -77,12 +77,12 @@ export class WellShaftDread {
     }
 
     const wasPeering = this.peering;
-    this.peering = sense.distance < 2.25 && sense.lookingDown > 0.42 && sense.facingWell > 0.55;
+    this.peering = sense.distance < 2.65 && sense.lookingDown > 0.3 && sense.facingWell > 0.45;
 
     let cue: WellShaftCue = null;
 
-    // Rearm the fleeting glimpse once Sora has walked well away from the well (> 6.5 m).
-    if (this.glimpsePhase === "spent" && sense.distance > 6.5) {
+    // Rearm the fleeting glimpse once Sora has walked away from the well (> 5.0 m).
+    if (this.glimpsePhase === "spent" && sense.distance > 5.0) {
       this.glimpsePhase = "ready";
       this.glimpseTime = 0;
     }
@@ -118,16 +118,16 @@ export class WellShaftDread {
       }
     } else if (this.glimpsePhase === "holding") {
       this.glimpseTime += step;
-      this.shimmer = 0.9;
-      if (!this.peering || this.glimpseTime >= 0.95) {
+      this.shimmer = 0.94;
+      if (!this.peering || this.glimpseTime >= 1.6) {
         this.glimpsePhase = "sinking";
         this.glimpseTime = 0;
       }
     } else if (this.glimpsePhase === "sinking") {
       this.glimpseTime += step;
-      const u = clamp01(this.glimpseTime / 1.45);
-      this.shimmer = (1 - u * u * (3 - 2 * u)) * 0.9;
-      if (this.glimpseTime >= 1.45) {
+      const u = clamp01(this.glimpseTime / 1.8);
+      this.shimmer = (1 - u * u * (3 - 2 * u)) * 0.94;
+      if (this.glimpseTime >= 1.8) {
         this.shimmer = 0;
         this.glimpsePhase = "spent";
       }
@@ -262,8 +262,8 @@ export class WellAbyssPlugin extends MaterialPluginBase {
 
             if (wellDread > 0.004) {
               // Photorealistic drowned woman's face submerged beneath rippling black groundwater, oriented upright toward camera.
-              let p = vec2f(sx, sy - 0.42) + refractOff * (0.72 - 0.18 * wellDread);
-              let span = 0.86;
+              let p = vec2f(sx, sy - 0.22) + refractOff * (0.68 - 0.18 * wellDread);
+              let span = 0.92;
               let faceUv = vec2f(0.5 + p.x / span, 0.5 + p.y / span);
               let edgeMask = wellFalloff(0.4, 0.495, max(abs(faceUv.x - 0.5), abs(faceUv.y - 0.5)));
               var faceCol = vec3f(0.0, 0.0, 0.0);
@@ -272,15 +272,15 @@ export class WellAbyssPlugin extends MaterialPluginBase {
               let raw = textureSampleLevel(albedoSampler, albedoSamplerSampler, sampleUv, 0.0).rgb;
               // Preserve rich dark-water shadow depth (sRGB -> linear) and tint cold beneath murky well water.
               let faceLin = raw * raw;
-              let waterShadow = 0.82 + 0.18 * sin(sx * 16.0 - sy * 13.0 + wellTime * 1.45);
-              faceCol = faceLin * vec3f(0.86, 0.94, 1.04) * waterShadow * edgeMask * 1.45;
+              let waterShadow = 0.84 + 0.16 * sin(sx * 16.0 - sy * 13.0 + wellTime * 1.45);
+              faceCol = faceLin * vec3f(0.88, 0.95, 1.05) * waterShadow * edgeMask * 1.95;
               #endif
 
               // Delicate glossy surface meniscus ripples floating OVER the submerged face.
               let rw = max(0.0, w2);
               let rw2 = rw * rw;
-              let rippleSheen = rw2 * rw2 * rw2 * wellFalloff(0.26, 0.95, pr) * 0.035;
-              let lampLift = 0.52 + 0.48 * lampIntensity;
+              let rippleSheen = rw2 * rw2 * rw2 * wellFalloff(0.26, 0.95, pr) * 0.04;
+              let lampLift = 0.62 + 0.48 * lampIntensity;
               col = col + (faceCol + vec3f(0.14, 0.19, 0.25) * rippleSheen) * wellDread * lampLift;
             }
             return col * meniscus;
@@ -302,7 +302,8 @@ export class WellAbyssPlugin extends MaterialPluginBase {
             let o = fragPos.xz - center.xz;
             let d = rd.xz;
             let a = dot(d, d);
-            let waterDepth = 1.45;
+            // Water surface sits ~1.25 m below the brick curb so standing players peering over the rim clearly see it.
+            let waterDepth = 0.78;
 
             // Looking straight down: direct intersection with the deep groundwater surface.
             if (rd.y >= -0.002 || a <= 0.00001) {
@@ -444,8 +445,8 @@ export class WellAbyssPlugin extends MaterialPluginBase {
           vec3 col = vec3(0.004, 0.006, 0.008) + vec3(0.95, 0.62, 0.28) * lampGlint;
 
           if (wellDread > 0.004) {
-            vec2 p = vec2(sx, sy - 0.42) + refractOff * (0.72 - 0.18 * wellDread);
-            float span = 0.86;
+            vec2 p = vec2(sx, sy - 0.22) + refractOff * (0.68 - 0.18 * wellDread);
+            float span = 0.92;
             vec2 faceUv = vec2(0.5 + p.x / span, 0.5 + p.y / span);
             float edgeMask = wellFalloff(0.4, 0.495, max(abs(faceUv.x - 0.5), abs(faceUv.y - 0.5)));
             vec3 faceCol = vec3(0.0);
@@ -453,14 +454,14 @@ export class WellAbyssPlugin extends MaterialPluginBase {
             vec2 sampleUv = clamp(faceUv, vec2(0.002), vec2(0.998));
             vec3 raw = texture2D(albedoSampler, sampleUv).rgb;
             vec3 faceLin = raw * raw;
-            float waterShadow = 0.82 + 0.18 * sin(sx * 16.0 - sy * 13.0 + wellTime * 1.45);
-            faceCol = faceLin * vec3(0.86, 0.94, 1.04) * waterShadow * edgeMask * 1.45;
+            float waterShadow = 0.84 + 0.16 * sin(sx * 16.0 - sy * 13.0 + wellTime * 1.45);
+            faceCol = faceLin * vec3(0.88, 0.95, 1.05) * waterShadow * edgeMask * 1.95;
             #endif
 
             float rw = max(0.0, w2);
             float rw2 = rw * rw;
-            float rippleSheen = rw2 * rw2 * rw2 * wellFalloff(0.26, 0.95, pr) * 0.035;
-            float lampLift = 0.52 + 0.48 * lampIntensity;
+            float rippleSheen = rw2 * rw2 * rw2 * wellFalloff(0.26, 0.95, pr) * 0.04;
+            float lampLift = 0.62 + 0.48 * lampIntensity;
             col += (faceCol + vec3(0.14, 0.19, 0.25) * rippleSheen) * wellDread * lampLift;
           }
           return col * meniscus;
@@ -482,7 +483,7 @@ export class WellAbyssPlugin extends MaterialPluginBase {
           vec2 o = fragPos.xz - center.xz;
           vec2 d = rd.xz;
           float a = dot(d, d);
-          float waterDepth = 1.45;
+          float waterDepth = 0.78;
 
           if (rd.y >= -0.002 || a <= 0.00001) {
             float tW = max((center.y - waterDepth - fragPos.y) / min(rd.y, -0.002), 0.0);

@@ -38,6 +38,7 @@ import {
 import type { ForestPlant } from "../data/oldForest";
 import { FENCE_GAP, forestDistance } from "../data/oldForestPath";
 import { CARD_COLUMNS, CARD_ROWS, paintForestCards } from "@/render/forestCards";
+import { layoutShopForestBackdrop } from "../data/shopForestBackdrop";
 
 /** One material's geometry from a village plant, its foot at the origin. */
 export interface Part {
@@ -330,11 +331,21 @@ export class ForestBorder {
       this.placeTelegraph(buckets, options.farDepth);
     }
     for (const bucket of buckets.values()) this.bake(bucket);
-    if (layout.cards.length) this.buildCards(layout.cards);
+    const shopForest = layoutShopForestBackdrop({ density: options.density });
+    if (shopForest.plants.length) {
+      const stand = this.growStand("shop_forest", shopForest.plants, {
+        canopy: { size: 32, lod: 96 },
+        mid: { size: 24, lod: 68 },
+        under: { size: 20, lod: 48 },
+      });
+      this.sites.push(...stand.sites);
+    }
+    const allCards = [...layout.cards, ...shopForest.cards];
+    if (allCards.length) this.buildCards(allCards);
     // (No puddles in the old forest belt: the countryside's water is the paddies.)
     this.buildColliders(trunks);
-    this.stats.plants = layout.plants.length;
-    this.stats.cards = layout.cards.length;
+    this.stats.plants = layout.plants.length + shopForest.plants.length;
+    this.stats.cards = allCards.length;
     this.stats.meshes = this.meshes.length;
     console.info(
       `[ForestBorder] ${this.stats.plants} plants, ${this.stats.cards} far trees, ` +

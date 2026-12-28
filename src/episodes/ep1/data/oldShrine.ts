@@ -144,6 +144,37 @@ export function yawTo(from: ShrineSpot, to: ShrineSpot): number {
   return Math.atan2(to.x - from.x, to.z - from.z);
 }
 
+/**
+ * Signed head yaw in `[-π, π]` needed for a straw watcher standing at `watcherPos` with base
+ * body yaw `watcherYaw` to stare directly at `targetPos`.
+ */
+export function watcherHeadTargetYaw(
+  watcherPos: ShrineSpot,
+  watcherYaw: number,
+  targetPos: ShrineSpot,
+): number {
+  const rel = yawTo(watcherPos, targetPos) - watcherYaw;
+  return Math.atan2(Math.sin(rel), Math.cos(rel));
+}
+
+/**
+ * Steps a watcher's current head yaw toward `targetYaw` along the shortest angular arc,
+ * never wrapping 360° across `±π`. Returns `{ yaw, turned }`.
+ */
+export function stepWatcherHeadAngle(
+  currentYaw: number,
+  targetYaw: number,
+  maxStep: number,
+): { readonly yaw: number; readonly turned: number } {
+  const diff = Math.atan2(Math.sin(targetYaw - currentYaw), Math.cos(targetYaw - currentYaw));
+  const step = Math.sign(diff) * Math.min(Math.abs(diff), Math.max(0, maxStep));
+  const next = currentYaw + step;
+  return {
+    yaw: Math.atan2(Math.sin(next), Math.cos(next)),
+    turned: Math.abs(step),
+  };
+}
+
 export const SHRINE_SCARE = {
   /** It can be heard from here (m). */
   hears: 10,
@@ -154,7 +185,7 @@ export const SHRINE_SCARE = {
   looked: 0.55,
   /** Turned away from it (cosine), and looking at it again. */
   away: 0.25,
-  back: 0.86,
+  back: 0.78,
   /** Backing off this far, still watching it, starts the tapping again (m). */
   leaves: 5.5,
   /** How far off the opened doors still breathe on whoever looks round (m). */
@@ -168,11 +199,92 @@ export const SHRINE_SCARE = {
   /** Outside of this cosine from the way they look, nothing of it can be on the screen. */
   unseen: 0.62,
   /** The one more in the ring: seen from this squarely, let near by this much (m)... */
-  meets: 0.88,
+  meets: 0.72,
   shy: 1.9,
-  /** ...and looked at for this long at most (s). */
-  stared: 2.1,
+  /** ...and looked at for this long at most (s) before snapping away fast. */
+  stared: 0.65,
 } as const;
+
+/** Preferred stand-off distance behind Sora's back when the shrine girl leaves the doorway (m). */
+export const BEHIND_BACK_DISTANCE = 2.65;
+
+/**
+ * Picks a clear grounded spot directly behind Sora's back (`yaw + π`) when the white-dress
+ * woman vanishes from the opened shrine chamber, nudging minimally around the shrine house,
+ * votive rows, roots, candle altar, straw watchers, and clearing rim so she never clips into
+ * geometry yet always stands squarely behind Sora outside her camera view.
+ */
+export function computeBehindBackSpot(
+  feet: ShrineSpot,
+  yaw: number,
+  shrine: ShrineSpot & { readonly yaw: number },
+  altarLocal: ShrineSpot,
+  clearing: ShrineSpot & { readonly r: number },
+): ShrineSpot {
+  const cosS = Math.cos(shrine.yaw);
+  const sinS = Math.sin(shrine.yaw);
+  const toLocal = (wx: number, wz: number): ShrineSpot => {
+    const dx = wx - shrine.x;
+    const dz = wz - shrine.z;
+    return { x: dx * cosS - dz * sinS, z: dx * sinS + dz * cosS };
+  };
+  const inClearing = Math.hypot(feet.x - clearing.x, feet.z - clearing.z) <= clearing.r + 2;
+
+  const isClear = (wx: number, wz: number): boolean => {
+    if (inClearing && Math.hypot(wx - clearing.x, wz - clearing.z) > clearing.r - 0.7) {
+      return false;
+    }
+    const local = toLocal(wx, wz);
+    // Shrine house (+0.32 m shoulder pad)
+    if (Math.abs(local.x) < 1.38 && local.z > -1.27 && local.z < 1.87) return false;
+    // Steps and clay votive rows
+    if (Math.abs(local.x) < 1.52 && local.z > 0.85 && local.z < 2.48) return false;
+    // Side banyan roots
+    if (Math.abs(local.x) > 0.65 && Math.abs(local.x) < 1.95 && local.z > -1.05 && local.z < 1.65) {
+      return false;
+    }
+    // Nine-candle altar
+    if (Math.hypot(local.x - altarLocal.x, local.z - altarLocal.z) < 0.75) return false;
+    // Straw watchers around the ring
+    for (const w of WATCHERS) {
+      if (Math.hypot(local.x - w.x, local.z - w.z) < 0.72) return false;
+    }
+    return true;
+  };
+
+  // Sweep small angles around straight-behind first so she stays dead-behind Sora's neck;
+  // every offset <= 1.05 rad guarantees `facing <= -0.50` (completely behind the camera).
+  const backYaw = yaw + Math.PI;
+  const angles = [0, 0.22, -0.22, 0.44, -0.44, 0.66, -0.66, 0.88, -0.88, 1.05, -1.05];
+  const dists = [BEHIND_BACK_DISTANCE, 2.45, 2.25, 2.85];
+  for (const offset of angles) {
+    const a = backYaw + offset;
+    const dx = Math.sin(a);
+    const dz = Math.cos(a);
+    for (const d of dists) {
+      const wx = feet.x + dx * d;
+      const wz = feet.z + dz * d;
+      if (isClear(wx, wz)) return { x: wx, z: wz };
+    }
+  }
+
+  // Fallback: static ring gap spot if it lies behind Sora, else directly behind at safe distance.
+  const extraWorld = {
+    x: shrine.x + EXTRA.x * cosS + EXTRA.z * sinS,
+    z: shrine.z + EXTRA.z * cosS - EXTRA.x * sinS,
+  };
+  const ex = extraWorld.x - feet.x;
+  const ez = extraWorld.z - feet.z;
+  const eDist = Math.hypot(ex, ez);
+  const eFacing = (ex * Math.sin(yaw) + ez * Math.cos(yaw)) / Math.max(0.2, eDist);
+  if (eDist >= SHRINE_SCARE.shy + 0.15 && eFacing < SHRINE_SCARE.away) {
+    return extraWorld;
+  }
+  return {
+    x: feet.x + Math.sin(backYaw) * BEHIND_BACK_DISTANCE,
+    z: feet.z + Math.cos(backYaw) * BEHIND_BACK_DISTANCE,
+  };
+}
 
 export type ShrineStage =
   "tapping" | "listening" | "parting" | "open" | "seated" | "standing" | "following" | "spent";
@@ -205,6 +317,8 @@ export interface ShrineSense {
   speed: number;
   /** Something else has the night: nothing new begins. */
   blocked: boolean;
+  /** True while the nine altar candles have not yet unlocked the bound shrine doors. */
+  doorsLocked?: boolean;
 }
 
 export class ShrineScare {
@@ -284,7 +398,7 @@ export class ShrineScare {
         break;
       case "listening":
         if (sense.facing > s.looks - 0.1) this.looked += dt;
-        if (this.looked >= s.looked && sense.facing < s.away) {
+        if (!sense.doorsLocked && this.looked >= s.looked && sense.facing < s.away) {
           this.stage = "parting";
           this.clock = 0;
           cues.push("snap");
@@ -348,12 +462,12 @@ export class ShrineScare {
   private stand(dt: number, { extra, distance }: ShrineSense, cues: ShrineCue[]): void {
     const s = SHRINE_SCARE;
     if (!this.met) {
-      if (extra.facing > s.meets) {
+      if (extra.facing > s.meets || (extra.distance < s.shy + 0.35 && extra.facing > 0.55)) {
         this.met = true;
         this.looked = 0;
         cues.push("meet");
-      } else if (distance > s.breathes || (extra.distance < 1.2 && extra.facing < s.unseen)) {
-        // Walked out past it without ever looking.
+      } else if (distance > s.breathes || (extra.distance < 1.95 && extra.facing < s.unseen)) {
+        // Walked out past it or backed straight into it without ever looking.
         cues.push("slip");
         this.follow();
       }
@@ -364,7 +478,7 @@ export class ShrineScare {
       this.follow();
       return;
     }
-    if (extra.facing > s.looks) this.looked += dt;
+    if (extra.facing > s.looks - 0.12) this.looked += dt;
     if (extra.distance < s.shy || this.looked >= s.stared) {
       cues.push("vanish");
       this.follow();

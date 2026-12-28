@@ -102,6 +102,7 @@ import {
   captureVillageColliderBoxes,
   type ColliderBox,
 } from "../village/VillageColliders";
+import { cleanupYardFence } from "../village/YardFenceCleanup";
 import { buildVillageKhmerProps } from "../village/VillageKhmerProps";
 import { buildFuneralCanopy } from "../village/FuneralCanopy";
 import { clearOldFuneral, FuneralProps, type FuneralStage } from "../village/FuneralProps";
@@ -337,6 +338,8 @@ export class ActOne {
           console.info(`[ActOne] ${grounded.length} objects set down on the ground`);
         tuckSokSuitcasesToWall(container);
         moveListeningChair(game.scene);
+        moveStudyShelves(game.scene, container.meshes);
+        cleanupYardFence(game.scene, container, (x, z) => this.border.terrainAt(x, z));
         villageSolidBoxes = captureVillageColliderBoxes(container);
         this.plantSites = bakePlantHeights(container);
         for (const mesh of container.meshes) {
@@ -354,7 +357,6 @@ export class ActOne {
           container.meshes,
           /^M_(flora_banana_clump_Leaf|banana_leaf)/,
         );
-        moveStudyShelves(game.scene, container.meshes);
         buildFuneralCanopy(game.scene, container);
         applyFuneralTextures(game.scene, container);
         const realisticUpgrades = applyVillageRealisticUpgrades(
@@ -1250,15 +1252,15 @@ export class ActOne {
    */
   private optimizeStaticBatches(): void {
     const keepAlways =
-      /(ground|vroad_road|vroad_gravel|sky|water|paddy|forest|border|sugar_palm|stilt|post|plank|roof|gable|wall|floor|veranda|stair|rail|beam|joist|rafter|truss|shutter|window|door|gate|shrine|stupa|fence|porch|eave|facade|colonial_terracotta|colonial_plaster|colonial_wood|colonial_trim)/i;
+      /(ground|vroad_road|vroad_gravel|sky|water|paddy|forest|shop_forest|border|sugar_palm|stilt|post|plank|roof|gable|wall|floor|veranda|stair|rail|beam|joist|rafter|truss|shutter|window|door|gate|shrine|stupa|fence|porch|eave|facade|colonial_terracotta|colonial_plaster|colonial_wood|colonial_trim)/i;
     const smallDetail =
       /(vroad_goods|Lantern_01|wreath|petal|bottle|book|brand|khmer|prop|cloth|krama|mat|bowl|mug|pot|tin|soap|candle|incense|sew|basket|broom|jar|cup|stool|cushion|bucket|plate|tray|dish|pillow)/i;
     const dynamicAncestor =
-      /^(interact_|krasue|bat_|village_white_ghost|vigil_incense_ghost|chanthou_|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cup|monks_cushion|funeral_side_cloth|funeral_fire_pot_realistic|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|road_echo_footprints|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_|old_shrine_(watcher_\d+_neck|parted_|gate_|altar|passer|follower|sitting|standing))/i;
+      /^(interact_|krasue|bat_|village_white_ghost|vigil_incense_ghost|chanthou_|chp_|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|sok_funeral_body|coffin_|door_|gate_|well_|clock_|sok_gramophone|sok_record|sok_tonearm|sok_speed|sok_plank|sok_locking_drawer|sok_animated_portrait|altar_hinged_panel|sok_desk_key|sok_lifted_floorboards|chest_|hunt_jar_|ritual_|ward_|broken_thread|thread_frayed|protective_thread|monks_cup|monks_cushion|funeral_side_cloth|funeral_fire_pot_realistic|barn_gate|trapdoor|arrival_receiver|hut_comb|hut_wet_hair_tangle|road_echo_footprints|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|phra_phum_|old_shrine_(watcher_\d+_neck|parted_|gate_|altar|passer|follower|sitting|standing))/i;
     const dynamicMesh =
       /(flame|incense|ember|_cord|well_bowl|well_wet_bricks|wet_footprint|road_echo_footprint|shadow_mist|fu_bulb|hanging_lamp|lantern|sway|pendulum|lid|door|gate|cloth|cushion|thread|padlock|wing)/i;
     const zoneSkipAncestor =
-      /^(krasue|bat_|village_white_ghost|vigil_incense_ghost|chanthou_|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|sok_funeral_body|coffin_close_grip|sok_desk_key|sok_journal_b|broken_thread|thread_frayed|ritual_|ward_solved_|bronze_token|sok_folded_map|sok_sealed_slip|interact_thorny_bamboo|interact_krasue_thorn_post|interact_barn_thorn_post|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|well_wet_footprints|road_echo_footprints|hut_wet_hair_tangle)/i;
+      /^(krasue|bat_|village_white_ghost|vigil_incense_ghost|chanthou_|chp_|neak_ta|hallway_walker|under_house_roamer|ep1_escape_pursuer|sok_funeral_body|coffin_close_grip|sok_desk_key|sok_journal_b|broken_thread|thread_frayed|ritual_|ward_solved_|bronze_token|sok_folded_map|sok_sealed_slip|interact_thorny_bamboo|interact_krasue_thorn_post|interact_barn_thorn_post|corridor_haunt_photo|corridor_photo_shards|hall_haunt_bowl|hall_haunt_bowl_spill|well_wet_footprints|road_echo_footprints|hut_wet_hair_tangle)/i;
     const zoneSkipName =
       /(flame|fu_bulb|coffin_lid|coffin_close|sok_funeral_body|wall|roof|floor|ceiling|beam|joist|rafter|stilt|post|stair|window|shutter|veranda|balcony|porch|eave|gable|truss|gutter|facade|frame|curtain)/i;
     let frozen = 0;
@@ -1676,19 +1678,9 @@ export class ActOne {
     const spacesWarm =
       this.game.audio?.prewarmSpaces(["outdoors", "tent", "house", "underHouse", "wardrobe"]) ??
       Promise.resolve();
-    const actors = [this.walker.models.walker, this.hunt.models.roamer, this.escape.root].map(
-      (node) => ({
-        node,
-        position: node.position.clone(),
-        rotation: node.rotation.clone(),
-        enabled: node.isEnabled(),
-      }),
-    );
-    this.walker.models.pose(new Vector3(0, 2.5, -14.5), new Vector3(0, 0, -1), 0);
-    this.walker.models.walker.setEnabled(true);
-    this.hunt.models.pose(new Vector3(2.6, 0, -26.5), new Vector3(0, 0, -1), 0, 1);
-    this.escape.root.position.set(0, 2.5, -18);
-    this.escape.root.setEnabled(true);
+    const restoreWalker = this.walker.models.prepareWarm();
+    const restoreHunt = this.hunt.models.prepareWarm();
+    const restoreEscape = this.escape.prepareWarm();
     const restoreHorror = this.horror.prepareWarm();
     const restoreVigilGhost = this.vigilGhost.prepareWarm();
     const restoreChanthou = this.chanthouPuzzle.prepareWarm();
@@ -1762,14 +1754,12 @@ export class ActOne {
       restoreChanthou();
       restoreNeakTa();
       restoreCorpse();
+      restoreEscape();
+      restoreHunt();
+      restoreWalker();
       this.game.scene.onBeforeRenderObservable.remove(krasueWarmObs);
       if (krasueWas) this.krasue.model.applyPresence(1, 0);
       else this.krasue.model.hideInstant();
-      for (const actor of actors) {
-        actor.node.position.copyFrom(actor.position);
-        actor.node.rotation.copyFrom(actor.rotation);
-        actor.node.setEnabled(actor.enabled);
-      }
     }
   }
 

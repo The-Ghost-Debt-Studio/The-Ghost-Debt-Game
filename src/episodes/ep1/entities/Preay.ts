@@ -206,7 +206,8 @@ export class Preay {
     this.glintLight.specular.set(1.85, 1.9, 2.0);
     this.glintLight.range = 5.5;
     this.glintLight.intensity = 0;
-    this.glintLight.renderPriority = 9;
+    // Below ghost key/rim lights (priority 10) so diffuse horror lighting always wins slots first.
+    this.glintLight.renderPriority = 8;
     this.glintLight.shadowEnabled = false;
     this.glintLight.includedOnlyMeshes = [...this.figure.meshes];
 
@@ -509,10 +510,12 @@ export class Preay {
 
     const visible = curves.alpha > 0.002;
     const shouldEnable = visible || mist > 0.002;
+    const meshesAligned = this.figure.meshes.every((m) => m.isVisible === visible);
     if (
       Math.abs(curves.alpha - this.lastPresence) < 1e-4 &&
       Math.abs(mist - this.activeMist) < 1e-3 &&
       this.figure.root.isEnabled() === shouldEnable &&
+      meshesAligned &&
       !(curves.alpha === 0 && this.lastPresence !== 0) &&
       !(curves.alpha === 1 && this.lastPresence !== 1)
     ) {
@@ -534,6 +537,12 @@ export class Preay {
         const mat = tracked.material;
         if (tracked.isHair && mat.twoSidedLighting) mat.twoSidedLighting = false;
         Color3.LerpToRef(GHOST_SHADOW_CHARCOAL, tracked.baseAlbedo, curves.tone, mat.albedoColor);
+        if (!tracked.isHair) {
+          // Subtle eerie moonlight silhouette floor (matching StudioGhost) so the pale white dress
+          // & face remain physically readable in pitch-dark rooms even with Sora's lamp off.
+          const glow = (tracked.isFace ? 0.048 : 0.036) * curves.fadeEase;
+          mat.emissiveColor.set(glow * 0.85, glow * 0.94, glow * 1.12);
+        }
         if (tracked.baseClearCoat > 0) {
           mat.clearCoat.intensity = tracked.baseClearCoat * curves.coatScale;
         }

@@ -187,13 +187,7 @@ export class ShopHaunts {
    * wet prints fading into the rain.
    */
   private stepRoadEcho(dt: number, step: number, dx: number, dz: number, feet: Vector3): void {
-    if (
-      this.done("shopSteps") ||
-      this.done("shopLamps") ||
-      this.active ||
-      !onGround(feet) ||
-      this.roadWalkDist < 3.2
-    ) {
+    if (this.done("shopSteps") || this.active || !onGround(feet) || this.roadWalkDist < 1.8) {
       return;
     }
     this.game.camera.getDirectionToRef(Vector3.Forward(), this.echoForward);
@@ -228,12 +222,12 @@ export class ShopHaunts {
         this.echoAt.z,
         Math.atan2(this.walkedDir.x, this.walkedDir.z) + mirror * 0.045,
         mirror,
-        fell === "extra" ? 13 : 9,
+        fell === "extra" ? 18 : 14,
       );
       this.sound?.play(
         "wetHeel",
         this.echoAt,
-        fell === "extra" ? 0.78 : 0.52,
+        fell === "extra" ? 0.86 : 0.62,
         0.92 + Math.random() * 0.1,
       );
       if (fell === "extra") this.onImpact("drop", 0.26);

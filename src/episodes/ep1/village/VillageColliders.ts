@@ -321,6 +321,30 @@ const GROUPED_SOLIDS: readonly GroupRule[] = [
     surface: "stone",
     minHeight: 0.75,
   },
+  // Uncle Sok's study carved wooden cabinet (body mesh is unnamed under `chinese_cabinet`)
+  {
+    key: "village_solid_study_chinese_cabinet",
+    pattern: /^chinese_cabinet(?:_|$)/,
+    surface: "teak",
+    minHeight: 2.2,
+    insetXZ: 0.03,
+  },
+  // Uncle Sok's study painted wooden bookshelves (repositioned by moveStudyShelves before capture)
+  {
+    key: "village_solid_study_shelves",
+    pattern: /^(study_shelves|painted_wooden_shelves)(?:_|\.|$)/,
+    surface: "teak",
+    minHeight: 1.85,
+    insetXZ: 0.02,
+  },
+  // Painted wooden cabinets
+  {
+    key: "village_solid_painted_cabinet",
+    pattern: /^painted_wooden_cabinet(?:_|\.|$)/,
+    surface: "teak",
+    minHeight: 1.5,
+    insetXZ: 0.02,
+  },
   // Three ward stone offering pedestals
   {
     key: "village_solid_ward_neakta",
@@ -365,6 +389,12 @@ const SINGLE_SOLIDS: readonly SingleRule[] = [
   // Main house upstairs & attic furniture
   { pattern: /^wooden_table_02$/, surface: "teak", minHeight: 0.88 },
   { pattern: /^chinese_armchair\.\d+$/, surface: "teak", minHeight: 1.15, insetXZ: 0.04 },
+  {
+    pattern: /^vintage_wooden_drawer_01_body(?:\.\d+)?$/,
+    surface: "teak",
+    minHeight: 0.95,
+    insetXZ: 0.02,
+  },
   { pattern: /^wooden_crate_01\.\d+$/, surface: "teak", minHeight: 0.55 },
   {
     pattern: /^(chinese_stool|painted_wooden_stool|folding_wooden_stool|wooden_stool_01\.\d+)$/,
@@ -520,10 +550,19 @@ export function captureVillageColliderBoxes(container: AssetContainer): Collider
       continue;
     }
 
-    // 1. Multi-part grouped solids
+    // 1. Multi-part grouped solids (check mesh name OR parent node name for unnamed glTF child bodies
+    // such as Uncle Sok's carved `chinese_cabinet` and `study_shelves`).
+    const parentName = mesh.parent?.name ?? "";
+    const grandParentName = mesh.parent?.parent?.name ?? "";
     let matchedGroup = false;
     for (const rule of GROUPED_SOLIDS) {
-      if (!rule.pattern.test(name)) continue;
+      if (
+        !rule.pattern.test(name) &&
+        !rule.pattern.test(parentName) &&
+        !rule.pattern.test(grandParentName)
+      ) {
+        continue;
+      }
       matchedGroup = true;
       const cur = grouped.get(rule.key);
       if (cur) {

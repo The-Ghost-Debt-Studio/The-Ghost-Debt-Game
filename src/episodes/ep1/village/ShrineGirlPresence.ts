@@ -19,15 +19,15 @@ export type GirlBehavior = "seated" | "standing" | "passer";
 
 /** Tunable timings and organic motion ranges for the hidden shrine's white-dress girl. */
 export const GIRL_PRESENCE = {
-  /** Smooth materialization duration (s). */
-  appearSeconds: { seated: 0.85, standing: 0.85, passer: 1.0 } as const,
-  /** Silky C2 scary dissolve vs quiet unseen slip fade-out durations (s). */
-  vanishScarySeconds: 1.6,
-  vanishSlipSeconds: 0.52,
-  /** Chilling lock-on & micro head-snap hold so Sora clearly sees her staring eyes before dissolve (s). */
-  vanishHoldSeconds: 0.3,
-  /** Cold dark forest shadow-mist lingers softly after her body reaches 0 alpha (s). */
-  mistLingerSeconds: 0.6,
+  /** Fast, haunting materialization duration (s). */
+  appearSeconds: { seated: 0.24, standing: 0.2, passer: 0.36 } as const,
+  /** Snappy C2 scary dissolve vs quiet unseen slip fade-out durations (s). */
+  vanishScarySeconds: 0.38,
+  vanishSlipSeconds: 0.2,
+  /** Brief visceral head-snap hold right before vanishing into dark mist (s). */
+  vanishHoldSeconds: 0.1,
+  /** Cold dark forest shadow-mist lingers briefly after her body reaches 0 alpha (s). */
+  mistLingerSeconds: 0.22,
   /** Slow shallow human breathing cycle (rad/s) and vertical heave (m). */
   breathRate: 1.48,
   breathLift: 0.0048,
@@ -74,7 +74,7 @@ const smoothstep = (t: number): number => {
 /** C2-continuous quintic ease (zero velocity & acceleration at both ends) for silky fades. */
 const smootherstep = (t: number): number => {
   const c = clamp(t, 0, 1);
-  return c * c * c * (c * (c * 6 - 15) + 10);
+  return clamp(c * c * c * (c * (c * 6 - 15) + 10), 0, 1);
 };
 
 /** Deep dark forest shadow charcoal mixed into her albedo as darkness swallows her silhouette. */
@@ -884,6 +884,11 @@ export class ShrineGirlPresence {
 
   get active(): boolean {
     return this.state.active;
+  }
+
+  /** True while her body is appearing, present, or still visibly dissolving (before mist-only linger). */
+  get bodyVisible(): boolean {
+    return this.state.active && (this.state.phase !== "vanishing" || this.lastAlpha > 0.02);
   }
 
   /**

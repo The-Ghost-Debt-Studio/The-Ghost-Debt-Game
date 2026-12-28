@@ -1290,13 +1290,16 @@ export const VILLAGE_DIALOGUE = {
     speaker: "White Ghost",
     wave: "act1",
     acoustic: "supernatural",
-    text: "Why did your family kill me… why?",
-    km: "ហេតុអីគ្រួសារឯងសម្លាប់ខ្ញុំ… ហេតុអី…",
-    clip: 3.21,
-    seconds: 3.46,
+    text: "Why did your family kill me — why…",
+    km: "ហេតុអីគ្រួសារឯងសម្លាប់យើង — ហេតុអី…",
+    clip: 2.31,
+    seconds: 3.21,
     chunks: [
-      { en: "Why did your family kill me…", km: "ហេតុអីគ្រួសារឯងសម្លាប់ខ្ញុំ…", at: 0 },
-      { en: "why?", km: "ហេតុអី…", at: 2 },
+      {
+        en: "Why did your family kill me — why…",
+        km: "ហេតុអីគ្រួសារឯងសម្លាប់យើង — ហេតុអី…",
+        at: 0,
+      },
     ],
   },
   "E1-G09-ROAD-BLACKOUT": {

@@ -95,6 +95,8 @@ export class ActThreeEscape {
     this.ghostLight.specular.set(0.55, 0.65, 0.8);
     this.ghostLight.range = 8.0;
     this.ghostLight.intensity = 0;
+    this.ghostLight.renderPriority = 10;
+    this.ghostLight.shadowEnabled = false;
     this.ghostLight.includedOnlyMeshes = this.form.figure.meshes;
 
     this.standoff = new LastStandoff(
@@ -229,6 +231,35 @@ export class ActThreeEscape {
       : t("escape.banner.downstairs");
   }
 
+  /** Pre-warms both solid and fading dissolve pipelines during scene warmup without leaving stale state. */
+  prepareWarm(): () => void {
+    const pos = this.root.position.clone();
+    const rot = this.root.rotation.clone();
+    const wasEnabled = this.root.isEnabled();
+    this.root.position.set(0, 2.5, -18);
+    this.root.rotation.set(0, 0, 0);
+    this.root.setEnabled(true);
+    this.form.place(Vector3.Zero(), 0);
+    this.form.setWarmMode("solid");
+    let frame = 0;
+    const obs = this.game.scene.onBeforeRenderObservable.add(() => {
+      this.form.setWarmMode(Math.floor(frame++ / 3) % 2 ? "solid" : "fading");
+    });
+    return () => {
+      this.game.scene.onBeforeRenderObservable.remove(obs);
+      this.root.position.copyFrom(pos);
+      this.root.rotation.copyFrom(rot);
+      if (wasEnabled) {
+        this.form.setWarmMode("solid");
+        this.root.setEnabled(true);
+      } else {
+        this.form.setWarmMode("hidden");
+        this.root.setEnabled(false);
+        this.ghostLight.intensity = 0;
+      }
+    };
+  }
+
   /** Stages the escape immediately for QA / live visual capture. */
   stage(spawn = ESCAPE_GHOST_SPAWN): void {
     if (this.recovering) return;
@@ -360,6 +391,7 @@ export class ActThreeEscape {
     // Pose the pursuing white-dress ghost smoothly in her own cold light, her head on one side
     const pos = this.brain.position.clone();
     if (pos.y < 0.45) pos.y = this.groundAt(pos.x, pos.z);
+    if (!this.root.isEnabled()) this.root.setEnabled(true);
     this.root.position.copyFrom(pos);
     this.form.setHorror(
       peering
@@ -471,6 +503,7 @@ export class ActThreeEscape {
       this.villageAudio.play("doorSlam", caughtInWardrobe.front, 0.94);
     }
     this.hiding?.exit(false);
+    g.camera.computeWorldMatrix();
 
     const eye = g.camera.globalPosition;
     const forward = g.camera.getForwardRay().direction;

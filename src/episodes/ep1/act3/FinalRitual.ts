@@ -126,12 +126,24 @@ export class FinalRitual {
     // 0b. Cast-bronze ritual brazier seated atop the forest shrine stone hearth (`this.burnerAt`)
     this.burner = craft.root("ritual_burner", [this.burnerAt.x, this.burnerAt.y, this.burnerAt.z]);
     this.burner.rotation.y = OLD_SHRINE.yaw;
-    // 0c. Funeral table bronze offering bowl (`COFFIN_BURNER`) where the house fire refuses the seal
+    // 0c. Funeral table bronze offering bowl (`COFFIN_BURNER`) where the house fire refuses the seal.
+    // Measure actual cloth/table surface so the brazier always sits cleanly proud of the altar cloth.
+    const clothMesh =
+      game.scene.getMeshByName("vreal_fu_table_cloth") ?? game.scene.getMeshByName("fu_table_top");
+    let coffinBurnerY = COFFIN_BURNER.y;
+    if (clothMesh) {
+      clothMesh.computeWorldMatrix(true);
+      const clothTop = clothMesh.getBoundingInfo().boundingBox.maximumWorld.y;
+      if (Number.isFinite(clothTop) && clothTop > 0.4 && clothTop < 0.85) {
+        coffinBurnerY = Math.max(coffinBurnerY, clothTop + 0.004);
+      }
+    }
     this.coffinBurner = craft.root("ritual_coffin_burner", [
       COFFIN_BURNER.x,
-      COFFIN_BURNER.y,
+      coffinBurnerY,
       COFFIN_BURNER.z,
     ]);
+    this.coffinBurner.scaling.setAll(1.38);
 
     const pbrTex = (
       name: string,
@@ -317,6 +329,16 @@ export class FinalRitual {
     );
     coffinAsh.rotation.x = Math.PI / 2;
     craft.finish(coffinAsh, this.coffinBurner, [0, 0.0245, 0], coldAshMat);
+
+    // Invisible pickup assist volume so the bronze offering bowl is effortless to focus from any side
+    const coffinHit = craft.box(
+      this.coffinBurner,
+      "ritual_coffin_burner_pickup",
+      [0.28, 0.18, 0.28],
+      [0, 0.08, 0],
+      coldAshMat,
+    );
+    coffinHit.visibility = 0;
 
     // Irregular faceted charcoal chunks arranged naturally around the bed rim
     const rng = seededRandom(1932);
@@ -596,10 +618,27 @@ export class FinalRitual {
     this.fire.renderPriority = 9;
     this.fire.intensity = 0;
 
-    game.interaction.add("interact_coffin_burner", [
-      ...this.coffinBurner.getChildMeshes(),
+    const coffinFirePotRoot = game.scene.getTransformNodeByName("funeral_fire_pot_realistic");
+    const coffinFirePotMeshes = coffinFirePotRoot
+      ? coffinFirePotRoot
+          .getChildMeshes(false)
+          .filter((m) => m.isVisible && m.visibility > 0 && !/flame|ember|smoke|glow/i.test(m.name))
+      : [];
+    const coffinVisualMeshes = [
+      ...this.coffinBurner.getChildMeshes().filter((m) => m.visibility > 0),
+      ...coffinFirePotMeshes,
       ...area.container.meshes.filter((mesh) => /^main_burner/.test(mesh.name)),
-    ]);
+    ];
+    game.interaction.add(
+      "interact_coffin_burner",
+      [
+        ...this.coffinBurner.getChildMeshes(),
+        ...coffinFirePotMeshes,
+        ...area.container.meshes.filter((mesh) => /^main_burner/.test(mesh.name)),
+      ],
+      coffinVisualMeshes,
+      0.92,
+    );
     game.interaction.add("interact_ritual_burner", [
       ...this.burner.getChildMeshes(),
       ...this.plinth.getChildMeshes(),
@@ -608,11 +647,15 @@ export class FinalRitual {
     game.bus.on("interact:use", ({ id }) => this.use(id));
     game.bus.on("interact:focus", ({ id }) => {
       if (this.progress.broken || this.progress.active) return;
-      if (id === "interact_coffin_burner" && this.progress.ready && !this.progress.placed) {
-        game.hints.show(
-          this.progress.coffinRefused ? "hint.ritualCoffinCold" : "hint.ritualCoffinTry",
-          4,
-        );
+      if (id === "interact_coffin_burner" && !this.progress.placed) {
+        if (this.progress.ready) {
+          game.hints.show(
+            this.progress.coffinRefused ? "hint.ritualCoffinCold" : "hint.ritualCoffinTry",
+            4,
+          );
+        } else if (game.inventory.has("bronze_token")) {
+          game.hints.show("note.ritualNeedsRest", 5);
+        }
         return;
       }
       if (id === "interact_ritual_burner") {
@@ -665,9 +708,24 @@ export class FinalRitual {
         return;
       }
       if (p.placed) return;
-      if (Vector3.Distance(g.player.feet, COFFIN_FEET) > 2.4) {
+      const firePotNode = g.scene.getTransformNodeByName("funeral_fire_pot_realistic");
+      const firePotPos = firePotNode ? firePotNode.getAbsolutePosition() : null;
+      const distBowl = Math.hypot(
+        g.player.feet.x - COFFIN_BURNER.x,
+        g.player.feet.z - COFFIN_BURNER.z,
+      );
+      const distPot = firePotPos
+        ? Math.hypot(g.player.feet.x - firePotPos.x, g.player.feet.z - firePotPos.z)
+        : Infinity;
+      const distFeet = Vector3.Distance(g.player.feet, COFFIN_FEET);
+      if (Math.min(distBowl, distPot, distFeet) > 3.1) {
         g.hints.show("note.ritualStepCloser", 3.5);
         return;
+      }
+      if (firePotPos && distPot < distBowl) {
+        this.coffinSmoke.emitter = firePotPos.add(new Vector3(0, 0.36, 0));
+      } else {
+        this.coffinSmoke.emitter = this.coffinBurner.position.add(new Vector3(0, 0.08, 0));
       }
       const first = p.refuseCoffin();
       g.hands?.animate("strike");

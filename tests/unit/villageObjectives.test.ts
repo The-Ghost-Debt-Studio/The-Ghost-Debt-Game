@@ -436,18 +436,6 @@ describe("villageObjectives", () => {
           },
           ["bronze_token"],
         ).hint,
-      ).toBe("guide.ep1.forestDoors");
-      expect(
-        at(
-          {
-            ...open,
-            "ep1.ritual.ready": true,
-            "ep1.ritual.coffinRefused": true,
-            "ep1.shrineGate.opened": true,
-            "ep1.oldShrine.opened": true,
-          },
-          ["bronze_token"],
-        ).hint,
       ).toBe("guide.ep1.forestCandles");
       expect(
         at(
@@ -456,7 +444,6 @@ describe("villageObjectives", () => {
             "ep1.ritual.ready": true,
             "ep1.ritual.coffinRefused": true,
             "ep1.shrineGate.opened": true,
-            "ep1.oldShrine.opened": true,
             "ep1.shrineRite.solved": true,
           },
           ["bronze_token"],

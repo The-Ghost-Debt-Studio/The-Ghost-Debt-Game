@@ -1,4 +1,4 @@
-import { biquad, mix, noise, normalise } from "@/audio/synth";
+import { biquad, mix, modal, noise, normalise, stickSlip } from "@/audio/synth";
 import { branchSnap } from "@/audio/sounds/nightSounds";
 import { silkWebSnap } from "./chanthouSounds";
 import { bambooKnock } from "./windSounds";
@@ -114,4 +114,54 @@ export function clothFall(rate: number, random: () => number): Float32Array {
   const hem = biquad(noise(Math.floor(rate * 0.18), random), rate, "bandpass", 1700, 0.8);
   mix(out, hem, rate, lands + 0.12, 0.3, (t) => Math.sin(Math.PI * Math.min(1, t / 0.18)));
   return normalise(out, 0.8);
+}
+
+/**
+ * A straw scarecrow's head twisting on its dry bamboo stake: stiff stick-slip bamboo neck
+ * creak, bundled rice-straw fibers crunching and dragging, and a dry locking snap at the end.
+ */
+export function scarecrowNeckTurn(rate: number, random: () => number): Float32Array {
+  const dur = 0.88;
+  const n = Math.floor(rate * dur);
+  const out = new Float32Array(n);
+
+  // Stiff bamboo/wood stake torsion creak via stick-slip impulses through hollow neck modes.
+  const slip = stickSlip(
+    n,
+    rate,
+    random,
+    (t) => 16 + 22 * Math.sin(Math.PI * Math.min(1, t / 0.72)) + 9 * t,
+    (t) => Math.sin(Math.PI * Math.min(1, t / 0.76)) ** 1.15,
+    0.88,
+  );
+  const neck = modal(slip, rate, [
+    [195, 0.024, 1.0],
+    [430, 0.017, 0.78],
+    [890, 0.011, 0.56],
+    [1640, 0.007, 0.34],
+  ]);
+
+  // Dry bundled rice straw twisting and crackling around the collar.
+  const strawHi = biquad(noise(n, random), rate, "bandpass", 3100, 0.65);
+  const strawMid = biquad(noise(n, random), rate, "bandpass", 1050, 0.9);
+  let crackle = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / rate;
+    const u = Math.min(1, t / 0.78);
+    const twistEnv = Math.sin(Math.PI * u) ** 1.1;
+    if (random() < 0.0045 * twistEnv) crackle = 0.75 + random() * 0.45;
+    crackle *= 0.988;
+    out[i] =
+      neck[i] * 0.95 +
+      strawHi[i] * (0.26 * twistEnv + 0.65 * crackle) +
+      strawMid[i] * (0.22 * twistEnv);
+  }
+
+  // Dry stalk snap right as the head stops dead facing Sora.
+  const snap = biquad(branchSnap(rate, random), rate, "bandpass", 1180, 1.3);
+  mix(out, normalise(snap, 0.7), rate, 0.56, 0.55, (t) => Math.exp(-t / 0.09));
+
+  const tail = Math.floor(rate * 0.08);
+  for (let i = 0; i < tail; i++) out[n - 1 - i] *= i / tail;
+  return normalise(out, 0.84);
 }

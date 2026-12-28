@@ -40,6 +40,14 @@ import { inFuneralRoom, inHall } from "../data/funeral";
 /** CP2: just inside the hall's front door, facing the altar and the coffin beyond it. */
 export const CP2_FEET = inHall(0, 0, -2);
 
+/**
+ * True when Sora has arrived upstairs on the main stilt house's upper floor or front/back veranda
+ * (excluding the ground floor below and the separate elevated kitchen house to the west).
+ */
+export function isUpstairsForPhone(feet: { x: number; y: number; z: number }): boolean {
+  return feet.y >= 1.85 && Math.abs(feet.x) <= 9.5 && feet.z >= -36.5 && feet.z <= -8.5;
+}
+
 /** Arrival, optional Act I exploration, and the A1-12 → A2-02 handover. */
 export class ActOneBeats {
   readonly progress: VigilProgress;
@@ -226,13 +234,12 @@ export class ActOneBeats {
     return this.shed;
   }
 
-  /** Wait until Sora is inside the farmstead gate so the house phone never double-rings across arrival. */
+  /**
+   * Ring the hall telephone only once Sora actually arrives upstairs in the main house
+   * (top of the front/back stairs, veranda, or hall; never while outside or downstairs).
+   */
   private shouldRingNow(): boolean {
-    return (
-      !this.game.flags.get("ep1.village.puzzlesActive", false) ||
-      this.game.flags.get("ep1.puzzle.gate.open", false) ||
-      this.game.player.feet.z < 36
-    );
+    return isUpstairsForPhone(this.game.player.feet);
   }
 
   update(dt: number): void {
@@ -257,14 +264,11 @@ export class ActOneBeats {
     ) {
       this.progress.update(dt * 12);
     }
-    if (
-      this.wantBell &&
-      !this.bell.active &&
-      !this.arrival.called &&
-      !this.busy &&
-      this.shouldRingNow()
-    ) {
+    const ringNow = this.shouldRingNow();
+    if (this.wantBell && !this.bell.active && !this.arrival.called && !this.busy && ringNow) {
       this.bell.start();
+    } else if (this.bell.active && !ringNow) {
+      this.bell.stop();
     }
     this.bell.update(dt);
     this.lateCall.update(dt);

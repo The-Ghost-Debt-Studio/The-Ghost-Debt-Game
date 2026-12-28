@@ -602,6 +602,7 @@ export class UnderHouseHunt {
       this.yankWardrobe?.(caughtInWardrobe.id);
       this.hiding?.exit(false);
     }
+    g.camera.computeWorldMatrix();
     const forward = g.camera.getForwardRay().direction;
     this.models.confront(g.camera.globalPosition, forward, 0.6);
     await after(0.65);

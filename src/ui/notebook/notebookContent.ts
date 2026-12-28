@@ -9,8 +9,12 @@ import {
 } from "@/episodes/ep1/data/chanthouPuzzle";
 import { OLD_SHRINE_OPENED } from "@/episodes/ep1/data/oldShrine";
 import {
+  CANDLE_SQUARE,
+  formatCandleSquareRows,
+  parseCandleOrder,
   SHRINE_GATE_OPENED,
   SHRINE_PAGE_TAKEN,
+  SHRINE_SQUARE_ORDER,
   SHRINE_SQUARE_SOLVED,
 } from "@/episodes/ep1/data/shrineRite";
 import type { NightMark, SectionId, SketchEntry } from "../diegetic/sketchbookContent";
@@ -125,8 +129,11 @@ export function notebookContent(
   if (showForestShrine) {
     const steps = [
       { id: "gate", done: gateOpen, text: "Untie the three red knots at the bamboo gate" },
-      { id: "doors", done: shrineOpen, text: "Open the red-corded shrine doors" },
-      { id: "candles", done: candlesSolved, text: "Light the nine altar candles in order (1–9)" },
+      {
+        id: "candles",
+        done: candlesSolved,
+        text: "Light the nine altar candles in order (1–9) to open the shrine doors",
+      },
       { id: "page", done: pageTaken, text: "Take Uncle Sok’s page & blessed match from the tin" },
       ...(coffinRefused || sealBroken
         ? [
@@ -158,7 +165,7 @@ export function notebookContent(
           : pageTaken
             ? "All nine candles stood where Uncle Sok’s went out. His page and blessed match are in my bag — the vigil incense and lamp burn slower, the Krasue keeps further back, and the final ritual will burn faster."
             : knowsSquare
-              ? "Past the broken back fence behind the tool shed. Number square from the gate cloth: 2 9 4 · 7 5 3 · 6 1 8 (every row makes 15)."
+              ? `Past the broken back fence behind the tool shed. Number square from the gate cloth: ${formatCandleSquareRows(parseCandleOrder(flags.get(SHRINE_SQUARE_ORDER, "")) ?? CANDLE_SQUARE, "en")} (light 1 to 9 in order).`
               : "Past the tool shed in the north-east corner, a red thread runs through the broken back fence into the old forest.",
       pageBreakBefore: hasNotesGroup,
     });
