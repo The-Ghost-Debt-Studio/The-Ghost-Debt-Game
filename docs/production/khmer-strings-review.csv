@@ -747,3 +747,7 @@ People will say I shut that gate to keep it away from the village. I tied it in 
 "voice.E1-F03-GONE","Someone was standing right there…","មិញមានគេឈរនៅហ្នឹង…","Draft","Old forest shrine (new): needs a native read","",""
 "voice.E1-F04-STRAW","That scarecrow… it wasn't there before.","ទីងមោងហ្នឹង… មិញអត់នៅទីនេះទេ។","Draft","Old forest shrine (new): needs a native read","",""
 "voice.E1-F05-PAGE","Uncle Sok shut it in here to wait for him… and he never came back.","ពូសុខចងវាទុកឱ្យរង់ចាំគាត់… តែគាត់អត់បានត្រឡប់មកវិញទេ។","Draft","Old forest shrine (new): needs a native read","",""
+"checkpoint.studioBedroom","Studio · Bedroom","ស្ទូឌីយោ · បន្ទប់គេង","Draft","Studio opening dream (new): needs a native read","",""
+"voice.E1-P00-1","Sora… Sora, listen to Mom.","សូរ៉ា… សូរ៉ា ស្ដាប់ម៉ាក់ណាកូន។","Draft","Studio opening dream (new): Kanha speaking softly in dream; needs a native read","",""
+"voice.E1-P00-2","Don't go anywhere tonight… please, stay here. Don't go back to that house.","យប់នេះកូនកុំទៅណាឱ្យសោះ… នៅទីនេះទៅកូន កុំត្រឡប់ទៅផ្ទះនោះវិញអី។","Draft","Studio opening dream (new): Kanha warning Sora not to leave; needs a native read","",""
+"voice.E1-P00-3","…Mom? Just a dream… I should check my desk.","…ម៉ាក់? គ្រាន់តែយល់សប្ដិទេតើ… ទៅមើលតុសរសេរសិន។","Draft","Studio opening dream (new): Sora waking up in bed; needs a native read","",""

@@ -47,6 +47,14 @@ import { SavePoint } from "@/systems/saves/SavePoint";
 import { warmSceneViews } from "@/render/warmSceneViews";
 import { mergeRigidHierarchy } from "@/render/staticBatcher";
 import { EpisodeClockUi } from "../clock/EpisodeClock";
+import {
+  BEDROOM_WAKE_FEET,
+  BEDROOM_WAKE_PITCH,
+  BEDROOM_WAKE_YAW,
+  STUDIO_DREAM_FLAG,
+  shouldPlayOpeningDream,
+} from "../data/studioDream";
+import { StudioDreamOpening } from "./StudioDreamOpening";
 
 const ILLUSTRATION = "interact_illustration";
 const DRAWER = "interact_drawer";
@@ -170,6 +178,11 @@ export class Prologue {
   private markEntered = () => {};
   /** Resolves when the player presses Enter: the rain and the room start only then. */
   private readonly entered = new Promise<void>((resolve) => (this.markEntered = resolve));
+  private markDreamDone = () => {};
+  /** Resolves once the opening dream has ended (or immediately if skipped). */
+  private readonly dreamDone = new Promise<void>((resolve) => (this.markDreamDone = resolve));
+  private openingDreamPending = false;
+  private dream: StudioDreamOpening | null = null;
   private speaking: StaticSound | null = null;
   private speechDepth = 0;
   private phoneHorrorDuck = false;
@@ -384,12 +397,43 @@ export class Prologue {
         ? devSpots[new URLSearchParams(location.search).get("at") ?? ""]
         : undefined;
     const spawn = this.area.level.spawns.get("player");
+    this.openingDreamPending = shouldPlayOpeningDream({
+      resumedSave: Boolean(game.resumedSave),
+      dreamSeen: game.flags.get(STUDIO_DREAM_FLAG, false),
+      phoneAnswered: game.flags.get("ep1.phone.answered", false),
+      hasDevSpot: Boolean(devSpot),
+    });
     game.spawnPlayer(
-      devSpot ? new Vector3(...devSpot.pos) : spawn?.position,
-      devSpot ? devSpot.yaw : (spawn?.yaw ?? Math.PI),
+      devSpot
+        ? new Vector3(...devSpot.pos)
+        : this.openingDreamPending
+          ? BEDROOM_WAKE_FEET.clone()
+          : spawn?.position,
+      devSpot ? devSpot.yaw : this.openingDreamPending ? BEDROOM_WAKE_YAW : (spawn?.yaw ?? Math.PI),
     );
     for (const ladder of this.area.level.ladders) game.player.addLadder(ladder);
-    game.player.pitch = devSpot ? devSpot.pitch : 0.6;
+    game.player.pitch = devSpot
+      ? devSpot.pitch
+      : this.openingDreamPending
+        ? BEDROOM_WAKE_PITCH
+        : 0.6;
+    if (this.openingDreamPending) {
+      this.dream = new StudioDreamOpening({
+        game,
+        lights: this.lights,
+        scares: this.scares,
+        score: () => this.score,
+        say: (line, interrupt) => this.say(line, interrupt),
+        waitForDialogueReady: () => this.dialogueReady,
+        playBreath: () => this.play("breath", game.camera.globalPosition),
+        lines: {
+          dream1: LINES.dream1,
+          dream2: LINES.dream2,
+          dream3: LINES.dream3,
+        },
+      });
+      this.dream.prepareSleepingPose();
+    }
 
     // Studio checkpoints restore the collected props and drawer, not just inventory.
     for (const [id, pickup] of Object.entries(PICKUPS)) {
@@ -536,6 +580,7 @@ export class Prologue {
       for (const mesh of warmedInk) mesh.isVisible = false;
       hideQuests();
       hide();
+      if (this.openingDreamPending) this.dream?.prepareSleepingPose();
     }
   }
 
@@ -599,8 +644,9 @@ export class Prologue {
     game.atmosphere.nightSightIntensity = 1.8 * eyes;
     game.atmosphere.update(dt, this.lights.lightAtEye(game.camera.globalPosition));
     // Thunder follows each flash after a few seconds (sound travels about 1 km in 3 s).
+    // During the opening dream, `StudioDreamOpening` fires its own synced wake-up thunderclap.
     const flashing = this.lights.flashing;
-    if (flashing && !this.wasFlashing) {
+    if (flashing && !this.wasFlashing && !this.openingDreamPending) {
       const stormAt =
         this.area.level.markers.get("lightning")?.position ?? new Vector3(-2.6, 3.8, 4.0);
       const timer = setTimeout(
@@ -632,18 +678,38 @@ export class Prologue {
     this.markEntered();
     this.soundsReady ??= this.makeSounds();
 
-    // P01: rain, the storm and the desk lamp; Sora at her drafting table, the Wat
-    // Phnom illustration inked to the middle. Look and move hints if she sits still.
-    void game.fade.to(0, 1.25);
-    this.clock?.announce(game.flags.has("ep1.clock.stopped") ? "20:12" : "20:00", undefined, false);
-    game.cutscene = false;
-    game.interaction.allow = (id) => studioTargetAllowedFrom(id, game.camera.globalPosition);
-    void this.idleHints();
-    void this.ink.inkLine(0.01);
+    // P00 (fresh game): Sora dreams in the back bedroom of her mother warning her not to go
+    // anywhere tonight, jolts awake on a thunderclap, and gets up to check her writing desk.
+    if (this.openingDreamPending && this.dream) {
+      await this.dream.play();
+      this.openingDreamPending = false;
+      this.markDreamDone?.();
+      this.clock?.announce("20:00", undefined, false);
+      game.interaction.allow = (id) => studioTargetAllowedFrom(id, game.camera.globalPosition);
+      void this.idleHints();
+      void this.ink.inkLine(0.01);
+      game.flags.set("ep1.opening.version", 2);
+      if (!game.flags.has("game.run")) game.flags.set("game.run", crypto.randomUUID());
+      if (!game.resumedSave) await this.saveProgress("Studio · Bedroom");
+    } else {
+      this.markDreamDone?.();
+      // P01: rain, the storm and the desk lamp; Sora at her drafting table, the Wat
+      // Phnom illustration inked to the middle. Look and move hints if she sits still.
+      void game.fade.to(0, 1.25);
+      this.clock?.announce(
+        game.flags.has("ep1.clock.stopped") ? "20:12" : "20:00",
+        undefined,
+        false,
+      );
+      game.cutscene = false;
+      game.interaction.allow = (id) => studioTargetAllowedFrom(id, game.camera.globalPosition);
+      void this.idleHints();
+      void this.ink.inkLine(0.01);
 
-    game.flags.set("ep1.opening.version", 2);
-    if (!game.flags.has("game.run")) game.flags.set("game.run", crypto.randomUUID());
-    if (!game.resumedSave) await this.saveProgress("Studio · Drafting table");
+      game.flags.set("ep1.opening.version", 2);
+      if (!game.flags.has("game.run")) game.flags.set("game.run", crypto.randomUUID());
+      if (!game.resumedSave) await this.saveProgress("Studio · Drafting table");
+    }
 
     // P02–P06: first collect the writing desk & drawer items (sketchbook, matches, letter bundle).
     // The instant all three are taken, the telephone rings immediately; no other items in the
@@ -1447,6 +1513,7 @@ export class Prologue {
       ["pen", null, sounds.penScratch, "sfx", desk, { volume: 0.55 }],
       ["pickup", null, sounds.pickUp, "sfx", desk, { volume: 0.55 }],
       ["drawer", null, sounds.drawerOpen, "sfx", at(DRAWER, desk), { volume: 0.72 }],
+      ["breath", "sfx_ep1_studio_breath", sounds.penScratch, "sfx", desk, { volume: 0.72 }],
       ["train", null, sounds.trainPassing, "ambience", desk, { minDistance: 20 }],
     ];
     // Start in the front plastered studio; update() smoothly crossfades into back bedroom & bathroom.
@@ -1506,7 +1573,8 @@ export class Prologue {
       const hiss = await loadClip("amb_ep1_village_radio");
       if (this.game.scene.isDisposed) return;
       await this.radio.load(audio, this.radioProp.speaker, song, hiss);
-      void this.entered.then(() => {
+      const radioGate = this.openingDreamPending ? this.dreamDone : this.entered;
+      void radioGate.then(() => {
         if (!this.game.scene.isDisposed) this.radio?.start();
       });
     }

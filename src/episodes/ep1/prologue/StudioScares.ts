@@ -723,9 +723,12 @@ export class StudioScares {
       }
     }
 
-    // Hollow knocking from behind the closed bathroom door as Sora approaches before stepping in.
+    // Hollow knocking from behind the closed bathroom door as Sora returns to the back room
+    // after Vuthy's phone call (never right as she wakes up in bed before checking her desk).
     if (
       !this.done("bathKnock") &&
+      !game.cutscene &&
+      game.flags.get("ep1.phone.answered", false) &&
       inBackRoom(eye) &&
       !inBathroom(eye) &&
       !this.isDoorOpen("haunt_bath_door") &&

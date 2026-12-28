@@ -23,7 +23,7 @@ export interface Line {
 }
 
 export interface StudioLine extends Line {
-  speaker: "Sora" | "Vuthy";
+  speaker: "Sora" | "Vuthy" | "Mom";
   km: string;
   clip: number;
 }
@@ -31,7 +31,9 @@ export interface StudioLine extends Line {
 /** Localizes Studio speaker labels for English and Khmer subtitle modes. */
 export function studioSpeakerName(speaker: StudioLine["speaker"], lang: string): string {
   if (lang !== "km") return speaker;
-  return speaker === "Vuthy" ? "បងវុទ្ធី" : "សូរ៉ា";
+  if (speaker === "Vuthy") return "បងវុទ្ធី";
+  if (speaker === "Mom") return "ម៉ាក់";
+  return "សូរ៉ា";
 }
 
 /** Recorded Khmer voice URLs for a Studio dialogue line (Opus first, AAC for iOS/Safari). */
@@ -40,8 +42,32 @@ export function studioVoiceUrls(id: string): string[] {
   return [`${base}.ogg`, `${base}.m4a`];
 }
 
-/** Natural, conversational Studio lines (core beats + non-blocking exploration & scare reactions). */
+/** Natural, conversational Studio lines (opening dream + core beats + exploration reactions). */
 export const LINES = {
+  dream1: {
+    id: "E1-P00-1",
+    speaker: "Mom",
+    text: "Sora… Sora, listen to Mom.",
+    km: "សូរ៉ា… សូរ៉ា ស្ដាប់ម៉ាក់ណាកូន។",
+    clip: 2.9,
+    seconds: 3.6,
+  },
+  dream2: {
+    id: "E1-P00-2",
+    speaker: "Mom",
+    text: "Don't go anywhere tonight… please, stay here. Don't go back to that house.",
+    km: "យប់នេះកូនកុំទៅណាឱ្យសោះ… នៅទីនេះទៅកូន កុំត្រឡប់ទៅផ្ទះនោះវិញអី។",
+    clip: 4.95,
+    seconds: 5.8,
+  },
+  dream3: {
+    id: "E1-P00-3",
+    speaker: "Sora",
+    text: "…Mom? Just a dream… I should check my desk.",
+    km: "…ម៉ាក់? គ្រាន់តែយល់សប្ដិទេតើ… ទៅមើលតុសរសេរសិន។",
+    clip: 3.76,
+    seconds: 4.6,
+  },
   letters: {
     id: "E1-P03-1",
     speaker: "Sora",

@@ -42,7 +42,7 @@ Three wrong beliefs, three turns. The last turn is the biggest.
 
 ### Prologue · Phnom Penh, 8:00 PM
 
-Sora draws alone in her studio. In the drawer is a bundle of letters from her grandmother. She has not opened them for three years, since her father died. She doesn't open them now.
+Sora wakes in her back bedroom from a rainy dream of her late mother Kanha pleading with her not to go anywhere tonight—not to go back to that house. Shaken by a thunderclap, she gets out of bed and goes to her studio desk. In the drawer is a bundle of letters from her grandmother. She has not opened them for three years, since her father died. She doesn't open them now.
 
 At 8:12 the ink crawls across her drawing, the candle dies and the clock stops. The phone rings. It is her cousin Vuthy, in terror. His father, Uncle Sok, died two days ago. Something is beating on the door. A scream, breaking glass, silence.
 

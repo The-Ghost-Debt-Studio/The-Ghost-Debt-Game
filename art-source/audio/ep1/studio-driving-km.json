@@ -20,9 +20,67 @@
       "seed": 618,
       "referenceText": "អូយ… ភ្លៀងលិចផ្លូវអស់ហើយក្មួយអើយ! យប់ស្មើនេះ មានអ្នកចាំនៅផ្ទះអត់ហ្នឹង?",
       "reference": "studio-driving-cast/driver-reference.wav"
+    },
+    "kanha": {
+      "preset": "Woman 2",
+      "source": "https://huggingface.co/spaces/muyleanging/VoxPocket-TTS-Demo/tree/91c9f9741fa7d927961111f6fc2397e3ad3a4a63/voices",
+      "reference": "village-cast/kanha-reference.wav",
+      "referenceText": "នេះជាសំឡេងនិយាយសាកល្បង ហើយខ្ញុំសង្ឃឹមថាវាមានភាពច្បាស់លាស់គ្រប់គ្រាន់ក្នុងការអានសាររបស់លោកអ្នក។"
     }
   },
   "takes": [
+    {
+      "key": "studio_dream1",
+      "id": "E1-P00-1",
+      "role": "kanha",
+      "acoustic": "dream",
+      "seed": 1921,
+      "cfg": 1.85,
+      "en": "Sora… Sora, listen to Mom.",
+      "text": "សូរ៉ា… សូរ៉ា ស្ដាប់ម៉ាក់ណាកូន។",
+      "tts": "សូរ៉ា… សូរ៉ា ស្ដាប់ម៉ាក់ណាកូន។",
+      "segments": [
+        "សូរ៉ា…",
+        "សូរ៉ា ស្ដាប់ម៉ាក់ណាកូន។"
+      ],
+      "pause": 0.45,
+      "asset": "vo_studio_km_E1-P00-1"
+    },
+    {
+      "key": "studio_dream2",
+      "id": "E1-P00-2",
+      "role": "kanha",
+      "acoustic": "dream",
+      "seed": 1922,
+      "cfg": 1.85,
+      "en": "Don't go anywhere tonight… please, stay here. Don't go back to that house.",
+      "text": "យប់នេះកូនកុំទៅណាឱ្យសោះ… នៅទីនេះទៅកូន កុំត្រឡប់ទៅផ្ទះនោះវិញអី។",
+      "tts": "យប់នេះកូនកុំទៅណាឱ្យសោះ… នៅទីនេះទៅកូន កុំត្រឡប់ទៅផ្ទះនោះវិញអី។",
+      "segments": [
+        "យប់នេះកូនកុំទៅណាឱ្យសោះ…",
+        "នៅទីនេះទៅកូន កុំត្រឡប់ទៅផ្ទះនោះវិញអី។"
+      ],
+      "pause": 0.42,
+      "asset": "vo_studio_km_E1-P00-2"
+    },
+    {
+      "key": "studio_dream3",
+      "id": "E1-P00-3",
+      "role": "sora",
+      "acoustic": "studio",
+      "seed": 2109,
+      "cfg": 1.95,
+      "en": "…Mom? Just a dream… I should check my desk.",
+      "text": "…ម៉ាក់? គ្រាន់តែយល់សប្ដិទេតើ… ទៅមើលតុសរសេរសិន។",
+      "tts": "ម៉ាក់? គ្រាន់តែយល់សប្ដិទេតើ… ទៅមើលតុសរសេរសិន។",
+      "segments": [
+        "ម៉ាក់?",
+        "គ្រាន់តែយល់សប្ដិទេតើ…",
+        "ទៅមើលតុសរសេរសិន។"
+      ],
+      "pause": 0.4,
+      "asset": "vo_studio_km_E1-P00-3"
+    },
     {
       "key": "studio_letters",
       "id": "E1-P03-1",

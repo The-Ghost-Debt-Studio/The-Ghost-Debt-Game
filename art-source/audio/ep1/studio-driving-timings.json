@@ -1,6 +1,24 @@
 {
   "takes": [
     {
+      "key": "studio_dream1",
+      "asset": "vo_studio_km_E1-P00-1",
+      "role": "kanha",
+      "clip": 2.9
+    },
+    {
+      "key": "studio_dream2",
+      "asset": "vo_studio_km_E1-P00-2",
+      "role": "kanha",
+      "clip": 4.95
+    },
+    {
+      "key": "studio_dream3",
+      "asset": "vo_studio_km_E1-P00-3",
+      "role": "sora",
+      "clip": 3.76
+    },
+    {
       "key": "studio_letters",
       "asset": "vo_studio_km_E1-P03-1",
       "role": "sora",
