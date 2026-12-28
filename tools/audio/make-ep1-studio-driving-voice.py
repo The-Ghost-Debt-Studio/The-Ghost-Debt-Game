@@ -193,6 +193,14 @@ def master_and_encode(raw_wav: Path, asset_name: str, acoustic: str, phone_knock
             "acompressor=threshold=-20dB:ratio=2.0:attack=10:release=120:makeup=1.2",
             -16.5,
         ),
+        "dream": (
+            "highpass=f=105,lowpass=f=7600,"
+            "equalizer=f=240:t=q:w=1.1:g=1.8,"
+            "equalizer=f=2400:t=q:w=1.4:g=-1.2,"
+            "acompressor=threshold=-24dB:ratio=2.2:attack=10:release=140:makeup=1.4,"
+            "aecho=0.82:0.74:72|178|330:0.28|0.16|0.08",
+            -17.2,
+        ),
     }
     fx, target_lufs = profiles[acoustic]
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -269,9 +277,34 @@ def main() -> None:
     sr = model.tts_model.sample_rate
     print(f"Loaded in {time.time() - t0:.1f}s (sr={sr})", flush=True)
 
+    needed_roles = {
+        t["role"] for t in takes if only_keys is None or t["key"] in only_keys
+    }
     caches: dict[str, dict] = {}
     for role, cfg in cast.items():
+        if role not in needed_roles:
+            continue
         ref_path = AUDIO_SRC / cfg["reference"]
+        if not ref_path.exists() and cfg.get("direction"):
+            ref_path.parent.mkdir(parents=True, exist_ok=True)
+            ref_seed = int(cfg.get("seed", 1920))
+            print(f"  designing {role} reference -> {ref_path.name}", flush=True)
+            torch.manual_seed(ref_seed)
+            if torch.backends.mps.is_available():
+                torch.mps.manual_seed(ref_seed)
+            ref_wav = model.generate(
+                text=f"({cfg['direction']}){clean_tts(cfg['referenceText'])}",
+                cfg_value=1.6,
+                inference_timesteps=24,
+                min_len=2,
+                max_len=2048,
+                retry_badcase=True,
+                retry_badcase_max_times=3,
+                retry_badcase_ratio_threshold=6.0,
+            )
+            ref_wav = trim_silence(ref_wav, sr)
+            sf.write(str(ref_path), ref_wav, sr)
+            print(f"  saved {ref_path.name} ({len(ref_wav) / sr:.2f}s)", flush=True)
         caches[role] = model.tts_model.build_prompt_cache(
             prompt_text=clean_tts(cfg["referenceText"]),
             prompt_wav_path=str(ref_path),
@@ -329,7 +362,8 @@ def main() -> None:
                 )
                 seg_w = trim_silence(w_t.squeeze(0).detach().cpu().numpy(), sr)
                 rms = float(np.sqrt(np.mean(seg_w**2))) if seg_w.size else 0.0
-                if rms < 0.004 or len(seg_w) / sr < 0.45:
+                min_seg_s = 0.24 if len(clean_tts(p_text)) <= 8 else 0.45
+                if rms < 0.004 or len(seg_w) / sr < min_seg_s:
                     ok = False
                     break
                 seg_wavs.append(seg_w)

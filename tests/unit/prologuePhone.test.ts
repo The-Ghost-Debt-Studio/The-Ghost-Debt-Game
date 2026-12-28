@@ -145,3 +145,69 @@ it("rings the phone immediately once desk & drawer items are collected, then unl
     vi.useRealTimers();
   }
 });
+
+it("plays the opening bedroom dream before desk objectives on a fresh start and saves Studio · Bedroom", async () => {
+  const order: string[] = [];
+  const dreamPlay = vi.fn(() => {
+    order.push("dream");
+    return Promise.resolve();
+  });
+  const markDreamDone = vi.fn(() => order.push("dreamDone"));
+  const state = {
+    openingDreamPending: true,
+    dream: { play: dreamPlay },
+    markDreamDone,
+    game: {
+      cutscene: false,
+      resumedSave: null,
+      input: { lockPointer: vi.fn() },
+      player: { inputEnabled: false },
+      audio: null,
+      fade: { to: vi.fn(), waitForEnter: vi.fn() },
+      interaction: { allow: () => true },
+      flags: new Flags(),
+      inventory: { has: () => true },
+      satchel: { close: vi.fn() },
+      sketchbook: {
+        written: new Set<string>(),
+        restore: vi.fn(),
+        close: vi.fn(),
+      },
+      hints: { show: vi.fn() },
+    },
+    ink: { inkLine: vi.fn() },
+    score: new DreadScore(null),
+    bell: new PhoneBell(null),
+    ringing: false,
+    objectives: { show: vi.fn(), hide: vi.fn() },
+    packingList: () => [],
+    quests: { complete: () => true, hasGateKey: () => true, objectives: () => [] },
+    deskDone: Reflect.get(Prologue.prototype, "deskDone") as () => boolean,
+    preCallBlockHint: Reflect.get(Prologue.prototype, "preCallBlockHint") as () => string | null,
+    showObjectives: Reflect.get(Prologue.prototype, "showObjectives") as () => void,
+    stairGateHint: Reflect.get(Prologue.prototype, "stairGateHint") as () => string,
+    makeSounds: vi.fn(),
+    markEntered: vi.fn(),
+    idleHints: vi.fn(),
+    until: vi.fn(() => {
+      order.push("until");
+      return Promise.resolve();
+    }),
+    phoneCall: vi.fn(() => {
+      state.ringing = false;
+      state.game.flags.set("ep1.phone.answered", true);
+    }),
+    leave: vi.fn(),
+    saveProgress: vi.fn((loc?: string) => {
+      if (loc) order.push(`save:${loc}`);
+      return Promise.resolve();
+    }),
+    used: vi.fn(() => Promise.resolve()),
+  };
+  const run = Reflect.get(Prologue.prototype, "run") as (this: typeof state) => Promise<void>;
+  await run.call(state);
+  expect(dreamPlay).toHaveBeenCalledOnce();
+  expect(markDreamDone).toHaveBeenCalledOnce();
+  expect(state.openingDreamPending).toBe(false);
+  expect(order.slice(0, 3)).toEqual(["dream", "dreamDone", "save:Studio · Bedroom"]);
+});

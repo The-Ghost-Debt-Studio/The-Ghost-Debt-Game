@@ -64,6 +64,8 @@ export class PlayerController {
   headBobEnabled = true;
   /** When false, input is ignored (scripted sequences, menus). */
   inputEnabled = true;
+  /** When true, an external scripted sequence drives `camera.position` and `camera.rotation`. */
+  externalCamera = false;
   /** 0–1 subtle handheld adrenaline tremor while dread / a nearby ghost presses in. */
   dreadTremor = 0;
   /**
@@ -639,6 +641,9 @@ export class PlayerController {
       kickPitch += Math.sin(this.tremorClock * 11.3) * tr;
       kickRoll += Math.cos(this.tremorClock * 8.7) * tr * 1.1;
     }
+
+    // Scripted first-person sequences (e.g. waking up in bed) own the camera directly.
+    if (this.externalCamera) return;
 
     // Never let UniversalCamera inertia or an external quaternion fight Euler player look,
     // and never let kickPitch push camera.rotation.x past maxPitch into ±90° gimbal flip.

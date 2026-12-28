@@ -6,7 +6,7 @@ import { LINES, studioSpeakerName, studioVoiceUrls } from "@/episodes/ep1/data/p
 describe("studio prologue dialogue", () => {
   it("voices every studio line in Khmer (OGG + M4A) with bilingual subtitles and readable pacing", () => {
     const entries = Object.values(LINES);
-    expect(entries.length).toBeGreaterThanOrEqual(9);
+    expect(entries.length).toBeGreaterThanOrEqual(12);
     const ids = new Set<string>();
     for (const line of entries) {
       expect(ids.has(line.id)).toBe(false);
@@ -27,7 +27,9 @@ describe("studio prologue dialogue", () => {
   it("localizes Studio speaker names for English and Khmer subtitles", () => {
     expect(studioSpeakerName("Sora", "en")).toBe("Sora");
     expect(studioSpeakerName("Vuthy", "en")).toBe("Vuthy");
+    expect(studioSpeakerName("Mom", "en")).toBe("Mom");
     expect(studioSpeakerName("Sora", "km")).toBe("សូរ៉ា");
     expect(studioSpeakerName("Vuthy", "km")).toBe("បងវុទ្ធី");
+    expect(studioSpeakerName("Mom", "km")).toBe("ម៉ាក់");
   });
 });
