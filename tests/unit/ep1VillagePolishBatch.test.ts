@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { AssetContainer } from "@babylonjs/core/assetContainer";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
@@ -23,6 +23,7 @@ import {
 } from "@/episodes/ep1/village/YardFenceCleanup";
 import { applySkyShelter } from "@/render/skyShelter";
 import { HOUSE_SHELTER } from "@/episodes/ep1/data/shelter";
+import { assetByteSize } from "./lfsAsset";
 
 describe("Episode 1 Village polish batch", () => {
   it("detects bare fence bays and pushes clipping foliage cleanly away from house yard fences", () => {
@@ -200,10 +201,10 @@ describe("Episode 1 Village polish batch", () => {
     expect(line.text).toBe("Why did your family kill me — why…");
     expect(line.km).toBe("ហេតុអីគ្រួសារឯងសម្លាប់យើង — ហេតុអី…");
     expect(
-      statSync("public/assets/ep1/audio/vo_village_km_E1-G08-WHY-KILL.ogg").size,
+      assetByteSize("public/assets/ep1/audio/vo_village_km_E1-G08-WHY-KILL.ogg"),
     ).toBeGreaterThan(20_000);
     expect(
-      statSync("public/assets/ep1/audio/vo_village_km_E1-G08-WHY-KILL.m4a").size,
+      assetByteSize("public/assets/ep1/audio/vo_village_km_E1-G08-WHY-KILL.m4a"),
     ).toBeGreaterThan(20_000);
 
     const wellSrc = readFileSync("src/episodes/ep1/village/WellAbyss.ts", "utf8");
