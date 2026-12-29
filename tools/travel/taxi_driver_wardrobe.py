@@ -784,7 +784,7 @@ def _palm_point(hand):
     return np.array(hit[0][:])
 
 
-def grip_placement(hand, rim, side, clock_deg, elbow_hint, turn=0.0, palm_psi=None, slant_deg=16.0):
+def grip_placement(hand, rim, side, clock_deg, elbow_hint, turn=0.0, palm_psi=None, slant_deg=16.0, palm_clear=0.0012):
     """Rigid 4x4 placing the rest hand on the rim: the rim runs across the distal palm, slanting
     toward the wrist on the little-finger side, index uppermost; the palm rolls round the tube so
     the wrist points back toward the elbow."""
@@ -801,7 +801,7 @@ def grip_placement(hand, rim, side, clock_deg, elbow_hint, turn=0.0, palm_psi=No
         n_w = -out
         m_w = _unit(np.cross(tan, n_w))
         Rm = np.stack([tan, n_w, m_w], 1) @ np.stack([g, n, m], 1).T
-        t = ctr + out * (rim.r + 0.0012) - Rm @ P_palm
+        t = ctr + out * (rim.r + palm_clear) - Rm @ P_palm
         G = np.eye(4)
         G[:3, :3], G[:3, 3] = Rm, t
         wrist_w = Rm @ hand.wrist + t
@@ -876,37 +876,105 @@ def _finger_curl(hand, rim, G, locals_, k, axes, thresh, stop=math.radians(118.0
     return stop
 
 
-def solve_grip(hand, rim, side, clock_deg, elbow_hint, turn=0.0, tense=0.0, tap=0.0, looseness=0.0):
+def solve_grip(
+    hand,
+    rim,
+    side,
+    clock_deg,
+    elbow_hint,
+    turn=0.0,
+    tense=0.0,
+    tap=0.0,
+    looseness=0.0,
+    palm_psi=None,
+    slant_deg=16.0,
+    palm_clear=0.0012,
+    sequential=False,
+):
     """Hand placement plus finger and thumb rotations wrapping the rim (dict keyed (digit, joint))."""
-    G, psi = grip_placement(hand, rim, side, clock_deg, elbow_hint, turn)
+    G, psi = grip_placement(
+        hand, rim, side, clock_deg, elbow_hint, turn,
+        palm_psi=palm_psi, slant_deg=slant_deg, palm_clear=palm_clear,
+    )
     locals_ = {}
-    press = math.radians(1.0 + 8.0 * tense)  # resting fingers just meet the rim; fear squeezes
-    thresh = rim.r + 0.0007 - 0.0012 * tense
-    for order, k in enumerate(FINGERS):
-        axes = [hand.flex_axis(k, j, locals_) for j in range(3)]
-        theta = _finger_curl(hand, rim, G, locals_, k, axes, thresh)
-        # The ring and little fingers of a relaxed hand lie a touch looser on the rim.
-        theta += press - math.radians(7.0) * looseness * (0.3 + 0.35 * order)
-        for j in range(3):
-            locals_[(k, j)] = _rot(axes[j], CURL_RATIO[j] * theta)
-    # Thumb: swing across to the driver's side of the rim, over the index finger, then curl.
-    rad, tan, ctr = rim.frame(side, clock_deg, turn)
-    psi_t = psi + math.radians(85.0)
-    target = ctr + (rad * math.cos(psi_t) + rim.F * math.sin(psi_t)) * (rim.r + 0.009) + tan * 0.010
-    Rg = G[:3, :3]
-    ch = hand.chains["thumb"]
-    cmc_w = Rg @ ch[0] + G[:3, 3]
-    tip_w = Rg @ ch[3] + G[:3, 3]
-    R_w = _rot_between(tip_w - cmc_w, target - cmc_w)
-    ang_w = math.acos(max(-1.0, min(1.0, (np.trace(R_w) - 1.0) / 2.0)))
-    if ang_w > math.radians(THUMB_SWING_MAX):
-        axis_w = _unit(np.array([R_w[2, 1] - R_w[1, 2], R_w[0, 2] - R_w[2, 0], R_w[1, 0] - R_w[0, 1]]))
-        R_w = _rot(axis_w, math.radians(THUMB_SWING_MAX))
-    locals_[("thumb", 0)] = Rg.T @ R_w @ Rg
-    for j in (1, 2):
-        ax = hand.flex_axis("thumb", j, locals_)  # rest frame, like every local rotation
-        ang = _contact_angle(hand, rim, G, locals_, "thumb", j, ax, -math.radians(25), math.radians(70), thresh + 0.0004)
-        locals_[("thumb", j)] = _rot(ax, ang + press * 0.5)
+    if sequential:
+        # Per-joint sequential contact (MCP -> PIP -> DIP) with generous rim clearance so
+        # proximal phalanges, palm, thumb web, and fingertips wrap snugly with zero rim clipping.
+        thresh = rim.r + 0.0020 - 0.0003 * tense
+        bounds = (
+            (math.radians(5.0), math.radians(58.0)),
+            (math.radians(12.0), math.radians(88.0)),
+            (math.radians(8.0), math.radians(72.0)),
+        )
+        for order, k in enumerate(FINGERS):
+            for j, (lo_a, hi_a) in enumerate(bounds):
+                ax = hand.flex_axis(k, j, locals_)
+                ang = _contact_angle(hand, rim, G, locals_, k, j, ax, lo_a, hi_a, thresh)
+                if j >= 1:
+                    ang = max(
+                        lo_a * 0.5,
+                        ang + math.radians(1.5) * tense - math.radians(4.0) * looseness * (0.2 + 0.3 * order),
+                    )
+                locals_[(k, j)] = _rot(ax, ang)
+        # Thumb rests naturally along the driver-facing upper rim instead of crossing to the far side.
+        rad, tan, ctr = rim.frame(side, clock_deg, turn)
+        psi_t = psi + math.radians(54.0)
+        target = ctr + (rad * math.cos(psi_t) + rim.F * math.sin(psi_t)) * (rim.r + 0.013) + tan * 0.036
+        Rg = G[:3, :3]
+        ch = hand.chains["thumb"]
+        cmc_w = Rg @ ch[0] + G[:3, 3]
+        tip_w = Rg @ ch[3] + G[:3, 3]
+        R_w = _rot_between(tip_w - cmc_w, target - cmc_w)
+        ang_w = math.acos(max(-1.0, min(1.0, (np.trace(R_w) - 1.0) / 2.0)))
+        max_sw = math.radians(24.0)
+        if ang_w > max_sw:
+            axis_w = _unit(np.array([R_w[2, 1] - R_w[1, 2], R_w[0, 2] - R_w[2, 0], R_w[1, 0] - R_w[0, 1]]))
+            R_w = _rot(axis_w, max_sw)
+        locals_[("thumb", 0)] = Rg.T @ R_w @ Rg
+        idx_t_tip = np.where((hand.W[:, [B_IDX["thumb_3"]]].sum(1) > 0.35) & (hand.in_digit == DIGITS.index("thumb")))[0]
+        for j in (1, 2):
+            ax = hand.flex_axis("thumb", j, locals_)
+            ang = _contact_angle(
+                hand, rim, G, locals_, "thumb", j, ax,
+                -math.radians(12.0), math.radians(46.0), thresh + 0.0008,
+            )
+            if j == 2:
+                cand = min(math.radians(46.0), ang + math.radians(3.0) + math.radians(1.5) * tense)
+                loc_test = dict(locals_)
+                loc_test[("thumb", j)] = _rot(ax, cand)
+                if float(rim.dist(hand.skin(hand.bone_mats(G, G, loc_test), idx_t_tip)).min()) >= thresh:
+                    ang = cand
+            else:
+                ang = min(math.radians(46.0), ang + math.radians(1.0) * tense)
+            locals_[("thumb", j)] = _rot(ax, ang)
+    else:
+        press = math.radians(1.0 + 8.0 * tense)  # resting fingers just meet the rim; fear squeezes
+        thresh = rim.r + 0.0007 - 0.0012 * tense
+        for order, k in enumerate(FINGERS):
+            axes = [hand.flex_axis(k, j, locals_) for j in range(3)]
+            theta = _finger_curl(hand, rim, G, locals_, k, axes, thresh)
+            # The ring and little fingers of a relaxed hand lie a touch looser on the rim.
+            theta += press - math.radians(7.0) * looseness * (0.3 + 0.35 * order)
+            for j in range(3):
+                locals_[(k, j)] = _rot(axes[j], CURL_RATIO[j] * theta)
+        # Thumb: swing across to the driver's side of the rim, over the index finger, then curl.
+        rad, tan, ctr = rim.frame(side, clock_deg, turn)
+        psi_t = psi + math.radians(85.0)
+        target = ctr + (rad * math.cos(psi_t) + rim.F * math.sin(psi_t)) * (rim.r + 0.009) + tan * 0.010
+        Rg = G[:3, :3]
+        ch = hand.chains["thumb"]
+        cmc_w = Rg @ ch[0] + G[:3, 3]
+        tip_w = Rg @ ch[3] + G[:3, 3]
+        R_w = _rot_between(tip_w - cmc_w, target - cmc_w)
+        ang_w = math.acos(max(-1.0, min(1.0, (np.trace(R_w) - 1.0) / 2.0)))
+        if ang_w > math.radians(THUMB_SWING_MAX):
+            axis_w = _unit(np.array([R_w[2, 1] - R_w[1, 2], R_w[0, 2] - R_w[2, 0], R_w[1, 0] - R_w[0, 1]]))
+            R_w = _rot(axis_w, math.radians(THUMB_SWING_MAX))
+        locals_[("thumb", 0)] = Rg.T @ R_w @ Rg
+        for j in (1, 2):
+            ax = hand.flex_axis("thumb", j, locals_)  # rest frame, like every local rotation
+            ang = _contact_angle(hand, rim, G, locals_, "thumb", j, ax, -math.radians(25), math.radians(70), thresh + 0.0004)
+            locals_[("thumb", j)] = _rot(ax, ang + press * 0.5)
     # Two fingers lift off the rim (the runtime taps them while he talks).
     if tap > 0.0:
         for k, a1, a2 in (("index", 26.0, 20.0), ("middle", 15.0, 12.0)):
@@ -924,19 +992,19 @@ def place_forearm(hand, G, eric_fa_dir):
     return _about(w, R) @ G
 
 
-def posed_hand(hand, rim, G, G_fa, locals_):
+def posed_hand(hand, rim, G, G_fa, locals_, skin=0.0006):
     mats = hand.bone_mats(G, G_fa, locals_)
     p = hand.skin(mats)
     # Soft tissue: push skin out of the bakelite, then let the push spread to its neighbours so the
     # pads flatten against the rim instead of dimpling vertex by vertex.
-    q = rim.push_out(p)
+    q = rim.push_out(p, skin=skin)
     d = q - p
     for _ in range(4):
         avg = np.zeros_like(d)
         np.add.at(avg, hand.adj_v, d[hand.adj_i])
         avg /= np.maximum(hand.deg, 1.0)[:, None]
         d = d * 0.5 + avg * 0.5
-    return rim.push_out(p + d)
+    return rim.push_out(p + d, skin=skin)
 
 
 def hand_mesh(hand, positions, name, mat, coll):

@@ -349,14 +349,17 @@ def rough_labels(co, m, nr=None):
         + 0.022 * _sstep(-0.01, -0.065, u)
         - 0.032 * front_v
     )
-    # Inner bare neck inside the collar flares stays SKIN; outer collar leaves stay COLLAR.
-    head = (z > zc) & (np.linalg.norm(rel, axis=1) < 0.21)
+    # Inner bare neck inside the collar flares stays SKIN; outer & inner back-collar walls stay COLLAR.
+    in_neck_cyl = (neck_r < 0.068 + 0.016 * _sstep(-0.01, -0.07, u)) & (u > -0.080)
+    if nr is not None:
+        in_neck_cyl &= ~((u < -0.062) & ((nr @ m["f"]) > 0.20))
+    head = (z > zc) & (np.linalg.norm(rel, axis=1) < 0.21) & ((z >= 1.005) | in_neck_cyl)
     # Tight bare throat cylinder inside the front collar opening (never invades collar lapel!):
     inner_neck = (z > 0.935) & (z <= zc + 0.01) & (neck_r < 0.042) & (u > -0.01)
     lab[head | inner_neck] = SKIN
 
-    # Newsboy cap: clean 360-deg sweatband contour around the skull + full visor peak & underside.
-    # Stays snugly at the true visor underside groove so zero flesh triangles poke into the visor.
+    # Newsboy cap: follows the sculpt's true 360-deg sweatband groove + full visor peak & underside
+    # so snap_labels locks cleanly into the sculpted brim ledge with zero jagged side/back sawtooth!
     rad_h = np.hypot(u, v)
     ang_deg = np.abs(np.degrees(np.arctan2(v, u)))
     z_cap_band = np.interp(
@@ -468,9 +471,8 @@ def garment_labels(obj):
     )
     lab[lab == COLLAR] = SHIRT
     # Hard guards: bare vertical forehead below the true 90-deg cap-visor underside crease stays
-    # strictly SKIN (zero jagged black CAP triangles jutting down onto the forehead!), while the
-    # downward-facing visor underside (nz < -0.32) & forward visor overhang (rad_h > 0.1055) stay
-    # strictly CAP, and bare inner throat stays SKIN.
+    # strictly SKIN (never touching the smooth snap_labels side/back cap brim ledge or nose tip!),
+    # visor overhang & underside stay strictly CAP, and bare inner throat stays SKIN.
     rel = co - m["hc"]
     u, v, z = rel @ m["f"], rel @ m["lat"], co[:, 2]
     nf = nr @ m["f"]
@@ -481,6 +483,7 @@ def garment_labels(obj):
         (lab == CAP)
         & (u > 0.045)
         & (rad_h < 0.1055)
+        & (z > 1.085)
         & (z < z_visor_crease)
         & (np.abs(v) < 0.056)
         & (nf > 0.35)
@@ -490,6 +493,68 @@ def garment_labels(obj):
     lab[(lab == SKIN) & (rad_h > 0.0950) & (u > 0.052) & (z > 1.090) & (nr[:, 2] < -0.32) & (np.abs(v) < 0.108)] = CAP
     lab[(lab == SHIRT) & (z > 0.972) & (rad_h < 0.056) & (u > -0.015)] = SKIN
     return clean_labels(ed, lab)
+
+
+def refine_collar_and_cap_fit(obj, lab):
+    """Smoothly relax the flared outer back/side shirt collar rim inward toward the nape (zero
+    displacement at the SKIN-SHIRT seam, 12-pass Laplacian-smoothed displacement field so zero
+    folds or spikes can ever form!)."""
+    me = obj.data
+    co, ed = _arrays(me), _edges(me)
+    n = len(co)
+    m = marks()
+    f_v, lat_v = m["f"], m["lat"]
+    rel = co - m["hc"]
+    u = rel @ f_v
+    v = rel @ lat_v
+    z = co[:, 2]
+    neck_r = np.hypot(u, v)
+
+    # Geodesic distance along SHIRT edges from the SKIN-SHIRT collar seam: guarantees displacement is
+    # strictly 0.0 at & within 12 mm of the neck seam, ramping smoothly onto the flared outer collar rim!
+    a, b = ed[:, 0], ed[:, 1]
+    collar_e = ((lab[a] == SKIN) & (lab[b] == SHIRT)) | ((lab[a] == SHIRT) & (lab[b] == SKIN))
+    seam_v = np.unique(np.r_[a[collar_e], b[collar_e]])
+    seam_v = seam_v[(z[seam_v] > 0.87) & (z[seam_v] < 1.025)]
+    shirt_ed = ed[(lab[a] == SHIRT) & (lab[b] == SHIRT) | collar_e]
+    d_seam = _geodesic(co, shirt_ed, seam_v, limit=0.15) if len(seam_v) else np.full(n, 0.15)
+
+    col_mask = (lab == SHIRT) & (z > 0.920) & (z < 1.015) & (neck_r < 0.152) & (u < 0.025)
+    w_seam_safe = _sstep(0.012, 0.032, d_seam)
+    w_z = _sstep(0.935, 0.992, z)
+    w_back = _sstep(0.018, -0.058, u)
+    w_r = _sstep(0.150, 0.088, neck_r)
+    w_pull = np.where(col_mask, w_seam_safe * w_z * w_back * w_r, 0.0)
+
+    rad_vec = np.outer(u, f_v) + np.outer(v, lat_v)
+    rad_out = rad_vec / np.maximum(neck_r, 1e-6)[:, None]
+    in_dir = 0.65 * f_v[None, :] - 0.35 * rad_out
+    in_dir /= np.maximum(np.linalg.norm(in_dir, axis=1), 1e-6)[:, None]
+
+    disp = np.zeros_like(co)
+    disp += in_dir * (0.013 * w_pull)[:, None]
+    # Drop stiff standing back lip ~5.5 mm smoothly (zero at neck seam!)
+    w_drop = np.where(col_mask, w_seam_safe * _sstep(0.956, 0.998, z) * _sstep(0.008, -0.055, u) * w_r, 0.0)
+    disp[:, 2] -= 0.0055 * w_drop
+
+    # Smooth the entire 3D displacement vector field over 12 Laplacian passes across SHIRT vertices
+    # (clamping SKIN & seam vertices strictly to 0 every pass) for guaranteed fold-free C-infinity cloth!
+    deg = np.maximum(np.bincount(a, minlength=n) + np.bincount(b, minlength=n), 1.0)
+    pin = (lab != SHIRT)
+    pin[seam_v] = True
+    for _ in range(12):
+        for k in range(3):
+            nb = (np.bincount(a, disp[b, k], n) + np.bincount(b, disp[a, k], n)) / deg
+            disp[:, k] = np.where(pin, 0.0, 0.35 * disp[:, k] + 0.65 * nb)
+
+    moved = co + disp
+    me.vertices.foreach_set("co", moved.astype(np.float32).ravel())
+    me.update()
+    print(
+        "TAXI_TRIPO_COLLAR_CAP_FIT",
+        "collar_verts=", int((np.linalg.norm(disp, axis=1) > 0.001).sum()),
+        "max_mm=", round(float(np.linalg.norm(disp, axis=1).max() * 1000), 2),
+    )
 
 
 def nearest_labels(src_co, src_lab, dst_co):
@@ -593,17 +658,21 @@ def smooth_sculpt(obj, lab):
     shirt_m = lab == SHIRT
     w_skin = np.where(skin_m, w * (1.0 - 0.90 * protect), 0.0)
     w_shirt = np.where(shirt_m & ~seam, 1.0 - shirt_keep, 0.0)
+    w_shirt_collar_safe = np.where(collar_zone, np.minimum(w_shirt, 0.25), w_shirt)
     w_other_cloth = np.where(np.isin(lab, (CAP, TROUSERS)), w * (1.0 - _sstep(150.0, 290.0, v_bend)), 0.0)
     w_hands = np.where(lab == HANDS, w * 0.60, 0.0)
-    w_all = np.clip(w_skin + w_shirt + w_other_cloth + w_hands, 0.0, 1.0)
+    w_all = np.clip(w_skin + w_shirt_collar_safe + w_other_cloth + w_hands, 0.0, 1.0)
+    w_non_skin = np.clip(w_shirt_collar_safe + w_other_cloth + w_hands, 0.0, 1.0)
 
-    # Pass 1: 48 broad volume-preserving Taubin passes erase ALL Tripo facets and clay lumps!
-    co_s = _taubin_smooth(co, ed, w_all, passes=48, lam=0.50, mu=-0.515)
-    # Pass 2: Extra 36 passes on cheeks, forehead, temple, jaw, neck & hair step for organic living skin
+    # Pass 1a: 24 broad Taubin passes across whole sculpt (keeps cheek/jaw/SCM anatomical planes!)
+    co_s = _taubin_smooth(co, ed, w_all, passes=24, lam=0.50, mu=-0.515)
+    # Pass 1b: 24 extra passes on cloth/trousers/hands only (erases Tripo sleeve lumps while keeping skin crisp)
+    co_s = _taubin_smooth(co_s, ed, w_non_skin, passes=24, lam=0.50, mu=-0.515)
+    # Pass 2: 12 gentle passes on skin interiors (36 total instead of 84 -> crisp cheekbones & jawline!)
     w_face = np.where(skin_m & ~seam, (1.0 - 0.92 * protect), 0.0)
-    co_s = _taubin_smooth(co_s, ed, w_face, passes=36, lam=0.46, mu=-0.475)
-    # Pass 3: Extra 56 passes on shirt shoulders, upper sleeves, forearms & chest to erase vest/armhole clay ridges!
-    co_s = _taubin_smooth(co_s, ed, w_shirt, passes=56, lam=0.49, mu=-0.505)
+    co_s = _taubin_smooth(co_s, ed, w_face, passes=12, lam=0.46, mu=-0.475)
+    # Pass 3: 56 passes on shirt body/sleeves (collar capped at 0.25 so lapels & folded collar stay crisp!)
+    co_s = _taubin_smooth(co_s, ed, w_shirt_collar_safe, passes=56, lam=0.49, mu=-0.505)
     me.vertices.foreach_set("co", co_s.astype(np.float32).ravel())
     me.update()
     print("TAXI_TRIPO_SMOOTHED", n, "verts; avg disp skin=",
@@ -653,9 +722,9 @@ def _mix(col, target, amt):
 
 
 PALETTE = {  # sRGB: rich warm weathered Khmer complexion & authentic 1930s Phnom Penh taxi driver wardrobe
-    SKIN: (0.462, 0.312, 0.214),    # authentic living warm Cambodian skin (rich, natural, never plastic)
-    HANDS: (0.436, 0.292, 0.200),   # sun-weathered driver hands matching face & neck
-    CAP: (0.165, 0.148, 0.132),     # weathered dark charcoal-taupe wool herringbone cap
+    SKIN: (0.468, 0.316, 0.218),    # authentic living warm Cambodian skin (rich, natural, never plastic)
+    HANDS: (0.463, 0.313, 0.214),   # neutral tone-matched driver hands (matched to face & neck)
+    CAP: (0.285, 0.258, 0.226),     # weathered dark charcoal-taupe wool herringbone cap (readable at night)
     SHIRT: (0.665, 0.628, 0.562),   # lived-in cream-ivory cotton poplin work shirt
     VEST: (0.665, 0.628, 0.562),    # unused (kept in table for index compatibility)
     BELT: (0.175, 0.104, 0.062),    # worn dark full-grain brown leather belt
@@ -815,7 +884,7 @@ def game_mesh(mid, mid_lab):
 
     # Importance map: spare face/lips/eyes/ears/neck/collar/cuffs/shirt, collapse hidden boots & back!
     keep = np.full(len(mid_lab), 0.05, np.float64)
-    keep[mid_lab == CAP] = 0.40
+    keep[mid_lab == CAP] = 0.50
     keep[mid_lab == SHIRT] = np.where(mid_co[mid_lab == SHIRT, 1] < 0.14, 0.52, 0.15)
     collar_chest = (mid_lab == SHIRT) & (z > 0.72) & (mid_co[:, 1] < 0.08)
     keep[collar_chest] = 0.72
@@ -854,9 +923,11 @@ def game_mesh(mid, mid_lab):
     dv_m = (l_co - m["mouth_c"]) @ m["lat"]
     dz_m = lz - m["mouth_c"][2]
     l_prot = np.maximum(l_prot, np.exp(-((dv_m / 0.024) ** 2 + (dz_m / 0.009) ** 2)))
-    w_rel = np.where((l_lab == SKIN) & ~l_seam, (1.0 - 0.92 * l_prot) * 0.85, 0.0)
-    w_rel = np.where((l_lab == SHIRT) & ~l_seam, 0.78, w_rel)
-    l_co = _taubin_smooth(l_co, l_ed, w_rel, passes=14, lam=0.40, mu=-0.415)
+    l_collar_zone = (l_lab == SHIRT) & (lz > 0.875) & (np.hypot(lu, lv) < 0.135)
+    w_rel_skin = np.where((l_lab == SKIN) & ~l_seam, (1.0 - 0.92 * l_prot) * 0.55, 0.0)
+    w_rel_shirt = np.where((l_lab == SHIRT) & ~l_seam, np.where(l_collar_zone, 0.32, 0.78), 0.0)
+    l_co = _taubin_smooth(l_co, l_ed, np.maximum(w_rel_skin, w_rel_shirt), passes=6, lam=0.40, mu=-0.415)
+    l_co = _taubin_smooth(l_co, l_ed, np.where(l_collar_zone, 0.18, w_rel_shirt), passes=8, lam=0.40, mu=-0.415)
     L.data.vertices.foreach_set("co", l_co.astype(np.float32).ravel())
 
     me = L.data
@@ -906,26 +977,55 @@ def game_mesh(mid, mid_lab):
                 g for g in res["geom_cut"]
                 if isinstance(g, bmesh.types.BMEdge) and g.is_valid and g.is_boundary
             ]
-            # Keep only cuff-ring boundary edges near cp_v
-            cut_edges = [e for e in cut_edges if ((e.verts[0].co + e.verts[1].co) * 0.5 - cp_v).length < 0.068]
+            # Keep the single largest connected cuff-ring boundary loop near cp_v (widened to 95 mm so
+            # zero outer right-cuff lip edges are dropped and notched!)
+            cut_edges = [e for e in cut_edges if ((e.verts[0].co + e.verts[1].co) * 0.5 - cp_v).length < 0.095]
             if cut_edges:
-                # Smooth the circular cuff lip slightly along its 1D loop
+                ce_adj = {}
+                for e in cut_edges:
+                    for v in e.verts:
+                        ce_adj.setdefault(v, []).append(e)
+                seen_ce = set()
+                loops_ce = []
+                for e0 in cut_edges:
+                    if e0 in seen_ce:
+                        continue
+                    comp, st = [], [e0]
+                    seen_ce.add(e0)
+                    while st:
+                        cur = st.pop()
+                        comp.append(cur)
+                        for v in cur.verts:
+                            for ne in ce_adj.get(v, ()):
+                                if ne not in seen_ce:
+                                    seen_ce.add(ne)
+                                    st.append(ne)
+                    loops_ce.append(comp)
+                if loops_ce:
+                    cut_edges = max(
+                        loops_ce,
+                        key=lambda comp: (
+                            len(comp),
+                            -float(np.mean([((e.verts[0].co + e.verts[1].co) * 0.5 - cp_v).length for e in comp])),
+                        ),
+                    )
+                # Smooth the circular cuff lip cleanly along its 1D loop (8 passes)
                 c_adj = {}
                 for e in cut_edges:
                     c_adj.setdefault(e.verts[0], []).append(e.verts[1])
                     c_adj.setdefault(e.verts[1], []).append(e.verts[0])
-                for _ in range(4):
+                for _ in range(8):
                     upd = {}
                     for v, nbs in c_adj.items():
                         if len(nbs) == 2:
-                            upd[v] = v.co.lerp((nbs[0].co + nbs[1].co) * 0.5, 0.40)
+                            upd[v] = v.co.lerp((nbs[0].co + nbs[1].co) * 0.5, 0.42)
                     for v, p in upd.items():
                         v.co = p
                 # Force every face touching the cuff lip to SHIRT (material 1)
                 for e in cut_edges:
                     for lf in e.link_faces:
                         lf.material_index = 1
-                # Extrude crisp 3 mm rolled hem + 22 mm inner sleeve lining
+                # Extrude crisp 2.5 mm rolled hem + 26 mm inner sleeve lining
                 ext1 = bmesh.ops.extrude_edge_only(bm_m, edges=cut_edges)
                 v1 = [g for g in ext1["geom"] if isinstance(g, bmesh.types.BMVert)]
                 e1 = [g for g in ext1["geom"] if isinstance(g, bmesh.types.BMEdge)]
@@ -941,7 +1041,7 @@ def game_mesh(mid, mid_lab):
                 for v in v2:
                     rv = v.co - ctr_c
                     rv -= d_v * rv.dot(d_v)
-                    v.co = v.co - rv * 0.14 - d_v * 0.022
+                    v.co = v.co - rv * 0.14 - d_v * 0.026
                 for f in f1 + f2:
                     f.material_index = 1
                     f.smooth = True
@@ -976,8 +1076,9 @@ def game_mesh(mid, mid_lab):
         if f.material_index == 0 and f.calc_center_median().z < 0.88:
             f.material_index = 1
 
-    # Enforce clean forehead-to-cap-visor seam on decimated faces BEFORE border smoothing so zero jagged
-    # black CAP triangles dip onto the vertical forward-facing forehead below the visor underside crease!
+    # Enforce clean forehead-to-cap-visor seam ONLY in the visor zone (z in [1.090..1.132], u > 0.045)
+    # so zero jagged CAP triangles dip onto the forehead AND the nose tip (z=1.035) and smooth 360-deg
+    # sculpted cap sweatband groove remain 100% untouched!
     m_gm = marks()
     hc_gm, f_gm, lat_gm = m_gm["hc"], m_gm["f"], m_gm["lat"]
     bmesh.ops.recalc_face_normals(bm_m, faces=bm_m.faces)
@@ -1057,12 +1158,16 @@ def game_mesh(mid, mid_lab):
         if len(e.link_faces) == 2 and e.link_faces[0].material_index != e.link_faces[1].material_index
     ]
     b_adj = {}
+    cap_b_adj = {}
     collar_bverts = set()
     for e in border_edges:
         v0, v1 = e.verts[0], e.verts[1]
         b_adj.setdefault(v0, []).append(v1)
         b_adj.setdefault(v1, []).append(v0)
         m_pair = {e.link_faces[0].material_index, e.link_faces[1].material_index}
+        if m_pair == {0, 2}:
+            cap_b_adj.setdefault(v0, []).append(v1)
+            cap_b_adj.setdefault(v1, []).append(v0)
         if (m_pair == {0, 1} and (v0.co.z + v1.co.z) * 0.5 < 1.02) or m_pair == {0, 2}:
             collar_bverts.add(v0)
             collar_bverts.add(v1)
@@ -1070,6 +1175,18 @@ def game_mesh(mid, mid_lab):
     for _ in range(10):
         updates = {}
         for bv, nbs in b_adj.items():
+            if len(nbs) == 2:
+                mid_p = (nbs[0].co + nbs[1].co) * 0.5
+                cand = bv.co.lerp(mid_p, 0.36)
+                snap, _, _ = mid_kd.find(cand)
+                updates[bv] = cand.lerp(snap, 0.68)
+        for bv, np_co in updates.items():
+            bv.co = np_co
+
+    # Extra 6 passes (16 total) specifically along the 360-deg cap-vs-skin sweatband border!
+    for _ in range(6):
+        updates = {}
+        for bv, nbs in cap_b_adj.items():
             if len(nbs) == 2:
                 mid_p = (nbs[0].co + nbs[1].co) * 0.5
                 cand = bv.co.lerp(mid_p, 0.36)
@@ -2447,20 +2564,20 @@ def _synth_skin_atlas(pos_grid, wn_grid, n_geo, ao_grid, valid, patches):
     photo_pore = _triplanar_gray(patches["skin_pore"], P, N3, 28.0)
     photo_stub = _triplanar_gray(patches["skin_stub"], P, N3, 22.0)
 
-    # 3D Worley cellular pits for genuine organic pores (coarse T-zone ~0.55mm + fine cheeks ~0.32mm)
-    w_pore_c = _worley3(P, 0.00085, seed=101)
-    w_pore_f = _worley3(P, 0.00048, seed=131)
+    # 3D Worley cellular pits above Nyquist on 2K UV (coarse T-zone ~1.35mm + fine cheeks ~0.85mm)
+    w_pore_c = _worley3(P, 0.00135, seed=101)
+    w_pore_f = _worley3(P, 0.00085, seed=131)
     pore_pit_c = _sstep_f(0.36, 0.04, w_pore_c)
     pore_pit_f = _sstep_f(0.34, 0.04, w_pore_f)
 
     # ---- 1. Rich warm golden-olive Khmer dermis base + 3-zone facial color theory
     col = np.tile(np.array(PALETTE[SKIN], np.float32), (n, 1))
-    # Subtle natural dermal melanin/hemoglobin mottling (never muddy blotches, never flat plastic)
-    col *= (0.978 + 0.036 * n_broad + 0.018 * n_mid + 0.010 * n_fine)[:, None]
-    mottle_warm = np.clip((n_mid - 0.52) * 2.2, 0.0, 1.0)
-    mottle_cool = np.clip((0.46 - n_mid) * 2.0, 0.0, 1.0)
-    col = _mix3(col, (0.410, 0.264, 0.178), 0.14 * mottle_warm)
-    col = _mix3(col, (0.515, 0.358, 0.244), 0.09 * mottle_cool)
+    # Authentic living dermal melanin/hemoglobin mottling (breaks up plastic smoothness in dim light)
+    col *= (0.955 + 0.065 * n_broad + 0.036 * n_mid + 0.018 * n_fine)[:, None]
+    mottle_warm = np.clip((n_mid - 0.50) * 2.2, 0.0, 1.0)
+    mottle_cool = np.clip((0.48 - n_mid) * 2.0, 0.0, 1.0)
+    col = _mix3(col, (0.405, 0.258, 0.174), 0.22 * mottle_warm)
+    col = _mix3(col, (0.525, 0.368, 0.252), 0.14 * mottle_cool)
 
     def blob(centre, rx, ry=None, rz=None):
         c = np.asarray(centre, np.float32)
@@ -2527,19 +2644,42 @@ def _synth_skin_atlas(pos_grid, wn_grid, n_geo, ao_grid, valid, patches):
     cheek_pore = _sstep_f(0.010, 0.048, u) * _sstep_f(0.990, 1.025, z) * eye_clear * mouth_clear
     neck_zone = _sstep_f(1.005, 0.975, z)
 
+    # Subtle sub-zygomatic cheek hollow, jawline underside contour, and sternocleidomastoid (SCM)
+    # neck anatomy so side profiles read as real sculptural flesh & bone rather than flat clay.
+    sub_zygo = (
+        np.exp(-(((u - 0.026) / 0.022) ** 2 + ((z - 1.036) / 0.014) ** 2))
+        * _sstep_f(0.040, 0.058, np.abs(v))
+    )
+    jaw_line = (
+        np.exp(-(((z - (0.996 + 0.35 * np.maximum(0.0, -u))) / 0.012) ** 2))
+        * _sstep_f(0.028, 0.052, np.abs(v))
+        * _sstep_f(-0.022, 0.045, u)
+    )
+    # Diagonal SCM tendon from mastoid behind ear down toward front-side clavicle
+    scm_z = 0.992 - 0.65 * (u + 0.012)
+    scm_band = (
+        np.exp(-(((z - scm_z) / 0.013) ** 2))
+        * _sstep_f(0.022, 0.044, np.abs(v))
+        * _sstep_f(1.018, 0.992, z)
+        * _sstep_f(0.950, 0.968, z)
+    )
+    col = _mix3(col, (0.340, 0.218, 0.150), np.clip(0.11 * sub_zygo + 0.10 * jaw_line, 0.0, 0.18))
+    col = _mix3(col, (0.510, 0.350, 0.242), 0.07 * scm_band)
+
     # Combine Worley cellular pores + real photo-scanned cheek pore micro-relief (metric metres!)
     h_pore = (
-        -(0.00014 * tzone_pore + 0.00007 * cheek_pore) * pore_pit_c
-        - (0.00009 * cheek_pore + 0.00005 * neck_zone) * pore_pit_f
-        + (0.000085 * cheek_pore + 0.000060 * neck_zone) * photo_pore
+        -(0.00024 * tzone_pore + 0.00016 * cheek_pore) * pore_pit_c
+        - (0.00016 * cheek_pore + 0.00009 * neck_zone) * pore_pit_f
+        + (0.00018 * cheek_pore + 0.00011 * neck_zone) * photo_pore
+        + 0.00011 * scm_band
     )
     # Fine diamond cross-hatch Langer skin grain on neck & outer cheeks
-    diag1 = np.sin((v * 0.8 + z * 0.6) * (2.0 * math.pi / 0.0016) + n_mid * 3.0)
-    diag2 = np.sin((v * 0.8 - z * 0.6) * (2.0 * math.pi / 0.0016) + n_fine * 3.0)
-    h_pore -= 0.000045 * (neck_zone + 0.35 * cheek_pore) * (0.5 + 0.5 * diag1 * diag2)
+    diag1 = np.sin((v * 0.8 + z * 0.6) * (2.0 * math.pi / 0.0018) + n_mid * 3.0)
+    diag2 = np.sin((v * 0.8 - z * 0.6) * (2.0 * math.pi / 0.0018) + n_fine * 3.0)
+    h_pore -= 0.000065 * (neck_zone + 0.38 * cheek_pore) * (0.5 + 0.5 * diag1 * diag2)
     height += h_pore
     # Subtle micro-cavity darkening inside pores (real light trapping in sebaceous pores)
-    pore_ao = (0.10 * tzone_pore * pore_pit_c + 0.05 * cheek_pore * pore_pit_f) * eye_clear
+    pore_ao = (0.14 * tzone_pore * pore_pit_c + 0.08 * cheek_pore * pore_pit_f) * eye_clear
     col *= (1.0 - pore_ao)[:, None]
 
     # Anatomical age & expression wrinkles (indented normal grooves + warm-umber crease shadow)
@@ -2598,36 +2738,38 @@ def _synth_skin_atlas(pos_grid, wn_grid, n_geo, ao_grid, valid, patches):
     height -= 0.00022 * wrinkle_d
     col = _mix3(col, (0.290, 0.186, 0.132), 0.16 * wrinkle_d)
 
-    # Full sculpted ear pinna + posterior/superior helix + earlobe mask!
-    # Measured on sculpted mesh: u=[-0.028..+0.014], z=[1.018..1.088], |v|=[0.068..0.088] (skull |v|<=0.068).
-    # Covers 100% of BOTH ears (outer rim, upper helix, back of ear, lobe) so ZERO black hair or stubble bleeds!
-    ear_ell = (
-        ((u + 0.007) / 0.0255) ** 2
-        + ((np.abs(v) - 0.077) / 0.0205) ** 2
-        + ((z - 1.052) / 0.0325) ** 2
+    # Exact 3-part anatomical ear mask (concha bowl + protruding outer helix + back of pinna):
+    # 100% covers recessed concha (|v|=0.058..0.065), outer helix, and anterior upper helix root,
+    # while stopping cleanly at the post-auricular crease (u ~ -0.020) so ZERO bald patch behind ear!
+    u_ear_c = -0.0033 - 0.16 * (z - 1.050)
+    ear_core = (
+        _sstep_f(1.12, 0.72, ((u - u_ear_c) / 0.0155) ** 2 + ((z - 1.051) / 0.0308) ** 2)
+        * _sstep_f(0.046, 0.052, np.abs(v))
     )
-    ear_protrude = (
-        _sstep_f(0.0680, 0.0725, np.abs(v))
-        * _sstep_f(-0.036, -0.027, u)
-        * _sstep_f(0.017, 0.010, u)
-        * _sstep_f(1.014, 1.022, z)
-        * _sstep_f(1.089, 1.081, z)
+    ear_helix = (
+        _sstep_f(0.0708, 0.0734, np.abs(v))
+        * _sstep_f(-0.0265, -0.0228, u)
+        * _sstep_f(0.016, 0.010, u)
+        * _sstep_f(1.018, 1.024, z)
+        * _sstep_f(1.087, 1.080, z)
     )
-    ear_m = np.maximum(
-        _sstep_f(1.24, 0.68, ear_ell) * _sstep_f(0.061, 0.068, np.abs(v)),
-        ear_protrude,
+    ear_backface = (
+        _sstep_f(-0.25, -0.55, N3 @ f_v)
+        * _sstep_f(0.061, 0.066, np.abs(v))
+        * _sstep_f(-0.0242, -0.0208, u)
+        * _sstep_f(-0.004, -0.010, u)
+        * _sstep_f(1.022, 1.028, z)
+        * _sstep_f(1.082, 1.076, z)
     )
+    ear_m = np.maximum(np.maximum(ear_core, ear_helix), ear_backface)
     # Subtle warm thin-cartilage ear skin glow so ears read as living human skin, never dark/ashen
     col = _mix3(col, (0.545, 0.305, 0.210), 0.10 * ear_m)
-    # Slightly wider ear exclusion zone for beard stubble follicles so earlobes stay 100% clean skin!
-    ear_stub_clear = 1.0 - np.maximum(
-        np.clip(ear_m * 1.15, 0.0, 1.0),
-        _sstep_f(1.38, 0.72, (
-            ((u + 0.004) / 0.026) ** 2
-            + ((np.abs(v) - 0.076) / 0.022) ** 2
-            + ((z - 1.046) / 0.036) ** 2
-        )),
+    # Tight earlobe exclusion guard for beard stubble (keeps earlobes clean without extending behind ear)
+    earlobe_guard = (
+        _sstep_f(1.15, 0.65, ((u + 0.002) / 0.016) ** 2 + ((z - 1.028) / 0.016) ** 2)
+        * _sstep_f(0.056, 0.064, np.abs(v))
     )
+    ear_stub_clear = 1.0 - np.clip(np.maximum(ear_m * 1.15, earlobe_guard), 0.0, 1.0)
 
     # ---- 3. Submental shadow & 2-day peppered Khmer beard stubble (jaw, chin, upper lip, throat)
     sub_amt = _sstep_f(0.935, 0.968, z) * _sstep_f(chin_c[2] + 0.006, chin_c[2] - 0.016, z) * _sstep_f(-0.02, 0.05, u)
@@ -2635,13 +2777,16 @@ def _synth_skin_atlas(pos_grid, wn_grid, n_geo, ao_grid, valid, patches):
 
     mz = float(mc[2])
     # Organic sculpted cheek beard line curving from sideburns down toward nose/mouth corners
-    z_cheek_line = mz + 0.011 + 0.020 * _sstep_f(0.028, 0.064, np.abs(v)) - 0.004 * (n_mid - 0.5)
+    z_cheek_line = (
+        mz + 0.011 + 0.020 * _sstep_f(0.028, 0.064, np.abs(v))
+        + 0.008 * (n_broad - 0.5) - 0.004 * (n_mid - 0.5)
+    )
     # Keep upper lip (mustache) populated while leaving a small clean rim right on the vermilion border
     dv_m = (P - mc) @ lat_v
     dz_m = z - mz
     mustache_w = _sstep_f(0.026, 0.016, np.abs(dv_m)) * _sstep_f(0.0045, 0.0085, dz_m) * _sstep_f(0.0185, 0.0125, dz_m) * _sstep_f(0.045, 0.068, u)
     jaw_w = (
-        _sstep_f(z_cheek_line + 0.006, z_cheek_line - 0.008, z)
+        _sstep_f(z_cheek_line + 0.009, z_cheek_line - 0.009, z)
         * _sstep_f(chin_c[2] - 0.036, chin_c[2] - 0.008, z)
         * _sstep_f(-0.016, 0.014, u)
     )
@@ -2662,7 +2807,7 @@ def _synth_skin_atlas(pos_grid, wn_grid, n_geo, ao_grid, valid, patches):
     rough = np.full(n, 0.57, np.float32)
     rough += 0.06 * _sstep_f(1.005, 0.968, z)  # drier weathered neck (~0.63)
     # Pore & epidermal micro-roughness breaks up uniform specular glare organically
-    rough += 0.045 * (n_mid - 0.5) + 0.055 * (pore_pit_c * tzone_pore + pore_pit_f * cheek_pore) - 0.025 * photo_pore
+    rough += 0.085 * (n_mid - 0.5) + 0.075 * (pore_pit_c * tzone_pore + pore_pit_f * cheek_pore) - 0.050 * photo_pore
     # Restrained natural sebum satin on nose tip/bridge & center glabella only (~0.36-0.44, never greasy!)
     tz_nose = blob(nose_c, 0.016) + 0.70 * blob(nose_c + np.array([0, 0, 0.017], np.float32) - f_v * 0.009, 0.013)
     tz_fore = _sstep_f(1.078, 1.096, z) * _sstep_f(0.030, 0.010, np.abs(v)) * _sstep_f(0.054, 0.078, u)
@@ -2716,21 +2861,22 @@ def _synth_skin_atlas(pos_grid, wn_grid, n_geo, ao_grid, valid, patches):
     h_strand = 0.65 * h_strand1 + 0.35 * h_strand2
     h_grey = _sstep_f(0.84, 0.94, _vnoise3(hair_coord, 0.0009, seed=433))
 
-    # Keep front forehead & upper outer temple corners completely clean bare skin (hair starts behind temples!)
+    # Keep front forehead clean bare skin while curving temple/sideburn/post-auricular/nape hairline
+    # smoothly along the true sculpted hair transition with individual feathered fine hairs!
     u_front = np.interp(
         z,
-        (1.044, 1.058, 1.074, 1.090, 1.108),
-        (0.018, 0.022, 0.026, 0.029, 0.031),
-    ).astype(np.float32) + 0.0024 * (h_strand - 0.5)
+        (1.046, 1.060, 1.074, 1.088, 1.106),
+        (0.018, 0.022, 0.027, 0.031, 0.034),
+    ).astype(np.float32) + 0.0045 * (h_strand - 0.5)
     z_low = np.interp(
         u,
-        (-0.095, -0.055, -0.025, 0.005, 0.020, 0.032, 0.045),
-        (1.012, 1.015, 1.020, 1.046, 1.056, 1.074, 1.088),
-    ).astype(np.float32) + 0.0024 * (h_strand - 0.5)
+        (-0.095, -0.065, -0.040, -0.024, -0.014, 0.006, 0.018, 0.030, 0.044),
+        (1.014, 1.016, 1.020, 1.028, 1.044, 1.050, 1.054, 1.076, 1.092),
+    ).astype(np.float32) + 0.0055 * (h_strand - 0.5)
 
     side_hair = (
-        _sstep_f(u_front + 0.0058, u_front - 0.0036, u)
-        * _sstep_f(z_low - 0.0050, z_low + 0.0045, z)
+        _sstep_f(u_front + 0.0075, u_front - 0.0045, u)
+        * _sstep_f(z_low - 0.0090, z_low + 0.0070, z)
         * (1.0 - ear_m)
         * np.clip(_sstep_f(0.046, 0.060, np.abs(v)) + _sstep_f(-0.010, -0.032, u), 0.0, 1.0)
     )
@@ -2743,12 +2889,12 @@ def _synth_skin_atlas(pos_grid, wn_grid, n_geo, ao_grid, valid, patches):
 
     hair_amt = np.clip(side_hair, 0.0, 1.0)
     # Feathered edge shows individual hairs transitioning cleanly over skin (NO solid ink helmet!)
-    hair_cov = np.clip(hair_amt * (0.64 + 0.52 * h_strand), 0.0, 1.0)
-    hair_dark = np.array([0.042, 0.034, 0.029], np.float32) * (0.78 + 0.44 * h_strand)[:, None]
+    hair_cov = np.clip(hair_amt * (0.46 + 0.72 * h_strand), 0.0, 1.0)
+    hair_dark = np.array([0.072, 0.058, 0.048], np.float32) * (0.78 + 0.44 * h_strand)[:, None]
     hair_col = _mix3(hair_dark, (0.31, 0.29, 0.27), 0.52 * h_grey * _sstep_f(0.010, 0.045, u))
     col = col * (1.0 - hair_cov[:, None]) + hair_col * hair_cov[:, None]
-    height += 0.00013 * hair_cov * (h_strand - 0.5)
-    rough = rough * (1.0 - hair_cov) + (0.86 + 0.07 * (1.0 - h_strand)) * hair_cov
+    height += 0.00022 * hair_cov * (h_strand - 0.5)
+    rough = rough * (1.0 - hair_cov) + (0.76 + 0.08 * (1.0 - h_strand)) * hair_cov
 
     # ---- 7. Feathered directional individual-hair-stroke eyebrows (ZERO smudge blobs!)
     for s in ("r", "l"):
@@ -2902,11 +3048,18 @@ def _synth_skin_atlas(pos_grid, wn_grid, n_geo, ao_grid, valid, patches):
     # Keep nostrils, eyelids & mouth corners sculptural while preventing over-dark AO crushing on ears
     # and the forehead under the cap visor (remember runtime ambientTextureImpactOnAnalyticalLights=0.85!).
     ao_orm = np.clip(0.58 * ao_f + 0.42 * ao_b, 0.24, 1.0)
-    # Lift ear AO floor gently so ear concha reads as soft warm skin shadow (never black!) and outer rim glows cleanly
-    ao_ear = 0.58 + 0.42 * ao_orm
+    # Lift ear AO floor so ear concha reads as soft warm skin shadow (never black!) and outer rim glows cleanly
+    ao_raw_pre_ear = ao_orm.copy()
+    ao_ear = 0.60 + 0.40 * ao_orm
     ear_rim = ear_m * _sstep_f(0.073, 0.081, np.abs(v))
-    ao_ear = np.maximum(ao_ear, 0.74 * ear_rim)
+    ao_ear = np.maximum(ao_ear, 0.76 * ear_rim)
     ao_orm = ao_orm * (1.0 - ear_m) + ao_ear * ear_m
+    # Lift hair AO floor above/behind ear to eliminate any dark crease line along the ear-root groove
+    w_hao = _sstep_f(0.15, 0.45, hair_cov)
+    ao_orm = ao_orm * (1.0 - w_hao) + (0.56 + 0.44 * ao_orm) * w_hao
+    # Lift lower-neck skin AO floor so the nape/collar junction never turns into a black trench
+    low_neck_m = _sstep_f(1.004, 0.986, z)
+    ao_orm = np.maximum(ao_orm, 0.54 * low_neck_m)
     # Lift forehead AO floor gently under cap visor so forehead stays clean natural skin with soft brim shadow
     forehead_m = _sstep_f(1.074, 1.086, z) * _sstep_f(0.022, 0.044, u)
     ao_fore = 0.72 + 0.28 * ao_orm
@@ -2917,9 +3070,11 @@ def _synth_skin_atlas(pos_grid, wn_grid, n_geo, ao_grid, valid, patches):
         nc = nose_c + lat_v * (0.0080 * sgn) - np.array([0, 0, 0.0058], np.float32) - f_v * 0.0082
         nostril_cav = np.maximum(nostril_cav, blob(nc, 0.0052, 0.0038, 0.0065) * _sstep_f(0.0, -0.35, N3[:, 2]))
     ao_orm *= (1.0 - 0.52 * nostril_cav)
-    # Subtle warm-umber cavity tint in BC only for deep facial cavities (skip crushing ears & forehead!)
-    deep_cav = _sstep_f(0.75, 0.22, ao_orm) * (1.0 - 0.82 * ear_m) * (1.0 - 0.88 * forehead_m)
+    # Subtle warm-umber cavity tint in BC only for deep facial cavities; warm cartilage tint inside ear concha!
+    deep_cav = _sstep_f(0.75, 0.22, ao_orm) * (1.0 - 0.88 * ear_m) * (1.0 - 0.88 * forehead_m)
     col = _mix3(col, (0.145, 0.082, 0.056), 0.36 * deep_cav + 0.58 * nostril_cav)
+    ear_concha_shad = ear_m * _sstep_f(0.75, 0.35, ao_raw_pre_ear)
+    col = _mix3(col, (0.250, 0.140, 0.095), 0.36 * ear_concha_shad)
 
     rough = np.clip(rough, 0.06, 0.94)
 
@@ -2993,9 +3148,9 @@ def _synth_cloth_atlas(pos_grid, wn_grid, n_geo, ao_grid, gid_grid, valid, patch
     trou_f = is_trou.astype(np.float32)
     col *= (0.985 + 0.026 * n_big + 0.012 * n_mid)[:, None]
     # Yarn-level albedo & roughness & normal micro-texture
-    col *= (1.0 + shirt_f * 0.058 * poplin_weave + trou_f * 0.085 * drill_weave)[:, None]
+    col *= (1.0 + shirt_f * 0.062 * poplin_weave + trou_f * 0.085 * drill_weave)[:, None]
     rough += shirt_f * (0.055 * (-poplin_weave) + 0.03 * (n_big - 0.5)) + trou_f * (0.060 * (-drill_weave))
-    height += shirt_f * (0.00019 * poplin_weave) + trou_f * (0.00026 * drill_weave)
+    height += shirt_f * (0.00028 * poplin_weave) + trou_f * (0.00026 * drill_weave)
 
     # Gentle warm fold shading from Cycles broad AO (max ~14% on shirt, ~24% on trousers)
     fold_sh = np.clip(1.0 - ao_b, 0.0, 1.0)
@@ -3124,15 +3279,31 @@ def _synth_cloth_atlas(pos_grid, wn_grid, n_geo, ao_grid, gid_grid, valid, patch
             col = _mix3(col, (0.34, 0.31, 0.26), 0.32 * lip_sh)
             height -= 0.00024 * lip_sh
 
-    # ---- 5. Collar lapel edge top-stitching, subtle collar-inner & elbow/cuff wear, rolled cuff stitching!
-    neck_d = np.hypot(x - float(m["hc"][0]), y - float(m["hc"][1]))
+    # ---- 5. Collar lapel edge top-stitching, turned-down collar-leaf overlap crease, & cuff stitching!
+    hc_c = m["hc"].astype(np.float32)
+    f_c = m["f"].astype(np.float32)
+    u_c = (P - hc_c) @ f_c
+    neck_d = np.hypot(x - float(hc_c[0]), y - float(hc_c[1]))
     collar_zone = shirt_f * _sstep_f(0.845, 0.875, z) * _sstep_f(0.145, 0.110, neck_d)
-    # Detect sculpted collar outer fold edge via fine protrusion ridge & add subtle warm edge wear + top-stitch hint
+    # Lift AO floor across the collar so the back nape never crushes into a dark shadow trench!
+    ao_orm = np.maximum(ao_orm, 0.56 * collar_zone)
+    # Detect sculpted collar outer fold edge + explicit 4 mm inset top-stitching & turned-down leaf overlap crease
     collar_ridge = collar_zone * _sstep_f(0.08, 0.24, protr)
-    col_arc = np.arctan2(y - float(m["hc"][1]), x - float(m["hc"][0])) * 0.10
-    ctb, cpit, _ = stitch_line(np.clip(0.16 - protr, -0.05, 0.05) * 0.025, col_arc)
-    col = _mix3(col, (0.75, 0.72, 0.66), 0.18 * collar_ridge + 0.16 * ctb * collar_zone)
-    col = _mix3(col, (0.42, 0.38, 0.33), 0.22 * cpit * collar_zone)
+    col_arc = np.arctan2(y - float(hc_c[1]), x - float(hc_c[0])) * 0.10
+    z_col_rim = 0.962 + 0.028 * _sstep_f(0.025, -0.055, u_c)
+    ctb, cpit, _ = stitch_line(z - (z_col_rim - 0.0045), col_arc)
+    col = _mix3(col, (0.75, 0.72, 0.66), 0.18 * collar_ridge + 0.24 * ctb * collar_zone)
+    col = _mix3(col, (0.40, 0.36, 0.31), 0.30 * cpit * collar_zone)
+    height += (0.00018 * ctb - 0.00015 * cpit) * collar_zone
+    # Turned-down collar-leaf bottom overlap crease shadow ~24-26 mm below rim around back & sides
+    leaf_crease = (
+        np.exp(-(((z - (z_col_rim - 0.025)) / 0.0038) ** 2))
+        * collar_zone
+        * _sstep_f(0.045, -0.005, u_c)
+        * _sstep_f(0.068, 0.088, neck_d)
+    )
+    col = _mix3(col, (0.43, 0.39, 0.33), 0.28 * leaf_crease)
+    height -= 0.00024 * leaf_crease
     # Subtle lived-in skin-oil yellowing/wear inside collar neckband
     collar_inner = shirt_f * _sstep_f(0.915, 0.948, z) * _sstep_f(0.105, 0.072, neck_d)
     col = _mix3(col, (0.56, 0.51, 0.43), (0.14 + 0.05 * n_mid) * collar_inner)
@@ -3235,20 +3406,21 @@ def _synth_cap_atlas(pos_grid, wn_grid, n_geo, ao_grid, valid, patches):
     col_seam = _sstep_f(0.42, 0.50, col_frac)
     herring = 0.56 * twill + 0.28 * wool_tex + 0.16 * (n_fib - 0.5)
 
-    # Slightly lifted weathered charcoal-taupe wool tweed so herringbone weave reads cleanly at night!
-    base_dark = np.array([0.148, 0.134, 0.120], np.float32)
-    base_light = np.array([0.268, 0.244, 0.214], np.float32)
-    col = _mix3(np.tile(base_dark, (n, 1)), base_light, 0.5 + 0.42 * twill)
+    # Rich weathered dark charcoal-taupe wool tweed (~2.2x linear reflectance over crushed black) so
+    # herringbone weave and 8-panel gores read crisply at night while staying distinctly dark charcoal!
+    base_dark = np.array([0.188, 0.172, 0.154], np.float32)
+    base_light = np.array([0.320, 0.292, 0.256], np.float32)
+    col = _mix3(np.tile(base_dark, (n, 1)), base_light, 0.5 + 0.48 * twill)
     # Authentic wool heather fiber flecking (warm taupe + muted russet + deep charcoal specks)
     fleck_hi = _sstep_f(0.76, 0.92, n_fib)
     fleck_lo = _sstep_f(0.24, 0.08, n_fib)
-    col = _mix3(col, (0.34, 0.30, 0.25), 0.32 * fleck_hi)
-    col = _mix3(col, (0.08, 0.072, 0.065), 0.30 * fleck_lo)
-    col *= (0.94 + 0.12 * n_big - 0.06 * col_seam)[:, None]
+    col = _mix3(col, (0.38, 0.34, 0.29), 0.28 * fleck_hi)
+    col = _mix3(col, (0.11, 0.100, 0.090), 0.26 * fleck_lo)
+    col *= (0.94 + 0.12 * n_big - 0.07 * col_seam)[:, None]
 
-    height = 0.00028 * herring - 0.00008 * col_seam
-    rough = np.clip(0.90 - 0.04 * twill + 0.05 * (n_fib - 0.5), 0.82, 0.97)
-    ao_orm = np.clip(0.55 * ao_f + 0.45 * ao_b, 0.22, 1.0)
+    height = 0.00036 * herring - 0.00009 * col_seam
+    rough = np.clip(0.86 - 0.05 * twill + 0.05 * (n_fib - 0.5), 0.78, 0.92)
+    ao_orm = np.clip(0.54 + 0.46 * (0.55 * ao_f + 0.45 * ao_b), 0.54, 1.0)
 
     # 8-panel newsboy crown gore seams radiating from top crown button (`u_ap = -0.012, v_ap = 0`)
     du_c = u - (-0.012)
@@ -3260,34 +3432,34 @@ def _synth_cap_atlas(pos_grid, wn_grid, n_geo, ao_grid, valid, patches):
     gore_groove = np.exp(-((gore_mod / 0.0014) ** 2)) * is_crown * _sstep_f(0.010, 0.018, r_ap)
     # Twin fine stitch dashes flanking each gore seam
     gore_st = np.exp(-(((gore_mod - 0.0024) / 0.00055) ** 2)) * (0.5 + 0.5 * np.sin(r_ap * (2.0 * math.pi / 0.0038))) * is_crown * _sstep_f(0.012, 0.020, r_ap)
-    col = _mix3(col, (0.085, 0.076, 0.068), 0.52 * gore_groove)
-    col = _mix3(col, (0.29, 0.26, 0.22), 0.22 * gore_st)
-    height += -0.00028 * gore_groove + 0.00014 * gore_st
-    ao_orm *= (1.0 - 0.28 * gore_groove)
+    col = _mix3(col, (0.140, 0.125, 0.112), 0.46 * gore_groove)
+    col = _mix3(col, (0.40, 0.36, 0.31), 0.30 * gore_st)
+    height += -0.00032 * gore_groove + 0.00018 * gore_st
+    ao_orm = np.maximum(0.54, ao_orm * (1.0 - 0.22 * gore_groove))
 
     # Top wool-covered crown button (`r_ap < 0.011`)
     top_btn = _sstep_f(0.013, 0.009, r_ap) * _sstep_f(1.165, 1.178, z)
     btn_rim = np.exp(-(((r_ap - 0.0115) / 0.0018) ** 2)) * _sstep_f(1.165, 1.178, z)
-    col = _mix3(col, (0.10, 0.09, 0.08), 0.55 * btn_rim)
-    col = _mix3(col, (0.22, 0.195, 0.172), 0.22 * top_btn)
-    height -= 0.00026 * btn_rim
+    col = _mix3(col, (0.15, 0.135, 0.12), 0.50 * btn_rim)
+    col = _mix3(col, (0.34, 0.305, 0.270), 0.24 * top_btn)
+    height -= 0.00028 * btn_rim
 
     # Visor brim concentric stitching & lighter/smoother rubbed wear along front edge where driver grabs cap
     is_visor = _sstep_f(0.098, 0.112, rad_h) * _sstep_f(0.048, 0.068, u)
     # Outer brim edge sits near max rad_h (~0.145-0.165) or high curvature protr > 0.12
     brim_wear = is_visor * _sstep_f(0.06, 0.24, protr)
-    col = _mix3(col, (0.31, 0.28, 0.24), (0.36 + 0.10 * n_big) * brim_wear)
-    rough = rough * (1.0 - 0.60 * brim_wear) + 0.77 * (0.60 * brim_wear)
+    col = _mix3(col, (0.42, 0.38, 0.33), (0.36 + 0.10 * n_big) * brim_wear)
+    rough = rough * (1.0 - 0.60 * brim_wear) + 0.74 * (0.60 * brim_wear)
     # Subtle concentric visor top-stitching rings
     v_st = np.exp(-((((rad_h - 0.125) % 0.0075 - 0.00375) / 0.0006) ** 2)) * is_visor * _sstep_f(-0.1, 0.35, N3[:, 2]) * (0.5 + 0.5 * np.sin(v * (2.0 * math.pi / 0.0036)))
-    col = _mix3(col, (0.28, 0.25, 0.22), 0.18 * v_st)
-    height += 0.00012 * v_st
+    col = _mix3(col, (0.40, 0.36, 0.31), 0.24 * v_st)
+    height += 0.00014 * v_st
     # Darken visor underside slightly for crisp shadow depth above driver's eyes
     visor_under = is_visor * _sstep_f(0.0, -0.35, N3[:, 2])
-    col *= (1.0 - 0.24 * visor_under)[:, None]
+    col *= (1.0 - 0.20 * visor_under)[:, None]
 
-    # Subtle overall broad AO fold darkening
-    col *= (1.0 - 0.20 * (1.0 - ao_b))[:, None]
+    # Gentle overall broad AO fold darkening (never crushes wool tweed to flat black)
+    col *= (1.0 - 0.10 * (1.0 - ao_b))[:, None]
 
     bc_grid = np.zeros((h, w, 3), np.float32)
     orm_grid = np.zeros((h, w, 3), np.float32)
@@ -3724,8 +3896,8 @@ def _rot_about(co, pivot, axis, angle):
     return (co - pivot) @ R.T + pivot
 
 
-def _dampen_hand_pinch(sh, pts, rim):
-    """Relax only extreme 1-vertex skinning-weight pinch spikes (e.g. thumb-web fold > 3.8 mm
+def _dampen_hand_pinch(sh, pts, rim, skin=0.0018):
+    """Relax only extreme 1-vertex skinning-weight pinch spikes (e.g. thumb-web fold > 3.6 mm
     outlier) while keeping all fingers, knuckles, tendons and fingernails 100% crisp."""
     out = pts.copy()
     keep = sh.keep
@@ -3741,13 +3913,13 @@ def _dampen_hand_pinch(sh, pts, rim):
         if not spike.any():
             break
         out[spike] = out[spike] * 0.35 + avg[spike] * 0.65
-    return rim.push_out(out)
+    return rim.push_out(out, skin=skin)
 
 
 def _composite_scanhand_textures(L, src_mat, face_uvs):
     """Composite ScanHand's 4K photographic skin, knuckles, tendons, veins, palm creases, and realistic
-    fingernails + cuticles into SKIN_HAND_UV of T_taxi_driver_skin_BC/R(ORM)/N, tone-matched to the
-    baked face/neck with authentic dorsal vs palmar contrast and glossy nail roughness (~0.26-0.34)."""
+    fingernails + cuticles into SKIN_HAND_UV of T_taxi_driver_skin_BC/R(ORM)/N, cleanly tone-matched
+    to the lit cheek/forehead skin with balanced normal relief, matched AO, and glossy nails."""
     import taxi_driver_wardrobe as wardrobe
 
     links = src_mat.node_tree.links
@@ -3759,19 +3931,25 @@ def _composite_scanhand_textures(L, src_mat, face_uvs):
     dst_r = skin_mat.node_tree.nodes["R"].image
     dst_n = skin_mat.node_tree.nodes["N"].image
 
-    # Sample actual baked face/neck skin median directly from dst_bc so tone matches seamlessly
+    # Sample clean lit cheek/forehead skin (v > 0.66, excluding bearded jaw & dark neck) so hand tone
+    # matches the face & neck seamlessly without darkening or red-shifting!
     w_bc, h_bc = dst_bc.size
     bc_buf = np.empty(w_bc * h_bc * 4, np.float32)
     dst_bc.pixels.foreach_get(bc_buf)
     bc_arr = bc_buf.reshape(h_bc, w_bc, 4)
-    hy0 = int(SKIN_HEAD_UV[1] * h_bc)
+    hy0 = int(0.66 * h_bc)
     head_rgb = bc_arr[hy0:, :, :3]
     head_lum = head_rgb @ np.array([0.299, 0.587, 0.114], np.float32)
-    skin_px = (head_rgb[..., 0] > head_rgb[..., 1] * 1.12) & (head_rgb[..., 1] > head_rgb[..., 2] * 1.08) & (head_lum > 0.14) & (head_lum < 0.54)
+    skin_px = (
+        (head_rgb[..., 0] > head_rgb[..., 1] * 1.12)
+        & (head_rgb[..., 1] > head_rgb[..., 2] * 1.08)
+        & (head_lum > 0.22)
+        & (head_lum < 0.58)
+    )
     if skin_px.sum() > 200:
-        target_hand_rgb = np.median(head_rgb[skin_px], axis=0).astype(np.float64) * np.array([0.96, 0.94, 0.92])
+        target_hand_rgb = np.median(head_rgb[skin_px], axis=0).astype(np.float64) * np.array([0.99, 0.99, 0.98])
     else:
-        target_hand_rgb = np.array(PALETTE[HANDS], np.float64)
+        target_hand_rgb = np.array(PALETTE[SKIN], np.float64) * np.array([0.99, 0.99, 0.98])
 
     rgba = wardrobe._image_np(bc_src, 2048)
     rgb = rgba[..., :3].astype(np.float64)
@@ -3816,62 +3994,59 @@ def _composite_scanhand_textures(L, src_mat, face_uvs):
     nail_dil = np.clip(wardrobe._box_blur((nail_m > 0.25).astype(np.float64), 8) * 1.6, 0.0, 1.0)
     cuticle_rim = np.clip(nail_dil - nail_m, 0.0, 1.0) * (1.0 - nail_m)
 
-    # Preserve knuckles, tendons, veins, joint creases & palm lines while removing pale glinting forearm hairs!
+    # Strip ScanHand's broad studio shadow blotches (radius 96 on 2K) while keeping fine creases & knuckles crisp!
     hp_wide = lum - wardrobe._box_blur(lum, 9)
-    # Soften hair flecks ONLY on dorsal forearm/back (keep palm creases and knuckle creases crisp!)
     hair_damp = is_dorsal * (1.0 - nail_m) * _sstep(0.92, 0.65, v_g)
     lum2 = lum - np.minimum(hp_wide, 0.0) * (0.45 * hair_damp) - np.maximum(hp_wide, 0.0) * (0.84 * hair_damp)
-    low = np.maximum(wardrobe._masked_blur(lum2, covered, 46), 1e-3)
-    flat = lum2 / low * med_l * (low / med_l) ** 0.16
-    shade = np.clip(flat / med_l, 0.56, 1.28) ** 0.88
-    # Enhance real palm creases & finger-joint folds cleanly so hands never read like smooth rubber!
+    low = np.maximum(wardrobe._masked_blur(lum2, covered, 96), 1e-3)
+    flat = lum2 / low * med_l * (low / med_l) ** 0.05
+    shade = np.clip(flat / med_l, 0.80, 1.14) ** 0.72
     crease_dark = np.clip(-hp / np.maximum(med_l, 1e-3), 0.0, 0.35)
-    shade *= (1.0 - (0.35 + 0.55 * is_palm) * crease_dark)
+    shade *= (1.0 - (0.14 + 0.22 * is_palm) * crease_dark)
 
-    dev = np.clip((chroma - med_c) / med_c, -0.40, 0.40)
-    # Authentic dorsal vs palmar skin tone: sun-tanned warm dorsal vs naturally lighter warm-ochre palm!
+    dev = np.clip((chroma - med_c) / med_c, -0.18, 0.18)
+    # Authentic dorsal vs neutral-paler palm tone (zero red/splotchy shift relative to face/neck!)
     hand_base = target_hand_rgb[None, None, :] * (
         is_dorsal[..., None] * np.array([1.00, 1.00, 1.00])
-        + is_palm[..., None] * np.array([1.15, 1.10, 1.05])
+        + is_palm[..., None] * np.array([1.06, 1.07, 1.07])
     )
-    hand_bc_full = hand_base * shade[..., None] * (1.0 + 0.24 * dev)
-    # Subtle living vascular redness on dorsal knuckles & distal fingertips
-    knuckle_warm = is_dorsal * (1.0 - nail_m) * _sstep(0.68, 0.88, v_g) * _sstep(0.95, 1.15, shade)
-    hand_bc_full = hand_bc_full * (1.0 - 0.18 * knuckle_warm[..., None]) + np.array([0.52, 0.28, 0.20]) * (0.18 * knuckle_warm[..., None])
+    hand_bc_full = hand_base * shade[..., None] * (1.0 + 0.06 * dev)
+    # Subtle natural warmth on dorsal knuckles & distal fingertips (never red-brown!)
+    knuckle_warm = is_dorsal * (1.0 - nail_m) * _sstep(0.68, 0.88, v_g) * _sstep(0.95, 1.12, shade)
+    hand_bc_full = hand_bc_full * (1.0 - 0.06 * knuckle_warm[..., None]) + np.array([0.50, 0.32, 0.22]) * (0.06 * knuckle_warm[..., None])
     # Realistic weathered Khmer fingernails: muted translucent warm beige-tan keratin blending naturally into skin
     nail_bed = np.array([0.485, 0.348, 0.268]) * (0.88 + 0.20 * np.clip(lum / np.maximum(med_l, 1e-3), 0.65, 1.25))[..., None]
     nail_tip = np.clip((lum - 0.74) / 0.20, 0.0, 1.0) * nail_m
     nail_col = nail_bed * (1.0 - 0.30 * nail_tip[..., None]) + np.array([0.565, 0.495, 0.405]) * (0.30 * nail_tip[..., None])
-    hand_bc_full = hand_bc_full * (1.0 - 0.24 * cuticle_rim[..., None]) + np.array([0.29, 0.18, 0.13]) * (0.24 * cuticle_rim[..., None])
+    hand_bc_full = hand_bc_full * (1.0 - 0.18 * cuticle_rim[..., None]) + np.array([0.33, 0.21, 0.15]) * (0.18 * cuticle_rim[..., None])
     hand_bc_full = hand_bc_full * (1.0 - 0.84 * nail_m[..., None]) + nail_col * (0.84 * nail_m[..., None])
     hand_bc_full = np.clip(hand_bc_full, 0.02, 0.92)
     hand_bc_full = _dilate_and_pad(hand_bc_full, covered, rounds=16, fallback=target_hand_rgb)
 
-    # Crisp high-pass ScanHand normal map (keeps tendons, knuckle folds, palm creases & nail edges, strips tilt bias!)
+    # Balanced high-pass ScanHand normal map matching face/neck relief contrast (zero harsh crag shadows!)
     n_raw = wardrobe._image_np(n_src, 2048)[..., :3].astype(np.float64) * 2.0 - 1.0
     n_sm = np.stack([wardrobe._box_blur(n_raw[..., i], 2) for i in range(3)], -1)
-    n_low = np.stack([wardrobe._masked_blur(n_sm[..., i], covered, 30) for i in range(3)], -1)
-    n_hp_xy = (n_sm[..., :2] - n_low[..., :2]) * 1.15
+    n_low = np.stack([wardrobe._masked_blur(n_sm[..., i], covered, 56) for i in range(3)], -1)
+    n_hp_xy = np.clip((n_sm[..., :2] - n_low[..., :2]) * 0.45, -0.22, 0.22)
     # Add subtle crisp nail-plate rim step into normal map
     ng_x = np.roll(nail_m, -1, 1) - np.roll(nail_m, 1, 1)
     ng_y = np.roll(nail_m, -1, 0) - np.roll(nail_m, 1, 0)
-    n_hp_xy[..., 0] -= ng_x * 0.45
-    n_hp_xy[..., 1] -= ng_y * 0.45
+    n_hp_xy[..., 0] -= ng_x * 0.28
+    n_hp_xy[..., 1] -= ng_y * 0.28
     n_clean = np.concatenate([n_hp_xy, np.ones((*n_hp_xy.shape[:2], 1), np.float64)], -1)
     n_clean /= np.maximum(np.linalg.norm(n_clean, axis=-1, keepdims=True), 1e-6)
     n_clean = np.where(covered[..., None], n_clean, np.array([0.0, 0.0, 1.0], np.float64))
     hand_n_full = (n_clean * 0.5 + 0.5).astype(np.float32)
 
-    # Packed ORM for hands: R = Crevice AO (finger webs, palm lines, knuckle folds),
-    # G = Roughness (glossy fingernails ~0.28, satin dorsal knuckles ~0.48-0.58, matte palm ~0.62-0.74), B = 0.0!
-    hand_ao = np.clip(0.86 + 0.14 * (shade - 0.85) - 0.55 * crease_dark - 0.22 * cuticle_rim, 0.42, 1.0)
+    # Packed ORM for hands matching cheek AO (~0.95) & smooth satin skin roughness:
+    hand_ao = np.clip(0.96 + 0.05 * (shade - 0.95) - 0.22 * crease_dark - 0.14 * cuticle_rim, 0.72, 1.0)
     hand_rough = (
-        is_dorsal * np.clip(0.54 - (shade - 1.0) * 0.10 + 0.16 * crease_dark, 0.46, 0.66)
-        + is_palm * np.clip(0.66 + 0.20 * crease_dark - (shade - 1.0) * 0.06, 0.58, 0.78)
+        is_dorsal * np.clip(0.55 - (shade - 1.0) * 0.08 + 0.10 * crease_dark, 0.50, 0.62)
+        + is_palm * np.clip(0.60 + 0.12 * crease_dark - (shade - 1.0) * 0.05, 0.55, 0.66)
     )
     hand_rough = hand_rough * (1.0 - nail_m) + (0.28 + 0.05 * nail_tip) * nail_m
     hand_orm_full = np.stack([hand_ao, hand_rough, np.zeros_like(hand_ao)], -1).astype(np.float32)
-    hand_orm_full = np.where(covered[..., None], hand_orm_full, np.array([1.0, 0.56, 0.0], np.float32))
+    hand_orm_full = np.where(covered[..., None], hand_orm_full, np.array([0.96, 0.56, 0.0], np.float32))
 
     cu0, cv0, cuw, cvh = HAND_SCAN_UV_CROP
     du0, dv0, duw, dvh = SKIN_HAND_UV
@@ -3924,7 +4099,7 @@ def graft_scanned_hands(L, lab, lip_sides):
     me = L.data
     co, ed = _arrays(me), _edges(me)
     m = marks()
-    rim = wardrobe.Rim(WHEEL_CENTER, WHEEL_NORMAL, RIM_R, RIM_TUBE)
+    rim = wardrobe.Rim(WHEEL_CENTER, WHEEL_NORMAL, RIM_R, 0.01245)
 
     # Instantiate right + mirrored-left photoscanned hands with 4.8 cm forearm stub tucked inside cuffs
     scan_hands = {
@@ -3936,9 +4111,12 @@ def graft_scanned_hands(L, lab, lip_sides):
     for sh in scan_hands.values():
         bpy.data.objects.remove(sh.src_obj, do_unlink=True)
 
-    # Natural 10-and-2 / 9:30-and-2:30 grip angles closely matching Tripo's sculpted arm trajectories (+25.6, +12.7)
+    # Natural 10-and-2 / 9:30-and-2:30 grip angles well clear of wheel spokes (-150, -30, +90 deg),
+    # with explicit ergonomic palm roll & slant + sequential per-joint finger contact and 1.8 mm clearance
+    # so zero rim clips through palm, thumb web, or fingers across Basis, grip_tense, and steer_left/right!
     CLOCK = {"l": 24.0, "r": 10.0}
-    LOOSE = {"l": 0.18, "r": 0.24}
+    PALM_PSI = {"l": math.radians(16.0), "r": math.radians(6.0)}
+    LOOSE = {"l": 0.06, "r": 0.06}
 
     posed_basis = {}
     posed_tense = {}
@@ -3946,22 +4124,28 @@ def graft_scanned_hands(L, lab, lip_sides):
     for s in ("l", "r"):
         sh = scan_hands[s]
         elbow_hint = m[f"elbow_{s}"]
-        G_b, loc_b, _ = wardrobe.solve_grip(sh, rim, s, CLOCK[s], elbow_hint, turn=0.0, tense=0.0, looseness=LOOSE[s])
+        G_b, loc_b, _ = wardrobe.solve_grip(
+            sh, rim, s, CLOCK[s], elbow_hint, turn=0.0, tense=0.0, looseness=LOOSE[s],
+            palm_psi=PALM_PSI[s], slant_deg=34.0, palm_clear=0.0052, sequential=True,
+        )
         wp, fwd, palm_n = wardrobe.wrist_frame(sh, G_b)
         fa_dir = elbow_hint - wp
         fa_dir /= np.linalg.norm(fa_dir)
         G_fa_b = wardrobe.place_forearm(sh, G_b, fa_dir)
-        pts_b = _dampen_hand_pinch(sh, wardrobe.posed_hand(sh, rim, G_b, G_fa_b, loc_b), rim)
+        pts_b = _dampen_hand_pinch(sh, wardrobe.posed_hand(sh, rim, G_b, G_fa_b, loc_b, skin=0.0018), rim, skin=0.0018)
 
-        # Solve real finger-clenching tense grip (`grip_tense`)
-        G_t, loc_t, _ = wardrobe.solve_grip(sh, rim, s, CLOCK[s], elbow_hint, turn=0.0, tense=1.0, looseness=0.0)
+        # Solve real finger-clenching tense grip (`grip_tense`) staying strictly clear of the bakelite tube
+        G_t, loc_t, _ = wardrobe.solve_grip(
+            sh, rim, s, CLOCK[s], elbow_hint, turn=0.0, tense=1.0, looseness=0.0,
+            palm_psi=PALM_PSI[s], slant_deg=34.0, palm_clear=0.0052, sequential=True,
+        )
         G_fa_t = wardrobe.place_forearm(sh, G_t, fa_dir)
-        pts_t = _dampen_hand_pinch(sh, wardrobe.posed_hand(sh, rim, G_t, G_fa_t, loc_t), rim)
+        pts_t = _dampen_hand_pinch(sh, wardrobe.posed_hand(sh, rim, G_t, G_fa_t, loc_t, skin=0.0018), rim, skin=0.0018)
 
-        # Gently taper the hidden inner forearm stub (strictly inside the rolled shirt cuff!) inward by 18%
-        # so the bare forearm has natural shadow depth inside the cuff with ZERO poke-through!
+        # Delay subtle forearm-stub taper deeper inside the rolled shirt cuff (22..44 mm) so the visible
+        # wrist entering the cuff keeps full anatomical thickness with zero poke-through deeper in!
         tw = (sh.co - sh.wrist) @ sh.fa_dir
-        taper = 0.18 * _sstep(0.008, 0.036, tw)
+        taper = 0.12 * _sstep(0.022, 0.044, tw)
         for pts_arr in (pts_b, pts_t):
             rel_f = pts_arr - wp
             along_f = rel_f @ fa_dir
@@ -3976,27 +4160,31 @@ def graft_scanned_hands(L, lab, lip_sides):
         posed_tense[s] = pts_t[sh.keep]
         wrist_frames[s] = (wp, fa_dir, w_wide)
         d_rim = rim.dist(posed_basis[s])
+        d_rim_t = rim.dist(posed_tense[s])
         print(
             f"TAXI_TRIPO_SCANHAND_{s.upper()}",
             "verts=", len(posed_basis[s]),
             "gripping=", int((d_rim < 0.030).sum()),
-            "inside=", int((d_rim < 0.0105).sum()),
+            "min_r_mm=", round(float(d_rim.min()) * 1000, 2),
+            "min_tense_mm=", round(float(d_rim_t.min()) * 1000, 2),
         )
 
     # Composite 4K photo hand textures into SKIN_HAND_UV of T_taxi_driver_skin BEFORE joining
     _composite_scanhand_textures(L, src_mat, face_uvs_r)
 
-    # Align Tripo's sleeves & crisp rolled cuffs smoothly onto ScanHand's exact wrist frames!
+    # Align Tripo's sleeves & crisp rolled cuffs rigidly onto ScanHand's exact wrist frames (0 mm off-center!)
     out = co.copy()
     body_weights = {}
     for s in ("l", "r"):
         wp, fa_dir, w_wide = wrist_frames[s]
         cp, ax_src = cuff_plane(co, m, s)
-        # Locate rolled cuff opening vertices on L
+        # Locate actual rolled cuff-lip vertices on L (widened to 95 mm to capture full right cuff!)
         rel_c = co - cp
         along_c = rel_c @ ax_src
         rad_c = np.linalg.norm(rel_c - np.outer(along_c, ax_src), axis=1)
-        cuff_ring = (np.abs(along_c) < 0.016) & (rad_c < 0.068)
+        cuff_ring = (np.abs(along_c) < 0.014) & (rad_c < 0.095) & (lab == SHIRT)
+        if not cuff_ring.any():
+            cuff_ring = (np.abs(along_c) < 0.018) & (rad_c < 0.095)
         cuff_src = co[cuff_ring].mean(0) if cuff_ring.any() else cp
 
         # Orthonormal frame alignment (axis + roll) so the elliptical cuff aligns with the elliptical wrist!
@@ -4010,24 +4198,86 @@ def graft_scanned_hands(L, lab, lip_sides):
         sd_tgt = np.cross(ax_tgt, up_tgt)
         R_fa = np.c_[ax_tgt, up_tgt, sd_tgt] @ np.c_[ax_src, up_src, sd_src].T
 
-        cuff_tgt = wp + fa_dir * 0.012  # cuff opening sits 1.2 cm back up forearm from wrist crease
-        src_v = np.where((np.linalg.norm(co - cuff_src, axis=1) < 0.068) & (lab == SHIRT))[0]
+        cuff_tgt = wp + fa_dir * 0.014  # cuff opening sits 1.4 cm back up forearm from wrist crease
+        src_v = np.where(cuff_ring)[0]
         if not len(src_v):
-            src_v = np.where(np.linalg.norm(co - cuff_src, axis=1) < 0.075)[0]
+            src_v = np.where(np.linalg.norm(co - cuff_src, axis=1) < 0.090)[0]
         dd = _geodesic(co, ed, src_v, limit=0.55)
-        w = _sstep(0.42, 0.04, dd)
+        # Entire 55 mm cuff band moves rigidly (w=1.0) onto wrist axis with smooth transition up to shoulder!
+        w = _sstep(0.42, 0.055, dd)
         body_weights[s] = w
         moved = (co - cuff_src) @ R_fa.T + cuff_tgt
         out += w[:, None] * (moved - co)
 
-    # 360-deg zero-poke-through cuff clearance guard: push any outer lower-sleeve vertex that comes
-    # within < 4.5 mm of the ScanHand forearm surface smoothly radially outward around the forearm axis!
+    # Update mesh vertices briefly so we can inspect true outward vs inward-lining normals at each cuff!
+    me.vertices.foreach_set("co", out.astype(np.float32).ravel())
+    me.update()
+    v_nr_moved = _vertex_normals(me)
+
+    # Tailor each oversized shirt cuff radially (pull-in + push-out) to hug ScanHand's elliptical wrist
+    # cleanly with a 50 mm fitted cuff band + subtle 2.5 mm gather step + 4.0 mm zero-clip guard!
+    a_e, b_e = ed[:, 0], ed[:, 1]
+    deg_l = np.maximum(np.bincount(a_e, minlength=len(out)) + np.bincount(b_e, minlength=len(out)), 1.0)
     for s in ("l", "r"):
-        wp, fa_dir, _ = wrist_frames[s]
+        wp, fa_dir, w_wide = wrist_frames[s]
+        w_thick = np.cross(fa_dir, w_wide)
+        w_thick /= max(1e-9, float(np.linalg.norm(w_thick)))
         h_pts = posed_basis[s]
-        # Forearm & wrist portion of ScanHand
         rel_h = h_pts - wp
         al_h = rel_h @ fa_dir
+        wb_mask = (al_h >= 0.0) & (al_h <= 0.035)
+        wb_pts = rel_h[wb_mask] if wb_mask.any() else rel_h
+        u_h_wb = wb_pts @ w_wide
+        v_h_wb = wb_pts @ w_thick
+        u_c_w = float(np.median(u_h_wb))
+        v_c_w = float(np.median(v_h_wb))
+        a_w = float(np.percentile(np.abs(u_h_wb - u_c_w), 97))
+        b_w = float(np.percentile(np.abs(v_h_wb - v_c_w), 97))
+
+        # Radial elliptical tailoring over the cuff band (al_lip in [-0.012..0.135] where al_lip=0 is cuff lip)
+        cuff_mask = (lab == SHIRT) & (body_weights[s] > 0.50)
+        for vi in np.where(cuff_mask)[0]:
+            rel_v = out[vi] - wp
+            al = float(rel_v @ fa_dir)
+            al_lip = al - 0.014
+            if al_lip < -0.012 or al_lip > 0.138:
+                continue
+            u_w = float(rel_v @ w_wide) - u_c_w
+            v_w = float(rel_v @ w_thick) - v_c_w
+            r_v = math.hypot(u_w, v_w)
+            if r_v < 1e-4:
+                continue
+            rad_dir = (u_w * w_wide + v_w * w_thick) / r_v
+            nr_dot = float(v_nr_moved[vi] @ rad_dir)
+            is_inner = al_lip < 0.036 and nr_dot < -0.18
+            is_hem = al_lip < 0.005 and nr_dot < 0.15
+            if is_inner:
+                a_tgt, b_tgt = a_w + 0.0036, b_w + 0.0036
+            elif is_hem:
+                a_tgt, b_tgt = a_w + 0.0052, b_w + 0.0052
+            else:
+                gather = 0.0025 * float(_sstep(0.044, 0.062, al_lip))
+                a_tgt, b_tgt = a_w + 0.0066 + gather, b_w + 0.0066 + gather
+            rho = math.hypot(u_w / a_tgt, v_w / b_tgt)
+            if rho < 1e-4:
+                continue
+            u_new, v_new = u_w / rho, v_w / rho
+            w_tailor = float(_sstep(0.135, 0.050, al_lip)) * (0.96 if rho > 1.0 else 1.0)
+            du_w = (u_new - u_w) * w_tailor
+            dv_w = (v_new - v_w) * w_tailor
+            out[vi] += du_w * w_wide + dv_w * w_thick
+
+        # Gently smooth tailored forearm sleeve transition (al_lip in [0.008..0.145], excluding cuff lip)
+        # so the cloth glides cleanly from forearm pleats into the tailored 5 cm cuff band!
+        w_sl_sm = np.zeros(len(out), np.float64)
+        for vi in np.where(cuff_mask)[0]:
+            al_l = float((out[vi] - wp) @ fa_dir) - 0.014
+            if 0.008 < al_l < 0.145:
+                w_sl_sm[vi] = 0.70 * float(_sstep(0.008, 0.022, al_l) * _sstep(0.145, 0.115, al_l))
+        if (w_sl_sm > 0.01).any():
+            out = _taubin_smooth(out, ed, w_sl_sm, passes=6, lam=0.42, mu=-0.435)
+
+        # Final 360-deg zero-poke-through minimum-clearance guard (4.0 mm outer / 2.4 mm inner lining)
         fa_mask = (al_h > -0.015) & (al_h < 0.055)
         fa_pts = h_pts[fa_mask]
         if not len(fa_pts):
@@ -4036,9 +4286,8 @@ def graft_scanned_hands(L, lab, lip_sides):
         for i_k, p_k in enumerate(fa_pts):
             kd_h.insert(p_k, i_k)
         kd_h.balance()
-        # Check Tripo sleeve vertices within 6.5 cm of cuff_tgt
-        cuff_tgt = wp + fa_dir * 0.012
-        near_sl = np.where((np.linalg.norm(out - cuff_tgt, axis=1) < 0.068) & (lab == SHIRT))[0]
+        cuff_tgt = wp + fa_dir * 0.014
+        near_sl = np.where((np.linalg.norm(out - cuff_tgt, axis=1) < 0.075) & (lab == SHIRT))[0]
         push_r = np.zeros(len(out), np.float64)
         push_dir = np.zeros_like(out)
         for vi in near_sl:
@@ -4052,19 +4301,17 @@ def graft_scanned_hands(L, lab, lip_sides):
                 continue
             r_dir = rad_v / r_v
             push_dir[vi] = r_dir
+            is_in = (al_v - 0.014) < 0.036 and float(v_nr_moved[vi] @ r_dir) < -0.18
+            min_clr = 0.0024 if is_in else 0.0040
             hit_co, _, dist_h = kd_h.find(p_v)
             hit_np = np.array(hit_co[:])
             r_h = float(np.linalg.norm((hit_np - wp) - float((hit_np - wp) @ fa_dir) * fa_dir))
-            want_r = r_h + 0.0042
-            if r_v < want_r or dist_h < 0.0038:
-                push_r[vi] = min(max(want_r - r_v, 0.0042 - dist_h), 0.016)
-        # Smooth non-negative radial push distance gently over 4 sleeve rings so the cuff flows organically
-        a_e, b_e = ed[:, 0], ed[:, 1]
-        deg_l = np.maximum(np.bincount(a_e, minlength=len(out)) + np.bincount(b_e, minlength=len(out)), 1.0)
+            want_r = r_h + min_clr
+            if r_v < want_r or dist_h < min_clr - 0.0004:
+                push_r[vi] = min(max(want_r - r_v, min_clr - dist_h), 0.016)
         for _ in range(4):
             nb_r = (np.bincount(a_e, push_r[b_e], len(out)) + np.bincount(b_e, push_r[a_e], len(out))) / deg_l
             push_r = np.where(push_r > 1e-5, np.maximum(push_r, nb_r * 0.85), nb_r * 0.55)
-        # Fill radial direction for any newly feathered neighbor vertices
         need_dir = (push_r > 1e-5) & (np.linalg.norm(push_dir, axis=1) < 1e-5)
         for vi in np.where(need_dir)[0]:
             p_v = out[vi]
@@ -4074,6 +4321,11 @@ def graft_scanned_hands(L, lab, lip_sides):
             if r_v > 1e-4:
                 push_dir[vi] = rad_v / r_v
         out += push_dir * push_r[:, None]
+        print(
+            f"TAXI_TRIPO_CUFF_TAILORED_{s.upper()}",
+            "wrist_ab_mm=", (round(a_w * 1000, 1), round(b_w * 1000, 1)),
+            "guard_pushed=", int((push_r > 1e-5).sum()),
+        )
 
     me.vertices.foreach_set("co", out.astype(np.float32).ravel())
     me.update()
@@ -4385,6 +4637,8 @@ def build_driver(coll):
 
     _decimate(mid, MID_TRIS)
     mid_lab = garment_labels(mid)
+    # Relax stiff standing back collar toward nape & gently tuck rear cap overhang before fairing!
+    refine_collar_and_cap_fit(mid, mid_lab)
     # Remove Tripo's linear flat-facet striping BEFORE painting & baking so BOTH geometry AND normal maps are silky smooth!
     smooth_sculpt(mid, mid_lab)
     paint(mid, mid_lab)

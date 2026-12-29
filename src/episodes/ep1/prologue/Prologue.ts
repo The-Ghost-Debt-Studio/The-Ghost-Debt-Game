@@ -128,7 +128,6 @@ const RADIO_OFF = "ep1.studio.radioOff";
 /** It has played again by itself. */
 const RADIO_RETURNED = "ep1.studio.radioReturned";
 const BATH_FAUCET = "interact_bath_faucet";
-const RADIO_PLACEHOLDER = "art-source/audio/local/mus_ep1_studio_radio.m4a";
 const DOOR_IDS = new Set<string>(Object.keys(STUDIO_DOORS));
 const isStudioDoor = (id: string): id is StudioDoorId => DOOR_IDS.has(id);
 /** Interactables that are items: what Sora gains by taking each one. */
@@ -1564,13 +1563,12 @@ export class Prologue {
       }
     });
     if (this.radio && this.radioProp) {
-      // The song is a local placeholder until its rights are cleared: it sits outside
-      // public/, so no build carries it and the radio there has only static
-      // (tools/audio/make-studio-radio.sh).
-      const song = import.meta.env.DEV
-        ? await audio.load([`${import.meta.env.BASE_URL}${RADIO_PLACEHOLDER}`])
-        : null;
-      const hiss = await loadClip("amb_ep1_village_radio");
+      // Studio radio song (tools/audio/make-studio-radio.sh): ships in public/assets/ep1/audio/
+      // for both dev and production builds, falling back to static only if unavailable.
+      const [song, hiss] = await Promise.all([
+        loadClip("mus_ep1_studio_radio"),
+        loadClip("amb_ep1_village_radio"),
+      ]);
       if (this.game.scene.isDisposed) return;
       await this.radio.load(audio, this.radioProp.speaker, song, hiss);
       const radioGate = this.openingDreamPending ? this.dreamDone : this.entered;

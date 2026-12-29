@@ -28,7 +28,6 @@ import {
   taxiVacuumDuck,
 } from "./taxiApparitions";
 
-const TAXI_RADIO_PLACEHOLDER = "art-source/audio/local/mus_ep1_taxi_radio.m4a";
 const TAXI_RADIO_SONG_VOLUME = 0.76;
 const TAXI_RADIO_CUT_AT = 36.8;
 
@@ -197,7 +196,7 @@ export class TaxiSoundscape {
     );
     this.subDrone.loop = true;
 
-    // Dashboard valve radio static, local dev-only AM song placeholder & clockwork taximeter
+    // Dashboard valve radio static, AM broadcast & clockwork taximeter
     await yieldSlice();
     if (this.stopped) return;
     this.radio = await audio.spatialSound(
@@ -209,12 +208,9 @@ export class TaxiSoundscape {
     );
     this.radio.volume = 0;
 
-    // The song is a local placeholder until its rights are cleared: it sits outside
-    // public/, so no build carries it and the dash radio there plays static only
-    // (tools/audio/make-taxi-radio.sh).
-    const radioSong = import.meta.env.DEV
-      ? await audio.load([`${import.meta.env.BASE_URL}${TAXI_RADIO_PLACEHOLDER}`])
-      : null;
+    // Dashboard AM broadcast (tools/audio/make-taxi-radio.sh): ships in public/assets/ep1/audio/
+    // for both dev and production builds, falling back to static only if unavailable.
+    const radioSong = await audio.load(ep1AudioUrls("mus_ep1_taxi_radio"));
     if (this.stopped) return;
     if (radioSong) {
       this.radioMusic = await audio.spatialSound(

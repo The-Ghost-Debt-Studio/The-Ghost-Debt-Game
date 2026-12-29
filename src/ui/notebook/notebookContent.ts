@@ -163,7 +163,7 @@ export function notebookContent(
         : coffinRefused
           ? "The funeral burner at the house refused the bronze seal. Only the old forest shrine accepted my fire tonight — carry the Bronze Token down the red-thread trail and burn it before the open doors."
           : pageTaken
-            ? "All nine candles stood where Uncle Sok’s went out. His page and blessed match are in my bag — the vigil incense and lamp burn slower, the Krasue keeps further back, and the final ritual will burn faster."
+            ? "All nine candles stood where Uncle Sok’s went out. Inside the opened doors sat an unnamed girl bound at the wrists in red cord—an older offering sealed away long before 1910—and every scarecrow turned to watch me. Sok’s page and blessed match are in my bag: the vigil incense and lamp burn slower, the Krasue keeps further back, and the final ritual will burn faster."
             : knowsSquare
               ? `Past the broken back fence behind the tool shed. Number square from the gate cloth: ${formatCandleSquareRows(parseCandleOrder(flags.get(SHRINE_SQUARE_ORDER, "")) ?? CANDLE_SQUARE, "en")} (light 1 to 9 in order).`
               : "Past the tool shed in the north-east corner, a red thread runs through the broken back fence into the old forest.",

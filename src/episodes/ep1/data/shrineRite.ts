@@ -103,17 +103,17 @@ export const JOURNAL_SHRINE = [
     title: "The Shrine Nobody Keeps",
     paper: "journal_torn",
     titleKm: "ខ្ទមដែលគ្មានអ្នកថែ",
-    text: "If you are reading this, you have undone my knots, and you have seen what stands in these trees.\n\nThis is not the deep-forest shrine my grandfather went to in 1910. It is older, and it owes our family nothing. I came because I had already asked everyone else. I wound the red thread along the trail myself, so that I could find my way out again in the dark.",
+    text: "If you are reading this, you have undone my knots, and you have seen what stands in these trees.\n\nThis is not the deep-forest shrine my grandfather went to in 1910. It is older, and it owes our family nothing. Long before our time, another house sealed an offering inside those doors—bound at the wrists in red cord—and set the straw ting mong facing inward to keep her from ever walking out. Nobody remembers her name.\n\nI came because I had already asked everyone else. I wound the red thread along the trail myself, so that I could find my way out again in the dark.",
     textKm:
-      "បើក្មួយកំពុងអានសំបុត្រនេះ មានន័យថាក្មួយបានស្រាយចំណងរបស់ពូ ហើយបានឃើញអ្វីដែលឈរនៅក្នុងព្រៃនេះ។\n\nទីនេះមិនមែនជាខ្ទមព្រៃជ្រៅឆ្នាំ ១៩១០ ដែលជីតារបស់ពូបានទៅនោះទេ។ វាចាស់ជាងនោះ ហើយវាមិនជំពាក់អ្វីនឹងគ្រួសារយើងឡើយ។ ពូមកទីនេះ ព្រោះពូបានសុំគេគ្រប់គ្នារួចហើយ។ ពូបានរុំអំបោះក្រហមតាមផ្លូវដោយដៃខ្លួនឯង ដើម្បីរកផ្លូវចេញវិញក្នុងទីងងឹត។",
+      "បើក្មួយកំពុងអានសំបុត្រនេះ មានន័យថាក្មួយបានស្រាយចំណងរបស់ពូ ហើយបានឃើញអ្វីដែលឈរនៅក្នុងព្រៃនេះ។\n\nទីនេះមិនមែនជាខ្ទមព្រៃជ្រៅឆ្នាំ ១៩១០ ដែលជីតារបស់ពូបានទៅនោះទេ។ វាចាស់ជាងនោះ ហើយវាមិនជំពាក់អ្វីនឹងគ្រួសារយើងឡើយ។ យូរមកហើយមុនជំនាន់យើង មានគ្រួសារផ្សេងទៀតបានចងដៃក្មេងស្រីម្នាក់នឹងអំបោះក្រហម បិទទុកជាតង្វាយនៅក្នុងទ្វារខ្ទមនោះ ហើយដាក់ទីងមោងបែរមុខចូលខាងក្នុង ដើម្បីឃ្លាំកុំឱ្យនាងដើរចេញបាន។ គ្មាននរណាចាំឈ្មោះនាងទៀតទេ។\n\nពូមកទីនេះ ព្រោះពូបានសុំគេគ្រប់គ្នារួចហើយ។ ពូបានរុំអំបោះក្រហមតាមផ្លូវដោយដៃខ្លួនឯង ដើម្បីរកផ្លូវចេញវិញក្នុងទីងងឹត។",
   },
   {
     title: "What I Asked For",
     paper: "journal_torn",
     titleKm: "អ្វីដែលពូបានសុំ",
-    text: "I lit the nine candles and asked it to stand between our house and what is coming. I cut a lock of my hair and laid it down as my word.\n\nEvery flame went out at once. Then the doors closed, and nobody had touched them.\n\nI leave one of the blessed matches with this. Someone may get further than I did.\n\nPeople will say I shut that gate to keep it away from the village. I tied it in so it would wait for me, not for them.",
+    text: "I lit the nine candles and asked it to stand between our house and what is coming. I cut a lock of my hair and laid it down as my word.\n\nEvery flame went out at once. Then the doors closed, and nobody had touched them. Whatever waits inside only answers someone offered up the same way she was—never the hand that tied the knot.\n\nI leave one of the blessed matches with this. Someone may get further than I did.\n\nPeople will say I shut that gate to keep it away from the village. I tied it in so it would wait for me, not for them.",
     textKm:
-      "ពូបានអុជទៀនទាំងប្រាំបួន ហើយសុំឱ្យវាឈររារាំង រវាងផ្ទះយើង និងអ្វីដែលកំពុងមក។ ពូបានកាត់សក់មួយចុក ដាក់ទុកជាពាក្យសច្ចា។\n\nភ្លើងទាំងអស់រលត់ក្នុងពេលតែមួយ។ បន្ទាប់មក ទ្វារបិទដោយខ្លួនឯង គ្មាននរណាប៉ះវាឡើយ។\n\nពូទុកឈើគូសប្រសិទ្ធីមួយដើមជាមួយសំបុត្រនេះ។ ប្រហែលជានឹងមាននរណាម្នាក់ទៅបានឆ្ងាយជាងពូ។\n\nគេនឹងនិយាយថា ពូបិទរបងនោះដើម្បីកុំឱ្យវាចូលភូមិ។ ពូចងវាទុកខាងក្នុង ដើម្បីឱ្យវារង់ចាំពូ មិនមែនរង់ចាំពួកគេទេ។",
+      "ពូបានអុជទៀនទាំងប្រាំបួន ហើយសុំឱ្យវាឈររារាំង រវាងផ្ទះយើង និងអ្វីដែលកំពុងមក។ ពូបានកាត់សក់មួយចុក ដាក់ទុកជាពាក្យសច្ចា។\n\nភ្លើងទាំងអស់រលត់ក្នុងពេលតែមួយ។ បន្ទាប់មក ទ្វារបិទដោយខ្លួនឯង គ្មាននរណាប៉ះវាឡើយ។ អ្វីដែលរង់ចាំខាងក្នុង ឆ្លើយតបតែចំពោះអ្នកដែលត្រូវគេយកទៅសងជំនួសដូចនាងប៉ុណ្ណោះ — មិនមែនដៃអ្នកចងចំណងឡើយ។\n\nពូទុកឈើគូសប្រសិទ្ធីមួយដើមជាមួយសំបុត្រនេះ។ ប្រហែលជានឹងមាននរណាម្នាក់ទៅបានឆ្ងាយជាងពូ។\n\nគេនឹងនិយាយថា ពូបិទរបងនោះដើម្បីកុំឱ្យវាចូលភូមិ។ ពូចងវាទុកខាងក្នុង ដើម្បីឱ្យវារង់ចាំពូ មិនមែនរង់ចាំពួកគេទេ។",
   },
 ] as const;
 

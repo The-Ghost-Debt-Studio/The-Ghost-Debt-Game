@@ -80,7 +80,7 @@ export const EP1_SKETCHBOOK: SketchbookData = {
       id: "SB-SHRINE-PAGE",
       beat: "A1-11",
       section: "lore",
-      text: "Uncle Sok’s page, from a tin at the shrine in the old forest. He asked it to stand between our house and what is coming, and it put out every flame. He tied the gate shut so that it would wait for him.",
+      text: "Uncle Sok’s page, from a tin at the old forest shrine. Long before 1910, another family sealed an unnamed girl in white inside those doors with her wrists bound in red cord, and set six straw ting mong facing inward to keep her in. Every candle went out when Sok asked for help—yet all nine stood burning for me, and every scarecrow turned its head to watch me.",
     },
     {
       id: "SB-C1",

@@ -334,7 +334,7 @@ function makeSkinPoreDetail(scene: Scene): RawTexture {
   tex.name = DRIVER_SKIN_PORE_TEX;
   tex.wrapU = tex.wrapV = RawTexture.WRAP_ADDRESSMODE;
   tex.anisotropicFilteringLevel = 8;
-  tex.uScale = tex.vScale = 38;
+  tex.uScale = tex.vScale = 26;
   return tex;
 }
 
@@ -366,13 +366,13 @@ export function driverSkinCraftCode(wgsl: boolean): string {
   vec3 ds_dermalTrans = ds_rawTrans * (surfaceAlbedo * 2.1 + vec3(0.05, 0.014, 0.006)) * ds_skin;
   finalDiffuse = max(finalDiffuse - ds_rawTrans + ds_dermalTrans, vec3(0.0));
 #endif
-  float ds_term = smoothstep(0.004, 0.070, ds_diffLum) * (1.0 - smoothstep(0.095, 0.36, ds_diffLum));
-  finalDiffuse = finalDiffuse + surfaceAlbedo * vec3(0.24, 0.055, 0.018) * (ds_term * ds_skin * 0.34)
+  float ds_term = smoothstep(0.002, 0.048, ds_diffLum) * (1.0 - smoothstep(0.085, 0.34, ds_diffLum));
+  finalDiffuse = finalDiffuse + surfaceAlbedo * vec3(0.24, 0.055, 0.018) * (ds_term * ds_skin * 0.58)
     * U.vLightingIntensity.x * ambientOcclusionForDirectDiffuse;
   float ds_fres = 1.0 - clamp(NdotV, 0.0, 1.0);
   float ds_fres4 = ds_fres * ds_fres * ds_fres * ds_fres;
   float ds_vellus = ds_fres4 * ds_skin * smoothstep(0.008, 0.14, ds_diffLum);
-  finalDiffuse = finalDiffuse + vec3(0.11, 0.072, 0.048) * (ds_vellus * 0.36) * aoOut.ambientOcclusionColor;
+  finalDiffuse = finalDiffuse + vec3(0.11, 0.072, 0.048) * (ds_vellus * 0.52) * aoOut.ambientOcclusionColor;
 #ifdef SPECULARTERM
   finalSpecularScaled = finalSpecularScaled * (1.0 + ds_eye * 2.15);
 #endif
@@ -529,22 +529,22 @@ export function styleTaxiDriverMaterial(
     material.specularIntensity = 0.44;
     material.environmentIntensity = 0.28;
     material.directIntensity = 1.0;
-    material.ambientTextureImpactOnAnalyticalLights = 0.86;
+    material.ambientTextureImpactOnAnalyticalLights = 0.82;
     material.enableSpecularAntiAliasing = true;
     material.clearCoat.isEnabled = false;
     material.sheen.isEnabled = false;
     if (material.bumpTexture) material.bumpTexture.level = 0.85;
     material.subSurface.isTranslucencyEnabled = true;
     material.subSurface.useAlbedoToTintTranslucency = true;
-    material.subSurface.translucencyIntensity = 0.07;
+    material.subSurface.translucencyIntensity = 0.098;
     material.subSurface.tintColor = new Color3(0.84, 0.3, 0.16);
     material.subSurface.diffusionDistance = new Color3(0.85, 0.32, 0.18);
     material.subSurface.minimumThickness = 0.5;
     material.subSurface.maximumThickness = 1.0;
     material.detailMap.isEnabled = true;
     material.detailMap.texture = makeSkinPoreDetail(scene);
-    material.detailMap.diffuseBlendLevel = 0.04;
-    material.detailMap.bumpLevel = 0.085;
+    material.detailMap.diffuseBlendLevel = 0.09;
+    material.detailMap.bumpLevel = 0.118;
     material.detailMap.roughnessBlendLevel = 0;
     if (!material.pluginManager?.getPlugin("DriverSkinCraft")) {
       new DriverSkinCraftPlugin(material);
@@ -571,35 +571,35 @@ export function styleTaxiDriverMaterial(
     material.sheen.albedoScaling = true;
     material.detailMap.isEnabled = true;
     material.detailMap.texture = getWeave(68, true);
-    material.detailMap.diffuseBlendLevel = 0.06;
-    material.detailMap.bumpLevel = 0.13;
+    material.detailMap.diffuseBlendLevel = 0.11;
+    material.detailMap.bumpLevel = 0.16;
     material.detailMap.roughnessBlendLevel = 0.05;
     if (material.bumpTexture) material.bumpTexture.level = 0.88;
     return true;
   }
 
   if (material.name === "M_taxi_driver_cap") {
-    // Dedicated weathered charcoal-taupe wool herringbone tweed flat cap (roughness 0.84-0.96,
-    // rubbed visor brim 0.76-0.82) with soft albedo-linked fibrous wool grazing sheen.
+    // Dedicated weathered charcoal-taupe wool herringbone tweed flat cap (roughness 0.78-0.92,
+    // rubbed visor brim 0.74-0.80) with soft albedo-linked fibrous wool grazing sheen.
     material.metallic = 0;
     material.roughness = 1;
-    material.metallicF0Factor = 0.28;
-    material.specularIntensity = 0.24;
-    material.environmentIntensity = 0.3;
+    material.metallicF0Factor = 0.38;
+    material.specularIntensity = 0.34;
+    material.environmentIntensity = 0.4;
     material.directIntensity = 1.0;
-    material.ambientTextureImpactOnAnalyticalLights = 0.88;
+    material.ambientTextureImpactOnAnalyticalLights = 0.85;
     material.enableSpecularAntiAliasing = true;
     material.clearCoat.isEnabled = false;
     material.sheen.isEnabled = true;
-    material.sheen.intensity = 0.26;
-    material.sheen.roughness = 0.82;
+    material.sheen.intensity = 0.38;
+    material.sheen.roughness = 0.76;
     material.sheen.linkSheenWithAlbedo = true;
     material.sheen.albedoScaling = true;
     material.detailMap.isEnabled = true;
     material.detailMap.texture = getWeave(26, false);
-    material.detailMap.diffuseBlendLevel = 0.07;
-    material.detailMap.bumpLevel = 0.15;
-    material.detailMap.roughnessBlendLevel = 0.06;
+    material.detailMap.diffuseBlendLevel = 0.13;
+    material.detailMap.bumpLevel = 0.16;
+    material.detailMap.roughnessBlendLevel = 0.08;
     if (material.bumpTexture) material.bumpTexture.level = 0.9;
     return true;
   }
@@ -1309,7 +1309,7 @@ export class TaxiVisuals {
       cluster.add(new Vector3(0.06, -0.01, -0.13)),
       scene,
     );
-    dash.diffuse.set(0.98, 0.68, 0.3);
+    dash.diffuse.set(0.98, 0.74, 0.4);
     dash.specular.set(0.14, 0.1, 0.05);
     dash.intensity = budget.consolidateCabinFill ? 0.24 : 0.18;
     dash.range = budget.consolidateCabinFill ? 1.55 : 1.25;

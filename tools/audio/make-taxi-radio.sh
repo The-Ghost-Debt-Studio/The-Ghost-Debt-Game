@@ -1,20 +1,19 @@
 #!/usr/bin/env bash
 # Turns a song into the clip the taxi's dashboard AM radio plays on the way out of
 # Phnom Penh (src/episodes/ep1/travel/TaxiSoundscape.ts): mono, squeezed into a small
-# 1930s dash speaker's range, lightly saturated, -20 LUFS.
+# 1930s dash speaker's range, lightly saturated, -20 LUFS, encoded as 48 kHz mono
+# Ogg Opus + AAC (.m4a) into public/assets/ep1/audio/.
 #
 #   bash tools/audio/make-taxi-radio.sh <song> [start seconds] [length seconds]
-#
-# The clip is a LOCAL PLACEHOLDER. It is written under art-source/, where Git ignores
-# audio and the production build never looks, because the song's rights are not cleared.
-# Do not move it to public/ until they are.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 SONG=${1:?usage: make-taxi-radio.sh <song> [start] [length]}
 START=${2:-0}
 LENGTH=${3:-80}
-OUT=art-source/audio/local/mus_ep1_taxi_radio.m4a
+OUT=public/assets/ep1/audio/mus_ep1_taxi_radio
 mkdir -p "$(dirname "$OUT")"
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
 FADE_OUT=$((LENGTH - 3))
 ffmpeg -hide_banner -loglevel error -y -ss "$START" -t "$LENGTH" -i "$SONG" -map 0:a:0 -map_metadata -1 -af "
   aformat=channel_layouts=mono,
@@ -25,5 +24,12 @@ ffmpeg -hide_banner -loglevel error -y -ss "$START" -t "$LENGTH" -i "$SONG" -map
   vibrato=f=0.55:d=0.025,
   loudnorm=I=-20:TP=-3:LRA=7,aresample=48000,
   afade=t=in:d=1.2,afade=t=out:st=$FADE_OUT:d=3" \
-  -c:a aac -b:a 96k "$OUT"
-ffprobe -hide_banner -v error -show_entries format=duration,size -of default=nw=1 "$OUT"
+  -c:a pcm_f32le "$TMP/radio.wav"
+ffmpeg -hide_banner -loglevel error -y -i "$TMP/radio.wav" -map_metadata -1 \
+  -c:a libopus -b:a 64k -vbr on -application audio "$OUT.ogg"
+ffmpeg -hide_banner -loglevel error -y -i "$TMP/radio.wav" -map_metadata -1 \
+  -c:a aac -b:a 96k -movflags +faststart "$OUT.m4a"
+for f in "$OUT.ogg" "$OUT.m4a"; do
+  echo "=== $f ==="
+  ffprobe -hide_banner -v error -show_entries format=duration,size -of default=nw=1 "$f"
+done

@@ -85,9 +85,9 @@ Behind the north-east back fence past the tool shed, a red-thread trail goes int
 
 A bamboo gate shuts the trail, tied with three red knots **on Sora's side**. Something leans on it from the other. A yantra cloth on its post holds a square of nine numbers. Past it a scarecrow follows, moving only while nobody looks.
 
-At the end is an abandoned shrine, nailed and tied shut. Standing before its doors stops the tapping; turning away opens them. Then the nine candles on the altar can be lit, from one to nine, and Sok's page is found under them:
+At the end is an abandoned shrine, nailed and tied shut with red cord, ringed by six straw *ting mong* scarecrows facing **inward**. Lighting the nine altar candles in their randomized 1–9 order snaps the cords and opens the doors, revealing a bound, unnamed girl in white seated inside—an older human offering sealed away by another family long before 1910—who vanishes to Sora's back as every scarecrow turns its head to stare at her. Under the altar cloth lies Sok's page:
 
-> "I tied it in so it would wait for me, not for them."
+> "Whatever waits inside only answers someone offered up the same way she was—never the hand that tied the knot. … I tied it in so it would wait for me, not for them."
 > Sora: "Uncle Sok shut it in here to wait for him… and he never came back."
 
 Reward & gameplay impact: one more blessed match, plus the nine-candle ward takes hold where Uncle Sok failed — steadying the vigil corner incense (35% slower burn and calming the double-speed dark corner) and oil lamp (25% slower burn), easing the Krasue's aggression outdoors (and keeping her out of the old forest canopy), and speeding up the final burning ritual from 25 s to 18 s. When the token burns, the shrine's doors are heard to slam across the fields, and nothing out there burns again.
