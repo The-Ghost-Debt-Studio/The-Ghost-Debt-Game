@@ -4,37 +4,37 @@ export const JOURNAL_A = [
     title: "To Whoever Watches My Funeral",
     paper: "journal_wall",
     art: "shrine",
-    titleKm: "ជូនអ្នកដែលនៅចាំយាមសពរបស់ខ្ញុំ",
-    text: "In the starving year of 1910, my grandfather Chea walked into the deep forest shrine with our family’s silver betel box. The village had no food, and his children were dying. He came home with the box full of forest dirt — and a blood promise to the land spirit (Neak Ta).",
+    titleKm: "ផ្ញើជូនអ្នកដែលនៅចាំយាមសពរបស់ពូ",
+    text: "If you found these pages behind the loose wall board, read every word before this night goes any further.\n\nBack in the starving year of 1910, when the crops failed and the whole village had nothing to eat, my grandfather Chea — your great-grandfather — walked alone into the deep-forest shrine carrying our family’s silver betel box. His children were wasting away from hunger. When he walked back out of those woods at dawn, the silver box was packed tight with dark forest dirt — and he carried home a blood promise made with the land spirit (Neak Ta).",
     textKm:
-      "នៅឆ្នាំទុរ្ភិក្ស ១៩១០ ជីតា «ជា» របស់ខ្ញុំបានកាន់ប្រអប់ស្លាប្រាក់របស់គ្រួសារ ដើរចូលទៅខ្ទមអ្នកតាក្នុងព្រៃជ្រៅ។ ពេលនោះភូមិទាំងមូលកំពុងអត់ឃ្លាន ហើយកូនៗរបស់គាត់ជិតស្លាប់អស់។ គាត់ត្រឡប់មកផ្ទះវិញ ជាមួយដីព្រៃពេញប្រអប់ និងពាក្យសន្យាដូរជីវិតជាមួយអ្នកតា។",
+      "បើក្មួយរកឃើញទំព័រទាំងនេះនៅក្រោយក្ដារជញ្ជាំងរលុង សូមអានឱ្យចប់គ្រប់ម៉ាត់ មុនយប់នេះកាន់តែជ្រៅទៅទៀត។\n\nកាលពីឆ្នាំអត់ឃ្លាន ១៩១០ ស្រូវដំណាំខូចអស់ អ្នកភូមិទាំងមូលស្ទើរតែដាច់ពោះស្លាប់ ជីតា «ជា» របស់ពូ — ជាតាទួតរបស់ក្មួយ — បានកាន់ប្រអប់ម្លូស្លាប្រាក់របស់គ្រួសារ ដើរចូលទៅខ្ទមអ្នកតាក្នុងព្រៃជ្រៅតែម្នាក់ឯង ព្រោះគាត់ទ្រាំមើលកូនៗដាច់បាយស្លាប់មិនបាន។ ពេលគាត់ដើរចេញពីព្រៃមកផ្ទះវិញនៅពេលព្រលឹម ក្នុងប្រអប់ប្រាក់នោះពេញទៅដោយដីព្រៃខ្មៅ — ហើយគាត់ក៏នាំយកពាក្យសម្បថដូរជីវិតជាមួយអ្នកតាម្ចាស់ដីមកផ្ទះដែរ។",
   },
   {
-    title: "The Four Payments",
+    title: "The Four Lives Owed",
     paper: "journal_wall",
     art: "candles",
     titleKm: "ជីវិតទាំងបួនដែលត្រូវសង",
-    text: "We were saved. Our family got land, rice, and this house. In return, the spirit comes to take one life from each generation — four lives in all.\n\nFirst Grandfather Chea, just days later (1910). Next my father Chhun, the next year (1911). Then my sister Kanha — your mother — drowned in 1920 while I held her hand and could not save her. Three have been paid. One name is left.",
+    text: "From that season on, our family was spared. We suddenly had rich rice land, full barns, and money to build this big house. But the spirit’s price was cruel and exact: one life from each generation of our bloodline — four lives in all.\n\nFirst it took Grandfather Chea himself, just days after he returned (1910). Next it took my father Chhun, the very next year (1911). Then it took my little sister Kanha — your mother — who drowned in the river in 1920 while I held her hand as hard as I could and still could not pull her back.\n\nThree lives have already been paid. Only one last name in our fourth generation is left.",
     textKm:
-      "គ្រួសារយើងត្រូវបានសង្គ្រោះ ទទួលបានដីធ្លី ស្រូវអង្ករ និងផ្ទះនេះ។ ជាថ្នូរ អ្នកតានឹងមកយកជីវិតមនុស្សម្នាក់ក្នុងមួយជំនាន់ — សរុបបួនជីវិត។\n\nទីមួយគឺជីតាជា តែប៉ុន្មានថ្ងៃក្រោយមក (១៩១០)។ ទីពីរគឺឪពុកឈុន នៅឆ្នាំបន្ទាប់ (១៩១១)។ ទីបីគឺប្អូនស្រីកញ្ញា — ម្ដាយរបស់ក្មួយ — លង់ទឹកនៅឆ្នាំ ១៩២០ ទាំងខ្ញុំកាន់ដៃគាត់ជាប់តែជួយមិនបាន។ សងអស់បីនាក់ហើយ នៅសល់តែឈ្មោះចុងក្រោយមួយទៀត។",
+      "ចាប់តាំងពីរដូវនោះមក គ្រួសារយើងរួចផុតពីគ្រោះអត់ឃ្លានមែន ស្រាប់តែមានដីស្រែធំទូលាយ មានស្រូវពេញជង្រុក ហើយសង់បានផ្ទះធំនេះទៀត។ ប៉ុន្តែថ្លៃឈ្នួលដែលអ្នកតាទារគឺឃោរឃៅ និងច្បាស់លាស់ណាស់៖ មួយជំនាន់ត្រូវសងជីវិតមនុស្សម្នាក់ក្នុងខ្សែឈាមយើង — សរុបទាំងអស់ ៤ ជីវិត។\n\nទីមួយគឺជីតា «ជា» ផ្ទាល់ ស្លាប់តែប៉ុន្មានថ្ងៃក្រោយត្រឡប់ពីព្រៃ (១៩១០)។ ទីពីរគឺប៉ាពូឈ្មោះ «ឈុន» — តារបស់ក្មួយ — ស្លាប់នៅឆ្នាំបន្ទាប់ (១៩១១)។ ទីបីគឺប្អូនស្រីពូឈ្មោះ «កញ្ញា» — ម៉ាក់របស់ក្មួយ — លង់ទឹកស្លាប់នៅឆ្នាំ ១៩២០ ទាំងពូខំចាប់ដៃគាត់ជាប់ណែន តែទាញគាត់មកវិញអត់បាន។\n\nគ្រួសារយើងសងអស់ ៣ ជីវិតហើយ។ ឥឡូវ ក្នុងជំនាន់ទីបួន នៅសល់តែឈ្មោះចុងក្រោយម្នាក់ទៀតប៉ុណ្ណោះ។",
   },
   {
     title: "Five Seals Along the River",
     paper: "journal_wall",
     art: "river",
     titleKm: "ត្រាទាំងប្រាំតាមដងទន្លេ",
-    text: "The elders, the monks, and the old temple books all say the same thing: this promise is held by five seals placed along the river. I went back to Grandfather’s 1910 deep-forest shrine to take the first seal and end the debt myself. If you are reading this, the spirit punished me for interfering — and on the seventh night after my death, it will come to collect the last name unless all five seals are broken first.\n\nI left my voice on the record player here. It is locked with the four marks on these walls, I to IV. Only family would read them in order.",
+    text: "The village elders, the elder monks, and the old palm-leaf texts all say the same thing: this blood debt is held in place by five seals hidden along the river. I went back to Great-grandfather Chea’s 1910 deep-forest shrine to pull back the first seal and try to end the debt myself. If you are reading this, the spirit punished me for stepping in — and on the seventh night after my death, it will come to take the final name unless all five seals are broken before then.\n\nI recorded the rest in my own voice on the record player here in this room. I locked it with a four-digit code hidden in the four chalk marks on these study walls, from I to IV. Shine your lamp around the walls and read them in order — only someone who knows our family’s story will understand them.",
     textKm:
-      "ចាស់ទុំ ព្រះសង្ឃ និងសាស្ត្រាស្លឹករឹតចាស់ៗ សុទ្ធតែប្រាប់ដូចគ្នាថា កិច្ចសន្យានេះត្រូវបានចងភ្ជាប់ដោយត្រាចំនួនប្រាំតាមដងទន្លេ។ ពូបានត្រឡប់ទៅខ្ទមព្រៃជ្រៅឆ្នាំ ១៩១០ របស់ជីតា ដើម្បីយកត្រាទីមួយមកបញ្ចប់បំណុលនេះដោយខ្លួនឯង។ បើក្មួយកំពុងអានក្រដាសនេះ មានន័យថាអ្នកតាបានដាក់ទោសពូដោយសារលូកដៃ — ហើយដល់យប់ទីប្រាំពីរក្រោយពូស្លាប់ គាត់នឹងមកយកឈ្មោះចុងក្រោយ បើមិនបំបែកត្រាទាំងប្រាំឱ្យទាន់ពេលទេ។\n\nពូទុកសំឡេងរបស់ពូនៅក្នុងម៉ាស៊ីនចាក់ថាសក្នុងបន្ទប់នេះ។ វាត្រូវបានចាក់សោដោយសញ្ញាទាំងបួនលើជញ្ជាំងនេះ ពី I ដល់ IV។ មានតែអ្នកក្នុងគ្រួសារទេ ដែលអានវាតាមលំដាប់ត្រូវ។",
+      "ចាស់ទុំក្នុងភូមិ ព្រះសង្ឃ និងសាស្ត្រាស្លឹករឹតចាស់ៗ សុទ្ធតែប្រាប់ដូចគ្នាថា៖ បំណុលជីវិតនេះចងជាប់នឹងត្រាចំនួន ៥ កន្លែងតាមដងទន្លេ។ ពូបានត្រឡប់ទៅខ្ទមព្រៃជ្រៅឆ្នាំ ១៩១០ របស់តាទួត «ជា» ដើម្បីយកត្រាទីមួយមកបំបែក និងបញ្ចប់បំណុលនេះដោយខ្លួនឯង។ បើក្មួយកំពុងអានក្រដាសនេះ មានន័យថាអ្នកតាដាក់ទោសពូបាត់ហើយ — ហើយដល់យប់ទី ៧ ក្រោយពូស្លាប់ គាត់នឹងមកយកជីវិតម្ចាស់ឈ្មោះចុងក្រោយ បើមិនអាចបំបែកត្រាទាំង ៥ ឱ្យទាន់ពេលទេ។\n\nរឿងដែលនៅសល់ ពូបានថតសំឡេងទុកក្នុងម៉ាស៊ីនចាក់ថាសនៅក្នុងបន្ទប់នេះ។ ពូបានចាក់សោវាដោយលេខ ៤ ខ្ទង់ តាមសញ្ញាដីសទាំងបួនដែលពូគូសទុកលើជញ្ជាំងបន្ទប់នេះ ពីលេខ I ដល់ IV។ លើកចង្កៀងបំភ្លឺមើលជុំវិញជញ្ជាំង ហើយអានតាមលំដាប់ណាក្មួយ — មានតែមនុស្សក្នុងគ្រួសារយើងទេ ទើបយល់អត្ថន័យវា។",
   },
 ] as const;
 
 /** English subtitles; each paragraph follows the duration of its Khmer voice recording. */
 export const SOK_RECORDING = [
-  "If this is playing, then I am dead, and you are watching my funeral tonight. Listen to me.",
-  "In 1910 my grandfather, Chea, made a deal with the land spirit. Our lives and wealth, for a price: one of us from each generation. Four lives. Three are paid: my grandfather, my father, my sister.",
-  "On the seventh night after my death, it will come to take what is owed. Break the seals before then. There are five. The first is in my chest. I hid its key in the water jars under the house. My desk key is where the family watches.",
-  "I tried to start. If you are hearing this, I failed. Forgive me. Forgive me for all of it.",
+  "If this record is playing, then I am dead, and you are watching my funeral tonight. Listen closely to me.",
+  "Back in 1910, my grandfather Chea swore a blood oath with the land spirit. Food, land, and survival—for a terrible price: one life from each generation. Four lives in all. Three are already paid: my grandfather, my father, and my sister.",
+  "On the seventh night after my death, it will come to take the last life owed. Break the seals before that night comes. There are five. The first seal is locked in my chest. I hid its key in the water jars under the house. And my desk key is where the family watches.",
+  "I tried to break it myself. If you are hearing this, I failed. Forgive me… forgive me for everything.",
 ] as const;
 
 export const GOVERNOR = { min: 60, max: 90, correct: 78, initial: 64, holdSeconds: 1.8 } as const;

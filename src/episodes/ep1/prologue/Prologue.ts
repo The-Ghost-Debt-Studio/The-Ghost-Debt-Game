@@ -431,6 +431,7 @@ export class Prologue {
           dream3: LINES.dream3,
         },
       });
+      await this.dream.load();
       this.dream.prepareSleepingPose();
     }
 
@@ -549,6 +550,7 @@ export class Prologue {
     if (game.pipeline.taa) game.pipeline.taa.isEnabled = false;
     const hide = this.scares.prepareWarm();
     const hideQuests = this.quests.prepareWarm();
+    const hideDream = this.dream?.prepareWarm();
     const warmedInk: AbstractMesh[] = [];
     for (const mesh of this.ink.warmupMeshes()) {
       if (!mesh.isVisible) {
@@ -557,6 +559,7 @@ export class Prologue {
       }
     }
     try {
+      const dreamWarm = this.dream?.warmupView();
       await Promise.all([
         warmSceneViews(game.scene, game.camera, [
           view([-2.3, -0.6], [-2.3, 1.3, -5.5]),
@@ -565,10 +568,15 @@ export class Prologue {
           view([-0.9, -10.3], [-1.9, 1.0, -13.5]),
           view([-2.5, -11.5], [-1.2, 1.4, -13.8]),
           view([-3.0, -11.5], [-3.8, 0.7, -12.32]),
+          // Bedroom wake-up sightlines (pillow & bedside -> slatted bedroom door, wardrobe, screen)
+          // so waking up from the opening dream compiles zero new WebGPU pipelines.
+          { eye: new Vector3(-3.85, 0.92, -13.48), target: new Vector3(-1.32, 1.15, -10.12) },
+          view([-2.85, -12.65], [-0.6, 1.25, -9.27]),
           // Rear 1932 tiled bathroom annex (mirror, cistern, toilet, towels & dynamic haunt decals).
           view([-1.7, -14.7], [-1.7, 1.4, -16.6]),
           // Downstairs 1932 Phnom Penh shophouse foyer & stairwell descent.
           view([-3.85, -6.48], [-3.95, -1.6, -11.5]),
+          ...(dreamWarm ? [dreamWarm] : []),
         ]),
         game.audio?.prewarmSpaces(["studio", "studioBack", "bathroom"]) ?? Promise.resolve(),
         // Synthesising the stand-ins and the dread score on the main thread froze the first
@@ -577,6 +585,7 @@ export class Prologue {
       ]);
     } finally {
       for (const mesh of warmedInk) mesh.isVisible = false;
+      hideDream?.();
       hideQuests();
       hide();
       if (this.openingDreamPending) this.dream?.prepareSleepingPose();
@@ -637,11 +646,19 @@ export class Prologue {
     this.clock?.update(dt);
     // Smoothly shift room reverb & street-rain occlusion between front studio, back room & tiled bathroom.
     game.audio?.setSpace(studioSpaceAt(game.camera.globalPosition), 1.6);
-    // In the power cut the dark is total: no eyes adjusting, no night sight.
-    const eyes = this.lights.power;
-    game.atmosphere.baseExposure = 1.25 * (0.3 + 0.7 * eyes);
-    game.atmosphere.nightSightIntensity = 1.8 * eyes;
-    game.atmosphere.update(dt, this.lights.lightAtEye(game.camera.globalPosition));
+    // Hold exposure & disable night-sight inside the dark hidden shrine dream so the nocturnal
+    // forest backdrop stays deeply shadowed while candlelight glows warmly without washing out.
+    if (this.dream?.isInShrineDream) {
+      game.atmosphere.baseExposure = 1.12;
+      game.atmosphere.nightSightIntensity = 0;
+      game.atmosphere.update(dt, 0.62);
+    } else {
+      // In the power cut the dark is total: no eyes adjusting, no night sight.
+      const eyes = this.lights.power;
+      game.atmosphere.baseExposure = 1.25 * (0.3 + 0.7 * eyes);
+      game.atmosphere.nightSightIntensity = 1.8 * eyes;
+      game.atmosphere.update(dt, this.lights.lightAtEye(game.camera.globalPosition));
+    }
     // Thunder follows each flash after a few seconds (sound travels about 1 km in 3 s).
     // During the opening dream, `StudioDreamOpening` fires its own synced wake-up thunderclap.
     const flashing = this.lights.flashing;

@@ -99,37 +99,37 @@ export const WARD_GUIDE_DOC: readonly DocumentPage[] = [
     title: "Monks’ Note · The Three Offerings",
     paper: "monks",
     art: "offerings",
-    titleKm: "កំណត់ត្រាពិធីរបស់លោកសង្ឃ · អត្ថន័យនៃតង្វាយទាំងបី",
+    titleKm: "កំណត់ត្រាលោកសង្ឃ · របៀបរៀបតង្វាយទាំងបីកន្លែង",
     text:
-      "Left by the monks after evening prayers for the Chea family:\n\n" +
-      "Tonight the land guardian is angry. Quiet him, and the house, before the watch begins. Three places around the farm each need the right offering:\n\n" +
-      "• Cool water from the well — calms the anger of the land spirit watching the gate of the farm.\n" +
-      "• Plain white cotton thread (sai sin) from the kitchen house — honors the family elders resting behind the house.\n" +
-      "• Yellow marigolds from the front yard — bring kindness to a forgotten outsider who died away from the family home.",
+      "Left by the elder monks after evening prayers for the Chea family:\n\n" +
+      "Tonight the land spirit is restless and angry. Before the midnight watch begins, calm the grounds around the house by bringing each of the three places the offering that fits it:\n\n" +
+      "• Cool water from the brick well — pour and offer at the Neak Ta shrine by the south gate, to cool the anger of the guardian watching over the land.\n" +
+      "• Plain white cotton thread (sai sin) from the kitchen house — offer at the family stupas behind the house, to honor the family elders resting there.\n" +
+      "• Fresh yellow marigolds from the front yard — bring to the old burnt stove outside behind the house, to offer kindness to a forgotten outsider who died away from the family home.",
     textKm:
-      "លោកសង្ឃចាស់ទុំបានទុកកំណត់ត្រានេះក្រោយសូត្រមន្តល្ងាចសម្រាប់គ្រួសារជា៖\n\n" +
-      "យប់នេះ អ្នកតាម្ចាស់ដីកំពុងខឹង។ សូមបន្សាបកំហឹងគាត់ និងការពារផ្ទះ មុនពេលចាប់ផ្ដើមយាមសព។ ទីតាំងទាំងបីជុំវិញបរិវេណផ្ទះត្រូវទទួលតង្វាយដែលសមនឹងធម្មជាតិរបស់វា៖\n\n" +
-      "• ទឹកត្រជាក់ដងពីអណ្ដូងដី — សម្រាប់បន្សាបកំហឹងអ្នកការពារទឹកដីដែលឃ្លាំមើលច្រកចូលភូមិដ្ឋាន។\n" +
-      "• អំបោះកប្បាសស (សីមា) ពីផ្ទះបាយ — សម្រាប់ចងខ្សែស្រឡាយឈាមជ័រដូនតាដែលសម្រាកនៅក្រោយផ្ទះ។\n" +
-      "• ផ្កាស្បៃរឿងពណ៌មាសពីទីធ្លាមុខផ្ទះ — សម្រាប់ផ្ដល់មេត្តាដល់ព្រលឹងអ្នកក្រៅដែលត្រូវគេបំភ្លេចនៅក្រៅចង្ក្រានផ្ទះ។",
+      "ព្រះសង្ឃចាស់ទុំបានសរសេរទុកជូនគ្រួសារត្រកូល «ជា» ក្រោយពេលសូត្រមន្តល្ងាច៖\n\n" +
+      "យប់នេះ អ្នកតាម្ចាស់ដីកំពុងខឹងមិនស្ងប់ទេ។ មុនពេលចាប់ផ្ដើមចាំយាមសពកណ្ដាលអធ្រាត្រ សូមញោមជួយរៀបតង្វាយឱ្យត្រូវតាមកន្លែងទាំងបីជុំវិញបរិវេណផ្ទះ ដើម្បីឱ្យស្ងប់ចិត្ត និងការពារផ្ទះសម្បែង៖\n\n" +
+      "• ទឹកត្រជាក់ដងពីអណ្ដូងឥដ្ឋ — យកទៅដាក់ថ្វាយនៅខ្ទមអ្នកតាក្បែរខ្លោងទ្វារខាងត្បូង ដើម្បីជួយរំងាប់កំហឹងអ្នកតាម្ចាស់ដីដែលថែរក្សាភូមិដ្ឋាននេះ។\n" +
+      "• អំបោះសីមាពណ៌សពីផ្ទះបាយ — យកទៅដាក់ថ្វាយនៅចេតិយដូនតាខាងក្រោយផ្ទះ ដើម្បីគោរពដឹងគុណ និងផ្សាភ្ជាប់ញាតិសន្ដានជីដូនជីតា។\n" +
+      "• ផ្កាស្បៃរឿងពណ៌លឿងស្រស់ពីទីធ្លាមុខផ្ទះ — យកទៅដាក់នៅចង្ក្រានផ្ទះចាស់ដែលឆេះខ្លោចខាងក្រោយផ្ទះ ដើម្បីផ្សាយមេត្តាដល់ព្រលឹងអ្នកក្រៅដែលគេភ្លេចចោល ហើយស្លាប់ដោយគ្មានបុណ្យសព។",
   },
   {
     title: "Rule of Incense Sticks",
     paper: "monks",
     art: "incense",
-    titleKm: "ច្បាប់អំពីចំនួនសរសៃធូប",
+    titleKm: "ច្បាប់អុជធូប និងផ្លូវអំបោះក្រហមចូលព្រៃ",
     text:
-      "Match the number of sticks to each spirit — never mix up respected spirits and forgotten souls:\n\n" +
-      "• Three sticks (3) are for sacred land guardians and respected family elders.\n" +
-      "• Two sticks (2) are never right — never light two sticks anywhere.\n" +
-      "• One stick (1) is only for a lost, angry spirit who died outside the family and got no funeral. Never light three for a forgotten soul, and never light one for a land guardian.\n\n" +
-      "Before midnight settles, check the broken back fence past the tool shed in the north-east corner: red cord has been led into the old forest, and whatever was tied in there must be answered.",
+      "Count your incense sticks carefully at each place — never confuse respected spirits with a forgotten soul:\n\n" +
+      "• Three sticks (3) — for sacred land guardians (Neak Ta) and respected family elders at the stupas.\n" +
+      "• Two sticks (2) — never light two sticks anywhere; it is incomplete and disrespectful.\n" +
+      "• One stick (1) — only for a lonely, forgotten soul who died outside the family without a proper funeral. Never light three sticks for a forgotten soul, and never light just one stick for the Neak Ta or the elders.\n\n" +
+      "One more warning before midnight: check the broken back fence past the tool shed in the north-east corner. Someone tied red cord leading out into the old forest — whatever was shut up in those trees must be faced and answered tonight.",
     textKm:
-      "ត្រូវរើសចំនួនសរសៃធូបឱ្យសមនឹងម្ចាស់ទីតាំង — កុំច្រឡំអ្នកគួរគោរព និងអ្នកគ្មានបុណ្យសពឱ្យសោះ៖\n\n" +
-      "• ធូបបីសរសៃ (៣) សម្រាប់គោរពព្រះរតនត្រ័យ អ្នកការពារទឹកដីដ៏ពិសិដ្ឋ និងដូនតាក្នុងខ្សែឈាម។\n" +
-      "• ធូបពីរសរសៃ (២) ជាពិធីមិនពេញលេញ — កុំអុជពីរសរសៃនៅទីណាឡើយ។\n" +
-      "• ធូបមួយសរសៃ (១) សម្រាប់តែព្រលឹងវង្វេងដែលស្លាប់តៃហោងនៅក្រៅគ្រួសារ និងគ្មានពិធីបុណ្យសព។ កុំអុជបីសរសៃជូនព្រលឹងគ្មានបុណ្យ ហើយកុំអុជមួយសរសៃថ្វាយអ្នកតាឡើយ។\n\n" +
-      "មុនពេលកណ្ដាលអធ្រាត្រមកដល់ សូមពិនិត្យចន្លោះរបងបាក់ហួសរោងឧបករណ៍នៅជ្រុងឦសាន៖ មានគេចងអំបោះក្រហមចូលទៅក្នុងព្រៃចាស់ ហើយអ្វីដែលត្រូវបានចងទុកនៅទីនោះត្រូវតែដោះស្រាយ។",
+      "ពេលអុជធូបនៅកន្លែងនីមួយៗ ត្រូវរាប់ចំនួនសរសៃឱ្យច្បាស់ — ហាមច្រឡំរវាងអ្នកគួរគោរព និងព្រលឹងអនាថាឱ្យសោះ៖\n\n" +
+      "• ធូប ៣ សរសៃ — សម្រាប់អុជថ្វាយអ្នកតាម្ចាស់ដី និងគោរពដូនតានៅចេតិយគ្រួសារ។\n" +
+      "• ធូប ២ សរសៃ — ហាមអុជដាច់ខាតនៅកន្លែងណាក៏ដោយ ព្រោះខុសទំនៀម និងមិនសមរម្យ។\n" +
+      "• ធូប ១ សរសៃ — សម្រាប់តែព្រលឹងកំព្រាដែលស្លាប់ក្រៅគ្រួសារ គ្មានអ្នកធ្វើបុណ្យឱ្យប៉ុណ្ណោះ។ កុំអុជ ៣ សរសៃឱ្យព្រលឹងគ្មានបុណ្យ ហើយក៏កុំអុជតែ ១ សរសៃថ្វាយអ្នកតា ឬដូនតាដែរ។\n\n" +
+      "រឿងមួយទៀតមុនកណ្ដាលអធ្រាត្រ៖ សូមដើរទៅមើលចន្លោះរបងបាក់ហួសរោងឧបករណ៍ នៅជ្រុងខាងជើងឆៀងខាងកើត (ទិសឦសាន) ផង។ មានគេចងអំបោះក្រហមលាតសន្ធឹងចូលទៅក្នុងព្រៃចាស់ — អ្វីដែលត្រូវគេចងបិទទុកក្នុងព្រៃនោះ ត្រូវតែទៅដោះស្រាយឱ្យចប់នៅយប់នេះ។",
   },
 ];
 

@@ -25,11 +25,11 @@ export interface Letter {
 export const LETTERS = {
   arrival: {
     pages: ARRIVAL_NOTE,
-    label: { en: "Yay Mey’s Instructions", km: "ពាក្យផ្ដាំរបស់យាយម៉ី" },
+    label: { en: "Yay Mey’s Instructions", km: "សំបុត្រផ្ដាំរបស់យាយម៉ី" },
   },
   wardGuide: {
     pages: WARD_GUIDE_DOC,
-    label: { en: "Monks’ Offering Guide", km: "កំណត់ត្រាតង្វាយរបស់លោកសង្ឃ" },
+    label: { en: "Monks’ Offering Guide", km: "កំណត់ត្រារៀបតង្វាយរបស់លោកសង្ឃ" },
   },
   tailorSlip: {
     pages: TAILOR_SLIP_DOC,
@@ -46,11 +46,11 @@ export const LETTERS = {
   },
   diary: {
     pages: HOUSEHOLD_TALLY_DOC,
-    label: { en: "Yay Mey’s Diary · 1920–1931", km: "កំណត់ហេតុយាយម៉ី · ១៩២០–១៩៣១" },
+    label: { en: "Yay Mey’s Diary · 1920–1931", km: "សៀវភៅកំណត់ហេតុយាយម៉ី · ១៩២០–១៩៣១" },
   },
   journalWall: {
     pages: JOURNAL_A,
-    label: { en: "Uncle Sok’s Hidden Journal", km: "សៀវភៅកំណត់ហេតុពូសុខ" },
+    label: { en: "Uncle Sok’s Hidden Journal", km: "សៀវភៅកំណត់ហេតុលាក់ទុករបស់ពូសុខ" },
   },
   journalDesk: {
     pages: JOURNAL_B,
@@ -62,7 +62,7 @@ export const LETTERS = {
   },
   tornDrawing: {
     pages: TORN_DRAWING_DOC,
-    label: { en: "Torn Half of Kanha’s Drawing", km: "កំណាត់រូបគំនូរម្តាយដែលហែក" },
+    label: { en: "Torn Half of Kanha’s Drawing", km: "ក្រដាសគំនូរម៉ាក់មួយចំហៀងដែលហែក" },
   },
 } as const satisfies Record<string, Letter>;
 

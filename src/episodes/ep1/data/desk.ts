@@ -11,26 +11,26 @@ export const JOURNAL_B = [
     paper: "journal_desk",
     art: "chest",
     titleKm: "ត្រាទីមួយ",
-    text: "The first seal is the bronze token Grandfather Chea brought back from the forest shrine. I locked it inside the iron chest hidden under the loose floor boards of this study.",
+    text: "The first seal is the old Bronze Token that Great-grandfather Chea brought back from the deep-forest shrine in 1910. I carried it home wrapped in cloth so no one would touch it by mistake, then locked it inside an iron chest hidden beneath the loose floor boards right here in this room.",
     textKm:
-      "ត្រាទីមួយគឺត្រាសំរឹទ្ធដែលជីតាជាយកមកពីខ្ទមអ្នកតាក្នុងព្រៃ។ ពូបានចាក់សោទុកវានៅក្នុងហិបដែក ដែលលាក់ក្រោមក្ដារជាន់រលុងក្នុងបន្ទប់សិក្សានេះ។",
+      "ត្រាទីមួយ គឺបន្ទះសំរឹទ្ធចាស់ដែលតាទួត «ជា» យកមកពីខ្ទមអ្នកតាក្នុងព្រៃជ្រៅកាលពីឆ្នាំ ១៩១០។ ពូបានខ្ចប់ក្រណាត់យកវាមកផ្ទះដើម្បីកុំឱ្យអ្នកណាប៉ះដោយចៃដន្យ រួចដាក់ចាក់សោទុកក្នុងហិបដែក ដែលពូលាក់នៅក្រោមក្ដារកម្រាលរលុងក្នុងបន្ទប់នេះផ្ទាល់។",
   },
   {
-    title: "The Key & The Burning Ritual",
+    title: "The Broken Key & Burning the Seal",
     paper: "journal_desk",
     art: "jars",
-    titleKm: "កូនសោហិប និងពិធីដុតបំបែកត្រា",
-    text: "I broke the chest key into three pieces and hid them inside our family’s water jars — two under the house and one out in the rice barn — where only family would think to look.\n\nUnlock the iron chest, take the bronze token, and burn it in the bronze bowl on the table in front of my coffin. Use the blessed matches from our upstairs altar. Do it before 3:00 AM.\n\nKeep looking at the fire while it burns. No matter what steps behind your back, never turn around.",
+    titleKm: "កូនសោបីបំណែក និងរបៀបដុតបំបែកត្រា",
+    text: "Afraid the wrong hands would open the chest, I snapped its brass key into three pieces and hid them inside our family’s big water jars — two under the stilt house, and the third out in the rice barn — where only family would ever think to search.\n\nFind all three pieces, join them back together, and unlock the iron chest. Take out the Bronze Token and burn it in the bronze burner on the offering table in front of my coffin, using the blessed matches from the upstairs altar. You must finish before 3:00 AM.\n\nKeep your eyes fixed straight on the fire the whole time it burns. No matter what steps behind your back, no matter what breathes on your neck, never turn around.",
     textKm:
-      "ពូបានបំបែកកូនសោហិបជាបីបំណែក រួចលាក់ទុកក្នុងពាងទឹករបស់គ្រួសារ — ពីរពាងនៅក្រោមផ្ទះ និងមួយពាងទៀតនៅក្នុងជង្រុកស្រូវ — ជាកន្លែងដែលមានតែមនុស្សក្នុងផ្ទះទើបដឹង។\n\nបើកហិបដែក យកត្រាសំរឹទ្ធនោះទៅដុតក្នុងចានលង្ហិនលើតុសែនមុខក្ដារមឈូសរបស់ពូ ដោយប្រើឈើគូសប្រសិទ្ធីពីអាសនៈជាន់លើ។ ត្រូវធ្វើឱ្យហើយមុនម៉ោង ៣ ទៀបភ្លឺ។\n\nត្រូវសម្លឹងមើលភ្លើងជានិច្ចពេលវាកំពុងឆេះ។ ទោះមានអ្វីដើរមកឈរក្រោយខ្នងក្មួយ ក៏ហាមងាកក្រោយដាច់ខាត។",
+      "ដោយខ្លាចមានអ្នកក្រៅមកលួចបើក ពូបានបំបែកកូនសោលង្ហិនរបស់ហិបជា ៣ បំណែក រួចលាក់ទុកក្នុងពាងទឹកធំៗរបស់ផ្ទះយើង — ២ បំណែកនៅក្នុងពាងក្រោមផ្ទះ និង ១ បំណែកទៀតនៅក្នុងពាងក្នុងជង្រុកស្រូវខាងកើត — ជាកន្លែងដែលមានតែមនុស្សក្នុងផ្ទះទើបនឹកឃើញទៅរក។\n\nពេលរកបានគ្រប់ ៣ បំណែកហើយ ផ្គុំវាជាកូនសោវិញ រួចបើកហិបដែកយកបន្ទះសំរឹទ្ធចេញមក។ យកវាទៅដុតក្នុងជើងធូបលង្ហិនលើតុសែនមុខក្ដារមឈូសរបស់ពូ ដោយប្រើឈើគូសសូត្រប្រោះពីអាសនៈជាន់លើ។ ត្រូវដុតឱ្យហើយមុនម៉ោង ៣ ទៀបភ្លឺណាក្មួយ។\n\nពេលភ្លើងកំពុងឆេះ ត្រូវសម្លឹងមើលភ្លើងឱ្យជាប់ជានិច្ច។ ទោះឮសំឡេងជើងដើរមកឈរក្រោយខ្នង ឬមានខ្យល់ត្រជាក់ដង្ហើមប៉ះកញ្ចឹងក ក៏ហាមងាកក្រោយមើលជាដាច់ខាត។",
   },
   {
     title: "Next: The Village Pagoda",
     paper: "journal_torn",
-    titleKm: "បន្ទាប់មក៖ វត្តភូមិ",
-    text: "Inside the iron chest you will also find my river map and a folded list of names. When the first seal breaks at dawn, follow the river map to the Village Pagoda — the second seal is there.\n\nI tried to burn the token myself, and the fire would not take. One more thing you must know: the token will burn only for one of us —\n\n[The rest of the page is torn away.]",
+    titleKm: "កន្លែងបន្ទាប់៖ វត្តភូមិ",
+    text: "Inside the iron chest I also left my folded river map and a wax-sealed note with a list of names. Leave the note sealed until the first seal breaks. At dawn, follow the river map to the Village Pagoda — the second seal is waiting there.\n\nI tried to burn the Bronze Token myself, over and over, and the fire refused to catch. There is one last secret you have to know: the token will burn only for one of us —\n\n[The rest of the page is torn away.]",
     textKm:
-      "នៅក្នុងហិបដែកនោះ ក៏មានផែនទីដងទន្លេ និងក្រដាសបត់បញ្ជីឈ្មោះផងដែរ។ ពេលត្រាទីមួយបែកនៅពេលព្រលឹម យកផែនទីទៅតាមរកត្រាទីពីរនៅ «វត្តភូមិ»។\n\nពូបានសាកដុតត្រានេះដោយខ្លួនឯងដែរ តែភ្លើងមិនព្រមឆេះទេ។ មានរឿងមួយទៀតដែលត្រូវដឹង៖ ត្រានេះនឹងឆេះសម្រាប់តែម្នាក់ប៉ុណ្ណោះ ក្នុងចំណោមយើង —\n\n[ផ្នែកដែលនៅសល់ត្រូវគេហែកចោល។]",
+      "នៅក្នុងហិបដែកនោះ ពូក៏បានទុកផែនទីដងទន្លេ និងក្រដាសបត់បិទត្រាក្រមួនដែលមានបញ្ជីឈ្មោះផងដែរ។ ទុកក្រដាសបិទត្រានោះសិន កុំទាន់បើករហូតដល់ត្រាទីមួយបែក។ ព្រឹកឡើង យកផែនទីដើរតាមដងទន្លេទៅ «វត្តភូមិ» — ត្រាទីពីរនៅចាំនៅទីនោះ។\n\nអាទិត្យមុន ពូបានព្យាយាមដុតបន្ទះសំរឹទ្ធនេះដោយដៃខ្លួនឯងដែរ ដុតម្ដងហើយម្ដងទៀត តែភ្លើងមិនព្រមឆេះសោះ។ នៅមានការពិតមួយទៀតដែលត្រូវដឹង៖ បន្ទះសំរឹទ្ធនេះនឹងព្រមឆេះសម្រាប់តែមនុស្សម្នាក់គត់ក្នុងចំណោមយើង —\n\n[ផ្នែកខាងក្រោមនៃទំព័រត្រូវគេហែកដាច់បាត់ហើយ…]",
   },
 ] as const;
 

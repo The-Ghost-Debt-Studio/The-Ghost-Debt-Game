@@ -204,7 +204,7 @@ export function layFlames(
   return burn;
 }
 
-function flameMaterial(scene: Scene): PBRMaterial {
+export function shrineFlameMaterial(scene: Scene): PBRMaterial {
   const texture = new DynamicTexture("T_old_shrine_flame", { width: 64, height: 128 }, scene, true);
   const c = texture.getContext() as unknown as CanvasRenderingContext2D;
   c.clearRect(0, 0, 64, 128);
@@ -787,7 +787,7 @@ export function buildOldShrine(
       n.computeWorldMatrix(true);
       return Vector3.TransformCoordinates(n.getAbsolutePosition(), inverse);
     });
-  const flame = flameMaterial(scene);
+  const flame = shrineFlameMaterial(scene);
   const burn = layFlames(scene, "old_shrine_flame", root, candles, flame);
 
   const light = new PointLight("old_shrine_candlelight", GLOW.clone(), scene);

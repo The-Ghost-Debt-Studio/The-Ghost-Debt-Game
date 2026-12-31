@@ -197,7 +197,7 @@ describe("Episode 1 Village polish batch", () => {
     expect(ESCAPE_INSPECT_SECONDS).toBeLessThanOrEqual(2.8);
 
     const line = VILLAGE_DIALOGUE["E1-G08-WHY-KILL"];
-    expect(line.clip).toBeCloseTo(2.31, 2);
+    expect(line.clip).toBeCloseTo(4.55, 2);
     expect(line.text).toBe("Why did your family kill me — why…");
     expect(line.km).toBe("ហេតុអីគ្រួសារឯងសម្លាប់យើង — ហេតុអី…");
     expect(

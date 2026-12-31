@@ -49,15 +49,21 @@
       "wave": "arrival",
       "acoustic": "outdoor",
       "seed": 3001,
+      "cfg": 1.5,
+      "pause": 0.28,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Wait… every shop along the road is lit, and nobody's out here.",
-          "km": "អេ… តូបតាមផ្លូវសុទ្ធតែបើកភ្លើងចោល… តែអត់ឃើញមនុស្សម្នាក់សោះ។",
-          "tts": "អេ តូបតាមផ្លូវសុទ្ធតែបើកភ្លើងចោល តែអត់ឃើញមនុស្សម្នាក់សោះ។"
+          "en": "Wait… every shop along the road still has its lights on.",
+          "km": "អេ… តូបតាមផ្លូវសុទ្ធតែបើកភ្លើងចោលទាំងអស់…",
+          "tts": "អេ... តូបតាមផ្លូវសុទ្ធតែបើកភ្លើងចោលទាំងអស់។"
+        },
+        {
+          "en": "Where did everybody go?",
+          "km": "តែអត់ឃើញមនុស្សម្នាក់សោះ ទៅណាអស់ហើយ?",
+          "tts": "តែអត់ឃើញមនុស្សម្នាក់សោះ, ទៅណាអស់ហើយ?"
         }
-      ],
-      "cfg": 2.12,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-A1-01-GATE",
@@ -67,15 +73,20 @@
       "wave": "act1",
       "acoustic": "outdoor",
       "seed": 3002,
+      "cfg": 1.52,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "Locked—three-digit padlock. Maybe one of the shops has the code.",
-          "km": "ចាក់សោលេខបីខ្ទង់ជាប់បាត់… ប្រហែលមានលេខនៅតាមតូបក្បែរនេះទេដឹង។",
-          "tts": "ចាក់សោលេខបីខ្ទង់ជាប់បាត់ ប្រហែលមានលេខនៅតាមតូបក្បែរនេះទេដឹង។"
+          "en": "It's locked with a three-digit padlock…",
+          "km": "ចាក់មេសោលេខបីខ្ទង់ជាប់បាត់ហើយ…",
+          "tts": "ចាក់មេសោលេខបីខ្ទង់ជាប់បាត់ហើយ..."
+        },
+        {
+          "en": "Maybe one of the shops out here has the code.",
+          "km": "ប្រហែលមានតម្រុយលេខនៅតាមតូបក្បែរនេះទេដឹង។",
+          "tts": "ប្រហែលមានតម្រុយលេខនៅតាមតូបក្បែរនេះទេដឹង។"
         }
-      ],
-      "cfg": 2.12,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-V02-NOODLE",
@@ -85,15 +96,16 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3104,
+      "cfg": 1.5,
+      "pause": 0.24,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Huh… someone circled the seventh night in red.",
-          "km": "អេ… លើប្រតិទិននេះ មានគេគូសវង់ក្រហមត្រង់ថ្ងៃទីប្រាំពីរ។",
-          "tts": "អេ លើប្រតិទិននេះ មានគេគូសវង់ក្រហមត្រង់ថ្ងៃទីប្រាំពីរ។"
+          "en": "Huh… someone circled the seventh night in red on this calendar.",
+          "km": "អេ… លើប្រតិទិននេះ មានគេគូសរង្វង់ក្រហមត្រង់ថ្ងៃទីប្រាំពីរ។",
+          "tts": "អេ... លើប្រតិទិននេះ, មានគេគូសរង្វង់ក្រហមត្រង់ថ្ងៃទីប្រាំពីរ។"
         }
-      ],
-      "cfg": 2.12,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-V03-BARBER-1",
@@ -103,15 +115,20 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3105,
+      "cfg": 1.54,
+      "pause": 0.28,
       "segments": [
         {
-          "en": "Hold on… four knocks, right from inside.",
-          "km": "ឈប់សិន… មិញមានគេគោះពីខាងក្នុង… បួនដង។",
-          "tts": "ឈប់សិន មិញមានគេគោះពីខាងក្នុង បួនដង។"
+          "en": "Hold on… did someone just knock from inside?",
+          "km": "ឈប់សិន… មិញមានគេគោះពីខាងក្នុងមែន?",
+          "tts": "ឈប់សិន... មិញមានគេគោះពីខាងក្នុងមែន?"
+        },
+        {
+          "en": "Four knocks.",
+          "km": "គោះបួនដង។",
+          "tts": "គោះបួនដង។"
         }
-      ],
-      "cfg": 2.2,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-V04-MOTO",
@@ -121,20 +138,20 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3107,
+      "cfg": 1.5,
+      "pause": 0.28,
       "segments": [
         {
-          "en": "Uncle Sok's oil book… lot two.",
-          "km": "សៀវភៅប្រេងពូសុខ… ឡូត៍លេខពីរ។",
-          "tts": "សៀវភៅប្រេងពូសុខ ឡូត៍លេខពីរ។"
+          "en": "Uncle Sok's kerosene book… lot two.",
+          "km": "សៀវភៅប្រេងកាតពូសុខ… ឡូត៍លេខពីរ។",
+          "tts": "សៀវភៅប្រេងកាតពូសុខ... ឡូត៍លេខពីរ។"
         },
         {
-          "en": "The vigil starts one past midnight.",
-          "km": "យាមសពចាប់ផ្ដើមម៉ោងមួយយប់។",
-          "tts": "យាមសពចាប់ផ្ដើមម៉ោងមួយយប់។"
+          "en": "And the night watch starts at one past midnight.",
+          "km": "ហើយម៉ោងយាមសព ចាប់ផ្ដើមម៉ោងមួយក្រោយអធ្រាត្រ។",
+          "tts": "ហើយម៉ោងយាមសព, ចាប់ផ្ដើមម៉ោងមួយក្រោយអធ្រាត្រ។"
         }
-      ],
-      "cfg": 2.14,
-      "pause": 0.15
+      ]
     },
     {
       "id": "E1-V07-FENCE-SNAP",
@@ -144,15 +161,20 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3110,
+      "cfg": 1.56,
+      "pause": 0.24,
       "segments": [
         {
-          "en": "Ah—the red cord snapped! The air just went ice cold…",
-          "km": "អូយ ខ្សែក្រហមដាច់បាត់ហើយ! ខ្យល់ស្រាប់តែត្រជាក់ស្រេប…",
-          "tts": "អូយ ខ្សែក្រហមដាច់បាត់ហើយ! ខ្យល់ស្រាប់តែត្រជាក់ស្រេប"
+          "en": "Ah—the red cord just snapped!",
+          "km": "អូយ! អំបោះក្រហមដាច់បាត់ហើយ!",
+          "tts": "អូយ! អំបោះក្រហមដាច់បាត់ហើយ!"
+        },
+        {
+          "en": "Why did the air suddenly go ice cold…",
+          "km": "ម៉េចខ្យល់ស្រាប់តែត្រជាក់ស្រេបអ៊ីចឹង…",
+          "tts": "ម៉េចខ្យល់ស្រាប់តែត្រជាក់ស្រេបអ៊ីចឹង..."
         }
-      ],
-      "cfg": 2.22,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-V08-GATE-OPEN",
@@ -162,15 +184,20 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3111,
+      "cfg": 1.52,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "Yes, it's open… home's right up ahead.",
-          "km": "បើកបានហើយ… ផ្ទះនៅខាងមុខនេះឯង។",
-          "tts": "បើកបានហើយ ផ្ទះនៅខាងមុខនេះឯង។"
+          "en": "It's open…",
+          "km": "បើកបានហើយ…",
+          "tts": "បើកបានហើយ..."
+        },
+        {
+          "en": "Home is right up ahead.",
+          "km": "ផ្ទះយើងនៅខាងមុខនេះឯង។",
+          "tts": "ផ្ទះយើងនៅខាងមុខនេះឯង។"
         }
-      ],
-      "cfg": 2.14,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-V08-NEAKTA-SHOUT",
@@ -179,16 +206,18 @@
       "speaker": "Neak Ta",
       "wave": "act1",
       "acoustic": "supernatural",
+      "dsp": "neakta",
       "seed": 3112,
+      "cfg": 1.62,
+      "pause": 0.2,
+      "preferSlow": true,
       "segments": [
         {
           "en": "Pay me back!",
           "km": "សងអញវិញ!",
-          "tts": "សងអញវិញ!",
-          "at": 0
+          "tts": "សងអញវិញ!"
         }
-      ],
-      "premastered": true
+      ]
     },
     {
       "id": "E1-V08-NEAKTA",
@@ -198,15 +227,20 @@
       "wave": "act1",
       "acoustic": "outdoor",
       "seed": 3113,
+      "cfg": 1.56,
+      "pause": 0.28,
       "segments": [
         {
-          "en": "What was that?! Pay him back… pay him back for what?",
-          "km": "អូយ… មិញស្អីគេហ្នឹង?! សងគាត់វិញ… សងអីទៅ?",
-          "tts": "អូយ មិញស្អីគេហ្នឹង?! សងគាត់វិញ សងអីទៅ?"
+          "en": "What was that?!",
+          "km": "អូយ… មិញស្អីគេហ្នឹង?!",
+          "tts": "អូយ... មិញស្អីគេហ្នឹង?!"
+        },
+        {
+          "en": "Pay him back… pay him back for what?",
+          "km": "សងគាត់វិញ… សងអីទៅ?",
+          "tts": "សងគាត់វិញ... សងអីទៅ?"
         }
-      ],
-      "cfg": 2.2,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-V09-COMB",
@@ -216,20 +250,21 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3115,
+      "cfg": 1.48,
+      "pause": 0.3,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Her comb… Grandma kept it all these years.",
-          "km": "ស្និតរបស់បង… យាយរក្សាទុកវារហូតមក។",
-          "tts": "ស្និតរបស់បង យាយរក្សាទុកវារហូតមក។"
+          "en": "Her wooden comb… Grandma kept it all these years.",
+          "km": "ស្និតឈើរបស់បង… យាយនៅទុកវាមករហូត។",
+          "tts": "ស្និតឈើរបស់បង... យាយនៅទុកវាមករហូត។"
         },
         {
-          "en": "There’s still one letter carved into it… “Ch.”",
-          "km": "នៅមានអក្សរ «ច» មួយតួ ឆ្លាក់លើវានៅឡើយ។",
-          "tts": "នៅមានអក្សរ ច មួយតួ ឆ្លាក់លើវានៅឡើយ។"
+          "en": "There’s still one letter carved into the wood… “Ch.”",
+          "km": "លើស្និតនេះនៅមានឆ្លាក់អក្សរមួយតួ… អក្សរ «ច»។",
+          "tts": "លើស្និតនេះនៅមានឆ្លាក់អក្សរមួយតួ... អក្សរ, ច។"
         }
-      ],
-      "cfg": 2.12,
-      "pause": 0.16
+      ]
     },
     {
       "id": "E1-V10-PHOTO",
@@ -239,20 +274,21 @@
       "wave": "act2",
       "acoustic": "close",
       "seed": 3116,
+      "cfg": 1.5,
+      "pause": 0.32,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Mom… and a girl in the doorway, circled: “Ch”.",
-          "km": "ម៉ាក់… ហើយក្មេងស្រីម្នាក់នៅមាត់ទ្វារ មានគេគូសវង់សរសេរ «ច»។",
-          "tts": "ម៉ាក់ ហើយក្មេងស្រីម្នាក់នៅមាត់ទ្វារ មានគេគូសវង់សរសេរ ច។"
+          "en": "That's Mom… and a girl standing in the doorway, circled with the letter “Ch.”",
+          "km": "នេះម៉ាក់តើ… ហើយមានបងស្រីម្នាក់ឈរនៅមាត់ទ្វារ គេគូសរង្វង់សរសេរអក្សរ «ច»។",
+          "tts": "នេះម៉ាក់តើ... ហើយមានបងស្រីម្នាក់ឈរនៅមាត់ទ្វារ, គេគូសរង្វង់សរសេរអក្សរ, ច។"
         },
         {
-          "en": "She lived with us… they told me she went home.",
-          "km": "បងធ្លាប់នៅផ្ទះយើង… គេប្រាប់ខ្ញុំថា បងទៅស្រុកវិញហើយ។",
-          "tts": "បងធ្លាប់នៅផ្ទះយើង គេប្រាប់ខ្ញុំថា បងទៅស្រុកវិញហើយ។"
+          "en": "She used to live with us… they told me she went back to her village.",
+          "km": "បងធ្លាប់នៅផ្ទះយើង… កាលមុនគេប្រាប់ខ្ញុំថា បងទៅស្រុកវិញបាត់ហើយ។",
+          "tts": "បងធ្លាប់នៅផ្ទះយើង... កាលមុនគេប្រាប់ខ្ញុំថា, បងទៅស្រុកវិញបាត់ហើយ។"
         }
-      ],
-      "cfg": 2.15,
-      "pause": 0.16
+      ]
     },
     {
       "id": "E1-V11-HANGER",
@@ -262,20 +298,21 @@
       "wave": "act2",
       "acoustic": "close",
       "seed": 3117,
+      "cfg": 1.5,
+      "pause": 0.3,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Mom's clothes… one hanger's empty.",
-          "km": "ខោអាវម៉ាក់… កន្លែងព្យួរមួយទទេ។",
-          "tts": "ខោអាវម៉ាក់ កន្លែងព្យួរមួយទទេ។"
+          "en": "All of Mom's clothes are still here… except one empty hanger.",
+          "km": "ខោអាវម៉ាក់នៅទាំងអស់… តែទំពក់ព្យួរមួយនៅទទេ។",
+          "tts": "ខោអាវម៉ាក់នៅទាំងអស់... តែទំពក់ព្យួរមួយនៅទទេ។"
         },
         {
-          "en": "Where's her white dress?",
-          "km": "រ៉ូបសរបស់គាត់បាត់ទៅណា?",
-          "tts": "រ៉ូបសរបស់គាត់បាត់ទៅណា?"
+          "en": "Where did her white silk dress go?",
+          "km": "រ៉ូបសូត្រសរបស់គាត់បាត់ទៅណាហើយ?",
+          "tts": "រ៉ូបសូត្រសរបស់គាត់បាត់ទៅណាហើយ?"
         }
-      ],
-      "cfg": 2.14,
-      "pause": 0.15
+      ]
     },
     {
       "id": "E1-V12-SERVANT",
@@ -285,21 +322,22 @@
       "wave": "act2",
       "acoustic": "close",
       "seed": 3118,
+      "style": "soft and gentle tone",
+      "cfg": 1.48,
+      "pause": 0.36,
+      "preferSlow": true,
       "segments": [
         {
           "en": "She isn't Mom…",
           "km": "នាងមិនមែនម៉ាក់ទេ…",
-          "tts": "នាងមិនមែនម៉ាក់ទេ"
+          "tts": "នាងមិនមែនម៉ាក់ទេ..."
         },
         {
           "en": "Who was wearing Mom's dress?",
-          "km": "អ្នកណាស្លៀករ៉ូបរបស់ម៉ាក់?",
-          "tts": "អ្នកណាស្លៀករ៉ូបរបស់ម៉ាក់?"
+          "km": "ចុះអ្នកណាគេស្លៀករ៉ូបរបស់ម៉ាក់?",
+          "tts": "ចុះអ្នកណាគេស្លៀករ៉ូបរបស់ម៉ាក់?"
         }
-      ],
-      "style": "soft and gentle tone",
-      "cfg": 2.14,
-      "pause": 0.18
+      ]
     },
     {
       "id": "E1-A1-03-1",
@@ -309,18 +347,18 @@
       "wave": "arrival",
       "acoustic": "phone",
       "seed": 7301,
-      "cfg": 2.2,
-      "pause": 0.14,
+      "cfg": 1.54,
+      "pause": 0.28,
       "segments": [
         {
-          "en": "Hello, Sora! You made it home?",
-          "km": "អាឡូ សូរ៉ា! មកដល់ផ្ទះហើយមែនទេ?",
-          "tts": "អាឡូ សូរ៉ា! មកដល់ផ្ទះហើយមែនទេ?"
+          "en": "Hello, Sora! Did you make it to the house?",
+          "km": "អាឡូ សូរ៉ា! អូនមកដល់ផ្ទះហើយមែនទេ?",
+          "tts": "អាឡូ, សូរ៉ា! អូនមកដល់ផ្ទះហើយមែនទេ?"
         },
         {
-          "en": "What a relief—I kept calling, worried something happened on the road!",
-          "km": "ធូរចិត្តណាស់ បងខលមករហូត ខ្លាចអូនមានរឿងតាមផ្លូវ!",
-          "tts": "ធូរចិត្តណាស់ បងខលមករហូត ខ្លាចអូនមានរឿងតាមផ្លូវ!"
+          "en": "What a relief—I kept calling, worried something happened to you on the road!",
+          "km": "ធូរចិត្តណាស់ បងទូរស័ព្ទមករហូត ខ្លាចអូនមានរឿងអីតាមផ្លូវ!",
+          "tts": "ធូរចិត្តណាស់, បងទូរស័ព្ទមករហូត, ខ្លាចអូនមានរឿងអីតាមផ្លូវ!"
         }
       ]
     },
@@ -332,18 +370,18 @@
       "wave": "arrival",
       "acoustic": "close",
       "seed": 8322,
-      "cfg": 1.55,
-      "pause": 0.15,
+      "cfg": 1.54,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "Vuthy! I heard something smash, then nothing…",
-          "km": "បងវុទ្ធី! អូនឮសំឡេងបែកចាន រួចស្ងាត់បាត់…",
-          "tts": "បងវុទ្ធី! អូនឮសំឡេងបែកចាន រួចស្ងាត់បាត់"
+          "en": "Vuthy! On the phone earlier I heard something smash, then the line went dead…",
+          "km": "បងវុទ្ធី! មិញអូនឮសំឡេងបែកចាន រួចខ្សែទូរស័ព្ទក៏ស្ងាត់បាត់…",
+          "tts": "បងវុទ្ធី! មិញអូនឮសំឡេងបែកចាន, រួចខ្សែទូរស័ព្ទក៏ស្ងាត់បាត់..."
         },
         {
-          "en": "Where are you? Where's Grandma?",
-          "km": "បងនៅឯណា? យាយនៅឯណា?",
-          "tts": "បងនៅឯណា? យាយនៅឯណា?"
+          "en": "Where are you? Is Grandma okay?",
+          "km": "បងនៅឯណា? ហើយយាយអត់អីទេមែន?",
+          "tts": "បងនៅឯណា? ហើយយាយអត់អីទេមែន?"
         }
       ]
     },
@@ -355,18 +393,18 @@
       "wave": "arrival",
       "acoustic": "phone",
       "seed": 7340,
-      "cfg": 1.6,
-      "pause": 0.15,
+      "cfg": 1.54,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "We're okay! The altar bowl fell and broke, and Grandma fainted from the fright,",
-          "km": "អត់អីទេអូន! មិញចានលើអាសនៈធ្លាក់បែក ឯយាយគាត់ភ័យឡើងសន្លប់",
-          "tts": "អត់អីទេអូន! មិញចានលើអាសនៈធ្លាក់បែក, «ឯ» យាយគាត់ភ័យឡើងសន្លប់,"
+          "en": "We're okay! The altar bowl fell and broke, and Grandma fainted from the fright.",
+          "km": "អត់អីទេអូន! មិញចានលើអាសនៈធ្លាក់បែក ហើយយាយគាត់ភ័យឡើងសន្លប់។",
+          "tts": "អត់អីទេអូន! មិញចានលើអាសនៈធ្លាក់បែក, ហើយយាយគាត់ភ័យឡើងសន្លប់។"
         },
         {
-          "en": "so I carried her to Aunt's place to rest. She's asleep now.",
-          "km": "បងក៏បីគាត់ទៅសម្រាកផ្ទះមីងសិន។ ឥឡូវគាត់គេងលក់ហើយ។",
-          "tts": "បងក៏បីគាត់ទៅសម្រាកផ្ទះមីងសិន។ ឥឡូវគាត់គេងលក់ហើយ។"
+          "en": "So I carried her over to Aunt's place to rest. She's asleep now.",
+          "km": "បងក៏ប្រញាប់បីគាត់ទៅសម្រាកផ្ទះមីងសិន។ ឥឡូវគាត់គេងលក់ហើយ។",
+          "tts": "បងក៏ប្រញាប់បីគាត់ទៅសម្រាកផ្ទះមីងសិន។ ឥឡូវគាត់គេងលក់ហើយ។"
         }
       ]
     },
@@ -378,18 +416,18 @@
       "wave": "arrival",
       "acoustic": "close",
       "seed": 8304,
-      "cfg": 2.2,
-      "pause": 0.14,
+      "cfg": 1.54,
+      "pause": 0.28,
       "segments": [
         {
-          "en": "Every shop was lit, and nobody there…",
-          "km": "តូបតាមផ្លូវបើកភ្លើងទាំងអស់ តែអត់មានមនុស្សសោះ…",
-          "tts": "តូបតាមផ្លូវបើកភ្លើងទាំងអស់ តែអត់មានមនុស្សសោះ"
+          "en": "Every shop along the road was lit, and nobody was there…",
+          "km": "តូបតាមផ្លូវបើកភ្លើងទាំងអស់ តែអត់ឃើញមនុស្សម្នាក់សោះ…",
+          "tts": "តូបតាមផ្លូវបើកភ្លើងទាំងអស់, តែអត់ឃើញមនុស្សម្នាក់សោះ..."
         },
         {
-          "en": "And a woman in white crossed my taxi!",
-          "km": "ហើយមានស្រីស្លៀកសម្នាក់កាត់មុខឡានអូន!",
-          "tts": "ហើយមានស្រីស្លៀកសម្នាក់កាត់មុខឡានអូន!"
+          "en": "And a woman in white crossed right in front of my car!",
+          "km": "ហើយមានស្រីស្លៀកសម្នាក់ ឆ្លងកាត់មុខឡានអូនទៀត!",
+          "tts": "ហើយមានស្រីស្លៀកសម្នាក់, ឆ្លងកាត់មុខឡានអូនទៀត!"
         }
       ]
     },
@@ -401,18 +439,23 @@
       "wave": "arrival",
       "acoustic": "phone",
       "seed": 7325,
-      "cfg": 2.2,
-      "pause": 0.14,
+      "cfg": 1.55,
+      "pause": 0.24,
       "segments": [
         {
-          "en": "Wait… you saw her too? When I carried Grandma downstairs, I saw a woman in white watching from upstairs…",
-          "km": "ឈប់សិន… អូនក៏ឃើញដែរមែនទេ? មិញពេលបងបីយាយចុះជណ្ដើរ បងឃើញស្រីស្លៀកសឈរមើលពីលើផ្ទះ…",
-          "tts": "ឈប់សិន អូនក៏ឃើញដែរមែនទេ? មិញពេលបងបីយាយចុះជណ្ដើរ បងឃើញស្រីស្លៀកសឈរមើលពីលើផ្ទះ"
+          "en": "Wait… you saw her too?",
+          "km": "ឈប់សិន… អូនក៏ឃើញនាងដែរមែនទេ?",
+          "tts": "ឈប់សិន... អូនក៏ឃើញនាងដែរមែនទេ?"
         },
         {
-          "en": "The whole village was terrified and fled!",
-          "km": "អ្នកភូមិខ្លាចរត់អស់ហើយ!",
-          "tts": "អ្នកភូមិខ្លាចរត់អស់ហើយ!"
+          "en": "When I carried Grandma downstairs, a woman in white was watching us from upstairs…",
+          "km": "មិញពេលបងបីយាយចុះជណ្ដើរ បងឃើញស្រីស្លៀកសឈរសម្លឹងមើលពីលើផ្ទះ…",
+          "tts": "មិញពេលបងបីយាយចុះជណ្ដើរ, បងឃើញស្រីស្លៀកសឈរសម្លឹងមើលពីលើផ្ទះ..."
+        },
+        {
+          "en": "Everyone in the village got terrified and ran!",
+          "km": "អ្នកភូមិភ័យខ្លាចនាំគ្នារត់ចោលផ្ទះអស់ហើយ!",
+          "tts": "អ្នកភូមិភ័យខ្លាចនាំគ្នារត់ចោលផ្ទះអស់ហើយ!"
         }
       ]
     },
@@ -421,17 +464,23 @@
       "asset": "vo_village_km_E1-A1-04-1b",
       "role": "sora",
       "speaker": "Sora",
-      "acoustic": "close",
       "wave": "arrival",
+      "acoustic": "close",
       "seed": 8306,
       "style": "soft and gentle tone",
-      "cfg": 1.52,
-      "pause": 0.18,
+      "cfg": 1.48,
+      "pause": 0.34,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Sorry, Vuthy… three years since Dad died, and I never once came home.",
-          "km": "អូនសុំទោសបង… បីឆ្នាំហើយតាំងពីប៉ាទៅ អូនមិនដែលបានមកផ្ទះសោះ។",
-          "tts": "អូនសុំទោសបង... បីឆ្នាំហើយតាំងពីប៉ាទៅ, អូនមិនដែលបានមកផ្ទះសោះ។"
+          "en": "I'm sorry, Vuthy…",
+          "km": "អូនសុំទោសបងវុទ្ធី…",
+          "tts": "អូនសុំទោសបងវុទ្ធី..."
+        },
+        {
+          "en": "Three years since Dad passed, and I never once came home.",
+          "km": "បីឆ្នាំហើយតាំងពីប៉ាទៅ អូនមិនដែលមកផ្ទះសោះ។",
+          "tts": "បីឆ្នាំហើយតាំងពីប៉ាទៅ, អូនមិនដែលមកផ្ទះសោះ។"
         }
       ]
     },
@@ -443,18 +492,24 @@
       "wave": "arrival",
       "acoustic": "phone",
       "seed": 7307,
-      "cfg": 2.2,
-      "pause": 0.14,
+      "cfg": 1.5,
+      "pause": 0.28,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Hey, don’t blame yourself—you’re here now, and that’s what matters. Grandma hasn’t slept in two days, so I can’t leave her…",
-          "km": "កុំបន្ទោសខ្លួនឯងអីអូន អូនមកដល់ឥឡូវបងធូរចិត្តហើយ។ យាយអត់បានគេងពីរថ្ងៃហើយ បងអត់ហ៊ានចោលគាត់ទេ…",
-          "tts": "កុំបន្ទោសខ្លួនឯងអីអូន អូនមកដល់ឥឡូវបងធូរចិត្តហើយ។ យាយអត់បានគេងពីរថ្ងៃហើយ បងអត់ហ៊ានចោលគាត់ទេ"
+          "en": "Hey, don't blame yourself—you're here now, and that's what matters.",
+          "km": "កុំបន្ទោសខ្លួនឯងអីអូន អូនមកដល់ឥឡូវ បងធូរចិត្តហើយ។",
+          "tts": "កុំបន្ទោសខ្លួនឯងអីអូន, អូនមកដល់ឥឡូវ, បងធូរចិត្តហើយ។"
         },
         {
-          "en": "First light, I’m coming straight over, okay?",
-          "km": "ព្រឹកឡើងភ្លឺភ្លាម បងជិះទៅរកអូនភ្លាមណា!",
-          "tts": "ព្រឹកឡើងភ្លឺភ្លាម បងជិះទៅរកអូនភ្លាមណា!"
+          "en": "Grandma hasn't slept in two days, and the road's flooded till morning, so I can't leave her…",
+          "km": "យាយអត់បានគេងពីរថ្ងៃហើយ ផ្លូវក៏លិចទឹកទៀត បងអត់ហ៊ានចោលគាត់ទេ…",
+          "tts": "យាយអត់បានគេងពីរថ្ងៃហើយ, ផ្លូវក៏លិចទឹកទៀត, បងអត់ហ៊ានចោលគាត់ទេ..."
+        },
+        {
+          "en": "First light, I'm coming straight back for you, okay?",
+          "km": "ព្រឹកឡើងភ្លឺភ្លាម បងប្រញាប់មករកអូនភ្លាមណា!",
+          "tts": "ព្រឹកឡើងភ្លឺភ្លាម, បងប្រញាប់មករកអូនភ្លាមណា!"
         }
       ]
     },
@@ -466,18 +521,18 @@
       "wave": "arrival",
       "acoustic": "phone",
       "seed": 7308,
-      "cfg": 2.2,
-      "pause": 0.14,
+      "cfg": 1.52,
+      "pause": 0.28,
       "segments": [
         {
-          "en": "Watch my dad's vigil for Grandma tonight, okay?",
-          "km": "យប់នេះអូនជួយយាមសពប៉ាបងជំនួសយាយសិនណា!",
-          "tts": "យប់នេះអូនជួយយាមសពប៉ាបងជំនួសយាយសិនណា!"
+          "en": "Please watch over my dad's vigil for Grandma tonight, okay?",
+          "km": "យប់នេះអូនជួយចាំយាមសពប៉ាបងជំនួសយាយសិនណា!",
+          "tts": "យប់នេះអូនជួយចាំយាមសពប៉ាបងជំនួសយាយសិនណា!"
         },
         {
           "en": "She left three blessed matches by the altar—save them for emergencies.",
-          "km": "យាយទុកឈើគូសប្រសិទ្ធីបីដើមក្បែរអាសនៈ ទុកប្រើតែពេលអាសន្ន។",
-          "tts": "យាយទុកឈើគូសប្រសិទ្ធីបីដើមក្បែរអាសនៈ ទុកប្រើតែពេលអាសន្ន។"
+          "km": "យាយទុកឈើគូសសូត្រប្រោះបីដើមក្បែរអាសនៈ ទុកប្រើតែពេលអាសន្នបានហើយ។",
+          "tts": "យាយទុកឈើគូសសូត្រប្រោះបីដើមក្បែរអាសនៈ, ទុកប្រើតែពេលអាសន្នបានហើយ។"
         }
       ]
     },
@@ -489,13 +544,18 @@
       "wave": "arrival",
       "acoustic": "close",
       "seed": 8309,
-      "cfg": 2.2,
-      "pause": 0.14,
+      "cfg": 1.52,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "Got it… tell me, what do I need to watch out for?",
-          "km": "ចាសបង អូនចាំហើយ… ប្រាប់មក អូនត្រូវប្រយ័ត្នអីខ្លះ?",
-          "tts": "ចាសបង អូនចាំហើយ ប្រាប់មក អូនត្រូវប្រយ័ត្នអីខ្លះ?"
+          "en": "Okay, I've got it…",
+          "km": "ចាសបង អូនចាំហើយ…",
+          "tts": "ចាសបង, អូនចាំហើយ..."
+        },
+        {
+          "en": "Tell me—what else do I need to watch out for tonight?",
+          "km": "ប្រាប់អូនមក យប់នេះអូនត្រូវប្រយ័ត្នអីខ្លះ?",
+          "tts": "ប្រាប់អូនមក, យប់នេះអូនត្រូវប្រយ័ត្នអីខ្លះ?"
         }
       ]
     },
@@ -508,17 +568,17 @@
       "acoustic": "phone",
       "seed": 7310,
       "cfg": 1.55,
-      "pause": 0.15,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "First, don’t ever let your lamp go out!",
-          "km": "ទីមួយ ចង្កៀងក្នុងដៃកុំឱ្យរលត់ឱ្យសោះ!",
-          "tts": "ទីមួយ ចង្កៀងក្នុងដៃកុំឱ្យរលត់ឱ្យសោះ!"
+          "en": "First, never let your oil lamp go out!",
+          "km": "ទីមួយ ចង្កៀងក្នុងដៃអូនកុំឱ្យរលត់ឱ្យសោះ!",
+          "tts": "ទីមួយ, ចង្កៀងក្នុងដៃអូនកុំឱ្យរលត់ឱ្យសោះ!"
         },
         {
-          "en": "In a house of mourning, if the light dies, things come in from the dark.",
-          "km": "ផ្ទះមានសព បើងងឹតភ្លើង អមនុស្សនឹងចូលមកយាយីភ្លាម។",
-          "tts": "ផ្ទះមានសព បើងងឹតភ្លើង អមនុស្សនឹងចូលមកយាយីភ្លាម។"
+          "en": "In a house of mourning, if the light dies, spirits creep straight in from the dark.",
+          "km": "ផ្ទះមានសព បើងងឹតភ្លើង ខ្មោចព្រាយនឹងចូលមកយាយីភ្លាម។",
+          "tts": "ផ្ទះមានសព, បើងងឹតភ្លើង, ខ្មោចព្រាយនឹងចូលមកយាយីភ្លាម។"
         }
       ]
     },
@@ -530,18 +590,18 @@
       "wave": "arrival",
       "acoustic": "phone",
       "seed": 7311,
-      "cfg": 2.2,
-      "pause": 0.14,
+      "cfg": 1.54,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "Second, watch the four incense sticks by the coffin—",
-          "km": "ទីពីរ មើលធូបបួនជ្រុងក្បែរមឈូស",
-          "tts": "ទីពីរ មើលធូបបួនជ្រុងក្បែរមឈូស"
+          "en": "Second, keep an eye on the four incense sticks around the coffin.",
+          "km": "ទីពីរ ឧស្សាហ៍មើលធូបបួនជ្រុងក្បែរមឈូសផង។",
+          "tts": "ទីពីរ, ឧស្សាហ៍មើលធូបបួនជ្រុងក្បែរមឈូសផង។"
         },
         {
-          "en": "light fresh ones before they burn out.",
-          "km": "ជិតអស់ដោតថែមភ្លាម កុំឱ្យដាច់ផ្សែង។",
-          "tts": "ជិតអស់ដោតថែមភ្លាម កុំឱ្យដាច់ផ្សែង។"
+          "en": "Light fresh ones before they burn out—don't let the smoke stop.",
+          "km": "ជិតអស់ត្រូវដោតថែមភ្លាម កុំឱ្យដាច់ផ្សែង។",
+          "tts": "ជិតអស់ត្រូវដោតថែមភ្លាម, កុំឱ្យដាច់ផ្សែង។"
         }
       ]
     },
@@ -553,18 +613,23 @@
       "wave": "arrival",
       "acoustic": "phone",
       "seed": 7312,
-      "cfg": 1.55,
-      "pause": 0.15,
+      "cfg": 1.56,
+      "pause": 0.26,
       "segments": [
         {
           "en": "And don't let the white thread around the coffin break!",
-          "km": "ហើយកុំឱ្យអំបោះសជុំវិញមឈូសដាច់!",
-          "tts": "ហើយកុំឱ្យអំបោះសជុំវិញមឈូសដាច់!"
+          "km": "ហើយមើលអំបោះសជុំវិញមឈូស កុំឱ្យដាច់ឱ្យសោះ!",
+          "tts": "ហើយមើលអំបោះសជុំវិញមឈូស, កុំឱ្យដាច់ឱ្យសោះ!"
         },
         {
-          "en": "If someone calls your name outside, don't answer or open the door tonight—they're not human!",
-          "km": "បើឮអ្នកណាហៅឈ្មោះពីក្រៅ កុំឆ្លើយ កុំបើកទ្វារឱ្យសោះយប់នេះ ព្រោះពួកគេមិនមែនមនុស្សទេ!",
-          "tts": "បើឮអ្នកណាហៅឈ្មោះពីក្រៅ, កុំឆ្លើយ, កុំបើកទ្វារឱ្យសោះយប់នេះ, ព្រោះពួកគេមិនមែនមនុស្សទេ!"
+          "en": "If anyone calls your name from outside tonight, don't answer and don't open the door…",
+          "km": "បើយប់នេះឮអ្នកណាហៅឈ្មោះពីក្រៅ កុំឆ្លើយ កុំបើកទ្វារឱ្យសោះ…",
+          "tts": "បើយប់នេះឮអ្នកណាហៅឈ្មោះពីក្រៅ, កុំឆ្លើយ, កុំបើកទ្វារឱ្យសោះ..."
+        },
+        {
+          "en": "they're not human!",
+          "km": "ព្រោះពួកវាមិនមែនមនុស្សទេ!",
+          "tts": "ព្រោះពួកវាមិនមែនមនុស្សទេ!"
         }
       ]
     },
@@ -576,23 +641,23 @@
       "wave": "arrival",
       "acoustic": "phone",
       "seed": 7313,
-      "cfg": 2.2,
-      "pause": 0.14,
+      "cfg": 1.52,
+      "pause": 0.3,
       "segments": [
         {
-          "en": "Oh, one more thing—set out the betel tray for the ancestors so they protect the house tonight.",
-          "km": "អូ មួយទៀត យាយផ្ដាំឱ្យរៀបថាសស្លាម្លូថ្វាយដូនតា ឱ្យគាត់ជួយការពារផ្ទះយប់នេះ។",
-          "tts": "អូ មួយទៀត យាយផ្ដាំឱ្យរៀបថាសស្លាម្លូថ្វាយដូនតា ឱ្យគាត់ជួយការពារផ្ទះយប់នេះ។"
+          "en": "Oh, one more thing—set out the betel tray for the ancestors so they watch over the house tonight.",
+          "km": "អូ មួយទៀត យាយផ្ដាំឱ្យរៀបពានស្លាម្លូថ្វាយដូនតា ឱ្យគាត់ជួយការពារផ្ទះយប់នេះ។",
+          "tts": "អូ, មួយទៀត, យាយផ្ដាំឱ្យរៀបពានស្លាម្លូថ្វាយដូនតា, ឱ្យគាត់ជួយការពារផ្ទះយប់នេះ។"
         },
         {
-          "en": "Your mom’s drawing is right by the altar.",
-          "km": "គំនូរម៉ាក់អូននៅក្បែរអាសនៈហ្នឹងហើយ។",
-          "tts": "គំនូរម៉ាក់អូននៅក្បែរអាសនៈហ្នឹងហើយ។"
+          "en": "Your mom’s drawing is right there beside the altar.",
+          "km": "គំនូរម៉ាក់អូននៅបិទក្បែរអាសនៈហ្នឹងស្រាប់។",
+          "tts": "គំនូរម៉ាក់អូននៅបិទក្បែរអាសនៈហ្នឹងស្រាប់។"
         },
         {
-          "en": "And Dad always hid his study key in the hall clock. Only he knew the hour.",
-          "km": "ហើយប៉ាបងតែងលាក់កូនសោបន្ទប់គាត់ក្នុងនាឡិកានៅសាល។ មានតែគាត់ទេដែលដឹងម៉ោង។",
-          "tts": "ហើយប៉ាបងតែងលាក់កូនសោបន្ទប់គាត់ក្នុងនាឡិកានៅសាល។ មានតែគាត់ទេដែលដឹងម៉ោង។"
+          "en": "And my dad always hid his study key inside the hall clock. Only he knew what hour opens it.",
+          "km": "ហើយប៉ាបងតែងលាក់កូនសោបន្ទប់គាត់ក្នុងនាឡិកានៅសាល។ មានតែគាត់ទេដែលដឹងម៉ោងបើកវា។",
+          "tts": "ហើយប៉ាបងតែងលាក់កូនសោបន្ទប់គាត់ក្នុងនាឡិកានៅសាល។ មានតែគាត់ទេ, ដែលដឹងម៉ោងបើកវា។"
         }
       ]
     },
@@ -601,16 +666,21 @@
       "asset": "vo_village_km_E1-A1-06-1b",
       "role": "sora",
       "speaker": "Sora",
-      "acoustic": "close",
       "wave": "arrival",
+      "acoustic": "close",
       "seed": 8314,
-      "cfg": 1.55,
-      "pause": 0.14,
+      "cfg": 1.5,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "Okay, Vuthy! Take care of Grandma, and hurry home at dawn.",
-          "km": "ចាសបង! បងមើលថែយាយផងបង ព្រឹកឡើងប្រញាប់មកផ្ទះ។",
-          "tts": "ចាសបង! បងមើលថែយាយផងបង, ព្រឹកឡើងប្រញាប់មកផ្ទះ។"
+          "en": "Okay, Vuthy! Take good care of Grandma,",
+          "km": "ចាសបង! បងជួយមើលថែយាយផងណា",
+          "tts": "ចាសបង! បងជួយមើលថែយាយផងណា,"
+        },
+        {
+          "en": "and hurry back at dawn.",
+          "km": "ព្រឹកឡើងប្រញាប់មកផ្ទះវិញ។",
+          "tts": "ព្រឹកឡើងប្រញាប់មកផ្ទះវិញ។"
         }
       ]
     },
@@ -622,18 +692,18 @@
       "wave": "arrival",
       "acoustic": "phone",
       "seed": 7315,
-      "cfg": 2.2,
-      "pause": 0.14,
+      "cfg": 1.52,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "I will—first light I'm heading straight over!",
-          "km": "បងដឹងហើយ ភ្លឺភ្លាមបងជិះទៅភ្លាម!",
-          "tts": "បងដឹងហើយ ភ្លឺភ្លាមបងជិះទៅភ្លាម!"
+          "en": "I will—the moment it's light out, I'm coming straight back!",
+          "km": "បងដឹងហើយ ភ្លឺភ្លាមបងប្រញាប់មកភ្លាម!",
+          "tts": "បងដឹងហើយ, ភ្លឺភ្លាមបងប្រញាប់មកភ្លាម!"
         },
         {
-          "en": "Lock the doors tight and stay safe, Sora!",
-          "km": "ចាក់សោទ្វារឱ្យជិត ប្រយ័ត្នខ្លួនផងណាសូរ៉ា!",
-          "tts": "ចាក់សោទ្វារឱ្យជិត ប្រយ័ត្នខ្លួនផងណាសូរ៉ា!"
+          "en": "Bolt the doors tight and stay safe, Sora!",
+          "km": "ចាក់គន្លឹះទ្វារឱ្យជិត ប្រយ័ត្នខ្លួនផងណាសូរ៉ា!",
+          "tts": "ចាក់គន្លឹះទ្វារឱ្យជិត, ប្រយ័ត្នខ្លួនផងណាសូរ៉ា!"
         }
       ]
     },
@@ -645,15 +715,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 8401,
+      "cfg": 1.5,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "Wait, that's not right… let me check Mom's drawing again.",
+          "en": "Wait, that's not right… let me look at Mom's drawing again.",
           "km": "អេ អត់ត្រូវទេ… មើលគំនូរម៉ាក់ម្ដងទៀតសិន។",
-          "tts": "អេ អត់ត្រូវទេ មើលគំនូរម៉ាក់ម្ដងទៀតសិន។"
+          "tts": "អេ, អត់ត្រូវទេ... មើលគំនូរម៉ាក់ម្ដងទៀតសិន។"
         }
-      ],
-      "cfg": 2.14,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-A1-09-2",
@@ -663,15 +733,16 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 8402,
+      "cfg": 1.48,
+      "pause": 0.26,
+      "preferSlow": true,
       "segments": [
         {
           "en": "There… every piece is right where Mom drew it.",
-          "km": "បានហើយ… រៀបត្រូវតាមគំនូរម៉ាក់អស់ហើយ។",
-          "tts": "បានហើយ រៀបត្រូវតាមគំនូរម៉ាក់អស់ហើយ។"
+          "km": "រួចហើយ… រៀបត្រូវតាមគំនូរម៉ាក់អស់ហើយ។",
+          "tts": "រួចហើយ... រៀបត្រូវតាមគំនូរម៉ាក់អស់ហើយ។"
         }
-      ],
-      "cfg": 2.14,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-V09-WELL-WEIGHT",
@@ -681,15 +752,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3136,
+      "cfg": 1.5,
+      "pause": 0.24,
       "segments": [
         {
-          "en": "Heavy stone… for the well pole.",
-          "km": "ដុំថ្មធ្ងន់… ល្មមចងដងអណ្ដូង។",
-          "tts": "ដុំថ្មធ្ងន់ ល្មមចងដងអណ្ដូង។"
+          "en": "A heavy stone… just right to weight the well pole.",
+          "km": "ដុំថ្មធ្ងន់ល្មម… យកទៅចងថ្លឹងដងអណ្ដូងបាន។",
+          "tts": "ដុំថ្មធ្ងន់ល្មម... យកទៅចងថ្លឹងដងអណ្ដូងបាន។"
         }
-      ],
-      "cfg": 2.14,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-V10-WELL-HOOK",
@@ -699,15 +770,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3137,
+      "cfg": 1.5,
+      "pause": 0.24,
       "segments": [
         {
-          "en": "Iron hook and rope… for the well.",
-          "km": "ទំពក់ដែក និងខ្សែ… សម្រាប់អណ្ដូង។",
-          "tts": "ទំពក់ដែក និងខ្សែ សម្រាប់អណ្ដូង។"
+          "en": "An iron hook and rope… I can rig the well with this.",
+          "km": "ទំពក់ដែកហើយនិងខ្សែ… ល្មមយកទៅចងអណ្ដូងហើយ។",
+          "tts": "ទំពក់ដែកហើយនិងខ្សែ... ល្មមយកទៅចងអណ្ដូងហើយ។"
         }
-      ],
-      "cfg": 2.14,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-V12-WELL-RIGGED",
@@ -717,15 +788,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3139,
+      "cfg": 1.52,
+      "pause": 0.24,
       "segments": [
         {
-          "en": "Rigged tight… let's pull it up.",
-          "km": "ចងជាប់ហើយ… សាកទាញមើល។",
-          "tts": "ចងជាប់ហើយ សាកទាញមើល។"
+          "en": "Tied tight… let's pull it up.",
+          "km": "ចងជាប់ហើយ… សាកទាញឡើងមើល។",
+          "tts": "ចងជាប់ហើយ... សាកទាញឡើងមើល។"
         }
-      ],
-      "cfg": 2.14,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-V16-WELL-RISING",
@@ -735,15 +806,20 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3143,
+      "cfg": 1.54,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "Heavy… heard brass clink. Pull again.",
-          "km": "ធ្ងន់ណាស់… ឮសូរលង្ហិន។ ទាញម្ដងទៀត។",
-          "tts": "ធ្ងន់ណាស់ ឮសូរលង្ហិន។ ទាញម្ដងទៀត។"
+          "en": "So heavy… I heard brass clink.",
+          "km": "ធ្ងន់ណាស់… ឮសូរលង្ហិនប៉ះគ្នា។",
+          "tts": "ធ្ងន់ណាស់... ឮសូរលង្ហិនប៉ះគ្នា។"
+        },
+        {
+          "en": "Pull again.",
+          "km": "ទាញម្ដងទៀត។",
+          "tts": "ទាញម្ដងទៀត។"
         }
-      ],
-      "cfg": 2.18,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-V17-WELL-TUG",
@@ -753,15 +829,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3144,
+      "cfg": 1.58,
+      "pause": 0.2,
       "segments": [
         {
-          "en": "Something grabbed it! Lamp off—freeze!",
-          "km": "មានអីទាញខ្សែ! ពន្លត់ចង្កៀង នៅស្ងៀម!",
-          "tts": "មានអីទាញខ្សែ! ពន្លត់ចង្កៀង នៅស្ងៀម!"
+          "en": "Something grabbed the rope! Lamp off—don't move!",
+          "km": "មានអីទាញខ្សែហើយ! ពន្លត់ចង្កៀង កុំកម្រើក!",
+          "tts": "មានអីទាញខ្សែហើយ! ពន្លត់ចង្កៀង, កុំកម្រើក!"
         }
-      ],
-      "cfg": 2.24,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-V18-WELL-YANKED",
@@ -771,15 +847,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3145,
+      "cfg": 1.58,
+      "pause": 0.2,
       "segments": [
         {
-          "en": "Yanked back down! Lamp off and hold still!",
-          "km": "វាទាញធ្លាក់វិញ! ពន្លត់ចង្កៀង កុំកម្រើក!",
-          "tts": "វាទាញធ្លាក់វិញ! ពន្លត់ចង្កៀង កុំកម្រើក!"
+          "en": "It yanked it back down! Kill the lamp and hold still!",
+          "km": "វាទាញធ្លាក់ទៅវិញហើយ! ពន្លត់ចង្កៀង ហើយនៅស្ងៀម!",
+          "tts": "វាទាញធ្លាក់ទៅវិញហើយ! ពន្លត់ចង្កៀង, ហើយនៅស្ងៀម!"
         }
-      ],
-      "cfg": 2.22,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-V19-WELL-RELEASED",
@@ -789,16 +865,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3146,
+      "cfg": 1.55,
+      "pause": 0.2,
       "segments": [
         {
-          "en": "It let go—pull it up now!",
+          "en": "It let go—pull it up, quick!",
           "km": "វាលែងហើយ! ប្រញាប់ទាញឡើង!",
           "tts": "វាលែងហើយ! ប្រញាប់ទាញឡើង!"
         }
-      ],
-      "style": "soft and gentle tone",
-      "cfg": 2.18,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-V20-WELL-HAULED",
@@ -808,15 +883,21 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3147,
+      "cfg": 1.5,
+      "pause": 0.3,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "The clock pendulum… tangled in long black hair.",
-          "km": "ប៉ោលនាឡិកា… មានសក់វែងខ្មៅរុំជាប់។",
-          "tts": "ប៉ោលនាឡិកា មានសក់វែងខ្មៅរុំជាប់។"
+          "en": "The clock pendulum…",
+          "km": "ប៉ោលនាឡិកាតើ…",
+          "tts": "ប៉ោលនាឡិកាតើ..."
+        },
+        {
+          "en": "tangled in long black hair.",
+          "km": "មានសក់ខ្មៅវែងរុំជាប់ពេញ។",
+          "tts": "មានសក់ខ្មៅវែងរុំជាប់ពេញ។"
         }
-      ],
-      "cfg": 2.16,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-V21-TORN-DRAWING",
@@ -826,15 +907,20 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3148,
+      "cfg": 1.5,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "The other half of Mom's drawing… now I have the whole tray.",
-          "km": "គំនូរម៉ាក់មួយចំហៀងទៀត… ឥឡូវគ្រប់អស់ហើយ។",
-          "tts": "គំនូរម៉ាក់មួយចំហៀងទៀត ឥឡូវគ្រប់អស់ហើយ។"
+          "en": "The other half of Mom's drawing…",
+          "km": "ក្រដាសគំនូរម៉ាក់មួយចំហៀងទៀតតើ…",
+          "tts": "ក្រដាសគំនូរម៉ាក់មួយចំហៀងទៀតតើ..."
+        },
+        {
+          "en": "Now I have the whole tray.",
+          "km": "ឥឡូវគ្រប់ទាំងអស់ហើយ។",
+          "tts": "ឥឡូវគ្រប់ទាំងអស់ហើយ។"
         }
-      ],
-      "cfg": 2.14,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-V22-THREAD",
@@ -844,15 +930,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3149,
+      "cfg": 1.5,
+      "pause": 0.24,
       "segments": [
         {
-          "en": "White thread… for the stupas.",
-          "km": "អំបោះស… សម្រាប់ចេតិយ។",
-          "tts": "អំបោះស សម្រាប់ចេតិយ។"
+          "en": "White cotton thread… for the family stupas.",
+          "km": "អំបោះស… យកទៅថ្វាយនៅចេតិយដូនតា។",
+          "tts": "អំបោះស... យកទៅថ្វាយនៅចេតិយដូនតា។"
         }
-      ],
-      "cfg": 2.12,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-V23-MARIGOLD",
@@ -862,15 +948,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3150,
+      "cfg": 1.5,
+      "pause": 0.24,
       "segments": [
         {
           "en": "Fresh marigolds.",
           "km": "ផ្កាស្បៃរឿងស្រស់។",
           "tts": "ផ្កាស្បៃរឿងស្រស់។"
         }
-      ],
-      "cfg": 2.12,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-V25-WARD-WRONG-INCENSE",
@@ -880,15 +966,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3152,
+      "cfg": 1.54,
+      "pause": 0.24,
       "segments": [
         {
-          "en": "The incense snapped out… wrong count.",
-          "km": "ធូបបាក់រលត់ហើយ… ខុសចំនួន។",
-          "tts": "ធូបបាក់រលត់ហើយ ខុសចំនួន។"
+          "en": "The incense snapped out… wrong number of sticks.",
+          "km": "ធូបបាក់រលត់បាត់… ខុសចំនួនសរសៃហើយ។",
+          "tts": "ធូបបាក់រលត់បាត់... ខុសចំនួនសរសៃហើយ។"
         }
-      ],
-      "cfg": 2.2,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-V26-WARD-WRONG-OFFERING",
@@ -898,15 +984,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3153,
+      "cfg": 1.52,
+      "pause": 0.24,
       "segments": [
         {
           "en": "Wrong offering for this spot.",
-          "km": "ដាក់ខុសរបស់ហើយ។",
-          "tts": "ដាក់ខុសរបស់ហើយ។"
+          "km": "ដាក់ខុសរបស់សែនហើយ។",
+          "tts": "ដាក់ខុសរបស់សែនហើយ។"
         }
-      ],
-      "cfg": 2.16,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-V27-WARD-1",
@@ -916,15 +1002,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3154,
+      "cfg": 1.5,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "Smoke's rising straight… one done.",
-          "km": "ផ្សែងហុយត្រង់ហើយ… បានមួយ។",
-          "tts": "ផ្សែងហុយត្រង់ហើយ បានមួយ។"
+          "en": "The smoke's rising straight… that's one done.",
+          "km": "ផ្សែងធូបហុយត្រង់ហើយ… បានមួយកន្លែង។",
+          "tts": "ផ្សែងធូបហុយត្រង់ហើយ... បានមួយកន្លែង។"
         }
-      ],
-      "cfg": 2.14,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-V28-WARD-2",
@@ -934,15 +1020,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3155,
+      "cfg": 1.5,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "Two done… one left.",
-          "km": "បានពីរហើយ… សល់មួយទៀត។",
-          "tts": "បានពីរហើយ សល់មួយទៀត។"
+          "en": "Two down… one left to go.",
+          "km": "បានពីរកន្លែងហើយ… នៅសល់មួយទៀត។",
+          "tts": "បានពីរកន្លែងហើយ... នៅសល់មួយទៀត។"
         }
-      ],
-      "cfg": 2.14,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-V29-WARD-ALL",
@@ -952,15 +1038,21 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3156,
+      "cfg": 1.5,
+      "pause": 0.3,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Something's carved under the ash… one-twelve.",
-          "km": "មានគេឆ្លាក់អ្វីម្យ៉ាងក្រោមផេះ… មួយដប់ពីរ។",
-          "tts": "មានគេឆ្លាក់អ្វីម្យ៉ាងក្រោមផេះ មួយដប់ពីរ។"
+          "en": "Wait—something's carved under the ash…",
+          "km": "អេ មានគេឆ្លាក់អីម្យ៉ាងនៅក្រោមផេះ…",
+          "tts": "អេ, មានគេឆ្លាក់អីម្យ៉ាងនៅក្រោមផេះ..."
+        },
+        {
+          "en": "One-twelve.",
+          "km": "ម៉ោងមួយដប់ពីរ។",
+          "tts": "ម៉ោងមួយដប់ពីរ។"
         }
-      ],
-      "cfg": 2.16,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-V31-CLOCK-NO-PENDULUM",
@@ -970,20 +1062,21 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3158,
+      "cfg": 1.5,
+      "pause": 0.28,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Stopped at eight-twelve… like my clock in Phnom Penh.",
-          "km": "គាំងត្រង់ម៉ោងប្រាំបីដប់ពីរ… ដូចនាឡិកានៅភ្នំពេញ។",
-          "tts": "គាំងត្រង់ម៉ោងប្រាំបីដប់ពីរ ដូចនាឡិកានៅភ្នំពេញ។"
+          "en": "Stopped at eight-twelve… just like my clock in Phnom Penh.",
+          "km": "គាំងត្រង់ម៉ោងប្រាំបីដប់ពីរ… ដូចនាឡិកានៅភ្នំពេញបេះបិទ។",
+          "tts": "គាំងត្រង់ម៉ោងប្រាំបីដប់ពីរ... ដូចនាឡិកានៅភ្នំពេញបេះបិទ។"
         },
         {
-          "en": "And the pendulum's gone.",
-          "km": "ហើយប៉ោលបាត់ទៀត។",
-          "tts": "ហើយប៉ោលបាត់ទៀត។"
+          "en": "And the pendulum's missing.",
+          "km": "ហើយបាត់ប៉ោលនាឡិកាទៀត។",
+          "tts": "ហើយបាត់ប៉ោលនាឡិកាទៀត។"
         }
-      ],
-      "cfg": 2.14,
-      "pause": 0.15
+      ]
     },
     {
       "id": "E1-V32-CLOCK-FITTED",
@@ -993,15 +1086,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3159,
+      "cfg": 1.5,
+      "pause": 0.26,
       "segments": [
         {
           "en": "It caught… it's swinging again.",
-          "km": "ជាប់ហើយ… វាយោលវិញហើយ។",
-          "tts": "ជាប់ហើយ វាយោលវិញហើយ។"
+          "km": "ចូលគន្លឹះហើយ… វាយោលវិញហើយ។",
+          "tts": "ចូលគន្លឹះហើយ... វាយោលវិញហើយ។"
         }
-      ],
-      "cfg": 2.14,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-V33-CLOCK-CURSED",
@@ -1011,15 +1104,20 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3160,
+      "cfg": 1.56,
+      "pause": 0.24,
       "segments": [
         {
-          "en": "Wait… that chime sounded dead wrong—the whole room just froze!",
-          "km": "អេ… សំឡេងនាឡិកាមិញប្លែកណាស់—ពេញបន្ទប់ស្រាប់តែត្រជាក់ស្រេប!",
-          "tts": "អេ សំឡេងនាឡិកាមិញប្លែកណាស់ ពេញបន្ទប់ស្រាប់តែត្រជាក់ស្រេប!"
+          "en": "Wait… that chime sounded dead wrong…",
+          "km": "អេ… សំឡេងជួងនាឡិកាមិញប្លែកណាស់…",
+          "tts": "អេ... សំឡេងជួងនាឡិកាមិញប្លែកណាស់!"
+        },
+        {
+          "en": "the whole room just went freezing cold!",
+          "km": "ពេញបន្ទប់ស្រាប់តែត្រជាក់ស្រេប!",
+          "tts": "ពេញបន្ទប់ស្រាប់តែត្រជាក់ស្រេប!"
         }
-      ],
-      "cfg": 2.22,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-V34-CLOCK-OPEN",
@@ -1029,25 +1127,26 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3161,
+      "cfg": 1.5,
+      "pause": 0.3,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "The latch opened…",
+          "en": "The latch popped open…",
           "km": "គន្លឹះបើកហើយ…",
-          "tts": "គន្លឹះបើកហើយ"
+          "tts": "គន្លឹះបើកហើយ..."
         },
         {
-          "en": "A key… Uncle Sok’s study.",
-          "km": "កូនសោ… បន្ទប់ពូសុខ។",
-          "tts": "កូនសោ បន្ទប់ពូសុខ។"
+          "en": "A key… for Uncle Sok’s study.",
+          "km": "កូនសោ… បន្ទប់ពូសុខតើ។",
+          "tts": "កូនសោ... បន្ទប់ពូសុខតើ។"
         },
         {
-          "en": "Something just changed downstairs.",
-          "km": "ខាងក្រោមដូចមានអ្វីប្លែកមិញ។",
-          "tts": "ខាងក្រោមដូចមានអ្វីប្លែកមិញ។"
+          "en": "Wait—something just shifted downstairs.",
+          "km": "ឈប់សិន… ខាងក្រោមដូចមានអីប្លែកមិញ។",
+          "tts": "ឈប់សិន... ខាងក្រោមដូចមានអីប្លែកមិញ។"
         }
-      ],
-      "cfg": 2.16,
-      "pause": 0.15
+      ]
     },
     {
       "id": "E1-G02-HUT",
@@ -1057,15 +1156,15 @@
       "wave": "act1",
       "acoustic": "outdoor",
       "seed": 3171,
+      "cfg": 1.56,
+      "pause": 0.22,
       "segments": [
         {
-          "en": "That comb moved by itself…",
-          "km": "ស្និតហ្នឹងសិតខ្លួនឯងមែន…?!",
-          "tts": "ស្និតហ្នឹងសិតខ្លួនឯងមែន?!"
+          "en": "Wait—did that comb just move by itself?!",
+          "km": "អេ… ស្និតហ្នឹងសិតខ្លួនឯងមែន?!",
+          "tts": "អេ... ស្និតហ្នឹងសិតខ្លួនឯងមែន?!"
         }
-      ],
-      "cfg": 2.22,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-G03-WALKWAY",
@@ -1075,15 +1174,15 @@
       "wave": "act1",
       "acoustic": "outdoor",
       "seed": 3172,
+      "cfg": 1.58,
+      "pause": 0.2,
       "segments": [
         {
-          "en": "Up on the walkway—she went inside!",
-          "km": "លើស្ពាន! នាងចូលផ្ទះហើយ!",
-          "tts": "លើស្ពាន! នាងចូលផ្ទះហើយ!"
+          "en": "Up on the walkway—she went inside the house!",
+          "km": "លើស្ពាន! នាងដើរចូលក្នុងផ្ទះហើយ!",
+          "tts": "លើស្ពាន! នាងដើរចូលក្នុងផ្ទះហើយ!"
         }
-      ],
-      "cfg": 2.22,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-G04-PASS",
@@ -1093,16 +1192,17 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3173,
+      "style": "soft and gentle tone",
+      "cfg": 1.48,
+      "pause": 0.28,
+      "preferSlow": true,
       "segments": [
         {
           "en": "She's in here… don't move.",
           "km": "នាងនៅក្នុងនេះ… កុំកម្រើក។",
-          "tts": "នាងនៅក្នុងនេះ កុំកម្រើក។"
+          "tts": "នាងនៅក្នុងនេះ... កុំកម្រើក។"
         }
-      ],
-      "style": "soft and gentle tone",
-      "cfg": 2.2,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-G05-DOORWAY",
@@ -1112,15 +1212,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3174,
+      "cfg": 1.58,
+      "pause": 0.18,
       "segments": [
         {
           "en": "Right in the doorway…!",
-          "km": "នៅមាត់ទ្វារ…!",
-          "tts": "នៅមាត់ទ្វារ!"
+          "km": "នាងឈរនៅមាត់ទ្វារ…!",
+          "tts": "នាងឈរនៅមាត់ទ្វារ!"
         }
-      ],
-      "cfg": 2.24,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-G06-FLASH",
@@ -1130,15 +1230,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3175,
+      "cfg": 1.58,
+      "pause": 0.18,
       "segments": [
         {
-          "en": "Stay back!!",
-          "km": "ថយទៅ!!",
-          "tts": "ថយទៅ!!"
+          "en": "Stay back! Don't come closer!",
+          "km": "ថយទៅ! កុំចូលមក!",
+          "tts": "ថយទៅ! កុំចូលមក!"
         }
-      ],
-      "cfg": 2.24,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-K00-SIGHT",
@@ -1148,15 +1248,15 @@
       "wave": "act1",
       "acoustic": "outdoor",
       "seed": 3179,
+      "cfg": 1.52,
+      "pause": 0.26,
       "segments": [
         {
           "en": "A floating green light… what is that?",
-          "km": "ភ្លើងបៃតងហោះ… ស្អីគេហ្នឹង?",
-          "tts": "ភ្លើងបៃតងហោះ ស្អីគេហ្នឹង?"
+          "km": "ភ្លើងពណ៌បៃតងហោះ… ស្អីគេហ្នឹង?",
+          "tts": "ភ្លើងពណ៌បៃតងហោះ... ស្អីគេហ្នឹង?"
         }
-      ],
-      "cfg": 2.16,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-K01-ALERT",
@@ -1166,15 +1266,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3180,
+      "cfg": 1.58,
+      "pause": 0.18,
       "segments": [
         {
           "en": "It turned red—kill the lamp!",
-          "km": "វាក្រហមហើយ! ពន្លត់ចង្កៀង!",
-          "tts": "វាក្រហមហើយ! ពន្លត់ចង្កៀង!"
+          "km": "ភ្លើងវាក្រហមហើយ! ពន្លត់ចង្កៀងភ្លាម!",
+          "tts": "ភ្លើងវាក្រហមហើយ! ពន្លត់ចង្កៀងភ្លាម!"
         }
-      ],
-      "cfg": 2.24,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-K02-PASS",
@@ -1184,15 +1284,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3181,
+      "cfg": 1.58,
+      "pause": 0.18,
       "segments": [
         {
-          "en": "Get under a roof!",
-          "km": "រត់ចូលក្រោមដំបូល!",
-          "tts": "រត់ចូលក្រោមដំបូល!"
+          "en": "Get under a roof, quick!",
+          "km": "រត់ចូលក្រោមដំបូលភ្លាម!",
+          "tts": "រត់ចូលក្រោមដំបូលភ្លាម!"
         }
-      ],
-      "cfg": 2.24,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-K03-HUNT",
@@ -1202,15 +1302,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3182,
+      "cfg": 1.58,
+      "pause": 0.18,
       "segments": [
         {
           "en": "Lamp off—get under the house!",
-          "km": "ពន្លត់ចង្កៀង! រត់ក្រោមផ្ទះ!",
-          "tts": "ពន្លត់ចង្កៀង! រត់ក្រោមផ្ទះ!"
+          "km": "ពន្លត់ចង្កៀង! រត់ចូលក្រោមផ្ទះ!",
+          "tts": "ពន្លត់ចង្កៀង! រត់ចូលក្រោមផ្ទះ!"
         }
-      ],
-      "cfg": 2.24,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-K04-ESCAPE-DARK",
@@ -1220,16 +1320,17 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3183,
+      "style": "soft and gentle tone",
+      "cfg": 1.48,
+      "pause": 0.26,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Phew… can't see me in the dark.",
-          "km": "ហ៊ឺ… ងងឹតអ៊ីចឹងវាមើលអត់ឃើញទេ។",
-          "tts": "ហ៊ឺ ងងឹតអ៊ីចឹងវាមើលអត់ឃើញទេ។"
+          "en": "Phew… it can't see me in the dark.",
+          "km": "ហ៊ឺ… ងងឹតអ៊ីចឹង វាមើលអត់ឃើញទេ។",
+          "tts": "ហ៊ឺ... ងងឹតអ៊ីចឹង, វាមើលអត់ឃើញទេ។"
         }
-      ],
-      "style": "soft and gentle tone",
-      "cfg": 2.16,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-K05-ESCAPE-ROOF",
@@ -1239,16 +1340,17 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3184,
+      "style": "soft and gentle tone",
+      "cfg": 1.48,
+      "pause": 0.26,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Safe under the roof…",
-          "km": "ក្រោមដំបូល… វាអត់ហ៊ានចូលទេ។",
-          "tts": "ក្រោមដំបូល វាអត់ហ៊ានចូលទេ។"
+          "en": "Safe under the roof… it won't come in here.",
+          "km": "នៅក្រោមដំបូលអ៊ីចឹង… វាអត់ហ៊ានចូលមកទេ។",
+          "tts": "នៅក្រោមដំបូលអ៊ីចឹង... វាអត់ហ៊ានចូលមកទេ។"
         }
-      ],
-      "style": "soft and gentle tone",
-      "cfg": 2.15,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-K06-RECOVER",
@@ -1258,15 +1360,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3185,
+      "cfg": 1.52,
+      "pause": 0.24,
       "segments": [
         {
           "en": "Kill the lamp the second it turns red…",
-          "km": "ឃើញក្រហម ត្រូវពន្លត់ចង្កៀងភ្លាម…",
-          "tts": "ឃើញក្រហម ត្រូវពន្លត់ចង្កៀងភ្លាម"
+          "km": "ឱ្យតែឃើញវាក្រហម ត្រូវពន្លត់ចង្កៀងភ្លាម…",
+          "tts": "ឱ្យតែឃើញវាក្រហម, ត្រូវពន្លត់ចង្កៀងភ្លាម..."
         }
-      ],
-      "cfg": 2.16,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-A2-01-1",
@@ -1276,15 +1378,15 @@
       "wave": "act2",
       "acoustic": "close",
       "seed": 3190,
+      "cfg": 1.52,
+      "pause": 0.24,
       "segments": [
         {
-          "en": "Wait… footsteps upstairs?",
-          "km": "អេ… សំឡេងជើងខាងលើ?",
-          "tts": "អេ សំឡេងជើងខាងលើ?"
+          "en": "Wait… are those footsteps upstairs?",
+          "km": "អេ… សំឡេងជើងដើរនៅខាងលើមែន?",
+          "tts": "អេ... សំឡេងជើងដើរនៅខាងលើមែន?"
         }
-      ],
-      "cfg": 2.18,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-A2-04-GRAMO",
@@ -1294,15 +1396,20 @@
       "wave": "act2",
       "acoustic": "close",
       "seed": 3191,
+      "cfg": 1.54,
+      "pause": 0.28,
       "segments": [
         {
-          "en": "That old gramophone started spinning by itself… wait, that's Uncle Sok's voice!",
-          "km": "ម៉ាស៊ីនចាក់ថាសចាស់ហ្នឹងវិលខ្លួនឯង… អេ សំឡេងពូសុខតើ!",
-          "tts": "ម៉ាស៊ីនចាក់ថាសចាស់ហ្នឹងវិលខ្លួនឯង អេ សំឡេងពូសុខតើ!"
+          "en": "That old gramophone started spinning by itself…",
+          "km": "ម៉ាស៊ីនចាក់ថាសចាស់ហ្នឹង វិលដោយខ្លួនឯង…",
+          "tts": "ម៉ាស៊ីនចាក់ថាសចាស់ហ្នឹង, វិលដោយខ្លួនឯង..."
+        },
+        {
+          "en": "Wait—that's Uncle Sok's voice!",
+          "km": "អេ… ហ្នឹងសំឡេងពូសុខតើ!",
+          "tts": "អេ... ហ្នឹងសំឡេងពូសុខតើ!"
         }
-      ],
-      "cfg": 2.18,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-A2-05-1",
@@ -1312,11 +1419,19 @@
       "wave": "act2",
       "acoustic": "gramophone",
       "seed": 3192,
+      "cfg": 1.5,
+      "pause": 0.34,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "If this is playing, then I am dead, and you are watching my funeral tonight. Listen to me.",
-          "km": "បើកំពុងស្ដាប់ថាសនេះ មានន័យថាពូស្លាប់បាត់ហើយ ហើយអ្នកកំពុងយាមសពពូយប់នេះ។ ស្ដាប់ពូឱ្យច្បាស់ណា។",
-          "tts": "បើកំពុងស្ដាប់ថាសនេះ មានន័យថាពូស្លាប់បាត់ហើយ ហើយអ្នកកំពុងយាមសពពូយប់នេះ។ ស្ដាប់ពូឱ្យច្បាស់ណា។"
+          "en": "If this record is playing, then I am dead, and you are watching my funeral tonight.",
+          "km": "បើថាសនេះកំពុងចាក់ មានន័យថាពូស្លាប់បាត់ហើយ ហើយក្មួយកំពុងនៅចាំយាមសពពូយប់នេះ។",
+          "tts": "បើថាសនេះកំពុងចាក់, មានន័យថាពូស្លាប់បាត់ហើយ, ហើយក្មួយកំពុងនៅចាំយាមសពពូយប់នេះ។"
+        },
+        {
+          "en": "Listen closely to me.",
+          "km": "ស្ដាប់ពូឱ្យច្បាស់ណាក្មួយ។",
+          "tts": "ស្ដាប់ពូឱ្យច្បាស់ណាក្មួយ។"
         }
       ]
     },
@@ -1328,21 +1443,24 @@
       "wave": "act2",
       "acoustic": "gramophone",
       "seed": 3193,
+      "cfg": 1.5,
+      "pause": 0.34,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "In 1910 my grandfather, Chea, made a deal with the land spirit.",
-          "km": "កាលឆ្នាំ១៩១០ ជីតាជាបានធ្វើកិច្ចសន្យាជាមួយអ្នកតាម្ចាស់ដីនេះ។",
-          "tts": "កាលឆ្នាំ១៩១០ ជីតាជាបានធ្វើកិច្ចសន្យាជាមួយអ្នកតាម្ចាស់ដីនេះ។"
+          "en": "Back in 1910, my grandfather Chea swore a blood oath with the land spirit.",
+          "km": "កាលពីឆ្នាំ ១៩១០ ជីតាជាបានស្បថដូរជីវិតជាមួយអ្នកតាម្ចាស់ដីនេះ។",
+          "tts": "កាលពីឆ្នាំមួយពាន់ប្រាំបួនរយដប់, ជីតាជាបានស្បថដូរជីវិតជាមួយអ្នកតាម្ចាស់ដីនេះ។"
         },
         {
-          "en": "Our lives and wealth, for a price: one of us from each generation.",
-          "km": "ដូរយកជីវិត និងទ្រព្យសម្បត្តិ… តែត្រូវសងវិញមួយជំនាន់ម្នាក់។",
-          "tts": "ដូរយកជីវិត និងទ្រព្យសម្បត្តិ តែត្រូវសងវិញមួយជំនាន់ម្នាក់។"
+          "en": "Food, land, and survival—for a terrible price: one life from each generation.",
+          "km": "ដូរយកដីស្រែ និងជីវិតរស់រាន… តែត្រូវសងវិញមួយជំនាន់ម្នាក់។",
+          "tts": "ដូរយកដីស្រែ, និងជីវិតរស់រាន... តែត្រូវសងវិញមួយជំនាន់ម្នាក់។"
         },
         {
-          "en": "Four lives. Three are paid: my grandfather, my father, my sister.",
-          "km": "បួននាក់។ បីនាក់សងរួចហើយ… ជីតាជា ប៉ាពូ និងប្អូនស្រីពូ។",
-          "tts": "បួននាក់។ បីនាក់សងរួចហើយ ជីតាជា ប៉ាពូ និងប្អូនស្រីពូ។"
+          "en": "Four lives in all. Three are already paid: my grandfather, my father, and my sister.",
+          "km": "សរុបបួនជីវិត។ បីនាក់សងរួចហើយ… ជីតាជា ប៉ាពូ ហើយនិងប្អូនស្រីពូ។",
+          "tts": "សរុបបួនជីវិត។ បីនាក់សងរួចហើយ... ជីតាជា, ប៉ាពូ, ហើយនិងប្អូនស្រីពូ។"
         }
       ]
     },
@@ -1354,26 +1472,29 @@
       "wave": "act2",
       "acoustic": "gramophone",
       "seed": 3194,
+      "cfg": 1.52,
+      "pause": 0.32,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "On the seventh night after my death, it will come to take what is owed.",
-          "km": "ដល់យប់ទីប្រាំពីរក្រោយពូស្លាប់ គាត់នឹងមកទារបំណុលចុងក្រោយ។",
-          "tts": "ដល់យប់ទីប្រាំពីរក្រោយពូស្លាប់ គាត់នឹងមកទារបំណុលចុងក្រោយ។"
+          "en": "On the seventh night after my death, it will come to take the last life owed.",
+          "km": "ដល់យប់ទីប្រាំពីរក្រោយពូស្លាប់ គាត់នឹងមកទារជីវិតចុងក្រោយ។",
+          "tts": "ដល់យប់ទីប្រាំពីរក្រោយពូស្លាប់, គាត់នឹងមកទារជីវិតចុងក្រោយ។"
         },
         {
-          "en": "Break the seals before then. There are five.",
-          "km": "ត្រូវបំបែកត្រាទាំងអស់មុនថ្ងៃហ្នឹងមកដល់។ មានត្រាប្រាំ។",
-          "tts": "ត្រូវបំបែកត្រាទាំងអស់មុនថ្ងៃហ្នឹងមកដល់។ មានត្រាប្រាំ។"
+          "en": "Break the seals before that night comes. There are five.",
+          "km": "ត្រូវបំបែកត្រាទាំងអស់មុនយប់ហ្នឹងមកដល់។ មានត្រាប្រាំ។",
+          "tts": "ត្រូវបំបែកត្រាទាំងអស់មុនយប់ហ្នឹងមកដល់។ មានត្រាប្រាំ។"
         },
         {
-          "en": "The first is in my chest. I hid its key in the water jars under the house.",
+          "en": "The first seal is locked in my chest. I hid its key in the water jars under the house.",
           "km": "ត្រាទីមួយនៅក្នុងហិបពូ។ កូនសោហិប ពូលាក់ក្នុងពាងទឹកក្រោមផ្ទះ។",
-          "tts": "ត្រាទីមួយនៅក្នុងហិបពូ។ កូនសោហិប ពូលាក់ក្នុងពាងទឹកក្រោមផ្ទះ។"
+          "tts": "ត្រាទីមួយនៅក្នុងហិបពូ។ កូនសោហិប, ពូលាក់ក្នុងពាងទឹកក្រោមផ្ទះ។"
         },
         {
-          "en": "My desk key is where the family watches.",
-          "km": "ឯកូនសោតុ នៅកន្លែងដូនតាចាំយាម។",
-          "tts": "ឯកូនសោតុ នៅកន្លែងដូនតាចាំយាម។"
+          "en": "And my desk key is where the family watches.",
+          "km": "ហើយកូនសោតុពូ នៅកន្លែងដូនតាចាំយាម។",
+          "tts": "ហើយកូនសោតុពូ, នៅកន្លែងដូនតាចាំយាម។"
         }
       ]
     },
@@ -1385,19 +1506,22 @@
       "wave": "act2",
       "acoustic": "gramophone",
       "seed": 3195,
+      "style": "sad, low and slow tone",
+      "cfg": 1.46,
+      "pause": 0.38,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "I tried to start. If you are hearing this, I failed.",
-          "km": "ពូប្រឹងចាប់ផ្ដើមហើយ… បើឮសំឡេងនេះ មានន័យថាពូធ្វើអត់ទាន់ទេ។",
-          "tts": "ពូប្រឹងចាប់ផ្ដើមហើយ បើឮសំឡេងនេះ មានន័យថាពូធ្វើអត់ទាន់ទេ។"
+          "en": "I tried to break it myself. If you are hearing this, I failed.",
+          "km": "ពូខំចាប់ផ្ដើមធ្វើមុនដែរ… តែបើក្មួយកំពុងឮសំឡេងនេះ មានន័យថាពូធ្វើអត់បានទេ។",
+          "tts": "ពូខំចាប់ផ្ដើមធ្វើមុនដែរ... តែបើក្មួយកំពុងឮសំឡេងនេះ, មានន័យថាពូធ្វើអត់បានទេ។"
         },
         {
-          "en": "Forgive me. Forgive me for all of it.",
-          "km": "សុំទោសផង… ពូសុំទោសគ្រប់យ៉ាង។",
-          "tts": "សុំទោសផង ពូសុំទោសគ្រប់យ៉ាង។"
+          "en": "Forgive me… forgive me for everything.",
+          "km": "ពូសុំទោសផង… សុំទោសសម្រាប់គ្រប់យ៉ាង។",
+          "tts": "ពូសុំទោសផង... សុំទោសសម្រាប់គ្រប់យ៉ាង។"
         }
-      ],
-      "style": "sad, low and slow tone"
+      ]
     },
     {
       "id": "E1-A2-05-VUTHY",
@@ -1407,25 +1531,26 @@
       "wave": "act2",
       "acoustic": "close",
       "seed": 3401,
+      "cfg": 1.48,
+      "pause": 0.36,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "One life left… and there’s only Vuthy and me.",
-          "km": "សល់ជីវិតតែមួយទៀត… ហើយក្នុងជំនាន់យើងសល់តែបងវុទ្ធី និងខ្ញុំ។",
-          "tts": "សល់ជីវិតតែមួយទៀត ហើយក្នុងជំនាន់យើងសល់តែបងវុទ្ធី និងខ្ញុំ។"
+          "en": "Only one life left… and in our generation, there's just Vuthy and me.",
+          "km": "នៅសល់តែមួយជីវិតទៀត… ហើយក្នុងជំនាន់យើង មានតែបងវុទ្ធីហើយនិងខ្ញុំ។",
+          "tts": "នៅសល់តែមួយជីវិតទៀត... ហើយក្នុងជំនាន់យើង, មានតែបងវុទ្ធីហើយនិងខ្ញុំ។"
         },
         {
-          "en": "It’s coming for Vuthy.",
-          "km": "វាចង់បានបងវុទ្ធី។",
-          "tts": "វាចង់បានបងវុទ្ធី។"
+          "en": "It's coming for Vuthy.",
+          "km": "វាចង់មកយកបងវុទ្ធីហើយ។",
+          "tts": "វាចង់មកយកបងវុទ្ធីហើយ។"
         },
         {
-          "en": "Uncle Sok died trying to save his son.",
-          "km": "ពូសុខស្លាប់ដោយសារខំសង្គ្រោះកូនគាត់។",
-          "tts": "ពូសុខស្លាប់ដោយសារខំសង្គ្រោះកូនគាត់។"
+          "en": "Uncle Sok died trying to save his own son.",
+          "km": "ពូសុខស្លាប់ ក៏ព្រោះតែគាត់ខំជួយកូនគាត់ដែរ។",
+          "tts": "ពូសុខស្លាប់, ក៏ព្រោះតែគាត់ខំជួយកូនគាត់ដែរ។"
         }
-      ],
-      "cfg": 2.1,
-      "pause": 0.3
+      ]
     },
     {
       "id": "E1-A2-06-HIDE",
@@ -1435,15 +1560,15 @@
       "wave": "act2",
       "acoustic": "close",
       "seed": 3196,
+      "cfg": 1.58,
+      "pause": 0.18,
       "segments": [
         {
-          "en": "Footsteps outside—hide in a wardrobe!",
-          "km": "សំឡេងជើងក្រៅទ្វារ! ពួនក្នុងទូភ្លាម!",
-          "tts": "សំឡេងជើងក្រៅទ្វារ! ពួនក្នុងទូភ្លាម!"
+          "en": "Footsteps right outside—hide in the wardrobe!",
+          "km": "សំឡេងជើងនៅមុខទ្វារ! ពួនក្នុងទូខោអាវភ្លាម!",
+          "tts": "សំឡេងជើងនៅមុខទ្វារ! ពួនក្នុងទូខោអាវភ្លាម!"
         }
-      ],
-      "cfg": 2.22,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-G08-WHY-KILL",
@@ -1453,16 +1578,22 @@
       "wave": "act1",
       "acoustic": "supernatural",
       "seed": 3201,
+      "style": "haunting trembling ghostly whisper full of grief",
+      "cfg": 1.56,
+      "pause": 0.36,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Why did your family kill me — why…",
-          "km": "ហេតុអីគ្រួសារឯងសម្លាប់យើង — ហេតុអី…",
-          "tts": "ហេតុអីគ្រួសារឯងសម្លាប់យើង? ហេតុអី?"
+          "en": "Why did your family kill me —",
+          "km": "ហេតុអីគ្រួសារឯងសម្លាប់យើង —",
+          "tts": "ហេតុអីគ្រួសារឯងសម្លាប់យើង?"
+        },
+        {
+          "en": "why…",
+          "km": "ហេតុអី…",
+          "tts": "ហេតុអី..."
         }
-      ],
-      "style": "haunting trembling ghostly whisper full of grief",
-      "cfg": 2.32,
-      "pause": 0.24
+      ]
     },
     {
       "id": "E1-G09-ROAD-BLACKOUT",
@@ -1472,21 +1603,22 @@
       "wave": "act1",
       "acoustic": "whisper",
       "seed": 3205,
+      "style": "soft gentle eerie whisper",
+      "cfg": 1.48,
+      "pause": 0.52,
+      "preferSlow": true,
       "segments": [
         {
           "en": "Sora…",
           "km": "សូរ៉ា…",
-          "tts": "សូរ៉ា"
+          "tts": "សូរ៉ា..."
         },
         {
-          "en": "you came home.",
-          "km": "មកផ្ទះវិញហើយ។",
-          "tts": "មកផ្ទះវិញហើយ។"
+          "en": "you came home…",
+          "km": "មកផ្ទះវិញហើយ…",
+          "tts": "មកផ្ទះវិញហើយ..."
         }
-      ],
-      "style": "soft gentle warm whisper",
-      "cfg": 2.1,
-      "pause": 0.5
+      ]
     },
     {
       "id": "E1-G09-ROAD-SORA",
@@ -1496,16 +1628,17 @@
       "wave": "act1",
       "acoustic": "outdoor",
       "seed": 3206,
+      "style": "soft and gentle tone",
+      "cfg": 1.48,
+      "pause": 0.24,
+      "preferSlow": true,
       "segments": [
         {
           "en": "…Mom?",
           "km": "…ម៉ាក់?",
           "tts": "ម៉ាក់?"
         }
-      ],
-      "cfg": 2.1,
-      "pause": 0.16,
-      "style": "soft and gentle tone"
+      ]
     },
     {
       "id": "E1-A2-06-SAFE",
@@ -1515,16 +1648,22 @@
       "wave": "act2",
       "acoustic": "close",
       "seed": 3198,
+      "style": "soft and gentle tone",
+      "cfg": 1.48,
+      "pause": 0.3,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "She's gone… I can breathe again.",
-          "km": "នាងទៅបាត់ហើយ… ដកដង្ហើមបានវិញហើយ។",
-          "tts": "នាងទៅបាត់ហើយ ដកដង្ហើមបានវិញហើយ។"
+          "en": "She's gone…",
+          "km": "នាងទៅបាត់ហើយ…",
+          "tts": "នាងទៅបាត់ហើយ..."
+        },
+        {
+          "en": "I can breathe again.",
+          "km": "ទើបដកដង្ហើមចេញវិញ។",
+          "tts": "ទើបដកដង្ហើមចេញវិញ។"
         }
-      ],
-      "style": "soft and gentle tone",
-      "cfg": 2.14,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-A2-07-PLAN",
@@ -1534,15 +1673,21 @@
       "wave": "act2",
       "acoustic": "close",
       "seed": 3199,
+      "cfg": 1.5,
+      "pause": 0.28,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Before three… I can still save Vuthy.",
-          "km": "មុនម៉ោងបី… ខ្ញុំនៅអាចសង្គ្រោះបងវុទ្ធីបាន។",
-          "tts": "មុនម៉ោងបី ខ្ញុំនៅអាចសង្គ្រោះបងវុទ្ធីបាន។"
+          "en": "Before three o'clock…",
+          "km": "មុនម៉ោងបី…",
+          "tts": "មុនម៉ោងបី..."
+        },
+        {
+          "en": "I can still save Vuthy.",
+          "km": "ខ្ញុំនៅជួយបងវុទ្ធីទាន់។",
+          "tts": "ខ្ញុំនៅជួយបងវុទ្ធីទាន់។"
         }
-      ],
-      "cfg": 2.14,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-A2-08-ASH",
@@ -1552,20 +1697,20 @@
       "wave": "act2",
       "acoustic": "close",
       "seed": 3200,
+      "cfg": 1.55,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "All the ash fell at once…",
-          "km": "ផេះធូបជ្រុះព្រមគ្នាទាំងអស់…",
-          "tts": "ផេះធូបជ្រុះព្រមគ្នាទាំងអស់"
+          "en": "All the incense ash just fell at once…",
+          "km": "ផេះធូបជ្រុះចុះព្រមគ្នាទាំងអស់…",
+          "tts": "ផេះធូបជ្រុះចុះព្រមគ្នាទាំងអស់..."
         },
         {
-          "en": "Did the portrait just move?!",
-          "km": "រូបថតសពមិញដូចងាកមែន?!",
-          "tts": "រូបថតសពមិញដូចងាកមែន?!"
+          "en": "Did his portrait just move?!",
+          "km": "រូបថតពូសុខមិញ ដូចកម្រើកមែន?!",
+          "tts": "រូបថតពូសុខមិញ, ដូចកម្រើកមែន?!"
         }
-      ],
-      "cfg": 2.2,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-A2-09-1",
@@ -1575,16 +1720,17 @@
       "wave": "act2",
       "acoustic": "close",
       "seed": 3201,
+      "style": "whispering quietly",
+      "cfg": 1.48,
+      "pause": 0.26,
+      "preferSlow": true,
       "segments": [
         {
           "en": "No… no, no, no…",
           "km": "អត់ទេ… អត់ទេ អត់ទេ…",
-          "tts": "អត់ទេ អត់ទេ អត់ទេ"
+          "tts": "អត់ទេ... អត់ទេ, អត់ទេ..."
         }
-      ],
-      "style": "whispering quietly",
-      "cfg": 2.16,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-A3-01-1",
@@ -1594,15 +1740,15 @@
       "wave": "act2",
       "acoustic": "close",
       "seed": 3202,
+      "cfg": 1.58,
+      "pause": 0.2,
       "segments": [
         {
-          "en": "Oh no—the thread snapped!",
-          "km": "អូយ! អំបោះដាច់ហើយ!",
-          "tts": "អូយ! អំបោះដាច់ហើយ!"
+          "en": "Oh no—the white thread snapped!",
+          "km": "អូយ! អំបោះសដាច់បាត់ហើយ!",
+          "tts": "អូយ! អំបោះសដាច់បាត់ហើយ!"
         }
-      ],
-      "cfg": 2.25,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-A3-03-1",
@@ -1612,16 +1758,22 @@
       "wave": "act3",
       "acoustic": "close",
       "seed": 3210,
+      "style": "soft and gentle tone",
+      "cfg": 1.5,
+      "pause": 0.28,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Something's dragging through the mud… keep the lamp off and stay quiet.",
-          "km": "មានអីអូសក្នុងភក់… ពន្លត់ចង្កៀង ហើយដើរឱ្យស្ងាត់។",
-          "tts": "មានអីអូសក្នុងភក់ ពន្លត់ចង្កៀង ហើយដើរឱ្យស្ងាត់។"
+          "en": "Something's dragging through the mud…",
+          "km": "មានអីអូសតាមភក់…",
+          "tts": "មានអីអូសតាមភក់..."
+        },
+        {
+          "en": "Keep the lamp off and stay quiet.",
+          "km": "ពន្លត់ចង្កៀង ហើយដើរឱ្យស្ងាត់។",
+          "tts": "ពន្លត់ចង្កៀង, ហើយដើរឱ្យស្ងាត់។"
         }
-      ],
-      "style": "soft and gentle tone",
-      "cfg": 2.2,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-A3-04-1",
@@ -1631,15 +1783,20 @@
       "wave": "act3",
       "acoustic": "close",
       "seed": 3211,
+      "cfg": 1.5,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "It fits… the key is whole again.",
-          "km": "ត្រូវគ្នាហើយ… កូនសោពេញលេញវិញហើយ។",
-          "tts": "ត្រូវគ្នាហើយ កូនសោពេញលេញវិញហើយ។"
+          "en": "They fit together…",
+          "km": "ផ្គុំត្រូវគ្នាហើយ…",
+          "tts": "ផ្គុំត្រូវគ្នាហើយ..."
+        },
+        {
+          "en": "The key is whole again.",
+          "km": "កូនសោពេញវិញហើយ។",
+          "tts": "កូនសោពេញវិញហើយ។"
         }
-      ],
-      "cfg": 2.16,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-A3-05-1",
@@ -1649,20 +1806,21 @@
       "wave": "act3",
       "acoustic": "close",
       "seed": 3212,
+      "cfg": 1.48,
+      "pause": 0.3,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Grandfather's bronze token…",
-          "km": "បន្តោងលង្ហិនលោកតា…",
-          "tts": "បន្តោងលង្ហិនលោកតា"
+          "en": "Great-grandfather's bronze token…",
+          "km": "បន្ទះសំរិទ្ធរបស់តាទួត…",
+          "tts": "បន្ទះសំរិទ្ធរបស់តាទួត..."
         },
         {
           "en": "This is the first seal.",
-          "km": "នេះហើយត្រាទីមួយ។",
-          "tts": "នេះហើយត្រាទីមួយ។"
+          "km": "នេះហើយជាត្រាទីមួយ។",
+          "tts": "នេះហើយជាត្រាទីមួយ។"
         }
-      ],
-      "cfg": 2.12,
-      "pause": 0.16
+      ]
     },
     {
       "id": "E1-A3-06-1",
@@ -1672,15 +1830,21 @@
       "wave": "act3",
       "acoustic": "close",
       "seed": 3213,
+      "cfg": 1.5,
+      "pause": 0.3,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "One match… and whatever happens, don't turn around.",
-          "km": "ឈើគូសតែមួយ… ហើយទោះមានរឿងអី ក៏កុំងាកក្រោយ។",
-          "tts": "ឈើគូសតែមួយ ហើយទោះមានរឿងអី ក៏កុំងាកក្រោយ។"
+          "en": "One blessed match…",
+          "km": "ឈើគូសសូត្រប្រោះមួយដើម…",
+          "tts": "ឈើគូសសូត្រប្រោះមួយដើម..."
+        },
+        {
+          "en": "and whatever happens, don't turn around.",
+          "km": "ហើយទោះមានរឿងអីក៏ដោយ កុំងាកក្រោយឱ្យសោះ។",
+          "tts": "ហើយទោះមានរឿងអីក៏ដោយ, កុំងាកក្រោយឱ្យសោះ។"
         }
-      ],
-      "cfg": 2.16,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-A3-06-2",
@@ -1690,15 +1854,15 @@
       "wave": "act3",
       "acoustic": "close",
       "seed": 3214,
+      "cfg": 1.52,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "Wait… I closed this earlier, didn't I?",
-          "km": "អេ… មិញខ្ញុំបិទហើយតើ មែនទេ?",
-          "tts": "អេ មិញខ្ញុំបិទហើយតើ មែនទេ?"
+          "en": "Wait… I closed this coffin earlier, didn't I?",
+          "km": "អេ… មិញខ្ញុំបិទគម្របមឈូសហើយតើ មែនទេ?",
+          "tts": "អេ... មិញខ្ញុំបិទគម្របមឈូសហើយតើ, មែនទេ?"
         }
-      ],
-      "cfg": 2.16,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-A3-ESC-0",
@@ -1708,15 +1872,22 @@
       "wave": "act3",
       "acoustic": "supernatural",
       "seed": 3215,
+      "style": "terrifying enraged ghostly scream",
+      "cfg": 1.62,
+      "pause": 0.28,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "WHY DID YOU KILL ME?! SAY MY NAME!!",
-          "km": "ហេតុអ្វីពួកឯងសម្លាប់ខ្ញុំ?! ហៅឈ្មោះខ្ញុំមក!!",
-          "tts": "ហេតុអ្វីពួកឯងសម្លាប់ខ្ញុំ?! ហៅឈ្មោះខ្ញុំមក!!",
-          "at": 0
+          "en": "WHY DID YOU KILL ME?!",
+          "km": "ហេតុអីពួកឯងសម្លាប់ខ្ញុំ?!",
+          "tts": "ហេតុអីពួកឯងសម្លាប់ខ្ញុំ?!"
+        },
+        {
+          "en": "SAY MY NAME!!",
+          "km": "ហៅឈ្មោះខ្ញុំមក!!",
+          "tts": "ហៅឈ្មោះខ្ញុំមក!!"
         }
-      ],
-      "premastered": true
+      ]
     },
     {
       "id": "E1-A3-ESC-1",
@@ -1726,15 +1897,15 @@
       "wave": "act3",
       "acoustic": "close",
       "seed": 3216,
+      "cfg": 1.58,
+      "pause": 0.18,
       "segments": [
         {
           "en": "Run—down to the altar!",
-          "km": "រត់ចុះទៅអាសនៈភ្លាម!",
-          "tts": "រត់ចុះទៅអាសនៈភ្លាម!"
+          "km": "រត់ចុះទៅអាសនៈក្រោមផ្ទះភ្លាម!",
+          "tts": "រត់ចុះទៅអាសនៈក្រោមផ្ទះភ្លាម!"
         }
-      ],
-      "cfg": 2.24,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-A3-ESC-1-NAME",
@@ -1744,20 +1915,20 @@
       "wave": "act3",
       "acoustic": "close",
       "seed": 3217,
+      "cfg": 1.58,
+      "pause": 0.18,
       "segments": [
         {
           "en": "Chan—",
-          "km": "ចាន់—",
-          "tts": "ចាន់"
+          "km": "បងចាន់—",
+          "tts": "បងចាន់!"
         },
         {
           "en": "Run—down to the altar!",
-          "km": "រត់ចុះទៅអាសនៈភ្លាម!",
-          "tts": "រត់ចុះទៅអាសនៈភ្លាម!"
+          "km": "រត់ចុះទៅអាសនៈក្រោមផ្ទះភ្លាម!",
+          "tts": "រត់ចុះទៅអាសនៈក្រោមផ្ទះភ្លាម!"
         }
-      ],
-      "cfg": 2.24,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-A3-ESC-2",
@@ -1767,15 +1938,20 @@
       "wave": "act3",
       "acoustic": "close",
       "seed": 3217,
+      "cfg": 1.56,
+      "pause": 0.22,
       "segments": [
         {
-          "en": "She's afraid of him… the burner, now!",
-          "km": "នាងខ្លាចគាត់… ជើងធូប ឥឡូវនេះ!",
-          "tts": "នាងខ្លាចគាត់ ជើងធូប ឥឡូវនេះ!"
+          "en": "She's afraid of him…",
+          "km": "នាងខ្លាចគាត់តើ…",
+          "tts": "នាងខ្លាចគាត់តើ..."
+        },
+        {
+          "en": "Quick—the burner, now!",
+          "km": "ប្រញាប់ទៅជើងធូបឥឡូវនេះ!",
+          "tts": "ប្រញាប់ទៅជើងធូបឥឡូវនេះ!"
         }
-      ],
-      "cfg": 2.22,
-      "pause": 0.12
+      ]
     },
     {
       "id": "E1-A3-ESC-3",
@@ -1785,15 +1961,20 @@
       "wave": "act3",
       "acoustic": "close",
       "seed": 3218,
+      "cfg": 1.56,
+      "pause": 0.22,
       "segments": [
         {
-          "en": "Still got the token… run straight for the front stairs!",
-          "km": "បន្តោងនៅក្នុងដៃនៅឡើយ… រត់ត្រង់ទៅជណ្ដើរមុខតែម្ដង!",
-          "tts": "បន្តោងនៅក្នុងដៃនៅឡើយ រត់ត្រង់ទៅជណ្ដើរមុខតែម្ដង!"
+          "en": "I still have the bronze token…",
+          "km": "បន្ទះសំរិទ្ធនៅជាប់ដៃខ្ញុំហើយ…",
+          "tts": "បន្ទះសំរិទ្ធនៅជាប់ដៃខ្ញុំហើយ..."
+        },
+        {
+          "en": "Run straight for the front stairs!",
+          "km": "រត់ត្រង់ទៅជណ្ដើរមុខតែម្ដង!",
+          "tts": "រត់ត្រង់ទៅជណ្ដើរមុខតែម្ដង!"
         }
-      ],
-      "cfg": 2.2,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-A3-07-1",
@@ -1803,21 +1984,22 @@
       "wave": "act3",
       "acoustic": "close",
       "seed": 3219,
+      "style": "soft and gentle tone",
+      "cfg": 1.46,
+      "pause": 0.36,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "I give it back…",
+          "en": "I'm giving it back…",
           "km": "ខ្ញុំសងវិញហើយ…",
-          "tts": "ខ្ញុំសងវិញហើយ"
+          "tts": "ខ្ញុំសងវិញហើយ..."
         },
         {
-          "en": "Everything our family took, I return it all.",
-          "km": "អ្វីដែលគ្រួសារយើងយក ខ្ញុំសងវិញទាំងអស់។",
-          "tts": "អ្វីដែលគ្រួសារយើងយក ខ្ញុំសងវិញទាំងអស់។"
+          "en": "Everything our family took, I'm giving it all back.",
+          "km": "អ្វីដែលគ្រួសារយើងធ្លាប់យក ខ្ញុំសងវិញទាំងអស់។",
+          "tts": "អ្វីដែលគ្រួសារយើងធ្លាប់យក, ខ្ញុំសងវិញទាំងអស់។"
         }
-      ],
-      "style": "soft and gentle tone",
-      "cfg": 2.12,
-      "pause": 0.18
+      ]
     },
     {
       "id": "E1-A3-08-BROKEN",
@@ -1827,21 +2009,22 @@
       "wave": "act3",
       "acoustic": "close",
       "seed": 3221,
+      "style": "soft and gentle tone",
+      "cfg": 1.48,
+      "pause": 0.34,
+      "preferSlow": true,
       "segments": [
         {
           "en": "It cracked… the first seal is broken.",
-          "km": "វាប្រេះហើយ… ត្រាទីមួយបែកហើយ។",
-          "tts": "វាប្រេះហើយ ត្រាទីមួយបែកហើយ។"
+          "km": "វាប្រេះបែកហើយ… ត្រាទីមួយបែកហើយ។",
+          "tts": "វាប្រេះបែកហើយ... ត្រាទីមួយបែកហើយ។"
         },
         {
           "en": "You’re safe tonight, Vuthy.",
           "km": "បងវុទ្ធីផុតគ្រោះយប់នេះហើយ។",
           "tts": "បងវុទ្ធីផុតគ្រោះយប់នេះហើយ។"
         }
-      ],
-      "style": "soft and gentle tone",
-      "cfg": 2.12,
-      "pause": 0.18
+      ]
     },
     {
       "id": "E1-R01-WAIT",
@@ -1851,16 +2034,22 @@
       "wave": "dawn",
       "acoustic": "outdoor",
       "seed": 3230,
+      "style": "soft and gentle tone",
+      "cfg": 1.48,
+      "pause": 0.32,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Still no sign of Vuthy… I don't think he's coming.",
-          "km": "ចាំឡើងយូរហើយ អត់ឃើញបងវុទ្ធីមកសោះ… ប្រហែលបងអត់មកទេដឹង។",
-          "tts": "ចាំឡើងយូរហើយ អត់ឃើញបងវុទ្ធីមកសោះ ប្រហែលបងអត់មកទេដឹង។"
+          "en": "Still no sign of Vuthy…",
+          "km": "ចាំឡើងយូរហើយ អត់ឃើញបងវុទ្ធីមកសោះ…",
+          "tts": "ចាំឡើងយូរហើយ, អត់ឃើញបងវុទ្ធីមកសោះ..."
+        },
+        {
+          "en": "I don't think he's coming.",
+          "km": "ប្រហែលបងអត់មកទេដឹង។",
+          "tts": "ប្រហែលបងអត់មកទេដឹង។"
         }
-      ],
-      "style": "soft and gentle tone",
-      "cfg": 2.08,
-      "pause": 0.16
+      ]
     },
     {
       "id": "E1-R03-1",
@@ -1870,16 +2059,17 @@
       "wave": "dawn",
       "acoustic": "close",
       "seed": 3238,
+      "style": "whispering quietly",
+      "cfg": 1.46,
+      "pause": 0.3,
+      "preferSlow": true,
       "segments": [
         {
           "en": "…Me.",
-          "km": "…ខ្ញុំ…",
-          "tts": "ខ្ញុំ"
+          "km": "…ជាខ្ញុំ…",
+          "tts": "ជាខ្ញុំ..."
         }
-      ],
-      "style": "whispering quietly",
-      "cfg": 2.1,
-      "pause": 0.16
+      ]
     },
     {
       "id": "E1-R03-CALL",
@@ -1889,26 +2079,27 @@
       "wave": "dawn",
       "acoustic": "phone",
       "seed": 3403,
+      "style": "sad, low and slow tone",
+      "cfg": 1.46,
+      "pause": 0.38,
+      "preferSlow": true,
       "segments": [
         {
           "en": "Sora… Grandma told me everything.",
           "km": "សូរ៉ា… យាយប្រាប់បងអស់ហើយ។",
-          "tts": "សូរ៉ា យាយប្រាប់បងអស់ហើយ។"
+          "tts": "សូរ៉ា... យាយប្រាប់បងអស់ហើយ។"
         },
         {
           "en": "I can't come.",
-          "km": "បងទៅមិនបានទេ។",
-          "tts": "បងទៅមិនបានទេ។"
+          "km": "បងទៅរកអូនអត់បានទេ។",
+          "tts": "បងទៅរកអូនអត់បានទេ។"
         },
         {
-          "en": "I'm sorry, Sora… I'm sorry.",
-          "km": "បងសុំទោស សូរ៉ា… បងសុំទោស។",
-          "tts": "បងសុំទោសសូរ៉ា បងសុំទោស។"
+          "en": "I'm sorry, Sora… I'm so sorry.",
+          "km": "បងសុំទោស សូរ៉ា… បងសុំទោសអូនណាស់។",
+          "tts": "បងសុំទោស, សូរ៉ា... បងសុំទោសអូនណាស់។"
         }
-      ],
-      "cfg": 2.1,
-      "pause": 0.3,
-      "style": "sad, low and slow tone"
+      ]
     },
     {
       "id": "E1-R03-KNEW",
@@ -1918,21 +2109,22 @@
       "wave": "dawn",
       "acoustic": "close",
       "seed": 3404,
+      "style": "soft and gentle tone",
+      "cfg": 1.48,
+      "pause": 0.36,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Vuthy?… I never even told him about the note.",
-          "km": "បងវុទ្ធី?… ខ្ញុំមិនទាន់ប្រាប់គាត់ពីក្រដាសនេះផង។",
-          "tts": "បងវុទ្ធី? ខ្ញុំមិនទាន់ប្រាប់គាត់ពីក្រដាសនេះផង។"
+          "en": "Vuthy?… I didn't even tell him about the note.",
+          "km": "បងវុទ្ធី?… ខ្ញុំមិនទាន់ទាំងប្រាប់បងពីក្រដាសនេះផង។",
+          "tts": "បងវុទ្ធី?... ខ្ញុំមិនទាន់ទាំងប្រាប់បងពីក្រដាសនេះផង។"
         },
         {
           "en": "Grandma knew all along… and she still left me here alone.",
-          "km": "យាយដឹងតាំងពីដើម… តែយាយនៅទុកខ្ញុំឱ្យនៅទីនេះម្នាក់ឯង។",
-          "tts": "យាយដឹងតាំងពីដើម តែយាយនៅទុកខ្ញុំឱ្យនៅទីនេះម្នាក់ឯង។"
+          "km": "យាយដឹងរឿងនេះតាំងពីដើម… តែយាយនៅទុកខ្ញុំចោលនៅទីនេះម្នាក់ឯង។",
+          "tts": "យាយដឹងរឿងនេះតាំងពីដើម... តែយាយនៅទុកខ្ញុំចោលនៅទីនេះម្នាក់ឯង។"
         }
-      ],
-      "cfg": 2.1,
-      "pause": 0.3,
-      "style": "soft and gentle tone"
+      ]
     },
     {
       "id": "E1-R03-PLACE",
@@ -1942,16 +2134,17 @@
       "wave": "dawn",
       "acoustic": "close",
       "seed": 3405,
+      "style": "soft and gentle tone",
+      "cfg": 1.46,
+      "pause": 0.36,
+      "preferSlow": true,
       "segments": [
         {
           "en": "They put me in someone else's place.",
-          "km": "គេដាក់ខ្ញុំជំនួសកន្លែងអ្នកផ្សេង។",
-          "tts": "គេដាក់ខ្ញុំជំនួសកន្លែងអ្នកផ្សេង។"
+          "km": "ពួកគាត់ដាក់ខ្ញុំជំនួសកន្លែងអ្នកផ្សេង។",
+          "tts": "ពួកគាត់ដាក់ខ្ញុំជំនួសកន្លែងអ្នកផ្សេង។"
         }
-      ],
-      "cfg": 2.1,
-      "pause": 0.3,
-      "style": "soft and gentle tone"
+      ]
     },
     {
       "id": "E1-R03-LIKE-HER",
@@ -1961,16 +2154,17 @@
       "wave": "dawn",
       "acoustic": "close",
       "seed": 3406,
+      "style": "soft and gentle tone",
+      "cfg": 1.46,
+      "pause": 0.34,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Like Chanthou.",
-          "km": "ដូចបងចាន់ធូដែរ។",
-          "tts": "ដូចបងចាន់ធូដែរ។"
+          "en": "Just like Chanthou.",
+          "km": "ដូចបងចាន់ធូអ៊ីចឹង។",
+          "tts": "ដូចបងចាន់ធូអ៊ីចឹង។"
         }
-      ],
-      "cfg": 2.1,
-      "pause": 0.3,
-      "style": "soft and gentle tone"
+      ]
     },
     {
       "id": "E1-R04-MAP",
@@ -1980,21 +2174,22 @@
       "wave": "dawn",
       "acoustic": "close",
       "seed": 3239,
+      "style": "soft and gentle tone",
+      "cfg": 1.48,
+      "pause": 0.34,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Four nights left… and the next seal is at the pagoda.",
+          "en": "Four nights left… and the next seal is at the village pagoda.",
           "km": "នៅសល់តែបួនយប់ទៀត… ហើយត្រាបន្ទាប់នៅវត្តភូមិ។",
-          "tts": "នៅសល់តែបួនយប់ទៀត ហើយត្រាបន្ទាប់នៅវត្តភូមិ។"
+          "tts": "នៅសល់តែបួនយប់ទៀត... ហើយត្រាបន្ទាប់នៅវត្តភូមិ។"
         },
         {
-          "en": "If nobody’s coming for me, I’ll finish this myself.",
-          "km": "បើគ្មានអ្នកណាជួយ ខ្ញុំនឹងបញ្ចប់រឿងនេះដោយខ្លួនឯង។",
-          "tts": "បើគ្មានអ្នកណាជួយ ខ្ញុំនឹងបញ្ចប់រឿងនេះដោយខ្លួនឯង។"
+          "en": "If nobody's coming for me, I'll finish this myself.",
+          "km": "បើអត់មានអ្នកណាមកជួយទេ ខ្ញុំនឹងបញ្ចប់រឿងនេះដោយខ្លួនឯង។",
+          "tts": "បើអត់មានអ្នកណាមកជួយទេ, ខ្ញុំនឹងបញ្ចប់រឿងនេះដោយខ្លួនឯង។"
         }
-      ],
-      "style": "soft and gentle tone",
-      "cfg": 2.1,
-      "pause": 0.16
+      ]
     },
     {
       "id": "E1-CH-TAILOR",
@@ -2004,20 +2199,21 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3301,
+      "cfg": 1.5,
+      "pause": 0.3,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Mom's dress… made smaller, in a rush.",
-          "km": "រ៉ូបរបស់ម៉ាក់… គេកែឱ្យតូចទាំងប្រញាប់។",
-          "tts": "រ៉ូបរបស់ម៉ាក់ គេកែឱ្យតូចទាំងប្រញាប់។"
+          "en": "Mom's dress… Grandma paid to have it made smaller in a rush.",
+          "km": "រ៉ូបរបស់ម៉ាក់… យាយប្រញាប់យកមកកែឱ្យតូច។",
+          "tts": "រ៉ូបរបស់ម៉ាក់... យាយប្រញាប់យកមកកែឱ្យតូច។"
         },
         {
           "en": "Why? Who was it for?",
-          "km": "ហេតុអី? ឱ្យអ្នកណាស្លៀក?",
-          "tts": "ហេតុអី? ឱ្យអ្នកណាស្លៀក?"
+          "km": "ហេតុអី? កែឱ្យអ្នកណាស្លៀក?",
+          "tts": "ហេតុអី? កែឱ្យអ្នកណាស្លៀក?"
         }
-      ],
-      "cfg": 2.12,
-      "pause": 0.18
+      ]
     },
     {
       "id": "E1-CH-WELL-WHISPER",
@@ -2027,21 +2223,22 @@
       "wave": "act1",
       "acoustic": "whisper",
       "seed": 3302,
+      "style": "soft sad ghostly whisper",
+      "cfg": 1.48,
+      "pause": 0.44,
+      "preferSlow": true,
       "segments": [
         {
           "en": "It’s so dark down here…",
           "km": "ខាងក្រោមនេះងងឹតណាស់…",
-          "tts": "ខាងក្រោមនេះងងឹតណាស់"
+          "tts": "ខាងក្រោមនេះងងឹតណាស់..."
         },
         {
           "en": "so cold…",
           "km": "ត្រជាក់ណាស់…",
-          "tts": "ត្រជាក់ណាស់"
+          "tts": "ត្រជាក់ណាស់..."
         }
-      ],
-      "style": "soft sad ghostly whisper",
-      "cfg": 2.18,
-      "pause": 0.18
+      ]
     },
     {
       "id": "E1-CH-WELL-EARLY",
@@ -2051,21 +2248,22 @@
       "wave": "act1",
       "acoustic": "outdoor",
       "seed": 3303,
+      "style": "soft and gentle tone",
+      "cfg": 1.48,
+      "pause": 0.32,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Someone lit one stick here once…",
-          "km": "ធ្លាប់មានគេអុជធូបតែមួយដើមនៅទីនេះ…",
-          "tts": "ធ្លាប់មានគេអុជធូបតែមួយដើមនៅទីនេះ"
+          "en": "Someone lit a single incense stick here…",
+          "km": "ធ្លាប់មានគេមកអុជធូបតែមួយសរសៃនៅទីនេះ…",
+          "tts": "ធ្លាប់មានគេមកអុជធូបតែមួយសរសៃនៅទីនេះ..."
         },
         {
-          "en": "For who?",
-          "km": "សម្រាប់អ្នកណា?",
-          "tts": "សម្រាប់អ្នកណា?"
+          "en": "Who was it for?",
+          "km": "អុជឱ្យអ្នកណា?",
+          "tts": "អុជឱ្យអ្នកណា?"
         }
-      ],
-      "style": "soft and gentle tone",
-      "cfg": 2.12,
-      "pause": 0.18
+      ]
     },
     {
       "id": "E1-CH-WELL-WAIT",
@@ -2075,16 +2273,22 @@
       "wave": "act1",
       "acoustic": "outdoor",
       "seed": 3304,
+      "style": "soft and gentle tone",
+      "cfg": 1.48,
+      "pause": 0.3,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Not yet… I'll come back for you before dawn.",
-          "km": "មិនទាន់ទេ… ខ្ញុំនឹងត្រឡប់មករកបងវិញមុនព្រលឹម។",
-          "tts": "មិនទាន់ទេ ខ្ញុំនឹងត្រឡប់មករកបងវិញមុនព្រលឹម។"
+          "en": "Not yet…",
+          "km": "មិនទាន់ទេ…",
+          "tts": "មិនទាន់ទេ..."
+        },
+        {
+          "en": "I'll come back for you before dawn.",
+          "km": "អូននឹងត្រឡប់មករកបងវិញមុនព្រលឹមណា។",
+          "tts": "អូននឹងត្រឡប់មករកបងវិញមុនព្រលឹមណា។"
         }
-      ],
-      "style": "soft and gentle tone",
-      "cfg": 2.12,
-      "pause": 0.18
+      ]
     },
     {
       "id": "E1-CH-FUNERAL-GHOST",
@@ -2092,18 +2296,24 @@
       "role": "presence",
       "speaker": "Presence",
       "wave": "act1",
-      "acoustic": "whisper",
+      "acoustic": "supernatural",
       "seed": 3305,
+      "style": "soft mournful ghostly whisper full of grief",
+      "cfg": 1.5,
+      "pause": 0.38,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Candles and prayers for him… what about me?",
-          "km": "គាត់មានទៀន មានធូប មានបុណ្យសព… ចុះខ្ញុំវិញ?",
-          "tts": "គាត់មានទៀន មានធូប មានបុណ្យសព ចុះខ្ញុំវិញ?"
+          "en": "Candles, incense, a proper funeral for him…",
+          "km": "គាត់មានទៀន មានធូប មានបុណ្យសពត្រឹមត្រូវ…",
+          "tts": "គាត់មានទៀន, មានធូប, មានបុណ្យសពត្រឹមត្រូវ..."
+        },
+        {
+          "en": "What about me?",
+          "km": "ចុះខ្ញុំវិញ?",
+          "tts": "ចុះខ្ញុំវិញ?"
         }
-      ],
-      "style": "soft mournful whisper full of grief",
-      "cfg": 2.2,
-      "pause": 0.18
+      ]
     },
     {
       "id": "E1-CH-FUNERAL-SORA",
@@ -2113,20 +2323,21 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3306,
+      "cfg": 1.5,
+      "pause": 0.32,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Uncle Sok wrote a funeral for her… and Grandma wouldn’t let him hold it.",
-          "km": "ពូសុខសរសេរពិធីបុណ្យសពឱ្យនាង… តែយាយហាមមិនឱ្យធ្វើ។",
-          "tts": "ពូសុខសរសេរពិធីបុណ្យសពឱ្យនាង តែយាយហាមមិនឱ្យធ្វើ។"
+          "en": "Uncle Sok wrote a funeral for her… and Grandma wouldn't let him hold it.",
+          "km": "ពូសុខសរសេរពិធីបុណ្យសពឱ្យនាង… តែយាយហាមអត់ឱ្យធ្វើ។",
+          "tts": "ពូសុខសរសេរពិធីបុណ្យសពឱ្យនាង... តែយាយហាមអត់ឱ្យធ្វើ។"
         },
         {
-          "en": "“Chan…” The rest is burnt away.",
-          "km": "«ចាន់…» ក្រៅពីនេះឆេះបាត់អស់ហើយ។",
-          "tts": "ចាន់ ក្រៅពីនេះឆេះបាត់អស់ហើយ។"
+          "en": "“Chan…” The rest of her name is burnt away.",
+          "km": "«ចាន់…» តួអក្សរដែលសល់ឆេះបាត់អស់ហើយ។",
+          "tts": "ចាន់... តួអក្សរដែលសល់ឆេះបាត់អស់ហើយ។"
         }
-      ],
-      "cfg": 2.12,
-      "pause": 0.18
+      ]
     },
     {
       "id": "E1-CH-YAYMEY",
@@ -2136,20 +2347,21 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3307,
+      "cfg": 1.48,
+      "pause": 0.34,
+      "preferSlow": true,
       "segments": [
         {
           "en": "Grandma sent her in Mom's place…",
-          "km": "យាយបញ្ជូនបងទៅជំនួសម៉ាក់…",
-          "tts": "យាយបញ្ជូនបងទៅជំនួសម៉ាក់"
+          "km": "យាយឱ្យបងទៅជំនួសម៉ាក់…",
+          "tts": "យាយឱ្យបងទៅជំនួសម៉ាក់..."
         },
         {
-          "en": "and told me she went home.",
-          "km": "ហើយប្រាប់ខ្ញុំថា បងទៅស្រុកវិញ។",
-          "tts": "ហើយប្រាប់ខ្ញុំថា បងទៅស្រុកវិញ។"
+          "en": "and lied to me that she went home.",
+          "km": "ហើយកុហកខ្ញុំថា បងទៅស្រុកវិញបាត់ហើយ។",
+          "tts": "ហើយកុហកខ្ញុំថា, បងទៅស្រុកវិញបាត់ហើយ។"
         }
-      ],
-      "cfg": 2.12,
-      "pause": 0.18
+      ]
     },
     {
       "id": "E1-CH-ONE-TWELVE",
@@ -2159,20 +2371,21 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3402,
+      "cfg": 1.5,
+      "pause": 0.34,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "One-twelve… That’s the exact time on Uncle Sok’s clock.",
+          "en": "One-twelve… that's the exact minute on Uncle Sok's clock.",
           "km": "ម៉ោងមួយដប់ពីរ… ត្រូវនឹងម៉ោងលើនាឡិកាពូសុខបេះបិទ។",
-          "tts": "ម៉ោងមួយដប់ពីរនាទី ត្រូវនឹងម៉ោងលើនាឡិកាពូសុខបេះបិទ។"
+          "tts": "ម៉ោងមួយដប់ពីរ... ត្រូវនឹងម៉ោងលើនាឡិកាពូសុខបេះបិទ។"
         },
         {
-          "en": "He knew. He always knew.",
+          "en": "He knew. Uncle Sok always knew.",
           "km": "គាត់ដឹង… ពូសុខដឹងតាំងពីដើមមក។",
-          "tts": "គាត់ដឹង ពូសុខដឹងតាំងពីដើមមក។"
+          "tts": "គាត់ដឹង... ពូសុខដឹងតាំងពីដើមមក។"
         }
-      ],
-      "cfg": 2.1,
-      "pause": 0.3
+      ]
     },
     {
       "id": "E1-CH-LOOM",
@@ -2182,20 +2395,21 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3308,
+      "cfg": 1.5,
+      "pause": 0.28,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Red threads tied across the stairs…",
-          "km": "អំបោះក្រហមចងខ្វាត់ជណ្ដើរ…",
-          "tts": "អំបោះក្រហមចងខ្វាត់ជណ្ដើរ"
+          "en": "Red threads tied right across the stairs…",
+          "km": "អំបោះក្រហមចងខ្វាត់ជណ្ដើរអស់…",
+          "tts": "អំបោះក្រហមចងខ្វាត់ជណ្ដើរអស់..."
         },
         {
           "en": "Someone sealed the attic shut.",
-          "km": "មាននរណាម្នាក់បិទពិដាននេះជិត។",
-          "tts": "មាននរណាម្នាក់បិទពិដាននេះជិត។"
+          "km": "មានគេចងបិទពិដាននេះជិតឈឹង។",
+          "tts": "មានគេចងបិទពិដាននេះជិតឈឹង។"
         }
-      ],
-      "cfg": 2.12,
-      "pause": 0.16
+      ]
     },
     {
       "id": "E1-CH-NAME-FOUND",
@@ -2205,20 +2419,21 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3309,
+      "cfg": 1.48,
+      "pause": 0.36,
+      "preferSlow": true,
       "segments": [
         {
           "en": "Chan… and …thou.",
-          "km": "«ចាន់…» និង «…ធូ»។",
-          "tts": "ចាន់ និង ធូ។"
+          "km": "«ចាន់…» ហើយនិង «…ធូ»។",
+          "tts": "ចាន់... ហើយនិង... ធូ។"
         },
         {
-          "en": "She used to comb my hair… I remember her.",
+          "en": "She used to comb my hair… I remember her now.",
           "km": "បងធ្លាប់សិតសក់ឱ្យខ្ញុំ… ខ្ញុំចាំបងហើយ។",
-          "tts": "បងធ្លាប់សិតសក់ឱ្យខ្ញុំ ខ្ញុំចាំបងហើយ។"
+          "tts": "បងធ្លាប់សិតសក់ឱ្យខ្ញុំ... ខ្ញុំចាំបងហើយ។"
         }
-      ],
-      "cfg": 2.12,
-      "pause": 0.2
+      ]
     },
     {
       "id": "E1-CH-PREDAWN-CALL",
@@ -2226,18 +2441,24 @@
       "role": "presence",
       "speaker": "Presence",
       "wave": "dawn",
-      "acoustic": "whisper",
+      "acoustic": "supernatural",
       "seed": 3310,
+      "style": "soft sad ghostly whisper",
+      "cfg": 1.48,
+      "pause": 0.42,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Sora… do you still remember me?",
-          "km": "សូរ៉ា… អូននៅចាំបងទេ?",
-          "tts": "សូរ៉ា អូននៅចាំបងទេ?"
+          "en": "Sora…",
+          "km": "សូរ៉ា…",
+          "tts": "សូរ៉ា..."
+        },
+        {
+          "en": "do you still remember me?",
+          "km": "អូននៅចាំបងអត់?",
+          "tts": "អូននៅចាំបងអត់?"
         }
-      ],
-      "style": "soft sad gentle whisper",
-      "cfg": 2.14,
-      "pause": 0.18
+      ]
     },
     {
       "id": "E1-CH-PREDAWN-SORA",
@@ -2247,21 +2468,22 @@
       "wave": "dawn",
       "acoustic": "outdoor",
       "seed": 3311,
+      "style": "soft and gentle tone",
+      "cfg": 1.48,
+      "pause": 0.34,
+      "preferSlow": true,
       "segments": [
         {
           "en": "She's calling from the well…",
-          "km": "បងហៅពីអណ្ដូង…",
-          "tts": "បងហៅពីអណ្ដូង"
+          "km": "បងកំពុងហៅពីមាត់អណ្ដូង…",
+          "tts": "បងកំពុងហៅពីមាត់អណ្ដូង..."
         },
         {
-          "en": "She's waited twelve years.",
-          "km": "បងរង់ចាំដប់ពីរឆ្នាំហើយ។",
-          "tts": "បងរង់ចាំដប់ពីរឆ្នាំហើយ។"
+          "en": "She's waited twelve long years.",
+          "km": "បងចាំមកដប់ពីរឆ្នាំហើយ។",
+          "tts": "បងចាំមកដប់ពីរឆ្នាំហើយ។"
         }
-      ],
-      "style": "soft and gentle tone",
-      "cfg": 2.1,
-      "pause": 0.18
+      ]
     },
     {
       "id": "E1-CH-WELL-WRONG-KANHA",
@@ -2269,23 +2491,24 @@
       "role": "presence",
       "speaker": "Presence",
       "wave": "dawn",
-      "acoustic": "whisper",
+      "acoustic": "supernatural",
       "seed": 3312,
+      "style": "soft sad ghostly whisper",
+      "cfg": 1.5,
+      "pause": 0.38,
+      "preferSlow": true,
       "segments": [
         {
           "en": "No… that was only your mother’s dress.",
           "km": "មិនមែនទេ… បងគ្រាន់តែស្លៀករ៉ូបម៉ាក់អូនទេ។",
-          "tts": "មិនមែនទេ បងគ្រាន់តែស្លៀករ៉ូបម៉ាក់អូនទេ។"
+          "tts": "មិនមែនទេ... បងគ្រាន់តែស្លៀករ៉ូបម៉ាក់អូនទេ។"
         },
         {
-          "en": "Not my name.",
-          "km": "មិនមែនឈ្មោះបងឡើយ។",
-          "tts": "មិនមែនឈ្មោះបងឡើយ។"
+          "en": "That's not my name.",
+          "km": "មិនមែនឈ្មោះបងទេ។",
+          "tts": "មិនមែនឈ្មោះបងទេ។"
         }
-      ],
-      "style": "soft sad gentle whisper",
-      "cfg": 2.14,
-      "pause": 0.18
+      ]
     },
     {
       "id": "E1-CH-WELL-WRONG-OTHER",
@@ -2293,23 +2516,24 @@
       "role": "presence",
       "speaker": "Presence",
       "wave": "dawn",
-      "acoustic": "whisper",
+      "acoustic": "supernatural",
       "seed": 3313,
+      "style": "soft sad ghostly whisper",
+      "cfg": 1.5,
+      "pause": 0.38,
+      "preferSlow": true,
       "segments": [
         {
           "en": "No… please, Sora.",
           "km": "មិនមែនទេ… សូរ៉ា…",
-          "tts": "មិនមែនទេ សូរ៉ា"
+          "tts": "មិនមែនទេ... សូរ៉ា..."
         },
         {
-          "en": "Remember my name.",
-          "km": "សូមអូនចាំឈ្មោះបងផង។",
-          "tts": "សូមអូនចាំឈ្មោះបងផង។"
+          "en": "Please remember my name.",
+          "km": "អូនខំចាំឈ្មោះបងផង។",
+          "tts": "អូនខំចាំឈ្មោះបងផង។"
         }
-      ],
-      "style": "soft sad gentle whisper",
-      "cfg": 2.14,
-      "pause": 0.18
+      ]
     },
     {
       "id": "E1-CH-END-SORA1",
@@ -2319,21 +2543,22 @@
       "wave": "dawn",
       "acoustic": "outdoor",
       "seed": 3314,
+      "style": "soft and gentle tone",
+      "cfg": 1.46,
+      "pause": 0.36,
+      "preferSlow": true,
       "segments": [
         {
           "en": "Chanthou… I remember you now.",
-          "km": "បងចាន់ធូ… ខ្ញុំចាំបងហើយ។",
-          "tts": "បងចាន់ធូ ខ្ញុំចាំបងហើយ។"
+          "km": "បងចាន់ធូ… អូនចាំបងហើយ។",
+          "tts": "បងចាន់ធូ... អូនចាំបងហើយ។"
         },
         {
-          "en": "I'm sorry they hid your name. Please rest.",
-          "km": "ខ្ញុំសុំទោសដែលគេលាក់ឈ្មោះបង។ សូមបងសម្រាកឱ្យបានសុខ។",
-          "tts": "ខ្ញុំសុំទោសដែលគេលាក់ឈ្មោះបង។ សូមបងសម្រាកឱ្យបានសុខ។"
+          "en": "I'm so sorry they hid your name. Please rest in peace.",
+          "km": "អូនសុំទោសដែលគេលាក់ឈ្មោះបង។ សម្រាកឱ្យបានសុខណាបង។",
+          "tts": "អូនសុំទោសដែលគេលាក់ឈ្មោះបង។ សម្រាកឱ្យបានសុខណាបង។"
         }
-      ],
-      "style": "soft and gentle tone",
-      "cfg": 2.08,
-      "pause": 0.22
+      ]
     },
     {
       "id": "E1-CH-END-CHANTHOU",
@@ -2342,22 +2567,29 @@
       "speaker": "Chanthou",
       "wave": "dawn",
       "acoustic": "close",
+      "dsp": "spirit_warm",
       "seed": 3315,
+      "style": "soft gentle peaceful warm tone",
+      "cfg": 1.46,
+      "pause": 0.4,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "You finally remembered my name… So many years, and nobody has called me Chanthou.",
-          "km": "ទីបំផុតឯងចាំឈ្មោះបងហើយ… ច្រើនឆ្នាំហើយ ដែលគ្មានអ្នកណាហៅបងថា ចាន់ធូ ។",
-          "tts": "ទីបំផុតឯងចាំឈ្មោះបងហើយ ច្រើនឆ្នាំហើយ ដែលគ្មានអ្នកណាហៅបងថា ចាន់ធូ ។"
+          "en": "You finally remembered my name…",
+          "km": "ទីបំផុតអូនចាំឈ្មោះបងហើយ…",
+          "tts": "ទីបំផុតអូនចាំឈ្មោះបងហើយ..."
         },
         {
-          "en": "Thank you so much, Sora.",
-          "km": "អរគុណឯងណាស់ សូរ៉ា។",
-          "tts": "អរគុណឯងណាស់ សូរ៉ា។"
+          "en": "So many years, and nobody has called me Chanthou.",
+          "km": "ច្រើនឆ្នាំមកនេះ អត់មានអ្នកណាហៅបងថា ចាន់ធូ សោះ។",
+          "tts": "ច្រើនឆ្នាំមកនេះ, អត់មានអ្នកណាហៅបងថា, ចាន់ធូ, សោះ។"
+        },
+        {
+          "en": "Thank you so much, little Sora.",
+          "km": "អរគុណអូនណាស់ សូរ៉ា…",
+          "tts": "អរគុណអូនណាស់, សូរ៉ា..."
         }
-      ],
-      "style": "soft gentle peaceful warm tone",
-      "cfg": 2.06,
-      "pause": 0.24
+      ]
     },
     {
       "id": "E1-CH-END-SORA2",
@@ -2367,16 +2599,17 @@
       "wave": "dawn",
       "acoustic": "outdoor",
       "seed": 3316,
+      "style": "soft and gentle tone",
+      "cfg": 1.46,
+      "pause": 0.3,
+      "preferSlow": true,
       "segments": [
         {
           "en": "Rest well, Chanthou.",
-          "km": "សម្រាកឱ្យបានសុខណា បងចាន់ធូ…",
-          "tts": "សម្រាកឱ្យបានសុខណា បងចាន់ធូ"
+          "km": "ទៅឱ្យបានសុខណា បងចាន់ធូ…",
+          "tts": "ទៅឱ្យបានសុខណា, បងចាន់ធូ..."
         }
-      ],
-      "style": "soft and gentle tone",
-      "cfg": 2.08,
-      "pause": 0.18
+      ]
     },
     {
       "id": "E1-K07-ROOF-SCARE",
@@ -2386,21 +2619,21 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 3317,
+      "style": "scared breathless panicked whisper",
+      "cfg": 1.58,
+      "pause": 0.2,
       "segments": [
         {
           "en": "What was that?!",
-          "km": "ស្អីគេមិញ?!",
-          "tts": "ស្អីគេមិញ?!"
+          "km": "អូយ ស្អីគេមិញ?!",
+          "tts": "អូយ, ស្អីគេមិញ?!"
         },
         {
           "en": "A Krasue… lamp off, get down!",
-          "km": "អាប… ពន្លត់ចង្កៀង អង្គុយចុះ!",
-          "tts": "អាប ពន្លត់ចង្កៀង អង្គុយចុះ!"
+          "km": "អាបតើ… ពន្លត់ចង្កៀង អង្គុយចុះភ្លាម!",
+          "tts": "អាបតើ... ពន្លត់ចង្កៀង, អង្គុយចុះភ្លាម!"
         }
-      ],
-      "style": "scared breathless panicked whisper",
-      "cfg": 2.26,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-F01-KNOTS",
@@ -2410,20 +2643,21 @@
       "wave": "act1",
       "acoustic": "outdoor",
       "seed": 9101,
+      "cfg": 1.5,
+      "pause": 0.32,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "The knots are on this side…",
-          "km": "ចំណងនៅខាងនេះ…",
-          "tts": "ចំណងនៅខាងនេះ"
+          "en": "The red knots are tied on this side…",
+          "km": "ចំណងក្រហមចងនៅខាងនេះតើ…",
+          "tts": "ចំណងក្រហមចងនៅខាងនេះតើ..."
         },
         {
           "en": "They weren't keeping people out.",
-          "km": "គេចងមិនមែនដើម្បីកុំឱ្យមនុស្សចូលទេ។",
-          "tts": "គេចងមិនមែនដើម្បីកុំឱ្យមនុស្សចូលទេ។"
+          "km": "គេចងមិនមែនកុំឱ្យមនុស្សចូលទេ។",
+          "tts": "គេចងមិនមែនកុំឱ្យមនុស្សចូលទេ។"
         }
-      ],
-      "cfg": 2.12,
-      "pause": 0.16
+      ]
     },
     {
       "id": "E1-F02-LEANS",
@@ -2433,15 +2667,16 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 10111,
+      "cfg": 1.52,
+      "pause": 0.28,
+      "preferSlow": true,
       "segments": [
         {
-          "en": "Something's leaning on it… from the other side.",
-          "km": "មានអីម្យ៉ាងផ្អែកលើរបង… ពីខាងណោះ។",
-          "tts": "មានអីម្យ៉ាងផ្អែកលើរបង  ពីខាងណោះ។"
+          "en": "Something's leaning against the gate… from the other side.",
+          "km": "មានអីម្យ៉ាងកំពុងផ្អែកលើរបង… ពីខាងណោះ។",
+          "tts": "មានអីម្យ៉ាងកំពុងផ្អែកលើរបង... ពីខាងណោះ។"
         }
-      ],
-      "cfg": 2.18,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-F03-GONE",
@@ -2451,15 +2686,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 9103,
+      "cfg": 1.52,
+      "pause": 0.26,
       "segments": [
         {
-          "en": "Someone was standing right there…",
-          "km": "មិញមានគេឈរនៅហ្នឹង…",
-          "tts": "មិញមានគេឈរនៅហ្នឹង"
+          "en": "Someone was standing right there a second ago…",
+          "km": "មិញមានគេឈរនៅត្រង់ហ្នឹងសោះ…",
+          "tts": "មិញមានគេឈរនៅត្រង់ហ្នឹងសោះ..."
         }
-      ],
-      "cfg": 2.18,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-F04-STRAW",
@@ -2469,15 +2704,15 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 9104,
+      "cfg": 1.52,
+      "pause": 0.28,
       "segments": [
         {
-          "en": "That scarecrow… it wasn't there before.",
-          "km": "ទីងមោងហ្នឹង… មិញអត់នៅទីនេះទេ។",
-          "tts": "ទីងមោងហ្នឹង  មិញអត់នៅទីនេះទេ។"
+          "en": "That scarecrow… it wasn't standing there a moment ago.",
+          "km": "ទីងមោងហ្នឹង… មិញអត់ឃើញនៅត្រង់នេះទេ។",
+          "tts": "ទីងមោងហ្នឹង... មិញអត់ឃើញនៅត្រង់នេះទេ។"
         }
-      ],
-      "cfg": 2.18,
-      "pause": 0.14
+      ]
     },
     {
       "id": "E1-F05-PAGE",
@@ -2487,20 +2722,21 @@
       "wave": "act1",
       "acoustic": "close",
       "seed": 9105,
+      "cfg": 1.48,
+      "pause": 0.34,
+      "preferSlow": true,
       "segments": [
         {
           "en": "Uncle Sok shut it in here to wait for him…",
-          "km": "ពូសុខចងវាទុកឱ្យរង់ចាំគាត់…",
-          "tts": "ពូសុខចងវាទុកឱ្យរង់ចាំគាត់"
+          "km": "ពូសុខចងបិទវាទុកក្នុងនេះ ឱ្យចាំតែគាត់…",
+          "tts": "ពូសុខចងបិទវាទុកក្នុងនេះ, ឱ្យចាំតែគាត់..."
         },
         {
           "en": "and he never came back.",
           "km": "តែគាត់អត់បានត្រឡប់មកវិញទេ។",
           "tts": "តែគាត់អត់បានត្រឡប់មកវិញទេ។"
         }
-      ],
-      "cfg": 2.12,
-      "pause": 0.18
+      ]
     }
   ]
 }

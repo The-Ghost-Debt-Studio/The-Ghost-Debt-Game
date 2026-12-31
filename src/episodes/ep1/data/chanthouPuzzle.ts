@@ -82,16 +82,20 @@ export const TAILOR_SLIP_DOC: readonly ChanthouDocumentPage[] = [
   {
     title: "Tailor’s Receipt · Kampong Speu · August 1920",
     paper: "tailor",
-    titleKm: "បង្កាន់ដៃហាងកាត់ដេរ · កំពង់ស្ពឺ · សីហា ១៩២០",
-    khmer: "ហាងកាត់ដេរ · កំពង់ស្ពឺ · ឆ្នាំ ១៩២០",
+    titleKm: "បង្កាន់ដៃហាងកាត់ដេរ · កំពង់ស្ពឺ · ខែសីហា ១៩២០",
+    khmer: "ហាងកាត់ដេរ · កំពង់ស្ពឺ · ខែសីហា ឆ្នាំ ១៩២០",
     text:
-      "Receipt No. 114 — Paid in a rush in silver by Grandmother Mey.\n\n" +
-      "Daughter Kanha’s white silk dress — made smaller at the shoulders and waist, and shortened by 11 cm.\n\n" +
-      "Written below in Khmer: “Must be ready before dark.”",
+      "Receipt No. 114 — Paid up front in extra silver by Grandmother Mey for urgent same-day work.\n\n" +
+      "Garment: Daughter Kanha’s white silk dress.\n" +
+      "• Take in the shoulders and waist tightly for a much smaller, slimmer build.\n" +
+      "• Cut the hem 11 cm shorter and stitch it neatly.\n\n" +
+      "Scrawled hurriedly at the bottom in Khmer: “She asked us not to tell anyone at the house — must be finished and handed over before dark tonight.”",
     textKm:
-      "បង្កាន់ដៃលេខ ១១៤ — យាយម៉ីបានបង់ប្រាក់ជាប្រញាប់។\n\n" +
-      "រ៉ូបសូត្រពណ៌សរបស់កូនស្រីកញ្ញា — កែស្មា និងចង្កេះឱ្យតូច ហើយកាត់ជាយឱ្យខ្លី ១១ សង់ទីម៉ែត្រ។\n\n" +
-      "សរសេរបន្ថែមខាងក្រោមថា៖ «ត្រូវធ្វើឱ្យហើយមុនយប់»។",
+      "បង្កាន់ដៃលេខ ១១៤ — អ្នកបង់ប្រាក់៖ យាយម៉ី (បង់ប្រាក់បន្ថែមមុន ឱ្យធ្វើបន្ទាន់ក្នុងមួយរសៀល)។\n\n" +
+      "របស់យកមកកែ៖ រ៉ូបសូត្រពណ៌សរបស់កូនស្រីឈ្មោះ «កញ្ញា»។\n" +
+      "• បង្រួមស្មា និងចង្កេះឱ្យតូចខ្លាំង សមនឹងមាឌមនុស្សស្រីតូចស្គមជាងមុន។\n" +
+      "• កាត់ជាយរ៉ូបឱ្យខ្លី ១១ សង់ទីម៉ែត្រ រួចដេរជាយថ្មីឱ្យស្អាត។\n\n" +
+      "កំណត់ចំណាំសរសេរប្រញាប់នៅខាងក្រោម៖ «គាត់ផ្ដាំកុំឱ្យនិយាយប្រាប់អ្នកណានៅផ្ទះដឹង — ត្រូវធ្វើឱ្យហើយ ប្រគល់ឱ្យគាត់មុនមេឃងងឹតល្ងាចនេះ។»",
   },
 ];
 
@@ -100,24 +104,24 @@ export const FUNERAL_SLIP_DOC: readonly ChanthouDocumentPage[] = [
   {
     title: "Funeral Slip · Uncle Sok’s Hand · 1920",
     paper: "funeral",
-    titleKm: "ក្រដាសបុណ្យសព · ពូសុខ · ១៩២០",
-    khmer: "ឈ្មោះនាង ហៅឱ្យឮ៖ ចាន់…",
+    titleKm: "ក្រដាសពិធីបុណ្យសព · អក្សរដៃពូសុខ · ១៩២០",
+    khmer: "ហៅឈ្មោះពិតនាងឱ្យឮ៖ ចាន់…",
     text:
-      "Wrapped in the wet white sash on the funeral mat, with a small brass key:\n\n" +
-      "For the girl who died at our well.\n" +
-      "Her white cloth. Her own comb and pin, so the spirits know it is her and not my sister.\n" +
-      "One stick of incense where she died.\n" +
-      "Her name, said aloud: ចាន់… (Chan…)\n\n" +
-      "[The rest is burnt away.]\n\n" +
-      "Along the edge: “Mother forbade it. I keep her box key with this so I never forget. Forgive me.”",
+      "Found wrapped inside the damp white silk sash on the funeral mat, tucked around a small brass key:\n\n" +
+      "Farewell rite for the young girl who drowned at our brick well — 1920:\n" +
+      "• Lay down her white silk cloth, along with her own carved comb and silver hairpin, so the spirits know this offering belongs to her and not to my sister.\n" +
+      "• Light just one stick of incense right beside the well where she died.\n" +
+      "• Speak her real name aloud so she can receive it and rest: ចាន់… (Chan…)\n\n" +
+      "[The rest of her name is burnt away to black ash.]\n\n" +
+      "Scribbled hastily along the margin: “Mother caught me and forbade any funeral for her. I hid this burnt slip and kept the key to Mother’s red box wrapped inside it so I could never pretend this didn’t happen. Forgive me.”",
     textKm:
-      "រុំក្នុងខ្សែក្រវាត់សូត្រសសើមលើកន្ទេលបុណ្យ ជាមួយកូនសោស្ពាន់តូចមួយ៖\n\n" +
-      "សម្រាប់ក្មេងស្រីដែលស្លាប់នៅអណ្ដូងយើង។\n" +
-      "ក្រណាត់សរបស់នាង។ ស្និត និងម្ជុលសក់របស់នាងផ្ទាល់ ដើម្បីឱ្យវិញ្ញាណដឹងថាជានាង មិនមែនប្អូនស្រីខ្ញុំទេ។\n" +
-      "ធូបមួយសរសៃ នៅកន្លែងដែលនាងស្លាប់។\n" +
-      "ឈ្មោះនាង ហៅឱ្យឮ៖ ចាន់…\n\n" +
-      "[ផ្នែកដែលនៅសល់ឆេះបាត់អស់។]\n\n" +
-      "នៅគែមក្រដាស៖ «ម៉ែហាមមិនឱ្យធ្វើ។ ខ្ញុំទុកសោប្រអប់របស់ម៉ែជាមួយក្រដាសនេះ ដើម្បីកុំឱ្យខ្ញុំភ្លេច។ សូមអភ័យទោសឱ្យខ្ញុំផង។»",
+      "រុំទុកក្នុងស្បៃសូត្រសសើមនៅលើកន្ទេលក្បែរក្ដារមឈូស ដោយមានលាក់កូនសោលង្ហិនតូចមួយនៅខាងក្នុង៖\n\n" +
+      "ពិធីឧទ្ទិសជូនក្មេងស្រីដែលលង់ទឹកស្លាប់នៅអណ្ដូងឥដ្ឋផ្ទះយើង — ឆ្នាំ ១៩២០៖\n" +
+      "• ដាក់ស្បៃសូត្រសរបស់នាង ជាមួយស្និតឈើ និងស្នៀតសក់ប្រាក់របស់នាងផ្ទាល់ ដើម្បីឱ្យព្រលឹង និងទេវតាដឹងថា តង្វាយនេះជារបស់នាង មិនមែនរបស់ប្អូនស្រីខ្ញុំទេ។\n" +
+      "• អុជធូបតែ ១ សរសៃគត់ នៅក្បែរមាត់អណ្ដូងកន្លែងដែលនាងស្លាប់។\n" +
+      "• ហៅឈ្មោះពិតរបស់នាងឱ្យឮៗ ដើម្បីឱ្យនាងទទួលបាន ហើយទៅកាន់សុគតិភព៖ ចាន់…\n\n" +
+      "[តួអក្សរដែលនៅសល់ឆេះខ្លោចដាច់បាត់អស់ហើយ។]\n\n" +
+      "សរសេរប្រញាប់នៅគែមក្រដាស៖ «ម៉ែទាន់ឃើញ ហើយហាមដាច់ខាតមិនឱ្យធ្វើបុណ្យឱ្យនាងទេ។ ខ្ញុំលាក់ក្រដាសឆេះនេះទុក ហើយយកកូនសោប្រអប់ក្រហមរបស់ម៉ែមកខ្ចប់ជាមួយ ដើម្បីកុំឱ្យខ្លួនឯងភ្លេចកំហុសនេះអស់មួយជីវិត។ សូមនាងអភ័យទោសឱ្យខ្ញុំផង។»",
   },
 ];
 
@@ -126,18 +130,18 @@ export const SHRINE_OFFERING_SLIP_DOC: readonly ChanthouDocumentPage[] = [
   {
     title: "Yay Mey’s Plea to the Neak Ta · 1920",
     paper: "plea",
-    titleKm: "ពាក្យអង្វររបស់យាយម៉ីទៅអ្នកតា · ១៩២០",
-    khmer: "សូមទទួលយកនាងជំនួសកញ្ញាកូនស្រីខ្ញុំ…",
+    titleKm: "ក្រដាសអង្វររបស់យាយម៉ីថ្វាយអ្នកតា · ១៩២០",
+    khmer: "សូមមេត្តាទទួលយកនាងជំនួសកញ្ញាកូនស្រីខ្ញុំផង…",
     text:
-      "Folded inside the diary, half burnt, as if she lit it at the shrine and lost her nerve:\n\n" +
-      "“Guardian of the land — I already lost my husband to this debt. Spare my daughter Kanha, who is carrying her second child. Take this girl in Kanha’s white dress instead. I told her to answer to Kanha’s name at your shrine tonight.”\n\n" +
-      "Along the torn bottom edge, in charcoal:\n" +
-      "“He refused her. She is not our blood. She ran back toward the house in the dark…”",
+      "Folded inside Yay Mey’s diary, burnt halfway up the bottom edge as if she tried to burn it at the shrine and lost her nerve:\n\n" +
+      "“Guardian of the land — I have already paid with my husband’s life for this debt. Please have mercy and spare my daughter Kanha, who is carrying her second child. Take this girl wearing Kanha’s white silk dress in her place. She does not know what is happening — I told her to answer to Kanha’s name before your shrine tonight.”\n\n" +
+      "Scrawled desperately along the torn bottom edge in black charcoal:\n" +
+      "“He refused her. She is not our blood. She realized what I had done and ran back toward the house in the dark…”",
     textKm:
-      "បត់ទុកក្នុងកំណត់ហេតុ ឆេះមួយចំហៀង ដូចជាគាត់បានដុតវានៅខ្ទមអ្នកតា ហើយបាត់ចិត្តក្លាហាន៖\n\n" +
-      "«អ្នកតាម្ចាស់ដីអើយ — ខ្ញុំបានបាត់ប្ដីខ្ញុំសងបំណុលនេះម្ដងហើយ។ សូមអត់ឱនឱ្យកញ្ញាកូនស្រីខ្ញុំដែលកំពុងមានផ្ទៃពោះកូនទីពីរផង។ សូមទទួលយកក្មេងស្រីដែលស្លៀករ៉ូបសរបស់កញ្ញានេះជំនួសនាងចុះ។ ខ្ញុំបានប្រាប់នាងឱ្យឆ្លើយឈ្មោះកញ្ញានៅមុខខ្ទមអ្នកតាយប់នេះ។»\n\n" +
-      "នៅគែមរហែកខាងក្រោម សរសេរដោយធ្យូង៖\n" +
-      "«គាត់មិនទទួលនាងទេ។ នាងមិនមែនជាឈាមគ្រួសារឡើយ។ នាងបានរត់ត្រឡប់ទៅផ្ទះវិញក្នុងទីងងឹត…»",
+      "បត់លាក់ទុកក្នុងសៀវភៅកំណត់ហេតុយាយម៉ី ឆេះខ្លោចមួយចំហៀងខាងក្រោម ដូចជាគាត់ព្យាយាមដុតវានៅមុខខ្ទមអ្នកតា តែភ័យញ័រដៃរហូតពន្លត់ទុកវិញ៖\n\n" +
+      "«លោកតាម្ចាស់ទឹកម្ចាស់ដីអើយ — ខ្ញុំបានបាត់បង់ប្ដីខ្ញុំដើម្បីសងបំណុលនេះម្ដងហើយ។ សូមលោកតាមេត្តាទុកជីវិតឱ្យកញ្ញាកូនស្រីខ្ញុំដែលកំពុងមានផ្ទៃពោះកូនទីពីរផងចុះ។ សូមទទួលយកក្មេងស្រីដែលស្លៀករ៉ូបសូត្រសរបស់កញ្ញានេះជំនួសកូនខ្ញុំទៅ។ នាងអត់ដឹងរឿងអីទេ — ខ្ញុំបានប្រាប់នាងឱ្យឆ្លើយឈ្មោះកញ្ញានៅមុខខ្ទមលោកតាយប់នេះហើយ។»\n\n" +
+      "នៅគែមក្រដាសរហែកខាងក្រោម មានសរសេរដោយធ្យូងខ្មៅទាំងប្រញាប់៖\n" +
+      "«គាត់មិនព្រមទទួលនាងទេ។ នាងមិនមែនឈាមជ័រគ្រួសារយើងឡើយ។ នាងដឹងខ្លួន ហើយភ័យរត់ត្រឡប់ទៅផ្ទះវិញក្នុងទីងងឹតបាត់ហើយ…»",
   },
 ];
 
@@ -147,50 +151,50 @@ export const HOUSEHOLD_TALLY_DOC: readonly ChanthouDocumentPage[] = [
     title: "Yay Mey’s Diary · 13 August 1920",
     paper: "diary",
     titleKm: "កំណត់ហេតុយាយម៉ី · ១៣ សីហា ១៩២០",
-    khmer: "ម៉ោង ០១:១២ ទឹកស្ងាត់ទៅវិញ។",
+    khmer: "ម៉ោង ០១:១២ ទឹកអណ្ដូងស្ងាត់ឈឹងទៅវិញ។",
     text:
-      "They brought her up from the well at first light. At 01:12 the water went quiet, and I did not go down.\n\n" +
-      "I told the servants, and Sora, that she went home to her village. When Kanha asked for her girl, I lied to my own daughter.",
+      "They pulled her body up from the brick well at first light. Last night, I heard the splash and the thrashing from my upstairs window, and I stood frozen without moving a step. At 01:12 the water went completely quiet, and still I did not go down.\n\n" +
+      "This morning I told the other servants — and little Sora — that she had packed up and gone home to her own village. Even when Kanha looked at me with red eyes and asked where her helper had gone, I lied straight to my own daughter’s face.",
     textKm:
-      "គេលើកនាងឡើងពីអណ្ដូងនៅពេលព្រលឹម។ ម៉ោង ០១:១២ ទឹកស្ងាត់ទៅវិញ ហើយខ្ញុំមិនបានចុះទៅទេ។\n\n" +
-      "ខ្ញុំប្រាប់អ្នកបម្រើ និងសូរ៉ាថា នាងទៅស្រុកកំណើតវិញហើយ។ ពេលកញ្ញាសួររកក្មេងស្រីរបស់គេ ខ្ញុំកុហកកូនស្រីខ្ញុំផ្ទាល់។",
+      "ព្រលឹមឡើង គេទើបនាំគ្នាស្រង់សពនាងចេញពីអណ្ដូងឥដ្ឋ។ យប់មិញ ខ្ញុំឈរនៅមាត់បង្អួចជាន់លើ ឮសំឡេងទឹកបែក និងសំឡេងប្រវេប្រវ៉ាច្បាស់នឹងត្រចៀក តែជើងខ្ញុំរឹងស្ដូក មិនហ៊ានចុះទៅជួយសោះ។ ដល់ម៉ោង ០១:១២ ទឹកអណ្ដូងក៏ស្ងាត់ឈឹងទៅវិញ ហើយខ្ញុំនៅតែមិនហ៊ានចុះទៅមើលដដែល។\n\n" +
+      "ព្រឹកនេះ ខ្ញុំកុហកអ្នកបម្រើឯទៀត និងចៅសូរ៉ាថា នាងរៀបអីវ៉ាន់ត្រឡប់ទៅស្រុកកំណើតវិញបាត់ហើយ។ សូម្បីតែពេលកញ្ញាសួររកនាងទាំងភ្នែកក្រហម ក៏ខ្ញុំកុហកទាំងកូនស្រីបង្កើតខ្លួនឯងដែរ។",
   },
   {
     title: "Yay Mey’s Diary · September 1920",
     paper: "diary",
-    titleKm: "កំណត់ហេតុយាយម៉ី · កញ្ញា ១៩២០",
-    khmer: "ខ្ញុំឮសំឡេងអណ្ដូងរៀងរាល់យប់។",
+    titleKm: "កំណត់ហេតុយាយម៉ី · ខែកញ្ញា ១៩២០",
+    khmer: "យប់ណាក៏ខ្ញុំឮសំឡេងទឹកអណ្ដូងដែរ។",
     text:
-      "Kanha is gone anyway. The spirit never wanted the girl. I gave him a child who was not mine to give, and it bought nothing.\n\n" +
-      "I hear the well at night.",
+      "Kanha is gone anyway. Not even a month later, the water took my daughter too. The spirit never wanted the poor girl — it saw right through my trick. I gave away someone else’s child who had trusted our roof, and it bought us nothing at all.\n\n" +
+      "Every night now, when the rain stops and the yard goes still, I lie awake listening to water dripping from the well.",
     textKm:
-      "ទីបំផុតកញ្ញាក៏ស្លាប់ដដែល។ អ្នកតាមិនដែលចង់បានក្មេងស្រីនោះទេ។ ខ្ញុំយកកូនគេដែលមិនមែនជារបស់ខ្ញុំទៅថ្វាយ ហើយវាមិនបានជួយអ្វីសោះ។\n\n" +
-      "យប់ៗ ខ្ញុំឮសំឡេងអណ្ដូង។",
+      "ទីបំផុត កញ្ញាក៏នៅតែទៅចោលខ្ញុំដដែល។ មិនទាន់បានមួយខែស្រួលបួលផង ទឹកក៏យកជីវិតកូនស្រីខ្ញុំទៅទៀត។ ម្ចាស់ទឹកម្ចាស់ដីមិនដែលចង់បានក្មេងស្រីកម្សត់នោះទេ — គេដឹងល្បិចខ្ញុំតាំងពីដំបូង។ ខ្ញុំយកកូនអ្នកដទៃដែលរស់ក្រោមដំបូលផ្ទះយើងទៅដូរជីវិត តែចុងក្រោយវាអត់បានជួយអ្វីសោះ មានតែបន្សល់ទុកបាបកម្ម។\n\n" +
+      "ឥឡូវ យប់ណាក៏ដោយ ឱ្យតែភ្លៀងរាំងស្ងាត់ ខ្ញុំដេកមិនលក់ទេ ចេះតែឮសំឡេងទឹកស្រក់ពីមាត់អណ្ដូងមិនឈប់។",
   },
   {
     title: "Yay Mey’s Diary · 12 August 1921",
     paper: "diary",
     art: "hairpin",
     titleKm: "កំណត់ហេតុយាយម៉ី · ១២ សីហា ១៩២១",
-    khmer: "ធូបមួយសរសៃនៅមាត់អណ្ដូង។",
+    khmer: "ធូបមួយសរសៃនៅមាត់អណ្ដូង ពេលគ្មានមនុស្សឃើញ។",
     text:
-      "One stick of incense at the well, where no one can see. It is all I dare.\n\n" +
-      "I could not burn her things. Her silver pin is still on the collar of the dress I could not wash clean, on the old stand in the attic. Her comb is in the camphor chest beside it.",
+      "One full year. Tonight I slipped out to the brick well when nobody was watching and lit a single stick of incense for her. That is all the courage I have left.\n\n" +
+      "I could not bring myself to burn her belongings. Her old silver hairpin is still pinned to the collar of that white silk dress I could never wash clean, left hanging on the wooden stand up in the attic. Her carved wooden comb is tucked inside the camphor chest right beside it.",
     textKm:
-      "ធូបមួយសរសៃនៅមាត់អណ្ដូង កន្លែងដែលគ្មាននរណាឃើញ។ ខ្ញុំហ៊ានត្រឹមតែប៉ុណ្ណឹង។\n\n" +
-      "ខ្ញុំមិនហ៊ានដុតរបស់នាងទេ។ ម្ជុលសក់ប្រាក់របស់នាងនៅជាប់កអាវរ៉ូបដែលខ្ញុំលាងមិនជ្រះ លើបង្គោលព្យួរអាវចាស់លើពិដាន។ ស្និតរបស់នាងនៅក្នុងហិបឈើការបូក្បែរនោះ។",
+      "គម្រប់មួយឆ្នាំហើយ។ យប់នេះ ខ្ញុំលួចចុះទៅមាត់អណ្ដូងឥដ្ឋពេលគ្មានអ្នកណាឃើញ រួចអុជធូបតែ ១ សរសៃឧទ្ទិសឱ្យនាង។ ខ្ញុំមានចិត្តហ៊ានធ្វើត្រឹមតែប៉ុណ្ណឹងឯង។\n\n" +
+      "ខ្ញុំមិនដាច់ចិត្តដុតរបស់របរនាងចោលទេ។ ស្នៀតសក់ប្រាក់ចាស់របស់នាង នៅខ្ទាស់ជាប់កអាវរ៉ូបសូត្រសដែលខ្ញុំបោកលាងស្នាមអត់ជ្រះ ព្យួរទុកលើជើងទម្រព្យួរអាវចាស់នៅលើពិដាន។ ចំណែកស្និតឈើឆ្លាក់របស់នាង ខ្ញុំទុកក្នុងហិបឈើការបូនៅក្បែរនោះ។",
   },
   {
     title: "Yay Mey’s Diary · 1931",
     paper: "diary",
-    titleKm: "កំណត់ហេតុយាយម៉ី · ១៩៣១",
+    titleKm: "កំណត់ហេតុយាយម៉ី · ឆ្នាំ ១៩៣១",
     khmer: "យាយនៅតែខ្សឹបហៅឈ្មោះនាងរៀងរាល់យប់។",
     text:
-      "Eleven years. I scratched her out of every book, yet I still whisper her name each night so I do not lose it.\n\n" +
-      "Sora used to hold her hand on the way to the market. If Sora ever reads this, forgive me. I never found the courage to tell her.",
+      "Eleven years have passed. I scratched her name out of every household book and forbade anyone in this house from speaking it aloud — yet every single night before I close my eyes, I still whisper her name to myself in the dark so I never let it disappear completely.\n\n" +
+      "I still remember how little Sora used to hold her hand on the walk to the village market, and how patiently she braided Sora’s hair on the porch. If Sora ever opens this box and reads these pages, please forgive your grandmother. I was a coward, and I never found the strength to tell you the truth.",
     textKm:
-      "ដប់មួយឆ្នាំហើយ។ ខ្ញុំគូសឈ្មោះនាងចោលពីគ្រប់សៀវភៅ តែខ្ញុំនៅតែខ្សឹបហៅឈ្មោះនាងរៀងរាល់យប់ ដើម្បីកុំឱ្យភ្លេច។\n\n" +
-      "កាលពីមុន សូរ៉ាតែងកាន់ដៃនាងទៅផ្សារ។ បើថ្ងៃណាមួយសូរ៉ាអានឃើញនេះ សូមអភ័យទោសឱ្យយាយផង។ យាយមិនដែលហ៊ានប្រាប់ចៅសោះ។",
+      "ដប់មួយឆ្នាំកន្លងផុតទៅហើយ។ ខ្ញុំបានកោសលុបឈ្មោះនាងចេញពីសៀវភៅកត់ត្រាក្នុងផ្ទះអស់រលីង ហើយហាមគ្រប់គ្នាមិនឱ្យរំឭកឈ្មោះនាងទៀតទេ — ប៉ុន្តែរៀងរាល់យប់មុនបិទភ្នែកដេក ខ្ញុំនៅតែខ្សឹបហៅឈ្មោះនាងតិចៗតែម្នាក់ឯងក្នុងទីងងឹត ព្រោះខ្លាចថ្ងៃណាមួយខ្ញុំភ្លេចនាងបាត់អស់ពីចិត្ត។\n\n" +
+      "យាយនៅចាំច្បាស់ណាស់ កាលពីតូច ចៅសូរ៉ាតែងកាន់ដៃនាងដើរទៅផ្សារភូមិ ហើយនាងតែងអង្គុយសិតសក់ក្រងឱ្យចៅនៅរានហាលមុខផ្ទះ។ បើថ្ងៃណាមួយចៅសូរ៉ាបើកប្រអប់នេះ ហើយអានឃើញទំព័រទាំងអស់នេះ សូមចៅអភ័យទោសឱ្យយាយផងណា។ យាយកំសាកពេក មិនដែលហ៊ាននិយាយការពិតប្រាប់ចៅសោះ។",
   },
 ];
 
@@ -199,25 +203,26 @@ export const TORN_DRAWING_DOC: readonly ChanthouDocumentPage[] = [
   {
     title: "Torn Half of Mother’s Drawing",
     paper: "drawing",
-    titleKm: "គំនូរម៉ាក់មួយចំហៀងដែលរហែក",
-    text: "Half of a betel tray, drawn in pencil: three areca nuts on the right, three incense sticks at the front.",
-    textKm: "ពានម្លូស្លាមួយចំហៀងគូរដោយខ្មៅដៃ៖ ផ្លែស្លា ៣ ផ្លែនៅខាងស្ដាំ និងធូប ៣ សរសៃនៅខាងមុខ។",
+    titleKm: "ក្រដាសគំនូរម៉ាក់មួយចំហៀងដែលហែក",
+    text: "The torn right half of a betel tray, drawn neatly in pencil: three areca nuts on the right, and three incense sticks at the front.",
+    textKm:
+      "ក្រដាសគំនូរពានម្លូស្លាមួយចំហៀងខាងស្ដាំ គូរដោយខ្មៅដៃយ៉ាងស្អាត៖ ផ្លែស្លា ៣ ផ្លែដាក់ខាងស្ដាំ និងធូប ៣ សរសៃដាក់ខាងមុខ។",
   },
   {
     title: "Torn Half of Mother’s Drawing · Servants’ Hut",
     paper: "sketchbook",
-    titleKm: "គំនូរម៉ាក់មួយចំហៀងដែលរហែក · ខ្ទមអ្នកបម្រើ",
-    khmer: "ខាងស្ដាំ — ស្លា · ខាងមុខ — ធូប",
+    titleKm: "ក្រដាសគំនូរម៉ាក់មួយចំហៀង · ខ្ទមអ្នកបម្រើ",
+    khmer: "ខាងស្ដាំ — ផ្លែស្លា · ខាងមុខ — ធូប",
     text:
-      "Found in the wooden box inside the servants’ hut:\n\n" +
-      "• Right of tray — Areca nuts\n" +
-      "• Front of tray — Incense\n\n" +
-      "Written lightly in pencil on the torn corner in smaller handwriting: a practice sketch of folded leaves, signed with one letter: ច. She must have helped Mother set up the family tray.",
+      "Found tucked inside the wooden crate in the servants’ hut — it matches the torn edge of Mother’s drawing beside the upstairs altar:\n\n" +
+      "• Right of tray — Areca nuts (3 nuts)\n" +
+      "• Front of tray — Incense (3 sticks)\n\n" +
+      "On the torn corner, someone else practiced drawing folded betel leaves in light, smaller pencil strokes, signing one faint letter beside it: ច. Whoever lived in this hut must have sat beside Mother and helped her prepare the family offering tray.",
     textKm:
-      "រកឃើញពីប្រអប់ឈើក្នុងខ្ទមអ្នកបម្រើ៖\n\n" +
-      "• ខាងស្ដាំថាស — ស្លា\n" +
-      "• ខាងមុខថាស — ធូប\n\n" +
-      "មានស្នាមខ្មៅដៃស្រាលៗនៅគែមរហែកដោយដៃមនុស្សម្នាក់ទៀត៖ រូបគូរហាត់បត់ស្លាម្លូ ជាមួយអក្សររលុបមួយតួ៖ ច។ នាងប្រហែលជាធ្លាប់ជួយម៉ាក់រៀបថាសថ្វាយដូនតា។",
+      "រកឃើញនៅលើប្រអប់ឈើក្នុងខ្ទមអ្នកបម្រើ — ស្នាមហែករបស់វាផ្គុំត្រូវគ្នាបេះបិទនឹងក្រដាសគំនូររបស់ម៉ាក់នៅជាន់លើ៖\n\n" +
+      "• ខាងស្ដាំពាន — ផ្លែស្លា (៣ ផ្លែ)\n" +
+      "• ខាងមុខពាន — ធូប (៣ សរសៃ)\n\n" +
+      "នៅជ្រុងក្រដាសដែលហែក មានស្នាមខ្មៅដៃស្រាលៗគូរដោយដៃតូចជាងម៉ាក់៖ ជាគំនូរហាត់បត់ស្លឹកម្លូតាមម៉ាក់ រួចមានសរសេរអក្សររលុបៗតែមួយតួគត់ថា «ច»។ មើលទៅ អ្នកដែលធ្លាប់នៅក្នុងខ្ទមនេះ ប្រហែលជាធ្លាប់អង្គុយជួយម៉ាក់រៀបពានម្លូស្លាសែនដូនតាជាប្រចាំ។",
   },
 ];
 
