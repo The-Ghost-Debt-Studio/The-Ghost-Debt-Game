@@ -1,3 +1,5 @@
+import { branchSnap } from "@/audio/sounds/nightSounds";
+import { seededRandom } from "@/audio/synth";
 import { LETTERS } from "@/episodes/ep1/data/letters";
 import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -80,6 +82,8 @@ export class VillagePuzzles {
   private gateOpenAnim = 0;
   private sidePlankNode: TransformNode | null = null;
   private sideWardRig: SideFenceWardRig | null = null;
+  private sideFenceGust = 0;
+  private fenceSnapSound: StaticSound | null = null;
   private barberRadioSound: StaticSound | null = null;
   private shopBuzzSound: StaticSound | null = null;
   private barberRadioRig: BarberRadioRig | null = null;
@@ -223,10 +227,16 @@ export class VillagePuzzles {
     }
 
     // Gentle breeze sway on the side fence ward's aged Khmer Yantra cloth, cord tails & rag
+    if (this.sideFenceGust > 0) this.sideFenceGust = Math.max(0, this.sideFenceGust - dt * 0.45);
     if (this.sideWardRig && this.sidePlankNode?.isEnabled()) {
+      const gust = this.sideFenceGust;
+      const ampScale = 1 + gust * 3.4;
+      const freqScale = 1 + gust * 2.2;
       for (const s of this.sideWardRig.swayNodes) {
-        s.node.rotation.x = Math.sin(this.time * 1.55 + s.phase) * s.amp + 0.04;
-        s.node.rotation.z = Math.cos(this.time * 1.15 + s.phase * 1.2) * s.amp * 0.65;
+        s.node.rotation.x =
+          Math.sin(this.time * 1.55 * freqScale + s.phase) * s.amp * ampScale + 0.04;
+        s.node.rotation.z =
+          Math.cos(this.time * 1.15 * freqScale + s.phase * 1.2) * s.amp * 0.65 * ampScale;
       }
     }
 
@@ -815,8 +825,18 @@ export class VillagePuzzles {
         g.player.feet.y + 1,
         PUZZLE_SPOTS.sideFence[1],
       );
-      this.villageAudio?.play("lockClick", at, 0.52, 0.82);
-      g.hints.show("note.fenceLocked", 4);
+      if (!g.flags.get("ep1.puzzle.sideFence.cordSnapped", false)) {
+        g.flags.set("ep1.puzzle.sideFence.cordSnapped", true);
+        this.sideFenceGust = 1;
+        this.playSideFenceSnap(at);
+        this.villageAudio?.play("ghostGlide", at, 0.36, 0.92);
+        this.say("E1-V07-FENCE-SNAP", { delaySeconds: 0.25 });
+        g.hints.show("note.fenceLocked", 6);
+        void this.saveProgress();
+      } else {
+        this.villageAudio?.play("lockClick", at, 0.52, 0.82);
+        g.hints.show("note.fenceLocked", 4);
+      }
       return;
     }
 
@@ -1324,6 +1344,7 @@ export class VillagePuzzles {
     }
 
     const sideOpen = flags.get("ep1.puzzle.sideFence.open", false);
+    this.sideFenceGust = 0;
     syncInteract("interact_side_fence_ward", !sideOpen);
     if (sideOpen && this.sideFenceCollider) {
       this.removeCollider(this.sideFenceCollider);
@@ -1433,6 +1454,32 @@ export class VillagePuzzles {
     this.hallClock?.pendulum.setEnabled(pendulumFitted);
   }
 
+  private playSideFenceSnap(at: Vector3): void {
+    const audio = this.game.audio;
+    if (!audio) return;
+    if (this.fenceSnapSound) {
+      this.fenceSnapSound.spatial.position = at.clone();
+      this.fenceSnapSound.play();
+      return;
+    }
+    const rate = audio.context.sampleRate;
+    const buf = audio.buffer(branchSnap(rate, seededRandom(1077)), rate);
+    void audio
+      .spatialSound("village_fence_cord_snap", buf, "sfx", at, {
+        minDistance: 2.0,
+        maxDistance: 16,
+        volume: 0.88,
+      })
+      .then((snd) => {
+        if (this.game.scene.isDisposed) {
+          snd.dispose();
+          return;
+        }
+        this.fenceSnapSound = snd;
+        snd.play();
+      });
+  }
+
   dispose(): void {
     this.ui.dispose();
     this.wardGuideReader.dispose();
@@ -1440,6 +1487,7 @@ export class VillagePuzzles {
     this.clockScreen?.close();
     this.barberRadioSound?.stop();
     this.shopBuzzSound?.stop();
+    this.fenceSnapSound?.dispose();
     this.barberRadioRig?.dialLight.dispose();
     for (const c of this.colliders) this.removeCollider(c);
     for (const entry of this.stationVisuals.values()) entry.light.dispose();

@@ -320,6 +320,11 @@ def _get_ir(name: str) -> np.ndarray:
             rt60=1.75, seed=2106, damp_hz=3600.0, predelay_ms=24.0,
             early_taps_ms=[(27.0, 0.48), (52.0, 0.36), (88.0, 0.24)],
         )
+        _IRS["dream_hall"] = _make_ir(
+            rt60=1.65, seed=1103, damp_hz=2600.0, predelay_ms=26.0,
+            early_taps_ms=[(28.0, 0.45), (54.0, 0.34), (92.0, 0.22)],
+        )
+        _IRS["dream_rev"] = _make_ir(rt60=0.80, seed=1104, damp_hz=2400.0, predelay_ms=8.0)
         _IRS["rev_whisper"] = _make_ir(rt60=0.85, seed=2107, damp_hz=3200.0, predelay_ms=6.0)
         _IRS["rev_ghost"] = _make_ir(rt60=1.15, seed=2108, damp_hz=2800.0, predelay_ms=8.0)
         _IRS["rev_neakta"] = _make_ir(rt60=1.00, seed=2109, damp_hz=1800.0, predelay_ms=10.0)
@@ -559,6 +564,24 @@ def _dsp_spirit_warm(x: np.ndarray) -> tuple[np.ndarray, float]:
     return _fade(out, sr=SR, fin=0.015, fout=0.55), 0.0
 
 
+def _dsp_dream(x: np.ndarray) -> tuple[np.ndarray, float]:
+    """Warm, haunting lush echoing dream acoustics matching Ep1 Studio Mom Kanha."""
+    lead_in_s = 0.24
+    pre_n = int(round(lead_in_s * SR))
+    padded = np.pad(x, (pre_n, 0))
+    # Gentle reverse-reverb dream pre-glow (-25 dB) ducked under speech so Khmer stays crystal clear
+    rev_src = _bp(padded[::-1], 240.0, 2600.0, SR, 2)
+    rev_wet = fftconvolve(rev_src, _get_ir("dream_rev"), mode="full")[: len(padded)][::-1].astype(np.float32)
+    env = np.abs(padded)
+    env_sm = _lp(env, 8.0, SR, 2)
+    env_norm = np.clip(env_sm / (float(np.percentile(env_sm, 95)) + 1e-6), 0.0, 1.0)
+    rev_ducked = rev_wet * (1.0 - 0.72 * env_norm)
+    combined = padded + rev_ducked * 0.065
+    # Lush dream hall convolution with smooth natural echo tail
+    out = _convolve_wet(combined, _get_ir("dream_hall"), wet=0.34, tail_s=0.92)
+    return _fade(out, sr=SR, fin=0.055, fout=0.45), lead_in_s
+
+
 def resolve_dsp_profile(take: dict) -> str:
     """Resolve exact mastering DSP profile while keeping VillageAcoustic TS union intact."""
     prof = take.get("dsp")
@@ -677,6 +700,15 @@ def master_and_encode(
             "acompressor=threshold=-22dB:ratio=1.7:attack=14:release=150:makeup=1.0",
             -17.5,
         ),
+        "dream": (
+            "highpass=f=92:p=2,lowpass=f=8600:p=1,"
+            "equalizer=f=225:t=q:w=1.0:g=2.0,"
+            "equalizer=f=480:t=q:w=1.4:g=-0.8,"
+            "equalizer=f=2600:t=q:w=1.3:g=0.8,"
+            "equalizer=f=5200:t=q:w=1.4:g=-2.4,"
+            "acompressor=threshold=-22dB:ratio=1.8:attack=14:release=150:makeup=1.0",
+            -17.0,
+        ),
     }
     if dsp_profile not in profiles:
         raise KeyError(f"Unknown DSP profile '{dsp_profile}'. Valid: {sorted(profiles)}")
@@ -732,6 +764,8 @@ def master_and_encode(
             sig, lead_in_s = _dsp_neakta(sig, seed=seed)
         elif dsp_profile == "spirit_warm":
             sig, lead_in_s = _dsp_spirit_warm(sig)
+        elif dsp_profile == "dream":
+            sig, lead_in_s = _dsp_dream(sig)
 
         post_wav = Path(td) / "post.wav"
         sf.write(str(post_wav), sig, SR, subtype="FLOAT")
@@ -1038,7 +1072,7 @@ def main() -> None:
         default_cfg = 1.46 if role in ("mey", "kanha") else (1.58 if role == "neakta" else 1.50)
         cfg_val = float(take.get("cfg", default_cfg))
         seg_gap = float(take.get("pause", SEGMENT_GAP_S))
-        is_ethereal = dsp_profile in ("whisper", "supernatural", "neakta", "spirit_warm")
+        is_ethereal = dsp_profile in ("whisper", "supernatural", "neakta", "spirit_warm", "dream")
         prefer_slow = bool(
             take.get("preferSlow")
             or is_ethereal

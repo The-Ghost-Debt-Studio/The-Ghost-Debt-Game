@@ -31,9 +31,9 @@ export const JOURNAL_A = [
 
 /** English subtitles; each paragraph follows the duration of its Khmer voice recording. */
 export const SOK_RECORDING = [
-  "If this record is playing, then I am dead, and you are watching my funeral tonight. Listen closely to me.",
-  "Back in 1910, my grandfather Chea swore a blood oath with the land spirit. Food, land, and survival—for a terrible price: one life from each generation. Four lives in all. Three are already paid: my grandfather, my father, and my sister.",
-  "On the seventh night after my death, it will come to take the last life owed. Break the seals before that night comes. There are five. The first seal is locked in my chest. I hid its key in the water jars under the house. And my desk key is where the family watches.",
+  "If you are hearing this voice, then I am dead, and you are probably watching my funeral tonight. Listen closely to me.",
+  "Back in 1910, my grandfather Chea swore a blood oath with the land spirit. In exchange for this rice land, this house, and gold—we must pay back one life from each generation. Four lives in all. Three in our family have already paid: Grandfather Chea, then my father, and my sister Kanha, your mother.",
+  "On the seventh night after my death, it will come to take the last life owed from our family. You must break all the seals before that night comes. There are five in all. The first seal is locked in my chest. I hid its key in the water jars under the house. And my desk key is at the ancestral altar.",
   "I tried to break it myself. If you are hearing this, I failed. Forgive me… forgive me for everything.",
 ] as const;
 

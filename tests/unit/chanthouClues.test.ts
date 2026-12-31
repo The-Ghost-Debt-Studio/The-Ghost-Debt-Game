@@ -45,9 +45,11 @@ describe("the clues to the white-dress ghost", () => {
     for (const id of ["comb", "photo"] as const)
       expect(VILLAGE_DIALOGUE[CLUES[id].line].km).toContain("ច»");
 
-    // At the attic Sora holds both halves; the full name is first spoken at the well farewell.
-    expect(VILLAGE_DIALOGUE["E1-CH-NAME-FOUND"].text).toContain("Chan… and …thou");
-    expect(VILLAGE_DIALOGUE["E1-CH-NAME-FOUND"].text).not.toContain("Chanthou");
+    // At the attic Sora pieces both halves ("Chan" + "thou") together into Chanthou.
+    expect(VILLAGE_DIALOGUE["E1-CH-NAME-FOUND"].text).toContain("Chanthou");
+    expect(VILLAGE_DIALOGUE["E1-CH-NAME-FOUND"].km).toContain("«ចាន់»");
+    expect(VILLAGE_DIALOGUE["E1-CH-NAME-FOUND"].km).toContain("«ធូ»");
+    expect(VILLAGE_DIALOGUE["E1-CH-NAME-FOUND"].km).toContain("ចាន់ធូ");
     expect(VILLAGE_DIALOGUE["E1-CH-END-SORA1"].text).toContain("Chanthou");
     expect(VILLAGE_DIALOGUE["E1-CH-END-SORA1"].km).toContain("ចាន់ធូ");
     expect(VILLAGE_DIALOGUE["E1-CH-END-CHANTHOU"].speaker).toBe("Chanthou");
