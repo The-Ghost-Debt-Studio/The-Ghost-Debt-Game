@@ -4,3 +4,4 @@ docs/
 public/
 art-source/
 art-export/
+worker/worker-configuration.d.ts

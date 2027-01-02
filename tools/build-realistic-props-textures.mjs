@@ -13,6 +13,25 @@
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
+import {
+  FONT_BODY,
+  FONT_CONDENSED,
+  FONT_DISPLAY,
+  FONT_HAND,
+  FONT_HERITAGE,
+  FONT_LATIN,
+  buildPackagingBatch,
+  cambodiaEan13,
+  ean13Svg,
+  finishPackagingTexture,
+  kbachBorderSvg,
+  lotStampHtml,
+  ministrySealSvg,
+  motifDataUri,
+  motifImgHtml,
+  renderHtmlLabel,
+  writeWebp,
+} from "./lib/khmer-packaging.mjs";
 
 const ROOT = process.cwd();
 const VILLAGE_RAW = path.join(ROOT, "art-source/textures/ep1/village-brands/raw");
@@ -28,7 +47,9 @@ function toKhmerDigits(n) {
 }
 
 /**
- * Generates an authentic 768×1024 May 1998 Cambodian wall calendar (`ប្រតិទិន ឆ្នាំ ១៩៩៨ · ព.ស. ២៥៤២`).
+ * Generates an authentic 768×1024 May 1998 Cambodian wall calendar (`ប្រតិទិន ឆ្នាំ ១៩៩៨ · ព.ស. ២៥៤២`)
+ * via headless Chrome (HarfBuzz/Skia Khmer shaping with Koulen/Preahvihear/Chenla) + real Poly Haven
+ * paper substrate & organic moisture/fold patina (ZERO flat cartoon oval stain blotches!).
  * May 1, 1998 was a Friday — dates, weekdays, and Buddhist holy days (ថ្ងៃសីល) are historically accurate.
  *
  * @param {"standard" | "noodle" | "ep3_torn"} variant
@@ -36,20 +57,9 @@ function toKhmerDigits(n) {
 export async function renderCambodianCalendarBuffer(variant = "standard") {
   const W = 768;
   const H = 1024;
+  const angkorUri = motifDataUri(path.join(VILLAGE_RAW, "angkor_wat_sunrise.jpg"));
+  const crestUri = motifDataUri("angkor_gold_crest.png", { optional: true });
 
-  // Real golden-hour Angkor Wat sunrise photo for the top 34% header panel
-  const photoW = W - 56;
-  const photoH = 310;
-  const angkorPhoto = await sharp(path.join(VILLAGE_RAW, "angkor_wat_sunrise.jpg"))
-    .resize(photoW, photoH, { fit: "cover", position: "center" })
-    .modulate({
-      brightness: variant === "ep3_torn" ? 0.82 : 0.96,
-      saturation: variant === "ep3_torn" ? 0.65 : 0.94,
-    })
-    .png()
-    .toBuffer();
-
-  // Build exact May 1998 calendar cells (May 1, 1998 = Friday, column index 5 in Sun..Sat)
   const daysHeader = [
     ["អាទិត្យ", "SUN", true],
     ["ចន្ទ", "MON", false],
@@ -69,124 +79,149 @@ export async function renderCambodianCalendarBuffer(variant = "standard") {
     return `${toKhmerDigits(day - 25)} កើត`;
   };
 
-  const gx = 32;
-  const gy = 486;
-  const gw = W - 64;
-  const cw = gw / 7;
-  const ch = 76;
-
-  let gridSvg = "";
-
-  // Weekday header bar
-  gridSvg += `<rect x="${gx}" y="${gy - 52}" width="${gw}" height="52" fill="#8d1b16" rx="3"/>`;
-  for (let c = 0; c < 7; c++) {
-    const [km, en, isSun] = daysHeader[c];
-    const cx = gx + c * cw + cw / 2;
-    const fill = isSun ? "#ffe28a" : "#fbf0d4";
-    gridSvg += `<text x="${cx.toFixed(1)}" y="${gy - 27}" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="16" font-weight="bold" fill="${fill}">${km}</text>`;
-    gridSvg += `<text x="${cx.toFixed(1)}" y="${gy - 9}" text-anchor="middle" font-family="Georgia, serif" font-size="12" font-weight="bold" fill="${isSun ? "#ffd66b" : "#ebd8b2"}">${en}</text>`;
-    if (c > 0) {
-      gridSvg += `<line x1="${(gx + c * cw).toFixed(1)}" y1="${gy - 52}" x2="${(gx + c * cw).toFixed(1)}" y2="${gy + ch * 6}" stroke="rgba(76,48,30,0.38)" stroke-width="1.5"/>`;
-    }
-  }
-
-  // Outer grid border & horizontal row lines
-  gridSvg += `<rect x="${gx}" y="${gy}" width="${gw}" height="${ch * 6}" fill="rgba(255,250,236,0.55)" stroke="#6d3e24" stroke-width="2"/>`;
-  for (let r = 1; r < 6; r++) {
-    gridSvg += `<line x1="${gx}" y1="${gy + r * ch}" x2="${gx + gw}" y2="${gy + r * ch}" stroke="rgba(76,48,30,0.36)" stroke-width="1.5"/>`;
-  }
-
-  // Populate days 1..31 (May 1 = col 5, row 0; May 31 = col 0, row 5)
+  // Build 6×7 May 1998 grid (May 1 = Friday, index 5)
   const ep3Marked = new Set([1, 5, 7, 10]);
-  for (let day = 1; day <= 31; day++) {
-    const idx = 5 + (day - 1);
-    const r = Math.floor(idx / 7);
-    const c = idx % 7;
-    const x = gx + c * cw;
-    const y = gy + r * ch;
-    const cx = x + cw / 2;
-    const isRed = c === 0 || holyDays.has(day);
-    const numColor = isRed ? "#a31814" : "#221a14";
-
-    if (day === 10) {
-      gridSvg += `<rect x="${x + 2}" y="${y + 2}" width="${cw - 4}" height="${ch - 4}" fill="rgba(182,36,24,0.08)"/>`;
+  const cellsHtml = [];
+  for (let idx = 0; idx < 42; idx++) {
+    const day = idx - 4; // idx=5 => day=1
+    const col = idx % 7;
+    if (day < 1 || day > 31) {
+      cellsHtml.push(
+        `<div style="position:relative;border-right:${col < 6 ? "1px solid rgba(72,46,28,0.34)" : "none"};border-bottom:1px solid rgba(72,46,28,0.34);background:rgba(164,138,98,0.08)"></div>`,
+      );
+      continue;
     }
-    // Big crisp Gregorian numeral (top-left/center) + Khmer numeral (top-right)
-    gridSvg += `<text x="${(x + 14).toFixed(1)}" y="${(y + 40).toFixed(1)}" font-family="Georgia, serif" font-size="32" font-weight="bold" fill="${numColor}">${day}</text>`;
-    gridSvg += `<text x="${(x + cw - 10).toFixed(1)}" y="${(y + 27).toFixed(1)}" text-anchor="end" font-family="Khmer Sangam MN, Khmer MN" font-size="16" font-weight="bold" fill="${isRed ? "#9e1c16" : "#5a4636"}">${toKhmerDigits(day)}</text>`;
-    // Authentic lunar calendar line
-    gridSvg += `<text x="${cx.toFixed(1)}" y="${(y + 63).toFixed(1)}" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="12" fill="${holyDays.has(day) ? "#a61e18" : "#6c5945"}">${day === 10 ? "វិសាខបូជា" : lunarNote(day)}</text>`;
-    if (holyDays.has(day)) {
-      // Traditional tiny Buddhist stupa/lotus dot marker
-      gridSvg += `<circle cx="${(x + cw - 16).toFixed(1)}" cy="${(y + 42).toFixed(1)}" r="4.5" fill="#b4221a"/>`;
-    }
+    const isRed = col === 0 || holyDays.has(day);
+    const numColor = isRed ? "#9a1814" : "#1f1812";
+    const bgHighlight = day === 10 ? "rgba(168,32,22,0.09)" : "transparent";
 
-    // Noodle stall puzzle clue: hand-smeared red betel-juice ring around Day 7
+    // Organic hand-drawn fountain-pen / betel ink ring overlays framed around the whole day cell
+    // (shifted slightly up-left so the Gregorian numeral sits clearly inside the ink loop!)
+    let markSvg = "";
     if (variant === "noodle" && day === 7) {
-      gridSvg += `<ellipse cx="${cx.toFixed(1)}" cy="${(y + ch * 0.48).toFixed(1)}" rx="${(cw * 0.43).toFixed(1)}" ry="${(ch * 0.44).toFixed(1)}" transform="rotate(-8 ${cx.toFixed(1)} ${(y + ch * 0.48).toFixed(1)})" fill="rgba(162,18,14,0.16)" stroke="#9a120e" stroke-width="7.5"/>`;
-      gridSvg += `<ellipse cx="${(cx + 2).toFixed(1)}" cy="${(y + ch * 0.5).toFixed(1)}" rx="${(cw * 0.46).toFixed(1)}" ry="${(ch * 0.42).toFixed(1)}" transform="rotate(5 ${cx.toFixed(1)} ${(y + ch * 0.48).toFixed(1)})" fill="none" stroke="rgba(130,14,10,0.65)" stroke-width="3.5"/>`;
+      markSvg =
+        `<svg viewBox="0 0 100 76" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible">` +
+        `<path d="M5 34 C4 8, 34 1, 66 5 C92 9, 96 42, 82 62 C64 75, 20 73, 7 53 C3 45, 4 22, 16 10" fill="rgba(148,18,12,0.11)" stroke="#8c120d" stroke-width="4.6" stroke-linecap="round"/>` +
+        `<path d="M12 10 C40 3, 86 9, 90 36 C92 57, 60 70, 24 65 C8 62, 4 40, 10 20" fill="none" stroke="rgba(116,14,10,0.62)" stroke-width="2.1" stroke-linecap="round"/>` +
+        `</svg>`;
+    } else if (variant === "ep3_torn" && ep3Marked.has(day)) {
+      const rot = day === 1 ? -2 : day === 5 ? 2 : day === 10 ? -1.5 : 2;
+      markSvg =
+        `<svg viewBox="0 0 100 76" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;transform:rotate(${rot}deg)">` +
+        `<path d="M5 34 C4 7, 32 1, 66 4 C92 8, 96 42, 81 61 C62 74, 19 72, 6 52 C2 43, 4 20, 17 9" fill="rgba(124,16,14,0.08)" stroke="#7a1310" stroke-width="3.6" stroke-linecap="round"/>` +
+        `<path d="M12 9 C42 2, 87 10, 90 37 C90 58, 56 70, 22 63" fill="none" stroke="rgba(104,14,12,0.58)" stroke-width="1.8" stroke-linecap="round"/>` +
+        `</svg>`;
     }
 
-    // Ep3 clinic torn calendar clue: dark red ink circles around safe numbers 1, 5, 10 (0), 7
-    if (variant === "ep3_torn" && ep3Marked.has(day)) {
-      gridSvg += `<ellipse cx="${cx.toFixed(1)}" cy="${(y + ch * 0.46).toFixed(1)}" rx="${(cw * 0.4).toFixed(1)}" ry="${(ch * 0.4).toFixed(1)}" fill="rgba(128,16,14,0.14)" stroke="#7c1210" stroke-width="5"/>`;
-    }
+    const holyDot = holyDays.has(day)
+      ? `<div style="position:absolute;right:9px;top:31px;width:8px;height:8px;border-radius:50%;background:#a41e18;box-shadow:0 0 0 1.5px rgba(218,180,82,0.55)"></div>`
+      : "";
+
+    cellsHtml.push(
+      `<div style="position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:8px 10px 6px 14px;` +
+        `border-right:${col < 6 ? "1px solid rgba(72,46,28,0.34)" : "none"};border-bottom:1px solid rgba(72,46,28,0.34);background:${bgHighlight}">` +
+        `<div style="display:flex;align-items:flex-start;justify-content:space-between">` +
+        `<span style="font-family:Georgia,'Times New Roman',serif;font-size:31px;font-weight:700;line-height:1.08;color:${numColor}">${day}</span>` +
+        `<span style="font-family:${FONT_BODY};font-size:14px;font-weight:700;line-height:1.3;letter-spacing:0;color:${isRed ? "#961c16" : "#564332"}">${toKhmerDigits(day)}</span>` +
+        `</div>` +
+        holyDot +
+        `<div style="font-family:${FONT_BODY};font-size:11.5px;line-height:1.32;letter-spacing:0;text-align:center;color:${holyDays.has(day) ? "#9c1c16" : "#5e4c3a"}">${day === 10 ? "វិសាខបូជា" : lunarNote(day)}</div>` +
+        markSvg +
+        `</div>`,
+    );
   }
 
-  // Variant-specific weathering & annotations
-  let extraSvg = "";
-  if (variant === "noodle") {
-    extraSvg += `
-      <rect x="0" y="${H - 135}" width="${W}" height="135" fill="rgba(92,66,38,0.24)"/>
-      <ellipse cx="160" cy="${H - 72}" rx="190" ry="62" fill="rgba(78,54,28,0.2)"/>
-      <ellipse cx="610" cy="${H - 58}" rx="180" ry="52" fill="rgba(70,48,26,0.24)"/>
-      <text x="${W / 2}" y="${H - 22}" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="22" font-weight="bold" fill="#6b1410">7th night of mourning — betel mark on Day 7</text>`;
-  } else if (variant === "ep3_torn") {
-    extraSvg += `
-      <rect x="0" y="0" width="${W}" height="${H}" fill="rgba(96,82,56,0.22)"/>
-      <ellipse cx="140" cy="860" rx="220" ry="110" fill="rgba(64,52,36,0.28)"/>
-      <ellipse cx="640" cy="240" rx="180" ry="120" fill="rgba(68,54,36,0.22)"/>
-      <text x="${W / 2}" y="${H - 22}" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="24" font-weight="bold" fill="#681210">១ · ៥ · ០ · ៧</text>`;
+  const headerCellsHtml = daysHeader
+    .map(
+      ([km, en, isSun], c) =>
+        `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;` +
+        `border-right:${c < 6 ? "1px solid rgba(235,212,162,0.28)" : "none"};padding:4px 2px">` +
+        `<span style="font-family:${FONT_HERITAGE};font-size:14.5px;line-height:1.32;letter-spacing:0;color:${isSun ? "#f0d47e" : "#efe4c6"}">${km}</span>` +
+        `<span style="font-family:${FONT_CONDENSED};font-size:12px;font-weight:700;letter-spacing:1.4px;color:${isSun ? "#ecc862" : "#dfd0ae"}">${en}</span>` +
+        `</div>`,
+    )
+    .join("");
+
+  let footerHtml;
+  if (variant === "ep3_torn") {
+    footerHtml =
+      `<div style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:0 4px">` +
+      `<span style="font-family:${FONT_BODY};font-size:12.5px;letter-spacing:0;color:#62201a">● ថ្ងៃសីល · ១០ ឧសភា វិសាខបូជា</span>` +
+      `<span style="font-family:${FONT_HAND};font-size:26px;font-weight:700;letter-spacing:4px;color:#681310;transform:rotate(-1.2deg)">១ · ៥ · ០ · ៧</span>` +
+      `<span style="font-family:${FONT_LATIN};font-size:12px;font-weight:700;letter-spacing:1px;color:#4e3d2d">PHNOM PENH · 1998</span>` +
+      `</div>`;
+  } else if (variant === "noodle") {
+    footerHtml =
+      `<div style="display:flex;align-items:center;justify-content:center;width:100%">` +
+      `<span style="font-family:Georgia,serif;font-style:italic;font-size:21px;font-weight:700;color:#6b1410">7th night of mourning — betel mark on Day 7</span>` +
+      `</div>`;
   } else {
-    extraSvg += `
-      <text x="36" y="${H - 24}" font-family="Khmer Sangam MN, Khmer MN" font-size="14" fill="#6e2820">● ថ្ងៃសីល · ១០ ឧសភា វិសាខបូជា (Visak Bochea)</text>
-      <text x="${W - 36}" y="${H - 24}" text-anchor="end" font-family="Georgia, serif" font-size="14" fill="#524030">PHNOM PENH · CAMBODIA</text>`;
+    footerHtml =
+      `<div style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:0 4px">` +
+      `<span style="font-family:${FONT_BODY};font-size:13.5px;letter-spacing:0;color:#6e241c">● ថ្ងៃសីល · ១០ ឧសភា វិសាខបូជា (Visak Bochea)</span>` +
+      `<span style="font-family:${FONT_LATIN};font-size:13px;font-weight:700;letter-spacing:1.2px;color:#4c3b2c">PHNOM PENH · CAMBODIA</span>` +
+      `</div>`;
   }
 
-  // Subtle paper texture & vintage crease lines
-  const baseSvg = Buffer.from(`<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <linearGradient id="paperBg" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#f2e7cf"/>
-        <stop offset="55%" stop-color="#e9dab8"/>
-        <stop offset="100%" stop-color="#d8c39b"/>
-      </linearGradient>
-      <linearGradient id="metalBar" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#c8b07a"/>
-        <stop offset="50%" stop-color="#8b6f38"/>
-        <stop offset="100%" stop-color="#5c4720"/>
-      </linearGradient>
-    </defs>
-    <rect width="${W}" height="${H}" fill="url(#paperBg)"/>
-    <!-- Top brass/tin wall-calendar binding strip + hanging hole -->
-    <rect x="0" y="0" width="${W}" height="24" fill="url(#metalBar)"/>
-    <circle cx="${W / 2}" cy="12" r="6" fill="#2b2116" stroke="#dfc78e" stroke-width="2"/>
-    <!-- Decorative Cambodian double gold-crimson frame around Angkor Wat header -->
-    <rect x="20" y="34" width="${W - 40}" height="${photoH + 16}" fill="#7c1614" rx="4"/>
-    <rect x="24" y="38" width="${W - 48}" height="${photoH + 8}" fill="none" stroke="#e4c26b" stroke-width="2.5" rx="2"/>
-    <!-- Title banner below Angkor Wat photo -->
-    <rect x="20" y="366" width="${W - 40}" height="62" fill="#7c1614" rx="3"/>
-    <rect x="24" y="370" width="${W - 48}" height="54" fill="none" stroke="#e0bc66" stroke-width="1.5" rx="2"/>
-    <text x="${W / 2}" y="395" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="24" font-weight="bold" fill="#fce8b4">ប្រតិទិន ឆ្នាំ ១៩៩៨ · ព.ស. ២៥៤២ · ខែពិសាខ</text>
-    <text x="${W / 2}" y="418" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" letter-spacing="2" fill="#f3d68a">KINGDOM OF CAMBODIA · MAY 1998</text>
-    ${gridSvg}
-    <!-- Subtle horizontal fold crease across center -->
-    <line x1="0" y1="490" x2="${W}" y2="490" stroke="rgba(90,68,42,0.12)" stroke-width="2"/>
-    ${extraSvg}
-  </svg>`);
+  const photoFilter =
+    variant === "ep3_torn"
+      ? "brightness(0.84) contrast(1.04) saturate(0.68) sepia(0.18)"
+      : "brightness(0.95) contrast(1.05) saturate(0.92)";
 
-  return sharp(baseSvg)
-    .composite([{ input: angkorPhoto, left: 28, top: 42 }])
+  const html =
+    `<div style="position:relative;width:${W}px;height:${H}px;overflow:hidden;display:flex;flex-direction:column;` +
+    `background:linear-gradient(180deg,#ebe0c6 0%,#e2d2b0 55%,#d2bc92 100%)">` +
+    // Top stamped brass/tin wall-calendar binding strip + hanging hole
+    `<div style="position:relative;height:24px;background:linear-gradient(180deg,#bea46e,#7e6330 55%,#4f3c1b);border-bottom:1.5px solid #3a2a10;flex-shrink:0">` +
+    `<div style="position:absolute;left:50%;top:5px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#221a12;border:2px solid #d8be84;box-shadow:inset 0 1px 3px rgba(0,0,0,0.75)"></div>` +
+    `</div>` +
+    `<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:12px 24px 16px;gap:10px">` +
+    // Angkor Wat sunrise photographic header in crimson-and-gold Cambodian frame
+    `<div style="position:relative;height:324px;padding:7px;background:#761614;border-radius:3px;box-shadow:0 2px 6px rgba(24,14,6,0.28);flex-shrink:0">` +
+    `<div style="position:relative;width:100%;height:100%;border:2px solid #d8b55d;overflow:hidden">` +
+    `<img src="${angkorUri}" alt="" style="width:100%;height:100%;display:block;object-fit:cover;object-position:center;filter:${photoFilter}"/>` +
+    `<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,10,4,0.08) 0%,transparent 55%,rgba(34,12,6,0.48) 100%)"></div>` +
+    // Authentic subtle Angkor Beer sponsor corner crest on the 1998 Cambodian wall calendar
+    `<div style="position:absolute;left:12px;bottom:8px;display:flex;align-items:center;gap:8px;padding:3px 10px;background:rgba(116,20,18,0.82);border:1px solid #d8b458;border-radius:2px">` +
+    (crestUri
+      ? `<img src="${crestUri}" alt="" style="width:30px;height:20px;object-fit:cover;border-radius:1px"/>`
+      : "") +
+    `<span style="font-family:${FONT_DISPLAY};font-size:15px;line-height:1.3;letter-spacing:0;color:#efe0b4">ស្រាបៀរអង្គរ</span>` +
+    `<span style="font-family:${FONT_BODY};font-size:10px;line-height:1.3;letter-spacing:0;color:#e0c47e">ប្រទេសយើង ស្រាបៀរយើង</span>` +
+    `</div>` +
+    `</div>` +
+    `</div>` +
+    // Crimson & gold month/year banner
+    `<div style="position:relative;padding:6px 14px;background:linear-gradient(90deg,#6c1412,#821816 50%,#6c1412);border:1.5px solid #d6b25c;border-radius:2px;text-align:center;flex-shrink:0">` +
+    `<div style="font-family:${FONT_DISPLAY};font-size:23px;line-height:1.35;letter-spacing:0;color:#f3dfb0">ប្រតិទិន ឆ្នាំ ១៩៩៨ · ព.ស. ២៥៤២ · ខែពិសាខ</div>` +
+    `<div style="font-family:Georgia,serif;font-size:15px;font-weight:700;letter-spacing:2.4px;color:#e6c87a">KINGDOM OF CAMBODIA · MAY 1998</div>` +
+    `</div>` +
+    // Calendar table (weekday header + 6 rows × 7 cols)
+    `<div style="flex:1;display:flex;flex-direction:column;border:2px solid #683b22;background:rgba(246,240,224,0.58);overflow:hidden">` +
+    `<div style="display:grid;grid-template-columns:repeat(7,1fr);height:48px;background:linear-gradient(180deg,#861915,#6d1310);border-bottom:1.5px solid #d6b25c;flex-shrink:0">${headerCellsHtml}</div>` +
+    `<div style="flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(6,1fr)">${cellsHtml.join("")}</div>` +
+    `</div>` +
+    // Footer notes
+    `<div style="flex-shrink:0;padding-top:2px">${footerHtml}</div>` +
+    `</div>` +
+    // Subtle natural horizontal paper fold crease across center (NO geometric stain ovals!)
+    `<div style="position:absolute;left:0;right:0;top:492px;height:4px;background:linear-gradient(180deg,rgba(78,56,34,0.16),rgba(255,248,230,0.08),rgba(78,56,34,0.06));pointer-events:none"></div>` +
+    `</div>`;
+
+  const renderedPng = await renderHtmlLabel({ width: W, height: H, html, scale: 2 });
+  const finished = await finishPackagingTexture(renderedPng, {
+    substrate: "matte_paper",
+    wear: variant === "ep3_torn" ? 0.62 : 0.34,
+    seed: `cambodia_calendar_${variant}`,
+    halftone: 0.03,
+    warmShift: variant === "ep3_torn" ? 0.2 : 0.12,
+    desaturate: variant === "ep3_torn" ? 0.2 : 0.12,
+    maxWhite: variant === "ep3_torn" ? 212 : 222,
+  });
+
+  return sharp(finished.data, {
+    raw: { width: finished.width, height: finished.height, channels: finished.channels },
+  })
     .png()
     .toBuffer();
 }
@@ -816,80 +851,220 @@ async function buildKramaCheckTexture() {
     .toFile(path.join(OUT_DIR, "krama_check_red.webp"));
 }
 
-/** Builds two crisp vintage Phnom Penh French-Khmer clinic apothecary bottle labels (for Ep3). */
+/**
+ * Builds two authentic letterpress rag-paper Cambodian pharmacy / clinic bottle labels:
+ *  - `clinic_apothecary_a.webp`: ឱសថស្ថានភ្នំពេញ PPM (Alcool Camphré 90° · ២៥០ ម.ល.)
+ *  - `clinic_apothecary_b.webp`: ឱសថបុរាណ គ្រូខ្មែរ (Sirop Tonique Herbal · ១៥០ ម.ល.)
+ * Rendered in headless Chrome + real Poly Haven rag-paper tooth, ink soak, and organic patina.
+ */
 async function buildClinicApothecaryLabels() {
-  const mkLabel = (bg, border, kmHead, frHead, sub, code) =>
-    Buffer.from(`<svg width="512" height="256" xmlns="http://www.w3.org/2000/svg">
-      <rect width="512" height="256" fill="${bg}"/>
-      <rect x="12" y="12" width="488" height="232" fill="none" stroke="${border}" stroke-width="5"/>
-      <rect x="20" y="20" width="472" height="216" fill="none" stroke="${border}" stroke-width="1.5"/>
-      <text x="256" y="64" text-anchor="middle" font-family="Khmer Sangam MN, Khmer MN" font-size="26" font-weight="bold" fill="${border}">${kmHead}</text>
-      <line x1="52" y1="80" x2="460" y2="80" stroke="${border}" stroke-width="2"/>
-      <text x="256" y="132" text-anchor="middle" font-family="Georgia, serif" font-size="34" font-weight="bold" fill="#1e1712">${frHead}</text>
-      <text x="256" y="168" text-anchor="middle" font-family="Georgia, serif" font-size="18" fill="#46372a">${sub}</text>
-      <line x1="88" y1="192" x2="424" y2="192" stroke="${border}" stroke-width="1.2"/>
-      <text x="256" y="220" text-anchor="middle" font-family="Georgia, serif" font-size="15" font-weight="bold" fill="${border}">${code}</text>
-    </svg>`);
+  const labelAHtml =
+    `<div style="position:relative;width:512px;height:256px;overflow:hidden;display:flex;background:linear-gradient(155deg,#e5dcc4,#d8ccb0 65%,#cbbca0);color:#201812">` +
+    kbachBorderSvg({
+      width: 512,
+      height: 256,
+      color: "#861b16",
+      accentColor: "#2e241c",
+      style: "pharmacy",
+      inset: 8,
+      opacity: 0.86,
+    }) +
+    // Left apothecary side panel (usage + ministry seal)
+    `<div style="width:108px;height:100%;padding:18px 8px 18px 16px;display:flex;flex-direction:column;justify-content:space-between;border-right:0.9px solid rgba(134,27,22,0.34);font-family:${FONT_BODY};font-size:7.2px;line-height:1.42;letter-spacing:0">` +
+    `<div>` +
+    `<div style="font-weight:700;color:#861b16;margin-bottom:2px">ប្រើខាងក្រៅប៉ុណ្ណោះ</div>` +
+    `<div style="opacity:0.84">ហាមទទួលទាន។ រក្សាទុកឱ្យឆ្ងាយពីភ្លើង និងកុមារ។</div>` +
+    `</div>` +
+    `<div style="display:flex;flex-direction:column;align-items:center;gap:4px">` +
+    ministrySealSvg({ regNo: "PPM-89", color: "#761c18", size: 32, label: "ឱសថ" }) +
+    `<span style="font-family:Menlo,monospace;font-size:6.5px;opacity:0.75">250 ml · 90°</span>` +
+    `</div>` +
+    `</div>` +
+    // Center letterpress hero panel
+    `<div style="flex:1;padding:16px 14px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center">` +
+    `<div style="display:flex;align-items:center;gap:8px;border-bottom:1.2px solid #861b16;padding-bottom:5px;width:100%;justify-content:center">` +
+    `<svg width="20" height="20" viewBox="0 0 24 24"><rect x="9.5" y="3" width="5" height="18" rx="0.8" fill="#861b16"/><rect x="3" y="9.5" width="18" height="5" rx="0.8" fill="#861b16"/></svg>` +
+    `<span style="font-family:${FONT_HERITAGE};font-size:17px;line-height:1.35;letter-spacing:0;color:#861b16">ឱសថស្ថានភ្នំពេញ PPM</span>` +
+    `</div>` +
+    `<div style="display:flex;flex-direction:column;align-items:center;gap:3px">` +
+    `<div style="font-family:${FONT_DISPLAY};font-size:25px;line-height:1.3;letter-spacing:0;color:#1d1612">អាល់កុលកំបោរ ៩០°</div>` +
+    `<div style="font-family:Georgia,serif;font-size:15px;font-weight:700;letter-spacing:1.6px;color:#342820">ALCOOL CAMPHRÉ</div>` +
+    `<div style="font-family:${FONT_BODY};font-size:9.5px;line-height:1.38;letter-spacing:0;color:#5a221c">ប្រើខាងក្រៅ • លាងរបួស និងសម្លាប់មេរោគ • ២៥០ ម.ល.</div>` +
+    `</div>` +
+    `<div style="display:flex;align-items:center;justify-content:space-between;width:100%;border-top:0.8px solid rgba(134,27,22,0.42);padding-top:5px">` +
+    lotStampHtml({
+      lot: "១៩៨៩-A",
+      exp: "1999",
+      color: "#761915",
+      bg: "rgba(218,206,180,0.45)",
+      rotate: -2.2,
+      compact: true,
+    }) +
+    `<span style="font-family:${FONT_BODY};font-size:8.5px;color:#3e2f24;letter-spacing:0">ភ្នំពេញ • កម្ពុជា</span>` +
+    `</div>` +
+    `</div>` +
+    // Right barcode & formula strip
+    `<div style="width:104px;height:100%;padding:18px 16px 18px 8px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;border-left:0.9px solid rgba(134,27,22,0.34);font-family:${FONT_BODY};font-size:6.8px;line-height:1.38;letter-spacing:0">` +
+    `<div style="text-align:center">` +
+    `<div style="font-weight:700;color:#861b16">រូបមន្តឱសថ</div>` +
+    `<div style="opacity:0.82">អាល់កុល ៩០°<br/>កំបោរស ១០%<br/>ទឹកបរិសុទ្ធ</div>` +
+    `</div>` +
+    ean13Svg(cambodiaEan13("884202000250"), {
+      width: 78,
+      height: 32,
+      fg: "#1c1612",
+      bg: "#e6dec8",
+      border: true,
+    }) +
+    `<div style="font-family:Menlo,monospace;font-size:6.2px;opacity:0.76">PHARMACIE PPM</div>` +
+    `</div>` +
+    `</div>`;
 
-  await sharp(
-    mkLabel(
-      "#e8dec2",
-      "#8c1d18",
-      "ឱសថស្ថានភ្នំពេញ · កំពង់ស្ពឺ",
-      "ALCOOL CAMPHRÉ",
-      "USAGE EXTERNE · 90° · 250 ml",
-      "PHARMACIE DU CAMBODGE · LOT 1989",
-    ),
-  )
-    .webp({ quality: 88, effort: 5 })
-    .toFile(path.join(OUT_DIR, "clinic_apothecary_a.webp"));
+  const herbThumb = motifImgHtml("herbal_lemongrass.png", {
+    optional: true,
+    frame: "oval",
+    blendMode: "multiply",
+    opacity: 0.78,
+    filter: "sepia(0.32) contrast(1.04) saturate(0.84)",
+    borderColor: "rgba(28,74,54,0.7)",
+    borderWidth: 1.1,
+    style: "width:68px;height:52px;flex-shrink:0;",
+  });
 
-  await sharp(
-    mkLabel(
-      "#e3dbb8",
-      "#1c4c38",
-      "ទឹកថ្នាំបុរាណ · មន្ទីរពេទ្យស្រុក",
-      "SIROP TONIQUE",
-      "ÉLIXIR HERBAL · FORMULE KHMÈRE",
-      "PHNOM PENH · CAMBODGE · 150 ml",
-    ),
-  )
-    .webp({ quality: 88, effort: 5 })
-    .toFile(path.join(OUT_DIR, "clinic_apothecary_b.webp"));
+  const labelBHtml =
+    `<div style="position:relative;width:512px;height:256px;overflow:hidden;display:flex;background:linear-gradient(155deg,#e2dac0,#d5cbb0 65%,#c6ba9c);color:#1c201a">` +
+    kbachBorderSvg({
+      width: 512,
+      height: 256,
+      color: "#1c4a36",
+      accentColor: "#8a6828",
+      style: "classic",
+      inset: 8,
+      opacity: 0.86,
+    }) +
+    // Left herbal directions & seal
+    `<div style="width:108px;height:100%;padding:18px 8px 18px 16px;display:flex;flex-direction:column;justify-content:space-between;border-right:0.9px solid rgba(28,74,54,0.34);font-family:${FONT_BODY};font-size:7px;line-height:1.4;letter-spacing:0">` +
+    `<div>` +
+    `<div style="font-weight:700;color:#1c4a36;margin-bottom:2px">គ្រឿងផ្សំធម្មជាតិ</div>` +
+    `<div style="opacity:0.84">ឫសឈើបុរាណខ្មែរ ស្លឹកគ្រៃ ខ្ញី និងទឹកឃ្មុំព្រៃ។</div>` +
+    `</div>` +
+    `<div style="display:flex;flex-direction:column;align-items:center;gap:3px">` +
+    ministrySealSvg({ regNo: "KSP-89", color: "#1c4a36", size: 30, label: "គ្រូខ្មែរ" }) +
+    `<span style="font-family:Menlo,monospace;font-size:6.4px;opacity:0.75">150 ml</span>` +
+    `</div>` +
+    `</div>` +
+    // Center traditional apothecary panel
+    `<div style="flex:1;padding:15px 12px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center">` +
+    `<div style="font-family:${FONT_HERITAGE};font-size:16px;line-height:1.34;letter-spacing:0;color:#1c4a36;border-bottom:1.1px solid #1c4a36;padding-bottom:4px;width:100%">ឱសថបុរាណ គ្រូខ្មែរ</div>` +
+    `<div style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%">` +
+    herbThumb +
+    `<div style="display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px">` +
+    `<div style="font-family:${FONT_DISPLAY};font-size:21px;line-height:1.3;letter-spacing:0;color:#18241d">ទឹកថ្នាំបំប៉នរុក្ខជាតិ</div>` +
+    `<div style="font-family:Georgia,serif;font-size:12.5px;font-weight:700;letter-spacing:1.2px;color:#284836">SIROP TONIQUE</div>` +
+    `<div style="font-family:${FONT_BODY};font-size:8.5px;line-height:1.35;letter-spacing:0;color:#4a3c2c">មន្ទីរពេទ្យស្រុក • ១៥០ ម.ល.</div>` +
+    `</div>` +
+    `</div>` +
+    // Handwritten prescription dose line in Freehand script
+    `<div style="display:flex;align-items:center;justify-content:space-between;width:100%;border-top:0.8px solid rgba(28,74,54,0.38);padding-top:4px">` +
+    `<span style="font-family:${FONT_HAND};font-size:12px;color:#2a221c;transform:rotate(-0.8deg)">ពិសា ១ ស្លាបព្រា × ២ ដង/ថ្ងៃ</span>` +
+    `<span style="font-family:${FONT_BODY};font-size:8px;color:#1c4a36;letter-spacing:0">កំពង់ស្ពឺ • កម្ពុជា</span>` +
+    `</div>` +
+    `</div>` +
+    // Right lot & barcode
+    `<div style="width:104px;height:100%;padding:18px 16px 18px 8px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;border-left:0.9px solid rgba(28,74,54,0.34)">` +
+    lotStampHtml({
+      lot: "៨៩-04",
+      exp: "1998",
+      color: "#1c4a36",
+      bg: "rgba(216,210,186,0.45)",
+      rotate: 1.8,
+      compact: true,
+    }) +
+    ean13Svg(cambodiaEan13("884202100150"), {
+      width: 78,
+      height: 32,
+      fg: "#181612",
+      bg: "#e5dec8",
+      border: true,
+    }) +
+    `<div style="font-family:${FONT_BODY};font-size:6.8px;color:#2d4638;text-align:center;letter-spacing:0">រូបមន្តបុរាណខ្មែរ</div>` +
+    `</div>` +
+    `</div>`;
+
+  await buildPackagingBatch([
+    {
+      id: "clinic_apothecary_a",
+      width: 512,
+      height: 256,
+      substrate: "matte_paper",
+      wear: 0.56,
+      misregister: 0.5,
+      outPath: path.join(OUT_DIR, "clinic_apothecary_a.webp"),
+      html: labelAHtml,
+    },
+    {
+      id: "clinic_apothecary_b",
+      width: 512,
+      height: 256,
+      substrate: "matte_paper",
+      wear: 0.58,
+      misregister: 0.5,
+      outPath: path.join(OUT_DIR, "clinic_apothecary_b.webp"),
+      html: labelBHtml,
+    },
+  ]);
 }
 
-export async function buildAllRealisticPropTextures() {
+/**
+ * Rebuilds ONLY the upgraded calendars (`cambodia_real_calendar.webp`,
+ * `cambodia_calendar_ep3_torn.webp`) and apothecary bottle labels
+ * (`clinic_apothecary_a.webp`, `clinic_apothecary_b.webp`).
+ *
+ * CRITICAL COORDINATION GUARD: NEVER touches `cambodia_calendar_noodle.webp`
+ * (exclusively owned by `tools/build-puzzle-props-textures.mjs`), nor existing
+ * book atlases, peang glaze, lotus petals, enamel pot, or krama textures.
+ */
+export async function buildCalendarsAndApothecaryLabels() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const calStd = await renderCambodianCalendarBuffer("standard");
-  await sharp(calStd)
-    .webp({ quality: 88, effort: 5 })
-    .toFile(path.join(OUT_DIR, "cambodia_real_calendar.webp"));
-
-  const calNoodle = await renderCambodianCalendarBuffer("noodle");
-  await sharp(calNoodle)
-    .webp({ quality: 88, effort: 5 })
-    .toFile(path.join(OUT_DIR, "cambodia_calendar_noodle.webp"));
+  await writeWebp(path.join(OUT_DIR, "cambodia_real_calendar.webp"), calStd, { quality: 88 });
 
   const calEp3 = await renderCambodianCalendarBuffer("ep3_torn");
-  await sharp(calEp3)
-    .webp({ quality: 88, effort: 5 })
-    .toFile(path.join(OUT_DIR, "cambodia_calendar_ep3_torn.webp"));
+  await writeWebp(path.join(OUT_DIR, "cambodia_calendar_ep3_torn.webp"), calEp3, { quality: 88 });
 
-  await buildBookTextures();
-  await buildPeangJarTextures();
-  await buildLotusPetalTextures();
-  await buildCleanEnamelPotTexture();
-  await buildKramaCheckTexture();
   await buildClinicApothecaryLabels();
 
   console.log(
-    "Built realistic prop textures: 3 Cambodian calendars, 3 real book atlases + page edges, peang glaze PBR, lotus petal PBR, clean enamel, krama check, clinic apothecary labels.",
+    "Built realistic calendars & apothecary labels: cambodia_real_calendar, cambodia_calendar_ep3_torn, clinic_apothecary_a, clinic_apothecary_b (cambodia_calendar_noodle untouched).",
   );
   return { calStd };
 }
 
+export async function buildAllRealisticPropTextures(opts = {}) {
+  const { includeStaticAssets = false } = opts;
+  const { calStd } = await buildCalendarsAndApothecaryLabels();
+
+  // Only regenerate static book/peang/lotus/enamel/krama assets when explicitly requested
+  // or if missing on disk, keeping existing curated static textures untouched by default.
+  const staticChecks = [
+    ["khmer_books_atlas.webp", buildBookTextures],
+    ["peang_glaze_bc.webp", buildPeangJarTextures],
+    ["lotus_petal_bc.webp", buildLotusPetalTextures],
+    ["enamel_pot_clean.webp", buildCleanEnamelPotTexture],
+    ["krama_check_red.webp", buildKramaCheckTexture],
+  ];
+  for (const [marker, fn] of staticChecks) {
+    if (includeStaticAssets || !fs.existsSync(path.join(OUT_DIR, marker))) {
+      await fn();
+    }
+  }
+
+  return { calStd };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  buildAllRealisticPropTextures().catch((err) => {
+  const includeStaticAssets = process.argv.includes("--all");
+  buildAllRealisticPropTextures({ includeStaticAssets }).catch((err) => {
     console.error(err);
     process.exit(1);
   });

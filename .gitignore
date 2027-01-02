@@ -3,6 +3,7 @@ node_modules/
 dist/
 coverage/
 .vite/
+.wrangler/
 
 # Intermediate art exports (regenerated from art-source/ by Blender)
 art-export/*
@@ -23,6 +24,7 @@ art-source/**/*.bvh
 art-source/**/*.png
 art-source/**/*.jpg
 art-source/**/*.jpeg
+art-source/**/*.webp
 art-source/**/*.tif
 art-source/**/*.exr
 art-source/**/*.hdr
@@ -89,5 +91,3 @@ art-source/textures/ep2/T_ep2_spirit_house_*
 art-source/textures/ep2/T_ep2_hall_throne_*
 art-source/textures/ep2/T_ep2_funeral_photos_*
 art-source/textures/ep2/T_ep2_kmaoch_*
-# Local Vercel project link and pulled environment files
-.vercel/

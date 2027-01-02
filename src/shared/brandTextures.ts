@@ -638,11 +638,188 @@ export const VILLAGE_BRAND_IDS = [
   "tc_curtain_silk_bc",
   "tc_curtain_silk_n",
   "tc_curtain_silk_r",
+  // Runtime GLB Khmer brand swaps (Round 6/7 shop signs, noodle packs/cartons, oil tin, taxi cabin/posters, studio wall prints)
+  "studio_print_nineties_l",
+  "studio_print_colour",
+  "sign_angkor_beer",
+  "sign_coca_cola",
+  "sign_castrol_2t",
+  "sign_shell_ngk",
+  "sign_indomie_haohao",
+  "sign_colgate_panadol",
+  "sign_tiger_eagle",
+  "sign_milo_nescafe",
+  "noodle_pack_indomie_bc",
+  "noodle_pack_haohao_bc",
+  "noodle_pack_n",
+  "indomie_carton_box",
+  "haohao_carton_box",
+  "r7_khmer_oil_tin_bc",
+  "taxi_khmer_posters_clean",
+  "taxi_radio_dial_khmer",
+  "taxi_meter_face_khmer",
 ] as const;
 
 export type VillageBrandId = (typeof VILLAGE_BRAND_IDS)[number];
 
 export type Ep1BrandKey = VillageBrandId | StudioBrandId;
+
+export type BrandSubstrateClass =
+  "mattePaper" | "semiGlossLabel" | "foilPouch" | "lithoTin" | "waxedCarton" | "glazedCeramic";
+
+export interface BrandSubstrateSpec {
+  readonly substrate: BrandSubstrateClass;
+  readonly roughness: number;
+  readonly metallic: number;
+  readonly clearCoat: number;
+  readonly bumpBrand: VillageBrandId;
+  readonly bumpLevel: number;
+}
+
+const SUBSTRATE_SPECS: Readonly<Record<BrandSubstrateClass, BrandSubstrateSpec>> = {
+  mattePaper: {
+    substrate: "mattePaper",
+    roughness: 0.85,
+    metallic: 0.0,
+    clearCoat: 0,
+    bumpBrand: "paper_fiber_n",
+    bumpLevel: 0.4,
+  },
+  semiGlossLabel: {
+    substrate: "semiGlossLabel",
+    roughness: 0.48,
+    metallic: 0.04,
+    clearCoat: 0.22,
+    bumpBrand: "paper_fiber_n",
+    bumpLevel: 0.28,
+  },
+  foilPouch: {
+    substrate: "foilPouch",
+    roughness: 0.38,
+    metallic: 0.16,
+    clearCoat: 0.42,
+    bumpBrand: "noodle_pack_n",
+    bumpLevel: 0.38,
+  },
+  lithoTin: {
+    substrate: "lithoTin",
+    roughness: 0.4,
+    metallic: 0.32,
+    clearCoat: 0.28,
+    bumpBrand: "vd_tin_n",
+    bumpLevel: 0.35,
+  },
+  waxedCarton: {
+    substrate: "waxedCarton",
+    roughness: 0.56,
+    metallic: 0.0,
+    clearCoat: 0.18,
+    bumpBrand: "paper_fiber_n",
+    bumpLevel: 0.26,
+  },
+  glazedCeramic: {
+    substrate: "glazedCeramic",
+    roughness: 0.26,
+    metallic: 0.0,
+    clearCoat: 0.55,
+    bumpBrand: "al_porcelain_n",
+    bumpLevel: 0.22,
+  },
+};
+
+const MATTE_PAPER_BRANDS = new Set<string>([
+  "panadol_box",
+  "matchbox_label",
+  "omo_detergent",
+  "state_express_555",
+  "marlboro_red",
+  "rasmei_newspaper",
+  "koh_newspaper",
+  "cambodia_stamp",
+  "hero_ink_label",
+  "clinic_apothecary_a",
+  "clinic_apothecary_b",
+  "caltex_oil_bottle_label_bc",
+  "indomie_carton_box",
+  "haohao_carton_box",
+  "incense_collar_khmer_bc",
+  "cambodia_1997_map",
+  "cambodia_real_calendar",
+  "cambodia_calendar_noodle",
+  "cambodia_calendar_ep3_torn",
+  "ledger_kerosene_spread_bc",
+  "pelikan_eraser",
+]);
+
+const SEMI_GLOSS_LABEL_BRANDS = new Set<string>([
+  "angkor_beer_label",
+  "vital_water_label",
+  "coca_cola_label",
+  "fanta_orange_label",
+  "kampot_fish_sauce",
+  "chinsu_chili_label",
+  "knife_oil_label",
+  "eagle_oil_label",
+  "axe_oil_label",
+  "dettol_label",
+  "nin_jiom_bottle",
+  "pearl_river_vinegar",
+  "erguotou_rice_wine",
+  "florida_water_label",
+  "brylcreem_label",
+  "maggi_seasoning",
+  "three_crabs_sauce",
+  "sunsilk_shampoo",
+  "nescafe_label",
+]);
+
+const FOIL_POUCH_BRANDS = new Set<string>(["indomie_pack", "haohao_noodles", "ajinomoto_msg"]);
+
+const LITHO_TIN_BRANDS = new Set<string>([
+  "caltex_kerosene",
+  "caltex_kerosene_tin_bc",
+  "r7_khmer_oil_tin_bc",
+  "danisa_tin_lid",
+  "nivea_tin_lid",
+  "castrol_2t_tin",
+  "eveready_battery",
+  "khong_guan_tin",
+  "milo_tin_label",
+  "ayam_sardines",
+  "ayam_sardines_side",
+  "longevity_milk",
+  "jasmine_tea_tin",
+  "tiger_balm_label",
+  "agnesia_powder",
+  "johnsons_powder",
+]);
+
+const WAXED_CARTON_BRANDS = new Set<string>([
+  "yeos_chrysanthemum",
+  "nin_jiom_box",
+  "mosquito_coil_box",
+  "imperial_leather",
+  "gillette_blades",
+  "tdk_cassette",
+  "colgate_tube",
+  "lux_soap",
+]);
+
+/**
+ * Classifies an Episode 1 brand texture into its physical packaging substrate class
+ * (uncoated paper, semi-gloss bottle label, BOPP foil pouch, lithographed tinplate,
+ * waxed carton, or glazed ceramic) for calibrated PBR roughness, metallic, clearcoat,
+ * and tactile micro-bump relief.
+ */
+export function brandSubstrateSpec(id: Ep1BrandKey): BrandSubstrateSpec {
+  if (id === "rooster_mug") return SUBSTRATE_SPECS.glazedCeramic;
+  if (FOIL_POUCH_BRANDS.has(id) || id.startsWith("noodle_pack_")) return SUBSTRATE_SPECS.foilPouch;
+  if (LITHO_TIN_BRANDS.has(id)) return SUBSTRATE_SPECS.lithoTin;
+  if (MATTE_PAPER_BRANDS.has(id)) return SUBSTRATE_SPECS.mattePaper;
+  if (WAXED_CARTON_BRANDS.has(id)) return SUBSTRATE_SPECS.waxedCarton;
+  if (SEMI_GLOSS_LABEL_BRANDS.has(id)) return SUBSTRATE_SPECS.semiGlossLabel;
+  return SUBSTRATE_SPECS.semiGlossLabel;
+}
 
 const VILLAGE_SET = new Set<string>(VILLAGE_BRAND_IDS);
 
@@ -672,6 +849,8 @@ export function swapMaterialAlbedoTexture(
     clearCoat?: number;
     anisotropy?: number;
     defaultInvertY?: boolean;
+    /** When true, also updates `emissiveTexture` on backlit materials that already carry one. */
+    updateEmissive?: boolean;
   },
 ): Texture | null {
   const mat = scene.getMaterialByName(materialName);
@@ -690,6 +869,9 @@ export function swapMaterialAlbedoTexture(
     tex.vOffset = existing.vOffset;
   }
   mat.albedoTexture = tex;
+  if (opts?.updateEmissive && mat.emissiveTexture) {
+    mat.emissiveTexture = tex;
+  }
   if (opts?.albedoColor) mat.albedoColor.copyFrom(opts.albedoColor);
   if (opts?.roughness !== undefined) mat.roughness = opts.roughness;
   if (opts?.clearCoat !== undefined) {

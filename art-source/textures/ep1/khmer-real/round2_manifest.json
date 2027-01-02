@@ -1,0 +1,1541 @@
+{
+  "generatedAt": "2027-01-02T14:10:53.924Z",
+  "owner": "real-media-round2",
+  "summary": {
+    "postersCount": 10,
+    "packagingCount": 72,
+    "postersWithKhmerScript": 9,
+    "packagingWithKhmerScript": 28,
+    "aspectRatioRangePosters": [
+      1.56,
+      1.91
+    ]
+  },
+  "qaAudit": {
+    "sharpVerified": true,
+    "visuallyInspectedViaReadFile": true,
+    "zeroThaiScriptOrBrands": true,
+    "zeroWatermarks": true,
+    "zeroSyntheticOverlays": true,
+    "zeroUsExportFlags": true,
+    "contactSheets": {
+      "posters": "/Users/bondeth/.gemini/antigravity/brain/ef2b499c-b26c-4d8b-8436-842552cadf14/scratch/r2_posters_sheet.png",
+      "packaging": "/Users/bondeth/.gemini/antigravity/brain/ef2b499c-b26c-4d8b-8436-842552cadf14/scratch/r2_packaging_sheet.png"
+    }
+  },
+  "signReplacementMap": {
+    "sign_angkor_beer": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_angkor_beer_can.jpg",
+    "sign_angkor_beer_alt": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_angkor_beer.jpg",
+    "sign_castrol_2t": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_tela_or_sokimex.jpg",
+    "sign_colgate_panadol": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_kinal_ppm.jpg",
+    "sign_tiger_eagle": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_naga_balm_kh.webp",
+    "bonus_cambodia_beer": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_cambodia_beer.png",
+    "bonus_vital_water": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_vital_or_kulen.jpg",
+    "bonus_lyly_snacks": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_lyly_or_leangleng.jpg",
+    "bonus_krud_kunkhmer": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_hanuman_or_krud.jpg",
+    "bonus_ize_trio": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_ize_trio.jpg"
+  },
+  "posters": [
+    {
+      "file": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_angkor_beer.jpg",
+      "filename": "poster_r2_angkor_beer.jpg",
+      "width": 1280,
+      "height": 720,
+      "aspectRatio": 1.78,
+      "format": "jpeg",
+      "bytes": 169429,
+      "brand": "Angkor Beer (Portfolio: Angkor / Extra Stout / Angkor Sky)",
+      "company": "Cambrew Ltd. (Sihanoukville, Cambodia)",
+      "khmerScriptPresent": true,
+      "khmerTextObserved": "ពួកយើង រួមគ្នា ក្នុងនាមជាអ្នកគាំទ្រ | ពិសាគ្រឿងស្រវឹង សូមកុំបើកបរ",
+      "sourceUrl": "https://i.ytimg.com/vi/QXd6-6c5Zs0/maxresdefault.jpg",
+      "recommendedEp1Slots": [
+        "sign_angkor_beer (ALT — full Angkor bottle/can portfolio)",
+        "studio_wall_poster"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_angkor_beer_can.jpg",
+      "filename": "poster_r2_angkor_beer_can.jpg",
+      "width": 1280,
+      "height": 720,
+      "aspectRatio": 1.78,
+      "format": "jpeg",
+      "bytes": 166468,
+      "brand": "Angkor Beer",
+      "company": "Cambrew Ltd. (Sihanoukville, Cambodia)",
+      "khmerScriptPresent": true,
+      "khmerTextObserved": "សំណាងពិត គឺការចែករំលែក ស្នាមញញឹម | ស្រាបៀរ អង្គរ ESTD 1992 | ពិសាគ្រឿងស្រវឹង សូមកុំបើកបរ",
+      "sourceUrl": "https://i.ytimg.com/vi/zF0P_zIY5wY/maxresdefault.jpg",
+      "recommendedEp1Slots": [
+        "sign_angkor_beer (PRIMARY — iconic frosted Angkor Beer can + Khmer headline)",
+        "studio_wall_poster",
+        "village_shop_sign"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_cambodia_beer.png",
+      "filename": "poster_r2_cambodia_beer.png",
+      "width": 1100,
+      "height": 605,
+      "aspectRatio": 1.82,
+      "format": "png",
+      "bytes": 894271,
+      "brand": "Cambodia Beer",
+      "company": "Khmer Beverages (Chip Mong Group)",
+      "khmerScriptPresent": true,
+      "khmerTextObserved": "២០លានរៀល ១០០រង្វាន់",
+      "sourceUrl": "https://cdn.sabay.com/cdn/media.sabay.com/media/PR-Photos/April-(5)/626b54dc252b8_1651201200_large.png",
+      "recommendedEp1Slots": [
+        "sign_angkor_beer (ALT)",
+        "sign_shell_ngk (ALT)",
+        "studio_wall_poster"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_hanuman_or_krud.jpg",
+      "filename": "poster_r2_hanuman_or_krud.jpg",
+      "width": 1921,
+      "height": 1005,
+      "aspectRatio": 1.91,
+      "format": "jpeg",
+      "bytes": 797233,
+      "brand": "Krud Beer & V-Active (Kun Khmer)",
+      "company": "Vattanac Brewery (Cambodia)",
+      "khmerScriptPresent": true,
+      "khmerTextObserved": "Krud គុនខ្មែរ | ទទក | V-ACTIVE | NR6: BOREY RONG ROEUNG MARKET",
+      "sourceUrl": "https://oknmedia.ap-south-1.linodeobjects.com/2023/08/cover-1.jpg",
+      "recommendedEp1Slots": [
+        "sign_shell_ngk (ALT)",
+        "sign_angkor_beer (ALT)",
+        "village_kun_khmer_billboard"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_ize_trio.jpg",
+      "filename": "poster_r2_ize_trio.jpg",
+      "width": 1366,
+      "height": 768,
+      "aspectRatio": 1.78,
+      "format": "jpeg",
+      "bytes": 234211,
+      "brand": "IZE (Lemon / Cola / Fruit Punch)",
+      "company": "Khmer Beverages (Chip Mong Group)",
+      "khmerScriptPresent": true,
+      "khmerTextObserved": "ឡូយកាលីប | KB KHMER BEVERAGES | IZE LEMON / COLA / FRUIT PUNCH | WHAT THE FUN!",
+      "sourceUrl": "https://media.sabay.com/media/Sopheng-Media/Izenewcan/6110d59258470_1628493180.jpg",
+      "recommendedEp1Slots": [
+        "sign_coca_cola (ALT — all 3 IZE flavors)",
+        "studio_wall_poster"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_kinal_ppm.jpg",
+      "filename": "poster_r2_kinal_ppm.jpg",
+      "width": 1280,
+      "height": 720,
+      "aspectRatio": 1.78,
+      "format": "jpeg",
+      "bytes": 131333,
+      "brand": "Kinal (PPM Pharma)",
+      "company": "Pharma Product Manufacturing (PPM, Phnom Penh)",
+      "khmerScriptPresent": true,
+      "khmerTextObserved": "គីណាល់ KINAL DOULEURS-FIEVRE | កាប់ស៊ុលខៀវ | ឈឺក្បាល ឈឺធ្មេញ ឈឺចុកចាប់រាងកាយ | អាចរកទិញបាននៅតាមបណ្តាឱសថស្ថាននានា | Tel: 017 666 037",
+      "sourceUrl": "https://i.ytimg.com/vi/ang9UoCcJbU/maxresdefault.jpg",
+      "recommendedEp1Slots": [
+        "sign_colgate_panadol (PRIMARY — full-bleed Cambodian pharmacy poster)",
+        "village_pharmacy_sign"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_lyly_or_leangleng.jpg",
+      "filename": "poster_r2_lyly_or_leangleng.jpg",
+      "width": 1280,
+      "height": 720,
+      "aspectRatio": 1.78,
+      "format": "jpeg",
+      "bytes": 162829,
+      "brand": "LyLy Food",
+      "company": "LyLy Food Industry Co., Ltd. (Cambodia)",
+      "khmerScriptPresent": true,
+      "khmerTextObserved": "លីលី LyLy | ខ្ញុំចូលចិត្តលីលីចំណីអាហារស្តង់ដារអន្តរជាតិ ដែលជាផលិតផលរបស់ខ្មែរ",
+      "sourceUrl": "https://i.ytimg.com/vi/O27sXjxQy4Y/maxresdefault.jpg",
+      "recommendedEp1Slots": [
+        "sign_indomie_haohao (ALT)",
+        "sign_milo_nescafe (ALT)",
+        "village_shop_snack_sign",
+        "studio_wall_poster"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_naga_balm_kh.webp",
+      "filename": "poster_r2_naga_balm_kh.webp",
+      "width": 1598,
+      "height": 1024,
+      "aspectRatio": 1.56,
+      "format": "webp",
+      "bytes": 329864,
+      "brand": "Senteurs d'Angkor (Angkor Balm Strong & Apothecary)",
+      "company": "Senteurs d'Angkor (Siem Reap, Cambodia)",
+      "khmerScriptPresent": false,
+      "khmerTextObserved": "ANGKOR BALM strong | Senteurs d'Angkor | SOLID PERFUME | SPECIAL OFFER 25% discount",
+      "sourceUrl": "https://senteursdangkor.com/wp-content/uploads/2026/12/SDA-website-mailpoet-year-end-promotion.webp",
+      "recommendedEp1Slots": [
+        "sign_tiger_eagle (PRIMARY — 1.56:1 Cambodian apothecary balm poster with baked-in typography)"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_tela_or_sokimex.jpg",
+      "filename": "poster_r2_tela_or_sokimex.jpg",
+      "width": 1920,
+      "height": 1080,
+      "aspectRatio": 1.78,
+      "format": "jpeg",
+      "bytes": 1136059,
+      "brand": "Kampuchea Tela",
+      "company": "Kampuchea Tela Co., Ltd. (Cambodia)",
+      "khmerScriptPresent": true,
+      "khmerTextObserved": "តេលាខ្មែរ | ឱកាសឈ្នះរង្វាន់ប្រាក់លាន 500 លានរៀល | រង្វាន់ទី១ 100លានរៀល",
+      "sourceUrl": "https://oknmedia.ap-south-1.linodeobjects.com/2026/07/99.jpg",
+      "recommendedEp1Slots": [
+        "sign_castrol_2t (PRIMARY — full-bleed 16:9 Kampuchea Tela fuel/station poster)",
+        "village_roadside_fuel_sign"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/posters-r2/poster_r2_vital_or_kulen.jpg",
+      "filename": "poster_r2_vital_or_kulen.jpg",
+      "width": 1280,
+      "height": 720,
+      "aspectRatio": 1.78,
+      "format": "jpeg",
+      "bytes": 92042,
+      "brand": "Vital Premium Water",
+      "company": "One More Manufacturing Co., Ltd. (Cambodia)",
+      "khmerScriptPresent": true,
+      "khmerTextObserved": "វីតាល់ ទឹកពិសាគុណភាពខ្ពស់ | ឆ្លុះបញ្ចាំងពី ឧត្តមភាព",
+      "sourceUrl": "https://i.ytimg.com/vi/RjZU0r_19dA/maxresdefault.jpg",
+      "recommendedEp1Slots": [
+        "sign_coca_cola (ALT)",
+        "sign_milo_nescafe (ALT)",
+        "studio_wall_poster"
+      ]
+    }
+  ],
+  "packaging": [
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/angkor_cigarette.jpg",
+      "filename": "angkor_cigarette.jpg",
+      "width": 327,
+      "height": 513,
+      "aspectRatio": 0.64,
+      "format": "jpeg",
+      "bytes": 56245,
+      "brand": "Angkor 20 Classic Virginia Cigarettes (Vintage Cambodia)",
+      "company": "Viniton Tobacco Co., Ltd. (Cambodia)",
+      "category": "tobacco",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://www.zigsam.at/l8/B_Cig/Angkor-20fKH2005.jpg",
+      "recommendedEp1Slots": [
+        "atlas_cigarette_1",
+        "village_counter_tobacco"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/angkor_cookies_box.webp",
+      "filename": "angkor_cookies_box.webp",
+      "width": 615,
+      "height": 448,
+      "aspectRatio": 1.37,
+      "format": "webp",
+      "bytes": 48190,
+      "brand": "Angkor Cookies (Souvenir Box)",
+      "company": "Angkor Cookies (Siem Reap, Cambodia)",
+      "category": "snack",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://angkorcookies.com/wp-content/uploads/2026/12/product-angkor-cookies.webp",
+      "recommendedEp1Slots": [
+        "atlas_biscuit_tin",
+        "studio_cookies",
+        "village_snacks"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/angkor_cookies_petit.webp",
+      "filename": "angkor_cookies_petit.webp",
+      "width": 454,
+      "height": 346,
+      "aspectRatio": 1.31,
+      "format": "webp",
+      "bytes": 32656,
+      "brand": "Angkor Petit Cookies",
+      "company": "Angkor Cookies (Siem Reap, Cambodia)",
+      "category": "snack",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://angkorcookies.com/wp-content/uploads/2026/12/product-petit-cookies.webp",
+      "recommendedEp1Slots": [
+        "atlas_cookies_small",
+        "studio_cookies"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/angkor_extra_stout.png",
+      "filename": "angkor_extra_stout.png",
+      "width": 1024,
+      "height": 1024,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 239471,
+      "brand": "Angkor Extra Stout",
+      "company": "Cambrew Ltd.",
+      "category": "drink",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0683/1554/5920/files/angkor-extra-stout-330ml-pts-pack6-801932.png?v=1745364892",
+      "recommendedEp1Slots": [
+        "atlas_angkor_stout",
+        "village_beer_shelf"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/angkor_milk_plain.jpg",
+      "filename": "angkor_milk_plain.jpg",
+      "width": 344,
+      "height": 793,
+      "aspectRatio": 0.43,
+      "format": "jpeg",
+      "bytes": 91815,
+      "brand": "AngkorMilk Fresh Milk Plain",
+      "company": "Angkor Dairy Products Co., Ltd.",
+      "category": "drink",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1736321828396",
+      "recommendedEp1Slots": [
+        "atlas_milk_plain",
+        "studio_dairy"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/angkor_milk_sweet.jpg",
+      "filename": "angkor_milk_sweet.jpg",
+      "width": 695,
+      "height": 830,
+      "aspectRatio": 0.84,
+      "format": "jpeg",
+      "bytes": 71198,
+      "brand": "AngkorMilk Fresh Milk Sweetened",
+      "company": "Angkor Dairy Products Co., Ltd.",
+      "category": "drink",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1736321010674",
+      "recommendedEp1Slots": [
+        "atlas_milk_carton",
+        "studio_dairy",
+        "village_drinks"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/angkor_sky_can.jpg",
+      "filename": "angkor_sky_can.jpg",
+      "width": 1080,
+      "height": 1080,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 89506,
+      "brand": "Angkor Sky",
+      "company": "Cambrew Ltd.",
+      "category": "drink",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1732863903962",
+      "recommendedEp1Slots": [
+        "atlas_angkor_sky",
+        "village_beer_shelf"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/ara_cigarette.jpg",
+      "filename": "ara_cigarette.jpg",
+      "width": 327,
+      "height": 501,
+      "aspectRatio": 0.65,
+      "format": "jpeg",
+      "bytes": 41478,
+      "brand": "Ara King Size Cigarettes (Vintage Cambodia)",
+      "company": "BAT / Cambodia",
+      "category": "tobacco",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://www.zigsam.at/l01/B_Cig/AraKingSize-20fKH2008.jpg",
+      "recommendedEp1Slots": [
+        "atlas_cigarette_2",
+        "village_counter_tobacco"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/bodia_body_wash.jpg",
+      "filename": "bodia_body_wash.jpg",
+      "width": 1080,
+      "height": 1080,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 65419,
+      "brand": "Bodia Natural Shower Gel (Honey & Lime)",
+      "company": "Bodia Cambodian Apothecary",
+      "category": "toiletry",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0761/3451/5021/files/Natural_Shower_Gel_Honey_Lime_500ml.jpg?v=1771828903",
+      "recommendedEp1Slots": [
+        "atlas_body_wash",
+        "studio_toiletries"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/bodia_holistic_oil.png",
+      "filename": "bodia_holistic_oil.png",
+      "width": 1080,
+      "height": 1080,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 683990,
+      "brand": "Bodia Holistic Massage Oil Collection",
+      "company": "Bodia Cambodian Apothecary",
+      "category": "toiletry",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0761/3451/5021/files/Holistic_massage_oil_100ml_packaging_bottle_collection.png?v=1791354806",
+      "recommendedEp1Slots": [
+        "atlas_massage_oil",
+        "studio_toiletries"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/bodia_mosquito.jpg",
+      "filename": "bodia_mosquito.jpg",
+      "width": 1080,
+      "height": 1080,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 51218,
+      "brand": "Bodia Natural Mosquito Repellent",
+      "company": "Bodia Cambodian Apothecary",
+      "category": "household",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0761/3451/5021/files/Natural_Mosquito_Repellent_150mL_made_in_Cambodia_82932342-f033-41a5-8e88-3c4bfc3facc6.jpg?v=1791346943",
+      "recommendedEp1Slots": [
+        "atlas_mosquito_repellent",
+        "village_household"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/bodia_oil.jpg",
+      "filename": "bodia_oil.jpg",
+      "width": 1080,
+      "height": 1080,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 76303,
+      "brand": "Bodia Pure Essential Oil Lemongrass",
+      "company": "Bodia Cambodian Apothecary",
+      "category": "toiletry",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0761/3451/5021/files/Pure_Essential_Oil_Lemongrass_made_in_Cambodia.jpg?v=1771479021",
+      "recommendedEp1Slots": [
+        "atlas_herbal_oil",
+        "studio_remedies"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/bodia_saponem_soap.jpg",
+      "filename": "bodia_saponem_soap.jpg",
+      "width": 1080,
+      "height": 1080,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 97345,
+      "brand": "Bodia Saponem Soap (Kaffir Lime & Spirulina)",
+      "company": "Bodia Cambodian Apothecary",
+      "category": "toiletry",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0761/3451/5021/files/Natural_Saponem_Soap_Kaffir_Lime_Spirulina-100gr_made-in-cambodia.jpg?v=1771913437",
+      "recommendedEp1Slots": [
+        "atlas_soap_box",
+        "studio_toiletries"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/bodia_shampoo.jpg",
+      "filename": "bodia_shampoo.jpg",
+      "width": 1080,
+      "height": 1080,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 69835,
+      "brand": "Bodia Natural Shampoo (Aloe Vera & Rice)",
+      "company": "Bodia Cambodian Apothecary",
+      "category": "toiletry",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0761/3451/5021/files/natural_shampoo_Aloe_Vera_Rice_400ml_made_in_cambodia.jpg?v=1771912013",
+      "recommendedEp1Slots": [
+        "atlas_shampoo",
+        "studio_toiletries"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/cambodia_beer_black.jpg",
+      "filename": "cambodia_beer_black.jpg",
+      "width": 1080,
+      "height": 1080,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 262285,
+      "brand": "Cambodia Beer Black",
+      "company": "Khmer Beverages",
+      "category": "drink",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1767843190527",
+      "recommendedEp1Slots": [
+        "atlas_beer_stout",
+        "village_beer_shelf"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/cambodia_beer_lite.jpg",
+      "filename": "cambodia_beer_lite.jpg",
+      "width": 600,
+      "height": 600,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 60252,
+      "brand": "Cambodia Beer Lite",
+      "company": "Khmer Beverages",
+      "category": "drink",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1767843049653",
+      "recommendedEp1Slots": [
+        "atlas_beer_lite",
+        "village_beer_shelf"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/cambodia_cola_can.webp",
+      "filename": "cambodia_cola_can.webp",
+      "width": 500,
+      "height": 500,
+      "aspectRatio": 1,
+      "format": "webp",
+      "bytes": 17756,
+      "brand": "Cambodia Cola",
+      "company": "Khmer Beverages",
+      "category": "drink",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1777106868525.webp",
+      "recommendedEp1Slots": [
+        "atlas_soda_red",
+        "studio_cola_case",
+        "village_drinks"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/cambodia_water_pack.jpg",
+      "filename": "cambodia_water_pack.jpg",
+      "width": 600,
+      "height": 600,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 98370,
+      "brand": "Cambodia Premium Water",
+      "company": "Khmer Beverages",
+      "category": "drink",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1730097162514",
+      "recommendedEp1Slots": [
+        "atlas_cambodia_water",
+        "village_water_carton"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/confirel_palm_sugar_bag.jpg",
+      "filename": "confirel_palm_sugar_bag.jpg",
+      "width": 3527,
+      "height": 5290,
+      "aspectRatio": 0.67,
+      "format": "jpeg",
+      "bytes": 1339515,
+      "brand": "Confirel Thnot Organic Palm Sugar 500g Bag",
+      "company": "Confirel Cambodia",
+      "category": "food",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/1012/3080/5285/files/oraganic_bag_500g.jpg?v=1786090120",
+      "recommendedEp1Slots": [
+        "atlas_palm_sugar_bag",
+        "village_pantry"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/confirel_palm_sugar_box.jpg",
+      "filename": "confirel_palm_sugar_box.jpg",
+      "width": 5343,
+      "height": 3562,
+      "aspectRatio": 1.5,
+      "format": "jpeg",
+      "bytes": 1266916,
+      "brand": "Confirel Thnot Organic Kampong Speu Palm Sugar Box",
+      "company": "Confirel Cambodia",
+      "category": "food",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/1012/3080/5285/files/oraganic_box.jpg?v=1786090590",
+      "recommendedEp1Slots": [
+        "atlas_palm_sugar_box",
+        "studio_pantry"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/ecosaart_cleaner.png",
+      "filename": "ecosaart_cleaner.png",
+      "width": 600,
+      "height": 600,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 134951,
+      "brand": "Eco Saart Multi-Purpose Cleaner",
+      "company": "Eco Saart / Senteurs d'Angkor (Cambodia)",
+      "category": "household",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/8846101180782.png",
+      "recommendedEp1Slots": [
+        "atlas_cleaner_spray",
+        "village_household"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/ecosaart_detergent.png",
+      "filename": "ecosaart_detergent.png",
+      "width": 600,
+      "height": 600,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 201928,
+      "brand": "Eco Saart Khmer Laundry Detergent",
+      "company": "Eco Saart / Senteurs d'Angkor (Cambodia)",
+      "category": "household",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/8846101180867.png",
+      "recommendedEp1Slots": [
+        "atlas_detergent",
+        "studio_household",
+        "village_household"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/ecosaart_mosquito.png",
+      "filename": "ecosaart_mosquito.png",
+      "width": 600,
+      "height": 600,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 91250,
+      "brand": "Eco Saart Mosquito Repellent",
+      "company": "Eco Saart / Senteurs d'Angkor (Cambodia)",
+      "category": "household",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/8846101181017.png",
+      "recommendedEp1Slots": [
+        "atlas_mosquito_spray",
+        "village_household"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/ganzberg_snow_beer.jpg",
+      "filename": "ganzberg_snow_beer.jpg",
+      "width": 1080,
+      "height": 1080,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 206164,
+      "brand": "Ganzberg Snow",
+      "company": "Ganzberg Brewery (Cambodia)",
+      "category": "drink",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1752293257535",
+      "recommendedEp1Slots": [
+        "atlas_ganzberg_snow",
+        "village_beer_shelf"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/hanuman_black_can.jpg",
+      "filename": "hanuman_black_can.jpg",
+      "width": 1000,
+      "height": 1000,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 53791,
+      "brand": "Hanuman Black",
+      "company": "Hanuman Beverages",
+      "category": "drink",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1704260806018",
+      "recommendedEp1Slots": [
+        "atlas_hanuman_black",
+        "studio_beer"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/hanuman_sugarfree.webp",
+      "filename": "hanuman_sugarfree.webp",
+      "width": 500,
+      "height": 500,
+      "aspectRatio": 1,
+      "format": "webp",
+      "bytes": 18138,
+      "brand": "Hanuman Sugar Free",
+      "company": "Hanuman Beverages",
+      "category": "drink",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1796877959737.webp",
+      "recommendedEp1Slots": [
+        "atlas_hanuman_light",
+        "village_beer_shelf"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/ize_cola_can_clean.jpg",
+      "filename": "ize_cola_can_clean.jpg",
+      "width": 600,
+      "height": 600,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 28417,
+      "brand": "IZE Cola",
+      "company": "Khmer Beverages",
+      "category": "drink",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/8847100740700.jpg",
+      "recommendedEp1Slots": [
+        "atlas_ize_cola",
+        "studio_drinks",
+        "village_drinks"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/kambio_body_wash.jpg",
+      "filename": "kambio_body_wash.jpg",
+      "width": 755,
+      "height": 755,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 67072,
+      "brand": "Kambio Natural Local Body Wash Refill",
+      "company": "Kambio Nature & Scent (Cambodia)",
+      "category": "toiletry",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1753861586704",
+      "recommendedEp1Slots": [
+        "atlas_shampoo_pouch",
+        "village_toiletries"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/kampot_pepper_kirum.jpg",
+      "filename": "kampot_pepper_kirum.jpg",
+      "width": 2100,
+      "height": 2100,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 484001,
+      "brand": "Kirum Smoked Kampot Red Pepper",
+      "company": "Confirel Cambodia",
+      "category": "food",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/1012/3080/5285/files/KIRUMKAMPOTREDPEPPERSmok100G.jpg?v=1785225313",
+      "recommendedEp1Slots": [
+        "atlas_kampot_pepper",
+        "studio_spices"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/kampot_pepper_laplant.jpg",
+      "filename": "kampot_pepper_laplant.jpg",
+      "width": 1074,
+      "height": 1074,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 203454,
+      "brand": "La Plantation Kampot Pepper",
+      "company": "La Plantation (Kampot, Cambodia)",
+      "category": "food",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1702007190347",
+      "recommendedEp1Slots": [
+        "atlas_pepper_bag",
+        "studio_spices"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/khmer_cooking_oil_corn.png",
+      "filename": "khmer_cooking_oil_corn.png",
+      "width": 1024,
+      "height": 1024,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 79542,
+      "brand": "Sokhak Cambodian Corn Cooking Oil",
+      "company": "Sokhak (Cambodia)",
+      "category": "food",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0683/1554/5920/files/sokhak-oil-8241104.png?v=1752741991",
+      "recommendedEp1Slots": [
+        "atlas_cooking_oil_2",
+        "village_cooking_oil"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/khmer_cooking_oil_rice.png",
+      "filename": "khmer_cooking_oil_rice.png",
+      "width": 1024,
+      "height": 1024,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 74326,
+      "brand": "Sokhak Cambodian Rice Bran Cooking Oil",
+      "company": "Sokhak (Cambodia)",
+      "category": "food",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0683/1554/5920/files/sokhak-oil-3977674.png?v=1752741993",
+      "recommendedEp1Slots": [
+        "atlas_cooking_oil_1",
+        "village_cooking_oil",
+        "studio_pantry"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/khmer_pickles_pepper.jpg",
+      "filename": "khmer_pickles_pepper.jpg",
+      "width": 2583,
+      "height": 3875,
+      "aspectRatio": 0.67,
+      "format": "jpeg",
+      "bytes": 245543,
+      "brand": "Kirum Marinated Kampot Pepper",
+      "company": "Confirel Cambodia",
+      "category": "food",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0683/1554/5920/files/kirum-marinated-kampot-pepper-30g-893328.jpg?v=1738926442",
+      "recommendedEp1Slots": [
+        "atlas_pickles_1",
+        "village_condiments"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/khmer_prahok_galangal.png",
+      "filename": "khmer_prahok_galangal.png",
+      "width": 1024,
+      "height": 1024,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 193721,
+      "brand": "Kirum Prahok Powder Galangal",
+      "company": "Confirel Cambodia",
+      "category": "food",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0683/1554/5920/files/kirum-prahok-powder-galangal-70g-301402.png?v=1744322728",
+      "recommendedEp1Slots": [
+        "atlas_seasoning_jar",
+        "village_condiments"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/khmer_prahok_strong.png",
+      "filename": "khmer_prahok_strong.png",
+      "width": 1024,
+      "height": 1024,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 230213,
+      "brand": "Kirum Prahok Powder Strong",
+      "company": "Confirel Cambodia",
+      "category": "food",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0683/1554/5920/files/modern-khmer-prahok-strong-70g-986465.png?v=1744322769",
+      "recommendedEp1Slots": [
+        "atlas_prahok_jar",
+        "village_condiments"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/kingdom_ipa_bottle.jpg",
+      "filename": "kingdom_ipa_bottle.jpg",
+      "width": 1080,
+      "height": 1080,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 268979,
+      "brand": "Kingdom India Pale Ale",
+      "company": "Kingdom Breweries (Phnom Penh)",
+      "category": "drink",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1723516690108",
+      "recommendedEp1Slots": [
+        "atlas_craft_beer",
+        "studio_drinks"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/kingdom_pilsener_bottle.jpg",
+      "filename": "kingdom_pilsener_bottle.jpg",
+      "width": 1080,
+      "height": 1080,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 326588,
+      "brand": "Kingdom Pilsener",
+      "company": "Kingdom Breweries (Phnom Penh)",
+      "category": "drink",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1723516474677",
+      "recommendedEp1Slots": [
+        "atlas_pilsener",
+        "studio_drinks"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/kirel_palm_wine.jpg",
+      "filename": "kirel_palm_wine.jpg",
+      "width": 1080,
+      "height": 1080,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 111957,
+      "brand": "Kirel Cambodian Palm Wine",
+      "company": "Confirel Cambodia",
+      "category": "drink",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/1012/3080/5285/files/22_2.png?v=1785908814",
+      "recommendedEp1Slots": [
+        "atlas_palm_wine",
+        "village_liquor_shelf"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/kirisu_chocolate.png",
+      "filename": "kirisu_chocolate.png",
+      "width": 512,
+      "height": 512,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 118795,
+      "brand": "Kirisu Farm Chocolate Milk",
+      "company": "Kirisu Farm (Takeo, Cambodia)",
+      "category": "drink",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://www.kirisufarm.com/wp-content/uploads/2023/02/Chocolate.png",
+      "recommendedEp1Slots": [
+        "atlas_choco_milk",
+        "studio_dairy"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/kirisu_yogurt.png",
+      "filename": "kirisu_yogurt.png",
+      "width": 512,
+      "height": 512,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 281701,
+      "brand": "Kirisu Farm Plain Yogurt",
+      "company": "Kirisu Farm (Takeo, Cambodia)",
+      "category": "drink",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://www.kirisufarm.com/wp-content/uploads/2023/02/Yogurt-Plain.png",
+      "recommendedEp1Slots": [
+        "atlas_yogurt",
+        "studio_dairy"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/kofi_cambodia.png",
+      "filename": "kofi_cambodia.png",
+      "width": 1024,
+      "height": 1024,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 222069,
+      "brand": "KOFI Shake n Ice Khmer Coffee",
+      "company": "KOFI Co., Ltd. (Cambodia)",
+      "category": "food",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0683/1554/5920/files/kofi-34g15-604809.png?v=1745364886",
+      "recommendedEp1Slots": [
+        "atlas_coffee_1",
+        "studio_coffee"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/krud_energy.jpg",
+      "filename": "krud_energy.jpg",
+      "width": 5048,
+      "height": 5048,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 1203241,
+      "brand": "Krud Pilsener / Energy",
+      "company": "Vattanac Brewery",
+      "category": "drink",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1682653921439",
+      "recommendedEp1Slots": [
+        "atlas_krud_green",
+        "studio_carton_drinks"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/krud_ice_energy.jpg",
+      "filename": "krud_ice_energy.jpg",
+      "width": 5000,
+      "height": 5000,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 1118534,
+      "brand": "Krud Ice",
+      "company": "Vattanac Brewery",
+      "category": "drink",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1682654024682",
+      "recommendedEp1Slots": [
+        "atlas_krud_blue",
+        "studio_carton_drinks"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/krukhmer_balm.jpg",
+      "filename": "krukhmer_balm.jpg",
+      "width": 594,
+      "height": 594,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 112583,
+      "brand": "Kru Khmer Herbal Balm",
+      "company": "Kru Khmer Botanical (Cambodia)",
+      "category": "remedy",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://krukhmer.com/wp-content/uploads/2024/07/herbalbalm.jpg",
+      "recommendedEp1Slots": [
+        "atlas_herbal_balm",
+        "village_remedies"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/krukhmer_guard.jpg",
+      "filename": "krukhmer_guard.jpg",
+      "width": 1000,
+      "height": 1000,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 252863,
+      "brand": "Kru Khmer Herbal Guard Spray",
+      "company": "Kru Khmer Botanical (Cambodia)",
+      "category": "household",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://krukhmer.com/wp-content/uploads/2024/07/herbalguard.jpg",
+      "recommendedEp1Slots": [
+        "atlas_herbal_spray",
+        "village_household"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/krukhmer_mist.jpg",
+      "filename": "krukhmer_mist.jpg",
+      "width": 1000,
+      "height": 1000,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 108053,
+      "brand": "Kru Khmer Aroma Mist",
+      "company": "Kru Khmer Botanical (Cambodia)",
+      "category": "toiletry",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://krukhmer.com/wp-content/uploads/2024/07/aromamist.jpg",
+      "recommendedEp1Slots": [
+        "atlas_aroma_mist",
+        "studio_toiletries"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/krukhmer_soap.jpg",
+      "filename": "krukhmer_soap.jpg",
+      "width": 1000,
+      "height": 1000,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 137915,
+      "brand": "Kru Khmer Herbal Square Soap",
+      "company": "Kru Khmer Botanical (Cambodia)",
+      "category": "toiletry",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://krukhmer.com/wp-content/uploads/2024/07/squaresoap.jpg",
+      "recommendedEp1Slots": [
+        "atlas_krukhmer_soap",
+        "village_toiletries"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/kulen_water_pack.jpg",
+      "filename": "kulen_water_pack.jpg",
+      "width": 900,
+      "height": 754,
+      "aspectRatio": 1.19,
+      "format": "jpeg",
+      "bytes": 82608,
+      "brand": "Eau Kulen Natural Mineral Water (24-pack carton)",
+      "company": "Kulara Water Co., Ltd. (Siem Reap)",
+      "category": "drink",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1743757969536",
+      "recommendedEp1Slots": [
+        "atlas_water_case",
+        "village_water_carton",
+        "studio_water"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/luxury_cigarette.jpg",
+      "filename": "luxury_cigarette.jpg",
+      "width": 324,
+      "height": 510,
+      "aspectRatio": 0.64,
+      "format": "jpeg",
+      "bytes": 30345,
+      "brand": "Luxury Virginia Blend Cigarettes (Vintage Cambodia)",
+      "company": "Viniton Tobacco Co., Ltd. (Cambodia)",
+      "category": "tobacco",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://www.zigsam.at/l04/B_Cig/Luxury-20fKH2009.jpg",
+      "recommendedEp1Slots": [
+        "atlas_cigarette_3",
+        "village_counter_tobacco"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/lyly_crackers_flat.jpg",
+      "filename": "lyly_crackers_flat.jpg",
+      "width": 977,
+      "height": 1280,
+      "aspectRatio": 0.76,
+      "format": "jpeg",
+      "bytes": 317214,
+      "brand": "LyLy Snow Rice Crackers (Flat Front Bag)",
+      "company": "LyLy Food Industry Co., Ltd.",
+      "category": "snack",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://media.sabay.com/media/Commercial/Social-Album/Social-100/LyLY-Rice-Cracker/5f17e4c78bf11_1595401380.jpg",
+      "recommendedEp1Slots": [
+        "atlas_lyly_crackers",
+        "studio_snacks",
+        "village_snack_hangers"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/lyly_durian_crackers.jpg",
+      "filename": "lyly_durian_crackers.jpg",
+      "width": 1280,
+      "height": 1148,
+      "aspectRatio": 1.11,
+      "format": "jpeg",
+      "bytes": 202072,
+      "brand": "LyLy Durian Rice Crackers",
+      "company": "LyLy Food Industry Co., Ltd.",
+      "category": "snack",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://media.sabay.com/media/Commercial/Social-Album/Social-100/LyLY-Rice-Cracker/5f180da697334_1595411820.jpg",
+      "recommendedEp1Slots": [
+        "atlas_lyly_durian",
+        "studio_snacks",
+        "village_snack_hangers"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/meechiet_carton_beef.webp",
+      "filename": "meechiet_carton_beef.webp",
+      "width": 1024,
+      "height": 1024,
+      "aspectRatio": 1,
+      "format": "webp",
+      "bytes": 91574,
+      "brand": "Mee Chiet Beef Stew (Corrugated Shipping Carton)",
+      "company": "One More Manufacturing Co., Ltd.",
+      "category": "carton",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1779785631245.webp",
+      "recommendedEp1Slots": [
+        "meechiet_shipping_carton_1 (PRIMARY)",
+        "village_shop_carton_stack",
+        "studio_noodle_box"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/meechiet_carton_chicken.webp",
+      "filename": "meechiet_carton_chicken.webp",
+      "width": 530,
+      "height": 530,
+      "aspectRatio": 1,
+      "format": "webp",
+      "bytes": 20780,
+      "brand": "Mee Chiet Chicken Soup (Corrugated Shipping Carton)",
+      "company": "One More Manufacturing Co., Ltd.",
+      "category": "carton",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1777108532094.webp",
+      "recommendedEp1Slots": [
+        "meechiet_shipping_carton_3 (ALT)",
+        "village_shop_carton_stack"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/meechiet_carton_pork.webp",
+      "filename": "meechiet_carton_pork.webp",
+      "width": 300,
+      "height": 300,
+      "aspectRatio": 1,
+      "format": "webp",
+      "bytes": 12034,
+      "brand": "Mee Chiet Minced Pork (Corrugated Shipping Carton)",
+      "company": "One More Manufacturing Co., Ltd.",
+      "category": "carton",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1779786024078.webp",
+      "recommendedEp1Slots": [
+        "meechiet_shipping_carton_2 (PRIMARY)",
+        "village_shop_carton_stack"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/meechiet_chicken_egg.webp",
+      "filename": "meechiet_chicken_egg.webp",
+      "width": 372,
+      "height": 450,
+      "aspectRatio": 0.83,
+      "format": "webp",
+      "bytes": 31124,
+      "brand": "Mee Chiet Chicken Egg Noodles",
+      "company": "One More Manufacturing Co., Ltd.",
+      "category": "food",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1779851149151.webp",
+      "recommendedEp1Slots": [
+        "atlas_noodles_extra",
+        "village_noodles"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/mondulkiri_3in1.png",
+      "filename": "mondulkiri_3in1.png",
+      "width": 1024,
+      "height": 1024,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 195880,
+      "brand": "Mondulkiri Coffee 3-in-1 Box",
+      "company": "Mondulkiri Coffee (Cambodia)",
+      "category": "food",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0683/1554/5920/files/mondulkiri-coffee-3in1-french-vanilla-flavored-coffee-mix-16g-x-20-pcs-223848.png?v=1745451756",
+      "recommendedEp1Slots": [
+        "atlas_coffee_2",
+        "studio_coffee",
+        "village_coffee"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/ppm_caltoux_syrup.png",
+      "filename": "ppm_caltoux_syrup.png",
+      "width": 1024,
+      "height": 1024,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 182266,
+      "brand": "PPM Caltoux Cough Syrup",
+      "company": "Pharma Product Manufacturing (PPM, Phnom Penh)",
+      "category": "remedy",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0619/2581/8567/products/Caltoux-Syrup-100ml-Adulte-local.png?v=1653019668",
+      "recommendedEp1Slots": [
+        "atlas_cough_syrup_1",
+        "studio_pharma",
+        "village_pharmacy"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/ppm_carbotoux_syrup.png",
+      "filename": "ppm_carbotoux_syrup.png",
+      "width": 1024,
+      "height": 1024,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 162919,
+      "brand": "PPM Carbotoux Cough Syrup",
+      "company": "Pharma Product Manufacturing (PPM, Phnom Penh)",
+      "category": "remedy",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0619/2581/8567/products/Carbotoux-Adult-100ml-local.png?v=1653020167",
+      "recommendedEp1Slots": [
+        "atlas_cough_syrup_2",
+        "studio_pharma",
+        "village_pharmacy"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/ppm_kinal_balm.png",
+      "filename": "ppm_kinal_balm.png",
+      "width": 1024,
+      "height": 1024,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 95789,
+      "brand": "PPM Kinal Baume",
+      "company": "Pharma Product Manufacturing (PPM, Phnom Penh)",
+      "category": "remedy",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0619/2581/8567/products/Kinal-Baume.png?v=1652861521",
+      "recommendedEp1Slots": [
+        "atlas_kinal_balm",
+        "studio_pharma",
+        "village_pharmacy"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/ppm_kinal_ibu.png",
+      "filename": "ppm_kinal_ibu.png",
+      "width": 1024,
+      "height": 1024,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 206155,
+      "brand": "PPM Kinal Ibu Gel",
+      "company": "Pharma Product Manufacturing (PPM, Phnom Penh)",
+      "category": "remedy",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0619/2581/8567/products/KINAL-IBU-GEL-Etui-BT-10x10.png?v=1652860771",
+      "recommendedEp1Slots": [
+        "atlas_kinal_gel",
+        "studio_pharma",
+        "village_pharmacy"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/rhm_cd_vol539.jpg",
+      "filename": "rhm_cd_vol539.jpg",
+      "width": 2020,
+      "height": 1659,
+      "aspectRatio": 1.22,
+      "format": "jpeg",
+      "bytes": 539021,
+      "brand": "Rasmey Hang Meas CD Vol 539",
+      "company": "Rasmey Hang Meas Production (Cambodia)",
+      "category": "music",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://archive.org/download/rhm-cd-vol-539/RHM%20CD%20VOL%20539.jpg",
+      "recommendedEp1Slots": [
+        "studio_music_cover_1",
+        "village_cassette_cd_1"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/rhm_cd_vol565.jpg",
+      "filename": "rhm_cd_vol565.jpg",
+      "width": 1710,
+      "height": 2048,
+      "aspectRatio": 0.83,
+      "format": "jpeg",
+      "bytes": 566895,
+      "brand": "Rasmey Hang Meas CD Vol 565",
+      "company": "Rasmey Hang Meas Production (Cambodia)",
+      "category": "music",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://archive.org/download/RHM-CD-VOL-565/RhmCdVol565.jpg",
+      "recommendedEp1Slots": [
+        "studio_music_cover_2",
+        "village_cassette_cd_2"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/sela_marinated_pepper.png",
+      "filename": "sela_marinated_pepper.png",
+      "width": 1024,
+      "height": 1024,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 115370,
+      "brand": "Sela Pepper Marinated Peppercorn",
+      "company": "Sela Pepper (Cambodia)",
+      "category": "food",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0683/1554/5920/files/sela-marinated-peppercorn-71g-750108.png?v=1743795161",
+      "recommendedEp1Slots": [
+        "atlas_pickles_2",
+        "village_condiments"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/senteurs_perfume.webp",
+      "filename": "senteurs_perfume.webp",
+      "width": 1600,
+      "height": 1599,
+      "aspectRatio": 1,
+      "format": "webp",
+      "bytes": 32220,
+      "brand": "Senteurs d'Angkor Solid Perfume (Jasmine)",
+      "company": "Senteurs d'Angkor (Siem Reap)",
+      "category": "toiletry",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://senteursdangkor.com/wp-content/uploads/2024/07/L32-body-care-solid-perfume-in-alu-box-08-jasmine.webp",
+      "recommendedEp1Slots": [
+        "atlas_perfume",
+        "studio_toiletries"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/senteurs_soap_bar.webp",
+      "filename": "senteurs_soap_bar.webp",
+      "width": 1600,
+      "height": 1600,
+      "aspectRatio": 1,
+      "format": "webp",
+      "bytes": 74808,
+      "brand": "Senteurs d'Angkor Artisan Soaps",
+      "company": "Senteurs d'Angkor (Siem Reap)",
+      "category": "toiletry",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://senteursdangkor.com/wp-content/uploads/2024/07/S55-soap-marble-align.webp",
+      "recommendedEp1Slots": [
+        "atlas_soap_bars",
+        "village_toiletries"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/senteurs_soothing_oil.webp",
+      "filename": "senteurs_soothing_oil.webp",
+      "width": 1600,
+      "height": 1599,
+      "aspectRatio": 1,
+      "format": "webp",
+      "bytes": 42898,
+      "brand": "Senteurs d'Angkor Soothing Oil Roller",
+      "company": "Senteurs d'Angkor (Siem Reap)",
+      "category": "remedy",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://senteursdangkor.com/wp-content/uploads/2026/11/L72-soothing-oil-01-in-roller-10ml-front.webp",
+      "recommendedEp1Slots": [
+        "atlas_herbal_roller",
+        "village_remedies"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/tela_lubricant.jpg",
+      "filename": "tela_lubricant.jpg",
+      "width": 720,
+      "height": 720,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 93940,
+      "brand": "Kampuchea Tela Telnergy Engine Oil / Lubricant",
+      "company": "Kampuchea Tela Co., Ltd.",
+      "category": "fuel",
+      "khmerScriptPresent": true,
+      "sourceUrl": "https://i.ytimg.com/vi/Sq3K2TrUl_s/maxresdefault.jpg",
+      "recommendedEp1Slots": [
+        "atlas_motor_oil_2t",
+        "village_fuel_rack",
+        "studio_lubricant"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/thnot_cashew_bag.png",
+      "filename": "thnot_cashew_bag.png",
+      "width": 1024,
+      "height": 1024,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 234355,
+      "brand": "Thnot Cambodian Cashew Nuts",
+      "company": "Confirel Cambodia",
+      "category": "snack",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0683/1554/5920/files/thnot-cashew-nut-bag-70g-219732.png?v=1744322765",
+      "recommendedEp1Slots": [
+        "atlas_cashews",
+        "studio_snacks"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/thnot_sugar_jar.png",
+      "filename": "thnot_sugar_jar.png",
+      "width": 1024,
+      "height": 1024,
+      "aspectRatio": 1,
+      "format": "png",
+      "bytes": 175164,
+      "brand": "Thnot Palm Sugar Paste Jar",
+      "company": "Confirel Cambodia",
+      "category": "food",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://cdn.shopify.com/s/files/1/0683/1554/5920/files/thnot-sugar-paste-jar-200g-245371.png?v=1744322771",
+      "recommendedEp1Slots": [
+        "atlas_sugar_jar",
+        "village_pantry"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/vattanac_lemon_tea.webp",
+      "filename": "vattanac_lemon_tea.webp",
+      "width": 1080,
+      "height": 1080,
+      "aspectRatio": 1,
+      "format": "webp",
+      "bytes": 32116,
+      "brand": "Vattanac V Lemon Tea",
+      "company": "Vattanac Brewery",
+      "category": "drink",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1780475625082.webp",
+      "recommendedEp1Slots": [
+        "atlas_iced_tea",
+        "studio_drinks",
+        "village_drinks"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/vattanac_light_beer.webp",
+      "filename": "vattanac_light_beer.webp",
+      "width": 500,
+      "height": 500,
+      "aspectRatio": 1,
+      "format": "webp",
+      "bytes": 15068,
+      "brand": "Vattanac Premium Light",
+      "company": "Vattanac Brewery",
+      "category": "drink",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/1786519051152.webp",
+      "recommendedEp1Slots": [
+        "atlas_vattanac_light",
+        "village_beer_shelf"
+      ]
+    },
+    {
+      "file": "art-source/textures/ep1/khmer-real/packaging-r2/wurkz_can_clean.jpg",
+      "filename": "wurkz_can_clean.jpg",
+      "width": 600,
+      "height": 600,
+      "aspectRatio": 1,
+      "format": "jpeg",
+      "bytes": 26073,
+      "brand": "Wurkz Energy Drink",
+      "company": "Khmer Beverages",
+      "category": "drink",
+      "khmerScriptPresent": false,
+      "sourceUrl": "https://d3nhsn9xe1wma5.cloudfront.net/product/8847100742100.jpg",
+      "recommendedEp1Slots": [
+        "atlas_energy_drink",
+        "studio_energy",
+        "village_drinks"
+      ]
+    }
+  ]
+}

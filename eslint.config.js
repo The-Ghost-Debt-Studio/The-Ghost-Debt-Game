@@ -27,6 +27,26 @@ export default tseslint.config(
     },
   },
 
+  // Cloudflare Worker entrypoint in worker/.
+  {
+    files: ["worker/**/*.ts"],
+    ignores: ["worker/worker-configuration.d.ts"],
+    extends: [js.configs.recommended, ...tseslint.configs.recommendedTypeChecked],
+    languageOptions: {
+      parserOptions: {
+        project: "./worker/tsconfig.json",
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      "@typescript-eslint/consistent-type-imports": "error",
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+      eqeqeq: ["error", "always"],
+      "no-console": ["warn", { allow: ["warn", "error", "info"] }],
+    },
+  },
+
   // Node scripts in tools/ and this config file.
   {
     files: ["tools/**/*.mjs", "eslint.config.js"],

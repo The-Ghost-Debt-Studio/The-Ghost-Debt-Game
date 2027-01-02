@@ -17,7 +17,12 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
 import { StudioBrandLibrary, type StudioBrandId } from "./StudioKhmerLabels";
 import { buildRealisticStudioBedding, type BoxBounds } from "./StudioRealisticBedding";
-import { swapMaterialAlbedoTexture, villageBrandTextureUrl } from "../village/VillageBrandLibrary";
+import {
+  brandSubstrateSpec,
+  swapMaterialAlbedoTexture,
+  villageBrandTextureUrl,
+  type VillageBrandId,
+} from "../village/VillageBrandLibrary";
 import { buildPorcelainTeaSetMeshes, createPorcelainTeaMaterials } from "../shared/PorcelainTeaSet";
 import { Surfacer, type Surface } from "../village/FuneralTextures";
 
@@ -99,6 +104,7 @@ export class StudioKhmerProps {
   private readonly solidMats = new Map<string, PBRMaterial>();
   private readonly brandMats = new Map<string, PBRMaterial>();
   private readonly pbrMats = new Map<string, PBRMaterial>();
+  private readonly bumpTextures = new Map<string, Texture>();
   private readonly surfacer: Surfacer;
 
   constructor(
@@ -142,6 +148,29 @@ export class StudioKhmerProps {
       );
       if (tex) scene.onDisposeObservable.addOnce(() => tex.dispose());
     }
+    // Swap the 1990s & colour studio print atlases with authentic Cambodian brand posters (zero Thai)
+    for (const matName of ["M_studio_print_nineties_l", "M_studio_print_nineties_l_LM"]) {
+      const tex = swapMaterialAlbedoTexture(
+        scene,
+        matName,
+        villageBrandTextureUrl("studio_print_nineties_l"),
+        { defaultInvertY: false },
+      );
+      if (tex) scene.onDisposeObservable.addOnce(() => tex.dispose());
+    }
+    for (const matName of ["M_studio_print_colour", "M_studio_print_colour_LM"]) {
+      const tex = swapMaterialAlbedoTexture(
+        scene,
+        matName,
+        villageBrandTextureUrl("studio_print_colour"),
+        { defaultInvertY: false },
+      );
+      if (tex) scene.onDisposeObservable.addOnce(() => tex.dispose());
+    }
+    scene.onDisposeObservable.addOnce(() => {
+      for (const tex of this.bumpTextures.values()) tex.dispose();
+      this.bumpTextures.clear();
+    });
   }
 
   private captureBeddingBounds(): { mattress: BoxBounds; pillow: BoxBounds; krama: BoxBounds } {
@@ -272,13 +301,37 @@ export class StudioKhmerProps {
     return mat;
   }
 
+  private brandBumpTexture(id: VillageBrandId, level: number): Texture {
+    const clamped = id === "noodle_pack_n";
+    const key = `${id}|${level.toFixed(2)}`;
+    const existing = this.bumpTextures.get(key);
+    if (existing) return existing;
+    const tex = new Texture(
+      villageBrandTextureUrl(id),
+      this.scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    tex.name = `T_khbrand_bump_${id}`;
+    tex.wrapU = clamped ? Texture.CLAMP_ADDRESSMODE : Texture.WRAP_ADDRESSMODE;
+    tex.wrapV = clamped ? Texture.CLAMP_ADDRESSMODE : Texture.WRAP_ADDRESSMODE;
+    tex.uScale = clamped ? 1 : 2;
+    tex.vScale = clamped ? 1 : 2;
+    tex.level = level;
+    tex.anisotropicFilteringLevel = 4;
+    this.bumpTextures.set(key, tex);
+    return tex;
+  }
+
   private brandMat(
     id: StudioBrandId,
     opts: { roughness?: number; metallic?: number; clearCoat?: number; tint?: string } = {},
   ): PBRMaterial {
-    const r = opts.roughness ?? 0.64;
-    const m = opts.metallic ?? 0;
-    const cc = opts.clearCoat ?? 0;
+    const spec = brandSubstrateSpec(id);
+    const r = opts.roughness ?? spec.roughness;
+    const m = opts.metallic ?? spec.metallic;
+    const cc = opts.clearCoat ?? spec.clearCoat;
     const t = opts.tint ?? "#e8e3d8";
     const key = `${id}_${r}_${m}_${cc}_${t}`;
     const existing = this.brandMats.get(key);
@@ -290,16 +343,14 @@ export class StudioKhmerProps {
     mat.metallic = m;
     mat.enableSpecularAntiAliasing = true;
     mat.maxSimultaneousLights = 8;
-    // Add tactile paper/tin micro-bump onto every printed label so labels integrate naturally.
-    const bump = this.surfacer.texture(m >= 0.2 ? "vd_tin_n" : "paper_fiber_n");
-    mat.bumpTexture = bump;
-    mat.bumpTexture.level = m >= 0.2 ? 0.28 : 0.3;
+    // Attach calibrated physical substrate micro-relief (foil crinkle, porcelain glaze, litho tin, or paper fiber).
+    mat.bumpTexture = this.brandBumpTexture(spec.bumpBrand, spec.bumpLevel);
     mat.invertNormalMapX = false;
     mat.invertNormalMapY = false;
     if (cc > 0) {
       mat.clearCoat.isEnabled = true;
       mat.clearCoat.intensity = cc;
-      mat.clearCoat.roughness = 0.22;
+      mat.clearCoat.roughness = Math.max(0.14, r * 0.55);
     }
     this.brandMats.set(key, mat);
     return mat;
@@ -402,7 +453,7 @@ export class StudioKhmerProps {
     const root = this.group(prefix, pos, yaw);
     const glass = this.solid("ink_glass", "#12151d", 0.14, 0.05, 0.85);
     const bakelite = this.solid("ink_cap", "#1c1c1e", 0.34, 0.06, 0.42);
-    const label = this.brandMat("hero_ink_label", { roughness: 0.72 });
+    const label = this.brandMat("hero_ink_label");
 
     // Faceted wide-shouldered ink bottle profile (base y=0, total h=0.088)
     this.lathe(
@@ -626,7 +677,7 @@ export class StudioKhmerProps {
     const root = this.group(name, pos, yaw);
     const glass = this.solid("tiger_glass", "#52321b", 0.14, 0.05, 0.8);
     const goldLid = this.solid("tiger_gold_lid", "#b98e35", 0.28, 0.84, 0.35);
-    const label = this.brandMat("tiger_balm_label", { roughness: 0.56 });
+    const label = this.brandMat("tiger_balm_label");
 
     this.add(
       CreateCylinder(
@@ -695,7 +746,7 @@ export class StudioKhmerProps {
       roughness: 0.52,
       relief: 0.4,
     });
-    const roosterWrap = this.brandMat("rooster_mug", { roughness: 0.28, clearCoat: 0.54 });
+    const roosterWrap = this.brandMat("rooster_mug");
 
     // Turned stoneware mug with recessed foot ring and thick glazed lip (prevents harsh white glow)
     this.lathe(
@@ -861,7 +912,7 @@ export class StudioKhmerProps {
     // 4. Aged Cambodia Post Airmail Envelopes (replaces desk_envelope_0..3 at (-0.240, 0.786, -2.826))
     const envBase = this.group("khprop_desk_envelopes", [-0.24, 0.786, -2.826], -0.08);
     const envPaper = this.solid("env_paper_edge", "#c4b491", 0.92);
-    const stampMat = this.brandMat("cambodia_stamp", { roughness: 0.78 });
+    const stampMat = this.brandMat("cambodia_stamp");
     for (let k = 0; k < 4; k++) {
       const eNode = new TransformNode(`desk_env_${k}`, this.scene);
       eNode.parent = envBase;
@@ -1002,7 +1053,7 @@ export class StudioKhmerProps {
     clearGlass.useRadianceOverAlpha = true;
     clearGlass.useSpecularOverAlpha = true;
     const murkyWater = this.solid("nescafe_rinse_water", "#111920", 0.08, 0.02, 0.9, 0.78);
-    const nescafeLabel = this.brandMat("nescafe_label", { roughness: 0.72, tint: "#d6cfc2" });
+    const nescafeLabel = this.brandMat("nescafe_label", { tint: "#d6cfc2" });
 
     // Sculpted Nescafé glass coffee jar silhouette
     this.lathe(
@@ -1063,8 +1114,8 @@ export class StudioKhmerProps {
   private buildNewspaperStack(): void {
     const stackRoot = this.group("khprop_newspapers", [-4.175, 0.0, -1.325], -Math.PI * 0.36);
     const pageEdge = this.solid("newsprint_edge", "#b5a687", 0.95);
-    const rasmeiMat = this.brandMat("rasmei_newspaper", { roughness: 0.92 });
-    const kohMat = this.brandMat("koh_newspaper", { roughness: 0.92 });
+    const rasmeiMat = this.brandMat("rasmei_newspaper");
+    const kohMat = this.brandMat("koh_newspaper");
 
     const offsets: readonly [number, number, number][] = [
       [-0.006, 0.005, -0.09],
@@ -1132,11 +1183,7 @@ export class StudioKhmerProps {
     const tinRoot = this.group("khprop_jasmine_tea_tin", [-3.98, 0.5, -2.74], Math.PI * 0.42);
     const goldTin = this.solid("jasmine_gold_tin", "#c28c1e", 0.32, 0.68, 0.35);
     const rawRim = this.solid("jasmine_rim", "#a89d84", 0.3, 0.82);
-    const teaWrap = this.brandMat("jasmine_tea_tin", {
-      roughness: 0.38,
-      metallic: 0.36,
-      clearCoat: 0.3,
-    });
+    const teaWrap = this.brandMat("jasmine_tea_tin");
 
     this.add(
       CreateCylinder(
@@ -1185,11 +1232,11 @@ export class StudioKhmerProps {
   /** Adds a weathered Baygon mosquito coil box + dark compressed-herb coil on tarnished tin saucer. */
   private buildLampStandProps(): void {
     const shelfRoot = this.group("khprop_mosquito_coil_set", [-2.05, 0.27, -0.77], Math.PI * 0.92);
-    const coilBoxMat = this.brandMat("mosquito_coil_box", { roughness: 0.74, tint: "#c8c4bc" });
+    const coilBoxMat = this.brandMat("mosquito_coil_box", { tint: "#c8c4bc" });
     const coilSide = this.pbr("coil_box_side", {
       map: "vd_card",
       worn: true,
-      tint: "#28445c",
+      tint: "#164b2e",
       roughness: 0.78,
       relief: 0.65,
     });
@@ -1437,7 +1484,7 @@ export class StudioKhmerProps {
     pasteNode.parent = cupRoot;
     pasteNode.position.set(0.004, 0.094, 0.008);
     pasteNode.rotation.set(0.14, 0.06, -0.12);
-    const colgateMat = this.brandMat("colgate_tube", { roughness: 0.36, clearCoat: 0.32 });
+    const colgateMat = this.brandMat("colgate_tube");
     const whiteCap = this.solid("colgate_white_cap", "#d6d4cc", 0.34, 0.02, 0.35);
     const redCrimp = this.solid("colgate_red_crimp", "#a81d22", 0.42);
     const tubeBody = CreateBox(
@@ -1550,11 +1597,7 @@ export class StudioKhmerProps {
       relief: 0.45,
       clearCoat: 0.25,
     });
-    const dettolLabel = this.brandMat("dettol_label", {
-      roughness: 0.56,
-      clearCoat: 0.16,
-      tint: "#d8d2c6",
-    });
+    const dettolLabel = this.brandMat("dettol_label", { tint: "#d8d2c6" });
 
     this.lathe(
       "bath_dettol_body",
@@ -1608,11 +1651,7 @@ export class StudioKhmerProps {
       relief: 0.45,
       clearCoat: 0.25,
     });
-    const eagleLabel = this.brandMat("eagle_oil_label", {
-      roughness: 0.56,
-      clearCoat: 0.16,
-      tint: "#d8d3c8",
-    });
+    const eagleLabel = this.brandMat("eagle_oil_label", { tint: "#d8d3c8" });
 
     this.lathe(
       "bath_eagle_body",
@@ -1702,7 +1741,7 @@ export class StudioKhmerProps {
 
     // Super Gillette Blue Blades tuck box behind the safety razor
     const gilletteRoot = this.group("khprop_bath_gillette_box", [-1.96, 1.068, -16.695], -0.06);
-    const gilletteMat = this.brandMat("gillette_blades", { roughness: 0.56 });
+    const gilletteMat = this.brandMat("gillette_blades");
     const gilletteEdge = this.solid("gillette_edge", "#275378", 0.62);
     this.add(
       CreateBox("gillette_tuck_body", { width: 0.048, height: 0.011, depth: 0.028 }, this.scene),
@@ -1793,7 +1832,7 @@ export class StudioKhmerProps {
     const powRoot = this.group("khprop_bath_agnesia", [-3.27, 0.94, -15.65], Math.PI * 0.44);
     const agnesiaRed = this.solid("agnesia_red_body", "#a82124", 0.34, 0.04, 0.36);
     const sifterCap = this.solid("agnesia_sifter_cap", "#d6d1c6", 0.36, 0.02, 0.32);
-    const agnesiaWrap = this.brandMat("agnesia_powder", { roughness: 0.36, clearCoat: 0.28 });
+    const agnesiaWrap = this.brandMat("agnesia_powder");
 
     this.lathe(
       "bath_agnesia_body",
@@ -1842,8 +1881,8 @@ export class StudioKhmerProps {
       [-3.275, 0.94, -15.525],
       Math.PI * 0.5,
     );
-    const wrapMat = this.brandMat("imperial_leather", { roughness: 0.58, clearCoat: 0.12 });
-    const pleatMat = this.solid("imperial_pleat", "#b83024", 0.64);
+    const wrapMat = this.brandMat("imperial_leather");
+    const pleatMat = this.solid("imperial_pleat", "#d8ccb0", 0.64);
     this.add(
       CreateBox(
         "bath_imperial_bar",
@@ -1943,7 +1982,7 @@ export class StudioKhmerProps {
     // 1. Sunsilk Black Shine Shampoo on bath_tank_rim_e coping (-0.928, 0.866, -16.12, facing -X/+Z)
     const shamRoot = this.group("khprop_bath_sunsilk", [-0.928, 0.866, -16.12], -Math.PI * 0.34);
     const blackPlastic = this.solid("sunsilk_black_plastic", "#17151c", 0.24, 0.05, 0.56);
-    const sunsilkWrap = this.brandMat("sunsilk_shampoo", { roughness: 0.26, clearCoat: 0.44 });
+    const sunsilkWrap = this.brandMat("sunsilk_shampoo");
 
     this.lathe(
       "bath_sunsilk_body",
@@ -1978,11 +2017,11 @@ export class StudioKhmerProps {
 
     // 2. Weathered Classic OMO Washing Powder Box beside bath_wash_bucket (-0.22, -0.020, -14.27)
     const omoRoot = this.group("khprop_bath_omo", [-0.22, -0.02, -14.27], -Math.PI * 0.72);
-    const omoFace = this.brandMat("omo_detergent", { roughness: 0.82, tint: "#d2cac0" });
+    const omoFace = this.brandMat("omo_detergent", { tint: "#d2cac0" });
     const omoSide = this.pbr("omo_box_side", {
       map: "vd_card",
       worn: true,
-      tint: "#8e2d28",
+      tint: "#1c428a",
       roughness: 0.84,
       relief: 0.7,
     });
@@ -2136,11 +2175,7 @@ export class StudioKhmerProps {
       relief: 0.45,
       clearCoat: 0.28,
     });
-    const maggiLabel = this.brandMat("maggi_seasoning", {
-      roughness: 0.54,
-      clearCoat: 0.16,
-      tint: "#d8d1c2",
-    });
+    const maggiLabel = this.brandMat("maggi_seasoning", { tint: "#d8d1c2" });
     this.lathe(
       "maggi_body",
       [
@@ -2288,11 +2323,7 @@ export class StudioKhmerProps {
     this.buildCondensedMilkCan("khprop_shelf_longevity", [-0.145, 1.328, -7.51], -Math.PI * 0.52);
 
     const ajiRoot = this.group("khprop_shelf_ajinomoto", [-0.145, 1.328, -7.86], -Math.PI * 0.46);
-    const ajiMat = this.brandMat("ajinomoto_msg", {
-      roughness: 0.34,
-      clearCoat: 0.34,
-      tint: "#dcd6ca",
-    });
+    const ajiMat = this.brandMat("ajinomoto_msg", { tint: "#dcd6ca" });
     const ajiCrimp = this.pbr("aji_crimp", {
       map: "vd_plastic",
       worn: true,
@@ -2354,16 +2385,8 @@ export class StudioKhmerProps {
     // 1. Stacked real-branded Ayam Brand™ Sardines in Tomato Sauce oval tins at (-1.58, 1.590, -8.83)
     const tinPlate = this.solid("sardine_rim", "#b2b6ba", 0.24, 0.9);
     const tinPullTab = this.solid("sardine_pull_tab", "#c6cacd", 0.22, 0.92);
-    const ayamSide = this.brandMat("ayam_sardines_side", {
-      roughness: 0.34,
-      metallic: 0.26,
-      clearCoat: 0.36,
-    });
-    const ayamTop = this.brandMat("ayam_sardines", {
-      roughness: 0.34,
-      metallic: 0.28,
-      clearCoat: 0.34,
-    });
+    const ayamSide = this.brandMat("ayam_sardines_side");
+    const ayamTop = this.brandMat("ayam_sardines");
     for (let s = 0; s < 2; s++) {
       const sNode = this.group(
         `khprop_foodsafe_ayam_${s}`,
@@ -2460,11 +2483,7 @@ export class StudioKhmerProps {
     }
 
     // 2. Stacked Acecook Hao Hao Instant Noodle pillow packets at (-1.75, 1.590, -8.84)
-    const noodleMat = this.brandMat("haohao_noodles", {
-      roughness: 0.34,
-      clearCoat: 0.32,
-      tint: "#dcd6ca",
-    });
+    const noodleMat = this.brandMat("haohao_noodles", { tint: "#dcd6ca" });
     const noodleCrimp = this.pbr("haohao_crimp", {
       map: "vd_plastic",
       worn: true,
@@ -2537,7 +2556,7 @@ export class StudioKhmerProps {
       relief: 0.45,
       clearCoat: 0.26,
     });
-    const label = this.brandMat(brand, { roughness: 0.56, clearCoat: 0.16, tint: "#d8d1c2" });
+    const label = this.brandMat(brand, { tint: "#d8d1c2" });
 
     this.lathe(
       `${prefix}_body`,
@@ -2581,7 +2600,7 @@ export class StudioKhmerProps {
   private buildCondensedMilkCan(prefix: string, pos: [number, number, number], yaw: number): void {
     const root = this.group(prefix, pos, yaw);
     const tin = this.solid("milk_can_tin", "#a6a9ac", 0.28, 0.86);
-    const label = this.brandMat("longevity_milk", { roughness: 0.52, clearCoat: 0.14 });
+    const label = this.brandMat("longevity_milk");
     this.add(
       CreateCylinder(
         `${prefix}_body`,
@@ -2613,7 +2632,7 @@ export class StudioKhmerProps {
     const axeRoot = this.group("khprop_bed_axe_oil", [-0.18, 0.886, -12.92], -Math.PI * 0.54);
     const axeGlass = this.solid("axe_clear_glass", "#cfd6cc", 0.1, 0.04, 0.92, 0.55);
     const axeCap = this.solid("axe_white_cap", "#d4d2c8", 0.34, 0.02, 0.36);
-    const axeLabel = this.brandMat("axe_oil_label", { roughness: 0.56 });
+    const axeLabel = this.brandMat("axe_oil_label");
     this.lathe(
       "bed_axe_body",
       [
@@ -2657,7 +2676,7 @@ export class StudioKhmerProps {
     // 2. Vintage Johnson's Baby Powder Bottle at (-0.24, 0.886, -12.97)
     const jbpRoot = this.group("khprop_bed_johnsons", [-0.24, 0.886, -12.97], -Math.PI * 0.44);
     const jbpWhite = this.solid("jbp_white_plastic", "#c8c5bc", 0.36, 0.02, 0.28);
-    const jbpLabel = this.brandMat("johnsons_powder", { roughness: 0.42, clearCoat: 0.2 });
+    const jbpLabel = this.brandMat("johnsons_powder");
     this.lathe(
       "bed_jbp_body",
       [

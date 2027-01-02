@@ -20,15 +20,26 @@
  *  - `banana_leaf_bc/n`:       real glossy tropical leaf from `calathea_orbifolia_01` (banana-order)
  *  - `bamboo_culm_bc/n`:       clean single-culm weathered bamboo from `bamboo_wall` (no vertical gaps)
  *
- * Output in `art-source/textures/ep1/`:
- *  - `caltex_oil_tin_diff_1k.jpg`: real vintage Caltex Home Kerosine photography composited onto
- *    Poly Haven `oil_tin`'s exact wide-panel UVs with real chipped paint, dents & soot patina.
+ * Output in `art-source/textures/ep1/` & `public/assets/ep1/village-brands/`:
+ *  - `caltex_oil_tin_diff_1k.jpg` & `r7_khmer_oil_tin_bc.webp`: 100% Cambodian Kampuchea Tela
+ *    (`ប្រេងកាត តេលា`) kerosene artwork rendered via headless Chrome + `khmer-packaging.mjs`
+ *    and composited onto Poly Haven `oil_tin`'s exact wide-panel UVs with real chipped paint,
+ *    dents & soot patina.
  *
  * Run: `node tools/build-round6-textures.mjs`
  */
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
+import {
+  ean13Svg,
+  finishPackagingTexture,
+  FONT_BODY,
+  FONT_CONDENSED,
+  FONT_DISPLAY,
+  kbachBorderSvg,
+  renderLabelsBatch,
+} from "./lib/khmer-packaging.mjs";
 
 const ROOT = process.cwd();
 const MAT_DIR = path.join(ROOT, "art-source/library/materials");
@@ -416,21 +427,20 @@ async function buildBambooCulm() {
   await exportNormalFromPhoto(matPath("wood_table_worn", "N"), "bamboo_culm_n.webp", S, 1.05);
 }
 
-/** 11. Real vintage Caltex Home Kerosine weathered metal tin texture mapped to Poly Haven `oil_tin` UVs! */
+/** 13. Vintage Cambodian Kampuchea Tela (`ប្រេងកាត តេលា`) weathered metal tin texture mapped to Poly Haven `oil_tin` UVs! */
 async function buildCaltexOilTinTexture() {
   const S = 1024;
   const tinDiffPath = path.join(
     ROOT,
     "art-source/library/models/oil_tin/textures/oil_tin_diff_1k.jpg",
   );
-  const caltexSrcPath = path.join(ROOT, "public/assets/ep1/studio-brands/caltex_kerosene.webp");
-  if (!fs.existsSync(tinDiffPath) || !fs.existsSync(caltexSrcPath)) {
-    console.warn("  [skip] caltex_oil_tin_diff_1k.jpg (missing oil_tin or caltex_kerosene)");
+  if (!fs.existsSync(tinDiffPath)) {
+    console.warn("  [skip] caltex_oil_tin_diff_1k.jpg (missing Poly Haven oil_tin_diff_1k.jpg)");
     return;
   }
 
   const tinRaw = await loadRawRgb(tinDiffPath, S);
-  // Paint the base metal ochre-yellow where oil_tin's original black enamel is intact,
+  // Paint the base metal aged Tela golden-ochre where oil_tin's original black enamel is intact,
   // while keeping bare steel chips, rust seams, handle, and cap authentic!
   const painted = Buffer.alloc(S * S * 3);
   for (let i = 0; i < tinRaw.length; i += 3) {
@@ -440,10 +450,10 @@ async function buildCaltexOilTinTexture() {
     const luma = (r * 0.3 + g * 0.59 + b * 0.11) / 255;
     // In oil_tin_diff_1k.jpg, dark pixels (<0.22) are original intact paint; lighter grey (>0.30) are bare steel/rust chips!
     const paintMask = Math.max(0, Math.min(1, (0.34 - luma) / 0.18));
-    // Aged dusty Caltex golden-ochre enamel + slight soot variation
-    const ochreR = 148 + (luma - 0.12) * 140;
-    const ochreG = 114 + (luma - 0.12) * 115;
-    const ochreB = 42 + (luma - 0.12) * 55;
+    // Aged dusty Tela golden-ochre enamel + slight soot variation
+    const ochreR = 152 + (luma - 0.12) * 138;
+    const ochreG = 114 + (luma - 0.12) * 112;
+    const ochreB = 38 + (luma - 0.12) * 52;
     // Bare chipped tinplate + rust stays close to real scan
     const bareR = r * 0.92;
     const bareG = g * 0.89;
@@ -453,18 +463,62 @@ async function buildCaltexOilTinTexture() {
     painted[i + 2] = clampByte(bareB * (1 - paintMask) + ochreB * paintMask);
   }
 
-  // Crop the clean Caltex Kerosine panel (trimming the small bottom-right nozzle corner)
+  // Render crisp 100% Cambodian Kampuchea Tela (`ប្រេងកាត តេលា`) tinplate artwork natively at 282×424
   const panelW = 282;
   const panelH = 424;
-  const caltexPanel = await sharp(caltexSrcPath)
-    .extract({ left: 10, top: 8, width: 492, height: 420 })
-    .resize(panelW, panelH, { fit: "fill", kernel: sharp.kernel.lanczos3 })
-    .modulate({ brightness: 0.76, saturation: 0.82 })
-    .removeAlpha()
-    .raw()
-    .toBuffer();
+  const telaStarSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="114" height="114" viewBox="0 0 120 120">
+    <circle cx="60" cy="60" r="54" fill="#d9cfb4" stroke="#1e1712" stroke-width="4.5"/>
+    <circle cx="60" cy="60" r="46" fill="none" stroke="#9e1e18" stroke-width="2.4"/>
+    <polygon points="60,14 70,46 104,46 76,65 86,98 60,78 34,98 44,65 16,46 50,46" fill="#a21e18" stroke="#5c100c" stroke-width="1.4"/>
+    <circle cx="60" cy="60" r="19" fill="#d9cfb4" stroke="#1e1712" stroke-width="2"/>
+    <path d="M60 44 C66 52 70 57 70 63 C70 69 65.5 74 60 74 C54.5 74 50 69 50 63 C50 57 54 52 60 44 Z" fill="#a21e18"/>
+    <path d="M60 54 C63 58 64.5 61 64.5 64 C64.5 67 62.5 69.5 60 69.5 C57.5 69.5 55.5 67 55.5 64 C55.5 61 57 58 60 54 Z" fill="#d8a832"/>
+  </svg>`;
 
-  // Stamp the Caltex panel onto both wide flat side UV islands (+X: 302..584, 82..506; -X: 175..457, 553..977)
+  const panelHtml = `
+    <div style="position:relative;width:${panelW}px;height:${panelH}px;overflow:hidden;background:linear-gradient(155deg,#c99b2a 0%,#b88920 55%,#966c16 100%);display:flex;flex-direction:column;justify-content:space-between;padding:18px 16px;text-align:center">
+      <!-- Diagonal vintage cream & crimson heritage sash -->
+      <div style="position:absolute;left:-44px;right:-44px;top:94px;height:186px;transform:rotate(-13deg);background:linear-gradient(180deg,#e0d6bc,#d4c8a8 65%,#c5b692);border-top:4px solid #9e1e18;border-bottom:4px solid #9e1e18;box-shadow:0 3px 10px rgba(15,10,4,0.32)"></div>
+      ${kbachBorderSvg({ width: panelW, height: panelH, color: "#7a1812", accentColor: "#1d1610", style: "tin", inset: 9, opacity: 0.72 })}
+      <!-- Top Khmer corporate header -->
+      <div style="position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;gap:2px">
+        <div style="font-family:${FONT_CONDENSED};font-size:15px;font-weight:800;letter-spacing:2.4px;color:#1d150e">KAMPUCHEA TELA</div>
+        <div style="font-family:${FONT_BODY};font-size:12px;font-weight:700;letter-spacing:0;line-height:1.35;color:#7a1612">ក្រុមហ៊ុនកម្ពុជាតេលា</div>
+      </div>
+      <!-- Center Tela emblem + bold Khmer product name -->
+      <div style="position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:4px">
+        ${telaStarSvg}
+        <div style="font-family:${FONT_DISPLAY};font-size:32px;line-height:1.28;letter-spacing:0;color:#8e1812;text-shadow:0 1px 0 rgba(255,248,228,0.45)">ប្រេងកាត តេលា</div>
+        <div style="padding:2px 10px;background:#1e1712;color:#e2d4ae;font-family:${FONT_BODY};font-size:11px;font-weight:700;letter-spacing:0;line-height:1.4;border-radius:2px">ប្រេងកាតប្រើក្នុងផ្ទះ • ៤ លីត្រ</div>
+      </div>
+      <!-- Bottom safety warning + origin + 884 barcode -->
+      <div style="position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;gap:5px">
+        <div style="font-family:${FONT_BODY};font-size:10px;font-weight:700;letter-spacing:0;line-height:1.35;color:#7e1610">ហាមដាក់ជិតភ្លើង • KEEP AWAY FROM FLAME</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;width:100%;padding-top:4px;border-top:1px solid rgba(30,22,14,0.35)">
+          <div style="text-align:left;font-family:${FONT_BODY};font-size:9px;line-height:1.35;letter-spacing:0;color:#1d150e">
+            <div>ផលិតនៅកម្ពុជា</div>
+            <div style="font-weight:700">ភ្នំពេញ • ៤ លីត្រ</div>
+          </div>
+          ${ean13Svg("8841040004000", { width: 88, height: 32, fg: "#1a140e", bg: "#e2d8be", border: true })}
+        </div>
+      </div>
+    </div>`;
+
+  const rendered = await renderLabelsBatch(
+    [{ id: "tela_panel", width: panelW, height: panelH, html: panelHtml }],
+    { scale: 2, concurrency: 1, format: "raw" },
+  );
+  const finishedPanel = await finishPackagingTexture(rendered.get("tela_panel"), {
+    substrate: "litho_tin",
+    wear: 0.36,
+    seed: "r6_tela_oil_tin",
+    desaturate: 0.16,
+    warmShift: 0.15,
+    maxWhite: 214,
+  });
+  const telaPanel = finishedPanel.data;
+
+  // Stamp the Tela panel onto both wide flat side UV islands (+X: 303..585, 82..506; -X: 176..458, 553..977)
   // blending real paint-chip & rust wear from `oil_tin_diff_1k.jpg` right through the printed label!
   const panels = [
     { x0: 303, y0: 82 },
@@ -486,15 +540,15 @@ async function buildCaltexOilTinTexture() {
         const origLuma =
           (tinRaw[dstI] * 0.3 + tinRaw[dstI + 1] * 0.59 + tinRaw[dstI + 2] * 0.11) / 255;
         // Where original metal is deeply chipped/scratched (origLuma > 0.32), show scratched bare steel through the label!
-        const intact = Math.max(0.22, Math.min(1.0, (0.42 - origLuma) / 0.16));
-        const sootMul = 0.78 + 0.32 * Math.min(1, origLuma / 0.28);
+        const intact = Math.max(0.18, Math.min(1.0, (0.41 - origLuma) / 0.16));
+        const sootMul = 0.76 + 0.32 * Math.min(1, origLuma / 0.28);
         const w = edge * intact;
-        painted[dstI] = clampByte(painted[dstI] * (1 - w) + caltexPanel[srcI] * sootMul * w);
+        painted[dstI] = clampByte(painted[dstI] * (1 - w) + telaPanel[srcI] * sootMul * w);
         painted[dstI + 1] = clampByte(
-          painted[dstI + 1] * (1 - w) + caltexPanel[srcI + 1] * sootMul * w,
+          painted[dstI + 1] * (1 - w) + telaPanel[srcI + 1] * sootMul * w,
         );
         painted[dstI + 2] = clampByte(
-          painted[dstI + 2] * (1 - w) + caltexPanel[srcI + 2] * sootMul * w,
+          painted[dstI + 2] * (1 - w) + telaPanel[srcI + 2] * sootMul * w,
         );
       }
     }
@@ -505,20 +559,28 @@ async function buildCaltexOilTinTexture() {
     .jpeg({ quality: 92 })
     .toFile(outPath);
   console.log(`  wrote art-source/textures/ep1/caltex_oil_tin_diff_1k.jpg`);
+
+  await saveRgbWebp("r7_khmer_oil_tin_bc.webp", painted, S, 89);
 }
 
-console.log("[round6-textures] Building photorealistic PBR textures from Poly Haven 2K scans...");
-await buildWovenRattan();
-await buildHearthAsh();
-await buildForgedIron();
-await buildCarvedGranite();
-await buildHempRope();
-await buildStonewareBowl();
-await buildWeatheredTerracotta();
-await buildWeatheredSandstone();
-await buildAgedBrassPatina();
-await buildPhotographicTextiles();
-await buildBananaLeaf();
-await buildBambooCulm();
-await buildCaltexOilTinTexture();
+const onlyOilTin = process.argv.includes("--only-oil-tin");
+if (onlyOilTin) {
+  console.log("[round6-textures] Rebuilding Kampuchea Tela oil tin UV texture only...");
+  await buildCaltexOilTinTexture();
+} else {
+  console.log("[round6-textures] Building photorealistic PBR textures from Poly Haven 2K scans...");
+  await buildWovenRattan();
+  await buildHearthAsh();
+  await buildForgedIron();
+  await buildCarvedGranite();
+  await buildHempRope();
+  await buildStonewareBowl();
+  await buildWeatheredTerracotta();
+  await buildWeatheredSandstone();
+  await buildAgedBrassPatina();
+  await buildPhotographicTextiles();
+  await buildBananaLeaf();
+  await buildBambooCulm();
+  await buildCaltexOilTinTexture();
+}
 console.log("[round6-textures] Done!");

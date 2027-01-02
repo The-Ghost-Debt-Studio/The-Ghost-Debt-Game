@@ -7,6 +7,7 @@ import { realiseInstances } from "@/core/areaLoader";
 import { mergeStaticMeshes } from "@/render/staticBatcher";
 import { bakePlantHeights } from "@/render/plantHeights";
 import { keepFaces } from "../village/LevelParts";
+import { swapMaterialAlbedoTexture, villageBrandTextureUrl } from "@/shared/brandTextures";
 import type { TaxiObstacle } from "./taxiForest";
 
 /**
@@ -70,6 +71,16 @@ export function surveyTaxiRoadside(roadside: AssetContainer): {
 export function buildTaxiRoadside(roadside: AssetContainer, scene: Scene) {
   realiseInstances(roadside);
   roadside.addAllToScene();
+  const posterTex = swapMaterialAlbedoTexture(
+    scene,
+    "M_taxi_khmer_posters",
+    villageBrandTextureUrl("taxi_khmer_posters_clean"),
+    {
+      anisotropy: 8,
+      defaultInvertY: false,
+    },
+  );
+  if (posterTex) scene.onDisposeObservable.addOnce(() => posterTex.dispose());
   bakePlantHeights(roadside);
   const meshes = roadside.meshes.filter(
     (m): m is Mesh => m instanceof Mesh && m.getTotalVertices() > 0,

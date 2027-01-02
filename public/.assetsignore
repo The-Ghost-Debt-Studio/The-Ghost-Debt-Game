@@ -1,0 +1,8 @@
+# Large and Git LFS binary game assets are served from Cloudflare R2
+# (GAME_ASSETS binding) by worker/index.ts. Excluding them from Workers
+# Static Assets avoids the 25 MiB per-file limit and keeps GitHub CI/Workers
+# Builds from deploying 130-byte Git LFS pointers.
+assets/**/*.glb
+assets/**/*.ktx2
+assets/**/*.ogg
+assets/**/*.m4a
