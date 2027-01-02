@@ -13,10 +13,30 @@ import { mergeStaticMeshes } from "@/render/staticBatcher";
 const originalOffscreenCanvas = globalThis.OffscreenCanvas;
 
 function stripScriptComments(src: string): string {
-  return src
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/(^|[^:\\])\/\/.*$/gm, "$1");
+  let out = "";
+  let i = 0;
+  while (i < src.length) {
+    const ch = src[i];
+    const next = src[i + 1];
+    if (ch === "/" && next === "*") {
+      const end = src.indexOf("*/", i + 2);
+      i = end === -1 ? src.length : end + 2;
+    } else if (
+      ch === "/" &&
+      next === "/" &&
+      (i === 0 || (src[i - 1] !== ":" && src[i - 1] !== "\\"))
+    ) {
+      const end = src.indexOf("\n", i + 2);
+      i = end === -1 ? src.length : end;
+    } else if (ch === "<" && src.startsWith("<!--", i)) {
+      const end = src.indexOf("-->", i + 4);
+      i = end === -1 ? src.length : end + 3;
+    } else {
+      out += ch;
+      i++;
+    }
+  }
+  return out;
 }
 
 function makeGltfMat(scene: Scene, name: string): PBRMaterial {
