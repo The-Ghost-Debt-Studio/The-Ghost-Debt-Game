@@ -1,0 +1,37 @@
+# Cloudflare static asset cache headers (copied by Vite into dist/_headers).
+# Narrower rules below detach inherited Cache-Control via `! Cache-Control` first.
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/ep1/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, s-maxage=2592000, must-revalidate
+
+/assets/ep2/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, s-maxage=2592000, must-revalidate
+
+/assets/ep3/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, s-maxage=2592000, must-revalidate
+
+/assets/shared/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, s-maxage=2592000, must-revalidate
+
+/assets/ui/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, s-maxage=2592000, must-revalidate
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/vendor/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
