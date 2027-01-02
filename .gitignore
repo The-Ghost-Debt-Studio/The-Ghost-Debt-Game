@@ -3,6 +3,7 @@ node_modules/
 dist/
 coverage/
 .vite/
+.wrangler/
 
 # Intermediate art exports (regenerated from art-source/ by Blender)
 art-export/*

@@ -1,0 +1,38 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "the-ghost-debt",
+  "main": "worker/index.ts",
+  "compatibility_date": "2027-01-02",
+  "compatibility_flags": ["nodejs_compat"],
+  "upload_source_maps": true,
+  "preview_urls": true,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "r2_buckets": [
+    {
+      "binding": "GAME_ASSETS",
+      "bucket_name": "the-ghost-debt-assets"
+    }
+  ],
+  "previews": {
+    "r2_buckets": [
+      {
+        "binding": "GAME_ASSETS",
+        "bucket_name": "the-ghost-debt-assets"
+      }
+    ]
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.05
+    }
+  }
+}
