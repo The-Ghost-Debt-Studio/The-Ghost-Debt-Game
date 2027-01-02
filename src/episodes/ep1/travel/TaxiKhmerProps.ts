@@ -122,7 +122,7 @@ export function buildTaxiKhmerProps(scene: Scene, maxLightsCabin = 6): TaxiKhmer
     }
   };
 
-  // 1. Replace flat/generic printed textures on existing taxi cabin meshes
+  // 1. Replace flat/generic printed textures & backlit cabin instruments on existing taxi meshes
   swap("M_cab_aged_newspaper", studioBrandTextureUrl("rasmei_newspaper"), {
     albedoColor: new Color3(0.78, 0.74, 0.66),
     roughness: 0.9,
@@ -132,6 +132,16 @@ export function buildTaxiKhmerProps(scene: Scene, maxLightsCabin = 6): TaxiKhmer
     albedoColor: new Color3(0.8, 0.76, 0.68),
     roughness: 0.88,
     defaultInvertY: false,
+  });
+  swap("M_cab_radio_dial", villageBrandTextureUrl("taxi_radio_dial_khmer"), {
+    anisotropy: 4,
+    defaultInvertY: false,
+    updateEmissive: true,
+  });
+  swap("M_cab_meter_face", villageBrandTextureUrl("taxi_meter_face_khmer"), {
+    anisotropy: 4,
+    defaultInvertY: false,
+    updateEmissive: true,
   });
 
   // Give taxi_rear_folded_krama an authentic woven crimson-and-cream Khmer krama with weave normal & roughness

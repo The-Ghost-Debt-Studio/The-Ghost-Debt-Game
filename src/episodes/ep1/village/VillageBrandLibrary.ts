@@ -10,9 +10,12 @@ import { Vector4 } from "@babylonjs/core/Maths/math.vector";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import {
   VILLAGE_BRAND_IDS,
+  brandSubstrateSpec,
   resolveEp1BrandUrl,
   swapMaterialAlbedoTexture,
   villageBrandTextureUrl,
+  type BrandSubstrateClass,
+  type BrandSubstrateSpec,
   type Ep1BrandKey,
   type VillageBrandId,
 } from "@/shared/brandTextures";
@@ -20,9 +23,12 @@ import { createLabelSleeve } from "../prologue/StudioKhmerProps";
 
 export {
   VILLAGE_BRAND_IDS,
+  brandSubstrateSpec,
   resolveEp1BrandUrl,
   swapMaterialAlbedoTexture,
   villageBrandTextureUrl,
+  type BrandSubstrateClass,
+  type BrandSubstrateSpec,
   type Ep1BrandKey,
   type VillageBrandId,
 };
@@ -68,6 +74,29 @@ export class Ep1BrandLibrary {
     return tex;
   }
 
+  bumpTexture(id: VillageBrandId, level: number): Texture {
+    const clamped = id === "noodle_pack_n";
+    const cacheKey = `bump_${id}_${level.toFixed(2)}`;
+    const cached = this.textures.get(cacheKey);
+    if (cached) return cached;
+    const nt = new Texture(
+      villageBrandTextureUrl(id),
+      this.scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    nt.name = `${this.prefix}_bump_${id}`;
+    nt.wrapU = clamped ? Texture.CLAMP_ADDRESSMODE : Texture.WRAP_ADDRESSMODE;
+    nt.wrapV = clamped ? Texture.CLAMP_ADDRESSMODE : Texture.WRAP_ADDRESSMODE;
+    nt.uScale = clamped ? 1 : 2;
+    nt.vScale = clamped ? 1 : 2;
+    nt.level = level;
+    nt.anisotropicFilteringLevel = 4;
+    this.textures.set(cacheKey, nt);
+    return nt;
+  }
+
   labelMaterial(
     id: Ep1BrandKey,
     opts?: {
@@ -79,20 +108,29 @@ export class Ep1BrandLibrary {
       invertY?: boolean;
     },
   ): PBRMaterial {
-    const key = `${id}_${opts?.roughness ?? 0.45}_${opts?.metallic ?? 0}_${opts?.albedoScale ?? 0.92}_${opts?.doubleSided ? 1 : 0}_${(opts?.invertY ?? true) ? 1 : 0}`;
+    const spec = brandSubstrateSpec(id);
+    const roughness = opts?.roughness ?? spec.roughness;
+    const metallic = opts?.metallic ?? spec.metallic;
+    const clearCoat = opts?.clearCoat ?? spec.clearCoat;
+    const scale = opts?.albedoScale ?? 0.92;
+    const invertY = opts?.invertY ?? true;
+    const key = `${id}_${roughness}_${metallic}_${clearCoat}_${scale}_${opts?.doubleSided ? 1 : 0}_${invertY ? 1 : 0}`;
     const cached = this.materials.get(key);
     if (cached) return cached;
     const mat = new PBRMaterial(`${this.prefix}_mat_${id}`, this.scene);
-    const scale = opts?.albedoScale ?? 0.92;
-    mat.albedoTexture = this.texture(id, opts?.invertY ?? true);
+    mat.albedoTexture = this.texture(id, invertY);
     mat.albedoColor = new Color3(scale, scale, scale);
-    mat.roughness = opts?.roughness ?? 0.46;
-    mat.metallic = opts?.metallic ?? 0;
+    mat.roughness = roughness;
+    mat.metallic = metallic;
+    mat.enableSpecularAntiAliasing = true;
+    mat.bumpTexture = this.bumpTexture(spec.bumpBrand, spec.bumpLevel);
+    mat.invertNormalMapX = false;
+    mat.invertNormalMapY = false;
     mat.maxSimultaneousLights = this.maxLights;
-    if (opts?.clearCoat && opts.clearCoat > 0) {
+    if (clearCoat > 0) {
       mat.clearCoat.isEnabled = true;
-      mat.clearCoat.intensity = opts.clearCoat;
-      mat.clearCoat.roughness = 0.25;
+      mat.clearCoat.intensity = clearCoat;
+      mat.clearCoat.roughness = Math.max(0.14, roughness * 0.55);
     }
     if (opts?.doubleSided) mat.backFaceCulling = false;
     this.materials.set(key, mat);
@@ -115,22 +153,12 @@ export class Ep1BrandLibrary {
     mat.albedoColor = Color3.FromHexString(hex).toLinearSpace();
     mat.roughness = roughness;
     mat.metallic = metallic;
+    mat.enableSpecularAntiAliasing = true;
     mat.maxSimultaneousLights = this.maxLights;
     if (bumpBrand) {
-      const nt = new Texture(
-        villageBrandTextureUrl(bumpBrand),
-        this.scene,
-        false,
-        true,
-        Texture.TRILINEAR_SAMPLINGMODE,
-      );
-      nt.wrapU = Texture.WRAP_ADDRESSMODE;
-      nt.wrapV = Texture.WRAP_ADDRESSMODE;
-      nt.uScale = 2;
-      nt.vScale = 2;
-      nt.level = bumpLevel;
-      this.textures.set(`${key}_n`, nt);
-      mat.bumpTexture = nt;
+      mat.bumpTexture = this.bumpTexture(bumpBrand, bumpLevel);
+      mat.invertNormalMapX = false;
+      mat.invertNormalMapY = false;
     }
     if (alpha < 1) {
       mat.alpha = alpha;
@@ -194,23 +222,21 @@ export function addBrandedBoxProp(
   if (opts.rotX) body.rotation.x = opts.rotX;
   if (opts.rotY) body.rotation.y = opts.rotY;
   if (opts.rotZ) body.rotation.z = opts.rotZ;
+  const spec = brandSubstrateSpec(opts.brand);
   body.material = lib.solid(
     `${opts.name}_body`,
     opts.bodyHex,
-    opts.roughness ?? 0.56,
-    0,
+    opts.roughness ?? spec.roughness,
+    spec.substrate === "lithoTin" ? spec.metallic : 0,
     1,
-    "paper_fiber_n",
-    0.45,
+    spec.bumpBrand,
+    spec.bumpLevel,
   );
   body.parent = parent;
   body.isPickable = false;
   created.push(body);
 
-  const labelMat = lib.labelMaterial(opts.brand, {
-    roughness: opts.roughness ?? 0.48,
-    albedoScale: 0.94,
-  });
+  const labelMat = lib.labelMaterial(opts.brand, { albedoScale: 0.94 });
   const eps = 0.0006;
   const sides = opts.sides ?? "frontBack";
 
@@ -231,7 +257,7 @@ export function addBrandedBoxProp(
   }
   if (sides === "top" || opts.topBrand) {
     const topMat = opts.topBrand
-      ? lib.labelMaterial(opts.topBrand, { roughness: opts.roughness ?? 0.48 })
+      ? lib.labelMaterial(opts.topBrand, { albedoScale: 0.94 })
       : labelMat;
     const top = CreatePlane(
       `${opts.name}_top`,
@@ -317,10 +343,7 @@ export function addBrandedBottleProp(
   const sleeve = createLabelSleeve(`${opts.name}_label`, rSleeve, rSleeve, labelH, 18, scene);
   sleeve.parent = body;
   sleeve.position.y = labelY;
-  sleeve.material = lib.labelMaterial(opts.brand, {
-    roughness: 0.44,
-    albedoScale: 0.94,
-  });
+  sleeve.material = lib.labelMaterial(opts.brand, { albedoScale: 0.94 });
   sleeve.isPickable = false;
   created.push(sleeve);
 
@@ -400,10 +423,7 @@ export function addBrandedBottleProp(
     );
     lid.parent = cap;
     lid.position.y = capH / 2 + 0.0006;
-    lid.material = lib.labelMaterial(opts.lidBrand, {
-      roughness: 0.36,
-      metallic: 0.15,
-    });
+    lid.material = lib.labelMaterial(opts.lidBrand, { albedoScale: 0.94 });
     lid.isPickable = false;
     created.push(lid);
   }

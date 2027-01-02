@@ -1,0 +1,755 @@
+{
+  "generated_at": "2027-01-02T08:10:00Z",
+  "owner": "packshot-sourcer",
+  "packaging_dir": "art-source/textures/ep1/khmer-real/packaging",
+  "contact_sheet": "/Users/bondeth/.gemini/antigravity/brain/ef2b499c-b26c-4d8b-8436-842552cadf14/scratch/real_packaging_sheet.png",
+  "qa_audit": {
+    "total_verified": 36,
+    "min_dimension_px": 300,
+    "zero_thai_script": true,
+    "zero_thai_brands": true,
+    "zero_watermarks": true,
+    "visually_inspected": true
+  },
+  "items": [
+    {
+      "id": "angkor_beer_bottle",
+      "filename": "angkor_beer_bottle.jpg",
+      "width": 600,
+      "height": 600,
+      "format": "jpeg",
+      "bytes": 127896,
+      "brand": "Angkor Beer (Cambrew / Carlsberg Cambodia)",
+      "product_name": "Angkor Premium Beer 330ml Bottle",
+      "category": "beer_drinks",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "ស្រាបៀរ អង្គរ",
+      "packshot_style": "single_bottle_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1655458164507",
+      "ep1_slots": [
+        "village-brands/angkor_beer_label",
+        "T_village_shop_goods_real:WRAP[beer]",
+        "T_village_shop_goods_real:FACE[beer_card]"
+      ]
+    },
+    {
+      "id": "angkor_beer_can",
+      "filename": "angkor_beer_can.jpg",
+      "width": 800,
+      "height": 800,
+      "format": "jpeg",
+      "bytes": 205238,
+      "brand": "Angkor Beer (Cambrew / Carlsberg Cambodia)",
+      "product_name": "Angkor Premium Beer 330ml Can & 24-Pack Case",
+      "category": "beer_drinks",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "ប្រទេសខ្ញុំ ស្រាបៀរខ្ញុំ",
+      "packshot_style": "can_and_case_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1655434043918",
+      "ep1_slots": [
+        "village-brands/angkor_beer_label",
+        "T_village_shop_goods_real:WRAP[beer]",
+        "T_village_shop_goods_real:FACE[beer_card]"
+      ]
+    },
+    {
+      "id": "angkor_puro_water",
+      "filename": "angkor_puro_water.jpg",
+      "width": 726,
+      "height": 726,
+      "format": "jpeg",
+      "bytes": 95852,
+      "brand": "Angkor Puro (Cambrew Cambodia)",
+      "product_name": "Angkor Puro Purified Drinking Water 350ml Bottle & Case",
+      "category": "beer_drinks",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "អង្គរព្យូរ៉ូ",
+      "packshot_style": "bottle_and_case_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1655435472540",
+      "ep1_slots": [
+        "village-brands/vital_water_label",
+        "T_village_shop_goods_real:WRAP[soda]"
+      ]
+    },
+    {
+      "id": "bodia_balm",
+      "filename": "bodia_balm.webp",
+      "width": 542,
+      "height": 542,
+      "format": "webp",
+      "bytes": 16466,
+      "brand": "Bodia Apothecary (Cambodia)",
+      "product_name": "Bodia Holi Balm Brengkola 12g Jar",
+      "category": "pharma_personal",
+      "origin_country": "Cambodia",
+      "has_khmer_script": false,
+      "khmer_text_observed": null,
+      "packshot_style": "single_jar_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1777432960110.webp",
+      "ep1_slots": [
+        "studio-brands/tiger_balm_label",
+        "T_village_shop_goods_real:WRAP[balm]",
+        "village-brands/nivea_tin_lid"
+      ]
+    },
+    {
+      "id": "bodia_lotion",
+      "filename": "bodia_lotion.png",
+      "width": 847,
+      "height": 847,
+      "format": "png",
+      "bytes": 405537,
+      "brand": "Bodia Apothecary (Cambodia)",
+      "product_name": "Bodia Rice & Lotus Body Lotion 320ml",
+      "category": "pharma_personal",
+      "origin_country": "Cambodia",
+      "has_khmer_script": false,
+      "khmer_text_observed": null,
+      "packshot_style": "single_tube_transparent_png",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1715942462085",
+      "ep1_slots": [
+        "T_village_shop_goods_real:WRAP[lotion]",
+        "studio-brands/sunsilk_shampoo",
+        "T_village_shop_goods_real:WRAP[shampoo]"
+      ]
+    },
+    {
+      "id": "bodia_soap",
+      "filename": "bodia_soap.webp",
+      "width": 441,
+      "height": 441,
+      "format": "webp",
+      "bytes": 24744,
+      "brand": "Bodia Apothecary (Cambodia)",
+      "product_name": "Bodia Soap & Herbs Jasmine Bar 30g (Made in Cambodia)",
+      "category": "pharma_personal",
+      "origin_country": "Cambodia",
+      "has_khmer_script": false,
+      "khmer_text_observed": null,
+      "packshot_style": "flat_front_bar_packshot",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1775029855138.webp",
+      "ep1_slots": [
+        "studio-brands/lux_soap",
+        "studio-brands/imperial_leather",
+        "T_village_shop_goods_real:FACE[soap]"
+      ]
+    },
+    {
+      "id": "cambodia_beer_bottle",
+      "filename": "cambodia_beer_bottle.jpg",
+      "width": 2174,
+      "height": 2174,
+      "format": "jpeg",
+      "bytes": 499725,
+      "brand": "Cambodia Beer (Khmer Beverages / Chip Mong)",
+      "product_name": "Cambodia Premium Beer 330ml Bottle & Case",
+      "category": "beer_drinks",
+      "origin_country": "Cambodia",
+      "has_khmer_script": false,
+      "khmer_text_observed": null,
+      "packshot_style": "bottle_and_case_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1655456771907",
+      "ep1_slots": [
+        "village-brands/angkor_beer_label",
+        "T_village_shop_goods_real:WRAP[beer]",
+        "T_village_shop_goods_real:FACE[beer_card]"
+      ]
+    },
+    {
+      "id": "cambodia_beer_can",
+      "filename": "cambodia_beer_can.webp",
+      "width": 480,
+      "height": 480,
+      "format": "webp",
+      "bytes": 18718,
+      "brand": "Cambodia Beer (Khmer Beverages / Chip Mong)",
+      "product_name": "Cambodia Premium Beer 330ml Can & Case",
+      "category": "beer_drinks",
+      "origin_country": "Cambodia",
+      "has_khmer_script": false,
+      "khmer_text_observed": null,
+      "packshot_style": "can_and_case_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1790732815142.webp",
+      "ep1_slots": [
+        "T_village_shop_goods_real:WRAP[beer]",
+        "T_village_shop_goods_real:FACE[beer_card]"
+      ]
+    },
+    {
+      "id": "confirel_kirum_tea",
+      "filename": "confirel_kirum_tea.jpg",
+      "width": 1280,
+      "height": 905,
+      "format": "jpeg",
+      "bytes": 106615,
+      "brand": "Confirel / Kirum (Cambodia)",
+      "product_name": "Kirum Organic Kampot Pepper Lemongrass Herbal Tea Box",
+      "category": "food_pantry",
+      "origin_country": "Cambodia",
+      "has_khmer_script": false,
+      "khmer_text_observed": null,
+      "packshot_style": "flat_front_box_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1722510659203",
+      "ep1_slots": [
+        "studio-brands/jasmine_tea_tin",
+        "T_village_shop_goods_real:WRAP[tea]",
+        "T_village_shop_goods_real:FACE[tea_box]"
+      ]
+    },
+    {
+      "id": "ganzberg_beer",
+      "filename": "ganzberg_beer.jpg",
+      "width": 600,
+      "height": 600,
+      "format": "jpeg",
+      "bytes": 36732,
+      "brand": "Ganzberg (Cambodia)",
+      "product_name": "Ganzberg German Premium Beer 330ml Can & Case",
+      "category": "beer_drinks",
+      "origin_country": "Cambodia",
+      "has_khmer_script": false,
+      "khmer_text_observed": null,
+      "packshot_style": "can_and_case_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/8846956788119.jpg",
+      "ep1_slots": [
+        "T_village_shop_goods_real:WRAP[beer]",
+        "T_village_shop_goods_real:FACE[beer_card]"
+      ]
+    },
+    {
+      "id": "hanuman_beer",
+      "filename": "hanuman_beer.jpg",
+      "width": 600,
+      "height": 600,
+      "format": "jpeg",
+      "bytes": 21508,
+      "brand": "Hanuman Beverages (Cambodia)",
+      "product_name": "Hanuman Premium Lager Beer 330ml Can & Case",
+      "category": "beer_drinks",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "ហនុមាន",
+      "packshot_style": "can_and_case_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/8847108065553.jpg",
+      "ep1_slots": [
+        "T_village_shop_goods_real:WRAP[beer]",
+        "T_village_shop_goods_real:FACE[beer_card]"
+      ]
+    },
+    {
+      "id": "ize_cola",
+      "filename": "ize_cola.jpg",
+      "width": 600,
+      "height": 600,
+      "format": "jpeg",
+      "bytes": 28417,
+      "brand": "IZE (Khmer Beverages / Chip Mong)",
+      "product_name": "IZE Cola 330ml Can Pack",
+      "category": "beer_drinks",
+      "origin_country": "Cambodia",
+      "has_khmer_script": false,
+      "khmer_text_observed": null,
+      "packshot_style": "cans_pack_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/8847100740700.jpg",
+      "ep1_slots": [
+        "village-brands/coca_cola_label",
+        "T_village_shop_goods_real:WRAP[soda]"
+      ]
+    },
+    {
+      "id": "kinal_capsules",
+      "filename": "kinal_capsules.jpg",
+      "width": 600,
+      "height": 600,
+      "format": "jpeg",
+      "bytes": 31098,
+      "brand": "Kinal (PPM Pharma Cambodia)",
+      "product_name": "Kinal Paracetamol 500mg / Caffeine 50mg Capsules Box",
+      "category": "pharma_personal",
+      "origin_country": "Cambodia",
+      "has_khmer_script": false,
+      "khmer_text_observed": null,
+      "packshot_style": "box_and_blister_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/8846000180555.jpg",
+      "ep1_slots": [
+        "village-brands/panadol_box",
+        "T_village_shop_goods_real:FACE[medicine]"
+      ]
+    },
+    {
+      "id": "kinal_mint_alcohol",
+      "filename": "kinal_mint_alcohol.jpg",
+      "width": 512,
+      "height": 512,
+      "format": "jpeg",
+      "bytes": 28735,
+      "brand": "Kinal (PPM Pharma Cambodia)",
+      "product_name": "Kinal Alcool de Menthe 80% vol. 60ml Box",
+      "category": "pharma_personal",
+      "origin_country": "Cambodia",
+      "has_khmer_script": false,
+      "khmer_text_observed": null,
+      "packshot_style": "flat_front_box_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1760942499735",
+      "ep1_slots": [
+        "T_village_shop_goods_real:WRAP[alcohol]",
+        "studio-brands/eagle_oil_label",
+        "studio-brands/axe_oil_label"
+      ]
+    },
+    {
+      "id": "kirisu_milk_bottle",
+      "filename": "kirisu_milk_bottle.png",
+      "width": 512,
+      "height": 512,
+      "format": "png",
+      "bytes": 109828,
+      "brand": "Kirisu Farm (Takeo, Cambodia)",
+      "product_name": "Kirisu Farm 100% Pure Fresh Milk 830ml Bottle",
+      "category": "food_pantry",
+      "origin_country": "Cambodia",
+      "has_khmer_script": false,
+      "khmer_text_observed": null,
+      "packshot_style": "single_bottle_transparent_png",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1686209012869",
+      "ep1_slots": [
+        "studio-brands/longevity_milk",
+        "T_village_shop_goods_real:WRAP[condensed_milk]"
+      ]
+    },
+    {
+      "id": "krud_beer",
+      "filename": "krud_beer.jpg",
+      "width": 435,
+      "height": 435,
+      "format": "jpeg",
+      "bytes": 66571,
+      "brand": "Krud (Vattanac Brewery Cambodia)",
+      "product_name": "Krud Quality Pilsner Beer 330ml Can & Case",
+      "category": "beer_drinks",
+      "origin_country": "Cambodia",
+      "has_khmer_script": false,
+      "khmer_text_observed": null,
+      "packshot_style": "can_and_case_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1682654341701",
+      "ep1_slots": [
+        "T_village_shop_goods_real:WRAP[beer]",
+        "T_village_shop_goods_real:FACE[beer_card]"
+      ]
+    },
+    {
+      "id": "kulen_water",
+      "filename": "kulen_water.jpg",
+      "width": 900,
+      "height": 754,
+      "format": "jpeg",
+      "bytes": 82608,
+      "brand": "Eau Kulen (Kulara Water, Siem Reap, Cambodia)",
+      "product_name": "Eau Kulen Natural Mineral Water Case",
+      "category": "beer_drinks",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "គូលែន",
+      "packshot_style": "case_packshot_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1743757969536",
+      "ep1_slots": [
+        "village-brands/vital_water_label"
+      ]
+    },
+    {
+      "id": "leangleng_chili_sauce",
+      "filename": "leangleng_chili_sauce.png",
+      "width": 300,
+      "height": 950,
+      "format": "png",
+      "bytes": 93672,
+      "brand": "Leang Leng (Phnom Penh, Cambodia)",
+      "product_name": "Leang Leng Special Chili Sauce 470g Bottle",
+      "category": "food_pantry",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "ទឹកមទេសពិសេស លាង ឡេង",
+      "packshot_style": "single_bottle_transparent_png",
+      "source_url": "https://leanglengsauce.com/wp-content/uploads/2026/12/Chili-Sauce-Pises-470g-2026.png",
+      "ep1_slots": [
+        "village-brands/chinsu_chili_label",
+        "T_village_shop_goods_real:WRAP[chili]"
+      ]
+    },
+    {
+      "id": "leangleng_fish_sauce",
+      "filename": "leangleng_fish_sauce.png",
+      "width": 300,
+      "height": 1099,
+      "format": "png",
+      "bytes": 117362,
+      "brand": "Leang Leng (Phnom Penh, Cambodia)",
+      "product_name": "Leang Leng Premium Fish Sauce 700ml Bottle",
+      "category": "food_pantry",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "ទឹកត្រី លាង ឡេង",
+      "packshot_style": "single_bottle_transparent_png",
+      "source_url": "https://leanglengsauce.com/wp-content/uploads/2026/12/Fish-Sauce-premium-700ml-X-2026-V_1.png",
+      "ep1_slots": [
+        "studio-brands/kampot_fish_sauce",
+        "studio-brands/three_crabs_sauce",
+        "T_village_shop_goods_real:WRAP[fish_sauce]"
+      ]
+    },
+    {
+      "id": "leangleng_oyster_sauce",
+      "filename": "leangleng_oyster_sauce.png",
+      "width": 300,
+      "height": 1105,
+      "format": "png",
+      "bytes": 93032,
+      "brand": "Leang Leng (Phnom Penh, Cambodia)",
+      "product_name": "Leang Leng Oyster Sauce 700g Bottle",
+      "category": "food_pantry",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "ទឹកប្រេងខ្យង លាង ឡេង",
+      "packshot_style": "single_bottle_transparent_png",
+      "source_url": "https://leanglengsauce.com/wp-content/uploads/2026/11/Leang-Leng-Oyster-Sauce-700g.png",
+      "ep1_slots": [
+        "studio-brands/maggi_seasoning",
+        "T_village_shop_goods_real:WRAP[soy_sauce]"
+      ]
+    },
+    {
+      "id": "leangleng_soy_sauce",
+      "filename": "leangleng_soy_sauce.png",
+      "width": 300,
+      "height": 1029,
+      "format": "png",
+      "bytes": 102264,
+      "brand": "Leang Leng (Phnom Penh, Cambodia)",
+      "product_name": "Leang Leng Soy Sauce 450ml Bottle",
+      "category": "food_pantry",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "ទឹកស៊ីអ៊ីវ លាង ឡេង",
+      "packshot_style": "single_bottle_transparent_png",
+      "source_url": "https://leanglengsauce.com/wp-content/uploads/2026/12/Leang-Leng-Soy-Sauce-450ml.png",
+      "ep1_slots": [
+        "T_village_shop_goods_real:WRAP[soy_sauce]",
+        "studio-brands/maggi_seasoning"
+      ]
+    },
+    {
+      "id": "leangleng_vinegar",
+      "filename": "leangleng_vinegar.png",
+      "width": 300,
+      "height": 1070,
+      "format": "png",
+      "bytes": 95028,
+      "brand": "Leang Leng (Phnom Penh, Cambodia)",
+      "product_name": "Leang Leng Vinegar 750ml Bottle",
+      "category": "food_pantry",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "ទឹកខ្មេះ លាង ឡេង",
+      "packshot_style": "single_bottle_transparent_png",
+      "source_url": "https://leanglengsauce.com/wp-content/uploads/2026/11/C06-Leang-Leng-Vinegar-750ml.png",
+      "ep1_slots": [
+        "village-brands/pearl_river_vinegar",
+        "T_village_shop_goods_real:WRAP[vinegar]"
+      ]
+    },
+    {
+      "id": "lyly_crackers",
+      "filename": "lyly_crackers.jpg",
+      "width": 512,
+      "height": 512,
+      "format": "jpeg",
+      "bytes": 98892,
+      "brand": "LyLy Food Industry (Cambodia)",
+      "product_name": "LyLy Snow Rice Crackers Pack",
+      "category": "food_pantry",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "លីលី",
+      "packshot_style": "front_pouch_white_bg",
+      "source_url": "https://king-mart.shop:3010/media/file/crm/uploadfile/17289544268a722aa1d414c28c65efc485446300b69.jpg",
+      "ep1_slots": [
+        "T_village_shop_goods_real:FACE[snacks]",
+        "T_village_shop_goods_real:FACE[shrimp_crackers]",
+        "T_village_shop_goods_real:FACE[biscuit_box]",
+        "T_village_shop_goods_real:WRAP[biscuits]"
+      ]
+    },
+    {
+      "id": "meechiet_beef",
+      "filename": "meechiet_beef.webp",
+      "width": 2026,
+      "height": 2245,
+      "format": "webp",
+      "bytes": 294458,
+      "brand": "Mee Chiet (One More Ltd., Cambodia)",
+      "product_name": "Mee Chiet Beef Stew Original Instant Noodles 75g",
+      "category": "food_pantry",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "មីជាតិ ខគោ",
+      "packshot_style": "flat_front_pouch_transparent",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1779851001427.webp",
+      "ep1_slots": [
+        "noodle_pack_indomie_bc",
+        "village-brands/indomie_pack",
+        "T_village_shop_goods_real:FACE[noodles_red]"
+      ]
+    },
+    {
+      "id": "meechiet_pork",
+      "filename": "meechiet_pork.webp",
+      "width": 960,
+      "height": 1152,
+      "format": "webp",
+      "bytes": 149986,
+      "brand": "Mee Chiet (One More Ltd., Cambodia)",
+      "product_name": "Mee Chiet Minced Pork Instant Noodles 65g",
+      "category": "food_pantry",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "មីជាតិ សាច់ជ្រូកចិញ្ច្រាំ",
+      "packshot_style": "flat_front_pouch_transparent",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1779851094414.webp",
+      "ep1_slots": [
+        "noodle_pack_haohao_bc",
+        "studio-brands/haohao_noodles",
+        "T_village_shop_goods_real:FACE[noodles_yellow]"
+      ]
+    },
+    {
+      "id": "meechiet_sour_soup",
+      "filename": "meechiet_sour_soup.png",
+      "width": 2021,
+      "height": 2245,
+      "format": "png",
+      "bytes": 3499626,
+      "brand": "Mee Chiet (One More Ltd., Cambodia)",
+      "product_name": "Mee Chiet Sour Soup / Mju Kreung Instant Noodles 65g",
+      "category": "food_pantry",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "មីជាតិ ម្ជូរគ្រឿង",
+      "packshot_style": "flat_front_pouch_transparent_png",
+      "source_url": "https://www.meechiet.com.kh/wp-content/uploads/2023/12/MC-Packaging-Muck-up-09-Copy.png",
+      "ep1_slots": [
+        "noodle_pack_haohao_bc",
+        "studio-brands/haohao_noodles",
+        "T_village_shop_goods_real:FACE[noodles_red]"
+      ]
+    },
+    {
+      "id": "mondulkiri_coffee",
+      "filename": "mondulkiri_coffee.webp",
+      "width": 1002,
+      "height": 1890,
+      "format": "webp",
+      "bytes": 121684,
+      "brand": "Mondulkiri Coffee (Cambodia)",
+      "product_name": "Mondulkiri Coffee 100% Robusta Ground Coffee 500g Pouch",
+      "category": "food_pantry",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "កាហ្វេ មណ្ឌលគិរី",
+      "packshot_style": "flat_front_pouch_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1779872752684.webp",
+      "ep1_slots": [
+        "studio-brands/nescafe_label",
+        "T_village_shop_goods_real:WRAP[coffee]"
+      ]
+    },
+    {
+      "id": "naga_balm_original",
+      "filename": "naga_balm_original.webp",
+      "width": 1020,
+      "height": 1584,
+      "format": "webp",
+      "bytes": 75046,
+      "brand": "Naga Balm (Phnom Penh, Cambodia)",
+      "product_name": "Naga Balm Original Herbal Oil Bottle & Box",
+      "category": "pharma_personal",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "ប្រេងកូឡា នាគ",
+      "packshot_style": "bottle_and_box_white_bg",
+      "source_url": "https://aeonmall.sgp1.cdn.digitaloceanspaces.com/f38cc1db-476f-4a5a-ad17-af6ad115ee46.webp",
+      "ep1_slots": [
+        "studio-brands/tiger_balm_label",
+        "studio-brands/eagle_oil_label",
+        "studio-brands/axe_oil_label",
+        "T_village_shop_goods_real:WRAP[balm]"
+      ]
+    },
+    {
+      "id": "ppm_septyl",
+      "filename": "ppm_septyl.webp",
+      "width": 800,
+      "height": 800,
+      "format": "webp",
+      "bytes": 45460,
+      "brand": "PPM Pharma (Phnom Penh, Cambodia)",
+      "product_name": "PPM Septyl Antiseptic Solution 200ml Bottle & Box",
+      "category": "pharma_personal",
+      "origin_country": "Cambodia",
+      "has_khmer_script": false,
+      "khmer_text_observed": null,
+      "packshot_style": "bottle_and_box_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1775028953492.webp",
+      "ep1_slots": [
+        "studio-brands/dettol_label",
+        "village-brands/nin_jiom_box",
+        "village-brands/nin_jiom_bottle",
+        "T_village_shop_goods_real:WRAP[cough_syrup]"
+      ]
+    },
+    {
+      "id": "samai_rum",
+      "filename": "samai_rum.jpg",
+      "width": 506,
+      "height": 1200,
+      "format": "jpeg",
+      "bytes": 96063,
+      "brand": "Samai Distillery (Phnom Penh, Cambodia)",
+      "product_name": "Samai Cambodian Gold Rum 70cl Bottle",
+      "category": "beer_drinks",
+      "origin_country": "Cambodia",
+      "has_khmer_script": false,
+      "khmer_text_observed": null,
+      "packshot_style": "single_bottle_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/new_bottle.jpg",
+      "ep1_slots": [
+        "village-brands/erguotou_rice_wine",
+        "T_village_shop_goods_real:WRAP[rice_spirit]"
+      ]
+    },
+    {
+      "id": "senteurs_angkor_balm",
+      "filename": "senteurs_angkor_balm.webp",
+      "width": 1600,
+      "height": 1599,
+      "format": "webp",
+      "bytes": 37978,
+      "brand": "Senteurs d'Angkor (Siem Reap, Cambodia)",
+      "product_name": "Angkor Balm Strong 40g Glass Jar",
+      "category": "pharma_personal",
+      "origin_country": "Cambodia",
+      "has_khmer_script": false,
+      "khmer_text_observed": null,
+      "packshot_style": "single_jar_white_bg",
+      "source_url": "https://senteursdangkor.com/wp-content/uploads/2024/06/L24-angkor-balm-strong-in-jar-40g-black-cap-front.webp",
+      "ep1_slots": [
+        "studio-brands/tiger_balm_label",
+        "T_village_shop_goods_real:WRAP[balm]",
+        "village-brands/brylcreem_label"
+      ]
+    },
+    {
+      "id": "sombai_rice_wine",
+      "filename": "sombai_rice_wine.webp",
+      "width": 400,
+      "height": 625,
+      "format": "webp",
+      "bytes": 33746,
+      "brand": "Sombai (Siem Reap, Cambodia)",
+      "product_name": "Sombai Infused Cambodian Rice Wine Hand-Painted Bottle",
+      "category": "beer_drinks",
+      "origin_country": "Cambodia",
+      "has_khmer_script": false,
+      "khmer_text_observed": null,
+      "packshot_style": "single_bottle_transparent_webp",
+      "source_url": "https://sombai.com/wp-content/uploads/2023/09/Sombai-Rice-Wine_PaintedBottle.webp",
+      "ep1_slots": [
+        "village-brands/erguotou_rice_wine",
+        "T_village_shop_goods_real:WRAP[rice_spirit]",
+        "village-brands/florida_water_label"
+      ]
+    },
+    {
+      "id": "sovannak_palm_sugar",
+      "filename": "sovannak_palm_sugar.webp",
+      "width": 1080,
+      "height": 1080,
+      "format": "webp",
+      "bytes": 67086,
+      "brand": "Sovannak (Kampong Speu, Cambodia)",
+      "product_name": "Sovannak Cambodian Palm Sugar 500g Pouch (Product of Cambodia)",
+      "category": "food_pantry",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "ស្ករត្នោតសុវណ្ណៈ",
+      "packshot_style": "flat_front_pouch_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1787539138263.webp",
+      "ep1_slots": [
+        "T_village_shop_goods_real:WRAP[palm_sugar]",
+        "studio-brands/ajinomoto_msg"
+      ]
+    },
+    {
+      "id": "vattanac_vactive",
+      "filename": "vattanac_vactive.jpg",
+      "width": 796,
+      "height": 796,
+      "format": "jpeg",
+      "bytes": 121002,
+      "brand": "V-Active (Vattanac Brewery, Cambodia)",
+      "product_name": "V-Active Sport Drink 330ml Can",
+      "category": "beer_drinks",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "ភេសជ្ជៈកីឡា",
+      "packshot_style": "single_can_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1682662212961",
+      "ep1_slots": [
+        "T_village_shop_goods_real:WRAP[soda]",
+        "village-brands/yeos_chrysanthemum"
+      ]
+    },
+    {
+      "id": "vital_water",
+      "filename": "vital_water.webp",
+      "width": 920,
+      "height": 909,
+      "format": "webp",
+      "bytes": 89638,
+      "brand": "Vital Premium Water (One Fraternity, Cambodia)",
+      "product_name": "Vital Premium Water 500ml Bottle & Case",
+      "category": "beer_drinks",
+      "origin_country": "Cambodia",
+      "has_khmer_script": true,
+      "khmer_text_observed": "វីតាល់ មោទនភាពផលិតផលជាតិ",
+      "packshot_style": "bottle_and_case_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/1669601348028",
+      "ep1_slots": [
+        "village-brands/vital_water_label"
+      ]
+    },
+    {
+      "id": "wurkz_energy",
+      "filename": "wurkz_energy.jpg",
+      "width": 600,
+      "height": 600,
+      "format": "jpeg",
+      "bytes": 26073,
+      "brand": "Wurkz (Khmer Beverages / Chip Mong)",
+      "product_name": "Wurkz Energy Drink 250ml Can & Pack",
+      "category": "beer_drinks",
+      "origin_country": "Cambodia",
+      "has_khmer_script": false,
+      "khmer_text_observed": null,
+      "packshot_style": "can_and_pack_white_bg",
+      "source_url": "https://d3nhsn9xe1wma5.cloudfront.net/product/8847100742100.jpg",
+      "ep1_slots": [
+        "village-brands/fanta_orange_label",
+        "T_village_shop_goods_real:WRAP[orange]",
+        "T_village_shop_goods_real:WRAP[soda]"
+      ]
+    }
+  ]
+}

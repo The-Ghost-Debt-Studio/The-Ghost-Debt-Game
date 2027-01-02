@@ -29,22 +29,20 @@ export interface VillageKhmerPropsResult {
  * Upgrades the entire Episode 1 Village scene with authentic 1990s–2000s
  * Cambodian and non-Thai regional product branding:
  *
- * 1. **All 8 Roadside Shops & Well Goods (`M_vroad_goods_labels`)**:
+ * 1. **All 8 Roadside Shops & Well Goods (`M_vroad_goods_labels`, `M_r7_sign_*`, `M_r7_noodle_*`, `M_r7_*_carton`, `M_vroad_khmer_posters`)**:
  *    Replaces the procedural Canvas2D label sheet with the 2048×2048
- *    `T_village_shop_goods_real.webp` atlas (all 32 WRAP + 32 FACE cells:
- *    Angkor Beer, Ngov Heng Kampot Fish Sauce, Maggi, Chin-Su, Knife Oil,
- *    Fanta, Coca-Cola, Longevity Milk, Nescafé, Brylcreem, Eagle Brand Oil,
- *    Agnesia, Sunsilk, Pearl River Vinegar, Ayam Sardines, Castrol 2T, Caltex,
- *    Nin Jiom Pei Pa Koa, Florida Water, Coats Thread, White Rabbit, Milo,
- *    Lee Kum Kee, Three Crabs, Sunflower Jasmine Tea, Danisa, Eveready, Shell,
- *    Kara Coconut, Crème Nivéa, Dettol, Marlboro, State Express 555, Elephant
- *    Matches, Hảo Hảo, Indomie, Imperial Leather, OMO, Yeo's, Colgate,
- *    Panadol, Gillette, TDK/Sony Cassettes, Khong Guan, LyLy, Oishi, Bigen,
- *    NGK Spark Plugs, Casio F-91W, plus authentic Khmer shop signs).
+ *    `T_village_shop_goods_real.webp` atlas (all 32 WRAP + 32 FACE cells of
+ *    authentic Cambodian/Khmer packaging: Angkor Beer, Ngov Heng Kampot Fish Sauce,
+ *    Leang Leng sauces, Battambang Rice Bran Oil, Ize Cola/Orange, Kirisu Farm milk,
+ *    Mondulkiri Coffee, Bodia, Kru Khmer, Senteurs d'Angkor, Kroya sardines, Tela 2T/
+ *    kerosene, PPM Pharma, Mee Chiet noodles, LyLy Food, Angkor Cookies, Sokimex,
+ *    Viniton cigarettes, Rasmey Hang Meas cassettes, plus authentic Khmer shop signs),
+ *    all 8 weathered Khmer enamel signs, Mee Chiet noodle packs/cartons, and cleaned posters.
  *
- * 2. **Shop Newspapers & Village Water Bottles**:
+ * 2. **Shop Newspapers, Village Water Bottles & Kitchen Oil Tin**:
  *    - `M_vroad_shop_news` → Rasmei Kampuchea newspaper
  *    - `M_rv_bottle_label` → Vital Premium Water (Cambodia)
+ *    - `M_r7_caltex_oil_tin` → Tela Kerosene lithographed oil tin (`r7_khmer_oil_tin_bc`)
  *
  * 3. **Village House Interior Rooms, Kitchen Wing & Courtyard Well**:
  *    Adds realistic multi-part 3D real-branded household items across every
@@ -90,6 +88,10 @@ export function buildVillageKhmerProps(
   swap("M_rv_bottle_label", villageBrandTextureUrl("vital_water_label"), {
     albedoColor: new Color3(0.92, 0.94, 0.96),
     roughness: 0.42,
+    defaultInvertY: false,
+  });
+  swap("M_r7_caltex_oil_tin", villageBrandTextureUrl("r7_khmer_oil_tin_bc"), {
+    anisotropy: 4,
     defaultInvertY: false,
   });
 
@@ -547,7 +549,7 @@ export function buildVillageKhmerProps(
   addBrandedBottleProp(ctx, {
     name: "vh_hall_eveready_a",
     brand: "eveready_battery",
-    bodyHex: "#1c2d68",
+    bodyHex: "#181718",
     capHex: "#c4c4c4",
     radius: 0.016,
     bodyHeight: 0.058,
@@ -564,7 +566,7 @@ export function buildVillageKhmerProps(
   addBrandedBottleProp(ctx, {
     name: "vh_hall_eveready_b",
     brand: "eveready_battery",
-    bodyHex: "#1c2d68",
+    bodyHex: "#181718",
     capHex: "#c4c4c4",
     radius: 0.016,
     bodyHeight: 0.058,

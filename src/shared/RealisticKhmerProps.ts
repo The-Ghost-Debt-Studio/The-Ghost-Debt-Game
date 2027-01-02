@@ -15,6 +15,7 @@ import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import type { Scene } from "@babylonjs/core/scene";
 import { buildKhmerJar, JAR_WARES } from "./KhmerJars";
 import {
+  brandSubstrateSpec,
   resolveEp1BrandUrl,
   villageBrandTextureUrl,
   type Ep1BrandKey,
@@ -211,10 +212,34 @@ export class RealisticPropLibrary {
     return m;
   }
 
+  private bumpTex(id: VillageBrandId, level: number): Texture {
+    const clamped = id === "noodle_pack_n";
+    const key = `bump|${id}|${level.toFixed(2)}`;
+    const existing = this.textures.get(key);
+    if (existing) return existing;
+    const t = new Texture(
+      villageBrandTextureUrl(id),
+      this.scene,
+      false,
+      true,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    t.name = `${this.prefix}_bump_${id}`;
+    t.wrapU = clamped ? Texture.CLAMP_ADDRESSMODE : Texture.WRAP_ADDRESSMODE;
+    t.wrapV = clamped ? Texture.CLAMP_ADDRESSMODE : Texture.WRAP_ADDRESSMODE;
+    t.uScale = clamped ? 1 : 2;
+    t.vScale = clamped ? 1 : 2;
+    t.level = level;
+    t.anisotropicFilteringLevel = 4;
+    this.textures.set(key, t);
+    return t;
+  }
+
   bottleLabelMat(brand: Ep1BrandKey): PBRMaterial {
     const id = `lbl_${brand}`;
     const existing = this.materials.get(id);
     if (existing) return existing;
+    const spec = brandSubstrateSpec(brand);
     const m = new PBRMaterial(`${this.prefix}_lbl_${brand}`, this.scene);
     // Use WRAP horizontally so our double-sided front+back bottle sleeve shows the complete,
     // uncropped brand name dead-center on BOTH the front and back 180° arcs!
@@ -222,11 +247,22 @@ export class RealisticPropLibrary {
     t.wrapV = Texture.CLAMP_ADDRESSMODE;
     m.albedoTexture = t;
     m.albedoColor = new Color3(0.94, 0.93, 0.9);
-    m.roughness = 0.44;
-    m.metallic = 0;
-    m.clearCoat.isEnabled = true;
-    m.clearCoat.intensity = 0.18;
-    m.clearCoat.roughness = 0.35;
+    m.roughness = spec.roughness;
+    m.metallic = spec.metallic;
+    m.enableSpecularAntiAliasing = true;
+    const bumpBrand: VillageBrandId =
+      spec.substrate === "semiGlossLabel" || spec.substrate === "mattePaper"
+        ? "paper_fiber_n"
+        : spec.bumpBrand;
+    const bumpLevel = spec.substrate === "semiGlossLabel" ? 0.3 : spec.bumpLevel;
+    m.bumpTexture = this.bumpTex(bumpBrand, bumpLevel);
+    m.invertNormalMapX = false;
+    m.invertNormalMapY = false;
+    if (spec.clearCoat > 0) {
+      m.clearCoat.isEnabled = true;
+      m.clearCoat.intensity = spec.clearCoat;
+      m.clearCoat.roughness = Math.max(0.18, spec.roughness * 0.6);
+    }
     m.maxSimultaneousLights = this.maxLights;
     this.materials.set(id, m);
     return m;

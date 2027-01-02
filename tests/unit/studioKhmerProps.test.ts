@@ -1,14 +1,29 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { STUDIO_BRAND_IDS, studioBrandTextureUrl } from "@/episodes/ep1/prologue/StudioKhmerLabels";
 import { createLabelSleeve, StudioKhmerProps } from "@/episodes/ep1/prologue/StudioKhmerProps";
 import { mergeStaticMeshes } from "@/render/staticBatcher";
 
 const originalOffscreenCanvas = globalThis.OffscreenCanvas;
+
+function stripScriptComments(src: string): string {
+  return src
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/(^|[^:\\])\/\/.*$/gm, "$1");
+}
+
+function makeGltfMat(scene: Scene, name: string): PBRMaterial {
+  const mat = new PBRMaterial(name, scene);
+  mat.albedoTexture = new Texture("data:image/png;base64,", scene, false, false);
+  return mat;
+}
 
 function installStubOffscreenCanvas(): void {
   const noopCtx = {
@@ -54,7 +69,7 @@ afterEach(() => {
 describe("StudioKhmerProps & real 1990s-2000s brand catalog", () => {
   it("ships every referenced real-brand WebP texture on disk with zero Thai products", () => {
     const forbidden =
-      /(snake_brand|parrot_soap|siang_pure|mama_noodles|three_lady_cooks|mali_milk|squid|golden_mountain|rejoice)/i;
+      /(snake_brand|parrot_soap|siang_pure|mama_noodles|three_lady_cooks|mali_milk|squid|golden_mountain|rejoice|chiang_?mai|bangkok|beger|oishi)/i;
     for (const id of STUDIO_BRAND_IDS) {
       expect(id).not.toMatch(forbidden);
       expect(studioBrandTextureUrl(id)).toMatch(/assets\/ep1\/studio-brands\/.+\.webp$/);
@@ -62,6 +77,14 @@ describe("StudioKhmerProps & real 1990s-2000s brand catalog", () => {
       expect(existsSync(file), `missing ${file}`).toBe(true);
       expect(statSync(file).size, `too small ${file}`).toBeGreaterThan(4000);
     }
+    const studioDir = resolve("public/assets/ep1/studio-brands");
+    for (const file of readdirSync(studioDir)) {
+      expect(file).not.toMatch(forbidden);
+    }
+    const studioBuildScript = stripScriptComments(
+      readFileSync(resolve("tools/build-studio-brands.mjs"), "utf8"),
+    );
+    expect(studioBuildScript).not.toMatch(/chiang_?mai|bangkok|beger|oishi|[\u0E00-\u0E7F]/i);
   });
 
   it("createLabelSleeve produces outward normals and upright non-mirrored UVs", () => {
@@ -95,11 +118,15 @@ describe("StudioKhmerProps & real 1990s-2000s brand catalog", () => {
     }
   });
 
-  it("hides placeholder meshes, builds all studio props, and batches cleanly", () => {
+  it("hides placeholder meshes, swaps studio print atlases, assigns calibrated PBR substrates, and batches cleanly", () => {
     installStubOffscreenCanvas();
     const engine = new NullEngine();
     const scene = new Scene(engine);
     try {
+      const mPrint90 = makeGltfMat(scene, "M_studio_print_nineties_l");
+      const mPrint90Lm = makeGltfMat(scene, "M_studio_print_nineties_l_LM");
+      const mPrintColour = makeGltfMat(scene, "M_studio_print_colour");
+      const mPrintColourLm = makeGltfMat(scene, "M_studio_print_colour_LM");
       const placeholders = [
         "desk_ink_bottle",
         "desk_ink_bottle_cap",
@@ -134,6 +161,56 @@ describe("StudioKhmerProps & real 1990s-2000s brand catalog", () => {
       }
       expect(untouched.isVisible).toBe(true);
       expect(props.staticMeshes.length).toBeGreaterThan(150);
+
+      // Runtime GLB poster atlas swaps preserve glTF invertY = false for both 90s and colour prints
+      for (const mat of [mPrint90, mPrint90Lm]) {
+        const tex = mat.albedoTexture as Texture;
+        expect(tex.invertY).toBe(false);
+        expect(tex.url).toContain("studio_print_nineties_l.webp");
+      }
+      for (const mat of [mPrintColour, mPrintColourLm]) {
+        const tex = mat.albedoTexture as Texture;
+        expect(tex.invertY).toBe(false);
+        expect(tex.url).toContain("studio_print_colour.webp");
+      }
+
+      // Verify substrate PBR bump & roughness/metallic/clearCoat tiers across built studio brand materials
+      const findBrandMat = (prefix: string): PBRMaterial => {
+        const found = scene.materials.find(
+          (m): m is PBRMaterial => m instanceof PBRMaterial && m.name.startsWith(prefix),
+        );
+        expect(found, `missing material starting with ${prefix}`).toBeDefined();
+        return found!;
+      };
+
+      const noodleMat = findBrandMat("M_khbrand_haohao_noodles_");
+      expect(noodleMat.roughness).toBeCloseTo(0.38, 2);
+      expect(noodleMat.metallic).toBeCloseTo(0.16, 2);
+      expect(noodleMat.clearCoat.intensity).toBeCloseTo(0.42, 2);
+      expect((noodleMat.bumpTexture as Texture).url).toContain("noodle_pack_n.webp");
+      expect(noodleMat.bumpTexture?.level).toBeCloseTo(0.38, 2);
+
+      const msgMat = findBrandMat("M_khbrand_ajinomoto_msg_");
+      expect((msgMat.bumpTexture as Texture).url).toContain("noodle_pack_n.webp");
+
+      const roosterMat = findBrandMat("M_khbrand_rooster_mug_");
+      expect(roosterMat.roughness).toBeCloseTo(0.26, 2);
+      expect(roosterMat.clearCoat.intensity).toBeCloseTo(0.55, 2);
+      expect((roosterMat.bumpTexture as Texture).url).toContain("al_porcelain_n.webp");
+      expect(roosterMat.bumpTexture?.level).toBeCloseTo(0.22, 2);
+
+      const sardineMat = findBrandMat("M_khbrand_ayam_sardines_");
+      expect(sardineMat.roughness).toBeCloseTo(0.4, 2);
+      expect(sardineMat.metallic).toBeCloseTo(0.32, 2);
+      expect((sardineMat.bumpTexture as Texture).url).toContain("vd_tin_n.webp");
+      expect(sardineMat.bumpTexture?.level).toBeCloseTo(0.35, 2);
+
+      const omoMat = findBrandMat("M_khbrand_omo_detergent_");
+      expect(omoMat.roughness).toBeCloseTo(0.85, 2);
+      expect(omoMat.metallic).toBe(0);
+      expect(omoMat.clearCoat.isEnabled).toBe(false);
+      expect((omoMat.bumpTexture as Texture).url).toContain("paper_fiber_n.webp");
+      expect(omoMat.bumpTexture?.level).toBeCloseTo(0.4, 2);
 
       for (const m of props.staticMeshes) {
         expect(m.getTotalVertices()).toBeGreaterThan(0);

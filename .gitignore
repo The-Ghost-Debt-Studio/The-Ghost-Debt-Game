@@ -23,6 +23,7 @@ art-source/**/*.bvh
 art-source/**/*.png
 art-source/**/*.jpg
 art-source/**/*.jpeg
+art-source/**/*.webp
 art-source/**/*.tif
 art-source/**/*.exr
 art-source/**/*.hdr

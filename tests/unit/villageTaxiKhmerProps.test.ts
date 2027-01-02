@@ -9,24 +9,37 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import {
+  Ep1BrandLibrary,
   VILLAGE_BRAND_IDS,
   VILLAGE_SHOP_GOODS_ATLAS_URL,
   villageBrandTextureUrl,
 } from "@/episodes/ep1/village/VillageBrandLibrary";
 import { buildTaxiKhmerProps } from "@/episodes/ep1/travel/TaxiKhmerProps";
+import { buildTaxiRoadside } from "@/episodes/ep1/travel/taxiRoadside";
 import { buildVillageKhmerProps } from "@/episodes/ep1/village/VillageKhmerProps";
 import { applyVillageRealisticUpgrades } from "@/episodes/ep1/village/VillageRealisticUpgrades";
 import { applyPagodaRealisticUpgrades } from "@/episodes/ep2/PagodaRealisticUpgrades";
 import { applyDrownedVillageRealisticUpgrades } from "@/episodes/ep3/DrownedVillageRealisticUpgrades";
+import { RealisticPropLibrary } from "@/shared/RealisticKhmerProps";
 
 const PUBLIC_DIR = path.resolve(process.cwd(), "public");
 const FORBIDDEN_THAI =
-  /thai|mama|chang|singha|leo|redbull|krating|bento|siang|hongthai|poysian|snake_brand|lactasoy|tiparos|mae_?pranom|chaokoh/i;
+  /thai|mama|chang|singha|leo|redbull|krating|bento|siang|hongthai|poysian|snake_brand|lactasoy|tiparos|mae_?pranom|chaokoh|chiang_?mai|bangkok|beger|oishi/i;
 
-function makeGltfPbrMat(scene: Scene, name: string): PBRMaterial {
+function stripScriptComments(src: string): string {
+  return src
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/(^|[^:\\])\/\/.*$/gm, "$1");
+}
+
+function makeGltfPbrMat(scene: Scene, name: string, backlit = false): PBRMaterial {
   const mat = new PBRMaterial(name, scene);
   // glTF-imported textures carry invertY = false
   mat.albedoTexture = new Texture("data:image/png;base64,", scene, false, false);
+  if (backlit) {
+    mat.emissiveTexture = new Texture("data:image/png;base64,", scene, false, false);
+  }
   return mat;
 }
 
@@ -49,7 +62,7 @@ describe("Village & Taxi real 1990s–2000s Khmer & non-Thai brand assets", () =
     }
   });
 
-  it("strictly excludes Thailand products across all village/taxi brand assets", () => {
+  it("strictly excludes Thailand products across all village/taxi brand assets and build scripts", () => {
     for (const id of VILLAGE_BRAND_IDS) {
       expect(FORBIDDEN_THAI.test(id), `Forbidden Thai brand id: ${id}`).toBe(false);
     }
@@ -57,16 +70,104 @@ describe("Village & Taxi real 1990s–2000s Khmer & non-Thai brand assets", () =
     for (const file of fs.readdirSync(dir)) {
       expect(FORBIDDEN_THAI.test(file), `Forbidden Thai asset file: ${file}`).toBe(false);
     }
+    const buildScripts = [
+      "tools/build-village-taxi-brands.mjs",
+      "tools/build-round6-textures.mjs",
+      "tools/build-round7-textures.mjs",
+      "tools/build-puzzle-props-textures.mjs",
+      "tools/build-realistic-props-textures.mjs",
+    ];
+    for (const script of buildScripts) {
+      const cleaned = stripScriptComments(
+        fs.readFileSync(path.resolve(process.cwd(), script), "utf8"),
+      );
+      expect(cleaned, `Thailand leak in ${script}`).not.toMatch(
+        /chiang_?mai|bangkok|beger|oishi|[\u0E00-\u0E7F]/i,
+      );
+    }
+  });
+
+  it("assigns calibrated physical PBR substrates, bump maps, and clean disposal in Ep1BrandLibrary & RealisticPropLibrary", () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    try {
+      const lib = new Ep1BrandLibrary(scene, "sub_test", 8);
+      const matte = lib.labelMaterial("panadol_box");
+      expect(matte.roughness).toBeCloseTo(0.85, 2);
+      expect(matte.metallic).toBe(0);
+      expect(matte.clearCoat.isEnabled).toBe(false);
+      expect((matte.bumpTexture as Texture).url).toContain("paper_fiber_n.webp");
+      expect(matte.bumpTexture?.level).toBeCloseTo(0.4, 2);
+
+      const semiGloss = lib.labelMaterial("angkor_beer_label");
+      expect(semiGloss.roughness).toBeCloseTo(0.48, 2);
+      expect(semiGloss.metallic).toBeCloseTo(0.04, 2);
+      expect(semiGloss.clearCoat.isEnabled).toBe(true);
+      expect(semiGloss.clearCoat.intensity).toBeCloseTo(0.22, 2);
+      expect((semiGloss.bumpTexture as Texture).url).toContain("paper_fiber_n.webp");
+      expect(semiGloss.bumpTexture?.level).toBeCloseTo(0.28, 2);
+
+      const foil = lib.labelMaterial("indomie_pack");
+      expect(foil.roughness).toBeCloseTo(0.38, 2);
+      expect(foil.metallic).toBeCloseTo(0.16, 2);
+      expect(foil.clearCoat.intensity).toBeCloseTo(0.42, 2);
+      expect((foil.bumpTexture as Texture).url).toContain("noodle_pack_n.webp");
+      expect(foil.bumpTexture?.level).toBeCloseTo(0.38, 2);
+
+      const tin = lib.labelMaterial("eveready_battery");
+      expect(tin.roughness).toBeCloseTo(0.4, 2);
+      expect(tin.metallic).toBeCloseTo(0.32, 2);
+      expect(tin.clearCoat.intensity).toBeCloseTo(0.28, 2);
+      expect((tin.bumpTexture as Texture).url).toContain("vd_tin_n.webp");
+      expect(tin.bumpTexture?.level).toBeCloseTo(0.35, 2);
+
+      const waxed = lib.labelMaterial("yeos_chrysanthemum");
+      expect(waxed.roughness).toBeCloseTo(0.56, 2);
+      expect(waxed.metallic).toBe(0);
+      expect(waxed.clearCoat.intensity).toBeCloseTo(0.18, 2);
+      expect((waxed.bumpTexture as Texture).url).toContain("paper_fiber_n.webp");
+      expect(waxed.bumpTexture?.level).toBeCloseTo(0.26, 2);
+
+      const ceramic = lib.labelMaterial("rooster_mug");
+      expect(ceramic.roughness).toBeCloseTo(0.26, 2);
+      expect(ceramic.metallic).toBe(0);
+      expect(ceramic.clearCoat.intensity).toBeCloseTo(0.55, 2);
+      expect((ceramic.bumpTexture as Texture).url).toContain("al_porcelain_n.webp");
+      expect(ceramic.bumpTexture?.level).toBeCloseTo(0.22, 2);
+
+      const realLib = new RealisticPropLibrary(scene, "real_sub_test", 8);
+      const bottleLbl = realLib.bottleLabelMat("angkor_beer_label");
+      expect(bottleLbl.roughness).toBeCloseTo(0.48, 2);
+      expect(bottleLbl.clearCoat.intensity).toBeCloseTo(0.22, 2);
+      expect((bottleLbl.bumpTexture as Texture).url).toContain("paper_fiber_n.webp");
+      expect(bottleLbl.bumpTexture?.level).toBeCloseTo(0.3, 2);
+
+      const apothecaryLbl = realLib.bottleLabelMat("clinic_apothecary_a");
+      expect(apothecaryLbl.roughness).toBeCloseTo(0.85, 2);
+      expect(apothecaryLbl.clearCoat.isEnabled).toBe(false);
+      expect((apothecaryLbl.bumpTexture as Texture).url).toContain("paper_fiber_n.webp");
+      expect(apothecaryLbl.bumpTexture?.level).toBeCloseTo(0.4, 2);
+
+      const bumpCountBefore = scene.textures.length;
+      lib.dispose();
+      realLib.dispose();
+      expect(scene.textures.length).toBeLessThan(bumpCountBefore);
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
   });
 });
 
 describe("TaxiKhmerProps", () => {
-  it("swaps taxi newspaper/map materials, hides the entire rear offering tray assembly, builds front & rear cabin props, and disposes cleanly", () => {
+  it("swaps taxi newspaper/map and backlit radio/meter materials, cleans roadside posters, hides the rear offering tray, builds cabin props, and disposes cleanly", () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
     try {
       const mNews = makeGltfPbrMat(scene, "M_cab_aged_newspaper");
       const mMap = makeGltfPbrMat(scene, "M_cab_aged_map");
+      const mRadio = makeGltfPbrMat(scene, "M_cab_radio_dial", true);
+      const mMeter = makeGltfPbrMat(scene, "M_cab_meter_face", true);
       const oldOfferingParts = [
         "taxi_rear_offering_tray",
         "taxi_rear_banana_leaf",
@@ -79,9 +180,15 @@ describe("TaxiKhmerProps", () => {
       ].map((name) => CreateBox(name, { size: 0.1 }, scene));
 
       const res = buildTaxiKhmerProps(scene, 6);
-      expect(res.swappedMaterials).toBe(2);
+      expect(res.swappedMaterials).toBe(4);
       expect((mNews.albedoTexture as Texture).invertY).toBe(false);
       expect((mMap.albedoTexture as Texture).invertY).toBe(false);
+      expect((mRadio.albedoTexture as Texture).invertY).toBe(false);
+      expect((mRadio.albedoTexture as Texture).url).toContain("taxi_radio_dial_khmer.webp");
+      expect(mRadio.emissiveTexture).toBe(mRadio.albedoTexture);
+      expect((mMeter.albedoTexture as Texture).invertY).toBe(false);
+      expect((mMeter.albedoTexture as Texture).url).toContain("taxi_meter_face_khmer.webp");
+      expect(mMeter.emissiveTexture).toBe(mMeter.albedoTexture);
       expect(res.frontMeshes.length).toBeGreaterThan(8);
       expect(res.rearMeshes.length).toBeGreaterThan(8);
       expect(res.allMeshes.length).toBe(res.frontMeshes.length + res.rearMeshes.length);
@@ -93,6 +200,18 @@ describe("TaxiKhmerProps", () => {
         expect(m.isPickable).toBe(false);
         expect(m.name).not.toMatch(/lotus/i);
       }
+
+      // Roadside poster swap removes Thailand salon leak while preserving glTF invertY
+      const roadside = new AssetContainer(scene);
+      const mPosters = makeGltfPbrMat(scene, "M_taxi_khmer_posters");
+      const board = CreateBox("taxi_road_khmer_posters", { size: 1 }, scene);
+      board.material = mPosters;
+      roadside.materials.push(mPosters);
+      roadside.meshes.push(board);
+      roadside.removeAllFromScene();
+      buildTaxiRoadside(roadside, scene);
+      expect((mPosters.albedoTexture as Texture).invertY).toBe(false);
+      expect((mPosters.albedoTexture as Texture).url).toContain("taxi_khmer_posters_clean.webp");
 
       res.dispose();
       for (const m of res.allMeshes) {
@@ -106,21 +225,51 @@ describe("TaxiKhmerProps", () => {
 });
 
 describe("VillageKhmerProps", () => {
-  it("replaces shop goods atlas preserving glTF invertY, populates house rooms & Sok desk, and disposes cleanly", () => {
+  it("replaces shop goods atlas, signs, noodle packs/cartons, oil tin & posters preserving glTF invertY, populates house rooms & Sok desk, and disposes cleanly", () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
     try {
       const mGoods = makeGltfPbrMat(scene, "M_vroad_goods_labels");
       const mNews = makeGltfPbrMat(scene, "M_vroad_shop_news");
+      const mPosters = makeGltfPbrMat(scene, "M_vroad_khmer_posters");
       const mBottle = makeGltfPbrMat(scene, "M_rv_bottle_label");
+      const mOilTin = makeGltfPbrMat(scene, "M_r7_caltex_oil_tin");
+      const signMats: readonly [PBRMaterial, string][] = [
+        [makeGltfPbrMat(scene, "M_r7_sign_angkor_beer"), "sign_angkor_beer.webp"],
+        [makeGltfPbrMat(scene, "M_r7_sign_coca_cola"), "sign_coca_cola.webp"],
+        [makeGltfPbrMat(scene, "M_r7_sign_castrol_2t"), "sign_castrol_2t.webp"],
+        [makeGltfPbrMat(scene, "M_r7_sign_shell_ngk"), "sign_shell_ngk.webp"],
+        [makeGltfPbrMat(scene, "M_r7_sign_indomie_haohao"), "sign_indomie_haohao.webp"],
+        [makeGltfPbrMat(scene, "M_r7_sign_colgate_panadol"), "sign_colgate_panadol.webp"],
+        [makeGltfPbrMat(scene, "M_r7_sign_tiger_eagle"), "sign_tiger_eagle.webp"],
+        [makeGltfPbrMat(scene, "M_r7_sign_milo_nescafe"), "sign_milo_nescafe.webp"],
+      ];
+      const mNoodleIndomie = makeGltfPbrMat(scene, "M_r7_noodle_indomie");
+      const mNoodleHaohao = makeGltfPbrMat(scene, "M_r7_noodle_haohao");
+      const mCartonIndomie = makeGltfPbrMat(scene, "M_r7_indomie_carton");
+      const mCartonHaohao = makeGltfPbrMat(scene, "M_r7_haohao_carton");
       const sokDesk = new TransformNode("sok_investigation_desk", scene);
 
       const res = buildVillageKhmerProps(scene, sokDesk, 8);
-      expect(res.swappedMaterials).toBe(3);
+      expect(res.swappedMaterials).toBe(17);
       expect((mGoods.albedoTexture as Texture).invertY).toBe(false);
       expect((mGoods.albedoTexture as Texture).name).toContain("M_vroad_goods_labels");
       expect((mNews.albedoTexture as Texture).invertY).toBe(false);
+      expect((mPosters.albedoTexture as Texture).invertY).toBe(false);
+      expect((mPosters.albedoTexture as Texture).url).toContain("taxi_khmer_posters_clean.webp");
       expect((mBottle.albedoTexture as Texture).invertY).toBe(false);
+      expect((mOilTin.albedoTexture as Texture).invertY).toBe(false);
+      expect((mOilTin.albedoTexture as Texture).url).toContain("r7_khmer_oil_tin_bc.webp");
+      for (const [mat, expectedFile] of signMats) {
+        expect((mat.albedoTexture as Texture).invertY, mat.name).toBe(false);
+        expect((mat.albedoTexture as Texture).url, mat.name).toContain(expectedFile);
+      }
+      expect((mNoodleIndomie.albedoTexture as Texture).url).toContain(
+        "noodle_pack_indomie_bc.webp",
+      );
+      expect((mNoodleHaohao.albedoTexture as Texture).url).toContain("noodle_pack_haohao_bc.webp");
+      expect((mCartonIndomie.albedoTexture as Texture).url).toContain("indomie_carton_box.webp");
+      expect((mCartonHaohao.albedoTexture as Texture).url).toContain("haohao_carton_box.webp");
       expect(res.propCount).toBeGreaterThanOrEqual(30);
       expect(res.meshes.length).toBeGreaterThan(10);
       for (const m of res.meshes) {

@@ -8,7 +8,9 @@ import {
   addBrandedBoxProp,
   addFlatPrintedProp,
   swapMaterialAlbedoTexture,
+  villageBrandTextureUrl,
   type PropBuilderContext,
+  type VillageBrandId,
 } from "./VillageBrandLibrary";
 
 /*
@@ -16,9 +18,34 @@ import {
  * own so that the taxi ride's shops, which are these same shops, get it too.
  */
 
-/** Prints the real packaging atlas and newspaper on the shops' goods. Returns its textures. */
+const SHOP_ENAMEL_SIGN_SWAPS: readonly (readonly [string, VillageBrandId])[] = [
+  ["M_r7_sign_angkor_beer", "sign_angkor_beer"],
+  ["M_r7_sign_coca_cola", "sign_coca_cola"],
+  ["M_r7_sign_castrol_2t", "sign_castrol_2t"],
+  ["M_r7_sign_shell_ngk", "sign_shell_ngk"],
+  ["M_r7_sign_indomie_haohao", "sign_indomie_haohao"],
+  ["M_r7_sign_colgate_panadol", "sign_colgate_panadol"],
+  ["M_r7_sign_tiger_eagle", "sign_tiger_eagle"],
+  ["M_r7_sign_milo_nescafe", "sign_milo_nescafe"],
+];
+
+const SHOP_NOODLE_PACK_SWAPS: readonly (readonly [string, VillageBrandId])[] = [
+  ["M_r7_noodle_indomie", "noodle_pack_indomie_bc"],
+  ["M_r7_noodle_haohao", "noodle_pack_haohao_bc"],
+];
+
+const SHOP_NOODLE_CARTON_SWAPS: readonly (readonly [string, VillageBrandId])[] = [
+  ["M_r7_indomie_carton", "indomie_carton_box"],
+  ["M_r7_haohao_carton", "haohao_carton_box"],
+];
+
+/**
+ * Prints authentic 1990s–2000s Cambodian packaging, weathered Khmer enamel shop signs,
+ * Mee Chiet noodle packs/cartons, newspaper, and cleaned Phnom Penh posters on the shops'
+ * GLB materials (reused by both the Village road and Taxi ride). Returns created textures.
+ */
 export function swapShopLabels(scene: Scene): Texture[] {
-  return [
+  const swaps: (Texture | null)[] = [
     swapMaterialAlbedoTexture(scene, "M_vroad_goods_labels", VILLAGE_SHOP_GOODS_ATLAS_URL, {
       albedoColor: new Color3(0.95, 0.94, 0.91),
       roughness: 0.54,
@@ -35,7 +62,39 @@ export function swapShopLabels(scene: Scene): Texture[] {
         defaultInvertY: false,
       },
     ),
-  ].filter((texture) => texture !== null);
+    swapMaterialAlbedoTexture(
+      scene,
+      "M_vroad_khmer_posters",
+      villageBrandTextureUrl("taxi_khmer_posters_clean"),
+      {
+        anisotropy: 8,
+        defaultInvertY: false,
+      },
+    ),
+    ...SHOP_ENAMEL_SIGN_SWAPS.map(([matName, brandId]) =>
+      swapMaterialAlbedoTexture(scene, matName, villageBrandTextureUrl(brandId), {
+        anisotropy: 8,
+        clearCoat: 0.18,
+        defaultInvertY: false,
+      }),
+    ),
+    ...SHOP_NOODLE_PACK_SWAPS.map(([matName, brandId]) =>
+      swapMaterialAlbedoTexture(scene, matName, villageBrandTextureUrl(brandId), {
+        roughness: 0.4,
+        clearCoat: 0.38,
+        anisotropy: 4,
+        defaultInvertY: false,
+      }),
+    ),
+    ...SHOP_NOODLE_CARTON_SWAPS.map(([matName, brandId]) =>
+      swapMaterialAlbedoTexture(scene, matName, villageBrandTextureUrl(brandId), {
+        roughness: 0.86,
+        anisotropy: 4,
+        defaultInvertY: false,
+      }),
+    ),
+  ];
+  return swaps.filter((texture) => texture !== null);
 }
 
 /** The branded bottles, tins and papers on the verandas of shops 0, 3 and 4 (world places). */
